@@ -73,6 +73,13 @@ fn clip(s: &str, n: usize) -> String {
 /// 署用户的名＝假发票；同时兜住「仓库没配身份」那族——检查点照常能记，⛔ 为此降级）。
 fn git(root: &Path, args: &[&str], temp_index: bool) -> Result<String, String> {
     let mut cmd = Command::new("git");
+    // AG-H3／卷七十五：同一句老规矩——git 也是 console 型 exe，打包 GUI 壳里每颗影子
+    // commit 都会闪一颗黑窗（mcpserver.rs 两处同款在案）；尺＝tests/unit/spawnFlags.test.ts。
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
     cmd.current_dir(root).args(args)
         .env("GIT_AUTHOR_NAME", "vv-agent-checkpoint")
         .env("GIT_AUTHOR_EMAIL", "vv-agent-checkpoint@localhost")

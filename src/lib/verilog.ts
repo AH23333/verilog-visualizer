@@ -2,7 +2,7 @@ import { yosys2digitaljs, io_ui } from 'yosys2digitaljs/core';
 import { ensureYosys } from './globals';
 import {
   compileWorkerAvailable, startWorkerCompile,
-  CompileCancelled, WorkerCompileFailure,
+  CompileCancelled, CompileTimeout, WorkerCompileFailure,
 } from './verilogWorkerClient';
 import { normalizeIoLabels, renameAutoCells, assignAutoNetNames } from './verilogCircuit';
 import { parseVerilogModules, parseVerilogInstances, validateModuleInterfaces, stripBom, parseInstantiations, type ValidationError } from './verilogParse';
@@ -128,6 +128,9 @@ export interface SynthesisOptions {
   yosysOptions?: string;
   /** `compile.noOpt`：true ⇒ 旧流四颗 `opt` 全换成固定字面量 `opt_clean`（上游 yosys2digitaljs `optimize:false` 的同款映射：不做优化、只清线） */
   noOpt?: boolean;
+  /** CO-H1：`compile.timeoutMs`——编译 worker 看门狗硬时限（毫秒）。到点＝既有真杀路径＋
+   *  CompileTimeout 拒（TIMEOUT≠Cancelled）；没设＝客户机默认（与折叠表默认同值，⑤ 组钉相等）。 */
+  timeoutMs?: number;
 }
 
 /** `-D名[=值]` 一体式（yosys CLI 接受 `-DNAME=VALUE`） */
@@ -432,12 +435,13 @@ async function compileVerilogViaWorker(
   const handle = startWorkerCompile({
     argv: inputs.argv, script: inputs.script, scriptFile: inputs.scriptFile,
     jsonFile: inputs.jsonFile, netlistFile: inputs.netlistFile, files: inputs.workerFiles,
-  }, onLogLine);
+  }, onLogLine, synthesis?.timeoutMs);
   let out: Awaited<typeof handle.done>;
   try {
     out = await handle.done;
   } catch (e) {
     if (e instanceof CompileCancelled) throw e;            // 取消＝原样上传（调用方按型分脸 ⛔ 当失败报）
+    if (e instanceof CompileTimeout) throw e;              // CO-H1：TIMEOUT＝原样上传（⛔ 折成取消/失败——上屏说实话）
     if (e instanceof WorkerCompileFailure) throwFromLog(e.log, e.message);   // 判词同一颗
     throw e;
   }

@@ -135,7 +135,7 @@ export interface ExplorerOpRequest {
 type DialogState =
   | { mode: 'new-file' | 'new-doc' | 'new-folder'; dir: string | null }  // dir＝落点目录（null＝节根/工程根）
   | { mode: 'rename'; from: string; name: string }                       // from＝根相对现路径；name＝现名（末段，输入框预选主干用）
-  | { mode: 'delete'; targets: string[]; isDir: boolean; count: number; cap: boolean }; // R387：targets＝多选整集；count<0＝直读清单没读出（诚实「数不清」）；cap＝直读帽咬着（「至少」口径）
+  | { mode: 'delete'; targets: string[]; isDir: boolean; count: number; cap: boolean; dirRels?: string[] }; // R387：targets＝多选整集；count<0＝直读清单没读出（诚实「数不清」）；cap＝直读帽咬着（「至少」口径）。hunt-M4：dirRels＝多选里哪些 target 是目录（isDir 在多选恒 false〔L244〕——台账摘除按颗判的凭据，⛔ 全丢）
 
 interface ExplorerOpsProps {
   kind: 'src' | 'doc' | 'u';
@@ -231,7 +231,7 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
    *  no-op（顺带收掉旧 state 形态「取消后计数回来又重弹一张」的隐性 bug）。 */
   const openUnifiedDelete = async (selInfo: Array<{ rel: string; isDir: boolean }>) => {
     if (selInfo.length === 0) return;
-    if (selInfo.length > 1) { void openDeleteConfirm({ mode: 'delete', targets: selInfo.map((s) => s.rel), isDir: false, count: 1, cap: false }); return; }
+    if (selInfo.length > 1) { void openDeleteConfirm({ mode: 'delete', targets: selInfo.map((s) => s.rel), isDir: false, count: 1, cap: false, dirRels: selInfo.filter((s) => s.isDir).map((s) => s.rel) }); return; }
     const { rel, isDir } = selInfo[0];
     if (!isDir) { void openDeleteConfirm({ mode: 'delete', targets: [rel], isDir: false, count: 1, cap: false }); return; }
     const d: Extract<DialogState, { mode: 'delete' }> = { mode: 'delete', targets: [rel], isDir: true, count: -1, cap: false };
@@ -307,9 +307,14 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
       }
     }
     const failures = await runMany(items, [dir, ...srcParents]);
-    if (failures.length > 0) flash(t('有 {n} 颗没能粘贴：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
-    else if (blocked.length > 0) flash(c.mode === 'cut' ? t('不能把文件夹移进它自己里面。') : t('不能把文件夹复制进它自己里面。'));   // 事前拦的实话（两族各一句——动作说错＝错归因）
-    if (c.mode === 'cut' && clip === c) clip = null;   // 剪切粘贴成后清剪贴板（VS Code 同款；copy 保留）。
+    // hunt-M3：「剪贴板保留」并进同一句（⛔ 另发一颗 flash 盖掉失败清单——单 toast 后盖前）。
+    const keepNote = c.mode === 'cut' && (failures.length > 0 || blocked.length > 0) ? t('（剪贴板保留着——没移走的可再粘一次）') : '';
+    if (failures.length > 0) flash(t('有 {n} 颗没能粘贴：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : '') + keepNote);
+    else if (blocked.length > 0) flash((c.mode === 'cut' ? t('不能把文件夹移进它自己里面。') : t('不能把文件夹复制进它自己里面。')) + keepNote);   // 事前拦的实话（两族各一句——动作说错＝错归因）
+    // hunt-M3：剪切清板只在**全成**时——有颗没移走（宿主拒单/被子树判拦下）＝板留着（源还在原地，
+    //  板说「已剪待粘」却空了＝剪贴板失忆，重试还得重新剪；blocked/failures 的颗重试时撞宿主
+    //  拒单＝吵但安全）。copy 恒保留（VS Code 同款）。
+    if (c.mode === 'cut' && clip === c && failures.length === 0 && blocked.length === 0) clip = null;
   };
 
   /** 右键菜单项（按节点种类分流——R369 两节保持 R369 形；统一树走 unifiedMenuItems）。
@@ -416,12 +421,14 @@ export default function ExplorerOps({ kind, req, onRequestDone, onChanged, proje
         run(bridgeDeletePath(d.targets[0]), () => { if (d.isDir) onDirChange?.(d.targets[0], null); }, dirs);
       } else {
         // R387：多选删除——逐颗走、失败收集（runMany）；目录删除的台账摘除按颗补（成功一颗摘一层）。
+        // hunt-M4：按颗判目录凭 dirRels（isDir 在多选恒 false〔openUnifiedDelete L234〕——旧码判
+        //  d.isDir＝承诺「按颗补」一次都没跑过，删掉的目录在展开台账里留死 rel）。
         void (async () => {
           const items = d.targets.map((tg) => ({ label: nameOfPath(tg), go: () => bridgeDeletePath(tg) }));
           const failures: string[] = [];
           const okDirs = new Set<string>();
           for (let i = 0; i < items.length; i++) {
-            try { await items[i].go(); if (d.isDir) onDirChange?.(d.targets[i], null); okDirs.add(parentDirOf(d.targets[i])); }
+            try { await items[i].go(); if (d.isDir || d.dirRels?.includes(d.targets[i])) onDirChange?.(d.targets[i], null); okDirs.add(parentDirOf(d.targets[i])); }
             catch (e) { failures.push(`${items[i].label}：${why(e)}`); }
           }
           if (failures.length > 0) flash(t('有 {n} 颗没能删除：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));

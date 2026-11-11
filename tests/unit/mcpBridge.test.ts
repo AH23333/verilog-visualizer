@@ -870,6 +870,40 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const table = JSON.parse(new TextDecoder().decode(vscode.state.files.get('/d:/p/.verilogviz.json')!)) as { bindings: Record<string, string> };
     expect(table.bindings.foo, '空 part 把键删了').toBeUndefined();
   });
+  it('E29 H2+H3（⇔ 桌面 mcpserver.rs 同批同句）：compile.completeBindings hits 逐键形状闸（数字 ctx/name 含::/绝对 file＝BAD_ARGS 且表不动；合法 hit 照写）＋bindings.set celltype 多颗 ::＝BAD_ARGS（1 颗照收＝host::inst 合法用法）', async () => {
+    vscode.seedText('D:/p/top.v', 'module top; adder a1(); endmodule\n');
+    vscode.seedText('D:/p/adder.v', 'module adder; endmodule\n');
+    const rootTable = '/d:/p/.verilogviz.json';
+    // 根表可能还没建（三发坏 hit 都被拒＝零写盘），缺席＝空表——decode 只吃 BufferSource，⛔ 字符串兜底。
+    const keys = (): string[] => {
+      const raw = vscode.state.files.get(rootTable);
+      const t = raw ? (JSON.parse(new TextDecoder().decode(raw)) as { bindings?: Record<string, string> }) : {};
+      return Object.keys(t.bindings ?? {});
+    };
+    // H2 三张坏脸：数字 ctx（旧形 String() 消毒成 "42" ⇒ 幽灵键落表）、name 含 ::（三段键）、绝对 file
+    const num = await line({ id: 180, tool: 'compile.completeBindings', args: { doc: 'top.v', hits: [{ ctx: 42, name: 'adder', file: 'adder.v' }] } });
+    expect(num.ok, `数字 ctx 消毒落表＝H2 红脸：${JSON.stringify(num).slice(0, 160)}`).toBe(false);
+    expect(num.code).toBe('BAD_ARGS');
+    const sep = await line({ id: 181, tool: 'compile.completeBindings', args: { doc: 'top.v', hits: [{ ctx: 'top.v', name: 'a::b', file: 'adder.v' }] } });
+    expect(sep.ok, `name 含 :: 三段键落表＝H3 同族红脸：${JSON.stringify(sep).slice(0, 160)}`).toBe(false);
+    expect(sep.code).toBe('BAD_ARGS');
+    const abs = await line({ id: 182, tool: 'compile.completeBindings', args: { doc: 'top.v', hits: [{ ctx: 'top.v', name: 'adder', file: 'C:/evil.v' }] } });
+    expect(abs.ok, `绝对 file 照收＝红脸：${JSON.stringify(abs).slice(0, 160)}`).toBe(false);
+    expect(abs.code).toBe('BAD_ARGS');
+    expect(keys(), '三发坏 hits 一颗键都没落').toEqual([]);
+    // H2 正件：合法 hit 照写（闸⛔ 误伤——预取重放那支的真实形状）
+    const ok = await line({ id: 183, tool: 'compile.completeBindings', args: { doc: 'top.v', hits: [{ ctx: 'top.v', name: 'adder', file: 'adder.v' }] } });
+    expect(ok.ok, `合法 hit 被闸误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
+    expect(keys()).toContain('top.v::adder');
+    // H3：celltype ≥2 颗 ::＝BAD_ARGS；1 颗（host::inst）照收
+    const bad = await line({ id: 184, tool: 'bindings.set', args: { celltype: 'a::b::c', part: 'adder.v' } });
+    expect(bad.ok, `三段键竟放行：${JSON.stringify(bad).slice(0, 160)}`).toBe(false);
+    expect(bad.code).toBe('BAD_ARGS');
+    const one = await line({ id: 185, tool: 'bindings.set', args: { celltype: 'host.djs::inst', part: 'adder.v' } });
+    expect(one.ok, `1 颗 :: 被误伤（host::inst 是合法用法）：${JSON.stringify(one).slice(0, 160)}`).toBe(true);
+    expect(keys()).toContain('host.djs::inst');
+    expect(keys()).not.toContain('a::b::c');
+  });
   it('E17 createFolder 段级 trim 行为（⫦桌面整串 trim＝台账移交第 7 件）：name「 a / b 」⇒扩展壳落 a/b（段空白裁掉）；桌面 sanitize_single_name 只整串 trim⇒落「a / b」——同一实参两壳两棵树（尾空格目录在 Windows 是脏物）', async () => {
     const r = await line({ id: 94, tool: 'fs.createFolder', args: { dir: 'D:/p', name: ' a / b ' } });
     expect(r.ok, `建目录没走通：${JSON.stringify(r).slice(0, 200)}`).toBe(true);

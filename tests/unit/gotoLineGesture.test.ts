@@ -38,7 +38,7 @@ describe('B39 ①：parseLineQuery', () => {
 describe('B39 ②：CommandPalette 接线钉', () => {
   const cp = readFile('src/app/CommandPalette.tsx');
   it('手势判定吃 parseLineQuery＋files 模专属', () => {
-    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItems, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery } from './quickOpen';");
+    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItemsDetailed, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery } from './quickOpen';");
     expect(cp).toContain("const lineQuery = props.mode === 'files' ? parseLineQuery(settled) : null;");
   });
   it("':N' 合成跳行项＝revealInFocus 臂＋无格照实说（gotoLine 同族措辞）", () => {
@@ -88,7 +88,7 @@ describe('B53 ④：「@符号」手势', () => {
   });
   it('无活动格＝空清单吃诚实空脸（⛔ 摆假项）＋en 键', () => {
     const cp = readFile('src/app/CommandPalette.tsx');
-    expect(cp).toContain('if (!doc) return [];');
+    expect(cp).toContain('if (!doc) return { items: [] as PaletteItem[], total: 0 };');
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'当前文件符号': 'Symbols (Current File)',");
   });

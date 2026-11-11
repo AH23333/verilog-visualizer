@@ -105,7 +105,7 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
 /// 上屏并等结论（阻塞当前线程）。`notify` 收到完整事件体（approvalId/tool/facts）——
 /// 生产传"emit 到全窗"的闭包，测试传记录/触发回执的闭包。超时＝false（拒）。
 pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
-    request_verdict_blocking(tool, facts, None, None, None, timeout, notify) == "allow"
+    request_verdict_blocking(tool, facts, None, None, None, None, timeout, notify) == "allow"
 }
 
 /// verdict 域的完全形（§2.3 第二梯队）：`outside`＝工程外目标显示串（纯路径标点，句子归卡的 t()）；
@@ -117,7 +117,7 @@ pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &d
 /// 重投⛔ 叠卡；答过/超时即停（⛔ 把重投当"催"——它只是把丢在监听挂上之前的那一发补回来）。
 const REEMIT_EVERY: Duration = Duration::from_secs(2);
 
-fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
+fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, caller: Option<&str>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
     let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
     if let Ok(mut m) = PENDING.lock() {
@@ -127,6 +127,9 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
     if let Some(o) = outside { event["outside"] = json!(o); }
     if let Some(w) = warn { event["warn"] = json!(w); }
     if let Some(c) = choices { event["choices"] = json!(c); }
+    // 本机信任域②：卡面要分得出「哪颗进程在请求」——管道客户端的 pid＋进程名（数据键，
+    // 句子归前端 t()；缺席＝老客户端/进程内直发，⛔ 编一颗）。
+    if let Some(c) = caller { event["caller"] = json!(c); }
     notify(&event);
     let deadline = Instant::now() + timeout;
     let mut reemit_at = Instant::now() + REEMIT_EVERY;
@@ -154,30 +157,31 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
 
 /// 生产入口：经 tauri emit 把审批请求发到**全部窗**（agent 那轮从哪颗窗发起⛔ 赌——
 /// ChatPanel 关了也要看得见；全窗都弹＝总有人看见，⛔ 定位"发起窗"是第三份状态）。
-pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value) -> bool {
+/// `caller`＝这颗连接对面的进程脸（管道客户端 pid＋进程名；进程内直发/老客户端＝None⇒卡上⛔ 编一行）。
+pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value, caller: Option<&str>) -> bool {
     use tauri::Emitter;
-    request_blocking(tool, facts, APPROVAL_TIMEOUT, &|event| {
+    request_verdict_blocking(tool, facts, None, None, None, caller, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
-    })
+    }) == "allow"
 }
 
 /// §2.3 第二梯队·工程外三档的生产入口：**同一颗 op、同一张浮卡、同一颗帽**，verdict 域扩到三选一。
 /// `three_choice`＝true（ask 档）⇒ 事件带 `choices:["session","permanent","deny"]`；
 /// false（auto 档破坏性逐枪）⇒ 二值卡带 `outside` 行（回 "allow"/"deny"）。
 /// 回执走同一颗 RPC（`agentApproval` 的 choice 键）。⛔ 第三套审批＝这是既有链的 verdict 域扩展。
-pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outside: &str, three_choice: bool) -> String {
+pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outside: &str, three_choice: bool, caller: Option<&str>) -> String {
     use tauri::Emitter;
     let choices: Option<&[&str]> = if three_choice { Some(&["session", "permanent", "deny"]) } else { None };
-    request_verdict_blocking(tool, facts, Some(outside), None, choices, APPROVAL_TIMEOUT, &|event| {
+    request_verdict_blocking(tool, facts, Some(outside), None, choices, caller, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     })
 }
 
 /// §2.3 第二梯队·降级警示卡（fs.delete 的「快照不可用」支）：二值卡＋`warn` 行（数据＝降级原因串，
 /// 句子归浮卡 t()）。与工程外卡同一张卡、同一颗帽——`warn` 与 `outside` 是两条独立的信息行。
-pub fn request_warn(app: &tauri::AppHandle, tool: &str, facts: &Value, warn: &str) -> bool {
+pub fn request_warn(app: &tauri::AppHandle, tool: &str, facts: &Value, warn: &str, caller: Option<&str>) -> bool {
     use tauri::Emitter;
-    request_verdict_blocking(tool, facts, None, Some(warn), None, APPROVAL_TIMEOUT, &|event| {
+    request_verdict_blocking(tool, facts, None, Some(warn), None, caller, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     }) == "allow"
 }
@@ -396,7 +400,7 @@ mod tests {
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         let s = seen.clone();
         let h = thread::spawn(move || request_verdict_blocking(
-            "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), None, Some(&["session", "permanent", "deny"]),
+            "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), None, Some(&["session", "permanent", "deny"]), None,
             Duration::from_secs(5), &move |ev| {
                 // 顺序是判据的一部分：**先把事件记下，再交出 approvalId**。
                 // 反过来的话主线程收到 id 就能读 `seen[0]`，而那颗 push 可能还没落＝`len is 0 but the index is 0`
@@ -413,15 +417,35 @@ mod tests {
         assert_eq!(h.join().unwrap(), "session");
         // 二值旧形照走：resolve(id,bool) 映射进同一域
         let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
-        let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None, None,
+        let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None, None, None,
             Duration::from_secs(5), &move |ev| { let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string()); }));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(resolve(&id2, true), "二值旧形（RPC #18 不变）");
         assert_eq!(h2.join().unwrap(), "allow");
         // 超时＝deny（fail-closed，三选一同一颗帽）
-        let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), None, Some(&["session", "permanent", "deny"]),
+        let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), None, Some(&["session", "permanent", "deny"]), None,
             Duration::from_millis(150), &|_| {});
         assert_eq!(quiet, "deny", "超时必须读成拒，⛔ 读成默认放行");
+    }
+
+    /// 本机信任域②（R436 接完中断的那半）：调用方脸这颗**数据键**真随事件上屏，而缺席时⛔ 编一颗
+    /// （`None` ⇒ 整颗键消失，⛔ `null`／空串——前端那条 `typeof e.caller === 'string' && e.caller`
+    /// 守卫认的就是这个形状；递 null 会让卡面多念一行空话）。两臂各跑一发＝⛔ 只钉"在场"那支。
+    #[test]
+    fn caller_face_rides_the_event_and_absence_invents_nothing() {
+        let _g = TEST_COORD.lock().unwrap();
+        let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
+        for face in [Some("node.exe(pid 4321)"), None] {
+            let s = seen.clone();
+            let v = request_verdict_blocking("fs.writeTextFile", &json!({ "kind": "none" }), None, None, None, face,
+                Duration::from_millis(150), &move |ev| { s.lock().unwrap().push(ev.clone()); });
+            assert_eq!(v, "deny", "没人点头＝超时按拒（本格量的是事件体，⛔ 量放行）");
+            let ev = seen.lock().unwrap().pop().expect("notify 没把事件交出来");
+            match face {
+                Some(f) => assert_eq!(ev["caller"], json!(f), "调用方脸没上事件＝卡上永远念不出是谁: {ev}"),
+                None => assert!(ev.get("caller").is_none(), "缺席编了一颗（null／空串）＝卡面多一行假话: {ev}"),
+            }
+        }
     }
 
     /// R224／#143 下半＋#162：审批事实的**成对判**——同一份 `shared/approvalFactsFixtures.json`
@@ -484,7 +508,7 @@ mod tests {
         let id1 = idrx1.recv_timeout(Duration::from_secs(5)).expect("二值卡没上屏");
         let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
         let h2 = thread::spawn(move || request_verdict_blocking("fs.move", &json!({ "kind": "none" }), Some("D:/scratch/y.v"), None,
-            Some(&["session", "permanent", "deny"]), Duration::from_secs(30), &move |ev| {
+            Some(&["session", "permanent", "deny"]), None, Duration::from_secs(30), &move |ev| {
                 let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string());
             }));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).expect("三选一卡没上屏");

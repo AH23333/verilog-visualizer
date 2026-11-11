@@ -100,7 +100,7 @@ export interface ConfigProvenance {
    * 值是靠 `HostConfig` 另一条路读的 ⇒ 那块只读面板一次问两颗出口会拼出两份真值）。
    * 全用可选：⛔ 在这里补默认值（默认由宿主交，界面念"没读到"就完了——#116 那颗假权威的反面）。
    */
-  compile?: Partial<{ topModule: string; yosysOptions: string; noFlatten: boolean; noOpt: boolean; autoRecompile: boolean }>;
+  compile?: Partial<{ topModule: string; yosysOptions: string; noFlatten: boolean; noOpt: boolean; autoRecompile: boolean; timeoutMs: number }>;
   sandbox?: Partial<{ gridSize: number; showGrid: boolean; snapToGrid: boolean; wireStyle: string; defaultBits: number; autoStartSim: boolean; simSpeedMs: number; foldConstants: boolean }>;
   bindings?: { policy: string };
   /** 束12 那颗新键：`verilogViz.agent.backend` 的当前值（名单主人＝`shared/agentBackends.json`） */

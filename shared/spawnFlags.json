@@ -1,0 +1,11 @@
+{
+  "_说明": "AG-H3／卷七十五：src-tauri 生产域每一颗 `Command::new` spawn 必须同段压 CREATE_NO_WINDOW——「所有子进程 spawn 显式防黑窗」这条老规矩以前只写在注释里（mcpserver.rs 两处照办、注释还写着「同一句老规矩」，而 agent.rs 的 CLI agent／agent_oc.rs 的 node sidecar／agent_checkpoint.rs 的 git 壳三处漏网＝现行犯），本名册把它升格为尺：尺＝tests/unit/spawnFlags.test.ts。本档＝白名单正本：真豁免（ConPTY／job 语义那族）才许进，每条带 reason。",
+  "_口径": "条目形状＝{ file, anchor, reason }：file＝仓内相对路径（如 src-tauri/src/term.rs）；anchor＝`Command::new` 那行原文的一段字面（须是该行子串，如 `Command::new(\"conpty\")`）；reason＝非空豁免理由，须指路 ConPTY／job 语义（⛔ 写「以后补」「临时放行」）。零幽灵＝每条必须对回一颗真位点，位点消失／改行＝条目当场红（名册纪律：跟 writeSites.json 同款，册与盘互为对账）。⚠ 修齐旗语之前这里空着不是漏：三颗漏网位点是待修缺陷而⛔ 豁免——进白名单＝把现行犯洗白。",
+  "whitelist": [
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "anchor": "Command::new(\"explorer\")",
+      "reason": "人面「在文件管理器中显示」那颗（R212·§4#2）：explorer.exe 是 Windows GUI 子系统程序——spawn 本就不建控制台，CREATE_NO_WINDOW 防的控制台闪驻对它无的放矢；且其退出码不可信、只看 spawn 成不成（R212/R215 在案），压一颗无意义旗语反添噪声。"
+    }
+  ]
+}

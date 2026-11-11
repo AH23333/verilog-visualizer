@@ -1,5 +1,5 @@
 /**
- * `verilogViz.*` 那 18 颗设置的**折叠主人**（R199／#116）。
+ * `verilogViz.*` 那 19 颗设置的**折叠主人**（R199／#116）。
  *
  * 为什么要有这颗文件：桌面壳的 `getConfig` 过去交回的是一颗**写死的 json! 字面量**（读盘 0 颗），
  * 而扩展壳那颗读 `vscode.workspace.getConfiguration('verilogViz')`——于是同一份工程里，
@@ -11,7 +11,7 @@
  * 拿到之后⛔ 各写一套取舍——取舍只许在这里有一份，桌面侧的 Rust 镜像由
  * `shared/hostConfigFixtures.json` 成对判（法同 `pathFixtures.json`／`scanFixtures.json`）。
  *
- * ⚠ 射程：`verilogViz.language` 那颗⛔ 在这张表的 16 颗里（它⛔ 进画布那份折叠值，混进来会多骗一份"画布读得到语言"的假账）。
+ * ⚠ 射程：`verilogViz.language` 那颗⛔ 在这张表的 17 颗里（它⛔ 进画布那份折叠值，混进来会多骗一份"画布读得到语言"的假账）。
  *   R200／#158 现读更正：这句原本写"它的读者是扩展壳自己的 i18n（直接问 vscode）"——**⛔ 成立**：
  *   `webviewAssets.ts` 过去只问 `vscode.env.language`＝**IDE 显示语言**，那颗**设置键**在束20 之前**两壳都⛔ 任何读者**
  *   （桌面更连注入点都没）。本批起那颗键的取舍住 `shared/languageOwner.ts::resolveLanguage`（⛔ 第三份说明书），
@@ -25,7 +25,7 @@
 export interface VVIgnored { key: string; why: 'type' | 'range' | 'enum' | 'unknown' }
 
 export interface VVFolded {
-  compile: { topModule?: string; yosysOptions?: string; noFlatten: boolean; noOpt: boolean; autoRecompile: boolean };
+  compile: { topModule?: string; yosysOptions?: string; noFlatten: boolean; noOpt: boolean; autoRecompile: boolean; timeoutMs: number };
   sandbox: {
     gridSize: number; showGrid: boolean; snapToGrid: boolean;
     wireStyle: 'metro' | 'orthogonal' | 'straight'; defaultBits: number;
@@ -49,13 +49,18 @@ export interface VVSpec {
   blankMeansUnset?: boolean;
 }
 
-/** 表本体：18 颗里经 `getConfig` 上屏的 16 颗（`language` 见上面那颗 ⚠；`mcp.allowOutsideProject`＝扩展壳自家直读的 MCP 围栏键，⛔ 进画布折叠值；R252 加 agent.allowShell）。 */
+/** 表本体：19 颗里经 `getConfig` 上屏的 17 颗（`language` 见上面那颗 ⚠；`mcp.allowOutsideProject`＝扩展壳自家直读的 MCP 围栏键，⛔ 进画布折叠值；R252 加 agent.allowShell；CO-H1 加 compile.timeoutMs）。 */
 export const VV_SPECS: readonly VVSpec[] = [
   { key: 'compile.topModule', section: 'compile', type: 'string', def: '', blankMeansUnset: true },
   { key: 'compile.yosysOptions', section: 'compile', type: 'string', def: '', blankMeansUnset: true },
   { key: 'compile.noFlatten', section: 'compile', type: 'boolean', def: false },
   { key: 'compile.noOpt', section: 'compile', type: 'boolean', def: false },
   { key: 'compile.autoRecompile', section: 'compile', type: 'boolean', def: true },
+  // CO-H1：编译 worker 看门狗的硬时限（毫秒）。worker 挂死（post 永不回执）⇒ inFlight 永挂 ⇒
+  // autoRecompile 队列永停——到点＝走既有真杀路径＋TIMEOUT 拒（⛔ 发明第二套取消语义）。
+  // 默认＝P99 编译时长的宽容倍数（典型工程秒级；这颗臂只咬真挂死，⛔ 抢正常慢编译的活），
+  // 与 `verilogWorkerClient.ts` 的回落默认同值（compileWorker.test.ts ⑤ 钉相等）。
+  { key: 'compile.timeoutMs', section: 'compile', type: 'number', def: 120000, min: 5000, max: 3600000 },
   { key: 'sandbox.gridSize', section: 'sandbox', type: 'number', def: 16, min: 4, max: 64 },
   { key: 'sandbox.showGrid', section: 'sandbox', type: 'boolean', def: true },
   { key: 'sandbox.snapToGrid', section: 'sandbox', type: 'boolean', def: true },
@@ -123,7 +128,7 @@ export function findWindowOpenSpec(kind: 'folder' | 'file'): VVWindowOpenSpec {
   return VV_WINDOW_OPEN_MODE.find((s) => s.kind === kind) as VVWindowOpenSpec;
 }
 
-/** **写面名册**＝折叠名册（16 颗）＋只写不折的那几颗。`updateConfig` 两壳与那张面板都只问这一颗；
+/** **写面名册**＝折叠名册（17 颗）＋只写不折的那几颗。`updateConfig` 两壳与那张面板都只问这一颗；
  *  ⛔ 在任何一头再列一份键名（#138 那族"三对帽没主人"的设置版），也⛔ 拿那句里的颗数当正文抄（R236 现读：
  *  旧那句在两壳＋契约＋英文表共四处各手打了一遍名册的颗数，名册一变四处一起谎）。 */
 export const VV_WRITEABLE: readonly VVWritableSpec[] = [...VV_SPECS, ...VV_WRITE_ONLY];
@@ -132,7 +137,7 @@ export function findWritable(key: string): VVWritableSpec | undefined {
   return VV_WRITEABLE.find((s) => s.key === key);
 }
 
-/** 那颗键在**回包**里的落点形状：折叠名册那 16 颗住「域→叶」，只写那颗（`language`）不在折包里（住 `languageRaw`）。
+/** 那颗键在**回包**里的落点形状：折叠名册那 17 颗住「域→叶」，只写那颗（`language`）不在折包里（住 `languageRaw`）。
  *  读者＝`src/canvas/SettingsPanel.tsx::rowValue`（一行＝一颗，⛔ 在界面里第二份"这颗住在哪"）。
  *  桌面臂那一头的同名规则住 `protocol.rs::WriteTarget`——它问的是**档里**的位置，由 `hostWriteFixtures.json` 成对判。 */
 export function writableLanding(key: string): { sect?: string; field?: string } {
@@ -143,7 +148,7 @@ export function writableLanding(key: string): { sect?: string; field?: string } 
 export type VVWriteVerdict = { ok: true; value: unknown } | { ok: false; why: 'unknown' | 'type' | 'enum' | 'range' };
 
 /**
- * **写前**验证的唯一主人（R236／#171）：折面那 16 颗此前由调用方各问一次 `foldVVSettings`——
+ * **写前**验证的唯一主人（R236／#171）：折面那 17 颗此前由调用方各问一次 `foldVVSettings`——
  * 那一招对**只写不折**的键整族失效（折叠⛔ 认它 ⇒ `ignored` 空 ⇒ 看起来"合法"，什么值都往档里写）。
  * 所以这里按**写面**名册逐颗问，两壳同一串 `why` 小码（句子由界面层 `t()` 拼，宿主⛔ 造整句中文）。
  */

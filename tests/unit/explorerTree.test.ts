@@ -59,19 +59,24 @@ describe('拖拽落点算式与循环护栏（R421／批次⑫-A——UnifiedTre
 // 旧码只挡原位（to===p），撞上去的是宿主原始 OS 错（错归因脸）。行为钉在宿主侧（protocol.rs
 // 的 C4 测试：renamePath/copyPath 的 dir_into_self）；这颗是 UI 接线的锚（⛔ 只测纯函数不接线的漏法）。
 describe('剪切粘贴的子树拦截接线（审查 N1）', () => {
-  it('pasteInto 的 cut 支走 isDescendantTarget（事前拦＋诚实文案，⛔ 宿主原始 OS 错）', () => {
+  /** pasteInto 的**整个函数体**（锚→收尾那颗 `};`），⛔ 魔法字数窗口：R436 现读那颗「移进自己」的
+   *  诚实文案已被 M3 那批的改动推到 1879 字处，旧的 1800 窗口把它捞在外面＝尺红而产品没坏。
+   *  窗口由函数边界算，加几行注释/几颗判据都⛔ 再把句子挤出去（同 windowOpenMode 那把尺的修法）。 */
+  const pasteBody = (): string => {
     const src = readFileSync(join(REPO, 'src', 'app', 'ExplorerOps.tsx'), 'utf8');
     const at = src.indexOf('const pasteInto');
     expect(at, 'pasteInto 没了——本尺的锚要跟着搬').toBeGreaterThan(0);
-    const seg = src.slice(at, at + 1800).split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');   // 先抹注释——注释掉判据 ≠ 接上线
+    const end = src.indexOf('\n  };', at);
+    expect(end, 'pasteInto 的收尾锚没了（函数搬进别的缩进层？）——⛔ 退回魔法字数').toBeGreaterThan(at);
+    return src.slice(at, end + 5).split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');   // 先抹注释——注释掉判据 ≠ 接上线
+  };
+  it('pasteInto 的 cut 支走 isDescendantTarget（事前拦＋诚实文案，⛔ 宿主原始 OS 错）', () => {
+    const seg = pasteBody();
     expect(seg, 'cut 支没落子树判据（拖拽链有、粘贴链漏的那格回来了）').toContain('isDescendantTarget(p, dir)');
     expect(seg, '被拦的要有一句人话（现成键：不能把文件夹移进它自己里面。）').toContain('不能把文件夹移进它自己里面。');
   });
   it('pasteInto 的 copy 支同挡（C4：a/copy-of-a 嵌套副本——VS Code 同款拒绝；动作各说一句 ⛔ 错归因）', () => {
-    const src = readFileSync(join(REPO, 'src', 'app', 'ExplorerOps.tsx'), 'utf8');
-    const at = src.indexOf('const pasteInto');
-    expect(at, 'pasteInto 没了——本尺的锚要跟着搬').toBeGreaterThan(0);
-    const seg = src.slice(at, at + 2200).split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');   // 先抹注释——注释掉判据 ≠ 接上线
+    const seg = pasteBody();
     // copy 支（conflictFreeCopyName 那一族）也必须先过子树判据——判相邻行序列
     // （⛔ 窗口式捞：剪切支的同款判据就在楼上，捞宽了＝钝钉〔那课刚上过〕）。
     expect(seg, 'copy 支没落子树判据（造 a/copy-of-a 那格——判据要紧贴拷名行）')
@@ -80,5 +85,39 @@ describe('剪切粘贴的子树拦截接线（审查 N1）', () => {
     expect(seg).toContain("c.mode === 'cut' ? t('不能把文件夹移进它自己里面。') : t('不能把文件夹复制进它自己里面。')");
     const en = readFileSync(join(REPO, 'src', 'i18n', 'en.ts'), 'utf8');
     expect(en).toContain("'不能把文件夹复制进它自己里面。'");
+  });
+});
+
+describe('hunt-多选批量：M3 剪切留板 / M4 目录台账按颗摘 / M12 零成功不空刷', () => {
+  const segOf = (file: string, anchor: string, span: number): string => {
+    const src = readFileSync(join(REPO, 'src', 'app', file), 'utf8');
+    const at = src.indexOf(anchor);
+    expect(at, `${file} 的锚「${anchor}」没了——本尺的锚要跟着搬`).toBeGreaterThan(0);
+    return src.slice(at, at + span).split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');   // 先抹注释——注释掉判据 ≠ 接上线
+  };
+
+  it('M3：剪切清板只在全成时（failures/blocked 任一非空＝板留着＋保留句并进同一条 flash）', () => {
+    const seg = segOf('ExplorerOps.tsx', 'const pasteInto', 2600);
+    expect(seg, '清板条件（全成才清——旧形恒清＝没移走的没法重试）').toContain("clip === c && failures.length === 0 && blocked.length === 0) clip = null;");
+    expect(seg, '保留句并进失败那句（⛔ 另发一颗 flash 盖掉清单——单 toast 后盖前）').toContain("+ keepNote);");
+    expect(seg, 'keepNote 在 cut＋有未成就时非空').toContain("c.mode === 'cut' && (failures.length > 0 || blocked.length > 0) ? t('（剪贴板保留着——没移走的可再粘一次）') : '';");
+    const en = readFileSync(join(REPO, 'src', 'i18n', 'en.ts'), 'utf8');
+    expect(en).toContain("'（剪贴板保留着——没移走的可再粘一次）'");
+  });
+
+  it('M4：多选删目录的台账摘除按颗判（dirRels——isDir 在多选恒 false＝旧判据一次没跑）', () => {
+    const ops = readFileSync(join(REPO, 'src', 'app', 'ExplorerOps.tsx'), 'utf8');
+    expect(ops, 'DialogState delete 形带 dirRels（多选里哪些 target 是目录）').toContain('dirRels?: string[]');
+    expect(ops, 'openUnifiedDelete 多选分支传 dirRels').toContain('dirRels: selInfo.filter((s) => s.isDir).map((s) => s.rel)');
+    const seg = segOf('ExplorerOps.tsx', "d.mode === 'delete'", 1600);
+    expect(seg, 'commit 循环按颗判（dirRels 含的目录摘台账——死 rel 不再残留）').toContain('d.dirRels?.includes(d.targets[i])');
+  });
+
+  it('M12：onMove 有真落定才两刷（landed 标志——旧判据 dirs 恒非空＝零成功也空刷）', () => {
+    const seg = segOf('UnifiedTree.tsx', 'const onMove', 4200);
+    expect(seg, 'landed 标志声明').toContain('let landed = false;');
+    expect(seg, '真落定记账').toContain('landed = true;');
+    expect(seg, '两刷条件化（零成功成功＝⛔ 空刷状态栏——头注原话兑现）').toMatch(/if \(landed\) \{\s*\n\s*onFsChanged\?\.\(\);\s*\n\s*invalidateDirs/);
+    expect(seg, '旧恒真判据摘除').not.toContain('if (dirs.size > 0) onFsChanged?.();');
   });
 });

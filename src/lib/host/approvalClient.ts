@@ -25,7 +25,7 @@ import { t } from '../../i18n';
 import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approvalFacts';
 import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from './desktop';
 
-interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string }
+interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string, caller?: string }
 
 /** 宿主递来的事实＝系统边界外的东西：认形状，认不出来一律折成 `none`（卡照出，⛔ 一句假事实）。 */
 export function factsOf(ev: ApprovalEvent): ApprovalFacts {
@@ -168,6 +168,12 @@ export function installApprovalDock(): void {
     const choices = Array.isArray(e.choices) && e.choices.length ? e.choices : null;
     const facts = factsOf(e);
     const rendered = facts.kind === 'none' ? '' : renderApprovalFacts(facts, t);
+    // 本机信任域②：哪颗进程在请求——数据＝宿主从 OS 现读的管道客户端 pid＋进程名（⛔ 收客户端自报），
+    // 句子归这颗 t()（R224／#143：宿主⛔ 拼人话）。缺席＝老客户端／进程内直发⇒⛔ 编一行。
+    // 摆在最前：人先看清「是谁在要这颗权限」，再看它要对什么动手。
+    const callerLine = typeof e.caller === 'string' && e.caller
+      ? t('请求方进程：{face}', { face: e.caller })
+      : '';
     const outsideLine = typeof e.outside === 'string' && e.outside
       ? (choices
         ? t('目标在工程外（逃生舱，缺省每次询问）：{path}', { path: e.outside })
@@ -181,8 +187,9 @@ export function installApprovalDock(): void {
       id: e.approvalId,
       title: t('⚠ agent 请求执行：{tool}', { tool: e.tool }),
       // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
-      // 切语言也不翻译，也正是 #143 剩下的那半颗。工程外行摆在事实行**之前**（为什么要人点头的第一因）。
-      detail: [outsideLine, warnLine, rendered].filter(Boolean).join('\n'),
+      // 切语言也不翻译，也正是 #143 剩下的那半颗。顺序＝人点头前要读到的三件事：谁在请求（本机信任域②）
+      // → 为什么这一枪要人点头（工程外行）→ 降级警示 → 它要对什么动手（事实行）。
+      detail: [callerLine, outsideLine, warnLine, rendered].filter(Boolean).join('\n'),
       buttons: choices
         ? [
           { value: 'deny', label: t('拒绝') },

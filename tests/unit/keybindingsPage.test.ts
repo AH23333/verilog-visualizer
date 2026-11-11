@@ -39,9 +39,9 @@ describe('B9 ①：投影算子（假命令）', () => {
 
 describe('B9 ②：过滤算子', () => {
   const rows: KeybindingRow[] = [
-    { id: 'editor.gotoLine', title: '转到行…', category: '编辑器', keys: 'Ctrl+G', when: '' },
-    { id: 'view.theme', title: '切换主题', category: '视图', keys: '', when: '' },
-    { id: 'project.reopen', title: '在新窗口打开当前工程目录', category: '工程', keys: '', when: 'projectRoot' },
+    { id: 'editor.gotoLine', title: '转到行…', category: '编辑器', keys: 'Ctrl+G', when: '', overridden: false, hasDefault: true, rebindable: true },
+    { id: 'view.theme', title: '切换主题', category: '视图', keys: '', when: '', overridden: false, hasDefault: false, rebindable: true },
+    { id: 'project.reopen', title: '在新窗口打开当前工程目录', category: '工程', keys: '', when: 'projectRoot', overridden: false, hasDefault: false, rebindable: true },
   ];
   it('四域子串・大小写不敏感', () => {
     expect(filterKeybindings(rows, 'gotoline').map((r) => r.id)).toEqual(['editor.gotoLine']);   // id 域

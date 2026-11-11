@@ -1,3 +1,4 @@
+// AI生成
 ﻿import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
 import { foldArithConstants } from '../lib/displayFold';
 import { serializePaperJson } from '../lib/sandboxSerialize';
@@ -103,7 +104,7 @@ export interface CanvasHandle {
   listInputs: () => { id: string; label: string; type: string; value: string; bits: number }[];
   /** Enumerate all output cells (Lamp/Display/…) — read-only in the side panel. */
   listOutputs: () => { id: string; label: string; type: string; value: string }[];
-  /** 翻转某一位（bitIndex 0 = 最低位）——面板里多位输入逐位编辑用 */
+  /** 翻转某一位（位序左＝高位，bitIndex 从面板左侧数起）——面板里多位输入逐位编辑用 */
   toggleInputBit: (id: string, bitIndex: number) => void;
   /** Toggle a Button/Clock input by cell id (flip its output and propagate). */
   toggleInput: (id: string) => void;
@@ -530,7 +531,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         else settle(circuit, 24);
       } catch { /* ignore */ }
     },
-    /** 翻转第 bitIndex 位（0 = 最低位）。多位 Button 在面板里要能逐位编辑（R102）。 */
+    /** 翻转第 bitIndex 位（位序左＝高位，bitIndex 从面板左侧数起——R102 与 IOPanel 同一约定）。多位 Button 在面板里要能逐位编辑。 */
     toggleInputBit: (id: string, bitIndex: number) => {
       // R112 同 toggleInput：不再"直接拒绝改值"，改成"改完不传播"。
       const paper = paperRef.current;

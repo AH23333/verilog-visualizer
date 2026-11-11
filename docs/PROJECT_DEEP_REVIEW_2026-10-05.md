@@ -2537,3 +2537,28 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 **复工条件**（齐三条即开）：AG-H3 批（agent.rs+spawnFlags 名册尺）落定提交；main.rs 复测 clean；cargo check 恢复可信（空转一圈复测全绿为据）。CF-H1/M1/M2/C1 的床（protocol.rs/bindingsFixtures/bindingsLayer）同候——它们在 ②③ 那两批落定前都⛔ 判卷。
 
 **给下一位的现场警告**：三方共写期间，任何"跑红＝你改坏了"的直觉都⛔ 成立（本轮就差点把 agent.rs 在途乱麻误判成我方 N1 之罪，靠逐 fn 体计数+定义数核验才摘清）——先验判卷可信度，再验自家刀。
+
+# 卷八十二 · R438 施工批收口：三刀落地＋整床收编（2026-11-11 清晨·只此一家在场后首次全线收绿）
+
+## 一、三刀本体（用户令"继续修复和推进"，先修复判卷再动刀）
+1. **判卷复活前提核查**：上轮"15 错"的真身是 `cargo check --workspace` 误编 mcp 辅助 bin（E0601）＋并发窗口的交错读数——两 bin（--bins）当场零错复证。⚠ 教训入卷：上一轮"整 crate 烂床"的结论**下早了**（正确姿势＝先看 --bins 与 --workspace 的差别），本轮推翻自己上卷的半句——卷八十一"判卷此刻不可信"改口为"判卷可用，但须用对 target"。
+2. **N1（#212）**：main.rs watcher 环双比特分诊（watch_event_flags/is_table_overlay_path）＋on_table 腿 emit bindingsChanged（setup/swap 两处）；首跑红两枚自家咬自家（'static 右引号×2、E7 少还闭包尾）——cargo 当场抓，无漏网。证人：cargo 六格矩阵＋ideShell ⑪a 同批改口（117/117）。
+3. **CF-H1（#213）**：CONFIG_WRITE_LOCK＋四臂终点 atomic_write（⛔ 快照网，covered:false 语义保留，坏档拒写/回读自检两道中段纪律原样）。名册三处随迁：谓词扩容 atomic_write（write_with_snapshot 先例同款）、snapshots 册重排＋2 新条目、⑨ 真档对照点迁移（改口留注不静默删）；途中自家 find 串档污染扩展壳册项一枚——②′ 当场报出、HEAD 原文回滚。证人：concurrent_update_config_on_different_keys_lands_both（异键双线程：两键都在+注释保形+可解析）。
+4. **N2（#214，悬案改判结案）**：现读＝R37b"每变更即落盘"缺半截，非协议疑难；undo/redo 各补 commit() 一行。editorHistory 10/10 在场尺未红。
+
+## 二、终判读数（全绿，复跑核验）
+- vitest 全量：**208/208 文件**（含 5 枚 untracked 新尺在场跑绿）
+- cargo 全量：**394 passed; 0 failed; 1 ignored**（首轮唯一红 sys_get_status 复跑＋单跑双绿＝在册 flake 族新样本：同 pid temp 根互踩，CHANGELOG R438 与名册注记，归后续不借刀改题）
+- tsc：0 错
+- writeSites 11/11、selfClaims 4/4、ideShell 117/117、editorHistory 10/10、hostConfig/apiRequired 等邻尺全绿
+
+## 三、整床收编声明（前任卷七十六~七十九代码批）
+前任收工未提交的在途批（~90 tracked 改动＋部分 untracked 资产）与 R438 在 protocol.rs 等同文件物理交错、无法无交互式拆分——**一次收编提交**，message 双线归责（前任四卷收口账引号＋R438 本卷）。untracked 中随批入库：shared/spawnFlags.json、tests/unit/spawnFlags.test.ts、src/lib/sandboxClipboard.ts、tests/unit/sandboxClipboard.test.ts、gateSystemSavePart.test.ts、sandboxVerilogExport.test.ts、verilogReview.test.ts（全数已被双栈判卷亲跑覆盖）。
+**暂扣未入库**（留用户处置，⛔ 擅自删）：docs/mem.txt、docs/ARCHITECTURE_DEEP_DIVE.html、docs/CODE-REVIEW-2026-11-09.md、docs/HANDOFF_2026-11-09.md、docs/GRAPH_ANALYSIS_KERNEL_DESIGN_2026-11-05.md、docs/MCP_DEEP_ANALYSIS_DESIGN_2026-11-04.md、docs/USER_TOOLS_MECHANISM_DESIGN_2026-11-05.md、docs/arch-diagrams/、test_files/新文件夹（2）/（目录名直指杂物）、.workbuddy/。判据：或系工具运行产物/或系他方工作草稿，入库与否是内容裁决不是卫生裁决——点名留给用户。
+
+## 四、销账余量（截至 R438）
+已结：H1a/H1b/H2/H3/AG-H1/AG-H3/CO-H1/N1/CF-H1/N2（＋AG-M1 脱嫌结案）。
+仍账：H1c·AG-H2（产品裁决题，两份问句在各卷在册）、M1（夹具加案）、M2（audit 一行）、M3（用户文档段）、C1（撞键告警——与 M1 同小批）、sys_get_status temp 根 flake（CHANGELOG 在册）。
+下一刀建议：M1+C1+M2 合并"夹具与告警小批"；M3 纯文档；裁决题向用户要答案后开工。
+
+*取证口径：本卷所有读数出自 2026-11-11 晨亲手跑批（vitest 208/cargo 394/tsc 0/各定向尺），首跑红与翻案处均留原始形状未粉饰。*

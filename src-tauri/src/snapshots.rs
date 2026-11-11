@@ -13,6 +13,8 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// 保留最近几版（每版一颗目录）。帽是产品裁量：够退回"刚才那一步"，而⛔ 让 `.vv/` 长成盘洞。
@@ -24,6 +26,16 @@ pub(crate) const INDEX_NAME: &str = "index.jsonl";
 pub(crate) fn root_of_snapshots(root: &Path) -> PathBuf {
     root.join(".vv").join("snapshots")
 }
+
+/// H1b 第二刀（账本卷七十二 L2196）：三颗网口（write／delete／delete_tree）的**进程内临界区
+/// 总闸**——「读旧文→占槽→落槽→rename 顶替→记 index→剪枝」整段排队。为什么不止 mkdir 占槽＋
+/// 追加锁两颗单点原子：**段与段之间**还有脸——Windows 的读柄（`fs::read` 无 FILE_SHARE_DELETE）
+/// 与并发 MoveFileExW 顶替互拒（os error 5 假失败那族，8 线程证人首跑点名）、prune 的 index
+/// 读改写重落与并发续行互丢——整段不排队＝单点原子救一个漏两个。锁序恒定（⛔ 环）：
+/// TABLE（protocol 表写锁）→ SNAP（这颗）→ append.lock → OS；snapshots ⛔ 反向回调
+/// protocol 写臂。跨进程（两具桌面壳同工程）＝H1c/AG-H2 裁决在案，这颗只焊进程内；
+/// 跨进程那一面由 mkdir 占槽＋append.lock 两颗单边地板各兜各的。
+static SNAP_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 fn next_seq(root: &Path) -> u64 {
     let dir = root_of_snapshots(root);
@@ -42,10 +54,37 @@ fn next_seq(root: &Path) -> u64 {
     max + 1
 }
 
+/// H1b（账本卷七十二 L2196）：**独占占槽**。旧形 `next_seq` 起号后没有任何独占那一拍——
+/// 并发两枪同号，两次 `fs::write` 落进同一颗槽目录互相盖掉对方的快照正文＝回退网悄悄丢版，
+/// 而两枪回包还各自报 `Some(seq)` 说留了。修＝`create_dir` 那一拍 OS 原子占位：已在
+/// （别的线程/进程同一拍占了同一颗号）⇒ `AlreadyExists` ⇒ 让号 +1 重试。
+/// mkdir 的原子性对**不认锁的写手**（扩展壳那侧同款 nextSeq）也兜底：它抢到这颗号 ⇒ 我们让，
+/// 反之亦然——比锁更强的地板。让过 `SEQ_ROLL_CAP` 颗还在撞＝盘状态可疑（权限/被占），照实报错
+/// （这一枪拒写/拒删，③ 的语义一颗不松）。
+const SEQ_ROLL_CAP: u32 = 1000;
+fn claim_seq_slot(root: &Path) -> std::io::Result<u64> {
+    let dir = root_of_snapshots(root);
+    fs::create_dir_all(&dir)?;
+    let mut seq = next_seq(root);
+    for _ in 0..SEQ_ROLL_CAP {
+        match fs::create_dir(dir.join(seq.to_string())) {
+            Ok(()) => return Ok(seq),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => seq += 1,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other(format!(
+        "槽号连让 {SEQ_ROLL_CAP} 颗都在撞（{}）——盘状态可疑，这一枪拒动",
+        dir.display()
+    )))
+}
+
 /// 写前快照＋落盘。`Err` 的唯一含义＝**这一枪没写**（盘上还是原样）。
 /// R284／#179 尾格：交回 `Some(seq)`＝这一枪真留了上一版；`None`＝透传三支（根外／新建／）之任一。
 /// （回包 snapshot 键的主人＝这颗返回值，⛔ 让调用方回头看目录猜。）
 pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Result<Option<u64>, std::io::Error> {
+    // H1b 第二刀：整段进进程内临界区（见 SNAP_WRITE_LOCK 头上那段——单点原子救不了段与段之间的脸）。
+    let _snap = SNAP_WRITE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // ① 工程根之外：直写（那颗⛔ 是这颗工程的账）。
     let rel = match path.strip_prefix(root) {
         Ok(r) => r.to_path_buf(),
@@ -56,7 +95,7 @@ pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Res
         return atomic_write(path, bytes).map(|_| None);
     }
     let old = fs::read(path)?;
-    let seq = next_seq(root);
+    let seq = claim_seq_slot(root)?;
     let slot = root_of_snapshots(root).join(seq.to_string()).join(&rel);
     if let Some(parent) = slot.parent() {
         fs::create_dir_all(parent)?;
@@ -64,29 +103,37 @@ pub(crate) fn write_with_snapshot(root: &Path, path: &Path, bytes: &[u8]) -> Res
     // ③ 快照写不成 ⇒ 整颗拒写。
     fs::write(&slot, &old)?;
     // 原子落盘（异常恢复面⑤）：写到一半断电/杀进程＝盘上要么旧文要么新文，⛔ 半截档带病。
-    if let Err(e) = atomic_write(path, bytes) {
-        let _ = fs::remove_file(tmp_name_of(path));   // 失败那枪的半截临时档顺手收（⛔ 留垃圾）
-        return Err(e);
-    }
+    // 临时档的生死归 `atomic_write` 一颗主人（名字带序号后这里也猜不中该收哪颗，⛔ 留第二只手）。
+    atomic_write(path, bytes)?;
     record_index(root, seq, &rel, old.len(), bytes.len(), false);   // 覆盖行无 op（与删除行区分——扩展壳同规）
     prune(root);
     Ok(Some(seq))
 }
 
-/// 原子落盘的临时名（同目录＝同卷＝rename 才真原子；pid 后缀＝进程间⛔ 撞名）。
+/// 原子落盘的临时名（同目录＝同卷＝rename 才真原子）。`pid＋进程内序号`＝进程间**和同进程各枪**
+/// 都 ⛔ 撞名——旧形只带 pid：两线程并发盖同一颗档共用同一颗临时名，半截正文互相盖、rename 互相
+/// 顶掉对方的顶替对象（os error 2 那族假失败，H1b 证人首跑点名的就是这半张脸）。
+/// 序号恒新 ⇒ 两个写手两个名字，各自的失败路径各收各的残骸。
+static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 fn tmp_name_of(path: &Path) -> PathBuf {
-    path.with_extension(format!("vv-tmp-{}", std::process::id()))
+    let n = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    path.with_extension(format!("vv-tmp-{}-{n}", std::process::id()))
 }
 
 /// 异常恢复面⑤（2026-11-08 崩溃批）：**原子写**——临时档写全＋rename 顶替。旧形 `fs::write` 直写：
 /// 杀进程/断电那一拍＝盘上落半截正文，重开后半截当正常档伺候（快照里那版要用户自己去找＝带病运行）。
 /// Windows 的 `fs::rename` ⛔ 盖已有档 ⇒ MoveFileExW REPLACE_EXISTING＋WRITE_THROUGH（写穿＝掉电那拍
 /// 缓存里的也算落——⛔ 只换名字不换数据落地的假原子）；posix 的 rename 本就盖＋同卷原子。
-/// 残余在案：死在 rename **之前**那一拍＝临时档留在盘上（目标原样无损）；名字带 pid＝复跑同位覆盖，
-/// ⛔ 扫别人 pid 的残骸（看不见就不捡，⛔ 赌"那不是别人正在写的"）。
+/// 临时档的**生死归这一颗主人**（名字带序号后调用方也猜不中该收哪颗，⛔ 留第二只手）：
+/// 半截写败／rename 失败都当场收走残骸。残余在案：死在 rename **之前**那一拍＝临时档留在盘上
+/// （目标原样无损）；名字带 pid＋序号＝复跑同位覆盖，⛔ 扫别人 pid 的残骸
+/// （看不见就不捡，⛔ 赌"那不是别人正在写的"）。
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = tmp_name_of(path);
-    fs::write(&tmp, bytes)?;
+    if let Err(e) = fs::write(&tmp, bytes) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
     if let Err(e) = replace_file(&tmp, path) {
         let _ = fs::remove_file(&tmp);
         return Err(e);
@@ -120,6 +167,8 @@ fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
 ///  ③ 快照写不成 ⇒ 整颗拒删：删了而没快照＝不可恢复，比不删更坏。
 /// 索引行的 `newBytes`＝0（删＝换成空）；消费端 `restore` 按槽写字节回原路径＝"删错了"退得回来。
 pub(crate) fn delete_with_snapshot(root: &Path, path: &Path) -> Result<Option<u64>, std::io::Error> {
+    // H1b 第二刀：整段进进程内临界区（write 口同款——读旧文/占槽/记行/摘档都是同一段的脸）。
+    let _snap = SNAP_WRITE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     // ① 工程根之外：直删（那颗⛔ 是这颗工程的账）。
     let rel = match path.strip_prefix(root) {
         Ok(r) => r.to_path_buf(),
@@ -130,7 +179,7 @@ pub(crate) fn delete_with_snapshot(root: &Path, path: &Path) -> Result<Option<u6
         return Ok(None);
     }
     let old = fs::read(path)?;
-    let seq = next_seq(root);
+    let seq = claim_seq_slot(root)?;
     let slot = root_of_snapshots(root).join(seq.to_string()).join(&rel);
     if let Some(parent) = slot.parent() {
         fs::create_dir_all(parent)?;
@@ -148,11 +197,13 @@ pub(crate) fn delete_with_snapshot(root: &Path, path: &Path) -> Result<Option<u6
 /// 先把整棵树留完、再删树；中途留不成 ⇒ `Err`＝整颗拒删（已留的槽是多余而真实的版，⛔ 幽灵行）。
 /// `rels`＝树内每颗档的**根相对名**（调用方先数过、验过帽——帽的裁量归调用方，这里只管留与删）。
 pub(crate) fn delete_tree_with_snapshot(root: &Path, base: &Path, rels: &[PathBuf]) -> Result<u64, std::io::Error> {
-    let seq = next_seq(root);
+    // H1b 第二刀：整段进进程内临界区（write 口同款——整树留版同段互斥，别枪的 prune/续行插不进来）。
+    let _snap = SNAP_WRITE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    // H1b：起号即占槽（mkdir 原子占位）——空目录那一腿的「空槽」就是这颗占下的目录本身。
+    let seq = claim_seq_slot(root)?;
     if rels.is_empty() && base.is_dir() {
         // 空目录删（扩展壳拍板形同修：「目录的存在本身也是状态」）＝空槽＋一行 dir 标记——
         // 旧形静默吞掉这维（rels 空＝整颗网口空跑），差分台格八 folder-tree 三颗就是这么漏的。
-        fs::create_dir_all(root_of_snapshots(root).join(seq.to_string()))?;
         let rel = base.strip_prefix(root).unwrap_or(base).to_string_lossy().replace('\\', "/");
         record_dir_delete_index(root, seq, &format!("{}/", rel.trim_end_matches('/')));
         prune(root);
@@ -201,13 +252,44 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
+/// AG-H1（账本卷七十四 L2273）：索引追加的互斥。旧形裸 `writeln!`＝两写手（桌面多线程／
+/// 多实例同工程）并发续行可撕——`writeln!` 的正文与 `\n` 分两颗写，别人的整行插进中间＝
+/// 半行 JSON／两行并一行，`listSnapshots`/`restore` 的读端整档告警。修＝`append.lock`
+/// 独立锁档（audit.rs `audit_append_lock` 同款：std `File::lock`＝OS 字节锁，柄在锁在、
+/// drop 放锁，持者崩死 OS 收尸放锁 ⛔ 永逸悬锁；⛔ 锁 index.jsonl 本体——那会把不认锁的
+/// 扩展壳写手直接拒在门外，撕行照旧还添一颗假失败）。写＝**单颗 `write_all` 整行含 `\n`**
+/// （append 模式定位与写同一颗系统调用＝EOF 不撕）。锁拿不到＝**这行不落**（⛔ 无锁裸写）：
+/// 缺行＝那一版 `listSnapshots` 不显示，槽与正文都还在盘上；撕行＝账本形状坏，整档读不出。
+/// 单边锁协议照实：扩展壳写手不认这颗锁（两壳共认＝H1c/AG-H2 裁决在案）——本锁焊死的是
+/// 桌面多线程/多实例互撕那族。
 fn append_index_line(root: &Path, line: &str) {
     let dir = root_of_snapshots(root);
-    let _ = fs::create_dir_all(&dir);
-    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join(INDEX_NAME)) {
-        let _ = writeln!(f, "{line}");
-    } else {
-        eprintln!("[vv-host] 快照索引写不进 index.jsonl（那一版文件本身在盘上）");
+    if let Err(e) = fs::create_dir_all(&dir) {
+        eprintln!("[vv-host] 快照索引目录建不成（这一行没落，那一版的槽与正文都在盘上）: {e}");
+        return;
+    }
+    let _append_lock = match OpenOptions::new().read(true).write(true).create(true).open(dir.join("append.lock")) {
+        Ok(f) => match f.lock() {
+            Ok(()) => f,
+            Err(e) => {
+                eprintln!("[vv-host] 快照索引追加锁拿不到（这一行没落，那一版的槽与正文都在盘上）: {e}");
+                return;
+            }
+        },
+        Err(e) => {
+            eprintln!("[vv-host] 快照索引追加锁开不成（这一行没落，那一版的槽与正文都在盘上）: {e}");
+            return;
+        }
+    };
+    match OpenOptions::new().create(true).append(true).open(dir.join(INDEX_NAME)) {
+        Ok(mut f) => {
+            let mut buf = line.to_string();
+            buf.push('\n');
+            if let Err(e) = f.write_all(buf.as_bytes()) {
+                eprintln!("[vv-host] 快照索引写不进 index.jsonl（那一版文件本身在盘上）: {e}");
+            }
+        }
+        Err(e) => eprintln!("[vv-host] 快照索引写不进 index.jsonl（那一版文件本身在盘上）: {e}"),
     }
 }
 
@@ -283,7 +365,17 @@ mod tests {
         // 新建臂同走原子写（②支）＋同目录临时名形状钉（同卷＝rename 才真原子）。
         write_with_snapshot(&root, &root.join("fresh.v"), b"module f; endmodule").unwrap();
         assert_eq!(fs::read_to_string(root.join("fresh.v")).unwrap(), "module f; endmodule");
-        assert_eq!(tmp_name_of(&Path::new("sub").join("a.v")), Path::new("sub").join(format!("a.vv-tmp-{}", std::process::id())));
+        // 同目录＝同卷形状照旧＋pid 打头（序号收尾——名字带序号后恰等 pin 不了，钉前缀形状）；
+        // 同进程两枪临时名必须不同（H1b 证人点名的互顶那半张脸）。
+        let t1 = tmp_name_of(&Path::new("sub").join("a.v"));
+        let t2 = tmp_name_of(&Path::new("sub").join("a.v"));
+        assert_eq!(t1, Path::new("sub").join(t1.file_name().unwrap().to_string_lossy().to_string()));
+        assert!(
+            t1.file_name().unwrap().to_string_lossy()
+                .starts_with(&format!("a.vv-tmp-{}-", std::process::id())),
+            "同目录同卷＋pid 打头照旧：{t1:?}"
+        );
+        assert_ne!(t1, t2, "同进程两枪临时名要不同（并发盖同一颗档的 rename 互顶在册）");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -300,6 +392,9 @@ mod tests {
         let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
         assert_eq!(index.lines().count(), 1, "index 要记下这一版");
         assert!(index.contains("\"seq\":1") && index.contains("top.djs"), "红名要点名 seq 与 rel：{index}");
+        // AG-H1 追加锁档常驻在位——差分翼按纪律①同族摘了这颗的脸（扩展壳无此档），
+        // 存在性在此钉住：append 后档在盘上（柄在锁在、drop 放锁，档本体常驻）。
+        assert!(root.join(".vv/snapshots/append.lock").is_file(), "追加锁档要在位（AG-H1 append 后常驻）");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -464,5 +559,72 @@ mod tests {
         assert!(!index2.contains("\"op\""), "覆盖行⛔ 带 op：{index2}");
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&root2);
+    }
+
+    /// H1b／AG-H1（账本卷七十二 L2196／卷七十四 L2273）：并发 N 枪盖**同一颗档** ⇒ 每枪交回
+    /// **各不相同的** `Some(seq)`（链形快照：最小 seq 留原始正文，后续每颗留它顶替掉的上一份，
+    /// 各自完整可读）＋index 恰 N 行、每行整行解析得出。
+    /// 旧形三颗洞：`next_seq`＝read_dir 取 max+1 **无独占** ⇒ 两枪同号互顶——同一颗槽目录两次
+    /// `fs::write` 盖掉对方的快照正文＝回退网悄悄丢版，而两枪回包还各自报 `Some(seq)` 说留了；
+    /// `append_index_line` 裸 `writeln!` ⇒ 多枪并发续行可撕（半行 JSON／两行并作一行）；
+    /// 整段不排队 ⇒ Windows 读柄（无 FILE_SHARE_DELETE）与并发 MoveFileExW 顶替互拒
+    /// （os error 5 假失败那族）。
+    /// 反向自证：把 `claim_seq_slot` 的 mkdir 占位摘回 read_dir max+1 直用 ⇒ 同号互顶红；
+    /// 摘掉 `append_index_line` 的追加锁 ⇒ 高并发撕行红；摘掉 `SNAP_WRITE_LOCK` ⇒ 假失败红。
+    #[test]
+    fn concurrent_writes_get_distinct_seqs_and_whole_index_lines() {
+        let root = tmp("conc");
+        fs::write(root.join("top.djs"), "OLD").unwrap();
+        const N: usize = 8;
+        let barrier = std::sync::Barrier::new(N);
+        let seqs: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
+        let (root, barrier, seqs) = (&root, &barrier, &seqs);   // 借影先持：spawn(move) 只搬引用，root 本体留在原地
+        std::thread::scope(|s| {
+            for i in 0..N {
+                s.spawn(move || {
+                    barrier.wait();
+                    let seq = write_with_snapshot(root, &root.join("top.djs"), format!("NEW{i}").as_bytes())
+                        .expect("并发盖同一颗档也要各自留版")
+                        .expect("在盘的档被盖＝留了版");
+                    seqs.lock().unwrap_or_else(|p| p.into_inner()).push(seq);
+                });
+            }
+        });
+        let got = {
+            let mut g = seqs.lock().unwrap_or_else(|p| p.into_inner());
+            std::mem::take(&mut *g)
+        };
+        assert_eq!(got.len(), N, "N 枪 N 个 Some(seq)——有枪连版都没留上：{got:?}");
+        let mut uniq = got.clone();
+        uniq.sort_unstable();
+        uniq.dedup();
+        assert_eq!(uniq.len(), N, "并发同号互顶＝回退网丢版（H1b）：{:?} 每枪该各占一颗槽", got);
+        // 链形快照（串行化后每枪读到的「旧文」都是真实在盘的上一版）：最小 seq 那颗＝原始正文 OLD
+        // （回退网的根 ⛔ 丢），后续每颗＝它顶替掉的上一份（OLD 或先落那枪的 NEWi——⛔ 半截/交织）。
+        let mut sorted = got.clone();
+        sorted.sort_unstable();
+        for (n, seq) in sorted.iter().enumerate() {
+            let slot = root.join(".vv/snapshots").join(seq.to_string()).join("top.djs");
+            let body = fs::read_to_string(&slot).unwrap();
+            let valid: Vec<String> = std::iter::once("OLD".to_string())
+                .chain((0..N).map(|i| format!("NEW{i}")))
+                .collect();
+            assert!(valid.contains(&body), "槽 {seq}（第 {n} 颗）的快照正文半截/交织：{body:?}");
+        }
+        let first_slot = root.join(".vv/snapshots").join(sorted[0].to_string()).join("top.djs");
+        assert_eq!(fs::read_to_string(&first_slot).unwrap(), "OLD", "最小 seq 那颗留的必须是原始正文（回退网的根）");
+        // AG-H1：index 恰 N 行、每行整行解析得出（撕行＝半行 JSON 解析炸／两行并作一行数不对）。
+        let idx = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        let lines: Vec<&str> = idx.lines().collect();
+        assert_eq!(lines.len(), N, "N 枪 N 行 index（AG-H1 撕行在案）：{idx}");
+        for l in &lines {
+            let row: serde_json::Value = serde_json::from_str(l)
+                .unwrap_or_else(|e| panic!("index 行被撕了（AG-H1）：{l:?}（{e}）"));
+            assert!(row["seq"].is_u64() && row["rel"].is_string(), "行形状要在：{l}");
+        }
+        // 目标档本体＝某一枪的整颗正文（⛔ 半截／两枪字节交织）。
+        let final_body = fs::read_to_string(root.join("top.djs")).unwrap();
+        assert!((0..N).any(|i| final_body == format!("NEW{i}")), "正文被撕/交织：{final_body:?}");
+        let _ = fs::remove_dir_all(&root);
     }
 }

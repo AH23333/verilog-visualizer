@@ -2,7 +2,7 @@
   "note": "R199／#116：`verilogViz.*` 折叠的成对判据。同一张表两壳各吃一遍——TS 那半颗吃 `shared/hostConfig.ts` 的 `foldVVSettings`，Rust 那半颗吃 `src-tauri/src/protocol.rs` 的镜像折叠。改一边不改另一边 ⇒ vitest 与 `cargo test` 各红一头。expect 里 `null` 表示那颗键⛔ 在场（交回的是「没说」）。ignored 按 key 排序后逐颗相等。",
   "cases": [
     {
-      "name": "空原始值＝15 颗全默认（默认表本体在这里钉住）",
+      "name": "空原始值＝17 颗全默认（默认表本体在这里钉住）",
       "raw": {},
       "expect": {
         "compile.topModule": null,
@@ -10,6 +10,7 @@
         "compile.noFlatten": false,
         "compile.noOpt": false,
         "compile.autoRecompile": true,
+        "compile.timeoutMs": 120000,
         "sandbox.gridSize": 16,
         "sandbox.showGrid": true,
         "sandbox.snapToGrid": true,
@@ -53,6 +54,31 @@
         "compile.yosysOptions": "-D FOO=1 -q"
       },
       "ignored": []
+    },
+    {
+      "name": "CO-H1：编译看门狗时限收下界内的值（真想调小/调大看门狗的那颗）",
+      "raw": {
+        "compile.timeoutMs": 45000
+      },
+      "expect": {
+        "compile.timeoutMs": 45000
+      },
+      "ignored": []
+    },
+    {
+      "name": "CO-H1：编译看门狗时限越下界（5000）＝range 回落默认（配成 1 秒＝每颗正常编译都吃 TIMEOUT）",
+      "raw": {
+        "compile.timeoutMs": 1000
+      },
+      "expect": {
+        "compile.timeoutMs": 120000
+      },
+      "ignored": [
+        {
+          "key": "compile.timeoutMs",
+          "why": "range"
+        }
+      ]
     },
     {
       "name": "布尔写成字符串＝type 不认",

@@ -65,6 +65,7 @@ export const SETTINGS_DESC: Record<string, string> = {
   'compile.noFlatten': '编译时不平铺设计（保留模块层级）',
   'compile.noOpt': '编译时关闭优化',
   'compile.autoRecompile': '源文件改动后自动重新编译',
+  'compile.timeoutMs': '编译看门狗硬时限（毫秒）——挂死的综合到点被停',
   'sandbox.gridSize': '画布网格大小',
   'sandbox.showGrid': '在画布上显示网格',
   'sandbox.snapToGrid': '放置器件与连线时吸附到网格',

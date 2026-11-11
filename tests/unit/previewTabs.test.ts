@@ -3,7 +3,7 @@
  *  ① 台账（mark/isPreview/pin/clear 的立旗转正清旗＋订阅拍 no-op 纪律）；
  *  ② 换档判定（planPreviewSwap：旧≠新才关旧／同 id 原位复用⛔ 自己关自己）；
  *  ③ 接线钉（openSource 预览三件套／编辑即转正／onDidRemovePanel 清旗／tab class 同步两腿／
- *     统一树 activate 预览＋双击转正／legacy 节同口径／TabMenu 双击＋保持打开／i18n／css 斜体）。
+ *     统一树 activate 预览＋双击转正／三节逐节递预览臂／TabMenu 双击＋保持打开／i18n／css 斜体）。
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -86,9 +86,12 @@ describe('B32 ③：接线钉', () => {
     expect(tree).toContain('onDoubleClick={() => onRowDoubleClick(n)}');
     expect(tree).toContain('if (!isDocRel(rel)) onOpenFile(rel);');
   });
-  it('legacy 编译源码节同口径：activate 预览＋行双击转正', () => {
-    expect(shell).toContain("openSource(id.slice(4), undefined, { preview: true });");
-    expect(shell).toContain("if (p.node.id.startsWith('src:')) openSource(p.node.id.slice(4));");
+  it('编译源码节同口径（4-①：三节共用一颗 UnifiedTree——预览臂逐节递，⛔ 只给资源管理器）', () => {
+    // 旧形＝legacy 平铺树在壳里手写 `openSource(id.slice(4), …, { preview: true })`；4-① 后三节都是
+    //  UnifiedTree 的过滤实例，activate 预览／行双击转正的编排全住树侧（上一格已钉），壳只逐节递臂。
+    expect(shell).toContain("fileFilter={isVerilogPath} sectionName={t('编译源码')} sectionId=\"src\"");
+    const arms = shell.match(/onPreviewFile=\{\(rel\) => openSource\(rel, undefined, \{ preview: true \}\)\}/g) ?? [];
+    expect(arms.length, '三节（资源管理器／编译源码／沙盒文档）各一臂——新加一节忘了递＝那节 activate ⛔ 预览').toBe(3);
   });
   it('IdeShell 递预览分流', () => {
     expect(shell).toContain('onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}');

@@ -1320,11 +1320,9 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B22：固定 tab（已摘除——community dockview 无 PinnedTabs module，pin 本体死＝死钮不上架） =====
 
-  // ===== 长任务面②：放弃等待（诚实放弃——等待面的事，引擎/协议无取消通道） =====
+  // ===== 长任务面②：放弃等待（搜索仍无取消通道；编译只留「没有 worker」那条兜底路的诚实注） =====
   '放弃': 'Abandon',
-  '放弃编译': 'Abandon compile',
   '放弃搜索': 'Abandon search',
-  '放弃这轮编译（综合若在跑，跑完结果不落盘）': 'Abandon this compile (if synthesis is still running, its result will not be written or shown)',
   '放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）': 'Abandon this search (the host-side request runs to completion; its result is discarded, never shown)',
   '已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。': 'Compile abandoned — if synthesis is still running, its result will not be written or shown.',
 
@@ -1338,6 +1336,9 @@ export const EN: Record<string, string> = {
   '清单很长——{label}只显示前 {shown} 颗（共 {total}）': 'Long list — {label}showing first {shown} (of {total})',
   '清单很长——只显示前 {shown} 颗（共 {total}）': 'Long list — showing first {shown} (of {total})',
   '清单很长——各类只显示前 {cap} 颗（{detail}）': 'Long list — showing first {cap} per section ({detail})',
+
+  // ===== hunt-多选 M3：剪切部分失败留板说句 =====
+  '（剪贴板保留着——没移走的可再粘一次）': '(Clipboard kept — items not moved can be pasted again)',
 
   // ===== UI 拉齐批 B23：输出面板查找 =====
   '在输出中查找': 'Find in output',
@@ -1413,6 +1414,7 @@ export const EN: Record<string, string> = {
   '编译时不平铺设计（保留模块层级）': 'Do not flatten the design (keep module hierarchy)',
   '编译时关闭优化': 'Disable optimization during compile',
   '源文件改动后自动重新编译': 'Recompile automatically when sources change',
+  '编译看门狗硬时限（毫秒）——挂死的综合到点被停': 'Compile watchdog hard deadline (ms) — a hung synthesis is killed at this point',
   '画布网格大小': 'Canvas grid size',
   '在画布上显示网格': 'Show grid on the canvas',
   '放置器件与连线时吸附到网格': 'Snap parts and wires to the grid',
@@ -1536,6 +1538,7 @@ export const EN: Record<string, string> = {
   '记住我的选择，不再询问': 'Remember my choice and don’t ask again',
   '本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。': 'Open in current window is not yet supported (in-window root swap awaits the host side); opened in a new window instead.',
   '记住的选择没写成（{e}）': 'Failed to save the remembered choice ({e})',
+  '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。': 'Which window to open in: on = new window, off = current window, prompt = ask each time.',
   '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” swaps the project root atomically in the same process (on failure the old root is kept).',
 
   // ===== 批次⑮／§6-B：同窗换根接真（swap_project_root；失败文案映射住 rootSwap.ts） =====
@@ -1597,6 +1600,7 @@ export const EN: Record<string, string> = {
   // ===== §2.3 第二梯队：工程外三档的桌面浮卡（approvalClient 三选一卡） =====
   '本会话允许': 'Allow for this session',
   '永久允许': 'Always allow',
+  '请求方进程：{face}': 'Requesting process: {face}',
   '目标在工程外（逃生舱，缺省每次询问）：{path}': 'Target is outside the project (escape hatch; ask every time by default): {path}',
   '目标在工程外（逃生舱）：{path}': 'Target is outside the project (escape hatch): {path}',
   'API 工具「{id}」已在工程外执行：{path}': 'API tool "{id}" ran outside the project: {path}',

@@ -932,7 +932,9 @@ describe('R371／#202：⑪ watch 事件链（外部改盘→壳自动刷新）�
     expect(cargoToml, 'notify 钉 7.x（选型 why 在 Cargo.toml 注释里）').toContain('notify = "7"');
     expect(cargoToml, '防抖二选一的 why（手写 mpsc＋时间窗 vs debouncer 全家桶）').toContain('notify-debouncer');
     expect(cargoToml, '选型注记挂 R371').toContain('R371');
-    expect(rsCode, 'watcher 线程主人（§6-B：拥有权随 ProjectWatcher 交回调用方——换根要能据此回滚）').toContain("fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {");
+    expect(rsCode, 'watcher 线程主人（§6-B：拥有权随 ProjectWatcher 交回调用方——换根要能据此回滚；N1/卷八十起带 on_table 表拍腿）').toContain("fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static, on_table: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {");
+    expect(rsCode, 'N1 分诊主人：一发事件双比特（通用变更, 摸没摸表）——doc 窗折叠视图靠这条腿跟手编表').toContain('fn watch_event_flags(event: &notify::Event) -> (bool, bool) {');
+    expect(rsProd, 'N1 专推腿接线：表拍到了也要 emit bindingsChanged（setup 与 swap 两处接线各一发）').toContain('"op": "bindingsChanged"');
     expect(rsCode, '递归 watch（整棵工程；§6-B 起挂不上＝Err 交回调用方据此回滚）').toContain('watcher\n        .watch(&root, RecursiveMode::Recursive)');
     expect(rsProd, 'setup 接线（project_dir 定下就起 watcher——emit 闭包交进 on_change）').toContain('match spawn_project_watcher(root.clone(), {');
     expect(rsProd, '拥有权落 AppState.project_watcher（⛔ 起完就丢——drop＝stop 会当场掐死）').toContain('Ok(watcher) => *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher)');

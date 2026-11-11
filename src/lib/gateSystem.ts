@@ -1,3 +1,4 @@
+// AI生成
 // 部件（自定义门 / 编译子模块）绑定系统 —— 编译模式文件系统语义在沙盒的落地。
 //
 // 编译模式的架构（fileStore.ts / App.resolveDependencies / buildViewJson）：
@@ -303,33 +304,27 @@ export function resolveDefCircuit(name: string, scope = ''): any | null {
 
 // ============ 部件文件写入（可编辑 .djs）============
 
-/** 唯一 .djs 文件名（store 层去重） */
-function uniqueDjsName(files: SandboxFile[], name: string): string {
-  if (!files.some((f) => f.name === name)) return name;
-  const dot = name.lastIndexOf('.');
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const ext = dot > 0 ? name.slice(dot) : '';
-  let n = 1;
-  while (files.some((f) => f.name === `${stem}_${n}${ext}`)) n++;
-  return `${stem}_${n}${ext}`;
-}
-
 /**
  * 在 folder 下写入/覆盖一个可编辑部件文件（role:'part'，cells 画布格式）。
  * 绑定名 = 文件名去扩展名。返回落盘文件。
+ *
+ * ⚠ 同名＝覆盖原档，⛔ 不去重改名（R3.1 审查修正）：这是「保存／写回」语义——
+ * 同一部件反复保存、快照恢复、重复导入都应更新**同一颗文件**，让绑定名继续命中。
+ * 曾用本地 `_N` 后缀去重：二次保存落成 `name_1.djs`，绑定名变 `name_1`，
+ * 按原名 resolvePartRef 永远解析不到新内容 ⇒ 用户改动"消失"、垃圾档无限堆。
+ * 文件夹同名占用由 store.create 内 getUniqueName 兜底（` (N)` 后缀统一纪律）。
  */
 export function savePartFile(name: string, cellsJson: any, folder = ''): SandboxFile {
   const files = sandboxStore.list();
   const fname = (folder ? folder + '/' : '') + name + '.djs';
-  const target = uniqueDjsName(files, fname);
   const cellsText = typeof cellsJson === 'string' ? cellsJson : JSON.stringify(cellsJson);
-  const existing = files.find((f) => f.name === target);
+  const existing = files.find((f) => f.name === fname);
   if (existing) {
     sandboxStore.save(existing.id, cellsText);
     sandboxStore.setRole(existing.id, 'part');
     return sandboxStore.get(existing.id)!;
   }
-  const created = sandboxStore.create(target, 'part');
+  const created = sandboxStore.create(fname, 'part');
   sandboxStore.save(created.id, cellsText);
   return sandboxStore.get(created.id)!;
 }

@@ -83,6 +83,7 @@
     "compile.noFlatten",
     "compile.noOpt",
     "compile.autoRecompile",
+    "compile.timeoutMs",
     "sandbox.gridSize",
     "sandbox.showGrid",
     "sandbox.snapToGrid",
@@ -245,6 +246,21 @@
       "ok": true,
       "norm": "strict",
       "normText": "\"strict\""
+    },
+    {
+      "name": "CO-H1：看门狗时限收下界内的数（真想调那颗的写法）",
+      "key": "compile.timeoutMs",
+      "value": 45000,
+      "ok": true,
+      "norm": 45000,
+      "normText": "45000"
+    },
+    {
+      "name": "CO-H1：看门狗时限越下界（5000）＝range（配成 1 秒＝每颗正常编译都吃 TIMEOUT）",
+      "key": "compile.timeoutMs",
+      "value": 1000,
+      "ok": false,
+      "why": "range"
     }
   ]
 }

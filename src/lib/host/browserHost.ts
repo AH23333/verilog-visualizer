@@ -21,7 +21,7 @@ const nope = (method: string): Promise<never> => Promise.reject(new HostUnsuppor
 
 /** 浏览器档的默认配置（R203 起可被 updateConfig 原地改——dev 预览要能演束2 那张设置脸） */
 let browserCfg: HostConfig = {
-  compile: { noFlatten: false, noOpt: false, autoRecompile: true },
+  compile: { noFlatten: false, noOpt: false, autoRecompile: true, timeoutMs: 120000 },
   sandbox: {
     gridSize: 16, showGrid: true, snapToGrid: true, wireStyle: 'metro',
     defaultBits: 1, autoStartSim: true, simSpeedMs: 10, foldConstants: true,

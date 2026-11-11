@@ -1671,6 +1671,45 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     expect(autoRow, '零张照收那一发照旧进账（⛔ 与拒单混同一种 verdict）').toBeTruthy();
   });
 
+  // H2（账本卷七十九）：doc:completeBindings 的 hits **逐颗**形状闸。旧形三张脸：数字 ctx 折进
+  // completePlan 炸 TypeError ⇒ bindingsWriteFailed（error 账——错归因到「写失败」）；name 含 `::`
+  // ⇒ 三段键真落表；绝对 file 照收。新形：坏一颗＝整枪 editRefused badHits（⛔ 静默跳过、⛔ 报成
+  // 写失败），why 与桌面 doc 通道逐字同串。合法 hit 照写。
+  it('H2：hits 逐颗形状闸——数字 ctx／name 含::／绝对 file＝editRefused badHits（⛔ bindingsWriteFailed、⛔ 落表），合法 hit 照写', async () => {
+    const { panel } = await openDoc('D:/p/画布甲.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":true}}' });
+    const rootTable = vscode.Uri.file('D:/p/.verilogviz.json').path.toLowerCase();
+    const rootBindings = (): string[] => Object.keys((JSON.parse(new TextDecoder().decode(vscode.state.files.get(rootTable)!)) as { bindings?: Record<string, string> }).bindings ?? {});
+    expect(rootBindings(), '起手那颗根表是空的＝下面「一颗键都没多」证得了').toEqual([]);
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布甲.djs', hits: [{ ctx: 42, name: 'u1', file: '部件甲.djs' }] });            // 数字 ctx（旧形炸 TypeError 报写失败）
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布甲.djs', hits: [{ ctx: '画布甲.djs', name: 'a::b', file: '部件甲.djs' }] });  // name 含 ::（旧形三段键落表）
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', docName: '画布甲.djs', hits: [{ ctx: '画布甲.djs', name: 'u1', file: 'C:/evil.djs' }] });   // 绝对 file（旧形照收）
+    await new Promise((r) => setTimeout(r, 10));
+    const refused = panel.messageLog.filter((m: any) => m.vvh === 'doc' && m.op === 'editRefused' && m.refused === 'completeBindings');
+    expect(refused.map((m: any) => m.reason), '三发坏 hit 各有一张 badHits 拒单脸').toEqual(['badHits', 'badHits', 'badHits']);
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWritten'), '⛔ 成功回执＝把坏 hit 记成「写成了零行」').toBe(false);
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWriteFailed'), '⛔ 报成写失败（旧形数字 ctx 炸 TypeError 的错归因）').toBe(false);
+    expect(rootBindings(), '三发坏 hit 一颗键都没落').toEqual([]);
+
+    // 三发各有一行账：verdict＝error（BAD_REQUEST）、channel＝doc、note 与桌面逐字同串。
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = auditDay();
+    const raw = new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/.vv/audit/trace-' + day + '.jsonl').path.toLowerCase())!);
+    const rows = (raw.split('\n').filter(Boolean).map((l: string) => JSON.parse(l) as any) as any[])
+      .filter((r: any) => r.ref === 'doc:completeBindings' && r.verdict === 'error');
+    expect(rows.length, '三发坏 hit＝账上三行 error').toBe(3);
+    for (const r of rows) {
+      expect(r.channel, '这条线的下落要答得出走的哪条线').toBe('doc');
+      expect(String(r.note ?? '').length, 'why 要带上来（与桌面逐字同串）').toBeGreaterThan(3);
+    }
+
+    // 正件：合法 hit 照写（ctx ''＝本文档那形也在此过——闸⛔ 误伤）
+    panel.fired[0]({ vvh: 'doc', op: 'completeBindings', hits: [{ ctx: '', name: 'u1', file: '部件甲.djs' }] });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWritten'), '合法 hit 被闸误伤').toBe(true);
+    expect(rootBindings()).toContain('画布甲.djs::u1');
+  });
+
   it('#174（R243）：画布那条线也**每一发现读生效账**——中途关掉 `doc` 后下一发保存即被拒，撤掉覆盖档后照旧落盘', async () => {
     // 这一格补的是 #140 那两格的射程外一维：它们各自摆一份**开机就在场**的档（⛔ 重启那一拍⛔ 有证人）。
     // 桌面同一条线每一发重折（`protocol.rs::doc_line_closed` 调 `gates::effective(&root)`），
@@ -5437,7 +5476,7 @@ describe('发布兼容体检（2026-11-08 T2：无工作区 / 非 UTF-8——崩
 
   it('非 UTF-8（GBK）.v：解析照出不炸（替换符降级⛔ 静默死），模块名（ASCII）照样认', async () => {
     // GBK 编码的「中文注释」字节流（0xC4E3=你 0xBAC3=好）混在 ASCII 源码里
-    const gbk = (s: string) => {
+    const gbk = () => {
       const head = new TextEncoder().encode('// ');
       const mid = new Uint8Array([0xc4, 0xe3, 0xba, 0xc3]);
       const tail = new TextEncoder().encode('\nmodule gbk_top(input a, output y); assign y = ~a; endmodule\nmodule sub_mod; endmodule\n');
@@ -5446,7 +5485,7 @@ describe('发布兼容体检（2026-11-08 T2：无工作区 / 非 UTF-8——崩
       return b;
     };
     await boot({ folders: ['D:/p'] });
-    vscode.state.files.set('/d:/p/gbk.v', gbk(''));                    // stub 直存字节（与盘上同形）
+    vscode.state.files.set('/d:/p/gbk.v', gbk());                    // stub 直存字节（与盘上同形）
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
     const r = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.parseFile', { path: 'gbk.v' }) as any;

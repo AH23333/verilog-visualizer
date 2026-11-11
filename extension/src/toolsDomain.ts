@@ -74,6 +74,7 @@ import { openDocsSnapshot } from './customEditors';
 import { getActiveSandboxDocUri, buildHierDefIndex, hierInstancesOf } from './trees';
 import { hostState } from './hostState';
 import { jsonUtf8Bytes } from '../../shared/utf8Len';   // R238／#170：帽与 `bytes` 那颗数的单位主人（⛔ 在本档再数一遍 UTF-16 位）
+import { hitsShapeError } from '../../shared/bindingsLayer';   // H2（卷七十九）：compile.completeBindings 的 hits 逐颗闸（⇔ 桌面 protocol::hits_shape_error）
 
 let registered = false;
 
@@ -289,6 +290,12 @@ export function registerDomainTools(): void {
       const celltype = String(a.celltype ?? '');
       if (!celltype.trim()) {
         throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] bindings.set 没动：celltype 空串/全空白——绑定键是那颗件的名字（要删一颗＝celltype 给名、part 缺席/空，⛔ 拿空键塞垃圾）', '', 'celltype 给实例/键名；要删一颗＝celltype 给名＋part 不给（或给空串）');
+      }
+      // H3（账本卷七十九）：celltype 允 0/1 颗 `::`（裸名／host::inst——前缀键是在册合法用法）；
+      // ≥2 颗＝键面分不清宿主/实例（读侧 splitBindingKey 只剥最后一颗 ⇒ 宿主段解析永错）＝BAD_ARGS
+      // 点名。⇔ 桌面 protocol.rs bindings_set_at 同批同句。
+      if ((celltype.match(/::/g) ?? []).length > 1) {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] bindings.set 没动：celltype 含多于一颗 `::`——键面只认 裸名 或 host::inst 两种（读侧只剥最后一颗，宿主段解析永错）', '', 'celltype 只认 裸名 或 host::inst 两种键面');
       }
       await setBindingInDir(ctx, dir, celltype, a.part ? String(a.part) : null);
       broadcastBindingsChanged();
@@ -1095,12 +1102,20 @@ registerTool({
     }, required: ['doc'] },
     handler: async (ctx, a) => {
       const docRel = relOrBadArgs(String(a.doc));
+      // H2（账本卷七十九）：预喂 hits **逐颗形状闸先行**（`hitsShapeError`＝shapeHit 形状＋非空
+      // ctx/file 过 `sanitizeRel`；⇔ 桌面 compile_complete_bindings_tool 的 hits_shape_error）。
+      // 旧形 `String(42)` 把数字 ctx 消毒成 "42" ⇒ 幽灵键 `42::adder` 真落表还回 ok；
+      // name 含 `::` ⇒ 三段键；绝对 file 照收。坏一颗＝BAD_ARGS 整枪拒（⛔ 静默跳过、⛔ 折怪名落表）。
+      const prefetched = Array.isArray(a.hits) ? a.hits as unknown[] : null;
+      if (prefetched) {
+        const why = hitsShapeError(prefetched, (s) => { try { sanitizeRel(s); return true; } catch { return false; } });
+        if (why) throw new ToolError('BAD_ARGS', `compile.completeBindings 没动：${why}；已拒这一枪没动盘`, '', 'hits 的每颗得是 {ctx,name,file} 的对象（compile.auditBindings 的产出原样回喂）');
+      }
       // R196 最重的一档：预喂 hits＝调用方自担完整；现扫时预算耗尽＝只写了一半，回包必须说（truncated＋颗数）
-      const prefetched = Array.isArray(a.hits) ? a.hits as Array<{ ctx: string, name: string, file: string }> : null;
       let pairs: Array<{ ctx: string, name: string, file: string }>;
       let unexpanded = 0;
       if (prefetched && prefetched.length) {
-        pairs = prefetched;
+        pairs = prefetched as Array<{ ctx: string, name: string, file: string }>;
       } else {
         const scan = await collectInstanceHitsFull(ctx, docRel);
         pairs = scan.hits; unexpanded = scan.unexpanded;

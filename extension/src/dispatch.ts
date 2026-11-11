@@ -505,6 +505,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 专用入口——v0.4 后只覆本档条目，但语义仍比"加一条"重；迁移是往用户已有的表里加条目）。
       // 旧档的部件语义只存在于 `.djs` 那半颗（`.v` 侧的 role/bindings 一律忽略）。
       const dangling: string[] = [];
+      // H3（账本卷七十九）：celltype 含 ≥2 颗 `::` ⇒ 拼出的键多一段（读侧 splitBindingKey 只剥最后一颗
+      // ⇒ 宿主段永解析不出）。import 已落档＝单条坏绑定随 dangling 先例跳过＋独立 note（⛔ BAD_ARGS 整批拒
+      // ——那会把已落盘的档说成失败）。⇔ 桌面 protocol.rs import_legacy_at 同批同形。
+      const malformed: string[] = [];
       for (const [i, raw] of rawItems.entries()) {
         const it = (raw ?? {}) as LegacyIn;
         const mine = written[i];
@@ -521,6 +525,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
           }
         }
         for (const [celltype, boundKey] of Object.entries(it.bindings || {})) {
+          if ((celltype.match(/::/g) ?? []).length > 1) {
+            malformed.push(`${mine} 的「${celltype}」`);
+            continue;                                                             // ⛔ 落一颗读侧永远解不开的多段键
+          }
           const target = keyToWritten.get(String(boundKey));
           if (!target) { dangling.push(`${mine} 的「${celltype}」`); continue; }   // ⛔ 落一条永远解不开的悬空绑定
           // R158（协议 §5 v0.4）：旧档的 partBindings 是**那颗文档**的绑定——产前缀键（宿主段相对本层），
@@ -535,6 +543,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       }
       if (dangling.length) {
         out().append(`[importLegacyData] ${dangling.length} 条旧绑定解不到同批落盘名（旧档里被绑的那颗没一起搬来），已跳过：\n  ${dangling.join('\n  ')}\n`);
+      }
+      if (malformed.length) {
+        out().append(`[importLegacyData] ${malformed.length} 条旧绑定的 celltype 含多于一颗 \`::\`（拼出的键多一段，读侧只剥最后一颗 ⇒ 永解析不出），已跳过：\n  ${malformed.join('\n  ')}\n`);
       }
       // 迁移落盘的 .djs 同样触发「目录有部件就有表」（.v 不触发，ensureDirsMeta 内部按 .djs 过滤）
       await ensureDirsMeta(context, written);

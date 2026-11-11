@@ -34,9 +34,11 @@ const FX = JSON.parse(readFileSync(join(ROOT, 'shared', 'writeSites.json'), 'utf
   skipDirs: string[];
 };
 
-/** 生产写盘的谓词：Rust 两颗（直接写／OpenOptions 追加）＋ TS 四颗（`workspace.fs.writeFile`、
- *  `fs.writeFileSync`、经适配器 `.fs.writeFile`、Emscripten `FS.writeFile`＝内存盘，⛔ 落盘但要点名）。 */
-const RUST_WRITE = [/(?:std::)?fs::write\s*\(/g, /OpenOptions::new\s*\(/g, /(?<!\bfn\s)write_with_snapshot\s*\(/g];
+/** 生产写盘的谓词：Rust 三颗（直接写／OpenOptions 追加／快照网进路）＋ CF-H1（卷八十）起的第四颗
+ *  `atomic_write(`＝"不配进快照网、但必须原子"的适配器进路（配置/留档四臂改走它——definition 行由
+ *  lookbehind 挡掉，同 write_with_snapshot 那两颗的先例）；TS 四颗（`workspace.fs.writeFile`、
+ *  `fs.writeFileSync`、经适配器的 `.fs.writeFile`、Emscripten `FS.writeFile`＝内存盘，⛔ 落盘但要点名）。 */
+const RUST_WRITE = [/(?:std::)?fs::write\s*\(/g, /OpenOptions::new\s*\(/g, /(?<!\bfn\s)write_with_snapshot\s*\(/g, /(?<!\bfn\s)atomic_write\s*\(/g];
 const TS_WRITE = [/workspace\.fs\.writeFile\s*\(/g, /\bfs\.writeFileSync\s*\(/g, /\.fs\.writeFile\s*\(/g, /FS\.writeFile\s*\(/g, /(?<!function\s)writeWithSnapshotFs\s*\(/g];   // R280：TS 侧挂网点自证谓词（⇔RUST_WRITE 那颗 write_with_snapshot；function 定义行被 lookbehind 挡掉）
 
 const isDir = (abs: string) => { try { return statSync(abs).isDirectory(); } catch { return false; } };
@@ -253,8 +255,10 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
     expect(stripped, '真块注释里那句⛔ 混成一颗写盘（R272 那一族的正件）').not.toContain('fs::write( ⛔');
     expect((stripped.match(/write_with_snapshot\s*\(/g) ?? []).length, '行注释后那颗真写盘＝抽得到一颗').toBe(1);
     expect((stripped.match(/fs::write\s*\(/g) ?? []).length, '块注释抹净后只剩正文那一发').toBe(1);
-    // 真档对照：桌面 `fs.writeTextFile` 那颗（旧切法下整段落在被吞掉的窗口里＝册上无位可钉）
-    const proto = stripComments(rustProdDomain(readFileSync(join(ROOT, 'src-tauri', 'src', 'protocol.rs'), 'utf8')));
-    expect((proto.match(/fs::write\s*\(/g) ?? []).length, 'protocol.rs 生产域那颗 `fs::write(&path, body)` 现在抽得到').toBeGreaterThanOrEqual(1);
+    // 真档对照：CF-H1（卷八十）前这颗点的是 protocol.rs 的 `fs::write(&path, body)`——四臂原子化后
+    // 那颗真写盘已从该档合法清零（谓词扩容让适配器进路继续点名在册，②/②′ 没瞎）。整档吞注释窗口的
+    // 证人改点 snapshots.rs：那里仍有真直接写多颗（① 根外直写支、slot 留版三处、tmp 落盘）——旧切法同样会吞。
+    const snaps = stripComments(rustProdDomain(readFileSync(join(ROOT, 'src-tauri', 'src', 'snapshots.rs'), 'utf8')));
+    expect((snaps.match(/fs::write\s*\(/g) ?? []).length, 'snapshots.rs 生产域的真直接写多颗必须抽得到（旧切法会把它们吞进注释窗口）').toBeGreaterThanOrEqual(3);
   });
 });

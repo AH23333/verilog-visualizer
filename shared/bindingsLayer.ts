@@ -96,6 +96,69 @@ export function layerValue(dir: string, fullRootRel: string): string {
 /** 画布交回的一颗实解真相：`(宿主文档, 实例名, 命中的部件文件)`，三者都是根相对名（宿主/部件）或实例标签。 */
 export interface BindingHit { ctx: string; name: string; file: string; }
 
+/** H2（账本卷七十九）：hit 三键的裸串帽——与 search.query 的 512 同数同单位（UTF-16 码元；Rust 镜像按 `encode_utf16().count()` 对齐——按字节计会把 CJK 名误杀）。 */
+export const HIT_STRING_CAP = 512;
+
+/** `shapeHit` 的拒单脸：field＝哪颗键错、face＝哪条规则咬住、why＝两壳逐字同串的那句人话。 */
+export interface HitShapeRejection { field: 'hit' | 'ctx' | 'name' | 'file'; face: 'type' | 'cap' | 'blank' | 'sep'; why: string }
+
+/**
+ * H2（账本卷七十九）：`hits` 单颗的形状判据（`compile.completeBindings`／doc:completeBindings 共用；
+ * Rust 镜像＝`protocol.rs shape_hit`，由 `shared/bindingsFixtures.json` 的 hitShape 族两壳成对判）。
+ * 旧形红脸：数字 ctx 被 `String()` 消毒成 "42" ⇒ 幽灵键 `42::adder` 真落表；name 含 `::` ⇒ 三段键
+ * （读侧 `splitBindingKey` 只剥最后一颗 ⇒ 宿主段永错）。规则：
+ *  - ① 整颗必须是 plain object（⛔ 数字/数组/字符串——字面文本消毒＝幽灵键族）；
+ *  - ② ctx/name/file 只许 string/缺席/null（缺席/null 折成空串）；
+ *  - ③ 每串 ≤ `HIT_STRING_CAP` 码元；
+ *  - ④ name trim 非空（空键＝惰性垃圾）＋ ⛔ 含 `::`（H3：前缀键由表内部拼，⛔ 从 hit 带进来）。
+ * 路径形状（绝对/穿越/盘符）**不在这颗**——非空 ctx/file 由调用方过各壳既有配对主人
+ * （扩展 `sanitizeRel`／桌面 `api_rel`，pathFixtures 成对），⛔ 在这里写第三份。
+ */
+export function shapeHit(raw: unknown): { ok: true; hit: BindingHit } | { ok: false; reject: HitShapeRejection } {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, reject: { field: 'hit', face: 'type', why: '不是对象（数字/数组/字符串那族）——每颗得是 {ctx,name,file} 的对象' } };
+  }
+  const o = raw as Record<string, unknown>;
+  const vals: string[] = [];
+  for (const f of ['ctx', 'name', 'file'] as const) {
+    const v = o[f];
+    if (v === undefined || v === null) { vals.push(''); continue; }
+    if (typeof v !== 'string') {
+      return { ok: false, reject: { field: f, face: 'type', why: `的 ${f} 给了但不是字符串（消毒成字面文本＝幽灵键族）` } };
+    }
+    if (v.length > HIT_STRING_CAP) {
+      return { ok: false, reject: { field: f, face: 'cap', why: `的 ${f} 长 ${v.length} 码元超帽 ${HIT_STRING_CAP}（与 search.query 同数同单位）` } };
+    }
+    vals.push(v);
+  }
+  const name = vals[1];
+  if (!name.trim()) {
+    return { ok: false, reject: { field: 'name', face: 'blank', why: '的 name 空串/全空白——实例名是绑定键的另一半（收空键＝往表里塞惰性垃圾）' } };
+  }
+  if (name.includes(PREFIX_SEP)) {
+    return { ok: false, reject: { field: 'name', face: 'sep', why: '的 name 含 `::`——前缀键由表内部拼、⛔ 从 hit 带进来（读侧只剥最后一颗 ⇒ 宿主段永错）' } };
+  }
+  return { ok: true, hit: { ctx: vals[0], name, file: vals[2] } };
+}
+
+/**
+ * H2（账本卷七十九）：整份 `hits` 的逐颗闸——`shapeHit`（形状）＋非空 ctx/file 的路径形状
+ * （`relOk`＝各壳既有配对主人：扩展 `sanitizeRel`／桌面 `api_rel`；拒句用中性说法＝两壳 ruler
+ * 文本差在坏值这脸上说不得）。回 `null`＝全过；回短语＝「hits 第 N 颗…」（不带拒单脸——
+ * 调用方各接各的脸：mcp 线＝ToolError/BAD_ARGS，doc 线＝editRefused/badHits）。
+ * 坏一颗＝整枪拒（⛔ 静默跳过＝把调用方的清单哑掉一半还回 ok）。Rust 镜像＝`protocol.rs hits_shape_error`。
+ */
+export function hitsShapeError(hits: readonly unknown[], relOk: (s: string) => boolean): string | null {
+  for (let i = 0; i < hits.length; i++) {
+    const r = shapeHit(hits[i]);
+    if (!r.ok) return `hits 第 ${i + 1} 颗${r.reject.why}`;
+    for (const f of ['ctx', 'file'] as const) {
+      if (r.hit[f] && !relOk(r.hit[f])) return `hits 第 ${i + 1} 颗的 ${f} 不是工程内相对名（绝对/穿越/盘符那族）`;
+    }
+  }
+  return null;
+}
+
 /**
  * 「写全配置」的落表计划（R169＝把 `completeFromHits` 的判断搬进判据层，桌面壳照本函数写镜像）。
  * 规则（与协议 §5 v0.4 同一条尺）：

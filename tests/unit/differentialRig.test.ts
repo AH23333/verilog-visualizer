@@ -68,7 +68,7 @@ async function fire(ctx: unknown, id: string, tool: string, args: unknown): Prom
   return JSON.parse(await handleMcpLine(ctx as never, JSON.stringify({ id, tool, args }))) as Record<string, unknown>;
 }
 
-async function runCase(c: CORPUS['cases'][number]): Promise<{ reply: Record<string, unknown>; writes: string[]; events: string[] }> {
+async function runCase(c: (typeof CORPUS)['cases'][number]): Promise<{ reply: Record<string, unknown>; writes: string[]; events: string[] }> {
   const { vscode, ctx, dispatch, probe, events } = await prepareHost(c.seed ?? []);
   const reply = await fire(ctx, c.id, c.tool, c.args);
   dispatch.unregisterWebviewSink(probe as never);
@@ -111,7 +111,7 @@ function flatKeys(v: unknown, prefix: string, depth: number, out: string[]): voi
 
 interface WingRow { id: string; tool: string; ok: boolean; code: string | null; keys: string[]; msgFamily: string; hintFamily: string; writes: string[]; events: string[] }
 
-function rowOf(c: CORPUS['cases'][number], reply: Record<string, unknown>, writes: string[], events: string[]): WingRow {
+function rowOf(c: (typeof CORPUS)['cases'][number], reply: Record<string, unknown>, writes: string[], events: string[]): WingRow {
   const ok = reply.ok === true;
   // detail（②裁决·工具不可用族的内部原因）：在场才进拍平面——undefined 键在 JS 也占名（⛔ 把缺席拍成在场）
   const payload = ok ? (reply.result ?? {}) : { code: reply.code, message: reply.message, hint: reply.hint, traceId: reply.traceId, ...(reply.detail !== undefined ? { detail: reply.detail } : {}) };
@@ -205,7 +205,7 @@ function snapshotOf(vscode: Stub): SeqState {
 }
 
 /** 一条序列在同一宿主里顺序跑（案间状态延续是本意）；逐步录回包锚，终态录整树。 */
-async function runSequence(seq: NonNullable<CORPUS['sequences']>[number]): Promise<SeqReport> {
+async function runSequence(seq: NonNullable<(typeof CORPUS)['sequences']>[number]): Promise<SeqReport> {
   const { vscode, ctx, dispatch, probe } = await prepareHost(seq.seed ?? []);
   const steps: SeqReport['steps'] = [];
   for (const [i, s] of seq.steps.entries()) {

@@ -138,5 +138,21 @@
         { "key": "sub/child.djs::u1", "value": "c.djs" }
       ]
     }
+  ],
+  "hitShape": [
+    { "name": "全键照收", "hit": { "ctx": "top.v", "name": "adder", "file": "adder.v" }, "ok": true, "expected": { "ctx": "top.v", "name": "adder", "file": "adder.v" } },
+    { "name": "ctx 空＝本文档（画布顶层实例不带宿主段）", "hit": { "ctx": "", "name": "u1", "file": "x.djs" }, "ok": true, "expected": { "ctx": "", "name": "u1", "file": "x.djs" } },
+    { "name": "file 空＝内核跳过那条（空值进表＝读侧删远层，completePlan 既有语义，形状闸照放）", "hit": { "ctx": "top.v", "name": "u1", "file": "" }, "ok": true, "expected": { "ctx": "top.v", "name": "u1", "file": "" } },
+    { "name": "ctx·file 缺席＝折成空串（auditBindings 产出总带三键，缺席是外部喂的形）", "hit": { "name": "u1" }, "ok": true, "expected": { "ctx": "", "name": "u1", "file": "" } },
+    { "name": "name 恰 512 码元＝边界收（帽咬在 >512）", "hit": { "ctx": "top.v", "name": { "$repeat": ["a", 512] }, "file": "x.djs" }, "ok": true },
+    { "name": "ctx '电'×257＝按 UTF-16 码元计（257≤512 收；按字节计 771 会误拒——CJK 名正当）", "hit": { "ctx": { "$repeat": ["电", 257] }, "name": "u1", "file": "x.djs" }, "ok": true },
+    { "name": "hit 是数字＝整颗拒", "hit": 42, "ok": false, "field": "hit", "face": "type" },
+    { "name": "hit 是数组＝整颗拒", "hit": ["x"], "ok": false, "field": "hit", "face": "type" },
+    { "name": "ctx 是数字＝消毒成 \"42\" 幽灵键族（H2 红脸本体）", "hit": { "ctx": 42, "name": "u1", "file": "x.djs" }, "ok": false, "field": "ctx", "face": "type" },
+    { "name": "name 是对象", "hit": { "ctx": "top.v", "name": {}, "file": "x.djs" }, "ok": false, "field": "name", "face": "type" },
+    { "name": "file 是布尔", "hit": { "ctx": "top.v", "name": "u1", "file": true }, "ok": false, "field": "file", "face": "type" },
+    { "name": "name 含 ::（H3：前缀键由表内部拼，读侧只剥最后一颗）", "hit": { "ctx": "top.v", "name": "x::y", "file": "x.djs" }, "ok": false, "field": "name", "face": "sep" },
+    { "name": "name 全空白＝空键那族", "hit": { "ctx": "top.v", "name": "   ", "file": "x.djs" }, "ok": false, "field": "name", "face": "blank" },
+    { "name": "ctx 513 码元＝超帽拒", "hit": { "ctx": { "$repeat": ["a", 513] }, "name": "u1", "file": "x.djs" }, "ok": false, "field": "ctx", "face": "cap" }
   ]
 }

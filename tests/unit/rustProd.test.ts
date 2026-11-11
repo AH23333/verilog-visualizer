@@ -89,7 +89,7 @@ describe('rustProd 主人（#206・Rust 生产域＝逐颗抹掉 cfg(test) 条�
 
   it('③ 真档：R434 那两格报红的句子，换了主人以后在生产域读得到', () => {
     const mcp = rustProdDomain(read('src-tauri/src/mcpserver.rs'));
-    expect(mcp, '分帧主人被读没＝byteUnits ③ 那格假红的原凶').toContain('take_lines(&mut pending, &buf[..n])');
+    expect(mcp, '分帧主人被读没＝byteUnits ③ 那格假红的原凶').toContain('take_lines(&mut pending, chunk)');
     expect((mcp.match(/gates::effective\(/g) ?? []).length, '桌面重折生效账的调用点（apiOverlay ⑧ 数的那一维）').toBeGreaterThanOrEqual(4);
     expect(mcp, '测试模块里的调用点⛔ 混进颗数').not.toContain('let eff = crate::gates::effective(&root).contract;');
     const proto = rustProdDomain(read('src-tauri/src/protocol.rs'));

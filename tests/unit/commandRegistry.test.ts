@@ -40,8 +40,10 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     breadcrumbsOn: true,                             // B28：view.toggleBreadcrumbs 勾态读数
     openProject: rec('openProject'), reopenProject: rec('reopenProject'), newDoc: rec('newDoc'),
     toggleSide: rec('toggleSide'), toggleAux: rec('toggleAux'), togglePanel: rec('togglePanel'),
+    toggleTerminal: rec('toggleTerminal'),           // P5-7：workbench.toggleTerminal
     toggleSearchView: rec('toggleSearchView'), openSearchView: rec('openSearchView'),
-    toggleTheme: rec('toggleTheme'), openBlankCanvas: rec('openBlankCanvas'), closeActivePanel: rec('closeActivePanel'),
+    toggleTheme: rec('toggleTheme'), pickColorTheme: rec('pickColorTheme'),   // B74：workbench.colorTheme
+    openBlankCanvas: rec('openBlankCanvas'), closeActivePanel: rec('closeActivePanel'),
     reloadActiveSource: rec('reloadActiveSource'),   // R423：editor.reload
     gotoLine: rec('gotoLine'),                       // B1：editor.gotoLine〔Ctrl+G〕
     gotoSymbol: rec('gotoSymbol'),                   // B18：editor.gotoSymbol〔Ctrl+Shift+O⧗local〕
@@ -75,9 +77,11 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     windowZoomReset: rec('windowZoomReset'),             // B20：重置缩放
     reloadWindow: rec('reloadWindow'),                   // B24：workbench.reloadWindow
     saveAllEditors: rec('saveAllEditors'),               // B37：workbench.saveAll
+    undoCrossFileRename: rec('undoCrossFileRename'),     // B65：workbench.undoCrossFileRename
     runEditorAction: rec('runEditorAction'),             // B38：Monaco 内建动作执行臂
     openRecent: rec('openRecent'),                       // B45：project.openRecent
     toggleRenderWhitespace: rec('toggleRenderWhitespace'), // B47：显示空白字符
+    toggleColumnSelection: rec('toggleColumnSelection'),   // B71：列选择模式
     canvasCmd: () => undefined, openPalette: () => undefined, openSettings: rec('openSettings'),
     openKeybindings: rec('openKeybindings'),           // B9：workbench.openKeyboardShortcuts
     windowControl: () => undefined,

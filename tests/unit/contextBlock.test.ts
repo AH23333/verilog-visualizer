@@ -3,7 +3,6 @@
 // （一边改了另一边红；改两边＝两颗断言同编缉）。
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-// @ts-expect-error 侧车是 .mjs（无类型面——吃它的 export 就行）
 import { formatContextBlock } from '../../sidecar/opencode-agent.mjs';
 
 describe('F4 对拍：sidecar formatContextBlock（JS 正本）逐字钉——同串字面在 cargo 钉 Rust 镜像', () => {
@@ -12,13 +11,15 @@ describe('F4 对拍：sidecar formatContextBlock（JS 正本）逐字钉——�
       focus: { path: 'top.v', selection: { startLine: 3, endLine: 5, text: 'assign x=1;', truncated: false } },
       tree: { files: ['a.v', 'b.djs'], truncated: false },
       recentChanges: 'M a.v',
-    });
+    })!;
+    expect(a, '样例A 采到现场＝⛔ null（null 会让下面两句读空）').not.toBeNull();
     expect(a.block, '块逐字（与 Rust 镜像同文——分家＝两壳两副排版）').toBe('[工作现场·随行]\n当前文件：top.v\n选中 3–5 行：\n```\nassign x=1;\n```\n工程文件 2 颗：\na.v\nb.djs\n最近改动（上一轮到这轮之间的净账）：\nM a.v');
     expect(a.summary).toBe('当前文件 top.v・选区 3–5 行・工程树 2 颗・最近改动 1 行');
   });
 
   it('样例B（树截断注）', () => {
-    const b = formatContextBlock({ tree: { files: ['x.v'], truncated: true, truncatedBy: 'files' } });
+    const b = formatContextBlock({ tree: { files: ['x.v'], truncated: true, truncatedBy: 'files' } })!;
+    expect(b, '样例B 采到现场＝⛔ null').not.toBeNull();
     expect(b.block).toBe('[工作现场·随行]\n工程文件 1 颗（截断——文件超 200 颗帽，只列前 1 颗）：\nx.v');
     expect(b.summary).toBe('工程树 1 颗');
   });

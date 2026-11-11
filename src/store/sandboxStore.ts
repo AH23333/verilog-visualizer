@@ -1,3 +1,4 @@
+// AI生成
 // Sandbox file system — independent from .v verilog files.
 // Each .djs file stores a digitaljs circuit graph as JSON.
 
@@ -340,24 +341,16 @@ export const sandboxStore = {
     return Object.values(loadAll()).filter((f) => f.name.startsWith(prefix)).length;
   },
 
-  /** 把文件移动到 folder（'' = 根目录），重名自动加 _1 后缀 */
+  /** 把文件移动到 folder（'' = 根目录），重名按编译模式去重格式（文件与文件夹一起算） */
   moveFilesToFolder(ids: string[], folder: string) {
     const files = loadAll();
     for (const id of ids) {
       const f = files[id];
       if (!f) continue;
+      // R101：与 create/rename 同一颗 getUniqueName（` (N)` 后缀，文件＋文件夹直接子项一起查重；
+      // excludeId 排除自身，避免"本来就在目标文件夹"时把自己算成冲突）
       const base = baseName(f.name);
-      let target = folder ? folder + '/' + base : base;
-      // 同名冲突 → _1、_2…
-      let n = 1;
-      while (Object.values(files).some((o) => o.id !== id && o.name === target)) {
-        const dot = base.lastIndexOf('.');
-        const stem = dot > 0 ? base.slice(0, dot) : base;
-        const ext = dot > 0 ? base.slice(dot) : '';
-        target = (folder ? folder + '/' + stem : stem) + `_${n}` + ext;
-        n++;
-      }
-      f.name = target;
+      f.name = (folder ? folder + '/' : '') + this.getUniqueName(base, folder, id);
     }
     saveAll(files);
   },
@@ -382,12 +375,9 @@ export const sandboxStore = {
     const src = files[id];
     if (!src) return null;
     const base = baseName(src.name).replace(/\.djs$/i, '');
-    let name = (folder ? folder + '/' + base : base) + '.djs';
-    let n = 1;
-    while (Object.values(files).some((o) => o.name === name)) {
-      name = (folder ? folder + '/' + base : base) + `_${n}.djs`;
-      n++;
-    }
+    // R101：与 create/rename 同一颗 getUniqueName（` (N)` 后缀，文件＋文件夹一起查重），
+    // 替换早前只查文件的 `_N` 循环——复制出的名字与编译模式格式一致
+    const name = (folder ? folder + '/' : '') + this.getUniqueName(base + '.djs', folder);
     const copy: SandboxFile = {
       id: 'sb_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name,

@@ -311,6 +311,10 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     void (async () => {
       const failures: string[] = [];
       const dirs = new Set<string>([target]);
+      // hunt-M12：「有真落定才刷」的真标志——dirs 初始化含 target＝恒非空（旧判据 `dirs.size > 0`
+      //  恒真＝零成功〔全败/全跳/冲突全取消〕也 onFsChanged＋invalidateDirs 空刷，与头注
+      //  「有真落定才点（零成功＝零落盘＝⛔ 空刷状态栏）」自相矛盾）。
+      let landed = false;
       // 目标层实名直读（冲突预检要现场真值——同 ExplorerOps 粘贴让位的直读先例；读不出＝⛔ 预检，
       // 撞名由宿主拒单进错误脸，⛔ 拿旧缓存冒充同层清单）。
       let existing: Map<string, 'dir' | 'file'> | null = null;
@@ -356,6 +360,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
             await bridgeDeletePath(rel);
           } else await bridgeRenamePath(rel, to);
           dirs.add(parentDirOf(rel));
+          landed = true;   // M12：真落定一颗才记（零成功＝两刷都不跑）
           // 审查 P2：批量拖的冲突预检随推进更新——第一颗落定后目标层已多一颗，下一颗同名必须
           // 撞进询问（⛔ 拿拖拽开始时的旧清单当真值：第二颗直接撞宿主拒单进错误脸）。
           // 覆盖＝to 即原名，set 幂等无变化；重命名/普通落定把新名挂账。
@@ -368,8 +373,11 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
         flash((copy ? t('有 {n} 颗没能复制：', { n: failures.length }) : t('有 {n} 颗没能移动：', { n: failures.length }))
           + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
       }
-      if (dirs.size > 0) onFsChanged?.();   // 有真落定才点（零成功＝零落盘＝⛔ 空刷状态栏）
-      invalidateDirs([...dirs]);
+      // M12：有真落定才两刷（零成功＝零落盘＝⛔ 空刷状态栏——头注原话；旧码 dirs 恒非空＝恒刷）
+      if (landed) {
+        onFsChanged?.();
+        invalidateDirs([...dirs]);
+      }
     })();
   };
   // 节体容器尺寸（虚拟化树要显式高；折叠再展开时 relayoutKey 变化重挂 ResizeObserver）。

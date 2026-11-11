@@ -1,3 +1,4 @@
+// AI生成
 // verilog 合成产物的**电路 JSON 后处理**域（卷三十二从 verilog.ts 分离，纯搬家零改语义）。
 // 三个函数都只操作 yosys2digitaljs 输出的 {devices,connectors,subcircuits} 结构，
 // 不依赖 yosys 运行时——verilog.ts 经 import+re-export 保持外部路径兼容。
@@ -164,9 +165,12 @@ export function renameAutoCells(circuit: any): void {
     '$scopeinfo': 'SCOPE',
   };
 
+  // 前缀按**长度降序**匹配：旧实现按表序 includes，`$dffe`/`$adff`/`$memrd` 这些长名会先撞上
+  // 它的短前缀（`$dff`/`$add`/`$mem`）⇒ DFFE 被标成 DFF、ADFF 被标成 ADDER、MRD 被标成 MEM。
+  const basePrefixes = Object.keys(typeNameMap).sort((a, b) => b.length - a.length);
   function getBaseFromName(name: string): string {
-    // Try to find a known $type within the name
-    for (const prefix of Object.keys(typeNameMap)) {
+    // Try to find a known $type within the name（长前缀优先）
+    for (const prefix of basePrefixes) {
       if (name.includes(prefix)) {
         return prefix;
       }
@@ -208,8 +212,11 @@ export function renameAutoCells(circuit: any): void {
       for (const [oldKey, device] of Object.entries(circuit.devices)) {
         const newKey = renameMap[oldKey] || oldKey;
         newDevices[newKey] = device;
-        // Always update the label to the new clean name
-        (device as any).label = newKey;
+        // 只有**真被改名**的器件才换标签。旧实现无条件写 label=newKey，
+        // 会把未改名器件的标签覆写成器件 key（dev0/dev1…），连
+        // normalizeIoLabels 刚写好的端口名（clk/reset/q）与用户自定义单元名一起抹掉
+        // ——编译后 shapec 先 normalizeIoLabels 再 renameAutoCells，必然踩到。
+        if (renameMap[oldKey]) (device as any).label = newKey;
       }
       circuit.devices = newDevices;
 

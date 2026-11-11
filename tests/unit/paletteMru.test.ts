@@ -96,14 +96,14 @@ describe('B78 ④：面板接线钉', () => {
   it('「>」手势在册（files 模专属＋光杆全列）', () => {
     const pal = readFile('src/app/CommandPalette.tsx');
     expect(pal).toContain('parseCommandQuery(settled)');
-    expect(pal).toContain('rankQuickOpenItems(props.commands, cmdQuery.query, QUICKOPEN_RENDER_CAP)');
+    expect(pal).toContain('rankQuickOpenItemsDetailed(props.commands, cmdQuery.query, QUICKOPEN_RENDER_CAP)');
     expect(pal).toContain('cmdItems ?? unified');
   });
   it('默认三类混排（文件→命令→当前文件符号；工程符号走 # 不混）', () => {
     const pal = readFile('src/app/CommandPalette.tsx');
     const seg = pal.slice(pal.indexOf('const unified'), pal.indexOf('groupPaletteItems(wsItems'));
-    expect(seg).toContain('rankQuickOpenItems(props.files, settled, QUICKOPEN_RENDER_CAP)');
-    expect(seg).toContain('rankQuickOpenItems(props.commands, settled, QUICKOPEN_RENDER_CAP)');
+    expect(seg).toContain('rankQuickOpenItemsDetailed(props.files, settled, QUICKOPEN_RENDER_CAP)');
+    expect(seg).toContain('rankQuickOpenItemsDetailed(props.commands, settled, QUICKOPEN_RENDER_CAP)');
     expect(seg).toContain('outlineRowsMemo(doc.path, doc.version, doc.text)');
     expect(seg).toContain("group: t('当前文件符号')");
     expect(seg.indexOf('props.files')).toBeLessThan(seg.indexOf('props.commands'));

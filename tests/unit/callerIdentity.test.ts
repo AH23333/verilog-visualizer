@@ -92,8 +92,45 @@ describe('R225／#163：执行线身份由传输层钉死（UI 豁免的前提�
     const tsBad = /(?:subject|surface|interactive)\s*:\s*(?:String\(|msg\.|data\.|payload\.|m\.|d\.|e\.data|args\[|\s*\/\*.*\*\/\s*!)/;
     expect(tsBad.test(fake), '②的正则打不中已知坏形状＝那颗反钉是聋的').toBe(true);
     const rsFake = 'let caller_subject = args.get("subject").unwrap();';
-    expect(/(?:caller_subject|caller_surface|interactive)\s*(?:=|:)\s*\w+\.get\(/.test(rsFake)).toBe(true);
+    expect(/(?:caller_subject|caller_surface|interactive)\s*(?:=|:)\s*\w+\.get\(/.test(rsFake), '②的 Rust 那半也是聋的').toBe(true);
     // 而它在本仓现况下交的是空集：在场颗数⛔ 为零（①已证名册三处在场）
     expect(tsFiles(EXT_DIR).length, '扫不到扩展壳文件＝本档整跑在空跑').toBeGreaterThan(10);
+  });
+
+  /**
+   * R436（接完中断的接管）：本机信任域②＝**卡面那颗进程脸**。与①～⑤那颗闸④凭据同名叫 caller 而⛔ 同一件事：
+   * 这颗只回答「哪颗进程在请求」（给人看），⛔ 是放行凭据（那维仍由传输层那三颗常量答）。
+   * 整条链四环都要在：OS 现读 pid → 宿主槽 → 事件 `caller` 键 → 卡面那一行（#148 那族：交上去了而屏幕上没人念＝白交）。
+   * 行为那一维（键真随事件走／缺席⛔ 编一颗）由 cargo `approval.rs::caller_face_rides_the_event_and_absence_invents_nothing` 答。
+   */
+  it('⑦本机信任域②：进程脸由 OS 现读、逐枪只取一次、真念上卡，且⛔ 当放行凭据', () => {
+    const rs = read(`${TAURI_DIR}/mcpserver.rs`);
+    const ap = read(`${TAURI_DIR}/approval.rs`);
+    const card = read('src/lib/host/approvalClient.ts');
+    // ① 生产者＝传输层现读（⛔ 收客户端自报的那颗）
+    expect(rs, 'pid ⛔ 由 OS 现读＝身份又可伪造了').toContain('GetNamedPipeClientProcessId(self.0, &mut pid)');
+    expect(rs).toContain('if let Some(pid) = conn.client_pid() {');
+    expect(rs, '接客那一拍没把脸塞进宿主＝下游全是 None（三颗死声明）').toContain('host.set_caller_face(&win_pipe::face_of_pid(pid));');
+    const selfReported = /set_caller_face\([^)]*(?:args|msg|data|payload)/;
+    expect(rs, '脸从消息体里取＝自报身份').not.toMatch(selfReported);
+    expect(selfReported.test('host.set_caller_face(args.get("caller").unwrap());'), '上面那颗反钉是聋的').toBe(true);
+    // ② 逐枪只取一次（各臂自己再读一遍＝"卡上说的"与"账上记的"有机会分家）
+    expect(rs).toContain('let caller = self.caller_face();');
+    const arms = rs.split('\n').filter((l) => /crate::approval::request/.test(l));
+    expect(arms.length, '扫不到审批臂＝本格在空跑（现读 11 处）').toBeGreaterThanOrEqual(11);
+    expect(arms.filter((l) => !/caller/.test(l)), `这几颗审批臂没递调用方脸：${arms.filter((l) => !/caller/.test(l)).join(' ↵ ')}`).toEqual([]);
+    // ③ 事件键＋纯数据（宿主⛔ 拼人话：名字读不到时只报 pid，⛔ 在 Rust 里编一句中文解释）
+    expect(ap).toContain('if let Some(c) = caller { event["caller"] = json!(c); }');
+    const at = rs.indexOf('pub fn face_of_pid');
+    expect(at, 'face_of_pid 锚失踪').toBeGreaterThan(0);
+    const faceBody = rs.slice(at, rs.indexOf('\n    }', at));
+    expect(faceBody).toContain('format!("pid {pid}")');
+    expect(/[\u4e00-\u9fff]/.test(faceBody), 'face_of_pid 里长出了中文句子＝切语言也不翻译（R224／#143 的病根）').toBe(false);
+    // ④ 屏幕上真有人念它（⛔ 只钉"字段名在正文里出现过"＝411 那族）
+    expect(card, '事件型没认这颗键＝TS 侧读不到').toContain('caller?: string');
+    expect(card).toContain("t('请求方进程：{face}', { face: e.caller })");
+    expect(card, '递 null／空串时⛔ 编一行').toContain("typeof e.caller === 'string' && e.caller");
+    // ⑤ 这颗脸⛔ 渗进闸里当凭据（豁免仍只认③那三颗传输层常量）
+    expect(read(`${TAURI_DIR}/gates.rs`), '闸开始按进程名放人＝可伪造的豁免回来了').not.toMatch(/face_of_pid|caller_face|client_pid/);
   });
 });

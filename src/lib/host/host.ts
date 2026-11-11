@@ -32,6 +32,8 @@ export interface HostConfig {
     noFlatten: boolean;
     noOpt: boolean;
     autoRecompile: boolean;
+    /** CO-H1：编译 worker 看门狗硬时限（毫秒）——挂死的综合到点被停（foldVVSettings 从 `compile.timeoutMs` 折进来） */
+    timeoutMs: number;
   };
   sandbox: SandboxSettings;
   /** R146 绑定策略（verilogViz.bindings.policy）：auto＝同名兜底+可见；strict＝未录入⛔ 兜底 */

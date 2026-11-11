@@ -11,7 +11,7 @@
  *
  * 两头判据：坏形状普查＝0（生产域、抹掉注释）＋正件＝每条谓词都被一颗"旧形状"样本咬到（⛔ 恒真，名册 411／425）。
  * 主人＝`shared/utf8Len.ts`；运行期那一维由 `tests/unit/extensionHost.test.ts`（CJK 夹具真打）与
- * cargo `mcpserver.rs::a_multibyte_char_split_across_reads_survives_framing`（切点逐颗试）各量一头。
+ * cargo `mcpserver.test.rs::a_multibyte_char_split_across_reads_survives_framing`（切点逐颗试）各量一头。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -94,7 +94,7 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
     expect((editors.match(/bytes: utf8Bytes\(content\)/g) ?? []).length, '账上那颗 bytes 又数单位（桌面记的是字节）').toBe(2);
     expect((domain.match(/bytes: raw\.byteLength/g) ?? []).length, 'res.parseFile 的 bytes 又不报盘上那颗数').toBe(2);
     const rust = stripComments(rustProdDomain(read('src-tauri/src/mcpserver.rs')));
-    expect(rust, '桌面分帧又回到按块解码').toContain('take_lines(&mut pending, &buf[..n])');
+    expect(rust, '桌面分帧又回到按块解码').toContain('take_lines(&mut pending, chunk)');
     // R269／#185：那颗发进包里的桥，**入站**这一头也得攒字节（旧形＝`setEncoding('utf8')` 每块各解一次・且⛔ 帽）。
     // ② 那把普查尺只挡得住"写法复发"；这一格挡的是"整条攒字节的进路被搬走"＝② 变聋那一维（同 R238 的正件形状）。
     const shim = stripComments(read('mcp/mcp-server.cjs'));
@@ -124,11 +124,17 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
     // （⛔ 各自再实现一遍＝#186 那一族的病根；跑 agent 那条消费者随 extension/src/agentRuntime.ts 整颗摘除）
     const bridge = stripComments(read('extension/src/mcpBridge.ts'));
     expect(bridge, '命名管道那条不吃主人了＝第二份分帧又长出来').toContain("from '../../shared/lineFraming'");
-    // 那句拒单文案逐字同文（⛔ 两处各写一遍措辞，#135 那一族）
+    // 那句拒单话：三副实现**同一判法**（同值帽＋回一句＋连接照活）。⚠ RT-13（2026-11-08 指挥定案）后
+    //  桌面这句刻意比两 TS 侧厚：报实量/超额＋帧头捞回 id＋指路（分批／写盘）＋上账 denied。
+    //  ⛔ 再拿"三处逐字同文"当判法（那会把结构化拒单逼回一句哑巴帽话）；逐字同文的射程收在 TS↔桥 两侧，
+    //  桌面那侧逐字钉它自己那句（漂了＝红），行为腿＝mcpBridge.test.ts「无换行巨物」＋cargo 帧门卫那族。
     const tsMsg = /`单行超 \$\{MAX_LINE\}B 帽`/.test(read('extension/src/mcpBridge.ts'));
-    const rsMsg = /"单行超 \{MAX_LINE\}B 帽"/.test(read('src-tauri/src/mcpserver.rs'));
     const cjMsg = /`单行超 \$\{MAX_LINE\}B 帽/.test(read('mcp/mcp-server.cjs'));
-    expect([tsMsg, rsMsg, cjMsg], '那句帽话漂了一处').toEqual([true, true, true]);
+    expect([tsMsg, cjMsg], '那句帽话在 TS↔桥 之间漂了一处').toEqual([true, true]);
+    const rsSrc = read('src-tauri/src/mcpserver.rs');
+    expect(rsSrc, '桌面超帽帧那句拒单漂了（或退回哑巴帽话＝RT-13 的结构化拒单被摘）').toContain('请求帧超帽：实发 {measured}B（帽 {MAX_LINE}B，超 {over}B）。装不下的产物请分批发（多枪小帧，各 ≤1MB）或直接写盘（先 fs.writeTextFile 分批落进工程、再按名引）。连接照活。');
+    expect(rsSrc, '拒单⛔ 身份＝客那边等着的号对不上（干等到自己超时）').toContain('let id = salvage_frame_id(head);');
+    expect(rsSrc, '这族拒收⛔ 上账＝旧形连账都没有').toContain('crate::gates::verdict_for("TOO_LARGE")');
   });
 
   it('⑤ 主人自己按标签的单位数（中文 3 倍・emoji 2 单位对 4 字节）', () => {

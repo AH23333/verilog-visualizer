@@ -21,6 +21,8 @@ import { ProjectStore } from './projectStore';
 import { channelOpen, refreshApiContract } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道⛔ 是任何一颗 tool，⛔ 问 canSurface；R242／#174：这条线⛔ 走 `executeTool`，所以自己刷一发生效账
 import { auditToolCall, type AuditVerdict } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳⛔ 写这一行）
 import { verdictFor } from '../../shared/apiVerdicts';   // R316／#137：这颗拒单的 verdict 也吃那颗主人（⛔ 在调用点手打第二份表）
+import { hitsShapeError } from '../../shared/bindingsLayer';   // H2（卷七十九）：doc:completeBindings 的 hits 逐颗闸（⇔ 桌面 complete_bindings_hits_error）
+import { sanitizeRel } from './projectStore';   // H2：非空 ctx/file 的路径形状过这颗抛式主人（try/catch 折布尔）
 import { rootRel } from './verilogDomain';
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
 
@@ -188,6 +190,19 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
           void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'completeBindings', reason: 'badHits', why });
           auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: verdictFor('BAD_REQUEST') as AuditVerdict, ms: 0, args: { op: 'completeBindings', reason: 'badHits' }, note: why });
           return;
+        }
+        // H2（账本卷七十九）：信封过了还得**逐颗**过（`hitsShapeError`＝shapeHit 形状＋非空 ctx/file 过
+        // `sanitizeRel`；⇔ 桌面 complete_bindings_hits_error，reason 复用 badHits——⛔ 新造 token，画布按
+        // reason 分支）。旧形红脸：数字 ctx 折进 completePlan 炸 TypeError ⇒ bindingsWriteFailed（错归因到
+        // 「写失败」）；name 含 `::` ⇒ 三段键真落表；绝对 file 照收。坏一颗＝整枪拒（⛔ 静默跳过）。
+        {
+          const shapeWhy = hitsShapeError(msg.hits, (s) => { try { sanitizeRel(s); return true; } catch { return false; } });
+          if (shapeWhy) {
+            const why = `doc:completeBindings 没动：${shapeWhy}；已拒这一枪没动盘`;
+            void document.pushToWebview({ vvh: 'doc', op: 'editRefused', refused: 'completeBindings', reason: 'badHits', why });
+            auditToolCall(this._context, { ref: 'doc:completeBindings', subject: 'ui', channel: 'doc', verdict: verdictFor('BAD_REQUEST') as AuditVerdict, ms: 0, args: { op: 'completeBindings', reason: 'badHits' }, note: why });
+            return;
+          }
         }
         const docName = msg.docName || relName(projectRoot(this._context), document.uri);
         try {

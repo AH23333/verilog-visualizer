@@ -1,11 +1,13 @@
 /**
- * 长任务面②：放弃等待钉（诚实放弃——**等待面**的事：引擎/协议都没有取消通道；
- *  宿主那枪照跑到底，回来后结果被世代闸丢弃 ⛔ 上屏；⛔ 把「放弃等待」说成「已停止」）。
- *  ① 编译链（useHostCompile.cancelCompile：seqRef 拨代＋compiling 复位＋诚实注进日志；
+ * 长任务面②：停一轮的两条路（按有没有取消通道分档，⛔ 混着说）。
+ *  ① 编译链（useHostCompile.cancelCompile：seqRef 拨代＋compiling 复位＋**逐臂说实话**——
+ *    worker 化后有真取消通道：killed ⇒「已取消／worker 已终止」；没有 worker 的主线程兜底路
+ *    ⇒ 退回放弃等待「综合若在跑，跑完结果不落盘不上屏」；
  *    CanvasApp 钮接线〔compiling 时才显示＋stopPropagation 防 details 折叠抢点击〕）；
- *  ② 搜索链（SearchView.abandon：seq 拨代＋busy 复位——旧 receipt 照留〔前一轮结果不清〕）；
+ *  ② 搜索链（SearchView.abandon：seq 拨代＋busy 复位——旧 receipt 照留〔前一轮结果不清〕；
+ *    这一面**仍无**取消通道＝只许说放弃等待，⛔ 说成「已停止」）；
  *  ③ 批量替换链**裁决在案**：⛔ 加放弃钮（写盘半途「已取消」比不能停更坏——undo 栈是既有后悔药）；
- *  ④ i18n 键在册（⛔ 中文原文漏译）。
+ *  ④ i18n 键在册（⛔ 中文原文漏译）＋撤下的两颗编译放弃钮文案⛔ 长回来（真取消钮已上架）。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -23,9 +25,12 @@ describe('① 编译放弃链（useHostCompile.cancelCompile）', () => {
     expect(hook).toContain('seqRef.current += 1;');
     expect(hook, '世代闸在案（放弃后旧结果回来即丢 ⛔ 上屏）').toContain('if (mySeq !== seqRef.current) return;');
   });
-  it('compiling 复位＋诚实注（⛔ 装「已停止编译」）', () => {
+  it('compiling 复位＋逐臂诚实注（killed 那一维由 cancelCurrentCompile 的返回值答）', () => {
     expect(hook).toContain('setCompiling(false);');
-    expect(hook).toContain('已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。');
+    expect(hook, '真取消那一枪在场（⛔ 只拨世代闸装停）').toContain('const killed = cancelCurrentCompile();');
+    expect(hook, 'killed 决定说哪一句（⛔ 两句混成一句）').toContain('(killed\n');
+    expect(hook).toContain('已取消编译——综合已立即停止（worker 已终止，没有半份产物）。');
+    expect(hook, '没有 worker 的兜底路仍说实话（⛔ 装「已停止」）').toContain('已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。');
   });
   it('CanvasApp 钮接线（compiling 时才显示＋stopPropagation＋锚点）', () => {
     const app = readFile('src/canvas/CanvasApp.tsx');
@@ -58,10 +63,15 @@ describe('③ 批量替换链裁决（⛔ 假取消）', () => {
 });
 
 describe('④ i18n 键在册', () => {
-  it('en.ts 六键全（⛔ 英文界面漏中文原文）', () => {
+  it('en.ts 七键全（放弃三颗＋兜底注一颗＋真取消三颗；⛔ 英文界面漏中文原文）', () => {
     const en = readFile('src/i18n/en.ts');
-    for (const k of ["'放弃':", "'放弃编译':", "'放弃搜索':", "'放弃这轮编译（综合若在跑，跑完结果不落盘）':", "'放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）':", "'已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。':"]) {
+    for (const k of ["'放弃':", "'放弃搜索':", "'放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）':", "'已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。':", "'取消编译':", "'取消编译（立即停止，没有半份产物）':", "'已取消编译——综合已立即停止（worker 已终止，没有半份产物）。':"]) {
       expect(en.includes(k), `en.ts 键在册：${k}`).toBe(true);
     }
+  });
+  it('编译放弃钮那两颗旧文案⛔ 长回来（真取消钮已上架＝表里留着就是孤儿键）', () => {
+    const en = readFile('src/i18n/en.ts');
+    expect(en, '旧钮名已撤（现名＝取消编译）').not.toContain("'放弃编译':");
+    expect(en, '旧钮 title 已撤（现 title＝立即停止，没有半份产物）').not.toContain("'放弃这轮编译（综合若在跑，跑完结果不落盘）':");
   });
 });

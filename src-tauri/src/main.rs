@@ -367,6 +367,30 @@ fn watched_path_is_noise(p: &Path) -> bool {
     })
 }
 
+/// N1 谓词：这颗路径是不是绑定表本体（`.verilogviz.json`）——大小写不区＝噪声过滤同款口径。
+fn is_table_overlay_path(p: &Path) -> bool {
+    p.file_name()
+        .and_then(|n| n.to_str())
+        .map(|n| n.eq_ignore_ascii_case(".verilogviz.json"))
+        .unwrap_or(false)
+}
+
+/// 一发事件的双分诊（N1）：`(通用工程变更, 摸没摸表)`。relevant 语义与旧 inline 逐字同源
+/// （写族 ∧ 至少一颗非噪声路径）；table 只在 relevant 内数（噪声目录里的表⛔ 惊动任何腿）。
+fn watch_event_flags(event: &notify::Event) -> (bool, bool) {
+    if !watched_event_is_change(&event.kind) {
+        return (false, false);
+    }
+    let mut has_clean = false;
+    let mut has_table = false;
+    for p in &event.paths {
+        if watched_path_is_noise(p) { continue; }
+        has_clean = true;
+        if is_table_overlay_path(p) { has_table = true; }
+    }
+    (has_clean, has_table)
+}
+
 /// 过滤②：只认写族事件（Create/Modify/Remove）。Access（读）在某些后端（inotify/PollWatcher）
 /// 会真发——「读→刷新→再读」的死循环要从事件族上掐死（Windows 的 ReadDirectoryChangesW 本就
 /// 不报读，这颗是跨平台防御；读清单/读文档⇒fsChanged⇒再读的那种环就断在这）。
@@ -437,7 +461,10 @@ impl ProjectWatcher {
 /// 起不来/挂不上＝Err（换根那一枪要据此回滚——文件服务不能失去自动刷新还冒充成功）；
 /// setup 那枪照旧宽容（eprintln＋自动刷新缺席，其余功能不受影响）。
 /// watcher 必须活着监视才有效——拥有权随 ProjectWatcher 交回调用方（AppState.project_watcher）。
-fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {
+/// N1（卷八十 第五掘）：表拍另腿——事件路径里命中 `.verilogviz.json`（绑定表本体）时，
+/// 除通用 `on_change` 那一发外另点 `on_table`（生产接线＝emit bindingsChanged）：doc 窗折叠视图
+/// 只认专推拍不认通用拍，手编表保存缺这条腿＝"改得动看不见"（卷七十三 N1 的病）。
+fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static, on_table: impl Fn() + Send + 'static) -> Result<ProjectWatcher, String> {
     let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
     let mut watcher = notify::recommended_watcher(move |res: Result<notify::Event, notify::Error>| {
         let _ = tx.send(res);
@@ -448,13 +475,17 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -
         .map_err(|e| format!("watch 挂不上 {}: {e}", root.display()))?;
     let _thread = std::thread::spawn(move || {
         let mut window = MergeWindow { opened_at: None };
+        let mut table_hit = false;   // N1：窗内攒"摸过表"，到点随通用拍之后另腿一发
         loop {
             match rx.recv() {
                 Ok(Ok(event)) => {
-                    // 事件→重整为一句「工程变了」：写族事件打在至少一颗非 .vv/.git 路径上才算数。
-                    let relevant =
-                        watched_event_is_change(&event.kind) && event.paths.iter().any(|p| !watched_path_is_noise(p));
-                    if !relevant || !window.open(std::time::Instant::now()) {
+                    // N1：一发三判——写族、非噪声、是否摸表。通用「工程变了」形状逐字不动；表拍只是多记一比特。
+                    let (relevant, is_table) = watch_event_flags(&event);
+                    if !relevant {
+                        continue;
+                    }
+                    table_hit |= is_table;
+                    if !window.open(std::time::Instant::now()) {
                         continue;
                     }
                     // 开了新窗：等到点（窗内事件只并账——连串保存/构建只发一发）；到点发一发。
@@ -464,7 +495,13 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -
                             break;
                         }
                         match rx.recv_timeout(window.remaining(now)) {
-                            Ok(_) => {}
+                            Ok(Ok(ev)) => {
+                                // N1：窗内后续事件不再囫囵吞——别的档照常并账，摸表的照攒。
+                                if watched_event_is_change(&ev.kind) {
+                                    table_hit |= ev.paths.iter().any(|p| !watched_path_is_noise(p) && is_table_overlay_path(p));
+                                }
+                            }
+                            Ok(Err(_)) => {}
                             Err(_) => {
                                 window.close();
                                 break;
@@ -472,6 +509,11 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static) -
                         }
                     }
                     on_change();
+                    // N1 的专推腿：只在窗内真摸过表时才响（⛔ 每拍都发＝给没改表的工程白刷折叠视图）。
+                    if table_hit {
+                        table_hit = false;
+                        on_table();
+                    }
                 }
                 Ok(Err(e)) => eprintln!("[vv-host] watch 事件读错（等下一发）: {e}"),
                 Err(_) => break, // sender 掉了＝watcher 没了（换根 stop 正走这条）：线程收工
@@ -590,6 +632,9 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
             let app = app_for_watcher.clone();
             spawn_project_watcher(root.to_path_buf(), move || {
                 let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
+            }, {
+                let app2 = app_for_watcher.clone();
+                move || { let _ = app2.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "bindingsChanged" })); }
             })
         },
         &move |root| match &config_dir {
@@ -689,6 +734,11 @@ fn main() {
                 move || {
                     let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "fsChanged" }));
                 }
+            }, {
+                let app = app.handle().clone();
+                move || {
+                    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "bindingsChanged" }));
+                }
             }) {
                 Ok(watcher) => *app.state::<AppState>().project_watcher.lock().unwrap() = Some(watcher),
                 Err(e) => eprintln!("[vv-host] 工程 watcher 起不来（自动刷新缺席，其余功能不受影响）: {e}"),
@@ -748,12 +798,12 @@ mod project_tests {
             n
         };
         // 暖机一颗再落基线（notify 首起把驱动面热了）
-        let warm = spawn_project_watcher(root.clone(), || {}).expect("watcher 起不来");
+        let warm = spawn_project_watcher(root.clone(), || {}, || {}).expect("watcher 起不来");
         drop(warm);
         std::thread::sleep(std::time::Duration::from_millis(300));
         let base = handles();
         for _ in 0..20 {
-            let w = spawn_project_watcher(root.clone(), || {}).expect("watcher 起不来");
+            let w = spawn_project_watcher(root.clone(), || {}, || {}).expect("watcher 起不来");
             drop(w);
         }
         // 回收判定＝**收敛**而⛔ 固定一觉：ReadDirectoryChanges 的在飞完成包让柄晚收一拍（负载下
@@ -1006,6 +1056,20 @@ mod fs_watch_tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    #[test]
+    fn watch_event_flags_triages_table_overlay_from_generic_change() {
+        // N1/卷八十：表拍与通用拍分诊——relevant 旧语义逐字不动，多出的比特只认表名。
+        let mk = |segs: &[&str]| segs.iter().map(|s| Path::new(s)).collect::<PathBuf>();
+        let ev = |paths: Vec<PathBuf>, kind: EventKind| notify::Event { kind, paths, attrs: Default::default() };
+        let change = EventKind::Modify(notify::event::ModifyKind::Data(notify::event::DataChange::Content));
+        assert_eq!(watch_event_flags(&ev(vec![mk(&["a.v"])], change.clone())), (true, false), "源码变更＝通用拍，不是表拍");
+        assert_eq!(watch_event_flags(&ev(vec![mk(&[".verilogviz.json"])], change.clone())), (true, true), "表本体＝两闸全开");
+        assert_eq!(watch_event_flags(&ev(vec![mk(&["sub", ".VerilogViz.JSON"])], change.clone())), (true, true), "大小写不区（noise 过滤同款口径）");
+        assert_eq!(watch_event_flags(&ev(vec![mk(&["node_modules", "x", ".verilogviz.json"])], change.clone())), (false, false), "噪声目录的表⛔ 惊动任何腿");
+        assert_eq!(watch_event_flags(&ev(vec![mk(&["a.v"]), mk(&[".verilogviz.json"])], change.clone())), (true, true), "混合事件＝通用+表各攒");
+        assert_eq!(watch_event_flags(&ev(vec![mk(&["a.v"])], EventKind::Access(notify::event::AccessKind::Read))), (false, false), "读拍⛔ 报读（掐环闸同颗）");
+    }
+
     // ── 过滤 helpers ──────────────────────────────────────────────────────────
 
     #[test]
@@ -1132,12 +1196,12 @@ mod root_swap_tests {
         let (base, old_root, new_root) = temp_pair("ok");
         std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
         let done = swap_root_core(
             &state,
             &new_root,
-            &|r| spawn_project_watcher(r.to_path_buf(), || {}),
+            &|r| spawn_project_watcher(r.to_path_buf(), || {}, || {}),
             &|r| {
                 saved.lock().unwrap().push(r.to_path_buf());
                 Ok(())
@@ -1160,7 +1224,7 @@ mod root_swap_tests {
         let (base, old_root, _new_root) = temp_pair("missing");
         let ghost = base.join("ghost");
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let why = swap_root_core(
             &state,
             &ghost,
@@ -1180,7 +1244,7 @@ mod root_swap_tests {
     fn swap_denies_empty_root_and_keeps_old_root() {
         let (base, old_root, new_root) = temp_pair("empty");
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let why = swap_root_core(&state, &new_root, &|_| panic!("不该动 watcher"), &|_| panic!("不该记档")).unwrap_err();
         assert!(why.starts_with("root-empty"), "{why}");
         assert_eq!(*state.project_dir.lock().unwrap(), old_root);
@@ -1201,7 +1265,7 @@ mod root_swap_tests {
         assert!(deny.status.success(), "icacls deny 没打成：{}", String::from_utf8_lossy(&deny.stderr));
         assert!(std::fs::read_dir(&locked).is_err(), "拒绝没生效＝场景是假的（自检，⛔ 拿假场景充数）");
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let got = swap_root_core(&state, &locked, &|_| panic!("不该动 watcher"), &|_| panic!("不该记档"));
         // 先复位再断言——断言炸了也不留一颗锁死的目录在 temp。
         let reset = std::process::Command::new("icacls").arg(&locked).args(["/reset"]).output().unwrap();
@@ -1221,13 +1285,13 @@ mod root_swap_tests {
         let (base, old_root, new_root) = temp_pair("rollback");
         std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let calls = AtomicUsize::new(0);
         let spawner = |r: &Path| {
             if calls.fetch_add(1, Ordering::SeqCst) == 0 {
                 Err("注入：新 watcher 起不来".to_string())
             } else {
-                spawn_project_watcher(r.to_path_buf(), || {})
+                spawn_project_watcher(r.to_path_buf(), || {}, || {})
             }
         };
         let why = swap_root_core(&state, &new_root, &spawner, &|_| panic!("回滚枪不该记档")).unwrap_err();
@@ -1249,9 +1313,9 @@ mod root_swap_tests {
             std::fs::write(dir.join("top.v"), "module m; endmodule").unwrap();
         }
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
-        let spawn = |r: &Path| spawn_project_watcher(r.to_path_buf(), || {});
+        let spawn = |r: &Path| spawn_project_watcher(r.to_path_buf(), || {}, || {});
         let save = |r: &Path| {
             saved.lock().unwrap().push(r.to_path_buf());
             Ok(())
@@ -1274,11 +1338,11 @@ mod root_swap_tests {
         let (base, old_root, new_root) = temp_pair("savewarn");
         std::fs::write(new_root.join("top.v"), "module m; endmodule").unwrap();
         let state = state_with_root(&old_root);
-        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}).unwrap());
+        *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
         let done = swap_root_core(
             &state,
             &new_root,
-            &|r| spawn_project_watcher(r.to_path_buf(), || {}),
+            &|r| spawn_project_watcher(r.to_path_buf(), || {}, || {}),
             &|_| Err("配置目录写不进去（注入）".to_string()),
         )
         .unwrap();

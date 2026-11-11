@@ -702,6 +702,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             }}));
         }
         let mut command = Command::new(&cmd);
+        // AG-H3／卷七十五：同一句老规矩（mcpserver.rs 两处同款在案）——aider/claude/opencode
+        // 全是 console 型 exe，打包 GUI 壳不压 CREATE_NO_WINDOW ＝黑窗闪驻；尺＝tests/unit/spawnFlags.test.ts。
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
         command
             .args(&cmd_args)
             .current_dir(&cwd)

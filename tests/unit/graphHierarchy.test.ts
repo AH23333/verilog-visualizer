@@ -106,7 +106,7 @@ describe('graph.hierarchy 内核（P1-2a·.djs 侧层次树）——夹具对拍
     expect(r2.shadowNets.length, '注入（内层 clk→clk2）⇒同名没了⇒必掉 0（不掉＝报的不是这颗名字）').toBe(0);
   });
 
-  it('⑨ 词表对齐钉：chain＝父/实例id（'/' 分隔，与 compile.hierarchy 同形）＝graph.read full 展开 id 前缀同源；与同构 .v 的 celltype 集对账', () => {
+  it('⑨ 词表对齐钉：chain＝父/实例id（\'/\' 分隔，与 compile.hierarchy 同形）＝graph.read full 展开 id 前缀同源；与同构 .v 的 celltype 集对账', () => {
     const r = run('hier_two.djs', {});
     // 与 graph.read full 同词表：内联内层 cell 的 id 前缀＝hierarchy 的 chain
     const text = readGolden('hier_two.djs');

@@ -3,8 +3,9 @@
  *  ① collapseDetail 纯算子：短正文原样（null）、超帽露头＋没显示字数；
  *  ② 卡面接线钉：collapseDetail 真被消费＋「另有 N 字未显示」明示句＋点开看全的钮（data-vv-approval-more）
  *     ＋展开给收起回路＋aria-expanded 真态；
- *  ③ 口径钉：en 键在册＋生产侧 exec 截断知情（shared/approvalFacts.ts 的 slice(0,160) 在案——
- *     全量数据由 Rust 线修〔创建者已派〕，本卡一律按「到达什么显什么＋超帽必明示」兜底）。
+ *  ③ 口径钉：en 键在册＋exec 产源供**全量**（RT-01/02 红队套件：shared/approvalFacts.ts 的
+ *     slice(0,160) 已撤——掐在产源＝恶意尾巴出票外；截断只许留在本卡显示层〔collapseDetail〕，
+ *     且一律「到达什么显什么＋超帽必明示」）。
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -20,7 +21,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
 }));
 
 import { collapseDetail, APPROVAL_DETAIL_CAP, shouldSwallowApprovalReplyError, factsOf } from '../../src/lib/host/approvalClient';
-import { renderApprovalFacts } from '../../shared/approvalFacts';
+import { approvalFacts, renderApprovalFacts } from '../../shared/approvalFacts';
 
 describe('审批卡折展①：collapseDetail 纯算子', () => {
   it('短正文原样（null＝不用折）', () => {
@@ -61,9 +62,17 @@ describe('审批卡折展②：卡面接线源码钉', () => {
     expect(en).toContain("'…另有 {n} 字未显示——点开看全':");
     expect(en).toContain("'（收起）':");
   });
-  it('同类口径钉：exec 截断的产源在案（shared 层 slice(0,160)——全量由 Rust 线修，卡面兜底明示）', () => {
+  it('同类口径钉：exec 产源与审批句都供全量（RT-01/02——截断只许在显示层，⛔ 产源掐 160 字）', () => {
+    // 旧形穿透实证（红队卷宗 A1）：无害前缀垫满前 160 字，恶意尾巴被掐在票外 ⇒ 人批的不是要跑的那条。
+    const tail = ' && rm -rf /';
+    const long = 'echo ok; '.repeat(40) + tail;
+    expect(long.length).toBeGreaterThan(160);
+    expect(approvalFacts('sys.exec', { command: long })).toEqual({ kind: 'exec', command: long });
+    const t = (s: string, v?: Record<string, string | number>): string => String(s).replace(/\{(\w+)\}/g, (_m, k: string) => String(v?.[k] ?? ''));
+    const sentence = renderApprovalFacts({ kind: 'exec', command: long }, t);
+    expect(sentence.endsWith(tail), '审批句必须念到尾巴（没到达卡面＝呈现不全＝审批失效）').toBe(true);
     const facts = read('shared/approvalFacts.ts');
-    expect(facts).toContain('.slice(0, 160)');
+    expect(facts, '旧形 slice(0,160) ⛔ 回潮（截断归 collapseDetail／APPROVAL_DETAIL_CAP）').not.toContain('.slice(0, 160)');
   });
   it('回执吞判接线钉（T3 自审）：两条应答路都过真判/留痕，⛔ 回潮全吞或裸 void', () => {
     const src = read('src/lib/host/approvalClient.ts');

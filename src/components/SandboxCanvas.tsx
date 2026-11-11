@@ -1,3 +1,4 @@
+// AI生成
 ﻿import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { serializeGraphCells } from '../lib/sandboxSerialize';
 import { ensureDigitalJS } from '../lib/globals';   // R403
@@ -13,6 +14,7 @@ import { buildInnerGraph } from '../lib/subcircuit';
 import { circuitJsonToCells } from '../lib/subcircuitView';
 import { t } from '../i18n';   // i18n：目录数据显示点（本文件深串 S2 另批渐进迁移）
 import { loadCells } from '../lib/sandboxLoad';
+import { collectClipboardCells, clipCellExtra } from '../lib/sandboxClipboard';   // R11.1：复制粘贴字段保真（白名单与 serializePaper/loadCells 同源）
 import SandboxExpandModal from './SandboxExpandModal';
 import { sandboxStore, customGateStore, baseName, dirOfName, dirOf, type SandboxFile, type CustomGate } from '../store/sandboxStore';
 import {
@@ -498,7 +500,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         commitRef.current();
       } catch { /* ignore */ }
     },
-    /** 翻转第 bit 位（bitIndex 0 = 最低位）——面板里点单个方块用 */
+    /** 翻转第 bit 位（位序左＝高位，bitIndex 从面板左侧数起——与 IOPanel 同一约定）——面板里点单个方块用 */
     toggleInputBit: (id: string, bitIndex: number) => {
       // R112 更正 R103 的过度解读：用户要的「非运行状态下禁止组件传输信号」禁的是
       //   **信号在电路里传播**，**不是**禁止用户拨输入引脚。沙盒默认就是未运行态，
@@ -860,7 +862,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     h.idx -= 1;
     rebuildFromJson(h.stack[h.idx]);
     forceUpdate(n => n + 1);
-  }, [rebuildFromJson, showToast]);
+    // N2／卷八十一：撤销也是变更——落盘腿补上（R37b 同款口径，此前 undo 只回画面不回盘，
+    // 绑定表更不随回＝"撤了还照旧解析"的半撤销错觉正根）。commit 自带快照比对，⛔ 重复写。
+    commit();
+  }, [rebuildFromJson, showToast, commit]);
 
   const redo = useCallback(() => {
     const h = historyRef.current;
@@ -868,7 +873,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     h.idx += 1;
     rebuildFromJson(h.stack[h.idx]);
     forceUpdate(n => n + 1);
-  }, [rebuildFromJson, showToast]);
+    commit();   // N2：与 undo 对称——重做也是变更，同腿落盘
+  }, [rebuildFromJson, showToast, commit]);
 
   const doAddCell = useCallback((item: PaletteItem | string) => {
     const type = typeof item === 'string' ? item : item.type;
@@ -935,35 +941,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const copySelection = useCallback(() => {
     const paper = paperRef.current;
     if (!paper) return;
-    const ids = selectionRef.current;
-    if (!ids.size) return;
-    const all = paper.model.getCells().filter((c: any) => !c.isLink());
-    const idxOf = new Map<string, number>();
-    all.forEach((c: any, i: number) => idxOf.set(c.id, i));
-    const cells = all.filter((c: any) => ids.has(c.id)).map((c: any) => ({
-      idx: idxOf.get(c.id),
-      type: c.get('type'),
-      position: c.get('position'),
-      bits: c.get('bits'),
-      net: c.get('net'),
-      label: c.get('label'),
-      celltype: c.get('celltype'),
-      propagation: c.get('propagation'),
-      size: c.get('size'),
-      angle: c.get('angle'),
-      // 注释的文字活在 attrs.label.text——不带 attrs，复制粘贴会丢内容
-      attrs: c.get('type') === ANNOTATION_TYPE ? c.get('attrs') : undefined,
-      subcircuitGraph: c.get('type') === 'Subcircuit' ? c.get('subcircuitGraph') : undefined,
-    }));
-    const links = paper.model.getLinks()
-      .filter((l: any) => ids.has(l.get('source')?.id) && ids.has(l.get('target')?.id))
-      .map((l: any) => ({
-        from: idxOf.get(l.get('source').id),
-        to: idxOf.get(l.get('target').id),
-        fromPort: l.get('source').port,
-        toPort: l.get('target').port,
-      }));
-    clipboardRef.current = { cells, links };
+    // R11.1：收集器抽到 lib/sandboxClipboard（纯函数，node 单测直钉）——
+    // 旧内联白名单漏 mirror/ctorParams 整套/memdataInit/order，粘贴丢镜像形状、
+    // 丢控制脚、常量归零、Memory 端口配置与内容全丢。白名单现与 serializePaper
+    // /loadCells 同源（均吃 deviceParams 的清单）。
+    const clip = collectClipboardCells(paper, selectionRef.current);
+    if (!clip) return;
+    clipboardRef.current = clip;
   }, []);
 
   const pasteClipboard = useCallback(() => {
@@ -990,15 +974,26 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           if (ports) cell.set('ports', { ...ports });
         } catch {}
       } else {
+        // R11.1：构造期参数必须在构造时给（事后 set 会被 digitaljs 的
+        // _unsupportedPropChanges 回滚）——clipCellExtra 折 ctorParams 整套
+        // ＋Memory 的 memdata 构造期注入（R28 根因链同一句）；注释另带 attrs/size。
         cell = spawnCell(c.type, snapVal((pos.x || 50) + gridSize), snapVal((pos.y || 50) + gridSize), undefined,
-          c.type === ANNOTATION_TYPE ? { attrs: c.attrs, size: c.size } : undefined);
+          { ...clipCellExtra(c), ...(c.type === ANNOTATION_TYPE ? { attrs: c.attrs, size: c.size } : {}) });
       }
       if (!cell) continue;
+      // R11.1：构造期参数已在上面 spawnCell 的 extra 里整套传入（事后 set 会被 digitaljs
+      // 的 _unsupportedPropChanges 回滚）；这里只恢复运行时可 set 的字段＋镜像重挂。
       try { if (c.bits != null) cell.set('bits', c.bits); } catch {}
       try { if (c.net != null) cell.set('net', c.net); } catch {}
       try { if (c.label != null) cell.set('label', c.label); } catch {}
       try { if (c.propagation != null) cell.set('propagation', c.propagation); } catch {}
+      try { if (c.order != null) cell.set('order', c.order); } catch {}
       try { if (c.angle) cell.set('angle', c.angle); } catch {}
+      // 镜像态恢复：mirror 是器件本地轴语义（R113），粘贴后必须重挂 applyMirror
+      // （loadCells 同款路径——函数不序列化，载入/重建后必须重挂）。
+      if (c.mirror && (c.mirror.h || c.mirror.v)) {
+        try { applyMirror(cell, paper); } catch { /* ignore */ }
+      }
       if (c.idx != null) idMap.set(c.idx, cell.id);
       newIds.push(cell.id);
     }
@@ -1491,8 +1486,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         label: t('粘贴复制的电路'), id: 'paste-circuit', hint: t('复制到沙盒'), action: () => {
           const cells = importClip!.cells as any[];
           // R37：粘贴前先按内嵌快照补齐缺失的门定义（递归入库绑定），
-          // 之后 loadCells / 持久化剥离都能走绑定路径
-          try { ensureDefsFromCells(cells); refreshGates(); } catch { /* ignore */ }
+          // 之后 loadCells / 持久化剥离都能走绑定路径；作用域与 insertCellsAt/import/move
+          // 一致（当前文件夹），避免补出的部件定义落到根作用域造成遮蔽翻面
+          try { ensureDefsFromCells(cells, scopeRef.current); refreshGates(); } catch { /* ignore */ }
           insertCellsAt(cells, x, y, t('已粘贴复制的电路'));
           try { localStorage.removeItem('verilog-viz-import-clipboard'); } catch { /* ignore */ }
           setTimeout(() => zoomToFit(), 80);
@@ -2876,12 +2872,14 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     syncAfterFsOp();
   };
 
-  const uniqueDjsName = (list: SandboxFile[], name: string) => {
-    let n = name.endsWith('.djs') ? name : name + '.djs';
-    let i = 1;
-    const stem = n.replace(/\.djs$/, '');
-    while (list.some((f) => f.name === n)) { n = `${stem}_${i}.djs`; i++; }
-    return n;
+  // R101：新建名字去重统一走 store.getUniqueName（` (N)` 后缀、文件＋文件夹一起查重），
+  // 替换沙盒旧 `_N` 循环——沙盒内所有命名路径共用编译模式同一套规则
+  const uniqueDjsName = (_list: SandboxFile[], name: string) => {
+    const n = name.endsWith('.djs') ? name : name + '.djs';
+    const slash = n.lastIndexOf('/');
+    const folder = slash >= 0 ? n.slice(0, slash) : '';
+    const base = slash >= 0 ? n.slice(slash + 1) : n;
+    return (folder ? folder + '/' : '') + sandboxStore.getUniqueName(base, folder);
   };
 
   const handleFileRenameCommit = (tgt: RenameTarget, name: string) => {

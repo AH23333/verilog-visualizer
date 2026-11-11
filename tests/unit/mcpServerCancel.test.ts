@@ -53,8 +53,8 @@ describe('notifications/cancelled 最小取消（N3）', () => {
     let pingSock: net.Socket | null = null;
     let pingClosed = false;
     const server = net.createServer((sock) => {
-      let buf = Buffer.alloc(0);
-      sock.on('data', (d) => {
+      let buf: Buffer = Buffer.alloc(0);
+      sock.on('data', (d: Buffer) => {
         buf = Buffer.concat([buf, d]);
         const nl = buf.indexOf(0x0a);
         if (nl < 0) return;

@@ -194,7 +194,7 @@
 
 |---|---|
 
-| topModule/yosysOptions/noFlatten/noOpt/autoRecompile | `verilogViz.compile.*`，`getConfig` RPC 下发两画布 + `configChanged` 即时 |
+| topModule/yosysOptions/noFlatten/noOpt/autoRecompile/timeoutMs | `verilogViz.compile.*`，`getConfig` RPC 下发两画布 + `configChanged` 即时 |
 
 | 绑定权威覆盖 + strict | 域 C + `bindings.policy`（§5） |
 
@@ -275,6 +275,15 @@
 两颗小不对称都在"两边一致"那一侧：`api.grants.json` 两壳都先剥 BOM（两颗同名的折叠器头部：`shared/apiGrants.ts::foldApiGrants` ↔ `src-tauri/src/gates.rs::fold_api_grants`），而 `api.json` 两壳都⛔ 剥＝带 BOM 整份拒。
 抄进注释的下落＝沿用默认账，那句「api.json 解析失败：沿用默认账」进 `status` 回包的 `override.rejects`
 （形状＝`src/lib/host/desktop.ts` 的 `OverlayReadout`；`narrowed` 照旧 `false`＝#122 说的那颗口径）。
+⚠ **这两份档各有三态，⛔ 两态**（R435／#204）：**查无此档**（照默认账走，静默常态）／**读到**（按档判）／
+**在场而读不动**（权限、占用、IO 错、拿目录挡在那颗路径上）。第三态的下落＝`present:true` ＋ `readError` 一句带路径的事实
+＋ `narrowed:false`（这一轮工程写下的收窄**没生效**，屏幕上要说出来），⛔ 折成"没有那份档"。
+方向律与 `approval_required` 同族：**收窄只许因明说的理由失效，⛔ 因"我没读到"失效**。
+判"什么算查无此档"只有一颗主人＝`shared/fsReadState.ts::isFileAbsent`（认 `FileNotFound`／`EntryNotFound` 两码），
+桌面那一半认 `std::io::ErrorKind::NotFound`；两壳的第三态构造器＝`overlayUnreadable`／`grantsUnreadable` ↔ `gates.rs` 两颗读取腿。
+`readError` 空手时交 `null` 而⛔ `undefined`（后者会让那颗 JSON 键整个消失＝两壳键集分岔）。
+证人＝`tests/unit/apiOverlay.test.ts`（分类器＋两颗构造器＋两壳调用点）・`tests/unit/extensionHost.test.ts`（注入 `NoPermissions` 的行为格＋可读那颗对照臂）・
+`gates.rs::overlay_three_states_separate_absent_from_unreadable`／`grants_three_states_separate_absent_from_unreadable`。
 **唯一收注释的那份＝格式主人是编辑器的那颗**：`.vscode/settings.json` 允许注释、尾逗号与 BOM，
 两壳都按编辑器的规矩读它——桌面自 R200／#147（`src-tauri/src/protocol.rs` 的 `strip_jsonc`），
 扩展壳自 R262／#158（`shared/jsonc.ts::stripJsonc`，同一批输入两壳逐字交回同一颗值＝成对判据
@@ -368,7 +377,7 @@
   （旧形状＝扩展壳只在 activate 折一次，桌面拒而这边照写盘＝同一份工程两壳两张脸）。
   证人：`tests/unit/apiOverlay.test.ts` ⑧（接线锚：颗数 1＋2・且刷在问闸**之前**・旧出口 `loadProjectApiOverride` 已摘）・
   `tests/unit/extensionHost.test.ts` 的「R243（#174 行为格）」（rpc 线两向＋预演总闸/工具级两维）・「#174（R243）」（画布两向）・
-  `mcpserver.rs::bridge_rereads_the_overlay_file_on_every_call`（桌面同一发数在**同一颗进程**里两向都现读）。
+  `mcpserver.test.rs::bridge_rereads_the_overlay_file_on_every_call`（桌面同一发数在**同一颗进程**里两向都现读）。
   ⚠ 一颗分工要说准：**门开不开**（`startMcpBridge` 读当时那份账）仍是开机定，与桌面那根命名管同法；
   本条管的是**每一枪让不让打**。
 

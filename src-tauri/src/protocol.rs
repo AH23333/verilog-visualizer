@@ -19,8 +19,10 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::agent;
 use crate::audit::{log, trace_id};
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::marker::PhantomData;
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use crate::AppState;
 
 /// 命令名＝`vvh_request`：前端垫片 `tauri.core.invoke('vvh_request', { msg: JSON.stringify(envelope) })`。
@@ -211,6 +213,16 @@ fn complete_bindings_shape_error(msg: &Value) -> Option<(&'static str, String)> 
     }
 }
 
+/// H2（账本卷七十九）：doc 通道 `completeBindings` 的 hits **逐颗**闸——`complete_bindings_shape_error`
+/// 管信封（docName/hits 类型），这颗管颗内（ctx/name/file 形状＋非空 ctx/file 的路径形状，判据
+/// ＝`hits_shape_error`，与 mcp 线同一颗）。旧形红脸：数字 ctx 折进 `complete_plan` 炸 panic 级
+/// 脏值、name 含 `::` ⇒ 三段键真落表。拒单脸复用 reason=`badHits`（⛔ 新造词表 token——画布按
+/// reason 分支），why 与扩展壳 `customEditors` 逐字同串（中性路径句绕开两壳 ruler 文本差）。
+fn complete_bindings_hits_error(msg: &Value) -> Option<(&'static str, String)> {
+    let hits = msg.get("hits").and_then(|v| v.as_array())?;
+    hits_shape_error(hits).map(|why| ("badHits", format!("doc:completeBindings 没动：{why}；已拒这一枪没动盘")))
+}
+
 /// R423（写帽批次欠账①）：doc 通道 `edit` 信封的**字节帽**闸——判据收在这颗纯函数（与
 /// `complete_bindings_shape_error` 同款：`cargo test` ⛔ 起窗就钉得住），`doc_channel` 那臂只管
 /// 拒单上屏/上账/⛔ 动盘。帽复用手动写那一族的同一颗 `TEXT_WRITE_CAP`（⛔ 第二套数字）：旧形这条线
@@ -333,7 +345,9 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
             // R323／#201：形状闸——判据收在 `complete_bindings_shape_error`（纯函数），这里只管三件事：
             // 拒单上屏（`editRefused`，reason 分得出哪颗键错）・上账（`BAD_REQUEST`＝error）・⛔ 动盘
             // （⛔ 静默 no-op、⛔ 让用户自己猜哪颗键打错——why 两壳逐字同串）。
-            if let Some((reason, why)) = complete_bindings_shape_error(msg) {
+            // H2（账本卷七十九）：信封过了还得逐颗过（`complete_bindings_hits_error`）——数字 ctx
+            // 消毒成幽灵键、name 含 :: 三段键，旧形都真落表；拒单脸同用 badHits（⛔ 新造 token）。
+            if let Some((reason, why)) = complete_bindings_shape_error(msg).or_else(|| complete_bindings_hits_error(msg)) {
                 eprintln!("[vv-host] doc:completeBindings 拒单（{reason}）：{why}");
                 let _ = app.emit("vvh-message", json!({
                     "vvh": "doc", "op": "editRefused", "refused": "completeBindings",
@@ -906,6 +920,72 @@ fn join_binding_key(host: &str, inst: &str) -> String {
     if host.is_empty() { inst.to_string() } else { format!("{host}{KEY_SEP}{inst}") }
 }
 
+/* ── H2（账本卷七十九）：`hits` 单颗形状判据——`shared/bindingsLayer.shapeHit` 的 Rust 镜像 ────
+ * 旧形红脸：数字 ctx 经 `str_of` 消毒成 "42" ⇒ 幽灵键 `42::adder` 真落表还回 ok；name 含 `::`
+ * ⇒ 三段键（读侧 `split_binding_key` 只剥最后一颗 ⇒ 宿主段永错）；绝对 file 照收。
+ * 由 `shared/bindingsFixtures.json` 的 hitShape 族两壳成对判（改一边不改另一边当场红）。
+ * 路径形状（绝对/穿越/盘符）**不在这颗**——非空 ctx/file 由调用方过 `api_rel`（与扩展壳
+ * `sanitizeRel` 同一张 pathFixtures 成对），⛔ 在这里写第三份。
+ */
+/// hit 三键的裸串帽——与 search.query 的 512 同数同单位（UTF-16 码元；TS `.length` 对齐，
+/// 这里按 `encode_utf16().count()` 计——按字节计会把 CJK 名误杀）。
+pub(crate) const HIT_STRING_CAP: usize = 512;
+
+/// `shape_hit` 的拒单脸（TS 侧 `HitShapeRejection` 镜像：field＝哪颗键错、face＝哪条规则咬住）。
+pub(crate) struct HitShapeRejection { pub(crate) field: &'static str, pub(crate) face: &'static str, pub(crate) why: String }
+
+/// H2：单颗 hit 的形状判据（`compile.completeBindings`／doc:completeBindings 共用）。
+/// Ok＝`(ctx, name, file)`（缺席/null 折成空串）；Err＝拒单脸（why 与扩展壳 `shapeHit` 逐字同串）。
+pub(crate) fn shape_hit(h: &Value) -> Result<(String, String, String), HitShapeRejection> {
+    let Some(o) = h.as_object() else {
+        return Err(HitShapeRejection { field: "hit", face: "type",
+            why: "不是对象（数字/数组/字符串那族）——每颗得是 {ctx,name,file} 的对象".to_string() });
+    };
+    let mut vals: Vec<String> = Vec::new();
+    for f in ["ctx", "name", "file"] {
+        let s = match o.get(f).unwrap_or(&Value::Null) {
+            Value::Null => String::new(),
+            Value::String(s) => s.clone(),
+            _ => return Err(HitShapeRejection { field: f, face: "type",
+                why: format!("的 {f} 给了但不是字符串（消毒成字面文本＝幽灵键族）") }),
+        };
+        if s.encode_utf16().count() > HIT_STRING_CAP {
+            return Err(HitShapeRejection { field: f, face: "cap",
+                why: format!("的 {f} 长 {} 码元超帽 {HIT_STRING_CAP}（与 search.query 同数同单位）", s.encode_utf16().count()) });
+        }
+        vals.push(s);
+    }
+    if vals[1].trim().is_empty() {
+        return Err(HitShapeRejection { field: "name", face: "blank",
+            why: "的 name 空串/全空白——实例名是绑定键的另一半（收空键＝往表里塞惰性垃圾）".to_string() });
+    }
+    if vals[1].contains(KEY_SEP) {
+        return Err(HitShapeRejection { field: "name", face: "sep",
+            why: "的 name 含 `::`——前缀键由表内部拼、⛔ 从 hit 带进来（读侧只剥最后一颗 ⇒ 宿主段永错）".to_string() });
+    }
+    Ok((vals[0].clone(), vals[1].clone(), vals[2].clone()))
+}
+
+/// H2：整份 hits 的逐颗闸——`shape_hit`（形状）＋非空 ctx/file 过 `api_rel`（路径形状；拒句用
+/// 中性说法＝与扩展壳 `hitsShapeError` 逐字同串，两壳 ruler 文本差在坏值这脸上说不得）。
+/// 回 `None`＝全过；回短语＝「hits 第 N 颗…」（不带拒单脸——调用方各接各的脸：
+/// mcp 线＝errf(BAD_ARGS)，doc 线＝editRefused/badHits）。坏一颗＝整枪拒（⛔ 静默跳过）。
+pub(crate) fn hits_shape_error(hits: &[Value]) -> Option<String> {
+    for (i, h) in hits.iter().enumerate() {
+        if let Err(r) = shape_hit(h) {
+            return Some(format!("hits 第 {} 颗{}", i + 1, r.why));
+        }
+        for f in ["ctx", "file"] {
+            if let Some(s) = h.get(f).and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                if api_rel(s).is_err() {
+                    return Some(format!("hits 第 {} 颗的 {f} 不是工程内相对名（绝对/穿越/盘符那族）", i + 1));
+                }
+            }
+        }
+    }
+    None
+}
+
 /// 尾部连续的 `.djs`（不分大小写）折成一条——照 TS `/(\.djs)+$/i`。
 fn collapse_djs_tail(s: &str) -> String {
     let mut hits = 0usize;
@@ -1074,11 +1154,73 @@ fn read_table_for_write(path: &Path, label: &str) -> Result<Value, String> {
 /// 而那颗 Err 是**打得得到的**：同档 `binding_table_slot_occupied_by_a_directory_really_fails_to_write` 量的就是这一支）。
 /// 交回 `Result`＝让每一颗调用方自己决定怎么把这句坏说出去（RPC 面进信封、通道面进账）。
 fn write_json(root: &Path, path: &Path, value: &Value) -> Result<(), String> {
+    // H1a 兜底（卷七十二 L2196）：叶子点也进闸——臂头守卫漏一颗时写侧仍排队（可重入，
+    // 嵌套调用零成本空转）。真正的 RMWA 原子性靠臂头的守卫把「读→改→写」整段罩住。
+    let _table = table_write_guard();
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
     crate::snapshots::write_with_snapshot(root, path, meta_table_canonical_text(value).as_bytes())
         .map(|_| ()).map_err(|e| errf("HANDLER_ERROR", format!("绑定表落盘失败：{e}")))
+}
+
+/* ── H1a（账本卷七十二 L2196）：绑定层表的写总闸 ─────────────────────────────────────────
+ * 三窗（app/canvas/doc）＋mcp 多连接同进程并发进 `bindings_set_at` 那族写臂——
+ * 「读表→改→写回」整段无锁 ⇒ 两枪交错＝后写盖前写＝丢一条用户的绑定（后枪读进来时还没有它；
+ * 丢的也不是谁改错，是整段没人排队）。修＝**进程内全局表写锁**：全局一把（表写毫秒级，
+ * 按路径分锁只添锁序复杂度不添公平）；可重入＝thread-local 深度计数——嵌套臂
+ * （bindings_set_at → set_binding_in_dir → put_bindings_in_dir 那族）同线程只由最外层
+ * 持锁、内层空转，⛔ 每颗臂自查调用图（新臂嵌旧臂＝死锁与漏锁都⛔ 要）。
+ * 锁序恒定（⛔ 环）：TABLE（这颗）→ SNAP（snapshots 临界区）→ append.lock → OS；
+ * audit 侧 append.lock→LIVE 在 TABLE 之后（audit ⛔ 反向回调 protocol 写臂＝序无环）。
+ * 跨进程（两具桌面壳同工程）＝H1c/AG-H2 裁决在案，这颗只焊进程内。 */
+/// CF-H1（卷八十）：配置/留档族的进程内写锁——updateConfig、永久允许、编译留档、诊断快照四臂
+/// 都是"读全文→改→整写"的 RMWA；旧形裸 fs::write：两窗并改不同键＝后写拿旧文整档顶掉前写，
+/// 撕裂半档又会触发本文件自家的"坏档拒写"纪律＝自挖坑闭环。锁形制借 TABLE 那颗的地板
+/// （毒锁不自杀：into_inner 续跑——锁保护的是一串写，不是一致性不变量？不：它护的正是互不顶，
+/// 持锁线程 panic 后档已 atomic 落成一致形状，续跑安全）。⛔ 进快照网（用户手编档不配 20 版复制）。
+/// 锁序：CONFIG 与 TABLE/SNAP 零互调（这四臂从不碰 write_json）——若将来互调，须把 CONFIG 排进
+/// "TABLE → SNAP → append.lock → OS" 的既有恒定序之前并把此句改口。
+static CONFIG_WRITE_LOCK: Mutex<()> = Mutex::new(());
+
+static TABLE_WRITE_LOCK: Mutex<()> = Mutex::new(());
+thread_local! {
+    static TABLE_LOCK_DEPTH: Cell<u32> = const { Cell::new(0) };
+    static TABLE_LOCK_HELD: RefCell<Option<MutexGuard<'static, ()>>> = const { RefCell::new(None) };
+}
+
+/// H1a 表写守卫（RAII）：丢在写臂首行 `let _table = table_write_guard();` ＝「读→改→写回」
+/// 整段排队；嵌套臂同线程空转（深度计数），丢出作用域＝最外层放锁。⛔ 跨线程搬家
+/// （`PhantomData<*const ()>` 钉死 !Send/!Sync：深度计数在 thread-local，守卫跨线程搬＝
+/// 计数与持锁分家）。
+pub(crate) struct TableWriteGuard { _stay_here: PhantomData<*const ()> }
+
+pub(crate) fn table_write_guard() -> TableWriteGuard {
+    let outermost = TABLE_LOCK_DEPTH.with(|d| {
+        let n = d.get();
+        d.set(n + 1);
+        n == 0
+    });
+    if outermost {
+        let g = TABLE_WRITE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        TABLE_LOCK_HELD.with(|h| *h.borrow_mut() = Some(g));
+    }
+    TableWriteGuard { _stay_here: PhantomData }
+}
+
+impl Drop for TableWriteGuard {
+    fn drop(&mut self) {
+        TABLE_LOCK_DEPTH.with(|d| {
+            let n = d.get().saturating_sub(1);
+            d.set(n);
+            if n == 0 {
+                // MutexGuard 出列＝放锁（panic 展开时 Drop 照走＝锁不悬死）。
+                TABLE_LOCK_HELD.with(|h| {
+                    let _ = h.borrow_mut().take();
+                });
+            }
+        });
+    }
 }
 
 /// `.verilogviz.json` 落盘文面＝契约主人逐字形（台账移交⑨ 落地：扩展壳 `writeMeta` 的桌面镜像——
@@ -1168,6 +1310,9 @@ const VV_SPECS: &[VVSpec] = &[
     VVSpec { key: "compile.noFlatten", sect: "compile", field: "noFlatten", kind: VVKind::Bool { def: false } },
     VVSpec { key: "compile.noOpt", sect: "compile", field: "noOpt", kind: VVKind::Bool { def: false } },
     VVSpec { key: "compile.autoRecompile", sect: "compile", field: "autoRecompile", kind: VVKind::Bool { def: true } },
+    // CO-H1：编译 worker 看门狗硬时限（毫秒）——默认 120000＝P99 编译时长的宽容倍数（只咬真挂死），
+    // 与 TS 侧 `verilogWorkerClient.ts::DEFAULT_COMPILE_DEADLINE_MS` 同值（compileWorker.test.ts ⑤ 钉相等）。
+    VVSpec { key: "compile.timeoutMs", sect: "compile", field: "timeoutMs", kind: VVKind::Num { def: 120000.0, en: &[], min: Some(5000.0), max: Some(3600000.0) } },
     VVSpec { key: "sandbox.gridSize", sect: "sandbox", field: "gridSize", kind: VVKind::Num { def: 16.0, en: &[], min: Some(4.0), max: Some(64.0) } },
     VVSpec { key: "sandbox.showGrid", sect: "sandbox", field: "showGrid", kind: VVKind::Bool { def: true } },
     VVSpec { key: "sandbox.snapToGrid", sect: "sandbox", field: "snapToGrid", kind: VVKind::Bool { def: true } },
@@ -1762,6 +1907,7 @@ pub(crate) fn raw_vv_setting(root: &Path, key: &str) -> Option<Value> {
 /// 回读自检走这颗键自己的读者（`raw_vv_setting_of`——折叠表⛔ 认它，拿它自检＝恒真白检）。
 pub(crate) fn escalate_outside_perm_to_auto(root: &Path) -> Result<(), String> {
     const KEY: &str = "mcp.allowOutsideProject";
+    let _cfg_guard = CONFIG_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());   // CF-H1/卷八十：配置族 RMWA 临界区（读→保形改→自检→落盘整段排队；与 TABLE 锁域零互调，见声明注释）
     let file = root.join(".vscode").join("settings.json");
     let norm = Value::String("auto".to_string());
     let next = match fs::read_to_string(&file) {
@@ -1784,7 +1930,7 @@ pub(crate) fn escalate_outside_perm_to_auto(root: &Path) -> Result<(), String> {
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir).map_err(|e| errf("HANDLER_ERROR", format!("永久允许：建 .vscode/ 失败: {e}")))?;
     }
-    fs::write(&file, &next).map_err(|e| errf("HANDLER_ERROR", format!("永久允许：写盘失败: {e}")))?;
+    crate::snapshots::atomic_write(&file, next.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("永久允许：写盘失败: {e}")))?;
     Ok(())
 }
 
@@ -1792,6 +1938,7 @@ pub(crate) fn escalate_outside_perm_to_auto(root: &Path) -> Result<(), String> {
 /// （`sourceKind` 从 defaults 变 project-file，出处那句跟着真）。
 fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), String> {
     let file = root.join(".vscode").join("settings.json");
+    let _cfg_guard = CONFIG_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());   // CF-H1/卷八十：配置族 RMWA 临界区（读→保形改→自检→落盘整段排队；与 TABLE 锁域零互调，见声明注释）
     // 缺档＝建最小档；键名随落点（工作台族＝顶层平名，⛔ 一律套 verilogViz. 前缀）。
     let flat_name = match write_target(key) {
         Some(WriteTarget::Workbench(_)) => key.to_string(),
@@ -1811,7 +1958,7 @@ fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), Stri
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir).map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：建 .vscode/ 失败: {e}")))?;
     }
-    fs::write(&file, &next).map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：写盘失败: {e}")))?;
+    crate::snapshots::atomic_write(&file, next.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：写盘失败: {e}")))?;
     Ok(())
 }
 
@@ -2181,6 +2328,10 @@ pub(crate) fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) ->
     // role/bindings 一律忽略）；部件身份留**裸键**（"我就是这个 celltype 的实现"＝全局身份），
     // 旧档的 partBindings 产**前缀键**（宿主段相对本层）——裸键会把单文档旧关系升成目录链全局规则。
     let mut dangling: Vec<String> = Vec::new();
+    // H3（账本卷七十九）：celltype 含 ≥2 颗 `::` ⇒ 拼出的键多一段（读侧只剥最后一颗 ⇒ 宿主段永错）。
+    // import 已落档＝单条坏绑定随 dangling 先例跳过＋独立 note（⛔ BAD_ARGS 整批拒——那会把已落盘的
+    // 档说成失败）。⇔ 扩展壳 dispatch.ts importLegacyData 同批同形。
+    let mut malformed: Vec<String> = Vec::new();
     for (i, (it, _, _, _)) in items.iter().enumerate() {
         let mine = match written.get(i) { Some(n) if n.to_lowercase().ends_with(".djs") => n.clone(), _ => continue };
         let dir_rel = dir_rel_of(&mine);
@@ -2193,6 +2344,10 @@ pub(crate) fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) ->
         if let Some(obj) = it.get("bindings").and_then(|b| b.as_object()) {
             let base = mine.rsplit('/').next().unwrap_or(&mine);
             for (celltype, bound_key) in obj {
+                if celltype.as_str().matches(KEY_SEP).count() > 1 {
+                    malformed.push(format!("{mine} 的「{celltype}」"));
+                    continue;                     // ⛔ 落一颗读侧永远解不开的多段键
+                }
                 let target = match key_to_written.get(&str_of(bound_key)) {
                     Some(t) => t.clone(),
                     None => {
@@ -2208,6 +2363,9 @@ pub(crate) fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) ->
     }
     if !dangling.is_empty() {
         eprintln!("[vv-host] importLegacyData：{} 条旧绑定解不到同批落盘名（旧档里被绑的那颗没一起搬来），已跳过：{}", dangling.len(), dangling.join("、"));
+    }
+    if !malformed.is_empty() {
+        eprintln!("[vv-host] importLegacyData：{} 条旧绑定的 celltype 含多于一颗 `::`（拼出的键多一段，读侧只剥最后一颗 ⇒ 永解析不出），已跳过：{}", malformed.len(), malformed.join("、"));
     }
     push("siblings");
     Ok(json!(written))
@@ -2249,6 +2407,7 @@ fn layer_value(dir: &str, full_root_rel: &str) -> String {
 /// 回＝绑定 diff 账串（`bindings_diff_string`——2026-11-08 裁断：写绑定表要留可追溯的账）；
 /// 空入参＝None（没写就没账 diff——调用行的账照走）。
 fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)]) -> Result<Option<String>, String> {
+    let _table = table_write_guard();   // H1a：RMWA 整段排队（嵌套臂空转）
     if entries.is_empty() {
         return Ok(None);
     }
@@ -2275,6 +2434,7 @@ fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)])
 /// `ensureDirMeta` 的桌面镜像（sandboxFiles.ts:193）：`dir_rel` 层表**缺席才建**
 /// `{circuits:[],bindings:{}}`（已有＝一颗不碰，手编内容珍贵 ⛔ 覆盖）。fs.duplicateFolder 的副本落表支用。
 pub(crate) fn ensure_dir_meta(root: &Path, dir_rel: &str) -> Result<(), String> {
+    let _table = table_write_guard();   // H1a：在场检查＋落表同一临界区（读判与写之间别枪插进来）
     let table = root.join(meta_path(dir_rel));
     if table.exists() {
         return Ok(());
@@ -2308,6 +2468,7 @@ pub(crate) fn log_bindings_diff(root: &Path, tool: &str, who: (&str, &str), diff
 /// 「扩展壳没拦＝它侧松弛」随之退役（⛔ 留一句过时话骗后来人）。
 /// R306 分流同形：本体 root＋push＋who（who＝（subject, channel）进 diff 明细行——裁断 2026-11-08）。
 pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value, who: (&str, &str)) -> Result<Value, String> {
+    let _table = table_write_guard();   // H1a：设值/删键两支的 RMWA 整段排队（内嵌 put_bindings_in_dir 空转）
     let dir = match args.get("dir").and_then(|v| v.as_str()).unwrap_or("") {
         "" => String::new(),
         raw => {
@@ -2321,6 +2482,12 @@ pub(crate) fn bindings_set_at(root: &Path, push: &dyn Fn(&str), args: Value, who
     // 垃圾（设值支塞个 "" 键、删键支假装删了颗没有的）。（契约 `null/空＝删` 那颗说的是 **part**，⛔ 张冠到 celltype。）
     if celltype.trim().is_empty() {
         return Err(errf("BAD_ARGS", "[API_BAD_ARGS] bindings.set 没动：celltype 空串/全空白——绑定键是那颗件的名字（要删一颗＝celltype 给名、part 缺席/空，⛔ 拿空键塞垃圾）"));
+    }
+    // H3（账本卷七十九）：celltype 允 0/1 颗 `::`（裸名／host::inst——前缀键是在册合法用法）；
+    // ≥2 颗＝键面分不清宿主/实例（读侧 `split_binding_key` 只剥最后一颗 ⇒ 宿主段解析永错）＝
+    // BAD_ARGS 点名。⇔ 扩展壳 toolsDomain.ts 同批同句。
+    if celltype.matches(KEY_SEP).count() > 1 {
+        return Err(errf("BAD_ARGS", "[API_BAD_ARGS] bindings.set 没动：celltype 含多于一颗 `::`——键面只认 裸名 或 host::inst 两种（读侧只剥最后一颗，宿主段解析永错）"));
     }
     // part 三态：不在场／null／空串 → 删键（契约 `null/空＝删`）；非空串 → 设值（层相对化归 set_binding_in_dir）。
     let part = args.get("part").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
@@ -2411,6 +2578,7 @@ const COMPILE_LOG_CAP: u64 = 256 * 1024;
 /// （R301 方向：牌与契约同文，改回包那一侧），且没有任何调用方读过那颗数。
 pub(crate) fn append_output_at(root: &Path, args: Value) -> Result<Value, String> {
     let text = args.get("text").and_then(|v| v.as_str()).unwrap_or("");
+    let _cfg_guard = CONFIG_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());   // CF-H1/卷八十：配置族 RMWA 临界区（读→保形改→自检→落盘整段排队；与 TABLE 锁域零互调，见声明注释）
     if text.is_empty() {
         return Ok(Value::Null);
     }
@@ -2428,7 +2596,7 @@ pub(crate) fn append_output_at(root: &Path, args: Value) -> Result<Value, String
         }
         body = format!("[vv] 前 {cut_at} 字节超帽已裁（留档只保尾部）\n{}", &body[cut_at..]);
     }
-    fs::write(&path, body).map_err(|e| errf("HANDLER_ERROR", format!("留档写入失败：{e}")))?;
+    crate::snapshots::atomic_write(&path, body.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("留档写入失败：{e}")))?;
     Ok(Value::Null)
 }
 
@@ -2436,13 +2604,14 @@ pub(crate) fn append_output_at(root: &Path, args: Value) -> Result<Value, String
 /// 空数组＝清空也照落——清空的态也是态，⛔ 让旧问题在盘上诈尸）。
 pub(crate) fn publish_problems_at(root: &Path, args: Value) -> Result<Value, String> {
     let items = args.get("items").cloned().unwrap_or_else(|| json!([]));
+    let _cfg_guard = CONFIG_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());   // CF-H1/卷八十：配置族 RMWA 临界区（读→保形改→自检→落盘整段排队；与 TABLE 锁域零互调，见声明注释）
     if !items.is_array() {
         return Err(errf("BAD_ARGS", "publishProblems 的 items ⛔ 是数组"));
     }
     let dir = logs_dir(root);
     fs::create_dir_all(&dir).map_err(|e| errf("HANDLER_ERROR", format!("留档目录建不出来：{e}")))?;
     let line = serde_json::to_string(&json!({ "problems": items })).unwrap_or_default();
-    fs::write(dir.join("problems.json"), line).map_err(|e| errf("HANDLER_ERROR", format!("诊断快照落盘失败：{e}")))?;
+    crate::snapshots::atomic_write(&dir.join("problems.json"), line.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("诊断快照落盘失败：{e}")))?;
     Ok(Value::Null)
 }
 
@@ -2555,6 +2724,7 @@ pub(crate) fn desktop_push(app: &AppHandle, state: &State<AppState>, op: &str) {
 /// R320／#193：AppHandle 壳溶解——无名文档（`''`）**一颗字节不动也一颗推送都不发**（与扩展壳
 /// `setDocBindings` 无名文档交回 `''` 后照旧不广播同形：没写就说没写）。
 fn write_doc_table_at(root: &Path, push: &dyn Fn(&str), doc_name: &str, incoming: &serde_json::Map<String, Value>) -> Result<(String, Option<String>), String> {
+    let _table = table_write_guard();   // H1a：setDocBindings/complete 共用的整表 RMWA 排队
     let Some(table_rel) = doc_table_rel(doc_name)? else {
         return Ok((String::new(), None));         // 无名文档没资格写表（一颗字节不动，见 `doc_table_rel`）
     };
@@ -6652,6 +6822,7 @@ struct DocTableMigr {
 /// 写序＝新层表先落、旧层表后落（中途写败＝整颗拒、档名未动；重试收敛：重读旧表重折，
 /// 新层表同键同值幂等重插）。同目录改名＝一张表原地换 host 名（只写一次）。
 fn migrate_doc_table_for_rename(root: &Path, from: &str, to: &str) -> Result<DocTableMigr, String> {
+    let _table = table_write_guard();   // H1a：改名随迁「读旧表→折→落新/旧两张」整段排队
     let from_dir = dir_rel_of(from);
     let Some((table_path, obj, bindings)) = load_meta_table(root, &from_dir)? else {
         return Ok(DocTableMigr::default());
@@ -6745,6 +6916,7 @@ fn migrate_doc_table_for_rename(root: &Path, from: &str, to: &str) -> Result<Doc
 /// 一颗 helper 而⛔ 两处各写一遍——两处各写＝改一处忘另一处＝"半途态"从一处溜回来）。
 /// 折不动的那几颗把原因接回去（⛔ 假装收回来了：账上没落字＝下一任读者以为退得回）。
 fn restore_meta_tables(root: &Path, originals: &mut Vec<(PathBuf, Value, serde_json::Map<String, Value>)>) -> Option<String> {
+    let _table = table_write_guard();   // H1a：回滚逐张折回也在闸内（回滚半路撞上别枪写＝二次半途态）
     let mut notes: Vec<String> = Vec::new();
     while let Some((table_path, mut obj, bindings)) = originals.pop() {
         obj["bindings"] = Value::Object(bindings);
@@ -6757,6 +6929,7 @@ fn restore_meta_tables(root: &Path, originals: &mut Vec<(PathBuf, Value, serde_j
 
 /// deletePath 的清表：本档条目摘除＋同表值引用写空（读侧取消那一条）。回 (摘了几条, 取消了几条, 0/1 角色条目)。
 fn cleanup_doc_table_for_delete(root: &Path, rel: &str) -> Result<(usize, usize, usize), String> {
+    let _table = table_write_guard();   // H1a：删档清表 RMWA 整段排队（回滚恢复与之同闸串行）
     let dir = dir_rel_of(rel);
     let Some((table_path, obj, bindings)) = load_meta_table(root, &dir)? else {
         return Ok((0, 0, 0));
@@ -6863,6 +7036,7 @@ pub(crate) fn table_dirs_of(root: &Path) -> Vec<String> {
 /// 为什么全表（⛔ 只扫祖先链）：任何目录的表都可能用 `../` 写法指到这颗文件——审查 #12 在册。
 /// 桌面自家 roles 段⛔ 在这颗里（roles 只跟"文档自己"的改名——`migrate_doc_table_for_rename` 那条纪律）。
 pub(crate) fn migrate_file_ref(root: &Path, old_full: &str, new_full: Option<&str>) -> Result<(), String> {
+    let _table = table_write_guard();   // H1a：全表层逐张 RMWA＋根表 circuits 那段同一段临界区
     for dir in table_dirs_of(root) {
         let Some((table_path, mut obj, bindings)) = load_meta_table(root, &dir)? else { continue };
         let rewrite = |t: &str| -> String {
@@ -6920,6 +7094,7 @@ pub(crate) fn migrate_file_ref(root: &Path, old_full: &str, new_full: Option<&st
 /// 值／`宿主::`前缀键／根表 circuits 全族随迁（new_prefix=None＝删除 ⇒ 全族清）。
 /// 已搬家的表（位置在 new_prefix 内）跳过——相对书写天然正确，⛔ 二次改写。
 pub(crate) fn migrate_prefix(root: &Path, old_prefix: &str, new_prefix: Option<&str>) -> Result<(), String> {
+    let _table = table_write_guard();   // H1a：目录族群全表层迁移同 migrate_file_ref 一段临界区
     if old_prefix.is_empty() { return Ok(()); }   // 根整个没有"改名"语义
     let pre = format!("{old_prefix}/");
     for dir in table_dirs_of(root) {
@@ -7048,6 +7223,7 @@ fn roles_move_across(from_meta: &mut Value, to_meta: &mut Value, base_from: &str
 /// 新名下——同层＝原地换键；跨层＝条目搬进新层表。判据本体＝上面四颗镜像（`shared/rolesLayer.ts` 正本），
 /// 这颗只剩读表/写表/建表的 IO 壳。⛔ 塞进 migrate_file_ref/migrate_prefix（那两颗是扩展壳镜像，roles 是它们没有的段）。
 pub(crate) fn roles_follow_rename(root: &Path, from: &str, to: &str) -> Result<bool, String> {
+    let _table = table_write_guard();   // H1a：roles 跟键的读表/写表/建表 IO 壳整段排队
     let from_dir = dir_rel_of(from);
     let base_from = rel_from(&from_dir, from);
     let to_dir = dir_rel_of(to);
@@ -7069,6 +7245,7 @@ pub(crate) fn roles_follow_rename(root: &Path, from: &str, to: &str) -> Result<b
 /// roles 段摘键（§2.3 第二梯队 fs.delete 的桌面自家半步）：文档没了它的角色条目就是孤儿
 /// （与 `roles_follow_rename` 同一条「绑定不孤儿」纪律的删除面；判据＝`roles_remove` 镜像）。
 pub(crate) fn roles_forget(root: &Path, doc_rel: &str) -> Result<bool, String> {
+    let _table = table_write_guard();   // H1a：roles 摘键那枪与别枪表写排队
     let dir = dir_rel_of(doc_rel);
     let base = rel_from(&dir, doc_rel);
     let Some((tp, mut obj, _)) = load_meta_table(root, &dir)? else { return Ok(false) };
@@ -7541,6 +7718,7 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
 /// 写 'part' 也落显式一条（读侧同答，⛔ 两种"没说"）。写完推 siblings（角色喂每颗活画布
 /// 的打分管，与部件集合同一条「写完必推」出口）。审计行照记（rpc_reply auto）。
 fn set_doc_role_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let _table = table_write_guard();   // H1a：设角色的读表/建表/写表 RMWA 整段排队
     let doc = api_rel(arg_str(&args, "doc", "setDocRole")?)?;
     let role = arg_str(&args, "role", "setDocRole")?;
     if role != "part" && role != "circuit" {
@@ -7579,6 +7757,7 @@ fn set_doc_role_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Valu
 /// 把一颗源码/不在盘的名字写进 circuits 名单＝造垃圾条目；扩展壳那两颗没拦＝它侧的松弛，⛔ 跟）。
 /// R306 分流与四臂同形：本体 root＋push 两参（⛔ AppHandle）；生产壳那一跳由 `circuits_toggle` 补。
 pub(crate) fn circuits_toggle_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let _table = table_write_guard();   // H1a：一颗动作翻两本（根表 circuits＋本层 roles）＝同一段临界区
     let rel = api_rel(arg_str(&args, "uri", "circuits.toggle")?)?;
     if ext_of(&rel) != "djs" {
         return Err(errf("BAD_REQUEST", format!(
@@ -7987,6 +8166,20 @@ mod envelope_tests {
         assert!(complete_bindings_shape_error(&json!({ "vvh": "doc", "op": "completeBindings", "hits": [] })).is_none());
         assert!(complete_bindings_shape_error(&json!({ "vvh": "doc", "op": "completeBindings", "docName": "", "hits": [] })).is_none());
         assert!(complete_bindings_shape_error(&json!({ "vvh": "doc", "op": "completeBindings", "docName": "a.djs", "hits": [] })).is_none());
+        // H2（账本卷七十九）：信封过了还得逐颗过——数字 ctx（消毒成 "42" 幽灵键）、name 含 ::（三段键）、
+        // name 全空白（空键）、绝对 file（api_rel 漏网脸）四形同拒 badHits（⛔ 新造 token）；合法 hit 照过。
+        for h in [
+            json!({ "ctx": 42, "name": "u1", "file": "x.djs" }),
+            json!({ "ctx": "a.djs", "name": "x::y", "file": "x.djs" }),
+            json!({ "ctx": "a.djs", "name": "  ", "file": "x.djs" }),
+            json!({ "ctx": "a.djs", "name": "u1", "file": "C:/evil.djs" }),
+        ] {
+            let m = json!({ "vvh": "doc", "op": "completeBindings", "docName": "a.djs", "hits": [h] });
+            let (reason, _) = complete_bindings_hits_error(&m)
+                .unwrap_or_else(|| panic!("{} ⛔ 照收：逐颗闸漏了这颗（旧形真落表/炸脏值）", m));
+            assert_eq!(reason, "badHits");
+        }
+        assert!(complete_bindings_hits_error(&json!({ "vvh": "doc", "op": "completeBindings", "docName": "a.djs", "hits": [{ "ctx": "", "name": "u1", "file": "" }] })).is_none(), "合法 hit（ctx 空/file 空）被误伤");
     }
 
     // ── R164 桌面编译通路的三颗纯函数／真夹具臂 ─────────────────────────────
@@ -8630,6 +8823,43 @@ mod envelope_tests {
             let got: Vec<Value> = plan.iter().map(|(k, v)| json!({ "key": k, "value": v })).collect();
             assert_eq!(got, *c["expected"].as_array().unwrap(), "complete 案 {:?}", c["name"]);
         }
+
+        // H2（账本卷七十九）：hits 单颗形状判据的成对臂——hitShape 族（shape_hit/shapeHit 两壳各吃
+        // 一遍，拒案断 field+face、收案断归一后的三键）。`$repeat`＝长串的生成形（'a'×513 那族手写必误数）。
+        let hs = fx.get("hitShape").and_then(|v| v.as_array()).expect("夹具缺 hitShape 族");
+        assert!(hs.len() >= 13, "hitShape 族只有 {} 颗（尺静默空跑）", hs.len());
+        for c in hs {
+            let raw = expand_repeat(c.get("hit").unwrap_or(&Value::Null));
+            match shape_hit(&raw) {
+                Ok((ctx, name, file)) => {
+                    assert!(c.get("ok").and_then(|v| v.as_bool()).unwrap_or(false), "hitShape 案 {:?} 该拒却收了", c["name"]);
+                    if let Some(exp) = c.get("expected").and_then(|v| v.as_object()) {
+                        assert_eq!(ctx, exp.get("ctx").and_then(|v| v.as_str()).unwrap_or(""), "hitShape 案 {:?} 的 ctx", c["name"]);
+                        assert_eq!(name, exp.get("name").and_then(|v| v.as_str()).unwrap_or(""), "hitShape 案 {:?} 的 name", c["name"]);
+                        assert_eq!(file, exp.get("file").and_then(|v| v.as_str()).unwrap_or(""), "hitShape 案 {:?} 的 file", c["name"]);
+                    }
+                }
+                Err(r) => {
+                    assert!(!c.get("ok").and_then(|v| v.as_bool()).unwrap_or(true), "hitShape 案 {:?} 该收却拒了（{}）", c["name"], r.why);
+                    assert_eq!(r.field, c["field"].as_str().unwrap(), "hitShape 案 {:?} 的 field", c["name"]);
+                    assert_eq!(r.face, c["face"].as_str().unwrap(), "hitShape 案 {:?} 的 face", c["name"]);
+                }
+            }
+        }
+    }
+
+    /// hitShape 夹具的 `$repeat` 生成形展开（{ctx,name,file} 三键里 `{"$repeat":[字,数]}` ⇒ 字×数）。
+    fn expand_repeat(v: &Value) -> Value {
+        let Some(o) = v.as_object() else { return v.clone() };
+        let mut out = o.clone();
+        for f in ["ctx", "name", "file"] {
+            if let Some(rep) = out.get(f).and_then(|x| x.get("$repeat")).and_then(|r| r.as_array()) {
+                if let (Some(ch), Some(n)) = (rep.first().and_then(|c| c.as_str()), rep.get(1).and_then(|n| n.as_u64())) {
+                    out.insert(f.into(), Value::String(ch.repeat(n as usize)));
+                }
+            }
+        }
+        Value::Object(out)
     }
 
     /// R171（任务 #86）的成对判据：`shared/scanFixtures.json` 三族（accept／order／tree）Rust 这半颗各走一遍。
@@ -9923,22 +10153,41 @@ mod write_tests {
     }
 
     /// RT-11③（红队套件 2026-11-08）：8.3 短名盖正档——已在盘的档被**别名**点中要拒（拒单念真名）；
-    /// 真名照写＝反例不拒。卷没开 8.3 别名生成＝本格没法真打（学别名学不到＝当场喊，⛔ 静默 skip——
-    /// mklink 那颗同一条纪律）。
+    /// 真名照写＝反例不拒。
+    /// 8.3 别名生成是**卷设置**而⛔ 全机一律（R436 实测：D: 关＝学到长名本身、C: 开＝REDTEA~1.TXT）。
+    /// 夹具跟着 TEMP 走⇒TEMP 落在关的那卷时本格恒红＝官方 `cargo test` 要看开发者机器脸色（R436 自愈：
+    /// 按候选卷逐颗学一次真别名，第一颗学得到的就用它；**全学不到才喊**，⛔ 静默 skip——mklink 那颗同纪律）。
     /// 反向自证：摘掉 `refuse_link_escape` 里别名比对那段＝REDTEA~1 直盖正档＝本格红。
     #[cfg(windows)]
     #[test]
     fn short_name_alias_overwrite_is_refused_with_the_true_name() {
-        let root = std::env::temp_dir().join(format!("vv-shn-{}-{}", std::process::id(), trace_id()));
-        fs::create_dir_all(&root).unwrap();
         let long_rel = "redteam-secret-longname.txt";
-        fs::write(root.join(long_rel), "ORIGINAL\n").unwrap();
-        // 学真别名（FileSystemObject.ShortName——cmd /C 的引号三削规则会吃掉内层引号＝学到的是噪音，
-        // 实证过一回；PowerShell COM 没有这族坑）
-        let ps = format!("(New-Object -ComObject Scripting.FileSystemObject).GetFile('{}').ShortName", root.join(long_rel).display());
-        let out = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &ps]).output().expect("powershell 起不了");
-        let alias = String::from_utf8_lossy(&out.stdout).trim().rsplit(['\\', '/']).next().unwrap_or("").to_string();
-        assert!(alias.contains('~'), "这台机器/卷的 8.3 别名没开（学到的是 {alias}）＝本格没法真打");
+        let mut bases = vec![std::env::temp_dir()];
+        if let Ok(p) = std::env::var("USERPROFILE") {
+            bases.push(Path::new(&p).join("AppData").join("Local").join("Temp"));
+        }
+        let mut tried: Vec<String> = Vec::new();
+        let mut picked: Option<(PathBuf, String)> = None;
+        for base in bases {
+            let root = base.join(format!("vv-shn-{}-{}", std::process::id(), trace_id()));
+            if fs::create_dir_all(&root).is_err() {
+                tried.push(format!("{}（建夹不成）", root.display()));
+                continue;
+            }
+            fs::write(root.join(long_rel), "ORIGINAL\n").unwrap();
+            // 学真别名（FileSystemObject.ShortName——cmd /C 的引号三削规则会吃掉内层引号＝学到的是噪音，
+            // 实证过一回；PowerShell COM 没有这族坑）
+            let ps = format!("(New-Object -ComObject Scripting.FileSystemObject).GetFile('{}').ShortName", root.join(long_rel).display());
+            let out = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &ps]).output().expect("powershell 起不了");
+            let alias = String::from_utf8_lossy(&out.stdout).trim().rsplit(['\\', '/']).next().unwrap_or("").to_string();
+            if alias.contains('~') {
+                picked = Some((root, alias));
+                break;
+            }
+            tried.push(format!("{} ⇒ {alias}", root.display()));
+            fs::remove_dir_all(&root).ok();
+        }
+        let (root, alias) = picked.unwrap_or_else(|| panic!("候选卷全学不到 8.3 别名（{}）＝本格没法真打", tried.join("／")));
         let e = write_text_at(&root, &alias, "PWNED\n", true, "writeTextFile").expect_err("别名盖正档要拒");
         assert!(e.starts_with("[API_BAD_REQUEST]") && e.contains(long_rel), "拒单要念真名: {e}");
         assert_eq!(fs::read_to_string(root.join(long_rel)).unwrap(), "ORIGINAL\n", "正档原样未动");
@@ -10188,8 +10437,89 @@ mod write_tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// H1a（账本卷七十二 L2196）：N 线程并发 `bindings.set` 同表**异键**（半设半删、键不重叠）
+    /// ⇒ 设的**全在**＋删的**全无**（⛔ 设键被并发枪盖掉）。旧形「读表→改→写回」整段无锁 ⇒
+    /// 两枪交错＝后写盖前写＝丢一条用户的绑定（丢的那条读进来时还没它——不是谁改错，
+    /// 是整段没人排队）。设支经 `put_bindings_in_dir`、删支是臂内 RMWA——**臂头**的守卫把
+    /// 两支都罩进同一段临界区（只护叶子＝删支的读改写还在闸外，半护＝漏护）。
+    /// 反向自证：摘掉 `bindings_set_at` 首行的 `table_write_guard()` ⇒ 本格红（删支 RMWA
+    /// 闸外交错＝设键被盖）。
+    #[test]
+    fn concurrent_bindings_set_on_the_same_table_keeps_every_entry() {
+        let root = std::env::temp_dir().join(format!("vv-h1a-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let no_push = |_: &str| {};
+        // 先落种子：一颗「静的在盘键」＋四颗待删键＝并发线程都从「在场的那张表」起步
+        // （都从表缺席起步会把竞态藏进「两颗建表互顶」那张脸，量不到 RMWA 互踩本身）。
+        bindings_set_at(&root, &no_push, json!({ "celltype": "seed", "part": "s.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect("种子键先落");
+        for j in 0..4 {
+            bindings_set_at(&root, &no_push, json!({ "celltype": format!("d{j}"), "part": "del.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect("待删键先落");
+        }
+        const N: usize = 8;   // 前 4 线程设 k0..k3，后 4 线程删 d0..d3（键不重叠：删自己的删不到别人的设）
+        let barrier = std::sync::Barrier::new(N);
+        let (root, no_push, barrier) = (&root, &no_push, &barrier);   // 借影先持：spawn(move) 只搬引用，本体留在原地
+        std::thread::scope(|s| {
+            for i in 0..N {
+                s.spawn(move || {
+                    barrier.wait();
+                    let args = if i < 4 {
+                        json!({ "celltype": format!("k{i}"), "part": "p.djs" })
+                    } else {
+                        json!({ "celltype": format!("d{}", i - 4) })   // 无 part＝删键支
+                    };
+                    bindings_set_at(root, no_push, args, (crate::gates::SUBJECT_DESKTOP, "ui"))
+                        .unwrap_or_else(|e| panic!("并发第 {i} 枪要成：{e}"));
+                });
+            }
+        });
+        let after = read_json(&root.join(META_FILE)).unwrap();
+        assert_eq!(after["bindings"]["seed"], json!("s.djs"), "种子键要在（并发别丢静的在盘键）");
+        for i in 0..4 {
+            assert_eq!(after["bindings"][format!("k{i}")], json!("p.djs"), "第 {i} 条失踪＝后写盖前写（H1a 丢的是用户的绑定）");
+        }
+        for j in 0..4 {
+            assert_eq!(after["bindings"][format!("d{j}")], Value::Null, "d{j} 该被并发删干净（回 Null＝键不在场）");
+        }
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// R272 现读探针（先量缺陷在场，再改码）：桌面绑定表那颗落盘走 `write_json`，而它交回的是 `()`——
     /// 也就是**盘上写不成这件事从来没到调用方手上**。这一格只问一件事：那一支真的打得得到吗？
+    /// CF-H1（卷八十）：两线程并发 updateConfig 各改不同键——旧形＝后写读旧文整档顶掉前写
+    ///（丢键）或撕裂半档反触发自家"坏档拒写"。修后＝CONFIG 锁罩整段＋atomic 落盘：两键都在、
+    /// 注释保形、档可解析。写前红过一发（本卷收口账记）：摘锁＝键失踪现场复现。
+    #[test]
+    fn concurrent_update_config_on_different_keys_lands_both() {
+        let root = std::env::temp_dir().join(format!("vv-cf1-{}", crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode").join("settings.json"), "{\n  // \u{7528}\u{6237}\u{6ce8}\u{811a}\u{4e00}\u{884c}\n}\n").unwrap();
+        let no_push = |_: &str| {};
+        let barrier = std::sync::Barrier::new(4);
+        std::thread::scope(|sc| {
+            for i in 0..4 {
+                let (k, v) = if i % 2 == 0 {
+                    ("compile.topModule", serde_json::json!("vv_cf_top"))
+                } else {
+                    ("sandbox.showGrid", serde_json::json!(false))
+                };
+                let root = root.clone();
+                let b = &barrier;
+                sc.spawn(move || {
+                    b.wait();
+                    update_config_at(&root, &no_push, serde_json::json!({ "key": k, "value": v })).expect("并发改配置应成");
+                });
+            }
+        });
+        let text = std::fs::read_to_string(root.join(".vscode").join("settings.json")).unwrap();
+        assert!(text.contains("vv_cf_top"), "topModule 那颗被顶掉了: {text}");
+        assert!(text.contains("sandbox.showGrid"), "showGrid 那颗被顶掉了: {text}");
+        assert!(text.contains("// \u{7528}\u{6237}\u{6ce8}\u{811a}\u{4e00}\u{884c}"), "用户注释没保形: {text}");
+        let parsed: serde_json::Value = serde_json::from_str(&strip_jsonc(text.trim_start_matches("\u{feff}"))).expect("并发完的档必须可解析");
+        assert!(parsed.is_object(), "顶层得是对象");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// （答"应该有"＝名册 940／466 那一族；跑出来的这颗数才算读数。）
     #[test]
     fn binding_table_slot_occupied_by_a_directory_really_fails_to_write() {

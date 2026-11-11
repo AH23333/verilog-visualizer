@@ -1,3 +1,4 @@
+// AI生成
 // 沙盒电路 → Verilog 导出：把图形电路转成结构化 Verilog module。
 // 覆盖：输入/输出引脚、7 种逻辑门、D 触发器（always 块）、时钟（initial 振荡）、
 // 常量（assign / wire）。多位器件（总线/存储器/数码管等）生成注释占位。
@@ -64,7 +65,13 @@ export function generateVerilog(paper: any, moduleName = 'sandbox_circuit'): str
     const vOp = GATE_MAP[type];
     if (!vOp) continue;
     const inNets: string[] = [];
-    const inPorts = type === 'Not' ? ['in'] : ['in1', 'in2'];
+    // R14.1：扇入保真——右键菜单可把门扇入改到 2–16（inputs 构造参数，存档随 DEVICE_PARAM_KEYS
+    // 走），旧形硬编码 ['in1','in2'] 会把 in3 起的脚整批丢掉（`and g1(y, n1, n1)`＝电气错误）。
+    // Not 恒一脚；inputs 缺席/坏值回落 2（保持旧形缺省行为）。shared/djsVerilog 的 inPortsOfGate
+    // 按连线动态收——那条通道一直是对的，本修对齐它。
+    const fan = type === 'Not' ? 1
+      : (Number(c.get('inputs')) > 0 ? Math.floor(Number(c.get('inputs'))) : 2);
+    const inPorts = type === 'Not' ? ['in'] : Array.from({ length: fan }, (_, i) => `in${i + 1}`);
     for (const p of inPorts) {
       const net = netOfPort(c.id, p);
       inNets.push(net ? net.name : 'x');

@@ -24,6 +24,19 @@ export interface WorkerCompileOutcome {
 export class CompileCancelled extends Error {
   constructor() { super('编译已取消'); this.name = 'CompileCancelled'; }
 }
+/** CO-H1 看门狗到点：worker 回执超时（≠取消——取消是人按的，超时是钟咬的；上屏说实话的分脸点）。
+ *  到点走的正是既有「真杀＋reject」那条路（killWorker＝terminate 没有半份产物），⛔ 发明第二套取消语义。 */
+export class CompileTimeout extends Error {
+  public readonly waitedMs: number;
+  /** useHostCompile 的 catch 会把 hint 拼进上屏那句（与 MissingModulesError 同一接法）。 */
+  public readonly hint: string;
+  constructor(waitedMs: number) {
+    super(`编译超时（${Math.round(waitedMs / 1000)} 秒）——看门狗把挂死的综合停了`);
+    this.name = 'CompileTimeout';
+    this.waitedMs = waitedMs;
+    this.hint = '综合在硬时限内没有回执，看门狗已停掉它；超大工程可在设置 compile.timeoutMs 调大。';
+  }
+}
 /** worker 端 callMain abort／装载失败：带**全量日志**的失败（塑形归主线程——日志是它判
  *  MissingModulesError/errorLine 的原料，⛔ 只递一句 message）。 */
 export class WorkerCompileFailure extends Error {
@@ -64,6 +77,32 @@ let inFlight: {
 } | null = null;
 let nextId = 1;
 
+/** CO-H1：看门狗的默认硬时限（毫秒）——worker 挂死（digitaljs/yosys 引擎 bug、失控网表把核咬住）
+ *  ⇒ post 永不回执 ⇒ inFlight 永挂 ⇒ CanvasApp compiling 恒真 ⇒ autoRecompile 队列永停
+ *  （用户体感＝「改了存了再也没重编译」，开关看着全绿——锅在上游这颗挂死单例）。
+ *  默认取 P99 编译时长的宽容倍数：典型工程秒级完成，这颗臂只咬真挂死，⛔ 抢正常慢编译的活。
+ *  配置 `compile.timeoutMs` 可调（折叠表 `shared/hostConfig.ts` 同颗默认同值——⑤ 组钉相等）。 */
+export const DEFAULT_COMPILE_DEADLINE_MS = 120000;
+let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearDeadline(): void {
+  if (deadlineTimer !== null) { clearTimeout(deadlineTimer); deadlineTimer = null; }
+}
+
+/** 起一颗硬 deadline：到点＝与 cancel 同一条「真杀＋reject」路（清 inFlight＋terminate＋拒），
+ *  回执标 CompileTimeout（⛔ CompileCancelled——超时不是人按的）。旧拍的钟 ⛔ 咬新拍（id 闸＋起钟前清旧钟双保险）。 */
+function armDeadline(id: number, ms: number): void {
+  clearDeadline();
+  deadlineTimer = setTimeout(() => {
+    deadlineTimer = null;
+    const cur = inFlight;
+    if (!cur || cur.id !== id) return;   // 结算后的残钟／旧拍＝安静走开
+    inFlight = null;
+    killWorker();                        // 真杀：WASM 当场死——没有半份产物
+    cur.reject(new CompileTimeout(ms));
+  }, ms);
+}
+
 function killWorker(): void {
   try { worker?.terminate(); } catch { /* terminate 自身炸不挡状态清理 */ }
   worker = null;
@@ -82,6 +121,7 @@ function spawnWorker(): WorkerLike {
     if (!cur || cur.id !== m.id) return;   // 旧拍的消息（终止前的残响）⛔ 进新拍
     if (m.type === 'log' && typeof m.line === 'string') { cur.onLogLine?.(m.line); return; }
     if (m.type === 'done') {
+      clearDeadline();   // 结算＝钟退场（残钟 ⛔ 咬下一拍）
       inFlight = null;
       if (m.error) {
         killWorker();   // abort 后模块状态未可知——重开新 worker（⇔ 旧重建语义）
@@ -103,9 +143,10 @@ function yosysAssetUrls(): { scriptUrl: string; baseUrl: string } {
   return { scriptUrl: new URL(rel, document.baseURI).href, baseUrl: new URL(baseRel, document.baseURI).href };
 }
 
-export function startWorkerCompile(req: WorkerCompileRequest, onLogLine?: (line: string) => void): CompileHandle {
+export function startWorkerCompile(req: WorkerCompileRequest, onLogLine?: (line: string) => void, deadlineMs?: number): CompileHandle {
   if (inFlight) throw new CompileBusy();
   const id = nextId++;
+  const deadline = typeof deadlineMs === 'number' && deadlineMs > 0 ? deadlineMs : DEFAULT_COMPILE_DEADLINE_MS;
   let rejectDone: (e: Error) => void = () => undefined;
   let cancelled = false;
   const done = new Promise<WorkerCompileOutcome>((resolve, reject) => {
@@ -115,6 +156,7 @@ export function startWorkerCompile(req: WorkerCompileRequest, onLogLine?: (line:
       inFlight = { id, reject, resolve, onLogLine };
       const urls = yosysAssetUrls();
       w.postMessage({ id, ...req, yosysScriptUrl: urls.scriptUrl, yosysBaseUrl: urls.baseUrl });
+      armDeadline(id, deadline);   // CO-H1：起跑侧看门狗（post 出去才开始计时——同步炸走下面 catch，钟没起）
     } catch (e) {
       inFlight = null;
       reject(e as Error);
@@ -125,6 +167,7 @@ export function startWorkerCompile(req: WorkerCompileRequest, onLogLine?: (line:
     cancel: () => {
       if (cancelled || !inFlight || inFlight.id !== id) return;
       cancelled = true;
+      clearDeadline();      // 人手取消＝钟退场（⛔ 让 TIMEOUT 压过取消语义）
       inFlight = null;
       killWorker();   // 真停：WASM 当场死——没有半份产物
       rejectDone(new CompileCancelled());
@@ -140,14 +183,16 @@ export function compileInFlight(): boolean { return inFlight !== null; }
 export function cancelCurrentCompile(): boolean {
   if (!inFlight) return false;
   const cur = inFlight;
+  clearDeadline();      // 人手取消＝钟退场（⛔ 让 TIMEOUT 压过取消语义）
   inFlight = null;
   killWorker();
   cur.reject(new CompileCancelled());
   return true;
 }
 
-/** 测试清场（模块级 worker/在飞/id 全清——用例间隔离，⛔ 上一条用例的活 worker 串进下一条）。 */
+/** 测试清场（模块级 worker/在飞/id/钟 全清——用例间隔离，⛔ 上一条用例的活 worker/残钟串进下一条）。 */
 export function __resetCompileWorkerForTest(): void {
+  clearDeadline();
   killWorker();
   inFlight = null;
   nextId = 1;

@@ -443,6 +443,37 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsAudit, "桌面的 pending 不再是那颗恒 0＝要么真加了缓冲（那要改这颗尺），要么漏填").toMatch(/"pending": 0,/);
   });
 
+  // ①-h2（R435／#204）：三态那条链的**上屏那一环**。折叠与回包两维由 apiOverlay／extensionHost／cargo 各自答，
+  // 这一格只问"人看不看得见第三态"——少了它，`readError` 就成了又一颗"交上去了而屏幕上没人念"（#148 那族）。
+  // ⚠ 钉的是**三元的第一支**而⛔ "正文里出现过 readError"：把它挪到 present 之后，读不动那颗会先被
+  //   `present:true` 接走＝屏幕照说"那份档在场"，而字段名照旧在场（名册 411 那顆只在名字上存在的尺）。
+  it('工程档第三态上屏一条链不断（R435／#204，角标＋设置面板＋i18n＋契约）', () => {
+    const dock = read('src/lib/host/statusDock.ts');
+    const panel = read('src/canvas/SettingsPanel.tsx');
+    const shell = read('src/lib/host/desktop.ts');
+    const en = read('src/i18n/en.ts');
+    const contract = JSON.parse(read('extension/api/vv-api.defaults.json')) as { tools: Record<string, { returns?: string }> };
+    // 角标：第三态那颗臂排在 present 之前，且⛔ 落进"没改动生效字段"那句。
+    expect(dock, '角标⛔ 吃 readError＝读不动那颗只在回包里躺着').toMatch(/if \(ov\?\.readError\)/);
+    expect(dock.indexOf('ov?.readError'), '第三态臂排在 present 之后＝读不动被"那份档在场"先接走').toBeLessThan(dock.indexOf('else if (ov?.present)'));
+    expect(dock, '角标那句⛔ 走 t()').toContain("t('那份档在场但读不成')");
+    // 设置面板两段各一条三元＋一行红色事实串（事实串要原样上屏，⛔ 只说"读不成"而不说是哪颗档）。
+    for (const [seg, key, sentence] of [
+      ['override', '那份档在场但读不成', '这轮按默认账走：工程写下的收窄⛔ 生效'],
+      ['grants', '那份档案在场但读不成', '这轮当作没有档案闸：工程写下的授权⛔ 生效'],
+    ] as const) {
+      expect(panel, `设置面板 ${seg} 段⛔ 认第三态`).toContain(`st.${seg}.readError ? t('${key}')`);
+      expect(panel, `设置面板 ${seg} 段⛔ 把事实串念出来＝用户说不出是哪颗档读不动`).toContain(`String(st.${seg}.readError)`);
+      expect(panel, `设置面板 ${seg} 段那句下落⛔ 走 t()`).toContain(`t('${sentence}')`);
+      expect(en, `i18n 缺「${key}」＝英文界面拿到中文串`).toContain(`'${key}'`);
+      expect(en, `i18n 缺「${sentence}」`).toContain(`'${sentence}'`);
+    }
+    // 桥类型两处都要有那颗键（少一处＝那一段在类型层就读不到）。
+    expect(shell.match(/readError: string \| null/g)?.length ?? 0, '桥类型两处（收窄／档案）各要一颗 readError').toBe(2);
+    // 契约两颗 returns 同批（agent 按契约读回包）。
+    expect(contract.tools['host.status']?.returns ?? '', '契约 host.status 的 returns ⛔ 带 readError').toContain('readError:string|null');
+    expect(contract.tools['sys.selfCheck']?.returns ?? '', '契约 sys.selfCheck 的 returns ⛔ 带 readError').toContain('readError:string|null');
+  });
   // ①-i（R200／#150＋#151）：**agent 读到的目录**这一族的两条口径。
   // #151＝目录那颗 `surfaces` 必须来自生效契约（旧版硬写 `["mcp"]`＝工程关掉 mcp 面后目录照报可用，
   //        调用才被闸②拒；扩展壳一直交的是契约原值⇒同一颗工具名两壳回答不同的话）。
@@ -1004,8 +1035,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // ⚠ R273：这两把禁项式先抹注释再扫。撞上的一次是我自己写的说明句「`return Err(e)`＝前缀仍由构造保证」——
     //   说明里引用旧形，被这把尺当成一颗**真站点**抓红（名册 1036／486 同一族：普查只许咬可执行码）。
     //   抹掉注释⛔ 让尺变聋：下面那颗反件钉着"真代码里那一形照旧会被抓"。
+    // ⚠ H2（卷七十九）：`HitShapeRejection` 进豁免清单＝`unknown_method(` 同族先例——那是**内型 Result**
+    //   （shape_hit 的拒单脸 struct，非协议失败串），由调用方转 errf(BAD_ARGS)／editRefused(badHits)，
+    //   前缀保证在那一头仍在。
     const protoCode = proto.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
-    const rawReturns = [...protoCode.matchAll(/return Err\((?!errf\(|unknown_method\()/g)];
+    const rawReturns = [...protoCode.matchAll(/return Err\((?!errf\(|unknown_method\(|HitShapeRejection\b)/g)];
     expect(rawReturns, `Rust 有 ${rawReturns.length} 处 return Err ⛔ 走 errf（前缀会漏）`).toEqual([]);
     const rawMapErr = [...protoCode.matchAll(/\.map_err\(\|e\| (?!errf\()/g)];
     expect(rawMapErr, `Rust 有 ${rawMapErr.length} 处 map_err ⛔ 走 errf`).toEqual([]);

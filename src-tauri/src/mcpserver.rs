@@ -967,7 +967,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "host.getConfig",
         title: "读生效配置",
         description: "读当前工程根的生效配置（.vscode/settings.json 的 verilogViz.* 折叠结果＋出处四键 sourceKind/sourcePath/sourceError/ignored＋languageRaw 原值）。每枪现读——改完档下一枪就是新值。幂等只读。",
-        returns: "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
+        returns: "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -1300,6 +1300,12 @@ pub trait BridgeHost {
     /// 默认空＝台架宿主不背窗；生产宿主（TauriHost）覆写＝emit vvh-message。只做加法：不认识这两颗型的
     /// 老前端照 default 分支静默忽略。
     fn note_tool_event(&mut self, _event: Value) {}
+    /// 本机信任域②：这颗连接对面的调用方脸（管道客户端 pid＋进程名）——审批卡 `caller` 键的正本。
+    /// 台架默认 None＝卡上⛔ 编一行（⛔ 给台架枪编身份）。审计 note 尾那半仍欠（#211：两壳 noteBits
+    /// 要同位同串，单边加＝同一颗事实在两份账里长两个样）。
+    fn caller_face(&self) -> Option<&str> { None }
+    /// 生产侧连接出生时由 serve_conn 现读现塞（GetNamedPipeClientProcessId）；台架用槽预置。
+    fn set_caller_face(&mut self, _face: &str) {}
 }
 
 /// `fs.writeTextFile` 的写面臂（R305／#197 从 TauriHost 抽成自由函数——失败面尺的台架宿主
@@ -1319,16 +1325,27 @@ fn write_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
 pub struct TauriHost {
     pub app: AppHandle,
     pub root: PathBuf,
+    /// 本机信任域②：这连接对面的调用方脸（serve_conn 在接客时现读现塞；空串＝还没塞/读不到）。
+    pub caller: String,
 }
 impl BridgeHost for TauriHost {
+    fn caller_face(&self) -> Option<&str> {
+        if self.caller.is_empty() { None } else { Some(&self.caller) }
+    }
+    fn set_caller_face(&mut self, face: &str) {
+        self.caller = face.to_string();
+    }
     fn note_tool_event(&mut self, event: Value) {
         let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": event }));
     }
     fn approval(&mut self, tool: &str, facts: &Value) -> bool {
-        crate::approval::request(&self.app, tool, facts)
+        crate::approval::request(&self.app, tool, facts, self.caller_face())
     }
     fn write_tool(&mut self, tool: &str, args: &Value) -> Result<(Value, bool), String> {
         let state: State<'_, crate::AppState> = self.app.state();
+        // 本机信任域②：这一枪的调用方脸只取一次（serve_conn 接客时现读现塞）——下面每颗审批臂
+        //  递同一颗值，⛔ 各臂自己再读一遍（那会让"卡上说的"与"账上记的"有机会分家）。
+        let caller = self.caller_face();
         let out = match tool {
             "fs.writeTextFile" => write_text_tool(&self.root, args).map(|v| (v, false)),
             "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()).map(|v| (v, false)),
@@ -1341,18 +1358,18 @@ impl BridgeHost for TauriHost {
             "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()).map(|v| (v, false)),
             "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
             "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
-            "fs.rename" => fs_rename_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.rename", f, o, matches!(k, AskKind::OutsideThree))),
-            "fs.move" => fs_move_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.move", f, o, matches!(k, AskKind::OutsideThree))),
+            "fs.rename" => fs_rename_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.rename", f, o, matches!(k, AskKind::OutsideThree), caller)),
+            "fs.move" => fs_move_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.move", f, o, matches!(k, AskKind::OutsideThree), caller)),
             "fs.delete" => fs_delete_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| match k {
-                AskKind::OutsideThree => crate::approval::request_outside(&self.app, "fs.delete", f, o, true),
-                AskKind::OutsideBinary => crate::approval::request_outside(&self.app, "fs.delete", f, o, false),
-                AskKind::WarnBinary => String::from(if crate::approval::request_warn(&self.app, "fs.delete", f, o) { "allow" } else { "deny" }),
+                AskKind::OutsideThree => crate::approval::request_outside(&self.app, "fs.delete", f, o, true, caller),
+                AskKind::OutsideBinary => crate::approval::request_outside(&self.app, "fs.delete", f, o, false, caller),
+                AskKind::WarnBinary => String::from(if crate::approval::request_warn(&self.app, "fs.delete", f, o, caller) { "allow" } else { "deny" }),
             }),
-            "fs.duplicateFile" => fs_duplicate_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFile", f, o, matches!(k, AskKind::OutsideThree))),
-            "fs.duplicateFolder" => fs_duplicate_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFolder", f, o, matches!(k, AskKind::OutsideThree))),
-            "fs.createFile" => fs_create_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFile", f, o, matches!(k, AskKind::OutsideThree))),
-            "fs.createFolder" => fs_create_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFolder", f, o, matches!(k, AskKind::OutsideThree))),
-            "fs.import" => fs_import_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.import", f, o, matches!(k, AskKind::OutsideThree))),
+            "fs.duplicateFile" => fs_duplicate_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFile", f, o, matches!(k, AskKind::OutsideThree), caller)),
+            "fs.duplicateFolder" => fs_duplicate_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.duplicateFolder", f, o, matches!(k, AskKind::OutsideThree), caller)),
+            "fs.createFile" => fs_create_file_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFile", f, o, matches!(k, AskKind::OutsideThree), caller)),
+            "fs.createFolder" => fs_create_folder_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.createFolder", f, o, matches!(k, AskKind::OutsideThree), caller)),
+            "fs.import" => fs_import_tool(&self.root, args, &|op| crate::protocol::desktop_push(&self.app, &state, op), &|f, o, k| crate::approval::request_outside(&self.app, "fs.import", f, o, matches!(k, AskKind::OutsideThree), caller)),
             "compile.compileAndShow" => {
                 use tauri::Emitter;
                 let mut open = |src: &str| {
@@ -2293,14 +2310,21 @@ fn bindings_complete_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Res
     Ok(json!({ "written": written, "hits": hits.len() }))
 }
 
-/// `compile.completeBindings`（§2.3 第二梯队 4/13）的桌面臂：扩展壳 toolsDomain.ts:609 那颗的镜像——
+/// `compile.completeBindings`（§2.3 第二梯队 4/13）的桌面臂：扩展壳 toolsDomain.ts 那颗的镜像——
 /// 与 bindings.complete 同一组装（扫描 instance_hits_full＋落表 complete_from_hits_at），差在两颗：
 /// ① 可带 `hits` 预取对（auditBindings 的产出回喂＝精控重放；**空数组＝照扫**，扩展壳 `prefetched.length` 判据同形）；
 /// ② 回包带 truncated/unexpanded——`truncated` 是**布尔**（unexpanded>0 折的，R196：同名异型尺抓过 number 形），
 ///    `unexpanded` 才是还剩几颗没展开的那颗数。
+/// H2（账本卷七十九）：预取对**逐颗形状闸先行**（`protocol::hits_shape_error`＝扩展壳 `hitsShapeError`
+/// 的镜像）——旧形 `str_of` 把数字 ctx 消毒成 "42" ⇒ 幽灵键 `42::adder` 真落表还回 ok:true。
+/// 坏一颗＝BAD_ARGS 整枪拒（⛔ 静默跳过、⛔ 折怪名落表），句与扩展壳 ToolError 同串。
 fn compile_complete_bindings_tool(root: &Path, push: &dyn Fn(&str), args: &Value) -> Result<Value, String> {
     let doc_rel = crate::protocol::api_rel(args.get("doc").and_then(|v| v.as_str()).unwrap_or(""))?;
-    let prefetched: Vec<(String, String, String)> = args.get("hits").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+    let raw_hits: Vec<Value> = args.get("hits").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    if let Some(why) = crate::protocol::hits_shape_error(&raw_hits) {
+        return Err(crate::protocol::errf("BAD_ARGS", format!("compile.completeBindings 没动：{why}；已拒这一枪没动盘")));
+    }
+    let prefetched: Vec<(String, String, String)> = raw_hits
         .iter().map(|h| (
             crate::protocol::str_of(h.get("ctx").unwrap_or(&Value::Null)),
             crate::protocol::str_of(h.get("name").unwrap_or(&Value::Null)),
@@ -4384,6 +4408,31 @@ mod win_pipe {
         fn WriteFile(handle: HANDLE, buffer: *const u8, nbytes: u32, written: *mut u32, overlapped: *const core::ffi::c_void) -> i32;
         fn CloseHandle(handle: HANDLE) -> i32;
         fn GetLastError() -> u32;
+        fn GetNamedPipeClientProcessId(pipe: HANDLE, clientprocessid: *mut u32) -> i32;
+        fn OpenProcess(dwdesiredaccess: u32, binherithandle: i32, dwprocessid: u32) -> HANDLE;
+        fn QueryFullProcessImageNameW(hprocess: HANDLE, dwflags: u32, lpexename: *mut u16, lpdwsize: *mut u32) -> i32;
+    }
+
+    /// 调用方脸（本机信任域②）：pid →「进程文件名(pid N)」——审批卡回答「哪颗进程在请求」
+    /// （审计 note 尾那半仍欠＝#211）。⚠ 交回的必须是**纯数据**：句子归前端 `t()`（R224／#143 那条
+    /// 「宿主⛔ 拼人话」），所以名字读不到（进程已退/权限不够）时只报 pid，⛔ 在这儿编一句中文解释。
+    pub fn face_of_pid(pid: u32) -> String {
+        const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+        unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+            if h != 0 {
+                let mut buf = [0u16; 260];
+                let mut len = buf.len() as u32;
+                let ok = QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len);
+                CloseHandle(h);
+                if ok != 0 && len > 0 {
+                    let full = String::from_utf16_lossy(&buf[..len as usize]);
+                    let name = full.rsplit(['\\', '/']).next().unwrap_or(&full).to_string();
+                    return format!("{name}(pid {pid})");
+                }
+            }
+        }
+        format!("pid {pid}")
     }
 
     fn wide(s: &str) -> Vec<u16> {
@@ -4442,6 +4491,13 @@ mod win_pipe {
                 }
             }
             Ok(())
+        }
+        /// 服务端实例：管对面那颗客户端进程的 pid（本机信任域②——审批卡要回答「哪颗进程在请求」；
+        /// 审计 note 尾那半仍欠＝#211）。读不到＝None（⛔ 编一颗）。
+        pub fn client_pid(&self) -> Option<u32> {
+            let mut pid: u32 = 0;
+            let ok = unsafe { GetNamedPipeClientProcessId(self.0, &mut pid) };
+            if ok == 0 || pid == 0 { None } else { Some(pid) }
         }
     }
 
@@ -4504,7 +4560,7 @@ mod win_pipe {
 #[cfg(windows)]
 fn serve_loop(root: PathBuf, app: AppHandle, my_gen: u64) {
     let factory: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync> =
-        std::sync::Arc::new(move |r| Box::new(TauriHost { app: app.clone(), root: r }));
+        std::sync::Arc::new(move |r| Box::new(TauriHost { app: app.clone(), root: r, caller: String::new() }));
     serve_two_pipes(root, factory, my_gen);
 }
 
@@ -4617,6 +4673,11 @@ fn serve_conn(conn: win_pipe::Pipe, mut host: Box<dyn BridgeHost + Send>, root: 
     }
     CONNS.fetch_add(1, Ordering::Relaxed);
     let _guard = ConnGuard;
+    // 本机信任域②：接客这一拍把对面的进程脸塞进宿主——pid 由 OS 现读（GetNamedPipeClientProcessId），
+    //  ⛔ 收客户端自报的那颗（自报＝可伪造）。读不到＝不塞⇒审批卡上⛔ 编一行。
+    if let Some(pid) = conn.client_pid() {
+        host.set_caller_face(&win_pipe::face_of_pid(pid));
+    }
     // byte 流＋\n 分帧——缓冲/溢出掐线的形状与 mcpBridge.ts 的 data 回调逐句同形（那颗尺＝`take_lines`）。
     let mut buf = vec![0u8; 65536];
     let mut pending: Vec<u8> = Vec::new();

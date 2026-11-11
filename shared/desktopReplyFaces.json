@@ -43,7 +43,7 @@
         "lines",
         "total"
       ],
-      "note": "读当日账；空工程＝exists:false 那一支也要有全部声明键；2026-11-08 C6 起带 integrity（verified/legacy/bad 三分＋倒填日期旗——bad 行⛔ 进 lines）"
+      "note": "读当日账；空工程＝exists:false 那一支也要有全部声明键（integrity 交 null＝⛔ 缺键）；2026-11-08 C6 起带 integrity（verified/legacy/bad 三分＋倒填日期旗——bad 行⛔ 进 lines）。RT-08⑤（ff1d34b）扩展壳这半落地后**两翼同键同形**（auditMac.VerifyIntegrity ⇔ audit.rs::verify_day 九颗子键逐字同）＋契约 returns 已声明 integrity:object ⇒ 旧 extras 那行同批销账（⛔ 留过期名单养瞎闸）"
     },
     {
       "id": "sys.describeTool",
@@ -1547,13 +1547,6 @@
         "contractMcpTools"
       ],
       "why": "两颗都是桌面专属的一维（哪具壳／漂移第二向），契约⛔ 声明＝本档点名；⛔ 拿这一行当「桌面可以多交」的通例"
-    },
-    {
-      "id": "sys.readAudit",
-      "keys": [
-        "integrity"
-      ],
-      "why": "C6（2026-11-08）审计完整性维——verified/legacy/bad 三分＋倒填日期旗；契约⛔ 声明＝本档点名（bad 行不进 lines＝账本不照单念伪件）"
     }
   ],
   "diverge": []

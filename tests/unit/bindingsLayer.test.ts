@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   completePlan, docLayerWrite, layerFold, normalizePartName, splitBindingKey, joinBindingKey, dirChain, resolveLayerValue, relFrom,
+  shapeHit, hitsShapeError, HIT_STRING_CAP,
 } from '../../shared/bindingsLayer';
 
 type Map_ = Record<string, string>;
@@ -16,6 +17,8 @@ interface Fixture {
   write: Array<{ name: string, docRel: string, existing: Map_, incoming: Map_, expected: Map_ }>;
   fold: Array<{ name: string, dir: string, seed: Map_, layer: Map_, expected: Map_ }>;
   complete: Array<{ name: string, docRel: string, hits: Hit[], recorded: Array<{ ctx: string, keys: string[] }>, expected: Array<{ key: string, value: string }> }>;
+  // H2（卷七十九）：hitShape 族——$repeat 生成形（{"$repeat":[字,数]} ⇒ 字×数；'a'×513 那族手写必误数）。
+  hitShape: Array<{ name: string, hit: unknown, ok: boolean, field?: string, face?: string, expected?: Hit }>;
 }
 
 const FIXTURE_PATH = join(__dirname, '..', '..', 'shared', 'bindingsFixtures.json');
@@ -89,5 +92,52 @@ describe('两颗纯函数的接缝（前缀键只许一种拼法）', () => {
       const layerValue = relFrom(dir, rootRel);
       expect(resolveLayerValue(dir, layerValue), `dir=${dir} value=${layerValue}`).toBe(rootRel);
     }
+  });
+});
+
+/** hitShape 夹具的 `$repeat` 生成形展开（{ctx,name,file} 三键里 `{"$repeat":[字,数]}` ⇒ 字×数）——
+ *  桌面 `protocol.rs expand_repeat` 的同颗镜像（两壳各写一遍＝长串生成都用同一颗夹具判）。 */
+const expandRepeat = (v: unknown): unknown => {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return v;
+  const o = { ...(v as Record<string, unknown>) };
+  for (const f of ['ctx', 'name', 'file'] as const) {
+    const rep = o[f];
+    if (rep !== null && typeof rep === 'object' && !Array.isArray(rep) && '$repeat' in rep) {
+      const pair = (rep as Record<string, unknown>)['$repeat'] as unknown[];
+      if (typeof pair[0] === 'string' && typeof pair[1] === 'number') o[f] = (pair[0] as string).repeat(pair[1]);
+    }
+  }
+  return o;
+};
+
+describe('H2（卷七十九）：hits 单颗形状闸 shapeHit/hitsShapeError（Rust 镜像＝protocol.rs shape_hit/hits_shape_error，吃同一张 hitShape 夹具）', () => {
+  it('夹具逐案同判（拒案断 field+face，收案断归一后的三键）', () => {
+    expect(fx.hitShape.length, 'hitShape 族一颗都没有＝这格空跑').toBeGreaterThanOrEqual(13);
+    for (const c of fx.hitShape) {
+      const raw = expandRepeat(c.hit);
+      const r = shapeHit(raw);
+      if (c.ok) {
+        expect(r.ok, `案「${c.name}」该收却拒了`).toBe(true);
+        if (r.ok && c.expected) expect(r.hit, `案「${c.name}」的归一三键`).toEqual(c.expected);
+      } else {
+        expect(r.ok, `案「${c.name}」该拒却收了`).toBe(false);
+        if (!r.ok) {
+          expect(r.reject.field, `案「${c.name}」的 field`).toBe(c.field);
+          expect(r.reject.face, `案「${c.name}」的 face`).toBe(c.face);
+        }
+      }
+    }
+  });
+  it('HIT_STRING_CAP＝512 码元（与 search.query 同数同单位——改数＝两壳四处（TS 帽/Rust 帽/夹具/文案）一起动，本格钉住常量本体）', () => {
+    expect(HIT_STRING_CAP).toBe(512);
+    expect(shapeHit({ ctx: 'a'.repeat(512), name: 'u1', file: 'x.djs' }).ok, '恰 512＝边界收').toBe(true);
+    expect(shapeHit({ ctx: 'a'.repeat(513), name: 'u1', file: 'x.djs' }).ok, '513＝超帽拒').toBe(false);
+    expect(shapeHit({ ctx: '电'.repeat(257), name: 'u1', file: 'x.djs' }).ok, 'CJK 257 颗＝按码元计（按字节计 771 会误拒）').toBe(true);
+  });
+  it('hitsShapeError：坏一颗＝整枪拒（第 N 颗点名）；全过＝null；relOk 只喂非空 ctx/file', () => {
+    expect(hitsShapeError([{ ctx: '', name: 'u1', file: '' }], () => false), 'relOk ⛔ 看见空串（空＝本文档/跳过那条的合法语义）').toBeNull();
+    expect(hitsShapeError([{ ctx: 'a.v', name: 'u1', file: '' }], () => false), 'file 空＝⛔ 喂 relOk').toContain('不是工程内相对名');
+    expect(hitsShapeError([null, { ctx: '', name: 'u1', file: '' }], () => true), '第 1 颗坏＝点名第 1 颗（⛔ 顺序漂移）').toContain('第 1 颗');
+    expect(hitsShapeError([{ ctx: '', name: 'u1', file: '' }, { ctx: 42, name: 'u', file: '' }], () => true)).toContain('第 2 颗');
   });
 });

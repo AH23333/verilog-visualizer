@@ -1,3 +1,4 @@
+// AI生成
 // verilog 的**正则解析与接口校验域**（卷三十三从 verilog.ts 分离，纯搬家零改语义）。
 // 只依赖字符串/正则，不依赖 yosys 运行时；verilog.ts import + re-export 保持外部路径兼容。
 // R160 四-3 片0：正本从 src/lib/ 逐字搬进 shared/（扩展宿主 res.parseFile main 栏与主仓同一颗主人，
@@ -385,6 +386,14 @@ export function validateModuleInterfaces(
         continue;
       }
 
+      // 端口表为空 ≠ 所有端口都不存在：非 ANSI 风格（`module m(a, b); input a; input b;`）
+      // 与真无端口模块都解析成空表（parseModulePorts 只收 ANSI 头，这是 shared 夹具在册口径，
+      // 与 Rust 镜像成对判据共同钉住）。拿"空表"当依据去判「端口不存在／未连接」＝把合法
+      // 源码假阳性拦死在编译前（真机形：module adder(a,b,s); input a,b; output s; 每个连接
+      // 都被报成「端口不存在」）。
+      // 这一档不拦——让 yosys 自己判（它认得非 ANSI，真写错也会在综合期报出来）。
+      if (def.ports.length === 0) continue;
+
       // Check port connections
       const defPortNames = new Set(def.ports.map((p) => p.name));
       const instPortNames = new Set(inst.ports.map((p) => p.portName));
@@ -450,6 +459,15 @@ export function validateModuleInterfaces(
 function estimateExpressionWidth(expr: string): number {
   if (!expr) return 0;
 
+  // Handle replication: {N{expr}} —— 必须**先于**拼接判：`{2{4'b0}}` 也以 `{` 开头、以 `}`
+  // 结尾，旧顺序让拼接分支先吃掉它（split(',') 只剩一项，递归上去宽度算 0）⇒ 复制分支
+  // 永远不可达，宽度校验对复制表达式静默失效。
+  const replMatch = expr.match(/^\s*\{(\d+)\s*\{([\s\S]*)\}\s*\}\s*$/);
+  if (replMatch) {
+    const inner = estimateExpressionWidth(replMatch[2]);
+    return inner > 0 ? parseInt(replMatch[1], 10) * inner : 0;
+  }
+
   // Handle concatenation: {a, b, c}
   if (expr.startsWith('{') && expr.endsWith('}')) {
     const inner = expr.slice(1, -1);
@@ -461,12 +479,6 @@ function estimateExpressionWidth(expr: string): number {
       total += w;
     }
     return total;
-  }
-
-  // Handle replication: {N{expr}}
-  const replMatch = expr.match(/^\s*\{(\d+)\s*\{/);
-  if (replMatch) {
-    return parseInt(replMatch[1], 10);
   }
 
   // Handle bit select: expr[msb:lsb] or expr[bit]

@@ -869,6 +869,13 @@
           "default": true,
           "markdownDescription": "%vv.config.verilogViz.compile.autoRecompile%"
         },
+        "verilogViz.compile.timeoutMs": {
+          "type": "number",
+          "default": 120000,
+          "minimum": 5000,
+          "maximum": 3600000,
+          "markdownDescription": "%vv.config.verilogViz.compile.timeoutMs%"
+        },
         "verilogViz.sandbox.gridSize": {
           "type": "number",
           "default": 16,

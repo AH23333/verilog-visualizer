@@ -437,6 +437,7 @@
             for (rel, content) in diff_tree(&root) {
                 if rel.starts_with(".vv/audit/") { continue; }
                 if rel == ".vv/audit-seal.json" { continue; }   // 纪律①同族（封档标记＝机钥匙定内容）
+                if rel == ".vv/snapshots/append.lock" { continue; }   // 纪律①同族（AG-H1 桌面单边追加锁档——扩展壳无此档；两壳共认＝H1c/AG-H2 裁决在案）
                 let text = diff_norm_content(&String::from_utf8_lossy(&content));
                 files.insert(format!("<root>/{rel}").to_lowercase(), json!(text));
             }
@@ -516,6 +517,7 @@
             added.retain(|(rel, content)| {
                 if rel.starts_with(".vv/audit/") { return false; }   // 纪律①：审计时序分岔不在本面
                 if rel == ".vv/audit-seal.json" { return false; }   // 同族（封档标记＝机钥匙定内容）
+                if rel == ".vv/snapshots/append.lock" { return false; }   // 纪律①同族（AG-H1 桌面单边追加锁档——扩展壳桩无此档，进面＝格六双壳假差；两壳共认＝H1c/AG-H2）
                 if !rel.starts_with(".vv/") {
                     if let Some(pos) = removed.iter().position(|(rr, rc)| !rr.starts_with(".vv/") && rc == content) {
                         removed.remove(pos);
@@ -1170,6 +1172,50 @@
         assert_eq!(esc["code"], json!("BAD_ARGS"), "doc 穿越: {esc}");
         let badty = fire(json!({ "doc": "top.v", "hits": "nope" }), 6);
         assert_eq!(badty["code"], json!("BAD_ARGS"), "hits 给了字符串（schema 只收 array）: {badty}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// H2+H3（账本卷七十九）：`compile.completeBindings` 的 hits **逐颗**形状闸（H2）＋`bindings.set`
+    /// celltype 的 `::` 键面闸（H3）。旧形三张红脸现读都在：数字 ctx 经 `str_of` 消毒成 "42" ⇒ 幽灵键
+    /// `42::adder` 真落表还回 ok；name 含 `::` ⇒ 三段键 `top.v::a::b` 落表（读侧 split 只剥最后一颗 ⇒
+    /// 宿主段解析永错）；绝对 file 照收（`api_rel` 闸漏了这一脸）。⇔ 扩展壳 toolsDomain／customEditors 同批。
+    /// 反向自证：摘 shape_hit 的 name-sep 臂＝「a::b」格红；摘 celltype 计数闸＝「a::b::c」格红。
+    #[test]
+    fn compile_complete_bindings_rejects_badly_shaped_hits_and_multi_sep_celltype() {
+        let root = std::env::temp_dir().join(format!("vv-h2h3-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("top.v"), "module top; adder a1(); endmodule").unwrap();
+        std::fs::write(root.join("adder.v"), "module adder; endmodule").unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":[],"bindings":{}}"#).unwrap();
+        let fire = |args: Value, id: u64| -> Value {
+            let mut host = FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": id, "tool": "compile.completeBindings", "args": args }).to_string(), &mut host)).unwrap()
+        };
+        let table_bytes = || std::fs::read_to_string(root.join(".verilogviz.json")).unwrap();
+        let before = table_bytes();
+        // H2 ①：数字 ctx＝str_of 幽灵键族（旧形消毒成 "42" ⇒ 键 `42::adder` 落表＋ok）
+        let num = fire(json!({ "doc": "top.v", "hits": [{ "ctx": 42, "name": "adder", "file": "adder.v" }] }), 1);
+        assert_eq!(num["code"], json!("BAD_ARGS"), "数字 ctx 消毒成幽灵键落表＝H2 的红脸: {num}");
+        assert_eq!(table_bytes(), before, "坏一颗＝整枪拒，表一字节不动（⛔ 静默跳过那颗）");
+        // H2 ②：name 含 `::`＝键面分不清宿主/实例（读侧 split 只剥最后一颗 ⇒ 宿主段永错）
+        let sep = fire(json!({ "doc": "top.v", "hits": [{ "ctx": "top.v", "name": "a::b", "file": "adder.v" }] }), 2);
+        assert_eq!(sep["code"], json!("BAD_ARGS"), "name 带 :: ⇒ 三段键落表＝H3 同族红脸: {sep}");
+        // H2 ③：绝对 file＝api_rel 那族的漏网脸（旧形照收照落表）
+        let abs = fire(json!({ "doc": "top.v", "hits": [{ "ctx": "top.v", "name": "adder", "file": "C:/evil.v" }] }), 3);
+        assert_eq!(abs["code"], json!("BAD_ARGS"), "绝对路径 file 照收＝api_rel 闸漏了这一脸: {abs}");
+        assert_eq!(table_bytes(), before, "三发坏 hits 一颗键都没落");
+        // H2 正件：合法 hit 照收照写（闸⛔ 误伤——预取重放那支的真实形状）
+        let ok = fire(json!({ "doc": "top.v", "hits": [{ "ctx": "top.v", "name": "adder", "file": "adder.v" }] }), 4);
+        assert_eq!(ok["ok"], json!(true), "合法 hit 被闸误伤: {ok}");
+        assert_eq!(ok["result"]["written"], json!(1));
+        // H3：celltype 允 0/1 颗 `::`（裸名／host::inst 是合法用法）；≥2 颗＝BAD_ARGS 点名
+        let nopush = |_: &str| {};
+        let bad3 = crate::protocol::bindings_set_at(&root, &nopush, json!({ "celltype": "a::b::c", "part": "sub.djs" }), ("agent", "mcp")).unwrap_err();
+        assert!(bad3.contains("[API_BAD_ARGS]"), "三段键＝键面闸拒: {bad3}");
+        crate::protocol::bindings_set_at(&root, &nopush, json!({ "celltype": "top.v::adder", "part": "adder.v" }), ("agent", "mcp")).expect("host::inst 一颗 :: 是合法前缀键用法");
+        let table: Value = serde_json::from_str(&table_bytes()).unwrap();
+        assert_eq!(table["bindings"]["top.v::adder"], json!("adder.v"), "一颗 :: 的前缀键照落");
+        assert!(table["bindings"].get("a::b::c").is_none(), "多段键⛔ 落表");
         let _ = std::fs::remove_dir_all(&root);
     }
 

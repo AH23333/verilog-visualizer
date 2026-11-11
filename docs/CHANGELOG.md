@@ -7,6 +7,93 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — 2026-11-08 夜班：安全收口・性能・发布就绪（用户可读摘要）
+
+> 这一段写给使用本软件的人（不看代码也能懂）。逐笔技术明细见本文件后续批次条目；问题现状总账见 `docs/KNOWN_ISSUES_2026-11-08.md`。
+
+**安全（AI 助手操作你的文件之前，你现在能真正看清并管住它了）**
+- 审批卡片此前只显示长命令的前 160 字、批量导入只列前 8 个文件名——恶意内容可以藏在你看不见的部分。现在卡片展示完整内容，超长时明确提示"还有 N 字未显示"并可展开看全。
+- 修复了 AI 经"文件夹快捷方式（junction）"把文件写到工程之外而不提示的漏洞；修复了用尾部空格文件名（`a.txt `）悄悄覆盖同名文件的漏洞。
+- AI 操作账本现在防破坏：当日账文件被程序持有保护（删不掉、改不了）；每行账带防伪签名，伪造或篡改的行会被识别并隔离；连"把应用本身杀掉"的那条命令也会先记账再执行；账上能认出执行的是什么命令（命令全文按隐私纪律不上账）。
+- 此前应用刚启动的十几秒内，第一张审批卡可能丢失（表现为 AI 干等到超时）——已修复。
+- 打开一个你不信任的工程文件夹时，写操作与命令执行一律拦截，且每次拦截都会明确告知（回复、通知、状态栏三处），不再静默。
+
+**性能与大工程**
+- 大工程（数千文件）多处提速：重复读盘减半、连续改动不再触发几十份重复编译、工程扫描从约 9.8 秒降到约 0.4 秒。
+- 编译、全工程搜索加了"放弃等待"按钮——不想等了可以立刻收手继续操作（界面如实说明这是放弃等待，不假装已停止）。
+
+**桌面体验**
+- 记住你的工作现场：侧栏/底面板的收合状态、文件树展开到哪几层、每个文件读到哪一行，重开窗口后原样恢复。
+- 编辑器补齐：查找替换（Ctrl+F/Ctrl+H）、代码折叠、窗口失焦自动保存、干净的标签页关掉重开后 Ctrl+Z 仍能撤销。
+- 全键盘可达：菜单和文件树都能纯键盘操作；窗口放大到 150% 时状态栏不再被推出屏幕。
+- 终端：Ctrl+C 现在是真中断前台进程，并如实提示"已终止"（与系统终端的语义差异见已知问题清单，等你拍板）；终端输出合并推送时明确标记，不再像丢了数据。
+
+**发布就绪**
+- VS Code 插件市场上架材料齐备（真实命令名、关键词、体积账）；桌面安装包补上品牌图标与元数据；版本号改为一处维护；打 tag 即可自动打包桌面安装包与插件包。
+
+**详尽的验证记录**：本轮 202 笔提交的交付与余账见 `docs/NIGHT_WORKORDER_2026-11-08.md`；可自己动手验的 9 条步骤见 `docs/ACCEPTANCE_2026-11-08.md`。
+
+**午后续篇（11-08 13:13 → 19:55，又 20 笔）**
+- 安全再加固：多窗口开同一工程时，AI 审批卡严格归属本窗口；终端会话之间不能互相读输出；批量导入的文件来源也要过审批闸；超大导出不再被悄悄掐线，而是明确报"超了多少、怎么分批"。
+- 150% 窗口缩放的两颗遗留病（状态栏出屏、缩略图发虚）复验全绿，正式关闭。
+- 设置页两处真 bug 修复：搜索框现在能过滤到"编辑器/窗口"两区的设置项；这两区此前改了不生效的问题，宿主写通道已就位，前端接线进行中。
+- 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
+- 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
+
+## [未发布 Unreleased] — R438（绑定/配置面销账批）：N1 手编表专推腿・CF-H1 配置族原子化进锁域・N2 撤销落盘补半截——三把刀同批・名册两处随迁改口（2026-11-11 凌晨）
+
+- **N1（卷七十三欠，卷八十列册）**：桌面 watcher 环加"表拍分诊"——`watch_event_flags` 双比特 + `on_table` 腿：手编 `.verilogviz.json` 保存后 doc 窗折叠视图现收 `bindingsChanged` 专推（扩展壳专腿语义对齐，两壳同形）。证人：cargo 六格分诊矩阵（混合/大小写/噪声目录/读拍）+ ideShell ⑪a 三钉同批改口（117/117）。
+- **CF-H1（卷八十新）**：`update_settings_file`/永久允许/`append_output_at`/`publish_problems_at` 四臂裸 `fs::write` → `CONFIG_WRITE_LOCK` 整段罩 + 终点 `atomic_write`（撕裂自挖"坏档拒写"闭环与 RMWA 互顶同治；⛔ 进快照网——用户手编档不配 20 版复制）。证人：cargo `concurrent_update_config_on_different_keys_lands_both`（双线程异键：两键都在+注释保形+档可解析）。名册随迁：writeSites 谓词扩容 `atomic_write(` 适配器进路点名颗（snapshots 册重排 +2 新条）、⑨ 真档对照点随之迁 snapshots.rs。
+- **N2（卷七十三悬案改判结案）**：现读定性＝"每变更即落盘"（R37b）的缺半截——undo/redo 只 rebuildFromJson 不 commit ⇒ 画面回旧、盘与绑定表不回（半撤销错觉正根）。落：`SandboxCanvas` undo/redo 各补 `commit()` 一行（自带比对⛔ 重复写；绑定表经 docLayerWrite 本档条目自洽随撤）。证人：editorHistory 10/10 在场尺不红。
+- 三笔欠项 #212/#213/#214 入主账本（closed）。⚠ 首跑红史照登：sig 多写 'static 右引号×2、E7 少还闭包尾、名册 find 串档污染扩展壳条目（当场回滚）——全是 cargo/writeSites/ideShell 三面判卷各自咬住，无一漏网到终判。
+- ⚠ 跑批红一枚定性在册：`sys_get_status_carries_the_ten_keys` 全量批红、**单跑绿**——与卷七十八在册的"差分两翼并发抢锁"同族（该格临时根 `vv-gst-{pid}-{seq}` 的 seq 是进程级计数，cargo 测试线程并行下同 pid 交错互踩）；本批三刀均不碰 sys.getStatus 读数面。登记归后续（根名带 trace 全量或并发帽），非本批回归，终判以复跑＋单跑双绿为据。
+
+## [未发布 Unreleased] — R437（接手代理中断・验树＋落账）：另一路代理那 15 轮审查的九处修复自己验过——两处残留差集＋一处举证错登记・⛔ 动码（2026-11-10）
+
+> **归责先说清**：本节记的**产品码⛔ 本会话写的**。11-09 19:30 → 23:59 那批码改动＋11-10 10:27 那份 `docs/CODE-REVIEW-2026-11-09.md`（933 行・十五轮）出自**另一路代理**（用户派来接手、中途中断）；它⛔ commit、⛔ 进两份账、⛔ 登记门面。本会话（R437）只做三件：自己验树（⛔ 把它的汇报当事实）・把它那批归责落账・把它留下的观察项与本会话新核出的残留登记进交接档。**用户明令边界仍在**（「⛔ 一直开发，只把 Trae 阶段没做完的部分收尾＋更新文档＋写好交接」）⇒ 本批**零产品码改动**。
+
+- **它那批九处修复（逐颗现读 diff 核过＝改动真在盘上）**：① `renameAutoCells` 无条件写 `label = newKey`，抹掉刚归一好的 IO 端口名与用户自定义单元名 ⇒ 只在真被改名时写（`src/lib/verilogCircuit.ts`）。② 非 ANSI 头解析成空端口表，被当「所有端口都不存在」⇒ 合法源码每个连接都假阳性、编译前就拦死；空表那一档跳过让 yosys 判（`shared/verilogParse.ts`；刻意⛔ 补非 ANSI 解析＝会动 shared 夹具 ⇄ Rust 镜像那对成对判据）。③ 同档宽度估算的拼接分支先吃掉复制表达式 ⇒ 复制分支永不可达；改复制先判、`N × width(inner)`。④ 同①颗档的类型前缀按表序 `includes` ⇒ 长名撞短前缀；改长度降序。⑤ 沙盒三处 `_N` 命名循环统一走 `getUniqueName`（` (N)`、文件＋文件夹一起查重；`src/store/sandboxStore.ts` 两颗＋`src/components/SandboxCanvas.tsx` 一颗）。⑥ 同档「粘贴复制的电路」是 `ensureDefsFromCells` 四处调用里唯一裸调 ⇒ 补出的部件定义落根作用域；补当前文件夹 scope 与其它三处对齐。⑦ `savePartFile` 先去重再找 existing ⇒ 同名二次保存落孤儿副本、按原绑定名永远解析不到（用户改动"消失"、快照恢复落进副本）；删本地 helper，**同名即覆盖原档**（`src/lib/gateSystem.ts`）。⑧ 画布内复制粘贴丢 mirror／构造期参数整套／memdataInit／order ⇒ 新抽 `src/lib/sandboxClipboard.ts`（109 行纯函数）＋两侧接线。⑨ 沙盒导出 Verilog 的门扇入硬编码两脚，而右键可改 2–16 ⇒ 三脚以上导出成电气错误；改读 `inputs` 动态生成（`src/utils/sandboxVerilog.ts`，对齐 `shared/djsVerilog.ts` 一直正确的那条通道）。另三处注释改口（`toggleInputBit` 位序「0＝最低位」→「左＝高位」，与实现一致）。
+- **⛔ 把它的举证当事实（现读否掉一例）**：④ 的注释与审查档都说「`$dffe`→DFF、`$adff`→ADDER、`$memrd`→MEM」。现读那张 77 颗前缀表逐颗试：`$dffe` 旧表序命中 `$dff`、`$memrd` 旧表序命中 `$mem` ⇒ 两例成立、修复方向对；但 **`$adff` 旧表序本来就命中 `$adff`**（`$add` ⛔ 是它的子串）⇒「ADFF 被标成 ADDER」**⛔ 成立**。注释里那句举证错＝#161 那族，**只登记⛔ 动码**。
+- **新增证人四颗・十五条（现数 `it(` ＝3＋3＋5＋4）**：`tests/unit/verilogReview.test.ts`・`tests/unit/gateSystemSavePart.test.ts`・`tests/unit/sandboxClipboard.test.ts`・`tests/unit/sandboxVerilogExport.test.ts`。颗数对账：全量 **203→207 档・2442→2457 格**，差值与它新增的四颗／十五条逐颗对得上。
+- **读数（本会话亲跑・它的树・最终趟）**：`pnpm build` **rc0**（`✓ built in 49.38s`）；全量 vitest **207 档／2457 格全绿・rc0**（39.36s）。⚠ 前面两趟各红 **1 格**且**红的颗不同**：第一趟 `tests/unit/extensionHost.test.ts` 那颗 12000 模块／256KB 帽、第二趟 `tests/unit/perfBaseline.test.ts`「激活构成」，逐格读错误**全是 `Test timed out in 5000ms`、零断言红**；定向复跑分别 **281/281・rc0**（21.64s）与 perf 两颗 **5/5・rc0**（2.85s），第三趟全量才绿。现读空闲内存 **4481MB／16092MB**（另有 testhost／deveco／三颗 WorkBuddy／codearts-agent 在跑）⇒ 环境红（重载顶穿 `testTimeout`），⛔ 产品漂移；两步归责处方已写进交接档第 4 节。⚠ 它那份审查档记的「3 failed＝perf 重载抖动」是**它自己那一趟**，⛔ 与本会话同一份读数。**文档批末两腿**（四份活档落定后）：全量 **207 档／2457 格全绿・rc0**（27.85s）＋四颗账本尺 **4 档／40 格・rc0**（2.63s；档名与格数明细在交接档第 3A 节）⇒ 改文档⛔ 动分母，「零产品码改动」再得一证。
+- **本会话新核出的两处残留（它 ⑧ 自称「白名单与 serializePaper 同源」，现读差集⛔ 空・只登记⛔ 动码）**：① `noteUserSized`／`noteFontScale` 两颗注释标记：存盘与装载两条通道都带它，而新收集器**零命中**（两者刻意⛔ 进构造期参数契约）⇒ 复制粘贴一颗用户拉过尺寸／改过字号的注释，标记与字号双丢，下一次提交文字就被贴合律重新贴小、字号退回 1。② 粘贴侧无条件 `set('bits')`，而装载侧有 `portManaged` 闸（Display7／Memory／BusGroup／BusUngroup／BusSlice）并写明理由＝重建端口 → warning → digitaljs 停整个引擎（R28 根因链）⇒ 粘贴那几颗时缺同一道闸；**运行时后果未真机验证**，静态差集已逐颗现读。两颗的精确落点与修法在 `docs/HANDOFF_2026-11-09.md` 第 6B 节。
+- **它那批观察项（颗数与两处举证 R437 现读更正）**：逐颗登记进交接档第 6A 节（⛔ 进名册＝#181 那族：只读队列会漏掉它们）。它 §11.4 自称「余 8 条」＋第十四轮加 ⑪⑫，而**可定位九颗**（①②③④⑦⑧⑨⑪⑫）；⑥ 只在该档那句区间写法「⑥-⑨」里出现、**⛔ 有正文**⇒⛔ 凭猜补。九颗落点 R437 逐颗现读核过。⚠ 更正它 §11.4「余下为死代码／微反模式级别，⛔ 构成行为缺陷」：① 与 ② ⛔ 属那一档。⚠ 再更正两处举证：① 坏的是 **ANSI 头的逗号列表**（`parseModulePorts` 每项各自认宽度⇒`input [7:0] a, b` 的 `b` 宽度 1、`isSigned` 同样⛔ 继承），⛔ 它写的「非 ANSI」（体内非 ANSI 走另一条路＝ports 交空数组，Rust 侧有现行为钉）；② 是**一颗 Set＋一颗 Map**（`verilogConflicts.ts` 的 `__conflictedBits`／`__driverList`），⛔ 「两颗 Map」，且那条序列化路径 R437 ⛔ 追⇒登记待复核。
+- **门面名册刻意⛔ 登记那份审查档（⛔ 当漏做）**：`shared/docPointers.json` 的 `_射程` 明写「⛔ 吃：CHANGELOG、**带日期的评审档**、archive——那些叙述当时，⛔ 承诺今日在场」⇒ 它按口径⛔ 进 `liveDocs`；改由三颗活档引它（PF §8JB・交接档・`docs/README.md` 地图），那颗档真在盘上⇒指针照绿。
+- **覆盖面口径（⛔ 拿它中途那句当最终账）**：它 §19.3 自称「全部实质模块逐行精读清零」；第十二轮那句「剩余未逐行的仅 SandboxSidebar/SandboxFileTree/SandboxToolbar 等」是**中途快照**，且与它第三轮就报出的 SandboxFileTree 观察项 ⑧ 互相打脸⇒⛔ 引它当「没读过哪几颗」。**真正⛔ 覆盖的三件**＝真机腿・cargo・`pnpm ext:check`（它只跑 `tsc --noEmit` 与 vitest）；R437 也⛔ 代跑后两件（本批零产品码改动）。
+- **本批动过的档（四颗・全是文档）**：`docs/CHANGELOG.md`（本节）・`docs/PRODUCT_FORM_AND_HANDOFF.md`（§8JB＋队列行随节）・`docs/HANDOFF_2026-11-09.md`（刷新到四批归责＋本会话读数＋残留与观察项登记）･`docs/README.md`（地图补一行）。**⛔ commit・⛔ push**（无明令）；HEAD 现读仍 `17ce4fc`，工作树现读 **68** 项（四批共存，mtime 归责表在交接档第 1 节）。⚠ 工作树里另有 **11-05 19:35** 那批未跟踪产物（外部工具目录／几颗设计档／图目录／测试夹具夹），现读 mtime **⛔ 属这四批任何一批**⇒⛔ 归责给接手代理、⛔ 代清。
+
+## [未发布 Unreleased] — R436（接手中断・收口）：Trae 那半刀接完——本机信任域②真上屏・HEAD 遗留的 build 红十颗修完・四把过期尺归位・8.3 那一格自愈（2026-11-09）
+
+- **本节为何存在**：另一路工具（Trae）接手过这棵树又中断（现读 mtime 窗口＝11-08 21:00 → 11-09 00:16，此后无写），留下**编译不过的 Rust 树**（`approval::request*` 加了 `caller` 形参而调用点没跟着搬＝18 处 `E0061`／`E0063`）、三颗只有声明没有生产者的死码、以及两颗被它自己的产品改动打红的静态尺。本批把那条链真接完（⛔ 停在"能编译"）、把 HEAD 里遗留的 build 红清完、把中断现场留下的账面与探针清完。落笔时 HEAD 现读 `17ce4fc`。
+- **归责更正（上一批那条陈述是错的，原读数保留在案）**：R435 把 `pnpm build` 那 22 处 `error TS` 里的 `extensionHost.test.ts` 一颗经 `git log -L` 追到 `288ccec`，判成"另一路会话的**在途**改动"并据此⛔ 代改。现读 `git merge-base --is-ancestor 288ccec HEAD` ⇒ **ANCESTOR=YES**：那颗提交早在 HEAD 的历史里（11-08 已提交），22 处错**全在 HEAD**、⛔ 在途，"⛔ 动别人的在途档"那条理由也⛔ 成立。口径：**「追到某颗提交」⛔ 等于「在途」，还要问它在⛔ 在 HEAD 的历史里**。两处旧陈述（本文件 R435 节・交接档 §8IZ）已各追加一条更正子条，⛔ 抹掉原读数。
+- **build 那颗红清完（十颗测试档，逐颗现读修）**：`commandRegistry`・`contextBlock`・`differentialRig`・`editorActions`・`extensionHost`・`graphHierarchy`・`keybindingsPage`・`mcpServerCancel`・`mcpServerKnobs`・`mcpServerPipe`（另有 `gotoLineGesture`・`paletteMru`・`pinnedTabs`・`previewTabs`・`windowOpenMode`・`rustProd`・`approvalCardCollapse`・`byteUnits` 同批跟着改口）。⇒ `pnpm build` **rc0**（`tsc && vite build` 两半都真跑，`✓ built in 34.61s`）・`pnpm ext:check` **rc0**。`src/`・`shared/`・`extension/` 三处产品码零 TS 错这条读数⛔ 变。
+- **本机信任域②接完（⛔ 只到"能编译"为止）**：生产者＝传输层从 OS 现读管道客户端 pid（`GetNamedPipeClientProcessId`）→ `win_pipe::face_of_pid` → `serve_conn` 里 `host.set_caller_face(...)`；`TauriHost` 逐枪只取一次（`let caller = self.caller_face();`）并递进 **11** 颗审批臂；事件体 `if let Some(c) = caller { event["caller"] = json!(c); }`（缺席＝整颗键消失，⛔ `null`／空串）。**上屏那一环此前零证人**（#148 那族）：`approvalClient.ts` 合成式头一颗换成 `callerLine`（摆在事实行之前＝人先看清"是谁在要这颗权限"）・走 `t('请求方进程：{face}')`・EN 键同批进 `src/i18n/en.ts`。⚠ `face_of_pid` 交**纯数据**（名字读不到时只报 `pid {pid}`，⛔ 在 Rust 里编一句中文解释——R224／#143：句子归 `t()`）。
+  - 证人两处：cargo 新格 `caller_face_rides_the_event_and_absence_invents_nothing`（`Some`／`None` **两臂各跑一发**，⛔ 只钉"在场"那支）；`tests/unit/callerIdentity.test.ts` **⑦** 五维（OS 现读的生产者＋"⛔ 收自报"的反钉自带聋度自证・逐枪只取一次＋11 颗臂下限・事件键＋`face_of_pid` 体内⛔ 长中文・卡面真读它（型／`t()`／真值守卫）・`gates.rs` ⛔ 认这颗脸＝显示面⛔ 渗进闸里当凭据）。
+  - **漏网的最后一颗调用点**：`agent_oc.rs` 的 `agent.ocRewind` 审批臂（页内 JS 直调 Tauri 命令⇒**没有管道客户端脸**）⇒ 递 `None`，⛔ 编一颗身份。这颗是 cargo 自己抓出来的（`E0061`），⛔ 靠静态尺。
+- **四把过期尺归位（⛔ 放宽判据，改指语义正本）**：① `explorerTree` N1 两格原用**魔法字数窗口**（1800 字）抽 `pasteInto`，Trae 的 M3 改动把那句诚实文案推到窗外⇒假红；换成按函数边界锚定的 `pasteBody()`（`const pasteInto` → `\n  };`，抹注释行），cut／copy 两格共用。② `ideShell` ⑤ 钉着已退休的 `if (dirs.size > 0) onFsChanged?.();`（`dirs` 初始化含 target＝恒真）；改钉 `if (landed)` 那条链，并写明 `landed` 的语义正本住 `explorerTree`「M12」格。③ `i18n` 两颗孤儿 EN 键（`放弃编译`／`放弃这轮编译（综合若在跑，跑完结果不落盘）`）摘除＋`longTaskAbandon` ④ 改指七颗活键并配反钉。④ `i18n` 那颗合成式针从"正文里出现过 callerLine"改成钉**整条数组的顺序**（把它挪到事实行之后＝人先批了才看见是谁）。另：`shared/writeSites.json` **11/11**・`shared/desktopReplyFaces.json` extras 销账 **15/15**。
+- **8.3 短名那一格自愈（本批自己撞出来的红，归责在我）**：`protocol::write_tests::short_name_alias_overwrite_is_refused_with_the_true_name` 的夹具跟着 `std::env::temp_dir()` 走，而本批把 `TEMP` 指到 `D:/vv-tmp`（无空格＝`studio/apply-brand.mjs` 的 `pathLooksBuildable` 要它）⇒ 落在 **8.3 别名生成关闭**的卷上，学到的是长名本身＝当场喊红。**实测两卷**（同一颗 COM 通道）：`D:\vv-tmp ⇒ redteam-secret-longname.txt`・`C:\Users\34697\AppData\Local\Temp ⇒ REDTEA~1.TXT`——`d0d1a31` 的提交说明早已记过这条环境要求。修法＝按候选卷（TEMP → 用户profile 的 Temp）逐颗学一次真别名，第一颗学得到的就用它，**全学不到才喊**（⛔ 静默 skip）。⇒ 官方 `cargo test` 从此⛔ 要看开发者机器的卷设置脸色。单跑 **1/1・rc0**（TEMP 仍在 D:，真打到 C: 的别名）。⚠ 同族的红队闸 `tests/redteam/redteam-11-path-traversal-variants.cjs` **⛔ 动**：它本来就有 `INCONCLUSIVE` 这颗显式出口（⛔ 硬红），环境要求也在 `docs/SECURITY_ATTACK_SUITE_2026-11-08.md` 在案。
+- **中断现场的探针搬走（⛔ 删）**：两颗 **0 字节**未跟踪探针档（zz-boundary-probe／zz-hier-probe，已移出 tests/unit⇒⛔ 再当仓内指针写）让全量 vitest 各报一颗 `No test suite found`（档级红）。按仓内账本自己的处方**移到** .tmpbuild/trae-probes/（现读更正：⛔「仓外」——在仓目录里但被 `.gitignore` 第 55 行挡住＝⛔ 进版本库；mtime 原样保留，可回搬）。
+- **⛔ 归本批的两颗警告（照实登记，⛔ 静默吸收）**：`cargo test` 的 test profile 里 `audit.rs` 与 `mcpserver.test.rs` 各一颗 `unused_mut`，两处都是 HEAD 已提交的测试专用码；`tests/r352-cargo-warnings-gate.cjs` 跑的是 `cargo build`（非 test）⇒ 这两颗**在那颗闸的射程外**。本批⛔ 顺手改（⛔ 属本批那一刀），只把读数与射程写在这里。
+- **新登记 #211（⛔ 当已结）**：本机信任域②的**审计 note 尾**那半仍欠——桌面 `note_bits` 与扩展壳 `noteBits` 要**同位同串**带上这颗进程脸；扩展壳那一侧的生产者还没定（Node 的 `net.Socket` ⛔ 交客户端 pid，而⛔ 收桥自报）。单边加＝同一颗事实在两份账里长两个样，故本批**故意⛔ 只加一侧**。
+- **欠一格真机（⛔ 进发布说明）**：审批卡那行"请求方进程：…"是**静态钉住＋cargo 事件体两臂**证过的，本会话⛔ 在屏幕上亲眼看过它念出来（要一颗真 agent 从管道打进来才摆得出）。桌面真机那一跑归用户观感线。
+- **读数（本批亲跑）**：`cargo test --offline` **389 passed・0 failed・1 ignored・rc0**（`protocol::materialize_tests::scale_compile_segments` 恒 ignored）；`pnpm build` **rc0**・`pnpm ext:check` **rc0**；定向 vitest `callerIdentity`＋`i18n`＋`longTaskAbandon` **42/42・rc0**・`explorerTree`＋`ideShell` **124/124・rc0**；8.3 那格单跑 **1/1・rc0**。**批末全量 vitest＝203 档・2442 格全绿・rc0**（含 openItems／selfClaims／docPointers／contractSchemas 四把账面尺）。⚠ 批末第一跑曾被 docPointers ③ 抓红两颗：我在两份账里用反引号写了那两颗**已移出 `tests/unit`** 的探针档名＝把它们当索引内指针（名册 734 那一课，这次是我犯）⇒ 改成功能描述＋裸名后绿。
+- **文档收尾（用户明令：⛔ 一直开发，只把 Trae 阶段没做完的收尾＋更新文档＋写好交接）**：新落**冷启动入口** `docs/HANDOFF_2026-11-09.md`（今日现状／HEAD 与三批未提交改动的 mtime 归责／环境站两条 export 与官方命令表／已验与未验的分界／在册十颗队列＋**册外欠账**／硬纪律逐条／会咬人的尺／阅读地图），同批登记进 `shared/docPointers.json` 的 `liveDocs`（那颗名册自己写着「新加一颗说今日的档要同批登记，否则它的门面指针没人念」）。四颗旧档各加**同步注记**、⛔ 追改历史句：`docs/README.md`（文档地图补接手入口＋11-08 五颗用户向盘点＋三颗旧交接标历史）・`docs/KNOWN_ISSUES_2026-11-08.md`（卷首五处改口）・`docs/ACCEPTANCE_2026-11-08.md`（九条判据一字未动；新脸按"未复核"读、⛔ 收进验收结论）・`docs/NIGHT_WORKORDER_2026-11-08.md`（快照边界＋此后那半段去哪读）。**文档批末复跑（亲跑・最终树）**：`pnpm build` **rc0**・`pnpm ext:check` **rc0**・全量 vitest **203 档・2442 格 rc0**（48.22s）・四把账面尺 **40/40 rc0**（新档登记进 `liveDocs` 后 `docPointers` 真扫到它——尺 ① 要求每颗门面档在索引里，⛔ 空转）。**中间那一跑全量是红的，归责已核＝环境**：7 档／10 格红逐格读错误**全是** `Test timed out in 5000ms`／`Hook timed out in 10000ms`、**零断言红**；同一跑 build 从 38.34s 涨到 **4m24s**、现读机器空闲内存 **2286MB／16092MB**（另有三颗 deveco＋chrome-headless-shell 在跑）。两步归责：那七档**定向复跑 7 档／423 格 rc0**（32.34s）＋全量**再跑 203 档／2442 格 rc0**（48.22s）⇒ 重载顶穿 5s 的 `testTimeout`，⛔ 产品漂移。接手者遇同形状先走这两步，⛔ 见红就改码。
+- **册外欠账三处逐颗现读核过（⛔ 在 openItems 尺射程内＝#181 那族：只读队列会漏掉它们）**：① 本机信任域①的 nonce 门牌**上屏**仍欠——`src/` 里 `bridge.pipe`／`bridge.pipeInstance` 零消费者（宿主数据源已在供）；③ 回滚确认卡的**事实行**仍欠——`src/lib/host/approvalClient.ts` 零 `rewind` 字样、`shared/approvalFacts.ts` 渲染 switch 无 rewind 臂（类型变体已在供，宿主闸 fail-closed 在位）；设置页「编辑器」「窗口」两区的**前端接线**仍欠——`src/canvas/SettingsPanel.tsx:231` 与 `src/app/openWindowDecision.ts:58` 仍走通用 writeTextFile 写 `.vscode/settings.json`（宿主 Leaf 通道 `9b42b71` 早已在），⚠ 同档 `:364` 那张主设置脸**已走** `bridgeUpdateConfig`＝⛔ 把两者混成一颗。三处都**只登记⛔ 动码**（本批边界＝收尾与文档），修法与证据在交接档第 6 节。
+- **本批动过的档**：产品码 6 颗（`src-tauri/src/mcpserver.rs`・`approval.rs`・`agent_oc.rs`・`protocol.rs`・`src/lib/host/approvalClient.ts`・`src/i18n/en.ts`）＋尺与名册（`tests/unit/callerIdentity`・`i18n`・`longTaskAbandon`・`explorerTree`・`ideShell` 与上面点名的那批 TS 修档・`shared/writeSites.json`・`shared/desktopReplyFaces.json`・`shared/docPointers.json`・`tests/_openItems.json`）＋七份文档（本文件・交接档 PF・新落的 `docs/HANDOFF_2026-11-09.md`・`docs/README.md`・`docs/KNOWN_ISSUES_2026-11-08.md`・`docs/ACCEPTANCE_2026-11-08.md`・`docs/NIGHT_WORKORDER_2026-11-08.md`）。⚠ 工作树里同时挂着 **R435**（本会话 12:12–12:14 那批，未提交）与 **Trae**（11-08 13:48–11-09 00:16：`src/app/ExplorerOps.tsx`・`UnifiedTree.tsx`・四颗 11-08 夜班档）的未提交改动，⛔ 代它清、⛔ 删它的产物。⛔ commit・⛔ push（无明令）。
+
+## [未发布 Unreleased] — R435（#204 结案）：工程档「在场而读不动」第一次有了第三态——两壳同批・上屏那一环补证人・接手中断的余账清完（2026-11-09）
+
+- **本节为何存在**：上一批（交接档 §8IY）把代码写完就停手了，桌面那一半跑到绿，**TS 那一半按未验证交出去**、四处账面欠着、环境站还坏着；随后另一路工具接手又中断。这一批⛔ 重写实现（现读那 17 颗已在 HEAD 里：批量落 `c82ab83`、`shared/fsReadState.ts` 落 `54271f1`），做的是**把它验完、把账结完、把接手留下的悬空清完**。
+- **缺陷本体（方向律）**：`<工程根>/.vv/api.json`（闸②收窄）与 `.vv/api.grants.json`（闸③白名单）两颗读者此前都写成「读失败＝当⛔ 那份档」（桌面 `Err(_) => fold_api_overlay(None)`・`read_to_string(…).ok()`，扩展壳 `catch { return []; }`・`catch { raw = null; }`）。于是**在场而读不动**（权限／被占用／IO 错／拿一颗目录挡在那条路径上）与**查无此档**合成同一种下落，而后果相反：后者＝用户没写收窄（默认账本来就该走），前者＝用户写给 agent 的防线**这一枪静默失效**，只读面板还说"没那份档"＝一句谎。与 `gates::approval_required` 那条"工程⛔ 能把要点头放宽"同族：**收窄只许因明说的理由失效，⛔ 因"我没读到"失效**。
+- **落成的形状（三态＝查无／读到／在场而读不动）**：分类收成一颗新主人 `shared/fsReadState.ts`（`isFileAbsent` 只认 `FileNotFound`／`EntryNotFound`，其余一律第三态；`readFailFact` 交「哪颗档：哪一发错」的事实串）；折法住两颗折叠主人（`shared/apiOverlay.ts::overlayUnreadable`・`shared/apiGrants.ts::grantsUnreadable`，`present` 仍真而生效账＝默认账）；桌面镜像＝`gates::effective`／`grants_effective` 的三档 `match`（缺席判 `ErrorKind::NotFound`），事实串同形。读数面加一颗 `readError`，五处同批（`gates::summary`／`grants_summary`・`apiOverrideSnapshot`／`GrantsSnapshot`／`grantsSummary`）＋`shared/rpcReplyFaces.json` 两行 `deskNested`＋契约两颗 `returns`。⚠ 空手交 `null` 而⛔ `undefined`——后者会让那颗 JSON 键整个消失＝两壳键集分岔（§4 老纪律）。
+- **上屏与自检**：`SettingsPanel` 两段（工程收窄／授权档案）从两颗下落改三颗，第三态把事实串原样念出来（与 `audit.lastError`・`grants.notes` 同一先例）；新四键进 `src/i18n/en.ts`；角标 `statusDock` 单列一臂 `'那份档在场但读不成'`，⛔ 让它落进下面那句"没改动生效字段"。两壳 `sys.selfCheck` 的 `findings` 各补一句"读不出来＝这一枪按默认账走／当作没有档案闸"，`verdict` 跟着响（⛔ 报 ready）。顺带拆掉 `dispatch ⇄ apiGrants` 那颗静态环（改吃 R434 建的 `projectRootDomain` 叶子主人）。
+- **本批补的那颗证人（上一批的真缺口）**：折叠与回包两维各有尺，**"人看不看得见第三态"这一环此前零证人**——`readError` 差点成为又一颗"交上去了而屏幕上没人念"（#148 那族）。新增 `tests/unit/tauriMirror.test.ts` ①-h2：角标吃 `readError`・**第三态臂排在 `present` 之前**（钉三元第一支而⛔ "正文里出现过这个字段名"）・两句走 `t()`・设置面板两段各认第三态且念事实串・i18n 四键在场・桥类型两处各一颗 `readError: string | null`・契约 `host.status`／`sys.selfCheck` 两颗 `returns` 带上它。**⛔ 信首跑全绿**：把角标两臂对调做了一发变异 ⇒ `1 failed | 44 passed`，红在恰好那句顺序断言（`expected 1549 to be less than -1`）；还原后 `git diff --stat` 空＝逐字节回位。
+- **接手中断留下的余账（本批清完）**：① 另一路会话把 `mcpserver.rs` 的测试体拆去 `mcpserver.test.rs`（`738063a`）而**指它的符号指针没跟着搬** ⇒ `docPointers` ④ 当场红四颗（`docs/CONFIG_PROTOCOL.md`・`docs/GATE_LAYERS.md`・`shared/twoShellFailureFaces.json`・`tests/unit/byteUnits.test.ts`），四处全部改指新档 ⇒ 12/12 绿（CHANGELOG 里那颗历史条目⛔ 改＝毁证据，且⛔ 在该尺射程内）。② `docs/CONFIG_PROTOCOL.md` §9.1 与 `docs/GATE_LAYERS.md` ⑤-补27 里"那份档读不到＝静默走默认账"两句旧陈述**改口成三态**，并写明口径正本住 §9.1（说明书⛔ 是第二份真相）。③ 名册 `tests/_openItems.json` #204 翻 `closed`／`closedIn:"R435"`，交接档新节 §8IZ 的队列行同批改**九颗**（两处只改一处必红）。
+- **读数（本批亲跑）**：vitest 定向五档（`apiOverlay`／`extensionHost`／`twoShellRpcReplyFaces`／`tauriMirror`／`vscodeShell`）**369/369・rc0**；`pnpm ext:check` **rc0**；`pnpm api:doc` **rc0**（契约 `returns` 动过⇒按设计要跑两遍，那颗档⛔ 手改）；`docPointers` **12/12**；`tauriMirror` **45/45**＋上面那一发变异真红。上一批的桌面读数 cargo **293/293・rc0**（新格三颗＋`self_check_answers_the_three_states` ④臂），本批批末复跑一次全量核对。⚠ 一件量到的环境事实：Windows 上把 `.vv/api.json` 做成一颗**目录**，`fs::read_to_string` 交的是**非** `NotFound` 的错 ⇒ 第三态分支被真打到、⛔ 装绿。
+- **⛔ 归本批的那颗红（照实登记）**：`pnpm build` **rc2・22 处 `error TS`**，逐颗现读**全在 `tests/unit/*`**（`src/`・`shared/`・`extension/` 零错），其中 `extensionHost.test.ts` 那颗 `'s' is declared but its value is never read` 经 `git log -L` 追到 `288ccec`＝另一路会话的在途改动。build＝`tsc && vite build` ⇒ vite 那一半根本没跑。本批⛔ 代它改（同一棵树里几路会话在飞），只把归责与射程写在这里；`ext:check` 与定向 vitest 各自站得住＝本批那几处类型敏感改动**已被真检过**。
+  - ⚠ **R436 更正（上面那句归责是错的，原读数留作历史）**：`288ccec` 现读是 HEAD 的**祖先**（`git merge-base --is-ancestor` 真跑过，2026-11-08 已提交）⇒ 那 22 处错**全躺在 HEAD 里**、⛔ 「另一路会话的在途改动」，也⛔ 存在"动它＝踩别人在飞的工作"这条理由。R436 已把十颗测试档逐颗修完 ⇒ `pnpm build` **rc0**（vite 那一半真跑了：`✓ built in 54.85s`）・`pnpm ext:check` **rc0**。这一课的口径＝**「追到某颗提交」⛔ 等于「那是在途改动」，还要再问那颗提交在⛔ 在 HEAD 的历史里**。
+- **欠一格真机（⛔ 进发布说明）**：设置面板／角标那两句第三态文案是**静态钉住**的，本会话⛔ 在屏幕上亲眼看过它念出来（造"在场而读不动"要拿目录或权限挡那条路径，桌面真机那一跑归用户观感线）。⛔ commit・⛔ push（无明令）。
+
 ## [未发布 Unreleased] — R434（#206 结案）：Rust「生产域」收成一颗主人 `shared/rustProd.ts`——交错的自检模块把大半生产码读没＝两格尺假红・一颗真写点从没被网名册看见（2026-11-05）
 
 - **本节为何存在**：R433 收口时把"切在首颗 `#[cfg(test)]` 之前＝生产域"那一族登记成欠项而⛔ 动手。这一批继续深检 API 层，先在两格尺上被它咬到（`apiOverlay` ⑧・`byteUnits` ③）——真码在场而尺说没了：**尺的报错路径先于产品坏**。修法＝一颗主人，⛔ 让九颗尺档各写一套切法。

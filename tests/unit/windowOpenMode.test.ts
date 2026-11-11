@@ -108,14 +108,20 @@ describe('批次⑮：同窗换根接真（swap_project_root 臂与重置序列�
     // root-swap-failed 不重置（旧根原样，没什么要清的；失败面由调用方摆）
     expect(ide).toContain("d.kind === 'root-swap-failed'");
     // 重置序列顺序钉：先关所有格 → 补 welcome → setSrcOverride(null) → 搜索清零 → quickDirty → reload
-    // （窗口 900——B10 mruClear/setMruTick、B12 reveal 清场各行也在序列里，窗口跟着序列真长放）
-    const applyBody = ide.slice(ide.indexOf('const applyRootSwap'), ide.indexOf('const applyRootSwap') + 900);
+    // （窗口取到函数体收尾那颗 `\n  };`——⛔ 魔法字数：序列里多一行清场〔B10 mruClear／B25 索引／B78 model〕
+    //  就把后半截在窗口外＝假红，而"顺序"这一维本来也没被 toContain 答过）。
+    const start = ide.indexOf('const applyRootSwap');
+    const applyBody = ide.slice(start, ide.indexOf('\n  };', start) + 5);
     expect(applyBody).toContain('p.api.close()');
     expect(applyBody).toContain("addPanel({ id: 'welcome'");
     expect(applyBody).toContain('setSrcOverride(null)');
     expect(applyBody).toContain('setSearchSession(EMPTY_SEARCH_SESSION)');
     expect(applyBody).toContain('quickDirty.current = true');
     expect(applyBody).toContain('reload()');
+    const order = ['p.api.close()', "addPanel({ id: 'welcome'", 'setSrcOverride(null)', 'setSearchSession(EMPTY_SEARCH_SESSION)', 'quickDirty.current = true', 'reload()'];
+    const at = order.map((s) => applyBody.indexOf(s));
+    expect(at.every((i) => i >= 0), '序列里少了一颗：' + order.filter((_, k) => at[k] < 0).join('／')).toBe(true);
+    expect([...at].sort((x, y) => x - y), '换根重置的先后漂了（先刷新再清关＝旧格拿旧路径在新根下对账）').toEqual(at);
     // 挂钩注册：换根前脏守卫只拦脏格（干净格留着等 applyRootSwap 清关——换根失败时旧根与干净格原样）
     expect(ide).toContain('registerRootSwapHooks');
     expect(ide).toContain('api.panels.filter(isDirtyPanel)');

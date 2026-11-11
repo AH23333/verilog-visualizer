@@ -28,8 +28,8 @@ function runScenario(tag: string, onRequest: Downstream, timeoutMs = 30000):
   const requests: Record<string, unknown>[] = [];
   return new Promise((resolve, reject) => {
     const server = net.createServer((sock) => {
-      let buf = Buffer.alloc(0);
-      sock.on('data', (d) => {
+      let buf: Buffer = Buffer.alloc(0);
+      sock.on('data', (d: Buffer) => {
         buf = Buffer.concat([buf, d]);
         const nl = buf.indexOf(0x0a);
         if (nl < 0) return;
@@ -106,7 +106,7 @@ describe('MCP 桥 ↔ 下游管道断连纪律（D2：未结算的一律 reject�
       { id: 'sys.exec', title: '跑命令', description: '执行', perm: 'write', sideEffects: 'proc', surfaces: ['mcp'], schema: {}, requiresApproval: true },
     ] };
     const server = net.createServer((sock) => {
-      sock.on('data', (d) => {
+      sock.on('data', (d: Buffer) => {
         const nl = d.indexOf(0x0a);
         if (nl < 0) return;
         const req = JSON.parse(d.subarray(0, nl).toString('utf8'));

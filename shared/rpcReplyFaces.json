@@ -20,7 +20,7 @@
       "deskEnvelope": ["vvh", "id", "ok", "data", "trace"],
       "deskData": ["compile", "sandbox", "bindings", "agent", "sourceKind", "sourcePath", "sourceError", "ignored", "languageRaw"],
       "deskNested": {
-        "compile": ["topModule", "noFlatten", "noOpt", "autoRecompile"],
+        "compile": ["topModule", "noFlatten", "noOpt", "autoRecompile", "timeoutMs"],
         "sandbox": ["gridSize", "showGrid", "snapToGrid", "wireStyle", "defaultBits", "autoStartSim", "simSpeedMs", "foldConstants"],
         "bindings": ["policy"],
         "agent": ["backend", "allowShell"],

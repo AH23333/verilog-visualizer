@@ -152,7 +152,15 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     // RT-27①：sidecar 里的 mcp-server.cjs 也走本进程实例管（同工程双窗卡归本窗）
     // 本机信任域①：管名带每进程 nonce——nonce 缺席＝桥没起＝sidecar 无桥档（与 mcp_bridge 缺席同档）
     let mcp_pipe = crate::mcpserver::pipe_name_for_instance(&root.to_string_lossy(), std::process::id()).unwrap_or_default();
-    let mut child = Command::new(&node)
+    let mut sidecar = Command::new(&node);
+    // AG-H3／卷七十五：同一句老规矩——node 是 console 型 exe，打包 GUI 壳不压
+    // CREATE_NO_WINDOW ＝黑窗闪驻（mcpserver.rs 两处同款在案）；尺＝tests/unit/spawnFlags.test.ts。
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        sidecar.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = sidecar
         .arg(&script)
         .arg("--cwd").arg(root)
         .arg("--node").arg(&node)
@@ -688,7 +696,7 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
     // 语义（源码钉在案）；清单算不出/人没点头＝一颗档没动。
     if needs_code {
         rewind_gate(&root, id, &mode, &cp.prompt, cp.sha.as_deref().unwrap_or_default(),
-            &|f| crate::approval::request(&app, "agent.ocRewind", f))?;
+            &|f| crate::approval::request(&app, "agent.ocRewind", f, None))?; // 页内 JS 直调＝没有管道客户端脸：缺席⛔ 编一颗
     }
     // 「回滚本身可再回滚」：动代码面之前，先把**现文**保全成一颗影子 commit 并记进名册
     // （user_ordinal=0＝纯代码保全哨兵——不代表任何消息前态，会话档对它恒停用）。

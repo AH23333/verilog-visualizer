@@ -165,7 +165,7 @@ describe('B47 ⑦：toggleRenderWhitespace（显示空白字符——toggleMinim
     const states = { w1: { renderWhitespace: false }, w2: { renderWhitespace: false } };
     const mk = (id: string, key: 'w1' | 'w2') => registerSourceEditor(id, {
       path: () => id + '.v', selection: () => null,
-      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: states[key].renderWhitespace }),
+      readOptions: () => ({ wordWrap: 'off' as const, minimap: true, fontSize: 14, indentGuides: true, stickyScroll: true, renderWhitespace: states[key].renderWhitespace, columnSelection: false, lineHeight: 0, fontFamily: '' }),
       updateOptions: (o) => { if (o.renderWhitespace !== undefined) states[key].renderWhitespace = o.renderWhitespace; },
     });
     mk('src:w1', 'w1'); mk('src:w2', 'w2');

@@ -6,15 +6,22 @@
  *    成功塑形同款〔circuitJson/log/netlist/ignored〕＋失败判词同款〔MissingModulesError〕）；
  *  ④ useHostCompile 接线（cancelCurrentCompile 真取消臂＋killed 诚实注＋seqRef 拨代＋
  *    CompileCancelled ⛔ 当失败报〔seq 闸覆盖〕）＋CanvasApp 钮文案＋i18n 键。
+ *  ⑤ CO-H1：编译看门狗——挂死的 worker（post 永不回执）到点＝真杀＋CompileTimeout 拒
+ *    （TIMEOUT≠Cancelled——上屏说实话的分脸点）；旧拍的钟 ⛔ 咬新拍；默认值与折叠表同值钉；
+ *    配置贯通（synthesis.timeoutMs ⇒ 客户机按时限咬）。
+ *  ⑥ CO-H1 两族串腿：挂死单例顶停整条自动重编译队列 ⇒ deadline 到 ⇒ inFlight 落空 ⇒
+ *    onCompileEnd 唤活下一拍（防「各自单测全绿、接缝没人看」的老病）。
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   registerCompileWorkerFactory, startWorkerCompile, cancelCurrentCompile, compileInFlight,
-  CompileBusy, CompileCancelled, WorkerCompileFailure, __resetCompileWorkerForTest,
+  CompileBusy, CompileCancelled, CompileTimeout, WorkerCompileFailure,
+  DEFAULT_COMPILE_DEADLINE_MS, __resetCompileWorkerForTest,
   type WorkerLike,
 } from '../../src/lib/verilogWorkerClient';
+import { VV_SPECS } from '../../shared/hostConfig';
 
 const readFile = (p: string): string => {
   const f = join(__dirname, '..', '..', p);
@@ -157,5 +164,79 @@ describe('④ 接线钉（useHostCompile 真取消臂＋CanvasApp 钮＋i18n）'
     for (const k of ["'取消':", "'取消编译':", "'取消编译（立即停止，没有半份产物）':", "'已取消编译——综合已立即停止（worker 已终止，没有半份产物）。':"]) {
       expect(en.includes(k), `en.ts 键在册：${k}`).toBe(true);
     }
+  });
+});
+
+describe('⑤ CO-H1：编译看门狗——挂死的 worker 到点真杀＋TIMEOUT≠Cancelled', () => {
+  it('永不回执的假 worker ⇒ deadline 到 ⇒ terminate 真叫＋CompileTimeout 拒（⛔ 冒充取消）＋inFlight 清空', async () => {
+    const h = startWorkerCompile(REQ, undefined, 25);
+    expect(compileInFlight(), '挂死单例在飞').toBe(true);
+    await expect(h.done).rejects.toThrow(CompileTimeout);
+    await h.done.catch((e) => {
+      expect(e instanceof CompileTimeout, '按型可分脸（TIMEOUT）').toBe(true);
+      expect(e instanceof CompileCancelled, 'TIMEOUT ⛔ 冒充取消（上屏说实话的分脸点）').toBe(false);
+      expect(String((e as Error).message), '回执标的是超时看门狗').toContain('超时');
+    });
+    expect(spawned[0].terminated, '真杀（terminate＝没有半份产物）').toBe(1);
+    expect(compileInFlight(), 'inFlight 清空（挂死单例⛔ 再顶停整条队列）').toBe(false);
+  });
+  it('TIMEOUT 后下一枪重开新 worker（abort 重建语义同款）＋新枪真回执能完成', async () => {
+    const h1 = startWorkerCompile(REQ, undefined, 25);
+    await expect(h1.done).rejects.toThrow(CompileTimeout);
+    const h2 = startWorkerCompile(REQ);
+    expect(spawned.length, '挂死后下一枪重开新 worker').toBe(2);
+    const req2 = spawned[1].posted[0] as { id: number };
+    spawned[1].emit({ type: 'done', id: req2.id, log: '', jsonStr: OK_JSON, netlistVerilog: null, error: null });
+    await expect(h2.done).resolves.toMatchObject({ jsonStr: OK_JSON });
+  });
+  it('旧拍的钟 ⛔ 咬新拍（h1 短时限回执结算后，h2 复用同颗 worker 在飞时，h1 的残钟到点 ⛔ 代杀在飞那拍）', async () => {
+    const h1 = startWorkerCompile(REQ, undefined, 20);
+    const req1 = spawned[0].posted[0] as { id: number };
+    spawned[0].emit({ type: 'done', id: req1.id, log: '', jsonStr: OK_JSON, netlistVerilog: null, error: null });
+    await h1.done;
+    const h2 = startWorkerCompile(REQ);            // 新拍默认长时限（正常回执后 worker 复用＝既有语义）
+    await new Promise((r) => setTimeout(r, 40));   // 过了 h1 的钟点——残钟若咬新拍＝在飞那拍被杀
+    expect(compileInFlight(), 'h2 还在飞（清钟＋id 闸双保险）').toBe(true);
+    expect(spawned[0].terminated, '残钟 ⛔ 代杀在飞那拍').toBe(0);
+    h2.cancel();
+    await expect(h2.done).rejects.toThrow(CompileCancelled);
+  });
+  it('配置贯通：compileVerilog 吃 synthesis.timeoutMs（折叠表 compile.timeoutMs 那颗）⇒ 客户机按时限咬', async () => {
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const p = compileVerilog([{ name: 'top.v', content: 'module top; endmodule' }], 'top', { timeoutMs: 25 });
+    await expect(p).rejects.toThrow(CompileTimeout);
+    expect(spawned[0].terminated, '配置给的时限也是真杀').toBe(1);
+  });
+  it('默认值同值钉：客户机回落默认＝折叠表 compile.timeoutMs 的 def（「没设配置」与「设了默认」两张脸同值）', () => {
+    const spec = VV_SPECS.find((s) => s.key === 'compile.timeoutMs');
+    expect(spec, '折叠表里没有 compile.timeoutMs＝看门狗的配置面没了').toBeTruthy();
+    expect(spec?.def, '默认值与客户机回落分岔＝两种「没调过」长两张脸').toBe(DEFAULT_COMPILE_DEADLINE_MS);
+  });
+});
+
+describe('⑥ CO-H1 两族串腿：挂死单例顶停自动重编译队列 ⇒ deadline 到 ⇒ inFlight 落空 ⇒ onCompileEnd 唤活下一拍', () => {
+  it('永不回执 ⇒ TIMEOUT 真杀 ⇒ autoRecompile 攒着的那拍补跑（接缝证人——各自单测全绿的老病）', async () => {
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const { createAutoRecompile } = await import('../../src/canvas/autoRecompile');
+    const pushed: string[] = [];
+    const ar = createAutoRecompile({
+      isOn: async () => true,
+      isCompiling: () => compileInFlight(),   // ⇔ CanvasApp 的 compilingRef（useHostCompile compiling 的镜像）
+      recompute: async () => ({ files: [{ name: 'top.v', content: 'module top; endmodule' }], topModule: 'top', entryName: 'top.v' }),
+      push: () => { pushed.push('revived'); },
+      delayMs: 1,
+    });
+    let boom: unknown = null;
+    const p = compileVerilog([{ name: 'top.v', content: 'module top; endmodule' }], 'top', { timeoutMs: 20 }).catch((e) => { boom = e; });
+    expect(compileInFlight(), '挂死单例在飞（队列被顶停的那一刻）').toBe(true);
+    ar.tick();                                     // 编译中一拍 fsChanged ⇒ 闸2 攒进 waitingCompile
+    await new Promise((r) => setTimeout(r, 40));   // deadline 到 ⇒ 真杀＋TIMEOUT
+    await p;
+    expect(boom instanceof CompileTimeout, 'TIMEOUT 回执（⛔ CompileCancelled）').toBe(true);
+    expect(compileInFlight(), 'inFlight 落空').toBe(false);
+    ar.onCompileEnd();                             // ⇔ CanvasApp compiling 落沿那颗 effect
+    await new Promise((r) => setTimeout(r, 20));
+    expect(pushed, '被顶停的那一拍补跑成功＝队列复活').toEqual(['revived']);
+    ar.dispose();
   });
 });

@@ -45,55 +45,48 @@
    "owner": "desktopRegistry",
    "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂））"
   },
-  {
-   "file": "shared/hostConfig.ts",
-   "anchor": "折叠名册（16 颗）",
-   "number": 16,
-   "owner": "foldRoster",
-   "why": "写面名册那句里的折叠数（R236 现读：两职两册）"
-  },
-  {
-   "file": "shared/hostConfig.ts",
-   "anchor": "折叠名册那 16 颗住「域→叶」",
-   "number": 16,
-   "owner": "foldRoster",
-   "why": "落点那颗函数的射程说明"
-  },
-  {
-   "file": "shared/hostConfig.ts",
-   "anchor": "18 颗里经 `getConfig` 上屏的 16 颗",
-   "number": 18,
-   "owner": "contributesKeys",
-   "why": "编辑器 declare 的那批键数（17→18＝并行线加 `mcp.allowOutsideProject`；同一句里另一颗数由 foldRoster 管，见下一条）"
-  },
-  {
-   "file": "tests/unit/differentialRig.test.ts",
-   "anchor": "且 mcp 面 56 颗逐颗有案",
-   "number": 56,
-   "owner": "contractMcp",
-   "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红）"
-  },
-  {
-   "file": "shared/hostConfig.ts",
-   "anchor": "18 颗里经 `getConfig` 上屏的 16 颗",
-   "number": 16,
-   "owner": "foldRoster",
-   "why": "同一句的折叠数"
-  },
-  {
-   "file": "tests/unit/writeRoster.test.ts",
-   "anchor": "`VV_SPECS` 16 颗",
-   "number": 16,
-   "owner": "foldRoster",
-   "why": "R236 新证人档头那句当时读数"
-  },
-  {
-   "file": "tests/unit/hostConfig.test.ts",
-   "anchor": "全默认那一格真的钉住了 16 颗",
-   "number": 16,
-   "owner": "foldRoster",
-   "why": "折叠表的非空正件标题"
-  },
+   {
+    "file": "shared/hostConfig.ts",
+    "anchor": "折叠名册（17 颗）",
+    "number": 17,
+    "owner": "foldRoster",
+    "why": "写面名册那句里的折叠数（R236 现读：两职两册；CO-H1 16→17＝加 compile.timeoutMs）"
+   },
+   {
+    "file": "shared/hostConfig.ts",
+    "anchor": "折叠名册那 17 颗住「域→叶」",
+    "number": 17,
+    "owner": "foldRoster",
+    "why": "落点那颗函数的射程说明（CO-H1 16→17）"
+   },
+   {
+    "file": "shared/hostConfig.ts",
+    "anchor": "19 颗里经 `getConfig` 上屏的 17 颗",
+    "number": 19,
+    "owner": "contributesKeys",
+    "why": "编辑器 declare 的那批键数（17→18＝并行线加 `mcp.allowOutsideProject`；18→19＝CO-H1 加 compile.timeoutMs；同一句里另一颗数由 foldRoster 管，见下一条）"
+   },
+   {
+    "file": "tests/unit/differentialRig.test.ts",
+    "anchor": "且 mcp 面 56 颗逐颗有案",
+    "number": 56,
+    "owner": "contractMcp",
+    "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红）"
+   },
+   {
+    "file": "shared/hostConfig.ts",
+    "anchor": "19 颗里经 `getConfig` 上屏的 17 颗",
+    "number": 17,
+    "owner": "foldRoster",
+    "why": "同一句的折叠数（CO-H1 16→17）"
+   },
+   {
+    "file": "tests/unit/hostConfig.test.ts",
+    "anchor": "全默认那一格真的钉住了 17 颗",
+    "number": 17,
+    "owner": "foldRoster",
+    "why": "折叠表的非空正件标题（CO-H1 16→17）"
+   },
   {
    "file": "shared/uiSurface.json",
    "anchor": "标 `ui` 的 22 颗",
@@ -110,6 +103,11 @@
   }
  ],
  "exempts": [
+  {
+   "file": "tests/unit/writeRoster.test.ts",
+   "anchor": "`VV_SPECS` 16 颗",
+   "reason": "档头「现读到本批之前」那句＝R236 时点的历史读数（改数毁证据）；VV_SPECS 现值 17 由 shared/hostConfig.ts 那几颗 claim 钉"
+  },
   {
    "file": "tests/unit/i18n.test.ts",
    "anchor": "首跑量到 9 颗既有分译",
@@ -339,6 +337,16 @@
    "file": "shared/verilogDomain.ts",
    "anchor": "任意文本通道\"——写侧配套＝isBindablePath（`.gate` 只读不写，R37 案在册）。",
    "reason": "R37＝`.gate` 只读裁决的历史批次号（案底出处叙事），非活体读数；域集本体的行为面由 ideShell「domain-bridge」真值表钉与 tauriMirror/vscodeShell 三向对账看住。"
+  },
+  {
+   "file": "extension/src/toolsDomain.ts",
+   "anchor": "celltype 允 0/1 颗",
+   "reason": "H2/H3（卷七十九）闸的挂接条件（键面允 0/1 颗 `::`——设计常量，⛔ 名册读数）；「在册合法用法」＝host::inst 属在册用法分类（案底归属），非颗数陈述"
+  },
+  {
+   "file": "src-tauri/src/protocol.rs",
+   "anchor": "celltype 允 0/1 颗",
+   "reason": "同 toolsDomain 那颗：H3 闸条件＋「在册」＝用法分类（两壳同句）"
   }
  ]
 }
