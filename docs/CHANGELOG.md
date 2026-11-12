@@ -40,6 +40,16 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R444（#210 结案）：行尾假设根治——readLf 共用读者三档接线・R434 临时宽容退役・「CRLF 也照抽」正件（2026-11-12）
+
+- **病**：读源档做抽取的尺⛔ 许假设行尾＝LF——R434 全量那跑里 `contractSchemas` ⑤ 抽 `docs/CONFIG_PROTOCOL.md` §9.1 的 ```jsonc 块交回 0 颗键（那颗档盘上就是 CRLF 而正则要 `jsonc\n`）。当时只把咬到的这颗撒了 `\r?\n` 临时止血；同族裸 `\n` 还躺在 `tauriMirror` L719 前瞻（`(?=\n    DesktopTool \{|\n\];)`）与 `extensionHost` probeRollback 格（`;\n`／`\n}`）。
+- **修法＝行尾责任收一颗主人（#210 裁决口径：⛔ 各改各的 `\r?\n`）**：新档 `tests/unit/_readLf.ts`——`toLf(s)` 串版主人（`\r\n`→`\n`）＋`readLf(p)` 读档版（路径拼接归各档自己的 ROOT，这颗只管「读＋归一」）。三档接线：contractSchemas 档级 `read` 返回走主人、tauriMirror 档级 `read` 走主人（existsSync 缺席检查保留）、extensionHost probeRollback 那格内联读走主人（闲置的动态 `import('fs')` 顺手摘——noUnusedLocals 会咬）。
+- **R434 那次撒的 `\r?\n` 临时宽容退役**：⑤ 的抽取正则收回 `\n` 诚实形状——行尾责任全移交 readLf，正则回到「只假设 LF」。
+- **正件（尺先行先红：模块缺席）**：⑤ 新格「源档被写成 CRLF 也照抽」——真档模拟成 CRLF 落临时档（mkdtemp），readLf 读回必须无 `\r` 且**同一颗 `\n` 正则**抽出同一批键（`toEqual(keys)` 逐颗相等）。
+- **变异自证（红面比预期更硬）**：摘 toLf（恒等返回）→**contractSchemas 三格红**——既有 ⑤ 两格（keys≥15・ghost）＋正件一起红。为什么既有格也红：盘上 CONFIG_PROTOCOL.md 本就 CRLF（R434 在案），收回宽容后 readLf 是唯一行尾防线＝它不是装饰，主人坏既有格当场喊。→还原转绿（64/64）。
+- **⚠ 施工期环境噪两起照录**：①三档并行定向跑时 extensionHost「parseFile 帽 256KB」超时红（R437 在册重载格）——单跑 282/282 绿归责；②随后单跑又见两格超时（「开发宿主弹面板」5102ms・「parseFile 帽」9013ms），进程表亲证＝**用户 Remotion 渲染作业**（`remotion render zs03 --concurrency=8`，十颗 chrome-headless-shell 烤机，17:46 起）⛔ 擅动⛔ 杀。
+- **终判按用户裁决「满载跑、超时红照录」**：vitest **2495 档・15 红全超时类零产品断言红**（14 颗直接 Test/Hook timed out＋1 颗超时级联＝userTools B5「已在册」夹具污染，上游 B4 超时未清场）・2480 绿——归责渲染负载亲证；同代码空载全绿在案（R443 2494 档）。cargo **402/0/1 全绿**（91.90s 满载）、`pnpm build` **rc0**（`✓ built in 45.18s`；L6 那行 NativeCommandError＝PowerShell 对 pnpm stderr 回显的误报，非真错）。主账本 #210 closed。队列下一刀 #211。
+
 ## [未发布 Unreleased] — R443（#209 结案）：抹注释词法器收口——stripCommentsTrue 两语言共用整档词法器・writeSites/byteUnits 整批换吃主人＋⑩ 双语言病形正件（2026-11-12）
 
 - **病**：`writeSites`／`byteUnits` 那族普查吃的手搓正则抹注释，对「字符串字面量里的 `//`」（被当注释抹掉⇒少看）与「注释、代码同行混排」（块注释吃掉闭口⇒多看）两种形状⛔ 认（#209）。R434 只换正了顺序，两病形仍在。

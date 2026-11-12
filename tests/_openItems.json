@@ -358,12 +358,13 @@
     "title": "抹注释那颗谓词还剩两种形状⛔ 认：字符串字面量里的 `//`（会被当注释抹掉）与注释、代码同行混排——`writeSites`／`byteUnits` 那族的普查因此仍可能少看一颗或多看一颗。R434 只换正了顺序（先抹行注释再抹块注释，闭掉了「行注释里的 glob `/*` 吞掉下一颗真写盘」那一格），正件见 `writeSites.test.ts` ⑨。修法＝两侧共用一颗真词法器：Rust 侧的形状已有主人（`shared/rustProd.ts` 的注释／字符串跳块那一族），TS 侧还手搓正则。",
     "owner": "落：shared/rustProd.ts 新增 stripCommentsTrue(src, lang) 整档词法器——TS 半上下文栈（code/模板/`${}` 子式）＋正则起手判（prevTok/关键字集/`</` 排除，误判由 LF bail 钉死一行）＋块注释⛔ 嵌套；Rust 半复用 skipNoise 族（块注释嵌套照旧）。writeSites＋byteUnits 两颗 stripComments 全调用点换吃主人（⑨ 落 'rust'，byteUnits 旧「先块后行」形同批退役）；⑩ 双语言病形正件两枚（字符串里的 `//` 被吞＝少看・注释闭口吃掉同行真写盘＝多看）。变异自证＝旧正则塞回只 ⑩ 红（真语料当前未咬病形，⑩ 是唯一哨）。顺修落地时挖出的真 bug：skipQuoted 只认双引号闭口⇒TS 单引号串吞到下一颗 `\"` 跨行。名册 writeSites.json `_blindSpot` 格 R443 闭案记档＋L547 atNote 收口。三套全绿：vitest 2494 档＋cargo 403 档（1 噪红「双开让位」单测复跑绿照录）＋build rc0。"
    },
-  {
-   "id": "#210",
-   "state": "open",
-   "title": "读文档／源码的抽取尺⛔ 许假设行尾＝LF：R434 全量那一跑里 `contractSchemas` ⑤ 抽 `docs/CONFIG_PROTOCOL.md` §9.1 的 ```jsonc 代码块交回 0 颗键——那颗档被写成了 CRLF，而正则要的是 `jsonc\\n`。同族形状还躺在 `tauriMirror`（`(?=\\n    DesktopTool \\{)`）与 `extensionHost`（`;\\n`）那几颗抽取里。本批只把自己咬到的那一颗改成 `\\r?\\n`；根治＝读源档共用一颗 `readLf()`（读时统一行尾），并给『档被换成 CRLF 也要照抽』造一颗正件。",
-   "owner": "tests/unit/contractSchemas.test.ts・tests/unit/tauriMirror.test.ts・tests/unit/extensionHost.test.ts 的抽取段（修法＝共用读者，⛔ 各改各的）"
-  },
+   {
+    "id": "#210",
+    "state": "closed",
+    "closedIn": "R444（#210 结案批）",
+    "title": "读文档／源码的抽取尺⛔ 许假设行尾＝LF：R434 全量那一跑里 `contractSchemas` ⑤ 抽 `docs/CONFIG_PROTOCOL.md` §9.1 的 ```jsonc 代码块交回 0 颗键——那颗档被写成了 CRLF，而正则要的是 `jsonc\\n`。同族形状还躺在 `tauriMirror`（`(?=\\n    DesktopTool \\{)`）与 `extensionHost`（`;\\n`）那几颗抽取里。本批只把自己咬到的那一颗改成 `\\r?\\n`；根治＝读源档共用一颗 `readLf()`（读时统一行尾），并给『档被换成 CRLF 也要照抽』造一颗正件。",
+    "owner": "落：tests/unit/_readLf.ts 新主人（toLf 串版＋readLf 读档版——路径拼接归各档 ROOT，这颗只管读＋归一）；contractSchemas／tauriMirror／extensionHost 三档接线（read 返回／单格内联读全走主人；R434 撒在 ⑤ 那格的 `\\r?\\n` 临时宽容退役收回 `\\n`——行尾责任全移交主人）。正件＝⑤『源档被写成 CRLF 也照抽』：真档模拟 CRLF 落临时档，readLf 读回必须无 \\r 且同一颗 \\n 正则抽出同一批键。尺先行先红（模块缺席）；变异自证＝摘 toLf→contractSchemas 三格红（既有 ⑤ 两格＋正件——盘上 CONFIG_PROTOCOL.md 本就 CRLF 在案，收回宽容后 readLf 是唯一行尾防线＝红面比预期更硬）→还原绿。⚠ 终判满载跑（用户 Remotion 渲染 8 并发烤机亲证在案、用户裁决照录）：vitest 2495 档 15 红全超时类零产品断言红（14 直接 Test/Hook timed out＋1 超时级联夹具污染 userTools B5「已在册」——上游 B4 超时未清场）；cargo 402/0/1 全绿（91.90s）＋build rc0（45.18s）满载亦全绿。"
+   },
   {
    "id": "#211",
    "state": "open",
