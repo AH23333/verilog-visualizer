@@ -5070,6 +5070,8 @@ describe('R160 批次四 四-3：解析并呈与层次树（res.parseFile / comp
     expect(ext.hint).toContain('res.readProjectFile');
   });
 
+  // 重载临界测试（12000 模块环＝单跑 ~3.4s，默认 5s 帽在满载/同档并发下会被顶破——
+  // R447 现读钉的漂移；本测试断言的是 256KB 截断语义⛔ 不是墙钟，显式放宽＝differentialRig 先例）。
   it('parseFile 帽 256KB：超长文件截数组并标 truncated＋capBytes（⛔ 静默截半当全貌）', async () => {
     const mods: string[] = [];
     for (let i = 0; i < 12000; i++) mods.push('module m' + i + '(input a, output y); endmodule');
@@ -5078,7 +5080,7 @@ describe('R160 批次四 四-3：解析并呈与层次树（res.parseFile / comp
     expect(r.truncated).toBe(true);
     expect(r.capBytes).toBe(262144);
     expect(r.parsers.main.modules.length).toBeLessThan(12000);
-  });
+  }, 20000);
 
   it('R238／#170 同一顶帽按**标签的单位**绑：中文正文单位≤帽而字节>帽＝旧形整份放行', async () => {
     const one = '电源信号与地之间的去耦说明段'.repeat(2);   // 26 个单位＝78 字节：两形在这一格里分得开

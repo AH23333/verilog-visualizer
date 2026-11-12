@@ -291,6 +291,35 @@ describe('g 名册完整性（IDE_COMMANDS——批次 A1+A2 落地的账）', (
     runCommand('bindings.audit', mkCtx({ canvasCmd: (cmd) => { cmds.push(cmd); } }));
     expect(cmds).toEqual(['auditBindings']);
   });
+  it('W1/R401：canvas.compile 在册（全局键 Mod+F5・palette 可达・run 走 canvasCmd 广播缝）', () => {
+    resetCommandsForTest();
+    registerCommands(IDE_COMMANDS);
+    const c = getCommand('canvas.compile');
+    expect(c, 'canvas.compile 在册').toBeTruthy();
+    expect(c?.category()).toBe('电路');
+    expect(c?.keybinding?.base).toBe('Mod+F5');
+    expect(c?.scope).toBeUndefined();          // 全局键——焦点不在画布格也打得到（W1 的正主）
+    expect(c?.hidden).toBeUndefined();         // ⛔ 藏——palette 是 W1 的全局入口
+    const cmds: string[] = [];
+    runCommand('canvas.compile', mkCtx({ canvasCmd: (cmd) => { cmds.push(cmd); } }));
+    expect(cmds).toEqual(['compile']);
+    // palette 投影真出这颗（全局可达的最终脸；title/键位按平台格式化——zh 缺省档）
+    const items = toPaletteItems(mkCtx(), 'win32');
+    const byId = new Map(items.map((i) => [i.id, i]));
+    expect(byId.get('canvas.compile')?.title).toBe('编译并展示');
+    expect(byId.get('canvas.compile')?.keybinding).toBe('Ctrl+F5');
+  });
+  it('W1 顺带核：canvas.simStep F7 全局键＋canvas.simToggle 在册（run 同走 canvasCmd 缝）', () => {
+    resetCommandsForTest();
+    registerCommands(IDE_COMMANDS);
+    expect(getCommand('canvas.simStep')?.keybinding?.base).toBe('F7');
+    expect(getCommand('canvas.simStep')?.scope).toBeUndefined();
+    expect(getCommand('canvas.simToggle')?.keybinding).toBeUndefined();   // 与扩展壳同款：不给默认键
+    const cmds: string[] = [];
+    runCommand('canvas.simStep', mkCtx({ canvasCmd: (cmd) => { cmds.push(cmd); } }));
+    runCommand('canvas.simToggle', mkCtx({ canvasCmd: (cmd) => { cmds.push(cmd); } }));
+    expect(cmds).toEqual(['simStep', 'simToggle']);
+  });
   it('editor.save＝局部作用域登记（全局处理器⛔ 拦它——closeGuard 合成 Ctrl+S 依赖 SourcePanel 监听）', () => {
     resetCommandsForTest();
     registerCommands(IDE_COMMANDS);
