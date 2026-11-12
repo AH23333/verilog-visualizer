@@ -337,12 +337,13 @@
    "title": "Rust 生产域切片那一族⛔ 认交错的测试模块：多把尺拿 `split('\\n#[cfg(test)]')[0]` 当生产域（名册 913 那条纪律），但 mcpserver.rs 首颗落在全文约 14% 处、另有 7 颗交错（protocol.rs 59%／gates.rs 35%／main.rs 51%）。正向钉当场变聋（本批 uiSurface ⑧「读不到 surface_open(…mcp)」就是它），负向钉静默变弱（看不见＝不报）。现读消费点 24 处（8 颗 vitest 档＋r352 那颗 gate）。修法＝收一颗按大括号配对剥块的 helper 给这些尺共用，并配「切片⛔ 把生产码切掉」的正件（例：mcpserver.rs 后段那颗 mcp 调用必须读得到）。",
    "owner": "tests/unit（共享 helper 的落点＝tests/_rustProd.cjs 之类，新建时同批改 24 处调用点）"
   },
-  {
-   "id": "#207",
-   "state": "open",
-   "title": "searchInProject 从来没有过任何一条验证腿：桌面臂在 dispatch 名册里，但假宿主 `tests/_deskhost.cjs` 的 DESK 名册⛔ 它（活闸环境没人应答）、80 颗活闸 0 命中、tests/unit 也没钉它的回包形状。R415 给 readAnyText 补浏览器腿时抓到同一族（登记≠被跑过），这颗照旧漏网。修法＝照 readAnyText 那格补假宿主臂（跳目录集／帽／键集三件照真宿主）＋活闸点一次并钉「那一发真到宿主边界＋回包有人读」。",
-   "owner": "tests/_deskhost.cjs ＋ 一颗 r4xx 活闸"
-  },
+   {
+    "id": "#207",
+    "state": "closed",
+    "closedIn": "R442",
+    "title": "searchInProject 从来没有过任何一条验证腿：桌面臂在 dispatch 名册里，但假宿主 `tests/_deskhost.cjs` 的 DESK 名册⛔ 它（活闸环境没人应答）、80 颗活闸 0 命中、tests/unit 也没钉它的回包形状。R415 给 readAnyText 补浏览器腿时抓到同一族（登记≠被跑过），这颗照旧漏网。修法＝照 readAnyText 那格补假宿主臂（跳目录集／帽／键集三件照真宿主）＋活闸点一次并钉「那一发真到宿主边界＋回包有人读」。",
+    "owner": "tests/_deskhost.cjs ＋ 一颗 r4xx 活闸"
+   },
   {
    "id": "#208",
    "state": "closed",

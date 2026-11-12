@@ -40,6 +40,15 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R442（#207 结案）：searchInProject 验证腿——「登记≠被跑过」那一族收口・假宿主应答臂（形状替身）＋r442 活闸 10 格（2026-11-12）
+
+- **病**：`searchInProject` 在 dispatch 名册里躺了很久（批次 C1 落地），但假宿主 `tests/_deskhost.cjs` 的 DESK 名册⛔ 它——活闸环境没人应答＝这条线在浏览器里从没跑通过（80 颗活闸 0 命中、tests/unit 也没钉回包形状）。R415 给 readAnyText 补腿时抓到同一族（登记≠被跑过），这颗照旧漏网（#207）。
+- **修法＝照 readAnyText 那格**：`tests/_deskhost.cjs` 补应答臂＋DESK 名册登记。**形状替身**：真语义（走树＋降噪跳读＋四颗预算帽＋线性 regex＋glob）归 cargo search 那十四案，⛔ 在 mock 里二写（#167e 族）——臂只对与 DH 共盘那张文件表交回包形状 ⇔ `desktop.ts` 的 SearchReceipt 五键（results/matchCount/truncated/truncatedReason/scannedFiles）。照真宿主三件：跳目录集（点开头 ∪ node_modules/dist/target）＋点开头档⛔ 进回包；五帽同值（match 1000／file 200／单行 32／行文本 400／查询 512）；scanned 口径（进了扫描名单的含二进制档先 +1 再按 oversize/NUL 跳读——跳目录集/点档在走树阶段就没进来）。已知差照实注：fake 盘住 localStorage ⇒ scan/bytes 两档 truncatedReason 咬不到（键照真宿主在）。
+- **r442-search-desk-gate 活闸（10 格，零 skip 臂）**：[1] 搜索面挂出＋聚焦 [2] 那一发真到宿主边界（args 键集恰六颗与桥面同形）[3] 回包有人读①总读数配对＋scannedFiles=4 [4] 命中行精确锚 file:line:col [5] 负普查（跳目录集/点目录/点档/二进制全⛔ 进结果）[6] caseSensitive 重跑读数 5→4 [7] 空查询⛔ 发枪 [8] 坏正则拒单上屏 [API_BAD_REQUEST] [9] 命中帽活咬（1001→1000＋truncated 横幅＋reason='match'）[X] 卫生。run-all GATES 名册 93→94（selfClaims/README 门面同句同批）。
+- **尺先行已行**：ideShell R442 两案先写先跑红（R442a 臂缺席红＋活闸 [3] 起红——[2] 绿＝「登记≠被应答」那句话的活证本身：tapReq 先记账后查名册）；**变异自证**：摘 DESK 名册条目→ideShell R442a＋活闸双面红（6 格）→还原转绿。
+- **修面自纠两行照录**：①臂首版非全局 RegExp 直接 exec 循环——恒回首匹配重复记到行帽（alpha 2 行×32＋beta 32＋readme 32＝128 处假命中），改偏移扫描（`re.exec(line.slice(from))`＋from 前移）。②闸里 `page.click` 开关钮后 Enter 打在钮上（焦点在钮⛔ 在输入框）＝误 toggle＋误重跑——[8] 坏正则那格被这一课顶红，每次 Enter 前先点输入框拉回焦点。
+- 读数：cargo **402/402**（首轮 1 红＝残留 mcp 管道「双开让位」环境噪、进程退后复跑全绿）、vitest **209 档 2493/2493**（+2＝ideShell R442 两案）、`pnpm build` rc0（tsc 0）、活闸 r442 10/10。主账本 #207 closed。队列下一刀 #209。
+
 ## [未发布 Unreleased] — R441（#205 结案）：sys.ctxSnapshot 交真相——工作台→宿主上下文上行通道（reportWorkbenchContext・deskLocal・⛔ 进契约）（2026-11-12）
 
 - **病**：桌面工作台明明在场（Monaco 源码格＋dockview 页签＋workbenchFocus 焦点台账），宿主对 agent 的 `sys.ctxSnapshot` 恒答「什么都没有」（activeEditor/lastTextUri 恒 null、visibleTabs 恒 []）＝过期假话——agent 按「没有」规划下一步（#205）。
