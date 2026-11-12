@@ -365,12 +365,13 @@
     "title": "读文档／源码的抽取尺⛔ 许假设行尾＝LF：R434 全量那一跑里 `contractSchemas` ⑤ 抽 `docs/CONFIG_PROTOCOL.md` §9.1 的 ```jsonc 代码块交回 0 颗键——那颗档被写成了 CRLF，而正则要的是 `jsonc\\n`。同族形状还躺在 `tauriMirror`（`(?=\\n    DesktopTool \\{)`）与 `extensionHost`（`;\\n`）那几颗抽取里。本批只把自己咬到的那一颗改成 `\\r?\\n`；根治＝读源档共用一颗 `readLf()`（读时统一行尾），并给『档被换成 CRLF 也要照抽』造一颗正件。",
     "owner": "落：tests/unit/_readLf.ts 新主人（toLf 串版＋readLf 读档版——路径拼接归各档 ROOT，这颗只管读＋归一）；contractSchemas／tauriMirror／extensionHost 三档接线（read 返回／单格内联读全走主人；R434 撒在 ⑤ 那格的 `\\r?\\n` 临时宽容退役收回 `\\n`——行尾责任全移交主人）。正件＝⑤『源档被写成 CRLF 也照抽』：真档模拟 CRLF 落临时档，readLf 读回必须无 \\r 且同一颗 \\n 正则抽出同一批键。尺先行先红（模块缺席）；变异自证＝摘 toLf→contractSchemas 三格红（既有 ⑤ 两格＋正件——盘上 CONFIG_PROTOCOL.md 本就 CRLF 在案，收回宽容后 readLf 是唯一行尾防线＝红面比预期更硬）→还原绿。⚠ 终判满载跑（用户 Remotion 渲染 8 并发烤机亲证在案、用户裁决照录）：vitest 2495 档 15 红全超时类零产品断言红（14 直接 Test/Hook timed out＋1 超时级联夹具污染 userTools B5「已在册」——上游 B4 超时未清场）；cargo 402/0/1 全绿（91.90s）＋build rc0（45.18s）满载亦全绿。"
    },
-  {
-   "id": "#211",
-   "state": "open",
-   "title": "本机信任域②（调用方进程脸）只接完「上屏」那一环，**审计 note 尾**那半仍欠：R436 把 OS 现读的管道客户端 pid＋进程名接进了审批事件 `caller` 键与卡面第一行，但桌面 `handle_line_inner` 的 `note_bits` 与扩展壳 `executeTool` 的 `noteBits` 都还没带这颗事实⇒账上答不出「这一枪是哪颗进程要的」。两侧必须**同位同串**同批加（`rollbackNoteOf`／`工程外：{path}` 那条纪律：单边加＝同一颗事实在两份账里长两个样）。⚠ 扩展壳那一侧的生产者还没定：它也听命名管道（`mcpBridge.ts`），但 Node 的 `net.Socket` ⛔ 交客户端 pid（Windows 无 GetNamedPipeClientProcessId 的 JS 通道・Unix 无 SO_PEERCRED 的 stdlib 通道），而⛔ 收桥自报（自报＝可伪造，callerIdentity ⑦ 那颗反钉认的就是这个）。修法＝先定「扩展壳这一维由谁作证」（候选：桥由扩展壳自己 spawn⇒pid 已知且⛔ 自报；或明写这一维在扩展壳缺席并让两壳 note 形状差集尺认它），再同批落两侧＋配成对尺。",
-   "owner": "src-tauri/src/mcpserver.rs 的 note_bits 段・extension/src/toolRegistry.ts 的 noteBits・extension/src/mcpBridge.ts（生产者待定）・tests/unit/callerIdentity.test.ts ⑦"
-  },
+   {
+    "id": "#211",
+    "state": "closed",
+    "closedIn": "R445（卷九十施工批）（2026-11-12）",
+    "title": "本机信任域②（调用方进程脸）只接完「上屏」那一环，**审计 note 尾**那半仍欠：R436 把 OS 现读的管道客户端 pid＋进程名接进了审批事件 `caller` 键与卡面第一行，但桌面 `handle_line_inner` 的 `note_bits` 与扩展壳 `executeTool` 的 `noteBits` 都还没带这颗事实⇒账上答不出「这一枪是哪颗进程要的」。两侧必须**同位同串**同批加（`rollbackNoteOf`／`工程外：{path}` 那条纪律：单边加＝同一颗事实在两份账里长两个样）。⚠ 扩展壳那一侧的生产者还没定：它也听命名管道（`mcpBridge.ts`），但 Node 的 `net.Socket` ⛔ 交客户端 pid（Windows 无 GetNamedPipeClientProcessId 的 JS 通道・Unix 无 SO_PEERCRED 的 stdlib 通道），而⛔ 收桥自报（自报＝可伪造，callerIdentity ⑦ 那颗反钉认的就是这个）。修法＝先定「扩展壳这一维由谁作证」（候选：桥由扩展壳自己 spawn⇒pid 已知且⛔ 自报；或明写这一维在扩展壳缺席并让两壳 note 形状差集尺认它），再同批落两侧＋配成对尺。",
+    "owner": "生产者先决由用户裁决（2026-11-12）：产品语义＝桌面/扩展两套独立产品、互斥部署、单 agent 接管（双开让位只是意外同装的防御兜底）⇒扩展壳产品形态下不存在「桌面能答而扩展答不出」的同一枪，ticket 候选一「桥由扩展壳自己 spawn」被拓扑否证（真桥＝mcp/mcp-server.cjs 由 agent 侧 spawn 挂 stdio，扩展壳挪不动它）⇒定案＝声明缺席。落：桌面 note_bits 第六件 `host.caller_face().map(|f| format!(\"调用方进程：{f}\"))`（生产链 serve_conn 现读塞宿主→成功臂取一次拼件；缺席＝件缺席⛔编；face_of_pid 档头「审计 note 尾那半仍欠」注释还账）；扩展壳 noteBits 行前落 #211 差集声明注释（Node net.Socket 无对端 pid 通道＝声明的缺席，⛔ 静默漏）。尺＝cargo note_carries_the_caller_face_and_absence_invents_none（FacedHost 包装台架加脸槽，Some 臂两枪对照：脸行带件且受力路径件还在、缺席行恰「目标：c.v」一件⛔编）＋vitest callerIdentity ⑧ 差集格（桌面面锚 note_bits 拼件、扩展壳面 noteBits ⛔「调用方进程」件、缺席须有声 #211 注释在案、反钉自检非恒真）。尺先行先红（cargo 红在 Some 臂 note 缺脸件；vitest 红在桌面面）→修面→变异自证（摘桌面件→cargo 证人红＋vitest ⑧ 桌面面双红→还原双绿）。终判空载：vitest 2496 档全绿（24.31s——R444 满载期 15 超时红全消，空载补验在案）；cargo 403/0/1 全绿（41.23s）＋build rc0。"
+   },
   {
    "id": "#212",
    "state": "closed",

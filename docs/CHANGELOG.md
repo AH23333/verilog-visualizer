@@ -40,6 +40,15 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R445（#211 结案）：调用方进程脸进账行——note_bits 第六件「调用方进程：{face}」・扩展壳侧声明缺席（用户裁决：两套产品互斥部署）・⑧ 差集格（2026-11-12）
+
+- **病**：本机信任域②只接完「上屏」那一环（R436：OS 现读的管道客户端 pid＋进程名进了审批事件 `caller` 键与卡面第一行），**审计 note 尾**那半仍欠——账上答不出「这一枪是哪颗进程要的」。两侧纪律＝**同位同串**（`rollbackNoteOf`／`工程外：{path}` 那条：单边加＝同一颗事实在两份账里长两个样）。
+- **先决＝扩展壳这一维的生产者（用户裁决 2026-11-12）**：产品语义＝桌面/扩展**两套独立产品、互斥部署、单 agent 接管**（双开让位只是意外同装的防御兜底，非产品形态）⇒扩展壳产品形态下不存在「桌面能答而扩展答不出」的同一枪。ticket 候选一「桥由扩展壳自己 spawn⇒pid 已知」被拓扑侦察否证：真桥＝`mcp/mcp-server.cjs`（agent 侧 spawn 的 stdio 服务器，连 `vv-mcp-<hash>` 管），扩展壳挪不动它；且就算 spawn 得到桥 pid，Node `net.Socket` 依然交不出「连接对端」pid（Windows 无 GetNamedPipeClientProcessId 的 JS 通道・Unix 无 SO_PEERCRED stdlib 通道），⛔ 收桥自报（可伪造，⑦ ②反钉认的正是这个）。**定案＝声明缺席**。
+- **修面（两侧同批）**：桌面 `mcpserver.rs` `handle_line_inner` 成功臂 `note_bits` 第六件 `host.caller_face().map(|f| format!("调用方进程：{f}"))`——生产链 serve_conn 现读塞宿主→成功臂取一次拼件；脸缺席（台架/无管道）＝件缺席，⛔ 编（`face_of_pid` 档头「审计 note 尾那半仍欠」旧注还账）。扩展壳 `toolRegistry.ts` `noteBits` 行前落 #211 差集声明注释——**缺席须有声**（⛔ 静默漏＝哪天件悄悄长了没人知道），哪天长出 pid 件＝编的，⑧ 当场红。
+- **尺（尺先行先红：cargo 红在 Some 臂 note 缺脸件・vitest 红在桌面面）**：cargo 新格 `note_carries_the_caller_face_and_absence_invents_none`——`FacedHost` 包装台架（FacesHost＋脸槽，台架预置⛔ 从消息体取）两枪对照：Some 臂脸进账行 note 尾且受力路径件还在、None 臂恰「目标：c.v」一件（缺席⛔ 编）。vitest `callerIdentity.test.ts` ⑧ 差集格：桌面面钉 note_bits 拼件、扩展壳面钉 noteBits ⛔「调用方进程」件＋缺席须有声（#211 注释在案）＋反钉自检非恒真（⑦ ⑥同款纪律）。
+- **变异自证**：摘桌面脸件→**cargo 证人红＋vitest ⑧ 桌面面双红**→还原双绿（cargo 1/1・vitest 8/8）。
+- **终判（空载——渲染作业已结束，R444 满载期 15 超时红全消＝空载补验顺带在案）**：vitest **2496 档全绿**（24.31s）・cargo **403/0/1 全绿**（41.23s，首跑 10 分钟窗超时＝重编译被截杀照录，重跑 25 分钟窗过）・`pnpm build` **rc0**。主账本 #211 closed。队列下一刀 #202（主战役）。
+
 ## [未发布 Unreleased] — R444（#210 结案）：行尾假设根治——readLf 共用读者三档接线・R434 临时宽容退役・「CRLF 也照抽」正件（2026-11-12）
 
 - **病**：读源档做抽取的尺⛔ 许假设行尾＝LF——R434 全量那跑里 `contractSchemas` ⑤ 抽 `docs/CONFIG_PROTOCOL.md` §9.1 的 ```jsonc 块交回 0 颗键（那颗档盘上就是 CRLF 而正则要 `jsonc\n`）。当时只把咬到的这颗撒了 `\r?\n` 临时止血；同族裸 `\n` 还躺在 `tauriMirror` L719 前瞻（`(?=\n    DesktopTool \{|\n\];)`）与 `extensionHost` probeRollback 格（`;\n`／`\n}`）。
