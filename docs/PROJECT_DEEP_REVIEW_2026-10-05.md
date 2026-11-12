@@ -2807,3 +2807,21 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀：**无（队列空）**——等用户令；新欠账进门时按名册纪律新开票登记（openItems ① >0 支下限 ≥1 回来对表）。
 
 *取证口径：本卷零产品码批——尺门改动（openItems ① 条件门）与名册/PF/CHANGELOG/账本五处一次落定后四尺 41 格＋vitest 全量 2502 亲跑；变异自证红面＝PF 队列行真摘「清账」落字后 openItems ① 红的原文（首变异假绿照录：变异文本自带「清账」二字＝假变异），全录 Temp\deveco\r449-*。*
+
+
+## 卷九十五（R450 用户报障单・pnpm app 启动 panic 收口・2026-11-12）
+- **刀**：用户报障「pnpm app 起动即 panic `[vv-host] cannot access key "mac" in JSON string`」——诊断定位到 audit.rs 封档迁移支（seal_now），本刀收口。
+- **诊断链（形状病非启动方式病）**：`pnpm app`＝`tauri dev`（宿主以本仓为工程根起）→ 启动即跑封档迁移（seal_now 扫 `.vv/audit/trace-*.jsonl` 逐颗补签）→ 案发行＝`trace-2026-11-04.jsonl` L671 `"},:"`／L756 `"verdict}"`——两进程同档字节交织的撕裂残骸（RT-27 同族），半行尾巴被引号包住恰好是**合法 JSON 字符串**→ L381 解析兜底只兜「解析失败」的行，这类「解析成功但 Value 是字符串」的行滑过 → `v.get("mac")` 安全返 None 进补签支 → L392 `v["mac"]=` 对 Value::String 写键＝serde_json 当场 panic（value/index.rs:102:18——与报障同栈同点逐字吻合）。本仓 `["mac"]` 19 处现读：唯 L392 是吃盘上数据的生产支（L690 构造侧安全；余在 #[cfg(test)]）。读侧 verify_day 现读无此病（只 remove 且有 `as_object_mut()` guard；非对象行落无签判：strict=bad／未封=legacy）。
+- **修面（一行兜底）**：seal_now 解析后加 `if !v.is_object() { v = json!({ "raw": l }); }`——与解析失败行同待遇（包 raw 再补签）。论证穷尽：任何 Value 要么对象要么被兜，不存在第三态。
+- **尺（尺先行先红）**：cargo 新格 `seal_migration_wraps_parseable_non_object_lines_as_raw`——夹具＝签好行＋裸字符串行（实案 `"verdict}"` 形状）＋无签对象行，seal_now 后断言裸串包 raw 保留＋读侧零冤判。**先红实证**：病形下该尺 panic 消息与用户报障**逐字吻合**（同 serde_json-1.0.154 同 index.rs:102:18）＝诊断闭环；修后绿（0.01s）。
+- **变异自证**：`if false && !v.is_object()` 摘兜底→尺红（panic 复现）→还原绿。
+- **事故照录（两犯，均当场还原/实证无害）**：① CHANGELOG 插顶又犯「newString 尾不带回首行」——R449 节头被吞一轮（铁律自订自犯，Select-String 验节头序即抓，R449 正文做锚当场补回，三节头序 R450→R449→R448 复验过）；② PF 队列行 append 错用 PowerShell Add-Content（CJK 档 ⛔ PowerShell 铁律）——字节级验证无害（mid-file BOM 零・接缝干净・CRLF 与原档一致），照录 ⛔ 再犯：CJK 档尾一律 node append。
+- **判卷读数**：vitest **209 档 2502/2502 全绿（24.48s）**・cargo **403/1/1（75.20s）**——唯一红＝`sys_get_status_carries_the_ten_keys`「bridge 两张脸分家」（桥时序竞争：满载 85% 下桥线程未起快照已拍；与 R450 改动零耦合，**单跑绿**实证＝R447 满载轮转同病先例；空载整绿终判后置——负载 69-85% 持续）・`pnpm build` **rc0**。
+- 名册：零改动（57 颗全 closed 照旧；本刀用户报障单非名册票）。PF 队列行 R450 条（含「清账」字样过 ① 条件门）。
+
+## 余账（此刻实况）
+- open 欠项剩 **0**（队列清账持续——R450 报障单已销）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀：**无（队列空）**——等用户令；新欠账进门时按名册纪律新开票登记（openItems ① >0 支下限 ≥1 回来对表）。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（满载 69-85%：vitest 2502 全绿・cargo 403/1/1 唯一红＝bridge 时序 flaky 单跑绿实证与 R450 零耦合・build rc0；空载 cargo 整绿补跑后置）；变异自证红面＝摘 is_object 兜底后新尺 panic 复现；尺先红＝病形下 panic 消息与用户报障逐字吻合（r450-red.log/r450-green.log/r450-mut.log/r450-cargo-full.log/r450-retry.log/r450-vitest.log/r450-build.log 全录 Temp\deveco）。*
