@@ -40,6 +40,16 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R452（审查修刀批）：四票全收口 #218-#221（audit 链竞态族・copyPath src 逃逸・rewind 账面三缺・UI 一致性七条）——名册 open 4→0 清账（2026-11-13）
+
+- **W1/#218（commit 3ab0d0c）audit 链竞态族四面修**：H1 链尾前扫（last_signed_mac_of 跳过无签/撕裂尾行取末颗带签行——写侧 prev 与读侧链推进同规，尾行无签后桌面新行整段级联冤判摘除）；H2 封档迁移整段收进同一颗 append.lock（seal 账行落 drop 守卫之后——锁内递归 log_ref 自锁死避掉；两窗首启同封并发 append 互抹摘除）；M2 名册只钉落盘（fs::write 失败不入册——同「读不进」待遇，宁严对的理由）；L6 adopt metadata 问不出按长过走重扫（H1 单发版）。尺三颗先红后绿＋两刀变异自证；cargo 407/0/1（404→407）。
+- **W2/#219（commit 3d76abe）copyPath src 逃逸面修刀**：M1a src 半边补同款链接逃逸闸（refuse_link_escape 参数化 alias_gate——写臂五颗调用点传 true 行为不变、copyPath src 传 false；对照枪顺带咬出真名判误伤＝读面点工程内链接名属合法脸，当场参数化修正）；L1 walk_subtree 链接条目回包点名（签名加 links 收集，目录支非空才带＝不动形状基准；⛔ 跟拷照旧）；L2 from==to 归一比拒单（dir_into_self 同款先例——大小写异形自拷白烧快照槽摘除）。尺三颗先红后绿＋一刀变异自证；cargo 410/0/1（407→410）。
+- **W3/#220（commit 4712b25）rewind 账面三缺＋毒锁收口**：M3 rewind_fail 补偿账行（agent_oc_rewind 九处失败支全接——cp 缺席/sha 缺席/shadow_commit/append_checkpoint/user_ordinal==0/会话不匹配/capture_tree/write_running/restore_from_tree）；L5 claim_pending_restore 单槽原子认领压在人答窗之前（旧形查置分离九分钟窗内第二枪覆盖挂账树；主体闭包单一出口——认领在握而 Err 必回收）；L4 facts.files 折叠帽（前 50 颗＋省略行；fileCount 恒全量真数）；L3 两毒锁（mcpserver.rs SKIPPED・agent.rs CURRENT 两处 .lock().unwrap() → unwrap_or_else(|p| p.into_inner())）。尺四颗先红后绿＋两刀变异自证；cargo 414/0/1（410→414）。
+- **W4/#221（commit ae06a82）UI 一致性七条修刀**：中① 沙盒删除 askFsConfirm 一道闸（handleDeleteFiles 三颗调用点共用——标题/正文键位与 ExplorerOps 删除确认同套，取消即返；旧注释「与 IDE 一致」的假宣称同刀修）；中② TitleBar menuAccessKey 纯函数导出＋window keydown 接线（Alt+F／Alt+V 开「文件/查看」——标题钮 (F)/(V) 括注兑现；键位表无纯 Alt+f/v 冲突）；中③ newFileDefaultName(section) 导出（src 节 new_file.v 过 isVerilogPath——旧缺省 .txt 会被该节过滤器滤走＝建完看不见；资源管理器节照旧 new_file.txt）；低① 沙盒文件夹菜单省略号摘除（「导入文件...」无孪生不动）；低② openLinkMenu 网络名 catch toast（⛔ 静默吞）＋showToast 进 useCallback deps；低③ ExplorerOps 死分支整删（menuItems/countUnder/kind==='u' 死路/rels・truncated props——kind prop 本体停读，挂载面字面与信封 req.kind 各自携带）；低④ doc 节「新建文档」分流（unifiedMenuItems newFileItem(dir) helper——bridgeNewDoc，createFile ⛔ .djs 的 R369 分工照旧）。en.ts 三增四删（i18n 完备闸双向兜底）。
+- **W4 尺与撞钉**：tests/unit/uiConsistency.test.ts 新档 20 it（七 describe——中②/中③ 纯函数直测＋中①/低①/低②/低③/低④ 源码钉＋i18n 键钉）先红 19/20 后绿 20/20；两刀变异自证（先删后确认重排＝中① 红；`const menuItems` 回魂＝低③ 红）。撞钉更新三处：ideShell ⑨b 重写（menuItems 死分支负钉＋unifiedMenuItems 项 id 五颗正钉——ContextMenu/showInput/showConfirm/menuId/⛔ 原生三件套钉保留）、⑨c 颗文件→项口径（直读清单/目录清单帽）、R412a reveal 计数 2→1（死分支那颗随低③ 退役）。
+- **名册清账**：#218-#221 四票全 closed（closedIn R452）——名册 61 颗 open 4→**0**；PF 队列行清账条落字（⛔ closed 票号入队）。H1c/AG-H2 裁决题照旧挂起（KNOWN_ISSUES 在册老账 ⛔ 重复开票）。
+- 判卷读数（终判三件套空载亲跑）：cargo **414/0/1**（415 running・63.89s——W4 不触 Rust，R452 终跑复核）・vitest **210 档 2522/2522 全绿**・`pnpm build` **rc0**（vitest/build 两轮——kind 收尾后复跑）。
+
 ## [未发布 Unreleased] — R451（全面深度审查批）：三路深扫（Rust 刀位病灶/UI 不一致/KNOWN_ISSUES 十二条复核）——功能面判达标（MAP 31 行全 ✅）、新开四票 #218-#221（audit 链竞态族・copyPath src 逃逸・rewind 账面三缺・UI 一致性批）（2026-11-12）
 
 - **审查口径（用户令「全面深度审查当前功能是否达到要求，是否有 bug，以及 UI 是否有问题」）**：要求基线＝TAURI_PARITY_MAP 31 行（R447/R448 复读全 ✅＝功能面达标）＋KNOWN_ISSUES_2026-11-08 用户向清单；判据＝三路并行深扫现读（Rust 近期刀位 R440-R450 病灶面／前端 UI 层不一致・交互・缺失／KNOWN_ISSUES 十二条未销行逐条复核），⛔ 抄旧台账。

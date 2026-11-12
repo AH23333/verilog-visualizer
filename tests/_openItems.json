@@ -421,27 +421,31 @@
     },
     {
       "id": "#218",
-      "state": "open",
+      "state": "closed",
+      "closedIn": "R452",
       "title": "audit 链竞态族三面收口：adopt/verify 链重起语义不对称（级联假 bad）＋seal_now 截断重写在追加锁外（并发丢行）＋名册钉意图不受回写成败约束",
-      "owner": "出处：R451 审查批 Rust 深扫（账本卷九十六）。三面：① adopt_tail_if_grew 尾行无签/撕裂时交回空串＝写侧链从空重起，而 verify_day 的 prev 只在 verified 行推进永不重置——尾行无签后桌面新行整段级联假 bad 挡上桌（audit.rs adopt_tail_if_grew 与 verify_day 现读）；② seal_now 整档 read→fs::write 截断重写全程不取 append.lock，ensure_sealed 又在 audit_append_lock 之前调——两窗首启同封未封工程＝并发 append 行落进截断窗被抹＋LIVE 缓存分叉链永断（修法＝seal 迁移进锁内或自取同款锁）；③ day_pins.insert 无条件钉内存文尾签，fs::write 失败时该日被钉成永假 bad（事故报成篡改的假严）。同族低危随批：adopt metadata 失败按「没长」处理拿陈旧 prev 硬签。"
+      "owner": "结案＝W1 修刀（commit 3ab0d0c）：H1 链尾前扫（last_signed_mac_of 跳过无签/撕裂尾行取末颗带签行——写侧 prev 与读侧链推进同规，级联冤判摘除）＋H2 封档迁移整段收进同一颗 append.lock（seal 账行落 drop 守卫之后——锁内递归 log_ref 自锁死避掉）＋M2 名册只钉落盘（fs::write 失败不入册——同「读不进」待遇，宁严对的理由）＋L6 adopt metadata 问不出按长过走重扫（H1 单发版随批）。尺三颗先红后绿＋两刀变异自证（audit.rs 测试区）。"
     },
     {
       "id": "#219",
-      "state": "open",
+      "state": "closed",
+      "closedIn": "R452",
       "title": "copyPath src 半边逃逸面：src 无链接逃逸闸（工程内预置 junction 可把工程外树拷进工程）＋walk_subtree 静默丢 symlink＋from==to 大小写敏感比（overwrite 自拷白烧快照槽）",
-      "owner": "出处：R451 审查批 Rust 深扫（账本卷九十六）。refuse_link_escape 只对 dst 调（protocol.rs copy_path_at 现读），src 半边缺位——agent 经 sys.exec 预置指向工程外的 junction 后一次 copyPath 即可整树拷入（A2 闸在 src 半缺）；walk_subtree 对 symlink 条目两分支都不进＝整夹拷贝链接悄悄消失回包零报告；from==to 是精确比，Windows 大小写不敏感可绕，带 overwrite 变自拷白烧快照槽。修法＝src 侧同款逃逸检测＋symlink 条目回包点名＋大小写归一比（dir_into_self 同款）。"
+      "owner": "结案＝W2 修刀（commit 3d76abe）：M1a copyPath src 半边补同款链接逃逸闸（refuse_link_escape 参数化 alias_gate——写臂五颗调用点传 true 行为不变、copyPath src 传 false；对照枪顺带咬出真名判误伤＝读面点工程内链接名属合法脸，当场参数化修正）＋L1 walk_subtree 链接条目回包点名（签名加 links 收集，copyPath 目录支非空才带＝不动形状基准；⛔ 跟拷照旧）＋L2 from==to 归一比拒单（dir_into_self 同款先例——大小写异形自拷白烧快照槽摘除）。尺三颗先红后绿＋一刀变异自证（protocol.rs write_tests）。"
     },
     {
       "id": "#220",
-      "state": "open",
+      "state": "closed",
+      "closedIn": "R452",
       "title": "rewind 账面三缺：approved 后保全落不成无补偿行（账读作回滚获准实际零动作）＋facts.files 无帽（超大差册 emit 无折叠）＋PENDING_RESTORE 查置分离（人答窗口内第二枪覆盖挂账树）＋毒锁 unwrap 两颗",
-      "owner": "出处：R451 审查批 Rust 深扫（账本卷九十六）。rewind_gate 人点头先落 approved 账行，随后 shadow_commit/append_checkpoint 失败直接 Err 返回无任何后续账行（agent_oc.rs rewind_gate 现读）——事后对账认定发生过回滚；facts.files 全量直进审批卡 payload，对照 describeTool 的折叠纪律缺一道帽；PENDING_RESTORE 检查在 ensure 之前、置位在九分钟人答窗口之后＝窗口内第二枪覆盖第一枪挂账树。顺手批：mcpserver.rs SKIPPED 与 agent.rs CURRENT 两颗 .lock().unwrap() 违「锁中毒＝沿毒锁取值」纪律（毒锁即 panic）。"
+      "owner": "结案＝W3 修刀（commit 4712b25）：M3 rewind_fail 补偿账行（agent_oc_rewind 九处失败支全接——cp 缺席/sha 缺席/shadow_commit/append_checkpoint/user_ordinal==0/会话不匹配/capture_tree/write_running/restore_from_tree）＋L5 claim_pending_restore 单槽原子认领压在人答窗之前（旧形查置分离九分钟窗内第二枪覆盖挂账树；主体闭包单一出口——认领在握而 Err 必回收）＋L4 facts.files 折叠帽（前 50 颗＋省略行；fileCount 恒全量真数）＋L3 两毒锁（mcpserver.rs SKIPPED・agent.rs CURRENT 两处 .lock().unwrap() → unwrap_or_else(|p| p.into_inner())）。尺四颗先红后绿＋两刀变异自证。"
     },
     {
       "id": "#221",
-      "state": "open",
+      "state": "closed",
+      "closedIn": "R452",
       "title": "UI 一致性批：沙盒树删除无确认（vs IDE 有）＋标题栏宣称 Alt 访问键无接线＋编译源码节新建默认 .txt 被节过滤器滤走＋连线网络名提交失败静默吞＋省略号口径/死分支/文档节缺新建入口",
-      "owner": "出处：R451 审查批 UI 深扫（账本卷九十六）。中危三颗：沙盒文件树删除直接执行无确认框（SandboxCanvas 文件删除臂）而 IDE 侧 ExplorerOps 删除走确认＋沙盒文件夹删除有确认＝跨面口径不一；标题栏菜单「文件(F)/查看(V)」宣称访问键但全 src 无 Alt+字母开菜单处理；「编译源码」节 openNamePrompt 预填 new_file.txt 会被只列 Verilog 的节过滤器滤走＝建完立即不可见。低危四颗：菜单省略号口径不一；连线网络名提交失败 catch 后照常 commit 无提示（同场合别处必 showToast）；ExplorerOps kind 三值死分支（三节全实例化 UnifiedTree）；沙盒文档节缺「新建文档」入口。"
+      "owner": "结案＝W4 修刀（commit ae06a82）：中① 沙盒删除 askFsConfirm 一道闸（handleDeleteFiles 三颗调用点共用——标题/正文键位与 ExplorerOps 删除确认同套，取消即返）＋中② TitleBar menuAccessKey 纯函数导出＋window keydown 接线（Alt+F／Alt+V 开「文件/查看」——标题钮 (F)/(V) 括注兑现）＋中③ newFileDefaultName(section) 导出（src 节 new_file.v 过 isVerilogPath——旧缺省 .txt 会被节过滤器滤走＝建完看不见；资源管理器节照旧）＋低① 省略号摘除（编译模式口径）＋低② openLinkMenu 网络名 catch toast（⛔ 静默吞）＋低③ ExplorerOps 死分支整删（menuItems/countUnder/kind==='u' 死路/rels・truncated props——kind prop 本体停读，挂载面字面与信封各自携带）＋低④ doc 节「新建文档」分流（unifiedMenuItems newFileItem(dir) helper——bridgeNewDoc，createFile ⛔ .djs 的 R369 分工照旧）。en.ts 三增四删。尺＝tests/unit/uiConsistency.test.ts 20 it 先红 19/20 后绿 20/20＋两刀变异自证；vitest 全量 2522 全绿＋pnpm build 绿。"
     }
   ]
 }
