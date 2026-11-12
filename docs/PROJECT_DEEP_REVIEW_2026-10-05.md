@@ -2758,3 +2758,20 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀：**#203（波次账随销）**——W1（Palette 全局编译入口——经统一总线派给活动画布格；无画布时置灰说真话）→W2（树操作补齐＋顺带验 5/6/18 三项成色），正本＝docs/TAURI_PARITY_MAP.md「波次」节＋L52 重读口径（判据＝grep 现读，⛔ 抄表结论当现状）；其后 #161→#181。
 
 *取证口径：本卷零码批无新跑批——收口判据＝进场侦察（三期流水逐刀对读＋grep fileService 零命中＋MAP W1/W2 未销行现读）；上一棵树（R445）亲跑读数在卷九十。*
+
+## 卷九十二（R447 收口批・#203 波次账随销结案・2026-11-12）
+- **刀**：#203 两波随销——W1（Palette 全局编译入口）/W2（树操作补齐＋验 5/6/18 成色），正本＝MAP「波次」节；L52 重读口径兑现：进场即证 W1 行过期（R401 已落码、草案没跟上）——「判据＝grep 现读，⛔ 抄表结论」再立一功。
+- **W1 销**：canvas.compile「编译并展示」Mod+F5 全局颗现读在码（definitions L249→IdeShell ctx.canvasCmd→ideBus R401 缝＋R422 ack→CanvasApp L264-279 接收臂：compile＝无编译输入诚实拒单／有则重放 lastJob；无画布格＝warn「当前没有打开的画布格——命令没人接。」）。草案「无画布时置灰」改口＝R422 warn 裁决（⛔ 无声・⛔ 自动开画布）。补尺＝commandRegistry.test.ts g 节两颗（canvas.compile：全局键／palette 可达／run 走广播缝／toPaletteItems 投影真出「编译并展示」＋Ctrl+F5；simStep F7＋simToggle 无默认键）——变异自证：摘定义→红→还原绿（33/33）。
+- **W2 销（三验全过・形差照录）**：新建文件夹节头钮在码（UnifiedTree L503）；#5 newVerilogFile 验毕（节头钮／右键→QuickInput→bridgeCreateFile〔protocol.rs create_file_at〕任意名可建含 .v；预填形差照录：源码节 new_file.v・统一树 new_file.txt；桌面臂已存在拒／空正文 vs 扩展壳 mcp fs.createFile 自动补后缀＋模板＋(n) 去重＝两壳两产品各读各）；#6 验毕（桌面脸＝「新建文档」bridgeNewDoc 预填 circuit；.djs 域保护在 createFile 拒；已知局限＝newDoc 恒落工程根，R369 注）；#18 验毕（桌面两路＝gotoSymbolInWorkspace B25 Ctrl+T＋#17 跳源码行；无独立 modules 树＝入口不同形）；视图 6 颗尾巴（「模块视图」W2 核）同判销。
+- **#25 现读钉真缺口（本批只记账⛔ 扩刀）**：拖 .djs 落树被 createFile 域保护拒（protocol.rs L6660「建画布走 newDoc」）——桌面无任何外部 .djs 进口（扩展壳＝系统框选经 fs.import）。修路在案：writeTextFile 写面白名单已撤 R386⇒拖拽臂按后缀分流 .djs→writeTextFile 即通。MAP 行记「立刀候选（用户裁决）」——呈报后由用户定（立刀／归账／新票）。
+- **全表重读对账（31 颗）**：#23/#24 ✅B 拖拽即正解（B72 两区）；#29 ✅A 核销（palette 即入口）；余照 MAP R447 行现读。
+- **测试帽自纠（照录）**：extensionHost「parseFile 帽 256KB」临界测试显式放宽 20000ms（12000 模块环单跑 ~3.4s 撞默认 5000ms 帽；differentialRig 20000/30000 先例；断言的是截断语义⛔ 墙钟）。⚠ 那笔 edit 吞了 seed 对象闭括号一轮（单档复验「no tests」即抓），当场补回。
+- **判卷读数（空载终判・串行）**：vitest 全量五跑——满载期（ffmpeg／NahimicSvc 占核 48-50%）轮换超时红 9→9→4→1→0（受影响档逐档／小批复验全绿＝纯争核，R444 同病）；负载落后终跑 **209 档 2498/2498 全绿**（30.17s——2496＋新尺 2）・cargo **403/0/1**（`r441-cargo.bat` 垫传格名纪律照守）・`pnpm build` **rc0**・四把账本尺 **4 档 41 格全绿**（1.58s）。
+- 名册：_openItems #203 closed（closedIn R447）；PF 队列行同步（在册两颗：#161/#181）。零新活闸（GATES 94 不变）。
+
+## 余账（此刻实况）
+- open 欠项剩 2：#161 #181（#203 closed R447）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2；**新裁决呈报：#25 拖 .djs 真缺口（MAP 表内立刀候选）**——立刀／归账／新票由用户定。
+- 下一刀：**#161（正文真伪＝人工逐批口径——下一轮人工核射程从 R448 起批）→ #181（每会话手工核）**；若用户裁决 #25 立刀，则插队先行。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（空载终跑 vitest 209 档 2498・cargo 403/0/1・build rc0・账本尺 4 档 41 格）；变异自证红面＝definitions 摘 canvas.compile 后 g 节红的原文；满载轮换超时红五跑序列与逐档复验绿全录 Temp\deveco\r447-*。*

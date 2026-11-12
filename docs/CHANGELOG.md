@@ -40,6 +40,14 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R447（#203 结案）：波次账随销收官——W1 全局编译入口补尺（canvas.compile 族册格）・W2 树操作三验（5/6/18）＋全表重读对账（.djs 拖拽缺口现读钉档＝立刀候选）；队列变 #161→#181（2026-11-12）
+
+- **W1 销（R401 落码・本批补尺）**：MAP 判据纪律（L52：grep 现读）重读证 W1 行已过期——canvas.compile「编译并展示」Mod+F5 全局颗早在码（definitions L249 → ctx.canvasCmd → ideBus R401 广播缝＋R422 ack → CanvasApp L264 接收臂：无编译输入诚实拒单/有则重放最近一次真源推送；没画布格＝warn「当前没有打开的画布格——命令没人接。」）；波次草案「无画布时置灰」改口＝R422 warn 说真话裁决在案（⛔ 无声・⛔ 自动开画布黑魔法）。补尺＝commandRegistry.test.ts g 节两颗（canvas.compile：全局键/palette 可达/run 走广播缝/palette 投影真出这颗；simStep F7＋simToggle 顺带核）——变异自证：摘 canvas.compile 定义→新尺红→还原绿（commandRegistry 33/33）。#3 sim.stepOnce 同判销。
+- **W2 销（三验全过・形差照录⛔ 改齐）**：新建文件夹节头钮在码（UnifiedTree L503，R369/R387）；#5 newVerilogFile 验毕——节头钮/右键→QuickInput→bridgeCreateFile（protocol.rs create_file_at）任意名可建含 .v（源码节预填 new_file.v・统一树预填 new_file.txt＝预填形差在案；桌面臂已存在拒/空正文 vs 扩展壳 mcp fs.createFile 自动补后缀＋模板＋(n) 去重＝两壳两产品各读各的，#211 教义）；#6 newSandboxFile 验毕——桌面脸＝「新建文档」bridgeNewDoc（.djs 域保护在：createFile 拒 .djs，两颗主人分工）；已知局限照录＝newDoc 恒落工程根（R369 注：夹内建文档＝后续刀）；#18 openModuleItem 验毕——「点模块名开到源码」桌面两路＝gotoSymbolInWorkspace（B25 Ctrl+T，projectSymbols 索引 module 声明）＋#17 跳源码行；无独立 modules 树＝入口不同形非缺。视图 6 颗尾巴（「模块视图」W2 核）同判销。
+- **全表重读对账（L52 纪律射程＝31 颗全表，非只波次行）**：#23/#24 ✅B 拖拽即正解（B72 两区：树行落点＋编辑器区）；#29 ✅A 核销——「面板无入口」旧判过期（R401 起 palette 即入口，bindings.audit 尺在 commandRegistry L283）；**#25 现读钉真缺口**：拖 .djs 落树被 createFile 域保护拒（protocol.rs L6660「建画布走 newDoc」——诚实 failed 汇报⛔ 静默，但桌面无任何外部 .djs 进口；扩展壳＝系统框选 .djs 经 fs.import 落盘）⇒ MAP 行记「立刀候选（用户裁决）」，修路在案（writeTextFile 写面白名单已撤 R386＝拖拽臂按后缀分流 .djs→writeTextFile 即通）——本批只记账⛔ 扩刀。
+- **满载轮转超时红照录＋空载终判**：vitest 全量五跑——满载（ffmpeg/NahimicSvc 占核，负载 48-50%）9→9→4→1 颗轮换 ~5s 超时红（R444 同病：受影响档逐档/小批复验全绿＝纯争核非真红）；负载落后终跑 **2498/2498 全绿（30.17s——2496＋新尺 2）**；cargo **403/0/1**；build **rc0**。extensionHost「parseFile 帽 256KB」（12000 模块环，单跑 ~3.4s）满载撞默认 5s 帽＝临界漂移，显式放宽 20000ms（differentialRig 20000/30000 先例；该格断言的是截断语义⛔ 墙钟）——事故照录：放宽那笔 edit 吞了 seed 对象闭括号一轮（复验「no tests」即抓），当场补回。
+- 名册：_openItems #203 closed（closedIn R447）。队列下一刀 **#161**。
+
 ## [未发布 Unreleased] — R446（#202 收口・纯账面批）：主战役收官——三期功能面流水全在案，余项各归其账（用户裁决「收口 #202」）；队列变 #203→#161→#181（2026-11-12）
 
 - **收口裁决（用户 2026-11-12）**：#202 主战役收口标准呈四案（收口／先销 W1W2／先落 fileService 抽象层／真机点验批），用户取「收口 #202（推荐）」。

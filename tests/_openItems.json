@@ -313,9 +313,11 @@
   },
   {
    "id": "#203",
-   "state": "open",
+   "state": "closed",
+   "closedIn": "R447（卷九十二收口批）（2026-11-12）",
    "title": "按复刻对照表查漏补齐（#202 的横切面账）：W1 全局编译入口／W2 树操作补齐（新建夹/复制夹/四验）／W3 三张缺脸（materialize/initProject/示例画廊）＋revealInOS 待契约议／W4 jsonValidation 轻量档——正本＝docs/TAURI_PARITY_MAP.md，逐波销行",
-   "owner": "docs/TAURI_PARITY_MAP.md（2026-10-31 现读底图）"
+   "owner": "docs/TAURI_PARITY_MAP.md（31 颗全表＋波次节——W1/W2 R447 销行后波次零欠账；表内余一颗 🟡＝#25 拖 .djs 缺口立刀候选行，归用户裁决）",
+   "note": "【R447】W1 销（R401 落码・本批补尺）：canvas.compile「编译并展示」Mod+F5 全局颗早在码（definitions L249→ctx.canvasCmd→ideBus R401 缝＋R422 ack→CanvasApp L264 接收臂：无编译输入诚实拒单/有则重放最近一次真源推送；没画布格＝warn「当前没有打开的画布格——命令没人接。」说真话——波次草案「无画布时置灰」改口＝R422 裁决在案）；补尺＝commandRegistry.test.ts g 节两颗（全局键/palette 可达/run 走广播缝/palette 投影真出；simStep F7＋simToggle 顺带核）——变异自证：摘定义→红→还原绿（33/33）；#3 sim.stepOnce 同判销。W2 销（三验全过・形差照录⛔ 改齐）：新建文件夹节头钮在码（UnifiedTree L503，R369/R387）；#5 验毕——bridgeCreateFile（protocol.rs create_file_at）任意名可建含 .v（源码节预填 new_file.v・统一树预填 new_file.txt＝预填形差在案；桌面臂已存在拒/空正文 vs 扩展壳 mcp fs.createFile 自动补后缀＋模板＋(n) 去重＝两壳两产品各读各的，#211 教义）；#6 验毕——桌面脸＝「新建文档」bridgeNewDoc（.djs 域保护在：createFile 拒 .djs 两颗主人分工）；已知局限照录＝newDoc 恒落工程根（R369 注：夹内建文档＝后续刀）；#18 验毕——「点模块名开到源码」桌面两路＝gotoSymbolInWorkspace（B25 Ctrl+T，projectSymbols 索引 module 声明）＋#17 跳源码行；无独立 modules 树＝入口不同形非缺；视图 6 颗尾巴（「模块视图」W2 核）同判销。全表重读对账（L52 纪律射程＝31 颗全表非只波次行）：#23/#24 ✅B 拖拽即正解（B72 两区）；#29 ✅A 核销——「面板无入口」旧判过期（R447 现 palette 即入口，bindings.audit 尺在 commandRegistry）；#25 现读钉真缺口＝拖 .djs 落树被 createFile 域保护拒（protocol.rs L6660「建画布走 newDoc」——诚实 failed 汇报⛔ 静默，但桌面无任何外部 .djs 进口；扩展壳＝系统框选 .djs 经 fs.import 落盘）——MAP 行记「立刀候选（用户裁决）」修路在案（writeTextFile 写面白名单已撤 R386＝拖拽臂按后缀分流 .djs→writeTextFile 即通），本批只记账⛔ 扩刀。满载轮转超时红照录：vitest 全量五跑 9→9→4→1 颗轮换 ~5s 超时红（ffmpeg/NahimicSvc 占核 48-50%＝R444 同病；受影响档逐档/小批复验全绿＝纯争核）＋extensionHost「parseFile 帽 256KB」临界测试（12000 模块环单跑 ~3.4s）显式放宽 20000ms（differentialRig 20000/30000 先例；断言的是截断语义⛔ 墙钟；事故照录：放宽那笔 edit 吞了 seed 闭括号一轮，复验「no tests」即抓当场补回）；负载落后终判空载：vitest **2498/2498 全绿（30.17s——2496＋新尺 2）**・cargo **403/0/1**・build **rc0**。"
   },
   {
    "id": "#204",
