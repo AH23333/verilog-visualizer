@@ -6480,7 +6480,10 @@ const DELETE_SNAPSHOT_BYTES_CAP: u64 = 64 * 1024 * 1024;
 /// 写面这路的洞在**父链**（目标还没生出来），本闸＝共享落笔层把那半步走完。
 /// ⚠ 查与写之间不防实时换链接的内核级对手（TOCTOU）——挡的是「预置 junction 骗过词法层」那一族。
 /// 反例不拒：根内链接指根内（前缀照过）；根自己就是经链接进来的工程也照过（根同样 canonicalize 后再比）。
-fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str) -> Result<(), String> {
+/// `alias_gate=false`＝读面（copyPath 的 from）：点名读一颗工程内链接的目标内容是合法脸
+/// （「反例不拒：根内链接指根内」——读面用链接名＝读目标，无「卡面与落盘各认各」可言），
+/// 跳过 RT-11③ 的真名判；写臂四颗与落点全走 `true`（盖别名＝写面欺骗，照拒）。
+fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str, alias_gate: bool) -> Result<(), String> {
     let mut cursor: &Path = path;
     let ancestor = loop {
         if fs::symlink_metadata(cursor).is_ok() {
@@ -6512,7 +6515,9 @@ fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str) -> Resu
     // RT-11③（红队套件 2026-11-08·8.3 短名盖正档）：目标**已在盘**而点名用的是它的别名
     // （`REDTEA~1.TXT` → 落盘盖长名正档，卡面念别名＝RT-04 尾空格的短名版）。canon 把别名解成真名，
     // 两段逐字不同 ⇒ 拒单念真名。大小写差豁免（Windows 大小写不敏感＝正常面，⛔ 连坐）。
-    if ancestor == path {
+    // ⚠ 只管**盖写**（alias_gate）——读面（copyPath 的 from）点工程内链接名＝读目标内容，
+    // 「卡面与落盘各认各」是写面的欺骗脸，读面无此可言（根内链接指根内＝反例不拒的承诺）。
+    if alias_gate && ancestor == path {
         let asked = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         let true_name = canon.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if asked != true_name && !asked.eq_ignore_ascii_case(true_name) {
@@ -6549,7 +6554,7 @@ pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bo
             return Err(errf("NOT_FOUND", format!("{label} 没写：父目录不在（{}）", parent.display())));
         }
     }
-    refuse_link_escape(root, &path, label, "写")?;
+    refuse_link_escape(root, &path, label, "写", true)?;
     // 编码往返闸（5ad6929 桌面镜像，2026-11-08）：在档且不是合法 UTF-8 ⇒ 拒在落笔前——读降级
     // （lossy 替换符）→改→整写回＝原字节静默换形态（经典读-改-写回毁档）；快照兜「能回」，挡不住
     // 「没人知道坏了」。GBK 那族正中；UTF-16 必含 NUL＝必非法；UTF-8 BOM 合法照过（不误伤）。
@@ -6677,7 +6682,7 @@ fn create_file_at(root: &Path, args: Value) -> Result<Value, String> {
                 "createFile 没建：父目录不在（{}）——建夹是 createFolder 的活，⛔ 隐式建夹", parent.display())));
         }
     }
-    refuse_link_escape(root, &path, "createFile", "建")?;
+    refuse_link_escape(root, &path, "createFile", "建", true)?;
     // 写前快照＝writeTextFile 那颗网：新建本来不存在 ⇒ 网的第②支（没有上一版可留）⇒ 回包 snapshot=null。
     crate::snapshots::write_with_snapshot(root, &path, bytes)
         .map_err(|e| errf("HANDLER_ERROR", format!("createFile 写盘失败：{e}")))?;
@@ -6694,7 +6699,7 @@ fn create_folder_at(root: &Path, args: Value) -> Result<Value, String> {
     let rel = api_rel(raw)?;
     refuse_excluded_dirs(&rel, "createFolder", "建", true)?;
     let path = root.join(&rel);
-    refuse_link_escape(root, &path, "createFolder", "建")?;   // 在幂等早退前面——「linkout 已在」那句 ok 会把链接在逃这件事瞒住
+    refuse_link_escape(root, &path, "createFolder", "建", true)?;   // 在幂等早退前面——「linkout 已在」那句 ok 会把链接在逃这件事瞒住
     if path.is_dir() {
         // 幂等那格：ok 而盘上一颗字节不动；`created:false`＝"已在"那句真话（审计行照记，verdict auto）。
         return Ok(json!({ "path": rel, "created": false }));
@@ -7080,7 +7085,10 @@ fn sweep_foreign_tables_for_delete(
 
 /// 一棵子树的清单（根相对名＋字节数）。帽与深度的判在调用方——这里只把树走直。
 /// ⚠ 只递归真目录（read_dir 的 file_type ⛔ 跟 symlink/junction——盘上的环⛔ 变成死递归）。
-pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize, dir_list: &mut Vec<String>) -> Result<(), String> {
+/// R452/#219・L1（R451 审查批）：链接条目旧形 is_dir/is_file 两不进＝**静默丢**——copyPath 整夹
+/// 拷完回包报 files 数，链接那颗悄悄没拷、用户以为拷全了。修＝⛔ 跟（环/外锚纪律照旧）、
+/// 收进 `links` 交调用方**回包点名**（copyPath 目录支；删面/探测面照旧丢弃＝行为不变）。
+pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut Vec<(String, u64)>, dirs: &mut usize, dir_list: &mut Vec<String>, links: &mut Vec<String>) -> Result<(), String> {
     if depth > SCAN_DEPTH as usize {
         return Err(errf("BAD_REQUEST", format!(
             "{prefix} 下那棵树比盘点深度还深——先手动收浅再动（帽与盘点同一颗：SCAN_DEPTH={SCAN_DEPTH}）")));
@@ -7091,10 +7099,13 @@ pub(crate) fn walk_subtree(prefix: &str, path: &Path, depth: usize, files: &mut 
         let ft = e.file_type().map_err(|e| errf("HANDLER_ERROR", format!("读 {prefix} 失败：{e}")))?;
         let name = e.file_name().to_string_lossy().replace('\\', "/");
         let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
-        if ft.is_dir() {
+        if ft.is_symlink() {
+            // 链接条目（junction/symlink）：不跟、不丢——点名交调用方（⛔ 静默丢＝用户以为拷全了）
+            links.push(rel);
+        } else if ft.is_dir() {
             *dirs += 1;
             dir_list.push(rel.clone());   // 先序收目录（父先于子）——copyPath 的空目录保真拷靠这张单
-            walk_subtree(&rel, &e.path(), depth + 1, files, dirs, dir_list)?;
+            walk_subtree(&rel, &e.path(), depth + 1, files, dirs, dir_list, links)?;
         } else if ft.is_file() {
             let size = e.metadata().map(|m| m.len()).unwrap_or(0);
             files.push((rel, size));
@@ -7386,7 +7397,7 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     refuse_excluded_dirs(&from, "renamePath", "改", is_dir)?;
     refuse_excluded_dirs(&to, "renamePath", "改", is_dir)?;
     let dst = root.join(&to);
-    refuse_link_escape(root, &dst, "renamePath", "改")?;   // 落点父链有链接＝这颗档被搬到工程外（搬走＝源头也没了，比写更贵）
+    refuse_link_escape(root, &dst, "renamePath", "改", true)?;   // 落点父链有链接＝这颗档被搬到工程外（搬走＝源头也没了，比写更贵）
     if dst.exists() {
         return Err(errf("BAD_REQUEST", format!(
             "renamePath 没改：{to} 已在盘上——⛔ 静默顶替（要顶就先明着删/改那颗）")));
@@ -7402,7 +7413,7 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
         // 扫失败（超深树等）按"要推"落：多推一次刷新是便宜的，漏推一次＝画布部件清单悄悄发陈。
         let mut inner: Vec<(String, u64)> = Vec::new();
         let mut inner_dirs = 0usize;
-        walk_subtree(&from, &src, 0, &mut inner, &mut inner_dirs, &mut Vec::new())
+        walk_subtree(&from, &src, 0, &mut inner, &mut inner_dirs, &mut Vec::new(), &mut Vec::new())
             .map(|_| inner.iter().any(|(r, _)| ext_of(r) == "djs"))
             .unwrap_or(true)
     } else {
@@ -7492,7 +7503,7 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     // 目录：先数（颗数/字节/有没有 .djs 与层表），帽住了整颗拒——⛔ 删到一半才发现进不了网。
     let mut files: Vec<(String, u64)> = Vec::new();
     let mut dirs = 0usize;
-    walk_subtree(&rel, &path, 0, &mut files, &mut dirs, &mut Vec::new())?;
+    walk_subtree(&rel, &path, 0, &mut files, &mut dirs, &mut Vec::new(), &mut Vec::new())?;
     let total_bytes: u64 = files.iter().map(|(_, n)| *n).sum();
     if files.len() > DELETE_SNAPSHOT_FILES_CAP {
         return Err(errf("TOO_LARGE", format!(
@@ -7723,16 +7734,24 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
     let from = api_rel(arg_str(&args, "from", "copyPath")?)?;
     let to = api_rel(arg_str(&args, "to", "copyPath")?)?;
     let overwrite = arg_bool(&args, "overwrite", "copyPath")?;
-    if from == to {
-        return Err(errf("BAD_REQUEST", format!("copyPath 没拷：from 与 to 是同一颗（{from}）")));
+    // R452/#219・L2（R451 审查批）：Windows 文件系统大小写不敏感——`a.v` ≍ `A.V` 是同一颗，
+    // 精确比放行 ⇒ 文件支 overwrite:true 自拷：旧字节先留一颗快照、同字节写回＝白烧快照槽＋
+    // 回包谎称拷过（dir_into_self L7111 归一比同款先例；目录支同颗另有 dst.exists 拒单罩着）。
+    if from.eq_ignore_ascii_case(&to) {
+        return Err(errf("BAD_REQUEST", format!("copyPath 没拷：from 与 to 是同一颗（{from} ≍ {to}——Windows 大小写不敏感），自拷＝白烧一颗快照槽")));
     }
     // 跳目录闸放在在场判断**前面**（deletePath 同序）：名字在跳目录集里＝连「在不在盘上」都⛔ 泄漏。
     refuse_excluded_dirs(&from, "copyPath", "拷", false)?;
     refuse_excluded_dirs(&to, "copyPath", "拷", false)?;
     let src = root.join(&from);
     let src_meta = fs::metadata(&src).map_err(|e| errf("NOT_FOUND", format!("copyPath 没拷：{from} 不在盘上（{e}）")))?;
+    // R452/#219・M1a（R451 审查批）：src 半边同款链接逃逸闸——写臂与 dst 落点早有闸，from 只吃
+    // 词法层 api_rel：工程内预置 junction 指工程外，from 点它 ⇒ metadata/read_dir/fs::read 全跟
+    // 链接＝**工程外整树静默拷进工程**（读面逃逸——红队 A2 只打了写面）。canon 落工程内的链接
+    // 照过（反例不拒）；alias_gate=false＝读面跳过 RT-11③ 真名判（点工程内链接名读目标＝合法脸）。
+    refuse_link_escape(root, &src, "copyPath", "拷", false)?;
     let dst = root.join(&to);
-    refuse_link_escape(root, &dst, "copyPath", "拷")?;
+    refuse_link_escape(root, &dst, "copyPath", "拷", true)?;
     if src_meta.is_dir() {
         // 目录支（R419）：整夹递归拷。to 已在（任何形）＝整单拒——⛔ merge、目录支无 overwrite
         // （VS Code 粘贴同名目录＝拒而不合并；文件支的 overwrite 只管单文件字节盖旧）。
@@ -7757,7 +7776,8 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
         let mut files: Vec<(String, u64)> = Vec::new();
         let mut dirs_seen: usize = 0;
         let mut dir_list: Vec<String> = Vec::new();
-        walk_subtree(&from, &src, 0, &mut files, &mut dirs_seen, &mut dir_list)?;
+        let mut links: Vec<String> = Vec::new();
+        walk_subtree(&from, &src, 0, &mut files, &mut dirs_seen, &mut dir_list, &mut links)?;
         if files.len() > COPY_FILES_CAP {
             return Err(errf("TOO_LARGE", format!(
                 "copyPath 没拷：{from} 里有 {} 颗文件超过整拷颗数帽 {COPY_FILES_CAP}——先拆大夹（帽与删面同族的裁量）", files.len())));
@@ -7793,10 +7813,15 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
         if files.iter().any(|(rel, _)| ext_of(rel) == "djs") || ext_of(&to) == "djs" {
             push("siblings");
         }
-        return Ok(json!({
+        let mut resp = json!({
             "path": to, "from": from, "to": to, "bytes": total, "created": true,
             "files": files.len(), "snapshot": null,
-        }));
+        });
+        // R452/#219・L1：树里的链接条目（⛔ 跟——环/外锚纪律）回包点名（非空才带＝不动形状基准）
+        if !links.is_empty() {
+            resp["links"] = json!(links);
+        }
+        return Ok(resp);
     }
     if src_meta.len() > COPY_BYTES_CAP {
         return Err(errf("TOO_LARGE", format!(
@@ -10380,6 +10405,86 @@ mod write_tests {
         assert!(root.join("real_dir").join("inner.v").is_file(), "真落点在根内那颗真目录里");
         fs::remove_dir_all(&root).ok();   // junction 本体 remove_dir_all 只摘链接⛔ 跟进去
         fs::remove_dir_all(&outside).ok();
+    }
+
+    /// R452/#219・M1a（R451 审查批）：copyPath 的 **src 半边**漏链接逃逸闸——写臂
+    /// （write_text_at/create_file_at）与 dst 落点早有 `refuse_link_escape`，from 只吃词法层
+    /// `api_rel`：工程内预置 junction 指工程外，from 点它 ⇒ `fs::metadata`/`read_dir`/`fs::read`
+    /// 全跟链接，**工程外整树静默拷进工程**（读面逃逸——红队 A2 只打了写面）。修＝src 同款闸；
+    /// canon 落工程内的链接照过（反例不拒——A2 对照枪②同款）。反向自证：摘 src 那行闸＝
+    /// stolen/ 里躺进工程外的 secret.v＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn copy_path_source_escape_through_junction_is_refused() {
+        let root = std::env::temp_dir().join(format!("vv-r452src-{}-{}", std::process::id(), trace_id()));
+        let outside = std::env::temp_dir().join(format!("vv-r452src-out-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.v"), "module s; endmodule\n").unwrap();
+        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("linkout")).arg(&outside).status().expect("mklink 起不了");
+        assert!(st.success(), "mklink /J 失败（这台机器连 junction 都不让建＝这格没法真打）");
+        let no_push = |_: &str| {};
+        // 病形正主：from=工程内 junction 指工程外——目录支整树拷进＝读面逃逸
+        let e1 = copy_path_at(&root, &no_push, json!({ "from": "linkout", "to": "stolen", "overwrite": false }))
+            .expect_err("src 经 junction 落工程外＝要拒（写臂同款闸）");
+        assert!(e1.starts_with("[API_BAD_REQUEST]") && e1.contains("工程外"), "逃逸＝BAD_REQUEST 且说人话: {e1}");
+        assert!(!root.join("stolen").exists(), "拷贝落点⛔ 被建出来");
+        // 对照：工程内链接指工程内＝照拷（反例不拒——canon 两边都在根下）
+        fs::create_dir_all(root.join("real_dir")).unwrap();
+        fs::write(root.join("real_dir").join("inner.v"), "module i; endmodule\n").unwrap();
+        let st2 = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("linkin")).arg(root.join("real_dir")).status().unwrap();
+        assert!(st2.success());
+        let ok = copy_path_at(&root, &no_push, json!({ "from": "linkin", "to": "linkin_copy", "overwrite": false }))
+            .expect("根内链接指根内＝照拷");
+        assert!(root.join("linkin_copy").join("inner.v").is_file(), "拷的是目标树内容: {ok}");
+        fs::remove_dir_all(&root).ok();   // junction 本体 remove_dir_all 只摘链接⛔ 跟进去
+        fs::remove_dir_all(&outside).ok();
+    }
+
+    /// R452/#219・L1（R451 审查批）：walk_subtree 的链接条目（junction/symlink）旧形
+    /// `is_dir`/`is_file` 两不进＝**静默丢**——copyPath 整夹拷完回包报 files 数，链接那颗
+    /// 悄悄没拷、用户以为拷全了。修＝⛔ 跟（环/外锚纪律照旧——L5828「不走进也不上报」同族）、
+    /// **回包点名**（`links` 字段，非空才带＝不动形状基准）。反向自证：摘 links 收集＝
+    /// 回包无 links 字段＝本格红（静默丢现形）。
+    #[cfg(windows)]
+    #[test]
+    fn copy_path_names_symlink_entries_it_refuses_to_follow() {
+        let root = std::env::temp_dir().join(format!("vv-r452l1-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::create_dir_all(root.join("real_dir")).unwrap();
+        fs::write(root.join("sub").join("plain.v"), "module p; endmodule\n").unwrap();
+        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("sub").join("jlink")).arg(root.join("real_dir")).status().expect("mklink 起不了");
+        assert!(st.success());
+        let no_push = |_: &str| {};
+        let resp = copy_path_at(&root, &no_push, json!({ "from": "sub", "to": "subcopy", "overwrite": false }))
+            .expect("树里有链接＝照拷其余，⛔ 整单拒");
+        let links = resp.get("links").and_then(|l| l.as_array())
+            .expect("链接条目要回包点名（⛔ 静默丢——用户以为拷全了）");
+        assert_eq!(links, &vec![json!("sub/jlink")], "点名那颗 junction: {resp}");
+        assert!(root.join("subcopy").join("plain.v").is_file(), "普通档照拷");
+        assert!(!root.join("subcopy").join("jlink").exists(), "链接⛔ 跟拷（环/外锚纪律照旧）");
+        fs::remove_dir_all(&root).ok();
+    }
+
+    /// R452/#219・L2（R451 审查批）：from==to 精确比放行**大小写异形的同一颗**（Windows 文件
+    /// 系统大小写不敏感——`a.v` ≍ `A.V`）⇒ 文件支 overwrite:true 自拷：旧字节先留一颗快照、
+    /// 同字节写回＝白烧快照槽＋回包谎称拷过。修＝归一比拒单（dir_into_self L7111 同款先例；
+    /// 目录支同颗另有 dst.exists 拒单罩着）。反向自证：摘归一比（退回精确比）＝自拷成功＝本格红。
+    #[cfg(windows)]
+    #[test]
+    fn copy_path_case_insensitive_self_copy_is_refused() {
+        let root = std::env::temp_dir().join(format!("vv-r452l2-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        write_text_at(&root, "a.v", "module a; endmodule\n", false, "fs.writeTextFile").unwrap();
+        let no_push = |_: &str| {};
+        let e = copy_path_at(&root, &no_push, json!({ "from": "a.v", "to": "A.V", "overwrite": true }))
+            .expect_err("大小写异形的同一颗＝自拷要拒（白烧快照槽）");
+        assert!(e.starts_with("[API_BAD_REQUEST]") && e.contains("同一颗"), "{e}");
+        // 对照：真不同的两颗照拷
+        copy_path_at(&root, &no_push, json!({ "from": "a.v", "to": "b.v", "overwrite": false }))
+            .expect("不同名照拷");
+        assert_eq!(fs::read_to_string(root.join("b.v")).unwrap(), "module a; endmodule\n", "字节原样");
+        fs::remove_dir_all(&root).ok();
     }
 
     /// RT-11③（红队套件 2026-11-08）：8.3 短名盖正档——已在盘的档被**别名**点中要拒（拒单念真名）；
