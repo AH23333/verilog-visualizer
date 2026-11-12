@@ -9427,6 +9427,20 @@ mod write_tests {
     }
 
     #[test]
+    fn delete_plain_v_same_layer_table_value_also_killed() {
+        // #208 自检批补格（R440 声称"两腿都漏顺带补全"的**同层 .v** 场景——原四格只测了跨层，
+        // 声称覆盖面比证据多一块；本格对齐证据。⚠ 补测非尺先行：实现已在、首跑即绿的性质同 R440 照录。
+        let root = std::env::temp_dir().join(format!("vv-fgs-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("sub/model.v"), "module m; endmodule").unwrap();
+        std::fs::write(root.join("sub/.verilogviz.json"), r#"{"bindings":{"m":"model.v"}}"#).unwrap();
+        let push = |_op: &str| {};
+        let out = delete_path_at(&root, &push, json!({ "path": "sub/model.v" })).unwrap();
+        assert_eq!(out["relinked"], json!(1), "同层 .v 值引用也得清（反扫含 0 层，seen 跳空表）：{out}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn delete_file_kills_foreign_host_key_reference_to_it() {
         // #208 宿主面：flow/ 层表前缀键 `../parts/a.djs::u1`（宿主指被删档）——同颗写空。
         let root = std::env::temp_dir().join(format!("vv-fgh-{}-{}", std::process::id(), crate::audit::trace_id()));

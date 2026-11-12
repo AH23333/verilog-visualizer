@@ -105,7 +105,7 @@ describe('i18n 内核：locale 归一（I18N_DESIGN §一）', () => {
       expect(t, `${p} 没挂语言进路（initLocale／bootLocale 两颗都⛔）`).toMatch(/(initLocale|bootLocale)\(\)/);
       // R245／#172：画上去之后也要会翻——入口根必须挂 LocaleLive（换档广播 ⇒ 整树重渲染）。
       expect(t, `${p} 没挂 LocaleLive（应用内即时换语言的那颗桥）`).toContain('LocaleLive');
-      expect(readFileSync('src/lib/host/locale.ts', 'utf8'), 'bootLocale 收尾⛔ 调 initLocale＝那颗进路是空壳')
+      expect(readFileSync(join(REPO, 'src/lib/host/locale.ts'), 'utf8'), 'bootLocale 收尾⛔ 调 initLocale＝那颗进路是空壳（⚠ 自检批修：旧形吃相对路径，vitest 在子目录起＝尺瞎——#210 同族现行，钉 REPO 与同格他行对齐）')
         .toContain('initLocale();');
     }
   });
