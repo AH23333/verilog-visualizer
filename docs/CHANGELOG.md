@@ -40,6 +40,15 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R448（#25 立刀・MAP 行）：拖 `.djs` 进口补齐——makeDropWriter 分流落笔（非 .djs→createFile・.djs→writeTextFile）＋同名当面拒（2026-11-12）
+
+- **缺口（R447 现读钉档・用户裁决 2026-11-12「立刀」插队）**：拖 .djs 落树/落编辑器区被 createFile 域保护拒（protocol.rs「建画布走 newDoc」——两颗主人分工）⇒ 桌面无任何外部 .djs 进口（扩展壳＝系统框选经 fs.import）。
+- **修面（纯前端刀・Rust 不动）**：`src/app/externalDrop.ts` 新增 `makeDropWriter` 工厂——非 .djs→createFile（旧路不变）；.djs→writeTextFile（写面白名单 R386 已撤＝画布文档域进得来；createFile 的域拒照旧钉着＝「建空画布」主人不被顶）。**同名当面拒（⛔ 静默顶掉）**：writeTextFile 写面是 create-or-overwrite（2026-11-05 方向 A，快照网兜回退），而拖入的用户语义是「拷进来」⛔「盖掉」——.djs 落笔前 childrenOf 探同名（文件/目录都算・Windows 大小写不敏感同判；truncated＝探测面不全照拒）；拒单进 failed 汇报当面说＝与桌面非 .djs 冲突=failed 的现行口径一致。两区（UnifiedTree 树行／IdeShell 编辑器区）共用工厂，⛔ 各抄一份。
+- **形差照录**：扩展壳 fs.import＝系统框选＋uniqueName (n) 去重（永不撞名）；桌面拖入＝同名当面拒进 failed——两壳两产品各读各（#211 教义）。
+- **顺手修正（照录）**：externalDrop 档头两行过时注——「createFile 拷入」改分流口径；「重名让位由宿主 unique_name 回包说」系过时（createFile 同名＝拒，无 unique_name 回包）。
+- **尺（先红后绿・openDrop.test.ts 15/15）**：R448 节 4 尺＝3 纯逻辑（分流各走各臂・大小写同名当面拒两臂零动作・目录条目/truncated 照拒）＋1 接线钉（两区共用 makeDropWriter 三臂）；尺自纠一行照录（逗号算符吞 await 的括号病，断言 undefined 即抓当场改）。变异自证：摘 .djs 分流臂（恒 createFile）→R448 三尺红→还原绿。
+- 判卷读数（空载・串行）：vitest **209 档 2502/2502 全绿（21.79s）**・cargo **403/0/1（61.82s，Rust 未动照跑）**・`pnpm build` **rc0（✓ 22.72s）**。名册不动（#25 是 MAP 行非名册票；队列照 #161→#181）。
+
 ## [未发布 Unreleased] — R447（#203 结案）：波次账随销收官——W1 全局编译入口补尺（canvas.compile 族册格）・W2 树操作三验（5/6/18）＋全表重读对账（.djs 拖拽缺口现读钉档＝立刀候选）；队列变 #161→#181（2026-11-12）
 
 - **W1 销（R401 落码・本批补尺）**：MAP 判据纪律（L52：grep 现读）重读证 W1 行已过期——canvas.compile「编译并展示」Mod+F5 全局颗早在码（definitions L249 → ctx.canvasCmd → ideBus R401 广播缝＋R422 ack → CanvasApp L264 接收臂：无编译输入诚实拒单/有则重放最近一次真源推送；没画布格＝warn「当前没有打开的画布格——命令没人接。」）；波次草案「无画布时置灰」改口＝R422 warn 说真话裁决在案（⛔ 无声・⛔ 自动开画布黑魔法）。补尺＝commandRegistry.test.ts g 节两颗（canvas.compile：全局键/palette 可达/run 走广播缝/palette 投影真出这颗；simStep F7＋simToggle 顺带核）——变异自证：摘 canvas.compile 定义→新尺红→还原绿（commandRegistry 33/33）。#3 sim.stepOnce 同判销。

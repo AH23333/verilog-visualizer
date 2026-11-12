@@ -28,7 +28,7 @@
 | 22 | duplicateFolder | ✅A（R419 销，§8IV）：旧判「❌ 查无」系过时 grep——扩展壳 duplicateFolder 一直在（extension.ts:328 命令→sandboxFiles.ts:393：`x`→`x 副本 (n)` 让名・fs.copy 递归・副本含 .djs 才 ensureDirMeta）；真缺口在宿主侧＝copy_path_at 长目录递归支（R419：to 已在整单拒 ⛔ merge・两段式验帽〔COPY_FILES_CAP/COPY_BYTES_CAP〕后落盘・逐颗 write_with_snapshot・夹内 .djs 推 siblings）；等价判据＝扩展壳命令脸「复制文件夹」⇔ 桌面 copy→paste（VS Code 形，conflictFreeCopyName 让位「x 副本」同效）；已知形差在案（扩展壳 ensureDirMeta 预铺空表 vs 桌面不预铺——X19 精神一致）；证据＝cargo 两案（旧案目录臂翻面＋`copy_path_duplicates_a_folder_…` 递归真值）＋写点名册 #14/#15（writeSites 随迁）＋活证 r402 [15]（复制粘贴整链到宿主边界＋副本夹行现形）| — |
 | 23 | importFiles | ✅B 拖拽即正解（B72 两区：树行落点＋编辑器区）：OS 拖落 → copyOsFilesIntoProject（externalDrop.ts——文本域全收；系统文件框路＝有意不建，裁决在案）| — |
 | 24 | importVerilogFiles | ✅B 同 23（.v/.sv/.vh 文本域拖拽同链）| — |
-| 25 | importSandboxFiles | 🟡（R447 现读钉缺口）：拖 `.djs` 落树被 createFile 域保护拒（protocol.rs L6660「建画布走 newDoc」——诚实 failed 汇报⛔ 静默，但能力缺：桌面无任何外部 .djs 进口；扩展壳＝系统框选 .djs 经 fs.import 落盘）。修路在案：writeTextFile 写面白名单已撤（R386，api_rel 域界＋字节帽＋冲突当面拒同链）＝拖拽臂按后缀分流 .djs→writeTextFile 即通 | 立刀候选（用户裁决）|
+| 25 | importSandboxFiles | ✅B（R448 立刀销，用户裁决 2026-11-12「立刀」插队）：拖 `.djs` 落树/落编辑器区现读通——externalDrop `makeDropWriter` 分流落笔（非 .djs→createFile 旧路不变；.djs→writeTextFile〔写面白名单 R386 已撤＝画布域进得来；createFile 域拒照旧钉着＝「建空画布」主人不被顶〕）；**同名当面拒**（childrenOf 探测・文件/目录都算・大小写不敏感・truncated 照拒）⛔ 静默顶掉——与桌面非 .djs 冲突=failed 口径一致；形差照录（扩展壳 fs.import＝系统框选＋uniqueName (n) 去重永不撞名 vs 桌面拖入＋同名当面拒——两壳两产品各读各，#211 教义）；证据＝openDrop R448 节 4 尺（3 纯逻辑＋1 接线钉）＋变异自证（摘分流臂→3 红→还原绿 15/15） | — |
 | 26 | moveTo | ✅B cut-paste＋拖拽（R387）| — |
 | 27 | copyPath | ✅B R381 宿主 FS 批（字节复制）| — |
 | 28 | revealInOS | ✅A（R412 桌面门落，§8IO：deskLocal 接现成 explorer 腿，⛔ 动契约・⛔ 引插件——旧句"这条路要动契约"⛔ 当事实念；⑧-4 回刷：本行曾滞后于 :49 波次账挂 ❌） | —（尾巴＝真机点验，候 r420 在途档） |

@@ -2775,3 +2775,19 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀：**#161（正文真伪＝人工逐批口径——下一轮人工核射程从 R448 起批）→ #181（每会话手工核）**；若用户裁决 #25 立刀，则插队先行。
 
 *取证口径：本卷读数 2026-11-12 亲手跑批（空载终跑 vitest 209 档 2498・cargo 403/0/1・build rc0・账本尺 4 档 41 格）；变异自证红面＝definitions 摘 canvas.compile 后 g 节红的原文；满载轮换超时红五跑序列与逐档复验绿全录 Temp\deveco\r447-*。*
+
+## 卷九十三（R448 立刀批・MAP 表内拖 .djs 进口补齐・2026-11-12）
+- **刀**：卷九十二呈报的那颗真缺口，用户裁决 2026-11-12「立刀」插队先行——拖 .djs 落树/落编辑器区此前被 createFile 域保护拒（「建画布走 newDoc」两颗主人分工）＝桌面无任何外部 .djs 进口（扩展壳＝系统框选经 fs.import）。
+- **修面（纯前端刀・Rust 不动）**：`src/app/externalDrop.ts` 新增 `makeDropWriter` 共用工厂——非 .djs→createFile（旧路不变）；.djs→writeTextFile（写面白名单 R386 已撤＝画布文档域进得来；createFile 的域拒照旧钉着＝「建空画布」主人不被顶）。**同名当面拒（⛔ 静默顶掉）**：writeTextFile 写面是 create-or-overwrite（2026-11-05 方向 A，快照网兜回退），拖入的用户语义是「拷进来」⛔「盖掉」⇒ .djs 落笔前 childrenOf 探同名（文件/目录都算・Windows 大小写不敏感同判；truncated＝探测面不全照拒），拒单进 failed 汇报——与桌面非 .djs 冲突=failed 的现行口径一致。两区（UnifiedTree L408／IdeShell L2561）共用工厂⛔ 各抄一份。形差照录：扩展壳 fs.import＝框选＋uniqueName (n) 去重永不撞名 vs 桌面拖入＋同名当面拒——两壳两产品各读各（#211 教义）。
+- **尺（先红后绿）**：openDrop.test.ts R448 节 4 尺（先红面＝makeDropWriter 缺席 4 红〔3×is not a function＋1×接线钉〕）——3 纯逻辑（分流各走各臂・大小写同名当面拒两臂零动作・目录条目/truncated 照拒）＋1 接线钉（两区共用三臂）。尺自纠一行照录：`expect((await w(...), 'label').path)` 逗号算符吞 await（断言 undefined 即抓）当场改。变异自证：摘 .djs 分流臂（恒 createFile）→3 红→还原绿 15/15。
+- **顺手修正（照录）**：externalDrop 档头两行过时注——「createFile 拷入」改分流口径；「重名让位由宿主 unique_name 回包说」系过时（createFile 同名＝拒，无 unique_name 回包）。
+- **事故照录**：PF 队列行更新时错手把 R447 历史行顶掉一轮（应追加⛔ 顶替——历史行留档），当场复读取证还原，R447/R448 两行并存。
+- **判卷读数（空载・串行）**：vitest **209 档 2502/2502 全绿**（21.79s——2498＋新尺 4）・cargo **403/0/1**（61.82s，Rust 未动终判纪律照跑）・`pnpm build` **rc0**（✓ 22.72s）。
+- 名册不动（.djs 是 MAP 行非名册票）；MAP #25 行刷 ✅B；PF 队列行追加 R448 条（在册两颗不变：#161/#181）。零新活闸（GATES 94 不变）。
+
+## 余账（此刻实况）
+- open 欠项剩 2：#161 #181（名册口径不变）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2；MAP 表内立刀候选清零（#25 已销 R448）。
+- 下一刀：**#161（正文真伪＝人工逐批口径——下一轮人工核射程从 R449 起批）→ #181（每会话手工核）**。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（空载：vitest 209 档 2502・cargo 403/0/1・build rc0）；变异自证红面＝externalDrop 摘 .djs 分流臂后 openDrop R448 三尺红的原文；尺先红面＝makeDropWriter 缺席 4 红原文，全录 Temp\deveco\r448-*。*
