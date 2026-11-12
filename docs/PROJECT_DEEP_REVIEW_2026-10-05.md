@@ -2663,3 +2663,30 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀（无裁决依赖，按名册队列）：#207 searchInProject 验证腿（假宿主名册＋活闸——本批 _deskhost 应答臂的格子已搭好半边）。
 
 *取证口径：本卷读数 2026-11-12 亲手跑批（cargo 402・vitest 209 档 2491・build rc0）；变异自证红面＝cargo 断言差值原文。*
+
+# 卷八十七 · R442 施工账：#207 searchInProject 验证腿结案——「登记≠被跑过」那一族收口（2026-11-12）
+
+## 病与修
+- #207：searchInProject 在 dispatch 名册里躺了很久（批次 C1 落地），假宿主 DESK 名册⛔ 它＝活闸环境没人应答——这条线在浏览器里从没跑通过（80 颗活闸 0 命中、tests/unit 没钉回包形状）。R415 给 readAnyText 补腿时抓到同一族，这颗照旧漏网。
+- 修法＝照 readAnyText 那格：_deskhost.cjs 补应答臂＋DESK 名册登记。形状替身——真语义（走树＋降噪跳读＋四帽＋线性 regex＋glob）归 cargo search 十四案，⛔ mock 二写（#167e 族）；臂只对与 DH 共盘那张文件表交回包形状 ⇔ desktop.ts 的 SearchReceipt 五键。照真宿主三件：跳目录集＋点档⛔ 进回包；五帽同值（1000/200/32/400/512）；scanned 口径（进扫描名单的含二进制档先 +1 再跳读——[3] 的 scannedFiles=4 语义）。已知差照实注：fake 盘住 localStorage ⇒ scan/bytes 两档 reason 咬不到。
+- r442-search-desk-gate 活闸 10 格零 skip 臂：[1]面挂出聚焦 [2]真到宿主边界（args 键集恰六颗）[3]总读数配对＋scannedFiles [4]命中行精确锚 file:line:col [5]负普查（跳目录集/点目录/点档/二进制）[6]caseSensitive 重跑 5→4 [7]空查询⛔ 发枪 [8]坏正则拒单 BAD_REQUEST [9]命中帽 1001→1000＋reason='match' [X]卫生。run-all GATES 93→94（selfClaims L99＋README 门面同句同批——gateRosterGap ⑤ 三处门面）。
+
+## 证人（尺先行・先红后绿）
+- vitest：ideShell R442 两案先写先跑红——R442a（臂钉：应答臂＋deskHostRoster/deskRoster 按名问＋跳目录集那把尺在假宿主恰两副（计数钉）＋五帽字面＋'truncatedReason: reason'/'scannedFiles: scanned' 两键钉＋search.rs 正主钉）红于臂缺席；R442b（活闸腿在册：gate 文件含 searchInProject/deskReadout＋run-all 登记）绿。活闸红面＝[3] 起红而 [2] 绿——tapReq 先记账后查名册，「登记≠被应答」的活证本身。
+- 变异自证：摘 DESK 名册条目→ideShell R442a＋活闸双面红（6 格：[3][4][5][6][8][9]）→还原转绿（122/122＋10/10）。
+
+## 自纠两行（照录）
+- 臂首版非全局 RegExp 直接 exec 循环——恒回首匹配重复记到行帽（alpha 2 行×32＋beta 32＋readme 32＝128 处假命中，[3] 读数当场逮住）；改偏移扫描（exec(line.slice(from))＋from 前移，空匹配 from+1）。
+- 闸里 page.click 开关钮后 Enter 打在钮上（焦点在钮⛔ 输入框）＝误 toggle＋误重跑——[8] 被这一课顶红（regex 被误翻回 off＝字面搜 '(' 零命中⛔ 拒单脸）；每次 Enter 前先点输入框拉回焦点。
+
+## 判卷读数（终判亲手跑・串行）
+- cargo 全量：**402/402**。⚠ 首轮 1 红＝sys_get_status_carries_the_ten_keys（mcp 管道「双开让位」——上一轮残留管道服务占着 vv-mcp-…-p21744，进程已退、复跑全绿）——环境噪⮭断言红，照录不遮。
+- vitest 全量：**209 档 2493/2493**（+2＝ideShell R442 两案）；`pnpm build` rc0（tsc 0）；活闸 r442 **10/10**。
+- 名册：_deskhost.cjs DESK＋应答臂＋run-all GATES 94＋selfClaims/README 门面 94；主账本 #207 closed（closedIn R442）。
+
+## 余账（此刻实况）
+- open 欠项剩 7：#161 #181 #202 #203 #209 #210 #211（#207 closed R442）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀（无裁决依赖，按名册队列）：#209 stripComments 两种⛔ 认形状（字符串里的 //・注释与代码同行混排——修法归整档词法器）。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（cargo 402・vitest 209 档 2493・build rc0・r442 活闸 10/10）；变异自证红面＝名册摘条后 ideShell＋活闸双面原文。*
