@@ -379,6 +379,13 @@ fn seal_now(root: &Path, key: &[u8]) {
             let mut out = String::new();
             for l in raw.lines().filter(|l| !l.trim().is_empty()) {
                 let mut v = serde_json::from_str::<Value>(l).unwrap_or_else(|_| json!({ "raw": l }));
+                // R450（2026-11-12 用户报障）：「解析成功但非对象」的行（两进程同档交织的撕裂残骸——
+                // 半行尾巴被引号包住恰好是合法 JSON，实案 `"},:"`／`"verdict}"`）滑过上面的解析失败兜底，
+                // 落到下方 `v["mac"]=` 对 Value::String 写键＝serde_json 当场 panic（启动封档即炸）。
+                // 与解析失败行同待遇：包 raw 再补签（读侧 verify_day 不写键，本就无此病）。
+                if !v.is_object() {
+                    v = json!({ "raw": l });
+                }
                 // 滚动标记行（audit.roll）的两颗迁移特判（与读侧 verify_day 同尺，2026-11-08 移交④同批）：
                 // ① 滚动行本身按 prev='' 补签（链重起声明——按 running prev 签＝验签必炸）；
                 // ② 滚动行之后 prev＝chainFrom（被切段末行 mac）——照续 roll 自己的 mac＝
@@ -937,6 +944,42 @@ mod tests {
         assert_eq!(integ["verified"], json!(4), "三行＋seal 账行全真签: {integ}");
         assert_eq!(served.len(), 4);
         assert_eq!(served[3]["ref"], json!("audit.seal"), "尾行＝seal 账行（真迁过的证）");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R450（用户报障 2026-11-12）：seal_now 封档支遇「解析成功但裸字符串」行（两进程同档交织的
+    /// 撕裂残骸——半行尾巴被引号包住恰好是合法 JSON，实案 `"},:"`／`"verdict}"`）滑过 L381
+    /// 解析失败兜底 ⇒ 对 Value::String 写 `v["mac"]` ⇒ serde_json 当场 panic
+    /// （cannot access key "mac" in JSON string——`pnpm app` 启动即炸的实弹）。
+    /// 尺＝与解析失败行同待遇：包 `{"raw": l}` 再补签，封过不炸、读侧零冤判。
+    /// 反向自证：摘非对象兜底＝seal_now 在本夹具上当场 panic＝本尺红。
+    #[test]
+    fn seal_migration_wraps_parseable_non_object_lines_as_raw() {
+        let root = std::env::temp_dir().join(format!("vv-r450-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let Some(k) = mac_key() else {
+            eprintln!("vv-r450：钥匙缺席的机器跳过签名面");
+            return;
+        };
+        let mk = |tool: &str| json!({
+            "ts": "2026-11-12T01:02:03Z", "traceId": "r450001", "tool": tool, "ref": tool,
+            "subject": "agent", "channel": "mcp", "verdict": "auto", "ms": 0.1,
+            "argsDigest": "", "configHash": "0000000000000000", "note": ""
+        });
+        let mut l1 = mk("sys.ping");
+        let mac1 = sign_line(k, "", &l1);
+        l1["mac"] = json!(mac1);
+        let torn = "\"verdict}\"";   // 撕裂残骸：解析成功但裸字符串（实案 panic 触发行的形状）
+        let legacy = mk("sys.listTools");   // 无签正常对象行（对照组：照常补签）
+        let day = today();
+        let file = dir.join(format!("trace-{day}.jsonl"));
+        fs::write(&file, format!("{l1}\n{torn}\n{legacy}\n")).unwrap();
+        seal_now(&root, k);   // 病形在这当场 panic（用户报障的启动炸点）；修后须安全封过
+        let raw = fs::read_to_string(&file).unwrap();
+        assert!(raw.contains("\"raw\":\"\\\"verdict}\\\"\""), "裸字符串行须包 raw 保留: {raw}");
+        let (_served, integ) = verify_day(&root, &raw, &day);
+        assert_eq!(integ["bad"], json!(0), "封过后读侧零冤判（三行＋seal 账行全真签）: {integ}");
         let _ = fs::remove_dir_all(&root);
     }
 
