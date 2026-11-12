@@ -11,6 +11,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { VV_WRITEABLE } from '../../shared/hostConfig';
+import { readLf } from './_readLf';   // R443／#210：读时统一行尾——probeRollback 那格的 `;\n`／`\n}` 抽取只假设 LF
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -1218,8 +1219,8 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
   //   拿它当断言＝养一颗平时恒绿、偶尔把整档染红的尺（#160 那族的反版）⇒ 判据钉在"没有无主窗口"这件事本身，
   //   行为那一维的读数记在上面那句实况里（⛔ 假装我这把尺演到了那条事件）。
   it('sys.exec 回退点探针：两枪 git 的拒在创建那一拍就接住（⛔ 留"没人接"的窗口＝宿主里多一条假故障）', async () => {
-    const nfa = await import('fs'); const pth = await import('path');
-    const src = nfa.readFileSync(pth.join(ROOT, 'extension/src/toolsShell.ts'), 'utf8');
+    const pth = await import('path');
+    const src = readLf(pth.join(ROOT, 'extension/src/toolsShell.ts'));   // R443／#210：读时统一行尾（下方 `;\n`／`\n}` 抽取只假设 LF）
     const at = src.indexOf('export async function probeRollback');
     expect(at, '找不到 probeRollback＝本格的锚要跟着那颗主人改').toBeGreaterThan(-1);
     const body = src.slice(at, src.indexOf('\n}', at));

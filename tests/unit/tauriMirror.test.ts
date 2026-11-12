@@ -8,16 +8,17 @@
  * 文件缺失即红（Rust 半边被重构掉也要喊，而不是"扫不到就算绿"）。
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
 import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（R331 那颗剥法换成逐颗抹条目）
+import { readLf } from './_readLf';   // R443／#210：读时统一行尾——L719 那颗前瞻 `\n    DesktopTool {` 只假设 LF，行尾责任归这颗主人
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
   const f = join(REPO, p);
   expect(existsSync(f), `双壳镜像文件缺席：${p}（Rust 端/垫片被移走＝要么同步改本闸，要么恢复文件）`).toBe(true);
-  return readFileSync(f, 'utf8');
+  return readLf(f);
 };
 
 describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协议', () => {

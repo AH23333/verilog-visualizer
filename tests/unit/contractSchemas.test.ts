@@ -10,10 +10,12 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
+import { readLf, toLf } from './_readLf';   // R443／#210：读源档那颗共用读者（读时统一行尾）——正件钉它的 CRLF 归一
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const read = (p: string) => readLf(path.join(ROOT, p));   // R443／#210：读时统一行尾（CRLF 档也照抽；正则只假设 LF）
 const api = JSON.parse(read('extension/api/vv-api.defaults.json'));
 const defaultsSchema = JSON.parse(read('extension/schemas/vv-api.schema.json'));
 const overlaySchema = JSON.parse(read('extension/schemas/vv-api-overlay.schema.json'));
@@ -178,7 +180,7 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
   const doc = read('docs/CONFIG_PROTOCOL.md');
   const s91 = doc.indexOf('### 9.1');
   const region = s91 < 0 ? '' : doc.slice(s91, doc.indexOf('### 9.2'));
-  const code = [...region.matchAll(/```jsonc\r?\n([\s\S]*?)```/g)]
+  const code = [...region.matchAll(/```jsonc\n([\s\S]*?)```/g)]   // R443／#210：行尾责任移交 readLf，R434 那次撒的 `\r?\n` 临时宽容退役——正则回到只假设 LF 的诚实形状
     .map((m) => m[1])
     .join('\n')
     .replace(/\/\/[^\n]*/g, '');   // 抹行注释：那里面是人话⛔ 是会进档的键
@@ -194,6 +196,28 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
   it('§9.1 示例抽得出键（切片或正则坏了必须先红，⛔ 让"一颗没抽到"过关）', () => {
     expect(s91, '文档里找不到 `### 9.1` 那颗标题＝本节改了名，这把尺要跟着改').toBeGreaterThanOrEqual(0);
     expect(keys.length, `§9.1 的 jsonc 代码块只抽到 ${keys.length} 颗键＝尺聋（现读应为 20 上下）`).toBeGreaterThanOrEqual(15);
+  });
+  it('⑤ 的源档被写成 CRLF 也照抽（#210：行尾责任在 readLf，抽取正则只假设 LF）', () => {
+    // R434 那次事故的复盘：这颗档在盘上被写成 CRLF，`​```jsonc\n` 正则当场交回 0 颗键——
+    // 当时只在那一格里撒了 `\r?\n` 临时止血。#210 根治：⛔ 在每颗正则里各改各的 `\r?\n`，
+    // 行尾责任收进 readLf 一颗主人（读时统一 LF），下游正则只写 `\n`。这里把真档模拟成
+    // CRLF 落临时档，readLf 读回必须已归一，且**同一颗 `\n` 正则**照抽出同一批键。
+    const crlfDoc = toLf(doc).replace(/\n/g, '\r\n');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'r443-crlf-'));
+    fs.writeFileSync(path.join(dir, 'CONFIG_PROTOCOL.md'), crlfDoc, 'utf8');
+    try {
+      const lfDoc = readLf(path.join(dir, 'CONFIG_PROTOCOL.md'));
+      expect(lfDoc.includes('\r'), 'readLf 读回还带 \\r ⇒ #210 那颗主人没把 CRLF 归一成 LF').toBe(false);
+      const region2 = lfDoc.slice(lfDoc.indexOf('### 9.1'), lfDoc.indexOf('### 9.2'));
+      const code2 = [...region2.matchAll(/```jsonc\n([\s\S]*?)```/g)]
+        .map((m) => m[1])
+        .join('\n')
+        .replace(/\/\/[^\n]*/g, '');
+      const keys2 = [...new Set([...code2.matchAll(/"([A-Za-z][A-Za-z0-9]*)"\s*:/g)].map((m) => m[1]))].sort();
+      expect(keys2, 'CRLF 档经 readLf 读回后，同一颗 \\n 正则必须抽出同一批键').toEqual(keys);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
   it('示例里写出的每一颗字段名都在两份真账的词表里', () => {
     const ghost = keys.filter((k) => !vocab.has(k));
