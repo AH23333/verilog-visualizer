@@ -351,12 +351,13 @@
    "owner": "src-tauri/src/protocol.rs（cleanup_doc_table_for_delete 的射程）｜R440 落：sweep_foreign_tables_for_delete 全层 BFS 反扫（值+宿主段过 resolve_layer_value 主人）写空取消＋回滚链共用 originals＋非 doc 目标（.v 值引用）顺带补全＋4096 目录帽拒枪；新格×4（值跨层/宿主跨层/子树/非doc）+唯一主人尺随迁生产域。⚠ 本刀未行尺先行（首跑即绿），下刀恢复——已注 CHANGELOG R440。",
    "closedIn": "R440（#208 结案批）"
   },
-  {
-   "id": "#209",
-   "state": "open",
-   "title": "抹注释那颗谓词还剩两种形状⛔ 认：字符串字面量里的 `//`（会被当注释抹掉）与注释、代码同行混排——`writeSites`／`byteUnits` 那族的普查因此仍可能少看一颗或多看一颗。R434 只换正了顺序（先抹行注释再抹块注释，闭掉了「行注释里的 glob `/*` 吞掉下一颗真写盘」那一格），正件见 `writeSites.test.ts` ⑨。修法＝两侧共用一颗真词法器：Rust 侧的形状已有主人（`shared/rustProd.ts` 的注释／字符串跳块那一族），TS 侧还手搓正则。",
-   "owner": "tests/unit/writeSites.test.ts 的 `stripComments`・`shared/rustProd.ts`（Rust 侧已有的那一半）・名册 `shared/writeSites.json` 的 `_blindSpot` 那格"
-  },
+   {
+    "id": "#209",
+    "state": "closed",
+    "closedIn": "R443（#209 结案批）",
+    "title": "抹注释那颗谓词还剩两种形状⛔ 认：字符串字面量里的 `//`（会被当注释抹掉）与注释、代码同行混排——`writeSites`／`byteUnits` 那族的普查因此仍可能少看一颗或多看一颗。R434 只换正了顺序（先抹行注释再抹块注释，闭掉了「行注释里的 glob `/*` 吞掉下一颗真写盘」那一格），正件见 `writeSites.test.ts` ⑨。修法＝两侧共用一颗真词法器：Rust 侧的形状已有主人（`shared/rustProd.ts` 的注释／字符串跳块那一族），TS 侧还手搓正则。",
+    "owner": "落：shared/rustProd.ts 新增 stripCommentsTrue(src, lang) 整档词法器——TS 半上下文栈（code/模板/`${}` 子式）＋正则起手判（prevTok/关键字集/`</` 排除，误判由 LF bail 钉死一行）＋块注释⛔ 嵌套；Rust 半复用 skipNoise 族（块注释嵌套照旧）。writeSites＋byteUnits 两颗 stripComments 全调用点换吃主人（⑨ 落 'rust'，byteUnits 旧「先块后行」形同批退役）；⑩ 双语言病形正件两枚（字符串里的 `//` 被吞＝少看・注释闭口吃掉同行真写盘＝多看）。变异自证＝旧正则塞回只 ⑩ 红（真语料当前未咬病形，⑩ 是唯一哨）。顺修落地时挖出的真 bug：skipQuoted 只认双引号闭口⇒TS 单引号串吞到下一颗 `\"` 跨行。名册 writeSites.json `_blindSpot` 格 R443 闭案记档＋L547 atNote 收口。三套全绿：vitest 2494 档＋cargo 403 档（1 噪红「双开让位」单测复跑绿照录）＋build rc0。"
+   },
   {
    "id": "#210",
    "state": "open",

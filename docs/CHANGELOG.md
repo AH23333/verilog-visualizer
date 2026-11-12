@@ -40,6 +40,16 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R443（#209 结案）：抹注释词法器收口——stripCommentsTrue 两语言共用整档词法器・writeSites/byteUnits 整批换吃主人＋⑩ 双语言病形正件（2026-11-12）
+
+- **病**：`writeSites`／`byteUnits` 那族普查吃的手搓正则抹注释，对「字符串字面量里的 `//`」（被当注释抹掉⇒少看）与「注释、代码同行混排」（块注释吃掉闭口⇒多看）两种形状⛔ 认（#209）。R434 只换正了顺序，两病形仍在。
+- **修法＝两侧共用一颗真词法器**：`shared/rustProd.ts` 新增 `stripCommentsTrue(src, lang: 'rust'|'ts')`。**TS 半全新落地**：上下文栈三态（code／模板字面量／模板内 `${}` 子式，depth 从 `${` 起＝1）、四种引号串、正则字面量起手判（prevTok 单字符标点或关键字集合；`</`＝JSX 闭合⛔ 正则；误判损伤由 LF bail 钉死一行内）、块注释⛔ 嵌套（`indexOf('*/')`）；**行结构保真**（注释抹掉但换行照留⇒行号锚⛔ 漂）。**Rust 半复用既有 skipNoise 族**（块注释嵌套照旧走 skipBlockComment）。
+- **整批换吃主人**：`tests/unit/writeSites.test.ts` 与 `tests/unit/byteUnits.test.ts` 两颗 `stripComments(src, lang)` 包装全调用点改走 `stripCommentsTrue`（⑨ 两处落 `'rust'`；byteUnits 旧「先块后行」手形同批退役）；射程只含这两档——其余测试各自局部用的 stripComments（ideShell／a11y／diskDegrade 等）⛔ 在 #209 射程内，⛔ 顺手代改。
+- **⑩ 双语言病形正件（先写先跑红：11 过 1 红）**：TS 夹具＝字符串 `"a//b"` 吞同行真写盘（少看形状）＋块注释里的 `//` 吃掉闭口⇒同行混排（多看形状）；Rust 夹具＝raw 串里 `//`・`'\u{1F600}'`・尾注混排。**变异自证**：stripComments 暂回旧正则→**只 ⑩ 红**（其余 11 颗靠真语料仍绿＝两病形当前未咬真语料，⑩ 是唯一哨）→还原转绿。
+- **顺修落地时挖出的真 bug（照录）**：Rust 半 `skipQuoted` 只认双引号闭口⇒TS 单引号串（`'use strict'`）一路吞到下一颗 `"` 跨行（诊断脚本 `Temp\deveco\diag209.cjs` 定位：L19 span→L55）＝`.cjs` 档行注释整段照留、byteUnits ② 假红。修法＝`skipQuoted(src, p, q = CC.quote)` 参数化闭口引号，TS 侧传起手那颗；Rust 调用点默认值不动。
+- **名册收口**：`shared/writeSites.json` `_blindSpot` 格改记 R443 闭案＋⑩ 证人；L547 atNote（`// rev` 模板串那维）改记已闭。
+- 读数：cargo **403 档**（1 ignored 常态；首轮 1 红＝`sys_get_status_carries_the_ten_keys`「bridge 两张脸分家」mcp 管道「双开让位」环境噪——app 残留进程查无、单测复跑 0.03s 绿照录）、vitest **209 档 2494/2494**（+1＝⑩；全量首轮 2 超时红＝contractReturns ③・perfBaseline ⑤ 激活构成，均 5000ms 超时零断言红，两档复跑 14/14 绿、import 1065ms 对首轮 15287ms＝冷 transform 负载噪照录）、`pnpm build` rc0（`✓ built in 7m 21s`）。主账本 #209 closed。队列下一刀 #210。
+
 ## [未发布 Unreleased] — R442（#207 结案）：searchInProject 验证腿——「登记≠被跑过」那一族收口・假宿主应答臂（形状替身）＋r442 活闸 10 格（2026-11-12）
 
 - **病**：`searchInProject` 在 dispatch 名册里躺了很久（批次 C1 落地），但假宿主 `tests/_deskhost.cjs` 的 DESK 名册⛔ 它——活闸环境没人应答＝这条线在浏览器里从没跑通过（80 颗活闸 0 命中、tests/unit 也没钉回包形状）。R415 给 readAnyText 补腿时抓到同一族（登记≠被跑过），这颗照旧漏网（#207）。
