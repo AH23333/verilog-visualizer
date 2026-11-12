@@ -2633,3 +2633,33 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀候选（无裁决依赖）：#210 抽取尺 CRLF 共用读者（三处小面）→ #207 searchInProject 验证腿（假宿主名册+活闸）→ #205 ctxSnapshot 过期假话（先现读 #202 重构后实况）。
 
 *取证口径：本卷读数 2026-11-11 午后亲手跑批（cargo 399・vitest 208・tsc 0）；#208 原文判据句"与 layer_fold 的解析同一颗主人"逐字兑现。*
+
+# 卷八十六 · R441 施工账：#205 sys.ctxSnapshot 过期假话结案——工作台→宿主上下文上行通道（2026-11-12）
+
+## 病与修
+- #205：桌面工作台在场（Monaco 源码格＋dockview 页签＋workbenchFocus 台账），宿主对 agent 的 sys.ctxSnapshot 恒答「没有」（activeEditor/lastTextUri 恒 null、visibleTabs 恒 []）＝过期假话——agent 按「没有」规划下一步。选「交真相」支。
+- 修法＝上行通道 reportWorkbenchContext（deskLocal：gate_rpc 契约查无 ref 天然放行；⮭进契约 ⮭进扩展 dispatch）：webview 三面 {activeEditor{path,languageId}|null, lastTextUri|null, visibleTabs[{label,kind,active}]}——collect 现问（⮭快照）＋150ms 尾沿防抖（dockview 四事件腿）＋openCanvas/openDoc retarget 与 onSourceRenamed 三点补拍（updateParameters/setTitle/rename ★⮭ dockview 事件）＋卸载/换 api stop（取消挂起＋推 null 清槽）；宿主进程级槽 WORKBENCH_CTX＋三键校验（缺一/歪形带码拒 ⮭静默吞）＋Value::Null 清槽支；sys_ctx_snapshot_json(root,current_doc,ctx) 三面折入（api_rel 归一化→abs 正斜杠）。
+- 两面真话：工作台缺席（boot 窗/重载窗/台架）＝槽空回旧诚实值；compilePanel ⮭推（桌面真没有那颗 VS Code 面板→{open:false,lastJob:null} 仍真话）；activeEditor 非粘滞/lastTextUri 粘滞（VS Code activeTextEditor/台账同语义）；label 剥 `● ` 脏前缀（脏是 UI 态⮭混给 agent）；kind 三值镜像扩展壳（editor/custom:verilogViz.doc＝DOC_VIEW_TYPE 同串/other）。
+
+## 证人（尺先行两批・均先红后绿）
+- cargo：mcpserver.test.rs FakeHost 加 ctx 槽＋两案 sys_ctx_snapshot_reflects_pushed_workbench_context（三面 abs 斜杠逐字＋缺席支）/report_workbench_context_arm_validates_stores_and_clears（13 逐位歪形 BAD_ARGS＋入库逐字＋拒后旧值留＋Null 清槽）。红面＝7 编译错（trait 无该法＋未定义）。
+- vitest：新档 workbenchContext.test.ts（collect 5 格＋reporter 防抖/stop/重挂 4 格）＋ideShell R441 三案（R441a Rust 面 14 钉/R441b 前端面 18 钉含 wbFireRef 三点补拍计数＝3/R441c 名册＋⮭契约＋⮭扩展 dispatch）。红面＝模块不存在＋文件缺席。
+- 变异自证：摘 sys_ctx_snapshot_json 折入（ctx→Value::Null）→cargo 证人红（activeEditor 断言差值报出）→还原转绿——尺真在咬。
+
+## 自纠三行（照录）
+- R441a 拒单字面起初钉成品 `[API_BAD_ARGS]`——实现按 errf 双前缀陷阱（protocol.rs L42 运行期补前缀，臂内手打＝双前缀，mcpserver.rs L1771 旧病那族）用 `errf("BAD_ARGS"`；钉改随实现（死钉会逼出 bug），随行注记写明。
+- TauriHost 覆写折单行（随 trait 默认形）——多行形撞静态钉字面，属钉与形的取舍，取钉。
+- `p.title` 本版 dockview-react 类型 `string|undefined`——tsc 逮住，`?? ''` 兜（title 缺席＝label 空串照实推 ⮭编一颗）。
+
+## 判卷读数（终判亲手跑）
+- cargo 全量：**402/402**（+2）；定向 workbench_context 两案绿。
+- vitest 全量：**209 档 2491/2491**（新档 9 格＋ideShell R441 三格）。⚠ 首轮 cargo+build+vitest 三套同机并发跑出 5 格红（失败名单未及捞——输出滚屏即逝）；串行复跑全量全绿。归责：并发资源争抢（cargo 103s＋vite build 同刻同机），⮭断言红证据——判环境，留此照录不遮。
+- `pnpm build` rc0（tsc 0——上一条自纠即它逮的）。
+- 名册：两份 DESK_LOCAL_RPC＋_deskhost.cjs DESK 名册/应答臂（形状替身）＋desktopReplyFaces ctxSnapshot note 改口；主账本 #205 closed（closedIn R441）。
+
+## 余账（此刻实况）
+- open 欠项剩 8：#161 #181 #202 #203 #207 #209 #210 #211（#205 closed R441）。
+- 观察项三条照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀（无裁决依赖，按名册队列）：#207 searchInProject 验证腿（假宿主名册＋活闸——本批 _deskhost 应答臂的格子已搭好半边）。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（cargo 402・vitest 209 档 2491・build rc0）；变异自证红面＝cargo 断言差值原文。*
