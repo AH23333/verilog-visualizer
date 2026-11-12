@@ -2718,3 +2718,27 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀（无裁决依赖，按名册队列）：#210 行尾假设根治——读源档共用 `readLf()`（读时统一 LF）＋「档被换成 CRLF 也要照抽」正件（⛔ 各改各的 `\r?\n`）。
 
 *取证口径：本卷读数 2026-11-12 亲手跑批（cargo 403 档・vitest 209 档 2494・build rc0）；变异自证红面＝旧正则塞回只 ⑩ 红的原文。*
+
+# 卷八十九 · R444 施工账：#210 行尾假设根治结案——readLf 共用读者三档接线・「CRLF 也照抽」正件（2026-11-12）
+
+## 病与修
+- #210：读源档做抽取的尺⛔ 许假设行尾＝LF。R434 那次 contractSchemas ⑤ 抽 CRLF 档交回 0 颗键（尺聋被下限针当场报出＝设计兑现），当时只在那一格撒 `\r?\n` 临时止血；同族裸 `\n` 还躺在 tauriMirror L719 前瞻（`(?=\n    DesktopTool \{|\n\];)`）与 extensionHost probeRollback 格（`;\n`／`\n}`）。
+- 修法（#210 裁决口径：⛔ 各改各的 `\r?\n`）：新档 `tests/unit/_readLf.ts`——`toLf(s)` 串版主人（`\r\n`→`\n`）＋`readLf(p)` 读档版（路径拼接归各档 ROOT，这颗只管「读＋归一」）。三档接线：contractSchemas／tauriMirror 档级 `read` 返回走主人、extensionHost probeRollback 格内联读走主人（闲置动态 `import('fs')` 顺手摘）。R434 撒的 `\r?\n` 临时宽容退役收回 `\n`——行尾责任全移交主人，正则回到「只假设 LF」诚实形状。
+
+## 证人（尺先行・先红后绿）
+- 正件＝⑤ 新格「源档被写成 CRLF 也照抽」：真档模拟 CRLF 落 mkdtemp 临时档，readLf 读回必须无 `\r` 且同一颗 `\n` 正则抽出同一批键（toEqual 逐颗相等）。尺先行先红＝`./_readLf` 模块缺席（R441 先例同形）。
+- 变异自证（红面比预期更硬）：摘 toLf（恒等）→contractSchemas **三格红**——既有 ⑤ 两格（keys≥15・ghost）＋正件一起红。既有格也红的道理：盘上 CONFIG_PROTOCOL.md 本就 CRLF（R434 在案），收回宽容后 readLf 是唯一行尾防线＝主人坏既有格当场喊，它⛔ 是装饰。→还原绿（64/64）。
+- ⚠ 修面自纠一行照录：正件首版 `fs.tmpdir()`——tmpdir 住 `node:os` ⛔ `node:fs`，当场 TypeError 红，改 `os.tmpdir()`。
+
+## 判卷读数（终判满载跑・用户裁决「满载跑、超时红照录」）
+- 环境亲证在案：用户 Remotion 渲染作业（`remotion render zs03 --concurrency=8`，十颗 chrome-headless-shell 烤机，17:46 起）⛔ 擅动⛔ 杀；extensionHost「parseFile 帽 256KB」等重载格满载下连单跑也进不了 5000ms 帽（5375ms 实测）。
+- vitest 全量：**2495 档・15 红全超时类零产品断言红・2480 绿**（+1＝⑤ 正件）。15 红分类：14 颗直接 Test/Hook timed out（contractReturns ③④・differentialRig 格二连 20000ms 帽・extensionHost×3・i18n×2・lib・perfBaseline・twoShellReplyFaces・mcpBridge×2 Hook 10000ms・userTools B4）＋1 颗超时级联（userTools B5「已在册」＝上游 B4 超时未清场的夹具污染，根因同超时）。同代码空载全绿在案（R443 2494 档）。
+- cargo 全量：**402/0/1 全绿**（满载 91.90s）。`pnpm build`：**rc0**（`✓ built in 45.18s`；日志 L6 那行 NativeCommandError＝PowerShell 对 pnpm stderr 回显的误报，非真错）。
+- 名册：_openItems #210 closed（closedIn R444）；PF 队列行同步（在册五颗）。本刀零新活闸（GATES 94 不变）。
+
+## 余账（此刻实况）
+- open 欠项剩 5：#161 #181 #202 #203 #211（#210 closed R444）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀（有先决）：#211 扩展壳 note 生产者未定（Node net.Socket ⛔ 交客户端 pid・⛔ 收桥自报）——先定「由谁作证」（候选：桥由扩展壳 spawn⇒pid 已知且⛔ 自报；或明写这一维缺席并配两壳 note 形状差集尺），须裁决则呈两案待裁，再同批落两侧。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（cargo 402/0/1・vitest 209 档 2495・build rc0——满载口径，超时红归责与亲证如上）；变异自证红面＝摘 toLf 后 contractSchemas 三格红的原文。*
