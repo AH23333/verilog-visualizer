@@ -57,6 +57,17 @@ export function formatWindowTitle(activeTitle: string | null, activeDirty: boole
   return `${activeDirty ? '● ' : ''}${activeTitle} - ${project}`;
 }
 
+/** R452／#221（中②）：Alt+F／Alt+V 开「文件/查看」菜单——标题钮文案「文件(F)／查看(V)」括注的
+ *  兑现腿（VS Code Windows 同款）。纯函数上提给单测直跑（menuNavIndex 同款测试面）；接线在组件内
+ *  的 window keydown（标题钮没焦点也要应）。带 ctrl/meta/shift＝null（⛔ 抢注册表组合键——键位表
+ *  Alt 系只有 Alt+←/→/Z，纯 Alt+f/v 无冲突）；其余键＝null（⛔ 拦截不认识的键）。 */
+export function menuAccessKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; key: string }): 'file' | 'view' | null {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+  if (e.key === 'f' || e.key === 'F') return 'file';
+  if (e.key === 'v' || e.key === 'V') return 'view';
+  return null;
+}
+
 export default function TitleBar({ ctx, activeTitle = null, activeDirty = false }: {
   ctx: CommandContext;
   /** B5c：活动格标题（已剥 `● ` 前缀——前缀还原成脏点由本壳画）。 */
@@ -100,6 +111,19 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, [open]);
+  // R452／#221（中②）：Alt+F／Alt+V 开对应菜单（标题钮括注 (F)/(V) 的兑现腿——window 级：
+  // 标题钮没焦点也要应；下拉内的键盘链〔onMenuKeys〕管不到按钮外）。命中即 preventDefault
+  // （⛔ 浏览器默认再抢一口）。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const m = menuAccessKey(e);
+      if (!m) return;
+      e.preventDefault();
+      setOpen(m);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   // R422：最大化图标态——Rust 侧 vvh_window_control 真 toggle 窗口，前端此前写死 chrome-maximize（假）。
   //   订 Tauri onResized（最大化/还原都动尺寸）同步 isMaximized()；⛔ 轮询 IPC。非桌面壳（浏览器 dev）无 Tauri 窗口 API ⇒ 不订。
   useEffect(() => {

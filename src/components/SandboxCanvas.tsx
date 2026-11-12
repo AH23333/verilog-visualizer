@@ -1369,11 +1369,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     openMenuAt(x, y, t('连线'), [
       { label: t('删除连线'), hint: 'Delete', danger: true, action: () => { setSelectionRef.current([linkId]); deleteSelection(); } },
       { label: t('网络名'), input: { value: String(link.get('netname') || ''), placeholder: 'net name', onCommit: (v) => {
-        try { link.set('netname', v); link.label(0, { attrs: { label: { text: v } } }); } catch {}
+        // R452／#221（低②）：catch ⛔ 静默吞——设置没成要出声（toast），屏幕上一颗声都没有＝哑故障。
+        try { link.set('netname', v); link.label(0, { attrs: { label: { text: v } } }); }
+        catch { showToast(t('网络名没设置上')); }
         commitRef.current();
       } } },
     ]);
-  }, [deleteSelection, openMenuAt]);
+  }, [deleteSelection, openMenuAt, showToast]);
 
   /** 把 cells JSON（沙盒白名单格式）以 id 重映射 + 中心平移的方式插入画布。
    *  示例插入与「粘贴复制的电路」共用（多次插入防 id 冲突）。 */
@@ -2744,7 +2746,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     showToast(t('已删除部件「{name}」；画布上已放置的同名实例将无法展开（内嵌快照可兜底显示）', { name: g.name }));
   };
 
-  // 删除确认改由右键菜单直接执行（与 IDE 文件系统一致），旧的 × 两步确认已移除
+  // R452／#221（中①）：删除＝先确认后动手（askFsConfirm 一道闸——与 IDE 文件系统的
+  // openDeleteConfirm 对齐；旧注释宣称「与 IDE 一致」实则 IDE 有确认而这里点完即删——那道闸本批补上）。
+  // 三颗调用点（门定义/多选/单文件）共用；标题复用 ExplorerOps 的删除确认键位。
 
   // ============ 文件管理：右键菜单 / 重命名 / 新建 / 粘贴 / 导入导出（对齐 IDE 文件系统） ============
 
@@ -2772,7 +2776,17 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     });
   };
 
-  const handleDeleteFiles = (ids: string[]) => {
+  const handleDeleteFiles = async (ids: string[]) => {
+    // R452／#221（中①）：先确认后动手——标题/正文与 ExplorerOps 的删除确认同一套键位
+    // （「永久删除 {name}？」／「永久删除选中的 {n} 项？」）；多选 detail＝名单拼接。
+    const names = ids.map((id) => sandboxStore.get(id)?.name ?? id);
+    const yes = await askFsConfirm({
+      title: ids.length > 1 ? t('永久删除选中的 {n} 项？', { n: ids.length }) : t('永久删除 {name}？', { name: baseName(names[0]) }),
+      message: t('此操作无法撤销。'),
+      detail: ids.length > 1 ? names.slice(0, 3).map(baseName).join('、') + (names.length > 3 ? '…' : '') : names[0],
+      confirmLabel: t('删除'), danger: true,
+    });
+    if (!yes) return;
     for (const id of ids) sandboxStore.remove(id);
     if (activeFile && ids.includes(activeFile.id)) setActiveFile(null);
     setFileSelIds(new Set());
@@ -3079,11 +3093,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const handleFolderCtx = (e: React.MouseEvent, path: string) => {
     e.preventDefault();
     const items: ContextMenuItem[] = [
-      { label: t('新建文件...'), id: 'new-file', action: async () => {
+      // R452／#221（低①）：省略号对齐编译模式口径（编译模式无省略号——「新建文件 in {path}」标题键无孪生不动）。
+      { label: t('新建文件'), id: 'new-file', action: async () => {
         const v = await askFs({ title: t('新建文件 in {path}', { path }), label: t('文件名'), defaultValue: 'new_circuit.djs', confirmLabel: t('创建'), validate: V_SB_NAME });
         if (v) handleCreateCommit({ kind: 'file', folder: path }, v);
       } },
-      { label: t('新建文件夹...'), id: 'new-folder', action: async () => {
+      { label: t('新建文件夹'), id: 'new-folder', action: async () => {
         const v = await askFs({ title: t('新建子文件夹 in {path}', { path }), label: t('文件夹名称'), defaultValue: 'child', confirmLabel: t('创建'), validate: V_SB_NAME });
         if (v) handleCreateCommit({ kind: 'folder', folder: path }, v);
       } },

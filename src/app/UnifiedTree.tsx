@@ -498,7 +498,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           {/* 计数＝根层列出数（懒树无全仓 total——真话说的是「根层此刻列出的」，截断由 note 行说破）。 */}
           <span className="ide-sec-count">{rootCount}</span>
         </button>
-        <button className="ide-sec-act" data-workbench-op-new-file title={t('新建文件')}
+        <button className="ide-sec-act" data-workbench-op-new-file title={sectionId === 'doc' ? t('新建文档') : t('新建文件')}
           onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-file' })}><span className="codicon codicon-new-file" /></button>
         <button className="ide-sec-act" data-workbench-op-new-folder title={t('新建文件夹')}
           onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-folder' })}><span className="codicon codicon-new-folder" /></button>
@@ -543,9 +543,11 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
       {err && <p className="ide-op-error" data-workbench-u-error>{err}</p>}
       {/* 本节的文件操作组装器（kind 'u'：右键/空白菜单、新建/重命名/删除/复制剪切粘贴/部件角色——
           组装/发枪/错误脸都住 ExplorerOps，本组件只递触发信封与失效链——R369「主人持触发」分工）。
-          onChanged 递目录提示（undefined＝无需失效——role 切换不动盘面清单）。 */}
+          onChanged 递目录提示（undefined＝无需失效——role 切换不动盘面清单）。
+          R452／#221（中③/低④）：section 按 sectionId 下钻（src/doc 之外的节＝缺席）——新建缺省名
+          口径与 doc 节「新建文档」分流吃它（rels/truncated 死 props 已随 ExplorerOps 低③ 清账停传）。 */}
       <ExplorerOps kind="u" req={opReq} onRequestDone={() => setOpReq(null)} onChanged={(dirs) => { if (dirs) onFsChanged?.(); invalidateDirs(dirs ?? []); }}
-        projectRoot={projectRoot} rels={[]} truncated={false} onSourceRenamed={onSourceRenamed} />
+        projectRoot={projectRoot} section={sectionId === 'src' || sectionId === 'doc' ? sectionId : undefined} onSourceRenamed={onSourceRenamed} />
     </section>
   );
 }

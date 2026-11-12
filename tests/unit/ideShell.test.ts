@@ -663,32 +663,20 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(shellCode.includes('ExplorerOps'), 'IdeShell 直接持 ExplorerOps 回潮（4-① 已收进统一树）').toBe(false);
   });
 
-  it('⑨b 菜单按节点种类分流（文件夹四项/叶子三项）＋R241 稳定锚＋对话框走 QuickInput 服务层＋⛔ window.confirm/prompt/alert', () => {
+  it('⑨b 菜单一颗（unifiedMenuItems 三节唯一正主）＋R241 稳定锚＋对话框走 QuickInput 服务层＋⛔ window.confirm/prompt/alert', () => {
     expect(opsCode, '菜单复用画布现成件（ContextMenu——fixed 定位，.ide-sidebar 非 fixed 包含块）').toContain('<ContextMenu x={menu.x}');
     expect(opsCode, '输入框走 QuickInput 服务层（showInput——主干预选白得）').toContain('showInput(');
     expect(opsCode, '确认框走 QuickInput 服务层（showConfirm——data-vv-ok/cancel 锚白得）').toContain('showConfirm(');
     expect(opsCode, '菜单身份锚（data-menu-id——按它认「弹的是哪张菜单」）').toContain('menuId="explorer-ops"');
-    // 分流（slice 定界——⛔ 永真形状）：dir: 分支四项；叶子分支三项。任务矩阵：文件夹⛔ 复制路径、
-    // 叶子⛔ 新建（新建只长在文件夹与节头）。
-    const dirIdx = opsCode.indexOf("nodeId.startsWith('dir:')");
-    expect(dirIdx, 'dir: 分流在场').toBeGreaterThan(-1);
-    const afterDir = opsCode.indexOf('nodeId.slice(4)', dirIdx);
-    expect(afterDir, '叶子分支在场（叶子 rel＝前缀后那串）').toBeGreaterThan(dirIdx);
-    const dirBranch = opsCode.slice(dirIdx, afterDir);
-    for (const id of ['explorer-new-file', 'explorer-new-folder', 'explorer-rename', 'explorer-delete']) {
-      expect(dirBranch, `文件夹菜单项 ${id}`).toContain(`id: '${id}'`);
+    // R452／#221（低③）：R369 两节菜单（menuItems）死分支整删——三节全统一树后没人挂它
+    // （统一树菜单 unifiedMenuItems 是唯一正主；行/空白同一颗组装，nodeId=null＝空白/节头）。
+    expect(opsCode.includes('const menuItems'), 'R369 两节菜单（menuItems）回潮——死分支已随 R452／低③ 删').toBe(false);
+    // 统一树菜单项 id 五颗正钉（R241 稳定锚——`data-vv-item` 渲染链由 ContextMenu.tsx 钉住，
+    // 活闸/尺都按它认项，⛔ 按上屏文案认）。任务矩阵：R387 行菜单升满（VS Code explorer 对表）——
+    // 新建×2／重命名／删除／复制路径全在行菜单（旧「文件夹⛔ 复制路径」分节口径随死分支退役）。
+    for (const id of ['explorer-new-file', 'explorer-new-folder', 'explorer-rename', 'explorer-delete', 'explorer-copy-path']) {
+      expect(opsCode, `统一树菜单项 ${id}`).toContain(`id: '${id}'`);
     }
-    expect(dirBranch.includes('explorer-copy-path'), '文件夹菜单⛔ 复制路径（任务矩阵没这项）').toBe(false);
-    // R387 改判：叶子分支原以『文件尾』为界——R387 三节刀把统一树菜单（ExplorerOps 扩形的新成员
-    //   unifiedMenuItems）排进同一文件后，界失去了意义；改切到 unifiedMenuItems 定义处（R369 两节
-    //   菜单函数本体）。统一树的新项归 ⑱ 尺管，这颗钉只守 R369 两节的形状。
-    const leafBranchEnd = opsCode.indexOf('unifiedMenuItems');
-    expect(leafBranchEnd, 'R369 菜单函数与统一树菜单函数都在场').toBeGreaterThan(afterDir);
-    const leafBranch = opsCode.slice(afterDir, leafBranchEnd);
-    for (const id of ['explorer-rename', 'explorer-delete', 'explorer-copy-path']) {
-      expect(leafBranch, `叶子菜单项 ${id}`).toContain(`id: '${id}'`);
-    }
-    expect(leafBranch.includes('explorer-new-file'), '叶子菜单⛔ 新建（新建只长在文件夹/节头）').toBe(false);
     // ⛔ 原生三件套（window.confirm/prompt/alert 以及裸 confirm(/prompt(/alert(——应用内对话框/菜单
     //   才接得住主题与 R241 锚；成员调用 .confirm( 与 ConfirmDialog( 标识符不咬）。
     for (const p of ['src/app/IdeShell.tsx', 'src/app/ExplorerOps.tsx', 'src/app/Home.tsx', 'src/app/TitleBar.tsx', 'src/app/main.tsx']) {
@@ -699,8 +687,8 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
   it('⑨c 删除＝确认框＋诚实措辞（快照真话・目录颗数「至少」口径・空夹真话）＋错误脸 6s 自退', () => {
     expect(opsCode, '确认框标题（永久删除 X？）').toContain("t('永久删除 {name}？'");
     expect(opsCode, '快照真话（⛔ 夸大可恢复性——恢复入口不存在就说没有）').toContain('删除前宿主会留一版快照档，但当前界面还没有恢复入口。');
-    expect(opsCode, '目录颗数讲清（树里数出——无预检往返）').toContain('文件夹会连里面的 {n} 颗文件一起删掉。');
-    expect(opsCode, '帽下颗数＝「至少」口径（⛔ 把下界念成全数）').toContain('文件夹会连里面的至少 {n} 颗文件一起删掉');
+    expect(opsCode, '目录项数讲清（childrenOf 直读清单——R452／低③ 起所有节同一口径）').toContain('文件夹会连里面的 {n} 项一起删掉（直读清单）。');
+    expect(opsCode, '帽下项数＝「至少」口径（⛔ 把下界念成全数）').toContain('文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）');
     expect(opsCode, '空夹真话（宿主 snapshotWhy 同款——没有可留档的内容）').toContain('这是个空文件夹——整夹删除，没有可留档的内容。');
     expect(opsCode, '错误脸锚（data-workbench-op-error）').toContain('data-workbench-op-error');
     expect(opsCode, 'transient 收编进 useTransientNote（R424 批次①——⛔ 手搓计时器回潮）').toContain('useTransientNote()');
@@ -718,8 +706,8 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
       '没能写进剪贴板：',
       '永久删除 {name}？',
       '删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
-      '文件夹会连里面的 {n} 颗文件一起删掉。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
-      '文件夹会连里面的至少 {n} 颗文件一起删掉（清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
       '这是个空文件夹——整夹删除，没有可留档的内容。',
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
@@ -1881,8 +1869,9 @@ describe('W3／R412：桌面 reveal 门（MAP#10——复用 R212 那两条 expl
       .toContain('fn reveal_path_highlights_inside_the_root_and_speaks_truth_when_absent()');
     expect(desktop412, '桥面（命名 interface，先例＝InitProjectReceipt）')
       .toContain('export function bridgeRevealPath(path: string): Promise<RevealReceipt> {');
-    // 脸：统一树与旧分节树各一颗（少一处＝那一棵树上这颗功能不存在，而账面说"门开了"）。
-    expect((ops412.match(/id: 'explorer-reveal'/g) || []).length, '两张树各一颗 reveal 项').toBe(2);
+    // 脸：统一树一颗（R452／低③：R369 两节菜单死分支整删后，旧分节树那颗 reveal 随 menuItems
+    // 退役——三节全统一树，行菜单这一颗覆盖所有树）。
+    expect((ops412.match(/id: 'explorer-reveal'/g) || []).length, '统一树 reveal 项恰一颗（死分支那颗已随 R452／低③ 退役）').toBe(1);
     expect(ops412, '多选灰掉（⛔ 默默只亮第一颗）').toContain('disabled: multi, action: () => { void reveal(rel); }');
     expect(ops412, '失败交回现成那颗错误脸＋现成裁剪主人').toContain('catch (e) { flash(why(e)); }');
     expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约（agent 面有这颗＝R170 反尺）').not.toContain('revealPath');
