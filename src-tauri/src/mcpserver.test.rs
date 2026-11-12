@@ -48,6 +48,9 @@
         writes: Vec<String>,
         /// 宿主读面预置槽（sys.getStatus/sys.ctxSnapshot 的 current_doc）：None＝台架⛔ 有窗。
         doc: Option<String>,
+        /// R441／#205：工作台上下文预置槽（sys.ctxSnapshot 的 workbench_ctx 读面）——None＝台架
+        /// ⛔ 有工作台（boot 窗/重载窗/非工作台形态同支＝旧诚实值是真话）；预置即「工作台在场交真相」。
+        ctx: Option<Value>,
         /// F2：MCP 上屏事件列（note_tool_event 的记录面——台架吃得到，生产 emit 进 vvh-message）。
         events: Vec<Value>,
     }
@@ -61,10 +64,11 @@
             Err(errf("NOT_REGISTERED", format!("{tool}：FakeHost ⛔ 落盘（点头链归活验档）")))
         }
         fn current_doc(&self) -> Option<String> { self.doc.clone() }   // 台架⛔ 有窗；doc 槽由 ctxSnapshot 那格预置
+        fn workbench_ctx(&self) -> Option<Value> { self.ctx.clone() }   // 台架预置槽；生产 TauriHost 读进程级全局
         fn note_tool_event(&mut self, event: Value) { self.events.push(event); }
     }
     fn fake(allow: bool) -> FakeHost {
-        FakeHost { allow, seen: Vec::new(), writes: Vec::new(), doc: None, events: Vec::new() }
+        FakeHost { allow, seen: Vec::new(), writes: Vec::new(), doc: None, ctx: None, events: Vec::new() }
     }
 
     /// F2（P2-1·设计稿 §4.1）：MCP 调用上屏——每枪恰一对事件（tool_use→shell 同 command 串），
@@ -3011,6 +3015,94 @@
         assert_eq!(r4["result"]["openDocs"], json!([{ "name": root.join("top.v").to_string_lossy().replace('\\', "/"), "dirty": false }]),
             "openDocs 是「活画布」脸⛔ 挑扩展名——与 getStatus 同产地同口径");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R441／#205（ctxSnapshot 交真相·读面）：工作台上下文在场 ⇒ activeEditor/lastTextUri/visibleTabs
+    /// 三面反映推送真值（推入根相对、出面折绝对斜杠形——与 activeSandboxDoc.name 同形）；缺席（台架/
+    /// boot 窗/重载窗/非工作台形态）⇒ 三面回旧诚实值（null/[]）——那三面对「没有工作台」仍是真话。
+    /// activeSandboxDoc/openDocs/compilePanel 产地不动（current_doc 读面/桌面无那颗 VS Code 编译面板）。
+    /// 反向自证：折入摘除＝本格红；读数源换＝镜像尺（extension/toolsDomain 形状）红。
+    #[test]
+    fn sys_ctx_snapshot_reflects_pushed_workbench_context() {
+        let root = std::env::temp_dir().join(format!("vv-wbc-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("c.djs"), r#"{"cells":[]}"#).unwrap();
+        std::fs::write(root.join(".verilogviz.json"), r#"{"circuits":["c.djs"],"bindings":{}}"#).unwrap();
+        let mut h = fake(true);
+        h.doc = Some("c.djs".into());
+        h.ctx = Some(json!({
+            "activeEditor": { "path": "sub/top.v", "languageId": "verilog" },
+            "lastTextUri": "adder.v",
+            "visibleTabs": [
+                { "label": "top.v", "kind": "editor", "active": true },
+                { "label": "c.djs", "kind": "custom:verilogViz.doc", "active": false },
+                { "label": "画布", "kind": "other", "active": false },
+            ],
+        }));
+        let fire = |h: &mut FakeHost| -> Value {
+            serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.ctxSnapshot","args":{}}"#, h)).unwrap()
+        };
+        let out = fire(&mut h);
+        assert_eq!(out["ok"], json!(true), "{}", out);
+        let r = &out["result"];
+        assert_eq!(r["activeEditor"], json!({ "path": root.join("sub/top.v").to_string_lossy().replace('\\', "/"), "languageId": "verilog" }),
+            "活动编辑器＝推送真值折绝对斜杠形（扩展壳同形——镜像尺 toolsDomain 那把）");
+        assert_eq!(r["lastTextUri"], json!(root.join("adder.v").to_string_lossy().replace('\\', "/")), "粘滞文本面＝推送真值同折");
+        assert_eq!(r["visibleTabs"], json!([
+            { "label": "top.v", "kind": "editor", "active": true },
+            { "label": "c.djs", "kind": "custom:verilogViz.doc", "active": false },
+            { "label": "画布", "kind": "other", "active": false },
+        ]), "页签面＝推送真值逐字镜像（label/kind/active）");
+        // 三面之外照旧产地：activeSandboxDoc/openDocs（current_doc 读面）＋compilePanel（桌面无那颗面板＝如实）
+        assert_eq!(r["activeSandboxDoc"], json!({ "name": root.join("c.djs").to_string_lossy().replace('\\', "/"), "role": "circuit" }));
+        assert_eq!(r["compilePanel"], json!({ "open": false, "lastJob": Value::Null }));
+        // 缺席支：无工作台上下文（台架/boot 窗/重载窗）⇒ 三面回旧诚实值——「没有工作台」的真话
+        h.ctx = None;
+        let gone = fire(&mut h);
+        assert!(gone["result"]["activeEditor"].is_null() && gone["result"]["lastTextUri"].is_null(), "离场后还报着旧编辑器＝过期假话");
+        assert_eq!(gone["result"]["visibleTabs"], json!([]), "离场后还报着旧页签＝过期假话");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R441／#205（ctxSnapshot 交真相·上行臂）：report_workbench_context_at——三面形状闸逐位（activeEditor
+    /// null 或 {path,languageId}、lastTextUri null 或根相对、visibleTabs {label,kind,active}[]；歪形/
+    /// 越根/类型不合＝BAD_ARGS ⛔ 静默吞——吞了坏推送＝宿主持旧上下文答「现场是什么」）＋成功支入库
+    /// 回 Null（fire-and-forget）＋Value::Null＝工作台离场清槽＋拒单⛔ 冲掉已入库好值。
+    /// 反向自证：形状闸摘除＝歪形格红；清槽支摘除＝上一颗的离场格红。
+    #[test]
+    fn report_workbench_context_arm_validates_stores_and_clears() {
+        // 成功支：三面俱全入库，回 Null（fire-and-forget 无读数面）
+        let good = json!({
+            "activeEditor": { "path": "sub/top.v", "languageId": "verilog" },
+            "lastTextUri": "adder.v",
+            "visibleTabs": [{ "label": "top.v", "kind": "editor", "active": true }],
+        });
+        assert_eq!(report_workbench_context_at(good.clone()).unwrap(), Value::Null, "成功支无读数面");
+        assert_eq!(workbench_ctx(), Some(good), "入库值＝推送原值（根相对颗粒，出面对折绝对形）");
+        // 歪形逐位拒（⛔ 静默吞）：三键缺一、类型不合、越根三支、页签逐键
+        let bads = vec![
+            (json!({ "lastTextUri": "a.v", "visibleTabs": [] }), "缺 activeEditor 键"),
+            (json!({ "activeEditor": "top.v", "lastTextUri": null, "visibleTabs": [] }), "activeEditor 非对象非 null"),
+            (json!({ "activeEditor": { "path": 7, "languageId": "verilog" }, "lastTextUri": null, "visibleTabs": [] }), "path 非串"),
+            (json!({ "activeEditor": { "path": "C:/x.v", "languageId": "verilog" }, "lastTextUri": null, "visibleTabs": [] }), "绝对路径"),
+            (json!({ "activeEditor": { "path": "../x.v", "languageId": "verilog" }, "lastTextUri": null, "visibleTabs": [] }), "越根"),
+            (json!({ "activeEditor": { "path": "a.v", "languageId": 7 }, "lastTextUri": null, "visibleTabs": [] }), "languageId 非串"),
+            (json!({ "activeEditor": null, "lastTextUri": 7, "visibleTabs": [] }), "lastTextUri 非串非 null"),
+            (json!({ "activeEditor": null, "lastTextUri": "../x.v", "visibleTabs": [] }), "lastTextUri 越根"),
+            (json!({ "activeEditor": null, "lastTextUri": "a.v", "visibleTabs": "x" }), "visibleTabs 非数组"),
+            (json!({ "activeEditor": null, "lastTextUri": "a.v", "visibleTabs": [{ "label": "a", "kind": "editor" }] }), "页签缺 active 键"),
+            (json!({ "activeEditor": null, "lastTextUri": "a.v", "visibleTabs": [{ "label": 7, "kind": "editor", "active": true }] }), "label 非串"),
+            (json!({ "activeEditor": null, "lastTextUri": "a.v", "visibleTabs": [{ "label": "a", "kind": 7, "active": true }] }), "kind 非串"),
+            (json!({ "activeEditor": null, "lastTextUri": "a.v", "visibleTabs": [{ "label": "a", "kind": "editor", "active": "yes" }] }), "active 非布尔"),
+        ];
+        for (bad, why) in bads {
+            let e = report_workbench_context_at(bad).unwrap_err();
+            assert!(e.starts_with("[API_BAD_ARGS]"), "{why}＝歪推送要带码拒单，实到：{e}");
+        }
+        assert_eq!(workbench_ctx().unwrap()["lastTextUri"], json!("adder.v"), "歪推送冲掉了已入库好值＝宿主答现场用残帧");
+        // 清槽支：Value::Null＝工作台离场（boot 窗/重载窗/关最后一格）
+        assert_eq!(report_workbench_context_at(Value::Null).unwrap(), Value::Null);
+        assert_eq!(workbench_ctx(), None, "离场后还留旧上下文＝下一发 ctxSnapshot 报过期假话");
     }
 
     /// 第一梯队 14/15（res.parseFile）：双栏并呈逐格——main 栏三格（ANSI 端口全字段/dff 例化连接与行号/

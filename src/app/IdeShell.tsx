@@ -31,6 +31,9 @@ import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoic
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
 import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
+// R441／#205：工作台上下文上行（「现场是什么」三面随 dockview 事件防抖推宿主——sys.ctxSnapshot
+// 的 activeEditor/lastTextUri/visibleTabs 数据源；collect 现问⛔ 快照，reporter/防抖住 workbenchContextReport.ts）。
+import { createWorkbenchReporter } from './workbenchContextReport';
 // UI 拉齐批 B1：状态栏读数件簇（Ln/Col——本壳只摆位）＋转到行流程（命令与状态栏共用一颗）。
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusEncoding, StatusBell } from './StatusBar';
 import { BOM_CHAR, detectEncodingOf } from './fileEncoding';   // B73：BOM 判据唯一主人（⛔ 壳里再写 '\uFEFF' 第二份）
@@ -1570,6 +1573,24 @@ export default function IdeShell() {
     });
     return () => ev.dispose();
   }, [api]);
+  // R441／#205：工作台上下文上行（「现场是什么」三面随 dockview 事件防抖推给宿主——
+  // sys.ctxSnapshot 的 activeEditor/lastTextUri/visibleTabs 数据源）。四条事件腿＋起手一推；
+  // 卸载/换 api＝stop（取消挂起＋推清槽——旧上下文留宿主＝下一发 ctxSnapshot 过期假话）。
+  // wbFireRef＝改名/换档那三点不发 dockview 事件的补拍口（updateParameters/setTitle 都⛅ 事件腿）。
+  const wbFireRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!api) return;
+    const reporter = createWorkbenchReporter(api);
+    wbFireRef.current = () => reporter.fire();
+    const evs = [
+      api.onDidActivePanelChange(() => reporter.fire()),
+      api.onDidAddPanel(() => reporter.fire()),
+      api.onDidRemovePanel(() => reporter.fire()),
+      api.onDidLayoutChange(() => reporter.fire()),
+    ];
+    reporter.fire();   // 起手推（onReady 后现场已在）
+    return () => { for (const ev of evs) ev.dispose(); reporter.stop(); wbFireRef.current = null; };
+  }, [api]);
   // B10：Ctrl+Tab MRU 切换器——有状态手势（按住 Ctrl 连击 Tab 循环／松开 Ctrl 落定／Esc 取消），
   //  ⛔ 塞命令注册表（那是 keydown 单发模型）。capture 阶段拦：Monaco 不消费这颗键，capture 是
   //  「webview 层默认行为（切 tab 那族）出现前就按住」的保险。会话状态住 mruSwitcher 模块，
@@ -2437,6 +2458,7 @@ export default function IdeShell() {
       existing.api.updateParameters({ src });
       existing.api.setTitle(baseOf(name ?? t('电路画布')));   // B56：label＝基名
       existing.focus();
+      wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
       return;
     }
     const anchor = editorAnchorPanel();
@@ -2449,6 +2471,7 @@ export default function IdeShell() {
       existing.api.updateParameters({ path });
       existing.api.setTitle(baseOf(name ?? path));   // B56：label＝基名
       existing.focus();
+      wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
       return;
     }
     const anchor = editorAnchorPanel();
@@ -2564,6 +2587,7 @@ export default function IdeShell() {
       }
     }
     syncTabBases();   // B58：改名拍补枪（updateParameters ⛔ 布局事件——消歧账不等人）
+    wbFireRef.current?.();   // R441：改名折行 ⛅ dockview 事件——上下文补拍（页签名/粘滞文本随迁）
   };
   // 回欢迎格（HomeLink 的 requestIdeOpen({kind:'welcome'})）：已有欢迎 tab＝focus，没有＝照 onReady 同款补开。
   const openWelcome = () => {

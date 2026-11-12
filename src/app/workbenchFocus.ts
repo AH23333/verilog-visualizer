@@ -139,6 +139,13 @@ export function currentFocus(): FocusInfo | null {
   return { path, selection: ed.selection() };
 }
 
+/** R441／#205：按面板 id 现问源码格台账（工作台上下文的活动编辑器面——活动格是 dockview 的
+ *  事实，台账按 id 现读 path/language；未注册/已注销 ⇒ null 照实缺席）。键＝面板 id ⛔ path
+ *  （头注那把尺：改名 retarget 后 id 只读照旧、path 换新）。 */
+export function sourceEditorById(id: string): SourceEditorEntry | null {
+  return editors.get(id) ?? null;
+}
+
 /** B1：现问活动源码格光标（无源码格/臂缺席 ⇒ null 照实缺席）。 */
 export function currentFocusCursor(): { line: number; column: number } | null {
   const ed = activeId ? editors.get(activeId) : undefined;

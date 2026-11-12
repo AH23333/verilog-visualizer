@@ -8166,6 +8166,12 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // ⛔ 经 webview RPC ⇒ 这颗臂只伺服桌面；示例目录本体留在前端（`shared/examples.ts` 唯一主人），
         // 宿主只把交来的正文落进 examples/（六道拒单与写前快照走 `write_text_at` 那颗现成主人）。
         "openExamples" => open_examples_at(root, &args),
+        // R441／#205（sys.ctxSnapshot 交真相·上行臂）：工作台→宿主上下文推送（deskLocal，R368 形——
+        // 名册/登记口径见 create_file_at 头上那段）。webview 侧随 dockview 事件防抖推「现场是什么」
+        // 三面（活动编辑器/粘滞文本/页签组）；宿主进程级槽收着，sys.ctxSnapshot 折进——工作台在场
+        // ⛔ 再答「什么都没有」；Value::Null＝离场清槽（boot 窗/重载窗/关最后一格 ⇒ 回旧诚实值）。
+        // 扩展壳的对应面＝vscode API 直读（toolsDomain.ts——两壳同键形状的镜像）⛔ 经 webview RPC。
+        "reportWorkbenchContext" => crate::mcpserver::report_workbench_context_at(args),
         // R289／#191 回退网的消费端：版本清单＋退回一版（两壳同名臂，实体＝`rollback.rs` ／ TS `rollback.ts`）。
         "listSnapshots" => list_snapshots_at(root, args),
         "restoreSnapshot" => restore_snapshot_at(root, args),

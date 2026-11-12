@@ -472,7 +472,7 @@
         "openDocs",
         "visibleTabs"
       ],
-      "note": "第一梯队 13/15：6 键全产。两翼值域分岔在册：桌面无文本编辑器/页签组/编译面板 ⇒ activeEditor/lastTextUri 恒 null、visibleTabs 恒 []、compilePanel 恒 {open:false,lastJob:null}（「全字段可 null，null 也是真话」＝契约自述的合法支）；activeSandboxDoc/openDocs＝current_doc 读面（台架两翼都 null/[]；.djs 支的 role 两格由 sys_ctx_snapshot_* 行为格钉）"
+      "note": "第一梯队 13/15：6 键全产。两翼值域分岔在册：R441（#205）起 activeEditor/lastTextUri/visibleTabs 三面走 reportWorkbenchContext 通道（webview 随 dockview 事件防抖推、宿主进程级槽收——sys_ctx_snapshot 折入；推过才有值、未推＝null/[] 照实缺席）；compilePanel 桌面恒 {open:false,lastJob:null}（桌面真没有那颗 VS Code 编译面板＝真话）；activeSandboxDoc/openDocs＝current_doc 读面（台架两翼都 null/[]；.djs 支的 role 两格由 sys_ctx_snapshot_* 行为格钉）"
     },
     {
       "id": "res.parseFile",

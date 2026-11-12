@@ -55,6 +55,26 @@ export async function bridgeReadSources(paths: string[]): Promise<Map<string, st
   for (const f of r.failed) m.set(f.name, null);
   return m;
 }
+
+/* ── R441／#205（sys.ctxSnapshot 交真相）：工作台→宿主上下文上行面 ─────────────────────
+ *  修的谎：桌面工作台在场而宿主对 agent 恒答「什么都没有」（activeEditor/lastTextUri/
+ *  visibleTabs 恒 null/[]）。三面形状镜像扩展壳真相（extension/src/toolsDomain.ts——两壳
+ *  同键同语义）；路径推**根相对**（rpc 实参纪律），宿主折绝对斜杠形（与 activeSandboxDoc.name 同形）。 */
+/** 上行载荷三面（命名 interface——泛型实参⛔ 带分号会截断 vscodeShell「前端调用表」尺的抽取，先例＝SourceBody）。 */
+export interface WorkbenchCtxReport {
+  /** 活动源码格（根相对）＋语言——null＝活动格不是源码格/无活动格（VS Code activeTextEditor 同语义，⛔ 粘性）。 */
+  activeEditor: { path: string; languageId: string } | null;
+  /** 粘滞最近源码格（根相对）——null＝本会话还没开过源码格（workbenchFocus 同款粘性：非 src 格抢焦点不清）。 */
+  lastTextUri: string | null;
+  /** 页签面（全组逐格）：label＝剥 `● ` 脏前缀、kind＝'editor'|'custom:verilogViz.doc'|'other'、active＝活动格。 */
+  visibleTabs: { label: string; kind: string; active: boolean }[];
+}
+/** 工作台上下文上行（fire-and-forget——上行失败静默，下一拍 dockview 事件照补；⛔ 阻 UI 等宿主回执）。
+ *  `null`＝工作台离场清槽（卸载/换根——旧上下文留宿主＝下一发 ctxSnapshot 报过期假话）。 */
+export function bridgeReportWorkbenchContext(ctx: WorkbenchCtxReport | null): void {
+  void rpc('reportWorkbenchContext', ctx).catch(() => { });
+}
+
 /** `writeTextFile` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺的抽取截断，先例＝SourceBody 注）。
  *  `snapshot`＝这一盖留的第几版（新建＝null）；两壳同一颗实现体，桌面 Rust 与本壳 dispatch 都交这颗（R294／#193）。 */
 export interface WriteReceipt { path: string, bytes: number, created: boolean, replacedBytes: number | null, snapshot: number | null }

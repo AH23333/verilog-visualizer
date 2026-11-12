@@ -669,11 +669,13 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     },
     DesktopTool {
         // 2026-11-04 §2.3 第一梯队 13/15。activeSandboxDoc/openDocs＝BridgeHost::current_doc 读面；
-        // 桌面无文本编辑器/页签组/编译面板 ⇒ activeEditor/lastTextUri 恒 null、visibleTabs 恒 []、
-        // compilePanel 恒 {open:false,lastJob:null}（工具自述「全字段可 null，null 也是真话」＝如实，⛔ 造假）。
+        // R441／#205 交真相：activeEditor/lastTextUri/visibleTabs＝工作台上行真值（reportWorkbenchContext
+        // 通道——webview 随 dockview 事件防抖推、宿主进程级槽收着折进；工作台缺席〔boot 窗/重载窗/台架〕
+        // ⇒ null/[] 照实）；compilePanel 恒 {open:false,lastJob:null}（桌面无那颗 VS Code 面板——上行通道
+        // 也 ⛔ 编它）。三面形状镜像扩展壳 toolsDomain（两壳同键同语义）。
         id: "sys.ctxSnapshot",
         title: "宿主隐式态快照（如实转述）",
-        description: "L2「现场是什么」：活动编辑器/最后文本 uri/沙盒粘滞档/编译 Panel 与最近编译单/活画布清单/可见页签。专治 P3（隐式上下文劫持族）：agent ⛔ 猜\"现在是谁\"——一切写操作的目标仍须显式实参，这颗只供**看见**。全字段可 null，null 也是真话。⚠ 桌面读法在册：无文本编辑器与页签组 ⇒ activeEditor/lastTextUri 恒 null、visibleTabs 恒 []；无编译面板 ⇒ compilePanel 恒 {open:false,lastJob:null}；activeSandboxDoc/openDocs＝当前画布档（单文档壳）。",
+        description: "L2「现场是什么」：活动编辑器/最后文本 uri/沙盒粘滞档/编译 Panel 与最近编译单/活画布清单/可见页签。专治 P3（隐式上下文劫持族）：agent ⛔ 猜\"现在是谁\"——一切写操作的目标仍须显式实参，这颗只供**看见**。全字段可 null，null 也是真话。⚠ 桌面读法在册：activeEditor/lastTextUri/visibleTabs＝reportWorkbenchContext 通道上行真值（工作台在场随事件推、推入根相对折绝对斜杠形；缺席〔boot 窗/重载窗/台架〕＝null/[] 照实）；compilePanel 恒 {open:false,lastJob:null}（桌面无那颗 VS Code 面板）；activeSandboxDoc/openDocs＝当前画布档（单文档壳）。",
         returns: "activeEditor:{path:string|null,languageId:string}|null, lastTextUri:string|null, activeSandboxDoc:{name:string,role:'circuit'|'part'}|null, compilePanel:{open:boolean,lastJob:{entry:string,files:number,refs:number}|null}, openDocs:{name:string,dirty:boolean}[], visibleTabs:{label:string,kind:string,active:boolean}[]",
         perm: "read",
         side_effects: "none",
@@ -1294,6 +1296,10 @@ pub trait BridgeHost {
     /// 宿主隐式态读面（sys.getStatus／sys.ctxSnapshot 的 openDocs/activeSandboxDoc 正本）：
     /// 当前画布文档的根相对名（桌面单文档壳＝`AppState.open_doc` 一颗槽）。台架宿主⛔ 有窗 ⇒ 显式 None。
     fn current_doc(&self) -> Option<String>;
+    /// R441／#205：工作台上下文读面（sys.ctxSnapshot 的 activeEditor/lastTextUri/visibleTabs 正本）：
+    /// 进程级槽的最新一次上行推送（`reportWorkbenchContext` 臂写的——webview 随 dockview 事件防抖推）。
+    /// 默认 None＝台架/boot 窗/重载窗 ⛔ 有工作台（那三面对「没有工作台」照旧交诚实值）。
+    fn workbench_ctx(&self) -> Option<Value> { None }
     /// F2（P2-1·设计稿 §4.1）：MCP 调用上屏——每枪一对 agent 事件（tool_use＝invoke／shell＝回执摘要）。
     /// 形状＝共享前端词表在册的那两颗（agentHost.ts 的 AgentEvent——⛔ 自造新词）；sessionId 恒空串
     /// （MCP 枪不属于任何聊天 session；AIPanel 的全局订阅吃得到，run 流的 sid 过滤与这条互不干扰）。
@@ -1394,6 +1400,8 @@ impl BridgeHost for TauriHost {
     fn current_doc(&self) -> Option<String> {
         self.app.state::<crate::AppState>().open_doc.lock().unwrap().clone()
     }
+    /// R441／#205：生产宿主读进程级槽（webview 那窗的最近一次上行；FakeHost 用槽预置＝同一颗 trait 面）。
+    fn workbench_ctx(&self) -> Option<Value> { workbench_ctx() }
 }
 
 /// agent 递的 uri＝根相对或工程内 fsPath 两形都收（扩展壳 argUri 同语义）：
@@ -3656,12 +3664,76 @@ fn sys_get_status_json(root: &Path, contract: &Value, current_doc: Option<String
     })
 }
 
+/// R441／#205：工作台上下文的进程级槽（`static`——一进程一工作台，先例＝agent.rs 的 `CURRENT` 那族）。
+/// 谁写：`reportWorkbenchContext` 上行臂（webview 的 dockview 事件防抖推）；谁读：`sys_ctx_snapshot_json`
+/// 经 `BridgeHost::workbench_ctx`（TauriHost 读这颗全局，FakeHost 用槽预置——同一颗 trait 面）。
+/// 缺席（boot 窗/重载窗/台架）＝ None ⇒ ctxSnapshot 三面回旧诚实值——「没有工作台」的真话。
+static WORKBENCH_CTX: Mutex<Option<Value>> = Mutex::new(None);
+
+/// 槽的取那半（TauriHost::workbench_ctx 与测试对账直读共用；锁中毒＝沿毒锁取值——那颗锁只在短临界区碰）。
+pub(crate) fn workbench_ctx() -> Option<Value> {
+    WORKBENCH_CTX.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+/// `reportWorkbenchContext`（deskLocal・rpc 面）本体：工作台→宿主上下文上行（fire-and-forget——
+/// 成功回 Null 无读数面，读数走 sys.ctxSnapshot）。三面形状闸逐位（⛔ 静默吞——吞了坏推送＝
+/// 宿主持旧上下文答「现场是什么」，比缺数据更坏）：
+///  · `activeEditor`：null 或 {path:根相对, languageId:string}（api_rel 那把闸——绝对/越根当场拒）；
+///  · `lastTextUri`：null 或根相对（同闸）；
+///  · `visibleTabs`：[{label,kind,active}] 逐键 typed；
+/// 三键缺一即拒（推送方三面俱全——缺键＝形状漂移，⛔ 默认补）。`args`＝Value::Null ⇒ 清槽
+/// （工作台离场——boot 窗/重载窗/关最后一格；回包照 Null）。拒单⛔ 冲掉已入库好值（校验全过才落槽）。
+pub(crate) fn report_workbench_context_at(args: Value) -> Result<Value, String> {
+    if args.is_null() {
+        *WORKBENCH_CTX.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        return Ok(Value::Null);
+    }
+    let obj = args.as_object().ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：实参须是三面对象（activeEditor/lastTextUri/visibleTabs）或 null（离场清槽）"))?;
+    for k in ["activeEditor", "lastTextUri", "visibleTabs"] {
+        if !obj.contains_key(k) {
+            return Err(errf("BAD_ARGS", format!("reportWorkbenchContext 缺三面键之一：{k}（推送方三面俱全——缺键＝形状漂移，⛔ 默认补）")));
+        }
+    }
+    let active_editor = match obj.get("activeEditor") {
+        Some(Value::Null) | None => Value::Null,
+        Some(v) => {
+            let path = v.get("path").and_then(|p| p.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：activeEditor.path 要根相对字符串"))?;
+            let lang = v.get("languageId").and_then(|l| l.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：activeEditor.languageId 要字符串"))?;
+            json!({ "path": crate::protocol::api_rel(path)?, "languageId": lang })
+        }
+    };
+    let last_text = match obj.get("lastTextUri") {
+        Some(Value::Null) | None => Value::Null,
+        Some(v) => {
+            let rel = v.as_str().ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：lastTextUri 要根相对字符串或 null"))?;
+            Value::String(crate::protocol::api_rel(rel)?)
+        }
+    };
+    let tabs_src = obj.get("visibleTabs").ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext 缺三面键之一：visibleTabs"))?;
+    let tabs_arr = tabs_src.as_array().ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：visibleTabs 要数组（{label,kind,active} 逐键）"))?;
+    let mut visible_tabs: Vec<Value> = Vec::with_capacity(tabs_arr.len());
+    for t in tabs_arr {
+        let label = t.get("label").and_then(|x| x.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 label 要字符串"))?;
+        let kind = t.get("kind").and_then(|x| x.as_str()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 kind 要字符串"))?;
+        let active = t.get("active").and_then(|x| x.as_bool()).ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：页签 active 要布尔"))?;
+        visible_tabs.push(json!({ "label": label, "kind": kind, "active": active }));
+    }
+    *WORKBENCH_CTX.lock().unwrap_or_else(|p| p.into_inner()) = Some(json!({
+        "activeEditor": active_editor,
+        "lastTextUri": last_text,
+        "visibleTabs": visible_tabs,
+    }));
+    Ok(Value::Null)
+}
+
 /// `sys.ctxSnapshot`（mcp 面）＝牌与契约那 6 键（L2「现场是什么」——只供**看见**，写目标仍须显式实参）。
-/// 桌面诚实值（名册注释在册）：activeEditor/lastTextUri/visibleTabs＝桌面壳没有文本编辑器与页签组
-/// ⇒ null／[]（工具自述「全字段可 null，null 也是真话」）；compilePanel＝{open:false, lastJob:null}
-/// （桌面无那颗 VS Code 面板与最近编译单内存态）；activeSandboxDoc＝current_doc 里那颗 .djs
+/// R441／#205 交真相：activeEditor/lastTextUri/visibleTabs 三面＝工作台上行真值（`BridgeHost::workbench_ctx`
+/// ——TauriHost 读进程级槽/FakeHost 读预置槽）；工作台缺席（boot 窗/重载窗/台架）⇒ null/[] 旧诚实值
+/// （工具自述「全字段可 null，null 也是真话」＝如实，⛔ 造假）。路径推入根相对、出面折绝对斜杠形
+/// （与 activeSandboxDoc.name 同形——镜像扩展壳 fsPath 那把尺）。compilePanel＝{open:false,lastJob:null}
+/// （桌面无那颗 VS Code 面板——上行通道也 ⛔ 编它）；activeSandboxDoc＝current_doc 里那颗 .djs
 /// （role＝根表 circuits 名单口径，与沙盒树同一把尺）；openDocs 与 sys.getStatus 同一颗产地。
-fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>) -> Value {
+fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>, ctx: Option<Value>) -> Value {
     let active_sandbox = current_doc
         .as_deref()
         .filter(|d| d.to_lowercase().ends_with(".djs"))
@@ -3674,13 +3746,21 @@ fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>) -> Value {
                 "role": if circuits.iter().any(|c| c == rel) { "circuit" } else { "part" },
             })
         });
+    // R441／#205：三面折入（上行真值——形状由上行臂校验过，这里只折形不设第二道闸）。
+    let ctx = ctx.unwrap_or(Value::Null);
+    let active_editor = ctx.get("activeEditor").filter(|v| !v.is_null()).map(|v| json!({
+        "path": root.join(v.get("path").and_then(|p| p.as_str()).unwrap_or("")).to_string_lossy().replace('\\', "/"),
+        "languageId": v.get("languageId").cloned().unwrap_or(Value::Null),
+    }));
+    let last_text = ctx.get("lastTextUri").and_then(|v| v.as_str())
+        .map(|rel| root.join(rel).to_string_lossy().replace('\\', "/"));
     json!({
-        "activeEditor": Value::Null,
-        "lastTextUri": Value::Null,
+        "activeEditor": active_editor.unwrap_or(Value::Null),
+        "lastTextUri": last_text.map(Value::String).unwrap_or(Value::Null),
         "activeSandboxDoc": active_sandbox.unwrap_or(Value::Null),
         "compilePanel": { "open": false, "lastJob": Value::Null },
         "openDocs": open_docs_face(root, current_doc.as_deref()),
-        "visibleTabs": [],
+        "visibleTabs": ctx.get("visibleTabs").cloned().unwrap_or(json!([])),
     })
 }
 
@@ -3924,7 +4004,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         "sys.listTools" => Ok(tools_list_json(&contract)),
         "sys.ping" => Ok(sys_ping_json(root)),
         "sys.getStatus" => Ok(sys_get_status_json(root, &contract, host.current_doc())),
-        "sys.ctxSnapshot" => Ok(sys_ctx_snapshot_json(root, host.current_doc())),
+        "sys.ctxSnapshot" => Ok(sys_ctx_snapshot_json(root, host.current_doc(), host.workbench_ctx())),
         "sys.readAudit" => read_audit(root, &args),
         "sys.describeTool" => describe_tool(root, &args),
         "sys.selfCheck" => Ok(self_check(root, &args)),

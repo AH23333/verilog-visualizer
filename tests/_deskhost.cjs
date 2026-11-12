@@ -57,7 +57,7 @@ async function installDeskOps(page, spec) {
       if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
       return rel;
     };
-    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'copyPath', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText', 'setDocRole'];
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'copyPath', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText', 'setDocRole', 'reportWorkbenchContext'];
     // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
     const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
       err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
@@ -381,6 +381,15 @@ async function installDeskOps(page, spec) {
         writeFs(tab);
         return done(m, m.method, { path: rel, bytes: src.length, created: true, replacedBytes: null, snapshot: null }) || true;
       }
+      // R441／#205：工作台上下文上行（sys.ctxSnapshot 三面的数据源——webview 随 dockview 事件防抖推）。
+      // **形状替身**：真校验（三键缺一拒／api_rel 路径闸／visibleTabs 逐键 typed）归 cargo 那两案
+      // （`report_workbench_context_arm_validates_stores_and_clears`＋`sys_ctx_snapshot_reflects_pushed_workbench_context`）——
+      // 这里只负责活闸要钉的事：那一发真到宿主边界（calls 里 args 即推送载荷）＋回 null data
+      // （⇔ 真宿主 report_workbench_context_at 成功回包的形状）。⛔ 二写判据（#167e 那一族）。
+      if (m.method === 'reportWorkbenchContext') {
+        desk.wbCtx = args;   // 末次推送载荷单存一颗（活闸读数方便——calls 里也有，别翻）
+        return done(m, m.method, null) || true;
+      }
       // writeTextFile
       {
         const rel = badRel(args.path);
@@ -457,6 +466,7 @@ async function deskReadout(page) {
       replies: d ? d.replies.slice() : [],
       seq: d ? d.seq.slice() : [],
       fail: d ? Object.assign({}, d.fail) : {},
+      wbCtx: d ? (d.wbCtx || null) : null,   // R441：末次工作台上下文推送载荷（reportWorkbenchContext 臂单存的那颗）
       fs,
     };
   });

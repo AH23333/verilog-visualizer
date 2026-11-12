@@ -2501,3 +2501,73 @@ describe('UI 拉齐批 B78：model 台账（关 tab ⛔ 销 undo——干净关�
     }
   });
 });
+
+/** R441／#205：sys.ctxSnapshot 交真相——工作台→宿主上下文上行通道（deskLocal・webview 三面推送）。
+ *  修的谎：桌面工作台明明在场，宿主对 agent 永远答「什么都没有」（activeEditor/lastTextUri/
+ *  visibleTabs 恒 null/[]）＝过期假话。修法＝上行通道：webview 侧 collect 现问（⛔ 快照——
+ *  发话那一刻读）＋dockview 事件防抖推＋宿主进程级槽＋ctxSnapshot 三面折入；工作台缺席
+ *  （boot 窗/重载窗/台架）＝旧诚实值照旧——null 也是真话的合法支，两面都是真话才叫交真相。 */
+describe('R441／#205：工作台上下文上行（sys.ctxSnapshot 三面交真相・deskLocal・⛔ 进契约・⛔ 进扩展 dispatch）', () => {
+  const proto441 = read('src-tauri/src/protocol.rs');
+  const mcp441 = read('src-tauri/src/mcpserver.rs');
+  const mcpTest441 = read('src-tauri/src/mcpserver.test.rs');
+  const desktop441 = read('src/lib/host/desktop.ts');
+  const report441 = stripComments(read('src/app/workbenchContextReport.ts'));
+  const focus441 = stripComments(read('src/app/workbenchFocus.ts'));
+  const shell441 = stripComments(read('src/app/IdeShell.tsx'));
+
+  it('R441a Rust 面：rpc dispatch 臂＋进程级槽＋上行臂本体（形状闸⛔ 静默吞）＋trait 读面＋折入＋cargo 行为案', () => {
+    expect(proto441, 'rpc dispatch 臂（deskLocal——gate_rpc 放行链：契约查无 ref 天然放行）').toContain('"reportWorkbenchContext" => crate::mcpserver::report_workbench_context_at(args),');
+    expect(mcp441, '进程级槽（进程内唯一工作台——先例＝agent.rs CURRENT 那族）').toContain('static WORKBENCH_CTX:');
+    expect(mcp441, '上行臂本体').toContain('pub(crate) fn report_workbench_context_at(args: Value) -> Result<Value, String> {');
+    expect(mcp441, '读面（槽的取那半——臂存这半取）').toContain('pub(crate) fn workbench_ctx() -> Option<Value> {');
+    // 形状闸：歪推送带码拒单（⛔ 静默吞——吞了＝宿主持旧上下文答「现场是什么」，比缺数据更坏）。
+    // ⚠ 拒单字面钉的是 `errf("BAD_ARGS"` 而⛔ 是成品 `[API_BAD_ARGS]`：errf 本体（protocol.rs）
+    // 会在运行期补 `[API_…]` 前缀——臂内手打成品前缀＝双前缀（mcpserver.rs 旧调用 L1771 那族的已知病）。
+    const arm441 = mcp441.slice(mcp441.indexOf('fn report_workbench_context_at'), mcp441.indexOf('fn report_workbench_context_at') + 2600);
+    expect(arm441, '三面形状闸带码拒单（errf 交码——成品前缀运行期补）').toContain('errf("BAD_ARGS"');
+    expect(arm441, '清槽支（Value::Null＝工作台离场——boot 窗/重载窗/关最后一格）').toContain('Value::Null');
+    // trait 读面：默认 None（台架照实缺席）＋TauriHost 覆写读全局
+    expect(mcp441, 'trait 默认＝None（台架 ⛔ 有工作台）').toContain('fn workbench_ctx(&self) -> Option<Value> { None }');
+    expect(mcp441, 'TauriHost 覆写读全局').toContain('fn workbench_ctx(&self) -> Option<Value> { workbench_ctx() }');
+    // 折入：ctxSnapshot 三面吃宿主读面（⛔ 硬编码 null/[] 那族回来）
+    expect(mcp441, '折入签名（宿主读面进参——FakeHost 槽/TauriHost 全局同一颗 trait 面）')
+      .toContain('fn sys_ctx_snapshot_json(root: &Path, current_doc: Option<String>, ctx: Option<Value>) -> Value {');
+    expect(mcp441, '工具卡改口（上行通道在册——旧「恒 null」自述退役）').toContain('reportWorkbenchContext 通道');
+    // cargo 行为案在场（读面折入＋上行臂校验/存/清两案）
+    expect(mcpTest441, '读面行为案').toContain('fn sys_ctx_snapshot_reflects_pushed_workbench_context()');
+    expect(mcpTest441, '上行臂行为案').toContain('fn report_workbench_context_arm_validates_stores_and_clears()');
+  });
+
+  it('R441b 前端面：桥（rpc 调用住 desktop.ts——前端调用表尺的第三源）＋collect/reporter 模块＋workbenchFocus by-id 读面＋IdeShell 接线', () => {
+    expect(desktop441, 'payload 面（命名 interface——泛型实参⛔ 带分号，先例＝SourceBody）').toContain('export interface WorkbenchCtxReport {');
+    expect(desktop441, '桥面（fire-and-forget——上行失败静默，下一拍 dockview 事件照补）').toContain('export function bridgeReportWorkbenchContext(ctx: WorkbenchCtxReport | null): void {');
+    expect(desktop441, 'rpc 调用（vscodeShell「前端调用表」尺的抽取面）').toContain("rpc('reportWorkbenchContext', ctx)");
+    // 新模块：collect 纯函数＋reporter 防抖工厂＋doc kind 镜像字面
+    expect(report441, 'collect 纯函数（三面现问）').toContain('export function collectWorkbenchContext(api: DockviewApi): WorkbenchCtxReport {');
+    expect(report441, 'reporter 工厂（push 注入＝node 环境可测；默认真桥）')
+      .toContain('export function createWorkbenchReporter(api: DockviewApi, push: (ctx: WorkbenchCtxReport | null) => void = bridgeReportWorkbenchContext): WorkbenchReporter {');
+    expect(report441, 'doc 格 kind＝扩展壳 custom editor 镜像（DOC_VIEW_TYPE 同串）').toContain("'custom:verilogViz.doc'");
+    expect(report441, '粘滞文本面＝workbenchFocus 现问（⛔ 第二颗粘性台账）').toContain('currentFocus()?.path ?? null');
+    // workbenchFocus 新读面：按面板 id 现问（activeEditor 面的数据源——键＝面板 id ⛔ path）
+    expect(focus441, 'by-id 现问导出').toContain('export function sourceEditorById(id: string): SourceEditorEntry | null {');
+    // IdeShell 接线：[api] effect——四条事件腿＋起手推＋卸载 stop
+    expect(shell441, 'reporter 接线').toContain('const reporter = createWorkbenchReporter(api);');
+    expect(shell441, '活动格腿').toContain('api.onDidActivePanelChange(() => reporter.fire()),');
+    expect(shell441, '加格腿').toContain('api.onDidAddPanel(() => reporter.fire()),');
+    expect(shell441, '关格腿').toContain('api.onDidRemovePanel(() => reporter.fire()),');
+    expect(shell441, '布局腿').toContain('api.onDidLayoutChange(() => reporter.fire()),');
+    expect(shell441, '起手推（onReady 后现场已在）').toContain('reporter.fire();');
+    expect(shell441, '卸载＝stop（取消挂起＋推清槽——旧上下文留宿主＝过期假话）').toContain('reporter.stop();');
+    expect((shell441.match(/wbFireRef\.current\?\.\(\);/g) || []).length, '三点补拍（openCanvas existing 支/openDoc existing 支/改名 sweep——updateParameters/setTitle ⛅ dockview 事件）').toBe(3);
+  });
+
+  it('R441c 登记三处＋⛔ 进契约＋⛔ 进扩展 dispatch＋假宿主应答臂＋名册改口', () => {
+    expect(deskRoster('reportWorkbenchContext'), '两份 DESK_LOCAL_RPC 逐字相同・这批那颗都在（⛔ 钉尾巴字面，见 deskRoster 头注）').toBe(true);
+    expect(deskHostRoster('reportWorkbenchContext'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
+    expect(read('tests/_deskhost.cjs'), '假宿主应答臂（形状替身）在').toContain("if (m.method === 'reportWorkbenchContext')");
+    expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约（agent 面有这颗＝R170 反尺）').not.toContain('reportWorkbenchContext');
+    expect(read('extension/src/dispatch.ts'), '⛔ 进扩展壳 dispatch（扩展壳 truths 走 vscode API，桌面工作台独有通道）').not.toContain('reportWorkbenchContext');
+    expect(read('shared/desktopReplyFaces.json'), 'ctxSnapshot note 改口（上行通道在册——旧「恒 null」注退役）').toContain('reportWorkbenchContext');
+  });
+});
