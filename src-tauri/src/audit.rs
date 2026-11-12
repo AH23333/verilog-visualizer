@@ -63,12 +63,14 @@ static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), (fs:
  * RT-27② 第二刀焊死：临界区整段收进跨进程追加锁（audit_append_lock），同档续行串成一条直线。 */
 
 /// 追加前的链尾裁决：档长 ≠ 我们已知的那一拍 ⇒ 尾行现读现认；相等 ⇒ 快路。交回（该用的 prev，新档长）。
+/// R452/#218・L6：metadata 问不出 ≠ 档没长——旧形 unwrap_or(known_len) 按没长处理＝拿陈旧
+/// prev 硬签（H1 的单发版：他方续行后那一颗起链断）。问不出就按长过走重扫（长度用读盘字节数；
+/// 读也败＝档真不在了，known_len 原地）。
 fn adopt_tail_if_grew(path: &Path, prev: &str, known_len: u64) -> (String, u64) {
-    let cur = fs::metadata(path).map(|m| m.len()).unwrap_or(known_len);
-    if cur != known_len {
-        (last_signed_mac_of(path), cur)
-    } else {
-        (prev.to_string(), known_len)
+    match fs::metadata(path).map(|m| m.len()) {
+        Ok(cur) if cur == known_len => (prev.to_string(), known_len),
+        Ok(cur) => (last_signed_mac_of(path), cur),
+        Err(_) => (last_signed_mac_of(path), fs::read(path).map(|b| b.len() as u64).unwrap_or(known_len)),
     }
 }
 
@@ -174,16 +176,26 @@ fn mac_key() -> Option<&'static [u8]> {
         .as_deref()
 }
 
-/// 一颗档的链尾 mac（末行带 mac＝它；末行 unsigned 或档不在＝空串＝链从这重起）。
+/// 一颗档的链尾 mac：从末行**往前**扫到第一颗带 mac 的行＝它（roll 尾按读侧同规续 chainFrom）。
+/// R452/#218・H1（R451 审查批）：旧形只看末行——尾行无签（他方壳宿主续行）或撕裂残行 ⇒ 交回
+/// 空串＝写侧链从空重起，而读侧 verify_day 的 prev 只在 verified 行上推进、任何情形不回空 ⇒
+/// 之后每颗桌面带签行全按上一颗 verified 的 prev 重算＝**整段级联冤判 bad**（账没坏、读数撒谎；
+/// RT-27/4981a92「采纳带签尾」只扫了有签尾这张脸，无签/撕裂尾反而被改写成必断）。前扫＝写侧
+/// prev 与读侧链推进到同一处。档不在/全无签＝空串＝链从这重起（照旧）。
 fn last_signed_mac_of(path: &Path) -> String {
     let Ok(raw) = fs::read_to_string(path) else { return String::new() };
     for l in raw.lines().rev() {
         if l.trim().is_empty() {
             continue;
         }
-        return serde_json::from_str::<Value>(l).ok()
-            .and_then(|v| v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()))
-            .unwrap_or_default();
+        // 撕裂/异形尾行：跳过续扫（拿它当链尾＝空串重起＝级联冤判）
+        let Ok(v) = serde_json::from_str::<Value>(l) else { continue };
+        // 无签尾行：跳过续扫（同上）
+        let Some(existing) = v.get("mac").and_then(|m| m.as_str()).map(|s| s.to_string()) else { continue };
+        if v.get("ref").and_then(|r| r.as_str()) == Some("audit.roll") {
+            return v.get("chainFrom").and_then(|c| c.as_str()).map(|s| s.to_string()).unwrap_or(existing);
+        }
+        return existing;
     }
     String::new()
 }
@@ -363,8 +375,25 @@ pub(crate) fn ensure_sealed(root: &Path) {
 }
 
 /// 迁移本体：现存 trace-*.jsonl 逐颗补签（无签解析行补 mac；解不动的包 raw 再签），写标记＋落一行 seal 账。
+/// R452/#218・H2（R451 审查批）：迁移＝整档「读→截断重写」，与追加支的 write_all 同场竞速——
+/// 旧形全程不取跨进程追加锁（ensure_sealed 又在追加锁之前调）⇒ 两窗首启同封时，对面持锁
+/// append 的整行落进本侧截断窗被抹、对面 LIVE 缓存与盘面分叉 ⇒ 之后每行链断＝strict 下永久
+/// bad（a4b316f/RT-27② 焊的是追加支，封档支漏在锁外）。修＝迁移整段收进同一颗 append.lock；
+/// seal 账行（log_ref 的落账路要拿同一颗锁）必须在锁释放（drop 守卫）之后落——锁内递归
+/// log_ref＝同进程自锁死（LockFileEx 同进程不同柄照样互斥）。
 fn seal_now(root: &Path, key: &[u8]) {
     let dir = root.join(".vv").join("audit");
+    // 异常恢复面④同款：工程根不在盘上 ⇒ ⛔ create_dir_all（复活被删目录）；锁落不下去＝本拍放弃封档。
+    if root.exists() {
+        let _ = fs::create_dir_all(&dir);
+    }
+    let _seal_guard = match audit_append_lock(&dir) {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("[vv-audit] 封档迁移拿不到追加锁（{}: {e}）——本拍放弃封档，下颗落账再试", dir.display());
+            return;
+        }
+    };
     let mut sealed_files = 0usize;
     let mut day_pins: serde_json::Map<String, Value> = serde_json::Map::new();   // RT-30：封档钉名册（日→尾签）
     if let Ok(rd) = fs::read_dir(&dir) {
@@ -402,12 +431,18 @@ fn seal_now(root: &Path, key: &[u8]) {
                 out.push_str(&serde_json::to_string(&v).unwrap_or_default());
                 out.push('\n');
             }
-            if !out.is_empty() && fs::write(&path, &out).is_ok() {   // writeSites：审计账迁移回写（封档补签）
+            let wrote = !out.is_empty() && fs::write(&path, &out).is_ok();   // writeSites：审计账迁移回写（封档补签）
+            if wrote {
                 sealed_files += 1;
             }
-            // 钉名册收**在场**的日档（读不进的那颗不入册＝它日后能被读时按「名册外的过去日」判 bad——宁严 ⛔ 漏）
+            // 钉名册收**在场**的日档（读不进的那颗不入册＝它日后能被读时按「名册外的过去日」判 bad——宁严 ⛔ 漏）。
+            // R452/#218・M2：名册只钉**真落盘**的尾签——旧形 fs::write 失败也照 insert 内存重写文的尾签
+            // ⇒ 盘上原文与钉对不上＝该日整档永假 bad（把写失败的事故报成篡改的假严）。写不进＝不入册
+            // （同「读不进」待遇）。out 空＝档本无有效行，钉空尾签与盘面一致（照旧）。
             if let Some(day) = name.strip_prefix("trace-").and_then(|s| s.strip_suffix(".jsonl")) {
-                day_pins.insert(day.to_string(), json!(tail_mac_of_text(&out)));
+                if wrote || out.is_empty() {
+                    day_pins.insert(day.to_string(), json!(tail_mac_of_text(&out)));
+                }
             }
         }
     }
@@ -416,6 +451,7 @@ fn seal_now(root: &Path, key: &[u8]) {
     // v2＝v1 全键（`mac` 语义不变＝扩展壳互认不断）＋`days`/`registryMac`（RT-30 日档钉）
     let marker = json!({ "v": 2, "at": now_iso().0, "files": sealed_files, "days": days_val, "registryMac": registry_mac, "mac": hmac_sha256_hex(key, b"vv-audit-seal-v1")[..16] });
     let _ = fs::write(root.join(".vv").join("audit-seal.json"), format!("{marker}\n"));   // writeSites：封档标记（审计通道的证，⛔ 工程作品）
+    drop(_seal_guard);   // H2：先放锁再落账——log_ref 的落账路要拿同一颗 append.lock（锁内递归＝自锁死）
     // seal 账行只在真迁过档才落（全新工程＝标记一写就是封档态，首行本身就带签＝无需多说一句）
     if sealed_files > 0 {
         log_ref(root, "audit", "audit.seal", "auto", 0, &trace_id(), &json!({ "files": sealed_files }),
@@ -980,6 +1016,114 @@ mod tests {
         assert!(raw.contains("\"raw\":\"\\\"verdict}\\\"\""), "裸字符串行须包 raw 保留: {raw}");
         let (_served, integ) = verify_day(&root, &raw, &day);
         assert_eq!(integ["bad"], json!(0), "封过后读侧零冤判（三行＋seal 账行全真签）: {integ}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R452/#218・H1（R451 审查批）：写侧链尾裁决与读侧链推进不对称——尾行无签（他方壳宿主
+    /// 续行）或撕裂残行时 last_signed_mac_of 只看末行交回空串＝写侧链从空重起，而读侧
+    /// verify_day 的 prev 只在 verified 行上推进、任何情形不回空 ⇒ 那之后每颗桌面带签行全按
+    /// 上一颗 verified 的 prev 重算＝**整段级联冤判 bad**（账没坏、读数撒谎；RT-27/4981a92
+    /// 「采纳带签尾」只扫了有签尾这张脸，无签/撕裂尾反而被改写成必断）。修＝前扫：跳过无签/
+    /// 撕裂尾行取最后一颗带签行（roll 尾按读侧同规续 chainFrom）——写侧 prev 与读侧链推进
+    /// 到同一处。两张脸挤同一颗：无签尾＋撕裂尾。反向自证：摘前扫（退回只看末行）⇒ l3/l4
+    /// 级联冤判＝本格红。
+    #[test]
+    fn an_unsigned_or_torn_tail_does_not_restart_the_signing_chain() {
+        let root = std::env::temp_dir().join(format!("vv-r452h1-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let Some(k) = mac_key() else {
+            eprintln!("vv-r452h1：钥匙缺席的机器跳过签名面");
+            return;
+        };
+        let mk = |tool: &str| json!({
+            "ts": "2026-11-12T01:02:03Z", "traceId": "r4520001", "tool": tool, "ref": tool,
+            "subject": "agent", "channel": "mcp", "verdict": "auto", "ms": 0.1,
+            "argsDigest": "", "configHash": "0000000000000000", "note": ""
+        });
+        let mut l1 = mk("sys.ping");
+        let mac1 = sign_line(k, "", &l1);
+        l1["mac"] = json!(mac1);
+        let mut l2 = mk("sys.listTools");
+        let mac2 = sign_line(k, &mac1, &l2);
+        l2["mac"] = json!(mac2);
+        let day = today();
+        let file = dir.join(format!("trace-{day}.jsonl"));
+        fs::write(&file, format!("{l1}\n{l2}\n")).unwrap();
+        seal_now(&root, k);   // 封档就位（marker v2）＋尾部落一颗 audit.seal 账行（链：l1→l2→seal）
+        assert_eq!(last_signed_mac_of(&file).len(), 16, "seal 账行带签在尾（夹具就位）");
+        // 脸①：第三方无签续行（他方壳宿主/旧版残骸）垫尾——strict 下它自己 bad（该的），
+        // 但它⛔ 顶掉写侧的 prev：之后桌面落的 l3 必须接在 seal 账行的尾签上（前扫）。
+        let mut bare = fs::OpenOptions::new().append(true).open(&file).unwrap();
+        bare.write_all(b"{\"tool\":\"other.host\",\"note\":\"unsigned tail\"}\n").unwrap();
+        drop(bare);
+        log(&root, "sys.readAudit", "auto", 1, "r4520002", &json!({}), None, "agent", "mcp");
+        let raw = fs::read_to_string(&file).unwrap();
+        let (_served, integ) = verify_day(&root, &raw, &day);
+        assert_eq!(integ["bad"], json!(1), "只有无签行自己 bad，l3 ⛔ 级联冤判: {integ}");
+        assert_eq!(integ["verified"], json!(4), "l1/l2/seal/l3 四颗带签行全验过: {integ}");
+        // 脸②：撕裂残行（整行在但 JSON 断头）垫尾——同判：残行 bad，l4 照接前扫出的 l3 尾签。
+        let mut bare2 = fs::OpenOptions::new().append(true).open(&file).unwrap();
+        bare2.write_all(b"{\"tool\":\"other.host\",\"note\":\"tor\n").unwrap();
+        drop(bare2);
+        log(&root, "sys.readAudit", "auto", 1, "r4520003", &json!({}), None, "agent", "mcp");
+        let raw2 = fs::read_to_string(&file).unwrap();
+        let (_served2, integ2) = verify_day(&root, &raw2, &day);
+        assert_eq!(integ2["bad"], json!(2), "无签＋撕裂两颗 bad，带签行 ⛔ 连坐: {integ2}");
+        assert_eq!(integ2["verified"], json!(5), "l1-l4＋seal 五颗带签行全验过: {integ2}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R452/#218・H2 源码钉：seal_now 的锁序——迁移（整档「读→截断重写」）持跨进程追加锁
+    /// （与追加支同一颗 append.lock——对面持锁 append 的整行落进本侧截断窗被抹＝丢行断链）；
+    /// seal 账行（log_ref 的落账路自己要拿同一颗锁）必须在锁释放（drop 守卫）之后落——
+    /// 锁内递归 log_ref＝同进程自锁死（LockFileEx 同进程不同柄照样互斥）。
+    /// 反向自证：迁移摘锁（或 log_ref 挪回锁内——后者真机上脸＝挂死）＝本钉红。
+    #[test]
+    fn seal_migration_rewrites_under_the_append_lock_and_logs_the_seal_line_outside_it() {
+        let src = include_str!("audit.rs");
+        let body = src.split("fn seal_now(").nth(1).unwrap_or("").split("\nfn ").next().unwrap_or("");
+        assert!(!body.is_empty(), "seal_now 本体没找到（改名了？钉要跟着改）");
+        let lock_at = body.find("audit_append_lock")
+            .expect("seal_now 迁移须持跨进程追加锁（#218 H2：截断重写与追加支竞速＝丢行断链）");
+        let drop_at = body.find("drop(_seal_guard)")
+            .expect("锁守卫须显式 drop＝seal 账行锁外落的形状（#218 H2）");
+        let log_at = body.find("log_ref(").expect("seal 账行仍在 seal_now 尾部");
+        assert!(lock_at < drop_at && drop_at < log_at,
+            "锁序＝拿锁→迁移→drop 放锁→seal 账行；log_ref 进锁内＝同进程自锁死");
+    }
+
+    /// R452/#218・M2：封档名册只钉**真落盘**的尾签——旧形 fs::write 失败的那颗也照 insert
+    /// 内存重写文的尾签 ⇒ 盘上原文与钉对不上＝该日整档永假 bad（把写失败的事故报成篡改的
+    /// 假严）。修＝写不进不入册（同「读不进」待遇：名册外的过去日，宁严，对的理由）。
+    /// 夹具：share_mode(FILE_SHARE_READ) 独占一颗恒过去日档（读让写不让）⇒ seal_now 重写必败。
+    /// 反向自证：摘 `wrote` 那颗条件＝失败日也入册＝本格红。
+    #[test]
+    fn a_day_that_fails_to_rewrite_is_not_pinned_in_the_seal_registry() {
+        let root = std::env::temp_dir().join(format!("vv-r452m2-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let Some(k) = mac_key() else {
+            eprintln!("vv-r452m2：钥匙缺席的机器跳过签名面");
+            return;
+        };
+        let stale = "2001-01-01";   // 恒过去日（要被迁移重写的那颗）
+        let now_day = today();
+        fs::write(dir.join(format!("trace-{stale}.jsonl")), "{\"tool\":\"x\"}\n").unwrap();
+        fs::write(dir.join(format!("trace-{now_day}.jsonl")), "{\"tool\":\"y\"}\n").unwrap();
+        // Windows：读让写不让（FILE_SHARE_READ）⇒ seal_now 的 fs::read_to_string 过、fs::write 必败
+        #[cfg(windows)]
+        let _hold = {
+            use std::os::windows::fs::OpenOptionsExt;
+            fs::OpenOptions::new().read(true).write(true).share_mode(1)
+                .open(dir.join(format!("trace-{stale}.jsonl"))).unwrap()
+        };
+        seal_now(&root, k);
+        let marker = fs::read_to_string(root.join(".vv").join("audit-seal.json")).unwrap();
+        let v: Value = serde_json::from_str(marker.trim_end()).unwrap();
+        let days = v["days"].as_object().expect("v2 标记带 days 名册");
+        assert!(!days.contains_key(stale), "写不进的过去日 ⛔ 入名册（钉意图文＝该日永假 bad）: {marker}");
+        assert!(days.contains_key(now_day.as_str()), "写成功的今天照常在册: {marker}");
         let _ = fs::remove_dir_all(&root);
     }
 
