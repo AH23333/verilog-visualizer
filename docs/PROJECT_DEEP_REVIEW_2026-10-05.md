@@ -2825,3 +2825,20 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀：**无（队列空）**——等用户令；新欠账进门时按名册纪律新开票登记（openItems ① >0 支下限 ≥1 回来对表）。
 
 *取证口径：本卷读数 2026-11-12 亲手跑批（满载 69-85%：vitest 2502 全绿・cargo 403/1/1 唯一红＝bridge 时序 flaky 单跑绿实证与 R450 零耦合・build rc0；空载 cargo 整绿补跑后置）；变异自证红面＝摘 is_object 兜底后新尺 panic 复现；尺先红＝病形下 panic 消息与用户报障逐字吻合（r450-red.log/r450-green.log/r450-mut.log/r450-cargo-full.log/r450-retry.log/r450-vitest.log/r450-build.log 全录 Temp\deveco）。*
+
+
+## 卷九十六（R451 全面深度审查批・三路深扫开四票・2026-11-12）
+- **刀**：用户令「全面深度审查当前功能是否达到要求，是否有 bug，以及 UI 是否有问题（不一致/交互逻辑/缺少）」——队列空场（卷九十五余账「等用户令」）即刻立刀。
+- **口径**：要求基线＝MAP 31 行（R447/R448 复读全 ✅＝功能面达标——本批判「达到要求」的底线证）＋KNOWN_ISSUES 用户向清单；三路并行深扫（背景 explore agents）＝Rust 近期刀位病灶／前端 UI 层／KNOWN_ISSUES 十二条复核，⛔ 抄旧台账。
+- **Rust 深扫描录（2 高 3 中 6 低）**：H1 audit 链重起语义不对称——adopt_tail_if_grew 尾行无签/撕裂交回空串、写侧链从空重起，verify_day 的 prev 只在 verified 行推进永不重置 ⇒ 尾行无签后桌面新行整段级联假 bad 挡上桌；H2 seal_now 整档截断重写在追加锁外＋ensure_sealed 在 audit_append_lock 之前调 ⇒ 两窗首启同封＝并发 append 行落截断窗被抹、LIVE 分叉链永断（a4b316f 只罩追加支，封档支裸奔）；M1 copyPath src 半边无 refuse_link_escape（工程内预置 junction 整树拷入——A2 闸 src 半缺）；M2 day_pins 钉意图不受回写成败约束（写失败日被钉永假 bad）；M3 rewind approved 后 shadow_commit/append_checkpoint 失败无补偿账行。低危六颗照录（walk_subtree 静默丢 symlink／from==to 大小写敏感比＋overwrite 自拷烧快照槽／SKIPPED・CURRENT 毒锁 unwrap 违沿毒锁纪律／rewind facts.files 无帽／PENDING_RESTORE 查置分离〔人答窗口内第二枪覆盖挂账树〕／adopt metadata 失败按没长）。已核无病面点名：R450 同族 panic（verify_day 全程 .get 不写键）、追加锁生产/测试两支同罩、raw 行验签与 roll 特判对称、写面词法闸三臂全过、AUDIT_LIMIT_CAP=200 三处一致、nonce fail-closed、rewind 先落账后执行钉。
+- **UI 深扫描录（3 中 4 低）**：中＝沙盒文件树删除无确认框（SandboxCanvas 文件删除臂）vs IDE ExplorerOps 有＋沙盒文件夹删除也有＝跨面口径不一；TitleBar「文件(F)/查看(V)」宣称访问键全 src 无 Alt 接线；「编译源码」节 openNamePrompt 预填 new_file.txt 被节 Verilog 过滤器滤走（建完立即不可见）。低＝菜单省略号口径不一；连线网络名提交失败 catch{} 照常 commit 静默吞（同场合别处必 toast）；ExplorerOps kind 'src'|'doc' 死分支（三节全 UnifiedTree）；沙盒文档节缺「新建文档」入口。i18n 1266 字面量×EN 字典**零缺项零孤儿零未译**（「审批卡英文缺项」已修实证——rewind 事实形与「请求方进程」臂在位）；快捷键/面板/主题/dockview/拖放/状态栏面包屑大纲＝验证干净。
+- **KNOWN_ISSUES 十二条复核（今日现读证据逐条）**：已修 2（三-1 剪切防自嵌〔isDescendantTarget cut 臂＋explorerTree 钉〕・三-10 词表反向闸〔i18n.test F3 六表并集〕）；维持 3（三-5 ErrorBoundary 双出口真机点验仍缺・二-5 Ctrl+C 杀树＋提示・二-10 审批重投 REEMIT_EVERY 在位）；部分 1（二-8 并发绑定覆盖——**桌面臂已修＝H1a 进程内 TABLE_WRITE_LOCK 表写锁〔protocol.rs，新发现已修面〕**；扩展 writeMeta 仍裸 RMW 零探针、跨进程＝H1c/AG-H2 裁决另案）；仍欠 6（四-6 rewind 事实行〔factsOf 无 rewind 臂〕・四-7 nonce 门牌零前端消费者〔Rust 供数侧无缺〕・二-11 设置页两区接线〔bridgeUpdateConfig 在供、SettingsPanel/openWindowDecision 两调用点未接〕・三-3 查看日志出口・2403 本体复测〔p92 T6/T7 无复跑记录〕・四-4 隐式建夹分岔待拍板）——六条系 KNOWN_ISSUES 档在册老账 ⛔ 重复开票。
+- **开票（名册 57→61，open 0→4）**：#218 audit 链竞态族三面收口（H1＋H2＋M2＋adopt metadata 低危）；#219 copyPath src 逃逸面（M1＋symlink 静默丢＋大小写比）；#220 rewind 账面三缺（M3＋facts 帽＋PENDING_RESTORE＋毒锁 unwrap 两颗顺手批）；#221 UI 一致性批（3 中 4 低七条）。PF 队列行 R451 条恰列四颗（④ 颗数相等门）。
+- **判卷读数（本批零产品码＝纯审查开票账面）**：openItems **6/6 绿**＋docPointers **12/12 绿**亲跑；vitest 全量满载两轮照录——轮① 3 红（bindingTableCaps/lib/perfBaseline 全 timed out 5000ms→三档联合复验 30/30 绿）・轮② 2 红（userTools 轮换面→单档复验 19/19 绿）＝满载轮转超时族（两轮红面轮换＋零断言红＋逐档全绿＋上棵树 R450 空载 2502/2502 在案；负载 21→77% 持续）——空载终跑后置下批开工（R447 判例同款）；cargo/build 引上一棵树（R450 空载：cargo 404/0/1・build rc0）。
+
+## 余账（此刻实况）
+- open 欠项剩 **4**：#218 #219 #220 #221（R451 审查批新开）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀：**#218（audit 链竞态族——H1 级联假 bad 最高优）→ #219 → #220 → #221**；KNOWN_ISSUES 仍欠六条老账照该档追踪。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（openItems 6/6・docPointers 12/12・vitest 满载两轮轮转超时照录＋逐档复验 30/30・19/19 绿——空载终跑后置下批，R447 判例）；三路深扫原文全录本卷（Rust/UI/KNOWN_ISSUES 三份 agent 报告摘要），变异自证不适用（零码批——R446/R449 先例）；全录 Temp\deveco\r451-*。*
