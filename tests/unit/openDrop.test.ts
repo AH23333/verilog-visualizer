@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  isLikelyBinaryText, dropDirOfRowId, copyOsFilesIntoProject, copyOutcomeLine, type OsFileLike,
+  isLikelyBinaryText, dropDirOfRowId, copyOsFilesIntoProject, copyOutcomeLine, makeDropWriter, type OsFileLike,
 } from '../../src/app/externalDrop';
 
 describe('B72 ①：externalDrop 纯逻辑', () => {
@@ -57,6 +57,49 @@ describe('B72 ①：externalDrop 纯逻辑', () => {
   });
 });
 
+describe('R448／MAP #25：拖入落笔分流——.djs→writeTextFile（同名当面拒・⛔ 静默顶掉）', () => {
+  it('非 .djs 走 createFile（旧路不变）；.djs 无同名走 writeTextFile；返回回包原样交', async () => {
+    const calls: Array<[string, string, string]> = [];
+    const w = makeDropWriter(
+      (rel, content) => { calls.push(['create', rel, content]); return Promise.resolve({ path: rel }); },
+      (rel, content) => { calls.push(['write', rel, content]); return Promise.resolve({ path: rel }); },
+      () => Promise.resolve({ files: [], dirs: [], truncated: false }),
+    );
+    expect((await w('a.v', 'x')).path).toBe('a.v');
+    expect((await w('sub/b.djs', '{"a":1}')).path).toBe('sub/b.djs');
+    expect(calls, 'a.v→create、b.djs→write 各走各臂').toEqual([
+      ['create', 'a.v', 'x'],
+      ['write', 'sub/b.djs', '{"a":1}'],
+    ]);
+  });
+  it('同名当面拒（文件条目・大小写不敏感——X.DJS 在盘挡 x.djs）；无名的 .DJS 照分流', async () => {
+    const calls: Array<[string, string]> = [];
+    const w = makeDropWriter(
+      (rel) => { calls.push(['create', rel]); return Promise.resolve({ path: rel }); },
+      (rel) => { calls.push(['write', rel]); return Promise.resolve({ path: rel }); },
+      (dir) => Promise.resolve(dir === ''
+        ? { files: [{ name: 'X.DJS' }], dirs: [], truncated: false }
+        : { files: [], dirs: [], truncated: false }),
+    );
+    await expect(w('x.djs', '{}'), '落点同夹同名＝当面拒').rejects.toThrow('已在盘上');
+    expect((await w('y.DJS', '{}')).path, '大写后缀照走 writeTextFile').toBe('y.DJS');
+    expect(calls, '拒的那颗两臂都没动').toEqual([['write', 'y.DJS']]);
+  });
+  it('同名目录条目也拒（Windows 文件/夹同一命名空间）；truncated＝探测面不全照拒——两臂零动作', async () => {
+    const calls: string[] = [];
+    const w = makeDropWriter(
+      (rel) => { calls.push(rel); return Promise.resolve({ path: rel }); },
+      (rel) => { calls.push(rel); return Promise.resolve({ path: rel }); },
+      (dir) => Promise.resolve(dir === 'd1'
+        ? { files: [], dirs: [{ name: 'z.djs' }], truncated: false }
+        : { files: [], dirs: [], truncated: true }),
+    );
+    await expect(w('d1/z.djs', '{}')).rejects.toThrow('已在盘上');
+    await expect(w('big/w.djs', '{}'), '探测不出缺席＝拒落笔（⛔ 静默顶掉）').rejects.toThrow('探测不出缺席');
+    expect(calls, '两颗拒单两臂都没动').toEqual([]);
+  });
+});
+
 describe('B72 ②：接线源码钉', () => {
   it('资源管理器节体三事件＋高亮类＋失效链', () => {
     const tree = readFile('src/app/UnifiedTree.tsx');
@@ -73,6 +116,11 @@ describe('B72 ②：接线源码钉', () => {
     expect(shell).toContain('copyOsFilesIntoProject(');
     expect(shell).toContain('isDocRel(c.path)) openDoc(c.path);');
     expect(shell).toContain('openSource(c.path);');
+  });
+  it('R448 拖入分流接线：两区共用 makeDropWriter（createFile／writeTextFile／childrenOf 三臂——⛔ 各抄一份）', () => {
+    const wiring = 'makeDropWriter(bridgeCreateFile, bridgeWriteTextFile, bridgeChildrenOf)';
+    expect(readFile('src/app/UnifiedTree.tsx')).toContain(wiring);
+    expect(readFile('src/app/IdeShell.tsx')).toContain(wiring);
   });
   it('窗级兜底两区让路（⛔ 抢资源管理器/编辑区的枪）', () => {
     const guard = readFile('src/app/dragOpen.ts');

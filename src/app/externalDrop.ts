@@ -2,10 +2,10 @@
  * UI 拉齐批 B72：外部 OS 文件拖进窗口——两区分流（编辑器区＝拷进工程并打开；资源管理器区＝拷进目标目录）。
  *
  * 为什么独立一颗：两个落点区（UnifiedTree 节体／IdeShell editor-host）共用同一套「读 File → 判二进制 →
- * createFile 拷入 → 汇报」流程，⛔ 两处各抄一份。
+ * 分流落笔（非 .djs＝createFile／.djs＝writeTextFile——R448）→ 汇报」流程，⛔ 两处各抄一份。
  * 域界诚实：宿主编都是工程相对路径域（readSource/writeTextFile 的域界），工程外文件**没有**原地打开
- * 的桥——所以编辑器区的「打开」只能是「先拷进来再打开」（拷进＝createFile，重名让位由宿主 unique_name
- * 回包说，Home 示例画廊同款主人）；这一点在汇报里说破，⛔ 装成原地打开。
+ * 的桥——所以编辑器区的「打开」只能是「先拷进来再打开」（拷进＝分流落笔，同名＝当面拒进 failed 汇报，
+ * ⛔ 静默顶掉）；这一点在汇报里说破，⛔ 装成原地打开。
  * 二进制诚实：读 File.text() 走 UTF-8 解码——含 NUL/U+FFFD＝当文本拷入会坏，跳过并点名（⛔ 静默写坏文件）。
  */
 import { t } from '../i18n';
@@ -28,6 +28,35 @@ export function dropDirOfRowId(id: string | null): string {
 export interface OsFileLike { name: string; text(): Promise<string> }
 
 export interface CopyOutcome { copied: { name: string; path: string }[]; skipped: string[]; failed: string[] }
+
+/** childrenOf 探测面的最小形状（bridgeChildrenOf 回包够用——探测只取条目名与 truncated）。 */
+export interface DropDirPeek { files: { name: string }[]; dirs: { name: string }[]; truncated: boolean }
+
+/** 拖入落笔的两臂分工（R448／MAP #25）：非 .djs＝createFile（旧路不变）；.djs＝writeTextFile——
+ *  写面白名单 R386 已撤，画布文档域这颗才进得来（createFile 的域拒指路 newDoc 是「建空画布」的主人，
+ *  拖入拷贝 ⛔ 它的枪）。同名当面拒（⛔ 静默顶掉）：writeTextFile 写面是 create-or-overwrite
+ *  （2026-11-05 方向 A，快照网兜回退），而拖入的用户语义是「拷进来」⛔「盖掉」——.djs 落笔前
+ *  childrenOf 探同名（文件/目录都算，Windows 大小写不敏感同判）；truncated＝探测面不全＝照拒
+ *  （探测不出缺席就不落笔）。拒单都由 copyOsFilesIntoProject 收进 failed 汇报，当面说。
+ *  两区（资源管理器树／编辑器区）共用这一颗工厂——⛔ 各抄一份。 */
+export function makeDropWriter(
+  createFile: (rel: string, content: string) => Promise<{ path: string }>,
+  writeTextFile: (rel: string, content: string) => Promise<{ path: string }>,
+  childrenOf: (dir: string) => Promise<DropDirPeek>,
+): (rel: string, content: string) => Promise<{ path: string }> {
+  return async (rel, content) => {
+    const slash = rel.lastIndexOf('/');
+    const name = rel.slice(slash + 1);
+    if (!name.toLowerCase().endsWith('.djs')) return createFile(rel, content);
+    const dir = slash < 0 ? '' : rel.slice(0, slash);
+    const list = await childrenOf(dir);
+    const lower = name.toLowerCase();
+    const clash = [...list.files, ...list.dirs].some((e) => e.name.toLowerCase() === lower);
+    if (clash) throw new Error(`${rel} 已在盘上——拖入 ⛔ 静默顶掉（要盖它请先打开它再存）`);
+    if (list.truncated) throw new Error(`${rel} 的目标目录超清单帽——探测不出缺席，拒落笔（⛔ 静默顶掉）`);
+    return writeTextFile(rel, content);
+  };
+}
 
 /** 拷一批 OS 文件进工程某目录（createFile 注入＝桥可换假；逐颗独立——一颗坏不停其余）。
  *  名字带路径分隔符＝跳过（拖拽来的「相对路径」形态不是平名，⛔ 拿它拼工程路径）。 */

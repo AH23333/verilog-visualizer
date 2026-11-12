@@ -113,7 +113,7 @@ import SettingsPanel from '../canvas/SettingsPanel';
 import { publishConfigProblems, clearConfigProblems } from './configProblems';
 import { clearDraggingLeaves, getDraggingLeaves, isDocRel } from './dragOpen';
 // B72：外部 OS 文件拖进编辑器区＝拷进工程并打开（判据/流程住 externalDrop.ts——⛔ 与资源管理器区各抄一份）。
-import { copyOsFilesIntoProject, copyOutcomeLine } from './externalDrop';
+import { copyOsFilesIntoProject, copyOutcomeLine, makeDropWriter } from './externalDrop';
 // R387／#202：三栏①「资源管理器」本体（全量懒加载文件树——childrenOf 逐层取＋arborist 内建多选/拖拽；
 // 缓存/失效链/右键信封都自含在那颗文件里，本壳只递开格分流与节开合主人）。
 import UnifiedTree from './UnifiedTree';
@@ -2558,7 +2558,7 @@ export default function IdeShell() {
    *  域界诚实注见 externalDrop 头注：工程外文件没有原地打开的桥，「打开」＝先拷进来再开格；
    *  .djs→文档格、其余→源码格〔isDocRel 一颗主人〕；汇报那句与资源管理器区同拼）。 */
   const dropOsFilesIntoEditor = async (files: File[]) => {
-    const outcome = await copyOsFilesIntoProject('', files, (rel, content) => bridgeCreateFile(rel, content));
+    const outcome = await copyOsFilesIntoProject('', files, makeDropWriter(bridgeCreateFile, bridgeWriteTextFile, bridgeChildrenOf));
     for (const c of outcome.copied) {
       if (isDocRel(c.path)) openDoc(c.path);
       else openSource(c.path);

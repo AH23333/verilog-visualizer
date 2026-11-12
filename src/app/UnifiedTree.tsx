@@ -27,7 +27,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type CSSProperties, type DragEvent as RDragEvent, type MouseEvent as RMouseEvent } from 'react';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { t } from '../i18n';
-import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeDeletePath, bridgeRenamePath } from '../lib/host/desktop';
+import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeDeletePath, bridgeRenamePath, bridgeWriteTextFile } from '../lib/host/desktop';
 import ExplorerOps, { conflictFreeCopyName, type ExplorerOpRequest } from './ExplorerOps';
 import { dragTargetPath, isDescendantTarget, relOfUnifiedDir, relOfUnifiedId, relOfUnifiedLeaf, type UnifiedNode } from './explorerTree';
 // B12：自动 reveal 的纯算子（祖先链——懒树逐层展开序）。
@@ -38,7 +38,7 @@ import { readTreeOpenBook, writeTreeOpenBook } from './treeOpenMemory';
 import { recordNoticeHistory } from './noticeService';   // B83：错误句同步历史面（包 flash 一处）
 import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
 // B72：外部 OS 文件拖进本节＝拷进来（判据/流程住 externalDrop.ts——⛔ 本节与编辑区各抄一份）。
-import { copyOsFilesIntoProject, copyOutcomeLine, dropDirOfRowId } from './externalDrop';
+import { copyOsFilesIntoProject, copyOutcomeLine, dropDirOfRowId, makeDropWriter } from './externalDrop';
 // 取父目录只许转发主人（r90 单主闸：⛔ 本文件再手写形状）。
 import { parentDir as parentDirOf } from '../lib/vpath';
 
@@ -405,7 +405,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     const files = Array.from(e.dataTransfer.files) as File[];
     if (files.length === 0) return;
     void (async () => {
-      const outcome = await copyOsFilesIntoProject(dir, files, (rel, content) => bridgeCreateFile(rel, content));
+      const outcome = await copyOsFilesIntoProject(dir, files, makeDropWriter(bridgeCreateFile, bridgeWriteTextFile, bridgeChildrenOf));
       const line = copyOutcomeLine(outcome, dir === '' ? t('工程根') : dir);
       if (line) flash(line);
       if (outcome.copied.length > 0) { onFsChanged?.(); invalidateDirs([dir]); }
