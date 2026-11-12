@@ -57,7 +57,7 @@ async function installDeskOps(page, spec) {
       if (!rel || rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) return null;
       return rel;
     };
-    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'copyPath', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText', 'setDocRole', 'reportWorkbenchContext'];
+    const DESK = ['createFile', 'createFolder', 'renamePath', 'deletePath', 'writeTextFile', 'materializeBindings', 'childrenOf', 'copyPath', 'initProject', 'openExamples', 'revealPath', 'revealProjectDir', 'checkConfigText', 'readAnyText', 'setDocRole', 'reportWorkbenchContext', 'searchInProject'];
     // 应答走与真壳同一条线：webview 侧 rpc() 认 window 上的 message 事件（tauri 垫片最后也是 dispatch 到这）。
     const reply = (m, data, err) => setTimeout(() => window.dispatchEvent(new MessageEvent('message',
       err ? { data: { vvh: 'res', id: m.id, ok: false, error: err } }
@@ -389,6 +389,74 @@ async function installDeskOps(page, spec) {
       if (m.method === 'reportWorkbenchContext') {
         desk.wbCtx = args;   // 末次推送载荷单存一颗（活闸读数方便——calls 里也有，别翻）
         return done(m, m.method, null) || true;
+      }
+      // R442·#207：工程内全文搜索的宿主腿——**形状替身**（真语义＝search.rs::search_at：walk_files
+      // 走树降噪〔跳目录集＝点开头 ∪ node_modules/dist/target、点开头档⛔ 进回包、>2MB 跳读、
+      // 前 8KB NUL＝二进制跳〕＋四颗预算帽＋线性 regex＋str::lines() 剥尾 \r——那些真值归 cargo
+      // search 那十四案）。这里⛔ 二写 glob 语义（include/exclude——#167e 那一族），只对与 DH 共盘
+      // 那张文件表交回包形状 ⇔ desktop.ts 的 SearchReceipt（results/matchCount/truncated/
+      // truncatedReason/scannedFiles 五键全在）。已知差照实注：fake 盘住 localStorage——scan/bytes
+      // 两档 truncatedReason 在假盘上咬不到（回包里那两档恒轮空，键照真宿主在）。
+      // scanned 口径照真宿主：进了扫描名单的（含二进制档）先 +1 再按 oversize/NUL 跳读——
+      // 跳目录集/点档在走树阶段就没进来（r442 [3] 的 scannedFiles 语义）。
+      if (m.method === 'searchInProject') {
+        const MATCH_CAP = 1000; const FILE_CAP = 200; const LINE_MATCHES_CAP = 32;
+        const LINE_CHARS_CAP = 400; const QUERY_MAX_CHARS = 512;
+        // 实参校验照真宿主同一副：query 缺/空/超帽、三开关类型错 ⇒ BAD_ARGS（空查询前端本就先拦，
+        // 这道是宿主自己的第二道闸——⛔ 拿整仓灌通道）。
+        const query = args.query;
+        if (typeof query !== 'string' || query.trim() === '' || query.length > QUERY_MAX_CHARS) {
+          return deny(m, m.method, `[API_BAD_ARGS] searchInProject 的 query 要 1..${QUERY_MAX_CHARS} 字符的非空串（收到 ${typeof query}）`) || true;
+        }
+        if (typeof args.caseSensitive !== 'boolean' || typeof args.regex !== 'boolean' || typeof args.wholeWord !== 'boolean') {
+          return deny(m, m.method, '[API_BAD_ARGS] searchInProject 的 caseSensitive/regex/wholeWord 三开关都要布尔') || true;
+        }
+        // 词形照真宿主：字面量转义；wholeWord 包 \b(?:…)\b；大小写走 'i' 标志；regex 模式原样交
+        // 引擎（坏模式 ⇒ BAD_REQUEST——r442 [8] 的拒单脸）。
+        let src = args.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (args.wholeWord) src = '\\b(?:' + src + ')\\b';
+        let re;
+        try { re = new RegExp(src, args.caseSensitive ? '' : 'i'); }
+        catch (e) { return deny(m, m.method, `[API_BAD_REQUEST] searchInProject 没跑：查询不是合法正则（${e}）`) || true; }
+        const fs = readFs();
+        const results = []; let scanned = 0; let reason = null; let collected = 0;
+        for (const k of Object.keys(fs).sort()) {
+          const segs = k.split('/');
+          const name = segs[segs.length - 1];
+          if (segs.slice(0, -1).some((s) => s.startsWith('.') || ['node_modules', 'dist', 'target'].includes(s))) continue;
+          if (name.startsWith('.')) continue;
+          const content = String(fs[k]);
+          scanned += 1;
+          if (content.length > 2 * 1024 * 1024) continue;
+          if (content.slice(0, 8192).includes('\u0000')) continue;
+          const hits = [];
+          const lines = content.split('\n');
+          for (let li = 0; li < lines.length && reason === null; li++) {
+            const line = lines[li].replace(/\r$/, '');   // 真宿主 str::lines() 剥尾 \r 同款
+            const chars = [...line];
+            const cut = chars.length > LINE_CHARS_CAP;
+            let n = 0;
+            let from = 0;   // 偏移扫描：非全局 RegExp 的 exec 恒回首匹配——直接循环＝同一处记到行帽
+            let mm;
+            while (n < LINE_MATCHES_CAP && (mm = re.exec(line.slice(from))) !== null) {
+              if (mm[0] === '') { from += 1; continue; }   // 空匹配⇒前移（正则 (a*) 族）
+              hits.push({ line: li + 1, col: from + mm.index + 1, len: [...mm[0]].length,
+                text: cut ? chars.slice(0, LINE_CHARS_CAP).join('') : line, textTruncated: cut });
+              from += mm.index + mm[0].length;
+              n += 1;
+              if (collected + hits.length >= MATCH_CAP) { reason = 'match'; break; }
+            }
+          }
+          if (hits.length > 0) {
+            if (results.length >= FILE_CAP) reason = 'file';   // 真宿主：扫完档后、push 前检查
+            else { results.push({ file: k, hits }); collected += hits.length; }
+          }
+          if (reason !== null) break;
+        }
+        return done(m, m.method, { results,
+          matchCount: collected,
+          truncated: reason !== null,
+          truncatedReason: reason, scannedFiles: scanned }) || true;
       }
       // writeTextFile
       {

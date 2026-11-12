@@ -2571,3 +2571,47 @@ describe('R441／#205：工作台上下文上行（sys.ctxSnapshot 三面交真�
     expect(read('shared/desktopReplyFaces.json'), 'ctxSnapshot note 改口（上行通道在册——旧「恒 null」注退役）').toContain('reportWorkbenchContext');
   });
 });
+
+/** 批次 C1／R442·#207：searchInProject 验证腿——「登记≠被跑过」那一族的收口。
+ *  病：dispatch 名册里有这颗（批次 C1 落地），假宿主 DESK 名册⛔ 它（活闸环境没人应答）、
+ *  80 颗活闸 0 命中、tests/unit 也没钉回包形状——R415 给 readAnyText 补腿时抓到同一族，
+ *  这颗照旧漏网。修法＝照 readAnyText 那格补假宿主臂（跳目录集／帽／键集三件照真宿主）
+ *  ＋活闸点一次并钉「那一发真到宿主边界＋回包有人读」。真宿主本体（search.rs）有 cargo
+ *  十四案钉死——假宿主臂是**形状替身**：glob 语义（include/exclude）与 scan/bytes 两颗
+ *  预算帽的真值归 cargo，⛔ 在 mock 里二写（#167e 那一族）。 */
+describe('批次 C1／R442／#207：searchInProject 验证腿（假宿主臂＋r442 活闸——登记≠被跑过）', () => {
+  const host442 = read('tests/_deskhost.cjs');
+  const search442 = read('src-tauri/src/search.rs');
+
+  it('R442a 假宿主臂：应答臂＋名册在册＋跳目录集／帽／键集三件照真宿主（glob 语义⛔ 二写——真值归 cargo）', () => {
+    expect(host442, '假宿主应答臂（形状替身）在').toContain("if (m.method === 'searchInProject')");
+    expect(deskHostRoster('searchInProject'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
+    expect(deskRoster('searchInProject'), '两份 DESK_LOCAL_RPC 逐字相同・这颗在两份里').toBe(true);
+    // 跳目录集：readAnyText 臂与 searchInProject 臂**同一副**（点开头 ∪ 那三颗名字）——
+    // 两臂各抄一次 ⇒ 那把尺在假宿主里恰出现两次（少一次＝这颗臂漏抄、多一次＝第三份说明书）。
+    expect((host442.match(/\['node_modules', 'dist', 'target'\]\.includes/g) || []).length,
+      '跳目录集那把尺在假宿主恰两副（readAnyText 臂＋searchInProject 臂）').toBe(2);
+    // 帽五颗照真宿主同值（match/file/单行/行文本/查询——替身与真宿主分家＝活闸绿而真机红）。
+    expect(host442, '命中帽 1000').toContain('MATCH_CAP = 1000');
+    expect(host442, '含命中档数帽 200').toContain('FILE_CAP = 200');
+    expect(host442, '单行范围帽 32').toContain('LINE_MATCHES_CAP = 32');
+    expect(host442, '行文本帽 400').toContain('LINE_CHARS_CAP = 400');
+    expect(host442, '查询长度帽 512').toContain('QUERY_MAX_CHARS = 512');
+    // 键集照真宿主回包（⇔ desktop.ts 的 SearchReceipt——少一颗键＝回包有人读变成读半包）。
+    expect(host442, '回包键 truncatedReason（点名哪颗帽——⛔ 只回一颗布尔）').toContain('truncatedReason: reason');
+    expect(host442, '回包键 scannedFiles（开读语义——二进制照计入）').toContain('scannedFiles: scanned');
+    // 真宿主那三件的正主在（替身是镜像，主人丢了镜像就成了唯一说明书）。
+    expect(search442, '真宿主命中帽常量').toContain('pub const SEARCH_MATCH_CAP: usize = 1000;');
+    expect(search442, '真宿主回包键集（json! 那发）').toContain('"truncatedReason": reason');
+  });
+
+  it('R442b 活闸腿在册：r442 点一次并钉「那一发真到宿主边界＋回包有人读」（run-all GATES 登记＋门面随涨）', () => {
+    const gate442 = read('tests/r442-search-desk-gate.cjs');
+    expect(gate442, '活闸在场').toContain('searchInProject');
+    expect(gate442, '判据读的是发出去的字节（calls 记账）').toContain('deskReadout');
+    expect(gate442, '真到宿主边界那格').toContain("ok('[2]");
+    expect(gate442, '回包有人读那格（总读数配对）').toContain("ok('[3]");
+    expect(gate442, '命中帽活咬那格').toContain("ok('[9]");
+    expect(read('tests/run-all.cjs'), 'run-all GATES 名册登记').toContain("'r442-search-desk-gate'");
+  });
+});

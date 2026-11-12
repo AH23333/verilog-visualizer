@@ -96,10 +96,10 @@
   },
   {
    "file": "README.md",
-   "anchor": "名册现读 93 格",
-   "number": 93,
-   "owner": "gateRoster",
-   "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）；R370：81→83＝补登 r369-explorer-ops（13 格）与 r370-edit-save（9 格）两颗活闸（L 刀交付，run-all GATES 同步登记）；R377：83→82＝r150-bundle-gate 退役（钉 Wave 2 已删的 filesWebview fold——预存红三周余，档归 tests/retired/ 有账）；R421：84→85＝补登 r421-explorer-drag-gate（资源管理器拖拽活闸，现读 2 格〔拖移腿＋脏账豁免〕，随 A②/A③ 续格）；Agent 地基线批①：85→86＝补登 r422-oc-agent-approval-gate（opencode 审批浮卡链 7 格）；批②第一块：86→87＝补登 r424-diff-review-gate（逐块 diff 审阅 6 格）；批②第二块：87→88＝补登 r425-checkpoint-gate（检查点三档回滚 6 格）；批②块④：88→89＝补登 r429-oc-models-gate（模型名册现读＋出路钮 5 格，验证绿后入册）；批②块⑤：89→90＝补登 r430-context-inject-gate（工作现场随行 5 格，验证绿后入册）；批②块⑥：90→91＝补登 r431-oc-stop-abort-gate（真中断 3 格，验证绿后入册）；R432：91→92＝补登 r432-untracked-producer-gate（生产者雷静态闸 1 格——被 tracked 码引用而未入库的档，git 双命令反查，无浏览器）；批②块③：92→93＝补登 r427-thread-persist-gate（线程持久化三态 5 格，验证绿后入册）"
+    "anchor": "名册现读 94 格",
+    "number": 94,
+    "owner": "gateRoster",
+    "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）；R370：81→83＝补登 r369-explorer-ops（13 格）与 r370-edit-save（9 格）两颗活闸（L 刀交付，run-all GATES 同步登记）；R377：83→82＝r150-bundle-gate 退役（钉 Wave 2 已删的 filesWebview fold——预存红三周余，档归 tests/retired/ 有账）；R421：84→85＝补登 r421-explorer-drag-gate（资源管理器拖拽活闸，现读 2 格〔拖移腿＋脏账豁免〕，随 A②/A③ 续格）；Agent 地基线批①：85→86＝补登 r422-oc-agent-approval-gate（opencode 审批浮卡链 7 格）；批②第一块：86→87＝补登 r424-diff-review-gate（逐块 diff 审阅 6 格）；批②第二块：87→88＝补登 r425-checkpoint-gate（检查点三档回滚 6 格）；批②块④：88→89＝补登 r429-oc-models-gate（模型名册现读＋出路钮 5 格，验证绿后入册）；批②块⑤：89→90＝补登 r430-context-inject-gate（工作现场随行 5 格，验证绿后入册）；批②块⑥：90→91＝补登 r431-oc-stop-abort-gate（真中断 3 格，验证绿后入册）；R432：91→92＝补登 r432-untracked-producer-gate（生产者雷静态闸 1 格——被 tracked 码引用而未入库的档，git 双命令反查，无浏览器）；批②块③：92→93＝补登 r427-thread-persist-gate（线程持久化三态 5 格，验证绿后入册）；R442·#207：93→94＝补登 r442-search-desk-gate（searchInProject 验证腿活闸 10 格——「登记≠被跑过」那一族收口，假宿主臂补齐后点一次，验证绿后入册）"
   }
  ],
  "exempts": [
