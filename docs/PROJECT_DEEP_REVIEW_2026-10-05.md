@@ -2690,3 +2690,31 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀（无裁决依赖，按名册队列）：#209 stripComments 两种⛔ 认形状（字符串里的 //・注释与代码同行混排——修法归整档词法器）。
 
 *取证口径：本卷读数 2026-11-12 亲手跑批（cargo 402・vitest 209 档 2493・build rc0・r442 活闸 10/10）；变异自证红面＝名册摘条后 ideShell＋活闸双面原文。*
+
+# 卷八十八 · R443 施工账：#209 stripComments 词法器结案——两语言共用整档词法器・两病形正件 ⑩（2026-11-12）
+
+## 病与修
+- #209：writeSites／byteUnits 那族普查吃的手搓正则抹注释，对「字符串字面量里的 `//`」（被当注释抹⇒少看）与「注释、代码同行混排」（块注释吃掉闭口⇒多看）两形状⛔ 认。R434 只换正了顺序，两病形仍在。
+- 修法＝两侧共用一颗真词法器：`shared/rustProd.ts` 新增 `stripCommentsTrue(src, lang: 'rust'|'ts')`。**TS 半全新落地**：上下文栈三态（code／模板字面量／`${}` 子式，depth 从 `${` 起＝1）、四种引号串、正则起手判（prevTok 单字符标点或关键字集；`</`＝JSX 闭合⛔ 正则；误判由 LF bail 钉死一行）、块注释⛔ 嵌套（TS）/嵌套（Rust 走 skipBlockComment）；行结构保真（换行照留⇒行号锚⛔ 漂）。**Rust 半复用既有 skipNoise 族**。
+- 整批换吃主人：writeSites＋byteUnits 两颗 `stripComments(src, lang)` 包装全调用点改走主人（⑨ 两处落 'rust'；byteUnits 旧「先块后行」手形同批退役）。射程边界：其余测试各自的局部 stripComments（ideShell／a11y／diskDegrade／gateAnchors／i18n／contractSchemas／spawnFlags）⛔ 在本刀射程，⛔ 顺手代改。
+
+## 证人（尺先行・先红后绿）
+- ⑩ 双语言病形正件先写先跑红（**11 过 1 红**）：TS 夹具＝字符串 `"a//b"` 吞同行真写盘（少看形状）＋块注释里 `//` 吃掉闭口⇒同行混排（多看形状）；Rust 夹具＝raw 串里 `//`・`'\u{1F600}'`・尾注混排。
+- 变异自证：stripComments 暂回旧正则→**只 ⑩ 红**（其余 11 颗靠真语料仍绿＝两病形当前未咬真语料，⑩ 是唯一哨）→还原转绿（12/12）。
+
+## 自纠（照录）
+- 落地即挖出真 bug：Rust 半 `skipQuoted` 只认双引号闭口⇒TS 单引号串（`'use strict'`）吞到下一颗 `"` 跨行（L19 span→L55＝`.cjs` 档行注释整段照留、byteUnits ② 假红）——诊断脚本 `Temp\deveco\diag209.cjs`（stripTsComments 纯 JS 拷贝＋态 trace）定位。修法＝`skipQuoted(src, p, q = CC.quote)` 参数化闭口，TS 侧传起手那颗；Rust 默认值不动。
+- `pnpm build` 首轮 300s 窗超时零输出——build 实跑 **7m21s**（`tsc && vite build`），窗不够非挂死；管道 `Select-Object -Last` 攒尾超时即全丢，改文件重定向重跑落 rc0。
+
+## 判卷读数（终判亲手跑・串行）
+- cargo 全量：**403 档**（1 ignored 常态）。⚠ 首轮 1 红＝sys_get_status_carries_the_ten_keys「bridge 两张脸分家」（双开让位族——app 残留进程查无、单测复跑 0.03s 绿）——环境噪⮭断言红，照录不遮。
+- vitest 全量：**209 档 2494/2494**（+1＝⑩）。⚠ 首轮 2 超时红＝contractReturns ③・perfBaseline ⑤ 激活构成（均 5000ms 超时零断言红），两档复跑 **14/14 绿**（import 1065ms 对首轮 15287ms＝冷 transform 负载噪）——环境噪照录。
+- `pnpm build` rc0（`✓ built in 7m 21s`；chunk 大小警告常态）。
+- 名册：writeSites.json `_blindSpot` 格 R443 闭案记档＋L547 atNote 收口；主账本 #209 closed（closedIn R443）；run-all GATES 94 不变（本刀零新活闸）。
+
+## 余账（此刻实况）
+- open 欠项剩 6：#161 #181 #202 #203 #210 #211（#209 closed R443）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀（无裁决依赖，按名册队列）：#210 行尾假设根治——读源档共用 `readLf()`（读时统一 LF）＋「档被换成 CRLF 也要照抽」正件（⛔ 各改各的 `\r?\n`）。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（cargo 403 档・vitest 209 档 2494・build rc0）；变异自证红面＝旧正则塞回只 ⑩ 红的原文。*
