@@ -40,6 +40,15 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R451（全面深度审查批）：三路深扫（Rust 刀位病灶/UI 不一致/KNOWN_ISSUES 十二条复核）——功能面判达标（MAP 31 行全 ✅）、新开四票 #218-#221（audit 链竞态族・copyPath src 逃逸・rewind 账面三缺・UI 一致性批）（2026-11-12）
+
+- **审查口径（用户令「全面深度审查当前功能是否达到要求，是否有 bug，以及 UI 是否有问题」）**：要求基线＝TAURI_PARITY_MAP 31 行（R447/R448 复读全 ✅＝功能面达标）＋KNOWN_ISSUES_2026-11-08 用户向清单；判据＝三路并行深扫现读（Rust 近期刀位 R440-R450 病灶面／前端 UI 层不一致・交互・缺失／KNOWN_ISSUES 十二条未销行逐条复核），⛔ 抄旧台账。
+- **Rust 深扫（新发现：2 高 3 中 6 低——R450 邻域「已核无病」面同批点名）**：高① audit 链竞态族——`adopt_tail_if_grew` 尾行无签/撕裂交回空串＝写侧链从空重起，而 `verify_day` 的 prev 只在 verified 行推进永不重置 ⇒ 尾行无签后桌面新行整段**级联假 bad** 挡上桌（RT-27/4981a92 同族未扫面）；高② `seal_now` 整档截断重写全程不取 append.lock，`ensure_sealed` 又在锁前调 ⇒ 两窗首启同封未封工程＝并发 append 落进截断窗被抹＋LIVE 缓存分叉链永断（a4b316f 想焊的族只罩了追加支，封档支裸奔）；中＝copyPath src 半边无链接逃逸闸（工程内预置 junction 可整树拷入——A2 闸 src 半缺）／day_pins 钉意图不受回写成败约束（事故报成篡改的假严）／rewind approved 后保全落不成无补偿行（账读作回滚获准实际零动作）；低＝walk_subtree 静默丢 symlink・from==to 大小写敏感比・SKIPPED/CURRENT 毒锁 unwrap・rewind facts 无帽・PENDING_RESTORE 查置分离・adopt metadata 失败按没长。已核无病：R450 同族 panic 面（verify_day 全程 .get 不写键）、追加锁 a4b316f 生产/测试两支同罩、raw 行验签与 roll 特判对称、写面词法闸三臂全过、AUDIT_LIMIT_CAP 三处一致、pipe nonce fail-closed、rewind 先落账后执行钉。
+- **UI 深扫（3 中 4 低；i18n 1266 字面量×EN 字典零缺项零孤儿——「审批卡英文缺项」已修实证）**：中＝沙盒文件树删除无确认框 vs IDE 侧有（跨面口径不一）／标题栏菜单「文件(F)/查看(V)」宣称 Alt 访问键但全 src 无 Alt+字母接线／「编译源码」节新建文件预填 new_file.txt 被本节 Verilog 过滤器滤走（建完立即不可见）；低＝菜单省略号口径不一・连线网络名提交失败 catch 后照常 commit 静默吞・ExplorerOps kind 三值死分支・沙盒文档节缺「新建文档」入口。验证干净面点名：快捷键 registry 单一裁决、命令面板/quickOpen、主题四档、dockview 会话恢复（开合真源＝面板在场派生零第二 state）、状态栏/面包屑/大纲同调、拖放链。
+- **KNOWN_ISSUES 十二条复核（已修 2・维持 3・部分 1・仍欠 6——均今日现读证据）**：已修＝三-1 剪切防自嵌（isDescendantTarget cut 臂＋钉）、三-10 器件词表反向闸（i18n.test F3 六表并集红）；维持＝三-5 ErrorBoundary 双出口（真机点验仍缺）、二-5 终端 Ctrl+C 杀树＋提示、二-10 审批重投在位；部分＝二-8 并发绑定覆盖（**桌面臂已修＝H1a 进程内表写锁 TABLE_WRITE_LOCK 新发现**；扩展 writeMeta 仍裸 RMW、跨进程归 H1c/AG-H2 裁决另案）；仍欠＝四-6 rewind 事实行（factsOf 无 rewind 臂）・四-7 nonce 门牌零前端消费者（Rust 供数侧无缺实证）・二-11 设置页两区接线（bridgeUpdateConfig 在供两调用点未接）・三-3 查看日志出口・2403 本体复测（p92 T6/T7 无复跑记录）・四-4 隐式建夹分岔待拍板——六条系 KNOWN_ISSUES 档在册老账，⛔ 重复开票。
+- **开票（名册 57→61，open 0→4）**：#218 audit 链竞态族三面收口／#219 copyPath src 逃逸面（symlink・大小写比随批）／#220 rewind 账面三缺（毒锁 unwrap 两颗顺手批）／#221 UI 一致性批（七条）；PF 队列行 R451 条列四颗。
+- 判卷读数：本批零产品码（纯审查开票账面）。openItems **6/6 绿**（① >0 支下限 ≥1 回来对表／②③④ 差集与颗数相等全过）＋docPointers **12/12 绿**亲跑；vitest 全量满载两轮照录——轮① 3 红（bindingTableCaps/lib/perfBaseline 全 `timed out 5000ms`，三档联合复验 **30/30 绿**）、轮② 2 红（userTools 轮换面，单档复验 **19/19 绿**）＝满载轮转超时族（两轮红面轮换＋零断言红＋逐档全绿＋上棵树 R450 空载 2502/2502 亲跑在案；负载 21→77% 持续满载）——空载终跑后置下批开工；cargo/build 引上一棵树（R450 空载：cargo 404/0/1・build rc0）。
+
 ## [未发布 Unreleased] — R450（用户报障单）：`pnpm app` 启动即 panic——封档支对「解析成功但非对象」行写键炸点收口（is_object 兜底・撕裂残骸同待遇）（2026-11-12）
 
 - **报障（用户 2026-11-12）**：`pnpm app`（＝`tauri dev`，宿主以本仓库为工程根起）启动即 panic：`[vv-host] cannot access key "mac" in JSON string`（serde_json-1.0.154\src\value\index.rs:102:18）。
