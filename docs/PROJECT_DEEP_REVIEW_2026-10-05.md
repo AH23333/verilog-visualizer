@@ -2736,9 +2736,18 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - cargo 全量：**402/0/1 全绿**（满载 91.90s）。`pnpm build`：**rc0**（`✓ built in 45.18s`；日志 L6 那行 NativeCommandError＝PowerShell 对 pnpm stderr 回显的误报，非真错）。
 - 名册：_openItems #210 closed（closedIn R444）；PF 队列行同步（在册五颗）。本刀零新活闸（GATES 94 不变）。
 
-## 余账（此刻实况）
-- open 欠项剩 5：#161 #181 #202 #203 #211（#210 closed R444）。
-- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
-- 下一刀（有先决）：#211 扩展壳 note 生产者未定（Node net.Socket ⛔ 交客户端 pid・⛔ 收桥自报）——先定「由谁作证」（候选：桥由扩展壳 spawn⇒pid 已知且⛔ 自报；或明写这一维缺席并配两壳 note 形状差集尺），须裁决则呈两案待裁，再同批落两侧。
+## 卷九十（R445 施工批・#211 结案・2026-11-12）
+- **刀**：#211 本机信任域②审计 note 尾那半——「这一枪是哪颗进程要的」进账行。
+- **先决（用户裁决 2026-11-12）**：产品语义＝桌面/扩展**两套独立产品、互斥部署、单 agent 接管**（双开让位只是意外同装的防御兜底）。拓扑侦察否证 ticket 候选一：真桥＝`mcp/mcp-server.cjs`（agent 侧 spawn 挂 stdio，连 `vv-mcp-<hash>` 管），扩展壳挪不动它；Node `net.Socket` 交不出对端 pid（Windows 无 GetNamedPipeClientProcessId 的 JS 通道・Unix 无 SO_PEERCRED stdlib 通道），⛔ 收桥自报（可伪造，⑦ ②反钉在案）。**定案＝声明缺席**：扩展壳产品形态下不存在「桌面能答而扩展答不出」的同一枪。
+- **落**：桌面 `mcpserver.rs` `note_bits` 第六件 `host.caller_face().map(|f| format!("调用方进程：{f}"))`（生产链 serve_conn 现读塞宿主→成功臂取一次拼件；缺席＝件缺席⛔ 编；`face_of_pid` 档头「仍欠」旧注还账）；扩展壳 `toolRegistry.ts` noteBits 行前 #211 差集声明注释（**缺席须有声**）。尺＝cargo `note_carries_the_caller_face_and_absence_invents_none`（新 FacedHost 包装台架：FacesHost＋脸槽，Some/None 两枪对照，缺席行恰「目标：c.v」一件）＋vitest `callerIdentity.test.ts` ⑧ 差集格（桌面面钉拼件・扩展壳面钉⛔「调用方进程」件・缺席须有声・反钉自检非恒真）。
+- **流程**：尺先行先红（cargo 红在 Some 臂缺脸件・vitest 红在桌面面）→修面→变异自证（摘桌面件→cargo 证人红＋vitest ⑧ 双红→还原双绿）。
+- **终判（空载）**：cargo **403/0/1 全绿**（41.23s；首跑 10 分钟窗被截＝改 mcpserver.rs 触发全链重编，照录；25 分钟窗重跑过——`r441-cargo.bat` 垫传参纪律：垫内已含 `test` 子命令，直接传格名）・vitest **209 档 2496 全绿**（24.31s——渲染作业已结束，R444 满载期 15 超时红全消＝空载补验顺带在案）・`pnpm build` **rc0**。
+- 名册：_openItems #211 closed（closedIn R445）；PF 队列行同步（在册四颗：#202/#203/#161/#181）。本刀零新活闸（GATES 94 不变）。
+- **CHANGELOG R445 事故照录**：R445 节插顶时 edit 吞了 R444 节头行一轮（oldString 取在 R444 头行上而 newString 尾没带回），当场复读取证后补回——R444 节完整无恙。
 
-*取证口径：本卷读数 2026-11-12 亲手跑批（cargo 402/0/1・vitest 209 档 2495・build rc0——满载口径，超时红归责与亲证如上）；变异自证红面＝摘 toLf 后 contractSchemas 三格红的原文。*
+## 余账（此刻实况）
+- open 欠项剩 4：#161 #181 #202 #203（#211 closed R445）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀：**#202（主战役）**——Tauri 壳重做三期递进（P0 骨架→P1 编辑器→P2 富渲染），进场前重读 ticket 与 `docs/HANDOFF_2026-11-09.md` L148；其后 #203（波次账随销）→#161→#181。
+
+*取证口径：本卷读数 2026-11-12 亲手跑批（cargo 403/0/1・vitest 209 档 2496・build rc0——空载口径，R444 满载 15 超时红全消亲证）；变异自证红面＝摘桌面脸件后 cargo 证人红＋vitest ⑧ 桌面面红的原文。*
