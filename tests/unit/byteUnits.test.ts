@@ -17,14 +17,16 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { jsonUtf8Bytes, utf8Bytes } from '../../shared/utf8Len';
-import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（交错测试模块⛔ 再吃掉正文）
+import { rustProdDomain, stripCommentsTrue } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（交错测试模块⛔ 再吃掉正文）；R443／#209：抹注释那颗主人也归它（整档词法器——字符串里的 `//` ⛔ 注释・注释与代码同行混排 ⛔ 互相吞）
 
 const ROOT = join(__dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(ROOT, rel.split('/').join(sep)), 'utf8');
 
-/** 抹掉注释：普查只咬**可执行码**那一维（名册 483／866 那一族——我自己写的"旧形如何谎"的说明⛔ 算复发）。 */
-function stripComments(src: string): string {
-  return src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+/** 抹掉注释：普查只咬**可执行码**那一维（名册 483／866 那一族——我自己写的"旧形如何谎"的说明⛔ 算复发）。
+ *  R443／#209：本档旧形还是「先抹块、后抹行」的旧顺序＋两条手搓正则——整颗换成 `shared/rustProd.ts`
+ *  的整档词法器（writeSites ⑩ 那格两种⛔ 认形状的正件同批作证；普查阅兵行号从此指向真档）。 */
+function stripComments(src: string, lang: 'rust' | 'ts'): string {
+  return stripCommentsTrue(src, lang);
 }
 
 /** 生产域：Rust 档吃 `shared/rustProd.ts`（逐颗抹掉 `#[cfg(test)]` 门控条目；台架夹具里那些形状＝我自己写的，⛔ 拿来当复发，名册 913）。 */
@@ -47,7 +49,7 @@ function prodFiles(dir: string): string[] {
 const DIRS = ['extension/src', 'extension/mcp', 'mcp', 'src-tauri/src', 'shared', 'src'];
 const CORPUS = DIRS.flatMap((d) => prodFiles(d)).map((rel) => ({
   rel,
-  src: rel.endsWith('.rs') ? stripComments(rustProdDomain(read(rel))) : stripComments(read(rel)),
+  src: rel.endsWith('.rs') ? stripComments(rustProdDomain(read(rel)), 'rust') : stripComments(read(rel), 'ts'),
 }));
 
 /** 谓词：每条配一颗"旧形状"正件——谓词自己也要被咬得住，否则命中 0 只是尺聋了。 */
@@ -84,25 +86,25 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
   });
 
   it('③ 正件：每一顶帽与每一处规模都吃那颗主人（主人被搬走＝② 那一档会一起变聋）', () => {
-    const domain = stripComments(read('extension/src/toolsDomain.ts'));
+    const domain = stripComments(read('extension/src/toolsDomain.ts'), 'ts');
     expect(domain, '绑定表/回包那几顶帽又自己数 length').toContain('jsonUtf8Bytes');
     expect((domain.match(/jsonUtf8Bytes\(/g) ?? []).length, '帽上的主人被搬走＝② 变聋').toBeGreaterThanOrEqual(4);
-    const bridge = stripComments(read('extension/src/mcpBridge.ts'));
+    const bridge = stripComments(read('extension/src/mcpBridge.ts'), 'ts');
     expect(bridge, '那句"单行超 NB 帽"又数单位').toContain('utf8Bytes(line) > MAX_LINE');
     expect(bridge, '分帧主人没了＝中文正文又被两块写切开').toContain('frameLines(state, chunk)');
-    const editors = stripComments(read('extension/src/customEditors.ts'));
+    const editors = stripComments(read('extension/src/customEditors.ts'), 'ts');
     expect((editors.match(/bytes: utf8Bytes\(content\)/g) ?? []).length, '账上那颗 bytes 又数单位（桌面记的是字节）').toBe(2);
     expect((domain.match(/bytes: raw\.byteLength/g) ?? []).length, 'res.parseFile 的 bytes 又不报盘上那颗数').toBe(2);
-    const rust = stripComments(rustProdDomain(read('src-tauri/src/mcpserver.rs')));
+    const rust = stripComments(rustProdDomain(read('src-tauri/src/mcpserver.rs')), 'rust');
     expect(rust, '桌面分帧又回到按块解码').toContain('take_lines(&mut pending, chunk)');
     // R269／#185：那颗发进包里的桥，**入站**这一头也得攒字节（旧形＝`setEncoding('utf8')` 每块各解一次・且⛔ 帽）。
     // ② 那把普查尺只挡得住"写法复发"；这一格挡的是"整条攒字节的进路被搬走"＝② 变聋那一维（同 R238 的正件形状）。
-    const shim = stripComments(read('mcp/mcp-server.cjs'));
+    const shim = stripComments(read('mcp/mcp-server.cjs'), 'ts');
     expect(shim, '桥的入站分帧又回到按块解码＝中文正文又被两块写切开').toContain('takeInbound(inbound, chunk)');
     expect((shim.match(/\.byteLength\s*>\s*MAX_LINE/g) ?? []).length, '桥那侧的帽又改数单位（`.length` 配 MAX_LINE＝② 那把普查尺钉的谎）').toBeGreaterThanOrEqual(2);
     expect(shim, '桥入站越帽⛔ 再回话＝静默丢行复发').toContain('-32600');
     // 那颗 `argsDigest` 的 `B`（R221／#131 修的第一处）本批也并回同一颗主人＝全仓⛔ 第二份量长抄本
-    const audit = stripComments(read('extension/src/apiAudit.ts'));
+    const audit = stripComments(read('extension/src/apiAudit.ts'), 'ts');
     expect((audit.match(/utf8Bytes\(/g) ?? []).length, '账上那三颗 `B` 又各数各的').toBeGreaterThanOrEqual(3);
   });
 
@@ -122,7 +124,7 @@ describe('「标 B 却数 UTF-16」那一族（#170・单位只许一颗主人�
     expect([rs, cj], `单行硬帽三处分家：主人=${ts} Rust=${rs} 桥=${cj}`).toEqual([ts, ts]);
     // 扩展壳消费者（R344 后＝mcpBridge 单侧：外部 agent 经 MCP 桥接入＝硬尺①）必须吃那颗主人
     // （⛔ 各自再实现一遍＝#186 那一族的病根；跑 agent 那条消费者随 extension/src/agentRuntime.ts 整颗摘除）
-    const bridge = stripComments(read('extension/src/mcpBridge.ts'));
+    const bridge = stripComments(read('extension/src/mcpBridge.ts'), 'ts');
     expect(bridge, '命名管道那条不吃主人了＝第二份分帧又长出来').toContain("from '../../shared/lineFraming'");
     // 那句拒单话：三副实现**同一判法**（同值帽＋回一句＋连接照活）。⚠ RT-13（2026-11-08 指挥定案）后
     //  桌面这句刻意比两 TS 侧厚：报实量/超额＋帧头捞回 id＋指路（分批／写盘）＋上账 denied。

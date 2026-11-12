@@ -25,7 +25,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（按行号登记的尺靠它"抹条目而⛔ 动行号"）
+import { rustProdDomain, stripCommentsTrue } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（按行号登记的尺靠它"抹条目而⛔ 动行号"）；R443／#209：抹注释那颗主人也归它（整档词法器）
 
 const ROOT = join(__dirname, '..', '..');
 const FX = JSON.parse(readFileSync(join(ROOT, 'shared', 'writeSites.json'), 'utf8')) as {
@@ -45,12 +45,14 @@ const isDir = (abs: string) => { try { return statSync(abs).isDirectory(); } cat
 
 /** 抹掉注释再抽（R272 现读：我给 `write_json` 写的那句"旧形是 `let _ = fs::write(...)`"被这把尺当成**多出来的一颗写盘**
  *  ⇒ 序号整体错位、②′ 当场报锚点对不上＝设计兑现，但尺自己也有一维要修：普查只许咬**可执行码**（名册 486／908 同一族）。
- *  `://` 那一族由那颗 `[^:]` 挡掉（URL⛔ 是注释）。
+ *  `://` 那一族由词法器认得（URL⛔ 是注释）。
  *  ⚠ R434 改的顺序＝**先抹行注释、再抹块注释**：旧顺序下，一行行注释里出现的 `/*`（`tests/golden/graph-read/*.djs`
  *  这种 glob 就有）被当成块注释的开头，一路抹到下一处真块注释的闭口——那颗窗口里的**真写盘点整个落进阴影**
- *  （现读＝桌面 `fs.writeTextFile` 那发：盘上在场、照走快照网，册上却无位可钉＝`_blindSpot` 那格的来由）。 */
-function stripComments(src: string): string {
-  return src.replace(/(^|[^:])\/\/[^\n]*/g, '$1').replace(/\/\*[\s\S]*?\*\//g, ' ');
+ *  （现读＝桌面 `fs.writeTextFile` 那发：盘上在场、照走快照网，册上却无位可钉＝`_blindSpot` 那格的来由）。
+ *  R443／#209：两条正则退役、整颗换成 `shared/rustProd.ts` 的整档词法器——字符串里的 `//` ⛔ 注释、
+ *  注释与代码同行混排 ⛔ 互相吞（⑩ 那格就是这两形状的正件；旧行为在它面前当场红过）。 */
+function stripComments(src: string, lang: 'rust' | 'ts'): string {
+  return stripCommentsTrue(src, lang);
 }
 
 function files(dir: string, exts: string[]): string[] {
@@ -72,7 +74,7 @@ function files(dir: string, exts: string[]): string[] {
  *  各数一遍＝一颗写盘点出两颗号＝这张表对同一枪记两次账（第一跑实测过：`customEditors.ts#1/#2` 同指 L196）。 */
 function writeSites(rel: string, isRust: boolean): Array<{ n: number; line: string }> {
   const raw = readFileSync(join(ROOT, ...rel.split(sep)), 'utf8');
-  const src = stripComments(isRust ? rustProdDomain(raw) : raw);
+  const src = stripComments(isRust ? rustProdDomain(raw) : raw, isRust ? 'rust' : 'ts');
   const spans: Array<[number, number]> = [];
   for (const p of (isRust ? RUST_WRITE : TS_WRITE)) {
     p.lastIndex = 0;
@@ -250,7 +252,7 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
       'fn tail() { fs::write(&q, body); }',
       '',
     ].join('\n');
-    const stripped = stripComments(src);
+    const stripped = stripComments(src, 'rust');
     expect(stripped, '旧顺序＝先抹块再抹行：那一发正文整段落进阴影（`_blindSpot` 报的正是这一维）').toContain('write_with_snapshot(root, &p, b)');
     expect(stripped, '真块注释里那句⛔ 混成一颗写盘（R272 那一族的正件）').not.toContain('fs::write( ⛔');
     expect((stripped.match(/write_with_snapshot\s*\(/g) ?? []).length, '行注释后那颗真写盘＝抽得到一颗').toBe(1);
@@ -258,7 +260,37 @@ describe('R271／#179 前置闸：两壳"往盘上写用户的东西"每颗点�
     // 真档对照：CF-H1（卷八十）前这颗点的是 protocol.rs 的 `fs::write(&path, body)`——四臂原子化后
     // 那颗真写盘已从该档合法清零（谓词扩容让适配器进路继续点名在册，②/②′ 没瞎）。整档吞注释窗口的
     // 证人改点 snapshots.rs：那里仍有真直接写多颗（① 根外直写支、slot 留版三处、tmp 落盘）——旧切法同样会吞。
-    const snaps = stripComments(rustProdDomain(readFileSync(join(ROOT, 'src-tauri', 'src', 'snapshots.rs'), 'utf8')));
+    const snaps = stripComments(rustProdDomain(readFileSync(join(ROOT, 'src-tauri', 'src', 'snapshots.rs'), 'utf8')), 'rust');
     expect((snaps.match(/fs::write\s*\(/g) ?? []).length, 'snapshots.rs 生产域的真直接写多颗必须抽得到（旧切法会把它们吞进注释窗口）').toBeGreaterThanOrEqual(3);
+  });
+
+  it('⑩ 两种⛔ 认形状（R443／#209）：字符串字面量里的 `//` ⛔ 是注释・注释与代码同行混排 ⛔ 互相吞——修法＝整档词法器', () => {
+    const src = [
+      'const u = "a//b"; fs.writeFileSync(p, u);   // 尾注照抹',
+      'let a = 1; /* 块注释里有 // 双斜杠 */ fs.writeFileSync(q, a);',
+      'const v = "https://example.com/x";   // URL 里的 // 旧谓词有 `[^:]` 挡着——词法器同样要照留',
+      '',
+    ].join('\n');
+    const stripped = stripComments(src, 'ts');
+    expect(stripped, '字符串里的 // 被当行注释抹掉⇒同行那颗真写盘整段落进阴影（#209 形状一）').toContain('fs.writeFileSync(p, u)');
+    expect(stripped, '块注释里的 // 先把闭口吃掉⇒后面的写盘落进未闭合的注释窗（#209 形状二＝同行混排）').toContain('fs.writeFileSync(q, a)');
+    expect(stripped, '块注释本体照抹').not.toContain('块注释里有');
+    expect(stripped, '尾注照抹（词法器⛔ 把整行连码一起吞）').not.toContain('尾注照抹');
+    expect(stripped, '字符串整颗照留').toContain('"a//b"');
+    expect(stripped, 'URL 那族照留（旧谓词的 `[^:]` 挡法不许丢）').toContain('https://example.com/x');
+    expect((stripped.match(/fs\.writeFileSync\s*\(/g) ?? []).length, '两颗真写盘都得抽得到').toBe(2);
+    // Rust 那一半（同一颗词法器）：raw 串里的 `//`・char 字面量・尾注混排——旧行整段被吞，现照留。
+    const rs = [
+      'let s = r#"raw 里的 // 照留"#; fs::write(&p, s);',
+      "let c = '\\u{1F600}'; fs::write(&q, c);",
+      'fn f(x: &str) { fs::write(&q2, x); }   // 尾注照抹',
+      '',
+    ].join('\n');
+    const rsStripped = stripComments(rs, 'rust');
+    expect(rsStripped, 'raw 字符串里的 // ⛔ 注释（Rust 那一半同一颗词法器）').toContain('raw 里的 // 照留');
+    expect(rsStripped, 'raw 串后那颗真写盘照抽').toContain('fs::write(&p, s)');
+    expect(rsStripped, 'char 字面量（\\u{…}）整颗照留').toContain("'\\u{1F600}'");
+    expect(rsStripped, '尾注照抹').not.toContain('尾注照抹');
+    expect((rsStripped.match(/fs::write\s*\(/g) ?? []).length, '三颗真写盘都得抽得到').toBe(3);
   });
 });
