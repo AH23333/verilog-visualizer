@@ -262,7 +262,7 @@ pub fn set_config(args: Value) -> Result<(), String> {
     let model = cfg.get("model").and_then(|v| v.as_str()).map(|s| s.to_string());
     let api_key = cfg.get("apiKey").and_then(|v| v.as_str()).map(|s| s.to_string());
     let permission_mode = cfg.get("permissionMode").and_then(|v| v.as_str()).map(|s| s.to_string());
-    *CURRENT.lock().unwrap() = Some(AgentConfig { backend, model, api_key, permission_mode });
+    *CURRENT.lock().unwrap_or_else(|p| p.into_inner()) = Some(AgentConfig { backend, model, api_key, permission_mode });
     Ok(())
 }
 

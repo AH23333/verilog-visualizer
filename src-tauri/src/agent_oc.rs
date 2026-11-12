@@ -616,9 +616,18 @@ fn rewind_gate(root: &Path, id: u64, mode: &str, prompt: &str, cp_sha: &str, ask
     let files = crate::agent_checkpoint::rewind_touch_list(root, cp_sha)
         .map_err(|e| format!("回滚确认卡的覆盖清单算不出来，本枪没动：{e}"))?;
     let n = files.len();
+    // L4 清单折叠帽：卡面事实里的 files 折成前 50 颗＋省略行（大回滚＝几十颗路径全量进卡面
+    // 事实＝渲染/审批流吞全量）；fileCount 恒全量真数（⛔ 把真数也折小＝卡面谎报规模）。
+    let files_for_card: Vec<String> = if files.len() > 50 {
+        let mut capped: Vec<String> = files.iter().take(50).cloned().collect();
+        capped.push(format!("……（还有 {} 颗……）", files.len() - 50));
+        capped
+    } else {
+        files.clone()
+    };
     let facts = serde_json::json!({
         "kind": "rewind", "mode": mode, "checkpointId": id, "prompt": prompt,
-        "files": files, "fileCount": n,
+        "files": files_for_card, "fileCount": n,
         "preRewindSnapshot": true,   // 回滚前现文必落自动保全（下方 shadow_commit 拒动支＝这句的兑现保证）
     });
     let t0 = std::time::Instant::now();
@@ -632,6 +641,39 @@ fn rewind_gate(root: &Path, id: u64, mode: &str, prompt: &str, cp_sha: &str, ask
         return Err(format!("回滚没获点头（第 {id} 号检查点／{mode} 档）——一颗档没动（人拒了或 9 分钟没答）"));
     }
     Ok(())
+}
+
+/// R452/#220・L5（R451 审查批）：会话回滚单槽的**原子认领**——旧形查槽在批前、置槽在批后
+/// （九分钟人答窗内第二枪查槽＝空照样进，两枪都批后槽被后到者覆盖，先到者的恢复树丢失＝
+/// 恢复错位）。认领＝查空＋占位一步（tree 空串占位——revert 只有点头后才发，读线程在
+/// 占位期没有可消费的事件）；真 tree 由批后的填充步单向补进；人拒/超时/失败＝释放回可发。
+fn claim_pending_restore(id: u64, root: &Path) -> Result<(), String> {
+    let mut slot = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(p) = slot.as_ref() {
+        return Err(format!("上一颗会话回滚还没落定（#{}）——落定或失败后再发", p.cp_id));
+    }
+    // 占位一步（tree 空串）：revert 只有点头后才发 ⇒ 读线程在占位期没有可消费的事件；
+    // 真 tree 由批后的填充步按 cp_id 对号单向补进。
+    *slot = Some(PendingRestore { cp_id: id, tree: String::new(), root: root.to_path_buf() });
+    Ok(())
+}
+
+/// R452/#220・L5：认领的释放（人拒/超时/失败＝占位回收，槽回到可发）。
+fn release_pending_restore() {
+    *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+/// R452/#220・M3（R451 审查批）：人点头**之后**的每一张失败脸（保全落不成／名册没记下／
+/// 会话边界拒／恢复落不成）都要落一颗补偿账行——旧形只落 approved，失败静默 return ⇒
+/// 账面说批了、读账的人以为动了（approved 的下文断篇）。failed 行＝「这枪没动成」的诚实
+/// 下文；why 进 note（人话短因，⛔ 原值）。
+fn rewind_fail(root: &Path, mode: &str, id: u64, why: String) -> String {
+    // 补偿账行（approved/认领的下文）：failed 行交回原错误串（调用方的 Err 面⛔ 被吃）。
+    crate::audit::log(root, "agent.ocRewind", "failed", 0, &crate::audit::trace_id(),
+        &serde_json::json!({ "mode": mode, "checkpointId": id }),
+        Some(&format!("回滚确认卡：人点头后没动成——{why}")),
+        "desktop", "ui");
+    why
 }
 
 /// tauri command：三档回滚。`mode` ∈ session（仅会话）／code（仅代码）／both（两者）。
@@ -653,111 +695,132 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
         })
         .ok_or_else(|| "opencode 还没跑起来，也没给工程根——先发起一轮对话".to_string())?;
     // 在飞拒第二枪（审查线 P1-2：单槽——A 枪的恢复不许被 B 枪覆盖/冒领；⛔ 排队＝恢复顺序会错位）
-    if mode != "code" {
-        {
-            let slot = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner());
-            if let Some(p) = slot.as_ref() {
-                return Err(format!("上一颗会话回滚还没落定（#{}）——落定或失败后再发", p.cp_id));
-            }
-        }
+    // L5：认领（查空＋占位一步）压在人答窗**之前**——旧形批前只查不占、批后才置槽，九分钟人答窗内
+    // 第二枪查槽＝空照样进，批后置槽把先到者的挂账树覆盖＝恢复错位。占位期 tree 空串，批后填充。
+    let claimed = mode != "code";
+    if claimed {
+        claim_pending_restore(id, &root)?;
+    }
+    // 主体（ensure 起）包进闭包＝单一出口收尾：认领在握而结局 Err ⇒ 占位必回收（不漏支）；
+    // 点头前后的失败脸全走 rewind_fail 落补偿账行（M3：approved 的下文⛔ 断篇）。
+    let outcome = (|| -> Result<String, String> {
         // 代码档不依赖 sidecar；会话档需要它（现场拉起＝批③ 的 resume 会把同一会话续回来）
-        ensure(&app, &root)?;
-    }
-    let cur_oc = {
-        let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
-        match guard.as_ref() {
-            Some(s) => {
-                if s.root != root {
-                    return Err(format!(
-                        "sidecar 在看另一个工程（{}）——先在那个窗口里发一句话把 sidecar 换过来",
-                        s.root.display()
-                    ));
+        if claimed {
+            ensure(&app, &root)?;
+        }
+        let cur_oc = {
+            let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+            match guard.as_ref() {
+                Some(s) => {
+                    if s.root != root {
+                        return Err(format!(
+                            "sidecar 在看另一个工程（{}）——先在那个窗口里发一句话把 sidecar 换过来",
+                            s.root.display()
+                        ));
+                    }
+                    s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone()
                 }
-                s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone()
+                None => String::new(), // 仅代码档：sidecar 不在也照样退（git 影子面自足）
             }
-            None => String::new(), // 仅代码档：sidecar 不在也照样退（git 影子面自足）
-        }
-    };
-    let list = crate::agent_checkpoint::load_checkpoints(&root);
-    let cp = list
-        .iter()
-        .find(|c| c.id == id)
-        .ok_or_else(|| format!("没有第 {id} 号检查点（名册共 {} 颗——名册帽 {}）", list.len(), 50))?;
-    let needs_code = mode != "session";
-    let needs_session = mode != "code";
-    if needs_code && cp.sha.is_none() {
-        return Err(format!(
-            "第 {id} 号检查点没有代码影子（{}）——代码回滚不可用；会话档不受影响",
-            cp.why.clone().unwrap_or_else(|| "原因没记下".to_string())
-        ));
-    }
-    // 回滚确认卡（本机信任域③）：动代码面之前先过人——页内 JS 直调这颗命令就能全量盖工作树的
-    // 洞在此焊死。仅会话档不碰工作树＝免卡。⚠ 先批后动：这行与下面 shadow_commit 的先后是安全
-    // 语义（源码钉在案）；清单算不出/人没点头＝一颗档没动。
-    if needs_code {
-        rewind_gate(&root, id, &mode, &cp.prompt, cp.sha.as_deref().unwrap_or_default(),
-            &|f| crate::approval::request(&app, "agent.ocRewind", f, None))?; // 页内 JS 直调＝没有管道客户端脸：缺席⛔ 编一颗
-    }
-    // 「回滚本身可再回滚」：动代码面之前，先把**现文**保全成一颗影子 commit 并记进名册
-    // （user_ordinal=0＝纯代码保全哨兵——不代表任何消息前态，会话档对它恒停用）。
-    // 保全没落成 ⇒ 本枪拒动（丢了现文的回滚＝不可回滚的回滚，比不回滚更坏；⛔ 静默放行）。
-    if needs_code {
-        let safety_sha = crate::agent_checkpoint::shadow_commit(&root, &format!("vv-agent pre-rewind safety before #{id}"))
-            .map_err(|e| format!("回滚前的现文保全没落成，本枪没动：{e}"))?;
-        let safety = crate::agent_checkpoint::Checkpoint {
-            id: crate::agent_checkpoint::next_id(&list),
-            user_ordinal: 0,
-            oc_session: cur_oc.clone(),
-            sha: Some(safety_sha),
-            why: None,
-            at: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis() as u64)
-                .unwrap_or(0),
-            prompt: format!("（回滚 #{id} 前的自动保全——只能退代码）"),
         };
-        crate::agent_checkpoint::append_checkpoint(&root, safety)
-            .map_err(|e| format!("回滚前的保全名册没记下，本枪没动：{e}"))?;
-    }
-    if needs_session {
-        if cp.user_ordinal == 0 {
-            return Err(format!("第 {id} 号是回滚前的自动保全（纯代码）——没有会话边界可退，只能退代码"));
+        let list = crate::agent_checkpoint::load_checkpoints(&root);
+        let cp = list
+            .iter()
+            .find(|c| c.id == id)
+            .ok_or_else(|| format!("没有第 {id} 号检查点（名册共 {} 颗——名册帽 {}）", list.len(), 50))
+            .map_err(|e| rewind_fail(&root, &mode, id, e))?;
+        let needs_code = mode != "session";
+        let needs_session = mode != "code";
+        if needs_code && cp.sha.is_none() {
+            return Err(rewind_fail(&root, &mode, id, format!(
+                "第 {id} 号检查点没有代码影子（{}）——代码回滚不可用；会话档不受影响",
+                cp.why.clone().unwrap_or_else(|| "原因没记下".to_string())
+            )));
         }
-        if cp.oc_session.is_empty() || cp.oc_session != cur_oc {
-            return Err(format!(
-                "第 {id} 号检查点属于上一个 opencode 会话（sidecar 重启过，会话随进程走了）——只能回滚代码"
+        // 回滚确认卡（本机信任域③）：动代码面之前先过人——页内 JS 直调这颗命令就能全量盖工作树的
+        // 洞在此焊死。仅会话档不碰工作树＝免卡。⚠ 先批后动：这行与下面 shadow_commit 的先后是安全
+        // 语义（源码钉在案）；清单算不出/人没点头＝一颗档没动。
+        if needs_code {
+            rewind_gate(&root, id, &mode, &cp.prompt, cp.sha.as_deref().unwrap_or_default(),
+                &|f| crate::approval::request(&app, "agent.ocRewind", f, None))?; // 页内 JS 直调＝没有管道客户端脸：缺席⛔ 编一颗
+        }
+        // 「回滚本身可再回滚」：动代码面之前，先把**现文**保全成一颗影子 commit 并记进名册
+        // （user_ordinal=0＝纯代码保全哨兵——不代表任何消息前态，会话档对它恒停用）。
+        // 保全没落成 ⇒ 本枪拒动（丢了现文的回滚＝不可回滚的回滚，比不回滚更坏；⛔ 静默放行）。
+        if needs_code {
+            let safety_sha = crate::agent_checkpoint::shadow_commit(&root, &format!("vv-agent pre-rewind safety before #{id}"))
+                .map_err(|e| rewind_fail(&root, &mode, id, format!("回滚前的现文保全没落成，本枪没动：{e}")))?;
+            let safety = crate::agent_checkpoint::Checkpoint {
+                id: crate::agent_checkpoint::next_id(&list),
+                user_ordinal: 0,
+                oc_session: cur_oc.clone(),
+                sha: Some(safety_sha),
+                why: None,
+                at: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0),
+                prompt: format!("（回滚 #{id} 前的自动保全——只能退代码）"),
+            };
+            crate::agent_checkpoint::append_checkpoint(&root, safety)
+                .map_err(|e| rewind_fail(&root, &mode, id, format!("回滚前的保全名册没记下，本枪没动：{e}")))?;
+        }
+        if needs_session {
+            if cp.user_ordinal == 0 {
+                return Err(rewind_fail(&root, &mode, id, format!(
+                    "第 {id} 号是回滚前的自动保全（纯代码）——没有会话边界可退，只能退代码"
+                )));
+            }
+            if cp.oc_session.is_empty() || cp.oc_session != cur_oc {
+                return Err(rewind_fail(&root, &mode, id, format!(
+                    "第 {id} 号检查点属于上一个 opencode 会话（sidecar 重启过，会话随进程走了）——只能回滚代码"
+                )));
+            }
+            // 挂账树的取法：两者＝检查点影子（盖回当时）；仅会话＝现捕 T0（保住现文，
+            // ⛔ 让 opencode 的 revert 把文件连带还原了而我们看着不管——那是「仅会话」的反面）
+            let tree = if mode == "both" {
+                cp.sha.clone().unwrap_or_default()
+            } else {
+                crate::agent_checkpoint::capture_tree(&root)
+                    .map_err(|e| rewind_fail(&root, &mode, id, format!("仅会话回滚要先兜住代码面（git 捕 T0），兜不住：{e}")))?
+            };
+            // L5 批后填充步：认领占位在批前（tree 空串），真 tree 在此按 cp_id 对号单向补进；
+            // 不符/None＝防御性重置完整值（挂账树⛔ 半颗、也⛔ 占着别人的位）。
+            {
+                let mut slot = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner());
+                let mine = slot.as_ref().map(|p| p.cp_id == id).unwrap_or(false);
+                if mine {
+                    if let Some(p) = slot.as_mut() { p.tree = tree; }
+                } else {
+                    *slot = Some(PendingRestore { cp_id: id, tree, root: root.clone() });
+                }
+            }
+            let line = serde_json::json!({ "cmd": "revert", "cpId": id, "userOrdinal": cp.user_ordinal }).to_string() + "\n";
+            if let Err(e) = write_running(&line) {
+                *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) = None;   // 原地清槽（收尾再清＝幂等兜底）
+                return Err(rewind_fail(&root, &mode, id, e));
+            }
+            return Ok(format!(
+                "会话回滚已发出（退到第 {} 条用户消息之前），落定后聊天流里报读数——{}。",
+                cp.user_ordinal,
+                if mode == "both" { "代码面随后盖回检查点影子" } else { "代码面保住现文不动" }
             ));
         }
-        // 挂账树的取法：两者＝检查点影子（盖回当时）；仅会话＝现捕 T0（保住现文，
-        // ⛔ 让 opencode 的 revert 把文件连带还原了而我们看着不管——那是「仅会话」的反面）
-        let tree = if mode == "both" {
-            cp.sha.clone().unwrap_or_default()
-        } else {
-            crate::agent_checkpoint::capture_tree(&root)
-                .map_err(|e| format!("仅会话回滚要先兜住代码面（git 捕 T0），兜不住：{e}"))?
-        };
-        *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) =
-            Some(PendingRestore { cp_id: id, tree, root: root.clone() });
-        let line = serde_json::json!({ "cmd": "revert", "cpId": id, "userOrdinal": cp.user_ordinal }).to_string() + "\n";
-        if let Err(e) = write_running(&line) {
-            *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) = None;
-            return Err(e);
-        }
-        return Ok(format!(
-            "会话回滚已发出（退到第 {} 条用户消息之前），落定后聊天流里报读数——{}。",
-            cp.user_ordinal,
-            if mode == "both" { "代码面随后盖回检查点影子" } else { "代码面保住现文不动" }
-        ));
+        let rep = crate::agent_checkpoint::restore_from_tree(&root, cp.sha.as_deref().unwrap_or_default())
+            .map_err(|e| rewind_fail(&root, &mode, id, e))?;
+        let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
+            "type": "rewound", "cpId": id, "sessionId": "",
+            "code": { "restored": rep.restored, "removed": rep.removed },
+        }}));
+        Ok(format!(
+            "代码已回滚到第 {id} 号检查点：盖回 {} 颗档、摘掉 {} 颗「检查点之后新建」档（会话不动）。",
+            rep.restored, rep.removed
+        ))
+    })();
+    if claimed && outcome.is_err() {
+        release_pending_restore();   // 占位回收（人拒/超时/失败——不漏支）
     }
-    let rep = crate::agent_checkpoint::restore_from_tree(&root, cp.sha.as_deref().unwrap_or_default())?;
-    let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
-        "type": "rewound", "cpId": id, "sessionId": "",
-        "code": { "restored": rep.restored, "removed": rep.removed },
-    }}));
-    Ok(format!(
-        "代码已回滚到第 {id} 号检查点：盖回 {} 颗档、摘掉 {} 颗「检查点之后新建」档（会话不动）。",
-        rep.restored, rep.removed
-    ))
+    outcome
 }
 
 #[cfg(test)]
@@ -944,5 +1007,108 @@ mod tests {
         assert!(slot.is_none());
         // 空槽恒 None
         assert!(pending_take_if_match(&mut slot, 3).is_none());
+    }
+
+    /// R452/#220・L5 功能尺（R451 审查批）：单槽认领的原子性——两枪并发认领恰一成一拒
+    /// （病形＝查而不占：都过「空槽」检查＝都 Ok＝红）；认领在握时第三枪拒；释放后回到可发。
+    #[test]
+    fn pending_restore_slot_is_claimed_atomically_before_the_answer_window() {
+        *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) = None;   // 全局槽清零（测试隔离）
+        let root = PathBuf::from("C:/vv-r452l5-placeholder");
+        let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+        let handles: Vec<_> = (0..2)
+            .map(|_| {
+                let tx = tx.clone();
+                let root = root.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send(claim_pending_restore(9, &root));
+                })
+            })
+            .collect();
+        drop(tx);
+        let (mut oks, mut errs) = (0usize, 0usize);
+        for r in rx {
+            if r.is_ok() { oks += 1; } else { errs += 1; }
+        }
+        for h in handles { let _ = h.join(); }
+        assert_eq!((oks, errs), (1, 1), "两枪并发认领＝恰一成一拒（占位原子，九分钟人答窗内第二枪⛔ 再进）");
+        // 认领在握：第三枪串行再发＝拒（人答窗内并发脸的串行版）
+        assert!(claim_pending_restore(10, &root).is_err(), "占位在握时后到枪拒");
+        // 释放后可再认领
+        release_pending_restore();
+        assert!(claim_pending_restore(10, &root).is_ok(), "释放后槽回到可发");
+        release_pending_restore();
+        *PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner()) = None;   // 收尾清（全局态隔离）
+    }
+
+    /// R452/#220・M3 功能尺（R451 审查批）：人点头后的失败要落**补偿账行**（verdict=failed、
+    /// cpId 对得上）——旧形只落 approved，失败静默 return＝approved 的下文断篇（读账的人
+    /// 以为动了）。反向自证：rewind_fail 摘掉落账（病形空壳）＝账上无 failed 行＝本格红。
+    #[test]
+    fn rewind_fail_books_the_compensation_line() {
+        let root = std::env::temp_dir().join(format!("vv-r452m3-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let msg = rewind_fail(&root, "both", 12, "回滚前的现文保全没落成，本枪没动：影子 commit 失败".to_string());
+        assert!(msg.contains("没落成"), "交回原错误串（调用方的 Err 面⛔ 被吃）: {msg}");
+        // 账上补偿行：failed verdict 在场（读账的人能对上「批了→没动成」的因果）
+        let dir = root.join(".vv").join("audit");
+        let text = std::fs::read_to_string(dir.join(format!("trace-{}.jsonl", crate::audit::today()))).unwrap();
+        let hit = text.lines().filter(|l| !l.trim().is_empty())
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| v["tool"] == serde_json::json!("agent.ocRewind") && v["verdict"] == serde_json::json!("failed"));
+        assert!(hit.is_some(), "failed 补偿行要落账（approved 的下文⛔ 断篇）: {text}");
+        let h = hit.unwrap();
+        assert_eq!(h["ref"], serde_json::json!("agent.ocRewind"));
+        assert!(h["argsDigest"].as_str().unwrap_or("").contains("checkpointId"), "args 摘要带 checkpointId 维: {}", h["argsDigest"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R452/#220・L4 功能尺（R451 审查批）：facts.files 无帽——大树回滚＝几十颗路径全量进卡面
+    /// 事实（卡面渲染/审批流吞全量）。修＝清单折叠帽：前 50 颗＋省略行；fileCount 恒全量真数
+    /// （⛔ 把真数也折小＝卡面谎报规模）。反向自证：摘折叠＝files 长度＝60＝本格红。
+    #[test]
+    fn rewind_gate_folds_large_file_lists_for_the_card() {
+        let have_git = std::process::Command::new("git").arg("--version").output().map(|o| o.status.success()).unwrap_or(false);
+        if !have_git { eprintln!("git 不在 PATH，跳过真 git 格"); return; }
+        let root = std::env::temp_dir().join(format!("vv-r452l4-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let git = |args: &[&str]| {
+            let o = std::process::Command::new("git").current_dir(&root).args(args).output().unwrap();
+            assert!(o.status.success(), "git {:?} 失败", args);
+        };
+        git(&["init", "-q"]); git(&["config", "user.email", "vv@test"]); git(&["config", "user.name", "vv"]);
+        for i in 0..60u32 {
+            std::fs::write(root.join(format!("f{i:02}.v")), "A1").unwrap();
+        }
+        git(&["add", "."]); git(&["commit", "-q", "-m", "init"]);
+        let sha = crate::agent_checkpoint::shadow_commit(&root, "cp1").expect("影子 commit");
+        for i in 0..60u32 {
+            std::fs::write(root.join(format!("f{i:02}.v")), "A2").unwrap();   // 影子后全改＝差册 60 颗
+        }
+        let seen = std::cell::RefCell::new(serde_json::Value::Null);
+        rewind_gate(&root, 3, "code", "改回初版", &sha, &|f| { *seen.borrow_mut() = f.clone(); false }).unwrap_err();
+        let f = seen.borrow();
+        assert_eq!(f["fileCount"], serde_json::json!(60), "fileCount 恒全量真数（⛔ 谎报规模）");
+        let files = f["files"].as_array().expect("files 在场");
+        assert_eq!(files.len(), 51, "清单折叠帽＝前 50 颗＋省略行: {}", files.len());
+        assert!(files[50].as_str().unwrap_or("").contains("还有 10 颗"), "省略行说人话: {}", files[50]);
+        drop(f);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R452/#220 源码钉（R451 审查批）：认领压在人答窗**之前**＋approved 后的失败脸全走补偿行。
+    /// 反向自证：认领挪到批后（旧形）＝claim 位置翻过 gate＝本钉红；失败支摘 rewind_fail＝计数红。
+    #[test]
+    fn rewind_claims_before_asking_and_books_every_post_approval_failure() {
+        let src = include_str!("agent_oc.rs");
+        let body = src.split("pub fn agent_oc_rewind").nth(1).expect("rewind 命令没了").split("mod tests").next().unwrap();
+        let claim = body.find("claim_pending_restore").expect("单槽须原子认领（#220 L5——九分钟人答窗内第二枪不许再进）");
+        let gate = body.find("rewind_gate(&root").expect("卡闸在");
+        assert!(claim < gate, "认领压在人答窗之前（批前占位——查在批前置在批后＝竞窗，#220 L5）");
+        assert!(body.contains("release_pending_restore"), "认领后的失败要回收占位（#220 L5）");
+        assert!(body.matches("rewind_fail(").count() >= 6,
+            "人点头后的失败脸都要补偿行（#220 M3）——现接 {} 处", body.matches("rewind_fail(").count());
     }
 }

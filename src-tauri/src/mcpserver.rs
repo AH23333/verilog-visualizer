@@ -3622,7 +3622,7 @@ fn bridge_face(root: &Path) -> Value {
         "pipeInstance": if inst { pipe_name_for_instance(&root.to_string_lossy(), std::process::id()).map(|p| json!(p)).unwrap_or(Value::Null) } else { Value::Null },
         "conns": CONNS.load(Ordering::Relaxed),
         "skipped": if !listening {
-            SKIPPED.lock().unwrap().map(|s| json!(s)).unwrap_or_else(|| {
+            SKIPPED.lock().unwrap_or_else(|p| p.into_inner()).map(|s| json!(s)).unwrap_or_else(|| {
                 if YIELDED.load(Ordering::Relaxed) {
                     json!("双开让位（管道已有活服务——扩展壳/另一实例在接待这个工程；本窗 agent 走实例管不受影响）")
                 } else { Value::Null }
