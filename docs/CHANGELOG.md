@@ -40,7 +40,18 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
-## [未发布 Unreleased] — R440（#208 结案）：删除档的跨层引用反扫——"绑定不孤儿"补上别的层那一半・唯一主人尺随迁生产域（2026-11-11 午后）
+## [未发布 Unreleased] — R441（#205 结案）：sys.ctxSnapshot 交真相——工作台→宿主上下文上行通道（reportWorkbenchContext・deskLocal・⛔ 进契约）（2026-11-12）
+
+- **病**：桌面工作台明明在场（Monaco 源码格＋dockview 页签＋workbenchFocus 焦点台账），宿主对 agent 的 `sys.ctxSnapshot` 恒答「什么都没有」（activeEditor/lastTextUri 恒 null、visibleTabs 恒 []）＝过期假话——agent 按「没有」规划下一步（#205）。
+- **修法（交真相支）**：上行通道 `reportWorkbenchContext`（deskLocal——gate_rpc 契约查无 ref 天然放行，⛔ 进契约 ⛔ 进扩展 dispatch）三面 `{activeEditor{path,languageId}|null, lastTextUri|null, visibleTabs[{label,kind,active}]}`：webview 侧 `collectWorkbenchContext` 现问（⛔ 快照——发话那一刻读 dockview/台账真源）＋reporter 150ms 尾沿防抖（dockview 四事件腿合流）＋`openCanvas`/`openDoc` retarget 与 `onSourceRenamed` 三点补拍（updateParameters/setTitle/rename 都⛅ dockview 事件）＋卸载/换 api stop（取消挂起＋推 null 清槽——旧上下文留宿主＝下一发报过期假话）；宿主进程级槽 `WORKBENCH_CTX`＋上行臂三键校验（缺一/歪形带码拒·⛔ 静默吞——吞了比缺数据更坏）＋`Value::Null` 清槽支；`sys_ctx_snapshot_json(root,current_doc,ctx)` 三面折入（根相对→abs 正斜杠；api_rel 归一化在上行臂完成）。
+- **两面都是真话**：工作台缺席（boot 窗/重载窗/台架）＝槽空回旧诚实值 null/[]——「没有工作台」与「有工作台」照实各报各的。compilePanel 不推：桌面真没有那颗 VS Code 面板 ⇒ `{open:false,lastJob:null}` 仍真话。activeEditor 非粘滞（活动格是画布就是 null——VS Code activeTextEditor 同语义）、lastTextUri 粘滞（台账同款：非 src 格抢焦点不清）；label 剥 `● ` 脏前缀（脏是 UI 态⛔ 混给 agent）；kind 三值镜像扩展壳（'editor'／'custom:verilogViz.doc'＝DOC_VIEW_TYPE 同串／'other'）。
+- **登记**：两份 DESK_LOCAL_RPC（tauriMirror/vscodeShell）＋`tests/_deskhost.cjs` DESK 名册＋应答臂（形状替身——真校验归 cargo 两案，活闸只钉「那一发真到宿主边界」）＋`shared/desktopReplyFaces.json` ctxSnapshot note 改口（旧「恒 null」自述退役）。
+- **尺先行已行**：证人先写先跑红（cargo 两案 7 编译错＋vitest 模块缺席）→修面转绿；**变异自证**：摘 `sys_ctx_snapshot_json` 折入→cargo 证人红（activeEditor 断言差值报出）→还原转绿。
+- **⚠ 证人自纠一行照录**：R441a 那格拒单字面起初钉成品 `[API_BAD_ARGS]`——实现面按 errf 双前缀陷阱（protocol.rs L42 运行期补前缀，臂内手打＝双前缀）用 `errf("BAD_ARGS"`，钉改随实现（死钉会逼出双前缀 bug）；另 TauriHost 覆写折单行随 trait 默认形。
+- **修面自纠一行**：`p.title` 在本版 dockview-react 类型为 `string|undefined`——tsc 逮住后 `?? ''` 兜（title 缺席＝label 空串照实推，⛔ 编一颗）。
+- 读数：cargo **402/402**（+2）、vitest **209 档 2491/2491**（新档 workbenchContext 9 格＋ideShell R441 三格）、`pnpm build` rc0（tsc 0）。主账本 #205 closed。队列下一刀 #207。
+
+## [未发布 Unreleased] — R440（#208 结案）：删除档的跨层引用反扫——“绑定不孤儿”补上别的层那一半・唯一主人尺随迁生产域（2026-11-11 午后）
 
 - **病**：同层清表那颗只管"被删档自己那层"；别的层把值写成按层相对 `../parts/a.djs`、或前缀键宿主段指过来时，删完留着死引用（读侧解到幽灵部件、编译报"绑定即权威"的错却查无实档，#208）。文件/目录两腿同病。
 - **修法**：`sweep_foreign_tables_for_delete`＝工程层表全集 BFS 反扫（噪声目录与被删子树跳过——那张表随档同没），值与宿主段都过 `resolve_layer_value`（与 layer_fold 同一颗主人，⛔ 另写 resolve）命中＝被删档/子树 ⇒ **写空＝读侧点名取消**（M3② 语义）；颗数并进回包 relinked、动过的表照入 originals Vec 与既有回滚链同一句纪律；扫目录超 4096＝整枪 Err（"扫过了"必须是算出来的，⛔ 静默跳过）。

@@ -323,12 +323,13 @@
    "title": "生效档「读不动」被折成「没这份档」＝工程收窄静默消失（fail-open）：`gates::effective` 对 `fs::read_to_string` 的任何 `Err` 都走 `fold_api_overlay(None)`（grants 那颗 `.ok()` 同形），于是权限／占用／IO 错三种情况下，用户写下的收窄（关掉 mcp 端点、把某颗写面 requiresApproval 加严）一句都不生效而屏幕上说「没有档」。对照＝`getConfig` 那一腿本来分得出 `unreadable`。修法＝区分「不存在」与「读不动」，后者进 rejects 一句＋`override.present` 改口，两壳同一句话（成对尺咬）。",
    "owner": "分类主人 shared/fsReadState.ts::isFileAbsent ↔ Rust ErrorKind::NotFound；折法 shared/apiOverlay.ts::overlayUnreadable・shared/apiGrants.ts::grantsUnreadable ↔ gates::effective／grants_effective 三档 match；读数 readError 五处同批；上屏 statusDock＋SettingsPanel；口径正本 docs/CONFIG_PROTOCOL.md §9.1"
   },
-  {
-   "id": "#205",
-   "state": "open",
-   "title": "sys.ctxSnapshot 向 agent 报「桌面壳无文本编辑器与页签组」＝已过期假话：回包 activeEditor/lastTextUri 写 null、visibleTabs 写 []、compilePanel.open 与 openDocs.dirty 写 false，而桌面早有 Monaco 源码格＋dockview 页签＋脏标记（IdeShell 的 savedVersionId/syncDirtyTitle，活闸 r370 在跑）与壳内真焦点通道（workbenchFocus.ts）。形状＝假话上报（agent 按「没有」规划下一步）。修法二选一：交真相，或交「这颗我不知道」＋一句 why；⛔ 继续报「没有」。",
-   "owner": "src-tauri/src/mcpserver.rs（MCP 核心层，与桌面壳解耦那一层）"
-  },
+   {
+    "id": "#205",
+    "state": "closed",
+    "closedIn": "R441",
+    "title": "sys.ctxSnapshot 向 agent 报「桌面壳无文本编辑器与页签组」＝已过期假话：回包 activeEditor/lastTextUri 写 null、visibleTabs 写 []、compilePanel.open 与 openDocs.dirty 写 false，而桌面早有 Monaco 源码格＋dockview 页签＋脏标记（IdeShell 的 savedVersionId/syncDirtyTitle，活闸 r370 在跑）与壳内真焦点通道（workbenchFocus.ts）。形状＝假话上报（agent 按「没有」规划下一步）。修法二选一：交真相，或交「这颗我不知道」＋一句 why；⛔ 继续报「没有」。",
+    "owner": "src-tauri/src/mcpserver.rs（MCP 核心层，与桌面壳解耦那一层）｜R441 落（交真相支）：上行通道 reportWorkbenchContext（deskLocal·gate_rpc 契约查无 ref 天然放行）——webview 侧 collectWorkbenchContext 现问（⛔ 快照）＋dockview 四事件腿 150ms 尾沿防抖推＋openCanvas/openDoc retarget 与 onSourceRenamed 三点补拍（updateParameters/setTitle/rename ⛅ dockview 事件）＋卸载/换 api stop（取消挂起＋推 null 清槽）；宿主进程级槽 WORKBENCH_CTX＋上行臂三键校验（缺一/歪形带码拒·⛔ 静默吞）＋Value::Null 清槽支；sys_ctx_snapshot_json(root,current_doc,ctx) 三面折入（api_rel 归一化根相对→abs 正斜杠）；compilePanel 不推（桌面真没有那颗 VS Code 面板＝{open:false,lastJob:null} 仍真话）；缺席支（boot 窗/重载窗/台架）＝旧诚实值照旧——两面都是真话。扩展壳对应面＝vscode API 直读 toolsDomain.ts ⛔ webview RPC。证人：cargo 两案（sys_ctx_snapshot_reflects_pushed_workbench_context＋report_workbench_context_arm_validates_stores_and_clears）＋vitest workbenchContext.test.ts（collect 5 格＋reporter 防抖/stop 4 格）＋ideShell R441 a/b/c 静态钉；变异自证（摘折入→证人红→还原）已过。"
+   },
   {
    "id": "#206",
    "state": "closed",
