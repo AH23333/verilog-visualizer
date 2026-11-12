@@ -180,6 +180,20 @@
         fn current_doc(&self) -> Option<String> { None }   // 台架⛔ 有窗（openDocs 空数组＝真值）
     }
 
+    /// #211 台架：FacesHost 包一层加「连接脸」槽——生产是 serve_conn 接客时现读现塞（win_pipe 交 pid，
+    /// ⑦ ①那颗锚），台架预置或缺席（⛔ 从消息体取＝自报身份）。
+    struct FacedHost {
+        inner: FacesHost,
+        face: Option<String>,
+    }
+    impl BridgeHost for FacedHost {
+        fn approval(&mut self, t: &str, f: &Value) -> bool { self.inner.approval(t, f) }
+        fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> { self.inner.write_tool(t, a) }
+        fn current_doc(&self) -> Option<String> { self.inner.current_doc() }
+        fn caller_face(&self) -> Option<&str> { self.face.as_deref() }
+        fn set_caller_face(&mut self, f: &str) { self.face = Some(f.to_string()); }
+    }
+
     /* ── 双壳差分台·桌面翼（台账 §十一移交＝差分基线）：同一语料（shared/differentialCorpus.json）
      * 逐案打 `handle_line`，行式 {id,tool,ok,code,keys,msgFamily,hintFamily,writes,events} 落
      * shared/differentialDesktop.jsonl——tests/unit/differentialRig.test.ts 格六在场即比。
@@ -2347,6 +2361,44 @@
         assert!(note4.contains("目标：") && note4.contains("o.v"), "工程外那行同时带受力路径（两颗 note 同枪）: {note4}");
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&out_dir);
+    }
+
+    /// #211（本机信任域②）：审计 note 尾那半——「这一枪是哪颗进程要的」进账行（note_bits 第六件
+    /// 「调用方进程：{face}」）。生产链＝serve_conn 现读塞宿主 → 成功臂取一次拼件；脸缺席（台架/
+    /// 无管道）＝件缺席，⛔ 编（L4497 注释「审计 note 尾那半仍欠」本格还账）。扩展壳侧这一维＝
+    /// **声明的缺席**（Node net.Socket 交不出管道对端 pid；产品语义＝两套产品互斥部署、单 agent
+    /// 接管——2026-11-12 裁决在案），差集由 tests/unit/callerIdentity.test.ts ⑧ 对账，⛔ 在这里代答。
+    #[test]
+    fn note_carries_the_caller_face_and_absence_invents_none() {
+        let root = std::env::temp_dir().join(format!("vv-face-note-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let fire = |name: &str, face: Option<&str>| -> Value {
+            let mut host = FacedHost {
+                inner: FacesHost { allow: true, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None },
+                face: face.map(|s| s.to_string()),
+            };
+            serde_json::from_str(&handle_line(&root, &json!({ "id": 1, "tool": "fs.createFile", "args": { "name": name } }).to_string(), &mut host)).unwrap()
+        };
+        assert_eq!(fire("a.v", Some("node.exe(pid 4321)"))["ok"], json!(true), "Some 臂那枪没交 ok");
+        assert_eq!(fire("c.v", None)["ok"], json!(true), "None 臂那枪没交 ok");
+        // 回放：两枪两行对照——脸行带件、缺席行⛔ 编（同一颗账本里缺席不许长出另一副样子）
+        let dir = root.join(".vv").join("audit");
+        let mut notes: Vec<String> = Vec::new();
+        for e in std::fs::read_dir(&dir).unwrap() {
+            for l in std::fs::read_to_string(e.unwrap().path()).unwrap().lines() {
+                let row: Value = serde_json::from_str(l).unwrap_or_else(|_| panic!("账行不是合法 json: {l}"));
+                if row["tool"].as_str() == Some("fs.createFile") {
+                    notes.push(row["note"].as_str().unwrap_or("").to_string());
+                }
+            }
+        }
+        assert_eq!(notes.len(), 2, "两枪两行: {notes:?}");
+        let (faced, bare) = (&notes[0], &notes[1]);
+        assert!(faced.contains("调用方进程：node.exe(pid 4321)"), "Some 臂：脸进账行 note 尾: {faced}");
+        assert!(faced.contains("目标：a.v"), "脸是第六件，受力路径那件还在: {faced}");
+        assert!(!bare.contains("调用方进程"), "None 臂：脸缺席＝件缺席（⛔ 给台架枪编身份）: {bare}");
+        assert_eq!(bare, "目标：c.v", "缺席行 note 恰＝受力路径一件: {bare}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// 深度测试·面⑤格（并发与韧性）：同一工程根上 8 线程各打 5 枪读面——handle_line 是无共享可变态的

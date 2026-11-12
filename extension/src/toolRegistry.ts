@@ -399,6 +399,10 @@ export async function executeTool(
     //   runTool 读 basis.scriptSha256、installTool 读 sha256；装/卸/回滚同账＝同一颗闸同一行形）
     const userSha = out && typeof out === 'object'
       ? String(((out as Record<string, any>).basis?.scriptSha256 ?? (out as Record<string, any>).sha256) || '') : '';
+    // #211（本机信任域②）：⛔ 在 noteBits 里加「调用方进程」件——扩展壳的 Node net.Socket 交不出管道
+    //   对端 pid（Windows 无 GetNamedPipeClientProcessId 的 JS 通道），这一维＝**声明的缺席**；产品语义＝
+    //   两套产品互斥部署、单 agent 接管（2026-11-12 裁决），扩展壳产品形态下不存在「桌面能答而扩展答
+    //   不出」的同一枪。差集由 callerIdentity.test.ts ⑧ 对账；哪天这里长出 pid 件＝编的，那格红。
     const noteBits = [rollbackNoteOf(out), targetNoteOf(out, projectRoot(context).fsPath), userSha ? `sha256:${userSha.slice(0, 12)}` : '', typeof outsidePath === 'string' ? t('工程外：{path}', { path: outsidePath }) : '']
       .filter((b) => !!b);
     audit(approved ? 'approved' : 'auto', noteBits.length ? noteBits.join('；') : undefined);

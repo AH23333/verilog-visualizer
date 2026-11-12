@@ -4062,6 +4062,11 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
                 // #13 P3-e（E1 桌面翼）：user.* 枪的内容指纹——runTool 读 basis.scriptSha256、installTool 读 sha256
                 result.get("basis").and_then(|b| b.get("scriptSha256")).and_then(|v| v.as_str()).map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
                 result.get("sha256").and_then(|v| v.as_str()).map(|s| format!("sha256:{}", &s[..12.min(s.len())])),
+                // #211（本机信任域②）：「这一枪是哪颗进程要的」进账行——脸只取一次（serve_conn 现读塞宿主，
+                // 见 callerIdentity.test.ts ⑦ ①），这里取一次拼件；缺席（台架/无管道）＝件缺席，⛔ 编。
+                // 扩展壳侧这一维＝**声明的缺席**（Node net.Socket 交不出管道对端 pid；产品语义＝两套产品
+                // 互斥部署、单 agent 接管），差集由 callerIdentity.test.ts ⑧ 对账，⛔ 在这里代答。
+                host.caller_face().map(|f| format!("调用方进程：{f}")),
             ].into_iter().flatten().collect::<Vec<_>>();
             let note = if note_bits.is_empty() { None } else { Some(note_bits.join("；")) };
             let verdict_ok = if needs_approval || outside_carded { "approved" } else { "auto" };
@@ -4494,7 +4499,8 @@ mod win_pipe {
     }
 
     /// 调用方脸（本机信任域②）：pid →「进程文件名(pid N)」——审批卡回答「哪颗进程在请求」
-    /// （审计 note 尾那半仍欠＝#211）。⚠ 交回的必须是**纯数据**：句子归前端 `t()`（R224／#143 那条
+    /// ＋审计 note 尾那半（#211：note_bits 第六件「调用方进程：{face}」——成功行进账）。
+    /// ⚠ 交回的必须是**纯数据**：句子归前端 `t()`（R224／#143 那条
     /// 「宿主⛔ 拼人话」），所以名字读不到（进程已退/权限不够）时只报 pid，⛔ 在这儿编一句中文解释。
     pub fn face_of_pid(pid: u32) -> String {
         const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;

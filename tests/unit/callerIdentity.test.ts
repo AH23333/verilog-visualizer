@@ -133,4 +133,27 @@ describe('R225／#163：执行线身份由传输层钉死（UI 豁免的前提�
     // ⑤ 这颗脸⛔ 渗进闸里当凭据（豁免仍只认③那三颗传输层常量）
     expect(read(`${TAURI_DIR}/gates.rs`), '闸开始按进程名放人＝可伪造的豁免回来了').not.toMatch(/face_of_pid|caller_face|client_pid/);
   });
+
+  // #211（本机信任域②）：审计 note 尾那半——「这一枪是哪颗进程要的」进账行。两壳 noteBits 的
+  // 件集差集**恰＝{调用方进程脸}**：桌面有（生产链＝⑦ ①那颗 set_caller_face 的下游消费：成功臂
+  // 拼件「调用方进程：{face}」）；扩展壳**声明的缺席**——Node net.Socket 交不出管道对端 pid
+  // （Windows 无 GetNamedPipeClientProcessId 的 JS 通道），且产品语义＝两套产品互斥部署、单 agent
+  // 接管（2026-11-12 裁决在案）：扩展壳产品形态下不存在「桌面能答而扩展答不出」的同一枪。
+  // 差集要**有声**：缺席在扩展壳源里以注释声明（⛔ 静默漏），哪天长出 pid 件＝编的，本格红。
+  it('⑧#211：两壳 noteBits 件集差集恰＝{调用方进程脸}（桌面拼件・扩展壳声明缺席，缺席须有声）', () => {
+    const rs = read(`${TAURI_DIR}/mcpserver.rs`);
+    const tr = read(`${EXT_DIR}/toolRegistry.ts`);
+    // 桌面面：成功臂 note_bits 第六件＝脸（cargo 行为证人＝note_carries_the_caller_face 格）
+    expect(rs, '桌面 note_bits 没拼调用方脸＝「哪颗进程要的」不进账').toContain('host.caller_face().map(|f| format!("调用方进程：{f}"))');
+    // 扩展壳面：noteBits 拼装（L402 那行）⛔「调用方进程」件——这一维无生产者，长出来＝编的 pid
+    const at = tr.indexOf('const noteBits = [');
+    expect(at, 'noteBits 拼装锚失踪').toBeGreaterThan(0);
+    const bits = tr.slice(at, tr.indexOf('];', at));
+    expect(bits, '扩展壳 noteBits 长出「调用方进程」件＝编的 pid（Node 无对端 pid 通道）').not.toContain('调用方进程');
+    // 缺席须有声：noteBits 附近有 #211 差集声明注释（⛔ 静默漏＝哪天件悄悄长了没人知道）
+    expect(tr.slice(Math.max(0, at - 900), tr.indexOf('];', at)), '缺席没声明＝静默漏').toContain('#211');
+    // 反钉自检（⑦ ⑥同款纪律：⛔ 恒真的反钉）——「扩展壳⛔ 有件」那把若打不中已知坏形状＝聋的
+    const fakeBits = 'const noteBits = [rollbackNoteOf(out), `调用方进程：${String(process.pid)}`]';
+    expect(fakeBits.includes('调用方进程'), '⑧的「⛔ 有件」反钉是聋的').toBe(true);
+  });
 });
