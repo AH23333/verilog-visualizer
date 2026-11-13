@@ -2860,3 +2860,18 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀：**无（队列空）**——等用户令；KNOWN_ISSUES 仍欠六条老账照该档追踪；新欠账进门时按名册纪律新开票登记。
 
 *取证口径：本卷读数 2026-11-13 亲手跑批（终判三件套空载：cargo 414/0/1・vitest 210 档 2522 全绿两轮・build rc0；四刀尺先红后绿＋变异自证各刀齐——W1/W2/W3 见各 commit 消息全录）；全录 Temp\deveco\r452-*。*
+## 卷九十八（R453・2026-11-13）：用户报障单「pnpm app 起跑无任何弹窗」——窗建永隐收口
+
+- **报障**：`pnpm app` 编译过、exe 跑起来（进程活、零报错），但没有任何弹窗（2026-11-13 01:11 用户实跑）。
+- **取证链（四步定谳）**：① 进程活（PID 26288）但窗口枚举＝主窗在而 `vis=False`（class 'Tauri Window'・最大化复原 rect）＋tao 辅助窗——功能面全在跑（webview/前端/RPC 照常：test_files 工程 trace-2026-11-13.jsonl 01:11:08 有落账）；② 全库 grep（src-tauri 全 .rs＋前端 src 全 ts/tsx＋app.html 内联）无任何 show()/set_visible 亮窗路；③ window-state 插件的 VISIBLE 还原＝此前唯一事实上的亮窗路（.window-state.json 存 visible:true 由插件还原），1c6b66c 同笔剔之；④ git 定谳——1c6b66c（11-08 22:06「测试窗纪律・第二令」）给主仓 tauri.conf.json 加 `"visible": false`：低打扰纪律原文（SECURITY_ATTACK_SUITE §三-9，b96e263 11-08 21:51「用户两连警告后立」）的机制本＝红队 worktree 本地补丁 visible:false（不入库），1c6b66c 越权把补丁写进主仓配置；自家注释「生产配置 visible:true 照显不受影响」同笔被自家改配置顶翻（全仓仅此一份配置）。旁证：window-state 档最后写于 11-08 14:57（第二令之前）＝此后窗从未正常关存。
+- **修面（最小刀三处＋尺一处）**：主仓 tauri.conf.json 删 `"visible": false`（回缺省可见＝产品正脸）；main.rs 注释改真话（机制指向 worktree 本地补丁——原注释宣称的 visible:false 已不实）；window-state 插件 VISIBLE 剔除保留（「可见性只能由配置说了算」原则成立——worktree 补丁改的也是它自己的配置层）；SECURITY_ATTACK_SUITE §三-9 补一行（flow A 主工作区直跑起跑会亮窗——零窗跑批必须走 flow B）。
+- **尺（先红后绿）**：ideShell ① 加主仓窗口 visible 反钉——`expect(conf.app.windows[0].visible).not.toBe(false)`，消息明说「红队零窗纪律走 worktree 本地补丁 ⛔ 进主仓配置」。病形下先红（ideShell 122 档 1 红＝新钉独红；红面消息逐字＝新钉）；修后绿 122/122。变异自证＝先红那跑（expected false not to be false）即 visible:false 回魂的病形红，修后同钉绿。
+- **真机终判**：`pnpm app` 实跑（用户原命令）——exe 起（PID 20712）12 秒后枚举：主窗 `vis=True`（class 'Tauri Window'・1936×1216 最大化上屏）＝弹窗回归；测毕即收场（低打扰：exe/CLI/vite 全清，1420 只剩 TIME_WAIT 自清）。
+- **判卷读数（终判三件套亲跑）**：cargo **414/0/1**（49.75s）・vitest **210 档 2522/2522 全绿**・pnpm build **rc0**（✓ built in 24.86s）。
+
+## 余账（此刻实况）
+- open 欠项剩 **0**（清账照旧——R453 报障单非名册票，名册 61 颗 open 0 不动）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀：**无（队列空）**——等用户令；KNOWN_ISSUES 仍欠六条老账照该档追踪。
+
+*取证口径：本卷读数 2026-11-13 亲手跑批（终判三件套：cargo 414/0/1・vitest 210 档 2522 全绿・build rc0；尺先红后绿亲跑；真机 pnpm app 终判亲跑＋收场亲清）；全录 Temp\deveco\r453-*。*

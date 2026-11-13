@@ -40,6 +40,15 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R453（用户报障单）：`pnpm app` 起跑无任何弹窗——窗建永隐收口（主仓配置 visible:false 越权移除・红队 worktree 本地补丁机制不动）（2026-11-13）
+
+- **报障**：`pnpm app` 编译过、exe 跑起来（进程活、零报错），但没有任何弹窗（2026-11-13 01:11 实跑取证：PID 26288 活着——主窗建了但 `vis=False`〔class 'Tauri Window'・最大化复原〕，webview／前端／RPC 全在跑〔test_files 工程 trace-2026-11-13.jsonl 01:11:08 有落账〕——唯独窗不可见）。
+- **根因链（取证定谳）**：`1c6b66c`（11-08 22:06「测试窗纪律・第二令」）给主仓 `tauri.conf.json` 加 `"visible": false`，同笔又剔掉 window-state 插件的 VISIBLE 还原（此前唯一事实上的亮窗路——`.window-state.json` 存 visible:true 由插件还原亮窗）⇒ 全仓无人调 `show()` ⇒ 11-08 22:06 起每次 `pnpm app`／生产起跑＝窗建了但永隐。越权点：低打扰纪律原文（`SECURITY_ATTACK_SUITE_2026-11-08.md` §三-9，b96e263「用户两连警告后立」）的机制本＝**红队 worktree 本地补丁 visible:false（不入库）**，`1c6b66c` 把补丁写进了主仓配置——自家注释「生产配置 visible:true 照显不受影响」同笔被自家改配置顶翻（全仓仅此一份配置）。
+- **修面（最小刀）**：主仓 `tauri.conf.json` 删 `"visible": false`（回缺省可见＝产品正脸）；main.rs 注释同步改真话（机制指向红队 worktree 本地补丁）；window-state 插件 VISIBLE 剔除**保留**（「可见性只能由配置说了算」原则成立——worktree 补丁改的也是它自己的配置层）；`SECURITY_ATTACK_SUITE` §三-9 补一行（flow A 主工作区直跑起跑会亮窗——零窗跑批必须走 flow B）。
+- **尺（先红后绿）**：ideShell ① 加主仓窗口 visible 反钉（`conf.app.windows[0].visible ⛔ false`，消息明说红队零窗纪律走 worktree 本地补丁 ⛔ 进主仓）——病形下先红（122 档 1 红＝新钉独红、红面消息逐字），修后绿 122/122。
+- **真机终判**：`pnpm app` 实跑（用户原命令）——exe 起 12 秒后主窗枚举 `vis=True`〔class 'Tauri Window'・1936×1216 最大化上屏〕＝**弹窗回归**；测毕即收场（低打扰：exe/CLI/vite 全清）。
+- 判卷读数（终判三件套亲跑）：cargo **414/0/1**（49.75s）・vitest **210 档 2522/2522 全绿**・`pnpm build` **rc0**（✓ built in 24.86s）。
+
 ## [未发布 Unreleased] — R452（审查修刀批）：四票全收口 #218-#221（audit 链竞态族・copyPath src 逃逸・rewind 账面三缺・UI 一致性七条）——名册 open 4→0 清账（2026-11-13）
 
 - **W1/#218（commit 3ab0d0c）audit 链竞态族四面修**：H1 链尾前扫（last_signed_mac_of 跳过无签/撕裂尾行取末颗带签行——写侧 prev 与读侧链推进同规，尾行无签后桌面新行整段级联冤判摘除）；H2 封档迁移整段收进同一颗 append.lock（seal 账行落 drop 守卫之后——锁内递归 log_ref 自锁死避掉；两窗首启同封并发 append 互抹摘除）；M2 名册只钉落盘（fs::write 失败不入册——同「读不进」待遇，宁严对的理由）；L6 adopt metadata 问不出按长过走重扫（H1 单发版）。尺三颗先红后绿＋两刀变异自证；cargo 407/0/1（404→407）。

@@ -100,6 +100,13 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // "缺最基本的拖拽"的根因。false＝把拖放交回 webview，页内 DnD 复活（浏览器假宿主测不到这颗，
     // 由本配置钉＋r421 产品腿两半合证）。
     expect(conf.app.windows[0].dragDropEnabled, 'tauri.conf 缺 dragDropEnabled:false——缺省 true 会掐死资源管理器页内拖拽（r421 根因）').toBe(false);
+    // R453（2026-11-13 用户报障「pnpm app 无任何弹窗」）：主仓配置的窗 ⛔ visible:false——
+    // 1c6b66c 把红队低打扰纪律（SECURITY_ATTACK_SUITE §三-9：worktree 本地补丁 visible:false
+    // 不入库）越权写进了主仓配置，又同时剔掉 window-state 插件的 VISIBLE 还原（唯一事实上的
+    // 亮窗路）⇒ 全仓无人调 show() ⇒ 11-08 22:06 起每次 pnpm app／生产起跑＝窗建了但永隐
+    // （进程活、RPC 照跑、用户看不见）。修＝主仓配置回可见（缺省 true）；红队零窗照旧走
+    // worktree 本地补丁，纪律不破。
+    expect(conf.app.windows[0].visible, '主仓窗口配置 visible:false＝产品窗永隐（R453 报障根因）——红队零窗纪律走 worktree 本地补丁 ⛔ 进主仓配置').not.toBe(false);
     // vvh_open_project：root 缺席＝挑目录框；在场＝直开那颗。
     expect(rsProd, 'command 本体（#[tauri::command] 直接压在 fn 上）').toContain('#[tauri::command]\nfn vvh_open_project');
     expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return; };');

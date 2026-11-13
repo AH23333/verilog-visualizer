@@ -93,6 +93,8 @@ node tests\redteam\redteam-03-junction-writetextfile-outside.cjs
      在案），exe 重建后整场零窗口；测完 teardown 立刻关，⛔ 留窗在桌面。
    - 一次只跑一颗闸（单实例串行）；**全量 run-all 默认不跑**——只在用户明确要时排低载时段（夜间/离场）跑。
    - cargo 构建前先杀净在场 exe（os error 5 锁死在案）；跑批占机期间用户在工作＝立刻中止让路。
+   - 主仓配置回「可见」（R453 报障修，2026-11-13）：flow A（主工作区直跑）起跑会亮窗——零窗跑批
+     必须走 flow B（worktree＋§二-B 第 3 步本地补丁）。
 
 ## 四、函数级最小修点清单（只出清单不动手——按洞派单）
 
