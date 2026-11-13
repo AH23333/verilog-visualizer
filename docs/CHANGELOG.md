@@ -7,6 +7,30 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R456] — 2026-11-13 余账收口（MCP 正确性 / 门禁 / 双壳对等）
+
+> 本批由用户令「落，全要修」触发：修完 `docs/wb-found/06` §7 全部挂账后统一落账。
+> 技术明细与 R457 移交清单见 `docs/wb-found/07-R456余账收口与R457移交.md`。
+
+**正确性 / 安全**
+- 修 `refuse_link_escape` 的 `cn[..rn.len()]` 在非 ASCII 根路径下按字节切片会 panic（工程写面一条正常路径即可打死宿主）；改纯判据 `canon_under_root`，cargo 六格单测绿。
+- 修 `fs.import` 跳目录闸只查 `destDir`、漏查 `destDir/basename` 拼接落点 ⇒ 拷进扫描盲区成幽灵档；桌面与 VS Code 插件两壳同批补逐源预检。
+- 修扩展壳审计在 MAC 钥匙不可用时把整批**无签行静默落盘**（事后与升级前 legacy 旧账不可区分）：改为不落盘、留缓冲、原因上屏；旧 warning 文案同步改口。
+- 判明并钉死 `createFile` 并非「三面分叉」：MCP `fs.createFile`（建议名＋(n) 让位，两壳同形）与桌面 deskLocal RPC `createFile`（精确路径、拒同名、拒建父）是两颗契约。
+
+**工具面 / 双壳对等**
+- 补 `res.searchProject` 桌面 MCP 臂（挂 `search::search_at` 既有实体）与 `fs.appendTextFile` 桌面 MCP 臂（复用 `write_text_at` 全套写面纪律）；**契约 mcp 面 ⊆ 桌面注册表**，豁免集从 2 颗销到 0。
+- `res.searchProject` 的 `include`/`exclude` glob 在扩展壳真实现（纯算子 `shared/searchGlobs.ts`，与桌面 `search.rs` 同形：全路径支／逐段支、`**` 跨目录、exclude 恒赢）。
+- 补 `fs.appendTextFile` 的审批事实形 `kind:appendTextFile`（目标＋追加字节数），⛔ 盲批票。
+- 54→56 颗的必填/类型/差分/射程/审批等 11 处对账棘轮全批随迁，桌面差分基准按项目明定的 `VV_DIFF_UPDATE=1` 重录。
+
+**运行时稳定性 / 门禁**
+- `serve_one_pipe` 每连接一线程且无上限 ⇒ 加全局并发帽（32）＋ Drop 归还；换根退役 probe 加硬时间预算与失败可见告警。
+- 新增 `tests/unit/mcpRealChain.test.ts`：真 stdio → 真 `mcp-server.cjs` 子进程 → 真命名管道 → 真 `handleMcpLine` dispatch → 回 stdio 的三枪（读 / 审批拒绝＋零落盘 / 放行对照），进常规 `pnpm test` 门禁。
+- 新增单测：`searchGlobs` 4、`createFileFaces` 3、`auditNoUnsigned` 2 格。
+
+**仍挂账（R457 移交，⛔ 假装修好）**：齐全性 A1–A8 中 A1/A2/A3 需定「宿主 push ↔ webview ack」协议并动 `CanvasApp`/`SandboxCanvas`，A6/A7 需推翻两条契约产品裁决；审计的 Node↔Rust OS 字节锁互认与 v1→v2 封档标记对齐因技术/兼容风险在案。详见 `07` §3/§4。
+
 ## [未发布 Unreleased] — 2026-11-08 夜班：安全收口・性能・发布就绪（用户可读摘要）
 
 > 这一段写给使用本软件的人（不看代码也能懂）。逐笔技术明细见本文件后续批次条目；问题现状总账见 `docs/KNOWN_ISSUES_2026-11-08.md`。
