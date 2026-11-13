@@ -8,6 +8,7 @@ journey-launch.mjs
 soak-launch.mjs
 dist/journeySuite.cjs
 dist/soakSuite.cjs
+dist/soakLifecycle.cjs
 dist/test-real.cjs
 **/*.map
 **/*.tsbuildinfo

@@ -1025,7 +1025,7 @@
     "build": "node esbuild.js",
     "watch": "node esbuild.js --watch",
     "typecheck": "tsc -p ./ --noEmit",
-    "package": "node esbuild.js --production && vsce package --no-dependencies",
+    "package": "node sync-webview.js --verify && node esbuild.js --production && vsce package --no-dependencies",
     "webview:sync": "node sync-webview.js",
     "check": "tsc -p ./ --noEmit && node esbuild.js"
   },
