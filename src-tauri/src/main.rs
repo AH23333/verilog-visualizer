@@ -615,6 +615,21 @@ fn swap_root_core(
     Ok(RootSwapOutcome { old_root, new_root: new_root.to_path_buf(), generation, warning })
 }
 
+/// R455／backlog §6-B 欠账收口：给 TS 一颗「挑目录把路径带回」的选框命令。旧状态：open_project 的
+/// 框住宿主异步回调里、TS 查无路径 ⇒「在本窗口打开文件夹」永远走诚实回退新窗——同窗换根
+/// （swap_project_root）明明已落地却拿不到原料。command 线程上 blocking 挑（⛔ set_parent：
+/// R336 的 rfd 异线程跨线程 owner 永挂坑，open_project 头注同一句纪律）；取消＝None＝调用方自己摆诚实脸。
+#[tauri::command]
+fn pick_project_folder(app: tauri::AppHandle) -> Option<String> {
+    let root = app.state::<AppState>().project_dir.lock().ok()?.clone();
+    app.dialog().file()
+        .set_directory(root)
+        .set_title("在本窗口打开工程——挑一颗目录")
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok())
+        .map(|p| p.to_string_lossy().to_string())
+}
+
 /// §6-B 桌面通道（设计 §4 签名）。⚠ command 面 ⛔ 进 vvh_request 的 RPC 名册——扩展壳无换根能力，
 /// 同 `vvh_open_project` 那颗判（设计 §8 原拟落 protocol.rs；按 §4 的 command 形状与仓库
 /// command 面先例落 main.rs，protocol.rs 在途零触碰）。诚实信封：Err＝`小码: 文案`，旧根完好。
@@ -763,7 +778,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_models])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_models])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

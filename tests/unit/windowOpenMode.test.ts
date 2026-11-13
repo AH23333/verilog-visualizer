@@ -128,4 +128,16 @@ describe('批次⑮：同窗换根接真（swap_project_root 臂与重置序列�
     // 设置面板 key=projectRoot（换根后重挂＝getConfig 现读新根的 .vscode/settings.json）
     expect(ide).toMatch(/SettingsPanel[^>]*key=\{status\?\.projectRoot/);
   });
+
+  it('⑨ R455：本窗无路径时先问 pick_project_folder（§6-B 回路径选框已接；旧"查无路径"谎话退役）', () => {
+    const dec = read('src/app/openWindowDecision.ts');
+    // 前端臂：回退前先问宿主选框命令拿路径（拿不到才走新窗回退脸）
+    expect(dec, '选框命令那颗腿在场').toContain("desktopInvoke<string | null>('pick_project_folder'");
+    expect(dec, '旧那句『宿主弹框挑、前端拿不到』已被真话替换（框现在带回路径）').not.toContain('由宿主弹框挑，前端拿不到具体路径');
+    // Rust 侧：命令本体＋名册注册（忘注册＝command 面隐身、TS 永远 catch 走回退＝静默旧行为）
+    const mn = read('src-tauri/src/main.rs');
+    expect(mn, '命令本体在场').toContain('fn pick_project_folder(app: tauri::AppHandle)');
+    expect(mn, '已进 generate_handler 名册').toContain('swap_project_root, pick_project_folder,');
+    expect(mn, '⛔ set_parent（R336 永挂坑纪律挪用到这颗新框）').not.toMatch(/fn pick_project_folder[\s\S]{0,420}set_parent/);
+  });
 });

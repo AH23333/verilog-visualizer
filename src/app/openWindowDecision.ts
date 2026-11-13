@@ -7,10 +7,10 @@
  * → 换根枪 → 成功后的重置序列住 IdeShell（root-swapped 事件腿——dockview/树/沙盒的主人在那边，
  * ⛔ 在这里隔空摆布局）；失败按 `why` 小码出可操作文案（映射主人＝`rootSwap.ts`，单测真跑）。
  *
- * ⚠ 诚实回退（用户红线，⛔ 摘）：桥/命令不在场（旧壳构建、浏览器预览）＝照批次⑭ 那句「暂未支持」
- * 明示再走新窗——⛔ 崩、⛔ 静默变新窗、⛔ 假装换根成功。另外「打开工程文件夹…」那颗框的路径由
- * 宿主原生弹框挑、TS 查无（换根枪要具体路径）＝同走回退并说清原因（待接：需一颗回路径的选框 RPC，
- * 挂账 backlog §6-B）。
+ * ⚠ 诚实回退（用户红线，⛔ 摘）：桥/命令不在场（旧壳构建、浏览器预览）＝照批次⑭ 那句「暂未支持」明示
+ * 再走新窗——⛔ 崩、⛔ 静默变新窗、⛔ 假装换根成功。R455：「打开工程文件夹…」的选框改走
+ * `pick_project_folder` 命令（挑完把路径带回 TS＝backlog §6-B 那颗「需要回路径的选框 RPC」已接）；
+ * 该命令不在场（旧构建）或用户取消＝回退脸照实说。
  *
  * ⚠ 文件那一颗键（`window.openFilesInNewWindow`）：桌面壳的"从外部开一扇文件窗"归 Rust spawn 路
  * （双击 .djs／命令行带参），TS 侧查无消费臂＝⛔ 在这里假接线；决策函数照管 kind='file'（单测在案），
@@ -79,7 +79,13 @@ async function swapInCurrentWindow(root: string | undefined, out: OpenProjectOut
     out.honest = why ?? t('本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。');
     return out;
   };
-  if (!root) return honestFallback(t('「打开工程文件夹」的目录由宿主弹框挑，前端拿不到具体路径，已在新窗口打开。'));
+  if (!root) {
+    // R455／backlog §6-B 收口：向宿主「挑目录带路径回」那颗命令问一次（旧构建没这颗＝catch＝照回退）。
+    let picked: string | null | undefined;
+    try { picked = await desktopInvoke<string | null>('pick_project_folder', {}); } catch { picked = undefined; }
+    if (!picked) return honestFallback(t('没能拿到所选目录（宿主选框被取消、或选框命令不在场的旧构建），已在新窗口打开。'));
+    root = picked;
+  }
   if (!swapHooks) return honestFallback();
   // 先脏守卫再开枪：取消＝这件事没发生（⛔ 换根、⛔ 开新窗）；勾了「记住」那句不丢。
   if (!(await swapHooks.guardDirtyClose())) return { canceled: true, rememberWhy: out.rememberWhy };

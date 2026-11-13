@@ -542,7 +542,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
               当落点＝onMove 拿 note: id 截目录路径的旧洞，R421 一并堵上）。 */}
           <Tree key={treeEpoch} ref={treeApi} data={treeData} width={box.size[0]} height={box.size[1]}
             dndManager={dndManager}
-            rowHeight={22} indent={8} openByDefault={false} initialOpenState={initialOpenState}
+            rowHeight={22} indent={16} openByDefault={false} initialOpenState={initialOpenState}
             onActivate={onActivate} onToggle={onToggle} onMove={onMove}
             disableSelect={noteGuard} disableDrag={noteGuard} disableDrop={dropGuard}
             onContextMenu={blankContext}
