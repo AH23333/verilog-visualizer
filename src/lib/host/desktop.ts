@@ -392,13 +392,14 @@ export function bridgeReplaceInProject(query: string, replacement: string, opts:
  * 进程退出推 `{vvh:'push',op:'term-exit',id,exitCode}`。订阅面在 app 侧（window
  * message——fsChanged 同通道同过滤形，⛔ 桥里再开监听）。 */
 
-/** open 回包（id＝会话号〔递增〕；pid＝宿主 shell 进程号）。 */
-export interface TermOpenReceipt { id: number; pid: number; cols: number; rows: number }
+/** open 回包（id＝会话号〔递增〕；pid＝宿主 shell 进程号；token＝会话凭证〔RT-32②——五族 op 全过
+ *  own_session 校验，⛔ 进日志/审计/事件 payload〕）。 */
+export interface TermOpenReceipt { id: number; pid: number; cols: number; rows: number; token: string }
 /** read 回包（data＝base64 环切片；from/to＝seq 区间；lost＝被环覆盖丢掉的区间〔背压照实说〕；
  *  exited/exitCode＝生死面）。 */
 export interface TermReadReceipt { data: string; from: number; to: number; exited: boolean; exitCode?: number; lost?: { from: number; to: number } }
-/** list 的一颗会话。 */
-export interface TermSessionRow { id: number; pid: number; cols: number; rows: number; exited: boolean }
+/** list 的一颗会话（R457 瘦身＝{id, exited}＋Windows 遥测——**凭证⛔ 进名单**，own_session 硬话）。 */
+export interface TermSessionRow { id: number; exited: boolean; emitted?: number; supTotal?: number }
 
 /** 开会话（cols/rows 缺省不交＝宿主 80×24，夹界 [2,400]×[2,200]；帽 TERM_SESSION_CAP 在宿主）。 */
 export function bridgeTermOpen(opts?: { cols?: number; rows?: number }): Promise<TermOpenReceipt> {
@@ -408,21 +409,23 @@ export function bridgeTermOpen(opts?: { cols?: number; rows?: number }): Promise
     ...(opts?.rows !== undefined ? { rows: opts.rows } : {}),
   });
 }
-/** 写 stdin（dataBase64——⛔ 裸串〔控制字符/二进制同台；编码归调用方〕；单次帽 TERM_WRITE_CAP 在宿主）。 */
-export function bridgeTermWrite(id: number, dataBase64: string): Promise<{ accepted: number }> {
-  return rpc<{ accepted: number }>('termControl', { op: 'write', id, data: dataBase64 });
+/** 写 stdin（dataBase64——⛔ 裸串〔控制字符/二进制同台；编码归调用方〕；单次帽 TERM_WRITE_CAP 在宿主）。
+ *  R394：五族全带 token（RT-32② own_session 校验——缺/错＝NOT_APPROVED；凭证主人＝sessionStorage
+ *  那侧的 TerminalPanel）。 */
+export function bridgeTermWrite(id: number, dataBase64: string, token: string): Promise<{ accepted: number }> {
+  return rpc<{ accepted: number }>('termControl', { op: 'write', id, token, data: dataBase64 });
 }
 /** 领输出切片（since＝上次 read 的 to——term-data 信号驱动，⛔ 轮询灌通道）。 */
-export function bridgeTermRead(id: number, since: number): Promise<TermReadReceipt> {
-  return rpc<TermReadReceipt>('termControl', { op: 'read', id, since });
+export function bridgeTermRead(id: number, since: number, token: string): Promise<TermReadReceipt> {
+  return rpc<TermReadReceipt>('termControl', { op: 'read', id, token, since });
 }
 /** 改尺寸（ConPTY ResizePseudoConsole——UI 实测格数原样交，夹界在宿主）。 */
-export function bridgeTermResize(id: number, cols: number, rows: number): Promise<{ id: number; cols: number; rows: number }> {
-  return rpc<{ id: number; cols: number; rows: number }>('termControl', { op: 'resize', id, cols, rows });
+export function bridgeTermResize(id: number, cols: number, rows: number, token: string): Promise<{ id: number; cols: number; rows: number }> {
+  return rpc<{ id: number; cols: number; rows: number }>('termControl', { op: 'resize', id, token, cols, rows });
 }
 /** 关会话（幂等⛔ 装没这回事——不在册＝宿主 NOT_FOUND 真话，吞/呈归调用方）。 */
-export function bridgeTermClose(id: number): Promise<{ closed: number }> {
-  return rpc<{ closed: number }>('termControl', { op: 'close', id });
+export function bridgeTermClose(id: number, token: string): Promise<{ closed: number }> {
+  return rpc<{ closed: number }>('termControl', { op: 'close', id, token });
 }
 /** 会话清单（画「先关旧的」脸的数据源——帽在宿主）。 */
 export function bridgeTermList(): Promise<{ sessions: TermSessionRow[] }> {
@@ -435,8 +438,8 @@ export function bridgeTermList(): Promise<{ sessions: TermSessionRow[] }> {
 export interface TermInterruptReceipt { id: number; interrupted: boolean; killed?: number[]; note?: string }
 /** Ctrl+C 的落点（缺陷一：`\x03` 字节进 ConPTY 输入管不产生 CTRL_C_EVENT——钉死的死路 ⛔ 走；
  *  中断＝interrupt op〔杀前台子树，shell 本体不碰〕）。 */
-export function bridgeTermInterrupt(id: number): Promise<TermInterruptReceipt> {
-  return rpc<TermInterruptReceipt>('termControl', { op: 'interrupt', id });
+export function bridgeTermInterrupt(id: number, token: string): Promise<TermInterruptReceipt> {
+  return rpc<TermInterruptReceipt>('termControl', { op: 'interrupt', id, token });
 }
 
 /** `clipboardReadText` 回包（命名 interface——泛型实参⛔ 带分号会被「前端调用表」那把尺截断，先例＝SourceBody 注）。 */

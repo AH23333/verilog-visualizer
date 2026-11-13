@@ -104,3 +104,27 @@ export function activeAfterClose(tabs: readonly TermTabMeta[], closedId: number)
 export function confirmCloseText(title: string): string {
   return t('终端「{title}」的进程还在跑——关掉会杀掉它。', { title });
 }
+
+/** R394：会话凭证（RT-32②）的**窗口内**保管所——sessionStorage 生命周期与宿主会话精确对齐：
+ *  面板重挂/窗口重载都活（attach 照拿）、app 关＝没了（会话也随之死）。⛔ 进 localStorage
+ *  （跨窗可读＝凭证越界）；⛔ 进 React state（重挂即丢＝attach 全哑）。键名 vvh.term.tokens。 */
+const TERM_TOKENS_KEY = 'vvh.term.tokens';
+type TermTokenMap = Record<string, string>;
+function termTokenMap(): TermTokenMap {
+  try { return JSON.parse(sessionStorage.getItem(TERM_TOKENS_KEY) || '{}') as TermTokenMap; }
+  catch { return {}; }
+}
+/** 取会话凭证（open 回包里那颗——attach/五族 op 全要带）。无＝null（ foreign/过期档，诚实 face 归调用方）。 */
+export function termTokenGet(id: number): string | null {
+  return termTokenMap()[String(id)] ?? null;
+}
+/** 存 open 回包的凭证。 */
+export function termTokenSet(id: number, token: string): void {
+  const m = termTokenMap(); m[String(id)] = token;
+  try { sessionStorage.setItem(TERM_TOKENS_KEY, JSON.stringify(m)); } catch { /* 满/隐私档＝本窗内 Map 仍在 */ }
+}
+/** 删（closeSession 落账后同步清）。 */
+export function termTokenDel(id: number): void {
+  const m = termTokenMap(); delete m[String(id)];
+  try { sessionStorage.setItem(TERM_TOKENS_KEY, JSON.stringify(m)); } catch { /* 存不回＝下次全量重开，可接受 */ }
+}

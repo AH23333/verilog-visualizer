@@ -33,7 +33,9 @@ import {
   b64encodeUtf8, asTermDataPush, asTermExitPush, makeSliceDecoder, lostNoteText, isInterruptKey, interruptNoteText,
 } from './termSession';
 import {
-  reconcileTabs, restoreTabs, persistOf, activeAfterClose, confirmCloseText, dedupTitle, type TermTabMeta, type TermPersistShape,
+  reconcileTabs, restoreTabs, persistOf, activeAfterClose, confirmCloseText, dedupTitle,
+  termTokenGet, termTokenSet, termTokenDel,   // R394：会话凭证保管所（RT-32② 接线——open 存/五族 op 带）
+  type TermTabMeta, type TermPersistShape,
 } from './termSessions';
 import { requestIdeOpen } from './ideBus';
 import { showConfirm } from './quickInput/quickInputService';
@@ -103,7 +105,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     decoderRef.current = makeSliceDecoder();
     seqRef.current = 0;
     idRef.current = id;
-    const r = await bridgeTermRead(id, 0);
+    const r = await bridgeTermRead(id, 0, termTokenGet(id) ?? '');
     seqRef.current = r.to;
     const note = r.lost ? lostNoteText(r.lost) : '';
     if (note || r.data) term.write(note + decoderRef.current.push(r.data));
@@ -156,7 +158,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         if (t0.hasSelection()) return true;
         const id = idRef.current;
         if (id === null) return true;
-        void bridgeTermInterrupt(id)
+        void bridgeTermInterrupt(id, termTokenGet(id) ?? '')
           .then((r) => { t0.write(interruptNoteText(r)); })
           .catch(() => { /* 拒单（NOT_FOUND/已退场）＝照实哑——生死面由 read/exit 两腿报 */ });
         return false;
@@ -170,7 +172,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     const dataSub = term.onData((d) => {
       const id = idRef.current;
       if (id === null) return;   // 会话没起来＝输入落不进（门脸阶段照实哑）
-      void bridgeTermWrite(id, b64encodeUtf8(d)).catch(() => { /* 写失败＝宿主拒；死面由 read/exit 两腿报 */ });
+      void bridgeTermWrite(id, b64encodeUtf8(d), termTokenGet(id) ?? '').catch(() => { /* 写失败＝宿主拒；死面由 read/exit 两腿报 */ });
     });
     // ② 右键＝VS Code copyPaste 语义：有选中＝复制、无选中＝粘贴（⛔ 弹 WebView2 默认菜单——
     //  那颗菜单的「粘贴」不经 xterm，会绕过 onData 直接塞进 textarea）。剪贴板读写炸＝照实哑
@@ -206,7 +208,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           drainRef.dirty = false;
           let hasData = false;
           try {
-            const r = await bridgeTermRead(id, seqRef.current);
+            const r = await bridgeTermRead(id, seqRef.current, termTokenGet(id) ?? '');
             // R458 / zcode-found 01-P1-1：切 tab 后 attach() 已把 seqRef 归零、
             // 换了 decoder；旧会话的在途回包若照写，会用旧的大序号覆盖新会话
             // 并把旧数据写进当前屏（串屏／丢段）。会话 id 变了就直接丢这一发。
@@ -251,7 +253,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       fit.fit();
       const id = idRef.current;
       if (id !== null && term!.cols > 0 && term!.rows > 0) {
-        void bridgeTermResize(id, term!.cols, term!.rows).catch(() => { /* resize 拒＝宿主夹界在收 */ });
+        void bridgeTermResize(id, term!.cols, term!.rows, termTokenGet(id) ?? '').catch(() => { /* resize 拒＝宿主夹界在收 */ });
       }
     });
     ro.observe(el);
@@ -278,6 +280,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           // 名册空且没墓碑＝开第一颗（⛔ 留空脸——终端面板没有终端是假面板）
           fit.fit();
           const o = await bridgeTermOpen({ cols: term.cols, rows: term.rows });
+          termTokenSet(o.id, o.token);   // R394：凭证入保管所（sessionStorage——窗生命周期=会话生命周期）
           if (disposed) return;
           setTabs([{ id: o.id, title: cwdBase, exited: false, ghost: false }]);
           await attach(term, o.id);
@@ -317,7 +320,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       fit.fit();
       const id = idRef.current;
       if (id !== null && term.cols > 0 && term.rows > 0) {
-        void bridgeTermResize(id, term.cols, term.rows).catch(() => { /* 同上 */ });
+        void bridgeTermResize(id, term.cols, term.rows, termTokenGet(id) ?? '').catch(() => { /* 同上 */ });
       }
     }
     void (async () => {
@@ -347,7 +350,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     const rt = rtRef.current.get(id);
     await attach(term, id);
     if (rt) seqRef.current = Math.max(seqRef.current, rt.seq);   // 回放后到 to 已涵盖旧账（⛔ 倒退）
-    void bridgeTermResize(id, term.cols, term.rows).catch(() => { /* resize 拒＝宿主夹界在收 */ });
+    void bridgeTermResize(id, term.cols, term.rows, termTokenGet(id) ?? '').catch(() => { /* resize 拒＝宿主夹界在收 */ });
   };
 
   /** 新建一颗（宿主帽它自己收〔TOO_MANY 原话上屏——⛔ 前端抄帽数〕；命名＝dedup 兜底〔OSC 一到换题〕）。 */
@@ -358,9 +361,10 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       const fit = fitRef.current!;
       fit.fit();
       const o = await bridgeTermOpen({ cols: term.cols, rows: term.rows });
+      termTokenSet(o.id, o.token);
       setTabs((ts) => [...ts, { id: o.id, title: dedupTitle(cwdBase, new Set(ts.map((m) => m.title))), exited: false, ghost: false }]);
       await attach(term, o.id);
-      void bridgeTermResize(o.id, term.cols, term.rows).catch(() => { /* 同上 */ });
+      void bridgeTermResize(o.id, term.cols, term.rows, o.token).catch(() => { /* 同上 */ });
     } catch (e) {
       setErr(why(e));   // TOO_MANY 等拒单原话上屏（err 条照实——⛔ 静默）
     }
@@ -379,7 +383,8 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       const ok = await showConfirm({ title: t('关闭终端会话'), message: confirmCloseText(m.title), confirmLabel: t('杀掉'), cancelLabel: t('取消') });
       if (!ok) return;
     }
-    await bridgeTermClose(id).catch(() => { /* 不在册＝NOT_FOUND 真话——本地已清，算同义 */ });
+    await bridgeTermClose(id, termTokenGet(id) ?? '').catch(() => { /* 不在册＝NOT_FOUND 真话——本地已清，算同义 */ });
+    termTokenDel(id);
     rtRef.current.delete(id);
     const next = tabs.filter((x) => x.id !== id);
     setTabs(next);

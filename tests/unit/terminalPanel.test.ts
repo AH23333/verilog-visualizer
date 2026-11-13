@@ -88,20 +88,21 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp).toContain("import { Terminal } from '@xterm/xterm';");
     expect(tp).toContain("import { FitAddon } from '@xterm/addon-fit';");
     expect(tp).toContain("import '@xterm/xterm/css/xterm.css';");
-    expect(tp).toContain('bridgeTermWrite(id, b64encodeUtf8(d))');
+    expect(tp).toContain("bridgeTermWrite(id, b64encodeUtf8(d), termTokenGet(id) ?? '')");   // R394：token 接线（RT-32②）
   });
   it('复用优先（list→reconcile→首个活会话 attach——面板重开⛔ 重造 shell）＋回放 read(since:0)＋seq 台账跟 r.to', () => {
     expect(tp).toContain('const list = await bridgeTermList();');
     expect(tp).toContain('reconcileTabs([], list.sessions, cwdBase)');
     expect(tp).toContain('await bridgeTermOpen({ cols: term.cols, rows: term.rows })');
-    expect(tp).toContain('await bridgeTermRead(id, 0);');
+    expect(tp, 'open 回包带 token（RT-32②）').toContain('termTokenSet(o.id, o.token)');
+    expect(tp).toContain("await bridgeTermRead(id, 0, termTokenGet(id) ?? '')");   // R394：attach 也带凭证
     expect(tp).toContain('seqRef.current = r.to;');
   });
   it('事件腿＝term-data 信号到才 read（⛔ 轮询）＋id 对齐／term-exit→exited 脸', () => {
     expect(tp).toContain("window.addEventListener('message', onMsg);");
     expect(tp).toContain('const dp = asTermDataPush(e.data);');
     expect(tp).toContain('if (dp !== null && dp.id === id) {');
-    expect(tp).toContain('const r = await bridgeTermRead(id, seqRef.current);');
+    expect(tp).toContain("const r = await bridgeTermRead(id, seqRef.current, termTokenGet(id) ?? '')");
     expect(tp).toContain('const xp = asTermExitPush(e.data);');
     expect(tp).toContain("t('[进程已退出（退出码 {code}）]', { code: xp.exitCode })");
     expect(tp, '读失败跳出 seq 不动（⛔ 前进丢一片）').toContain("catch { break; /* 读失败＝跳出等下颗信号（seq 没动——⛔ 前进丢掉一片） */ }");
@@ -113,7 +114,7 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
   it('尺寸腿（hidden 跳过⛔ 塞 0×0）＋门脸（⛔ 代笔写设置）', () => {
     expect(tp).toContain('new ResizeObserver(() => {');
     expect(tp).toContain('if (el.offsetWidth === 0) return;');
-    expect(tp).toContain('void bridgeTermResize(id, term!.cols, term!.rows)');
+    expect(tp).toContain("void bridgeTermResize(id, term!.cols, term!.rows, termTokenGet(id) ?? '')")
     expect(tp).toContain("if (msg.includes('ALLOW_CLOSED')) setPhase('gated');");
     expect(tp).toContain("requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' })");
   });
@@ -146,7 +147,7 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     // 键处理器＋判定/措辞纯算子（⛔ 组件里第二份）
     expect(tp).toContain('term.attachCustomKeyEventHandler(');
     expect(tp).toContain('isInterruptKey(e)');
-    expect(tp).toContain('bridgeTermInterrupt(id)');
+    expect(tp).toContain("bridgeTermInterrupt(id, termTokenGet(id) ?? '')")
     expect(tp).toContain('interruptNoteText(r)');
     // 有选中＝放行复制（⛔ 抢复制键）；掐断默认＝\x03 落不进 onData（t0＝建端实例常量）
     expect(tp).toContain('if (t0.hasSelection()) return true;');
@@ -160,8 +161,8 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp).not.toMatch(/t\('[^']*SIGINT/i);
     // 桥同线（desktop.ts：termControl op interrupt）
     const desk = readFile('src/lib/host/desktop.ts');
-    expect(desk).toContain('export function bridgeTermInterrupt(id: number): Promise<TermInterruptReceipt>');
-    expect(desk).toContain("rpc<TermInterruptReceipt>('termControl', { op: 'interrupt', id })");
+    expect(desk).toContain('export function bridgeTermInterrupt(id: number, token: string): Promise<TermInterruptReceipt>');   // R394：token 形
+    expect(desk).toContain("rpc<TermInterruptReceipt>('termControl', { op: 'interrupt', id, token })");
   });
   it('④ suppressed 合并推送照实说：台账累计＋条显（合并 ≠ 丢失——⛔ 静默 ⛔ 混「输出有缺口」那条真丢失线）', () => {
     // 累计台账（每会话）＋切屏换脸（纯面归一钉在 ①）
