@@ -7,6 +7,34 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R457 审查] — 2026-11-14 Tauri 全量深度审查（只读）
+
+> 用户令「还要对所有 tauri 代码进行深度审查」。报告：`docs/wb-found/09-Tauri全量深度审查.md`。
+> 本批**未改任何产品代码**，只出证据可查的分级结论。
+
+**范围**：`src-tauri/` 17 个 Rust 文件 34,525 行 / 1,241 函数，
++ `tauri.conf.json`、`capabilities`、`Cargo.toml`、4 个入口 HTML、CI workflows。
+方法＝全量静态扫描（函数/unsafe/unwrap/panic/静态量、命令注册对照、
+函数级写盘↔路径闸覆盖）+ 高风险段定点深读；**⛔ 未逐行人工审读 34k 行**，
+报告 §0 明写覆盖边界。
+
+**确证缺陷**：
+- **P0** 桌面 4 个入口 HTML 全无 CSP meta、`tauri.conf.json` 的 `csp:null`、
+  `withGlobalTauri:true`，而 `vvh_request`（`protocol.rs:79`）自述不受 capability ACL 管
+  ⇒ 注入面待立即复核（先确认 `route()` 闸序）。
+- **P1** `.github/workflows/ci.yml` 只跑 tsc/lint/vitest，**零 Rust 测试门禁**；
+  叠加本环境 cargo 重编译滞留＝416 个 Rust 单测实际无自动化兜底。
+- **P1** `mcpserver.rs:1929` `copy_entry_rec` 把 `walk_subtree` 的链接清单传成
+  临时 `Vec::new()` 直接丢掉，静默少拷 junction/symlink；同类的
+  `copy_path_at`（`protocol.rs:7791/7833`）却回包点名，两颗口径分家。
+
+**已复核为有意设计（别误修）**：10 个命令定义 ↔ 11 项注册零孤儿；
+6 处链接逃逸闸覆盖到位；`walk_subtree` 主动不跟随链接；
+`snapshots.rs:131` 是 `.tmp`+`MoveFileExW` 真原子写（扩展侧没有，属两壳分岔）；
+42 处 unsafe 全是 Win32 FFI 必需；ACL 本身最小化。
+
+修复方向按严重度排序见报告 §8；**均未实施，等用户排期**。
+
 ## [R457] — 2026-11-13 首批：差分真回归收口・画布指令协议・启动优化
 
 > 用户令「开，当前需要大量修复和优化」。本批按「能在本环境验证全绿」推进；
