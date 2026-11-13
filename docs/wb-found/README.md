@@ -50,6 +50,7 @@
 | `09-Tauri全量深度审查.md` | src-tauri/ 34,525 行全量静态扫描 + 定点复核；CSP/ACL、CI Rust 测试缺口、递归拷贝丢链接、写面闸覆盖、命令注册对照、有意设计勿修清单 | 安全 / 接手代理 |
 | `10-CSP真机点验清单.md` | 桌面壳 CSP 两阶段落地脚本（Report-Only 观测 → 收紧）、14 项真机点验表、B1/B2 nonce 方案、改完要同步的钉与文档 | 真机点验 / 安全 |
 | `11-zcode清单收口.md` | `docs/zcode-found/` 497 行问题清单的收口状态：快照过期项、R458 已修 6 项、仍挂账 20+ 条与分批建议 | 排期 / 接手代理 |
+| `12-R459真机点验结果与CSP开发交接.md` | CSP 阶段 A 真机实测（推翻 Report-Only meta 方案）、loose/strict 观测数据、真壳 CDP 状态、阶段 B 九步开发清单与要同步的钉 | 接手代理（CSP 收紧）/ 真机点验 |
 
 > **18:30 追记**：`05` 里 3 个打包风险已按用户令**改掉并验证**（`extension/sync-webview.js` 逐文件同步 + `--verify`、`package` 脚本前置 verify、`.vscodeignore` 排除 `dist/soakLifecycle.cjs`、新增 `tests/unit/vsixWebviewParity.test.mjs` 9/9 绿 + 变异自证）。
 >

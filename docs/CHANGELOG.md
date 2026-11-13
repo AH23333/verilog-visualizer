@@ -7,6 +7,53 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R459] — 2026-11-14 CSP 阶段 A 真机点验与开发交接
+
+> 用户令「当前可验真机，你开测，并更新交接文档，由其他代理开发」。
+> 本批＝**开测 + 交接**；阶段 B（真正收紧 CSP）未做，交 `docs/wb-found/12`。
+> 产品代码改动面 **零**（四入口 HTML／`tauri.conf.json`／Rust／扩展侧全部保持 HEAD）。
+
+**真机实测推翻 `10` §1 的初版方案**
+- Edge 152（WebView2 同核）Console：`The report-only Content Security Policy
+  '...' was delivered via a <meta> element, which is disallowed. The policy has
+  been ignored.` ⇒ `Content-Security-Policy-Report-Only` **不支持 `<meta>`**，
+  只走 HTTP 响应头。初版给四入口加的 4 行 meta 产出 `violations=0` 的**假绿**。
+- 已回滚（四入口 `git diff` 为空）；`10` §1 更正；`scripts/csp-observe.cjs`
+  文件头 + `tauriSurfaceGate.test.ts` 新格钉死该结论，防回潮。
+
+**阶段 A 自动观测基建（新增 `scripts/csp-observe.cjs`）**
+- `playwright-core` + 系统 Edge，`route.fetch + fulfill` 改写 document **响应头**
+  下发 Report-Only；页面侧收 `securitypolicyviolation` + Console + pageerror +
+  requestfailed，落 `.tmpbuild/<out>.{json,log}`（已 gitignore）。
+- 双策略 `loose` / `strict`（strict＝去掉 unsafe-inline／unsafe-eval 的零破坏哨兵）；
+  双模式：vite+Edge 自动扫四入口 / `--cdp` 连 Tauri 真壳 WebView2 做 14 项点验。
+- 日志自动标出 dev-only（`@vite/client`）噪音，防把 HMR 注入当成生产态欠账。
+
+**实跑数据（真浏览器，非推断）**
+- `loose`：四入口 0 违规 / 0 CSP Console ⇒ 响应头生效、首屏无资源被拒。
+- `strict`：**75 违规 / 2 形态**：`style-src-elem|inline` 67、
+  `script-src-elem|inline` 8；0 条 eval、0 条非白名单 URI、0 pageError。
+  按入口 app 19 / index 3 / doc 3 / gates 50。
+- 来源 Top：digitaljs.js 46、@xterm_xterm.js 10、@vite/client 7（dev-only）、
+  四入口 HTML 8、themeTokens 1 ⇒ **dev-only 仅 7/75**，大头是 DigitalJS／xterm
+  运行时注入的内联 `<style>` ⇒ `style-src 'unsafe-inline'` 短期不能删。
+- 8 处内联 script 全在四入口 HTML 自身（app:4/19/39、index:4/17、
+  doc:4/16、gates:4），B1 nonce / B2 外置可收敛。
+
+**真壳 CDP 链路本环境未跑通（如实）**：`pnpm app` 触发 381 crate 全量重编译，
+3m07s 只到 25/381、9222 未监听、D 盘仅剩 5.0G ⇒ 主动停，不留僵尸。
+14 项功能面（尤其审批浮卡／MCP 桥）与 `unsafe-eval`、`ipc://` 复测交接给下一棒，
+接手第 0 步＝腾 D 盘 ≥20G。
+
+**验证**：定向 168/168 绿（8 文件，含结构钉/文档闸/HTML 契约）、根 `tsc` 0 错；
+全量 `pnpm test` 2593 通过 / 2 红，两条都在 `fixtures.test.mjs` 且为**本机未跟踪
+stray** `test_files/__dup_probe__/adder.v` 与 `test_files/examples/adder.v` 撞名，
+零断言失败、零超时，该 stray 不进提交（新 clone 无此问题）。Rust 面零改动未重跑 cargo。
+
+**交接**：`docs/wb-found/12-R459真机点验结果与CSP开发交接.md` —— 结论边界、
+观测基建用法、实测数据、真壳状态、阶段 B 九步开发清单（含 B1/B2 决策树与
+「只改 `tauri.conf.json`、⛔ 污染扩展壳」的唯一合规落点）、要同步的钉与文档。
+
 ## [R458] — 2026-11-14 zcode-found 清单收口（不依赖真机的 P1 全修）
 
 > 用户令「注意查看 docs\zcode-found 的问题清单」。该轮四路只读深审
