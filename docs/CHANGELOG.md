@@ -7,6 +7,32 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R458] — 2026-11-14 zcode-found 清单收口（不依赖真机的 P1 全修）
+
+> 用户令「注意查看 docs\zcode-found 的问题清单」。该轮四路只读深审
+> 6 份/497 行，最有价值的一条是点出 `wb-found/09` 的误判：链接逃逸闸
+> 那 6 处只覆盖**第一写原语**，快照族 `write_with_snapshot` 直写是
+> 整套防线建成时漏点名的第二族。`09` §6 已更正。
+
+**已修（Rust）**
+- 02-N2 `agent.rs::format_context_block` 按字节切片截断 CJK 正文会 panic，
+  `agentRun` 每枪回 HOST_PANIC；改字符边界回退 + cargo 真判据单测（5000 个「中」）。
+- 02-N3 快照族 5 处写面（doc 通道 edit / newDoc / saveExportFile /
+  copyToSandbox / importLegacyData）全补 `refuse_link_escape`；doc 通道沿
+  `editRefused` 说出口并留一行账。含免审批的 agent 面 `host.saveExportFile`。
+- 02-N4 `agent.rs` stderr 串行读管道死锁：照 `run_shell` 双读线程，
+  stdout 循环前起抽干线程、之后 join。
+
+**已修（前端 P1 三条）**
+- Home 新建文档成功路径不复位 busy（一次后三颗按钮永久 disabled）→ finally 复位。
+- TerminalPanel drain 只查 disposed 不查会话 id（切 tab 串屏）→ 两个都查。
+- projectSymbols build 失败毒化 inflight（Ctrl+T/# 永远盘点中）→ 失败清空重抛；
+  quickOpen 单目录拒单不再 reject 整条 Promise.all。
+
+**新增** `tests/unit/r458P1.test.ts` 6 格源码钉 + `agent.rs` cargo 真判据；
+`docs/wb-found/11-zcode清单收口.md` 记录快照过期项、已修项、仍挂账 20+ 条与分批。
+CSP 本身仍未改（真机脚本在 `10`）。
+
 ## [R457 第三批] — 2026-11-14 不依赖真机的收尾（审查结论更正 + 真夹具 + 点验清单）
 
 > 用户令「可以跑，你先把其他不需要跑的做完」。本批**未改任何 CSP**，

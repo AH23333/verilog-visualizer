@@ -174,7 +174,7 @@ R457 第三批逐条定点复核后，初稿把「78 处 panic」里的 4 处标
 |---|---|
 | 命令注册 | 10 个 `#[tauri::command]` 定义 ↔ `generate_handler!` 11 项，**零孤儿、零漏注册**（`protocol::vvh_request` 是 `#[tauri::command(async)]` 带参数，扫描正则首版误报为「注册无定义」，已修正） |
 | MCP 注册表 ↔ 分发臂 | `execute_tool` 的 `match tool.as_str()` 覆盖 56 个工具名，静态尺 `every_registry_tool_has_a_dispatch_arm` 逐颗钉着；扫描正则首版因 `id:` 写法误报，改用 Grep 复核为一致 |
-| 链接逃逸闸 | `protocol.rs:6569/6697/6714/7412/7764/7766` 共 6 处，覆盖 writeTextFile / createFile / createFolder / renamePath / copyPath(src+dst)；`canon_under_root` 已修非 ASCII 根 panic（上一批，cargo 单测绿）。`mcpserver.rs` 的写面工具经 `protocol::*_at` 间接挂闸，函数级扫描里标「无闸」的 `snapshots`/`audit`/`user_tools`/`main` 都是**固定内部路径**（`.vv/`、`appdata`）或由调用方先校验，不是逃逸面 |
+| 链接逃逸闸 | **初稿误判，R458 更正**：6 处（`protocol.rs:6569/6697/6714/7412/7764/7766`）只覆盖**第一写原语**（`write_text_at` 族）。`docs/zcode-found/02-N3` 指出还有**第二写原语** `snapshots::write_with_snapshot` 直写 5 处（doc 通道 edit、`new_doc_at`、`save_export_at`、`copy_to_sandbox_at`、`import_legacy_at`），词法层只有 `sanitize_rel`，父链含 junction 时字面路径全在根内也会写出工程外；其中 `host.saveExportFile` 是 `requires_approval:false` 的 agent 面，最重。R458 已给 5 处全部补 `refuse_link_escape`（doc 通道走 `editRefused`＋留账），`cargo check` rc0。函数级扫描标「无闸」的 `audit`/`user_tools`/`main` 仍是固定内部路径，不是逃逸面 |
 | `walk_subtree` | 主动 `is_symlink()` 不跟随（防环/防外锚），深度帽 `SCAN_DEPTH`，设计正确；问题只在 §3 的调用方丢清单 |
 | 原子写 | `snapshots.rs:131-157` 是 **`.tmp` + `MoveFileExW(REPLACE_EXISTING\|WRITE_THROUGH)`** 真原子写。扩展壳 `toolsFs.ts` 注释仍写「仓库现状没有 .tmp+rename 原子写」——**桌面侧有，扩展侧没有**，属两壳分岔而非全局缺陷（改扩展侧时别被这句旧注释误导） |
 | `capabilities/default.json` | 只授 `core:default` + 3 个 window/webview 权限，刻意不授 `dialog:default`（注释给出 rfd 走 host 侧的证据）。ACL 面本身最小化，**问题在 §2 的「vvh_request 不受 ACL 管」而非这份文件给多了** |
