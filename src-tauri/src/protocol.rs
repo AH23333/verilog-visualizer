@@ -317,6 +317,20 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                 log(&project_root(state), "doc:edit", crate::gates::verdict_for("TOO_LARGE"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "tooLarge", "bytes": content.len() }), Some(&why), "desktop", "doc");
                 return;
             }
+            // R458 / zcode-found 02-N3：doc 自动保存是第五种快照族写面（write_with_snapshot
+            // 直写）。current_doc 的 rel 字面全在根内，但父链若有 junction 仍会写到工程外；
+            // 拒写要沿 doc 通道自己的 editRefused 形状说出口并留一行账（⛔ 静默）。
+            let root = project_root(state);
+            if let Err(why) = refuse_link_escape(&root, &path, "doc:edit", "写", true) {
+                eprintln!("[vv-host] 拒写 {rel}: {why}");
+                let _ = app.emit("vvh-message", json!({
+                    "vvh": "doc", "op": "editRefused", "refused": "edit", "reason": "linkEscape",
+                    "why": why, "trace": trace
+                }));
+                log(&root, "doc:edit", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(),
+                    &trace, &json!({ "reason": "linkEscape" }), Some(&why), "desktop", "doc");
+                return;
+            }
             if let Some(parent) = path.parent() {
                 let _ = fs::create_dir_all(parent);
             }
@@ -648,6 +662,10 @@ fn new_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
+    // R458 / zcode-found 02-N3：快照族是第二写原语（write_with_snapshot 直写），
+    // 词法层只有 sanitize_rel；父链有 junction 时字面路径全在根内也会写到工程外。
+    // 与 write_text_at 等六处同款闸，落笔前点名。
+    refuse_link_escape(root, &path, "newDoc", "建", true)?;
     crate::snapshots::write_with_snapshot(root, &path, r#"{"cells":[]}"#.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("建文档失败 {final_name}: {e}")))?;
     (fx.open_doc)(&final_name);
     Ok(json!({ "opened": final_name }))
@@ -2002,6 +2020,10 @@ pub(crate) fn save_export_at(root: &Path, push: &dyn Fn(&str), args: Value) -> R
     let safe = sanitize_rel(&default_name, "export.bin");
     let final_name = unique_name(root, &safe);
     let path = root.join(&final_name);
+    // R458 / zcode-found 02-N3：快照族是第二写原语（write_with_snapshot 直写），
+    // 词法层只有 sanitize_rel；父链有 junction 时字面路径全在根内也会写到工程外。
+    // 与 write_text_at 等六处同款闸，落笔前点名。
+    refuse_link_escape(root, &path, "saveExportFile", "写", true)?;
     let snap = crate::snapshots::write_with_snapshot(root, &path, bytes.as_slice()).map_err(|e| errf("HANDLER_ERROR", format!("写入失败: {e}")))?;
     if final_name.to_lowercase().ends_with(".djs") {
         push("siblings");      // 另存成一份部件＝别的画布的部件清单该看见它（R160 那条活路）
@@ -2279,6 +2301,10 @@ pub(crate) fn copy_to_sandbox_at(root: &Path, push: &dyn Fn(&str), args: Value) 
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
+        // R458 / zcode-found 02-N3：快照族是第二写原语（write_with_snapshot 直写），
+        // 词法层只有 sanitize_rel；父链有 junction 时字面路径全在根内也会写到工程外。
+        // 与 write_text_at 等六处同款闸，落笔前点名。
+        refuse_link_escape(root, &path, "copyToSandbox", "写", true)?;
         crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())
             .map_err(|e| errf("HANDLER_ERROR", crate::partial_write::with_sentence(
                 format!("写入沙盒失败: {e}"), requested, &written)))?;
@@ -2321,6 +2347,10 @@ pub(crate) fn import_legacy_at(root: &Path, push: &dyn Fn(&str), args: Value) ->
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
+        // R458 / zcode-found 02-N3：快照族是第二写原语（write_with_snapshot 直写），
+        // 词法层只有 sanitize_rel；父链有 junction 时字面路径全在根内也会写到工程外。
+        // 与 write_text_at 等六处同款闸，落笔前点名。
+        refuse_link_escape(root, &path, "importLegacyData", "写", true)?;
         crate::snapshots::write_with_snapshot(&root, &path, content.as_bytes())
             .map_err(|e| errf("HANDLER_ERROR", crate::partial_write::with_sentence(
                 format!("导入失败: {e}"), requested, &written)))?;
