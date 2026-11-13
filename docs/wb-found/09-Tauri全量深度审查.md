@@ -151,14 +151,20 @@ jobs:
 
 ---
 
-## 5. 【可疑待验】生产区 4 处 panic / unreachable
+## 5. 复核结论：生产区**无**真 panic 风险（修正初稿误判）
 
-| 位置 | 现状 | 判定 |
-|---|---|---|
-| `agent.rs:600` | `AgentBackend::Opencode => unreachable!("opencode 臂已在上方分支转调 agent_oc——走不到这里")` | 【可疑】注释声称不可达，但 `cfg.backend` 来自 `agentConfig`（`set_config` 明确接受 `backend` 实参）。需验证所有入口是否在到达此 `match` 前已把 Opencode 转调；若有一条路径漏转，agent 启动即 panic（虽有 `catch_unwind`，但 RPC 线是否覆盖待验） |
-| `gates.rs:1305` / `:1450` | 码表/身份词表查不到就 `panic!("…⛔ 在主人表里")` | 【有意设计偏硬】属「内不变量破即 fail-fast」，但发生在生产路径上；建议改 `errf("HANDLER_ERROR", …)` 让信封层接住，⛔ 依赖 `catch_unwind` |
-| `protocol.rs:1121` | `(None, None) => unreachable!()` | 【可疑】需看具体枚举组合；未经定点复核 |
-| `snapshots.rs:622` / `audit.rs:1262` / `term.rs:697` / `user_tools.rs:566` | 均在文件尾 `#[cfg(test)]` 夹具区 | 【有意设计】测试自证用，不算生产风险 |
+R457 第三批逐条定点复核后，初稿把「78 处 panic」里的 4 处标成生产可疑，**两处是误判**：
+
+| 位置 | 初稿判定 | 复核结论 | 证据 |
+|---|---|---|---|
+| `agent.rs:600` `AgentBackend::Opencode => unreachable!(...)` | 【可疑】 | ✅ **确不可达** | `run()` 起点 `:516`，`:563-579` 有 `if matches!(cfg.backend, Opencode) { … crate::agent_oc::run(...); return; }` 提前转调；到 `:600` 时枚举已被收窄。注释与代码一致 |
+| `gates.rs:1305` / `:1450` | 【有意设计偏硬·生产】 | ✅ **在测试区，非生产** | `gates.rs:906` 是 `mod tests {`；两处都是 `include_str!` 读 TS 源码做夹具自证的 `unwrap_or_else(|| panic!(...))`，同段还有 `assert!`/`assert_eq!`。⛔ 需要改 `errf` |
+| `protocol.rs:1121` `(None, None) => unreachable!()` | 【可疑】 | ✅ **数学不可达** | 上方 `:1116` 已 `if b == a { continue; }`；`b`/`a` 同为 `None` 即相等，必被 continue 排除。`unreachable!` 是正确写法 |
+| `snapshots.rs:622` / `audit.rs:1262` / `term.rs:697` / `user_tools.rs:566` | 【夹具区】 | ✅ 复核在 `#[cfg(test)]` 尾段 | 同上，测试自证用 |
+
+**外部输入面的 `unwrap()` 抽样复核**（§8 P2-5 的收敛）：按「同一行里出现 `from_str`/`parse(`/`read_to_string`/`fs::read`/`metadata`/`canonicalize`/`env::var` 且带 `.unwrap()`」筛 `protocol.rs`/`main.rs`/`audit.rs`/`term.rs`/`user_tools.rs`，命中 60/8/18/0/3 处，**行号全部落在各文件 `#[cfg(test)]` 尾段或 `assert_eq!` 夹具里**（如 `protocol.rs:8521+`、`main.rs:887+`、`audit.rs:817+`）。生产代码未抽到「外部输入直接 unwrap」；剩下的 2,106 处主要是 `Mutex::lock`（已用 `unwrap_or_else(|e| e.into_inner())` 处理毒化）、`OnceLock`、字面量 JSON、内部不变量。
+
+⇒ §8 的第 4、5 项从「待验/未穷尽」**降级为「已复核，暂无需修复」**；保留「新增外部输入路径时要复查」的纪律建议。
 
 ---
 
@@ -192,8 +198,8 @@ jobs:
 | 1 | **P0** | CSP 全缺 + `withGlobalTauri` + 自称不受 ACL 的万能 RPC 入口 | `tauri.conf.json` security、4 入口 HTML、`capabilities/default.json` 注释、`protocol.rs:79` | 先复核 `route()` 闸序；给 4 入口加 CSP+nonce 或给 `vvh_request` 加来源校验；加静态钉 |
 | 2 | **P1** | CI 不跑任何 Rust 测试 | `.github/workflows/ci.yml` `run:` 4 条、`release.yml:65`、本会话 cargo 滞留 | 加 `cargo check` / `cargo test` job（按 `src-tauri/**` 变更触发） |
 | 3 | **P1** | `copy_entry_rec` 丢弃链接清单，静默少拷 | `mcpserver.rs:1929` vs `protocol.rs:7791/7833`、`protocol.rs:7114-7116` | 收 `links` 回包点名或整单拒；补差分语料案 |
-| 4 | **P2** | 生产区 `unreachable!` / 码表 `panic!` | `agent.rs:600`、`gates.rs:1305/1450`、`protocol.rs:1121` | 复核可达性；生产 `panic!` 改 `errf` 走信封层 |
-| 5 | **P2** | 2,106 处 `unwrap()` 的生产面未穷尽（`protocol.rs` 650 处最大） | §1 统计表 | 按「外部输入可达」筛一遍，优先 `fs`/`metadata`/`parse` 后的 unwrap |
+| 4 | ~~P2~~ ✅ | 生产区 `unreachable!` / 码表 `panic!`（初稿误判） | §5 复核表 | **已复核无误**，无需改动：`agent.rs` 有提前转调、`gates.rs` 两处在 `mod tests`、`protocol.rs:1121` 数学不可达 |
+| 5 | ~~P2~~ ✅ | 2,106 处 `unwrap()` 的外部输入面 | §5 抽样复核 | **抽样未发现生产外部输入 unwrap**（命中全在测试区）；保留「新增输入路径要复查」纪律 |
 | 6 | **P2** | 桌面侧无端到端真链门禁、无真 junction 夹具 | §7 | 把 `mcpRealChain` 的桌面等价搬进 cargo 测试；补 junction 真夹具 |
 | 7 | **P3** | 巨型文件：`protocol.rs` 12.5k / `mcpserver.rs` 5.2k | §1 | 只抽上半纯函数（`api_rel`、`jsonc`、`graph` 纯算族），⛔ 动 `CONFIG_WRITE_LOCK`/`serve_one_pipe`/hooks |
 
