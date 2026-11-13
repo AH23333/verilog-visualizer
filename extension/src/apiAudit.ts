@@ -235,7 +235,9 @@ async function auditMacKey(): Promise<Buffer | null> {
     await then(vscode.workspace.fs.writeFile(vscode.Uri.file(p), fresh));
     macKeyCache = fresh;
   } catch (e) {
-    if (!macKeyWarned) { macKeyWarned = true; console.warn(`[vv-audit] MAC 钥匙落盘失败（${p}：${String(e)}）——本会话账行走 unsigned`); }
+    // R456：旧 warning 宣称「这批行走无签通道」，与现行为相反——那批行现在留缓冲不落盘
+    // （见 doFlush 的钥匙缺席臂），所以文案改成「等钥匙恢复再签后落盘」。
+    if (!macKeyWarned) { macKeyWarned = true; console.warn(`[vv-audit] MAC 钥匙落盘失败（${p}：${String(e)}）——账行暂存缓冲，等钥匙恢复再签后落盘`); }
     macKeyCache = null;
   }
   return macKeyCache;
@@ -359,6 +361,15 @@ async function doFlush(): Promise<number> {
     await ensureSealedFor(root);
     const batch = pendingFor(rootKey); pendingByRoot.delete(rootKey);
     if (!batch.length) continue;
+    // R456（审查 §3.7 残余）：钥匙读不到/写不出时，旧形 `if (!macKey) return rawLine` 会把整批
+    // **无签行静默落盘**，事后与「升级前 legacy 旧账」无法区分＝把事故报成正常。审计的设计边界是
+    // 「识别＋抬门槛」，不能自己制造不可识别的行 ⇒ 这批不落盘、原样留缓冲等下一拍，并把原因上屏
+    // （`auditChannelState.lastError`）。⛔ 计 lost（行没丢）、⛔ 无锁裸写、⛔ 静默降级。
+    if (!macKey) {
+      pendingByRoot.set(rootKey, batch);
+      lastError = '审计签名钥匙不可用：这批账行暂存缓冲未落盘（⛔ 静默落无签行）';
+      continue;
+    }
     const file = vscode.Uri.joinPath(root, '.vv', 'audit', `trace-${auditDay()}.jsonl`);
     const readDay = async (): Promise<string[]> => {
       try { return new TextDecoder().decode(await then(vscode.workspace.fs.readFile(file))).split('\n').filter(Boolean); } catch { return []; }
