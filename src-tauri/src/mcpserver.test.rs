@@ -5564,3 +5564,40 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         assert_eq!(cone["result"]["truncated"], json!(false), "模型完整⇒truncated 恒 false（裁定①）");
         std::fs::remove_dir_all(&root).ok();
     }
+
+    /// R457 第三批（09 §3）：递归拷贝不再静默丢链接——真 junction 夹具。
+    /// `walk_subtree` 的契约是「不跟、不丢、点名交调用方」；旧形 `copy_entry_rec` 把
+    /// 第 7 参传成临时 `Vec::new()`，含链接的源树静默少拷且回包说「拷全了」。
+    /// Windows `mklink /J` 不需要管理员；建不出的受限环境诚实 skip（⛔ 假绿）。
+    #[test]
+    fn copy_entry_rec_reports_skipped_links_instead_of_silent_loss() {
+        let base = std::env::temp_dir().join(format!("vv-linkcopy-{}", audit::trace_id()));
+        let src = base.join("src");
+        let outside = base.join("outside");
+        let dst = base.join("dst");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(src.join("a.v"), "module a; endmodule").unwrap();
+        std::fs::write(outside.join("secret.v"), "module secret; endmodule").unwrap();
+        let link = src.join("linked");
+        let made = std::process::Command::new("cmd")
+            .arg("/C").arg("mklink").arg("/J").arg(&link).arg(&outside)
+            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
+            .status().map(|st| st.success()).unwrap_or(false);
+        if !made {
+            eprintln!("[skip] 本环境建不出 junction（mklink /J 受限）");
+            let _ = std::fs::remove_dir_all(&base);
+            return;
+        }
+        let out = copy_entry_rec(&src, &dst);
+        let (bytes, links) = out.expect("目录拷贝应成功");
+        assert!(bytes > 0, "普通文件要照拷");
+        assert!(!links.is_empty(),
+            "walk_subtree 点名的链接必须交回调用方（旧形临时 Vec::new() 当场丢）");
+        assert!(links.iter().any(|r| r.ends_with("linked")), "点名的应是那颗 junction: {links:?}");
+        assert!(dst.join("a.v").is_file(), "普通文件照拷");
+        assert!(!dst.join("linked").exists(), "链接⛔ 跟随（不进副本）");
+        assert!(!dst.join("linked").join("secret.v").exists(), "工程外内容⛔ 被读进副本");
+        let _ = std::fs::remove_dir_all(&dst);
+        let _ = std::fs::remove_dir_all(&base);
+    }
