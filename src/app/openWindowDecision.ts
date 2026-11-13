@@ -17,14 +17,12 @@
  * 扩展壳那颗由 VS Code 宿主自家兑现。挂账见 backlog §6-B。
  */
 import { t } from '../i18n';
-import { bridgeReadAnyText, bridgeWriteTextFile, desktopInvoke } from '../lib/host/desktop';
+import { bridgeUpdateConfig, desktopInvoke } from '../lib/host/desktop';
 import { showPickWithRemember, type QuickPickItem } from './quickInput/quickInputService';
 import { loadWindowOpenModes } from './windowOpenModeReader';
-import { decideOpenWindow, modeForRememberedChoice, setTopLevelJsonString, type OpenKind, type OpenWindowMode } from '../../shared/windowOpenMode';
+import { decideOpenWindow, modeForRememberedChoice, type OpenKind, type OpenWindowMode } from '../../shared/windowOpenMode';
 import { findWindowOpenSpec } from '../../shared/hostConfig';
 import { isSwapRejection, swapFailureMessage, type RootSwapOk } from './rootSwap';
-
-const SETTINGS_REL = '.vscode/settings.json';
 
 /** 同窗换根的壳侧挂钩（IdeShell 挂载即注、卸载摘——⛔ 本文件直摸 dockview，布局主人留在壳侧）。 */
 export interface RootSwapHooks {
@@ -53,9 +51,10 @@ export interface OpenProjectOutcome {
 export async function writeWindowMode(kind: OpenKind, mode: OpenWindowMode): Promise<string | undefined> {
   const spec = findWindowOpenSpec(kind);
   try {
-    let text = '{}\n';
-    try { text = (await bridgeReadAnyText(SETTINGS_REL)).content; } catch { /* 没那份档＝从空对象起 */ }
-    await bridgeWriteTextFile(SETTINGS_REL, setTopLevelJsonString(text, spec.key, mode), true);
+    // R456／KNOWN_ISSUES 窗口区「改不动」剩余前端接线收口：旧形走通用 writeTextFile 写
+    // `.vscode/settings.json`＝被写面闸点前缀排除一律拒；两颗 window.* 已在 updateConfig
+    // 名册（9b42b71 宿主通道），改调那颗。档位值本就是 'on'|'off'|'prompt' 字符串＝Leaf 校验认。
+    await bridgeUpdateConfig(spec.key, mode);
     return undefined;
   } catch (e) {
     return String((e as Error)?.message ?? e).slice(0, 120);

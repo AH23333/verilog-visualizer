@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import {
-  bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, bridgeReadAnyText, bridgeWriteTextFile, isDesktopShell,
+  bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, bridgeReadAnyText, isDesktopShell,
   type ConfigProvenance, type ShellStatus,
 } from '../lib/host/desktop';
 import { VV_WRITEABLE, writableLanding, type VVWritableSpec } from '../../shared/hostConfig';
@@ -12,11 +12,13 @@ import { loadWindowOpenModes } from '../app/windowOpenModeReader';
 import { writeWindowMode } from '../app/openWindowDecision';
 // B77：编辑器/文件族（`editor.*`／`files.*` 顶层键——同名命名空间纪律同上；名册/读写/运行档住
 //  src/app/editorSettings.ts，本面板只摆行与写回〔行由名册派生，⛔ 手列〕）。
-import { EDITOR_SETTING_SPECS, setTopLevelJsonValue, readEditorSettings, setEditorSettingsCurrent, subscribeEditorSettings, type EditorSettingSpec, type EditorSettingsShape } from '../app/editorSettings';
+import { EDITOR_SETTING_SPECS, readEditorSettings, setEditorSettingsCurrent, subscribeEditorSettings, type EditorSettingSpec, type EditorSettingsShape } from '../app/editorSettings';
 import { localeSeed } from '../lib/host/locale';
 import { applyLanguageSetting, t } from '../i18n';
 // B15：改动判定＋B64：模糊搜/高亮/「只看已修改」（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
 import { searchSpecRows, isModified, highlightParts } from './settingsSearch';
+// R456／报障⑨：分类分组（VS Code Settings 的信息架构）——纯算子，见 settingsGroups.ts。
+import { groupSettingRows, type SettingsGroupId } from './settingsGroups';
 
 /**
  * R200／#120 前半＋R203／#155 后半：那张"看得见设置"的脸，从只读长出**就地改一颗**。
@@ -226,11 +228,15 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
   const commit = async (spec: EditorSettingSpec, value: string | number | boolean) => {
     setBusy(spec.key); setWhy(null);
     try {
-      let text = '{}\n';
-      try { text = (await bridgeReadAnyText('.vscode/settings.json')).content; } catch { /* 没那份档＝从空对象起 */ }
-      const next = setTopLevelJsonValue(text, spec.key, value);
-      await bridgeWriteTextFile('.vscode/settings.json', next, true);
-      setEditorSettingsCurrent(readEditorSettings(next));   // 当场生效（广播在 set 里——⛔ 等下拍）
+      // R456／KNOWN_ISSUES「编辑器/窗口两区改不动」剩余前端接线收口：旧形走通用 writeTextFile
+      // 写 `.vscode/settings.json`＝被写面闸的点前缀排除一律拒单（全被拒的正根）。宿主通道 9b42b71
+      // 已落（13 颗 editor.*/files.*/window.* 进 updateConfig 名册走 Leaf 校验）——这里改调那颗。
+      await bridgeUpdateConfig(spec.key, value);
+      // 现值广播：updateConfig 回包是折叠形（⛔ 含 Workbench 族），补一发现读把行面刷到盘上真值。
+      try {
+        const t2 = (await bridgeReadAnyText('.vscode/settings.json')).content;
+        setEditorSettingsCurrent(readEditorSettings(t2));
+      } catch { /* 现读不成＝行面保持旧值（写是真成了的，拒单会走 catch 亮 why） */ }
     } catch (e) { setWhy(String((e as Error)?.message || e).slice(0, 160)); }
     setBusy(null);
   };
@@ -379,11 +385,20 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   // B64：模糊搜只作用「当前值」区（ignored 区＝问题清单、姿态区＝状态，两处都不滤——滤掉＝藏问题）。
   // 语料＝key＋当前语系描述（英文界面搜英文——描述档随 applyLanguageSetting 重渲染自动换语料）。
   const hits = searchSpecRows(rows, query, { onlyModified, describe: (k) => t(SETTINGS_DESC[k] ?? '') });
+  // R456：同族相邻 + 组首标题（稳定排序，组内原序不动）。行 DOM 与 data-testid 全部照旧，
+  // 只是外面套一层 Fragment 与组标题——既有搜索/改动指示的判据一颗不碰。
+  const grouped = groupSettingRows(hits);
+  const groupCounts = grouped.reduce((m, h) => { m.set(h.group, (m.get(h.group) ?? 0) + 1); return m; }, new Map<SettingsGroupId, number>());
+  const GROUP_LABEL: Record<SettingsGroupId, string> = {
+    compile: t('编译'), sandbox: t('沙盒'), bindings: t('绑定'), agent: t('助手'),
+    mcp: t('MCP 与授权'), window: t('窗口'), editor: t('编辑器'), other: t('其它'),
+  };
   const ignored = cfg?.ignored ?? [];
   /** 写了⛔ 认的语系 ⇒ 把原文点出来（#158 欠的那句出口就在这格）；取舍照前端唯一读者那颗**纯**函数问。 */
   const langIgnored = cfg ? localeSeed(cfg.languageRaw ?? null).ignored : null;
   const box: React.CSSProperties = {
-    position: 'absolute', right: 8, top: 56, bottom: 8, width: 380, zIndex: 51,
+    // R456／⑨：380px 容不下分组标题＋控件行，加宽到 480（仍为浮层，完整编辑器 tab 形态留后续）。
+    position: 'absolute', right: 8, top: 56, bottom: 8, width: 480, zIndex: 51,
     display: 'flex', flexDirection: 'column',
     background: 'var(--vscode-editor-background, #1e1e1e)',
     color: 'var(--vscode-editor-foreground, #ddd)',
@@ -450,7 +465,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     : t('没有已修改的设置。')}
                 </div>
               )}
-              {hits.map(({ row, keyRanges, descRanges }) => {
+              {grouped.map(({ row, keyRanges, descRanges, group, groupStart }) => {
                 const { spec, v } = row;
                 const k = spec.key;
                 const rs = rowErr[k];
@@ -459,7 +474,15 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 // B64：描述行（搜索语料的可见面——⛔ 搜得到看不见的词）；当前语系随描述档重渲染。
                 const desc = t(SETTINGS_DESC[k] ?? '');
                 return (
-                  <div key={k} style={modified ? { boxShadow: 'inset 2px 0 0 var(--vscode-settings-modifiedItemIndicator, #0e639c)', paddingLeft: 6 } : undefined}
+                  <Fragment key={k}>
+                    {/* R456：VS Code Settings 的分类组标题（同族相邻后只在组首画一次）。 */}
+                    {groupStart && (
+                      <div data-testid={`settings-group-${group}`}
+                        style={{ padding: '8px 10px 3px', borderTop: '1px solid var(--vscode-panel-border, #333)', fontSize: 11, fontWeight: 700, letterSpacing: '0.4px', opacity: 0.9 }}>
+                        {GROUP_LABEL[group]} <span style={{ opacity: 0.6, fontWeight: 400 }}>· {groupCounts.get(group) ?? 0}</span>
+                      </div>
+                    )}
+                  <div style={modified ? { boxShadow: 'inset 2px 0 0 var(--vscode-settings-modifiedItemIndicator, #0e639c)', paddingLeft: 6 } : undefined}
                     data-testid={modified ? `set-modified-${k}` : undefined}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                       <code><Marked text={k} ranges={keyRanges} /></code>
@@ -492,6 +515,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
                     {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('写了「{v}」而⛔ 认这一档：这一屏照旧说话', { v: langIgnored })}</div> : null}
                   </div>
+                  </Fragment>
                 );
               })}
             </div>

@@ -2782,7 +2782,10 @@ export default function IdeShell() {
               <SearchView session={searchSession} onPatch={searchPatch} focusTick={searchFocusTick}
                 onOpenHit={jumpToHit} />
             ) : sideView === 'src' ? (
-              <UnifiedTree open={secOpen.src} onToggleOpen={() => setSecOpen((v) => ({ ...v, src: !v.src }))}
+              // R455 真机点验回归修正：三元分支同类型⛔ 无 key——React 复用同一实例，
+              // 切档时 useMemo([cacheEpoch]) 不重算＝树停在旧档缓存（doc 视图念出 explorer
+              // 全量、rootCount 未过滤＝真机实锤）。key 一档一颗＝缓存/展开记忆天然隔离。
+              <UnifiedTree key="tree-src" open={secOpen.src} onToggleOpen={() => setSecOpen((v) => ({ ...v, src: !v.src }))}
                 treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                 dndManager={dndManager}
                 fileFilter={isVerilogPath} sectionName={t('编译源码')} sectionId="src"
@@ -2790,7 +2793,7 @@ export default function IdeShell() {
                 onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
                 onSourceRenamed={onSourceRenamed} />
             ) : sideView === 'doc' ? (
-              <UnifiedTree open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))}
+              <UnifiedTree key="tree-doc" open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))}
                 treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                 dndManager={dndManager}
                 fileFilter={(rel) => /\.djs$/i.test(rel)} sectionName={t('沙盒文档')} sectionId="doc"
@@ -2813,7 +2816,7 @@ export default function IdeShell() {
                       升为活动栏独立视图（一档一满幅＝VS Code 形态；旧四节堆叠退役）。
                       R421／批次⑫-A③：DndProvider 上提 main.tsx 根（树拖源与编辑区落点共用 manager）。 */}
                   {allEmpty && <p className="d" data-workbench-empty>{t('工程目录里还没有可列的文件。')}</p>}
-                  <UnifiedTree open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
+                  <UnifiedTree key="tree-u" open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
                     treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager} revealRequest={uReveal}
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}

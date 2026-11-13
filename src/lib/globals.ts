@@ -33,6 +33,13 @@ function injectGlobalScript(src: string, probe: () => boolean, label: string): P
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = src;
+    // R456：扩展壳 webview 的 CSP 是 `script-src 'nonce-…' … cspSource`（extension/src/html.ts）。
+    // 动态注入的 <script> 不带 nonce 会被 CSP 拦成「加载失败」——而 index.html/doc.html 删掉
+    // eager 引用后，扩展壳正是靠这条注入路拿引擎。页面上任何一颗带 nonce 的 script 都带着
+    // 本次装载的 nonce（html.ts 给所有 script 加同一颗），借过来即可；浏览器预览/CSP:null
+    // 时取不到＝留空，行为不变。⛔ 用固定字符串或自己编一颗（那等于没有 CSP）。
+    const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce;
+    if (nonce) script.nonce = nonce;
     script.onload = () => {
       if (probe()) { resolve(); return; }
       reject(new Error(`${label} 脚本已载入（${src}）但全局没装上——构建残缺？`));

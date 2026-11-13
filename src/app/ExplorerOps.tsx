@@ -52,6 +52,11 @@ import { bridgeChildrenOf, bridgeCopyPath, bridgeCreateFile, bridgeCreateFolder,
 import { isBindablePath } from '../../shared/verilogDomain';
 import { parentDir } from '../lib/vpath';
 import { relOfUnifiedId, isDescendantTarget } from './explorerTree';
+// R456／报障⑦：右键绑定组对齐扩展壳 explorer/context（5 项，见文件头注与 bindingMenu.ts）。
+import { requestIdeOpen } from './ideBus';
+import {
+  openBindingPicker, auditBindings, completeBindings, openBindingConfig, type BindingActionDeps,
+} from './bindingMenu';
 
 /** 宿主拒单原文上屏（裁长度——侧栏⛔ 把布局撑破；IdeShell 的 why 同款 160）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -270,6 +275,18 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     try { await bridgeRevealPath(rel); } catch (e) { flash(why(e)); }
   };
 
+  /** R456／报障⑦：绑定组 5 项的公共宿主依赖（结果进中性注行、错误进错误脸、表改动刷新目录）。
+   *  打开配置走 ideBus kind:'src'（IdeShell 订阅→openSource；.json 域外文件由 SourcePanel 走 readAnyText）。 */
+  const bindingDeps: BindingActionDeps = {
+    note: flashNote,
+    openFile: (path) => requestIdeOpen({ kind: 'src', path }),
+    onChanged: (dirs) => onChanged(dirs),
+  };
+  /** 绑定动作的异步包装：结算结果给 flashNote，宿主拒单原文给 flash（与 run 同款两张脸分家）。 */
+  const bindingGo = (p: Promise<string | void>) => {
+    void p.then((msg) => { if (msg) flashNote(msg); }).catch((e) => flash(why(e)));
+  };
+
   /** W3／R407 步④：固化自动绑定（bridgeMaterializeBindings——bindings.materialize 的桌面脸）。
    *  结果（固化清单/没有需要固化的）进节尾注行；有固化 ⇒ 失效文档目录（目录表落那层——树里那张
    *  .verilogviz.json 自己变就是反馈）；宿主拒单（读不到/坏 json/坏 doc）＝错误脸原文（run 同款）。 */
@@ -374,6 +391,15 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     // 按文件名认〕，'circuit'＝退回普通电路文档；角色不动的盘面清单⇒无失效目录提示）。
     if (!isDir && isBindablePath(rel)) {
       items.push({ label: '---' });
+      // R456／报障⑦：对齐 extension/package.json 的 explorer/context 绑定组（5 项）。
+      // 旧形只有「固化自动绑定」一颗＝用户实感「右键绑定系统完全没做好」。两级弹窗/审计/写全/
+      // 打开配置四颗由 bindingMenu.ts 复用既有 RPC 实现，⛔ 新造宿主能力。
+      items.push(
+        { id: 'explorer-bind-parts', label: t('部件绑定…'), action: () => bindingGo(openBindingPicker(rel, bindingDeps)) },
+        { id: 'explorer-audit-bindings', label: t('检查绑定完整性'), action: () => bindingGo(auditBindings(rel)) },
+        { id: 'explorer-complete-bindings', label: t('写全绑定配置'), action: () => bindingGo(completeBindings(rel, bindingDeps)) },
+        { id: 'explorer-open-binding-config', label: t('打开绑定配置'), action: () => openBindingConfig(rel, bindingDeps) },
+      );
       if (/\.djs$/i.test(rel)) {
         items.push(
           { id: 'explorer-role-part', label: t('设为部件'), action: () => run(bridgeSetDocRole(rel, 'part')) },

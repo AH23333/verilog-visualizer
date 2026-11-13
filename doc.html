@@ -31,7 +31,8 @@
         else init();
       })();
     </script>
-    <script src="/digitaljs.js"></script>
+    <!-- R456／③⑥：同 index.html，digitaljs.js 由 src/lib/globals.ts::ensureDigitalJS() 按需注入
+         （SandboxCanvas/DocApp 挂载即调），⛔ 首屏 eager 2.4MB。 -->
   </head>
   <body>
     <div id="root"></div>

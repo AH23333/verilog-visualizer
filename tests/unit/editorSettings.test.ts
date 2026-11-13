@@ -160,8 +160,10 @@ describe('B77 ③：生效接线钉', () => {
     const sp = readFile('src/canvas/SettingsPanel.tsx');
     expect(sp).toContain('data-testid="eset-section"');
     expect(sp).toContain('EDITOR_SETTING_SPECS.map');
-    expect(sp).toContain('setTopLevelJsonValue(text, spec.key, value)');
-    expect(sp).toContain('setEditorSettingsCurrent(readEditorSettings(next))');
+    // R456 随迁：写回从「前端保形拼文本＋writeTextFile」换道 updateConfig（写面闸点前缀拒单的正解，
+    // KNOWN_ISSUES「编辑器/窗口两区改不动」剩余前端接线收口）；保形职责移宿主（splice_setting_text）。
+    expect(sp).toContain('bridgeUpdateConfig(spec.key, value)');
+    expect(sp).toContain('setEditorSettingsCurrent(readEditorSettings(t2))');   // 现读广播腿
     // 名册覆盖父会话点名的 11 颗（一颗不少——名册钉防手列漂移）
     expect(EDITOR_SETTING_SPECS.map((s) => s.key)).toEqual([
       'editor.fontSize', 'editor.lineHeight', 'editor.fontFamily', 'editor.tabSize',

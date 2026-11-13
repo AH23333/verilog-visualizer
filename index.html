@@ -35,8 +35,12 @@
         else init();
       })();
     </script>
-    <script src="/digitaljs.js"></script>
-    <script src="/yosys/yosys.browser.js"></script>
+    <!-- R456／③⑥ 数字引擎按需化：digitaljs.js（2.4MB）＋yosys.browser.js（6.2MB）合计 8.6MB，
+         旧形由这两颗 <script> 在首屏同步装载——画布还没出图就先付 8.6MB 的下载＋解析，
+         扩展壳打开画布慢/打开 .v 慢的常数项就在这里。R367 已把加载点搬到 src/lib/globals.ts
+         的 ensureDigitalJS()/ensureYosys()（用到才注），这两个入口的 eager 引用是漏删的回潮。
+         app.html 本就不带；三个入口从此一律按需。⚠ 别把这两颗加回来：见
+         tests/unit/lazyEngines.test.ts 的反钉。 -->
   </head>
   <body>
     <div id="root"></div>

@@ -521,7 +521,7 @@ describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局�
     expect(shell, '单 current 语义注释在场（id 恒定・retarget 不重开——防后续刀用变化 id 造成多 doc tab）').toContain('单 current');
   });
 
-  it('⑦e 惰性全局：globals.ts（ensureYosys/ensureDigitalJS）・verilog.ts 进口拦・app.html ⛔ 背 8.6MB・index/doc 标签在场', () => {
+  it('⑦e 惰性全局：globals.ts（ensureYosys/ensureDigitalJS）・verilog.ts 进口拦・三入口一律⛔ 背 8.6MB', () => {
     expect(existsSync(join(REPO, 'src/lib/globals.ts')), 'R367 新文件缺席：src/lib/globals.ts（并行刀未落盘＝对账不过）').toBe(true);
     const globals = read('src/lib/globals.ts');
     expect(globals, 'ensureYosys 出口').toMatch(/export\s+(async\s+)?function\s+ensureYosys/);
@@ -531,13 +531,14 @@ describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局�
     const wyIdx = verilog.indexOf('window.Yosys');
     expect(eyIdx, 'verilog.ts 在场 await ensureYosys()（用到才注——惰性纪律）').toBeGreaterThan(-1);
     expect(eyIdx < wyIdx, 'ensureYosys 在 window.Yosys 检查之前（先注入后检查——倒挂＝注入永远不生效）').toBe(true);
-    // 惰性纪律＝壳启动不背 8.6MB：app.html 一颗都不带（咬 script 标签——说明注释里提那名字不算回潮）；
-    // index/doc 独立页的标签保持在场。
-    expect(/<script[^>]*digitaljs\.js/.test(appHtml), 'app.html ⛔ 背 digitaljs.js script 标签（≈2.4MB）').toBe(false);
-    expect(/<script[^>]*yosys\.browser\.js/.test(appHtml), 'app.html ⛔ 背 yosys.browser.js script 标签（≈6.2MB）').toBe(false);
-    expect(indexHtml, 'index.html 的 digitaljs.js 标签保持在场（独立画布页要它）').toContain('<script src="/digitaljs.js"></script>');
-    expect(indexHtml, 'index.html 的 yosys.browser.js 标签保持在场（独立画布页要它）').toContain('<script src="/yosys/yosys.browser.js"></script>');
-    expect(docHtml, 'doc.html 的 digitaljs.js 标签保持在场（独立文档页要它）').toContain('<script src="/digitaljs.js"></script>');
+    // 惰性纪律＝三个入口都不背 8.6MB（咬 script 标签——注释里提那名字不算回潮）。
+    // R456 契约改口（R367 旧形：独立页保留 eager）；现在独立页也走 globals.ts 的按需注入——
+    // Canvas/SandboxCanvas/useHostCompile 与 verilog.ts 进口都有 ensure*()，且注入借页上 nonce
+    // 过扩展壳 CSP。三件一起钉在 tests/unit/lazyEngines.test.ts（含变异自证）。
+    for (const [name, html] of [['app.html', appHtml], ['index.html', indexHtml], ['doc.html', docHtml]] as const) {
+      expect(/<script[^>]*digitaljs\.js/.test(html), `${name} ⛔ 背 digitaljs.js script 标签（≈2.4MB）`).toBe(false);
+      expect(/<script[^>]*yosys\.browser\.js/.test(html), `${name} ⛔ 背 yosys.browser.js script 标签（≈6.2MB）`).toBe(false);
+    }
   });
 
   it('⑦f 欢迎页壳内导航：Home 卡片 preventDefault＋requestIdeOpen・「doc.html#sb」锚保留・HomeLink 两态', () => {
