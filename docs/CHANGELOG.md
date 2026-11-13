@@ -7,6 +7,34 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R457] — 2026-11-13 首批：差分真回归收口・画布指令协议・启动优化
+
+> 用户令「开，当前需要大量修复和优化」。本批按「能在本环境验证全绿」推进；
+> 工具注册批因差分语料闸 + Rust 重录台架滞留而整体回退，精确落点见
+> `docs/wb-found/08-R457首批与后续可执行清单.md`。
+
+**修掉的真回归**
+- 上一批补 `fs.appendTextFile` / `res.searchProject` 桌面臂后更新了差分基准，
+  却漏同步 `shared/differentialCorpus.json` 的 `_真差在册`——4 个已消真差仍登记在案，
+  导致 `differentialRig.test.ts` 格六报 28 项「差已消，名册只许降」。上一批全量里这条被
+  5s 超时掩盖成 flaky，实为真回归。本批摘账 4 案，格一/格六 133/133 全绿。
+
+**新增能力：宿主 push ↔ webview 回执协议层**
+- `src/canvas/canvasCommands.ts`：`parseCanvasPush`（严格校验 vvh/op/指令白名单、
+  simSpeed 1..2000、export format 白名单）＋ `canvasPushReply`（`op:canvasAck` 带 id/ok/payload），
+  旧 `compile/sim/export/configChanged` push 行为原样保留。
+- `CanvasApp.tsx` / `SandboxCanvas.tsx` 各接一层 message 监听，映射到既有仿真/导出能力；
+  带 id 才回执、拿不到 postMessage 通道静默跳过、卸载 removeEventListener。
+- 这是后续 `sim.*` / `export.*` / `expr.*` MCP 工具的前置：宿主终于能拿到执行结果，
+  ⛔ 再把「push 已发出」当「已执行」。`canvasCommands.test.ts` 18/18 绿。
+
+**性能**
+- `IdeShell.tsx` 启动预热全量走树从挂载同步帧挪到 `requestIdleCallback`（2s 保底、
+  `setTimeout` 回落、换根/卸载取消未开跑的腿）；`ideStartupIdle.test.ts` 2 格反钉不回潮。
+- `gates.html` 摘掉全文零引用的 `digitaljs.js` eager script（门级台架少 2.4MB 同步解析）。
+
+**验证**：定向 306/306、根 tsc 0；全量读数见 `08` §6。
+
 ## [R456] — 2026-11-13 余账收口（MCP 正确性 / 门禁 / 双壳对等）
 
 > 本批由用户令「落，全要修」触发：修完 `docs/wb-found/06` §7 全部挂账后统一落账。
