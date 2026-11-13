@@ -166,7 +166,12 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
     if lines.is_empty() { return None; }
     let mut block = format!("[工作现场·随行]\n{}", lines.join("\n"));
     if block.len() > CONTEXT_BLOCK_CAP {
-        block = format!("{}\n…（现场块截断：超 {} 字帽）", &block[..CONTEXT_BLOCK_CAP], CONTEXT_BLOCK_CAP);
+        // R458 / zcode-found 02-N2：`&block[..CAP]` 按字节切片，纯中文正文下约 2/3 概率
+        // 落在多字节码点中间 ⇒ panic（agentRun 每枪回 HOST_PANIC，agent 起不来）。
+        // 回退到最近的合法字符边界；同文件翻译层早就用 `chars().take(160)` 的字符安全写法。
+        let mut end = CONTEXT_BLOCK_CAP;
+        while !block.is_char_boundary(end) { end -= 1; }
+        block = format!("{}\n…（现场块截断：超 {} 字帽）", &block[..end], CONTEXT_BLOCK_CAP);
     }
     Some((block, summary.join("・")))
 }
@@ -727,6 +732,15 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 let sid = session_id.clone();
                 let mut done = false;
 
+                // R458 / zcode-found 02-N4：旧形「stdout 读到底 → 才 read_to_string(stderr)」
+                // 在 stderr 写满管道缓冲时父子互等（agent 卡死无输出、panic hook 也不响）。
+                // 照 mcpserver.rs::run_shell 的双读线程：stdout 循环开跑前先把 stderr 抽干。
+                let err_thread = stderr.map(|mut err| std::thread::spawn(move || {
+                    let mut s = String::new();
+                    let _ = err.read_to_string(&mut s);
+                    s
+                }));
+
                 if let Some(out) = stdout {
                     let reader = BufReader::new(out);
                     for line in reader.lines() {
@@ -755,9 +769,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                     }
                 }
 
-                if let Some(mut err) = stderr {
-                    let mut s = String::new();
-                    let _ = err.read_to_string(&mut s);
+                if let Some(handle) = err_thread {
+                    let s = handle.join().unwrap_or_default();
                     if !s.trim().is_empty() {
                         let _ = app2.emit(
                             "vvh-message",
@@ -804,6 +817,21 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R458 / zcode-found 02-N2：现场块字节帽落在 CJK 码点中间会 panic。
+    /// 纯中文 recentChanges 让 CAP=12000 的切点必然落在三字节字符中间
+    /// （前缀 "[工作现场·随行]\n" 是 24 字节，非 3 的倍数）。
+    /// 旧形 `&block[..CONTEXT_BLOCK_CAP]` 在这一枪必 panic ⇒ agentRun 回 HOST_PANIC。
+    #[test]
+    fn context_block_cjk_cap_never_slices_mid_codepoint() {
+        let ctx = json!({ "recentChanges": "中".repeat(5000) });
+        let (block, summary) = format_context_block(&ctx).expect("中文现场要能折出块");
+        assert!(block.contains("现场块截断"), "该走截断支: {}", block.chars().take(60).collect::<String>());
+        assert!(block.len() <= CONTEXT_BLOCK_CAP + 120, "截断后不该比帽长太多: {}", block.len());
+        assert!(summary.contains("最近改动"), "摘要照旧: {summary}");
+        // 合法 UTF-8 是 &str 的天然保证；能 contains 就证明没在字符中间切。
+        assert!(block.is_char_boundary(block.len()));
+    }
 
     /// R200／#115 后半：**没人按过开关时**，那颗后端由工程档定（`.vscode/settings.json` 的 `verilogViz.agent.backend`）。
     /// 走的是那颗已在场的折叠出口（`protocol::get_config`＝#147 那套容忍式读法＋`shared/hostConfig.ts` 的镜像），
