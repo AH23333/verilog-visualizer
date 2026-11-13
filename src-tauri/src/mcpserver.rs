@@ -34,12 +34,28 @@ use std::path::Path;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager, State};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// 单行请求的硬帽（与 mcpBridge 同数：agent 塞 50MB 的 args 不是想伺候的调用方）。
 /// 单位＝**字节**（`String::len()` 本来就是 UTF-8 字节）；扩展壳旧形数的是 UTF-16 位＝同一句
 /// "单行超 1048576B 帽"两壳两种判法，中文正文最多差三倍（R238／#170）。
 const MAX_LINE: usize = 1024 * 1024;
+
+/// R456（审查 §4 稳定性残余②）：`serve_one_pipe` 每连接 `thread::spawn` 且旧形**无全局并发帽** ⇒
+/// 恶意/失控客户端多连可无界涨线程与内存。到帽＝拒这一发（drop 已连接的柄＝客户端当场断），
+/// 计数由 `ConnPermit` 的 Drop 归还（三条 return 路全兜，⛔ 手写多处减）。
+const MAX_LIVE_CONNS: usize = 32;
+static LIVE_CONNS: AtomicUsize = AtomicUsize::new(0);
+struct ConnPermit;
+impl Drop for ConnPermit {
+    fn drop(&mut self) { LIVE_CONNS.fetch_sub(1, Ordering::SeqCst); }
+}
+
+/// R456（审查 §4 稳定性残余③）：换根退役 probe 的重试窗常量化＋硬预算；窗耗尽仍戳不醒旧环
+/// ＝**上账可见**（⛔ 静默留一颗永挂的旧管继续接客）。
+const RETIRE_PROBE_ATTEMPTS: usize = 20;
+const RETIRE_PROBE_BUDGET_MS: u64 = 1000;
+static RETIRE_PROBE_FAILED: AtomicBool = AtomicBool::new(false);
 
 /// `\n` 分帧（R238／#170）：缓冲按**字节**攒，只对**完整的一行**做 UTF-8 解码。
 /// 旧形每读一块就 `String::from_utf8_lossy(&buf[..n])` 再拼进 `pending`——一颗中文（3 字节）
@@ -390,6 +406,15 @@ fn schema_fs_duplicate_folder() -> Value {
         "uri": { "type": "string", "description": "待复制的目录（递归拷；副本名＝`x 副本`/`x 副本 (n)`；副本含 .djs 时自动配绑定表）" } } })
 }
 
+/// R456 · 挂账销账②：`fs.appendTextFile` 桌面 MCP 臂。射程/帽/快照/链接逃逸全复用
+/// `protocol::write_text_at` 那颗，⛔ 发明第二套写面。
+fn schema_append_text() -> Value {
+    json!({ "type": "object", "properties": {
+        "uri": { "type": "string", "description": "目标文件（根相对或 fsPath/file: uri，必须在工程内）" },
+        "content": { "type": "string", "description": "追加的正文段（原样接到末尾；要换行自己带 \\n）" },
+    } })   // required:["uri","content"] 归 shared/apiRequired.json 的 mcp 段
+}
+
 fn schema_fs_create_file() -> Value {
     json!({ "type": "object", "properties": {
         "dir": { "type": "string", "description": "落盘目录（缺省=项目根）" },
@@ -453,6 +478,19 @@ fn schema_project_doctor() -> Value {
 fn schema_parse_file() -> Value {
     json!({ "type": "object", "properties": { "path": { "type": "string", "description": "根相对 .v/.sv/.vh 或 .djs" } } })
     // R226／#123：`required: ["path"]` 归名册（apiRequired.json 的 mcp 段），这里⛔ 手写第二份
+}
+
+/// R456：`res.searchProject` 桌面 MCP 臂的入参表。语义正本＝`src-tauri/src/search.rs::search_at`
+/// （桌面的 `searchInProject` RPC 一直在吃它，此前只是没挂到 MCP 注册表＝在册豁免）。
+fn schema_search_project() -> Value {
+    json!({ "type": "object", "properties": {
+        "query": { "type": "string", "description": "要搜的串（必填、非空、长度帽 SEARCH_QUERY_MAX_CHARS）" },
+        "caseSensitive": { "type": "boolean", "description": "大小写敏感（缺省 false）" },
+        "regex": { "type": "boolean", "description": "按正则解释 query（缺省 false）" },
+        "wholeWord": { "type": "boolean", "description": "全词匹配（缺省 false）" },
+        "include": { "type": "array", "items": { "type": "string" }, "description": "只扫这些 glob" },
+        "exclude": { "type": "array", "items": { "type": "string" }, "description": "跳过这些 glob" },
+    } })   // required:["query"] 归 shared/apiRequired.json 的 mcp 段
 }
 
 fn schema_graph_read() -> Value {
@@ -700,6 +738,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
 
     },
     DesktopTool {
+        // R456 · 挂账销账②：桌面此前把「追加正文」挂在豁免集里（扩展壳独有）。实体＝本文件
+        // append_text_tool（复用 protocol::write_text_at 同一套快照/帽/射程/链接逃逸）。
+        id: "fs.appendTextFile",
+        title: "追加正文",
+        description: "把一段 UTF-8 正文追加到工程内目标文件末尾（⛔ 覆盖既有内容；目标不在＝新建但父目录必须在；追加后总长帽 2MB；非 UTF-8 旧档拒＝⛔ 造混编码档）。读-拼-写三步在锁内串行＝并发两枪零丢失。非幂等⛔ 盲重放（重放＝同一段再追一遍）。被跳过目录/链接逃逸与 fs.writeTextFile 同一套闸。",
+        returns: "uri:string, bytes:number, appended:number, created:boolean, snapshot:number|null",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: true,
+        schema: schema_append_text,
+    },
+    DesktopTool {
         id: "host.copyToSandbox",
         title: "编译图落沙盒",
         description: "把画布编译图的第 0 颗＝主电路、其余＝子部件逐颗落 <name>.djs 并写所在目录绑定表。实体＝protocol::copy_to_sandbox。",
@@ -906,6 +956,18 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_parse_file,
+    },
+    DesktopTool {
+        // R456 · 挂账销账①：搜索引擎本体 `search.rs::search_at` 一直在（RPC `searchInProject` 在吃），
+        // 缺的只是 MCP 注册表这颗牌。此前挂在 DESKTOP_MCP_EXEMPT 里当「桌面未实现」，实为漏挂。
+        id: "res.searchProject",
+        title: "工程内全文搜索",
+        description: "按 query 扫工程根内文件，回命中行（file/line/col/len/text）与 matchCount；regex/caseSensitive/wholeWord 三开关，include/exclude glob 收窄。四种截断（match/file/scan/bytes）各自点名 truncatedReason，⛔ 把没搜完折成一颗布尔。实体＝search.rs::search_at（与桌面 RPC searchInProject 同一颗），幂等只读。⚠ 空串/超长/非字符串 query＝BAD_ARGS；模式编译失败＝BAD_REQUEST。",
+        returns: "results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textTruncated:boolean}]}], matchCount:number, truncated:boolean, truncatedReason:'match'|'file'|'scan'|'bytes'|null, scannedFiles:number",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_search_project,
     },
     DesktopTool {
         // 2026-11-04 §2.3 第一梯队 15/15（设计稿 §3.0 地基颗，契约第 65 颗——同批加行）。
@@ -1273,7 +1335,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 归画布报——桌面加闸＝又造两壳两张脸）。幂等（重推覆盖）。
         id: "compile.compileAndShow",
         title: "编译并查看电路",
-        description: "把一颗编译域源码（根相对 .v/.sv/.vh）编译并把电路推上画布（重推覆盖）。⚠ 桌面口径在册：path 必填——缺省＝活动编辑器那支在桌面壳没有对应物（BAD_ARGS 诚实拒）；后缀/在场不预检（编译错误归画布报，与扩展壳同脸）。",
+        description: "把一颗编译域源码（根相对 .v/.sv/.vh）送进画布格并触发画布异步编译（重推覆盖）。⚠ 桌面口径在册：path 必填——缺省＝活动编辑器那支在桌面壳没有对应物（BAD_ARGS 诚实拒）；后缀/在场不预检。⚠ R456 语义说清：本工具只发 ideOpen push，编译在 webview 里由画布自行执行，回包⛔ 含编译结果或错误（两壳同形）；要看诊断请用 project.doctor / compile.closure / 输出通道，别把 {via:'path'} 当成编译成功。",
         returns: "via:'path'",
         perm: "process",
         side_effects: "process",
@@ -1327,6 +1389,41 @@ fn write_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
     Ok(uri_form(root, crate::protocol::write_text_at(root, &rel, content, args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false), "fs.writeTextFile")?))
 }
 
+/// R456 · 挂账销账②：`fs.appendTextFile` 桌面臂（扩展壳 `appendSourceText` 的同形实现）。
+/// 「读旧→拼接→整段覆写」三步在**同一把进程内锁**下串行——并发两枪互踩会丢字节
+/// （扩展壳用 per-rel Promise 链，桌面用全局 Mutex：粒度更粗但语义一致＝零丢失）。
+/// UTF-8 旧档校验、2MB 帽、排除集、链接逃逸、写前快照全由 `write_text_at` 一颗把守。
+static APPEND_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn append_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
+    let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
+    let rel = root_rel_of(root, raw, "fs.appendTextFile")?;
+    let add = args.get("content").and_then(|v| v.as_str())
+        .ok_or_else(|| errf("BAD_ARGS", "fs.appendTextFile 的 content ⛔ 不是字符串"))?;
+    let _gate = APPEND_GATE.lock().unwrap_or_else(|e| e.into_inner());
+    let path = root.join(&rel);
+    let (old, created): (String, bool) = match std::fs::read(&path) {
+        Ok(b) => (String::from_utf8(b).map_err(|_| errf("BAD_REQUEST",
+            "fs.appendTextFile 没写：目标文件不是合法 UTF-8（疑似 GBK/UTF-16 旧编码）——先转存成 UTF-8，⛔ 造混编码档"))?, false),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            if !path.parent().map(|p| p.is_dir()).unwrap_or(false) {
+                return Err(errf("NOT_FOUND", format!(
+                    "[API_NOT_FOUND] fs.appendTextFile 没写：目标不在且父目录也不在（{rel}）；先用 fs.createFolder 建那一层，或追加到已存在的文件")));
+            }
+            (String::new(), true)
+        }
+        Err(e) => return Err(errf("HANDLER_ERROR", format!("fs.appendTextFile 读旧档失败：{e}"))),
+    };
+    let merged = format!("{old}{add}");
+    let reply = crate::protocol::write_text_at(root, &rel, &merged, true, "fs.appendTextFile")?;
+    let mut out = uri_form(root, reply);
+    if let Some(o) = out.as_object_mut() {
+        o.remove("replacedBytes");                       // 追加面的契约没有这颗键
+        o.insert("appended".to_string(), json!(add.len()));
+        o.insert("created".to_string(), json!(created));
+    }
+    Ok(out)
+}
+
 /// 生产宿主：审批走 approval::request（全窗浮卡），写面调 protocol 的同一实现体。
 pub struct TauriHost {
     pub app: AppHandle,
@@ -1354,6 +1451,7 @@ impl BridgeHost for TauriHost {
         let caller = self.caller_face();
         let out = match tool {
             "fs.writeTextFile" => write_text_tool(&self.root, args).map(|v| (v, false)),
+            "fs.appendTextFile" => append_text_tool(&self.root, args).map(|v| (v, false)),
             "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()).map(|v| (v, false)),
             "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
             "bindings.materialize" => crate::protocol::materialize_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
@@ -2112,6 +2210,15 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
             continue;
         }
         let final_name = crate::protocol::unique_name(&dir_path, &base);
+        // R456（审查 §3.7）：跳目录闸只查 destDir 不够——落点是 `destDir/basename`，
+        // 源文件名本身可能撞排除集（或带排除集段）⇒ 拷进扫描盲区成幽灵档。
+        // 与 fs.createFile 同臂：`refuse_excluded_dirs` 扫**拼接后的完整相对落点**。
+        // dscope.outside 时跳过是正当的：排除集是工程内扫描口径，工程外落点已过三档审批卡。
+        if !dscope.outside {
+            let rel_of_dest = if dscope.rel.is_empty() { final_name.clone() }
+                else { format!("{}/{}", dscope.rel, final_name) };
+            crate::protocol::refuse_excluded_dirs(&rel_of_dest, "fs.import", "导入", true)?;
+        }
         let dest = dir_path.join(&final_name);
         copy_entry_rec(std::path::Path::new(&src_abs), &dest)?;
         if dscope.outside {
@@ -4015,6 +4122,9 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         "res.readProjectFile" => res_read_project_file(root, &args),
         "res.readBindingTables" => res_read_binding_tables(root, &args),
         "res.parseFile" => res_parse_file(root, &args),
+        // R456 · 挂账销账①：与 RPC `searchInProject` 共吃 `search::search_at` 一颗实体。
+        "res.searchProject" => crate::search::search_at(root, &args)
+            .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
         "graph.read" => graph_read_json(root, &args),
         "graph.cone" => graph_cone_json(root, &args),
         "graph.loops" => graph_loops_json(root, &args),
@@ -4041,7 +4151,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" => {
+        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "bindings.materialize" | "circuits.toggle" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -4422,10 +4532,22 @@ fn claim_bridge(root: &Path) -> Option<u64> {
         let old_slash = old_root.to_string_lossy().to_string();
         // nonce 缺席＝桥根本没起过（fail-closed 那支）＝没有要戳的环
         if let (Some(old_pipe), Some(old_inst)) = (pipe_name_live(&old_slash), pipe_name_for_instance(&old_slash, std::process::id())) {
-            for _ in 0..20 {
+            // R456：次数窗之外再加**硬时间预算**——单颗 probe 卡住（管道半开/权限抖动）时
+            // 20×50ms 会被拖成无界等待；窗耗尽仍没戳醒＝把失败上账可见，⛔ 静默留旧环永挂。
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(RETIRE_PROBE_BUDGET_MS);
+            let mut woken = false;
+            for _ in 0..RETIRE_PROBE_ATTEMPTS {
                 // 双管同戳（RT-27①：实例环也阻塞在 ConnectNamedPipe，同一颗退役哨兵＝同一拍戳醒）
-                if win_pipe::probe_alive(&old_pipe) && win_pipe::probe_alive(&old_inst) { break; }
+                if win_pipe::probe_alive(&old_pipe) && win_pipe::probe_alive(&old_inst) { woken = true; break; }
+                if std::time::Instant::now() >= deadline { break; }
                 std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if woken {
+                RETIRE_PROBE_FAILED.store(false, Ordering::SeqCst);
+            } else {
+                RETIRE_PROBE_FAILED.store(true, Ordering::SeqCst);
+                eprintln!("[vv-mcp] 换根退役 probe 在 {}ms/{} 次内没戳醒旧环（{old_pipe}）——旧管可能仍接客，请查命名管道状态",
+                    RETIRE_PROBE_BUDGET_MS, RETIRE_PROBE_ATTEMPTS);
             }
         }
     }
@@ -4744,9 +4866,18 @@ fn serve_one_pipe(
         let Some(fresh) = fresh_instance(&pipe) else { return };
         // 先把新实例放进 next，换出已连接的旧实例——交接完成时管上已有等待者。
         let accepted = std::mem::replace(&mut next, fresh);
+        // R456：全局并发帽。旧形每连接起一条线程且无上限 ⇒ 多连可无界涨线程/内存。
+        // 到帽＝拒这一发（drop accepted 即断客户端），并如实记日志；计数由 permit 的 Drop 归还。
+        if LIVE_CONNS.fetch_update(Ordering::SeqCst, Ordering::SeqCst,
+            |n| (n < MAX_LIVE_CONNS).then_some(n + 1)).is_err() {
+            eprintln!("[vv-mcp] 并发连接达帽 {MAX_LIVE_CONNS} ⇒ 拒这一发（⛔ 无界涨线程）");
+            drop(accepted);
+            continue;
+        }
+        let permit = ConnPermit;
         let host = make_host(root.clone());
         let rr = root.clone(); // move 闭包吞 root——每轮自己先拍一份
-        std::thread::spawn(move || serve_conn(accepted, host, rr));
+        std::thread::spawn(move || { let _permit = permit; serve_conn(accepted, host, rr); });
     }
 }
 

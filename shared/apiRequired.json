@@ -207,6 +207,13 @@
     "res.parseFile": [
       "path"
     ],
+    "res.searchProject": [
+      "query"
+    ],
+    "fs.appendTextFile": [
+      "uri",
+      "content"
+    ],
     "graph.read": [
       "path"
     ],
@@ -424,6 +431,18 @@
     "res.listSandbox": {},
     "res.parseFile": {
       "path": "string"
+    },
+    "res.searchProject": {
+      "caseSensitive": "boolean",
+      "exclude": "array",
+      "include": "array",
+      "query": "string",
+      "regex": "boolean",
+      "wholeWord": "boolean"
+    },
+    "fs.appendTextFile": {
+      "content": "string",
+      "uri": "string"
     },
     "res.readBindingTables": {
       "doc": "string",

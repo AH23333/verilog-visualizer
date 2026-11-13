@@ -52,6 +52,7 @@ import * as mainParse from '../../shared/verilogParse';
 import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel';
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
+import { globAllows } from '../../shared/searchGlobs';          // R456：include/exclude 两壳同形判据
 import { refuseExcludedDirsRel } from './examples';   // bindings.set 的 dir 跳目录闸（与 fs 写族同一颗主人——E18/E19 族）
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
 import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops／graph.paths 内核（P0-2；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply/graph_paths_reply）
@@ -1374,6 +1375,10 @@ registerTool({
         caseSensitive: { type: 'boolean', description: '大小写敏感（缺省 false）' },
         regex: { type: 'boolean', description: '按正则解（缺省 false＝字面量）' },
         wholeWord: { type: 'boolean', description: '全词匹配 \\b 包裹（缺省 false）' },
+        // R456：桌面 search_at 一直在吃这两颗（glob 收窄扫描面），扩展壳此前连声明都没有＝
+        // 同一颗工具两壳能力不对等。补齐实现在 searchProjectAt（判据＝shared/searchGlobs.ts）。
+        include: { type: 'array', items: { type: 'string' }, description: '只扫这些 glob（** 跨目录，* 不跨 /）' },
+        exclude: { type: 'array', items: { type: 'string' }, description: '跳过这些 glob' },
       },
       required: ['query'],
     },
@@ -1735,7 +1740,22 @@ export async function searchProjectAt(root: vscode.Uri, a: Record<string, unknow
     return v;
   };
   const re = buildSearchMatcher(q, boolArg('regex'), boolArg('caseSensitive'), boolArg('wholeWord'));
-  const { files, scanCapped } = await walkSearchFiles(root);
+  // R456：include/exclude 两壳同形——走树后、读字节前过滤（与桌面 search.rs::apply_globs 同位），
+  // 逐段支（模式不含 /）与全路径支同吃 shared/searchGlobs.ts 一颗判据。
+  const globsOf = (k: string): string[] => {
+    const v = a[k];
+    if (v === undefined) return [];
+    if (!Array.isArray(v) || v.some((x) => typeof x !== 'string')) {
+      throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] res.searchProject 的 ${k} 要字符串数组（glob 模式）`, '',
+        '给 ["src/**/*.v"] 这样的数组；不要给单个字符串');
+    }
+    return v as string[];
+  };
+  const include = globsOf('include');
+  const exclude = globsOf('exclude');
+  const walked = await walkSearchFiles(root);
+  const files = walked.files.filter((rel) => globAllows(rel, include, exclude));
+  const scanCapped = walked.scanCapped;
   const results: Array<Record<string, unknown>> = [];
   let totalHits = 0;
   let scanned = 0;

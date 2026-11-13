@@ -51,6 +51,12 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             "bytes": args.get("content").and_then(|v| v.as_str()).map(|c| c.len()).unwrap_or(0),
             "overwrite": args.get("overwrite").and_then(|v| v.as_bool()).unwrap_or(false),
         }),
+        // R456：桌面补上 fs.appendTextFile 的 MCP 臂后，这张静态审批卡必须有事实形
+        // （目标＋本次追加字节数），否则＝一张看不见目标的盲批票。镜像 shared/approvalFacts.ts。
+        "fs.appendTextFile" => json!({
+            "kind": "appendTextFile", "target": text("uri"),
+            "bytes": args.get("content").and_then(|v| v.as_str()).map(|c| c.len()).unwrap_or(0),
+        }),
         "fs.delete" => json!({ "kind": "delete", "target": text("uri") }),
         "host.importLegacyData" => {
             let items = args.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();

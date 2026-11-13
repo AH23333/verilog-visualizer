@@ -356,9 +356,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const examples = read('extension/src/examples.ts');
     const rs = read('src-tauri/src/mcpserver.rs');
     const count = (src: string, needle: string): number => src.split(needle).length - 1;
-    expect(count(toolsFs, 'refuseExcludedDirsRel('), 'toolsFs 直调臂数变了（加闸/摘闸要两壳同批＋同步本数）').toBe(9);
+    expect(count(toolsFs, 'refuseExcludedDirsRel('), 'toolsFs 直调臂数变了（加闸/摘闸要两壳同批＋同步本数）').toBe(10);  // R456：fs.import 补「拼接后完整落点」逐源预检 1 臂
     expect(count(examples, 'assertNotExcludedDirs('), 'create 族帮手闸数变了').toBe(4);   // 定义 1＋调用 3
-    expect(count(rs, 'refuse_excluded_dirs('), '桌面闸臂数变了（⛔ 含 protocol.rs 的定义——本数只数 mcpserver.rs 的调用）').toBe(10);
+    expect(count(rs, 'refuse_excluded_dirs('), '桌面闸臂数变了（⛔ 含 protocol.rs 的定义——本数只数 mcpserver.rs 的调用）').toBe(11);  // R456：fs.import 同批补 1 臂
     // 判据主人两壳各一颗在场（TS＝shared/projectScan.excludedDirHit；Rust＝protocol::refuse_excluded_dirs）
     expect(read('shared/projectScan.ts'), 'TS 判据主人缺席').toContain('export function excludedDirHit');
     expect(read('src-tauri/src/protocol.rs'), 'Rust 判据主人缺席').toContain('pub(crate) fn refuse_excluded_dirs');
@@ -708,7 +708,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 桌面写面（side_effects 非 none 的颗）必须整颗在扩展壳 MCP_WRITE 拍板册里——⛔ 桌面自造第 20 颗写面
     const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle',
       'compile.compileAndShow', 'compile.completeBindings',
-      'fs.createFile', 'fs.createFolder',
+      'fs.appendTextFile', 'fs.createFile', 'fs.createFolder',
       'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
       'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings',
       // R250／#176：T3 逃生舱 sys.exec（契约 sideEffects=process、mcp 面在册）——旧册漏它是因为它当时是

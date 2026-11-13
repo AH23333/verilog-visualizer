@@ -434,4 +434,6 @@ export const EN: Record<string, string> = {
   '大小写敏感（缺省 false）': 'Case sensitive (default false)',
   '按正则解（缺省 false＝字面量）': 'Interpret as regular expression (default false = literal)',
   '全词匹配 \\b 包裹（缺省 false）': 'Whole-word match wrapped in \\b (default false)',
+  '只扫这些 glob（** 跨目录，* 不跨 /）': 'Only scan these globs (** crosses directories, * does not cross /)',
+  '跳过这些 glob': 'Skip these globs',
 };

@@ -6,6 +6,20 @@
   "_extras口径": "sys.selfCheck 的 shell 与 contractMcpTools 是契约外且只在桌面回包中的键；扩展壳 selfCheck 不交 shell，不能拿 sys.getStatus 的 shell 字段来配。两颗目前由 extras 逐名登记，不是允许任意扩展回包的通例。成对尺将每工具基础与变体实际差集的并集与 extras/diverge 双向核对，过期或方向错误都报错。",
   "tools": [
     {
+      "id": "res.searchProject",
+      "how": "excluded",
+      "why": "R456 挂账销账：桌面 MCP 臂已补（search::search_at）。⛔ 进本尺真打＝搜索引擎要真扫一棵工程树，形状由 cargo search 单测与两壳九常量对账钉，不在本尺的 FakeHost 射程内",
+      "pinned": "回包形状归 cargo search_at 单测 + tests/unit/tauriMirror.test.ts 九常量同值钉 + 契约 returns 逐字对账",
+      "pairWhy": "R456 挂账销账：桌面 MCP 臂已补（search::search_at）。⛔ 进本尺真打＝搜索引擎要真扫一棵工程树，形状由 cargo search 单测与两壳九常量对账钉，不在本尺的 FakeHost 射程内"
+    },
+    {
+      "id": "fs.appendTextFile",
+      "how": "excluded",
+      "why": "R456 挂账销账：桌面 MCP 臂已补（append_text_tool 复用 write_text_at）。⛔ 进本尺真打＝写面要真盘+快照+审批，形状由 cargo 写面单测与扩展壳 N4 那格真打钉",
+      "pinned": "回包形状归 cargo 写面单测 + tests/unit/extensionHost N4 追加不覆盖格 + 契约 returns 逐字对账",
+      "pairWhy": "R456 挂账销账：桌面 MCP 臂已补（append_text_tool 复用 write_text_at）。⛔ 进本尺真打＝写面要真盘+快照+审批，形状由 cargo 写面单测与扩展壳 N4 那格真打钉"
+    },
+    {
       "id": "sys.listTools",
       "how": "bridge",
       "args": {},
@@ -1527,18 +1541,7 @@
     }
   ],
   "_exempt口径": "2026-11-07 P3-e 收尾（扩展壳线报）：fs.appendTextFile／res.searchProject 是**桌面未实现**的豁免——旧形只躺在 cargo 差集尺的测试体常量（DESKTOP_MCP_EXEMPT）里，「谁在豁免」要读测试源码才知道＝账面看不见。本段＝那份账的账面形态：cargo 面册尺把本段与 DESKTOP_MCP_EXEMPT 两向钉等（一边销账/加账另一边没跟＝红），扩展壳成对尺钉每行 why/pinned 非空＋不与真打条目重名＋契约里真有其颗。⚠ 豁免颗⛔ 占 tools 条目：tools 里的 how=excluded＝桌面在册而台架摆不出翼；本段＝桌面注册表里根本没有它（差集尺的射程）。豁免销账的那一天＝桌面上桌那一批同批摘本行。",
-  "exempt": [
-    {
-      "id": "fs.appendTextFile",
-      "why": "桌面未实现（扩展壳独有）：追加正文这颗的桌面 mcp 臂从没长出来——宁可在册豁免，⛔ 为凑数造半颗（差集尺 contract_mcp_minus_desktop_is_exactly_the_exempt_set 钉「恰这两颗」，fs.delete 当年同款先例后来真补上了桌）",
-      "pinned": "回包形状归扩展壳那侧：tests/unit/extensionHost 自检·N4 那格真打（追加不覆盖＋并发两枪零丢失）＋contractReturns 的 EXCLUDED 段在册同认"
-    },
-    {
-      "id": "res.searchProject",
-      "why": "桌面未实现（扩展壳独有）：搜索引擎本体在桌面其实在册（search.rs＝语义正本，桌面 rpc 面 searchInProject 在吃，N2 九常量两壳同值钉着），但 mcp 面的 res.searchProject 臂没长——豁免在册，补臂那天本行销账",
-      "pinned": "回包形状归扩展壳那侧：tests/unit/contractReturns.test.ts 的 CALLS 名册真打（res.searchProject 在列）"
-    }
-  ],
+  "exempt": [],
   "extras": [
     {
       "id": "sys.selfCheck",

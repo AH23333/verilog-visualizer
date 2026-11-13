@@ -766,13 +766,29 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                     }
                 }
 
-                let _ = child.wait();
                 // 终态只发一次：子进程自己发了 done 就不再补；否则由 close 兜底。
+                // R456（MCP 审查 P0）：旧形无条件补 `done` 且硬编码 `exitCode: 0`——子进程
+                // 崩溃/被杀/CLI 不存在（从没发过 done）被报成「成功完成」，前端只看到一场
+                // 静默的空对话。现在取真 status：成功才补 done，失败补 error 让上层 reject，
+                // 并把真实退出码（取不到信号终止时给 -1）带在话里。
+                let status = child.wait().ok();
+                let exit_code = status.and_then(|s| s.code()).unwrap_or(-1);
+                let success = status.map(|s| s.success()).unwrap_or(false);
                 if !done {
-                    let _ = app2.emit(
-                        "vvh-message",
-                        json!({ "vvh": "push", "op": "agent", "event": { "sessionId": sid, "type": "done", "exitCode": 0 } }),
-                    );
+                    if success {
+                        let _ = app2.emit(
+                            "vvh-message",
+                            json!({ "vvh": "push", "op": "agent", "event": { "sessionId": sid, "type": "done", "exitCode": exit_code } }),
+                        );
+                    } else {
+                        let _ = app2.emit(
+                            "vvh-message",
+                            json!({ "vvh": "push", "op": "agent", "event": {
+                                "sessionId": sid, "type": "error",
+                                "message": format!("agent 子进程异常退出（exitCode={exit_code}），没有返回完成事件——这一轮没有结果。"),
+                            } }),
+                        );
+                    }
                 }
             }
             Err(e) => {

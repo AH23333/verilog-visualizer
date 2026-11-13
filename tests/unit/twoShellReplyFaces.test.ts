@@ -91,12 +91,13 @@ describe('① 成对射程自证：每颗要么两翼都摆得出，要么写清
     }
   });
 
-  // 2026-11-07 P3-e 收尾（扩展壳线报）：桌面**未实现**那几颗（fs.appendTextFile／res.searchProject）的豁免
-  // 从 cargo 测试体常量搬上名册 `exempt` 段＝账面可见。这一侧钉：段不空、每行 why/pinned 齐、
-  // 不与真打条目重名、契约里真有其颗（ typo ＝账面对空气）；与 cargo 面册尺的 ⇄DESKTOP_MCP_EXEMPT 两向钉互为 redundancy。
+  // 2026-11-07 P3-e 收尾（扩展壳线报）：桌面**未实现**那几颗的豁免从 cargo 测试体常量搬上名册
+  // `exempt` 段＝账面可见。2026-11-13 R456「全要修」末两颗（fs.appendTextFile／res.searchProject）
+  // 已补桌面臂 ⇒ 豁免段**销账清空**；本尺改为钉「若有豁免行则 why/pinned 齐、不与真打条目重名、
+  // 契约里真有其颗」，空段是合规终态（⛔ 用 >=2 逼着留两行假豁免）。与 cargo ⇄EXEMPT 两向钉互为 redundancy。
   it('豁免段账面：桌面未实现的颗在册带 why/pinned，不与真打条目重名且契约里真有其颗', () => {
     const exempt = roster.exempt ?? [];
-    expect(exempt.length, '豁免段读空＝桌面未实现那几颗的账从册面上掉了（旧形只躺在 cargo 测试体常量里＝账面看不见）').toBeGreaterThanOrEqual(2);
+    expect(exempt.length, '豁免段与 cargo 侧 DESKTOP_MCP_EXEMPT 双向钉等（R456 起两边皆空；再冒差额先登记 why/pinned）').toBe(0);
     expect(new Set(exempt.map((e) => e.id)).size, '豁免段重复登记＝颗数说谎').toBe(exempt.length);
     const ids = roster.tools.map((t) => t.id);
     for (const e of exempt) {
