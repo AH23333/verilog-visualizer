@@ -7,6 +7,27 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R457 第三批] — 2026-11-14 不依赖真机的收尾（审查结论更正 + 真夹具 + 点验清单）
+
+> 用户令「可以跑，你先把其他不需要跑的做完」。本批**未改任何 CSP**，
+> 真机脚本留给 `docs/wb-found/10-CSP真机点验清单.md`。
+
+**审查结论更正（`09` §5/§8）**：初稿把 4 处标成「生产 panic 可疑」，
+逐条复核后两处是误判——`gates.rs:1305/1450` 在 `mod tests`（906 行起）里
+做夹具自证；`protocol.rs:1121` 的 `(None,None)` 已被上面的 `if b == a { continue }`
+数学排除；`agent.rs:600` 有 `:563-579` 的 Opencode 提前转调。⇒ 生产区 0 处真 panic 风险。
+2,106 处 `unwrap()` 按「外部输入可达」抽样筛 5 个大文件，命中全在测试区
+或 `assert_eq!` 夹具，生产代码未抽到外部输入直接 unwrap。§8 第 4/5 项降级为「已复核」。
+
+**真 junction 夹具单测**：`mcpserver.test.rs` 新增
+`copy_entry_rec_reports_skipped_links_instead_of_silent_loss`——`mklink /J`
+造工程外目标，验证递归拷贝交回 `links`、普通文件照拷、链接不进副本、
+工程外字节不被读进来；受限环境建不出 junction 时诚实 skip。
+
+**CSP 点验清单（`10`）**：Report-Only 观测 → 收紧两阶段，B1（Tauri csp
++ nonce）/ B2（内联垫片外置）二选一，14 项真机点验表（冷启动/Monaco/
+Yosys/画布/审批浮卡/MCP 桥/doc 通道/换工程/扩展壳对照），改完要同步的钉与文档。
+
 ## [R457 第二批] — 2026-11-14 Tauri 审查结论落地（P0 复核 + 两处 P1 修复）
 
 > 接 `09-Tauri全量深度审查.md`；用户令「继续」。

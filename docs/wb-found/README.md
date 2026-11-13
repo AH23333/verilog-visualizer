@@ -48,6 +48,7 @@
 | `07-R456余账收口与R457移交.md` | 挂账 7 条逐项状态、createFile 两颗契约判明、审计收了哪半/哪半在案、A1–A8 完整 R457 移交清单与分批建议 | 接手代理 / 排期 |
 | `08-R457首批与后续可执行清单.md` | 首批真回归收口、画布指令回执协议、启动优化、工具注册批回退原因与下一批逐步落点（含第 0 步重录命令） | 接手代理 / 排期 |
 | `09-Tauri全量深度审查.md` | src-tauri/ 34,525 行全量静态扫描 + 定点复核；CSP/ACL、CI Rust 测试缺口、递归拷贝丢链接、写面闸覆盖、命令注册对照、有意设计勿修清单 | 安全 / 接手代理 |
+| `10-CSP真机点验清单.md` | 桌面壳 CSP 两阶段落地脚本（Report-Only 观测 → 收紧）、14 项真机点验表、B1/B2 nonce 方案、改完要同步的钉与文档 | 真机点验 / 安全 |
 
 > **18:30 追记**：`05` 里 3 个打包风险已按用户令**改掉并验证**（`extension/sync-webview.js` 逐文件同步 + `--verify`、`package` 脚本前置 verify、`.vscodeignore` 排除 `dist/soakLifecycle.cjs`、新增 `tests/unit/vsixWebviewParity.test.mjs` 9/9 绿 + 变异自证）。
 >
