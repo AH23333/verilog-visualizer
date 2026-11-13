@@ -40,6 +40,15 @@
 - 性能再进一步：编译大工程时取文件从"逐颗来回"改为"成批一次"，回路开销显著下降。
 - 安装包真机全链路验证：装、用、升级、卸载都真跑过，无管理员权限装 MSI 会明确拒绝并说明。
 
+## [未发布 Unreleased] — R454（用户报障单）：UI 交互处处都是问题——树行高频重挂吞真实点击＋渲染进程楔死（量盒 clientWidth 取整回喂致 ResizeObserver 自旋）（2026-11-13）
+
+- **报障**：用户报「UI 交互处处都是问题」——点文件夹展不开（真实点击零响应）、树区滚动条狂闪、跑一阵整个窗口无响应（楔死）。
+- **根因链（取证定谳）**：树行 `.ide-node` 从挂载起被以 77-160 次/秒反复拆装（MutationObserver 实证——行包装 div 稳定、仅内层被换；零交互、挂载即始）；Chromium 不给「按住期间 mousedown 目标已从 DOM 拆走」的手势合成 click ⇒ 真实点击按住 100-300ms 必跨拆装 ⇒ 无 click ⇒ 文件夹展不开。拆装的驱动＝UnifiedTree 自身 ~174 次/秒重渲染（React 19.2 DEV ProfileMode performance.measure 聚合：TreeProvider/ExplorerOps/List2 全 174/s、行挂载 ~1000/s），源头＝`useElementSize` 的 ResizeObserver 自旋：`.ide-sec-body` 真实高 **248.5px**（显示缩放致分数像素），`clientHeight` 取整进成 249——旧码把取整值当 react-window 显式 height 回喂进 overflow:auto 的同一颗盒 ⇒ 恒溢出 0.5px ⇒ 竖滚动条（-6 宽）⇒ 横向连带溢出 ⇒ 横滚动条（-6 高）⇒ client 缩 473×243 ⇒ RO 再触发 ⇒ 回喂后严丝合缝滚动条消失 ⇒ client 回 479×249 ⇒ RO 再触发 ⇒ ……无界振荡（实测 479×249↔473×243 每 ~23ms 交替）；u/src/doc 三节树各一条 ≈174 渲染/s；每渲染 renderRow 新身份 ⇒ arborist api.update ⇒ 全行重挂；~1000 挂载/s 饱和主线程（setTimeout(3) 实测只剩 ~27Hz）直至渲染进程楔死。旧论推翻（反证在案）：draggable 吞 click／文本选择吞 click／3px 位移吞 click——裸 div draggable=true 照样 click:1，全是表象。
+- **修面（最小一刀）**：`UnifiedTree.tsx` 的 `useElementSize`——RO 回调改读 `entry.contentRect`（保分数亚像素，248.5 喂 248.5＝严丝合缝不溢出），弃用取整的 clientWidth/Height 回喂。IdeShell 的原版副本已删（头注陈旧在案）、TerminalPanel 的 RO 是另一模式（不回喂尺寸）——修面仅此一处。
+- **尺（先红后绿＋变异自证）**：`tests/unit/treeSizeFeedback.test.ts` 源码钉两 it——病形（回喂 clientWidth/Height）下先红 2/2；contentRect 修面下绿 2/2；变异自证（半边回魂 clientHeight）再红（1 failed＝钉独红）。jsdom 无布局无量 RO——回路本体靠 CDP 实机终验。
+- **实机终验（CDP 真鼠标，修前红实录→修后全绿）**：修前 V0 原生行 3px 位移点击 clicks:0/文件夹不展、静息 400ms 770 次 `.ide-node` 替换；修后静息渲染 1s 窗 totalDelta=0、F1 按住 300ms 真点击→clicks 起、文件夹 open:true（.cargo 展开）、F2 原生行真拖拽→dragstart 起火（拖拽 UX 完好）、F3 静息 churn 0/600ms、validate 套件 V0/V4a/V4b/V1/V1c 全 clicks:1。
+- 判卷读数（终判三件套亲跑）：vitest **211 档 2524/2524 全绿**（20.27s）・`pnpm build` **rc0**（✓ built in 15.73s）——本刀纯前端单文件＋一测试档，Rust 面零改动（cargo 不触）。
+- 名册零改动（报障单非名册票，61 颗 open 0 照旧）。Disease A（冷起偶发空窗）未复现，与主病分案在案。
 ## [未发布 Unreleased] — R453（用户报障单）：`pnpm app` 起跑无任何弹窗——窗建永隐收口（主仓配置 visible:false 越权移除・红队 worktree 本地补丁机制不动）（2026-11-13）
 
 - **报障**：`pnpm app` 编译过、exe 跑起来（进程活、零报错），但没有任何弹窗（2026-11-13 01:11 实跑取证：PID 26288 活着——主窗建了但 `vis=False`〔class 'Tauri Window'・最大化复原〕，webview／前端／RPC 全在跑〔test_files 工程 trace-2026-11-13.jsonl 01:11:08 有落账〕——唯独窗不可见）。

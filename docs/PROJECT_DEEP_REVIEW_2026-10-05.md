@@ -2875,3 +2875,19 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀：**无（队列空）**——等用户令；KNOWN_ISSUES 仍欠六条老账照该档追踪。
 
 *取证口径：本卷读数 2026-11-13 亲手跑批（终判三件套：cargo 414/0/1・vitest 210 档 2522 全绿・build rc0；尺先红后绿亲跑；真机 pnpm app 终判亲跑＋收场亲清）；全录 Temp\deveco\r453-*。*
+## 卷九十九（R454・2026-11-13）：用户报障单「UI 交互处处都是问题」——树行高频重挂吞真实点击＋渲染进程楔死收口
+
+- **报障**：点文件夹展不开（真实点击零响应）、树区滚动条狂闪、跑一阵整个窗口无响应（楔死）。
+- **取证链（六步定谳）**：① 事件级——mousedown/mouseup 都落行但无 click；S2 hover→press→release 零 click 而 S1 零间隙 press+release click 幸存＝按住期间有东西在变；② MutationObserver——树行 `.ide-node` 从挂载起 77-160 次/秒被反复 remove/append（行包装 div 稳定、仅内层被换；零交互、挂载即始）；③ 层级戳印——RowContainer 输出稳定、被换的是 renderNode（应用的 renderRow）输出；④ CPU profile——renderRow＋removeChild（commitDeletion）＋arborist 类组件三热点、同步渲染循环饱和主线程（setTimeout(3) 只剩 ~27Hz、rAF 36fps）；⑤ React 19.2 DEV ProfileMode performance.measure 聚合——UnifiedTree 自身 ~174 渲染/s（TreeProvider/ExplorerOps/DndProvider2/List2/InnerElement 全 174/s、行挂载 ~1000/s；props 稳定＝循环在其内部 state）；⑥ RO 嗅探（页内补丁 ResizeObserver＋折叠/展开逼重建）——`.ide-sec-body` 的 RO ~43 次/s、contentRect 479×249↔473×243 每 ~23ms 交替；几何终判——盒真实高 248.5px（显示缩放致分数像素）、clientHeight 取整进成 249 ⇒ 回喂恒溢出 0.5px ⇒ 双滚动条级联 ⇒ client 缩 ⇒ RO 再触发 ⇒ 回喂后严丝合缝滚动条消失 ⇒ client 回涨 ⇒ 无界自旋。
+- **吞 click 机制定谳**：自旋 ⇒ UnifiedTree 每渲染 renderRow/onActivate/onMove 新身份 ⇒ arborist api.update ⇒ 全部行 `.ide-node` 重挂 ⇒ 真实点击按住期间行必被拆 ⇒ Chromium 不给「mousedown 目标已离 DOM」的手势合成 click ⇒ 文件夹展不开。旧论全灭（反证在案）：draggable 吞 click（裸 div draggable=true 照样 click:1）／文本选择吞 click（行 computed user-select 已 none）／3px 位移吞 click（位移只是提高踩中拆装边界概率）。滚动条狂闪＝自旋的可见面；楔死＝~1000 挂载/s 饱和主线程的终点。
+- **修面（最小一刀）**：UnifiedTree 的 useElementSize——RO 回调改读 entry.contentRect（保分数亚像素，248.5 喂 248.5＝严丝合缝不溢出），弃用取整的 clientWidth/Height 回喂。IdeShell 原版副本已删（头注陈旧照旧在案不另立票）、TerminalPanel 的 RO 是 xterm fit 模式（不回喂尺寸）——修面仅此一处。
+- **尺（先红后绿＋变异自证）**：tests/unit/treeSizeFeedback.test.ts 源码钉两 it——病形（回喂 clientWidth/Height）先红 2/2（病根实录）、修面绿 2/2、变异自证（半边回魂 clientHeight）再红（1 failed＝钉独红）后复原绿。jsdom 无布局无量 RO——回路本体靠 CDP 实机终验。
+- **实机终验（CDP 真鼠标）**：修前红实录——V0 原生行 3px 位移点击 clicks:0/文件夹不展、静息 400ms 770 次 `.ide-node` 替换、S2 事件级零 click；修后全绿——静息渲染 1s 窗 totalDelta=0（r454-measures）、F1 按住 300ms 真点击→clicks 起＋.cargo open:true（r454-final）、F2 原生行真拖拽→dragstart 起火（拖拽 UX 完好）、F3 静息 churn 0/600ms、validate 套件 V0/V4a/V4b/V1/V1c 全 clicks:1（r454-validate2）。
+- **判卷读数（终判三件套亲跑）**：vitest **211 档 2524/2524 全绿**（20.27s）・pnpm build **rc0**（✓ built in 15.73s）——纯前端单文件＋一测试档，Rust 面零改动（cargo 不触）。
+
+## 余账（此刻实况）
+- open 欠项剩 **0**（清账照旧——R454 报障单非名册票，名册 61 颗 open 0 不动）。
+- 观察项照卷八十五；裁决题两颗未动：H1c/AG-H2。
+- 下一刀：**无（队列空）**——等用户令；KNOWN_ISSUES 仍欠六条老账照该档追踪；Disease A（冷起偶发空窗）未复现分案在案。
+
+*取证口径：本卷读数 2026-11-13 亲手跑批（终判三件套：vitest 211 档 2524 全绿・build rc0；尺先红后绿＋变异自证亲跑；CDP 实机终验修前红实录→修后全绿亲跑）；全录 Temp\deveco\r454-*。*

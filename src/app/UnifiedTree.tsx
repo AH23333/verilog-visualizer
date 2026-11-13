@@ -59,7 +59,18 @@ function useElementSize<T extends HTMLElement>(relayoutKey?: boolean) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setSize([el.clientWidth, el.clientHeight]));
+    // R454：clientWidth/Height 是**取整值**（显示缩放下真盒 248.5px 被进成 249）——拿它当
+    // react-window 的显式 width/height 回喂进 overflow:auto 的本盒＝恒溢出 0.5px → 竖/横滚动条
+    // 级联闪现 → client 缩 → RO 再触发 → 再回喂……无界自旋（实测 .ide-sec-body 在 479×249 ↔
+    // 473×243 每 ~23ms 交替，u/src/doc 三节树 ≈174 次/秒重渲染——renderRow 身份每渲染必变 ⇒
+    // 全部行 DOM 高频拆装 ⇒ Chromium 不给「按住期间行元素被换」的手势合成 click（点文件夹
+    // 展不开的真凶）＋渲染进程被拖到 setTimeout(3) 只剩 ~27Hz 直至楔死）。contentRect 保分数
+    // 亚像素（248.5 喂 248.5＝严丝合缝不溢出）——自旋断根；盒无 padding（有则 contentRect
+    // 恰为本盒内容区，语义仍对）。
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[entries.length - 1].contentRect;
+      setSize([r.width, r.height]);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, [relayoutKey]);
