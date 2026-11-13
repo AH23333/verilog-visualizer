@@ -6483,6 +6483,15 @@ const DELETE_SNAPSHOT_BYTES_CAP: u64 = 64 * 1024 * 1024;
 /// `alias_gate=false`＝读面（copyPath 的 from）：点名读一颗工程内链接的目标内容是合法脸
 /// （「反例不拒：根内链接指根内」——读面用链接名＝读目标，无「卡面与落盘各认各」可言），
 /// 跳过 RT-11③ 的真名判；写臂四颗与落点全走 `true`（盖别名＝写面欺骗，照拒）。
+/// 真落点是否严格在工程根**之下**（大小写不敏感、按 `/` 段界）。纯判据＝可单测、⛔ 碰盘。
+/// R456：`rn.len()` 是字节数，非 ASCII 根路径下可能不是 `cn` 的字符边界；`str::get` 返回 None
+/// 时按「不在根下」保守拒，⛔ 用 `cn[..rn.len()]` 直接切片（会 panic）。
+pub(crate) fn canon_under_root(cn: &str, rn: &str) -> bool {
+    cn.len() > rn.len()
+        && cn.get(..rn.len()).is_some_and(|p| p.eq_ignore_ascii_case(rn))
+        && cn.as_bytes().get(rn.len()) == Some(&b'/')
+}
+
 fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str, alias_gate: bool) -> Result<(), String> {
     let mut cursor: &Path = path;
     let ancestor = loop {
@@ -6506,7 +6515,10 @@ fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str, alias_g
         s.strip_prefix("//?/").unwrap_or(&s).trim_end_matches('/').to_string()
     };
     let (cn, rn) = (norm(&canon), norm(&canon_root));
-    let under = cn.len() > rn.len() && cn[..rn.len()].eq_ignore_ascii_case(&rn) && cn.as_bytes()[rn.len()] == b'/';
+    // R456（审查 P0-4 现形）：旧版 `cn[..rn.len()]` 在**非 ASCII 根路径**下会 panic——
+    // rn.len() 是字节数，若它落在 cn 某个多字节码点中间，str 切片当场越界（写面一条
+    // 正常路径就能把宿主打死）。改用纯判据：字符边界不合法／前缀不等 ⇒ 不在根下（保守拒）。
+    let under = canon_under_root(&cn, &rn);
     if !cn.eq_ignore_ascii_case(&rn) && !under {
         return Err(errf("BAD_REQUEST", format!(
             "{label} 没{verb}：{} 经链接（junction/symlink）落到工程外——真落点是 {cn}。词法路径看不出这一层，这批工具的契约就是工程内；要在那里写请用操作系统自己的工具明着做（⛔ 经过 agent）",
@@ -8247,6 +8259,28 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
 #[cfg(test)]
 mod envelope_tests {
     use super::*;
+
+    // R456 · 链接逃逸闸的非 ASCII 根路径四格（旧 `cn[..rn.len()]` 在这里会 panic）
+    #[test]
+    fn canon_under_root_handles_non_ascii_prefixes() {
+        // ① 正常 ASCII：根下真子路径
+        assert!(canon_under_root("D:/proj/src/a.v", "D:/proj"));
+        // ② 大小写差（Windows 不敏感）仍算根下
+        assert!(canon_under_root("d:/PROJ/src/a.v", "D:/proj"));
+        // ③ 非 ASCII 根：中文根名是多字节码点，前缀边界合法 ⇒ 正常判真
+        assert!(canon_under_root("D:/工程/源码/a.v", "D:/工程"));
+        // ④ 关键反向格：rn.len() 落在 cn 的多字节码点**中间** ⇒ 旧版切片 panic；
+        //    新判据返回 false（保守拒），且函数正常返回而不是把宿主打死。
+        let cn = "D:/工程啊/源码/a.v";
+        let rn = "D:/工";
+        // "工" 3 字节；rn.len() 落在 "程" 的字节中间
+        assert!(cn.len() > rn.len());
+        assert!(!canon_under_root(cn, rn), "非字符边界前缀 ⛔ 能算根下");
+        // ⑤ 相邻前缀不算根下（`proj2` 不是 `proj` 的子目录）
+        assert!(!canon_under_root("D:/proj2/a.v", "D:/proj"));
+        // ⑥ 根自身不算「之下」（相等由调用方单独判）
+        assert!(!canon_under_root("D:/proj", "D:/proj"));
+    }
 
     // 四臂只打 `route`/`doc_act` 这两颗纯函数 ⇒ `cargo test` ⛔ 起窗、⛔ webview：
     // R161 那颗坏形状（doc 信封被当 RPC 丢）在这里就是一条会红的断言，⛔ 等真机点验才发现。

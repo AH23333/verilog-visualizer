@@ -16,6 +16,7 @@ import {
 } from './sandboxFiles';
 import { createVerilogFile, createSandboxFile, createFolder, refuseExcludedDirsRel } from './examples';
 import { sanitizeNameInput } from './naming';
+import { detectLinkEscape, escapeWhy } from './linkEscape';   // R456 P0-①：真路径父链逃逸闸（对齐桌面 refuse_link_escape）
 import { t } from './i18n';   // approvalWhen 那句「目标在工程外」过翻译表（两档宿主同口径）
 
 /** 在场与形态闸（桌面 fs 写族存在判镜像，2026-11-07 行为差扫查真修）：不在盘上＝NOT_FOUND 如实说。
@@ -225,6 +226,18 @@ export function registerFilesystemTools(): void {
       const destScope = argUriScoped(a.destDir, projectRoot(ctx), 'fs.import', 'destDir');
       // 跳目录闸在落笔前面（⑧ 两壳同批补；桌面 fs_import_tool 同臂）——导进排除集目录＝写进扫描盲区（幽灵档）
       if (!destScope.outside) refuseExcludedDirsRel(destScope.rel, 'fs.import', '导入');
+      // R456（审查 §3.7）：上面只查 destDir，落点其实是 `destDir/basename`——源文件名撞排除集
+      // 时仍会拷成幽灵档。按桌面同臂补「拼接后的完整落点」逐源预检（exts 过滤同步，⛔ 误拒被 skip 的源）。
+      // 工程外落点跳过是正当的：排除集是工程内扫描口径，工程外已过三档审批卡。
+      if (!destScope.outside) {
+        const allow = exts ?? ['v', 'sv', 'djs'];
+        for (const src of sources) {
+          const base = src.path.split('/').filter(Boolean).pop() || 'imported.v';
+          const ext = (base.includes('.') ? base.slice(base.lastIndexOf('.') + 1) : '').toLowerCase();
+          if (!allow.includes(ext)) continue;
+          refuseExcludedDirsRel(destScope.rel ? `${destScope.rel}/${base}` : base, 'fs.import', '导入');
+        }
+      }
       const r = await importFromUris(ctx, destScope.uri, sources, exts);
       if (r.written.length) broadcastBindingsChanged();
       return { ...r, ...outsideMark(destScope) };
@@ -389,6 +402,14 @@ function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string):
         throw new ToolError('BAD_REQUEST',
           `[API_BAD_REQUEST] ${toolId} 没写：目标在工程外（${rel}）`, '',
           '这颗工具只写当前工程内的文件；要改工程外的文件，先把那个文件夹开成工作区');
+      }
+      // R456 P0-①：词法过了不代表落点真在根内——工程内 junction/symlink 指向根外时，
+      // vscode.workspace.fs 会跟随链接把正文写出去。逐级 realpath 查父链，与桌面
+      // protocol.rs::refuse_link_escape 同一条纪律（目标还不在盘＝已存在的父链照查）。
+      const esc = detectLinkEscape(root.fsPath, target.fsPath);
+      if (esc.escaped) {
+        throw new ToolError('BAD_REQUEST', escapeWhy(toolId, esc), '',
+          '这颗链接指向工程外；改用工程内的真实目录，或先把链接从工程里移除');
       }
       const badDir = segs.slice(0, -1).find((s) => isExcludedDirName(s));
       if (badDir) {
