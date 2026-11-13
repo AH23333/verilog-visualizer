@@ -3,7 +3,9 @@
 // 的唯一 UI 消费点）＋IdeShell 的触发信封/刷新主人/展开台账。假宿主分层见 tests/_deskhost.cjs
 // （DH.installFakeHost 供底座 listSources/listDocs/readSource/status，desk 层应答四颗文件 RPC＋记账）。
 //
-//  [1] 开机形状：两节真层级树在场（examples/sub 两只文件夹行）、节头计数＝真 total、状态栏真颗数
+//  [1] 开机形状：编译源码档真层级树在场（examples/sub 两只文件夹行）、节头计数＝根层列出数、状态栏真颗数
+//      （R461 重锚：R454 五视图后 src 节升为活动栏独立档——boot 缺省 explorer 档，先切「编译源码」档再验；
+//      节锚 data-workbench-section="src" 本体不变——UnifiedTree sectionId 同名同锚）
 //  [a] 右键**文件夹行** → 菜单在场（data-menu-id="explorer-ops"＋data-vv-item 稳定锚，⛔ 按文案认项）
 //      且四项＝新建文件/新建文件夹/重命名/删除
 //  [a2] 右键**叶子行** → 菜单三项＝重命名/删除/复制路径（⛔ 文件夹那两项——叶子菜单形状分得开）
@@ -44,6 +46,17 @@ const DH = require('./_dochost.cjs');
 const DESK = require('./_deskhost.cjs');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 1620;   // R369 新闸：全仓现役端口表里 1620 空着（1623/1625/1627… 已占，见 tests/r1*.cjs）
+// R461 重锚：R454 把 IdeShell 重构成五视图一档（资源管理器/编译源码/沙盒文档/终端搜索各自独立档，
+// 活动栏六颗 toggle——IdeShell.tsx sideView 家族）。编译源码节（data-workbench-section="src"）从
+// 「开机就与资源管理器同屏堆叠」改为「点活动栏 data-workbench-toggle-srcview 才挂」——本闸全部格
+// 的节锚本体不变（UnifiedTree sectionId='src' 同名同锚），只在 boot 后加一步切档。
+const SIDE_SRC_TOGGLE = '[data-workbench-toggle-srcview]';
+/** boot 后切到编译源码档（幂等：已在 src 档就不再点——toggle 语义点同一颗＝收侧栏）。 */
+const openSrcView = async (page) => {
+  await page.waitForSelector(SIDE_SRC_TOGGLE, { timeout: 15000 });
+  const already = await page.evaluate(() => !!document.querySelector('[data-workbench-section="src"]'));
+  if (!already) await page.click(SIDE_SRC_TOGGLE);
+};
 const APP_URL = `http://localhost:${PORT}/app.html`;
 try { process.on('exit', () => UI.reapViteByPort(PORT)); } catch { }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -222,10 +235,12 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
       });
       await DESK.installDeskOps(page, {});
 
-      // ── [1] 开机形状：两节真层级树＋节头真 total＋状态栏真颗数 ──
+      // ── [1] 开机形状：编译源码档真层级树＋节头根层列出数＋状态栏真颗数 ──
+      //    R461 重锚：R454 五视图后 boot 缺省 explorer 档——先点活动栏「编译源码」钮切档再验。
       await UI.boot(page, APP_URL, { marker: 'a.card' });
+      await openSrcView(page);
       (await waitUntil(page, () => !!document.querySelector('[data-workbench-section="src"] .ide-node'), { timeout: 30000, what: '侧栏树行挂出' }))
-        ? null : bad('[1] 前置', '侧栏源码节根本没画出树行');
+        ? null : bad('[1] 前置', '切到编译源码档后树行还是没画出（切档钮/树锚变了？）');
       const rows1 = await sideRows(page, 'src');
       const cnt1 = await page.evaluate(() => ({
         secCount: ((document.querySelector('[data-workbench-section="src"] .ide-sec-count') || {}).textContent || '').trim(),
@@ -236,7 +251,7 @@ const waitUntil = async (page, fn, { timeout = 15000, what = '条件' } = {}) =>
       // 截断由注行说破），不再是旧平铺树的全量 4。状态栏那颗＝listSources 真 total（照旧）。
       (rows1 && cnt1 && cnt1.folders.includes('examples') && cnt1.folders.includes('sub') && cnt1.secCount === '3'
         && cnt1.statusbar.includes('4 份源码') && cnt1.statusbar.includes('1 份文档'))
-        ? ok('[1] 开机形状：两节真层级树（examples/sub 文件夹行）＋节头根层列出数 3＋状态栏真颗数', JSON.stringify(cnt1))
+        ? ok('[1] 开机形状：编译源码档真层级树（examples/sub 文件夹行）＋节头根层列出数 3＋状态栏真颗数', JSON.stringify(cnt1))
         : bad('[1] 侧栏树/计数形状不对（层级树回潮成平铺假树？）', JSON.stringify({ rows1, cnt1 }).slice(0, 320));
       await sampleUrl(page);
 

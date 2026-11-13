@@ -4130,3 +4130,9 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - readAnyText：refuse_excluded_dirs 补闸（.vv/.git 账本档⛔ 文本预览；树照列分治）。
 - 读数：cargo 417/417＋vitest 2595/2595＋tsc/build rc=0。
 - **队列现读（下一刀）**：#161 → #181 → #202（R460 四刀已落；候命＝fileService 抽象层→r336 重写→剩余 P2（N6 锁统一/N9 主线程阻塞点验/N11 prune 进锁/N12 审计 roll/N13 parseFile 帽）→push（等用户））；在册开放三颗
+
+## 8I39. R461（#202 P0 闸术重锚批）：三闸重锚到 R454 五视图形态（P 单刀，2026-11-14）
+
+- r369（16 格）：openSrcView 切档 helper＋节锚本体不变；r370（9 格）：同款切档＋B56 基名判据；r164（30 格）：[26]/[25] openSideView＋[16] 五视图几何升级（可视区口径）＋[6] busy 重推稳定化。
+- 三闸连跑两遍全绿 0 UNVERIFIED。
+- **队列现读（下一刀）**：#161 → #181 → #202（R461 闸术已落；候命＝定版全量 run-all（A-1 断档收口）→fileService 抽象层→push（等用户））；在册开放三颗

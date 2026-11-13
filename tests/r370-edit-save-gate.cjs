@@ -31,6 +31,17 @@ const DH = require('./_dochost.cjs');
 const DESK = require('./_deskhost.cjs');
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 1621;   // R370 新闸：全仓现役端口表里 1621 空着（1623/1625/1627… 已占，见 tests/r1*.cjs）
+// R461 重锚：R454 把 IdeShell 重构成五视图一档（活动栏六颗 toggle，sideView 家族——IdeShell.tsx）。
+// 编译源码节（data-workbench-section="src"）从「开机就与资源管理器同屏堆叠」改为「点活动栏
+// data-workbench-toggle-srcview 才挂」——本闸全部格的节锚与源码格锚（data-workbench-source 族，
+// R452 重钉后同名同锚）本体不变，只在 boot 后加一步切档。
+const SIDE_SRC_TOGGLE = '[data-workbench-toggle-srcview]';
+/** boot 后切到编译源码档（幂等：已在 src 档就不再点——toggle 语义点同一颗＝收侧栏）。 */
+const openSrcView = async (page) => {
+  await page.waitForSelector(SIDE_SRC_TOGGLE, { timeout: 15000 });
+  const already = await page.evaluate(() => !!document.querySelector('[data-workbench-section="src"]'));
+  if (!already) await page.click(SIDE_SRC_TOGGLE);
+};
 const APP_URL = `http://localhost:${PORT}/app.html`;
 try { process.on('exit', () => UI.reapViteByPort(PORT)); } catch { }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -173,10 +184,12 @@ const installTabsHelper = (page) => page.evaluate(() => {
       await DESK.installDeskOps(page, {});
 
       // ── [a] 侧栏点源码 → Monaco 真装载且可编辑（readOnly 假象核查：键入后 model 值变）──
+      //    R461 重锚：R454 五视图后 boot 缺省 explorer 档——先点活动栏「编译源码」钮切档再点树。
       await UI.boot(page, APP_URL, { marker: 'a.card' });
       await installTabsHelper(page);   // ⛔ boot 前装：page.evaluate 不跨导航——挂 about:blank 上就白装了
+      await openSrcView(page);
       (await waitUntil(page, () => !!document.querySelector('[data-workbench-section="src"] .ide-node'), { timeout: 30000, what: '侧栏树行挂出' }))
-        ? null : bad('[a] 前置', '侧栏源码节根本没画出树行');
+        ? null : bad('[a] 前置', '切到编译源码档后树行还是没画出（切档钮/树锚变了？）');
       if (!(await clickSideLeaf(page, 'src', ENTRY))) { bad('[a] 前置', '侧栏叶子点不到：' + ENTRY); throw new Error('[a] 前置失败'); }
       await page.waitForSelector('[data-workbench-source] .monaco-editor', { timeout: 60000 });
       await waitUntil(page, () => document.querySelectorAll('[data-workbench-source] .view-line').length > 0, { what: 'Monaco 首屏行渲染' });
@@ -188,7 +201,7 @@ const installTabsHelper = (page) => page.evaluate(() => {
       const aBody = await viewText(page);
       (dirtyTitle && aBodyIn && aBody.includes('ZZ'))
         ? ok('[a] 侧栏点源码 → Monaco 真装载且可编辑（真键盘键入后 model 值变：tab 标题长 ● 前缀＋屏上有那两个字符）',
-          `tab=${(await tabs(page)).find((t) => t.includes(ENTRY))}`)
+          `tab=${(await tabs(page)).find((t) => t.includes(TAB_ENTRY))}`)
         : bad('[a] 源码格没编辑成（readOnly 回潮／键没进编辑器／脏前缀没挂）', JSON.stringify({ dirtyTitle, bodyHasZZ: aBody.includes('ZZ'), tabs: await tabs(page) }).slice(0, 320));
       await sampleUrl(page);
 

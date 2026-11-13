@@ -16,6 +16,17 @@
 //    [10] doc.html?open= 独立页 → 壳内文档格的 `[data-workbench-panel-doc-error]` 错误脸；
 //    [23][24] 独立画布页（index.html?src=）→ 壳内第二窗（app.html 点卡进格）。
 //
+// ── 重锚账（R461，R454 五视图一档对表）────────────────────────────────────────────
+//  · R454 把 IdeShell 重构成五视图一档（资源管理器/编译源码/沙盒文档/大纲/搜索——活动栏六颗
+//    toggle，sideView 家族）。boot 缺省 explorer 档 ⇒ doc/src 节从「开机同屏堆叠」改为点
+//    data-workbench-toggle-docview / -srcview 才挂——[26] 前切 doc 档、[25] 前切 src 档
+//    （openSideView helper；clickSideNode 的节锚本体不变——UnifiedTree sectionId 同名同锚）。
+//  · [16] 几何判据升级：R454 后编辑区变纵向 flex 列（上半 dockview＋下半底面板
+//    data-workbench-panel-area，panelOpen 缺省开）——"不压状态栏"之上加钉"不压底面板顶"
+//    （诊断区若侵入面板区域，旧判据看不见）。
+//  · [6] 非锚病稳定化：R438 worker 化后一次一枪在飞锁释放晚于 paper 铺出——push 撞 CompileBusy
+//    被拒（基线两遍同因红实锤），闸术侧有界重推（busy 句在屏才重推，帽 6 发；⛔ 碰 src）。
+//
 //  [1] 首页（欢迎格）在假宿主下列出那颗 .v 卡（`listSources` 的调用点真把卡铺出来了；
 //      身份＝href 存根带源码名——标题文案里跟着"推荐"徽标字，⛔ 拿文案当身份）
 //  [2a] R368 新钉：点欢迎源码卡 ⇒ **URL 仍是 app.html**（反跳页钉）＋ `data-workbench-panel-canvas`
@@ -188,6 +199,21 @@ const clickSideNode = async (page, kind, rel) => {
   return !!res && res.ok === true ? true : (console.log(`        (clickSideNode miss: ${(res && res.why) || JSON.stringify(res)})`), false);
 };
 
+/** R461 重锚：R454 五视图后侧栏＝一档一满幅（活动栏六颗 toggle，sideView 家族——IdeShell.tsx），
+ *  boot 缺省 explorer 档。doc/src 节（data-workbench-section）从「开机同屏堆叠」改为「点对应
+ *  活动栏钮才挂」——clickSideNode 的节锚本体不变，切档先行（幂等：已在档就不再点——toggle
+ *  语义点同一颗＝收侧栏）。 */
+const SIDE_TOGGLE = { src: '[data-workbench-toggle-srcview]', doc: '[data-workbench-toggle-docview]' };
+const openSideView = async (page, kind) => {
+  const sel = SIDE_TOGGLE[kind];
+  if (!sel) return false;
+  await page.waitForSelector(sel, { timeout: 15000 });
+  const already = await page.evaluate((k) => !!document.querySelector(`[data-workbench-section="${k}"]`), kind);
+  if (!already) await page.click(sel);
+  await page.waitForSelector(`[data-workbench-section="${kind}"] .ide-node`, { timeout: 30000 });
+  return true;
+};
+
 /** 格内电路读数（DOM 真值）：画布格里的 joint-cell 颗数。⛔ 只认格内——retarget 重挂／编译失败清台后，
  *  window.__djsDebug 还指着上一颗已拆掉的 paper（Canvas 卸载不摘这颗 DEV 钩），读全局会把旧图数进新格。 */
 const panelJointCells = (page) => page.evaluate(() => document.querySelectorAll('[data-workbench-panel-canvas] .joint-cell').length);
@@ -330,12 +356,29 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       //    在重挂窗口期拿上一轮的旧图充数（两轮颗数本来就相等＝那格会假绿）。
       const pushed = { files: Object.entries(FIXTURE).map(([rel, name]) => ({ name: rel, content: rd(name) })), topModule: 'alu_top', entryName: ENTRY };
       const beforePush = (await DH.fakeHostReadout(page)).problems;
-      await UI.pushCompile(page, pushed);
-      await page.waitForFunction((b) => window.__vvHost.hist.problems.length > b, beforePush, { timeout: 60000 });
-      // 成功那发的 publishProblems([]) 在 setCircuitJson 之后＝这一轮真收口；再让 React 把新 paper 铺完两帧
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const c3 = await UI.canvasReadout(page);
-      const pairJoint = await panelJointCells(page);
+      // R461 稳定化（非锚病）：R438 编译 worker 化后「一次一枪」在飞锁（CompileBusy，verilogWorkerClient）
+      // 的释放晚于 paper 铺出——[5] 的 waitCompiled 拿旧图就能提前返回，紧随其后的 push 撞锁被拒
+      // （busy 句上屏＝推单没进，基线两遍同因红实锤）。闸术侧有界重推：busy 句在屏才重推（帽 6 发、
+      // 间隔 1.2s）到推单真进（面板内出图）为止——重推＝用户看到 busy 再点一下的等价物；非 busy 的
+      // 失败脸⛔ 重推（让判据诚实红）。产品合并层放行位置在 src/**，闸门⛔ 越界。
+      let c3 = null, pairJoint = 0;
+      for (let i = 0; i < 6 && pairJoint < 1; i++) {
+        await UI.pushCompile(page, pushed);
+        await page.waitForFunction((b) => window.__vvHost.hist.problems.length > b, beforePush, { timeout: 60000 }).catch(() => { });
+        // 推单真进（busy 句不在屏）＝编译开始——等面板真出图才算这一发收口（编译秒级，60s 帽）；
+        // busy 句在屏＝撞锁——出去睡 1.2s 重推。
+        const dl6 = Date.now() + 60000;
+        for (;;) {
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+          c3 = await UI.canvasReadout(page);
+          pairJoint = await panelJointCells(page);
+          if (pairJoint >= 1 || Date.now() > dl6) break;
+          if (/已有编译在飞/.test(c3.notice || '')) break;
+          await sleep(700);
+        }
+        if (pairJoint < 1 && !/已有编译在飞/.test(c3.notice || '')) break;   // 非 busy 的失败脸⛔ 重推（判据诚实红）
+        if (pairJoint < 1) await sleep(1200);
+      }
       (c3.cells === c2.cells && pairJoint >= 1)
         ? ok('[6] 两条入口给的电路逐颗相等（新路⛔ 少带一颗文件/一段正文）', `两条都是 ${c3.cells} 颗`)
         : bad('[6] 自取源那条路与宿主推单那条路出的图不等', JSON.stringify({ self: c2.cells, push: c3.cells, joint: pairJoint, notice: c3.notice.slice(0, 80) }));
@@ -383,9 +426,12 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
         ? ok('[15] 提示消失后两条完整诊断仍在，真实行号/无行号分开且正文不执行 HTML')
         : bad('[15] 持久诊断内容或锚点不对', JSON.stringify(diagnostic).slice(0, 400));
 
-      // ── [16] 键盘折叠/展开可用，800×600 时诊断区在编辑区里、不压状态栏、与重编钮互不遮挡 ──
+      // ── [16] 键盘折叠/展开可用，800×600 时诊断区在编辑区里、不压底面板与状态栏、与重编钮互不遮挡 ──
       //    （R368 改锚：旧流比的是独立页的 app.html 链接/[data-vv-status] 角标；壳内流的邻居＝
-      //    编辑区容器与壳状态栏——面板盒 overflow:hidden，压线/出界都会在这一格现形。）
+      //    编辑区容器与壳状态栏——面板盒 overflow:hidden，压线/出界都会在这一格现形。
+      //    R461 重锚：R454 五视图后编辑区（.ide-editor-host）变纵向 flex 列——上半 dockview 编辑区
+      //    ＋下半底面板（data-workbench-panel-area，panelOpen 缺省开）——状态栏顶判据之上再钉
+      //    **底面板顶**：诊断区若侵入底面板区域，旧的"不压状态栏"判据看不见（中间隔着面板）。）
       const summary = page.locator('[data-compile-diagnostics] > summary');
       await summary.focus();
       await summary.press('Enter');
@@ -399,11 +445,19 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       const measureFit = () => page.evaluate(() => {
         const g = (sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect() : null; };
         const panel = g('[data-compile-diagnostics]'), editor = g('[data-workbench-editor]'), sb = g('[data-workbench-statusbar]');
+        const paEl = document.querySelector('[data-workbench-panel-area]');
+        const paTop = paEl ? Math.round(paEl.getBoundingClientRect().top) : null;
         const retry = g('[data-testid="source-recompile"]');
         return {
           panel: panel && { l: Math.round(panel.left), r: Math.round(panel.right), t: Math.round(panel.top), b: Math.round(panel.bottom) },
           editor: editor && { l: Math.round(editor.left), r: Math.round(editor.right) },
           sbTop: sb ? Math.round(sb.top) : null,
+          paTop,
+          // R461：panel.b 同款假阳性坑（R392 retry 改判先例）——诊断区在 overflow:hidden 的画布格
+          // 容器内，窄窗下布局 rect 越过底面板顶＝视觉上早被裁掉。量可视底：panel rect 与其第一个
+          // overflow hidden 祖先取交，裁掉的⛔ 算越界。⚠ 必须从**元素**（querySelector）起走
+          // parentElement 链——g() 返回的是 DOMRect（R394 破案笔：死码就是这么写的）。
+          panelVisBottom: (() => { const el = document.querySelector('[data-compile-diagnostics]'); if (!el) return null; const rr = el.getBoundingClientRect(); let b = rr.bottom; let a = el.parentElement; while (a && a !== document.body) { const st = getComputedStyle(a); if (st.overflow === 'hidden' || st.overflowY === 'hidden') { const cr = a.getBoundingClientRect(); if (cr.bottom < b) b = cr.bottom; break; } a = a.parentElement; } return Math.round(b); })(),
           // R392 深自检改判：retry 按钮在 overflow:hidden 的画布容器内会被**视觉裁切**——布局 rect
           // （getBoundingClientRect 不理裁切）在窄面板下越界＝假阳性（[16] 三连误报的根因）。
           // 量可视区：retry rect 与其裁切祖先（第一个 overflow hidden 祖先）取交，裁掉的⛔ 算 overlap。
@@ -427,8 +481,9 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       }
       const fitOk = !!fit.panel && !!fit.editor && fit.sbTop !== null
         && fit.panel.l >= fit.editor.l - 1 && fit.panel.r <= fit.editor.r + 1 && fit.panel.b <= fit.sbTop + 1
+        && (fit.paTop === null || fit.panelVisBottom <= fit.paTop + 1)
         && (fit.retryBottom === null || fit.retryBottom <= fit.panel.t + 1) && fit.scrollW <= fit.iw;
-      fitOk ? ok('[16] 键盘折叠/展开可用，800×600 时诊断区住在编辑区里、不压壳状态栏、与重编钮互不遮挡') : bad('[16] 壳内最小窗口布局发生遮挡/出界', JSON.stringify(fit));
+      fitOk ? ok('[16] 键盘折叠/展开可用，800×600 时诊断区住在编辑区里、不压底面板与壳状态栏、与重编钮互不遮挡') : bad('[16] 壳内最小窗口布局发生遮挡/出界', JSON.stringify(fit));
       await page.setViewportSize({ width: 1440, height: 900 });
 
       // ── [17] 七文件工程的端口预检错误及完整日志上屏 ──
@@ -485,7 +540,9 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       //    ⚠ 顺序在 [25] 前：此刻画布 tab 名仍＝ENTRY（源码格还没开过、无同名 tab）⇒ 点回去那半颗锚唯一。
       //    ⚠ dockview 把**非激活**面板的 DOM 从文档里摘下（组件仍挂着、状态保留）⇒「并存」的判据＝
       //      tab 清单颗数＋点回去后面板盒复现＋chip 仍是 ENTRY，⛔ 用 querySelector 数两种面板盒。
-      //    （侧栏长在 dockview 外面＝任何激活 tab 下都够得着，⛔ 先绕回欢迎格再点树。）
+      //    （侧栏长在 dockview 外面＝任何激活 tab 下都够得着，⛔ 先绕回欢迎格再点树。
+      //    R461 重锚：R454 五视图后 doc 节升为活动栏独立档——先切「沙盒文档」档再点树。）
+      if (!(await openSideView(page, 'doc'))) { bad('[26] 前置', '切沙盒文档档没成（活动栏钮/树锚变了？）'); throw new Error('[26] 前置失败'); }
       if (!(await clickSideNode(page, 'doc', 'parts/demo.djs'))) { bad('[26] 侧栏文档节点点不到（树形状变了）', 'parts/demo.djs'); throw new Error('[26] 前置失败'); }
       await page.waitForFunction(() => {
         const p = document.querySelector('[data-workbench-panel-doc]');
@@ -505,7 +562,9 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
         : bad('[26] 文档格没挂出（或挤掉了画布格/宿主回包没被吃/状态没留住）', JSON.stringify({ shD, shD2, chipD2, openDoc: roD.reqs.includes('openDoc'), listDocs: roD.reqs.includes('listDocs') }).slice(0, 380));
 
       // ── [25] R368 新格：源码格（Monaco）工具条「编译并查看电路」⇒ 换源重挂（同一面板 id、新电路）──
-      //    （侧栏长在 dockview 外面＝画布格激活态下直接点树，⛔ 绕欢迎格。）
+      //    （侧栏长在 dockview 外面＝画布格激活态下直接点树，⛔ 绕欢迎格。
+      //    R461 重锚：[26] 已切 doc 档——src 节先切回「编译源码」档再点树。）
+      if (!(await openSideView(page, 'src'))) { bad('[25] 前置', '切编译源码档没成（活动栏钮/树锚变了？）'); throw new Error('[25] 前置失败'); }
       if (!(await clickSideNode(page, 'src', 'examples/multiplier.v'))) { bad('[25] 侧栏源码节点点不到（树形状变了）', 'examples/multiplier.v'); throw new Error('[25] 前置失败'); }
       await page.waitForFunction(() => !!document.querySelector('[data-workbench-source]'), null, { timeout: 15000 });
       // Monaco 本体真挂出来（R364 教训：dev 转译慢，等确定性锚 ⛔ 睡赌时序）＝源码格真的装上了那份源
