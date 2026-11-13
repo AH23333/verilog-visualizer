@@ -66,4 +66,18 @@ describe('P0 · 注入面现状在案（09 §2，修复后必须同步更新报�
       expect(read(f), `${f} 加了 CSP meta＝P0 已修，请同步文档`).not.toContain('Content-Security-Policy');
     }
   });
+
+  it('阶段 A 观测驱动用响应头下发 Report-Only（⛔ meta：浏览器整条忽略）', () => {
+    const s = read('scripts/csp-observe.cjs');
+    // R459 真机实测：Content-Security-Policy-Report-Only 不支持 <meta http-equiv>，
+    // Edge 回 "was delivered via a <meta> element, which is disallowed. The policy has
+    // been ignored." ⇒ 那版四入口 meta 产出 violations=0 的假绿。必须走 HTTP 响应头。
+    expect(s, 'Report-Only 必须由响应头下发').toContain("headers['Content-Security-Policy-Report-Only']");
+    expect(s, '不许退回 <meta> 下发（假绿）').not.toContain('http-equiv="Content-Security-Policy-Report-Only"');
+    expect(s, '收 securitypolicyviolation 事件＝不再靠人肉抄 Console').toContain('securitypolicyviolation');
+    for (const f of ['app.html', 'index.html', 'doc.html', 'gates.html']) {
+      expect(s, `${f} 从观测名单里掉了`).toContain(`'${f}'`);
+    }
+    expect(s, '要能连 Tauri 真壳 WebView2 做 14 项人工点验').toContain('connectOverCDP');
+  });
 });
