@@ -1932,6 +1932,20 @@ Search all project text by literal or regex (caseSensitive/regex/wholeWord flags
     "wholeWord": {
       "type": "boolean",
       "description": "Whole-word match wrapped in \\b (default false)"
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Only scan these globs (** crosses directories, * does not cross /)"
+    },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Skip these globs"
     }
   },
   "required": [
