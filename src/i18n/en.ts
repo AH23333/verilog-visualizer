@@ -1611,4 +1611,7 @@ export const EN: Record<string, string> = {
   // ===== 安全折展（审批卡——呈现不全＝审批失效） =====
   '…另有 {n} 字未显示——点开看全': '… {n} more characters hidden — click to view all',
   '（收起）': '(Collapse)',
+  '显示编译源码视图': 'Show Compiled Sources View',
+  '显示沙盒文档视图': 'Show Sandbox Documents View',
+  '显示大纲视图': 'Show Outline View',
 };

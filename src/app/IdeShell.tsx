@@ -213,6 +213,7 @@ const SIDE_MIN = 170, SIDE_MAX = 480;
 /** 侧栏宽度记忆键（UI 临时态走 localStorage——与 last-project.json〔工程态〕分档）。 */
 const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';
 /** 批次 C1：侧栏当前视图档位记忆键（'explorer'／'search'——UI 临时态，与侧宽同档分档）。 */
+export type SideViewKind = 'explorer' | 'search' | 'src' | 'doc' | 'outline';
 const SIDE_VIEW_KEY = 'vvh.wb.sideView';
 /** 夹宽（读档与拖拽共用一颗主人——散出去＝两处各夹一遍迟早漂）。 */
 const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));
@@ -1514,10 +1515,16 @@ export default function IdeShell() {
   const [sideOpen, setSideOpen] = useState(() => readChromeMemory().sideOpen ?? true);
   // 侧栏宽度可拖（夹紧 170–480）＋localStorage 记住（UI 临时态）；默认 300＝VS Code 持久化缺省（layout.ts:2879）。
   const [sideWidth, setSideWidth] = useState(300);
-  // 批次 C1：侧栏视图档位（'explorer'＝工程文件／'search'＝全文搜索）——档位记 localStorage
-  // （与侧宽同档分档；读档失败＝explorer，⛔ 拿异常炸框架＝theme 同款）。
-  const [sideView, setSideView] = useState<'explorer' | 'search'>(() => {
-    try { return localStorage.getItem(SIDE_VIEW_KEY) === 'search' ? 'search' : 'explorer'; } catch { return 'explorer'; }
+  // R455／报障单④⑤：侧栏视图档位六档（'explorer'＝工程文件／'search'＝全文搜索／'src'＝编译源码／
+  // 'doc'＝沙盒文档／'outline'＝大纲）——档位记 localStorage（与侧宽同档分档；读档失败＝explorer，
+  // ⛔ 拿异常炸框架＝theme 同款）。src/doc/ol 从"四节堆叠一屏挤"升为独立视图（VS Code 活动栏
+  // 一档一满幅的形态＝用户点名"分离成编译源码和沙盒文件"+"完全没做到 vscode 的调节"）。
+  const SIDE_VIEWS: readonly string[] = ['explorer', 'search', 'src', 'doc', 'outline'];
+  const [sideView, setSideView] = useState<SideViewKind>(() => {
+    try {
+      const v = localStorage.getItem(SIDE_VIEW_KEY);
+      return (v && SIDE_VIEWS.includes(v) ? v : 'explorer') as SideViewKind;
+    } catch { return 'explorer'; }
   });
   useEffect(() => { try { localStorage.setItem(SIDE_VIEW_KEY, sideView); } catch { /* 临时态存不上＝算了（侧宽同款） */ } }, [sideView]);
   // 搜索会话（输入/开关/回包/错误/busy）主人住这里——SearchView 随侧栏折叠与视图切换卸载重挂，
@@ -1527,6 +1534,12 @@ export default function IdeShell() {
   // 聚焦信号：search.focus 每按一次 +1（已在搜索面时再按也把光标拉回输入框——SearchView 认这颗）。
   const [searchFocusTick, setSearchFocusTick] = useState(0);
   const openSearchView = () => { setSideView('search'); setSideOpen(true); setSearchFocusTick((v) => v + 1); };
+  // R455：活动栏多视图共用形（同 toggleSearchView 律：点已活动的同一颗＝收起侧栏＝VS Code 形）。
+  const toggleSideView = (v: SideViewKind) => {
+    if (sideOpen && sideView === v) { setSideOpen(false); return; }
+    setSideView(v);
+    setSideOpen(true);
+  };
   const toggleSearchView = () => {
     if (sideOpen && sideView === 'search') { setSideOpen(false); return; }   // 点同一颗收起侧栏＝VS Code 形
     setSideView('search');
@@ -1940,7 +1953,9 @@ export default function IdeShell() {
     const s = readChromeMemory().secOpen;
     return { u: s?.u ?? true, src: s?.src ?? true, doc: s?.doc ?? true, ol: s?.ol ?? true };
   });
-  const allOpen = secOpen.u && secOpen.src && secOpen.doc && secOpen.ol;
+  // R455：一档一视图后"全部折叠/展开"管的是**当前视图那一节**（旧四节堆叠时代的 AND 判退役）。
+  const curSecKey = sideView === 'src' ? 'src' : sideView === 'doc' ? 'doc' : 'u';
+  const allOpen = !!secOpen[curSecKey as keyof typeof secOpen];
   // B82：三族开合账同拍写档（一颗键一趟 IPC——⛔ 各 setter 处手写）。
   useEffect(() => { writeChromeMemory({ sideOpen, panelOpen, secOpen }); }, [sideOpen, panelOpen, secOpen]);
   // 「全部折叠/展开」＝节开合＋树本体 remount（key=treeEpoch 换代＝整颗重挂回缺省开合；
@@ -2205,6 +2220,10 @@ export default function IdeShell() {
     // 批次 C1：搜索视图两路（view.search 走 toggle＝收起/切档；search.focus 走 open＝开＋聚焦）。
     toggleSearchView,
     openSearchView,
+    // R455／报障单⑤：三视图各一路（命令面板可直达；与活动栏钮同颗 toggleSideView）。
+    'workbench.showSourceView': () => toggleSideView('src'),
+    'workbench.showSandboxView': () => toggleSideView('doc'),
+    'workbench.showOutlineView': () => toggleSideView('outline'),
     toggleTheme,
     // B74：workbench.colorTheme——「颜色主题…」快选（四档全列；同 setThemePref 落盘）。
     pickColorTheme,
@@ -2708,6 +2727,17 @@ export default function IdeShell() {
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
             title={t('搜索')} aria-label={t('搜索')} aria-expanded={sideOpen && sideView === 'search'}
             onClick={toggleSearchView}><span className="codicon codicon-search" /></button>
+          {/* R455／报障单④⑤：编译源码／沙盒文档／大纲三颗独立视图钮（VS Code 活动栏同形——
+              一档一满幅，退役"四节堆叠一屏挤"）。 */}
+          <button className={'ide-ab-btn' + (sideOpen && sideView === 'src' ? ' ide-ab-active' : '')} data-workbench-toggle-srcview
+            title={t('编译源码')} aria-label={t('编译源码')} aria-expanded={sideOpen && sideView === 'src'}
+            onClick={() => toggleSideView('src')}><span className="codicon codicon-file-code" /></button>
+          <button className={'ide-ab-btn' + (sideOpen && sideView === 'doc' ? ' ide-ab-active' : '')} data-workbench-toggle-docview
+            title={t('沙盒文档')} aria-label={t('沙盒文档')} aria-expanded={sideOpen && sideView === 'doc'}
+            onClick={() => toggleSideView('doc')}><span className="codicon codicon-circuit-board" /></button>
+          <button className={'ide-ab-btn' + (sideOpen && sideView === 'outline' ? ' ide-ab-active' : '')} data-workbench-toggle-outlineview
+            title={t('大纲')} aria-label={t('大纲')} aria-expanded={sideOpen && sideView === 'outline'}
+            onClick={() => toggleSideView('outline')}><span className="codicon codicon-symbol-outline" /></button>
           <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
             title={t('AI 面板')} aria-label={t('AI 面板')} aria-expanded={auxOpen}
             onClick={toggleAux}><span className="codicon codicon-hubot" /></button>
@@ -2733,14 +2763,14 @@ export default function IdeShell() {
             {/* 头部动作区（VS Code 视图头形）——刷新清单/折叠全部是 explorer 档的真功能；
                 搜索档头只换名（⛔ 把「刷新清单」挂到搜索头上＝假动作）。 */}
             <div className="ide-side-title">
-              <span className="ide-side-name">{sideView === 'search' ? t('搜索') : t('工程文件')}</span>
-              {sideView === 'explorer' && (
+              <span className="ide-side-name">{sideView === 'search' ? t('搜索') : sideView === 'src' ? t('编译源码') : sideView === 'doc' ? t('沙盒文档') : sideView === 'outline' ? t('大纲') : t('工程文件')}</span>
+              {(sideView === 'explorer' || sideView === 'src' || sideView === 'doc') && (
                 <>
                   <button className="ide-side-act" data-workbench-refresh title={t('刷新清单')} onClick={reload}><span className="codicon codicon-refresh" /></button>
                   <button className="ide-side-act" data-workbench-collapse-all title={allOpen ? t('全部折叠') : t('展开全部')}
                     onClick={() => {
-                      // 全收/全放＝节开合＋树 remount 回全收（4-① 后 openByDefault 恒 false——台账族退役）。
-                      setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true });
+                      // 全收/全放＝**当前视图那节**开合＋树 remount 回全收（4-① 后 openByDefault 恒 false——台账族退役）。
+                      setSecOpen((v) => ({ ...v, [curSecKey]: !allOpen }));
                       // B81：全收＝用户明确动作——展开记忆同步清（重开也全收，语义一致；remount 重读空档）。
                       if (allOpen && status?.projectRoot) clearTreeOpenBooks(status.projectRoot);
                       setTreeEpoch((e) => e + 1);   // 树本体 remount 回全收（openByDefault 恒 false——台账族随 4-① 退役）
@@ -2751,6 +2781,27 @@ export default function IdeShell() {
             {sideView === 'search' ? (
               <SearchView session={searchSession} onPatch={searchPatch} focusTick={searchFocusTick}
                 onOpenHit={jumpToHit} />
+            ) : sideView === 'src' ? (
+              <UnifiedTree open={secOpen.src} onToggleOpen={() => setSecOpen((v) => ({ ...v, src: !v.src }))}
+                treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
+                dndManager={dndManager}
+                fileFilter={isVerilogPath} sectionName={t('编译源码')} sectionId="src"
+                onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
+                onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
+                onSourceRenamed={onSourceRenamed} />
+            ) : sideView === 'doc' ? (
+              <UnifiedTree open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))}
+                treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
+                dndManager={dndManager}
+                fileFilter={(rel) => /\.djs$/i.test(rel)} sectionName={t('沙盒文档')} sectionId="doc"
+                onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
+                onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
+                onSourceRenamed={onSourceRenamed} />
+            ) : sideView === 'outline' ? (
+              // R455：大纲独立视图（一档一满幅；旧节头折叠随四节堆叠退役，区域锚保留）。
+              <section className="ide-side-section" data-workbench-section="outline">
+                <OutlineView />
+              </section>
             ) : (
               <>
             {sideErr && <p className="d" data-workbench-list-error>{t('清单没能读出来：')}{sideErr}</p>}
@@ -2758,47 +2809,16 @@ export default function IdeShell() {
               ? <p className="d">{t('读取中…')}</p>
               : (
                 <>
-                  {/* R369：全空也画两节——节头动作钮在场＝空态也有「新建」真入口（⛔ 只剩一句消息
-                      零动作）。消息句仍在（念完就完——两节的头紧随其后）。 */}
-                  {allEmpty && <p className="d" data-workbench-empty>{t('工程目录里还没有可列的文件。')}</p>}
-                  {/* R387：三节照 VS Code 顺序——①资源管理器（全量懒树・自含节：缓存/失效链/右键信封
-                      都住 UnifiedTree，本壳只递节开合主人＋开格分流＋刷新计数）②编译源码③沙盒文档。
+                  {/* R455／报障单④⑤：explorer 档只留①全量懒树一节——②编译源码③沙盒文档④大纲
+                      升为活动栏独立视图（一档一满幅＝VS Code 形态；旧四节堆叠退役）。
                       R421／批次⑫-A③：DndProvider 上提 main.tsx 根（树拖源与编辑区落点共用 manager）。 */}
+                  {allEmpty && <p className="d" data-workbench-empty>{t('工程目录里还没有可列的文件。')}</p>}
                   <UnifiedTree open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
                     treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager} revealRequest={uReveal}
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                     onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
                     onSourceRenamed={onSourceRenamed} />
-                  {/* 4-①：②③两节换懒加载过滤实例（与①资源管理器同一颗 UnifiedTree——
-                      childrenOf 逐层按需拉，截断目录注伪行如实标注「只列出前 n 项」；
-                      旧 listSources/listDocs 平铺帽整族退役〔2403 颗时帽外文件树里真没有的那口锅〕。
-                      fileFilter 只滤文件——目录恒显示＝往下钻的路不断。 */}
-                  <UnifiedTree open={secOpen.src} onToggleOpen={() => setSecOpen((v) => ({ ...v, src: !v.src }))}
-                    treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
-                    dndManager={dndManager}
-                    fileFilter={isVerilogPath} sectionName={t('编译源码')} sectionId="src"
-                    onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
-                    onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
-                    onSourceRenamed={onSourceRenamed} />
-                  <UnifiedTree open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))}
-                    treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
-                    dndManager={dndManager}
-                    fileFilter={(rel) => /\.djs$/i.test(rel)} sectionName={t('沙盒文档')} sectionId="doc"
-                    onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
-                    onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
-                    onSourceRenamed={onSourceRenamed} />
-                  {/* B6a：第四节「大纲」（VS Code Outline 位——活动源码格的 Verilog 模块清单）。
-                      本体住 OutlineView.tsx（台账现读⛔ 第二颗 state）；收放进同一颗 secOpen。 */}
-                  <section className="ide-side-section" data-workbench-section="outline">
-                    <div className="ide-sec-head">
-                      <button className="ide-sec-head-toggle" onClick={() => setSecOpen((v) => ({ ...v, ol: !v.ol }))}>
-                        <span className={'ide-chevron' + (secOpen.ol ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
-                        <span className="ide-sec-name">{t('大纲')}</span>
-                      </button>
-                    </div>
-                    {secOpen.ol && <OutlineView />}
-                  </section>
                 </>
               )}
               </>

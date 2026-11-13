@@ -42,6 +42,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     toggleSide: rec('toggleSide'), toggleAux: rec('toggleAux'), togglePanel: rec('togglePanel'),
     toggleTerminal: rec('toggleTerminal'),           // P5-7：workbench.toggleTerminal
     toggleSearchView: rec('toggleSearchView'), openSearchView: rec('openSearchView'),
+    'workbench.showSourceView': rec('showSourceView'), 'workbench.showSandboxView': rec('showSandboxView'), 'workbench.showOutlineView': rec('showOutlineView'),
     toggleTheme: rec('toggleTheme'), pickColorTheme: rec('pickColorTheme'),   // B74：workbench.colorTheme
     openBlankCanvas: rec('openBlankCanvas'), closeActivePanel: rec('closeActivePanel'),
     reloadActiveSource: rec('reloadActiveSource'),   // R423：editor.reload

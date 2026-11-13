@@ -67,6 +67,31 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'view', order: 12 },
     run: (ctx) => ctx.toggleSearchView(),
   },
+  // R455／报障单⑤：编译源码／沙盒文档／大纲三视图直达（与活动栏三钮同颗；菜单同位）。
+  {
+    id: 'workbench.showSourceView',
+    title: () => t('显示编译源码视图'),
+    category: () => t('视图'),
+    isChecked: (ctx) => ctx.sideOpen && ctx.sideView === 'src',
+    menu: { group: 'view', order: 13 },
+    run: (ctx) => ctx['workbench.showSourceView'](),
+  },
+  {
+    id: 'workbench.showSandboxView',
+    title: () => t('显示沙盒文档视图'),
+    category: () => t('视图'),
+    isChecked: (ctx) => ctx.sideOpen && ctx.sideView === 'doc',
+    menu: { group: 'view', order: 14 },
+    run: (ctx) => ctx['workbench.showSandboxView'](),
+  },
+  {
+    id: 'workbench.showOutlineView',
+    title: () => t('显示大纲视图'),
+    category: () => t('视图'),
+    isChecked: (ctx) => ctx.sideOpen && ctx.sideView === 'outline',
+    menu: { group: 'view', order: 15 },
+    run: (ctx) => ctx['workbench.showOutlineView'](),
+  },
   {
     id: 'search.focus',
     title: () => t('在工程中搜索'),

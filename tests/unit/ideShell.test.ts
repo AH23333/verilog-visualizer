@@ -324,7 +324,8 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(ut5, '刷新钮锚（清缓存重取根）').toContain('data-workbench-u-refresh');
     expect(shell, '折叠全部钮锚（真 toggle secOpen）').toContain('data-workbench-collapse-all');
     // R387 改判：三节同收放（u/src/doc 三键——见上方节开合 state 那颗改判注）。
-    expect(shell, '折叠全部＝真 toggle（全开⇄全收；B6a 起四键——大纲节同收放）').toContain('setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true })');
+    expect(shell, '折叠全部＝真 toggle（R455 一档一视图：当前视图节开合⇄全收；B6a 四键全收随四节堆叠退役）').toContain('setSecOpen((v) => ({ ...v, [curSecKey]: !allOpen }))');
+expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠退役升独立视图）').not.toMatch(/\u5de5\u7a0b\u76ee\u5f55\u91cc\u8fd8\u6ca1\u6709[\s\S]{0,900}sectionId="src"/);
     expect(shell, 'reload 主人（轮询与刷新钮共用——⛔ 两处各拉一遍）').toContain('const reload = () => {');
     expect(shell, '轮询到位走 reload 主人').toContain('clearInterval(poll);\n      reload();');
     expect(shell, '卸载守卫（轮询与刷新共用一颗）').toContain('const alive = useRef(true);');

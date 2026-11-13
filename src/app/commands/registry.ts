@@ -36,7 +36,8 @@ export interface CommandContext {
   auxOpen: boolean;
   panelOpen: boolean;
   /** 批次 C1：侧栏当前视图档位（搜索视图 toggle 勾态的判据）。 */
-  sideView: 'explorer' | 'search';
+  // R455／报障单④⑤：档位随活动栏五视图扩（explorer 满幅资源树／src 编译源码／doc 沙盒文档／outline 大纲）。
+  sideView: 'explorer' | 'search' | 'src' | 'doc' | 'outline';
   /** B11：禅模式开合（view.zenMode 的勾态判据）。 */
   zenMode: boolean;
   /** B28：面包屑显隐读数（view.toggleBreadcrumbs 的勾态判据——渲染期现读档）。 */
@@ -53,6 +54,10 @@ export interface CommandContext {
   toggleSearchView(): void;
   /** 批次 C1：search.focus〔Ctrl+Shift+F〕——开搜索档并把光标拉回输入框。 */
   openSearchView(): void;
+  /** R455／报障单⑤：三视图直达命令（活动栏钮同颗 toggleSideView 的键盘/命令面板路）。 */
+  'workbench.showSourceView'(): void;
+  'workbench.showSandboxView'(): void;
+  'workbench.showOutlineView'(): void;
   toggleTheme(): void;
   /** B74：workbench.colorTheme——「颜色主题…」快选（四档：深/浅/高对比/跟随系统）。 */
   pickColorTheme(): void;

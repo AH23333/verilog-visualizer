@@ -79,10 +79,9 @@ describe('B6a ④：壳接线源码钉', () => {
   it('大纲节收进同一颗 secOpen（缺省展开＋折叠全部四键）＋本体三态＋跳行复用 B1 臂', () => {
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '大纲节锚').toContain('data-workbench-section="outline"');
-    expect(shell, '节头 toggle 走 secOpen.ol').toContain('onClick={() => setSecOpen((v) => ({ ...v, ol: !v.ol }))}');
-    expect(shell, '折叠全部四键（大纲同收放——VS Code collapse all 同款）')
-      .toContain("setSecOpen(allOpen ? { u: false, src: false, doc: false, ol: false } : { u: true, src: true, doc: true, ol: true });");
-    expect(shell, '本体条件渲染').toContain('{secOpen.ol && <OutlineView />}');
+    expect(shell, 'R455：大纲升活动栏独立视图（视图钮在场＋sideView 路由；旧节头 toggle 随四节堆叠退役）').toContain('data-workbench-toggle-outlineview');
+    expect(shell, 'R455：折叠全部＝当前视图节 toggle（一档一视图，四键全收随堆叠退役）').toContain('setSecOpen((v) => ({ ...v, [curSecKey]: !allOpen }))');
+    expect(shell, '本体条件渲染＝sideView 路由（R455 独立视图档）').toContain("sideView === 'outline'");
     expect(shell, '内容变同枪刷新拍（⛔ 第二处内容订阅；B76 同枪驱日记防抖；B77 同枪驱自动保存防抖）').toContain('changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave(); });   // B19：内容变＝模块清单变＝符号段同拍换');
     expect(shell, 'text 臂现读').toContain('text: () => ed?.getModel()?.getValue() ?? null,');
     expect(shell, 'version 臂现读').toContain('version: () => ed?.getModel()?.getVersionId() ?? null,');
