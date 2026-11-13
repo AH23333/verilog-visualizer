@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Gate Harness</title>
-    <script src="/digitaljs.js"></script>
+    <!-- R457 性能：本页（门级测试台）全文零 digitaljs 引用，旧形仍同步背 2.4MB 的
+         digitaljs.js；画布/沙盒两页已由 globals.ts::ensureDigitalJS 按需注入。
+         摘掉这颗 = 门级台架首屏少一段同步解析 + 2.4MB 下载。 -->
   </head>
   <body class="vscode-dark">
     <div id="root"></div>

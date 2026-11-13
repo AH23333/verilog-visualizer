@@ -2158,9 +2158,21 @@ export default function IdeShell() {
     });
   };
   // 预热走树：工程根就位即开走（VS Code 文件索引同款——按下 Ctrl+P 时清单已在；换根＝旧腿按 runId 自灭）。
+  // R457 性能：旧形在挂载 effect 里**同步**起一棵全量走树，和首屏渲染/编辑器装载抢同一帧，
+  //   大工程下这正是「启动窗口极慢」的一段。挪到浏览器空闲帧（timeout 2s 保底，空闲永远不来
+  //   也要把清单备好），首屏先可交互；换根/卸载取消还没开跑的那一腿（已开跑的仍由 runId 自灭）。
   useEffect(() => {
     if (!isDesktopShell() || !status?.projectRoot) return;
-    runQuickWalk();
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const idleId = w.requestIdleCallback(() => runQuickWalk(), { timeout: 2000 });
+      return () => { w.cancelIdleCallback?.(idleId); };
+    }
+    const timer = window.setTimeout(() => runQuickWalk(), 200);
+    return () => window.clearTimeout(timer);
   }, [status?.projectRoot]);
   const openPalette = (mode: PaletteMode): void => {
     // 脏（fsChanged 来过）才重走——增量化刷新（⛔ 每次开面板都重走全树）。
