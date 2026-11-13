@@ -7,6 +7,39 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R457 第二批] — 2026-11-14 Tauri 审查结论落地（P0 复核 + 两处 P1 修复）
+
+> 接 `09-Tauri全量深度审查.md`；用户令「继续」。
+
+**P0 复核完成（未改 CSP）**：`protocol.rs:166-173` 的 `route()` 只按 `vvh`
+分道、无任何准入判定；`gates.rs` 三道闸只在 MCP 线，RPC 线不经过 ⇒
+「CSP 全缺 + withGlobalTauri + vvh_request 不受 ACL」的注入面**坐实**。
+未加 CSP 的理由写进报告：4 入口有多颗内联垫片 + 动态 script 借 nonce +
+Yosys/Monaco worker，设严后未真机点验可能整窗白屏。改为加在案静态钉，
+一旦将来加了 CSP 该尺红并提示同步文档。
+
+**P1-3 已修（递归拷贝静默丢链接）**：`mcpserver.rs::copy_entry_rec` 的
+`walk_subtree` 第 7 参原是临时 `Vec::new()`，含 junction/symlink 的源树
+静默少拷而回包说「拷全了」。现签名交回 `Vec<String>`，`fs.duplicateFolder`
+按 `copy_path_at` 先例加条件键 `links` 点名（非空才带，不动形状基准）；
+`fs.duplicateFile`/`fs.import` 显式收下不静默吞。`cargo check --locked` rc0。
+
+**P1-2 已修（CI 零 Rust 门禁）**：新增独立 `.github/workflows/rust-gate.yml`
+（windows-latest + 只在 `src-tauri/**`/`shared/**`/契约变更时触发 +
+`cargo check --manifest-path src-tauri/Cargo.toml --locked`），不动 ci.yml 的
+前端三件套。逐颗对账尺仍需本地 cargo test。
+
+**新增** `tests/unit/tauriSurfaceGate.test.ts`：钉住 links 契约、CI job 形状、
+P0 现状（route 无闸 / CSP 现状），防回潮与防悄悄改口径。
+
+**附带修掉 R456 遗留真回归**：`mcpserver.test.rs` 的
+`unregistered_tool_asks_the_contract_before_answering` 第 ③ 臂用 overlay 现造
+`fake.mcpOnly`，但 `gates::fold_api_overlay` 只折已在册 id ⇒ 恒回 `unknown`
+而非 `shell-unimplemented`（R456 全量因 cargo 滞留漏跑，被提交进 HEAD）。
+两版假靶（凭空造 id / overlay 放宽 rpc 面）均排除后，确认豁免集清零使该分支
+当前不可达 ⇒ 改为「契约 mcp 面 ⊆ 桌面注册表」真判据 + 分支源码静态钉，
+⛔ 把尺改松。串行单跑绿，全量 cargo test 413 通过。
+
 ## [R457 审查] — 2026-11-14 Tauri 全量深度审查（只读）
 
 > 用户令「还要对所有 tauri 代码进行深度审查」。报告：`docs/wb-found/09-Tauri全量深度审查.md`。

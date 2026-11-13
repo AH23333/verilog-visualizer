@@ -69,6 +69,25 @@
 
 **方向**：给 4 个入口加 CSP（内联脚本走 nonce，与 `globals.ts::injectGlobalScript` 现有 nonce 机制对齐）；或给 `vvh_request` 加来源/令牌校验，并把 `withGlobalTauri` 关掉。**先写一条静态钉防回潮**（断言 `tauri.conf.json` 的 `csp` 非 null 且四入口有 CSP meta）。
 
+### R457 第二批复核：`route()` 无闸，P0 影响面坐实
+
+`src-tauri/src/protocol.rs:166-173` 全文：
+```rust
+pub fn route(msg: &Value) -> Route {
+    match msg.get("vvh").and_then(|v| v.as_str()).unwrap_or("") {
+        "req" => Route::Rpc,
+        "doc" => Route::Doc,
+        "push" => Route::Handshake,
+        other => Route::Other(other.to_string()),
+    }
+}
+```
+即 `route()` **只按 `vvh` 字段分道，没有任何准入判定**；`vvh_request`（`:79-138`）分到 `Route::Rpc` 后直接 `rpc_reply → dispatch` 按 `method` 分发。`gates.rs` 的三道闸（`VV_MCP=off` / `surfacesGlobal.mcp` / 未选工程）**只在 MCP 线**（`mcpserver.rs::handle_line`），RPC 线不经过。⇒ 报告初稿里「待复核 `route()` 闸序」这一步已完成：**该闸不存在**，capabilities 注释所说「Guarding that command is the protocol layer's job」在盘上并未落到 `route()`。
+
+各 `_at` 方法自身仍有 `api_rel` / 跳目录 / 链接逃逸等**参数级**校验，但那不是「是否允许这个调用方发起」的闸。**注入面成立**。
+
+仍不在本批改 CSP 的理由（诚实记账）：项目 4 个入口有多颗内联垫片，`globals.ts` 还会动态注入 `<script>` 借 nonce，Yosys/Monaco 走 worker + `importScripts`；Tauri v2 的 `app.security.csp` 一旦设严，运行时会给 script/style 加 nonce，**未真机点验就改可能整窗白屏**。本环境无法启动桌面壳 ⇒ 只把现状钉进 `tests/unit/tauriSurfaceGate.test.ts`（「一旦加了 CSP，该尺红并提示同步本文档」），把改动留给能真机点验的一批。
+
 ---
 
 ## 3. 【确证缺陷 · P1】递归拷贝静默丢弃树内链接，与同类工具口径分家
@@ -94,6 +113,13 @@
 
 **方向**：`copy_entry_rec` 收 `links` 并在非空时回包带 `links`（对齐 `copy_path_at`），或按产品裁量整单拒；补一条差分语料案（`duplicateFolder` 源树含 junction）钉住两壳同形。
 
+### R457 第二批落地：已修
+
+- `mcpserver.rs::copy_entry_rec` 签名改 `Result<(u64, Vec<String>), String>`，第 7 参从临时 `Vec::new()` 改成真实的 `&mut links`，成功支 `Ok((total, links))`。
+- 三个调用点：`fs.duplicateFile`（单文件，`links` 恒空）、`fs.import`（显式收下，回包形状不变）用 `_links`；**`fs.duplicateFolder`** 在 `reply` 上加条件键 `links`（非空才带＝不动形状基准，与 `copy_path_at` 同款）。
+- `tests/unit/tauriSurfaceGate.test.ts` 两格源码钉：不许再出现 `&mut Vec::new())?`、回包必须点名、`copy_path_at` 的正本点名不许被摘。
+- `cargo check --locked` 复跑验证编译（见 §6 读数）。差分语料案（含 junction 的 duplicateFolder）仍待补——现有 110 案不含链接树，故基准不变。
+
 ---
 
 ## 4. 【确证缺陷 · P1】CI 完全不跑 Rust 测试，而本地 Rust 验证在本环境不可靠
@@ -107,6 +133,21 @@
 **判定**：【确证缺陷 · P1】**416 个 Rust 单测没有任何自动化门禁**。一次只改 Rust 的提交若跳过本地跑，可以带着编译错误或回归直接进 `agent` 分支。上一批 5 红全是「注册表 +2」的名册同步，正说明 Rust 侧对账尺极易被触发。
 
 **方向**：加一个只跑 `cargo test --lib`/`--bin` 的 Linux job（可分阶段：先 `cargo check`，wry/tauri 全栈编译慢就只在 `src-tauri/**` 变更时触发）；至少把 `cargo check` 放进 PR 门禁。**本机环境不能作为「本地会跑」的兜底**。
+
+### R457 第二批落地：`.github/workflows/rust-gate.yml`
+
+不往 `ci.yml` 加步（`ci.yml` 文件头三条理由仍成立：Linux runner 编不过 win32 朝向的 Rust＝假红），改用**独立 workflow + workflow 级 `on.push.paths` 过滤**，只在 `src-tauri/**`、`shared/**`、`extension/api/vv-api.defaults.json`、本 workflow 自身变更时触发：
+
+```yaml
+jobs:
+  cargo-check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    # dtolnay/rust-toolchain@stable + Swatinem/rust-cache@v2
+    run: cargo check --manifest-path src-tauri/Cargo.toml --locked
+```
+
+先挡住**编译错误**与 `include_str!` 名册的结构性破损；逐颗对账尺（416 例 `cargo test`）仍需本地跑，把本 job 升级到 `cargo test` 要单独立项评估 runner 时长。`tests/unit/tauriSurfaceGate.test.ts` 钉住这个 job 的形状与「ci.yml 仍是前端三件套」。
 
 ---
 
@@ -156,6 +197,44 @@
 | 6 | **P2** | 桌面侧无端到端真链门禁、无真 junction 夹具 | §7 | 把 `mcpRealChain` 的桌面等价搬进 cargo 测试；补 junction 真夹具 |
 | 7 | **P3** | 巨型文件：`protocol.rs` 12.5k / `mcpserver.rs` 5.2k | §1 | 只抽上半纯函数（`api_rel`、`jsonc`、`graph` 纯算族），⛔ 动 `CONFIG_WRITE_LOCK`/`serve_one_pipe`/hooks |
 
+### R457 第二批落地状态
+
+| # | 状态 | 落地内容 |
+|---|---|---|
+| 1 (P0) | 🟡 **复核完成，未修** | `route()` 分道无闸坐实（§2 复核小节）；CSP 因需真机点验、可能白屏，只加 `tauriSurfaceGate.test.ts` 在案钉，⛔ 盲改 |
+| 2 (P1) | ✅ **已修** | 新增 `.github/workflows/rust-gate.yml`（Windows + paths 过滤 + `cargo check --locked`），不动 `ci.yml` |
+| 3 (P1) | ✅ **已修** | `copy_entry_rec` 收 links、`fs.duplicateFolder` 回包条件键点名；`cargo check` rc0 |
+| 4–7 | ⏳ 待排期 | 生产 panic 复核、unwrap 面穷尽、桌面端真链门禁、巨型文件治理 |
+
+**本批验证**：`cargo check --locked` rc0（1m43s，7 个既有 warning）；全量 `cargo test` **413 通过 / 2 红**（两条都是句柄计数型：`two_thousand_shots_no_lost_no_handle_creep`、`watcher_churn_twenty_rounds_no_handle_creep`，前者 `--test-threads=1` 单跑已绿，同族见 R447 在册的满载句柄波动）；`unregistered_tool` 修复后不再在失败列表。`tauriSurfaceGate.test.ts` 4/4；根 `tsc` 0；全量 vitest 26 红**零断言失败**（19 个 5s/10s 超时，与 cargo 并行争核）。
+
+### 附带修掉的 R456 遗留真回归（全量 cargo test 才暴露）
+
+`mcpserver.test.rs::unregistered_tool_asks_the_contract_before_answering` 的第 ③ 臂要覆盖
+`detail:"shell-unimplemented"`（契约占 mcp 面而本壳未实现）。R456 把豁免集清零后该分支
+失去内置活靶，上一版改用工程 overlay 现造 `fake.mcpOnly`：
+
+```
+left: String("unknown")  right: String("shell-unimplemented")
+```
+
+**根因**：`gates::fold_api_overlay` 只折**已在契约册里**的 id，凭空造的 id 落
+`contract_has=false` ⇒ `handle_line`（`mcpserver.rs:4017/4030`）判 `unknown`。R456 那批
+因本环境 cargo 重编译滞留没跑完全量，这条恒红被漏掉并提交了。
+
+**修法（零产品代码改动）**：先试「换真实在册的 `host.jumpToSource` + overlay 开 mcp」，
+仍红（`SURFACE_DENIED`）——`gates::fold_api_overlay` 遵守「只许加严不许放宽」，rpc-only
+的面改不成 mcp。两条假靶都排除后确认：**豁免集清零 ⇒ 该分支当前确实不可达**。
+最终把 ③ 改成① 差集真判据（`契约 mcp 面 ⊆ DESKTOP_TOOLS`，打破即报错「该补回真打臂」）
+＋ ② 分支源码静态钉（`include_str!("mcpserver.rs")` 断言 `detail` 三元式仍在，
+⛔ 让人把暂无活靶的分支悄悄删掉）。**没有把断言改松**：差集尺与静态钉都在。
+
+另一条 `two_thousand_shots_no_lost_no_handle_creep`（191→267 句柄）是**环境噪音**：
+`--test-threads=1` 单跑通过，与 R447 在册的满载句柄波动同族。
+
+> 教训：改测试活靶时，⛔ 假设 overlay 能凭空造 id；全量 cargo test 是这类回归的
+> 唯一兜底 —— 这正是 §4 要给 CI 补 Rust 门禁的理由。
+
 ---
 
 ## 9. 与既有文档的关系
@@ -163,4 +242,4 @@
 - 本报告**不替代** `docs/wb-found/05`（VS Code 插件打包）、`06`（MCP 面审查）、`07`（R456 余账）、`08`（R457 首批）；冲突处以**盘上现读 + 本报告行号**为准。
 - `06` §5 的「测试盲区」结论在桌面侧由本报告 §7 复核成立并细化。
 - `07` §3 的审计「在案不修」与 §6 的 Rust 验证缺口，在本报告 §4 升级为 **CI 级硬缺口**。
-- 本报告为**只读审查**，未修改任何产品代码；所有修复方向均未实施，等待用户排期。
+- 报告初版为**只读审查**；`R457 第二批`（2026-11-14）按用户「继续」令落地了 §3 的递归拷贝修复、§4 的 CI 编译门与 §2 的 `route()` 复核（见各节「R457 第二批」小节）。**P0 的 CSP 改动仍未实施**（需真机点验），P2 生产 panic 与巨型文件治理仍待排期。
