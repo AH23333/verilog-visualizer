@@ -3659,16 +3659,26 @@
         let unk: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"no.such.tool","args":{}}"#, &mut fake(true))).unwrap();
         assert_eq!(unk["code"], json!("NOT_REGISTERED"), "{unk}");
         assert_eq!(unk["detail"], json!("unknown"), "{unk}");
-        // ③ 契约占着 mcp 面而本壳没实现 ⇒ NOT_REGISTERED（detail=shell-unimplemented）。
-        // R456：豁免集清零（末两颗 fs.appendTextFile／res.searchProject 已补桌面臂）后，内置契约
-        // 再无「占面而未实现」的实例 ⇒ 用工程 overlay 现造一颗假工具保住这条分支的覆盖
-        // （⛔ 把分支删掉＝这条回归从此没人守）。
-        std::fs::create_dir_all(root.join(".vv")).unwrap();
-        std::fs::write(root.join(".vv").join("api.json"),
-            r#"{"tools":{"fake.mcpOnly":{"surfaces":["mcp"]}}}"#).unwrap();
-        let nimp: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"fake.mcpOnly","args":{}}"#, &mut fake(true))).unwrap();
-        assert_eq!(nimp["code"], json!("NOT_REGISTERED"), "{nimp}");
-        assert_eq!(nimp["detail"], json!("shell-unimplemented"), "契约占面而本壳没实现要说得出口: {nimp}");
+        // ③ R457：`shell-unimplemented`（契约占 mcp 面而本壳没实现）当前**无活靶**。
+        // R456 豁免集清零后，契约 mcp 面 ⊆ 桌面注册表，由
+        // `contract_mcp_minus_desktop_is_exactly_the_exempt_set` 逐颗钉着。
+        // 两版假靶都不成立：① overlay 现造 `fake.mcpOnly` ⇒ fold_api_overlay 只折
+        // 已在册 id，contract_has=false ⇒ unknown；② 拿 rpc-only 的 host.jumpToSource
+        // 用 overlay 放宽到 mcp ⇒ 「只许加严」规则保留原面 ⇒ SURFACE_DENIED。
+        // ⇒ 本格改为：差集真判据（打破即有活靶，本格报出该补真打臂）＋
+        //   分支源码静态钉（⛔ 让人把无人覆盖的分支悄悄删掉）。
+        let d = crate::gates::defaults();
+        let mcp_ids: Vec<String> = d["tools"].as_object().unwrap().iter()
+            .filter(|(_, v)| v["surfaces"].as_array()
+                .map(|a| a.iter().any(|x| x.as_str() == Some("mcp"))).unwrap_or(false))
+            .map(|(k, _)| k.clone()).collect();
+        let gap: Vec<&String> = mcp_ids.iter()
+            .filter(|id| !DESKTOP_TOOLS.iter().any(|t| &t.id == *id)).collect();
+        assert!(gap.is_empty(),
+            "契约 mcp 面 ⊆ 桌面注册表被打破＝shell-unimplemented 重新有活靶，本格要补回真打臂: {gap:?}");
+        assert!(include_str!("mcpserver.rs").contains(
+            r#""detail": if contract_has { "shell-unimplemented" } else { "unknown" }"#),
+            "shell-unimplemented 分支被摘＝将来占面未实现会静默退化成 unknown，回归没人守");
         std::fs::remove_dir_all(&root).ok();
     }
 
