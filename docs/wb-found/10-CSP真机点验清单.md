@@ -29,24 +29,37 @@ capability ACL 管，而 `tauri.conf.json` 是 `csp: null` + `withGlobalTauri: t
 
 ## 1. 阶段 A：Report-Only 观测（零破坏）
 
-1. 给四个入口的 `<head>` 各加一行（**只加这一个**，不动 `tauri.conf.json`）：
-   ```html
-   <meta http-equiv="Content-Security-Policy-Report-Only"
-         content="default-src 'self' 'unsafe-inline' data: blob: asset: http://asset.localhost;
-                  script-src 'self' 'unsafe-inline' 'unsafe-eval' asset: http://asset.localhost;
-                  worker-src 'self' blob:;
-                  connect-src 'self' ipc: http://ipc.localhost ws: wss: http://tauri.localhost;
-                  object-src 'none'; base-uri 'none';">
-   ```
-   > `Report-Only` **不阻断任何东西**，所以阶段 A 不会白屏；`unsafe-inline`/`unsafe-eval`
-   > 刻意先留着——Emscripten/Monaco 是否真的需要 `eval` 由观测数据说话，⛔ 凭猜收紧。
+> **⚠ R459 真机实测更正（2026-11-14）**：本节初版方案「给四入口加
+> `<meta http-equiv="Content-Security-Policy-Report-Only">`」**是错的**。
+> Edge 152（与 WebView2 同核）实测原文：
+> `The report-only Content Security Policy '...' was delivered via a <meta> element,
+> which is disallowed. The policy has been ignored.`
+> CSP 规范只允许 **`Content-Security-Policy`（强制）** 走 `<meta>`；
+> **Report-Only 只能走 HTTP 响应头**。初版那 4 行 meta 产出 `violations=0` 的**假绿**，
+> 已回滚，四入口 HTML 保持与 HEAD 字节级一致。策略全文见
+> `scripts/csp-observe.cjs::POLICIES` 与观测日志抬头。
 
-2. 起桌面壳：`pnpm app`（或 `pnpm tauri dev`），打开开发者工具 Console。
-3. 把 §3 的功能面**逐项点一遍**，把 Console 里所有 `[Report Only] Refused to ...` 抄进
-   `.tmpbuild/csp-observe.log`（这个目录已被 gitignore）。
+**正确做法（已落地为自动脚本，产品代码零改动）**：
+
+1. 跑 `scripts/csp-observe.cjs`：用 playwright `route.fetch + fulfill` 改写
+   **document 响应头**下发 `Content-Security-Policy-Report-Only`，页面侧收
+   `securitypolicyviolation` 事件 + Console 文案，自动落 `.tmpbuild/<out>.json` / `.log`
+   （该目录已 gitignore）。
+   ```bash
+   node scripts/csp-observe.cjs --policy loose  --out csp-observe-loose
+   node scripts/csp-observe.cjs --policy strict --out csp-observe-strict
+   ```
+   - `loose`＝原宽松基线（含 `unsafe-inline`/`unsafe-eval`）；
+   - `strict`＝去掉那两颗的**零破坏哨兵**，直接实测「真收紧要处理多少内联脚本 / eval」，
+     是阶段 B 工作清单的原始依据。两轮都是 Report-Only，**不阻断、不会白屏**。
+2. 完整 Tauri 真壳：见 `12` §2（设 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=
+   --remote-debugging-port=9222` 后 `pnpm app`，再用 `--cdp` 连上收违规）。
+   dev 态走 `devUrl: http://localhost:1420`，响应头拦截同样有效；发布态 `asset://`
+   若拦不到，改用 `tauri.conf.json` 的 `app.security.headers` 下发。
+3. 按 §3 的功能面**逐项点一遍**；真壳模式脚本自动采集，⛔ 再手抄 Console。
 4. 若某功能因别的原因失败（不是 CSP），也记下来——阶段 B 要区分是 CSP 还是既有问题。
 
-**回滚**：删掉那 4 行 meta 即恢复。
+**回滚**：阶段 A 现在**不改任何产品文件**，停掉脚本 / 删 `.tmpbuild/*observe*` 即恢复。
 
 ---
 

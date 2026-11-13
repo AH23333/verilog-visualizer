@@ -69,6 +69,13 @@
 
 **方向**：给 4 个入口加 CSP（内联脚本走 nonce，与 `globals.ts::injectGlobalScript` 现有 nonce 机制对齐）；或给 `vvh_request` 加来源/令牌校验，并把 `withGlobalTauri` 关掉。**先写一条静态钉防回潮**（断言 `tauri.conf.json` 的 `csp` 非 null 且四入口有 CSP meta）。
 
+> **⚠ R459 真机实测更正（2026-11-14，见 `12` §1）**：上面「给 4 个入口加 CSP」的方向
+> 已修正。`Content-Security-Policy-Report-Only` **不支持 `<meta http-equiv>`**（Edge 152
+> 原文："delivered via a <meta> element, which is disallowed. The policy has been
+> ignored."），且 `index.html`/`doc.html` 被扩展壳 `html.ts` 复用、自带 CSP+nonce。
+> ⇒ 阶段 A 观测走 **HTTP 响应头**（`scripts/csp-observe.cjs`）；阶段 B 唯一合规落点是
+> **`tauri.conf.json` 的 `app.security.csp`**，四入口 HTML 保持零改动。
+
 ### R457 第二批复核：`route()` 无闸，P0 影响面坐实
 
 `src-tauri/src/protocol.rs:166-173` 全文：
@@ -207,7 +214,7 @@ R457 第三批逐条定点复核后，初稿把「78 处 panic」里的 4 处标
 
 | # | 状态 | 落地内容 |
 |---|---|---|
-| 1 (P0) | 🟡 **复核完成，未修** | `route()` 分道无闸坐实（§2 复核小节）；CSP 因需真机点验、可能白屏，只加 `tauriSurfaceGate.test.ts` 在案钉，⛔ 盲改 |
+| 1 (P0) | 🟡 **复核完成 + 阶段 A 已测，未修** | `route()` 分道无闸坐实（§2 复核小节）；R459 真机点验跑完阶段 A（loose 0 / strict 75，`12` §3），**实测推翻 §2 初版「入口加 meta」方向**（Report-Only 不支持 meta）；阶段 B 收紧与真壳 14 项交接给其他代理，见 `12` §4/§5 |
 | 2 (P1) | ✅ **已修** | 新增 `.github/workflows/rust-gate.yml`（Windows + paths 过滤 + `cargo check --locked`），不动 `ci.yml` |
 | 3 (P1) | ✅ **已修** | `copy_entry_rec` 收 links、`fs.duplicateFolder` 回包条件键点名；`cargo check` rc0 |
 | 4–7 | ⏳ 待排期 | 生产 panic 复核、unwrap 面穷尽、桌面端真链门禁、巨型文件治理 |
