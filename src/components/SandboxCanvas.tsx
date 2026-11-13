@@ -27,6 +27,8 @@ import { type RenameTarget, type CreateTarget } from './SandboxFileTree';
 import { settingsStore, type SandboxSettings } from '../store/settingsStore';
 import { exportSvg, exportSvgString } from '../utils/sandboxExport';
 import { getHost, hostId } from '../lib/host/host';
+import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
+import { parseCanvasPush, canvasPushReply, type ParsedCanvasPush, type CanvasAck } from '../canvas/canvasCommands';
 import { generateVerilog } from '../utils/sandboxVerilog';
 import { partSearchRegistry, collectPartHits } from '../lib/partSearch';
 import ContextMenu, { type ContextMenuItem } from './ContextMenu';
@@ -61,6 +63,12 @@ import { buildCellMenuItems } from '../lib/sandboxCellMenu';
 import { getWaveChannels, getWaveSample } from '../lib/sandboxWaveBridge';
 // 示例插入的 id 批号计数器（模块级可变，故意留在消费方而非 catalog）
 let EXAMPLE_SEQ = 0;
+
+/** 宿主回执上行：两壳共用 acquireVsCodeApi().postMessage（桌面壳垫片同一条）；
+ *  拿不到通道时静默跳过回执，⛔ 抛异常（浏览器预览 / 无头环境）。 */
+function postCanvasAck(reply: CanvasAck): void {
+  try { getVsCodeApiOrNull()?.postMessage(reply); } catch { /* 无宿主通道：静默 */ }
+}
 
 interface Props {
   theme: 'dark' | 'light';
@@ -2868,6 +2876,44 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     showToast(carried ? t('已导出 {name}（含 {count} 个部件定义）', { name: baseName(cur.name), count: carried }) : t('已导出 {name}', { name: baseName(cur.name) }));
   };
+
+  // ---- 新协议层：宿主 push（带 cmd）→ 沙盒能力（带 id 回执）------------------
+  // 这些 handler 每次渲染重建（闭包吃 running / activeFile 等），故用 ref 持有"本次渲染"
+  // 的最新闭包；监听只注册一次（cleanup 移除），⛔ 重复注册、⛔ 捕获过期状态。
+  // 只映射本组件真有的能力；simWave / simInputs / exprGenerate 本档未接，回 ok:false
+  // （诚实拒单，⛔ 静默让宿主等超时；后续在此补 case 即可扩展）。
+  const canvasPushRef = useRef<(p: ParsedCanvasPush) => boolean>(() => false);
+  canvasPushRef.current = (p) => {
+    switch (p.cmd) {
+      case 'simToggle': handlePlayPause(); return true;
+      case 'simStep': handleStep(); return true;
+      case 'simReset': handleReset(); return true;
+      case 'simSpeed': {
+        const ms = p.args.ms;
+        if (typeof ms === 'number') settingsStore.setSandboxSettings({ simSpeedMs: ms });
+        return true;
+      }
+      case 'exportSvg': handleExportSvg(); return true;
+      case 'exportNetlist': handleExportNetlist(); return true;
+      case 'exportJson':
+        if (activeFile) { handleExportDjs(activeFile); return true; }
+        return false;
+      default:
+        return false;
+    }
+  };
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      const p = parseCanvasPush(ev.data);
+      if (!p) return;   // 旧包 / 无关包：沙盒本就无旧接收臂，忽略
+      const ok = canvasPushRef.current(p);
+      if (p.id !== undefined) {
+        postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on sandbox canvas' }));
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   const handlePasteInto = (folder: string) => {
     const cb = fileClipboard;

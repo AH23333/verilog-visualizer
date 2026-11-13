@@ -1,0 +1,127 @@
+/**
+ * 宿主 push → 画布执行 的协议层（纯判据，不碰 DOM / React，可单测）。
+ *
+ * ── 背景 ────────────────────────────────────────────────────────────
+ * 宿主（Rust / Extension Host）此前只发**单向** push：
+ *   `{ vvh:'push', op:'compile'|'sim'|'export'|'configChanged', ... }`
+ * 没有回执，MCP 工具（sim.* / export.* / expr.*）无从知道指令落没落地。
+ * 本层把「画布指令」收成一份**稳定枚举 + 纯判据**：新包带 `cmd`（+ 可选 `id`），
+ * 执行侧据 `cmd` 映射到已有能力，带 `id` 时回一发 `canvasAck` 回执。
+ *
+ * ── 新包形状（宿主侧按这份发）──────────────────────────────────────
+ *   { vvh:'push', op:<CANVAS_PUSH_OPS 之一>, cmd:<CanvasCommand>, id?:string, args?:object }
+ *   · 推荐 `op:'canvasCmd'`（专用、零歧义）；也接受按域发的 `'sim'|'export'|'expr'`，
+ *     好让 MCP 工具名 sim.* / export.* / expr.* 与 op 对齐。
+ *   · `cmd` 是唯一决定动作的字段；`id` 有则回执带回同一个值。`args` 放该指令的参数。
+ *
+ * ── 回执形状（宿主侧按同一份形状接）────────────────────────────────
+ *   { vvh:'res', op:'canvasAck', id?, ok:boolean, payload:object }
+ *   宿主按 `op==='canvasAck'`（并兼容 `vvh∈{'res','push'}`）＋ `id` 认领，
+ *   `ok` 说指令有没有执行，`payload` 带补充（不支持时含 `reason`）。
+ *   webview→宿主走 `acquireVsCodeApi().postMessage`（VS Code 扩展 webview 与 Tauri
+ *   桌面壳垫片是同一条通道）；拿不到通道时执行侧静默跳过回执，⛔ 抛异常。
+ *
+ * ── 兼容纪律 ────────────────────────────────────────────────────────
+ * 旧包（op:'compile'|'sim'|'export'|'configChanged'，无 `cmd`）**刻意不进白名单或
+ * 因缺 `cmd` 返回 null** ⇒ `parseCanvasPush` 对旧包恒返回 null，旧接收臂照常工作。
+ * 「返回 null」＝不归新层接管，⛔ 不是把旧包拦下丢弃。
+ */
+
+/** 画布指令稳定枚举（执行侧按这张表映射能力，未在本组件实现的指令诚实回 ok:false）。 */
+export type CanvasCommand =
+  | 'simToggle' | 'simStep' | 'simReset' | 'simSpeed' | 'simWave' | 'simInputs'
+  | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'exprGenerate';
+
+export const CANVAS_COMMANDS: readonly CanvasCommand[] = [
+  'simToggle', 'simStep', 'simReset', 'simSpeed', 'simWave', 'simInputs',
+  'exportSvg', 'exportJson', 'exportNetlist', 'exprGenerate',
+];
+
+/** 允许承载画布指令的 op 白名单（其余 op＝旧包/无关包，一律返回 null 落回旧接收臂）。 */
+export const CANVAS_PUSH_OPS = ['canvasCmd', 'sim', 'export', 'expr'] as const;
+export type CanvasPushOp = typeof CANVAS_PUSH_OPS[number];
+
+/** export 系指令的 format 白名单（与 exportSvg/exportJson/exportNetlist 一一对应）。 */
+export const EXPORT_FORMATS = ['svg', 'json', 'netlist'] as const;
+export type ExportFormat = typeof EXPORT_FORMATS[number];
+
+/** simSpeed.ms 的合法区间（毫秒，含端点）。 */
+export const SIM_SPEED_MIN_MS = 1;
+export const SIM_SPEED_MAX_MS = 2000;
+
+/** 解析成功后的画布指令。`args` 为原 args 的浅拷贝（未知键原样保留＝忽略、不校验、不拒单）。 */
+export interface ParsedCanvasPush {
+  id?: string;
+  cmd: CanvasCommand;
+  args: Record<string, unknown>;
+}
+
+/** 回执。`vvh` 本层固定产出 `'res'`；类型标联合是给宿主看的——`'push'` 也按同一形状认。 */
+export interface CanvasAck {
+  vvh: 'res' | 'push';
+  op: 'canvasAck';
+  id?: string;
+  ok: boolean;
+  payload: Record<string, unknown>;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const isFiniteNumber = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
+
+const includesString = (list: readonly string[], v: string): boolean => list.includes(v);
+
+/**
+ * 把一条宿主 message 的 `data` 判成画布指令，判不了就返回 null。
+ * 严格校验：`vvh==='push'`、`op` 在白名单、`cmd` 在枚举；参数按指令逐一校验；
+ * 未知键一律忽略（不校验、不拒单）。
+ */
+export function parseCanvasPush(d: unknown): ParsedCanvasPush | null {
+  if (!isRecord(d)) return null;
+  if (d.vvh !== 'push') return null;
+  if (typeof d.op !== 'string' || !includesString(CANVAS_PUSH_OPS, d.op)) return null;
+  if (typeof d.cmd !== 'string' || !includesString(CANVAS_COMMANDS, d.cmd)) return null;
+
+  const cmd = d.cmd as CanvasCommand;
+  const id = typeof d.id === 'string' && d.id.length > 0 ? d.id : undefined;
+  // 未知键原样保留（可扩展：未来指令的新参数自动透传给执行侧）。
+  const args: Record<string, unknown> = isRecord(d.args) ? { ...d.args } : {};
+
+  // simSpeed：ms 必须是 1..2000 的有限数；缺参／越界／非数 ⇒ 整包拒。
+  if (cmd === 'simSpeed') {
+    const ms = args.ms;
+    if (!isFiniteNumber(ms) || ms < SIM_SPEED_MIN_MS || ms > SIM_SPEED_MAX_MS) return null;
+  }
+
+  // export：format 若带，必须落在白名单；缺席＝按 cmd 隐含格式，放行。
+  if (cmd === 'exportSvg' || cmd === 'exportJson' || cmd === 'exportNetlist') {
+    if ('format' in args) {
+      const fmt = args.format;
+      if (typeof fmt !== 'string' || !includesString(EXPORT_FORMATS, fmt)) return null;
+    }
+  }
+
+  return { ...(id !== undefined ? { id } : {}), cmd, args };
+}
+
+/**
+ * 生成一发回执。`d` 取解析结果（或任意带 `id?` 的对象）里的 id 原样带回，
+ * 宿主据此把回执配回原始 push。`payload` 浅拷贝，避免调用方后续改对象污染回执。
+ */
+export function canvasPushReply(
+  d: ParsedCanvasPush | { id?: string } | null | undefined,
+  ok: boolean,
+  payload: Record<string, unknown> = {},
+): CanvasAck {
+  const raw = isRecord(d) ? d.id : undefined;
+  const id = typeof raw === 'string' && raw.length > 0 ? raw : undefined;
+  return {
+    vvh: 'res',
+    op: 'canvasAck',
+    ...(id !== undefined ? { id } : {}),
+    ok,
+    payload: { ...payload },
+  };
+}

@@ -31,7 +31,8 @@ import { buildViewJson } from '../lib/verilog';
 import { getHost, hostFire, hostId, type HostConfig } from '../lib/host/host';
 import { srcParam, isDesktopShell } from '../lib/host/desktop';   // isDesktopShell：R344 AI 面双门控（用户硬尺②：扩展 webview 里⛔ 渲染）
 import { compileSourceViaBridge } from '../lib/bridgeCompile';
-import { notifyReady } from '../lib/host/vscodeHost';
+import { notifyReady, getVsCodeApiOrNull } from '../lib/host/vscodeHost';
+import { parseCanvasPush, canvasPushReply, type ParsedCanvasPush, type CanvasAck } from './canvasCommands';
 import { exportSVG, exportCircuitJSON, exportNetlistVerilog, type ExportOutcome } from '../lib/exportUtils';
 import { collectToFiles, stripBoundInlineJson, setBindingPolicy } from '../lib/gateSystem';
 import { collectLegacyItems, markLegacyMigrated, dismissLegacyMigration } from './legacyMigration';
@@ -40,6 +41,12 @@ import PartSearchDialog from '../components/PartSearchDialog';
 import { partSearchRegistry, isCanvasFindKey } from '../lib/partSearch';
 
 const DEFAULT_SPEED_MS = 10;
+
+/** 宿主回执上行：两壳共用 acquireVsCodeApi().postMessage（桌面壳垫片同一条）；
+ *  拿不到通道时静默跳过回执，⛔ 抛异常（浏览器预览 / 无头环境）。 */
+function postCanvasAck(reply: CanvasAck): void {
+  try { getVsCodeApiOrNull()?.postMessage(reply); } catch { /* 无宿主通道：静默 */ }
+}
 
 export default function CanvasApp({ paneActive }: { paneActive?: boolean } = {}) {
   const theme = useVscodeTheme();
@@ -239,6 +246,27 @@ export default function CanvasApp({ paneActive }: { paneActive?: boolean } = {})
     });
   }, [netlistVerilog, entryBase, reportExport]);
 
+  // ---- 新协议层：宿主 push（带 cmd）→ 编译画布已有能力 ----------------------
+  // 只映射本组件真有的能力；simReset / exprGenerate 编译画布没有（只读渲染、无表达式
+  // 生成器），返回 false ⇒ 带 id 时回 ok:false（诚实拒单，⛔ 静默让宿主等超时）。
+  const runCanvasPush = useCallback((p: ParsedCanvasPush): boolean => {
+    switch (p.cmd) {
+      case 'simToggle': setSimPaused((v) => !v); return true;
+      case 'simStep': canvasRef.current?.stepOnce(); return true;
+      case 'simSpeed': {
+        const ms = p.args.ms;
+        if (typeof ms === 'number') setSpeedMs(ms);   // parse 已保证 1..2000 有限数
+        return true;
+      }
+      case 'simWave': setWaveOpen((v) => !v); return true;
+      case 'simInputs': setInputsOpen((v) => !v); return true;
+      case 'exportSvg': doExportSvg(); return true;
+      case 'exportJson': doExportJson(); return true;
+      case 'exportNetlist': doExportNetlist(); return true;
+    }
+    return false;
+  }, [doExportSvg, doExportJson, doExportNetlist]);
+
   // ---- 复制到沙盒（B2）：主电路 + 全部子部件递归固化成 `folder/*.djs` 一批落工作区，
   //      子模块实例按 celltype 名绑定（同文件夹解析）——语义照抄旧 handleCopyToSandbox ----
   const handleCopyToSandbox = useCallback(async () => {
@@ -302,6 +330,16 @@ export default function CanvasApp({ paneActive }: { paneActive?: boolean } = {})
       const d = ev.data as {
         vvh?: string; op?: string; action?: string; format?: string;
       } & Partial<CompileJob> | undefined;
+      // 新协议层：带 cmd 的宿主 push → 执行 + 回执。旧包（无 cmd）parse 恒返回 null，
+      // 落回下面的旧 switch，⛔ 破坏既有 op:'compile'|'sim'|'export'|'configChanged' 行为。
+      const p = parseCanvasPush(d);
+      if (p) {
+        const ok = runCanvasPush(p);
+        if (p.id !== undefined) {
+          postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on compile canvas' }));
+        }
+        return;
+      }
       if (!d || d.vvh !== 'push') return;
       switch (d.op) {
         case 'compile':
@@ -327,7 +365,7 @@ export default function CanvasApp({ paneActive }: { paneActive?: boolean } = {})
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [runCompileJob, doExportSvg]);
+  }, [runCompileJob, doExportSvg, runCanvasPush]);
 
   // ---- Canvas 回调（App.tsx L618/713/761/771 同名残体）----
   const handleCanvasError = useCallback((msg: string) => {
