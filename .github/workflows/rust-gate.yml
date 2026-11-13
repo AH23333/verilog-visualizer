@@ -1,0 +1,51 @@
+# R457 审查 P1-2：给 Rust 面补一道自动化编译门。
+#
+# 为什么是独立 workflow 而不是往 ci.yml 加一步（ci.yml 文件头三条理由仍成立）：
+#   ① ci.yml 跑在 ubuntu-latest，而本仓 Rust 是 Windows 朝向（win32 命名管道 FFI、
+#      MoveFileExW、explorer raw_arg），Linux runner 编不过是假红；
+#   ② 用 `on.push.paths` 只在本 workflow 上过滤，前端门禁不受影响（workflow 级 paths
+#      不会连累 ci.yml 的 push/PR 触发）；
+#   ③ 只跑 `cargo check` 而非 `cargo test`：先挡住编译错误与 `include_str!` 名册的
+#      结构性破损。名册逐颗对账尺（cargo test 里 416 例）仍需本地跑，见
+#      docs/wb-found/09 §4 —— 后续把本 job 升级到 `cargo test` 要单独立项评估 runner 时长。
+#
+# 触发面刻意包含 shared/*.json：Rust 侧大量 `include_str!("../../shared/...")`
+# 编译期就把名册吃进二进制，改了名册而没同步 Rust 表，cargo check 未必红但
+# cargo test 的成对尺会红 —— 所以仍把这些路径纳入触发，让审查者在 PR 上看得见。
+name: Rust gate (cargo check)
+
+on:
+  push:
+    branches: [agent, main, master]
+    paths:
+      - 'src-tauri/**'
+      - 'shared/**'
+      - 'extension/api/vv-api.defaults.json'
+      - '.github/workflows/rust-gate.yml'
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'shared/**'
+      - 'extension/api/vv-api.defaults.json'
+      - '.github/workflows/rust-gate.yml'
+
+jobs:
+  cargo-check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      # check 不链接完整测试二进制，比 cargo test 便宜一档；但 wry/tauri 全栈首编
+      # 仍是分钟级，故单列 45 分钟预算且只在上述路径变更时触发。
+      - name: cargo check (desktop shell)
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked
