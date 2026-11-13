@@ -52,6 +52,12 @@ export function ensureSymbolIndex(build: () => Promise<ProjectSymbol[]>): Promis
     index = idx;
     inflight = null;
     return idx;
+  }).catch((e) => {
+    // R458 / zcode-found 01-P1-2：旧形失败后 inflight 永久停在 rejected promise
+    // （只有 fsChanged 的 invalidate 能解）⇒ Ctrl+T / # / F12 全部「盘点中」不再落定。
+    // 失败要清在途，让下一枪能重建；错误照旧抛给调用方说出口。
+    inflight = null;
+    throw e;
   });
   return inflight;
 }

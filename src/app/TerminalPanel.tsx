@@ -207,7 +207,10 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           let hasData = false;
           try {
             const r = await bridgeTermRead(id, seqRef.current);
-            if (disposed) return;
+            // R458 / zcode-found 01-P1-1：切 tab 后 attach() 已把 seqRef 归零、
+            // 换了 decoder；旧会话的在途回包若照写，会用旧的大序号覆盖新会话
+            // 并把旧数据写进当前屏（串屏／丢段）。会话 id 变了就直接丢这一发。
+            if (disposed || idRef.current !== id) return;
             seqRef.current = r.to;
             const note = r.lost ? lostNoteText(r.lost) : '';
             hasData = note !== '' || r.data !== '';

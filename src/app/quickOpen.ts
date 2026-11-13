@@ -81,7 +81,9 @@ export async function walkQuickOpenFiles(
   while (queue.length > 0 && !stopped) {
     if (opts.isCancelled?.()) return finish(files, visitedDirs, stopped, depthSkipped, entriesSkipped, false);
     const wave = queue.splice(0, QUICKOPEN_CONCURRENCY);
-    const results = await Promise.all(wave.map((dir) => listChildren(dir)));
+    // R458 / zcode-found 01-P1-2：旧形任一目录拒单（删除竞态/权限/宿主拒）＝整条
+    // Promise.all reject ⇒ 走树全废、快开清单永远「盘点中」。单目录失败只跳过那一支。
+    const results = await Promise.all(wave.map((dir) => listChildren(dir).catch(() => null)));
     const batch: string[] = [];
     for (let i = 0; i < wave.length; i++) {
       const dir = wave[i];
@@ -89,6 +91,7 @@ export async function walkQuickOpenFiles(
       if (dir !== '' && dir.split('/').filter(Boolean).length >= SCAN_DEPTH) { depthSkipped = true; continue; }
       visitedDirs++;
       const r = results[i];
+      if (!r) continue;
       if (r.truncated) entriesSkipped = true;   // 宿主 DIR_CHILDREN_CAP 咬过这层——回包只有前 5000
       for (const f of r.files) {
         if (files.length + batch.length >= FILE_CAP) { stopped = 'files'; break; }

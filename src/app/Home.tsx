@@ -183,8 +183,12 @@ export default function Home() {
   const createDoc = async () => {
     if (busy) return;
     setBusy(true); setErr(null);
+    // R458 / zcode-found 01-P1-3：旧形只在 catch 里复位 busy，成功一次后欢迎格
+    // 不重挂 ⇒ 三颗「新建电路文档」按钮永久 disabled。与同文件 initProject/
+    // openExample 同款，统一在 finally 复位。
     try { const r = await bridgeNewDoc('circuit'); requestIdeOpen({ kind: 'doc', path: r.opened }); }
-    catch (e) { setErr(why(e)); setBusy(false); }
+    catch (e) { setErr(why(e)); }
+    finally { setBusy(false); }
   };
   // W3／R409·#31：初始化 .vv 骨架（宿主幂等——已存在一颗不覆只补缺；回话＝created/kept 报告，
   // 扩展壳同语义主人 `verilogViz.initProject` 命令，两壳各一条首跑写出腿）。
