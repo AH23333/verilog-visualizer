@@ -485,9 +485,15 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
             let id = args.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
             let since = args.get("since").and_then(|v| v.as_u64()).unwrap_or(0);
             let s = own_session(id, args)?;
-            let (data, from, lost) = s.ring.lock().unwrap().read_from(since);
+            // R460：read_from 与 next_seq 同 guard——旧形两锁之间 append 线程可写入，
+            // to 会跳过未读字节（前端 seqRef=to 直接跳段＝输出静默丢）。单锁原子取。
+            let (data, from, lost, to) = {
+                let g = s.ring.lock().unwrap();
+                let (d, f, l) = g.read_from(since);
+                (d, f, l, g.next_seq())
+            };
             let mut out = json!({
-                "data": b64e(&data), "from": from, "to": s.ring.lock().unwrap().next_seq(),
+                "data": b64e(&data), "from": from, "to": to,
                 "exited": s.exit_code.lock().unwrap().is_some(),
             });
             if let Some(code) = *s.exit_code.lock().unwrap() { out["exitCode"] = json!(code); }

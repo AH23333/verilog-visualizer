@@ -7640,6 +7640,8 @@ const DIR_CHILDREN_CAP: usize = 5000;
 /// copyPath 的字节帽（R386）：复制过网要整颗读进内存（盖前快照照网那一支），帽与删面同族
 /// （DELETE_SNAPSHOT_BYTES_CAP＝64MB——"够用且⛔ 让网长成盘洞"的同一条裁量）。
 const COPY_BYTES_CAP: u64 = 64 * 1024 * 1024;
+/// R392 深自检（②N5）：copyPath 目录支**聚合**字节帽（64MB——与删面同族裁量；单颗帽管不住总和）。
+const COPY_AGGREGATE_BYTES_CAP: u64 = 64 * 1024 * 1024;
 /// copyPath 目录整拷的颗数帽（R419）：两段式先把整夹清单读进内存——夹比树深更能藏东西，
 /// 棵数先封顶（帽与 SCAN_CAP/删面同族的"够用且防失控"裁量）。
 pub(crate) const COPY_FILES_CAP: usize = 400;
@@ -7831,6 +7833,12 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
             if *size > COPY_BYTES_CAP {
                 return Err(errf("TOO_LARGE", format!(
                     "copyPath 没拷：{from} 里的 {rel} 有 {size} 字节超过拷贝帽 {COPY_BYTES_CAP}——先拆大件（帽与删面同族的产品裁量）")));
+            }
+            // R392 深自检（②N5）：聚合字节帽——逐颗 64MB 各自合格但总和无界（400×64MB=25.6GB 全量进
+            // 内存），与删面 DELETE_SNAPSHOT_BYTES_CAP 同族的漏配对。超＝整颗拒（⛔ 读一半落一半）。
+            if total + *size > COPY_AGGREGATE_BYTES_CAP {
+                return Err(errf("TOO_LARGE", format!(
+                    "copyPath 没拷：{from} 合计超聚合帽 {COPY_AGGREGATE_BYTES_CAP} 字节——拆批拷（单颗都在帽内，总和⛔）")));
             }
             let bytes = fs::read(root.join(rel))
                 .map_err(|e| errf("HANDLER_ERROR", format!("copyPath 读源失败：{rel}（{e}）")))?;

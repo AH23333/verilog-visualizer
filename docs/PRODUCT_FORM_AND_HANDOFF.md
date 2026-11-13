@@ -4121,3 +4121,12 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 - **队列现读（下一刀）**：**空（清账）**——R457 第三批（2026-11-14）按「先把不需要跑的做完」：更正 09 报告的生产 panic/unwrap 误判（复核后生产区 0 处真风险）、补真 junction 夹具单测验证递归拷贝不丢链接、产出 10-CSP 真机点验清单（Report-Only→收紧两阶段 + 14 项点验表）。CSP 本身未动，等用户按 10 §1→§3 跑完观测再定 B1/B2。
 - **队列现读（下一刀）**：**空（清账）**——R458（2026-11-14）按用户令收口 `docs/zcode-found/` 清单里不依赖真机的 P1：agent CJK panic、快照族 5 处第二写原语漏链接逃逸闸、agent stderr 管道死锁、Home 新建按钮 busy 卡死、TerminalPanel 切会话串屏、符号索引毒化与快开走树全废。`09` §6 误判已更正，逐条状态见 `docs/wb-found/11-zcode清单收口.md`。仍挂账 N5-N13、A-2 两壳分歧、watcher 事件风暴、r164 最小窗溢出、CSP（真机脚本在 `10`）。
 - **队列现读（下一刀）**：**空（清账）**——R459（2026-11-14）按「可验真机，你开测，更新交接文档，由其他代理开发」令完成 CSP 阶段 A 真机点验：实测推翻 `10` §1 的 Report-Only meta 方案（浏览器整条忽略＝假绿）、改走 HTTP 响应头自动观测，跑出 loose 0 条 / strict 75 条（`style-src-elem` 67 + `script-src-elem` 8）的真实数据；完整 Tauri 壳因 381 crate 全量重编译 + D 盘仅剩 5G 未跑通，14 项人工点验与阶段 B 收紧全部交接给其他代理。产品代码零改动，入口与结论见 `docs/wb-found/12-R459真机点验结果与CSP开发交接.md`。
+
+## 8I38. R460（#202 P0 深度自检修复批）：term 双锁丢字节＋agent_oc CJK panic＋copyPath 聚合帽＋readAnyText 账本闸——四刀手术（主控亲改，2026-11-14）
+
+- term.rs read：read_from 与 next_seq 单 guard 原子取（两锁间 append 写入＝to 跳字节）。
+- agent_oc.rs：字节切片字符边界回退（CJK panic＝sidecar 反堵假死）。
+- copyPath：聚合帽 64MB（总和无界 25.6GB→超即整颗拒）。
+- readAnyText：refuse_excluded_dirs 补闸（.vv/.git 账本档⛔ 文本预览；树照列分治）。
+- 读数：cargo 417/417＋vitest 2595/2595＋tsc/build rc=0。
+- **队列现读（下一刀）**：#161 → #181 → #202（R460 四刀已落；候命＝fileService 抽象层→r336 重写→剩余 P2（N6 锁统一/N9 主线程阻塞点验/N11 prune 进锁/N12 审计 roll/N13 parseFile 帽）→push（等用户））；在册开放三颗

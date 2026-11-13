@@ -298,7 +298,9 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                     let _ = app2.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": e }));
                 }
                 Err(_) => {
-                    eprintln!("[vv-agent-oc] 丢下 sidecar 的坏行: {}", &t[..t.len().min(200)]);
+                    let mut cut = t.len().min(200);   // R460：字符边界回退（CJK 行 200 落进多字节码点中间＝panic）
+                    while cut > 0 && !t.is_char_boundary(cut) { cut -= 1; }
+                    eprintln!("[vv-agent-oc] sidecar 坏行（截 200 字节）: {}", &t[..cut]);
                 }
             }
             let _ = &root_reader; // 读线程目前用不到根（restore 的根在挂账里自带），留位防误删
