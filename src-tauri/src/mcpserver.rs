@@ -1920,13 +1920,18 @@ fn fs_rename_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
 
 /// 复制一颗条目的体力活（fs.duplicateFile／fs.import 共用）：文件＝`fs::copy`；目录＝walk＋逐颗拷
 /// （⛔ 跟软链环——walk_subtree 同一颗不跟 symlink 的树）。⛔ merge：落点已在由调用方的 (n) 去重先挡。
-fn copy_entry_rec(src: &Path, dst: &Path) -> Result<u64, String> {
+/// R457 审查 P1-3：`walk_subtree` 的契约是「链接不跟、不丢、点名交调用方」
+/// （protocol.rs:7114-7116）。旧形把 links 传成临时 `Vec::new()` 当场丢掉 ⇒ 含
+/// junction/symlink 的源树静默少拷，回包还说「拷全了」。改为把清单交回调用方，
+/// 由 `fs.duplicateFolder` 按 `copy_path_at` 的先例回包点名（非空才带）。
+fn copy_entry_rec(src: &Path, dst: &Path) -> Result<(u64, Vec<String>), String> {
     if src.is_dir() {
         let mut files: Vec<(String, u64)> = Vec::new();
         let mut dirs_seen = 0usize;
         let mut dir_list: Vec<String> = Vec::new();
+        let mut links: Vec<String> = Vec::new();
         let base = src.to_string_lossy().replace('\\', "/");
-        crate::protocol::walk_subtree(&base, src, 0, &mut files, &mut dirs_seen, &mut dir_list, &mut Vec::new())?;
+        crate::protocol::walk_subtree(&base, src, 0, &mut files, &mut dirs_seen, &mut dir_list, &mut links)?;
         let mut total = 0u64;
         let pre = format!("{base}/");
         // 空目录保真拷（差分台格八·空目录 copy 族定案：目录的存在本身是被拷对象——扩展壳
@@ -1944,10 +1949,10 @@ fn copy_entry_rec(src: &Path, dst: &Path) -> Result<u64, String> {
             std::fs::copy(src.join(rest), &target).map_err(|e| errf("HANDLER_ERROR", format!("拷贝失败：{rest}（{e}）")))?;
             total += size;
         }
-        Ok(total)
+        Ok((total, links))
     } else {
         let n = std::fs::copy(src, dst).map_err(|e| errf("HANDLER_ERROR", format!("拷贝失败：{}（{e}）", src.display())))?;
-        Ok(n)
+        Ok((n, Vec::new()))
     }
 }
 
@@ -1976,7 +1981,7 @@ fn fs_duplicate_file_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask: 
     let name = scope.abs.rsplit('/').next().unwrap_or_default();
     let final_name = crate::protocol::unique_name(dir, name);
     let copy = dir.join(&final_name);
-    copy_entry_rec(&src, &copy)?;
+    let _ = copy_entry_rec(&src, &copy)?;   // 单文件支：links 恒空
     let copy_slash = copy.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "ok": true, "uri": copy_slash });
     if scope.outside { reply["outsideProject"] = json!(copy_slash); }
@@ -2030,7 +2035,7 @@ fn fs_duplicate_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask
     let name = scope.abs.rsplit('/').next().unwrap_or_default();
     let final_name = crate::protocol::unique_folder_name(dir, name);
     let copy = dir.join(&final_name);
-    copy_entry_rec(&src, &copy)?;
+    let (_bytes, links) = copy_entry_rec(&src, &copy)?;
     // 副本含 .djs ⇒ 副本层表缺席才建（仅工程内——工程外⛔ 落表，在册分岔）
     if !scope.outside && has_djs_under(&copy, 8) {
         let parent_rel = crate::protocol::dir_rel_of(&scope.rel);
@@ -2039,6 +2044,9 @@ fn fs_duplicate_folder_tool(root: &Path, args: &Value, _push: &dyn Fn(&str), ask
     }
     let copy_slash = copy.to_string_lossy().replace('\\', "/");
     let mut reply = json!({ "ok": true, "uri": copy_slash });
+    // R457 审查 P1-3：与 protocol.rs::copy_path_at 同款——树里的链接条目（不跟＝环/外锚
+    // 纪律）回包点名；非空才带＝不动形状基准，⛔ 让用户以为拷全了。
+    if !links.is_empty() { reply["links"] = json!(links); }
     if scope.outside { reply["outsideProject"] = json!(copy_slash); }
     Ok((reply, carded))
 }
@@ -2220,7 +2228,9 @@ fn fs_import_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
             crate::protocol::refuse_excluded_dirs(&rel_of_dest, "fs.import", "导入", true)?;
         }
         let dest = dir_path.join(&final_name);
-        copy_entry_rec(std::path::Path::new(&src_abs), &dest)?;
+        // fs.import 的语料案不含链接，links 在这里只做「不静默吞」的显式收下：
+        // 真出现链接也随 walk_subtree 的「不跟」纪律跳过，回包形状保持不变。
+        let (_bytes, _links) = copy_entry_rec(std::path::Path::new(&src_abs), &dest)?;
         if dscope.outside {
             written.push(dest.to_string_lossy().replace('\\', "/"));
         } else {
