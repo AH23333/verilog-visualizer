@@ -2963,3 +2963,31 @@ R475 地板：`new Circuit(layoutEngine:false)` 4200 器件 30.8s（≈n^1.9）�
 ### 纪律
 - 中断代理留下的未验证半成品（vite.config.ts）不收；探针垃圾按惯例不动（未跟踪 strays）。
 - 产品裁决 `.git/.vv` 完整性读写闸保持不动（用户令是「不屏蔽文件」，不是「放开仓库内部」）。
+
+## 卷一百零二 · R477 真机点验账（用户令「你可以直接真机测试」）（2026-11-14）
+
+### 链路
+1420 端口被 18:11 的僵尸 vite 占住 ⇒ 第一次起壳 6 秒退出（strictPort 报错），
+确认进程身份后释放该端口；带 `--remote-debugging-port=9222` 重起，
+`tauri run --no-default-features` 381 crate 全量 2m48s，窗口起、9222 LISTENING、
+CDP 探活 Edg/152.0.4191.66，主窗 `http://localhost:1420/app.html`（dev 态 http ⇒ route 拦响应头有效）。
+
+### 三段真机取证
+- A（新增 `scripts/realDeviceProbe.cjs`）：`vvh_request` 真打 + 垫片 message 收回包。
+  工程根 `src-tauri`；点开头目录全量列示；.github/.vscode/node_modules 写/读/内容逐字相等/清理 3/3；
+  .vv/.git 仍 BAD_REQUEST 完整性目录。⇒ R476 四处旧尺补漏在真机闭环。
+- B（R475 立项欠的 elkjs 档）：合成最小 digitaljs 单元复制放大（counter.djs 实为 jointjs cells，
+  ⛔ 冒充真品）。4/420/1400 器件，false 构造 11/326/2734ms、displayOn 84/2182/26265ms；
+  elkjs 构造 21/1201/3318ms、displayOn 284/5687/23144ms。
+  **结论改写根治方向**：冻窗主因是 displayOn 不是 new Circuit；R475 遮罩只让出构造前一帧，
+  止血后用户报障未解；worker 化方案册须连 paper 渲染一起拆，换布局引擎不是杠杆。
+- C（`csp-observe.cjs --cdp`）：strict 27（style 24/script 3，xterm 18/app.html 4/@vite/client 4
+  dev-only/themeTokens 1）、loose 0，两轮 0 pageError 0 阻断。dev-only 仅 4/27。
+
+### 边界（⛔ 写成已修）
+CSP 阶段 B 未做；digitaljs worker 化未做；14 项功能面只点了冷启动/资源管理器树与读写面/
+大电路构建基线/CSP 观测，其余如实归下一棒。`vite.config.ts` R475b 只有预构建缓存 4/5 命中的
+静态证据、缺端到端 reload 观测 ⇒ 仍不收、留工作树未提交。
+
+*取证口径：全部数字来自真 WebView2 页面内 performance.now() 与 securitypolicyviolation 事件；
+产物 .tmpbuild/r477-{host,circuit2,csp-strict,csp-loose}.{json,log}；交接见 docs/wb-found/13。*

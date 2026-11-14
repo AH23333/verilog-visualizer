@@ -61,6 +61,13 @@ capability ACL 管，而 `tauri.conf.json` 是 `csp: null` + `withGlobalTauri: t
 
 **回滚**：阶段 A 现在**不改任何产品文件**，停掉脚本 / 删 `.tmpbuild/*observe*` 即恢复。
 
+### R477 真壳实测读数（`--cdp` 模式已在完整 Tauri 壳跑通）
+`node scripts/csp-observe.cjs --cdp http://127.0.0.1:9222 --policy strict --duration 45`
+→ 真壳 WebView2 主窗 `app.html` **27 违规**（`style-src-elem|inline` 24、`script-src-elem|inline` 3；
+来源 xterm 18 / app.html 4 / @vite/client 4 dev-only / themeTokens 1），loose 对照 0，两轮 0 pageError。
+⇒ `script-src` 三颗内联都在入口 HTML（B2 外置比 B1 nonce 更稳）；`style-src unsafe-inline` 仍不能删。
+详见 `13` §4。
+
 ---
 
 ## 2. 阶段 B：收紧（只在阶段 A 数据支持时做）

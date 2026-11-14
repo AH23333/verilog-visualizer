@@ -7,6 +7,40 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R477（用户令·真机测试）：真壳 CDP 跑通＋三段真机取证（2026-11-14）
+
+> 用户令「你可以直接真机测试」。`12` §4 记的「真壳 CDP 链路未跑通」由本批补上；
+> **CSP 阶段 B 与 digitaljs worker 化根治仍未做**，交其他代理（见 `docs/wb-found/13`）。
+
+**真机链路**：清掉 1420 僵尸 vite 后带 `--remote-debugging-port=9222` 起 `pnpm app`
+（381 crate 全量 2m48s），CDP 探活 WebView2 Edg/152，主窗 `http://localhost:1420/app.html`。
+新增 `scripts/realDeviceProbe.cjs`（可复现探针，产物落 `.tmpbuild/r477-*`）。
+
+**A · R476 写面闸真机复验**：工程根 `src-tauri`，`childrenOf` 点开头目录全量列示；
+.github／.vscode／node_modules 三处 `writeTextFile` ok、`readAnyText` ok、内容逐字相等、
+`deletePath` 清理 3/3；`.vv`／`.git` 仍 BAD_REQUEST「完整性目录」。⇒「不屏蔽文件」两尺分家在真机成立。
+
+**B · 大电路基线（R475 立项欠的 elkjs 档）**：真机 WebView2 内合成最小 digitaljs 单元复制
+放大（口径明写，⛔ 冒充真品）：4/420/1400 器件，`false` 构造 11/326/2734ms、displayOn
+84/2182/**26265ms**；`elkjs` 构造 21/1201/3318ms、displayOn 284/5687/**23144ms**。
+⇒ **`displayOn` 才是冻窗主因**（比 R475 只测的 new Circuit 大一个数量级），R475 遮罩只让出
+构造前一帧 ⇒ 用户「编译大型电路卡死」在止血后未真正解决；根治方案册须连 displayOn/paper
+渲染一起拆，⛔ 只搬引擎或只换布局引擎。
+
+**C · CSP 阶段 A 真壳观测**：响应头下发 Report-Only，strict **27 违规**（style 24／script 3；
+来源 xterm 18／app.html 4／@vite/client 4 dev-only／themeTokens 1），loose **0**，两轮 0 pageError、
+0 阻断请求。⇒ `style-src unsafe-inline` 短期不能删（xterm 动态 style）；script 3 条都在入口
+HTML ⇒ B2 外置垫片比 B1 nonce 更稳；生产态仍需复测去 dev-only。
+
+**D · R475b**：预构建缓存命中 4/5 include 的 monaco 入口，但缺「首开 .v 不 reload」端到端
+观测 ⇒ `vite.config.ts` 仍保留工作树未提交、本批不收。
+
+**未点**：`10` §3 其余功能面（Yosys 全链／画布仿真交互／三路导出／审批浮卡／MCP 桥／
+doc 通道／设置页／换工程／扩展壳对照）如实归下一棒。
+
+**读数**：host 探针 rc0（3 放行／2 完整性拒／清理 3/3）、circuit 探针 rc0（6 档全返回无超时）、
+`csp-observe --cdp` strict/loose 双 rc0、真壳窗口全程存活。交接：`13-R477真机点验结果与后续开发交接.md`。
+
 ## [未发布 Unreleased] — R476（用户令·接力收口）：「资源管理器不屏蔽文件」四处旧尺补漏＋大电路预算减负（2026-11-14）
 
 > 接力现场：zcode/loomy 两条任务消息（①「资源管理器说了不要屏蔽文件，当前还是打不开一些文件」
