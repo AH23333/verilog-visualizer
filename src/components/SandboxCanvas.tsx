@@ -646,14 +646,22 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   }, [settings]);
 
   const gridSize = Math.max(1, settings.gridSize || 16);
+  // R392 深自检（①-P2-5）：gridSize 走 ref——pasteClipboard 直引 gridSize 变量导致身份随设置变
+  // ⇒ 大 effect 重跑 ⇒ historyRef 清零（undo 栈断，r18[8] 实测）。ref 断链：回调身份恒定，
+  // 实际值每次渲染同步（读方走 ref.current 拿现值）。
+  const gridSizeRef = useRef(gridSize);
+  gridSizeRef.current = gridSize;
   // MUST be stable: it is a dependency of the align/distribute/nudge callbacks, which are in
   // turn dependencies of the paper-building effect. Recreating it on every render makes that
   // effect re-run constantly and wipe whatever was just added.
+  // R392 深自检：⛔ [gridSize] dep——snapVal 内部走 settingsStore 动态读（现值），dep 冗余且
+  // 身份变化会连锁拖重 pasteClipboard → 大 effect → undo 栈断。空 deps＝恒定身份。
   const snapVal = useCallback((v: number) => {
     const s = settingsStore.getSandboxSettings();
     const g = Math.max(1, s.gridSize || 16);
     return s.snapToGrid ? Math.round(v / g) * g : Math.round(v);
-  }, [gridSize]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 动态读 store，⛔ dep（r18[8] undo 栈断根因）
+  }, []);
 
   // Create a cell by type at given position. `id` must be supplied at construction when
   // restoring a saved graph (see loadCells).
@@ -974,7 +982,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         cell = new digitaljs.cells.Subcircuit({
           type: 'Subcircuit', graph: inner, subcircuitGraph: serializeGraphCells(inner),
           celltype: c.celltype || '',
-          position: { x: snapVal((pos.x || 50) + gridSize), y: snapVal((pos.y || 50) + gridSize) },
+          position: { x: snapVal((pos.x || 50) + gridSizeRef.current), y: snapVal((pos.y || 50) + gridSizeRef.current) },
         });
         paper.model.addCell(cell);
         try {
@@ -985,7 +993,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         // R11.1：构造期参数必须在构造时给（事后 set 会被 digitaljs 的
         // _unsupportedPropChanges 回滚）——clipCellExtra 折 ctorParams 整套
         // ＋Memory 的 memdata 构造期注入（R28 根因链同一句）；注释另带 attrs/size。
-        cell = spawnCell(c.type, snapVal((pos.x || 50) + gridSize), snapVal((pos.y || 50) + gridSize), undefined,
+        cell = spawnCell(c.type, snapVal((pos.x || 50) + gridSizeRef.current), snapVal((pos.y || 50) + gridSizeRef.current), undefined,
           { ...clipCellExtra(c), ...(c.type === ANNOTATION_TYPE ? { attrs: c.attrs, size: c.size } : {}) });
       }
       if (!cell) continue;
