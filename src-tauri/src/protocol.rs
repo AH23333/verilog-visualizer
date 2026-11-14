@@ -6577,11 +6577,11 @@ fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str, alias_g
 /// 2026-11-05 方向 A 摘了（留版兜底，下面那段）；R386：射程那道拒也撤了——头上那段注释写明
 /// 域界保护转移给 `readSource`/`listSources` 的域过滤）。rel 必须已过 api_rel。
 pub(crate) fn write_text_at(root: &Path, rel: &str, content: &str, overwrite: bool, label: &str) -> Result<Value, String> {
-    let segs: Vec<&str> = rel.split('/').collect();
-    let (head, _base) = segs.split_at(segs.len() - 1);
-    if let Some(d) = head.iter().find(|s| is_excluded_dir_name(s)) {
-        return Err(errf("BAD_REQUEST", format!("{label} 没写：目标在被跳过的目录「{d}/」里（构建产物与依赖目录⛔ 归本工具改）")));
-    }
+    // R476（用户令「资源管理器不屏蔽文件」补漏）：R474 把 refuse_excluded_dirs 的名册换成
+    // 完整性集（只 .git/.vv），却漏了这颗**自己内联抄的旧扫描尺** ⇒ fs.writeTextFile /
+    // fs.appendTextFile 到 .github/ci.yml、.vscode/settings.json、node_modules/… 仍被拒；
+    // 与扩展壳 assertSourceWriteTarget 同族漏网，两壳同批收口＋源码钉防再分家。
+    refuse_excluded_dirs(rel, label, "写", false)?;
     let bytes = content.as_bytes();
     if bytes.len() as u64 > TEXT_WRITE_CAP {
         return Err(errf("TOO_LARGE", format!("{label} 没写：正文 {} 字节超帽 {}", bytes.len(), TEXT_WRITE_CAP)));
@@ -10417,8 +10417,17 @@ mod write_tests {
         let djs_ok = write_text_at(&root, "a.djs", "{\"cells\":[]}", true, "writeTextFile").expect("R386：扩展名任意（含 .djs）");
         assert_eq!(fs::read_to_string(root.join("a.djs")).unwrap(), "{\"cells\":[]}");
         let _ = djs_ok;
-        assert!(write_text_at(&root, "node_modules/x.v", "x", false, "writeTextFile").expect_err("依赖目录要拒").contains("跳过"));
-        assert!(write_text_at(&root, ".gitly/x.v", "x", false, "writeTextFile").expect_err("点开头目录要拒").contains("跳过"));
+        // R476：R474 把写面闸换成完整性集（只 .git/.vv），这两颗旧「依赖/点开头目录要拒」是
+        // 又一处漏随迁（TS 侧 extensionHost R190/N4 同批已换）。改成「完整性拒 + 依赖放行」对照：
+        // 完整性目录在落笔前被闸住；依赖/点开头目录先建父目录再写真放行（旧尺回潮＝红）。
+        assert!(write_text_at(&root, ".git/config", "x", false, "writeTextFile")
+            .expect_err("完整性目录要拒").contains("完整性目录"));
+        assert!(write_text_at(&root, ".vv/audit/x.jsonl", "x", false, "writeTextFile")
+            .expect_err("完整性目录要拒").contains("完整性目录"));
+        fs::create_dir_all(root.join("node_modules")).unwrap();
+        fs::create_dir_all(root.join(".gitly")).unwrap();
+        assert!(write_text_at(&root, "node_modules/x.v", "x", false, "writeTextFile").is_ok(), "R476：依赖目录该放行");
+        assert!(write_text_at(&root, ".gitly/x.v", "x", false, "writeTextFile").is_ok(), "R476：点开头目录该放行");
         assert!(write_text_at(&root, "sub/gone.v", "x", false, "writeTextFile").expect_err("父目录不在要喊住").starts_with("[API_NOT_FOUND]"));
         // 读写帽对齐（任务一）钉：旧 256KB 写帽下这格＝"打得开・改得动・存不了"正主（读帽 2MB
         // 吃得下、写帽当场拒）。现在 300KB 要写得进；而帽⛔ 拆——2MB+1 照样 TOO_LARGE（错误码语义不变）。

@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { ToolError } from './toolRegistry';
 import { writeWithSnapshotFs } from './snapshots';
 import { rt12BadSegmentOf } from './projectStore';   // RT-12：判官一颗主人（⛔ 第四颗抄本再漂）
-import { isExcludedDirName, SCAN_CAP } from '../../shared/projectScan';
+import { integrityDirHit, SCAN_CAP } from '../../shared/projectScan';
 import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
 import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
 
@@ -116,11 +116,13 @@ export async function listSnapshotVersions(root: vscode.Uri, rawRel: string, cap
  * `SnapshotRestore` 早写着；旧回包少这颗键＝键集偏离名册，被 RPC 线成对尺当场量出）。 */
 export async function restoreSnapshot(root: vscode.Uri, rawRel: string, seq: number): Promise<{ path: string; bytes: number; restoredFrom: number; snapshot: number | null; created: boolean }> {
   const rel = relOrBadArgs(rawRel, 'restoreSnapshot');
-  const segs = rel.split('/').filter(Boolean);
-  const badDir = segs.slice(0, -1).find((s) => isExcludedDirName(s));
+  const segs = rel.split('/').filter(Boolean);   // 落点重建（joinPath）仍用这颗
+  // R476：与写面同尺（完整性集）。旧形自己抄的扫描尺会把 R474 后已放开的
+  // .github/… 快照回退拒掉＝「能写、能留版、退不回来」的两阶段分家。
+  const badDir = integrityDirHit(rel, false);
   if (badDir) {
-    throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] restoreSnapshot 没退：${rel} 在被跳过的目录「${badDir}/」里`, '',
-      '那类目录⛔ 归回退网的账');
+    throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] restoreSnapshot 没退：「${badDir}/」是完整性目录`, '',
+      '.git/.vv 归仓库与回退网；其余目录自 R474 起可回退');
   }
   if (!Number.isInteger(seq) || seq < 1) {
     throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] restoreSnapshot 的 seq 不是版本号：${String(seq)}`, '', '可退的号问 listSnapshots');

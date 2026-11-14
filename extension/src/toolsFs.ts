@@ -10,7 +10,7 @@ import { registerTool, argUri, argUriScoped, argUriScopeOf, assertNotDisaster, o
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
 import { rootRel } from './verilogDomain';
 import { writeWithSnapshotFs, snapshotBeforeDelete, collectDeleteSnapshot } from './snapshots';   // R280／#179＋删除留版（2026-11-04）
-import { isExcludedDirName } from '../../shared/projectScan';
+import { integrityDirHit } from '../../shared/projectScan';
 import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
 } from './sandboxFiles';
@@ -412,11 +412,14 @@ function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string):
         throw new ToolError('BAD_REQUEST', escapeWhy(toolId, esc), '',
           '这颗链接指向工程外；改用工程内的真实目录，或先把链接从工程里移除');
       }
-      const badDir = segs.slice(0, -1).find((s) => isExcludedDirName(s));
+      // R476 补漏（R474 漏网）：这颗旧扫描尺把 .github/.vscode/node_modules/dist/target
+      // 全当写闸，与已换完整性集的桌面 write_text_at／examples.refuseExcludedDirsRel 分家。
+      // 统一到 integrityDirHit（只 .git/.vv；withTail=false＝尾段是文件名不查）。
+      const badDir = integrityDirHit(rel, false);
       if (badDir) {
         throw new ToolError('BAD_REQUEST',
-          `[API_BAD_REQUEST] ${toolId} 没写：目标在被跳过的目录「${badDir}/」里（构建产物与依赖目录⛔ 归本工具改）`, '',
-          '写工程源码树内的路径，如 top.v、tb/counter.v');
+          `[API_BAD_REQUEST] ${toolId} 没写：「${badDir}/」是完整性目录（仓库内部与审计账⛔ 归本工具改写）`, '',
+          '工程源码树内动手（node_modules/dist/.vscode 等自 R474 起开放；.git/.vv 归仓库与回退网）');
       }
       // 结构化产物黑名单（防破坏＝⛔ 绕过主人）：.djs 归编辑器保存、.verilogviz.json 归 bindings.set/complete
       const baseLower = segs[segs.length - 1].toLowerCase();

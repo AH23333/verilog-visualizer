@@ -77,10 +77,9 @@ pub(crate) fn list_versions(root: &Path, rel: &str, cap: usize) -> ListOut {
 /// 退回一版：把那颗槽的字节写回原路径（**这一枪自己也走网**，所以当前版不会丢）。
 /// 交回 `Err(带码句子)` 的唯一含义＝那一枪没动盘。
 pub(crate) fn restore(root: &Path, rel: &str, seq: u64, read_cap: u64) -> Result<RestoreOut, String> {
-    if rel.split('/').take(rel.split('/').count() - 1).any(|s| crate::protocol::is_excluded_dir_name(s)) {
-        return Err(crate::protocol::errf("BAD_REQUEST", format!(
-            "restoreSnapshot 没退：{rel} 在被跳过的目录里（那类目录⛔ 归本工具的网罩）")));
-    }
+    // R476：与写面同尺（完整性集）——旧形这颗自己抄的扫描尺会把 R474 后已放开的
+    // .github/… 快照回退拒掉＝「能写、能留版、退不回来」的两阶段分家。
+    crate::protocol::refuse_excluded_dirs(rel, "restoreSnapshot", "退", false)?;
     let slot = slot_path(root, seq, rel);
     if !slot.is_file() {
         let listed = list_versions(root, rel, usize::MAX).versions.into_iter().any(|v| v.seq == seq);
