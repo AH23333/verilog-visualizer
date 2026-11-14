@@ -3421,17 +3421,6 @@ fn clean_verilog_with_map(src: &str) -> (String, Vec<usize>) {
     (out, idx)
 }
 
-/// `lineAt`：原源字符下标 → 1 起行号（数 `\n`）。
-fn line_at_chars(src_chars: &[char], pos: usize) -> usize {
-    let mut line = 1;
-    let mut i = 0usize;
-    while i < pos && i < src_chars.len() {
-        if src_chars[i] == '\n' { line += 1; }
-        i += 1;
-    }
-    line
-}
-
 /// `\s+/g → ' '`（全 JS 空白集）——instances(main) Pass3 的折叠步（⇒ 折叠文本里空白只剩 `' '`）。
 fn collapse_js_spaces(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
@@ -3762,7 +3751,13 @@ pub(crate) fn parse_instantiations(src: &str) -> Vec<MainInst> {
     let defined = parse_verilog_modules_main(src);
     let (cleaned, src_idx) = clean_verilog_with_map(src);
     let chars: Vec<char> = cleaned.chars().collect();
-    let src_chars: Vec<char> = src.chars().collect();
+    // N13（02-host-rust）：行号折叠改**游标**——match 按扫描序单调前进（i 只前推、src_idx 逐格
+    // 递增 ⇒ src_pos 单调不减）⇒ 一根 chars 迭代器摊平 O(n) 折完所有行号，⛔ 为数换行再持第二份
+    // 整源 Vec<char>（res.parseFile 解析期两份 8B/字符同持＝内存放大那半颗）。折法与 line_at_chars
+    // 同语义：1 起行、数 `\n`、越界数完全源即止。
+    let mut src_chars = src.chars();
+    let mut src_at = 0usize;   // 游标已折过的原源字符数
+    let mut src_line = 1usize; // 游标所在行号
     let mut out: Vec<MainInst> = Vec::new();
     let mut i = 0usize;
     while i < chars.len() {
@@ -3816,9 +3811,17 @@ pub(crate) fn parse_instantiations(src: &str) -> Vec<MainInst> {
                 }
                 q += 1;
             }
-            // 行号：match.index＝**head 起点**（i 已推到 match_end——用进入时的那一格；`?? 0` 兜底同 TS）
+            // 行号：match.index＝**head 起点**（i 已推到 match_end——用进入时的那一格；`?? 0` 兜底同 TS）。
+            // 游标只前推（src_pos 随扫描序单调不减）＝与 line_at_chars 同语义的整段折行。
             let src_pos = src_idx.get(head_from).copied().unwrap_or(0);
-            let line = line_at_chars(&src_chars, src_pos);
+            while src_at < src_pos {
+                match src_chars.next() {
+                    Some('\n') => { src_line += 1; src_at += 1; }
+                    Some(_) => src_at += 1,
+                    None => break,   // 越界＝len 界（数完全源为止，行号停在全源行数）
+                }
+            }
+            let line = src_line;
             out.push(MainInst {
                 instance_name: inst,
                 module_name: module,

@@ -142,7 +142,12 @@ fn random_32() -> Option<Vec<u8>> {
     }
     #[cfg(not(windows))]
     {
-        fs::read("/dev/urandom").ok().filter(|b| b.len() >= 32).map(|b| b[..32].to_vec())
+        // N7（02-host-rust）：/dev/urandom 永不 EOF——`fs::read` 要读到 EOF 才收＝非 Windows 构建
+        // 上首用 MAC 钥匙即无限读＋内存无限涨。改 `File::open`＋`read_exact` 定量取 32 字节即回
+        // （同仓正例＝mcpserver.rs 管名 nonce 的随机支）。
+        use std::io::Read as _;
+        let mut buf = [0u8; 32];
+        std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut buf)).ok().map(|_| buf.to_vec())
     }
 }
 
@@ -662,6 +667,47 @@ pub fn log_ref(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u128,
     log_digest(root, tool, ref_name, verdict, ms, trace, &digest_of(args), note, subject, channel);
 }
 
+/* ── N12（02-host-rust）：审计账的滚动帽 ─────────────────────────────────────────
+ * 账只增不剪＝忙日几十 MB 后 sys.selfCheck／sys.readAudit 每次全量扫当日档（读侧只认主档那颗名字）。
+ * 修＝写侧滚动：落笔前查当日档大小，超帽把满档改名 roll 成 `trace-<日>.N.jsonl`（N=1..3 递增；
+ * 全满时 roll 前删同名 .3＝roll 档至多三颗，盘占用有界）。「今天那颗名字恒定可读」的语义不变——
+ * 主档恒 `trace-<日>.jsonl`（chrono::Local＝用户的今天），roll 只是把满档让位；读侧 selfCheck/
+ * readAudit 只读主档＝roll 后天然变小，⛔ 读侧加扫描。链语义：被切段连同整条 MAC 链整体搬进
+ * roll 档、新主档从空链起——读侧逐档验链各自自洽（seal 迁移枚举 trace-*.jsonl 会连 roll 档一起
+ * 过一遍，行都带签＝零改动；名册多出的 `<日>.N` 钉键按**档名**派生、读侧只按**请求日**查询＝惰性）。
+ */
+/// 滚动帽（字节）。同族裁量：账档大到几十 MB 就把 selfCheck 的全量扫盘拖慢——8MB 是「一天真忙」
+/// 与「账成了盘洞」的分界（读帽 SOURCE_READ_CAP_BYTES 的 4 倍＝单档账行数仍以千计）。
+const AUDIT_ROLL_BYTES: u64 = 8 * 1024 * 1024;
+
+/// 滚动本体：把当日满档 `path` 改名让位。交回是否滚成——滚不成（多半他壳持柄：守旗柄 DELETE
+/// ⛔ 让＝改名被 OS 拒）＝调用方照旧写满档（账行照记，帽下拍再试）。⛔ 在跨进程追加锁内调用
+/// （rename 与他壳 append 竞速的窗口收口）；生产路的调用方负责先丢自己的活柄。
+fn roll_audit_day(dir: &Path, path: &Path) -> bool {
+    let Some(stem) = path.file_name().and_then(|n| n.to_str()).map(|n| n.strip_suffix(".jsonl").unwrap_or(n).to_string()) else {
+        return false;
+    };
+    // roll 名 .1/.2/.3 递增占位；全满＝roll 前删同名 .3（Windows rename ⛔ 盖已有档，先删才占得回）
+    let target = (1..=3)
+        .map(|n| dir.join(format!("{stem}.{n}.jsonl")))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| {
+            let p = dir.join(format!("{stem}.3.jsonl"));
+            let _ = fs::remove_file(&p);
+            p
+        });
+    match fs::rename(path, &target) {
+        Ok(()) => {
+            eprintln!("[vv-audit] 当日账档超帽——满档让位 {} → {}", path.display(), target.display());
+            true
+        }
+        Err(e) => {
+            eprintln!("[vv-audit] 账档滚动没滚成（{} → {}: {e}）——照旧写满档，下拍再试", path.display(), target.display());
+            false
+        }
+    }
+}
+
 /// 同 `log_ref`，只把 argsDigest 的算法让给调用方（C8：sys.exec 的命令摘要＝「形状＋sha256 头＋
 /// 首行命令名」的专项脸——2026-11-08 裁断：记摘要不存全文；隐私纪律「⛔ 记原值」管文件正文，
 /// 命令行是审批卡已向用户全文展示过的那颗串＝摘要不过线）。
@@ -710,6 +756,14 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
     {
         let mut live = LIVE.lock().unwrap_or_else(|p| p.into_inner());
         let key = (root.to_path_buf(), day.clone());
+        // N12：落笔前查当日档大小，超帽先滚动。滚动要在**丢柄之后**（我们自己的守旗柄未放＝
+        // Windows rename 必拒）与本颗追加锁内（rename 与他壳 append 竞速的窗口收口）；滚成＝
+        // 重开的是空档（链从空起）、滚不成＝照旧写满档——两路都落到下面既有的「开柄＋seed
+        // 链尾」一支（seed 会认出新档/认出他壳续的行），⛔ 第二套开柄。
+        if fs::metadata(&path).map(|m| !m.is_dir() && m.len() > AUDIT_ROLL_BYTES).unwrap_or(false) {
+            drop(live.remove(&key));
+            roll_audit_day(&dir, &path);
+        }
         if !live.contains_key(&key) {
             match open_guarded_append(&path) {
                 Ok(fresh) => {
@@ -752,6 +806,11 @@ pub fn log_digest(root: &Path, tool: &str, ref_name: &str, verdict: &str, ms: u1
     }
     #[cfg(test)]
     {
+        // N12：测试支同帽（瞬开瞬关＝柄不在，rename 无阻碍）——滚成后 open_guarded_append
+        // 建出的就是空的新档，本行落进新主档、签名从空链起。
+        if fs::metadata(&path).map(|m| !m.is_dir() && m.len() > AUDIT_ROLL_BYTES).unwrap_or(false) {
+            roll_audit_day(&dir, &path);
+        }
         if let Some(k) = mac_key() {
             let m = sign_line(k, &last_signed_mac_of(&path), &line);
             line["mac"] = json!(m);
@@ -1516,6 +1575,50 @@ mod tests {
         fs2["mac"] = json!(sign_line(key, "", &forged));
         let (served, integ) = verify_day(&root, &format!("{}\n", serde_json::to_string(&fs2).unwrap()), "2020-03-01");
         assert!(served.is_empty() && integ["bad"] == json!(1), "升级后钉即生效: {integ}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// N12：审计账滚动——写超帽后主档变小、roll 档在、账行不丢（滚前那行整体搬进 .1、
+    /// 滚后的行落新主档）。反向自证：摘 log_digest 两支的查帽臂（或 roll_audit_day 的
+    /// rename）＝主档仍是满档＝本格红。
+    #[test]
+    fn audit_day_file_rolls_when_over_cap_and_keeps_every_line() {
+        let root = std::env::temp_dir().join(format!("vv-rollcap-{}", trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        // 一行大账（note 带真身＝账行原文照记）吹过 8MB 帽
+        let big = "x".repeat(9 * 1024 * 1024);
+        log(&root, "sys.ping", "auto", 1, "rollc001", &json!({}), Some(&big), "desktop", "ui");
+        let day = today();
+        let dir = root.join(".vv").join("audit");
+        let main = dir.join(format!("trace-{day}.jsonl"));
+        assert!(fs::metadata(&main).map(|m| m.len()).unwrap_or(0) > AUDIT_ROLL_BYTES, "夹具：第一行使主档超帽");
+        // 第二行触发滚动——满档让位 .1，本行落新主档
+        log(&root, "sys.ping", "auto", 1, "rollc002", &json!({}), None, "desktop", "ui");
+        let roll1 = dir.join(format!("trace-{day}.1.jsonl"));
+        assert!(roll1.exists(), "满档要 roll 成 .1 让位");
+        let main_len = fs::metadata(&main).map(|m| m.len()).unwrap_or(0);
+        assert!(main_len > 0 && main_len <= AUDIT_ROLL_BYTES, "滚后主档要变小: {main_len}");
+        assert!(fs::read_to_string(&roll1).unwrap().contains("rollc001"), "滚前那行要整体搬进 roll 档（账行不丢）");
+        assert!(fs::read_to_string(&main).unwrap().contains("rollc002"), "滚后的行落在新主档");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// N12 第二格：roll 名递增（.1/.2/.3）与 .3 回收——直接打 roll_audit_day（本格只量命名
+    /// 与回收，⛔ 真吹 8MB）。全满再滚＝roll 前删同名 .3 后占 .3（序号恒递增＝时间序可读）。
+    #[test]
+    fn roll_names_increment_and_the_third_slot_recycles() {
+        let root = std::env::temp_dir().join(format!("vv-rollname-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let main = dir.join("trace-2099-01-01.jsonl");   // 假日名——只量命名与回收，非真账
+        for (n, body) in [(1usize, "l1\n"), (2, "l2\n"), (3, "l3\n"), (4, "l4\n")] {
+            fs::write(&main, body).unwrap();
+            assert!(roll_audit_day(&dir, &main), "第 {n} 滚要滚成");
+            assert!(!main.exists(), "滚后主档让位（第 {n} 滚）");
+        }
+        assert_eq!(fs::read_to_string(dir.join("trace-2099-01-01.1.jsonl")).unwrap(), "l1\n", ".1 档内容原样");
+        assert_eq!(fs::read_to_string(dir.join("trace-2099-01-01.2.jsonl")).unwrap(), "l2\n", ".2 档内容原样");
+        assert_eq!(fs::read_to_string(dir.join("trace-2099-01-01.3.jsonl")).unwrap(), "l4\n", "全满时先删同名 .3（l3 让位）再占 .3");
         let _ = fs::remove_dir_all(&root);
     }
 }

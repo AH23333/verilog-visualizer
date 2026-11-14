@@ -126,9 +126,11 @@ const REEMIT_EVERY: Duration = Duration::from_secs(2);
 fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, caller: Option<&str>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
     let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
-    if let Ok(mut m) = PENDING.lock() {
-        m.insert(id.clone(), tx);
-    }
+    // N6（02-host-rust）：毒锁⛔ 静默跳过——`if let Ok` 把中毒那一拍吞掉＝这颗审批永远等满 540s
+    // 超时拒，而账上无一句原因（resolve 那头摘不到 tx 也只回 NOT_FOUND，两头都看不出为什么）。
+    // 沿毒锁取表（先例＝snapshots.rs 的 SNAP_WRITE_LOCK／mcpserver.rs 的 WORKBENCH_CTX——
+    // 这颗锁只护短临界区，毒源 panic 已在别处结算完，表内容照用）。
+    PENDING.lock().unwrap_or_else(|p| p.into_inner()).insert(id.clone(), tx);
     let mut event = json!({ "approvalId": id, "tool": tool, "facts": facts });
     if let Some(o) = outside { event["outside"] = json!(o); }
     if let Some(w) = warn { event["warn"] = json!(w); }
@@ -155,9 +157,8 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
         }
     };
     // 人答过＝resolve 已摘；超时/断流＝这里收尸，防 PENDING 攒僵尸（迟到的回执会吃 NOT_FOUND，正确）。
-    if let Ok(mut m) = PENDING.lock() {
-        m.remove(&id);
-    }
+    // N6：收尸同口径——毒锁静默跳过＝这颗 id 永远洗不掉（表攒僵尸）。
+    PENDING.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
     decision
 }
 

@@ -512,6 +512,9 @@ fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Vec<String> {
     });
     let file = std::env::temp_dir().join(format!("vv-claude-mcp-{}.json", std::process::id()));
     if std::fs::write(&file, cfg.to_string()).is_err() {
+        // N10（02-host-rust）：写失败要留痕——静默裸跑＝「桥为什么没挂上」没有一句下落
+        // （同函数上面两支都有 eprintln，口径照抄）。
+        eprintln!("[vv-agent] 桥配置写不进临时档（{}）——claude 以无桥裸模式运行", file.display());
         return Vec::new();
     }
     vec!["--mcp-config".to_string(), file.to_string_lossy().to_string(), "--strict-mcp-config".to_string()]

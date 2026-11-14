@@ -3108,11 +3108,23 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
 /// lite 栏＝既有 lite 镜像三颗。divergence／primitivesIgnored 差集**如实并呈**（dff 族＝P5 案底）。
 /// 三支归位与扩展壳同形：穿越＝BAD_ARGS（api_rel）；查无/目录＝**ok:true 的 verdict 支**（这颗把
 /// 「读不到/扩展名不认」当读数交，⛔ 错误信封）；帽＝`cap_lists_256`（256KB 折半）。
-/// ⚠ 这颗⛔ 2MB 读帽（契约没写＝扩展壳本就不拦；大档由回包帽收口）。
+/// ⚠ 读帽＝2MB（N13 起，正本＝`SOURCE_READ_CAP_BYTES`，错误面照 readProjectFile 那颗抄）。
+/// 注册表 description 里「⛔ 2MB 读帽」那半句归两壳镜像同批改——⛔ 单边改漂（tauriMirror ⑬）。
 fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> {
     let rel = crate::protocol::api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))
         .map_err(|e| ("BAD_ARGS".to_string(), e))?;
-    let raw = match std::fs::read(root.join(&rel)) {
+    // N13（02-host-rust）：读帽 2MB——res_read_project_file 有 SOURCE_READ_CAP_BYTES 这顶帽而这颗没有
+    // ＝agent 点名工程内任何 .v 的整读进解析器（回包帽收得住出口、收不住解析期内存）。错误面照
+    // readProjectFile 那颗逐字抄（TOO_LARGE＋同句＝读帽一族同口径）。metadata 先判＝超帽档⛔ 读进
+    // 内存（帽的意义就在这半）；档不在＝metadata 失败⇒落下面 fs::read 的 NOT_FOUND verdict 支（原路不变）。
+    let path = root.join(&rel);
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.len() > crate::protocol::SOURCE_READ_CAP_BYTES {
+            return Err(("TOO_LARGE".into(), crate::protocol::errf("TOO_LARGE",
+                format!("文件过大（{}B > 2MB）：⛔ 整读", meta.len()))));
+        }
+    }
+    let raw = match std::fs::read(&path) {
         Ok(b) => b,
         Err(_) => {
             return Ok(json!({ "path": rel, "verdict": "NOT_FOUND",

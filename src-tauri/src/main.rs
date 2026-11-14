@@ -118,6 +118,10 @@ fn spawn_project(window: &tauri::WebviewWindow, opened: PathBuf, launch: Project
 /// 「以文件夹打开项目」理念在首页的入口）。⚠ 这颗是 Tauri command 而⛔ 第 23 颗 RPC：
 /// 名册（vvh_request 的 method 表）是两壳镜像的对账锁，桌面壳本地窗操作走 command 面
 /// ⛔ 进那张名册（同 `vvh_request` 本身：command 面 vs RPC 面）。
+/// N9 裁量注：这颗保持同步 command——主线程驻留仅毫秒级（current_exe＋CreateProcess 立回＋
+/// 1-2 份小配置档写盘；错误路的 message 框是回调式，插件内部 run_on_main_thread 派发即回，
+/// desktop.rs:148 那把尺）；重活（child.wait、挑目录回调）全在旁线程。与 N9 点名的两颗重炮
+/// （选框挂着不动／换根带 1s probe）不一个量级，async 化零收益白改通道。
 #[tauri::command]
 fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) {
     let Some(dir) = root else { open_project(window); return; };
@@ -617,9 +621,13 @@ fn swap_root_core(
 
 /// R455／backlog §6-B 欠账收口：给 TS 一颗「挑目录把路径带回」的选框命令。旧状态：open_project 的
 /// 框住宿主异步回调里、TS 查无路径 ⇒「在本窗口打开文件夹」永远走诚实回退新窗——同窗换根
-/// （swap_project_root）明明已落地却拿不到原料。command 线程上 blocking 挑（⛔ set_parent：
-/// R336 的 rfd 异线程跨线程 owner 永挂坑，open_project 头注同一句纪律）；取消＝None＝调用方自己摆诚实脸。
-#[tauri::command]
+/// （swap_project_root）明明已落地却拿不到原料。blocking 挑跑在 async 命令线程（N9 收口：旧状
+/// `#[tauri::command]` 同步＝框开着的那段主线程事件泵停摆——本仓纪律 protocol.rs:75-78「不带
+/// async 的命令在主线程执行」，标记口径同 `vvh_request` 那颗 `#[tauri::command(async)]`）。
+/// ⛔ set_parent：R336 的 rfd 异线程跨线程 owner 永挂坑（open_project 头注同一句纪律）——
+/// blocking_pick_folder 无 parent 直挑（SpawnFx.pick_export 同款：插件 blocking_fn 内部把对话框
+/// 派上主线程起线程，本线程只等信道）；取消＝None＝调用方自己摆诚实脸。
+#[tauri::command(async)]
 fn pick_project_folder(app: tauri::AppHandle) -> Option<String> {
     let root = app.state::<AppState>().project_dir.lock().ok()?.clone();
     app.dialog().file()
@@ -633,7 +641,11 @@ fn pick_project_folder(app: tauri::AppHandle) -> Option<String> {
 /// §6-B 桌面通道（设计 §4 签名）。⚠ command 面 ⛔ 进 vvh_request 的 RPC 名册——扩展壳无换根能力，
 /// 同 `vvh_open_project` 那颗判（设计 §8 原拟落 protocol.rs；按 §4 的 command 形状与仓库
 /// command 面先例落 main.rs，protocol.rs 在途零触碰）。诚实信封：Err＝`小码: 文案`，旧根完好。
-#[tauri::command]
+/// N9 收口：整颗跑 async 命令线程（标记口径同 `vvh_request`／`pick_project_folder`）——换根的重活
+/// （canonicalize 校验＋watcher 重起＋mcpserver::ensure〔含 1s 退役 probe〕＋term::close_all＋
+/// user_tools 重装）全是线程安全件（fs/Mutex/emit），挪线程零行为差（ensure 的非主线程先例＝
+/// protocol.rs async 路 `ensure(cwd)`）。唯一 window 件（set_title）派回主线程做，见 Ok 臂。
+#[tauri::command(async)]
 fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_root: String) -> Result<serde_json::Value, String> {
     let state = window.state::<AppState>();
     // 归一化（canonicalize＋剥 verbatim）——标题/status/管道名三处吃普通路径，同 setup 那颗 norm。
@@ -660,7 +672,12 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
     match outcome {
         Ok(done) => {
             // 窗口标题是 Rust 持有的那一半（setup 同款 set_title）——换根即换，⛔ 等前端重拉。
-            let _ = window.set_title(&format!("{} — Verilog Visualizer", done.new_root.display()));
+            // 本命令 async＝跑在命令线程池，全函数唯一的 window 件派回主线程做（tauri 标准
+            // run_on_main_thread）：主线程只付一次派发开销、泵不停摆；回包形状零变（N9 纯搬家）。
+            let title = format!("{} — Verilog Visualizer", done.new_root.display());
+            let _ = app.run_on_main_thread(move || {
+                let _ = window.set_title(&title);
+            });
             // panic 留痕落点根跟工程走（设计 §3 未列此项：.vv/logs 旧档不动，新 panic 记新根）。
             protocol::note_panic_root(&done.new_root);
             // 换根＝桥换服务根（2026-11-08 裁断同批）：ensure 幂等键按根——旧根服务环戳醒退役，

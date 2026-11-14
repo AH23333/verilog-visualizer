@@ -294,8 +294,27 @@ fn append_index_line(root: &Path, line: &str) {
 }
 
 /// 帽：只留最近 `KEEP_SNAPSHOTS` 版。剪枝失败同样只出声（盘占用回收，⛔ 是那一枪的下落）。
+/// N11（02-host-rust）：整段「读 index→裁行→重写」是跨进程不设防的 RMWA——追加侧有
+/// append.lock 而这里没有＝两壳同工程时 A 壳在读→写窗口里，B 壳续的整行被重写抹掉
+/// （槽在盘上、索引行没了＝孤儿槽）。修＝全程拿同一颗 append.lock（append_index_line 那颗
+/// 同款 OS 字节锁）；锁序纪律照旧（SNAP——调用方三口已持——→ append.lock 最内层，⛔ 环）。
+/// 锁拿不到＝这一枪放弃剪枝（同 append 侧纪律：缺一次剪枝＝盘上多留几版，下枪写入再试；
+/// 无锁裸写＝撕账，整档读不出）。
 fn prune(root: &Path) {
     let dir = root_of_snapshots(root);
+    let _append_lock = match OpenOptions::new().read(true).write(true).create(true).open(dir.join("append.lock")) {
+        Ok(f) => match f.lock() {
+            Ok(()) => f,
+            Err(e) => {
+                eprintln!("[vv-host] 快照剪枝拿不到追加锁（这一枪放弃剪枝——槽与索引都还在盘上，下枪写入再试）: {e}");
+                return;
+            }
+        },
+        Err(e) => {
+            eprintln!("[vv-host] 快照剪枝追加锁开不成（这一枪放弃剪枝——槽与索引都还在盘上，下枪写入再试）: {e}");
+            return;
+        }
+    };
     let Ok(entries) = fs::read_dir(&dir) else { return };
     let mut seqs: Vec<u64> = entries
         .flatten()
