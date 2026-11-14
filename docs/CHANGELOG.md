@@ -7,6 +7,42 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R476（用户令·接力收口）：「资源管理器不屏蔽文件」四处旧尺补漏＋大电路预算减负（2026-11-14）
+
+> 接力现场：zcode/loomy 两条任务消息（①「资源管理器说了不要屏蔽文件，当前还是打不开一些文件」
+> ②「编译一些大型电路和仿真时会直接卡死，你需要进行优化」）均在**未完成**态中断。
+> R474/R475 已有提交，但工作树留着半成品（vite.config.ts 的 R475b、扩展差分基准占位符、探针垃圾）。
+
+**① 确证漏网（本批最重要）**：R474 把写面闸的**名册**换成完整性集（只 .git/.vv），却漏了四处
+**自己内联抄的旧扫描尺**：`protocol.rs::write_text_at`（桌面 fs.writeTextFile/appendTextFile）、
+`toolsFs.ts::assertSourceWriteTarget`（扩展同族）、`rollback.rs::restore` 与 `rollback.ts::restoreSnapshot`
+（回退网）。结果 .github/ci.yml、.vscode/settings.json、node_modules/dist/target 仍被拒写＝用户
+「还是打不开一些文件」正身；且「能写、能留版、退不回来」两阶段分家。四处统一到共享完整性闸，
+**扫描尺原样保留**（两尺分家纪律不破，.git/.vv 完整性裁决不动）。
+
+**随迁**：extensionHost R190/N4 两格旧拒单臂换成「完整性目录拒 + 依赖目录放行对照」（⛔ 删钉降绿）；
+扩展差分基准按 `VV_DIFF_UPDATE=1` 重录（6 行 msg/hint 族随 R474 换形，中断代理留下的占位符
+被台架算出的正确值覆盖）；新增 `integrityGateParity.test.ts` 6 格（源码钉＋纯判据钉＋真行为钉：
+真打 fs.writeTextFile / fs.appendTextFile 到 .github/.vscode 放行、.git 仍拦）。
+
+**② 性能（R475 止血之上的可验证减负，⛔ 冒充根治）**：新增 `src/lib/largeCircuitPolicy.ts`
+大电路预算一颗主人——器件 >1200 跳过 `foldArithConstants` 的整图 transform/深拷贝（Canvas.tsx 接线）；
+`simClock` 补 >10000 → 500ms 第四档（R475 上限 250ms 对 20000 器件单 tick 全图求值仍会饿死渲染）。
+`largeCircuitPolicy.test.ts` 6 格＋接线源码钉。**未做**：digitaljs worker 化（R475 立项根治线）、
+elkjs 档基线实测（生产布局引擎取 elkjs 而 R475 基线是 false；编译产物无坐标故不能降级）——如实移交。
+
+**中断现场处理**：`shared/differentialBaseline.ext.jsonl`（R474 遗留重录）随本批修正并提交；
+`vite.config.ts` 的 R475b（monaco optimizeDeps include，注释自述未实测）本批不收、
+保留在工作树未提交（下一棒要么真机验证冷启动收益后提交，要么回滚，⛔ 直接当成品）；
+探针垃圾（`src/t` 847KB protocol.rs 副本、`src-tauri/probe_*`、`CMSG474.txt`）按惯例不动。
+
+**读数**：定向 vitest 425/425（差分台／mcpBridge／新钉）、14/14（性能判据）、
+311/311（4 红文件空载复跑）；全量 vitest 空载 2631 通过 / 5 红＝2 条真回归
+（openItems 队列行格式，已修）＋3 个 5s 超时＋1 个 worker 启动超时，修正后 4 红文件单跑全绿；
+根 tsc 0・扩展 tsc 0・`vite build` rc0（2m57s）・`cargo check --locked` rc0（5m38s，8 个既有 warning）；
+全量 `cargo test` 417 通过 / 2 红 / 1 ignored（首跑 rustc 自身 0xc0000005 崩，降并发重跑通），
+2 红＝句柄计数噪音＋R474 漏随迁的 write_text_at 行为格（已修），`--test-threads=1` 单跑均绿。
+
 ## [未发布 Unreleased] — R475（用户令·性能线）：大型电路卡死止血——构建遮罩让帧＋20000 器件硬帽＋仿真步长自适应下限（实测基线在册）（2026-11-14）
 
 - **实测基线（真品 counter.djs 复制放大，浏览器探针亲测）**：digitaljs Circuit 构造（layoutEngine:false）14 颗=39ms、420=751ms、1400=3644ms、4200=**30869ms**——超线性（≈n^1.9），期间主线程全冻＝用户「编译大型电路直接卡死」正身。

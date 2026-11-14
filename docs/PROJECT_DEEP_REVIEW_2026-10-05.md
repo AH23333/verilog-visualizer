@@ -2914,3 +2914,52 @@ zcode 期卷号用二级标题 `## 卷N` 已写到卷九十九；本会话前期
 - 启动慢（报障③）与开 .v 慢（报障⑥）专项：vite 预构建缓存命中验证＋monaco/digitaljs 冷拉分档实测。
 
 *取证口径：基线数字全部 2026-11-14 浏览器探针亲测（真品转换＋复制放大法）；判卷读数＝tsc 0・vitest 227/227・eslint 0 error・pnpm build rc0。*
+
+## 卷一百零一 · R476 施工账：接力收口（四处旧尺补漏＋大电路预算）（2026-11-14）
+
+### 接力现场（如实）
+zcode/loomy 接手后两条任务均未完成即中断：①「资源管理器说了不要屏蔽文件，当前还是打不开一些文件」；
+②「编译一些大型电路和仿真时会直接卡死，你需要进行优化」。R474（写面闸收窄·两壳）与
+R475（大型电路止血·实测基线＋遮罩＋硬帽＋步长）已提交且各自终判全绿，但工作树留着
+`vite.config.ts`（R475b monaco 预构建，注释自述未实测）、`shared/differentialBaseline.ext.jsonl`
+（R474 扩展基准重录，hint 族被写成整句且留着批次占位符）、`src/t`（847KB protocol.rs 误拷副本）、
+`src-tauri/probe_*`、`CMSG474.txt`。
+
+### ① 「还是打不开一些文件」的正身（确证漏网，非产品裁决）
+`zcode-found/11` ⑧ 已核尸：**树列示是全量**（childrenOf 不排除），所以不是「看不见」，是「点了之后被拒」。
+R474 换的是 `refuse_excluded_dirs` / `refuseExcludedDirsRel` 的**名册**，但另有四处**自己内联抄的
+`is_excluded_dir_name` / `isExcludedDirName`** 没换：
+
+| # | 落点 | 影响 |
+|---|---|---|
+| 1 | `protocol.rs::write_text_at` | 桌面 fs.writeTextFile / appendTextFile 拒 .github/.vscode/node_modules/dist/target |
+| 2 | `toolsFs.ts::assertSourceWriteTarget` | 扩展侧同族，两壳一起漏 |
+| 3 | `rollback.rs::restore` | 桌面快照回退拒 → 能写能留版却退不回来 |
+| 4 | `rollback.ts::restoreSnapshot` | 扩展同族 |
+
+⇒ 四处统一到共享完整性闸（只 .git/.vv）。**扫描/搜索尺原样保留**（清单性能语义，R474 明定两尺分家）。
+
+### 随迁（⛔ 删钉降绿）
+- `extensionHost.test.ts` R190 ④ / N4 ④：旧「被跳过的目录」拒单臂换成 `.git/config` 完整性拒单
+  ＋循环外 `dist/…` 放行对照（反向自证，旧尺回潮即红）。
+- `shared/differentialBaseline.ext.jsonl`：`VV_DIFF_UPDATE=1` 重录，6 行 msg/hint 族随 R474 换形；
+  半成品把 `hintFamily`（折族）写成整句 hint 是错的，台架重录给出正确族。
+- `tests/unit/integrityGateParity.test.ts` 6 格：四处源码钉＋两壳名册同值＋扫描尺仍在＋纯判据
+  ＋真打行为钉（handleMcpLine 真打 .github/.vscode 放行、.git 仍拦）。
+
+### ② 性能：能安全落的减负（⛔ 冒充根治）
+R475 地板：`new Circuit(layoutEngine:false)` 4200 器件 30.8s（≈n^1.9），构建是主线程同步重活，
+不改库搬不动。**生产用 elkjs 布局引擎**（R475 基线是 false，elkjs 档立项欠测）——编译产物无坐标，
+降级成 false 会把器件堆在原点，不能降级。本批只做常数项：
+- `src/lib/largeCircuitPolicy.ts`：>1200 器件跳过 `foldArithConstants`（整图 transform＋深拷贝）；
+  `simIntervalFloorMs` 由 `simClock` 同一张表算，⛔ 第二份抄本。
+- `simClock` 补第四档 >10000 → 500ms（R475 上限 250ms 对硬帽边界 20000 器件的单 tick 全图求值
+  仍会把渲染饿死）；用户档更慢照 Math.max 尊重。
+- `largeCircuitPolicy.test.ts` 6 格（阈值边界＋四档逐格＋接线源码钉）。
+
+**仍欠真机**：digitaljs 构建/仿真 worker 化（R475 立项根治线）、elkjs 档基线实测、
+`vite.config.ts` R475b 的冷启动收益。这三条如实移交，不假装修好。
+
+### 纪律
+- 中断代理留下的未验证半成品（vite.config.ts）不收；探针垃圾按惯例不动（未跟踪 strays）。
+- 产品裁决 `.git/.vv` 完整性读写闸保持不动（用户令是「不屏蔽文件」，不是「放开仓库内部」）。
