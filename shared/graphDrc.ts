@@ -268,7 +268,17 @@ export function drcReply(path: string, bytes: number, text: string, args: { rule
   if (wanted.has('slice-gap')) {
     // 同源族＝in 端口落在同一颗 net 的 BusSlice 群；区间 [first, first+count) 对 [0,total) 求并
     const sliceNetOf = new Map<string, string>();   // sliceId → net
-    for (const n of nets) for (const m of n.members) sliceNetOf.set(m.cell, n.name);
+    // R481/#223：只收**负载端（in）**成员——旧形遍历全部 members 后写覆盖，
+    // BusSlice 的 in/out 都在 nets 里时分组键可能落 out net（次序依赖）：
+    // 同源异出的切片被拆家（漏报 gap）、异源同出的并家（误报）。与 buildCombGraph
+    // 的 loads 判据同形（driver＝out 端，其余＝负载）；先到先得，⛔ 次序抖动。
+    for (const n of nets) {
+      const drivers = new Set((n.drivers ?? []).map((d) => `${d.cell}\u0000${d.port}`));
+      for (const m of n.members) {
+        if (drivers.has(`${m.cell}\u0000${m.port}`)) continue;
+        if (!sliceNetOf.has(m.cell)) sliceNetOf.set(m.cell, n.name);
+      }
+    }
     const fam = new Map<string, DeviceRec[]>();     // net → BusSlice 族
     for (const d of devices) {
       if (d.type !== 'BusSlice' || !d.slice) continue;
