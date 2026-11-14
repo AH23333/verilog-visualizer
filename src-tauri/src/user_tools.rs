@@ -101,11 +101,14 @@ pub fn validate_manifest(m: &Value, builtin_ids: &[String]) -> Result<Manifest, 
     if builtin_ids.iter().any(|id| id.to_lowercase() == lower || id.to_lowercase() == format!("user.{lower}")) {
         return Err(bad(format!("name「{name}」撞内置/在册工具（不区分大小写）——自建工具的硬前缀是 user.")));
     }
+    // R482 §7-2：与 TS 正本对称——保留前缀排在形状闸之前、吃完整带点前缀（sys. 而非 sys）。
+    // 旧形 trim_end_matches('.') 去点后误拒 resume/systolic/hostmap/graphexpr/graphite 等合法裸名，
+    // 而带点全名又先被形状闸拒 ⇒ 同时是「误拒」与「死码」。夹具 userToolsFixtures.json 两壳同吃。
+    if RESERVED_PREFIXES.iter().any(|p| name.starts_with(p)) {
+        return Err(bad(format!("name「{name}」撞保留前缀（{}）", RESERVED_PREFIXES.join(" "))));
+    }
     if !name_re().is_match(&name) {
         return Err(bad(format!("name「{name}」不合 ^[a-z][a-z0-9]{{0,31}}$（小写字母开头，小写＋数字，≤32）")));
-    }
-    if RESERVED_PREFIXES.iter().any(|p| name.starts_with(p.trim_end_matches('.'))) {
-        return Err(bad(format!("name「{name}」撞保留前缀（{}）", RESERVED_PREFIXES.join(" "))));
     }
     let title = o.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
     if title.is_empty() || title.chars().count() > 60 {

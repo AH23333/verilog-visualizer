@@ -40,8 +40,12 @@ export function validateManifest(m: unknown, builtinIds: readonly string[]): { n
   if (builtinIds.some((id) => id.toLowerCase() === name.toLowerCase() || id.toLowerCase() === `user.${name.toLowerCase()}`)) {
     bad(`name「${name}」撞内置/在册工具（不区分大小写）——自建工具的硬前缀是 user.`);
   }
+  // R482 §7-2：保留前缀判据排在形状闸**之前**，且吃**完整带点前缀**（sys. 而非 sys）——
+  // 旧形 `p.slice(0,-1)` 去点后把 resume/systolic/hostmap/graphexpr/graphite 等合法裸名全误拒，
+  // 而带点全名（sys.x）又先被形状闸拒 ⇒ 这条判据同时是「误拒」与「死码」。
+  // 裸名正则不含点 ⇒ 合法裸名永远撞不到带点前缀；真撞的（sys.ping）才在这里被点名拒下。
+  if (RESERVED_PREFIXES.some((p) => name.startsWith(p))) bad(`name「${name}」撞保留前缀（${RESERVED_PREFIXES.join(' ')}）`);
   if (!/^[a-z][a-z0-9]{0,31}$/.test(name)) bad(`name「${name}」不合 ^[a-z][a-z0-9]{0,31}$（小写字母开头，小写＋数字，≤32）`);
-  if (RESERVED_PREFIXES.some((p) => name.startsWith(p.slice(0, -1)))) bad(`name「${name}」撞保留前缀（${RESERVED_PREFIXES.join(' ')}）`);
   const title = String(o.title ?? '');
   if (!title || title.length > 60) bad('title 必填且 ≤60 字');
   if (o.description !== undefined && String(o.description).length > 500) bad('description ≤500 字');

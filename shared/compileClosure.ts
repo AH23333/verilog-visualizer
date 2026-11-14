@@ -86,7 +86,10 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
     return bindCache.get(dir)!;
   };
 
-  const queue: Array<{ name: string; content: string; ownerRel: string }> = [{ name: entry, content: '', ownerRel: entry }];
+  // R482 §7-9-1：`content === undefined` 才是「待读」哨兵，⛔ 用真值性 `!content` 区分——
+  // 预填正文（.djs→Verilog 合成档、已读定义档）完全可能是空串，旧形会把它误判成待读项，
+  // 拿合成名去盘上重读 ⇒ 读不到 ⇒ `continue` ⇒ 整颗合成档**无声出闭包**（静默丢档边门）。
+  const queue: Array<{ name: string; content: string | undefined; ownerRel: string }> = [{ name: entry, content: undefined, ownerRel: entry }];
   seen.add(entry.toLowerCase());
   let entryText = '';
   let entryRead = false;         // 入口那颗到底读成功没有——空文件＝读成功而正文为空，⛔ 报成"读不到"
@@ -111,14 +114,16 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
   while (queue.length) {
     const item = queue.shift()!;
     let content = item.content;
-    if (!content) {
+    if (content === undefined) {
       const def = await readDefCached(item.name);   // 与 defMods 检查同一份缓存（环例化指回入口＝零重读）
       if (!def) continue;
       if (item.name === entry) entryRead = true;
       content = def.text;
     }
     files.set(item.name.toLowerCase(), { name: item.name, content });
-    if (!entryText) entryText = content;
+    // R482 同族收口：入口正文按「这一项就是入口」取，⛔ 用 `!entryText` 真值性——
+    // 入口是空文件时旧形会让下一颗依赖文件的正文顶替 entryText ⇒ 顶层名选错。
+    if (item.name === entry) entryText = content;
     const ovs = await bindingsForCached(item.ownerRel);
     // 批量预取（性能批①，`readTexts` 在场才走）：这颗文件的实例前沿要读的 def/部件一枪取回——
     // 桌面壳 RPC 回路 p50 9.8ms/枪 ⇒ 前沿 N 颗从 N 枪串行塌成 1 枪。语义逐颗同旧形：
