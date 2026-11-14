@@ -2991,3 +2991,40 @@ CSP 阶段 B 未做；digitaljs worker 化未做；14 项功能面只点了冷�
 
 *取证口径：全部数字来自真 WebView2 页面内 performance.now() 与 securitypolicyviolation 事件；
 产物 .tmpbuild/r477-{host,circuit2,csp-strict,csp-loose}.{json,log}；交接见 docs/wb-found/13。*
+
+## 卷一百零三 · R478 真机分段归因与方案册修正（2026-11-14）
+
+### 现场（如实）
+真壳沿用 R477 的 `pnpm app` + CDP 9222（Edg/152）；D 盘仅剩 2.4G ⇒ 本批**零 Rust 改动、
+不触发 cargo**，只动前端与文档。用户令「继续做」。
+
+### 两个可复现真机探针（新增 scripts/，产物 .tmpbuild/r478-*）
+- `renderCostProbe.cjs` 分段埋点：1400 器件 new Circuit 606ms / **displayOn 7365ms** /
+  4 趟后处理 177ms / batch 候选 153ms / valueLabel 一轮 24.5ms。⇒ displayOn 占 **97.6%**
+  同步时间（确认 13 §3）；**「合并 4 趟后处理成 startBatch+freeze」只省 24ms＝噪声级伪优化**。
+  读 public/digitaljs.js：`_makePaper` 已是 `freeze→resetCells→unfreeze` 批量路径
+  （vp.async:true），瓶颈是 jointjs 为每 cell 同步建 SVG view，⛔ 逐个 add 的旧猜测。
+- `renderWarmthProbe.cjs` 冷/热受控：预热 3 张小图后连续 3 张 1400 器件 displayOn
+  稳定 8–9s（1.14× 波动）⇒ **引擎预热不是根治杠杆**，R477 冷态 26s 是首帧一次性成本。
+  唯一根治线＝减 view 数（分批渲染/虚拟视口）或 worker 化连 paper 拆。
+  两条否决项已钉进 `13` §3/§7 与新建 `14` §3，防下一棒照旧口径做无用功。
+
+### 两处收口（已改产品代码）
+- 修确证 bug：`Canvas.tsx` 的「正在构建」遮罩（R475 加）只在 catch/cleanup remove，
+  成功路径不摘 ⇒ 编译完横幅永久挂着＝「一直卡在构建中」。成功路径双 rAF 那一拍补
+  remove，三处齐全；`largeCircuitPolicy.test.ts` 2 格反向自证钉。
+- 数据驱动减负：valueLabel 固定 300ms 全图扫描（真机 1050 连线一轮 24.5ms，
+  大图约 80ms/s 常驻）→ `valueLabelIntervalForSize` 按器件数降 1000/2000ms，
+  归判据主人 `largeCircuitPolicy`，小图零行为差异；真机 cache-buster 动态 import
+  复验加载正确（首枪 HMR 模块图陈旧，非产品问题）。
+
+### 验证
+`largeCircuitPolicy.test.ts` 12/12；根 tsc 0 / 扩展 typecheck 0；全量 `pnpm test`
+**229 文件 / 2650 测试全绿零红**（空载、未与 cargo 抢核）；`vite build` rc0（1m38s）；
+文档闸 27/27。Rust 面零改动未重跑 cargo。
+
+### 边界（⛔ 写成已修）
+displayOn 8 秒同步冻结**仍未解决**（worker 化根治候命）；CSP 阶段 B 未做；
+14 项功能面真机逐项点未做；遮罩修复的真机整链复验（真编译一个电路看横幅消失）未跑——
+Canvas 构建依赖 React 挂载 + Yosys 全链，本环境成本高，由源码钉+单测+两侧 tsc 守卫。
+`vite.config.ts` R475b 仍不收。详见 `docs/wb-found/14` §6。

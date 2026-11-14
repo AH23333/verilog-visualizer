@@ -7,6 +7,44 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R478（用户令·继续做）：真机分段归因 + 方案册修正 + 遮罩 bug/降频收口（2026-11-14）
+
+> 真壳沿用 R477 的 `pnpm app` + CDP 9222。本批**归因 + 否决 + 收口**，
+> ⛔ 假装修好：`displayOn` 同步冻结仍在，CSP 阶段 B / worker 化根治仍未做。
+
+**① 真机分段埋点（`scripts/renderCostProbe.cjs`）**：把 R477 的单点测量推进到分段归因。
+真 WebView2 页面内 performance.now()：1400 器件 new Circuit 606ms / **displayOn 7365ms** /
+4 趟后处理 177ms / batch 候选 153ms / valueLabel 一轮 24.5ms。⇒ `displayOn` 独占 **97.6%**
+同步时间（确认 `13` §3），**「合并 4 趟后处理成 startBatch+freeze」只省 24ms＝噪声级伪优化**。
+读库佐证：`_makePaper` 已是 `freeze→resetCells→unfreeze` 批量路径（`vp.async:true`），
+瓶颈是 jointjs 为每 cell 同步建 SVG view，不是逐个 add。
+
+**② 冷/热受控对比（`scripts/renderWarmthProbe.cjs`）**：R477 冷态 26s vs 本批热态 7.4s
+差 3.5×。预热 3 张小图后连续 3 张 1400 器件独立图 displayOn 稳定 8–9s（1.14× 波动）
+⇒ **引擎预热不是根治杠杆**，26s 是首帧一次性成本；根治只能减 view 数 / worker 化连 paper 拆。
+两条否决项已钉进 `13` §3/§7 与 `14` §3，防下一棒照旧口径做无用功。
+
+**③ 修确证 bug（构建遮罩成功路径不移除）**：R475 加的「正在构建（N 颗器件）…」横幅
+只在 catch/cleanup 里 remove，成功路径 try 走完没摘 ⇒ 编译完横幅永久挂着＝用户看到的
+「一直卡在构建中」。`Canvas.tsx` 成功路径双 rAF 那一拍（built+laid out+fitted）摘掉，
+三处 remove 齐全；`largeCircuitPolicy.test.ts` 加 2 格反向自证钉。
+
+**④ 数据驱动减负（valueLabel 大图降频）**：旧形固定 300ms 全图扫描 getLinks 逐条写 label，
+真机 1050 连线一轮 24.5ms（大图约 80ms/s 常驻，还叠在仿真全图求值上）。新增
+`valueLabelIntervalForSize`（≤1200→300ms / >1200→1000ms / >5000→2000ms）归判据主人，
+小图零行为差异；`Canvas.tsx` 定时器改吃 `budget.valueLabelIntervalMs`。真机 cache-buster
+动态 import 复验新判据加载正确（1200→300 / 1400→1000 / 5001→2000）。
+
+**验证**：`largeCircuitPolicy.test.ts` 12/12；根 tsc 0 / 扩展 typecheck 0；
+全量 `pnpm test` **229 文件 / 2650 测试全绿零红**（空载、未与 cargo 抢核）；
+`vite build` **rc0（1m38s**，Canvas 接线／判据主人改动可过 rollup，仅既有 chunk 大小警告）；
+文档闸 `openItems`/`selfClaims`/`tauriSurfaceGate`/`largeCircuitPolicy` **27/27 绿**。
+Rust 面零改动、未重跑 cargo。
+
+**读数**：`scripts/renderCostProbe.cjs` / `renderWarmthProbe.cjs`（可复现真机探针），
+.tmpbuild/r478-rendercost.{json,log}、r478-warmth.{json,log}、r478-domcheck2.json。
+交接：`docs/wb-found/14-R478真机分段与方案册修正.md`。
+
 ## [未发布 Unreleased] — R477（用户令·真机测试）：真壳 CDP 跑通＋三段真机取证（2026-11-14）
 
 > 用户令「你可以直接真机测试」。`12` §4 记的「真壳 CDP 链路未跑通」由本批补上；
