@@ -58,6 +58,7 @@
 | `17-R481三颗P1结案.md` | §7 P1 三颗（graphTiming 静默截断真因改正／graphDrc slice-gap 负载端分组／djsVerilog 向量门+归一化）两壳对称修、反向自证夹具、结案读数、Rust 编译环境缺口 | 接手代理 / graph 族内核 |
 | `18-R482两颗P2与R475b定谳.md` | §7 余下两颗 P2（保留前缀误拒两壳对称／compileClosure 预填空串静默丢档）先红后绿；R475b 用反事实冷启动探针对「挂 5 批的半成品」定谳 NO_EFFECT ⇒ 按 R476 裁决回滚销账；含三次判据自我修正留痕 | 接手代理 / 配置半成品处置 |
 | `19-R483大电路冻结根治.md` | 挂 8 批的 displayOn 8s 冻结根治：病根归因到 jointjs `Dh=1/0` 一次 batch 的 2103 次 updateView；纯应用层 hook `updateViewsBatch` 分帧（库零改动、小图零差异）；产品真码 headless Edge 反事实 2690→74.5ms、44 帧；含三条候选落刀点实测淘汰两条与边界 | 接手代理 / 大电路性能 |
+| `20-R484真机点验与R483复测.md` | 真壳 WebView2（CDP 9222）真机点验：R483 分帧收益真机复现（25×／44 帧）、真编译整链 PASS＋小图零回归、13 §6 功能面 10/10；含起壳两坑、dev watcher 与工程根重叠的发现与换根绕法、三次判据自我修正、现场还原 | 接手代理 / 真机点验 |
 
 > **18:30 追记**：`05` 里 3 个打包风险已按用户令**改掉并验证**（`extension/sync-webview.js` 逐文件同步 + `--verify`、`package` 脚本前置 verify、`.vscodeignore` 排除 `dist/soakLifecycle.cjs`、新增 `tests/unit/vsixWebviewParity.test.mjs` 9/9 绿 + 变异自证）。
 >
