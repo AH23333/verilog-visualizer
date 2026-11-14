@@ -17,10 +17,14 @@
  *     写回同样走 bridgeWriteTextFile；编辑器里开着的文件的躁动由 R423 外部改动链接手（既有链不碰）。
  * 边界自知（诚实）：例化判据是**行内形**（跨行例化 `NAME\n #(...)\n inst (` 认不出＝落 reference
  *   默认不勾——宁可少勾）；注释/字符串里的命中在 B49 扫描时就已等长置换（⛔ 进清单）。
- * 本文件＝判据＋台账＋编排（桥直用，externalChange 同款先例）；脸住 RenameReview.tsx（⛔ 这里写 JSX）。
+ * 本文件＝判据＋台账＋编排；脸住 RenameReview.tsx（⛔ 这里写 JSX）。
+ * fs 读链走 src/lib/fileService 抽象层（#202 R365 四切首个消费方：壳不感知——resolve 每次
+ * 现算；采集 walk＋逐颗读走它）；执行/撤销两腿照旧桥直用（bridgeWriteTextFile 的六道拒单＋
+ * 写前快照网同一体），R365 只切读链＝行为零变化。
  */
 import { t } from '../i18n';
-import { bridgeChildrenOf, bridgeReadSource, bridgeWriteTextFile } from '../lib/host/desktop';
+import { resolve } from '../lib/fileService';
+import { bridgeReadSource, bridgeWriteTextFile } from '../lib/host/desktop';
 import { walkQuickOpenFiles } from './quickOpen';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { refsWithContext } from './gotoDefinition';
@@ -163,19 +167,22 @@ export function closeRenameReview(): void {
 
 /* ── 编排（桥直用——读/写都现问宿主，⛔ 拿扫描期旧快照写盘）── */
 
-/** 跨文件全量命中采集（B61 感知链同一条走法：walkQuickOpenFiles＋逐颗 readSource；
- *  当前文件排除〔它的命中走 Monaco 原生〕；读不出＝诚实缺席计数）。 */
+/** 跨文件全量命中采集（B61 感知链同一条走法：walkQuickOpenFiles＋逐颗 readText〔fileService 抽象层，
+ *  桥 readSource 同一体——R365 四切首刀〕；当前文件排除〔它的命中走 Monaco 原生〕；读不出＝诚实缺席计数）。 */
 export async function collectCrossFileHits(
   word: string, currentPath: string | null, wordIsModule: boolean,
 ): Promise<{ hits: RenameHit[]; files: number; unreadable: number }> {
-  const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
+  // resolve 每次现算（⛔ 模块级冻结——探测必须每次现读，host.ts 形状 1 同款）；require ⛔ 收紧：
+  // 扩展壳缺 childrenOf 桌面独有桥，走树拒单在 walk 内逐目录吞掉（quickOpen 同款），行为与直摸桥一致。
+  const fileService = resolve();
+  const scan = await walkQuickOpenFiles((p) => fileService.childrenOf(p), {});
   const hits: RenameHit[] = [];
   let files = 0;
   let unreadable = 0;
   for (const rel of scan.files.filter(isVerilogPath)) {
     if (rel === currentPath) continue;
     try {
-      const hs = collectHitsInText(rel, (await bridgeReadSource(rel)).content, word, wordIsModule);
+      const hs = collectHitsInText(rel, (await fileService.readText(rel)).content, word, wordIsModule);
       if (hs.length > 0) { files += 1; hits.push(...hs); }
     } catch { unreadable += 1; }
   }
