@@ -11,11 +11,15 @@
  */
 import { t } from '../i18n';
 import { isDesktopShell } from '../lib/host/desktop';
-import { requestIdeOpen } from '../app/ideBus';
 
 export default function HomeLink() {
   if (!isDesktopShell()) return null;
-  // 两态共用一颗角标样式（fixed 位置/配色沿用原样，⛔ 壳内 button 另起一套长相）。
+  // R473（#202 用户报障③）：壳内⛔ 渲染——fixed 角标（left:10 top:10 z:4000）在壳里恰好压住
+  // dockview 的标签条/画布工具条（编译画布左上角那颗「‹ 首页」遮挡＝真窗实测 (296,81)）。
+  // 壳内回欢迎已有三路正主：活动栏/标签格/命令面板（openWelcome 主人 IdeShell:2686 在册）；
+  // 浮球重复同一功能＝纯遮挡。独立页（doc.html/index.html）没有壳导航，角标照旧（真跳 app.html）。
+  if (document.body.dataset.ideShell === '1') return null;
+  // 独立页两态共用一颗角标样式（fixed 位置/配色沿用原样）。
   const badgeStyle = {
     position: 'fixed', left: 10, top: 10, zIndex: 4000,
     padding: '3px 10px', borderRadius: 6,
@@ -23,22 +27,8 @@ export default function HomeLink() {
     border: '1px solid var(--border, #3a3a3a)',
     fontSize: 'var(--fs-sm, 12px)', textDecoration: 'none', opacity: 0.82,
   } as const;
-  // 壳标记渲染时读一颗：IdeShell 挂上 ⇒ 角标翻成"回欢迎格"事件钮；独立页没有标记 ⇒ 原锚点。
-  if (document.body.dataset.ideShell === '1') {
-    return (
-      <button
-        type="button"
-        data-testid="home-link-exit"
-        title={t('回到启动首页（工程文档列表）')}
-        style={badgeStyle}
-        onClick={() => requestIdeOpen({ kind: 'welcome' })}
-      >
-        ‹ {t('首页')}
-      </button>
-    );
-  }
   return (
-    <a href="app.html" title={t('回到启动首页（工程文档列表）')} style={badgeStyle}>
+    <a href="app.html" data-testid="home-link-exit" title={t('回到启动首页（工程文档列表）')} style={badgeStyle}>
       ‹ {t('首页')}
     </a>
   );

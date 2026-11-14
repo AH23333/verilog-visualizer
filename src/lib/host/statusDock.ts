@@ -16,6 +16,8 @@ import { bridgeStatus, type ShellStatus } from './desktop';
 
 let installed = false;
 let host: HTMLElement | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryDelay = 3000;   // R473：失败重试退避（3s 起、×2、帽 10s；成功即清）
 
 function line(s: ShellStatus | null, failed: boolean): string {
   if (!s) return failed ? t('姿态读数：问不出（status 读取失败）') : t('正在问宿主我在哪颗壳…');
@@ -54,13 +56,46 @@ function line(s: ShellStatus | null, failed: boolean): string {
 
 async function refresh(): Promise<void> {
   if (!host) return;
+  migrateIntoStatusbar();
   try {
     const s = await bridgeStatus();
     host.textContent = line(s, false);
     host.dataset.vvStatus = 'ok';
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }   // R473：成功即停重试
   } catch {
     host.textContent = line(null, true);
     host.dataset.vvStatus = 'fail';
+    // R473（#202 用户报障①）：boot 期首读失败后原形永不重试＝"问不出"恒挂（直调 status 早已
+    // 成功——桥晚到一拍而已）。退避重试：3s 起、逐次 ×2、帽 10s；成功即清（⛔ 桥起来还挂着 fail）。
+    if (!retryTimer) {
+      retryDelay = Math.min(retryDelay * 2, 10000);
+      retryTimer = setTimeout(() => { retryTimer = null; void refresh(); }, retryDelay);
+    }
+  }
+}
+
+/** R473：壳内角标搬进状态栏当末段（fixed 浮层在左下恰好盖住侧栏节尾注行＝遮挡出格）——
+ *  状态栏是 React 树，外来节点可能被对账收走 ⇒ 每次 refresh 检查在不在（不在＝重新认亲）；
+ *  独立页（doc/index）没有状态栏＝保持原浮层位。选择器/文本/textContent 语义一颗不动
+ *  （r195 活闸照读 data-vv-status）。 */
+function migrateIntoStatusbar(): void {
+  if (!host) return;
+  const inShell = document.body.dataset.ideShell === '1';
+  const sb = inShell ? document.querySelector('[data-workbench-statusbar]') : null;
+  if (sb) {
+    if (host.parentElement !== sb) {
+      host.style.cssText = 'font:11px/1.4 system-ui,-apple-system,sans-serif;'
+        + 'color:var(--ide-chrome-muted,#8b93a3);margin-left:10px;max-width:420px;'
+        + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;user-select:none;opacity:.85';
+      sb.appendChild(host);
+    }
+  } else if (!host.style.position) {
+    // 独立页／状态栏还没挂出来：原浮层位（R372 的抬升口径原样）
+    const shellNow = document.body.dataset.ideShell === '1';
+    host.style.cssText = 'position:fixed;left:10px;bottom:' + (shellNow ? '30px' : '8px') + ';z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
+      + 'color:var(--ide-chrome-muted,#8b93a3);background:var(--ide-chrome,rgba(18,21,28,.72));border:1px solid var(--ide-border,#2c313c);border-radius:6px;padding:3px 9px;'
+      + 'pointer-events:none;user-select:none;opacity:.85';
+    if (host.parentElement !== document.body) document.body.appendChild(host);
   }
 }
 
@@ -74,21 +109,16 @@ export function installStatusDock(): void {
     if (!document.body || host) return;
     host = document.createElement('div');
     host.setAttribute('data-vv-status', '');
-    // R372：壳内（IdeShell 有 22px 状态栏）角标抬到状态栏之上——原 bottom:8px 恰好压住『工程目录：…』
-    // 那行字（审查 P2-3）；画布/文档独立页没有状态栏，原位不动。
-    const inShell = document.body.dataset.ideShell === '1';
-    // R422：硬编码色换 --ide-* 令牌（壳内由 installThemeTokens 注入；画布/文档页无这些变量→回落原值）。
-    host.style.cssText = 'position:fixed;left:10px;bottom:' + (inShell ? '30px' : '8px') + ';z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
-      + 'color:var(--ide-chrome-muted,#8b93a3);background:var(--ide-chrome,rgba(18,21,28,.72));border:1px solid var(--ide-border,#2c313c);border-radius:6px;padding:3px 9px;'
-      + 'pointer-events:none;user-select:none;opacity:.85';
     host.textContent = t('正在问宿主我在哪颗壳…');
-    document.body.appendChild(host);
+    migrateIntoStatusbar();
     void refresh();
-    // 三触发：审批卡上下＋agent 事件流（done 后桥多半起了）；message 形状与 agentHost 同款过滤
+    // 三触发：审批卡上下＋agent 事件流（done 后桥多半起了）；message 形状与 agentHost 同款过滤。
+    // R473 加一腿：fsChanged（任意 push op）也刷——绑定/存盘那族事件常伴桥状态变化，且它是
+    // 桥活性最便宜的心跳（status 每读必进账的顾虑由退避重试的"成功即停"兜住，⛔ 灌水）。
     window.addEventListener('message', (ev: MessageEvent) => {
       const d = ev.data as { vvh?: string, op?: string, event?: { type?: string } } | undefined;
       if (!d || d.vvh !== 'push') return;
-      if (d.op === 'approval') void refresh();
+      if (d.op === 'approval' || d.op === 'fsChanged' || d.op === 'configChanged') void refresh();
       if (d.op === 'agent' && (d.event?.type === 'done' || d.event?.type === 'error')) void refresh();
     });
   };

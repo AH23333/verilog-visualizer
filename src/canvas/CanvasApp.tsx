@@ -56,7 +56,7 @@ function postCanvasAck(reply: CanvasAck): void {
  * 菜单（文件▸设置 Mod+,）与活动栏齿轮菜单——⛔ 浮球/浮钮回潮。独立页不传＝两脸照旧
  * （活闸 boot marker settings-entry 与 tauriMirror 的 agent-entry 源钉两不误）。
  */
-export default function CanvasApp({ paneActive, embedded = false }: { paneActive?: boolean; embedded?: boolean } = {}) {
+export default function CanvasApp({ paneActive, embedded = false, compileNonce }: { paneActive?: boolean; embedded?: boolean; compileNonce?: number } = {}) {
   const theme = useVscodeTheme();
   const canvasRef = useRef<CanvasHandle>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
@@ -172,7 +172,10 @@ export default function CanvasApp({ paneActive, embedded = false }: { paneActive
       return compileSourceViaBridge(selfSrc, cfg);
     }, selfSrc);
   }, [selfSrc, runCompileJob]);
-  useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // R473（#202 用户报障④）：compileNonce 进 deps——「编译并查看电路」在**同一颗源**上再按
+  // （retarget 不换 key＝不重挂＝旧形连闭包都不重算）时， IdeShell openCanvas 每次派发新 nonce
+  // 强制这一拍重跑：绑定表改没改、源码动没动，按下去都现算现判（⛔ 旧图旧错挂着冒充编译结果）。
+  useEffect(() => { if (selfSrc) void runSelfCompile(); }, [selfSrc, compileNonce]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- ⑧-2：桌面壳「保存 → 自动重编译」（用户裁决补的通路；扩展壳先例＝compilePanel.recompileOnSave）。
   //      事件源＝fsChanged 单腿（R371 watcher：壳内保存落盘与外部改盘都经它＝裁决的"含外部改动重载"）。
@@ -540,7 +543,7 @@ export default function CanvasApp({ paneActive, embedded = false }: { paneActive
                 : isDesktopShell()
                   ? errorCount
                     ? t('查看下方诊断，修改源码或绑定后重新编译。')
-                    : t('从首页选一份 Verilog 源码（或点左上角『‹ 首页』回去换一份），电路会显示在这里。')
+                    : t('从左侧工程文件（或 Ctrl+P 快开）选一份 Verilog 源码点「编译并查看电路」，电路会显示在这里。')
                   : t('在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。')}
             </div>
             {selfSrc && (

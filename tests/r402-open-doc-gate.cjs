@@ -157,7 +157,9 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     // ⚠ 先吃失败脸再吃成功脸：成功后欢迎页被开格让位（注行那张脸已经不在了），
     //   把注行断言排在成功之后就等于测一张已经不在脸上的表情。
     //   两支点**不同**的钮：失败腿点末颗、成功腿点首颗（＝example_and.v，落点名要上屏）。
-    await page.locator('[data-testid="home-link-exit"]').first().click();
+    //   R473：壳内 HomeLink 浮标退役（fixed 角标压标签条＝遮挡；壳内回欢迎走 ideBus 同一颗主人
+    //   ——与原钮的 onClick 同路，独立页 doc/index 的角标照旧不受影响）。
+    await page.evaluate(() => import('/src/app/ideBus.ts').then((m) => m.requestIdeOpen({ kind: 'welcome' })));
     const backHome8 = await waitUntil(page, () => document.querySelectorAll('button[data-home-example]').length > 0, { timeout: 8000 });
     await page.evaluate(() => { const d = window.__vvDesk; if (d) d.fail.example = '[API_BAD_ARGS] 假宿主拒这一发（活闸喂的失败脸）'; });
     let exFailNote8 = false;
@@ -263,14 +265,17 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     //   "行真上了屏・徽章真计数・点行真开到那颗档"三件活事。面板在 dockview 之外常驻
     //   （panelOpen 默认开），但照旧按 offsetParent 收窄（[12] 那课同款——防旧 DOM 假绿）。
     const cfgRows13 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-panel-row-config]')].filter((el) => el.offsetParent !== null).length >= 3, { timeout: 12000 });
-    const projRowText13 = await page.evaluate(() => {
-      const el = [...document.querySelectorAll('[data-workbench-panel-row-config]')].find((el) => (el.textContent || '').includes('.vv/project.json') && el.offsetParent !== null);
-      return el ? (el.textContent || '') : '';
+    // R473 重锚：问题面板缺省 **按文件分组**（problemsView groupMode 'file'）——路径住组头
+    // （.vv-bp-group-path），行文本只剩行号+消息。旧钉在行文本里找 `.vv/project.json`＝路径
+    // 已搬家的形状。现读：组头点名那颗档 → 组内首行（点行开档的断言语义不变）。
+    const projGroup13 = await page.evaluate(() => {
+      const g = [...document.querySelectorAll('[data-workbench-panel-group]')].find((el) => (el.textContent || '').includes('.vv/project.json') && el.offsetParent !== null);
+      return g ? (g.querySelector('[data-workbench-panel-group-path]') || {}).textContent || '' : '';
     });
     const badge13 = await page.evaluate(() => { const b = document.querySelector('[data-workbench-panel-badge]'); return b ? Number((b.textContent || '').trim()) || 0 : 0; });
     // 点行＝开到那颗档：点声明档那行 → 既有源码格 retarget＋focus（active tab 换成那颗档；
     // reveal 到行的真值归格内 Monaco——R384 那条链 [12] 已真过）。
-    await page.locator('[data-workbench-panel-row-config]', { hasText: '.vv/project.json' }).first().click();
+    await page.locator('[data-workbench-panel-group]', { hasText: '.vv/project.json' }).first().locator('[data-workbench-panel-row]').first().click();
     const projActive13 = await waitUntil(page, () => ((document.querySelector('.dv-tab.dv-active-tab') || {}).textContent || '').includes('project.json'), { timeout: 8000 });
     // W2／R418·MAP#15 深验：统一树 .djs 右键「设为部件／取消部件」活证——成对动词两颗在场
     // （data-vv-item 稳定锚）＋点「设为部件」＝setDocRole 真发到宿主边界（deskReadout 记账
@@ -356,7 +361,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[10] Home「打开工程目录」：那颗在欢迎页上还站着时两发真发到宿主（失败腿上屏・成功发⛔ 带路径实参）（W3／R413 活证）', !!dirBtn10 && dirErrNote10 && !!dirCall10 && dirOk10 && JSON.stringify(dirCall10.args) === '{}', 'btn=' + !!dirBtn10 + ' errNote=' + dirErrNote10 + ' call=' + JSON.stringify(dirCall10 && dirCall10.args) + ' ok=' + dirOk10);
     hard('[11] 那两颗配置档在源码格两张脸：失败腿＝"红线读不到"上屏＋只读那一句在场；成功腿＝readAnyText 到宿主＋checkConfigText 交的是编辑器正文＋屏幕上长出红色波浪线（W3／R415 活证）', !!cfgErrShown11 && !!roRo11 && !!cfgCall11 && bodyFed11 && !!cfgCall11b && readAny11 && !!squiggle11, 'errFace=' + cfgErrShown11 + ' readonly=' + roRo11 + ' callA=' + JSON.stringify(cfgCall11 && cfgCall11.args).slice(0, 80) + ' callB=' + JSON.stringify(cfgCall11b && cfgCall11b.args).slice(0, 50) + ' readAny=' + readAny11 + ' squiggle=' + squiggle11);
     hard('[12] 层表可编辑脸（roles 词错＝黄线，无只读句）＋声明档只读脸（坏 JSON＝红线）（W4／R416 活证）', metaSquiggle12 && metaNoRo12 && !!metaCall12 && metaFed12 && projSquiggle12 && projRo12 && !!projCall12, 'metaSq=' + metaSquiggle12 + ' metaNoRo=' + metaNoRo12 + ' metaCall=' + JSON.stringify(metaCall12 && metaCall12.args).slice(0, 70) + ' projSq=' + projSquiggle12 + ' projRo=' + projRo12 + ' projCall=' + JSON.stringify(projCall12 && projCall12.args).slice(0, 60));
-    hard('[13] 问题面板落行：配置档告警长成面板行（≥3 行・声明档行在场・徽章计数）＋点行开到那颗档（W4／R417 活证）', cfgRows13 && !!projRowText13 && badge13 >= 3 && projActive13, 'rows=' + cfgRows13 + ' projRow=' + !!projRowText13 + ' badge=' + badge13 + ' active=' + projActive13);
+    hard('[13] 问题面板落行：配置档告警长成面板行（≥3 行・声明档组头在场〔R473：路径住组头〕・徽章计数）＋点行开到那颗档（W4／R417 活证）', cfgRows13 && !!projGroup13 && badge13 >= 3 && projActive13, 'rows=' + cfgRows13 + ' projGroup=' + projGroup13 + ' badge=' + badge13 + ' active=' + projActive13);
     hard('[14] 统一树 .djs 右键角色两颗：「设为部件」真发 setDocRole 到宿主（doc/role 实参・回包被吃・错误脸零）＋.v 行反钉只长固化 ⛔ 长角色（W2·MAP#15 深验活证）', !!roleCall14 && roleCall14.args.doc === 'demo.djs' && roleCall14.args.role === 'part' && roleOk14 && roleErrClean14 && vRowShown14 && vRoleAbsent14 && perr.length === perr14, 'call=' + JSON.stringify(roleCall14).slice(0, 90) + ' ok=' + roleOk14 + ' errClean=' + roleErrClean14 + ' vRow=' + vRowShown14 + ' vRoleAbsent=' + vRoleAbsent14 + ' perr+=' + (perr.length - perr14));
     hard('[15] 统一树目录「复制→粘贴」：examples 夹右键复制＋demo.djs 行粘贴＝copyPath 真发到宿主（from/to 实参・回包 files 报整拷颗数被吃）＋树刷新后「examples 副本」夹行现形・错误脸零（W2·MAP#22 深验活证）', !!copyCall15 && copyCall15.args.from === 'examples' && copyCall15.args.to === 'examples 副本' && copyOk15 && dupRowShown15 && copyErrClean15 && perr.length === perr15, 'call=' + JSON.stringify(copyCall15 && copyCall15.args).slice(0, 90) + ' ok=' + copyOk15 + ' dupRow=' + dupRowShown15 + ' errClean=' + copyErrClean15 + ' perr+=' + (perr.length - perr15));
     hard('[16] 「审计部件绑定」广播真接到 doc 画布接收臂：ack 当场＋审计结果上屏（backlog §2 尾巴活证）', auditShown16 === 'shown', 'audit=' + auditShown16);

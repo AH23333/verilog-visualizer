@@ -780,7 +780,7 @@ export const EN: Record<string, string> = {
   '不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它': 'No host bridge: drafts stay inside the app and are never written to your project folder — the agent and version control cannot see them.',
   '文档与源码都来自工程目录；独立模式的草稿不写工程文件。': 'Documents and sources both come from your project folder; standalone drafts are not written to project files.',
   '这份源码没能编译：': 'This source could not be compiled: ',
-  '从首页选一份 Verilog 源码（或点左上角『‹ 首页』回去换一份），电路会显示在这里。': 'Pick a Verilog source from the start page (or use "‹ Home" at the top left to switch to another one); the circuit will appear here.',
+  '从左侧工程文件（或 Ctrl+P 快开）选一份 Verilog 源码点「编译并查看电路」，电路会显示在这里。': 'Pick a Verilog source from the Explorer (or Ctrl+P quick open) and press "Compile and View Circuit"; the circuit will appear here.',
   '重新读取并编译这份源码（在别的编辑器里改完就按这颗）': 'Re-read and compile this source (press after editing it in another editor)',
   '重新编译': 'Recompile',
   '编译诊断': 'Compile diagnostics',

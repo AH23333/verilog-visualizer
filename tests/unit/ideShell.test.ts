@@ -548,7 +548,9 @@ describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局�
     expect(homeCode, '卡片点击 preventDefault（href 只喂中键/回退面）').toContain('preventDefault()');
     // 咬**可执行码**（homeCode）——注释里提那串不算锚点在场（锚点被改发事件＝红）。
     expect(homeCode, '「doc.html#sb」独立卡的锚点保留（独立模式本就要离开壳＝纯锚点，不在事件列）').toContain('doc.html#sb');
-    expect(homeLinkCode, "壳内走 requestIdeOpen({kind:'welcome'})（回欢迎格——⛔ 整页跳 app.html 拆壳）").toMatch(/requestIdeOpen\(\{\s*kind:\s*'welcome'\s*\}\)/);
+    // R473（#202 用户报障③）：壳内⛔ 渲染——fixed 角标（left:10 top:10 z:4000）在壳里压 dockview
+    // 标签条/画布工具条＝遮挡（真窗实测 (296,81)）；回欢迎三路正主＝活动栏/标签格/命令面板。
+    expect(homeLinkCode, '壳内 return null（浮标退役——⛔ 压标签条）').toMatch(/ideShell === '1'\)\s*return null/);
     expect(homeLinkCode, '壳外保持 href="app.html"（独立页没有壳可回，真跳）').toContain('href="app.html"');
   });
 
@@ -2844,7 +2846,8 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(canvasAcode, 'SettingsDock 门控（壳内摘浮钮）').toContain('{!embedded && <SettingsDock top={104} />}');
     expect(docA, '文档页浮钮同款门控').toContain('{!embedded && <SettingsDock top={56} />}');
     // 兑现腿：壳侧两格递 embedded（画布/文档面板都挂壳内＝摘除落到用户眼前的面上）。
-    expect(shellA, 'CanvasPanel 递 embedded').toContain("<CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded />");
+    // R473：compileNonce 随行（同 src 再按「编译并查看电路」也强制重算闭包——绑定表现读现判）。
+    expect(shellA, 'CanvasPanel 递 embedded').toContain("<CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded compileNonce={nonce} />");
     expect(shellA, 'DocPanel 递 embedded').toContain('<DocApp embedded />');
     // 独立页两脸照旧：agent-entry 源钉仍在（tauriMirror ①-j 的字面钉——锚点纪律不破）；
     // settings-entry（活闸 boot marker，r164/r195/r245/r339/r92 的锚）住 SettingsDock 本体＝零碰。

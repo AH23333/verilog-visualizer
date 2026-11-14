@@ -1444,6 +1444,9 @@ function WelcomePanel() {
  *  key={src ?? ''}：换源＝旧画布整颗卸掉重挂→CanvasApp 自动重编译新 src；''＝空白画布。 */
 function CanvasPanel(props: IDockviewPanelProps) {
   const src = (props.params as { src?: string | null } | undefined)?.src ?? null;
+  // R473（#202 用户报障④）：nonce＝「编译并查看电路」每次派发的新值（openCanvas retarget 每次现造）
+  // ——同 src 再按也强制重算闭包（绑定表改没改都现判），⛔ 旧图旧错挂着冒充编译结果。
+  const nonce = (props.params as { nonce?: number } | undefined)?.nonce;
   setSrcOverride(src);
   // paneActive＝Ctrl+F 部件搜索的分流信号（isCanvasFindKey——⛔ 全窗口拦：本格不在活动时焦点在
   //  树/别格按 Ctrl+F 也弹部件搜索＝抢别格的枪；⇔ SourcePanel 的 isActive 同款房规）。
@@ -1452,7 +1455,7 @@ function CanvasPanel(props: IDockviewPanelProps) {
       {/* R466（用户验收①⑥）：embedded＝壳内面板画布——画布自带的浮动 AI 球（agent-entry）与
           设置浮钮（SettingsDock）都是**独立页**的脸；进壳后 AI 走壳 AI 面板（活动栏/查看菜单/
           命令面板三路）、设置走顶部菜单（文件▸设置 Mod+,）与活动栏齿轮——⛔ 浮球/浮钮回潮。 */}
-      <CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded />
+      <CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded compileNonce={nonce} />
     </div>
   );
 }
@@ -2547,16 +2550,19 @@ export default function IdeShell() {
   };
   const openCanvas = (src: string | null, name?: string) => {
     if (!api) return;
+    // R473（#202 用户报障④）：nonce 每次现造——retarget（同 src 再开）也强制 CanvasApp 重算闭包
+    // （绑定表/源码现读现判）；key 仍＝src（不重挂、面板状态不丢），nonce 只拨重编译那一拍。
+    const nonce = Date.now();
     const existing = api.getPanel('canvas');
     if (existing) {
-      existing.api.updateParameters({ src });
+      existing.api.updateParameters({ src, nonce });
       existing.api.setTitle(baseOf(name ?? t('电路画布')));   // B56：label＝基名
       existing.focus();
       wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
       return;
     }
     const anchor = editorAnchorPanel();
-    api.addPanel({ id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布')), params: { src }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    api.addPanel({ id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布')), params: { src, nonce }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
   };
   const openDoc = (path: string, name?: string) => {
     if (!api) return;
