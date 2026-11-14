@@ -7,6 +7,65 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R483] — 2026-11-15 大电路 `displayOn` 8 秒同步冻结根治（分帧渲染）
+
+> 用户令「继续根治」。审查档 `GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 按 mtime 复核仍停
+> 22:07/258 行无新提醒；真壳 CDP 9222 已下线 ⇒ 用 headless Edge 真浏览器（内置 HTTP server，
+> ⛔ 起 Tauri／vite dev）做长帧测量。详见 `docs/wb-found/19`。
+
+**病根（方法级归因，纠正方案册措辞）**
+- 读 `public/digitaljs.js` 实证：jointjs 模块常量 **`Dh = 1/0`** 是 `updateViewsBatch` 默认
+  `batchSize`；digitaljs `_makePaper` 末尾 **`i.unfreeze()` 无参** ⇒ `updateViewsBatch({})`
+  ⇒ 一次 batch 把 N 个 cell 全 `updateView`。真浏览器归因（600 器件合成图＝1050 cells）：
+  `createViewForModel` 仅 ~100ms、`renderView` ~110ms，而 **`updateView` 2103 次＝7.6s**。
+  ⇒ `13`/`14` 写的「jointjs 为 N 个 cell 同步建 SVG view 的固有成本」按本次证据细化为
+  **「一次 batch 的 updateView」**；jointjs 自带 `updateViewsAsync` 用 rAF 递归分批，只差有限 batchSize。
+- 三条候选落刀点实测淘汰两条：hook `unfreeze` 传 batchSize **无效**（同步 `updateViews` 的
+  do-while 绕过参数）；`circuit.on('new:paper')` **太晚**（事件在内部 unfreeze 之后触发，
+  首次全量 batch 已跑完）。只有 **displayOn 之前 hook Paper 原型的 `updateViewsBatch`** 有效。
+
+**实现（纯应用层，库文件一行未改）**
+- 新增 `src/lib/viewBatching.ts`：一次性 2-cell 极简电路拿 Paper 原型（UMD 压缩后 `$h` 在
+  闭包里、导出面无 Paper 类），hook `updateViewsBatch` 注入有限 `batchSize`；**默认直通**，
+  只有 `armViewBatch(n)` 显式调用才放行，首个 batch 把 n **粘到该 paper 实例**（`__vvViewBatch`），
+  后续 async 帧认实例标记 ⇒ ⛔ 全局窗口竞态、⛔ 影响沙盒/展开图/导出。
+  `batchArgsFor(t,cap)` 是抽出的纯判据（cap=0 原对象逐字返回；更小的显式值尊重、更大的压帽）。
+  **⛔ 改 2.4MB `public/digitaljs.js`**：避开多闸门按内容读、`sync-webview` 逐文件同步/verify、
+  后续升级被覆盖三处风险。
+- 判据住 `largeCircuitPolicy.ts`：`viewBatchSizeForSize(n)` ⇒ `>1200` 才返回 `VIEW_BATCH_SIZE=24`，
+  小图返回 0 零行为差异；`LargeCircuitBudget` 加第四字段，既有 12 格判据测试未翻车。
+- `Canvas.tsx`：`installViewBatching` + `armViewBatch(budget.viewBatchSize)` 在 `displayOn`
+  **之前同一段同步代码**（首批 batch 在 displayOn 内同步触发）。
+- `wireRouting.ts`：`applyWireStyle` 末尾 `paper.updateViews()` 是同步全量 do-while，会把刚切开
+  的帧并回长任务 ⇒ 分批模式下跳过这颗刷新；router change 自己进 async 队列，视觉不变。
+
+**真浏览器读数（产品真码，⛔ 手写等价 hook）**
+- `scripts/r483Probe.cjs` 用 esbuild 把 **`src/lib/viewBatching.ts` 原样编成 IIFE** 注入页面，
+  同一张 600 器件图做「不 arm / arm」反事实：
+
+  | 档 | cap | `displayOn` | 最大帧间隙 | rAF 帧数 | views |
+  |---|---:|---:|---:|---:|---:|
+  | productOff（反事实） | 0 | **2690ms** | 冻结（仅 1 帧） | 1 | 1050 |
+  | productOn（真码） | 24 | **74.5ms** | **400ms** | **44** | 1050 |
+
+  ⇒ 同步段 **≈36×**；views 恒 1050 ⇒ ⛔ 减 view、⛔ 改布局。独立手写 hook 的 `forced`
+  档（744ms / 800ms / 44 帧）复现同形，两条证据互证。
+- 环境坑留痕：首版探针 `page.addScriptTag` 内联注入 UMD ⇒ webpack
+  `Automatic publicPath is not supported in this browser`（`document.currentScript.src` 为空）、
+  `window.digitaljs` 根本没挂上；改内置 HTTP server + 真实 `<script src>` 才有效。
+
+**验证**：`r483ViewBatching.test.ts` **16/16**（判据 + `batchArgsFor` + 假 Paper 原型的
+hook **真行为钉** + 接线源码钉）；定向三文件 28/28；根 tsc 0 / 扩展 typecheck 0；
+全量 vitest 与 tsc 争核 2680 通过 / 27 红（**全部 `Hook timed out` 级联假红**＋状态污染
+`dirStateByRoot` 未初始化），14 个红文件空载复跑 617/624、余 7 红分散 5 文件，**逐文件再单跑全绿**（contractReturns 11/11、i18n 27/27、lib 21/21、mcpBridge 81/81、perfBaseline 3/3）⇒ 零真回归；文档闸 27/27。真浏览器产品真码长帧对照如上。
+根 tsc 首跑抓到 3 处 `TS7006`（新测试里 `every((n)=>…)` 隐式 any），已修后 0 错。
+
+**边界（⛔ 写成已修）**：真机 Tauri WebView2 整链本批未跑（9222 下线）；`new Circuit`
+构造仍是同步段（合成图 289~476ms、真机 1400 器件 2.7~3.3s），本批只根治 `displayOn`，
+R475 遮罩 + 让帧仍在；剩余最大帧间隙 400ms 不是 60fps 满帧，可再调 `VIEW_BATCH_SIZE`
+或把构造也拆（worker 化，未动）。`13` §6 的 14 项功能面剩余真机点验、CSP 阶段 B、
+graph.expr/patchCell/§8 自修五步环、§7 余下 P2·P3 仍未做。
+
 ## [R482] — 2026-11-14 §7 余下两颗 P2 收口 ＋ vite.config.ts R475b 定谳回滚
 
 > 用户令「继续」。审查档 `GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 仍停 22:07/258 行**无新提醒**；
