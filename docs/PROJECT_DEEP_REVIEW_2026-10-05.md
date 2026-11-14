@@ -3028,3 +3028,38 @@ displayOn 8 秒同步冻结**仍未解决**（worker 化根治候命）；CSP �
 14 项功能面真机逐项点未做；遮罩修复的真机整链复验（真编译一个电路看横幅消失）未跑——
 Canvas 构建依赖 React 挂载 + Yosys 全链，本环境成本高，由源码钉+单测+两侧 tsc 守卫。
 `vite.config.ts` R475b 仍不收。详见 `docs/wb-found/14` §6。
+
+## 卷一百零四 · R479 真机操控复检账（用户令「你自行操控复检」）（2026-11-14）
+
+### 现场（如实）
+真壳沿用 9222（Edg/152，主窗 app.html，工程根 src-tauri）；D 盘仅剩 2.3G。
+**产品代码零改动**，本批＝运行时 CDP 操控 + 可复现探针 + 文档。
+目标＝补 `14` §6 标注「遮罩真机整链复验未跑」的欠账。
+
+### 四枪真机取证
+- ① `buildBannerRealCheck.cjs` 点欢迎页 example_and.v → 真 Yosys 编译 → Canvas 挂载 →
+  MutationObserver 记横幅 n:0→1→0（+9360 出现 / +9677 摘，317ms），__djsDebug=true、
+  7 cells、0 pageError / 0 console.error ⇒ PASS。
+- ② 20 秒时间轴：+78ms banners=1 → +1083ms 归零 → 19 秒稳定 0。
+- ③ `recompileResponsiveness.cjs` 点「重新编译」+ rAF 心跳：最大主线程间隙 53.2ms、
+  0 帧 >100ms；click 后 ADD1/REMOVE1（+797→+894ms）、终态 0 ⇒ PASS。
+  小电路只作让帧下界，⛔ 冒充大电路不卡。
+- ④ `bannerRemoveCounterfactual.cjs` 运行时把 Element.prototype.remove 对横幅打桩 no-op，
+  再触发构建 ⇒ removeBlockedCalls=3、横幅残留 1；恢复原型+清理后 0 ⇒ R478 那行 remove 是真证人。
+
+### 差点误判的采样陷阱（本批最有方法论价值）
+多次在脚本间隔读到 `banners:1`，一度像「R478 漏了重建路径」。逐层查证：15 秒自发观察
+ADD 0 / REMOVE 1 / 终态 0；源码 Canvas.tsx:595 `el.innerHTML=''` 清旧横幅、deps 含
+circuitJson（:1047）、CanvasApp.tsx:178 runSelfCompile 依赖 [selfSrc, compileNonce]、
+autoRecompile.ts 指纹闸 + debounce（⛔ 轮询风暴）⇒ 全是采样时点落在「让帧 + displayOn
+窗口」内的假警报。判据必须 ADD/REMOVE 事件序列 + 终态，单点快照不可判；观察器安装
+时点会吃进上一枪收尾（首跑 ADD1/REMOVE2 假 FAIL，已修为只统计 clickAt 之后）。
+反事实实验必须还原原型 + 清残留 DOM，⛔ 给下一棒留脏现场。详见 `15` §3。
+
+### 状态更新与边界
+`14` §6 遮罩整链未跑销账；`13` §6 其余功能面（画布仿真交互/三路导出/审批浮卡/MCP 桥/
+doc 通道/换工程/扩展壳对照）仍如实未点。CSP 阶段 B、digitaljs worker 化根治、
+vite.config.ts R475b 均仍未做。`15-R479真机操控复检.md` 新增、README 索引加 15。
+
+*口径：横幅时戳来自真 WebView2 页面内 performance.now() 与 MutationObserver；
+⛔ 把「测到了」写成「修好了」，⛔ 拿小电路响应性冒充大电路不卡。*

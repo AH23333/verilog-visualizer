@@ -7,6 +7,40 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R479（用户令·自行操控复检）：遮罩整链真机闭环（2026-11-14）
+
+> 真壳沿用 9222；**产品代码零改动**，全部为运行时 CDP 操控 + 可复现探针 + 文档。
+> 目标＝把 `14` §6 标注「遮罩真机整链复验未跑」的欠账补上，并主动复核 R478 结论。
+
+**四枪真机取证（全部 rc0，真 WebView2）**
+- ① `scripts/buildBannerRealCheck.cjs`：点欢迎页示例 example_and.v → 真 Yosys 编译 →
+  Canvas 挂载 → MutationObserver 记横幅 `n:0→1→0`（+9360ms 出现、+9677ms 摘，317ms），
+  `__djsDebug=true`、7 joint cells、**0 pageError / 0 console.error** ⇒ PASS。
+- ② 20 秒时间轴：+78ms banners=1 → +1083ms 归零 → 后续 19 秒稳定 0，cells=7 不变。
+- ③ `scripts/recompileResponsiveness.cjs`：点「重新编译」+ rAF 心跳 ⇒ 最大主线程间隙
+  **53.2ms、0 帧 >100ms**；click 后 ADD 1 / REMOVE 1（+797→+894ms）、终态 0 ⇒ PASS。
+  小电路响应性只作让帧下界证据，⛔ 冒充大电路不卡（8 秒同步冻结仍未解）。
+- ④ `scripts/bannerRemoveCounterfactual.cjs`：**反事实自证**——运行时把
+  `Element.prototype.remove` 对横幅打桩 no-op（不改产品源码），再触发构建 ⇒
+  `removeBlockedCalls=3`、横幅**残留 1**；恢复原型 + 清理后 0 ⇒ 坐实 R478 那行
+  `buildBanner.remove()` 是**真证人**（修复前正是「编译完横幅永久挂着」）。
+
+**差点误判的采样陷阱（方法论，写进 `15` §3）**：复检中多次在脚本间隔读到
+`banners:1`，一度像「R478 漏了重建路径」。15 秒自发观察 ADD 0 / REMOVE 1 / 终态 0 +
+源码 effect 佐证（`el.innerHTML=''` 清旧、`circuitJson` 换代重跑、autoRecompile 指纹闸）
+⇒ 全是采样时点落在「让帧 + displayOn 窗口」内的假警报。判据必须用 **ADD/REMOVE 事件
+序列 + 终态**，单点快照不可判；观察器安装时点还会吃进上一枪收尾（首跑 ADD1/REMOVE2
+假 FAIL，已修为只统计 clickAt 之后）。反事实实验必须还原原型 + 清残留 DOM。
+
+**状态更新**：`14` §6「遮罩真机整链未跑」销账；`13` §6 其余功能面（画布仿真交互／
+三路导出／审批浮卡／MCP 桥／doc 通道／换工程／扩展壳对照）仍如实未点。
+CSP 阶段 B、digitaljs worker 化根治、`vite.config.ts` R475b 均仍未做。
+
+**验证**：四枪 `node --check` + rc0；真壳窗口全程存活；反事实后原型恢复、横幅终态 0、
+页面还原干净。文档闸 `openItems`/`selfClaims`/`tauriSurfaceGate`/`largeCircuitPolicy`
+**27/27 绿**；本批产品代码零改动，未重跑全量 vitest / tsc / cargo（上批 R478 全绿在案）。
+交接 `docs/wb-found/15-R479真机操控复检.md`。
+
 ## [未发布 Unreleased] — R478（用户令·继续做）：真机分段归因 + 方案册修正 + 遮罩 bug/降频收口（2026-11-14）
 
 > 真壳沿用 R477 的 `pnpm app` + CDP 9222。本批**归因 + 否决 + 收口**，

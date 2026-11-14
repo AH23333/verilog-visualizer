@@ -53,6 +53,7 @@
 | `12-R459真机点验结果与CSP开发交接.md` | CSP 阶段 A 真机实测（推翻 Report-Only meta 方案）、loose/strict 观测数据、真壳 CDP 状态、阶段 B 九步开发清单与要同步的钉 | 接手代理（CSP 收紧）/ 真机点验 |
 | `13-R477真机点验结果与后续开发交接.md` | 真壳 CDP 链路跑通、R476 写面闸真机复验、elkjs 档大电路基线（displayOn 才是冻窗主因）、真壳 CSP strict/loose 对照、给其他代理的下一步 | 接手代理（CSP 阶段 B / 大电路根治）/ 真机点验 |
 | `14-R478真机分段与方案册修正.md` | displayOn 真机分段归因（占 97.6%）、否决「合并后处理/引擎预热」两条伪根治、构建遮罩 bug 修复、valueLabel 大图降频、给接手代理的唯一根治线 | 接手代理（大电路根治）/ 真机点验 |
+| `15-R479真机操控复检.md` | 遮罩整链真机 PASS（点示例→真编译→横幅摘除）、反事实自证 remove 是真证人、重新编译响应性、⚠ 单点快照采样陷阱方法论、14 项功能面剩余未点清单 | 接手代理 / 真机点验 |
 
 > **18:30 追记**：`05` 里 3 个打包风险已按用户令**改掉并验证**（`extension/sync-webview.js` 逐文件同步 + `--verify`、`package` 脚本前置 verify、`.vscodeignore` 排除 `dist/soakLifecycle.cjs`、新增 `tests/unit/vsixWebviewParity.test.mjs` 9/9 绿 + 变异自证）。
 >
