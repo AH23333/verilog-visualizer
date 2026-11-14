@@ -67,13 +67,60 @@ function peelRun(script: string): string {
   return script.replace(/\bexport\s+function\s+run\b/, 'function run');
 }
 
-/** 冻结白名单上下文（input/api 由调用方给——深拷贝注入，⛔ 把宿主对象递进去）。 */
+/**
+ * R480 · §7-1 关洞：vm **空 realm** 上下文（⛔ 任何宿主对象按引用传入）。
+ *
+ * 旧形把 `JSON, Math, Object, …` 12 颗宿主内建 + `input`/`api` 连同宿主函数递进去，
+ * `JSON['const'+'ructor']['const'+'ructor']('return proc'+'ess')()` 就能拿宿主
+ * Function → process → 任意代码执行（真机复现拿到 `v22.23.4`）。FORBIDDEN_RE 是正则
+ * 文本闸，拼串全绕；「无绑定是墙」这层从来没成立——内建对象本身就是绑定。
+ *
+ * 修法（用户 2026-11-14 拍板「关洞」，GRAPH_EXPR_MCP_DESIGN §7-1a）：
+ *  ① context 只放**纯 JSON 文本**，在 realm 内用 realm 自己的 JSON.parse 重建 input/api
+ *     ⇒ 对象原型全是 realm 内的，constructor 链断在 realm 内，触不到宿主 Function；
+ *  ② 宿主函数 `api.hash` 不跨边界——djb2 由 realm 内引导脚本定义（去函数化）；
+ *  ③ FORBIDDEN_RE 保留为纵深一层，不再是唯一防线；桌面壳 rquickjs 真隔离不动。
+ * 空 realm 自带 JSON/Math/Object/Array/…（realm 自己的），白名单 API 照样可用。
+ */
+const VV_BOOT = `
+  globalThis.__vvData = null;
+  function __vvBoot(inputText, apiText) {
+    globalThis.input = JSON.parse(inputText);
+    globalThis.api = JSON.parse(apiText);
+    // djb2：与 extension/src/toolsDomain.ts 的同款实现，但**定义在 realm 内**（⛔ 宿主函数）。
+    globalThis.api.hash = function (s) {
+      let h = 5381;
+      const str = String(s);
+      for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+      return h.toString(16);
+    };
+    Object.freeze(globalThis.api);
+  }
+`;
+
+/** 纯数据跨边界：宿主侧只交 JSON 文本，⛔ 任何宿主对象/函数引用进 realm。 */
 function makeContext(input: unknown, api: unknown): vm.Context {
-  const sandbox = Object.freeze({
-    input, api,
-    JSON, Math, Object, Array, Map, Set, Number, String, Boolean, Date, RegExp, Error,
-  });
-  return vm.createContext(Object.create(null, Object.getOwnPropertyDescriptors(sandbox)) as object);
+  // 空 realm：不传任何宿主内建，vm 自带 realm 自己的 JSON/Math/Object/…
+  const ctx = vm.createContext(Object.create(null) as object, { codeGeneration: { strings: true, wasm: false } });
+  // 引导脚本本身在 realm 内定义（这里 globalThis 是 realm 的 globalThis，不是宿主）
+  vm.runInContext(VV_BOOT, ctx, { timeout: USER_TOOL_TIMEOUT_MS });
+  // input/api 序列化为纯文本；不可 JSON 化（环/函数/BigInt）按沙箱故障族说出口，⛔ 静默丢
+  let inputText: string, apiText: string;
+  try {
+    inputText = JSON.stringify(input ?? null) ?? 'null';
+    // api 只留可 JSON 化的纯数据成员；函数成员一律不跨边界（hash 由 __vvBoot 在 realm 内补）
+    const apiData: Record<string, unknown> = {};
+    if (api && typeof api === 'object') {
+      for (const [k, v] of Object.entries(api as Record<string, unknown>)) {
+        if (typeof v !== 'function') apiData[k] = v;
+      }
+    }
+    apiText = JSON.stringify(apiData) ?? '{}';
+  } catch (e) {
+    throw new UserToolFault('USER_TOOL_FAULT', `input/api 不可 JSON 化（环/函数/BigInt）：${String((e as Error)?.message ?? e).slice(0, 160)}`);
+  }
+  vm.runInContext(`__vvBoot(${JSON.stringify(inputText)}, ${JSON.stringify(apiText)})`, ctx, { timeout: USER_TOOL_TIMEOUT_MS });
+  return ctx;
 }
 
 /** 沙箱真跑（同步；超时/逃逸/环输出各归各的码）。
