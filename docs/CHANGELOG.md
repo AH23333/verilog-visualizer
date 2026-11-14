@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R475（用户令·性能线）：大型电路卡死止血——构建遮罩让帧＋20000 器件硬帽＋仿真步长自适应下限（实测基线在册）（2026-11-14）
+
+- **实测基线（真品 counter.djs 复制放大，浏览器探针亲测）**：digitaljs Circuit 构造（layoutEngine:false）14 颗=39ms、420=751ms、1400=3644ms、4200=**30869ms**——超线性（≈n^1.9），期间主线程全冻＝用户「编译大型电路直接卡死」正身。
+- **止血三件**：① Canvas.tsx 构建前「正在构建 N 器件」遮罩＋setTimeout 让帧（旧形同步构建连遮罩都画不出）；② 硬帽 20000 器件诚实拒建（onError 带实测句，⛔ 拿整窗陪葬）；③ simClock.clampSimIntervalForSize 步长下限表（>800→50ms、>2000→100ms、>5000→250ms，用户档更慢照尊重）——Canvas 六处 start 臂＋SandboxCanvas 四处 start 臂全走钳制（simDevCount 现读）。
+- **根治立项（⛔ 本批做）**：digitaljs 构建/仿真 worker 化——引擎与渲染两层拆解（jointjs paper 依赖 DOM），大工程，登记 R476 线。
+- **顺手历史债**：Canvas.tsx/SandboxCanvas.tsx 中部 BOM（第二行行首 EF BB BF＝eslint no-irregular-whitespace 两 error 正源）摘除。
+- ⚠ 施工红史照录：首轮 edit 的 `    try {` 锚命中 imperative handle 另一处 try（错位插入）→ git checkout 重来改行级锚；catch 闭合误删一个 `}`（括号平衡 bal=1 暴露）；i18n 完备闸咬新句两枚（en.ts 随迁＋插值形改 t(key,{n}) 惯例）；simClock 测试格对象字面量多打一 p——**vitest 全绿照过、真构建才炸：vitest 绿≠可构建，终判必须含真构建**。
+- 读数：tsc 0・vitest **227/227**・eslint **0 error**・pnpm build rc0（30.13s）——真机大电路点验归 R476 真机批。
+
 ## [未发布 Unreleased] — R474（用户令·两代理接力收口）：写面闸收窄为完整性集——"资源管理器不屏蔽文件"落地＋两壳同尺随迁十字（2026-11-14）
 
 - **病**（用户报障两笔同源）：旧写面闸借扫描排除尺（node_modules/dist/target/一切点开头目录）当权限墙——.github/ci.yml、.vscode/settings.json 连编辑器都打不开、依赖目录里删改全被拒。扫描排除＝清单性能语义，写面拦截＝权限语义，两件事一把尺＝病灶本体。

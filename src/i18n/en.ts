@@ -1659,4 +1659,6 @@ export const EN: Record<string, string> = {
   '关于': 'About',
   '全部': 'All',
   'Verilog Visualizer {v} —— Verilog 学习与电路可视化工作台（桌面壳）。': 'Verilog Visualizer {v} — the Verilog learning & circuit visualization workbench (desktop shell).',
+  '电路过大（{n} 颗器件）——构建需数十秒以上，已拦。请折叠子电路或减小设计规模。': 'Circuit too large ({n} devices) — building it would freeze the window for tens of seconds, so it was blocked. Collapse subcircuits or reduce the design size.',
+  '正在构建电路（{n} 颗器件）…': 'Building circuit ({n} devices)…',
 };

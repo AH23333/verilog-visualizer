@@ -1,5 +1,5 @@
 // AI生成
-﻿import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
+import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
 import { foldArithConstants } from '../lib/displayFold';
 import { serializePaperJson } from '../lib/sandboxSerialize';
 import { settingsStore } from '../store/settingsStore';
@@ -175,6 +175,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   const lockedRef = useRef(locked);
   const pausedRef = useRef(paused);
   const speedRef = useRef(speedMs);
+  const devCountRef = useRef(0);   // R475：本图器件数——仿真步长下限钳制的实参源（构建那拍写入）
   const onRunningRef = useRef(onRunningChange);
   onRunningRef.current = onRunningChange;
   const onTickRef = useRef(onTick);
@@ -204,7 +205,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   useEffect(() => {
     speedRef.current = speedMs;
     const c = circuitRef.current;
-    if (c && !pausedRef.current) setSimInterval(c, speedMs);
+    if (c && !pausedRef.current) setSimInterval(c, speedMs, false, devCountRef.current);
   }, [speedMs]);
   // 走线方式是全局设置：在设置面板里改完，已画出来的编译电路图要**立刻**重排，
   // 不用重开文件、不用重新编译。
@@ -221,7 +222,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (paused) {
         c.stop();
       } else {
-        setSimInterval(c, speedRef.current, true);
+        setSimInterval(c, speedRef.current, true, devCountRef.current);
       }
     } catch { /* ignore */ }
   }, [paused]);
@@ -567,7 +568,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (p) {
           c.stop();
         } else {
-          setSimInterval(c, speedRef.current, true);
+          setSimInterval(c, speedRef.current, true, devCountRef.current);
         }
       } catch (err: any) {
         onError(`Sim control failed: ${err?.message || err}`);
@@ -576,7 +577,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     setSpeed: (ms: number) => {
       speedRef.current = ms;
       const c = circuitRef.current;
-      if (c && !pausedRef.current) setSimInterval(c, ms);
+      if (c && !pausedRef.current) setSimInterval(c, ms, false, devCountRef.current);
     },
     reapplySimState: () => {
       const c = circuitRef.current;
@@ -584,7 +585,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       applyFixed(lockedRef.current);
       try {
         if (pausedRef.current) c.stop();
-        else setSimInterval(c, speedRef.current, true);
+        else setSimInterval(c, speedRef.current, true, devCountRef.current);
       } catch { /* ignore */ }
     },
   }), [resetZoom, fitToWindow, highlightSource, clearSourceHighlight, applyFixed, onError, circuitJson]);
@@ -661,6 +662,26 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     el.addEventListener('mousemove', onMove);
     el.addEventListener('mouseleave', onLeave);
 
+    // R475（用户报障「编译大型电路直接卡死」）：digitaljs Circuit 构造＝主线程同步重活——
+    // 真品复制放大实测：1400 器件约 3.6s、4200 约 31s（超线性），期间整窗无响应像死机。
+    // 止血两件：① 硬帽 20000 器件诚实拒建（几十秒级冻结⛔ 拿整窗陪葬）；
+    // ② 「正在构建」遮罩先上屏（setTimeout 让出一帧再开建——旧形遮罩根本没机会画）。
+    const devCount = Object.keys(((circuitJson as any)?.devices) || {}).length;
+    if (devCount > 20000) {
+      onError(t('电路过大（{n} 颗器件）——构建需数十秒以上，已拦。请折叠子电路或减小设计规模。', { n: devCount }));
+      return () => { /* 没建任何东西，无需清理 */ };
+    }
+    const buildBanner = document.createElement('div');
+    buildBanner.setAttribute('data-vv-build-banner', '');
+    buildBanner.textContent = t('正在构建电路（{n} 颗器件）…', { n: devCount });
+    buildBanner.style.cssText = 'position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:40;'
+      + 'padding:6px 14px;border-radius:8px;font:500 var(--fs-sm)/1.4 ui-sans-serif,system-ui;'
+      + 'background:var(--menu-bg);color:var(--text);border:1px solid var(--border);box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none';
+    el.appendChild(buildBanner);
+    let buildCancelled = false;
+    const runBuild = () => {
+      if (buildCancelled) return;
+      devCountRef.current = devCount;   // R475：start 臂的钳制实参源（本图器件数）
     try {
       const circuit = new window.digitaljs.Circuit(foldArithConstants(window.digitaljs, circuitJson), {
         layoutEngine: 'elkjs',
@@ -804,7 +825,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (pausedRef.current) {
         circuit.stop();
       } else {
-        setSimInterval(circuit, speedRef.current, true);
+        setSimInterval(circuit, speedRef.current, true, devCountRef.current);
       }
       // NOTE: do NOT read circuit.running synchronously here. stop() fires its
       // changeRunning event asynchronously (engine clears _interval then triggers),
@@ -986,9 +1007,16 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       });
     } catch (err: any) {
       onError(err.message || 'Failed to render circuit');
+      try { buildBanner.remove(); } catch { /* 已随重建摘除 */ }
     }
+    };
+    // 让出一帧（50ms 双保险：React 提交＋浏览器绘制）——遮罩真上屏后才开建。
+    const buildTimer = setTimeout(runBuild, 50);
 
     return () => {
+      buildCancelled = true;
+      clearTimeout(buildTimer);
+      try { buildBanner.remove(); } catch { /* already detached */ }
       el.removeEventListener('mousemove', onMove);
       el.removeEventListener('mouseleave', onLeave);
       try { tip.remove(); } catch { /* already detached */ }

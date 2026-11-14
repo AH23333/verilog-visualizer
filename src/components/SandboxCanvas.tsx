@@ -1,5 +1,5 @@
 // AI生成
-﻿import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { serializeGraphCells } from '../lib/sandboxSerialize';
 import { ensureDigitalJS } from '../lib/globals';   // R403
 import { ctorParams, normalizeGroups } from '../lib/deviceParams';
@@ -148,6 +148,15 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const [files, setFiles] = useState<SandboxFile[]>([]);
   const [activeFile, setActiveFile] = useState<SandboxFile | null>(null);
   const [resetNonce, setResetNonce] = useState(0);
+  // R475（仿真卡死止血）：本图器件数现读＋start 统一走钳制臂（digitaljs 每 tick 全图求值，
+  // 器件一多 interval 比单步还短＝连播饿死渲染；下限表住 simClock.clampSimIntervalForSize）。
+  const simDevCount = (): number => {
+    try { return (paperRef.current?.model.getCells() ?? []).filter((cell: unknown) => !(cell as { isLink?: () => boolean }).isLink?.()).length; } catch { return 0; }
+  };
+  const startSimClamped = (c: { start: () => void } | null | undefined): void => {
+    if (!c) return;
+    try { setSimInterval(c as never, settingsStore.getSandboxSettings().simSpeedMs, true, simDevCount()); } catch { try { c.start(); } catch { /* 引擎状态不允许 */ } }
+  };
   const [running, setRunning] = useState(true);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const pendingResetJsonRef = useRef<string | null>(null);
@@ -639,7 +648,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
     // 用户意图是运行中，但引擎实际已停（digitaljs 在连线 warning 时会 stop 整个引擎）
     if (circuit?._engine && !circuit._engine.running && !(paperRef.current?.model?._warnings > 0)) {
-      try { circuit.start(); } catch { /* ignore */ }
+      try { startSimClamped(circuit); } catch { /* ignore */ }
       showToast(t('引擎此前被连线告警停止，已自动恢复运行'));
     }
   }, [showToast]);
@@ -669,7 +678,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (settings.autoStartSim) {
       runningRef.current = true;
       setRunning(true);
-      try { circuit.start(); } catch { /* 引擎内部状态不允许时保持现状 */ }
+      try { startSimClamped(circuit); } catch { /* 引擎内部状态不允许时保持现状 */ }
     } else {
       runningRef.current = false;
       setRunning(false);
@@ -867,7 +876,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     try {
       const circuit = circuitRef.current;
       if (runningRef.current && circuit?._engine && !circuit._engine.running && !(paper.model._warnings > 0)) {
-        circuit.start();
+        startSimClamped(circuit);
         showToast(t('引擎此前被连线告警停止，已自动恢复运行'));
       }
     } catch { /* best effort */ }
@@ -1631,7 +1640,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   useEffect(() => {
     const c = circuitRef.current;
     if (!c) return;
-    setSimInterval(c, settings.simSpeedMs);
+      setSimInterval(c, settings.simSpeedMs, false, simDevCount());   // R475：大电路步长下限钳（实测口径住 simClock）
   }, [settings.simSpeedMs, activeFile?.id, resetNonce]);
 
   // (Re)build paper when active file changes
@@ -1758,7 +1767,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     // 现读那颗 store（⛔ 用 React 那份 `settings` 闭包）：建树这一次必须吃"此刻已落店的档"，
     // 否则宿主配置在 render 之后才到，这里就按默认档把仿真起了（X25，见下面 simDecisionSeqRef）。
     if (settingsStore.getSandboxSettings().autoStartSim && runningRef.current) {
-      circuit.start();
+      startSimClamped(circuit);
     } else {
       // 如实反映引擎状态：autoStartSim 关闭（或用户曾暂停）时电路并没有启动。
       // 若不纠正，runningRef 会一直是 true —— 界面显示「暂停」、ensureSimRunning

@@ -2891,3 +2891,26 @@ agent 面：AG-H1｜AG-H2（先方案册）｜AG-M1（先核实连接模型再�
 - 下一刀：**无（队列空）**——等用户令；KNOWN_ISSUES 仍欠六条老账照该档追踪；Disease A（冷起偶发空窗）未复现分案在案。
 
 *取证口径：本卷读数 2026-11-13 亲手跑批（终判三件套：vitest 211 档 2524 全绿・build rc0；尺先红后绿＋变异自证亲跑；CDP 实机终验修前红实录→修后全绿亲跑）；全录 Temp\deveco\r454-*。*
+
+## 卷一百 · R475 施工账：大型电路卡死止血（实测基线＋三件套＋worker 化立项）（2026-11-14）
+
+### 实测基线（性能工作的地板——此后一切优化拿这张表对答案）
+digitaljs Circuit 构造（layoutEngine:false，真品 counter.djs 复制放大，浏览器探针）：14 颗=39ms｜420=751ms｜1400=3644ms｜4200=30869ms。超线性≈n^1.9。elkjs 布局档另计（未测，R476 补）。
+
+### 止血三件（本卷落码）
+1. Canvas.tsx 构建段：遮罩（data-vv-build-banner）＋setTimeout(runBuild,50) 让帧＋buildCancelled 双保险（cleanup 摘遮罩防迟到建）。
+2. 硬帽 20000 器件：onError 诚实句（带 t 双语）拒建返回空 cleanup——几十秒级冻结⛔ 拿整窗陪葬。
+3. simClock.clampSimIntervalForSize 下限表（800/2000/5000 三档台阶）：Canvas 六处 setSimInterval＋SandboxCanvas 四处 start 臂（startSimClamped 统一）全走钳制；simDevCount 现读 paper.model。
+
+### 施工红史（五起，全被判卷咬住）
+① edit 锚 `    try {` 命中 imperative handle 另一处＝错位插入——教训：**行级锚必须带专属上下文**；② catch 闭合误删一个 `}`——括号平衡扫描（bal=1）暴露；③ i18n 完备闸咬两句新 t()（en 随迁＋插值形改 t(key,{n}) 惯例）；④ simClock 测试格对象字面量尾多打 p——vitest 全绿照过、真构建才炸：**vitest 绿≠可构建，终判必须含真构建**；⑤ 中部 BOM（历史遗留 eslint 2 error）顺手摘。
+
+### 卷号体系分裂登记（本卷发现）
+zcode 期卷号用二级标题 `## 卷N` 已写到卷九十九；本会话前期用一级 `# 卷N` 写到卷九十——两套体系同号并行（# 卷九十一 与 ## 卷九十一 曾撞车，本轮以幂等锚现场发现）。自本卷起统一并入 `## 卷N` 体系续号（卷一百），⛔ 再开第三套。历史不重写（两系各自完整可读），分裂本体记档防后来者按单系找账扑空。
+
+### R476 立项（根治线，⛔ 本批扩题）
+- digitaljs 构建+仿真引擎 worker 化（引擎/渲染两层拆解；jointjs paper 依赖 DOM）——大工程，先出方案册再动工。
+- elkjs 布局档实测补基线；构建耗时遥测读数回收归真机批。
+- 启动慢（报障③）与开 .v 慢（报障⑥）专项：vite 预构建缓存命中验证＋monaco/digitaljs 冷拉分档实测。
+
+*取证口径：基线数字全部 2026-11-14 浏览器探针亲测（真品转换＋复制放大法）；判卷读数＝tsc 0・vitest 227/227・eslint 0 error・pnpm build rc0。*

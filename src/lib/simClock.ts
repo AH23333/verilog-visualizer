@@ -7,11 +7,25 @@
  * 所以"运行中光写 circuit.interval"是不生效的 —— r62 实测：拨到 5ms 后同样的采样窗口里
  * 信号只翻了 2 次（和 200ms 档的 1 次几乎一样）。改档必须把表重起一遍。
  */
-export function setSimInterval(circuit: any, ms: number, startIfStopped = false): void {
+export function setSimInterval(circuit: any, ms: number, startIfStopped = false, deviceCount?: number): void {
   if (!circuit) return;
+  const eff = deviceCount === undefined ? ms : clampSimIntervalForSize(ms, deviceCount);
   try {
-    circuit.interval = ms;
+    circuit.interval = eff;
     if (circuit.running) { circuit.stop(); circuit.start(); }
     else if (startIfStopped) circuit.start();
   } catch { /* 引擎未就绪 / 这一版不认这个属性 */ }
+}
+
+/**
+ * R475（用户报障「大型电路仿真卡死」实测口径）：仿真步长下限钳制。
+ * digitaljs 的每个 tick 是全图求值——真品 counter.djs 复制放大实测：构建 1400 器件 ≈3.6s、
+ * 4200 ≈31s（超线性），单步求值与器件数同阶。用户档 10ms 配大电路＝每帧都欠账，
+ * setInterval 连播把渲染饿死＝"点运行就卡死"。下限表（保守档，宁慢不冻）：
+ *   ≤800 器件不抬；>800 → ≥50ms；>2000 → ≥100ms；>5000 → ≥250ms。
+ * 纯函数导出供单测直跑；调用方交 deviceCount（paper/circuitJson 现读），⛔ 引擎内部猜。
+ */
+export function clampSimIntervalForSize(ms: number, deviceCount: number): number {
+  const floor = deviceCount > 5000 ? 250 : deviceCount > 2000 ? 100 : deviceCount > 800 ? 50 : 0;
+  return Math.max(ms, floor);
 }
