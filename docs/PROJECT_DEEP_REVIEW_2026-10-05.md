@@ -3391,3 +3391,38 @@ watcher 安全证人档）、`scripts/r484FunctionalProbe.cjs`（F）。
 大电路在**真 Yosys 产物**上的端到端长帧仍归下一棒。CSP 阶段 B、
 graph.expr/patchCell/§8 自修五步环、§7 余下 P2·P3 仍未做。审查代理那一档本批未改。
 详见 `docs/wb-found/20`。
+
+---
+
+## 卷一百一十 · R485 真机功能面续点与系统对话框边界（2026-11-15）
+
+- 令「继续」。审查档按 mtime 复核仍停 22:07/258 行无新提醒；真壳 CDP 9222 在线（dev 态
+  Edg/152.0.4191.66）；D 盘 100%（664M），清 `.tmpbuild` R482 遗留 vite 缓存释放 182.4MB。
+  **产品代码零改动**，只新增 `scripts/r485FunctionalProbe.cjs` 与 `docs/wb-found/21`。
+- **人面导出真点**：画布在场真点「SVG 图片」⇒ 系统真弹原生「另存为」（PID 33584 /
+  hwnd 18418318），链路 `vscodeHost.saveExportFile → vvh_request → save_export_ui_at →
+  blocking_save_file`。取消臂用纯 .NET `Process.CloseMainWindow()` 真点：只关对话框、
+  主窗标题恢复、9222 仍 200、证人目录**零落盘** ⇒ `ExportOutcome.cancelled` 生效。
+  确认臂 UNPOINTED：`Add-Type` / `WScript.Shell` COM / `Reflection.Assembly.LoadWithPartialName`
+  三条驱动手段均被本机安全策略拒绝，`SendKeys` 类型未加载，Bash 调 PowerShell 亦被拒；
+  按纪律⛔ 绕规则。
+- **综合探针 19 PASS / 0 FAIL / 3 UNPOINTED**：
+  A 设置持久化（真 `updateConfig` → Node fs 交叉验落盘字节 → **跨进程改写盘 → 页面 getConfig
+  读回新值 + sourceKind=project-file**）；B doc 通道 7/7（newDoc/writeTextFile/readAnyText/
+  openDoc/listDocs/deletePath，逐字一致 + Node fs 交叉验）；C 审批浮卡 4/4（双钮卡事实句、
+  三档授权卡 + 工程外提示、点拒绝自收、`onReply` 真发 `agentApproval`）。
+  ⚠ 重开用**等价证人**（页面级 reload 未做）；审批卡用**合成 message 事件**（⛔ agent 真触发）。
+- **五条环境坑入册**：① `page.reload()` 后 10 红全是加载被打断的级联假红——CDP Network
+  实测 app.html 主文档 33.4s / 106 模块排队 / `verilogParse.ts` 20.8s ERR_ABORTED，
+  连续 navigate 每次打断队列，停止打断只轮询 5s 即恢复 ⇒ 修订版去掉 reload/navigate；
+  ② 仓内写面触发 tauri CLI cargo watcher 重启窗口（补强 20 §4），**实证**「RPC 超时但
+  `r485-witness-*.djs` 真落盘」⇒ 回包丢失⛔ 推写面没落盘；③ 换根 `root-empty` 需
+  `.v`/`.vscode`/`.vv`/`.djs` 之一，且**失败必须中止**（首版继续跑写回了仓内）；
+  ④ 两个 cargo.exe 是 `cargo run` 父子链、⛔ 互抢锁（修正误判）；⑤ 首版 10 红定性为级联假红。
+- **现场还原**：换回 `…\test_files`（generation 7）、`last-project.json` 逐字还原、
+  仓内 `.vscode/` 与遗留 `.djs` 全清、真壳保留在线；仓外证人目录 EBUSY 暂留 `%TEMP%`（零仓污染）。
+- **下一棒路径入册**：`bridgeListening=false` 是产品有意的安全设计（`bridge_gate` 三闸＋
+  每进程随机 nonce 管名＋状态面不暴露门牌）。真打 MCP `tools/call` 需**带固定 `VV_MCP_NONCE`
+  重启真壳 + 核 `surfacesGlobal.mcp` + 算管名 + Node `net.connect` 分行发帧**；本批⛔ 改契约或动测试钩。
+  其余候命：真 Yosys 产物大电路长帧、三路导出真下载、CSP 阶段 B、graph.expr·patchCell·§8
+  自修五步环、§7 余下 P2·P3。在册开放两颗 #161 → #181 未动。

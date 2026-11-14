@@ -7,6 +7,68 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+---
+
+## [R485] — 2026-11-15 真机功能面续点 ＋ 系统对话框边界（20 号「仍未点」收口）
+
+> 用户令「继续」。审查档 `GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 按 mtime 复核仍停
+> 22:07/258 行**无新提醒**；真壳 CDP 9222 仍在线（dev 态 `Edg/152.0.4191.66`）。
+> D 盘 100%（664M），本批清 `.tmpbuild` R482 遗留 vite 缓存释放 182.4MB。
+> 详见 `docs/wb-found/21`。**产品代码本批零改动**。
+
+**三路导出：人面真点、取消臂、确认臂的确切边界**
+- 画布在场真点「SVG 图片」⇒ 系统**确实弹出原生「另存为」**（PID 33584 / hwnd 18418318）：
+  `getHost()` 认 `acquireVsCodeApi` ⇒ `vscodeHost.saveExportFile` ⇒ `vvh_request` ⇒
+  `protocol.rs:8222 save_export_ui_at` ⇒ `blocking_save_file`。⛔ 属「点了没反应」。
+- 取消臂 PASS：纯 .NET `Process.CloseMainWindow()` 发 `WM_CLOSE` ⇒ 只关对话框、主窗标题恢复、
+  9222 仍 200、证人目录**零落盘** ⇒ `ExportOutcome.cancelled` 真生效。
+- 确认臂 **UNPOINTED（边界查清）**：驱动系统对话框的 `Add-Type` / `WScript.Shell` COM /
+  `Reflection.Assembly.LoadWithPartialName` 三条均被本机安全策略拒绝，
+  `[System.Windows.Forms.SendKeys]` 类型未加载，Bash 调 PowerShell 亦被拒。
+  按纪律⛔ 绕规则（不改从 Node spawn PowerShell 规避）。
+
+**综合探针 `scripts/r485FunctionalProbe.cjs`：19 PASS / 0 FAIL / 3 UNPOINTED**
+- A 设置持久化：真 `updateConfig` → 回包新鲜全量值 → **Node fs 交叉验落盘字节**
+  → **跨进程改写盘 → 页面 `getConfig` 读回新值 + `sourceKind=project-file`** ⇒ 盘是真源、
+  ⛔ 内存假持久化。⚠ 用等价证人，**页面级 `reload()` 未做**（见下），如实归下一棒。
+- B doc 通道 `listDocs → newDoc → writeTextFile → readAnyText → openDoc → listDocs → deletePath`
+  **7/7 PASS**，写回逐字一致 + Node fs 交叉验字节 + 现场还原。
+- C 审批浮卡：双钮卡（事实句 + `deny`/`allow`）、三档授权卡（`deny`/`session`/`permanent`
+  + 工程外提示）、点拒绝自收、`onReply` 真发 `agentApproval` **4/4 PASS**。
+  ⚠ 合成 `message` 事件注入＝验前端链，⛔ 冒充 agent 真触发 HITL。
+- 射程外 3 项如实 UNPOINTED：人面确认臂、MCP 桥 mcp 面、页面级 reload / agent 真触发 HITL。
+
+**环境坑与判据自我修正（本批主要产出）**
+1. 首版 `page.reload()` 后 10 格级联假红：CDP Network 抓到 `app.html` 主文档
+   `loadingFinished` **33.4s**、106 模块排队、`verilogParse.ts` 20.8s `ERR_ABORTED`
+   ⇒ defer 的 `main.tsx` 没跑完 ⇒ `DOMContentLoaded` 不触发 ⇒ Tauri 垫片 init 未装、body 空。
+   随后连续 3 次 `Page.navigate` **每次都打断加载队列**；停止打断只轮询 **5s 即恢复**
+   ⇒ 修订版彻底去掉 reload/navigate，只 `waitHealthy()`。
+2. 工程根在仓内时写面触发 tauri CLI cargo watcher 重启窗口（补强 `20` §4：
+   ⛔ 只有根恰为 `src-tauri` 才中，仓内任一子目录都一样）。
+   **实证**：`newDoc` 几格 RPC 全 timeout，但 `test_files/r485-witness-*.djs` **真留在盘上**
+   ⇒「回包丢失」⛔ 推「写面没落盘」（已清理）。
+3. 换根 `root-empty`：证人目录只放 `.verilogviz.json` 不够，识别名单是
+   `.vv/.vscode/.v/.djs` ⇒ 补 `.vscode/settings.json` + `example_and.v`；
+   并加**换根失败即中止**硬守卫（首版继续跑把设置档写回了仓内）。
+4. 两个 `cargo.exe` 经 `Get-CimInstance` 确认是 `cargo run` 正常父子链，**⛔ 互抢锁**（修正误判）。
+5. 首版 10 红定性＝加载被打断 + watcher 重启的级联假红，⛔ 产品回归；修订版同判据 19/19 PASS 反证。
+
+**现场还原**：`swap_project_root` 换回 `…\test_files`（generation 7）、
+`last-project.json` **逐字还原**（保存原串写回，避开 `D://` 双斜杠坑）、
+仓内 `.vscode/` 与遗留 `.djs` 全清、真壳保留在线；仓外证人目录因审计账 EBUSY 暂留 `%TEMP%`
+（零仓污染，与 R484 同症）。
+
+**下一棒可执行路径（§5）**：`status.bridgeListening=false` 是**产品有意的安全设计**——
+`bridge_gate` 三闸（`VV_MCP=off` / 契约 `surfacesGlobal.mcp=false` / 未选工程）、
+管名带每进程随机 nonce（根管 `\\.\pipe\vv-mcp-<sha1(根)[..12]>-<nonce>`、实例管 `-p<pid>`）、
+状态面⛔ 暴露门牌。真打 `tools/call`（`sys.ping` / `save_export` 三路字节 /
+`requiresApproval` 真 HITL）需**带固定 `VV_MCP_NONCE` 重启真壳 + 核契约 + 算管名 +
+Node `net.connect` 按 `\n` 分行发帧**，并在资源宽裕时补页面级 reload。本批⛔ 改产品契约或动测试钩。
+
+**仍未做**：真 Yosys 产物上的大电路端到端长帧、三路导出真下载、CSP 阶段 B、
+graph.expr/patchCell/§8 自修五步环、§7 余下 P2·P3。在册开放两颗 #161 → #181 未动。
+
 ## [R484] — 2026-11-15 真壳 WebView2 真机点验（R483 分帧复测 ＋ 13 §6 功能面）
 
 > 用户令「当前可测试」。审查档按 mtime 复核仍停 22:07/258 行无新滚动提醒。
