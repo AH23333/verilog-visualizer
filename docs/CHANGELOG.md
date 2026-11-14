@@ -7,6 +7,45 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R481] — 2026-11-14 §7 P1 三颗结案（#222 #223 #224 全部修完）
+
+> 用户令「继续修」。审查代理的 `docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 停在 22:07/257 行，
+> 快报两问上批已答；本批把 R480 立案的三颗 P1 真病全部修完并结案。
+
+**#222 §7-3 graphTiming 静默截断（真因改正）**
+- 审查档挂在 `dagLongest` 撞 GRAPH_ANALYSIS_BUDGET 的 break；真机实测该 break **在 64KB 回包帽下几乎不可达**
+  （18000 门长链被 graphReadReply 折半留头后只剩 141 cells / ~557 comb 节点）。
+  真正的静默低报源是**上游 graph.read 回包 `truncated:true` 没被 timingShape 传播**（graphImpact 早有先例）。
+- 两壳对称修：传播上游 `reply.truncated` 进回包 + note 点名「模型不完整／可能低报」；
+  另给 dagLongest/section_of 加撞帽返回信号（截断段 maxLevels 如实 null）作为防御，note 区分两种成因。
+- `graphTiming.test.ts` 加 3 格（小图仍 false / 真 64KB 大链必 truncated:true＋note / 两壳源码钉），11/11 绿。
+
+**#223 §7-4 graphDrc slice-gap 分组 last-wins**
+- `sliceNetOf.set(m.cell, n.name)` 遍历全部 members 后写覆盖；BusSlice 的 in/out 分属不同 net 时
+  分组键可能落 out net＝同源异出被拆家（漏报）、异源同出并家（误报）。
+- 两壳对称改：只收**非 driver（负载/in）**成员（与 buildCombGraph loads 判据同形）+ 先到先得，⛔ 次序抖动。
+- 反向自证实测：旧形把两颗同源 BusSlice 按 out net 拆成 [oa, ob] 两族；新形稳定按 in net [bus] 一族。
+  `graphDrc.test.ts` 加 3 格（两种连线次序 / 两壳源码钉），12/12 绿。
+
+**#224 §7-6 djsVerilog（四小项全收）**
+- 向量门 bug：bits>1 的 And/Or 族旧形出 `and g1 ([3:0]y,...)` ＝非法 Verilog。
+  改多位门走 `assign y = a & b;`（含 Nand/Nor/Xnor 的 `~(…)` 与 Not 的 `~a`），1 位门保留原语例化。
+- 未接输入按 `in1/in2` **位号**垫 `1'bx`（旧形尾补会把 in2 的 net 错接到 in1 位）；Not 的裸 `in` 端口名兼容。
+- Button/Clock/Lamp/NumEntry/NumDisplay/Display7 按 `gateSystem.ts::unIoUi` 的既有产品裁决归一化 IO 变体
+  （Button/Clock→Input、Lamp→Output；Clock 不可综合的 `initial forever #...` 整段移除）。⛔ 自造第二份语义。
+- 桌面壳 Rust 只镜像 `djs_to_verilog_errors`（错误面），合成 Verilog 本体⛔ 需要 ⇒ 本项只需改 TS 正本。
+- `djsVerilog.test.ts` 加 7 格（六类向量门/Not/1 位门/位号占位/归一化三族），14/14 绿；
+  `compileClosure.test.ts` 12 格消费面全绿。
+
+**验证**：定向 5 文件 **60/60**；根 tsc 0 / 扩展 typecheck 0；`openItems` 结案后两向差集过；
+全量 `pnpm test` 争核时 2660 通过/7 红、干净空载 2667 通过/3 红——**全部零断言失败（超时）**，
+7 红文件空载复跑 420/420、3 红单文件 3/3 绿。⚠ `cargo check/test` 本环境第四次滞留（零字节日志、
+无 rustc、90s 硬超时 124），改以 `rustfmt --check` 验证 protocol.rs 语法完整可解析（988 行全为既有
+格式差异、零 parse error）+ 人工逐行类型复核；**Rust 全量编译仍需用户本机复核**。
+
+**仍未做**：大电路 displayOn 8 秒冻结（worker 化根治）、CSP 阶段 B、14 项功能面剩余项、
+vite R475b、graph.expr/patchCell/自修五步环。详见 `docs/wb-found/17`。
+
 ## [未发布 Unreleased] — R480（用户令·继续剩余未做）：§7-1 P0 沙箱逃逸关洞＋P1 三颗立案（2026-11-14）
 
 > 用户提醒「留意文档变更，另一个代理在审项目并落文档提醒你」。审查代理

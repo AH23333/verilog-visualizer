@@ -3107,3 +3107,50 @@ Rust 面零改动未重跑 cargo。
 大电路 displayOn 8s 冻结（worker 化根治）、CSP 阶段 B、14 项功能面剩余项、vite R475b
 均候命。审查代理仍在滚动更新它那一档，接手代理须继续留意文档变更。
 详见 `docs/wb-found/16-R480审查对接与P0关洞.md`。
+
+## 卷一百零六 · R481 §7 P1 三颗结案账（用户令「继续修」）（2026-11-14）
+
+### 现场
+审查档 `docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 停在 22:07/257 行未再更新，快报两问
+R480 已答。本批把 R480 立案的三颗 P1 真病全部修完并结案（名册 state→closed / closedIn=R481，
+PF 队列行回 #161 → #181，⛔ 列已结号＝判据③/④ 当回潮）。审查档是别人的域、本批未改。
+
+### #222 graphTiming 静默截断（真因改正）
+审查档挂在 dagLongest 撞 GRAPH_ANALYSIS_BUDGET 的 break；真机实测该 break 在 64KB 回包帽下
+几乎不可达（18000 门长链被 graphReadReply 折半留头只剩 141 cells / ~557 comb 节点）。
+真因＝上游 graph.read 回包 truncated:true 没被 timingShape 传播（graphImpact 早有先例）。
+两壳对称修：传播上游 reply.truncated 进回包 + note 点名低报；另给 dagLongest/section_of
+加撞帽返回信号（截断段 maxLevels 如实 null）作防御、note 区分两种成因。夹具无需重录
+（5 案小图不撞帽）。graphTiming.test.ts 加 3 格，11/11 绿。
+
+### #223 graphDrc slice-gap 分组 last-wins
+sliceNetOf 遍历全部 members 后写覆盖，BusSlice in/out 分属不同 net 时分组键可能落 out net。
+两壳对称改：只收非 driver（负载/in）成员（与 buildCombGraph loads 同形）+ 先到先得。
+反向自证实测：旧形把两颗同源 BusSlice 按 out net 拆成 [oa,ob]，新形稳定按 in net [bus]；
+两种连线次序一致。graphDrc.test.ts 加 3 格，12/12 绿，既有 drc_net5 黄金案未翻车。
+
+### #224 djsVerilog 四小项全收
+桌面壳 Rust 只镜像 djs_to_verilog_errors（错误面），合成 Verilog 本体⛔ 需要 ⇒ 只改 TS 正本。
+- 向量门：bits>1 旧形 `and g1 ([3:0]y,...)` 非法 Verilog ⇒ 多位门走 assign 位运算
+  （Nand/Nor/Xnor 用 ~(...)、Not 用 ~a），1 位门保留原语。
+- 未接输入按 in1/in2 位号垫 1'bx（旧形尾补错线）；兼容 Not 裸 `in` 端口名。
+- Button/Clock/Lamp/NumEntry/NumDisplay/Display7 按 gateSystem.ts::unIoUi 既有产品裁决
+  归一化 IO 变体；Clock 不可综合的 initial forever 整段移除（删死代码）。
+djsVerilog.test.ts 加 7 格，14/14 绿；compileClosure.test.ts 12 格消费面全绿。
+过程记录：一刀用 index 切片误删了 normalized map 中间段，git checkout HEAD -- 恢复后
+改为全唯一字符串锚一次性重写（⛔ 叠加修复）。
+
+### 验证
+定向 5 文件 60/60；根 tsc 0 / 扩展 typecheck 0；openItems 结案 6/6（两向差集过）；
+全量 pnpm test 争核 2660/7 红、干净空载 2667/3 红——全部零断言失败（超时），
+7 红空载复跑 420/420、3 红单文件 3/3 绿。
+⚠ cargo check/test 第四次滞留（零字节日志、无 rustc、90s 硬超时 124）；以 rustfmt --check
+验证 protocol.rs 语法完整可解析（988 行全是既有格式差异、零 parse error）+ 人工逐行类型
+复核；Rust 全量编译仍需本机复核。环境坑：真壳 pnpm app 的 dev watcher 在改 protocol.rs
+后会触发 cargo run 重建，与 cargo test/check 互抢 build 锁（两边都等锁、零 rustc），
+本批停掉 dev 编译并清残留 cargo 进程才继续。
+
+### 边界
+大电路 displayOn 8s 冻结（worker 化根治）、CSP 阶段 B、14 项功能面剩余项、vite R475b、
+graph.expr/patchCell/自修五步环均未做。§7-2/7-5/7-7/7-8/7-9 等 P2·P3 仍按 R480 分诊
+留审查档。详见 `docs/wb-found/17-R481三颗P1结案.md`。
