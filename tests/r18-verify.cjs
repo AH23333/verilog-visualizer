@@ -28,14 +28,14 @@ async function waitForServer(t = 15000) {
 }
 const clickGate = (page, label) => require('./_ui.cjs').clickGate(page, label);   // 旧的本地版用 ?.click() 静默空转
 async function boot(page) {
-  await page.goto(URL, { waitUntil: 'networkidle' });
+  await page.goto(URL, { waitUntil: 'load', timeout: 45000 }).catch(() => {}); await sleep(1500); // R468：忙机 networkidle 永不落定——load＋paper 守卫才是就绪真信号
   await page.evaluate(() => {
     localStorage.removeItem('verilog-viz-sandbox-files');
     localStorage.removeItem('verilog-viz-sandbox-active');
     localStorage.removeItem('verilog-viz-sandbox-gates');
     localStorage.removeItem('verilog-viz-sandbox-settings');
   });
-  await page.reload({ waitUntil: 'networkidle' }); await sleep(2000);
+  await page.reload({ waitUntil: 'load' }).catch(() => {}); await sleep(2500);
   await require('./_ui.cjs').newSandboxFile(page);
 }
 const portCenterClient = async (page, cellId, portId) => page.evaluate(([id, p]) => {

@@ -22,6 +22,14 @@ export interface LoadCellsOptions {
   /** 位置偏移（模型坐标） */
   dx?: number;
   dy?: number;
+  /**
+   * R468（r18[8] undo 栈断第三触发器）：忠实还原旗——undo/redo 用。
+   * Subcircuit 内部图默认**优先从部件定义现解**（R39/R100：改绑后重开即生效）；但
+   * undo/redo 的 rebuild 必须逐字节还原快照，否则 buildInnerGraph 每次造出新内部
+   * cell id ⇒ serializePaper 与栈顶漂移 ⇒ undo 的 commit 把漂移当变更推新栈 ⇒
+   * redo 永远丢（r18[8] 2→1→1 实测）。faithful=true＝内部图直吃快照 subcircuitGraph。
+   */
+  faithful?: boolean;
 }
 
 /**
@@ -63,7 +71,7 @@ export function loadCells(
 ) {
   const saved = JSON.parse(json);
   const Graph = (paper.model as any).constructor;
-  const { idMap, dx = 0, dy = 0, scope = '' } = opts;
+  const { idMap, dx = 0, dy = 0, scope = '', faithful = false } = opts;
   const mapId = (id: any) => (idMap && id != null && idMap.has(String(id))) ? idMap.get(String(id)) : id;
   const cellMap = new Map<string, any>();
   for (const c of saved.cells || []) {
@@ -79,8 +87,11 @@ export function loadCells(
       // 已删）。这样「绑定...」改绑后重开文件即生效（与编译模式 moduleBindings 同语义），
       // 部件文件的原地编辑也能随重开落到实例上。
       const defCells = c.celltype ? resolveDefCells(String(c.celltype), scope) : null;
-      let innerSrc = (defCells?.cells?.length ? defCells : null)
-        || c.subcircuitGraph || c.graph;
+      // R468：faithful（undo/redo）＝快照真相优先（内部 id 不漂移——见 options 注释）；
+      // 开档路径照旧定义优先（R39/R100 改绑即生效语义不动）。
+      let innerSrc = faithful
+        ? (c.subcircuitGraph || c.graph || (defCells?.cells?.length ? defCells : null))
+        : ((defCells?.cells?.length ? defCells : null) || c.subcircuitGraph || c.graph);
       const GraphCtor2 = Graph;
       const inner = innerSrc
         ? buildInnerGraph(digitaljs, GraphCtor2, innerSrc, paper.model._display3vl)
@@ -158,6 +169,10 @@ export function loadCells(
         bits: (() => { const b = srcCell.getPort?.(srcPort)?.bits; if (typeof b === 'number') return b; const n = Number(b?.in ?? b?.out ?? b); return Number.isFinite(n) && n > 0 ? n : 1; })(),
         netname: c.netname || `N${++wireCountRef.current}`,
       };
+      // R468（r18[8]）：faithful（undo/redo）还原外层线 id——否则每次 undo 重建都给线发
+      // fresh GUID，serializePaper 与栈顶漂移 ⇒ undo 的 commit 推新栈 ⇒ redo 丢。
+      // 非 faithful 路径（粘贴/示例插入）照旧发新 id（跨画布 id 冲突防住）。
+      if (faithful && c.id) linkArgs.id = mapId(c.id);
       if (c.vertices) linkArgs.vertices = c.vertices;
       const link = new digitaljs.cells.Wire(linkArgs);
       paper.model.addCell(link);

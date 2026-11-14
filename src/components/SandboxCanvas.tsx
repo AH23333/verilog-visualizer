@@ -899,7 +899,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     setSelectionRef.current([]);
     try {
       [...paper.model.getCells()].forEach((c: any) => { try { c.remove(); } catch {} });
-      loadCells(paper, digitaljs, json, spawnCell, wireCountRef, { scope: scopeRef.current });
+      // R468（r18[8]）：undo/redo 的 rebuild 必须 faithful——快照逐字节还原（内部 id 不漂，
+      // commit 快照比对才认得出"没变"），开档路径（loadCells 其他消费方）不受影响。
+      loadCells(paper, digitaljs, json, spawnCell, wireCountRef, { scope: scopeRef.current, faithful: true });
     } catch { /* corrupted snapshot — ignore */ }
     scheduleDrcRef.current();
   }, [spawnCell]);
@@ -1060,7 +1062,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     setSelectionRef.current(newIds);
     scheduleDrcRef.current();
     commitRef.current();
-  }, [spawnCell, gridSize]);
+  // R468（r18[8] 第二触发器收口）：⛔ gridSize dep——身体读的是 gridSizeRef.current（R392 断链
+  // 改了身体漏了 deps），这颗死 dep 让网格设置变更→pasteClipboard 换身份→大 effect 重跑→
+  // historyRef 清零＝undo 栈断（R464 修 snapVal 后仍在册的第二条链）。spawnCell 恒定身份。
+  }, [spawnCell]);
 
   const duplicateSelection = useCallback(() => { copySelection(); pasteClipboard(); }, [copySelection, pasteClipboard]);
 
@@ -1787,6 +1792,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     setSelectionRef.current = setSelection;
     commitRef.current = commit;
     (window as any).__sandboxSelection = () => [...selectionRef.current];
+    // R468：undo 栈只读调试钩（r18[8] 闸取证用——栈长/指针/顶快照指纹；带 i＝取第 i 帧
+    // 原文供 diff，⛔ 供写入口）。
+    (window as any).__sandboxHistory = (i?: number) => {
+      const h = historyRef.current;
+      if (typeof i === 'number') return h.stack[i] ?? null;
+      return { len: h.stack.length, idx: h.idx, top: (h.stack[h.idx] || '').length };
+    };
 
     // ---- design-rule check (illegal connections) ----
     // 规则本体在 lib/sandboxDrc.ts（runCanvasDrc：读模型出 issues + 刷 sm-illegal 高亮）；
@@ -2677,7 +2689,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const Graph = (paper.model as any).constructor;
     const inner = buildInnerGraph(digitaljs, Graph, cellsSnap, paper.model._display3vl);
     const cell = new digitaljs.cells.Subcircuit({
-      type: 'Subcircuit', graph: inner, subcircuitGraph: cellsSnap, celltype: newName,
+      // R468（r18[8]）：与 placeCustomGateAt 同一口径——存活图序列化形状（⛔ 原始定义形）。
+      type: 'Subcircuit', graph: inner, subcircuitGraph: serializeGraphCells(inner), celltype: newName,
       position: { x: pos.x, y: pos.y }, id: cellId,
     });
     paper.model.addCell(cell);
@@ -2764,7 +2777,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       const sub = new digitaljs.cells.Subcircuit({
         type: 'Subcircuit',
         graph: inner,
-        subcircuitGraph: cellsSnap,
+        // R468（r18[8] undo 栈断）：存**活图序列化形状**（与 loadCells/pasteClipboard 同一
+        // 形状），⛔ 原始定义 cellsSnap——活图经过 IO 去重（in1/out1）与线编号（N1/N2），
+        // 两形状差着键集；undo-rebuild 从存档重解后 re-serialize 的形状跟定义形对不上，
+        // 快照比对把漂移当变更推新栈 ⇒ redo 丢（r468-undo-repro2 帧 diff 实锤）。
+        subcircuitGraph: serializeGraphCells(inner),
         celltype: gate.name,
         position: { x: snapVal(pos.x), y: snapVal(pos.y) },
       });

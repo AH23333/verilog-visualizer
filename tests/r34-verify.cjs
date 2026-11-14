@@ -50,13 +50,13 @@ const subCount = (page) => page.evaluate(
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
-    await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
+    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2200);
     await page.evaluate(() => {
       ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates',
        'verilog-viz-sandbox-settings','verilog-viz-sandbox-w','verilog-viz-sandbox-folders',
        'verilog-viz-font-size'].forEach(k => localStorage.removeItem(k));
     });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2000);
 
     // ===== 准备：注入两个自定义门（G1 正常；BAD 两个 Input 同 net='x'，旧代码必然
     // 抛 found id duplicities in ports）===== 
@@ -82,7 +82,7 @@ const subCount = (page) => page.evaluate(
       { name: 'BAD', content: badGate.graphJson },
       { name: 'G1', content: normalGate.graphJson },
     ]);
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2000);
 
     await clickActivity(page, 'sandbox'); await sleep(900);
     await UI.newSandboxFile(page);
@@ -257,7 +257,7 @@ const subCount = (page) => page.evaluate(
     // ===== [8] 子模块右键「保存为自定义门」（复制到沙盒的绑定闭环）=====
     // 恢复 16px 根字号，避免影响后续定位
     await page.evaluate(async () => { const m = await import('/src/store/settingsStore.ts'); m.settingsStore.applyHostConfig({ editorFontSize: 16 }); });   // 波次四：现行通道复位
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2000);
     await clickActivity(page, 'sandbox'); await sleep(900);
     // 打开含子模块的文件（前面 BAD/G1 放置过的那个；导入 carried.djs 后可能切了活动文件，
     // 逐个找有 Subcircuit 的文件）
@@ -273,7 +273,7 @@ const subCount = (page) => page.evaluate(
       await page.evaluate((id) => {
         localStorage.setItem('verilog-viz-sandbox-active', id);
       }, subFileId);
-      await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2000);
       await clickActivity(page, 'sandbox'); await sleep(1200);
       // 右键子模块 body（g 元素 bbox 被端口标签撑大 —— 用 body rect 中心）
       const bodyPt = await page.evaluate(() => {

@@ -99,12 +99,12 @@ const expandAllGroups = async (page) => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
-    await page.goto(URL, { waitUntil: 'domcontentloaded' }); await sleep(2200);
+    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2200);
     await page.evaluate(() => {
       ['verilog-viz-sandbox-files','verilog-viz-sandbox-active','verilog-viz-sandbox-gates',
        'verilog-viz-sandbox-settings','verilog-viz-sandbox-w','verilog-viz-sandbox-folders'].forEach(k => localStorage.removeItem(k));
     });
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2000);
 
     await clickActivity(page, 'sandbox'); await sleep(900);
     await UI.newSandboxFile(page);
@@ -120,7 +120,7 @@ const expandAllGroups = async (page) => {
     await page.locator('[data-testid="confirm-save-gate"]').first().click(); await sleep(600);
 
     // [1a] 重载后（gates 从 localStorage 恢复）侧栏点击放置
-    await page.reload({ waitUntil: 'domcontentloaded' }); await sleep(2000);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }); await sleep(2000);
     await clickActivity(page, 'sandbox'); await sleep(900);
     await clickActivity(page, 'modules'); await sleep(500);
     await page.locator('[data-sandbox-sidebar] button:has-text("G1")').first().click(); await sleep(800);
@@ -208,9 +208,11 @@ const expandAllGroups = async (page) => {
       await clickMenuItem(page, 'data-vv-item="copy"'); await sleep(400);
     await page.locator('[data-sbfolder="项目A"]').first().click({ button: 'right' }); await sleep(450);
       await clickMenuItem(page, 'data-vv-item="paste"'); await sleep(600);
-    // [5b] 拖拽 beta_1.djs（[4] 创建的副本）到 项目A 文件夹（HTML5 DnD，用 dragAndDrop API）
+    // [5b] 拖拽 [4] 创建的副本到 项目A 文件夹（HTML5 DnD，用 dragAndDrop API）。
+    //      R468 重锚：R101 已把去重后缀从沙盒旧 `_1` 统一成 VS Code 式 ` (1)`
+    //      （sandboxStore.getUniqueName 与编译模式同颗），副本名＝`beta (1).djs`。
     try {
-      await page.dragAndDrop('[data-sbfile="beta_1.djs"]', '[data-sbfolder="项目A"]');
+      await page.dragAndDrop('[data-sbfile="beta (1).djs"]', '[data-sbfolder="项目A"]');
       await sleep(700);
     } catch (e) { console.log('    拖拽失败:', String(e).slice(0, 120)); }
     const t5 = await page.evaluate(() => {
@@ -218,7 +220,7 @@ const expandAllGroups = async (page) => {
       return Object.values(fs).map((f) => f.name);
     });
     console.log('    粘贴/拖拽后:', JSON.stringify(t5));
-    (t5.includes('项目A/beta.djs') && t5.includes('项目A/beta_1.djs'))
+    (t5.includes('项目A/beta.djs') && t5.includes('项目A/beta (1).djs'))
       ? ok('[5] 复制粘贴到文件夹 + 拖拽移动')
       : bad('[5] 粘贴/拖拽异常', JSON.stringify(t5));
 

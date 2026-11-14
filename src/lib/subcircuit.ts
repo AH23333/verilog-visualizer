@@ -134,9 +134,14 @@ export function buildInnerGraph(digitaljs: any, Graph: any, json: any, display3v
       const tCell = innerMap.get(cc.target?.id);
       if (!sCell || !tCell) continue;
       const link = new digitaljs.cells.Wire({
+        // R468（r18[8] undo 栈断真凶）：线的 id/netname 必须从存档还原——fresh GUID+
+        // 重编号让 Subcircuit 每次重建的 serializeGraphCells 都和上次不同，
+        // undo 的快照比对把漂移当变更推新栈 ⇒ redo 永远丢（r468-undo-repro2 取证：
+        // undo 后 top 3674→3713＝一个 GUID 的漂移）。
+        ...(cc.id ? { id: cc.id } : {}),
         source: { id: sCell.id, port: cc.source?.port },
         target: { id: tCell.id, port: cc.target?.port },
-        netname: `N${++wn}`,
+        netname: cc.netname || `N${++wn}`,
         // 线宽跟住源端口（Wire 默认 1 位，多位信号会断）
         bits: (() => { if (typeof cc.bits === 'number') return cc.bits; const b = sCell.getPort?.(cc.source?.port)?.bits; if (typeof b === 'number') return b; const n = Number(b?.in ?? b?.out ?? b); return Number.isFinite(n) && n > 0 ? n : 1; })(),
         // 用户拉线时的手动拐点必须保留，否则展开图里连线走默认路径
