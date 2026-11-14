@@ -4159,3 +4159,5 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 
 - **队列现读（下一刀）**：#161 → #181 → #222 → #223 → #224（在册开放五颗；#161/#181 常设两颗未动，#222~#224＝R480 按对接快报第 30 问把 §7 P1 三颗立案，本批只立案不修）；R480（2026-11-14）按「继续剩余未做·留意文档变更」令执行审查代理已拍板的 §7-1 关洞：扩展壳 user.* vm 沙箱停传 12 颗宿主内建＋input/api 改 realm 内 JSON 重建＋api.hash 去函数化（额外堵住 input/api.hash 两条逃逸面），逃逸 payload 夹具先红 5→后绿 7，既有 userTools 31/31 全绿；**答复对接快报第 29 问：关洞动刀权我带走并已执行**（产品码/账本/CHANGELOG/PF/openItems 是我的域，快报第 11 行）。**答复第 30 问：§7 P1 三颗已进 openItems 立案（#222 graphTiming truncated / #223 graphDrc slice-gap / #224 djsVerilog 向量门）；§7-2/7-5/7-7/7-8/7-9 等 P2·P3 按名册纪律留在审查档分诊、不进名册**；候命＝openItems 五颗按序分诊／大电路 worker 化根治／CSP 阶段 B／14 项功能面剩余项／vite 预构建端到端；在册开放五颗
 
+- **队列现读（下一刀）**：#161 → #181（在册开放两颗，R481 未动）；R481（2026-11-14）按「继续修」令把 R480 立案的 §7 P1 三颗**全部结案**（号见名册／CHANGELOG，队列行⛔ 列已结号）：graphTiming 静默截断（真因＝上游 graph.read 64KB 回包 truncated 没传播，非 dagLongest 撞帽；两壳对称传播＋DAG 撞帽防御信号）、graphDrc slice-gap 只收负载端分组（旧形 last-wins 被 out net 拆家，反向自证先红后绿）、djsVerilog 向量门改 assign 位运算＋未接输入按位号垫 x＋Button/Clock/Lamp 按 gateSystem.unIoUi 归一化（Clock 不可综合 forever 移除）。三颗两壳同批改＋夹具/源码钉，定向 60/60 绿。候命＝大电路 worker 化根治／CSP 阶段 B／14 项功能面剩余项／vite 预构建端到端；在册开放两颗
+

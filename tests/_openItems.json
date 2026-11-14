@@ -449,21 +449,24 @@
     },
     {
       "id": "#222",
-      "state": "open",
+      "state": "closed",
       "title": "§7-3 graphTiming 撞 GRAPH_ANALYSIS_BUDGET 时 truncated 不传播（dagLongest break 无信号）＝静默截断违自家纪律，maxLevels 可能低报",
-      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-3；正主 shared/graphTiming.ts::dagLongest 与两壳成对判据 graphTimingFixtures.json；改判据要同步回包形状＋TS 生成器＋黄金夹具"
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-3；正主 shared/graphTiming.ts::dagLongest 与两壳成对判据 graphTimingFixtures.json；改判据要同步回包形状＋TS 生成器＋黄金夹具；结案＝R481 两壳对称修刀（truncated 传播＋DAG 撞帽信号），夹具先红后绿",
+      "closedIn": "R481"
     },
     {
       "id": "#223",
-      "state": "open",
+      "state": "closed",
       "title": "§7-4 graphDrc sliceNetOf 用 cell→net 后写覆盖（last-wins）分组键次序依赖：同源异出切片被拆家（漏报 slice-gap）、异源同出并家（误报）",
-      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-4；正主 shared/graphDrc.ts::sliceNetOf（符号名定位，⛔ 行号）；需补 fixture 定谳分组键＝in 端口落在同一 net"
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-4；正主 shared/graphDrc.ts::sliceNetOf（符号名定位，⛔ 行号）；需补 fixture 定谳分组键＝in 端口落在同一 net；结案＝R481 两壳对称修刀（sliceNetOf 只收负载端），夹具先红后绿",
+      "closedIn": "R481"
     },
     {
       "id": "#224",
-      "state": "open",
+      "state": "closed",
       "title": "§7-6 djsVerilog 向量门 bug：bits>1 的 And/Or 族塞 1 位门原语＝非法 Verilog；另有 Button 不在 SUPPORTED／Lamp 静默跳过／Clock 生成不可综合 initial／未接输入垫位号错配",
-      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-6；正主 shared/djsVerilog.ts（编译闭包注入路径）；tests 只盖 IO 端口 range 未盖向量门本体，补夹具后再动刀"
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-6；正主 shared/djsVerilog.ts（编译闭包注入路径）；tests 只盖 IO 端口 range 未盖向量门本体，补夹具后再动刀；结案＝R481 两壳对称修刀（向量门 assign＋位号占位＋IO 归一化），夹具先红后绿",
+      "closedIn": "R481"
     }
   ]
 }
