@@ -7,6 +7,62 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R482] — 2026-11-14 §7 余下两颗 P2 收口 ＋ vite.config.ts R475b 定谳回滚
+
+> 用户令「继续」。审查档 `GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 仍停 22:07/258 行**无新提醒**；
+> 真壳 CDP 9222 已下线 ⇒ 本批只做不依赖真机、可确定验证的三件事。详见 `docs/wb-found/18`。
+
+**§7-2 保留前缀误拒（两壳对称）**
+- `shared/userTools.ts` / `src-tauri/src/user_tools.rs` 旧形 `p.slice(0,-1)`（Rust
+  `trim_end_matches('.')`）把 `graph.` 削成 `graph` ⇒ resume/systolic/hostmap/
+  graphexpr/graphite/reset/compiler/projector/fsmhelper/bindingstable/circuitsim/username
+  等**合法裸名全被拒装**；且判据排在形状闸之后 ⇒ 带点真撞 `sys.ping` 先被形状拒，
+  这条同时是「误拒＋死码」，设计稿 A2 的专属人话从来没命中过。
+- 修：判据改吃**完整带点前缀**并**移到形状闸之前**；撞内置（大小写归一）与 `user.` 双写
+  两道判据仍在最前，既有拒序未变。成对夹具 `shared/userToolsFixtures.json` 旧案
+  「graphite 撞 graph」**把误拒钉成正解**，翻案成「带点 sys.ping 仍拒＋5 颗合法裸名放行」（11→16 案）。
+- 证人：新 `tests/unit/r482P2.test.ts` **先红 18/2 → 后绿 21/21**（12 颗真行为放行／9 个带点
+  逐词点名／撞内置优先与双写对照／两壳源码钉含**判据顺序钉**／夹具形状钉）。
+
+**§7-9-1 编译闭包真值性哨兵**
+- `shared/compileClosure.ts` 主环 `if (!content)` 把**预填空串**误判成待读 ⇒ 拿合成名重读
+  失败 ⇒ `continue` ⇒ 整颗合成档**无声出闭包**。队列项改 `content: string | undefined`，
+  入口项 `content: undefined` 作唯一待读哨兵，主环 `=== undefined` 才读。
+- 同族 `if (!entryText)` 改 `if (item.name === entry)`（如实：现行主环入口空⇒零例化⇒
+  无后续项，这一维**不可达**，属防御收口，⛔ 冒充现行真病）。
+- 证人：`vi.doMock` 把 `djsToVerilog` 打回空串的真行为钉（旧形丢档／新形在场且 content=''），
+  两格对照臂＋两处源码钉；既有 `compileClosure.test.ts` 12 格全绿未翻车。
+- ⚠ 审查档撞车预警第 1 条：本批**未碰 `ClosureDeps.readTexts`／fileService**，不构成两把刀；
+  §7-9-2 与 §7-5/7-7/7-8 等 P2·P3 按 R480 分诊留审查档、未进名册。
+
+**vite.config.ts R475b 挂了 5 批的账：定谳回滚**
+- 先排两个假信号：五颗路径「全 MISS」是裸拼路径的假警报（monaco 0.57 `exports` 映射下
+  `createRequire.resolve` **5/5 可解析**）；「4/5 命中」不是缺陷——`?worker` 按 vite 设计
+  是独立编译单元、本就不进 deps 优化。
+- 新增可复现探针 `scripts/r475bReloadProbe.cjs`：独立 cacheDir＋runId 两档 config 副本
+  （with 五颗 include / without 清空），headless Edge 发 `loadMonaco` 同款五颗 import。
+  读数：两档终态预构建清单 **均 4/4**、五颗 import 全 ok、**reload 信号全 0**＝零差集；
+  独立证据：清空 include 后 `vite optimize --force` 四颗**仍全 FOUND** ⇒ vite 7.3.6 的
+  dep scanner 自己爬到了 `IdeShell.tsx` 那五颗动态 import，注释声称的「扫描器盲区」不成立。
+- 判据自我修正留痕：首跑被探针自己主动 fetch 四颗 `/@id/` 污染（假 NO_EFFECT，作废）；
+  干净跑初版把「未生成的 coldStart 快照 0/4」当漏扫（假 UNEXPECTED，作废）⇒ vite 7 是
+  **懒预构建**，快照 A 不可用；终判改吃终态 B＋reload 差集，原始 JSON 旧 verdict 保留、
+  新增 `verdictRecomputed` 字段。
+- 处置：按 R476 既定裁决「要么验证收益后提交，要么回滚，⛔ 直接当成品」走**证否收益 ⇒ 回滚**：
+  `git show HEAD:vite.config.ts` 原样写回，optimizeDeps 段与 R475b 注释清零，工作树那笔
+  `M` 消失；原半成品留档 `.tmpbuild/r482-r475b-original.bak`。
+  ⚠ 证否范围＝本机 vite 7.3.6/headless Edge dev 链；Tauri 真壳 WebView2 冷启动未跑。
+
+**验证**：定向 R482＋既有 4 份消费面 **64/64**；文档闸 **27/27**；根 tsc 0 / 扩展 typecheck 0；
+全量 vitest **2689 通过 / 2 红**（contractReturns／perfBaseline 5s 超时，零断言失败），
+空载单跑两份 **14/14 绿**；`vite optimize --force` rc0。
+⚠ `cargo check --locked` 全量重编译 37 分钟未完（有真 rustc、日志持续在涨），与 vitest 争内存
+致单跑 SIGTERM ⇒ 停掉后以 `rustfmt --check` 验证 `user_tools.rs` 语法可解析（1069 行全为
+既有格式差异、零 parse error）＋人工类型复核；**Rust 全量编译仍需本机复核**。
+
+**仍未做**：大电路 displayOn 8s 冻结（worker 化根治）、CSP 阶段 B、14 项功能面剩余项、
+graph.expr/patchCell/§8 自修五步环、§7 余下 P2·P3。R475b 本批**销账（回滚结案）**。
+
 ## [R481] — 2026-11-14 §7 P1 三颗结案（#222 #223 #224 全部修完）
 
 > 用户令「继续修」。审查代理的 `docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 停在 22:07/257 行，

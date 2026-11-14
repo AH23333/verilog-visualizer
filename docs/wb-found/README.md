@@ -56,6 +56,7 @@
 | `15-R479真机操控复检.md` | 遮罩整链真机 PASS（点示例→真编译→横幅摘除）、反事实自证 remove 是真证人、重新编译响应性、⚠ 单点快照采样陷阱方法论、14 项功能面剩余未点清单 | 接手代理 / 真机点验 |
 | `16-R480审查对接与P0关洞.md` | 审查代理对接快报分诊、§7-1 user.* vm 沙箱 P0 宿主 RCE 关洞（空 realm＋realm 内重建＋先红后绿）、§7 P1 三颗立案 #222~#224、两问明文答复、P2·P3 分诊口径 | 安全 / 接手代理 / 名册分诊 |
 | `17-R481三颗P1结案.md` | §7 P1 三颗（graphTiming 静默截断真因改正／graphDrc slice-gap 负载端分组／djsVerilog 向量门+归一化）两壳对称修、反向自证夹具、结案读数、Rust 编译环境缺口 | 接手代理 / graph 族内核 |
+| `18-R482两颗P2与R475b定谳.md` | §7 余下两颗 P2（保留前缀误拒两壳对称／compileClosure 预填空串静默丢档）先红后绿；R475b 用反事实冷启动探针对「挂 5 批的半成品」定谳 NO_EFFECT ⇒ 按 R476 裁决回滚销账；含三次判据自我修正留痕 | 接手代理 / 配置半成品处置 |
 
 > **18:30 追记**：`05` 里 3 个打包风险已按用户令**改掉并验证**（`extension/sync-webview.js` 逐文件同步 + `--verify`、`package` 脚本前置 verify、`.vscodeignore` 排除 `dist/soakLifecycle.cjs`、新增 `tests/unit/vsixWebviewParity.test.mjs` 9/9 绿 + 变异自证）。
 >

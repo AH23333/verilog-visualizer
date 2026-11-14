@@ -4161,3 +4161,4 @@ R242 挂账的半颗当场补收：extensionHost 新格（臂⑦同款 seedText�
 
 - **队列现读（下一刀）**：#161 → #181（在册开放两颗，R481 未动）；R481（2026-11-14）按「继续修」令把 R480 立案的 §7 P1 三颗**全部结案**（号见名册／CHANGELOG，队列行⛔ 列已结号）：graphTiming 静默截断（真因＝上游 graph.read 64KB 回包 truncated 没传播，非 dagLongest 撞帽；两壳对称传播＋DAG 撞帽防御信号）、graphDrc slice-gap 只收负载端分组（旧形 last-wins 被 out net 拆家，反向自证先红后绿）、djsVerilog 向量门改 assign 位运算＋未接输入按位号垫 x＋Button/Clock/Lamp 按 gateSystem.unIoUi 归一化（Clock 不可综合 forever 移除）。三颗两壳同批改＋夹具/源码钉，定向 60/60 绿。候命＝大电路 worker 化根治／CSP 阶段 B／14 项功能面剩余项／vite 预构建端到端；在册开放两颗
 
+- **队列现读（下一刀）**：#161 → #181（在册开放两颗，R482 未动）；R482（2026-11-14）按「继续」令收口审查档 §7 余下两颗 P2：保留前缀误拒（两壳对称＋成对夹具翻案，先红18/2→后绿21/21）、compileClosure 预填空串静默丢档（undefined 哨兵＋doMock 真行为钉）；并把挂了 5 批的 vite.config.ts R475b 用反事实冷启动探针定谳为 NO_EFFECT（vite 7.3.6 dep scanner 自己爬到四颗深层模块，include 冗余）⇒ 按 R476 裁决**回滚销账**，工作树那笔 M 消失。详见 docs/wb-found/18。候命＝大电路 worker 化根治／CSP 阶段 B／14 项功能面剩余项／graph.expr·patchCell·§8 自修五步环／§7 余下 P2·P3；在册开放两颗

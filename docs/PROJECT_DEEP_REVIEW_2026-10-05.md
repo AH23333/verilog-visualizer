@@ -3154,3 +3154,71 @@ djsVerilog.test.ts 加 7 格，14/14 绿；compileClosure.test.ts 12 格消费�
 大电路 displayOn 8s 冻结（worker 化根治）、CSP 阶段 B、14 项功能面剩余项、vite R475b、
 graph.expr/patchCell/自修五步环均未做。§7-2/7-5/7-7/7-8/7-9 等 P2·P3 仍按 R480 分诊
 留审查档。详见 `docs/wb-found/17-R481三颗P1结案.md`。
+
+## 卷一百零七 · R482 §7 余下两颗 P2 收口 ＋ R475b 定谳回滚账（用户令「继续」）（2026-11-14）
+
+### 现场
+审查档 `docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 按 mtime 复核仍停 22:07/258 行、
+**无新滚动提醒**；真壳 CDP 9222 已下线（tasklist 只剩 msedgewebview2 无调试口）⇒
+按「先把不需要跑的做完」的既有口径，选三件不依赖真机、可确定验证的事。
+两颗 P2 是 R480 分诊「留审查档、不进名册」的那批，本批**修了但⛔ 不立案**
+（名册 open 仍 #161 → #181 两颗，未动）。
+
+### 两颗 P2（先红后绿，⛔ 只钉源码）
+- **§7-2 保留前缀误拒**：`shared/userTools.ts`＋`src-tauri/src/user_tools.rs` 同形
+  `p.slice(0,-1)` / `trim_end_matches('.')` 去点后 startsWith。除了审查档点名的四颗，
+  实测量到 12 颗合法裸名全被拒（username 也中招）；更深一层是这条判据排在形状闸之后，
+  带点真撞 `sys.ping` 先被形状拒 ⇒ 同时是死码，设计稿 A2 的「sys.x 撞保留前缀」
+  从来没被专属人话命中。修法＝吃完整带点前缀＋移到形状闸之前；撞内置与 `user.` 双写
+  仍在前，拒序未变。成对夹具旧案「graphite 撞 graph」把误拒钉成正解，本批翻案
+  （带点 sys.ping 仍拒 + 5 颗放行，11→16 案）。
+- **§7-9-1 真值性哨兵**：`compileClosure.ts` 主环 `if (!content)` 把预填空串当待读，
+  拿合成名重读失败 ⇒ 整颗合成档无声出闭包。改 `string | undefined` + 入口
+  `undefined` 唯一哨兵。证人用 `vi.doMock` 把 `djsToVerilog` 打回空串做真行为钉
+  （旧形丢档、新形在场且 content=''），⛔ 只写源码钉。同族 `entryText` 改
+  `item.name === entry` 并如实标注「现行不可达，属防御收口」。
+  ⚠ 撞车预警第 1 条：未碰 `ClosureDeps.readTexts`／fileService，不构成两把刀。
+
+### R475b：挂了 5 批的半成品定谳（本批最有方法论价值的一节）
+R476 把 R475b 留在工作树时给的裁决是「要么真机验证冷启动收益后提交，要么回滚，
+⛔ 直接当成品」；R477–R481 五批各自只把它转结进「仍未做」。本批补观测并销账。
+
+**两次假信号先排掉**：① 我按裸路径拼 `node_modules/monaco-editor/editor/...` 查存在性得
+5/5 MISS，差点判成幽灵配置——实为 monaco 0.57 的 `exports` 映射
+（`"./*.js": "./esm/vs/*.js"`），用 `createRequire.resolve` 复核 5/5 真可解析；
+② R477 的「4/5 命中」不是缺陷，缺的正是 `?worker` 那颗（worker 独立编译单元，
+按 vite 设计不进 deps 优化）。
+
+**三次判据自我修正（如实留痕）**：
+1. 首跑探针 `--force` 触发 vite 清 `node_modules/.vite/deps`，被本机
+   `node-safe-delete` shim 拦 `fs.rm` 当场抛错（`loadCachedDepOptimizationMetadata`）；
+   改独立 cacheDir＋runId 的 config 副本，⛔ 删既有缓存、⛔ 碰产品文件。
+2. 第二跑 HTTP 阶段主动 fetch 了四颗 `/@id/`，等于探针自己替 without 档做了一遍
+   「运行期追加发现」⇒ 两档都 4/4 的**假 NO_EFFECT**，整份读数作废。
+3. 干净跑初版把「coldStart=0/4 + metaAppeared=false」当成 with 档漏扫，报
+   `UNEXPECTED`——实为 vite 7 **懒预构建**：只走入口模块链时清单根本没生成，
+   快照 A 不可用。终判改吃**终态 B＋reload 差集**，另由独立证据补强。
+   原始 JSON 旧 `verdict` 保留作留痕、新增 `verdictRecomputed` 与 `verdictNote`。
+
+**终判三条证据**：① 干净探针 with/without 两档首开 .v 后**均 4/4**、五颗 import 全 ok、
+console/导航/服务日志 reload 信号**全 0**＝零差集；② 清空 include 后
+`vite optimize --force` 四颗**仍全 FOUND** ⇒ vite 7.3.6 dep scanner 自己爬到了
+`IdeShell.tsx` 那五颗动态 import 字面量，R475b 注释声称的「扫描器追加发现盲区」不成立；
+③ 两档 `browserHash` 不同（797d09f2 / e6799ca7）＝各跑一次真预构建，⛔ 复用缓存假绿。
+⇒ **NO_EFFECT**，按 R476 裁决走「证否收益 ⇒ 回滚」臂：`git show HEAD:vite.config.ts`
+原样写回，optimizeDeps 段与注释清零，工作树 `M` 消失，原半成品留档 .tmpbuild。
+边界如实：证否的是本机 vite 7.3.6 / headless Edge dev 链，Tauri 真壳 WebView2 冷启动未跑。
+
+### 验证
+定向 R482＋既有 4 份消费面 64/64；文档闸 27/27；根 tsc 0 / 扩展 typecheck 0；
+全量 vitest 2689 通过 / 2 红（contractReturns／perfBaseline 5s 超时、零断言失败），
+空载单跑两份 14/14 绿；`vite optimize --force` rc0。
+⚠ `cargo check --locked` 全量重编译 37 分钟未完（有真 rustc、日志持续在涨），
+与 vitest 争内存致单跑 SIGTERM ⇒ 停掉后以 `rustfmt --check` 验证 `user_tools.rs`
+语法完整可解析（1069 行全为既有格式差异、零 parse error）＋人工类型复核；
+Rust 全量编译仍需本机复核（与 R481 同症，第五次）。
+
+### 边界
+大电路 displayOn 8s 冻结（worker 化根治）、CSP 阶段 B、14 项功能面剩余项、
+graph.expr/patchCell/§8 自修五步环、§7-5/7-7/7-8/7-9-2 等 P2·P3 均未做。
+审查档是别人的域，本批未改；接手代理继续按 mtime 查最新版。详见 `docs/wb-found/18`。
