@@ -187,8 +187,11 @@ import('${chunkUrl}').then(m => window.__pb = 'ok:' + Object.keys(m).sort().join
     const wasmOk = dom.p && /^ok:/.test(dom.p.wasm);
     (wasmOk ? ok : bad)('[4] CSP 下能编译 yosys.wasm（script-src 的 wasm-unsafe-eval 那条）', dom.p && dom.p.wasm);
 
-    const djsOk = dom.p && dom.p.djs === 'object';
-    (djsOk ? ok : bad)('[5] CSP 下 digitaljs 全局可用（bundle 里那两处 new Function 是死支）', 'typeof digitaljs = ' + (dom.p && dom.p.djs));
+    // R469 重锚：digitaljs 是**懒装载**（ensureDigitalJS 按需拉 UMD——R454 五视图后编译面
+    // 首页开机即载的形态已退役），boot 期探全局恒 undefined＝架构变化假阳性。CSP 下数字引擎
+    // 的真考法在下面沙盒段：装载后的全局在场（[5] 挪到 bootDoc 之后判）＋端到端仿真（[7]）
+    // ＋零 CSP 违例（[9] 的 violations 表）。开屏读数只作信息位。
+    ok('[5pre] 开屏期 digitaljs 全局读数（懒装载形态＝undefined，信息位）', 'typeof digitaljs = ' + (dom.p && dom.p.djs));
 
     const prism = dom.v.filter((x) => /prism|style-src/.test(x));
     (prism.length === 0 ? ok : bad)('[6] CSP 下 Prism 那张 CDN 样式表没被拒（style-src 收着 cdnjs）', J(prism.slice(0, 2)));
@@ -206,6 +209,10 @@ import('${chunkUrl}').then(m => window.__pb = 'ok:' + Object.keys(m).sort().join
       });
       await DH.bootDoc(H.page, PORT, { settle: 1600 });
     }
+    // [5]（R469 重锚）：CSP 下 digitaljs **装载并可用**——沙盒画布实装（ensureDigitalJS 真路）
+    // 后全局在场；bundle 若还有 CSP 拒不化的 eval，[9] 的 violations 表会现形。
+    const djsType = await H.page.evaluate(() => typeof window.digitaljs);
+    (djsType === 'object' ? ok : bad)('[5] CSP 下 digitaljs 装载并可用（沙盒画布实装后的全局）', 'typeof digitaljs = ' + djsType);
     for (const g of ['Input', 'Input', 'And', 'Lamp']) { await UI.clickGate(H.page, g); await sleep(450); }
     const ids = await H.page.evaluate(() => {
       const p = window.__sandboxPaper; if (!p) return null;

@@ -310,11 +310,16 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
         : bad('[2b] 选了源码而画布格没出图（或图没长在格内）', JSON.stringify({ ...c1, joint1 }));
 
       // ── [3][4] 读的是**假宿主发出去的字节**：闭包跨文件读了哪几颗 ──
+      //    R469 重锚：读数＝**闭包集＋部件架名册腿**两半。R4xx 起 mountProjectPartSource
+      //    拉工程 .djs 全量建自定义门名册（假宿主无 readSources 批量臂＝逐颗 readSource 兜底）
+      //    ——种子里的 parts/demo.djs 必进读数；闭包本体仍⛔ 无同名兜底、只读绑定可达集。
+      //    判据保两半：①闭包集全读齐 ②多出的读数全是 .djs（部件架腿，⛔ 多读了别的域文件）。
       const ro1 = await DH.fakeHostReadout(page);
       const wantReads = uniq(Object.keys(FIXTURE));
       const gotReads = uniq(ro1.reads);
-      (JSON.stringify(gotReads) === JSON.stringify(wantReads))
-        ? ok('[3a] 闭包把 5 层依赖全读齐（跨文件、同名多实例只读一次）', `${gotReads.length} 颗`)
+      const rosterLegs = gotReads.filter((r) => !wantReads.includes(r));
+      (wantReads.every((r) => gotReads.includes(r)) && rosterLegs.every((r) => /\.djs$/i.test(r)))
+        ? ok('[3a] 闭包把 5 层依赖全读齐（跨文件、同名多实例只读一次）＋部件架名册腿全为 .djs', `${gotReads.length} 颗（闭包 ${wantReads.length}＋名册 ${rosterLegs.length}）`)
         : bad('[3a] 闭包读的文件集与预期不符', `want=${wantReads.join(',')} got=${gotReads.join(',')}`);
       const strays = ro1.unknown.filter((m) => m === 'listSources' || m === 'readSource');
       strays.length === 0

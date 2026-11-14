@@ -359,8 +359,11 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await page11.screenshot({ path: path.join(ROOT, '.tmpbuild/r203f-edit-ok.png') });
     await page11.close();
 
-    // [18] 被拒那档：注入 `failUpdateConfig` → 数字那颗交 999 → 那一行报宿主 why＋值回真值
-    //      （⛔ 静默回落＝回落的脸是"没改成"，与 #154「改成了没生效」同一族，用户分不开）
+    // [18] 被拒那档（R469 重锚·两半）：名册 range 现在**本地就挡**——DraftField.fire 数字超界
+    //      （sandbox.gridSize min4/max64）⛔ 出门（有意改进：旧形超界照发 RPC＝拒单噪声＋行红闪）。
+    //      旧钉"999 撞宿主拒单"的前提已退役：999＝无 RPC·无拒单行·值回 20（前半）。
+    //      宿主拒单的行级报错改由**界内值**考：33（界内）交上去 → failUpdateConfig 拒单
+    //      → 那一行报宿主 why＋值回真值（后半，⛔ 静默回落＝#154 同族）。
     const page12 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page12.on('pageerror', (e) => perr.push('p12:' + String(e).slice(0, 140)));
     await DH.installFakeHost(page12, {
@@ -371,7 +374,17 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await UI.boot(page12, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
     await openPanel(page12);
     await page12.waitForSelector('[data-testid="set-sandbox.gridSize"]', { timeout: 5000 }).catch(() => { });
+    // 前半：999 超界＝本地挡下（⛔ 出门）
     await page12.fill('[data-testid="set-sandbox.gridSize"]', '999');
+    await page12.keyboard.press('Enter');
+    await sleep(600);
+    const g999 = await page12.$eval('[data-testid="set-sandbox.gridSize"]', (el) => String(el.value)).catch(() => null);
+    const rpc999 = await page12.evaluate(() => window.__vvHost.hist.reqs.filter((r) => r === 'updateConfig').length).catch(() => -1);
+    (g999 === '20' && rpc999 === 0)
+      ? ok('[18a] 超界 999＝本地挡下：无 updateConfig 出门、草稿回真值（名册 range 本地判）', `g=${g999} rpc=${rpc999}`)
+      : bad('[18a] 超界值出了门／没回真值', JSON.stringify({ g999, rpc999 }));
+    // 后半：界内值 → 宿主拒单 → 那一行报宿主 why＋值回真值（行级，别行⛔ 连坐）
+    await page12.fill('[data-testid="set-sandbox.gridSize"]', '33');
     await page12.keyboard.press('Enter');   // DraftField：回车＝blur＝交这一颗（⛔ 逐键发 RPC）
     await page12.waitForFunction(() => window.__vvHost.hist.reqs.filter((r) => r === 'updateConfig').length > 0, { timeout: 5000 }).catch(() => { });
     // ⚠ 同 [17]：「请求已记」≠「被拒那行已渲染」——拒单回包晚几拍，抢读＝err18 假 null（M0 第二跑红的正是这）。
@@ -381,7 +394,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     const errRows = await page12.$$('[data-testid^="set-err-"]').then((els) => els.length).catch(() => -1);
     if (err18 && err18.includes('被拒') && err18.includes('超出可用范围') && g18 === '20' && errRows === 1)
       ok('[18] 拒单＝那一行报宿主那句＋值回真值（行级报错，别行⛔ 连坐）', String(err18).slice(0, 120));
-    else bad('[18] 被拒被吞／值悄悄留在 999／报错串了行', JSON.stringify({ err18, g18, errRows }));
+    else bad('[18] 被拒被吞／值悄悄留在 33／报错串了行', JSON.stringify({ err18, g18, errRows }));
     await page12.screenshot({ path: path.join(ROOT, '.tmpbuild/r203f-edit-refused.png') });
     await page12.close();
 
