@@ -1,6 +1,7 @@
 // AI生成
 import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
 import { foldArithConstants } from '../lib/displayFold';
+import { largeCircuitBudget } from '../lib/largeCircuitPolicy';   // R476：大电路预算（跳过整图 transform＋仿真步长下限）
 import { serializePaperJson } from '../lib/sandboxSerialize';
 import { settingsStore } from '../store/settingsStore';
 import { applyWireStyle } from '../lib/wireRouting';
@@ -667,6 +668,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // 止血两件：① 硬帽 20000 器件诚实拒建（几十秒级冻结⛔ 拿整窗陪葬）；
     // ② 「正在构建」遮罩先上屏（setTimeout 让出一帧再开建——旧形遮罩根本没机会画）。
     const devCount = Object.keys(((circuitJson as any)?.devices) || {}).length;
+    const budget = largeCircuitBudget(devCount);   // R476：判据住 lib，⛔ 这里再手写阈值
     if (devCount > 20000) {
       onError(t('电路过大（{n} 颗器件）——构建需数十秒以上，已拦。请折叠子电路或减小设计规模。', { n: devCount }));
       return () => { /* 没建任何东西，无需清理 */ };
@@ -683,9 +685,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (buildCancelled) return;
       devCountRef.current = devCount;   // R475：start 臂的钳制实参源（本图器件数）
     try {
-      const circuit = new window.digitaljs.Circuit(foldArithConstants(window.digitaljs, circuitJson), {
-        layoutEngine: 'elkjs',
-      });
+      // R476：大图跳过常量折叠——transformCircuit 会 clone/遍历整张图，是纯显示优化的
+      // 常数项；相对 new Circuit 的 n^1.9 不占大头，但零风险可省。布局引擎不动（编译产物
+      // 无坐标，降级成 false 会把器件堆在原点；elkjs 档基线仍欠真机补测）。
+      const circuit = new window.digitaljs.Circuit(
+        budget.foldConstants ? foldArithConstants(window.digitaljs, circuitJson) : circuitJson,
+        { layoutEngine: 'elkjs' },
+      );
       const paper = circuit.displayOn(wrapper);
       paperRef.current = paper;
 

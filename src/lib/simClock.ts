@@ -22,10 +22,12 @@ export function setSimInterval(circuit: any, ms: number, startIfStopped = false,
  * digitaljs 的每个 tick 是全图求值——真品 counter.djs 复制放大实测：构建 1400 器件 ≈3.6s、
  * 4200 ≈31s（超线性），单步求值与器件数同阶。用户档 10ms 配大电路＝每帧都欠账，
  * setInterval 连播把渲染饿死＝"点运行就卡死"。下限表（保守档，宁慢不冻）：
- *   ≤800 器件不抬；>800 → ≥50ms；>2000 → ≥100ms；>5000 → ≥250ms。
+ *   ≤800 器件不抬；>800 → ≥50ms；>2000 → ≥100ms；>5000 → ≥250ms；>10000 → ≥500ms。
+ * R476 补第四档：R475 上限 250ms 对 20000 器件（硬帽边界）的单 tick 全图求值仍不够——
+ * setInterval 连播会把渲染饿死＝「点运行就卡死」。宁慢不冻，用户档更慢照 Math.max 尊重。
  * 纯函数导出供单测直跑；调用方交 deviceCount（paper/circuitJson 现读），⛔ 引擎内部猜。
  */
 export function clampSimIntervalForSize(ms: number, deviceCount: number): number {
-  const floor = deviceCount > 5000 ? 250 : deviceCount > 2000 ? 100 : deviceCount > 800 ? 50 : 0;
+  const floor = deviceCount > 10000 ? 500 : deviceCount > 5000 ? 250 : deviceCount > 2000 ? 100 : deviceCount > 800 ? 50 : 0;
   return Math.max(ms, floor);
 }

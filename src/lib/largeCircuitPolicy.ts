@@ -1,0 +1,33 @@
+/**
+ * R476 · 大电路构建/仿真预算的唯一判据主人。
+ *
+ * R475 实测地板（真品 counter.djs 复制放大，浏览器探针）：
+ *   new digitaljs.Circuit(layoutEngine:false) 14 颗=39ms｜420=751ms｜1400=3644ms｜4200=30869ms（≈n^1.9）。
+ * 构建本身是 digitaljs/jointjs 数据层的**主线程同步重活**，不改库搬不动（worker 化＝R476 立项的
+ * 根治线，⛔ 本批扩题）。能安全省掉的是构建前后那些**整图遍历的常数项**：
+ *   · 常量折叠 foldArithConstants 的 transformCircuit 会 clone/遍历整张图（纯显示优化，跳过不改功能）；
+ *   · 仿真每 tick 全图求值，步长下限必须随器件数抬（R475 三档，本批补 >10000 的第四档）。
+ *
+ * ⚠ 布局引擎**不在**这张预算里：编译产物没有坐标，layoutEngine:false 会把器件全堆在原点，
+ *   大图也不能降级；elkjs 档基线（R475 立项欠账）仍需真机补测。
+ */
+import { clampSimIntervalForSize } from './simClock';
+
+/** 超过这颗数就跳过常量折叠（R475 基线：1400 器件已 3.6s，整图 transform 是白搭的常数项）。 */
+export const FOLD_SKIP_DEVICE_THRESHOLD = 1200;
+
+export interface LargeCircuitBudget {
+  /** 是否跑常量折叠（大图 false＝直接用原始 circuitJson，少一次整图 transform＋深拷贝）。 */
+  foldConstants: boolean;
+  /** 仿真步长下限（ms）——由 simClock 的同一张表算，⛔ 这里再抄一份。 */
+  simIntervalFloorMs: number;
+}
+
+export function largeCircuitBudget(deviceCount: number): LargeCircuitBudget {
+  const n = Number.isFinite(deviceCount) && deviceCount > 0 ? Math.floor(deviceCount) : 0;
+  return {
+    foldConstants: n <= FOLD_SKIP_DEVICE_THRESHOLD,
+    // clampSimIntervalForSize(0, n)＝纯下限（用户档更慢时由 Math.max 在真正调用处尊重）。
+    simIntervalFloorMs: clampSimIntervalForSize(0, n),
+  };
+}
