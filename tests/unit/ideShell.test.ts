@@ -56,7 +56,7 @@
  *    agent 事件扩形的事）。
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { publishConfigProblems, clearConfigProblems, snapshotConfigProblems, subscribeConfigProblems } from '../../src/app/configProblems';   // R417：活账单例真跑（用完收尾——⛔ 留脏账给别家 describe）
 import { panelRelPath } from '../../src/app/TabMenu';   // B5a：复制路径族的路径分流纯函数（真跑）
@@ -302,7 +302,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '读档夹紧回放').toContain('setSideWidth(clampSide(v));');
     expect(shell, '拖拽手柄锚（pointer capture 跟手）').toContain('data-workbench-side-resizer');
     expect(shell, 'pointer capture（拖出侧栏外也跟手）').toContain('e.currentTarget.setPointerCapture(e.pointerId);');
-    expect(shell, '拖拽实时夹紧（48＝活动栏宽）').toContain('setSideWidth(clampSide(e.clientX - 48));');
+    // R466⑪ 改判：拖拽换手随位——左位＝宽＝光标−活动栏（48＝活动栏宽）；右位＝侧栏右缘贴窗缘，
+    // 宽＝窗宽−光标。旧钉（恒 `clampSide(e.clientX - 48)`）随侧栏可换位退役，判据原地换代。
+    expect(shell, '拖拽实时夹紧（换手随位：左位减活动栏/右位贴窗缘）').toContain('clampSide(sideRight ? window.innerWidth - e.clientX : e.clientX - 48)');
     expect(shell, '落盘最新值（回调版拿拖完的真值，⛔ 渲染快照）').toContain('setSideWidth((w) => {');
     expect(shell).toContain('localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w)));');
     expect(shell, '宽度经 CSS var 下发').toContain("rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`);");
@@ -2611,5 +2613,319 @@ describe('批次 C1／R442／#207：searchInProject 验证腿（假宿主臂＋r
     expect(gate442, '回包有人读那格（总读数配对）').toContain("ok('[3]");
     expect(gate442, '命中帽活咬那格').toContain("ok('[9]");
     expect(read('tests/run-all.cjs'), 'run-all GATES 名册登记').toContain("'r442-search-desk-gate'");
+  });
+});
+
+/**
+ * R466／用户验收⑨⑩⑪⑫ 闸（交互四修）：注释双框／右键偏移／侧栏换位／Ctrl+F 串台。
+ * 口径＝源钉（与全闸同族——真机脸归 r-gate 手册）：四颗病根的修法锚逐格钉住，
+ * 回潮（旧形字面）就地红牌。改判 why 全部就地注。
+ */
+describe('R466：交互四修（⑨注释拖动关编辑・⑩菜单定位/翻转・⑪侧栏换位・⑫Ctrl+F pane 门控）', () => {
+  const sb = stripComments(read('src/components/SandboxCanvas.tsx'));
+  const cm = stripComments(read('src/components/ContextMenu.tsx'));
+  const shell466 = stripComments(read('src/app/IdeShell.tsx'));
+  const css466 = read('src/app/ide.css');
+  const defs466 = read('src/app/commands/definitions.ts');
+  const reg466 = read('src/app/commands/registry.ts');
+  const en466 = read('src/i18n/en.ts');
+
+  it('⑨ 注释编辑：拖动开始强制收编辑态（pan/滚轮/拖器件三路同吃一颗 closeNoteOnDrag）＋同一时刻只一个编辑实例', () => {
+    // 同步镜像：大 effect 闭包读不到每拍变的 state——ref 镜像让关闭判定零陈旧。
+    expect(sb, '编辑槽同步镜像（ref）').toContain('const noteEditRef = useRef<{ id: string; isNew: boolean } | null>(null);');
+    expect(sb, '草稿同步镜像（ref）').toContain('noteDraftRef.current = noteDraft;');
+    // 同步闸：ref 先清零再动 state——同拍「拖动关」与浏览器补发 blur 只提交一次（⛔ 双 commit 双入撤销栈）。
+    const commitBody = sb.slice(sb.indexOf('const commitNote = useCallback'), sb.indexOf('const commitNoteRef = useRef'));
+    expect(commitBody, '同步闸＝ref 先清零').toContain('noteEditRef.current = null;');
+    expect(commitBody, '提交读 ref 槽（⛔ 读渲染快照）').toContain('const cur = noteEditRef.current;');
+    // 关闭钩三路：pan 第一拍 / wheel（平移+缩放都改 paper 变换）/ 拖器件 onMove。
+    expect(sb, 'pan 第一拍关编辑（双框正主——translate 不触发渲染）').toContain('closeNoteOnDrag();');
+    expect(sb.match(/closeNoteOnDrag\(\);/g)?.length ?? 0, '三路关闭钩都在场（pan/wheel/拖器件）').toBeGreaterThanOrEqual(3);
+    expect(sb, '关闭钩＝走 commitNoteRef（提交草稿，⛔ 丢字）').toContain('const closeNoteOnDrag = () => { commitNoteRef.current(); };');
+    // 单实例：startNoteEdit 单槽顶掉 + ref 同步置位。
+    const startBody = sb.slice(sb.indexOf('const startNoteEdit = useCallback'), sb.indexOf('const startNoteEditRef = useRef'));
+    expect(startBody, '编辑单槽（再进＝顶掉旧槽）').toContain('noteEditRef.current = slot;');
+    // wheel 钩在变换之前（先收编辑再 translate/scale——⛔ 收晚了 overlay 已经飘了）。
+    const wheelBody = sb.slice(sb.indexOf('const onWheel = (e: WheelEvent)'), sb.indexOf('root.addEventListener(\'wheel\''));
+    expect(wheelBody.indexOf('closeNoteOnDrag()'), 'wheel 钩先于缩放/平移分支').toBeGreaterThan(-1);
+    expect(wheelBody.indexOf('closeNoteOnDrag()'), 'wheel 钩必须在 if (e.ctrlKey) 之前').toBeLessThan(wheelBody.indexOf('if (e.ctrlKey)'));
+  });
+
+  it('⑩ 菜单定位：包含块补偿（contain:layout 面板盒）＋右/下溢出翻转（VS Code 同款）＋自然高实测（估算帽退役）', () => {
+    // 旧形红牌：按 280px 估宽的渲染期夹紧（面板嵌套时 x/y 是视口系、包含块是面板盒＝偏移正主）。
+    expect(cm.includes('const MENU_W = 280;'), '估算宽夹紧回潮（⑩ 退役）').toBe(false);
+    expect(cm.includes('const adjustedX'), '旧 adjustedX 渲染期夹紧回潮（⑩ 退役）').toBe(false);
+    // 新形三件：挂载拍实测（useLayoutEffect）→ getBoundingClientRect 量包含块原点 → 换算落位。
+    expect(cm, '挂载拍实测（layout effect 先于上屏，无跳闪）').toContain('useLayoutEffect(');
+    expect(cm, '量包含块视口原点（渲染位−期望位）').toContain('const cbDx = r.left - x;');
+    expect(cm, '包含块原点 y').toContain('const cbDy = r.top - y;');
+    expect(cm, '布局尺寸量法（offsetWidth ⛔ 受 transform 污染的 rect）').toContain('el.offsetWidth');
+    // 翻转：右溢出→翻到光标左侧；下溢出→翻到光标上方；翻完夹回视口。
+    expect(cm, '右溢出翻转（VS Code 同款）').toContain('const vx = (x + w <= W - 8) ? x : Math.max(8, Math.min(x, W - w - 8));');
+    expect(cm, '下溢出翻转').toContain('const vy = (y + h <= H - 8) ? y : Math.max(8, Math.min(y, H - h - 8));');
+    // 落位换算：视口期望位 − 包含块原点（无 contain 祖先＝0＝普通 fixed 照旧）。
+    expect(cm, '视口系→包含块系换算').toContain('left: vx - cbDx, top: vy - cbDy');
+    // 入场动画的 transform 会污染测量——量完放行。
+    expect(cm, '测量期压掉入场动画').toContain("el.style.animation = 'none';");
+    // 键盘面（a11yKeyboard 钉过的接线）随定位重写仍在。
+    expect(cm, '菜单键盘链仍在（menuKeys 同吃）').toContain("document.addEventListener('keydown', onNav);");
+  });
+
+  it('⑪ 侧栏换位：SIDE_LOC_KEY 档＋ide-body-right 翻转＋拖拽换手随位＋命令在册＋css 规则在场', () => {
+    // 档位（VS Code workbench.sidePanel.location 同款）。
+    expect(shell466, '记忆键在册').toContain("const SIDE_LOC_KEY = 'vvh.wb.sidePanelLocation';");
+    expect(shell466, '读档铺初值（读不出＝左）').toContain("localStorage.getItem(SIDE_LOC_KEY) === 'right'");
+    expect(shell466, '换位落盘（UI 临时态档）').toContain("localStorage.setItem(SIDE_LOC_KEY, sideRight ? 'right' : 'left');");
+    expect(shell466, '换位主人（命令/活动栏同吃一颗）').toContain('const toggleSideLocation = () => setSideRight((v) => !v);');
+    // 应用面：.ide-body 换类＋数据锚（活闸/真机按它认位）。
+    expect(shell466, 'ide-body 换类＋位置数据锚').toContain("data-side-location={sideRight ? 'right' : 'left'}");
+    // 拖拽换手随位（旧钉已在 ⑤ 原地改判——这里钉右位臂在场）。
+    expect(shell466, '右位拖拽换算（窗宽−光标）').toContain('window.innerWidth - e.clientX');
+    // 命令表：id 在册＋勾态吃 ctx.sideRight＋主人走 toggleSideLocation。
+    expect(defs466, '命令在册').toContain("id: 'view.sidePanelLocation'");
+    expect(defs466, '勾态判据').toContain('isChecked: (ctx) => !!ctx.sideRight');
+    expect(defs466, 'run 走可选主人').toContain('ctx.toggleSideLocation?.()');
+    expect(reg466, 'ctx 读数在型（可选——commandRegistry 假 ctx 不必补）').toContain('sideRight?: boolean;');
+    expect(reg466, 'ctx 主人在型').toContain('toggleSideLocation?(): void;');
+    // css：翻转本体＋描边/手柄换边。
+    expect(css466, 'body 翻转（活动栏跟侧栏走）').toContain('.ide-body.ide-body-right { flex-direction: row-reverse; }');
+    expect(css466, '手柄换到侧栏左缘').toContain('.ide-body-right .ide-side-resizer { right: auto; left: -2px; }');
+    // en 新键（i18n 完备性闸同源）。
+    expect(en466, 'en 键在场').toContain("'侧栏位置：切换左/右'");
+  });
+
+  it('⑫ Ctrl+F 串台：判定件门控（paneHereRef）＋本格自管源（单例注册制退役）', () => {
+    // 门控：Ctrl+F 臂真吃 isCanvasFindKey（⛔ 组件里再写 if）；pane 信号＝就近代理。
+    expect(sb, '判定件在引').toContain('isCanvasFindKey');
+    expect(sb, 'Ctrl+F 臂过门（本格不在台⛔ 接枪）').toContain('isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: target?.tagName ?? null }, paneHereRef.current)');
+    expect(sb, 'pane 探针落点记账（pointerdown 捕获）').toContain("document.addEventListener('pointerdown', onPaneProbe, true)");
+    expect(sb, 'pane 探针焦点记账（focusin——键盘切格也跟）').toContain("document.addEventListener('focusin', onPaneProbe, true)");
+    expect(sb, '探针判定＝本格根包含落点').toContain('paneHereRef.current = paneRootRef.current.contains(t)');
+    // 本格自管源：弹窗就近吃本格 paper（⛔ 全局单例——最后注册者赢＝跨格搜错 paper）。
+    expect(sb, '本格源在册（ref 自管）').toContain('const partSourceRef = useRef<PartSearchSource | null>(null);');
+    expect(sb, '弹窗就近吃本格源').toContain('getSource={() => partSourceRef.current}');
+    expect(sb, '卸载同源清空（identity 纪律）').toContain('partSourceRef.current = null;');
+    // 旧形红牌：单例注册/读台在沙盒侧回潮。
+    expect(sb.includes('partSearchRegistry'), 'partSearchRegistry 回潮进沙盒（覆盖制串台正主）').toBe(false);
+  });
+});
+
+describe('R466·B：底面板/侧栏四件套（②设置 VS Code 形・③输出数据源・④大纲图标・⑦缩进/引导线・⑧全量列示）', () => {
+  const shellB = stripComments(read('src/app/IdeShell.tsx'));
+  const treeB = stripComments(read('src/app/UnifiedTree.tsx'));
+  const bpB = stripComments(read('src/app/BottomPanel.tsx'));
+  const swB = stripComments(read('src/app/SettingsWorkbench.tsx'));
+  const cssB = read('src/app/ide.css');
+  const enB = read('src/i18n/en.ts');
+  const deskB = stripComments(read('src/lib/host/desktop.ts'));
+  const uhcB = stripComments(read('src/canvas/useHostCompile.ts'));
+  // ④ 的审计尺：@vscode/codicons 那份 css 是 glyph 名册的唯一真源（:before 规则＝这颗图标真存在）。
+  const codiconCss = read('node_modules/@vscode/codicons/dist/codicon.css');
+  const walkTs = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const f of readdirSync(join(REPO, dir))) {
+      const rel = `${dir}/${f}`;
+      if (existsSync(join(REPO, rel, 'package.json'))) continue;   // 目录不递（本仓无此形，防御）
+      try { if (readdirSync(join(REPO, rel)).length >= 0) { out.push(...walkTs(rel)); continue; } } catch { /* 是文件 */ }
+      if (/\.(tsx|ts)$/.test(f)) out.push(rel);
+    }
+    return out;
+  };
+
+  it('⑧ 全量列示：资源管理器走 childrenOf 全量懒树且 explorer 档无域筛（.json/.md/域外照列）', () => {
+    // 数据源：bridgeChildrenOf（全量不排除——宿主契约原话：listSources 的编译域界在这颗不适用）。
+    expect(deskB, 'childrenOf 桥在册（全量懒树唯一数据源）').toContain("rpc<ChildrenList>('childrenOf'");
+    expect(read('src/lib/host/desktop.ts'), '全量契约注在案（资源管理器＝文件树不是源码清单）').toContain('listSources 的编译域界在这颗');
+    // explorer 档（tree-u）：IdeShell 挂它**不带 fileFilter**（src/doc 两档才各筛各的域）。
+    const at = shellB.indexOf('key="tree-u"');
+    expect(at, 'explorer 档挂载在壳').toBeGreaterThan(-1);
+    const treeUBlock = shellB.slice(at, at + 420);
+    expect(treeUBlock, 'explorer 档无 fileFilter（全量列示＝不屏蔽其他类型文件）').not.toContain('fileFilter');
+    // 树侧判据：fileFilter 缺省＝全量；且只滤**文件**（目录恒显示——往下钻的路⛔ 断）。
+    expect(treeB, 'fileFilter 缺省＝全量').toContain('fileFilter?: (rel: string) => boolean;');
+    expect(treeB, '目录恒显示').toContain('for (const d of c.dirs) out.push');
+    // 点击分流只认 .djs（域外文件照开——SourcePanel 域分流 readAnyText 接住，树侧⛔ 第二道闸）。
+    expect(treeB, '点击分流只认 .djs（域外不拦）').toContain('if (isDocRel(rel)) onOpenDoc(rel);');
+  });
+
+  it('④ 大纲图标：大纲钮换真 glyph（codicon-symbol-outline 不在 0.0.46-24 名册＝空槽正主）＋全壳 codicon 名册审计', () => {
+    // 正主钉：活动栏大纲钮＝codicon-list-tree（包里真有的 glyph——R455 起那颗钮一直渲染成空槽）。
+    expect(shellB, '大纲钮换真 glyph').toContain('codicon codicon-list-tree');
+    expect(shellB.includes('codicon-symbol-outline'), '死 glyph 回潮（名册里没有这颗＝按钮空白）').toBe(false);
+    // 全壳审计：src/app+src/components 每一处**字面** codicon-XXX 都要在包 css 里有 ：before 规则
+    // （模板串 codicon-${x} 拼形静不过这把尺——grep 不到完整名＝审计让路，钉字面用法）。
+    const used = new Set<string>();
+    for (const rel of walkTs('src/app').concat(walkTs('src/components'))) {
+      for (const m of stripComments(read(rel)).matchAll(/codicon-([a-z0-9-]+)/g)) used.add(m[1]);
+    }
+    expect(used.size, '审计读到空＝下面每颗 has 断言全体恒真').toBeGreaterThan(10);
+    const missing = [...used].filter((n) => !codiconCss.includes(`.codicon-${n}:before`));
+    expect(missing, `名册外 glyph（渲染成空槽＝用户「看不到图标」）: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('⑦ 缩进/引导线：叶行 twistie 占位＋每层一条引导线（VS Code explorer 形）＋indent 16 在场', () => {
+    expect(treeB, 'indent 16（R455 K1 的钉不回潮）').toContain('indent={16}');
+    expect(treeB, '叶行占位 chevron（文件图标与文件夹图标同列）').toContain('ide-chevron ide-chevron-leaf');
+    expect(treeB, '引导线随层级渲染').toContain('className="ide-indent-guide"');
+    expect(treeB, '引导线画在该层 16px 带中央（left=16*i+8）').toContain('left: 16 * i + 8');
+    const nodeBlock = cssB.slice(cssB.indexOf('.ide-node {'), cssB.indexOf('.ide-node:hover'));
+    expect(nodeBlock, '.ide-node 是引导线的定位基准').toContain('position: relative');
+    expect(cssB, '引导线样式（绝对定位伪列＋⛔ 抢点击）').toContain('.ide-indent-guide {');
+    expect(cssB, '占位 chevron＝隐藏但占位').toContain('.ide-chevron.ide-chevron-leaf { visibility: hidden; }');
+  });
+
+  it('③ 输出数据源：编译 tab 读宿主留档＋完成枪刷新＋单发补读（链路 pin 到 appendOutput 留档点）', () => {
+    // 数据源与渲染（本面板的数据面——.vv/logs 留档是真源）。
+    expect(bpB, '数据源＝bridgeCompileLogSnapshot').toContain('bridgeCompileLogSnapshot()');
+    expect(bpB, 'log 内容渲染（pre 日志体锚在册）').toContain('data-workbench-panel-log');
+    expect(bpB, '输出 tab 空脸照实说').toContain('还没有编译日志');
+    // 完成枪：监听＋档时间戳判据＋单发补读（竞态保险——⛔ 轮询循环）。
+    expect(bpB, '完成枪监听在册').toContain("window.addEventListener('vv-compile-done', onDone)");
+    expect(bpB, '档时间戳判据 ref').toContain('archivedRef.current = s.archivedAt ?? null');
+    expect(bpB, '单发补读（400ms 后，档没前进才补）').toContain('}, 400);');
+    // 链路上半段（画布侧只 pin 调用点在案——本刀⛔ 碰 src/canvas；宿主落盘半段归 cargo 尺）。
+    expect(uhcB, '编译收口向留档追加 yosys 日志（appendOutput 桌面实装落 .vv/logs/compile.log）').toContain('h.appendOutput(result.yosysLog)');
+    expect(uhcB, '完成枪 dispatch 在案').toContain("new CustomEvent('vv-compile-done'");
+  });
+
+  it('② 设置 VS Code 形：SettingsWorkbench 编辑器形壳（左 TOC＋右既有面板摊平·children 组合）＋活闸 testid 一颗不动', () => {
+    // 形壳分工：本壳只出形，面板整颗由 IdeShell 以 children 组合递入（⛔ 第二份设置真相——
+    // tauriMirror ①-l 同一条反钉纪律；key=projectRoot 换代重挂语义留在 IdeShell 原地）。
+    expect(swB, 'children 组合（面板整颗由调用方递入）').toContain('{children}');
+    expect(swB, '左 TOC 吃 settingsGroups 名册（八族同一颗主人）').toContain('SETTINGS_GROUPS.map');
+    expect(swB, '标签渲染期 t()（⛔ 模块级译名快照）').toContain('t(g.label)');
+    expect(swB, 'window/editor 锚分流到两块副段').toContain("'set-window-open'");
+    expect(swB, '滚动跟拍高亮当前族（onScrollCapture）').toContain('onScrollCapture');
+    expect(swB, '设置编辑器内点击不外泄（stopPropagation 原语义）').toContain('data-workbench-settings-shell');
+    // IdeShell：遮罩锚/点遮罩关闭原样；Workbench 包着 SettingsPanel（换代键原地）。
+    expect(shellB, '壳挂 SettingsWorkbench（children 组合）').toContain('<SettingsWorkbench onClose={() => setSettingsOpen(false)}>');
+    expect(shellB, '面板整颗照旧（key=projectRoot 换代重挂＝windowOpenMode ⑧ 钉的语义）').toContain('<SettingsPanel key={status?.projectRoot ?? \'none\'} onClose={() => setSettingsOpen(false)} />');
+    expect(shellB, '遮罩锚在册').toContain('data-workbench-settings-overlay');
+    // 活闸 testid 家族一颗不动（p91/r195/r245/r339 的活锚——住 canvas 文件，本刀⛔ 碰它）。
+    const panelB = read('src/canvas/SettingsPanel.tsx');
+    expect(panelB, 'settings-panel 根锚在册').toContain('data-testid="settings-panel"');
+    expect(panelB, '搜索框锚在册（VS Code Settings 首件）').toContain('data-testid="settings-search"');
+    // css：编辑器形网格壳＋TOC 行＋面板浮动盒摊平覆写（!important 压内联定位）
+    //     ＋双导航让位（面板自带 R466⑥ 左栏分类在场＝本壳 TOC :has 让位——两范式⛔ 同屏）。
+    expect(cssB, '编辑器形网格壳').toContain('.ide-settings-shell {');
+    expect(cssB, 'TOC 行样式').toContain('.ide-settings-toc-item {');
+    expect(cssB, '面板浮动盒摊平').toContain(".ide-settings-pane [data-testid='settings-panel']");
+    expect(cssB, 'position static 覆写在册').toContain('position: static !important;');
+    expect(cssB, '面板自带导航在场＝本壳 TOC 让位（:has 探测零 JS）').toContain('.ide-settings-shell:has([data-workbench-settings-cats])');
+    // en 新键（i18n 完备性闸同源）。
+    expect(enB, 'en 键在场').toContain("'设置分类'");
+    expect(enB, 'en 键在场').toContain("'全部设置'");
+  });
+});
+
+/**
+ * R466 A（用户验收①③⑤⑥）闸：UI chrome 三件套——AI 球摘除／设置入口重定位／顶部菜单扩展。
+ * 口径＝源钉（与全闸同族——真机脸归 r-gate 手册）；与并行刀的界：R466② 的 SettingsWorkbench
+ * 形壳、R466 交互四修（⑩⑪）各有 describe——本 describe 只钉 A 刀的三件事，⛔ 越界重复钉。
+ */
+describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定位・③⑤菜单扩展）', () => {
+  const shellA = stripComments(read('src/app/IdeShell.tsx'));
+  const canvasA = read('src/canvas/CanvasApp.tsx');   // 原文（agent-entry 源钉咬含注释原文——tauriMirror ①-j 同口径）
+  const canvasAcode = stripComments(canvasA);
+  const docA = stripComments(read('src/doc/DocApp.tsx'));
+  const tbA = stripComments(read('src/app/TitleBar.tsx'));
+  const defsA = stripComments(read('src/app/commands/definitions.ts'));
+  const regA = stripComments(read('src/app/commands/registry.ts'));
+  const idxA = stripComments(read('src/app/commands/index.ts'));
+  const treeA = stripComments(read('src/app/UnifiedTree.tsx'));
+  const termA = stripComments(read('src/app/TerminalPanel.tsx'));
+  const panelA = stripComments(read('src/canvas/SettingsPanel.tsx'));
+  const enA = read('src/i18n/en.ts');
+
+  it('① AI 球摘除：壳内画布格⛔ 再有浮球/ChatPanel/设置浮钮（embedded 门控）＋独立页两脸照旧（活闸锚两不误）', () => {
+    // 门控本体：球/面板/浮钮三处 embedded 条件——壳内永不渲染，独立画布页（不传 embedded）照旧。
+    expect(canvasAcode, '浮球门控（embedded＝壳内⛔ 渲染）').toContain('isDesktopShell() && !embedded && !chatOpen');
+    expect(canvasAcode, 'ChatPanel 门控同形').toContain('isDesktopShell() && !embedded && chatOpen');
+    expect(canvasAcode, 'SettingsDock 门控（壳内摘浮钮）').toContain('{!embedded && <SettingsDock top={104} />}');
+    expect(docA, '文档页浮钮同款门控').toContain('{!embedded && <SettingsDock top={56} />}');
+    // 兑现腿：壳侧两格递 embedded（画布/文档面板都挂壳内＝摘除落到用户眼前的面上）。
+    expect(shellA, 'CanvasPanel 递 embedded').toContain("<CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded />");
+    expect(shellA, 'DocPanel 递 embedded').toContain('<DocApp embedded />');
+    // 独立页两脸照旧：agent-entry 源钉仍在（tauriMirror ①-j 的字面钉——锚点纪律不破）；
+    // settings-entry（活闸 boot marker，r164/r195/r245/r339/r92 的锚）住 SettingsDock 本体＝零碰。
+    expect(canvasA, 'agent-entry 源钉仍在（tauriMirror ①-j）').toContain('data-testid="agent-entry"');
+    expect(read('src/canvas/SettingsDock.tsx'), 'settings-entry 锚原样').toContain('data-testid="settings-entry"');
+    // 反钉：壳内画布格⛔ 走画布自带 AI 脸（AI 功能＝壳 AI 面板/命令面板——浮球摘除的本意）。
+    expect(canvasAcode.includes('isDesktopShell() && chatOpen'), '门控缺 embedded＝浮球回潮').toBe(false);
+  });
+
+  it('⑥ 设置入口重定位：顶部菜单首选项族摆全（设置＋键盘快捷键都在「文件」组）＋齿轮钮原样（a11y 源钉）＋底缘遮挡由 R466⑩ 翻转收', () => {
+    // 「文件」菜单的首选项族：settings.open（A2 既有）＋ 键盘快捷键入列（本刀——左下角齿轮不再是唯一入口，
+    // VS Code File▸Preferences 形）。两颗相邻（40/41）＝首选项族完整上得了顶栏。
+    expect(defsA, '设置项在文件组（A2 既有）').toContain("menu: { group: 'file', order: 40, separatorBefore: true }");
+    expect(defsA, '键盘快捷键入文件组（本刀）').toContain("menu: { group: 'file', order: 41 }");
+    // 活动栏齿轮钮原样（a11ySurface 的源钉：data-workbench-open-gear＋aria 一颗不丢）。
+    expect(shellA, '齿轮钮锚原样').toContain('data-workbench-open-gear');
+    expect(shellA, '齿轮 aria 原样').toContain('aria-haspopup="menu" aria-expanded={!!gearMenu}');
+    expect(shellA, '齿轮菜单仍走 ContextMenu（同一张皮）').toContain('menuId="ide-gear-menu"');
+    // 「点击后的功能栏被遮挡」的正主＝底缘菜单向下开被夹剩几十像素——R466⑩（交互四修）翻转引擎收
+    // （下溢出翻上方）。这里钉齿轮那颗消费同一张皮（⛔ 另造一张菜单皮）。
+    expect(shellA, '齿轮菜单皮与全壳同源').toContain("import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu'");
+  });
+
+  it('③⑤ 菜单扩展：终端(T)/帮助(H) 两颗新菜单＋文件组新建文件/夹——每颗真通道（⛔ 假菜单项）＋Alt+T/H 访问键', () => {
+    // TitleBar：四颗菜单（括注字母＝访问键）＋←→ 对开扩到 terminal⇄help。
+    expect(tbA, '终端(T) 在场').toContain("t('终端(T)')");
+    expect(tbA, '帮助(H) 在场').toContain("t('帮助(H)')");
+    expect(tbA, 'terminalMenu 投影').toContain("toMenuEntries('terminal', ctx)");
+    expect(tbA, 'helpMenu 投影').toContain("toMenuEntries('help', ctx)");
+    expect(tbA, '访问键 Alt+T（括注兑现）').toMatch(/e\.key === 't' \|\| e\.key === 'T'/);
+    expect(tbA, '访问键 Alt+H').toMatch(/e\.key === 'h' \|\| e\.key === 'H'/);
+    expect(tbA, '←→ 对开扩到 terminal⇄help').toContain("setOpen(open === 'terminal' ? 'help' : 'terminal')");
+    // 注册表：菜单组型扩四颗（TitleBar 菜单＝名册投影，⛔ 第二份菜单真相）。
+    expect(regA, 'MenuGroup 四组').toContain("export type MenuGroup = 'file' | 'view' | 'terminal' | 'help'");
+    expect(regA, 'menuDefs 收四组').toContain('export function menuDefs(group: MenuGroup');
+    expect(idxA, 'toMenuEntries 收四组').toContain('export function toMenuEntries(group: MenuGroup');
+    // 命令在册＋组位（palette 同吃同一张名册）。
+    expect(defsA, 'terminal.new 在册').toContain("id: 'terminal.new'");
+    expect(defsA, 'terminal.new 落终端组').toContain("menu: { group: 'terminal', order: 10 }");
+    expect(defsA, 'explorer.newFile/newFolder 在册').toContain("id: 'explorer.newFile'");
+    expect(defsA).toContain("id: 'explorer.newFolder'");
+    expect(defsA, '帮助族三颗在册').toContain("id: 'help.gettingStarted'");
+    expect(defsA).toContain("id: 'help.readme'");
+    expect(defsA).toContain("id: 'help.about'");
+    expect(defsA, '文件组新命令有工程才亮（when 滤死项——⛔ 摆点不动的菜单）').toContain('when: (ctx) => !!ctx.projectRoot');
+    // 真通道腿①：新建终端＝开面板切终端 tab（boot 自开第一颗＝bridgeTermOpen 真通道）；已在终端
+    // tab＝派 vv-term-new 让 TerminalPanel 真开一颗（同一颗通道，⛔ 第二套开终端路）。
+    expect(shellA, '新建终端臂在册').toContain('const newTerminalPanel');
+    expect(shellA, '终端事件派发').toContain("window.dispatchEvent(new CustomEvent('vv-term-new'))");
+    expect(termA, 'TerminalPanel 接 vv-term-new（真开一颗）').toContain("window.addEventListener('vv-term-new', onNew)");
+    expect(termA, 'ref 现读（闭包⛔ 焊旧 tabs）').toContain('newSessionRef.current = newSession;');
+    // 真通道腿②：新建文件/文件夹＝侧栏开到 explorer 档＋信封递树（树内 ExplorerOps openNamePrompt
+    // 同一颗主人——⛔ 第二套新建流程）；落枪回执清信封（remount ⛔ 重放）。
+    expect(shellA, 'explorer 信封主人').toContain("const openExplorerOp = (direct: 'new-file' | 'new-folder')");
+    expect(shellA, '信封递 tree-u').toContain('externalOp={explorerOp}');
+    expect(treeA, '树接信封＝同一颗 opReq 主人').toContain("setOpReq({ kind: 'u', nodeId: null, direct: externalOp.direct })");
+    expect(treeA, '回执清信封').toContain('onExternalOpDone?.()');
+    // 真通道腿③：帮助族＝requestIdeOpen src 档（IdeShell openSource 同一颗主人）；关于＝package.json 真版本。
+    expect(shellA, '使用指南通道').toContain("openGettingStarted: () => requestIdeOpen({ kind: 'src', path: 'docs/GETTING_STARTED.md' })");
+    expect(shellA, 'README 通道').toContain("openReadme: () => requestIdeOpen({ kind: 'src', path: 'README.md' })");
+    expect(shellA, '关于＝package.json 真版本（⛔ 手抄一份再养漂移）').toContain('const APP_VERSION: string = pkg.version;');
+  });
+
+  it('⑥ 设置面板左栏分类聚焦（VS Code Settings 分类栏）——名册派生＋同一颗判官＋锚纪律（⛔ data-testid 新增）', () => {
+    // 左栏名册＝SETTINGS_GROUPS 派生＋settingsGroupOf 同一颗判官（⛔ 面板里再写第二份前缀判据）。
+    expect(panelA, '分类过滤吃 settingsGroupOf').toContain('settingsGroupOf(h.row.spec.key)');
+    expect(panelA, '名册派生').toContain('SETTINGS_GROUPS');
+    expect(panelA, '聚焦态在册').toContain("useState<SettingsGroupId | 'all'>('all')");
+    // 锚纪律：新锚一律 data-workbench-*（TID_PIN 只收活闸引用的颗）；这颗也是 R466② :has 让位机制的探测面。
+    expect(panelA, '分类栏锚（②刀 :has 探测面）').toContain('data-workbench-settings-cats');
+    expect(panelA, '分类行锚').toContain('data-workbench-settings-cat={g.id}');
+    expect(panelA.includes('data-testid="settings-cat'), '⛔ data-testid 新增（TID_PIN 纪律）').toBe(false);
+    // 既有活闸 testid 家族一颗不动（r195/r245/r339/p91 的锚）。
+    expect(panelA, 'settings-panel 根锚原样').toContain('data-testid="settings-panel"');
+    expect(panelA, 'settings-search 锚原样').toContain('data-testid="settings-search"');
+    // en 新键（i18n 完备性闸同源）。
+    expect(enA).toContain("'终端(T)': 'Terminal'");
+    expect(enA).toContain("'帮助(H)': 'Help'");
+    expect(enA).toContain("'使用指南'");
+    expect(enA).toContain("'打开 README'");
+    expect(enA).toContain("'关于'");
+    expect(enA).toContain("'全部'");
   });
 });

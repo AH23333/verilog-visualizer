@@ -106,6 +106,13 @@ interface UnifiedTreeProps {
   dndManager?: ComponentProps<typeof Tree<UnifiedNode>>['dndManager'];
   /** B12：自动 reveal 请求（活动格切换时 IdeShell 递入——tick 区分同 rel 连击）。 */
   revealRequest?: { rel: string; tick: number } | null;
+  /** R466（用户验收③）：顶部菜单「文件▸新建文件/新建文件夹」的外部触发信封（IdeShell 递入——
+   *  壳先把侧栏开到 explorer 档再递；tick 区分同款连击）。树把**同一颗 opReq 主人**接走
+   *  （ExplorerOps openNamePrompt 复用——⛔ 第二套新建流程）；落枪后回执 onExternalOpDone
+   *  让壳清信封（换档 remount ⛔ 重放旧信封再弹一次输入框）。 */
+  externalOp?: { direct: 'new-file' | 'new-folder'; tick: number } | null;
+  /** externalOp 落枪回执（壳清信封用）。 */
+  onExternalOpDone?: () => void;
   /** 4-①：文件过滤（只滤**文件**——目录恒显示〔往下钻的路⛔ 断〕；缺省＝全量〔资源管理器节〕）。
    *  src 节＝编译域（.v/.sv/.vh）、doc 节＝.djs——两节与资源管理器节同吃这颗懒加载链，
    *  200 颗平铺帽整族退役（旧 listSources/listDocs 帽外文件树里真没有的那口锅）。 */
@@ -116,7 +123,7 @@ interface UnifiedTreeProps {
   sectionId?: string;
 }
 
-export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, onFsChanged, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, externalOp, onExternalOpDone, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, onFsChanged, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -264,6 +271,16 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     revealCap.current = dirs.length + 2;
     setPendingReveal(`u:${revealRequest.rel}`);
   }, [revealRequest, open, fetchDir]);
+  // R466（用户验收③）：外部新建信封落枪——同一颗 opReq 主人（节头动作钮同形：nodeId=null＝
+  // 节根/工程根落点，ExplorerOps openNamePrompt 接手）。extOpTick ref 挡重放（tick 消费过＝
+  // StrictMode 双 effect/换档 remount 都⛔ 再弹一次输入框）；落枪即回执（壳清信封）。
+  const extOpTick = useRef(0);
+  useEffect(() => {
+    if (!externalOp || externalOp.tick === extOpTick.current) return;
+    extOpTick.current = externalOp.tick;
+    setOpReq({ kind: 'u', nodeId: null, direct: externalOp.direct });
+    onExternalOpDone?.();
+  }, [externalOp, onExternalOpDone]);
   useEffect(() => {
     if (!pendingReveal || !treeApi.current) return;
     if (treeApi.current.get(pendingReveal)) {
@@ -483,10 +500,21 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           const r = e.currentTarget.getBoundingClientRect();
           setOpReq({ kind: 'u', nodeId: n.data.id, x: r.left + 24, y: r.top + Math.min(r.height / 2, 12), selection: [...(treeApi.current?.selectedIds ?? [])] });
         }}>
+        {/* R466⑦：缩进引导线（VS Code explorer 的 indent guides——每层一条 1px 竖线，画在该层
+            16px 带的中央 left=16*i+8〔i=0..level-1，即 16i−8 对 1..level〕；几何/配色住 ide.css
+            .ide-indent-guide。引导线只随行渲染——虚拟化树天然只画可见行，零额外账）。 */}
+        {Array.from({ length: n.level }, (_, i) => (
+          <span key={i} className="ide-indent-guide" style={{ left: 16 * i + 8 }} aria-hidden="true" />
+        ))}
         {n.data.note
           ? <span className="codicon codicon-info" />
           : n.isLeaf
-            ? <span className={'codicon ' + iconOf(n.id.slice(2))} />
+            ? <>
+              {/* R466⑦：叶行折角列**占位**（隐藏 chevron——VS Code 同款：文件行的折角列空着但占位，
+                  文件图标才与文件夹图标同列；旧形叶行不占位＝文件图标顶进父行折角位置＝层级歪）。 */}
+              <span className="ide-chevron ide-chevron-leaf" aria-hidden="true" />
+              <span className={'codicon ' + iconOf(n.id.slice(2))} />
+            </>
             : <>
               <span className={'ide-chevron' + (n.isOpen ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
               <span className="codicon codicon-folder" />

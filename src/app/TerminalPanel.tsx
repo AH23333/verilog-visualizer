@@ -370,6 +370,18 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     }
   };
 
+  // R466（用户验收③⑤）：顶部菜单「终端(T)▸新建终端」的进面板臂——面板已在场的那一拍
+  // （壳把面板开到终端 tab 后再点）收到 vv-term-new＝真开一颗新会话（上面那颗 newSession
+  // 主人，bridgeTermOpen 既有通道；⛔ 第二套开终端路）。面板刚挂载那拍收不到事件＝boot
+  // 自己开第一颗（「面板开＝有终端」既有语义——两拍都真）。每渲染刷新 ref（闭包⛔ 焊旧 tabs）。
+  const newSessionRef = useRef(newSession);
+  newSessionRef.current = newSession;
+  useEffect(() => {
+    const onNew = (): void => { void newSessionRef.current(); };
+    window.addEventListener('vv-term-new', onNew);
+    return () => window.removeEventListener('vv-term-new', onNew);
+  }, []);
+
   /** 关一颗：活＝必确认（宿主没「有前台进程」RPC——宁可多确认一次）；已退出＝静默收。 */
   const closeSession = async (id: number): Promise<void> => {
     const m = tabs.find((x) => x.id === id);

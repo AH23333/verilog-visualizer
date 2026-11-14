@@ -18,7 +18,8 @@ import { applyLanguageSetting, t } from '../i18n';
 // B15：改动判定＋B64：模糊搜/高亮/「只看已修改」（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
 import { searchSpecRows, isModified, highlightParts } from './settingsSearch';
 // R456／报障⑨：分类分组（VS Code Settings 的信息架构）——纯算子，见 settingsGroups.ts。
-import { groupSettingRows, type SettingsGroupId } from './settingsGroups';
+// R466（用户验收⑥）：左栏分类聚焦吃同一颗 settingsGroupOf 判官（⛔ 面板里再写第二份前缀判据）。
+import { groupSettingRows, settingsGroupOf, SETTINGS_GROUPS, type SettingsGroupId } from './settingsGroups';
 
 /**
  * R200／#120 前半＋R203／#155 后半：那张"看得见设置"的脸，从只读长出**就地改一颗**。
@@ -357,6 +358,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState('');
   /** B64：「只看已修改」开关（与 @modified 过滤词同效——两路都认，叠加 AND；同样⛔ 记档）。 */
   const [onlyModified, setOnlyModified] = useState(false);
+  /** R466（用户验收⑥）：分类聚焦（VS Code Settings 左栏同款——点分类只看那组；'all'＝全部）。
+   *  过滤只作用「当前值」区与两族独立节；ignored／姿态区＝问题清单/读数（滤掉＝藏问题），
+   *  聚焦分类时整段让位（用户点名看某组＝其余不看，VS Code 同行为）。⛔ 记档（开合即卸）。 */
+  const [focus, setFocus] = useState<SettingsGroupId | 'all'>('all');
 
   useEffect(() => {
     // 两条出口各问一次；失败要说出来（⛔ catch 掉就顶一句"没设置"——那是把读不到说成没配）
@@ -384,7 +389,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const rows = cfg ? SPEC_ROWS.map((spec) => ({ spec, v: rowValue(cfg, spec) })) : [];
   // B64：模糊搜只作用「当前值」区（ignored 区＝问题清单、姿态区＝状态，两处都不滤——滤掉＝藏问题）。
   // 语料＝key＋当前语系描述（英文界面搜英文——描述档随 applyLanguageSetting 重渲染自动换语料）。
-  const hits = searchSpecRows(rows, query, { onlyModified, describe: (k) => t(SETTINGS_DESC[k] ?? '') });
+  const hitsAll = searchSpecRows(rows, query, { onlyModified, describe: (k) => t(SETTINGS_DESC[k] ?? '') });
+  // R466（用户验收⑥）：分类聚焦过滤（settingsGroupOf 同一颗判官——⛔ 面板里再写第二份前缀判据）。
+  const hits = focus === 'all' ? hitsAll : hitsAll.filter((h) => settingsGroupOf(h.row.spec.key) === focus);
   // R456：同族相邻 + 组首标题（稳定排序，组内原序不动）。行 DOM 与 data-testid 全部照旧，
   // 只是外面套一层 Fragment 与组标题——既有搜索/改动指示的判据一颗不碰。
   const grouped = groupSettingRows(hits);
@@ -396,9 +403,29 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   const ignored = cfg?.ignored ?? [];
   /** 写了⛔ 认的语系 ⇒ 把原文点出来（#158 欠的那句出口就在这格）；取舍照前端唯一读者那颗**纯**函数问。 */
   const langIgnored = cfg ? localeSeed(cfg.languageRaw ?? null).ignored : null;
+  // R466（用户验收⑥）：左栏分类名册——折叠表里真有行的组（⛔ 摆空组冒充）＋桌面壳的窗口/编辑器
+  // 两族（它们住独立节 WindowOpenRows/EditorSettingsRows，名册真源是 VV_WINDOW_OPEN_MODE／
+  // EDITOR_SETTING_SPECS——颗数照真名册念）。'全部' 恒排首。
+  const sideGroups: Array<{ id: SettingsGroupId | 'all'; label: string; count: number }> = [
+    { id: 'all', label: t('全部'), count: rows.length },
+    ...SETTINGS_GROUPS
+      .filter((g) => (g.id === 'window' || g.id === 'editor')
+        ? isDesktopShell()
+        : rows.some((r) => settingsGroupOf(r.spec.key) === g.id))
+      .map((g) => ({
+        id: g.id,
+        label: GROUP_LABEL[g.id],
+        count: g.id === 'window'
+          ? VV_WINDOW_OPEN_MODE.length
+          : g.id === 'editor'
+            ? EDITOR_SETTING_SPECS.length
+            : hitsAll.filter((h) => settingsGroupOf(h.row.spec.key) === g.id).length,
+      })),
+  ];
   const box: React.CSSProperties = {
-    // R456／⑨：380px 容不下分组标题＋控件行，加宽到 480（仍为浮层，完整编辑器 tab 形态留后续）。
-    position: 'absolute', right: 8, top: 56, bottom: 8, width: 480, zIndex: 51,
+    // R456／⑨：380px 容不下分组标题＋控件行，加宽到 480；R466 左栏分类再加宽到 640
+    // （仍为浮层；窄容器夹满减 16——独立画布页窄格⛔ 把左栏挤出容器外被裁）。
+    position: 'absolute', right: 8, top: 56, bottom: 8, width: 'min(640px, calc(100% - 16px))', zIndex: 51,
     display: 'flex', flexDirection: 'column',
     background: 'var(--vscode-editor-background, #1e1e1e)',
     color: 'var(--vscode-editor-foreground, #ddd)',
@@ -441,14 +468,31 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           >
             {t('已修改')}
           </button>
-          {(query.trim() !== '' || onlyModified) && (
+          {(query.trim() !== '' || onlyModified || focus !== 'all') && (
             <span data-testid="settings-search-count" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
               {t('{n}/{m} 颗', { n: hits.length, m: rows.length })}
             </span>
           )}
         </div>
       )}
-      <div style={{ flex: 1, overflow: 'auto', fontSize: 12, lineHeight: 1.55 }}>
+      {/* R466（用户验收⑥）：VS Code Settings 的左栏分类＋右列行面两栏形——左栏名册见 sideGroups
+          （锚＝data-workbench-settings-cat，⛔ data-testid 新增——TID_PIN 只收活闸引用的颗）。 */}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', fontSize: 12, lineHeight: 1.55 }}>
+        {cfg && (
+          <nav data-workbench-settings-cats aria-label={t('设置分类')}
+            style={{ flex: 'none', width: 132, overflowY: 'auto', borderRight: '1px solid var(--vscode-panel-border, #333)', padding: '6px 0', background: 'var(--vscode-sideBar-background, rgba(128,128,128,0.06))' }}>
+            {sideGroups.map((g) => (
+              <button key={g.id} type="button" data-workbench-settings-cat={g.id}
+                onClick={() => setFocus(g.id)}
+                aria-pressed={focus === g.id}
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '4px 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
+                <span style={{ opacity: 0.6, fontSize: 11, flex: 'none' }}>{g.count}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+        <div style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
         {!cfg && <div style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
         {cfg && (
           <>
@@ -456,7 +500,9 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
               <div>{t('出处')}：{t(SOURCE[cfg.sourceKind ?? 'defaults'] ?? String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
               {cfg.sourceError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('那份档读不成：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
             </div>
-            <div style={sec}>
+            {/* R466（用户验收⑥）：折叠表那组行的「当前值」区——聚焦窗口/编辑器两族时整段让位
+                （那两族的行面住独立节，折叠表里没有它们的行——空壳标题⛔ 摆着冒充）。 */}
+            <div style={sec} hidden={focus === 'window' || focus === 'editor'}>
               <div style={{ fontWeight: 600 }}>{t('当前值')}</div>
               {hits.length === 0 && (
                 <div data-testid="settings-search-empty" style={{ opacity: 0.7, padding: '4px 0' }}>
@@ -519,7 +565,8 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 );
               })}
             </div>
-            <div style={sec}>
+            {/* ignored／姿态区＝问题清单/读数（⛔ 藏问题）——只在「全部」档摆；聚焦分类＝用户点名看那组。 */}
+            <div style={sec} hidden={focus !== 'all'}>
               <div style={{ fontWeight: 600 }}>{ignored.length ? t('有 {n} 颗没认', { n: ignored.length }) : t('没认的键：0 颗')}</div>
               {ignored.map((i) => (
                 <div key={i.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -527,11 +574,12 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
-            <WindowOpenRows query={query} onlyModified={onlyModified} />
-            <EditorSettingsRows query={query} onlyModified={onlyModified} />
+            {/* R466（用户验收⑥）：窗口/编辑器两族独立节随聚焦亮（折叠表里没有它们的行——上面已让位）。 */}
+            {(focus === 'all' || focus === 'window') && <WindowOpenRows query={query} onlyModified={onlyModified} />}
+            {(focus === 'all' || focus === 'editor') && <EditorSettingsRows query={query} onlyModified={onlyModified} />}
           </>
         )}
-        {st?.agent && (
+        {focus === 'all' && st?.agent && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('助手后端')}</div>
             <div>{t('现在答你的是')}：{st.agent.rows.find((r) => r.id === st.agent?.backend)?.label ?? st.agent.backend}</div>
@@ -544,7 +592,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             <div style={{ opacity: 0.8 }}>{st.agent.apiKeyPresent ? t('密钥：已填') : t('密钥：没填')}</div>
           </div>
         )}
-        {st?.grants && (
+        {focus === 'all' && st?.grants && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
             <div>{st.grants.readError ? t('那份档案在场但读不成') : st.grants.present ? t('档案在场') : t('没那份档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
@@ -553,7 +601,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8 }}>{n}</div>)}
           </div>
         )}
-        {st?.audit && (
+        {focus === 'all' && st?.audit && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('审计通道')}</div>
             <div>{st.audit.ready ? t('账目录在场') : t('账目录不在盘上')} · {t('审计丢账 {n} 行', { n: st.audit.lost })} · {t('在途 {n} 颗', { n: st.audit.pending })}</div>
@@ -561,7 +609,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             <div style={{ opacity: 0.75 }}>{t('（桌面一枪一行直写，"在途"这颗恒 0——同形⛔ 同义）')}</div>
           </div>
         )}
-        {st?.override && (
+        {focus === 'all' && st?.override && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('工程收窄')}</div>
             <div>{st.override.readError ? t('那份档在场但读不成') : st.override.present ? t('那份档在场') : t('没那份档')} · {st.override.narrowed ? t('动过闸会读的字段') : t('没动过闸会读的字段')}</div>
@@ -570,11 +618,12 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             {st.override.rejects.length ? <div>{t('那份档有 {n} 颗没认', { n: st.override.rejects.length })}</div> : null}
           </div>
         )}
-        {!st && cfg && <div style={sec}>{t('姿态读数没拿到（这轮⛔ 说它是什么）')}</div>}
+        {!st && cfg && focus === 'all' && <div style={sec}>{t('姿态读数没拿到（这轮⛔ 说它是什么）')}</div>}
         <div style={{ ...sec, opacity: 0.8 }}>
           {t('改一颗存一颗：写进工程 .vscode/settings.json（与手编同一份店）；被拒时那行带原因。')}
         </div>
-      </div>
+        </div>{/* 右列（行面滚动列）收 */}
+      </div>{/* 两栏体收 */}
     </div>
   );
 }

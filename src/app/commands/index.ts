@@ -6,7 +6,7 @@
  */
 import type { PaletteItem } from '../CommandPalette';
 import {
-  type CommandContext, type MenuProjection,
+  type CommandContext, type MenuProjection, type MenuGroup,
   registerCommands, listVisible, menuProjections, runCommand,
 } from './registry';
 import { type Platform, currentPlatform, formatAccelerator, type KeyBindingSpec } from './keybindings';
@@ -48,8 +48,8 @@ export function toPaletteItems(ctx: CommandContext, platform: Platform = current
   });
 }
 
-/** TitleBar 菜单投影（'file'/'view'；勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */
-export function toMenuEntries(group: 'file' | 'view', ctx: CommandContext): MenuProjection[] {
+/** TitleBar 菜单投影（file/view/terminal/help 四颗——R466 用户验收⑤扩；勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */
+export function toMenuEntries(group: MenuGroup, ctx: CommandContext): MenuProjection[] {
   return menuProjections(group, ctx);
 }
 

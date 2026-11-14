@@ -16,7 +16,8 @@
  *   ② 头部手动刷新钮（codicon-refresh）；
  *   ③ 编译完成窗口事件 vv-compile-done（useHostCompile 编译收口处 dispatch——同窗口两格共享的
  *     窗口内信号；画布独立页无人听＝无害；⛔ 跨窗——跨窗同步走 hostFire／宿主推送那族通道）。
- * 收到信号后重读留档（detail.problems 只是信号载荷，真值以 .vv/logs 档为准——档案才是真源）。
+ * 收到信号后重读留档（detail.problems 只是信号载荷，真值以 .vv/logs 档为准——档案才是真源）；
+ * R466③：留档写入（appendOutput RPC）与这枪同窗竞发，档时间戳没前进＝400ms 单发补读一次。
  *
  * 快照读取失败＝面板说真话（「诊断留档读不出：why」上屏——⛔ 静默空面板装没事）。
  * 锚纪律（R204/R369 同族）：新锚一律 data-workbench-panel-* 结构锚；⛔ 新增 data-testid（TID_PIN
@@ -87,6 +88,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   onClose?: () => void;
 }) {
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
+  /** R466③：最近一次读档的 archivedAt（编译完成枪的补读判据——档时间戳前进了＝读到了新档）。 */
+  const archivedRef = useRef<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   // R417·源②：配置档告警活账——挂载初值＝snapshot（面板收着的那阵子账在模块层活着）。
   const [cfgRows, setCfgRows] = useState<ConfigProblemRow[]>(() => snapshotConfigProblems());
@@ -105,21 +108,40 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  /** 刷新主人（三触发共用一颗）。失败：snap 一并清空＋错误脸说真话——⛔ 拿上一次的旧档装作新读。 */
+  /** 刷新主人（三触发共用一颗）。失败：snap 一并清空＋错误脸说真话——⛔ 拿上一次的旧档装作新读。
+   *  R466③：成功读档顺手把 archivedAt 记进 archivedRef（编译完成枪的补读判据）。 */
   const refresh = useCallback(() => {
     setErr(null);
     bridgeCompileLogSnapshot()
-      .then((s) => { if (alive.current) setSnap(s); })
+      .then((s) => { if (alive.current) { setSnap(s); archivedRef.current = s.archivedAt ?? null; } })
       .catch((e) => { if (alive.current) { setSnap(null); setErr(why(e)); } });
   }, []);
 
   // ① 面板打开＝挂载读一遍（IdeShell panelOpen 控制 mount——开面板即见最新留档）。
   useEffect(() => { refresh(); }, [refresh]);
   // ③ 编译完成窗口事件（useHostCompile 收口 dispatch 的 vv-compile-done——窗口内信号，⛔ 跨窗）。
+  //    R466③：留档与这枪事件**同窗竞发**（useHostCompile 的 hostFire→appendOutput 落
+  //    .vv/logs/compile.log 是微任务先发，但 vscodeHost 动态 import 冷启动那拍可能晚过读档）——
+  //    读回的档时间戳没前进＝可能读早了，400ms 后**单发**补读一次（⛔ 轮询循环：档前进/用户
+  //    手点刷新/再编译各有自己的一枪；计时器随 effect 收尾摘除）。
   useEffect(() => {
-    const onDone = () => refresh();
+    let followUp: ReturnType<typeof setTimeout> | null = null;
+    const onDone = () => {
+      const before = archivedRef.current;
+      refresh();
+      if (followUp) clearTimeout(followUp);
+      followUp = setTimeout(() => {
+        followUp = null;
+        if (!alive.current) return;
+        if (archivedRef.current !== null && archivedRef.current !== before) return;   // 档已前进＝第一枪读到了新档
+        refresh();
+      }, 400);
+    };
     window.addEventListener('vv-compile-done', onDone);
-    return () => window.removeEventListener('vv-compile-done', onDone);
+    return () => {
+      window.removeEventListener('vv-compile-done', onDone);
+      if (followUp) clearTimeout(followUp);
+    };
   }, [refresh]);
   // R417·源②：活账订阅跟进（回执直交 cleanup＝退订一颗不漏）。
   useEffect(() => subscribeConfigProblems(() => setCfgRows(snapshotConfigProblems())), []);

@@ -48,6 +48,28 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('工程'),
     run: (ctx) => ctx.newDoc(),
   },
+  // ── R466（用户验收③）：文件(F) 补「新建文件／新建文件夹」——VS Code File 菜单同位（Open Recent
+  //    之后）。执行臂＝explorer 信封递 UnifiedTree，树内 ExplorerOps openNamePrompt **同一颗主人**
+  //    （⛔ 第二套新建流程）；无工程时 when 滤掉（菜单不摆点不动的死项）。⛔ 键位（VS Code 原键
+  //    Ctrl+N 是 chord 族，解析器不支持，诚实不挂）──
+  {
+    id: 'explorer.newFile',
+    title: () => t('新建文件'),
+    category: () => t('工程'),
+    when: (ctx) => !!ctx.projectRoot,
+    whenKey: 'projectRoot',
+    menu: { group: 'file', order: 26 },
+    run: (ctx) => ctx.explorerNewFile?.(),
+  },
+  {
+    id: 'explorer.newFolder',
+    title: () => t('新建文件夹'),
+    category: () => t('工程'),
+    when: (ctx) => !!ctx.projectRoot,
+    whenKey: 'projectRoot',
+    menu: { group: 'file', order: 27 },
+    run: (ctx) => ctx.explorerNewFolder?.(),
+  },
   // ── 视图（toggle 三颗带勾态；键位全真绑）──
   {
     id: 'view.explorer',
@@ -115,6 +137,16 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'view', order: 20 },
     run: (ctx) => ctx.toggleAux(),
   },
+  // ── ⑪（R466 用户验收）：侧栏位置切换（VS Code workbench.sidePanel.location 同款——
+  //    勾态＝侧栏在右；右位＝活动栏跟着侧栏走，.ide-body 翻 row-reverse）。无键位（VS Code 亦无缺省）。──
+  {
+    id: 'view.sidePanelLocation',
+    title: () => t('侧栏位置：切换左/右'),
+    category: () => t('视图'),
+    isChecked: (ctx) => !!ctx.sideRight,
+    menu: { group: 'view', order: 16 },
+    run: (ctx) => ctx.toggleSideLocation?.(),
+  },
   {
     id: 'view.panel',
     title: () => t('切换问题面板'),
@@ -132,6 +164,17 @@ export const IDE_COMMANDS: CommandDef[] = [
     keybinding: { base: 'Mod+`' },
     menu: { group: 'view', order: 31 },
     run: (ctx) => ctx.toggleTerminal(),
+  },
+  // ── R466（用户验收③⑤）：「终端(T)」菜单——新建终端（VS Code Terminal▸New Terminal 同位）。
+  //    执行臂＝开底面板切终端 tab（boot 自己开第一颗＝bridgeTermOpen 真通道，「面板开＝有终端」）；
+  //    面板已在终端 tab＝派 vv-term-new 让 TerminalPanel 再开一颗（同一颗通道）。「切换终端」
+  //    留在「查看」组（勾态 toggle 的旧位——两颗语义不同：开新 vs 翻面收）──
+  {
+    id: 'terminal.new',
+    title: () => t('新建终端'),
+    category: () => t('终端'),
+    menu: { group: 'terminal', order: 10 },
+    run: (ctx) => ctx.newTerminal?.(),
   },
   {
     id: 'editor.close',
@@ -326,12 +369,38 @@ export const IDE_COMMANDS: CommandDef[] = [
     run: (ctx) => ctx.openSettings(),
   },
   // ── B9：键盘快捷键只读页（VS Code 原键是 Ctrl+K Ctrl+S 的 chord——解析器不支持 chord，
-  //    诚实不挂键位；palette／B8c 齿轮菜单两路进；面板＝注册表第四处消费，行投影住 keybindingsPage.ts）──
+  //    诚实不挂键位；palette／B8c 齿轮菜单／「文件」菜单三路进；面板＝注册表第四处消费，行投影住 keybindingsPage.ts）
+  //    R466（用户验收⑥）：入列「文件」组（设置项旁＝VS Code File▸Preferences 形——顶部菜单把
+  //    首选项族摆全，左下角齿轮不再是唯一入口）──
   {
     id: 'workbench.openKeyboardShortcuts',
     title: () => t('键盘快捷键'),
     category: () => t('首选项'),
+    menu: { group: 'file', order: 41 },
     run: (ctx) => ctx.openKeybindings(),
+  },
+  // ── R466（用户验收③）：「帮助(H)」菜单——快速开根 README／docs/GETTING_STARTED.md（requestIdeOpen
+  //    src 档同一颗 openSource 主人，真通道）＋关于（一句话上屏——版本念 package.json 真值）。──
+  {
+    id: 'help.gettingStarted',
+    title: () => t('使用指南'),
+    category: () => t('帮助'),
+    menu: { group: 'help', order: 10 },
+    run: (ctx) => ctx.openGettingStarted?.(),
+  },
+  {
+    id: 'help.readme',
+    title: () => t('打开 README'),
+    category: () => t('帮助'),
+    menu: { group: 'help', order: 11 },
+    run: (ctx) => ctx.openReadme?.(),
+  },
+  {
+    id: 'help.about',
+    title: () => t('关于'),
+    category: () => t('帮助'),
+    menu: { group: 'help', order: 20, separatorBefore: true },
+    run: (ctx) => ctx.showAbout?.(),
   },
   // ── 工作台内部件（palette 不列自身；键位真绑走全局处理器）──
   {

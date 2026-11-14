@@ -20,40 +20,19 @@ import SnapshotEntry from '../components/SnapshotEntry';   // R289／#191 回退
 import { useSnapshots } from '../hooks/useSnapshots';            // R297／#195 后半：列版／退回那套状态的**唯一主人**（编译画布是第二张脸）
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import SettingsDock from '../canvas/SettingsDock';   // R200／#120 前半：只读设置脸——文档画布与编译画布挂**同一颗**（⛔ 两处各写一遍）
-import { sandboxStore, type SandboxFile } from '../store/sandboxStore';
 import { settingsStore } from '../store/settingsStore';
+// R465／#202：makePartSource／Sibling 整体搬进 `src/lib/docPartSource.ts`（编译画布的部件源挂载
+// 与 ⑯ 单测要吃**同一颗**映射——组件文件携 SandboxCanvas/jointjs 全家 import 不动，⛔ 两处各抄一份）。
+import { makePartSource, type Sibling } from '../lib/docPartSource';
 
 interface DocPayload { name: string; content: string; initialBindings?: Record<string, string>; revertAt?: number }
-type Sibling = { name: string; content: string; role?: 'part' | 'circuit' };
 
-/** siblings → 伪 SandboxFile。role 来自宿主（.verilogviz.json 的 parts 名单，
- *  缺省 part——与 doc 模式历史行为一致：兄弟 .djs 优先当部件解析）。
- *  同时并入本会话内新存的自定义部件（sandboxStore part），「保存为部件 → 放置」在
- *  文档模式里也自洽：同名列 siblings 优先（数组序在前，resolvePartRef 稳定取先）。
- *  会话内显式绑定（binds：celltype → 部件文件名，SandboxCanvas 经 doc.onBind 交来）
- *  命中的文件排在整个源列表**最前**——resolvePartRef 对同分候选按数组序稳定排序，
- *  排头即最高优先。绑定关系的落盘持久化留给宿主侧后续（需要宿主把绑定写进文档
- *  附属状态/工作区），这里先保证本会话内解析自洽。 */
-function makePartSource(siblings: Sibling[], binds: Map<string, string>) {
-  const pseudo = (s: Sibling): SandboxFile =>
-    ({ id: s.name, name: s.name, graphJson: s.content, updatedAt: 0, role: s.role === 'circuit' ? 'circuit' as const : 'part' as const });
-  return () => {
-    const bound: SandboxFile[] = [];
-    for (const [, partName] of binds) {
-      const sib = siblings.find((s) => s.name === partName);
-      if (sib) { bound.push(pseudo(sib)); continue; }
-      const sp = sandboxStore.list().find((f) => f.role === 'part' && f.name === partName);
-      if (sp) bound.push(sp);
-    }
-    const rest = [
-      ...siblings.map(pseudo),
-      ...sandboxStore.list().filter((f) => f.role === 'part'),
-    ].filter((f) => !bound.some((b) => b.id === f.id));
-    return [...bound, ...rest];
-  };
-}
-
-export default function DocApp() {
+/**
+ * R466（用户验收⑥）：embedded＝壳内面板挂载（IdeShell DocPanel 递）——DocApp 自带的设置浮钮
+ * （SettingsDock）是独立文档页（doc.html 那扇）的脸；进壳后设置走顶部菜单（文件▸设置 Mod+,）
+ * 与活动栏齿轮菜单——⛔ 浮钮回潮。独立页不传＝两脸照旧（r195 活闸的 doc 页 marker 两不误）。
+ */
+export default function DocApp({ embedded = false }: { embedded?: boolean } = {}) {
   // R161 桌面壳自取道：custom editor 的 init 由宿主推；桌面壳没有宿主推，
   // home 的 ?open= 交接口在此兑现——带参就 rpc('openDoc')，Rust 读盘后以同款 init 信封回装（vscode 壳 URL ⛔ 带这参，零互扰）。
   const theme = useVscodeTheme();
@@ -284,7 +263,8 @@ export default function DocApp() {
   return (
     <>
       <HomeLink />
-      <SettingsDock top={56} />
+      {/* R466（用户验收⑥）：壳内面板摘设置浮钮（embedded）——设置走顶部菜单与活动栏齿轮；独立页照旧。 */}
+      {!embedded && <SettingsDock top={56} />}
       {saveErr && (
         <div data-doc-save-error style={{
           position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 90,

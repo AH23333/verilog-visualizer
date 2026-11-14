@@ -731,6 +731,8 @@ export const EN: Record<string, string> = {
   '没有匹配的项': 'No matching items',
   '切换资源管理器': 'Toggle Explorer',
   '切换 AI 面板': 'Toggle AI Panel',
+  // ⑪（R466 用户验收）：侧栏位置切换命令（VS Code workbench.sidePanel.location 同款）
+  '侧栏位置：切换左/右': 'Side Bar Location: Toggle Left/Right',
   // R382／#202：底部面板区（问题/输出两 tab——活动栏钮/「查看」菜单/命令面板/BottomPanel 空态与错误脸）
   '面板': 'Panel',
   '切换问题面板': 'Toggle Problems Panel',
@@ -1645,4 +1647,16 @@ export const EN: Record<string, string> = {
   '沙盒': 'Sandbox',
   'MCP 与授权': 'MCP & Permissions',
   '其它': 'Other',
+  // ===== R466② · 设置编辑器三栏形壳（SettingsWorkbench——左分类导航） =====
+  '设置分类': 'Settings Categories',
+  '全部设置': 'All Settings',
+  // ===== R466 A（用户验收①③⑤⑥）· UI chrome 三件套：菜单扩展/帮助族/设置分类聚焦 =====
+  '终端(T)': 'Terminal',
+  '帮助(H)': 'Help',
+  '帮助': 'Help',
+  '使用指南': 'Getting Started',
+  '打开 README': 'Open README',
+  '关于': 'About',
+  '全部': 'All',
+  'Verilog Visualizer {v} —— Verilog 学习与电路可视化工作台（桌面壳）。': 'Verilog Visualizer {v} — the Verilog learning & circuit visualization workbench (desktop shell).',
 };

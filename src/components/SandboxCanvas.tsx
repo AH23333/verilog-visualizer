@@ -30,7 +30,9 @@ import { getHost, hostId } from '../lib/host/host';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { parseCanvasPush, canvasPushReply, type ParsedCanvasPush, type CanvasAck } from '../canvas/canvasCommands';
 import { generateVerilog } from '../utils/sandboxVerilog';
-import { partSearchRegistry, collectPartHits } from '../lib/partSearch';
+// ⑫（R466）：isCanvasFindKey＝Ctrl+F 分流判定件（partSearch.ts 主人，⛔ 在组件里再写 if）；
+//  partSearchRegistry 全局单例不再进这颗文件（本格自管源——覆盖制串台的注册端摘除）。
+import { collectPartHits, isCanvasFindKey, type PartSearchSource } from '../lib/partSearch';
 import ContextMenu, { type ContextMenuItem } from './ContextMenu';
 import WaveformPanel from './WaveformPanel';
 import { MemoryViewModal } from './MemoryViewModal';
@@ -225,31 +227,59 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const [drc, setDrc] = useState<DrcIssue[]>([]);
   const [settings, setSettings] = useState<SandboxSettings>(() => settingsStore.getSandboxSettings());
   const [innerCell, setInnerCell] = useState<any>(null);
-  /** Ctrl+F 部件搜索（数据源走 `partSearchRegistry`：谁在台上谁注册，弹窗只跟总线讲话） */
+  /** Ctrl+F 部件搜索。⑫（R466 用户验收）：**本格自管**——源就挂在 partSourceRef，弹窗就近吃
+   *  本格 paper；⛔ 再读 `partSearchRegistry` 全局单例（最后注册者赢：沙盒与编译画布并存时互相
+   *  顶掉＝「.djs 关了搜索框，.v 里弹出搜索框」那族串台的注册制一半；门控另一半见 onKey 的
+   *  isCanvasFindKey）。画布卸载时清 ref（identity 纪律同 unregister——不许留指向已销毁 paper 的句柄）。 */
   const [partSearchOpen, setPartSearchOpen] = useState(false);
+  const partSourceRef = useRef<PartSearchSource | null>(null);
+  // ⑫（R466）：本格 pane 门控代理（isCanvasFindKey 的 paneActive 就近版）。dockview 的 api.isActive
+  //  到不了这层（DocApp 是中转，⛔ 为一颗键位改它的形）——用「最后一次指针/焦点落点在不在这颗
+  //  沙盒根」作代理：落在本格＝true，点去别格/树/编辑器＝false。初值 true＝扩展壳 webview 单文档
+  //  （窗内只有画布＝旧行为照旧，等价 isCanvasFindKey 的 undefined 档）。大 effect 里挂探针。
+  const paneHereRef = useRef(true);
+  /** ⑫ 探针的落点判定根＝本组件渲染根（沙盒侧栏+工具条+画布整块），挂最外层 div。 */
+  const paneRootRef = useRef<HTMLDivElement | null>(null);
   // 注释编辑态（用户裁决 2026-10-10）：双击空白创建并立即输入；双击已有注释二次编辑。
   // isNew 标记决定「提交时内容为空 → 直接删除便签」，避免留下空壳垃圾。
   const [noteEdit, setNoteEdit] = useState<{ id: string; isNew: boolean } | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
+  // ⑨（R466 用户验收「编辑注释时拖动界面出现两个文本框」）：编辑槽/草稿的**同步镜像**。
+  //  编辑 overlay 是按当帧 getBoundingClientRect 落位的 HTML textarea，拖画布（右键平移/拖器件/
+  //  滚轮）走 joint 的 translate/scale——不触发 React 渲染也不迁焦点（pan 的 mousedown 被
+  //  preventDefault＝textarea 的 blur 压根不响）→ 便签跟着画布走、编辑框钉在原地＝「两个文本框」。
+  //  正解＝拖动一开始就收编辑态（大 effect 的 onPanMove/onWheel/拖器件 onMove 调 commitNoteRef），
+  //  那些闭包读不到每拍变的 state——ref 镜像让判定零陈旧。
+  const noteEditRef = useRef<{ id: string; isNew: boolean } | null>(null);
+  const noteDraftRef = useRef('');
+  noteDraftRef.current = noteDraft;
   // 部件循环依赖（套娃/互嵌）常驻警告路径（用户报障 2026-10-11：环要看得见）
   const [cycleWarn, setCycleWarn] = useState<string[] | null>(null);
-  /** 进入注释编辑态：载入现有文字（正向编辑——cell 的 angle/mirror 不动，提交后原样保持） */
+  /** 进入注释编辑态：载入现有文字（正向编辑——cell 的 angle/mirror 不动，提交后原样保持）。
+   *  ⑨ 同一时间只有一个编辑实例＝noteEdit 单槽（再进＝顶掉旧槽），ref 镜像同步置位。 */
   const startNoteEdit = useCallback((cell: any, isNew: boolean) => {
     try { setNoteDraft(String(cell?.get?.('label') ?? cell?.attr?.('label/text') ?? '')); } catch { setNoteDraft(''); }
-    setNoteEdit({ id: String(cell.id), isNew });
+    const slot = { id: String(cell.id), isNew };
+    noteEditRef.current = slot;
+    setNoteEdit(slot);
   }, []);
   const startNoteEditRef = useRef(startNoteEdit);
   startNoteEditRef.current = startNoteEdit;
-  /** 提交：写回文字；新建且留空 → 直接移除（不留空壳） */
+  /** 提交：写回文字；新建且留空 → 直接移除（不留空壳）。
+   *  ⑨ 同步闸＝ref 先清零再动 state：同拍里「拖动关」与浏览器补发的 blur 两条路都到
+   *  （blur 的默认动作落在 React 批 flush 之前）也只提交一次——⛔ 双 commit 双入撤销栈。 */
   const commitNote = useCallback(() => {
-    const paper = paperRef.current;
-    if (!paper || !noteEdit) return;
-    const cell = paper.model.getCell(noteEdit.id);
+    const cur = noteEditRef.current;
+    if (!cur) return;
+    noteEditRef.current = null;
     setNoteEdit(null);
+    const paper = paperRef.current;
+    if (!paper) return;
+    const cell = paper.model.getCell(cur.id);
     if (!cell) return;
-    const text = noteDraft;
+    const text = noteDraftRef.current;
     if (!text.trim()) {
-      if (noteEdit.isNew) { try { cell.remove(); } catch { /* ignore */ } }
+      if (cur.isNew) { try { cell.remove(); } catch { /* ignore */ } }
       else { try { cell.set('label', ''); } catch { /* ignore */ } }
       commitRef.current?.();
       return;
@@ -262,7 +292,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     // 手动拉过的注释不贴（noteUserSized），否则会把用户拉好的尺寸吃掉。
     try { fitAnnotationToText(cell); } catch { /* ignore */ }
     commitRef.current?.();
-  }, [noteEdit, noteDraft]);
+  }, []);
+  const commitNoteRef = useRef(commitNote);
+  commitNoteRef.current = commitNote;
   // 层次结构面板里展开的自定义门 id
   const [expandedSubs, setExpandedSubs] = useState<Set<string>>(new Set());
   // 起线函数缓存：空白处靠近端口按下时也要能起线（见 blank:pointerdown 处理）
@@ -1657,8 +1689,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         try { return generateVerilog(p, name); } catch { return ''; }
       },
     };
-    // 部件搜索源（Ctrl+F 画布聚焦时，App 层的 PartSearchDialog 经 bus 现取）：
-    // 随画布建立注册、随画布销毁同源注销，不许留着指向已销毁 paper 的句柄。
+    // 部件搜索源（Ctrl+F 时本格 PartSearchDialog 就近现取——⑫ R466 本格自管）：
+    // 挂 partSourceRef、随画布销毁同源清空，不许留着指向已销毁 paper 的句柄。
+    // ⛔ partSearchRegistry.register：全局单例「最后注册者赢」，沙盒与编译画布并存时
+    // 谁后挂载谁顶掉对方＝跨格搜错 paper（单例覆盖制——注册端在这颗文件摘除，
+    // 全局总线归编译模式 Canvas.tsx/CanvasApp 一族自用）。
     const partSource = {
       list: (q: string) => collectPartHits(paper.model.getCells(), q),
       locate: (id: string): boolean => {
@@ -1670,7 +1705,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         return true;
       },
     };
-    partSearchRegistry.register(partSource);
+    partSourceRef.current = partSource;
     (window as any).__sandboxGates = {
       list: () => customGateStore.list(),
       place: (id: string) => { const g = customGateStore.get(id); if (g) placeCustomGate(g); },
@@ -2275,6 +2310,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       });
       let dragged = false;
       const onMove = (e: MouseEvent) => {
+        // ⑨：拖器件（含拖正在编辑的那颗注释本体）＝离开编辑态——cell 的 position 变更不走
+        // React 渲染，编辑框不同步＝双框。这里第一拍就收（同步闸防重入）。
+        closeNoteOnDrag();
         const p = paper.clientToLocalPoint(e.clientX, e.clientY);
         const dx = p.x - startLocal.x, dy = p.y - startLocal.y;
         if (Math.abs(dx) + Math.abs(dy) > 1) dragged = true;
@@ -2327,8 +2365,14 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (mod && k === 'v') { pasteClipboard(); return; }
       if (mod && k === 'd') { e.preventDefault(); duplicateSelection(); return; }
       if (mod && k === 's') { e.preventDefault(); handleSave(); return; }
-      // Ctrl+F＝部件搜索（用户裁决：画布聚焦时归部件搜索；套壳里编辑器是原生的，⛔ 抢这条键）
-      if (mod && k === 'f') { e.preventDefault(); setPartSearchOpen(true); return; }
+      // Ctrl+F＝部件搜索（用户裁决：画布聚焦时归部件搜索；套壳里编辑器是原生的，⛔ 抢这条键）。
+      // ⑫（R466）：isCanvasFindKey 门控——paneHereRef=false（用户最后落在别格/树/编辑器）时
+      // ⛔ 接枪：弹窗是 fixed 盖脸层，「在 .v 里按 Ctrl+F 却弹出沙盒部件搜索」＝这颗监听没有
+      // pane 门控（审查① #9 在册正主）。判定件不真吃键就不 preventDefault（Monaco/浏览器照旧）。
+      if (mod && k === 'f') {
+        if (!isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: target?.tagName ?? null }, paneHereRef.current)) return;
+        e.preventDefault(); setPartSearchOpen(true); return;
+      }
       if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && k === 'y') { e.preventDefault(); redo(); return; }
       if (mod && k === 'r') { e.preventDefault(); rotateSelection(e.shiftKey ? -90 : 90); return; }
@@ -2351,7 +2395,24 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     };
     document.addEventListener('keydown', onKey);
 
+    // ⑫（R466）：pane 门控探针——捕获阶段记「最后一次指针/焦点落点在不在这颗沙盒根」。
+    //  纯记账：⛔ stopPropagation/preventDefault（不碰任何既有链路）；root 探针读渲染根的
+    //  ref（含沙盒侧栏/工具条——点本格任何非画布面也算「在本格」，⛔ 只认 paper 太窄）。
+    const onPaneProbe = (e: Event) => {
+      const t = e.target as Node | null;
+      if (!t || !paneRootRef.current) return;
+      paneHereRef.current = paneRootRef.current.contains(t);
+    };
+    document.addEventListener('pointerdown', onPaneProbe, true);
+    document.addEventListener('focusin', onPaneProbe, true);
+
+    // ⑨（R466）：拖动/滚轮一开始就收注释编辑态（提交草稿）。commitNote 的同步 ref 闸保证
+    //  连发（每帧 mousemove）与 blur 补发都只提交一次；没有编辑态时这调用是零开销空转。
+    const closeNoteOnDrag = () => { commitNoteRef.current(); };
+
     const onWheel = (e: WheelEvent) => {
+      // ⑨：滚轮平移/Ctrl+滚轮缩放都改 paper 的 translate/scale——编辑 overlay 不跟（同双框机理），先收编辑态。
+      closeNoteOnDrag();
       if (e.ctrlKey) {
         e.preventDefault();
         // 以光标为锚点（与展开图同一份实现）。原来这里只 paper.scale(k) 不补平移，
@@ -2382,6 +2443,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const onPanMove = (e: MouseEvent) => {
       if (!panning) return;
       if (Math.abs(e.clientX - panStartX) + Math.abs(e.clientY - panStartY) > 4) panMoved = true;
+      // ⑨：平移第一拍就收注释编辑——编辑 overlay 是当帧落位的 textarea，paper.translate 不触发
+      // React 渲染，便签跟着画布走而编辑框钉在原地＝用户报的「两个文本框」。
+      closeNoteOnDrag();
       paper.translate(origTx + (e.clientX - panStartX), origTy + (e.clientY - panStartY));
     };
     const onPanUp = (e: MouseEvent) => {
@@ -2421,6 +2485,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
 
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPaneProbe, true);
+      document.removeEventListener('focusin', onPaneProbe, true);
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('mousedown', onPanDown);
       root.removeEventListener('contextmenu', onContextMenu);
@@ -2440,7 +2506,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         }
       } catch { /* ignore */ }
       try { circuit.stop(); } catch {}
-      partSearchRegistry.unregister(partSource);
+      partSourceRef.current = null;   // ⑫：本格自管源同源清空（identity 纪律同 unregister）
       paper.remove();
     };
   }, [engineReady, activeFile?.id, spawnCell, resetNonce, selectAll, copySelection, deleteSelection,
@@ -3293,7 +3359,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   })();
 
   return (
-    <div style={{ display: 'flex', height: '100%', width: '100%' }}>
+    <div ref={paneRootRef} data-sandbox-pane-root style={{ display: 'flex', height: '100%', width: '100%' }}>
       <style>{`
         /* 聚焦/选中高亮＝主题紫。⚠ 特异度必须压过 index.css 的主题规则
            [data-theme=…] .joint-paper .cell .body（0,4,0, !important）——否则
@@ -3532,7 +3598,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           <PartSearchDialog
             open
             onClose={() => setPartSearchOpen(false)}
-            getSource={() => partSearchRegistry.get()}
+            getSource={() => partSourceRef.current}
           />
         )}
         {memPortsDlg && paperRef.current?.model.getCell(memPortsDlg) && (

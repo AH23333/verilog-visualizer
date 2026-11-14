@@ -42,10 +42,15 @@ export interface CommandContext {
   zenMode: boolean;
   /** B28：面包屑显隐读数（view.toggleBreadcrumbs 的勾态判据——渲染期现读档）。 */
   breadcrumbsOn: boolean;
+  /** ⑪（R466）：侧栏位置读数（view.sidePanelLocation 的勾态判据）。可选＝commandRegistry
+   *  单测的假 ctx 不必逐颗补（该测不跑这条命令，勾态判据不进它的账）。 */
+  sideRight?: boolean;
   openProject(): void;
   reopenProject(): void;
   newDoc(): void;
   toggleSide(): void;
+  /** ⑪（R466）：侧栏位置切换（活动栏/命令面板 view.sidePanelLocation 同一颗主人）。可选理由同上。 */
+  toggleSideLocation?(): void;
   toggleAux(): void;
   togglePanel(): void;
   /** P5-7：workbench.toggleTerminal〔Ctrl+`〕——开底面板切终端 tab／已是＝翻面。 */
@@ -145,10 +150,26 @@ export interface CommandContext {
   /** B9：workbench.openKeyboardShortcuts——开「键盘快捷键」面板（dockview 单例格）。 */
   openKeybindings(): void;
   windowControl(op: 'minimize' | 'maximize' | 'close'): void;
+  /** R466（用户验收③⑤）：terminal.new——「终端(T)▸新建终端」执行臂（开底面板切终端 tab；
+   *  已在终端 tab＝派 vv-term-new 让 TerminalPanel 再开一颗——bridgeTermOpen 既有通道）。
+   *  可选＝commandRegistry 单测的假 ctx 不必逐颗补（该测不跑这条命令，不进它的账）。 */
+  newTerminal?(): void;
+  /** R466（用户验收③）：explorer.newFile/newFolder——「文件▸新建文件/新建文件夹」执行臂
+   *  （侧栏开到 explorer 档＋信封递 UnifiedTree，树内 ExplorerOps openNamePrompt 同一颗主人）。可选理由同上。 */
+  explorerNewFile?(): void;
+  explorerNewFolder?(): void;
+  /** R466（用户验收③）：帮助(H) 族——快速开根 README／docs/GETTING_STARTED.md（requestIdeOpen
+   *  src 档同一颗 openSource 主人）＋关于（一句话上屏——⛔ 弹窗另起炉灶）。可选理由同上。 */
+  openGettingStarted?(): void;
+  openReadme?(): void;
+  showAbout?(): void;
 }
 
-/** 菜单位置（group＝TitleBar 两级菜单归属；order＝组内排序；separatorBefore＝项前分节线）。 */
-export interface MenuPlacement { group: 'file' | 'view'; order?: number; separatorBefore?: boolean }
+/** TitleBar 菜单归属（R466／用户验收⑤：文件/查看之外扩「终端」「帮助」两颗——项全由名册派生）。 */
+export type MenuGroup = 'file' | 'view' | 'terminal' | 'help';
+
+/** 菜单位置（group＝TitleBar 菜单归属；order＝组内排序；separatorBefore＝项前分节线）。 */
+export interface MenuPlacement { group: MenuGroup; order?: number; separatorBefore?: boolean }
 
 /** 一颗命令的完整声明。 */
 export interface CommandDef {
@@ -280,14 +301,14 @@ export function runCommand(id: string, ctx: CommandContext): boolean {
 /** 菜单投影项（TitleBar 的 MenuEntry 形状——label 已翻译，action 闭包含 ctx；separator 项无 action）。 */
 export interface MenuProjection { label: string; action?: () => void; separator?: boolean; checked?: boolean }
 
-/** 某颗菜单（file/view）的项：when 过滤＋order 升序（同 order 保注册序）＋separatorBefore 透传。 */
-export function menuDefs(group: 'file' | 'view', ctx: CommandContext): CommandDef[] {
+/** 某颗菜单（file/view/terminal/help）的项：when 过滤＋order 升序（同 order 保注册序）＋separatorBefore 透传。 */
+export function menuDefs(group: MenuGroup, ctx: CommandContext): CommandDef[] {
   return allCommands()
     .filter((d) => d.menu?.group === group && isEnabled(d, ctx))
     .sort((a, b) => (a.menu?.order ?? 0) - (b.menu?.order ?? 0));
 }
 
-export function menuProjections(group: 'file' | 'view', ctx: CommandContext): MenuProjection[] {
+export function menuProjections(group: MenuGroup, ctx: CommandContext): MenuProjection[] {
   const out: MenuProjection[] = [];
   for (const d of menuDefs(group, ctx)) {
     // 分节线＝独立投影项（TitleBar 的 menu() 把 separator 项画成 .tb-sep——⛔ 挂在命令项自身）。

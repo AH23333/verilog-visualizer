@@ -29,7 +29,7 @@ const hasWindowApi = (): boolean => {
  * ⚠ `window.__TAURI__` 只经 desktop.ts 的 desktopInvoke 摸（R166 纪律）；图标＝@vscode/codicons（⛔ lucide）。
  */
 
-/** 「文件」「查看」两颗菜单的项——每颗都是真功能（⛔ 假菜单项）；checked＝「查看」那排 toggle 的勾态。 */
+/** 四颗菜单（文件/查看/终端/帮助）的项——每颗都是真功能（⛔ 假菜单项）；checked＝toggle 的勾态。 */
 interface MenuEntry { label: string, action?: () => void, separator?: boolean, checked?: boolean }
 
 /* R371：正主已修（main.rs strip_verbatim），代擦留作防御。R421 测试面：两颗纯 helper 提到模块级
@@ -58,13 +58,17 @@ export function formatWindowTitle(activeTitle: string | null, activeDirty: boole
 }
 
 /** R452／#221（中②）：Alt+F／Alt+V 开「文件/查看」菜单——标题钮文案「文件(F)／查看(V)」括注的
- *  兑现腿（VS Code Windows 同款）。纯函数上提给单测直跑（menuNavIndex 同款测试面）；接线在组件内
- *  的 window keydown（标题钮没焦点也要应）。带 ctrl/meta/shift＝null（⛔ 抢注册表组合键——键位表
- *  Alt 系只有 Alt+←/→/Z，纯 Alt+f/v 无冲突）；其余键＝null（⛔ 拦截不认识的键）。 */
-export function menuAccessKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; key: string }): 'file' | 'view' | null {
+ *  兑现腿（VS Code Windows 同款）。R466（用户验收⑤）菜单扩四颗后同样认 Alt+T／Alt+H（「终端(T)／
+ *  帮助(H)」括注的兑现腿；键位表 Alt 系只有 Alt+←/→/Z，纯 Alt+t/h 无冲突）。纯函数上提给单测直跑
+ *  （menuNavIndex 同款测试面）；接线在组件内的 window keydown（标题钮没焦点也要应）。
+ *  带 ctrl/meta/shift＝null（⛔ 抢注册表组合键）；其余键＝null（⛔ 拦截不认识的键）。 */
+export type MenuId = 'file' | 'view' | 'terminal' | 'help';
+export function menuAccessKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; key: string }): MenuId | null {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
   if (e.key === 'f' || e.key === 'F') return 'file';
   if (e.key === 'v' || e.key === 'V') return 'view';
+  if (e.key === 't' || e.key === 'T') return 'terminal';
+  if (e.key === 'h' || e.key === 'H') return 'help';
   return null;
 }
 
@@ -75,7 +79,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   /** B5c：活动格脏点（SourcePanel syncDirtyTitle 的 `● ` 前缀契约）。 */
   activeDirty?: boolean;
 }) {
-  const [open, setOpen] = useState<'file' | 'view' | null>(null);
+  const [open, setOpen] = useState<MenuId | null>(null);
   const [rootPath, setRootPath] = useState<string | null>(null);
   const [maximized, setMaximized] = useState(false);   // R422：最大化钮图标态（⛔ 静态写死 chrome-maximize 的谎）
   // 工程名（command center 那格念 basename）：bridgeStatus 有界轮询到桥亮为止（同 Home 那套口径）。
@@ -137,15 +141,18 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     const un = win.onResized(sync);
     return () => { live = false; void un.then((f) => f()).catch(() => undefined); };
   }, []);
-  // 批次 A1：两颗菜单＝注册表投影（menu 字段声明归属与排序；when 过滤〔如 project.reopen 要有工程〕、
+  // 批次 A1：菜单＝注册表投影（menu 字段声明归属与排序；when 过滤〔如 project.reopen 要有工程〕、
   // 勾态〔isChecked〕、分节线〔separatorBefore〕都在名册那颗纯函数里——本文件⛔ 再列一遍菜单真相）。
+  // R466（用户验收⑤）：「文件/查看」之外补「终端(T)」「帮助(H)」两颗（项全由名册派生——真通道见 definitions.ts）。
   const fileMenu: MenuEntry[] = toMenuEntries('file', ctx);
   const viewMenu: MenuEntry[] = toMenuEntries('view', ctx);
+  const terminalMenu: MenuEntry[] = toMenuEntries('terminal', ctx);
+  const helpMenu: MenuEntry[] = toMenuEntries('help', ctx);
   // R381：中框点击＝开命令面板（VS Code 同款；Ctrl+Shift+P 经注册表走同一颗 workbench.paletteCommands）。
   const onOpenPalette = (): void => ctx.openPalette('commands');
   // 批次③ a11y：菜单键盘链（VS Code 行为——标题钮 ↓/Enter 开且焦点进首行；行内 ↑↓/Home/End 环绕、
   // ←→ 跳相邻菜单并开之、Esc 关且焦点**归还标题钮**；⛔ 发明新交互）。
-  const titleRefs = useRef<Record<'file' | 'view', HTMLButtonElement | null>>({ file: null, view: null });
+  const titleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({ file: null, view: null, terminal: null, help: null });
   const dropRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -161,14 +168,17 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       return;
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      setOpen(open === 'file' ? 'view' : 'file');   // 换菜单＝开对面那颗，effect 把焦点送进首行（VS Code 同款）
+      // R466（用户验收⑤）菜单扩四颗：←→ 仍按对开（file⇄view／terminal⇄help 两对）——
+      // 换菜单＝开对面那颗，effect 把焦点送进首行（VS Code 同款）。
+      if (open === 'terminal' || open === 'help') setOpen(open === 'terminal' ? 'help' : 'terminal');
+      else setOpen(open === 'file' ? 'view' : 'file');
       return;
     }
     const rows = focusableRows();
     const next = menuNavIndex(e.key, rows.indexOf(document.activeElement as HTMLButtonElement), rows.length);
     if (next !== null) { e.preventDefault(); rows[next]?.focus(); }
   };
-  const menu = (id: 'file' | 'view', title: string, entries: MenuEntry[]) => (
+  const menu = (id: MenuId, title: string, entries: MenuEntry[]) => (
     <div className="tb-menu" key={id}>
       <button className={'tb-menu-title' + (open === id ? ' tb-menu-open' : '')}
         ref={(el) => { titleRefs.current[id] = el; }}
@@ -215,6 +225,9 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       <div className="tb-left">
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('view', t('查看(V)'), viewMenu)}
+        {/* R466（用户验收⑤）：菜单栏扩展——终端/帮助两颗（括注字母＝Alt+T/Alt+H 访问键，menuAccessKey 同族）。 */}
+        {menu('terminal', t('终端(T)'), terminalMenu)}
+        {menu('help', t('帮助(H)'), helpMenu)}
       </div>
       {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。
           B5c：有活动格＝「● name - 工程名」（VS Code 窗口标题形；脏点随 syncDirtyTitle 的 ● 契约）。 */}

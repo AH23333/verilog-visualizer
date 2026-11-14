@@ -42,6 +42,8 @@ import { gotoLineInteractive } from './gotoLine';
 import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, HEARTBEAT_MS } from './crashRecovery';
 // B80：编辑器 viewState 持久记忆（光标/滚动/折叠——R423 那对 API 的持久版；纯逻辑住 viewStateMemory.ts）。
 import { readViewState, writeViewState } from './viewStateMemory';
+// R466（用户验收③）：帮助▸关于念的版本真值——根 package.json 唯一主人（versionSync 尺同源，⛔ 手抄一份再养一处漂移）。
+import pkg from '../../package.json';
 // B81：树展开记忆的清档臂（「折叠全部」＝用户明确全收——纯逻辑住 treeOpenMemory.ts）。
 import { clearTreeOpenBooks } from './treeOpenMemory';
 // B82：工作台开合态记忆（侧栏/底面板/节——纯逻辑住 chromeMemory.ts，⛔ 壳里再写档判据）。
@@ -106,8 +108,12 @@ import PeekOverlay from './PeekOverlay';
 import { lineDiff, decorationsFromDiff, DIFF_LINE_CAP } from './dirtyDiff';
 // UI 拉齐批 B42：签名帮助的 ANSI 头解析/例化上下文/提示形算子（⛔ 壳里手写回扫）。
 import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signatureHelp';
-// 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口（画布侧 SettingsPanel 整颗挂壳）。
+// 批次 A1：命令注册表（palette/菜单/键位三处消费的唯一真源）＋ A2 设置入口。
+// R466②：壳里挂 **SettingsWorkbench**（src/app/——VS Code Settings 编辑器形的改形壳：全幅居中
+// ＋左分类导航让位逻辑）**包着**画布侧 SettingsPanel 整颗（children 组合——换代键/写回链/
+// 活闸 testid 家族全住面板自身；⛔ 复制第二份设置真相）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
+import SettingsWorkbench from './SettingsWorkbench';
 import SettingsPanel from '../canvas/SettingsPanel';
 // R417／W4 收尾：配置档告警的问题面板活账（每拍 marks 入账＋编辑器卸载收走；store 本体住 configProblems.ts）。
 import { publishConfigProblems, clearConfigProblems } from './configProblems';
@@ -215,8 +221,13 @@ const SIDE_WIDTH_KEY = 'vvh.wb.sideWidth';
 /** 批次 C1：侧栏当前视图档位记忆键（'explorer'／'search'——UI 临时态，与侧宽同档分档）。 */
 export type SideViewKind = 'explorer' | 'search' | 'src' | 'doc' | 'outline';
 const SIDE_VIEW_KEY = 'vvh.wb.sideView';
+/** ⑪（R466 用户验收「侧边栏需要可以改变位置（左或右）」）：侧栏位置记忆键（VS Code
+ *  workbench.sidePanel.location 同款——'left'｜'right'；UI 临时态，侧宽/侧视图同档分档）。 */
+const SIDE_LOC_KEY = 'vvh.wb.sidePanelLocation';
 /** 夹宽（读档与拖拽共用一颗主人——散出去＝两处各夹一遍迟早漂）。 */
 const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, w));
+/** R466（用户验收③）：帮助▸关于那句话念的版本（根 package.json 直读——版本唯一主人，⛔ 手抄）。 */
+const APP_VERSION: string = pkg.version;
 /** R382：底面板高度夹紧域（默认 200＝仿制清单口径；100–400 自有帽——拖太高编辑区没地方住）。 */
 const PANEL_MIN = 100, PANEL_MAX = 400;
 /** 底面板高度记忆键（UI 临时态走 localStorage——与侧栏宽度同档分档）。 */
@@ -1438,7 +1449,10 @@ function CanvasPanel(props: IDockviewPanelProps) {
   //  树/别格按 Ctrl+F 也弹部件搜索＝抢别格的枪；⇔ SourcePanel 的 isActive 同款房规）。
   return (
     <div className="ide-panel-host" data-workbench-panel-canvas>
-      <CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} />
+      {/* R466（用户验收①⑥）：embedded＝壳内面板画布——画布自带的浮动 AI 球（agent-entry）与
+          设置浮钮（SettingsDock）都是**独立页**的脸；进壳后 AI 走壳 AI 面板（活动栏/查看菜单/
+          命令面板三路）、设置走顶部菜单（文件▸设置 Mod+,）与活动栏齿轮——⛔ 浮球/浮钮回潮。 */}
+      <CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded />
     </div>
   );
 }
@@ -1460,7 +1474,9 @@ function DocPanel(props: IDockviewPanelProps) {
   return (
     <div className="ide-panel-host" data-workbench-panel-doc>
       {err && <p className="d" data-workbench-panel-doc-error>{t('文档没能打开：')}{err}</p>}
-      <DocApp />
+      {/* R466（用户验收⑥）：embedded＝壳内面板——DocApp 自带的设置浮钮（SettingsDock）是独立页的脸，
+          进壳后设置走顶部菜单（文件▸设置）与活动栏齿轮，⛔ 浮钮回潮。 */}
+      <DocApp embedded />
     </div>
   );
 }
@@ -1527,6 +1543,18 @@ export default function IdeShell() {
     } catch { return 'explorer'; }
   });
   useEffect(() => { try { localStorage.setItem(SIDE_VIEW_KEY, sideView); } catch { /* 临时态存不上＝算了（侧宽同款） */ } }, [sideView]);
+  // ⑪（R466）：侧栏位置（VS Code workbench.sidePanel.location 同款）——false＝左（缺省）、
+  // true＝右。右位实现＝.ide-body 翻 row-reverse（活动栏**跟着侧栏走**：侧栏在右＝活动栏也在右，
+  // CSS 见 ide.css .ide-body-right 一族）；宽度记忆/拖拽换算随位换手（见 onResizeMove）。
+  // 档位记 localStorage（侧视图同族 UI 临时态；读不出＝左，⛔ 拿异常炸框架）。
+  const [sideRight, setSideRight] = useState(() => {
+    try { return localStorage.getItem(SIDE_LOC_KEY) === 'right'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(SIDE_LOC_KEY, sideRight ? 'right' : 'left'); } catch { /* 临时态存不上＝算了 */ }
+  }, [sideRight]);
+  /** ⑪：切换侧栏位置（view.sidePanelLocation 命令与命令面板同吃这一颗主人）。 */
+  const toggleSideLocation = () => setSideRight((v) => !v);
   // 搜索会话（输入/开关/回包/错误/busy）主人住这里——SearchView 随侧栏折叠与视图切换卸载重挂，
   // 状态若存视图本地＝每次展开丢输入和结果（用户点名要的那条纪律）。
   const [searchSession, setSearchSession] = useState<SearchSession>(EMPTY_SEARCH_SESSION);
@@ -1708,6 +1736,25 @@ export default function IdeShell() {
     if (panelOpen && panelTab === 'terminal') { setPanelOpen(false); return; }
     setPanelOpen(true);
     setPanelTab('terminal');
+  };
+  // R466（用户验收③⑤）：「终端(T)▸新建终端」执行臂——开底面板切终端 tab（boot 自己开第一颗＝
+  // bridgeTermOpen 真通道，「面板开＝有终端」既有语义）；面板已在终端 tab＝派 vv-term-new 让
+  // TerminalPanel 再开一颗（同一颗通道，⛔ 第二套开终端路）。禅模式下面板区不渲染＝只置态
+  // （退出禅那一拍面板按记忆态回来——菜单点击不说谎，只是等面板在场）。
+  const newTerminalPanel = () => {
+    if (panelOpen && panelTab === 'terminal' && !zen) { window.dispatchEvent(new CustomEvent('vv-term-new')); return; }
+    setPanelOpen(true);
+    setPanelTab('terminal');
+  };
+  // R466（用户验收③）：「文件▸新建文件／新建文件夹」的外部触发信封——侧栏开到 explorer 档＋
+  // 信封递 tree-u（UnifiedTree externalOp），树内 ExplorerOps openNamePrompt **同一颗主人**
+  // （⛔ 第二套新建流程）。done 回执清信封（换档 remount ⛔ 重放旧信封再弹一次输入框）。
+  const [explorerOp, setExplorerOp] = useState<{ direct: 'new-file' | 'new-folder'; tick: number } | null>(null);
+  const explorerOpTick = useRef(0);
+  const openExplorerOp = (direct: 'new-file' | 'new-folder') => {
+    setSideOpen(true);
+    setSideView('explorer');
+    setExplorerOp({ direct, tick: (explorerOpTick.current += 1) });
   };
   // B8b：面板最大化（VS Code chevron 形——最大化＝吃满 PANEL_MAX，再按还原用户拖过的高；
   //  还原前的高度记 ref（⛔ state 第二颗——它不驱动渲染只驱动下次 set）。
@@ -1914,7 +1961,9 @@ export default function IdeShell() {
   };
   const onResizeMove = (e: RPointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
-    setSideWidth(clampSide(e.clientX - 48)); // 48＝活动栏宽（拖拽起点基准）。
+    // ⑪：换手随位——左位＝宽＝光标−活动栏（48＝活动栏宽，拖拽起点基准）；右位＝侧栏右缘贴
+    // 窗口右缘，宽＝窗口宽−光标（手柄在侧栏**左**缘，往左拖＝加宽）。
+    setSideWidth(clampSide(sideRight ? window.innerWidth - e.clientX : e.clientX - 48));
   };
   const onResizeUp = () => {
     if (!dragging.current) return;
@@ -2197,6 +2246,9 @@ export default function IdeShell() {
     projectRoot: status?.projectRoot ?? null,
     sideOpen, auxOpen, panelOpen,
     sideView,
+    // ⑪（R466）：侧栏位置读数（view.sidePanelLocation 的勾态判据）＋换位主人。
+    sideRight,
+    toggleSideLocation,
     // B11：禅模式读数（view.zenMode 勾态判据）。
     zenMode: zen,
     // B28：面包屑显隐读数（渲染期现读档——toggle 广播拍带它换；⛔ 存 state＝第二颗真源）。
@@ -2229,6 +2281,17 @@ export default function IdeShell() {
     togglePanel: () => setPanelOpen((v) => !v),
     // P5-7：workbench.toggleTerminal〔Ctrl+`〕——开面板切终端 tab／已是＝翻面。
     toggleTerminal: toggleTerminalPanel,
+    // R466（用户验收③⑤）：terminal.new——「终端(T)▸新建终端」执行臂（见 newTerminalPanel 注）。
+    newTerminal: newTerminalPanel,
+    // R466（用户验收③）：explorer.newFile/newFolder——「文件▸新建文件/新建文件夹」执行臂
+    // （侧栏开到 explorer 档＋信封递 tree-u——树内 ExplorerOps openNamePrompt 同一颗主人）。
+    explorerNewFile: () => openExplorerOp('new-file'),
+    explorerNewFolder: () => openExplorerOp('new-folder'),
+    // R466（用户验收③）：帮助(H) 族——快速开根 README／docs/GETTING_STARTED.md（requestIdeOpen
+    // src 档同一颗 openSource 主人）＋关于（版本念 package.json 真值，一句话上屏——⛔ 弹窗另起炉灶）。
+    openGettingStarted: () => requestIdeOpen({ kind: 'src', path: 'docs/GETTING_STARTED.md' }),
+    openReadme: () => requestIdeOpen({ kind: 'src', path: 'README.md' }),
+    showAbout: () => showNotice(t('Verilog Visualizer {v} —— Verilog 学习与电路可视化工作台（桌面壳）。', { v: APP_VERSION }), { severity: 'info' }),
     // 批次 C1：搜索视图两路（view.search 走 toggle＝收起/切档；search.focus 走 open＝开＋聚焦）。
     toggleSearchView,
     openSearchView,
@@ -2727,7 +2790,7 @@ export default function IdeShell() {
           B11：禅模式＝四区 chrome（活动栏/侧栏/底面板/状态栏）渲染层覆盖——标题栏**保留**
           （窗口控制全住那行，隐了没法关窗；真全屏＋隐标题栏＝停手报区）。 */}
       <TitleBar ctx={ctx} activeTitle={activeTitle} activeDirty={activeDirty} />
-      <div className="ide-body">
+      <div className={sideRight ? 'ide-body ide-body-right' : 'ide-body'} data-workbench-body data-side-location={sideRight ? 'right' : 'left'}>
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。
             B11：zen 时⛔ 渲染（⛔ 改 sideOpen 那套 state——退出 Zen 用户布局态要原样回来）。 */}
         {!zen && (
@@ -2749,7 +2812,10 @@ export default function IdeShell() {
             onClick={() => toggleSideView('doc')}><span className="codicon codicon-circuit-board" /></button>
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'outline' ? ' ide-ab-active' : '')} data-workbench-toggle-outlineview
             title={t('大纲')} aria-label={t('大纲')} aria-expanded={sideOpen && sideView === 'outline'}
-            onClick={() => toggleSideView('outline')}><span className="codicon codicon-symbol-outline" /></button>
+            /* R466④：codicon-symbol-outline 在 @vscode/codicons 0.0.46-24 名册里**不存在**（css 无
+               `.codicon-symbol-outline:before`）⇒ 这颗钮从 R455 起一直渲染成空槽＝用户报「大纲
+               完全看不到图标」的正主。换名册里真有的 codicon-list-tree（大纲树同款形）。 */
+            onClick={() => toggleSideView('outline')}><span className="codicon codicon-list-tree" /></button>
           <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
             title={t('AI 面板')} aria-label={t('AI 面板')} aria-expanded={auxOpen}
             onClick={toggleAux}><span className="codicon codicon-hubot" /></button>
@@ -2831,6 +2897,7 @@ export default function IdeShell() {
                   <UnifiedTree key="tree-u" open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
                     treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager} revealRequest={uReveal}
+                    externalOp={explorerOp} onExternalOpDone={() => setExplorerOp(null)}
                     onOpenFile={(rel) => openSource(rel)} onOpenDoc={(rel) => openDoc(rel)}
                     onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
                     onSourceRenamed={onSourceRenamed} />
@@ -2932,13 +2999,15 @@ export default function IdeShell() {
       </footer>
       )}
       {/* 批次 A2：设置面——settings.open〔Mod+,〕／活动栏齿轮／「文件」菜单三路同一颗 settingsOpen。
-          SettingsPanel 画布侧整颗复用（localStorage vv-settings ↔ 宿主 config 的 applyHostConfig 桥接
-          链住它自身——⛔ 在壳侧重搭第二套设置真相）；点遮罩关闭，面板内点击不外泄。 */}
+          R466②：**SettingsWorkbench**（VS Code Settings 编辑器形壳——全幅居中＋左分类导航）包着
+          SettingsPanel 整颗（children 组合——key=projectRoot 换代重挂＝getConfig 现读新根的
+          .vscode/settings.json、applyHostConfig 桥接链都在面板自身，⛔ 壳侧重搭第二套设置真相）；
+          点遮罩关闭，设置编辑器内点击不外泄。 */}
       {settingsOpen && (
         <div className="ide-settings-overlay" data-workbench-settings-overlay onClick={() => setSettingsOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()}>
+          <SettingsWorkbench onClose={() => setSettingsOpen(false)}>
             <SettingsPanel key={status?.projectRoot ?? 'none'} onClose={() => setSettingsOpen(false)} />
-          </div>
+          </SettingsWorkbench>
         </div>
       )}
       {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nextMenuIndex } from './menuKeys';
 
 export interface ContextMenuItem {
@@ -100,13 +100,48 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     };
   }, []);
 
-  // 原来按 items.length × 52 估算高度来上移菜单 —— 项数一多（部件库 45+ 项、还有
-  // 二级「放置部件」）估算值超过视口高度，adjustedY 变成负数，菜单整块跑到屏幕上方、
-  // 大半项点不到。改为：先夹紧到视口内，再用 maxHeight + 滚动条处理超长菜单。
-  const MENU_W = 280;
-  const adjustedX = Math.max(8, Math.min(x, window.innerWidth - MENU_W - 8));
-  const adjustedY = Math.max(8, Math.min(y, window.innerHeight - 8));
-  const maxHeight = Math.max(140, window.innerHeight - adjustedY - 12);
+  // ⑩（R466 用户验收「沙盒画布右键菜单位置偏移」）：定位三件套，全部在挂载拍实测（⛔ 渲染期猜）。
+  //
+  //  ① 宿主包含块补偿。x/y 是 clientX/Y（**视口系**）；但桌面壳的 `.ide-panel-host` 带
+  //     `contain: layout`（ide.css 有意为之——让画布浮钮等 fixed 悬浮件锚回面板盒），而
+  //     contain:layout 会把 fixed 后代的**包含块**从视口拉回面板盒。菜单挂在面板里时，
+  //     left/top 直接吃视口坐标＝差出「面板原点到视口原点」那一段（活动栏+侧栏+标题栏的
+  //     偏移）＝用户看到的偏移正主。量法：先按 x/y 原样落位一帧，量「渲染位 − 期望位」
+  //     ＝包含块的视口原点（cb 偏移）；落位换算 cssLeft = 视口期望位 − cb 偏移。没有 contain
+  //     祖先（齿轮菜单/TabMenu 挂壳根）时 cb 偏移＝0，行为与普通 fixed 一致。
+  //
+  //  ② 边界翻转（VS Code 同款）：菜单右溢出＝整块翻到光标**左侧**；下溢出＝翻到光标**上方**；
+  //     翻完仍装不下就夹回视口内（8px 边距）。
+  //
+  //  ③ 超长菜单：先把 maxHeight 放开到视口高度量**自然高**，再按落点给滚动上限
+  //     （旧形 items.length × 52 估算在部件库 45+ 项时把菜单顶出屏——已在册退役）。
+  const [pos, setPos] = useState(() => ({
+    left: x, top: y,
+    maxHeight: Math.max(140, window.innerHeight - 16),
+  }));
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el) return;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    // 入场动画（animate-scale-in）带 transform，会污染 getBoundingClientRect——量完再放行。
+    const prevAnim = el.style.animation;
+    el.style.animation = 'none';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.maxHeight = `${H - 16}px`;
+    const r = el.getBoundingClientRect();
+    const cbDx = r.left - x;   // 包含块视口原点 x（无 contain/transform 祖先＝0）
+    const cbDy = r.top - y;
+    const w = el.offsetWidth;  // 布局尺寸（offsetWidth/Height 不受 transform 影响）
+    const h = el.offsetHeight;
+    // ② 翻转＋夹紧：目标视口位（vx, vy）
+    const vx = (x + w <= W - 8) ? x : Math.max(8, Math.min(x, W - w - 8));
+    const vy = (y + h <= H - 8) ? y : Math.max(8, Math.min(y, H - h - 8));
+    el.style.animation = prevAnim;
+    // ① 换算进包含块坐标系后再交给 React 渲染（layout effect 先于上屏，无跳闪）
+    setPos({ left: vx - cbDx, top: vy - cbDy, maxHeight: Math.max(140, H - 16) });
+  }, [x, y]);
 
   return (
     <div
@@ -115,9 +150,9 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       data-menu-id={menuId}
       className="animate-scale-in fixed z-[2000] min-w-[280px] py-2 select-none rounded-lg"
       style={{
-        left: adjustedX,
-        top: adjustedY,
-        maxHeight,
+        left: pos.left,
+        top: pos.top,
+        maxHeight: pos.maxHeight,
         overflowY: 'auto',
         overscrollBehavior: 'contain',
         background: 'var(--menu-bg)',
