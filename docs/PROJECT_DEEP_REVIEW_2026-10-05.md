@@ -3063,3 +3063,47 @@ vite.config.ts R475b 均仍未做。`15-R479真机操控复检.md` 新增、READ
 
 *口径：横幅时戳来自真 WebView2 页面内 performance.now() 与 MutationObserver；
 ⛔ 把「测到了」写成「修好了」，⛔ 拿小电路响应性冒充大电路不卡。*
+
+## 卷一百零五 · R480 审查对接与 §7-1 P0 关洞账（用户令「继续剩余未做·留意文档变更」）（2026-11-14）
+
+### 现场（如实）
+用户提醒另一个代理在审项目并**滚动落文档**提醒我。`docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md`
+当晚 21:39 → 22:02 → 22:07 三次更新（193→232→257 行），22:07 版新增顶部「对接快报」：
+产品码／账本／CHANGELOG／PF／openItems 是**我的域**，审查代理只写它那一档；§7-1 关洞已
+由用户拍板（执行单 §7-1a），问「动刀权归谁」「§7 P1 三颗进不进 openItems 立案」。
+快报第 23–26 行撞车预警三处（fileService / externalChange / graphModel 词表）本批均未触碰。
+
+### P0 关洞（§7-1／§7-1a，先红后绿）
+- 真机复现：`extension/src/userTools.ts::makeContext` 把 12 颗宿主内建 + input/api 按引用
+  传进 vm；拼串 constructor 链 + `return proc+ess` 在**真实产品 sandboxRun** 上拿到宿主
+  `process.version = v22.23.4`（宿主 RCE），FORBIDDEN_RE 文本闸零命中。额外坐实 input／
+  api.hash（宿主函数）／Array 三条逃逸面 —— 光停传 12 颗内建不够。
+- 修法：① 空 realm `createContext(Object.create(null))`，⛔ 任何宿主对象；② input/api
+  序列化纯 JSON 文本、realm 内 `JSON.parse` 重建（原型链断在 realm 内）；③ `api.hash`
+  djb2 由 realm 内引导脚本 `__vvBoot` 定义（去函数化）；④ FORBIDDEN_RE 保留为纵深一层；
+  桌面壳 rquickjs 真隔离不动（input 走 input_text 序列化，不同族）。
+- `tests/unit/userToolsEscapeR480.test.ts` 7 格：**先红 5 → 后绿 7**（旧形 4 条真返回
+  v22.23.4）。判据修正：Array 格初版误把「realm 内 F('40+2')=42」当逃逸，实为 realm
+  自有 Function；改成与另三条同尺＝能否 eval 出宿主 process。
+- §7-1a 第 3 步一致性核对（只验不改）：README:115 / 契约 perm:read / 审批卡 / i18n
+  本来就写得对，关洞后由「假」转「真」。
+
+### §7 P1 三颗立案（答复快报第 30 问，只立案不修）
+`tests/_openItems.json` 加 #222（§7-3 graphTiming truncated 不传播）／#223（§7-4
+graphDrc slice-gap last-wins）／#224（§7-6 djsVerilog 向量门非法 Verilog），PF 队列行
+同批列出在册开放五颗（#161 #181 #222 #223 #224），openItems 两向差集 6/6 过。
+立案时 ① 尺抓到 #223 owner 写「约 271 行」＝名册禁行号，改符号名定位。
+§7-2/7-5/7-7/7-8/7-9 等 P2·P3 按快报第 21 行授权留审查档分诊、不进名册。
+**答复快报第 29 问：关洞动刀权我带走并已执行**（两问明文写进 PF 队列行供审查代理读）。
+
+### 验证
+逃逸夹具 7/7、既有 userTools 三文件 31/31（A3 七档／A3-b 反向自证／D1 超时全绿）、
+根 tsc 0 / 扩展 typecheck 0；全量 pnpm test 2612 通过 / 1 红＝mcpRealChain 30s 超时
+零断言失败（空载单跑 1/1 绿 1282ms，与 userTools 无关）；文档闸 openItems 6/6。
+Rust 面零改动未重跑 cargo。
+
+### 边界（⛔ 写成已修）
+§7 P1 三颗只立案未修；graph.expr／patchCell／§8 自修五步环／sys.reloadHost 未动工；
+大电路 displayOn 8s 冻结（worker 化根治）、CSP 阶段 B、14 项功能面剩余项、vite R475b
+均候命。审查代理仍在滚动更新它那一档，接手代理须继续留意文档变更。
+详见 `docs/wb-found/16-R480审查对接与P0关洞.md`。

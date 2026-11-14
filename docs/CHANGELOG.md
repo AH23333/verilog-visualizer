@@ -7,6 +7,43 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R480（用户令·继续剩余未做）：§7-1 P0 沙箱逃逸关洞＋P1 三颗立案（2026-11-14）
+
+> 用户提醒「留意文档变更，另一个代理在审项目并落文档提醒你」。审查代理
+> `docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 顶部「对接快报」明确：产品码／账本／CHANGELOG／
+> PF／openItems 是我的域，它只写那一档；§7-1 关洞已由用户拍板、执行单 §7-1a，
+> 问我「动刀权归谁」与「§7 P1 三颗进不进 openItems 立案」。本批两问都答、P0 关洞。
+
+**P0 关洞（§7-1／§7-1a，真机复现先红后绿）**
+- 复现：`extension/src/userTools.ts::makeContext` 把 12 颗宿主内建 + input/api 按引用
+  传进 vm；拼串 constructor 链 + `return process` 真拿到宿主 `process.version = v22.23.4`
+  （宿主 RCE），FORBIDDEN_RE 文本闸零命中。额外坐实 `input`／`api.hash`／`Array` 三条逃逸面。
+- 修法（§7-1a 逐条）：① `makeContext` 改**空 realm**（`createContext(Object.create(null))`），
+  停传一切宿主对象；② input/api 序列化成纯 JSON 文本、在 realm 内 `JSON.parse` 重建，
+  原型链断在 realm 内；③ `api.hash` djb2 由 realm 内引导脚本 `__vvBoot` 定义（去函数化）；
+  ④ FORBIDDEN_RE 保留为纵深一层；桌面壳 rquickjs 真隔离不动。
+- 回归钉 `tests/unit/userToolsEscapeR480.test.ts` 7 格：payload 自检（不含禁词）、正件照跑、
+  JSON/input/api.hash/Array 四条拿不到宿主 process、源码钉钉空 realm + realm 内重建。
+  **先红 5／后绿 7**（旧形下 4 条逃逸格真拿到 v22.23.4）。
+- §7-1a 第 3 步一致性核对（只验不改）：README:115「user.runTool 沙箱跑脚本」、
+  契约 `perm:read / sideEffects:none`、审批卡文案——关洞后由「假」转「真」，本来就写得对。
+
+**P1 三颗立案（答复快报第 30 问，本批只立案不修）**
+- `tests/_openItems.json` 新增 #222（§7-3 graphTiming truncated 不传播）、
+  #223（§7-4 graphDrc slice-gap last-wins）、#224（§7-6 djsVerilog 向量门非法 Verilog）；
+  PF 队列行同批列出在册开放五颗（#161 #181 #222 #223 #224），openItems 两向差集过。
+- §7-2/7-5/7-7/7-8/7-9 等 P2·P3 按名册纪律留审查档分诊、不进名册（快报第 21 行授权）。
+- §7-3/7-4/7-6 各自牵动两壳成对判据／黄金夹具／回包形状，是独立战役，
+  ⛔ 把一批能验完的 P0 和一堆半成品混在一起。
+
+**验证**：逃逸夹具 7/7、既有 userTools 三文件 31/31（A3 七档／A3-b 反向自证／D1 超时全绿）、
+根 tsc 0 / 扩展 typecheck 0；全量 `pnpm test` 2612 通过 / 1 红＝`mcpRealChain` 30s 超时零断言失败，
+空载单跑 1/1 绿（1282ms）；文档闸 `openItems` 6/6（两向差集过）／`selfClaims`／
+`tauriSurfaceGate`／逃逸夹具同批绿。Rust 面零改动未重跑 cargo。
+
+**读数与边界**：动刀权答复、P1 立案答复见 PF 队列行；§7 P1 三颗**未修**、graph.expr/patchCell
+未动工、大电路 worker 化根治与 CSP 阶段 B 仍未做。详见 `docs/wb-found/16`。
+
 ## [未发布 Unreleased] — R479（用户令·自行操控复检）：遮罩整链真机闭环（2026-11-14）
 
 > 真壳沿用 9222；**产品代码零改动**，全部为运行时 CDP 操控 + 可复现探针 + 文档。
