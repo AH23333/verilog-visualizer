@@ -1050,8 +1050,8 @@
         assert_eq!(esc["code"], json!("BAD_ARGS"), "穿越＝调用方写错: {esc}");
         let abs = fire("D:/elsewhere/x.djs", 7);
         assert_eq!(abs["code"], json!("BAD_ARGS"), "绝对路径焊死工程内（这颗无工程外面）: {abs}");
-        let excl = fire("node_modules/dep.djs", 8);
-        assert_eq!(excl["code"], json!("BAD_REQUEST"), "跳目录集里的档⛔ 归这颗翻面: {excl}");
+        let excl = fire(".vv/dep.djs", 8);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "完整性集里的档⛔ 归这颗翻面（R474）: {excl}");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1097,8 +1097,8 @@
         // 档五：拒单——dir 穿越 BAD_ARGS／dir 踩跳目录集 BAD_REQUEST／缺 celltype BAD_ARGS（名册闸）／part 类型错 BAD_ARGS（类型闸）
         let esc = fire(json!({ "dir": "../x", "celltype": "a" }), 10);
         assert_eq!(esc["code"], json!("BAD_ARGS"), "dir 穿越: {esc}");
-        let excl = fire(json!({ "dir": "node_modules", "celltype": "a" }), 11);
-        assert_eq!(excl["code"], json!("BAD_REQUEST"), "往依赖目录造配置档该当场拒: {excl}");
+        let excl = fire(json!({ "dir": ".git", "celltype": "a" }), 11);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "往完整性目录造配置档该当场拒（R474：.git/.vv 照拒，依赖目录开放）: {excl}");
         let missing = fire(json!({}), 12);
         assert_eq!(missing["code"], json!("BAD_ARGS"), "缺必填 celltype: {missing}");
         let badty = fire(json!({ "celltype": "a", "part": 42 }), 13);
@@ -1261,8 +1261,8 @@
         let meta: Value = serde_json::from_str(&std::fs::read_to_string(root.join(".verilogviz.json")).unwrap()).unwrap();
         assert!(meta["roles"].get("dup (3).v").is_none(), "副本角色跟拷了（正本：默认 circuit，⛔ 随源那颗 part）: {meta}");
         // 档二：目录喂给文件颗＝BAD_REQUEST 指路 fs.duplicateFolder；幻影 NOT_FOUND；跳目录 BAD_REQUEST
-        let dirshot = fire(json!({ "uri": "node_modules" }), 2, None);
-        assert_eq!(dirshot["code"], json!("BAD_REQUEST"), "跳目录连「在不在盘上」都⛔ 泄漏: {dirshot}");
+        let dirshot = fire(json!({ "uri": ".git" }), 2, None);
+        assert_eq!(dirshot["code"], json!("BAD_REQUEST"), "完整性目录连「在不在盘上」都⛔ 泄漏（R474）: {dirshot}");
         let ghost = fire(json!({ "uri": "ghost.v" }), 3, None);
         assert_eq!(ghost["code"], json!("NOT_FOUND"), "{ghost}");
         // 档三：三档——非破坏颗：ask 档工程外也要三选一（ask＝每次询问）；auto 档直做⛔ 弹票
@@ -1330,7 +1330,7 @@
         assert!(fileshot["message"].as_str().unwrap().contains("fs.duplicateFile"), "指路文案: {fileshot}");
         let ghost = fire(json!({ "uri": "ghostdir" }), 5, None);
         assert_eq!(ghost["code"], json!("NOT_FOUND"), "{ghost}");
-        let excl = fire(json!({ "uri": "node_modules" }), 6, None);
+        let excl = fire(json!({ "uri": ".git" }), 6, None);
         assert_eq!(excl["code"], json!("BAD_REQUEST"), "跳目录连「在不在盘上」都⛔ 泄漏: {excl}");
         // 档三：工程外三档——ask 摇头⛔ 动盘；session 放行＋outsideProject＋工程外副本⛔ 落表；auto 非破坏直做⛔ 弹票
         let outside_dir = std::env::temp_dir().join(format!("vv-fdupd-out-{}-{}", std::process::id(), audit::trace_id()));
@@ -1397,9 +1397,9 @@
         let weird = fire(json!({ "name": "odd", "kind": "weird" }), 7, None);
         assert_eq!(weird["ok"], json!(true), "枚举外值同形走 verilog 支（两壳同脸）: {weird}");
         assert!(weird["result"]["uri"].as_str().unwrap().ends_with("/odd.v"));
-        let excl = fire(json!({ "name": "node_modules/evil" }), 8, None);
+        let excl = fire(json!({ "name": ".git/evil" }), 8, None);
         assert_eq!(excl["code"], json!("BAD_REQUEST"), "跳目录落点当场拒: {excl}");
-        assert!(!root.join("node_modules").exists());
+        assert!(!root.join(".git").exists());
         // 档四（工程外三档）：ask 摇头⛔ 落笔；session 放行＋outsideProject＋沙盒支工程外⛔ 落表；auto 非破坏直做
         let outside_dir = std::env::temp_dir().join(format!("vv-fnew-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&outside_dir).unwrap();
@@ -1469,9 +1469,9 @@
         // 档三：消毒空＝BAD_REQUEST；跳目录名＝BAD_REQUEST（落笔前）
         let empty = fire(json!({ "name": " .. " }), 5, None);
         assert_eq!(empty["code"], json!("BAD_REQUEST"), "{empty}");
-        let excl = fire(json!({ "name": "node_modules" }), 6, None);
+        let excl = fire(json!({ "name": ".git" }), 6, None);
         assert_eq!(excl["code"], json!("BAD_REQUEST"), "跳目录落点当场拒: {excl}");
-        assert!(!root.join("node_modules").exists());
+        assert!(!root.join(".git").exists());
         // 档四：工程外三档——ask 摇头⛔ 建；session 放行＋outsideProject；auto 非破坏直做
         let outside_dir = std::env::temp_dir().join(format!("vv-fmkdir-out-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&outside_dir).unwrap();
@@ -1567,11 +1567,11 @@
         // （with_tail＝落点本身就是目录）；中间段撞同拒；段名是**整段相等**判（「distok」照进＝闸没按 substring 误伤）。
         // RT-33①：sources 在外的卡与这颗闸无关——full 档关掉卡，量的是跳目录本体。
         std::fs::write(root.join(".vscode").join("settings.json"), r#"{"verilogViz.mcp.allowOutsideProject":"full"}"#).unwrap();
-        let excl = fire(json!({ "destDir": "node_modules", "sources": [src("a.v")] }), 12, None);
-        assert_eq!(excl["code"], json!("BAD_REQUEST"), "落进排除集目录竟放行＝幽灵档制造机: {excl}");
-        assert!(!root.join("node_modules").exists(), "拒了就不许落一颗");
-        let mid = fire(json!({ "destDir": "in/dist", "sources": [src("a.v")] }), 13, None);
-        assert_eq!(mid["code"], json!("BAD_REQUEST"), "中间段撞同拒: {mid}");
+        let excl = fire(json!({ "destDir": ".git", "sources": [src("a.v")] }), 12, None);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "落进完整性目录竟放行＝幽灵档制造机（R474）: {excl}");
+        assert!(!root.join(".git").exists(), "拒了就不许落一颗");
+        let mid = fire(json!({ "destDir": "in/.git", "sources": [src("a.v")] }), 13, None);
+        assert_eq!(mid["code"], json!("BAD_REQUEST"), "中间段撞同拒（.git 段）: {mid}");
         assert!(!root.join("in").join("dist").exists());
         std::fs::create_dir_all(root.join("distok")).unwrap();
         let okdir = fire(json!({ "destDir": "distok", "sources": [src("a.v")] }), 14, None);
@@ -1700,8 +1700,8 @@
         // 档六：拒单——幻影 NOT_FOUND／跳目录 BAD_REQUEST／缺参 BAD_ARGS
         let ghost = fire(json!({ "uri": "ghost.v" }), 8, None);
         assert_eq!(ghost["code"], json!("NOT_FOUND"), "{ghost}");
-        let excl = fire(json!({ "uri": "node_modules" }), 9, None);
-        assert_eq!(excl["code"], json!("BAD_REQUEST"), "删依赖目录当场拒: {excl}");
+        let excl = fire(json!({ "uri": ".git" }), 9, None);
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "删完整性目录当场拒（R474）: {excl}");
         let missing = fire(json!({}), 10, None);
         assert_eq!(missing["code"], json!("BAD_ARGS"), "{missing}");
         let _ = std::fs::remove_dir_all(&root);

@@ -129,6 +129,14 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     const rsSkip = /const SCAN_EXCLUDE_DIRS: \[[^\]]*\] = \[([^\]]*)\]/.exec(proto);
     expect(rsSkip, 'Rust ⛔ SCAN_EXCLUDE_DIRS 镜像').not.toBe(null);
     expect(rsSkip![1].split(',').map((s) => s.trim().replace(/"/g, '')).filter(Boolean).sort(), 'Rust 跳目录分家').toEqual(tsSkip);
+    // R474：写面完整性集两壳同值（TS 正本 projectScan.INTEGRITY_DIRS ⇄ Rust protocol.INTEGRITY_DIRS）——
+    // 漂移＝同一落点两壳一拒一放（差分台 excluded 场景真差的根）。
+    let im = /export const INTEGRITY_DIRS[^=]*= \[([^\]]*)\]/.exec(ps);
+    expect(im !== null, 'projectScan 完整性正本抽不到（R474）').toBe(true);
+    const tsInteg = im![1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean).sort();
+    const rsInteg = /const INTEGRITY_DIRS: \[[^\]]*\] = \[([^\]]*)\]/.exec(proto);
+    expect(rsInteg, 'Rust ⛔ INTEGRITY_DIRS 镜像（R474）').not.toBe(null);
+    expect(rsInteg![1].split(',').map((s) => s.trim().replace(/"/g, '')).filter(Boolean).sort(), 'Rust 完整性集分家（R474）').toEqual(tsInteg);
     let cap = /const TEXT_WRITE_CAP = (\d+) \* (\d+)/.exec(toolsFsSrc);
     expect(cap !== null, 'toolsFs 帽抽不到').toBe(true);
     const tsCap = Number(cap![1]) * Number(cap![2]);

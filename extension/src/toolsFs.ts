@@ -224,8 +224,9 @@ export function registerFilesystemTools(): void {
       const exts = Array.isArray(a.exts) ? a.exts.map(String) : (a.exts ? String(a.exts).split(',') : undefined);
       // ⚠ 只判 destDir（D1-改）：sources 天然在工程外——这颗工具的语义就是把外部文件复制进来
       const destScope = argUriScoped(a.destDir, projectRoot(ctx), 'fs.import', 'destDir');
-      // 跳目录闸在落笔前面（⑧ 两壳同批补；桌面 fs_import_tool 同臂）——导进排除集目录＝写进扫描盲区（幽灵档）
-      if (!destScope.outside) refuseExcludedDirsRel(destScope.rel, 'fs.import', '导入');
+      // 跳目录闸在落笔前面（⑧ 两壳同批补；桌面 fs_import_tool 同臂）——R474：destDir＝工程根是正当落点
+      // （桌面根闸只加 delete/rename/copy，不加 import），空 rel 无目录段可查＝跳；L238 那颗带文件名照查。
+      if (!destScope.outside && destScope.rel) refuseExcludedDirsRel(destScope.rel, 'fs.import', '导入');
       // R456（审查 §3.7）：上面只查 destDir，落点其实是 `destDir/basename`——源文件名撞排除集
       // 时仍会拷成幽灵档。按桌面同臂补「拼接后的完整落点」逐源预检（exts 过滤同步，⛔ 误拒被 skip 的源）。
       // 工程外落点跳过是正当的：排除集是工程内扫描口径，工程外已过三档审批卡。

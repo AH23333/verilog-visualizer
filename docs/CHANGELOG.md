@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [未发布 Unreleased] — R474（用户令·两代理接力收口）：写面闸收窄为完整性集——"资源管理器不屏蔽文件"落地＋两壳同尺随迁十字（2026-11-14）
+
+- **病**（用户报障两笔同源）：旧写面闸借扫描排除尺（node_modules/dist/target/一切点开头目录）当权限墙——.github/ci.yml、.vscode/settings.json 连编辑器都打不开、依赖目录里删改全被拒。扫描排除＝清单性能语义，写面拦截＝权限语义，两件事一把尺＝病灶本体。
+- **修法**：写面闸换**完整性集**（只 .git/.vv：仓库内部＋审计账回退网）；扫描/搜索排除尺原样保留（两尺分家）。桌面翼＝zcode 代理落（INTEGRITY_DIRS＋refuse_excluded_dirs 换名册＋refuse_project_root_target 新闸挂 delete/rename/copy 四臂）；扩展翼＝本会话续收（shared/projectScan 新导出 INTEGRITY_DIRS+integrityDirHit、examples.refuseExcludedDirsRel 换尺+根闸、toolsFs import 臂 destDir=根＝正当落点不误伤）。
+- **两壳同尺三处随迁**：tauriMirror R163-A 格加 INTEGRITY_DIRS 名册逐字对拍；mcpBridge E18/E19/E19b/E26 四格换形（依赖目录臂翻放行＋完整性臂补拦＋放行后补种纪律）；差分语料 excluded 六案落点换 .git/.vv（守测试不退役、守的对象换对）＋新增 openDep/openDotted/openDist 四案；三翼重录（桌面 114 行/序列 4 条/扩展基线 137）。
+- ⚠ 接力照录：zcode 中断时半批＝桌面翼＋账本两行；扩展翼闸、行为格随迁、语料换形、重录、extensionHost import 误伤修正＝本会话补完。**首跑红面在册**：mcpBridge E18-E26 四格＋extensionHost import 一格＋differentialRig 十九真差——全为旧语义行为钉，逐颗随迁非删除（⛔ 借改题降绿）。
+- 读数：cargo **419/419**・vitest **226 files 全绿**（含差分台零真差）・主 tsc 0・extension tsc 0。真机点验：资源管理器树/读写面开放归 R475 真机批（本批内部闸门齐绿即入库）。
+
 ## [R459] — 2026-11-14 CSP 阶段 A 真机点验与开发交接
 
 > 用户令「当前可验真机，你开测，并更新交接文档，由其他代理开发」。

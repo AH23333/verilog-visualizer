@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { capInfo, capRels, compareUtf8Bytes, isExcludedDirName, scanAcceptRel, sortRels, SCAN_CAP, SCAN_DEPTH, SCAN_EXCLUDE_DIRS } from '../../shared/projectScan';
+import { capInfo, capRels, compareUtf8Bytes, isExcludedDirName, integrityDirHit, scanAcceptRel, sortRels, SCAN_CAP, SCAN_DEPTH, SCAN_EXCLUDE_DIRS, INTEGRITY_DIRS } from '../../shared/projectScan';
 
 type Stub = typeof import('./vscodeApiStub');
 
@@ -54,6 +54,13 @@ describe('单条判定 scanAcceptRel（排除集 ∧ 扩展名族 ∧ 深度）'
     expect(SCAN_CAP).toBe(200);
     expect(isExcludedDirName('.git')).toBe(true);
     expect(isExcludedDirName('Dist')).toBe(false);      // 大小写不折＝现读两壳同口径的裁量
+    // R474：写面闸用完整性尺（与扫描排除尺分家）——node_modules 等可写、.git/.vv 照拦。
+    expect(INTEGRITY_DIRS).toEqual(['.git', '.vv']);
+    expect(integrityDirHit('node_modules/x.v', true)).toBe(null);
+    expect(integrityDirHit('.github/workflows/ci.yml', true)).toBe(null);   // 旧形连编辑器都打不开的正根
+    expect(integrityDirHit('.vv/snapshots/index', true)).toBe('.vv');
+    expect(integrityDirHit('a/.git/HEAD', false)).toBe('.git');
+    expect(integrityDirHit('top.djs', false)).toBe(null);
   });
 });
 

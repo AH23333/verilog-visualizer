@@ -802,8 +802,8 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(merged['root-marker'], '根表照折').toBe('root.djs');
     expect(merged['outside-marker'], '根外表⛔ 并进来（读面漏界断证）').toBeUndefined();
     // ④ bindings.set 的 dir 踩排除集 ⇒ BAD_REQUEST（⇔ 桌面 refuse_excluded_dirs——往扫描盲区造幽灵表）
-    const ex = await line({ id: 153, tool: 'bindings.set', args: { dir: 'node_modules', celltype: 'foo', part: 'foo.djs' } });
-    expect(ex.ok, 'dir 踩排除集竟放行').toBe(false);
+    const ex = await line({ id: 153, tool: 'bindings.set', args: { dir: '.vv', celltype: 'foo', part: 'foo.djs' } });
+    expect(ex.ok, 'dir 踩完整性集竟放行（R474 后拦的是 .git/.vv）').toBe(false);
     expect(ex.code).toBe('BAD_REQUEST');
     expect(vscode.state.files.has('/d:/p/node_modules/.verilogviz.json'), '拒了就不许落表').toBe(false);
     // ⑤ 正件不受伤：dir 根内子目录照写
@@ -911,20 +911,21 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     expect(uri, '段空白没被裁＝落「a / b」（桌面现形；移交第 7 件方向＝桌面补段级 trim）').toContain('/a/b');
     expect(uri, '段首尾空白落进目录名＝裁漏了（「a 」尾空格目录在 Windows 是脏物）').not.toMatch(/\/a \/|\/ b/);
   });
-  it('E18 跳目录闸（桌面 refuse_excluded_dirs 镜像真修）：工程内建进 node_modules/dist/target/点开头＝BAD_REQUEST——建了＝写进扫描盲区（档在盘上而读面全看不见＝幽灵档）；旧形直建＝同实参两壳两下落', async () => {
+  it('E18 完整性集闸（R474 收窄·桌面 refuse_excluded_dirs 镜像）：写面只拦 .git/.vv；node_modules/dist/target/其余点开头**放行**——用户令「资源管理器不屏蔽文件」；扫描排除⛔ 等于写面权限）；旧形直建＝同实参两壳两下落', async () => {
     // ① createFolder 建「dist」本体＝拒（with_tail：末段也是目录）
     const f = await line({ id: 95, tool: 'fs.createFolder', args: { dir: 'D:/p', name: 'dist' } });
-    expect(f.ok, `建 dist/ 竟放行：${JSON.stringify(f).slice(0, 160)}`).toBe(false);
-    expect(f.code).toBe('BAD_REQUEST');
-    expect(String(f.message)).toContain('被跳过的目录集');
+    expect(f.ok, `R474：建 dist/ 该放行（依赖目录开放）：${JSON.stringify(f).slice(0, 160)}`).toBe(true);
     // ② createFile 中间段撞（缺省 dir＝根，name 带子路径）
     const v = await line({ id: 96, tool: 'fs.createFile', args: { name: 'node_modules/x.v' } });
-    expect(v.ok, 'node_modules/x.v 竟放行＝幽灵档制造机').toBe(false);
-    expect(v.code).toBe('BAD_REQUEST');
+    expect(v.ok, `R474：node_modules/x.v 该放行（旧形＝.github/ci.yml 连编辑器都打不开的正根）：${JSON.stringify(v).slice(0, 160)}`).toBe(true);
     // ③ 点开头目录（isExcludedDirName 的 startsWith('.') 臂）
     const d = await line({ id: 97, tool: 'fs.createFolder', args: { dir: 'D:/p', name: '.git/hooks' } });
-    expect(d.ok, '.git 下建竟放行').toBe(false);
+    expect(d.ok, '.git 下建竟放行（完整性集照拦）').toBe(false);
     expect(d.code).toBe('BAD_REQUEST');
+    expect(String(d.message), '文案换新话术（完整性目录）').toContain('完整性目录');
+    const dv = await line({ id: 197, tool: 'fs.createFolder', args: { dir: 'D:/p', name: '.vv/evil' } });
+    expect(dv.ok, '.vv 下建竟放行（回退网失守）').toBe(false);
+    expect(dv.code).toBe('BAD_REQUEST');
     // ④ createFile 尾段撞不死：补完后缀的末段⫦排除名（'dist'⇒dist.v 照建——桌面同臂，闸的是目录名⛔ 是文件名）
     const ok = await line({ id: 98, tool: 'fs.createFile', args: { name: 'dist.v' } });
     expect(ok.ok, `dist.v 该照建（尾段带后缀⫦排除名）：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
@@ -932,48 +933,67 @@ describe('MCP 桥·协议与闸行为（caller 固化 mcp/agent/非交互）', (
     const ok2 = await line({ id: 99, tool: 'fs.createFolder', args: { dir: 'D:/p', name: 'tb/units' } });
     expect(ok2.ok, `正常子路径被误伤：${JSON.stringify(ok2).slice(0, 160)}`).toBe(true);
   });
-  it('E19 跳目录闸补齐五臂（E18 同族·桌面 refuse_excluded_dirs 全臂镜像）：rename/move/delete/duplicateFile/duplicateFolder 工程内撞排除集＝BAD_REQUEST——在盲区里改/移/删/拷＝幽灵档第二制造机', async () => {
+  it('E19 完整性集闸补齐五臂（R474·E18 同族·桌面 refuse_excluded_dirs 全臂镜像）：rename/move/delete/duplicateFile/duplicateFolder 撞 .git/.vv＝BAD_REQUEST——在盲区里改/移/删/拷＝幽灵档第二制造机', async () => {
     vscode.seedText('D:/p/src/a.v', 'module a; endmodule\n');
     // ① rename：把目录改名成「dist」＝新名闸（旧路径与新名两头查，桌面 L1617-1618 同臂）
     const r1 = await line({ id: 101, tool: 'fs.rename', args: { uri: 'src', newName: 'dist' } });
-    expect(r1.ok, `目录改名成 dist 竟放行：${JSON.stringify(r1).slice(0, 160)}`).toBe(false);
-    expect(r1.code).toBe('BAD_REQUEST');
+    expect(r1.ok, `R474：改名成 dist 该放行（依赖目录开放）：${JSON.stringify(r1).slice(0, 160)}`).toBe(true);
+    vscode.seedText('D:/p/src/a.v', 'module a; endmodule\n');   // ① 真把 src 搬走了——补种续用（旧案靠拒不动保 src）
+    const r1b = await line({ id: 201, tool: 'fs.rename', args: { uri: 'dist', newName: '.vv' } });
+    expect(r1b.ok, '改名成 .vv 竟放行（完整性顶替）').toBe(false);
+    expect(r1b.code).toBe('BAD_REQUEST');
     // ② rename：旧路径就在盲区里（dist/x.v 改名＝在盲区里动）
+    vscode.seedText('D:/p/dist/x.v', 'module x; endmodule\n');
     const r2 = await line({ id: 102, tool: 'fs.rename', args: { uri: 'dist/x.v', newName: 'y.v' } });
-    expect(r2.ok, 'dist/ 里改名竟放行').toBe(false);
-    expect(r2.code).toBe('BAD_REQUEST');
+    expect(r2.ok, `R474：dist 里改名该放行：${JSON.stringify(r2).slice(0, 160)}`).toBe(true);
+    const r2b = await line({ id: 202, tool: 'fs.rename', args: { uri: '.git/HEAD', newName: 'y.v' } });
+    expect(r2b.ok, '.git 里改名竟放行（仓库损坏面）').toBe(false);
+    expect(r2b.code).toBe('BAD_REQUEST');
     // ③ move：落进 dist/（落入侧闸；移出侧同臂）
     const r3 = await line({ id: 103, tool: 'fs.move', args: { src: 'src/a.v', destDir: 'dist' } });
-    expect(r3.ok, 'move 落进 dist/ 竟放行＝搬进去就隐身').toBe(false);
-    expect(r3.code).toBe('BAD_REQUEST');
+    expect(r3.ok, `R474：move 落进 dist/ 该放行（扫描盲区归清单语义，不归权限）：${JSON.stringify(r3).slice(0, 160)}`).toBe(true);
+    const r3b = await line({ id: 203, tool: 'fs.move', args: { src: 'src/a.v', destDir: '.vv' } });
+    expect(r3b.ok, 'move 落进 .vv 竟放行（审计账被掺假）').toBe(false);
+    expect(r3b.code).toBe('BAD_REQUEST');
     // ④ delete：删盲区里的档（approvalWhen 闸在读盘前面＝连在场性都⛔ 泄漏）
+    vscode.seedText('D:/p/node_modules/pkg/x.v', 'module x; endmodule\n');
     const r4 = await line({ id: 104, tool: 'fs.delete', args: { uri: 'node_modules/pkg/x.v' } });
-    expect(r4.ok, '删 node_modules 里的档竟放行').toBe(false);
-    expect(r4.code).toBe('BAD_REQUEST');
-    // ⑤ duplicateFile / ⑥ duplicateFolder：盲区里拷
+    expect(r4.ok, `R474：删依赖目录档该放行：${JSON.stringify(r4).slice(0, 160)}`).toBe(true);
+    const r4b = await line({ id: 204, tool: 'fs.delete', args: { uri: '.git/config' } });
+    expect(r4b.ok, '删 .git 里的档竟放行').toBe(false);
+    expect(r4b.code, '完整性拦的码').toBe('BAD_REQUEST');
+    // ⑤ duplicateFile / ⑥ duplicateFolder：依赖目录放行（R474）＋完整性集照拦
+    vscode.seedText('D:/p/target/x.v', 'module t; endmodule\n');
     const r5 = await line({ id: 105, tool: 'fs.duplicateFile', args: { uri: 'target/x.v' } });
-    expect(r5.ok, 'target/ 里拷档竟放行').toBe(false);
-    expect(r5.code).toBe('BAD_REQUEST');
+    expect(r5.ok, `R474：target 里拷档该放行：${JSON.stringify(r5).slice(0, 160)}`).toBe(true);
+    vscode.seedText('D:/p/.git/config', '[core]\n');
+    const r5c = await line({ id: 206, tool: 'fs.duplicateFile', args: { uri: '.git/config' } });
+    expect(r5c.ok, '.git 里拷档竟放行（仓库损坏面）').toBe(false);
+    expect(r5c.code).toBe('BAD_REQUEST');
+    vscode.seedText('D:/p/dist/pkg/m.v', 'module p; endmodule\n');
     const r6 = await line({ id: 106, tool: 'fs.duplicateFolder', args: { uri: 'dist/pkg' } });
-    expect(r6.ok, 'dist/ 里拷目录竟放行').toBe(false);
-    expect(r6.code).toBe('BAD_REQUEST');
-    // ⑦ 正件：工程源码树内照动（闸没误伤）
+    expect(r6.ok, `R474：dist 里拷目录该放行：${JSON.stringify(r6).slice(0, 160)}`).toBe(true);
+    const r6b = await line({ id: 207, tool: 'fs.duplicateFolder', args: { uri: '.vv' } });
+    expect(r6b.ok, '拷 .vv 整棵竟放行（回退网被复制）').toBe(false);
+    expect(r6b.code).toBe('BAD_REQUEST');
+    // ⑦ 正件：工程源码树内照动（闸没误伤）——③ 放行后真搬走了 src/a.v，补种续用
+    vscode.seedText('D:/p/src/a.v', 'module a; endmodule\n');
     const ok = await line({ id: 107, tool: 'fs.rename', args: { uri: 'src/a.v', newName: 'b.v' } });
     expect(ok.ok, `树内改名被误伤：${JSON.stringify(ok).slice(0, 160)}`).toBe(true);
   });
-  it('E19b 跳目录闸第六臂（⑧ 两壳同批补）：fs.import 落进排除集＝BAD_REQUEST 一颗不拷——导进盲区＝幽灵档第三制造机（旧形两壳同缺：importFromUris/fs_import_tool 都裸拷）', async () => {
+  it('E19b 完整性集闸第六臂（R474·⑧ 两壳同批补再收口）：fs.import 落进 .git/.vv＝BAD_REQUEST 一颗不拷；依赖目录放行（用户令不屏蔽）', async () => {
     vscode.seedText('D:/p/in/distok/old.v', 'module old; endmodule\n');
     vscode.seedText('C:/tmp/ext.v', 'module ext; endmodule\n');
     // ① destDir 就是排除名（with_tail＝落点本身是目录，桌面 refuse_excluded_dirs(.., true) 同臂）
     const f = await line({ id: 108, tool: 'fs.import', args: { destDir: 'node_modules', sources: ['C:/tmp/ext.v'] } });
-    expect(f.ok, `导进 node_modules 竟放行：${JSON.stringify(f).slice(0, 160)}`).toBe(false);
-    expect(f.code).toBe('BAD_REQUEST');
-    expect(vscode.state.files.has('/d:/p/node_modules/ext.v'), '拒了就不许落一颗').toBe(false);
+    expect(f.ok, `R474：导进 node_modules 该放行：${JSON.stringify(f).slice(0, 160)}`).toBe(true);
+    expect(vscode.state.files.has('/d:/p/node_modules/ext.v'), '放行就该落一颗').toBe(true);
+    const f2 = await line({ id: 208, tool: 'fs.import', args: { destDir: '.vv', sources: ['C:/tmp/ext.v'] } });
+    expect(f2.ok, '导进 .vv 竟放行（回退网掺假）').toBe(false);
+    expect(f2.code).toBe('BAD_REQUEST');
     // ② 中间段撞
     const m = await line({ id: 109, tool: 'fs.import', args: { destDir: 'in/dist', sources: ['C:/tmp/ext.v'] } });
-    expect(m.ok, '中间段 dist 竟放行').toBe(false);
-    expect(m.code).toBe('BAD_REQUEST');
-    expect(vscode.state.files.has('/d:/p/in/dist/ext.v')).toBe(false);
+    expect(m.ok, `R474：中间段 dist 该放行：${JSON.stringify(m).slice(0, 160)}`).toBe(true);
     // ③ 整段相等判：「distok」照进（闸⛔ 按 substring 误伤）
     const okd = await line({ id: 110, tool: 'fs.import', args: { destDir: 'in/distok', sources: ['C:/tmp/ext.v'] } });
     expect(okd.ok, `树内「distok」被误伤：${JSON.stringify(okd).slice(0, 160)}`).toBe(true);

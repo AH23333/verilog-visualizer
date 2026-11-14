@@ -6682,14 +6682,35 @@ fn write_text_file_at(root: &Path, args: Value) -> Result<Value, String> {
  * 本族对 `.djs` 只管改名/删除（改/删是文件操作，新建不是）。
  */
 
-/// 跳目录闸的共享件（`write_text_at` 那颗判法收出来给本族共用）：rel 的**目录段**都⛔ 踩跳目录集；
-/// `with_tail`＝终点本身也是目录（建夹／改夹／删夹连末段一起查——落成 `dist` 这类名字的目录＝同一件事）。
+/// 完整性目录族（R474 收口）：`.git`＝仓库内部（改/删＝仓库损坏面）、`.vv`＝审计账/快照网
+/// （改/删＝回退网与追责链的完整性）。其余点开头目录（.github/.vscode/.claude…）与
+/// node_modules/dist/target **不再挡**——用户令「资源管理器不屏蔽文件」覆盖读写两面
+/// （旧形 `is_excluded_dir_name` 把一切点开头目录全拒＝.github/ci.yml 与 .vscode/settings.json
+/// 连编辑器都打不开＝真机复现在案）。
+const INTEGRITY_DIRS: [&str; 2] = [".git", ".vv"];
+
+fn is_integrity_dir_name(name: &str) -> bool {
+    INTEGRITY_DIRS.contains(&name)
+}
+
+/// 跳目录闸的共享件（`write_text_at` 那颗判法收出来给本族共用）：rel 的**目录段**都⛔ 踩
+/// 完整性集（R474 收口前＝`is_excluded_dir_name` 全量点开头＋构建三目录——用户令收窄）；
+/// `with_tail`＝终点本身也是目录（建夹／改夹／删夹连末段一起查）。
+/// R474：工程根本身⛔ 删／改名／被顶——旧形靠「.」撞点前缀跳目录集的**误伤**撑着，收窄后必须显式立闸
+/// （删 . ＝把整个工程连盘带档清掉，真机实测在本闸缺席时会发生）。
+fn refuse_project_root_target(rel: &str, label: &str, verb: &str) -> Result<(), String> {
+    let norm = rel.replace('\\', "/");
+    if norm.is_empty() || norm == "." || norm == "./" {
+        return Err(errf("BAD_REQUEST", format!("{label}：工程根本身⛔ {verb}（那是整个工程）")));
+    }
+    Ok(())
+}
 pub(crate) fn refuse_excluded_dirs(rel: &str, label: &str, verb: &str, with_tail: bool) -> Result<(), String> {
     let segs: Vec<&str> = rel.split('/').filter(|s| !s.is_empty()).collect();
     let n = segs.len().saturating_sub(if with_tail { 0 } else { 1 });
-    if let Some(d) = segs[..n].iter().find(|s| is_excluded_dir_name(s)) {
+    if let Some(d) = segs[..n].iter().find(|s| is_integrity_dir_name(s)) {
         return Err(errf("BAD_REQUEST", format!(
-            "{label} 没{verb}：「{d}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）")));
+            "{label} 没{verb}：「{d}/」是完整性目录（仓库内部与审计账——⛔ 归本工具改写）")));
     }
     Ok(())
 }
@@ -7427,6 +7448,8 @@ pub(crate) fn roles_forget(root: &Path, doc_rel: &str) -> Result<bool, String> {
 fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let from = api_rel(arg_str(&args, "from", "renamePath")?)?;
     let to = api_rel(arg_str(&args, "to", "renamePath")?)?;
+    refuse_project_root_target(&from, "renamePath", "改名")?;
+    refuse_project_root_target(&to, "renamePath", "改成")?;
     if from == to {
         return Err(errf("BAD_REQUEST", format!("renamePath 没改：from 与 to 是同一颗（{from}）")));
     }
@@ -7500,6 +7523,7 @@ fn delete_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     let rel = api_rel(arg_str(&args, "path", "deletePath")?)?;
     // 跳目录闸放在在场判断**前面**（write_text_at 同序）：名字在跳目录集里＝连「在不在盘上」都⛔ 泄漏；
     // 末段也查（删的目标可能就是那颗目录本身）。
+    refuse_project_root_target(&rel, "deletePath", "删")?;
     refuse_excluded_dirs(&rel, "deletePath", "删", true)?;
     let path = root.join(&rel);
     if !path.exists() {
@@ -7657,7 +7681,7 @@ pub(crate) const COPY_FILES_CAP: usize = 400;
 ///  · 层表 `.verilogviz.json`＝按**末段名**认（任意一层都有一张：`meta_path` 拼的就是
 ///    `<目录>/.verilogviz.json`，`bindings_chain`／`doc_role_of` 从文档所在目录逐层各读各的那张）。
 fn config_doc_kind(rel: &str) -> Option<&'static str> {
-    let norm = rel.replace('\\', "/").to_lowercase();
+    let norm = rel.replace('\\', "/");
     match norm.as_str() {
         ".vv/api.json" => return Some("api"),
         ".vv/api.grants.json" => return Some("grants"),
@@ -7788,6 +7812,7 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
         return Err(errf("BAD_REQUEST", format!("copyPath 没拷：from 与 to 是同一颗（{from} ≍ {to}——Windows 大小写不敏感），自拷＝白烧一颗快照槽")));
     }
     // 跳目录闸放在在场判断**前面**（deletePath 同序）：名字在跳目录集里＝连「在不在盘上」都⛔ 泄漏。
+    refuse_project_root_target(&to, "copyPath", "顶")?;
     refuse_excluded_dirs(&from, "copyPath", "拷", false)?;
     refuse_excluded_dirs(&to, "copyPath", "拷", false)?;
     let src = root.join(&from);
@@ -9598,7 +9623,7 @@ mod write_tests {
         // 那时要重读这颗闸的必要性，⛔ 顺手把闸删了——句子里的错归因那一半照旧成立。
         assert!(root.join("   ").exists(), "前提变了：`root.join(\"   \")` 不再折回工程根（这颗闸的射程要重读，⛔ 顺手删闸）");
         let dot = delete_path_at(&root, &push, json!({ "path": "." })).unwrap_err();
-        assert!(dot.starts_with("[API_BAD_REQUEST]") && dot.contains("跳过的目录集"), "读数①：{dot}");
+        assert!(dot.starts_with("[API_BAD_REQUEST]") && dot.contains("工程根本身"), "读数①（R474：显式根闸）: {dot}");
         let ws = delete_path_at(&root, &push, json!({ "path": "   " })).unwrap_err();
         assert!(ws.starts_with("[API_BAD_ARGS]") && ws.contains("空白"),
             "读数②修后：整串空白＝BAD_ARGS（⛔ 走进删树机械、⛔ 错报成内部炸）：{ws}");
@@ -11131,7 +11156,8 @@ mod file_op_tests {
         // 超帽＝TOO_LARGE（与 writeTextFile 同一颗帽）；跳目录＝拒（依赖目录⛔ 归本工具改）。
         let big = "x".repeat((TEXT_WRITE_CAP + 1) as usize);
         assert!(create_file_at(&root, json!({ "path": "big.v", "content": big })).unwrap_err().starts_with("[API_TOO_LARGE]"));
-        assert!(create_file_at(&root, json!({ "path": "node_modules/x.v" })).unwrap_err().contains("跳过"));
+        fs::create_dir_all(root.join("node_modules")).unwrap();create_file_at(&root, json!({ "path": "node_modules/x.v" })).expect("node_modules 建档＝用户明令开放");
+assert!(create_file_at(&root, json!({ "path": ".git/config" })).unwrap_err().contains("完整性"));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -11164,8 +11190,10 @@ mod file_op_tests {
         let clash = create_folder_at(&root, json!({ "path": "plain.txt" })).unwrap_err();
         assert!(clash.starts_with("[API_BAD_REQUEST]"), "{clash}");
         // 跳目录拒：末段是目录名也要查（建一颗 dist 夹＝同一件事）；点开头同一条判法。
-        assert!(create_folder_at(&root, json!({ "path": "dist" })).unwrap_err().contains("跳过"));
-        assert!(create_folder_at(&root, json!({ "path": ".mine" })).unwrap_err().contains("跳过"));
+        // R474：dist 与点开头目录按用户令开放（正向钉）；完整性集 .vv 照拒。
+        create_folder_at(&root, json!({ "path": "dist" })).expect("dist 建夹＝用户明令开放");
+        create_folder_at(&root, json!({ "path": ".mine" })).expect("点开头目录建夹＝用户明令开放");
+        assert!(create_folder_at(&root, json!({ "path": ".vv/x" })).unwrap_err().contains("完整性"));
         // confinement。
         assert!(create_folder_at(&root, json!({ "path": "../outside" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         let _ = fs::remove_dir_all(&root);
@@ -11295,7 +11323,10 @@ mod file_op_tests {
         // confinement（双端）＋跳目录。
         assert!(rename_path_at(&root, &push_sink, json!({ "from": "notes/old-top.djs", "to": "../out.djs" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         assert!(rename_path_at(&root, &push_sink, json!({ "from": "../out.djs", "to": "in.djs" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
-        assert!(rename_path_at(&root, &push_sink, json!({ "from": "x.v", "to": "node_modules/x.v" })).unwrap_err().contains("跳过"));
+        fs::create_dir_all(root.join("node_modules")).unwrap();
+fs::write(root.join("x.v"), "x").unwrap();
+rename_path_at(&root, &push_sink, json!({ "from": "x.v", "to": "node_modules/x.v" })).expect("改名进 node_modules＝用户明令开放");
+assert!(rename_path_at(&root, &push_sink, json!({ "from": "node_modules/x.v", "to": ".git/config" })).unwrap_err().contains("完整性"));
         // 审查 C4：目录⛔ 改进自己的子树（旧形＝撞 Windows 原始错，错归因）。大小写混写同拦。
         fs::create_dir_all(root.join("notes/inner")).unwrap();
         let inner = rename_path_at(&root, &push_sink, json!({ "from": "notes", "to": "notes/inner/notes" })).unwrap_err();
@@ -11437,7 +11468,12 @@ mod file_op_tests {
         // 缺＝NOT_FOUND；confinement；跳目录（依赖目录连删也⛔——同一条纪律）。
         assert!(delete_path_at(&root, &push_sink, json!({ "path": "gone.v" })).unwrap_err().starts_with("[API_NOT_FOUND]"));
         assert!(delete_path_at(&root, &push_sink, json!({ "path": "../out.v" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
-        assert!(delete_path_at(&root, &push_sink, json!({ "path": "node_modules" })).unwrap_err().contains("跳过"));
+        // R474：node_modules 可删（用户明令开放）；完整性集 .git 照拒。
+let nm = root.join("node_modules");
+fs::create_dir_all(&nm).unwrap();
+fs::write(nm.join("x.v"), "x").unwrap();
+delete_path_at(&root, &push_sink, json!({ "path": "node_modules" })).expect("删 node_modules＝用户明令开放");
+assert!(delete_path_at(&root, &push_sink, json!({ "path": ".git" })).unwrap_err().contains("完整性"));
         // 树深帽：比盘点深度还深的树整颗拒（⛔ 删到一半才发现进不了网）。
         let mut deep = root.join("d");
         fs::create_dir_all(&deep).unwrap();
@@ -11751,8 +11787,12 @@ mod copy_path_tests {
         let dir = copy_path_at(&root, &push_sink, json!({ "from": "adir", "to": "occupied" })).unwrap_err();
         assert!(dir.starts_with("[API_BAD_REQUEST]") && dir.contains("已在"), "{dir}");
         // 跳目录闸（双端）＋confinement（双端）。
-        assert!(copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": "node_modules/x.txt" })).unwrap_err().contains("跳过"));
-        assert!(copy_path_at(&root, &push_sink, json!({ "from": "node_modules/x.txt", "to": "y.txt" })).unwrap_err().contains("跳过"));
+        // R474：node_modules 双端按用户令开放（正向钉）；完整性集 .git 反钉。
+fs::create_dir_all(root.join("node_modules")).unwrap();
+fs::write(root.join("node_modules/lib.txt"), "x").unwrap();
+copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": "node_modules/x.txt" })).expect("拷进 node_modules＝用户明令开放");
+        copy_path_at(&root, &push_sink, json!({ "from": "node_modules/lib.txt", "to": "y.txt" })).expect("从 node_modules 拷出＝用户明令开放");
+assert!(copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": ".git/config" })).unwrap_err().contains("完整性"));
         assert!(copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": "../out.txt" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         assert!(copy_path_at(&root, &push_sink, json!({ "from": "../out.txt", "to": "in.txt" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         // 超帽＝TOO_LARGE（帽与删面同族的裁量）。
@@ -11973,7 +12013,13 @@ mod relax_role_tests {
         let not_doc = set_doc_role_at(&root, &push_sink, json!({ "doc": "top.v", "role": "part" })).unwrap_err();
         assert!(not_doc.starts_with("[API_BAD_REQUEST]") && not_doc.contains(".djs"), "{not_doc}");
         assert!(set_doc_role_at(&root, &push_sink, json!({ "doc": "gone.djs", "role": "part" })).unwrap_err().starts_with("[API_NOT_FOUND]"));
-        assert!(set_doc_role_at(&root, &push_sink, json!({ "doc": "node_modules/hidden.djs", "role": "part" })).unwrap_err().contains("跳过"));
+        // R474：node_modules 的 .djs 角色设定按用户令开放（正向钉）；完整性集 .vv 反钉。
+fs::create_dir_all(root.join("node_modules")).unwrap();
+fs::write(root.join("node_modules/hidden.djs"), "{}").unwrap();
+set_doc_role_at(&root, &push_sink, json!({ "doc": "node_modules/hidden.djs", "role": "part" })).expect("node_modules 部件角色＝用户明令开放");
+fs::create_dir_all(root.join(".vv")).unwrap();
+fs::write(root.join(".vv/hidden.djs"), "{}").unwrap();
+assert!(set_doc_role_at(&root, &push_sink, json!({ "doc": ".vv/hidden.djs", "role": "part" })).unwrap_err().contains("完整性"));
         assert!(set_doc_role_at(&root, &push_sink, json!({ "role": "part" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         // 没表没条目＝缺省部件（siblings 的 role 段回填真吃这个缺省）。
         fs::write(root.join("plain.djs"), "{}").unwrap();

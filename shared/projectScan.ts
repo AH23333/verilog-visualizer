@@ -34,6 +34,23 @@ export function isExcludedDirName(name: string): boolean {
   return name.startsWith('.') || SCAN_EXCLUDE_DIRS.includes(name);
 }
 
+/**
+ * 完整性目录族（R474／用户令「资源管理器不屏蔽文件」）：写面闸从上面那把**扫描排除尺**里拆出来，
+ * 只拦这两颗——`.git`＝仓库内部（改/删＝仓库损坏面）、`.vv`＝审计账与快照网（改/删＝回退网完整性）。
+ * node_modules/dist/target/其余点开头目录**照常可写**（旧形借扫描尺当写闸＝.github/ci.yml 连编辑器
+ * 都打不开）。扫描/搜索的排除语义⛔ 跟着动（那是清单性能，不是权限）。正本＝这颗；
+ * Rust 侧 `protocol::INTEGRITY_DIRS` 写镜像，两壳名册逐字对拍由 tauriMirror 钉。
+ */
+export const INTEGRITY_DIRS: readonly string[] = ['.git', '.vv'];
+
+/** 落点路径撞没撞完整性集（`withTail` 语义同 `excludedDirHit`）。 */
+export function integrityDirHit(rel: string, withTail: boolean): string | null {
+  const segs = rel.split('/').filter(Boolean);
+  const n = segs.length - (withTail ? 0 : 1);
+  for (let i = 0; i < n; i++) if (INTEGRITY_DIRS.includes(segs[i])) return segs[i];
+  return null;
+}
+
 /** 一条 `/` 分隔的落点路径撞没撞排除集——交回第一颗撞上的段名（没撞＝null）。
  *  `withTail=false`＝尾段是文件名不查（写正文那族）；`true`＝尾段也可能是目录（建/改/移/删/拷那族，
  *  桌面 `protocol::refuse_excluded_dirs` 的 `with_tail` 同义——2026-11-07 行为差扫查：fs 写族六臂的

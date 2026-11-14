@@ -8,16 +8,21 @@ import { uniqueName, sanitizeNameInput } from './naming';
 import { rootRel } from './verilogDomain';
 import { executeTool, CALLER_UI, ToolError } from './toolRegistry';
 import { VERILOG_EXAMPLES } from '../../shared/examples';
-import { excludedDirHit } from '../../shared/projectScan';
+import { integrityDirHit } from '../../shared/projectScan';
 
 /** 跳目录闸的 rel 形（fs 写族六臂共用一颗，桌面 `refuse_excluded_dirs(with_tail=true)` 镜像）：
- *  工程内落点的每段（含尾）⛔ 撞排除集（node_modules/dist/target/点开头）——动了＝在扫描盲区里造/改/删
- *  幽灵档（走树/清单/搜索同一把尺排除它：档在盘上而读面全看不见）。桌面先闸后落笔（连「在不在盘上」都⛔ 泄漏）。 */
+ *  R474／用户令「资源管理器不屏蔽文件」——写面闸从扫描排除尺收窄为**完整性集**（只 .git/.vv）：
+ *  旧形借扫描尺当写闸＝node_modules/dist/点开头全被拒，.github/ci.yml 连编辑器都打不开（真机复现在案）。
+ *  工程根本身另立闸（桌面 `refuse_project_root_target` 同臂——删/改根＝整个工程）。 */
 export function refuseExcludedDirsRel(rel: string, toolId: string, verb: string): void {
-  const bad = excludedDirHit(rel, true);
+  const norm = rel.replace(/\\/g, '/');
+  if (norm === '' || norm === '.' || norm === './') throw new ToolError('BAD_REQUEST',
+    `[API_BAD_REQUEST] ${toolId}：工程根本身⛔ ${verb}（那是整个工程）`, '',
+    '对具体文件或子目录动手');
+  const bad = integrityDirHit(norm, true);
   if (bad) throw new ToolError('BAD_REQUEST',
-    `[API_BAD_REQUEST] ${toolId} 没${verb}：「${bad}/」在被跳过的目录集里（构建产物与依赖目录⛔ 归本工具改）`, '',
-    '工程源码树内动手（如 tb/、src/）；node_modules/dist/target 与点开头目录归构建与工具链，⛔ 归这颗工具');
+    `[API_BAD_REQUEST] ${toolId} 没${verb}：「${bad}/」是完整性目录（仓库内部与审计账⛔ 归本工具改写）`, '',
+    '工程源码树内动手（node_modules/dist/.vscode 等自 R474 起开放；.git/.vv 归仓库与回退网）');
 }
 
 /** create 族入口：dirUri 折 rel（工程外＝无此闸，桌面 !dir_outside 同臂）后交 `refuseExcludedDirsRel`。
