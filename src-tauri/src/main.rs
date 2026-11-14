@@ -120,7 +120,7 @@ fn spawn_project(window: &tauri::WebviewWindow, opened: PathBuf, launch: Project
 /// ⛔ 进那张名册（同 `vvh_request` 本身：command 面 vs RPC 面）。
 /// N9 裁量注：这颗保持同步 command——主线程驻留仅毫秒级（current_exe＋CreateProcess 立回＋
 /// 1-2 份小配置档写盘；错误路的 message 框是回调式，插件内部 run_on_main_thread 派发即回，
-/// desktop.rs:148 那把尺）；重活（child.wait、挑目录回调）全在旁线程。与 N9 点名的两颗重炮
+/// 插件源 src/desktop.rs:148 那把尺）；重活（child.wait、挑目录回调）全在旁线程。与 N9 点名的两颗重炮
 /// （选框挂着不动／换根带 1s probe）不一个量级，async 化零收益白改通道。
 #[tauri::command]
 fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) {
