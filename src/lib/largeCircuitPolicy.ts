@@ -23,6 +23,22 @@ export interface LargeCircuitBudget {
   simIntervalFloorMs: number;
   /** 信号值 overlay 全图扫描间隔（ms）——见 valueLabelIntervalForSize。 */
   valueLabelIntervalMs: number;
+  /** R483：jointjs view 每帧最多建几颗（0＝不启用，小图零行为差异）——见 viewBatchSizeForSize。 */
+  viewBatchSize: number;
+}
+
+/**
+ * R483 根治：displayOn 的 8 秒同步冻结＝jointjs 一次 updateViewsBatch 把 N 个 cell 全 updateView。
+ * 给有限 batchSize 后 jointjs 自带的 rAF 递归会把渲染拆成逐帧（实测 600 器件：displayOn
+ * 3813→728ms、最大帧间隙 3866→816ms、44 帧完成）。判据与阈值住这颗主人，⛔ Canvas 里再手写。
+ *
+ * 阈值取 FOLD_SKIP_DEVICE_THRESHOLD 同档（>1200）：小图 displayOn 本就 84~284ms，分批反而
+ * 多出 rAF 调度开销；大图才付这层成本。批量 24＝实测每批 ~50ms，逐帧让出主线程。
+ */
+export const VIEW_BATCH_SIZE = 24;
+export function viewBatchSizeForSize(deviceCount: number): number {
+  const n = Number.isFinite(deviceCount) && deviceCount > 0 ? Math.floor(deviceCount) : 0;
+  return n > FOLD_SKIP_DEVICE_THRESHOLD ? VIEW_BATCH_SIZE : 0;
 }
 
 /**
@@ -47,5 +63,6 @@ export function largeCircuitBudget(deviceCount: number): LargeCircuitBudget {
     // clampSimIntervalForSize(0, n)＝纯下限（用户档更慢时由 Math.max 在真正调用处尊重）。
     simIntervalFloorMs: clampSimIntervalForSize(0, n),
     valueLabelIntervalMs: valueLabelIntervalForSize(n),
+    viewBatchSize: viewBatchSizeForSize(n),
   };
 }

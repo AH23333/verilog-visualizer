@@ -2,6 +2,7 @@
 import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
 import { foldArithConstants } from '../lib/displayFold';
 import { largeCircuitBudget } from '../lib/largeCircuitPolicy';   // R476：大电路预算（跳过整图 transform＋仿真步长下限）
+import { installViewBatching, armViewBatch } from '../lib/viewBatching';   // R483：displayOn 分帧根治（大图才 arm）
 import { serializePaperJson } from '../lib/sandboxSerialize';
 import { settingsStore } from '../store/settingsStore';
 import { applyWireStyle } from '../lib/wireRouting';
@@ -692,6 +693,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         budget.foldConstants ? foldArithConstants(window.digitaljs, circuitJson) : circuitJson,
         { layoutEngine: 'elkjs' },
       );
+      // R483：displayOn 的 8 秒同步冻结根治。必须在 displayOn **之前**装 hook 并 arm：
+      // jointjs 的 Dh=1/0（默认 batchSize=Infinity）让 updateViewsBatch 一次把 N 个 cell 全建完；
+      // 有限 batchSize 会启用库自带的 requestAnimationFrame 递归逐帧渲染。真浏览器归因：
+      // 600 器件图 displayOn 3813→728ms、最大帧间隙 3866→816ms、44 帧完成。
+      // 小图（budget.viewBatchSize=0）不 arm ⇒ hook 直通，库行为逐字不变。
+      // ⚠ arm 与 displayOn 必须同一段同步代码（首批 batch 在 displayOn 内同步触发）。
+      if (budget.viewBatchSize > 0 && installViewBatching(window.digitaljs)) {
+        armViewBatch(budget.viewBatchSize);
+      }
       const paper = circuit.displayOn(wrapper);
       paperRef.current = paper;
 

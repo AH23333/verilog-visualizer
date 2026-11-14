@@ -34,5 +34,11 @@ export function applyWireStyle(paper: any, style: WireStyle | string): void {
       try { link.router(router.name, router.args); } catch { /* 单条失败不影响其余 */ }
     }
   } catch { /* ignore */ }
+  // R483：这颗同步全量刷新在**大图分帧渲染**期间会把 jointjs 已排好的逐帧队列
+  // 一次刷完（do-while 直到 empty），displayOn 刚切开的帧又并回一个长任务 ⇒ 根治失效。
+  // 处于分批模式的 paper 带 `__vvViewBatch` 实例标记，跳过这颗同步刷；
+  // `link.router(...)` 触发的 change 会自己进 async 队列按帧更新，视觉结果不变。
+  // 未分批的 paper（小图/沙盒/展开图）保持原行为逐字不变。
+  if (paper.__vvViewBatch) return;
   try { paper.updateViews(); } catch { /* ignore */ }
 }
