@@ -792,7 +792,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             if (cur !== next) lk.attr('label/text', next);
           }
         } catch { /* ignore */ }
-      }, 300);
+      // R478：间隔由判据主人按器件数给（大图 1s / 2s），⛔ 固定 300ms 全图写把仿真帧饿死。
+      }, budget.valueLabelIntervalMs);
       // Store for cleanup
       ;(valueTimers as any).current.push(valueLabelTimer);
 
@@ -1007,6 +1008,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           }
           applyThemeToPaper();
           fitToWindow();
+          // R478 修确证 bug：R475 加的"正在构建"遮罩只在 catch / cleanup 里 remove，
+          // 成功路径（try 走完）根本没摘 ⇒ 编译完成后那条横幅永久挂在画布顶部，
+          // 用户看到的正是"一直卡在构建中"。构建 + 布局 + 适配完成后这一拍摘掉。
+          try { buildBanner.remove(); } catch { /* 已随重建摘除 */ }
           // circuit built + laid out + fitted: safe for App to apply source highlights
           onReadyRef.current?.();
         });

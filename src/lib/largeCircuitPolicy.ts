@@ -21,6 +21,23 @@ export interface LargeCircuitBudget {
   foldConstants: boolean;
   /** 仿真步长下限（ms）——由 simClock 的同一张表算，⛔ 这里再抄一份。 */
   simIntervalFloorMs: number;
+  /** 信号值 overlay 全图扫描间隔（ms）——见 valueLabelIntervalForSize。 */
+  valueLabelIntervalMs: number;
+}
+
+/**
+ * R478 真机分段（renderCostProbe.cjs，真 WebView2）：valueLabel 定时器每轮遍历
+ * paper.model.getLinks() 并对每条命名线写 label/text —— 1050 连线一轮 24.5ms、
+ * 420 器件（315 连线）一轮 8.3ms。旧形固定 300ms 一发 ⇒ 大图约 80ms/s 的常驻
+ * 主线程占用，还叠在仿真每 tick 全图求值上（simClock 已把大图步长抬到 250~500ms）。
+ * 大图降频到 1s / 2s：宁可信号值刷新慢，⛔ 让 300ms 全图写把仿真帧饿死。
+ * 纯函数导出供单测直跑；小图保持 300ms 不变（零行为差异）。
+ */
+export function valueLabelIntervalForSize(deviceCount: number): number {
+  const n = Number.isFinite(deviceCount) && deviceCount > 0 ? Math.floor(deviceCount) : 0;
+  if (n > 5000) return 2000;
+  if (n > FOLD_SKIP_DEVICE_THRESHOLD) return 1000;
+  return 300;
 }
 
 export function largeCircuitBudget(deviceCount: number): LargeCircuitBudget {
@@ -29,5 +46,6 @@ export function largeCircuitBudget(deviceCount: number): LargeCircuitBudget {
     foldConstants: n <= FOLD_SKIP_DEVICE_THRESHOLD,
     // clampSimIntervalForSize(0, n)＝纯下限（用户档更慢时由 Math.max 在真正调用处尊重）。
     simIntervalFloorMs: clampSimIntervalForSize(0, n),
+    valueLabelIntervalMs: valueLabelIntervalForSize(n),
   };
 }
