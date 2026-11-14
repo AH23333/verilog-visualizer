@@ -1989,10 +1989,13 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     expect((proto415.match(/fn config_doc_kind\(/g) || []).length, '域界定义恰一颗（两处消费者共用＝R415 首版那种"各写一遍末段匹配"的回潮面）').toBe(1);
     expect(proto415, '读侧那颗消费者真问这颗（两颗配置档在桌面此前连打开都做不到＝说明书让用户去改一颗壳里看不见的档）')
       .toContain('let kind = config_doc_kind(&rel);');
-    // 例外只放**读**：写面那颗闸（write_text_at 自己那句 is_excluded_dir_name）⛔ 跟着例外——
-    // 跳目录集为的是同一棵树里的审计账与授权档（R390 补闸原文），一放开＝agent 侧 fs.writeTextFile 能改授权档。
+    // 例外只放**读**：写面那颗闸⛔ 跟着例外——完整性集照拦 .git/.vv（R390 补闸原文），
+    // 一放开＝agent 侧 fs.writeTextFile 能改授权档。R476：闸从内联旧尺换成共享
+    // refuse_excluded_dirs，钉随迁（语义不缩水：仍有闸、仍不含 config_doc_kind 例外）。
     const write415 = proto415.slice(proto415.indexOf('fn write_text_at'), proto415.indexOf('fn create_file_at'));
-    expect(write415, '写面那颗闸还在').toContain('is_excluded_dir_name(s)');
+    expect(write415, '写面那颗闸还在（完整性集共享件）').toContain('refuse_excluded_dirs(rel, label, "写", false)?');
+    // ⛔ 这里别再写 not.toContain('is_excluded_dir_name')：本切片吃到 create_file_at 之前
+    // refuse_excluded_dirs 的文档注释（里面正引旧尺名）。精确反向钉在 integrityGateParity.test.ts。
     expect(write415, '例外⛔ 泄漏到写面（放了＝那颗安全缝没了）').not.toContain('config_doc_kind');
     expect(arm415, '首版那种"末段匹配"的域界回潮＝对运行期从不看的子层档画假红线').not.toContain('.ends_with(".vv/api.json")');
     expect(arm415, '严重度那颗由语法判一次，⛔ 拿 rejects 的措辞去猜').toContain('serde_json::from_str::<Value>(text).is_err()');

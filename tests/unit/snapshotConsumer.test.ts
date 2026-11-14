@@ -122,7 +122,10 @@ describe('R289／#191 A 组·行为（扩展壳假盘）', () => {
     expect(await grab(() => restoreSnapshot(wsRoot.uri, '../secret/x.djs', 1)), '穿越要拒').toContain('[API_BAD_ARGS]');
     expect(await grab(() => restoreSnapshot(wsRoot.uri, 'D:/elsewhere/x.djs', 1)), '绝对形状要拒').toContain('[API_BAD_ARGS]');
     expect(await grab(() => restoreSnapshot(wsRoot.uri, '', 1)), '空 path 要拒').toContain('[API_BAD_ARGS]');
-    expect(await grab(() => restoreSnapshot(wsRoot.uri, 'node_modules/x.djs', 1)), '被跳过的目录要拒').toContain('[API_BAD_REQUEST]');
+    // R476 随迁：R474 标题已改「.vv 里退」但实参还用 node_modules（旧尺漏网），现在
+    // 完整性集只拦 .git/.vv；依赖目录放行用反向自证钉住（旧尺回潮＝BAD_REQUEST 即红）。
+    expect(await grab(() => restoreSnapshot(wsRoot.uri, '.vv/x.djs', 1)), '完整性目录要拒').toContain('[API_BAD_REQUEST]');
+    expect(await grab(() => restoreSnapshot(wsRoot.uri, 'node_modules/x.djs', 1)), '依赖目录该放行（R476）').not.toContain('[API_BAD_REQUEST]');
     expect(await grab(() => restoreSnapshot(wsRoot.uri, 'a.djs', 0)), 'seq=0⛔ 是版本号').toContain('[API_BAD_ARGS]');
   });
 });

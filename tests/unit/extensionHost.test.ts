@@ -3853,7 +3853,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   // #139「线上可执行文件当场拒」的正件同批退役：拒绝它的那颗臂已不在扩展壳（桌面臂照有，cargo 钉）。
 
   it('自检·R190：fs.writeTextFile＝agent 唯一的写正文路（HITL 要看得见目标，五张拒单脸各有下一句）', async () => {
-    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x', 'D:/p/dist/gen.v': 'old\n' } });
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const { flushAudit } = await import('../../extension/src/apiAudit');
     const c = ctx(PROD) as never;
@@ -3894,10 +3894,12 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(over.snapshot, 'seq 从 1 起⇔桌面 next_seq').toBeGreaterThanOrEqual(1);
     expect(diskText('D:/p/gen.v')).toBe('y\n');
 
-    // ④五张射程脸：结构化文档／被跳过的目录／工程外／父目录不在／超帽（每张都得是带因的拒，⛔ 裸抛）
+    // ④五张射程脸：结构化文档／完整性目录／工程外／父目录不在／超帽（每张都得是带因的拒，⛔ 裸抛）
+    // R476：旧「被跳过的目录」dist/gen.v 自 R474 完整性集起放行 ⇒ 换 .git/config 保住闸在场的覆盖，
+    // 放行对照在循环外单列（反向自证：旧尺漏网会让那颗红）。
     for (const [args, code] of [
       [{ uri: 'scene.djs', content: '{"cells":[]}' }, 'BAD_REQUEST'],
-      [{ uri: 'dist/gen.v', content: 'z\n' }, 'BAD_REQUEST'],
+      [{ uri: '.git/config', content: 'z\n' }, 'BAD_REQUEST'],
       [{ uri: 'D:/other/gen.v', content: 'z\n' }, 'BAD_REQUEST'],
       [{ uri: 'nope/gen.v', content: 'z\n' }, 'NOT_FOUND'],
       [{ uri: 'big.v', content: 'a'.repeat(2048 * 1024 + 1) }, 'TOO_LARGE'],   // 写帽 2MB（与读帽对齐）；超帽那颗仍要报 TOO_LARGE——帽没拆
@@ -3907,6 +3909,11 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
       expect(String(r.err?.message)).toContain('[API_');   // 两壳同一句报错形状（R165）
       expect(String(r.err?.hint ?? ''), '拒单必须自带下一步').toBeTruthy();
     }
+
+    // ④a2 R476 反向自证：依赖/点开头目录自完整性集起放行（旧形 assertSourceWriteTarget
+    // 拿 isExcludedDirName 当写闸＝dist/gen.v 被 BAD_REQUEST＝用户「打不开一些文件」正身）。
+    const dep: any = (await grab({ uri: 'dist/gen.v', content: 'z\n', overwrite: true })).ok;
+    expect(dep?.bytes, 'dist/gen.v 该放行（R474/R476 只拦 .git/.vv）').toBe(2);
 
     // ④b 松绑正件（反向自证）：工程内写 .json＝放行（旧后缀白名单会拦，拦了＝射程复活）
     const json: any = (await grab({ uri: 'notes.json', content: '{"a":1}\n' })).ok;
@@ -4266,7 +4273,7 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   });
 
   it('自检·N4：fs.appendTextFile——追加不覆盖／超帽拒／并发两枪不互踩／与 write 同一套射程纪律', async () => {
-    await boot({ folders: ['D:/p'], seed: { 'D:/p/log.md': 'line1\n', 'D:/p/.vv/keep.txt': 'x' } });
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/log.md': 'line1\n', 'D:/p/.vv/keep.txt': 'x', 'D:/p/dist/gen.md': 'old\n' } });
     const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
     const c = ctx(PROD) as never;
     const diskText = (p: string) => {
@@ -4294,16 +4301,20 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(over?.code, '追加后超帽必须拒').toBe('TOO_LARGE');
     expect(String(over?.message)).toContain('追加');
 
-    // ④射程纪律与 write 同张脸（工程外／.djs／被跳过的目录）——拒单念的是 fs.appendTextFile 自己的名
+    // ④射程纪律与 write 同张脸（工程外／.djs／完整性目录）——拒单念的是 fs.appendTextFile 自己的名
     for (const [args, code] of [
       [{ uri: 'D:/other/x.md', content: 'x' }, 'BAD_REQUEST'],
       [{ uri: 'D:/p/scene.djs', content: 'x' }, 'BAD_REQUEST'],
-      [{ uri: 'D:/p/dist/x.md', content: 'x' }, 'BAD_REQUEST'],
+      [{ uri: 'D:/p/.git/config', content: 'x' }, 'BAD_REQUEST'],
     ] as const) {
       const r: any = await executeTool(c, CALLER_UI, 'fs.appendTextFile', args).catch((e) => e);
       expect(r?.code, `${JSON.stringify(args)} 那张脸`).toBe(code);
       expect(String(r?.message), '拒单要念自己的名字（与 write 共用射程判据但各报各的）').toContain('fs.appendTextFile');
     }
+
+    // ④a R476 反向自证：dist/ 自完整性集起放行（旧尺漏网＝这颗 BAD_REQUEST）。
+    const dep: any = await executeTool(c, CALLER_UI, 'fs.appendTextFile', { uri: 'D:/p/dist/gen.md', content: 'x' });
+    expect(dep?.appended, 'dist/ 该放行（R474/R476 只拦 .git/.vv）').toBe(1);
 
     // ⑤并发两枪不互踩：读-拼-写三步⛔ 原子，串行链保「各自完整、顺序不定、零丢失」
     await Promise.all([
