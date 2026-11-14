@@ -4997,10 +4997,20 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
     if wanted.contains("slice-gap") {
         // 同源族＝in 端口落在同一颗 net 的 BusSlice 群（sliceNetOf 吃 members 的 cell 段）
         let mut slice_net_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        // R481/#223：只收**负载端（in）**成员——旧形遍历全部 members 后写覆盖，
+        // BusSlice 的 in/out 都在 nets 里时分组键可能落 out net（次序依赖，
+        // 同源异出被拆家漏报 / 异源同出并家误报）。与 build_comb_graph 的 loads 判据同形；
+        // 先到先得，⛔ 次序抖动（与 TS 正本逐字同义）。
         for n in &nets_v {
             let name = gstr(n.get("name"));
+            let drv: std::collections::HashSet<(String, String)> = n.get("drivers")
+                .and_then(|v| v.as_array()).cloned().unwrap_or_default().iter()
+                .map(|d| (gstr(d.get("cell")), gstr(d.get("port")))).collect();
             for m in n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
-                slice_net_of.insert(gstr(m.get("cell")), name.clone());
+                let cell = gstr(m.get("cell"));
+                let port = gstr(m.get("port"));
+                if drv.contains(&(cell.clone(), port)) { continue; }
+                slice_net_of.entry(cell).or_insert_with(|| name.clone());
             }
         }
         // fam 保 nets 序（两壳对拍的靠山）
@@ -5508,7 +5518,7 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
     }
 
     // DAG 最长路（Kahn 拓扑＋递推；级数＝via=="cell" 计 1）。调用方保证无环。
-    fn dag_longest(cg: &CombG, sources: &[String]) -> (std::collections::HashMap<String, i64>, std::collections::HashMap<String, String>) {
+    fn dag_longest(cg: &CombG, sources: &[String]) -> (std::collections::HashMap<String, i64>, std::collections::HashMap<String, String>, bool) {
         let mut indeg: std::collections::HashMap<usize, i64> = std::collections::HashMap::new();
         for (i, (_, outs)) in cg.adj.iter().enumerate() {
             indeg.entry(i).or_insert(0);
@@ -5520,9 +5530,12 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
         let mut q: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
         for (i, d) in &indeg { if *d == 0 { q.push_back(*i); } }
         let mut visited = 0i64;
+        // R481/#222：撞帽＝本轮 DP 不完整 ⇒ **返回信号**（旧形只 break，注释谎称「由族预算尺管」
+        // 但主函数只在 reachable_pairs 置 truncated ⇒ maxLevels 低报且静默）。
+        let mut truncated = false;
         while let Some(u) = q.pop_front() {
             visited += 1;
-            if visited > BUDGET { break; }   // 撞帽＝本轮 DP 截（⛔ 静默——truncated 由族预算尺管）
+            if visited > BUDGET { truncated = true; break; }
             let du = match dist.get(&cg.adj[u].0) { Some(d) => *d, None => continue };
             for (to, via) in &cg.adj[u].1 {
                 let cand = du + if *via == "cell" { 1 } else { 0 };
@@ -5544,7 +5557,7 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
                 if d == 0 { q.push_back(wi); }
             }
         }
-        (dist, src_of)
+        (dist, src_of, truncated)
     }
 
     // 逐源 BFS 可达对数（regToReg pairs）；预算撞帽＝None（如实「数不过来」⛔ 编）
@@ -5574,8 +5587,12 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
         let mut it = k.splitn(2, "::");
         json!({"cell": it.next().unwrap_or(""), "port": it.next().unwrap_or("")})
     };
-    let section_of = |sources: &[String]| -> Value {
-        let (dist, src_of) = dag_longest(&cg, sources);
+    let section_of = |sources: &[String]| -> (Value, bool) {
+        let (dist, src_of, dag_truncated) = dag_longest(&cg, sources);
+        // R481/#222：撞帽 ⇒ 本段 DP 不完整，maxLevels 如实 null（⛔ 拿半截 dist 低报当真值）。
+        if dag_truncated {
+            return (json!({"maxLevels": Value::Null, "worst": [], "histogram": [], "__worstLen": 0}), true);
+        }
         let mut rows: Vec<(String, i64)> = Vec::new();   // (汇键, levels)
         for h in &sink_keys {
             if let Some(d) = dist.get(h) { rows.push((h.clone(), *d)); }
@@ -5590,16 +5607,23 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
         let worst: Vec<Value> = worst_rows.iter().take(3).map(|(h, d)| json!({"from": split_key(src_of.get(h).cloned().unwrap_or_else(|| h.clone()).as_str()), "to": split_key(h), "levels": d})).collect();
         let histogram: Vec<Value> = histo.iter().map(|(l, c)| json!({"levels": l, "count": c})).collect();
         let max_levels = worst_rows.first().map(|r| r.1).unwrap_or(0);
-        json!({"maxLevels": max_levels, "worst": worst, "histogram": histogram, "__worstLen": worst_rows.len()})
+        (json!({"maxLevels": max_levels, "worst": worst, "histogram": histogram, "__worstLen": worst_rows.len()}), false)
     };
 
     let mut out = json!({ "ok": true, "path": path, "combinationalLoopPresent": loop_present });
-    let mut truncated = false;
+    // R481/#222 真因：上游 graph_model_json 的 64KB 回包帽先把 cells/nets 折半留头，
+    // 本内核拿到的就是**不完整模型**（实测 18000 门只剩 141 cells）⇒ maxLevels 低报。
+    // 旧形完全没传播这个旗标（graph_impact 早已 `if r["truncated"]`）。
+    let upstream_truncated = reply.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false);
+    let mut truncated = upstream_truncated;
+    // DAG 撞帽那段也要进 truncated（防御；旧形只有 pairs.is_none() 才置＝静默截断）。
+    let mut dag_truncated_any = false;
     if wanted.contains("inputToReg") {
         out["inputToReg"] = if loop_present {
             json!({"maxLevels": Value::Null, "worst": [], "histogram": []})
         } else {
-            let s = section_of(&pure_sources);
+            let (s, dag_truncated) = section_of(&pure_sources);
+            if dag_truncated { truncated = true; dag_truncated_any = true; }
             json!({"maxLevels": s["maxLevels"], "worst": s["worst"], "histogram": s["histogram"]})
         };
     }
@@ -5607,7 +5631,8 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
         if loop_present {
             out["regToReg"] = json!({"maxLevels": Value::Null, "worst": [], "pairs": Value::Null});
         } else {
-            let s = section_of(&reg_sources);
+            let (s, dag_truncated) = section_of(&reg_sources);
+            if dag_truncated { truncated = true; dag_truncated_any = true; }
             let sink_set: std::collections::HashSet<String> = sink_keys.iter().cloned().collect();
             let pairs = reachable_pairs(&cg, &reg_sources, &sink_set);
             if pairs.is_none() { truncated = true; }   // 预算撞帽＝pairs 如实 null＋truncated（⛔ 编数）
@@ -5631,6 +5656,18 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
 
     if loop_present {
         out["note"] = json!("组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常");
+    }
+    if upstream_truncated {
+        // 上游回包截断＝真可达的低报源：模型少了一半，级数自然可能低报，⛔ 静默（与 TS 正本逐字同款）。
+        let prev = out.get("note").and_then(|v| v.as_str()).unwrap_or("");
+        let add = "graph.read 64KB 回包帽已截断模型⇒本工具拿到的 cells/nets 不完整，maxLevels/worst 可能低报（truncated:true，⛔ 当全量时序用）；缩小设计或 include 分块再查";
+        out["note"] = json!(if prev.is_empty() { add.to_string() } else { format!("{}；{}", prev, add) });
+    }
+    if dag_truncated_any {
+        // R481/#222：撞帽成因点名，⛔ 让读者把 null 误读成环案（与 TS 正本逐字同款）。
+        let prev = out.get("note").and_then(|v| v.as_str()).unwrap_or("");
+        let add = "DAG 最长路撞 GRAPH_ANALYSIS_BUDGET⇒截断段 maxLevels 如实 null（⛔ 拿不完整 DP 低报）；truncated:true，缩小设计或分块再查";
+        out["note"] = json!(if prev.is_empty() { add.to_string() } else { format!("{}；{}", prev, add) });
     }
     out["truncated"] = json!(truncated);
     out["basis"] = json!({"path": path, "bytes": bytes, "parser": "graph.read+timing/1"});

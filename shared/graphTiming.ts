@@ -40,7 +40,7 @@ interface WorstRow { from: PortRef; to: PortRef; levels: number }
  * 调用方保证无环（loopsOnGraph 先判）——有环时本函数不被调（⛔ 在环上编数）。
  * ties（同级数多源）：源键字典序小者优先＝确定性（两壳对拍的靠山）。预算与族同帽。
  */
-function dagLongest(adj: Adj, sources: string[]): { dist: Map<string, number>; srcOf: Map<string, string> } {
+function dagLongest(adj: Adj, sources: string[]): { dist: Map<string, number>; srcOf: Map<string, string>; truncated: boolean } {
   const indeg = new Map<string, number>();
   for (const [k, outs] of adj) {
     if (!indeg.has(k)) indeg.set(k, 0);
@@ -52,9 +52,12 @@ function dagLongest(adj: Adj, sources: string[]): { dist: Map<string, number>; s
   const q: string[] = [];
   for (const [k, d] of indeg) if (d === 0) q.push(k);
   let visited = 0;
+  // R481/#222：撞帽＝本轮 DP 不完整 ⇒ **返回信号**（旧形只 break，注释谎称「由调用方记账」
+  // 却无任何机制，maxLevels 低报且回包 truncated:false＝静默截断违自家纪律）。
+  let truncated = false;
   while (q.length) {
     const u = q.shift()!;
-    if (++visited > GRAPH_ANALYSIS_BUDGET) break;   // 撞帽＝本轮 DP 截（truncated 由调用方记账——⛔ 静默）
+    if (++visited > GRAPH_ANALYSIS_BUDGET) { truncated = true; break; }
     const du = dist.get(u);
     if (du === undefined) continue;
     for (const e of adj.get(u) ?? []) {
@@ -69,7 +72,7 @@ function dagLongest(adj: Adj, sources: string[]): { dist: Map<string, number>; s
       if (d === 0) q.push(e.to);
     }
   }
-  return { dist, srcOf };
+  return { dist, srcOf, truncated };
 }
 
 /** 逐源 BFS 可达集（regToReg 的 pairs＝连通（源,汇）对数）；预算撞帽＝null（如实「数不过来」⛔ 编）。 */
@@ -93,9 +96,13 @@ function reachablePairs(adj: Adj, sources: string[], sinks: ReadonlySet<string>)
   return pairs;
 }
 
-/** 一段（inputToReg｜regToReg）的读数：每颗汇的最长路（源⇒汇、级数）＋直方图；worst 前 3 条。 */
-function sectionOf(adj: Adj, sources: string[], sinkKeys: string[]): { maxLevels: number; worst: WorstRow[]; histogram: Array<{ levels: number; count: number }> } {
-  const { dist, srcOf } = dagLongest(adj, sources);
+/** 一段（inputToReg｜regToReg）的读数：每颗汇的最长路（源⇒汇、级数）＋直方图；worst 前 3 条。
+ *  R481/#222：DAG 撞预算 ⇒ 本段 DP 不完整，maxLevels 如实 null（⛔ 拿半截 dist 低报当真值），
+ *  truncated 透传给主函数汇总进回包（与环案 null 同款，但 note 要区分成因）。 */
+function sectionOf(adj: Adj, sources: string[], sinkKeys: string[]):
+  { maxLevels: number | null; worst: WorstRow[]; histogram: Array<{ levels: number; count: number }>; truncated: boolean } {
+  const { dist, srcOf, truncated } = dagLongest(adj, sources);
+  if (truncated) return { maxLevels: null, worst: [], histogram: [], truncated: true };
   const rows: WorstRow[] = [];
   const histo = new Map<number, number>();
   for (const h of [...sinkKeys].sort()) {
@@ -108,7 +115,7 @@ function sectionOf(adj: Adj, sources: string[], sinkKeys: string[]): { maxLevels
     || (a.from.cell + '::' + a.from.port).localeCompare(b.from.cell + '::' + b.from.port)
     || (a.to.cell + '::' + a.to.port).localeCompare(b.to.cell + '::' + b.to.port));
   const histogram = [...histo.entries()].map(([levels, count]) => ({ levels, count })).sort((a, b) => a.levels - b.levels);
-  return { maxLevels: rows.length ? rows[0].levels : 0, worst: rows.slice(0, 3), histogram };
+  return { maxLevels: rows.length ? rows[0].levels : 0, worst: rows.slice(0, 3), histogram, truncated: false };
 }
 
 /**
@@ -154,18 +161,29 @@ export function timingShapeReply(path: string, bytes: number, text: string, args
   const sinkKeys = cells.filter((c) => SEQUENTIAL_TYPES.has(c.type)).map((c) => keyOf(c.id, 'in'));
 
   const out: Record<string, unknown> = { ok: true, path, combinationalLoopPresent: loopPresent };
-  let truncated = false;
+  // R481/#222 真因：上游 graphReadReply 的 64KB 回包帽先把 cells/nets 折半留头，
+  // 本内核拿到的就是**不完整模型**（实测 18000 门只剩 141 cells）⇒ maxLevels 低报。
+  // 旧形完全没传播这个旗标（graphImpact 早已 `if (r.truncated) truncated = true`）。
+  let truncated = (reply as { truncated?: boolean }).truncated === true;
+  let upstreamTruncated = truncated;
+  // DAG 撞帽那段也要进 truncated（防御；旧形只有 pairs===null 才置＝静默截断）。
+  let dagTruncated = false;
 
   if (wanted.has('inputToReg')) {
-    out.inputToReg = loopPresent
-      ? { maxLevels: null, worst: [], histogram: [] }
-      : sectionOf(adj, pureSources, sinkKeys);
+    if (loopPresent) {
+      out.inputToReg = { maxLevels: null, worst: [], histogram: [] };
+    } else {
+      const s = sectionOf(adj, pureSources, sinkKeys);
+      if (s.truncated) { truncated = true; dagTruncated = true; }
+      out.inputToReg = { maxLevels: s.maxLevels, worst: s.worst, histogram: s.histogram };
+    }
   }
   if (wanted.has('regToReg')) {
     if (loopPresent) {
       out.regToReg = { maxLevels: null, worst: [], pairs: null };
     } else {
       const s = sectionOf(adj, regSources, sinkKeys);
+      if (s.truncated) { truncated = true; dagTruncated = true; }
       const pairs = reachablePairs(adj, regSources, new Set(sinkKeys));
       if (pairs === null) truncated = true;   // 预算撞帽＝pairs 如实 null＋truncated（⛔ 把「数不过来」编成一颗数）
       out.regToReg = { maxLevels: s.maxLevels, worst: s.worst, pairs };
@@ -187,6 +205,14 @@ export function timingShapeReply(path: string, bytes: number, text: string, args
 
   if (loopPresent) {
     out.note = '组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常';
+  }
+  if (upstreamTruncated) {
+    // 上游回包截断＝真可达的低报源：模型少了一半，级数自然可能低报，⛔ 静默。
+    out.note = [out.note, 'graph.read 64KB 回包帽已截断模型⇒本工具拿到的 cells/nets 不完整，maxLevels/worst 可能低报（truncated:true，⛔ 当全量时序用）；缩小设计或 include 分块再查'].filter(Boolean).join('；');
+  }
+  if (dagTruncated) {
+    // DAG 自己撞帽的成因点名，⛔ 让读者把「null」误读成环案。
+    out.note = [out.note, 'DAG 最长路撞 GRAPH_ANALYSIS_BUDGET⇒截断段 maxLevels 如实 null（⛔ 拿不完整 DP 低报）；truncated:true，缩小设计或分块再查'].filter(Boolean).join('；');
   }
   out.truncated = truncated;
   out.basis = { path, bytes, parser: 'graph.read+timing/1' };

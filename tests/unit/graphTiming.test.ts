@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { timingShapeReply, TIMING_CAVEAT_SIGNOFF } from '../../shared/graphTiming';
+import { graphReadReply } from '../../shared/graphModel';
 import { GraphBadArgs } from '../../shared/graphModel';
 
 const ROOT = join(__dirname, '..', '..');
@@ -103,5 +104,53 @@ describe('graph.timingShape 内核（P1-3·时序结构近似 ⛔ 签核）—�
     const r3 = timingShapeReply('timing_pipeline.djs', Buffer.byteLength(dirty, 'utf8'), dirty, {}) as any;
     expect(r3.regToReg.maxLevels, 'Dff 出词表⇒没有汇⇒0（⛔ 把词表外的当寄存器）').toBe(0);
     expect(r3.regToReg.pairs).toBe(0);
+  });
+});
+
+// ── R481/#222（审查档 §7-3）：静默截断收口的可证伪钉 ──────────────────────────
+// 真因不是 dagLongest 撞 GRAPH_ANALYSIS_BUDGET（那个 break 在 64KB 回包帽下几乎不可达：
+// 实测 18000 门长链被 graphReadReply 折半留头后只剩 141 cells / ~557 comb 节点），
+// 而是**上游 graph.read 回包 truncated:true 没被 timingShape 传播**（graphImpact 早有先例）。
+// 两源一起收进回包 truncated；本夹具用真 64KB 截断的大图反向自证：摘掉传播那行即红。
+describe('R481/#222 · truncated 传播（静默截断收口）', () => {
+  const bigChain = (n: number) => {
+    const cells: Array<Record<string, unknown>> = [{ id: 'in_a', type: 'Input', bits: 1, net: 'a', order: 0 }];
+    for (let i = 0; i < n; i++) cells.push({ id: `g${i}`, type: 'Not', bits: 1 });
+    cells.push({ id: 'd1', type: 'Dff', bits: 1 });
+    let prev = 'in_a';
+    for (let i = 0; i < n; i++) {
+      cells.push({ id: `w${i}`, type: 'Wire', bits: 1, isLink: true,
+        source: { id: prev, port: 'out' }, target: { id: `g${i}`, port: 'in' } });
+      prev = `g${i}`;
+    }
+    cells.push({ id: 'wlast', type: 'Wire', bits: 1, isLink: true,
+      source: { id: prev, port: 'out' }, target: { id: 'd1', port: 'in' } });
+    return JSON.stringify({ cells });
+  };
+
+  it('① 小图（夹具黄金案）truncated 仍 false——修复⛔ 误伤正常路径', () => {
+    const r = run('timing_pipeline.djs', {});
+    expect(r.truncated).toBe(false);
+    expect(r.note ?? '').not.toContain('64KB');
+  });
+
+  it('② 上游 64KB 回包截断必传播：大链 timingShape.truncated=true＋note 点名低报', () => {
+    const text = bigChain(4000);   // 回包 >64KB ⇒ graphReadReply 折半留头
+    const r = timingShapeReply('big.djs', Buffer.byteLength(text, 'utf8'), text, {}) as Record<string, unknown>;
+    expect(r.truncated, '上游 graph.read 的 64KB 截断没传播＝静默截断（#222 正身）').toBe(true);
+    expect(String(r.note ?? ''), 'note 要点名「模型不完整 / 可能低报」，⛔ 让读者当全量时序用').toContain('可能低报');
+    // 传播源核对：上游自己确实 truncated（否则这格测的不是 #222 那条链）
+    const up = graphReadReply('big.djs', Buffer.byteLength(text, 'utf8'), text, { expand: 'shallow' }) as Record<string, unknown>;
+    expect(up.truncated).toBe(true);
+  });
+
+  it('③ 两壳源码钉：上游 truncated 传播与 DAG 撞帽信号都在（⛔ 只改一壳）', () => {
+    const ts = readFileSync(join(ROOT, 'shared', 'graphTiming.ts'), 'utf8');
+    const rs = readFileSync(join(ROOT, 'src-tauri', 'src', 'protocol.rs'), 'utf8');
+    expect(ts, 'TS 没传播上游 reply.truncated').toContain('(reply as { truncated?: boolean }).truncated');
+    expect(rs, 'Rust 没传播上游 reply[truncated]').toContain('reply.get("truncated")');
+    // 两壳 DAG 防御信号（撞帽即返回，不再裸 break）
+    expect(ts).toContain('if (++visited > GRAPH_ANALYSIS_BUDGET) { truncated = true; break; }');
+    expect(rs).toContain('if visited > BUDGET { truncated = true; break; }');
   });
 });
