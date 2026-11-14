@@ -17,6 +17,10 @@ const GATE_MAP: Record<string, string> = {
   And: 'and', Or: 'or', Not: 'not', Xor: 'xor', Nand: 'nand', Nor: 'nor', Xnor: 'xnor',
 };
 const GATE_ARITY = (t: string): number => (t === 'Not' ? 1 : 2);
+/** R481/#224：多位门走 assign 位运算（⛔ 把 [3:0] 总线塞进 1 位门原语＝非法 Verilog）。 */
+const GATE_BITOP: Record<string, string> = {
+  And: '&', Or: '|', Xor: '^', Nand: '~&', Nor: '~|', Xnor: '~^', Not: '~',
+};
 
 /** 有电气语义、转换器能处理的器件类型；Annotation 是纯注释盒（跳过，⛔ 算错）。 */
 const SUPPORTED = new Set<string>([
@@ -85,8 +89,27 @@ class Union {
  */
 export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): DjsConvertResult {
   const all = Array.isArray(cells) ? cells : [];
-  const devices = all.filter((c) => c && !c.isLink && !IGNORED.has(String(c.type)));
-  const links = all.filter((c) => c && c.isLink);
+  // R481/#224：按 src/lib/gateSystem.ts::unIoUi 的既有产品裁决归一化 IO 变体
+  // （Button/NumEntry/Clock→Input、Lamp/NumDisplay/Display7→Output；Clock 的
+  //  propagation 是 io_ui 注入的仿真节拍，⛔ 带进可综合 Verilog）。⛔ 自造第二份语义。
+  const normalized: DjsCell[] = all.map((c) => {
+    if (!c || c.isLink) return c;
+    const t = String(c.type);
+    if (t === 'Button' || t === 'NumEntry' || t === 'Clock') {
+      const d: DjsCell = { ...c, type: 'Input' };
+      delete d.propagation;
+      if (!d.net && d.label) d.net = String(d.label);
+      return d;
+    }
+    if (t === 'Lamp' || t === 'NumDisplay' || t === 'Display7') {
+      const d: DjsCell = { ...c, type: 'Output' };
+      if (!d.net && d.label) d.net = String(d.label);
+      return d;
+    }
+    return c;
+  });
+  const devices = normalized.filter((c) => c && !c.isLink && !IGNORED.has(String(c.type)));
+  const links = normalized.filter((c) => c && c.isLink);
   const errors: string[] = [];
 
   for (const c of devices) {
@@ -189,15 +212,32 @@ export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): 
   for (const c of devices) {
     const t = String(c.type);
     const id = c.id;
-    if (!id || t === 'Input' || t === 'Output' || t === 'Lamp') continue;
+    if (!id || t === 'Input' || t === 'Output') continue;   // Lamp 已归一化成 Output（R481/#224）
 
     const vOp = GATE_MAP[t];
     if (vOp) {
       const out = netNameOfPort(id, 'out');
       if (!out) continue;                                  // 无输出连线＝不驱动任何 net
-      const ins = inPortsOfGate(id).map((p) => netNameOfPort(id, p) || "1'bx");
-      while (ins.length < GATE_ARITY(t)) ins.push("1'bx");
-      body.push(`  ${vOp} g${++gi} (${[out, ...ins].join(', ')});`);
+      // R481/#224：按 in1/in2 位号占位（旧形尾补会把缺的 in1 用 in2 的 net 顶上＝静默错线）。
+      // Not 族的输入端口名是裸 `in`（无数字），故同一位号接受 `inN` 与 `in` 两种写法。
+      const present = inPortsOfGate(id);
+      const ins: string[] = [];
+      for (let n = 1; n <= GATE_ARITY(t); n++) {
+        const hit = present.find((q) => q === `in${n}` || (n === 1 && q === 'in'));
+        ins.push(hit ? (netNameOfPort(id, hit) || "1'bx") : "1'bx");
+      }
+      // 输出 net 位宽 >1 ⇒ assign 位运算（Verilog 天然逐位），⛔ 多位总线塞 1 位门原语。
+      const outBits = rootBits.get(u.find(keyOf(String(id), 'out'))) || 1;
+      if (outBits > 1) {
+        const expr = t === 'Not' ? `~${ins[0]}`
+          : t === 'Nand' ? `~(${ins[0]} & ${ins[1]})`
+          : t === 'Nor' ? `~(${ins[0]} | ${ins[1]})`
+          : t === 'Xnor' ? `~(${ins[0]} ^ ${ins[1]})`
+          : `${ins[0]} ${GATE_BITOP[t]} ${ins[1]}`;
+        body.push(`  assign ${out} = ${expr};`);
+      } else {
+        body.push(`  ${vOp} g${++gi} (${[out, ...ins].join(', ')});`);
+      }
       continue;
     }
     if (t === 'Constant') {
@@ -217,14 +257,7 @@ export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): 
       body.push(`  always @(posedge ${clk}) ${out} <= ${d};`);
       continue;
     }
-    if (t === 'Clock') {
-      const out = netNameOfPort(id, 'out');
-      if (!out) continue;
-      const half = Number(c.propagation) || 100;
-      body.push(`  // clock 半周期 ${half} tick`);
-      body.push(`  initial begin ${out} = 0; forever #${Math.max(1, Math.round(half / 2))} ${out} = ~${out}; end`);
-      continue;
-    }
+    // R481/#224：Clock 已归一化成 Input；不可综合的 `initial forever #...` 已移除。
     if (t === 'Subcircuit') {
       const ct = String(c.celltype || '').trim();
       const innerIO = (c.subcircuitGraph?.cells || []).filter((n) => n.type === 'Input' || n.type === 'Output');

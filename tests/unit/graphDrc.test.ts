@@ -155,3 +155,52 @@ describe('graph.drc 内核（P1-1a 七条连线层）——夹具对拍＋语义
       's1 端口表推不出（无嵌图）⇒豁免；敢报＝把「我不知道」说成「你错了」').toEqual([]);
   });
 });
+
+// ── R481/#223（审查档 §7-4）：slice-gap 按 in net 分组（⛔ last-wins 次序依赖）──────────
+// 旧形 sliceNetOf.set(m.cell, n.name) 遍历全部 members 后写覆盖；BusSlice 的 in/out
+// 分属不同 net 时分组键可能落 out net：同源异出被拆家（漏报 gap）、异源同出并家（误报）。
+// 本样例 in 都落 "bus"、out 各落 "oa"/"ob"：旧形报 [oa, ob] 两族（反向自证实测），
+// 新形只收负载端 ⇒ 稳定按 "bus" 一族报。连线次序换两种都同样成立。
+describe('R481/#223 · slice-gap 分组键＝in 端口所在 net', () => {
+  const sliceDoc = (outFirst: boolean) => {
+    const cells: Array<Record<string, unknown>> = [
+      { id: 'bus4', type: 'Input', bits: 4, net: 'bus', order: 0 },
+      { id: 's_a', type: 'BusSlice', bits: 2, slice: { first: 0, count: 2, total: 4 } },
+      { id: 's_b', type: 'BusSlice', bits: 1, slice: { first: 2, count: 1, total: 4 } },
+      { id: 'o1', type: 'Output', bits: 2, net: 'oa', order: 1 },
+      { id: 'o2', type: 'Output', bits: 1, net: 'ob', order: 2 },
+    ];
+    const inWires = [
+      { id: 'w_in_a', type: 'Wire', bits: 4, isLink: true, source: { id: 'bus4', port: 'out' }, target: { id: 's_a', port: 'in' }, netname: 'bus' },
+      { id: 'w_in_b', type: 'Wire', bits: 4, isLink: true, source: { id: 'bus4', port: 'out' }, target: { id: 's_b', port: 'in' }, netname: 'bus' },
+    ];
+    const outWires = [
+      { id: 'w_out_a', type: 'Wire', bits: 2, isLink: true, source: { id: 's_a', port: 'out' }, target: { id: 'o1', port: 'in' }, netname: 'oa' },
+      { id: 'w_out_b', type: 'Wire', bits: 1, isLink: true, source: { id: 's_b', port: 'out' }, target: { id: 'o2', port: 'in' }, netname: 'ob' },
+    ];
+    cells.push(...(outFirst ? [...outWires, ...inWires] : [...inWires, ...outWires]));
+    return JSON.stringify({ cells });
+  };
+  const gapsOf = (text: string): string[] => {
+    const r = drcReply('x.djs', Buffer.byteLength(text, 'utf8'), text, {}) as { issues?: Array<{ rule: string; where?: { net?: string } }> };
+    return (r.issues ?? []).filter((i) => i.rule === 'slice-gap').map((i) => String(i.where?.net ?? ''));
+  };
+
+  for (const outFirst of [false, true]) {
+    it(`连线次序 ${outFirst ? 'out 在前' : 'in 在前'}：slice-gap 只按 in net「bus」报一族（⛔ 被 out net 拆家）`, () => {
+      const gaps = gapsOf(sliceDoc(outFirst));
+      expect(gaps, '同源（in 都落 bus）的 BusSlice 该并成一族').toEqual(['bus']);
+      expect(gaps, '⛔ 出现 out net（oa/ob）作分组键＝旧形 last-wins 回潮').not.toContain('oa');
+      expect(gaps).not.toContain('ob');
+    });
+  }
+
+  it('两壳源码钉：只收负载端 / 先到先得（⛔ 单壳修）', () => {
+    const ts = readFileSync(join(ROOT, 'shared', 'graphDrc.ts'), 'utf8');
+    const rs = readFileSync(join(ROOT, 'src-tauri', 'src', 'protocol.rs'), 'utf8');
+    expect(ts, 'TS 丢掉了 drivers 排除判据').toContain('drivers.has(');
+    expect(ts, 'TS 丢掉了先到先得').toContain('if (!sliceNetOf.has(m.cell))');
+    expect(rs, 'Rust 丢掉了 drivers 排除判据').toContain('if drv.contains(');
+    expect(rs, 'Rust 丢掉了先到先得').toContain('slice_net_of.entry(cell).or_insert_with');
+  });
+});
