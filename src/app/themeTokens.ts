@@ -96,12 +96,14 @@ export const THEME_TOKENS = {
   '--vv-error': { dark: '#f14c4c', light: '#e51400' },
   '--vv-warning': { dark: '#cca700', light: '#bf8803' },
   '--vv-shadow': { dark: '0 4px 16px rgba(0, 0, 0, 0.5)', light: '0 4px 16px rgba(0, 0, 0, 0.16)' },
-  '--vv-shadow-palette': { dark: '0 8px 24px rgba(0, 0, 0, 0.45)', light: '0 8px 24px rgba(0, 0, 0, 0.45)' },
+  /* R500（35§3）：浅底阴影减淡——两档同 0.45 是「现状带过去」不是有意统一（--vv-shadow 同排早分了档） */
+  '--vv-shadow-palette': { dark: '0 8px 24px rgba(0, 0, 0, 0.45)', light: '0 8px 24px rgba(0, 0, 0, 0.18)' },
   /* Monaco 编辑器面（原 IdeShell 内联值收编；--vv-fg-editor 复用为行号激活色） */
   '--vv-fg-linenum': { dark: '#6e7681', light: '#6e7681' },
   '--vv-editor-selection': { dark: '#264f78', light: '#add6ff' },
-  /* AI 面板（原 AIPanel 内联值收编——两档同值＝现状，⛔ 顺手分档） */
-  '--vv-fg-ai-approval': { dark: '#f0a35e', light: '#f0a35e' },
+  /* AI 面板（原 AIPanel 内联值收编）——R500（35§3）：两档同橙 on 白底 ≈1.98 看不清
+   * （HITL 审批强调色）；light 收口深琥珀 #b45309（5.03:1），dark 原橙 ⛔ 动（深底上本就够） */
+  '--vv-fg-ai-approval': { dark: '#f0a35e', light: '#b45309' },
   '--vv-diff-add-bg': { dark: 'rgba(46, 160, 67, 0.18)', light: 'rgba(46, 160, 67, 0.18)' },
   '--vv-diff-del-bg': { dark: 'rgba(248, 81, 73, 0.15)', light: 'rgba(248, 81, 73, 0.15)' },
   /* B74：别域消费面收编（--vscode-* 别名层的真值出处——值＝VS Code Dark/Light Modern 对表） */

@@ -99,6 +99,16 @@ describe('B74 ②：对比度实测（WCAG 相对亮度——配色得能看清�
     expect(warnL, `light 警告色实测 ${warnL.toFixed(2)}（VS Code 原值——照实记）`).toBeGreaterThanOrEqual(3.0);
     expect(errL, `light 错误色实测 ${errL.toFixed(2)}（VS Code 原值——照实记）`).toBeGreaterThanOrEqual(3.0);
   });
+  it('R500（35§3）：两档同值遗产收口——light 档 AI 审批字色 ≥4.5＋调色板浮层阴影浅底减淡', () => {
+    // 35§3 点名的「现状带过去」两颗（⛔ 有意统一）：--vv-fg-ai-approval 两档同橙
+    // #f0a35e——on 白底实测 ≈1.98（HITL 强调色浅色下看不清）；--vv-shadow-palette
+    // 两档同 rgba(0,0,0,.45)——浅底阴影偏重。这两颗不是 VS Code 原值（值纪律的豁免
+    // 面），是本仓自己的洞——按 35§3 分档收口。hcDark 落回 dark 原值（:78 清单 ⛔ 动）。
+    const r = ratio(THEME_TOKENS['--vv-fg-ai-approval'].light, THEME_TOKENS['--vv-bg-editor'].light);
+    expect(r, `light AI 审批字色 on 白底＝${r.toFixed(2)}（旧 #f0a35e 实测 ≈1.98）`).toBeGreaterThanOrEqual(4.5);
+    expect(THEME_TOKENS['--vv-fg-ai-approval'].dark, 'dark 原橙 ⛔ 顺手改（深底上本就够）').toBe('#f0a35e');
+    expect(THEME_TOKENS['--vv-shadow-palette'].light, '浅底阴影减淡（⛔ 与 dark 同 0.45 重影）').not.toBe(THEME_TOKENS['--vv-shadow-palette'].dark);
+  });
 });
 
 describe('B74 ③：接线源码钉', () => {

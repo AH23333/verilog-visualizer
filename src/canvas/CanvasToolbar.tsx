@@ -38,14 +38,21 @@ export default function CanvasToolbar({
   const [exportOpen, setExportOpen] = useState(false);
   const exportBoxRef = useRef<HTMLDivElement>(null);
 
-  // 点外部收起导出下拉
+  // 点外部收起导出下拉；Esc 同收（R500，44 号档 P2-13——旧形只有点外部一条收路）
   useEffect(() => {
     if (!exportOpen) return;
     const onDown = (e: MouseEvent) => {
       if (!exportBoxRef.current?.contains(e.target as Node)) setExportOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+    };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [exportOpen]);
 
   return (
@@ -193,18 +200,18 @@ export default function CanvasToolbar({
           }}>
             {[
               { label: t('SVG 图片'), action: onExportSvg },
-              { label: t('电路 JSON（.json）'), action: onExportJson },
+              { label: t('电路 JSON（.json）'), action: onExportJson, title: t('导出电路数据快照（.json）——与沙盒工具栏的「JSON」导出（电路文档 .djs，含引用的部件定义）是两种产物') },
               { label: t('综合网表（.v）'), action: onExportNetlist },
             ].map((it) => (
               <button key={it.label} onClick={() => { setExportOpen(false); it.action(); }}
+                title={it.title}
+                className="canvas-export-item"
                 style={{
                   display: 'block', width: '100%', textAlign: 'left', padding: '5px 10px',
                   border: 'none', borderRadius: 'var(--radius-sm)', cursor: 'pointer',
-                  background: 'transparent', color: 'var(--text)', fontSize: 'var(--fs-sm)',
+                  color: 'var(--text)', fontSize: 'var(--fs-sm)',
                   whiteSpace: 'nowrap',
                 }}
-                onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; }}
-                onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
               >{it.label}</button>
             ))}
           </div>

@@ -641,3 +641,8 @@ code[class*="language-"] {
 .sb-file-row:hover { background: var(--surface-hover) !important; color: var(--text) !important; }
 .sb-file-row:hover .sb-rename-btn { opacity: 1 !important; }
 .sb-rename-btn:hover { color: var(--text) !important; }
+
+/* 画布导出下拉项（R500，44 号档 P2-13）：hover 走类——旧形 onMouseEnter/onMouseLeave
+   JS 手摇 style.background（键盘焦点态永远拿不到）；底色进类＝内联不再压 :hover */
+.canvas-export-item { background: transparent; }
+.canvas-export-item:hover { background: var(--surface-hover); }

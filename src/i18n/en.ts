@@ -10,6 +10,7 @@ export const EN: Record<string, string> = {
   '导出当前电路': 'Export the current circuit',
   'SVG 图片': 'SVG image',
   '电路 JSON（.json）': 'Circuit JSON (.json)',
+  '导出电路数据快照（.json）——与沙盒工具栏的「JSON」导出（电路文档 .djs，含引用的部件定义）是两种产物': 'Export a circuit data snapshot (.json) — a different artifact from the sandbox toolbar\'s "JSON" export (a circuit document .djs with referenced part definitions)',
   '综合网表（.v）': 'Synthesized netlist (.v)',
 
   // ===== 沙盒工具条（SandboxToolbar） =====
@@ -28,7 +29,7 @@ export const EN: Record<string, string> = {
   '输入布尔表达式自动生成电路图（a & b | !c）': 'Generate a circuit from a Boolean expression (a & b | !c)',
   '导出 SVG': 'Export SVG',
   '导出综合网表（.v）：门/触发器/常量转结构化网表代码': 'Export synthesized netlist (.v): gates/flip-flops/constants to structured netlist code',
-  '导出 JSON（.djs）：含引用的部件定义': 'Export JSON (.djs): with referenced part definitions',
+  '导出电路文档（.djs）：含引用的部件定义——与编译模式工具栏的「电路 JSON（.json）」（电路数据快照）是两种产物': 'Export circuit document (.djs): with referenced part definitions — a different artifact from the compiled-mode toolbar\'s "Circuit JSON (.json)" (a circuit data snapshot)',
   '部件绑定：给当前文件里的子电路实例选择部件定义文件': 'Part binding: pick part definition files for subcircuit instances in the current file',
   '输入 / 输出面板：列出画布上全部输入（可点击切换）与输出（只读）': 'I/O panel: lists all inputs on the canvas (click to toggle) and outputs (read-only)',
 

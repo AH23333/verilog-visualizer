@@ -144,7 +144,7 @@ function SandboxToolbar({
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       <button onClick={handleExportSvg} disabled={!activeFile} data-testid="export-svg" title={t('导出 SVG')} style={activeFile ? sm : dis}><Download size={13} />SVG</button>
       <button onClick={handleExportNetlist} disabled={!activeFile} data-testid="export-netlist" title={t('导出综合网表（.v）：门/触发器/常量转结构化网表代码')} style={activeFile ? sm : dis}><FileCode size={13} />{t('综合网表')}</button>
-      <button onClick={() => activeFile && handleExportDjs(activeFile)} disabled={!activeFile} data-testid="export-djs" title={t('导出 JSON（.djs）：含引用的部件定义')} style={activeFile ? sm : dis}><Download size={13} />JSON</button>
+      <button onClick={() => activeFile && handleExportDjs(activeFile)} disabled={!activeFile} data-testid="export-djs" title={t('导出电路文档（.djs）：含引用的部件定义——与编译模式工具栏的「电路 JSON（.json）」（电路数据快照）是两种产物')} style={activeFile ? sm : dis}><Download size={13} />JSON</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 部件绑定（R100）：doc 模式也显示——绑定写回伪 activeFile + doc.onBind
           （DocApp 会话 Map），部件候选走 gateSystem partFileSource（见对话框接线处） */}
