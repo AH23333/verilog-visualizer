@@ -10,8 +10,9 @@
  *  - 穿越边：同一 cell 的每颗 in 端口 → 每颗 out 端口（组合逻辑穿越）。
  *  时序断边（stopAt:'sequential'，缺省）：时序原语（SEQUENTIAL_TYPES）的穿越边不走——
  *  Dff 的 in→out 断开＝fanout 到 D 停／fanin 到 Q 停，断点进 boundary.why='sequential'。
- *  ⚠ 词表内唯一时序原语＝Dff；Memory/FSM 在 .djs 里是 Subcircuit（层次边界，expand 管）——
- *  caveats 里写明这句，⛔ 让 agent 以为它们被当时序断。
+ *  词表扩展（§4）后时序族＝Dff/Memory/FSM 三颗（沙盒存盘直落这些类型，不是 Subcircuit）；
+ *  paths/loops 的组合子图对时序族穿越边**恒断**——经 Memory 异步读口（无 clock_polarity 的
+ *  rd 口，addr→data 是组合通道）的路径/组合环因此**漏报**，caveats 如实点名（⛔ 静默漏）。
  *
  * 双壳同臂：扩展壳 toolsDomain 直调本档；桌面 Rust 镜像＝protocol.rs `graph_cone/loops/paths_*` 族
  * （逐颗手写镜像，⛔ 新 crate）；同形判据＝`shared/graphAnalysisFixtures.json`（TS 正本现跑生成，
@@ -20,10 +21,12 @@
 
 import { graphReadReply, GraphBadArgs } from './graphModel';
 
-/** 词表内唯一时序原语（graphModel.staticPorts 同一份词表的子集——Memory/FSM 是 Subcircuit）。 */
-export const SEQUENTIAL_TYPES: ReadonlySet<string> = new Set(['Dff']);
-/** IO 边界（stopAt:'io' 的断点族；Lamp 与 Output 同形）。graph.impact 的 ioReached 也吃这份词表。 */
-export const IO_TYPES: ReadonlySet<string> = new Set(['Input', 'Output', 'Lamp']);
+/** 词表内时序原语（graphModel.staticPorts 同一份词表的子集）——Dff/Memory/FSM：沙盒存盘
+ *  直落这些类型（⛔ Subcircuit 化），穿越边全是时序语义——cone 缺省断（stopAt:'none' 放行）。 */
+export const SEQUENTIAL_TYPES: ReadonlySet<string> = new Set(['Dff', 'Memory', 'FSM']);
+/** IO 边界（stopAt:'io' 的断点族；Button/NumEntry≡Input、Lamp/NumDisplay/Display7≡Output——同形别名一起收）。
+ *  graph.impact 的 ioReached 也吃这份词表。 */
+export const IO_TYPES: ReadonlySet<string> = new Set(['Input', 'Output', 'Lamp', 'Button', 'NumEntry', 'NumDisplay', 'Display7']);
 
 /** 锥/路径的节点预算（visited 超帽＝truncated:true＋boundary.why='budget'——⛔ 静默截断冒充完整锥）。 */
 export const GRAPH_ANALYSIS_BUDGET = 20000;
@@ -164,9 +167,16 @@ export function coneReply(path: string, bytes: number, text: string, args: ConeA
       break;
     }
     if (depth >= depthCap) {
-      // 深度帽：这一层是边界（还能不能再走，不探了——如实记 depth）
-      const more = neighborsOf(pg, at, direction, stopAt, boundary, netsTouched, true);
-      if (more.length > 0) boundary.push({ cell: at.cell, port: at.port, why: 'depth' });
+      // 深度帽：这一层是边界。§7-5 交点补漏——到达 IO 记 'io'（比 depth 更强的界，与正弹路同律：
+      // ioHit 时探针的 more 恒空，旧形 `more.length > 0` 判不出「还能走」⇒ 'depth'/'io' 双漏）；
+      // 其余探针**纯读**（⛔ 写 netsTouched/boundary——探针副作用＝§7-5 三件）只判「还能不能再走」。
+      const hatType = pg.cellType.get(at.cell) ?? '';
+      if (stopAt === 'io' && IO_TYPES.has(hatType)) {
+        boundary.push({ cell: at.cell, port: at.port, why: 'io' });
+      } else {
+        const more = neighborsOf(pg, at, direction, stopAt, boundary, netsTouched, true);
+        if (more.length > 0) boundary.push({ cell: at.cell, port: at.port, why: 'depth' });
+      }
       continue;
     }
     const next = neighborsOf(pg, at, direction, stopAt, boundary, netsTouched, false);
@@ -204,7 +214,9 @@ export function coneReply(path: string, bytes: number, text: string, args: ConeA
   };
 }
 
-/** BFS 一步展开（顺/逆两方向同体）；时序/IO 断点进 boundary，budget/depth 由外层判。 */
+/** BFS 一步展开（顺/逆两方向同体）；时序/IO 断点进 boundary，budget/depth 由外层判。
+ *  boundaryOnly（§7-5 探针纯化）：**纯读**——不写 netsTouched（①帽外圈不进 cone.nets）、
+ *  不写 boundary（②seq 断点在探针里照记＝与正弹可重复）；只回「还能不能再走」。 */
 function neighborsOf(
   pg: PortGraph, at: PortRef, direction: 'fanin' | 'fanout', stopAt: StopAt,
   boundary: Array<{ cell: string; port: string; why: 'sequential' | 'io' | 'depth' | 'budget' }>,
@@ -216,32 +228,31 @@ function neighborsOf(
 
   if (direction === 'fanout') {
     for (const e of pg.netOut.get(keyOf(at.cell, at.port)) ?? []) {
-      netsTouched.add(e.net);
+      if (!boundaryOnly) netsTouched.add(e.net);
       if (!ioHit) next.push(e.to);
     }
     const thr = pg.through.get(keyOf(at.cell, at.port));
     if (thr && !ioHit) next.push(...thr);
     const seq = pg.seqThrough.get(keyOf(at.cell, at.port));
     if (seq) {
-      if (stopAt === 'sequential') boundary.push({ cell: at.cell, port: at.port, why: 'sequential' });
+      if (stopAt === 'sequential') { if (!boundaryOnly) boundary.push({ cell: at.cell, port: at.port, why: 'sequential' }); }
       else if (!ioHit) next.push(...seq);
     }
   } else {
     for (const e of pg.netIn.get(keyOf(at.cell, at.port)) ?? []) {
-      netsTouched.add(e.net);
+      if (!boundaryOnly) netsTouched.add(e.net);
       if (!ioHit) next.push(e.to);
     }
     const thr = pg.throughInv.get(keyOf(at.cell, at.port));
     if (thr && !ioHit) next.push(...thr);
     const seq = pg.seqThroughInv.get(keyOf(at.cell, at.port));
     if (seq) {
-      if (stopAt === 'sequential') boundary.push({ cell: at.cell, port: at.port, why: 'sequential' });
+      if (stopAt === 'sequential') { if (!boundaryOnly) boundary.push({ cell: at.cell, port: at.port, why: 'sequential' }); }
       else if (!ioHit) next.push(...seq);
     }
   }
   // IO 断点：到了就记界（顺逆同律）——IO cell 单边端口，断了穿越/net 续扩那半就是边界
   if (ioHit && !boundaryOnly) boundary.push({ cell: at.cell, port: at.port, why: 'io' });
-  void boundaryOnly;
   return next;
 }
 
@@ -354,7 +365,7 @@ export function loopsReply(path: string, bytes: number, text: string, args: { cr
   if (!g) return reply;
   const loops = loopsOnGraph(g);
   const caveats = [
-    '断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）',
+    '断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的人工反馈环也被断：漏报如实',
     '跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true',
     '本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）',
   ];
@@ -490,6 +501,7 @@ export function pathsReply(path: string, bytes: number, text: string, args: Path
 
   const caveats: string[] = [];
   if (SEQUENTIAL_TYPES.size === 1) caveats.push('时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管');
+  caveats.push('断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的路径也被断：漏报如实');
   caveats.push('本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1');
 
   const out: Record<string, unknown> = {

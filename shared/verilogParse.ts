@@ -434,6 +434,10 @@ export function validateModuleInterfaces(
         if (defPort) {
           // Try to detect width of the connected expression
           const exprWidth = estimateExpressionWidth(conn.connectedExpr);
+          // §7-9-4 在案口径（⛔ 为它改判据）：参数化位宽 `[WIDTH-1:0]` 在 parseModulePorts 里
+          // parseInt 得 NaN → width 折 1 ⇒ `defPort.width > 1` 前置让参数化位宽端口**静默免检**
+          // （无假阳性、真阴性漏检——启发式口径）。要分辨「真 1 位」vs「参数化」得给
+          // ModuleDefInfo 保留 paramWidth 标记，那是形状改动，本项 P3 ⛔ 顺手带。
           if (exprWidth > 0 && defPort.width > 1 && exprWidth !== defPort.width) {
             errors.push({
               message: `端口 '${conn.portName}' 宽度不匹配`,

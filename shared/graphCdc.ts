@@ -1,7 +1,8 @@
 /**
  * `shared/graphCdc.ts` —— graph.cdc 内核正本（设计稿 §3.5：时钟域 CDC 候选——**启发式，明确标注**）。
  *
- * 三步（全在图支上——词表内唯一时序单元＝Dff，Memory/FSM 是 Subcircuit 词表外⇒它们的时钟端口不在射程）：
+ * 三步（全在图支上——域锚集＝Dff 本地词表：⛔ 吃扩容后的 SEQUENTIAL_TYPES——Memory 没有 'clk' 口，
+ *  混进域标定会恒触发「clk 悬空」假 note；FSM.clk/Memory 的 rdNclk/wrNclk 参与域标定属后续刀）：
  *  ① 域标定：Dff.clk 端口所在 net＝它的时钟域；域名＝net 名，域根＝该 net 的 driver（无 driver＝root:null
  *     如实——undriven clock 是另一族病，graph.drc 的 undriven-input 管）。
  *  ② 跨域边：组合子图（buildCombGraph 同一颗）上逐 Dff.out BFS 到 Dff.in；两端域标签不同⇒CDC 候选边。
@@ -14,7 +15,11 @@
  */
 
 import { graphReadReply } from './graphModel';
-import { buildCombGraph, SEQUENTIAL_TYPES, GRAPH_ANALYSIS_BUDGET } from './graphAnalysis';
+import { buildCombGraph, GRAPH_ANALYSIS_BUDGET } from './graphAnalysis';
+
+/** 域锚集（本地词表）：只认 Dff。⛔ 直接吃 SEQUENTIAL_TYPES——扩容后集合含 Memory/FSM，
+ *  Memory 没有 'clk' 口会恒触发「clk 悬空」假 note，FSM 进域标定也是后续刀的活。 */
+const CDC_SEQ_TYPES: ReadonlySet<string> = new Set(['Dff']);
 
 /** caveats 固定文案（误报来源如实交代——文案闸：vitest 断言逐字在场，删一字即红）。 */
 export const CDC_CAVEATS: readonly string[] = [
@@ -22,7 +27,7 @@ export const CDC_CAVEATS: readonly string[] = [
   '分频器输出被当新域（半正确）',
   '门控时钟/时钟 mux 不识别（漏报＋误报皆有）',
   'likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏',
-  'severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）',
+  'severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，跨域路径经它们的穿越边被时序断边挡住＝漏报如实；扩域属后续刀）',
 ];
 
 const keyOf = (c: string, p: string) => `${c}::${p}`;
@@ -40,20 +45,22 @@ export function cdcReply(path: string, bytes: number, text: string, args: Record
   const typeOf = new Map(cells.map((c) => [c.id, c.type]));
 
   // ① 域标定：clk net ⇐ Dff.clk 端口落点
-  const dffs = cells.filter((c) => SEQUENTIAL_TYPES.has(c.type)).map((c) => c.id);
+  const dffs = cells.filter((c) => CDC_SEQ_TYPES.has(c.type)).map((c) => c.id);
   const clkNetOf = new Map<string, string>();   // dff id → clk net 名
   const domSeq = new Map<string, string[]>();   // clk net 名 → dff id 列
   for (const n of nets) {
-    const hits = (n.members ?? []).filter((m) => m.port === 'clk' && SEQUENTIAL_TYPES.has(typeOf.get(m.cell) ?? ''));
+    const hits = (n.members ?? []).filter((m) => m.port === 'clk' && CDC_SEQ_TYPES.has(typeOf.get(m.cell) ?? ''));
     for (const h of hits) {
       clkNetOf.set(h.cell, n.name);
       const arr = domSeq.get(n.name);
       if (arr) arr.push(h.cell); else domSeq.set(n.name, [h.cell]);
     }
   }
+  const multiDriven: string[] = [];   // §7-8 收口：多驱动时钟网——root 只点名第一个，caveat 点名（与 undriven 由 drc 管同款口径）
   const domains = [...domSeq.entries()].map(([name, seq]) => {
     const n = nets.find((x) => x.name === name);
     const root = (n?.drivers ?? [])[0] ?? null;   // 无 driver＝root:null 如实（undriven clock 由 graph.drc 管）
+    if ((n?.drivers ?? []).length > 1) multiDriven.push(name);
     return { name, root, seqCells: seq.length };
   }).sort((a, b) => a.name.localeCompare(b.name));
   // 没接上 clk 的 Dff（clk 端口悬空）⇒域标签缺席＝它不参与跨域判定（caveats ⑤射程里的如实漏报）
@@ -92,7 +99,7 @@ export function cdcReply(path: string, bytes: number, text: string, args: Record
       for (;;) {
         const curOutNet = nets.find((n) => (n.members ?? []).some((m) => m.cell === cur && m.port === 'out'));
         const next = (curOutNet?.members ?? []).find((m) =>
-          m.port === 'in' && SEQUENTIAL_TYPES.has(typeOf.get(m.cell) ?? '') && domOf(m.cell) === domTo && m.cell !== cur);
+          m.port === 'in' && CDC_SEQ_TYPES.has(typeOf.get(m.cell) ?? '') && domOf(m.cell) === domTo && m.cell !== cur);
         chainLen++;
         if (!next) break;
         cur = next.cell;
@@ -116,10 +123,13 @@ export function cdcReply(path: string, bytes: number, text: string, args: Record
   const note = dffs.some((d) => domOf(d) === null)
     ? `有 Dff 的 clk 端口没接进任何 net（${dffs.filter((d) => domOf(d) === null).join('、')}）⇒它们不参与跨域判定（域标签缺席＝如实漏报，⛔ 猜一颗域）`
     : undefined;
+  const caveats = [...CDC_CAVEATS];
+  // §7-8 收口：多驱动时钟网的 root 只点名第一个 driver（⛔ 改形状）——caveat 点名网清单，冲突判定由 graph.drc 管
+  if (multiDriven.length) caveats.push(`多驱动时钟网（${multiDriven.sort().join('、')}）的 root 只点名第一个 driver——多驱动冲突由 graph.drc 管`);
   const out: Record<string, unknown> = {
     ok: true, path, domains, crossings, truncated,
     basis: { path, bytes, parser: 'graph.read+cdc/1' },
-    caveats: [...CDC_CAVEATS],
+    caveats,
   };
   if (note) out.note = note;
   if (truncated) {

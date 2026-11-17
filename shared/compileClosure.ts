@@ -111,8 +111,11 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
   };
   // 部件正文缓存（与 defCache 同规——null＝读不到；批量预取与逐颗兜底同吃这颗）。
   const partCache = new Map<string, string | null>();
-  while (queue.length) {
-    const item = queue.shift()!;
+  // §7-9-2（性能）：游标取代 queue.shift()——shift 每颗 O(n) 搬移＝千档工程 O(n²)；
+  // 游标只进不回，push 追加照吃（BFS 序不变，行为等价由既有闭包夹具钉着）。
+  let qi = 0;
+  while (qi < queue.length) {
+    const item = queue[qi++];
     let content = item.content;
     if (content === undefined) {
       const def = await readDefCached(item.name);   // 与 defMods 检查同一份缓存（环例化指回入口＝零重读）
@@ -162,7 +165,9 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
     const instLine = new Map(parseVerilogInstancesWithLines(content).map((r) => [r.name, r.line]));
     const anchorOf = (name: string): { file: string; line: number | null } =>
       ({ file: item.name, line: instLine.get(name) ?? null });
-    for (const inst of parseVerilogInstances(content)) {
+    // §7-9-2（性能）：主环复用 L131 那趟 parseVerilogInstances 的结果——同一份 content 同参解析
+    // 两趟是纯浪费（每趟内部又 maskVerilogTrivia＋parseVerilogModules 各自全文正则）；行为等价。
+    for (const inst of insts) {
       // R145 多层精控：`宿主文档::实例名` 前缀键只约束那一层；无命中回落裸键。⛔ 无同名兜底。
       const ov = ovs[`${item.name}::${inst}`] ?? ovs[`${item.ownerRel}::${inst}`] ?? ovs[inst];
       if (!ov) {

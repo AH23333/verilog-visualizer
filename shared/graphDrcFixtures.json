@@ -1,5 +1,5 @@
 {
-  "why": "graph.drc（P1-1a 七条连线层移植）内核的成对判据（正本＝shared/graphDrc.ts，镜像＝src-tauri/src/protocol.rs 的 graph_drc_reply）：vitest（tests/unit/graphDrc.test.ts）与 cargo（graph_drc_fixture_parity）各吃一遍。黄金 .djs＝tests/golden/graph-analysis/drc_seven.djs（七病齐＋好件反例）＋half_adder.djs（干净件）。期望值 TS 正本现跑生成＝钉现行语义。",
+  "why": "graph.drc（P1-1a 七条连线层移植）内核的成对判据（正本＝shared/graphDrc.ts，镜像＝src-tauri/src/protocol.rs 的 graph_drc_reply）：vitest（tests/unit/graphDrc.test.ts）与 cargo（graph_drc_fixture_parity）各吃一遍。黄金 .djs＝tests/golden/graph-analysis/drc_seven.djs（七病齐＋好件反例）＋half_adder.djs（干净件）＋drc_net5.djs（net 层五病）＋drc_dang_dead.djs（§7-8 dangling＋dead 同链——dangling 分支不吞 dead-link）。期望值 TS 正本现跑生成＝钉现行语义。",
   "cases": [
     {
       "name": "七病样例全跑：八条 issue（multi-driver×2），好件零报",
@@ -421,6 +421,55 @@
         "basis": {
           "path": "drc_net5.djs",
           "bytes": 2491,
+          "parser": "graph.read+drc/2"
+        },
+        "caveats": [
+          "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
+          "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+          "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）"
+        ]
+      }
+    },
+    {
+      "name": "§7-8 红案：dangling＋dead 同链——dangling 分支不再吞 dead-link",
+      "tool": "graph.drc",
+      "file": "drc_dang_dead.djs",
+      "args": {
+        "rules": [
+          "dangling-wire",
+          "dead-link"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "drc_dang_dead.djs",
+        "issues": [
+          {
+            "rule": "dangling-wire",
+            "severity": "error",
+            "where": {
+              "link": "w_dd"
+            },
+            "msg": "悬空连线：端点未接在端口上（w_dd）"
+          },
+          {
+            "rule": "dead-link",
+            "severity": "error",
+            "where": {
+              "link": "w_dd",
+              "cell": "ghost"
+            },
+            "msg": "连线指向已删除的部件（ghost）"
+          }
+        ],
+        "counts": {
+          "dangling-wire": 1,
+          "dead-link": 1
+        },
+        "total": 2,
+        "basis": {
+          "path": "drc_dang_dead.djs",
+          "bytes": 678,
           "parser": "graph.read+drc/2"
         },
         "caveats": [

@@ -1554,6 +1554,2879 @@
         "verdict": "PARSE_ERROR",
         "hint": "顶层没有 cells 数组"
       }
+    },
+    {
+      "name": "词表全家福 lexicon_full（§4 扩容端口面正主：Mux×3/总线×5/算术×8/比较×6/移位×2/归约×6/Repeater/Clock 固定 1 位/Memory 2rd+1wr/MuxSparse 默认分支）·缺省 shallow",
+      "file": "lexicon_full.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "lexicon_full.djs",
+        "bytes": 22723,
+        "basis": {
+          "path": "lexicon_full.djs",
+          "bytes": 22723,
+          "parser": "graphModel/1"
+        },
+        "cells": [
+          {
+            "id": "ne_x",
+            "type": "NumEntry",
+            "celltype": null,
+            "bits": 4,
+            "net": "x",
+            "label": "x",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "ne_y",
+            "type": "NumEntry",
+            "celltype": null,
+            "bits": 4,
+            "net": "y",
+            "label": "y",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "i_sel",
+            "type": "Input",
+            "celltype": null,
+            "bits": 2,
+            "net": "sel",
+            "label": "sel",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "i_hot",
+            "type": "Input",
+            "celltype": null,
+            "bits": 2,
+            "net": "hot",
+            "label": "hot",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "i_sp",
+            "type": "Input",
+            "celltype": null,
+            "bits": 2,
+            "net": "spsel",
+            "label": "spsel",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "i_m2",
+            "type": "Input",
+            "celltype": null,
+            "bits": 2,
+            "net": "m2",
+            "label": "m2",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "btn_b",
+            "type": "Button",
+            "celltype": null,
+            "bits": 1,
+            "net": "b",
+            "label": "b",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "btn_b2",
+            "type": "Button",
+            "celltype": null,
+            "bits": 1,
+            "net": "b2",
+            "label": "b2",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "cn_k",
+            "type": "Constant",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "k",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "cn_hi",
+            "type": "Constant",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "hi",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "clk_c",
+            "type": "Clock",
+            "celltype": null,
+            "bits": 1,
+            "net": "ck",
+            "label": "ck",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "mx4",
+            "type": "Mux",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "mx4",
+            "ports": [
+              {
+                "name": "sel",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              },
+              {
+                "name": "in0",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in3",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_mx",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "mxout",
+            "label": "mxout",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "mxh1",
+            "type": "Mux1Hot",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "mxh1",
+            "ports": [
+              {
+                "name": "sel",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              },
+              {
+                "name": "in0",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_h",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "hotout",
+            "label": "hotout",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "mxs1",
+            "type": "MuxSparse",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "mxs1",
+            "ports": [
+              {
+                "name": "sel",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              },
+              {
+                "name": "in0",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_sp",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "spout",
+            "label": "spout",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "bg1",
+            "type": "BusGroup",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "bg1",
+            "ports": [
+              {
+                "name": "in0",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_bg",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "bgout",
+            "label": "bgout",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "bu1",
+            "type": "BusUngroup",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "bu1",
+            "ports": [
+              {
+                "name": "out0",
+                "dir": "out",
+                "bits": 3
+              },
+              {
+                "name": "out1",
+                "dir": "out",
+                "bits": 1
+              },
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_lo",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 3,
+            "net": "lo3",
+            "label": "lo3",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 3
+              }
+            ]
+          },
+          {
+            "id": "lamp_hi",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "hi1",
+            "label": "hi1",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "sl1",
+            "type": "BusSlice",
+            "celltype": null,
+            "bits": 2,
+            "net": null,
+            "label": "sl1",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "nd_mid",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 2,
+            "net": "mid2",
+            "label": "mid2",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "ze1",
+            "type": "ZeroExtend",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "ze1",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_zx",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "zxout",
+            "label": "zxout",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "se1",
+            "type": "SignExtend",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "se1",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_sx",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "sxout",
+            "label": "sxout",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "a_add",
+            "type": "Addition",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "add",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 5
+              }
+            ]
+          },
+          {
+            "id": "sl2",
+            "type": "BusSlice",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "sl2",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 5
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_sum",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "sum4",
+            "label": "sum4",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "a_sub",
+            "type": "Subtraction",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "sub",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 5
+              }
+            ]
+          },
+          {
+            "id": "sl3",
+            "type": "BusSlice",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "sl3",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 5
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_dif",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "diff4",
+            "label": "diff4",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "a_mul",
+            "type": "Multiplication",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "mul",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 8
+              }
+            ]
+          },
+          {
+            "id": "nd_mul",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 8,
+            "net": "prod8",
+            "label": "prod8",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 8
+              }
+            ]
+          },
+          {
+            "id": "a_div",
+            "type": "Division",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "div",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_div",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "quo4",
+            "label": "quo4",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "a_mod",
+            "type": "Modulo",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "mod",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_mod",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "rem4",
+            "label": "rem4",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "a_pow",
+            "type": "Power",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "pow",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_pow",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "pow4",
+            "label": "pow4",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "a_neg",
+            "type": "Negation",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "neg",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_neg",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "neg4",
+            "label": "neg4",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "a_up",
+            "type": "UnaryPlus",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "up",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_up",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "pos4",
+            "label": "pos4",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "c_eq",
+            "type": "Eq",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "eq",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_eq",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "eqf",
+            "label": "eqf",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "c_ne",
+            "type": "Ne",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "ne",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_ne",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "nef",
+            "label": "nef",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "c_lt",
+            "type": "Lt",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "lt",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_lt",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "ltf",
+            "label": "ltf",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "c_le",
+            "type": "Le",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "le",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_le",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "lef",
+            "label": "lef",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "c_gt",
+            "type": "Gt",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "gt",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_gt",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "gtf",
+            "label": "gtf",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "c_ge",
+            "type": "Ge",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "ge",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_ge",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "gef",
+            "label": "gef",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "s_shl",
+            "type": "ShiftLeft",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "shl",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 6
+              }
+            ]
+          },
+          {
+            "id": "nd_shl",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 6,
+            "net": "shl6",
+            "label": "shl6",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 6
+              }
+            ]
+          },
+          {
+            "id": "s_shr",
+            "type": "ShiftRight",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "shr",
+            "ports": [
+              {
+                "name": "in1",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "in2",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 6
+              }
+            ]
+          },
+          {
+            "id": "nd_shr",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 6,
+            "net": "shr6",
+            "label": "shr6",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 6
+              }
+            ]
+          },
+          {
+            "id": "r_and",
+            "type": "AndReduce",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "and",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_rand",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "andr",
+            "label": "andr",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "r_nand",
+            "type": "NandReduce",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "nand",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_rnand",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "nandr",
+            "label": "nandr",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "r_or",
+            "type": "OrReduce",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "or",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_ror",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "orr",
+            "label": "orr",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "r_nor",
+            "type": "NorReduce",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "nor",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_rnor",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "norr",
+            "label": "norr",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "r_xor",
+            "type": "XorReduce",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "xor",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_rxor",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "xorr",
+            "label": "xorr",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "r_xnor",
+            "type": "XnorReduce",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "xnor",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_rxnor",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "xnorr",
+            "label": "xnorr",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "rp_r",
+            "type": "Repeater",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "rep",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "lamp_r",
+            "type": "Lamp",
+            "celltype": null,
+            "bits": 1,
+            "net": "rep",
+            "label": "rep",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "mem",
+            "type": "Memory",
+            "celltype": null,
+            "bits": 4,
+            "net": null,
+            "label": "mem",
+            "ports": [
+              {
+                "name": "rd0addr",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "rd0data",
+                "dir": "out",
+                "bits": 4
+              },
+              {
+                "name": "rd0arst",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "rd0clk",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "rd1addr",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "rd1data",
+                "dir": "out",
+                "bits": 4
+              },
+              {
+                "name": "rd1en",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "wr0data",
+                "dir": "in",
+                "bits": 4
+              },
+              {
+                "name": "wr0addr",
+                "dir": "in",
+                "bits": 2
+              },
+              {
+                "name": "wr0en",
+                "dir": "in",
+                "bits": 1
+              },
+              {
+                "name": "wr0clk",
+                "dir": "in",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "cn_a0",
+            "type": "Constant",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "a0",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "cn_a1",
+            "type": "Constant",
+            "celltype": null,
+            "bits": 1,
+            "net": null,
+            "label": "a1",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 2
+              }
+            ]
+          },
+          {
+            "id": "clk_m",
+            "type": "Clock",
+            "celltype": null,
+            "bits": 1,
+            "net": "mclk",
+            "label": "mclk",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "btn_ar",
+            "type": "Button",
+            "celltype": null,
+            "bits": 1,
+            "net": "marst",
+            "label": "marst",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "btn_e",
+            "type": "Button",
+            "celltype": null,
+            "bits": 1,
+            "net": "me",
+            "label": "me",
+            "ports": [
+              {
+                "name": "out",
+                "dir": "out",
+                "bits": 1
+              }
+            ]
+          },
+          {
+            "id": "nd_r0",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "r0out",
+            "label": "r0out",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          },
+          {
+            "id": "nd_r1",
+            "type": "NumDisplay",
+            "celltype": null,
+            "bits": 4,
+            "net": "r1out",
+            "label": "r1out",
+            "ports": [
+              {
+                "name": "in",
+                "dir": "in",
+                "bits": 4
+              }
+            ]
+          }
+        ],
+        "nets": [
+          {
+            "name": "andr",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "r_and",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_rand",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "r_and",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "btn_b",
+                "port": "out"
+              },
+              {
+                "cell": "mxh1",
+                "port": "in0"
+              },
+              {
+                "cell": "mxh1",
+                "port": "in2"
+              },
+              {
+                "cell": "bg1",
+                "port": "in0"
+              },
+              {
+                "cell": "ze1",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "btn_b",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "b2",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "btn_b2",
+                "port": "out"
+              },
+              {
+                "cell": "mxh1",
+                "port": "in1"
+              },
+              {
+                "cell": "bg1",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "btn_b2",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "bgout",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "bg1",
+                "port": "out"
+              },
+              {
+                "cell": "nd_bg",
+                "port": "in"
+              },
+              {
+                "cell": "bu1",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "bg1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "ck",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "clk_c",
+                "port": "out"
+              },
+              {
+                "cell": "rp_r",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "clk_c",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "dif5",
+            "bits": 5,
+            "members": [
+              {
+                "cell": "a_sub",
+                "port": "out"
+              },
+              {
+                "cell": "sl3",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_sub",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "diff4",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "sl3",
+                "port": "out"
+              },
+              {
+                "cell": "nd_dif",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "sl3",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "eqf",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "c_eq",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_eq",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "c_eq",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "gef",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "c_ge",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_ge",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "c_ge",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "gtf",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "c_gt",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_gt",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "c_gt",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "hi",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "cn_hi",
+                "port": "out"
+              },
+              {
+                "cell": "mx4",
+                "port": "in3"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "cn_hi",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "hi1",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "bu1",
+                "port": "out1"
+              },
+              {
+                "cell": "lamp_hi",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "bu1",
+                "port": "out1"
+              }
+            ]
+          },
+          {
+            "name": "hot",
+            "bits": 2,
+            "members": [
+              {
+                "cell": "i_hot",
+                "port": "out"
+              },
+              {
+                "cell": "mxh1",
+                "port": "sel"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "i_hot",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "hotout",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "mxh1",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_h",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "mxh1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "k",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "cn_k",
+                "port": "out"
+              },
+              {
+                "cell": "mx4",
+                "port": "in2"
+              },
+              {
+                "cell": "mxs1",
+                "port": "in0"
+              },
+              {
+                "cell": "c_eq",
+                "port": "in2"
+              },
+              {
+                "cell": "r_xor",
+                "port": "in"
+              },
+              {
+                "cell": "r_xnor",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "cn_k",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "lef",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "c_le",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_le",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "c_le",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "lo3",
+            "bits": 3,
+            "members": [
+              {
+                "cell": "bu1",
+                "port": "out0"
+              },
+              {
+                "cell": "nd_lo",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "bu1",
+                "port": "out0"
+              }
+            ]
+          },
+          {
+            "name": "ltf",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "c_lt",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_lt",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "c_lt",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "m2",
+            "bits": 2,
+            "members": [
+              {
+                "cell": "i_m2",
+                "port": "out"
+              },
+              {
+                "cell": "bg1",
+                "port": "in1"
+              },
+              {
+                "cell": "se1",
+                "port": "in"
+              },
+              {
+                "cell": "a_pow",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "i_m2",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "maddr",
+            "bits": 2,
+            "members": [
+              {
+                "cell": "cn_a0",
+                "port": "out"
+              },
+              {
+                "cell": "mem",
+                "port": "rd0addr"
+              },
+              {
+                "cell": "mem",
+                "port": "wr0addr"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "cn_a0",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "maddr1",
+            "bits": 2,
+            "members": [
+              {
+                "cell": "cn_a1",
+                "port": "out"
+              },
+              {
+                "cell": "mem",
+                "port": "rd1addr"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "cn_a1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "marst",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "btn_ar",
+                "port": "out"
+              },
+              {
+                "cell": "mem",
+                "port": "rd0arst"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "btn_ar",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "mclk",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "clk_m",
+                "port": "out"
+              },
+              {
+                "cell": "mem",
+                "port": "rd0clk"
+              },
+              {
+                "cell": "mem",
+                "port": "wr0clk"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "clk_m",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "me",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "btn_e",
+                "port": "out"
+              },
+              {
+                "cell": "mem",
+                "port": "rd1en"
+              },
+              {
+                "cell": "mem",
+                "port": "wr0en"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "btn_e",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "mid2",
+            "bits": 2,
+            "members": [
+              {
+                "cell": "sl1",
+                "port": "out"
+              },
+              {
+                "cell": "nd_mid",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "sl1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "mxout",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "mx4",
+                "port": "out"
+              },
+              {
+                "cell": "nd_mx",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "mx4",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "nandr",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "r_nand",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_rnand",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "r_nand",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "nef",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "c_ne",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_ne",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "c_ne",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "neg4",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "a_neg",
+                "port": "out"
+              },
+              {
+                "cell": "nd_neg",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_neg",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "norr",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "r_nor",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_rnor",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "r_nor",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "orr",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "r_or",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_ror",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "r_or",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "pos4",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "a_up",
+                "port": "out"
+              },
+              {
+                "cell": "nd_up",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_up",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "pow4",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "a_pow",
+                "port": "out"
+              },
+              {
+                "cell": "nd_pow",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_pow",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "prod8",
+            "bits": 8,
+            "members": [
+              {
+                "cell": "a_mul",
+                "port": "out"
+              },
+              {
+                "cell": "nd_mul",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_mul",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "quo4",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "a_div",
+                "port": "out"
+              },
+              {
+                "cell": "nd_div",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_div",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "r0out",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "mem",
+                "port": "rd0data"
+              },
+              {
+                "cell": "nd_r0",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "mem",
+                "port": "rd0data"
+              }
+            ]
+          },
+          {
+            "name": "r1out",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "mem",
+                "port": "rd1data"
+              },
+              {
+                "cell": "nd_r1",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "mem",
+                "port": "rd1data"
+              }
+            ]
+          },
+          {
+            "name": "rem4",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "a_mod",
+                "port": "out"
+              },
+              {
+                "cell": "nd_mod",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_mod",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "rep",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "rp_r",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_r",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "rp_r",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "sel",
+            "bits": 2,
+            "members": [
+              {
+                "cell": "i_sel",
+                "port": "out"
+              },
+              {
+                "cell": "mx4",
+                "port": "sel"
+              },
+              {
+                "cell": "a_pow",
+                "port": "in1"
+              },
+              {
+                "cell": "s_shl",
+                "port": "in2"
+              },
+              {
+                "cell": "s_shr",
+                "port": "in2"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "i_sel",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "shl6",
+            "bits": 6,
+            "members": [
+              {
+                "cell": "s_shl",
+                "port": "out"
+              },
+              {
+                "cell": "nd_shl",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "s_shl",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "shr6",
+            "bits": 6,
+            "members": [
+              {
+                "cell": "s_shr",
+                "port": "out"
+              },
+              {
+                "cell": "nd_shr",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "s_shr",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "spout",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "mxs1",
+                "port": "out"
+              },
+              {
+                "cell": "nd_sp",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "mxs1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "spsel",
+            "bits": 2,
+            "members": [
+              {
+                "cell": "i_sp",
+                "port": "out"
+              },
+              {
+                "cell": "mxs1",
+                "port": "sel"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "i_sp",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "sum4",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "sl2",
+                "port": "out"
+              },
+              {
+                "cell": "nd_sum",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "sl2",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "sum5",
+            "bits": 5,
+            "members": [
+              {
+                "cell": "a_add",
+                "port": "out"
+              },
+              {
+                "cell": "sl2",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "a_add",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "sxout",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "se1",
+                "port": "out"
+              },
+              {
+                "cell": "nd_sx",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "se1",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "x",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "ne_x",
+                "port": "out"
+              },
+              {
+                "cell": "mx4",
+                "port": "in0"
+              },
+              {
+                "cell": "mxs1",
+                "port": "in1"
+              },
+              {
+                "cell": "sl1",
+                "port": "in"
+              },
+              {
+                "cell": "a_add",
+                "port": "in1"
+              },
+              {
+                "cell": "a_sub",
+                "port": "in1"
+              },
+              {
+                "cell": "a_mul",
+                "port": "in1"
+              },
+              {
+                "cell": "a_div",
+                "port": "in2"
+              },
+              {
+                "cell": "a_mod",
+                "port": "in1"
+              },
+              {
+                "cell": "a_neg",
+                "port": "in"
+              },
+              {
+                "cell": "c_eq",
+                "port": "in1"
+              },
+              {
+                "cell": "c_ne",
+                "port": "in1"
+              },
+              {
+                "cell": "c_lt",
+                "port": "in1"
+              },
+              {
+                "cell": "c_le",
+                "port": "in1"
+              },
+              {
+                "cell": "c_gt",
+                "port": "in1"
+              },
+              {
+                "cell": "c_ge",
+                "port": "in1"
+              },
+              {
+                "cell": "s_shl",
+                "port": "in1"
+              },
+              {
+                "cell": "s_shr",
+                "port": "in1"
+              },
+              {
+                "cell": "r_and",
+                "port": "in"
+              },
+              {
+                "cell": "r_nand",
+                "port": "in"
+              },
+              {
+                "cell": "mem",
+                "port": "wr0data"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "ne_x",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "xnorr",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "r_xnor",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_rxnor",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "r_xnor",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "xorr",
+            "bits": 1,
+            "members": [
+              {
+                "cell": "r_xor",
+                "port": "out"
+              },
+              {
+                "cell": "lamp_rxor",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "r_xor",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "y",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "ne_y",
+                "port": "out"
+              },
+              {
+                "cell": "mx4",
+                "port": "in1"
+              },
+              {
+                "cell": "mxs1",
+                "port": "in2"
+              },
+              {
+                "cell": "a_add",
+                "port": "in2"
+              },
+              {
+                "cell": "a_sub",
+                "port": "in2"
+              },
+              {
+                "cell": "a_mul",
+                "port": "in2"
+              },
+              {
+                "cell": "a_div",
+                "port": "in1"
+              },
+              {
+                "cell": "a_mod",
+                "port": "in2"
+              },
+              {
+                "cell": "a_up",
+                "port": "in"
+              },
+              {
+                "cell": "c_ne",
+                "port": "in2"
+              },
+              {
+                "cell": "c_lt",
+                "port": "in2"
+              },
+              {
+                "cell": "c_le",
+                "port": "in2"
+              },
+              {
+                "cell": "c_gt",
+                "port": "in2"
+              },
+              {
+                "cell": "c_ge",
+                "port": "in2"
+              },
+              {
+                "cell": "r_or",
+                "port": "in"
+              },
+              {
+                "cell": "r_nor",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "ne_y",
+                "port": "out"
+              }
+            ]
+          },
+          {
+            "name": "zxout",
+            "bits": 4,
+            "members": [
+              {
+                "cell": "ze1",
+                "port": "out"
+              },
+              {
+                "cell": "nd_zx",
+                "port": "in"
+              }
+            ],
+            "drivers": [
+              {
+                "cell": "ze1",
+                "port": "out"
+              }
+            ]
+          }
+        ],
+        "subcircuits": [],
+        "unknownPorts": [],
+        "total": 136,
+        "truncated": false
+      }
     }
   ]
 }

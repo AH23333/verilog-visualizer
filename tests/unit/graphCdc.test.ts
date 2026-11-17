@@ -24,7 +24,7 @@ const run = (file: string) => {
 
 describe('graph.cdc 内核（P2-2·时钟域候选——启发式）——夹具对拍＋语义钉＋文案闸＋反向自证', () => {
   it('① 夹具逐格对拍（与 cargo graph_cdc_fixture_parity 吃同一份）', () => {
-    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(4);
+    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(5);
     for (const c of fx.cases) {
       expect(c.tool, '本册只收 graph.cdc').toBe('graph.cdc');
       const text = readGolden(c.file);

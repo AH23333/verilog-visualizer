@@ -26,7 +26,7 @@ const run = (file: string, args: Record<string, unknown>) => {
 
 describe('graph.timingShape 内核（P1-3·时序结构近似 ⛔ 签核）——夹具对拍＋语义钉＋文案闸＋反向自证', () => {
   it('① 夹具逐格对拍（与 cargo graph_timing_shape_fixture_parity 吃同一份）', () => {
-    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(5);
+    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(7);
     for (const c of fx.cases) {
       expect(c.tool, '本册只收 graph.timingShape').toBe('graph.timingShape');
       const text = readGolden(c.file);
@@ -50,7 +50,7 @@ describe('graph.timingShape 内核（P1-3·时序结构近似 ⛔ 签核）—�
     expect(r.regToReg.worst.map((w: any) => w.levels)).toEqual([4, 1]);
     expect(r.regToReg.pairs, '连通对：d1→d2.in、d2→d3.in（d1→d3.in 被 d2 断＝不可达）').toBe(2);
     expect(r.clockTree.nets).toEqual([{ net: 'clk', fanout: 3, reaches: { dff: 3, memory: 0, fsm: 0 } }]);
-    expect(r.resetTree.nets, '词表内无复位端口⇒恒空（⛔ 拿空树冒充没有复位——caveats 那句交代）').toEqual([]);
+    expect(r.resetTree.nets, '这颗夹具没有 arst 线⇒空树（⛔ 拿空树冒充没有复位——有没有复位口由 polarity 说了算）').toEqual([]);
   });
 
   it('③ 环案 loop_and：combinationalLoopPresent=true＋maxLevels 如实 null（⛔ 编数）＋note 指路 graph.loops；clockTree 不依赖 DAG 照常在场', () => {
@@ -90,7 +90,8 @@ describe('graph.timingShape 内核（P1-3·时序结构近似 ⛔ 签核）—�
     const r = run('timing_pipeline.djs', {});
     expect(r.caveats, '非签核文案逐字（删一字即红）').toContain(TIMING_CAVEAT_SIGNOFF);
     expect(r.caveats.join('\n'), '浅展开黑盒 1 级那句').toContain('Subcircuit 按黑盒计 1 级');
-    expect(r.caveats.join('\n'), '复位树恒空的来历那句').toContain('复位树恒空');
+    expect(r.caveats.join('\n'), '源汇口族那句').toContain('regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）');
+    expect(r.caveats.join('\n'), '复位树只认 arst 那句').toContain('resetTree 只认异步复位口（srst 不进树＝arst 语义保持）');
     expect(r.truncated).toBe(false);
   });
 

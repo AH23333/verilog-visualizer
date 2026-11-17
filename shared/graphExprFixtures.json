@@ -1,0 +1,1758 @@
+{
+  "why": "graph.expr（R488·第五种投影：assign 链三件套，设计稿 §3）内核的成对判据（正本＝shared/graphExpr.ts，镜像＝src-tauri/src/protocol.rs 的 graph_expr_reply）：vitest（tests/unit/graphExpr.test.ts）与 cargo（graph_expr_fixture_parity）各吃一遍同一份。黄金 .djs＝lexicon_seq.djs（时序全家福主案）＋lexicon_full.djs（词表扩展大案 43 行）＋hier_shadow.djs（expand 三档）＋drc_net5.djs（omissions＋裸 MEM）＋timing_pipeline.djs/reg_chain.djs（DFF/DLATCH）＋half_adder.djs（干净件）。期望值 TS 正本现跑生成＝钉现行语义。GraphTooLarge 拒单帽不在本册（>64KB 夹具体量不值——vitest 翼合成文本直测；verdict 支透传同款 vitest 直测）。EXPR_CAVEATS 文案闸另在 vitest 翼逐字断言。",
+  "cases": [
+    {
+      "name": "时序全家福主案：DFF 三变体（素/arst/srst+en）/FSM 三口/Memory rd+wr/Mux selw=1 三目/Clock 注/Constant/Not 全发射",
+      "tool": "graph.expr",
+      "file": "lexicon_seq.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "lexicon_seq.djs",
+        "basis": {
+          "path": "lexicon_seq.djs",
+          "bytes": 6899,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "exprLines": [
+          "clk = CLK[c1]  // c1:Clock half-period=100ms",
+          "mclk = CLK[c2]  // c2:Clock half-period=100ms",
+          "q1 = DFF[c5](clk, d1; arst=rst)  // c5:Dff",
+          "mxout = msel ? d2alt : q1  // c7:Mux",
+          "q2 = DFF[c10](clk, mxout)  // c10:Dff",
+          "q3 = DFF[c13](clk, din3; srst=rst, en=en3)  // c13:Dff",
+          "fout = FSM[c17](fin, clk, rst)  // c17:FSM",
+          "r0 = MEMRD[c19:rd0](maddr; arst=rst, clk=mclk)  // c19:Memory words=4 abits=2 bits=4",
+          "MEMWR[c19:wr0](data=wdata, addr=maddr; clk=mclk)  // c19:Memory",
+          "maddr = 2'b01  // c20:Constant",
+          "fb = lsel ? lb : fbn  // c23:Mux",
+          "fbn = ~fb  // c24:Not"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "clk_s",
+            "type": "Clock",
+            "celltype": null,
+            "label": "clk"
+          },
+          {
+            "c": "c2",
+            "id": "mclk_s",
+            "type": "Clock",
+            "celltype": null,
+            "label": "mclk"
+          },
+          {
+            "c": "c3",
+            "id": "btn_rst",
+            "type": "Button",
+            "celltype": null,
+            "label": "rst"
+          },
+          {
+            "c": "c4",
+            "id": "ne_d1",
+            "type": "NumEntry",
+            "celltype": null,
+            "label": "d1"
+          },
+          {
+            "c": "c5",
+            "id": "dff1",
+            "type": "Dff",
+            "celltype": null,
+            "label": "dff1"
+          },
+          {
+            "c": "c6",
+            "id": "nd_q1",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "q1"
+          },
+          {
+            "c": "c7",
+            "id": "mx_d",
+            "type": "Mux",
+            "celltype": null,
+            "label": "mx_d"
+          },
+          {
+            "c": "c8",
+            "id": "ne_d2",
+            "type": "NumEntry",
+            "celltype": null,
+            "label": "d2alt"
+          },
+          {
+            "c": "c9",
+            "id": "btn_s",
+            "type": "Button",
+            "celltype": null,
+            "label": "msel"
+          },
+          {
+            "c": "c10",
+            "id": "dff2",
+            "type": "Dff",
+            "celltype": null,
+            "label": "dff2"
+          },
+          {
+            "c": "c11",
+            "id": "nd_q2",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "q2"
+          },
+          {
+            "c": "c12",
+            "id": "btn_i",
+            "type": "Button",
+            "celltype": null,
+            "label": "din3"
+          },
+          {
+            "c": "c13",
+            "id": "dff3",
+            "type": "Dff",
+            "celltype": null,
+            "label": "dff3"
+          },
+          {
+            "c": "c14",
+            "id": "btn_e3",
+            "type": "Button",
+            "celltype": null,
+            "label": "en3"
+          },
+          {
+            "c": "c15",
+            "id": "lamp_q3",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "q3"
+          },
+          {
+            "c": "c16",
+            "id": "i_f",
+            "type": "Input",
+            "celltype": null,
+            "label": "fin"
+          },
+          {
+            "c": "c17",
+            "id": "fsm1",
+            "type": "FSM",
+            "celltype": null,
+            "label": "fsm1"
+          },
+          {
+            "c": "c18",
+            "id": "nd_f",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "fout"
+          },
+          {
+            "c": "c19",
+            "id": "mem",
+            "type": "Memory",
+            "celltype": null,
+            "label": "mem"
+          },
+          {
+            "c": "c20",
+            "id": "cn_m",
+            "type": "Constant",
+            "celltype": null,
+            "label": "ma"
+          },
+          {
+            "c": "c21",
+            "id": "ne_w",
+            "type": "NumEntry",
+            "celltype": null,
+            "label": "wdata"
+          },
+          {
+            "c": "c22",
+            "id": "nd_r0",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "r0"
+          },
+          {
+            "c": "c23",
+            "id": "mx_fb",
+            "type": "Mux",
+            "celltype": null,
+            "label": "mx_fb"
+          },
+          {
+            "c": "c24",
+            "id": "g_n1",
+            "type": "Not",
+            "celltype": null,
+            "label": "g_n1"
+          },
+          {
+            "c": "c25",
+            "id": "btn_l",
+            "type": "Button",
+            "celltype": null,
+            "label": "lb"
+          },
+          {
+            "c": "c26",
+            "id": "btn_s2",
+            "type": "Button",
+            "celltype": null,
+            "label": "lsel"
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 26,
+          "nets": 21,
+          "lines": 12
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "锥案：outputs=[r0]⇒MEMRD 行＋同 cell 的 MEMWR 副作用行随保＋依赖链 mclk/maddr（Button 自由叶无行不入锥）",
+      "tool": "graph.expr",
+      "file": "lexicon_seq.djs",
+      "args": {
+        "outputs": [
+          "r0"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "lexicon_seq.djs",
+        "basis": {
+          "path": "lexicon_seq.djs",
+          "bytes": 6899,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "outputs": [
+          "r0"
+        ],
+        "cone": {
+          "roots": [
+            "r0"
+          ],
+          "kept": 4,
+          "dropped": 8
+        },
+        "exprLines": [
+          "mclk = CLK[c2]  // c2:Clock half-period=100ms",
+          "r0 = MEMRD[c19:rd0](maddr; arst=rst, clk=mclk)  // c19:Memory words=4 abits=2 bits=4",
+          "MEMWR[c19:wr0](data=wdata, addr=maddr; clk=mclk)  // c19:Memory",
+          "maddr = 2'b01  // c20:Constant"
+        ],
+        "cellMap": [
+          {
+            "c": "c2",
+            "id": "mclk_s",
+            "type": "Clock",
+            "celltype": null,
+            "label": "mclk"
+          },
+          {
+            "c": "c19",
+            "id": "mem",
+            "type": "Memory",
+            "celltype": null,
+            "label": "mem"
+          },
+          {
+            "c": "c20",
+            "id": "cn_m",
+            "type": "Constant",
+            "celltype": null,
+            "label": "ma"
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 26,
+          "nets": 21,
+          "lines": 4
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "词表大案：MUX 多行（selw=2/1Hot/Sparse）/Bus 三件套/位扩展/算术比较移位/归约族/双口 Memory rd0+rd1+wr0",
+      "tool": "graph.expr",
+      "file": "lexicon_full.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "lexicon_full.djs",
+        "basis": {
+          "path": "lexicon_full.djs",
+          "bytes": 22723,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "exprLines": [
+          "k = 4'b0011  // c9:Constant",
+          "hi = 4'b1111  // c10:Constant",
+          "ck = CLK[c11]  // c11:Clock half-period=100ms",
+          "mxout = MUX[c12:2](sel, x, y, k, hi)  // c12:Mux",
+          "hotout = MUX[c14:2](hot, b, b2, b)  // c14:Mux1Hot",
+          "spout = MUX[c16:2](spsel, k, x, y)  // c16:MuxSparse",
+          "bgout = {b, m2, b2}  // c18:BusGroup",
+          "lo3 = bgout[2:0]  // c20:BusUngroup",
+          "hi1 = bgout[3]  // c20:BusUngroup",
+          "mid2 = x[2:1]  // c23:BusSlice",
+          "zxout = {3'b0, b}  // c25:ZeroExtend",
+          "sxout = SEXT[c27: 2>4](m2)  // c27:SignExtend",
+          "sum5 = x + y  // c29:Addition",
+          "sum4 = sum5[3:0]  // c30:BusSlice",
+          "dif5 = x - y  // c32:Subtraction",
+          "diff4 = dif5[3:0]  // c33:BusSlice",
+          "prod8 = x * y  // c35:Multiplication",
+          "quo4 = y / x  // c37:Division",
+          "rem4 = x % y  // c39:Modulo",
+          "pow4 = sel ** m2  // c41:Power",
+          "neg4 = -x  // c43:Negation",
+          "pos4 = +y  // c45:UnaryPlus",
+          "eqf = (x == k)  // c47:Eq",
+          "nef = (x != y)  // c49:Ne",
+          "ltf = (x < y)  // c51:Lt",
+          "lef = (x <= y)  // c53:Le",
+          "gtf = (x > y)  // c55:Gt",
+          "gef = (x >= y)  // c57:Ge",
+          "shl6 = x << sel  // c59:ShiftLeft",
+          "shr6 = x >> sel  // c61:ShiftRight",
+          "andr = &x  // c63:AndReduce",
+          "nandr = ~&x  // c65:NandReduce",
+          "orr = |y  // c67:OrReduce",
+          "norr = ~|y  // c69:NorReduce",
+          "xorr = ^k  // c71:XorReduce",
+          "xnorr = ~^k  // c73:XnorReduce",
+          "rep = ck  // c75:Repeater",
+          "r0out = MEMRD[c77:rd0](maddr; arst=marst, clk=mclk)  // c77:Memory words=4 abits=2 bits=4",
+          "r1out = MEMRD[c77:rd1](maddr1; en=me)  // c77:Memory",
+          "MEMWR[c77:wr0](data=x, addr=maddr; en=me, clk=mclk)  // c77:Memory",
+          "maddr = 2'b01  // c78:Constant",
+          "maddr1 = 2'b10  // c79:Constant",
+          "mclk = CLK[c80]  // c80:Clock half-period=100ms"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "ne_x",
+            "type": "NumEntry",
+            "celltype": null,
+            "label": "x"
+          },
+          {
+            "c": "c2",
+            "id": "ne_y",
+            "type": "NumEntry",
+            "celltype": null,
+            "label": "y"
+          },
+          {
+            "c": "c3",
+            "id": "i_sel",
+            "type": "Input",
+            "celltype": null,
+            "label": "sel"
+          },
+          {
+            "c": "c4",
+            "id": "i_hot",
+            "type": "Input",
+            "celltype": null,
+            "label": "hot"
+          },
+          {
+            "c": "c5",
+            "id": "i_sp",
+            "type": "Input",
+            "celltype": null,
+            "label": "spsel"
+          },
+          {
+            "c": "c6",
+            "id": "i_m2",
+            "type": "Input",
+            "celltype": null,
+            "label": "m2"
+          },
+          {
+            "c": "c7",
+            "id": "btn_b",
+            "type": "Button",
+            "celltype": null,
+            "label": "b"
+          },
+          {
+            "c": "c8",
+            "id": "btn_b2",
+            "type": "Button",
+            "celltype": null,
+            "label": "b2"
+          },
+          {
+            "c": "c9",
+            "id": "cn_k",
+            "type": "Constant",
+            "celltype": null,
+            "label": "k"
+          },
+          {
+            "c": "c10",
+            "id": "cn_hi",
+            "type": "Constant",
+            "celltype": null,
+            "label": "hi"
+          },
+          {
+            "c": "c11",
+            "id": "clk_c",
+            "type": "Clock",
+            "celltype": null,
+            "label": "ck"
+          },
+          {
+            "c": "c12",
+            "id": "mx4",
+            "type": "Mux",
+            "celltype": null,
+            "label": "mx4"
+          },
+          {
+            "c": "c13",
+            "id": "nd_mx",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "mxout"
+          },
+          {
+            "c": "c14",
+            "id": "mxh1",
+            "type": "Mux1Hot",
+            "celltype": null,
+            "label": "mxh1"
+          },
+          {
+            "c": "c15",
+            "id": "lamp_h",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "hotout"
+          },
+          {
+            "c": "c16",
+            "id": "mxs1",
+            "type": "MuxSparse",
+            "celltype": null,
+            "label": "mxs1"
+          },
+          {
+            "c": "c17",
+            "id": "nd_sp",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "spout"
+          },
+          {
+            "c": "c18",
+            "id": "bg1",
+            "type": "BusGroup",
+            "celltype": null,
+            "label": "bg1"
+          },
+          {
+            "c": "c19",
+            "id": "nd_bg",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "bgout"
+          },
+          {
+            "c": "c20",
+            "id": "bu1",
+            "type": "BusUngroup",
+            "celltype": null,
+            "label": "bu1"
+          },
+          {
+            "c": "c21",
+            "id": "nd_lo",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "lo3"
+          },
+          {
+            "c": "c22",
+            "id": "lamp_hi",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "hi1"
+          },
+          {
+            "c": "c23",
+            "id": "sl1",
+            "type": "BusSlice",
+            "celltype": null,
+            "label": "sl1"
+          },
+          {
+            "c": "c24",
+            "id": "nd_mid",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "mid2"
+          },
+          {
+            "c": "c25",
+            "id": "ze1",
+            "type": "ZeroExtend",
+            "celltype": null,
+            "label": "ze1"
+          },
+          {
+            "c": "c26",
+            "id": "nd_zx",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "zxout"
+          },
+          {
+            "c": "c27",
+            "id": "se1",
+            "type": "SignExtend",
+            "celltype": null,
+            "label": "se1"
+          },
+          {
+            "c": "c28",
+            "id": "nd_sx",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "sxout"
+          },
+          {
+            "c": "c29",
+            "id": "a_add",
+            "type": "Addition",
+            "celltype": null,
+            "label": "add"
+          },
+          {
+            "c": "c30",
+            "id": "sl2",
+            "type": "BusSlice",
+            "celltype": null,
+            "label": "sl2"
+          },
+          {
+            "c": "c31",
+            "id": "nd_sum",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "sum4"
+          },
+          {
+            "c": "c32",
+            "id": "a_sub",
+            "type": "Subtraction",
+            "celltype": null,
+            "label": "sub"
+          },
+          {
+            "c": "c33",
+            "id": "sl3",
+            "type": "BusSlice",
+            "celltype": null,
+            "label": "sl3"
+          },
+          {
+            "c": "c34",
+            "id": "nd_dif",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "diff4"
+          },
+          {
+            "c": "c35",
+            "id": "a_mul",
+            "type": "Multiplication",
+            "celltype": null,
+            "label": "mul"
+          },
+          {
+            "c": "c36",
+            "id": "nd_mul",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "prod8"
+          },
+          {
+            "c": "c37",
+            "id": "a_div",
+            "type": "Division",
+            "celltype": null,
+            "label": "div"
+          },
+          {
+            "c": "c38",
+            "id": "nd_div",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "quo4"
+          },
+          {
+            "c": "c39",
+            "id": "a_mod",
+            "type": "Modulo",
+            "celltype": null,
+            "label": "mod"
+          },
+          {
+            "c": "c40",
+            "id": "nd_mod",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "rem4"
+          },
+          {
+            "c": "c41",
+            "id": "a_pow",
+            "type": "Power",
+            "celltype": null,
+            "label": "pow"
+          },
+          {
+            "c": "c42",
+            "id": "nd_pow",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "pow4"
+          },
+          {
+            "c": "c43",
+            "id": "a_neg",
+            "type": "Negation",
+            "celltype": null,
+            "label": "neg"
+          },
+          {
+            "c": "c44",
+            "id": "nd_neg",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "neg4"
+          },
+          {
+            "c": "c45",
+            "id": "a_up",
+            "type": "UnaryPlus",
+            "celltype": null,
+            "label": "up"
+          },
+          {
+            "c": "c46",
+            "id": "nd_up",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "pos4"
+          },
+          {
+            "c": "c47",
+            "id": "c_eq",
+            "type": "Eq",
+            "celltype": null,
+            "label": "eq"
+          },
+          {
+            "c": "c48",
+            "id": "lamp_eq",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "eqf"
+          },
+          {
+            "c": "c49",
+            "id": "c_ne",
+            "type": "Ne",
+            "celltype": null,
+            "label": "ne"
+          },
+          {
+            "c": "c50",
+            "id": "lamp_ne",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "nef"
+          },
+          {
+            "c": "c51",
+            "id": "c_lt",
+            "type": "Lt",
+            "celltype": null,
+            "label": "lt"
+          },
+          {
+            "c": "c52",
+            "id": "lamp_lt",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "ltf"
+          },
+          {
+            "c": "c53",
+            "id": "c_le",
+            "type": "Le",
+            "celltype": null,
+            "label": "le"
+          },
+          {
+            "c": "c54",
+            "id": "lamp_le",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "lef"
+          },
+          {
+            "c": "c55",
+            "id": "c_gt",
+            "type": "Gt",
+            "celltype": null,
+            "label": "gt"
+          },
+          {
+            "c": "c56",
+            "id": "lamp_gt",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "gtf"
+          },
+          {
+            "c": "c57",
+            "id": "c_ge",
+            "type": "Ge",
+            "celltype": null,
+            "label": "ge"
+          },
+          {
+            "c": "c58",
+            "id": "lamp_ge",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "gef"
+          },
+          {
+            "c": "c59",
+            "id": "s_shl",
+            "type": "ShiftLeft",
+            "celltype": null,
+            "label": "shl"
+          },
+          {
+            "c": "c60",
+            "id": "nd_shl",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "shl6"
+          },
+          {
+            "c": "c61",
+            "id": "s_shr",
+            "type": "ShiftRight",
+            "celltype": null,
+            "label": "shr"
+          },
+          {
+            "c": "c62",
+            "id": "nd_shr",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "shr6"
+          },
+          {
+            "c": "c63",
+            "id": "r_and",
+            "type": "AndReduce",
+            "celltype": null,
+            "label": "and"
+          },
+          {
+            "c": "c64",
+            "id": "lamp_rand",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "andr"
+          },
+          {
+            "c": "c65",
+            "id": "r_nand",
+            "type": "NandReduce",
+            "celltype": null,
+            "label": "nand"
+          },
+          {
+            "c": "c66",
+            "id": "lamp_rnand",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "nandr"
+          },
+          {
+            "c": "c67",
+            "id": "r_or",
+            "type": "OrReduce",
+            "celltype": null,
+            "label": "or"
+          },
+          {
+            "c": "c68",
+            "id": "lamp_ror",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "orr"
+          },
+          {
+            "c": "c69",
+            "id": "r_nor",
+            "type": "NorReduce",
+            "celltype": null,
+            "label": "nor"
+          },
+          {
+            "c": "c70",
+            "id": "lamp_rnor",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "norr"
+          },
+          {
+            "c": "c71",
+            "id": "r_xor",
+            "type": "XorReduce",
+            "celltype": null,
+            "label": "xor"
+          },
+          {
+            "c": "c72",
+            "id": "lamp_rxor",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "xorr"
+          },
+          {
+            "c": "c73",
+            "id": "r_xnor",
+            "type": "XnorReduce",
+            "celltype": null,
+            "label": "xnor"
+          },
+          {
+            "c": "c74",
+            "id": "lamp_rxnor",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "xnorr"
+          },
+          {
+            "c": "c75",
+            "id": "rp_r",
+            "type": "Repeater",
+            "celltype": null,
+            "label": "rep"
+          },
+          {
+            "c": "c76",
+            "id": "lamp_r",
+            "type": "Lamp",
+            "celltype": null,
+            "label": "rep"
+          },
+          {
+            "c": "c77",
+            "id": "mem",
+            "type": "Memory",
+            "celltype": null,
+            "label": "mem"
+          },
+          {
+            "c": "c78",
+            "id": "cn_a0",
+            "type": "Constant",
+            "celltype": null,
+            "label": "a0"
+          },
+          {
+            "c": "c79",
+            "id": "cn_a1",
+            "type": "Constant",
+            "celltype": null,
+            "label": "a1"
+          },
+          {
+            "c": "c80",
+            "id": "clk_m",
+            "type": "Clock",
+            "celltype": null,
+            "label": "mclk"
+          },
+          {
+            "c": "c81",
+            "id": "btn_ar",
+            "type": "Button",
+            "celltype": null,
+            "label": "marst"
+          },
+          {
+            "c": "c82",
+            "id": "btn_e",
+            "type": "Button",
+            "celltype": null,
+            "label": "me"
+          },
+          {
+            "c": "c83",
+            "id": "nd_r0",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "r0out"
+          },
+          {
+            "c": "c84",
+            "id": "nd_r1",
+            "type": "NumDisplay",
+            "celltype": null,
+            "label": "r1out"
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 84,
+          "nets": 52,
+          "lines": 43
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "词表锥案：outputs=[sum4]⇒加法链两行 kept=2（cellMap 只收被引颗，cN 恒全模型序）",
+      "tool": "graph.expr",
+      "file": "lexicon_full.djs",
+      "args": {
+        "outputs": [
+          "sum4"
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "path": "lexicon_full.djs",
+        "basis": {
+          "path": "lexicon_full.djs",
+          "bytes": 22723,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "outputs": [
+          "sum4"
+        ],
+        "cone": {
+          "roots": [
+            "sum4"
+          ],
+          "kept": 2,
+          "dropped": 41
+        },
+        "exprLines": [
+          "sum5 = x + y  // c29:Addition",
+          "sum4 = sum5[3:0]  // c30:BusSlice"
+        ],
+        "cellMap": [
+          {
+            "c": "c29",
+            "id": "a_add",
+            "type": "Addition",
+            "celltype": null,
+            "label": "add"
+          },
+          {
+            "c": "c30",
+            "id": "sl2",
+            "type": "BusSlice",
+            "celltype": null,
+            "label": "sl2"
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 84,
+          "nets": 52,
+          "lines": 2
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "两层档缺省 shallow：s1 出口悬空⇒0 行＋unconnectedOut=1 如实",
+      "tool": "graph.expr",
+      "file": "hier_shadow.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "hier_shadow.djs",
+        "basis": {
+          "path": "hier_shadow.djs",
+          "bytes": 1116,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "exprLines": [],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "in_clk",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c2",
+            "id": "in_s",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c3",
+            "id": "s1",
+            "type": "Subcircuit",
+            "celltype": "D",
+            "label": null
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 1
+        },
+        "counts": {
+          "cells": 3,
+          "nets": 2,
+          "lines": 0
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "两层档 expand=full：内层 DLATCH 行（宿主不发行——内层颗已覆同 net）",
+      "tool": "graph.expr",
+      "file": "hier_shadow.djs",
+      "args": {
+        "expand": "full"
+      },
+      "expect": {
+        "ok": true,
+        "path": "hier_shadow.djs",
+        "basis": {
+          "path": "hier_shadow.djs",
+          "bytes": 1116,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "full",
+        "exprLines": [
+          "q = DLATCH[c6](sig)  // c6:Dff"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "in_clk",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c2",
+            "id": "in_s",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c3",
+            "id": "s1",
+            "type": "Subcircuit",
+            "celltype": "D",
+            "label": null
+          },
+          {
+            "c": "c4",
+            "id": "s1/ic",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c5",
+            "id": "s1/i2",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c6",
+            "id": "s1/d1",
+            "type": "Dff",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c7",
+            "id": "s1/o1",
+            "type": "Output",
+            "celltype": null,
+            "label": null
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 1
+        },
+        "counts": {
+          "cells": 7,
+          "nets": 4,
+          "lines": 1
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "两层档 expand=none：Subcircuit 无端口表⇒UNKNOWN 支＋unknownPorts=1",
+      "tool": "graph.expr",
+      "file": "hier_shadow.djs",
+      "args": {
+        "expand": "none"
+      },
+      "expect": {
+        "ok": true,
+        "path": "hier_shadow.djs",
+        "basis": {
+          "path": "hier_shadow.djs",
+          "bytes": 1116,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "none",
+        "exprLines": [
+          "UNKNOWN[c3: Subcircuit](sig)  // c3:Subcircuit"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "in_clk",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c2",
+            "id": "in_s",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c3",
+            "id": "s1",
+            "type": "Subcircuit",
+            "celltype": "D",
+            "label": null
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 1,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 3,
+          "nets": 2,
+          "lines": 1
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "net 五病档：Not 两行＋裸 MEM 行（无任何 rd/wr 口——⛔ 静默丢）＋omissions 三计数",
+      "tool": "graph.expr",
+      "file": "drc_net5.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "drc_net5.djs",
+        "basis": {
+          "path": "drc_net5.djs",
+          "bytes": 2491,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "exprLines": [
+          "o = ~a  // c4:Not",
+          "u = ~t  // c5:Not",
+          "MEM[c13]()  // c13:Memory words=8 abits=2 bits=1"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "label": "a"
+          },
+          {
+            "c": "c2",
+            "id": "bus4",
+            "type": "Input",
+            "celltype": null,
+            "label": "bus"
+          },
+          {
+            "c": "c3",
+            "id": "in_u",
+            "type": "Input",
+            "celltype": null,
+            "label": "u"
+          },
+          {
+            "c": "c4",
+            "id": "g1",
+            "type": "Not",
+            "celltype": null,
+            "label": "g1"
+          },
+          {
+            "c": "c5",
+            "id": "g2",
+            "type": "Not",
+            "celltype": null,
+            "label": "g2"
+          },
+          {
+            "c": "c6",
+            "id": "out_o",
+            "type": "Output",
+            "celltype": null,
+            "label": "o"
+          },
+          {
+            "c": "c7",
+            "id": "out_t",
+            "type": "Output",
+            "celltype": null,
+            "label": "t"
+          },
+          {
+            "c": "c8",
+            "id": "s1",
+            "type": "Subcircuit",
+            "celltype": "HalfBits",
+            "label": null
+          },
+          {
+            "c": "c9",
+            "id": "s_a",
+            "type": "BusSlice",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c10",
+            "id": "s_b",
+            "type": "BusSlice",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c11",
+            "id": "zx",
+            "type": "ZeroExtend",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c12",
+            "id": "ok_ext",
+            "type": "ZeroExtend",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c13",
+            "id": "mem",
+            "type": "Memory",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c14",
+            "id": "bg",
+            "type": "BusGroup",
+            "celltype": null,
+            "label": null
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 1,
+          "unknownPorts": 0,
+          "unconnectedOut": 6
+        },
+        "counts": {
+          "cells": 14,
+          "nets": 5,
+          "lines": 3
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "三级流水线：DFF×3 行沿链序（组合 Not 各自独立成行）",
+      "tool": "graph.expr",
+      "file": "timing_pipeline.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "timing_pipeline.djs",
+        "basis": {
+          "path": "timing_pipeline.djs",
+          "bytes": 2656,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "exprLines": [
+          "net_1 = ~a  // c2:Not",
+          "net_2 = ~net_1  // c3:Not",
+          "net_3 = DFF[c4](clk, net_2)  // c4:Dff",
+          "net_4 = ~net_3  // c5:Not",
+          "net_5 = ~net_4  // c6:Not",
+          "net_6 = ~net_5  // c7:Not",
+          "net_7 = ~net_6  // c8:Not",
+          "net_8 = DFF[c9](clk, net_7)  // c9:Dff",
+          "net_9 = ~net_8  // c10:Not",
+          "o = DFF[c11](clk, net_9)  // c11:Dff",
+          "clk = CLK[c13]  // c13:Clock half-period=100ms"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c2",
+            "id": "g1",
+            "type": "Not",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c3",
+            "id": "g2",
+            "type": "Not",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c4",
+            "id": "d1",
+            "type": "Dff",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c5",
+            "id": "g3",
+            "type": "Not",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c6",
+            "id": "g4",
+            "type": "Not",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c7",
+            "id": "g5",
+            "type": "Not",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c8",
+            "id": "g6",
+            "type": "Not",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c9",
+            "id": "d2",
+            "type": "Dff",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c10",
+            "id": "g7",
+            "type": "Not",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c11",
+            "id": "d3",
+            "type": "Dff",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c12",
+            "id": "out_o",
+            "type": "Output",
+            "celltype": null,
+            "label": null
+          },
+          {
+            "c": "c13",
+            "id": "in_clk",
+            "type": "Clock",
+            "celltype": null,
+            "label": null
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 13,
+          "nets": 12,
+          "lines": 11
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "寄存器链：无 clk 的素 Dff＝DLATCH 行（clk 缺席支）",
+      "tool": "graph.expr",
+      "file": "reg_chain.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "exprLines": [
+          "q1 = DLATCH[c2](a)  // c2:Dff",
+          "n1o = ~q1  // c3:Not",
+          "o = DLATCH[c4](n1o)  // c4:Dff"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "label": "a"
+          },
+          {
+            "c": "c2",
+            "id": "d1",
+            "type": "Dff",
+            "celltype": null,
+            "label": "d1"
+          },
+          {
+            "c": "c3",
+            "id": "n1",
+            "type": "Not",
+            "celltype": null,
+            "label": "n1"
+          },
+          {
+            "c": "c4",
+            "id": "d2",
+            "type": "Dff",
+            "celltype": null,
+            "label": "d2"
+          },
+          {
+            "c": "c5",
+            "id": "out_o",
+            "type": "Output",
+            "celltype": null,
+            "label": "o"
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 5,
+          "nets": 4,
+          "lines": 3
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "干净件半加器：s/c 两行纯组合",
+      "tool": "graph.expr",
+      "file": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+expr/1"
+        },
+        "expand": "shallow",
+        "exprLines": [
+          "s = a ^ b  // c3:Xor",
+          "c = a & b  // c4:And"
+        ],
+        "cellMap": [
+          {
+            "c": "c1",
+            "id": "in_a",
+            "type": "Input",
+            "celltype": null,
+            "label": "a"
+          },
+          {
+            "c": "c2",
+            "id": "in_b",
+            "type": "Input",
+            "celltype": null,
+            "label": "b"
+          },
+          {
+            "c": "c3",
+            "id": "xor1",
+            "type": "Xor",
+            "celltype": null,
+            "label": "xor1"
+          },
+          {
+            "c": "c4",
+            "id": "and1",
+            "type": "And",
+            "celltype": null,
+            "label": "and1"
+          },
+          {
+            "c": "c5",
+            "id": "out_s",
+            "type": "Output",
+            "celltype": null,
+            "label": "s"
+          },
+          {
+            "c": "c6",
+            "id": "out_c",
+            "type": "Output",
+            "celltype": null,
+            "label": "c"
+          }
+        ],
+        "omissions": {
+          "dangling": 0,
+          "multiDriver": 0,
+          "undriven": 0,
+          "unknownPorts": 0,
+          "unconnectedOut": 0
+        },
+        "counts": {
+          "cells": 6,
+          "nets": 4,
+          "lines": 2
+        },
+        "truncated": false,
+        "caveats": [
+          "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+          "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+          "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+          "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+          "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线"
+        ]
+      }
+    },
+    {
+      "name": "反向自证锚：expand 词表外⇒BAD_ARGS 点名",
+      "tool": "graph.expr",
+      "file": "half_adder.djs",
+      "args": {
+        "expand": "deep"
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.expr 的 expand 词表外：\"deep\"（只认 none/shallow/full，缺省 shallow）"
+      }
+    },
+    {
+      "name": "反向自证锚：outputs 未知名⇒BAD_ARGS 带有效名前 30",
+      "tool": "graph.expr",
+      "file": "half_adder.djs",
+      "args": {
+        "outputs": [
+          "nope"
+        ]
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.expr 的 outputs 里 \"nope\" 不是本图的 net（有效名（前 30）：a, b, c, s）"
+      }
+    },
+    {
+      "name": "反向自证锚：outputs 空数组⇒BAD_ARGS（要收窄给名，不收窄别带键）",
+      "tool": "graph.expr",
+      "file": "half_adder.djs",
+      "args": {
+        "outputs": []
+      },
+      "expect": {
+        "__error": "GraphBadArgs",
+        "__msg": "graph.expr 的 outputs 给了空数组——要收窄就给 net 名，不收窄就别带这键"
+      }
+    }
+  ]
+}

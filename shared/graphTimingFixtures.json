@@ -1,5 +1,5 @@
 {
-  "why": "graph.timingShape（P1-3·时序结构近似 ⛔ 签核，设计稿 §3.4）内核的成对判据（正本＝shared/graphTiming.ts，镜像＝src-tauri/src/protocol.rs 的 graph_timing_shape_reply）：vitest（tests/unit/graphTiming.test.ts）与 cargo（graph_timing_shape_fixture_parity）各吃一遍。黄金 .djs＝timing_pipeline.djs（3 级流水线，级间 2/4/1 级组合＋clk 扇出 3）＋loop_and.djs（环⇒maxLevels null）＋half_adder.djs（无 reg＝0 级）。期望值 TS 正本现跑生成＝钉现行语义。",
+  "why": "graph.timingShape（P1-3·时序结构近似 ⛔ 签核，设计稿 §3.4）内核的成对判据（正本＝shared/graphTiming.ts，镜像＝src-tauri/src/protocol.rs 的 graph_timing_shape_reply）：vitest（tests/unit/graphTiming.test.ts）与 cargo（graph_timing_shape_fixture_parity）各吃一遍。黄金 .djs＝timing_pipeline.djs（3 级流水线，级间 2/4/1 级组合＋clk 扇出 3）＋loop_and.djs（环⇒maxLevels null）＋half_adder.djs（无 reg＝0 级）＋timing_unreached.djs（§7-8 有 reg 全不可达⇒maxLevels null——与「无 reg＝0」互为对照）。期望值 TS 正本现跑生成＝钉现行语义。",
   "cases": [
     {
       "name": "三级流水线全量：inputToReg 2 级／regToReg 4 级 pairs=2／clk 扇出 3／reset 恒空",
@@ -79,13 +79,14 @@
         "truncated": false,
         "basis": {
           "path": "timing_pipeline.djs",
-          "bytes": 2587,
+          "bytes": 2656,
           "parser": "graph.read+timing/1"
         },
         "caveats": [
-          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
           "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
-          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+          "regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）",
+          "resetTree 只认异步复位口（srst 不进树＝arst 语义保持）"
         ]
       }
     },
@@ -122,13 +123,14 @@
         "truncated": false,
         "basis": {
           "path": "timing_pipeline.djs",
-          "bytes": 2587,
+          "bytes": 2656,
           "parser": "graph.read+timing/1"
         },
         "caveats": [
-          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
           "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
-          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+          "regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）",
+          "resetTree 只认异步复位口（srst 不进树＝arst 语义保持）"
         ]
       }
     },
@@ -165,9 +167,10 @@
           "parser": "graph.read+timing/1"
         },
         "caveats": [
-          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
           "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
-          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+          "regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）",
+          "resetTree 只认异步复位口（srst 不进树＝arst 语义保持）"
         ]
       }
     },
@@ -203,9 +206,49 @@
           "parser": "graph.read+timing/1"
         },
         "caveats": [
-          "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
           "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
-          "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸"
+          "regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）",
+          "resetTree 只认异步复位口（srst 不进树＝arst 语义保持）"
+        ]
+      }
+    },
+    {
+      "name": "§7-8 红案·有 reg 但纯源全到不了：两段 maxLevels null（「没有路」⛔ 冒充 0 级路）——与半加器案「无 reg＝0」互为对照",
+      "tool": "graph.timingShape",
+      "file": "timing_unreached.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "timing_unreached.djs",
+        "combinationalLoopPresent": false,
+        "inputToReg": {
+          "maxLevels": null,
+          "worst": [],
+          "histogram": []
+        },
+        "regToReg": {
+          "maxLevels": null,
+          "worst": [],
+          "pairs": 0
+        },
+        "clockTree": {
+          "nets": []
+        },
+        "resetTree": {
+          "nets": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "timing_unreached.djs",
+          "bytes": 868,
+          "parser": "graph.read+timing/1"
+        },
+        "caveats": [
+          "levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
+          "regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）",
+          "resetTree 只认异步复位口（srst 不进树＝arst 语义保持）"
         ]
       }
     },
@@ -221,6 +264,75 @@
       "expect": {
         "__error": "GraphBadArgs",
         "__msg": "graph.timingShape 的 include 里 \"nope\" 不在词表（inputToReg/regToReg/clockTree/resetTree）"
+      }
+    },
+    {
+      "name": "时序全家福·环⇒maxLevels null＋clk 树 {dff:3,fsm:1}＋rst 树 {dff:1,memory:1,fsm:1}（srst 挂 rst 净不进树）＋mclk 树 {memory:2}",
+      "tool": "graph.timingShape",
+      "file": "lexicon_seq.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "lexicon_seq.djs",
+        "combinationalLoopPresent": true,
+        "inputToReg": {
+          "maxLevels": null,
+          "worst": [],
+          "histogram": []
+        },
+        "regToReg": {
+          "maxLevels": null,
+          "worst": [],
+          "pairs": null
+        },
+        "clockTree": {
+          "nets": [
+            {
+              "net": "clk",
+              "fanout": 4,
+              "reaches": {
+                "dff": 3,
+                "memory": 0,
+                "fsm": 1
+              }
+            },
+            {
+              "net": "mclk",
+              "fanout": 2,
+              "reaches": {
+                "dff": 0,
+                "memory": 2,
+                "fsm": 0
+              }
+            }
+          ]
+        },
+        "resetTree": {
+          "nets": [
+            {
+              "net": "rst",
+              "fanout": 3,
+              "reaches": {
+                "dff": 1,
+                "memory": 1,
+                "fsm": 1
+              }
+            }
+          ]
+        },
+        "note": "组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常",
+        "truncated": false,
+        "basis": {
+          "path": "lexicon_seq.djs",
+          "bytes": 6899,
+          "parser": "graph.read+timing/1"
+        },
+        "caveats": [
+          "levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具",
+          "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）",
+          "regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）",
+          "resetTree 只认异步复位口（srst 不进树＝arst 语义保持）"
+        ]
       }
     }
   ]

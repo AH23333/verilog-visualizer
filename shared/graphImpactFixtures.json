@@ -46,7 +46,6 @@
           "parser": "graph.read+impact/1"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）",
           "target 是 Subcircuit 实例⇒affectedFiles 由臂层扫工程档追加（哪些 .djs 引用了这颗 celltype）；内核只管本图"
         ],
@@ -100,7 +99,6 @@
           "parser": "graph.read+impact/1"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）",
           "target 是 Subcircuit 实例⇒affectedFiles 由臂层扫工程档追加（哪些 .djs 引用了这颗 celltype）；内核只管本图"
         ],
@@ -153,7 +151,6 @@
           "parser": "graph.read+impact/1"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
         ]
       }
@@ -201,7 +198,6 @@
           "parser": "graph.read+impact/1"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）",
           "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）",
           "target 是 Subcircuit 实例⇒affectedFiles 由臂层扫工程档追加（哪些 .djs 引用了这颗 celltype）；内核只管本图"
@@ -248,7 +244,6 @@
           "parser": "graph.read+impact/1"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
         ]
       }
@@ -332,7 +327,6 @@
           "parser": "graph.read+impact/1"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
         ]
       }
@@ -364,6 +358,53 @@
       "expect": {
         "__error": "GraphBadArgs",
         "__msg": "graph.impact 的 target.cell 不在图上：ghost（cell id 以 graph.read 的 cells[] 为准——词表外的 cell 在 unknownPorts 里如实列着）"
+      }
+    },
+    {
+      "name": "时序全家福·改 dff1⇒seqCellsReached 含 dff2（经 Mux 穿越）",
+      "tool": "graph.impact",
+      "file": "lexicon_seq.djs",
+      "args": {
+        "target": {
+          "cell": "dff1"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "target": {
+          "cell": "dff1"
+        },
+        "direct": {
+          "nets": [
+            "mxout",
+            "q1"
+          ],
+          "cells": [
+            "dff1",
+            "dff2",
+            "mx_d",
+            "nd_q1"
+          ]
+        },
+        "downstream": {
+          "seqCellsReached": [
+            "dff1",
+            "dff2"
+          ],
+          "ioReached": [
+            "nd_q1"
+          ],
+          "subcircuitPortsExited": []
+        },
+        "truncated": false,
+        "basis": {
+          "path": "lexicon_seq.djs",
+          "bytes": 6899,
+          "parser": "graph.read+impact/1"
+        },
+        "caveats": [
+          "direct/downstream＝cell 粒度（端口明细走 graph.cone 逐起点）；crossHierarchy 缺省 true（与 graph.cone 缺省 false 相反——设计稿：影响面不给穿透等于没做）"
+        ]
       }
     }
   ]

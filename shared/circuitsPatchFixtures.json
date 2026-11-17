@@ -1,0 +1,583 @@
+{
+  "why": "circuits.patchCell（R489·属性级回写，设计稿 GRAPH_EXPR_MCP_DESIGN §5）内核的成对判据（正本＝shared/circuitsPatch.ts，镜像＝src-tauri/src/protocol.rs 的 circuits_patch_* 族）：vitest（tests/unit/circuitsPatch.test.ts）与 cargo（circuits_patch_fixture_parity）各吃一遍同一份。黄金 .djs＝half_adder.djs（6 器件＋6 连线——patch 三键/delete 连带清线/Wire 目标拒）＋lexicon_full.djs（patch constant 字符串形）；病档案（重复 id/坏 JSON/顶层无 cells）走内联 text（黄金档只收干净样本）。期望值 TS 正本现跑生成＝钉现行语义；sha256 由两翼各自对同一份文本现算（同字节→同指纹）。⛔ 拍 nextText——JS stringify 保插入序、Rust serde_json 键字母序，语义等字节异（引擎差在册）；ok 支的写后文本语义断言在 vitest 翼直测。TOO_LARGE 写帽案不在本册（>2MB 夹具体量不值——两翼各自合成文本直测）。",
+  "cases": [
+    {
+      "name": "patch 单键 label（Xor 行改名）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "label": "sum_gate"
+        }
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "id": "xor1",
+          "action": "patch",
+          "changed": {
+            "label": {
+              "from": "xor1",
+              "to": "sum_gate"
+            }
+          },
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 12,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+patch/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          },
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "name": "patch 单键 type（Xor→Or）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "type": "Or"
+        }
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "id": "xor1",
+          "action": "patch",
+          "changed": {
+            "type": {
+              "from": "Xor",
+              "to": "Or"
+            }
+          },
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 12,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+patch/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          },
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "name": "patch 单键 net（IO 针换名）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "in_a",
+        "set": {
+          "net": "a_in"
+        }
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "id": "in_a",
+          "action": "patch",
+          "changed": {
+            "net": {
+              "from": "a",
+              "to": "a_in"
+            }
+          },
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 12,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+patch/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          },
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "name": "patch 多键（label+net 同颗 IO 一次改）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "out_s",
+        "set": {
+          "label": "sum",
+          "net": "s_out"
+        }
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "id": "out_s",
+          "action": "patch",
+          "changed": {
+            "label": {
+              "from": "s",
+              "to": "sum"
+            },
+            "net": {
+              "from": "s",
+              "to": "s_out"
+            }
+          },
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 12,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+patch/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          },
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "name": "no-op（同值 patch：unchanged:true、跳写盘 snapshot:null）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "label": "xor1"
+        }
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "id": "xor1",
+          "action": "patch",
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 12,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+patch/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          },
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "name": "patch constant（字符串形 \"0011\"→\"11\"）",
+      "file": "lexicon_full.djs",
+      "path": "lexicon_full.djs",
+      "args": {
+        "id": "cn_k",
+        "set": {
+          "constant": "11"
+        }
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "lexicon_full.djs",
+          "id": "cn_k",
+          "action": "patch",
+          "changed": {
+            "constant": {
+              "from": "0011",
+              "to": "11"
+            }
+          },
+          "counts": {
+            "cellsBefore": 186,
+            "cellsAfter": 186,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "lexicon_full.djs",
+            "bytes": 22723,
+            "parser": "raw-json+patch/1",
+            "sha256": "f6637c7f767afa851f4f02314e697a80574d4dcec75fbf19c4ab1dcd3d37f0df"
+          },
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "name": "delete＋连带清 3 根引用线（expectedSha256 闭环过闸）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "delete": true,
+        "expectedSha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "id": "xor1",
+          "action": "delete",
+          "removedWires": [
+            "w1",
+            "w3",
+            "w5"
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 8,
+            "wiresRemoved": 3
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+patch/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          },
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "name": "delete 无连线引用（inline 小档：removedWires 空）",
+      "text": "{\"cells\":[{\"id\":\"a\",\"type\":\"Not\"},{\"id\":\"b\",\"type\":\"And\"}]}",
+      "path": "mini.djs",
+      "args": {
+        "id": "a",
+        "delete": true
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "mini.djs",
+          "id": "a",
+          "action": "delete",
+          "removedWires": [],
+          "counts": {
+            "cellsBefore": 2,
+            "cellsAfter": 1,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "mini.djs",
+            "bytes": 59,
+            "parser": "raw-json+patch/1",
+            "sha256": "20ed807c1db42d771aad4e5aaf3a7376625cf366c16b2fab6caafa1b2f399b18"
+          },
+          "unchanged": false
+        }
+      }
+    },
+    {
+      "name": "BAD_ARGS：id 缺",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "set": {
+          "label": "x"
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 id 要非空 string（目标器件 id——graph.read 的 cells[].id 是真名表）"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set 非对象（串不收）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": "label=x"
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 set 要对象（键＝type/constant/label/net 子集，值全 string）——散件/串/数组不收"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set 空对象（无操作不收）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {}
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 set 至少给一键（type/constant/label/net）——空 set＝无操作不收"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set 词表外键 bits（结构字段第一期 ⛔ 动）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "bits": "4"
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 set 词表外键「bits」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 那族第一期 ⛔ 动）"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set 值非 string",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "label": 7
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 set.label 要 string（type/constant/net 非空；label 允许空串＝清空）"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set.type 空串（改成空类型＝毁行）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "type": ""
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "set.type 要非空——改成空类型＝毁行"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set.type=Wire（把器件改成连线＝结构手术）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "type": "Wire"
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set.constant 空串",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "cn_k",
+        "set": {
+          "constant": ""
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "set.constant 要非空——Constant 清成空串无意义；整行不要走 delete"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set 与 delete 互斥",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "label": "x"
+        },
+        "delete": true
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 set 与 delete 互斥——属性改写给 set，删行给 delete:true（一次一颗语义）"
+      }
+    },
+    {
+      "name": "BAD_ARGS：set/delete 都没给",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1"
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 要么给 set（属性改写）要么给 delete:true（删行）——什么都不给＝无操作不收"
+      }
+    },
+    {
+      "name": "BAD_ARGS：delete 非 boolean",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "delete": "yes"
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 delete 只收 boolean（删行给 true）——其他类型不收"
+      }
+    },
+    {
+      "name": "BAD_ARGS：expectedSha256 非 string",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "label": "x"
+        },
+        "expectedSha256": 123
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.patchCell 的 expectedSha256 要 string（改前档 sha256 hexdigest——改前先读拿指纹）"
+      }
+    },
+    {
+      "name": "BAD_ARGS：expectedSha256 失准（档被改——拒单带实测 sha）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "label": "x"
+        },
+        "expectedSha256": "deadbeef"
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "expectedSha256 失准——档在拿指纹后已被改（期望 deadbeef，实测 e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347）；重读拿新指纹再 patch"
+      }
+    },
+    {
+      "name": "NOT_FOUND：顶层查无 id（嵌图内层行第一期 ⛔ 直改）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "ghost",
+        "set": {
+          "label": "x"
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "NOT_FOUND",
+        "message": "顶层 cells 里查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改"
+      }
+    },
+    {
+      "name": "BAD_REQUEST：目标是连线行（isLink——连线是结构元素）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "w1",
+        "set": {
+          "label": "x"
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "id「w1」是连线行（isLink）——连线是结构元素，属性 patch 与删行第一期都 ⛔；改连线走画布重连"
+      }
+    },
+    {
+      "name": "BAD_REQUEST：set.constant 但该 cell 无 constant 字段（只改现有字段，⛔ 造新）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "xor1",
+        "set": {
+          "constant": "01"
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "这颗 cell（type=Xor）没有 constant 字段——set.constant 只改现有字段，造新字段第一期 ⛔（改行结构走画布）"
+      }
+    },
+    {
+      "name": "BAD_REQUEST：重复 id 病档（歧义写 ⛔）",
+      "text": "{\"cells\":[{\"id\":\"a\",\"type\":\"Not\"},{\"id\":\"a\",\"type\":\"And\"}]}",
+      "path": "dupe.djs",
+      "args": {
+        "id": "a",
+        "set": {
+          "label": "x"
+        }
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "cells 里 id「a」出现 2 次——病档（歧义写 ⛔）；先 graph.read 核对，修档走画布"
+      }
+    },
+    {
+      "name": "PARSE_ERROR：顶层没有 cells 数组",
+      "text": "{\"foo\":1}",
+      "path": "nocells.djs",
+      "args": {
+        "id": "a",
+        "set": {
+          "label": "x"
+        }
+      },
+      "expect": {
+        "kind": "verdict",
+        "receipt": {
+          "path": "nocells.djs",
+          "verdict": "PARSE_ERROR",
+          "hint": "顶层没有 cells 数组（.djs 是 {cells:[...]} 的 JSON 档）"
+        }
+      }
+    }
+  ]
+}

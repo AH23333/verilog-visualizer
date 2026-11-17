@@ -38,6 +38,11 @@ export interface DjsCellLike {
   order?: unknown; position?: { x?: unknown; y?: unknown }; inputs?: unknown; isLink?: unknown;
   source?: { id?: unknown; port?: unknown }; target?: { id?: unknown; port?: unknown }; netname?: unknown;
   subcircuitGraph?: { cells?: unknown };
+  // 词表扩展（§4.1）读的器件参数（存盘白名单 sandboxSerialize.DEVICE_PARAM_KEYS 内的字段）
+  polarity?: unknown; constant?: unknown; no_data?: unknown;
+  extend?: unknown; groups?: unknown; slice?: unknown;
+  abits?: unknown; rdports?: unknown; wrports?: unknown;
+  default_input?: unknown;
 }
 
 /** 超帽拒单（arm 折 TOO_LARGE 信封）——带实测数，⛔ 截断冒充全图。 */
@@ -59,15 +64,68 @@ function sortedIO<T extends DjsCellLike>(arr: T[]): T[] {
     || ((Number(a.position?.x) || 0) - (Number(b.position?.x) || 0)));
 }
 
+/**
+ * digitaljs 的 BusGroup/BusUngroup 把 `groups` 当**每组位宽的数组**用
+ * （`groups.entries()` 取 [下标, 位宽]、`groups.length` 算高度）。历史代码按
+ * Map 处理，于是：①Map 没有 `.length` → 原生高度 NaN（joint 报
+ * `<rect> attribute height: Expected length, "NaN"`）；②存档写成
+ * `Array.from(map.entries())` 的「[下标,位宽] 对」数组，回转给 digitaljs 后
+ * `bits += [0,4]` → NaN，且合线器端口整个错掉。
+ * 这里把三种历史形状统一成 digitaljs 原生的位宽数组。
+ * 原主在 src/lib/deviceParams.ts（构造期对称往返）；词表扩展（§4）后 shared 与
+ * src 两头都吃 ⇒ 搬到 shared 做唯一主人，deviceParams re-export 保 API。
+ */
+export function normalizeGroups(g: unknown): number[] | undefined {
+  if (g == null) return undefined;
+  if (g instanceof Map) return Array.from(g.values()).map(Number);
+  if (Array.isArray(g)) {
+    // 「[下标, 位宽] 对」数组（旧存档）→ 取位宽
+    if (g.length && g.every((e) => Array.isArray(e) && e.length === 2 && Number.isFinite(Number(e[1])))) {
+      return g.map((e) => Number((e as [unknown, unknown])[1]));
+    }
+    return g.map(Number);
+  }
+  return undefined;
+}
+
 /** 静态端口词表（器件类型 → 端口表）。`null`＝词表外/动态支（调用方接 Subcircuit 嵌图或进 unknownPorts）。
- *  Annotation＝词表内的纯注释盒：空端口且⛔ 算未知。 */
+ *  Annotation＝词表内的纯注释盒：空端口且⛔ 算未知。
+ *  覆盖面＝沙盒元件库全集（sandboxCatalog 类型清单）：沙盒存盘不归一化类型名（spawnCell 显式传
+ *  type、serialize 直落 c.get('type')），落什么读什么。端口名/方向/位宽/发射顺序照抄上游
+ *  digitaljs@0.14.2 cells/*.mjs 的 initialize（设计稿 §4.1 规格表）。
+ *  设计约束：graphDrc 的 known 判据拿裸 {type} 探针调这里 ⇒ 每个分支只凭 type 缺省就能出非 null 表。 */
 export function staticPorts(c: DjsCellLike): GraphPort[] | null {
   const t = String(c.type || '');
   const b = bitsOf(c);
+  /** 正整数兜底：参数丢/写坏退 dflt（⛔ NaN 进表——下游拿 bits 参与位宽比对）。 */
+  const pos = (v: unknown, dflt: number): number => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : dflt;
+  };
+  /** bits 对象子键（Mux/Arith/FSM 的 bits 是对象，bitsOf 只认数字）：写坏退 dflt。 */
+  const bk = (v: unknown, key: string, dflt: number): number =>
+    pos((v as Record<string, unknown> | undefined | null)?.[key], dflt);
+  /** 键在场检查（上游 `'x' in polarity` 族：值 0/1 都发端口，只看 presence）。 */
+  const has = (o: unknown, k: string): boolean =>
+    typeof o === 'object' && o !== null && Object.prototype.hasOwnProperty.call(o, k);
+  const pol = (typeof c.polarity === 'object' && c.polarity !== null ? c.polarity : {}) as Record<string, unknown>;
   switch (t) {
-    case 'Input': return [{ name: 'out', dir: 'out', bits: b }];
+    // —— IO 引脚与交互终端（io.mjs）：Button/NumEntry≡Input、Lamp/NumDisplay≡Output（沙盒 spawnCell
+    //    显式传 type ⇒ 存盘保留字面名）；Display7 恒 in 口、bits 缺省 8（display7.mjs:21/64）；
+    //    Clock 端口硬编码恒 1 位（io.mjs:456-458），存盘的 bits 字段不参与端口位宽 ——
+    case 'Input':
+    case 'Button':
+    case 'NumEntry': return [{ name: 'out', dir: 'out', bits: b }];
     case 'Output':
     case 'Lamp': return [{ name: 'in', dir: 'in', bits: b }];
+    case 'NumDisplay': return [{ name: 'in', dir: 'in', bits: b }];
+    case 'Display7': return [{ name: 'in', dir: 'in', bits: pos(c.bits, 8) }];
+    case 'Clock': return [{ name: 'out', dir: 'out', bits: 1 }];
+    case 'Constant': {
+      // io.mjs:399-400：位数＝常量串长度（构造期定端口；spawnCell 的 Constant 不带 bits 字段）
+      const s = typeof c.constant === 'string' ? c.constant : '';
+      return [{ name: 'out', dir: 'out', bits: s ? s.length : b }];
+    }
     case 'Not': return [{ name: 'in', dir: 'in', bits: b }, { name: 'out', dir: 'out', bits: b }];
     case 'And': case 'Or': case 'Xor': case 'Nand': case 'Nor': case 'Xnor': {
       const n = Number(c.inputs) > 0 ? Math.floor(Number(c.inputs)) : 2;
@@ -76,13 +134,132 @@ export function staticPorts(c: DjsCellLike): GraphPort[] | null {
       ps.push({ name: 'out', dir: 'out', bits: b });
       return ps;
     }
-    case 'Constant':
-    case 'Clock': return [{ name: 'out', dir: 'out', bits: b }];
-    case 'Dff': return [
-      { name: 'in', dir: 'in', bits: b },
-      { name: 'clk', dir: 'in', bits: 1 },
-      { name: 'out', dir: 'out', bits: b },
-    ];
+    case 'Dff': {
+      // dff.mjs:29-73：序＝in（no_data 时去）→out→ain+aload→clk→set→clr→srst→arst→en；
+      // polarity 键 presence 发口（值 0/1 只影响有效电平）；set/clr 是 bits 宽、其余控制口 1 位。
+      // polarity 缺省 {} ⇒ 素 Dff＝in/out 两口（透明锁存形态，黄金档 reg_chain/dff_loop 就是这形态）。
+      const ps: GraphPort[] = [];
+      if (!c.no_data) ps.push({ name: 'in', dir: 'in', bits: b });
+      ps.push({ name: 'out', dir: 'out', bits: b });
+      if (has(pol, 'aload')) {
+        ps.push({ name: 'ain', dir: 'in', bits: b });
+        ps.push({ name: 'aload', dir: 'in', bits: 1 });
+      }
+      if (has(pol, 'clock')) ps.push({ name: 'clk', dir: 'in', bits: 1 });
+      if (has(pol, 'set')) ps.push({ name: 'set', dir: 'in', bits: b });
+      if (has(pol, 'clr')) ps.push({ name: 'clr', dir: 'in', bits: b });
+      if (has(pol, 'srst')) ps.push({ name: 'srst', dir: 'in', bits: 1 });
+      if (has(pol, 'arst')) ps.push({ name: 'arst', dir: 'in', bits: 1 });
+      if (has(pol, 'enable')) ps.push({ name: 'en', dir: 'in', bits: 1 });
+      return ps;
+    }
+    case 'Mux': case 'Mux1Hot': case 'MuxSparse': {
+      // mux.mjs:32-59：序＝sel→out→in0..inN（out 在 ins 前）；out 位宽吃 bits.in；
+      // 行数：Mux=2^sel、Mux1Hot=sel+1、MuxSparse=inputs.length＋(default_input?1:0)。
+      // ⛔ 帽：垃圾档（超巨 sel/inputs）与 n 元门 inputs 同款不设防——回包 64KB 帽负责带 flag 截断，这里静默截断＝假表。
+      const selw = bk(c.bits, 'sel', 1);
+      const inw = bk(c.bits, 'in', 1);
+      const rows = t === 'Mux' ? 2 ** selw
+        : t === 'Mux1Hot' ? selw + 1
+        : (Array.isArray(c.inputs) ? c.inputs.length : 0) + (c.default_input === true ? 1 : 0);
+      const ps: GraphPort[] = [{ name: 'sel', dir: 'in', bits: selw }, { name: 'out', dir: 'out', bits: inw }];
+      for (let i = 0; i < rows; i++) ps.push({ name: `in${i}`, dir: 'in', bits: inw });
+      return ps;
+    }
+    case 'Negation':
+    case 'UnaryPlus': {
+      // arith.mjs：Arith11 族，bits 是 {in,out} 对象（spawnCell 同形）
+      return [
+        { name: 'in', dir: 'in', bits: bk(c.bits, 'in', b) },
+        { name: 'out', dir: 'out', bits: bk(c.bits, 'out', b) },
+      ];
+    }
+    case 'Addition': case 'Subtraction': case 'Multiplication': case 'Division':
+    case 'Modulo': case 'Power':
+    case 'ShiftLeft': case 'ShiftRight': {
+      // arith.mjs：Arith21/Shift 族，bits 是 {in1,in2,out} 对象
+      return [
+        { name: 'in1', dir: 'in', bits: bk(c.bits, 'in1', b) },
+        { name: 'in2', dir: 'in', bits: bk(c.bits, 'in2', b) },
+        { name: 'out', dir: 'out', bits: bk(c.bits, 'out', b) },
+      ];
+    }
+    case 'Eq': case 'Ne': case 'Lt': case 'Le': case 'Gt': case 'Ge': {
+      // arith.mjs：比较器 bits={in1,in2}（in1/in2 等宽）、out 恒 1 位
+      return [
+        { name: 'in1', dir: 'in', bits: bk(c.bits, 'in1', b) },
+        { name: 'in2', dir: 'in', bits: bk(c.bits, 'in2', b) },
+        { name: 'out', dir: 'out', bits: 1 },
+      ];
+    }
+    case 'AndReduce': case 'NandReduce': case 'OrReduce': case 'NorReduce':
+    case 'XorReduce': case 'XnorReduce':
+      // gates.mjs:142-155：归约门 in(bits)/out(1)
+      return [{ name: 'in', dir: 'in', bits: b }, { name: 'out', dir: 'out', bits: 1 }];
+    case 'Repeater':
+      // gates.mjs：Gate11 同宽直通
+      return [{ name: 'in', dir: 'in', bits: b }, { name: 'out', dir: 'out', bits: b }];
+    case 'ZeroExtend': case 'SignExtend': {
+      // bus.mjs:7-46：BitExtend in=extend.input、out=extend.output（缺省 {input:1,output:1}）
+      const ex = (typeof c.extend === 'object' && c.extend !== null ? c.extend : { input: 1, output: 1 }) as Record<string, unknown>;
+      return [
+        { name: 'in', dir: 'in', bits: pos(ex.input, 1) },
+        { name: 'out', dir: 'out', bits: pos(ex.output, 1) },
+      ];
+    }
+    case 'BusSlice': {
+      // bus.mjs:78-108：in=slice.total、out=slice.count（缺省 {first:0,count:1,total:2}）
+      const sl = (typeof c.slice === 'object' && c.slice !== null ? c.slice : { first: 0, count: 1, total: 2 }) as Record<string, unknown>;
+      return [
+        { name: 'in', dir: 'in', bits: pos(sl.total, 2) },
+        { name: 'out', dir: 'out', bits: pos(sl.count, 1) },
+      ];
+    }
+    case 'BusGroup':
+    case 'BusUngroup': {
+      // bus.mjs:114-175：BusRegroup 按 groups 逐组发 in0../out0..，再发合线对端（Σ 位宽）；groups 缺省 [1]
+      const gs = normalizeGroups(c.groups) ?? [1];
+      const side = t === 'BusGroup' ? 'in' : 'out';
+      const sum = gs.reduce((a, x) => a + pos(x, 1), 0);
+      const ps: GraphPort[] = [];
+      gs.forEach((w, i) => ps.push({ name: `${side}${i}`, dir: side, bits: pos(w, 1) }));
+      ps.push({ name: side === 'in' ? 'out' : 'in', dir: side === 'in' ? 'out' : 'in', bits: pos(sum, gs.length) });
+      return ps;
+    }
+    case 'Memory': {
+      // memory.mjs:34-89：rd 先 wr 后、口名 rd0/wr0 起；可选口看键 presence（*_polarity 在不在）。
+      // rd 口序＝addr→data→srst→arst→en→clk；wr 口序＝data→addr→en(no_bit_enable?1:字宽)→clk。
+      // rdports/wrports 缺省 []（纯组合 ROM/无写口形态仍 known）。
+      const w = pos(c.bits, 1);
+      const aw = pos(c.abits, 1);
+      const ps: GraphPort[] = [];
+      (Array.isArray(c.rdports) ? c.rdports : []).forEach((p, i) => {
+        const n = `rd${i}`;
+        ps.push({ name: `${n}addr`, dir: 'in', bits: aw });
+        ps.push({ name: `${n}data`, dir: 'out', bits: w });
+        if (has(p, 'srst_polarity')) ps.push({ name: `${n}srst`, dir: 'in', bits: 1 });
+        if (has(p, 'arst_polarity')) ps.push({ name: `${n}arst`, dir: 'in', bits: 1 });
+        if (has(p, 'enable_polarity')) ps.push({ name: `${n}en`, dir: 'in', bits: 1 });
+        if (has(p, 'clock_polarity')) ps.push({ name: `${n}clk`, dir: 'in', bits: 1 });
+      });
+      (Array.isArray(c.wrports) ? c.wrports : []).forEach((p, i) => {
+        const n = `wr${i}`;
+        ps.push({ name: `${n}data`, dir: 'in', bits: w });
+        ps.push({ name: `${n}addr`, dir: 'in', bits: aw });
+        if (has(p, 'enable_polarity')) ps.push({ name: `${n}en`, dir: 'in', bits: has(p, 'no_bit_enable') ? 1 : w });
+        if (has(p, 'clock_polarity')) ps.push({ name: `${n}clk`, dir: 'in', bits: 1 });
+      });
+      return ps;
+    }
+    case 'FSM': {
+      // fsm.mjs:37-42：固定四口 in(bits.in)/clk(1)/arst(1)/out(bits.out)——arst 无条件（polarity.arst 可缺）
+      return [
+        { name: 'in', dir: 'in', bits: bk(c.bits, 'in', 1) },
+        { name: 'clk', dir: 'in', bits: 1 },
+        { name: 'arst', dir: 'in', bits: 1 },
+        { name: 'out', dir: 'out', bits: bk(c.bits, 'out', 1) },
+      ];
+    }
     case 'Annotation': return [];
     default: return null;
   }
@@ -182,8 +359,12 @@ function flatten(cells: DjsCellLike[], expand: (typeof EXPANDS)[number]): Flatte
   return { devices, links, subs, unknown, portsById };
 }
 
-/** 读数主入口：文本进、回包出（verdict 支也在内＝文案一颗主人；超帽抛 GraphTooLarge、词表外抛 GraphBadArgs）。 */
-export function graphReadReply(path: string, bytes: number, text: string, opts: { expand?: unknown; include?: unknown }): Record<string, unknown> {
+/** 读数主入口：文本进、回包出（verdict 支也在内＝文案一颗主人；超帽抛 GraphTooLarge、词表外抛 GraphBadArgs）。
+ *  opts.envelopeCap（R488 内部选项，缺省 true＝回包 64KB 截断照旧）：false＝**模型层**免截——
+ *  与 Rust 侧层拆同构（protocol.rs 的 graph_model_json＝完整模型层无帽，帽只在 graph_read_reply
+ *  回信层）；graph.expr 内核传 false 拿完整模型（它自己另有 expr 输出帽拒单，⛔ 截断冒充全表达式）。
+ *  ⛔ 对外工具面不暴露该选项（arm 层不透传）。 */
+export function graphReadReply(path: string, bytes: number, text: string, opts: { expand?: unknown; include?: unknown; envelopeCap?: boolean }): Record<string, unknown> {
   const expand = (opts.expand === undefined ? 'shallow' : opts.expand) as (typeof EXPANDS)[number];
   if (!EXPANDS.includes(expand)) {
     throw new GraphBadArgs(`graph.read 的 expand 词表外：${JSON.stringify(opts.expand)}（只认 none/shallow/full，缺省 shallow）`);
@@ -339,7 +520,8 @@ export function graphReadReply(path: string, bytes: number, text: string, opts: 
   out.truncated = false;
 
   // 回包帽 64KB：截最长顶层数组折半留头（len>1 才候选），旗标/note 先进包再量
-  if (jsonBytes(out) > GRAPH_REPLY_CAP) {
+  // （envelopeCap:false＝模型层免截——见函数头注）
+  if (opts.envelopeCap !== false && jsonBytes(out) > GRAPH_REPLY_CAP) {
     out.truncated = true;
     out.note = `按 64KB 帽截断（截前 cells=${counts.cells}/nets=${counts.nets}/subcircuits=${counts.subcircuits}/unknownPorts=${flat.unknown.length}——⛔ 把截断当全图；用 include/expand 收敛重打）`;
     for (;;) {

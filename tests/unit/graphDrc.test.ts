@@ -20,8 +20,8 @@ const readGolden = (file: string) => {
 };
 
 describe('graph.drc 内核（P1-1a 七条连线层）——夹具对拍＋语义钉＋防漂移尺', () => {
-  it('① 四案夹具逐格对拍（与 cargo graph_drc_fixture_parity 吃同一份）', () => {
-    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(4);
+  it('① 八案夹具逐格对拍（与 cargo graph_drc_fixture_parity 吃同一份）', () => {
+    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(8);
     for (const c of fx.cases) {
       expect(c.tool, '本册只收 graph.drc').toBe('graph.drc');
       const text = readGolden(c.file);

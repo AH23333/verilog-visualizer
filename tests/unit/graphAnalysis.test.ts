@@ -24,8 +24,8 @@ const readGolden = (file: string) => {
 };
 
 describe('graph.cone 内核（P0-2 块A）——夹具对拍＋语义钉', () => {
-  it('① 16 案夹具逐格对拍（与 cargo graph_analysis_fixture_parity 吃同一份）', () => {
-    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(16);
+  it('① 21 案夹具逐格对拍（与 cargo graph_analysis_fixture_parity 吃同一份）', () => {
+    expect(fx.cases.length, '夹具颗数（⛔ 空册＝尺聋）').toBeGreaterThanOrEqual(21);
     for (const c of fx.cases) {
       expect(['graph.cone', 'graph.loops', 'graph.paths'], `${c.name}：工具面只该有分析族在册颗`).toContain(c.tool);
       const text = readGolden(c.file);

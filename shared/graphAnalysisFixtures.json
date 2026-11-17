@@ -58,7 +58,6 @@
           "parser": "graph.read+port-bfs"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
         ]
       }
@@ -142,7 +141,6 @@
           "parser": "graph.read+port-bfs"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
         ]
       }
@@ -204,7 +202,6 @@
           "parser": "graph.read+port-bfs"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
         ]
       }
@@ -260,13 +257,12 @@
           "parser": "graph.read+port-bfs"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
         ]
       }
     },
     {
-      "name": "寄存器链·depth=1（深度帽边界）",
+      "name": "寄存器链·depth=1（深度帽边界；§7-5 ②：帽上 seq 断点探针纯读——boundary 空才是正形，旧形探针照记 sequential）",
       "tool": "graph.cone",
       "file": "reg_chain.djs",
       "args": {
@@ -306,13 +302,7 @@
             "a"
           ],
           "boundary": {
-            "reached": [
-              {
-                "cell": "d1",
-                "port": "in",
-                "why": "sequential"
-              }
-            ]
+            "reached": []
           }
         },
         "total": 2,
@@ -323,7 +313,136 @@
           "parser": "graph.read+port-bfs"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "寄存器链·stopAt=io×depth=0（§7-5 ③：IO×深度帽交点＝io 界补漏，旧形 depth/io 双漏＋探针记帽外 net）",
+      "tool": "graph.cone",
+      "file": "reg_chain.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "stopAt": "io",
+        "depth": 0
+      },
+      "expect": {
+        "ok": true,
+        "path": "reg_chain.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            }
+          ],
+          "nets": [],
+          "boundary": {
+            "reached": [
+              {
+                "cell": "in_a",
+                "port": "out",
+                "why": "io"
+              }
+            ]
+          }
+        },
+        "total": 1,
+        "truncated": false,
+        "basis": {
+          "path": "reg_chain.djs",
+          "bytes": 961,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "半加器·fanout depth=2（§7-5 ①：探针纯读——帽外 net 不进 cone.nets，旧形记进 c/s）",
+      "tool": "graph.cone",
+      "file": "half_adder.djs",
+      "args": {
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "depth": 2
+      },
+      "expect": {
+        "ok": true,
+        "path": "half_adder.djs",
+        "from": {
+          "cell": "in_a",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "in_a",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "and1",
+              "portsReached": [
+                "in1",
+                "out"
+              ],
+              "depthMin": 1
+            },
+            {
+              "cell": "xor1",
+              "portsReached": [
+                "in1",
+                "out"
+              ],
+              "depthMin": 1
+            }
+          ],
+          "nets": [
+            "a"
+          ],
+          "boundary": {
+            "reached": [
+              {
+                "cell": "xor1",
+                "port": "out",
+                "why": "depth"
+              },
+              {
+                "cell": "and1",
+                "port": "out",
+                "why": "depth"
+              }
+            ]
+          }
+        },
+        "total": 3,
+        "truncated": false,
+        "basis": {
+          "path": "half_adder.djs",
+          "bytes": 1396,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
         ]
       }
@@ -404,7 +523,6 @@
           "parser": "graph.read+port-bfs"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
         ]
       }
@@ -478,7 +596,6 @@
           "parser": "graph.read+port-bfs"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
           "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
         ]
       }
@@ -528,7 +645,7 @@
           "parser": "graph.read+tarjan-scc"
         },
         "caveats": [
-          "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的人工反馈环也被断：漏报如实",
           "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
           "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
         ],
@@ -551,7 +668,7 @@
           "parser": "graph.read+tarjan-scc"
         },
         "caveats": [
-          "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的人工反馈环也被断：漏报如实",
           "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
           "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
         ]
@@ -573,7 +690,7 @@
           "parser": "graph.read+tarjan-scc"
         },
         "caveats": [
-          "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的人工反馈环也被断：漏报如实",
           "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
           "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
         ]
@@ -615,7 +732,7 @@
           "parser": "graph.read+port-paths"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的路径也被断：漏报如实",
           "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
         ]
       }
@@ -682,7 +799,7 @@
           "parser": "graph.read+port-paths"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的路径也被断：漏报如实",
           "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
         ]
       }
@@ -775,7 +892,7 @@
           "parser": "graph.read+port-paths"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的路径也被断：漏报如实",
           "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
         ]
       }
@@ -853,7 +970,7 @@
           "parser": "graph.read+port-paths"
         },
         "caveats": [
-          "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的路径也被断：漏报如实",
           "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
         ],
         "note": "组合环在场，路径枚举只在断环后有效（本回包为路径内去重的简单路径枚举，仍受 maxDepth/maxPaths 帽）；环：scc#1 cells=[g1,g2]"
@@ -876,6 +993,186 @@
       "expect": {
         "__error": "GraphBadArgs",
         "__msg": "to 端口不在图上：ghost::in"
+      }
+    },
+    {
+      "name": "时序全家福·Dff→Mux→Dff fanout（Mux 穿越到 dff2.in 断）",
+      "tool": "graph.cone",
+      "file": "lexicon_seq.djs",
+      "args": {
+        "from": {
+          "cell": "dff1",
+          "port": "out"
+        },
+        "direction": "fanout"
+      },
+      "expect": {
+        "ok": true,
+        "path": "lexicon_seq.djs",
+        "from": {
+          "cell": "dff1",
+          "port": "out"
+        },
+        "direction": "fanout",
+        "cone": {
+          "cells": [
+            {
+              "cell": "dff1",
+              "portsReached": [
+                "out"
+              ],
+              "depthMin": 0
+            },
+            {
+              "cell": "mx_d",
+              "portsReached": [
+                "in0",
+                "out"
+              ],
+              "depthMin": 1
+            },
+            {
+              "cell": "nd_q1",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 1
+            },
+            {
+              "cell": "dff2",
+              "portsReached": [
+                "in"
+              ],
+              "depthMin": 3
+            }
+          ],
+          "nets": [
+            "mxout",
+            "q1"
+          ],
+          "boundary": {
+            "reached": [
+              {
+                "cell": "dff2",
+                "port": "in",
+                "why": "sequential"
+              }
+            ]
+          }
+        },
+        "total": 4,
+        "truncated": false,
+        "basis": {
+          "path": "lexicon_seq.djs",
+          "bytes": 6899,
+          "parser": "graph.read+port-bfs"
+        },
+        "caveats": [
+          "跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）"
+        ]
+      }
+    },
+    {
+      "name": "时序全家福·Mux 组合反馈环（SCC 经 Mux 穿越边）",
+      "tool": "graph.loops",
+      "file": "lexicon_seq.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "lexicon_seq.djs",
+        "loops": [
+          {
+            "sccId": 1,
+            "cells": [
+              "g_n1",
+              "mx_fb"
+            ],
+            "netNames": [
+              "fb",
+              "fbn"
+            ],
+            "size": 4
+          }
+        ],
+        "total": 1,
+        "basis": {
+          "path": "lexicon_seq.djs",
+          "bytes": 6899,
+          "parser": "graph.read+tarjan-scc"
+        },
+        "caveats": [
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的人工反馈环也被断：漏报如实",
+          "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
+          "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）"
+        ],
+        "note": "组合环在场——路径枚举（graph.paths 的 all 档）只在断环后有效；仿真震荡/multiple sources 的头号嫌犯就是这族"
+      }
+    },
+    {
+      "name": "时序全家福·寄存器间最短径经 Mux（length 3：wire→cell→wire）",
+      "tool": "graph.paths",
+      "file": "lexicon_seq.djs",
+      "args": {
+        "from": {
+          "cell": "dff1",
+          "port": "out"
+        },
+        "to": {
+          "cell": "dff2",
+          "port": "in"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "path": "lexicon_seq.djs",
+        "from": {
+          "cell": "dff1",
+          "port": "out"
+        },
+        "to": {
+          "cell": "dff2",
+          "port": "in"
+        },
+        "mode": "shortest",
+        "paths": [
+          {
+            "hops": [
+              {
+                "cell": "dff1",
+                "port": "out",
+                "via": null
+              },
+              {
+                "cell": "mx_d",
+                "port": "in0",
+                "via": "wire"
+              },
+              {
+                "cell": "mx_d",
+                "port": "out",
+                "via": "cell"
+              },
+              {
+                "cell": "dff2",
+                "port": "in",
+                "via": "wire"
+              }
+            ],
+            "length": 3
+          }
+        ],
+        "total": 1,
+        "unreachable": false,
+        "truncated": false,
+        "basis": {
+          "path": "lexicon_seq.djs",
+          "bytes": 6899,
+          "parser": "graph.read+port-paths"
+        },
+        "caveats": [
+          "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的路径也被断：漏报如实",
+          "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1"
+        ]
       }
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "why": "graph.cdc（P2-2·时钟域候选——启发式，设计稿 §3.5）内核的成对判据（正本＝shared/graphCdc.ts，镜像＝src-tauri/src/protocol.rs 的 graph_cdc_reply）：vitest（tests/unit/graphCdc.test.ts）与 cargo（graph_cdc_fixture_parity）各吃一遍。黄金 .djs＝cdc_two.djs（两域：2 级直挂链 likely-synced＋裸直连 unsynchronized）＋timing_pipeline.djs（单域空报）＋reg_chain.djs（clk 悬空 note）＋half_adder.djs（无 Dff 双空）。期望值 TS 正本现跑生成＝钉现行语义。",
+  "why": "graph.cdc（P2-2·时钟域候选——启发式，设计稿 §3.5）内核的成对判据（正本＝shared/graphCdc.ts，镜像＝src-tauri/src/protocol.rs 的 graph_cdc_reply）：vitest（tests/unit/graphCdc.test.ts）与 cargo（graph_cdc_fixture_parity）各吃一遍。黄金 .djs＝cdc_two.djs（两域：2 级直挂链 likely-synced＋裸直连 unsynchronized）＋timing_pipeline.djs（单域空报）＋reg_chain.djs（clk 悬空 note）＋half_adder.djs（无 Dff 双空）＋cdc_multi_clk.djs（§7-8 多驱动时钟网 caveat 点名）。期望值 TS 正本现跑生成＝钉现行语义。",
   "cases": [
     {
       "name": "两域样例：likely-synced（2 级直挂链）＋unsynchronized（裸直连）各一条",
@@ -61,7 +61,7 @@
         "truncated": false,
         "basis": {
           "path": "cdc_two.djs",
-          "bytes": 2448,
+          "bytes": 2563,
           "parser": "graph.read+cdc/1"
         },
         "caveats": [
@@ -69,7 +69,7 @@
           "分频器输出被当新域（半正确）",
           "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
           "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
-          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，跨域路径经它们的穿越边被时序断边挡住＝漏报如实；扩域属后续刀）"
         ]
       }
     },
@@ -95,7 +95,7 @@
         "truncated": false,
         "basis": {
           "path": "timing_pipeline.djs",
-          "bytes": 2587,
+          "bytes": 2656,
           "parser": "graph.read+cdc/1"
         },
         "caveats": [
@@ -103,7 +103,7 @@
           "分频器输出被当新域（半正确）",
           "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
           "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
-          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，跨域路径经它们的穿越边被时序断边挡住＝漏报如实；扩域属后续刀）"
         ]
       }
     },
@@ -128,7 +128,7 @@
           "分频器输出被当新域（半正确）",
           "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
           "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
-          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，跨域路径经它们的穿越边被时序断边挡住＝漏报如实；扩域属后续刀）"
         ],
         "note": "有 Dff 的 clk 端口没接进任何 net（d1、d2）⇒它们不参与跨域判定（域标签缺席＝如实漏报，⛔ 猜一颗域）"
       }
@@ -154,7 +154,42 @@
           "分频器输出被当新域（半正确）",
           "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
           "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
-          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）"
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，跨域路径经它们的穿越边被时序断边挡住＝漏报如实；扩域属后续刀）"
+        ]
+      }
+    },
+    {
+      "name": "§7-8 红案·多驱动时钟网：root 只点名第一个 driver＋caveat 点名网清单（冲突由 graph.drc 管）",
+      "tool": "graph.cdc",
+      "file": "cdc_multi_clk.djs",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "path": "cdc_multi_clk.djs",
+        "domains": [
+          {
+            "name": "mclk",
+            "root": {
+              "cell": "c1",
+              "port": "out"
+            },
+            "seqCells": 1
+          }
+        ],
+        "crossings": [],
+        "truncated": false,
+        "basis": {
+          "path": "cdc_multi_clk.djs",
+          "bytes": 1171,
+          "parser": "graph.read+cdc/1"
+        },
+        "caveats": [
+          "同名时钟经不同端口进图会被判成两域（误报）",
+          "分频器输出被当新域（半正确）",
+          "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
+          "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
+          "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，跨域路径经它们的穿越边被时序断边挡住＝漏报如实；扩域属后续刀）",
+          "多驱动时钟网（mclk）的 root 只点名第一个 driver——多驱动冲突由 graph.drc 管"
         ]
       }
     }

@@ -184,7 +184,14 @@ export function drcReply(path: string, bytes: number, text: string, args: { rule
     }
     if (wanted.has('dangling-wire') && dangling) {
       issues.push({ rule: 'dangling-wire', severity: 'error', where: { link: lk.id }, msg: `悬空连线：端点未接在端口上（${lk.id}）` });
-      continue;   // 端点缺＝后面六条无从判（画布版同款 continue）
+      // §7-8 收口：dangling 后⛔ 整条 continue 吞同链 dead-link——端点缺只挡住端口级六条，
+      // cell 级「另一端指向已删件」仍可判（只对**存在的 id** 判，缺的那端无从判＝不误报）。
+      const srcDead = lk.srcId !== undefined && !sc;
+      const tgtDead = lk.tgtId !== undefined && !tc;
+      if (wanted.has('dead-link') && (srcDead || tgtDead)) {
+        issues.push({ rule: 'dead-link', severity: 'error', where: { link: lk.id, cell: srcDead ? lk.srcId : lk.tgtId }, msg: `连线指向已删除的部件（${srcDead ? lk.srcId : lk.tgtId}）` });
+      }
+      continue;   // 端口级六条仍无从判（dead-link 已在分支内补判）
     }
     if (wanted.has('dead-link') && (!sc || !tc)) {
       issues.push({ rule: 'dead-link', severity: 'error', where: { link: lk.id, cell: !sc ? lk.srcId : lk.tgtId }, msg: `连线指向已删除的部件（${!sc ? lk.srcId : lk.tgtId}）` });

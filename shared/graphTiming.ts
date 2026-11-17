@@ -9,10 +9,12 @@
  * **有环⇒maxLevels 如实 null＋note**（DAG 最长路在环上无定义——⛔ 编数）。
  *
  * 三段口径：
- *  · inputToReg：源＝纯输入源（Input/Clock/Constant 的 out），汇＝Dff.in；
- *  · regToReg：源＝Dff.out，汇＝Dff.in；pairs＝连通（源,汇）对数（逐源 BFS，预算与族同帽——撞帽 null 如实）；
- *  · clockTree/resetTree：net 级直算（并查集组＝电气同源，一 net 一树）；词表内时序端口只有 Dff.clk
- *    （无 arst/srst）⇒resetTree 恒空 nets:[]＋caveat 写明（⛔ 拿空树冒充「没有复位」）。
+ *  · inputToReg：源＝纯输入源（Input/Button/NumEntry/Clock/Constant 的 out），汇＝时序族 in 口（Dff/FSM）；
+ *  · regToReg：源＝时序族 out 口（Dff/FSM），汇＝时序族 in 口；Memory 无 in/out 口（rdN/wrN 族）
+ *    ＝不参与本段源汇（caveat 写明）；pairs＝连通（源,汇）对数（逐源 BFS，预算与族同帽——撞帽 null 如实）；
+ *  · clockTree/resetTree：net 级直算（并查集组＝电气同源，一 net 一树）；时钟口＝Dff.clk/FSM.clk/
+ *    Memory 的 rdNclk/wrNclk，复位口＝Dff.arst/FSM.arst/Memory 的 rdNarst（srst 不进树＝arst 语义保持）；
+ *    reaches 按类型实算 {dff,memory,fsm}。
  *
  * 双壳同臂：扩展壳 toolsDomain 直调本档；桌面 Rust 镜像＝protocol.rs `graph_timing_shape_reply`；
  * 成对判据＝`shared/graphTimingFixtures.json`（TS 现跑生成，生成器住 tests/.tmp-mcp-audit）。
@@ -23,14 +25,14 @@ import { buildCombGraph, loopsOnGraph, SEQUENTIAL_TYPES, GRAPH_ANALYSIS_BUDGET, 
 
 export const TIMING_INCLUDES = ['inputToReg', 'regToReg', 'clockTree', 'resetTree'] as const;
 
-/** 纯输入源词表（inputToReg 的起点族）。 */
-const PURE_SOURCE_TYPES: ReadonlySet<string> = new Set(['Input', 'Clock', 'Constant']);
+/** 纯输入源词表（inputToReg 的起点族）。Button/NumEntry≡Input、Clock/Constant 同为无入边的源。 */
+const PURE_SOURCE_TYPES: ReadonlySet<string> = new Set(['Input', 'Button', 'NumEntry', 'Clock', 'Constant']);
 
 const keyOf = (c: string, p: string) => `${c}::${p}`;
 const splitKey = (k: string): PortRef => { const i = k.indexOf('::'); return { cell: k.slice(0, i), port: k.slice(i + 2) }; };
 
 /** caveats 固定文案（文案闸：vitest 断言逐字在场——删一字即红）。 */
-export const TIMING_CAVEAT_SIGNOFF = 'levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具';
+export const TIMING_CAVEAT_SIGNOFF = 'levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具';
 
 type Adj = Map<string, Array<{ to: string; via: 'wire' | 'cell' }>>;
 interface WorstRow { from: PortRef; to: PortRef; levels: number }
@@ -115,7 +117,10 @@ function sectionOf(adj: Adj, sources: string[], sinkKeys: string[]):
     || (a.from.cell + '::' + a.from.port).localeCompare(b.from.cell + '::' + b.from.port)
     || (a.to.cell + '::' + a.to.port).localeCompare(b.to.cell + '::' + b.to.port));
   const histogram = [...histo.entries()].map(([levels, count]) => ({ levels, count })).sort((a, b) => a.levels - b.levels);
-  return { maxLevels: rows.length ? rows[0].levels : 0, worst: rows.slice(0, 3), histogram, truncated: false };
+  // §7-8 收口：空 rows 细分——无 reg（sinkKeys 空）＝0（「没有 reg」是 0 不是 null——半加器案钉死）；
+  // 有 reg 但全不可达＝null（「没有路」⛔ 冒充「0 级路」——与上面不可达免进 rows 同律，环案/截断案同款 null）。
+  const emptyMax: number | null = sinkKeys.length ? null : 0;
+  return { maxLevels: rows.length ? rows[0].levels : emptyMax, worst: rows.slice(0, 3), histogram, truncated: false };
 }
 
 /**
@@ -146,7 +151,8 @@ export function timingShapeReply(path: string, bytes: number, text: string, args
   const caveats: string[] = [
     TIMING_CAVEAT_SIGNOFF,
     '固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）',
-    'resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸',
+    'regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）',
+    'resetTree 只认异步复位口（srst 不进树＝arst 语义保持）',
   ];
 
   const { adj } = buildCombGraph({ cells: cells as never, nets: nets as never });
@@ -154,11 +160,15 @@ export function timingShapeReply(path: string, bytes: number, text: string, args
 
   const pureSources: string[] = [];
   const regSources: string[] = [];
+  const sinkKeys: string[] = [];
   for (const c of cells) {
     if (PURE_SOURCE_TYPES.has(c.type)) pureSources.push(keyOf(c.id, 'out'));
-    if (SEQUENTIAL_TYPES.has(c.type)) regSources.push(keyOf(c.id, 'out'));
+    // 时序族源汇：只认真实在场的 in/out 口——Memory 没有 in/out（rdN/wrN 口族），⛔ 造幻影键
+    if (SEQUENTIAL_TYPES.has(c.type)) {
+      if (c.ports?.some((p) => p.name === 'out')) regSources.push(keyOf(c.id, 'out'));
+      if (c.ports?.some((p) => p.name === 'in')) sinkKeys.push(keyOf(c.id, 'in'));
+    }
   }
-  const sinkKeys = cells.filter((c) => SEQUENTIAL_TYPES.has(c.type)).map((c) => keyOf(c.id, 'in'));
 
   const out: Record<string, unknown> = { ok: true, path, combinationalLoopPresent: loopPresent };
   // R481/#222 真因：上游 graphReadReply 的 64KB 回包帽先把 cells/nets 折半留头，
@@ -189,13 +199,26 @@ export function timingShapeReply(path: string, bytes: number, text: string, args
       out.regToReg = { maxLevels: s.maxLevels, worst: s.worst, pairs };
     }
   }
-  // 时钟/复位树：net 级直算（一 net 一树——并查集组＝电气同源）；不依赖 DAG（有环也照跑）
+  // 时钟/复位树：net 级直算（一 net 一树——并查集组＝电气同源）；不依赖 DAG（有环也照跑）。
+  // 端口按类型分派：Dff/FSM 的口名就是 clk/arst；Memory 是 rdNclk/wrNclk/rdNarst（后缀匹配）。
+  // reaches 按类型实算 {dff,memory,fsm}（旧形恒 {dff:n,memory:0,fsm:0}——词表扩展后三族都在树上）。
   const treeFor = (port: string) => {
     const rows: Array<Record<string, unknown>> = [];
     for (const n of nets) {
-      const dffHits = (n.members ?? []).filter((m) => m.port === port && SEQUENTIAL_TYPES.has(typeOf.get(m.cell) ?? ''));
-      if (!dffHits.length) continue;
-      rows.push({ net: n.name, fanout: dffHits.length, reaches: { dff: dffHits.length, memory: 0, fsm: 0 } });
+      const reaches = { dff: 0, memory: 0, fsm: 0 };
+      let fanout = 0;
+      for (const m of n.members ?? []) {
+        const ty = typeOf.get(m.cell) ?? '';
+        let hit = false;
+        if (ty === 'Dff' || ty === 'FSM') hit = m.port === port;
+        else if (ty === 'Memory') hit = port === 'clk' ? m.port.endsWith('clk') : m.port.endsWith(port);
+        if (!hit) continue;
+        fanout++;
+        if (ty === 'Dff') reaches.dff++;
+        else if (ty === 'Memory') reaches.memory++;
+        else if (ty === 'FSM') reaches.fsm++;
+      }
+      if (fanout > 0) rows.push({ net: n.name, fanout, reaches });
     }
     rows.sort((a, b) => String(a.net).localeCompare(String(b.net)));
     return { nets: rows };
