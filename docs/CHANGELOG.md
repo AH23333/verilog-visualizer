@@ -9,6 +9,345 @@
 
 ---
 
+## [R497] — 2026-11-17 UI 深审 P0×8＋已实证 P1 全量落刀（wb-found 34~42 九档，零 Rust 改动）
+
+> 用户令「全修」。前端 `src/` 为主：**P0×8**——①`old:''` 空串不再被当「全新文件」给删档钮
+> （34 P0-1＋40 G-2，36§1 勘误前提后病仍修）；②审批允许/拒绝回执失败仅 console.error →
+> approval/overlayStack 重构（Promise **恰结算一次**·卡保留/settle 语义·z-index 统一栈·Esc 只归
+> 含焦点浮层的唯一 capture 路由器——顺带收 P1#2/#4/#5）；③终端 tab 同屏双 tabpanel → 输出体
+> `hidden={tab !== 'output'}` 一行（保 outBodyRef/scroll-follow 的 DOM 不拆）；④影子令牌绕过
+> 三档主题 → themeTokens 别名层收编 6 颗（`--ide-status-hover` 等 5＋`--vscode-icon-startForeground`，
+> 新令牌 `--vv-link-hover`；**ide.css 本体一字未动**）；⑤崩溃恢复 StrictMode 永不触发（crashBoot）；
+> ⑥停止 agent 后订阅/Promise 悬挂清理；⑦全局快捷键穿透模态层（onKey 开头 modalOpen 统一守卫）；
+> ⑧布局持久化全局单键多窗互覆（`layoutKeyFor` 按窗分键＋`statusKnown` 延迟挂载）。**P1/深审坐实**：
+> G-1 连点「丢弃这块」hunk reindex 必败 → `revertHunks` 原始 content＋已丢集合一次性合成
+> （⛔ 动 translator）；36§1 threadStore read-await-write 条件性丢写（写串行化）＋36§2 abort 分支
+> 跳过 `await done`；I-1 告警横幅三档对比度全 FAIL → 成对令牌（`--vv-bg-warning-banner` 0.95 橙实底
+> ＋新 `--vv-fg-on-warning-banner` 白字，hcDark #b8860b 保留，B74 值纪律未动；⛔ 未重映射
+> `--vscode-editorWarning-foreground`——那是「warning on editor」正当消费）；J-1 符号索引无代次 →
+> generation 计数仅当代写回（旧代慢返回不再污染新索引/清 inflight）；J-2 两处全量 `Promise.all` →
+> 新共享 `mapWithConcurrency(items, limit, fn)`（worker 池·输出序＝输入序，帽 8 与上游纪律对齐）；
+> 39 C-1 覆盖移动双份无提示 → `partials`/`copyLanded` 台账＋flash 合并句「目标已是两份，请手动
+> 处理源」；38 B-1 编译期旧图与 R160 注释自相矛盾 → 裁决**保留旧图防闪烁**＋注释口径钉死＋横幅
+> 说破（`正在编译…（画布暂显上一份电路）`）；37§1 替换撤销差集 → 纯前端诚实化（
+> `uncoveredReplaceCount` 回包差集＋undoLastReplace 说破句＋replaceNote 分脸；**完整宿主侧撤销
+> 需新 RPC 另案**，search.rs 未动）。**验收含一次假红大分诊**（44 号档 §9 方法论）：全套曾 122 败
+> ＝vitest 缓存损坏（删 `node_modules/.vite` 即愈——多代理共享机器并发跑测试可互踩缓存）＋高负载
+> 5s testTimeout 假红（失败集每跑换脸、零断言败、逐文件单跑全绿）；**241 文件×2828 格逐文件全绿
+> 取证**＋**空载末跑全套整绿 2828/2828（29.1s）**＋tsc 0。新测试文件 themeShadowAliases.test.ts＋七文件追加；i18n en.ts 新键七颗；M12
+> segOf 窗 4200→5200 机械调窗追记留痕。详见 `docs/wb-found/44`。
+
+---
+
+## [R496] — 2026-11-16 fs.copyPath／fs.revealInOS 两颗 ui→mcp 升面（33 号档 §4 施工刀）
+
+> 用户终裁**升 2 颗**（compile.auditBindings 同核重复不升）：两壳 MCP 册各 60→**62**。
+> 语义钉死：`fs.copyPath` mcp 面＝**绝对路径（正斜杠形）进系统剪贴板**（⛔ `copy_path_at`
+> 文件拷贝同名不同义——33 号档 §4 二次勘误预警在施工中兑现为拒单注释）；`fs.revealInOS`
+> ＝explorer 亮颗，回包 `{ok:true}` 剥 path 回显。桌面新实体：`clipboard_write_text`
+> （windows_sys SetClipboardData 全家；**windows-sys 0.61.2 事实修正两处**：GlobalFree 住
+> `Win32::Foundation`、SetClipboardData 返 HANDLE 用 `.is_null()`）＋`reveal_in_os_mcp`
+> （SpawnFx 五针＋预检空白 BAD_ARGS／查无 NOT_FOUND）＋新单测（不摸 fx）＋生产 open_path
+> 闭包改调抽取体 `open_path_in_explorer`（零行为变化）。名册四层：DESKTOP_TOOLS 两条目＋
+> 契约 surfaces 两行＋apiRequired/mcpArgTypes 手编（无生成器实体——两把对账尺验）＋
+> desktopReplyFaces excluded 两条（真写剪贴板/开 explorer＝宿主全局态打不得）。差分两翼
+> 基线重录 118 行：＋2 blankuri 案、**销 `surface.fs.*` 两支旧拒单探针**（升面后放行＝探针
+> 失效，SURFACE_DENIED 证人留 `surface.compile.auditBindings`）。**顺带三勘误**（升面照出
+> 的老账）：① 闸②「surfacesGlobal.mcp=false」格**从没测到总开关半边**（载体 fs.copyPath
+> ui-only 空转，升面后 resolved 现形）＝补 `.vv/api.json` 种子真测总闸；② selfClaims 两锚
+> 60→62；③ `unregistered_tool_asks_the_contract_before_answering` ①臂换靶
+> compile.auditBindings。数钉全棘轮：注册表/ids 62、读面 33→**35**（write 27 不变）、
+> mcpBridge 62、差分台「mcp 面 62 颗」、`API_REFERENCE.md` regen（漂移一次红＝设计内）。
+> **r495c 两壳依次错开测毕**（读数 `.tmpbuild/r496-shells.json`）：桌面轮（根管 nonce）62 颗
+> 在册＋两颗新面拒单支全对（BAD_ARGS×3/NOT_FOUND）＋copyToSandbox 沙盒轮 4/4；扩展轮
+> （旧基名管，dist 编译期打包契约⇒先重建 extension.cjs）全册 80 中 **mcp 面 62**＋拒单支全对
+> ＋首跑吃工作区信任闸 BAD_REQUEST（fail-closed 正确顺带验讫）⇒信任豁免后 12/12；两壳退出
+> ＋`%TEMP%` 证人与探针件 19 件全清。
+> 验证：vitest **2779/2779**＋cargo **427 passed/1 ignored**＋tsc 0（串行跑）。
+> 详见 `docs/wb-found/43`。
+
+---
+
+## [R495b] — 2026-11-16 ⑦真实用户视角全面测试＋AI 端到端收口
+
+> 用户反馈⑦收口批。**三探针全绿**：r495UserFeedbackProbe 18 项 **15 PASS/0 FAIL/
+> 3 UNPOINTED**（①③④⑤⑥逐一点验；3 UNPOINTED＝②⑦分流专项＋⑥空态——线程已积
+> 12 条消息，空态脸仅线程空时渲染，本壳 16-PASS 轮已验绿，⛔ 硬凑）；r495ExpandProbe
+> **6/6**（②专项：三态裁切＋重开回原＋scroll 跟随，权威读数＝__innerPaper.options.width）；
+> r495AiE2eProbe **8/8×2**（⑦专项：AI 面板真机多轮——r1 从 0 构建 counter.v 26.2s/
+> 245B、r2 改 16 位向上 22.9s/250B、r3 只读分析 9.5s，每轮 user +1 无双发，审批卡两
+> 形态＋模型错误脸＋停止钮）。**轮②③两跑败因复盘结案＝探针 bug 非产品缺陷**：trace
+> 铁证（.vv/audit/trace-*.jsonl）agentRun 只有两发——R2 的从未发生（探针在 R1 未收口
+> 时点 Send，禁用钮无 onClick，程序化 click 空操作）；「240s 迟滞」实为 R3 分析轮误记
+> （+258.9s，ms=10.9 立即）；「running 恒真」＝Cancel 钮恒渲染闲时只 disabled 的伪
+> 信号。独立复现（spawn 侧车＋VV_OC_DEBUG=1）证 sidecar 层 session.idle ~1ms、两轮
+> 7-9s 收口。**夹带产品修复两颗**：① agent_oc.rs `sidecar_script_in` 加
+> prefer_resource——换根/仓外 cwd 下 tauri 资源映射解析抛 ENONET 找不到侧车脚本，
+> 兜底序＝release resource→dev 仓内活脚本→PATH；② AIPanel.tsx L668 假注释纠错
+> （「Cancel 不在跑＝不画」是假的——Cancel 恒渲染闲时 disabled，Send 才是真禁用＝
+> 禁用时无 onClick；此假注释误导了探针第一版 running 信号）＋AssistantMessage 加
+> data-workbench-ai-assistant-message 锚。探针纪律沉淀（@assistant-ui dist 实读）：
+> 真 running 信号＝Cancel 钮 disabled 反相；发消息必须验证「真吃掉」（点前取 user
+> 计数点后验增长——点后取＝双发 bug 亲踩）。验证：vitest **2779/2779（35.79s——与
+> cargo 并行首跑 4 假红、空载复跑全绿，失败集跨跑不同＝零真回归）**＋cargo **426/426
+> （100.37s）**＋tsc 0。详见 `docs/wb-found/32`。
+
+---
+
+## [R495] — 2026-11-16 用户反馈六连修（①铃铛～⑥AI 面板）
+
+> 用户真实试用后七连反馈的①～⑥全修：**①通知铃铛「点不开」**＝假象——面板挂在铃铛 wrap
+> 里被 `.ide-statusbar` 的 `overflow:hidden` 整颗裁掉，修法＝`createPortal` 到 body＋
+> `.ide-notice-center` fixed 右下角 z-950（<模态 1000）＋点外/Esc 关；**②展开图关侧栏/
+> 底栏被截断**＝paper SVG 尺寸 fit 时一次性钉死，修法＝ResizeObserver 观察宿主、回调
+> setDimensions 跟随（⛔ 回调里 scaleContentToFit——手动缩放不被推翻）、卸载 disconnect；
+> **③** SourcePanel 工具条编译钮改 icon-only 绿 ▶（保 `vv-source-act` 类＋DOM 首位——
+> p92/r164/r370 活闸全结构锚）＋新增部件绑定钮（codicon-link、域闸 verilog/sandbox、
+> openBindingPicker 接线、失败 flashNote）；**④**「树不要屏蔽文件」＝已删目录行该撤走
+> ——fetchDir catch 分流 `classifyDiskError==='deleted'`（判官唯一＝externalChange）且
+> 根豁免 → 摘缓存＋父层强制重读（parentDirOf——r90 单主闸 ⛔ lastIndexOf 私写），其余
+> 失败错误脸照旧；**⑤**编译日志直播进 BottomPanel Output tab（真 PTY 不可行——编译在
+> web worker）——outputChannels 六函数台账（agentChannel 同形、关面板不丢流）＋
+> useHostCompile 发布＋compile 臂直播优先/档案让位＋运行钮存盘成功才派
+> vv-panel-focus-output 伴开面板；**⑥**AI 面板 Copilot Chat 拉齐——sparkle 题头＋空态
+> 居中欢迎面＋send 图标钮＋用户气泡尾角形；i18n 新键两颗（查看部件绑定/AI 助手）。
+> 新增夹具 16 格（2763→2779），各刀先红后绿。验证：vitest 2779/2779（35.06s）＋cargo
+> 426/426（62.30s，零 Rust 改动）＋tsc 0。画布编译抽屉保留。⑦（真实用户视角全面测试＋
+> AI 端到端）待做。详见 `docs/wb-found/31`。
+
+---
+
+## [R494] — 2026-11-16 fs.appendTextFile 写前审批 diff 卡面（R491 §7 遗 · #233）
+
+> 施工第十一刀＝R491 §7 留后续的同族第二颗写工具：fs.appendTextFile 写前审批看 diff（两壳
+> 同臂）。与 fs.writeTextFile 同一颗惰性钩子形，但右档＝**合并预览**（盘上现文＋追加段——
+> `appendSourceText`／`append_text_tool` 读旧→拼接→覆写的同款算式），人看到的是「追完之后
+> 整颗档长什么样」。四态与 R491 同形：正常／新档（目标不在＝created 预览，父目录不在的
+> NOT_FOUND 拒留给实体那半）＝old+new 双串；超帽（单侧 WRITE_DIFF_CAP=200KB——追加面最
+> 常见＝往大档上追）＝capped；非 UTF-8 旧档＝unreadable；坏路径＝unavailable。桌面＝
+> `write_diff_preview` 扩 fs.appendTextFile 臂（root_rel_of 的名随 tool 走，⛔ 抄死）；扩展＝
+> toolsFs.ts fs.appendTextFile 补 diffPreview 惰性钩子（旧档非 UTF-8＝undefined ⛔ 替换符
+> 冒充——那枪追加面本来也会被 UTF-8 闸拒）。证人：cargo 新测
+> `append_diff_preview_rides_the_approval` 五案＋⑥预览 ⛔ 落笔（FakeHost 台账逐案对形）＋
+> vitest extensionHost 新行为格（vscode.diff 两拍流——左＝盘上现文、右＝合并预览；第二拍
+> 点头＝真追加，既有内容一字不动）。变异自证两轮红→绿：桌面摘 `{old}` 合并→cargo ①红；
+> 扩展摘 oldText 拼接→行为格红。验证：cargo 426/426＋vitest 2763/2763（30.13s）＋tsc 0；
+> 高负载假红两跑分诊（失败集跨跑不同＋`Test timed out in 5000ms` 主导＋单档复跑全绿＋末跑
+> 空载全绿——R486/R489/R493 先例），零真回归。详见 `docs/wb-found/30`。
+
+---
+
+## [R493] — 2026-11-16 sys.runTests 测试窄门（§8.4-2 · #232）
+
+> 施工第十刀＝审查档 §8.4-2 测试窄门（§8 自修五步环第 4 步的轨道，契约第 82 颗·两壳同臂）。
+> 「agent 改完想自己跑测试」的窄出口：**⛔ 自由命令**——suite 枚举两支（vitest＝`pnpm test`
+> 工程根、cargo＝`cargo test` src-tauri），可选 filter（vitest＝档名子串、cargo＝测试名
+> 子串），无 allowShell 开关（窄门即替代非并列——sys.exec 的 T3 门⛔ 挂它）。perm/sideEffects
+> ＝process、每枪一张 HITL 卡（approvalFacts 第 10 颗两壳＋夹具 14 案），回包
+> `{exitCode,timedOut,exitMs,stdout,truncated,tail}` 与 sys.exec 同族，**⛔ rollback**——
+> 测试不改工程，摘回退点＝白摘。**filter 三闸全在 spawn 之前**：字符集白名单（字母/数字/
+> _-:./ 与空格——cmd 元字符一概不在场；pnpm 在 Windows 是 .cmd，两壳同走 cmd /C，filter
+> 永远落实参位）＋分词级拒 `-` 开头（`--config` 那族旗注入整串拒）＋RT-08 浅防线照搬
+> （`.vv/audit`/`.vv/tools`）；无测试面（根无 package.json／src-tauri 无 Cargo.toml）＝
+> BAD_REQUEST。**帽 300s**（测试比 exec 慢：本仓 cargo 全量 67s、vitest 高负载 133s——
+> 120s 会把正路也掐了）；输出头尾各 4KB 与 sys.exec 同纪律。扩展壳 toolsShell
+> `TESTS_TIMEOUT_MS` 独立帽（⛔ 与 sys.exec 的 120s 共用）；桌面壳 mcpserver `run_tests`
+> 与 `run_shell` 三处分家（固定前缀／无开关／无回退点）。facts：`{kind:'runTests',suite,
+> filter?}`（filter 空串＝键不在场⇔ TS undefined 归一——cargo 成对判是全等）；i18n 两壳
+> EN 键两句（整套全量／过滤到）。钉与账：差分翼 `sys.runTests.normal`（NOT_APPROVED 案）
+> 两翼基线重录；extensionHost 行为格（摇头零跑＋五拒全在 spawn 前——suite 白名单外／旗
+> 注入×2／字符集／RT-08／无测试面）＋cargo `sys_run_tests_refuses_before_spawn_on_all_five_gates`
+> 同判；desktopReplyFaces excluded 案（approved 支＝真跑套件分钟级＋测测试的递归打不得，
+> pairWhy 说清）＋contractReturns EXCLUDED 同认；spawnFlags 棘轮 mcpserver.rs
+> creation_flags 2→**3**（run_tests 同压 CREATE_NO_WINDOW——黑窗规矩同罩窄门）；
+> vscodeShell/tauriMirror MCP_WRITE 26→27；未信工作区名单两壳同收。颗数闸全棘轮：gates.rs
+> 81→**82**＋审批档 8→**9**、mcp 注册表 59→**60**、写面切分 26→**27**、approving 8→**9**、
+> 差分「60 颗逐颗有案」、read 33 不动（runTests 落写面）；selfClaims 三 claim；docs 现读
+> 五处同步（81→82）；api:doc 漂移红一次→再生成→绿。变异自证：摘 factsOf runTests 卫兵→
+> approvalCardCollapse ⑤夹具格红 2（案 13/14）→还原绿。假红分诊一次：cargo 全量撞
+> sys_get_status×two_thousand_shots 并行竞态（R486/R489 同款先例）——单跑绿＝零真回归。
+> 验证：cargo 425/425（44.54s）＋vitest 2762/2762（21.95s）＋tsc 0。详见 `docs/wb-found/29`。
+
+---
+
+## [R492] — 2026-11-15 sys.reloadHost 宿主重启（§8.4-1 · #231）
+
+> 施工第九刀＝审查档 §8.4-1 宿主重启（§8 自修五步环第 4 步的轨道，契约第 81 颗·两壳同臂）。
+> 「装了新工具/改了设置要人手重启才生效」的 agent 侧出口：perm/sideEffects＝process 与
+> sys.exec 同档，每枪一张 HITL 卡（approvalFacts 第 9 颗两壳＋夹具 12 案），零参，回包
+> `{restarting:boolean}`——**回包先走、重启垫后**：扩展壳＝toolsShell RESTART_DELAY_MS=400
+> 垫片后 `workbench.action.restartExtensionHost`；桌面壳＝mcpserver write_tool 臂分离线程
+> 750ms 垫片后 `handle.restart()`。中枪瞬间的账：扩展壳 **C7 预落账**（宿主重启带走内存审计
+> 缓冲——toolRegistry 先落一行 `auditToolCallNow(ref=sys.reloadHost.dispatch)` 当场 flush；
+> ⬌ 桌面壳账一行一写无此忧）。**factsOf 盲票清账副案（r422 同族病批量收）**：appendTextFile
+> （R456 起桌面有臂）／patchCell（R489）／reloadHost（本批）三颗 `facts_for` 供了事实而
+> approvalClient `factsOf` 折 none＝审批卡那句「这次动的是什么」整行消失——三卫兵一次补齐，
+> 新格 approvalCardCollapse ⑤ 吃 approvalFactsFixtures **全 12 案逐案过 factsOf**（夹具自动
+> 长尺，再现盲票即红）；夹具侧顺带补 appendTextFile 案（R456 成对豁免清账——"tail line\n"
+> bytes:10）。rewind 仍留 deferred（agent_oc.rs ⚠ 注明归前端线同批＝刻意延后）。钉与账：
+> 差分翼 `sys.reloadHost.normal`（NOT_APPROVED 案）两翼基线重录；desktopReplyFaces 名册
+> excluded 案（approved 支＝真重启拆台架打不得，pairWhy 说清）＋contractReturns EXCLUDED
+> 同认；vscodeShell/tauriMirror MCP_WRITE 拍板册 25→26；契约 description 归注册表（mcp-only
+> 颗⛔ 带 description——contractSchemas ⑤ 家法）；未信工作区块名单两壳同收（toolRegistry／
+> toolsDomain）。颗数闸全棘轮：gates.rs 80→**81**＋审批档 7→**8**、mcp 注册表 58→**59**、
+> 写面切分 25→**26**、差分「59 颗逐颗有案」、read 33 不动（reloadHost 落写面）；selfClaims
+> 三 claim；docs 现读五处同步（80→81）；i18n 两壳 EN 键。变异自证：摘 factsOf reloadHost
+> 卫兵→夹具格红（案 12）→还原绿。验证：cargo 424/424（67.55s）＋vitest 2758/2758（33.45s）
+> ＋tsc 0。详见 `docs/wb-found/28`。
+
+---
+
+## [R491] — 2026-11-15 fs.writeTextFile 写前审批 diff 卡面（§8.4-3 · #230）
+
+> 施工第八刀＝审查档 §8.4-3 diff 卡面增强（AGENT_PRODUCT_GAP G10，§8 自修环的前置）。
+> fs.writeTextFile 写前审批看 diff 两壳落地：**jsdiff 唯一引擎，Rust 只运数据**——diff
+> 走事件体独立键 `event["diff"]`（⛔ 进 facts——facts＝纯函数实参折叠；缺席＝键整颗
+> 消失，⛔ null 冒充，与 caller 同形）。四态载荷：正常 `{old,new,created:false}`／新档
+> `{old:"",new,created:true}`／超帽 `{capped:true}`（WRITE_DIFF_CAP=200KB 单侧）／
+> 非 UTF-8·读失败 `{unreadable:true}`；root_rel_of 失败 `{unavailable:true}`；content
+> 非串＝None。两壳同语义不同脸：桌面＝webview 审批卡内 diff 块（`src/app/diffReview.ts`
+> FlatDiffLine＋APPROVAL_DIFF_RENDER_CAP=200＋clipFlatDiff＋approvalClient diff 接线＋
+> i18n 五键——新键名「行」与设计稿草稿「行差」差一颗字，与「另有 {n} 字未显示」平行）；
+> 扩展＝vscode.diff 原生编辑器两拍流（toolRegistry HITL viewDiff 分支＋toolsFs
+> diffLanguageOf——.v/.vh→verilog・.sv/.svh→systemverilog・.md→markdown・else
+> plaintext——＋fs.writeTextFile 惰性 diffPreview 钩子＋i18n 三键；钮常在、内容点了
+> 才算，直接答的枪零读盘；旧档非 UTF-8＝钩子 undefined＋说明条，⛔ 替换符形态冒充
+> 盘上现文——那枪写面本来也会被 assertUtf8Target 拒）。钉随刀升：callerIdentity ④窗
+> 260→400（闸内新增写前 diff 两行把 `host.approval(` 顶出旧窗——判据不变：档位算
+> 出来接着问人、无豁免判据）；i18n.test.ts ②钉升（detail 合成正则加 diffNoteLine）。
+> 变异自证两轮红→绿（①摘 approvalClient detail/diff 接线→桌面翼源码钉红→还原绿；
+> ②mcpserver `host.approval(&tool,&facts,None)`→四态测试「① 正常态」断言红
+> （left: None）→还原绿）。验证：cargo 424/424（62.16s）＋vitest 2744/2744（29.36s）
+> ＋tsc 0。详见 `docs/wb-found/27`。
+
+---
+
+## [R490] — 2026-11-15 审查档清尾（§7-5／§7-8／§7-9 三段 · #229）
+
+> 施工第七刀＝审查档 §7 余下 P2·P3 清尾。§7-5 cone 探针三漏两壳对称修：
+> ③ io×depth 双命中探针记 'io'（**修前两壳分岔**——Rust L4584 照记、TS L246 不记，
+> 修前无夹具＝盲区自证）；② stopAt=sequential 探针纯读不写 boundary；① depth 帽
+> 外圈不进 cone.nets。else-if 陷阱形勘误（探针与正弹同律只是不写——⛔ `&&
+> !boundaryOnly` 前置的形会把 seq 误进探针 more）。§7-8 三颗：graphDrc dangling
+> 分支内补判 dead-link（只对存在的 id 判，端口级六条仍 continue 挡）；graphTiming
+> 空汇细分（sinkKeys 空＝0 半加器案既有语义不破／有 reg 全不可达＝null ⛔ 0 冒充
+> 「零级路」，契约 returns 早已 number|null＝消费面零改）；graphCdc 多驱动时钟网
+> root 保持 drivers[0]（⛔ 改形状）＋caveat 点名「冲突由 graph.drc 管」。
+> §7-9 两件：compileClosure queue.shift()→游标＋parseVerilogInstances 复用（纯
+> 性能）；verilogParse 参数化位宽静默免检注案（⛔ 改判据）。四夹具册新案七颗
+> （graphAnalysis 16→21／drc→8／cdc→5／timing→7）＋三新 golden＋变异自证四轮
+> 红→绿＋防聋闸棘轮＋it 名名实同步。详见 `docs/wb-found/26`。
+
+---
+
+## [R489] — 2026-11-15 circuits.patchCell 属性级回写（§5 两壳同臂 · 契约第 80 颗 #228）
+
+> 施工第六刀＝审查档 §6 原型路径最后一步。§5 全量落地：.djs 属性级回写
+> `{path, id, set{type,constant,label,net}, delete, expectedSha256}`——sha 前置对账＋
+> fatal UTF-8 闸＋unchanged 幂等跳写（契约 idempotent:true）＋HITL 每枪一张卡＋
+> 快照回滚＋写后 broadcastBindingsChanged＋bindingsAudit 摘要（⛔ 静默留脏表）。
+> **⛔ 重连线**（§5 范围条款照抄：「AI 生成新电路」走 exprGenerate/编译闭包正向路）。
+> 内核＝`shared/circuitsPatch.ts::patchCellCore`（26 案夹具两翼各吃：cargo
+> `circuits_patch_fixture_parity` × vitest circuitsPatch.test.ts 5/5）＋扩展壳臂
+> （toolsDomain 注册＋per-rel 串行链 patchCellChains——fs.appendTextFile 同款先例＋
+> i18n 七键）＋桌面 Rust 镜像 `protocol.rs` circuits_patch_* 三函数＋mcpserver 四处
+> （schema/条目/臂/dispatch，returns 只声明 ok 支）同批。差分翼 circuits.patchCell.normal
+> （NOT_APPROVED 案，fs.writeTextFile 五案先例）两翼基线重录。颗数闸全棘轮：gates.rs
+> 79→80＋审批档 6→7、mcp 注册表 57→58、approvalFacts 第 8 颗两壳＋夹具 8/8；
+> selfClaims 三 claim（80／58／58）＋docs 现读五处同步（79→80）＋vitest 名册联动九处。
+> 验证：cargo 422/422＋vitest 全绿（高负载假红两跑失败集不同、定向逐档复跑全绿＝
+> 零真回归）＋tsc 0。详见 `docs/wb-found/25`。
+
+## [R488] — 2026-11-15 graph.expr 产品化（§3 两壳同臂 · assign 链三件套上桌 #227）
+
+> 施工第五刀（R487 原型放行后的队列首颗）。审查档 §3 全量落地＝契约第 79 颗：
+> 吃 .djs 出 assign 链三件套（exprLines——每颗被驱动的 net 一行表达式＋`  // cN:Type` 旁注，
+> 黑盒族内联短编号 DFF/DLATCH/FSM/MEMRD/MEMWR/MUX/SEXT/SUB/UNKNOWN；cellMap——cN↔真实
+> cell，锥收窄下只收被引颗；omissions——dangling/multiDriver/undriven/unknownPorts/
+> unconnectedOut 五计数，判据与 graph.drc 同源全模型口径），expand 三档＋outputs 锥定点迭代
+> 收窄（副作用行随同 cell 保）＋表达式回包超 64KB＝TOO_LARGE 拒单带实测字节数（⛔ 截断冒充
+> 全表达式）。**回答「这电路算什么」——第五种投影；结构/锥/病/时序各有正主，⛔ 当全图读数用**
+> （EXPR_CAVEATS 五条文案闸）。
+> 内核＝`shared/graphExpr.ts::exprReply` 直吃 .djs 原文（F1 硬要求；模型层＝graph.read 同一颗
+> graphReadReply，新增 `envelopeCap:false` 内部选项拿完整模型）；扩展壳臂（toolsDomain 注册＋
+> i18n 五键，前批落定）＋桌面 Rust 镜像 `protocol.rs::graph_expr_reply`（~370 行逐格镜像：
+> params/links 直读原文、walk 前缀递归、逐 cell 全分支、锥定点迭代、64KB 帽）＋mcpserver 四处
+> （schema/条目/臂/dispatch）同批。成对判据＝`shared/graphExprFixtures.json` 14 案两翼各吃
+> （cargo `graph_expr_fixture_parity` × vitest graphExpr.test.ts；11 成功＋3 BadArgs 自证锚；
+> golden＝lexicon_seq/lexicon_full/hier_shadow/drc_net5/timing_pipeline/reg_chain/half_adder）。
+> 差分基线三份重录（desktop/seq/ext 翼，graph.expr.normal 入册）。
+> 颗数闸全棘轮：gates.rs 78→79、mcp 注册表 56→57、读面 32→33、fired_normal 50→51、
+> mcp 面名册 56→57；selfClaims 三 claim（gates 79／注册表 57／差分台 57）＋docs 现读五处同步。
+> 边角在册（graph_flatten 同款先例，夹具无案）：TS String(null)='null' vs Rust str_of=''
+> （links 端点 id:null／Dff initial:null）。验证：cargo 420/420＋vitest 2722/2722＋tsc 0。
+> 详见 `docs/wb-found/24`。
+
+## [R487] — 2026-11-15 expr 层原型验证（§6.2 user.runTool 载体 · 三件套格式放行 #226）
+
+> 施工第四刀＝**纯验证批，零产品代码改动**。审查档 §6 原型路径第 2 步：
+> 原型工具 exprproto（§3.1 三件套＋§3.2 定案表的 JS 原型）经 `user.installTool(ephemeral:true)` 装上、
+> `user.runTool(graphPath)` 真打五颗黄金电路（lexicon_seq/lexicon_full/hier_shadow/drc_net5/timing_pipeline）
+> ＋锥收窄两案（全连通如实＋lexicon_full sum4 收窄 2/43 行）。读数与九条发现全量收割 `docs/wb-found/23`。
+> **判定：三件套格式可行——token＝折图 0.28–0.44（≈⅓）、逐行对 .djs 地面真值（fsm1/dff3/mem 逐口吻合）、
+> omissions 抓到 drc_net5 内建 multi-driver/undriven（graph.drc 同源判据成立）⇒ graph.expr 产品化（§3.4）放行。**
+> 产品刀要点（F1–F9 详 23 号报告）：内核**直吃 .djs 原文**（折图丢常量值/位段/Memory·FSM 配置＝§3.4 硬要求）；
+> §3.2 定案表须补 FSM/Arith/Compare/Shift/Reduce/Extend/Repeater 行；cellMap 随锥收窄同步收；
+> 未连接输出口不发行进 omissions。原型工件存档 `tests/.tmp-mcp-audit/expr-proto-tool.mjs`（10683B 正身）＋
+> manifest＋results（basis 双哈希全读数）；临时探针测试档收割后删（ephemeral 一次性试的本义）。
+> 验证：探针断言五电路全绿（质量抽查逐行）；本批无 Rust/产品 TS 改动——cargo 不涉，vitest/tsc 复验照 22 号批基线。
+
+## [R486] — 2026-11-15 graphModel 词表扩展施工（§4 全元件库收口 #225）
+
+> 用户令「继续」＝施工第三刀。审查档 §4 施工版（`GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` §4·施工版 2026-11-15）
+> 全量落地：`staticPorts` 词表十类→全元件库，graph 族六工具对 Memory/FSM/Mux/Bus 族/IO 别名不再半瞎（§7-7 盲区随之销账）。
+> 词表主人唯一（`shared/graphModel.ts::staticPorts` 演进，⛔ 在新工具里立第二份）。详见 `docs/wb-found/22`。
+
+**TS 正本（shared/）**
+- `graphModel.ts::staticPorts` 全族扩展（上游 digitaljs@0.14.2 `cells/*.mjs` 逐档实锚，发射顺序照抄）：
+  Dff 九口序（polarity 键 presence，素 Dff 两口保住）／Mux 三型（端口序 sel→out→in0..；行数 TS `2**selw`）／
+  Memory rd·wr 口族（rdNaddr→rdNdata→可选 srst/arst/en/clk；wrNdata→wrNaddr→可选 en(`no_bit_enable`?1:bits)/clk）／
+  FSM 四口（arst 无条件）／ZeroExtend·SignExtend·BusSlice／BusGroup·BusUngroup（`normalizeGroups` 搬 shared，
+  `deviceParams` re-export 保 API）／Arith11·Arith21·Shift／Compare 两基类／Reduce 六族＋Repeater／
+  IO 别名（Button·NumEntry≡Input、Lamp·NumDisplay≡Output）／Display7（bits 缺省 8）／Constant（utf16 长度＝JS `.length` 精确镜像）／Clock 恒 1 位。
+- 消费面：`graphAnalysis.ts` SEQUENTIAL_TYPES={Dff,Memory,FSM}＋IO_TYPES 全集（cone/loops/paths caveat 条件式自动消失，
+  loops/paths 新固定文案「经 Memory 异步读口的人工反馈环按断边处理：漏报如实」）；`graphTiming.ts` SIGNOFF 重写
+  （组合单元各计 1 级含布线件、连线计 0）＋四 caveats＋`treeFor` 实算 reaches{dff,memory,fsm}＋源汇全族过滤＋
+  PURE_SOURCE_TYPES+={Button,NumEntry}；`graphCdc.ts` 本地锚集 CDC_SEQ_TYPES={Dff}（⛔ 直接吃 SEQUENTIAL_TYPES——
+  Memory 无 'clk' 口会恒触发假报）＋caveat ⑤ 重写（域锚集只认 Dff.clk、扩域属后续刀）；`graphImpact.ts`/`graphDrc.ts` 零改动自动扩容。
+
+**Rust 镜像（protocol.rs，14 处对称修）**
+- `graph_static_ports` 全族重写（Mux 行数 `checked_pow`/`saturating_add`＝TS 溢出档同款「烧资源不编数」，⛔ 静默截断）；
+  cone seq/io_hit 全集；`build_comb_graph` 断边全族 continue；`drc_type_known` 改真探针
+  `graph_static_ports(&json!({"type": ty})).is_some()`（⛔ 手抄第二份类型清单＝词表扩一回漏一回）；
+  impact seq/io 过滤全族；timing caveats＋源汇（Button/NumEntry 纯源＋真实端口在场过滤）＋`tree_for` 重写
+  （Dff/FSM 精确口名、Memory clk 后缀匹配、reaches 三族实算）；loops/paths/cone/cdc caveats 新文案。
+
+**夹具（先红后绿；regen diff 逐行审毕）**
+- 新黄金档：`tests/golden/graph-read/lexicon_full.djs`（84 器件全家福，unknown=0）＋
+  `tests/golden/graph-analysis/lexicon_seq.djs`（26 器件时序全家福：clk 净 reaches={dff:3,fsm:1}、rst 净={dff,fsm,memory}）。
+- 六册 fixtures regen：drc 册**零变化**（DRC 输出不受扩容影响）；read 册纯增（+lexicon_full 2873 行，老案零变化）；
+  cdc/analysis/timing/impact 各自 caveat 重写＋新案（timing_pipeline/cdc_two 补 `polarity:{clock:1}`；
+  旧 caveat「时序断边只认 Dff」纯删除 15 处）。
+- 生成器打包链修（graphHierarchy.ts 打包须双 require 替换：graphModel＋utf8Len）；`docPointers.json` outsideRefs
+  补 6 个 digitaljs mjs 名；`graphTiming.test.ts` 文案闸换新两句。
+
+**两壳工具描述＋i18n 同步**
+- `toolsDomain.ts`＋`mcpserver.rs` 四颗口径刷新：loops/cone（断边词表＝时序原语全族）、
+  timing（组合单元计级含布线件／reaches 三族／resetTree 只认 arst 口——srst 不进树）、
+  cdc（域锚集只认 Dff.clk——FSM.clk/Memory rdNclk/wrNclk 不参与域标定，扩域属后续刀）。
+- `i18n.en.ts` 四段注册表元数据英文项同步（cone/loops/timing/cdc——完备性闸双向对齐）。
+
+**验证**
+- cargo test **419/419**（含 `graph_*_fixture_parity` 六册两壳逐字对拍；R481 以来 Rust 欠账一并补跑）。
+- vitest **2707/2707**：全集两次高负载跑出 17 处超时级联假红（用户侧 remotion 渲染作业并发抢 CPU 实锤——
+  每次失败集都不同、逐档复跑 104＋331＋7 全绿）⇒ 零真回归；根 `tsc --noEmit` 0 错。
+- API_REFERENCE 不吃工具描述（api:doc 零漂移闸现读无负担）。
+
+**仍未做**：user.runTool 原型验证（§6 第 2 步）、graph.expr 产品化（gates.rs 78→79）、circuits.patchCell（§5）、
+§8 自修五步环、§7 余下 P2·P3（§7-5/7-8/7-9）。在册开放两颗 #161/#181 未动。
+
+---
+
 ## [R485] — 2026-11-15 真机功能面续点 ＋ 系统对话框边界（20 号「仍未点」收口）
 
 > 用户令「继续」。审查档 `GRAPH_EXPR_MCP_DESIGN_2026-11-14.md` 按 mtime 复核仍停
@@ -4492,7 +4831,7 @@ vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐�
   ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
   且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
 - **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
-  旧形状＝同一颗 id 在两壳回答两个问题（全册 78 颗·R198 当时是 53→R250 现读 60 vs 本壳 11 颗——现读句形按 R198 自打先例），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 82 颗·R198 当时是 53→R250 现读 60 vs 本壳 11 颗——现读句形按 R198 自打先例），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
   数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
 - **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
   而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
@@ -4550,7 +4889,7 @@ vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐�
 
 ### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
 桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
- 其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 78 颗（R198 登记时为 53、R250 现读 60）、桌面交回自家 11 颗（R250 现读），
+  其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 82 颗（R198 登记时为 53、R250 现读 60）、桌面交回自家 11 颗（R250 现读），
 外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
 
 ---

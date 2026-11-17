@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **76** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **80** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -22,6 +22,7 @@
 | `bindings.materialize` | Persist auto-bindings | config-write | config-write | ui/mcp | — | `bindings.materialize` | 0.2.0 |
 | `bindings.set` | Write binding | config-write | config-write | ui/mcp | — | `bindings.set` | 0.2.0 |
 | `circuits.list` | Read circuits list | read | none | mcp | — | `circuits.list` | 0.2.0 |
+| `circuits.patchCell` | Canvas cell-level patching | file-write | file-write | mcp | **HITL** | `circuits.patchCell` | 0.6.0 |
 | `circuits.toggle` | Toggle part role | config-write | config-write | ui/mcp | — | `verilogViz.togglePartRole` | 0.2.0 |
 | `compile.auditBindings` | Audit unregistered instances (read-only) | read | none | ui | — | `verilogViz.auditBindings` | 0.1.0 |
 | `compile.closure` | Dependency closure | read | none | mcp | — | `compile.closure` | 0.2.0 |
@@ -29,7 +30,7 @@
 | `compile.completeBindings` | Bulk-write bindings (complete the table) | config-write | config-write | ui/mcp | — | `verilogViz.completeBindings` | 0.1.0 |
 | `compile.hierarchy` | Instance hierarchy (same owner as the tree) | read | none | mcp | — | `compile.hierarchy` | 0.4.0 |
 | `fs.appendTextFile` | Append Text | file-write | file-write | ui/mcp | **HITL** | `fs.appendTextFile` | 0.6.0 |
-| `fs.copyPath` | Copy Path | read | none | ui | — | `verilogViz.copyPath` | 0.2.0 |
+| `fs.copyPath` | Copy Path | read | none | ui/mcp | — | `verilogViz.copyPath` | 0.2.0 |
 | `fs.createFile` | New file | file-write | file-write | ui/mcp | — | `verilogViz.newVerilogFile` | 0.2.0 |
 | `fs.createFolder` | New folder | file-write | file-write | ui/mcp | — | `verilogViz.newSandboxFolder` | 0.2.0 |
 | `fs.delete` | Delete | file-write | file-write | ui/mcp | — | `verilogViz.deleteFile` | 0.2.0 |
@@ -38,11 +39,12 @@
 | `fs.import` | Import files | file-write | file-write | ui/mcp | — | `verilogViz.importFiles` | 0.2.0 |
 | `fs.move` | Move | file-write | file-write | ui/mcp | — | `verilogViz.moveTo` | 0.2.0 |
 | `fs.rename` | Rename | file-write | file-write | ui/mcp | — | `verilogViz.renameFile` | 0.2.0 |
-| `fs.revealInOS` | Reveal in file explorer | read | none | ui | — | `verilogViz.revealInOS` | 0.2.0 |
+| `fs.revealInOS` | Reveal in file explorer | read | none | ui/mcp | — | `verilogViz.revealInOS` | 0.2.0 |
 | `fs.writeTextFile` | Write text | file-write | file-write | ui/mcp | **HITL** | `fs.writeTextFile` | 0.5.0 |
 | `graph.cdc` | Clock-domain CDC candidates (heuristic) | read | none | mcp | — | `graph.cdc` | 0.6.0 |
 | `graph.cone` | Fan-in/fan-out cone (impact) | read | none | mcp | — | `graph.cone` | 0.6.0 |
 | `graph.drc` | File-domain DRC (seven wire-layer rules) | read | none | mcp | — | `graph.drc` | 0.6.0 |
+| `graph.expr` | Expression projection (the assign-chain triplet) | read | none | mcp | — | `graph.expr` | 0.6.0 |
 | `graph.hierarchy` | .djs hierarchy tree (Subcircuit recursion) | read | none | mcp | — | `graph.hierarchy` | 0.6.0 |
 | `graph.impact` | Change impact surface (fanout cone + hierarchy penetration + binding back-reference) | read | none | mcp | — | `graph.impact` | 0.6.0 |
 | `graph.loops` | Combinational loop detection | read | none | mcp | — | `graph.loops` | 0.6.0 |
@@ -85,6 +87,8 @@
 | `sys.listTools` | Tool discovery | read | none | mcp/cli | — | `sys.listTools` | 0.2.0 |
 | `sys.ping` | Liveness probe | read | none | mcp/cli | — | `sys.ping` | 0.4.0 |
 | `sys.readAudit` | Read call audit | read | none | mcp/cli | — | `sys.readAudit` | 0.2.0 |
+| `sys.reloadHost` | 重启 MCP 宿主 | process | process | mcp | **HITL** | `shell.reloadHost` | 0.6.0 |
+| `sys.runTests` | 跑测试套件（窄门） | process | process | mcp | **HITL** | `shell.runTests` | 0.6.0 |
 | `sys.selfCheck` | Calling-layer self-check (the agent's first shot) | read | none | mcp/cli | — | `sys.selfCheck` | 0.3.0 |
 | `user.installTool` | Install a self-built analysis tool | config-write | config-write | mcp | **HITL** | `user.installTool` | 0.6.0 |
 | `user.listTools` | List self-built analysis tools | read | none | mcp | — | `user.listTools` | 0.6.0 |
@@ -270,6 +274,48 @@ The root table's explicit circuits list (the un-parts list); .djs files outside 
 
 ```ts
 circuits:string[]
+```
+
+### `circuits.patchCell` — Canvas cell-level patching
+
+Patches one cell row: set:{type?,constant?,label?,net?} (values all string, only existing fields — never inventing new fields, type may not be Wire, mutually exclusive with delete, empty-string rule: type/constant/net must be non-empty, label may be cleared) or deletes the row with delete:true (also dropping wire rows whose source/target referenced it — removedWires reports them as they are). Optimistic lock via expectedSha256 (a mismatch = BAD_ARGS carrying the measured hash — read first to take the fingerprint); the patched text cap is 2MB, over = TOO_LARGE (never truncating and passing it off as a write). Writes go through the snapshot net and are revertible; unchanged (every set key from==to) skips the disk write with snapshot:null. Sick-document refusals: bad JSON / no top-level cells array = an ok:true verdict branch (the graph-family readout shape); duplicate ids / non-string current value / link rows (isLink) = BAD_REQUEST; unknown id = NOT_FOUND; nested-graph inner rows are not directly patchable in phase one. One HITL card per shot (a refusal leaves the disk untouched). Kernel = shared/circuitsPatch.ts (desktop mirror = protocol::circuits_patch_core). Rejections: BAD_ARGS/NOT_FOUND/BAD_REQUEST/TOO_LARGE envelopes; PARSE_ERROR passes through as an ok:true verdict branch.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Target canvas document (project-relative .djs)"
+    },
+    "id": {
+      "type": "string",
+      "description": "Target cell id (graph.read's cells[].id is the roster of real names)"
+    },
+    "set": {
+      "type": "object",
+      "description": "Property patch: a subset of {type?,constant?,label?,net?}, values all string; only existing fields (never inventing new fields); type may not be Wire"
+    },
+    "delete": {
+      "type": "boolean",
+      "description": "true = delete this cell row (wire rows whose source/target referenced it are dropped as well; removedWires reports them as they are)"
+    },
+    "expectedSha256": {
+      "type": "string",
+      "description": "Optimistic lock: the file's sha256 hexdigest before the change (a mismatch = BAD_ARGS carrying the measured value; read first to take the fingerprint)"
+    }
+  },
+  "required": [
+    "path",
+    "id"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, id:string, action:'patch'|'delete', +changed:Record<string,{from:string,to:string}>, +removedWires:string[], counts:{cellsBefore:number,cellsAfter:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, unchanged:boolean, snapshot:number|null, bindingsAudit:{unrecorded:number,truncated:boolean} | path:string, verdict:'PARSE_ERROR', hint:string
 ```
 
 ### `circuits.toggle` — Toggle part role
@@ -781,7 +827,7 @@ uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:n
 
 ### `graph.cdc` — Clock-domain CDC candidates (heuristic)
 
-Reads a .djs and finds cross-clock-domain candidate edges: domain labeling (the net a Dff.clk lands on = its clock domain; domain name = net name, root = that net's driver) → crossings (Dff.out→Dff.in connected on the combinational subgraph with different domains) → synchronizer pattern (a chain of ≥2 DFFs directly hanging on the same net in the same domain from the to-side = likely-synced with syncChainLen, otherwise unsynchronized). **severity is always info — "please look here", not "this is broken"**. False positives/negatives are honestly listed in caveats (same clock via different ports judged as two domains = false positive; dividers treated as new domains; gated clocks/clock muxes not recognized; only the DFF direct-chain synchronizer pattern is recognized — handshake/FIFO schemes are all missed; the only sequential cell in the vocabulary is Dff). A Dff with a floating clk has no domain label ⇒ excluded from judgment + named in note (truthful omission, never guessing a domain). Idempotent read-only. Kernel = shared/graphCdc.ts (the combinational subgraph is the same buildCombGraph as graph.loops; desktop mirror = protocol::graph_cdc_reply). Golden sample cdc_two.djs (two domains: one likely-synced + one unsynchronized). Rejections: the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+Reads a .djs and finds cross-clock-domain candidate edges: domain labeling (the net a Dff.clk lands on = its clock domain; domain name = net name, root = that net's driver) → crossings (Dff.out→Dff.in connected on the combinational subgraph with different domains) → synchronizer pattern (a chain of ≥2 DFFs directly hanging on the same net in the same domain from the to-side = likely-synced with syncChainLen, otherwise unsynchronized). **severity is always info — "please look here", not "this is broken"**. False positives/negatives are honestly listed in caveats (same clock via different ports judged as two domains = false positive; dividers treated as new domains; gated clocks/clock muxes not recognized; only the DFF direct-chain synchronizer pattern is recognized — handshake/FIFO schemes are all missed; the domain anchor set recognizes only Dff.clk (FSM.clk and Memory's rdNclk/wrNclk take no part in domain labeling; widening the anchors is a later cut)). A Dff with a floating clk has no domain label ⇒ excluded from judgment + named in note (truthful omission, never guessing a domain). Idempotent read-only. Kernel = shared/graphCdc.ts (the combinational subgraph is the same buildCombGraph as graph.loops; desktop mirror = protocol::graph_cdc_reply). Golden sample cdc_two.djs (two domains: one likely-synced + one unsynchronized). Rejections: the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
 
 ```json
 {
@@ -806,7 +852,7 @@ ok:true, path:string, domains:{name:string,root:{cell:string,port:string}|null,s
 
 ### `graph.cone` — Fan-in/fan-out cone (impact)
 
-Compute the signal cone from one port: fanout = what it drives, fanin = what drives it. Port-level BFS (net edges + cell through-edges); boundary honestly records stop points (sequential/io/depth/budget — never silently truncated pretending to be the full cone). Default sequential (stops at Dff; note: Dff is the only sequential primitive in the vocabulary — Memory/FSM are Subcircuits governed by expand); crossHierarchy defaults to false. Idempotent read-only. Kernel = shared/graphAnalysis.ts (same semantics as the desktop Rust mirror graph_cone_reply; golden samples in tests/golden/graph-analysis/). Rejections: phantom port / off-vocabulary args = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+Compute the signal cone from one port: fanout = what it drives, fanin = what drives it. Port-level BFS (net edges + cell through-edges); boundary honestly records stop points (sequential/io/depth/budget — never silently truncated pretending to be the full cone). Default sequential (through-edges of the whole sequential-primitive family Dff/Memory/FSM are broken = boundary stop); crossHierarchy defaults to false. Idempotent read-only. Kernel = shared/graphAnalysis.ts (same semantics as the desktop Rust mirror graph_cone_reply; golden samples in tests/golden/graph-analysis/). Rejections: phantom port / off-vocabulary args = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
 
 ```json
 {
@@ -913,6 +959,47 @@ Runs DRC on the .djs: seven wire-layer rules (dangling-wire/dead-link/missing-po
 ok:true, path:string, issues:{rule:string,severity:'error'|'warn',where:{link:string,cell?:string,port?:string},msg:string}[], counts:Record<string,number>, total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
 ```
 
+### `graph.expr` — Expression projection (the assign-chain triplet)
+
+Reads a .djs into the assign-chain triplet: exprLines (one expression line per driven net — the `n5 = n1 & n2` shape, each line annotated `  // cN:Type`; black-box families inlined with short ids: DFF[cN](clk, d; extras in port-table order) / no clock = DLATCH[cN](d), FSM[cN](in, clk, arst) with all three ports always present, Memory = MEMRD[cN:rd0](addr; …) plus MEMWR[cN:wr0](data=…, addr=…; …) with no LHS plus the words/abits/bits config annotation, MUX[cN:selw](sel, rows) (selw=1 goes ternary `sel ? in1 : in0`), SEXT[cN: in>out], SUB[cN: ct], UNKNOWN[cN: Type]) + cellMap (cN ↔ the real cell id/type/celltype/label — under cone narrowing only the referenced cells are kept, cN stays in full-model order) + omissions (the five counters dangling/multiDriver/undriven/unknownPorts/unconnectedOut, same criteria as graph.drc, full-model scope — still global under outputs narrowing). Granularity = whole-wire vectors (per-bit differences on a bus are not resolved; per-bit ailments go to graph.drc); Memory reports only its port lines and config annotation (memory contents are never emitted — read them in the canvas MemoryView); Subcircuit inlining goes through expand:full. **expr is the fifth .djs projection — it answers "what does this circuit compute"; structure/cone/ailments/timing each have their own owners (graph.read/cone/drc/timingShape), never use this as a full-graph readout** (caveats carry this on every shot). expand has three tiers (none/shallow/full, default shallow); outputs narrows to an output cone (fixed-point iteration: a line with driven∈cone is kept, deps fold in, side-effect lines stay with their cell); an expression reply over 64KB = TOO_LARGE refusal carrying the measured byte count (never truncating and passing it off as the full expression) — the way out is outputs narrowing. Idempotent read-only. Kernel = shared/graphExpr.ts (model layer = the same graphReadReply as graph.read; desktop mirror = protocol::graph_expr_reply). Golden samples lexicon_seq.djs (12 lines) / lexicon_full.djs (43 lines). Rejections: expand/outputs off-vocabulary = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative .djs"
+    },
+    "expand": {
+      "type": "string",
+      "enum": [
+        "none",
+        "shallow",
+        "full"
+      ],
+      "description": "Subcircuit expansion tier: none (opaque = unknownPorts) / shallow (default; nested graph derives ports without inlining) / full (inner cells recurse into the flat graph, the host emits no line)"
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Narrow to an output cone (this graph's net names come from graph.read's nets[].name; empty array / unknown names = BAD_ARGS)"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, basis:{path:string,bytes:number,parser:string}, expand:'none'|'shallow'|'full', +outputs:string[], +cone:{roots:string[],kept:number,dropped:number}, exprLines:string[], cellMap:{c:string,id:string,type:string,celltype:string|null,label:string|null}[], omissions:{dangling:number,multiDriver:number,undriven:number,unknownPorts:number,unconnectedOut:number}, counts:{cells:number,nets:number,lines:number}, truncated:boolean, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+```
+
 ### `graph.hierarchy` — .djs hierarchy tree (Subcircuit recursion)
 
 Expands the .djs Subcircuit recursion tree into a flat table: {chain (parent/instance, same shape as compile.hierarchy), instance, celltype, defSource:inline|binding, depth, cellsInside}; instanceCount accumulates per celltype (repeated instances each expanded). reportShadowNets:true = cross-layer same-name IO tag reconciliation: same name landing in different union-find groups (same name ≠ connected — netname is a local label), listed one by one. defSource:binding (externally referenced part without an inline graph in the file) = binding tables are outside the kernel's reach ⇒ cellsInside is recorded as -1, truthfully absent. Depth cap 8 (depth vocabulary 1..8); cells/links caps shared with graph.read; 64KB binary truncation on the reply. Idempotent read-only. Kernel = shared/graphHierarchy.ts (nested tree read from the raw document; shadow same-group judgment uses the graph.read full-expansion shape — one owner for the union-find; desktop mirror = protocol::graph_hierarchy_reply). Golden samples hier_two.djs (two levels) / hier_shadow.djs (same-name reconciliation) / hier_binding.djs (missing external reference). Rejections: depth outside the cap or non-boolean reportShadowNets = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
@@ -993,7 +1080,7 @@ ok:true, target:{cell:string,port?:string}|{net:string}, direct:{nets:string[],c
 
 ### `graph.loops` — Combinational loop detection
 
-Detects electrical combinational loops (signals circling without registers — the prime suspect behind simulation oscillation / multiple sources): Tarjan SCC on the combinational subgraph after breaking sequential through-edges (Dff in→out); an SCC larger than 1 is a loop. Not the same family as findPartCycle (part-reference cycles). Idempotent read-only. Kernel = shared/graphAnalysis.ts::loopsReply (same semantics as the desktop Rust mirror graph_loops_reply; golden samples: loop_and mutual-feedback loop / dff_loop edge-break countercase / half_adder loop-free case). Caveats stated honestly: artificial feedback loops through Memory async-read ports follow the edge-break table; cross-subcircuit loops are missed by default (pass crossHierarchy:true to cross).
+Detects electrical combinational loops (signals circling without registers — the prime suspect behind simulation oscillation / multiple sources): Tarjan SCC on the combinational subgraph after breaking the through-edges of the whole sequential-primitive family (Dff/Memory/FSM); an SCC larger than 1 is a loop. Not the same family as findPartCycle (part-reference cycles). Idempotent read-only. Kernel = shared/graphAnalysis.ts::loopsReply (same semantics as the desktop Rust mirror graph_loops_reply; golden samples: loop_and mutual-feedback loop / dff_loop edge-break countercase / half_adder loop-free case). Caveats stated honestly: artificial feedback loops through Memory async-read ports follow the edge-break table; cross-subcircuit loops are missed by default (pass crossHierarchy:true to cross).
 
 ```json
 {
@@ -1135,7 +1222,7 @@ ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:strin
 
 ### `graph.timingShape` — Timing shape approximation (NOT timing sign-off)
 
-Reads a .djs and reports the timing shape: inputToReg/regToReg combinational levels (DAG longest path: 1 level per gate/Subcircuit black box, 0 for wiring; top-3 worst + histogram; regToReg carries pairs = connected source-sink pairs) + clockTree/resetTree (net level: fanout and reached sequential-cell distribution). **levels carry no delay/wire/technology — a structural shape, not timing sign-off; real timing goes through STA tools** (caveats carry this sentence on every shot). With a combinational loop present ⇒ maxLevels is truthfully null + note (never inventing numbers on a loop; the loop list lives in graph.loops); clockTree/resetTree do not depend on the DAG and run regardless. The only sequential port in the vocabulary is Dff.clk (no reset ports ⇒ resetTree is always empty, with the reason stated). Fixed shallow expansion (Subcircuit black box counts 1 level). include narrows to a subset of the four sections (off-vocabulary names get BAD_ARGS). Idempotent read-only. Kernel = shared/graphTiming.ts (the graph is the same buildCombGraph as graph.loops; desktop mirror = protocol::graph_timing_shape_reply). Golden sample timing_pipeline.djs (3-stage pipeline, 2/4/1 levels). Rejections: off-vocabulary include = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
+Reads a .djs and reports the timing shape: inputToReg/regToReg combinational levels (DAG longest path: 1 level per in-vocabulary combinational cell — gates/selectors/arithmetic/compare/reduce and wiring cells included, 0 for wires, 1 for a Subcircuit black box; top-3 worst + histogram; regToReg carries pairs = connected source-sink pairs, sources/sinks recognized only at Dff/FSM in/out ports — Memory's register semantics live in the rdN/wrN port families) + clockTree/resetTree (net level: fanout and the reaches{dff,memory,fsm} three-family distribution; clock ports = Dff/FSM.clk plus Memory's rdNclk/wrNclk, the reset tree recognizes only arst-family ports — srst never enters the tree). **levels carry no delay/wire/technology — a structural shape, not timing sign-off; real timing goes through STA tools** (caveats carry this sentence on every shot). With a combinational loop present ⇒ maxLevels is truthfully null + note (never inventing numbers on a loop; the loop list lives in graph.loops); clockTree/resetTree do not depend on the DAG and run regardless. Fixed shallow expansion (Subcircuit black box counts 1 level). include narrows to a subset of the four sections (off-vocabulary names get BAD_ARGS). Idempotent read-only. Kernel = shared/graphTiming.ts (the graph is the same buildCombGraph as graph.loops; desktop mirror = protocol::graph_timing_shape_reply). Golden sample timing_pipeline.djs (3-stage pipeline, 2/4/1 levels). Rejections: off-vocabulary include = BAD_ARGS envelope; the three read-side verdicts (BAD_EXT/NOT_FOUND/PARSE_ERROR) pass through as ok:true verdict branches.
 
 ```json
 {
@@ -2117,6 +2204,56 @@ readLogs: reads the last N lines of `.vv/audit/trace-YYYY-MM-DD.jsonl` (hyphenat
 
 ```ts
 exists:boolean, date:string, total:number, lines:object[], file:string, integrity:object
+```
+
+### `sys.reloadHost` — 重启 MCP 宿主
+
+重启 MCP 宿主进程（装了新工具/改了设置后免手重启即生效）。每枪一张 HITL 卡；回包先走、重启垫后，中枪瞬间的内存缓冲由 C7 预落账兜着。
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+{restarting:boolean}
+```
+
+### `sys.runTests` — 跑测试套件（窄门）
+
+跑本仓测试套件：suite=vitest→pnpm test（工程根）、suite=cargo→cargo test（src-tauri）。可选 filter 过滤（vitest＝档名子串、cargo＝测试名子串）。⛔ 自由命令——要 shell 找 sys.exec；无 allowShell 开关，窄门即替代。每枪一张 HITL 卡；超时帽 300s；输出回交头 4KB＋尾 4KB。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "suite": {
+      "type": "string",
+      "enum": [
+        "vitest",
+        "cargo"
+      ],
+      "description": "跑哪套测试：vitest＝pnpm test（工程根）、cargo＝cargo test（src-tauri）"
+    },
+    "filter": {
+      "type": "string",
+      "description": "可选过滤串（vitest＝档名子串；cargo＝测试名子串）。⛔ 以 - 开头（防旗注入），字符集限定字母/数字/_-:./ 与空格"
+    }
+  },
+  "required": [
+    "suite"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+{exitCode,timedOut,exitMs,stdout,truncated,tail}
 ```
 
 ### `sys.selfCheck` — Calling-layer self-check (the agent's first shot)
