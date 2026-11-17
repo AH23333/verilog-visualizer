@@ -51,13 +51,35 @@ export interface ReplaceUndoBatch {
   uncovered?: number;
 }
 let lastUndo: ReplaceUndoBatch | null = null;
+let undoRetries = 0;   // R500（wb37§2.2）：同一批撤销账的连续失败次——重复通知收敛（新批重计）
 /** 有可撤销批次在场（按钮显隐的判据）。 */
 export function hasReplaceUndo(): boolean { return lastUndo !== null && lastUndo.entries.length > 0; }
 export function peekReplaceUndo(): ReplaceUndoBatch | null { return lastUndo; }
 /** 执行链登记（空批次⛔ 入账——「替了 0 处」不值得一颗撤销钮）。 */
-export function pushReplaceUndo(batch: ReplaceUndoBatch): void { lastUndo = batch.entries.length > 0 ? batch : null; }
+export function pushReplaceUndo(batch: ReplaceUndoBatch): void { lastUndo = batch.entries.length > 0 ? batch : null; undoRetries = 0; }
 /** 测试面：复位（⛔ 生产路径调用）。 */
-export function setReplaceUndo(batch: ReplaceUndoBatch | null): void { lastUndo = batch; }
+export function setReplaceUndo(batch: ReplaceUndoBatch | null): void { lastUndo = batch; undoRetries = 0; }
+
+/** R500（wb37§2.1）：单换验证失败的归因算子——wholeWord 开着且「去 \b 包夹的原样正则能整段
+ *  命中、带 \b 包夹的不能」⇒ 词边界两引擎差异（全换〔Rust 宿主〕\b Unicode 感知能命中；单换
+ *  〔前端验证〕JS \b 按 ASCII 词字符拒——头注差异族的可归因子集）。真对不上（原样也验不出＝
+ *  扫描后动过）或 wholeWord 关＝false。UI 据此把「内容对不上」换说成「请用全部替换」。 */
+export function isBoundaryEngineMiss(text: string, line: number, col: number, len: number, opts: ReplaceToggles, query: string): boolean {
+  if (!opts.wholeWord) return false;
+  const wrapped = buildJsRe(query, opts);
+  const plain = buildJsRe(query, { ...opts, wholeWord: false });
+  if (wrapped === null || plain === null) return false;
+  const lineText = text.split('\n')[line - 1];
+  if (lineText === undefined) return false;
+  const at = col - 1;
+  if (at < 0 || at + len > lineText.length) return false;
+  const span = lineText.slice(at, at + len);
+  const anchored = (re: RegExp): boolean => {
+    try { return new RegExp(`^(?:${re.source})$`, re.flags.replace('g', '')).test(span); }
+    catch { return false; }
+  };
+  return !anchored(wrapped) && anchored(plain);
+}
 
 /** R497（wb37 §1.5）：全换撤销账的覆盖差集——用 replaceInProject 回包的**真实改动集合**
  *  （files——search.rs::replace_at 交回）对比快照集合（receipt.results 建的那份），算出
@@ -91,7 +113,13 @@ export async function undoLastReplace(): Promise<void> {
   }
   lastUndo = failed.length > 0 ? { ...batch, entries: failed } : null;
   const parts = [t('已撤销：{f} 个文件盖回替换前的内容', { f: done })];
-  if (failed.length > 0) parts.push(t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: failed.length }));
+  if (failed.length > 0) {
+    // R500（wb37§2.2）：持续失败的重试收敛——第 2 次起带计数＋「上一版」逃生路（⛔ 每次复读同一句）。
+    undoRetries += 1;
+    parts.push(undoRetries >= 2
+      ? t('{f} 个文件盖回仍失败（已连续失败 {n} 次）——可再试，或走各文件「上一版」逐档退。', { f: failed.length, n: undoRetries })
+      : t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: failed.length }));
+  } else { undoRetries = 0; }
   if ((batch.uncovered ?? 0) > 0) {
     parts.push(t('另有 {n} 个改动文件没进这批撤销账（快照到的都盖回了——没快照的请走各文件「上一版」留档退）。', { n: batch.uncovered ?? 0 }));
   }

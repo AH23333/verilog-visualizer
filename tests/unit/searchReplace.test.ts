@@ -10,7 +10,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, peekReplaceUndo, setReplaceUndo,
-  undoLastReplace, uncoveredReplaceCount,
+  undoLastReplace, uncoveredReplaceCount, isBoundaryEngineMiss,
 } from '../../src/app/searchReplace';
 
 vi.mock('../../src/lib/host/desktop', () => ({ bridgeWriteTextFile: vi.fn(async () => ({})) }));
@@ -112,6 +112,56 @@ describe('R497 wb37 §1：撤销账覆盖面（差集照实）', () => {
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 键在册：${k}`).toBe(true);
     }
+  });
+});
+
+/* ── R500（wb37 §2.1/§2.2）追记：词边界引擎差异上屏＋撤销重试收敛 ──────────────────
+ * §2.1 病：wholeWord 下全换（Rust——\b Unicode 感知）能命中、单换验证（JS——\b 按 ASCII 词
+ * 字符）拒 ⇒ UI 只有「内容对不上（扫描后动过）」一句＝拿错病因糊人。修：归因算子
+ * isBoundaryEngineMiss 分脸——真对不上 vs 引擎差异（后者指路「全部替换」）。
+ * §2.2 病：撤销盖回持续失败时每次重试都念同一句、无收敛。修：连续失败计数——第 2 次起
+ * 换句（计数＋「上一版」逃生路）；新批入账重计。 */
+describe('R500 wb37 §2.1：单换验证失败的归因分脸', () => {
+  it('isBoundaryEngineMiss：CJK 检索词＋wholeWord——JS \\b 不认 CJK 词字符（探不过）、原样正则能过 ⇒ 引擎差异', () => {
+    // Rust（全换宿主）\b Unicode 感知：「漢」两侧是词边界 ⇒ 宿主命中它；
+    // JS \b 按 ASCII 词字符：「漢」非词字符 ⇒ \b(?:漢)\b 锚定整段探不过。
+    expect(isBoundaryEngineMiss('a 漢。 b', 1, 3, 1, { ...T, wholeWord: true }, '漢')).toBe(true);
+  });
+  it('真对不上（原样也验不出）／正常 ASCII 命中（包装探得过）／wholeWord 关 ⇒ 都不是引擎差异', () => {
+    expect(isBoundaryEngineMiss('a zzz b', 1, 3, 3, { ...T, wholeWord: true }, 'abc')).toBe(false);
+    expect(isBoundaryEngineMiss('a abc b', 1, 3, 3, { ...T, wholeWord: true }, 'abc')).toBe(false);
+    expect(isBoundaryEngineMiss('a abc b', 1, 3, 3, T, 'abc')).toBe(false);
+  });
+  it('SearchView 按归因分脸：引擎差异那颗指路「全部替换」（en 键在册）', () => {
+    const sv = readFile('src/app/SearchView.tsx');
+    expect(sv, '归因算子接线').toContain('isBoundaryEngineMiss(before, h.line, h.col, h.len, session.opts, session.query)');
+    expect(sv, '引擎差异分支有自己的那句').toContain('那颗是词边界引擎差异（JS 与 Rust 对词边界的定义不同）——请用「全部替换」');
+    const en = readFile('src/i18n/en.ts');
+    expect(en.includes('那颗是词边界引擎差异（JS 与 Rust 对词边界的定义不同）——请用「全部替换」。'), 'en.ts 键在册').toBe(true);
+  });
+});
+
+describe('R500 wb37 §2.2：撤销重试收敛（重复失败不再复读同一句）', () => {
+  it('连续失败计次换句：第 1 次照旧（可重试）；第 2 次起带计数＋「上一版」逃生路；新批重计', async () => {
+    const { bridgeWriteTextFile } = await import('../../src/lib/host/desktop');
+    vi.mocked(bridgeWriteTextFile).mockRejectedValue(new Error('file locked') as never);
+    const { showNotice } = await import('../../src/app/notice');
+    setReplaceUndo(null);
+    pushReplaceUndo({ query: 'a', replacement: 'b', at: 1, entries: [{ path: 'x.v', before: 'old' }] });
+    await undoLastReplace();
+    let text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
+    expect(text, '第 1 次失败＝旧句（重试指引）').toContain('留在撤销账里可重试');
+    expect(text, '第 1 次 ⛔ 提前收敛').not.toContain('已连续失败');
+    await undoLastReplace();
+    text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
+    expect(text, '第 2 次失败＝计数句').toContain('已连续失败 2 次');
+    expect(text, '逃生路在场').toContain('「上一版」');
+    pushReplaceUndo({ query: 'a', replacement: 'b', at: 2, entries: [{ path: 'x.v', before: 'old' }] });   // 新批重计
+    await undoLastReplace();
+    text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
+    expect(text, '新批第 1 次＝旧句（计数已重置）').toContain('留在撤销账里可重试');
+    setReplaceUndo(null);
+    vi.mocked(bridgeWriteTextFile).mockReset().mockImplementation(async () => ({ path: 'x.v', bytes: 3, created: false, replacedBytes: 3, snapshot: null }));
   });
 });
 

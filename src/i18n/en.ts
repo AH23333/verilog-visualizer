@@ -1151,6 +1151,8 @@ export const EN: Record<string, string> = {
   '没有可撤销的跨文件改名。': 'Nothing to undo for cross-file rename.',
   '已撤销：{f} 个文件盖回改名前的内容': 'Undone: restored pre-rename content in {f} file(s)',
   '{f} 个文件盖回失败（留在撤销账里可重试）': '{f} file(s) failed to restore (kept in the undo ledger for retry)',
+  '{f} 个文件盖回仍失败（已连续失败 {n} 次）——可再试，或走各文件「上一版」逐档退。': '{f} file(s) still failed to restore (failed {n} times in a row) — retry, or revert each file via its "Previous version".',
+  '{file}:{line} 那颗是词边界引擎差异（JS 与 Rust 对词边界的定义不同）——请用「全部替换」。': '{file}:{line}: word-boundary engine difference (JS and Rust define \\b differently) — use "Replace All" instead.',
 
   // ===== UI 拉齐批 B66：Peek 浮层（自建——Monaco standalone 没 VS Code Peek） =====
   '没有「{word}」的定义。': 'No definition found for "{word}".',

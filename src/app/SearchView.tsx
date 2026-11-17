@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridgeWriteTextFile, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
 import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, type SearchHitDto } from './searchLogic';
-import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, uncoveredReplaceCount } from './searchReplace';
+import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, uncoveredReplaceCount, isBoundaryEngineMiss } from './searchReplace';
 
 /**
  * 批次 C1：侧栏「搜索」视图（VS Code 搜索面对表——输入框＋三开关＋按文件分组结果＋点行跳编辑区）。
@@ -131,7 +131,12 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
       const before = (await bridgeReadAnyText(file)).content;
       const out = replaceOne(before, h.line, h.col, h.len, session.replaceText, re);
       if (out === null) {
-        onPatch({ replaceBusy: false, replaceNote: t('{file}:{line} 那颗内容与命中对不上（扫描后动过）——跳过。', { file, line: h.line }) });
+        // R500（wb37§2.1）：验证失败先归因——词边界两引擎差异（wholeWord：JS \b ASCII／Rust
+        // \b Unicode）那颗指路「全部替换」；真对不上（原样也验不出＝扫描后动过）才说「跳过」。
+        const boundaryMiss = isBoundaryEngineMiss(before, h.line, h.col, h.len, session.opts, session.query);
+        onPatch({ replaceBusy: false, replaceNote: boundaryMiss
+          ? t('{file}:{line} 那颗是词边界引擎差异（JS 与 Rust 对词边界的定义不同）——请用「全部替换」。', { file, line: h.line })
+          : t('{file}:{line} 那颗内容与命中对不上（扫描后动过）——跳过。', { file, line: h.line }) });
         return;
       }
       await bridgeWriteTextFile(file, out, true);

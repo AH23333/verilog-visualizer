@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   readUserKeymap, setKeybindingOverride, clearKeybindingOverride, clearAllKeybindingOverrides,
-  acceleratorFromEvent, bindingSignature, conflictsWith, USER_KEYMAP_KEY,
+  acceleratorFromEvent, bindingSignature, conflictsWith, USER_KEYMAP_KEY, resetUserKeymapCacheForTest,
 } from '../../src/app/userKeymap';
 import { registerCommands, resetCommandsForTest, resolveKeybinding, type CommandDef, type CommandContext } from '../../src/app/commands/registry';
 import { toPaletteItems } from '../../src/app/commands';
@@ -32,6 +32,7 @@ let saved: unknown;
 beforeEach(() => {
   saved = (globalThis as Record<string, unknown>).localStorage;
   (globalThis as Record<string, unknown>).localStorage = makeStorage();
+  resetUserKeymapCacheForTest();   // R500：档缓存跨测试会漏读新 storage——每测复位
 });
 afterEach(() => {
   if (saved === undefined) delete (globalThis as Record<string, unknown>).localStorage;
@@ -51,7 +52,35 @@ describe('B63 ①：档读写', () => {
     clearAllKeybindingOverrides();
     expect(readUserKeymap()).toEqual({});
     ((globalThis as Record<string, unknown>).localStorage as { _map: Map<string, string> })._map.set(USER_KEYMAP_KEY, '{oops');
+    resetUserKeymapCacheForTest();   // R500：直种＝旁路写——复位后才真走「坏档解析」那条路
     expect(readUserKeymap()).toEqual({});   // 坏档＝空表兜底
+  });
+});
+
+/* ── R500（wb41§H-2）：档缓存——resolveKeybinding 每键现读＝旧形每键同步
+ * localStorage.getItem＋JSON.parse（编辑器打字高频键流全走这颗）。修：模块级缓存，
+ * 只在写路径失效（set/clear/clearAll 全走 writeKeymap）。旁路直改不被看见＝单窗前提
+ * （wb35§0：桌面壳唯一入口）＋写全走 mutators。 */
+describe('R500（H-2）：档缓存——只写路径失效（⛔ 每键同步读 localStorage+JSON.parse）', () => {
+  it('① 读一遍后缓存住：旁路直改 localStorage 不再被看见（缓存生效的实证——resolveKeybinding 热读的正是这颗）', () => {
+    setKeybindingOverride('x.y', 'Mod+K');
+    expect(readUserKeymap()).toEqual({ 'x.y': 'Mod+K' });
+    ((globalThis as Record<string, unknown>).localStorage as { _map: Map<string, string> })
+      ._map.set(USER_KEYMAP_KEY, JSON.stringify({ 'z.w': 'Mod+J' }));
+    expect(readUserKeymap(), '缓存住旧档（只有写路径失效）').toEqual({ 'x.y': 'Mod+K' });
+  });
+  it('② 写路径失效即时：set/clear/clearAll 后读数同步换（⛔ 等下次解析）', () => {
+    setKeybindingOverride('a', 'Mod+1');
+    setKeybindingOverride('b', 'Mod+2');
+    expect(readUserKeymap()).toEqual({ a: 'Mod+1', b: 'Mod+2' });
+    expect(clearKeybindingOverride('a')).toBe(true);
+    expect(readUserKeymap()).toEqual({ b: 'Mod+2' });
+    clearAllKeybindingOverrides();
+    expect(readUserKeymap()).toEqual({});
+  });
+  it('③ 热路径锚：registry 每键现读 readUserKeymap（缓存住＝这颗变廉）＋测试面复位钩在册', () => {
+    expect(readFile('src/app/commands/registry.ts')).toContain('const overrides = readUserKeymap();');
+    expect(readFile('src/app/userKeymap.ts')).toContain('export function resetUserKeymapCacheForTest(): void');
   });
 });
 

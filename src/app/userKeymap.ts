@@ -20,8 +20,18 @@ export const USER_KEYMAP_KEY = 'vvh.wb.keymap';
 /** 覆盖表形（id → 加速器串）。 */
 export type UserKeymap = Record<string, string>;
 
+/** 档缓存（R500，wb41§H-2）：resolveKeybinding 每键现读＝旧形每键同步 localStorage.getItem＋
+ *  JSON.parse（编辑器打字高频键流全走这颗——不匹配任何绑定也已付这笔）。缓存住模块级，只在
+ *  写路径失效（set/clear/clearAll 全走 writeKeymap）；旁路直改不被看见＝桌面壳单窗前提
+ *  （wb35§0）＋写全走 mutators。 */
+let cache: UserKeymap | null = null;
+
 /** 读档（坏档/读不出＝空表——⛔ 抛出炸壳〔R383 同族兜底〕；非字符串值滤掉）。 */
 export function readUserKeymap(): UserKeymap {
+  if (cache === null) cache = loadKeymap();
+  return cache;
+}
+function loadKeymap(): UserKeymap {
   try {
     const v = JSON.parse(localStorage.getItem(USER_KEYMAP_KEY) ?? '{}') as unknown;
     if (!v || typeof v !== 'object') return {};
@@ -33,10 +43,14 @@ export function readUserKeymap(): UserKeymap {
   } catch { return {}; }
 }
 
-/** 写档（写不出＝算了——临时态存不上不是错）。 */
+/** 写档（写不出＝算了——临时态存不上不是错）。写路径同步换缓存（读侧下次读即新档）。 */
 function writeKeymap(map: UserKeymap): void {
+  cache = map;
   try { localStorage.setItem(USER_KEYMAP_KEY, JSON.stringify(map)); } catch { /* 算了 */ }
 }
+
+/** 测试面：缓存复位（⛔ 生产路径——测试直种 localStorage 后要走真解析那条路）。 */
+export function resetUserKeymapCacheForTest(): void { cache = null; }
 
 /** 设/改一颗覆盖。 */
 export function setKeybindingOverride(id: string, acc: string): void {
