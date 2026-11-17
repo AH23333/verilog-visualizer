@@ -7,10 +7,11 @@
  *   · **单个替换**＝前端按**同一套开关**在那一行那一处现算（JS RegExp——Rust regex 与 JS 有
  *     已知差异族〔\d/\w 的 Unicode 面、Rust 不认 lookbehind〕；对齐口径＝**先验证再落笔**：
  *     位置文本必须整段是该开关下的一颗命中才换，对不上就照实跳过〔⛔ 错位硬替换〕）；
- *   · **撤销**＝模块台账**一层**快照（写前现读的原文；只留最近一批——B65 同款诚实注）。
+ *   · **撤销**＝一层台账（local＝写前现读的原文；host＝宿主撤销批的引用——只留最近一批，
+ *     B65 同款诚实注）。
  */
 import { t } from '../i18n';
-import { bridgeWriteTextFile } from '../lib/host/desktop';
+import { bridgeWriteTextFile, bridgeUndoReplaceBatch } from '../lib/host/desktop';
 import { showNotice } from './notice';
 
 /** 替换开关三颗（与 desktop.ts SearchOptions 同形——⛔ import desktop〔模块级副作用〕）。 */
@@ -42,21 +43,30 @@ export function replaceOne(text: string, line: number, col: number, len: number,
   return lines.join('\n');
 }
 
-/* ── 撤销台账（一层快照——只留最近一批，照实注；⛔ React state 第二颗真源）── */
+/* ── 撤销台账（一层——只留最近一批，照实注；⛔ React state 第二颗真源）── */
 export interface ReplaceUndoEntry { path: string; before: string }
-export interface ReplaceUndoBatch {
-  query: string; replacement: string; at: number; entries: ReplaceUndoEntry[];
-  /** R497（wb37 §1）：真实改动集合里没进快照集合的颗数——撤销通知要照实说破
-   *  （⛔ 「已撤销：N 个文件盖回」罩住它没罩住的范围）。0/缺省＝全覆盖。 */
-  uncovered?: number;
-}
+/** R501（wb37 §1 修法 2）：批次分两形——
+ *  · `local`＝单个替换：那一档写前正文前端现读现记（一档精读——无展示列帽问题）；
+ *  · `host`＝全部替换：宿主撤销包的批次引用（batchId——写前字节逐档在 .vv/undo-batch/&lt;id&gt;，
+ *    原子落盘、⛔ 受快照 KEEP 剪枝；前端 ⛔ 再逐档预读建快照——那只罩得住搜索展示列
+ *    〔200 帽折头〕，且 O(N) 预读是大工程的空转）。 */
+export type ReplaceUndoBatch =
+  | { kind: 'local'; query: string; replacement: string; at: number; entries: ReplaceUndoEntry[] }
+  | { kind: 'host'; query: string; replacement: string; at: number; batchId: number };
 let lastUndo: ReplaceUndoBatch | null = null;
 let undoRetries = 0;   // R500（wb37§2.2）：同一批撤销账的连续失败次——重复通知收敛（新批重计）
 /** 有可撤销批次在场（按钮显隐的判据）。 */
-export function hasReplaceUndo(): boolean { return lastUndo !== null && lastUndo.entries.length > 0; }
+export function hasReplaceUndo(): boolean {
+  if (lastUndo === null) return false;
+  return lastUndo.kind === 'host' ? true : lastUndo.entries.length > 0;
+}
 export function peekReplaceUndo(): ReplaceUndoBatch | null { return lastUndo; }
-/** 执行链登记（空批次⛔ 入账——「替了 0 处」不值得一颗撤销钮）。 */
-export function pushReplaceUndo(batch: ReplaceUndoBatch): void { lastUndo = batch.entries.length > 0 ? batch : null; undoRetries = 0; }
+/** 执行链登记（local 空批次／host 零改动批 ⛔ 入账——「替了 0 处」不值得一颗撤销钮）。 */
+export function pushReplaceUndo(batch: ReplaceUndoBatch): void {
+  const empty = batch.kind === 'local' ? batch.entries.length === 0 : batch.batchId <= 0;
+  lastUndo = empty ? null : batch;
+  undoRetries = 0;
+}
 /** 测试面：复位（⛔ 生产路径调用）。 */
 export function setReplaceUndo(batch: ReplaceUndoBatch | null): void { lastUndo = batch; undoRetries = 0; }
 
@@ -81,28 +91,37 @@ export function isBoundaryEngineMiss(text: string, line: number, col: number, le
   return !anchored(wrapped) && anchored(plain);
 }
 
-/** R497（wb37 §1.5）：全换撤销账的覆盖差集——用 replaceInProject 回包的**真实改动集合**
- *  （files——search.rs::replace_at 交回）对比快照集合（receipt.results 建的那份），算出
- *  被改却没被快照的颗数。搜索展示列与回包 files 列各有折头帽 ⇒ 差集在大工程是必然；
- *  filesTruncated＝回包改动列被 FILES_LIST_CAP(200) 折头，真实差集可能更大（possiblyMore）。 */
-export function uncoveredReplaceCount(
-  changedFiles: readonly string[],
-  snapshotted: readonly string[],
-  filesTruncated: boolean,
-): { uncovered: number; possiblyMore: boolean } {
-  const covered = new Set(snapshotted);
-  let uncovered = 0;
-  for (const f of changedFiles) if (!covered.has(f)) uncovered += 1;
-  return { uncovered, possiblyMore: filesTruncated };
-}
-
-/** 撤销最近一批替换：台账原文逐文件盖回。成功出账、失败留账等重试（照实念——B65 同款形）。
- *  R497（wb37 §1）：没进快照集合的改动文件（uncovered）照实说破——那部分盖不回，
- *  各文件的写前快照网仍留有前一版（「上一版」逐档退的路还在）。 */
+/** 撤销最近一批替换。成功出账、失败留账等重试（照实念——B65 同款形）。
+ *  R501（wb37 §1 修法 2）：host 批打宿主 undoReplaceBatch——写前字节从宿主撤销包逐档盖回
+ *  （盖回这枪自己也走快照网＝「撤销错了」还能再退）；宿主说「那批不在了」（NOT_FOUND——
+ *  新批顶掉／重启清空）⇒ 批次引用随之出账、写前内容指路「上一版」逐档退。 */
 export async function undoLastReplace(): Promise<void> {
   const batch = lastUndo;
-  if (batch === null || batch.entries.length === 0) {
+  if (batch === null || (batch.kind === 'local' && batch.entries.length === 0)) {
     showNotice(t('没有可撤销的替换。'), { severity: 'info' });
+    return;
+  }
+  if (batch.kind === 'host') {
+    try {
+      const r = await bridgeUndoReplaceBatch(batch.batchId);
+      if (r.failed.length === 0) {
+        lastUndo = null;
+        undoRetries = 0;
+        showNotice(t('已撤销：{f} 个文件盖回替换前的内容', { f: r.restored }), { severity: 'info' });
+      } else {
+        undoRetries += 1;
+        const parts = [t('已撤销：{f} 个文件盖回替换前的内容', { f: r.restored })];
+        parts.push(undoRetries >= 2
+          ? t('{f} 个文件盖回仍失败（已连续失败 {n} 次）——可再试，或走各文件「上一版」逐档退。', { f: r.failed.length, n: undoRetries })
+          : t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: r.failed.length }));
+        showNotice(parts.join('；'), { severity: 'warn' });
+      }
+    } catch {
+      // 批次不在了（宿主 NOT_FOUND 照实抛）：引用出账——留着也只会反复撞同一堵墙。
+      lastUndo = null;
+      undoRetries = 0;
+      showNotice(t('那批替换的撤销台账不在了（只留最近一批）——各文件被换前的内容仍在快照网里，可逐档从「上一版」退。'), { severity: 'warn' });
+    }
     return;
   }
   const failed: ReplaceUndoEntry[] = [];
@@ -120,8 +139,5 @@ export async function undoLastReplace(): Promise<void> {
       ? t('{f} 个文件盖回仍失败（已连续失败 {n} 次）——可再试，或走各文件「上一版」逐档退。', { f: failed.length, n: undoRetries })
       : t('{f} 个文件盖回失败（留在撤销账里可重试）', { f: failed.length }));
   } else { undoRetries = 0; }
-  if ((batch.uncovered ?? 0) > 0) {
-    parts.push(t('另有 {n} 个改动文件没进这批撤销账（快照到的都盖回了——没快照的请走各文件「上一版」留档退）。', { n: batch.uncovered ?? 0 }));
-  }
   showNotice(parts.join('；'), { severity: failed.length > 0 ? 'warn' : 'info' });
 }

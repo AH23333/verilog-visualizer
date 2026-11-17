@@ -10,10 +10,13 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, peekReplaceUndo, setReplaceUndo,
-  undoLastReplace, uncoveredReplaceCount, isBoundaryEngineMiss,
+  undoLastReplace, isBoundaryEngineMiss,
 } from '../../src/app/searchReplace';
 
-vi.mock('../../src/lib/host/desktop', () => ({ bridgeWriteTextFile: vi.fn(async () => ({})) }));
+vi.mock('../../src/lib/host/desktop', () => ({
+  bridgeWriteTextFile: vi.fn(async () => ({})),
+  bridgeUndoReplaceBatch: vi.fn(async () => ({ restored: 0, failed: [] })),
+}));
 vi.mock('../../src/app/notice', () => ({ showNotice: vi.fn() }));
 
 const T = { caseSensitive: false, regex: false, wholeWord: false };
@@ -64,53 +67,99 @@ describe('B69 ②：replaceOne（先验证再落笔——漂移照实跳过）',
   });
 });
 
-describe('B69 ③：撤销台账（一层快照——空批次⛔ 入账）', () => {
-  it('空 entries 不入账；有账可查；清账复位', () => {
+describe('B69 ③：撤销台账（一层——空批次 ⛔ 入账）', () => {
+  it('local 空 entries 不入账；有账可查；清账复位', () => {
     setReplaceUndo(null);
-    pushReplaceUndo({ query: 'a', replacement: 'b', at: 0, entries: [] });
+    pushReplaceUndo({ kind: 'local', query: 'a', replacement: 'b', at: 0, entries: [] });
     expect(hasReplaceUndo()).toBe(false);
-    pushReplaceUndo({ query: 'a', replacement: 'b', at: 1, entries: [{ path: 'x.v', before: 'old' }] });
+    pushReplaceUndo({ kind: 'local', query: 'a', replacement: 'b', at: 1, entries: [{ path: 'x.v', before: 'old' }] });
     expect(hasReplaceUndo()).toBe(true);
-    expect(peekReplaceUndo()?.entries).toHaveLength(1);
+    expect(peekReplaceUndo()?.kind).toBe('local');
+    setReplaceUndo(null);
+    expect(hasReplaceUndo()).toBe(false);
+  });
+  it('R501 host 批次进账；batchId 0（零改动批）⛔ 入账', () => {
+    setReplaceUndo(null);
+    pushReplaceUndo({ kind: 'host', query: 'a', replacement: 'b', at: 0, batchId: 0 });
+    expect(hasReplaceUndo(), '零改动批没有撤销钮').toBe(false);
+    pushReplaceUndo({ kind: 'host', query: 'a', replacement: 'b', at: 1, batchId: 7 });
+    expect(hasReplaceUndo()).toBe(true);
+    expect(peekReplaceUndo()?.kind).toBe('host');
     setReplaceUndo(null);
     expect(hasReplaceUndo()).toBe(false);
   });
 });
 
-/* ── R497（wb37 §1.5）追记：撤销账覆盖面照实上屏 ──────────────────────────────────
- * 病：全换的撤销快照只建在 receipt.results（搜索展示列——帽折头）上；replaceInProject 回包的
- * 真实改动集合（files——FILES_LIST_CAP 200 折头）可能超出快照集合 ⇒ 大工程撤销后部分文件仍是
- * 替换后内容，通知却说「已撤销：N 个文件盖回」装全清。修：用回包真实 files 集合算差集
- * （uncoveredReplaceCount），进撤销账＋反馈/撤销通知照实分脸（完整修法＝宿主侧撤销，另案）。 */
-describe('R497 wb37 §1：撤销账覆盖面（差集照实）', () => {
-  it('uncoveredReplaceCount：差集颗数＋filesTruncated＝可能更多旗', () => {
-    expect(uncoveredReplaceCount(['a.v', 'b.v'], ['a.v', 'b.v'], false)).toEqual({ uncovered: 0, possiblyMore: false });
-    expect(uncoveredReplaceCount(['a.v', 'b.v', 'c.v'], ['a.v'], false)).toEqual({ uncovered: 2, possiblyMore: false });
-    expect(uncoveredReplaceCount(['a.v'], ['a.v'], true)).toEqual({ uncovered: 0, possiblyMore: true });
-  });
-  it('undoLastReplace 对没进账的改动文件说破（⛔ 「已撤销」罩住它没罩住的范围）', async () => {
-    setReplaceUndo(null);
-    pushReplaceUndo({
-      query: 'a', replacement: 'b', at: 1,
-      entries: [{ path: 'x.v', before: 'old' }], uncovered: 3,
-    });
-    await undoLastReplace();
+/* ── R501（wb37 §1 修法 2）追记：撤销改走宿主批次台账 ──────────────────────────────
+ * 病（R497 只把病情上屏，本条才除病）：全换的撤销快照只建在搜索展示列（receipt.results
+ * ——200 帽折头）上，而宿主替换走真实改动集合 ⇒ 大工程撤销后部分文件仍是替换后内容；
+ * 且 KEEP_SNAPSHOTS=20 的大批在替换途中就把前头档的写前槽剪掉——「走各文件上一版」
+ * 对大批是空话。修：全换回包带 batchId（宿主撤销包 .vv/undo-batch/<id>/<rel>——写前
+ * 字节逐档在册、原子落盘、⛔ 受 KEEP 剪枝），前端台账只记批次引用（⛔ 再逐档预读建快照
+ * ——O(N) 预读＋展示列帽漏罩的病根一并摘除）；undoLastReplace 打 undoReplaceBatch
+ * 逐档盖回（盖回这枪自己也走快照网＝撤销错了还能再退）。 */
+describe('R501 wb37 §1 修法 2：全换撤销走宿主批次（前端只记引用）', () => {
+  it('host 批次撤销成功：照实念盖回颗数；台账出账（撤销钮自收）', async () => {
+    const { bridgeUndoReplaceBatch } = await import('../../src/lib/host/desktop');
+    vi.mocked(bridgeUndoReplaceBatch).mockResolvedValueOnce({ restored: 3, failed: [] });
     const { showNotice } = await import('../../src/app/notice');
+    setReplaceUndo(null);
+    pushReplaceUndo({ kind: 'host', query: 'a', replacement: 'b', at: 1, batchId: 7 });
+    await undoLastReplace();
     const text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
-    expect(text, '盖回颗数照实').toContain('已撤销：1 个文件盖回');
-    expect(text, '没进账的颗数说破').toContain('另有 3 个改动文件没进这批撤销账');
+    expect(text, '盖回颗数照实').toContain('已撤销：3 个文件盖回');
+    expect(hasReplaceUndo(), '全清 ⇒ 台账出账').toBe(false);
     setReplaceUndo(null);
   });
-  it('SearchView 用回包真实 files 集合算差集进账＋反馈分脸（en 键在册）', () => {
+  it('host 批次部分失败：failed 留账可重试；第 2 次起计数句（R500 §2.2 收敛在 host 批同款生效）', async () => {
+    const { bridgeUndoReplaceBatch } = await import('../../src/lib/host/desktop');
+    vi.mocked(bridgeUndoReplaceBatch)
+      .mockResolvedValueOnce({ restored: 1, failed: [{ file: 'x.v', reason: 'boom' }] })
+      .mockResolvedValueOnce({ restored: 1, failed: [{ file: 'x.v', reason: 'boom' }] });
+    const { showNotice } = await import('../../src/app/notice');
+    setReplaceUndo(null);
+    pushReplaceUndo({ kind: 'host', query: 'a', replacement: 'b', at: 1, batchId: 9 });
+    await undoLastReplace();
+    let text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
+    expect(text, '部分盖回照实念').toContain('已撤销：1 个文件盖回');
+    expect(text, '第 1 次失败＝可重试句').toContain('1 个文件盖回失败（留在撤销账里可重试）');
+    expect(hasReplaceUndo(), '部分失败 ⇒ 台账留着重试').toBe(true);
+    await undoLastReplace();
+    text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
+    expect(text, '第 2 次失败＝计数句').toContain('已连续失败 2 次');
+    setReplaceUndo(null);
+  });
+  it('host 批次不在了（宿主 NOT_FOUND 抛上来）：说破＋指路「上一版」；批次引用出账', async () => {
+    const { bridgeUndoReplaceBatch } = await import('../../src/lib/host/desktop');
+    vi.mocked(bridgeUndoReplaceBatch).mockRejectedValueOnce(new Error('[NOT_FOUND] 那批不在了') as never);
+    const { showNotice } = await import('../../src/app/notice');
+    setReplaceUndo(null);
+    pushReplaceUndo({ kind: 'host', query: 'a', replacement: 'b', at: 1, batchId: 5 });
+    await undoLastReplace();
+    const text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
+    expect(text, '台账不在说破').toContain('那批替换的撤销台账不在了');
+    expect(text, '逃生路在场').toContain('「上一版」');
+    expect(hasReplaceUndo(), '批次引用随之出账').toBe(false);
+    setReplaceUndo(null);
+  });
+  it('SearchView 接线：全换只记批次引用（⛔ 逐档预读建快照）；单换记 local 一档；en 键换血', () => {
     const sv = readFile('src/app/SearchView.tsx');
-    expect(sv, '差集算子接线（回包真实改动集合 × 快照集合）').toContain('uncoveredReplaceCount(r.files.map((f) => f.file), entries.map((e) => e.path), r.filesTruncated)');
-    expect(sv, '差集进撤销账').toContain('uncovered: miss.uncovered');
+    expect(sv, '全换记批次引用（含回包 batchId）').toContain('batchId: r.batchId');
+    expect(sv, '全换 ⛔ 再逐档预读建快照（O(N) 预读＋展示列帽漏罩的病根摘除）').not.toContain('uncoveredReplaceCount');
+    expect(sv, '单换仍记 local 一档（写前现读）').toContain("pushReplaceUndo({ kind: 'local', query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before }] });");
     const en = readFile('src/i18n/en.ts');
+    for (const k of [
+      '已在 {m} 个文件替换 {n} 处。',
+      '那批替换的撤销台账不在了（只留最近一批）——各文件被换前的内容仍在快照网里，可逐档从「上一版」退。',
+    ]) {
+      expect(en.includes(`'${k}':`), `en.ts 键在册：${k}`).toBe(true);
+    }
+    // R497 那两颗过渡键（只把病情上屏的话术）随宿主批次落地退役——⛔ 留死键。
     for (const k of [
       '已在 {m} 个文件替换 {n} 处；撤销账只罩住已快照的文件，另有 {u} 个改动文件没进账（各文件的写前快照仍在，可逐档从「上一版」退回）。',
       '另有 {n} 个改动文件没进这批撤销账（快照到的都盖回了——没快照的请走各文件「上一版」留档退）。',
     ]) {
-      expect(en.includes(`'${k}':`), `en.ts 键在册：${k}`).toBe(true);
+      expect(en.includes(`'${k}':`), `en.ts 退役键要摘：${k}`).toBe(false);
     }
   });
 });
@@ -147,7 +196,7 @@ describe('R500 wb37 §2.2：撤销重试收敛（重复失败不再复读同一�
     vi.mocked(bridgeWriteTextFile).mockRejectedValue(new Error('file locked') as never);
     const { showNotice } = await import('../../src/app/notice');
     setReplaceUndo(null);
-    pushReplaceUndo({ query: 'a', replacement: 'b', at: 1, entries: [{ path: 'x.v', before: 'old' }] });
+    pushReplaceUndo({ kind: 'local', query: 'a', replacement: 'b', at: 1, entries: [{ path: 'x.v', before: 'old' }] });
     await undoLastReplace();
     let text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
     expect(text, '第 1 次失败＝旧句（重试指引）').toContain('留在撤销账里可重试');
@@ -156,7 +205,7 @@ describe('R500 wb37 §2.2：撤销重试收敛（重复失败不再复读同一�
     text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
     expect(text, '第 2 次失败＝计数句').toContain('已连续失败 2 次');
     expect(text, '逃生路在场').toContain('「上一版」');
-    pushReplaceUndo({ query: 'a', replacement: 'b', at: 2, entries: [{ path: 'x.v', before: 'old' }] });   // 新批重计
+    pushReplaceUndo({ kind: 'local', query: 'a', replacement: 'b', at: 2, entries: [{ path: 'x.v', before: 'old' }] });   // 新批重计
     await undoLastReplace();
     text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
     expect(text, '新批第 1 次＝旧句（计数已重置）').toContain('留在撤销账里可重试');
@@ -178,7 +227,7 @@ describe('B69 ④：接线源码钉', () => {
     const sv = readFile('src/app/SearchView.tsx');
     expect(sv).toContain('const out = replaceOne(before, h.line, h.col, h.len, session.replaceText, re);');
     expect(sv).toContain('await bridgeWriteTextFile(file, out, true);');
-    expect(sv).toContain('pushReplaceUndo({ query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before }] });');
+    expect(sv).toContain("pushReplaceUndo({ kind: 'local', query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before }] });");
     expect(sv).toContain('await bridgeReplaceInProject(session.query, session.replaceText, {');
     expect(sv).toContain('await undoLastReplace();');
     // 三处替换流各带重搜（单换/全换/撤销——⛔ 本地改账装新鲜）

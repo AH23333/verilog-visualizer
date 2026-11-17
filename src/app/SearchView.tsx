@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridgeWriteTextFile, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
 import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, type SearchHitDto } from './searchLogic';
-import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, uncoveredReplaceCount, isBoundaryEngineMiss } from './searchReplace';
+import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, isBoundaryEngineMiss } from './searchReplace';
 
 /**
  * 批次 C1：侧栏「搜索」视图（VS Code 搜索面对表——输入框＋三开关＋按文件分组结果＋点行跳编辑区）。
@@ -140,7 +140,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         return;
       }
       await bridgeWriteTextFile(file, out, true);
-      pushReplaceUndo({ query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before }] });
+      pushReplaceUndo({ kind: 'local', query: session.query, replacement: session.replaceText, at: Date.now(), entries: [{ path: file, before }] });
       run(session.query, session.opts);   // 换完重搜（结果照实刷新——剩几颗是几颗，⛔ 本地改账装新鲜）
       onPatch({ replaceBusy: false, replaceNote: t('已在 {file}:{line} 替换 1 处（可撤销）。', { file, line: h.line }) });
     } catch (e) {
@@ -148,30 +148,24 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
     }
   };
 
-  /** 全部替换：快照进撤销账 → 宿主一枪 → 照实念回包 → 重搜。 */
+  /** 全部替换：宿主一枪 → 回包 batchId 进撤销账（R501——宿主撤销包管写前字节）→ 照实念回包 → 重搜。 */
   const replaceAll = async () => {
     const receipt = session.receipt;
     if (!receipt) return;
     onPatch({ replaceBusy: true, replaceNote: null });
-    const entries: { path: string; before: string }[] = [];
-    for (const f of receipt.results) {
-      try { entries.push({ path: f.file, before: (await bridgeReadAnyText(f.file)).content }); }
-      catch { /* 读不到＝诚实缺席（那文件多半也轮不到替换——快照网有它自己的账） */ }
-    }
     try {
       const r = await bridgeReplaceInProject(session.query, session.replaceText, {
         ...session.opts, include: parseGlobs(session.include), exclude: parseGlobs(session.exclude),
       });
-      // R497（wb37 §1.5）：用回包的**真实改动集合**算快照差集——搜索展示列（receipt.results，
-      // 帽折头）建的那份快照可能罩不住全部被改文件；差集照实进账＋照实上屏（⛔ 「可撤销」
-      // 三个字覆盖它没覆盖的范围）。完整修法（宿主侧撤销）另案。
-      const miss = uncoveredReplaceCount(r.files.map((f) => f.file), entries.map((e) => e.path), r.filesTruncated);
-      pushReplaceUndo({ query: session.query, replacement: session.replaceText, at: Date.now(), entries, uncovered: miss.uncovered });
+      // R501（wb37 §1 修法 2）：只记批次引用——写前正文在宿主撤销包（.vv/undo-batch/<id>，
+      // 原子落盘、⛔ 受快照 KEEP 剪枝）；⛔ 再逐档预读建快照（O(N) 预读＋展示列帽漏罩——
+      // R497 那版只是把病情上屏，病根本在这摘）。
+      pushReplaceUndo({ kind: 'host', query: session.query, replacement: session.replaceText, at: Date.now(), batchId: r.batchId });
       onPatch({
         replaceBusy: false,
-        replaceNote: miss.uncovered === 0 && !miss.possiblyMore
+        replaceNote: r.filesChanged > 0
           ? t('已在 {m} 个文件替换 {n} 处（可撤销）。', { m: r.filesChanged, n: r.replacements })
-          : t('已在 {m} 个文件替换 {n} 处；撤销账只罩住已快照的文件，另有 {u} 个改动文件没进账（各文件的写前快照仍在，可逐档从「上一版」退回）。', { m: r.filesChanged, n: r.replacements, u: miss.uncovered }),
+          : t('已在 {m} 个文件替换 {n} 处。', { m: r.filesChanged, n: r.replacements }),
       });
       run(session.query, session.opts);
     } catch (e) {

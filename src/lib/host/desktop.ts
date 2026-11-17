@@ -361,7 +361,9 @@ export function bridgeSearchInProject(query: string, opts: SearchOptions): Promi
 /** `replaceInProject` 回包里一颗被改的文件（count＝该文件换了几处）。 */
 export interface ReplaceFileRow { file: string; count: number }
 /** `replaceInProject` 回包。`truncatedReason`＝"replace"|"scan"|"bytes"|null——
- *  哪颗帽咬下去点名哪颗（searchInProject 同族纪律⛔ 静默截断）。 */
+ *  哪颗帽咬下去点名哪颗（searchInProject 同族纪律⛔ 静默截断）。
+ *  `batchId`（R501／wb37 §1 修法 2）：这趟替换起的宿主撤销批号（.vv/undo-batch/&lt;id&gt;
+ *  写前字节逐档在册）——&gt;0 可打 undoReplaceBatch 整批盖回；0＝零改动（没有可撤销的批）。 */
 export interface ReplaceReceipt {
   filesChanged: number;
   replacements: number;
@@ -370,6 +372,7 @@ export interface ReplaceReceipt {
   truncated: boolean;
   truncatedReason: string | null;
   scannedFiles: number;
+  batchId: number;
 }
 /** 替换开关（SearchOptions 三颗＋include/exclude 文件 globs〔可选——缺省不交，⛔ 编形状〕）。 */
 export interface ReplaceOptions extends SearchOptions { include?: string[]; exclude?: string[] }
@@ -383,6 +386,15 @@ export function bridgeReplaceInProject(query: string, replacement: string, opts:
     ...(opts.include !== undefined ? { include: opts.include } : {}),
     ...(opts.exclude !== undefined ? { exclude: opts.exclude } : {}),
   });
+}
+
+/** `undoReplaceBatch` 回包（R501／wb37 §1 修法 2）：`restored`＝盖回档数；`failed`＝没盖回的
+ *  逐颗带档名与原因（非空 ⇒ 宿主撤销包留着——重试＝再打同一颗 batchId）。 */
+export interface UndoReplaceReceipt { restored: number; failed: { file: string; reason: string }[] }
+/** 全换的宿主侧撤销一枪：按回包 batchId 把那批写前字节逐档盖回（盖回这枪自己也走快照网＝
+ *  撤销错了还能再退）。批次不在了（新批顶掉／已撤销过／零改动）＝宿主 NOT_FOUND 照实抛。 */
+export function bridgeUndoReplaceBatch(batchId: number): Promise<UndoReplaceReceipt> {
+  return rpc<UndoReplaceReceipt>('undoReplaceBatch', { batchId });
 }
 
 /* ── P5-7：集成终端控制面（deskLocal 一颗臂全收 op 分派——Windows ConPTY；默认关＝宿主
