@@ -1355,6 +1355,88 @@
       }
     },
     {
+      "id": "sim.toggle.badcanvas",
+      "tool": "sim.toggle",
+      "args": {
+        "canvas": "bogus"
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R502 A1：canvas 枚举外（只认 compile/sandbox）——simPushTool／sim_push_tool 同句拒"
+    },
+    {
+      "id": "sim.step.badcanvas",
+      "tool": "sim.step",
+      "args": {
+        "canvas": 42
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R502 A1：canvas 类型枪（string 档塞数字）——类型闸拒，零投递"
+    },
+    {
+      "id": "sim.reset.badcanvas",
+      "tool": "sim.reset",
+      "args": {
+        "canvas": 42
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R502 A1：同族类型枪——类型闸拒，零投递"
+    },
+    {
+      "id": "sim.wave.badcanvas",
+      "tool": "sim.wave",
+      "args": {
+        "canvas": 42
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R502 A1：同族类型枪——类型闸拒，零投递"
+    },
+    {
+      "id": "sim.inputs.badcanvas",
+      "tool": "sim.inputs",
+      "args": {
+        "canvas": 42
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R502 A1：同族类型枪——类型闸拒，零投递"
+    },
+    {
+      "id": "sim.speed.missing",
+      "tool": "sim.speed",
+      "args": {},
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R502 A1：缺必填 ms——必填闸拒，零投递"
+    },
+    {
+      "id": "sim.speed.range",
+      "tool": "sim.speed",
+      "args": {
+        "ms": 0
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R502 A1：ms 越下界（1..2000 含端点）——同芯范围闸拒"
+    },
+    {
       "id": "surface.compile.auditBindings",
       "tool": "compile.auditBindings",
       "args": {

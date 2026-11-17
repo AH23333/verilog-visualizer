@@ -331,7 +331,15 @@
     ],
     "user.uninstallTool": [
       "name"
-    ]
+    ],
+    "sim.toggle": [],
+    "sim.step": [],
+    "sim.reset": [],
+    "sim.speed": [
+      "ms"
+    ],
+    "sim.wave": [],
+    "sim.inputs": []
   },
   "mcpArgTypes": {
     "bindings.audit": {
@@ -584,6 +592,25 @@
       "mode": "string",
       "maxPaths": "integer",
       "maxDepth": "integer"
+    },
+    "sim.toggle": {
+      "canvas": "string"
+    },
+    "sim.step": {
+      "canvas": "string"
+    },
+    "sim.reset": {
+      "canvas": "string"
+    },
+    "sim.speed": {
+      "canvas": "string",
+      "ms": "number"
+    },
+    "sim.wave": {
+      "canvas": "string"
+    },
+    "sim.inputs": {
+      "canvas": "string"
     }
   }
 }

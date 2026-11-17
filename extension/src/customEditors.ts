@@ -15,6 +15,7 @@ import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：账上那�
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, broadcastBindingsChanged, vscodeFs } from './dispatch';
 import { clearActiveCanvas, setActiveCanvas } from './activeCanvas';
+import { deliverCanvasAck } from './canvasAck';   // R502 A1：画布回执（sim.* 六颗回程路）的 doc 线递送口
 import { ensureDirsMeta, getCircuitsSet, completeFromHits } from './sandboxFiles';
 import { setActiveSandboxDoc } from './trees';
 import { ProjectStore } from './projectStore';
@@ -221,6 +222,9 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
         }
         return;
       }
+      // R502 A1：画布回执（sim.* 六颗的回程路）——vvh='res' 的信封 ⛔ 走 dispatch，递进 canvasAck
+      // 等待表（deliver 自滤 op='canvasAck'＋非空 id；doc 线上行只此一族会发 res）。
+      if (msg.vvh === 'res') { deliverCanvasAck(msg); return; }
       if (msg.vvh !== 'req' || typeof msg.id !== 'string') return;
       // 回包形状与 Panel 那条线同一份主人（dispatch.ts）
       await dispatchAndReply(this._context, (m) => { void webview.postMessage(m); }, msg);

@@ -3006,6 +3006,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const onMessage = (ev: MessageEvent) => {
       const p = parseCanvasPush(ev.data);
       if (!p) return;   // 旧包 / 无关包：沙盒本就无旧接收臂，忽略
+      // R502 A1：canvas 点名了另一类画布（compile）＝这发不归本画布——静默跳过（⛔ 执行也 ⛔ 回执，
+      // 等的人只收对家那一发；点名 sandbox 的照常走下面的执行＋回执）。
+      if (p.args.canvas === 'compile') return;
       const ok = canvasPushRef.current(p);
       if (p.id !== undefined) {
         postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on sandbox canvas' }));

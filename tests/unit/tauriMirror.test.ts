@@ -376,6 +376,23 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(read('src-tauri/src/protocol.rs'), 'Rust 判据主人缺席').toContain('pub(crate) fn refuse_excluded_dirs');
   });
 
+  // ①-e11（R502 A1 行为差扫查）：画布回执帽两壳同数（5000ms）——sim.* 六颗的回程路。宿主 push
+  // canvasCmd 给活画布、画布执行完回 canvasAck；两壳各自的等待表（扩展 canvasAck.ts×桌面 canvas_ack.rs）
+  // 到点必出结论（TOOL_TIMEOUT ⛮ 永久挂——R167d「人那边永久挂」那族的回执版）。本格钉：
+  // 两颗常数同数＋两侧调用点真吃它（⛔ 常数成死码）。
+  it('画布回执帽两壳同数（5000ms）＋调用点真吃（R502 A1：sim.* 回程路）', () => {
+    const ts = read('extension/src/canvasAck.ts');
+    const rs = read('src-tauri/src/canvas_ack.rs');
+    const tsMs = Number(/ACK_TIMEOUT_MS = (\d+);/.exec(ts)?.[1] ?? NaN);
+    const rsMs = Number(/CANVAS_ACK_TIMEOUT_MS: u64 = (\d+);/.exec(rs)?.[1] ?? NaN);
+    expect(tsMs, '扩展壳 ACK_TIMEOUT_MS 抽不到＝帽回字面量串了').toBeGreaterThan(0);
+    expect(rsMs, '桌面 CANVAS_ACK_TIMEOUT_MS 抽不到＝同上').toBeGreaterThan(0);
+    expect(tsMs, `画布回执帽两壳分家：扩展壳 ${tsMs}ms ⇔ 桌面 ${rsMs}ms`).toBe(rsMs);
+    // 调用点真吃常数（⛔ 只比表：表对了而等待/超时臂折回字面量＝常数成死码——#137 那副脸）。
+    expect(ts, '扩展壳超时臂没吃 ACK_TIMEOUT_MS（死码）').toContain('ACK_TIMEOUT_MS)');
+    expect(read('src-tauri/src/mcpserver.rs'), '桌面 sim_push_tool 没吃 CANVAS_ACK_TIMEOUT_MS（死码）').toContain('CANVAS_ACK_TIMEOUT_MS');
+  });
+
   // ①-g（R200／#128）：账上那颗 `configHash` 的两壳**字段名册**。它三批以来在桌面是写死的空串，
   // 而唯一查它的尺只问"键在不在场"（恒空照过＝名册 411/483 那族"恒绿断言"落在账本字段上的形状）。
   // 本闸问三件：① 桌面⛔ 再交空串；② 两壳折的是**同一组字段**（⛔ 同一算法：sha256 vs FNV-1a 是已声明分歧，
@@ -723,6 +740,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       'fs.appendTextFile', 'fs.createFile', 'fs.createFolder',
       'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
       'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings',
+      // R502 A1：sim.* 六颗（画布仿真族——sideEffects=process：驱动活画布执行、⛔ 落盘；回程＝canvas_ack 回执等待表，两壳同臂）。
+      'sim.toggle', 'sim.step', 'sim.reset', 'sim.speed', 'sim.wave', 'sim.inputs',
       // R250／#176：T3 逃生舱 sys.exec（契约 sideEffects=process、mcp 面在册）——旧册漏它是因为它当时是
       // 注册表**末条目**（`},];` 让上面那把条目切片正则收不到末条，2026-11-04 读面收敛时把末条
       // 终止符改成 `},\n];`＝末条目从此进切片，这颗陈旧漏登当场显形）。

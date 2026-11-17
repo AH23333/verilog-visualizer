@@ -386,7 +386,8 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
     // R160 四-4：新域 project（工程体检聚合）在此登记开户——310 行等式照旧双向自查（每域必有实例、实例必归此表）。
     // 2026-11-04 §2.3 第一梯队尾巴收编：graph 域（graph.read，契约第 65 颗）补登记——上桌那颗批漏了这本词表。
     // 2026-11-06 #13 P3-a：user 域（user.installTool/user.runTool——自建工具机制，mcp 面）补登记。
-    const NS = ['bindings', 'circuits', 'compile', 'fs', 'graph', 'host', 'project', 'res', 'sys', 'user'];
+    // R502 A1：sim 域（sim.toggle 等——画布仿真控制族，mcp 面）补登记。
+    const NS = ['bindings', 'circuits', 'compile', 'fs', 'graph', 'host', 'project', 'res', 'sim', 'sys', 'user'];
     const idRe = new RegExp(`^(${NS.join('|')})\\.[a-z][A-Za-z]*$`);
     expect(tools.map(({ id }) => id).filter((id) => !idRe.test(id))).toEqual([]);
     expect([...new Set(tools.map(({ id }) => id.split('.')[0]))].sort()).toEqual(NS);
@@ -426,7 +427,7 @@ describe('RPC 方法名表对账（前端 ↔ Extension Host）', () => {
     //    R190 新增 `fs.writeTextFile`＝agent 唯一的写正文路（R188 把原生写面摘掉之后，没有这颗主用途就无路）；
     //    它比同名单里其余几颗更严：契约里 `requiresApproval:true`，每一发都要人当场点头（弹窗还会说出是哪颗文件）。
     expect(api.surfacesGlobal.mcp).toBe(true);
-    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.patchCell', 'circuits.toggle', 'compile.compileAndShow', 'compile.completeBindings', 'fs.appendTextFile', 'fs.createFile', 'fs.createFolder', 'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile', 'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.rollbackTool', 'user.uninstallTool'];   // 2026-10-19 批次六「写面全部放开」那份拍板册（旧注释写的 12→18 是当时的颗数；R190 加 fs.writeTextFile；N4 加 fs.appendTextFile＝现读 21 颗——N4 那颗批漏了这本册，2026-11-04 §2.3 第二梯队收编；2026-11-06 #13 P3-a 加 user.installTool＝装一颗沙箱脚本（config-write＋requiresApproval，USER_TOOLS §5）；#13 P3-b 加 user.rollbackTool/user.uninstallTool＝管理面两颗写面（rollback 免审批＝§4.4 拍板：回到人已在安装卡看过的那份；uninstall＝HITL）；R489 加 circuits.patchCell＝.djs 属性级回写（设计稿 §5，两壳同臂，HITL 每枪一张卡）；R492 加 sys.reloadHost＝§8.4-1 宿主重启（process 档，两壳同臂，HITL 每枪一张卡，回包先走重启垫后）；R493 加 sys.runTests＝§8.4-2 测试窄门（process 档，两壳同臂，白名单只放 pnpm test/cargo test，HITL 每枪一张卡））
+    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.patchCell', 'circuits.toggle', 'compile.compileAndShow', 'compile.completeBindings', 'fs.appendTextFile', 'fs.createFile', 'fs.createFolder', 'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile', 'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings', 'sim.inputs', 'sim.reset', 'sim.speed', 'sim.step', 'sim.toggle', 'sim.wave', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.rollbackTool', 'user.uninstallTool'];   // 2026-10-19 批次六「写面全部放开」那份拍板册（旧注释写的 12→18 是当时的颗数；R190 加 fs.writeTextFile；N4 加 fs.appendTextFile＝现读 21 颗——N4 那颗批漏了这本册，2026-11-04 §2.3 第二梯队收编；2026-11-06 #13 P3-a 加 user.installTool＝装一颗沙箱脚本（config-write＋requiresApproval，USER_TOOLS §5）；#13 P3-b 加 user.rollbackTool/user.uninstallTool＝管理面两颗写面（rollback 免审批＝§4.4 拍板：回到人已在安装卡看过的那份；uninstall＝HITL）；R489 加 circuits.patchCell＝.djs 属性级回写（设计稿 §5，两壳同臂，HITL 每枪一张卡）；R492 加 sys.reloadHost＝§8.4-1 宿主重启（process 档，两壳同臂，HITL 每枪一张卡，回包先走重启垫后）；R493 加 sys.runTests＝§8.4-2 测试窄门（process 档，两壳同臂，白名单只放 pnpm test/cargo test，HITL 每枪一张卡）；R502 加 sim.toggle/step/reset/speed/wave/inputs＝A1 画布仿真控制族（process 档——不落盘只驱动活画布，宿主广播 push＋canvas_ack 回执等待表（5000ms 帽 TOOL_TIMEOUT），requiresApproval false＝画布动作本身人眼可见、回执路线诚实拒/超时两兜底））
     expect(tools.filter(({ t }) => t.surfaces.includes('mcp') && t.sideEffects !== 'none')
       .map(({ id }) => id).sort()).toEqual(MCP_WRITE);
   });

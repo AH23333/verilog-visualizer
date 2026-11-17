@@ -132,6 +132,9 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
         // 画布 ready 握手：桌面壳此刻**没有**挂起的编译单要冲（源由画布自取，见 `listSources`/`readSource`），
         // 所以这一支什么都不做——与上面那句"不认识"分开写，宿主日志里只剩真异常。
         Route::Handshake => {}
+        // R502 A1：画布回执（sim.* 回程）。递送侧自滤 op/id（别家 res 回包⛔ 误吞）；
+        // 无等待者＝静默丢（画布迟到/自发的回执是正常噪声，⛔ 占日志）。
+        Route::CanvasAck => { crate::canvas_ack::deliver(&parsed); }
     }
 }
 
@@ -147,6 +150,10 @@ pub enum Route {
     /// 桌面壳⛔ 挂起的单可冲（画布自取源），但这是**认得的词**：走 `Other` 会每开一次画布
     /// 就在宿主日志留一句"丢下不认识的信封"，把已知握手记成未知＝真机取证时分不出哪条才是坏消息。
     Handshake,
+    /// R502 A1：画布回执 `{vvh:'res',op:'canvasAck',id,ok,payload}`（sim.* 六颗的回程——
+    /// 画布执行完宿主 push 的 canvasCmd 后按 id 回报）。递送侧＝`canvas_ack::deliver`（无
+    /// 等待者静默丢）；等待侧＝`mcpserver::sim_push_tool` 的 5000ms 帽（到点 TOOL_TIMEOUT）。
+    CanvasAck,
     Other(String),
 }
 pub fn route(msg: &Value) -> Route {
@@ -154,6 +161,7 @@ pub fn route(msg: &Value) -> Route {
         "req" => Route::Rpc,
         "doc" => Route::Doc,
         "push" => Route::Handshake,
+        "res" => Route::CanvasAck,
         other => Route::Other(other.to_string()),
     }
 }
@@ -9520,6 +9528,17 @@ mod envelope_tests {
         // 画布挂载完那句 push/ready（notifyReady）：认得 ⇒ 走 Handshake 支，⛔ 每次开画布都在
         // 宿主日志留一行"丢下不认识的信封"——那条噪音会把真异常顶出取证视野。
         assert_eq!(route(&json!({ "vvh": "push", "op": "ready" })), Route::Handshake);
+    }
+
+    #[test]
+    fn canvas_ack_envelope_is_a_known_envelope_kind() {
+        // R502 A1：画布回执（sim.* 回程）——{vvh:'res', op:'canvasAck'} 认得 ⇒ 走 CanvasAck 支
+        // 递 canvas_ack::deliver。此前 vvh='res' 落 Other＝每发回执一行"丢下不认识的信封"，
+        // 且等待者只等得到 5000ms 帽（回执被丢＝TOOL_TIMEOUT 假阳性）。
+        assert_eq!(route(&json!({ "vvh": "res", "op": "canvasAck", "id": "t1", "ok": true, "payload": {} })), Route::CanvasAck);
+        // op 分道不受影响：别的 res（RPC 应答走各自等待者）⛔ 被 deliver 误吞——
+        // deliver 内部自滤 op=canvasAck＋非空 string id（canvas_ack.rs 的格钉）。
+        assert_eq!(route(&json!({ "vvh": "res", "op": "别的", "id": "t1" })), Route::CanvasAck);
     }
 
     #[test]

@@ -104,6 +104,12 @@
       "code": "CREDENTIAL_FILE",
       "verdict": "denied",
       "hintRequired": true
+    },
+    {
+      "name": "回执/沙箱到帽（R502 A1：sim.* 画布回执 5000ms 两壳同帽；user.* 沙箱 5s 帽同码）＝error——重试有意义，⛔ 读成永久挂",
+      "code": "TOOL_TIMEOUT",
+      "verdict": "error",
+      "hintRequired": true
     }
   ]
 }

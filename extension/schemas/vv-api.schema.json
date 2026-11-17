@@ -11,7 +11,7 @@
     "tools": {
       "type": "object",
       "minProperties": 1,
-      "propertyNames": { "pattern": "^(bindings|circuits|compile|fs|graph|host|project|res|sys|user)\\.[a-z][A-Za-z]*$" },
+      "propertyNames": { "pattern": "^(bindings|circuits|compile|fs|graph|host|project|res|sim|sys|user)\\.[a-z][A-Za-z]*$" },
       "additionalProperties": {
         "type": "object",
         "required": ["perm", "sideEffects", "surfaces", "ref"],

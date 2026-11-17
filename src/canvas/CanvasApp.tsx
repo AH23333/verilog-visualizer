@@ -369,6 +369,9 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
       // 落回下面的旧 switch，⛔ 破坏既有 op:'compile'|'sim'|'export'|'configChanged' 行为。
       const p = parseCanvasPush(d);
       if (p) {
+        // R502 A1：canvas 点名了另一类画布（sandbox）＝这发不归本画布——静默跳过（⛔ 执行也 ⛔ 回执，
+        // 等的人只收对家那一发；点名 compile 的照常走下面的执行＋回执）。
+        if (p.args.canvas === 'sandbox') return;
         const ok = runCanvasPush(p);
         if (p.id !== undefined) {
           postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on compile canvas' }));

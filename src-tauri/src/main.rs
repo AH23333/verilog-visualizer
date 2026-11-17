@@ -7,6 +7,8 @@ mod agent_checkpoint;
 mod agent_oc;
 mod approval;
 mod audit;
+// R502 A1：画布回执等待表（sim.* 六颗的回程路——register/deliver/wait，5000ms 帽 TOOL_TIMEOUT）。
+mod canvas_ack;
 mod gates;
 mod mcpserver;
 mod protocol;

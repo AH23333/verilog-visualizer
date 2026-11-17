@@ -1,4 +1,4 @@
-// 双壳差分台（2026-11-07，调度线）：同一份语料（shared/differentialCorpus.json，110 案）打两壳，
+// 双壳差分台（2026-11-07，调度线）：同一份语料（shared/differentialCorpus.json，125 案）打两壳，
 // 逐字段比对回包（ok／code／形状键／文案族／副作用写盘），差异三分类落账：真差／合理差（语料 `_豁免` 在册）／判定不了。
 //   · 台子三件套：语料（shared/differentialCorpus.json）＋本跑手＋扩展翼基线（shared/differentialBaseline.ext.jsonl）。
 //   · 基线＝扩展翼自己跟自己比——**漂移锁**：每加一颗工具／改一处行为，跑一遍就知道有没有漂（真差点名到案＋字段）。
@@ -258,7 +258,7 @@ describe('差分台·格一 语料闸（语料自身要硬——案数/唯一 id
       if (!c.expect.ok) expect(typeof c.expect.code, `${c.id} ok:false 必带 code（回归锚⛔ 空）`).toBe('string');
     }
   });
-  it('工具全在册（契约册 ∪ 故意的协议探针），且 mcp 面 62 颗逐颗有案（加工具⛔ 漏案）', () => {
+  it('工具全在册（契约册 ∪ 故意的协议探针），且 mcp 面 68 颗逐颗有案（加工具⛔ 漏案）', () => {
     const intentional = new Set(['', 'no.such.tool']);   // 协议探针：空名／查无
     for (const c of CORPUS.cases) {
       expect(intentional.has(c.tool) || c.tool in CONTRACT.tools, `${c.id} 点了名册外的工具：${c.tool}`).toBe(true);

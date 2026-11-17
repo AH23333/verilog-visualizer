@@ -643,6 +643,22 @@ fn schema_user_uninstall() -> Value {
     } })
 }
 
+// R502 A1：sim.* 六颗的 schema。`canvas` 是六颗共享的点名参数（枚举只在此**声明**——
+// 类型闸两壳都⛔ 判枚举，合法性在臂层 sim_push_tool／扩展壳 handler 同芯校验：
+// 拿 'bogus' 点名＝BAD_ARGS「只认 compile/sandbox」）。required 归名册
+// （apiRequired.json 的 mcp 段：五颗 []、sim.speed ["ms"]），这里⛔ 手写第二份。
+fn schema_sim_canvas() -> Value {
+    json!({ "type": "object", "properties": {
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
+    } })
+}
+fn schema_sim_speed() -> Value {
+    json!({ "type": "object", "properties": {
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
+        "ms": { "type": "number", "description": "仿真节拍毫秒（1..2000，含端点；越界＝BAD_ARGS）" },
+    } })
+}
+
 fn schema_materialize() -> Value {
     json!({ "type": "object", "properties": {
         "doc": { "type": "string", "description": "根相对文档路径（.djs＝同目录/根同名打分，.v＝依赖闭包）" }
@@ -1470,7 +1486,127 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         requires_approval: false,
         schema: schema_compile_and_show,
     },
+    DesktopTool {
+        // R502 A1：画布仿真控制族（六颗，sim.* 域开户）。实体＝sim_push_tool（同芯校验）＋
+        // canvas_ack 等待表（回程路）：push canvasCmd → 画布执行 → canvasAck 按 id 回执，
+        // 5000ms 帽 TOOL_TIMEOUT。perm/sideEffects 均 process（驱动活画布、⛔ 落盘）、
+        // requiresApproval false（画布动作人眼可见；拒/超时两兜底诚实）。能力矩阵：
+        // 编译画布（CanvasApp）＝toggle/step/speed/wave/inputs 真接、reset 无（只读渲染）；
+        // 沙盒画布（SandboxCanvas）＝toggle/step/reset/speed 真接、wave/inputs 无——
+        // 缺的那格回 ok:false 诚实拒（UNSUPPORTED，reason 透传）。
+        id: "sim.toggle",
+        title: "切换仿真运行/暂停",
+        description: "把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        returns: "ok:true, payload:object",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_canvas,
+    },
+    DesktopTool {
+        id: "sim.step",
+        title: "仿真单步",
+        description: "活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        returns: "ok:true, payload:object",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_canvas,
+    },
+    DesktopTool {
+        id: "sim.reset",
+        title: "复位仿真",
+        description: "把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——不点名打给编译画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        returns: "ok:true, payload:object",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_canvas,
+    },
+    DesktopTool {
+        id: "sim.speed",
+        title: "设定仿真节拍",
+        description: "设定活画布的仿真节拍（毫秒/拍，1..2000 含端点；幂等——同值重复设定同态）。⚠ 编译画布只收 1..2000 的节拍数（越界＝BAD_ARGS）；沙盒画布写进 sandboxSettings（落配置）。缺省广播两类画布；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        returns: "ok:true, payload:object",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_speed,
+    },
+    DesktopTool {
+        id: "sim.wave",
+        title: "切换波形面板",
+        description: "把编译画布的波形面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无波形面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        returns: "ok:true, payload:object",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_canvas,
+    },
+    DesktopTool {
+        id: "sim.inputs",
+        title: "切换输入面板",
+        description: "把编译画布的输入面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无输入面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        returns: "ok:true, payload:object",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_canvas,
+    },
 ];
+
+/// sim.* 工具 id → 画布指令名（`canvasCommands.ts::CanvasCommand` 枚举——两壳同一张词表；
+/// unreachable 有外层 or-list 把门：六颗之外的名字进不了这颗函数）。
+fn sim_canvas_cmd(tool: &str) -> &'static str {
+    match tool {
+        "sim.toggle" => "simToggle",
+        "sim.step" => "simStep",
+        "sim.reset" => "simReset",
+        "sim.speed" => "simSpeed",
+        "sim.wave" => "simWave",
+        "sim.inputs" => "simInputs",
+        _ => unreachable!("sim_canvas_cmd 只接 sim.* 六颗（外层 or-list 把门）"),
+    }
+}
+
+/// R502 A1：sim.* 六颗的同芯校验＋投递＋回执等待——两壳同臂（扩展壳 `toolsDomain.ts` 的
+/// handler 同判据：canvas 枚举＋ms 1..2000＋BAD_ARGS 两句同文）。`push`＝宿主侧投递件
+/// （桌面＝emit canvasCmd；台架＝noop 记录）。回程路：先 `canvas_ack::register`（⚠ push
+/// **之前**——回执比注册先到＝永远等不到）→ push → `CanvasWait::wait` 吃
+/// `CANVAS_ACK_TIMEOUT_MS` 帽：ok:true 回 `{ok:true, payload}`；ok:false＝UNSUPPORTED
+/// （画布诚实拒，reason 透传）；到帽没等到＝TOOL_TIMEOUT（⛔ 永久挂骗调用方）。
+fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str)) -> Result<(Value, bool), String> {
+    // ① canvas 点名枚举（缺省＝两画布广播；类型闸只判 string——枚举在这里收口）。
+    if let Some(c) = args.get("canvas") {
+        if !matches!(c.as_str(), Some("compile") | Some("sandbox")) {
+            return Err(errf("BAD_ARGS", format!("{tool} 只认 compile/sandbox：{c}")));
+        }
+    }
+    // ② sim.speed 的 ms 范围（必填/类型由通用闸把门——这里只收范围，与扩展壳 handler 同芯）。
+    if tool == "sim.speed" {
+        let ok = matches!(args.get("ms").and_then(|v| v.as_f64()),
+            Some(m) if m.fract() == 0.0 && (1.0..=2000.0).contains(&m));
+        if !ok {
+            return Err(errf("BAD_ARGS", format!("{tool} 只收 1..2000 的数字（毫秒，含端点）：{}", args.get("ms").cloned().unwrap_or(Value::Null))));
+        }
+    }
+    // ③ 投递＋等回执（id＝审计那一行的 traceId——回执配不上时 agent 还能去账上对）。
+    let id = crate::audit::trace_id();
+    let wait = crate::canvas_ack::register(&id);
+    push(&id);
+    match wait.wait() {
+        Some(ack) if ack.get("ok") == Some(&json!(true)) => {
+            let payload = ack.get("payload").cloned().unwrap_or(json!({}));
+            Ok((json!({ "ok": true, "payload": payload }), false))
+        }
+        // 画布诚实拒（能力矩阵缺的那格）：reason 透传，⛔ 编一颗"不支持"了事。
+        Some(ack) => {
+            let reason = ack.pointer("/payload/reason").and_then(|v| v.as_str()).unwrap_or("画布没说原因").to_string();
+            Err(errf("UNSUPPORTED", format!("{tool} 画布拒了这一发：{reason}")))
+        }
+        None => Err(errf("TOOL_TIMEOUT", format!("{tool} 发出后 {}ms 内没等到画布回执（画布没开/不在点名那类？）", crate::canvas_ack::CANVAS_ACK_TIMEOUT_MS))),
+    }
+}
 
 /// 桥的宿主面（R163-C）：审批要上屏（emit）、写面要落真实现（protocol 那几颗）——
 /// 两件都只有带着 AppHandle 的生产壳做得了；测试传 FakeHost（预置答案＋只量 write_text_at 真盘）。
@@ -1681,6 +1817,17 @@ impl BridgeHost for TauriHost {
                     let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "ideOpen", "kind": "canvas", "src": src }));
                 };
                 compile_and_show_tool(&self.root, args, &mut open)
+            }
+            // R502 A1：画布仿真控制六臂——同芯校验（sim_push_tool）＋宿主投递件（emit canvasCmd）
+            // ＋canvas_ack 等待表回程。emit 广播到全部在屏 webview（画布两侧按 args.canvas 自滤：
+            // 点名另一类的画布静默跳过——⛔ 执行也 ⛔回执，等的人只收对家那一发）。
+            "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
+                use tauri::Emitter;
+                let cmd = sim_canvas_cmd(tool);
+                let app = &self.app;
+                sim_push_tool(tool, args, &|id| {
+                    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "canvasCmd", "cmd": cmd, "id": id, "args": args }));
+                })
             }
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         };
@@ -4434,7 +4581,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" => {
+        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),

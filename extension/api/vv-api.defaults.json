@@ -948,6 +948,68 @@
       "ref": "user.uninstallTool",
       "returns": "ok:true, removed:string",
       "since": "0.6.0"
+    },
+    "sim.toggle": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.toggle",
+      "returns": "ok:true, payload:object",
+      "since": "0.6.0"
+    },
+    "sim.step": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.step",
+      "returns": "ok:true, payload:object",
+      "since": "0.6.0"
+    },
+    "sim.reset": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.reset",
+      "returns": "ok:true, payload:object",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
+    "sim.speed": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.speed",
+      "returns": "ok:true, payload:object",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
+    "sim.wave": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.wave",
+      "returns": "ok:true, payload:object",
+      "since": "0.6.0"
+    },
+    "sim.inputs": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.inputs",
+      "returns": "ok:true, payload:object",
+      "since": "0.6.0"
     }
   }
 }

@@ -224,6 +224,14 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     // R496（升面批）双列在册：CALLS 那行照旧真打（stub 剪贴板）＝扩展壳翼成功支形状不丢；
     // 这行只为桌面名册那把互证尺（unpaired ⊆ EXCLUDED）——桌面翼真写系统剪贴板打不得。
     'fs.copyPath': 'R496 升 mcp：本档双列（CALLS 照打——stub 剪贴板量扩展翼成功支）；桌面翼真写系统剪贴板＝单测打不得，这行供互证尺认账（fs.copyPath.blankuri 差分案两翼成对拒）',
+    // R502 A1：sim.* 六颗——成功支回包＝活画布执行后的动态 payload（随电路态变），两翼台架都摆不出固定翼；
+    //   回程路（等待表/回执/超时）归 tests/unit/canvasAck.test.ts 与 cargo canvas_ack 族，拒单支两翼差分语料成对。
+    'sim.toggle': 'R502 A1：回包＝活画布动态 payload——台架无画布可回执；拒单支两翼差分语料成对（sim.toggle.badcanvas）',
+    'sim.step': 'R502 A1：同族（sim.step.badcanvas）',
+    'sim.reset': 'R502 A1：同族（sim.reset.badcanvas）',
+    'sim.speed': 'R502 A1：同族——缺参/越界两拒由差分语料成对（sim.speed.missing／sim.speed.range）',
+    'sim.wave': 'R502 A1：同族（sim.wave.badcanvas）',
+    'sim.inputs': 'R502 A1：同族（sim.inputs.badcanvas）',
   };
 
   it('测到的＋排除的＝在册全部（⛔ 让一颗工具既⛔ 被测也⛔ 在名单上＝悄悄掉出射程）', () => {

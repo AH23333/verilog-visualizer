@@ -19,7 +19,8 @@ export type ApiErrorCode =
   | 'NOT_REGISTERED' | 'SURFACE_DENIED' | 'NOT_GRANTED' | 'NOT_APPROVED'
   | 'BAD_ARGS' | 'BAD_REQUEST' | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE'
   | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED' | 'HOST_PANIC'
-  | 'TOO_MANY' | 'UNSUPPORTED' | 'CREDENTIAL_FILE';
+  | 'TOO_MANY' | 'UNSUPPORTED' | 'CREDENTIAL_FILE'
+  | 'TOOL_TIMEOUT';
 
 /** 拒单码 → 审计 verdict（#137 那张表的全量形）。 */
 export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
@@ -49,6 +50,10 @@ export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
   // RT-21（2026-11-08）：凭据档拒读＝政策性拒（与 ALLOW_CLOSED 同「闸锁着」档，⛔ 是「人摇了头」）——
   // 码自成一格：账上分得开「凭据档闸拒」与「HITL 拒」。名册正本＝shared/credentialFiles.json。
   CREDENTIAL_FILE: 'denied',
+  // R502（2026-11-17）：sim.* 六颗的画布回执到帽（5000ms 两壳同数，tauriMirror ①-e11 钉）＝error——
+  // 重试有意义，⛔ 读成永久挂；user.* 沙箱 5s 帽本就同码（ToolError 词表先在），这批它进了
+  // [API_TOOL_TIMEOUT]／errf 字面族＝apiDocCodes ② 抓到，照「先落 error 再补表」进档。
+  TOOL_TIMEOUT: 'error',
 };
 
 /** 折一颗码；未知码落 `error`（与两壳"兜底一律 error"同档——新码没进表＝先落 error 再补表，⛔ 瞎猜一格）。 */

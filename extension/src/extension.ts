@@ -12,6 +12,7 @@ import * as vscode from 'vscode';
 import { writeWithSnapshotFs } from './snapshots';   // R280／#179
 import { broadcastConfigChanged, broadcastBindingsChanged, dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, vscodeFs } from './dispatch';
 import { clearActiveCanvas, pushToActiveCanvas, setActiveCanvas } from './activeCanvas';
+import { deliverCanvasAck } from './canvasAck';   // R502 A1：画布回执（sim.* 六颗回程路）的 panel 线递送口
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
 import { AUTOOPEN_ENV, isBuiltIntoThisApp, shouldAutoOpen } from './startupPolicy';
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
@@ -596,6 +597,9 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
     if (!msg || typeof msg.vvh !== 'string') return;
     // 画布就绪握手（首编译推送被丢的修法，与 doc ready 同族）：ready → 补推挂起的编译单
     if (msg.vvh === 'push' && msg.op === 'ready') { void flushPendingCompile(context, panel); return; }
+    // R502 A1：画布回执（sim.* 六颗的回程路）——vvh='res' 的信封 ⛔ 走 dispatch，递进 canvasAck
+    // 等待表（deliver 自滤 op='canvasAck'＋非空 id；panel 线上行只此一族会发 res）。
+    if (msg.vvh === 'res') { deliverCanvasAck(msg); return; }
     if (msg.vvh !== 'req' || typeof msg.id !== 'string') return;
     // 回包形状（含被闸拦下时那串 `trace`）只有一份主人——见 dispatch.ts 的 dispatchAndReply。
     await dispatchAndReply(context, (m) => { void webview.postMessage(m); }, msg);

@@ -1693,6 +1693,48 @@
         "removed"
       ],
       "note": "卸载（审批 FacesHost 点头＝真过闸）：工程级＝删整目录＋摘册行。桌面翼种子自立；扩展壳翼靠 installTool 先行留下的那颗（本颗必须排五颗之末——它打完册就空了）"
+    },
+    {
+      "id": "sim.toggle",
+      "how": "excluded",
+      "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族（register/wait/deliver/超时）与 protocol Route::CanvasAck 行为格；两壳回程同数（5000ms）由 tauriMirror ①-e11 钉",
+      "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.toggle.badcanvas）"
+    },
+    {
+      "id": "sim.step",
+      "how": "excluded",
+      "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；单步语义归两壳同臂的 simPushTool／sim_push_tool",
+      "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.step.badcanvas）"
+    },
+    {
+      "id": "sim.reset",
+      "how": "excluded",
+      "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；幂等档＝契约 idempotent（重复复位＝同一初始态）",
+      "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.reset.badcanvas）"
+    },
+    {
+      "id": "sim.speed",
+      "how": "excluded",
+      "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；ms 范围闸（1..2000 含端点）两壳同句",
+      "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；缺参/越界两拒单支两翼在差分语料成对（sim.speed.missing／sim.speed.range）"
+    },
+    {
+      "id": "sim.wave",
+      "how": "excluded",
+      "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；能力矩阵（编译画布独有）归前端过滤与 UNSUPPORTED 诚实拒",
+      "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.wave.badcanvas）"
+    },
+    {
+      "id": "sim.inputs",
+      "how": "excluded",
+      "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；能力矩阵（编译画布独有）归前端过滤与 UNSUPPORTED 诚实拒",
+      "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.inputs.badcanvas）"
     }
   ],
   "_exempt口径": "2026-11-07 P3-e 收尾（扩展壳线报）：fs.appendTextFile／res.searchProject 是**桌面未实现**的豁免——旧形只躺在 cargo 差集尺的测试体常量（DESKTOP_MCP_EXEMPT）里，「谁在豁免」要读测试源码才知道＝账面看不见。本段＝那份账的账面形态：cargo 面册尺把本段与 DESKTOP_MCP_EXEMPT 两向钉等（一边销账/加账另一边没跟＝红），扩展壳成对尺钉每行 why/pinned 非空＋不与真打条目重名＋契约里真有其颗。⚠ 豁免颗⛔ 占 tools 条目：tools 里的 how=excluded＝桌面在册而台架摆不出翼；本段＝桌面注册表里根本没有它（差集尺的射程）。豁免销账的那一天＝桌面上桌那一批同批摘本行。",

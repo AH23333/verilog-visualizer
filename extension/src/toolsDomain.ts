@@ -16,7 +16,7 @@
 import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，⛔ 再散 slice(0,10)
 import * as vscode from 'vscode';
 import { createHash } from 'node:crypto';   // #13 P3-b：user.runTool 的 basis.graphSha256（盘上 .djs 实算）
-import { registerTool, argUri, getTool, listTools, ToolError, argUriScopeOf, outsidePermNow, type ScopedUri, type ToolCaller, type ToolSurface } from './toolRegistry';
+import { registerTool, argUri, getTool, listTools, ToolError, argUriScopeOf, outsidePermNow, newTraceId, type ScopedUri, type ToolCaller, type ToolSurface } from './toolRegistry';
 
 /** #13 P3-a：user.* 沙箱 api 表的 `hash`（djb2——同步纯函数，沙箱墙内合法）。 */
 const djb2 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(16); };
@@ -50,6 +50,8 @@ import { parseVerilogInstances, parseVerilogModules, parseVerilogInstancesWithLi
 // R160 四-3：主仓解析器 namespace 引入（res.parseFile main 栏；正本在 shared/，与主仓编译校验同一颗主人）
 import * as mainParse from '../../shared/verilogParse';
 import { closureOf, scanDefs, lastJobInfo, getLastTextUri } from './compilePanel';
+import { pushToActiveCanvas } from './activeCanvas';   // R502 A1：sim.* 六颗的宿主投递件（活画布单向 push）
+import { waitForCanvasAck, ACK_TIMEOUT_MS, type CanvasAckBody } from './canvasAck';   // R502 A1：回程路等待表（⇔ 桌面 canvas_ack.rs）
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { globAllows } from '../../shared/searchGlobs';          // R456：include/exclude 两壳同形判据
@@ -257,6 +259,51 @@ async function probeTool(id: string, probeArgs: Record<string, unknown>, caller:
 /** activate 期注入（extension.ts）：编译面板执行体（ensurePanel 闭包住在 activate 域，工具本体住这里给元数据闸扫到）。 */
 let compileRunner: ((ctx: vscode.ExtensionContext, uri?: vscode.Uri) => Promise<void>) | null = null;
 export function setCompileRunner(fn: (ctx: vscode.ExtensionContext, uri?: vscode.Uri) => Promise<void>): void { compileRunner = fn; }
+
+/** R502 A1：sim.* 六颗的同芯校验＋投递＋回执等待（⇔ 桌面 mcpserver.rs::sim_push_tool——
+ *  canvas 枚举＋ms 1..2000 两句 BAD_ARGS 同文）。次序是正确性本体：先 `waitForCanvasAck`
+ *  开桌（push **之前**——回执比注册先到＝永远等不到）→ pushToActiveCanvas 递 canvasCmd →
+ *  等回执：ok:true 回 `{ok:true, payload}`；ok:false＝UNSUPPORTED（画布诚实拒，reason 透传，
+ *  ⛔ 编一颗"不支持"了事）；没活画布＝NOT_FOUND；到帽没人回＝TOOL_TIMEOUT（⛔ 永久挂骗调用方）。 */
+async function simPushTool(tool: string, cmd: string, a: Record<string, unknown>): Promise<{ ok: boolean; payload: Record<string, unknown> }> {
+  // ① canvas 点名枚举（缺省＝两画布广播；类型闸只判 string——枚举在这里收口，与桌面同芯）。
+  if (a.canvas !== undefined && a.canvas !== 'compile' && a.canvas !== 'sandbox') {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${tool} 只认 compile/sandbox：${JSON.stringify(a.canvas)}`,
+      '', 'canvas 要么不给（两画布广播——谁开着自己执行），要么 compile/sandbox 二选一');
+  }
+  // ② sim.speed 的 ms 范围（必填/类型由通用闸把门——这里只收范围，与桌面同芯）。
+  if (tool === 'sim.speed') {
+    const ms = a.ms;
+    const ok = typeof ms === 'number' && Number.isInteger(ms) && ms >= 1 && ms <= 2000;
+    if (!ok) {
+      throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${tool} 只收 1..2000 的数字（毫秒，含端点）：${ms === undefined ? 'null' : JSON.stringify(ms)}`,
+        '', '节拍毫秒 1..2000（整数，含端点）');
+    }
+  }
+  // ③ 投递＋等回执（id＝这次配对的号——回执配不上时 agent 还能凭它对账）。
+  const id = newTraceId();
+  // 创建点先接一手＝「创建到 await 之间」那扇窗（push 慢过帽）里拒了也有人接——unhandledRace
+  // 普查点名的那一族；透传 ⛔ 吞（真下落仍走下面 try/catch 的 TOOL_TIMEOUT，调用方拿得到）。
+  const ackP = waitForCanvasAck(id).catch((e: unknown): CanvasAckBody => { throw e; });
+  const pushed = await pushToActiveCanvas({ vvh: 'push', op: 'canvasCmd', cmd, id, args: { ...a } });
+  if (!pushed) {
+    ackP.catch(() => undefined);   // 这枪走 NOT_FOUND；等待者留给帽自清（⛔ 未处理拒绝噪声）
+    throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${tool}：没有活画布可推（先开编译画布或 .djs 文档）`,
+      '', 'compile.compileAndShow 开编译画布，或打开一颗 .djs 文档');
+  }
+  let ack: CanvasAckBody;
+  try {
+    ack = await ackP;
+  } catch {
+    throw new ToolError('TOOL_TIMEOUT', `[API_TOOL_TIMEOUT] ${tool} 发出后 ${ACK_TIMEOUT_MS}ms 内没等到画布回执（画布没开/不在点名那类？）`,
+      '', '先确认画布开着（compile.compileAndShow 或打开 .djs 文档）；canvas 点名的类要与在屏画布一致');
+  }
+  if (ack.ok) return { ok: true, payload: ack.payload };
+  // 画布诚实拒（能力矩阵缺的那格）：reason 透传，⛔ 编一颗"不支持"了事。
+  const reason = typeof ack.payload.reason === 'string' && ack.payload.reason ? ack.payload.reason : '画布没说原因';
+  throw new ToolError('UNSUPPORTED', `[API_UNSUPPORTED] ${tool} 画布拒了这一发：${reason}`,
+    '', '能力矩阵：reset 沙盒画布独有；wave/inputs 编译画布独有——canvas 点对家即诚实拒');
+}
 
 export function registerDomainTools(): void {
   if (registered) return;
@@ -1230,6 +1277,61 @@ registerTool({
       broadcastBindingsChanged();
       return { doc: docRel, scanned: pairs.length, written: written.length, truncated: unexpanded > 0, unexpanded };
     },
+  });
+
+  /* ============ R502 A1：画布仿真控制六颗（sim.*）——两壳同臂（桌面 sim_push_tool 同芯校验）。
+     回程路 canvasAck（帽 5000ms 两壳同数，tauriMirror ①-e11 钉）。能力矩阵（两壳同一张）：
+     编译画布（CanvasApp）toggle/step/speed/wave/inputs 真接、reset 无（只读渲染）；
+     沙盒画布（SandboxCanvas）toggle/step/reset/speed 真接、wave/inputs 无——
+     缺的那格画布侧 ok:false 诚实拒（UNSUPPORTED，reason 透传）。 ============ */
+
+  registerTool({
+    id: 'sim.toggle', title: '切换仿真运行/暂停',
+    description: '把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    handler: async (_ctx, a) => simPushTool('sim.toggle', 'simToggle', a),
+  });
+
+  registerTool({
+    id: 'sim.step', title: '仿真单步',
+    description: '活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    handler: async (_ctx, a) => simPushTool('sim.step', 'simStep', a),
+  });
+
+  registerTool({
+    id: 'sim.reset', title: '复位仿真',
+    description: '把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——不点名打给编译画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    handler: async (_ctx, a) => simPushTool('sim.reset', 'simReset', a),
+  });
+
+  registerTool({
+    id: 'sim.speed', title: '设定仿真节拍',
+    description: '设定活画布的仿真节拍（毫秒/拍，1..2000 含端点；幂等——同值重复设定同态）。⚠ 编译画布只收 1..2000 的节拍数（越界＝BAD_ARGS）；沙盒画布写进 sandboxSettings（落配置）。缺省广播两类画布；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: {
+      type: 'object',
+      properties: {
+        canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' },
+        ms: { type: 'number', description: '仿真节拍毫秒（1..2000，含端点；越界＝BAD_ARGS）' },
+      },
+      required: ['ms'],
+    },
+    handler: async (_ctx, a) => simPushTool('sim.speed', 'simSpeed', a),
+  });
+
+  registerTool({
+    id: 'sim.wave', title: '切换波形面板',
+    description: '把编译画布的波形面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无波形面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    handler: async (_ctx, a) => simPushTool('sim.wave', 'simWave', a),
+  });
+
+  registerTool({
+    id: 'sim.inputs', title: '切换输入面板',
+    description: '把编译画布的输入面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无输入面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    handler: async (_ctx, a) => simPushTool('sim.inputs', 'simInputs', a),
   });
 
   /* ============ R160 批次四 四-4c：project.doctor（L5 聚合——一枪"几处坏、各处哪坏、分别打哪颗"） ============ */

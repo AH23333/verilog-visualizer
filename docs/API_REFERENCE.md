@@ -1,12 +1,12 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **80** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **86** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
 > **审计**：每次过闸一行 JSONL 落 `.vv/audit/trace-YYYY-MM-DD.jsonl`（那颗日期串由 `Date.toISOString().slice(0,10)` 出，带连字符——正本 `apiAudit.ts`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：`subject`＝调用方**身份**（闸③ grants 按它放行），`channel`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict 7 值：auto/approved/denied/error/surface-denied/not-registered/not-granted；args 只记形状摘要（⛔ 值）。
-> **错误标签**（共 16 颗・名单＝`shared/apiVerdicts.ts` 的 `CODE_VERDICTS` 键，R219／#124 起由主人渲染——旧版这里手打几颗就漏几颗）：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]` / `[API_BAD_REQUEST]` / `[API_NOT_FOUND]` / `[API_VALUE_REJECTED]` / `[API_TOO_LARGE]` / `[API_IO_ERROR]` / `[API_ALLOW_CLOSED]` / `[API_HANDLER_ERROR]` / `[API_HOST_PANIC]` / `[API_TOO_MANY]` / `[API_UNSUPPORTED]` / `[API_CREDENTIAL_FILE]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
+> **错误标签**（共 17 颗・名单＝`shared/apiVerdicts.ts` 的 `CODE_VERDICTS` 键，R219／#124 起由主人渲染——旧版这里手打几颗就漏几颗）：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]` / `[API_BAD_REQUEST]` / `[API_NOT_FOUND]` / `[API_VALUE_REJECTED]` / `[API_TOO_LARGE]` / `[API_IO_ERROR]` / `[API_ALLOW_CLOSED]` / `[API_HANDLER_ERROR]` / `[API_HOST_PANIC]` / `[API_TOO_MANY]` / `[API_UNSUPPORTED]` / `[API_CREDENTIAL_FILE]` / `[API_TOOL_TIMEOUT]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
 > **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。
 > **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，⛔ 执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。
 > **回值那一栏（R173②）**：每颗详情里的 `returns` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它⛔ 是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败⛔ 在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。
@@ -80,6 +80,12 @@
 | `res.readBindingTables` | Per-layer binding table verbatim | read | none | mcp | — | `res.readBindingTables` | 0.4.0 |
 | `res.readProjectFile` | Read project file | read | none | mcp | — | `res.readProjectFile` | 0.2.0 |
 | `res.searchProject` | Search Project | read | none | mcp | — | `res.searchProject` | 0.6.0 |
+| `sim.inputs` | Toggle the inputs panel | process | process | mcp | — | `sim.inputs` | 0.6.0 |
+| `sim.reset` | Reset simulation | process | process | mcp | — | `sim.reset` | 0.6.0 |
+| `sim.speed` | Set the simulation clock rate | process | process | mcp | — | `sim.speed` | 0.6.0 |
+| `sim.step` | Step the simulation once | process | process | mcp | — | `sim.step` | 0.6.0 |
+| `sim.toggle` | Toggle simulation run/pause | process | process | mcp | — | `sim.toggle` | 0.6.0 |
+| `sim.wave` | Toggle the waveform panel | process | process | mcp | — | `sim.wave` | 0.6.0 |
 | `sys.ctxSnapshot` | Host implicit-state snapshot (reported as-is) | read | none | mcp/cli | — | `sys.ctxSnapshot` | 0.4.0 |
 | `sys.describeTool` | Single-tool deep card (with gate pre-run) | read | none | mcp/cli | — | `sys.describeTool` | 0.3.0 |
 | `sys.exec` | 跑一条命令（逃生舱） | process | process | mcp | **HITL** | `shell.exec` | 0.1.0 |
@@ -2045,6 +2051,169 @@ Search all project text by literal or regex (caseSensitive/regex/wholeWord flags
 
 ```ts
 results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textTruncated:boolean}]}], matchCount:number, truncated:boolean, truncatedReason:'match'|'file'|'scan'|'bytes'|null, scannedFiles:number
+```
+
+### `sim.inputs` — Toggle the inputs panel
+
+Toggles the compile canvas inputs panel between open and closed (flips, twice = back to the original). ⚠ Capability matrix: only the compile canvas accepts it (the sandbox canvas has no inputs panel) — firing it unnamed at the sandbox canvas = an honest ok:false refusal (UNSUPPORTED). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "canvas": {
+      "type": "string",
+      "enum": [
+        "compile",
+        "sandbox"
+      ],
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+    }
+  }
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, payload:object
+```
+
+### `sim.reset` — Reset simulation
+
+Resets the live canvas simulation to its initial state (idempotent: repeated resets = the same initial state). ⚠ Capability matrix: only the sandbox canvas accepts it (the compile canvas is a read-only render with no reset) — firing it unnamed at the compile canvas = an honest ok:false refusal (UNSUPPORTED). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "canvas": {
+      "type": "string",
+      "enum": [
+        "compile",
+        "sandbox"
+      ],
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+    }
+  }
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, payload:object
+```
+
+### `sim.speed` — Set the simulation clock rate
+
+Sets the live canvas simulation clock rate (milliseconds per tick, 1..2000 inclusive; idempotent — setting the same value again keeps the same state). ⚠ The compile canvas only accepts a 1..2000 rate (out of range = BAD_ARGS); the sandbox canvas writes it into sandboxSettings (persisted config). Default broadcasts to both canvas kinds; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "canvas": {
+      "type": "string",
+      "enum": [
+        "compile",
+        "sandbox"
+      ],
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+    },
+    "ms": {
+      "type": "number",
+      "description": "Simulation tick milliseconds (1..2000 inclusive; out of range = BAD_ARGS)"
+    }
+  },
+  "required": [
+    "ms"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, payload:object
+```
+
+### `sim.step` — Step the simulation once
+
+Advances the live canvas simulation by one step (watch propagation tick by tick while paused; both the compile and sandbox canvases accept it). Default broadcasts to both canvas kinds — if both are open both execute (the first receipt wins); naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "canvas": {
+      "type": "string",
+      "enum": [
+        "compile",
+        "sandbox"
+      ],
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+    }
+  }
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, payload:object
+```
+
+### `sim.toggle` — Toggle simulation run/pause
+
+Toggles the live canvas simulation between running and paused (both the compile and sandbox canvases accept it; idempotency: the state flips, twice = back to the original). Default broadcasts to both canvas kinds — if both are open both execute (the first receipt wins); naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "canvas": {
+      "type": "string",
+      "enum": [
+        "compile",
+        "sandbox"
+      ],
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+    }
+  }
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, payload:object
+```
+
+### `sim.wave` — Toggle the waveform panel
+
+Toggles the compile canvas waveform panel between open and closed (flips, twice = back to the original). ⚠ Capability matrix: only the compile canvas accepts it (the sandbox canvas has no waveform panel) — firing it unnamed at the sandbox canvas = an honest ok:false refusal (UNSUPPORTED). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "canvas": {
+      "type": "string",
+      "enum": [
+        "compile",
+        "sandbox"
+      ],
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+    }
+  }
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, payload:object
 ```
 
 ### `sys.ctxSnapshot` — Host implicit-state snapshot (reported as-is)
