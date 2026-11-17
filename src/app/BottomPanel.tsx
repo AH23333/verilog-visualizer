@@ -416,6 +416,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                           <li key={i} className="vv-bp-row" data-workbench-panel-row
                             {...(r.source === 'config' ? { 'data-workbench-panel-row-config': '' } : {})}
                             role="button" tabIndex={0}
+                            aria-disabled={r.line === null}
                             title={r.line === null ? t('这颗没带行号——不可跳。') : t('单击预览 · 双击打开 · Enter 同单击')}
                             style={{ cursor: r.line === null ? 'default' : 'pointer' }}
                             onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); }}

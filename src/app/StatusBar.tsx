@@ -180,7 +180,7 @@ export function StatusBell() {
     <span className="ide-status-bell-wrap" data-workbench-notice-wrap>
       <button type="button" className="ide-status-item ide-status-bell" data-workbench-status-bell
         title={t('通知')} aria-label={t('通知')} aria-expanded={open}
-        onClick={() => setOpen((v) => { const next = !v; if (next) markNoticesSeen(); return next; })}>
+        onClick={() => { const next = !open; if (next) markNoticesSeen(); setOpen(next); }}>
         <span className="codicon codicon-bell" />
         {unseen > 0 && <span className="ide-status-bell-badge" data-workbench-status-bell-badge>{unseen}</span>}
       </button>

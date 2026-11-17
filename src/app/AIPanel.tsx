@@ -139,7 +139,8 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       break;
     }
     case 'error': {
-      parts.push({ type: 'text', text: `⚠ ${e.message ?? 'agent error'}` });
+      // R500（wb34§4）：尾换行＝后续正文另起一行（approval 臂同款——⛔ 错误行与正文粘连）。
+      parts.push({ type: 'text', text: `⚠ ${e.message ?? 'agent error'}\n` });
       break;
     }
     case 'approval': {
@@ -440,7 +441,7 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
               : t('provider/model 形；名册待发第一条消息后从 server 现读；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
             : t('模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。')}
           list="vv-oc-models"
-          onChange={(e) => setModelDraft(e.target.value)}
+          onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
           onBlur={() => void applyModel()}
           onKeyDown={(e) => {
             // R497 36§2：Enter 只做「离开焦点」这一件事（preventDefault 拦表单默认）——

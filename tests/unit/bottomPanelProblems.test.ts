@@ -5,6 +5,8 @@
  * 产品侧改动＝一颗 `export` 关键字（行为逐字不变）；桥 mock（⛔ 让 tauri/desktop 进射程）。
  */
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 vi.mock('../../src/lib/host/desktop', () => ({
   bridgeCompileLogSnapshot: vi.fn(() => Promise.resolve({ problems: [], log: '' })),
@@ -68,5 +70,13 @@ describe('narrowProblems：留档 problems 的窄化合账（外来数据防御�
     ]);
     const cfgRows = [{ path: '.verilogviz.json', line: 5, message: 'w', error: false }];
     expect(archived.length + cfgRows.length).toBe(3);
+  });
+});
+
+describe('R500：不可跳问题行的 a11y（wb34§4——没带行号的行 role=button 可聚焦但没说不可用）', () => {
+  it('aria-disabled 跟随可跳判据（line===null）——屏读器与键盘都能听出「这行不可跳」', () => {
+    const src = readFileSync(join(__dirname, '..', '..', 'src', 'app', 'BottomPanel.tsx'), 'utf8').replace(/\r\n/g, '\n');
+    expect(src, 'aria-disabled 挂上（title 已说破「这颗没带行号——不可跳」，a11y 同步）')
+      .toContain('aria-disabled={r.line === null}');
   });
 });

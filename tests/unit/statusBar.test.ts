@@ -73,4 +73,9 @@ describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', 
     expect(bp).toContain('role="tablist"');
     expect(bp).toContain("aria-selected={tab === 'problems'}");
   });
+  it('R500：开盖副作用出 setState updater（wb34§4——StrictMode 双调不双记 markNoticesSeen）', () => {
+    expect(sbCode, 'markNoticesSeen 在 onClick 直调（⛔ 塞进 updater）')
+      .toContain('const next = !open; if (next) markNoticesSeen(); setOpen(next);');
+    expect(sbCode.includes('markNoticesSeen(); return next'), '副作用还在 updater 里').toBe(false);
+  });
 });
