@@ -537,6 +537,13 @@
       "title": "R498-A 换根线程冒充：换根后旧根 vv-ai-thread 盘上半没抹（threadStore 的 cachedRoot 首解析后不再看根）＝旧根对话连工具片原样冒充新工程会话（红轮实锤：旧线程 user=16/asst=16 在场、新发话累计 17→20 落进旧线程）；修法两半一起清——⛔ 只清盘上不清内存＝旧脸还在屏上",
       "owner": "立案＝真机探针 scripts/r498MicroMachineProbe.cjs 红轮（.tmpbuild/r498-micro-machine-red.json，11 断言 R498-A 格）；盘上半＝src/app/threadStore.ts::resetForRootSwap（cachedRoot 失效重解析＋根真变才抹档广播；同根重开＝「一窗一工程」语义照旧不动）＋subscribeAiThreadReset 订阅口；内存半＝src/app/AIPanel.tsx 订阅→runtime.thread.import({headId:null,messages:[]}) 灌空档（CheckpointDock 先例）；接线＝src/app/IdeShell.tsx applyRootSwap 调 void aiThreadStorage.resetForRootSwap()；证人＝tests/unit/threadStore.test.ts ＋3 格（同根不抹／换根抹＋广播／未解析不炸，9/9）＋真机红绿闭环（红轮 10/11→绿① 11/11→绿③ 11/11 正身，换根后 user=0 且 asst=0）；同族挂账另案＝R498-B（换根后旧根 audit trace 句柄未释放→证人目录删不掉，P2 随尾巴批，⛔ 入册——随 37§1 宿主侧撤销同走挂账口径）；结案＝R498 施工刀，vitest 2828＋3 假红组跑 18/18 绿＋tsc 0＋cargo 427/0/1（零 Rust 改动跑作封印）；读数正本＝docs/wb-found/45-R498微型机层级AI端到端.md",
       "closedIn": "R498"
+    },
+    {
+      "id": "#235",
+      "state": "closed",
+      "title": "R498-B 换根让柄（两颗持柄者）：①audit.rs LIVE 静态活柄（share_mode(3) 守旗柄 DELETE ⛔ 让）换根不摘＝旧根 .vv/audit 目录链全程 ⛔ 让删；②opencode sidecar 整树（ensure 惰性重建——换根后没下一轮发话＝旧树押着旧根目录长活）——合起来＝换根还原后旧证人目录删不掉（探针 witnessRemoved=false 实证）",
+      "owner": "立案＝45 号档 §7（r498 探针五跑 witnessRemoved=false，壳停后手清）；修法三件——①src-tauri/src/audit.rs::drop_root_handles（cfg 双臂：生产 live.retain 按根前缀整摘＋eprintln 留痕；测试 no-op——LIVE ⛔ cfg(test) 有意门＝测试持柄则测试根清不掉，故夹具走机制证＋源码锚；同根换回＝live.contains_key miss 现开新柄＋last_signed_mac_of 现认链尾，审计链不断）＋main.rs swap_project_root Ok 臂接线（note_panic_root 后）；②src-tauri/src/agent_oc.rs::retire_sidecar_if_root_differs（单例先摘再杀——同根放回：A→B→A 中途没发话的会话不作废；收树序＝process.rs 新口 JobGuard::terminate_tree_and_wait（TerminateJobObject 点名整树孙辈在内＋等 Job 信号 3s 帽）→ kill node 兜底 → wait 尸冷；「换根后旧 sidecar 必须重建」本是 agent_oc 既有裁断，把收树提前到换根当场）＋Ok 臂接线（audit 摘柄后）；③EOF 报丧 was_holder 认领门（读线程按 pid 身份核对通过才发「连接中断」——换根断连 ⛔ 塞新根刚清过场的面板）；夹具先红后绿 7 格（audit 机制证 guarded_handle_blocks_dir_delete_until_dropped＋源码锚 drop_root_handles_prunes_live_by_root_prefix＋main 锚 swap_ok_arm_releases_old_root_audit_handles；agent_oc 锚 retire_sidecar_takes_singleton_before_killing_child＋eof_death_notice_only_from_record_holder＋行为格 retire_sidecar_if_root_differs_prunes_foreign_root_keeps_same_root；main 锚 swap_ok_arm_retires_old_root_sidecar——u50/u53 红→u51/u52/u54 绿）；证伪留痕——「cwd 押目录」「fs.watch 押目录」两假说被机制证实验证伪（Win10+ 进程 cwd 柄带 share-delete，u53 红跑实拍），真持柄＝sidecar 树里无名柄，杀树 A/B 唯一实证（树死柄放），修法收整树不追单柄；真机三跑读数 .tmpbuild/r499-let-handle-green{,2,3}.json（冷壳活体验证→11/12 立案第二颗→12/12 正身 witnessRemoved=true，%TEMP% 零残留）；探针 scripts/r498MicroMachineProbe.cjs 11→12 断言；结案＝R499 施工刀，cargo 434/0/1（＋7）＋vitest 2831/2831 零假红＋tsc 0；读数正本＝docs/wb-found/46-R499换根让柄收口.md",
+      "closedIn": "R499"
     }
   ]
 }

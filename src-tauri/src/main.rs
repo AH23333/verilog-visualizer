@@ -680,6 +680,15 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
             });
             // panic 留痕落点根跟工程走（设计 §3 未列此项：.vv/logs 旧档不动，新 panic 记新根）。
             protocol::note_panic_root(&done.new_root);
+            // R499／R498-B：换根＝审计活柄让位——旧根名下 LIVE 柄整颗摘掉（File drop＝OS 放柄），
+            // 旧根 .vv/audit 目录从此删得掉（真机证人目录被活柄锁死＝r498 探针五跑实证）；
+            // 换回时现开新柄＋链尾现认，链不断。
+            audit::drop_root_handles(&done.old_root);
+            // R499／R498-B 后半：换根＝旧根的 opencode sidecar 整树让位——真机第二颗
+            // 持柄者（杀树 A/B：树押着旧根目录，树死柄放；cwd／fs.watch 两说已排除，
+            // 归因详见 46 号档）。「换根后旧 sidecar 必须重建」是既有裁断，ensure 只是
+            // 惰性重建（下一轮发话才杀旧）——这里把收树提前到换根当场，同根不作废。
+            agent_oc::retire_sidecar_if_root_differs(&done.new_root);
             // 换根＝桥换服务根（2026-11-08 裁断同批）：ensure 幂等键按根——旧根服务环戳醒退役，
             // 新根按三道闸重判（契约关的新工程＝桥不起，CUR 落 None）。
             mcpserver::ensure(done.new_root.clone(), app.clone());
@@ -1382,5 +1391,29 @@ mod root_swap_tests {
         assert_eq!(*state.project_dir.lock().unwrap(), new_root, "记档失败⛔ 拖累换根本体");
         assert!(done.warning.unwrap().contains("不会记得"), "警告要当面说");
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    /// R499／R498-B 源码锚②：换根 Ok 臂要摘旧根审计活柄（`audit::drop_root_handles`）。
+    /// 真机病＝r498 探针五跑 witnessRemoved=false（换根后旧根 `.vv/audit/trace-*.jsonl`
+    /// 活柄锁死证人目录，壳停才放）。swap_root_core 是纯芯（注入件），根辖全局件
+    /// （桥根／user.* 名册／终端册）都在命令 Ok 臂换——审计活柄同一族，接线锚在这里。
+    /// 先切 `mod project_tests` 再 contains（include_str 连本格都吃进来——agent.rs:888 那课）。
+    #[test]
+    fn swap_ok_arm_releases_old_root_audit_handles() {
+        let src = include_str!("main.rs");
+        let body = src.split("mod project_tests").next().unwrap_or("");
+        assert!(body.contains("audit::drop_root_handles(&done.old_root)"), "换根 Ok 臂要摘旧根审计活柄（R498-B）");
+    }
+
+    /// R499／R498-B 源码锚③：换根 Ok 臂要让位旧根的 opencode sidecar——真机第二颗
+    /// 持柄者（r499 杀树前后对照：sidecar 整树押着证人目录，壳停才放 → 换根当场收；
+    /// cwd／fs.watch 两说已排除，归因详见 46 号档）。「换根后旧 sidecar 必须重建」是
+    /// agent_oc 的既有裁断——ensure 只是惰性重建（下一轮发话才杀旧），换根主动收＝
+    /// 把重建提前，语义不变。
+    #[test]
+    fn swap_ok_arm_retires_old_root_sidecar() {
+        let src = include_str!("main.rs");
+        let body = src.split("mod project_tests").next().unwrap_or("");
+        assert!(body.contains("agent_oc::retire_sidecar_if_root_differs(&done.new_root)"), "换根 Ok 臂要收旧根 sidecar（R499 第二颗持柄者）");
     }
 }

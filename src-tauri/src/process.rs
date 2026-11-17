@@ -19,6 +19,23 @@ impl Drop for JobGuard {
     }
 }
 
+/// R499：主动收树＋等树死——TerminateJobObject 一枪点名整树（孙辈在内），再等 Job
+/// 句柄信号（Job Object 在全部成员退出后置信号）。交回等没等到：点名失败/超时＝false，
+/// 调用方 kill 兜底＋照实记，⛔ 卡死调用链。句柄不在这关（Drop 仍走 KILL_ON_JOB_CLOSE）。
+#[cfg(windows)]
+impl JobGuard {
+    pub(crate) fn terminate_tree_and_wait(&self, timeout_ms: u32) -> bool {
+        use windows_sys::Win32::System::JobObjects::TerminateJobObject;
+        use windows_sys::Win32::System::Threading::WaitForSingleObject;
+        unsafe {
+            if TerminateJobObject(self.0, 1) == 0 {
+                return false;
+            }
+            WaitForSingleObject(self.0, timeout_ms) == 0   // WAIT_OBJECT_0
+        }
+    }
+}
+
 /// 裸句柄卫兵（P5-7：ConPTY 起的进程没有 std Child——CreateProcessW 交的只有 HANDLE；
 /// 管道两端同吃）。drop＝CloseHandle。
 #[cfg(windows)]

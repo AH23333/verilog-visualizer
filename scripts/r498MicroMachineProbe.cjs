@@ -336,6 +336,15 @@ const namedPorts = (text) => {
       }
       result.sections.witnessRemoved = removed;
     }
+    // R499／R498-B 真机收口：还原换根后旧证人目录要删得掉——换根 Ok 臂摘旧根审计活柄
+    // （audit::drop_root_handles）后 LIVE 不再持 .vv/audit/trace-*.jsonl 守旗柄。
+    // 修前五跑 witnessRemoved=false（壳停才放）＝本断言的历史红证在档。
+    if (typeof result.sections.witnessRemoved === 'boolean') {
+      item('R499（R498-B）：还原换根后旧证人目录删得掉（换根让柄 witnessRemoved）',
+        result.sections.witnessRemoved === true,
+        { witnessRemoved: result.sections.witnessRemoved, witnessRemoveError: result.sections.witnessRemoveError ?? null },
+        result.sections.witnessRemoved ? null : '旧根活柄未放——壳还是旧二进制（R499 修要重建）或摘柄没接上');
+    }
     const pass = result.items.filter((x) => x.verdict === 'PASS').length;
     const fail = result.items.filter((x) => x.verdict === 'FAIL').length;
     result.summary = { total: result.items.length, pass, fail, unpointed: result.items.filter((x) => x.verdict === 'UNPOINTED').length };

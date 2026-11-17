@@ -315,19 +315,26 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
             }
             let _ = &root_reader; // 读线程目前用不到根（restore 的根在挂账里自带），留位防误删
         }
+        // R499：报丧只由「尸检时单例还挂这具 pid」的读线程发——换根让位（retire 先摘
+        // 后杀）与新单例已顶上（崩溃后 ensure 先重建）都不报：预期内断连报「连接中断」
+        // ＝往刚清过场的面板塞噪声。
+        let mut was_holder = false;
         if let Ok(mut guard) = OC.lock() {
             if guard.as_ref().map(|s| s.child.id()) == Some(pid) {
                 *guard = None;
+                was_holder = true;
             }
         }
-        let last = last_sid_reader.lock().unwrap_or_else(|p| p.into_inner()).clone();
-        let _ = app2.emit(
-            "vvh-message",
-            serde_json::json!({ "vvh": "push", "op": "agent", "event": {
-                "sessionId": last, "type": "error",
-                "message": "opencode sidecar 连接中断——下一轮会重新拉起（本轮上下文随进程丢失）",
-            }}),
-        );
+        if was_holder {
+            let last = last_sid_reader.lock().unwrap_or_else(|p| p.into_inner()).clone();
+            let _ = app2.emit(
+                "vvh-message",
+                serde_json::json!({ "vvh": "push", "op": "agent", "event": {
+                    "sessionId": last, "type": "error",
+                    "message": "opencode sidecar 连接中断——下一轮会重新拉起（本轮上下文随进程丢失）",
+                }}),
+            );
+        }
     });
 
     Ok(OcSidecar {
@@ -375,6 +382,42 @@ fn ensure(app: &AppHandle, root: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// R499／R498-B 后半：换根收尾——旧根的 opencode sidecar 让位。真机 A/B（r499 杀树
+/// 前后对照）：旧根目录删不掉的第二颗持柄者就是这颗长驻 sidecar 的进程树（树死柄放；
+/// cwd／fs.watch 两说已机制证排除，归因详见 46 号档）。「换根后旧 sidecar 必须重建」
+/// 是既有裁断（见 OcSidecar::root 注），ensure 只是惰性重建（下一轮发话才杀旧）——这里
+/// 把收树提前到换根当场：同根（A→B→A 中途没发过话）不作废；异根整树点名收＋等树死，
+/// 旧根的柄当场放干净。单例先摘再杀：EOF 读线程按 pid 对身份报丧，摘空 ⇒ 预期内断连
+/// ⛔ 上屏（线程已被换根清场，报「连接中断」＝往新根面板塞噪声）。
+pub fn retire_sidecar_if_root_differs(new_root: &Path) {
+    let victim = {
+        let mut guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+        match guard.take() {
+            Some(s) if s.root == new_root => {
+                *guard = Some(s);   // 同根：这颗会话还作数，不作废
+                None
+            }
+            other => other,
+        }
+    };
+    if let Some(mut s) = victim {
+        // 收树序：先 Job 点名整树（opencode 孙辈在内——node 死了它们还押着旧根），
+        // 等 Job 信号＝全树退净；Job 挂不上（保险丝缺）或超时＝kill 兜底＋照实记，
+        // ⛔ 卡死换根链。杀完等尸身冷（wait）——柄落了地，旧根目录才真删得掉。
+        #[cfg(windows)]
+        let tree_dead = match &s._job {
+            Some(job) => job.terminate_tree_and_wait(3000),
+            None => false,
+        };
+        let _ = s.child.kill();
+        let _ = s.child.wait();
+        #[cfg(windows)]
+        if !tree_dead {
+            eprintln!("[vv-agent-oc] 换根收 sidecar：整树未等死（Job 缺或超时）——kill node 兜底，残树由 KILL_ON_JOB_CLOSE 收尾");
+        }
+    }
 }
 
 /// 写一行命令进 sidecar stdin；写失败＝清单例（下轮重建）＋错句交调用方上屏。
@@ -1131,5 +1174,69 @@ mod tests {
         assert!(body.contains("release_pending_restore"), "认领后的失败要回收占位（#220 L5）");
         assert!(body.matches("rewind_fail(").count() >= 6,
             "人点头后的失败脸都要补偿行（#220 M3）——现接 {} 处", body.matches("rewind_fail(").count());
+    }
+
+    /// R499／R498-B 后半 源码锚①：换根让位口「先摘后杀」——EOF 读线程按 pid 对身份
+    /// 报丧，单例先出册 ⇒ 换根断连的「连接中断」⛔ 上屏（线程已被换根清场，报丧＝噪声）；
+    /// 反序（先杀后摘）＝报丧支看见挂名尸体 ⇒ 每次 swap 往新根面板塞假错。同根放回
+    /// （A→B→A 中途没发话的会话不作废）。先切 `mod tests` 再 contains（本格那课）。
+    #[test]
+    fn retire_sidecar_takes_singleton_before_killing_child() {
+        let src = include_str!("agent_oc.rs");
+        let body = src.split("mod tests").next().unwrap_or("");
+        let region = body.split("pub fn retire_sidecar_if_root_differs").nth(1)
+            .expect("换根让位口没了（R499 第二颗持柄者——sidecar 整树押着旧根，杀树 A/B 实证）");
+        assert!(region.contains("s.root == new_root"), "同根放回：A→B→A 中途没发话的会话不作废");
+        let take = region.find("guard.take()").expect("先摘：单例先出册再动手");
+        let kill = region.find("s.child.kill()").expect("后杀：进程点名接在摘册之后");
+        assert!(take < kill, "先摘后杀——反序＝换根断连被误报「连接中断」");
+    }
+
+    /// R499／R498-B 后半 源码锚②：报丧只由「尸检时单例还挂这具 pid」的读线程发——
+    /// EOF 交「连接中断」前要过 pid 身份这关（换根让位＝摘空后杀 ⇒ 不报；新单例已
+    /// 顶上 ⇒ 不报）。
+    #[test]
+    fn eof_death_notice_only_from_record_holder() {
+        let src = include_str!("agent_oc.rs");
+        let body = src.split("mod tests").next().unwrap_or("");
+        assert!(body.contains("was_holder = true"), "身份核对通过才记报丧权（按 pid 认领）");
+        assert!(body.contains("if was_holder {"), "只有认领者报丧——预期内断连 ⛔ 塞新根面板");
+    }
+
+    /// R499 行为格（windows）：换根让位——异根 sidecar 摘杀（wait 落地＝尸身冷），
+    /// 同根留着不作废。持柄归因记录：cwd／fs.watch 两说经 r499 机制证**排除**
+    /// （Win10+ 进程 cwd 柄带 share-delete；node fs.watch 的目录柄同样不挡删——
+    /// u53 红跑＋v499 实拍双证），真持柄是 sidecar 树里某颗无名柄，杀树 A/B 是
+    /// 唯一实证（树死柄放）——故修法收整树、不追单柄，归因详见 46 号档。夹具＝真
+    /// 进程假 sidecar（ping 自灭兜底；retire 只看 root 与进程死活）。清场铁律：
+    /// 留下的也要收尸，⛔ 漏进程。
+    #[test]
+    #[cfg(windows)]
+    fn retire_sidecar_if_root_differs_prunes_foreign_root_keeps_same_root() {
+        fn fake_oc(root: &str) -> OcSidecar {
+            let mut child = Command::new("ping").args(["-n", "20", "127.0.0.1"])
+                .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+            let stdin = child.stdin.take().expect("ping stdin 管道缺席");
+            OcSidecar {
+                child, stdin, _job: None, root: PathBuf::from(root),
+                last_sid: std::sync::Arc::new(Mutex::new(String::new())),
+                oc_session: std::sync::Arc::new(Mutex::new(String::new())),
+                prompt_count: 0, roster: std::sync::Arc::new(Mutex::new(OcRoster::default())),
+            }
+        }
+        // 异根 → 摘＋杀
+        { *OC.lock().unwrap_or_else(|p| p.into_inner()) = Some(fake_oc("C:/r499-old")); }
+        retire_sidecar_if_root_differs(Path::new("C:/r499-new"));
+        assert!(OC.lock().unwrap_or_else(|p| p.into_inner()).is_none(), "异根 sidecar 要摘");
+        // 同根 → 留
+        { *OC.lock().unwrap_or_else(|p| p.into_inner()) = Some(fake_oc("C:/r499-new")); }
+        retire_sidecar_if_root_differs(Path::new("C:/r499-new"));
+        let kept = OC.lock().unwrap_or_else(|p| p.into_inner()).is_some();
+        // 清场：留下的收尸（⛔ 漏 ping 进程）
+        if let Some(mut s) = OC.lock().unwrap_or_else(|p| p.into_inner()).take() {
+            let _ = s.child.kill();
+            let _ = s.child.wait();
+        }
+        assert!(kept, "同根 sidecar 不作废（A→B→A 中途没发话的会话还作数）");
     }
 }

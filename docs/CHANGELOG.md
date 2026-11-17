@@ -9,6 +9,32 @@
 
 ---
 
+## [R499] — 2026-11-17 换根让柄收口：R498-B 挂账清偿——两颗持柄者（audit LIVE 活柄＋opencode sidecar 整树）＋EOF 报丧认领门（wb-found 46）
+
+> R498-B（45 号档 §7 立案：换根后旧根 audit trace 句柄未释放→证人目录删不掉）清偿。杀树对照定案
+> 病根实为**两颗**持柄者：①`audit.rs` LIVE 静态活柄（`static LIVE` BTreeMap<(root,day),(File,·,·)>，
+> open_guarded_append 开 share_mode(3) 守旗柄 DELETE ⛔ 让）——修法 `drop_root_handles(root)` 按根
+> 前缀整摘（cfg 双臂：生产 retain＋eprintln；测试 no-op——LIVE ⛔ cfg(test) 有意门故夹具走源码锚），
+> 换根 Ok 臂接线；同根换回＝现开新柄现认链尾，审计链不断。②opencode sidecar **整树**（`ensure` 惰性
+> 重建——换根后没下一轮发话＝旧树押着旧根目录长活；r499 杀树 A/B：树死柄放）——修法
+> `agent_oc::retire_sidecar_if_root_differs(new_root)`：单例**先摘再杀**（同根放回：A→B→A 中途没发话
+> 的会话不作废）＋`process.rs` 新口 `JobGuard::terminate_tree_and_wait`（TerminateJobObject 点名整树
+> ＋等 Job 信号，3s 帽）＋kill/wait 兜底；「换根后旧 sidecar 必须重建」本是 agent_oc 既有裁断，把收树
+> 提前到换根当场、语义不变。③EOF 报丧 `was_holder` 认领门：只有「尸检时单例还挂这具 pid」的读线程
+> 发「连接中断」——换根断连 ⛔ 塞新根刚清过场的面板。
+>
+> **证伪留痕**：「进程 cwd 押目录」「node fs.watch 押目录」两假说被机制证实验证伪（Win10+ cwd 柄带
+> share-delete；u53 红跑实拍）——真持柄＝sidecar 树里某颗无名柄，杀树 A/B 唯一实证，修法收整树不追
+> 单柄，伪机制格删、记录留 46 号档 §3。
+>
+> 夹具：先红后绿 7 格（audit 机制证＋源码锚×2；agent_oc 源码锚×2＋真进程假 sidecar 行为格；main.rs
+> Ok 臂锚×2），u50/u53 红→u51/u52/u54 绿；探针 `scripts/r498MicroMachineProbe.cjs` 11→**12 断言**
+> （新增 witnessRemoved），真机三跑（冷壳活体验证→11/12 立案第二颗→**12/12 正身**，%TEMP% 零残留，
+> 读数 `.tmpbuild/r499-let-handle-green{,2,3}.json`）；终验 cargo **434/0/1**（＋7）＋vitest
+> **2831/2831 零假红**＋tsc 0。数钉全不动（零工具面变动）。
+
+---
+
 ## [R498] — 2026-11-17 AI 复杂场景升级：真机从零按层级造微型机＋R498-A 换根线程冒充修复（wb-found 45）
 
 > 用户令「升级 AI 复杂场景测试」。新探针 `scripts/r498MicroMachineProbe.cjs`（⛔ 进 vitest／⛔ 进

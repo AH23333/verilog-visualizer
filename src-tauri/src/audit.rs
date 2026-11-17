@@ -67,12 +67,33 @@ static LIVE: Mutex<std::collections::BTreeMap<(std::path::PathBuf, String), (fs:
 /// prev 硬签（H1 的单发版：他方续行后那一颗起链断）。问不出就按长过走重扫（长度用读盘字节数；
 /// 读也败＝档真不在了，known_len 原地）。
 fn adopt_tail_if_grew(path: &Path, prev: &str, known_len: u64) -> (String, u64) {
-    match fs::metadata(path).map(|m| m.len()) {
+    match fs::metadata(&path).map(|m| m.len()) {
         Ok(cur) if cur == known_len => (prev.to_string(), known_len),
         Ok(cur) => (last_signed_mac_of(path), cur),
         Err(_) => (last_signed_mac_of(path), fs::read(path).map(|b| b.len() as u64).unwrap_or(known_len)),
     }
 }
+
+/// R499／R498-B：换根让柄——把 `root` 名下所有活柄从 LIVE 整颗摘掉（File drop＝OS 放柄放锁）。
+/// 病：LIVE 按 (root, day) 常开守旗柄跨枪复用，换根后旧根条目不摘 ⇒ 旧根 `.vv/audit/trace-*.jsonl`
+/// 活柄把整颗目录锁死（DELETE ⛔ 让）——r498 真机探针五跑 witnessRemoved=false 实证（壳停才放）。
+/// 摘柄零风险：同根换回时 `live.contains_key` miss ⇒ 现开新柄＋`last_signed_mac_of` 现认链尾
+/// （与首开同路），链不断；retain 按根前缀整摘＝跨日条目一并清。
+#[cfg(not(test))]
+pub fn drop_root_handles(root: &Path) {
+    let mut live = LIVE.lock().unwrap_or_else(|p| p.into_inner());
+    let before = live.len();
+    live.retain(|(r, _), _| r != root);
+    if live.len() != before {
+        eprintln!("[vv-audit] 换根让柄：{} 名下 {} 颗活柄已放", root.display(), before - live.len());
+    }
+}
+
+/// 测试支＝no-op：LIVE 在测试构建不存在（上面那颗有意门——测试里持柄＝测试根清不掉）。
+/// 生产摘柄行为由机制证格（guarded_handle_blocks_dir_delete_until_dropped）＋main.rs 接线锚
+/// ＋真机探针第 12 断言（witnessRemoved）三头夹住。
+#[cfg(test)]
+pub fn drop_root_handles(_root: &Path) {}
 
 /// 跨进程追加锁（RT-27② 链序层第二刀）：同一日档「读尾签→签→写」临界区锁在这颗**独立锁档**上——
 /// std File::lock＝OS 字节锁（Windows＝LockFileEx 独占段；持者崩死 OS 收尸放锁，⛔ 永逸悬锁）。
@@ -1620,5 +1641,36 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("trace-2099-01-01.2.jsonl")).unwrap(), "l2\n", ".2 档内容原样");
         assert_eq!(fs::read_to_string(dir.join("trace-2099-01-01.3.jsonl")).unwrap(), "l4\n", "全满时先删同名 .3（l3 让位）再占 .3");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R499／R498-B 机制证（Windows）：守旗活柄活着时 `remove_dir_all` 被 OS 拒
+    /// （share_mode(3)＝DELETE ⛔ 让——open_guarded_append 头注那颗），柄 drop 即放。
+    /// 生产 LIVE 表按 (root, day) 常开这颗柄跨枪复用——换根后旧根条目不摘 ⇒ 旧根
+    /// `.vv/audit` 连目录删不掉（r498 探针五跑 witnessRemoved=false 实证，壳停才放）。
+    /// 本格证 OS 机制那一半；摘柄口与接线由下格源码锚＋真机探针第 12 断言夹住。
+    #[cfg(windows)]
+    #[test]
+    fn guarded_handle_blocks_dir_delete_until_dropped() {
+        let root = std::env::temp_dir().join(format!("vv-audit-handle-{}", trace_id()));
+        let dir = root.join(".vv").join("audit");
+        fs::create_dir_all(&dir).unwrap();
+        let held = open_guarded_append(&dir.join("trace-2000-01-02.jsonl")).expect("守旗柄要开得出来");
+        let blocked = fs::remove_dir_all(&root);
+        drop(held);
+        let freed = fs::remove_dir_all(&root);
+        assert!(blocked.is_err(), "柄活着时目录删不掉（DELETE ⛔ 让）");
+        assert!(freed.is_ok() && !root.exists(), "柄 drop 后目录要删得掉");
+    }
+
+    /// R499／R498-B 源码锚①：`drop_root_handles` 摘柄口要在场且真摘 LIVE（按根整摘＝跨日全清）。
+    /// LIVE ⛔ cfg(test)（上面 52 行那颗有意门——测试里持柄＝测试根清不掉）⇒ 本格只能锚源码；
+    /// 生产行为由机制证格（guarded_handle_blocks_dir_delete_until_dropped）＋main.rs 接线锚
+    /// ＋真机探针第 12 断言（witnessRemoved）三头夹住。
+    #[test]
+    fn drop_root_handles_prunes_live_by_root_prefix() {
+        let src = include_str!("audit.rs");
+        let prod = src.split("#[cfg(not(test))]\npub fn drop_root_handles").nth(1).expect("生产摘柄臂没了（R498-B 回潮）");
+        let body = prod.split("#[cfg(test)]").next().unwrap();
+        assert!(body.contains("live.retain"), "摘柄＝live.retain 按根前缀摘（⛔ 只清半张表）");
     }
 }
