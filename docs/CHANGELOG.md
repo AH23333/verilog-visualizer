@@ -9,6 +9,48 @@
 
 ---
 
+## [R502] — 2026-11-17 A1 仿真族两壳同臂＋两套量纲/单步判据收口：sim.* 六颗＋canvas_ack 回执等待表（wb-found 49）
+
+> 33 号档 §2 A1 正本落刀（mcp 面 sim/wave/inputs 皆零——AI 建完电路没手可跑、没波形可读，
+> 沙盒闭环缺验证段）；47 号档 §2 挪入的两套量纲（35§2 表第一、三行）同刀收，单改量纲＝半刀。
+> 三笔提交：`c13ff86`（A+B 并批，37 件）／`068216c`（C 量纲）／`9ed1397`（测试竞态双修）。
+>
+> **A1 语义（两壳共守）**：sim.toggle/step/reset/speed/wave/inputs 六颗；`canvas` 枚举只认
+> compile/sandbox；`sim.speed` ms 域 1..2000 两壳同芯；BAD_ARGS 在 register 前收口＝零挂等。
+> 回程路＝**canvas_ack 回执等待表**（桌面 `canvas_ack.rs` mpsc／扩展 `canvasAck.ts` deferred，
+> 帽 5000ms 两壳同数——tauriMirror ①-e11 钉）——先 register 后 push（回执比注册先到＝永远
+> 等不到的竞态闭合），到帽拒 TOOL_TIMEOUT（⛔ 永久挂骗调用方）。
+>
+> **A 桌面**：canvas_ack.rs（等待表五格；超时销账单点收在 wait_ms——任何等帽路径都 reap）＋
+> protocol Route::CanvasAck＋mcpserver 六 schema/六 DesktopTool/sim_push_tool＋DiffHost 六臂。
+> **B 扩展**：canvasAck.ts＋toolsDomain simPushTool/六注册＋vvh='res' 递送分支＋i18n.en 14 条；
+> ackP 创建点先接一手（push 慢过帽那扇窗里拒了也有人接＝unhandledRace 普查点名族收口）。
+> **前端**：CanvasApp 沙盒过滤＋SandboxCanvas 编译过滤（别家画布的 canvasCmd ⛔ 误吞）。
+>
+> **契约/名册批**：契约 82→**88** 颗、mcp 面 62→**68**、写面 27→**33**、corpus 118→**125**
+> （七 BAD_ARGS 案）、错误标签 **17** 颗；三颗 schema pattern 补 `sim`；apiVerdicts
+> TOOL_TIMEOUT 补表（折 error）＋夹具连档＋API_REFERENCE 重录（api:doc 红→重录→绿）；
+> hintTable/desktopReplyFaces/apiRequired/selfClaims/tauriMirror/contractReturns 十项齐动；
+> 差分两翼 VV_DIFF_UPDATE=1 重录锁定；CONFIG_PROTOCOL 词表补 `sim`＋五处文档颗数 82→88 同步。
+>
+> **C 量纲/单步判据（35§2 表两行）**：速度量纲进 simClock 共享表（5–200ms/5ms 量化/翻转域
+> 右滑更快＝FLIP−ms），两册工具栏同投影 ⛔ 各写一遍，默认 10ms 单源（CanvasApp 与
+> settingsStore 同吃 SIM_SPEED_DEFAULT_MS）；单步判据两册同款（运行中禁＝「先暂停才能
+> 单步」）＋title 两态同键过 t()（编译侧硬编码英文退役、「单步执行」单键摘除）。夹具
+> r502SimControls.test.ts 11 格先红后绿。
+>
+> **测试竞态双修**：sys.getStatus「两张脸」全量并行台架两连红（SKIPPED 被邻格改写／conns
+> 在途掉线走字）——BRIDGE_TEST_COORD 入座＋conns 时变豁免（学 activation 对 uptimeMs 体例；
+> 结构性四键 listening/pipe/pipeInstance/skipped 逐字相等）。
+>
+> 终验：vitest 全套 **2881/2881**（247 册；负载时段 16 工人有 5s 帽超时族假红——同档隔离绿
+> ＋`--maxWorkers=2` 全套全绿）＋cargo **447/0/1**（＋5）＋tsc 0；名册零票面新立案（open 仍
+> 仅 #161/#181）。残余照实在册（49 号档 §5）：单步引擎语义两册仍有别（本刀收判据/i18n＝
+> 35§2 表射程，语义统一＝引擎层另案）、sim.speed 工具域 1..2000 比 UI 滑条 5–200 宽（工具
+> 面覆盖超档，如实）。轮令「依次全部」三段（R500→R501→R502）全收口，下一棒回用户裁。
+
+---
+
 ## [R501] — 2026-11-17 37§1 完整宿主侧撤销收口：undoReplaceBatch 族——撤销捆绑包＋前端只记批次引用（wb-found 48）
 
 > 37 号档 §1「完整」修法线落刀（R497 那版差集上屏＝半刀，本刀除病根）。病：前端撤销快照只建在
