@@ -467,6 +467,69 @@
       "title": "§7-6 djsVerilog 向量门 bug：bits>1 的 And/Or 族塞 1 位门原语＝非法 Verilog；另有 Button 不在 SUPPORTED／Lamp 静默跳过／Clock 生成不可综合 initial／未接输入垫位号错配",
       "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-6；正主 shared/djsVerilog.ts（编译闭包注入路径）；tests 只盖 IO 端口 range 未盖向量门本体，补夹具后再动刀；结案＝R481 两壳对称修刀（向量门 assign＋位号占位＋IO 归一化），夹具先红后绿",
       "closedIn": "R481"
+    },
+    {
+      "id": "#225",
+      "state": "closed",
+      "title": "§4 graphModel 词表扩展：staticPorts 十类→全元件库（§7-7 盲区销账）——Memory/FSM/Mux 三型/Bus 族/Arith·Compare·Reduce/IO 别名/Display7/Constant/Clock 全进词表，graph 族六工具两壳对称扩容",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §4 施工版＋§7-7；正主＝shared/graphModel.ts::staticPorts（词表主人唯一）＋Rust 镜像 protocol.rs::graph_static_ports（14 处对称修）；消费面 graphAnalysis SEQUENTIAL_TYPES={Dff,Memory,FSM}／graphTiming treeFor 实算 reaches／graphCdc 本地锚集 {Dff}／graphImpact·graphDrc 自动跟（drc known 真探针）；夹具＝lexicon_full.djs（84 器件 unknown=0）＋lexicon_seq.djs（26 器件）＋六册 fixtures regen（先红后绿、diff 逐行审毕）；结案＝R486 两壳对称修刀，cargo 419/419（六册 parity 逐字对拍）＋vitest 2707＋tsc 0",
+      "closedIn": "R486"
+    },
+    {
+      "id": "#226",
+      "state": "closed",
+      "title": "§6.2 user.runTool 原型验证 expr 层：exprproto 原型工具（§3.1 三件套＋§3.2 定案表）经 user.installTool(ephemeral:true)/user.runTool(graphPath) 真打五颗黄金电路＋锥收窄两案——三件套格式验证可行（token＝折图 0.28–0.44≈⅓、逐行对 .djs 地面真值、omissions 抓到 drc_net5 内建病案），九条发现（折图丢参数类信息⇒内核直吃 .djs 硬要求／§3.2 缺 FSM·Arith·Compare·Shift·Reduce·Extend·Repeater 行／cellMap 须随锥收窄）喂 graph.expr 产品刀（§3.4 放行）",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §6.2（原型路径第 2 步）；验证载体＝user.runTool 沙箱臂（extension/src/toolsDomain.ts L924 graphPath 预读折图）＋原型工件存档 tests/.tmp-mcp-audit/expr-proto-tool.mjs·expr-proto-manifest.json·expr-proto-results.json（临时探针档收割后删——ephemeral 一次性试的本义）；读数正本＝docs/wb-found/23-R487expr层原型验证.md（五电路 token 表＋行文样例＋F1–F9 发现清单）",
+      "closedIn": "R487"
+    },
+    {
+      "id": "#227",
+      "state": "closed",
+      "title": "§3.4 graph.expr 产品化（两壳同臂·契约第 79 颗）：吃 .djs 出 assign 链三件套（exprLines 黑盒族内联短编号＋cellMap 随锥收窄＋omissions 五计数与 graph.drc 同源），expand 三档＋outputs 锥定点迭代收窄＋64KB 拒单帽带实测字节数（⛔ 截断冒充全表达式）；内核直吃 .djs 原文（F1 硬要求，graphReadReply envelopeCap:false 拿完整模型层）",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §3（§6 原型路径第 4 步，R487 放行）；正主＝shared/graphExpr.ts::exprReply（TS 正本）＋Rust 镜像 protocol.rs::graph_expr_reply（逐格镜像）＋mcpserver.rs 四处（schema_graph_expr／DesktopTool 条目／graph_expr_json 臂／dispatch）；成对判据＝shared/graphExprFixtures.json 14 案（cargo graph_expr_fixture_parity × vitest graphExpr.test.ts）；差分基线三份重录（desktop/seq/ext 翼）；颗数闸全棘轮（gates.rs 79／mcp 注册表 57／读面 33／fired_normal 51）＋selfClaims 三 claim＋docs 现读五处同步；结案＝R488 两壳同臂施工刀，cargo 420/420＋vitest 2722/2722＋tsc 0；读数正本＝docs/wb-found/24-R488graph_expr产品化.md",
+      "closedIn": "R488"
+    },
+    {
+      "id": "#228",
+      "state": "closed",
+      "title": "§5 circuits.patchCell 属性级回写（两壳同臂·契约第 80 颗）：{path,id,set{type,constant,label,net},delete,expectedSha256}——sha 前置对账＋fatal UTF-8 闸＋unchanged 幂等跳写＋HITL 每枪一张卡＋快照回滚＋bindingsAudit 绑定联动摘要（⛔ 静默留脏表）；⛔ 重连线（范围条款——「AI 生成新电路」走 exprGenerate/编译闭包正向路）",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §5（§6 原型路径第 5 步）；正主＝shared/circuitsPatch.ts::patchCellCore（TS 正本）＋Rust 镜像 protocol.rs circuits_patch_*（三函数）＋mcpserver.rs 四处（schema/条目/臂/dispatch，returns 只声明 ok 支）＋扩展壳臂 toolsDomain.ts（per-rel 串行链 patchCellChains＝fs.appendTextFile 同款先例）；成对判据＝shared/circuitsPatchFixtures.json 26 案（cargo circuits_patch_fixture_parity × vitest circuitsPatch.test.ts）；差分翼 circuits.patchCell.normal（NOT_APPROVED 案，fs.writeTextFile 先例）两翼基线重录；颗数闸全棘轮（gates.rs 80／审批档 7／mcp 注册表 58）＋approvalFacts 第 8 颗两壳＋selfClaims 三 claim＋docs 现读五处同步；结案＝R489 两壳同臂施工刀，cargo 422/422＋vitest 全绿（高负载假红分诊＝零真回归）＋tsc 0；读数正本＝docs/wb-found/25-R489circuits_patchCell属性级回写.md",
+      "closedIn": "R489"
+    },
+    {
+      "id": "#229",
+      "state": "closed",
+      "title": "§7 审查档清尾三段（§7-5 cone 探针三漏两壳对称修：③io×depth 双命中探针记 'io'——修前两壳分岔（Rust 照记/TS 不记）＝盲区无夹具自证、②探针纯读不写 boundary、①depth 帽外圈不进 cone.nets；§7-8 三颗：graphDrc dangling 分支内补判 dead-link（只对存在 id 判，端口级六条仍 continue）／graphTiming 空汇细分（无 reg＝0 既有语义不破；有 reg 全不可达＝null ⛔ 0 冒充零级路）／graphCdc 多驱动时钟网 root 不变形＋caveat 点名冲突归 graph.drc；§7-9 两件：compileClosure queue.shift()→游标＋parseVerilogInstances 复用纯性能／verilogParse 参数化位宽静默免检注案）",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §7-5/§7-8/§7-9；正主＝shared/graphAnalysis.ts＋protocol.rs cone 段（探针纯化）＋shared/graphDrc.ts·graphTiming.ts·graphCdc.ts 与 protocol.rs 三镜像（drc 补判/timing 空汇细分/cdc 多驱动 caveat）＋shared/compileClosure.ts（游标）＋verilogParse.ts（注案）；夹具＝graphAnalysisFixtures 16→21 案（depth=1 案更新＋stopAt=io×depth=0 案＋半加器 fanout depth=2 案）＋graphDrcFixtures→8（drc_dang_dead.djs 同链双报红案）＋graphTimingFixtures→7（timing_unreached.djs 与半加器案互为对照）＋graphCdcFixtures→5（cdc_multi_clk.djs 第六条 caveat）；变异自证四轮红→绿＋防聋闸棘轮（21/8/5/7）＋it 名名实同步；结案＝R490 审查档清尾刀，cargo 422/422＋vitest 2728/2728（零假红）＋tsc 0；读数正本＝docs/wb-found/26-R490审查档清尾.md",
+      "closedIn": "R490"
+    },
+    {
+      "id": "#230",
+      "state": "closed",
+      "title": "§8.4-3 fs.writeTextFile 写前审批 diff 卡面增强（AGENT_PRODUCT_GAP G10）：diff 走事件体独立键（⛔ 进 facts——facts＝纯函数实参折叠，缺席＝键整颗消失⛔ null 冒充），jsdiff 唯一引擎 Rust 只运数据；四态载荷（正常／新档 created:true／超帽 capped:true＝WRITE_DIFF_CAP=200KB 单侧／非 UTF-8·读失败 unreadable:true；unavailable:true；content 非串＝None）；桌面＝webview 审批卡内 diff 块，扩展＝vscode.diff 原生编辑器两拍流（惰性——钮常在、内容点了才算，直接答的枪零读盘；旧档非 UTF-8＝钩子 undefined＋说明条⛔ 替换符冒充盘上现文）",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §8.4-3（AGENT_PRODUCT_GAP G10）；桌面翼＝src/app/diffReview.ts（FlatDiffLine／APPROVAL_DIFF_RENDER_CAP=200／clipFlatDiff）＋src/lib/host/approvalClient.ts（DiffPreview／diffOf／diffNoteOf／buildDiffBlock／showApprovalCard diff 参／installApprovalDock 接线）＋src/i18n/en.ts 五键（键名「行」非「行差」——与「另有 {n} 字未显示」平行）＋证人 tests/unit/approvalDiffPreview.test.ts；Rust 侧＝approval.rs request 族 diff 参（事件体独立键；新测试 diff_preview_rides_the_event_and_absence_invents_nothing）＋mcpserver.rs write_diff_preview 四态（WRITE_DIFF_CAP=200KB 单侧；BridgeHost::approval 签名 trait＋TauriHost；闸接线＝facts_for 之后问人之前）＋mcpserver.test.rs write_diff_preview_four_states_ride_the_approval 七案＋agent_oc.rs 三调用点补 None；扩展翼＝extension/src/toolRegistry.ts（ApprovalDiffPreview 接口＋diffPreview 惰性钩子＋HITL viewDiff 三臂）＋toolsFs.ts（diffLanguageOf：.v/.vh→verilog、.sv/.svh→systemverilog、.md→markdown、else plaintext）＋i18n.en.ts 三键＋证人 tests/unit/extensionHost.test.ts 两拍流＋惰性；钉随刀升＝callerIdentity.test.ts ④窗 260→400（判据不变）＋i18n.test.ts ②钉加 diffNoteLine；变异自证两轮红→绿；结案＝R491 施工刀，cargo 424/424＋vitest 2744/2744＋tsc 0；读数正本＝docs/wb-found/27-R491§8.4-3diff卡面.md",
+      "closedIn": "R491"
+    },
+    {
+      "id": "#231",
+      "state": "closed",
+      "title": "§8.4-1 sys.reloadHost 宿主重启（两壳同臂·契约第 81 颗）：「装了新工具/改了设置要人手重启才生效」的 agent 侧出口——每枪一张 HITL 卡（approvalFacts 第 9 颗两壳），零参，回包 {restarting:boolean}，回包先走、重启垫后（§8.3 红线不动：⛔ 无卡自动重载）；factsOf 盲票清账副案（r422 同族病）：appendTextFile/patchCell/reloadHost 三卫兵一次补齐",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §8.4-1（§8 自修五步环第 4 步轨道）；契约＝extension/api/vv-api.defaults.json（第 81 颗，mcp-only ⛔ 带 description——家＝registry 两壳）＋shared/apiRequired.json 零参；扩展翼＝extension/src/toolsShell.ts（RESTART_DELAY_MS=400 垫片后 workbench.action.restartExtensionHost）＋toolRegistry.ts（C7 预落账 auditToolCallNow ref=sys.reloadHost.dispatch 先落一行当场 flush——宿主重启带走内存审计缓冲）＋vscodeApiStub.ts restartHostCalls 台账；桌面翼＝src-tauri/src/mcpserver.rs（DesktopTool 条目＋write_tool 臂分离线程 750ms 垫片后 handle.restart()＋or-list）＋approval.rs facts_for 零参臂；审批事实＝shared/approvalFacts.ts 第 9 颗两壳＋approvalFactsFixtures.json 12 案（案 11 fs.appendTextFile 成对豁免清账＋案 12 reloadHost）＋src/lib/host/approvalClient.ts factsOf 三卫兵（appendTextFile/patchCell/reloadHost——r422 同族盲票批量清）＋approvalCardCollapse 新格吃全 12 案逐案过 factsOf（夹具自动长尺）；差分翼＝differentialCorpus sys.reloadHost.normal（NOT_APPROVED）两翼基线重录＋desktopReplyFaces excluded 案（approved 支＝真重启拆台架打不得）＋contractReturns EXCLUDED 同认；颗数闸全棘轮（gates.rs 80→81＋审批档 7→8、注册表 58→59、写面 25→26、差分 59 颗逐颗有案）＋selfClaims 三 claim＋docs 现读五处同步（80→81）＋i18n 两壳 EN 键；变异自证一轮红→绿；结案＝R492 施工刀，cargo 424/424＋vitest 2758/2758＋tsc 0；读数正本＝docs/wb-found/28-R492§8.4-1宿主重启.md",
+      "closedIn": "R492"
+    },
+    {
+      "id": "#232",
+      "state": "closed",
+      "title": "§8.4-2 sys.runTests 测试窄门（两壳同臂·契约第 82 颗）：「agent 改完想自己跑测试」的窄出口——⛔ 自由命令（suite 枚举 vitest＝pnpm test 工程根／cargo＝cargo test src-tauri；无 allowShell 开关，窄门即替代非并列），每枪一张 HITL 卡（approvalFacts 第 10 颗两壳），filter 三闸全在 spawn 前（字符集白名单＋分词级拒 `-` 开头防旗注入＋RT-08 浅防线照搬），帽 300s（测试比 exec 慢），回包与 sys.exec 同族 ⛔ rollback（测试不改工程）",
+      "owner": "审读立案＝docs/GRAPH_EXPR_MCP_DESIGN_2026-11-14.md §8.4-2（§8 自修五步环第 4 步轨道）；契约＝extension/api/vv-api.defaults.json（第 82 颗，mcp-only ⛔ 带 description——家＝registry 两壳）＋shared/apiRequired.json required [suite]＋mcpArgTypes {suite,filter}；扩展翼＝extension/src/toolsShell.ts（TESTS_TIMEOUT_MS=300_000 独立帽 ⛔ 与 sys.exec 120s 共用＋三闸同判＋cmd.exe /C＋BAD_REQUEST 无测试面）＋toolRegistry.ts/toolsDomain.ts 未信门名单两壳同收；桌面翼＝src-tauri/src/mcpserver.rs（schema_run_tests＋DesktopTool 条目＋write_tool 臂＋run_tests fn：suite 枚举拒 BAD_ARGS／无测试面 BAD_REQUEST／filter 坏 BAD_ARGS／.vv 两处 BAD_REQUEST／CREATE_NO_WINDOW 300s 轮询帽头尾 4KB cap，spawn 前五拒全落——cargo 测 sys_run_tests_refuses_before_spawn_on_all_five_gates）＋approval.rs facts_for runTests 臂（filter 空串＝键不在场 ⇔ TS undefined 归一）；审批事实＝shared/approvalFacts.ts 第 10 颗两壳（{kind:'runTests',suite,filter?}）＋approvalFactsFixtures.json 14 案（案 13 cargo 整套 filter 缺席＋案 14 vitest 带 filter）＋src/lib/host/approvalClient.ts factsOf 第四卫兵；差分翼＝differentialCorpus sys.runTests.normal（NOT_APPROVED）两翼基线重录＋desktopReplyFaces excluded 案（approved 支＝真跑套件分钟级＋测测试的递归打不得）＋contractReturns EXCLUDED 同认；颗数闸全棘轮（gates.rs 81→82＋审批档 8→9、注册表 59→60、写面 26→27、approving 8→9、差分 60 颗逐颗有案）＋spawnFlags 棘轮 mcpserver.rs creation_flags 2→3（黑窗规矩同罩窄门）＋selfClaims 三 claim＋docs 现读五处同步（81→82）＋i18n 两壳 EN 两键＋api:doc regen；变异自证一轮红→绿（摘 factsOf runTests 卫兵→夹具格红 2）＋假红分诊一次（sys_get_status 并行竞态单跑绿）；结案＝R493 施工刀，cargo 425/425＋vitest 2762/2762＋tsc 0；读数正本＝docs/wb-found/29-R493§8.4-2测试窄门.md",
+      "closedIn": "R493"
+    },
+    {
+      "id": "#233",
+      "state": "closed",
+      "title": "fs.appendTextFile 写前审批 diff 卡面（R491 §7 遗·同族第二颗写工具）：与 fs.writeTextFile 同一颗惰性钩子形，右档＝合并预览（盘上现文＋追加段＝appendSourceText/append_text_tool 读旧→拼接→覆写的同款算式），四态与 R491 同形（新档＝created 预览，父目录不在的拒留给实体；超帽 capped；非 UTF-8 unreadable；坏路径 unavailable）",
+      "owner": "审读立案＝docs/wb-found/27-R491§8.4-3diff卡面.md §7（「fs.appendTextFile 留后续」行）；桌面翼＝src-tauri/src/mcpserver.rs write_diff_preview 扩 fs.appendTextFile 臂（root_rel_of 名随 tool 走，⛔ 抄死；new＝format!(\"{old}{add}\") 合并）＋cargo 新测 append_diff_preview_rides_the_approval 五案＋⑥预览 ⛔ 落笔；扩展翼＝extension/src/toolsFs.ts fs.appendTextFile 补 diffPreview 惰性钩子（旧档非 UTF-8＝undefined ⛔ 替换符冒充）＋tests/unit/extensionHost.test.ts 新行为格（vscode.diff 两拍流：左＝盘上现文、右＝合并预览，第二拍点头＝真追加）；零颗数闸变动（无新工具：gates 82／注册表 60 不动）＋零 i18n 新键（复用 R491 全套）＋api:doc 零漂移＋差分基线零重录（回包形状未动）；变异自证两轮红→绿（桌面摘 {old} 合并→cargo ①红；扩展摘 oldText 拼接→行为格红）；高负载假红两跑分诊（失败集跨跑不同＋5s 超时主导＋单档复跑全绿＋末跑空载全绿）；结案＝R494 施工刀，cargo 426/426＋vitest 2763/2763＋tsc 0；读数正本＝docs/wb-found/30-R494appendDiff延伸.md",
+      "closedIn": "R494"
     }
   ]
 }
