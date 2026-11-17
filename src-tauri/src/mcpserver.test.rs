@@ -3052,6 +3052,10 @@
     /// 反向自证：摘臂＝分发尺红；名册差颗＝faces 尺红；键缺/读数源换＝本格红。
     #[test]
     fn sys_get_status_carries_the_ten_keys() {
+        // 桥态五键是全进程账（LISTENING/INST/CONNS/SKIPPED/YIELDED）——两次采样（getStatus→ping）之间被
+        // 并行的桥生命周期测试翻转＝「两张脸分家」假红（全量并行台架真炸过：SKIPPED 被邻格改写）。
+        // 与桥类钉同坐 BRIDGE_TEST_COORD（⛔ 平行线程撞钩），两次采样间全局桥态定格。
+        let _coord = crate::mcpserver::BRIDGE_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = std::env::temp_dir().join(format!("vv-gst-{}-{}", std::process::id(), audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         let out: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"sys.getStatus","args":{}}"#, &mut fake(true))).unwrap();
@@ -3068,14 +3072,21 @@
         assert_eq!(r["contractTools"], json!(eff["tools"].as_object().unwrap().len()));
         assert_eq!(r["registeredTools"], json!(DESKTOP_TOOLS.len()), "各报各的册＝本壳注册表现读");
         assert_eq!(r["projectRoot"], json!(root.to_string_lossy().replace('\\', "/")));
-        // 两张脸与 sys.ping 同产地（uptimeMs 两枪之间会走字 ⇒ 比除掉它的全部）
+        // 两张脸与 sys.ping 同产地（uptimeMs/conns 两枪之间会走字 ⇒ 比除掉它们的全部）：
+        // conns＝活桥在途连接计数——前序格起的真桥整进程活着（LISTENING 进程级全局），后台连接线程
+        // 异步掉线＝两次采样间合法走字；同产地≠时点冻结，量它＝拿活账当时钟。结构性四键才进相等。
         let ping: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"sys.ping","args":{}}"#, &mut fake(true))).unwrap();
         let mut a1 = r["activation"].clone();
         let mut a2 = ping["result"]["activation"].clone();
         a1.as_object_mut().unwrap().remove("uptimeMs");
         a2.as_object_mut().unwrap().remove("uptimeMs");
         assert_eq!(a1, a2, "activation 两张脸分家＝同一颗产地被抄成两份");
-        assert_eq!(r["bridge"], ping["result"]["bridge"], "bridge 两张脸分家");
+        let mut b1 = r["bridge"].clone();
+        let mut b2 = ping["result"]["bridge"].clone();
+        let c1 = b1.as_object_mut().unwrap().remove("conns");
+        let c2 = b2.as_object_mut().unwrap().remove("conns");
+        assert!(c1.is_some() && c2.is_some(), "conns 键两边都在场（产地同一张脸）");
+        assert_eq!(b1, b2, "bridge 两张脸分家（listening/pipe/pipeInstance/skipped 结构性四键）");
         // 台架宿主⛔ 有窗 ⇒ openDocs 空数组；lastCompile 恒 null（零编译会话支）
         assert_eq!(r["openDocs"], json!([]));
         assert!(r["lastCompile"].is_null());
