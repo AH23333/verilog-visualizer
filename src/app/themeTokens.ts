@@ -70,6 +70,10 @@ export const THEME_TOKENS = {
   '--vv-accent': { dark: '#0078d4', light: '#005fb8' },
   '--vv-fg-on-accent': { dark: '#ffffff', light: '#ffffff' },
   '--vv-link': { dark: '#4daafc', light: '#005fb8' },
+  /* R497 P0-4（wb34）：链接 hover 档——ide.css:1080 影子令牌 --ide-link-hover 的真源。
+   * dark＝原兜底 #7cc4ff 搬家（现读实值）；light＝hover 加深蓝（对表 --vv-bg-button-hover
+   * light #0258a8 同族）。 */
+  '--vv-link-hover': { dark: '#7cc4ff', light: '#0258a8' },
   /* 边与分隔 */
   '--vv-border': { dark: '#2b2b2b', light: '#e5e5e5' },
   '--vv-border-strong': { dark: '#454545', light: '#cecece' },
@@ -103,7 +107,12 @@ export const THEME_TOKENS = {
   /* B74：别域消费面收编（--vscode-* 别名层的真值出处——值＝VS Code Dark/Light Modern 对表） */
   '--vv-bg-button-hover': { dark: '#1177bb', light: '#0258a8' },
   '--vv-fg-success': { dark: '#73c991', light: '#1a7f37' },
-  '--vv-bg-warning-banner': { dark: '#b26a00', light: '#bf8803' },
+  /* R497 I-1（wb41）：告警横幅改自洽对——旧值拿 --vv-warning 同族色当横幅底（light 同色
+   * 1.00:1 字不可见；dark 1.84 / hcDark 2.30 同 FAIL）。editorWarning.foreground 的语义底
+   * 是编辑器面，⛔ 再配横幅底。横幅底收编 0.95 橙实底（消费点原兜底），字色单列
+   * --vv-fg-on-warning-banner（三档同白＝有意：橙底白字三档皆 ≥3）。 */
+  '--vv-bg-warning-banner': { dark: 'rgba(217, 119, 6, 0.95)', light: 'rgba(217, 119, 6, 0.95)' },
+  '--vv-fg-on-warning-banner': { dark: '#ffffff', light: '#ffffff' },
   '--vv-scrollbar-slider': { dark: '#4e4e4e', light: '#c4c4c4' },
   '--vv-git-add': { dark: '#81b88b', light: '#1a7f37' },
   '--vv-git-mod': { dark: '#e2c08d', light: '#9a6700' },
@@ -144,6 +153,17 @@ export const LEGACY_ALIASES: Readonly<Record<string, TokenName>> = {
   '--ide-error': '--vv-error',
   '--ide-warning': '--vv-warning',
   '--ide-shadow': '--vv-shadow',
+  /* R497 P0-4（wb34）追记：影子令牌收编——下面五颗 ide.css 有引用（var(--ide-*)）却从未
+   * 在本层定义＝永远吃 ide.css 硬编码深色兜底，Light/hcDark 档出不可读控件。逐颗指向
+   * 语义最近族：status-hover→列表 hover（VS Code statusBarItem.hoverBackground 同值）；
+   * chrome-border→控件边（下拉/钮边在 chrome 面上，取 border-strong 保两档可见）；
+   * panel-bg→菜单浮层面（select option 弹层/空态条）；link-hover→新令牌 --vv-link-hover
+   * （见上）；fg-dim→chrome-muted（占位/空态灰）。 */
+  '--ide-status-hover': '--vv-bg-list-hover',
+  '--ide-chrome-border': '--vv-border-strong',
+  '--ide-panel-bg': '--vv-bg-menu',
+  '--ide-link-hover': '--vv-link-hover',
+  '--ide-fg-dim': '--vv-fg-chrome-muted',
 };
 
 /** B74：--vscode-* 别名层——canvas（index.css 全量 var(--vscode-*) 消费）、ide.css 的 git 装饰、
@@ -181,6 +201,9 @@ export const VSCODE_ALIASES: Readonly<Record<string, TokenName>> = {
   '--vscode-gitDecoration-addedResourceForeground': '--vv-git-add',
   '--vscode-gitDecoration-modifiedResourceForeground': '--vv-git-mod',
   '--vscode-gitDecoration-deletedResourceForeground': '--vv-git-del',
+  /* R497 P0-4（wb34）追记：源文件运行图钉（ide.css:642）——原兜底 #89d185＝绿族 →
+   * --vv-fg-success（light #1a7f37 同为 VS Code 浅色绿）。 */
+  '--vscode-icon-startForeground': '--vv-fg-success',
 };
 
 /** 产出整套令牌层的 CSS 文本（纯函数——测试可直咬，⛔ 依赖 DOM）。

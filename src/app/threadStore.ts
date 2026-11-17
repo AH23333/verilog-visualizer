@@ -26,8 +26,10 @@ interface Stored {
 }
 
 export interface AiThreadStorage extends ThreadHistoryAdapter {
-  /** 全量重写（回滚截枝后的穿透写——见头注①；root 未解析到时⛔ 写——⛔ 写一颗没归属的档） */
-  saveNow(repo: ExportedMessageRepository): void;
+  /** 全量重写（回滚截枝后的穿透写——见头注①）。R497 36§1：async 化——root 未解析时**等
+   *  解析完再写**（旧同步版在这里静默不写＝CheckpointDock 起手早期的截枝穿透最可能丢的那笔）；
+   *  解析不出根仍 ⛔ 写（⛔ 写一颗没归属的档）。 */
+  saveNow(repo: ExportedMessageRepository): Promise<void>;
 }
 
 export function makeThreadStorage(): AiThreadStorage {
@@ -61,8 +63,11 @@ export function makeThreadStorage(): AiThreadStorage {
     }
   };
   const upsert = async (item: ExportedMessageRepositoryItem): Promise<void> => {
-    const s = read();
+    // R497 36§1：read 挪到 await rootOf() **之后**——await 窗口内别窗可能已写过同一颗键，
+    // 旧序「先 read 后 await」拿的是窗口前的旧档，写回＝把那笔整颗盖掉（丢消息竞态）；
+    // read→write 同步段内完成＝对 localStorage 原子。
     const root = await rootOf();
+    const s = read();
     if (!root) return; // 根没解析到＝⛔ 写（⛔ 造一颗没归属的存档，下窗对不上又说不清为什么）
     const messages = (s?.repo.messages ?? []).filter((m) => m.message.id !== item.message.id);
     messages.push(item);
@@ -71,16 +76,16 @@ export function makeThreadStorage(): AiThreadStorage {
   };
   return {
     async load() {
-      const s = read();
       const root = await rootOf();
+      const s = read();
       if (!s || !root || s.root !== root) return { headId: null, messages: [] };
       return s.repo;
     },
     append: upsert,
     update: upsert,
     async delete(items) {
-      const s = read();
       const root = await rootOf();
+      const s = read();
       if (!s || !root || s.root !== root) return;
       const dead = new Set(items.map((i) => i.message.id));
       const messages = s.repo.messages.filter((m) => !dead.has(m.message.id));
@@ -89,9 +94,10 @@ export function makeThreadStorage(): AiThreadStorage {
         : (s.repo.headId ?? null);
       write({ root, repo: { headId, messages } });
     },
-    saveNow(repo) {
-      const root = cachedRoot;
-      if (!root) return; // ⛔ 写没归属的档（见上）
+    async saveNow(repo) {
+      // R497 36§1：等 root 解析完再写（见接口注）——解析不出根＝⛔ 写没归属的档。
+      const root = await rootOf();
+      if (!root) return;
       write({ root, repo });
     },
   };

@@ -47,6 +47,7 @@ export const EN: Record<string, string> = {
   '表达式生成': 'Expr → Circuit',
   '综合网表': 'Netlist',
   '部件绑定': 'Part binding',
+  '查看部件绑定': 'View part bindings',
   '输入 / 输出': 'I/O',
 
   // ===== 编译画布（CanvasApp） =====
@@ -74,6 +75,7 @@ export const EN: Record<string, string> = {
   '导出电路 JSON': 'Export circuit JSON',
   '导出综合网表': 'Export synthesized netlist',
   '正在编译…': 'Compiling…',
+  '正在编译…（画布暂显上一份电路）': 'Compiling… (canvas shows the previous circuit until the new one is ready)',
   '还没有电路': 'No circuit yet',
   'yosys 综合中，稍候画布会自动出现电路。': 'Yosys is synthesizing; the circuit will appear here shortly.',
   '在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。': 'Click "Compile and View Circuit" (Ctrl+F5) in the .v editor title bar; the circuit will show up here.',
@@ -682,6 +684,8 @@ export const EN: Record<string, string> = {
   '欢迎': 'Welcome',
   '工程文件': 'Project files',
   'AI 面板': 'AI panel',
+  // 用户反馈⑥（2026-11-16）：AI 面板美化——面板头＋空态欢迎面共用标题（VS Code Copilot Chat 拉齐）。
+  'AI 助手': 'AI Assistant',
   // R376／#202：占位句「AI 助手住在电路画布里：画布上的浮动按钮。」随 assistant-ui 面板转正退役
   // （键随葬——留着＝孤儿键，完备性闸会咬）；「打开空白画布（AI 助手在线）」仍在场——那颗通道钮
   // 搬进了 AIPanel 底部（同一 agent 通道两张脸之间的真通道）。
@@ -914,8 +918,16 @@ export const EN: Record<string, string> = {
   '卸掉自建工具 {name}（在册版 {version}，sha256 头 {sha}）——名册行与盘上版本史一起摘': 'Uninstall self-built tool {name} (on-roster version {version}, sha256 head {sha}) — the roster row and the on-disk version history are removed together',
   '（无）': '(none)',
   '删除 {target}（进回收站；指向它的绑定与电路名随清）': 'Deleting {target} (goes to the recycle bin; bindings and circuit names pointing at it get cleaned up)',
+  // R489（设计稿 §5）：circuits.patchCell 审批卡事实句（renderApprovalFacts 的 patchCell 臂——两壳同键）
+  '改 {target} 里器件 {id} 的属性：{keys}（写前自动留版，可回退）': 'Patching properties of cell {id} in {target}: {keys} (a snapshot is taken before writing, so it can be rolled back)',
+  '从 {target} 删除器件 {id}（引用它的连线随清；写前自动留版，可回退）': 'Deleting cell {id} from {target} (wires referencing it are cleaned up; a snapshot is taken before writing, so it can be rolled back)',
   '搬入 {count} 颗旧档（共 {bytes} 字节）：{names}': 'Importing {count} legacy save(s) as real project files ({bytes} bytes total): {names}',
   '将在工程根跑这条：{command}': 'Runs this at the project root: {command}',
+  // R492（§8.4-1）：sys.reloadHost 审批卡事实句（renderApprovalFacts 的 reloadHost 臂——两壳同键）
+  '重启 MCP 宿主进程——桥、注册表、内存账全体重来；这一枪的回包先交回，重启随后发生（已开的连接会断开）': 'Restart the MCP host process — the bridge, tool registry, and in-memory accounts all start over; this call\u2019s reply is delivered first, then the restart happens (open connections will drop)',
+  // R493（§8.4-2）：sys.runTests 审批卡事实句（renderApprovalFacts 的 runTests 臂——两壳同键，两句话分开）
+  '在工程里跑测试：{suite} 那套（过滤到「{filter}」）；最长 300s，跑完交回结果': 'Runs the project\u2019s test suite: {suite}, filtered to \u201c{filter}\u201d; up to 300s, results returned when done',
+  '在工程里跑测试：{suite} 那套整套全量；最长 300s，跑完交回结果': 'Runs the project\u2019s test suite: the entire {suite} suite; up to 300s, results returned when done',
   '…另有 {rest} 颗未列名': '…plus {rest} more not listed',
   '（没给名字的旧档）': '(unnamed legacy save)',
   '拒绝': 'Deny',
@@ -1187,6 +1199,8 @@ export const EN: Record<string, string> = {
   '替换没能落盘：': 'Replace failed to write: ',
   '已在 {file}:{line} 替换 1 处（可撤销）。': 'Replaced 1 occurrence in {file}:{line} (undoable).',
   '已在 {m} 个文件替换 {n} 处（可撤销）。': 'Replaced {n} occurrence(s) across {m} file(s) (undoable).',
+  '已在 {m} 个文件替换 {n} 处；撤销账只罩住已快照的文件，另有 {u} 个改动文件没进账（各文件的写前快照仍在，可逐档从「上一版」退回）。': 'Replaced {n} occurrence(s) across {m} file(s); the undo ledger only covers the snapshotted files — {u} changed file(s) are not in it (their pre-write snapshots still exist, restore them one by one via "Previous version").',
+  '另有 {n} 个改动文件没进这批撤销账（快照到的都盖回了——没快照的请走各文件「上一版」留档退）。': '{n} changed file(s) were not in this undo ledger (all snapshotted files were restored — for the rest, restore each file via its "Previous version" snapshots).',
   '没有可撤销的替换。': 'Nothing to undo for replace.',
   '已撤销：{f} 个文件盖回替换前的内容': 'Undone: restored pre-replace content in {f} file(s)',
   '替换这一处': 'Replace this occurrence',
@@ -1486,6 +1500,7 @@ export const EN: Record<string, string> = {
   '不能把文件夹移进它自己里面。': 'A folder cannot be moved into itself.',
   '不能把文件夹复制进它自己里面。': 'A folder cannot be copied into itself.',
   '有 {n} 颗没能移动：': '{n} item(s) could not be moved: ',
+  '有 {n} 颗覆盖移动删源失败——目标已是两份，请手动处理源：': '{n} overwrite-move(s) were copied to the target but the source could not be deleted — they now exist in both places, please remove the source manually: ',
   '有 {n} 颗没能粘贴：': '{n} item(s) could not be pasted: ',
   '有 {n} 颗没能删除：': '{n} item(s) could not be deleted: ',
   '永久删除选中的 {n} 项？': 'Permanently delete the {n} selected item(s)?',
@@ -1613,6 +1628,18 @@ export const EN: Record<string, string> = {
   // ===== 安全折展（审批卡——呈现不全＝审批失效） =====
   '…另有 {n} 字未显示——点开看全': '… {n} more characters hidden — click to view all',
   '（收起）': '(Collapse)',
+  // ===== R491 §8.4-3：写前审批 diff 预览（fs.writeTextFile 审批卡） =====
+  '改动预览（{add} 行新增、{del} 行删除）': 'Change preview ({add} lines added, {del} lines removed)',
+  '…另有 {n} 行未显示——展开 diff': '… {n} more lines hidden — expand diff',
+  '改动超预览帽（单侧 200KB），未内嵌 diff——点头前自己开档核对': 'Change exceeds the preview cap (200KB per side); diff not embedded — open the file and verify before approving',
+  '盘上现文读不出，未内嵌改动预览——点头前自己开档核对': 'On-disk content could not be read; change preview not embedded — open the file and verify before approving',
+  '目标路径解析失败，未内嵌改动预览——点头前自己开档核对': 'Target path could not be resolved; change preview not embedded — open the file and verify before approving',
+  // ===== R497 P0-2（wb34）：审批回执失败脸＋堆叠排队（settledIds/堆叠帽同轮） =====
+  '⚠ 审批回执失败': '⚠ Approval reply failed',
+  '应答没有送达桥侧——桥侧会在超时后自动拒绝（fail-closed）。': 'Your decision did not reach the bridge — it will be rejected automatically after the timeout (fail-closed).',
+  '错误码：{code}': 'Error code: {code}',
+  '（无错误详情）': '(no error details)',
+  '还有 {n} 张审批排队中': '{n} approval card(s) waiting in queue',
   '显示编译源码视图': 'Show Compiled Sources View',
   '显示沙盒文档视图': 'Show Sandbox Documents View',
   '显示大纲视图': 'Show Outline View',

@@ -165,6 +165,17 @@ describe('④ 接线钉（useHostCompile 真取消臂＋CanvasApp 钮＋i18n）'
       expect(en.includes(k), `en.ts 键在册：${k}`).toBe(true);
     }
   });
+  it('R497 wb38 B-1：编译期保留旧图口径钉（注释↔行为一致＋横幅说破）', () => {
+    // 病：R160 注释说「编译拦下＝画布⛔ 再挂旧图」但只有失败/拦下结算清台；进行中与取消
+    // 保留旧图（防闪烁＝有意）却无一处说破——注释与行为各说各的，横幅也不标。
+    const hook = readFile('src/canvas/useHostCompile.ts');
+    expect(hook, '口径注：进行中/取消保留旧图＝有意设计').toContain('进行中与取消保留旧图');
+    expect(hook, 'compile 开头有意不清的注（⛔ 下位改代码时当漏写补上）').toContain('有意不清');
+    const app = readFile('src/canvas/CanvasApp.tsx');
+    expect(app, '编译横幅标「画布暂显上一份电路」').toContain("t('正在编译…（画布暂显上一份电路）')");
+    const en = readFile('src/i18n/en.ts');
+    expect(en).toContain("'正在编译…（画布暂显上一份电路）':");
+  });
 });
 
 describe('⑤ CO-H1：编译看门狗——挂死的 worker 到点真杀＋TIMEOUT≠Cancelled', () => {

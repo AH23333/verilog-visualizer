@@ -74,12 +74,12 @@ describe('审批卡折展②：卡面接线源码钉', () => {
     const facts = read('shared/approvalFacts.ts');
     expect(facts, '旧形 slice(0,160) ⛔ 回潮（截断归 collapseDetail／APPROVAL_DETAIL_CAP）').not.toContain('.slice(0, 160)');
   });
-  it('回执吞判接线钉（T3 自审）：两条应答路都过真判/留痕，⛔ 回潮全吞或裸 void', () => {
+  it('回执吞判接线钉（T3 自审；R497 P0-2 追记：两路都走 settle——成功收卡/失败原位转脸，⛔ 全吞/裸 void 回潮）', () => {
     const src = read('src/lib/host/approvalClient.ts');
-    // MCP 卡两路都过判吞算子（⛔ `.catch(() => {})` 全吞回潮）
-    expect(src).toContain('bridgeAgentApprovalChoice(e.approvalId, value).catch(swallow)');
-    expect(src).toContain('bridgeAgentApproval(e.approvalId, value === \'allow\').catch(swallow)');
-    expect(src).toContain('if (shouldSwallowApprovalReplyError(err)) return;');
+    // MCP 卡两路都过判吞算子＋成功结算（⛔ `.catch(() => {})` 全吞回潮；.then(settle.ok) 缺席＝成功也卡死）
+    expect(src).toContain('bridgeAgentApprovalChoice(e.approvalId, value).then(() => settle.ok()).catch(swallow)');
+    expect(src).toContain("bridgeAgentApproval(e.approvalId, value === 'allow').then(() => settle.ok()).catch(swallow)");
+    expect(src).toContain('if (shouldSwallowApprovalReplyError(err)) { settle.ok(); return; }');
     // oc 卡应答带 catch 留痕（⛔ `void desktopInvoke(...)` 裸抛回潮＝unhandled rejection 且屏上无声）
     expect(src).toContain("[oc 审批回执] agent_oc_reply 失败");
   });
@@ -124,4 +124,20 @@ describe('审批卡事实④（RT-16②）：factsOf 折 user.* 两族——卡�
     expect(line).toContain('61517eccd9cb');
     expect(line).toContain('netcount@v1.0.0');
   });
+});
+
+describe('审批卡事实⑤（R492）：factsOf 折全族——成对夹具逐案过卫兵，⛔ 再有「宿主供了事实、消费方折 none」', () => {
+  // 由来：r422（exec）与 RT-16②（user.*）两次同一颗病——Rust `approval.rs::facts_for` 供了事实，
+  // `approvalClient.factsOf` 守卫没跟上 ⇒ installApprovalDock 折 none ⇒ 事实行整条吞掉，
+  // 人批一张看不见目标的盲票。R492 清账：appendTextFile（R456 起桌面有臂）／patchCell（R489）／
+  // reloadHost（§8.4-1）三颗卫兵一次补齐。判据直接吃成对夹具（⛔ 手抄样本）：夹具加一颗新案
+  // ＝这把尺自动多一格，防「两翼供了新族、消费方没跟」复发（RT-16② 那格同款纪律，吃到全族）。
+  const fx = JSON.parse(readFileSync(join(__dirname, '..', '..', 'shared', 'approvalFactsFixtures.json'), 'utf8')) as {
+    cases: { case: string; tool: string; expect: { facts: Record<string, unknown> } }[];
+  };
+  for (const c of fx.cases) {
+    it(`夹具档逐字折上卡：${c.case}`, () => {
+      expect(factsOf({ approvalId: 'fx', tool: c.tool, facts: c.expect.facts })).toEqual(c.expect.facts);
+    });
+  }
 });

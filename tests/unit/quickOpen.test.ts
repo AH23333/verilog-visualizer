@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   walkQuickOpenFiles, parseMru, touchMruList, mruWeight, rankQuickOpenItems, rankQuickOpenItemsDetailed,
-  QUICKOPEN_MRU_CAP, QUICKOPEN_RENDER_CAP,
+  QUICKOPEN_MRU_CAP, QUICKOPEN_RENDER_CAP, mapWithConcurrency, QUICKOPEN_CONCURRENCY,
   type QuickOpenChildren,
 } from '../../src/app/quickOpen';
 
@@ -220,5 +220,34 @@ describe('rankQuickOpenItemsDetailed（hunt-命令面板 C3：total＝截断前�
     const strong = { group: '文件', title: 'abc' };
     const weakMru = { group: '文件', title: 'aXXbXXc', weight: 3 };
     expect(rankQuickOpenItemsDetailed([strong, weakMru], 'abc').items[0]!.title).toBe('abc');
+  });
+});
+
+/* ── R497（wb42 J-2）：mapWithConcurrency——读文件阶段的并发纪律（与 BFS 走树同把尺） ── */
+describe('mapWithConcurrency：带帽有序 map', () => {
+  it('顺序保持（输出序＝输入序——Promise.all.map 同契约）', async () => {
+    const out = await mapWithConcurrency([3, 1, 2], 2, async (n) => {
+      await new Promise((r) => setTimeout(r, (4 - n) * 5));   // 故意乱序落定
+      return n * 10;
+    });
+    expect(out).toEqual([30, 10, 20]);
+  });
+  it('峰值并发恰好吃满帽不越帽（100 项帽 8——2 万文件瞬时 2 万枪的正修）', async () => {
+    let inflightNow = 0;
+    let peak = 0;
+    const items = Array.from({ length: 100 }, (_, i) => i);
+    await mapWithConcurrency(items, QUICKOPEN_CONCURRENCY, async (n) => {
+      inflightNow++;
+      peak = Math.max(peak, inflightNow);
+      await new Promise((r) => setTimeout(r, 2));
+      inflightNow--;
+      return n;
+    });
+    expect(peak).toBe(QUICKOPEN_CONCURRENCY);            // 不亏吞吐
+    expect(peak).toBeLessThanOrEqual(QUICKOPEN_CONCURRENCY);   // 不越帽
+  });
+  it('items 少于 limit 不放空枪；空数组直回空', async () => {
+    expect(await mapWithConcurrency([1], QUICKOPEN_CONCURRENCY, async (n) => n + 1)).toEqual([2]);
+    expect(await mapWithConcurrency<number, number>([], QUICKOPEN_CONCURRENCY, async (n) => n)).toEqual([]);
   });
 });

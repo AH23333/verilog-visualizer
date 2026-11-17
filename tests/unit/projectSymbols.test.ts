@@ -91,6 +91,56 @@ describe('B25 ③：接线钉', () => {
   });
 });
 
+/* ── R497（wb42）追记：J-1 代次台账＋J-2 并发帽 ─────────────────────────────────────
+ * J-1：旧形 ensureSymbolIndex 的 then 无条件写回 index/inflight——扫索引途中改盘/换根后
+ *      旧扫描慢返回污染新索引（F12/Ctrl+T 跳已删旧位置＝文件头「⛔ 拿旧索引卖」本身）。
+ *      修＝generation 计数，仅当代写账/清在途。
+ * J-2：buildSymbolIndex 与 IdeShell 引用搜索的全量 Promise.all 无并发帽（2 万文件瞬时 2 万枪，
+ *      与上游 QUICKOPEN_CONCURRENCY=8 纪律正面冲突）。修＝共享 mapWithConcurrency（同把尺）。 */
+describe('R497 wb42 J-1：代次台账', () => {
+  it('build 途中失效＝旧代慢返回不写账（只认新代结果）', async () => {
+    let resolveOld!: (rows: ProjectSymbol[]) => void;
+    const oldRows: ProjectSymbol[] = [{ name: 'old', path: 'old.v', line: 1, kind: 'module' }];
+    const newRows: ProjectSymbol[] = [{ name: 'new', path: 'new.v', line: 1, kind: 'module' }];
+    const p1 = ensureSymbolIndex(() => new Promise<ProjectSymbol[]>((r) => { resolveOld = r; }));
+    invalidateSymbolIndex();                        // 途中改盘/换根（IdeShell 两钩）
+    const p2 = ensureSymbolIndex(async () => newRows);
+    resolveOld(oldRows);                            // 旧扫描慢返回
+    await Promise.all([p1, p2]);
+    expect(peekSymbolIndexForTest()).toEqual(newRows);   // 旧代结果被丢弃
+  });
+  it('旧代慢返回不清新代在途（连击去重保住）', async () => {
+    let resolveOld!: (rows: ProjectSymbol[]) => void;
+    let resolveNew!: (rows: ProjectSymbol[]) => void;
+    const p1 = ensureSymbolIndex(() => new Promise<ProjectSymbol[]>((r) => { resolveOld = r; }));
+    invalidateSymbolIndex();
+    let builds = 0;
+    const p2 = ensureSymbolIndex(() => {
+      builds++;
+      return new Promise<ProjectSymbol[]>((r) => { resolveNew = r; });
+    });
+    resolveOld([{ name: 'old', path: 'old.v', line: 1, kind: 'module' }]);
+    await p1;
+    // 新代在途仍在（没被旧 then 清掉）：再来一枪＝同一颗 Promise，⛔ 重复全量扫
+    expect(ensureSymbolIndex(() => { builds++; return Promise.resolve([]); })).toBe(p2);
+    resolveNew([{ name: 'm', path: 'a.v', line: 1, kind: 'module' }]);
+    await p2;
+    expect(builds).toBe(1);
+  });
+});
+
+describe('R497 wb42 J-2：并发帽接线', () => {
+  it('buildSymbolIndex 吃 mapWithConcurrency＋QUICKOPEN_CONCURRENCY（⛔ 裸 Promise.all 全量放枪）', () => {
+    const src = readFile('src/app/projectSymbols.ts');
+    expect(src).toContain('mapWithConcurrency(files.filter(isVerilogPath), QUICKOPEN_CONCURRENCY,');
+  });
+  it('IdeShell 引用搜索（Shift+F12）同吃（读文/走树同源纪律不破）', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell).toContain('mapWithConcurrency(scan.files.filter(isVerilogPath), QUICKOPEN_CONCURRENCY,');
+    expect(shell).toContain('(await bridgeReadSource(rel)).content');   // 读文同源钉原样在场
+  });
+});
+
 function readFile(p: string): string {
   const f = join(__dirname, '..', '..', p);
   expect(existsSync(f), `文件缺席：${p}`).toBe(true);

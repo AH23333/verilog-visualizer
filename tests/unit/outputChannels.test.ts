@@ -13,13 +13,14 @@ import { join } from 'node:path';
 import {
   formatAgentEvent, agentChannelText, subscribeAgentChannel, clearAgentChannel,
   systemChannelText, resetAgentChannelForTest,
+  publishCompileLive, compileLiveText, compileLiveRunning, subscribeCompileLive, clearCompileLive, resetCompileLiveForTest,
 } from '../../src/app/outputChannels';
 import type { AgentEvent } from '../../src/lib/host/agentHost';
 
 const REPO = join(__dirname, '..', '..');
 const readFile = (rel: string) => readFileSync(join(REPO, rel), 'utf8');
 
-afterEach(() => { resetAgentChannelForTest(); });
+afterEach(() => { resetAgentChannelForTest(); resetCompileLiveForTest(); });
 
 /** 装 window 假桩捕 message 监听（agentHost 总线真链——⛔ 绕过它喂事件）。
  *  ⚠ agentHost 的 installed 是一次性模块旗（⛔ 跨用例重挂）——全档共用一颗桩，
@@ -108,5 +109,61 @@ describe('B62 ④：接线钉', () => {
     for (const k of ["'编译': 'Compile'", "'系统通知':", "'输出通道':", "'系统通知的账本在通知中心——到铃铛那里清。':"]) {
       expect(en.includes(k), `en.ts 缺键：${k}`).toBe(true);
     }
+  });
+});
+
+// ── 用户反馈⑤（2026-11-16）：.v 编译输出进底面板——「运行」钮一按，Output tab 流式直播编译日志 ──
+// 缺陷单：编译日志只在画布自己的抽屉里（用户原话「.v 编译仍不在终端显示而在自己面板」）。
+// 修法四面：
+//   ① 直播台账（模块级——BottomPanel 关面板期间不丢流，agentChannel 同形）：publish/读/订/清/复位；
+//   ② useHostCompile 把 (yosysLog, compiling) 全文发布（画布抽屉原样——standalone 页唯一日志脸）；
+//   ③ BottomPanel compile 臂＝直播优先、留档兜底；档案前进且不在编译＝直播让位（留档＝跨窗正本）；
+//   ④ SourcePanel 运行钮派 vv-panel-focus-output→壳开底面板切 Output tab（受控 tab 同一颗）。
+describe('用户反馈⑤：编译日志直播进底面板（运行钮→Output tab 流式）', () => {
+  it('⑤① 直播台账：发布/读/订/清/退订止吵（模块台账——关面板不丢流）', () => {
+    let ticks = 0;
+    const off = subscribeCompileLive(() => { ticks += 1; });
+    publishCompileLive('正在编译… top.v\n', true);
+    expect(compileLiveText()).toBe('正在编译… top.v\n');
+    expect(compileLiveRunning()).toBe(true);
+    expect(ticks).toBe(1);
+    publishCompileLive('正在编译… top.v\nyosys> read_verilog\n', false);
+    expect(compileLiveText()).toBe('正在编译… top.v\nyosys> read_verilog\n');
+    expect(compileLiveRunning()).toBe(false);
+    expect(ticks).toBe(2);
+    clearCompileLive();
+    expect(compileLiveText()).toBe('');
+    expect(ticks).toBe(3);
+    off();
+    publishCompileLive('再来', true);
+    expect(ticks).toBe(3);   // 退订后 ⛔ 再吵
+  });
+
+  it('⑤② useHostCompile 发布接线：(yosysLog, compiling) 全文发布进直播通道', () => {
+    const hook = readFile('src/canvas/useHostCompile.ts');
+    expect(hook, '发布 effect（每拍全文——流式行进 Output tab）')
+      .toContain('publishCompileLive(yosysLog, compiling)');
+  });
+
+  it('⑤③ BottomPanel 接线：compile 臂直播优先留档兜底＋档案前进让位（跨窗诚实）', () => {
+    const bp = readFile('src/app/BottomPanel.tsx');
+    expect(bp, '面板随开订阅直播（关面板不丢流——重开接上台账现值）')
+      .toContain('subscribeCompileLive(() => setLiveText(compileLiveText()))');
+    expect(bp, 'compile 臂＝直播优先、留档兜底（in-flight 流式；无直播＝.vv/logs 留档）')
+      .toContain("outChannel === 'compile' ? (compileLiveRunning() || liveText !== '' ? liveText : outLog)");
+    expect(bp, '档案前进且不在编译＝直播让位（留档＝跨窗正本——本窗直播 ⛔ 装新）')
+      .toContain('if (advanced && !compileLiveRunning()) clearCompileLive();');
+    // 清空语义原样（直播期间清＝视图级清——outLogShown 一行不动，B51 既有钉在 outputClear 闸咬着）。
+    expect(bp).toContain("const outLogShown = outChannel === 'compile' && outCleared ? '' : channelRaw;");
+  });
+
+  it('⑤④ 运行钮伴开：SourcePanel 派 vv-panel-focus-output→壳开面板切 Output tab', () => {
+    const shell = readFile('src/app/IdeShell.tsx');
+    expect(shell, '运行钮派伴开事件（存盘成功才派——与开画布同拍）')
+      .toContain("new CustomEvent('vv-panel-focus-output')");
+    expect(shell, '壳侧监听（panelOpen/panelTab 受控主人——setPanelOpen/setPanelTab 同一颗）')
+      .toContain("window.addEventListener('vv-panel-focus-output', on)");
+    expect(shell, '卸载摘监听').toContain("window.removeEventListener('vv-panel-focus-output', on)");
+    expect(shell, '开面板主人：开底面板＋切 Output tab').toMatch(/const on = \(\): void => \{ setPanelOpen\(true\); setPanelTab\('output'\); \};/);
   });
 });

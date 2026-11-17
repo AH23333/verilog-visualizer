@@ -10,6 +10,7 @@
  * 隐现照 VS Code：没有聚焦过的源码格＝整颗缺席（不是灰着——栏上不留死件）。
  */
 import { useEffect, useReducer, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, currentFocusInsertSpaces, currentFocusEol, currentFocusEncoding, currentFocusSelectionLength, subscribeFocus } from './workbenchFocus';
@@ -153,7 +154,10 @@ export function formatClock(at: number): string {
 
 /** B7a：通知中心铃铛（VS Code 状态栏末颗）——徽章＝未读颗数；开盖＝全部已读（markNoticesSeen）。
  *  面板＝历史面（noticeService 历史快照——visible 队列自退/被挤不影响它，「错过什么了」的查账处）；
- *  全部清除＝clearAllNotices（可见＋历史＋水位一把清）；点外/Esc 关（TitleBar 菜单同款纪律）。 */
+ *  全部清除＝clearAllNotices（可见＋历史＋水位一把清）；点外/Esc 关（TitleBar 菜单同款纪律）。
+ *  用户反馈①（2026-11-16）：面板曾长在铃铛 wrap 里（absolute 上开），被 .ide-statusbar 的
+ *  overflow:hidden 整颗裁掉——点击其实开了、只是看不见。修法＝createPortal 到 document.body＋
+ *  CSS fixed 右下角停靠（VS Code 本尊就是固定右下角，不随铃铛挪）。 */
 export function StatusBell() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [open, setOpen] = useState(false);
@@ -162,7 +166,7 @@ export function StatusBell() {
     if (!open) return;
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') setOpen(false); };
     const onClick = (e: MouseEvent): void => {
-      if (!((e.target as HTMLElement | null)?.closest?.('[data-workbench-notice-wrap]'))) setOpen(false);
+      if (!((e.target as HTMLElement | null)?.closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center]'))) setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('click', onClick);
@@ -178,7 +182,7 @@ export function StatusBell() {
         <span className="codicon codicon-bell" />
         {unseen > 0 && <span className="ide-status-bell-badge" data-workbench-status-bell-badge>{unseen}</span>}
       </button>
-      {open && (
+      {open && createPortal((
         <div className="ide-notice-center" data-workbench-notice-center role="dialog" aria-label={t('通知')}>
           <div className="ide-notice-center-head">
             <span>{t('通知')}</span>
@@ -199,7 +203,7 @@ export function StatusBell() {
               </ol>
             )}
         </div>
-      )}
+      ), document.body)}
     </span>
   );
 }

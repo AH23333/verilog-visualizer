@@ -15,27 +15,14 @@
  * 进沙盒会让每个器件多一段路径+行号却永远用不上。
  */
 
+import { normalizeGroups } from '../../shared/graphModel';
+
 /**
- * digitaljs 的 BusGroup/BusUngroup 把 `groups` 当**每组位宽的数组**用
- * （`groups.entries()` 取 [下标, 位宽]、`groups.length` 算高度）。历史代码按
- * Map 处理，于是：①Map 没有 `.length` → 原生高度 NaN（joint 报
- * `<rect> attribute height: Expected length, "NaN"`）；②存档写成
- * `Array.from(map.entries())` 的「[下标,位宽] 对」数组，回转给 digitaljs 后
- * `bits += [0,4]` → NaN，且合线器端口整个错掉。
- * 这里把三种历史形状统一成 digitaljs 原生的位宽数组。
+ * digitaljs 的 BusGroup/BusUngroup 三种历史 groups 形状归一（Map／[下标,位宽] 对数组／
+ * 位宽数组 → 位宽数组）。原主已搬到 shared/graphModel.ts（词表扩展 §4 后 shared 的
+ * staticPorts 也要吃 ⇒ 唯一主人放 shared），这里 import 本地用＋re-export 保 src 侧 API 不动。
  */
-export function normalizeGroups(g: unknown): number[] | undefined {
-  if (g == null) return undefined;
-  if (g instanceof Map) return Array.from(g.values()).map(Number);
-  if (Array.isArray(g)) {
-    // 「[下标, 位宽] 对」数组（旧存档）→ 取位宽
-    if (g.length && g.every((e) => Array.isArray(e) && e.length === 2 && Number.isFinite(Number(e[1])))) {
-      return g.map((e) => Number((e as [unknown, unknown])[1]));
-    }
-    return g.map(Number);
-  }
-  return undefined;
-}
+export { normalizeGroups };
 
 /**
  * 必须**在构造期**给出的字段：digitaljs 把它们列进 `_unsupportedPropChanges`

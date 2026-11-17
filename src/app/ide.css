@@ -337,7 +337,9 @@
   font-size: 9px; font-weight: 600; line-height: 12px; text-align: center; pointer-events: none;
 }
 .ide-notice-center {
-  position: absolute; right: 0; bottom: 26px; z-index: 60; width: 340px; max-height: 320px;
+  /* 用户反馈①：fixed 停靠 body 层（VS Code 本尊右下角）——⛔ absolute 锚回铃铛 wrap：
+     .ide-statusbar 的 overflow:hidden 会把上开面板整颗裁掉（点击开了但看不见）。 */
+  position: fixed; right: 0; bottom: 26px; z-index: 950; width: 340px; max-height: 320px;
   display: flex; flex-direction: column;
   background: var(--ide-chrome, #12151c); border: 1px solid var(--ide-border, #2c313c);
   border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); overflow: hidden;
@@ -634,6 +636,10 @@
 }
 .vv-source-act:hover { background: var(--ide-list-hover); }
 .vv-source-act .codicon { font-size: 14px; flex: none; }
+/* 用户反馈③（2026-11-16）：编译钮＝VS Code 运行钮脸——icon-only 绿 ▶ play
+   （--vscode-icon-startForeground 同族，回落 #89d185＝VS Code Run 图标配色）。 */
+.vv-source-run { padding: 4px 8px; }
+.vv-source-run .codicon { font-size: 16px; color: var(--vscode-icon-startForeground, #89d185); }
 /* ── B68：脏差异标记（gutter 色条＋行背景——VS Code dirty diff 色族）＋差异视图宿主/动作条 ── */
 .vv-dd-gutter-add { border-left: 2px solid var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
 .vv-dd-gutter-change { border-left: 2px solid var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d); }

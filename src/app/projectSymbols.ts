@@ -14,6 +14,7 @@
  */
 import { outlineVerilog } from './outline';
 import { isVerilogPath } from '../../shared/verilogDomain';
+import { mapWithConcurrency, QUICKOPEN_CONCURRENCY } from './quickOpen';
 
 /** 一颗工程符号（符号名＋所在文件＋声明行 1 基＋族〔B48〕）。 */
 export interface ProjectSymbol { name: string; path: string; line: number; kind: 'module' | 'function' | 'task' }
@@ -23,13 +24,15 @@ export async function buildSymbolIndex(
   files: readonly string[],
   readFile: (rel: string) => Promise<string>,
 ): Promise<ProjectSymbol[]> {
-  const bodies = await Promise.all(files.filter(isVerilogPath).map(async (rel) => {
+  // R497（wb42 J-2）：读文件阶段与走树同把并发尺（2 万颗帽清单 ⛔ 瞬时 2 万枪——裸
+  // Promise.all 的旧形与上游 QUICKOPEN_CONCURRENCY=8 纪律正面冲突）。
+  const bodies = await mapWithConcurrency(files.filter(isVerilogPath), QUICKOPEN_CONCURRENCY, async (rel) => {
     try {
       return { rel, text: await readFile(rel) };
     } catch {
       return { rel, text: null };   // 读不出＝诚实缺席（⛔ 一颗炸全批）
     }
-  }));
+  });
   const out: ProjectSymbol[] = [];
   for (const b of bodies) {
     if (b.text === null) continue;
@@ -44,19 +47,28 @@ export async function buildSymbolIndex(
 
 let index: ProjectSymbol[] | null = null;
 let inflight: Promise<ProjectSymbol[]> | null = null;
+/* R497（wb42 J-1）：代次计数——invalidate 与新一轮发起都 ++gen；then/catch 仅**当代**才写账/
+ * 清在途。旧形无条件写回：扫索引途中改盘/换根后，旧扫描慢返回污染新索引（F12/Ctrl+T 跳到
+ * 已删旧位置——正是文件头「⛔ 拿旧索引卖『文件明明删了还跳得过去』」那条本身）。 */
+let gen = 0;
 
 /** 取索引（没建过＝build 一枪；在途＝同一颗 Promise〔连击⛔ 重复全量扫〕）。 */
 export function ensureSymbolIndex(build: () => Promise<ProjectSymbol[]>): Promise<ProjectSymbol[]> {
   if (index) return Promise.resolve(index);
-  inflight ??= build().then((idx) => {
-    index = idx;
-    inflight = null;
+  if (inflight) return inflight;
+  const g = ++gen;
+  inflight = build().then((idx) => {
+    if (g === gen) {
+      index = idx;
+      inflight = null;
+    }
     return idx;
   }).catch((e) => {
     // R458 / zcode-found 01-P1-2：旧形失败后 inflight 永久停在 rejected promise
     // （只有 fsChanged 的 invalidate 能解）⇒ Ctrl+T / # / F12 全部「盘点中」不再落定。
     // 失败要清在途，让下一枪能重建；错误照旧抛给调用方说出口。
-    inflight = null;
+    // R497（wb42 J-1）：旧代失败 ⛔ 清新代在途（同代才清）。
+    if (g === gen) inflight = null;
     throw e;
   });
   return inflight;
@@ -64,6 +76,7 @@ export function ensureSymbolIndex(build: () => Promise<ProjectSymbol[]>): Promis
 
 /** 失效（fsChanged 改盘/换根——旧索引是脏的⛔ 接着卖）。 */
 export function invalidateSymbolIndex(): void {
+  gen++;                        // R497（wb42 J-1）：在途旧扫描一并作废（慢返回不写账）
   index = null;
   inflight = null;
 }

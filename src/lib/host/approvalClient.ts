@@ -23,9 +23,11 @@
  */
 import { t } from '../../i18n';
 import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approvalFacts';
+import { flatDiffLines, clipFlatDiff, type FlatDiffLine } from '../../app/diffReview';
+import { pushOverlay, popOverlay, OVERLAY_LAYERS } from '../../app/overlayStack';
 import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from './desktop';
 
-interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string, caller?: string }
+interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string, caller?: string, diff?: unknown }
 
 /** 宿主递来的事实＝系统边界外的东西：认形状，认不出来一律折成 `none`（卡照出，⛔ 一句假事实）。 */
 export function factsOf(ev: ApprovalEvent): ApprovalFacts {
@@ -56,11 +58,65 @@ export function factsOf(ev: ApprovalEvent): ApprovalFacts {
   // Agent 地基线：exec 型补进守卫（R250 加进 ApprovalFacts 时这颗函数没跟上——opencode 的
   // bash 问询折 exec 在此被落成 none，卡上只剩标题没有命令句，r422 [1] 当场咬出）。
   if (f.kind === 'exec') return { kind: 'exec', command: String(f.command ?? '') };
+  // R492 批量清账（r422 同族病：宿主递了事实、消费方守卫没跟上＝事实行整条吞掉、人批一张盲票）：
+  // appendTextFile（R456 起桌面有臂）／patchCell（R489 两壳同臂）／reloadHost（R492 §8.4-1）
+  // 三颗都在 facts_for 供事实而这里折 none＝卡面那句「这次动的是什么」整行消失。
+  if (f.kind === 'appendTextFile') return { kind: 'appendTextFile', target: String(f.target ?? ''), bytes: Number(f.bytes ?? 0) };
+  if (f.kind === 'patchCell') return { kind: 'patchCell', target: String(f.target ?? ''), id: String(f.id ?? ''), action: f.action === 'delete' ? 'delete' : 'patch', setKeys: Array.isArray(f.setKeys) ? f.setKeys.map(String) : [] };
+  if (f.kind === 'reloadHost') return { kind: 'reloadHost' };
+  // R493 §8.4-2：runTests（测试窄门）——r422 同族第四颗：filter 空串归一 undefined（「整套」句）。
+  if (f.kind === 'runTests') return { kind: 'runTests', suite: String(f.suite ?? ''), filter: String(f.filter ?? '') || undefined };
   return { kind: 'none' };
+}
+
+/**
+ * R491 §8.4-3（AGENT_PRODUCT_GAP G10）：写前审批的 diff 预览载荷（fs.writeTextFile）——走**事件体
+ * 独立键** `diff`（⛔ 进 facts：facts＝纯函数实参折叠，盘上旧文进不去；与 outside/warn/caller 同族）。
+ * 四态（Rust write_diff_preview 供）：正常／新档（created）＝old+new 双串；超帽（单侧 200KB）／
+ * 盘上旧文读不出（非 UTF-8 等）／目标路径解析失败＝三颗旗——各折各的诚实注（⛔ 静默：人不知道
+ * 没看全就点头＝呈现不全的审批失效）。
+ */
+export type DiffPreview =
+  | { kind: 'diff'; old: string; new: string; created: boolean }
+  | { kind: 'capped' }
+  | { kind: 'unreadable' }
+  | { kind: 'unavailable' };
+
+/** 事件体 diff 键的形状守卫（factsOf 同款纪律：认形状，认不出＝null，⛔ 假预览——没有就是没有）。 */
+export function diffOf(ev: ApprovalEvent): DiffPreview | null {
+  const d = ev.diff as Partial<{ old: string; new: string; created: boolean; capped: boolean; unreadable: boolean; unavailable: boolean }> | undefined;
+  if (!d || typeof d !== 'object') return null;
+  if (d.capped === true) return { kind: 'capped' };
+  if (d.unreadable === true) return { kind: 'unreadable' };
+  if (d.unavailable === true) return { kind: 'unavailable' };
+  if (typeof d.old === 'string' && typeof d.new === 'string') return { kind: 'diff', old: d.old, new: d.new, created: d.created === true };
+  return null;
+}
+
+/** 三态旗的诚实注（句子归这颗 t()——宿主⛔ 拼人话，R224／#143 同纪律）。 */
+function diffNoteOf(diff: DiffPreview): string {
+  if (diff.kind === 'capped') return t('改动超预览帽（单侧 200KB），未内嵌 diff——点头前自己开档核对');
+  if (diff.kind === 'unreadable') return t('盘上现文读不出，未内嵌改动预览——点头前自己开档核对');
+  if (diff.kind === 'unavailable') return t('目标路径解析失败，未内嵌改动预览——点头前自己开档核对');
+  return '';
 }
 let installed = false;
 let ocInstalled = false;
-let stack = 0;
+
+// ── R497 P0-2（wb34 UI 全面深度审查）：结算/堆叠/排队账 ─────────────────────────
+/** 已结算的审批 id（回执成功、NOT_FOUND 已被结算、失败脸都算）——桥侧重发同 id ⛔ 再出鬼卡
+ *  （wb34 P1#5：答完的案又弹一张「还能点」的卡＝骗人再答）。 */
+const settledIds = new Set<string>();
+/** settledIds 帽：长跑窗审批会话几十颗封顶——帽防无界（最老先出，Set 保插入序）。 */
+const SETTLED_IDS_CAP = 400;
+
+function markSettled(id: string): void {
+  settledIds.add(id);
+  if (settledIds.size > SETTLED_IDS_CAP) {
+    const oldest = settledIds.values().next().value;
+    if (typeof oldest === 'string') settledIds.delete(oldest);
+  }
+}
 
 /** 卡面正文折展的口径（安全线在案：「呈现不全＝审批失效」——超过 APPROVAL_DETAIL_CAP 的正文
  *  只露头＋**明示还有多少字没显示**，并给点开看全的钮；绝不能让卡面看着像「你已经看完了」。 */
@@ -88,16 +144,146 @@ export interface ApprovalCardButton {
 }
 
 /**
- * 浮卡唯一真源：标题＋正文＋一组钮，按下去＝收卡＋回调（⛔ 等 RPC——回执慢半拍时防人手快点两钮）。
+ * R491 §8.4-3：审批卡的 diff 预览块（＋/− 染色行＋帽内明示＋展开回路）。
+ *  数据＝diffOf 折出的正常态（old/new 双串）；渲染帽＝APPROVAL_DIFF_RENDER_CAP（呈现不全必明示）；
+ *  行文＝textContent（⛔ innerHTML：内容是 agent 递来的文件文）。
+ */
+function buildDiffBlock(diff: DiffPreview): HTMLElement | null {
+  if (diff.kind !== 'diff') return null;
+  const lines = flatDiffLines(diff.old, diff.new);
+  const add = lines.filter((l) => l.op === 'add').length;
+  const del = lines.filter((l) => l.op === 'del').length;
+  const wrap = document.createElement('div');
+  wrap.setAttribute('data-vv-approval-diff', '1');
+  wrap.style.cssText = 'margin:0 0 12px;border:1px solid #2c3444;border-radius:8px;background:#141821;padding:8px 10px';
+  const capLine = document.createElement('div');
+  capLine.style.cssText = 'margin:0 0 6px;color:#9aa4b2;font-weight:600';
+  capLine.textContent = t('改动预览（{add} 行新增、{del} 行删除）', { add, del });
+  const box = document.createElement('div');
+  box.style.cssText = 'max-height:220px;overflow:auto;white-space:pre;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace';
+  const appendLines = (shown: FlatDiffLine[]): void => {
+    for (const l of shown) {
+      const row = document.createElement('div');
+      row.textContent = (l.op === 'add' ? '+ ' : l.op === 'del' ? '- ' : '  ') + l.text;
+      row.style.color = l.op === 'add' ? '#2f9e6e' : l.op === 'del' ? '#e05d5d' : '#c8ccd6';
+      box.appendChild(row);
+    }
+  };
+  const clip = clipFlatDiff(lines);
+  wrap.appendChild(capLine);
+  wrap.appendChild(box);
+  if (!clip) {
+    appendLines(lines);
+    return wrap;
+  }
+  // 折起态＝帽内行＋「另有 N 行未显示」明示＋展开钮（呈现不全的审批失效——安全线在案）；
+  // 展开后给收起回路（aria-expanded 真态——more 钮同款）。
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.setAttribute('data-vv-approval-diff-more', '1');
+  more.style.cssText = 'display:block;margin:6px 0 0;padding:0;border:none;background:none;color:#7db4ff;cursor:pointer;font:inherit;text-decoration:underline';
+  let open = false;
+  const setOpen = (o: boolean): void => {
+    open = o;
+    box.textContent = '';
+    appendLines(open ? lines : clip.lines);
+    more.textContent = open ? t('（收起）') : t('…另有 {n} 行未显示——展开 diff', { n: clip.hidden });
+    more.setAttribute('aria-expanded', String(open));
+  };
+  more.addEventListener('click', () => setOpen(!open));
+  wrap.appendChild(more);
+  setOpen(false);
+  return wrap;
+}
+
+/** R497 P0-2（wb34）：应答回调的结算句柄——ok()＝回执落地（或 NOT_FOUND 已被结算）收卡；
+ *  fail(err)＝其余失败，原卡位转失败脸（⛔ 静默：人点了「允许」而桥侧干等 540s 才自拒）。 */
+export interface ApprovalReplySettle {
+  ok(): void;
+  fail(err: unknown): void;
+}
+
+export interface ApprovalCardOpts {
+  id: string;
+  title: string;
+  detail: string;
+  buttons: ApprovalCardButton[];
+  onReply: (value: string, settle: ApprovalReplySettle) => void;
+  diff?: DiffPreview;
+}
+
+/** 可见审批卡（DOM 现查——堆叠定位/帽/排队放行都按它，⛔ 再立计数器第二份账）。 */
+function visibleApprovalCards(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-vv-approval]'));
+}
+
+/** 堆叠帽（wb34 P1#4）：视口装得下的卡数现算——第 N+1 张 ⛔ 滑出视口，超帽进排队。 */
+function approvalStackCap(): number {
+  return Math.max(2, Math.floor((window.innerHeight - 48) / 168));
+}
+
+/** 超帽的卡在等（showApprovalCard 收进，收卡/转脸后 pumpWaitingQueue 放行）。 */
+const waitingQueue: ApprovalCardOpts[] = [];
+let queueBadge: HTMLElement | null = null;
+
+/** 排队徽（超帽卡数明示——⛔ 静默排队：人不知道还有卡等着）。 */
+function refreshQueueBadge(visibleCount: number): void {
+  if (waitingQueue.length === 0) { queueBadge?.remove(); queueBadge = null; return; }
+  if (!queueBadge) {
+    queueBadge = document.createElement('div');
+    queueBadge.setAttribute('data-vv-approval-queue', '1');
+    queueBadge.style.cssText = 'position:fixed;right:16px;width:360px;max-width:92vw;box-sizing:border-box;padding:6px 12px;text-align:center;border-radius:8px;font:12px/1.4 system-ui,-apple-system,sans-serif;pointer-events:none;z-index:' + OVERLAY_LAYERS.approval + ';background:var(--ide-chrome,#1f2430);color:var(--ide-chrome-muted,#9aa4b2);border:1px solid var(--ide-border,#2c3444)';
+    document.body.appendChild(queueBadge);
+  }
+  queueBadge.textContent = t('还有 {n} 张审批排队中', { n: waitingQueue.length });
+  queueBadge.style.bottom = (16 + visibleCount * 168) + 'px';
+}
+
+/** 堆叠重排（wb34 P1#4）：按可见卡数组定位——旧 stack 计数只增不减，收卡后留缺口、后卡永不回落。 */
+function relayoutApprovals(): void {
+  const cards = visibleApprovalCards();
+  cards.forEach((el, i) => { el.style.bottom = (16 + i * 168) + 'px'; });
+  refreshQueueBadge(cards.length);
+}
+
+/** 收卡/转脸后放行排队（有空位才放——帽恒成立）。 */
+function pumpWaitingQueue(): void {
+  while (waitingQueue.length > 0 && visibleApprovalCards().length < approvalStackCap()) {
+    mountApprovalCard(waitingQueue.shift()!);
+  }
+  relayoutApprovals();
+}
+
+/**
+ * 浮卡唯一真源：标题＋正文＋一组钮。按下去＝钮全灭＋应答发出——**卡不收**：回执落地（settle.ok）
+ * 才收；其余失败＝原卡位转失败脸（settle.fail，R497 P0-2／wb34：旧形点钮即收卡＋console 兜底＝
+ * 人点了「允许」而桥死，屏上 9 分钟零真话）。钮全灭防手快点两钮（旧形靠收卡防，同目的不同手法）。
  * 两族调用方：MCP 桥审批（installApprovalDock，应答走 agentApproval RPC）与 opencode 审批
  * （installOcApprovalDock，应答走 agent_oc_reply command）——**同一张卡，两条应答路**。
  */
-export function showApprovalCard(opts: { id: string; title: string; detail: string; buttons: ApprovalCardButton[]; onReply: (value: string) => void }): void {
+export function showApprovalCard(opts: ApprovalCardOpts): void {
+  // 堆叠帽（wb34 P1#4）：视口装不下的进排队（可见卡收一张放一张）——⛔ 第 N+1 张滑出视口。
+  if (visibleApprovalCards().length >= approvalStackCap()) {
+    waitingQueue.push(opts);
+    relayoutApprovals();
+    return;
+  }
+  mountApprovalCard(opts);
+  relayoutApprovals();
+}
+
+/** 真挂卡（showApprovalCard 只管帽与排队，这颗管卡面本体与键盘路径）。 */
+function mountApprovalCard(opts: ApprovalCardOpts): void {
   const host = document.createElement('div');
   host.setAttribute('data-vv-approval', opts.id);
-  host.style.cssText = "position:fixed;right:16px;z-index:" + (2300 + (++stack)) + ";bottom:" + (16 + (stack - 1) * 168) + "px;width:360px;max-width:92vw;background:#1f2430;color:#e8eaef;border:1px solid #f0a35e;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.55);padding:14px 16px;font:13px/1.6 system-ui,-apple-system,sans-serif";
+  // R497 P0-2/P1#2（wb34）：键盘路径——role=dialog＋aria 标题；z 走浮层栈单账（⛔ 手写 2300+stack
+  // 被 PartSearchDialog 3000/HomeLink 4000/dialogs 10000 压住）；令牌色带兜底（纯壳没令牌＝原色照旧）。
+  host.setAttribute('role', 'dialog');
+  host.setAttribute('aria-label', opts.title);
+  host.tabIndex = -1;
+  host.style.cssText = "position:fixed;right:16px;z-index:" + OVERLAY_LAYERS.approval + ";bottom:16px;width:360px;max-width:92vw;background:var(--ide-chrome,#1f2430);color:var(--ide-chrome-fg,#e8eaef);border:1px solid var(--ide-warning,#f0a35e);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.55);padding:14px 16px;font:13px/1.6 system-ui,-apple-system,sans-serif";
   const title = document.createElement('div');
-  title.style.cssText = "font-weight:700;margin:0 0 4px;color:#f0a35e";
+  title.style.cssText = "font-weight:700;margin:0 0 4px;color:var(--ide-warning,#f0a35e)";
   title.textContent = opts.title;
   const detail = document.createElement('div');
   detail.style.cssText = "margin:0 0 12px;white-space:pre-wrap;word-break:break-all";
@@ -131,6 +317,35 @@ export function showApprovalCard(opts: { id: string; title: string; detail: stri
   const row = document.createElement('div');
   row.style.cssText = "display:flex;gap:10px;justify-content:flex-end";
   let settled = false;
+  const btns: HTMLButtonElement[] = [];
+  let primaryBtn: HTMLButtonElement | null = null;
+  let denyBtn: HTMLButtonElement | null = null;
+  let dismissBtn: HTMLButtonElement | null = null;
+  // R497 P0-2（wb34）：结算句柄——成功收卡；失败原卡位转失败脸（console 留痕照旧：脸给人看，账给日志）。
+  const settle: ApprovalReplySettle = {
+    ok(): void {
+      markSettled(opts.id);
+      popOverlay(opts.id);
+      host.remove();
+      pumpWaitingQueue();
+    },
+    fail(err: unknown): void {
+      console.error('[审批回执] 落地失败（原卡位已转失败脸，桥侧等超时自拒）：', err);
+      markSettled(opts.id);
+      dismissBtn = turnApprovalErrorFace(host, err, () => {
+        popOverlay(opts.id);
+        host.remove();
+        pumpWaitingQueue();
+      });
+      relayoutApprovals();
+      pumpWaitingQueue();
+    },
+  };
+  // Esc 路由目标（overlayStack 的 close）：待答卡＝拒绝（⛔ 拿允许当 Esc 默认）；失败脸在位＝知道了。
+  const closeFromEsc = (): void => {
+    if (settled) { dismissBtn?.click(); return; }
+    (denyBtn ?? btns[0])?.click();
+  };
   for (const btn of opts.buttons) {
     const b = document.createElement('button');
     // R244/#153：钮的身份锚——活闸按 value 认钮，⛔ 按钮面文案
@@ -138,20 +353,76 @@ export function showApprovalCard(opts: { id: string; title: string; detail: stri
     b.textContent = btn.label;
     b.style.cssText = "cursor:pointer;padding:5px 16px;border-radius:8px;font-weight:600;"
       + (btn.primary ? 'border:none;background:#2f9e6e;color:#fff'
-        : btn.value === 'deny' || btn.value === 'reject' ? 'border:none;background:#c0392b;color:#fff'
-        : 'border:1px solid #555c6b;background:transparent;color:#c8ccd6');
+        : btn.value === 'deny' || btn.value === 'reject' ? 'border:none;background:var(--ide-error,#c0392b);color:#fff'
+        : 'border:1px solid var(--ide-border,#555c6b);background:transparent;color:var(--ide-chrome-fg,#c8ccd6)');
+    if (btn.primary) primaryBtn = b;
+    if (btn.value === 'deny' || btn.value === 'reject') denyBtn = b;
+    btns.push(b);
     b.addEventListener('click', () => {
       if (settled) return; // 一颗卡只结一次（⛔ 手快把两颗钮都点掉＝一发审批两种结论）
       settled = true;
-      host.remove();
-      opts.onReply(btn.value);
+      // R497 P0-2（wb34）：钮全灭但**卡不收**——回执落地（settle.ok）才收；失败原位转脸（settle.fail）。
+      // 旧形点钮即收卡＋console 兜底＝人点了「允许」而桥死时，屏上 9 分钟一句真话都没有。
+      for (const x of btns) x.disabled = true;
+      row.style.opacity = '0.55';
+      opts.onReply(btn.value, settle);
     });
     row.appendChild(b);
   }
   host.appendChild(title);
   host.appendChild(detail);
+  // R491 §8.4-3：写前 diff 预览块（fs.writeTextFile）——人点头前先看到要改什么；只在正常态出场
+  // （三态旗的诚实注已折进 detail）。
+  const diffBlock = opts.diff ? buildDiffBlock(opts.diff) : null;
+  if (diffBlock) host.appendChild(diffBlock);
   host.appendChild(row);
+  // R497 P1#2（wb34）：键盘路径——Enter＝默认钮（主钮，焦点在卡面也生效）、Tab 圈内（卡就几颗
+  // 钮——底/顶绕环）；Esc 归 overlayStack 路由器（closeFromEsc——含焦点才吃，非模态浮层⛔ 抢全局）。
+  host.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !(ev.target instanceof HTMLButtonElement)) {
+      ev.preventDefault();
+      (primaryBtn ?? btns[0])?.click();
+    } else if (ev.key === 'Tab') {
+      const f = btns.filter((x) => !x.disabled);
+      if (f.length === 0) return;
+      if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f[f.length - 1].focus(); }
+      else if (!ev.shiftKey && document.activeElement === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
+    }
+  });
   document.body.appendChild(host);
+  pushOverlay({ id: opts.id, element: host, close: closeFromEsc });
+  (primaryBtn ?? btns[0])?.focus(); // 初始焦点＝主钮（wb34 P1#2：键盘用户一 Tab 就到默认动作）
+}
+
+/**
+ * R497 P0-2（wb34）：回执失败脸——原卡位转「落地失败」真话（带错误码），⛔ 点钮即收卡后只剩 console。
+ *  返回「知道了」钮（closeFromEsc 的 Esc 路由消费它）。textContent 造（⛔ innerHTML——错误串来自桥侧）。
+ */
+function turnApprovalErrorFace(host: HTMLElement, err: unknown, onDismiss: () => void): HTMLButtonElement {
+  const code = (err as { code?: string } | null)?.code;
+  host.textContent = '';
+  const title = document.createElement('div');
+  title.style.cssText = 'font-weight:700;margin:0 0 4px;color:var(--ide-error,#e05d5d)';
+  title.textContent = t('⚠ 审批回执失败');
+  const body = document.createElement('div');
+  body.style.cssText = 'margin:0 0 12px;white-space:pre-wrap;word-break:break-all';
+  body.textContent = [
+    t('应答没有送达桥侧——桥侧会在超时后自动拒绝（fail-closed）。'),
+    code ? t('错误码：{code}', { code }) : err instanceof Error && err.message ? err.message : t('（无错误详情）'),
+  ].join('\n');
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end';
+  const dismiss = document.createElement('button');
+  dismiss.type = 'button';
+  dismiss.setAttribute('data-vv-approval-btn', 'dismiss');
+  dismiss.textContent = t('知道了');
+  dismiss.style.cssText = 'cursor:pointer;padding:5px 16px;border-radius:8px;font-weight:600;border:1px solid var(--ide-border,#555c6b);background:transparent;color:var(--ide-chrome-fg,#c8ccd6)';
+  dismiss.addEventListener('click', onDismiss);
+  row.appendChild(dismiss);
+  host.appendChild(title);
+  host.appendChild(body);
+  host.appendChild(row);
+  return dismiss;
 }
 
 export function installApprovalDock(): void {
@@ -163,6 +434,7 @@ export function installApprovalDock(): void {
     const e = d.event;
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
     if (document.querySelector('[data-vv-approval=' + JSON.stringify(e.approvalId) + ']')) return; // 重复事件⛔ 叠两张
+    if (settledIds.has(e.approvalId)) return; // 已结算的案重发⛔ 鬼卡（R497 P0-2／wb34 P1#5：答完还能再答）
     // §2.3 第二梯队（工程外三档）：choices 在场＝ask 档三选一授权卡（本会话允许/永久允许/拒绝）；
     // outside 在场而 choices 缺席＝auto 档破坏性的二值警示卡。同一颗 op、同一张卡——verdict 域扩展（⛔ 第三套审批）。
     const choices = Array.isArray(e.choices) && e.choices.length ? e.choices : null;
@@ -183,13 +455,18 @@ export function installApprovalDock(): void {
     const warnLine = typeof e.warn === 'string' && e.warn
       ? t('快照不可用：{why}——删这颗没有回退网兜底', { why: e.warn })
       : '';
+    // R491 §8.4-3：写前 diff 预览（fs.writeTextFile）——事件体 diff 键四态；正常态出块（showApprovalCard），
+    // 三态旗折诚实注进 detail（⛔ 静默——人不知道没看全就点头＝呈现不全的审批失效）。
+    const diff = diffOf(e);
+    const diffNoteLine = diff && diff.kind !== 'diff' ? diffNoteOf(diff) : '';
     showApprovalCard({
       id: e.approvalId,
       title: t('⚠ agent 请求执行：{tool}', { tool: e.tool }),
       // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
-      // 切语言也不翻译，也正是 #143 剩下的那半颗。顺序＝人点头前要读到的三件事：谁在请求（本机信任域②）
-      // → 为什么这一枪要人点头（工程外行）→ 降级警示 → 它要对什么动手（事实行）。
-      detail: [callerLine, outsideLine, warnLine, rendered].filter(Boolean).join('\n'),
+      // 切语言也不翻译，也正是 #143 剩下的那半颗。顺序＝人点头前要读到的四件事：谁在请求（本机信任域②）
+      // → 为什么这一枪要人点头（工程外行）→ 降级警示 → 它要对什么动手（事实行）→ 没给 diff 预览的诚实注。
+      detail: [callerLine, outsideLine, warnLine, rendered, diffNoteLine].filter(Boolean).join('\n'),
+      diff: diff && diff.kind === 'diff' ? diff : undefined,
       buttons: choices
         ? [
           { value: 'deny', label: t('拒绝') },
@@ -202,18 +479,17 @@ export function installApprovalDock(): void {
           { value: 'deny', label: t('拒绝') },
           { value: 'allow', label: t('允许'), primary: true },
         ],
-      onReply: (value) => {
-        // 吞的只许 NOT_FOUND 那一族（已被超时/先前回执结算）；其余失败（桥死/面闸/兜底）⛔ 静默——
-        // console 留痕（traceId 同族），否则人点了「允许」而桥线程干等 540s 才自己拒，
-        // 这 9 分钟屏上一句真话都没有。
+      onReply: (value, settle) => {
+        // 吞的只许 NOT_FOUND 那一族（已被超时/先前回执结算）——照旧收卡；其余失败（桥死/面闸/兜底）
+        // ＝原卡位转失败脸（R497 P0-2／wb34：旧形点钮即收卡＋console 兜底＝屏上 9 分钟零真话）。
         const swallow = (err: unknown): void => {
-          if (shouldSwallowApprovalReplyError(err)) return;
-          console.error('[审批回执] 落地失败（卡已收、桥侧等超时自拒）：', err);
+          if (shouldSwallowApprovalReplyError(err)) { settle.ok(); return; }
+          settle.fail(err);
         };
         if (choices) {
-          bridgeAgentApprovalChoice(e.approvalId, value).catch(swallow);
+          bridgeAgentApprovalChoice(e.approvalId, value).then(() => settle.ok()).catch(swallow);
         } else {
-          bridgeAgentApproval(e.approvalId, value === 'allow').catch(swallow);
+          bridgeAgentApproval(e.approvalId, value === 'allow').then(() => settle.ok()).catch(swallow);
         }
       },
     });
@@ -237,6 +513,7 @@ export function installOcApprovalDock(): void {
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
     const cardId = 'oc-' + e.approvalId;
     if (document.querySelector('[data-vv-approval=' + JSON.stringify(cardId) + ']')) return; // 重复事件⛔ 叠两张
+    if (settledIds.has(cardId)) return; // 已结算的案重发⛔ 鬼卡（R497 P0-2／wb34 P1#5：答完还能再答）
     const facts = factsOf({ approvalId: e.approvalId, tool: e.tool ?? '', facts: e.facts });
     const rendered = renderApprovalFacts(facts, t);
     showApprovalCard({
@@ -250,11 +527,15 @@ export function installOcApprovalDock(): void {
         { value: 'always', label: t('本会话不再问') },
         { value: 'once', label: t('仅这次'), primary: true },
       ],
-      onReply: (value) => {
-        // void 裸抛＝unhandled rejection 且屏上无声——command 失败（sidecar 死/管道断）要留痕
-        // （已被 abort 收尸的尸卡点不动＝sidecar 那侧照实出 error 事件，这层只管 invoke 本身的死法）。
+      onReply: (value, settle) => {
+        // command 失败（sidecar 死/管道断）＝原卡位失败脸（R497 P0-2／wb34：之前只 console 留痕，
+        // 屏上无声）；已被 abort 收尸的尸卡点不动＝sidecar 那侧照实出 error 事件，这层只管 invoke 本身的死法。
         void desktopInvoke('agent_oc_reply', { approvalId: e.approvalId, response: value })
-          .catch((err: unknown) => { console.error('[oc 审批回执] agent_oc_reply 失败：', err); });
+          .then(() => settle.ok())
+          .catch((err: unknown) => {
+            console.error('[oc 审批回执] agent_oc_reply 失败：', err);
+            settle.fail(err);
+          });
       },
     });
   });

@@ -24,6 +24,7 @@ const localStorageStub = {
 (globalThis as { localStorage?: Storage }).localStorage = localStorageStub as Storage;
 
 import { makeThreadStorage } from '../../src/app/threadStore';
+import { bridgeStatus } from '../../src/lib/host/desktop';
 import type { ExportedMessageRepositoryItem } from '@assistant-ui/react';
 
 const item = (id: string, role: 'user' | 'assistant', parentId: string | null): ExportedMessageRepositoryItem =>
@@ -76,7 +77,36 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     await s.append(item('a1', 'assistant', 'u1'));
     // 模拟回滚截枝后穿透写：只留 u1
     const repo = await s.load();
-    s.saveNow({ headId: 'u1', messages: repo.messages.filter((m) => m.message.id === 'u1') });
+    await s.saveNow({ headId: 'u1', messages: repo.messages.filter((m) => m.message.id === 'u1') });
+    const re = await s.load();
+    expect(re.messages.map((m) => m.message.id)).toEqual(['u1']);
+    expect(re.headId).toBe('u1');
+  });
+
+  // ── R497 36§1：竞态两格（read 后移＋saveNow async 化） ─────────────────────────────
+  it('36§1 竞态：await rootOf() 窗口内别窗的写入不被本窗 upsert 盖掉（read 后移到 await 之后）', async () => {
+    // 钉一根可挂起的 bridgeStatus：本窗 append 停在 rootOf 的 await 上时，别窗（同键直写——
+    // 第二颗窗口的同步 write）追加了一颗消息；放行后本窗的 upsert 必须把那颗带上——
+    // 旧序「先 read 后 await」拿的是挂起前的旧档，写回＝把别窗那笔整颗盖掉（丢消息竞态）。
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.mocked(bridgeStatus).mockImplementationOnce(async () => {
+      await gate;
+      return { shell: 'test', gatesPresent: false, bridgeListening: false, pendingApprovals: 0, projectRoot: fakeRoot };
+    });
+    const mine = makeThreadStorage();
+    const p = mine.append(item('u1', 'user', null));
+    // await 窗口内＝别窗的追加（绕过 storage 直写键——模拟第二窗的 write）
+    store.set('vv-ai-thread', JSON.stringify({ root: fakeRoot, repo: { headId: 'x1', messages: [item('x1', 'user', null)] } }));
+    release();
+    await p;
+    const repo = await mine.load();
+    expect(repo.messages.map((m) => m.message.id).sort()).toEqual(['u1', 'x1']);
+  });
+
+  it('36§1：saveNow async 化——root 未解析也等得到（旧同步版＝静默丢这笔截枝穿透写）', async () => {
+    const s = makeThreadStorage(); // cachedRoot 尚未解析（旧同步版在这里直接 return＝丢写）
+    await s.saveNow({ headId: 'u1', messages: [item('u1', 'user', null)] });
     const re = await s.load();
     expect(re.messages.map((m) => m.message.id)).toEqual(['u1']);
     expect(re.headId).toBe('u1');

@@ -73,7 +73,8 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
             runtime.thread.import(out.repo);
             // 批②第三块：截枝穿透到盘上——runtime 会不会为我们的 import 补发 history delete
             // 属它的内部裁量⛔ 赌；全量重写一遍存档（赌输了＝刷新后剪掉的消息回魂）。
-            aiThreadStorage.saveNow(out.repo);
+            // R497 36§1：saveNow async 化——void 前缀＝有意漂浮（root 解析完自会落盘）。
+            void aiThreadStorage.saveNow(out.repo);
           }
         }
         if (e.codeError) {

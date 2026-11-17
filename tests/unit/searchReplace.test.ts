@@ -5,12 +5,16 @@
  *  ③ 撤销台账（一层快照——空批次⛔ 入账）；
  *  ④ 接线源码钉（替换区开合/预览/单换/全换/撤销/折叠/include-exclude＋桥签名＋会话形＋en 键）。
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, peekReplaceUndo, setReplaceUndo,
+  undoLastReplace, uncoveredReplaceCount,
 } from '../../src/app/searchReplace';
+
+vi.mock('../../src/lib/host/desktop', () => ({ bridgeWriteTextFile: vi.fn(async () => ({})) }));
+vi.mock('../../src/app/notice', () => ({ showNotice: vi.fn() }));
 
 const T = { caseSensitive: false, regex: false, wholeWord: false };
 
@@ -70,6 +74,44 @@ describe('B69 ③：撤销台账（一层快照——空批次⛔ 入账）', ()
     expect(peekReplaceUndo()?.entries).toHaveLength(1);
     setReplaceUndo(null);
     expect(hasReplaceUndo()).toBe(false);
+  });
+});
+
+/* ── R497（wb37 §1.5）追记：撤销账覆盖面照实上屏 ──────────────────────────────────
+ * 病：全换的撤销快照只建在 receipt.results（搜索展示列——帽折头）上；replaceInProject 回包的
+ * 真实改动集合（files——FILES_LIST_CAP 200 折头）可能超出快照集合 ⇒ 大工程撤销后部分文件仍是
+ * 替换后内容，通知却说「已撤销：N 个文件盖回」装全清。修：用回包真实 files 集合算差集
+ * （uncoveredReplaceCount），进撤销账＋反馈/撤销通知照实分脸（完整修法＝宿主侧撤销，另案）。 */
+describe('R497 wb37 §1：撤销账覆盖面（差集照实）', () => {
+  it('uncoveredReplaceCount：差集颗数＋filesTruncated＝可能更多旗', () => {
+    expect(uncoveredReplaceCount(['a.v', 'b.v'], ['a.v', 'b.v'], false)).toEqual({ uncovered: 0, possiblyMore: false });
+    expect(uncoveredReplaceCount(['a.v', 'b.v', 'c.v'], ['a.v'], false)).toEqual({ uncovered: 2, possiblyMore: false });
+    expect(uncoveredReplaceCount(['a.v'], ['a.v'], true)).toEqual({ uncovered: 0, possiblyMore: true });
+  });
+  it('undoLastReplace 对没进账的改动文件说破（⛔ 「已撤销」罩住它没罩住的范围）', async () => {
+    setReplaceUndo(null);
+    pushReplaceUndo({
+      query: 'a', replacement: 'b', at: 1,
+      entries: [{ path: 'x.v', before: 'old' }], uncovered: 3,
+    });
+    await undoLastReplace();
+    const { showNotice } = await import('../../src/app/notice');
+    const text = vi.mocked(showNotice).mock.calls.at(-1)![0] as string;
+    expect(text, '盖回颗数照实').toContain('已撤销：1 个文件盖回');
+    expect(text, '没进账的颗数说破').toContain('另有 3 个改动文件没进这批撤销账');
+    setReplaceUndo(null);
+  });
+  it('SearchView 用回包真实 files 集合算差集进账＋反馈分脸（en 键在册）', () => {
+    const sv = readFile('src/app/SearchView.tsx');
+    expect(sv, '差集算子接线（回包真实改动集合 × 快照集合）').toContain('uncoveredReplaceCount(r.files.map((f) => f.file), entries.map((e) => e.path), r.filesTruncated)');
+    expect(sv, '差集进撤销账').toContain('uncovered: miss.uncovered');
+    const en = readFile('src/i18n/en.ts');
+    for (const k of [
+      '已在 {m} 个文件替换 {n} 处；撤销账只罩住已快照的文件，另有 {u} 个改动文件没进账（各文件的写前快照仍在，可逐档从「上一版」退回）。',
+      '另有 {n} 个改动文件没进这批撤销账（快照到的都盖回了——没快照的请走各文件「上一版」留档退）。',
+    ]) {
+      expect(en.includes(`'${k}':`), `en.ts 键在册：${k}`).toBe(true);
+    }
   });
 });
 

@@ -15,6 +15,7 @@ import { ensureDigitalJS } from '../lib/globals';
 import { cancelCurrentCompile, compileWorkerAvailable } from '../lib/verilogWorkerClient';
 import { hostFire, getHost, type ProblemItem } from '../lib/host/host';
 import { bridgeCompileLogSnapshot } from '../lib/host/desktop';
+import { publishCompileLive } from '../app/outputChannels';   // 用户反馈⑤：编译日志直播进底面板 Output tab（画布抽屉原样——standalone 页唯一日志脸）
 import { t } from '../i18n';   // S2-7：诊断 message 进面板＝可见面
 
 /** 宿主推送的编译单（extension/src/compilePanel.ts CompileJob 的形状） */
@@ -75,6 +76,9 @@ export function useHostCompile() {
   const compile = useCallback(async (request: CompileJob | (() => Promise<CompileJob>), fallbackTopModule?: string, sourceName = 'circuit') => {
     const mySeq = ++seqRef.current;
     let entryName = typeof request === 'function' ? sourceName : request.entryName;
+    // R497（wb38 B-1）：这里**有意不清** circuitJson——编译进行中画布保留上一份电路（防闪烁：
+    // 大工程真机可达数秒，半空窗比旧图更误导），新图就绪即换、失败/拦下结算才清台（R160 口径，
+    // 见下）。取消（cancelCompile）同口径保留。编译状态因此明标「画布暂显上一份电路」。
     setCompiling(true);
     setProblems([]);
     setRestored(false);
@@ -104,6 +108,8 @@ export function useHostCompile() {
         setYosysLog((prev) => prev + '\n' + bindingErrors.map((m) => `[Error] ${m}`).join('\n') + '\n');
         // R160（批1问题N）：编译拦下＝画布⛔ 再挂上一轮的旧图（真机实锤：broken.v 报错，
         //   画布仍显 top.v 的电路＝"这破图是 broken.v 的？"误导）。与 catch 支同形清台。
+        //   R497（wb38 B-1）口径钉死：清台只发生在失败/拦下**结算**这一刻——进行中与取消保留旧图
+        //   （防闪烁，见 compile 开头「有意不清」注）。两者别混。
         setCircuitJson(null); setSrcFileMap({}); setNetlistVerilog(null);
         setCompiling(false);
         return;
@@ -203,6 +209,10 @@ export function useHostCompile() {
     }
   }, []);
 
+  // 用户反馈⑤（2026-11-16）：(yosysLog, compiling) 全文发布进编译直播通道（模块台账——
+  // BottomPanel 关面板期间不丢流；Output tab 编译路流式直播，档案让位规则在面板那侧）。
+  useEffect(() => { publishCompileLive(yosysLog, compiling); }, [yosysLog, compiling]);
+
   // R382／#202：编译收口的窗口内信号——同窗的壳底面板（BottomPanel）听这一枪去重读宿主留档。
   // 为什么收在 effect 一颗主人：compile 的四条结算路（成功／异常 catch／绑定拦下／接口预检拦下）
   // 都以「setProblems＋setCompiling(false)」同批收口，compiling 翻 false 那一拍 problems 已是本轮
@@ -226,6 +236,8 @@ export function useHostCompile() {
     seqRef.current += 1;
     const killed = cancelCurrentCompile();
     setCompiling(false);
+    // R497（wb38 B-1）：取消后旧图照留（与编译进行中同口径）——新图从未落，上一份电路仍是
+    // 现图，⛔ 清掉留白屏；日志已说实话（killed 分脸），画布无 stale 可言。
     setYosysLog((prev) => prev + '\n' + (killed
       ? t('已取消编译——综合已立即停止（worker 已终止，没有半份产物）。')
       : t('已放弃这轮编译——综合若在跑，跑完结果不落盘不上屏。')) + '\n');

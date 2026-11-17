@@ -190,6 +190,9 @@ describe('P5-7 ③：整合钉', () => {
     expect(bp).toContain('data-workbench-panel-tab="terminal"');
     expect(bp).toContain("const TAB_ORDER = ['problems', 'output', 'terminal'] as const;");
     expect(bp).toContain('hidden={tab !== \'terminal\'}');
+    // R497 P0-3 追记（wb34）：输出体补 hidden——terminal 档时输出体照挂可见＋终端体可见＝
+    // 两个 role="tabpanel" 同屏（输出体 aria-labelledby 还指着 output tab）。
+    expect(bp).toContain('hidden={tab !== \'output\'}');
     expect(bp).toContain("<TerminalPanel visible={tab === 'terminal'} />");
     expect(bp).toContain("export type BottomPanelTab = 'problems' | 'output' | 'terminal';");
   });

@@ -4,8 +4,10 @@
  * 数据：事件的 old（改前文）/content（改后文）由 sidecar 的 diff 合成供给；jsdiff 分块
  * （hunksOf 归并）渲染，每块一颗「丢弃这块」，卡头「全部丢弃」。写回一律先**现读盘**
  * （bridgeReadAnyText）与基准 content 对质——AI 写入之后盘上又被改过 ⇒ 整组停用并说清
- * （⛔ 拿旧 content 盖掉更新的改动）。丢弃成功＝基准前移（合成结果成为新基准），连续
- * 多块丢弃可行；写回走 writeTextFile（**写前快照网罩住回退本身**——退错了经「上一版」再退）。
+ * （⛔ 拿旧 content 盖掉更新的改动）。丢弃成功＝丢弃集合累加；合成永远从**原始事件**
+ * (oldText, content) 一次算出（R497 G-1：旧路「合成结果当新基准再 diff」连点第二块＝
+ * 序号越界/丢错块）；基准（baselineRef）只服务现文对质。写回走 writeTextFile
+ * （**写前快照网罩住回退本身**——退错了经「上一版」再退）。
  * 全新文件（old=''）＝「丢弃这份新文件」走 deletePath（回收站可退——与资源管理器删除同款）。
  *
  * 诚实边界（照 AgentToolCard 的调性）：
@@ -16,7 +18,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { bridgeReadAnyText, bridgeWriteTextFile, bridgeDeletePath } from '../lib/host/desktop';
-import { hunksOf, revertHunk, revertAll, assertLiveMatches, reviewShape, type ReviewHunk } from './diffReview';
+import { hunksOf, revertHunks, revertAll, assertLiveMatches, reviewShape, type ReviewHunk } from './diffReview';
 
 const hunkHeadStyle: React.CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 6, padding: '2px 8px',
@@ -66,7 +68,9 @@ export default function DiffReviewCard({ path, oldText, content }: { path: strin
   const hunks = useMemo(() => hunksOf(oldText, content), [oldText, content]);
   // 现文基准＝**ref**（⛔ useState 闭包）：盘文经 RPC 先落、React 重渲染后到——连点「丢弃」时
   // 旧闭包会拿上一轮的 baseline 对质新盘文＝误判「又被改过」拒动（r424 [3] 真机实锤）。
-  // baseline 不参与渲染（渲染只看 discarded/note/busy），所以逻辑真值住 ref 永远最新。
+  // R497 G-1：baseline 只服务现文对质（assertLiveMatches），**不参与合成**——合成永远从
+  // 原始事件的 (oldText, content) 一次算出，序号不随丢弃漂移。baseline 不参与渲染
+  // （渲染只看 discarded/note/busy），所以逻辑真值住 ref 永远最新。
   const baselineRef = useRef(content);
   const [discarded, setDiscarded] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -95,9 +99,13 @@ export default function DiffReviewCard({ path, oldText, content }: { path: strin
   };
 
   const discardHunk = (idx: number): void => {
-    const next = revertHunk(oldText, baselineRef.current, idx);
+    // R497 G-1：合成永远从原始 (oldText, content) 一次算出——旧路「丢一块→合成结果当新基准→
+    // 再 diff 重排」连点第二块＝序号越界/丢错块。丢弃集合累加，revertHunks 对原序号合成。
+    const nextSet = new Set(discarded);
+    nextSet.add(idx);
+    const next = revertHunks(oldText, content, nextSet);
     if (next === null) { setNote(t('这块已经拼不回去了（序号越界）——请刷新后再试。')); return; }
-    void applyWrite(next, () => setDiscarded((s) => new Set(s).add(idx)));
+    void applyWrite(next, () => setDiscarded(nextSet));
   };
 
   const discardAll = (): void => {

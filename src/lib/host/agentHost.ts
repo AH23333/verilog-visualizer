@@ -69,8 +69,11 @@ export interface AgentHost {
   /** 跑一轮 agent：spawn 子进程、把 prompt 喂进去、流式事件经 onEvent 回传，结束后 Promise resolve。
    *  `context`（块⑤·工作现场随行）：结构化现场（当前文件/选区/工程树；Rust 侧补最近改动段）——
    *  整颗挂进 agentRun args 透传（protocol.rs/agent.rs 整颗 clone 链），opencode 臂的 sidecar
-   *  排版进 prompt 尾部；缺席＝没采（开关管），⛔ 带空壳。claude/aider/mock 臂不读这颗字段。 */
-  run(prompt: string, handlers?: AgentHandlers, context?: unknown): Promise<void>;
+   *  排版进 prompt 尾部；缺席＝没采（开关管），⛔ 带空壳。claude/aider/mock 臂不读这颗字段。
+   *  `signal`（R497 P0-6）：abort 当场摘订阅＋Promise **resolve**（⛔ reject——「停了」不是
+   *  「失败了」；调用方的 cancelled 脸自己画）。旧行为＝订阅等下一颗事件才摘，停止后永远
+   *  不来事件＝调用方 `await` 悬挂到关窗（wb-found 34 号 P0-6）。 */
+  run(prompt: string, handlers?: AgentHandlers, context?: unknown, signal?: AbortSignal): Promise<void>;
 }
 
 // ── SPA 侧事件订阅：统一收口 push op:'agent' ──
@@ -111,22 +114,47 @@ export function acceptsRunEvent(sessionId: string, e: Pick<AgentEvent, 'sessionI
   return e.type === 'error' && !e.sessionId;
 }
 
+/**
+ * R497 P0-6：活跃轮登记（尾部＝最新）。空 sid 的 error（sidecar 失败原因——acceptsRunEvent
+ * 放行的例外）在并发轮下**只投最新活跃轮**：旧行为谁的 run 都放行＝同一条错误进每个轮的流
+ * （互相冒充）。done/error/abort/rpc-reject 四路各自注销；登记只影响投放，⛔ 在这里改
+ * acceptsRunEvent 的纯函数语义（tests/unit/agentHostFilter.test.ts 钉）。
+ */
+const activeRuns: string[] = [];
+
 // ── VS Code 实现 ──
 const vscodeAgentHost: AgentHost = {
   id: 'vscode',
   async configure(backend, config) {
     await rpc<void>('agentConfig', { backend, config });
   },
-  run(prompt, handlers, context) {
+  run(prompt, handlers, context, signal) {
     const sessionId = newSessionId();
     return new Promise<void>((resolve, reject) => {
+      activeRuns.push(sessionId);
+      const unreg = (): void => {
+        const i = activeRuns.indexOf(sessionId);
+        if (i >= 0) activeRuns.splice(i, 1);
+      };
       const off = onAgentEvent((e) => {
         if (!acceptsRunEvent(sessionId, e)) return;
+        // 空 sid 的 error 只投最新活跃轮（登记序）——其余活跃轮在这退掉
+        // （acceptsRunEvent 纯函数语义 ⛔ 动——agentHostFilter.test.ts 钉）。
+        if (!e.sessionId && activeRuns[activeRuns.length - 1] !== sessionId) return;
         handlers?.onEvent?.(e);
-        if (e.type === 'done') { off(); resolve(); }
-        else if (e.type === 'error') { off(); reject(new Error(e.message || 'agent error')); }
+        if (e.type === 'done') { unreg(); off(); resolve(); }
+        else if (e.type === 'error') { unreg(); off(); reject(new Error(e.message || 'agent error')); }
       });
-      rpc<void>('agentRun', { sessionId, prompt, ...(context === undefined ? {} : { context }) }).catch((err) => { off(); reject(err instanceof Error ? err : new Error(String(err))); });
+      // P0-6：真中断的悬挂根——abort 当场摘订阅＋resolve（⛔ reject：「停了」不是「失败了」，
+      // 调用方的 cancelled 脸自己画）；调用方 await 的 Promise 不再等下一颗事件才醒。
+      const onAbort = (): void => { unreg(); off(); resolve(); };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      rpc<void>('agentRun', { sessionId, prompt, ...(context === undefined ? {} : { context }) }).catch((err) => {
+        unreg();
+        signal?.removeEventListener('abort', onAbort);
+        off();
+        reject(err instanceof Error ? err : new Error(String(err)));
+      });
     });
   },
 };

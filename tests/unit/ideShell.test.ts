@@ -860,7 +860,11 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
   });
 
   it('⑩d 先存后编：「编译并查看电路」脏则先走同一存盘链再 requestIdeOpen（⛔ 静默编旧文）', () => {
-    expect(spBody, 'requestIdeOpen 前的保存分支（同一存盘链——⛔ 两处各写落盘链）').toMatch(/await saveDirtyNow\(\)\) requestIdeOpen/);
+    // 用户反馈⑤（2026-11-16）改判：存盘成功分支块内多了「底面板伴开」一枪（vv-panel-focus-output
+    // ——编译输出进 Output tab 的伴开事件）后，邻接正则从 `saveDirtyNow()) requestIdeOpen` 改判为
+    // 分支块内两钉（存盘成功才开臂＋开画布主人原样）——先存后编语义一颗没动。
+    expect(spBody, '存盘成功才往下走（saveDirtyNow 分支臂——⛔ 块外裸开画布）').toMatch(/await saveDirtyNow\(\)\) \{/);
+    expect(spBody, '开画布主人（requestIdeOpen canvas——伴开枪之后同拍）').toContain("requestIdeOpen({ kind: 'canvas', src: path, name: path });");
     expect(spBody, '旧形回潮反钉（脏不存直开画布＝静默编旧文——「编译为什么不是我刚改的」那族谎）')
       .not.toMatch(/onClick=\{\(\) => requestIdeOpen\(/);
     expect(spBody, '存盘主人单颗（Ctrl+S 与先存后编共用 saveDirtyNow）').toContain('const saveDirtyNow = useCallback(');
@@ -2933,5 +2937,137 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(enA).toContain("'打开 README'");
     expect(enA).toContain("'关于'");
     expect(enA).toContain("'全部'");
+  });
+});
+
+// ── 用户反馈③（2026-11-16）：源码格工具条改脸——VS Code 运行钮＋部件绑定显眼入口 ──────────
+// 缺陷单：原「编译并查看电路」是文字钮（不像 VS Code 运行钮）；部件绑定只有资源管理器右键组/
+// 命令面板等入口（用户原话「完全不显眼」）。修法三面：
+//   a 编译钮＝VS Code 运行钮脸：icon-only 绿 ▶（codicon-play＋.vv-source-run 绿样式）＋tooltip/aria
+//     保留「编译并查看电路」话术；🔒 DOM 首位＋.vv-source-act 类不动（r164/r370/p92 活闸点
+//     .vv-source-head .vv-source-act 首匹配＝编译钮本体）；先存后编链（⑩d）原样。
+//   b 新增「部件绑定」钮（codicon-link＋文字）：可绑域（isVerilogPath||isSandboxPath——.v/.sv/.vh
+//     ＋.djs 沙盒档）才长；走 bindingMenu openBindingPicker 同一颗两级弹窗（⛔ 第二套绑定 UI）。
+//   c CSS：.vv-source-run 绿 play（--vscode-icon-startForeground 回落 #89d185＝VS Code Run 同款）；
+//     en.ts 新键「查看部件绑定」（i18n 完备性闸双向咬着）。
+describe('用户反馈③：源码格工具条——VS Code 运行钮脸（绿 ▶ play）＋部件绑定显眼入口', () => {
+  const shell = read('src/app/IdeShell.tsx');
+  const shellCode = stripComments(shell);
+  const css = read('src/app/ide.css');
+  const en = read('src/i18n/en.ts');
+  const spStart = shellCode.indexOf('function SourcePanel');
+  const spBody = (() => {
+    const ends = ['\nfunction ', '\nconst components', '\nexport default function']
+      .map((m) => shellCode.indexOf(m, spStart + 1))
+      .filter((n) => n > spStart);
+    return shellCode.slice(spStart, ends.length === 0 ? shellCode.length : Math.min(...ends));
+  })();
+  const headStart = spBody.indexOf('vv-source-head');
+  const headBody = spBody.slice(headStart, spBody.indexOf('</div>', headStart));
+
+  it('③a 编译钮＝icon-only 绿 ▶ play：codicon-play＋tooltip 保留话术＋DOM 首位（活闸结构锚 ⛔ 挪）', () => {
+    expect(spStart, 'SourcePanel 在场（⑦ 同款切片前置判）').toBeGreaterThan(-1);
+    expect(headStart, '工具条 .vv-source-head 在场').toBeGreaterThan(-1);
+    expect(headBody, '编译钮新锚（data-workbench-source-run）').toContain('data-workbench-source-run');
+    expect(headBody, 'VS Code 运行钮脸（codicon-play）').toContain('codicon-play');
+    expect(headBody.includes('codicon-circuit-board'), '旧脸回潮（电路板图标＋文字钮）').toBe(false);
+    // icon-only 之后可达性靠 tooltip/aria——完整话术一颗不丢。
+    expect(headBody, 'tooltip 保留完整话术').toContain("title={t('编译并查看电路')}");
+    expect(headBody, 'aria-label 保留完整话术').toContain("aria-label={t('编译并查看电路')}");
+    expect(headBody, '双类（.vv-source-act 活闸类＋.vv-source-run 绿脸）').toMatch(/vv-source-act vv-source-run/);
+    // 🔒 DOM 首位＝活闸命根：head 内第一颗 .vv-source-act 必须是编译钮（r164/r370/p92 首匹配）。
+    expect(headBody.indexOf('vv-source-act vv-source-run'), '编译钮＝工具条 DOM 首颗 .vv-source-act（活闸点首匹配）')
+      .toBe(headBody.indexOf('vv-source-act'));
+    expect(headBody, '存盘成功才开画布（⑩d：saveDirtyNow 分支臂）').toMatch(/await saveDirtyNow\(\)\) \{/);
+    expect(headBody, '开画布主人（requestIdeOpen canvas）').toContain("requestIdeOpen({ kind: 'canvas', src: path, name: path });");
+    expect(headBody, '运行伴开枪（用户反馈⑤：底面板 Output tab 跟画布同拍打开）')
+      .toContain("new CustomEvent('vv-panel-focus-output')");
+  });
+
+  it('③b 部件绑定钮：可绑域才长＋openBindingPicker 同一颗两级弹窗＋deps 接线（flashNote/ideBus src）', () => {
+    expect(headBody, '绑定钮新锚（data-workbench-source-bindings）').toContain('data-workbench-source-bindings');
+    expect(headBody, 'codicon-link 脸').toContain('codicon-link');
+    expect(headBody, '可绑域闸（.v/.sv/.vh＋.djs——沙盒档也吃子部件绑定）')
+      .toMatch(/\(isVerilogPath\(path\) \|\| isSandboxPath\(path\)\)/);
+    expect(headBody, '走 bindingMenu 同一颗（⛔ 第二套绑定 UI）').toContain('openBindingPicker(path,');
+    expect(headBody, 'deps.note＝格内 transient 主人（flashNote）').toContain('note: flashNote');
+    expect(headBody, 'deps.openFile＝ideBus src 档同一颗').toContain("openFile: (p: string) => requestIdeOpen({ kind: 'src', path: p })");
+    // 域闸反钉：绑定钮 ⛔ 对域外文件（.md/.json/Makefile 等）长出来。
+    expect(shellCode, 'isSandboxPath 谓词从域界主人引入（shared/verilogDomain）')
+      .toMatch(/import \{ isVerilogPath, isSandboxPath, isDomainBridgePath \} from '\.\.\/\.\.\/shared\/verilogDomain'/);
+    expect(shellCode, 'openBindingPicker 从 bindingMenu 引入（与 ExplorerOps 同源）')
+      .toContain("from './bindingMenu'");
+  });
+
+  it('③c CSS 绿 play 样式＋en.ts 新键（i18n 完备性闸）', () => {
+    expect(css, '.vv-source-run 绿 play（VS Code icon-startForeground 同族，回落 #89d185）')
+      .toMatch(/\.vv-source-run \.codicon \{[^}]*--vscode-icon-startForeground, #89d185/);
+    expect(en, 'en.ts 新键：查看部件绑定').toContain("'查看部件绑定': 'View part bindings'");
+  });
+});
+
+// ── 用户反馈④（2026-11-16）：资源管理器「屏蔽文件」假象——已删目录的读失败被当成错误脸糊出来 ──
+// 病灶：刷新/失效链（clearAndRefetch＋invalidateDirs）会对已载层全部目录强取 childrenOf；盘上已被
+// 删/改名的目录（如 alu_top）回 os error 2，旧 catch 无差别糊「此目录没能读出来：[API_NOT_FOUND]…」
+// 错误脸——用户读成「树把我的文件屏蔽了」（用户原话「我说了资源管理器栏不要屏蔽文件」）。
+// 修法：目录「在盘上没了」＝真话是**行撤走**（⛔ 错误脸）——
+//   a 判官唯一主人＝classifyDiskError（externalChange——⛔ 树里再写第二份 os error 判据）；
+//   b 走 deleted 分支：本层缓存摘除＋父层强制重读（旧目录行随父清单一起消失——VS Code explorer 同款）；
+//   c 根（''＝工程根）不在此列——根读不出来是真故障，错误脸照旧说真话；真读失败（拒绝访问等）错误脸原样。
+describe('用户反馈④：已删目录的树刷新——行撤走（父层重读）而不是「没能读出来」错误脸', () => {
+  const uCode = stripComments(read('src/app/UnifiedTree.tsx'));
+
+  it('④a fetchDir 失败分流：deleted＝缓存摘除＋父层重读（⛔ 错误脸）；其余＝错误脸原样', () => {
+    // catch 分流判据＋根豁免（rel !== '' 在前——根的真故障 ⛔ 被吞成静默空白）。
+    expect(uCode, 'deleted 分流判据（classifyDiskError 唯一判官）').toContain("classifyDiskError(raw) === 'deleted'");
+    expect(uCode, '根豁免（工程根读不出来＝真故障——错误脸照旧）').toMatch(/rel !== '' && classifyDiskError\(raw\) === 'deleted'/);
+    expect(uCode, 'deleted 分支：本层缓存摘除（行数据源釜底抽薪）').toMatch(/classifyDiskError\(raw\) === 'deleted'\) \{[^}]*cacheRef\.current\.delete\(rel\)/);
+    // 父层强制重读＝旧目录行随父清单一起消失（父链严格变短、根恒在＝收口 ⛔ 无封顶上飘）。
+    // r90 单主闸：取父目录只许 vpath 的 parentDir 转发（⛔ 本文件手写 lastIndexOf 切片）。
+    expect(uCode, '父层目录计算走唯一主人（parentDirOf——r90 单主闸）').toMatch(/fetchDir\(parentDirOf\(rel\), true\)/);
+    expect(uCode.includes('lastIndexOf'), '树里私写取父切片回潮（主人＝vpath.parentDir）').toBe(false);
+    // 真读失败（拒绝访问 os error 5/未知）错误脸原样——诚实腿不裁。
+    expect(uCode, '其余失败错误脸原样').toContain("flash(t('此目录没能读出来：')");
+    // ⛔ 判据私写回潮（树里再写一份 os error 正则＝第二判官）。
+    expect(uCode.includes('os error'), '树里私写 os error 判据回潮（判官唯一主人＝classifyDiskError）').toBe(false);
+  });
+
+  it('④b 判官接线：classifyDiskError 从 externalChange 引入（与 IdeShell 源码读失败同源）', () => {
+    expect(uCode, 'classifyDiskError 引入（externalChange 唯一主人）').toMatch(/import \{[^}]*classifyDiskError[^}]*\} from '\.\/externalChange'/);
+  });
+});
+
+// ── 用户反馈⑥（2026-11-16）：AI 面板美化（VS Code Copilot Chat 拉齐） ──────────────────
+// 缺陷单：用户原话「AI 面板还是太丑」。美化四面（样式内联纪律照旧——ide.css 白名单外，
+// 引 --ide-* 令牌双主题跟随）：
+//   a 面板头：sparkle 图标＋「AI 助手」标题（VS Code 面板标题脸——原裸摆无题头）；
+//   b 空态欢迎面：居中 sparkle＋引导句立式排（原一行小字裸摆——Copilot Chat 问候脸）；
+//   c 输入面：发送钮带 send 图标＋圆角拉齐（Copilot 同族）；
+//   d 用户气泡：radius 尾角形＋留白微调。
+describe('用户反馈⑥：AI 面板美化（VS Code Copilot Chat 拉齐）', () => {
+  const panel = read('src/app/AIPanel.tsx');
+  const panelCode = stripComments(panel);
+  const en = read('src/i18n/en.ts');
+
+  it('⑥① 面板头：sparkle 图标＋「AI 助手」标题（VS Code 面板标题脸）', () => {
+    expect(panelCode, '面板头锚（data-workbench-ai-header）').toContain('data-workbench-ai-header');
+    expect(panelCode, 'sparkle 图标（Copilot 同族）').toContain('codicon-sparkle');
+    expect(panelCode, '标题文案（t(AI 助手)）').toContain("t('AI 助手')");
+    expect(en, 'en.ts 新键：AI 助手').toContain("'AI 助手': 'AI Assistant'");
+  });
+
+  it('⑥② 空态欢迎面：居中 sparkle＋引导句（⛔ 一行小字裸摆）', () => {
+    // sparkle 两处在场（面板头＋空态欢迎——两颗都是美化本体）。
+    expect((panelCode.match(/codicon-sparkle/g) ?? []).length, 'sparkle 恰两处（面板头＋空态）').toBe(2);
+    expect(panelCode, '空态立式居中排（Copilot 问候脸）').toMatch(/ThreadPrimitive\.Empty>[\s\S]{0,600}?justifyContent: 'center'/);
+    expect(panelCode, '空态引导句还在（既有键复用——i18n 零新增）').toContain("t('问点什么，或让它改代码…')");
+  });
+
+  it('⑥③ 输入面：发送钮带 send 图标（圆角拉齐 Copilot 同族）', () => {
+    expect(panelCode, '发送钮图标（codicon-send）').toContain('codicon-send');
+  });
+
+  it('⑥④ 用户气泡：尾角形 radius（聊天气泡脸——方形圆角混合原样退役）', () => {
+    expect(panelCode, '气泡尾角形（4/10 混合 radius）').toContain("borderRadius: '4px 10px 10px 10px'");
   });
 });

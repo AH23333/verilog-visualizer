@@ -42,6 +42,11 @@ export interface CommandContext {
   zenMode: boolean;
   /** B28：面包屑显隐读数（view.toggleBreadcrumbs 的勾态判据——渲染期现读档）。 */
   breadcrumbsOn: boolean;
+  /** R497 P0-7（wb34）：模态层占线读数（palette/设置页开＝true）——全局 keydown 首行按它拦截：
+   *  模态层自己管键盘，⛔ 后台命令键（Ctrl+B/P/J…）翻面板叠到对话框上。quickInput 队列 notify
+   *  只催 Layer 重渲染、宿主 ctx 不跟着重算，那一路由 onKey 现读 getActiveRequest 补——这颗只装
+   *  宿主 state 投影。可选＝commandRegistry 单测的假 ctx 不必逐颗补（同 sideRight 理由）。 */
+  modalOpen?: boolean;
   /** ⑪（R466）：侧栏位置读数（view.sidePanelLocation 的勾态判据）。可选＝commandRegistry
    *  单测的假 ctx 不必逐颗补（该测不跑这条命令，勾态判据不进它的账）。 */
   sideRight?: boolean;

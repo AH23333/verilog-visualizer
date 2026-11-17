@@ -533,7 +533,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
                 : <TriangleAlert size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
             </div>
             <div className="text-base font-medium" style={{ color: 'var(--text)' }}>
-              {compiling ? t('正在编译…') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
+              {compiling ? t('正在编译…（画布暂显上一份电路）') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
             </div>
             <div className="text-sm max-w-[420px] text-center leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {compiling
@@ -686,7 +686,9 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
           maxWidth: '70%', padding: '6px 12px', borderRadius: 6,
           display: 'flex', alignItems: 'center', gap: 8,
           background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
-          color: 'var(--vscode-editorWarning-foreground, var(--text))', fontSize: 'var(--fs-xs)',
+          /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
+           * light 同色 1.00:1 字不可见。 */
+          color: 'var(--vv-fg-on-warning-banner, #ffffff)', fontSize: 'var(--fs-xs)',
           boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
         }}>
           <span>{notice.text}</span>

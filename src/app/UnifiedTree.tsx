@@ -36,6 +36,9 @@ import { showPick } from './quickInput/quickInputService';
 // B81：树展开状态持久记忆（目录 open 集——纯逻辑住 treeOpenMemory.ts，⛔ 本组件再写档判据）。
 import { readTreeOpenBook, writeTreeOpenBook } from './treeOpenMemory';
 import { recordNoticeHistory } from './noticeService';   // B83：错误句同步历史面（包 flash 一处）
+// 用户反馈④（2026-11-16）：目录读失败分流判官（externalChange 的 classifyDiskError 唯一主人——
+// 已删/改名目录的「行撤走」分支靠它认 os error 2；⛔ 本文件再写第二份 os error 判据）。
+import { classifyDiskError } from './externalChange';
 import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
 // B72：外部 OS 文件拖进本节＝拷进来（判据/流程住 externalDrop.ts——⛔ 本节与编辑区各抄一份）。
 import { copyOsFilesIntoProject, copyOutcomeLine, dropDirOfRowId, makeDropWriter } from './externalDrop';
@@ -156,6 +159,17 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
       })
       .catch((e) => {
         inflight.current.delete(rel);
+        // 用户反馈④（2026-11-16）：目录「在盘上没了」（os error 2＝被删/改名的旧路径）＝真话是
+        // **行撤走**（⛔ 错误脸——「没能读出来」被用户读成「树把我的文件屏蔽了」）。根（''＝工程根）
+        // 不在此列——根读不出来是真故障，错误脸照旧说真话。父层强制重读＝旧目录行随父清单一起
+        // 消失；父链严格变短、根恒在＝收口（⛔ 无封顶上飘）。真读失败（拒绝访问等）错误脸原样。
+        const raw = String((e as Error)?.message || e);
+        if (rel !== '' && classifyDiskError(raw) === 'deleted') {
+          cacheRef.current.delete(rel);
+          bumpCache();
+          fetchDir(parentDirOf(rel), true);
+          return;
+        }
         flash(t('此目录没能读出来：') + why(e));
         bumpCache();
       });
@@ -338,6 +352,9 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     const target = args.parentId ? relOfUnifiedDir(args.parentId) : '';
     void (async () => {
       const failures: string[] = [];
+      // R497（wb39 C-1）：半边脸台账——覆盖移动是 copy 先落、删源后走（头注的安全序：删源
+      // 失败至多多一份拷贝）。copy 落了而源没删＝盘上现在是两份，⛔ 混进「没能移动」装源没动过。
+      const partials: string[] = [];
       const dirs = new Set<string>([target]);
       // hunt-M12：「有真落定才刷」的真标志——dirs 初始化含 target＝恒非空（旧判据 `dirs.size > 0`
       //  恒真＝零成功〔全败/全跳/冲突全取消〕也 onFsChanged＋invalidateDirs 空刷，与头注
@@ -364,6 +381,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           continue;
         }
         let overwrite = false;
+        let copyLanded = false;   // R497（wb39 C-1）：copy 已落盘、删源未走的中间态
         const hit = existing?.get(name);
         if (hit) {
           const canOverwrite = !id.startsWith('dir:u:') && hit === 'file';
@@ -385,6 +403,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           if (copy) await bridgeCopyPath(rel, to, overwrite ? true : undefined);
           else if (overwrite) {
             await bridgeCopyPath(rel, to, true);
+            copyLanded = true;   // 目标已落——下面删源若炸＝盘上两份（wb39 C-1 要分脸）
             await bridgeDeletePath(rel);
           } else await bridgeRenamePath(rel, to);
           dirs.add(parentDirOf(rel));
@@ -394,12 +413,26 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           // 覆盖＝to 即原名，set 幂等无变化；重命名/普通落定把新名挂账。
           existing?.set(to.split('/').pop() || to, id.startsWith('dir:u:') ? 'dir' : 'file');
         } catch (e) {
-          failures.push(`${name}：${why(e)}`);
+          // R497（wb39 C-1）：删源失败＝目标已是两份——单说「没能移动」会让用户以为这颗没动、
+          // 源还在原处（树不刷更坐实误读）。且目标层已真落盘：landed 照记（要刷），⛔ 装没发生。
+          if (copyLanded) {
+            landed = true;
+            partials.push(`${name}：${why(e)}`);
+          } else failures.push(`${name}：${why(e)}`);
         }
       }
-      if (failures.length > 0) {
-        flash((copy ? t('有 {n} 颗没能复制：', { n: failures.length }) : t('有 {n} 颗没能移动：', { n: failures.length }))
-          + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+      // R497（wb39 C-1）：半边脸单独点名（与全败那句并进同一条 flash——单 toast 后盖前）。
+      if (failures.length > 0 || partials.length > 0) {
+        const msgs: string[] = [];
+        if (failures.length > 0) {
+          msgs.push((copy ? t('有 {n} 颗没能复制：', { n: failures.length }) : t('有 {n} 颗没能移动：', { n: failures.length }))
+            + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
+        }
+        if (partials.length > 0) {
+          msgs.push(t('有 {n} 颗覆盖移动删源失败——目标已是两份，请手动处理源：', { n: partials.length })
+            + partials.slice(0, 3).join('；') + (partials.length > 3 ? '…' : ''));
+        }
+        flash(msgs.join(' ｜ '));
       }
       // M12：有真落定才两刷（零成功＝零落盘＝⛔ 空刷状态栏——头注原话；旧码 dirs 恒非空＝恒刷）
       if (landed) {

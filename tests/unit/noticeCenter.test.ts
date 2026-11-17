@@ -88,10 +88,17 @@ describe('B7a ④：接线源码钉', () => {
     expect(sb, '清除＝三件套一把清').toContain('onClick={() => clearAllNotices()}');
     expect(sb).toContain('data-workbench-notice-empty');
     expect(sb).toContain('data-workbench-notice-row');
-    expect(sb, '点外关（wrap 外点击）').toContain("closest?.('[data-workbench-notice-wrap]')");
+    // 用户反馈①（2026-11-16）：面板曾挂在铃铛 wrap 里被 .ide-statusbar 的 overflow:hidden 整颗裁掉
+    // （点击其实开了、只是看不见）——修法＝portal 到 document.body＋fixed 右下角（VS Code 本尊停靠位）。
+    expect(sb, '面板走 portal——statusbar overflow:hidden 裁不掉').toContain('createPortal(');
+    expect(sb, 'portal 落点是 body').toContain('document.body');
+    expect(sb, '点外关（wrap/portal 面板外点击）').toContain("closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center]')");
     expect(sb, 'Esc 关').toContain("if (e.key === 'Escape') setOpen(false);");
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '铃铛挂右簇末颗').toContain('<StatusBell />');
+    const css = readFile('src/app/ide.css');
+    expect(css, '面板 fixed 停靠（⛔ absolute 锚在状态栏内＝被 overflow:hidden 裁掉）').toMatch(/\.ide-notice-center\s*\{[^}]*position:\s*fixed/s);
+    expect(css, 'fixed 层级盖过工作台浮层（<模态 1000）').toMatch(/\.ide-notice-center\s*\{[^}]*z-index:\s*950/s);
   });
 });
 

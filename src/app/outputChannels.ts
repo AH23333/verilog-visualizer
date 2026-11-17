@@ -99,3 +99,50 @@ export function resetAgentChannelForTest(): void {
   if (agentTap !== null) { agentTap(); agentTap = null; }
   agentSubs.clear();
 }
+
+/* ── 用户反馈⑤（2026-11-16）：编译直播通道（in-flight 编译的 yosysLog 流） ──────────────
+ * 缺陷单：编译日志只在画布自己的抽屉里（用户原话「.v 编译仍不在终端显示而在自己面板」）——
+ * 「运行」钮一按，底面板 Output tab（编译路）流式直播。台账＝模块级（BottomPanel 随 panelOpen
+ * 挂/卸——关面板期间不丢流，agentChannel 同形先例）；发布面＝useHostCompile 的
+ * (yosysLog, compiling) 全文（画布抽屉原样不动——standalone 页唯一日志脸）。让位规则住
+ * BottomPanel（档案前进且不在编译＝直播让位——.vv/logs 留档是跨窗正本，本窗直播 ⛔ 装新）。 */
+
+let liveBuf = '';
+let liveRunning = false;
+const liveSubs = new Set<() => void>();
+
+/** 发布直播（useHostCompile 每拍全文＋在编旗——订户跟着翻脸）。 */
+export function publishCompileLive(text: string, running: boolean): void {
+  liveBuf = text;
+  liveRunning = running;
+  for (const fn of liveSubs) fn();
+}
+
+/** 读直播全文（BottomPanel 随开现值）。 */
+export function compileLiveText(): string {
+  return liveBuf;
+}
+
+/** 读在编旗（让位规则的「不在编译」判据）。 */
+export function compileLiveRunning(): boolean {
+  return liveRunning;
+}
+
+/** 订阅直播更新（BottomPanel 挂载期——回执＝退订）。 */
+export function subscribeCompileLive(fn: () => void): () => void {
+  liveSubs.add(fn);
+  return () => { liveSubs.delete(fn); };
+}
+
+/** 清直播（档案让位那拍——BottomPanel refresh 的 advanced && !running 分支）。 */
+export function clearCompileLive(): void {
+  liveBuf = '';
+  for (const fn of liveSubs) fn();
+}
+
+/** 测试面：清台账（⛔ 生产路径调用）。 */
+export function resetCompileLiveForTest(): void {
+  liveBuf = '';
+  liveRunning = false;
+  liveSubs.clear();
+}

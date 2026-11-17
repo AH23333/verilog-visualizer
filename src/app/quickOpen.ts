@@ -39,6 +39,30 @@ export const QUICKOPEN_MRU_KEY = 'vvh.wb.quickOpen.mru';
 /** 输入防抖（毫秒）——⛔ 每敲一键对全量候选重排一次；120ms 与壳内既有防抖族同量级。 */
 export const QUICKOPEN_DEBOUNCE_MS = 120;
 
+/** R497（wb42 J-2）：带并发帽的有序 map——读文件阶段与 BFS 走树同把尺（limit 喂
+ *  QUICKOPEN_CONCURRENCY，⛔ 再写第二个数）。worker 池实现：输出序＝输入序（Promise.all.map
+ *  同契约）；fn 抛错＝整批 reject（调用方自带 per-item try/catch 的「诚实缺席」语义）。 */
+export async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const workers: Array<Promise<void>> = [];
+  for (let w = 0; w < Math.max(1, Math.min(limit, items.length)); w++) {
+    workers.push((async () => {
+      for (;;) {
+        const i = next++;
+        if (i >= items.length) return;
+        out[i] = await fn(items[i], i);
+      }
+    })());
+  }
+  await Promise.all(workers);
+  return out;
+}
+
 /** 哪颗帽咬了下去（'files'/'dirs'＝硬停；'depth'/'entries'＝局部跳过——都算截断，⛔ 静默）。 */
 export type QuickOpenTruncation = 'files' | 'dirs' | 'depth' | 'entries';
 

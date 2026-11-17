@@ -147,6 +147,35 @@ describe('B74 ③：接线源码钉', () => {
   });
 });
 
+/* ── R497 I-1（wb41）：告警横幅成对自洽 ────────────────────────────────────────────
+ * 病：--vscode-editorWarning-foreground/-background 被配成同一横幅的字色/底色——
+ * light #bf8803 on #bf8803＝1.00:1（字不可见），dark 1.84 / hcDark 2.30 同 FAIL。
+ * 修（wb41 修法·消费点优先）：横幅底保留 0.95 橙实底（收编进 --vv-bg-warning-banner），
+ * 字色单列 --vv-fg-on-warning-banner（三档白）。旧测试盲区＝只测了 warning-on-editor，
+ * 没测横幅 fg/bg 对——本块补齐。 */
+describe('B74 ④：I-1 告警横幅 fg/bg 对比度（三档 ≥3）', () => {
+  it('横幅对三档达标（按纯橙算＝浅底最劣臂；0.95 alpha 合成底只会更深）', () => {
+    for (const mode of ['dark', 'light', 'hcDark'] as const) {
+      const fg = tokenValue('--vv-fg-on-warning-banner', mode);
+      const bg = mode === 'hcDark'
+        ? tokenValue('--vv-bg-warning-banner', mode)
+        : '#d97706';
+      const r = ratio(fg, bg);
+      expect(r, `横幅 ${mode}：${fg} on ${bg}＝${r.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('横幅底色令牌收编 0.95 橙实底（旧 #b26a00/#bf8803 同色对退役）', () => {
+    expect(THEME_TOKENS['--vv-bg-warning-banner'].dark).toBe('rgba(217, 119, 6, 0.95)');
+    expect(THEME_TOKENS['--vv-bg-warning-banner'].light).toBe('rgba(217, 119, 6, 0.95)');
+  });
+  it('两处消费点改吃成对令牌（⛔ 再拿 editorWarning-foreground 配横幅底）', () => {
+    const canvas = readFile('src/canvas/CanvasApp.tsx');
+    const sandbox = readFile('src/components/SandboxCanvas.tsx');
+    expect(canvas).toContain('var(--vv-fg-on-warning-banner, #ffffff)');
+    expect(sandbox).toContain('var(--vv-fg-on-warning-banner, #ffffff)');
+  });
+});
+
 function readFile(p: string): string {
   const f = join(__dirname, '..', '..', p);
   expect(existsSync(f), `文件缺席：${p}`).toBe(true);

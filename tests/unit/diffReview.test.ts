@@ -6,7 +6,7 @@
  * 反向自证＝逐字段断言（摘掉任何一条合成支，对应格当场红——尺不聋）。
  */
 import { describe, it, expect } from 'vitest';
-import { hunksOf, revertHunk, revertAll, assertLiveMatches, reviewShape } from '../../src/app/diffReview';
+import { hunksOf, revertHunk, revertHunks, revertAll, assertLiveMatches, reviewShape } from '../../src/app/diffReview';
 
 const OLD = [
   'module top;',
@@ -91,5 +91,29 @@ describe('diffReview（Agent 地基线·批②第一块）', () => {
     expect(reviewShape(OLD, OLD)).toBe('none');
     expect(reviewShape('', NEW)).toBe('full');
     expect(reviewShape(OLD, NEW)).toBe('hunks');
+  });
+
+  it('revertHunks（R497 G-1）：丢弃集合对**原始** content 一次合成——序号永不漂移（连点两块互不干扰）', () => {
+    const o = 'l1\nl2\nl3\nl4\nl5\n';
+    const n = 'l1\nL2\nl3\nL4\nl5\n'; // 两块互不相邻的改动
+    // 丢第 0 块：＝revertHunk 单块路（同句恒等）
+    expect(revertHunks(o, n, new Set([0]))).toBe('l1\nl2\nl3\nL4\nl5\n');
+    // 病根复现位（G-1）：旧路丢完第一块拿合成结果当新基准再 diff——第二块的序号已重排/越界；
+    // revertHunks 永远从原始 (o, n) 合成：集合 {0,1} 一次算出「两块全弃」。
+    expect(revertHunks(o, n, new Set([0, 1]))).toBe(o);
+    // 集合式与逐块式恒等：全弃＝revertAll
+    expect(revertHunks(o, n, new Set([0, 1]))).toBe(revertAll(o));
+    // 纯新增/纯删除混合的连点：加 x 删 c（两块）——先丢加块再补丢删块＝原序集合照算
+    const o2 = 'a\nb\nc\n';
+    const n2 = 'a\nx\nb\n';
+    expect(revertHunks(o2, n2, new Set([0]))).toBe('a\nb\n');
+    expect(revertHunks(o2, n2, new Set([0, 1]))).toBe('a\nb\nc\n');
+  });
+
+  it('revertHunks（R497 G-1）：越界序号混进集合＝整单拒 null（⛔ 静默忽略脏序号）', () => {
+    const o = 'l1\nl2\nl3\n';
+    const n = 'l1\nL2\nl3\n';
+    expect(revertHunks(o, n, new Set([0, 9]))).toBeNull();
+    expect(revertHunks(o, n, new Set([-1]))).toBeNull();
   });
 });

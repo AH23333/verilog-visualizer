@@ -109,15 +109,22 @@ fn pending_take_if_match(slot: &mut Option<PendingRestore>, cp_id: u64) -> Optio
 
 /// sidecar 脚本解析（纯函数两支路，注入 exists 供单测）：打包 resource 优先，dev 退仓内。
 /// 形状照 agent.rs::mock_script 先例（resources/dev 两副脸）。
+/// r495 AI E2E 实锤修：prefer_resource＝false（debug／tauri dev）时**仓内活脚本优先**——
+/// tauri-build 连 dev 也把 resource 副本拷进 target\debug，老的「resource 在场用它」让 dev
+/// 永不退仓内；sidecar 从副本位置推 repoRoot（＝target\debug）⇒ opencode 解析序第 2 档
+/// （仓 node_modules）必 miss ⇒ spawn opencode ENOENT。release（打包）照旧 resource 优先。
 pub fn sidecar_script_in(
     exists: impl Fn(&Path) -> bool,
     resource_dir: Option<PathBuf>,
     manifest_dir: &Path,
+    prefer_resource: bool,
 ) -> PathBuf {
-    if let Some(dir) = resource_dir {
-        let p = dir.join("sidecar").join("opencode-agent.mjs");
-        if exists(&p) {
-            return p;
+    if prefer_resource {
+        if let Some(dir) = resource_dir {
+            let p = dir.join("sidecar").join("opencode-agent.mjs");
+            if exists(&p) {
+                return p;
+            }
         }
     }
     manifest_dir.join("..").join("sidecar").join("opencode-agent.mjs")
@@ -144,6 +151,9 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         |p| p.exists(),
         resource_dir,
         Path::new(env!("CARGO_MANIFEST_DIR")),
+        // debug 构建（tauri dev）＝仓内活脚本优先（repoRoot 推导对——见 sidecar_script_in 注）；
+        // release（打包）＝resource 优先。
+        !cfg!(debug_assertions),
     );
     let node = crate::agent::executable_for(&crate::agent::AgentBackend::Mock, |k| std::env::var(k).ok());
     let mcp_bridge = crate::agent::mcp_server_path(app)
@@ -744,7 +754,7 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
         // 语义（源码钉在案）；清单算不出/人没点头＝一颗档没动。
         if needs_code {
             rewind_gate(&root, id, &mode, &cp.prompt, cp.sha.as_deref().unwrap_or_default(),
-                &|f| crate::approval::request(&app, "agent.ocRewind", f, None))?; // 页内 JS 直调＝没有管道客户端脸：缺席⛔ 编一颗
+                &|f| crate::approval::request(&app, "agent.ocRewind", f, None, None))?; // 页内 JS 直调＝没有管道客户端脸：缺席⛔ 编一颗
         }
         // 「回滚本身可再回滚」：动代码面之前，先把**现文**保全成一颗影子 commit 并记进名册
         // （user_ordinal=0＝纯代码保全哨兵——不代表任何消息前态，会话档对它恒停用）。
@@ -891,17 +901,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// sidecar 脚本解析两支路：resource 在场用它，缺席退仓内 manifest_dir 相对位。
+    /// sidecar 脚本解析两档优先级＋两支路（r495 AI E2E 探针实锤修）：release＝resource 优先、
+    /// 缺席退仓内；debug（tauri dev）＝仓内活脚本优先——tauri-build 连 dev 也把 resource 拷进
+    /// target\debug，「resource 在场用它」让 dev 永不退仓内，而 sidecar 从副本位置推 repoRoot
+    /// （＝target\debug）⇒ opencode 解析序第 2 档（仓 node_modules）必 miss ⇒ spawn opencode
+    /// ENOENT。dev 用仓内活脚本，repoRoot 推导才对得上「仓 node_modules」那档。
     #[test]
-    fn sidecar_script_prefers_resource_then_falls_back_to_repo() {
+    fn sidecar_script_prefers_resource_in_release_and_repo_in_debug() {
         let res = PathBuf::from("C:/res");
         let man = PathBuf::from("D:/repo/src-tauri");
-        let got = sidecar_script_in(|p| p.starts_with("C:/res"), Some(res.clone()), &man);
+        // release：resource 在场用它
+        let got = sidecar_script_in(|p| p.starts_with("C:/res"), Some(res.clone()), &man, true);
         assert_eq!(got, res.join("sidecar").join("opencode-agent.mjs"));
-        let got = sidecar_script_in(|_| false, Some(res), &man);
+        // release：resource 缺席退仓内 manifest_dir 相对位
+        let got = sidecar_script_in(|_| false, Some(res), &man, true);
         assert_eq!(got, man.join("..").join("sidecar").join("opencode-agent.mjs"));
         // resource_dir 缺席（dev 异常形）同样退仓内
-        let got = sidecar_script_in(|_| true, None, &man);
+        let got = sidecar_script_in(|_| true, None, &man, true);
+        assert_eq!(got, man.join("..").join("sidecar").join("opencode-agent.mjs"));
+        // debug：resource 副本在场也用仓内活脚本（repoRoot 推导要对——ENOENT 那族的根）
+        let got = sidecar_script_in(|_| true, Some(PathBuf::from("C:/res")), &man, false);
         assert_eq!(got, man.join("..").join("sidecar").join("opencode-agent.mjs"));
     }
 
@@ -969,7 +988,7 @@ mod tests {
         // 挂一颗在途审批（二值卡族——装线对全家族同一机制，approval.rs 自己的钉管逐族）
         let (idtx, idrx) = mpsc::channel::<String>();
         let facts = approval::facts_for("fs.writeTextFile", &serde_json::json!({ "uri": "a.v", "content": "x" }));
-        let h = std::thread::spawn(move || approval::request_blocking("fs.writeTextFile", &facts, Duration::from_secs(30), &move |ev| {
+        let h = std::thread::spawn(move || approval::request_blocking("fs.writeTextFile", &facts, None, Duration::from_secs(30), &move |ev| {
             let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("卡没上屏");
@@ -980,7 +999,7 @@ mod tests {
         // ② 写成功 ⇒ 先写后收：收尸返回颗数，尸卡补答⛔ 结算（NOT_FOUND）
         let (idtx2, idrx2) = mpsc::channel::<String>();
         let facts2 = approval::facts_for("fs.delete", &serde_json::json!({ "uri": "b.v" }));
-        let h2 = std::thread::spawn(move || approval::request_blocking("fs.delete", &facts2, Duration::from_secs(30), &move |ev| {
+        let h2 = std::thread::spawn(move || approval::request_blocking("fs.delete", &facts2, None, Duration::from_secs(30), &move |ev| {
             let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).expect("卡二没上屏");

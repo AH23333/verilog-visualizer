@@ -9,11 +9,12 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import CanvasApp from '../canvas/CanvasApp';
 import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';
 import { requestCanvasCmd, type CanvasCmd } from './ideBus';   // R401／I4   // R381：命令面板＋文件快开（cmdk）
-import { isVerilogPath, isDomainBridgePath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）；解耦批：壳侧私有正则收编进主人
+import { isVerilogPath, isSandboxPath, isDomainBridgePath } from '../../shared/verilogDomain';   // R388：读分流域界主人（shared 唯一一份）；解耦批：壳侧私有正则收编进主人；用户反馈③：isSandboxPath＝绑定钮可绑域（.djs 沙盒档也吃子部件绑定）
 // 批次②：quick-open 文件域大脑（走树预算帽/MRU/rank 纯逻辑住 quickOpen.ts，本壳只接线）。
 import {
   walkQuickOpenFiles, parseMru, touchMruList, mruWeight,
   QUICKOPEN_MRU_KEY, QUICKOPEN_FILE_CAP, QUICKOPEN_DIR_CAP, type QuickOpenScan,
+  mapWithConcurrency, QUICKOPEN_CONCURRENCY,
 } from './quickOpen';
 import { SCAN_DEPTH } from '../../shared/projectScan';   // 深度帽话术（判据正本＝projectScan，⛔ 第二把尺）
 import DocApp from '../doc/DocApp';
@@ -26,7 +27,7 @@ import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次�
 import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel, saveAllDirty } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗；B37：全部保存同一颗保存臂）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
-import { showPick, showConfirm, type QuickPickItem } from './quickInput/quickInputService';
+import { showPick, showConfirm, getActiveRequest, type QuickPickItem } from './quickInput/quickInputService';
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
@@ -38,6 +39,9 @@ import { createWorkbenchReporter } from './workbenchContextReport';
 import { StatusCursor, StatusProblems, StatusLanguage, StatusTabSize, StatusEol, StatusEncoding, StatusBell } from './StatusBar';
 import { BOM_CHAR, detectEncodingOf } from './fileEncoding';   // B73：BOM 判据唯一主人（⛔ 壳里再写 '\uFEFF' 第二份）
 import { gotoLineInteractive } from './gotoLine';
+// 用户反馈③（2026-11-16）：源码格「部件绑定」钮走 bindingMenu 的 openBindingPicker——与资源管理器
+// 右键组/命令面板同一颗两级弹窗（实例清单→部件候选；⛔ 第二套绑定 UI）。
+import { openBindingPicker } from './bindingMenu';
 // B76：崩溃恢复——日记写/摘（脏格防抖）、恢复暂存（boot 摆上、装载即取）、alive 心跳（暴毙点名）。
 import { writeJournalEntry, clearJournalEntry, takeRestore, journalRootOf, setJournalRoot, markAlive, heartbeat, clearAlive, nonSelfAliveSnapshot, unchangedSince, readJournal, planRestore, clearJournal, stageRestore, HEARTBEAT_MS } from './crashRecovery';
 // B80：编辑器 viewState 持久记忆（光标/滚动/折叠——R423 那对 API 的持久版；纯逻辑住 viewStateMemory.ts）。
@@ -245,6 +249,10 @@ const AI_PANEL_WIDTH = 320;
 const THEME_KEY = 'vvh.ide.theme';
 /** R383：编辑器布局记忆键（面板/params 全量——会话恢复的主人）。 */
 const LAYOUT_KEY = 'vvh.wb.layout';
+/** R497 P0-8（wb34）：键按工程根分档——全局单键＝窗 A 的布局盖掉窗 B（nonSelfAliveSnapshot 证明
+ *  多窗在场）、冷启动回放别的工程的格（读盘失败横幅）。无根（web 壳/桥失败）＝'none' 档；旧全局
+ *  键不再读（跨工程污染⛔ 回潮；残档留置不删——静默清用户数据更坏）。 */
+const layoutKeyFor = (root: string | null | undefined): string => LAYOUT_KEY + ':' + (root || 'none');
 /** 空清单包（非桌面壳/桥失败两处的落底值——total 0・无帽话；真失败脸由 sideErr 说）。R368 起
  *  侧栏存整包（SourcesList/DocsList——节头计数要 total、节尾诚实注要 truncated），⛔ 再压成 string[]。 */
 const EMPTY_SOURCES: SourcesList = { sources: [], total: 0, truncated: false };
@@ -383,10 +391,11 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
       const w = wordAt(lineText, position.column);
       if (!w) return [];
       const scan = await walkQuickOpenFiles((p) => bridgeChildrenOf(p), {});
-      const bodies = await Promise.all(scan.files.filter(isVerilogPath).map(async (rel) => {
+      // R497（wb42 J-2）：读文件阶段与走树同把并发尺（⛔ 裸 Promise.all 瞬时 2 万枪）。
+      const bodies = await mapWithConcurrency(scan.files.filter(isVerilogPath), QUICKOPEN_CONCURRENCY, async (rel) => {
         try { return { rel, text: (await bridgeReadSource(rel)).content }; }
         catch { return { rel, text: null }; }   // 读不出＝诚实缺席（buildSymbolIndex 同款）
-      }));
+      });
       const out: import('monaco-editor/editor/editor.api.js').languages.Location[] = [];
       for (const b of bodies) {
         if (b.text === null) continue;
@@ -1363,15 +1372,39 @@ function SourcePanel(props: IDockviewPanelProps) {
         }} />
       )}
       {/* R367／#202：工具条——「编译并查看电路」把这份源码送上壳内画布格（ideBus 事件，
-          单 current 主人开格；⛔ location.href 整页跳拆壳）。Monaco 挂载点不动（hostRef 仍指 .vv-source）。
+          单 current 主人开格；⛔ location.href 整页跳拆壳）。
           R370：先存后编——编译吃的是盘上版本，脏不先存＝静默编旧文（「编译为什么不是我刚改的」
-          那族谎的预防）；存败＝错误脸在源码格说真话，画布不叫。 */}
+          那族谎的预防）；存败＝错误脸在源码格说真话，画布不叫。
+          用户反馈③（2026-11-16）：编译钮＝VS Code 运行钮脸——icon-only 绿 ▶ play＋tooltip/aria 话术保留；
+          🔒 DOM 首位＋.vv-source-act 类不动（r164/r370/p92 活闸点 .vv-source-head .vv-source-act 首匹配＝这颗）。 */}
       <div className="vv-source-head">
-        <button className="vv-source-act" onClick={async () => {
-          if (await saveDirtyNow()) requestIdeOpen({ kind: 'canvas', src: path, name: path });
-        }}>
-          <span className="codicon codicon-circuit-board" />{t('编译并查看电路')}
+        <button className="vv-source-act vv-source-run" data-workbench-source-run
+          title={t('编译并查看电路')} aria-label={t('编译并查看电路')} onClick={async () => {
+            if (await saveDirtyNow()) {
+              // 用户反馈⑤（2026-11-16）：编译输出进底面板 Output tab（编译直播通道）——
+              // 面板跟画布同拍打开（壳侧监听开面板切 output；存败不派——画布不叫伴开也不叫）。
+              window.dispatchEvent(new CustomEvent('vv-panel-focus-output'));
+              requestIdeOpen({ kind: 'canvas', src: path, name: path });
+            }
+          }}>
+          <span className="codicon codicon-play" />
         </button>
+        {/* 用户反馈③：部件绑定显眼入口——原只有资源管理器右键组/命令面板（用户原话「完全不显眼」）。
+            可绑域（.v/.sv/.vh＋.djs 沙盒档）才长；走 bindingMenu openBindingPicker 同一颗两级弹窗；
+            表改动→宿主 fsChanged 推送→壳 300ms 防抖 reload＝树刷新主人（onChanged 本格无树缓存可失效）。 */}
+        {(isVerilogPath(path) || isSandboxPath(path)) && (
+          <button className="vv-source-act vv-source-bindings" data-workbench-source-bindings
+            title={t('查看部件绑定')} aria-label={t('查看部件绑定')}
+            onClick={() => {
+              void openBindingPicker(path, {
+                note: flashNote,
+                openFile: (p: string) => requestIdeOpen({ kind: 'src', path: p }),
+                onChanged: () => { /* 表改动＝宿主 fsChanged→壳 reload 主人；树缓存不在这层 */ },
+              }).catch((e) => { flashNote(e instanceof Error ? e.message : String(e)); });
+            }}>
+            <span className="codicon codicon-link" />{t('部件绑定')}
+          </button>
+        )}
         {/* B68：差异钮（脏或 diff 开着才画——干净时 buffer≡磁盘，差异视图没东西可看〔⛔ 空脸装饰〕）。 */}
         {(isDirtyNow || diffOpen) && (
           <button className="vv-source-act" data-workbench-source-diff title={diffOpen ? t('返回编辑') : t('查看与磁盘差异')}
@@ -1526,6 +1559,9 @@ export default function IdeShell() {
   const [sources, setSources] = useState<SourcesList | null>(null);
   const [docs, setDocs] = useState<DocsList | null>(null);
   const [status, setStatus] = useState<ShellStatus | null>(null);
+  // R497 P0-8（wb34）：根到没到（bridgeStatus 结算即真——成败都算「到了」）。Dockview 挂载等它：
+  // 布局键按工程根分档，根未到就回放＝读错档/回放别工程的格；无壳（纯 web 形）reload 放行时同置。
+  const [statusKnown, setStatusKnown] = useState(false);
   // 批次②：fsChanged 拨脏——quick-open 缓存在下次开面板时重走（增量化：⛔ 每拍事件后台重走全树）。
   const quickDirty = useRef(true);
   const [sideErr, setSideErr] = useState<string | null>(null);
@@ -1749,6 +1785,14 @@ export default function IdeShell() {
     setPanelOpen(true);
     setPanelTab('terminal');
   };
+  // 用户反馈⑤（2026-11-16）：源码格「运行」钮的底面板伴开——编译输出进 Output tab（编译直播
+  // 通道：useHostCompile 发布→BottomPanel compile 臂流式；档案让位规则也在那侧）。开合主人
+  // 同一颗（panelOpen/panelTab 受控态——⛔ 面板内第二颗真源）。
+  useEffect(() => {
+    const on = (): void => { setPanelOpen(true); setPanelTab('output'); };
+    window.addEventListener('vv-panel-focus-output', on);
+    return () => window.removeEventListener('vv-panel-focus-output', on);
+  }, []);
   // R466（用户验收③）：「文件▸新建文件／新建文件夹」的外部触发信封——侧栏开到 explorer 档＋
   // 信封递 tree-u（UnifiedTree externalOp），树内 ExplorerOps openNamePrompt **同一颗主人**
   // （⛔ 第二套新建流程）。done 回执清信封（换档 remount ⛔ 重放旧信封再弹一次输入框）。
@@ -1827,10 +1871,12 @@ export default function IdeShell() {
     const root = status?.projectRoot ?? '';
     setJournalRoot(root);
     if (!root || crashBootRef.current) return;
-    crashBootRef.current = true;
     const snap = nonSelfAliveSnapshot();
     if (Object.keys(snap).length === 0) return;                            // 上次没别窗挂着＝正常关
     const timer = setTimeout(() => {
+      // R497 P0-5（wb34）：占旗挪进回调——旗在同步段打＝StrictMode 双跑「首跑占旗＋cleanup 杀表」，
+      // 二跑被旗挡死，崩溃恢复确认**永不弹**。旗＝表活着跑完这拍才算 boot。
+      crashBootRef.current = true;
       if (Object.keys(unchangedSince(snap)).length === 0) return;          // 别窗活着/正常关＝没话
       const entries = planRestore(readJournal(root));
       if (entries.length === 0) return;                                    // 暴毙但没未保存账＝没话
@@ -2051,15 +2097,16 @@ export default function IdeShell() {
    *  「清缓存重取根」也汇到这颗（uReload 计数递增→UnifiedTree 的缓存 effect——⛔ 第二套刷新入口）。 */
   const [uReload, setUReload] = useState(0);
   const reload = () => {
-    if (!getVsCodeApiOrNull()) return;
+    // R497 P0-8（wb34）：无壳＝根永远不会到——放行挂载（none 档），⛔ 卡死 Dockview。
+    if (!getVsCodeApiOrNull()) { setStatusKnown(true); return; }
     setSideErr(null);
     setUReload((n) => n + 1);
     bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r); })
-      .catch((e) => { if (alive.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
+      .catch((e: { message?: string } | null) => { if (alive.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
     bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r); })
-      .catch((e) => { if (alive.current) { setDocs(EMPTY_DOCS); setSideErr(why(e)); } });
-    bridgeStatus().then((s: ShellStatus) => { if (alive.current) setStatus(s); })
-      .catch(() => { if (alive.current) setStatus(null); });
+      .catch((e: { message?: string } | null) => { if (alive.current) { setDocs(EMPTY_DOCS); setSideErr(why(e)); } });
+    bridgeStatus().then((s: ShellStatus) => { if (alive.current) { setStatus(s); setStatusKnown(true); } })
+      .catch(() => { if (alive.current) { setStatus(null); setStatusKnown(true); } });
   };
   /** 树内文件操作落了盘 ⇒ 状态栏颗数这条**树外读数**跟着刷（r369 [s1] 实证：R387 懒树换代后产品
    *  操作只失效树的目录缓存，sources/docs 停在 boot 拍——删完档状态栏照念旧数）。⛔  bump uReload
@@ -2153,7 +2200,8 @@ export default function IdeShell() {
     // 源码格/画布格自动重编译重装载）。无档/坏档/空布局＝欢迎格缺省（⛔ 白屏）；⛔ 回放审计面板。
     let restored = false;
     try {
-      const saved = localStorage.getItem(LAYOUT_KEY);
+      // R497 P0-8（wb34）：分档键（layoutKeyFor）——全局单键＝冷启动回放别的工程的格（读盘失败横幅）。
+      const saved = localStorage.getItem(layoutKeyFor(status?.projectRoot));
       if (saved) {
         const layout = JSON.parse(saved);
         if (layout && typeof layout === 'object' && Array.isArray(layout.panels) && layout.panels.length > 0) {
@@ -2256,6 +2304,9 @@ export default function IdeShell() {
     zenMode: zen,
     // B28：面包屑显隐读数（渲染期现读档——toggle 广播拍带它换；⛔ 存 state＝第二颗真源）。
     breadcrumbsOn: readBreadcrumbsPref() ?? true,
+    // R497 P0-7（wb34）：模态层占线读数——palette/设置页两颗宿主 state 投影；quickInput 队列
+    //  由 onKey 现读 getActiveRequest（notify 只催 Layer 重渲染，壳的 ctx 不跟着重算，⛔ 读旧账）。
+    modalOpen: palette.open || settingsOpen,
     // 批次⑭／§6-B：开工程两臂走那颗共用决策（⛔ 直调 vvh_open_project 各开各的）；诚实回退那句上屏。
     openProject: () => { void openProjectWindow().then(reportOpenWindow); },
     reopenProject: () => { void openProjectWindow(status?.projectRoot ?? undefined).then(reportOpenWindow); },
@@ -2483,6 +2534,9 @@ export default function IdeShell() {
   useEffect(() => {
     const platform = currentPlatform();
     const onKey = (e: KeyboardEvent): void => {
+      // R497 P0-7（wb34）：模态层占线＝全局键位不拦（palette/设置页/quickInput 自己管键盘）——
+      // 否则面板开时 Ctrl+B/P/J 仍翻后台面板、quickInput 里 Ctrl+P 把文件面板叠到对话框上。
+      if (ctxRef.current.modalOpen || getActiveRequest() !== null) return;
       const cmd = resolveKeybinding(e, ctxRef.current, platform);
       if (!cmd) return;
       // VS Code 口径：已绑定命令命中即 preventDefault（哪怕执行炸）；审查修：执行走 runCommand
@@ -2735,19 +2789,26 @@ export default function IdeShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [api]：open* 是渲染期闭包，api 一变即重订
   }, [api]);
   // R383：布局变化→300ms 防抖写 localStorage（fromJSON 回放用；toJSON 全量含 params）。
+  // R497 P0-8（wb34）：键按工程根分档（layoutKeyFor——全局单键＝窗 A 盖窗 B）；效应按根重订
+  //  （换根换键）；防抖撞关窗（pagehide 前 timer 未到点）＝最后一改白摆——pagehide 冲账。
   useEffect(() => {
     if (!api) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const write = (): void => {
-      try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(api.toJSON())); } catch { /* 写不进＝内存里还留着 */ }
+      try { localStorage.setItem(layoutKeyFor(status?.projectRoot), JSON.stringify(api.toJSON())); } catch { /* 写不进＝内存里还留着 */ }
+    };
+    const flush = (): void => {
+      if (timer) { clearTimeout(timer); timer = null; write(); }
     };
     const ev = api.onDidLayoutChange(() => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(write, 300);
     });
+    window.addEventListener('pagehide', flush);
     write();
-    return () => { if (timer) clearTimeout(timer); ev.dispose(); };
-  }, [api]);
+    return () => { window.removeEventListener('pagehide', flush); if (timer) clearTimeout(timer); ev.dispose(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- status?.projectRoot＝键的分档维度（换根换键）
+  }, [api, status?.projectRoot]);
   // R422：脏关闭守卫接线——dockview 8.8.0 ⛔ 可取消的关闭事件（工单原设想的 onWillClosePanel 实读
   //   dist 不存在；× ＝.dv-default-tab-action 的 click→api.close，tab 条键盘 Delete/Backspace 走
   //   _closeTab）⇒ 在编辑容器装捕获层拦截（installCloseGuard：脏格 preventDefault 转三选确认，
@@ -2943,7 +3004,10 @@ export default function IdeShell() {
                 -1＝只程序聚焦，不进 Tab 序）。 */}
             {/* pinnedTabs 探针（回归批 2026-11-08）：community 版 dockview 无 PinnedTabs module，
                 开 pinnedTabs.enabled＝console 报错＋tab 渲染坏（r164 [2a]/[7b]/[26] 全红实证）——摘掉探因。 */}
-            <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />
+            {/* R497 P0-8（wb34）：挂载等根到（statusKnown）——onReady 回放读 layoutKeyFor(根) 分档键；
+                根未到就挂＝回放全局/none 档＝回放别工程的格（读盘失败横幅）。api 未挂期引导层照旧
+                不闪（editorEmpty 的 !!api 守卫——B5b 既有行为）。 */}
+            {statusKnown && <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />}
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
                 带它走——⛔ 第二颗 state）。 */}

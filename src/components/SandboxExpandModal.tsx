@@ -114,6 +114,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
     let timer = 0;
     let mountEl: HTMLElement | null = null;
     let clickHandler: ((ev: MouseEvent) => void) | null = null;
+    let ro: ResizeObserver | null = null;
     setRendering(true);
     setFailMsg(null);
     // 先让弹窗骨架上屏（下一帧），再跑同步布局管线 —— 大图 elk 秒级阻塞
@@ -146,6 +147,14 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
         if (!handle) { setRendering(false); return; }
         curHandle = handle;
         paperRef.current = handle.paper;
+        // 用户反馈②（2026-11-16）：dockview 布局变化（关侧边栏/底栏）让宿主变大，paper 的
+        // SVG 视口却是 fit 时 setDimensions 钉死的旧尺寸 ⇒ 内容在右/下被旧视口裁掉。
+        // RO 跟随宿主现尺寸（⛔ 回调里 scaleContentToFit——用户手动缩放不被布局变化推翻；
+        // 观察 host＝稳定节点，mount 每次渲染重建 ⛔ 观察 mount）。
+        ro = new ResizeObserver(() => {
+          try { handle!.paper.setDimensions(host.clientWidth || 720, host.clientHeight || 420); } catch { /* ignore */ }
+        });
+        ro.observe(host);
         setSkipped(handle.skippedWires);
         setSkippedDevs(handle.skippedDevices ?? 0);
         // R40 只读化（用户要求：展开图不需要组件拖动和开关交互，只保留点击
@@ -227,6 +236,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
       disposed = true;
       clearTimeout(timer);
       paperRef.current = null;
+      try { ro?.disconnect(); } catch { /* ignore */ }
       if (mountEl && clickHandler) { try { mountEl.removeEventListener('click', clickHandler, true); } catch { /* ignore */ } }
       try { handle?.circuit.shutdown(); } catch { /* ignore */ }
       try { handle?.paper.remove(); } catch { /* ignore */ }

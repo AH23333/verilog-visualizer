@@ -114,10 +114,23 @@ describe('hunt-多选批量：M3 剪切留板 / M4 目录台账按颗摘 / M12 �
   });
 
   it('M12：onMove 有真落定才两刷（landed 标志——旧判据 dirs 恒非空＝零成功也空刷）', () => {
-    const seg = segOf('UnifiedTree.tsx', 'const onMove', 4200);
+    // R497（wb39 C-1）追记：窗口 4200→5200——C-1 分脸在 onMove 内加了行，旧窗口够不到底
+    // （锚与判据原样，只是加长观察窗）。
+    const seg = segOf('UnifiedTree.tsx', 'const onMove', 5200);
     expect(seg, 'landed 标志声明').toContain('let landed = false;');
     expect(seg, '真落定记账').toContain('landed = true;');
     expect(seg, '两刷条件化（零成功成功＝⛔ 空刷状态栏——头注原话兑现）').toMatch(/if \(landed\) \{\s*\n\s*onFsChanged\?\.\(\);\s*\n\s*invalidateDirs/);
     expect(seg, '旧恒真判据摘除').not.toContain('if (dirs.size > 0) onFsChanged?.();');
+  });
+
+  it('R497 wb39 C-1：覆盖移动删源失败分脸（copy 已落＝两份说破＋照实刷）', () => {
+    const seg = segOf('UnifiedTree.tsx', 'const onMove', 5000);
+    expect(seg, '半边脸台账在册').toContain('const partials: string[] = [];');
+    expect(seg, 'copy 落定记号（删源失败前的盘面真值）').toContain('copyLanded = true;');
+    expect(seg, 'catch 分脸（半边进 partials，⛔ 混进「没能移动」装源没动过）').toContain('if (copyLanded) {');
+    expect(seg, '半边也是真落定（目标层已多一份＝要刷，⛔ 树不动装没发生）').toMatch(/if \(copyLanded\) \{\s*\n\s*landed = true;/);
+    expect(seg, '半边脸汇总键').toContain("t('有 {n} 颗覆盖移动删源失败——目标已是两份，请手动处理源：', { n: partials.length })");
+    const en = readFileSync(join(REPO, 'src', 'i18n', 'en.ts'), 'utf8');
+    expect(en).toContain("'有 {n} 颗覆盖移动删源失败——目标已是两份，请手动处理源：'");
   });
 });

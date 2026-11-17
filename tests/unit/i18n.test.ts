@@ -411,7 +411,9 @@ describe('R206／#143＋R224 下半：审批浮卡的 DOM 写入位全过 t()，
     // 锚点改钉合成式；本意不变（宿主串直灌 DOM ⛔ 回来）。
     // R436 本机信任域②：合成式头一颗换成 callerLine（哪颗进程在请求，pid＋进程名是纯数据、句子归 t()）——
     // 钉的是**整条数组的顺序**而⛔ "正文里出现过 callerLine"（把它挪到事实行之后＝人先批了才看见是谁）。
-    expect(src).toMatch(/detail: \[callerLine, outsideLine, warnLine, rendered\]\.filter\(Boolean\)\.join\('\\n'\)/);
+    // R491 §8.4-3：尾颗加 diffNoteLine（fs.writeTextFile 写前 diff 预览三态旗的诚实注——没给预览的那族
+    // ⛔ 静默；放事实行之后＝人先看它要动什么，再看为什么没给 diff）。
+    expect(src).toMatch(/detail: \[callerLine, outsideLine, warnLine, rendered, diffNoteLine\]\.filter\(Boolean\)\.join\('\\n'\)/);
     expect(src, '宿主又递句子了＝两壳两套话的现场回来了').not.toMatch(/textContent = ev\.detail/);
     // 认形状＝系统边界的活：事实形逐颗认得，认不出来一律折 none（⛔ 编一句假事实给人点头）。
     // Agent 地基线批①：exec 形补进守卫（R250 加的型这颗函数没跟上——opencode bash 问询折 exec 曾

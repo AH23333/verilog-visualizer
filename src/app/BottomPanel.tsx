@@ -28,9 +28,10 @@ import { requestIdeOpen } from './ideBus';
 import { linkifyOutput } from './outputLinks';
 // P5-7：终端 tab 本体（xterm 面板——会话/事件/门脸都住它，⛔ 本组件里再开桥）。
 import TerminalPanel from './TerminalPanel';
-// B62：输出多通道——agent/系统两路台账与「显示哪路」词表（编译路＝下方 snap 既有链⛔ 换源）。
+// B62：输出多通道——agent/系统两路台账与「显示哪路」词表（编译路＝直播/留档双源，用户反馈⑤）。
 import {
   type OutputChannel, agentChannelText, subscribeAgentChannel, clearAgentChannel, readSystemChannel,
+  compileLiveText, compileLiveRunning, subscribeCompileLive, clearCompileLive,
 } from './outputChannels';
 import { subscribeNoticeHistory } from './noticeService';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
@@ -109,11 +110,19 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   /** 刷新主人（三触发共用一颗）。失败：snap 一并清空＋错误脸说真话——⛔ 拿上一次的旧档装作新读。
-   *  R466③：成功读档顺手把 archivedAt 记进 archivedRef（编译完成枪的补读判据）。 */
+   *  R466③：成功读档顺手把 archivedAt 记进 archivedRef（编译完成枪的补读判据）。
+   *  用户反馈⑤（2026-11-16）：档案前进且不在编译＝直播让位（clearCompileLive——.vv/logs 留档是
+   *  跨窗正本，本窗直播 ⛔ 装新；在编期间档案再怎么动直播都钉着——流式不能被旧档顶掉）。 */
   const refresh = useCallback(() => {
     setErr(null);
     bridgeCompileLogSnapshot()
-      .then((s) => { if (alive.current) { setSnap(s); archivedRef.current = s.archivedAt ?? null; } })
+      .then((s) => {
+        if (!alive.current) return;
+        const advanced = (s.archivedAt ?? null) !== archivedRef.current;
+        setSnap(s);
+        archivedRef.current = s.archivedAt ?? null;
+        if (advanced && !compileLiveRunning()) clearCompileLive();
+      })
       .catch((e) => { if (alive.current) { setSnap(null); setErr(why(e)); } });
   }, []);
 
@@ -167,14 +176,18 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const groups = groupRows(filtered, view.groupMode);            // B41：模态分流（⛔ 组件里再写 if）
   // B23：输出查找派生（渲染期现算——⛔ 第二颗 state 存 hits；咬帽＝计数说破）。
   const outLog = snap?.log ?? '';
-  // B62：输出多通道（VS Code Output 的 channel 选择器——三路全真：编译＝snap 快照／agent＝
+  // B62：输出多通道（VS Code Output 的 channel 选择器——三路全真：编译＝直播/快照双源／agent＝
   //  事件流台账／系统＝通知历史账〔两路订阅跟上，⛔ 轮询〕）。词表住 outputChannels.ts。
   const [outChannel, setOutChannel] = useState<OutputChannel>('compile');
+  // 用户反馈⑤（2026-11-16）：编译直播通道（in-flight 的 yosysLog 流——模块台账，关面板不丢流；
+  //  重开接上现值）。compile 臂＝直播优先、留档兜底（在编＝流式；无直播＝.vv/logs 留档）。
+  const [liveText, setLiveText] = useState(() => compileLiveText());
+  useEffect(() => subscribeCompileLive(() => setLiveText(compileLiveText())), []);
   const [agentText, setAgentText] = useState(() => agentChannelText());
   const [sysText, setSysText] = useState(() => readSystemChannel());
   useEffect(() => subscribeAgentChannel(() => setAgentText(agentChannelText())), []);
   useEffect(() => subscribeNoticeHistory(() => setSysText(readSystemChannel())), []);
-  const channelRaw = outChannel === 'compile' ? outLog : outChannel === 'agent' ? agentText : sysText;
+  const channelRaw = outChannel === 'compile' ? (compileLiveRunning() || liveText !== '' ? liveText : outLog) : outChannel === 'agent' ? agentText : sysText;
   // B51：清空输出＝**视图级**清空（VS Code「Clear Output」——留档文件不动；snap 换身份〔下一次
   //  编译/手动刷新〕自动回真〔effect 在下〕，⛔ 装成「删了日志」）。B62：只管编译路（分路语义在下）。
   const [outCleared, setOutCleared] = useState(false);
@@ -429,6 +442,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
         </div>
       ) : (
         <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}
+          /* R497 P0-3（wb34）：terminal 档把输出体藏掉——不补＝两个 tabpanel 同屏（aria 还指 output tab）。 */
+          hidden={tab !== 'output'}
           onScroll={(e) => { followTailRef.current = isAtTail(e.currentTarget); }}>
           {err && outChannel === 'compile' ? (
             <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：')}{err}</p>

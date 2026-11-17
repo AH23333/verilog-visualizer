@@ -207,7 +207,10 @@ const agentAdapter: ChatModelAdapter = {
           dirty = true;
           wake?.();
         },
-      }, context)
+      }, context, abortSignal)
+      // R497 P0-6：abortSignal 进 host.run——abort 当场摘订阅＋resolve 本 Promise（旧行为：
+      // 订阅挂着等下一颗事件才醒，停止后永远不来事件＝await done 悬挂到关窗）。resolve 而非
+      // reject＝「停了」不是「失败了」（cancelled 徽章由 runtime 画，⛔ ⚠ 失败行冒充）。
       .then(() => { dead = true; settled = true; wake?.(); })
       .catch((err: unknown) => {
         // 失败原句进流（ChatPanel 同款 ⚠ 前缀）——⛔ 静默吞（失败装没发生＝编谎的另一半）
@@ -439,7 +442,11 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
           list="vv-oc-models"
           onChange={(e) => setModelDraft(e.target.value)}
           onBlur={() => void applyModel()}
-          onKeyDown={(e) => { if (e.key === 'Enter') void applyModel(); }}
+          onKeyDown={(e) => {
+            // R497 36§2：Enter 只做「离开焦点」这一件事（preventDefault 拦表单默认）——
+            // 旧版 onBlur＋Enter 双调 applyModel＝configure 竞跑两次（wb-found 36 号）。
+            if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
+          }}
           style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />
         {/* 块④：datalist 现读——sidecar 起服后 server /provider 拉来的平铺名册（已接/server默认
@@ -575,9 +582,11 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
           {shown}
         </pre>
       )}
-      {isEdit && typeof res?.old === 'string' && typeof res.content === 'string' && res.old.length + res.content.length <= 200000 && (
-        // Agent 地基线·批②第一块：逐块 diff 审阅（丢弃这块/全部丢弃/全新文件删档）——
+      {isEdit && typeof res?.old === 'string' && res.old.length > 0 && typeof res.content === 'string' && res.old.length + res.content.length <= 200000 && (
+        // Agent 地基线·批②第一块：逐块 diff 审阅（丢弃这块/全部丢弃）——
         // R391 的只读 jsdiff 段退役进 DiffReviewCard（200KB 守卫照旧：超大文件只读内容卡，⛔ 卡死整面板）。
+        // R497 P0-1（G-2）：old.length > 0 闸——old 空串（diff 未至兜底/跨轮重置/真新文件）前端
+        // 无法区分，一律退内容卡（⛔ 空串冒充「全新文件」给删档钮——wb-found 34 号 P0-1）。
         <DiffReviewCard path={path} oldText={res.old ?? ''} content={res.content ?? ''} />
       )}
     </div>
@@ -585,10 +594,10 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
 }
 
 const userRowStyle: React.CSSProperties = {
-  margin: '8px 0 2px', alignSelf: 'flex-end', maxWidth: '92%',
-  background: 'var(--ide-list-inactive-sel)', borderRadius: 8, padding: '5px 10px', fontSize: 12.5,
+  margin: '10px 0 2px', alignSelf: 'flex-end', maxWidth: '88%',
+  background: 'var(--ide-list-inactive-sel)', borderRadius: '4px 10px 10px 10px', padding: '5px 11px', fontSize: 12.5,
 };
-const assistantRowStyle: React.CSSProperties = { margin: '2px 0 8px', alignSelf: 'flex-start', maxWidth: '100%' };
+const assistantRowStyle: React.CSSProperties = { margin: '2px 0 10px', alignSelf: 'flex-start', maxWidth: '100%' };
 const runningHintStyle: React.CSSProperties = { color: 'var(--ide-chrome-muted)', fontSize: 12.5 };
 
 /** 用户消息（默认 Text 件＝p＋pre-line——真文字，⛔ 手搓）。data 锚＝闸数用户消息的活口（#153 纪律）。 */
@@ -650,7 +659,7 @@ function EmptyRunningHint() {
  *  渲染层自己的保险，⛔ 静默白格）。 */
 function AssistantMessage() {
   return (
-    <MessagePrimitive.Root style={assistantRowStyle}>
+    <MessagePrimitive.Root style={assistantRowStyle} data-workbench-ai-assistant-message="">
       <MessagePrimitive.Parts
         components={{
           Text: MarkdownText,
@@ -665,7 +674,8 @@ function AssistantMessage() {
   );
 }
 
-/** 输入面：Send（空串/运行中＝现成件自动停用）＋Cancel（不在跑＝现成件不画）。浏览器预览＝停用＋
+/** 输入面：Send（空串/运行中＝真禁用——@assistant-ui 禁用时连 onClick 都没有，点了也是空操作）＋
+ *  Cancel（恒渲染；不在跑＝disabled——现成件只停用不卸载）。浏览器预览＝停用＋
  *  占位句说真话（⛔ 假输入框——点了也发不出的摆设）。 */
 function ComposerRow({ noHost }: { noHost: boolean }) {
   return (
@@ -679,8 +689,9 @@ function ComposerRow({ noHost }: { noHost: boolean }) {
         style={{ flex: 1, minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
       />
       <ComposerPrimitive.Send
-        style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)' }}
+        style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)' }}
       >
+        <span className="codicon codicon-send" style={{ fontSize: 13 }} />
         {t('发送')}
       </ComposerPrimitive.Send>
       <ComposerPrimitive.Cancel
@@ -708,6 +719,11 @@ export default function AIPanel() {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div data-workbench-ai-panel style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {/* 用户反馈⑥：面板头——VS Code 面板标题脸（sparkle＋标题），原裸摆无题头退役。 */}
+        <div data-workbench-ai-header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 6px' }}>
+          <span className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} />
+          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
+        </div>
         <AgentStatusRow runtime={runtime} />
         {noHost && (
           <p data-workbench-ai-nohost style={{ flex: 'none', margin: 0, padding: '6px 12px', fontSize: 11.5, color: 'var(--ide-error)' }}>
@@ -717,7 +733,12 @@ export default function AIPanel() {
         <ThreadPrimitive.Root style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <ThreadPrimitive.Viewport autoScroll style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
             <ThreadPrimitive.Empty>
-              <p style={{ ...runningHintStyle, padding: '8px 0' }}>{t('问点什么，或让它改代码…')}</p>
+              {/* 用户反馈⑥：空态从一行小字升级成 Copilot Chat 问候脸（居中 sparkle＋引导句立式排）。 */}
+              <div data-workbench-ai-empty style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '24px 16px', textAlign: 'center' }}>
+                <span className="codicon codicon-sparkle" style={{ fontSize: 22, color: 'var(--ide-accent)' }} />
+                <span style={{ fontSize: 12.5, color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
+                <span style={runningHintStyle}>{t('问点什么，或让它改代码…')}</span>
+              </div>
             </ThreadPrimitive.Empty>
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
             {/* 块⑥：停止徽章（最新那轮被停＝在屏尾亮 ⏹；语义与让位规则见组件注） */}
