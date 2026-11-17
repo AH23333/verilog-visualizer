@@ -1,4 +1,15 @@
 /**
+ * R502-C（35§2「两套量纲」收口）：仿真速度滑条的共享量纲表——两条工具栏同投影，⛔ 各写一遍。
+ * 旧形漂移：编译模式 0.01 步快度归一（换算出任意整数 ms）vs 沙盒 5ms 量化＝同一设置两套精度。
+ * 收口形：5–200ms、5ms 量化、右滑更快（滑条吃翻转域 FLIP−ms）；默认 10ms（两模式同值）。
+ */
+export const SIM_SPEED_MIN_MS = 5;
+export const SIM_SPEED_MAX_MS = 200;
+export const SIM_SPEED_STEP_MS = 5;
+export const SIM_SPEED_FLIP_MS = SIM_SPEED_MIN_MS + SIM_SPEED_MAX_MS;   // 205：翻转域（右滑更快）
+export const SIM_SPEED_DEFAULT_MS = 10;
+
+/**
  * 仿真步进间隔的唯一写法。
  *
  * 上游 digitaljs 的定时器只在 start() 里读一次 `_interval_ms`：

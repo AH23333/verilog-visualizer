@@ -4,9 +4,8 @@
 // 样式照旧全部走 CSS 变量（与旧 TabBar leftSlot 同一套令牌）。
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
 import { Play, Pause, StepForward, AudioWaveform, SlidersHorizontal, Copy, Download, ChevronDown, RefreshCw } from 'lucide-react';
-
-const MIN_SPEED_MS = 5, MAX_SPEED_MS = 200;
 
 interface Props {
   simPaused: boolean;
@@ -114,7 +113,7 @@ export default function CanvasToolbar({
         onClick={onStepOnce}
         disabled={!simPaused}
         data-testid="sim-step"
-        title={simPaused ? 'Step one delta-cycle (F7)' : 'Pause first to step'}
+        title={simPaused ? t('单步执行一个增量周期（F7）') : t('先暂停才能单步')}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 4,
           padding: '4px 10px', border: '1px solid var(--accent)',
@@ -132,13 +131,13 @@ export default function CanvasToolbar({
       )}
       <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)' }}>
         {t('速度')}
-        {/* range value = "fastness": low ms = fast engine tick */}
+        {/* R502-C：5–200ms／5ms 量化＝沙盒同一张表（simClock 共享量纲，翻转域右滑更快）；
+            旧形 0.01 步快度归一产出任意整数 ms＝同一设置两套精度（35§2） */}
         <input
-          type="range" min={0} max={1} step={0.01}
-          value={(MAX_SPEED_MS - speedMs) / (MAX_SPEED_MS - MIN_SPEED_MS)}
+          type="range" min={SIM_SPEED_MIN_MS} max={SIM_SPEED_MAX_MS} step={SIM_SPEED_STEP_MS}
+          value={SIM_SPEED_FLIP_MS - speedMs}
           onChange={(e) => {
-            const t = parseFloat(e.target.value);
-            onSpeedChange(Math.round(MAX_SPEED_MS - t * (MAX_SPEED_MS - MIN_SPEED_MS)));
+            onSpeedChange(SIM_SPEED_FLIP_MS - Number(e.target.value));
           }}
           style={{ width: 90, accentColor: 'var(--accent)', cursor: 'pointer' }}
         />

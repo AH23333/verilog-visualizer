@@ -40,8 +40,9 @@ import { collectLegacyItems, markLegacyMigrated, dismissLegacyMigration } from '
 import { useVscodeTheme } from '../hooks/useVscodeTheme';
 import PartSearchDialog from '../components/PartSearchDialog';
 import { partSearchRegistry, isCanvasFindKey } from '../lib/partSearch';
+import { SIM_SPEED_DEFAULT_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（两模式默认同值 10ms）
 
-const DEFAULT_SPEED_MS = 10;
+const DEFAULT_SPEED_MS = SIM_SPEED_DEFAULT_MS;
 
 /** 宿主回执上行：两壳共用 acquireVsCodeApi().postMessage（桌面壳垫片同一条）；
  *  拿不到通道时静默跳过回执，⛔ 抛异常（浏览器预览 / 无头环境）。 */

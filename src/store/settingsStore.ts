@@ -8,6 +8,7 @@
 // 的投影保留（applyFontSize 落根字号），读写面不开。
 
 import type { HostConfig } from '../lib/host/host';
+import { SIM_SPEED_DEFAULT_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（两模式默认同值）
 
 export interface SandboxSettings {
   /** 网格间距（px） */
@@ -35,7 +36,7 @@ const DEFAULT_SANDBOX: SandboxSettings = {
   wireStyle: 'metro',
   defaultBits: 1,
   autoStartSim: true,
-  simSpeedMs: 10,
+  simSpeedMs: SIM_SPEED_DEFAULT_MS,
   foldConstants: true,
 };
 

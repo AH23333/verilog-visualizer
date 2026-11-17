@@ -2,6 +2,7 @@ import { Undo2, Play, Pause, StepForward, RotateCcw, Redo2, RotateCw, Save, Cpu,
   FunctionSquare, Download, FileCode, Link2, SlidersHorizontal, AudioWaveform } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { settingsStore, type SandboxSettings } from '../store/settingsStore';
+import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import type { SandboxFile } from '../store/sandboxStore';
 
@@ -75,14 +76,17 @@ function SandboxToolbar({
         >{running ? <><Pause size={13} /> {t('暂停')}</> : <><Play size={13} /> {t('运行')}</>}</button>
         <button
           onClick={handleStep}
+          disabled={running}
           data-testid="sim-step"
-          title={t('单步执行')}
+          title={running ? t('先暂停才能单步') : t('单步执行一个增量周期（F7）')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
             padding: '4px 10px', border: '1px solid var(--accent)',
-            borderRadius: 'var(--radius-sm)', cursor: 'pointer',
-            background: 'var(--accent)', color: 'var(--vscode-button-foreground, #fff)',
+            borderRadius: 'var(--radius-sm)', cursor: running ? 'not-allowed' : 'pointer',
+            background: running ? 'transparent' : 'var(--accent)',
+            color: running ? 'var(--text-muted)' : 'var(--vscode-button-foreground, #fff)',
             fontSize: 'var(--fs-xs)', fontWeight: 600,
+            opacity: running ? 0.45 : 1,
           }}
         ><StepForward size={13} /> {t('单步')}</button>
         <button
@@ -98,12 +102,13 @@ function SandboxToolbar({
         ><RotateCcw size={13} /></button>
         <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)' }}>
           {t('速度')}
-          {/* 5–200ms 量纲与编译模式一致（右滑更快）；滑条 min/max 是 r44[14]/r62 的锚点 */}
+          {/* R502-C：量纲进 simClock 共享表（与编译模式同一投影，翻转域右滑更快）；
+              滑条 min/max 是 r44[14]/r62 的锚点 */}
           <input
             data-testid="sim-speed"
-            type="range" min={5} max={200} step={5}
-            value={205 - settings.simSpeedMs}
-            onChange={(e) => settingsStore.setSandboxSettings({ simSpeedMs: 205 - Number(e.target.value) })}
+            type="range" min={SIM_SPEED_MIN_MS} max={SIM_SPEED_MAX_MS} step={SIM_SPEED_STEP_MS}
+            value={SIM_SPEED_FLIP_MS - settings.simSpeedMs}
+            onChange={(e) => settingsStore.setSandboxSettings({ simSpeedMs: SIM_SPEED_FLIP_MS - Number(e.target.value) })}
             style={{ width: 90, accentColor: 'var(--accent)', cursor: 'pointer' }}
           />
           <span style={{ minWidth: 46, color: 'var(--text)' }}>{settings.simSpeedMs} ms</span>

@@ -15,7 +15,9 @@ export const EN: Record<string, string> = {
 
   // ===== 沙盒工具条（SandboxToolbar） =====
   '运行 / 暂停仿真': 'Run / Pause simulation',
-  '单步执行': 'Step once',
+  // R502-C：单步两态键（两册同键同判据——旧「单步执行」单键随两态键退役摘除）
+  '单步执行一个增量周期（F7）': 'Step one delta-cycle (F7)',
+  '先暂停才能单步': 'Pause first to step',
   '复位仿真': 'Reset simulation',
   '波形监视器：实时查看连线电平时序': 'Waveform monitor: live wire level timing',
   '撤销 (Ctrl+Z)': 'Undo (Ctrl+Z)',
