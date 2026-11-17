@@ -9,6 +9,60 @@
 
 ---
 
+## [R500] — 2026-11-17 P2 尾巴批：wb-found 34~42 九档 P2 十四颗全量落刀（四批 A/B/C/D；全前端零 Rust，wb-found 47）
+
+> 批前清点 14 颗（44 号档去重正本）、四批实落 15 刀位（清点把 AIPanel 两小打磨并作一颗、落刀
+> 分两颗修，多修不漏修）。零 Rust 改动（cargo 434/0/1 跑作封印）；零工具面变动；en.ts 新键 5
+> 颗＋摘 1 颗；夹具＋24 格全先红后绿。
+>
+> **A 乱序守卫族 4 颗（`8a63bb8`）**——慢回包 ⛔ 盖新回包：SettingsPanel workbench per-key
+> commit `cfgSeqRef`（wb39§E-1）／StatusBar StatusProblems `let seq`／BottomPanel
+> `refreshSeq`／IdeShell `listSeq`（reload＋reloadCounts 共用；bridgeStatus 臂有意不进
+> seq——status 无乱序面）。夹具＝`staleReplyGuards.test.ts`（新 4 格，机制测＋源码锚双轨）。
+>
+> **B 面板打磨族 5 颗（`70b3f85`）**：statusDock 退避**先按当前档排枪再升档**（旧形
+> `retryDelay` 翻倍发生在首用前——首跑 6s、注释说 3s 起；且成功不复位——到过帽后永远 10s
+> 起）＋成功复位；StatusBar markNoticesSeen 出 `setState` updater；BottomPanel 不可跳行
+> `aria-disabled={r.line === null}`；AIPanel error 臂 ⚠ 文本补尾 `\n`（两行黏一行）；AIPanel
+> onChange 改草稿即清 modelErr。夹具＝`statusDockRetry.test.ts`＋`aiPanelPolish.test.ts`
+> （新）＋statusBar/bottomPanelProblems 追格；红正身 7 红（全是新格）。
+>
+> **C 键位＋搜索族 3 颗（`fb18cff`）**：①userKeymap 模块缓存（wb41§H-2）——
+> `resolveKeybinding` 每键现读＝旧形每键同步 localStorage.getItem＋JSON.parse（编辑器打字
+> 高频键流全走这颗）；缓存住模块级、只在写路径失效（set/clear/clearAll 全走 writeKeymap
+> 同步换）；旁路直改不被看见＝桌面壳单窗前提（wb35§0）；测试面复位钩
+> `resetUserKeymapCacheForTest`（harness beforeEach 全复位）。②wholeWord 引擎差异上屏
+> （wb37§2.1）——归因算子 `isBoundaryEngineMiss`：wholeWord 且「去 \b 包夹的原样正则能整段
+> 命中、带 \b 的不能」⇒ 引擎差异（全换〔Rust 宿主〕\b Unicode 感知能中；单换〔前端验证〕
+> JS \b 按 ASCII 词字符拒——CJK 检索词是实证例）；SearchView replaceOneHit 据此分脸——
+> 引擎差异那颗指路「请用「全部替换」」（旧形只有「内容对不上（扫描后动过）」一句＝拿错
+> 病因糊人），真对不上才说跳过。③undo 重试收敛（wb37§2.2）——`undoRetries` 计数（push/set/
+> 成功清零；≥2 次起换句「已连续失败 {n} 次——可再试，或走各文件「上一版」逐档退」，⛔ 每次
+> 复读同一句）；新批入账重计。
+>
+> **D 导出下拉＋浅档分色＋互指 3 颗（`faae55b`）**：①CanvasToolbar 导出下拉 Esc 收起
+> （exportOpen 时 window keydown——旧形只有点外部 mousedown 一条收路）＋下拉项 hover 出
+> CSS 类 `.canvas-export-item`（旧形 onMouseEnter/onMouseLeave JS 手摇 style.background，
+> 键盘焦点态永远拿不到；底色进类＝内联不再压 :hover）。②themeTokens 两颗浅档分色（35§3
+> 两档同值遗产——非 VS Code 原值豁免面）：`--vv-fg-ai-approval` light `#f0a35e`→`#b45309`
+> （on 白底 ≈1.98→**5.03:1**，HITL 审批强调色）；`--vv-shadow-palette` light rgba 0.45→
+> 0.18（浅底阴影减淡）；dark/hcDark ⛔ 动（themeB74 hcDark 清单原样）。③双画布导出互指
+> 说破（35§2）：「JSON」两处不同物（编译模式 `.json`＝电路数据快照；沙盒 `.djs`＝电路文档
+> 含引用部件定义）——两处 tooltip 互指＋「是两种产物」；en.ts 旧 djs 键摘除、两新键补译。
+>
+> **跳过 9 项各有实据（⛔ 「没看见」）**：Enter/blur 双调（R497 已修 AIPanel:447-448）／
+> StoppedBadge title（:632 在场）／空 pre（B62 空脸分路在场）／SandboxExpandModal 监听
+> 清理（disposed 旗链已覆盖）／`__innerPaper` 测试钩子（5 个真机脚本依赖，随弹窗销毁
+> delete）／CommandPalette 300×3（头注已说破）／布局防抖强杀（pagehide 冲账 IdeShell:2811）
+> ／**两套量纲挪 R502 A1**（sim 控制族同刀——35§2 自己的裁夺）／diff 分档另裁（视觉判据
+> 缺真机走查）。名册零票面变更（open 仍仅 #161/#181 常设）。
+>
+> 终验：vitest 全套 **2855/2855 零假红**（2831＋24 新格对账吻合：A4＋B7＋C7＋D6）＋cargo
+> **434/0/1**（零 Rust 改动封印）＋tsc 0。下一棒（用户裁「依次全部」）：R501 37§1 完整
+> 宿主侧撤销（新 RPC undoReplaceBatch 族）→ R502 A1 仿真族（两套量纲并入）。
+
+---
+
 ## [R499] — 2026-11-17 换根让柄收口：R498-B 挂账清偿——两颗持柄者（audit LIVE 活柄＋opencode sidecar 整树）＋EOF 报丧认领门（wb-found 46）
 
 > R498-B（45 号档 §7 立案：换根后旧根 audit trace 句柄未释放→证人目录删不掉）清偿。杀树对照定案
