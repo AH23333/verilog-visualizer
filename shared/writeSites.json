@@ -788,6 +788,15 @@
       "why": "P5-5 上桌即挂网（替换是覆盖式写——盖前留版是这颗的半条命）"
     },
     {
+      "file": "src-tauri/src/search.rs",
+      "n": 2,
+      "at": "crate::snapshots::write_with_snapshot(root, &target, &bytes)",
+      "what": "undoReplaceBatch：全换撤销的逐档盖回（R501／wb37 §1 修法 2——写前正文从撤销包 .vv/undo-batch/<id>/<rel> 读回；这枪自己也走网＝撤销错了还能再退）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "R501 上桌即挂网（盖回＝覆盖式写——被盖掉的「替换后」正文留成版）"
+    },
+    {
       "file": "extension/src/toolsDomain.ts",
       "n": 1,
       "at": "writeFile: async (p, c) => { await vscode.workspace.fs.writeFile(vscode.Uri.file(p), c); }",
@@ -871,6 +880,15 @@
       "class": "写盘适配器",
       "net": "done",
       "why": "CF-H1 谓词扩容新点名。"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 12,
+      "at": "atomic_write(&slot, bytes)",
+      "what": "R501 撤销捆绑包：全换写前正文逐档存进 .vv/undo-batch/<id>/<rel>（原子落盘——半截包＝撤销读到截断的「替换前」正文，⛔）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "包本体是回退证据（撤销射程＝真实改动集合，⛔ 受 KEEP_SNAPSHOTS 剪枝——大批的写前槽在替换途中就被剪掉，37 号档 §1 那句自陈的现读修正）；⑧ 那格网本体档的豁免同族。"
     }
   ]
 }

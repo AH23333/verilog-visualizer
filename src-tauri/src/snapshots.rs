@@ -354,6 +354,43 @@ fn prune(root: &Path) {
     }
 }
 
+// ── R501（wb37 §1 修法 2）：全换的撤销捆绑包（`.vv/undo-batch/<id>/<rel>`）──────────────
+/// 为什么快照网的槽（`.vv/snapshots/<seq>`）⛔ 担这颗活：`KEEP_SNAPSHOTS=20` 的剪枝帽在
+/// 「每枪一颗槽」的口径下，>20 档的大批替换**替换途中**就把前头档的写前槽剪掉——「网里
+/// 各档有上一版可退」对大批是空话（37 号档 §1 那句自陈的现读修正）。撤销包单独一棵、
+/// ⛔ 受 KEEP 剪枝、只留最近一批（新批起批＝旧包整批让位）；档数与字节随批次走——
+/// 撤销射程＝真实改动集合（search.rs 的 replace_at 逐档交进来）。
+
+/// 撤销包整棵根（一层台账的纪律：起批清旧包＋撤销出账收整棵，盘上恒 ≤ 一批）。
+pub(crate) fn undo_batches_root(root: &Path) -> PathBuf {
+    root.join(".vv").join("undo-batch")
+}
+
+/// 某批撤销包的根（不存在＝那批没有可撤销的在场）。
+pub(crate) fn undo_bundle_dir(root: &Path, id: u64) -> PathBuf {
+    undo_batches_root(root).join(id.to_string())
+}
+
+/// 撤销包的批次号（进程内单调；重启归 1——起批先清包 ⇒ 旧包⛔ 被新号误领）。
+static UNDO_BATCH_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// 起批：清旧包（新批顶旧批）＋起号。号由调用方进回包，`undoReplaceBatch` 按号找包。
+pub(crate) fn begin_undo_batch(root: &Path) -> u64 {
+    let id = UNDO_BATCH_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+    let _ = fs::remove_dir_all(undo_batches_root(root));
+    id
+}
+
+/// 全换写前正文逐档进包（原子落盘——半截包＝撤销读到截断的「替换前」正文，⛔）。
+/// 调用方在快照网写**之前**调：包写不成 ⇒ 那一档没动盘、整单照崩（search.rs 的形）。
+pub(crate) fn write_undo_bundle(root: &Path, id: u64, rel: &str, bytes: &[u8]) -> std::io::Result<()> {
+    let slot = undo_bundle_dir(root, id).join(rel);
+    if let Some(parent) = slot.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    atomic_write(&slot, bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -644,6 +681,22 @@ mod tests {
         // 目标档本体＝某一枪的整颗正文（⛔ 半截／两枪字节交织）。
         let final_body = fs::read_to_string(root.join("top.djs")).unwrap();
         assert!((0..N).any(|i| final_body == format!("NEW{i}")), "正文被撕/交织：{final_body:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501（wb37 §1 修法 2）：撤销捆绑包——写前正文原子进包、起批清旧包（一层台账）、号单调。
+    #[test]
+    fn undo_bundle_roundtrip_and_supersede() {
+        let root = tmp("undobundle");
+        let id1 = begin_undo_batch(&root);
+        write_undo_bundle(&root, id1, "src/a.v", b"old bytes").unwrap();
+        assert_eq!(fs::read(undo_bundle_dir(&root, id1).join("src/a.v")).unwrap(), b"old bytes", "包里逐档按 rel 存");
+        // 新批顶旧批：整棵让位（盘上恒 ≤ 一批）；号单调。
+        let id2 = begin_undo_batch(&root);
+        assert!(id2 > id1, "批次号单调：{id1} → {id2}");
+        assert!(!undo_bundle_dir(&root, id1).join("src/a.v").exists(), "旧包让位（一层台账）");
+        write_undo_bundle(&root, id2, "a.v", b"x").unwrap();
+        assert!(undo_bundle_dir(&root, id2).join("a.v").is_file(), "新包在位");
         let _ = fs::remove_dir_all(&root);
     }
 }

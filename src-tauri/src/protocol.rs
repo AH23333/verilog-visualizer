@@ -9441,6 +9441,13 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // P5-5：替换（搜索面板的另一半——只搜不替的搜索栏是个半残）。同 search.rs 同一趟走树同一套帽；
         // 写盘逐档走快照网（writeSites 在册）；确认 UX 归前端（deskLocal 一族：按钮那击＝人）。
         "replaceInProject" => crate::search::replace_at(root, &args),
+        // R501／wb37 §1 修法 2：全换的宿主侧撤销（deskLocal，R368 形——名册/登记口径见
+        // create_file_at 头上那段；本批登记在 tauriMirror/vscodeShell 的 DESK_LOCAL_RPC）。
+        // 前端那层撤销快照只建在搜索展示列上（200 帽折头）⇒ 大工程撤销后部分文件仍是替换后
+        // 内容；且快照 KEEP=20 的大批在替换途中就把前头档的写前槽剪掉。修＝替换逐档把写前
+        // **字节**存进撤销包（`.vv/undo-batch/<id>/<rel>`——⛔ 受 KEEP 剪枝），这颗臂按回包
+        // batchId 逐档盖回（盖回这枪自己走网＝撤销错了还能再退）。
+        "undoReplaceBatch" => crate::search::undo_replace_batch(root, &args),
         // P5-7：集成终端（term.rs 一颗臂全收——open/write/read/resize/close/list 走 op 分派；默认关＝
         // verilogViz.terminal.enabled 闸；字节透传 base64，⛔ UTF-8 假设）。
         "termControl" => crate::term::term_control(root, &args),

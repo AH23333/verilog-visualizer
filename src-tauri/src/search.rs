@@ -381,7 +381,10 @@ fn expand_js_replacement(template: &str, caps: &regex::Captures) -> String {
 ///（`split_inclusive` 拆 `体+止`，匹配只吃体——CRLF 档⛔ 被改成 LF）。
 /// 返回 Ok(None)＝跳读（超帽/二进制/读不动，与搜索同族沉默）／Ok(Some(n))；写炸＝Err（调用方整单照崩——
 /// 替换半路上的单档写失败⛔ 静默：已写的几档在快照网里，告诉用户哪颗炸了）。
-fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str, regex_on: bool) -> Result<Option<usize>, String> {
+/// R501（wb37 §1 修法 2）：首颗改动档那拍起撤销批（`undo_batch`：起批清旧包＝一层台账），
+/// 写前**字节**先原子进包（`.vv/undo-batch/<id>/<rel>`——⛔ 受快照 KEEP 剪枝，大批的撤销射程）；
+/// 包写不成 ⇒ 这一档没动盘（⛔ 「已写的几档可退」罩不住包外那颗）。
+fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str, regex_on: bool, undo_batch: &mut Option<u64>) -> Result<Option<usize>, String> {
     let path = root.join(rel);
     let Ok(meta) = fs::metadata(&path) else { return Ok(None) };
     if !meta.is_file() || meta.len() > SEARCH_FILE_BYTES_CAP { return Ok(None); }
@@ -416,6 +419,11 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
     if count == 0 {
         return Ok(Some(0));
     }
+    if undo_batch.is_none() {
+        *undo_batch = Some(crate::snapshots::begin_undo_batch(root));
+    }
+    crate::snapshots::write_undo_bundle(root, undo_batch.unwrap(), rel, &bytes)
+        .map_err(|e| format!("{rel}：写撤销包失败（这一枪没写盘）：{e}"))?;
     crate::snapshots::write_with_snapshot(root, &path, out.as_bytes())
         .map_err(|e| format!("{rel}：写盘失败（已写的几档在快照网里可退）：{e}"))?;
     Ok(Some(count))
@@ -425,9 +433,10 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
 /// 实参：`query`／`replacement`（必填字符串——replacement 空串＝删除命中，是合法语义）、
 /// `caseSensitive`／`regex`／`wholeWord`（可选布尔）、`include`／`exclude`（glob 数组，判据同上）。
 /// 回包：`{ filesChanged, replacements, files: [{file, count}]（展示列帽 200，`filesTruncated` 分家说真话）,
-/// truncated, truncatedReason, scannedFiles }`——truncatedReason 在搜索那四颗上加 `"replace"`（总处数帽）。
+/// truncated, truncatedReason, scannedFiles, batchId }`——truncatedReason 在搜索那四颗上加 `"replace"`（总处数帽）；
+/// `batchId`＝撤销批的号（R501：有改动 ⇒ >0，前端拿它打 `undoReplaceBatch`；零改动 ⇒ 0）。
 /// ⚠ 截断语义的诚实版：truncated 的「没跑完」指**动作没跑完**（帽咬在替换半路上＝已换的是真换了，
-/// 快照网里各档有上一版可退）；`filesTruncated` 只是展示列折头。
+/// 撤销包里有它们的写前正文可退）；`filesTruncated` 只是展示列折头（⛔ 波及撤销射程）。
 pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
     const METHOD: &str = "replaceInProject";
     let query = match args.get("query") {
@@ -469,12 +478,14 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
     let mut scanned = 0usize;
     let mut bytes_charged = 0u64;
     let mut reason: Option<&'static str> = None;
+    // R501：撤销批的号——首颗改动档那拍才起（起批＝清旧包；零改动批⛔ 动别人的撤销台账）。
+    let mut undo_batch: Option<u64> = None;
     for rel in &files {
         if bytes_charged >= SEARCH_SCAN_BYTES_CAP { reason = Some("bytes"); break; }
         scanned += 1;
         // 字节预算先记账（replace_in_file 内部读盘——颗数与搜索同尺：读多少报多少）
         if let Ok(meta) = fs::metadata(root.join(rel)) { if meta.is_file() { bytes_charged += meta.len().min(SEARCH_FILE_BYTES_CAP); } }
-        match replace_in_file(root, rel, &re, &replacement, regex_on)? {
+        match replace_in_file(root, rel, &re, &replacement, regex_on, &mut undo_batch)? {
             None => {}
             Some(0) => {}
             Some(n) => {
@@ -497,7 +508,78 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
         "truncated": reason.is_some(),
         "truncatedReason": reason,
         "scannedFiles": scanned,
+        "batchId": undo_batch.unwrap_or(0),
     }))
+}
+
+/// `undoReplaceBatch` 实装（deskLocal，R501／wb37 §1 修法 2）：全换的宿主侧撤销——把最近
+/// 一批逐档盖回**写前**正文（`replace_at` 起批时逐档存进 `.vv/undo-batch/<id>/<rel>`——
+/// 字节原样、⛔ 受快照 KEEP 剪枝； KEEP=20 的大批连「快照网里有上一版」都是空话，见
+/// snapshots.rs 那段现读修正）。实参 `batchId`＝replaceInProject 回包那颗：对不上＝新批
+/// 顶掉／已撤销过／零改动批——照实 NOT_FOUND（⛔ 拿「最近一批」顶名退）。盖回这枪自己
+/// 走快照网＝「撤销错了」还能再退（⛔ 第二条撤销通道）。回包
+/// `{ restored, failed: [{file, reason}] }`：`failed` 非空 ⇒ 包留着可重试（重试＝再打同一颗
+/// batchId，盖回过的档再盖一遍幂等）；全清 ⇒ 包出账（整棵收走）。
+pub fn undo_replace_batch(root: &Path, args: &Value) -> Result<Value, String> {
+    const METHOD: &str = "undoReplaceBatch";
+    let id = match args.get("batchId") {
+        None | Some(Value::Null) => return Err(errf("BAD_ARGS", format!("{METHOD} 缺实参 batchId（要撤销哪一批——replaceInProject 回包那颗）"))),
+        Some(v) => match v.as_u64() {
+            Some(n) => n,
+            None => return Err(errf("BAD_ARGS", format!("{METHOD} 的 batchId 要数字（replaceInProject 回包那颗），交来{}", shape_name(v)))),
+        },
+    };
+    if id == 0 {
+        return Err(errf("BAD_ARGS", format!("{METHOD} 的 batchId 是 0（那批零改动——没有可撤销的东西）")));
+    }
+    let bundle = crate::snapshots::undo_bundle_dir(root, id);
+    if !bundle.is_dir() {
+        return Err(errf("NOT_FOUND", format!("{METHOD} 没退：第 {id} 批的撤销包不在（只留最近一批——新批顶了它、已撤销过，或那批零改动）")));
+    }
+    // 包内清单（递归收 rel、排序＝盖回次序确定）。包是我们自己写的（rel 来自 walk_files 的
+    // 工程内路径），⛔ 再当不可信输入重验——但包可能被手改/损坏：读不动/超帽的那颗照实进 failed。
+    let mut rels: Vec<String> = Vec::new();
+    collect_bundle_rels(&bundle, &bundle, &mut rels);
+    rels.sort();
+    let mut restored = 0usize;
+    let mut failed: Vec<Value> = Vec::new();
+    for rel in rels {
+        let src = bundle.join(&rel);
+        let target = root.join(&rel);
+        let outcome = fs::metadata(&src)
+            .map_err(|e| format!("读撤销包里的 {rel} 失败：{e}"))
+            .and_then(|m| if m.len() > SEARCH_FILE_BYTES_CAP {
+                Err(format!("撤销包里的 {rel} 有 {} 字节，超过单档帽 {SEARCH_FILE_BYTES_CAP}（包损坏？）", m.len()))
+            } else { Ok(()) })
+            .and_then(|()| fs::read(&src).map_err(|e| format!("读撤销包里的 {rel} 失败：{e}")))
+            .and_then(|bytes| crate::snapshots::write_with_snapshot(root, &target, &bytes)
+                .map_err(|e| format!("{rel}：盖回失败（这一枪没动盘）：{e}")));
+        match outcome {
+            Ok(_) => restored += 1,
+            Err(reason) => failed.push(json!({ "file": rel, "reason": reason })),
+        }
+    }
+    if failed.is_empty() {
+        // 出账：整棵收走（「已撤销」的当场下落）。收不走只出声——内容已盖回，包留着无害，
+        // 下次起批会清（⛔ 把撤销成功说成失败）。
+        if let Err(e) = fs::remove_dir_all(crate::snapshots::undo_batches_root(root)) {
+            eprintln!("[vv-host] 撤销包出账失败（内容已盖回——包留着，下次起批会清）: {e}");
+        }
+    }
+    Ok(json!({ "restored": restored, "failed": failed }))
+}
+
+/// 撤销包内递归收 rel（包根相对路径，`/` 分隔——与 write_undo_bundle 的 rel 同口径）。
+fn collect_bundle_rels(base: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_bundle_rels(base, &path, out);
+        } else if let Ok(rel) = path.strip_prefix(base) {
+            out.push(rel.to_string_lossy().replace('\\', "/"));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -630,6 +712,152 @@ mod tests {
         assert_eq!(r["filesChanged"], json!(1));
         assert_eq!(std::fs::read_to_string(root.join("src/a.v")).unwrap(), "bar\n");
         assert_eq!(std::fs::read_to_string(root.join("gen/b.v")).unwrap(), "foo\n", "exclude 的档一颗字节没动");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501（wb37 §1 修法 2）：全换的宿主侧撤销——回包起批号（batchId）。红步先行：
+    /// 有改动文件在场 ⇒ 回包必须带撤销批的号（前端拿它打 undoReplaceBatch）；
+    /// 零改动 ⇒ 0（撤销台账上没有它——「替了 0 处」不值得一颗撤销钮）。
+    #[test]
+    fn replace_receipt_carries_the_undo_batch_id() {
+        let root = temp_root("undoid");
+        put(&root, "a.v", b"foo\n");
+        let r = replace_at(&root, &q("foo", json!({ "replacement": "bar" }))).unwrap();
+        assert!(r["batchId"].as_u64().unwrap_or(0) > 0, "有改动 ⇒ 起了批：{r}");
+        let none = replace_at(&root, &q("zzz-not-there", json!({ "replacement": "bar" }))).unwrap();
+        assert_eq!(none["batchId"], json!(0), "零改动 ⇒ 不起批（撤销台账上没有它）");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501：撤销盖回＝**字节级**写前正文（CRLF 原样——前端文本快照那族会过 UTF-8 文本轮）；
+    /// 全清 ⇒ 包出账；再撤销同一批 ⇒ NOT_FOUND。
+    #[test]
+    fn undo_replace_batch_restores_pre_replace_bytes() {
+        let root = temp_root("undo");
+        put(&root, "a.v", b"wire foo;\r\nwire bar;\r\n");
+        put(&root, "b.v", b"foo foo\n");
+        let r = replace_at(&root, &q("foo", json!({ "replacement": "x" }))).unwrap();
+        let id = r["batchId"].as_u64().expect("回包要有 batchId");
+        assert!(id > 0, "有改动 ⇒ 起了批：{r}");
+        assert_eq!(fs::read(&root.join("a.v")).unwrap(), b"wire x;\r\nwire bar;\r\n", "CRLF 档行终止符原样（替换侧口径）");
+        let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
+        assert_eq!(u["restored"], json!(2), "{u}");
+        assert_eq!(u["failed"].as_array().unwrap().len(), 0, "{u}");
+        assert_eq!(fs::read(&root.join("a.v")).unwrap(), b"wire foo;\r\nwire bar;\r\n", "盖回＝字节级写前正文（CRLF 一颗不动）");
+        assert_eq!(fs::read(&root.join("b.v")).unwrap(), b"foo foo\n");
+        assert!(!crate::snapshots::undo_bundle_dir(&root, id).exists(), "全清 ⇒ 撤销包出账");
+        let again = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap_err();
+        assert!(again.contains("NOT_FOUND"), "出账后再撤销＝NOT_FOUND：{again}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501 的**主证人**：一批 210 档——同时压过展示列帽（FILES_LIST_CAP=200：files 列折头、
+    /// filesTruncated 说真话）与快照剪枝帽（KEEP_SNAPSHOTS=20：若撤销走快照槽那套，前 190 档
+    /// 的写前槽在替换途中就被剪掉＝撤销射程空头）。撤销包单独一棵 ⇒ 全量 210 档盖回。
+    #[test]
+    fn undo_covers_whole_batch_beyond_display_and_keep_caps() {
+        let root = temp_root("undobig");
+        for i in 0..210 {
+            put(&root, &format!("f{i:03}.v"), b"needle\n");
+        }
+        let r = replace_at(&root, &q("needle", json!({ "replacement": "done" }))).unwrap();
+        assert_eq!(r["filesChanged"], json!(210));
+        assert_eq!(r["files"].as_array().unwrap().len(), 200, "展示列帽折头");
+        assert_eq!(r["filesTruncated"], json!(true), "折头说真话");
+        let id = r["batchId"].as_u64().unwrap();
+        assert!(id > 0);
+        let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
+        assert_eq!(u["restored"], json!(210), "撤销射程＝全量改动档（⛔ 展示列/KEEP 帽波及）：{u}");
+        for i in 0..210 {
+            assert_eq!(fs::read(root.join(format!("f{i:03}.v"))).unwrap(), b"needle\n", "f{i:03}.v 没盖回");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501：撤销与**替换后的后续手改**各自安好——盖回写前正文这枪自己走网（手改那版进快照网，
+    /// 「撤销错了」还能退）；盖回结果＝写前正文（⛔ 把手改留住）。
+    #[test]
+    fn undo_restores_after_intermediate_edits() {
+        let root = temp_root("undomid");
+        put(&root, "a.v", b"one\n");
+        let r = replace_at(&root, &q("one", json!({ "replacement": "two" }))).unwrap();
+        let id = r["batchId"].as_u64().unwrap();
+        // 替换后用户又手改（经网写——桥 writeTextFile 同一张网）
+        crate::snapshots::write_with_snapshot(&root, &root.join("a.v"), b"three").unwrap();
+        let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
+        assert_eq!(u["restored"], json!(1), "{u}");
+        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "one\n", "盖回＝替换前正文");
+        // 手改那版（three）留在快照网里——「上一版」退得回去（盖回这枪自己也走网）
+        let idx = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
+        assert!(idx.contains("a.v"), "盖回那枪走了网（手改版在槽里可退）");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501：实参三脸照实——缺 batchId／非数字＝BAD_ARGS；0＝BAD_ARGS；号对不上包＝NOT_FOUND。
+    #[test]
+    fn undo_stale_id_and_bad_args_refused() {
+        let root = temp_root("undoidx");
+        put(&root, "a.v", b"foo\n");
+        let r = replace_at(&root, &q("foo", json!({ "replacement": "bar" }))).unwrap();
+        let id = r["batchId"].as_u64().unwrap();
+        for (args, want) in [
+            (json!({}), "BAD_ARGS"),
+            (json!({ "batchId": "3" }), "BAD_ARGS"),
+            (json!({ "batchId": 0 }), "BAD_ARGS"),
+            (json!({ "batchId": id + 999 }), "NOT_FOUND"),
+        ] {
+            let e = undo_replace_batch(&root, &args).unwrap_err();
+            assert!(e.contains(want), "交 {args} 期望 {want}，实到 {e}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501：一层台账——新批顶旧批（旧包整棵让位 ⇒ 旧 batchId 的撤销＝NOT_FOUND，
+    /// ⛔ 拿新包顶旧名退）；新批自己的撤销照常。
+    #[test]
+    fn new_batch_supersedes_old_bundle() {
+        let root = temp_root("undosup");
+        put(&root, "a.v", b"alpha\n");
+        let r1 = replace_at(&root, &q("alpha", json!({ "replacement": "one" }))).unwrap();
+        let id1 = r1["batchId"].as_u64().unwrap();
+        let r2 = replace_at(&root, &q("one", json!({ "replacement": "two" }))).unwrap();
+        let id2 = r2["batchId"].as_u64().unwrap();
+        assert!(id2 > id1, "批次号单调：{id1} → {id2}");
+        let stale = undo_replace_batch(&root, &json!({ "batchId": id1 })).unwrap_err();
+        assert!(stale.contains("NOT_FOUND"), "旧批已让位：{stale}");
+        let u = undo_replace_batch(&root, &json!({ "batchId": id2 })).unwrap();
+        assert_eq!(u["restored"], json!(1), "{u}");
+        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "one\n", "新批盖回＝它自己的写前正文（one），⛔ 顶成更早的 alpha");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R501：部分失败 ⇒ 包留下可重试（failed 逐颗带档名与原因），重试成功 ⇒ 出账。
+    /// 失败注入＝把一颗盖回目标换成目录（写面 fs::read(目录) 拒＝盖回这一档失败）。
+    #[test]
+    fn undo_keeps_bundle_for_retry_on_failure() {
+        let root = temp_root("undoretry");
+        put(&root, "a.v", b"foo\n");
+        put(&root, "b.v", b"foo\n");
+        let r = replace_at(&root, &q("foo", json!({ "replacement": "bar" }))).unwrap();
+        let id = r["batchId"].as_u64().unwrap();
+        // 注入：b.v 换成目录 ⇒ 盖回那档失败；a.v 照常盖回
+        fs::remove_file(root.join("b.v")).unwrap();
+        fs::create_dir(root.join("b.v")).unwrap();
+        let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
+        assert_eq!(u["restored"], json!(1), "{u}");
+        let failed = u["failed"].as_array().unwrap();
+        assert_eq!(failed.len(), 1, "失败的逐颗带档名：{u}");
+        assert_eq!(failed[0]["file"], json!("b.v"));
+        assert!(failed[0]["reason"].as_str().unwrap_or("").contains("b.v"), "原因带档名：{u}");
+        assert!(crate::snapshots::undo_bundle_dir(&root, id).exists(), "部分失败 ⇒ 包留下可重试");
+        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "foo\n", "没失败的那颗已盖回");
+        // 重试：障碍撤掉 ⇒ 全包重盖（已盖回的幂等）⇒ 全清 ⇒ 出账
+        fs::remove_dir(root.join("b.v")).unwrap();
+        let u2 = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
+        assert_eq!(u2["restored"], json!(2), "重试＝全包重盖（已盖回的幂等重盖）：{u2}");
+        assert_eq!(u2["failed"].as_array().unwrap().len(), 0, "{u2}");
+        assert_eq!(fs::read_to_string(root.join("b.v")).unwrap(), "foo\n", "重试后全量盖回");
+        assert!(!crate::snapshots::undo_bundle_dir(&root, id).exists(), "全清 ⇒ 出账");
         let _ = fs::remove_dir_all(&root);
     }
 
