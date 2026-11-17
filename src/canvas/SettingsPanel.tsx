@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, bridgeReadAnyText, isDesktopShell,
   type ConfigProvenance, type ShellStatus,
@@ -369,16 +369,22 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
     void bridgeStatus().then(setSt).catch(() => { /* 姿态那三段留空，下面按"没读到"念 */ });
   }, []);
 
+  /** 乱序守卫底座（R500，wb39§E-1）：per-key commit 各自 .then(setCfg)——两键快速连改时
+   *  慢回包后到＝旧 provenance 盖掉新回包（盘上安全：宿主 CONFIG_WRITE_LOCK 写串行；这是 UI 乱序）。 */
+  const cfgSeqRef = useRef(0);
   /** per-key commit：改一颗存一颗。回包＝新鲜 provenance（整张换）；被拒＝那一行报 why（⛔ 静默回落）。 */
   const commit = (key: string, value: string | number | boolean) => {
+    const g = ++cfgSeqRef.current;
     setBusy((m) => ({ ...m, [key]: true }));
     setRowErr((m) => { const n = { ...m }; delete n[key]; return n; });
     bridgeUpdateConfig(key, value)
       .then((fresh) => {
+        setBusy((m) => { const n = { ...m }; delete n[key]; return n; });
+        // 慢回包（序号落后）＝旧 provenance ⛔ 盖新——新回包已含这颗的改动（宿主写串行）；自家 busy 照清（⛔ 悬死）。
+        if (g !== cfgSeqRef.current) return;
         setCfg(fresh);
         // R245／#172：语言那颗写成＝**当屏落地**（取舍住 languageOwner；setLocale 广播 ⇒ 入口根整树重渲染，⛔ 重载/⛔ remount）。
         if (key === 'language') { applyLanguageSetting(fresh.languageRaw ?? null); setLangApplied(true); }
-        setBusy((m) => { const n = { ...m }; delete n[key]; return n; });
       })
       .catch((e) => {
         setRowErr((m) => ({ ...m, [key]: String((e as Error)?.message ?? e) }));

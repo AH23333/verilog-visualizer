@@ -59,10 +59,12 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
   useEffect(() => subscribeConfigProblems(bump), []);
   useEffect(() => {
     let live = true;
+    let seq = 0;   // 乱序守卫（R500，wb34§4）：挂载读与 vv-compile-done 各自发枪——慢回包的旧档 ⛔ 盖新读
     const refresh = () => {
+      const g = ++seq;
       bridgeCompileLogSnapshot()
-        .then((s) => { if (live) { setSnap(s); setReadErr(null); } })
-        .catch((e) => { if (live) { setSnap(null); setReadErr(why(e)); } });   // ⛔ 拿上一次旧档装新读
+        .then((s) => { if (live && g === seq) { setSnap(s); setReadErr(null); } })
+        .catch((e) => { if (live && g === seq) { setSnap(null); setReadErr(why(e)); } });   // ⛔ 拿上一次旧档装新读
     };
     refresh();
     window.addEventListener('vv-compile-done', refresh);

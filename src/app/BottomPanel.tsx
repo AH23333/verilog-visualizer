@@ -107,6 +107,9 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   };
   // 桥回包的「卸载后⛔ setState」守卫（IdeShell alive 同款——收面板那拍在途回包不许炸）。
   const alive = useRef(true);
+  // 乱序守卫底座（R500，wb34§4）：refresh 三触发（挂载读／编译完成枪／400ms 补读）并发——
+  // 慢回包的旧留档 ⛔ 盖新读；archivedRef 对账（R466③）也只随最新一枪的回包走。
+  const refreshSeq = useRef(0);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   /** 刷新主人（三触发共用一颗）。失败：snap 一并清空＋错误脸说真话——⛔ 拿上一次的旧档装作新读。
@@ -114,16 +117,17 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
    *  用户反馈⑤（2026-11-16）：档案前进且不在编译＝直播让位（clearCompileLive——.vv/logs 留档是
    *  跨窗正本，本窗直播 ⛔ 装新；在编期间档案再怎么动直播都钉着——流式不能被旧档顶掉）。 */
   const refresh = useCallback(() => {
+    const g = ++refreshSeq.current;
     setErr(null);
     bridgeCompileLogSnapshot()
       .then((s) => {
-        if (!alive.current) return;
+        if (!alive.current || g !== refreshSeq.current) return;
         const advanced = (s.archivedAt ?? null) !== archivedRef.current;
         setSnap(s);
         archivedRef.current = s.archivedAt ?? null;
         if (advanced && !compileLiveRunning()) clearCompileLive();
       })
-      .catch((e) => { if (alive.current) { setSnap(null); setErr(why(e)); } });
+      .catch((e) => { if (alive.current && g === refreshSeq.current) { setSnap(null); setErr(why(e)); } });
   }, []);
 
   // ① 面板打开＝挂载读一遍（IdeShell panelOpen 控制 mount——开面板即见最新留档）。

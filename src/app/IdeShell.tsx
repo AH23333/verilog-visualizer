@@ -2094,6 +2094,9 @@ export default function IdeShell() {
   //   侧栏永远「读取中…」）；effect 体里先复位＝重挂后守卫重新武装，真卸载照旧关死。
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // 乱序守卫底座（R500，wb34§4）：清单读数两入口（reload 全量／reloadCounts 树操作补读）都写
+  // setSources/setDocs——共一颗序号，后发补读作废先发在途回包（慢回包旧清单 ⛔ 盖新）。
+  const listSeq = useRef(0);
   /** 清单刷新的主人（轮询到位后与头部「刷新」钮共用——⛔ 两处各拉一遍）。R387：资源管理器节的
    *  「清缓存重取根」也汇到这颗（uReload 计数递增→UnifiedTree 的缓存 effect——⛔ 第二套刷新入口）。 */
   const [uReload, setUReload] = useState(0);
@@ -2102,10 +2105,11 @@ export default function IdeShell() {
     if (!getVsCodeApiOrNull()) { setStatusKnown(true); return; }
     setSideErr(null);
     setUReload((n) => n + 1);
-    bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r); })
-      .catch((e: { message?: string } | null) => { if (alive.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
-    bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r); })
-      .catch((e: { message?: string } | null) => { if (alive.current) { setDocs(EMPTY_DOCS); setSideErr(why(e)); } });
+    const g = ++listSeq.current;
+    bridgeListSources().then((r: SourcesList) => { if (alive.current && g === listSeq.current) setSources(r); })
+      .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
+    bridgeListDocs().then((r: DocsList) => { if (alive.current && g === listSeq.current) setDocs(r); })
+      .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setDocs(EMPTY_DOCS); setSideErr(why(e)); } });
     bridgeStatus().then((s: ShellStatus) => { if (alive.current) { setStatus(s); setStatusKnown(true); } })
       .catch(() => { if (alive.current) { setStatus(null); setStatusKnown(true); } });
   };
@@ -2114,8 +2118,9 @@ export default function IdeShell() {
    *  ——树那半它自己已经精准失效过了，再 bump＝白拉一遍。 */
   const reloadCounts = () => {
     if (!getVsCodeApiOrNull()) return;
-    bridgeListSources().then((r: SourcesList) => { if (alive.current) setSources(r); }).catch(() => { /* 读数腿坏照旧静默——reload 全量那半照管 */ });
-    bridgeListDocs().then((r: DocsList) => { if (alive.current) setDocs(r); }).catch(() => { /* 同上 */ });
+    const g = ++listSeq.current;
+    bridgeListSources().then((r: SourcesList) => { if (alive.current && g === listSeq.current) setSources(r); }).catch(() => { /* 读数腿坏照旧静默——reload 全量那半照管 */ });
+    bridgeListDocs().then((r: DocsList) => { if (alive.current && g === listSeq.current) setDocs(r); }).catch(() => { /* 同上 */ });
   };
   /**
    * 批次⑮／§6-B：同窗换根成功后的前端重置序列（root-swapped 事件腿摆这——布局/树/沙盒的主人在本壳，
