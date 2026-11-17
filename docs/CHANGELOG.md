@@ -9,6 +9,44 @@
 
 ---
 
+## [R498] — 2026-11-17 AI 复杂场景升级：真机从零按层级造微型机＋R498-A 换根线程冒充修复（wb-found 45）
+
+> 用户令「升级 AI 复杂场景测试」。新探针 `scripts/r498MicroMachineProbe.cjs`（⛔ 进 vitest／⛔ 进
+> run-all GATES——牙＝真 app＋真模型 opencode/glm-5.3-flash-free）：换根仓外证人工程 → 四轮真发话
+> 让 AI 从 0 按层级结构造微型机——r1 双叶（machine_alu.v 8 位 ALU＋machine_regfile.v 4×8 寄存器
+> 堆）／r2 第三叶（machine_ctrl.v opcode 译码）／r3 顶层连线（machine_top.v 纯连线：u_ctrl/u_rf/
+> u_alu 三例化＋15 命名端口）／r4 层级分析（末答 1239 字点名 machine_top＋全部三子模块、零工具纯
+> 分析）→ 终局四文件在盘。11 断言五跑留档（首跑 10/10→红轮 10/11→绿① 11/11→绿② 10/11→绿③
+> **11/11 正身**）。
+>
+> **R498-A（#234）换根线程冒充（修毕）**：红轮实锤——换根后旧根 `vv-ai-thread` 盘上半没抹（
+> threadStore 的 cachedRoot 首解析后不再看根），旧根对话连工具片原样冒充新工程会话（旧线程
+> user=16/asst=16 在场、新发话累计 17→20 落进旧线程）。修法**两半一起清**：盘上半＝
+> `threadStore.ts` 新增 `resetForRootSwap()`（cachedRoot 失效重解析＋根真变才抹档广播；同根重开
+> ＝「一窗一工程」语义照旧）＋`subscribeAiThreadReset()`；内存半＝`AIPanel.tsx` 订阅后
+> `runtime.thread.import` 灌空档（CheckpointDock 先例）；`IdeShell.tsx` applyRootSwap 接线。
+> 证人＝threadStore.test.ts ＋3 格（9/9）＋真机红绿闭环。⛔ 只清盘上不清内存＝旧脸还在屏上。
+>
+> **三件深究定案（⛔ 再查）**：①写臂＝opencode 原生工具（write/file_edit/read/edit），⛔ verilog
+> MCP 写面；②approvals=0＝设计内（opencode 权限模型：项目内默认允许、项目外弹浮卡——审批臂
+> R495b 已覆盖），⛔ 修；③graph.* ×70 全在壳启动期上下文注入预热，机器会话窗口内零 MCP 调用——
+> 早期「模型用图工具自查构建」误读撤回；desktop 侧 childrenOf×12/status×25＝树实时刷新好证据。
+>
+> **截切片纪律钉（绿② r4 伪红教训）**：探针把末答截 600 字存证、断言吃了切片＝点名句被截丢伪红
+> （模型实际全对：全文 1152 字、subMentioned=3、machine_top 在场）。修法＝点名类断言移进
+> page.evaluate 在页内全文算（新增 mentionsTop/subMentioned 字段），切片只配展示。真机探针断言
+> ⛔ 吃截切片。
+>
+> **R498-B 挂账（P2，记不修）**：换根后旧根 `.vv/audit/trace-*.jsonl` 句柄未释放→证人目录删不掉
+> （witnessRemoved=false，壳停后手清可删）；随 P2 尾巴批走。
+>
+> 验证：vitest 全套 2828＋3 假红（§9 脸谱：全 5s 超时·零断言败·失败集换脸）→三文件同进程组跑
+> **18/18 绿**闭案；tsc 0；cargo 427/0/1（72.15s，零 Rust 改动跑作封印）。壳停＋%TEMP% 证人五颗
+> 全清＋夹具卫生零污染（alu_top 新 trace＝.vv/ 已 ignore）。读数正本＝
+> `docs/wb-found/45-R498微型机层级AI端到端.md`＋`.tmpbuild/r498-micro-machine*.json` 五件。
+
+---
+
 ## [R497] — 2026-11-17 UI 深审 P0×8＋已实证 P1 全量落刀（wb-found 34~42 九档，零 Rust 改动）
 
 > 用户令「全修」。前端 `src/` 为主：**P0×8**——①`old:''` 空串不再被当「全新文件」给删档钮

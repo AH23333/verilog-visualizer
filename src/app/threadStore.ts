@@ -7,6 +7,13 @@
  * 只信了一半。本适配器把 ExportedMessageRepository 落进 localStorage（一窗一工程＝一颗键），
  * 窗口重开原样灌回；工程根对不上（换根/他窗）＝诚实清空，⛔ 拿别的工程的线程冒充。
  *
+ * R498-A（微型机探针实证）：load() 的根守卫只管「窗口重开对不上」那一半——**同窗换根**
+ * （swap_project_root）不重开窗，cachedRoot 又是首解析后永不失效的缓存，旧根线程就这么
+ * 冒充进了新根（探针实况：换到全新证人根后面板仍带上一工程 16 条消息）。修法＝换根腿
+ * （IdeShell applyRootSwap）调 resetForRootSwap：cachedRoot 失效重解析，根真变了才抹档
+ * ＋广播（AIPanel 订阅处把内存线程同步清掉——⛔ 只清盘上不清内存＝旧根对话的脸还在）；
+ * 同根重开（generation 变路径不变）＝不动（「一窗一工程」语义照旧）。
+ *
  * 两条纪律：
  *  ① **回滚截枝必须穿透到盘上**：CheckpointDock 在 import() 之后调 `saveNow()` 全量重写——
  *     runtime 会不会为我们的 import 补发 delete 属于它的内部裁量，⛔ 赌（赌输了＝刷新后
@@ -30,6 +37,18 @@ export interface AiThreadStorage extends ThreadHistoryAdapter {
    *  解析完再写**（旧同步版在这里静默不写＝CheckpointDock 起手早期的截枝穿透最可能丢的那笔）；
    *  解析不出根仍 ⛔ 写（⛔ 写一颗没归属的档）。 */
   saveNow(repo: ExportedMessageRepository): Promise<void>;
+  /** R498-A：同窗换根的清场口（IdeShell applyRootSwap 调）——cachedRoot 失效重解析，
+   *  根真变了才抹档＋广播（同根重开＝false 不动）。返回根是否真变。 */
+  resetForRootSwap(): Promise<boolean>;
+}
+
+type ThreadResetListener = () => void;
+const resetListeners = new Set<ThreadResetListener>();
+/** R498-A：换根清线程的广播口（模块级——订阅在 AIPanel，触发在 IdeShell 的换根腿，
+ *  resetForRootSwap 根真变才发）。返回摘订阅函数。 */
+export function subscribeAiThreadReset(cb: ThreadResetListener): () => void {
+  resetListeners.add(cb);
+  return () => { resetListeners.delete(cb); };
 }
 
 export function makeThreadStorage(): AiThreadStorage {
@@ -99,6 +118,18 @@ export function makeThreadStorage(): AiThreadStorage {
       const root = await rootOf();
       if (!root) return;
       write({ root, repo });
+    },
+    async resetForRootSwap() {
+      // R498-A：见接口注——失效重解析＋根真变才抹档＋广播。
+      const before = cachedRoot;
+      cachedRoot = null;
+      const after = await rootOf();
+      const changed = before !== null && before !== after;
+      if (changed) {
+        try { localStorage.removeItem(KEY); } catch { /* 删不掉＝load 对不上新根也会诚实清空（双保险） */ }
+        for (const cb of resetListeners) { try { cb(); } catch { /* 一家炸 ⛔ 株连别家 */ } }
+      }
+      return changed;
     },
   };
 }

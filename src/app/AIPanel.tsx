@@ -67,7 +67,7 @@ import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
-import { aiThreadStorage } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
+import { aiThreadStorage, subscribeAiThreadReset } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
@@ -716,6 +716,12 @@ export default function AIPanel() {
   // 浏览器预览窗＝browser 档（getAgentHost 收口的主人说了算——⛔ 自己摸 __TAURI__/acquireVsCodeApi）
   const [noHost, setNoHost] = useState(false);
   useEffect(() => { void getAgentHost().then((h) => setNoHost(h.id === 'browser')); }, []);
+  // R498-A（微型机探针实证）：换根＝内存线程同步清场——threadStore 的广播（根真变才发），
+  // 这里把屏幕上的旧根对话清掉（⛔ 只清盘上不清内存＝「换了工程还看着旧根的对话」的脸还在；
+  // 盘上那半在 resetForRootSwap 里抹，两头一起才是「诚实清空」）。
+  useEffect(() => subscribeAiThreadReset(() => {
+    runtime.thread.import({ headId: null, messages: [] });
+  }), [runtime]);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div data-workbench-ai-panel style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>

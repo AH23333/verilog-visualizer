@@ -530,6 +530,13 @@
       "title": "fs.appendTextFile 写前审批 diff 卡面（R491 §7 遗·同族第二颗写工具）：与 fs.writeTextFile 同一颗惰性钩子形，右档＝合并预览（盘上现文＋追加段＝appendSourceText/append_text_tool 读旧→拼接→覆写的同款算式），四态与 R491 同形（新档＝created 预览，父目录不在的拒留给实体；超帽 capped；非 UTF-8 unreadable；坏路径 unavailable）",
       "owner": "审读立案＝docs/wb-found/27-R491§8.4-3diff卡面.md §7（「fs.appendTextFile 留后续」行）；桌面翼＝src-tauri/src/mcpserver.rs write_diff_preview 扩 fs.appendTextFile 臂（root_rel_of 名随 tool 走，⛔ 抄死；new＝format!(\"{old}{add}\") 合并）＋cargo 新测 append_diff_preview_rides_the_approval 五案＋⑥预览 ⛔ 落笔；扩展翼＝extension/src/toolsFs.ts fs.appendTextFile 补 diffPreview 惰性钩子（旧档非 UTF-8＝undefined ⛔ 替换符冒充）＋tests/unit/extensionHost.test.ts 新行为格（vscode.diff 两拍流：左＝盘上现文、右＝合并预览，第二拍点头＝真追加）；零颗数闸变动（无新工具：gates 82／注册表 60 不动）＋零 i18n 新键（复用 R491 全套）＋api:doc 零漂移＋差分基线零重录（回包形状未动）；变异自证两轮红→绿（桌面摘 {old} 合并→cargo ①红；扩展摘 oldText 拼接→行为格红）；高负载假红两跑分诊（失败集跨跑不同＋5s 超时主导＋单档复跑全绿＋末跑空载全绿）；结案＝R494 施工刀，cargo 426/426＋vitest 2763/2763＋tsc 0；读数正本＝docs/wb-found/30-R494appendDiff延伸.md",
       "closedIn": "R494"
+    },
+    {
+      "id": "#234",
+      "state": "closed",
+      "title": "R498-A 换根线程冒充：换根后旧根 vv-ai-thread 盘上半没抹（threadStore 的 cachedRoot 首解析后不再看根）＝旧根对话连工具片原样冒充新工程会话（红轮实锤：旧线程 user=16/asst=16 在场、新发话累计 17→20 落进旧线程）；修法两半一起清——⛔ 只清盘上不清内存＝旧脸还在屏上",
+      "owner": "立案＝真机探针 scripts/r498MicroMachineProbe.cjs 红轮（.tmpbuild/r498-micro-machine-red.json，11 断言 R498-A 格）；盘上半＝src/app/threadStore.ts::resetForRootSwap（cachedRoot 失效重解析＋根真变才抹档广播；同根重开＝「一窗一工程」语义照旧不动）＋subscribeAiThreadReset 订阅口；内存半＝src/app/AIPanel.tsx 订阅→runtime.thread.import({headId:null,messages:[]}) 灌空档（CheckpointDock 先例）；接线＝src/app/IdeShell.tsx applyRootSwap 调 void aiThreadStorage.resetForRootSwap()；证人＝tests/unit/threadStore.test.ts ＋3 格（同根不抹／换根抹＋广播／未解析不炸，9/9）＋真机红绿闭环（红轮 10/11→绿① 11/11→绿③ 11/11 正身，换根后 user=0 且 asst=0）；同族挂账另案＝R498-B（换根后旧根 audit trace 句柄未释放→证人目录删不掉，P2 随尾巴批，⛔ 入册——随 37§1 宿主侧撤销同走挂账口径）；结案＝R498 施工刀，vitest 2828＋3 假红组跑 18/18 绿＋tsc 0＋cargo 427/0/1（零 Rust 改动跑作封印）；读数正本＝docs/wb-found/45-R498微型机层级AI端到端.md",
+      "closedIn": "R498"
     }
   ]
 }

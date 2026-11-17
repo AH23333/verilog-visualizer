@@ -65,6 +65,7 @@ import { pickLanguageInteractive, readLangOverride, readTabSizePref, readInsertS
 import { splitActiveEditor, focusGroupByIndex, moveActivePanel, cycleInGroup, type SplitDirection, type MoveDirection } from './editorGroups';
 // UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
 import { pushClosed, popClosed, clearClosed, suspendClosed, listClosed, removeClosed, type ClosedPanelEntry } from './closedPanels';
+import { aiThreadStorage } from './threadStore';   // R498-A：换根＝AI 线程清场（resetForRootSwap——cachedRoot 失效重解析＋根真变才抹档广播）
 import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
@@ -2148,6 +2149,9 @@ export default function IdeShell() {
     }
     setSrcOverride(null);
     setSearchSession(EMPTY_SEARCH_SESSION);
+    // R498-A（微型机探针实证）：换根＝AI 线程清场——cachedRoot 失效重解析，根真变才抹档
+    // ＋广播（AIPanel 订阅处清内存线程；同根重开〔generation 变路径不变〕＝不动）。
+    void aiThreadStorage.resetForRootSwap();
     quickDirty.current = true;
     reload();
   };

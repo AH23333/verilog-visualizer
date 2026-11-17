@@ -23,7 +23,7 @@ const localStorageStub = {
 };
 (globalThis as { localStorage?: Storage }).localStorage = localStorageStub as Storage;
 
-import { makeThreadStorage } from '../../src/app/threadStore';
+import { makeThreadStorage, subscribeAiThreadReset } from '../../src/app/threadStore';
 import { bridgeStatus } from '../../src/lib/host/desktop';
 import type { ExportedMessageRepositoryItem } from '@assistant-ui/react';
 
@@ -110,5 +110,46 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     const re = await s.load();
     expect(re.messages.map((m) => m.message.id)).toEqual(['u1']);
     expect(re.headId).toBe('u1');
+  });
+
+  // ── R498-A（微型机探针实证）：同窗换根＝线程清场（load 根守卫只管重开那半，同窗换根
+  //    旧实况＝cachedRoot 不失效 → 旧根线程冒充新根；修法＝resetForRootSwap 失效重解析＋根真变才抹档广播） ──
+  it('R498-A：根真变＝抹档＋广播＋load 诚实空（反向自证＝旧实况「旧根线程冒充新根」当场红）', async () => {
+    let fired = 0;
+    const off = subscribeAiThreadReset(() => { fired++; });
+    const s = makeThreadStorage();
+    await s.append(item('u1', 'user', null));            // cachedRoot 解析＝D:/proj，档落键
+    fakeRoot = 'D:/witness';                             // 同窗换根（bridgeStatus 现报新根）
+    const changed = await s.resetForRootSwap();
+    expect(changed).toBe(true);
+    expect(fired).toBe(1);                               // 广播发了（内存清场靠它——AIPanel 订阅）
+    expect(store.has('vv-ai-thread')).toBe(false);       // 档抹了
+    const re = await s.load();
+    expect(re.messages).toEqual([]);                     // load 诚实空（⛔ 旧根线程冒充）
+    off();
+  });
+
+  it('R498-A：同根重开（generation 变路径不变）＝不抹不广播（「一窗一工程」语义不变）', async () => {
+    let fired = 0;
+    const off = subscribeAiThreadReset(() => { fired++; });
+    const s = makeThreadStorage();
+    await s.append(item('u1', 'user', null));
+    const changed = await s.resetForRootSwap();          // fakeRoot 没动
+    expect(changed).toBe(false);
+    expect(fired).toBe(0);
+    const re = await s.load();
+    expect(re.messages.map((m) => m.message.id)).toEqual(['u1']);   // 线程照留
+    off();
+  });
+
+  it('R498-A：面板没开过（root 未解析）就换根＝不广播（mount 后 load 走根守卫同样诚实空）', async () => {
+    let fired = 0;
+    const off = subscribeAiThreadReset(() => { fired++; });
+    const s = makeThreadStorage();                       // cachedRoot=null（rootOf 没跑过）
+    fakeRoot = 'D:/witness';
+    const changed = await s.resetForRootSwap();
+    expect(changed).toBe(false);                         // 无从比对＝不抹不广播
+    expect(fired).toBe(0);
+    off();
   });
 });
