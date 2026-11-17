@@ -9,6 +9,44 @@
 
 ---
 
+## [R501] — 2026-11-17 37§1 完整宿主侧撤销收口：undoReplaceBatch 族——撤销捆绑包＋前端只记批次引用（wb-found 48）
+
+> 37 号档 §1「完整」修法线落刀（R497 那版差集上屏＝半刀，本刀除病根）。病：前端撤销快照只建在
+> 搜索展示列（`receipt.results`——200 帽折头）上，而宿主替换走真实改动集合 ⇒ 大工程撤销后部分
+> 文件仍是替换后内容；预读循环 O(N) 空转；且勘得 `KEEP_SNAPSHOTS=20`——260 档大批在替换途中
+> 就把前头 240 颗写前槽剪掉，「走各文件上一版」对大批是空话（37§1.4「快照网能兜底」现读修正
+> 已追记进 37 号档顶部）。
+>
+> **方案（否决快照槽 seq 台案）**：宿主撤销捆绑包 `.vv/undo-batch/<id>/<rel>`——写前**字节**
+> 逐档在册（网写之前进包：包写不成＝那一档不动盘）、`atomic_write` 落盘（半截包＝撤销读到截断
+> 正文，⛔）、⛔ 受 KEEP 剪枝、只留最近一批（新批顶旧批）、盘上台账跨重启。
+>
+> **A Rust 面（`e5aadc3`）**：`snapshots.rs` 三件套（`begin_undo_batch` 起号清旧包／
+> `write_undo_bundle` 原子落盘）＋单测；`search.rs` `replace_in_file` 首颗改动档起批＋写前字节
+> 进包、`replace_at` 回包加 `batchId`（0＝零改动）、新 `undo_replace_batch`（BAD_ARGS 三脸／
+> NOT_FOUND／逐档 `write_with_snapshot` 盖回——盖回这枪自己走网＝撤销错了还能再退／failed
+> 留包可重试／全清出账）；`protocol.rs` deskLocal 派发臂；`writeSites.json` 两行在册
+> （search.rs#2＋snapshots.rs#12）；tauriMirror `DESK_LOCAL_RPC` 登记。夹具 8 颗（210 档主
+> 证人／字节级 CRLF／中途手改／实参三脸／新批顶旧批等）。
+>
+> **B 前端接线（`7134869`）**：`searchReplace.ts` `ReplaceUndoBatch` 改判别联合
+> `{kind:'local'|'host'}`——host 批 `undoLastReplace` 打 `bridgeUndoReplaceBatch`（failed 留账
+> 可重试、R500 §2.2 计数收敛同款；宿主 NOT_FOUND＝引用出账＋stale 句指路「上一版」），摘
+> `uncoveredReplaceCount`；`SearchView.tsx` `replaceAll` 撤 O(N) 预读快照循环只记 `r.batchId`、
+> `replaceOneHit` 标 local；`desktop.ts` `ReplaceReceipt.batchId`＋`UndoReplaceReceipt`＋
+> `bridgeUndoReplaceBatch`；en.ts 摘 R497 两颗过渡键、添两新键；vscodeShell `DESK_LOCAL_RPC`
+> 同批登记（名册先行会红 `sent` 差集——故 A 批只动 tauriMirror）。
+>
+> deskLocal 口径（R368 形）：⛔ 进 `shared/apiRequired.json`（契约/rosterCounts 三源对齐不
+> 适用）；登记＝两张 `DESK_LOCAL_RPC` 名册＋desktop.ts 唯一调用点。残余照实在册（48 号档 §4）：
+> 孤儿包由下次起批清、failed 重试句「上一版」指路对 >KEEP 大批空头（包留着重试本身可用）。
+>
+> 终验：vitest 全套 **2857/2857 零假红**（2855＋净 2）＋cargo **442/0/1**（434＋8）＋tsc 0。
+> 夹具 10 格全先红后绿（u78/u80/u82 红跑件留档）。下一棒（用户裁「依次全部」）：R502 A1
+> 仿真族（33 号档 §2 A1 正本；两套量纲并入）。
+
+---
+
 ## [R500] — 2026-11-17 P2 尾巴批：wb-found 34~42 九档 P2 十四颗全量落刀（四批 A/B/C/D；全前端零 Rust，wb-found 47）
 
 > 批前清点 14 颗（44 号档去重正本）、四批实落 15 刀位（清点把 AIPanel 两小打磨并作一颗、落刀
