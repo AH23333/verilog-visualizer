@@ -27,6 +27,17 @@ async function statOrNotFound(uri: vscode.Uri, rel: string, toolId: string, verb
   catch { throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${toolId} 没${verb}：${rel} 不在盘上`, '', '先 res.listProject 看树上现在有什么（路径笔误占大头）'); }
 }
 
+/** R491 §8.4-3：diff 预览的高亮语言映射——本扩展贡献 verilog(.v/.vh)／systemverilog(.sv/.svh)
+ *  （package.json contributes.languages），.md→markdown、其余 plaintext（⛔ 自创语言 id＝编辑器
+ *  不认，静默无高亮）。 */
+function diffLanguageOf(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.v') || lower.endsWith('.vh')) return 'verilog';
+  if (lower.endsWith('.sv') || lower.endsWith('.svh')) return 'systemverilog';
+  if (lower.endsWith('.md')) return 'markdown';
+  return 'plaintext';
+}
+
 let registered = false;
 
 const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/g, '/') });
@@ -357,6 +368,25 @@ export function registerFilesystemTools(): void {
     // HITL 那一格先说"动哪一颗、多大一段"：只念 description 的版本让用户点对一颗看不见目标的允许票。
     // R224：那句搬进 `shared/approvalFacts.ts`（那颗旧 `approvalDetail` 钩子⛔ 必填＝同族另两颗
     // 一直缺；且桌面那句漏了 overwrite＝两壳两套话）。此处⛔ 再本地拼一句。
+    // R491 §8.4-3：写前 diff 预览惰性钩子——审批卡「查看改动」点了才现读盘上现文折
+    //   {old,new,created}（只读⛔ 落笔；落笔是 handler 的事）。旧档非 UTF-8＝undefined
+    //   （⛔ 拿替换符形态冒充盘上现文——那枪写面本来也会被 assertUtf8Target 拒，预览不该先撒谎）。
+    diffPreview: async (ctx, a) => {
+      const root = projectRoot(ctx);
+      const target = argUri(a.uri, root);
+      let old: Uint8Array | null = null;
+      try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+      if (old !== null) {
+        try { new TextDecoder('utf-8', { fatal: true }).decode(old); } catch { return undefined; }
+      }
+      return {
+        oldText: old === null ? '' : new TextDecoder().decode(old),
+        newText: String(a.content ?? ''),
+        created: old === null,
+        language: diffLanguageOf(String(a.uri ?? '')),
+        title: rootRel(root, target),
+      };
+    },
     handler: async (ctx, a) => {
       const root = projectRoot(ctx);
       const target = argUri(a.uri, root);
@@ -378,6 +408,27 @@ export function registerFilesystemTools(): void {
         content: { type: 'string', description: '追加的正文段（原样接到末尾；要换行自己带 \\n）' },
       },
       required: ['uri', 'content'],
+    },
+    // R494（R491 §7 遗）：追加面的写前 diff 预览——与 fs.writeTextFile 同一颗惰性钩子形，
+    //   但右档是**合并预览**（盘上现文＋追加段＝appendSourceText 读旧→拼接→覆写的同款算式），
+    //   人看到的是「追完之后整颗档长什么样」。旧档非 UTF-8＝undefined（⛔ 替换符形态冒充——
+    //   那枪追加面本来也会被 UTF-8 闸拒）；目标不在＝created 预览（父目录不在的拒留给 handler）。
+    diffPreview: async (ctx, a) => {
+      const root = projectRoot(ctx);
+      const target = argUri(a.uri, root);
+      let old: Uint8Array | null = null;
+      try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+      if (old !== null) {
+        try { new TextDecoder('utf-8', { fatal: true }).decode(old); } catch { return undefined; }
+      }
+      const oldText = old === null ? '' : new TextDecoder().decode(old);
+      return {
+        oldText,
+        newText: oldText + String(a.content ?? ''),
+        created: old === null,
+        language: diffLanguageOf(String(a.uri ?? '')),
+        title: rootRel(root, target),
+      };
     },
     handler: async (ctx, a) => {
       const root = projectRoot(ctx);

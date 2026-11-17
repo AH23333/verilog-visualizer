@@ -1195,6 +1195,49 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     vscode.state.modalChoice = undefined as unknown as string;
   });
 
+  // R492（§8.4-1）：sys.reloadHost 的行为格——回包先走、重启垫后（400ms 垫片让 write 管先把回包刷出去），
+  // 摇头＝NOT_APPROVED 且 restartHostCalls 零发（未批准的重启连垫片都不许挂上）。
+  it('sys.reloadHost 三臂：摇头＝NOT_APPROVED 且零重启・点头后回包 {restarting:true} 先交・restartExtensionHost 垫后到点', async () => {
+    await boot({ folders: ['D:/p'] });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const ctx = { extensionUri: vscode.Uri.file(EXT_DIR) } as any;
+    const agent = { surface: 'mcp' as const, subject: 'agent', interactive: false };
+    // 臂一：人没点头＝拒，重启更不许挂上
+    vscode.state.modalChoice = undefined as unknown as string;
+    await expect(executeTool(ctx, agent, 'sys.reloadHost', {})).rejects.toThrow(/NOT_APPROVED/);
+    expect(vscode.state.restartHostCalls, '摇头也按下重启＝未批准的动作').toEqual([]);
+    // 臂二：点头后回包 {restarting:true} 先交——那一拍 restartExtensionHost 还没被按（垫片 400ms）
+    vscode.state.modalChoice = '允许';
+    const ok = await executeTool(ctx, agent, 'sys.reloadHost', {});
+    expect(ok, '回包形状＝契约 returns 那一颗').toEqual({ restarting: true });
+    expect(vscode.state.restartHostCalls, '回包还没交就先按了重启＝写管可能被宿主拆在回包前面').toEqual([]);
+    // 臂三：垫片到点，工作台那颗命令真被按下一发
+    await new Promise((r) => setTimeout(r, 500));
+    expect(vscode.state.restartHostCalls.length, '400ms 垫片到点没按 restartExtensionHost＝重启这刀只剩半截').toBe(1);
+    vscode.state.modalChoice = undefined as unknown as string;
+  });
+
+  // R493（§8.4-2）：sys.runTests 的行为格——窄门三闸（suite 白名单／filter 旗注入与字符集／无测试面）
+  // 全部在 spawn **之前**拒；approved 支＝真跑 pnpm test/cargo test（分钟级）⛔ 在单测里打
+  // （desktopReplyFaces 的 sys.runTests 条目与 contractReturns 的 EXCLUDED 同认这条分工）。
+  it('sys.runTests 行为格：摇头＝NOT_APPROVED 且零跑・suite 白名单外/旗注入/字符集/RT-08/无测试面五拒全在 spawn 前', async () => {
+    await boot({ folders: ['D:/p'] });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const ctx = { extensionUri: vscode.Uri.file(EXT_DIR) } as any;
+    const agent = { surface: 'mcp' as const, subject: 'agent', interactive: false };
+    // 臂一：人没点头＝拒——点头之前的闸，后面五拒根本轮不到验（顺序即证据）
+    vscode.state.modalChoice = undefined as unknown as string;
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'vitest' })).rejects.toThrow(/NOT_APPROVED/);
+    // 臂二起：人已点头——五拒全是 spawn 之前的实现体自拒（D:/p 是桩工作区，真 spawn 一发就是漏闸）
+    vscode.state.modalChoice = '允许';
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'shell' }), '白名单外＝⛔ 自由命令').rejects.toThrow(/API_BAD_ARGS/);
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'vitest', filter: '-x' }), '首字符 - ＝旗注入').rejects.toThrow(/API_BAD_ARGS/);
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'vitest', filter: 'ok.js;del x' }), '字符集外的 ; ＝cmd 元字符').rejects.toThrow(/API_BAD_ARGS/);
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'cargo', filter: '.vv/audit' }), 'RT-08 浅防线照搬').rejects.toThrow(/API_BAD_REQUEST/);
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'vitest' }), '桩工作区无 package.json＝无测试面（真 spawn 前拒）').rejects.toThrow(/API_BAD_REQUEST.*无测试面/);
+    vscode.state.modalChoice = undefined as unknown as string;
+  });
+
   // #178 第一件：回退点探针本体走**真 git**（两颗下落都摆得出来：这颗仓的根＝拿得到；坏 `.git`＝拿不到）。
   it('sys.exec 回退点探针：真仓根报得出 40 位 sha・坏 .git 两颗都⛔ 得并带一句 why（⛔ 把"查不到"说成"干净"）', async () => {
     const os = await import('os'); const nfa = await import('fs'); const pth = await import('path');
@@ -3640,7 +3683,13 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
   });
 
   it('闸② surface-denied：mcp 面全局关（surfacesGlobal.mcp=false）→ agent 现阶段进不来', async () => {
-    await boot({ folders: ['D:/p'], seed: { 'D:/p/main.djs': '{"cells":[]}' } });
+    // R496 勘误：此前这格红得住靠的是载体 fs.copyPath 的**工具面半边**（ui-only→mcp 拒），而默认账
+    // surfacesGlobal.mcp 早放开＝true——标题说的总开关半边其实从没测到。R496 两颗升 mcp 面后空转当场
+    // 现形＝补上 .vv/api.json 种子把 mcp 总闸真关掉；工具面半边的 mcp 拒单证人＝语料 surface.compile.auditBindings 案。
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/main.djs': '{"cells":[]}',
+      'D:/p/.vv/api.json': JSON.stringify({ surfacesGlobal: { mcp: false } }),
+    } });
     const { executeTool } = await import('../../extension/src/toolRegistry');
     await expect(executeTool(ctx(PROD) as never, { surface: 'mcp', subject: 'mcp:agent', interactive: false }, 'fs.copyPath', { uri: 'D:/p/main.djs' }))
       .rejects.toThrow(/\[API_SURFACE_DENIED\]/);
@@ -3678,6 +3727,47 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     vscode.state.modalChoice = '允许';
     await executeTool(ctx(PROD) as never, agent, 'fs.delete', { uri: 'D:/p/main.djs' });
     expect(readMetaFile('D:/p/.verilogviz.json').bindings).toEqual({});   // 批准＝真删＋绑定随清
+  });
+
+  it('闸④ HITL·R491 §8.4-3：fs.writeTextFile 审批卡带「查看改动」——vscode.diff 两拍流（先看后点头）＋惰性（不点不算）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const agent = { surface: 'ui' as const, subject: 'agent', interactive: false };
+    // 两拍答案（modalQueue 逐拍消费）：第一拍「查看改动」＝摊 vscode.diff；第二拍「允许」＝放行落盘
+    vscode.state.modalQueue = ['查看改动', '允许'];
+    await executeTool(ctx(PROD) as never, agent, 'fs.writeTextFile', { uri: 'top.v', content: 'module top2; endmodule\n' });
+    // 钮组：写卡带「允许」＋「查看改动」（diffPreview 钩子在 ⇒ 钮在场；⛔ 旧两钮脸照旧给别的工具）
+    expect(vscode.state.warnItems[0]).toContain('允许');
+    expect(vscode.state.warnItems[0]).toContain('查看改动');
+    // 两拍流中间证据：vscode.diff 叫了一枪、标题带目标名；左右两颗无标题档＝盘上现文→新文（左先右后）
+    expect(vscode.state.diffCalls.length).toBe(1);
+    expect(vscode.state.diffCalls[0].title).toContain('top.v');
+    expect(vscode.state.openedContents.slice(-2)).toEqual(['module top; endmodule\n', 'module top2; endmodule\n']);
+    // 第二拍点头＝真落盘（回退网照留版，那是 handler 的事——这里只证「看了不拦点头」）
+    expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe('module top2; endmodule\n');
+    // 惰性反钉：不点「查看改动」的那枪（直接允许）——diff 一次不算、档一颗不摊（⛔ 每枪先白读盘）
+    const before = { diffs: vscode.state.diffCalls.length, opened: vscode.state.openedContents.length };
+    vscode.state.modalChoice = '允许';
+    await executeTool(ctx(PROD) as never, agent, 'fs.writeTextFile', { uri: 'fresh.v', content: 'module f; endmodule\n' });
+    expect(vscode.state.diffCalls.length).toBe(before.diffs);
+    expect(vscode.state.openedContents.length).toBe(before.opened);
+  });
+
+  it('闸④ HITL·R494（R491 §7 遗）：fs.appendTextFile 审批卡带「查看改动」——合并预览（右档＝盘上现文＋追加段）＋两拍流', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const agent = { surface: 'ui' as const, subject: 'agent', interactive: false };
+    vscode.state.modalQueue = ['查看改动', '允许'];
+    await executeTool(ctx(PROD) as never, agent, 'fs.appendTextFile', { uri: 'top.v', content: '// tail\n' });
+    // 钮组：追加卡同款带「允许」＋「查看改动」（diffPreview 钩子在 ⇒ 钮在场）
+    expect(vscode.state.warnItems[0]).toContain('允许');
+    expect(vscode.state.warnItems[0]).toContain('查看改动');
+    // 合并预览：左＝盘上现文、右＝现文＋追加段（appendSourceText 读旧→拼接→覆写的同款算式）
+    expect(vscode.state.diffCalls.length).toBe(1);
+    expect(vscode.state.diffCalls[0].title).toContain('top.v');
+    expect(vscode.state.openedContents.slice(-2)).toEqual(['module top; endmodule\n', 'module top; endmodule\n// tail\n']);
+    // 第二拍点头＝真追加（既有内容一字不动、追加段接尾）
+    expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe('module top; endmodule\n// tail\n');
   });
 
   it('自检·HITL 防伪造：自报 interactive:true 的非 ui 身份⛔ 绕过审批（豁免=三条件齐验）', async () => {

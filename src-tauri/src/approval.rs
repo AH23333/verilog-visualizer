@@ -58,6 +58,13 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             "bytes": args.get("content").and_then(|v| v.as_str()).map(|c| c.len()).unwrap_or(0),
         }),
         "fs.delete" => json!({ "kind": "delete", "target": text("uri") }),
+        // R489（设计稿 §5）：画布属性级回写的事实形——改哪颗档里的哪颗器件、动哪些键/删行。
+        // 镜像 shared/approvalFacts.ts 的 'circuits.patchCell' 臂（键序进票＝批的是手术单不是档名）。
+        "circuits.patchCell" => json!({
+            "kind": "patchCell", "target": text("path"), "id": text("id"),
+            "action": if args.get("delete").and_then(|v| v.as_bool()) == Some(true) { "delete" } else { "patch" },
+            "setKeys": args.get("set").and_then(|v| v.as_object()).map(|o| o.keys().cloned().collect::<Vec<String>>()).unwrap_or_default(),
+        }),
         "host.importLegacyData" => {
             let items = args.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let mut bytes = 0usize;
@@ -71,6 +78,16 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
         }
         // RT-01/02：全量 command（chars/字节之争随灭）；截断归显示层（折展那颗）。
         "sys.exec" => json!({ "kind": "exec", "command": text("command") }),
+        // R492 §8.4-1：宿主重启——零参事实（重启的就是本壳宿主，卡面句子归前端 t()）。
+        "sys.reloadHost" => json!({ "kind": "reloadHost" }),
+        // R493 §8.4-2：测试窄门——跑哪套＋过滤到哪（截断归显示层）。镜像 shared/approvalFacts.ts。
+        // filter 空串＝键不在场（⇔ TS 侧 undefined 归一；成对判是全等——"filter":"" ⛔ 混进来）。
+        "sys.runTests" => {
+            let mut f = json!({ "kind": "runTests", "suite": text("suite") });
+            let filt = text("filter");
+            if !filt.is_empty() { f["filter"] = json!(filt); }
+            f
+        }
         // #13 P3-e（USER_TOOLS §5）：user.* 两族——装一颗沙箱脚本（sha256 头＝脚本实算；字节＝str::len
         // 与 utf8Bytes 同口径）／卸一颗（在册版与指纹读 user_tools 名册；查无＝空串，拒单在名册闸先响）。
         "user.installTool" => {
@@ -108,10 +125,11 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
     }
 }
 
-/// 上屏并等结论（阻塞当前线程）。`notify` 收到完整事件体（approvalId/tool/facts）——
+/// 上屏并等结论（阻塞当前线程）。`notify` 收到完整事件体（approvalId/tool/facts/diff）——
 /// 生产传"emit 到全窗"的闭包，测试传记录/触发回执的闭包。超时＝false（拒）。
-pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
-    request_verdict_blocking(tool, facts, None, None, None, None, timeout, notify) == "allow"
+/// `diff`＝写前 diff 预览载荷（R491 §8.4-3，fs.writeTextFile 的四态；其余颗 None）。
+pub fn request_blocking(tool: &str, facts: &Value, diff: Option<&Value>, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
+    request_verdict_blocking(tool, facts, None, None, None, None, diff, timeout, notify) == "allow"
 }
 
 /// verdict 域的完全形（§2.3 第二梯队）：`outside`＝工程外目标显示串（纯路径标点，句子归卡的 t()）；
@@ -123,7 +141,7 @@ pub fn request_blocking(tool: &str, facts: &Value, timeout: Duration, notify: &d
 /// 重投⛔ 叠卡；答过/超时即停（⛔ 把重投当"催"——它只是把丢在监听挂上之前的那一发补回来）。
 const REEMIT_EVERY: Duration = Duration::from_secs(2);
 
-fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, caller: Option<&str>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
+fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, caller: Option<&str>, diff: Option<&Value>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
     let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
     // N6（02-host-rust）：毒锁⛔ 静默跳过——`if let Ok` 把中毒那一拍吞掉＝这颗审批永远等满 540s
@@ -138,6 +156,9 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
     // 本机信任域②：卡面要分得出「哪颗进程在请求」——管道客户端的 pid＋进程名（数据键，
     // 句子归前端 t()；缺席＝老客户端/进程内直发，⛔ 编一颗）。
     if let Some(c) = caller { event["caller"] = json!(c); }
+    // R491 §8.4-3：写前 diff 预览走**事件体独立键** `diff`（⛔ 进 facts——facts＝纯函数实参折叠，
+    // 盘上旧文进不去）。缺席＝整颗键消失（与 caller 同形，⛔ null 冒充）。
+    if let Some(d) = diff { event["diff"] = d.clone(); }
     notify(&event);
     let deadline = Instant::now() + timeout;
     let mut reemit_at = Instant::now() + REEMIT_EVERY;
@@ -165,9 +186,10 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
 /// 生产入口：经 tauri emit 把审批请求发到**全部窗**（agent 那轮从哪颗窗发起⛔ 赌——
 /// ChatPanel 关了也要看得见；全窗都弹＝总有人看见，⛔ 定位"发起窗"是第三份状态）。
 /// `caller`＝这颗连接对面的进程脸（管道客户端 pid＋进程名；进程内直发/老客户端＝None⇒卡上⛔ 编一行）。
-pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value, caller: Option<&str>) -> bool {
+/// `diff`＝写前 diff 预览载荷（R491 §8.4-3——mcpserver 闸算好递进来；非写颗 None）。
+pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value, diff: Option<&Value>, caller: Option<&str>) -> bool {
     use tauri::Emitter;
-    request_verdict_blocking(tool, facts, None, None, None, caller, APPROVAL_TIMEOUT, &|event| {
+    request_verdict_blocking(tool, facts, None, None, None, caller, diff, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     }) == "allow"
 }
@@ -176,10 +198,11 @@ pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value, caller: Option
 /// `three_choice`＝true（ask 档）⇒ 事件带 `choices:["session","permanent","deny"]`；
 /// false（auto 档破坏性逐枪）⇒ 二值卡带 `outside` 行（回 "allow"/"deny"）。
 /// 回执走同一颗 RPC（`agentApproval` 的 choice 键）。⛔ 第三套审批＝这是既有链的 verdict 域扩展。
+/// （这几颗工程外卡不供 diff 预览——本刀面只有 fs.writeTextFile 那颗主闸卡。）
 pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outside: &str, three_choice: bool, caller: Option<&str>) -> String {
     use tauri::Emitter;
     let choices: Option<&[&str]> = if three_choice { Some(&["session", "permanent", "deny"]) } else { None };
-    request_verdict_blocking(tool, facts, Some(outside), None, choices, caller, APPROVAL_TIMEOUT, &|event| {
+    request_verdict_blocking(tool, facts, Some(outside), None, choices, caller, None, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     })
 }
@@ -188,7 +211,7 @@ pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outsid
 /// 句子归浮卡 t()）。与工程外卡同一张卡、同一颗帽——`warn` 与 `outside` 是两条独立的信息行。
 pub fn request_warn(app: &tauri::AppHandle, tool: &str, facts: &Value, warn: &str, caller: Option<&str>) -> bool {
     use tauri::Emitter;
-    request_verdict_blocking(tool, facts, None, Some(warn), None, caller, APPROVAL_TIMEOUT, &|event| {
+    request_verdict_blocking(tool, facts, None, Some(warn), None, caller, None, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     }) == "allow"
 }
@@ -253,7 +276,7 @@ mod tests {
         let s = seen.clone();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.writeTextFile", &json!({ "uri": "top.v", "content": "// 42" }));
-        let h = thread::spawn(move || request_blocking("fs.writeTextFile", &facts, Duration::from_secs(5), &move |ev| {
+        let h = thread::spawn(move || request_blocking("fs.writeTextFile", &facts, None, Duration::from_secs(5), &move |ev| {
             idtx.send(ev["approvalId"].as_str().unwrap().to_string()).unwrap();
             s.lock().unwrap().push(ev.clone());
         }));
@@ -274,7 +297,7 @@ mod tests {
         let _g = TEST_COORD.lock().unwrap();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("host.importLegacyData", &json!({ "items": [{ "name": "a.v" }, { "name": "b.v" }] }));
-        let h = thread::spawn(move || request_blocking("host.importLegacyData", &facts, Duration::from_secs(5), &move |ev| {
+        let h = thread::spawn(move || request_blocking("host.importLegacyData", &facts, None, Duration::from_secs(5), &move |ev| {
             let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
@@ -282,7 +305,7 @@ mod tests {
         assert!(!h.join().unwrap(), "人摇头＝拒");
         // 超时＝没人结算＝fail-closed 拒（短帽测试口，生产 540s）
         let t0 = std::time::Instant::now();
-        let quiet = request_blocking("fs.writeTextFile", &facts_for("fs.writeTextFile", &json!({})), Duration::from_millis(150), &|_| {});
+        let quiet = request_blocking("fs.writeTextFile", &facts_for("fs.writeTextFile", &json!({})), None, Duration::from_millis(150), &|_| {});
         assert!(!quiet, "超时必须读成拒，⛔ 读成默认放行");
         assert!(t0.elapsed() >= Duration::from_millis(150));
     }
@@ -297,7 +320,7 @@ mod tests {
         let emits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let n = emits.clone();
         let facts = facts_for("sys.exec", &json!({ "command": "echo hi" }));
-        let h = thread::spawn(move || request_blocking("sys.exec", &facts, Duration::from_secs(4), &move |ev| {
+        let h = thread::spawn(move || request_blocking("sys.exec", &facts, None, Duration::from_secs(4), &move |ev| {
             n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
@@ -345,7 +368,7 @@ mod tests {
         let _g = TEST_COORD.lock().unwrap();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.rename", &json!({ "uri": "a.v", "newName": "b.v" }));
-        let h = thread::spawn(move || request_blocking("fs.rename", &facts, Duration::from_millis(60), &move |ev| {
+        let h = thread::spawn(move || request_blocking("fs.rename", &facts, None, Duration::from_millis(60), &move |ev| {
             let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
@@ -361,7 +384,7 @@ mod tests {
         let _g = TEST_COORD.lock().unwrap();
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.delete", &json!({ "uri": "x.v" }));
-        let h = thread::spawn(move || request_blocking("fs.delete", &facts, Duration::from_secs(30), &move |ev| {
+        let h = thread::spawn(move || request_blocking("fs.delete", &facts, None, Duration::from_secs(30), &move |ev| {
             let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
@@ -380,7 +403,7 @@ mod tests {
         let mk = |tool: &'static str| {
             let (tx, rx) = std::sync::mpsc::channel::<String>();
             let facts = facts_for(tool, &json!({}));
-            let h = thread::spawn(move || request_blocking(tool, &facts, Duration::from_secs(5), &move |ev| {
+            let h = thread::spawn(move || request_blocking(tool, &facts, None, Duration::from_secs(5), &move |ev| {
                 let _ = tx.send(ev["approvalId"].as_str().unwrap().to_string());
             }));
             (h, rx)
@@ -407,7 +430,7 @@ mod tests {
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         let s = seen.clone();
         let h = thread::spawn(move || request_verdict_blocking(
-            "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), None, Some(&["session", "permanent", "deny"]), None,
+            "fs.rename", &json!({ "kind": "none" }), Some("D:/scratch/x.v"), None, Some(&["session", "permanent", "deny"]), None, None,
             Duration::from_secs(5), &move |ev| {
                 // 顺序是判据的一部分：**先把事件记下，再交出 approvalId**。
                 // 反过来的话主线程收到 id 就能读 `seen[0]`，而那颗 push 可能还没落＝`len is 0 but the index is 0`
@@ -424,13 +447,13 @@ mod tests {
         assert_eq!(h.join().unwrap(), "session");
         // 二值旧形照走：resolve(id,bool) 映射进同一域
         let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
-        let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None, None, None,
+        let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None, None, None, None,
             Duration::from_secs(5), &move |ev| { let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string()); }));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(resolve(&id2, true), "二值旧形（RPC #18 不变）");
         assert_eq!(h2.join().unwrap(), "allow");
         // 超时＝deny（fail-closed，三选一同一颗帽）
-        let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), None, Some(&["session", "permanent", "deny"]), None,
+        let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), None, Some(&["session", "permanent", "deny"]), None, None,
             Duration::from_millis(150), &|_| {});
         assert_eq!(quiet, "deny", "超时必须读成拒，⛔ 读成默认放行");
     }
@@ -444,7 +467,7 @@ mod tests {
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         for face in [Some("node.exe(pid 4321)"), None] {
             let s = seen.clone();
-            let v = request_verdict_blocking("fs.writeTextFile", &json!({ "kind": "none" }), None, None, None, face,
+            let v = request_verdict_blocking("fs.writeTextFile", &json!({ "kind": "none" }), None, None, None, face, None,
                 Duration::from_millis(150), &move |ev| { s.lock().unwrap().push(ev.clone()); });
             assert_eq!(v, "deny", "没人点头＝超时按拒（本格量的是事件体，⛔ 量放行）");
             let ev = seen.lock().unwrap().pop().expect("notify 没把事件交出来");
@@ -452,6 +475,28 @@ mod tests {
                 Some(f) => assert_eq!(ev["caller"], json!(f), "调用方脸没上事件＝卡上永远念不出是谁: {ev}"),
                 None => assert!(ev.get("caller").is_none(), "缺席编了一颗（null／空串）＝卡面多一行假话: {ev}"),
             }
+        }
+    }
+
+    /// R491 §8.4-3：写前 diff 预览走**事件体独立键** `diff`（⛔ 进 facts——facts＝纯函数实参折叠，
+    /// 盘上旧文进不去）；缺席＝整颗键消失（与 caller 同形，⛔ null 冒充）。四态载荷由 mcpserver 的
+    /// `write_diff_preview` 供（那翼的台架在 mcpserver.test.rs），这里钉事件体这半。
+    #[test]
+    fn diff_preview_rides_the_event_and_absence_invents_nothing() {
+        let _g = TEST_COORD.lock().unwrap();
+        let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
+        for diff in [Some(json!({ "old": "a\n", "new": "b\n", "created": false })), None] {
+            let s = seen.clone();
+            let v = request_verdict_blocking("fs.writeTextFile", &json!({ "kind": "writeTextFile" }), None, None, None, None, diff.as_ref(),
+                Duration::from_millis(150), &move |ev| { s.lock().unwrap().push(ev.clone()); });
+            assert_eq!(v, "deny", "没人点头＝超时按拒（本格量事件体，⛔ 量放行）");
+            let ev = seen.lock().unwrap().pop().expect("notify 没把事件交出来");
+            match &diff {
+                Some(d) => assert_eq!(ev["diff"], *d, "diff 没上事件＝卡面永远看不见改动预览: {ev}"),
+                None => assert!(ev.get("diff").is_none(), "缺席编了一颗（null）＝卡面多一行假话: {ev}"),
+            }
+            // facts 纯度：diff 的键渗不进 facts（渗进去了＝成对夹具那把尺聋掉一半）
+            assert!(ev["facts"].get("old").is_none() && ev["facts"].get("new").is_none(), "diff 键渗进 facts＝facts 纯函数实参折叠被破: {ev}");
         }
     }
 
@@ -509,13 +554,13 @@ mod tests {
         // 两族各挂一颗：二值卡（fs.writeTextFile）与三选一卡（工程外 ask 档）——同一机制罩全家。
         let (idtx1, idrx1) = std::sync::mpsc::channel::<String>();
         let f1 = facts_for("fs.writeTextFile", &json!({ "uri": "a.v", "content": "x" }));
-        let h1 = thread::spawn(move || request_blocking("fs.writeTextFile", &f1, Duration::from_secs(30), &move |ev| {
+        let h1 = thread::spawn(move || request_blocking("fs.writeTextFile", &f1, None, Duration::from_secs(30), &move |ev| {
             let _ = idtx1.send(ev["approvalId"].as_str().unwrap().to_string());
         }));
         let id1 = idrx1.recv_timeout(Duration::from_secs(5)).expect("二值卡没上屏");
         let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
         let h2 = thread::spawn(move || request_verdict_blocking("fs.move", &json!({ "kind": "none" }), Some("D:/scratch/y.v"), None,
-            Some(&["session", "permanent", "deny"]), None, Duration::from_secs(30), &move |ev| {
+            Some(&["session", "permanent", "deny"]), None, None, Duration::from_secs(30), &move |ev| {
                 let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string());
             }));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).expect("三选一卡没上屏");
@@ -532,7 +577,7 @@ mod tests {
         // 空表＝零开销；收尸后新请求照常结算（⛔ 收尸把表收死）
         assert_eq!(deny_all_pending(), 0, "空表零开销");
         let (idtx3, idrx3) = std::sync::mpsc::channel::<String>();
-        let h3 = thread::spawn(move || request_blocking("fs.delete", &json!({ "kind": "delete", "target": "z.v" }),
+        let h3 = thread::spawn(move || request_blocking("fs.delete", &json!({ "kind": "delete", "target": "z.v" }), None,
             Duration::from_secs(5), &move |ev| { let _ = idtx3.send(ev["approvalId"].as_str().unwrap().to_string()); }));
         let id3 = idrx3.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(resolve(&id3, true), "收尸后新请求照常结算");

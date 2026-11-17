@@ -54,6 +54,22 @@ export interface ToolSchema {
   required?: string[];
 }
 
+/** R491 §8.4-3：写前审批的 diff 预览载荷（fs.writeTextFile 这类整段覆写族供的惰性钩子产物）。
+ *  呈现走 vscode.diff 原生并排（左＝盘上现文、右＝这次要写的新文）——扩展壳⛔ 在 modal 里
+ *  自绘 diff 块（桌面 webview 翼才内嵌）；两壳同一颗「写前看得见」的产品语义，脸各按宿主习惯。 */
+export interface ApprovalDiffPreview {
+  /** 盘上现文（新建文件＝''）——⛔ 替换符形态冒充（旧档非 UTF-8 时钩子该交 undefined） */
+  oldText: string;
+  /** 这次要写的新文（实参 content 原文） */
+  newText: string;
+  /** 目标档不在盘＝新建（diff 标题要说清是哪颗目标，⛔ 混成覆写） */
+  created: boolean;
+  /** vscode.diff 两侧的高亮语言 id（本扩展贡献 verilog/systemverilog；其余 plaintext） */
+  language: string;
+  /** diff 编辑器标题用的目标名（根相对） */
+  title: string;
+}
+
 export interface ToolDef {
   id: string;
   title: string;
@@ -61,6 +77,10 @@ export interface ToolDef {
   schema: ToolSchema;
   /** 实现体。R224 起这张表⛔ 再带 `approvalDetail` 那颗可选钩子——见下面审批块里那段名册说明。 */
   handler: (context: vscode.ExtensionContext, args: Record<string, unknown>, caller: ToolCaller) => Promise<unknown>;
+  /** R491 §8.4-3：写前 diff 预览惰性钩子——审批卡多一颗「查看改动」钮，点了才现算（⛔ 审批前先读盘：
+   *  多数枪人直接答，白读）。返回 undefined＝这枪造不出诚实预览（旧档非 UTF-8）——「查看改动」
+   *  退化为一条说明（⛔ 静默无反应＝钮像坏了，也⛔ 拿替换符形态冒充盘上现文）。 */
+  diffPreview?: (context: vscode.ExtensionContext, args: Record<string, unknown>) => Promise<ApprovalDiffPreview | undefined>;
   /** **按调用动态发起**的 HITL（2026-11-04 用户拍板，逃生舱三件套之三）：契约 `requiresApproval`
    *  是静态档（整颗工具恒弹）；这颗钩子按**这一枪**的实参折——返回一句警示（如「目标在工程外」）
    *  ＝这一枪也要弹同一颗 modal；undefined＝静态档说了算。复用执行器那颗统一弹窗/同一条审计/
@@ -205,13 +225,13 @@ export async function executeTool(
   }
   // Workspace Trust（2026-11-08 深测续扫）：受限模式（工程不受信任）＝「只读＋不执行」——package.json
   // 声明 restrictedUntrustedWorkspaces＝插件照活自己设防。契约 perm 税目现成：file-write／config-write 拦；
-  // process 族拆分——sys.exec／host.agentRun 拦（执行面），compile.compileAndShow 放行（解析＝只读分析，
+  // process 族拆分——sys.exec／sys.runTests／host.agentRun 拦（执行面），compile.compileAndShow 放行（解析＝只读分析，
   // ⛔ 执行工程代码）；user.runTool 显式拦（read 皮执行心——vm 沙箱跑工程里来的脚本，敌工程可预置
   // .vv/tools/）。本闸在闸②③④**之前**（受限状态下连「能不能打」都不必展开）；与桌面壳无关
   // （独立 IDE 无 Workspace Trust——扩展壳特有臂，在册）。对抗面：敌工程预置的 .vv/api(.grants).json、
   // .vscode/settings.json（逃生舱三档）在本闸后才有牙——授权/档位只作用于非 read 工具＝全被本闸拦死。
   if (!vscode.workspace.isTrusted
-    && (ct.perm === 'file-write' || ct.perm === 'config-write' || id === 'sys.exec' || id === 'host.agentRun' || id === 'user.runTool')) {
+    && (ct.perm === 'file-write' || ct.perm === 'config-write' || id === 'sys.exec' || id === 'sys.reloadHost' || id === 'sys.runTests' || id === 'host.agentRun' || id === 'user.runTool')) {
     // 可见性（2026-11-08 用户拍板）：首次被拦那一刻告诉**人**（每会话一次，⛔ 每枪一条＝骚扰）——
     // agent 那条回话（message/hint）给它看，这条通知给用户看；带直达钮（管理工作区信任）。
     if (!untrustedNoticeShown) {
@@ -335,28 +355,39 @@ export async function executeTool(
       } else {
         const allow = t('允许');
         const viewScript = t('查看脚本全文');
+        const viewDiff = t('查看改动');
+        const diffHook = def.diffPreview;   // R491 §8.4-3：惰性——钮常在，内容点了才算（⛔ 每枪先白读盘）
         // #13 P3-d（C1）：装沙箱脚本那张卡带「查看脚本全文」——人看的就是要跑的那份（⛔ 摘要代替）；
         //   点了它＝只读无标题档摊开原文，回来再答（直到 允许/关掉 才有结论）。
         for (;;) {
+          const msg = t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
+            id, subject: caller.subject,
+            line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
+            desc: t(def.description ?? ct.description ?? ''),
+          });
           const pick = await raceApprovalCap(facts.kind === 'userToolInstall'
-            ? vscode.window.showWarningMessage(
-              t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
-                id, subject: caller.subject,
-                line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
-                desc: t(def.description ?? ct.description ?? ''),
-              }),
-              { modal: true }, allow, viewScript)
-            : vscode.window.showWarningMessage(
-              t('API 工具「{id}」要求确认后执行（调用方 {subject}）。{line}{desc}', {
-                id, subject: caller.subject,
-                line: `${ask?.note ? `⚠ ${ask.note}\n` : ''}▸ ${detail}\n`,
-                desc: t(def.description ?? ct.description ?? ''),
-              }),
-              { modal: true }, allow), approvalDeadline - Date.now());
+            ? vscode.window.showWarningMessage(msg, { modal: true }, allow, viewScript)
+            : diffHook
+              ? vscode.window.showWarningMessage(msg, { modal: true }, allow, viewDiff)
+              : vscode.window.showWarningMessage(msg, { modal: true }, allow), approvalDeadline - Date.now());
           if ((pick as unknown) === APPROVAL_TIMED_OUT) { deny = timeoutDeny(); break; }
           if (pick === viewScript) {
             const doc = await vscode.workspace.openTextDocument({ content: String(args?.script ?? ''), language: 'javascript' });
             await vscode.window.showTextDocument(doc, { preview: true });
+            continue;
+          }
+          if (pick === viewDiff && diffHook) {
+            // R491 §8.4-3 两拍流：先摊两颗无标题档（左＝盘上现文、右＝这次要写的新文），再 vscode.diff
+            //   原生并排——人点「允许」前看得见要改哪几行；回来再答（与「查看脚本全文」同一颗循环）。
+            const pv = await diffHook(context, args);
+            if (pv) {
+              const left = await vscode.workspace.openTextDocument({ content: pv.oldText, language: pv.language });
+              const right = await vscode.workspace.openTextDocument({ content: pv.newText, language: pv.language });
+              await vscode.commands.executeCommand('vscode.diff', left.uri, right.uri, t('改动预览：{path}', { path: pv.title }));
+            } else {
+              // 钩子交不出诚实预览（旧档非 UTF-8——⛔ 拿替换符形态冒充盘上现文）：说清，⛔ 装没事
+              void vscode.window.showInformationMessage(t('目标文件不是合法 UTF-8，无法生成改动预览'));
+            }
             continue;
           }
           if (pick !== allow) {
@@ -384,6 +415,16 @@ export async function executeTool(
       tool: id, ref: 'sys.exec.dispatch', subject: caller.subject, channel: caller.surface,
       verdict: approved ? 'approved' : 'auto', ms: 0, args,
       note: '先落账后执行（C7：执行体死在中途也有这一枪的证）', traceId, digest: execShotDigest ?? undefined,
+    });
+  }
+  // C7 同族（R492 §8.4-1）：sys.reloadHost 先落账后重启——本壳账走内存缓冲（30 行/5s），
+  // 宿主重启带走缓冲＝这一枪若无预落则永远无账。预落一行并当场 flush（ref=sys.reloadHost.dispatch）；
+  // 成功那行照落（⇔ 桌面壳账一行一写无此忧，回包先走 750ms 垫片后 app.restart()）。
+  if (id === 'sys.reloadHost') {
+    await auditToolCallNow(context, {
+      tool: id, ref: 'sys.reloadHost.dispatch', subject: caller.subject, channel: caller.surface,
+      verdict: approved ? 'approved' : 'auto', ms: 0, args,
+      note: '先落账后重启（宿主重启带走内存缓冲——这一枪的证先落盘）', traceId,
     });
   }
   try {

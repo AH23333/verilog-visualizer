@@ -61,6 +61,9 @@ import { hierarchyReply } from '../../shared/graphHierarchy';   // graph.hierarc
 import { impactReply, affectedFilesOf } from '../../shared/graphImpact';   // graph.impact 内核＋绑定表反查判定件（P1-2b；桌面镜像＝protocol::graph_impact_reply／affected_files_of）
 import { timingShapeReply } from '../../shared/graphTiming';   // graph.timingShape 内核（P1-3；桌面镜像＝protocol::graph_timing_shape_reply）
 import { cdcReply } from '../../shared/graphCdc';   // graph.cdc 内核（P2-2；桌面镜像＝protocol::graph_cdc_reply）
+import { exprReply } from '../../shared/graphExpr';   // graph.expr 内核（R488·第五种投影；桌面镜像＝protocol::graph_expr_reply）
+import { patchCellCore } from '../../shared/circuitsPatch';   // circuits.patchCell 内核（R489·设计稿 §5·属性级回写；桌面镜像＝protocol::circuits_patch_core）
+import { writeWithSnapshotFs } from './snapshots';   // R489：patchCell 写盘走快照网（R280／#179 同一位主人）
 import { installSessionTool, installProjectTool, loadProjectTools, rollbackProjectTool, uninstallProjectTool, lookupUserTool, runUserTool, UserToolFault, listUserTools, uninstallUserTool, rollbackUserTool, type UserToolsFs } from './userTools';   // #13 P3-a/b/c：user.* 名册＋vm 沙箱＋工程级落盘（H1 已过：mcp 面直发）
 import { UserToolReject } from '../../shared/userTools';   // manifest 校验/禁词扫描的拒单码（SCHEMA_INVALID/FORBIDDEN_TOKEN）
 import { badTypePaths } from '../../shared/apiProbe';   // runTool 的 params ⇔ manifest.inputSchema 判据（与闸②同一把尺）
@@ -213,7 +216,7 @@ async function probeTool(id: string, probeArgs: Record<string, unknown>, caller:
   // 那颗）拦写面/执行面，预演却照报 ready＝「预演说能打、真打被拦」（R240 族最怕的分叉）。⇔ 执行闸
   // 同一颗规则（perm 税目＋user.runTool 显式）；桌面无 Workspace Trust⇒本臂只挂扩展壳（在册，⛔ 进 shared 主人）。
   if (!vscode.workspace.isTrusted
-    && (ct?.perm === 'file-write' || ct?.perm === 'config-write' || id === 'sys.exec' || id === 'host.agentRun' || id === 'user.runTool')) {
+    && (ct?.perm === 'file-write' || ct?.perm === 'config-write' || id === 'sys.exec' || id === 'sys.reloadHost' || id === 'sys.runTests' || id === 'host.agentRun' || id === 'user.runTool')) {
     return { ...result, blockers: ['当前工作区未受信任（受限模式）：写操作与执行已禁用——信任此工作区后重试', ...result.blockers], verdict: 'blocked' as const };
   }
   // 「声称可用」普查（2026-11-08）运行期臂②③——与执行闸同源（⛔ 抄判据副本，直接调同一颗算子）：
@@ -627,7 +630,7 @@ export function registerDomainTools(): void {
   registerTool({
     id: 'graph.cone', title: '扇入/扇出锥（影响面）',
     description: '从一颗端口出发算信号锥：fanout＝它推得到谁，fanin＝谁推得到它。端口级 BFS（net 边＋cell 穿越边），boundary 如实记断点（sequential/io/depth/budget——⛔ 静默截断冒充完整锥）。'
-      + '缺省 sequential（Dff 边界停；⚠ 词表内唯一时序原语＝Dff，Memory/FSM＝Subcircuit 由 expand 管）；crossHierarchy 缺省 false。幂等只读。'
+      + '缺省 sequential（时序原语全族 Dff/Memory/FSM 的穿越边断＝边界停）；crossHierarchy 缺省 false。幂等只读。'
       + '内核＝shared/graphAnalysis.ts（与桌面 Rust 镜像 graph_cone_reply 同一份语义；黄金样例对拍在 tests/golden/graph-analysis/）。'
       + '拒单：幻影端口/词表外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
@@ -661,7 +664,7 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P0-2 块C：graph.loops（设计稿 §3.2 组合环检测） ============ */
   registerTool({
     id: 'graph.loops', title: '组合环检测',
-    description: '查电气组合环（信号无寄存器打转——仿真震荡/multiple sources 的头号嫌犯）：断边词表（Dff 的 in→out 穿越断）后的组合子图上跑 Tarjan SCC，尺寸>1 即环。与 findPartCycle（部件引用环）不同族。幂等只读。'
+    description: '查电气组合环（信号无寄存器打转——仿真震荡/multiple sources 的头号嫌犯）：断边词表（时序原语全族 Dff/Memory/FSM 的穿越边断）后的组合子图上跑 Tarjan SCC，尺寸>1 即环。与 findPartCycle（部件引用环）不同族。幂等只读。'
       + '内核＝shared/graphAnalysis.ts::loopsReply（与桌面 Rust 镜像 graph_loops_reply 同一份语义；黄金样例：loop_and 互馈环／dff_loop 断边反件／half_adder 无环正件）。'
       + '⚠ caveats 如实交代：经 Memory 异步读的人工反馈环按断边表处理；跨 Subcircuit 的环缺省漏报（crossHierarchy:true 穿透）。',
     schema: {
@@ -834,7 +837,7 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P1-3：graph.timingShape（设计稿 §3.4·时序结构近似 ⛔ 签核） ============ */
   registerTool({
     id: 'graph.timingShape', title: '时序结构近似（⛔ 时序签核）',
-    description: '吃 .djs 出时序结构形状：inputToReg/regToReg 的组合级数（DAG 最长路：每颗门/Subcircuit 黑盒计 1 级、布线计 0；worst 前 3 条＋直方图；regToReg 带 pairs＝连通源汇对数）＋clockTree/resetTree（net 级：扇出与到达时序细胞分布）。**levels 不含延迟/线阻/工艺——结构形状不是时序签核，真实时序请走 STA 工具**（caveats 每枪必带这句）。组合环在场⇒maxLevels 如实 null＋note（⛔ 在环上编数；环清单走 graph.loops）；clockTree/resetTree 不依赖 DAG 照常。词表内时序端口只有 Dff.clk（无复位端口⇒resetTree 恒空并写明来历）。固定浅展开（Subcircuit 黑盒计 1 级）。include 可收窄四分量子集（词表外名 BAD_ARGS）。幂等只读。'
+    description: '吃 .djs 出时序结构形状：inputToReg/regToReg 的组合级数（DAG 最长路：词表内组合单元各计 1 级——含门/选择器/算术/比较/归约与布线件，连线计 0，Subcircuit 黑盒计 1；worst 前 3 条＋直方图；regToReg 带 pairs＝连通源汇对数，源汇只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族）＋clockTree/resetTree（net 级：扇出与 reaches{dff,memory,fsm} 三族分布；时钟口＝Dff/FSM.clk 与 Memory 的 rdNclk/wrNclk，复位树只认 arst 族口——srst 不进树）。**levels 不含延迟/线阻/工艺——结构形状不是时序签核，真实时序请走 STA 工具**（caveats 每枪必带这句）。组合环在场⇒maxLevels 如实 null＋note（⛔ 在环上编数；环清单走 graph.loops）；clockTree/resetTree 不依赖 DAG 照常。固定浅展开（Subcircuit 黑盒计 1 级）。include 可收窄四分量子集（词表外名 BAD_ARGS）。幂等只读。'
       + '内核＝shared/graphTiming.ts（图＝graph.loops 同一颗 buildCombGraph；桌面镜像＝protocol::graph_timing_shape_reply）。黄金样例 timing_pipeline.djs（3 级流水线 2/4/1 级）。'
       + '拒单：词表外 include＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
@@ -865,7 +868,7 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P2-2：graph.cdc（设计稿 §3.5·时钟域候选——启发式，明确标注） ============ */
   registerTool({
     id: 'graph.cdc', title: '时钟域 CDC 候选（启发式）',
-    description: '吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；词表内时序单元只有 Dff）。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报⛔ 猜域）。幂等只读。'
+    description: '吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，扩域属后续刀））。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报⛔ 猜域）。幂等只读。'
       + '内核＝shared/graphCdc.ts（组合子图与 graph.loops 同一颗 buildCombGraph；桌面镜像＝protocol::graph_cdc_reply）。黄金样例 cdc_two.djs（两域：likely-synced＋unsynchronized 各一条）。'
       + '拒单：读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
@@ -891,6 +894,108 @@ export function registerDomainTools(): void {
       }
     },
   });
+
+  /* ============ 2026-11-15 R488：graph.expr（设计稿 §3·第五种投影：assign 链三件套） ============ */
+  registerTool({
+    id: 'graph.expr', title: '表达式投影（assign 链三件套）',
+    description: '吃 .djs 出 assign 链三件套：exprLines（每颗被驱动的 net 一行表达式——`n5 = n1 & n2` 款，行旁注 `  // cN:Type`；黑盒族内联短编号：DFF[cN](clk, d; extras 按端口表序)／无 clk＝DLATCH[cN](d)、FSM[cN](in, clk, arst) 三口恒全、Memory＝MEMRD[cN:rd0](addr; …)＋MEMWR[cN:wr0](data=…, addr=…; …) 无 LHS＋配置注 words/abits/bits、MUX[cN:selw](sel, rows)（selw=1 走三目 `sel ? in1 : in0`）、SEXT[cN: in>out]、SUB[cN: ct]、UNKNOWN[cN: Type]）＋cellMap（cN ↔ 真实 cell id/type/celltype/label——锥收窄下只收被引颗，cN 恒全模型序）＋omissions（dangling/multiDriver/undriven/unknownPorts/unconnectedOut 五计数，判据与 graph.drc 同源，全模型口径——outputs 收窄下仍报全局）。粒度＝整线向量（总线上逐位差异不分辨，逐位病走 graph.drc）；Memory 只报端口行与配置注（存储内容⛔ 吐，看内容走画布 MemoryView）；Subcircuit 内联走 expand:full。**expr 是 .djs 的第五种投影，回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用**（caveats 每枪必带）。'
+      + 'expand 三档（none/shallow/full，缺省 shallow）；outputs 按输出锥收窄（定点迭代：行 driven∈锥 kept、deps 并入，副作用行随同 cell 保）；表达式回包超 64KB＝TOO_LARGE 拒单带实测字节数（⛔ 截断冒充全表达式）——出路是 outputs 收窄。幂等只读。'
+      + '内核＝shared/graphExpr.ts（模型层＝graph.read 同一颗 graphReadReply；桌面镜像＝protocol::graph_expr_reply）。黄金样例 lexicon_seq.djs（12 行）／lexicon_full.djs（43 行）。'
+      + '拒单：expand/outputs 词表外＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '根相对 .djs' },
+        expand: { type: 'string', enum: ['none', 'shallow', 'full'], description: 'Subcircuit 展开档：none（不透明＝unknownPorts）/shallow（缺省，嵌图推端口不内联）/full（内层递归进平图，宿主不发行）' },
+        outputs: { type: 'array', items: { type: 'string' }, description: '按输出锥收窄（本图 net 名走 graph.read 的 nets[].name；空数组/未知名＝BAD_ARGS）' },
+      },
+      required: ['path'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.expr 只收 .djs（沙盒电路档）；.v 的表达式就是源码本身');
+      const root = projectRoot(ctx);
+      let raw: Uint8Array;
+      try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
+      catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
+      try {
+        return exprReply(rel, raw.byteLength, new TextDecoder().decode(raw), a);
+      } catch (e) {
+        if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'expand/outputs 的词表见 sys.describeTool graph.expr 的卡');
+        if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '表达式回包超 64KB 拒单带实测字节数——用 outputs 收窄输出锥或分层再打');
+        throw e;
+      }
+    },
+  });
+
+  /* ============ 2026-11-15 R489：circuits.patchCell（设计稿 §5·属性级回写——两壳同臂） ============ */
+  // 内核＝shared/circuitsPatch.ts::patchCellCore（桌面镜像＝protocol::circuits_patch_core；
+  // 成对判据＝circuitsPatchFixtures.json 26 案两翼各吃）。写盘＝writeWithSnapshotFs（快照网），
+  // per-rel 串行链防「读-算-写」三步并发互踩（fs.appendTextFile 同款）；patch 成功推 bindingsChanged
+  // （改 celltype/删绑定宿主可能 stale 表）；audit 计数随回执交（bindingsAudit——⛔ 静默留脏表）。
+  const patchCellChains = new Map<string, Promise<unknown>>();
+  registerTool({
+    id: 'circuits.patchCell', title: '画布属性级回写',
+    description: '改单颗器件行：set:{type?,constant?,label?,net?}（值全 string、只改现有字段 ⛔ 造新字段、type 禁 Wire、与 delete 互斥、空串规则 type/constant/net 非空·label 允许清空）或删行 delete:true（连带清 source/target 引用它的连线行——removedWires 如实报）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值——改前先读拿指纹）；patch 后文本帽 2MB 超帽 TOO_LARGE（⛔ 截断冒充写盘）。写盘走快照网可回退；unchanged（set 全键 from==to）＝跳写盘 snapshot:null。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支（graph 族读数形）；id 重复/现值非 string/连线行（isLink）＝BAD_REQUEST；查无 id＝NOT_FOUND；嵌图内层行第一期 ⛔ 直改。每枪一张 HITL 卡（审批拒＝盘原样）。'
+      + '内核＝shared/circuitsPatch.ts（桌面镜像＝protocol::circuits_patch_core）。'
+      + '拒单：BAD_ARGS/NOT_FOUND/BAD_REQUEST/TOO_LARGE 信封；PARSE_ERROR＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '目标画布文档（根相对 .djs）' },
+        id: { type: 'string', description: '目标 cell 的 id（graph.read 的 cells[].id 是真名表）' },
+        set: { type: 'object', description: '属性改写：{type?,constant?,label?,net?} 子集，值全 string；只改现有字段（⛔ 造新字段）；type 禁 Wire' },
+        delete: { type: 'boolean', description: 'true＝删这颗器件行（连带清 source/target 引用它的连线行，removedWires 如实报）' },
+        expectedSha256: { type: 'string', description: '乐观锁：改前档的 sha256 hexdigest（失准＝BAD_ARGS 带实测值；改前先读拿指纹）' },
+      },
+      required: ['path', 'id'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'circuits.patchCell 只收 .djs（沙盒电路档）；.v 的改动直接编辑源码');
+      // per-rel 串行链（fs.appendTextFile 同款）：同档两枪并发互踩＝后写覆盖先写的手术
+      const prev = patchCellChains.get(rel) ?? Promise.resolve();
+      const next = prev.catch(() => undefined).then(() => patchCellLocked(ctx, rel, a));
+      patchCellChains.set(rel, next);
+      try {
+        return await next;
+      } finally {
+        if (patchCellChains.get(rel) === next) patchCellChains.delete(rel);   // 链尾才摘（⛔ 把别人的下一棒摘掉）
+      }
+    },
+  });
+  async function patchCellLocked(ctx: vscode.ExtensionContext, rel: string, a: Record<string, unknown>): Promise<unknown> {
+    const root = projectRoot(ctx);
+    const target = vscode.Uri.joinPath(root, ...rel.split('/'));
+    let raw: Uint8Array;
+    try { raw = await vscode.workspace.fs.readFile(target); }
+    catch { throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] circuits.patchCell 没改：「${rel}」不在盘上`, '', '路径按根相对给；res.listSandbox 可列真名'); }
+    // 非 UTF-8 在档＝拒（读-改-写回＝原 GBK/UTF-16 字节静默换形态毁档；⇔ 桌面臂的 UTF-8 往返闸）
+    try { new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch {
+      throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] circuits.patchCell 没改：「${rel}」不是合法 UTF-8（GBK/UTF-16 旧编码）——先转存 UTF-8 再动`, '', '直接改＝原字节静默换形态毁档');
+    }
+    const sha = createHash('sha256').update(raw).digest('hex');
+    const out = patchCellCore(rel, raw.byteLength, new TextDecoder().decode(raw), a, sha);
+    switch (out.kind) {
+      case 'verdict':
+        return out.receipt;
+      case 'reject':
+        if (out.code === 'BAD_ARGS') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${out.message}`, '', 'id/set/delete/expectedSha256 的形状与词表见 sys.describeTool circuits.patchCell 的卡');
+        if (out.code === 'NOT_FOUND') throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${out.message}`, '', 'graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改');
+        if (out.code === 'BAD_REQUEST') throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] ${out.message}`, '', '病档——先 graph.read 核对，修档走画布');
+        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${out.message}`, '', '先精简图（拆 Subcircuit 分层）；⛔ 截断冒充写盘');
+      case 'ok': {
+        let snapshot: number | null = null;
+        if (!out.receipt.unchanged) {
+          snapshot = await writeWithSnapshotFs(target, new TextEncoder().encode(out.nextText));
+          broadcastBindingsChanged();
+        }
+        // 设计稿 §5 绑定联动：未录/悬空计数随回执交（bindings.audit 同一颗尺；⛔ 静默留脏表）
+        const aud = await collectInstanceHitsFull(ctx, rel);
+        return { ...out.receipt, snapshot, bindingsAudit: { unrecorded: aud.hits.length, truncated: aud.truncated } };
+      }
+    }
+  }
 
   /* ============ 2026-11-06 #13 P3-a：user.* 自建工具机制（会话级·发布闸 H1 已过＝mcp 面直发） ============ */
   registerTool({

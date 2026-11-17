@@ -736,6 +736,30 @@
       }
     },
     {
+      "id": "fs.copyPath.blankuri",
+      "tool": "fs.copyPath",
+      "args": {
+        "uri": "   "
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R496 升 mcp：成功支＝真写系统剪贴板（两翼单测都打不得）——blank-uri 拒单支两壳成对（扩展 argUri 空/整串空白抛 ⇔ 桌面 arg_uri_rel trim 后空），成功支形状由契约 returns＋contractReturns CALLS 真打钉"
+    },
+    {
+      "id": "fs.revealInOS.blankuri",
+      "tool": "fs.revealInOS",
+      "args": {
+        "uri": "   "
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R496 升 mcp：成功支＝真起 explorer（两翼单测都打不得）——blank-uri 拒单支两壳成对，成功支形状由契约 returns（ok:true）钉"
+    },
+    {
       "id": "bindings.get.normal",
       "tool": "bindings.get",
       "args": {},
@@ -830,6 +854,21 @@
       },
       "expect": {
         "ok": true
+      }
+    },
+    {
+      "id": "circuits.patchCell.normal",
+      "tool": "circuits.patchCell",
+      "args": {
+        "path": "demo/mini.djs",
+        "id": "in_a",
+        "set": {
+          "label": "x"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
       }
     },
     {
@@ -1078,6 +1117,16 @@
       }
     },
     {
+      "id": "graph.expr.normal",
+      "tool": "graph.expr",
+      "args": {
+        "path": "demo/mini.djs"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
       "id": "graph.cone.badcell",
       "tool": "graph.cone",
       "args": {
@@ -1286,6 +1335,26 @@
       }
     },
     {
+      "id": "sys.reloadHost.normal",
+      "tool": "sys.reloadHost",
+      "args": {},
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      }
+    },
+    {
+      "id": "sys.runTests.normal",
+      "tool": "sys.runTests",
+      "args": {
+        "suite": "vitest"
+      },
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      }
+    },
+    {
       "id": "surface.compile.auditBindings",
       "tool": "compile.auditBindings",
       "args": {
@@ -1294,29 +1363,8 @@
       "expect": {
         "ok": false,
         "code": "SURFACE_DENIED"
-      }
-    },
-    {
-      "id": "surface.fs.copyPath",
-      "tool": "fs.copyPath",
-      "args": {
-        "uri": "top.v"
       },
-      "expect": {
-        "ok": false,
-        "code": "SURFACE_DENIED"
-      }
-    },
-    {
-      "id": "surface.fs.revealInOS",
-      "tool": "fs.revealInOS",
-      "args": {
-        "uri": "top.v"
-      },
-      "expect": {
-        "ok": false,
-        "code": "SURFACE_DENIED"
-      }
+      "note": "R496 起本批的 ui-only→mcp 拒单探针只剩这一颗（surface.fs.copyPath／surface.fs.revealInOS 两案随两颗升 mcp 面而销案——升面后放行＝探针失效；fs.* 两颗改由 blankuri 案对账）"
     },
     {
       "id": "proto.empty-tool",

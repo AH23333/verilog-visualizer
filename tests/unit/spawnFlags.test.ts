@@ -152,7 +152,7 @@ describe('AG-H3／卷七十五：spawn 旗语全仓静态尺（「所有子进�
     const agentCp = stripComments(rustProdDomain(read('src-tauri/src/agent_checkpoint.rs')));
     expect(agentCp, 'agent_checkpoint.rs：git 壳的 CREATE_NO_WINDOW 被摘（每颗影子 commit 闪一颗黑窗）').toContain('creation_flags(0x0800_0000)');
     const mcp = stripComments(rustProdDomain(read('src-tauri/src/mcpserver.rs')));
-    expect((mcp.match(/creation_flags\(0x0800_0000\)/g) ?? []).length, 'mcpserver.rs：两处先例少了一处（同一句老规矩只守一半复发）').toBe(2);
+    expect((mcp.match(/creation_flags\(0x0800_0000\)/g) ?? []).length, 'mcpserver.rs：三处先例少了一处（同一句老规矩只守一半复发；R493 §8.4-2 起 run_tests 同压）').toBe(3);
     const mainrs = stripComments(rustProdDomain(read('src-tauri/src/main.rs')));
     expect(mainrs, 'main.rs：project_command 的老先例被摘').toContain('command.creation_flags(0x08000000)');
   });

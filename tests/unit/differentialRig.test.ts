@@ -258,7 +258,7 @@ describe('差分台·格一 语料闸（语料自身要硬——案数/唯一 id
       if (!c.expect.ok) expect(typeof c.expect.code, `${c.id} ok:false 必带 code（回归锚⛔ 空）`).toBe('string');
     }
   });
-  it('工具全在册（契约册 ∪ 故意的协议探针），且 mcp 面 56 颗逐颗有案（加工具⛔ 漏案）', () => {
+  it('工具全在册（契约册 ∪ 故意的协议探针），且 mcp 面 62 颗逐颗有案（加工具⛔ 漏案）', () => {
     const intentional = new Set(['', 'no.such.tool']);   // 协议探针：空名／查无
     for (const c of CORPUS.cases) {
       expect(intentional.has(c.tool) || c.tool in CONTRACT.tools, `${c.id} 点了名册外的工具：${c.tool}`).toBe(true);

@@ -197,6 +197,10 @@
     "sys.exec": [
       "command"
     ],
+    "sys.reloadHost": [],
+    "sys.runTests": [
+      "suite"
+    ],
     "circuits.list": [],
     "res.listProject": [],
     "res.listSandbox": [],
@@ -274,6 +278,12 @@
       "destDir",
       "sources"
     ],
+    "fs.copyPath": [
+      "uri"
+    ],
+    "fs.revealInOS": [
+      "uri"
+    ],
     "compile.compileAndShow": [],
     "graph.loops": [
       "path"
@@ -299,6 +309,13 @@
     ],
     "graph.cdc": [
       "path"
+    ],
+    "graph.expr": [
+      "path"
+    ],
+    "circuits.patchCell": [
+      "path",
+      "id"
     ],
     "user.installTool": [
       "script",
@@ -359,6 +376,9 @@
       "entry": "string",
       "depth": "number"
     },
+    "fs.copyPath": {
+      "uri": "string"
+    },
     "fs.createFile": {
       "dir": "string",
       "name": "string",
@@ -389,6 +409,9 @@
     "fs.rename": {
       "uri": "string",
       "newName": "string"
+    },
+    "fs.revealInOS": {
+      "uri": "string"
     },
     "fs.writeTextFile": {
       "uri": "string",
@@ -461,6 +484,11 @@
     "sys.exec": {
       "command": "string"
     },
+    "sys.reloadHost": {},
+    "sys.runTests": {
+      "suite": "string",
+      "filter": "string"
+    },
     "sys.getStatus": {},
     "sys.listTools": {},
     "host.getConfig": {},
@@ -487,6 +515,18 @@
     },
     "graph.cdc": {
       "path": "string"
+    },
+    "graph.expr": {
+      "path": "string",
+      "expand": "string",
+      "outputs": "array"
+    },
+    "circuits.patchCell": {
+      "path": "string",
+      "id": "string",
+      "set": "object",
+      "delete": "boolean",
+      "expectedSha256": "string"
     },
     "user.installTool": {
       "name": "string",

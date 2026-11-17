@@ -58,7 +58,7 @@
   "outsideRefs": [
     {
       "label": "digitaljs 上游源仓",
-      "names": ["core.ts", "base.mjs", "dff.mjs", "cells/dff.mjs", "cells/FSM.mjs", "cells/memory.mjs", "FSM.mjs", "arith.mjs", "io.mjs", "circuit.mjs", "index.mjs"],
+      "names": ["core.ts", "base.mjs", "dff.mjs", "cells/dff.mjs", "cells/FSM.mjs", "cells/memory.mjs", "FSM.mjs", "fsm.mjs", "arith.mjs", "io.mjs", "circuit.mjs", "index.mjs", "display7.mjs", "mux.mjs", "gates.mjs", "bus.mjs", "memory.mjs"],
       "where": "画布引擎 digitaljs 的**上游源仓**文件（本机 `node_modules/digitaljs/dist` 现读只有打包后的 `main.js`／`.map`，那些源文件名⛔ 在装机产物里）。",
       "why": "注释引它是在说「上游那一版怎么实现的」，行号只对得上上游当时那一版 ⇒ 本仓⛔ 现读那颗行号（越档尾那一维由 ⑧ 管，管⛔ 到它们是刻意的，本行就是那句「它们是谁家的」）。"
     },

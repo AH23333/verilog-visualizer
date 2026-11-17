@@ -15,16 +15,25 @@
 //   探针⛔ 借 sys.exec 自己跑（回退点是安全读数，不能要靠人点头才拿得到），走只读的两句 git。
 // ============================================================================
 import { execFile } from 'child_process';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { promisify } from 'util';
+import * as vscode from 'vscode';
 import { registerTool } from './toolRegistry';
 import { projectRoot } from './dispatch';
 import { VVRollbackFacts } from '../../shared/rollbackFacts';
 
 const execFileP = promisify(execFile);
 const TIMEOUT_MS = 120_000;
+/** R493 §8.4-2：测试窄门的帽——测试比 exec 慢（本仓 cargo 全量 67s、vitest 高负载 133s），
+ *  sys.exec 的 120s 会把正路也掐了；⛔ 与 TIMEOUT_MS 共用（那颗是命令帽，这颗是套件帽）。 */
+const TESTS_TIMEOUT_MS = 300_000;
 const HEAD_CAP = 4096;
 const TAIL_CAP = 4096;
 const ROLLBACK_PROBE_MS = 5_000;
+/** R492 §8.4-1：回包先走、重启垫后——handleMcpLine 的写管先把 {restarting:true} 交回 agent，
+ *  这颗垫片过了才动宿主（⇔ 桌面壳 750ms 后 app.restart()，同枪序）。 */
+const RESTART_DELAY_MS = 400;
 let registered = false;
 
 /** 整段输出超过帽＝头尾各取一段、中间点名省了多少（⛔ 悄悄掐尾巴＝#133 那族"被裁了没人说"）。 */
@@ -113,6 +122,87 @@ export function registerShellTools(): void {
           truncated: o.truncated,
           tail: capOut(String(e2.stderr ?? '')).text,
           rollback,
+        };
+      }
+    },
+  });
+  // R492 §8.4-1：`sys.reloadHost`（宿主重启，§8.4-1）——「装了新工具/改了设置要人手重启才生效」的
+  // agent 侧出口：每枪一张 HITL 卡（契约 requiresApproval:true），回包先走、重启垫后。
+  // 域仍落 sys（八域词表封闭——同 sys.exec 先例）；perm/sideEffects＝process 与 sys.exec 同档。
+  // 预落账（C7 同族）在 toolRegistry 执行器：宿主重启带走本壳内存审计缓冲，先落一行并当场 flush。
+  registerTool({
+    id: 'sys.reloadHost', title: '重启 MCP 宿主',
+    description: '重启 MCP 宿主进程（装了新工具/改了设置后免手重启即生效）。每枪一张 HITL 卡；回包先走、重启垫后，中枪瞬间的内存缓冲由 C7 预落账兜着。',
+    schema: { type: 'object', properties: {} },
+    handler: async () => {
+      // 回包先走、重启垫后：这颗定时器到点才按工作台命令（真身＝restartExtensionHost——
+      // 重启扩展宿主进程＝本扩展的 MCP 桥、注册表、内存账全体重来）。
+      setTimeout(() => { void vscode.commands.executeCommand('workbench.action.restartExtensionHost'); }, RESTART_DELAY_MS);
+      return { restarting: true };
+    },
+  });
+  // R493 §8.4-2：`sys.runTests`（测试窄门，设计稿 §8.4-2）——「agent 改完想自己跑测试」的窄出口：
+  // 名单只放 `pnpm test`（工程根）／`cargo test`（src-tauri）两族（⛔ 自由命令——要 shell 找 sys.exec；
+  // 无 allowShell 开关，窄门即替代非并列）。每枪一张 HITL 卡；帽 300s；输出回交头尾各 4KB 与
+  // sys.exec 同纪律；⛔ rollback——测试不改工程，摘回退点＝白摘（⇔ 桌面壳 run_tests 同枪）。
+  // filter 三闸与桌面壳同判：字符集白名单＋分词级拒 `-` 开头（防旗注入）＋RT-08 浅防线（.vv 两处）。
+  registerTool({
+    id: 'sys.runTests', title: '跑测试套件（窄门）',
+    description: '跑本仓测试套件：suite=vitest→pnpm test（工程根）、suite=cargo→cargo test（src-tauri）。可选 filter 过滤（vitest＝档名子串、cargo＝测试名子串）。⛔ 自由命令——要 shell 找 sys.exec；无 allowShell 开关，窄门即替代。每枪一张 HITL 卡；超时帽 300s；输出回交头 4KB＋尾 4KB。',
+    schema: {
+      type: 'object',
+      properties: {
+        suite: { type: 'string', enum: ['vitest', 'cargo'], description: '跑哪套测试：vitest＝pnpm test（工程根）、cargo＝cargo test（src-tauri）' },
+        filter: { type: 'string', description: '可选过滤串（vitest＝档名子串；cargo＝测试名子串）。⛔ 以 - 开头（防旗注入），字符集限定字母/数字/_-:./ 与空格' },
+      },
+      required: ['suite'],
+    },
+    handler: async (context, args) => {
+      const suite = String(args.suite ?? '').trim();
+      if (suite !== 'vitest' && suite !== 'cargo') {
+        throw new Error('[API_BAD_ARGS] sys.runTests：suite 只认 vitest／cargo（枚举两支，⛔ 自由命令——要 shell 找 sys.exec）');
+      }
+      const filter = String(args.filter ?? '').trim();
+      if (filter) {
+        const charsetOk = /^[A-Za-z0-9_\-:./ ]+$/.test(filter);
+        const dashOk = !filter.startsWith('-') && !filter.split(' ').some((t) => t.startsWith('-'));
+        if (!charsetOk || !dashOk) {
+          throw new Error('[API_BAD_ARGS] sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都⛔ 以 - 开头（防旗注入）');
+        }
+        const norm = filter.replace(/\\/g, '/').toLowerCase();
+        if (norm.includes('.vv/audit') || norm.includes('.vv/tools')) {
+          throw new Error('[API_BAD_REQUEST] sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`＝账与工具册是审批通道的地基（RT-08 同款浅防线），⛔ 碰这两处');
+        }
+      }
+      const root = projectRoot(context);
+      const rootPath = root.fsPath ?? root.path ?? String(root);
+      const cwd = suite === 'cargo' ? join(rootPath, 'src-tauri') : rootPath;
+      if (!existsSync(join(cwd, suite === 'cargo' ? 'Cargo.toml' : 'package.json'))) {
+        throw new Error(`[API_BAD_REQUEST] sys.runTests：${suite === 'cargo' ? 'src-tauri 无 Cargo.toml' : '工程根无 package.json'}（无测试面）`);
+      }
+      const line = (suite === 'cargo' ? 'cargo test' : 'pnpm test') + (filter ? ` ${filter}` : '');
+      const t0 = Date.now();
+      try {
+        const { stdout, stderr } = await execFileP('cmd.exe', ['/C', line], {
+          cwd,
+          timeout: TESTS_TIMEOUT_MS,
+          windowsHide: true,
+          maxBuffer: 8 * 1024 * 1024,
+          encoding: 'utf8',
+        });
+        const o = capOut(String(stdout ?? ''));
+        const e = capOut(String(stderr ?? ''));
+        return { exitCode: 0, timedOut: false, exitMs: Date.now() - t0, stdout: o.text, truncated: o.truncated || e.truncated, tail: e.text };
+      } catch (err) {
+        const e2 = err as { killed?: boolean; code?: number; stdout?: string; stderr?: string };
+        const o = capOut(String(e2.stdout ?? ''));
+        return {
+          exitCode: typeof e2.code === 'number' ? e2.code : e2.killed ? -1 : 1,
+          timedOut: e2.killed === true,
+          exitMs: Date.now() - t0,
+          stdout: o.text,
+          truncated: o.truncated,
+          tail: capOut(String(e2.stderr ?? '')).text,
         };
       }
     },

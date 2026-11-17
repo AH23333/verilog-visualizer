@@ -20,22 +20,16 @@ import { utf8Bytes } from './utf8Len';   // 那颗 `bytes` 的单位主人（#17
 /** （名册帽 2026-11-08 摘：RT-05/06——帽外垫危险名＝穿透实证；名册全量进票，显示层归折展那颗。） */
 
 /** 本档备了事实形的工具 id（名册判据吃它；与契约 `requiresApproval:true` 那颗轴对账）。
- *  ⚠ `fs.appendTextFile`（2026-11-04 N4）只活在**扩展壳**——桌面 MCP 注册表没这颗（与 fs.delete
- *  同款先例："桌面⛔ 实现＝不入册"），Rust 镜像 `approval.rs::facts_for` 无需分支、
- *  成对夹具暂不加案例（加了＝迫使 Rust 为一个桌面不存在的调用面写分支）。
- *  ⚠ `fs.delete`（2026-11-04 松绑）：静态档摘了（工程内删除＝快照兜底免弹），但事实形**留着**——
- *  降级（快照不可用）与工程外 auto 档的动态审批弹窗还在念它（名册钉认 `approvalWhen` 消费面，
- *  ⛔ 当死文案摘）。 */
-/** 本档备了事实形的工具 id（名册判据吃它；与契约 `requiresApproval:true` 那颗轴对账）。
- *  ⚠ `fs.appendTextFile`（2026-11-04 N4）只活在**扩展壳**——桌面 MCP 注册表没这颗（与 fs.delete
- *  同款先例："桌面⛔ 实现＝不入册"），Rust 镜像 `approval.rs::facts_for` 无需分支、
- *  成对夹具暂不加案例（加了＝迫使 Rust 为一个桌面不存在的调用面写分支）。
+ *  两壳全同面：`fs.appendTextFile` R456 起桌面有臂、`user.*` #13 P3-e 起桌面有 QuickJS 沙箱臂、
+ *  `circuits.patchCell` R489 起两壳同臂——Rust 镜像 `approval.rs::facts_for` 逐颗有分支，
+ *  成对夹具 `approvalFactsFixtures.json` 全量同吃（appendTextFile 案 R492 补上 N4 时代
+ *  「桌面无臂免夹具」的豁免——旧注那句「桌面 MCP 注册表没这颗」自 R456 起已不实，头注曾双份堆叠一并清）。
  *  ⚠ `fs.delete`（2026-11-04 松绑）：静态档摘了（工程内删除＝快照兜底免弹），但事实形**留着**——
  *  降级（快照不可用）与工程外 auto 档的动态审批弹窗还在念它（名册钉认 `approvalWhen` 消费面，
  *  ⛔ 当死文案摘）。
- *  ⚠ `user.*` 两颗（#13 P3-d）：同 fs.appendTextFile 先例——桌面无臂（沙箱要 QuickJS，归 §11 梯队），
- *  镜像免分支；夹具住 `shared/userToolFactsFixtures.json`（只喂 vitest 这翼）。 */
-export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'sys.exec', 'user.installTool', 'user.uninstallTool'];
+ *  ⚠ `user.*` 事实的 sha/在册版归调用方预计算（`ApprovalPre`）——本档被桌面 webview 打包，⛔ 碰 node 依赖；
+ *  user.* 的成对夹具住 `shared/userToolFactsFixtures.json`（vitest ②b 与 cargo `user_tool_facts_match_shared_fixtures` 两翼同吃）。 */
+export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool', 'circuits.patchCell'];
 
 export type ApprovalFacts =
   | { kind: 'none' }
@@ -48,9 +42,18 @@ export type ApprovalFacts =
   | { kind: 'userToolInstall'; name: string; version: string; scriptBytes: number; scriptLines: number; sha256Head12: string; declaredInputs: string[]; selfTestExpectKeys: string[]; fullScriptAvailable: true }
   /** #13 P3-d：卸一颗——点名哪颗/哪版/内容指纹（⛔ 看不见目标的允许票）。 */
   | { kind: 'userToolUninstall'; name: string; version: string; sha256Head12: string }
+  /** R489（设计稿 §5）：画布属性级回写——改哪颗档（target）里的哪颗器件（id）、动哪些键
+   *  （setKeys）还是删行（action）——卡面看得见「这次动的是谁」；乐观锁/留版归实现体。 */
+  | { kind: 'patchCell'; target: string; id: string; action: 'patch' | 'delete'; setKeys: string[] }
   /** RT-01/02（红队套件 2026-11-08）：产源供**全量** command——截断只许留在显示层（折展那颗兜 320）；
    *  旧形截 160 字＝无害前缀垫满前 160、恶意尾巴垫出视窗外（穿透实证，红队卷宗 A1）。 */
   | { kind: 'exec'; command: string }
+  /** R492（§8.4-1）：宿主重启——零参事实（重启的就是本壳宿主：扩展窗＝restartExtensionHost、
+   *  桌面＝app.restart()；回包先走、重启垫后）。 */
+  | { kind: 'reloadHost' }
+  /** R493（§8.4-2）：测试窄门——跑哪套（vitest/cargo）＋过滤到哪（filter 可缺＝全量）；
+   *  回包形与 sys.exec 同族（帽内头尾交回）。 */
+  | { kind: 'runTests'; suite: string; filter?: string }
   /** 本机信任域③（2026-11-08）：桌面 `agent_oc_rewind` 的回滚确认卡事实形——Rust 侧
    *  `agent_oc.rs::rewind_gate` 现已在供（files＝现文↔检查点影子的全量差册；preRewindSnapshot＝
    *  回滚前自动保全承诺，保全落不成＝宿主拒动＝这句永远真）。
@@ -97,8 +100,20 @@ export function approvalFacts(tool: string, args: Record<string, unknown> | unde
       return { kind: 'appendTextFile', target: str(a.uri), bytes: utf8Bytes(str(a.content)) };
     case 'fs.delete':
       return { kind: 'delete', target: str(a.uri) };
+    case 'circuits.patchCell': {
+      // R489：set 键序进票（人看的是「要动哪些属性」——批的是手术单不是档名）；set 非对象＝
+      // 空键数组如实交（词表/形状拒单归内核 circuitsPatch，卡面⛔ 预判）。
+      const setKeys = a.set && typeof a.set === 'object' && !Array.isArray(a.set)
+        ? Object.keys(a.set as Record<string, unknown>) : [];
+      return { kind: 'patchCell', target: str(a.path), id: str(a.id), action: a.delete === true ? 'delete' : 'patch', setKeys };
+    }
     case 'sys.exec':
       return { kind: 'exec', command: str(a.command) };   // RT-01/02：全量（截断归显示层折展）
+    case 'sys.reloadHost':
+      return { kind: 'reloadHost' };   // R492 §8.4-1：零参——重启的就是本壳宿主
+    case 'sys.runTests':
+      // R493 §8.4-2：filter 空串如实交 undefined（「全量」与「过滤到某档」在卡面是两句话）。
+      return { kind: 'runTests', suite: str(a.suite), filter: str(a.filter) || undefined };
     case 'host.importLegacyData': {
       const items = Array.isArray(a.items) ? a.items : [];
       let bytes = 0;
@@ -144,8 +159,19 @@ export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
     case 'exec':
       // 审批句⛔ 出现「命令」二字连排：两字典与夹具串都按此措辞（i18n 完备闸的扫描面＝src+shared／extension+shared）。
       return t('将在工程根跑这条：{command}', { command: f.command });
+    case 'reloadHost':
+      return t('重启 MCP 宿主进程——桥、注册表、内存账全体重来；这一枪的回包先交回，重启随后发生（已开的连接会断开）');
+    case 'runTests':
+      // R493 §8.4-2：两句话分开（全量＝「整套」，filter 在场＝点到哪套哪段）——卡面说的就是 filter 原文。
+      return f.filter
+        ? t('在工程里跑测试：{suite} 那套（过滤到「{filter}」）；最长 300s，跑完交回结果', { suite: f.suite, filter: f.filter })
+        : t('在工程里跑测试：{suite} 那套整套全量；最长 300s，跑完交回结果', { suite: f.suite });
     case 'delete':
       return t('删除 {target}（进回收站；指向它的绑定与电路名随清）', { target: f.target });
+    case 'patchCell':
+      return f.action === 'delete'
+        ? t('从 {target} 删除器件 {id}（引用它的连线随清；写前自动留版，可回退）', { target: f.target, id: f.id })
+        : t('改 {target} 里器件 {id} 的属性：{keys}（写前自动留版，可回退）', { target: f.target, id: f.id, keys: f.setKeys.join('、') || t('（无）') });
     case 'importLegacy': {
       const rest = f.count - f.names.length;
       const listed = f.names.map((n) => n || t('（没给名字的旧档）')).join('、') + (rest > 0 ? '…' : '');

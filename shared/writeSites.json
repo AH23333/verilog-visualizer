@@ -797,6 +797,15 @@
       "why": "适配器本体⛔ 造新写点（读者＝user.* 四颗，各自的「新建-only／指针一行／HITL 兜底」写在 user_tools.rs 那四颗上）"
     },
     {
+      "file": "extension/src/toolsDomain.ts",
+      "n": 2,
+      "at": "writeWithSnapshotFs(target, new TextEncoder().encode(out.nextText))",
+      "what": "circuits.patchCell 的手术单落盘（patchCellLocked——.djs 属性级回写；unchanged 支跳过此路）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "R489 上桌即挂网（改画布档＝覆盖式写，盖前留版是这颗的半条命；⇔ 桌面侧 write_text_at→write_with_snapshot 同网同纪律）"
+    },
+    {
       "file": "src-tauri/src/user_tools.rs",
       "n": 4,
       "at": "crate::snapshots::write_with_snapshot(root, &vdir.join(\"tool.sha256\")",

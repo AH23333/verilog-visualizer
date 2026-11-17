@@ -714,16 +714,19 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       .filter(([, t]) => (t.surfaces || []).includes('mcp')).map(([id]) => id);
     expect(ids.filter((i) => !mcpIds.includes(i)), '桌面注册表挂了扩展壳 mcp 面没在册的名字＝假同名牌子').toEqual([]);
     // 桌面写面（side_effects 非 none 的颗）必须整颗在扩展壳 MCP_WRITE 拍板册里——⛔ 桌面自造第 20 颗写面
-    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.toggle',
+    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.patchCell', 'circuits.toggle',
       'compile.compileAndShow', 'compile.completeBindings',
       'fs.appendTextFile', 'fs.createFile', 'fs.createFolder',
       'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
       'host.copyToSandbox', 'host.importLegacyData', 'host.saveExportFile', 'host.setDocBindings',
       // R250／#176：T3 逃生舱 sys.exec（契约 sideEffects=process、mcp 面在册）——旧册漏它是因为它当时是
-      // 注册表**末条目**（`},];` 让上面那把条目切片正则收不到末条，2026-11-04 读面收敛时把末条终止符
-      // 改成 `},\n];`＝末条目从此进切片，这颗陈旧漏登当场显形）。
+      // 注册表**末条目**（`},];` 让上面那把条目切片正则收不到末条，2026-11-04 读面收敛时把末条
+      // 终止符改成 `},\n];`＝末条目从此进切片，这颗陈旧漏登当场显形）。
       // #13 P3-e：user.* 写面三颗（installTool/rollbackTool/uninstallTool——自建工具机制上桌）。
-      'sys.exec', 'user.installTool', 'user.rollbackTool', 'user.uninstallTool'];
+      // R489：circuits.patchCell（设计稿 §5 属性级回写——两壳同臂写面）。
+      // R492：sys.reloadHost（§8.4-1 宿主重启——契约 sideEffects=process，两壳同臂写面）。
+      // R493：sys.runTests（§8.4-2 测试窄门——契约 sideEffects=process，两壳同臂写面）。
+      'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.rollbackTool', 'user.uninstallTool'];
     // 条目切片（首版整档 matchAll 跨条目误吃——sys.listTools 的"最近 requires_approval:true"是邻条的，假红实录）
     const entries = [...rs.matchAll(/id: "([a-z]+\.[A-Za-z]+)"([\s\S]*?)(?=\n    DesktopTool \{|\n\];)/g)];
     expect(entries.length, '条目切片抽不到＝这把尺瞎').toBeGreaterThanOrEqual(8);

@@ -81,6 +81,28 @@
       "requiresApproval": true,
       "since": "0.1.0"
     },
+    "sys.reloadHost": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "shell.reloadHost",
+      "returns": "{restarting:boolean}",
+      "requiresApproval": true,
+      "since": "0.6.0"
+    },
+    "sys.runTests": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "shell.runTests",
+      "returns": "{exitCode,timedOut,exitMs,stdout,truncated,tail}",
+      "requiresApproval": true,
+      "since": "0.6.0"
+    },
     "host.jumpToSource": {
       "perm": "read",
       "sideEffects": "none",
@@ -231,7 +253,8 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui"
+        "ui",
+        "mcp"
       ],
       "ref": "verilogViz.copyPath",
       "returns": "path:string",
@@ -242,7 +265,8 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "ui"
+        "ui",
+        "mcp"
       ],
       "ref": "verilogViz.revealInOS",
       "returns": "ok:true",
@@ -844,6 +868,29 @@
       ],
       "ref": "graph.cdc",
       "returns": "ok:true, path:string, domains:{name:string,root:{cell:string,port:string}|null,seqCells:number}[], crossings:{from:{cell:string,port:string,domain:string},to:{cell:string,port:string,domain:string},verdict:'unsynchronized'|'likely-synced',severity:'info',syncChainLen?:number}[], truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
+    "graph.expr": {
+      "perm": "read",
+      "sideEffects": "none",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "graph.expr",
+      "returns": "ok:true, path:string, basis:{path:string,bytes:number,parser:string}, expand:'none'|'shallow'|'full', +outputs:string[], +cone:{roots:string[],kept:number,dropped:number}, exprLines:string[], cellMap:{c:string,id:string,type:string,celltype:string|null,label:string|null}[], omissions:{dangling:number,multiDriver:number,undriven:number,unknownPorts:number,unconnectedOut:number}, counts:{cells:number,nets:number,lines:number}, truncated:boolean, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
+    "circuits.patchCell": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "requiresApproval": true,
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "circuits.patchCell",
+      "returns": "ok:true, path:string, id:string, action:'patch'|'delete', +changed:Record<string,{from:string,to:string}>, +removedWires:string[], counts:{cellsBefore:number,cellsAfter:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, unchanged:boolean, snapshot:number|null, bindingsAudit:{unrecorded:number,truncated:boolean} | path:string, verdict:'PARSE_ERROR', hint:string",
       "idempotent": true,
       "since": "0.6.0"
     },

@@ -149,6 +149,45 @@
       }
     },
     {
+      "case": "画布属性级回写·patch 支（R489：改哪颗档的哪颗器件、动哪些键进票——批的是手术单不是档名）",
+      "tool": "circuits.patchCell",
+      "args": {
+        "path": "examples/alu_top.djs",
+        "id": "xor1",
+        "set": {
+          "label": "加法器",
+          "net": "sum"
+        }
+      },
+      "expect": {
+        "facts": {
+          "kind": "patchCell",
+          "target": "examples/alu_top.djs",
+          "id": "xor1",
+          "action": "patch",
+          "setKeys": ["label", "net"]
+        }
+      }
+    },
+    {
+      "case": "画布属性级回写·delete 支（R489：删行的事实形——action 反映删语义，setKeys 空数组如实交）",
+      "tool": "circuits.patchCell",
+      "args": {
+        "path": "examples/alu_top.djs",
+        "id": "and1",
+        "delete": true
+      },
+      "expect": {
+        "facts": {
+          "kind": "patchCell",
+          "target": "examples/alu_top.djs",
+          "id": "and1",
+          "action": "delete",
+          "setKeys": []
+        }
+      }
+    },
+    {
       "case": "不点头的工具（requiresApproval:false）＝无事实形，⛔ 给它写文案",
       "tool": "host.copyToSandbox",
       "args": {
@@ -186,6 +225,59 @@
         "facts": {
           "kind": "exec",
           "command": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      }
+    },
+    {
+      "case": "追加·目标与字节（R456 起桌面有臂——成对夹具补上这颗 N4 时代的豁免；不覆盖既有内容）",
+      "tool": "fs.appendTextFile",
+      "args": {
+        "uri": "notes.txt",
+        "content": "tail line\n"
+      },
+      "expect": {
+        "facts": {
+          "kind": "appendTextFile",
+          "target": "notes.txt",
+          "bytes": 10
+        }
+      }
+    },
+    {
+      "case": "宿主重启·零参（R492 §8.4-1：重启的就是本壳宿主——回包先走、重启垫后，事实无参可折）",
+      "tool": "sys.reloadHost",
+      "args": {},
+      "expect": {
+        "facts": {
+          "kind": "reloadHost"
+        }
+      }
+    },
+    {
+      "case": "测试窄门·整套（R493 §8.4-2：filter 缺席＝键不在场——「整套」与「过滤」在卡面是两句话）",
+      "tool": "sys.runTests",
+      "args": {
+        "suite": "cargo"
+      },
+      "expect": {
+        "facts": {
+          "kind": "runTests",
+          "suite": "cargo"
+        }
+      }
+    },
+    {
+      "case": "测试窄门·带过滤（R493 §8.4-2：filter 原文进票——批的就是过滤到哪段）",
+      "tool": "sys.runTests",
+      "args": {
+        "suite": "vitest",
+        "filter": "tests/unit/approvalFactsPair.test.ts"
+      },
+      "expect": {
+        "facts": {
+          "kind": "runTests",
+          "suite": "vitest",
+          "filter": "tests/unit/approvalFactsPair.test.ts"
         }
       }
     }

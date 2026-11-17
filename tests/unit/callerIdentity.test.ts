@@ -69,7 +69,9 @@ describe('R225／#163：执行线身份由传输层钉死（UI 豁免的前提�
     const i = src.indexOf('if needs_approval {');
     expect(i, '审批段锚失踪＝本尺的锚要跟着改（审批搬哪去了？）').toBeGreaterThan(0);
     expect(gate < i, '档位算出来⛔ 接着问人＝那颗 helper 的调用点跑到审批段之后（闸空转）').toBe(true);
-    const seg = src.slice(i, i + 260);
+    // 窗 260→400（R491 §8.4-3）：闸内多了写前 diff 预览那两行（facts_for 之后、问人之前——判据不变：
+    // 档位算出来接着问人，中间没有豁免判据；量窗不是量产品）。
+    const seg = src.slice(i, i + 400);
     expect(seg).toContain('host.approval(');
     expect(seg, '桥那侧长出了"自己人免批"＝浮卡可被绕过').not.toMatch(/is_own_ui|interactive/);
   });

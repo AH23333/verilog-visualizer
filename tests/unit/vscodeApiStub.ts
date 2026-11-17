@@ -450,6 +450,12 @@ export interface FakeMachine {
   warnItems: string[][];
   /** b552774（审批帽 540s 格）：showWarningMessage 非模态用法的正文台账（⚠ 句面判据） */
   warnMessages: string[];
+  /** R491 §8.4-3：`executeCommand('vscode.diff', left, right, title)` 的流水账（审批卡「查看改动」
+   *  两拍流的人证）——left/right 记实参 URI 路径、title 记标题；两侧正文另有 openedContents（左先右后）。 */
+  diffCalls: Array<{ left: string; right: string; title: string }>;
+  /** R492 §8.4-1：`executeCommand('workbench.action.restartExtensionHost')` 的流水账
+   *  （sys.reloadHost 点头后那颗 400ms 垫片到点按下的命令——记按下时刻的人证；桩里无工作台＝不真重启）。 */
+  restartHostCalls: number[];
   /** X1 钉子：workspace.fs.delete 的参数流水账（recursive/useTrash 必须对） */
   deleteCalls: Array<{ path: string; recursive?: boolean; useTrash?: boolean }>;
   /** 落盘流水（R169）：判"一次动作写了几次盘"用——`seedText` 自己也算一次，断言侧要先清或只数目标文件。 */
@@ -478,7 +484,7 @@ export const state: FakeMachine = {
   treeProviders: {}, webviewViews: {}, watchers: [], diagnostics: new Map(), outputText: '',
   editors: [], openWithCalls: [], activeEditor: undefined, workspaceFolderListeners: [], activeEditorListeners: [],
   configValues: {}, configUpdateCalls: [], configListeners: [], saveListeners: [], renameListeners: [], deleteFileListeners: [], customEditorProviders: {},
-  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, modalQueue: [], modalDelayMs: 0, openedContents: [], warnItems: [], warnMessages: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', failStats: [], saveDialogCalls: [], activeTab: undefined,
+  quickPickResult: undefined, quickPickQueue: [], quickPicks: [], inputBoxResult: undefined, modalChoice: undefined, modalQueue: [],   modalDelayMs: 0, openedContents: [], warnItems: [], warnMessages: [], diffCalls: [], restartHostCalls: [], deleteCalls: [], writeCalls: [], failWrites: [], failReads: [], failReadCode: 'NoPermissions', failStats: [], saveDialogCalls: [], activeTab: undefined,
 };
 
 export function resetMachine(patch: Partial<FakeMachine> = {}) {
@@ -521,6 +527,8 @@ export function resetMachine(patch: Partial<FakeMachine> = {}) {
   state.openedContents = [];
   state.warnItems = [];
   state.warnMessages = [];
+  state.diffCalls = [];
+  state.restartHostCalls = [];
   state.deleteCalls = [];
   state.writeCalls = [];
   state.failWrites = [];
@@ -932,6 +940,12 @@ export const commands = {
     // 同族：`vscode.openWith` 也是工作台的内置命令（按贡献表选编辑器开文件）；桩里没有编辑器选择器——
     // R150 起记流水账（行为不变，左键开画布判据可见）
     if (id === 'vscode.openWith') { state.openWithCalls.push(a.map((x) => (x && typeof x === 'object' && 'path' in x ? String((x as Uri).path) : String(x)))); return Promise.resolve(undefined); }
+    // R491 §8.4-3：`vscode.diff` 同是工作台内置命令（原生 diff 编辑器）；桩里没有编辑器——记流水账
+    // （左/右实参 URI 路径＋标题）；两侧正文由 openTextDocument({content}) 的 openedContents 作证（左先右后）。
+    if (id === 'vscode.diff') { state.diffCalls.push({ left: String((a[0] as Uri | undefined)?.path ?? a[0]), right: String((a[1] as Uri | undefined)?.path ?? a[1]), title: String(a[2] ?? '') }); return Promise.resolve(undefined); }
+    // R492 §8.4-1：`workbench.action.restartExtensionHost` 同是工作台内置命令（桩里没有工作台）——
+    // 记流水账（按下的时刻）；真宿主里它重启扩展宿主进程（sys.reloadHost 的实臂）。
+    if (id === 'workbench.action.restartExtensionHost') { state.restartHostCalls.push(Date.now()); return Promise.resolve(undefined); }
     const fn = state.commands.get(id);
     return fn ? fn(...a) : Promise.reject(new Error(`command not found: ${id}`));
   },

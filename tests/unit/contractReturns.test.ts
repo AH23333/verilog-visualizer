@@ -169,6 +169,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     ['graph.timingShape', { path: 'demo/mini.djs' }],
     // P2-2：graph.cdc——mini.djs 无 Dff（domains/crossings 双空＝成功支）
     ['graph.cdc', { path: 'demo/mini.djs' }],
+    // R488：graph.expr——mini.djs（第五种投影成功支：exprLines/cellMap/omissions 三件套全在场）
+    ['graph.expr', { path: 'demo/mini.djs' }],
     // #13 P3-b：user.listTools——只读幂等（空册＝tools 空数组＋scope 段；键名⇔契约 returns）
     ['user.listTools', {}],
     // N2（2026-11-04）：只读幂等——直接真打一枪（回包五键⇔契约 returns；信号 'adder' 在 seed 的 top.v 里）
@@ -189,6 +191,8 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'host.openDoc': '要活画布宿主（doc 通道归 _dochost 那批格子）',
     'host.agentConfig': 'R344（用户硬尺②）：扩展壳臂摘除＝executeTool 打＝NOT_REGISTERED；契约行留着喂桌面 rpc 线的 gate_rpc（tool_id_by_ref→surface_open），桌面行为归 cargo 那翼',
     'sys.exec': 'R250/#176 逃生舱：写面（起真进程）＋每枪 HITL——回包形状由 extensionHost 的 sys.exec 行为格钉（假宿主下真打一枪 echo）',
+    'sys.reloadHost': 'R492·设计稿 §8.4-1：approved 支重启的就是宿主自己＝单测里打不得（真重启拆台架）——摇头零重启与回包 {restarting:true} 先交由 extensionHost 的 sys.reloadHost 行为格钉；deny 路径两翼在差分语料成对（sys.reloadHost.normal 同交 NOT_APPROVED）',
+    'sys.runTests': 'R493·设计稿 §8.4-2：approved 支＝真跑 pnpm test/cargo test（分钟级＋测测试的递归）＝单测里打不得——摇头零跑、suite 白名单外/旗注入/无测试面三拒由 extensionHost 的 sys.runTests 行为格钉；deny 路径两翼在差分语料成对（sys.runTests.normal 同交 NOT_APPROVED）',
     'fs.writeTextFile': '写面（落盘正文）：HITL／射程／帽与回包四颗键由 extensionHost 的 R190 那格真打（盘上读回逐字相等）',
     'fs.appendTextFile': '写面（追加落盘，N4）：射程／帽／并发锁与回包键由 extensionHost 的 自检·N4 那格真打（追加不覆盖＋并发两枪零丢失）',
     'res.searchProject': 'R456：桌面翼已补 search_at，但本尺的成对真打格要真扫工程树＝桌面名册标 excluded；回包形状由 cargo search 单测与两壳九常量对账钉',
@@ -210,12 +214,16 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'user.rollbackTool': '#13 P3-b：写面（会话级指针动作）——三态（ok/NOT_REGISTERED/NOT_FOUND）与 B4③ 反向自证归 userTools.test.ts',
     'user.uninstallTool': '#13 P3-b：写面＋HITL——审批拒零残留／卸载后查无由 userTools.test.ts 的 B5 格真打',
     'circuits.toggle': '写面（改角色）',
+    'circuits.patchCell': 'R489·设计稿 §5：写面（属性级回写）＋每枪 HITL——回包键名由 tests/unit/circuitsPatch.test.ts 夹具格与 twoShellReplyFaces 成对尺钉（含 bindingsAudit 联动摘要）',
     'compile.compileAndShow': '要推面板＋跑 yosys-wasm，归 run-all 闸门那批',
     'compile.completeBindings': '写面（批量落表）',
     'fs.rename': '写面', 'fs.move': '写面', 'fs.delete': '写面',
     'fs.duplicateFile': '写面（R168 落点名已单独钉）', 'fs.duplicateFolder': '写面（同上）',
     'fs.import': '写面（复制入库）', 'fs.createFile': '写面', 'fs.createFolder': '写面',
-    'fs.revealInOS': '回 ok:true 但要真 OS 命令（归真机点验）',
+    'fs.revealInOS': 'R496 升 mcp：真 OS 命令两翼单测都打不得（回 ok:true 归真机点验＋契约 returns 钉）；blank-uri 拒单支两翼在差分语料成对（fs.revealInOS.blankuri）',
+    // R496（升面批）双列在册：CALLS 那行照旧真打（stub 剪贴板）＝扩展壳翼成功支形状不丢；
+    // 这行只为桌面名册那把互证尺（unpaired ⊆ EXCLUDED）——桌面翼真写系统剪贴板打不得。
+    'fs.copyPath': 'R496 升 mcp：本档双列（CALLS 照打——stub 剪贴板量扩展翼成功支）；桌面翼真写系统剪贴板＝单测打不得，这行供互证尺认账（fs.copyPath.blankuri 差分案两翼成对拒）',
   };
 
   it('测到的＋排除的＝在册全部（⛔ 让一颗工具既⛔ 被测也⛔ 在名单上＝悄悄掉出射程）', () => {

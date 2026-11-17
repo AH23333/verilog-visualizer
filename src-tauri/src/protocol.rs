@@ -113,24 +113,10 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
                 // R212·§4#2 收尾：人面导出落点由本宿主自己记（写盘成功那一刻；agent 面 save_export ⛔ 记——两壳同尺）。
                 record_landing: &|path: &Path| { *state.last_export.lock().unwrap() = Some(path.to_path_buf()); },
                 last_export: &|| state.last_export.lock().unwrap().clone(),
-                // explorer 的退出码不可信（成功也常回 1）⇒ 只看 spawn 成不成，⛔ .wait()（R212/R215 同款）。
-                // 同上：闭包交裸串（`_at` 臂加"起 explorer 失败"上下文并 errf 包装）⇒ match 而非 `.map_err`。
-                // ⚠ R420 真机教训：`/select,"…"` 形（explorer_select_arg 产，引号自带）⛔ 再走 `.arg()`——
-                // 带空格时 Rust 会把整颗实参连 `/select,` 一起加引号，explorer 解析不出开关＝静默开一扇
-                // Documents 回退窗。这形走 raw_arg 原样递；裸路径形照旧 `.arg()`（引号由 Rust 加正合适）。
-                open_path: &|arg: &str| {
-                    let mut c = std::process::Command::new("explorer");
-                    if arg.starts_with("/select,") {
-                        use std::os::windows::process::CommandExt;
-                        c.raw_arg(arg);
-                    } else {
-                        c.arg(arg);
-                    }
-                    match c.spawn() {
-                        Ok(_) => Ok(()),
-                        Err(e) => Err(format!("{e}")),
-                    }
-                },
+                // R496（升面批）：spawn 形抽成 `open_path_in_explorer` 一颗实体——`fs.revealInOS`
+                // 上 MCP 面后有两处吃它（生产 fx 与 `reveal_in_os_mcp`），⛔ 两处各写一份 spawn 形。
+                // R212/R420 教训与裸串契约的正文全随实体走，见那颗函数。
+                open_path: &|arg: &str| open_path_in_explorer(arg),
                 // R163-B：桥先于 agent 起（幂等；扩展壳同工程在服务＝探活让位）。R163-C：带 app＝桥上 requiresApproval 能上屏。
                 run_agent: &|cwd: &Path, args: Value| {
                     crate::mcpserver::ensure(cwd.to_path_buf(), app.clone());
@@ -2122,6 +2108,46 @@ pub(crate) fn reveal_path_at(root: &Path, args: &Value, fx: &SpawnFx) -> Result<
     Ok(json!({ "ok": true, "path": rel }))
 }
 
+/// R496（升面批）：起 explorer 的生产实体——从 `vvh_request` 那颗 fx 闭包**原样抽出**
+/// （`fs.revealInOS` 上 MCP 面后有两处吃它：生产 fx 与 `reveal_in_os_mcp`）。
+/// explorer 的退出码不可信（成功也常回 1）⇒ 只看 spawn 成不成，⛔ .wait()（R212/R215 同款）。
+/// 闭包契约：Err 交裸串（`_at` 臂加"起 explorer 失败"上下文并 errf 包装）⇒ match 而非 `.map_err`。
+/// ⚠ R420 真机教训：`/select,"…"` 形（explorer_select_arg 产，引号自带）⛔ 再走 `.arg()`——
+/// 带空格时 Rust 会把整颗实参连 `/select,` 一起加引号，explorer 解析不出开关＝静默开一扇
+/// Documents 回退窗。这形走 raw_arg 原样递；裸路径形照旧 `.arg()`（引号由 Rust 加正合适）。
+pub(crate) fn open_path_in_explorer(arg: &str) -> Result<(), String> {
+    let mut c = std::process::Command::new("explorer");
+    if arg.starts_with("/select,") {
+        use std::os::windows::process::CommandExt;
+        c.raw_arg(arg);
+    } else {
+        c.arg(arg);
+    }
+    match c.spawn() {
+        Ok(_) => Ok(()),
+        Err(e) => Err(format!("{e}")),
+    }
+}
+
+/// R496（升面批）：`fs.revealInOS` 上 MCP 面的桌面实体——`reveal_path_at` 的实参包装。
+/// 调用方（mcpserver 的 `fs_reveal_in_os_tool`）已把 `uri` 折成根相对名（arg_uri_rel——扩展壳
+/// argUri 的桌面镜像），这里装进 `reveal_path_at` 吃的 `path` 键再走**同一颗** reveal 臂
+/// （空白拒／在场 NOT_FOUND／`explorer /select,`／⛔ wait 全归它，⛔ 第二份判据），
+/// 回包按契约 returns 剥掉 path 回显只交 `{ok:true}`（扩展壳 handler 同形）。
+/// SpawnFx 另五颗缝在这里恒不可达（reveal 臂只摸 open_path）＝panic 针——哪天 reveal 长出
+/// 第二颗宿主效应，这颗先炸在第一位调用者手里，⛔ 静默咽下。
+pub(crate) fn reveal_in_os_mcp(root: &Path, rel: &str) -> Result<Value, String> {
+    let fx = SpawnFx {
+        pick_export: &|_: &str| panic!("fs.revealInOS ⛔ 摸到另存框"),
+        record_landing: &|_: &Path| panic!("fs.revealInOS ⛔ 摸到落点记录"),
+        last_export: &|| panic!("fs.revealInOS ⛔ 摸到落点读取"),
+        open_path: &open_path_in_explorer,
+        run_agent: &|_: &Path, _: Value| panic!("fs.revealInOS ⛔ 摸到 agent"),
+        open_doc: &|_: &str| panic!("fs.revealInOS ⛔ 摸到开档"),
+    };
+    reveal_path_at(root, &json!({ "path": rel }), &fx).map(|_| json!({ "ok": true }))
+}
+
 /// R415／W4 前半→R416 扩全（桌面编辑器给四颗配置档画红线的那条腿）：把**编辑器里那份正文**
 /// 交回真判据折一遍。判据⛔ 在这里重写一份——api／grants 两臂交 `gates::fold_api_overlay`／
 /// `gates::fold_api_grants`（运行期读盘用的同一对纯函数）；层表／声明档两臂的判据也是**读侧那几颗
@@ -3864,12 +3890,39 @@ fn gstr(v: Option<&Value>) -> String {
 }
 
 /// 静态端口词表（`staticPorts` 镜像）：None＝词表外/动态支。(name, dir, bits)
+/// 覆盖面/端口序/位宽缺省逐字镜像 shared/graphModel.ts::staticPorts（§4 词表扩展版——
+/// 沙盒元件库全集：沙盒存盘不归一化类型名，落什么读什么）。设计约束：graph.drc 的 known
+/// 判据拿裸 {type} 探针调这里 ⇒ 每个分支只凭 type 缺省就能出非 null 表。
 fn graph_static_ports(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
     let t = gstr(c.get("type"));
     let b = graph_bits_of(c);
+    /// 正整数兜底：参数丢/写坏退 dflt（⛔ NaN 进表——下游拿 bits 参与位宽比对）。
+    fn pos(v: Option<&Value>, dflt: i64) -> i64 {
+        let n = js_num(v.cloned().unwrap_or(Value::Null)).floor();
+        if n.is_finite() && n > 0.0 { n as i64 } else { dflt }
+    }
+    /// bits 对象子键（Mux/Arith/FSM 的 bits 是对象，graph_bits_of 只认数字）：写坏退 dflt。
+    let bk = |key: &str, dflt: i64| -> i64 {
+        match c.get("bits").and_then(|x| x.get(key)) { Some(v) => pos(Some(v), dflt), None => dflt }
+    };
+    /// 键在场检查（上游 `'x' in polarity` 族：值 0/1 都发端口，只看 presence）。
+    let has = |o: Option<&Value>, k: &str| -> bool {
+        o.and_then(|x| x.as_object()).map(|m| m.contains_key(k)).unwrap_or(false)
+    };
+    let pol = c.get("polarity");
     match t.as_str() {
-        "Input" => Some(vec![("out".into(), "out", b)]),
-        "Output" | "Lamp" => Some(vec![("in".into(), "in", b)]),
+        // —— IO 引脚与交互终端（io.mjs）：Button/NumEntry≡Input、Lamp/NumDisplay≡Output；
+        //    Display7 恒 in 口、bits 缺省 8；Clock 端口硬编码恒 1 位（存盘 bits 不参与端口位宽）——
+        "Input" | "Button" | "NumEntry" => Some(vec![("out".into(), "out", b)]),
+        "Output" | "Lamp" | "NumDisplay" => Some(vec![("in".into(), "in", b)]),
+        "Display7" => Some(vec![("in".into(), "in", pos(c.get("bits"), 8))]),
+        "Clock" => Some(vec![("out".into(), "out", 1)]),
+        "Constant" => {
+            // io.mjs：位数＝常量串长度（构造期定端口；UTF-16 码元数＝JS .length）
+            let s = c.get("constant").and_then(|v| v.as_str()).unwrap_or("");
+            let bits = if s.is_empty() { b } else { s.encode_utf16().count() as i64 };
+            Some(vec![("out".into(), "out", bits)])
+        }
         "Not" => Some(vec![("in".into(), "in", b), ("out".into(), "out", b)]),
         "And" | "Or" | "Xor" | "Nand" | "Nor" | "Xnor" => {
             let ni = js_num(c.get("inputs").cloned().unwrap_or(Value::Null));
@@ -3878,8 +3931,122 @@ fn graph_static_ports(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
             ps.push(("out".into(), "out", b));
             Some(ps)
         }
-        "Constant" | "Clock" => Some(vec![("out".into(), "out", b)]),
-        "Dff" => Some(vec![("in".into(), "in", b), ("clk".into(), "in", 1), ("out".into(), "out", b)]),
+        "Dff" => {
+            // dff.mjs：序＝in（no_data 时去）→out→ain+aload→clk→set→clr→srst→arst→en；
+            // polarity 键 presence 发口（值 0/1 只影响有效电平）；polarity 缺省 ⇒ 素 Dff＝in/out 两口
+            // （透明锁存形态，黄金档 reg_chain/dff_loop 就是这形态）。
+            let mut ps: Vec<(String, &'static str, i64)> = Vec::new();
+            if !js_truthy(c.get("no_data").unwrap_or(&Value::Null)) { ps.push(("in".into(), "in", b)); }
+            ps.push(("out".into(), "out", b));
+            if has(pol, "aload") { ps.push(("ain".into(), "in", b)); ps.push(("aload".into(), "in", 1)); }
+            if has(pol, "clock") { ps.push(("clk".into(), "in", 1)); }
+            if has(pol, "set") { ps.push(("set".into(), "in", b)); }
+            if has(pol, "clr") { ps.push(("clr".into(), "in", b)); }
+            if has(pol, "srst") { ps.push(("srst".into(), "in", 1)); }
+            if has(pol, "arst") { ps.push(("arst".into(), "in", 1)); }
+            if has(pol, "enable") { ps.push(("en".into(), "in", 1)); }
+            Some(ps)
+        }
+        "Mux" | "Mux1Hot" | "MuxSparse" => {
+            // mux.mjs：序＝sel→out→in0..inN（out 在 ins 前）；行数：Mux=2^sel（⛔ 位移掩码静默错数）、
+            // Mux1Hot=sel+1、MuxSparse=inputs.length＋(default_input?1:0)。
+            // ⛔ 帽：垃圾档超巨 sel/inputs 与 n 元门 inputs 同款不设防（回包 64KB 帽负责带 flag 截断——
+            // 这里静默截断＝假表；超巨＝两壳同款烧资源，i64::MAX 撑住 TS 的 2**selw 溢出档）。
+            let selw = bk("sel", 1);
+            let inw = bk("in", 1);
+            let rows: i64 = match t.as_str() {
+                "Mux" => 2i64.checked_pow(selw.clamp(0, 63) as u32).unwrap_or(i64::MAX),
+                "Mux1Hot" => selw.saturating_add(1),
+                _ => c.get("inputs").and_then(|v| v.as_array()).map(|a| a.len() as i64).unwrap_or(0)
+                    + if js_truthy(c.get("default_input").unwrap_or(&Value::Null)) { 1 } else { 0 },
+            };
+            let mut ps: Vec<(String, &'static str, i64)> = vec![("sel".into(), "in", selw), ("out".into(), "out", inw)];
+            for i in 0..rows { ps.push((format!("in{i}"), "in", inw)); }
+            Some(ps)
+        }
+        // —— 算术（arith.mjs）：Arith11 族 bits={in,out}；Arith21/Shift 族 bits={in1,in2,out} ——
+        "Negation" | "UnaryPlus" => Some(vec![
+            ("in".into(), "in", bk("in", b)), ("out".into(), "out", bk("out", b)),
+        ]),
+        "Addition" | "Subtraction" | "Multiplication" | "Division" | "Modulo" | "Power"
+        | "ShiftLeft" | "ShiftRight" => Some(vec![
+            ("in1".into(), "in", bk("in1", b)), ("in2".into(), "in", bk("in2", b)), ("out".into(), "out", bk("out", b)),
+        ]),
+        "Eq" | "Ne" | "Lt" | "Le" | "Gt" | "Ge" => Some(vec![
+            // 比较器 bits={in1,in2}（等宽）、out 恒 1 位
+            ("in1".into(), "in", bk("in1", b)), ("in2".into(), "in", bk("in2", b)), ("out".into(), "out", 1),
+        ]),
+        "AndReduce" | "NandReduce" | "OrReduce" | "NorReduce" | "XorReduce" | "XnorReduce"
+            => Some(vec![("in".into(), "in", b), ("out".into(), "out", 1)]),   // gates.mjs：归约门 in(bits)/out(1)
+        "Repeater" => Some(vec![("in".into(), "in", b), ("out".into(), "out", b)]),   // gates.mjs：Gate11 同宽直通
+        "ZeroExtend" | "SignExtend" => {
+            // bus.mjs：BitExtend in=extend.input、out=extend.output（缺省 {input:1,output:1}）
+            let ex = c.get("extend");
+            Some(vec![
+                ("in".into(), "in", pos(ex.and_then(|x| x.get("input")), 1)),
+                ("out".into(), "out", pos(ex.and_then(|x| x.get("output")), 1)),
+            ])
+        }
+        "BusSlice" => {
+            // bus.mjs：in=slice.total、out=slice.count（缺省 {first:0,count:1,total:2}）
+            let sl = c.get("slice");
+            Some(vec![
+                ("in".into(), "in", pos(sl.and_then(|x| x.get("total")), 2)),
+                ("out".into(), "out", pos(sl.and_then(|x| x.get("count")), 1)),
+            ])
+        }
+        "BusGroup" | "BusUngroup" => {
+            // bus.mjs：BusRegroup 按 groups 逐组发 in0../out0..，再发合线对端（Σ 位宽）；
+            // groups 两形（normalizeGroups 镜像）：「[下标,位宽] 对」数组（旧存档）取位宽／普通数组 Number 折叠；缺省 [1]。
+            let gp = |n: f64, dflt: i64| -> i64 { let f = n.floor(); if f.is_finite() && f > 0.0 { f as i64 } else { dflt } };
+            let gs: Vec<f64> = match c.get("groups").and_then(|g| g.as_array()) {
+                Some(arr) if !arr.is_empty() && arr.iter().all(|e| matches!(e.as_array(),
+                    Some(a) if a.len() == 2 && js_num(a.get(1).cloned().unwrap_or(Value::Null)).is_finite())) =>
+                    arr.iter().map(|e| js_num(e.as_array().unwrap().get(1).cloned().unwrap_or(Value::Null))).collect(),
+                Some(arr) => arr.iter().map(|e| js_num(e.clone())).collect(),
+                None => vec![1.0],
+            };
+            let side = if t == "BusGroup" { "in" } else { "out" };
+            let mut sum: f64 = 0.0;
+            let mut ps: Vec<(String, &'static str, i64)> = Vec::new();
+            for (i, w) in gs.iter().enumerate() {
+                let bw = gp(*w, 1);
+                sum += bw as f64;
+                ps.push((format!("{side}{i}"), side, bw));
+            }
+            let other = if side == "in" { "out" } else { "in" };
+            ps.push((other.to_string(), other, gp(sum, gs.len() as i64)));
+            Some(ps)
+        }
+        "Memory" => {
+            // memory.mjs：rd 先 wr 后、口名 rd0/wr0 起；可选口看键 presence（*_polarity 在不在）。
+            // rd 口序＝addr→data→srst→arst→en→clk；wr 口序＝data→addr→en(no_bit_enable?1:字宽)→clk。
+            let w = pos(c.get("bits"), 1);
+            let aw = pos(c.get("abits"), 1);
+            let mut ps: Vec<(String, &'static str, i64)> = Vec::new();
+            for (i, p) in c.get("rdports").and_then(|v| v.as_array()).cloned().unwrap_or_default().iter().enumerate() {
+                let n = format!("rd{i}");
+                ps.push((format!("{n}addr"), "in", aw));
+                ps.push((format!("{n}data"), "out", w));
+                if has(Some(p), "srst_polarity") { ps.push((format!("{n}srst"), "in", 1)); }
+                if has(Some(p), "arst_polarity") { ps.push((format!("{n}arst"), "in", 1)); }
+                if has(Some(p), "enable_polarity") { ps.push((format!("{n}en"), "in", 1)); }
+                if has(Some(p), "clock_polarity") { ps.push((format!("{n}clk"), "in", 1)); }
+            }
+            for (i, p) in c.get("wrports").and_then(|v| v.as_array()).cloned().unwrap_or_default().iter().enumerate() {
+                let n = format!("wr{i}");
+                ps.push((format!("{n}data"), "in", w));
+                ps.push((format!("{n}addr"), "in", aw));
+                if has(Some(p), "enable_polarity") { ps.push((format!("{n}en"), "in", if has(Some(p), "no_bit_enable") { 1 } else { w })); }
+                if has(Some(p), "clock_polarity") { ps.push((format!("{n}clk"), "in", 1)); }
+            }
+            Some(ps)
+        }
+        "FSM" => Some(vec![
+            // fsm.mjs：固定四口 in(bits.in)/clk(1)/arst(1)/out(bits.out)——arst 无条件（polarity.arst 可缺）
+            ("in".into(), "in", bk("in", 1)), ("clk".into(), "in", 1),
+            ("arst".into(), "in", 1), ("out".into(), "out", bk("out", 1)),
+        ]),
         "Annotation" => Some(vec![]),   // 词表内的纯注释盒＝空端口（⛔ 进 unknownPorts）
         _ => None,
     }
@@ -4369,7 +4536,7 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
         let id = gstr(c.get("id"));
         let ty = gstr(c.get("type"));
         cell_type.insert(id.clone(), ty.clone());
-        let seq = ty == "Dff";   // SEQUENTIAL_TYPES（词表内唯一时序原语）
+        let seq = matches!(ty.as_str(), "Dff" | "Memory" | "FSM");   // SEQUENTIAL_TYPES（§4 词表扩展：时序原语全族）
         let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let ins: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "in").map(|p| gstr(p.get("name"))).collect();
         let outs: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "out").map(|p| gstr(p.get("name"))).collect();
@@ -4411,15 +4578,17 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
     visit_order.push(format!("{}::{}", from.0, from.1));
     queue.push_back((from.0.clone(), from.1.clone(), 0));
 
-    // neighborsOf 镜像（闭包；boundary/nets_touched 就地记账）
-    let neighbors = |at: &(String, String), boundary: &mut Vec<Value>, nets_touched: &mut Vec<String>| -> Vec<(String, String)> {
+    // neighborsOf 镜像（闭包；boundary/nets_touched 就地记账）。
+    // boundary_only（§7-9-2 对应 §7-5 探针纯化）：**纯读**——不写 nets_touched（帽外圈不进 cone.nets）、
+    // 不写 boundary（seq/io 断点照记＝与正弹可重复）；只回「还能不能再走」。
+    let neighbors = |at: &(String, String), boundary: &mut Vec<Value>, nets_touched: &mut Vec<String>, boundary_only: bool| -> Vec<(String, String)> {
         let mut next: Vec<(String, String)> = Vec::new();
         let ty = cell_type.get(&at.0).cloned().unwrap_or_default();
-        let io_hit = stop_at == "io" && ["Input", "Output", "Lamp"].contains(&ty.as_str());
+        let io_hit = stop_at == "io" && matches!(ty.as_str(), "Input" | "Output" | "Lamp" | "Button" | "NumEntry" | "NumDisplay" | "Display7");   // IO_TYPES
         let mut push_net = |list: Option<&Vec<(String, String, String)>>, next: &mut Vec<(String, String)>| {
             if let Some(es) = list {
                 for e in es {
-                    if !nets_touched.contains(&e.2) { nets_touched.push(e.2.clone()); }
+                    if !boundary_only && !nets_touched.contains(&e.2) { nets_touched.push(e.2.clone()); }
                     if !io_hit { next.push((e.0.clone(), e.1.clone())); }
                 }
             }
@@ -4429,18 +4598,18 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
             push_net(net_out.get(&k), &mut next);
             if !io_hit { if let Some(t) = through.get(&k) { next.extend(t.iter().cloned()); } }
             if let Some(s) = seq_through.get(&k) {
-                if stop_at == "sequential" { boundary.push(json!({"cell": at.0, "port": at.1, "why": "sequential"})); }
+                if stop_at == "sequential" { if !boundary_only { boundary.push(json!({"cell": at.0, "port": at.1, "why": "sequential"})); } }
                 else if !io_hit { next.extend(s.iter().cloned()); }
             }
         } else {
             push_net(net_in.get(&k), &mut next);
             if !io_hit { if let Some(t) = through_inv.get(&k) { next.extend(t.iter().cloned()); } }
             if let Some(s) = seq_through_inv.get(&k) {
-                if stop_at == "sequential" { boundary.push(json!({"cell": at.0, "port": at.1, "why": "sequential"})); }
+                if stop_at == "sequential" { if !boundary_only { boundary.push(json!({"cell": at.0, "port": at.1, "why": "sequential"})); } }
                 else if !io_hit { next.extend(s.iter().cloned()); }
             }
         }
-        if io_hit { boundary.push(json!({"cell": at.0, "port": at.1, "why": "io"})); }
+        if io_hit && !boundary_only { boundary.push(json!({"cell": at.0, "port": at.1, "why": "io"})); }
         next
     };
 
@@ -4452,11 +4621,19 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
             break;
         }
         if depth >= depth_cap {
-            let more = neighbors(&at, &mut boundary, &mut nets_touched);
-            if !more.is_empty() { boundary.push(json!({"cell": at.0, "port": at.1, "why": "depth"})); }
+            // 深度帽：§7-5 交点补漏——到达 IO 记 io（比 depth 更强的界，与正弹路同律：
+            // io_hit 时探针 more 恒空 ⇒ 旧形 'depth'/'io' 双漏）；其余探针纯读判「还能不能再走」。
+            let hat_ty = cell_type.get(&at.0).cloned().unwrap_or_default();
+            let io_here = stop_at == "io" && matches!(hat_ty.as_str(), "Input" | "Output" | "Lamp" | "Button" | "NumEntry" | "NumDisplay" | "Display7");
+            if io_here {
+                boundary.push(json!({"cell": at.0, "port": at.1, "why": "io"}));
+            } else {
+                let more = neighbors(&at, &mut boundary, &mut nets_touched, true);
+                if !more.is_empty() { boundary.push(json!({"cell": at.0, "port": at.1, "why": "depth"})); }
+            }
             continue;
         }
-        for nx in neighbors(&at, &mut boundary, &mut nets_touched) {
+        for nx in neighbors(&at, &mut boundary, &mut nets_touched, false) {
             let k = format!("{}::{}", nx.0, nx.1);
             if depth_min.contains_key(&k) { continue; }
             depth_min.insert(k.clone(), depth + 1);
@@ -4489,7 +4666,7 @@ pub(crate) fn graph_cone_reply(path: &str, bytes: usize, text: &str, args: &Valu
     let total = cells_arr.len();
 
     let mut caveats: Vec<String> = Vec::new();
-    caveats.push("时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管".to_string());
+    // 词表扩展后时序断边＝全族统一口径（cone 的 caveat 里不再单列——TS 正本同款）。
     if !cross { caveats.push("跨层次穿透缺省关——锥在子电路边界停（要穿透传 crossHierarchy:true）".to_string()); }
 
     Ok(json!({
@@ -4535,7 +4712,7 @@ fn build_comb_graph(cells_v: &[Value], nets_v: &[Value]) -> CombG {
     }
     for c in cells_v {
         let id = gstr(c.get("id"));
-        if gstr(c.get("type")) == "Dff" { continue; }   // 断边词表：时序穿越边⛔ 进图（SEQUENTIAL_TYPES）
+        if matches!(gstr(c.get("type")).as_str(), "Dff" | "Memory" | "FSM") { continue; }   // 断边词表：时序穿越边⛔ 进图（SEQUENTIAL_TYPES）
         let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let ins: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "in").map(|p| gstr(p.get("name"))).collect();
         let outs: Vec<String> = ports.iter().filter(|p| gstr(p.get("dir")) == "out").map(|p| gstr(p.get("name"))).collect();
@@ -4638,7 +4815,7 @@ pub(crate) fn graph_loops_reply(path: &str, bytes: usize, text: &str, args: &Val
         "ok": true, "path": path, "loops": loops, "total": sccs_len(&loops),
         "basis": {"path": path, "bytes": bytes, "parser": "graph.read+tarjan-scc"},
         "caveats": [
-            "断边词表＝时序原语的穿越边（Dff in→out）——经 Memory 异步读端口的人工反馈环按此表处理（Memory/FSM 在 .djs 里是 Subcircuit）",
+            "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的人工反馈环也被断：漏报如实",
             "跨 Subcircuit 的环在缺省（不穿透）时漏报——要穿透传 crossHierarchy:true",
             "本尺查电气组合环（combinational）；部件互相引用的环是另一族（findPartCycle）",
         ],
@@ -4808,7 +4985,7 @@ pub(crate) fn graph_paths_reply(path: &str, bytes: usize, text: &str, args: &Val
         "paths": paths_json, "total": total, "unreachable": total == 0, "truncated": truncated,
         "basis": {"path": path, "bytes": bytes, "parser": "graph.read+port-paths"},
         "caveats": [
-            "时序断边只认 Dff（词表内唯一时序原语）——Memory/FSM 在 .djs 里是 Subcircuit，由 expand 那一层管",
+            "断边词表＝时序原语全族（Dff/Memory/FSM）的穿越边——经 Memory 异步读口（无 clock_polarity 的 rd 口，addr→data 组合通道）的路径也被断：漏报如实",
             "本颗固定浅展开（不穿透 Subcircuit）——跨层次路径属 P1",
         ],
     });
@@ -4817,9 +4994,10 @@ pub(crate) fn graph_paths_reply(path: &str, bytes: usize, text: &str, args: &Val
 }
 
 // ── graph.drc（P1-1a）── shared/graphDrc.ts 的逐颗镜像（成对判据＝graph_drc_fixture_parity）──
-/// 词表内类型判定（＝TS staticPorts 非 null 那半；端口表本体在图支 cells[].ports 里，⛔ 再推一遍）。
+/// 词表内类型判定（＝TS `staticPorts({type}) !== null`——drc 裸探针；端口表本体在图支 cells[].ports
+/// 里，⛔ 再推一遍）。§4 词表扩展后走真探针＝自动跟（⛔ 手抄第二份类型清单＝词表扩一回漏一回）。
 fn drc_type_known(ty: &str) -> bool {
-    matches!(ty, "Input" | "Output" | "Lamp" | "Not" | "And" | "Or" | "Xor" | "Nand" | "Nor" | "Xnor" | "Constant" | "Clock" | "Dff" | "Annotation")
+    graph_static_ports(&json!({ "type": ty })).is_some()
 }
 
 /// `graph.drc` 镜像：七条连线层规则（画布 runCanvasDrc 同构移植）。读法纪律与 TS 同：
@@ -4897,6 +5075,14 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
         }
         if wanted.contains("dangling-wire") && dangling {
             issues.push(json!({"rule": "dangling-wire", "severity": "error", "where": {"link": lk_id}, "msg": format!("悬空连线：端点未接在端口上（{lk_id}）")}));
+            // §7-8 收口：dangling 后⛔ 整条 continue 吞同链 dead-link——cell 级另一端仍可判
+            // （只对存在的 id 判，缺的那端无从判＝不误报）；端口级六条仍无从判。
+            let src_dead = src_id.is_some() && !sc;
+            let tgt_dead = tgt_id.is_some() && !tc;
+            if wanted.contains("dead-link") && (src_dead || tgt_dead) {
+                let which = if src_dead { src_id.clone().unwrap_or_default() } else { tgt_id.clone().unwrap_or_default() };
+                issues.push(json!({"rule": "dead-link", "severity": "error", "where": {"link": lk_id, "cell": which}, "msg": format!("连线指向已删除的部件（{which}）")}));
+            }
             continue;
         }
         if wanted.contains("dead-link") && (!sc || !tc) {
@@ -5395,8 +5581,8 @@ pub(crate) fn graph_impact_reply(path: &str, bytes: usize, text: &str, args: &Va
     }
 
     // ── downstream 三段（锥 cells ∩ 词表；cell 粒度排序去重——BTreeSet 已序） ──
-    let seq_cells: Vec<String> = cell_set.iter().filter(|id| type_of(id) == "Dff").cloned().collect();
-    let io_cells: Vec<String> = cell_set.iter().filter(|id| matches!(type_of(id).as_str(), "Input" | "Output" | "Lamp")).cloned().collect();
+    let seq_cells: Vec<String> = cell_set.iter().filter(|id| matches!(type_of(id).as_str(), "Dff" | "Memory" | "FSM")).cloned().collect();   // SEQUENTIAL_TYPES
+    let io_cells: Vec<String> = cell_set.iter().filter(|id| matches!(type_of(id).as_str(), "Input" | "Output" | "Lamp" | "Button" | "NumEntry" | "NumDisplay" | "Display7")).cloned().collect();   // IO_TYPES
     let mut sub_set: std::collections::BTreeSet<(String, String)> = std::collections::BTreeSet::new();
     for n in &nets_v {
         if !net_set.contains(&gstr(n.get("name"))) { continue; }
@@ -5495,15 +5681,16 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
     };
 
     let caveats = vec![
-        "levels＝组合单元级数（每颗门/选择器/算术器与 Subcircuit 黑盒各计 1，布线/位扩展计 0——本词表里布线件（BusSlice/BusGroup 等）没有穿越边＝天然 0 级；Memory/FSM 在 .djs 里是 Subcircuit/词表外，它们的时钟/复位端口不在本词表射程），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具".to_string(),
+        "levels＝组合单元级数（词表内组合单元各计 1 级——含门/选择器/算术器/比较器/归约门与布线件（BusSlice/BusGroup/位扩展，词表扩展后同样有穿越边），连线计 0，Subcircuit 黑盒计 1），不含延迟、不含线阻、不含工艺——是结构形状不是时序签核；真实时序请走 STA 工具".to_string(),
         "固定浅展开：Subcircuit 按黑盒计 1 级（不穿透内层——内层明细逐层各打本工具）".to_string(),
-        "resetTree：词表内 Dff 只有 clk（无 arst/srst 端口）⇒复位树恒空——异步/同步复位在 .djs 词表里还没有脸".to_string(),
+        "regToReg 只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族上，不参与本段源汇（时钟/复位树照算）".to_string(),
+        "resetTree 只认异步复位口（srst 不进树＝arst 语义保持）".to_string(),
     ];
 
     let cg = build_comb_graph(&cells_v, &nets_v);
     let loop_present = !comb_sccs(&cg).is_empty();
 
-    let is_pure_source = |t: &str| matches!(t, "Input" | "Clock" | "Constant");
+    let is_pure_source = |t: &str| matches!(t, "Input" | "Button" | "NumEntry" | "Clock" | "Constant");   // PURE_SOURCE_TYPES
     let mut pure_sources: Vec<String> = Vec::new();
     let mut reg_sources: Vec<String> = Vec::new();
     let mut sink_keys: Vec<String> = Vec::new();
@@ -5511,9 +5698,11 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
         let id = gstr(c.get("id"));
         let ty = gstr(c.get("type"));
         if is_pure_source(&ty) { pure_sources.push(format!("{id}::out")); }
-        if ty == "Dff" {
-            reg_sources.push(format!("{id}::out"));
-            sink_keys.push(format!("{id}::in"));
+        // 时序族源汇：只认真实在场的 in/out 口——Memory 没有 in/out（rdN/wrN 口族），⛔ 造幻影键
+        if matches!(ty.as_str(), "Dff" | "Memory" | "FSM") {
+            let ports = c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            if ports.iter().any(|p| gstr(p.get("name")) == "out") { reg_sources.push(format!("{id}::out")); }
+            if ports.iter().any(|p| gstr(p.get("name")) == "in") { sink_keys.push(format!("{id}::in")); }
         }
     }
 
@@ -5606,7 +5795,13 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
         for (_, d) in &rows { *histo.entry(*d).or_insert(0) += 1; }
         let worst: Vec<Value> = worst_rows.iter().take(3).map(|(h, d)| json!({"from": split_key(src_of.get(h).cloned().unwrap_or_else(|| h.clone()).as_str()), "to": split_key(h), "levels": d})).collect();
         let histogram: Vec<Value> = histo.iter().map(|(l, c)| json!({"levels": l, "count": c})).collect();
-        let max_levels = worst_rows.first().map(|r| r.1).unwrap_or(0);
+        // §7-8 收口：空 rows 细分——无 reg（sink_keys 空）＝0（「没有 reg」是 0 不是 null——半加器案钉死）；
+        // 有 reg 但全不可达＝Null（「没有路」⛔ 冒充「0 级路」——与不可达免进 rows 同律，环案/截断案同款）。
+        let max_levels: Value = match worst_rows.first() {
+            Some((_, d)) => json!(d),
+            None if sink_keys.is_empty() => json!(0),
+            None => Value::Null,
+        };
         (json!({"maxLevels": max_levels, "worst": worst, "histogram": histogram, "__worstLen": worst_rows.len()}), false)
     };
 
@@ -5639,14 +5834,35 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
             out["regToReg"] = json!({"maxLevels": s["maxLevels"], "worst": s["worst"], "pairs": pairs});
         }
     }
-    // 时钟/复位树：net 级直算（一 net 一树）；不依赖 DAG（有环也照跑）
+    // 时钟/复位树：net 级直算（一 net 一树）；不依赖 DAG（有环也照跑）。
+    // 端口按类型分派：Dff/FSM 的口名就是 clk/arst；Memory 是 rdNclk/wrNclk/rdNarst（后缀匹配）。
+    // reaches 按类型实算 {dff,memory,fsm}（旧形恒 {dff:n,memory:0,fsm:0}——词表扩展后三族都在树上）。
     let tree_for = |port: &str| -> Value {
         let mut rows: Vec<Value> = Vec::new();
         for n in &nets_v {
-            let hits = n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default()
-                .iter().filter(|m| gstr(m.get("port")) == port && type_of(&gstr(m.get("cell"))) == "Dff").count();
-            if hits == 0 { continue; }
-            rows.push(json!({"net": gstr(n.get("name")), "fanout": hits, "reaches": {"dff": hits, "memory": 0, "fsm": 0}}));
+            let mut dff = 0i64;
+            let mut memory = 0i64;
+            let mut fsm = 0i64;
+            let mut fanout = 0i64;
+            for m in n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                let ty = type_of(&gstr(m.get("cell")));
+                let p = gstr(m.get("port"));
+                let hit = match ty.as_str() {
+                    "Dff" | "FSM" => p == port,
+                    "Memory" => if port == "clk" { p.ends_with("clk") } else { p.ends_with(port) },
+                    _ => false,
+                };
+                if !hit { continue; }
+                fanout += 1;
+                match ty.as_str() {
+                    "Dff" => dff += 1,
+                    "Memory" => memory += 1,
+                    "FSM" => fsm += 1,
+                    _ => {}
+                }
+            }
+            if fanout == 0 { continue; }
+            rows.push(json!({"net": gstr(n.get("name")), "fanout": fanout, "reaches": {"dff": dff, "memory": memory, "fsm": fsm}}));
         }
         rows.sort_by(|a, b| a["net"].as_str().unwrap_or("").cmp(b["net"].as_str().unwrap_or("")));
         json!({"nets": rows})
@@ -5694,7 +5910,7 @@ pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Valu
         "分频器输出被当新域（半正确）",
         "门控时钟/时钟 mux 不识别（漏报＋误报皆有）",
         "likely-synced 只认 ≥2 级背靠背 DFF 直挂链一种图案（链间无组合逻辑＝同 net），其他同步方案（握手、FIFO）全漏",
-        "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；词表内时序单元只有 Dff（Memory/FSM 是 Subcircuit/词表外，它们的时钟端口不在射程）",
+        "severity 一律 info——它是「请人去这里看一眼」不是「这里坏了」；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，跨域路径经它们的穿越边被时序断边挡住＝漏报如实；扩域属后续刀）",
     ]);
 
     // ① 域标定：clk net ⇐ Dff.clk 端口落点
@@ -5714,9 +5930,12 @@ pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Valu
         }
     }
     let mut domains: Vec<Value> = Vec::new();
+    let mut multi_driven: Vec<String> = Vec::new();   // §7-8 收口：多驱动时钟网——root 只点名第一个，caveat 点名（与 undriven 由 drc 管同款口径）
     for (name, seq) in &dom_seq {
         let n = nets_v.iter().find(|x| gstr(x.get("name")) == *name);
-        let root = n.and_then(|x| x.get("drivers")).and_then(|v| v.as_array()).and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
+        let drivers = n.and_then(|x| x.get("drivers")).and_then(|v| v.as_array());
+        let root = drivers.and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
+        if drivers.map(|a| a.len()).unwrap_or(0) > 1 { multi_driven.push(name.clone()); }
         domains.push(json!({"name": name, "root": root, "seqCells": seq.len()}));
     }
     domains.sort_by(|a, b| a["name"].as_str().unwrap_or("").cmp(b["name"].as_str().unwrap_or("")));
@@ -5780,15 +5999,577 @@ pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Valu
     let note = if !dangling.is_empty() {
         Some(format!("有 Dff 的 clk 端口没接进任何 net（{}）⇒它们不参与跨域判定（域标签缺席＝如实漏报，⛔ 猜一颗域）", dangling.join("、")))
     } else { None };
+    let mut caveats_v: Vec<Value> = caveats.as_array().cloned().unwrap_or_default();
+    // §7-8 收口：多驱动时钟网的 root 只点名第一个 driver（⛔ 改形状）——caveat 点名网清单，冲突判定由 graph.drc 管
+    if !multi_driven.is_empty() {
+        multi_driven.sort();
+        caveats_v.push(json!(format!("多驱动时钟网（{}）的 root 只点名第一个 driver——多驱动冲突由 graph.drc 管", multi_driven.join("、"))));
+    }
     let mut out = json!({
         "ok": true, "path": path, "domains": domains, "crossings": crossings, "truncated": truncated,
         "basis": {"path": path, "bytes": bytes, "parser": "graph.read+cdc/1"},
-        "caveats": caveats,
+        "caveats": caveats_v,
     });
     if let Some(n) = note { out["note"] = json!(n); }
     if truncated {
         let prior = out.get("note").and_then(|n| n.as_str()).map(|s| format!("{s}；")).unwrap_or_default();
         out["note"] = json!(format!("{prior}逐源 BFS 预算撞帽（{BUDGET}）——crossings 可能不全（⛔ 把截断当全量）"));
+    }
+    Ok(out)
+}
+
+/// `graph.expr` 镜像（R488·设计稿 §3·第五种投影）：assign 链三件套（exprLines＋cellMap＋omissions）。
+/// 正本＝shared/graphExpr.ts::exprReply；本函数逐格镜像：expand/outputs 先验（报 graph.expr 名——词表一颗主人）
+/// → 完整模型层（`graph_model_json`＝无帽完整模型，与 TS `graphReadReply({envelopeCap:false})` 层拆同构）
+/// → 参数层＋links 直读 .djs 原文（full 按 flatten 同款 `实例/内层` 前缀递归——递归条件镜像，⛔ 第二份展开语义）
+/// → 逐器件发行（行序＝cells 回包序；黑盒族内联短编号 cN）→ omissions 五计数（判据与 graph.drc 同源，全模型口径）
+/// → outputs 锥定点迭代（副作用行随同 cell 保）→ 64KB 拒单帽（⛔ 截断冒充全表达式，§3.3——出路是 outputs 收窄）。
+/// 对拍＝graphExprFixtures.json（cargo `graph_expr_fixture_parity` × vitest graphExpr.test.ts）。
+/// verdict 支透传；GraphFail 由臂折 TOO_LARGE/BAD_ARGS 信封。
+/// ⚠ 与 TS 的两处在册差（graph_flatten 同款先例，夹具无案）：TS `String(null)`＝'null' 而本侧 str_of＝''
+/// （links 端点 id:null／Dff initial:null 的极边角）。
+pub(crate) fn graph_expr_reply(path: &str, bytes: usize, text: &str, expand_v: Option<&Value>, outputs_v: Option<&Value>) -> Result<Value, GraphFail> {
+    const REPLY_CAP: usize = 65536;   // GRAPH_REPLY_CAP 同数——本工具自己的输出拒单帽（模型层帽另算）
+    // expand 先验（报 graph.expr 名）再透传——词表一颗主人
+    let expand = match expand_v {
+        None => "shallow".to_string(),
+        Some(v) => {
+            let s = gstr(Some(v));
+            if !["none", "shallow", "full"].contains(&s.as_str()) {
+                return Err(GraphFail::BadArgs(format!("graph.expr 的 expand 词表外：{}（只认 none/shallow/full，缺省 shallow）", serde_json::to_string(v).unwrap_or_default())));
+            }
+            s
+        }
+    };
+    let outputs: Option<Vec<String>> = match outputs_v {
+        None => None,
+        Some(v) => {
+            let a = match v.as_array() {
+                Some(a) if a.iter().all(|x| x.is_string()) => a,
+                _ => return Err(GraphFail::BadArgs("graph.expr 的 outputs 要是 net 名数组（本图 net 名走 graph.read 的 nets[].name）".to_string())),
+            };
+            if a.is_empty() {
+                return Err(GraphFail::BadArgs("graph.expr 的 outputs 给了空数组——要收窄就给 net 名，不收窄就别带这键".to_string()));
+            }
+            Some(a.iter().map(|x| gstr(Some(x))).collect())
+        }
+    };
+
+    // 完整模型层（envelopeCap:false 同构＝免 64KB 截断——本工具输出另有拒单帽）
+    let reply = graph_model_json(path, bytes, text, Some(&json!(expand)))?;
+    let cells_v = match reply.get("cells").and_then(|c| c.as_array()) {
+        Some(a) => a.clone(),
+        None => return Ok(reply),   // verdict 支（PARSE_ERROR）原样透传
+    };
+    let nets_v = reply.get("nets").and_then(|n| n.as_array()).cloned().unwrap_or_default();
+    let unknown_ports_v = reply.get("unknownPorts").and_then(|u| u.as_array()).cloned().unwrap_or_default();
+
+    // ── net 名 ↔ 端口键索引（后写胜＝TS Map.set 同款） ──
+    let mut net_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for n in &nets_v {
+        let name = gstr(n.get("name"));
+        for m in n.get("members").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            net_of.insert(format!("{}::{}", gstr(m.get("cell")), gstr(m.get("port"))), name.clone());
+        }
+    }
+
+    // ── 参数层＋links 直读原文（full 按 flatten 同款前缀递归——递归条件镜像，⛔ 第二份展开语义） ──
+    struct LinkLite { src_id: Option<String>, src_port: Option<String>, tgt_id: Option<String>, tgt_port: Option<String> }
+    let parsed: Value = match serde_json::from_str::<Value>(text) {
+        Ok(p) => p,
+        Err(_) => return Ok(reply),   // 不可达（上游已过同一 parse）——防御
+    };
+    let mut params: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+    let mut links: Vec<LinkLite> = Vec::new();
+    fn walk(
+        list: &[Value], chain: &str, expand: &str,
+        params: &mut std::collections::HashMap<String, Value>,
+        links: &mut Vec<LinkLite>,
+    ) {
+        for c in list {
+            if !c.is_object() { continue; }
+            if c.get("isLink").map(|v| js_truthy(v)).unwrap_or(false) {
+                // TS pre()：chain 空／端点非对象／缺 id ⇒ 原样；否则 id 前缀化（内层连线端点同步前缀）
+                let pre = |e: &Value| -> Value {
+                    if chain.is_empty() || !e.is_object() || e.get("id").is_none() { return e.clone(); }
+                    let mut o = e.clone();
+                    o.as_object_mut().unwrap().insert("id".into(), json!(format!("{chain}/{}", gstr(e.get("id")))));
+                    o
+                };
+                let s = pre(c.get("source").unwrap_or(&Value::Null));
+                let tg = pre(c.get("target").unwrap_or(&Value::Null));
+                links.push(LinkLite {
+                    src_id: if s.is_object() { s.get("id").map(|v| gstr(Some(v))) } else { None },
+                    src_port: if s.is_object() { s.get("port").map(|v| gstr(Some(v))) } else { None },
+                    tgt_id: if tg.is_object() { tg.get("id").map(|v| gstr(Some(v))) } else { None },
+                    tgt_port: if tg.is_object() { tg.get("port").map(|v| gstr(Some(v))) } else { None },
+                });
+                continue;
+            }
+            let raw_id = gstr(c.get("id"));
+            let id = if chain.is_empty() { raw_id } else { format!("{chain}/{raw_id}") };
+            params.insert(id.clone(), if chain.is_empty() { c.clone() } else {
+                let mut r = c.clone();
+                r.as_object_mut().unwrap().insert("id".into(), json!(id.clone()));
+                r
+            });
+            if gstr(c.get("type")) == "Subcircuit" && expand == "full" && graph_subcircuit_ports(c).is_some() {
+                let inner = c.get("subcircuitGraph").and_then(|g| g.get("cells")).and_then(|x| x.as_array()).cloned().unwrap_or_default();
+                walk(&inner, &id, expand, params, links);
+            }
+        }
+    }
+    let raw_cells = parsed.get("cells").and_then(|c| c.as_array()).cloned().unwrap_or_default();
+    walk(&raw_cells, "", &expand, &mut params, &mut links);
+
+    // ── 逐器件发行（行序＝cells 回包序） ──
+    struct LineRec { text: String, driven: Option<String>, cell: String, deps: Vec<String> }
+    let mut lines: Vec<LineRec> = Vec::new();
+    /// TS sn()：net 缺席＝`?` 占位（输入侧保留）
+    fn sn(x: Option<&String>) -> String { match x { None => "?".to_string(), Some(s) => s.clone() } }
+    /// TS posInt：floor(Number(v))，有限且 >0 才用，否则退 dflt
+    fn pos_int(v: Option<&Value>, dflt: i64) -> i64 {
+        let n = js_num(v.cloned().unwrap_or(Value::Null)).floor();
+        if n.is_finite() && n > 0.0 { n as i64 } else { dflt }
+    }
+    /// TS ann()：行旁注 `  // cN:Type`（extra 非空带一空格前缀）
+    fn ann(c_n: &str, t: &str, extra: &str) -> String {
+        if extra.is_empty() { format!("  // {c_n}:{t}") } else { format!("  // {c_n}:{t} {extra}") }
+    }
+    for (ci, cell) in cells_v.iter().enumerate() {
+        let id = gstr(cell.get("id"));
+        let c_n = format!("c{}", ci + 1);
+        let t = gstr(cell.get("type"));
+        let raw = params.get(&id);
+        // IO 族不发行（输入＝自由变量叶子、输出＝观测点——net 名即接口）
+        if ["Input", "Button", "NumEntry", "Output", "Lamp", "NumDisplay", "Display7"].contains(&t.as_str()) { continue; }
+        let ps: Vec<(String, &'static str, i64)> = cell.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default().iter().map(|p| (
+            gstr(p.get("name")),
+            if gstr(p.get("dir")) == "in" { "in" } else { "out" },
+            p.get("bits").and_then(|b| b.as_i64()).unwrap_or(1),
+        )).collect();
+        let in_ps: Vec<(String, i64)> = ps.iter().filter(|p| p.1 == "in").map(|p| (p.0.clone(), p.2)).collect();
+        let out_ps: Vec<(String, i64)> = ps.iter().filter(|p| p.1 == "out").map(|p| (p.0.clone(), p.2)).collect();
+        let net_at = |port: &str| -> Option<String> { net_of.get(&format!("{id}::{port}")).cloned() };
+        let in_nets: Vec<Option<String>> = in_ps.iter().map(|p| net_at(&p.0)).collect();
+        let args: Vec<String> = in_nets.iter().map(|x| sn(x.as_ref())).collect();
+        let out_net: Option<String> = out_ps.first().and_then(|p| net_at(&p.0));
+        let in_deps: Vec<String> = in_nets.iter().filter_map(|x| x.clone()).collect();
+        let a0 = args.first().cloned().unwrap_or_else(|| "?".to_string());
+        let mut emit = |text: String, driven: Option<String>, cell_tag: &str, deps: Vec<String>| {
+            lines.push(LineRec { text, driven, cell: cell_tag.to_string(), deps });
+        };
+
+        if t == "Annotation" {
+            emit(format!("// {c_n}:Annotation {}", gstr(cell.get("label"))).trim_end().to_string(), None, &c_n, vec![]);
+            continue;
+        }
+        if t == "Clock" {
+            let Some(out_net) = out_net else { continue };   // 未连接输出口不发行（进 unconnectedOut）
+            let p = pos_int(raw.and_then(|r| r.get("propagation")), 100);   // io.mjs 缺省 100
+            emit(format!("{out_net} = CLK[{c_n}]{}", ann(&c_n, &t, &format!("half-period={p}ms"))), Some(out_net), &c_n, vec![]);
+            continue;
+        }
+        if t == "Constant" {
+            let Some(out_net) = out_net else { continue };
+            // djsVerilog L246-247 同源三行（⛔ 跨档导 helper——与 TS 内核各写各的）
+            let cv_raw = match raw.and_then(|r| r.get("constant")) { Some(v) => str_of(v), None => "0".to_string() };
+            let cv: String = cv_raw.chars().filter(|ch| "01xXzZ".contains(*ch)).collect();
+            let cv = if cv.is_empty() { "0".to_string() } else { cv };
+            emit(format!("{out_net} = {}'b{}{}", cv.chars().count(), cv, ann(&c_n, &t, "")), Some(out_net), &c_n, vec![]);
+            continue;
+        }
+        let op_row = match t.as_str() {   // (op, negated)：OPS／NEG_OPS 两表并一格
+            "And" => Some(("&", false)), "Or" => Some(("|", false)), "Xor" => Some(("^", false)),
+            "Nand" => Some(("&", true)), "Nor" => Some(("|", true)), "Xnor" => Some(("^", true)),
+            _ => None,
+        };
+        if let Some((op, negated)) = op_row {
+            let Some(out_net) = out_net else { continue };
+            let joined = args.join(&format!(" {op} "));
+            let body = if negated { format!("~({joined})") } else { joined };
+            emit(format!("{out_net} = {body}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "Not" {
+            let Some(out_net) = out_net else { continue };
+            emit(format!("{out_net} = ~{a0}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        let ar2 = match t.as_str() {
+            "Addition" => Some("+"), "Subtraction" => Some("-"), "Multiplication" => Some("*"),
+            "Division" => Some("/"), "Modulo" => Some("%"), "Power" => Some("**"),
+            "ShiftLeft" => Some("<<"), "ShiftRight" => Some(">>"), _ => None,
+        };
+        if let Some(op) = ar2 {
+            let Some(out_net) = out_net else { continue };
+            let a1 = args.get(1).cloned().unwrap_or_else(|| "?".to_string());
+            emit(format!("{out_net} = {a0} {op} {a1}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        let cmp = match t.as_str() {
+            "Eq" => Some("=="), "Ne" => Some("!="), "Lt" => Some("<"), "Le" => Some("<="),
+            "Gt" => Some(">"), "Ge" => Some(">="), _ => None,
+        };
+        if let Some(op) = cmp {
+            let Some(out_net) = out_net else { continue };
+            let a1 = args.get(1).cloned().unwrap_or_else(|| "?".to_string());
+            emit(format!("{out_net} = ({a0} {op} {a1}){}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "Negation" || t == "UnaryPlus" {
+            let Some(out_net) = out_net else { continue };
+            let sign = if t == "Negation" { "-" } else { "+" };
+            emit(format!("{out_net} = {sign}{a0}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        let red = match t.as_str() {
+            "AndReduce" => Some("&"), "NandReduce" => Some("~&"), "OrReduce" => Some("|"),
+            "NorReduce" => Some("~|"), "XorReduce" => Some("^"), "XnorReduce" => Some("~^"), _ => None,
+        };
+        if let Some(op) = red {
+            let Some(out_net) = out_net else { continue };
+            emit(format!("{out_net} = {op}{a0}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "Repeater" {
+            let Some(out_net) = out_net else { continue };
+            emit(format!("{out_net} = {a0}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "ZeroExtend" {
+            let Some(out_net) = out_net else { continue };
+            let pad = (out_ps.first().map(|p| p.1).unwrap_or(1) - in_ps.first().map(|p| p.1).unwrap_or(1)).max(0);
+            emit(format!("{out_net} = {{{pad}'b0, {a0}}}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "SignExtend" {
+            let Some(out_net) = out_net else { continue };
+            emit(format!("{out_net} = SEXT[{c_n}: {}>{}]({a0}){}", in_ps.first().map(|p| p.1).unwrap_or(1), out_ps.first().map(|p| p.1).unwrap_or(1), ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "BusSlice" {
+            let Some(out_net) = out_net else { continue };
+            let sl = raw.and_then(|r| r.get("slice"));
+            let nf = js_num(sl.and_then(|s| s.get("first")).cloned().unwrap_or(Value::Null)).floor();
+            let first = if nf.is_finite() && nf >= 0.0 { nf as i64 } else { 0 };
+            let count = pos_int(sl.and_then(|s| s.get("count")), out_ps.first().map(|p| p.1).unwrap_or(1));
+            let body = if count <= 1 { format!("{a0}[{first}]") } else { format!("{a0}[{}:{first}]", first + count - 1) };
+            emit(format!("{out_net} = {body}{}", ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "BusGroup" {
+            let Some(out_net) = out_net else { continue };
+            emit(format!("{out_net} = {{{}}}{}", args.join(", "), ann(&c_n, &t, "")), Some(out_net), &c_n, in_deps);
+            continue;
+        }
+        if t == "BusUngroup" {
+            // LSB-first 累加（bus.mjs operation：pos 从 0 累加 groups[k]）——out0＝in[gbits0-1:0]
+            let in_net = net_at("in");
+            let mut lo: i64 = 0;
+            for op in &out_ps {
+                let g = if op.1 > 0 { op.1 } else { 1 };
+                if let Some(on) = net_at(&op.0) {
+                    let body = if g <= 1 { format!("{}[{lo}]", sn(in_net.as_ref())) } else { format!("{}[{}:{lo}]", sn(in_net.as_ref()), lo + g - 1) };
+                    emit(format!("{on} = {body}{}", ann(&c_n, &t, "")), Some(on), &c_n,
+                        if in_net.is_none() { vec![] } else { vec![in_net.clone().unwrap()] });
+                }
+                lo += g;
+            }
+            continue;
+        }
+        if t == "Mux" || t == "Mux1Hot" || t == "MuxSparse" {
+            let Some(out_net) = out_net else { continue };
+            let sel_net = net_at("sel");
+            let selw = ps.iter().find(|p| p.0 == "sel").map(|p| p.2).unwrap_or(1);
+            let rows: Vec<&(String, i64)> = in_ps.iter().filter(|p| p.0 != "sel").collect();
+            let row_nets: Vec<Option<String>> = rows.iter().map(|p| net_at(&p.0)).collect();
+            let deps: Vec<String> = std::iter::once(sel_net.clone()).chain(row_nets.iter().cloned()).filter_map(|x| x).collect();
+            if t == "Mux" && selw == 1 && rows.len() == 2 {
+                // mux.mjs muxInput: i => i（sel=1 选 in1）——selw=1 三目＝sel ? in1 : in0
+                emit(format!("{out_net} = {} ? {} : {}{}", sn(sel_net.as_ref()),
+                    sn(row_nets.get(1).and_then(|v| v.as_ref())), sn(row_nets.first().and_then(|v| v.as_ref())), ann(&c_n, &t, "")),
+                    Some(out_net), &c_n, deps);
+            } else {
+                emit(format!("{out_net} = MUX[{c_n}:{selw}]({}, {}){}", sn(sel_net.as_ref()),
+                    row_nets.iter().map(|x| sn(x.as_ref())).collect::<Vec<String>>().join(", "), ann(&c_n, &t, "")),
+                    Some(out_net), &c_n, deps);
+            }
+            continue;
+        }
+        if t == "Dff" {
+            let Some(out_net) = out_net else { continue };
+            let has_clk = ps.iter().any(|p| p.0 == "clk");
+            let d = net_at("in");
+            let clk = if has_clk { net_at("clk") } else { None };
+            let mut extras: Vec<String> = Vec::new();
+            let mut extra_nets: Vec<String> = Vec::new();
+            for p in &in_ps {
+                if p.0 == "in" || p.0 == "clk" { continue; }
+                let nv = net_at(&p.0);
+                extras.push(format!("{}={}", p.0, sn(nv.as_ref())));
+                if let Some(nv) = &nv { extra_nets.push(nv.clone()); }
+            }
+            let head = if has_clk { format!("DFF[{c_n}]({}, {}", sn(clk.as_ref()), sn(d.as_ref())) } else { format!("DLATCH[{c_n}]({}", sn(d.as_ref())) };
+            let init_note = match raw.and_then(|r| r.get("initial")) {
+                None => String::new(),
+                Some(v) => format!(" initial={}", str_of(v)),
+            };
+            let extras_part = if extras.is_empty() { String::new() } else { format!("; {}", extras.join(", ")) };
+            let mut deps: Vec<String> = Vec::new();
+            if let Some(d) = &d { deps.push(d.clone()); }
+            if let Some(c) = &clk { deps.push(c.clone()); }
+            deps.extend(extra_nets);
+            emit(format!("{out_net} = {head}{extras_part}){}", ann(&c_n, &t, &init_note)), Some(out_net), &c_n, deps);
+            continue;
+        }
+        if t == "FSM" {
+            let Some(out_net) = out_net else { continue };
+            let fi = net_at("in");
+            let fc = net_at("clk");
+            let fa = net_at("arst");
+            emit(format!("{out_net} = FSM[{c_n}]({}, {}, {}){}", sn(fi.as_ref()), sn(fc.as_ref()), sn(fa.as_ref()), ann(&c_n, &t, "")),
+                Some(out_net), &c_n, [fi, fc, fa].into_iter().flatten().collect());
+            continue;
+        }
+        if t == "Memory" {
+            // 配置注（words/abits/bits）附首行旁注；无任何 rd/wr 口⇒裸 MEM 行（端口表空＝unconnectedOut 无从计它，⛔ 静默丢）
+            let wn = js_num(raw.and_then(|r| r.get("words")).cloned().unwrap_or(Value::Null)).floor();
+            let an = js_num(raw.and_then(|r| r.get("abits")).cloned().unwrap_or(Value::Null)).floor();
+            let cell_bits = cell.get("bits").and_then(|b| b.as_i64()).unwrap_or(1).max(1);
+            let w_str = if wn.is_finite() && wn > 0.0 { (wn as i64).to_string() } else { "?".to_string() };
+            let a_str = if an.is_finite() && an > 0.0 { (an as i64).to_string() } else { "?".to_string() };
+            let cfg = format!("words={w_str} abits={a_str} bits={cell_bits}");
+            let mut note_attached = false;
+            let mut rd: std::collections::HashMap<String, Vec<(String, Option<String>)>> = std::collections::HashMap::new();
+            let mut wr: std::collections::HashMap<String, Vec<(String, Option<String>)>> = std::collections::HashMap::new();
+            for p in &ps {
+                let (is_rd, tail) = if let Some(r) = p.0.strip_prefix("rd") { (true, r) }
+                    else if let Some(r) = p.0.strip_prefix("wr") { (false, r) }
+                    else { continue };
+                let digits: String = tail.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if digits.is_empty() { continue; }   // ^(rd|wr)([0-9]+)(.*)$ 无数字段＝不匹配
+                let rest = tail[digits.len()..].to_string();
+                let kk = format!("{}{}", if is_rd { "rd" } else { "wr" }, digits);
+                let bucket = if is_rd { &mut rd } else { &mut wr };
+                bucket.entry(kk).or_default().push((rest, net_at(&p.0)));
+            }
+            let pm_get = |m: &std::collections::HashMap<String, Vec<(String, Option<String>)>>, kk: &str, k: &str| -> Option<Option<String>> {
+                m.get(kk).and_then(|v| v.iter().find(|(key, _)| key == k)).map(|(_, v)| v.clone())
+            };
+            let mut emitted = false;
+            let mut rd_keys: Vec<String> = rd.keys().cloned().collect();
+            rd_keys.sort();   // kk 字节序＝TS localeCompare（ASCII 段一致）
+            for kk in &rd_keys {
+                let Some(data) = pm_get(&rd, kk, "data").flatten() else { continue };   // 未连接输出口不发行
+                let addr = pm_get(&rd, kk, "addr").flatten();
+                let mut extras: Vec<String> = Vec::new();
+                let mut dep_nets: Vec<String> = Vec::new();
+                for key in ["en", "srst", "arst", "clk"] {
+                    let Some(nv) = pm_get(&rd, kk, key) else { continue };
+                    extras.push(format!("{key}={}", sn(nv.as_ref())));
+                    if let Some(nv) = nv { dep_nets.push(nv); }
+                }
+                let extras_part = if extras.is_empty() { String::new() } else { format!("; {}", extras.join(", ")) };
+                let suffix = if note_attached { ann(&c_n, &t, "") } else { ann(&c_n, &t, &cfg) };
+                note_attached = true;
+                let mut deps: Vec<String> = Vec::new();
+                if let Some(a) = &addr { deps.push(a.clone()); }
+                deps.extend(dep_nets);
+                emit(format!("{data} = MEMRD[{c_n}:{kk}]({}{extras_part}){suffix}", sn(addr.as_ref())), Some(data), &c_n, deps);
+                emitted = true;
+            }
+            let mut wr_keys: Vec<String> = wr.keys().cloned().collect();
+            wr_keys.sort();
+            for kk in &wr_keys {
+                let data = pm_get(&wr, kk, "data").flatten();
+                let addr = pm_get(&wr, kk, "addr").flatten();
+                let mut extras: Vec<String> = Vec::new();
+                let mut dep_nets: Vec<String> = Vec::new();
+                for key in ["en", "clk"] {
+                    let Some(nv) = pm_get(&wr, kk, key) else { continue };
+                    extras.push(format!("{key}={}", sn(nv.as_ref())));
+                    if let Some(nv) = nv { dep_nets.push(nv); }
+                }
+                let extras_part = if extras.is_empty() { String::new() } else { format!("; {}", extras.join(", ")) };
+                let suffix = if note_attached { ann(&c_n, &t, "") } else { ann(&c_n, &t, &cfg) };
+                note_attached = true;
+                let mut deps: Vec<String> = Vec::new();
+                if let Some(d) = &data { deps.push(d.clone()); }
+                if let Some(a) = &addr { deps.push(a.clone()); }
+                deps.extend(dep_nets);
+                emit(format!("MEMWR[{c_n}:{kk}](data={}, addr={}{extras_part}){suffix}", sn(data.as_ref()), sn(addr.as_ref())), None, &c_n, deps);
+                emitted = true;
+            }
+            if !emitted {
+                emit(format!("MEM[{c_n}](){}", ann(&c_n, &t, &cfg)), None, &c_n, vec![]);
+            }
+            continue;
+        }
+        if t == "Subcircuit" {
+            if expand == "full" && !ps.is_empty() { continue; }   // 内层 `实例/内层` 前缀颗已覆同 net，宿主不发行（仍进 cellMap）
+            if !ps.is_empty() {
+                let named_args: Vec<String> = in_ps.iter().enumerate().map(|(i, p)| format!("{}={}", p.0, args[i])).collect();
+                let ct = gstr(cell.get("celltype"));
+                let ct_or_q = if ct.is_empty() { "?" } else { ct.as_str() };
+                for op in &out_ps {
+                    let Some(on) = net_at(&op.0) else { continue };
+                    emit(format!("{on} = SUB[{c_n}: {ct_or_q}]({}){}", named_args.join(", "), ann(&c_n, &t, "")), Some(on), &c_n, in_deps.clone());
+                }
+                continue;
+            }
+            // ps 空⇒UNKNOWN 支（unknownPorts 在册如实）——往下落
+        }
+        // UNKNOWN（词表外／Subcircuit 无端口表）：从 links 端点重构口（link source＝驱动口、target＝负载口）——
+        // driver 口出 LHS 行、无 driver 出副作用行、无 net 出裸行（⛔ 静默丢）。
+        {
+            let mut drv_ports: Vec<String> = Vec::new();
+            let mut load_ports: Vec<String> = Vec::new();
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for lk in &links {
+                if lk.src_id.as_deref() == Some(id.as_str()) {
+                    if let Some(sp) = &lk.src_port {
+                        if seen.insert(format!("d:{sp}")) { drv_ports.push(sp.clone()); }
+                    }
+                }
+                if lk.tgt_id.as_deref() == Some(id.as_str()) {
+                    if let Some(tp) = &lk.tgt_port {
+                        if seen.insert(format!("l:{tp}")) { load_ports.push(tp.clone()); }
+                    }
+                }
+            }
+            let load_nets: Vec<Option<String>> = load_ports.iter().map(|p| net_at(p)).collect();
+            let load_args = load_nets.iter().map(|x| sn(x.as_ref())).collect::<Vec<String>>().join(", ");
+            let load_deps: Vec<String> = load_nets.iter().filter_map(|x| x.clone()).collect();
+            if drv_ports.is_empty() && load_ports.is_empty() {
+                emit(format!("UNKNOWN[{c_n}: {t}](){}", ann(&c_n, &t, "")), None, &c_n, vec![]);
+            } else if drv_ports.is_empty() {
+                emit(format!("UNKNOWN[{c_n}: {t}]({load_args}){}", ann(&c_n, &t, "")), None, &c_n, load_deps);
+            } else {
+                for dp in &drv_ports {
+                    let Some(dn) = net_at(dp) else { continue };   // 未连接驱动口不发行
+                    emit(format!("{dn} = UNKNOWN[{c_n}: {t}]({load_args}){}", ann(&c_n, &t, "")), Some(dn), &c_n, load_deps.clone());
+                }
+            }
+        }
+    }
+
+    // ── omissions（全模型口径；判据与 graph.drc 同源） ──
+    let known: std::collections::HashSet<String> = cells_v.iter().map(|c| gstr(c.get("id"))).collect();
+    let mut dangling: i64 = 0;
+    let mut by_target: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+    for lk in &links {
+        let bad = lk.src_id.is_none() || lk.src_port.is_none() || lk.tgt_id.is_none() || lk.tgt_port.is_none();
+        if bad { dangling += 1; continue; }
+        if known.contains(lk.src_id.as_ref().unwrap()) && known.contains(lk.tgt_id.as_ref().unwrap()) {
+            *by_target.entry(format!("{}::{}", lk.tgt_id.as_ref().unwrap(), lk.tgt_port.as_ref().unwrap())).or_insert(0) += 1;
+        }
+    }
+    let multi_driver = by_target.values().filter(|v| **v > 1).count() as i64;
+    let undriven = nets_v.iter().filter(|n| {
+        let m = n.get("members").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false);
+        let d = n.get("drivers").and_then(|v| v.as_array()).map(|a| a.is_empty()).unwrap_or(true);
+        m && d
+    }).count() as i64;
+    let mut unconnected_out: i64 = 0;
+    for c in &cells_v {
+        let cid = gstr(c.get("id"));
+        for p in c.get("ports").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+            if gstr(p.get("dir")) == "out" && !net_of.contains_key(&format!("{cid}::{}", gstr(p.get("name")))) {
+                unconnected_out += 1;
+            }
+        }
+    }
+
+    // ── outputs 锥收窄（定点迭代：行 driven∈cone ⇒ kept，deps 并入；副作用行随同 cell kept 行保） ──
+    let mut cone: Option<Value> = None;
+    let mut kept: Vec<bool> = vec![true; lines.len()];
+    if let Some(outputs) = &outputs {
+        let mut valid: Vec<String> = Vec::new();   // 有效名＝nets 序（模型已按名排序）去重保序
+        let mut valid_set: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for n in &nets_v {
+            let nm = gstr(n.get("name"));
+            if valid_set.insert(nm.clone()) { valid.push(nm); }
+        }
+        let bad_names: Vec<String> = outputs.iter().filter(|o| !valid_set.contains(*o)).cloned().collect();
+        if !bad_names.is_empty() {
+            let quoted = bad_names.iter().map(|b| serde_json::to_string(&Value::String(b.clone())).unwrap_or_default()).collect::<Vec<String>>().join(",");
+            let head30 = valid.iter().take(30).cloned().collect::<Vec<String>>().join(", ");
+            return Err(GraphFail::BadArgs(format!("graph.expr 的 outputs 里 {quoted} 不是本图的 net（有效名（前 30）：{head30}）")));
+        }
+        let mut cone_nets: std::collections::HashSet<String> = outputs.iter().cloned().collect();
+        kept = vec![false; lines.len()];
+        loop {
+            let mut progress = false;
+            for i in 0..lines.len() {
+                if kept[i] { continue; }
+                let ln = &lines[i];
+                if let Some(d) = &ln.driven {
+                    if cone_nets.contains(d) {
+                        kept[i] = true;
+                        progress = true;
+                        for dep in &ln.deps { cone_nets.insert(dep.clone()); }
+                    }
+                }
+            }
+            if !progress { break; }
+        }
+        for i in 0..lines.len() {
+            if kept[i] || lines[i].driven.is_some() { continue; }
+            if (0..lines.len()).any(|j| kept[j] && lines[j].cell == lines[i].cell) { kept[i] = true; }
+        }
+        let kept_count = kept.iter().filter(|k| **k).count();
+        cone = Some(json!({ "roots": outputs, "kept": kept_count, "dropped": lines.len() - kept_count }));
+    }
+
+    let expr_lines: Vec<String> = lines.iter().enumerate().filter(|(i, _)| kept[*i]).map(|(_, l)| l.text.clone()).collect();
+    // cellMap：无锥＝全模型颗；锥收窄下只收被引颗（cN 编号恒按全模型序，与 exprLines 旁注可互查）
+    let referenced: std::collections::HashSet<String> = lines.iter().enumerate().filter(|(i, _)| kept[*i]).map(|(_, l)| l.cell.clone()).collect();
+    let mut cell_map: Vec<Value> = Vec::new();
+    for (i, cm) in cells_v.iter().enumerate() {
+        if outputs.is_some() && !referenced.contains(&format!("c{}", i + 1)) { continue; }
+        cell_map.push(json!({
+            "c": format!("c{}", i + 1),
+            "id": cm.get("id").cloned().unwrap_or(Value::Null),
+            "type": cm.get("type").cloned().unwrap_or(Value::Null),
+            "celltype": cm.get("celltype").cloned().unwrap_or(Value::Null),
+            "label": cm.get("label").cloned().unwrap_or(Value::Null),
+        }));
+    }
+
+    let mut out = json!({
+        "ok": true,
+        "path": path,
+        "basis": { "path": path, "bytes": bytes, "parser": "graph.read+expr/1" },
+        "expand": expand,
+        "exprLines": expr_lines,
+        "cellMap": cell_map,
+        "omissions": {
+            "dangling": dangling,
+            "multiDriver": multi_driver,
+            "undriven": undriven,
+            "unknownPorts": unknown_ports_v.len(),
+            "unconnectedOut": unconnected_out,
+        },
+        "counts": { "cells": cells_v.len(), "nets": nets_v.len(), "lines": 0 },
+        "truncated": false,
+        "caveats": [
+            "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+            "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
+            "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
+            "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+            "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线",
+        ],
+    });
+    out["counts"]["lines"] = json!(expr_lines.len());
+    if let Some(outputs) = &outputs {
+        out["outputs"] = json!(outputs);
+        out["cone"] = cone.clone().unwrap_or(Value::Null);
+    }
+    // 表达式输出拒单帽（⛔ 截断冒充全表达式——§3.3）：超 64KB 带实测字节数拒单，提示 outputs 收窄
+    let total = serde_json::to_string(&out).unwrap_or_default().len();
+    if total > REPLY_CAP {
+        return Err(GraphFail::TooLarge(format!("表达式回包超帽：实测 {total} 字节 > 帽 {REPLY_CAP}（⛔ 截断冒充全表达式）——用 outputs 收窄输出锥或分层再打")));
     }
     Ok(out)
 }
@@ -6353,6 +7134,58 @@ fn clipboard_read_text() -> Result<Value, String> {
 }
 #[cfg(not(windows))]
 fn clipboard_read_text() -> Result<Value, String> {
+    Err(errf("UNSUPPORTED", "剪贴板桥目前只长在 Windows 桌面壳"))
+}
+
+/// R496（升面批）：`fs.copyPath` 上 MCP 面的桌面下半颗——宿主席剪贴板写**文本**的一条桥
+/// （读那颗 `clipboard_read_text` 的孪生；扩展壳翼＝`vscode.env.clipboard.writeText`）。
+/// 纪律与读侧同源：只写 CF_UNICODETEXT 一颗格式（⛔ 富文本第二格式——剪贴板是全局单例，
+/// 面越宽越占别人位）；整串清空重种（EmptyClipboard——Windows 剪贴板语义＝本会话持有的
+/// 那份换内容，⛔ 追加式）；OpenClipboard 败＝被别家占着（HANDLER_ERROR 照实，调用方可重试）。
+/// ⚠ 单测打不得：真写＝清空开发者机器的剪贴板（cargo 每跑一遍都啃一次＝全局态污染），
+/// 形状由契约 returns＋扩展壳翼 CALLS 真打钉；桌面翼靠差分语料的 blank-uri 拒单支对账。
+#[cfg(windows)]
+pub(crate) fn clipboard_write_text(text: &str) -> Result<(), String> {
+    use windows_sys::Win32::Foundation::GlobalFree;
+    use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+    use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    /// CF_UNICODETEXT＝13（与读侧同款：windows-sys 0.61 没带这颗常量，⛔ 为它再开一族 feature）。
+    const CF_UNICODETEXT: u32 = 13;
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return Err(errf("HANDLER_ERROR", "剪贴板此刻开不了（被别家占着）——稍后再试"));
+        }
+        let out = (|| -> Result<(), String> {
+            if EmptyClipboard() == 0 {
+                return Err(errf("HANDLER_ERROR", "剪贴板清空失败（EmptyClipboard）"));
+            }
+            // utf16 + \0 终止（Windows 剪贴板文本格式带终止符——GlobalSize 那颗读侧教训的同位钉）。
+            let mut wide: Vec<u16> = text.encode_utf16().collect();
+            wide.push(0);
+            let h = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2);
+            if h.is_null() {
+                return Err(errf("HANDLER_ERROR", "剪贴板内存申请失败（GlobalAlloc）"));
+            }
+            let p = GlobalLock(h) as *mut u16;
+            if p.is_null() {
+                let _ = GlobalFree(h);
+                return Err(errf("HANDLER_ERROR", "剪贴板内存锁定失败（GlobalLock）"));
+            }
+            std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+            GlobalUnlock(h);
+            // 成功＝所有权移交系统（⛔ 再 GlobalFree）；失败＝句柄还在自己手里，要还。
+            if SetClipboardData(CF_UNICODETEXT, h).is_null() {
+                let _ = GlobalFree(h);
+                return Err(errf("HANDLER_ERROR", "剪贴板写入失败（SetClipboardData）"));
+            }
+            Ok(())
+        })();
+        CloseClipboard();
+        out
+    }
+}
+#[cfg(not(windows))]
+pub(crate) fn clipboard_write_text(_text: &str) -> Result<(), String> {
     Err(errf("UNSUPPORTED", "剪贴板桥目前只长在 Windows 桌面壳"))
 }
 
@@ -8071,6 +8904,271 @@ pub(crate) fn circuits_toggle(app: &AppHandle, state: &State<AppState>, args: Va
     circuits_toggle_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
 }
 
+/// `circuits.patchCell`（R489·设计稿 GRAPH_EXPR_MCP_DESIGN §5·属性级回写，契约第 80 颗）的桌面内核。
+/// 正本＝`shared/circuitsPatch.ts::patchCellCore`；对拍＝circuitsPatchFixtures.json
+/// （cargo `circuits_patch_fixture_parity` × vitest circuitsPatch.test.ts 各吃一遍）。
+/// 语义：.djs 顶层 cells 的属性级回写——set 只改现有字段（type/constant/label/net 四键，⛔ 造新）；
+/// delete 连带清 source/target 引用目标的连线行（removedWires 如实报）；连线行（isLink 真值）与
+/// 嵌图内层行第一期 ⛔ 动（重连线属结构手术）。出口判别联合（⛔ throw）：Verdict（PARSE_ERROR
+/// 读数形三键——graph 族同款）／Fail（四码信封）／Ok{receipt, next_text}——sha256 由臂层算
+/// （`user_tools::sha256_hex_bytes`），expectedSha256 失准比在内核＝成对夹具可拍。
+/// ⚠ 与 TS 的在册差（夹具无案）：①坏 JSON 的引擎文案（V8 vs serde_json）——该案两翼各自
+/// 直测文案前缀，⛔ 进夹具；②`String(非串 id)`（TS '5' vs 本侧 ''）——removedWires 目标行的
+/// 极边角，graph_flatten 同族差；③nextText 的 JSON 序（JS 保插入序，本侧 serde_json 键字母序
+/// ＋arbitrary_precision 保数字原文）——语义等、字节可能异，成对判据只拍回执 ⛔ 拍 next_text。
+pub(crate) enum CircuitsPatchFail {
+    BadArgs(String), NotFound(String), BadRequest(String), TooLarge(String),
+}
+
+pub(crate) enum CircuitsPatchOut {
+    Verdict(Value),
+    Fail(CircuitsPatchFail),
+    Ok { receipt: Value, next_text: String },
+}
+
+/// patch 后写盘文本帽——与 `write_text_at` 的 TEXT_WRITE_CAP（2048*1024）同值（⛔ 第二套数字）。
+pub(crate) const CIRCUITS_PATCH_WRITE_CAP: usize = 2048 * 1024;
+
+/// set 的词表（四键）——结构字段（bits/order/position/inputs/source/target…）第一期 ⛔ 动。
+const PATCH_SET_KEYS: [&str; 4] = ["type", "constant", "label", "net"];
+
+/// JS 真值判（`!!v` 的 JSON 面：false/null/0/""/缺省为假）——`isLink` 那族字段的判据唯一主人。
+fn json_truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().map(|x| x != 0.0).unwrap_or(true),
+        Some(Value::String(s)) => !s.is_empty(),
+        _ => true,
+    }
+}
+
+pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &Value, actual_sha256: &str) -> CircuitsPatchOut {
+    use CircuitsPatchFail as F;
+    use CircuitsPatchOut::{Fail, Ok as OutOk, Verdict};
+    let bad_args = |m: String| Fail(F::BadArgs(m));
+
+    // ── ① 实参形状（BAD_ARGS——调用方的锅；文案与 TS 逐字镜像，检查序也镜像） ──
+    let id = match args.get("id") {
+        Some(Value::String(s)) if !s.is_empty() => s.clone(),
+        _ => return bad_args("circuits.patchCell 的 id 要非空 string（目标器件 id——graph.read 的 cells[].id 是真名表）".to_string()),
+    };
+    if let Some(v) = args.get("expectedSha256") {
+        if !v.is_string() {
+            return bad_args("circuits.patchCell 的 expectedSha256 要 string（改前档 sha256 hexdigest——改前先读拿指纹）".to_string());
+        }
+    }
+    if let Some(v) = args.get("delete") {
+        if !v.is_boolean() {
+            return bad_args("circuits.patchCell 的 delete 只收 boolean（删行给 true）——其他类型不收".to_string());
+        }
+    }
+    let do_delete = args.get("delete") == Some(&Value::Bool(true));
+    let set_v = args.get("set");
+    if set_v.is_some() && !set_v.and_then(|v| v.as_object()).is_some() {
+        return bad_args("circuits.patchCell 的 set 要对象（键＝type/constant/label/net 子集，值全 string）——散件/串/数组不收".to_string());
+    }
+    let set = set_v.and_then(|v| v.as_object());
+    if do_delete && set.is_some() {
+        return bad_args("circuits.patchCell 的 set 与 delete 互斥——属性改写给 set，删行给 delete:true（一次一颗语义）".to_string());
+    }
+    if let Some(s) = set {
+        if let Some(k) = s.keys().find(|k| !PATCH_SET_KEYS.contains(&k.as_str())) {
+            return bad_args(format!("circuits.patchCell 的 set 词表外键「{k}」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 那族第一期 ⛔ 动）"));
+        }
+        if s.is_empty() {
+            return bad_args("circuits.patchCell 的 set 至少给一键（type/constant/label/net）——空 set＝无操作不收".to_string());
+        }
+        if let Some((k, _)) = s.iter().find(|(_, v)| !v.is_string()) {
+            return bad_args(format!("circuits.patchCell 的 set.{k} 要 string（type/constant/net 非空；label 允许空串＝清空）"));
+        }
+        if s.get("type") == Some(&Value::String(String::new())) {
+            return bad_args("set.type 要非空——改成空类型＝毁行".to_string());
+        }
+        if s.get("type") == Some(&Value::String("Wire".to_string())) {
+            return bad_args("set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）".to_string());
+        }
+        if s.get("constant") == Some(&Value::String(String::new())) {
+            return bad_args("set.constant 要非空——Constant 清成空串无意义；整行不要走 delete".to_string());
+        }
+        if s.get("net") == Some(&Value::String(String::new())) {
+            return bad_args("set.net 要非空——针名清空无意义（label 才允许空串＝清空）".to_string());
+        }
+    }
+    if !do_delete && set.is_none() {
+        return bad_args("circuits.patchCell 要么给 set（属性改写）要么给 delete:true（删行）——什么都不给＝无操作不收".to_string());
+    }
+    if let Some(Value::String(exp)) = args.get("expectedSha256") {
+        if exp != actual_sha256 {
+            return bad_args(format!("expectedSha256 失准——档在拿指纹后已被改（期望 {exp}，实测 {actual_sha256}）；重读拿新指纹再 patch"));
+        }
+    }
+
+    // ── ② 解析（verdict 支——graph 族 ok:true 读数形三键） ──
+    let parsed: Value = match serde_json::from_str(text) {
+        Ok(v) => v,
+        Err(e) => return Verdict(json!({
+            "path": path, "verdict": "PARSE_ERROR",
+            "hint": format!("JSON 解析失败：{}", e.to_string().chars().take(160).collect::<String>()),
+        })),
+    };
+    let cells: &Vec<Value> = match parsed.get("cells").and_then(|v| v.as_array()) {
+        Some(a) => a,
+        None => return Verdict(json!({
+            "path": path, "verdict": "PARSE_ERROR",
+            "hint": "顶层没有 cells 数组（.djs 是 {cells:[...]} 的 JSON 档）",
+        })),
+    };
+
+    // ── ③ 目标查找（顶层匹配，嵌图不递归） ──
+    let matches: Vec<usize> = cells.iter().enumerate()
+        .filter(|(_, c)| c.get("id") == Some(&Value::String(id.clone())))
+        .map(|(i, _)| i).collect();
+    if matches.is_empty() {
+        return Fail(F::NotFound(format!("顶层 cells 里查无 id「{id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改")));
+    }
+    if matches.len() > 1 {
+        return Fail(F::BadRequest(format!("cells 里 id「{id}」出现 {} 次——病档（歧义写 ⛔）；先 graph.read 核对，修档走画布", matches.len())));
+    }
+    let target_idx = matches[0];
+    if json_truthy(cells[target_idx].get("isLink")) {
+        return Fail(F::BadRequest(format!("id「{id}」是连线行（isLink）——连线是结构元素，属性 patch 与删行第一期都 ⛔；改连线走画布重连")));
+    }
+
+    // ── ④ 手术（receipt 的语义部分在这里定型；snapshot/bindingsAudit 归臂层） ──
+    let basis = json!({ "path": path, "bytes": bytes, "parser": "raw-json+patch/1", "sha256": actual_sha256 });
+    let cells_before = cells.len();
+
+    if do_delete {
+        let mut removed_wires: Vec<Value> = Vec::new();
+        let mut new_cells: Vec<Value> = Vec::with_capacity(cells.len());
+        for (i, c) in cells.iter().enumerate() {
+            if i == target_idx { continue; }
+            if json_truthy(c.get("isLink")) {
+                let sid = c.get("source").and_then(|s| s.get("id"));
+                let tid = c.get("target").and_then(|t| t.get("id"));
+                if sid == Some(&Value::String(id.clone())) || tid == Some(&Value::String(id.clone())) {
+                    removed_wires.push(json!(c.get("id").and_then(|v| v.as_str()).unwrap_or("")));
+                    continue;
+                }
+            }
+            new_cells.push(c.clone());
+        }
+        let mut doc = parsed.as_object().cloned().unwrap_or_default();
+        doc.insert("cells".to_string(), Value::Array(new_cells.clone()));
+        let next_text = serde_json::to_string(&Value::Object(doc)).unwrap_or_default();
+        if next_text.as_bytes().len() > CIRCUITS_PATCH_WRITE_CAP {
+            return Fail(F::TooLarge(format!("circuits.patchCell 没写：patch 后文本 {} 字节超帽 {}——⛔ 截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_PATCH_WRITE_CAP)));
+        }
+        return OutOk {
+            receipt: json!({
+                "ok": true, "path": path, "id": id, "action": "delete",
+                "removedWires": removed_wires,
+                "counts": { "cellsBefore": cells_before, "cellsAfter": new_cells.len(), "wiresRemoved": removed_wires.len() },
+                "basis": basis, "unchanged": false,
+            }),
+            next_text,
+        };
+    }
+
+    // patch 支：只改现有字段（⛔ 造新字段）——中途拒时 parsed 只污染内核局部变量，无副作用外泄。
+    let set = set.unwrap();
+    let mut changed = serde_json::Map::new();
+    let mut new_cells: Vec<Value> = cells.clone();
+    {
+        let tobj = new_cells[target_idx].as_object_mut().expect("目标行必是对象（③ 的过滤保证）");
+        for (k, to) in set.iter() {
+            if !tobj.contains_key(k) {
+                return Fail(F::BadRequest(format!("这颗 cell（type={}）没有 {k} 字段——set.{k} 只改现有字段，造新字段第一期 ⛔（改行结构走画布）",
+                    tobj.get("type").and_then(|v| v.as_str()).unwrap_or(""))));
+            }
+            let from = match tobj.get(k) {
+                Some(Value::String(s)) => s.clone(),
+                _ => return Fail(F::BadRequest(format!("这颗 cell 的 {k} 现值不是 string（病档）——先 graph.read 核对，修档走画布"))),
+            };
+            let to_s = to.as_str().unwrap_or("");
+            if from != to_s {
+                changed.insert(k.clone(), json!({ "from": from, "to": to_s }));
+                tobj.insert(k.clone(), Value::String(to_s.to_string()));
+            }
+        }
+    }
+    if changed.is_empty() {
+        return OutOk {
+            receipt: json!({
+                "ok": true, "path": path, "id": id, "action": "patch",
+                "counts": { "cellsBefore": cells_before, "cellsAfter": cells_before, "wiresRemoved": 0 },
+                "basis": basis, "unchanged": true,
+            }),
+            next_text: text.to_string(),   // 语义没变——原文本原样回，臂层跳写盘（snapshot:null）
+        };
+    }
+    // target 手术已生效进 new_cells——整档重排＝保留其他顶层键。
+    let mut doc = parsed.as_object().cloned().unwrap_or_default();
+    doc.insert("cells".to_string(), Value::Array(new_cells));
+    let next_text = serde_json::to_string(&Value::Object(doc)).unwrap_or_default();
+    if next_text.as_bytes().len() > CIRCUITS_PATCH_WRITE_CAP {
+        return Fail(F::TooLarge(format!("circuits.patchCell 没写：patch 后文本 {} 字节超帽 {}——⛔ 截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_PATCH_WRITE_CAP)));
+    }
+    OutOk {
+        receipt: json!({
+            "ok": true, "path": path, "id": id, "action": "patch",
+            "changed": Value::Object(changed),
+            "counts": { "cellsBefore": cells_before, "cellsAfter": cells_before, "wiresRemoved": 0 },
+            "basis": basis, "unchanged": false,
+        }),
+        next_text,
+    }
+}
+
+/// R489 臂层：读盘→算 sha→内核→ok 支复用 `write_text_at` 落笔（快照网＋链接逃逸/UTF-8 往返
+/// 闸与 fs.writeTextFile 同一颗主人）→ unchanged 跳写盘（snapshot:null）；verdict 支原样透传、
+/// Fail 四码折 errf 信封。bindings.audit 联动摘要（bindingsAudit.unrecorded/truncated）在 mcp 面
+/// 补（`bindings_audit_json` 的家——协议层 ⛔ 反向依赖 mcpserver）；bindingsChanged 推送＝
+/// 器件/celltype 变了绑定可能 stale，⛔ 静默留脏表（设计稿 §5）。
+pub(crate) fn circuits_patch_cell_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let rel = api_rel(arg_str(&args, "path", "circuits.patchCell")?)?;
+    if ext_of(&rel) != "djs" {
+        return Err(errf("BAD_REQUEST", format!(
+            "circuits.patchCell 只收 .djs（沙盒电路档——收到 {rel}）；.v 的源码改写走 fs.writeTextFile，本工具是属性级回写")));
+    }
+    refuse_excluded_dirs(&rel, "circuits.patchCell", "改", false)?;
+    let path = root.join(&rel);
+    if !path.is_file() {
+        return Err(errf("NOT_FOUND", format!("circuits.patchCell 没改：{rel} 不在盘上")));
+    }
+    let raw = fs::read(&path).map_err(|e| errf("HANDLER_ERROR", format!("circuits.patchCell 读档失败：{e}")))?;
+    let text = String::from_utf8(raw.clone()).map_err(|_| errf("BAD_REQUEST",
+        format!("circuits.patchCell 没改：{rel} 不是合法 UTF-8（GBK/UTF-16 旧编码）——先转存 UTF-8 再动（直接改＝原字节静默换形态毁档）")))?;
+    let sha = crate::user_tools::sha256_hex_bytes(&raw);
+    let (mut receipt, next_text) = match circuits_patch_core(&rel, raw.len(), &text, &args, &sha) {
+        CircuitsPatchOut::Verdict(v) => return Ok(v),
+        CircuitsPatchOut::Fail(f) => {
+            let (code, msg) = match f {
+                CircuitsPatchFail::BadArgs(m) => ("BAD_ARGS", m),
+                CircuitsPatchFail::NotFound(m) => ("NOT_FOUND", m),
+                CircuitsPatchFail::BadRequest(m) => ("BAD_REQUEST", m),
+                CircuitsPatchFail::TooLarge(m) => ("TOO_LARGE", m),
+            };
+            return Err(errf(code, msg));
+        }
+        CircuitsPatchOut::Ok { receipt, next_text } => (receipt, next_text),
+    };
+    if receipt.get("unchanged").and_then(|v| v.as_bool()) == Some(true) {
+        receipt["snapshot"] = json!(null);   // 语义没变——跳写盘（防 stringify 重排动盘）
+    } else {
+        let w = write_text_at(root, &rel, &next_text, true, "circuits.patchCell")?;
+        receipt["snapshot"] = w.get("snapshot").cloned().unwrap_or(json!(null));
+        push("bindingsChanged");
+    }
+    Ok(receipt)
+}
+
+/// R489 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
+pub(crate) fn circuits_patch_cell(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    circuits_patch_cell_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+}
+
 /// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
 /// 并且逐颗验槽在不在（`present`）——⛔ 让界面摆出一颗按下去才知道是空的退路。
 /// R318／#193：State 壳溶解——root-only 直调。
@@ -9507,6 +10605,21 @@ mod write_tests {
         // ④ 调用点钉住：臂真把 fx 递下去（只定义本体⛔ 接进 dispatch＝另一张哑巴脸）
         let own = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap();
         assert!(own.contains("\"revealPath\" => reveal_path_at(root, &args, fx),"), "revealPath 没接进 dispatch 臂＝门没开");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // ── R496（升面批）：fs.revealInOS 的 MCP 包装——同一颗 reveal 臂，回包按契约剥 path 回显。
+    //    成功支＝真起 explorer（单测打不得——成功形状归契约 returns＋两壳 handler 同形钉）；
+    //    这里量的是**不摸效应**的两支：空白拒（BAD_ARGS）与查无（NOT_FOUND）——
+    //    包装体内部那颗 SpawnFx（五颗 panic 针＋真 open_path）在这两支上恒不被摸到。
+    #[test]
+    fn reveal_in_os_mcp_rejects_blank_and_absent_without_touching_fx() {
+        let root = std::env::temp_dir().join(format!("vv-reveal-mcp-{}-{}", std::process::id(), crate::audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(reveal_in_os_mcp(&root, "   ").unwrap_err().starts_with("[API_BAD_ARGS]"),
+            "整串空白＝BAD_ARGS（reveal_path_at 同一颗判据——⛔ 一句空名把整棵工程目录亮出去）");
+        assert!(reveal_in_os_mcp(&root, "gone.v").unwrap_err().starts_with("[API_NOT_FOUND]"),
+            "查无＝NOT_FOUND 真话（在册分岔：扩展壳 revealFileInOS 不预检在场，桌面预检——桌面加查＝agent 拿到真话而不是哑巴 ok）");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -12502,6 +13615,136 @@ mod materialize_tests {
                 .unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
             assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
         }
+    }
+
+    /// P3：graph.expr 的成对判据——同一份 shared/graphExprFixtures.json（TS 正本现跑生成），
+    /// 与 vitest graphExpr.test.ts 各吃一遍。expand/outputs 两实参逐键取（缺键＝None ⇔ TS
+    /// undefined 缺省）。__error 案＝BadArgs 自证锚；GraphTooLarge 帽/verdict 支透传不在本册
+    /// （vitest 翼合成文本直测）。
+    #[test]
+    fn graph_expr_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphExprFixtures.json"))
+            .expect("读不到 shared/graphExprFixtures.json（改路径要同步改这里）")).expect("graphExprFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 14, "夹具一颗都没有＝这臂空跑");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let tool = c["tool"].as_str().unwrap_or("");
+            assert_eq!(tool, "graph.expr", "{name}：本册只收 graph.expr");
+            let file = c["file"].as_str().unwrap();
+            let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+            let raw = fs::read(base.join("tests/golden").join(dir).join(file))
+                .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
+            let text = String::from_utf8_lossy(&raw);
+            let got = graph_expr_reply(file, raw.len(), &text, c["args"].get("expand"), c["args"].get("outputs"));
+            if let Some(err_name) = c["expect"].get("__error").and_then(|v| v.as_str()) {
+                match got {
+                    Err(GraphFail::BadArgs(m)) => assert_eq!(err_name, "GraphBadArgs", "{name}：拒单侧该抛 BadArgs（{m}）"),
+                    other => panic!("{name}：夹具说该抛 {err_name}，实际 Ok/别支：{}", serde_json::to_string(&other.ok()).unwrap_or_default().chars().take(120).collect::<String>()),
+                }
+            } else {
+                let got = got.unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
+                assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
+            }
+        }
+    }
+
+    /// R489（设计稿 §5·属性级回写）：circuits.patchCell 成对判据的 cargo 翼——与 vitest
+    /// circuitsPatch.test.ts 吃同一份 circuitsPatchFixtures.json（回执/拒单逐格对拍；
+    /// ⛔ 拍 next_text——JS 插入序 vs 本侧键字母序，语义等字节异，写后文本语义断言在 vitest 翼）。
+    #[test]
+    fn circuits_patch_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/circuitsPatchFixtures.json"))
+            .expect("读不到 shared/circuitsPatchFixtures.json（改路径要同步改这里）")).expect("circuitsPatchFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 20, "夹具颗数（⛔ 空册＝尺聋）");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let text = match c["file"].as_str() {
+                Some(file) => {
+                    let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+                    fs::read_to_string(base.join("tests/golden").join(dir).join(file))
+                        .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"))
+                }
+                None => c["text"].as_str().unwrap_or_else(|| panic!("{name}：inline 案缺 text")).to_string(),
+            };
+            let sha = crate::user_tools::sha256_hex_bytes(text.as_bytes());
+            let got = circuits_patch_core(c["path"].as_str().unwrap_or(""), text.as_bytes().len(), &text, &c["args"], &sha);
+            match (got, c["expect"]["kind"].as_str().unwrap_or("?")) {
+                (CircuitsPatchOut::Ok { receipt, .. }, "ok") =>
+                    assert_eq!(receipt, c["expect"]["receipt"], "回执逐格对拍 · {name}（语义漂了＝改一边没改另一边）"),
+                (CircuitsPatchOut::Fail(f), "reject") => {
+                    let (code, msg) = match f {
+                        CircuitsPatchFail::BadArgs(m) => ("BAD_ARGS", m),
+                        CircuitsPatchFail::NotFound(m) => ("NOT_FOUND", m),
+                        CircuitsPatchFail::BadRequest(m) => ("BAD_REQUEST", m),
+                        CircuitsPatchFail::TooLarge(m) => ("TOO_LARGE", m),
+                    };
+                    assert_eq!(code, c["expect"]["code"].as_str().unwrap_or(""), "拒单码 · {name}");
+                    assert_eq!(msg, c["expect"]["message"].as_str().unwrap_or(""), "拒单文案逐字 · {name}");
+                }
+                (CircuitsPatchOut::Verdict(v), "verdict") =>
+                    assert_eq!(v, c["expect"]["receipt"], "verdict 支形状 · {name}"),
+                (other, kind) => panic!("{name}：支要同——夹具说 {kind}，实际 {}",
+                    match &other {
+                        CircuitsPatchOut::Ok { .. } => "ok".to_string(),
+                        CircuitsPatchOut::Fail(_) => "reject".to_string(),
+                        CircuitsPatchOut::Verdict(_) => "verdict".to_string(),
+                    }),
+            }
+        }
+    }
+
+    /// R489 夹具外直测：①坏 JSON 案（⛔ 进夹具——V8 与 serde_json 的引擎文案不同族，两翼各自
+    /// 断前缀）；②TOO_LARGE 写帽合成案（夹具不收大体量）；③臂层 unchanged 跳写盘／ok 支真写盘
+    /// ＋快照 seq 进回执（`circuits_patch_cell_at` 的写链闭环）。
+    #[test]
+    fn circuits_patch_engine_diff_cap_and_arm_writes() {
+        let sha_stub = "0".repeat(64);
+        let args = json!({ "id": "a", "set": { "label": "x" } });
+        // ① 坏 JSON：verdict 支＋文案前缀（后半句两壳各念各的引擎话）
+        match circuits_patch_core("bad.djs", 8, "not-json", &args, &sha_stub) {
+            CircuitsPatchOut::Verdict(v) => {
+                assert_eq!(v["verdict"], "PARSE_ERROR");
+                assert!(v["hint"].as_str().unwrap_or("").starts_with("JSON 解析失败："), "文案前缀两壳同款: {}", v["hint"]);
+                assert_eq!(v["path"], "bad.djs");
+            }
+            _ => panic!("坏 JSON 该折 verdict 支"),
+        }
+        // ② 写帽：patch 后文本超帽拒 TOO_LARGE（⛔ 截断冒充写盘）
+        let big_text = format!("{{\"cells\":[{{\"id\":\"big\",\"type\":\"Constant\",\"constant\":\"{}\"}},{{\"id\":\"a\",\"type\":\"Not\",\"label\":\"a\"}}]}}",
+            "x".repeat(CIRCUITS_PATCH_WRITE_CAP));
+        match circuits_patch_core("big.djs", big_text.len(), &big_text, &args, &sha_stub) {
+            CircuitsPatchOut::Fail(CircuitsPatchFail::TooLarge(m)) => assert!(m.contains("超帽") && m.contains("⛔ 截断冒充写盘"), "{m}"),
+            _ => panic!("超帽该拒 TOO_LARGE"),
+        }
+        // ③ 臂层写链：ok 支真写盘（快照 seq 进回执）＋unchanged 支跳写盘（snapshot:null、盘文原样）
+        let root = temp_root("circuits-patch");
+        fs::write(root.join("mini.djs"), r#"{"cells":[{"id":"a","type":"Not","label":"a"},{"id":"b","type":"And"}]}"#).unwrap();
+        let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
+        let out = circuits_patch_cell_at(&root, &sink, json!({ "path": "mini.djs", "id": "a", "set": { "label": "renamed" } })).unwrap();
+        assert_eq!(out["changed"]["label"]["to"], "renamed");
+        assert!(out["snapshot"].as_u64().is_some(), "ok 支写盘要留快照 seq: {}", out);
+        let after: Value = serde_json::from_str(&fs::read_to_string(root.join("mini.djs")).unwrap()).unwrap();
+        assert_eq!(after["cells"][0]["label"], "renamed", "盘上已改");
+        assert_eq!(after["cells"][1]["type"], "And", "⛔ 顺手动别的行");
+        assert_eq!(*pushes.borrow(), vec!["bindingsChanged".to_string()], "写盘要推 bindingsChanged（绑定可能 stale）");
+        // unchanged 支：同值再打＝跳写盘（snapshot:null、mtime 不动、⛔ 推送）
+        let before_meta = fs::metadata(root.join("mini.djs")).unwrap();
+        let out2 = circuits_patch_cell_at(&root, &sink, json!({ "path": "mini.djs", "id": "a", "set": { "label": "renamed" } })).unwrap();
+        assert_eq!(out2["unchanged"], true);
+        assert_eq!(out2["snapshot"], Value::Null, "语义没变＝跳写盘（snapshot:null）");
+        let after_meta = fs::metadata(root.join("mini.djs")).unwrap();
+        assert_eq!(after_meta.modified().unwrap(), before_meta.modified().unwrap(), "unchanged 支⛔ 动盘");
+        assert_eq!(pushes.borrow().len(), 1, "跳写盘＝无新推送");
+        // delete 支连带清线：删 b（无引用）＋删 a（也无引用——两行间没连线）→ removedWires:[]
+        let out3 = circuits_patch_cell_at(&root, &sink, json!({ "path": "mini.djs", "id": "b", "delete": true })).unwrap();
+        assert_eq!(out3["removedWires"], json!([]));
+        assert_eq!(out3["counts"]["cellsAfter"], 1);
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// `.djs` 支：同目录/根同名打分、已录入（裸键）⛔ 动、前缀键落本层表、有固化才广播。

@@ -663,6 +663,22 @@
       "pinned": "extensionHost 的 sys.exec 行为格与 cargo sys_exec_* 覆盖受控进程及闸/账；rollbackFacts 夹具核回退点事实。本档不宣称这些测试已逐键配齐两壳回包"
     },
     {
+      "id": "sys.reloadHost",
+      "how": "excluded",
+      "extPair": false,
+      "pairWhy": "R492 §8.4-1：点头后重启的就是宿主自己——成对宿主一重启就把台架连带拆了（FacesHost/DiffHost 都⛔ 有 app.restart 的替身），本档⛔ 触发 approved 支；未点头那半维在差分翼成对（differentialCorpus 的 sys.reloadHost.normal，两翼同交 NOT_APPROVED）",
+      "why": "排除的是 approved 支的成对真打（spawn 分离线程 750ms 后 app.restart()＝真重启拆台架），⛔ 禁止单测里量未点头那半；回包本身只有 {restarting:boolean} 一键",
+      "pinned": "extensionHost 的 sys.reloadHost 行为格（摇头零重启・回包 {restarting:true} 先交・restartHostCalls 垫后到点＝vscodeApiStub 流水账人证）；cargo every_registry_tool_has_a_dispatch_arm 点名 outcome match＋write_tool 双跳。本档不宣称 approved 支已逐键配齐两壳回包"
+    },
+    {
+      "id": "sys.runTests",
+      "how": "excluded",
+      "extPair": false,
+      "pairWhy": "R493 §8.4-2：approved 支＝真跑 pnpm test/cargo test（帽 300s）——成对台架里跑测试套件＝测测试的测试（递归＋分钟级），FacesHost/DiffHost 两翼都⛔ 有种它的人证；未点头那半维在差分翼成对（differentialCorpus 的 sys.runTests.normal，两翼同交 NOT_APPROVED）",
+      "why": "排除的是 approved 支的成对真打（真跑套件＝分钟级＋竞态），⛔ 禁止单测里量未点头与拒单那半（BAD_ARGS/BAD_REQUEST 的白名单/旗注入/无测试面判在 run_tests 本体，行为格逐案钉）；回包 {exitCode,timedOut,exitMs,stdout,truncated,tail} 与 sys.exec 同族",
+      "pinned": "extensionHost 的 sys.runTests 行为格（摇头零跑・suite 白名单外拒・filter 旗注入拒——每案零 spawn 人证）；cargo run_tests 白名单/旗注入/无测试面判直接量 deny 路径＋every_registry_tool_has_a_dispatch_arm 点名 outcome match。本档不宣称 approved 支已逐键配齐两壳回包"
+    },
+    {
       "id": "circuits.toggle",
       "how": "bridge",
       "args": {
@@ -971,6 +987,20 @@
         "written"
       ],
       "note": "第二梯队 12/13：importFromUris 镜像——域过滤/(n) 去重/.djs 落表；只判 destDir（sources 天然在外⛔ 过闸）。两翼同种子同交 {written,skipped}（源在册内 seed.v→destDir 已有它＝顺延 seed (2).v，根相对值两壳逐字同）。在册：⛔ 跳目录闸（正本无此查）；destDir/源不在＝HANDLER_ERROR（⛔ 发明 NOT_FOUND）；csv 容错支闸后死路。过滤/去重/落表/拒单/三档由 fs_import_* 行为格钉"
+    },
+    {
+      "id": "fs.copyPath",
+      "how": "excluded",
+      "why": "R496 升 mcp：成功支＝真写系统剪贴板（全局单例——cargo 每跑一遍都清一次开发者剪贴板＝全局态污染，打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（path:string）＋tests/unit/contractReturns CALLS 的扩展壳翼真打（stub 剪贴板）＋桌面 clipboard_write_text 与扩展 vscode.env.clipboard 同形对齐",
+      "pairWhy": "R496 升 mcp：真写系统剪贴板（vscode.env.clipboard ⇔ Win32 OpenClipboard/EmptyClipboard/SetClipboardData）两翼单测都打不得——成功支形状由契约 returns＋扩展壳 CALLS 真打钉；blank-uri 拒单支两翼在差分语料成对（fs.copyPath.blankuri）"
+    },
+    {
+      "id": "fs.revealInOS",
+      "how": "excluded",
+      "why": "R496 升 mcp：成功支＝真起 explorer 窗（宿主全局态，cargo 每跑一遍弹一扇＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns（ok:true）＋cargo reveal_in_os_mcp 单测（NOT_FOUND/空白两支不摸效应）＋reveal_path_at 家族行为格（/select 形、⛔ wait）",
+      "pairWhy": "R496 升 mcp：真起 explorer 两翼单测都打不得——成功支形状由契约 returns＋扩展壳 handler 同形（{ok:true}）钉；blank-uri 拒单支两翼在差分语料成对（fs.revealInOS.blankuri）"
     },
     {
       "id": "compile.compileAndShow",
@@ -1308,6 +1338,131 @@
         "truncated"
       ],
       "note": "P2-2（2026-11-06，设计稿 §3.5）：时钟域 CDC 候选（启发式，severity 一律 info）——内核 graphCdc.ts × 镜像 graph_cdc_reply；两翼同种子（cdc.djs＝cdc_two 两域样例：likely-synced＋unsynchronized 各一条）；悬空 note/单域空报案在 graphCdcFixtures 里钉"
+    },
+    {
+      "id": "graph.expr",
+      "how": "bridge",
+      "args": {
+        "path": "expr.djs"
+      },
+      "seed": [
+        {
+          "rel": "expr.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"g1\",\"type\":\"Not\",\"bits\":1,\"position\":{\"x\":100,\"y\":10}},{\"id\":\"d1\",\"type\":\"Dff\",\"bits\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":300,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"g1\",\"port\":\"in\"},\"netname\":\"a\"},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"g1\",\"port\":\"out\"},\"target\":{\"id\":\"d1\",\"port\":\"in\"},\"netname\":\"g1o\"},{\"id\":\"w3\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"d1\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"o\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "basis",
+        "caveats",
+        "cellMap",
+        "counts",
+        "expand",
+        "exprLines",
+        "omissions",
+        "ok",
+        "path",
+        "truncated"
+      ],
+      "variants": [
+        {
+          "tag": "cone",
+          "args": {
+            "path": "expr.djs",
+            "outputs": [
+              "o"
+            ]
+          },
+          "mcpEnvelope": [
+            "id",
+            "ok",
+            "result"
+          ],
+          "mcpKeys": [
+            "basis",
+            "caveats",
+            "cellMap",
+            "cone",
+            "counts",
+            "expand",
+            "exprLines",
+            "omissions",
+            "ok",
+            "outputs",
+            "path",
+            "truncated"
+          ]
+        }
+      ],
+      "note": "R488（2026-11-15，设计稿 §3·第五种投影）：assign 链三件套——内核 graphExpr.ts × 镜像 graph_expr_reply；两翼同种子（expr.djs＝Not＋无 clk 素 Dff：一行组合式＋一行 DLATCH 黑盒）；variants.cone＝outputs 收窄那拍（outputs/cone 两键进包）；大案/expand 三档/拒单案在 graphExprFixtures 里钉"
+    },
+    {
+      "id": "circuits.patchCell",
+      "how": "bridge",
+      "args": {
+        "path": "patch.djs",
+        "id": "d1",
+        "set": {
+          "label": "新名"
+        }
+      },
+      "seed": [
+        {
+          "rel": "patch.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"g1\",\"type\":\"Not\",\"bits\":1,\"position\":{\"x\":100,\"y\":10}},{\"id\":\"d1\",\"type\":\"Dff\",\"bits\":1,\"label\":\"旧名\",\"position\":{\"x\":200,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":300,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"g1\",\"port\":\"in\"},\"netname\":\"a\"},{\"id\":\"w2\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"g1\",\"port\":\"out\"},\"target\":{\"id\":\"d1\",\"port\":\"in\"},\"netname\":\"g1o\"},{\"id\":\"w3\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"d1\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"o\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "action",
+        "basis",
+        "bindingsAudit",
+        "changed",
+        "counts",
+        "id",
+        "ok",
+        "path",
+        "snapshot",
+        "unchanged"
+      ],
+      "variants": [
+        {
+          "tag": "delete",
+          "args": {
+            "path": "patch.djs",
+            "id": "g1",
+            "delete": true
+          },
+          "mcpEnvelope": [
+            "id",
+            "ok",
+            "result"
+          ],
+          "mcpKeys": [
+            "action",
+            "basis",
+            "bindingsAudit",
+            "counts",
+            "id",
+            "ok",
+            "path",
+            "removedWires",
+            "snapshot",
+            "unchanged"
+          ]
+        }
+      ],
+      "note": "R489（2026-11-15，设计稿 §5·属性级回写）：单颗手术单——内核 circuitsPatch.ts × 镜像 circuits_patch_core；两翼同种子（patch.djs＝Not＋带 label 的 Dff）；主案＝set 改 label「旧名→新名」（changed 进包＋CJK 往返）；variants.delete＝删 g1（w1/w2 连带清引用，removedWires 进包）；bindingsAudit 摘要＝§5 绑定联动（本种无绑定→unrecorded:0）；乐观锁/病档/嵌图/26 案成对判据在 circuitsPatchFixtures 里钉"
     },
     {
       "id": "user.installTool",

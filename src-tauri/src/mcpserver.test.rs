@@ -47,6 +47,8 @@
     struct FakeHost {
         allow: bool,
         seen: Vec<(String, Value)>,
+        /// R491 §8.4-3：写前 diff 预览载荷台账（approval 收到的 `diff` 参——None＝那颗不带预览）。
+        diffs: Vec<Option<Value>>,
         /// 走到**实体分发**那一步的颗名（`write_tool` 被叫过＝外层 match 有那条臂；#178 现读到的那颗分家病靠这颗量）。
         writes: Vec<String>,
         /// 宿主读面预置槽（sys.getStatus/sys.ctxSnapshot 的 current_doc）：None＝台架⛔ 有窗。
@@ -58,8 +60,9 @@
         events: Vec<Value>,
     }
     impl BridgeHost for FakeHost {
-        fn approval(&mut self, tool: &str, facts: &Value) -> bool {
+        fn approval(&mut self, tool: &str, facts: &Value, diff: Option<&Value>) -> bool {
             self.seen.push((tool.to_string(), facts.clone()));
+            self.diffs.push(diff.cloned());
             self.allow
         }
         fn write_tool(&mut self, tool: &str, _args: &Value) -> Result<(Value, bool), String> {
@@ -71,7 +74,7 @@
         fn note_tool_event(&mut self, event: Value) { self.events.push(event); }
     }
     fn fake(allow: bool) -> FakeHost {
-        FakeHost { allow, seen: Vec::new(), writes: Vec::new(), doc: None, ctx: None, events: Vec::new() }
+        FakeHost { allow, seen: Vec::new(), diffs: Vec::new(), writes: Vec::new(), doc: None, ctx: None, events: Vec::new() }
     }
 
     /// F2（P2-1·设计稿 §4.1）：MCP 调用上屏——每枪恰一对事件（tool_use→shell 同 command 串），
@@ -123,7 +126,7 @@
         outside_choice: Option<String>,
     }
     impl BridgeHost for FacesHost {
-        fn approval(&mut self, tool: &str, facts: &Value) -> bool {
+        fn approval(&mut self, tool: &str, facts: &Value, _diff: Option<&Value>) -> bool {
             self.seen.push((tool.to_string(), facts.clone()));
             self.allow
         }
@@ -135,6 +138,24 @@
                 "fs.writeTextFile" => write_text_tool(&self.root, a).map(|v| (v, false)),
                 "bindings.materialize" => crate::protocol::materialize_bindings_at(&self.root, &|_| {}, a.clone(), ("agent", "mcp")).map(|v| (v, false)),
                 "circuits.toggle" => crate::protocol::circuits_toggle_at(&self.root, &|_| {}, a.clone()).map(|v| (v, false)),
+                // R489（设计稿 §5）：faces/deep_sweep 两尺量同一形状——复刻生产 TauriHost::write_tool
+                // 那条（含 bindings.audit 摘要——⛔ 台架养第二套形状：mcpKeys 两向相等的靶子是这颗臂）。
+                "circuits.patchCell" => {
+                    let mut v = crate::protocol::circuits_patch_cell_at(&self.root, &|_| {}, a.clone())?;
+                    if v.get("ok") == Some(&json!(true)) {
+                        if let Some(p) = v.get("path").and_then(|x| x.as_str()).map(|s| s.to_string()) {
+                            if let Ok(aud) = bindings_audit_json(&self.root, &json!({ "doc": p })) {
+                                if let Some(o) = v.as_object_mut() {
+                                    o.insert("bindingsAudit".to_string(), json!({
+                                        "unrecorded": aud["hits"].as_array().map(|h| h.len()).unwrap_or(0),
+                                        "truncated": aud["truncated"].as_bool().unwrap_or(false),
+                                    }));
+                                }
+                            }
+                        }
+                    }
+                    Ok((v, false))
+                }
                 "bindings.set" => crate::protocol::bindings_set_at(&self.root, &|_| {}, a.clone(), ("agent", "mcp")).map(|v| (v, false)),
                 "bindings.complete" => bindings_complete_tool(&self.root, &|_| {}, a).map(|v| (v, false)),
                 "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|_| {}, a).map(|v| (v, false)),
@@ -190,7 +211,7 @@
         face: Option<String>,
     }
     impl BridgeHost for FacedHost {
-        fn approval(&mut self, t: &str, f: &Value) -> bool { self.inner.approval(t, f) }
+        fn approval(&mut self, t: &str, f: &Value, d: Option<&Value>) -> bool { self.inner.approval(t, f, d) }
         fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> { self.inner.write_tool(t, a) }
         fn current_doc(&self) -> Option<String> { self.inner.current_doc() }
         fn caller_face(&self) -> Option<&str> { self.face.as_deref() }
@@ -226,7 +247,7 @@
         events: std::cell::RefCell<Vec<String>>,
     }
     impl BridgeHost for DiffHost {
-        fn approval(&mut self, _tool: &str, _facts: &Value) -> bool { false }
+        fn approval(&mut self, _tool: &str, _facts: &Value, _diff: Option<&Value>) -> bool { false }
         fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> {
             let events = &self.events;
             let push = |op: &str| events.borrow_mut().push(op.to_string());
@@ -853,6 +874,34 @@
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// R493 §8.4-2：sys.runTests 窄门五拒全在 spawn 之前（approved 支＝真跑 pnpm test/cargo test，
+    /// 分钟级＋测测试的递归，⛔ 在单测里打——desktopReplyFaces 的 sys.runTests 条目同认这条分工）。
+    /// suite 白名单外＝BAD_ARGS（⛔ 自由命令）；filter 首字符/分词 `-`＝旗注入 BAD_ARGS；
+    /// 字符集外（`;`＝cmd 元字符）＝BAD_ARGS；`.vv/audit`／`.vv/tools`＝RT-08 同款 BAD_REQUEST；
+    /// 无测试面（root 无 package.json／src-tauri 无 Cargo.toml）＝BAD_REQUEST——五枪全是
+    /// 实现体自拒，真起一发进程就是漏闸（temp 根上没有那两颗文件＝无测试面那支也 deterministic）。
+    #[test]
+    fn sys_run_tests_refuses_before_spawn_on_all_five_gates() {
+        let root = std::env::temp_dir().join(format!("vv-r493-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        for (args, tag) in [
+            (json!({ "suite": "shell" }), "白名单外"),
+            (json!({ "suite": "vitest", "filter": "-x" }), "首字符 -＝旗注入"),
+            (json!({ "suite": "vitest", "filter": "ok.js -flag" }), "分词 - 开头＝旗注入"),
+            (json!({ "suite": "vitest", "filter": "a;b" }), "字符集外＝cmd 元字符"),
+        ] {
+            let e = run_tests(&root, &args).expect_err(&format!("{}要当场拒", tag));
+            assert!(e.starts_with("[API_BAD_ARGS]"), "{tag}：{e}");
+        }
+        let rt = run_tests(&root, &json!({ "suite": "vitest", "filter": ".vv/audit" })).expect_err("RT-08 浅防线照搬要拒");
+        assert!(rt.starts_with("[API_BAD_REQUEST]"), "{rt}");
+        for suite in ["vitest", "cargo"] {
+            let e = run_tests(&root, &json!({ "suite": suite })).expect_err("temp 根无测试面要拒");
+            assert!(e.starts_with("[API_BAD_REQUEST]") && e.contains("无测试面"), "{suite}：{e}");
+        }
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// #178 第一件：回退点那句的**成对判据**——同一张 `shared/rollbackFixtures.json`，
     /// TS 侧 `tests/unit/rollbackFacts.test.ts` 与这里必须交回逐字相同的串（两壳各写一遍＝两份账两个样）。
     #[test]
@@ -958,7 +1007,7 @@
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 56, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）；#13 P3-e 第 50-54 颗 user.installTool/runTool/listTools/rollbackTool/uninstallTool（USER_TOOLS §11 梯队收口——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂＝shared/userToolsFixtures.json 成对夹具）");
+        assert_eq!(tools.len(), 62, "注册表现读颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）；#13 P3-e 第 50-54 颗 user.installTool/runTool/listTools/rollbackTool/uninstallTool（USER_TOOLS §11 梯队收口——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂＝shared/userToolsFixtures.json 成对夹具）；R488 第 57 颗 graph.expr（§3 第五种投影：assign 链三件套——两壳同臂＝graphExprFixtures 成对夹具）；R489 第 58 颗 circuits.patchCell（§5 属性级回写：set 四键/删行/乐观锁/绑定联动摘要——两壳同臂＝circuitsPatchFixtures 成对夹具）；R492 第 59 颗 sys.reloadHost（§8.4-1 宿主重启——两壳同臂：restartExtensionHost×app.restart，每枪一张 HITL 卡，回包先走重启垫后）；R493 第 60 颗 sys.runTests（§8.4-2 测试窄门——两壳同臂：白名单只放 pnpm test/cargo test，帽 300s，每枪一张 HITL 卡）；R496 第 61-62 颗 fs.copyPath/fs.revealInOS（ui→mcp 升面批：剪贴板写＋explorer 亮颗——两壳同臂）");
     }
 
     /// 2026-11-07 块一（真机 vv-perm-tiers 实锤）：`dynamicApproval` 标的生产与消费两头钉。
@@ -2199,7 +2248,7 @@
         use std::time::Instant;
         struct SweepHost { inner: FacesHost }
         impl BridgeHost for SweepHost {
-            fn approval(&mut self, t: &str, f: &Value) -> bool { self.inner.approval(t, f) }
+            fn approval(&mut self, t: &str, f: &Value, d: Option<&Value>) -> bool { self.inner.approval(t, f, d) }
             fn current_doc(&self) -> Option<String> { None }
             fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> {
                 if t == "sys.exec" { return run_shell(&self.inner.root, a).map(|v| (v, false)); }
@@ -2305,7 +2354,7 @@
         }
         let _ = std::fs::remove_dir_all(&base);
         // 非空正件（名册 341 族：恒真的判据要问"什么输入让它响"）
-        assert_eq!(fired_normal, 50, "正常枪＝54 − host.* 四颗 AppHandle 绑定（名册排除）；#13 P3-e 收尾：＋user.* 五颗全 bridge（install 真装过闸④／runTool·rollback·uninstall 靠 seedUserTools＋种子档自立）");
+        assert_eq!(fired_normal, 52, "正常枪＝名册 bridge 颗数（58 tools − excluded 7）；#13 P3-e 收尾：＋user.* 五颗全 bridge（install 真装过闸④／runTool·rollback·uninstall 靠 seedUserTools＋种子档自立）；R488：bridge 50→51（＋graph.expr——expr.djs 种子真打通过）；R489：bridge 51→52（＋circuits.patchCell——patch.djs 种子真打通过，审批案 FacesHost.allow:true 点头）");
         assert!(fired_badtype >= 30, "类型枪覆盖率塌了: {fired_badtype}");
         assert!(fired_missing >= 15, "必填枪覆盖率塌了: {fired_missing}");
         assert_eq!(fired_outside, 8, "工程外枪＝outside_targets_of 在册颗数（rename/move/delete/import/duplicateFile/duplicateFolder/createFile/createFolder）");
@@ -3329,8 +3378,8 @@
     fn registry_read_write_split_is_measured_not_narrated() {
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
-        assert_eq!(read, 32, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口）；P1-1a：＋graph.drc——文件域 DRC 连线层七规则，『这图连线有没有硬伤』的直答颗；P1-2a：＋graph.hierarchy——.djs 侧层次树＋同名对账，『这颗实例里装了什么/内外同名是不是同一根』的直答颗；P1-2b：＋graph.impact——变更影响面（锥＋穿透＋绑定反查）；P1-3：＋graph.timingShape——时序结构近似（⛔ 签核）；P2-2：＋graph.cdc——时钟域 CDC 候选（启发式 info 级）；#13 P3-e：＋user.runTool＋user.listTools——自建工具机制的读面两颗（跑沙箱＋列名册））");
-        assert_eq!(write, 24, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow；#13 P3-e：＋user.installTool/rollbackTool/uninstallTool——自建工具机制的写面三颗）");
+        assert_eq!(read, 35, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口）；P1-1a：＋graph.drc——文件域 DRC 连线层七规则，『这图连线有没有硬伤』的直答颗；P1-2a：＋graph.hierarchy——.djs 侧层次树＋同名对账，『这颗实例里装了什么/内外同名是不是同一根』的直答颗；P1-2b：＋graph.impact——变更影响面（锥＋穿透＋绑定反查）；P1-3：＋graph.timingShape——时序结构近似（⛔ 签核）；P2-2：＋graph.cdc——时钟域 CDC 候选（启发式 info 级）；#13 P3-e：＋user.runTool＋user.listTools——自建工具机制的读面两颗（跑沙箱＋列名册）；R488：＋graph.expr——『这电路算什么』的 assign 链直答颗；R496：＋fs.copyPath＋fs.revealInOS——ui→mcp 升面批读面两颗（剪贴板写＋explorer 亮颗））");
+        assert_eq!(write, 27, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow；#13 P3-e：＋user.installTool/rollbackTool/uninstallTool——自建工具机制的写面三颗；R489：＋circuits.patchCell——§5 属性级回写（写面第二颗 circuits.*，file-write 档）；R492：＋sys.reloadHost——§8.4-1 宿主重启（process 档，回包先交重启垫后）；R493：＋sys.runTests——§8.4-2 测试窄门（process 档，白名单只放 pnpm test/cargo test））");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -3650,7 +3699,9 @@
         let root = std::env::temp_dir().join(format!("vv-mcp-unavail-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         // ① 契约在册（ui-only）而 mcp 未暴露＋桌面未注册 ⇒ SURFACE_DENIED（旧形 NOT_REGISTERED＝两壳两码）
-        let off: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"fs.copyPath","args":{}}"#, &mut fake(true))).unwrap();
+        // R496 换靶：原载体 fs.copyPath 升 mcp 面（桌面同批在册）后这支探针失效＝改用 compile.auditBindings
+        //（ui-only 那族的现役证人，与语料 surface.compile.auditBindings 案同靶——两壳同一颗码互证）。
+        let off: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"compile.auditBindings","args":{}}"#, &mut fake(true))).unwrap();
         assert_eq!(off["ok"], json!(false));
         assert_eq!(off["code"], json!("SURFACE_DENIED"), "契约在册 mcp 未暴露＝与扩展壳同一颗码: {off}");
         assert_eq!(off["detail"], json!("surface-off"), "内部原因归 detail: {off}");
@@ -4115,6 +4166,84 @@
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// R491 §8.4-3（AGENT_PRODUCT_GAP G10）：fs.writeTextFile 写前审批的 diff 预览载荷四态——
+    /// `write_diff_preview`（闸内现读盘上旧文＋实参新文）→ `host.approval` 的 `diff` 参 →
+    /// 事件体独立键（⛔ facts）。台架量闸这一跳：逐案过 handle_line，FakeHost 的 diffs 台账逐案对形。
+    /// ⚠ FakeHost::write_tool 恒拒 NOT_REGISTERED——点头后 out 必是 NOT_REGISTERED，本格⛔ 断言 out["ok"]。
+    #[test]
+    fn write_diff_preview_four_states_ride_the_approval() {
+        let root = std::env::temp_dir().join(format!("vv-diff-pv-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // ① 正常：盘上旧文在场＝old+new 双串、created:false
+        std::fs::write(root.join("old.v"), "module old;\nendmodule\n").unwrap();
+        let mut h1 = fake(true);
+        let _ = handle_line(&root, r#"{"id":1,"tool":"fs.writeTextFile","args":{"uri":"old.v","content":"module new;\nendmodule\n"}}"#, &mut h1);
+        assert_eq!(h1.diffs.len(), 1, "要点头的颗才递预览");
+        assert_eq!(h1.diffs[0], Some(json!({ "old": "module old;\nendmodule\n", "new": "module new;\nendmodule\n", "created": false })), "① 正常态：old/new 双串");
+        // ② 新档：盘上没有＝old 空串＋created:true（⛔ 拿「没有 diff」冒充新档）
+        let mut h2 = fake(true);
+        let _ = handle_line(&root, r#"{"id":2,"tool":"fs.writeTextFile","args":{"uri":"fresh.v","content":"module f;\nendmodule\n"}}"#, &mut h2);
+        assert_eq!(h2.diffs[0], Some(json!({ "old": "", "new": "module f;\nendmodule\n", "created": true })), "② 新档案");
+        // ③ 超帽：单侧 200KB+1＝capped 旗（⛔ 内嵌巨物进事件体，也⛔ 假装看得完）
+        let big = "x".repeat(WRITE_DIFF_CAP + 1);
+        let mut h3 = fake(true);
+        let req3 = json!({ "id": 3, "tool": "fs.writeTextFile", "args": { "uri": "old.v", "content": big } }).to_string();
+        let _ = handle_line(&root, &req3, &mut h3);
+        assert_eq!(h3.diffs[0], Some(json!({ "capped": true })), "③ 超帽＝capped 旗");
+        // ④ 非 UTF-8 旧档：unreadable 旗（⛔ 拿 lossy 串冒充盘上旧文）
+        std::fs::write(root.join("bad_utf8.v"), [0xFFu8, 0xFE, 0x0A]).unwrap();
+        let mut h4 = fake(true);
+        let _ = handle_line(&root, r#"{"id":4,"tool":"fs.writeTextFile","args":{"uri":"bad_utf8.v","content":"x"}}"#, &mut h4);
+        assert_eq!(h4.diffs[0], Some(json!({ "unreadable": true })), "④ 非 UTF-8 旧档＝unreadable 旗");
+        // ⑤ 坏路径（root_rel_of 拒）：unavailable 旗
+        let mut h5 = fake(true);
+        let _ = handle_line(&root, r#"{"id":5,"tool":"fs.writeTextFile","args":{"uri":"../escape.v","content":"x"}}"#, &mut h5);
+        assert_eq!(h5.diffs[0], Some(json!({ "unavailable": true })), "⑤ 路径解析失败＝unavailable 旗");
+        // ⑥ 非写颗（host.importLegacyData 也要点头）＝None（事件体那颗键整颗消失）
+        let mut h6 = fake(true);
+        let _ = handle_line(&root, r#"{"id":6,"tool":"host.importLegacyData","args":{"items":[{"name":"a.v","content":"x"}]}}"#, &mut h6);
+        assert_eq!(h6.diffs[0], None, "⑥ 非写颗不带 diff 预览（键整颗消失，⛔ null 冒充）");
+        // ⑦ 预览是写前读：①那枪点头后 old.v 还是旧文（写盘归 write_tool——FakeHost 不落盘）
+        assert_eq!(std::fs::read_to_string(root.join("old.v")).unwrap(), "module old;\nendmodule\n", "预览⛔ 落笔");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// R494（R491 §7 遗）：fs.appendTextFile 写前审批的 diff 预览——**合并预览**（右档＝盘上旧文
+    /// ＋追加段，`append_text_tool` 读旧→拼接→覆写的同款算式）＋四态与 fs.writeTextFile 同形。
+    /// 台架量闸同 R491：逐案过 handle_line，FakeHost 的 diffs 台账逐案对形；⑦预览⛔ 落笔。
+    #[test]
+    fn append_diff_preview_rides_the_approval() {
+        let root = std::env::temp_dir().join(format!("vv-diff-pv-append-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // ① 正常追加：右档＝合并预览（旧文＋追加段）、created:false
+        std::fs::write(root.join("old.v"), "module old;\nendmodule\n").unwrap();
+        let mut h1 = fake(true);
+        let _ = handle_line(&root, r#"{"id":1,"tool":"fs.appendTextFile","args":{"uri":"old.v","content":"// tail\n"}}"#, &mut h1);
+        assert_eq!(h1.diffs.len(), 1, "追加颗也要点头的才递预览");
+        assert_eq!(h1.diffs[0], Some(json!({ "old": "module old;\nendmodule\n", "new": "module old;\nendmodule\n// tail\n", "created": false })), "① 合并预览：右档＝追完之后整颗档");
+        // ② 目标不在（父目录在）：created 预览（父目录不在的 NOT_FOUND 拒留给实体那半）
+        let mut h2 = fake(true);
+        let _ = handle_line(&root, r#"{"id":2,"tool":"fs.appendTextFile","args":{"uri":"fresh.v","content":"module f;\nendmodule\n"}}"#, &mut h2);
+        assert_eq!(h2.diffs[0], Some(json!({ "old": "", "new": "module f;\nendmodule\n", "created": true })), "② 新档案：追加段整段进右档");
+        // ③ 超帽：旧文单侧 200KB+1＝capped 旗（追加面最常见——往大档上追）
+        std::fs::write(root.join("big.v"), "x".repeat(WRITE_DIFF_CAP + 1)).unwrap();
+        let mut h3 = fake(true);
+        let _ = handle_line(&root, r#"{"id":3,"tool":"fs.appendTextFile","args":{"uri":"big.v","content":"y"}}"#, &mut h3);
+        assert_eq!(h3.diffs[0], Some(json!({ "capped": true })), "③ 旧文超帽＝capped 旗");
+        // ④ 非 UTF-8 旧档：unreadable 旗（⛔ 拿 lossy 串冒充盘上旧文——那枪追加也会被 UTF-8 闸拒）
+        std::fs::write(root.join("bad_utf8.v"), [0xFFu8, 0xFE, 0x0A]).unwrap();
+        let mut h4 = fake(true);
+        let _ = handle_line(&root, r#"{"id":4,"tool":"fs.appendTextFile","args":{"uri":"bad_utf8.v","content":"x"}}"#, &mut h4);
+        assert_eq!(h4.diffs[0], Some(json!({ "unreadable": true })), "④ 非 UTF-8 旧档＝unreadable 旗");
+        // ⑤ 坏路径（root_rel_of 拒）：unavailable 旗
+        let mut h5 = fake(true);
+        let _ = handle_line(&root, r#"{"id":5,"tool":"fs.appendTextFile","args":{"uri":"../escape.v","content":"x"}}"#, &mut h5);
+        assert_eq!(h5.diffs[0], Some(json!({ "unavailable": true })), "⑤ 路径解析失败＝unavailable 旗");
+        // ⑥ 预览是写前读：①那枪点头后 old.v 还是旧文（写盘归 write_tool——FakeHost 不落盘）
+        assert_eq!(std::fs::read_to_string(root.join("old.v")).unwrap(), "module old;\nendmodule\n", "预览⛔ 落笔");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// R224／#162：名册等式——**要不要点头 ⇔ 有没有事实形**，一张表两颗尺（另一头＝扩展壳的
     /// `tests/unit/approvalFactsPair.test.ts`）。旧表正好在这条上等式两边各错一处：
     /// 两颗不点头的工具配了文案（走不到），点头的 `host.importLegacyData` 配空函数（盲批）。
@@ -4132,7 +4261,7 @@
                 "{}：有事实形而静态/动态卡都不走它＝走不到的死文案", t.id);
             if t.requires_approval { approving += 1; }
         }
-        assert_eq!(approving, 6, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗（现读＝fs.writeTextFile＋host.importLegacyData＋sys.exec＋user.installTool＋user.uninstallTool——#13 P3-e 两颗：装/卸沙箱脚本各一张卡）");
+        assert_eq!(approving, 9, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗（现读＝fs.writeTextFile＋host.importLegacyData＋sys.exec＋user.installTool＋user.uninstallTool——#13 P3-e 两颗：装/卸沙箱脚本各一张卡；circuits.patchCell——R489 设计稿 §5 属性级回写每枪一张卡，approvalFacts 名册同批扩；sys.reloadHost——R492 §8.4-1 宿主重启每枪一张卡；sys.runTests——R493 §8.4-2 测试窄门每枪一张卡）");
     }
 
     /// P1（审查线 D1 的防再发尺）：**发布出去的 schema 声明的每一条类型路径 ⇔ `mcpArgTypes` 册**。
@@ -4170,7 +4299,7 @@
         ids.sort();
         assert_eq!(crate::gates::mcp_roster_keys(), ids,
             "名册与登记表分岔（名册多一颗＝管着不存在的工具；少一颗＝那颗的必填静默变空＝实参没给也放行）——R456 起两颗已连同名册键补齐＝历史豁免销账");
-        assert_eq!(ids.len(), 56, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（54 桌面臂全同册：2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops；块B＝43：graph.paths；P0-3a＝44：host.getConfig；P1-1a＝45：graph.drc；P1-2a＝46：graph.hierarchy；P1-2b＝47：graph.impact；P1-3＝48：graph.timingShape；P2-2＝49：graph.cdc；#13 P3-e＝50-54：user.* 五颗上桌）");
+        assert_eq!(ids.len(), 62, "在册颗数变了＝同批改名册与这颗棘轮（⛔ 让其中一颗悄悄跟着漂）（54 桌面臂全同册：2026-11-04 §2.3 第一梯队：12＋…＋compile.hierarchy＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋res.parseFile＋graph.read；第二梯队 1-6/13＝circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13＝fs.duplicateFolder；10/13＝fs.createFile；11/13＝fs.createFolder；12/13＝fs.import；13/13＝compile.compileAndShow；2026-11-06 P0-2 块A＝41：graph.cone；块C＝42：graph.loops；块B＝43：graph.paths；P0-3a＝44：host.getConfig；P1-1a＝45：graph.drc；P1-2a＝46：graph.hierarchy；P1-2b＝47：graph.impact；P1-3＝48：graph.timingShape；P2-2＝49：graph.cdc；#13 P3-e＝50-54：user.* 五颗上桌；R488＝57：graph.expr（§3 第五种投影——两壳同臂）；R489＝58：circuits.patchCell（§5 属性级回写——两壳同臂）；R492＝59：sys.reloadHost（§8.4-1 宿主重启——两壳同臂）；R493＝60：sys.runTests（§8.4-2 测试窄门——两壳同臂）；R496＝61-62：fs.copyPath/fs.revealInOS（ui→mcp 升面——剪贴板写＋explorer 亮颗，两壳同臂））");
         let mut non_empty = 0;
         for t in DESKTOP_TOOLS {
             let s = published_schema(t.id, (t.schema)());

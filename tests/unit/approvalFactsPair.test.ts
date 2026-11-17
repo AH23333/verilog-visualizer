@@ -70,7 +70,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     // 现读＝契约那三颗在扩展壳全在册；颗数棘轮：谁放开或新加一颗 `requiresApproval`，
     // 先把名册、镜像与夹具同批改了，再来动这两颗数。
     expect(needing, '扩展壳要点头的在册工具（先确认本臂跑在非零档上）')
-      .toEqual(['fs.appendTextFile', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec', 'user.installTool', 'user.uninstallTool']);   // 2026-11-04 松绑：fs.delete 摘静态档（快照兜底免弹），降级/工程外仍走 approvalWhen 动态审批；#13 P3-d：user.installTool/user.uninstallTool（装/卸沙箱脚本各一张卡）
+      .toEqual(['circuits.patchCell', 'fs.appendTextFile', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool']);   // 2026-11-04 松绑：fs.delete 摘静态档（快照兜底免弹），降级/工程外仍走 approvalWhen 动态审批；#13 P3-d：user.installTool/user.uninstallTool（装/卸沙箱脚本各一张卡）；R489：circuits.patchCell（§5 属性级回写——每枪一张 HITL 卡）；R492：sys.reloadHost（§8.4-1 宿主重启——每枪一张 HITL 卡）；R493：sys.runTests（§8.4-2 测试窄门——每枪一张 HITL 卡）
     const missing = needing.filter((id) => !APPROVAL_FACT_TOOLS.includes(id));
     expect(missing, `这些工具要人点头却⛔ 事实形＝看不见目标的允许票：${missing.join(', ')}`).toEqual([]);
     // extra 判据扩（松绑日）：静态档摘了的工具若仍被 approvalWhen 动态弹窗消费（降级/工程外），
@@ -78,7 +78,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     const dynamicConsumers = new Set(listTools().filter((x) => x.approvalWhen).map((x) => x.id));
     const extra = APPROVAL_FACT_TOOLS.filter((id) => c.tools[id]?.requiresApproval !== true && !dynamicConsumers.has(id));
     expect(extra, `这些工具⛔ 要点头也没动态审批消费面却有事实形＝走不到的死文案：${extra.join(', ')}`).toEqual([]);
-    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec', 'user.installTool', 'user.uninstallTool']);   // N4 起五颗；#13 P3-d 起七颗——appendTextFile 与 user.* 桌面无册＝镜像免分支（approvalFacts.ts 头注）
+    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['circuits.patchCell', 'fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool']);   // N4 起五颗；#13 P3-d 起七颗；R489 起八颗——circuits.patchCell；R492 起九颗——sys.reloadHost（§8.4-1，零参事实）；R493 起十颗——sys.runTests（§8.4-2 测试窄门）。两壳全同面：R456/QuickJS 之后旧「appendTextFile 与 user.* 桌面无册＝镜像免分支」口径已不实——approval.rs 逐颗有分支、成对夹具全量同吃（approvalFacts.ts 头注）
   });
 
   it('④渲染器：四种形状都念得出句子，且 overwrite 两档⛔ 抹成同一句', () => {
@@ -98,6 +98,23 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(app).toContain('log.txt');
     expect(app).toContain('3');
     expect(app, '追加那颗「不覆盖」要念出来（与覆写族分得开）').toContain('不覆盖');
+    // R492 §8.4-1：宿主重启的渲染钉（零参事实——句子只有那一句，⛔ 再编参数）；
+    // 「断开」那颗要念：人批的是「已开的连接会断」，批前看见＝不意外。
+    const re = zh(approvalFacts('sys.reloadHost', {}));
+    expect(approvalFacts('sys.reloadHost', {}), '零参事实形').toEqual({ kind: 'reloadHost' });
+    expect(re).toContain('重启');
+    expect(re).toContain('断开');
+    // R493 §8.4-2：测试窄门的渲染钉——整套与过滤是两句话（「整套全量」与「过滤到」⛔ 抹平），
+    // 且 filter 原文进句（批的就是过滤到哪段）；帽 300s 那颗要念（批前知道等多久）。
+    const rtAll = zh(approvalFacts('sys.runTests', { suite: 'vitest' }));
+    const rtF = zh(approvalFacts('sys.runTests', { suite: 'cargo', filter: 'approval' }));
+    expect(approvalFacts('sys.runTests', { suite: 'vitest' }), 'filter 缺席＝undefined（整套那句）').toEqual({ kind: 'runTests', suite: 'vitest', filter: undefined });
+    expect(approvalFacts('sys.runTests', { suite: 'cargo', filter: 'approval' }), 'filter 在场＝原文进票').toEqual({ kind: 'runTests', suite: 'cargo', filter: 'approval' });
+    expect(rtAll, '整套那句').toContain('整套全量');
+    expect(rtAll).toContain('vitest');
+    expect(rtF, '过滤那句').toContain('approval');
+    expect(rtF).toContain('300s');
+    expect(rtAll, '两句抹平＝filter 那颗事实被吞').not.toBe(rtF);
     const ten = zh(approvalFacts('host.importLegacyData', { items: Array.from({ length: 10 }, (_, i) => ({ name: `p${i}.v`, content: 'x' })) }));
     expect(ten).toContain('p0.v');
     // RT-05/06（2026-11-08）：名册帽摘了——十颗全列名（批的是货单不是数字；危险名垫帽外＝穿透实证）。
@@ -128,6 +145,8 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
       approvalFacts('host.importLegacyData', { items: [{ name: 'p1.v', content: 'x' }, { name: '', content: 'y' }] }),
       approvalFacts('user.installTool', { script: 'export function run(){}', manifest: { name: 'netcount', version: 'v1.0.0' } }, { scriptSha256: '61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184' }),
       approvalFacts('user.uninstallTool', { name: 'netcount' }, { installedVersion: 'v1.0.0', installedSha256: '61517eccd9cb911bd8cc737430fe7149f161e7ce23523a1a949567e1f0501184' }),
+      approvalFacts('sys.reloadHost', {}),
+      approvalFacts('sys.runTests', { suite: 'vitest', filter: 'approvalFactsPair' }),
       { kind: 'none' },
     ];
     for (const f of shapes) {
