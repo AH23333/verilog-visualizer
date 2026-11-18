@@ -9,6 +9,34 @@
 
 ---
 
+## [R503] — 2026-11-18 A7 前半刀·快照/回退两颗升 mcp 面（R327 逃生门启用·全刀翻案）（wb-found 50）
+
+> 33 号档 §2 A7 行正本落刀：`host.listSnapshots`／`host.restoreSnapshot` 升 `rpc+mcp` 两壳同臂，
+> restore 启用 R327（#192）预留逃生门——`requiresApproval` false→true，审批事实形（approvalFacts
+> 第 11 颗）＋diff 预览（`restoreDiffPreview`：左＝槽内容、右＝盖回后现档）＋全名册棘轮。
+> R327 当时封的是「回退权」，旧封条把只读那颗一起封了；本刀两颗同批开、回退带审批＝全刀翻案。
+>
+> **闸与线**：mcp 面（两壳）每枪过 HITL 卡；**扩展壳 rpc 线同过**（画布经 dispatch 的 caller
+> 面是 `rpc`，own-UI 豁免只认 surface 为 `ui` 的调用——扩展壳坐在画布前的人也在卡上点头）；
+> **桌面壳 rpc 线直通**（`protocol.rs` 路由未动）——两壳人面分岔如实写档。闸序已核（mcpserver
+> handle_line）：grants → 必填（BAD_ARGS）→ 类型（BAD_ARGS）→ 审批（NOT_APPROVED）。
+>
+> **名册/语料批**：契约 **88 不变**（只翻 surfaces/requiresApproval）、mcp 面 68→**70**、写面
+> 33→**34**、读面 36、审批颗 10、corpus 125→**133**（八新案：listSnapshots normal/empty/missing/
+> badtype＋restore normal/missing/badtype/integrity）、差分两翼基线各 133 行（VV_DIFF_UPDATE=1
+> 重录）、deep_sweep fired_normal 54、apiCrossLine pairs 4、selfClaims 两 claim 翻 70
+> （mcpserver.test.rs「注册表 70」＋differentialRig「70 颗逐颗有案」）。
+>
+> **文档句勘误**：「rpc／画布面不走这道闸」在扩展壳与实测相反（R289 写下、R327 沿用）——
+> 三主人同批修（契约描述／i18n.en 键值／API_REFERENCE 生成档，api:doc 零漂移闭环）；踩坑
+> 留痕：单引号 TS 字串插 ASCII 直引号当场炸（esbuild「Expected ":"」——contractReturns 三红
+> ＋extensionHost 零收集）。33 号档 §2 A7 行、PRODUCT_FORM §3 表两行同步勘误。
+>
+> **全量新红四修**：approvalCardCollapse（factsOf 补 restoreSnapshot 第五卫兵臂）／vscodeShell
+> （MCP_WRITE 补 `host.restoreSnapshot`）／twoShellRpcReplyFaces ①②（rpcReplyFaces 补
+> `extModal:"允许"`）。终验：vitest **2890/2890**（247 册）＋cargo **447/0/1**＋tsc 0；
+> A7 后半（CheckpointDock）仍开。
+
 ## [R502] — 2026-11-17 A1 仿真族两壳同臂＋两套量纲/单步判据收口：sim.* 六颗＋canvas_ack 回执等待表（wb-found 49）
 
 > 33 号档 §2 A1 正本落刀（mcp 面 sim/wave/inputs 皆零——AI 建完电路没手可跑、没波形可读，

@@ -47,7 +47,7 @@ saveExportFile/importLegacyData；扩展独有 fs.copyPath/revealInOS/compile.au
 | A3 画布图编辑（增删 cell/连线/撤销重做） | 半补：patchCell 属性级＋手写 .djs；整图编辑缺 | 中 |
 | A4 导航跳转（openDoc/openModuleAt/jumpToSource） | 皆缺（rpc only） | 低 |
 | A6 设置写入（~22 可改键） | 皆缺（MCP 只有读 getConfig） | 低 |
-| A7 快照/回滚（CheckpointDock/SnapshotDialog） | 皆缺 | 中 |
+| A7 快照/回滚（CheckpointDock/SnapshotDialog） | 半补：listSnapshots/restoreSnapshot 两壳已上 mcp 面（R503，restore 每枪过审批卡）；CheckpointDock UI 仍缺 | 中（余＝CheckpointDock） |
 | A8 initProject | 缺（project.doctor 只是体检） | 低 |
 | A9 IDE chrome | 无（通用外壳，不计产品判据） | — |
 
