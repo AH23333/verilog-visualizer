@@ -135,7 +135,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | method | 作用 | 备注 |
 |---|---|---|
 | `compileLogSnapshot` | 读宿主侧编译日志的快照（第 20 颗，R202／#159） | 回 `{log, problems, archivedAt}`；两档都缺＝空＋`archivedAt:null`＝"没留过"与"留了但空"分得开。桌面正文由 `appendOutput` 追加进 `.vv/logs/compile.log`（宿主侧留档出口，旧形是"屏幕是唯一副本"）。 |
-| `updateConfig` | 就地改一颗 `verilogViz` 设置（第 21 颗，R203／#155 前半） | 两臂全链一次落：Rust 侧 JSONC 保形写（⛔ 把注释与尾逗号洗掉）＋扩展壳走 `Workspace` 靶；per-key commit（一次往返连刷新都带上），被拒时**那一行**说得出为什么被拒。 |
+| `updateConfig` | 就地改一颗 `verilogViz` 设置（第 21 颗，R203／#155 前半） | 两臂全链一次落：Rust 侧 JSONC 保形写（⛔ 把注释与尾逗号洗掉）＋扩展壳走 `Workspace` 靶；per-key commit（一次往返连刷新都带上），被拒时**那一行**说得出为什么被拒。**R505/#193 A6**：agent 侧姊妹颗 `host.setConfig`（mcp 单面、`requiresApproval:true`，审批事实形第 12 颗）与这颗同吃一颗本体（扩展 `updateConfigBody`／桌面 `update_config_at`，拒单同句：key 空 BAD_ARGS／名册外 NOT_FOUND／类型・名单・上下限 VALUE_REJECTED），写靶同一家＝工程 `.vscode/settings.json`；⛔ 直接给这颗翻 mcp 面——它的 rpc 线是 SettingsPanel 人面，`requiresApproval` 翻上去＝人被自己的设置页拦住，所以 agent 侧单开。 |
 | `revealLastExport` | 一键开目录＝揭示上一次导出的落点（第 22 颗，R212／§4#2 收尾） | **无实参＝闸**（桥上⛔ 收路径，落点只在宿主手里：写盘成功那一刻记，只有人面记，两壳同尺）；扩展壳 `workbench revealFileInOS`、桌面 `explorer /select,<落点>`（⛔ wait＝退出码不可信）。⚠ **mcp 面不开**（`surfaces: ["rpc"]` 现读）＝agent 弹不出资源管理器窗（R170 反尺）。 |
 | `getConfig` | 拉全量设置 | Tauri 无设置 UI，回硬编码默认 |
 | `saveExportFile` | 导出字节落盘 | Tauri 首版直接落工程目录（**不弹系统另存对话框**，见 §4#2）。R166 起回值说落点；**R300／#192 起回值＝三颗对象**：`savedAs`＝落点（根相对名；vscode 侧存到工程外按 `rootRel` 回绝对路径；取消＝`null`）・`cancelled`＝用户主动放弃（**只有人面会真**，agent 面⛔ 弹框）・`snapshot`＝这次盖掉的旧文被写前快照网留在第几版（没盖过谁＝`null`；值由写盘主人交回，⛔ 在调用点写死）。旧形状 `string|false` 把「用户按了取消」与「落点是个假值」共用一颗值 ⇒ 调用方分不开用户的动作与程序的失职。**R170 补的两条下落**：vscode 侧也按调用方分岔——交互（画布＝人）弹原生对话框；非交互（mcp/cli＝agent）⛔ 弹窗，消毒后落工程根＋`(n)` 让位并回落点名 ⇒ 与桌面壳同形 |

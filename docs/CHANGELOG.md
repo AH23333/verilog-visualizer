@@ -9,6 +9,38 @@
 
 ---
 
+## [R505] — 2026-11-18 A6 设置写·host.setConfig 升 mcp 面（wb-found 52）
+
+> 33 号档 §2 A6 行正本落刀：设置写升 mcp 面——新 agent 侧 `host.setConfig`（mcp 单面）。
+> ⛔ 给 `host.updateConfig` 直接翻面：那颗的 rpc 线是 SettingsPanel／设置页的人面通道，
+> `requiresApproval` 翻上去＝人被自己的设置页拦住——agent 侧单开这颗，每枪 HITL 审批卡
+> （审批事实形第 12 颗：改哪颗键成什么值）。
+>
+> **两壳同臂同一颗本体**：扩展提炼 `updateConfigBody`（dispatch.ts 文件级，面别只进
+> 拒单文案）——`case 'updateConfig'` 与 registerRpcTools 尾部登记的 `host.setConfig`
+> 各传面名同吃；桌面 `TauriHost::write_tool` 直调 `protocol::update_config_at`（写靶＝
+> 工程 `.vscode/settings.json` JSONC 保形写，与扩展 Workspace 靶同一份店）。拒单同句：
+> key 空＝BAD_ARGS／名册外＝NOT_FOUND／类型・名单・上下限＝VALUE_REJECTED；回包＝
+> 新鲜 getConfig 同形（一次往返连刷新都带上）。
+>
+> **名册/语料批**：契约 88→**89**（`host.setConfig`：mcp-only ⛔ 带 description——家＝
+> registry 字面量；`requiresApproval:true`）、mcp 面 72→**73**、写面 34→**35**、读面
+> 38、审批颗 10→**11**、corpus 139→**142**（三新案：normal→NOT_APPROVED／missing→
+> BAD_ARGS／badtype→BAD_ARGS——差分语料只收拒单案）、差分两翼基线各 142 行
+> （VV_DIFF_UPDATE=1 重录）、desktopReplyFaces＝bridge＋extPair:true（两翼真打，九键
+> mcpKeys）、approvalFactsFixtures 16 案、selfClaims 三 claim（contractTotal 89／
+> desktopRegistry 73／contractMcp 73）、deep_sweep fired_normal 55→**56**（73−18＋1）、
+> API_REFERENCE 生成数 86→**87**、i18n 两壳 EN 键（title＋审批句＋updateConfig 末句改写）。
+>
+> **全量新红六修**：vscodeShell「名册⇄实现体双向」（dispatchCore 若并 `case
+> 'setConfig'` 即红——名册在 RPC_METHODS 外 ⇒ 共本体提炼，⛔ 并 case）／
+> contractSchemas「description 只准 rpc 面」（契约条目摘 description，长文进 registry
+> 字面量）／i18n「注册表元数据全量有英文项」（title 键 EN 项）／contractSchemas「文档
+> 颗数散文」（五处同批：CHANGELOG×2／CONFIG_PROTOCOL／GATE_LAYERS／PRODUCT_FORM，
+> 88→89、68→73）／tauriMirror（MCP_WRITE 名册补 host.setConfig）／contractReturns
+> （EXCLUDED 补 host.setConfig 条）。终验：vitest **2900/2900**（247 册，
+> `--maxWorkers=2`）＋cargo **447/0/1**＋tsc 0＋api:doc 零漂移。
+
 ## [R504] — 2026-11-18 A4 导航批·host.openDoc/host.jumpToSource 升 mcp 面（wb-found 51）
 
 > 33 号档 §2 A4 行正本落刀：导航跳转三颗里的两颗升 `rpc+mcp` 两壳同臂——`host.openDoc`
