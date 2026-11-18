@@ -4,6 +4,13 @@
 - 方法：四路并行只读深审（前端壳①/Rust 宿主②/基建桥层③/闸门与扩展壳④）＋主控跨层合并；**零修改、零构建**（在岗代理不受扰）
 - 分区文件：[01-frontend-shell-canvas.md](./01-frontend-shell-canvas.md) · [02-host-rust.md](./02-host-rust.md) · [03-infra-bridge.md](./03-infra-bridge.md) · [04-gates-extension-mcp.md](./04-gates-extension-mcp.md) · [cross-cutting.md](./cross-cutting.md)
 
+## 第二轮（2026-11-19，HEAD ee5e6df R506+ 在飞）：对标审查双档
+
+- 方法：双路并行只读深审（**⑬ Tauri 壳全方位对标 VS Code** 15 维／**⑭ AI 面板对标主流 agent 产品** 12 面）＋主控修正整合（⑬V13-1 按主控真窗实测修正口径：布局引擎无罪、构造器本体 8.4s/万器件为残余、displayOn 已被 R483 分帧）；**零修改、零构建**（在岗代理 R507 在飞不受扰）
+- 分区文件：[13-shell-vscode-parity.md](./13-shell-vscode-parity.md)（**37 条：P1×2 P2×11 P3×24**——两颗 P1＝大电路构造器残余冻结＋chord 键位族全缺）· [14-ai-panel-agent-parity.md](./14-ai-panel-agent-parity.md)（**40 条：P1×2 P2×17 P3×21**——两颗 P1＝claude 臂工具结果全盲＋todo/plan 面全缺；领先项＝审批纪律与 opencode 检查点）
+- 总评：壳的差距集中在「不像」（键位 chord/菜单广度/终端分屏），AI 面板的差距集中在「看不见每一步」（工具结果/todo/上下文三面）＋「差一代际」（patch 编辑/变更汇总）；两轮共同结论＝地基已是 VS Code/agent 产品形，差距是广度与打磨
+
+
 ## 总量
 
 | 分区 | P0 | P1 | P2/P3 | 备注 |
