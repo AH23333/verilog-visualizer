@@ -19,6 +19,22 @@
       "rpcRequired": ["base64", "defaultName"],
       "mcpRequired": ["base64", "defaultName"],
       "_note": "这颗⛔ 别名（两侧同名）＝证人形状的反件：本册要能同时装得下\"故意不同名\"与\"本就同名\"两种，否则那颗尺只会认一种。"
+    },
+    {
+      "primitive": "列留过的版本（回退网消费端·清单）",
+      "rpc": "listSnapshots",
+      "mcp": "host.listSnapshots",
+      "rpcRequired": ["path"],
+      "mcpRequired": ["path"],
+      "_note": "R503（#193 A7 前半刀·全刀翻案）：R289 那批的两颗升 mcp 面后补进对照册——两侧同名同串（path），⛔ 别名。"
+    },
+    {
+      "primitive": "退回某一版（回退网消费端·回退）",
+      "rpc": "restoreSnapshot",
+      "mcp": "host.restoreSnapshot",
+      "rpcRequired": ["path", "seq"],
+      "mcpRequired": ["path", "seq"],
+      "_note": "R503：同批；mcp 面 requiresApproval true（R327 逃生门启用）由契约与两壳审批链各自钉，⛔ 这册的射程。"
     }
   ]
 }

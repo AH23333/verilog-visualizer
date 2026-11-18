@@ -88,6 +88,12 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             if !filt.is_empty() { f["filter"] = json!(filt); }
             f
         }
+        // R503（#193·R327 逃生门启用）：回退网消费端上 mcp 面——退哪颗回哪版（与 fs.writeTextFile 同一套
+        // 事实形；盖掉什么、盖回成什么归 write_diff_preview 的 diff 键）。seq 非整数码如实交 0（镜像 TS 侧）。
+        "host.restoreSnapshot" => json!({
+            "kind": "restoreSnapshot", "target": text("path"),
+            "seq": args.get("seq").and_then(|v| v.as_u64()).unwrap_or(0),
+        }),
         // #13 P3-e（USER_TOOLS §5）：user.* 两族——装一颗沙箱脚本（sha256 头＝脚本实算；字节＝str::len
         // 与 utf8Bytes 同口径）／卸一颗（在册版与指纹读 user_tools 名册；查无＝空串，拒单在名册闸先响）。
         "user.installTool" => {

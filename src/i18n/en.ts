@@ -931,6 +931,8 @@ export const EN: Record<string, string> = {
   // R493（§8.4-2）：sys.runTests 审批卡事实句（renderApprovalFacts 的 runTests 臂——两壳同键，两句话分开）
   '在工程里跑测试：{suite} 那套（过滤到「{filter}」）；最长 300s，跑完交回结果': 'Runs the project\u2019s test suite: {suite}, filtered to \u201c{filter}\u201d; up to 300s, results returned when done',
   '在工程里跑测试：{suite} 那套整套全量；最长 300s，跑完交回结果': 'Runs the project\u2019s test suite: the entire {suite} suite; up to 300s, results returned when done',
+  // R503（#193·R327 逃生门启用）：host.restoreSnapshot 审批卡事实句（renderApprovalFacts 的 restoreSnapshot 臂——两壳同键）
+  '把 {target} 退回第 {seq} 版（覆写当前内容；覆写前自动留版，退错了再点一次就回来）': 'Restores {target} to version {seq} (overwrites the current content; the current version is snapshotted first, so a wrong restore can be restored again)',
   '…另有 {rest} 颗未列名': '…plus {rest} more not listed',
   '（没给名字的旧档）': '(unnamed legacy save)',
   '拒绝': 'Deny',

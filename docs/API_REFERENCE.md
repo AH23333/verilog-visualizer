@@ -60,13 +60,13 @@
 | `host.importLegacyData` | One-time legacy data migration | file-write | file-write | rpc/mcp | **HITL** | `importLegacyData` | 0.1.0 |
 | `host.jumpToSource` | Jump to source line | read | none | rpc | — | `jumpToSource` | 0.1.0 |
 | `host.listDocs` | List project .djs documents | read | none | rpc | — | `listDocs` | 0.5.0 |
-| `host.listSnapshots` | List the versions this file kept (rollback-net consumer) | read | none | rpc | — | `listSnapshots` | 0.5.3 |
+| `host.listSnapshots` | List the versions this file kept (rollback-net consumer) | read | none | rpc/mcp | — | `listSnapshots` | 0.5.3 |
 | `host.listSources` | List project Verilog sources | read | none | rpc | — | `listSources` | 0.5.1 |
 | `host.newDoc` | Create and open a .djs document (desktop-shell file bridge) | file-write | file-write | rpc | — | `newDoc` | 0.5.1 |
 | `host.openDoc` | Open a .djs document (desktop-shell file bridge) | read | none | rpc | — | `openDoc` | 0.5.0 |
 | `host.publishProblems` | Publish Problems | read | none | rpc | — | `publishProblems` | 0.1.0 |
 | `host.readSource` | Read a source body (desktop compile path) | read | none | rpc | — | `readSource` | 0.5.1 |
-| `host.restoreSnapshot` | Restore a version (the restore itself is snapshotted) | file-write | file-write | rpc | — | `restoreSnapshot` | 0.5.3 |
+| `host.restoreSnapshot` | Restore a version (the restore itself is snapshotted) | file-write | file-write | rpc/mcp | **HITL** | `restoreSnapshot` | 0.5.3 |
 | `host.revealLastExport` | Reveal the last export landing | read | none | rpc | — | `revealLastExport` | 0.5.2 |
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
 | `host.setDocBindings` | Write one document's binding table | config-write | config-write | rpc/mcp | — | `setDocBindings` | 0.1.0 |
@@ -1507,7 +1507,7 @@ docs:string[], total:number, truncated:boolean
 
 ### `host.listSnapshots` — List the versions this file kept (rollback-net consumer)
 
-R289/#191 rollback-net consumer - version list: reads this file’s rows from <project root>/.vv/snapshots/index.jsonl and returns them newest-first. The three numbers answer three different things (versions = what fits under the list cap, total = matches before the cap, truncated = whether the cap bit); every row carries present = the slot still exists on disk, indexPresent keeps “never snapshotted” apart from “unreadable”, and unreadableRows counts index lines that could not be parsed instead of swallowing them. Read-only, idempotent, rpc surface only.
+R289/#191 rollback-net consumer - version list: reads this file’s rows from <project root>/.vv/snapshots/index.jsonl and returns them newest-first. The three numbers answer three different things (versions = what fits under the list cap, total = matches before the cap, truncated = whether the cap bit); every row carries present = the slot still exists on disk, indexPresent keeps “never snapshotted” apart from “unreadable”, and unreadableRows counts index lines that could not be parsed instead of swallowing them. Read-only, idempotent. Since R503 (#193) the mcp surface is open: the agent has to see the rollback options before rollback is even a topic (first half of cut A7, full reversal — this one is read-only with no side effects; the R327 (#192) seal was aimed at the restore power, the old “no mcp surface” line sealed both at once and is unsealed here for the record; the restore tool opens in the same cut, with approval).
 
 ```json
 {
@@ -1672,7 +1672,7 @@ name:string, content:string
 
 ### `host.restoreSnapshot` — Restore a version (the restore itself is snapshotted)
 
-R289/#191 rollback-net consumer - restore one version: writes that slot’s bytes back verbatim (overwrite; no silent path rewriting). The restore itself goes through the net, so the current version is kept as a new snapshot and a wrong pick can be undone the same way (the snapshot key means the same thing as in fs.writeTextFile). requiresApproval = false: whoever clicks this is the person sitting at the canvas; the agent (mcp) surface stays closed - the R327 call (after #192 closed): every agent write is already snapshotted, so granting the agent rollback power would let it silently overwrite hand edits made after its last write, turning the safety net against its user; reopening it would be its own project with the same fact shape plus approval as the write tool. Missing slot = NOT_FOUND, saying whether the index never had that version or the slot was already pruned to the keep cap; over the read cap = TOO_LARGE; skipped directory, `..` traversal or absolute path = BAD_ARGS.
+R289/#191 rollback-net consumer - restore one version: writes that slot’s bytes back verbatim (overwrite; no silent path rewriting). The restore itself goes through the net, so the current version is kept as a new snapshot and a wrong pick can be undone the same way (the snapshot key means the same thing as in fs.writeTextFile). requiresApproval = true: on the mcp surface every shot goes through a HITL approval card — the same fact shape and diff preview as fs.writeTextFile, so the card shows what gets overwritten and what it becomes; the extension’s rpc line gates the same way (the canvas rides dispatch as caller surface `rpc`, and the own-UI exemption only recognizes callers with surface `ui`, so the person at the canvas confirms on the card too); the desktop rpc line stays direct (whoever sits at the canvas is the one clicking). R503 (#193) reversal record: R327 (#192) had sealed the mcp surface — granting the agent rollback power would let it silently overwrite hand edits made after its last write, turning the safety net against its user, and reopening would be its own project with the same fact shape plus approval — this cut is that project, the escape hatch engaged as written (the write safety net stays: every agent write is already snapshotted, one click restores). Missing slot = NOT_FOUND, saying whether the index never had that version or the slot was already pruned to the keep cap; over the read cap = TOO_LARGE; skipped directory, `..` traversal or absolute path = BAD_ARGS.
 
 ```json
 {

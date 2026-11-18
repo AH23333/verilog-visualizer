@@ -280,6 +280,21 @@
           "filter": "tests/unit/approvalFactsPair.test.ts"
         }
       }
+    },
+    {
+      "case": "回退·退回一版（R503·R327 逃生门启用：目标与版号进票——盖掉什么、盖回成什么归 diff 预览那颗键）",
+      "tool": "host.restoreSnapshot",
+      "args": {
+        "path": "examples/alu_top.v",
+        "seq": 7
+      },
+      "expect": {
+        "facts": {
+          "kind": "restoreSnapshot",
+          "target": "examples/alu_top.v",
+          "seq": 7
+        }
+      }
     }
   ]
 }

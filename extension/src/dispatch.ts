@@ -26,7 +26,7 @@ import { withPartialWrite } from '../../shared/partialWriteFacts';   // R291：�
 // agent 面只在桌面壳（`agent.rs`）；外部 agent 走 MCP 桥（`mcpBridge.ts`／`mcp/mcp-server.cjs`，与运行时零耦合）。
 // 同批：`auditToolCall` 的 import 随 agentRun 臂摘除（它在本档的唯一用点就是那一臂的 posture 行）。
 import { writeWithSnapshotFs } from './snapshots';   // R280／#179
-import { listSnapshotVersions, restoreSnapshot } from './rollback';   // R289／#191 消费端（两壳同名臂）
+import { listSnapshotVersions, restoreSnapshot, restoreDiffPreview } from './rollback';   // R289／#191 消费端（两壳同名臂）；R503：restoreDiffPreview＝回退卡 diff 预览
 
 /** Problems 面板接管：webview 编译后经 publishProblems 落到这里。
  *  ⚠ **惰性创建**：extensionHost.test 的 vscode 桩没有 createDiagnosticCollection/
@@ -870,7 +870,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
     },
   },
   listDocs: { title: '列工程 .djs 文档', schema: { type: 'object', properties: {} } },
-  // R289／#191 两臂（名册双壳同一颗：这两颗⛔ 只长在桌面那边）
+  // R289／#191 两臂（R503·#193 翻案：两颗都上 mcp 面——回退那颗带 HITL 审批＋diff 预览，R327 逃生门按原文启用）
   listSnapshots: {
     title: '列这一档留过的版本（回退网消费端）',
     schema: {
@@ -929,6 +929,12 @@ export function registerRpcTools(): void {
     registerTool({
       id: `host.${method}`, title: meta.title, description: desc,
       schema: meta.schema,
+      // R503（#193·R327 逃生门启用）：回退卡的「查看改动」惰性钩子——审批前⛔ 读盘（多数枪人直接答）；
+      // 点了才现读「盘上现文 ↔ 槽内容」折预览（rollback.ts::restoreDiffPreview，fs.writeTextFile 那颗的姊妹形）。
+      ...(method === 'restoreSnapshot' ? {
+        diffPreview: async (ctx: vscode.ExtensionContext, a: Record<string, unknown>) =>
+          restoreDiffPreview(projectRoot(ctx), String(a.path ?? ''), typeof a.seq === 'number' ? a.seq : 0),
+      } : {}),
       handler: async (ctx, args, caller) => dispatchCore(ctx, method, args, caller),
     });
   }

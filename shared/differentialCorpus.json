@@ -1437,6 +1437,146 @@
       "note": "R502 A1：ms 越下界（1..2000 含端点）——同芯范围闸拒"
     },
     {
+      "id": "host.listSnapshots.normal",
+      "tool": "host.listSnapshots",
+      "args": {
+        "path": "snap_case.v"
+      },
+      "seed": [
+        {
+          "rel": "snap_case.v",
+          "text": "module snap_case; endmodule\n"
+        },
+        {
+          "rel": ".vv/snapshots/index.jsonl",
+          "text": "{\"seq\":9,\"rel\":\"snap_case.v\",\"at\":1765000000002,\"oldBytes\":0,\"newBytes\":28}\n"
+        },
+        {
+          "rel": ".vv/snapshots/9/snap_case.v",
+          "text": "module snap_case; endmodule\n"
+        }
+      ],
+      "expect": {
+        "ok": true
+      },
+      "note": "R503（#193 A7 前半刀·全刀翻案）：索引一行＋槽在场＋盘上现文——present:true 那支；只读免闸两翼同形"
+    },
+    {
+      "id": "host.listSnapshots.empty",
+      "tool": "host.listSnapshots",
+      "args": {
+        "path": "snap_case.v"
+      },
+      "seed": [
+        {
+          "rel": ".vv/snapshots/index.jsonl",
+          "text": "{\"seq\":9,\"rel\":\"snap_other.v\",\"at\":1765000000002,\"oldBytes\":0,\"newBytes\":28}\n"
+        }
+      ],
+      "expect": {
+        "ok": true
+      },
+      "note": "R503：索引在场而这颗档没有行——versions 空支（indexPresent:true 与 missing 案分开）"
+    },
+    {
+      "id": "host.listSnapshots.missing",
+      "tool": "host.listSnapshots",
+      "args": {
+        "path": "snap_case.v"
+      },
+      "expect": {
+        "ok": true
+      },
+      "note": "R503：索引档整个不在——「从没留过」照实交（indexPresent:false；⛔ 折成报错或假空）"
+    },
+    {
+      "id": "host.listSnapshots.badtype",
+      "tool": "host.listSnapshots",
+      "args": {
+        "path": 11
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R503：path 类型枪（string 档塞数字）——类型闸拒，零读盘"
+    },
+    {
+      "id": "host.restoreSnapshot.normal",
+      "tool": "host.restoreSnapshot",
+      "args": {
+        "path": "snap_case.v",
+        "seq": 9
+      },
+      "seed": [
+        {
+          "rel": "snap_case.v",
+          "text": "module snap_case; endmodule\n"
+        },
+        {
+          "rel": ".vv/snapshots/index.jsonl",
+          "text": "{\"seq\":9,\"rel\":\"snap_case.v\",\"at\":1765000000002,\"oldBytes\":0,\"newBytes\":28}\n"
+        },
+        {
+          "rel": ".vv/snapshots/9/snap_case.v",
+          "text": "module snap_case; endmodule\n"
+        }
+      ],
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      },
+      "note": "R503：R327 逃生门启用——mcp 面（agent）每枪过 HITL 卡；差分两翼审批恒拒（DiffHost 摇头⇔桩无人点头）＝零落盘"
+    },
+    {
+      "id": "host.restoreSnapshot.missing",
+      "tool": "host.restoreSnapshot",
+      "args": {
+        "path": "snap_case.v"
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R503：缺必填 seq——必填闸拒（先于审批，零弹卡零落盘）"
+    },
+    {
+      "id": "host.restoreSnapshot.badtype",
+      "tool": "host.restoreSnapshot",
+      "args": {
+        "path": "snap_case.v",
+        "seq": "nine"
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R503：seq 类型枪（number 档塞串）——类型闸拒，零读槽"
+    },
+    {
+      "id": "host.restoreSnapshot.integrity",
+      "tool": "host.restoreSnapshot",
+      "args": {
+        "path": "snap_case.v",
+        "seq": 99
+      },
+      "seed": [
+        {
+          "rel": "snap_case.v",
+          "text": "module snap_case; endmodule\n"
+        },
+        {
+          "rel": ".vv/snapshots/index.jsonl",
+          "text": "{\"seq\":9,\"rel\":\"snap_case.v\",\"at\":1765000000002,\"oldBytes\":0,\"newBytes\":28}\n"
+        }
+      ],
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      },
+      "note": "R503：槽不在（索引也没第 99 版）的完整性案——审批闸先于实体闸，恒拒一族照旧锚 NOT_APPROVED；NOT_FOUND 两说支由 rollback 行为格钉"
+    },
+    {
       "id": "surface.compile.auditBindings",
       "tool": "compile.auditBindings",
       "args": {

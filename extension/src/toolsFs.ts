@@ -29,8 +29,8 @@ async function statOrNotFound(uri: vscode.Uri, rel: string, toolId: string, verb
 
 /** R491 §8.4-3：diff 预览的高亮语言映射——本扩展贡献 verilog(.v/.vh)／systemverilog(.sv/.svh)
  *  （package.json contributes.languages），.md→markdown、其余 plaintext（⛔ 自创语言 id＝编辑器
- *  不认，静默无高亮）。 */
-function diffLanguageOf(name: string): string {
+ *  不认，静默无高亮）。R503 起导出：回退卡的 diff 预览（rollback.ts::restoreDiffPreview）吃同一颗主人。 */
+export function diffLanguageOf(name: string): string {
   const lower = name.toLowerCase();
   if (lower.endsWith('.v') || lower.endsWith('.vh')) return 'verilog';
   if (lower.endsWith('.sv') || lower.endsWith('.svh')) return 'systemverilog';

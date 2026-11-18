@@ -333,6 +333,20 @@ fn schema_import_legacy() -> Value {
         } } } } })
     // 嵌套五条 2026-11-05 补齐（mcpArgTypes 对账：扩展壳 RPC_SCHEMAS 真身同位）
 }
+/// R503（#193·A7 前半刀）：回退网消费端两颗升 mcp 面——schema 与扩展壳 RPC_SCHEMAS 同形
+///（`required` 归名册 `published_schema` 注入，⛔ 手写第二份）。
+fn schema_list_snapshots() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对档名（工程内；⛔ 绝对／盘符／`..`）" }
+    } })
+}
+/// R503：同批——restore 那颗（seq＝问 listSnapshots 拿到的号）。
+fn schema_restore_snapshot() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对档名（工程内；⛔ 绝对／盘符／`..`）" },
+        "seq": { "type": "number", "description": "退回哪一版（可退的号问 host.listSnapshots 拿）" }
+    } })
+}
 fn schema_self_check() -> Value {
     json!({ "type": "object", "properties": {
         "probe": {
@@ -866,6 +880,32 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 扩展壳同名那一颗却要人点头。同一道审批在两壳给出相反答案＝最坏的一种"两壳同源"。
         requires_approval: true,
         schema: schema_import_legacy,
+    },
+    DesktopTool {
+        // R503（#193·A7 前半刀·全刀翻案）：R327（#192）那颗「⛔ mcp 面」封条摘除——只读零副作用，
+        // agent 列得清退路才谈得上回退；实体＝protocol::list_snapshots_at（与 RPC 桥同一实现体）。
+        id: "host.listSnapshots",
+        title: "列这一档留过的版本",
+        description: "读 .vv/snapshots/index.jsonl 里属于这一档的行，按 seq 从新到旧交回（每颗 version 带 present＝槽此刻还在不在；indexPresent 分「从没留过」与「读不到」；unreadableRows 报读不懂的行）。只读、幂等。",
+        returns: "path:string, versions:{seq:number,at:number,oldBytes:number,newBytes:number,present:boolean}[], total:number, truncated:boolean, indexPresent:boolean, unreadableRows:number, keep:number",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_list_snapshots,
+    },
+    DesktopTool {
+        // R503：R327 的后半句「真要开＝单独立项＋同一套事实形＋审批」——本刀就是那次单独立项：
+        // mcp 面（agent）每枪过 HITL 浮卡（approval::facts_for 的 restoreSnapshot 事实形＋
+        // write_diff_preview 的 diff 键——与 fs.writeTextFile 同一套）；rpc／画布面照旧免闸（坐画布前的是自己人）。
+        // 实体＝protocol::restore_snapshot_at（与 RPC 桥同一实现体——这一枪自己也走网，退错了再退一次就回来）。
+        id: "host.restoreSnapshot",
+        title: "退回某一版（这一枪自己也走网）",
+        description: "把 .vv/snapshots/<seq>/ 下的那颗槽原样写回目标（覆写式）。⚠ 这一枪自己也走网＝当前版先留成新的一版，「退错了」再点一次就回得来。mcp 面（agent）每枪过 HITL 审批卡；槽不在＝NOT_FOUND（分「索引也没这一版」与「随保留帽剪掉」两说）；超读帽＝TOO_LARGE；被跳过的目录／`..` 穿越／绝对路径＝BAD_ARGS。",
+        returns: "path:string, bytes:number, restoredFrom:number, snapshot:number|null, created:boolean",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: true,
+        schema: schema_restore_snapshot,
     },
     DesktopTool {
         // R250／#176：T3 逃生舱（AGENT_ARCH_DECISION §10）。域落既有 sys（八域词表封闭，shell 新域要过协议 minor 评审，⛔ 插队）。
@@ -1662,14 +1702,21 @@ const WRITE_DIFF_CAP: usize = 200 * 1024;
 /// R491 §8.4-3（AGENT_PRODUCT_GAP G10）／R494（R491 §7 遗）：写前审批的 diff 预览载荷——
 /// fs.writeTextFile（覆写：new＝实参新文）与 fs.appendTextFile（追加：new＝盘上旧文＋追加段
 /// 的合并预览——`append_text_tool` 读旧→拼接→覆写的同款算式）两颗同吃。
+/// R503（#193）：host.restoreSnapshot 入伙——回退面右档＝那颗槽的内容（盖回成什么），
+/// 旧文侧照旧读盘上现文（盖掉什么）；槽寻径＝rollback 的槽规则（root_of_snapshots/<seq>/<rel>）。
 /// 走事件体独立键 `diff`（⛔ 进 facts：facts＝纯函数实参折叠，盘上旧文进不去）。
 /// 四态：正常／新档（created）＝old+new 双串；超帽（单侧 WRITE_DIFF_CAP）＝`capped` 旗；
-/// 盘上旧文读不出（非 UTF-8/读失败）＝`unreadable` 旗；路径解析失败（root_rel_of 拒）＝
+/// 旧文/槽读不出（非 UTF-8/读失败）＝`unreadable` 旗；路径解析失败（root_rel_of 拒）＝
 /// `unavailable` 旗。⛔ 空串冒充「没有旧文」——三颗旗各折各的诚实注（前端 t()），卡面⛔ 假装看过。
-/// 非写文本那两颗＝None（刀面只有这两颗写正文；其余写面各有自己的主人与卡面）。
+/// 非写正文那三颗＝None（刀面只这三颗；其余写面各有自己的主人与卡面）。
 fn write_diff_preview(root: &Path, tool: &str, args: &Value) -> Option<Value> {
-    if tool != "fs.writeTextFile" && tool != "fs.appendTextFile" { return None; }
-    let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
+    if tool != "fs.writeTextFile" && tool != "fs.appendTextFile" && tool != "host.restoreSnapshot" { return None; }
+    // 回退面实参叫 `path`（根相对），写正文面叫 `uri`（root_rel_of 双形通吃）。
+    let raw = if tool == "host.restoreSnapshot" {
+        args.get("path").and_then(|v| v.as_str()).unwrap_or("")
+    } else {
+        args.get("uri").and_then(|v| v.as_str()).unwrap_or("")
+    };
     let rel = match root_rel_of(root, raw, tool) {
         Ok(r) => r,
         Err(_) => return Some(json!({ "unavailable": true })),
@@ -1682,12 +1729,27 @@ fn write_diff_preview(root: &Path, tool: &str, args: &Value) -> Option<Value> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (String::new(), true),
         Err(_) => return Some(json!({ "unreadable": true })),
     };
-    // 类型闸（bad_type_paths）先于审批 ⇒ content 到这里必是串；防御＝不带预览（⛔ 假预览）。
-    let new = match tool {
-        // 追加面＝合并预览（R494）：右档是「追完之后整颗档长什么样」——与 append_text_tool
-        // 的 merged 同款算式（预览只读⛔ 落笔；父目录不在的 NOT_FOUND 拒留给实体那半）。
-        "fs.appendTextFile" => format!("{old}{}", args.get("content").and_then(|v| v.as_str())?),
-        _ => args.get("content").and_then(|v| v.as_str())?.to_string(),
+    let new = if tool == "host.restoreSnapshot" {
+        // 回退面＝右档是槽内容。槽不在/读不出＝`unavailable`——实体那半的 NOT_FOUND 会说清
+        // 「索引也没这一版」与「随保留帽剪掉」两说，预览⛔ 代答；槽内容非 UTF-8＝`unreadable`
+        //（⛔ 拿替换符冒充——那正是要被盖掉的旧文，得让用户看见原样）。
+        let seq = args.get("seq").and_then(|v| v.as_u64()).unwrap_or(0);
+        let slot = crate::snapshots::root_of_snapshots(root).join(seq.to_string()).join(&rel);
+        match std::fs::read(&slot) {
+            Ok(b) => match String::from_utf8(b) {
+                Ok(s) => s,
+                Err(_) => return Some(json!({ "unreadable": true })),
+            },
+            Err(_) => return Some(json!({ "unavailable": true })),
+        }
+    } else {
+        // 类型闸（bad_type_paths）先于审批 ⇒ content 到这里必是串；防御＝不带预览（⛔ 假预览）。
+        match tool {
+            // 追加面＝合并预览（R494）：右档是「追完之后整颗档长什么样」——与 append_text_tool
+            // 的 merged 同款算式（预览只读⛔ 落笔；父目录不在的 NOT_FOUND 拒留给实体那半）。
+            "fs.appendTextFile" => format!("{old}{}", args.get("content").and_then(|v| v.as_str())?),
+            _ => args.get("content").and_then(|v| v.as_str())?.to_string(),
+        }
     };
     if old.len() > WRITE_DIFF_CAP || new.len() > WRITE_DIFF_CAP {
         return Some(json!({ "capped": true }));
@@ -1763,6 +1825,8 @@ impl BridgeHost for TauriHost {
             "bindings.materialize" => crate::protocol::materialize_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
             "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()).map(|v| (v, false)),
             "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()).map(|v| (v, false)),
+            // R503（#193）：回退面——root-only 实体直调（与 RPC 桥 route 那颗同一实现体，⛔ 复制第二份）。
+            "host.restoreSnapshot" => crate::protocol::restore_snapshot_at(&self.root, args.clone()).map(|v| (v, false)),
             "sys.exec" => run_shell(&self.root, args).map(|v| (v, false)),
             "sys.runTests" => run_tests(&self.root, args).map(|v| (v, false)),
             "sys.reloadHost" => {
@@ -4559,6 +4623,9 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         "graph.loops" => graph_loops_json(root, &args),
         "graph.paths" => graph_paths_json(root, &args),
         "host.getConfig" => Ok(crate::protocol::get_config(root)),
+        // R503（#193）：回退网消费端·读面——直调 protocol 实体（与 RPC 桥同一实现体；只读 ⛔ 过宿主 write_tool）。
+        "host.listSnapshots" => crate::protocol::list_snapshots_at(root, args.clone())
+            .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
         "graph.drc" => graph_drc_json(root, &args),
         "graph.hierarchy" => graph_hierarchy_json(root, &args),
         "graph.impact" => graph_impact_json(root, &args),
@@ -4581,7 +4648,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
+        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),

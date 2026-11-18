@@ -8,9 +8,10 @@
 // 布局名册（`.vv/snapshots` 与 `index.jsonl`）的主人＝`shared/rollbackFacts.ts`：写侧与读侧⛔ 各拼一遍。
 // ============================================================================
 import * as vscode from 'vscode';
-import { ToolError } from './toolRegistry';
+import { ToolError, type ApprovalDiffPreview } from './toolRegistry';
 import { writeWithSnapshotFs } from './snapshots';
 import { rt12BadSegmentOf } from './projectStore';   // RT-12：判官一颗主人（⛔ 第四颗抄本再漂）
+import { diffLanguageOf } from './toolsFs';   // R503：回退卡 diff 预览的高亮语言（toolsFs 那颗主人）
 import { integrityDirHit, SCAN_CAP } from '../../shared/projectScan';
 import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
 import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
@@ -148,4 +149,30 @@ export async function restoreSnapshot(root: vscode.Uri, rawRel: string, seq: num
   try { onDisk = (await vscode.workspace.fs.stat(target)).size; } catch { onDisk = null; }
   const snapshot = await writeWithSnapshotFs(target, bytes);   // ③ 退这一枪自己也留版
   return { path: rel, bytes: bytes.byteLength, restoredFrom: seq, snapshot, created: onDisk === null };
+}
+
+/** R503（#193·R327 逃生门启用）：回退卡的 diff 预览——旧文＝盘上现文、新文＝那颗槽的内容
+ *  （fs.writeTextFile 那颗 diffPreview 的姊妹形；只读⛔ 落笔，落笔是 restoreSnapshot 的事）。
+ *  诚实形：目标/槽任一读不动或非 UTF-8＝undefined（审批卡照出，「查看改动」退化为说明——
+ *  ⛔ 拿替换符形态冒充盘上现文，也⛔ 缺哪边就瞒哪边）。 */
+export async function restoreDiffPreview(root: vscode.Uri, rawRel: string, seq: number): Promise<ApprovalDiffPreview | undefined> {
+  const rel = relOrBadArgs(rawRel, 'restoreSnapshot');
+  const slot = slotUri(root, seq, rel);
+  let slotBytes: Uint8Array;
+  try { slotBytes = await vscode.workspace.fs.readFile(slot); } catch { return undefined; }
+  let old: Uint8Array | null = null;
+  const target = vscode.Uri.joinPath(root, ...rel.split('/').filter(Boolean));
+  try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  try {
+    decoder.decode(slotBytes);
+    if (old !== null) decoder.decode(old);
+  } catch { return undefined; }
+  return {
+    oldText: old === null ? '' : new TextDecoder().decode(old),
+    newText: new TextDecoder().decode(slotBytes),
+    created: old === null,
+    language: diffLanguageOf(rel),
+    title: rel,
+  };
 }

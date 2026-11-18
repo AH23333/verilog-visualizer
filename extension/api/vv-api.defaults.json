@@ -773,26 +773,28 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "rpc"
+        "rpc",
+        "mcp"
       ],
       "ref": "listSnapshots",
       "returns": "path:string, versions:{seq:number,at:number,oldBytes:number,newBytes:number,present:boolean}[], total:number, truncated:boolean, indexPresent:boolean, unreadableRows:number, keep:number",
       "idempotent": true,
       "since": "0.5.3",
-      "description": "R289／#191 回退网消费端·版本清单：读 <工程根>/.vv/snapshots/index.jsonl 里属于这一档的行，按 seq 从新到旧交回。⚠ 三颗数各答一件事：versions＝这次列得出几颗（受清单帽 SCAN_CAP）、total＝帽前匹配到的颗数、truncated＝帽有没有咬下去（界面那句「共几版／只列出几版」只读后两颗，⛔ 由列表长度自己算＝R172 那一族）。每颗 version 带 present＝那颗槽此刻还在不在盘上（索引里的幽灵行⛔ 摆成一颗按得动的退路）。indexPresent 把「从没留过」与「读不到」分开；unreadableRows 报索引里读不懂／缺关键字段的行数（⛔ catch{continue} 把它吞掉＝#167 那一族）。只读、幂等。⛔ mcp 面：这两颗只长在画布那张「上一版」脸上"
+      "description": "R289／#191 回退网消费端·版本清单：读 <工程根>/.vv/snapshots/index.jsonl 里属于这一档的行，按 seq 从新到旧交回。⚠ 三颗数各答一件事：versions＝这次列得出几颗（受清单帽 SCAN_CAP）、total＝帽前匹配到的颗数、truncated＝帽有没有咬下去（界面那句「共几版／只列出几版」只读后两颗，⛔ 由列表长度自己算＝R172 那一族）。每颗 version 带 present＝那颗槽此刻还在不在盘上（索引里的幽灵行⛔ 摆成一颗按得动的退路）。indexPresent 把「从没留过」与「读不到」分开；unreadableRows 报索引里读不懂／缺关键字段的行数（⛔ catch{continue} 把它吞掉＝#167 那一族）。只读、幂等。R503（#193）起开 mcp 面：agent 列得清退路才谈得上回退（A7 前半刀·全刀翻案——这颗只读零副作用；R327（#192）那颗封条勒的本是回退权那颗，当时的「⛔ mcp 面」句两颗一起封，此处摘封留痕；回退那颗同刀带审批开）"
     },
     "host.restoreSnapshot": {
       "perm": "file-write",
       "sideEffects": "file-write",
       "surfaces": [
-        "rpc"
+        "rpc",
+        "mcp"
       ],
       "ref": "restoreSnapshot",
-      "requiresApproval": false,
+      "requiresApproval": true,
       "returns": "path:string, bytes:number, restoredFrom:number, snapshot:number|null, created:boolean",
       "idempotent": false,
       "since": "0.5.3",
-      "description": "R289／#191 回退网消费端·退回一版：把 .vv/snapshots/<seq>/<原相对名> 那颗槽的字节**原样**写回目标（覆写式，⛔ 静默改写路径）。⚠ 这一枪自己也走网＝当前版先留成新的一版，所以「退错了」再点一次就回得来，撤销不需要第二条通道（回包那颗 snapshot 就是新版号，与 fs.writeTextFile 同键同义）。requiresApproval＝false：按这颗的人就是坐在画布前自己点头的那位（与桌面桥 fs.writeTextFile 同一口径）；agent 面（mcp）⛔ 开这颗——R327 裁量已落（#192 已结）：agent 的每一枪写盘本就自动留版（误写不丢数据、用户一键回），给 agent 回退权＝它能把用户在它最后一枪之后的手写进度静默盖回旧版＝把安全网倒过来用；真要开＝单独立项，与写正文那颗同一套事实形＋审批。槽不在＝NOT_FOUND 并说清是「索引也没这一版」还是「索引留着而槽已随保留帽剪掉」；超读帽＝TOO_LARGE；被跳过的目录／`..` 穿越／绝对路径＝BAD_ARGS。"
+      "description": "R289／#191 回退网消费端·退回一版：把 .vv/snapshots/<seq>/<原相对名> 那颗槽的字节**原样**写回目标（覆写式，⛔ 静默改写路径）。⚠ 这一枪自己也走网＝当前版先留成新的一版，所以「退错了」再点一次就回得来，撤销不需要第二条通道（回包那颗 snapshot 就是新版号，与 fs.writeTextFile 同键同义）。requiresApproval＝true：mcp 面（agent）每枪过 HITL 审批卡——与 fs.writeTextFile 同一套事实形＋diff 预览，卡上看得见这次要盖掉什么、盖回成什么；扩展壳 rpc 线同过这道闸（画布经 dispatch 的 caller 面是 `rpc`，审批豁免只认 surface 为 ui 的调用 ⇒ 坐在画布前的人也在卡上点头）；桌面壳 rpc 线直通（按这颗的人就是坐在画布前自己点头的那位）。R503（#193）翻案留痕：R327（#192）曾封 mcp 面——「给 agent 回退权＝它能把用户在它最后一枪之后的手写进度静默盖回旧版＝把安全网倒过来用；真要开＝单独立项＋同一套事实形＋审批」，本刀＝那次单独立项，逃生门按原文启用（误写兜底不松：agent 的每一枪写盘本就自动留版，用户一键回）。槽不在＝NOT_FOUND 并说清是「索引也没这一版」还是「索引留着而槽已随保留帽剪掉」；超读帽＝TOO_LARGE；被跳过的目录／`..` 穿越／绝对路径＝BAD_ARGS。"
     },
     "graph.loops": {
       "perm": "read",

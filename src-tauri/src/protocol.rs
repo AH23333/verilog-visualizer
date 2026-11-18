@@ -9180,7 +9180,8 @@ pub(crate) fn circuits_patch_cell(app: &AppHandle, state: &State<AppState>, args
 /// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
 /// 并且逐颗验槽在不在（`present`）——⛔ 让界面摆出一颗按下去才知道是空的退路。
 /// R318／#193：State 壳溶解——root-only 直调。
-fn list_snapshots_at(root: &Path, args: Value) -> Result<Value, String> {
+/// R503（#193）：升 pub(crate)——桌面 mcp 壳的读臂直调这一颗（与 RPC 桥同一实现体，⛔ 复制第二份）。
+pub(crate) fn list_snapshots_at(root: &Path, args: Value) -> Result<Value, String> {
     let rel = api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
     let out = crate::rollback::list_versions(root, &rel, SCAN_CAP);
     let versions: Vec<Value> = out.versions.iter().map(|v| json!({
@@ -9196,7 +9197,8 @@ fn list_snapshots_at(root: &Path, args: Value) -> Result<Value, String> {
 /// `restoreSnapshot`（#191 消费端）：把某一版的字节写回原路径。这一枪自己也走网＝当前版不会丢，
 /// 所以"退错了"再退一次就行，⛔ 第二条撤销通道。
 /// R318／#193：State 壳溶解——root-only 直调。
-fn restore_snapshot_at(root: &Path, args: Value) -> Result<Value, String> {
+/// R503（#193）：升 pub(crate)——桌面 mcp 壳 TauriHost::write_tool 的回退臂直调这一颗（与 RPC 桥同一实现体）。
+pub(crate) fn restore_snapshot_at(root: &Path, args: Value) -> Result<Value, String> {
     let rel = api_rel(args.get("path").and_then(|v| v.as_str()).unwrap_or(""))?;
     let seq = args.get("seq").and_then(|v| v.as_u64())
         .ok_or_else(|| errf("BAD_ARGS", "restoreSnapshot 缺实参 seq（要退回哪一版）；可退的号问 listSnapshots"))?;

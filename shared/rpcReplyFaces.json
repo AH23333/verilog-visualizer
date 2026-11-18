@@ -204,6 +204,7 @@
     {
       "case": "restoreSnapshot 成功（真退一版，这一枪自己也走网）",
       "method": "restoreSnapshot", "args": { "path": "a.v", "seq": 1 }, "expect": "ok",
+      "extModal": "允许",
       "seed": [
         { "rel": "a.v", "text": "module newer; endmodule\n" },
         { "rel": ".vv/snapshots/index.jsonl", "text": "{\"seq\":1,\"rel\":\"a.v\",\"at\":1700000000,\"oldBytes\":0,\"newBytes\":16}\n" },

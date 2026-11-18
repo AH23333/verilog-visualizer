@@ -38,12 +38,12 @@
       "owner": "contractTotal",
       "why": "产品账那颗 assert（改一张工具账必响）——现读 62→82：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）／#13 P3-a＝75（user.installTool/user.runTool——扩展壳先落 mcp 面直发，桌面跟进归梯队）／#13 P3-b＝78（user.listTools/rollbackTool/uninstallTool——管理面三颗同风 mcp 面直发）／R488＝79（graph.expr——.djs 折 assign 链三件套，两壳同臂）／R489＝80（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）／R492＝81（sys.reloadHost——§8.4-1 宿主重启，两壳同臂）／R493＝82（sys.runTests——§8.4-2 测试窄门，两壳同臂）／R502＝88（sim.toggle/step/reset/speed/wave/inputs——A1 画布仿真控制族，mcp 面直发，两壳同臂）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
     },
-   {
-     "file": "src-tauri/src/mcpserver.test.rs",
-        "anchor": "assert_eq!(tools.len(), 68,",
-        "number": 68,
+    {
+      "file": "src-tauri/src/mcpserver.test.rs",
+         "anchor": "assert_eq!(tools.len(), 70,",
+         "number": 70,
       "owner": "desktopRegistry",
-      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌；R456＝56（res.searchProject＋fs.appendTextFile 补桌面臂，豁免集清零）——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂）；R488＝57（graph.expr——两壳同臂）；R489＝58（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）；R492＝59（sys.reloadHost——§8.4-1 宿主重启：write_tool 臂 spawn 分离线程 750ms 后 app.restart()，回包 {restarting:true} 先走，两壳同臂）；R493＝60（sys.runTests——§8.4-2 测试窄门：write_tool 臂 run_tests 白名单只放 pnpm test/cargo test，帽 300s，两壳同臂））；R496＝62（fs.copyPath＋fs.revealInOS——ui→mcp 升面批：剪贴板写＋explorer 亮颗，两壳同臂）；R502＝68（sim.* 六颗——A1 画布仿真族：sim_push_tool 同芯校验＋canvas_ack 回执等待表回程路，两壳同臂）"
+      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌；R456＝56（res.searchProject＋fs.appendTextFile 补桌面臂，豁免集清零）——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂）；R488＝57（graph.expr——两壳同臂）；R489＝58（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）；R492＝59（sys.reloadHost——§8.4-1 宿主重启：write_tool 臂 spawn 分离线程 750ms 后 app.restart()，回包 {restarting:true} 先走，两壳同臂）；R493＝60（sys.runTests——§8.4-2 测试窄门：write_tool 臂 run_tests 白名单只放 pnpm test/cargo test，帽 300s，两壳同臂））；R496＝62（fs.copyPath＋fs.revealInOS——ui→mcp 升面批：剪贴板写＋explorer 亮颗，两壳同臂）；R502＝68（sim.* 六颗——A1 画布仿真族：sim_push_tool 同芯校验＋canvas_ack 回执等待表回程路，两壳同臂）；R503＝70（host.listSnapshots/host.restoreSnapshot 两颗——A7 前半刀·全刀翻案：R289 已入产品册，本轮升 pub(crate)＋桌面注册表读/写两臂＋审批事实，两壳同臂）"
    },
    {
     "file": "shared/hostConfig.ts",
@@ -68,10 +68,10 @@
    },
     {
      "file": "tests/unit/differentialRig.test.ts",
-       "anchor": "且 mcp 面 68 颗逐颗有案",
-         "number": 68,
-       "owner": "contractMcp",
-       "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红；R489 起 58＝circuits.patchCell 入语料 NOT_APPROVED 案；R492 起 59＝sys.reloadHost 入语料 NOT_APPROVED 案；R493 起 60＝sys.runTests 入语料 NOT_APPROVED 案；R496 起 62＝fs.copyPath/fs.revealInOS 两颗 ui→mcp 升面入语料 blankuri 案，同批销 surface.fs.* 两支旧拒单探针）；R502 起 68＝sim.* 六颗入语料 badcanvas／missing／range 拒单族（A1 仿真族——有效支要活画布回执，语料只收拒单）"
+      "anchor": "且 mcp 面 70 颗逐颗有案",
+          "number": 70,
+        "owner": "contractMcp",
+        "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红；R489 起 58＝circuits.patchCell 入语料 NOT_APPROVED 案；R492 起 59＝sys.reloadHost 入语料 NOT_APPROVED 案；R493 起 60＝sys.runTests 入语料 NOT_APPROVED 案；R496 起 62＝fs.copyPath/fs.revealInOS 两颗 ui→mcp 升面入语料 blankuri 案，同批销 surface.fs.* 两支旧拒单探针）；R502 起 68＝sim.* 六颗入语料 badcanvas／missing／range 拒单族（A1 仿真族——有效支要活画布回执，语料只收拒单）；R503 起 70＝host.listSnapshots/host.restoreSnapshot 入语料八案（A7 前半刀·全刀翻案——读面四支：normal/empty/missing/badtype；回写逃生门四支：审批恒拒收 NOT_APPROVED、实参两闸收 BAD_ARGS）"
     },
    {
     "file": "shared/hostConfig.ts",

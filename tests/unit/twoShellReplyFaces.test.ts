@@ -157,6 +157,14 @@ describe('② 两翼真打：同一行 wire，信封与 result 顶层键集成�
     // R306／#193：写面那颗（fs.writeTextFile）过闸④要人点头——桩的模态答案预置「允许」；
     // 读面那几颗根本不会被问，预置只是让写面那一发走得进实体（⛔ 走到实体＝那格根本没测到）。
     vscode.state.modalChoice = '允许';
+    // R503（#193 A7 前半刀·全刀翻案）：回退网消费端两颗的专用种子——盘上现文＋索引两行＋槽；
+    // 内容与名册条目 seed 逐字同一份（两边种同一份＝_判据那条纪律；索引两行并种＝扩展翼一次种全、
+    // 桌面翼逐案重种，两边同文——回退面靠 modalChoice 预置过审批闸）。
+    vscode.seedText('D:/p/face_snap.v', 'module face_snap;\nendmodule\n');
+    vscode.seedText('D:/p/.vv/snapshots/index.jsonl', '{"seq":2,"rel":"face_snap.v","at":1765000000000,"oldBytes":0,"newBytes":27}\n{"seq":5,"rel":"face_restore.v","at":1765000000001,"oldBytes":0,"newBytes":31}\n');
+    vscode.seedText('D:/p/.vv/snapshots/2/face_snap.v', 'module face_snap;\nendmodule\n');
+    vscode.seedText('D:/p/face_restore.v', 'module face_restore_v2; endmodule\n');
+    vscode.seedText('D:/p/.vv/snapshots/5/face_restore.v', 'module face_restore; endmodule\n');
     const ext = await import('../../extension/src/extension');
     ext.activate(ctx() as never);
     await new Promise((r) => setTimeout(r, 0));

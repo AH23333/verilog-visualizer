@@ -155,15 +155,16 @@ describe('R289／#191 B 组·名册同张（两处只改一处必红）', () => 
     expect(req.argTypes.restoreSnapshot.seq, 'seq 是数字形状').toBe('number');
   });
 
-  it('③契约两支都在场且只开 rpc 面（⛔ 让 agent 从桥上退用户的档）', () => {
+  it('③契约两支都在场且开 rpc+mcp 面（R503·#193 全刀翻案：R327 逃生门按原文启用——回退那颗带审批）', () => {
     const c = JSON.parse(read('extension/api/vv-api.defaults.json'));
     for (const m of TWO) {
       const id = `host.${m}`;
       expect(c.tools[id], `${id} 没上契约`).toBeTruthy();
-      expect(c.tools[id].surfaces, `${id} 只许长在 rpc 面`).toEqual(['rpc']);
+      expect(c.tools[id].surfaces, `${id} 两面都要在（R503 起 mcp 面开）`).toEqual(['rpc', 'mcp']);
       expect(c.tools[id].returns, `${id} 的 returns 不说＝调用方只能猜键名`).toBeTruthy();
     }
     expect(c.tools['host.restoreSnapshot'].perm, '退一版＝写面').toBe('file-write');
+    expect(c.tools['host.restoreSnapshot'].requiresApproval, 'R503：mcp 面每枪 HITL（与 fs.writeTextFile 同一套事实形＋审批）').toBe(true);
     expect(c.tools['host.listSnapshots'].idempotent, '列版本＝幂等只读').toBe(true);
   });
 

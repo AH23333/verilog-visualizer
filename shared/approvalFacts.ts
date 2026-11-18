@@ -29,7 +29,7 @@ import { utf8Bytes } from './utf8Len';   // 那颗 `bytes` 的单位主人（#17
  *  ⛔ 当死文案摘）。
  *  ⚠ `user.*` 事实的 sha/在册版归调用方预计算（`ApprovalPre`）——本档被桌面 webview 打包，⛔ 碰 node 依赖；
  *  user.* 的成对夹具住 `shared/userToolFactsFixtures.json`（vitest ②b 与 cargo `user_tool_facts_match_shared_fixtures` 两翼同吃）。 */
-export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool', 'circuits.patchCell'];
+export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'host.restoreSnapshot', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool', 'circuits.patchCell'];
 
 export type ApprovalFacts =
   | { kind: 'none' }
@@ -54,6 +54,9 @@ export type ApprovalFacts =
   /** R493（§8.4-2）：测试窄门——跑哪套（vitest/cargo）＋过滤到哪（filter 可缺＝全量）；
    *  回包形与 sys.exec 同族（帽内头尾交回）。 */
   | { kind: 'runTests'; suite: string; filter?: string }
+  /** R503（#193·R327 逃生门启用）：回退网消费端上 mcp 面——退哪颗档（target）回哪一版（seq）。
+   *  「盖掉什么、盖回成什么」走 diff 预览那颗键（事件体 `diff`／扩展壳 `diffPreview` 钩），⛔ 折进 facts。 */
+  | { kind: 'restoreSnapshot'; target: string; seq: number }
   /** 本机信任域③（2026-11-08）：桌面 `agent_oc_rewind` 的回滚确认卡事实形——Rust 侧
    *  `agent_oc.rs::rewind_gate` 现已在供（files＝现文↔检查点影子的全量差册；preRewindSnapshot＝
    *  回滚前自动保全承诺，保全落不成＝宿主拒动＝这句永远真）。
@@ -114,6 +117,10 @@ export function approvalFacts(tool: string, args: Record<string, unknown> | unde
     case 'sys.runTests':
       // R493 §8.4-2：filter 空串如实交 undefined（「全量」与「过滤到某档」在卡面是两句话）。
       return { kind: 'runTests', suite: str(a.suite), filter: str(a.filter) || undefined };
+    case 'host.restoreSnapshot':
+      // R503（#193）：R327 逃生门按原文启用——与 fs.writeTextFile 同一套事实形；seq 非整数码
+      // 如实交 0（类型歪在形状闸先响；这里⛔ 拒单——facts 是纯函数实参折叠）。
+      return { kind: 'restoreSnapshot', target: str(a.path), seq: typeof a.seq === 'number' && Number.isInteger(a.seq) ? a.seq : 0 };
     case 'host.importLegacyData': {
       const items = Array.isArray(a.items) ? a.items : [];
       let bytes = 0;
@@ -166,6 +173,9 @@ export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
       return f.filter
         ? t('在工程里跑测试：{suite} 那套（过滤到「{filter}」）；最长 300s，跑完交回结果', { suite: f.suite, filter: f.filter })
         : t('在工程里跑测试：{suite} 那套整套全量；最长 300s，跑完交回结果', { suite: f.suite });
+    case 'restoreSnapshot':
+      // R503（#193·R327 逃生门启用）：回退卡的点名句——退哪颗回哪版（盖掉什么、盖回成什么归 diff 预览）。
+      return t('把 {target} 退回第 {seq} 版（覆写当前内容；覆写前自动留版，退错了再点一次就回来）', { target: f.target, seq: f.seq });
     case 'delete':
       return t('删除 {target}（进回收站；指向它的绑定与电路名随清）', { target: f.target });
     case 'patchCell':

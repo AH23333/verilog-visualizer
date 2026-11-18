@@ -66,6 +66,9 @@ export function factsOf(ev: ApprovalEvent): ApprovalFacts {
   if (f.kind === 'reloadHost') return { kind: 'reloadHost' };
   // R493 §8.4-2：runTests（测试窄门）——r422 同族第四颗：filter 空串归一 undefined（「整套」句）。
   if (f.kind === 'runTests') return { kind: 'runTests', suite: String(f.suite ?? ''), filter: String(f.filter ?? '') || undefined };
+  // R503（#193·A7 前半刀）：restoreSnapshot（快照回写逃生门——R327）——r422 同族第五颗：
+  // 桌面 facts_for 与 shared 折句都供了，这里折 none＝回退卡念不出退哪颗回哪版，人批盲票。
+  if (f.kind === 'restoreSnapshot') return { kind: 'restoreSnapshot', target: String(f.target ?? ''), seq: Number(f.seq ?? 0) };
   return { kind: 'none' };
 }
 

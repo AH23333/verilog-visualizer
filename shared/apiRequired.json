@@ -339,7 +339,14 @@
       "ms"
     ],
     "sim.wave": [],
-    "sim.inputs": []
+    "sim.inputs": [],
+    "host.listSnapshots": [
+      "path"
+    ],
+    "host.restoreSnapshot": [
+      "path",
+      "seq"
+    ]
   },
   "mcpArgTypes": {
     "bindings.audit": {
@@ -448,6 +455,13 @@
       "base64": "string",
       "defaultName": "string",
       "mime": "string"
+    },
+    "host.listSnapshots": {
+      "path": "string"
+    },
+    "host.restoreSnapshot": {
+      "path": "string",
+      "seq": "number"
     },
     "host.setDocBindings": {
       "docName": "string",
