@@ -356,7 +356,8 @@
     "host.setConfig": [
       "key",
       "value"
-    ]
+    ],
+    "host.initProject": []
   },
   "mcpArgTypes": {
     "bindings.audit": {
@@ -488,6 +489,7 @@
         "boolean"
       ]
     },
+    "host.initProject": {},
     "host.setDocBindings": {
       "docName": "string",
       "bindings": "object"

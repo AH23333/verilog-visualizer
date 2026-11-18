@@ -1683,6 +1683,15 @@
       "note": "R505：value 类型枪（string/number/boolean 并集档塞数组）——类型闸拒，零落盘；深验（名册/上下限）在点头之后的 handler，差分两翼恒拒打不进去＝由 host.updateConfig 的两壳行为格背书（同一颗写路径本体）"
     },
     {
+      "id": "host.initProject.normal",
+      "tool": "host.initProject",
+      "args": {},
+      "expect": {
+        "ok": true
+      },
+      "note": "R506（#193 A8 工程初始化）：零参免审批（fs.createFile 先例——建协议自己的两颗常量、无覆盖面）＝两翼真效应：净根上幂等建 .vv 两件（project.json＋.gitignore 模板，已存在一颗不覆），回 {created, kept}（根相对名——扩展翼 handler 把 uri.path 归一成根相对名＝两翼同形）。案间无泄漏：差分台每案 fresh machine／fresh temp root，.vv 均不存在⇒ created 恒两件"
+    },
+    {
       "id": "surface.compile.auditBindings",
       "tool": "compile.auditBindings",
       "args": {

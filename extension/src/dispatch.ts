@@ -976,4 +976,26 @@ export function registerRpcTools(): void {
       handler: async (ctx, args, caller) => updateConfigBody(ctx, args, caller, 'host.setConfig'),
     });
   }
+  // R506（#193·A8）：host.initProject＝工程初始化上 mcp 面。语义主人＝vvProject.ts 的 initProject
+  //  （命令 `verilogViz.initProject` 同一颗本体）；这里只做两件：调本体＋把 created/kept 的 uri.path
+  //  归一成**根相对名**——桌面 init_project_at 回根相对名，两翼差分（host.initProject.normal）要同形。
+  //  ⚠ 归一⛔ 挪进 vvProject：人面命令的回包照旧吃 uri.path（无其他消费者），在 handler 这一层归一
+  //  ＝只动 mcp 面。零参（靶根＝工程根）；免审批（契约无 requiresApproval——fs.createFile 同款先例：
+  //  建协议自己的两颗常量、无覆盖面）；动态 import：vvProject 静态 import 了本档的 projectRoot
+  //  （apiAudit 那颗先例）。
+  if (!getTool('host.initProject')) {
+    registerTool({
+      id: 'host.initProject',
+      title: '初始化 .vv 工程骨架（幂等）',
+        description: '幂等建 .vv 工程骨架两件：工程档案（协议模板）＋.gitignore（本机/易失不提交的规则表）。已存在的文件一颗不覆（手编内容神圣），只补缺；回 created/kept 两列根相对名。零参（靶根＝工程根）；免审批——建的是协议自己的两颗常量、无覆盖面。',
+      schema: { type: 'object', properties: {} },
+      handler: async (ctx) => {
+        const { initProject } = await import('./vvProject');
+        const rootPath = projectRoot(ctx).path;
+        const rel = (p: string) => (rootPath && p.startsWith(`${rootPath}/`) ? p.slice(rootPath.length + 1) : p);
+        const r = await initProject(ctx);
+        return { created: r.created.map(rel), kept: r.kept.map(rel) };
+      },
+    });
+  }
 }

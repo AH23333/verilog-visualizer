@@ -7738,7 +7738,7 @@ audit/
 /// （根相对名）。后续阶段文件（env.json/api.grants.json/branch-B 目录）⛔ 提前创建。
 /// ⚠ `.vv` 在跳目录集里（点开头另判）——这里**有意**不走 `refuse_excluded_dirs`：目标是协议自己
 /// 的两颗常量，⛔ 是用户输入；用户路径那族（createFile/createFolder）照旧拒 `.vv/`，两不混淆。
-fn init_project_at(root: &Path) -> Result<Value, String> {
+pub(crate) fn init_project_at(root: &Path) -> Result<Value, String> {
     let vv = root.join(".vv");
     fs::create_dir_all(&vv).map_err(|e| errf("HANDLER_ERROR", format!("initProject 没建：.vv/ 建不成（{e}）")))?;
     let targets: [(&str, &str); 2] = [

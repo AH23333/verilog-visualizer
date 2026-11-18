@@ -33,17 +33,17 @@
   },
     {
      "file": "src-tauri/src/gates.rs",
-      "anchor": "assert_eq!(tools.len(), 89,",
-      "number": 89,
-      "owner": "contractTotal",
-      "why": "产品账那颗 assert（改一张工具账必响）——现读 62→82：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）／#13 P3-a＝75（user.installTool/user.runTool——扩展壳先落 mcp 面直发，桌面跟进归梯队）／#13 P3-b＝78（user.listTools/rollbackTool/uninstallTool——管理面三颗同风 mcp 面直发）／R488＝79（graph.expr——.djs 折 assign 链三件套，两壳同臂）／R489＝80（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）／R492＝81（sys.reloadHost——§8.4-1 宿主重启，两壳同臂）／R493＝82（sys.runTests——§8.4-2 测试窄门，两壳同臂）／R502＝88（sim.toggle/step/reset/speed/wave/inputs——A1 画布仿真控制族，mcp 面直发，两壳同臂）／R505＝89（host.setConfig——A6 设置写：宿主配置回写升 agent 面，mcp-only，requiresApproval true，两壳同臂）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
+      "anchor": "assert_eq!(tools.len(), 90,",
+       "number": 90,
+       "owner": "contractTotal",
+       "why": "产品账那颗 assert（改一张工具账必响）——现读 62→82：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）／#13 P3-a＝75（user.installTool/user.runTool——扩展壳先落 mcp 面直发，桌面跟进归梯队）／#13 P3-b＝78（user.listTools/rollbackTool/uninstallTool——管理面三颗同风 mcp 面直发）／R488＝79（graph.expr——.djs 折 assign 链三件套，两壳同臂）／R489＝80（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）／R492＝81（sys.reloadHost——§8.4-1 宿主重启，两壳同臂）／R493＝82（sys.runTests——§8.4-2 测试窄门，两壳同臂）／R502＝88（sim.toggle/step/reset/speed/wave/inputs——A1 画布仿真控制族，mcp 面直发，两壳同臂）／R505＝89（host.setConfig——A6 设置写：宿主配置回写升 agent 面，mcp-only，requiresApproval true，两壳同臂）／R506＝90（host.initProject——A8 工程初始化：幂等建 .vv 骨架两件（project.json＋.gitignore 模板），零参免审批（fs.createFile 先例），mcp-only，两壳同臂）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
     },
     {
-       "file": "src-tauri/src/mcpserver.test.rs",
-           "anchor": "assert_eq!(tools.len(), 73,",
-           "number": 73,
-      "owner": "desktopRegistry",
-      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌；R456＝56（res.searchProject＋fs.appendTextFile 补桌面臂，豁免集清零）——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂）；R488＝57（graph.expr——两壳同臂）；R489＝58（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）；R492＝59（sys.reloadHost——§8.4-1 宿主重启：write_tool 臂 spawn 分离线程 750ms 后 app.restart()，回包 {restarting:true} 先走，两壳同臂）；R493＝60（sys.runTests——§8.4-2 测试窄门：write_tool 臂 run_tests 白名单只放 pnpm test/cargo test，帽 300s，两壳同臂））；R496＝62（fs.copyPath＋fs.revealInOS——ui→mcp 升面批：剪贴板写＋explorer 亮颗，两壳同臂）；R502＝68（sim.* 六颗——A1 画布仿真族：sim_push_tool 同芯校验＋canvas_ack 回执等待表回程路，两壳同臂）；R503＝70（host.listSnapshots/host.restoreSnapshot 两颗——A7 前半刀·全刀翻案：R289 已入产品册，本轮升 pub(crate)＋桌面注册表读/写两臂＋审批事实，两壳同臂）；R504＝72（host.openDoc/host.jumpToSource 两颗——A4 导航批：open_doc_rel_of 校验半＋BridgeHost::open_doc 效应半（生产＝open_doc_effect）、jump_to_source_mcp 直调（reveal_in_os_mcp 同款），只读零副作用免审批，两壳同臂）；R505＝73（host.setConfig——A6 设置写：TauriHost::write_tool setConfig 臂直调 protocol::update_config_at（RPC 桥 updateConfig 同一颗本体），requiresApproval true 配 approval::facts_for 的 setConfig 事实形，两壳同臂）"
+        "file": "src-tauri/src/mcpserver.test.rs",
+            "anchor": "assert_eq!(tools.len(), 74,",
+            "number": 74,
+       "owner": "desktopRegistry",
+       "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌；R456＝56（res.searchProject＋fs.appendTextFile 补桌面臂，豁免集清零）——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂）；R488＝57（graph.expr——两壳同臂）；R489＝58（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）；R492＝59（sys.reloadHost——§8.4-1 宿主重启：write_tool 臂 spawn 分离线程 750ms 后 app.restart()，回包 {restarting:true} 先走，两壳同臂）；R493＝60（sys.runTests——§8.4-2 测试窄门：write_tool 臂 run_tests 白名单只放 pnpm test/cargo test，帽 300s，两壳同臂））；R496＝62（fs.copyPath＋fs.revealInOS——ui→mcp 升面批：剪贴板写＋explorer 亮颗，两壳同臂）；R502＝68（sim.* 六颗——A1 画布仿真族：sim_push_tool 同芯校验＋canvas_ack 回执等待表回程路，两壳同臂）；R503＝70（host.listSnapshots/host.restoreSnapshot 两颗——A7 前半刀·全刀翻案：R289 已入产品册，本轮升 pub(crate)＋桌面注册表读/写两臂＋审批事实，两壳同臂）；R504＝72（host.openDoc/host.jumpToSource 两颗——A4 导航批：open_doc_rel_of 校验半＋BridgeHost::open_doc 效应半（生产＝open_doc_effect）、jump_to_source_mcp 直调（reveal_in_os_mcp 同款），只读零副作用免审批，两壳同臂）；R505＝73（host.setConfig——A6 设置写：TauriHost::write_tool setConfig 臂直调 protocol::update_config_at（RPC 桥 updateConfig 同一颗本体），requiresApproval true 配 approval::facts_for 的 setConfig 事实形，两壳同臂）；R506＝74（host.initProject——A8 工程初始化：TauriHost::write_tool initProject 臂直调 protocol::init_project_at（桌面 rpc 桥同一实现体），零参免审批（fs.createFile 先例），回 {created, kept}（根相对名），两壳同臂）"
    },
    {
     "file": "shared/hostConfig.ts",
@@ -67,11 +67,11 @@
     "why": "编辑器 declare 的那批键数（17→18＝并行线加 `mcp.allowOutsideProject`；18→19＝CO-H1 加 compile.timeoutMs；同一句里另一颗数由 foldRoster 管，见下一条）"
    },
     {
-     "file": "tests/unit/differentialRig.test.ts",
-      "anchor": "且 mcp 面 73 颗逐颗有案",
-           "number": 73,
-        "owner": "contractMcp",
-        "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红；R489 起 58＝circuits.patchCell 入语料 NOT_APPROVED 案；R492 起 59＝sys.reloadHost 入语料 NOT_APPROVED 案；R493 起 60＝sys.runTests 入语料 NOT_APPROVED 案；R496 起 62＝fs.copyPath/fs.revealInOS 两颗 ui→mcp 升面入语料 blankuri 案，同批销 surface.fs.* 两支旧拒单探针）；R502 起 68＝sim.* 六颗入语料 badcanvas／missing／range 拒单族（A1 仿真族——有效支要活画布回执，语料只收拒单）；R503 起 70＝host.listSnapshots/host.restoreSnapshot 入语料八案（A7 前半刀·全刀翻案——读面四支：normal/empty/missing/badtype；回写逃生门四支：审批恒拒收 NOT_APPROVED、实参两闸收 BAD_ARGS）；R504 起 72＝host.openDoc/host.jumpToSource 入语料六案（A4 导航批——missing/badtype/absent 拒单三支各两颗：开档正常案在扩展翼撞 command not found（差分台不 activate），跳源成功支两翼都真起窗，语料均只收拒单（R502 sim.* 先例））；R505 起 73＝host.setConfig 入语料三案（A6 设置写——normal 收 NOT_APPROVED（审批恒拒）：「允许」人面直调；missing/badtype 收 BAD_ARGS（审批前实参两闸），语料只收拒单（R503 回写逃生门同风））"
+      "file": "tests/unit/differentialRig.test.ts",
+       "anchor": "且 mcp 面 74 颗逐颗有案",
+            "number": 74,
+         "owner": "contractMcp",
+         "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红；R489 起 58＝circuits.patchCell 入语料 NOT_APPROVED 案；R492 起 59＝sys.reloadHost 入语料 NOT_APPROVED 案；R493 起 60＝sys.runTests 入语料 NOT_APPROVED 案；R496 起 62＝fs.copyPath/fs.revealInOS 两颗 ui→mcp 升面入语料 blankuri 案，同批销 surface.fs.* 两支旧拒单探针）；R502 起 68＝sim.* 六颗入语料 badcanvas／missing／range 拒单族（A1 仿真族——有效支要活画布回执，语料只收拒单）；R503 起 70＝host.listSnapshots/host.restoreSnapshot 入语料八案（A7 前半刀·全刀翻案——读面四支：normal/empty/missing/badtype；回写逃生门四支：审批恒拒收 NOT_APPROVED、实参两闸收 BAD_ARGS）；R504 起 72＝host.openDoc/host.jumpToSource 入语料六案（A4 导航批——missing/badtype/absent 拒单三支各两颗：开档正常案在扩展翼撞 command not found（差分台不 activate），跳源成功支两翼都真起窗，语料均只收拒单（R502 sim.* 先例））；R505 起 73＝host.setConfig 入语料三案（A6 设置写——normal 收 NOT_APPROVED（审批恒拒）：「允许」人面直调；missing/badtype 收 BAD_ARGS（审批前实参两闸），语料只收拒单（R503 回写逃生门同风））；R506 起 74＝host.initProject 入语料一案（A8 工程初始化——normal 真效应：零参免审批＝两翼真落 .vv 两件（幂等，回 {created, kept} 根相对名；扩展翼 handler 归一 uri.path），语料首颗写面 ok 支——真效应归差分语料成对钉）"
     },
    {
     "file": "shared/hostConfig.ts",

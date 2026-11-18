@@ -811,6 +811,17 @@
       "idempotent": true,
       "since": "0.8.0"
     },
+    "host.initProject": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "initProject",
+      "returns": "created:string[], kept:string[]",
+      "idempotent": false,
+      "since": "0.8.0"
+    },
     "graph.loops": {
       "perm": "read",
       "sideEffects": "none",

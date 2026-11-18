@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **87** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **88** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -58,6 +58,7 @@
 | `host.getAllBindings` | Read binding chain | read | none | rpc | — | `getAllBindings` | 0.1.0 |
 | `host.getConfig` | Read host config | read | none | rpc/mcp | — | `getConfig` | 0.1.0 |
 | `host.importLegacyData` | One-time legacy data migration | file-write | file-write | rpc/mcp | **HITL** | `importLegacyData` | 0.1.0 |
+| `host.initProject` | Initialize the .vv project skeleton (idempotent) | file-write | file-write | mcp | — | `initProject` | 0.8.0 |
 | `host.jumpToSource` | Jump to source line | read | none | rpc/mcp | — | `jumpToSource` | 0.1.0 |
 | `host.listDocs` | List project .djs documents | read | none | rpc | — | `listDocs` | 0.5.0 |
 | `host.listSnapshots` | List the versions this file kept (rollback-net consumer) | read | none | rpc/mcp | — | `listSnapshots` | 0.5.3 |
@@ -1458,6 +1459,23 @@ One-time migration of legacy localStorage entries (idempotent because existing f
 
 ```ts
 string[]
+```
+
+### `host.initProject` — Initialize the .vv project skeleton (idempotent)
+
+Idempotently creates the two .vv project-skeleton files: the project file (the protocol template) plus .gitignore (the rules table for machine-local/volatile files that stay uncommitted). Files that already exist are never overwritten (hand-edited content is sacred) — only missing ones are filled in; the reply carries created/kept as two lists of root-relative names. Zero arguments (the target root is the project root); approval-free — it creates the protocol’s own two constants, with nothing to overwrite.
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+created:string[], kept:string[]
 ```
 
 ### `host.jumpToSource` — Jump to source line

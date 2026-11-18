@@ -972,6 +972,21 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_set_config,
     },
     DesktopTool {
+        // R506（#193·A8）：工程初始化上 mcp 面。实体＝protocol::init_project_at（与桌面 rpc 桥
+        // 同一实现体，语义主人＝扩展壳 vvProject.ts 的命令 verilogViz.initProject）：幂等建 .vv
+        // 骨架两件（工程档案＋.gitignore 模板），已存在**一颗不覆**（手编内容神圣）只补缺，
+        // 回 {created, kept}（根相对名）。零参（靶根＝工程根，无路径输入面）；免审批＝fs.createFile
+        // 同款先例（建的是协议自己的两颗常量、无覆盖面——已存在即 kept）。
+        id: "host.initProject",
+        title: "初始化 .vv 工程骨架（幂等）",
+        description: "幂等建 .vv 工程骨架两件：工程档案（协议模板）＋.gitignore（本机/易失不提交的规则表）。已存在的文件一颗不覆（手编内容神圣），只补缺；回 created/kept 两列根相对名。零参（靶根＝工程根）；免审批——建的是协议自己的两颗常量、无覆盖面。",
+        returns: "created:string[], kept:string[]",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: false,
+        schema: schema_empty,
+    },
+    DesktopTool {
         // R250／#176：T3 逃生舱（AGENT_ARCH_DECISION §10）。域落既有 sys（八域词表封闭，shell 新域要过协议 minor 评审，⛔ 插队）。
         // 与扩展壳 toolsShell.ts 同枪：requires_approval 恒真＝每枪过浮卡；perm process 在册枚举。
         id: "sys.exec",
@@ -1904,6 +1919,9 @@ impl BridgeHost for TauriHost {
             // R505（#193·A6）：agent 侧设置写——root-only 实体直调（与 RPC 桥 updateConfig 同一颗本体：
             // 推送＝push_desktop_op 的 configChanged；回包＝新鲜 getConfig 同形）。
             "host.setConfig" => crate::protocol::update_config_at(&self.root, &|op| crate::protocol::push_desktop_op(&self.app, &state, op), args.clone()).map(|v| (v, false)),
+            // R506（#193·A8）：工程初始化——root-only 实体直调（与桌面 rpc 桥同一实现体；
+            // 免审批（fs.createFile 先例），零参，回 {created, kept}）。
+            "host.initProject" => crate::protocol::init_project_at(&self.root).map(|v| (v, false)),
             "sys.exec" => run_shell(&self.root, args).map(|v| (v, false)),
             "sys.runTests" => run_tests(&self.root, args).map(|v| (v, false)),
             "sys.reloadHost" => {
@@ -4736,7 +4754,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
+        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "host.initProject" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
