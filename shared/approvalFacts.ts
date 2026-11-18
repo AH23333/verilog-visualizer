@@ -29,7 +29,7 @@ import { utf8Bytes } from './utf8Len';   // 那颗 `bytes` 的单位主人（#17
  *  ⛔ 当死文案摘）。
  *  ⚠ `user.*` 事实的 sha/在册版归调用方预计算（`ApprovalPre`）——本档被桌面 webview 打包，⛔ 碰 node 依赖；
  *  user.* 的成对夹具住 `shared/userToolFactsFixtures.json`（vitest ②b 与 cargo `user_tool_facts_match_shared_fixtures` 两翼同吃）。 */
-export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'host.restoreSnapshot', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool', 'circuits.patchCell'];
+export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'host.restoreSnapshot', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool', 'circuits.patchCell', 'host.setConfig'];
 
 export type ApprovalFacts =
   | { kind: 'none' }
@@ -57,6 +57,10 @@ export type ApprovalFacts =
   /** R503（#193·R327 逃生门启用）：回退网消费端上 mcp 面——退哪颗档（target）回哪一版（seq）。
    *  「盖掉什么、盖回成什么」走 diff 预览那颗键（事件体 `diff`／扩展壳 `diffPreview` 钩），⛔ 折进 facts。 */
   | { kind: 'restoreSnapshot'; target: string; seq: number }
+  /** R505（#193·A6 设置写）：agent 侧设置写通道——改哪颗键成什么值（审批事实第 12 颗）。
+   *  value 原样进票（string|number|boolean——写面名册的类型闸在 handler，卡面⛔ 预判）；
+   *  键名册外／类型不合的拒单在点头之后的实现体里响（facts 是纯函数实参折叠）。 */
+  | { kind: 'setConfig'; key: string; value: string | number | boolean }
   /** 本机信任域③（2026-11-08）：桌面 `agent_oc_rewind` 的回滚确认卡事实形——Rust 侧
    *  `agent_oc.rs::rewind_gate` 现已在供（files＝现文↔检查点影子的全量差册；preRewindSnapshot＝
    *  回滚前自动保全承诺，保全落不成＝宿主拒动＝这句永远真）。
@@ -121,6 +125,11 @@ export function approvalFacts(tool: string, args: Record<string, unknown> | unde
       // R503（#193）：R327 逃生门按原文启用——与 fs.writeTextFile 同一套事实形；seq 非整数码
       // 如实交 0（类型歪在形状闸先响；这里⛔ 拒单——facts 是纯函数实参折叠）。
       return { kind: 'restoreSnapshot', target: str(a.path), seq: typeof a.seq === 'number' && Number.isInteger(a.seq) ? a.seq : 0 };
+    case 'host.setConfig': {
+      // R505（#193·A6）：value 原样进票（三型之外如实交空串——类型闸在 handler）。
+      const v = a.value;
+      return { kind: 'setConfig', key: str(a.key), value: typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : '' };
+    }
     case 'host.importLegacyData': {
       const items = Array.isArray(a.items) ? a.items : [];
       let bytes = 0;
@@ -176,6 +185,9 @@ export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
     case 'restoreSnapshot':
       // R503（#193·R327 逃生门启用）：回退卡的点名句——退哪颗回哪版（盖掉什么、盖回成什么归 diff 预览）。
       return t('把 {target} 退回第 {seq} 版（覆写当前内容；覆写前自动留版，退错了再点一次就回来）', { target: f.target, seq: f.seq });
+    case 'setConfig':
+      // R505（#193·A6 设置写）：设置卡的点名句——改哪颗键成什么值（名册验在点头之后）。
+      return t('把设置 {key} 改成 {value}（写进 .vscode/settings.json；活画布当场收新值）', { key: f.key, value: String(f.value) });
     case 'delete':
       return t('删除 {target}（进回收站；指向它的绑定与电路名随清）', { target: f.target });
     case 'patchCell':

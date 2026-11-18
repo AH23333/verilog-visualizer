@@ -740,7 +740,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       'fs.appendTextFile', 'fs.createFile', 'fs.createFolder',
       'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
       // R503：host.restoreSnapshot（A7 前半刀·全刀翻案——快照回写逃生门（R327），每枪过 HITL）。
-      'host.copyToSandbox', 'host.importLegacyData', 'host.restoreSnapshot', 'host.saveExportFile', 'host.setDocBindings',
+      'host.copyToSandbox', 'host.importLegacyData', 'host.restoreSnapshot', 'host.saveExportFile', 'host.setConfig', 'host.setDocBindings',
       // R502 A1：sim.* 六颗（画布仿真族——sideEffects=process：驱动活画布执行、⛔ 落盘；回程＝canvas_ack 回执等待表，两壳同臂）。
       'sim.toggle', 'sim.step', 'sim.reset', 'sim.speed', 'sim.wave', 'sim.inputs',
       // R250／#176：T3 逃生舱 sys.exec（契约 sideEffects=process、mcp 面在册）——旧册漏它是因为它当时是

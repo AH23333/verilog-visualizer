@@ -1839,6 +1839,32 @@
       "why": "R504（#193 A4 导航批）升 mcp：成功支＝真起系统默认程序（explorer/编辑器窗，宿主全局态，cargo 每跑一遍弹一扇＝打不得，fs.revealInOS 同款）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
       "pinned": "回包形状归契约 returns（null）＋cargo jump_to_source_mcp 经 jump_to_source_at 的行为格（缺 file BAD_ARGS／越界 api_rel 拒／不在场 NOT_FOUND 说清是哪颗，protocol.rs 既有单测）＋扩展翼 dispatch jumpToSource 臂（vscode 桩 showTextDocument/revealRange 真打）",
       "pairWhy": "R504 升 mcp：成功支两翼都打不得（桌面真起 explorer、扩展翼真开编辑器滚行——差分台不 activate 且拒单外无同形正常案）；拒单支两翼在差分语料成对（host.jumpToSource.missing/.badtype/.absent——扩展翼 R504 补在场预检后两壳同码 NOT_FOUND）"
+    },
+    {
+      "id": "host.setConfig",
+      "how": "bridge",
+      "args": {
+        "key": "sandbox.gridSize",
+        "value": 40
+      },
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "agent",
+        "bindings",
+        "compile",
+        "ignored",
+        "languageRaw",
+        "sandbox",
+        "sourceError",
+        "sourceKind",
+        "sourcePath"
+      ],
+      "note": "R505（#193 A6 设置写）：host.setConfig 上桌面 mcp 名册——TauriHost::write_tool setConfig 臂直调 protocol::update_config_at（与 RPC 桥 updateConfig 同一颗本体：validate_setting→update_settings_file→push configChanged→回新鲜 get_config），requiresApproval true＝每枪一张 HITL 卡（approval::facts_for 的 setConfig 事实形＝改哪颗键成什么值，无 diff 预览键——设置写的「看改动」就是键值对本身）。种子为零（update_config_at 自建 .vscode/settings.json）；FacesHost 预置点头＝deep_sweep ①真过闸。成对翼两壳真打同一行 wire（modalChoice 预置「允许」；扩展翼写 Workspace 靶＝vscode 桩 in-memory，两翼比键集不比值）"
     }
   ],
   "_exempt口径": "2026-11-07 P3-e 收尾（扩展壳线报）：fs.appendTextFile／res.searchProject 是**桌面未实现**的豁免——旧形只躺在 cargo 差集尺的测试体常量（DESKTOP_MCP_EXEMPT）里，「谁在豁免」要读测试源码才知道＝账面看不见。本段＝那份账的账面形态：cargo 面册尺把本段与 DESKTOP_MCP_EXEMPT 两向钉等（一边销账/加账另一边没跟＝红），扩展壳成对尺钉每行 why/pinned 非空＋不与真打条目重名＋契约里真有其颗。⚠ 豁免颗⛔ 占 tools 条目：tools 里的 how=excluded＝桌面在册而台架摆不出翼；本段＝桌面注册表里根本没有它（差集尺的射程）。豁免销账的那一天＝桌面上桌那一批同批摘本行。",

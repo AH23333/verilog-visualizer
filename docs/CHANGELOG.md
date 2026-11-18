@@ -5092,7 +5092,7 @@ vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐�
   ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
   且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
 - **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
-  旧形状＝同一颗 id 在两壳回答两个问题（全册 88 颗·R198 当时是 53→R250 现读 60 vs 本壳 11 颗——现读句形按 R198 自打先例），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 89 颗·R198 当时是 53→R250 现读 60 vs 本壳 11 颗——现读句形按 R198 自打先例），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
   数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
 - **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
   而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
@@ -5150,7 +5150,7 @@ vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐�
 
 ### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
 桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
-  其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 88 颗（R198 登记时为 53、R250 现读 60）、桌面交回自家 11 颗（R250 现读），
+  其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 89 颗（R198 登记时为 53、R250 现读 60）、桌面交回自家 11 颗（R250 现读），
 外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
 
 ---

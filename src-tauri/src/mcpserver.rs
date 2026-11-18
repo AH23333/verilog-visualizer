@@ -360,6 +360,15 @@ fn schema_jump_source() -> Value {
         "line": { "type": "number", "description": "0-based（编辑器口径；桌面壳起系统默认程序——行号那半桌面跳不动＝账上真话）" }
     } })
 }
+/// R505（#193·A6 设置写）：agent 侧设置写通道——key/value 与 host.updateConfig 同形
+/// （必填归名册 apiRequired.json 的 mcp 段；value 三型＝写面名册那排标量的并集，
+/// 深验在 `validate_setting`——点头之后按名册逐颗判，schema 这里⛔ 预判）。
+fn schema_set_config() -> Value {
+    json!({ "type": "object", "properties": {
+        "key": { "type": "string", "description": "要改的那颗键（写面名册内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND）" },
+        "value": { "type": ["string", "number", "boolean"], "description": "新值——写前按写面名册逐颗验（类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why）" }
+    } })
+}
 fn schema_self_check() -> Value {
     json!({ "type": "object", "properties": {
         "probe": {
@@ -945,6 +954,22 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "none",
         requires_approval: false,
         schema: schema_jump_source,
+    },
+    DesktopTool {
+        // R505（#193·A6 设置写）：agent 侧设置写通道。⚠ 为什么不直接给 host.updateConfig 翻
+        // mcp 面：那颗的 rpc 线是 SettingsPanel／设置页的人面通道，而扩展壳 rpc 线与 mcp 线
+        // 同过审批闸——requiresApproval 翻上去＝人被自己的设置页拦住。所以 agent 侧单开这颗：
+        // requires_approval 恒真＝每枪过 HITL 浮卡（facts_for 的 setConfig 事实形＝改哪颗键成
+        // 什么值）；实体＝protocol::update_config_at（与 RPC 桥的 updateConfig 同一颗本体、
+        // 同一套拒单：key 空 BAD_ARGS／名册外 NOT_FOUND／类型不合 VALUE_REJECTED）。
+        id: "host.setConfig",
+        title: "改宿主配置（agent 面）",
+        description: "就地改一颗 verilogViz 设置（agent 通道）：key＝写面名册内的相对名（空串＝BAD_ARGS，名册外＝NOT_FOUND）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why）。写靶＝工程 .vscode/settings.json（JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖）；写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形。每枪过 HITL 审批卡，点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。",
+        returns: "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
+        perm: "config-write",
+        side_effects: "config-write",
+        requires_approval: true,
+        schema: schema_set_config,
     },
     DesktopTool {
         // R250／#176：T3 逃生舱（AGENT_ARCH_DECISION §10）。域落既有 sys（八域词表封闭，shell 新域要过协议 minor 评审，⛔ 插队）。
@@ -1876,6 +1901,9 @@ impl BridgeHost for TauriHost {
             "host.importLegacyData" => crate::protocol::import_legacy(&self.app, &state, args.clone()).map(|v| (v, false)),
             // R503（#193）：回退面——root-only 实体直调（与 RPC 桥 route 那颗同一实现体，⛔ 复制第二份）。
             "host.restoreSnapshot" => crate::protocol::restore_snapshot_at(&self.root, args.clone()).map(|v| (v, false)),
+            // R505（#193·A6）：agent 侧设置写——root-only 实体直调（与 RPC 桥 updateConfig 同一颗本体：
+            // 推送＝push_desktop_op 的 configChanged；回包＝新鲜 getConfig 同形）。
+            "host.setConfig" => crate::protocol::update_config_at(&self.root, &|op| crate::protocol::push_desktop_op(&self.app, &state, op), args.clone()).map(|v| (v, false)),
             "sys.exec" => run_shell(&self.root, args).map(|v| (v, false)),
             "sys.runTests" => run_tests(&self.root, args).map(|v| (v, false)),
             "sys.reloadHost" => {
@@ -4708,7 +4736,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
+        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),

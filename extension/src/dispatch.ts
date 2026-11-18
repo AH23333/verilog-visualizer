@@ -270,6 +270,42 @@ async function projectSettingsTable(context: vscode.ExtensionContext): Promise<{
   return { table: v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}, error: null };
 }
 
+/**
+ * R203/#155：就地改一颗设置的**成功支本体**（写前验证→Workspace 靶→回新鲜 getConfig）。
+ * R505（#193·A6 设置写）起两颗面共用这一颗本体：`host.updateConfig`（rpc·人面直调）与
+ * `host.setConfig`（mcp·agent 面）——同一套写面名册验、同一颗写靶、同一个回包。
+ * ⛔ 复制第二份判法：分叉＝两壳同判那句话变空话。面别只进拒单文案（`face` 那颗），
+ * 审批卡由 executeTool 按契约 requiresApproval 自动发（approvalFacts 第 12 颗）。
+ * R236/#171：验证改问**写面名册**那颗主人 `validateVVWrite`——旧形问的是 `foldVVSettings`，
+ * 而折叠只认得上屏那 15 颗：拿它验一颗"只写不折"的键（`language`）时 `ignored` 恒空＝**什么值都放行**，
+ * 那一格本来会静悄悄写进用户的档（同一族第一颗＝R234 的"册子在册而实现体⛔ 问"）。
+ * 写靶＝Workspace（`.vscode/settings.json`）——与桌面同一份店，出处故事两边同句。
+ */
+async function updateConfigBody(context: vscode.ExtensionContext, args: any, caller: ToolCaller, face: string): Promise<unknown> {
+  const key = String(args.key ?? '');
+  // R320／#193①：空串 key 在两壳都该是形状拒（BAD_ARGS）——必填闸只管「在场」，空串也算在场，
+  // 这格形状在臂里验（桌面 `update_config_at` 同一句）；旧形这里漏验 ⇒ 空串溜进名册查询回 NOT_FOUND
+  // ＝两壳同一发两种拒（ BAD_ARGS ⇄ NOT_FOUND ），码就分家了。
+  if (!key) {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${face}：key ⛔ 是空串（必填空串也算在场，形状在这里验）`, '',
+      'key 要名册内那颗键的真名（getConfig 交回的那批）——空串既不是键名也不是恢复默认的手势');
+  }
+  const verdict = validateVVWrite(key, args.value);
+  if (!verdict.ok) {
+    if (verdict.why === 'unknown') {
+      throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${face}：没这颗键（${key}）——名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写`, '',
+        '名册外的名字⛔ 写：getConfig 交回的键名照抄一颗；这一发没写任何东西');
+    }
+    throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] ${face}：${key} 没写成（${verdict.why}）`, '',
+      '按错误消息里那档（类型／上下限／名单）改值再写——值没落盘');
+  }
+  await vscode.workspace.getConfiguration('verilogViz').update(key, verdict.value, vscode.ConfigurationTarget.Workspace);
+  // ⛔ 这里再喊一次 broadcastConfigChanged：`update()` 本身会走 extension.ts 那颗
+  // onDidChangeConfiguration watcher（affectsConfiguration('verilogViz') ⇒ broadcast）——
+  // 写两次＝活画布收双推（R203 束1 第一跑实测：pushes 断言 2≠1 当场红）。
+  return dispatchCore(context, 'getConfig', {}, caller);
+}
+
 async function dispatchCore(context: vscode.ExtensionContext, method: string, args: any, caller: ToolCaller): Promise<unknown> {
   // 闸（surfaces/grants/HITL）与实参必填检查都⛔ 在这里——统一由 executeTool 过（见上面那段）。
   // 本函数只剩"按名字干活"；名字⛔ 在名册上时 executeTool 的 handler 查账也会挡下。
@@ -305,34 +341,11 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       };
     }
 
+    // R505（#193·A6 设置写）：host.setConfig（agent 面·mcp 单开）与 updateConfig 同一颗本体——
+    // 本体提炼在 `updateConfigBody`（面别只进拒单文案），host.setConfig 的登记在 registerRpcTools 尾部。
     case 'updateConfig': {
-      // R203/#155：就地改一颗设置（写前验证→Workspace 靶→广播→回新鲜 getConfig）。
-      // R236/#171：验证改问**写面名册**那颗主人 `validateVVWrite`——旧形问的是 `foldVVSettings`，
-      // 而折叠只认得上屏那 15 颗：拿它验一颗"只写不折"的键（`language`）时 `ignored` 恒空＝**什么值都放行**，
-      // 那一格本来会静悄悄写进用户的档（同一族第一颗＝R234 的"册子在册而实现体⛔ 问"）。
-      // 写靶＝Workspace（`.vscode/settings.json`）——与桌面同一份店，出处故事两边同句。
-      const key = String(args.key ?? '');
-      // R320／#193①：空串 key 在两壳都该是形状拒（BAD_ARGS）——必填闸只管「在场」，空串也算在场，
-      // 这格形状在臂里验（桌面 `update_config_at` 同一句）；旧形这里漏验 ⇒ 空串溜进名册查询回 NOT_FOUND
-      // ＝两壳同一发两种拒（ BAD_ARGS ⇄ NOT_FOUND ），码就分家了。
-      if (!key) {
-        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] host.updateConfig：key ⛔ 是空串（必填空串也算在场，形状在这里验）', '',
-          'key 要名册内那颗键的真名（getConfig 交回的那批）——空串既不是键名也不是恢复默认的手势');
-      }
-      const verdict = validateVVWrite(key, args.value);
-      if (!verdict.ok) {
-        if (verdict.why === 'unknown') {
-          throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] host.updateConfig：没这颗键（${key}）——名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写`, '',
-            '名册外的名字⛔ 写：getConfig 交回的键名照抄一颗；这一发没写任何东西');
-        }
-        throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] host.updateConfig：${key} 没写成（${verdict.why}）`, '',
-          '按错误消息里那档（类型／上下限／名单）改值再写——值没落盘');
-      }
-      await vscode.workspace.getConfiguration('verilogViz').update(key, verdict.value, vscode.ConfigurationTarget.Workspace);
-      // ⛔ 这里再喊一次 broadcastConfigChanged：`update()` 本身会走 extension.ts 那颗
-      // onDidChangeConfiguration watcher（affectsConfiguration('verilogViz') ⇒ broadcast）——
-      // 写两次＝活画布收双推（R203 束1 第一跑实测：pushes 断言 2≠1 当场红）。
-      return dispatchCore(context, 'getConfig', {}, caller);
+      // R203/#155：就地改一颗设置（写前验证→Workspace 靶→广播→回新鲜 getConfig）——见 updateConfigBody。
+      return updateConfigBody(context, args, caller, 'host.updateConfig');
     }
 
     case 'saveExportFile': {
@@ -940,6 +953,27 @@ export function registerRpcTools(): void {
           restoreDiffPreview(projectRoot(ctx), String(a.path ?? ''), typeof a.seq === 'number' ? a.seq : 0),
       } : {}),
       handler: async (ctx, args, caller) => dispatchCore(ctx, method, args, caller),
+    });
+  }
+  // R505（#193·A6 设置写）：host.setConfig＝agent 侧设置写通道——契约面只有 mcp（⛔ RPC_METHODS：
+  //  rpc 投影对账锁（vscodeShell）不带它、SettingsPanel 人面也⛔ 被拦在自己的设置页外），所以这里
+  //  单独登记而⛔ 借上面那轮。schema 与桌面 schema_set_config 同形（必填 key/value；value 三型并集），
+  //  类型路径归 mcpArgTypes 册对账（mcpArgTypes.test.ts 量运行时真身）；审批卡由 executeTool 按契约
+  //  requiresApproval:true 自动发（approvalFacts 的 setConfig 事实形＝改哪颗键成什么值）。
+  if (!getTool('host.setConfig')) {
+    registerTool({
+      id: 'host.setConfig',
+      title: '改宿主配置（agent 面）',
+      description: 'R505（#193·A6 设置写）agent 侧的设置写通道：实参与 host.updateConfig 同形（key＝写面名册内的相对名＋value），写前同一颗名册验——名册外＝NOT_FOUND、类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why、key 空串＝BAD_ARGS；写靶同一家＝工程 .vscode/settings.json（桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖），写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）。⚠ 为什么不直接给 host.updateConfig 翻 mcp 面：这颗的 rpc 线是 SettingsPanel／设置页的人面通道，而扩展壳 rpc 线与 mcp 线同过审批闸（requiresApproval 翻上去＝人被自己的设置页拦住）——所以 agent 侧单开这颗：requiresApproval＝true，每枪过 HITL 审批卡（事实形＝改哪颗键成什么值，审批事实第 12 颗），点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。',
+      schema: {
+        type: 'object',
+        properties: {
+          key: { type: 'string', description: '要改的那颗键（写面名册内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND 拒单，那句里的颗数由名册现算）' },
+          value: { type: ['string', 'number', 'boolean'], description: '新值——先按写面名册逐颗验过再写（类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why；两颗 blankMeansUnset 字符串写空串＝没说）' },
+        },
+        required: ['key', 'value'],
+      },
+      handler: async (ctx, args, caller) => updateConfigBody(ctx, args, caller, 'host.setConfig'),
     });
   }
 }

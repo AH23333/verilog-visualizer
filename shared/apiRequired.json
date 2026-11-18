@@ -352,6 +352,10 @@
     ],
     "host.jumpToSource": [
       "file"
+    ],
+    "host.setConfig": [
+      "key",
+      "value"
     ]
   },
   "mcpArgTypes": {
@@ -475,6 +479,14 @@
     "host.jumpToSource": {
       "file": "string",
       "line": "number"
+    },
+    "host.setConfig": {
+      "key": "string",
+      "value": [
+        "string",
+        "number",
+        "boolean"
+      ]
     },
     "host.setDocBindings": {
       "docName": "string",

@@ -69,6 +69,10 @@ export function factsOf(ev: ApprovalEvent): ApprovalFacts {
   // R503（#193·A7 前半刀）：restoreSnapshot（快照回写逃生门——R327）——r422 同族第五颗：
   // 桌面 facts_for 与 shared 折句都供了，这里折 none＝回退卡念不出退哪颗回哪版，人批盲票。
   if (f.kind === 'restoreSnapshot') return { kind: 'restoreSnapshot', target: String(f.target ?? ''), seq: Number(f.seq ?? 0) };
+  // R505（#193·A6 设置写）：setConfig（agent 侧设置写通道）——r422 同族第六颗：value 原样进卡
+  //（string/number/boolean 之外折空串，与 shared/approvalFacts.ts 的 setConfig 臂同口径——
+  // 类型闸在点头之后的 handler，卡面⛔ 预判名册）。
+  if (f.kind === 'setConfig') return { kind: 'setConfig', key: String(f.key ?? ''), value: typeof f.value === 'string' || typeof f.value === 'number' || typeof f.value === 'boolean' ? f.value : '' };
   return { kind: 'none' };
 }
 

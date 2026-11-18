@@ -94,6 +94,14 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             "kind": "restoreSnapshot", "target": text("path"),
             "seq": args.get("seq").and_then(|v| v.as_u64()).unwrap_or(0),
         }),
+        // R505（#193·A6 设置写）：agent 侧设置写——改哪颗键成什么值。value 原样进票
+        //（string/number/boolean 之外如实交空串，镜像 shared/approvalFacts.ts 的 setConfig 臂；
+        // 深验在点头之后的 update_config_at——facts 是纯函数实参折叠，⛔ 预判名册）。
+        "host.setConfig" => {
+            let raw = args.get("value").cloned().unwrap_or_else(|| json!(""));
+            let value = if raw.is_string() || raw.is_number() || raw.is_boolean() { raw } else { json!("") };
+            json!({ "kind": "setConfig", "key": text("key"), "value": value })
+        }
         // #13 P3-e（USER_TOOLS §5）：user.* 两族——装一颗沙箱脚本（sha256 头＝脚本实算；字节＝str::len
         // 与 utf8Bytes 同口径）／卸一颗（在册版与指纹读 user_tools 名册；查无＝空串，拒单在名册闸先响）。
         "user.installTool" => {

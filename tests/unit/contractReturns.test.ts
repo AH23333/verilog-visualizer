@@ -201,6 +201,7 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'host.status': '活体读数面（桥在听/在途审批颗数随运行变）——两次调用可合法不同＝⛔ 进幂等 CALLS 逐格；形状与文案归 cargo status_json 臂＋r195 角标活验档两头钉',
     'host.agentRun': 'R344（用户硬尺②）：扩展壳臂摘除＝fire-and-forget 那杆枪⛔ 再存在；契约行留着喂桌面 rpc 线（同上），真跑归桌面 cargo agent.rs 那翼',
     'host.updateConfig': '写面（改设置档 .vscode/settings.json）：三档拒单（NOT_FOUND/VALUE_REJECTED/坏档拒写）与 Workspace 靶、广播、回包＝getConfig 同形由 extensionHost 的 R203 那格真打；桌面臂的 JSONC 保形由 cargo splice/validate 三格钉',
+    'host.setConfig': 'R505（#193 A6）写面（agent 面就地改设置，mcp 单开）：与 host.updateConfig 同一颗本体（extension/src/dispatch.ts 的 updateConfigBody）——回包＝新鲜 getConfig 同形、三档拒单与 Workspace 靶由 extensionHost R203 那格钉；拒单支两翼由差分语料 host.setConfig.normal/missing/badtype 成对；HITL 卡（requiresApproval）事实形由 approvalFactsPair ③ 钉，桌面臂＝TauriHost::write_tool 直调 protocol::update_config_at（cargo deep_sweep ①真过闸）',
     'host.revealLastExport': '回 ok:true 但要真 OS 文件管理器窗（归真机点验）；空态 NOT_FOUND 真话与"人面才记落点"由 tauriMirror ⑬ 与 cargo reveal 两臂钉',
     'host.restoreSnapshot': '写面（退回一版＝落笔＋自己也留版）：键名/新版号/退错可再退由 tests/unit/snapshotConsumer.test.ts 的 A③ 在假盘真打，两壳臂在场由该档 B① 钉，桌面臂归 cargo rollback 那组格',
     'bindings.set': '写面（落表）',

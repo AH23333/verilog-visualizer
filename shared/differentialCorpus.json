@@ -1645,6 +1645,44 @@
       "note": "R504：不在场的源档——扩展翼本刀补在场预检（stat 先于 openTextDocument）后与桌面 is_file 同码 NOT_FOUND（旧形交 vscode 原生错＝同一发两种拒，本刀对齐）"
     },
     {
+      "id": "host.setConfig.normal",
+      "tool": "host.setConfig",
+      "args": {
+        "key": "sandbox.gridSize",
+        "value": 40
+      },
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      },
+      "note": "R505（#193 A6 设置写）：agent 侧设置写通道——mcp 面单开、requiresApproval true＝每枪一张 HITL 卡（事实形＝改哪颗键成什么值）；差分两翼审批恒拒（DiffHost 摇头⇔桩无人点头）＝零落盘。写靶＝工程 .vscode/settings.json（两壳同一颗写路径本体）"
+    },
+    {
+      "id": "host.setConfig.missing",
+      "tool": "host.setConfig",
+      "args": {
+        "key": "sandbox.gridSize"
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R505：缺必填 value——必填闸拒（先于审批，零弹卡零落盘）"
+    },
+    {
+      "id": "host.setConfig.badtype",
+      "tool": "host.setConfig",
+      "args": {
+        "key": "sandbox.gridSize",
+        "value": []
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R505：value 类型枪（string/number/boolean 并集档塞数组）——类型闸拒，零落盘；深验（名册/上下限）在点头之后的 handler，差分两翼恒拒打不进去＝由 host.updateConfig 的两壳行为格背书（同一颗写路径本体）"
+    },
+    {
       "id": "surface.compile.auditBindings",
       "tool": "compile.auditBindings",
       "args": {

@@ -933,6 +933,8 @@ export const EN: Record<string, string> = {
   '在工程里跑测试：{suite} 那套整套全量；最长 300s，跑完交回结果': 'Runs the project\u2019s test suite: the entire {suite} suite; up to 300s, results returned when done',
   // R503（#193·R327 逃生门启用）：host.restoreSnapshot 审批卡事实句（renderApprovalFacts 的 restoreSnapshot 臂——两壳同键）
   '把 {target} 退回第 {seq} 版（覆写当前内容；覆写前自动留版，退错了再点一次就回来）': 'Restores {target} to version {seq} (overwrites the current content; the current version is snapshotted first, so a wrong restore can be restored again)',
+  // R505（#193·A6 设置写）：host.setConfig 审批卡事实句（renderApprovalFacts 的 setConfig 臂——两壳同键）
+  '把设置 {key} 改成 {value}（写进 .vscode/settings.json；活画布当场收新值）': 'Changes setting {key} to {value} (written into .vscode/settings.json; live canvases pick up the new value immediately)',
   '…另有 {rest} 颗未列名': '…plus {rest} more not listed',
   '（没给名字的旧档）': '(unnamed legacy save)',
   '拒绝': 'Deny',

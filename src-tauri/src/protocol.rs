@@ -761,7 +761,9 @@ fn push_siblings(app: &AppHandle, state: &State<AppState>) {
 /// 信封形状仍在这里一处拼（configChanged/bindingsChanged＝`vvh:'push'` 那两张；siblings＝`push_siblings`）。
 /// 拆的理由：四臂的写＋回包全是根上活（fs＋读回），成功支要进 cargo 成对尺，就得让 dispatch 拿得到
 /// **不带 AppHandle 的那一半**；推送本体（emit 送达）归真机点验（③），这里只保「写完必推」那颗 op 名在场。
-fn push_desktop_op(app: &AppHandle, state: &State<AppState>, op: &str) {
+/// R505／#193·A6：提 `pub(crate)`——mcpserver 的 `host.setConfig`（agent 侧设置写，审批点头后直调
+/// `update_config_at`）复用同一颗推送出口（configChanged 两壳一把语义，⛔ 在臂层拼第二张信封）。
+pub(crate) fn push_desktop_op(app: &AppHandle, state: &State<AppState>, op: &str) {
     match op {
         "configChanged" => { let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "configChanged" })); }
         "bindingsChanged" => { let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" })); }
@@ -2006,7 +2008,10 @@ fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), Stri
 /// 就地改一段＝重写整份会把用户注释与别的键抹掉），两颗主人各管各的形状。
 /// R320／#193：AppHandle 壳溶解——推送那半交 `push("configChanged")`（生产接线＝`push_desktop_op`），
 /// 成功支（真写盘＋回新鲜 getConfig）进 cargo 成对尺。
-fn update_config_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+/// R505／#193·A6：提 `pub(crate)`——`mcpserver` 的 `host.setConfig`（agent 侧设置写，审批后直调）
+/// 与 `updateConfig` 同一颗本体、同一套拒单（key 空 BAD_ARGS／名册外 NOT_FOUND／
+/// 类型不合 VALUE_REJECTED），⛔ 另起一份验法（分叉＝两壳同判那句话变空话）。
+pub(crate) fn update_config_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let key = args.get("key").and_then(|v| v.as_str()).unwrap_or("");
     if key.is_empty() {
         return Err(errf("BAD_ARGS", "updateConfig 的 key ⛔ 是空串（必填空串也算在场，形状在这里验）"));

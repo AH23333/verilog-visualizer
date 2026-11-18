@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **86** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **87** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -69,6 +69,7 @@
 | `host.restoreSnapshot` | Restore a version (the restore itself is snapshotted) | file-write | file-write | rpc/mcp | **HITL** | `restoreSnapshot` | 0.5.3 |
 | `host.revealLastExport` | Reveal the last export landing | read | none | rpc | — | `revealLastExport` | 0.5.2 |
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
+| `host.setConfig` | Change host configuration (agent side) | config-write | config-write | mcp | **HITL** | `setConfig` | 0.8.0 |
 | `host.setDocBindings` | Write one document's binding table | config-write | config-write | rpc/mcp | — | `setDocBindings` | 0.1.0 |
 | `host.status` | Read the shell's posture | read | none | rpc | — | `status` | 0.5.2 |
 | `host.updateConfig` | Update host config | config-write | config-write | rpc | — | `updateConfig` | 0.5.2 |
@@ -1751,6 +1752,40 @@ Two outcomes branch by caller (R167d): an interactive caller (canvas = a person 
 savedAs:string|null, cancelled:boolean, snapshot:number|null
 ```
 
+### `host.setConfig` — Change host configuration (agent side)
+
+R505 (#193, cut A6 settings write) — the agent-side settings write channel: same argument shape as host.updateConfig (key = a relative name inside the write-side roster, plus value), validated by the same roster before writing — outside the roster = NOT_FOUND, type/enum/range mismatch = VALUE_REJECTED with why, empty key = BAD_ARGS; same write target too, the project’s .vscode/settings.json (the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, an unparseable file is refused rather than overwritten), live canvases get a configChanged push, and the reply is a fresh getConfig of the same shape. ⚠ Why not just flip host.updateConfig onto the mcp surface: its rpc line is the human-face channel of SettingsPanel / the settings page, and in the extension shell the rpc line passes the same approval gate as mcp — flipping requiresApproval on would trap the human behind their own settings page. So the agent side gets this separate tool: requiresApproval = true, every shot passes a HITL card (facts = which key changes to what value, the 12th approval fact), nothing lands without a nod. Idempotent write surface, mcp endpoint only (the human face keeps host.updateConfig on rpc, card-free).
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "The key to update (a relative name inside the write-side roster, e.g. sandbox.gridSize or language; outside the roster = NOT_FOUND refusal — the count in that sentence is computed from the roster, never hand-typed)"
+    },
+    "value": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
+      "description": "New value — validated key by key against the write-side roster before writing (type/enum/range mismatch = VALUE_REJECTED refusal with why; for the two blankMeansUnset strings, an empty string means \"unsaid\")"
+    }
+  },
+  "required": [
+    "key",
+    "value"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null
+```
+
 ### `host.setDocBindings` — Write one document's binding table
 
 Writes the binding chain plus name-collision/rename migration; the watcher broadcast makes it take effect immediately with the same authority; return value = the root-relative path of that table (an unnamed document must not write a table = empty string)
@@ -1796,7 +1831,7 @@ shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean,
 
 ### `host.updateConfig` — Update host config
 
-R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter half). Args: key (a relative name inside the **write-side roster**, e.g. sandbox.gridSize or language; outside the roster = NOT_FOUND, and the count in that sentence is computed from the roster) plus value (checked key by key against the roster before writing: type/enum/range mismatch = VALUE_REJECTED refusal with why — never "write first, let ignored tell later". Before R236/#171 this tool asked the **folding rules** instead, and folding only knows the on-screen keys: validating a write-only key like language through it left ignored empty, i.e. any value passed). Both shells write the same store: the project's .vscode/settings.json (the extension shell uses the Workspace target; the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, an unparseable file is refused rather than overwritten, and the key lands exactly where the reader will look, else nothing is written). Live canvases get a configChanged push afterwards; the reply is a fresh getConfig of the same shape (one round trip brings the refresh along). ⚠ The language row changes the wording of the **current** screen in place — the live canvas re-renders without reload or remount, so an unsaved canvas survives. Idempotent write surface, exposed on the rpc endpoint only (an agent must not change the user's settings)
+R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter half). Args: key (a relative name inside the **write-side roster**, e.g. sandbox.gridSize or language; outside the roster = NOT_FOUND, and the count in that sentence is computed from the roster) plus value (checked key by key against the roster before writing: type/enum/range mismatch = VALUE_REJECTED refusal with why — never "write first, let ignored tell later". Before R236/#171 this tool asked the **folding rules** instead, and folding only knows the on-screen keys: validating a write-only key like language through it left ignored empty, i.e. any value passed). Both shells write the same store: the project's .vscode/settings.json (the extension shell uses the Workspace target; the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, an unparseable file is refused rather than overwritten, and the key lands exactly where the reader will look, else nothing is written). Live canvases get a configChanged push afterwards; the reply is a fresh getConfig of the same shape (one round trip brings the refresh along). ⚠ The language row changes the wording of the **current** screen in place — the live canvas re-renders without reload or remount, so an unsaved canvas survives. Idempotent write surface, exposed on the rpc endpoint — the human face calls it directly (SettingsPanel / the settings page, no approval card); the agent side gets its own host.setConfig instead (mcp surface, requiresApproval with a HITL card every shot, R505/#193 A6)
 
 ```json
 {

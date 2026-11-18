@@ -660,7 +660,7 @@
       "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
       "idempotent": true,
       "since": "0.5.2",
-      "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（**写面名册**内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND，那句里的颗数由名册现算）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，⛔ 写进去再靠 ignored 念。R236/#171 前这一颗问的是**折叠规则**，而折叠只认得上屏那批键——拿它验一颗「只写不折」的键＝ignored 恒空＝什么值都放行）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖；写进去的位置＝读的那条路会读到的位置，回读对不上就⛔ 落盘）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）；⚠ language 那一档改的是**当屏**的措辞（活画布原地重渲染——⛔ 重载／⛔ remount，没保存的画布保留）。幂等写面，只落在 rpc 端点（agent 面⛔ 得改用户的设置）"
+      "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（**写面名册**内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND，那句里的颗数由名册现算）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，⛔ 写进去再靠 ignored 念。R236/#171 前这一颗问的是**折叠规则**，而折叠只认得上屏那批键——拿它验一颗「只写不折」的键＝ignored 恒空＝什么值都放行）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖；写进去的位置＝读的那条路会读到的位置，回读对不上就⛔ 落盘）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）；⚠ language 那一档改的是**当屏**的措辞（活画布原地重渲染——⛔ 重载／⛔ remount，没保存的画布保留）。幂等写面，只落在 rpc 端点——人面直调（SettingsPanel／设置页走它，免审批卡）；agent 侧另开 host.setConfig（mcp 面·requiresApproval 每枪 HITL，R505/#193 A6）"
     },
     "host.status": {
       "perm": "read",
@@ -798,6 +798,18 @@
       "idempotent": false,
       "since": "0.5.3",
       "description": "R289／#191 回退网消费端·退回一版：把 .vv/snapshots/<seq>/<原相对名> 那颗槽的字节**原样**写回目标（覆写式，⛔ 静默改写路径）。⚠ 这一枪自己也走网＝当前版先留成新的一版，所以「退错了」再点一次就回得来，撤销不需要第二条通道（回包那颗 snapshot 就是新版号，与 fs.writeTextFile 同键同义）。requiresApproval＝true：mcp 面（agent）每枪过 HITL 审批卡——与 fs.writeTextFile 同一套事实形＋diff 预览，卡上看得见这次要盖掉什么、盖回成什么；扩展壳 rpc 线同过这道闸（画布经 dispatch 的 caller 面是 `rpc`，审批豁免只认 surface 为 ui 的调用 ⇒ 坐在画布前的人也在卡上点头）；桌面壳 rpc 线直通（按这颗的人就是坐在画布前自己点头的那位）。R503（#193）翻案留痕：R327（#192）曾封 mcp 面——「给 agent 回退权＝它能把用户在它最后一枪之后的手写进度静默盖回旧版＝把安全网倒过来用；真要开＝单独立项＋同一套事实形＋审批」，本刀＝那次单独立项，逃生门按原文启用（误写兜底不松：agent 的每一枪写盘本就自动留版，用户一键回）。槽不在＝NOT_FOUND 并说清是「索引也没这一版」还是「索引留着而槽已随保留帽剪掉」；超读帽＝TOO_LARGE；被跳过的目录／`..` 穿越／绝对路径＝BAD_ARGS。"
+    },
+    "host.setConfig": {
+      "perm": "config-write",
+      "sideEffects": "config-write",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "setConfig",
+      "requiresApproval": true,
+      "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
+      "idempotent": true,
+      "since": "0.8.0"
     },
     "graph.loops": {
       "perm": "read",

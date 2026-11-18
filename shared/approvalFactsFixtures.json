@@ -295,6 +295,21 @@
           "seq": 7
         }
       }
+    },
+    {
+      "case": "设置写·改一颗数值键（R505·A6：键与新值进票——写面名册的深验在点头之后的 handler，卡面⛔ 预判）",
+      "tool": "host.setConfig",
+      "args": {
+        "key": "sandbox.gridSize",
+        "value": 40
+      },
+      "expect": {
+        "facts": {
+          "kind": "setConfig",
+          "key": "sandbox.gridSize",
+          "value": 40
+        }
+      }
     }
   ]
 }
