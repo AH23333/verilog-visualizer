@@ -9,6 +9,42 @@
 
 ---
 
+## [R506] — 2026-11-18 A8 工程初始化·host.initProject 升 mcp 面（wb-found 53）
+
+> 33 号档 §2 A8 行正本落刀：工程初始化升 mcp 面——`host.initProject`（mcp 单面，零参）。
+> 语义主人不变＝扩展壳 `vvProject.ts`（命令 `verilogViz.initProject`，协议 v0.3.1 §3/§12.5），
+> 只是把这条已有能力递到 agent 手里：幂等建 .vv 骨架两件（工程档案协议模板＋.gitignore
+> 规则表），已存在的文件**一颗不覆**（手编内容神圣）只补缺，回 `{created, kept}` 两列
+> 根相对名。
+>
+> **免审批的裁决**（fs.createFile 先例）：建的是协议自己的两颗常量、无覆盖面——已存在
+> 一颗即 kept，`requiresApproval` 不设。零参＝靶根恒为工程根，无路径输入面。
+>
+> **两壳同臂同一颗本体**：桌面 `TauriHost::write_tool` 直调 `protocol::init_project_at`
+> （提 `pub(crate)`；桌面 rpc 线/home 脸同一实现体）；扩展 registerRpcTools 尾部
+> registerTool（动态 import vvProject——本档 projectRoot 依赖面与 apiAudit 先例防环），
+> handler 把回包 uri.path 归一成根相对名（strip 工程根前缀）＝两翼同形。契约条目
+> mcp-only ⛔ 带 description（R194/#102：家＝registry 字面量）。
+>
+> **名册/语料批**：契约 89→**90**（mcp 面 73→**74**、写面 35→**36**、读面 38、
+> 审批颗 11 不动）、corpus 142→**143**（一新案 host.initProject.normal——**ok 支**：
+> 零参免审批＝两翼真效应真落 .vv 两件，差分语料首颗写面成功案；案间 fresh machine/
+> fresh temp root 无泄漏）、差分两翼基线各 143 行（VV_DIFF_UPDATE=1 重录）、
+> desktopReplyFaces＝bridge＋extPair:true（args `{}`、无种子＝净根自建、mcpKeys
+> `created/kept`）、selfClaims 三 claim（contractTotal 90／desktopRegistry 74／
+> contractMcp 74）、deep_sweep fired_normal 56 不动（免审批颗不打 ②③④）、
+> 写面颗 36、API_REFERENCE 生成数 87→**88**、i18n 扩展壳 EN 键两条（title＋description）。
+>
+> **全量新红五修**：contractReturns「同名异型对账」（`created` 新增族：boolean 旗〔写面
+> 四颗的「这次真写了」〕vs array 清单〔initProject 逐颗新建名〕——KNOWN 册登记，同
+> `cells` 先例）／extensionHost #148 裁决钉（project.json 字面量在非白名单源档出现——
+> 描述与断言散文八处改口「工程档案」，⛔ 放宽白名单＝gate 弱化）／contractSchemas「文档
+> 颗数散文」（五处同批：CHANGELOG×2／CONFIG_PROTOCOL／GATE_LAYERS／PRODUCT_FORM，
+> 89→90、73→74）／Rust 格式串（断言史文里 `{created, kept}` 直花括号＝format string
+> 炸——`{{}}` 转义）／api:doc 漂移（描述改口后 API_REFERENCE 再生成，两跑收口）。
+> 棘轮同批：mcpBridge N1 mcp 面名册 73→74＋叙述尾追加。终验：vitest **2901/2901**
+> （247 册，`--maxWorkers=2`）＋cargo **447/0/1**＋tsc 0＋api:doc 零漂移。
+
 ## [R505] — 2026-11-18 A6 设置写·host.setConfig 升 mcp 面（wb-found 52）
 
 > 33 号档 §2 A6 行正本落刀：设置写升 mcp 面——新 agent 侧 `host.setConfig`（mcp 单面）。

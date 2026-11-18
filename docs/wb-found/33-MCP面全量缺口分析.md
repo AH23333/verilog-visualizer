@@ -48,7 +48,7 @@ saveExportFile/importLegacyData；扩展独有 fs.copyPath/revealInOS/compile.au
 | A4 导航跳转（openDoc/openModuleAt/jumpToSource） | **已补**（R504）：openDoc/jumpToSource 两壳升 `rpc+mcp`（read/none 零副作用免审批；openDoc 校验/效应半拆颗同吃、jumpToSource 补 stat 预检两壳对齐）；listDocs 本就在册；openModuleAt 仍缺（rpc only，低余项） | 低（余＝openModuleAt） |
 | A6 设置写入（~22 可改键） | **已补**（R505）：host.setConfig 两壳升 mcp 面（config-write，requiresApproval true＝每枪 HITL 卡，事实形＝改哪颗键成什么值；与 host.updateConfig 同一颗写路径本体——updateConfig 留人面 rpc 免卡，agent 侧单开 setConfig ⛔ 直接翻面〔人被自己的设置页拦〕）；写面名册逐颗验（名册外 NOT_FOUND／类型/名单/上下限不合 VALUE_REJECTED／key 空串 BAD_ARGS），写靶＝工程 .vscode/settings.json | ✅ 收口 |
 | A7 快照/回滚（CheckpointDock/SnapshotDialog） | **已补齐**：listSnapshots/restoreSnapshot 两壳上 mcp 面（R503，restore 每枪过审批卡）；CheckpointDock **已在盘**（`177aaeb`，2026-11-05 Agent 地基线批②第二块——「UI 仍缺」系 R503 时的误判，R504 勘误） | ✅ 收口 |
-| A8 initProject | 缺（project.doctor 只是体检）——R506 预案（契约 89→90，桌面 init_project_at 幂等回 {created,kept}） | 低 |
+| A8 initProject | **已补**（R506）：host.initProject 升 mcp 面两壳同臂（file-write、零参、免审批〔fs.createFile 先例：建协议自己的两颗常量、已存在一颗不覆即 kept，无覆盖面〕）——幂等建 .vv 骨架两件（工程档案协议模板＋.gitignore 规则表，手编内容神圣），回 {created,kept} 两列根相对名；桌面 `TauriHost::write_tool` 直调 `init_project_at`（提 pub(crate)）／扩展 registerRpcTools 尾部 registerTool（动态 import vvProject，回包 uri.path 归一根相对名＝两翼同形）；语义主人不变＝vvProject.ts 命令 verilogViz.initProject，home 脸照旧 | ✅ 收口 |
 | A9 IDE chrome | 无（通用外壳，不计产品判据） | — |
 
 ## 3. 沙盒主线三段（用户重点：「AI 在沙盒模式中分析构建」）
