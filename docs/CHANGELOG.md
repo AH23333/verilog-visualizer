@@ -9,6 +9,41 @@
 
 ---
 
+## [R504] — 2026-11-18 A4 导航批·host.openDoc/host.jumpToSource 升 mcp 面（wb-found 51）
+
+> 33 号档 §2 A4 行正本落刀：导航跳转三颗里的两颗升 `rpc+mcp` 两壳同臂——`host.openDoc`
+> （L4 文件桥开档）＋`host.jumpToSource`（反向导航跳源），皆 `read`/`none` 只读零副作用免审批；
+> `host.listDocs` 本就在册不动，`openModuleAt` 不在本行射程。
+>
+> **桌面实现**：`open_doc_rel_of`（校验半，rpc/mcp 两线同判据：根相对＋`.djs` 后缀＋`is_file`）
+> 与效应半拆开——`open_doc_effect`（`set_current_doc`＋`send_init` 一颗实体）生产 fx 与
+> `TauriHost::open_doc` 同吃，⛔ 两份效应；台架 `BridgeHost` 默认 no-op。`jump_to_source_mcp`
+> ＝`reveal_in_os_mcp` 同款（panic 针 `SpawnFx`＋真 `open_path_in_explorer`，成功支真起
+> explorer ⇒ 差分台打不得）。
+>
+> **扩展翼零注册改动**：executeTool 闸序（registry∧contract→surfaces→grants→required/
+> types→handler）两颗走 dispatch 既有臂即通；`jumpToSource` 臂补 `stat` 预检 NOT_FOUND
+> （openTextDocument 之前，两壳对齐桌面 `is_file`）。
+>
+> **名册/语料批**：契约 **88 不变**（两颗 R161/R215 已在册，只翻 `surfaces`）、mcp 面
+> 70→**72**、读面 36→**38**、写面 34、审批颗 10、corpus 133→**139**（六新案：openDoc
+> missing/badtype/absent＋jumpToSource missing/badtype/absent——差分语料只收拒单案：openDoc
+> 正常案在扩展翼撞 command not found（差分台不 activate）；跳源成功支两翼都真起窗）、
+> 差分两翼基线各 139 行（`VV_DIFF_UPDATE=1` 重录）、deep_sweep fired_normal 54→**55**
+> （72 工具−excluded 18＋1）、apiCrossLine pairs 4→**6**（openDoc path↔path、jumpToSource
+> file↔file，`line` 两线均选参 ⛔ 入必填）、desktopReplyFaces（openDoc=bridge：mcpEnvelope
+> mcpKeys `opened`＋extPair:false＋pairWhy「差分台不 activate」；jumpToSource=excluded：
+> fs.revealInOS 先例）、selfClaims desktopRegistry/contractMcp 两 claim 70→72。
+>
+> **A7 后半销账勘误（四处）**：CheckpointDock **已在盘**（`177aaeb`，2026-11-05 Agent 地基
+> 线批②第二块——`src/app/CheckpointDock.tsx` 149 行＋rewind 截枝），「A7 后半仍开」系误判
+> ——33 号档 A7 行、50 号档 §5、wb-found README 50 号行尾、上一条 R503 末句同步勘误。
+>
+> **全量新红一修**：selfClaims ③（mcpserver.test.rs 棘轮文案「L4 文件桥」命中
+> 保证词＋字面数＋量词谓词——`\d+`＋量词「文件」，删「L4 」避雷；③只认名册下落不认文案
+> 巧合）。终验：vitest **2896/2896**（247 册，`--maxWorkers=2`）＋cargo **447/0/1**＋tsc 0
+> ＋api:doc 零漂移（API_REFERENCE 经生成链重录）。
+
 ## [R503] — 2026-11-18 A7 前半刀·快照/回退两颗升 mcp 面（R327 逃生门启用·全刀翻案）（wb-found 50）
 
 > 33 号档 §2 A7 行正本落刀：`host.listSnapshots`／`host.restoreSnapshot` 升 `rpc+mcp` 两壳同臂，
@@ -35,7 +70,7 @@
 > **全量新红四修**：approvalCardCollapse（factsOf 补 restoreSnapshot 第五卫兵臂）／vscodeShell
 > （MCP_WRITE 补 `host.restoreSnapshot`）／twoShellRpcReplyFaces ①②（rpcReplyFaces 补
 > `extModal:"允许"`）。终验：vitest **2890/2890**（247 册）＋cargo **447/0/1**＋tsc 0；
-> A7 后半（CheckpointDock）仍开。
+> A7 后半（CheckpointDock）仍开（R504 勘误：已在盘 `177aaeb`，本句作废）。
 
 ## [R502] — 2026-11-17 A1 仿真族两壳同臂＋两套量纲/单步判据收口：sim.* 六颗＋canvas_ack 回执等待表（wb-found 49）
 

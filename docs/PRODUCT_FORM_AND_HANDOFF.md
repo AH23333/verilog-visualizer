@@ -145,11 +145,11 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | `importLegacyData` | 旧 localStorage → 真文件 | 两个壳一致 |
 | `getAllBindings` | 目录级绑定合并 | ✅ **R167b 起两壳同一份判据**（`shared/bindingsLayer.layerFold` ↔ Rust `layer_fold`，各层值与前缀键宿主段都按那一层目录折回根相对；成对判据＝`shared/bindingsFixtures.json`） |
 | `setDocBindings` | 写绑定表 | R166 起回值＝**那张表的根相对路径**（`metaPathOf`／`doc_table_rel` 各一颗主人；无名文档回 `''` 且⛔ 动盘）。✅ **R167b：写侧也翻成 v0.4 同一份判据**（`docLayerWrite` ↔ `doc_layer_write`：只覆写本文档条目、别档前缀键不落本表、手编条目一颗不碰、值按本层相对）＋写完广播 `bindingsChanged`（§4#20） |
-| `jumpToSource` | 跳源码行 | Tauri 下 no-op |
+| `jumpToSource` | 跳源码行 | R504/#193 A4 起 `rpc+mcp` 两壳同臂（read/none 免审批）：agent 反向导航——把人眼带到那份源文件那行。桌面 `jump_to_source_mcp` 直调（`reveal_in_os_mcp` 同款：真 `open_path_in_explorer`，`line` 选参只进定位提示）；扩展翼补 `stat` 预检——缺 `file`＝BAD_ARGS、工程里找不到＝NOT_FOUND，两壳对齐 |
 | `agentConfig` | 选后端 + 填配置 | 本文件新增 |
 | `agentRun` | 跑一轮 agent | 本文件新增，`cwd` = 工程目录 |
 | `listDocs` | 盘工程根下的 `.djs`（首页卡片数据源） | R161；两壳同名（Rust `scan_docs`，TS 走 `workspace.fs`） |
-| `openDoc` | 按根相对名打开一份 `.djs` | R161；vscode 侧转 `verilogViz.openDoc` 命令，桌面侧读盘推 `init` |
+| `openDoc` | 按根相对名打开一份 `.djs` | R161；vscode 侧转 `verilogViz.openDoc` 命令，桌面侧读盘推 `init`。R504/#193 A4 起 `rpc+mcp` 两壳同臂（read/none 免审批）：校验半 `open_doc_rel_of`（根相对＋`.djs` 后缀＋`is_file`，rpc/mcp 两线同判据）与效应半 `open_doc_effect`（`set_current_doc`＋`send_init`）拆颗——生产 fx 与 `TauriHost::open_doc` 同吃一颗，⛔ 两份效应；台架 `BridgeHost` no-op |
 | `newDoc` | 工程里没有 `.djs` 时新建一份真文件并打开 | R162；种子正文两壳逐字相同 `{"cells":[]}`，重名走既有 `(n)` 口径 |
 | `listSources` | 盘工程根下的编译域源码（`.v/.sv/.vh`）＝首页「Verilog 工程」卡数据源 | R164；域界主人 `shared/verilogDomain.ts`，Rust 那份抄件由**漂移闸⑩**逐字钉（含 `readSource` 那颗 2 MiB 帽同数） |
 | `readSource` | 读一份源码/部件正文＝闭包引擎的 `readText` 接口 | R164；三道边界逐颗过（`sanitize_rel` 消毒→域界∪`.djs`/`.gate`→字节帽），越界 `BAD_ARGS`、缺档 `NOT_FOUND`、超帽 `TOO_LARGE`；Rust 侧同一套判据有 `cargo test` 五臂（含扫真夹具 `test_files/` 那一臂） |

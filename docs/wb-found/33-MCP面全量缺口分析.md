@@ -45,9 +45,9 @@ saveExportFile/importLegacyData；扩展独有 fs.copyPath/revealInOS/compile.au
 |---|---|---|
 | **A1 仿真控制全套**（暂停/单步/复位/速度/波形/输入面板） | **皆零**——无任何 sim/wave 工具 | **最重**：AI 建完电路没手可跑、没波形可读，沙盒闭环缺验证段（用户已裁：另立案） |
 | A3 画布图编辑（增删 cell/连线/撤销重做） | 半补：patchCell 属性级＋手写 .djs；整图编辑缺 | 中 |
-| A4 导航跳转（openDoc/openModuleAt/jumpToSource） | 皆缺（rpc only） | 低 |
+| A4 导航跳转（openDoc/openModuleAt/jumpToSource） | **已补**（R504）：openDoc/jumpToSource 两壳升 `rpc+mcp`（read/none 零副作用免审批；openDoc 校验/效应半拆颗同吃、jumpToSource 补 stat 预检两壳对齐）；listDocs 本就在册；openModuleAt 仍缺（rpc only，低余项） | 低（余＝openModuleAt） |
 | A6 设置写入（~22 可改键） | 皆缺（MCP 只有读 getConfig） | 低 |
-| A7 快照/回滚（CheckpointDock/SnapshotDialog） | 半补：listSnapshots/restoreSnapshot 两壳已上 mcp 面（R503，restore 每枪过审批卡）；CheckpointDock UI 仍缺 | 中（余＝CheckpointDock） |
+| A7 快照/回滚（CheckpointDock/SnapshotDialog） | **已补齐**：listSnapshots/restoreSnapshot 两壳上 mcp 面（R503，restore 每枪过审批卡）；CheckpointDock **已在盘**（`177aaeb`，2026-11-05 Agent 地基线批②第二块——「UI 仍缺」系 R503 时的误判，R504 勘误） | ✅ 收口 |
 | A8 initProject | 缺（project.doctor 只是体检） | 低 |
 | A9 IDE chrome | 无（通用外壳，不计产品判据） | — |
 
