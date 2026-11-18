@@ -1577,6 +1577,74 @@
       "note": "R503：槽不在（索引也没第 99 版）的完整性案——审批闸先于实体闸，恒拒一族照旧锚 NOT_APPROVED；NOT_FOUND 两说支由 rollback 行为格钉"
     },
     {
+      "id": "host.openDoc.missing",
+      "tool": "host.openDoc",
+      "args": {},
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R504（#193 A4 导航批）：缺必填 path——必填闸拒（扩展翼 dispatch 那臂「缺 path」⇔桌面 open_doc_rel_of 同判），零开档"
+    },
+    {
+      "id": "host.openDoc.badtype",
+      "tool": "host.openDoc",
+      "args": {
+        "path": 42
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R504：path 类型枪（string 档塞数字）——类型闸拒，零开档；正常案（真开 .djs）两翼效应族不同（vscode 命令⇔推 init），差分台不 activate＝只收拒单（R502 sim.* 先例）"
+    },
+    {
+      "id": "host.openDoc.absent",
+      "tool": "host.openDoc",
+      "args": {
+        "path": "nope_open.djs"
+      },
+      "expect": {
+        "ok": false,
+        "code": "NOT_FOUND"
+      },
+      "note": "R504：不在场的 .djs——两壳同码 NOT_FOUND（扩展翼 dispatch 那臂的 stat 预检「文档不存在」⇔桌面 open_doc_rel_of 的 is_file 同句）"
+    },
+    {
+      "id": "host.jumpToSource.missing",
+      "tool": "host.jumpToSource",
+      "args": {},
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R504：缺必填 file——必填闸拒（扩展翼 schema required ⇔桌面 jump_to_source_at「缺 file 实参」），零跳转"
+    },
+    {
+      "id": "host.jumpToSource.badtype",
+      "tool": "host.jumpToSource",
+      "args": {
+        "file": 42
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R504：file 类型枪（string 档塞数字）——类型闸拒，零跳转；成功支两翼都真起窗（编辑器⇔系统默认程序）＝只收拒单"
+    },
+    {
+      "id": "host.jumpToSource.absent",
+      "tool": "host.jumpToSource",
+      "args": {
+        "file": "nope_jump.v"
+      },
+      "expect": {
+        "ok": false,
+        "code": "NOT_FOUND"
+      },
+      "note": "R504：不在场的源档——扩展翼本刀补在场预检（stat 先于 openTextDocument）后与桌面 is_file 同码 NOT_FOUND（旧形交 vscode 原生错＝同一发两种拒，本刀对齐）"
+    },
+    {
       "id": "surface.compile.auditBindings",
       "tool": "compile.auditBindings",
       "args": {

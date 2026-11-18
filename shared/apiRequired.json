@@ -346,6 +346,12 @@
     "host.restoreSnapshot": [
       "path",
       "seq"
+    ],
+    "host.openDoc": [
+      "path"
+    ],
+    "host.jumpToSource": [
+      "file"
     ]
   },
   "mcpArgTypes": {
@@ -462,6 +468,13 @@
     "host.restoreSnapshot": {
       "path": "string",
       "seq": "number"
+    },
+    "host.openDoc": {
+      "path": "string"
+    },
+    "host.jumpToSource": {
+      "file": "string",
+      "line": "number"
     },
     "host.setDocBindings": {
       "docName": "string",

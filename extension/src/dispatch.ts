@@ -699,6 +699,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 那颗是输入框名字消毒（丢段＋换字符＝静默改写），拿去当路径闸＝把用户点的那颗悄悄换成另一颗。
       const rel = sanitizeRel(String(args.file ?? ''));
       const uri = vscode.Uri.joinPath(projectRoot(context), ...rel.split('/'));
+      // R504（#193·A4 导航批）：在场预检＝与桌面 `is_file` 那半对齐（两壳同码 NOT_FOUND）——
+      // 旧形把不在场的颗交给 `openTextDocument`，抛的是 vscode 原生错（⇄ 桌面 NOT_FOUND＝同一发两种拒）。
+      try { await then(vscode.workspace.fs.stat(uri)); }
+      catch { throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] jumpToSource：${rel} 在工程里找不到`, '', '文件可能在上一轮请求后被改名或删掉；先 fs.listDir 或 res.listProject 重找一次'); }
       const doc = await vscode.workspace.openTextDocument(uri);
       const editor = await vscode.window.showTextDocument(doc);
       const line = Math.max(0, Number(args.line ?? 0));

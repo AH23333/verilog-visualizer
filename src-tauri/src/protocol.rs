@@ -122,7 +122,9 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
                     crate::mcpserver::ensure(cwd.to_path_buf(), app.clone());
                     agent::run(app.clone(), cwd.to_path_buf(), args);
                 },
-                open_doc: &|rel: &str| { set_current_doc(&state, rel); send_init(&app, &state, rel); },
+                // R504（#193 A4 导航批）：开档效应抽成 `open_doc_effect` 一颗实体——mcp 面
+                // `host.openDoc`（`TauriHost::open_doc`）与这颗生产 fx 都吃它，⛔ 两处各写一份效应。
+                open_doc: &|rel: &str| open_doc_effect(&app, &state, rel),
             };
             let envelope = rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &fx);
             let _ = app.emit("vvh-message", envelope);
@@ -626,8 +628,19 @@ fn read_sources(root: &Path, args: Value) -> Result<Value, String> {
 
 /// openDoc：消毒→登记为"当前文档"→以 customEditors 同款 `{vvh:'doc',op:'init'}` 信封 emit（⛔ 新消息方言， DocApp 零改动）。
 /// 文件缺失＝明确报错（⛔ 静默开空白页）。R324／#193①：AppHandle 壳溶解——登记＋推 init 那半
-/// 交 `fx.open_doc`（生产＝`set_current_doc`＋`send_init`；成对尺里＝记录器）。
+/// 交 `fx.open_doc`（生产＝`open_doc_effect`；成对尺里＝记录器）。
+/// R504（#193 A4 导航批）：校验那半拆成 `open_doc_rel_of`——mcp 面 `host.openDoc` 臂走同一颗
+/// 判据（⛔ 第二份折法），效应那半（rpc 线）仍走 `fx.open_doc`。
 fn open_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
+    let rel = open_doc_rel_of(root, args)?;
+    (fx.open_doc)(&rel);
+    Ok(json!({ "opened": rel }))
+}
+
+/// R504（#193 A4 导航批）：openDoc 的**校验那半**（拆自 `open_doc_at`）——缺 path＝BAD_ARGS、
+/// 越界（绝对／盘符／`..`）＝`api_rel` 拒、不在盘上＝NOT_FOUND，回**实际要打开的根相对名**。
+/// rpc 线（`open_doc_at`）与 mcp 线（mcpserver 的 `host.openDoc` 臂）吃同一颗判据。
+pub(crate) fn open_doc_rel_of(root: &Path, args: Value) -> Result<String, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
         return Err(errf("BAD_ARGS", "openDoc 缺 path"));
@@ -636,8 +649,7 @@ fn open_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> 
     if !root.join(&rel).is_file() {
         return Err(errf("NOT_FOUND", format!("文档不存在: {rel}")));
     }
-    (fx.open_doc)(&rel);
-    Ok(json!({ "opened": rel }))
+    Ok(rel)
 }
 
 /// newDoc（R162 产品闭环）：工程里一颗 `.djs` 都没有时，桌面用户也必须能起一份**真文件**并当场编辑——
@@ -766,6 +778,14 @@ fn send_init(app: &AppHandle, state: &State<AppState>, rel: &str) {
         "vvh-message",
         json!({ "vvh": "doc", "op": "init", "docName": rel, "content": content, "siblings": siblings_of(&root, rel) }),
     );
+}
+
+/// R504（#193 A4 导航批）：开档效应那半＝登记当前文档＋读盘推 init，一颗实体——生产 fx
+/// （`SpawnFx.open_doc`）与 mcp 面 `TauriHost::open_doc` 都吃它（`open_path_in_explorer`
+/// 那颗先例的同款形状），⛔ 任何一侧再各写一份效应。
+pub(crate) fn open_doc_effect(app: &AppHandle, state: &State<AppState>, rel: &str) {
+    set_current_doc(state, rel);
+    send_init(app, state, rel);
 }
 
 /// 相对名消毒：⛔ `..`/绝对路径逃逸/Windows 非法字符，返回 `/` 分隔的干净相对名（与扩展壳 `sanitizeRelName` 同口径）。
@@ -2287,6 +2307,22 @@ pub(crate) fn jump_to_source_at(root: &Path, args: Value, fx: &SpawnFx) -> Resul
     (fx.open_path)(&path.to_string_lossy().replace('/', "\\"))
         .map_err(|e| errf("HANDLER_ERROR", format!("起 explorer 失败: {e}")))?;
     Ok(Value::Null)
+}
+
+/// R504（#193 A4 导航批）：`host.jumpToSource` 上 MCP 面的桌面实体——`reveal_in_os_mcp` 同款：
+/// SpawnFx 恒 panic 针（本臂只该摸 open_path，其余五颗缝⛔ 可达，谁先炸在第一位调用者手里），
+/// open_path 接**真** `open_path_in_explorer`（成功支真起 explorer＝台架打不得，两翼差分走拒单案）。
+/// 校验（缺 file／越界／不在盘上）全在 `jump_to_source_at` 里＝与 rpc 线同一颗判据，⛔ 第二份。
+pub(crate) fn jump_to_source_mcp(root: &Path, args: Value) -> Result<Value, String> {
+    let fx = SpawnFx {
+        pick_export: &|_: &str| panic!("host.jumpToSource(mcp) ⛔ 摸到另存框"),
+        record_landing: &|_: &Path| panic!("host.jumpToSource(mcp) ⛔ 摸到落点记录"),
+        last_export: &|| panic!("host.jumpToSource(mcp) ⛔ 摸到落点读取"),
+        open_path: &open_path_in_explorer,
+        run_agent: &|_: &Path, _: Value| panic!("host.jumpToSource(mcp) ⛔ 摸到 agent"),
+        open_doc: &|_: &str| panic!("host.jumpToSource(mcp) ⛔ 摸到开档"),
+    };
+    jump_to_source_at(root, args, &fx)
 }
 
 /// 保存框的过滤器＝扩展壳 `dispatch.ts::filtersFor` 的镜像（同一张词表）：按后缀配一颗；

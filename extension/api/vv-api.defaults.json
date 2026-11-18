@@ -107,12 +107,14 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "rpc"
+        "rpc",
+        "mcp"
       ],
       "ref": "jumpToSource",
       "returns": "null",
       "idempotent": true,
-      "since": "0.1.0"
+      "since": "0.1.0",
+      "description": "画布双击器件 → 跳回源码行（反向导航的读臂）。file＝调用方指名的根相对源档（拒绝式判据与 openDoc 同一颗主人：绝对／盘符／`..` 当场 BAD_ARGS），不在盘上＝NOT_FOUND；line＝要滚到的那一行（缺省 0）。两壳各走各的导航臂：vscode 壳开文本编辑器并滚到那一行，桌面壳起系统默认程序。R504（#193 A4 导航批）起开 mcp 面：agent 引导用户看代码的出口，只读零副作用免审批"
     },
     "host.publishProblems": {
       "perm": "read",
@@ -713,13 +715,14 @@
       "perm": "read",
       "sideEffects": "none",
       "surfaces": [
-        "rpc"
+        "rpc",
+        "mcp"
       ],
       "ref": "openDoc",
       "returns": "opened:string",
       "idempotent": false,
       "since": "0.5.0",
-      "description": "L4 桌面壳文件桥：按根相对路径打开 .djs（Rust 端读盘推 init，vscode 端转 custom editor 命令——两壳一把语义）"
+      "description": "L4 桌面壳文件桥：按根相对路径打开 .djs（Rust 端登记当前文档并推 init，vscode 端转 custom editor 命令——两壳一把语义）。缺 path／越界＝BAD_ARGS，不在盘上＝NOT_FOUND，回 opened＝实际打开的根相对名。R504（#193 A4 导航批）起开 mcp 面：agent 让用户眼前打开哪份电路的那颗出口，只读零副作用免审批"
     },
     "host.newDoc": {
       "perm": "file-write",

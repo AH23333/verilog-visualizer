@@ -58,12 +58,12 @@
 | `host.getAllBindings` | Read binding chain | read | none | rpc | — | `getAllBindings` | 0.1.0 |
 | `host.getConfig` | Read host config | read | none | rpc/mcp | — | `getConfig` | 0.1.0 |
 | `host.importLegacyData` | One-time legacy data migration | file-write | file-write | rpc/mcp | **HITL** | `importLegacyData` | 0.1.0 |
-| `host.jumpToSource` | Jump to source line | read | none | rpc | — | `jumpToSource` | 0.1.0 |
+| `host.jumpToSource` | Jump to source line | read | none | rpc/mcp | — | `jumpToSource` | 0.1.0 |
 | `host.listDocs` | List project .djs documents | read | none | rpc | — | `listDocs` | 0.5.0 |
 | `host.listSnapshots` | List the versions this file kept (rollback-net consumer) | read | none | rpc/mcp | — | `listSnapshots` | 0.5.3 |
 | `host.listSources` | List project Verilog sources | read | none | rpc | — | `listSources` | 0.5.1 |
 | `host.newDoc` | Create and open a .djs document (desktop-shell file bridge) | file-write | file-write | rpc | — | `newDoc` | 0.5.1 |
-| `host.openDoc` | Open a .djs document (desktop-shell file bridge) | read | none | rpc | — | `openDoc` | 0.5.0 |
+| `host.openDoc` | Open a .djs document (desktop-shell file bridge) | read | none | rpc/mcp | — | `openDoc` | 0.5.0 |
 | `host.publishProblems` | Publish Problems | read | none | rpc | — | `publishProblems` | 0.1.0 |
 | `host.readSource` | Read a source body (desktop compile path) | read | none | rpc | — | `readSource` | 0.5.1 |
 | `host.restoreSnapshot` | Restore a version (the restore itself is snapshotted) | file-write | file-write | rpc/mcp | **HITL** | `restoreSnapshot` | 0.5.3 |
@@ -1461,7 +1461,7 @@ string[]
 
 ### `host.jumpToSource` — Jump to source line
 
-Jump to source line
+Canvas double-click on a cell → jump back to the source line (the read arm of reverse navigation). file = the root-relative source the caller names (same refusing owner as openDoc: absolute, drive-letter or `..` = BAD_ARGS on the spot), not on disk = NOT_FOUND; line = the line to scroll to (default 0). Each shell takes its own navigation arm: the vscode shell opens a text editor scrolled to that line, the desktop shell launches the system default program. Since R504 (#193, cut A4 navigation batch) the mcp surface is open: the agent’s exit for guiding the user to the code, read-only with no side effects and no approval
 
 ```json
 {
@@ -1574,7 +1574,7 @@ opened:string
 
 ### `host.openDoc` — Open a .djs document (desktop-shell file bridge)
 
-L4 desktop file bridge: open a .djs by root-relative path (Rust reads the disk and pushes init, vscode routes to the custom editor command — one semantic in both shells)
+L4 desktop file bridge: open a .djs by root-relative path (Rust registers the current document and pushes init, vscode routes to the custom editor command — one semantic in both shells). Missing path or escaping = BAD_ARGS, not on disk = NOT_FOUND, and the reply’s opened = the root-relative name actually opened. Since R504 (#193, cut A4 navigation batch) the mcp surface is open: the agent’s exit for putting a circuit in front of the user’s eyes, read-only with no side effects and no approval
 
 ```json
 {

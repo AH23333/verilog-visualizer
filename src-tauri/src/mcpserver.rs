@@ -347,6 +347,19 @@ fn schema_restore_snapshot() -> Value {
         "seq": { "type": "number", "description": "退回哪一版（可退的号问 host.listSnapshots 拿）" }
     } })
 }
+/// R504（#193·A4 导航批）：host.openDoc 的 schema——path 一颗（必填归名册 apiRequired.json 的 mcp 段）。
+fn schema_open_doc() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对 .djs 路径（工程内；不在盘上＝NOT_FOUND）" }
+    } })
+}
+/// R504：host.jumpToSource 的 schema——file 必填归名册、line 选参（缺省 0）。
+fn schema_jump_source() -> Value {
+    json!({ "type": "object", "properties": {
+        "file": { "type": "string", "description": "根相对源档（工程内；不在盘上＝NOT_FOUND）" },
+        "line": { "type": "number", "description": "0-based（编辑器口径；桌面壳起系统默认程序——行号那半桌面跳不动＝账上真话）" }
+    } })
+}
 fn schema_self_check() -> Value {
     json!({ "type": "object", "properties": {
         "probe": {
@@ -906,6 +919,32 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         side_effects: "file-write",
         requires_approval: true,
         schema: schema_restore_snapshot,
+    },
+    DesktopTool {
+        // R504（#193·A4 导航批）：host.openDoc 上 mcp 面——L4 文件桥的导航颗。校验半＝
+        // protocol::open_doc_rel_of（与 RPC 桥同一实现体），效应半＝BridgeHost::open_doc
+        //（生产 TauriHost＝protocol::open_doc_effect：登记当前文档＋推 init；台架默认 no-op）。
+        id: "host.openDoc",
+        title: "打开一份 .djs（桌面壳文件桥）",
+        description: "按根相对路径打开 .djs（登记当前文档并推 init——编辑器/画布当场切过去）。缺 path／越界＝BAD_ARGS，不在盘上＝NOT_FOUND，回 opened＝实际打开的根相对名。只读零副作用免审批。",
+        returns: "opened:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_open_doc,
+    },
+    DesktopTool {
+        // R504：host.jumpToSource 上 mcp 面——反向导航的读臂。实体＝protocol::jump_to_source_mcp
+        //（reveal_in_os_mcp 同款 panic 针 SpawnFx＋真 explorer；成功支真起窗＝台架打不得，
+        // 深扫条目按 fs.revealInOS 先例走 excluded，拒单支仍被 deep_sweep ②③真打）。
+        id: "host.jumpToSource",
+        title: "跳到源码行",
+        description: "画布双击器件 → 跳回源码行的 agent 侧出口：file＝根相对源档（越界＝BAD_ARGS，不在盘上＝NOT_FOUND），line＝要滚到的那一行（缺省 0；vscode 壳开编辑器滚过去，桌面壳起系统默认程序——行号那半桌面跳不动＝账上真话）。只读零副作用免审批。",
+        returns: "null",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_jump_source,
     },
     DesktopTool {
         // R250／#176：T3 逃生舱（AGENT_ARCH_DECISION §10）。域落既有 sys（八域词表封闭，shell 新域要过协议 minor 评审，⛔ 插队）。
@@ -1680,6 +1719,10 @@ pub trait BridgeHost {
     fn caller_face(&self) -> Option<&str> { None }
     /// 生产侧连接出生时由 serve_conn 现读现塞（GetNamedPipeClientProcessId）；台架用槽预置。
     fn set_caller_face(&mut self, _face: &str) {}
+    /// R504（#193·A4 导航批）：`host.openDoc` 的效应半（登记当前文档＋读盘推 init）。
+    /// 生产 TauriHost 覆写＝`protocol::open_doc_effect`（emit 走真窗）；默认 no-op＝台架宿主
+    /// 不背窗，校验半（open_doc_rel_of）的拒单形状照真打，效应归真机点验。
+    fn open_doc(&mut self, _rel: &str) {}
 }
 
 /// `fs.writeTextFile` 的写面臂（R305／#197 从 TauriHost 抽成自由函数——失败面尺的台架宿主
@@ -1805,6 +1848,12 @@ impl BridgeHost for TauriHost {
     }
     fn set_caller_face(&mut self, face: &str) {
         self.caller = face.to_string();
+    }
+    /// R504（#193·A4 导航批）：openDoc 的效应半——protocol::open_doc_effect 一颗实体
+    ///（生产 fx 那条 SpawnFx.open_doc 缝与这条臂同一颗，⛔ 两份效应）。
+    fn open_doc(&mut self, rel: &str) {
+        let state: State<'_, crate::AppState> = self.app.state();
+        crate::protocol::open_doc_effect(&self.app, &state, rel);
     }
     fn note_tool_event(&mut self, event: Value) {
         let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": event }));
@@ -4625,6 +4674,17 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         "host.getConfig" => Ok(crate::protocol::get_config(root)),
         // R503（#193）：回退网消费端·读面——直调 protocol 实体（与 RPC 桥同一实现体；只读 ⛔ 过宿主 write_tool）。
         "host.listSnapshots" => crate::protocol::list_snapshots_at(root, args.clone())
+            .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
+        // R504（#193 A4 导航批）：导航两颗读面——openDoc 校验半直调 protocol 实体（open_doc_rel_of
+        // ＝与 RPC 桥同一颗判据）、效应半走宿主 open_doc（登记＋推 init 要 AppHandle；台架 no-op）；
+        // jumpToSource 直调 jump_to_source_mcp（reveal_in_os_mcp 同款真 explorer 臂）。
+        "host.openDoc" => {
+            match crate::protocol::open_doc_rel_of(root, args.clone()) {
+                Ok(rel) => { host.open_doc(&rel); Ok(json!({ "opened": rel })) }
+                Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
+            }
+        }
+        "host.jumpToSource" => crate::protocol::jump_to_source_mcp(root, args.clone())
             .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
         "graph.drc" => graph_drc_json(root, &args),
         "graph.hierarchy" => graph_hierarchy_json(root, &args),

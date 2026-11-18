@@ -35,6 +35,22 @@
       "rpcRequired": ["path", "seq"],
       "mcpRequired": ["path", "seq"],
       "_note": "R503：同批；mcp 面 requiresApproval true（R327 逃生门启用）由契约与两壳审批链各自钉，⛔ 这册的射程。"
+    },
+    {
+      "primitive": "打开一份 .djs（导航批·文档桥）",
+      "rpc": "openDoc",
+      "mcp": "host.openDoc",
+      "rpcRequired": ["path"],
+      "mcpRequired": ["path"],
+      "_note": "R504（#193 A4 导航批）：两侧同名同串（path），⛔ 别名；line 那颗选参在这颗原语不存在。"
+    },
+    {
+      "primitive": "跳到源码行（导航批·反向导航）",
+      "rpc": "jumpToSource",
+      "mcp": "host.jumpToSource",
+      "rpcRequired": ["file"],
+      "mcpRequired": ["file"],
+      "_note": "R504：同批；line 两线都是选参（缺省 0），⛔ 进必填名册——必填只收缺了必然失败的颗。"
     }
   ]
 }
