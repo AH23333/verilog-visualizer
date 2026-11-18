@@ -10,6 +10,12 @@
 - 分区文件：[13-shell-vscode-parity.md](./13-shell-vscode-parity.md)（**37 条：P1×2 P2×11 P3×24**——两颗 P1＝大电路构造器残余冻结＋chord 键位族全缺）· [14-ai-panel-agent-parity.md](./14-ai-panel-agent-parity.md)（**40 条：P1×2 P2×17 P3×21**——两颗 P1＝claude 臂工具结果全盲＋todo/plan 面全缺；领先项＝审批纪律与 opencode 检查点）
 - 总评：壳的差距集中在「不像」（键位 chord/菜单广度/终端分屏），AI 面板的差距集中在「看不见每一步」（工具结果/todo/上下文三面）＋「差一代际」（patch 编辑/变更汇总）；两轮共同结论＝地基已是 VS Code/agent 产品形，差距是广度与打磨
 
+## 第三轮（2026-11-19，同快照续深）：AI 面板逐行级续审
+
+- 方法：双路并行只读逐行深审（**甲·前端链** AIPanel/threadStore/agentContext/approvalClient/Checkpoint/ChatPanel/agentHost/渲染集成 dist 实读／**乙·Rust 栈** agent.rs 三臂/agent_oc/sidecar/approval.rs/agent_checkpoint.rs/mcpserver 分发面）；⛔ 与 14 号档重复（A1-A40 只深挖不重报）
+- 分区文件：[15-ai-panel-line-level.md](./15-ai-panel-line-level.md)（**甲 24＋乙 23：P2×7**——F1 取消竞态无头执行窗/F2 file_edit 谎言收口卡/F3 错误双通道＋R1 result 错误文案盲/R2 claude 臂缺 --verbose 未真机/R14 opencode 臂 bash 全 allow/R21 读面 junction 逃逸）
+- 两路总评：前端链最脆＝「取消竞态」（F1 abort 监听后注册＝无头执行窗，一颗修三症状）＋「配对键」（command 配对/file_edit 不配/错误双通道——toolCallId 真源未立）；Rust 栈最脆＝**claude 臂无真机 E2E**（R2 一发真机同时证/伪四颗）＋**成链攻击路径**（R21 读面 junction 逃逸 × R14 opencode bash 全免卡＝下载工程→注入→读外→送外全程零卡——两刀各自独立可修）；审批链一处一行修（R16 毒锁恢复三处）；两套账（影子检查点×快照网）核过不互踩，唯一撞面＝undo-edit 包跨 rewind 存活（R20 半颗对账刀）
+
 
 ## 总量
 
