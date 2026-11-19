@@ -5704,6 +5704,18 @@ fn exec_command_digest(args: &Value) -> Option<String> {
     Some(format!("command=str:{}#sha256:{};name:{name}", cmd.len(), &full[..12]))
 }
 
+/// R22（zcode-found 15 号档·超时收口）：到点收树——旧形只 kill cmd 本体＝cmd /C 起的孙辈
+/// 不在杀程，超时回包 timedOut 后子进程组继续跑。挂上 Job ⇒ TerminateJobObject 一枪点名
+/// 整树（孙辈在内）＋等 3s 退净；没挂上（降保险丝）⇒ kill 本体兜底照旧（⛔ 卡死调用链）。
+/// 两消费方一颗主人（sys.exec／sys.runTests）——⛔ 抄第二份＝漂移起手式（P5-7 同一条纪律）。
+#[cfg(windows)]
+fn kill_exec_tree(child: &mut std::process::Child, job: Option<&crate::process::JobGuard>) -> bool {
+    let tree_dead = match job { Some(j) => j.terminate_tree_and_wait(3000), None => false };
+    let _ = child.kill();
+    let _ = child.wait();
+    tree_dead
+}
+
 /// R250／#176：T3 逃生舱执行体。三颗护栏＝超时帽 120s・cwd 钉工程根・输出头尾各 4096 字（中间点名省了多少，
 /// ⛔ 悄悄掐尾＝#133 那族"被裁了没人说"）。两条读线程先抽干管道再收 status＝防大输出把 wait 挂成死锁。
 /// windowsHide 同源规矩：CREATE_NO_WINDOW（cmd 黑窗⛔ 弹——agent 触的枪也炸不得用户的桌面）。
@@ -5742,6 +5754,11 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
     }
     let t0 = std::time::Instant::now();
     let mut child = c.spawn().map_err(|e| errf("HANDLER_ERROR", &format!("sys.exec 起进程失败：{e}")))?;
+    // R22（zcode-found 15 号档·超时收口）：spawn 后整树挂 Job——到点只 kill cmd 本体的旧形＝
+    // cmd /C 起的孙辈不在杀程，超时回包 timedOut 后子进程组继续跑。挂不上＝降保险丝
+    // （超时退回 kill 本体），⛔ 为它否掉这一枪。
+    #[cfg(windows)]
+    let job = crate::process::assign_kill_on_close_job(&child).ok();
     // piped() 已设＝take 必 Some；expect 的失败面只在实现自欺时出现（那时当场响比静默好）
     let mut so = child.stdout.take().expect("sys.exec：stdout 管道不在（piped 未生效？）");
     let mut se = child.stderr.take().expect("sys.exec：stderr 管道不在（piped 未生效？）");
@@ -5753,7 +5770,14 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
         match child.try_wait() {
             Ok(Some(st)) => break Some(st),
             Ok(None) => {
-                if t0.elapsed() >= deadline { let _ = child.kill(); let _ = child.wait(); timed_out = true; break None; }
+                if t0.elapsed() >= deadline {
+                    // R22：整树收（孙辈在内）——kill_exec_tree 是 sys.exec／sys.runTests 两消费方的一颗主人
+                    #[cfg(windows)]
+                    { let _ = kill_exec_tree(&mut child, job.as_ref()); }
+                    #[cfg(not(windows))]
+                    { let _ = child.kill(); let _ = child.wait(); }
+                    timed_out = true; break None;
+                }
                 std::thread::sleep(std::time::Duration::from_millis(50));
             }
             Err(_) => { timed_out = false; break None; }
@@ -5829,6 +5853,10 @@ fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
     }
     let t0 = std::time::Instant::now();
     let mut child = c.spawn().map_err(|e| errf("HANDLER_ERROR", &format!("sys.runTests 起进程失败（pnpm/cargo 在不在 PATH？）：{e}")))?;
+    // R22（zcode-found 15 号档·超时收口）：同 sys.exec——spawn 后整树挂 Job，超时整树收
+    // （pnpm.cmd→node→vitest worker 一整链孙辈在内）；挂不上＝降保险丝，⛔ 为它否掉这一枪。
+    #[cfg(windows)]
+    let job = crate::process::assign_kill_on_close_job(&child).ok();
     let mut so = child.stdout.take().expect("sys.runTests：stdout 管道不在（piped 未生效？）");
     let mut se = child.stderr.take().expect("sys.runTests：stderr 管道不在（piped 未生效？）");
     let h1 = std::thread::spawn(move || { let mut s = String::new(); let _ = so.read_to_string(&mut s); s });
@@ -5839,7 +5867,14 @@ fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
         match child.try_wait() {
             Ok(Some(st)) => break Some(st),
             Ok(None) => {
-                if t0.elapsed() >= deadline { let _ = child.kill(); let _ = child.wait(); timed_out = true; break None; }
+                if t0.elapsed() >= deadline {
+                    // R22：整树收（孙辈在内）——与 sys.exec 同一颗主人
+                    #[cfg(windows)]
+                    { let _ = kill_exec_tree(&mut child, job.as_ref()); }
+                    #[cfg(not(windows))]
+                    { let _ = child.kill(); let _ = child.wait(); }
+                    timed_out = true; break None;
+                }
                 std::thread::sleep(std::time::Duration::from_millis(50));
             }
             Err(_) => { timed_out = false; break None; }

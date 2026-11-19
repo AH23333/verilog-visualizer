@@ -5894,3 +5894,61 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         let _ = std::fs::remove_dir_all(&dst);
         let _ = std::fs::remove_dir_all(&base);
     }
+
+    /// R22（zcode-found 15 号档·超时收口）功能尺：`kill_exec_tree` 到点收的是**整树**——
+    /// 旧形只 kill cmd 本体＝孙辈不在杀程：孙辈押着继承来的 stdout 管道，`read_to_string`
+    /// 的读者永不回（这就是「超时回包 timedOut 后子进程组继续跑」的实证位）。
+    /// 本格真进程实证：cmd（本体）→ ping（孙辈，往继承管道写）；kill_exec_tree 后
+    /// ①树点名成功（孙辈在 Job 里——`terminate_tree_and_wait` 交回 true）；
+    /// ②管道写端全关 ⇒ 读者 5s 内回（旧形＝ping 越过 cmd 之死继续跑、管道不关、读者永不回）。
+    /// 反向自证：kill_exec_tree 摘 terminate_tree_and_wait（退回只 kill 本体）＝①②双红。
+    #[cfg(windows)]
+    #[test]
+    fn kill_exec_tree_reaps_the_grandchild_not_just_cmd() {
+        use std::io::Read;
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "ping -n 60 127.0.0.1"])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null());
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW——测试枪也不炸桌面
+        }
+        let mut child = c.spawn().expect("cmd 起得来（本格只在有 cmd 的 Windows 跑）");
+        let job = crate::process::assign_kill_on_close_job(&child).ok();
+        let mut so = child.stdout.take().expect("stdout 管道在（piped 已设）");
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        std::thread::spawn(move || {
+            let mut s = String::new();
+            let _ = so.read_to_string(&mut s);
+            let _ = tx.send(s);
+        });
+        // 等一拍让 cmd 把孙辈 ping 起起来（ping 落进 Job＝树点名才点得到它）
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let tree_dead = kill_exec_tree(&mut child, job.as_ref());
+        assert!(tree_dead, "整树点名成功＝孙辈 ping 也在 Job 里（挂 Job 没挂上＝降保险丝，本格要红）");
+        assert!(rx.recv_timeout(std::time::Duration::from_secs(5)).is_ok(),
+            "孙辈死了管道写端才全关——读者 5s 内要回（旧形：只 kill cmd ⇒ ping 越过本体之死继续跑 ⇒ 管道不关 ⇒ 读者永不回）");
+    }
+
+    /// R22 源码钉：sys.exec（run_shell）与 sys.runTests（run_tests）两支都要——spawn 后
+    /// 挂 Job Object（`assign_kill_on_close_job`），超时支走 `kill_exec_tree`（整树收，
+    /// 孙辈在内）。反向自证：任一支摘挂 Job／摘整树收（退回只 kill 本体）＝本钉红。
+    #[test]
+    fn sys_exec_and_run_tests_reap_the_tree_on_timeout() {
+        let src = include_str!("mcpserver.rs");
+        for fname in ["fn run_shell", "fn run_tests"] {
+            let body = src.split(fname).nth(1).unwrap_or_else(|| panic!("R22：{fname} 没了"))
+                .split("\nfn ").next().unwrap_or("");
+            let spawn = body.find(".spawn()").unwrap_or_else(|| panic!("R22：{fname} 的 spawn 没了"));
+            let assign = body.find("assign_kill_on_close_job(&child)").unwrap_or_else(|| {
+                panic!("R22：{fname} spawn 后没挂 Job Object（超时只 kill cmd 本体＝孙辈继续跑）")
+            });
+            assert!(spawn < assign, "R22：{fname} 先 spawn 后挂 Job");
+            let timeout = body.find("t0.elapsed() >= deadline").unwrap_or_else(|| panic!("R22：{fname} 超时支没了"));
+            let reap = body.find("kill_exec_tree(&mut child").unwrap_or_else(|| {
+                panic!("R22：{fname} 超时支没走整树收（kill_exec_tree——只 kill 本体＝孙辈继续跑）")
+            });
+            assert!(timeout < reap, "R22：{fname} 整树收接在超时判定之后");
+        }
+    }
