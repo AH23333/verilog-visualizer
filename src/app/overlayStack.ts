@@ -7,9 +7,13 @@
  * （wb34 P0-2）。本颗先落基础设施：层次表＋唯一 Esc capture 路由器；审批卡第一个接入
  * （wb34 P1#2 键盘路径）；其余各 modal **注册制**接入（后续轮迁移——⛔ 本轮全量重排 z，wb35 §1 已裁）。
  *
- * Esc 语义（P1#9 的收口方向）：capture 段拦截，且只归**含焦点**的在册浮层——审批卡是非模态
- * （人可以一边看卡一边干活），⛔ 在册即抢全局 Esc：焦点在 quickInput/palette 时 Esc 还是归它们。
- * stopPropagation＝底层未迁移的 Esc 监听不再跟着关（一层 Esc 只关一层）。
+ * Esc 语义（P1#9 的收口方向；F19〔15 号档甲·Esc 误路由〕修订）：capture 段拦截，焦点落在
+ * **任一**在册浮层里才出手，出手即归**栈顶**那颗（最新一层）——⛔ 归焦点所在那颗：旧形
+ * 「从顶往下找含焦点者」在「审批卡挂卡即 focus 主钮＋更上层对话框后开」时＝Esc 把卡 deny
+ * 掉＋stopPropagation 拦死对话框自己的监听（「deny 被点＋对话框关不上」，回滚枪无声被拒）。
+ * 焦点不在任何在册浮层（palette/quickInput/编辑器——未在册层）＝不抢（审批卡是非模态：
+ * 人可以一边看卡一边干活，原语义保留）。stopPropagation＝底层未迁移的 Esc 监听不再跟着关
+ * （一层 Esc 只关一层）。
  */
 
 /** 层次表：z 的名册（消费方按层取名——⛔ 手写数字加码）。已迁移的在册浮层从这取 z。 */
@@ -48,20 +52,26 @@ export function popOverlay(id: string): void {
   if (i >= 0) entries.splice(i, 1);
 }
 
-/** 唯一 Esc capture 路由器：从顶往下找第一颗**含焦点**的在册浮层（capture＝先于各层自己的监听）。 */
+/** F19（15 号档甲·Esc 误路由）：Esc 归谁——纯函数（node 环境行为级尺直跑）。
+ * 焦点落在**任一**在册浮层里＝归**栈顶**那颗（最新一层）——⛔ 焦点所在那颗（旧形：
+ * 审批卡挂卡即抢焦点，栈顶对话框的 Esc 被卡吃掉＝deny 被点＋对话框关不上）。
+ * 焦点不在任何在册浮层（palette/quickInput/编辑器）＝null＝不抢（审批卡非模态——原语义保留）。 */
+export function escRouteFor(entries: OverlayEntry[], target: Node | null): OverlayEntry | null {
+  if (!target) return null;
+  if (!entries.some((e) => e.element.contains(target))) return null;
+  return entries[entries.length - 1] ?? null;
+}
+
+/** 唯一 Esc capture 路由器：焦点在册即归栈顶（F19——路由判据见 escRouteFor；capture＝先于各层自己的监听）。 */
 function installEscRouter(): void {
   if (escRouterInstalled || typeof document === 'undefined') return;
   escRouterInstalled = true;
   document.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key !== 'Escape') return;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const e = entries[i];
-      if (e.element.contains(ev.target as Node)) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        e.close();
-        return;
-      }
-    }
+    const hit = escRouteFor(entries, ev.target as Node | null);
+    if (!hit) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    hit.close();
   }, true);
 }

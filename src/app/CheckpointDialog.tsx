@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
+import { pushOverlay, popOverlay } from './overlayStack';
 
 export interface CheckpointView {
   id: number;
@@ -46,10 +47,21 @@ const btnStyle: React.CSSProperties = {
 export function CheckpointDialog({ list, err, busyId, note, onRewind, onClose }: Props) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  // 裸 document 监听留作兜底：焦点全不在册（palette/quickInput——路由不抢）时本层还得自己关得上。
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  // F19（15 号档甲·Esc 误路由）：对话框进浮层栈注册——Esc 路由按栈顶归属后，「审批卡在屏
+  // （挂卡即抢焦点）＋本对话框后开」时 Esc 归本对话框（栈顶），⛔ 被卡吃掉（旧形：overlayStack
+  // 含焦点路由把卡 deny＋stopPropagation 拦死本层＝「deny 被点＋对话框关不上」，回滚枪无声被拒）。
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    pushOverlay({ id: 'vv-checkpoint-dialog', element: panel, close: () => closeRef.current() });
+    return () => popOverlay('vv-checkpoint-dialog');
   }, []);
 
   const rows = list ?? [];
@@ -59,7 +71,7 @@ export function CheckpointDialog({ list, err, busyId, note, onRewind, onClose }:
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
       }}>
-      <div onClick={(e) => e.stopPropagation()} data-vv-cp-panel=""
+      <div onClick={(e) => e.stopPropagation()} data-vv-cp-panel="" ref={panelRef}
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)',
           padding: '20px 24px', minWidth: 520, maxWidth: 760, maxHeight: '80vh', display: 'flex', flexDirection: 'column',

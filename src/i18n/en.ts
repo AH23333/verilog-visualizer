@@ -1623,7 +1623,7 @@ export const EN: Record<string, string> = {
   '会话回滚失败': 'Session rewind failed',
   '这一轮还在跑——先等它收尾或按停止，再来回滚。': 'A round is still running — wait for it to finish or press stop before rewinding.',
   '代码已回滚。': 'Code rewound.',
-  '会话回滚 15 秒没等到落定——看聊天流里的错误原句（⛔ 当作成了：它没成）。': 'The session rewind did not settle within 15s — see the error in the chat stream (do not treat it as done: it is not).',
+  '会话回滚 15 秒还没落定——还在等（慢回滚不是失败，落定以事件为准）。': 'The session rewind has not settled after 15s — still waiting (a slow rewind is not a failure; settlement is event-driven).',
 
   // ===== §2.3 第二梯队：工程外三档的桌面浮卡（approvalClient 三选一卡） =====
   '本会话允许': 'Allow for this session',

@@ -63,6 +63,11 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
       const p = pending.current;
       if (!p) return;
       if (e.type === 'rewound') {
+        // F20（15 号档甲·超时）：落定以事件为准——rewound 带 cpId（对账：他枪/迟到他枪
+        // 不冒领；cpId 缺席＝旧 sidecar 形状照收——对账是加固不是新门槛）。迟到也收：
+        // 旧形 15s 假警报撤 pending 后 rewound 到＝被丢（线程不截枝、屏幕与 server 分叉、
+        // 后续回滚 userOrdinal 对账错位）。
+        if (typeof e.cpId === 'number' && e.cpId !== p.id) return;
         clearTimeout(p.timer);
         pending.current = null;
         setBusyId(null);
@@ -116,12 +121,12 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
         void pull();
         return;
       }
-      // 会话档＝异步（sidecar POST revert → rewound 事件收口）；15s 没落定＝喊出来（⛔ 无声）
+      // 会话档＝异步（sidecar POST revert → rewound 事件收口）；15s 没落定＝喊一声（⛔ 无声）。
+      // F20（15 号档甲·超时）：只喊——pending/busyId 都不撤（落定以事件为准：大会话 revert
+      // >15s 是慢不是死；旧形假警报定负＋迟到 rewound 被丢＝屏幕与 server 分叉的起手式）。
       const timer = setTimeout(() => {
         if (pending.current?.id === id) {
-          pending.current = null;
-          setBusyId(null);
-          holdNote(`⚠ ${t('会话回滚 15 秒没等到落定——看聊天流里的错误原句（⛔ 当作成了：它没成）。')}`);
+          holdNote(`⚠ ${t('会话回滚 15 秒还没落定——还在等（慢回滚不是失败，落定以事件为准）。')}`);
         }
       }, 15000);
       pending.current = { id, mode, timer };

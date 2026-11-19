@@ -51,10 +51,10 @@ describe('① overlayStack 纯账（z 单账＋Esc 路由的底账）', () => {
     popOverlay('a');
     expect(topOverlay()).toBeNull();
   });
-  it('Esc 路由器接线钉：capture 段＋只归**含焦点**的浮层（非模态浮层⛔ 抢全局 Esc）', () => {
+  it('Esc 路由器接线钉：capture 段＋escRouteFor 判据（F19〔15 号档甲〕：焦点落在任一在册浮层即归**栈顶**——⛔ 旧形「只归含焦点者」：审批卡挂卡即抢焦点＋上层对话框后开＝deny 被点＋对话框关不上）', () => {
     const s = read('src/app/overlayStack.ts');
     expect(s).toContain("if (ev.key !== 'Escape') return;");
-    expect(s).toContain('e.element.contains(ev.target as Node)');
+    expect(s).toContain('const hit = escRouteFor(entries, ev.target as Node | null);');
     expect(s).toContain('}, true);');
   });
 });
