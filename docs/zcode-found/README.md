@@ -28,6 +28,12 @@
 - 分区文件：[20-extension-shell.md](./20-extension-shell.md)（**24 条：P2×7 P3×17**——P2＝X1 base64 容错过宽半截档照写/X3 approvalWhen 钩子抛错整枪零账/X6 sys.exec 超时不收进程树/X9 自动重编缺面板在场闸重开抢焦点/X18 custom editor 300ms debounce 保存竞态三脸/X19 openDocs dirty 恒 false 状态谎报/X22 **读面 junction 逃逸整族缺席（桌面 R21 的扩展半边没跟）**）
 - 总评：扩展壳与桌面壳纪律密度同源（四锁/闸序/fail-closed/MAC 链/快照网同构），成熟度差集中在三圈「执行器之外的半环」——①镜像后修面（桌面 R21/R22/N13/base64/指纹五件扩展侧整族缺席＝E1 镜像族的扩展版，两壳对账尺量不到「半边没跟」）②生命周期/时序面③账与闸的旁路半圈；最脆＝X22 读面 junction 逃逸（免卡零卡一发得工程外任意文本，与 M1 拼成扩展壳版全免卡链读半边）；修法密度低（多为行级）按「读面闸一批/生命周期一批」两刀清完
 
+## 第六轮续（2026-11-20，同快照）：扩展壳 UI 面逐行深审
+
+- 方法：单路只读深审（**㉑ 扩展壳 UI 半**——trees.ts 482 行七棵树提供器＋bindingPanel/userToolsView/examples＋compilePanel webview 面＋html.ts/webviewAssets CSP＋i18n 覆盖＋DocApp webview 消息协议侧；机械核查＝树现读七棵/i18n 298 键比对 0 缺〔产品壳〕＋扩展侧四处 t() 漏网实证/CSP 与官方 sample 同形无带触发病）
+- 分区文件：[21-extension-ui.md](./21-extension-ui.md)（**17 条：P2×2 P3×15**——P2＝W1 DocApp bindingsWritten 回执死支〔一行 return 架空成功反馈半环，两壳同病〕/W2 VS Code 壳 .djs 快照退回链断〔openWith 对已开 editor 只是 reveal＝画布停留旧文，桌面壳正常〕；P3＝树刷新账四把不统一〔W3 并发重扫/W4 事件风暴/W9 换根漏刷两树/W10 尺寸副标陈旧〕＋回执半环〔W11 吞错＋谎报成功句/W15 零反馈/W16 无 catch/W17 裸崩〕＋Trust 闸第三处漏（W14）＋i18n lint 盲区〔W19〕）
+- 总评：webview 组件面比宿主接线面成熟一代——后者病全是「回执半环」一族（X 系修审计账的边、W 系修用户脸的边，同一刀两半）；修法密度低按「回执半环一批/刷新账一把/i18n 一把」三刀清完
+
 ## 第四轮（2026-11-20，HEAD cc665bd R513+）：UI/MCP 双面逐行深审
 
 - 方法：双路并行只读深审（**⑯ UI 逐行级**——IdeShell 3122 行全读＋11 件壳组件＋机械核查落钉〔i18n 298 键比对 0 缺/isComposing 全仓 0 命中/z-index 层谱/ARIA dist 实读〕／**⑰ MCP 全量逐颗**——名册 76 颗一颗不漏五问审计〔校验/confinement/审批/错误面/审计账〕＋协议层＋两壳镜像对账）

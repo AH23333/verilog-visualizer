@@ -1,0 +1,85 @@
+# 审查㉑：扩展壳 UI 面逐行级深审——续 20 号档（只读深度审查）
+
+- 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
+- 口径：**绝对只读**；本档是 [20-extension-shell.md](./20-extension-shell.md) 的 **UI 半**——X1-X24 已报的 dispatch/tools 族/生命周期/manifest 项不重报（X18/X19 的 webview 侧证据行可深挖新层；X20 的新调用点、X12 的异行同族标注归属）
+- 方法：trees.ts 482 行＋bindingPanel.ts＋userToolsView.ts＋examples.ts＋compilePanel webview 面＋html.ts/webviewAssets.ts（CSP/资产注入）＋i18n.ts/i18n.en.ts 覆盖＋package.json contributes.views/menus 段＋DocApp webview 消息协议侧；树现读实数＝**七棵**（codeFiles/modules/hierarchy/userTools＋sandboxFiles/sandboxParts/sandboxHierarchy，全走 createTreeView＋showCollapseAll，extension.ts:183-192）
+- **总计 17 条：P2 × 2（W1/W2），P3 × 15**
+
+## 总评（扩展 UI 总体判断）
+
+这半圈的 **webview 组件面（DocApp/CanvasApp/SandboxCanvas）明显比宿主接线面（extension.ts/examples.ts/bindingPanel.ts）成熟一代**：前者有三脸分离（saveErr/saveRefused/bindFail）、诚实拒单（ok:false）、ready 握手、形状逐颗闸与两壳逐字对账；后者的病几乎全是同一族的——**「回执半环」**：写盘成/败都缺一张脸或给了张谎脸（W1 成功回执死支、W2 退回后画布不说真话、W11 吞错＋谎报成功句、W14/W16 零反馈、W17 裸崩）。正对得上 20 号档总评第三圈「账与闸的旁路半圈」——X 系修的是审计账的边，W 系修的是**用户脸**的边，同一刀的两半。
+
+树的刷新链（W3/W4/W9/W10/W12）是第二处系统差：六树七处刷新入口有四把不同的账（refreshAllTrees 六树/workspaceFolders 三树/watcher 两树/viewsWelcome 四视图），「谁该刷谁」没有一颗主人。**最脆一环＝W1**：唯一可从代码结构直接证明的「设计好的反馈回路被一行 return 架空」，两壳同病、修法一行；其次是 W2（VS Code 壳独有、桌面壳正常，revert 通道现成，属接线遗漏）。修法密度与 20 号档同档：两颗 P2 都是一行级接线，P3 大半是 `.catch` 补告示、`t()` 包一层、refresh 名单补两名——按「回执半环一批、刷新账一把、i18n 一把」三刀清完。
+
+## P2（2 颗）
+
+### W1【P2·回执链死支】DocApp 的 `bindingsWritten` 分支永不可达：画布上「写全配置」成功后提示条永不消失
+
+- 证据：`src/doc/DocApp.tsx:158-210` 的 onMessage 里 `if (d.vvh === 'doc') { …; return; }`——**任何** `vvh==='doc'` 信封都在 :209 无条件 return；:232 `if (d.vvh==='doc' && d.op==='bindingsWritten') { clearAutoHits(); }` 落在 return 之后＝死代码。clearAutoHits 全仓唯一调用点就是这一行（grep 实证）；宿主侧 customEditors.ts:212 写表成功后确实推了 `{vvh:'doc',op:'bindingsWritten'}`。SandboxCanvas 自带监听只吃 parseCanvasPush（SandboxCanvas.tsx:3008-3010），`vvh:'doc'` 恒 null 丢弃。
+- 触发：.djs 画布提示条点「写全配置」→ 宿主落表成功、broadcast 到 → 画布 autoHits 账不清、提示条常驻不灭→用户再点（幂等空写）或以为没生效。DocApp.tsx:229-231 的「清账即隐」注释与 R273/#188 给**失败**支修的 bindingsWriteFailed 红条，都被这颗死支架空了成功半边；桌面壳 DocPanel 复用同一组件同病。
+- 参照：协议回执分支必须挂在能收到它的位置（与 X18「官方 sample 立即 postMessage」同一句教义）。修法：把 :232 挪进 vvh==='doc' 块内或改判序——一行。
+
+### W2【P2·退回链断】VS Code 壳里 .djs 快照退回＝画布停留旧文：restoreSnapshot 后的 init 重推承诺只对桌面壳成立
+
+- 证据：useSnapshots.ts:78-88 restore→onRestored()；DocApp.tsx:127 `onRestored: () => bridgeOpenDoc(docNameRef.current)`→desktop.ts:15 rpc('openDoc')→dispatch.ts:595-609→extension.ts:233→sandboxFiles.ts:332-334 `vscode.openWith(uri,'verilogViz.doc')`。**已打开的 custom editor 对 openWith 只是 reveal，不重跑 resolveCustomEditor、不重走 ready→init 握手**；rollback.ts:118 restoreSnapshot 无任何 revert/pushToWebview/broadcast（grep 实证零命中）。DocApp.tsx:126 注释「交宿主重推一份 init＝画布现读盘上那一份」在 Rust 侧（protocol.rs open_doc）成立，扩展壳不成立。
+- 触发：开 child.djs 画布→点「上一版」退回 seq N→磁盘已退回、.vv/snapshots 记账了，但**画布屏幕还是退回前那份**（真源两截）；用户以为没退成再画几笔→盘上退回版被旧视图下一步保存盖掉（写前快照网可救，事后翻账）。
+- 参照：custom editor 外部改盘要么走 `revertCustomDocument` 推 revert（本仓自己的 revert 通道就在 customEditors.ts:255-258 现成），要么退回钮在已开文档上如实报「需重开页生效」。
+
+## P3（15 颗）
+
+### trees.ts（树提供器族）
+
+**W3【P3·并发无闸＋竞窗】HierarchyTree._defIndex 重建：并发 getChildren＝N 次全工作区重扫；refresh() 置 null 的竞窗把 `this._defMap!` 打成 null**——trees.ts:217-220 await 前无 in-flight 标记（VS Code 恢复视图/多节点展开并发进 _instancesOf 每路各扫一遍）；refresh（:169-173）在飞期间置 null→`hierInstancesOf(…, this._defMap!)`（:213）拿到 null→TypeError 该次展开静默失败。修法：single-flight 共享＋本地变量钉住断言前提。
+
+**W4【P3·事件风暴零合并】watcher 每发 onDidChange→模块树/层次树全量重读整个工作区，零防抖零指纹**——extension.ts:413-414；ModuleTree.getChildren（trees.ts:91-104）每枪 findVerilogUris 后**逐文件 readText 全文**再过滤。触发：autosave 500ms＋200 文件工程＝每 0.5s 200-400 次全文件读，空闲 CPU 常态占用。〔X17 是闭包指纹、X23 是 agent 读面——树 UI 这半边两档都未覆盖。〕
+
+**W5【P3·跳转前缀误配】openAtModule 用裸 indexOf：`module adder` 命中 `module adder16`、命中注释行**——trees.ts:51 无词边界无注释过滤；命中后 :53-54 reveal，找不到才静默不滚。修法：至少 `\b` 判定。
+
+**W6【P3·菜单实参形状错位】层次树右键「打开定义」拿实例名搜 `module <实例名>`：必然滚不到行**——树项点击带类型名 n.mod ?? n.label（trees.ts:177 正确）；view/item/context 菜单路径 extension.ts:210-215 只读 label（TreeItem 上 mod 已丢，:175-181 没塞）→实例「u0」右键＝搜 u0。参照：右键菜单与项点击必须同语义同参（menuUri 三形通吃规矩的 label 格漏了）。
+
+**W7【P3·i18n 漏网·树】SandboxTree 的 TreeItem command title 直写中文**——trees.ts:395 `title:'打开电路画布'` 不走 t()；同文件 :304 SandboxPartsTree 走了 t()（i18n.en.ts:59 键在表）——同一句两处一走一不走。参照：i18n 完备性闸只钉「走了 t() 的键」，钉不住漏网（W7/W15/W19 同一教训）。
+
+**W8【P3·粘滞越界】层次树粘滞兜底覆盖了「活动编辑器是别的文本文件」场景**——trees.ts:186-191：`editor && !isVerilogPath` 也落粘滞 uri；看 top.v→切 README.md→层次树仍亮 top.v 层次无提示。参照：VS Code outline 类视图跟随活动编辑器语言过滤。
+
+### extension.ts（宿主接线/manifest 消费）
+
+**W9【P3·换根漏刷】onDidChangeWorkspaceFolders 只刷三棵树：codeFilesTree/sandboxPartsTree 换根后显示旧工程清单**——extension.ts:494-497 只刷 moduleTree/hierarchyTree/sandboxTree；对照 refreshAllTrees（:110-114）六树＋userTools 总闸账。两棵漏刷树的数据源 storeFactory（:71）按 projectRoot 现取新根——**数据源换了、显示没刷**。触发：多根窗口移除/重排第一颗夹→「文件」「部件」两视图列旧工程文件与 KB 副标。参照：换根＝树数据源整体换轨，六树一把刷（refreshAllTrees 自己立的账）。
+
+**W10【P3·尺寸副标陈旧】watcher.onDidChange 不刷 codeFiles/sandboxFiles 树：保存 .v 后 KB 副标停在旧值**——extension.ts:413-414（只 module+hierarchy）vs trees.ts:246/:289（`{sizes:true}` desc 读盘现算 KB）。
+
+**W11【P3·吞错双脸】树右键写命令 `.catch(() => undefined)` 吞 ToolError＝失败零反馈；materializeBindings 更把失败谎报成「没有需要固化」成功句**——extension.ts:241/:252/:264/:369/:202 全吞；:293-296 materialize 吞掉后走 else 支弹「没有需要固化的自动绑定…」＝工具明明 NOT_FOUND/BAD_ARGS、用户读到 success 语气。对照组：duplicateFile/:350 duplicateFolder/:374 copyPath/:307 auditBindings/:326 completeBindings **无 catch**——同一右键菜单一半有错脸一半全无声。〔与 X12 同族不同行；与 X7 邻位但这是 UI 层新行。〕参照：R177 教义（examples.ts:63-65 自己写的）——写面失败必须有脸且脸不能是成功句。
+
+**W13【P3·面板关闭误报错】wirePanel 异步装载竞：面板在 `await loadWebviewHtml` 期间被关→对已 dispose 的 webview 赋 html→弹「打不开 Verilog 可视化窗口」**——extension.ts:585-594 无 alive 判；onDidDispose（:579-583）先跑，赋值抛错落 :594 catch 给无辜用户一张错误脸。参照：异步完成回调先查 disposed（customEditors.ts:105-107 同一 webview getter 已立此纪律，panel 线没跟）。
+
+### examples.ts
+
+**W14【P3·信任闸漏·X20 族新调用点】openExamples 无 Workspace Trust 前置拦：受限模式直写 examples/＋直开编译**——examples.ts:44-58 createDirectory＋writeWithSnapshotFs 直写全文件无 workspaceWriteTrusted；同文件 newSandboxFile:114/newSandboxFolder:130/newVerilogFile:143 都前置拦、initProject（extension.ts:338）也拦。触发：受限模式跑「打开示例」→不受信工程里新建 examples/adder.v＋.vv/snapshots 目录。〔X20 报的是 ensureDirsMeta/writeDropped 两点，本条同族第三处独立调用点。〕参照：写面闸罩所有写入口（X20 判词）。
+
+**W15【P3·吞错＋i18n 漏网】新建三命令 `.catch(() => undefined)` 把 BAD_REQUEST（消毒后为空等）吞成零下文；三颗 showInputBox prompt＋QuickPick placeholder 直写中文不走 t()**——examples.ts:121/137/150 三处吞（:112-114 注释只挡了信任档）；:47/:116/:131-134/:144-148 裸中文。触发：新建沙盒电路输入全标点→消毒为空→BAD_REQUEST 被吞→输入框关闭零反应（:113 注释说要防的形状）；英文宿主三个新建框永远中文。
+
+### bindingPanel.ts
+
+**W16【P3·点了没反应】QuickPick onDidAccept 的写回 IIFE 无 try：bindings.set 失败＝unhandled rejection，弹窗停在二级清单零反馈**——bindingPanel.ts:231-246 全臂无 catch（对照 validateBindingTarget 失败路径 :234 有 showErrorMessage）；executeTool 失败抛 ToolError（20 号档 X3 实证）。触发：绑定写回撞盘错/表锁/只读→选完部件回车→picker 原地不动零反馈。参照：交互回执闭环——成功回清单、失败留原级＋一句人话（:234 现成同款）。
+
+**W17【P3·坏档裸崩】bindingDataFor 对坏 .djs JSON.parse 裸抛：右键「部件绑定」＝原生 toast 念 SyntaxError 内部串**——bindingPanel.ts:57 无 try（对照 customEditors.ts:36-41 同解析有 try）；命令层 extension.ts:272-285 也无 catch。参照：UI 入口对**用户数据**先形状判再进链——H2（customEditors.ts:200 hitsShapeError）现成同款。
+
+### customEditors.ts
+
+**W18【P3·无帽累积】VvCircuitDocument._history 每次编辑压一张全量序列化串，无上限**——customEditors.ts:52/57-75 pushEdit 每发 push previous（相邻重复早退只挡相邻）；整个绘制会话不清（dispose 才释放）。触发：大电路连画两小时→宿主内存线性涨无 cap。参照：快照栈设帽/字节预算剪枝（snapshots.ts KEEP_SNAPSHOTS 本仓先例形状）。
+
+### i18n.ts / i18n.en.ts
+
+**W19【P3·闸的盲区】扩展侧 i18n 主人本身健康（语言跟随 vscode.env.language、override 键 manifest:832-846 真实存在、缺译回落原文），但完备性闸只钉「已走 t() 的键」——t() 漏网（W7/W15）无任何闸能红**——i18n.ts:38-43＋i18n.en.ts:1 头注；grep 实证 trees.ts:395、examples.ts:47/116/131/145 四处绕过 t()。修法：完备性测试反向扫「含 CJK 的 UI 字面量未过 t()」——一把 lint 关死的闸。
+
+## 阳性备案（空检查申报，防下轮重复开挖）
+
+- **CSP 面（html.ts:45-56）**：img-src https:、style-src unsafe-inline、Math.random nonce——三件均与微软官方 webview sample 同形＋repo 自带 r137 真浏览器变异闸；无「webview 渲染外链图片」实路——无带触发病可报。localResourceRoots 含 ../dist 死根可顺手收紧不立条。
+- **webview→host 消息协议**：panel/doc 两线信封闸齐（vvh 分流→doc:edit 类型闸＋审计→completeBindings 逐颗形状闸与桌面逐字同串）；sim.* canvasAck 回程两画布都有诚实 ok:false 臂（比 X24 卡面问题健康）。
+- **QuickPick/Input 流**：扩展侧零 validateInput 使用——16 号档 U1 的 IME 族在扩展侧无落点（无校验函数＝无竞态面）；bindingPicker 单例顶替（bindingPanel.ts:142/172/248）是阳性件。
+
+## 修复排期建议
+
+1. **W1/W2（P2·回执与退回两链）**：各一行级接线——:232 挪进 vvh==='doc' 块＋restore 走 revert 通道（customEditors.ts:255-258 现成）
+2. **W11/W14/W15/W16/W17（P3·回执半环批）**：.catch 补告示＋Trust 拦＋t() 包装＋JSON.parse 形状判——同一刀
+3. **W3/W4/W9/W10/W12（P3·刷新账一把）**：树刷新主人（single-flight＋debounce＋六树一把刷＋viewsWelcome 补齐）
+4. **W19（P3·i18n lint）**：完备性闸反向扫 CJK 字面量——W7/W15 一批连带关死
