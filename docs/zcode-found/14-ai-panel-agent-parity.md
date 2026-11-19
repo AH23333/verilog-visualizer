@@ -6,6 +6,7 @@
 - 校准：zcode-found 02-N2（R458 修）/02-N4（R458 修）/05-P1-2（R460 修）已修不报；R483 displayOn 分帧不报；GAP-2026-11-04 的 G1-G18 只报残半并注明出处；在册仍开放的 05-P2-3/5/6/7 按「重复标注」列面 12 不重复计级
 - 基线数据：mcpserver 注册表 **74 颗**（grep `id: "` 实数），其中 requires_approval:true 恰 **11 颗**（fs.writeTextFile/appendTextFile、host.importLegacyData/restoreSnapshot/setConfig、sys.exec/reloadHost/runTests、circuits.patchCell、user.installTool/uninstallTool）＋8 颗 fs.* 动态审批（工程外三档）
 - **总计 40 条：P1 × 2，P2 × 17，P3 × 21**（A35-A38 为在册重复标注不另计级）
+- **存活复核（2026-11-19，R513 后）**：全部 40 条核对当前 HEAD——**全数存活**（R507-R513 施工集中消化 15 号档，未触及本档面）。两条部分推进注记：A3 的取消竞态半已被 R508 前置闸收掉（desktopAgentAbort 三态回执落地），**watchdog/进程收口半仍开放**（R9 处方在 15 号档待行）；A21 的 done 事件已带 usage/cost＋失败脸（R509 R1），**用量渲染半仍开放**。A1 claude 臂 tool_result 全盲现读仍在（agent.rs:54-55 注自认后续刀）＝**本档 P1 双颗未动**。
 
 ## 总评（对标差距总图）
 

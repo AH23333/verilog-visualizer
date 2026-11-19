@@ -5,6 +5,7 @@
 - 方法：15 维逐维深审（窗口菜单/键位/编辑器/资源管理器/搜索/终端/底面板/状态栏/面板/设置/主题/持久化/性能/无障碍/工作区），每维＝现读证据 → VS Code 参照行为 → 差距定级
 - 旧账核对：zcode-found 01/10/11/12 逐条对当前 HEAD 判「在/已修」；**已修台账核实**：01 三颗 P1 全部已修（R458）——终端串屏（TerminalPanel.tsx:212-215 世代闸）、符号索引毒化（quickOpen.ts:107＋projectSymbols.ts:65-72 inflight 复位）、新建按钮卡死（Home.tsx:186-190 finally 复位）；布局防抖丢尾已修（IdeShell.tsx:2809-2818 pagehide flush，R497 P0-8）
 - **总计 37 条：P1 × 2，P2 × 11，P3 × 24**
+- **存活复核（2026-11-19，R513 后）**：抽查 V2-1（chord 解析器仍单段——keybindings.ts 零 chord）·V1-1（菜单仍四组——TitleBar file/view/terminal/help）·V3-1（formatting provider 仍零注册）全存活；R507-R513 施工集中在 AI 链与画布，**未触及本档壳对标面**——37 条全部保持开放。
 
 ## 总评（一段话）
 

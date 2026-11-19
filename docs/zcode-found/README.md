@@ -15,6 +15,7 @@
 - 方法：双路并行只读逐行深审（**甲·前端链** AIPanel/threadStore/agentContext/approvalClient/Checkpoint/ChatPanel/agentHost/渲染集成 dist 实读／**乙·Rust 栈** agent.rs 三臂/agent_oc/sidecar/approval.rs/agent_checkpoint.rs/mcpserver 分发面）；⛔ 与 14 号档重复（A1-A40 只深挖不重报）
 - 分区文件：[15-ai-panel-line-level.md](./15-ai-panel-line-level.md)（**甲 24＋乙 23：P2×7**——F1 取消竞态无头执行窗/F2 file_edit 谎言收口卡/F3 错误双通道＋R1 result 错误文案盲/R2 claude 臂缺 --verbose 未真机/R14 opencode 臂 bash 全 allow/R21 读面 junction 逃逸）
 - 两路总评：前端链最脆＝「取消竞态」（F1 abort 监听后注册＝无头执行窗，一颗修三症状）＋「配对键」（command 配对/file_edit 不配/错误双通道——toolCallId 真源未立）；Rust 栈最脆＝**claude 臂无真机 E2E**（R2 一发真机同时证/伪四颗）＋**成链攻击路径**（R21 读面 junction 逃逸 × R14 opencode bash 全免卡＝下载工程→注入→读外→送外全程零卡——两刀各自独立可修）；审批链一处一行修（R16 毒锁恢复三处）；两套账（影子检查点×快照网）核过不互踩，唯一撞面＝undo-edit 包跨 rewind 存活（R20 半颗对账刀）
+- **施工消化（R507-R513，2026-11-19）**：在岗代理已把 15 号档 **29/47 条施工销账**（P2×7 全清——F1 取消闸/F2-F4 配对真源/R1 result 失败脸/R2 --verbose/R14 bash 默认 ask/R21 读面四枪闸/R16/R17/R19/R20/R22/F5-F15/F19-F22 全落刀，逐条变异验证钉）；主控抽验六处修复真实性全属实；15 号档已按用户令重构为**现役版**（删已修正文只留批号台账，开放余 13 条全 P3）——14/13 号档复核全存活（施工未触及），A1/A7 等 P1 双档未动
 - 已修销账（R507，2026-11-19，同批顺刀）：**R16**（审批回执毒锁三处 into_inner，毒锁测试进 mcpserver.test.rs）／**R20**（rewind 真回滚清 undo-edit 包，桌面 only）——销账注记见 15 号档对应条目；其余各项（F1/F2/R1/R2/R14/R21 等）仍在册
 
 
