@@ -34,6 +34,13 @@
 - 分区文件：[21-extension-ui.md](./21-extension-ui.md)（**17 条：P2×2 P3×15**——P2＝W1 DocApp bindingsWritten 回执死支〔一行 return 架空成功反馈半环，两壳同病〕/W2 VS Code 壳 .djs 快照退回链断〔openWith 对已开 editor 只是 reveal＝画布停留旧文，桌面壳正常〕；P3＝树刷新账四把不统一〔W3 并发重扫/W4 事件风暴/W9 换根漏刷两树/W10 尺寸副标陈旧〕＋回执半环〔W11 吞错＋谎报成功句/W15 零反馈/W16 无 catch/W17 裸崩〕＋Trust 闸第三处漏（W14）＋i18n lint 盲区〔W19〕）
 - 总评：webview 组件面比宿主接线面成熟一代——后者病全是「回执半环」一族（X 系修审计账的边、W 系修用户脸的边，同一刀两半）；修法密度低按「回执半环一批/刷新账一把/i18n 一把」三刀清完
 
+## 第七轮（2026-11-20，HEAD a5c2e03 R513+）：组件层＋search.rs 替换引擎深审（Rust 桌面臂复检并行中）
+
+- 方法：单路只读深审（**㉒ 组件层剩余＋search.rs 替换引擎本体**——SandboxFileTree/SandboxToolbar/SettingsDock＋annotationCell/sandboxCellMenu/sandboxCatalog/deviceParams＋DocApp 本体状态机＋Home/CommandPalette/KeybindingsView/RenameReview＋search.rs 替换引擎〔05-P2-2 深挖〕＋useTransientNote/noticeService 基建）
+- 分区文件：[22-components-search-engine.md](./22-components-search-engine.md)（**16 条：P2×5 P3×11**——P2＝G1 替换半途写炸 Err 丢 batchId〔已改 N-1 档不可撤销〕/G2 from_utf8_lossy 写回静默毁档〔非 UTF-8 档全文件无效字节持久化成 U+FFFD〕/G5 行内改名初值全路径〔子文件夹文件静默再嵌一层〕/G6 reconfigureCell 先删后建失败＝器件连线凭空消失还 toast 谎成功/G11 改绑捕获态面板隐藏后全窗吞键〔键盘突然全坏〕）
+- 总评：组件层比 IdeShell/树/推送链三面成熟一代——但两条结构性裂缝长在「删除/重建类不可逆动作」的排序上（G6/G1 同形状＝破坏性一步先走回执腿后走且失败时断）与「同语义两套入口双标」（G5/G7/G8 行内铅笔 vs 对话框/G11 dockview 背景页捕获态）；search.rs 替换引擎帽与撤销包设计是全仓写面最完整的一套，新抓三颗全是失败/并发半环
+- Rust 桌面臂复检＋graph 六颗内核逐行＝并行路在飞（22 号档同批另落）
+
 ## 第四轮（2026-11-20，HEAD cc665bd R513+）：UI/MCP 双面逐行深审
 
 - 方法：双路并行只读深审（**⑯ UI 逐行级**——IdeShell 3122 行全读＋11 件壳组件＋机械核查落钉〔i18n 298 键比对 0 缺/isComposing 全仓 0 命中/z-index 层谱/ARIA dist 实读〕／**⑰ MCP 全量逐颗**——名册 76 颗一颗不漏五问审计〔校验/confinement/审批/错误面/审计账〕＋协议层＋两壳镜像对账）
