@@ -65,6 +65,22 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
             "action": if args.get("delete").and_then(|v| v.as_bool()) == Some(true) { "delete" } else { "patch" },
             "setKeys": args.get("set").and_then(|v| v.as_object()).map(|o| o.keys().cloned().collect::<Vec<String>>()).unwrap_or_default(),
         }),
+        // R507（33 号档 §2 A3）：整图编辑——手术批进票（目标＋颗数＋刀式名册；ops 非数组/散件
+        // 如实交空串，形状拒单归内核）。镜像 shared/approvalFacts.ts 的 'circuits.editGraph' 臂。
+        "circuits.editGraph" => {
+            let ops = args.get("ops").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let op_kinds: Vec<String> = ops.iter()
+                .map(|o| o.get("op").and_then(|v| v.as_str()).unwrap_or("").to_string())
+                .collect();
+            json!({ "kind": "editGraph", "target": text("path"), "opCount": ops.len(), "opKinds": op_kinds })
+        }
+        // R507：撤销票——要撤哪一枪（非数码如实交 0，数原样进票；文案拒单归内核 undoEditCore）。
+        // 镜像 shared/approvalFacts.ts 的 'circuits.undoEdit' 臂。
+        "circuits.undoEdit" => {
+            let raw = args.get("batchId").cloned().unwrap_or_else(|| json!(0));
+            let batch_id = if raw.is_number() { raw } else { json!(0) };
+            json!({ "kind": "undoEdit", "batchId": batch_id })
+        }
         "host.importLegacyData" => {
             let items = args.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
             let mut bytes = 0usize;
@@ -240,18 +256,20 @@ pub fn resolve_choice(id: &str, choice: &str) -> bool {
     if !["allow", "deny", "session", "permanent"].contains(&choice) {
         return false;
     }
-    match PENDING.lock() {
-        Ok(mut m) => match m.remove(id) {
-            Some(tx) => tx.send(choice.to_string()).is_ok(),
-            None => false,
-        },
-        Err(_) => false,
+    // R16（zcode-found 15 号档·毒锁恢复半脸）：N6 只修了请求侧，这里旧形 `match PENDING.lock()`
+    // 的 `Err(_) => false`＝毒一次（毒源 panic 已在别处结算完）人点「允许」每枪返回 false
+    // （NOT_FOUND 假话），审批应答静默失效直到重启。沿毒锁取表（N6 同口径先例——这颗锁只护
+    // 短临界区，表内容照用）。
+    match PENDING.lock().unwrap_or_else(|p| p.into_inner()).remove(id) {
+        Some(tx) => tx.send(choice.to_string()).is_ok(),
+        None => false,
     }
 }
 
 /// 在途几颗（sys.getStatus 那族/status 指示用；#110 的数据源之一）。
 pub fn pending_count() -> usize {
-    PENDING.lock().map(|m| m.len()).unwrap_or(0)
+    // R16：沿毒锁读表（旧形 `.map(..).unwrap_or(0)`＝毒一次计数归零装死）。
+    PENDING.lock().unwrap_or_else(|p| p.into_inner()).len()
 }
 
 /// abort 收尸（2026-11-08 T5 桌面半颗，与 sidecar `rejectPendingPermissions` 同机制）：
@@ -260,10 +278,13 @@ pub fn pending_count() -> usize {
 /// 照样把它唤醒、写盘照走）。方向 fail-closed：误伤一颗别窗在途卡＝它吃一颗拒（可重发），
 /// 漏伤＝「已停止」之后盘照写（安全语义宁偏拒）。返回结算颗数（钉与日志用）。
 pub fn deny_all_pending() -> usize {
-    let senders: Vec<Sender<String>> = match PENDING.lock() {
-        Ok(mut m) => m.drain().map(|(_, tx)| tx).collect(),
-        Err(_) => return 0,
-    };
+    // R16：沿毒锁取表（旧形 `Err(_) => return 0`＝毒一次收尸装死，表攒僵尸）。
+    let senders: Vec<Sender<String>> = PENDING
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .drain()
+        .map(|(_, tx)| tx)
+        .collect();
     let n = senders.len();
     for tx in senders {
         let _ = tx.send("deny".to_string()); // 桥线程若已先死（超时收尸间隙）＝安静落过
@@ -585,7 +606,7 @@ mod tests {
         // 尸卡点「允许/本会话允许」＝摘不到＝NOT_FOUND（点不动盘子）
         assert!(!resolve(&id1, true), "尸卡补答允许⛔ 结算");
         assert!(!resolve_choice(&id2, "session"), "尸卡补答本会话允许⛔ 结算");
-        let g = PENDING.lock().unwrap();
+        let g = PENDING.lock().unwrap_or_else(|p| p.into_inner());   // R16：测试站同口径（毒一次后这里 unwrap 会炸＝测试自身先红）
         assert!(g.get(&id1).is_none() && g.get(&id2).is_none(), "两颗尸都收干净");
         drop(g);
         // 空表＝零开销；收尸后新请求照常结算（⛔ 收尸把表收死）
@@ -596,5 +617,36 @@ mod tests {
         let id3 = idrx3.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(resolve(&id3, true), "收尸后新请求照常结算");
         assert!(h3.join().unwrap(), "新请求人点头＝放行（表没被收死）");
+    }
+
+    /// R16（zcode-found 15 号档·毒锁恢复半脸）：N6 只修了请求侧（request_verdict_blocking 的
+    /// 挂卡/收尸两处沿毒锁），回执三处（resolve_choice/pending_count/deny_all_pending）旧形在
+    /// `Err(_)` 上硬败——毒一次＝人点「允许」每枪返回 false（NOT_FOUND 假话）、收尸装死、计数
+    /// 归零，审批应答静默失效直到重启，两头无一句原因。本格**真毒**：catch_unwind 里持锁 panic
+    /// 把 PENDING 毒实，然后回执面照常结算在途卡。反向自证：任一处退回 `Err(_) => …` 硬败＝本格红。
+    #[test]
+    fn poisoned_lock_still_settles_the_reply_side() {
+        let _g = TEST_COORD.lock().unwrap();
+        // 在途一颗（30s 帽——本格内人答）
+        let (idtx, idrx) = std::sync::mpsc::channel::<String>();
+        let facts = facts_for("fs.writeTextFile", &json!({ "uri": "p.v", "content": "x" }));
+        let h = thread::spawn(move || request_blocking("fs.writeTextFile", &facts, None, Duration::from_secs(30), &move |ev| {
+            let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
+        }));
+        let id = idrx.recv_timeout(Duration::from_secs(5)).expect("卡没上屏");
+        // 毒实：持锁 panic（「毒源在别处结算完、表内容本来完好」的现场重演）；
+        // 毒源的 panic 印刷静音（本格自己的断言说话，不让 std 的红字抢屏）。
+        let prev_hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = PENDING.lock().unwrap();
+            panic!("poison source");
+        }));
+        std::panic::set_hook(prev_hook);
+        // 回执面照常：人点「允许」结算在途卡（旧形＝每枪 false＝NOT_FOUND 假话）
+        assert!(resolve(&id, true), "毒一次后回执仍要结算在途卡（R16——旧形 Err 硬败＝审批应答静默失效直到重启）");
+        assert!(h.join().unwrap(), "人点头＝放行（卡真被摘到，⛔ 装绿）");
+        assert_eq!(pending_count(), 0, "计数沿毒锁读表（旧形 Err 归零＝装死；TEST_COORD 在握＝此刻表该空）");
+        assert_eq!(deny_all_pending(), 0, "空表收尸照常零开销（旧形 Err return 0 是碰巧对，口径要同源）");
     }
 }

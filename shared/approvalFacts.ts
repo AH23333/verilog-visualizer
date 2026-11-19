@@ -29,7 +29,7 @@ import { utf8Bytes } from './utf8Len';   // 那颗 `bytes` 的单位主人（#17
  *  ⛔ 当死文案摘）。
  *  ⚠ `user.*` 事实的 sha/在册版归调用方预计算（`ApprovalPre`）——本档被桌面 webview 打包，⛔ 碰 node 依赖；
  *  user.* 的成对夹具住 `shared/userToolFactsFixtures.json`（vitest ②b 与 cargo `user_tool_facts_match_shared_fixtures` 两翼同吃）。 */
-export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'host.restoreSnapshot', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool', 'circuits.patchCell', 'host.setConfig'];
+export const APPROVAL_FACT_TOOLS: readonly string[] = ['fs.writeTextFile', 'fs.appendTextFile', 'fs.delete', 'host.importLegacyData', 'host.restoreSnapshot', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool', 'circuits.patchCell', 'circuits.editGraph', 'circuits.undoEdit', 'host.setConfig'];
 
 export type ApprovalFacts =
   | { kind: 'none' }
@@ -61,6 +61,11 @@ export type ApprovalFacts =
    *  value 原样进票（string|number|boolean——写面名册的类型闸在 handler，卡面⛔ 预判）；
    *  键名册外／类型不合的拒单在点头之后的实现体里响（facts 是纯函数实参折叠）。 */
   | { kind: 'setConfig'; key: string; value: string | number | boolean }
+  /** R507（33 号档 §2 A3）：整图手术批——目标档＋几刀＋刀式名册（ops 逐颗 op 名；人看的是
+   *  「这一批动哪些刀」——批的是手术单不是档名；形状拒单归内核 circuitsEdit）。 */
+  | { kind: 'editGraph'; target: string; opCount: number; opKinds: string[] }
+  /** R507：撤销票——要撤哪一枪（枪号；文案拒单归内核 undoEditCore）。 */
+  | { kind: 'undoEdit'; batchId: number }
   /** 本机信任域③（2026-11-08）：桌面 `agent_oc_rewind` 的回滚确认卡事实形——Rust 侧
    *  `agent_oc.rs::rewind_gate` 现已在供（files＝现文↔检查点影子的全量差册；preRewindSnapshot＝
    *  回滚前自动保全承诺，保全落不成＝宿主拒动＝这句永远真）。
@@ -114,6 +119,16 @@ export function approvalFacts(tool: string, args: Record<string, unknown> | unde
         ? Object.keys(a.set as Record<string, unknown>) : [];
       return { kind: 'patchCell', target: str(a.path), id: str(a.id), action: a.delete === true ? 'delete' : 'patch', setKeys };
     }
+    case 'circuits.editGraph': {
+      // R507（33 号档 §2 A3）：手术批进票——目标档＋颗数＋刀式名册（人看的是「这一批动哪些刀」——
+      // 批的是手术单不是档名；ops 非数组/散件如实交空串，形状拒单归内核 circuitsEdit）。
+      const ops = Array.isArray(a.ops) ? a.ops : [];
+      const opKinds = ops.map((o) => (o !== null && typeof o === 'object' && !Array.isArray(o) ? str((o as Record<string, unknown>).op) : ''));
+      return { kind: 'editGraph', target: str(a.path), opCount: ops.length, opKinds };
+    }
+    case 'circuits.undoEdit':
+      // R507：撤销票——要撤哪一枪（非数码如实交 0；文案拒单归内核 undoEditCore）。
+      return { kind: 'undoEdit', batchId: typeof a.batchId === 'number' ? a.batchId : 0 };
     case 'sys.exec':
       return { kind: 'exec', command: str(a.command) };   // RT-01/02：全量（截断归显示层折展）
     case 'sys.reloadHost':
@@ -188,6 +203,12 @@ export function renderApprovalFacts(f: ApprovalFacts, t: Translate): string {
     case 'setConfig':
       // R505（#193·A6 设置写）：设置卡的点名句——改哪颗键成什么值（名册验在点头之后）。
       return t('把设置 {key} 改成 {value}（写进 .vscode/settings.json；活画布当场收新值）', { key: f.key, value: String(f.value) });
+    case 'editGraph':
+      // R507（33 号档 §2 A3）：手术批的点名句——目标档＋几刀＋刀式名册（批的是手术单不是档名）。
+      return t('整图手术批：对 {target} 落 {count} 刀（{ops}）；任一拒＝整批拒，写前自动留版、回包带 batchId 可撤销', { target: f.target, count: f.opCount, ops: f.opKinds.join('、') || t('（无）') });
+    case 'undoEdit':
+      // R507：撤销票——撤哪一枪（盖回改前原文；台账消费即清——同一枪只能撤一次）。
+      return t('撤销第 {batchId} 枪整图手术：把改前原文盖回去（写前自动留版；台账消费即清，同一枪只能撤一次）', { batchId: f.batchId });
     case 'delete':
       return t('删除 {target}（进回收站；指向它的绑定与电路名随清）', { target: f.target });
     case 'patchCell':

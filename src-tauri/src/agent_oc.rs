@@ -96,6 +96,10 @@ struct PendingRestore {
     cp_id: u64,
     tree: String,
     root: PathBuf,
+    /// R20（zcode-found 15 号档·两套账对账）：这枪挂账落定后**代码面是否真回滚**——
+    /// both＝盖回检查点影子（真回滚 ⇒ `.vv/undo-edit` 撤销包台账一并清）；session＝
+    /// T0 盖回现文（代码面净不动 ⇒ 撤销包仍连贯，不清——清了＝白丢一枪可撤）。
+    rewinds_code: bool,
 }
 static PENDING_RESTORE: Mutex<Option<PendingRestore>> = Mutex::new(None);
 
@@ -273,6 +277,13 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                             match crate::agent_checkpoint::restore_from_tree(&p.root, &p.tree) {
                                 Ok(rep) => {
                                     e["code"] = serde_json::json!({ "restored": rep.restored, "removed": rep.removed });
+                                    // R20（zcode-found 15 号档）：both 档＝代码面真回滚 ⇒ `.vv/undo-edit`
+                                    // 撤销包台账一并清——包在 .vv 里双道排除（is_vv_internal），rewind 后
+                                    // 原样留盘＝stale 判据「包不在」说谎，回滚态×撤销态杂交盘面。
+                                    // session 档（T0 盖回现文）代码面净不动＝包仍连贯，不清。
+                                    if p.rewinds_code {
+                                        crate::snapshots::consume_undo_edit(&p.root);
+                                    }
                                 }
                                 Err(err) => {
                                     e["codeError"] = Value::String(err);
@@ -708,8 +719,9 @@ fn claim_pending_restore(id: u64, root: &Path) -> Result<(), String> {
         return Err(format!("上一颗会话回滚还没落定（#{}）——落定或失败后再发", p.cp_id));
     }
     // 占位一步（tree 空串）：revert 只有点头后才发 ⇒ 读线程在占位期没有可消费的事件；
-    // 真 tree 由批后的填充步按 cp_id 对号单向补进。
-    *slot = Some(PendingRestore { cp_id: id, tree: String::new(), root: root.to_path_buf() });
+    // 真 tree 由批后的填充步按 cp_id 对号单向补进。rewinds_code 占位恒 false（真值归填充步——
+    // 占位期不会有 rewound 来消费它）。
+    *slot = Some(PendingRestore { cp_id: id, tree: String::new(), root: root.to_path_buf(), rewinds_code: false });
     Ok(())
 }
 
@@ -841,13 +853,17 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
             };
             // L5 批后填充步：认领占位在批前（tree 空串），真 tree 在此按 cp_id 对号单向补进；
             // 不符/None＝防御性重置完整值（挂账树⛔ 半颗、也⛔ 占着别人的位）。
+            // R20：rewinds_code 同步按档补——both＝真回滚（落定后清撤销包台账），session＝T0 盖回现文（不清）。
             {
                 let mut slot = PENDING_RESTORE.lock().unwrap_or_else(|p| p.into_inner());
                 let mine = slot.as_ref().map(|p| p.cp_id == id).unwrap_or(false);
                 if mine {
-                    if let Some(p) = slot.as_mut() { p.tree = tree; }
+                    if let Some(p) = slot.as_mut() {
+                        p.tree = tree;
+                        p.rewinds_code = mode == "both";
+                    }
                 } else {
-                    *slot = Some(PendingRestore { cp_id: id, tree, root: root.clone() });
+                    *slot = Some(PendingRestore { cp_id: id, tree, root: root.clone(), rewinds_code: mode == "both" });
                 }
             }
             let line = serde_json::json!({ "cmd": "revert", "cpId": id, "userOrdinal": cp.user_ordinal }).to_string() + "\n";
@@ -863,6 +879,10 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
         }
         let rep = crate::agent_checkpoint::restore_from_tree(&root, cp.sha.as_deref().unwrap_or_default())
             .map_err(|e| rewind_fail(&root, &mode, id, e))?;
+        // R20（zcode-found 15 号档·两套账对账）：代码面真回滚 ⇒ `.vv/undo-edit` 撤销包台账一并清
+        // ——包双道排除（is_vv_internal）永不进影子/恢复，rewind 后原样留盘＝stale 判据「包不在」
+        // 说谎；回滚后点撤销＝「回滚态×撤销态」杂交盘面。包一并清＝撤销面如实回 NOT_FOUND。
+        crate::snapshots::consume_undo_edit(&root);
         let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
             "type": "rewound", "cpId": id, "sessionId": "",
             "code": { "restored": rep.restored, "removed": rep.removed },
@@ -1060,7 +1080,7 @@ mod tests {
     /// 审查线 P1-2：挂账按号认领——cpId 对得上才交出；对不上留槽（⛔ 冒领）；空槽恒 None。
     #[test]
     fn pending_restore_takes_only_matching_cp_id() {
-        let mk = |cp: u64| PendingRestore { cp_id: cp, tree: "t".to_string(), root: PathBuf::from("/tmp/x") };
+        let mk = |cp: u64| PendingRestore { cp_id: cp, tree: "t".to_string(), root: PathBuf::from("/tmp/x"), rewinds_code: true };
         let mut slot = Some(mk(3));
         // 对不上号：留槽不动
         assert!(pending_take_if_match(&mut slot, 4).is_none());
@@ -1174,6 +1194,28 @@ mod tests {
         assert!(body.contains("release_pending_restore"), "认领后的失败要回收占位（#220 L5）");
         assert!(body.matches("rewind_fail(").count() >= 6,
             "人点头后的失败脸都要补偿行（#220 M3）——现接 {} 处", body.matches("rewind_fail(").count());
+    }
+
+    /// R507·R20（zcode-found 15 号档·两套账对账）源码钉：代码面**真回滚**的两条支（mode=code
+    /// 的同步支＋mode=both 的读线程落定支）在 `restore_from_tree` 成功后必清 `.vv/undo-edit`
+    /// 撤销包台账——包在 .vv 里双道排除（`is_vv_internal`）永不进影子/恢复，跨 rewind 原样
+    /// 留盘＝stale 判据「包不在」说谎（回滚后点撤销＝「回滚态×撤销态」杂交盘面）。session 档
+    /// （T0 盖回现文）代码面净不动＝不清（清了＝白丢一枪可撤——`rewinds_code` 旗分档）。
+    /// 反向自证：摘任一处 consume_undo_edit＝本钉红。
+    #[test]
+    fn code_rewind_clears_undo_edit_ledger() {
+        let src = include_str!("agent_oc.rs");
+        // ① 同步支（mode=code）：restore 之后紧跟清台账
+        let body = src.split("pub fn agent_oc_rewind").nth(1).expect("rewind 命令没了").split("mod tests").next().unwrap();
+        let sync_restore = body.find("crate::agent_checkpoint::restore_from_tree(&root").expect("同步代码回滚支没了");
+        let sync_clear = body.find("crate::snapshots::consume_undo_edit(&root)").expect("同步支真回滚后要清撤销包台账（R20——旧包跨 rewind 存活＝stale 判据说谎）");
+        assert!(sync_clear > sync_restore, "同步支：清台账接在真回滚之后");
+        // ② 读线程落定支（mode=both）：恢复 Ok 支按旗清台账
+        let reader = src.split("stdout 读线程").nth(1).expect("读线程没了");
+        let reader_restore = reader.find("restore_from_tree(&p.root, &p.tree)").expect("读线程恢复支没了");
+        let reader_clear = reader.find("crate::snapshots::consume_undo_edit(&p.root)").expect("读线程 both 档真回滚后要清撤销包台账（R20）");
+        assert!(reader_clear > reader_restore, "读线程支：清台账接在真回滚之后");
+        assert!(reader.contains("p.rewinds_code"), "读线程支要按 rewinds_code 旗分档（session 档白丢一枪可撤）");
     }
 
     /// R499／R498-B 后半 源码锚①：换根让位口「先摘后杀」——EOF 读线程按 pid 对身份

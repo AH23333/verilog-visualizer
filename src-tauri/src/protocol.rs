@@ -9218,6 +9218,503 @@ pub(crate) fn circuits_patch_cell(app: &AppHandle, state: &State<AppState>, args
     circuits_patch_cell_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
 }
 
+// ── R507（33 号档 §2 A3 行·整图编辑）：circuits.editGraph / circuits.undoEdit ──────────
+
+/// `circuits.editGraph`（R507·整图手术批，契约第 91 颗）的桌面内核。
+/// 正本＝`shared/circuitsEdit.ts::editGraphCore`；对拍＝circuitsEditFixtures.json
+/// （cargo `circuits_edit_fixture_parity` × vitest circuitsEdit.test.ts 各吃一遍）。
+/// 语义：.djs 顶层 cells 的结构手术批——ops 逐颗顺次落刀（后面的 op 看得见前面的效果），
+/// 任一颗拒＝整批拒（无半截手术外泄）；addCell 的 type 只认 Input/Output/Constant/Clock
+/// （闭名单——门类走 .v 编译链再 copyToSandbox）；器件行按「最小行」合成（装载路径的
+/// attrs/size 是渲染糖 ⛔ 手造）；连线行不带 id（装载发 fresh GUID），removeWire 按口对找线。
+/// 出口判别联合（⛔ throw）：Verdict（PARSE_ERROR 读数形三键——graph 族同款）／Fail（四码
+/// 信封）／Ok{receipt, next_text}——sha256 由臂层算（`user_tools::sha256_hex_bytes`）。
+/// ⚠ 与 TS 的在册差（夹具无案）：①坏 JSON 的引擎文案（V8 vs serde_json）——两翼各自直测
+/// 前缀；②`String(非串)`（TS 'And'/5 vs 本侧 ''——词表外 type/op 的消息格里）；③`Number()`
+/// 的边角（本侧 `js_num` 最小镜像：''/hex 串/数组 NaN——TS Number('')=0 那族病档边角）；
+/// ④next_text 的 JSON 序（JS 保插入序，本侧键字母序）——语义等、字节可能异，成对判据
+/// 只拍回执 ⛔ 拍 next_text。
+pub(crate) enum CircuitsEditFail {
+    BadArgs(String), NotFound(String), BadRequest(String), TooLarge(String),
+}
+
+pub(crate) enum CircuitsEditOut {
+    Verdict(Value),
+    Fail(CircuitsEditFail),
+    Ok { receipt: Value, next_text: String },
+}
+
+/// edit 后写盘文本帽——与 `write_text_at` 的 TEXT_WRITE_CAP（2048*1024）同值（⛔ 第二套数字）。
+pub(crate) const CIRCUITS_EDIT_WRITE_CAP: usize = 2048 * 1024;
+/// 一批 ops 的帽（更大批拆枪——回执逐颗对得上才好撤）。
+pub(crate) const EDIT_OPS_CAP: usize = 64;
+/// addCell 的 type 闭名单（digitaljs io.mjs 现代名；Button/Lamp 那族旧别名 ⛔ 新造）。
+pub(crate) const EDIT_CELL_TYPES: [&str; 4] = ["Input", "Output", "Constant", "Clock"];
+
+/// 连线行判据（TS `isWireRow` 镜像）：isLink===true 或 source/target 双对象。
+fn edit_is_wire_row(c: &Value) -> bool {
+    c.as_object().is_some()
+        && (c.get("isLink") == Some(&Value::Bool(true))
+            || (c.get("source").and_then(|v| v.as_object()).is_some()
+                && c.get("target").and_then(|v| v.as_object()).is_some()))
+}
+
+/// 行的 id 匹配（顶层名表——`graph.read 的 cells[].id`）。
+fn edit_row_id_is(c: &Value, id: &str) -> bool {
+    c.as_object().is_some() && c.get("id") == Some(&Value::String(id.to_string()))
+}
+
+/// 口名表（TS `staticPortsOf` 镜像）：staticPorts 一颗主人；Subcircuit 走嵌图 IO 名表；
+/// None＝未建模类型（honest 弃权——口向校验跳过，画布装载自会跳坏线）。
+fn edit_ports_of(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
+    if gstr(c.get("type")) == "Subcircuit" { graph_subcircuit_ports(c) } else { graph_static_ports(c) }
+}
+
+pub(crate) fn circuits_edit_core(path: &str, bytes: usize, text: &str, args: &Value, actual_sha256: &str) -> CircuitsEditOut {
+    use CircuitsEditFail as F;
+    use CircuitsEditOut::{Fail, Ok as OutOk, Verdict};
+    let bad_args = |m: String| Fail(F::BadArgs(m));
+
+    // ── ① 实参形状（BAD_ARGS——调用方的锅；文案与 TS 逐字镜像，检查序也镜像） ──
+    let ops: &Vec<Value> = match args.get("ops") {
+        Some(Value::Array(a)) if !a.is_empty() => a,
+        _ => return bad_args("circuits.editGraph 的 ops 要非空数组（整图手术批：addCell/removeCell/addWire/removeWire 逐颗排进去）——散件/串/空数组不收".to_string()),
+    };
+    if ops.len() > EDIT_OPS_CAP {
+        return bad_args(format!("circuits.editGraph 的 ops 一批最多 {EDIT_OPS_CAP} 颗——更大批拆枪下（回执逐颗对得上才好撤）"));
+    }
+    if let Some(v) = args.get("expectedSha256") {
+        if !v.is_string() {
+            return bad_args("circuits.editGraph 的 expectedSha256 要 string（改前档 sha256 hexdigest——改前先读拿指纹）".to_string());
+        }
+    }
+
+    // ── ② 解析（verdict 支——graph 族 ok:true 读数形三键） ──
+    let parsed: Value = match serde_json::from_str(text) {
+        Ok(v) => v,
+        Err(e) => return Verdict(json!({
+            "path": path, "verdict": "PARSE_ERROR",
+            "hint": format!("JSON 解析失败：{}", e.to_string().chars().take(160).collect::<String>()),
+        })),
+    };
+    let cells: &Vec<Value> = match parsed.get("cells").and_then(|v| v.as_array()) {
+        Some(a) => a,
+        None => return Verdict(json!({
+            "path": path, "verdict": "PARSE_ERROR",
+            "hint": "顶层没有 cells 数组（.djs 是 {cells:[...]} 的 JSON 档）",
+        })),
+    };
+    // 乐观锁失准＝拿指纹后档被改——带实测 sha 拒（patchCell 同款）。
+    if let Some(Value::String(exp)) = args.get("expectedSha256") {
+        if exp != actual_sha256 {
+            return bad_args(format!("expectedSha256 失准——档在拿指纹后已被改（期望 {exp}，实测 {actual_sha256}）；重读拿新指纹再 edit"));
+        }
+    }
+
+    // ── ③ 手术批（顺次落刀；任一颗拒＝整批拒——中途拒时局部变量污染 ⛔ 外泄） ──
+    let mut rows: Vec<Value> = cells.clone();
+    let cells_before = rows.len();
+    let mut op_receipts: Vec<Value> = Vec::new();
+    let (mut cells_added, mut cells_removed, mut wires_added, mut wires_removed) = (0usize, 0usize, 0usize, 0usize);
+    for (i, op) in ops.iter().enumerate() {
+        let at = format!("ops[{i}]");
+        if !op.is_object() {
+            return bad_args(format!("circuits.editGraph 的 {at} 要 {{op:'addCell'|'removeCell'|'addWire'|'removeWire', …}}——散件/串不收"));
+        }
+        match gstr(op.get("op")).as_str() {
+            "addCell" => {
+                let id = match op.get("id") {
+                    Some(Value::String(s)) if !s.is_empty() => s.clone(),
+                    _ => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 id 要非空 string（新器件的 id——全新造，撞现有 id 拒）")),
+                };
+                let cell_type = gstr(op.get("type"));
+                if !EDIT_CELL_TYPES.contains(&cell_type.as_str()) {
+                    return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 type 词表外「{cell_type}」——只认 Input/Output/Constant/Clock 四类（IO 引脚/常量/时钟＝画布 IO 面板那族；组合逻辑门/时序件走 .v 编译链再 copyToSandbox）"));
+                }
+                let pos_obj = op.get("position").and_then(|v| v.as_object());
+                let (px, py) = match pos_obj {
+                    None => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 position 要 {{x,y}} 两颗有限数（画布坐标——手摆也要有落点）")),
+                    Some(p) => {
+                        // TS `Number(pos.x)`：缺席＝NaN（拒）、null=0（过）；json 数原样数。
+                        let x = p.get("x").map(|v| js_num(v.clone())).unwrap_or(f64::NAN);
+                        let y = p.get("y").map(|v| js_num(v.clone())).unwrap_or(f64::NAN);
+                        if x.is_finite() && y.is_finite() { (x, y) }
+                        else { return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 position 要 {{x,y}} 两颗有限数（画布坐标——手摆也要有落点）")); }
+                    }
+                };
+                let bits_opt: Option<i64> = match op.get("bits") {
+                    None => None,
+                    Some(v @ Value::Number(_)) => {
+                        let f = js_num(v.clone());
+                        if !f.is_finite() || f.fract() != 0.0 || f < 1.0 {
+                            return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 bits 要正整数（位宽）——散件/串/零负数不收"));
+                        }
+                        Some(f as i64)
+                    }
+                    Some(_) => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 bits 要正整数（位宽）——散件/串/零负数不收")),
+                };
+                let order_val: Option<Value> = match op.get("order") {
+                    None => None,
+                    Some(v) if v.is_number() => Some(v.clone()),
+                    Some(_) => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 order 要数（IO 排序尺 order→y→x）——散件/串不收")),
+                };
+                let label_val: Option<String> = match op.get("label") {
+                    None => None,
+                    Some(Value::String(s)) => Some(s.clone()),
+                    Some(_) => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 label 要 string（缺省＝net/constant）")),
+                };
+                let mut row = serde_json::Map::new();
+                row.insert("id".into(), json!(id));
+                row.insert("type".into(), json!(cell_type));
+                row.insert("position".into(), json!({ "x": js_num_to_json(px), "y": js_num_to_json(py) }));
+                match cell_type.as_str() {
+                    "Input" | "Output" => {
+                        let net = match op.get("net") {
+                            Some(Value::String(s)) if !s.is_empty() => s.clone(),
+                            _ => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 net 要非空 string（{cell_type} 的针名——graph.read 的 nets 名表）")),
+                        };
+                        row.insert("bits".into(), json!(bits_opt.unwrap_or(1)));
+                        row.insert("net".into(), json!(net.clone()));
+                        row.insert("label".into(), json!(label_val.unwrap_or(net)));
+                        if let Some(o) = order_val { row.insert("order".into(), o); }
+                    }
+                    "Constant" => {
+                        let constant = match op.get("constant") {
+                            Some(Value::String(s)) if !s.is_empty() && s.chars().all(|ch| matches!(ch, '0' | '1' | 'x' | 'z' | 'X' | 'Z')) => s.clone(),
+                            _ => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 constant 要非空 01xz 串（每位一字符、位数＝串长——3vl 字母表）")),
+                        };
+                        if op.get("net").is_some() {
+                            return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 Constant 不收 net（常量的值就是 constant 串——针名归连线 netname）"));
+                        }
+                        if let Some(b) = bits_opt {
+                            if b != constant.chars().count() as i64 {
+                                return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 Constant 的 bits 由 constant 串长定（给了 {b} ≠ 串长 {}——别给，或对齐）", constant.chars().count()));
+                            }
+                        }
+                        row.insert("constant".into(), json!(constant.clone()));
+                        row.insert("label".into(), json!(label_val.unwrap_or(constant)));
+                    }
+                    _ => {   // Clock：bits 恒 1（io.mjs 硬编码）、net/label 可选（label 缺省 net??'clk'）
+                        if let Some(b) = bits_opt {
+                            if b != 1 {
+                                return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 Clock 的 bits 恒 1（io.mjs 硬编码）——别给 bits"));
+                            }
+                        }
+                        let net: Option<String> = match op.get("net") {
+                            None => None,
+                            Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+                            Some(_) => return bad_args(format!("circuits.editGraph 的 {at}.addCell 的 net 要非空 string（Clock 的针名）")),
+                        };
+                        if let Some(n) = &net { row.insert("net".into(), json!(n)); }
+                        let label = label_val.or_else(|| net.clone()).unwrap_or_else(|| "clk".to_string());
+                        row.insert("label".into(), json!(label));
+                    }
+                }
+                if rows.iter().any(|c| edit_row_id_is(c, &id)) {
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addCell 的 id「{id}」已在顶层 cells（新件 id 要全新——graph.read 的 cells[].id 是真名表）")));
+                }
+                let row_v = Value::Object(row);
+                rows.push(row_v.clone());
+                cells_added += 1;
+                op_receipts.push(json!({
+                    "op": "addCell", "id": id, "type": cell_type,
+                    "position": { "x": js_num_to_json(px), "y": js_num_to_json(py) },
+                    "bits": row_v.get("bits").cloned().unwrap_or(Value::Null),
+                    "net": row_v.get("net").cloned().unwrap_or(Value::Null),
+                    "label": row_v.get("label").cloned().unwrap_or(Value::Null),
+                }));
+            }
+            "removeCell" => {
+                let id = match op.get("id") {
+                    Some(Value::String(s)) if !s.is_empty() => s.clone(),
+                    _ => return bad_args(format!("circuits.editGraph 的 {at}.removeCell 的 id 要非空 string（目标器件 id）")),
+                };
+                let Some(idx) = rows.iter().position(|c| edit_row_id_is(c, &id)) else {
+                    return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.removeCell 顶层 cells 查无 id「{id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直动")));
+                };
+                if edit_is_wire_row(&rows[idx]) {
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.removeCell 的 id「{id}」是连线行（isLink）——删连线走 removeWire")));
+                }
+                let mut removed_wires: Vec<Value> = Vec::new();
+                let mut j = rows.len();
+                while j > 0 {
+                    j -= 1;
+                    let c = &rows[j];
+                    if !edit_is_wire_row(c) { continue; }
+                    let s = c.get("source").and_then(|v| v.get("id"));
+                    let t = c.get("target").and_then(|v| v.get("id"));
+                    if s == Some(&Value::String(id.clone())) || t == Some(&Value::String(id.clone())) {
+                        removed_wires.push(c.get("id").and_then(|v| v.as_str()).map(|s| json!(s)).unwrap_or(json!("")));
+                        rows.remove(j);
+                        wires_removed += 1;
+                    }
+                }
+                let idx_again = rows.iter().position(|c| edit_row_id_is(c, &id)).expect("清线不动目标行");
+                rows.remove(idx_again);
+                cells_removed += 1;
+                op_receipts.push(json!({ "op": "removeCell", "id": id, "removedWires": removed_wires }));
+            }
+            "addWire" => {
+                let shape_bad = format!("circuits.editGraph 的 {at}.addWire 的 source/target 要 {{id,port}}（各两颗非空 string——源是 out 口、靶是 in 口）");
+                let (sid, sport, tid, tport) = match edit_wire_ends(op, &shape_bad) { Ok(v) => v, Err(e) => return Fail(e) };
+                let src_found = rows.iter().find(|c| edit_row_id_is(c, &sid));
+                let src_cell = match src_found {
+                    Some(c) if !edit_is_wire_row(c) => c,
+                    Some(c) => return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 的 source 指到连线行「{sid}」——连线不能当器件接（isLink）"))),
+                    None => return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.addWire 的 source 查无 id「{sid}」——graph.read 的 cells[].id 是真名表"))),
+                };
+                let tgt_found = rows.iter().find(|c| edit_row_id_is(c, &tid));
+                let tgt_cell = match tgt_found {
+                    Some(c) if !edit_is_wire_row(c) => c,
+                    Some(c) => return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 的 target 指到连线行「{tid}」——连线不能当器件接（isLink）"))),
+                    None => return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.addWire 的 target 查无 id「{tid}」——graph.read 的 cells[].id 是真名表"))),
+                };
+                if sid == tid && sport == tport {
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 的 source 与 target 同口（同器件同口自连环 ⛔）")));
+                }
+                let src_ports = edit_ports_of(src_cell);
+                let tgt_ports = edit_ports_of(tgt_cell);
+                if let Some(ps) = &src_ports {
+                    if !ps.iter().any(|(n, d, _)| n.as_str() == sport && *d == "out") {
+                        return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 的 source 口「{sport}」不是 {sid}（{}）的 out 口——口名/方向先 graph.read 核（staticPorts/subcircuitPorts 名表）", gstr(src_cell.get("type")))));
+                    }
+                }
+                if let Some(ps) = &tgt_ports {
+                    if !ps.iter().any(|(n, d, _)| n.as_str() == tport && *d == "in") {
+                        return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 的 target 口「{tport}」不是 {tid}（{}）的 in 口——口名/方向先 graph.read 核（staticPorts/subcircuitPorts 名表）", gstr(tgt_cell.get("type")))));
+                    }
+                }
+                let dup = rows.iter().any(|c| edit_is_wire_row(c)
+                    && c.get("source").and_then(|s| s.get("id")) == Some(&Value::String(sid.clone()))
+                    && c.get("source").and_then(|s| s.get("port")) == Some(&Value::String(sport.clone()))
+                    && c.get("target").and_then(|t| t.get("id")) == Some(&Value::String(tid.clone()))
+                    && c.get("target").and_then(|t| t.get("port")) == Some(&Value::String(tport.clone())));
+                if dup {
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 这条线已在（{sid}.{sport}→{tid}.{tport}）——同源同靶同口重复连线 ⛔；改道先 removeWire")));
+                }
+                let netname: Option<String> = match op.get("netname") {
+                    None => None,
+                    Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+                    Some(_) => return bad_args(format!("circuits.editGraph 的 {at}.addWire 的 netname 要非空 string（线名——不给＝画布装载时自动 N 序号）")),
+                };
+                let src_port_bits = src_ports.as_ref()
+                    .and_then(|ps| ps.iter().find(|(n, d, _)| n.as_str() == sport && *d == "out").map(|(_, _, b)| *b));
+                let mut row = serde_json::Map::new();
+                row.insert("type".into(), json!("Wire"));
+                row.insert("isLink".into(), json!(true));
+                row.insert("source".into(), json!({ "id": sid, "port": sport }));
+                row.insert("target".into(), json!({ "id": tid, "port": tport }));
+                if let Some(n) = &netname { row.insert("netname".into(), json!(n)); }
+                if let Some(b) = src_port_bits { row.insert("bits".into(), json!(b)); }
+                rows.push(Value::Object(row));
+                wires_added += 1;
+                op_receipts.push(json!({
+                    "op": "addWire",
+                    "source": { "id": sid, "port": sport },
+                    "target": { "id": tid, "port": tport },
+                    "netname": netname,
+                    "bits": src_port_bits,
+                }));
+            }
+            "removeWire" => {
+                let shape_bad = format!("circuits.editGraph 的 {at}.removeWire 的 source/target 要 {{id,port}}（各两颗非空 string——按口对找线）");
+                let (sid, sport, tid, tport) = match edit_wire_ends(op, &shape_bad) { Ok(v) => v, Err(e) => return Fail(e) };
+                let mut hits: Vec<usize> = Vec::new();
+                for (j, c) in rows.iter().enumerate() {
+                    if !edit_is_wire_row(c) { continue; }
+                    if c.get("source").and_then(|s| s.get("id")) == Some(&Value::String(sid.clone()))
+                        && c.get("source").and_then(|s| s.get("port")) == Some(&Value::String(sport.clone()))
+                        && c.get("target").and_then(|t| t.get("id")) == Some(&Value::String(tid.clone()))
+                        && c.get("target").and_then(|t| t.get("port")) == Some(&Value::String(tport.clone())) {
+                        hits.push(j);
+                    }
+                }
+                if hits.is_empty() {
+                    return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.removeWire 这条线不在（{sid}.{sport}→{tid}.{tport}）——先 graph.read 核对（线按口对找，wire 行不进 cells[].id 名表）")));
+                }
+                if hits.len() > 1 {
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.removeWire 这对口有 {} 条线——病档（歧义删 ⛔）；逐条删先修档", hits.len())));
+                }
+                let removed = rows.remove(hits[0]);
+                wires_removed += 1;
+                op_receipts.push(json!({
+                    "op": "removeWire",
+                    "source": { "id": sid, "port": sport },
+                    "target": { "id": tid, "port": tport },
+                    "netname": removed.get("netname").and_then(|v| v.as_str()),
+                }));
+            }
+            other => return bad_args(format!("circuits.editGraph 的 {at} 的 op 词表外「{other}」——只认 addCell/removeCell/addWire/removeWire 四式")),
+        }
+    }
+
+    // ── ④ 落笔（整档重排＝保留其他顶层键；帽同 patchCell——⛔ 截断冒充写盘） ──
+    let cells_after = rows.len();
+    let mut doc = parsed.as_object().cloned().unwrap_or_default();
+    doc.insert("cells".to_string(), Value::Array(rows));
+    let next_text = serde_json::to_string(&Value::Object(doc)).unwrap_or_default();
+    if next_text.as_bytes().len() > CIRCUITS_EDIT_WRITE_CAP {
+        return Fail(F::TooLarge(format!("circuits.editGraph 没写：edit 后文本 {} 字节超帽 {}——⛔ 截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_EDIT_WRITE_CAP)));
+    }
+    OutOk {
+        receipt: json!({
+            "ok": true, "path": path, "action": "edit",
+            "ops": op_receipts,
+            "counts": { "cellsBefore": cells_before, "cellsAfter": cells_after, "cellsAdded": cells_added, "cellsRemoved": cells_removed, "wiresAdded": wires_added, "wiresRemoved": wires_removed },
+            "basis": { "path": path, "bytes": bytes, "parser": "raw-json+edit/1", "sha256": actual_sha256 },
+        }),
+        next_text,
+    }
+}
+
+/// addWire/removeWire 的 source/target 实参提取（{id,port} 各两颗非空 string——失败折 shape 消息）。
+/// Err 只装 BadArgs（调用方折 Fail 信封）。
+fn edit_wire_ends(op: &Value, shape_bad: &str) -> Result<(String, String, String, String), CircuitsEditFail> {
+    fn end<'a>(v: Option<&'a Value>) -> Option<(&'a str, &'a str)> {
+        let o = v?.as_object()?;
+        let id = o.get("id")?.as_str()?;
+        let port = o.get("port")?.as_str()?;
+        if id.is_empty() || port.is_empty() { return None; }
+        Some((id, port))
+    }
+    match (end(op.get("source")), end(op.get("target"))) {
+        (Some((sid, sport)), Some((tid, tport))) =>
+            Ok((sid.to_string(), sport.to_string(), tid.to_string(), tport.to_string())),
+        _ => Err(CircuitsEditFail::BadArgs(shape_bad.to_string())),
+    }
+}
+
+/// JS 数的 JSON 形（整数值不带小数点——serde_json 的 f64 10.0 会落 "10.0"，TS stringify 落 10）。
+fn js_num_to_json(f: f64) -> Value {
+    if f.is_finite() && f.fract() == 0.0 && f >= i64::MIN as f64 && f <= i64::MAX as f64 {
+        json!(f as i64)
+    } else {
+        serde_json::Number::from_f64(f).map(Value::Number).unwrap_or(Value::Null)
+    }
+}
+
+/// R507 臂层：读盘→算 sha→内核→ok 支先存撤销包（`.vv/undo-edit/<batchId>/<rel>`——盘上扫描
+/// 定号、新枪顶旧枪）再 `write_text_at` 落笔（包写不成 ⇒ 盘没动，整单照崩——半截包＝撤销
+/// 读到截断的「改前」正文，⛔）；verdict 支原样透传、Fail 四码折 errf 信封。
+/// bindingsChanged 推送＝结构动了绑定可能 stale，⛔ 静默留脏表（patchCell 同款纪律）。
+pub(crate) fn circuits_edit_graph_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    let rel = api_rel(arg_str(&args, "path", "circuits.editGraph")?)?;
+    if ext_of(&rel) != "djs" {
+        return Err(errf("BAD_REQUEST", format!(
+            "circuits.editGraph 只收 .djs（沙盒电路档——收到 {rel}）；.v 的源码改写走 fs.writeTextFile，本工具是结构手术批")));
+    }
+    refuse_excluded_dirs(&rel, "circuits.editGraph", "改", false)?;
+    let path = root.join(&rel);
+    if !path.is_file() {
+        return Err(errf("NOT_FOUND", format!("circuits.editGraph 没改：{rel} 不在盘上")));
+    }
+    let raw = fs::read(&path).map_err(|e| errf("HANDLER_ERROR", format!("circuits.editGraph 读档失败：{e}")))?;
+    let text = String::from_utf8(raw.clone()).map_err(|_| errf("BAD_REQUEST",
+        format!("circuits.editGraph 没改：{rel} 不是合法 UTF-8（GBK/UTF-16 旧编码）——先转存 UTF-8 再动（直接改＝原字节静默换形态毁档）")))?;
+    let sha = crate::user_tools::sha256_hex_bytes(&raw);
+    let (mut receipt, next_text) = match circuits_edit_core(&rel, raw.len(), &text, &args, &sha) {
+        CircuitsEditOut::Verdict(v) => return Ok(v),
+        CircuitsEditOut::Fail(f) => {
+            let (code, msg) = match f {
+                CircuitsEditFail::BadArgs(m) => ("BAD_ARGS", m),
+                CircuitsEditFail::NotFound(m) => ("NOT_FOUND", m),
+                CircuitsEditFail::BadRequest(m) => ("BAD_REQUEST", m),
+                CircuitsEditFail::TooLarge(m) => ("TOO_LARGE", m),
+            };
+            return Err(errf(code, msg));
+        }
+        CircuitsEditOut::Ok { receipt, next_text } => (receipt, next_text),
+    };
+    // 撤销台账：定号（盘上扫描）→ 新枪顶旧枪（清树）→ 改前正文原子进包 → 快照网写。
+    let batch_id = crate::snapshots::begin_undo_edit(root);
+    crate::snapshots::write_undo_edit_bundle(root, batch_id, &rel, &raw)
+        .map_err(|e| errf("HANDLER_ERROR", format!("circuits.editGraph 撤销包没写成（这一枪盘上没动，重打即可）：{e}")))?;
+    let w = write_text_at(root, &rel, &next_text, true, "circuits.editGraph")?;
+    receipt["snapshot"] = w.get("snapshot").cloned().unwrap_or(json!(null));
+    receipt["batchId"] = json!(batch_id);
+    push("bindingsChanged");
+    Ok(receipt)
+}
+
+/// R507 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
+pub(crate) fn circuits_edit_graph(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    circuits_edit_graph_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+}
+
+/// `circuits.undoEdit`（R507·撤销，契约第 92 颗）：按号盖回（`.vv/undo-edit/<batchId>/<rel>`
+/// 台账的消费端）。实参校验/文案在本内核＝两翼同形（成对判据可拍）；包的在场与否
+/// （`bundle_rel`）与盖回落盘归臂层。
+pub(crate) enum CircuitsUndoEditFail { BadArgs(String), NotFound(String) }
+pub(crate) enum CircuitsUndoEditOut { Fail(CircuitsUndoEditFail), Ok(Value) }
+
+pub(crate) fn circuits_undo_edit_core(args: &Value, bundle_rel: Option<&str>) -> CircuitsUndoEditOut {
+    use CircuitsUndoEditFail as F;
+    use CircuitsUndoEditOut::{Fail, Ok as OutOk};
+    // TS：`raw === undefined || raw === null` → 缺实参（batchId:null 与缺席同锅）。
+    let raw = match args.get("batchId") {
+        None | Some(Value::Null) =>
+            return Fail(F::BadArgs("circuits.undoEdit 缺实参 batchId（要撤销哪一枪——circuits.editGraph 回包那颗）".to_string())),
+        Some(v) => v,
+    };
+    // TS：`typeof raw !== 'number' || !Number.isInteger(raw)`（JSON 面＝数字且整值）。
+    let f = match raw {
+        Value::Number(x) => x.as_f64().unwrap_or(f64::NAN),
+        _ => return Fail(F::BadArgs("circuits.undoEdit 的 batchId 要正整数（circuits.editGraph 回包那颗）".to_string())),
+    };
+    if !f.is_finite() || f.fract() != 0.0 {
+        return Fail(F::BadArgs("circuits.undoEdit 的 batchId 要正整数（circuits.editGraph 回包那颗）".to_string()));
+    }
+    if f < 1.0 {
+        return Fail(F::BadArgs(format!("circuits.undoEdit 的 batchId 是 {f}（枪号从 1 起——0/负数没有那枪）")));
+    }
+    let n = f as i64;
+    let Some(rel) = bundle_rel else {
+        return Fail(F::NotFound(format!("circuits.undoEdit 没退：第 {n} 枪的撤销包不在（只留最近一枪——新枪顶了它、已撤销过）")));
+    };
+    OutOk(json!({ "ok": true, "path": rel, "batchId": n, "restored": 1 }))
+}
+
+/// R507 臂层（撤销）：探包→内核校验（在场性/实参/文案）→ 盖回落盘（`write_text_at`——快照
+/// 网兜着「撤销错了再退」，⛔ 第二条撤销通道）→ 消费即清；失败保留台账＝可重试。
+pub(crate) fn circuits_undo_edit_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+    // 先探包（在场性）再进内核：batchId 的实参校验/文案在内核（两翼同形）；非正整数号
+    // 这里 ⛔ 抢话——探包跳过，内核文案管。
+    let probe: Option<(String, Vec<u8>)> = match args.get("batchId") {
+        Some(Value::Number(x)) => match x.as_f64() {
+            Some(f) if f.is_finite() && f.fract() == 0.0 && f >= 1.0 && f <= u64::MAX as f64 => {
+                crate::snapshots::read_undo_edit_bundle(root, f as u64)
+                    .map_err(|e| errf("HANDLER_ERROR", format!("circuits.undoEdit 撤销包读不成（台账保留着，重打即可）：{e}")))?
+            }
+            _ => None,
+        },
+        _ => None,
+    };
+    let bundle_rel: Option<&str> = probe.as_ref().map(|(r, _)| r.as_str());
+    let mut receipt = match circuits_undo_edit_core(&args, bundle_rel) {
+        CircuitsUndoEditOut::Ok(v) => v,
+        CircuitsUndoEditOut::Fail(f) => {
+            let (code, msg) = match f {
+                CircuitsUndoEditFail::BadArgs(m) => ("BAD_ARGS", m),
+                CircuitsUndoEditFail::NotFound(m) => ("NOT_FOUND", m),
+            };
+            return Err(errf(code, msg));
+        }
+    };
+    let (rel, bytes) = probe.expect("ok 支必有包（内核 bundle_rel None 时折 NotFound）");
+    let text = String::from_utf8(bytes).map_err(|_| errf("HANDLER_ERROR",
+        format!("circuits.undoEdit 没退：{rel} 的撤销包不是合法 UTF-8（台账保留着——包病了，重打 circuits.editGraph 顶掉它）")))?;
+    let w = write_text_at(root, &rel, &text, true, "circuits.undoEdit")?;
+    crate::snapshots::consume_undo_edit(root);
+    receipt["snapshot"] = w.get("snapshot").cloned().unwrap_or(json!(null));
+    push("bindingsChanged");
+    Ok(receipt)
+}
+
+/// R507 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
+pub(crate) fn circuits_undo_edit(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    circuits_undo_edit_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+}
+
 /// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
 /// 并且逐颗验槽在不在（`present`）——⛔ 让界面摆出一颗按下去才知道是空的退路。
 /// R318／#193：State 壳溶解——root-only 直调。
@@ -13813,6 +14310,151 @@ mod materialize_tests {
         let out3 = circuits_patch_cell_at(&root, &sink, json!({ "path": "mini.djs", "id": "b", "delete": true })).unwrap();
         assert_eq!(out3["removedWires"], json!([]));
         assert_eq!(out3["counts"]["cellsAfter"], 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R507（33 号档 §2 A3·整图编辑）：circuits.editGraph／circuits.undoEdit 成对判据的 cargo 翼——
+    /// 与 vitest circuitsEdit.test.ts 吃同一份 circuitsEditFixtures.json（回执/拒单逐格对拍；
+    /// ⛔ 拍 next_text——JS 插入序 vs 本侧键字母序，语义等字节异，写后文本语义断言在 vitest 翼）。
+    #[test]
+    fn circuits_edit_fixture_parity() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/circuitsEditFixtures.json"))
+            .expect("读不到 shared/circuitsEditFixtures.json（改路径要同步改这里）")).expect("circuitsEditFixtures.json ⛔ 是合法 json");
+        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        assert!(cases.len() >= 30, "夹具颗数（⛔ 空册＝尺聋）");
+        for c in cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            if c["tool"].as_str() == Some("undoEdit") {
+                let bundle_rel = c["bundleRel"].as_str();
+                match circuits_undo_edit_core(&c["args"], bundle_rel) {
+                    CircuitsUndoEditOut::Ok(v) => {
+                        assert_eq!(c["expect"]["kind"], "ok", "{name}：kind 要同");
+                        assert_eq!(v, c["expect"]["receipt"], "回执逐格对拍 · {name}");
+                    }
+                    CircuitsUndoEditOut::Fail(f) => {
+                        assert_eq!(c["expect"]["kind"], "reject", "{name}：kind 要同");
+                        let (code, msg) = match f {
+                            CircuitsUndoEditFail::BadArgs(m) => ("BAD_ARGS", m),
+                            CircuitsUndoEditFail::NotFound(m) => ("NOT_FOUND", m),
+                        };
+                        assert_eq!(code, c["expect"]["code"].as_str().unwrap_or(""), "拒单码 · {name}");
+                        assert_eq!(msg, c["expect"]["message"].as_str().unwrap_or(""), "拒单文案逐字 · {name}");
+                    }
+                }
+                continue;
+            }
+            let text = match c["file"].as_str() {
+                Some(file) => {
+                    let dir = if base.join("tests/golden/graph-analysis").join(file).exists() { "graph-analysis" } else { "graph-read" };
+                    fs::read_to_string(base.join("tests/golden").join(dir).join(file))
+                        .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"))
+                }
+                None => c["text"].as_str().unwrap_or_else(|| panic!("{name}：inline 案缺 text")).to_string(),
+            };
+            let sha = crate::user_tools::sha256_hex_bytes(text.as_bytes());
+            let got = circuits_edit_core(c["path"].as_str().unwrap_or(""), text.as_bytes().len(), &text, &c["args"], &sha);
+            match (got, c["expect"]["kind"].as_str().unwrap_or("?")) {
+                (CircuitsEditOut::Ok { receipt, .. }, "ok") =>
+                    assert_eq!(receipt, c["expect"]["receipt"], "回执逐格对拍 · {name}（语义漂了＝改一边没改另一边）"),
+                (CircuitsEditOut::Fail(f), "reject") => {
+                    let (code, msg) = match f {
+                        CircuitsEditFail::BadArgs(m) => ("BAD_ARGS", m),
+                        CircuitsEditFail::NotFound(m) => ("NOT_FOUND", m),
+                        CircuitsEditFail::BadRequest(m) => ("BAD_REQUEST", m),
+                        CircuitsEditFail::TooLarge(m) => ("TOO_LARGE", m),
+                    };
+                    assert_eq!(code, c["expect"]["code"].as_str().unwrap_or(""), "拒单码 · {name}");
+                    assert_eq!(msg, c["expect"]["message"].as_str().unwrap_or(""), "拒单文案逐字 · {name}");
+                }
+                (CircuitsEditOut::Verdict(v), "verdict") =>
+                    assert_eq!(v, c["expect"]["receipt"], "verdict 支形状 · {name}"),
+                (other, kind) => panic!("{name}：支要同——夹具说 {kind}，实际 {}",
+                    match &other {
+                        CircuitsEditOut::Ok { .. } => "ok".to_string(),
+                        CircuitsEditOut::Fail(_) => "reject".to_string(),
+                        CircuitsEditOut::Verdict(_) => "verdict".to_string(),
+                    }),
+            }
+        }
+    }
+
+    /// R507 夹具外直测：①坏 JSON 案（⛔ 进夹具——V8 与 serde_json 的引擎文案不同族，两翼各自
+    /// 断前缀）；②TOO_LARGE 写帽合成案（夹具不收大体量）；③ops 超帽（65 颗＞帽 64）；④臂层
+    /// 写链闭环：editGraph 真写盘＋撤销台账落盘＋batchId 进回执＋号随枪长＋新枪顶旧枪＋undoEdit
+    /// 盖回＋消费即清＋stale/已撤销双 NOT_FOUND。
+    #[test]
+    fn circuits_edit_engine_diff_cap_and_arm_undo_loop() {
+        let sha_stub = "0".repeat(64);
+        // ① 坏 JSON：verdict 支＋文案前缀（后半句两壳各念各的引擎话）
+        match circuits_edit_core("bad.djs", 8, "not-json",
+            &json!({ "ops": [{ "op": "removeCell", "id": "a" }] }), &sha_stub) {
+            CircuitsEditOut::Verdict(v) => {
+                assert_eq!(v["verdict"], "PARSE_ERROR");
+                assert!(v["hint"].as_str().unwrap_or("").starts_with("JSON 解析失败："), "文案前缀两壳同款: {}", v["hint"]);
+                assert_eq!(v["path"], "bad.djs");
+            }
+            _ => panic!("坏 JSON 该折 verdict 支"),
+        }
+        // ② 写帽：edit 后文本超帽拒 TOO_LARGE（⛔ 截断冒充写盘）
+        let big_text = format!("{{\"cells\":[{{\"id\":\"big\",\"type\":\"Constant\",\"constant\":\"{}\"}},{{\"id\":\"a\",\"type\":\"Not\",\"label\":\"a\"}}]}}",
+            "x".repeat(CIRCUITS_EDIT_WRITE_CAP));
+        match circuits_edit_core("big.djs", big_text.len(), &big_text,
+            &json!({ "ops": [{ "op": "addCell", "id": "b", "type": "Clock", "position": { "x": 0, "y": 0 } }] }), &sha_stub) {
+            CircuitsEditOut::Fail(CircuitsEditFail::TooLarge(m)) => assert!(m.contains("超帽") && m.contains("⛔ 截断冒充写盘"), "{m}"),
+            _ => panic!("超帽该拒 TOO_LARGE"),
+        }
+        // ③ ops 超帽：65 颗（帽 64——实参形状闸在解析前）
+        let ops65: Vec<Value> = (0..=EDIT_OPS_CAP).map(|i| json!({
+            "op": "addCell", "id": format!("c{i}"), "type": "Clock", "position": { "x": 0, "y": 0 }
+        })).collect();
+        match circuits_edit_core("ha.djs", 2, "{}", &json!({ "ops": ops65 }), &sha_stub) {
+            CircuitsEditOut::Fail(CircuitsEditFail::BadArgs(m)) => assert!(m.contains("一批最多 64 颗"), "{m}"),
+            _ => panic!("ops 超帽该拒 BAD_ARGS"),
+        }
+        // ④ 臂层写链＋撤销回路
+        let root = temp_root("circuits-edit");
+        fs::write(root.join("mini.djs"), r#"{"cells":[{"id":"a","type":"Not","label":"a"},{"id":"b","type":"Output","bits":1,"net":"y","label":"y","position":{"x":9,"y":0}}]}"#).unwrap();
+        let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
+        // 第一枪：加 Input 并接线——batchId 1、台账落盘、盘上真改、快照 seq 进回执
+        let out = circuits_edit_graph_at(&root, &sink, json!({ "path": "mini.djs", "ops": [
+            { "op": "addCell", "id": "in_x", "type": "Input", "net": "x", "position": { "x": 0, "y": 0 } },
+            { "op": "addWire", "source": { "id": "in_x", "port": "out" }, "target": { "id": "b", "port": "in" }, "netname": "x" },
+        ] })).unwrap();
+        assert_eq!(out["batchId"], json!(1), "空树起枪号 1: {out}");
+        assert_eq!(out["counts"]["cellsAdded"], json!(1));
+        assert!(out["snapshot"].as_u64().is_some(), "ok 支写盘要留快照 seq: {out}");
+        assert!(fs::read_to_string(root.join("mini.djs")).unwrap().contains("in_x"), "盘上真是 edit 后正文");
+        assert!(crate::snapshots::undo_edit_root(&root).join("1").join("mini.djs").is_file(), "撤销包在盘");
+        assert!(pushes.borrow().iter().any(|p| p == "bindingsChanged"), "结构动了要推 bindingsChanged: {:?}", pushes.borrow());
+        // 第二枪：号随枪长（2）、旧包被顶掉（单槽）
+        let out2 = circuits_edit_graph_at(&root, &sink, json!({ "path": "mini.djs", "ops": [
+            { "op": "addCell", "id": "in_z", "type": "Input", "net": "z", "position": { "x": 0, "y": 60 } },
+        ] })).unwrap();
+        assert_eq!(out2["batchId"], json!(2), "新枪顶旧枪但号要长: {out2}");
+        assert!(!crate::snapshots::undo_edit_root(&root).join("1").exists(), "旧包被顶掉（单槽）");
+        // 撤销第一枪：包不在＝NOT_FOUND（stale——新枪顶了它）
+        let stale = circuits_undo_edit_at(&root, &sink, json!({ "batchId": 1 })).unwrap_err();
+        assert!(stale.contains("NOT_FOUND") && stale.contains("撤销包不在"), "{stale}");
+        // 撤销第二枪：盖回＋消费即清＋盘上回到改前
+        let undo = circuits_undo_edit_at(&root, &sink, json!({ "batchId": 2 })).unwrap();
+        assert_eq!(undo["path"], "mini.djs");
+        assert_eq!(undo["restored"], json!(1));
+        assert_eq!(undo["batchId"], json!(2));
+        assert!(undo["snapshot"].as_u64().is_some(), "盖回也走快照网: {undo}");
+        assert!(!crate::snapshots::undo_edit_root(&root).exists(), "消费即清（整棵台账收走）");
+        let restored = fs::read_to_string(root.join("mini.djs")).unwrap();
+        assert!(!restored.contains("in_z"), "盘上回到第二枪前正文");
+        assert!(restored.contains("in_x"), "只退第二枪（第一枪的改动在——逐枪撤）");
+        // 再撤销：已撤销过＝NOT_FOUND
+        let again = circuits_undo_edit_at(&root, &sink, json!({ "batchId": 2 })).unwrap_err();
+        assert!(again.contains("NOT_FOUND"), "{again}");
+        // 消费后新枪：树空 ⇒ 号归 1（盘上扫描，跨翼确定）
+        let out3 = circuits_edit_graph_at(&root, &sink, json!({ "path": "mini.djs", "ops": [
+            { "op": "addCell", "id": "clk0", "type": "Clock", "position": { "x": 0, "y": 99 } },
+        ] })).unwrap();
+        assert_eq!(out3["batchId"], json!(1), "树空（消费即清）后新枪归 1: {out3}");
         let _ = fs::remove_dir_all(&root);
     }
 

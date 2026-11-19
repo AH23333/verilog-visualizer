@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **88** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **90** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -21,9 +21,11 @@
 | `bindings.get` | Read bindings | read | none | ui/mcp | — | `bindings.get` | 0.2.0 |
 | `bindings.materialize` | Persist auto-bindings | config-write | config-write | ui/mcp | — | `bindings.materialize` | 0.2.0 |
 | `bindings.set` | Write binding | config-write | config-write | ui/mcp | — | `bindings.set` | 0.2.0 |
+| `circuits.editGraph` | Canvas whole-graph editing | file-write | file-write | mcp | **HITL** | `circuits.editGraph` | 0.8.0 |
 | `circuits.list` | Read circuits list | read | none | mcp | — | `circuits.list` | 0.2.0 |
 | `circuits.patchCell` | Canvas cell-level patching | file-write | file-write | mcp | **HITL** | `circuits.patchCell` | 0.6.0 |
 | `circuits.toggle` | Toggle part role | config-write | config-write | ui/mcp | — | `verilogViz.togglePartRole` | 0.2.0 |
+| `circuits.undoEdit` | Undo canvas whole-graph editing | file-write | file-write | mcp | **HITL** | `circuits.undoEdit` | 0.8.0 |
 | `compile.auditBindings` | Audit unregistered instances (read-only) | read | none | ui | — | `verilogViz.auditBindings` | 0.1.0 |
 | `compile.closure` | Dependency closure | read | none | mcp | — | `compile.closure` | 0.2.0 |
 | `compile.compileAndShow` | Compile & view circuit | process | process | ui/mcp | — | `verilogViz.compileAndShow` | 0.1.0 |
@@ -267,6 +269,40 @@ Directly writes one binding into a directory layer's `.verilogviz.json` (part=nu
 ok:true, dir:string, file:string
 ```
 
+### `circuits.editGraph` — Canvas whole-graph editing
+
+Structural surgery batch over a .djs top-level cells: ops land in order (addCell accepts only Input/Output/Constant/Clock — combinational gates and sequential parts go through the .v compile chain then copyToSandbox), removeCell also drops wire rows referencing it (removedWires reports them as they are), addWire validates port names and directions against the staticPorts/subcircuitPorts rosters (duplicate ports and self-loops are refused), removeWire locates the wire by its source/target port pair (ambiguous multi-wire = sick-document refusal). Any rejected op rejects the whole batch (no half-done surgery — no receipt, disk untouched). Optimistic lock via expectedSha256 (a mismatch = BAD_ARGS carrying the measured value); the edited text cap is 2MB, over = TOO_LARGE. Writes go through writeWithSnapshotFs, snapshot-net revertible; the pre-edit content is stored at .vv/undo-edit/<batchId>/<rel> (single-slot ledger — a new shot replaces the previous one), and the reply carries the batchId (circuits.undoEdit restores by that number). Sick-document refusals: bad JSON / no top-level cells array = an ok:true verdict branch; nested-graph inner rows are not directly editable in phase one. On success the arm layer runs bindings.audit and reports the unrecorded/dangling counts in the reply (bindingsAudit). One HITL card per shot (a refusal leaves the disk untouched). Kernel = shared/circuitsEdit.ts (desktop mirror = protocol::circuits_edit_core). Rejections: BAD_ARGS/NOT_FOUND/BAD_REQUEST/TOO_LARGE envelopes; PARSE_ERROR passes through as an ok:true verdict branch.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Target canvas document (project-relative .djs)"
+    },
+    "ops": {
+      "type": "array",
+      "description": "The surgery batch: [{op:'addCell',id,type:'Input|Output|Constant|Clock',position:{x,y},net?/constant?,bits?,order?,label?}|{op:'removeCell',id}|{op:'addWire',source:{id,port},target:{id,port},netname?}|{op:'removeWire',source:{id,port},target:{id,port}}] — ops land in order, any rejection rejects the whole batch; at most 64 ops per batch"
+    },
+    "expectedSha256": {
+      "type": "string",
+      "description": "Optimistic lock: the file's sha256 hexdigest before the change (a mismatch = BAD_ARGS carrying the measured value; read first to take the fingerprint)"
+    }
+  },
+  "required": [
+    "path",
+    "ops"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, action:'edit', ops:{op:string,...}[], counts:{cellsBefore:number,cellsAfter:number,cellsAdded:number,cellsRemoved:number,wiresAdded:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, batchId:number, snapshot:number, bindingsAudit:{unrecorded:number,truncated:boolean} | path:string, verdict:'PARSE_ERROR', hint:string
+```
+
 ### `circuits.list` — Read circuits list
 
 The root table's explicit circuits list (the un-parts list); .djs files outside it are all parts. Idempotent read-only.
@@ -348,6 +384,31 @@ In the list = currently a circuit → flip back to part; not in it → mark as c
 
 ```ts
 isCircuit:boolean
+```
+
+### `circuits.undoEdit` — Undo canvas whole-graph editing
+
+Restores surgery batch #batchId from circuits.editGraph: reads the .vv/undo-edit/<batchId>/<rel> undo bundle → writes the pre-edit content back verbatim (through writeWithSnapshotFs — snapshot-net revertible) → clears the whole ledger. Only the latest shot is kept: a new shot replaces the previous one, consumption clears it, and re-undoing an undone batch = NOT_FOUND (the staleness criterion is the bundle being absent, regardless of the number). batchId starts at 1 (0/negative/non-integer = BAD_ARGS); once the ledger is empty the next shot starts back at 1. Reply: {ok, path, batchId, restored:1}. One HITL card per shot (a refusal leaves both bundle and disk untouched — retryable).
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "batchId": {
+      "type": "number",
+      "description": "The shot number to undo (the one from the circuits.editGraph reply; only the latest shot is kept — a new shot replaces the previous one)"
+    }
+  },
+  "required": [
+    "batchId"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+ok:true, path:string, batchId:number, restored:number, snapshot:number
 ```
 
 ### `compile.auditBindings` — Audit unregistered instances (read-only)

@@ -922,6 +922,30 @@
       "idempotent": true,
       "since": "0.6.0"
     },
+    "circuits.editGraph": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "requiresApproval": true,
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "circuits.editGraph",
+      "returns": "ok:true, path:string, action:'edit', ops:{op:string,...}[], counts:{cellsBefore:number,cellsAfter:number,cellsAdded:number,cellsRemoved:number,wiresAdded:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, batchId:number, snapshot:number, bindingsAudit:{unrecorded:number,truncated:boolean} | path:string, verdict:'PARSE_ERROR', hint:string",
+      "idempotent": false,
+      "since": "0.8.0"
+    },
+    "circuits.undoEdit": {
+      "perm": "file-write",
+      "sideEffects": "file-write",
+      "requiresApproval": true,
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "circuits.undoEdit",
+      "returns": "ok:true, path:string, batchId:number, restored:number, snapshot:number",
+      "idempotent": false,
+      "since": "0.8.0"
+    },
     "user.installTool": {
       "perm": "config-write",
       "sideEffects": "config-write",

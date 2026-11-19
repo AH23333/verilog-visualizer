@@ -815,6 +815,33 @@
       "why": "R489 上桌即挂网（改画布档＝覆盖式写，盖前留版是这颗的半条命；⇔ 桌面侧 write_text_at→write_with_snapshot 同网同纪律）"
     },
     {
+      "file": "extension/src/toolsDomain.ts",
+      "n": 3,
+      "at": "await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(dir, segs[segs.length - 1]), raw);",
+      "what": "circuits.editGraph 的改前原字节进 .vv/undo-edit/<batchId>/<rel> 单槽台账（writeUndoEditBundle）",
+      "class": "写盘适配器",
+      "net": "skip",
+      "why": "R507 台账本体是回退证据（⇔ 桌面 snapshots.rs n13 write_undo_edit_bundle 同族同纪律——R501 undo-batch n12 的台账分树版）：⛔ 单独过网——把回退证据再抄进快照库＝证据套证据（消费即清的单槽台账更⛔ 在 .vv/snapshots 堆尸体）；新枪顶旧枪（beginUndoEdit 先清树）、消费即清、⛔ 受 KEEP 剪枝。"
+    },
+    {
+      "file": "extension/src/toolsDomain.ts",
+      "n": 4,
+      "at": "const snapshot = await writeWithSnapshotFs(target, new TextEncoder().encode(out.nextText));",
+      "what": "circuits.editGraph 的手术批落盘（editGraphLocked——.djs 顶层 cells 结构手术；台账写好之后才动正文）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "R507 上桌即挂网（手术批改 .djs＝覆盖式写，盖前留版是这颗的半条命；⇔ patchCell n2 同款——桌面侧 write_text_at→write_with_snapshot 同网同纪律）"
+    },
+    {
+      "file": "extension/src/toolsDomain.ts",
+      "n": 5,
+      "at": "const snapshot = await writeWithSnapshotFs(target, new TextEncoder().encode(text));",
+      "what": "circuits.undoEdit 的盖回落盘（undoEditLocked——撤销包里的改前正文原样写回；盖回成功才消费台账）",
+      "class": "用户文档",
+      "net": "done",
+      "why": "R507 上桌即挂网（盖回＝覆盖式写，被盖掉的术后正文留成版——退错了还能再退；⇔ 桌面侧 write_text_at 同网同纪律；回退网消费端（rollback.ts n1 同形））"
+    },
+    {
       "file": "src-tauri/src/user_tools.rs",
       "n": 4,
       "at": "crate::snapshots::write_with_snapshot(root, &vdir.join(\"tool.sha256\")",
@@ -889,6 +916,15 @@
       "class": "写盘适配器",
       "net": "done",
       "why": "包本体是回退证据（撤销射程＝真实改动集合，⛔ 受 KEEP_SNAPSHOTS 剪枝——大批的写前槽在替换途中就被剪掉，37 号档 §1 那句自陈的现读修正）；⑧ 那格网本体档的豁免同族。"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 13,
+      "at": "atomic_write(&slot, bytes)",
+      "what": "R507 撤销台账：circuits.editGraph 的改前原字节存进 .vv/undo-edit/<batchId>/<rel>（write_undo_edit_bundle——原子落盘，半截包＝撤销读到截断的「改前」正文 ⛔）",
+      "class": "写盘适配器",
+      "net": "done",
+      "why": "R507（33 号档 §2 A3）与 n12 undo-batch 同族同纪律的台账分树版（undo-batch＝人面 replaceInProject 的批、undo-edit＝agent 面 circuits.editGraph 的枪，号空间⛔ 互踩）：包本体是回退证据（⛔ 受 KEEP 剪枝）、新枪顶旧枪（begin_undo_edit 先清树）、消费即清（read→盖回→consume）。"
     }
   ]
 }

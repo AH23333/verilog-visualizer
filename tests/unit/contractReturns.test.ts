@@ -219,6 +219,10 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'user.uninstallTool': '#13 P3-b：写面＋HITL——审批拒零残留／卸载后查无由 userTools.test.ts 的 B5 格真打',
     'circuits.toggle': '写面（改角色）',
     'circuits.patchCell': 'R489·设计稿 §5：写面（属性级回写）＋每枪 HITL——回包键名由 tests/unit/circuitsPatch.test.ts 夹具格与 twoShellReplyFaces 成对尺钉（含 bindingsAudit 联动摘要）',
+    // R507·33 号档 §2 A3：整图编辑两颗——内核成对判据归 circuitsEdit.test.ts × cargo edit_fixture_parity
+    //   （34 案夹具，⛔ 拍 nextText）；臂层回包/拒单/verdict 支两翼差分语料成对，成功支走 twoShellReplyFaces 成对尺。
+    'circuits.editGraph': 'R507·33 号档 §2 A3：写面（整图手术批）＋每枪 HITL——回包键名（counts/ops/basis/batchId/bindingsAudit）由 circuitsEdit.test.ts 夹具格与 twoShellReplyFaces 成对尺钉',
+    'circuits.undoEdit': 'R507·33 号档 §2 A3：写面（按号盖回）＋每枪 HITL——单槽台账（新枪顶旧枪/消费即清/stale＝NOT_FOUND）由差分语料与 twoShellReplyFaces 成对尺钉',
     'compile.compileAndShow': '要推面板＋跑 yosys-wasm，归 run-all 闸门那批',
     'compile.completeBindings': '写面（批量落表）',
     'fs.rename': '写面', 'fs.move': '写面', 'fs.delete': '写面',

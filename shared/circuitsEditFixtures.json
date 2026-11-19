@@ -1,0 +1,1018 @@
+{
+  "why": "circuits.editGraph／circuits.undoEdit（R507·33 号档 §2 A3 行·整图编辑）内核的成对判据（正本＝shared/circuitsEdit.ts，镜像＝src-tauri/src/protocol.rs 的 circuits_edit_*／circuits_undo_edit_* 族）：vitest（tests/unit/circuitsEdit.test.ts）与 cargo（circuits_edit_fixture_parity）各吃一遍同一份。黄金 .djs＝half_adder.djs（6 器件＋6 连线——addCell 四类/removeCell 级联清线/addWire 口向/重复/自连环/removeWire 按口对找线）＋内联病档案（歧义双线档）。期望值 TS 正本现跑生成＝钉现行语义；sha256 由两翼各自对同一份文本现算（同字节→同指纹）。⛔ 拍 nextText——JS stringify 保插入序、Rust serde_json 键字母序，语义等字节异（引擎差在册，同 circuitsPatchFixtures 的 why）；ok 支的写后文本语义断言在 vitest 翼直测。ops 超帽（>64）与 TOO_LARGE 写帽案不在本册（合成体量不值——两翼各自合成直测）。undoEdit 案带 bundleRel 桩（撤销包在场的根相对路径；null＝包不在）——盖回落盘归臂层，内核只吃号与在场性。",
+  "cases": [
+    {
+      "name": "旗舰批：addCell Input＋addCell Output＋addWire 接上（expectedSha256 闭环过闸）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_c",
+            "type": "Input",
+            "net": "cin",
+            "bits": 1,
+            "position": {
+              "x": 10,
+              "y": 110
+            },
+            "order": 2
+          },
+          {
+            "op": "addCell",
+            "id": "out_p",
+            "type": "Output",
+            "net": "p",
+            "bits": 1,
+            "position": {
+              "x": 200,
+              "y": 110
+            },
+            "order": 3
+          },
+          {
+            "op": "addWire",
+            "source": {
+              "id": "in_c",
+              "port": "out"
+            },
+            "target": {
+              "id": "out_p",
+              "port": "in"
+            },
+            "netname": "cin"
+          }
+        ],
+        "expectedSha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "addCell",
+              "id": "in_c",
+              "type": "Input",
+              "position": {
+                "x": 10,
+                "y": 110
+              },
+              "bits": 1,
+              "net": "cin",
+              "label": "cin"
+            },
+            {
+              "op": "addCell",
+              "id": "out_p",
+              "type": "Output",
+              "position": {
+                "x": 200,
+                "y": 110
+              },
+              "bits": 1,
+              "net": "p",
+              "label": "p"
+            },
+            {
+              "op": "addWire",
+              "source": {
+                "id": "in_c",
+                "port": "out"
+              },
+              "target": {
+                "id": "out_p",
+                "port": "in"
+              },
+              "netname": "cin",
+              "bits": 1
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 15,
+            "cellsAdded": 2,
+            "cellsRemoved": 0,
+            "wiresAdded": 1,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell Constant（constant 串、bits＝串长、label 缺省＝constant）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "cn_x",
+            "type": "Constant",
+            "constant": "01xz",
+            "position": {
+              "x": 60,
+              "y": 160
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "addCell",
+              "id": "cn_x",
+              "type": "Constant",
+              "position": {
+                "x": 60,
+                "y": 160
+              },
+              "bits": null,
+              "net": null,
+              "label": "01xz"
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 13,
+            "cellsAdded": 1,
+            "cellsRemoved": 0,
+            "wiresAdded": 0,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell Clock（net 给、label 缺省＝net）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "clk0",
+            "type": "Clock",
+            "net": "clk",
+            "position": {
+              "x": 10,
+              "y": 160
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "addCell",
+              "id": "clk0",
+              "type": "Clock",
+              "position": {
+                "x": 10,
+                "y": 160
+              },
+              "bits": null,
+              "net": "clk",
+              "label": "clk"
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 13,
+            "cellsAdded": 1,
+            "cellsRemoved": 0,
+            "wiresAdded": 0,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell Clock（net 不给、label 缺省 clk）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "clk0",
+            "type": "Clock",
+            "position": {
+              "x": 10,
+              "y": 160
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "addCell",
+              "id": "clk0",
+              "type": "Clock",
+              "position": {
+                "x": 10,
+                "y": 160
+              },
+              "bits": null,
+              "net": null,
+              "label": "clk"
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 13,
+            "cellsAdded": 1,
+            "cellsRemoved": 0,
+            "wiresAdded": 0,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell Input 多位（bits 4）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_bus",
+            "type": "Input",
+            "net": "bus",
+            "bits": 4,
+            "position": {
+              "x": 10,
+              "y": 110
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "addCell",
+              "id": "in_bus",
+              "type": "Input",
+              "position": {
+                "x": 10,
+                "y": 110
+              },
+              "bits": 4,
+              "net": "bus",
+              "label": "bus"
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 13,
+            "cellsAdded": 1,
+            "cellsRemoved": 0,
+            "wiresAdded": 0,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "removeCell xor1＋级联清 3 根引用线",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "removeCell",
+            "id": "xor1"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "removeCell",
+              "id": "xor1",
+              "removedWires": [
+                "w5",
+                "w3",
+                "w1"
+              ]
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 8,
+            "cellsAdded": 0,
+            "cellsRemoved": 1,
+            "wiresAdded": 0,
+            "wiresRemoved": 3
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addWire ok（xor1.out→out_c.in、netname s2）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addWire",
+            "source": {
+              "id": "xor1",
+              "port": "out"
+            },
+            "target": {
+              "id": "out_c",
+              "port": "in"
+            },
+            "netname": "s2"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "addWire",
+              "source": {
+                "id": "xor1",
+                "port": "out"
+              },
+              "target": {
+                "id": "out_c",
+                "port": "in"
+              },
+              "netname": "s2",
+              "bits": 1
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 13,
+            "cellsAdded": 0,
+            "cellsRemoved": 0,
+            "wiresAdded": 1,
+            "wiresRemoved": 0
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "removeWire ok（in_a.out→xor1.in1＝w1，按口对找线）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "removeWire",
+            "source": {
+              "id": "in_a",
+              "port": "out"
+            },
+            "target": {
+              "id": "xor1",
+              "port": "in1"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "action": "edit",
+          "ops": [
+            {
+              "op": "removeWire",
+              "source": {
+                "id": "in_a",
+                "port": "out"
+              },
+              "target": {
+                "id": "xor1",
+                "port": "in1"
+              },
+              "netname": "a"
+            }
+          ],
+          "counts": {
+            "cellsBefore": 12,
+            "cellsAfter": 11,
+            "cellsAdded": 0,
+            "cellsRemoved": 0,
+            "wiresAdded": 0,
+            "wiresRemoved": 1
+          },
+          "basis": {
+            "path": "half_adder.djs",
+            "bytes": 1396,
+            "parser": "raw-json+edit/1",
+            "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
+          }
+        }
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "ops 空数组",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": []
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops 要非空数组（整图手术批：addCell/removeCell/addWire/removeWire 逐颗排进去）——散件/串/空数组不收"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "ops 非数组（串不收）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": "addCell x"
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops 要非空数组（整图手术批：addCell/removeCell/addWire/removeWire 逐颗排进去）——散件/串/空数组不收"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "op 词表外「moveCell」",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "moveCell",
+            "id": "xor1",
+            "position": {
+              "x": 1,
+              "y": 1
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops[0] 的 op 词表外「moveCell」——只认 addCell/removeCell/addWire/removeWire 四式"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell type 词表外「And」（门走 .v 编译链）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "g1",
+            "type": "And",
+            "position": {
+              "x": 100,
+              "y": 30
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops[0].addCell 的 type 词表外「And」——只认 Input/Output/Constant/Clock 四类（IO 引脚/常量/时钟＝画布 IO 面板那族；组合逻辑门/时序件走 .v 编译链再 copyToSandbox）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell Input 缺 net",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_x",
+            "type": "Input",
+            "position": {
+              "x": 10,
+              "y": 110
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops[0].addCell 的 net 要非空 string（Input 的针名——graph.read 的 nets 名表）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell Constant 缺 constant",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "cn_x",
+            "type": "Constant",
+            "position": {
+              "x": 60,
+              "y": 160
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops[0].addCell 的 constant 要非空 01xz 串（每位一字符、位数＝串长——3vl 字母表）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell Constant bits 不齐（bits 3 ≠ 串长 2）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "cn_x",
+            "type": "Constant",
+            "constant": "01",
+            "bits": 3,
+            "position": {
+              "x": 60,
+              "y": 160
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops[0].addCell 的 Constant 的 bits 由 constant 串长定（给了 3 ≠ 串长 2——别给，或对齐）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell bad position（串不收）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_x",
+            "type": "Input",
+            "net": "x",
+            "position": "left"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.editGraph 的 ops[0].addCell 的 position 要 {x,y} 两颗有限数（画布坐标——手摆也要有落点）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "expectedSha256 失准（档被改——拒单带实测 sha）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_x",
+            "type": "Input",
+            "net": "x",
+            "position": {
+              "x": 10,
+              "y": 110
+            }
+          }
+        ],
+        "expectedSha256": "deadbeef"
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "expectedSha256 失准——档在拿指纹后已被改（期望 deadbeef，实测 e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347）；重读拿新指纹再 edit"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addCell dup id（xor1 已在）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "xor1",
+            "type": "Input",
+            "net": "x",
+            "position": {
+              "x": 10,
+              "y": 110
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "circuits.editGraph 的 ops[0].addCell 的 id「xor1」已在顶层 cells（新件 id 要全新——graph.read 的 cells[].id 是真名表）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "removeCell 查无 id（嵌图内层第一期 ⛔）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "removeCell",
+            "id": "ghost"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "NOT_FOUND",
+        "message": "circuits.editGraph 的 ops[0].removeCell 顶层 cells 查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直动"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "removeCell 目标是连线行（删连线走 removeWire）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "removeCell",
+            "id": "w1"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "circuits.editGraph 的 ops[0].removeCell 的 id「w1」是连线行（isLink）——删连线走 removeWire"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addWire 口向反（source 指到 in 口 xor1.in1）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addWire",
+            "source": {
+              "id": "xor1",
+              "port": "in1"
+            },
+            "target": {
+              "id": "out_c",
+              "port": "in"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "circuits.editGraph 的 ops[0].addWire 的 source 口「in1」不是 xor1（Xor）的 out 口——口名/方向先 graph.read 核（staticPorts/subcircuitPorts 名表）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addWire 端点缺（target 查无 ghost）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addWire",
+            "source": {
+              "id": "xor1",
+              "port": "out"
+            },
+            "target": {
+              "id": "ghost",
+              "port": "in"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "NOT_FOUND",
+        "message": "circuits.editGraph 的 ops[0].addWire 的 target 查无 id「ghost」——graph.read 的 cells[].id 是真名表"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addWire 重复线（in_a.out→xor1.in1＝w1 已在）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addWire",
+            "source": {
+              "id": "in_a",
+              "port": "out"
+            },
+            "target": {
+              "id": "xor1",
+              "port": "in1"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "circuits.editGraph 的 ops[0].addWire 这条线已在（in_a.out→xor1.in1）——同源同靶同口重复连线 ⛔；改道先 removeWire"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "addWire 自连环（xor1.out→xor1.out）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addWire",
+            "source": {
+              "id": "xor1",
+              "port": "out"
+            },
+            "target": {
+              "id": "xor1",
+              "port": "out"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "circuits.editGraph 的 ops[0].addWire 的 source 与 target 同口（同器件同口自连环 ⛔）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "removeWire 不在（xor1.out→out_c.in 没这条）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "removeWire",
+            "source": {
+              "id": "xor1",
+              "port": "out"
+            },
+            "target": {
+              "id": "out_c",
+              "port": "in"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "NOT_FOUND",
+        "message": "circuits.editGraph 的 ops[0].removeWire 这条线不在（xor1.out→out_c.in）——先 graph.read 核对（线按口对找，wire 行不进 cells[].id 名表）"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "removeWire 歧义（inline 双线档：同口对 2 条线）",
+      "path": "dupwire.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "removeWire",
+            "source": {
+              "id": "a",
+              "port": "out"
+            },
+            "target": {
+              "id": "b",
+              "port": "in"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_REQUEST",
+        "message": "circuits.editGraph 的 ops[0].removeWire 这对口有 2 条线——病档（歧义删 ⛔）；逐条删先修档"
+      },
+      "text": "{\"cells\":[{\"id\":\"a\",\"type\":\"Input\",\"bits\":1,\"net\":\"x\",\"position\":{\"x\":0,\"y\":0}},{\"id\":\"b\",\"type\":\"Output\",\"bits\":1,\"net\":\"y\",\"position\":{\"x\":99,\"y\":0}},{\"id\":\"w1\",\"type\":\"Wire\",\"isLink\":true,\"source\":{\"id\":\"a\",\"port\":\"out\"},\"target\":{\"id\":\"b\",\"port\":\"in\"},\"netname\":\"x\"},{\"id\":\"w2\",\"type\":\"Wire\",\"isLink\":true,\"source\":{\"id\":\"a\",\"port\":\"out\"},\"target\":{\"id\":\"b\",\"port\":\"in\"},\"netname\":\"x\"}]}"
+    },
+    {
+      "name": "批原子性（op1 addCell ok＋op2 addWire target ghost——整批拒）",
+      "path": "half_adder.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_c",
+            "type": "Input",
+            "net": "cin",
+            "position": {
+              "x": 10,
+              "y": 110
+            }
+          },
+          {
+            "op": "addWire",
+            "source": {
+              "id": "in_c",
+              "port": "out"
+            },
+            "target": {
+              "id": "ghost",
+              "port": "in"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "NOT_FOUND",
+        "message": "circuits.editGraph 的 ops[1].addWire 的 target 查无 id「ghost」——graph.read 的 cells[].id 是真名表"
+      },
+      "file": "half_adder.djs"
+    },
+    {
+      "name": "PARSE_ERROR：顶层没有 cells 数组",
+      "path": "nocells.djs",
+      "args": {
+        "ops": [
+          {
+            "op": "removeCell",
+            "id": "a"
+          }
+        ]
+      },
+      "expect": {
+        "kind": "verdict",
+        "receipt": {
+          "path": "nocells.djs",
+          "verdict": "PARSE_ERROR",
+          "hint": "顶层没有 cells 数组（.djs 是 {cells:[...]} 的 JSON 档）"
+        }
+      },
+      "text": "{\"foo\":1}"
+    },
+    {
+      "name": "undoEdit ok（第 3 枪包在场）",
+      "path": "half_adder.djs",
+      "args": {
+        "batchId": 3
+      },
+      "expect": {
+        "kind": "ok",
+        "receipt": {
+          "ok": true,
+          "path": "half_adder.djs",
+          "batchId": 3,
+          "restored": 1
+        }
+      },
+      "tool": "undoEdit",
+      "bundleRel": "half_adder.djs"
+    },
+    {
+      "name": "undoEdit stale（第 3 枪包不在——新枪顶了它/已撤销过）",
+      "path": "half_adder.djs",
+      "args": {
+        "batchId": 3
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "NOT_FOUND",
+        "message": "circuits.undoEdit 没退：第 3 枪的撤销包不在（只留最近一枪——新枪顶了它、已撤销过）"
+      },
+      "tool": "undoEdit",
+      "bundleRel": null
+    },
+    {
+      "name": "undoEdit BAD_ARGS：缺 batchId",
+      "path": "half_adder.djs",
+      "args": {},
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.undoEdit 缺实参 batchId（要撤销哪一枪——circuits.editGraph 回包那颗）"
+      },
+      "tool": "undoEdit",
+      "bundleRel": "half_adder.djs"
+    },
+    {
+      "name": "undoEdit BAD_ARGS：非整数（串 3）",
+      "path": "half_adder.djs",
+      "args": {
+        "batchId": "3"
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.undoEdit 的 batchId 要正整数（circuits.editGraph 回包那颗）"
+      },
+      "tool": "undoEdit",
+      "bundleRel": "half_adder.djs"
+    },
+    {
+      "name": "undoEdit BAD_ARGS：0（枪号从 1 起）",
+      "path": "half_adder.djs",
+      "args": {
+        "batchId": 0
+      },
+      "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "circuits.undoEdit 的 batchId 是 0（枪号从 1 起——0/负数没有那枪）"
+      },
+      "tool": "undoEdit",
+      "bundleRel": "half_adder.djs"
+    }
+  ]
+}

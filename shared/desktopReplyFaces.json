@@ -1465,6 +1465,80 @@
       "note": "R489（2026-11-15，设计稿 §5·属性级回写）：单颗手术单——内核 circuitsPatch.ts × 镜像 circuits_patch_core；两翼同种子（patch.djs＝Not＋带 label 的 Dff）；主案＝set 改 label「旧名→新名」（changed 进包＋CJK 往返）；variants.delete＝删 g1（w1/w2 连带清引用，removedWires 进包）；bindingsAudit 摘要＝§5 绑定联动（本种无绑定→unrecorded:0）；乐观锁/病档/嵌图/26 案成对判据在 circuitsPatchFixtures 里钉"
     },
     {
+      "id": "circuits.editGraph",
+      "how": "bridge",
+      "args": {
+        "path": "edit.djs",
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_b",
+            "type": "Input",
+            "position": {
+              "x": 10,
+              "y": 60
+            },
+            "net": "b"
+          }
+        ]
+      },
+      "seed": [
+        {
+          "rel": "edit.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "action",
+        "basis",
+        "batchId",
+        "bindingsAudit",
+        "counts",
+        "ok",
+        "ops",
+        "path",
+        "snapshot"
+      ],
+      "note": "R507（33 号档 §2 A3·整图编辑）：手术批——内核 circuitsEdit.ts::editGraphCore × 镜像 circuits_edit_core；主案＝addCell 一颗 Input（ops 逐颗回执＋counts 六键＋batchId 进包＝.vv/undo-edit/<batchId> 单槽台账那枪；bindingsAudit 摘要与 patchCell 同款联动）；词表外 type/口向反/级联清线/整批原子性/34 案成对判据在 circuitsEditFixtures 里钉（⛔ 拍 nextText——JS 保插入序 vs serde 键字母序，引擎差在案）"
+    },
+    {
+      "id": "circuits.undoEdit",
+      "how": "bridge",
+      "args": {
+        "batchId": 1
+      },
+      "seed": [
+        {
+          "rel": "edit.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"in_b\",\"type\":\"Input\",\"bits\":1,\"net\":\"b\",\"order\":1,\"position\":{\"x\":10,\"y\":60}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":2,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}"
+        },
+        {
+          "rel": ".vv/undo-edit/1/edit.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "batchId",
+        "ok",
+        "path",
+        "restored",
+        "snapshot"
+      ],
+      "note": "R507（33 号档 §2 A3·撤销）：.vv/undo-edit/<batchId>/<rel> 单槽台账消费端——种子预置第 1 枪的撤销包（改前＝无 in_b 的 mini 图），主案＝盖回＋消费即清（restored:1＋snapshot 进包）；stale（包不在＝NOT_FOUND）/缺 batchId/0 负数在 circuitsEditFixtures 的 undoEdit 五案里钉"
+    },
+    {
       "id": "user.installTool",
       "how": "bridge",
       "args": {

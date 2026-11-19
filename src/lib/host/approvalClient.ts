@@ -73,6 +73,10 @@ export function factsOf(ev: ApprovalEvent): ApprovalFacts {
   //（string/number/boolean 之外折空串，与 shared/approvalFacts.ts 的 setConfig 臂同口径——
   // 类型闸在点头之后的 handler，卡面⛔ 预判名册）。
   if (f.kind === 'setConfig') return { kind: 'setConfig', key: String(f.key ?? ''), value: typeof f.value === 'string' || typeof f.value === 'number' || typeof f.value === 'boolean' ? f.value : '' };
+  // R507（33 号档 §2 A3）：editGraph（整图手术）／undoEdit（撤销票）——r422 同族第七、八颗：
+  // 两翼都供事实（shared/approvalFacts 与 Rust approval.rs），这里折 none＝手术单/枪号整行吞掉，人批盲票。
+  if (f.kind === 'editGraph') return { kind: 'editGraph', target: String(f.target ?? ''), opCount: Number(f.opCount ?? 0), opKinds: Array.isArray(f.opKinds) ? f.opKinds.map(String) : [] };
+  if (f.kind === 'undoEdit') return { kind: 'undoEdit', batchId: Number(f.batchId ?? 0) };
   return { kind: 'none' };
 }
 

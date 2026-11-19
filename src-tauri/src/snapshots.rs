@@ -391,6 +391,62 @@ pub(crate) fn write_undo_bundle(root: &Path, id: u64, rel: &str, bytes: &[u8]) -
     atomic_write(&slot, bytes)
 }
 
+// ── R507（33 号档 §2 A3·整图编辑）：circuits.editGraph 的撤销台账（.vv/undo-edit/<batchId>/<rel>）──
+/// 机制与 R501 的 undo-batch 同款（单槽、新枪顶旧枪、原子写、消费即清、⛔ 受 KEEP 剪枝），
+/// 但**台账分树**：undo-batch 是人面 replaceInProject 的（search.rs 起批），undo-edit 是
+/// agent 面 circuits.editGraph 的——号空间与消费端分开，⛔ 互踩对方的撤销。
+/// 号＝盘上扫描（数字目录 max+1，空则 1）——跨翼确定（差分 rig 的 writes 按路径比，
+/// 进程计数器在 vitest 的 resetModules 与 cargo 的进程内两翼会漂号）；清树不归号＝
+/// 会话内 N 随枪长（stale 判据＝包不在，与号大小无关）。
+pub(crate) fn undo_edit_root(root: &Path) -> PathBuf {
+    root.join(".vv").join("undo-edit")
+}
+
+/// 起枪：定号（盘上扫描 max+1，空则 1）→ 清旧台账（新枪顶旧枪——单槽纪律）。
+pub(crate) fn begin_undo_edit(root: &Path) -> u64 {
+    let dir = undo_edit_root(root);
+    let next = fs::read_dir(&dir).map(|entries| {
+        entries.flatten()
+            .filter(|e| e.path().is_dir())
+            .filter_map(|e| e.file_name().to_string_lossy().parse::<u64>().ok())
+            .max().unwrap_or(0) + 1
+    }).unwrap_or(1);
+    let _ = fs::remove_dir_all(&dir);
+    next
+}
+
+/// 改前正文原子进包（调用方在 `write_text_at` **之前**调：包写不成 ⇒ 盘没动，整单照崩）。
+pub(crate) fn write_undo_edit_bundle(root: &Path, batch_id: u64, rel: &str, bytes: &[u8]) -> std::io::Result<()> {
+    let slot = undo_edit_root(root).join(batch_id.to_string()).join(rel);
+    if let Some(parent) = slot.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    atomic_write(&slot, bytes)
+}
+
+/// 消费端探包：某枪的包在不在＋包内正文（单文件——editGraph 一枪只动一颗 .djs）。
+/// Ok(Some((rel, bytes)))＝包在；Ok(None)＝包不在（新枪顶了它/已撤销过/树空）。
+pub(crate) fn read_undo_edit_bundle(root: &Path, batch_id: u64) -> std::io::Result<Option<(String, Vec<u8>)>> {
+    let dir = undo_edit_root(root).join(batch_id.to_string());
+    if !dir.is_dir() { return Ok(None); }
+    let mut stack = vec![dir.clone()];
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(&d)?.flatten() {
+            let p = e.path();
+            if p.is_dir() { stack.push(p); continue; }
+            let rel = p.strip_prefix(&dir).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+            let bytes = fs::read(&p)?;
+            return Ok(Some((rel, bytes)));
+        }
+    }
+    Ok(None)
+}
+
+/// 消费即清：撤销盖回成功后整棵台账收走（这一枪已兑现——留着＝stale 判据失真）。
+pub(crate) fn consume_undo_edit(root: &Path) {
+    let _ = fs::remove_dir_all(undo_edit_root(root));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

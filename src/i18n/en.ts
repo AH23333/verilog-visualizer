@@ -935,6 +935,9 @@ export const EN: Record<string, string> = {
   '把 {target} 退回第 {seq} 版（覆写当前内容；覆写前自动留版，退错了再点一次就回来）': 'Restores {target} to version {seq} (overwrites the current content; the current version is snapshotted first, so a wrong restore can be restored again)',
   // R505（#193·A6 设置写）：host.setConfig 审批卡事实句（renderApprovalFacts 的 setConfig 臂——两壳同键）
   '把设置 {key} 改成 {value}（写进 .vscode/settings.json；活画布当场收新值）': 'Changes setting {key} to {value} (written into .vscode/settings.json; live canvases pick up the new value immediately)',
+  // R507（33 号档 §2 A3）：circuits.editGraph/circuits.undoEdit 审批卡事实句（renderApprovalFacts 的两臂——两壳同键）
+  '整图手术批：对 {target} 落 {count} 刀（{ops}）；任一拒＝整批拒，写前自动留版、回包带 batchId 可撤销': 'Graph surgery batch: {count} op(s) on {target} ({ops}); any rejected op rejects the whole batch, a snapshot is taken before writing, and the reply carries a batchId for circuits.undoEdit',
+  '撤销第 {batchId} 枪整图手术：把改前原文盖回去（写前自动留版；台账消费即清，同一枪只能撤一次）': 'Undoes surgery batch #{batchId}: the pre-edit content is written back (a snapshot is taken first; the undo ledger is consumed on use — each batch can be undone only once)',
   '…另有 {rest} 颗未列名': '…plus {rest} more not listed',
   '（没给名字的旧档）': '(unnamed legacy save)',
   '拒绝': 'Deny',

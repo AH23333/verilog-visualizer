@@ -310,6 +310,39 @@
           "value": 40
         }
       }
+    },
+    {
+      "case": "整图手术批·两刀混批（R507·33 号档 §2 A3：目标档＋颗数＋刀式名册进票——批的是手术单不是档名；ops 非数组/散件如实交，形状拒单归内核 circuitsEdit）",
+      "tool": "circuits.editGraph",
+      "args": {
+        "path": "sandbox/half.djs",
+        "ops": [
+          { "op": "addCell", "id": "in2", "type": "Input" },
+          { "op": "removeWire", "source": { "id": "xor1", "port": "out" }, "target": { "id": "s1", "port": "in" } }
+        ],
+        "expectedSha256": "deadbeef"
+      },
+      "expect": {
+        "facts": {
+          "kind": "editGraph",
+          "target": "sandbox/half.djs",
+          "opCount": 2,
+          "opKinds": ["addCell", "removeWire"]
+        }
+      }
+    },
+    {
+      "case": "撤销票·撤最近一枪（R507：要撤哪一枪进票；非数码如实交 0，文案拒单归内核 undoEditCore）",
+      "tool": "circuits.undoEdit",
+      "args": {
+        "batchId": 1
+      },
+      "expect": {
+        "facts": {
+          "kind": "undoEdit",
+          "batchId": 1
+        }
+      }
     }
   ]
 }

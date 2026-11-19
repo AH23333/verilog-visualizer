@@ -317,6 +317,13 @@
       "path",
       "id"
     ],
+    "circuits.editGraph": [
+      "path",
+      "ops"
+    ],
+    "circuits.undoEdit": [
+      "batchId"
+    ],
     "user.installTool": [
       "script",
       "manifest"
@@ -576,6 +583,14 @@
       "set": "object",
       "delete": "boolean",
       "expectedSha256": "string"
+    },
+    "circuits.editGraph": {
+      "path": "string",
+      "ops": "array",
+      "expectedSha256": "string"
+    },
+    "circuits.undoEdit": {
+      "batchId": "number"
     },
     "user.installTool": {
       "name": "string",

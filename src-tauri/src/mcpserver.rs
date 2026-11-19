@@ -422,6 +422,24 @@ fn schema_circuits_patch_cell() -> Value {
     } })
 }
 
+/// R507（33 号档 §2 A3·整图编辑）：`circuits.editGraph` 实参面——ops 批刀词表/乐观锁
+/// 与内核 `circuits_edit_core` 同源（词表主人＝shared/circuitsEdit.ts）。
+fn schema_circuits_edit_graph() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "目标画布文档（根相对 .djs）" },
+        "ops": { "type": "array", "description": "手术批：[{op:'addCell',id,type:'Input|Output|Constant|Clock',position:{x,y},net?/constant?,bits?,order?,label?}|{op:'removeCell',id}|{op:'addWire',source:{id,port},target:{id,port},netname?}|{op:'removeWire',source:{id,port},target:{id,port}}]——顺次落刀、任一拒＝整批拒；一批最多 64 颗" },
+        "expectedSha256": { "type": "string", "description": "乐观锁：改前档的 sha256 hexdigest（失准＝BAD_ARGS 带实测值；改前先读拿指纹）" },
+    } })
+}
+
+/// R507（33 号档 §2 A3·整图编辑）：`circuits.undoEdit` 实参面——按号盖回
+/// （.vv/undo-edit/<batchId>/<rel> 单槽台账；实参校验归内核 `circuits_undo_edit_core`）。
+fn schema_circuits_undo_edit() -> Value {
+    json!({ "type": "object", "properties": {
+        "batchId": { "type": "number", "description": "要撤销的枪号（circuits.editGraph 回包那颗；只留最近一枪——新枪顶旧枪）" },
+    } })
+}
+
 fn schema_bindings_set() -> Value {
     json!({ "type": "object", "properties": {
         "dir": { "type": "string", "description": "目录层（根相对；缺省=项目根表）" },
@@ -1346,6 +1364,33 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_circuits_patch_cell,
     },
     DesktopTool {
+        // 2026-11-19 R507（33 号档 §2 A3）：整图编辑——patchCell（单颗属性级）与整文件覆写
+        // （fs.writeTextFile）之间的结构粒度：ops 手术批增删器件/连线。内核＝
+        // shared/circuitsEdit.ts::editGraphCore，镜像＝protocol::circuits_edit_core；
+        // 对拍＝circuits_edit_fixture_parity × vitest circuitsEdit.test.ts 同一份
+        // circuitsEditFixtures.json（34 案成对判据，⛔ 拍 nextText——引擎差在案）。
+        id: "circuits.editGraph",
+        title: "画布整图编辑",
+        description: ".djs 顶层 cells 的结构手术批：ops 顺次落刀（addCell 只认 Input/Output/Constant/Clock 四类——组合逻辑门/时序件走 .v 编译链再 copyToSandbox）、removeCell 连带清引用它的连线行（removedWires 如实报）、addWire 口名/方向过 staticPorts/subcircuitPorts 名表（同口重复/自连环拒）、removeWire 按源靶口对找线（歧义多线＝病档拒）。任一 op 拒＝整批拒（⛔ 半截手术——receipt 不出、盘不动）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值）；edit 后文本帽 2MB 超帽 TOO_LARGE。写盘＝write_text_at 同一颗（快照网可回退）；改前正文存 .vv/undo-edit/<batchId>/<rel>（单槽台账——新枪顶旧枪），batchId 进回包（circuits.undoEdit 按号盖回）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支；嵌图内层行第一期 ⛔ 直动。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit）。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。",
+        returns: "ok:true, path:string, action:'edit', ops:{op:string,...}[], counts:{cellsBefore:number,cellsAfter:number,cellsAdded:number,cellsRemoved:number,wiresAdded:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, batchId:number, snapshot:number, bindingsAudit:{unrecorded:number,truncated:boolean}",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: true,
+        schema: schema_circuits_edit_graph,
+    },
+    DesktopTool {
+        // 2026-11-19 R507（33 号档 §2 A3）：整图编辑的撤销面——.vv/undo-edit/<batchId>/<rel>
+        // 单槽台账消费端（机制同 undo-batch：原子写、新枪顶旧枪、消费即清）。
+        id: "circuits.undoEdit",
+        title: "撤销画布整图编辑",
+        description: "把 circuits.editGraph 的第 batchId 枪盖回去：读 .vv/undo-edit/<batchId>/<rel> 撤销包 → 改前正文原样写回（writeWithSnapshotFs 同一颗——快照网可回退）→ 清整棵台账。只留最近一枪：新枪顶旧枪、消费即清、撤销过的再撤＝NOT_FOUND（stale 判据＝包不在，与号大小无关）。batchId 从 1 起（0/负数/非整数＝BAD_ARGS）；台账空后下一枪归 1。回包 {ok, path, batchId, restored:1}。每发一张 HITL 卡（契约 requiresApproval——审批拒＝包与盘都原样，可重试）。",
+        returns: "ok:true, path:string, batchId:number, restored:number, snapshot:number",
+        perm: "file-write",
+        side_effects: "file-write",
+        requires_approval: true,
+        schema: schema_circuits_undo_edit,
+    },
+    DesktopTool {
         // 2026-11-07 #13 P3-e（用户拍板 A 路：rquickjs 0.8.1，⛔ 抬 MSRV）：user.* 自建工具机制上桌——
         // 校验族/禁词扫描/沙箱（QuickJS：内存帽＋栈帽＋中断器＝指令计数∨wall 5s 同一颗）/落盘约定的正本＝
         // shared/userTools.ts＋extension/src/userTools.ts，桌面镜像＝user_tools.rs；成对夹具＝
@@ -1954,6 +1999,25 @@ impl BridgeHost for TauriHost {
                 }
                 Ok((v, false))
             }
+            // R507（33 号档 §2 A3）：整图编辑——patch 成功后未录/悬空计数随回执交（同 patchCell
+            // 臂的 bindingsAudit 联动；verdict 支（无 ok 键）⛔ 补）。
+            "circuits.editGraph" => {
+                let mut v = crate::protocol::circuits_edit_graph(&self.app, &state, args.clone())?;
+                if v.get("ok") == Some(&json!(true)) {
+                    if let Some(p) = v.get("path").and_then(|x| x.as_str()).map(|s| s.to_string()) {
+                        if let Ok(a) = bindings_audit_json(&self.root, &json!({ "doc": p })) {
+                            if let Some(o) = v.as_object_mut() {
+                                o.insert("bindingsAudit".to_string(), json!({
+                                    "unrecorded": a["hits"].as_array().map(|h| h.len()).unwrap_or(0),
+                                    "truncated": a["truncated"].as_bool().unwrap_or(false),
+                                }));
+                            }
+                        }
+                    }
+                }
+                Ok((v, false))
+            }
+            "circuits.undoEdit" => crate::protocol::circuits_undo_edit(&self.app, &state, args.clone()).map(|v| (v, false)),
             "bindings.set" => crate::protocol::bindings_set(&self.app, &state, args.clone()).map(|v| (v, false)),
             "bindings.complete" => bindings_complete_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
             "compile.completeBindings" => compile_complete_bindings_tool(&self.root, &|op| crate::protocol::desktop_push(&self.app, &state, op), args).map(|v| (v, false)),
@@ -4754,7 +4818,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "host.initProject" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
+        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "host.initProject" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "circuits.editGraph" | "circuits.undoEdit" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),

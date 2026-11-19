@@ -735,7 +735,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       .filter(([, t]) => (t.surfaces || []).includes('mcp')).map(([id]) => id);
     expect(ids.filter((i) => !mcpIds.includes(i)), '桌面注册表挂了扩展壳 mcp 面没在册的名字＝假同名牌子').toEqual([]);
     // 桌面写面（side_effects 非 none 的颗）必须整颗在扩展壳 MCP_WRITE 拍板册里——⛔ 桌面自造第 20 颗写面
-    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.patchCell', 'circuits.toggle',
+    const MCP_WRITE = ['bindings.complete', 'bindings.materialize', 'bindings.set', 'circuits.editGraph', 'circuits.patchCell', 'circuits.toggle', 'circuits.undoEdit',
       'compile.compileAndShow', 'compile.completeBindings',
       'fs.appendTextFile', 'fs.createFile', 'fs.createFolder',
       'fs.delete', 'fs.duplicateFile', 'fs.duplicateFolder', 'fs.import', 'fs.move', 'fs.rename', 'fs.writeTextFile',
@@ -751,6 +751,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       // R489：circuits.patchCell（设计稿 §5 属性级回写——两壳同臂写面）。
       // R492：sys.reloadHost（§8.4-1 宿主重启——契约 sideEffects=process，两壳同臂写面）。
       // R493：sys.runTests（§8.4-2 测试窄门——契约 sideEffects=process，两壳同臂写面）。
+      // R507：circuits.editGraph/circuits.undoEdit（33 号档 §2 A3 整图编辑——手术批＋按号盖回，两壳同臂写面）。
       'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.rollbackTool', 'user.uninstallTool'];
     // 条目切片（首版整档 matchAll 跨条目误吃——sys.listTools 的"最近 requires_approval:true"是邻条的，假红实录）
     const entries = [...rs.matchAll(/id: "([a-z]+\.[A-Za-z]+)"([\s\S]*?)(?=\n    DesktopTool \{|\n\];)/g)];

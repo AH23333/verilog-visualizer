@@ -65,6 +65,7 @@ import { timingShapeReply } from '../../shared/graphTiming';   // graph.timingSh
 import { cdcReply } from '../../shared/graphCdc';   // graph.cdc 内核（P2-2；桌面镜像＝protocol::graph_cdc_reply）
 import { exprReply } from '../../shared/graphExpr';   // graph.expr 内核（R488·第五种投影；桌面镜像＝protocol::graph_expr_reply）
 import { patchCellCore } from '../../shared/circuitsPatch';   // circuits.patchCell 内核（R489·设计稿 §5·属性级回写；桌面镜像＝protocol::circuits_patch_core）
+import { editGraphCore, undoEditCore } from '../../shared/circuitsEdit';   // R507（33 号档 §2 A3·整图编辑）：circuits.editGraph/undoEdit 内核（桌面镜像＝protocol::circuits_edit_core/circuits_undo_edit_core；成对夹具＝circuitsEditFixtures 34 案）
 import { writeWithSnapshotFs } from './snapshots';   // R489：patchCell 写盘走快照网（R280／#179 同一位主人）
 import { installSessionTool, installProjectTool, loadProjectTools, rollbackProjectTool, uninstallProjectTool, lookupUserTool, runUserTool, UserToolFault, listUserTools, uninstallUserTool, rollbackUserTool, type UserToolsFs } from './userTools';   // #13 P3-a/b/c：user.* 名册＋vm 沙箱＋工程级落盘（H1 已过：mcp 面直发）
 import { UserToolReject } from '../../shared/userTools';   // manifest 校验/禁词扫描的拒单码（SCHEMA_INVALID/FORBIDDEN_TOKEN）
@@ -1042,6 +1043,186 @@ export function registerDomainTools(): void {
         return { ...out.receipt, snapshot, bindingsAudit: { unrecorded: aud.hits.length, truncated: aud.truncated } };
       }
     }
+  }
+
+  // ============ 2026-11-19 R507（33 号档 §2 A3·整图编辑）：circuits.editGraph / circuits.undoEdit ============
+  // 内核＝shared/circuitsEdit.ts::editGraphCore/undoEditCore（桌面镜像＝protocol::circuits_edit_core/
+  // circuits_undo_edit_core；对拍＝circuitsEditFixtures.json 34 案成对判据，⛔ 拍 nextText——引擎差在案）。
+  // 臂层纪律同 patchCell：relOrBadArgs → 扩名 → 完整性目录闸 → 读档 → UTF-8 往返闸 → sha → 内核；
+  // verdict 支原样透传、reject 支折 ToolError 信封（`[API_码] ` 前缀＋内核文案——dispatch 纪律同源）；
+  // ok 支先写撤销包再落正文。台账＝.vv/undo-edit/<batchId>/<rel> 单槽（机制同 undo-batch：原子写、
+  // 新枪顶旧枪、消费即清——两棵 ⛔ 互踩：undo-batch 是人面 replaceInProject 的批，undo-edit 是
+  // agent 面 circuits.editGraph 的枪）。扩展壳无检查点系统 ⇒ 无 rewind 对账面（桌面侧 R20＝
+  // agent_oc.rs 两条真回滚支后清台账——zcode-found 15 号档）。
+
+  // ── 台账 fs 五件套（桌面镜像＝snapshots.rs undo_edit 族；vscode.workspace.fs 款）──
+  const undoEditDirOf = (root: vscode.Uri): vscode.Uri => vscode.Uri.joinPath(root, '.vv', 'undo-edit');
+  /** 定号（盘上扫描 max+1，空则 1）＋新枪顶旧枪（清树）——begin 与 write 之间无窗口（全局手术链）。 */
+  async function beginUndoEdit(root: vscode.Uri): Promise<number> {
+    const dir = undoEditDirOf(root);
+    let max = 0;
+    try {
+      for (const [name, t] of await vscode.workspace.fs.readDirectory(dir)) {
+        if (t !== vscode.FileType.Directory) continue;
+        const n = Number(name);
+        if (Number.isInteger(n) && n >= 1) max = Math.max(max, n);
+      }
+    } catch { /* 台账树还不存在＝空（首枪 1） */ }
+    const batchId = max + 1;
+    try { await vscode.workspace.fs.delete(dir, { recursive: true, useTrash: false }); } catch { /* 空树没得清 */ }
+    return batchId;
+  }
+  /** 改前原字节进包（父链逐层建——vscode.fs 无 mkdir -p；桩的 writeFile 也 ⛔ 隐式建父）。 */
+  async function writeUndoEditBundle(root: vscode.Uri, batchId: number, rel: string, raw: Uint8Array): Promise<void> {
+    const segs = rel.split('/');
+    let dir = undoEditDirOf(root);
+    for (const seg of [String(batchId), ...segs.slice(0, -1)]) {
+      dir = vscode.Uri.joinPath(dir, seg);
+      await vscode.workspace.fs.createDirectory(dir);
+    }
+    await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(dir, segs[segs.length - 1]), raw);
+  }
+  /** 深探单文件（包树只放那一颗改前正文）；树不在/空＝null——在场性交给内核折 NOT_FOUND。 */
+  async function readUndoEditBundle(root: vscode.Uri, batchId: number): Promise<{ rel: string; bytes: Uint8Array } | null> {
+    const base = vscode.Uri.joinPath(undoEditDirOf(root), String(batchId));
+    const dirs: Array<{ prefix: string; uri: vscode.Uri }> = [{ prefix: '', uri: base }];
+    try {
+      while (dirs.length > 0) {
+        const cur = dirs.pop();
+        if (!cur) break;
+        for (const [name, t] of await vscode.workspace.fs.readDirectory(cur.uri)) {
+          const rel = cur.prefix === '' ? name : `${cur.prefix}/${name}`;
+          if (t === vscode.FileType.Directory) dirs.push({ prefix: rel, uri: vscode.Uri.joinPath(base, ...rel.split('/')) });
+          else return { rel, bytes: await vscode.workspace.fs.readFile(vscode.Uri.joinPath(base, ...rel.split('/'))) };
+        }
+      }
+    } catch { return null; }
+    return null;   // 深扫无文件＝空包树，同不在
+  }
+  /** 消费即清（整树删）——盖回成功才清；失败保留台账＝可重试。 */
+  async function consumeUndoEdit(root: vscode.Uri): Promise<void> {
+    try { await vscode.workspace.fs.delete(undoEditDirOf(root), { recursive: true, useTrash: false }); } catch { /* 已空＝没得清 */ }
+  }
+
+  // 全局手术链（patchCell 的 per-rel 链在此升级为全局）：undoEdit 探包（读台账）与 editGraph
+  // 定号/清树跨文件互斥、键凑不出 per-rel ⇒ 整族一条链；桌面无此竞（单读线串行），mcpLine
+  // 可并发 ⇒ 链兜住（editGraph × undoEdit 同链）。
+  let editSurgeryTail: Promise<unknown> = Promise.resolve();
+  const editSurgeryChain = (run: () => Promise<unknown>): Promise<unknown> => {
+    const next = editSurgeryTail.catch(() => undefined).then(run);
+    editSurgeryTail = next;
+    return next;
+  };
+  registerTool({
+    id: 'circuits.editGraph', title: '画布整图编辑',
+    description: '.djs 顶层 cells 的结构手术批：ops 顺次落刀（addCell 只认 Input/Output/Constant/Clock 四类——组合逻辑门/时序件走 .v 编译链再 copyToSandbox）、removeCell 连带清引用它的连线行（removedWires 如实报）、addWire 口名/方向过 staticPorts/subcircuitPorts 名表（同口重复/自连环拒）、removeWire 按源靶口对找线（歧义多线＝病档拒）。任一 op 拒＝整批拒（⛔ 半截手术——receipt 不出、盘不动）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值）；edit 后文本帽 2MB 超帽 TOO_LARGE。写盘＝writeWithSnapshotFs 同一颗（快照网可回退）；改前正文存 .vv/undo-edit/<batchId>/<rel>（单槽台账——新枪顶旧枪），batchId 进回包（circuits.undoEdit 按号盖回）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支；嵌图内层行第一期 ⛔ 直动。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit）。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。'
+      + '内核＝shared/circuitsEdit.ts（桌面镜像＝protocol::circuits_edit_core）。'
+      + '拒单：BAD_ARGS/NOT_FOUND/BAD_REQUEST/TOO_LARGE 信封；PARSE_ERROR＝ok:true verdict 支透传。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '目标画布文档（根相对 .djs）' },
+        ops: { type: 'array', description: '手术批：[{op:\'addCell\',id,type:\'Input|Output|Constant|Clock\',position:{x,y},net?/constant?,bits?,order?,label?}|{op:\'removeCell\',id}|{op:\'addWire\',source:{id,port},target:{id,port},netname?}|{op:\'removeWire\',source:{id,port},target:{id,port}}]——顺次落刀、任一拒＝整批拒；一批最多 64 颗' },
+        expectedSha256: { type: 'string', description: '乐观锁：改前档的 sha256 hexdigest（失准＝BAD_ARGS 带实测值；改前先读拿指纹）' },
+      },
+      required: ['path', 'ops'],
+    },
+    handler: async (ctx, a) => {
+      const rel = relOrBadArgs(String(a.path));
+      if (!/\.djs$/i.test(rel)) {
+        // 桌面同臂（protocol::circuits_edit_graph_at）：扩名拒＝BAD_REQUEST 信封（⛔ 学 patchCell 的
+        // BAD_EXT verdict——桌面 editGraph 臂就是信封款，两翼同形优先于族内旧款）
+        throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] circuits.editGraph 只收 .djs（沙盒电路档——收到 ${rel}）；.v 的源码改写走 fs.writeTextFile，本工具是结构手术批`, '', '.v 的源码改写走 fs.writeTextFile');
+      }
+      refuseExcludedDirsRel(rel, 'circuits.editGraph', '改');
+      // 全局手术链（patchCell 的 per-rel 链在此升级为全局）：undoEdit 探包（读台账）必须与
+      // editGraph 定号/清树互斥——链外探读后新枪顶上 ⇒ stale 包盖回＝杂交盘面；桌面无此竞
+      // （单读线串行），mcpLine 可并发 ⇒ 一条链兜住整族（editGraph × undoEdit 同链）。
+      const run = editSurgeryChain(() => editGraphLocked(ctx, rel, a));
+      return run;
+    },
+  });
+  async function editGraphLocked(ctx: vscode.ExtensionContext, rel: string, a: Record<string, unknown>): Promise<unknown> {
+    const root = projectRoot(ctx);
+    const target = vscode.Uri.joinPath(root, ...rel.split('/'));
+    let raw: Uint8Array;
+    try { raw = await vscode.workspace.fs.readFile(target); }
+    catch { throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] circuits.editGraph 没改：${rel} 不在盘上`, '', '路径按根相对给；res.listSandbox 可列真名'); }
+    // 非 UTF-8 在档＝拒（读-改-写回＝原 GBK/UTF-16 字节静默换形态毁档；⇔ 桌面臂的 UTF-8 往返闸）
+    let text: string;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch {
+      throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] circuits.editGraph 没改：${rel} 不是合法 UTF-8（GBK/UTF-16 旧编码）——先转存 UTF-8 再动（直接改＝原字节静默换形态毁档）`, '', '转存 UTF-8 再动');
+    }
+    const sha = createHash('sha256').update(raw).digest('hex');
+    const out = editGraphCore(rel, raw.byteLength, text, a, sha);
+    switch (out.kind) {
+      case 'verdict':
+        return out.receipt;
+      case 'reject':
+        if (out.code === 'BAD_ARGS') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${out.message}`, '', 'ops 词表/乐观锁/口名表见 sys.describeTool circuits.editGraph 的卡');
+        if (out.code === 'NOT_FOUND') throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${out.message}`, '', 'graph.read 的 cells[].id 是真名表；嵌图内层行第一期 ⛔ 直改');
+        if (out.code === 'BAD_REQUEST') throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] ${out.message}`, '', '病档——先 graph.read 核对，修档走画布');
+        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${out.message}`, '', '先精简图（拆 Subcircuit 分层）；⛔ 截断冒充写盘');
+      case 'ok': {
+        // 撤销台账先行：定号（盘上扫描 max+1，空则 1）→ 新枪顶旧枪（清树）→ 改前原字节进包 →
+        // 正文落笔。包写不成＝盘没动整单照崩——半截包＝撤销读到截断的「改前」正文 ⛔
+        //（桌面同序：begin → write_bundle → write_text_at）。
+        const batchId = await beginUndoEdit(root);
+        try {
+          await writeUndoEditBundle(root, batchId, rel, raw);
+        } catch (e) {
+          throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] circuits.editGraph 撤销包没写成（这一枪盘上没动，重打即可）：${e instanceof Error ? e.message : String(e)}`, '', '重打即可');
+        }
+        const snapshot = await writeWithSnapshotFs(target, new TextEncoder().encode(out.nextText));
+        broadcastBindingsChanged();
+        // 绑定联动（patchCell 同款）：未录/悬空计数随回执交（bindings.audit 同一颗尺；⛔ 静默留脏表）
+        const aud = await collectInstanceHitsFull(ctx, rel);
+        return { ...out.receipt, snapshot, batchId, bindingsAudit: { unrecorded: aud.hits.length, truncated: aud.truncated } };
+      }
+    }
+  }
+  registerTool({
+    id: 'circuits.undoEdit', title: '撤销画布整图编辑',
+    description: '把 circuits.editGraph 的第 batchId 枪盖回去：读 .vv/undo-edit/<batchId>/<rel> 撤销包 → 改前正文原样写回（writeWithSnapshotFs 同一颗——快照网可回退）→ 清整棵台账。只留最近一枪：新枪顶旧枪、消费即清、撤销过的再撤＝NOT_FOUND（stale 判据＝包不在，与号大小无关）。batchId 从 1 起（0/负数/非整数＝BAD_ARGS）；台账空后下一枪归 1。回包 {ok, path, batchId, restored:1}。每发一张 HITL 卡（契约 requiresApproval——审批拒＝包与盘都原样，可重试）。',
+    schema: {
+      type: 'object',
+      properties: {
+        batchId: { type: 'number', description: '要撤销的枪号（circuits.editGraph 回包那颗；只留最近一枪——新枪顶旧枪）' },
+      },
+      required: ['batchId'],
+    },
+    handler: async (ctx, a) => editSurgeryChain(() => undoEditLocked(projectRoot(ctx), a)),
+  });
+  async function undoEditLocked(root: vscode.Uri, a: Record<string, unknown>): Promise<unknown> {
+    // 探包在链内（⛔ 链外——与 editGraph 定号/清树互斥，见上）；号合法才探，号的实参校验/
+    // 文案归内核（两翼同形——非正整数这里 ⛔ 抢话，内核文案管）
+    //（桌面同臂：Number 且有限且整值且 ≥1 才探；其余跳过＝内核折 BAD_ARGS/NOT_FOUND）
+    let probe: { rel: string; bytes: Uint8Array } | null = null;
+    const rawArg = a.batchId;
+    if (typeof rawArg === 'number' && Number.isFinite(rawArg) && Number.isInteger(rawArg) && rawArg >= 1) {
+      probe = await readUndoEditBundle(root, rawArg);
+    }
+    const out = undoEditCore(a, probe ? probe.rel : null);
+    if (out.kind === 'reject') {
+      const fix = out.code === 'NOT_FOUND'
+        ? '只留最近一枪——新枪顶旧枪、已撤销过；要再动先 circuits.editGraph'
+        : 'batchId 要 circuits.editGraph 回包那颗枪号';
+      throw new ToolError(out.code, `[API_${out.code}] ${out.message}`, '', fix);
+    }
+    if (probe === null) {
+      // unreachable（内核 ok 支必有包——bundle_rel null 时折 NOT_FOUND）；防御折 HANDLER_ERROR
+      throw new ToolError('HANDLER_ERROR', '[API_HANDLER_ERROR] circuits.undoEdit 内部状态不符（内核 ok 支必有撤销包）', '', '重打即可');
+    }
+    // 包字节过 UTF-8 闸（写进包时过过；重读再过＝盘上被动过手脚也不静默换形态）
+    let text: string;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(probe.bytes); } catch {
+      throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] circuits.undoEdit 没退：${probe.rel} 的撤销包不是合法 UTF-8（台账保留着——包病了，重打 circuits.editGraph 顶掉它）`, '', '台账保留＝重试或顶掉');
+    }
+    const target = vscode.Uri.joinPath(root, ...probe.rel.split('/'));
+    const snapshot = await writeWithSnapshotFs(target, new TextEncoder().encode(text));
+    await consumeUndoEdit(root);
+    broadcastBindingsChanged();
+    return { ...out.receipt, snapshot };
   }
 
   /* ============ 2026-11-06 #13 P3-a：user.* 自建工具机制（会话级·发布闸 H1 已过＝mcp 面直发） ============ */

@@ -872,6 +872,72 @@
       }
     },
     {
+      "id": "circuits.editGraph.normal",
+      "tool": "circuits.editGraph",
+      "args": {
+        "path": "demo/mini.djs",
+        "ops": [
+          {
+            "op": "addCell",
+            "id": "in_b",
+            "type": "Input",
+            "position": {
+              "x": 10,
+              "y": 60
+            },
+            "net": "b"
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      },
+      "note": "R507（33 号档 §2 A3）：整图编辑——mcp 面（agent）每枪过 HITL 卡；差分两翼审批恒拒（DiffHost 摇头⇔桩无人点头）＝零落盘零台账"
+    },
+    {
+      "id": "circuits.editGraph.missing",
+      "tool": "circuits.editGraph",
+      "args": {
+        "path": "demo/mini.djs"
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "R507：缺必填 ops——必填闸拒（先于审批，零弹卡零落盘）"
+    },
+    {
+      "id": "circuits.undoEdit.normal",
+      "tool": "circuits.undoEdit",
+      "args": {
+        "batchId": 1
+      },
+      "seed": [
+        {
+          "rel": ".vv/undo-edit/1/demo/mini.djs",
+          "text": "{\"cells\":[{\"id\":\"in_a\",\"type\":\"Input\",\"bits\":1,\"net\":\"a\",\"order\":0,\"position\":{\"x\":10,\"y\":10}},{\"id\":\"out_o\",\"type\":\"Output\",\"bits\":1,\"net\":\"o\",\"order\":1,\"position\":{\"x\":200,\"y\":10}},{\"id\":\"w1\",\"type\":\"Wire\",\"bits\":1,\"isLink\":true,\"source\":{\"id\":\"in_a\",\"port\":\"out\"},\"target\":{\"id\":\"out_o\",\"port\":\"in\"},\"netname\":\"a\"}]}"
+        }
+      ],
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      },
+      "note": "R507（33 号档 §2 A3）：撤销——种子预置第 1 枪撤销包（.vv/undo-edit/1/<rel> 单槽台账）；差分两翼审批恒拒＝包与盘都原样"
+    },
+    {
+      "id": "circuits.undoEdit.stale",
+      "tool": "circuits.undoEdit",
+      "args": {
+        "batchId": 2
+      },
+      "expect": {
+        "ok": false,
+        "code": "NOT_APPROVED"
+      },
+      "note": "R507：stale 号（第 2 枪的包不在）——审批恒拒先响；stale 判据（包不在＝NOT_FOUND）在 circuitsEditFixtures 的 undoEdit 案里钉"
+    },
+    {
       "id": "res.listProject.normal",
       "tool": "res.listProject",
       "args": {},

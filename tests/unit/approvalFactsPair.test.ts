@@ -70,7 +70,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     // 现读＝契约那三颗在扩展壳全在册；颗数棘轮：谁放开或新加一颗 `requiresApproval`，
     // 先把名册、镜像与夹具同批改了，再来动这两颗数。
     expect(needing, '扩展壳要点头的在册工具（先确认本臂跑在非零档上）')
-      .toEqual(['circuits.patchCell', 'fs.appendTextFile', 'fs.writeTextFile', 'host.importLegacyData', 'host.restoreSnapshot', 'host.setConfig', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool']);   // 2026-11-04 松绑：fs.delete 摘静态档（快照兜底免弹），降级/工程外仍走 approvalWhen 动态审批；#13 P3-d：user.installTool/user.uninstallTool（装/卸沙箱脚本各一张卡）；R489：circuits.patchCell（§5 属性级回写——每枪一张 HITL 卡）；R492：sys.reloadHost（§8.4-1 宿主重启——每枪一张 HITL 卡）；R493：sys.runTests（§8.4-2 测试窄门——每枪一张 HITL 卡）；R503：host.restoreSnapshot（#193·R327 逃生门启用——回退网消费端上 mcp 面，与 fs.writeTextFile 同一套事实形＋审批＋diff 预览）；R505：host.setConfig（#193 A6 设置写——agent 面就地改一颗 verilogViz 设置，键值对本身进卡，与 host.updateConfig 同颗写路径本体）
+      .toEqual(['circuits.editGraph', 'circuits.patchCell', 'circuits.undoEdit', 'fs.appendTextFile', 'fs.writeTextFile', 'host.importLegacyData', 'host.restoreSnapshot', 'host.setConfig', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool']);   // 2026-11-04 松绑：fs.delete 摘静态档（快照兜底免弹），降级/工程外仍走 approvalWhen 动态审批；#13 P3-d：user.installTool/user.uninstallTool（装/卸沙箱脚本各一张卡）；R489：circuits.patchCell（§5 属性级回写——每枪一张 HITL 卡）；R492：sys.reloadHost（§8.4-1 宿主重启——每枪一张 HITL 卡）；R493：sys.runTests（§8.4-2 测试窄门——每枪一张 HITL 卡）；R503：host.restoreSnapshot（#193·R327 逃生门启用——回退网消费端上 mcp 面，与 fs.writeTextFile 同一套事实形＋审批＋diff 预览）；R505：host.setConfig（#193 A6 设置写——agent 面就地改一颗 verilogViz 设置，键值对本身进卡，与 host.updateConfig 同颗写路径本体）；R507：circuits.editGraph/circuits.undoEdit（33 号档 §2 A3 整图编辑——手术批与撤销各一张 HITL 卡）
     const missing = needing.filter((id) => !APPROVAL_FACT_TOOLS.includes(id));
     expect(missing, `这些工具要人点头却⛔ 事实形＝看不见目标的允许票：${missing.join(', ')}`).toEqual([]);
     // extra 判据扩（松绑日）：静态档摘了的工具若仍被 approvalWhen 动态弹窗消费（降级/工程外），
@@ -78,7 +78,7 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     const dynamicConsumers = new Set(listTools().filter((x) => x.approvalWhen).map((x) => x.id));
     const extra = APPROVAL_FACT_TOOLS.filter((id) => c.tools[id]?.requiresApproval !== true && !dynamicConsumers.has(id));
     expect(extra, `这些工具⛔ 要点头也没动态审批消费面却有事实形＝走不到的死文案：${extra.join(', ')}`).toEqual([]);
-    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['circuits.patchCell', 'fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'host.restoreSnapshot', 'host.setConfig', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool']);   // N4 起五颗；#13 P3-d 起七颗；R489 起八颗——circuits.patchCell；R492 起九颗——sys.reloadHost（§8.4-1，零参事实）；R493 起十颗——sys.runTests（§8.4-2 测试窄门）；R503 起十一颗——host.restoreSnapshot（#193·R327 逃生门启用）；R505 起十二颗——host.setConfig（#193 A6 设置写）。两壳全同面：R456/QuickJS 之后旧「appendTextFile 与 user.* 桌面无册＝镜像免分支」口径已不实——approval.rs 逐颗有分支、成对夹具全量同吃（approvalFacts.ts 头注）
+    expect([...APPROVAL_FACT_TOOLS].sort(), '名册颗数（变了就同批改镜像与夹具）').toEqual(['circuits.editGraph', 'circuits.patchCell', 'circuits.undoEdit', 'fs.appendTextFile', 'fs.delete', 'fs.writeTextFile', 'host.importLegacyData', 'host.restoreSnapshot', 'host.setConfig', 'sys.exec', 'sys.reloadHost', 'sys.runTests', 'user.installTool', 'user.uninstallTool']);   // N4 起五颗；#13 P3-d 起七颗；R489 起八颗——circuits.patchCell；R492 起九颗——sys.reloadHost（§8.4-1，零参事实）；R493 起十颗——sys.runTests（§8.4-2 测试窄门）；R503 起十一颗——host.restoreSnapshot（#193·R327 逃生门启用）；R505 起十二颗——host.setConfig（#193 A6 设置写）；R507 起十四颗——circuits.editGraph/circuits.undoEdit（33 号档 §2 A3 整图编辑：手术批带刀式名册、撤销票带枪号）。两壳全同面：R456/QuickJS 之后旧「appendTextFile 与 user.* 桌面无册＝镜像免分支」口径已不实——approval.rs 逐颗有分支、成对夹具全量同吃（approvalFacts.ts 头注）
   });
 
   it('④渲染器：四种形状都念得出句子，且 overwrite 两档⛔ 抹成同一句', () => {
@@ -139,6 +139,18 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
     expect(un).toContain('user.netcount');
     expect(un).toContain('v1.0.0');
     expect(un).toContain('61517eccd9cb');
+    // R507（33 号档 §2 A3）：整图手术批与撤销票的渲染钉——目标档＋刀式名册进句（批的是手术单），
+    // 撤销票念枪号与「只能撤一次」（批前知道台账语义）。
+    const eg = zh(approvalFacts('circuits.editGraph', { path: 'sandbox/half.djs', ops: [{ op: 'addCell', id: 'c1' }, { op: 'removeWire', source: { id: 'a', port: 'out' }, target: { id: 'b', port: 'in' } }] }));
+    expect(approvalFacts('circuits.editGraph', { path: 'sandbox/half.djs', ops: [{ op: 'addCell', id: 'c1' }, { op: 'removeWire', source: { id: 'a', port: 'out' }, target: { id: 'b', port: 'in' } }] }), '手术批事实形（target/opCount/opKinds）').toEqual({ kind: 'editGraph', target: 'sandbox/half.djs', opCount: 2, opKinds: ['addCell', 'removeWire'] });
+    expect(eg).toContain('sandbox/half.djs');
+    expect(eg).toContain('addCell');
+    expect(eg).toContain('removeWire');
+    expect(eg, '批的是手术单——「整批拒」那句要在卡上').toContain('整批拒');
+    const ue = zh(approvalFacts('circuits.undoEdit', { batchId: 3 }));
+    expect(approvalFacts('circuits.undoEdit', { batchId: 3 }), '撤销票事实形（batchId）').toEqual({ kind: 'undoEdit', batchId: 3 });
+    expect(ue).toContain('3');
+    expect(ue, '台账消费即清要念（同一枪只能撤一次）').toContain('只能撤一次');
   });
 
   it('⑤切英文真翻译（#143 的正件）：四形在 en 档⛔ 残留中文，且 overwrite 那颗事实还在句子里', () => {
@@ -154,6 +166,8 @@ describe('R224／#143＋#162：审批事实成对判＋"要点头⇒必有事实
       approvalFacts('sys.reloadHost', {}),
       approvalFacts('sys.runTests', { suite: 'vitest', filter: 'approvalFactsPair' }),
       approvalFacts('host.restoreSnapshot', { path: 'examples/alu_top.v', seq: 7 }),
+      approvalFacts('circuits.editGraph', { path: 'sandbox/half.djs', ops: [{ op: 'addCell', id: 'c1' }] }),
+      approvalFacts('circuits.undoEdit', { batchId: 3 }),
       { kind: 'none' },
     ];
     for (const f of shapes) {
