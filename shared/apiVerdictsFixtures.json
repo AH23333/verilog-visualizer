@@ -110,6 +110,12 @@
       "code": "TOOL_TIMEOUT",
       "verdict": "error",
       "hintRequired": true
+    },
+    {
+      "name": "票过期拒（R17：审批卡等答窗里盘上旧文已变，人批的是卡时刻 diff——票对不上现盘⛔ 落笔）＝error（⛔ denied：人没摇头；重发弹新卡按现盘重算，与 NOT_APPROVED 的⛔ 重试分开）",
+      "code": "STALE_APPROVAL",
+      "verdict": "error",
+      "hintRequired": true
     }
   ]
 }

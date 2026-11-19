@@ -4354,6 +4354,60 @@
         std::fs::remove_dir_all(&root).ok();
     }
 
+    /// R17（15 号档·应答时重算半张）：审批卡等答窗里盘上旧文被别处改了 ⇒ 人批的是**卡时刻**的
+    /// diff 预览——应答那刻重算对不上现盘 ⇒ 这张票⛔ 落笔（STALE_APPROVAL，⛔ 折进 NOT_APPROVED：
+    /// 人没摇头）。对照臂：盘没动 ⇒ 重算等于原样 ⇒ 照落笔。台架宿主 `StaleHost`：审批恒点头，
+    /// `flip`＝点头那一下改盘（等答窗里别处编辑的现场重演）；写面走生产 `write_text_tool`
+    /// （对照臂要真落笔——⛔ 在台架养第二套写面）。反面自证＝摘掉重算臂 ⇒ ①臂写成 ok＝红。
+    #[test]
+    fn stale_approval_refuses_when_disk_moved_during_the_wait() {
+        struct StaleHost {
+            root: std::path::PathBuf,
+            flip: Option<(&'static str, &'static str)>,
+            seen: bool,
+            shown: Option<Value>,
+        }
+        impl BridgeHost for StaleHost {
+            fn approval(&mut self, _tool: &str, _facts: &Value, diff: Option<&Value>) -> bool {
+                self.seen = true;
+                self.shown = diff.cloned();
+                if let Some((rel, txt)) = self.flip {
+                    std::fs::write(self.root.join(rel), txt).unwrap();
+                }
+                true
+            }
+            fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> {
+                match t {
+                    "fs.writeTextFile" => write_text_tool(&self.root, a).map(|v| (v, false)),
+                    other => Err(errf("NOT_REGISTERED", format!("{other}：StaleHost 只跑 fs.writeTextFile"))),
+                }
+            }
+            fn current_doc(&self) -> Option<String> { None }
+        }
+        let root = std::env::temp_dir().join(format!("vv-stale-ap-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let req = |id: i64| json!({ "id": id, "tool": "fs.writeTextFile",
+            "args": { "uri": "old.v", "content": "module new;\nendmodule\n", "overwrite": true } }).to_string();
+        // ① 等答窗里旧文被改（人看着改前的旧预览点头）：票对不上现盘 ⇒ 拒，别处那版编辑不被这枪盖掉
+        std::fs::write(root.join("old.v"), "module old;\nendmodule\n").unwrap();
+        let mut h1 = StaleHost { root: root.clone(), flip: Some(("old.v", "module edited-while-waiting;\nendmodule\n")), seen: false, shown: None };
+        let out1: Value = serde_json::from_str(&handle_line(&root, &req(1), &mut h1)).unwrap();
+        assert!(h1.seen, "先问过人（本格量的不是审批本身）");
+        assert_eq!(h1.shown, Some(json!({ "old": "module old;\nendmodule\n", "new": "module new;\nendmodule\n", "created": false })),
+            "卡面预览＝卡时刻的旧文（票的病正在于之后盘变了）");
+        assert_eq!(out1["ok"], json!(false), "票对不上现盘＝⛔ 落笔: {out1}");
+        assert_eq!(out1["code"], json!("STALE_APPROVAL"), "码自成一格（⛔ NOT_APPROVED——人没摇头，两码判据分开）: {out1}");
+        assert_eq!(std::fs::read_to_string(root.join("old.v")).unwrap(), "module edited-while-waiting;\nendmodule\n",
+            "拒了就是没写（盘上留等答窗里那一版——别处编辑不被这枪盖掉）");
+        // ② 对照臂：盘没动 ⇒ 重算等于原样 ⇒ 票仍有效，照落笔（写面走生产 write_text_tool）
+        std::fs::write(root.join("old.v"), "module old;\nendmodule\n").unwrap();
+        let mut h2 = StaleHost { root: root.clone(), flip: None, seen: false, shown: None };
+        let out2: Value = serde_json::from_str(&handle_line(&root, &req(2), &mut h2)).unwrap();
+        assert_eq!(out2["ok"], json!(true), "盘没动＝票仍有效: {out2}");
+        assert_eq!(std::fs::read_to_string(root.join("old.v")).unwrap(), "module new;\nendmodule\n", "对照臂真落笔");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
     /// R224／#162：名册等式——**要不要点头 ⇔ 有没有事实形**，一张表两颗尺（另一头＝扩展壳的
     /// `tests/unit/approvalFactsPair.test.ts`）。旧表正好在这条上等式两边各错一处：
     /// 两颗不点头的工具配了文案（走不到），点头的 `host.importLegacyData` 配空函数（盲批）。

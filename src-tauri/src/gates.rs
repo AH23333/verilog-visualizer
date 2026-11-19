@@ -550,6 +550,9 @@ pub fn verdict_for(code: &str) -> &'static str {
         // RT-21（2026-11-08）：凭据档拒读＝政策性拒（闸锁着同档，⛔ 是「人摇了头」）——码自成一格，
         // 账上分得开「凭据档闸拒」与「HITL 拒」。
         "CREDENTIAL_FILE" => "denied",
+        // R17（15 号档·应答时重算半张）：审批票过期拒——人批的是卡时刻的 diff 预览，等答窗里盘上
+        // 旧文已变 ⇒ 这票作废（重发弹新卡按现盘重算）。⛔ 折 denied——人没摇头，denied 专指 HITL 拒。
+        "STALE_APPROVAL" => "error",
 
         _ => "error",
     }

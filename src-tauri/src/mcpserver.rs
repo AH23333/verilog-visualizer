@@ -4761,6 +4761,19 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
             return json!({ "id": id, "ok": false, "code": "NOT_APPROVED", "message": msg, "traceId": trace,
                 "hint": "人没点头＝这次意图已尽，⛔ 循环重试同一颗；请人类明示后由人自己落笔，或改走有 VS Code 弹窗的那颗壳" }).to_string();
         }
+        // R17（15 号档·应答时重算半张）：人批的是**卡时刻**的 diff 预览——等答窗里盘上旧文可能已被
+        // 别处改过（卡面所见与落盘所盖分叉＝R491 四态「卡面诚实」的时间维漏格）。应答那刻重算
+        // 对不上现盘 ⇒ 这张票⛔ 落笔：STALE_APPROVAL（⛔ 折进 NOT_APPROVED——人没摇头，denied
+        // 专指 HITL 拒；重发同一颗＝新卡按现盘重算，人看过新预览点头才落）。盘没动 ⇒ 各态重算
+        // 等于原样 ⇒ 放行；重算与落笔之间的毫秒级残窗由写前快照网兜底（本刀收的是等答那扇长窗）。
+        if let Some(shown) = &diff {
+            if write_diff_preview(root, &tool, &args).as_ref() != Some(shown) {
+                let msg = format!("[API_STALE_APPROVAL] {tool}：人已点头但等答期间盘上旧文已变（批的是卡时刻的 diff 预览）——这票对不上现盘，⛔ 落笔");
+                audit::log(root, &tool, crate::gates::verdict_for("STALE_APPROVAL"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
+                return json!({ "id": id, "ok": false, "code": "STALE_APPROVAL", "message": msg, "traceId": trace,
+                    "hint": "重发同一颗工具＝新卡按现盘重算 diff，人看过新预览点头后这枪才落（人没摇头——是这张票过期了）" }).to_string();
+            }
+        }
     }
     // C7（红队 2026-11-07 穿透⑦）：sys.exec **先落账后执行**——跑完才记的旧形下，执行体死在中途
     // （已批 taskkill 掉宿主自己那一枪实证：账行 2→2 不涨）＝这一枪永远无账。闸序上这里已过

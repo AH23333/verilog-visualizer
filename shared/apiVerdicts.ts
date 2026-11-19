@@ -20,7 +20,7 @@ export type ApiErrorCode =
   | 'BAD_ARGS' | 'BAD_REQUEST' | 'NOT_FOUND' | 'VALUE_REJECTED' | 'TOO_LARGE'
   | 'IO_ERROR' | 'HANDLER_ERROR' | 'ALLOW_CLOSED' | 'HOST_PANIC'
   | 'TOO_MANY' | 'UNSUPPORTED' | 'CREDENTIAL_FILE'
-  | 'TOOL_TIMEOUT';
+  | 'TOOL_TIMEOUT' | 'STALE_APPROVAL';
 
 /** 拒单码 → 审计 verdict（#137 那张表的全量形）。 */
 export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
@@ -54,6 +54,11 @@ export const CODE_VERDICTS: Record<ApiErrorCode, string> = {
   // 重试有意义，⛔ 读成永久挂；user.* 沙箱 5s 帽本就同码（ToolError 词表先在），这批它进了
   // [API_TOOL_TIMEOUT]／errf 字面族＝apiDocCodes ② 抓到，照「先落 error 再补表」进档。
   TOOL_TIMEOUT: 'error',
+  // R17（15 号档·应答时重算半张，桌面）：审批卡等答窗里盘上旧文已变 ⇒ 人批的卡时刻 diff 对不上
+  // 现盘 ⇒ 这票作废拒（重发弹新卡按现盘重算）。⛔ 折 denied——人没摇头（denied 专指 HITL 拒），
+  // 折 error 且码自成一格：账上分得开「票过期」与「人摇头」；重试有意义（NOT_APPROVED 的 hint
+  // 明说⛔ 重试，两者判据必须分开）。
+  STALE_APPROVAL: 'error',
 };
 
 /** 折一颗码；未知码落 `error`（与两壳"兜底一律 error"同档——新码没进表＝先落 error 再补表，⛔ 瞎猜一格）。 */

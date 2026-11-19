@@ -171,6 +171,20 @@ pub fn request_blocking(tool: &str, facts: &Value, diff: Option<&Value>, timeout
 /// 重投⛔ 叠卡；答过/超时即停（⛔ 把重投当"催"——它只是把丢在监听挂上之前的那一发补回来）。
 const REEMIT_EVERY: Duration = Duration::from_secs(2);
 
+/// R17（15 号档·节流半张）：重投节拍**衰减**——首段 2s×`REEMIT_FAST_BEATS` 拍罩 boot 竞态
+/// （上面观察①的原始动机：监听挂上之前那一发丢失；真机实证 boot 15s 内监听挂上＝首段罩得住），
+/// 其后退到 `REEMIT_SLOW`（webview 中途刷新的找回延迟上限——重投的本意是**补发丢失**：boot
+/// 竞态与刷新恢复两扇窗，⛔ 是催人——答过/超时即停）。旧形固定 2s：540s 帽下单卡 ≤270 拍
+/// 重发（diff 整包随发——R491 预览上卡后 200KB 级事件体 ×270 ≈54MB 成了真金白银）；
+/// 衰减后 540s 窗 ≤26 发 ≈一成，刷新后卡回来 ≤30s。
+const REEMIT_FAST_BEATS: u32 = 8;
+const REEMIT_SLOW: Duration = Duration::from_secs(30);
+
+/// 节拍表（纯函数＝R17 那两格测试的口）：已投 `beats` 拍后下一拍隔多久。
+fn reemit_delay_after(beats: u32) -> Duration {
+    if beats < REEMIT_FAST_BEATS { REEMIT_EVERY } else { REEMIT_SLOW }
+}
+
 fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, caller: Option<&str>, diff: Option<&Value>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
     let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
@@ -191,7 +205,8 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
     if let Some(d) = diff { event["diff"] = d.clone(); }
     notify(&event);
     let deadline = Instant::now() + timeout;
-    let mut reemit_at = Instant::now() + REEMIT_EVERY;
+    let mut reemit_beats: u32 = 0;
+    let mut reemit_at = Instant::now() + reemit_delay_after(reemit_beats);
     let decision = loop {
         let now = Instant::now();
         if now >= deadline {
@@ -199,7 +214,8 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
         }
         if now >= reemit_at {
             notify(&event);
-            reemit_at = Instant::now() + REEMIT_EVERY;
+            reemit_beats += 1;
+            reemit_at = Instant::now() + reemit_delay_after(reemit_beats);
         }
         match rx.recv_timeout((deadline - now).min(reemit_at - now)) {
             Ok(v) => break v,
@@ -365,6 +381,35 @@ mod tests {
         assert!(emits.load(std::sync::atomic::Ordering::SeqCst) >= 2, "至少补投了一发");
         assert!(resolve(&first, true), "在途颗该摘得中");
         assert!(h.join().unwrap(), "人点头＝放行");
+    }
+
+    /// R17（15 号档·节流半张）：重投节拍衰减——首段 2s×8 拍罩 boot 竞态（观察①：boot 15s 内
+    /// 监听挂上＝首段罩得住），其后退 30s（webview 中途刷新的找回上限）。反面自证＝摘掉退坡臂
+    /// （恒 2s）⇒ 节拍表与拍数帽两格红（540s 窗 271 发 ≈54MB 那颗病回来）。
+    #[test]
+    fn reemit_schedule_decays_after_the_boot_window() {
+        // 首段：boot 竞态窗内每 2s 一拍
+        for b in 0..REEMIT_FAST_BEATS {
+            assert_eq!(reemit_delay_after(b), REEMIT_EVERY, "首段第 {b} 拍该是 2s（boot 竞态窗——丢了首段的密拍＝观察①的原始动机没了）");
+        }
+        let fast_span = REEMIT_FAST_BEATS as u64 * REEMIT_EVERY.as_secs();
+        assert!(fast_span >= 15, "首段总长 {fast_span}s 罩不住 boot 15s 竞态窗（真机实证那颗窗）");
+        // 退坡：其后每 30s 一拍（慢拍帽＝刷新后卡回来的延迟上限，⛔ 无限拉长）
+        for b in REEMIT_FAST_BEATS..REEMIT_FAST_BEATS + 3 {
+            assert_eq!(reemit_delay_after(b), REEMIT_SLOW, "第 {b} 拍该退到慢拍（旧形恒 2s＝540s 窗 ≤270 拍 ≈54MB）");
+        }
+        assert!(REEMIT_SLOW <= Duration::from_secs(30), "慢拍超 30s＝刷新后找回延迟没人管了");
+        // 拍数帽（生产 540s 帽全仿真，纯算术）：总发数 ≤27（首发＋首段 8＋慢拍）；旧形＝271
+        let mut t = 0u64;
+        let mut beats: u32 = 0;
+        let mut sent = 1u64; // 首发也是流量
+        while t + reemit_delay_after(beats).as_secs() <= APPROVAL_TIMEOUT_SECS {
+            t += reemit_delay_after(beats).as_secs();
+            beats += 1;
+            sent += 1;
+        }
+        assert!(sent <= 27, "540s 窗总投发 {sent} 超 27——退坡臂没接上（旧形 271 发 ≈54MB）");
+        assert!(sent >= 20, "540s 窗只剩 {sent} 发＝掐过头（重投的补发本意丢了）");
     }
 
     /// R227／#118：那条"人窗口必须⊂客户端窗"的不变式从此⛔ 只活在注释里。

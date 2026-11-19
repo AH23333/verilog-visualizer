@@ -420,6 +420,7 @@ describe('差分台·格七 错误文案族主人健康（shared/hintTable.json�
   const unionSeg = /readonly code:\s*([\s\S]*?),\s*message/.exec(registrySrc)?.[1] ?? '';
   const KNOWN = new Set([...unionSeg.matchAll(/'([A-Z][A-Z_]{3,})'/g)].map((m) => m[1]));
   KNOWN.add('IO_ERROR');   // 桌面 fs IO 支（扩展壳词表无此码——表服务两壳，⛔ 按单侧词表裁）
+  KNOWN.add('STALE_APPROVAL');   // R17（15 号档·应答时重算）：桌面审批票过期拒——扩展壳 HITL（vscode 弹窗）无此流，桌面私有码同 IO_ERROR 例
   it('词表现读非空（⛔ 正则失配吃空集＝本闸变聋）', () => {
     expect(KNOWN.size, 'ToolError code 联合没捞出来').toBeGreaterThanOrEqual(15);
   });
