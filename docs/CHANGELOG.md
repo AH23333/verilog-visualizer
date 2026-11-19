@@ -9,6 +9,43 @@
 
 ---
 
+## [R514] — 2026-11-20 F16/F17/F23 前端打磨组（zcode-found 15 甲）
+
+> zcode-found 15 号档 P3 存量批六（前端打磨组三颗一批——甲组开放条就此清零）：
+> **F16**（深度跳过先烧 RPC；树帽按走查序裁）旧形 8 枪并发全发、深度判在发枪之后
+> ——深目录照样烧 RPC 再丢结果；200 帽 BFS 按走查序截尾、无焦点优先。修＝深度判
+> 挪到进队前（深目录零 RPC——发枪前先滤）；focus 文件祖先目录链（深度 <SCAN_DEPTH、
+> 不穿排除集者）预载进队首——BFS 先走焦点邻域（根殿后补链尾）；`seen` 集防链种
+> 目录重访双录；`Promise.allSettled`——根炸仍整颗缺席（旧约不动），其余目录炸
+> 当空走；collectAgentContext 传 `focus?.path ?? null`。**F17**（settledIds 400 帽
+> 逐出后鬼卡复活）长会话 >400 审批后早期 id 逐出＋桥侧 2s 重投＝重挂还能点的卡。
+> 修＝新册 src/lib/host/approvalSettledLedger.ts——localStorage 落账（key
+> `vv-ai-approval-settled`，条目 `[cardId, 时戳]` 元组）＋TTL 30min（＞桥 540s 重投
+> 窗）＋400 帽照旧＋hydrate 逐条验形/TTL 内才收＋坏档当没有＋写失败不炸；
+> approvalClient 两闸改 `isSettled(...)`、settle 两臂 `markSettled(opts.id)` 照旧。
+> **F23**（内联 components 每拍换身份＋全文 O(n²) 重解析）——AIPanel markdown
+> components 字面量内联＝每拍新引用，dist useStableProps 浅比失败→ReactMarkdown
+> 全量 re-render。修＝`memoizeMarkdownComponents`（包内现成件）提模块级
+> markdownComponents（内层组件不接 `node`——包的 WithoutNode 包装层已剥）＋
+> markdownContainerProps 显型常量。
+>
+> **尺**：agentContext.test.ts 扩 6 案（发枪前 RPC 零烧/链预载焦点邻域先收/链穿排除
+> 止步/focus 深过帽 depth 照注/非根炸当空走/collect 接线）；新册
+> approvalSettledLedger.test.ts 6 案（记账/**重载复活回归**/TTL/坏档/帽/写失败
+> ——vi.stubGlobal localStorage＋vi.resetModules 重 import 模拟重载）；
+> approvalReplyFace ③钉改口（isSettled 形＋ledger 在册钉）；aiPanelPolish 加
+> R514·F23 段（memoize 接线钉＋内联形负钉 `not.toMatch(/components=\{\{\s*h1:/)`）。
+> **变异十七刀全红全还原净**：F16 八刀（深度判摘/链种摘/seen 摘/容错摘/链排除摘/
+> 链深度注记摘/接线摘）；F17 七刀（写穿/hydrate/TTL/帽/记账/闸一/形状校验摘）；
+> F23 两刀（memoize 摘／containerProps·components 回内联——负钉咬中旧病理形）。
+>
+> **读数**：cargo **462/0/1**（零 Rust 改动封印）＋vitest **256 册 2991/2991**
+> （R513 基线 2976，+1 册 +15 案）＋web tsc 0＋extension typecheck 0＋api:doc
+> 零漂移。
+> 施工档＝wb-found 61 号。
+
+---
+
 ## [R513] — 2026-11-19 F21/F22 ChatPanel 休眠脸族（zcode-found 15 甲）
 
 > zcode-found 15 号档 P3 存量批五（ChatPanel 休眠脸两颗一批）：**F21**（run 不可停、

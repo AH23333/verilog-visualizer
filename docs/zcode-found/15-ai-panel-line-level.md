@@ -1,10 +1,10 @@
-# 审查⑮：AI 面板逐行级续审——前端链＋Rust 栈（只读深度审查）〔R509-R513 施工消化后现役版〕
+# 审查⑮：AI 面板逐行级续审——前端链＋Rust 栈（只读深度审查）〔R509-R514 施工消化后现役版〕
 
-- 审查快照：首审 HEAD `ee5e6df`（2026-11-19）· **本版更新：R513 后存活核对（2026-11-19）**——在岗代理已把本档 47 条中的 **29 条施工销账**（R507-R513 七批，批号见下方销账台账）；主控抽验六处修复真实性全部属实（F1 前置闸 AIPanel.tsx:226-251 · R21 读面四枪闸 mcpserver.rs:2846/3124/3194/3740 · R14 bash 默认 ask sidecar:371 · R22 terminate_tree_and_wait mcpserver.rs:5713 · R1 失败脸 agent.rs:97-99 · 配对真源 pendingToolIndex:98）
+- 审查快照：首审 HEAD `ee5e6df`（2026-11-19）· **本版更新：R514 后存活核对（2026-11-20）**——在岗代理已把本档 47 条中的 **32 条施工销账**（R507-R514 八批，批号见下方销账台账；R514 收掉甲组末三颗 F16/F17/F23——甲组开放条清零）；主控抽验六处修复真实性全部属实（F1 前置闸 AIPanel.tsx:226-251 · R21 读面四枪闸 mcpserver.rs:2846/3124/3194/3740 · R14 bash 默认 ask sidecar:371 · R22 terminate_tree_and_wait mcpserver.rs:5713 · R1 失败脸 agent.rs:97-99 · 配对真源 pendingToolIndex:98）
 - 口径：**绝对只读**（本档由主控按在岗代理销账注记重构——已修条目按用户令**删去正文、只留批号**）；dist 实读版本＝@assistant-ui/react 0.15.32 / @assistant-ui/core 0.3.32 / react-markdown 10.1.0
-- **现役总量：开放 13 条（全 P3）＋处方/设计注 3（R9/R10/R18）＋阳性备案 2（F18/F24）**；已修销账 29 条（**P2×7 全清**——F1/F2/F3/R1/R2/R14/R21 全落刀）
+- **现役总量：开放 10 条（全 P3）＋处方/设计注 3（R9/R10/R18）＋阳性备案 2（F18/F24）**；已修销账 32 条（**P2×7 全清**——F1/F2/F3/R1/R2/R14/R21 全落刀）
 
-## 销账台账（29 条，R507-R513）
+## 销账台账（32 条，R507-R514）
 
 | 条 | 批次 | 条 | 批次 |
 |---|---|---|---|
@@ -15,23 +15,17 @@
 | F13/F14/F15 | R510 | R17 | R509 |
 | F19/F20 | R511 | R19 | R509 |
 | F21/F22 | R513 | R21/R22/R23 | R509 |
+| F16/F17/F23 | R514 | | |
 
 （销账明细原文见 git 历史 d4f8849 版 15 号档；每条销账均带行为级/变异验证钉——施工纪律在案。）
 
-## 总评（R513 后现役判断）
+## 总评（R514 后现役判断）
 
 - **原两处最脆已收口**：取消竞态（F1 前置闸两道＋生成器抽导出供行为尺）与配对键（toolCallId 真源＋错误单通道）；claude 臂三颗协议押注（--verbose/变参旗标/result 失败脸）已按官方文档闭合，**真机 E2E 仍欠一次**（本机无 claude CLI——AGENT_PRODUCT_GAP 注记在案）。
-- **现役剩余面**：①读面逃逸的相邻半（R3-R8 协议保真角＋R8 注入结构面——aider/bypassPermissions 姿态仍零卡）；②资源/竞态小件（R5 双窗单槽/R11 ordinal 撞号/R15 roles 缓涨/R12 形状坏同折）；③前端打磨（F16 采集预算/F17 settledIds 帽/F23 渲染 O(n²)）；④两套账对账（undo-edit 包跨 rewind——R507 重构撤销面时已建单槽台账，对账半刀在册）。
+- **现役剩余面（甲组开放条已清零——F16 采集预算/F17 settled 持久账/F23 渲染恒定身份三颗均于 R514 销账）**：①读面逃逸的相邻半（R3-R8 协议保真角＋R8 注入结构面——aider/bypassPermissions 姿态仍零卡）；②资源/竞态小件（R5 双窗单槽/R11 ordinal 撞号/R15 roles 缓涨/R12 形状坏同折）；③两套账对账（undo-edit 包跨 rewind——R507 重构撤销面时已建单槽台账，对账半刀在册）。
 - **安全面现读**：R14 收口（bash 默认 ask＋allowShell 开关）＋R21 四枪读面闸落地后，上一轮登记的成链攻击路径（注入→读外→送外）已断——claude 臂网络出口被旗标压死、opencode 臂 bash 进卡、读面出不去。剩余注入结构面（R8 围栏无逃逸）在 aider/bypass 姿态下仍是裸奔面（P3 在册）。
 
-## 甲·前端链（开放 F16/F17/F23＋阳性备案 F24）
-**F16【P3·预算】深度跳过先烧 RPC；树帽按走查序裁**——agentContext.ts:82-86（8 枪先发深度判在后）、:88-91（200 帽 BFS 截尾无焦点优先；focus 段独立恒保＝主承诺不哑）。参照：Cursor 采集对活动文件置顶。
-
-### approvalClient.ts
-
-**F17【P3·幂等】settledIds 400 帽逐出后鬼卡复活**——approvalClient.ts:116-126/444；长会话 >400 审批后早期 id 逐出＋桥侧 2s 重投＝重挂还能点的卡（点了 NOT_FOUND 被 swallow）。修法：settled 态持久化（threadStore 已有落盘点）。
-
-**F23【P3·性能】内联 components 每拍换身份＋全文 O(n²) 重解析**——AIPanel.tsx:503-514（components 字面量内联）＋dist MarkdownText（useStableProps 浅比失败→ReactMarkdown 每拍全量 re-render；`memoizeMarkdownComponents` 是导出件但未用）；长代码块流式中后段越来越卡。修法：模块级 memoize＋按块 memo。
+## 甲·前端链（开放条清零——仅余阳性备案 F24）
 
 **F24（阳性备案·安全面全绿）**——react-markdown 10.1.0 defaultUrlTransform 白名单（javascript:/data: 全剥）、无 rehype-raw、target=_blank rel=noreferrer、工具/审批卡全 textContent 口径、querySelector 拼 JSON.stringify 转义。**markdown 注入面无破口。**
 
