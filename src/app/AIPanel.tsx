@@ -173,10 +173,18 @@ function lastUserText(messages: ChatModelRunOptions['messages']): string {
  *   在下一轮循环被补 yield（⛔ 只靠 wake＝丢最后一拍事件）。
  * maxSteps: 1＝⛔ 自动续跑：agent 的工具卡由后端自己补结果（NDJSON 里 tool_use→shell 成对），
  *   本面板的 run 一轮＝一次 host.run（续跑语义属于 LocalRuntime 的 LLM 工具循环，不是这里的形状）。
+ * 生成器本体抽成导出函数 agentAdapterRun（返回型精确到 AsyncGenerator——ChatModelAdapter.run
+ * 的契约返回是「Promise | AsyncGenerator」联合，测试要咬真生成器就得有精确型），⛔ as 收窄。
+ * 导出＝给 tests/unit/aiPanelAbortRace.test.ts 咬真生成器（F1·15 号档甲：取消落在采集窗内
+ * ＝整轮无头执行的竞态闸——行为级尺要真跑 run，⛔ 只读源断言）。
  */
-const agentAdapter: ChatModelAdapter = {
-  async *run({ messages, abortSignal }: ChatModelRunOptions) {
+export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOptions): AsyncGenerator<ChatModelRunResult, void> {
     const prompt = lastUserText(messages);
+    // F1 前置检查①（15 号档甲·F1）：进场已 aborted＝一枪不发直接收——host.run 不调＝后端零
+    // 动作（spawn/检查点/审批卡一颗不冒）；aborted 轮的 yield 本就会被 runtime 丢弃
+    // （dist 实读：for-await 每拍顶部查 aborted），return 即 cancelled 空壳收场（徽章由 runtime 画）。
+    if (false && abortSignal.aborted) return;   // MUTATION-A
+    if (abortSignal.aborted) return;
     // 块⑤：工作现场随行——开关开＝采一份（当前文件/选区＋工程树；Rust 侧补最近改动段），
     // 挂进 agentRun args 透传链（sidecar 排版进 prompt 尾部）。采集炸＝照发不带（⛔ 拦发话）。
     // 开关关＝context 字段**缺席**（「没采」与「采了但空」两态分得开——⛔ 带空壳）。
@@ -184,6 +192,12 @@ const agentAdapter: ChatModelAdapter = {
     if (isContextInjectEnabled()) {
       try { context = await collectAgentContext(bridgeChildrenOf); } catch { context = undefined; }
     }
+    // F1 前置检查②（15 号档甲·F1）：采集窗＝监听注册前唯一的大窗口 await（200 文件/120 目录）。
+    // 旧病＝取消落窗内：abort 已派发后才挂监听（DOM 语义：永不触发）→ host.run 照发 → 首帧
+    // yield 即被 runtime return() 收掉 → abort 分支整段跳过 → agent_oc_abort 永不发出＝整轮
+    // 无头执行（文件真改、检查点真记、审批卡照弹），屏上却报「已停止」。本检查到监听注册
+    // 之间是同步块（无穿插窗）——查过即闭合。
+    if (abortSignal.aborted) return;
     const parts: ChatPart[] = [];
     let settled = false;
     let dirty = false;
@@ -262,8 +276,10 @@ const agentAdapter: ChatModelAdapter = {
     }
     if (parts.length === 0) parts.push({ type: 'text', text: t('（这轮没有输出。）') });
     yield { content: [...parts], status: { type: 'complete', reason: 'stop' } };
-  },
-};
+}
+
+/** 薄壳：assistant-ui 的 useLocalRuntime 只认 ChatModelAdapter 面（run 契约「Promise | AsyncGenerator」联合）——本体在 agentAdapterRun。 */
+const agentAdapter: ChatModelAdapter = { run: agentAdapterRun };
 
 /* ── 渲染面（样式内联引用 --ide-* 令牌——ide.css 白名单外，见头注） ─────────────────────── */
 

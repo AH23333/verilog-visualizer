@@ -70,4 +70,12 @@ describe('agentHost.run：中断悬挂根＋空 sid error 定向（R497 P0-6）'
     await pOld;
     expect(gotOld.map((e) => e.type)).toEqual(['text', 'done']);
   });
+
+  it('④ 进场即 aborted（15 号档甲·F12）：rpc 一枪未发＝后端零动作（旧行为：监听挂在 abort 派发之后永不触发＋rpc 照发＝无头整轮跑完全程）', async () => {
+    const host = await getAgentHost();
+    const ctrl = new AbortController();
+    ctrl.abort(); // 先 abort 后 run：abort 事件已派发，后挂监听永不触发（DOM 语义）
+    await expect(host.run('hi', undefined, undefined, ctrl.signal), '当场 resolve（「停了」不是「失败了」）').resolves.toBeUndefined();
+    expect(rpcMock, 'agentRun rpc 一枪未发（旧病：rpc 照发＝后端整轮无头执行）').not.toHaveBeenCalled();
+  });
 });

@@ -70,9 +70,10 @@ export interface AgentHost {
    *  `context`（块⑤·工作现场随行）：结构化现场（当前文件/选区/工程树；Rust 侧补最近改动段）——
    *  整颗挂进 agentRun args 透传（protocol.rs/agent.rs 整颗 clone 链），opencode 臂的 sidecar
    *  排版进 prompt 尾部；缺席＝没采（开关管），⛔ 带空壳。claude/aider/mock 臂不读这颗字段。
-   *  `signal`（R497 P0-6）：abort 当场摘订阅＋Promise **resolve**（⛔ reject——「停了」不是
-   *  「失败了」；调用方的 cancelled 脸自己画）。旧行为＝订阅等下一颗事件才摘，停止后永远
-   *  不来事件＝调用方 `await` 悬挂到关窗（wb-found 34 号 P0-6）。 */
+ *  `signal`（R497 P0-6）：abort 当场摘订阅＋Promise **resolve**（⛔ reject——「停了」不是
+ *  「失败了」；调用方的 cancelled 脸自己画）。旧行为＝订阅等下一颗事件才摘，停止后永远
+ *  不来事件＝调用方 `await` 悬挂到关窗（wb-found 34 号 P0-6）。
+ *  `signal` 进场即 aborted＝一轮不起跑（F12·15 号档甲：rpc 不发＝后端零动作），当场 resolve。 */
   run(prompt: string, handlers?: AgentHandlers, context?: unknown, signal?: AbortSignal): Promise<void>;
 }
 
@@ -136,6 +137,10 @@ const vscodeAgentHost: AgentHost = {
         const i = activeRuns.indexOf(sessionId);
         if (i >= 0) activeRuns.splice(i, 1);
       };
+      // F12（15 号档甲·F12）：进场即 aborted＝监听挂在 abort 派发之后（DOM 语义：永不触发）＋
+      // rpc 照发＝后端无头整轮跑完全程（文件真改、检查点真记），调用方屏上却报「已停止」。
+      // 当场收口：不挂订阅、rpc 一发不出，resolve（「停了」不是「失败了」——与 onAbort 同口径）。
+      if (signal?.aborted) { unreg(); resolve(); return; }
       const off = onAgentEvent((e) => {
         if (!acceptsRunEvent(sessionId, e)) return;
         // 空 sid 的 error 只投最新活跃轮（登记序）——其余活跃轮在这退掉
