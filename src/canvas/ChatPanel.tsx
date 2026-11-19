@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAgentHost, type AgentEvent } from '../lib/host/agentHost';
-import { bridgeStatus, type AgentReadout } from '../lib/host/desktop';
+import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
+import { bridgeStatus, desktopAgentAbort, type AgentReadout } from '../lib/host/desktop';
+import { errorLine, approvalPointerLine, doneFailureLine } from '../app/agentEventLines';   // F22：两脸共用翻译件（句子/i18n 键一份主人）
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；差闸 v4 盯上屏直出
 
 interface Msg { role: 'user' | 'agent'; text: string; }
@@ -13,6 +14,15 @@ interface Msg { role: 'user' | 'agent'; text: string; }
  * 每行前缀逐字写 `AI:`，而 `AgentHost.configure` 在 `src/**` 零调用点＝两壳只能跑 mock 罐头——
  * 屏幕上那句话是假的。顺带把"选哪颗后端"这颗入口放进面板（名册与可用性＝`shared/agentBackends.json` 那份主人，
  * 跑不动的选项⛔ 藏起来而是摆出来并说得出为什么：他那条"⛔ 让用户去装/去重启"的规矩＝程序自己说清楚）。
+ *
+ * R513（15 号档甲 F21/F22·休眠脸族）：
+ *  · F21 run 可停＋卸载即停：每轮 AbortController 进 host.run 第 4 参（停止/卸载当场摘订阅＋resolve，
+ *    ⛔ 悬挂到轮终）；停止钮真杀尽 desktopAgentAbort（诚实三态＋诊断——AIPanel 同款；claude/aider/mock
+ *    臂无杀通道＝只停显示，同一在册局限）；卸载（关浮球）＝停轮——本面板无线程持久化（重开即白纸），
+ *    关门放跑＝这轮输出永久无头（F1 同款病）。停了不是失败了：⏹ 已停止行（AIPanel 徽章同句同键）。
+ *  · F22 事件面对表落后（休眠 rot）：configure cast 用 AgentBackend 真型（旧字面量缺 'opencode'）；
+ *    tool_use/approval/done 三分支补齐（句子主人＝agentEventLines 两脸共用件——⛔ 再抄一遍）；
+ *    顺刀：流内增量在工具边界丢字（旧形 `buf = ''` 直接蒸发——agent 先说一段再调工具，那段话没了）。
  */
 export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [input, setInput] = useState('');
@@ -21,6 +31,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [stream, setStream] = useState('');
   const [agent, setAgent] = useState<AgentReadout | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const runCtlRef = useRef<AbortController | null>(null);   // F21：在飞轮的停止柄
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -33,12 +44,30 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     try { setAgent((await bridgeStatus()).agent ?? null); } catch { setAgent(null); }
   }
 
+  // F21：卸载（关浮球）即停轮——订阅当场摘（⛔ 闭包滞留到轮终；F10 悬挂则滞留到关窗）＋真杀尽
+  // desktopAgentAbort。本面板无线程持久化（重开即白纸），关门放跑＝这轮输出永久无头（F1 同款病）。
+  useEffect(() => () => { void stopRun(); }, []);
+
   /** 抬头与每行前缀用那颗真值；读不到（老宿主/没那段读数）时说"不知道"，⛔ 退回写"AI"。 */
   const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
 
+  /** F21：停止＝先摘订阅（abort——那拍起迟发事件不再进流），再等真杀回执（desktopAgentAbort
+   * 诚实三态：killed/no-channel/timeout——「回执非真杀」诊断照 AIPanel 同句；2s 帽⛔ 挂住收尾）。 */
+  async function stopRun(): Promise<void> {
+    const ctl = runCtlRef.current;
+    if (!ctl || ctl.signal.aborted) return;
+    ctl.abort();
+    const outcome: 'killed' | 'no-channel' | 'timeout' = await Promise.race([
+      desktopAgentAbort().then((v) => (v ? 'killed' as const : 'no-channel' as const)),
+      new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 2000)),
+    ]);
+    if (outcome !== 'killed') console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
+  }
+
   async function switchBackend(id: string): Promise<void> {
     try {
-      await (await getAgentHost()).configure(id as 'mock' | 'aider' | 'claude', {});
+      // F22：cast 用 AgentBackend 真型——旧字面量 'mock'|'aider'|'claude' 缺 'opencode'（名册有、类型没有＝说谎的窄化）。
+      await (await getAgentHost()).configure(id as AgentBackend, {});
       await refreshAgent();
       setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: agent?.rows.find((r) => r.id === id)?.label ?? id }) }]);
     } catch (err) {
@@ -53,27 +82,49 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     setLog((l) => [...l, { role: 'user', text }]);
     setBusy(true);
     let buf = '';
+    /** 流内增量落账（F22 顺刀：旧形工具边界 `buf = ''` 直接丢字——agent 先说一段再调工具，那段话蒸发；
+     *  AIPanel 的 parts 全保留，行面没理由丢）。 */
+    const flush = (): void => {
+      if (buf) { setLog((l) => [...l, { role: 'agent', text: buf }]); buf = ''; }
+      setStream('');
+    };
+    const ctl = new AbortController();
+    runCtlRef.current = ctl;
     try {
       const host = await getAgentHost();
       await host.run(text, {
         onEvent: (e: AgentEvent) => {
+          // F22：七型对表 AIPanel 的 applyAgentEvent（句子主人＝agentEventLines 共用件）；rewound
+          // 消费归检查点坞 ⛔ run 流（AgentEvent 契约注）；未知 type 静默落过（两脸同款口径——认不出的⛔ 编内容）。
           if (e.type === 'text') { buf += e.text || ''; setStream(buf); }
-          else if (e.type === 'shell') {
+          else if (e.type === 'tool_use') {
+            flush();
+            setLog((l) => [...l, { role: 'agent', text: `⚙ ${t('调用工具 {tool}…', { tool: e.tool ?? 'tool' })}` }]);
+          } else if (e.type === 'shell') {
+            flush();
             setLog((l) => [...l, { role: 'agent', text: `$ ${e.command}\n${e.stdout || ''}${e.stderr || ''}` }]);
-            setStream(''); buf = '';
           } else if (e.type === 'file_edit') {
+            flush();
             setLog((l) => [...l, { role: 'agent', text: `✎ ${t('编辑文件 {path}', { path: e.path || '' })}` }]);
-            setStream(''); buf = '';
           } else if (e.type === 'error') {
-            setLog((l) => [...l, { role: 'agent', text: `⚠ ${e.message}` }]);
-            setStream(''); buf = '';
+            flush();
+            setLog((l) => [...l, { role: 'agent', text: errorLine(e) }]);
+          } else if (e.type === 'approval') {
+            flush();
+            setLog((l) => [...l, { role: 'agent', text: approvalPointerLine(e) }]);
+          } else if (e.type === 'done') {
+            flush();
+            const line = doneFailureLine(e);
+            if (line) setLog((l) => [...l, { role: 'agent', text: line }]);
           }
         },
-      });
+      }, undefined, ctl.signal);   // F21：abortSignal 进场——停止/卸载当场摘订阅＋resolve（⛔ 悬挂到轮终）
       if (buf) { setLog((l) => [...l, { role: 'agent', text: buf }]); setStream(''); }
+      if (ctl.signal.aborted) setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}` }]);   // F21：停了不是失败了（AIPanel ⏹ 徽章同句同键）
     } catch (err) {
       setLog((l) => [...l, { role: 'agent', text: `⚠ ${(err as Error).message}` }]);
     } finally {
+      runCtlRef.current = null;
       setBusy(false);
       setStream('');
     }
@@ -137,6 +188,16 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         <button onClick={() => void send()} disabled={busy} style={{ padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)' }}>
           {t('发送')}
         </button>
+        {/* F21：停止钮——run 从此可停（真杀尽 desktopAgentAbort 三态；AIPanel 停止钮同款局限在册：claude/aider/mock 臂只停显示）。 */}
+        {busy && (
+          <button
+            onClick={() => void stopRun()}
+            title={t('停止')}
+            style={{ padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-secondary-background, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)' }}
+          >
+            ⏹ {t('停止')}
+          </button>
+        )}
       </div>
     </div>
   );

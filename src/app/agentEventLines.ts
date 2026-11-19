@@ -1,0 +1,26 @@
+/**
+ * F22（15 号档甲·休眠 rot）：两张脸（壳右栏 AIPanel 卡面／画布浮动 ChatPanel 行面）共用的
+ * 事件翻译件——句子与 i18n 键只有这一份主人。抽出来的缘由：两脸各自内联翻译已分叉过一次
+ * （ChatPanel 盲 tool_use/approval/done、cast 缺 'opencode'，「两脸同源」注成了空话）——
+ * 句子进本件后，哪张脸要接就 import，⛔ 再抄一遍（抄了就是下一处分叉）。
+ * 行尾 \n＝AIPanel 文本块的分行语义（R500：尾换行＝后续正文另起一行）；ChatPanel 行面
+ * pre-wrap 下行尾换行不可见，零代价同句。
+ */
+import { t } from '../i18n';
+import type { AgentEvent } from '../lib/host/agentHost';
+
+/** error 事件的失败脸：消息缺席＝兜底句（⛔ 渲染出「⚠ undefined」）。 */
+export function errorLine(e: Pick<AgentEvent, 'message'>): string {
+  return `⚠ ${e.message ?? 'agent error'}`;
+}
+
+/** approval 问询的流内指路句（交互归 approvalClient 浮卡——全窗可见；流内只指路 ⛔ 第二套卡）。 */
+export function approvalPointerLine(e: Pick<AgentEvent, 'title' | 'tool'>): string {
+  return `⚠ ${t('等待审批：{title}——审批浮卡在屏幕右下角。', { title: e.title ?? e.tool ?? '' })}\n`;
+}
+
+/** done 的失败脸：错误轮（exitCode!=0）带 result 帧原话才有字；成功轮/零文案＝null
+ *  （⛔ 编一句冒充——文案缺席时 AIPanel 的收口防御另给「（这轮没有输出。）」，⛔ 这里代劳）。 */
+export function doneFailureLine(e: Pick<AgentEvent, 'exitCode' | 'message'>): string | null {
+  return e.exitCode !== 0 && e.message ? `⚠ ${e.message}\n` : null;
+}

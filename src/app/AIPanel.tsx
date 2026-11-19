@@ -62,6 +62,7 @@ import {
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
 import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
+import { errorLine, approvalPointerLine, doneFailureLine } from './agentEventLines';   // F22：两脸共用翻译件
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
@@ -105,7 +106,8 @@ function pendingToolIndex(parts: readonly ChatPart[], e: AgentEvent): number {
 }
 
 /**
- * NDJSON AgentEvent → 消息块的翻译主人（六型照 ChatPanel 的 onEvent 分支对表——两张脸一个真源）：
+ * NDJSON AgentEvent → 消息块的翻译主人（七型对表 ChatPanel 的 onEvent 分支——两张脸一个真源；
+ *  error/approval/done 三句的主人＝agentEventLines 共用件〔F22·15 号档甲〕，⛔ 在两脸各自内联）：
  *  text＝流式增量（并入最后一块文本）・tool_use＝先出「在途」卡（tool-call part、result 缺席）・
  *  shell＝结果补进配对命中的在途卡（toolCallId 真源；缺席＝command 配对——mock 的成对形状；
  *  都没命中＝自成完成卡）・file_edit＝带 toolCallId 时回填在途卡（F2·15 号档乙：opencode 的
@@ -173,19 +175,23 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
     }
     case 'error': {
       // R500（wb34§4）：尾换行＝后续正文另起一行（approval 臂同款——⛔ 错误行与正文粘连）。
-      parts.push({ type: 'text', text: `⚠ ${e.message ?? 'agent error'}\n` });
+      // F22（15 号档甲）：句子主人＝agentEventLines（两脸共用件——ChatPanel 行面同句同兜底）。
+      parts.push({ type: 'text', text: `${errorLine(e)}\n` });
       break;
     }
     case 'approval': {
       // Agent 地基线：opencode 权限问询——交互归 approvalClient 同款浮卡（右下角），
       // 流内只留一行指路（⛔ 沉默⛔ 第二套卡）。尾换行＝后续 text 增量自然另起一行。
-      parts.push({ type: 'text', text: `⚠ ${t('等待审批：{title}——审批浮卡在屏幕右下角。', { title: e.title ?? e.tool ?? '' })}\n` });
+      // F22：句子主人＝agentEventLines（两脸共用件——ChatPanel 行面同句）。
+      parts.push({ type: 'text', text: approvalPointerLine(e) });
       break;
     }
     case 'done': {
       // R1（15 号档乙）：错误轮的 done 带文案（exitCode!=0＋message＝后端 result 帧原话——
       // 额度尽/断网安静收场的那族）；零文案＝⛔ 编一句冒充（文案缺席时收口防御另给「（这轮没有输出。）」）。
-      if (e.exitCode !== 0 && e.message) parts.push({ type: 'text', text: `⚠ ${e.message}\n` });
+      // F22：判据与句子主人＝agentEventLines（两脸共用件——ChatPanel 行面同判据同句）。
+      const line = doneFailureLine(e);
+      if (line) parts.push({ type: 'text', text: line });
       break;
     }
     default:
