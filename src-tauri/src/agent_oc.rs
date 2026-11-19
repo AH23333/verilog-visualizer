@@ -100,6 +100,10 @@ struct PendingRestore {
     /// both＝盖回检查点影子（真回滚 ⇒ `.vv/undo-edit` 撤销包台账一并清）；session＝
     /// T0 盖回现文（代码面净不动 ⇒ 撤销包仍连贯，不清——清了＝白丢一枪可撤）。
     rewinds_code: bool,
+    /// R19（zcode-found 15 号档·回滚面）：pre-rewind 保全名册项 `(名册号, sha)`——both 档
+    /// 读线程落定支 restore 半途失败时，失败句点名它（对第 N 号保全再发一次「仅代码」回滚＝
+    /// 一步退回点头前）。session 档＝None（无保全——它的「点头前现文」锚＝挂账树 T0 本身）。
+    safety: Option<(u64, String)>,
 }
 static PENDING_RESTORE: Mutex<Option<PendingRestore>> = Mutex::new(None);
 
@@ -108,6 +112,19 @@ fn pending_take_if_match(slot: &mut Option<PendingRestore>, cp_id: u64) -> Optio
     match slot {
         Some(p) if p.cp_id == cp_id => slot.take(),
         _ => None,
+    }
+}
+
+/// R19（zcode-found 15 号档·回滚面）：读线程落定支 `restore_from_tree` 失败的诚实脸（纯函数
+/// 供单测）。病理：checkout-index 盖到一半失败（Windows 独占锁等）＝工作树已盖一半留盘——
+/// 裸 err 透传既不承认半盖也不指路。两臂：both 档点名 pre-rewind 保全名册项（一步退回点头
+/// 前）；session 档无保全——点名挂账树 T0（它的「点头前现文」锚，⛔ 编一条不存在的名册退路）。
+fn reader_restore_error_face(err: String, safety: &Option<(u64, String)>, t0_tree: &str) -> String {
+    match safety {
+        Some((sid, ssha)) => format!(
+            "代码盖回半途失败——工作树可能已盖一半（不是「没动成」）：{err}。点头前的现文已保全成第 {sid} 号检查点（safety sha {ssha}）——对它再发一次「仅代码」回滚＝一步退回点头前"),
+        None => format!(
+            "把现文盖回 T0（点头前现文）半途失败——工作树可能停在半盖状态：{err}。点头前现文树 T0 sha＝{t0_tree}（在 git 对象库里）"),
     }
 }
 
@@ -296,7 +313,10 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                                     }
                                 }
                                 Err(err) => {
-                                    e["codeError"] = Value::String(err);
+                                    // R19（15 号档·回滚面）：⛔ 裸 err 透传——半盖既不是「没动成」
+                                    // 也不是「回滚完成」，且点头前现文的退路锚要点名（both＝保全名册项／
+                                    // session＝挂账树 T0）。
+                                    e["codeError"] = Value::String(reader_restore_error_face(err, &p.safety, &p.tree));
                                 }
                             }
                         }
@@ -731,7 +751,7 @@ fn claim_pending_restore(id: u64, root: &Path) -> Result<(), String> {
     // 占位一步（tree 空串）：revert 只有点头后才发 ⇒ 读线程在占位期没有可消费的事件；
     // 真 tree 由批后的填充步按 cp_id 对号单向补进。rewinds_code 占位恒 false（真值归填充步——
     // 占位期不会有 rewound 来消费它）。
-    *slot = Some(PendingRestore { cp_id: id, tree: String::new(), root: root.to_path_buf(), rewinds_code: false });
+    *slot = Some(PendingRestore { cp_id: id, tree: String::new(), root: root.to_path_buf(), rewinds_code: false, safety: None });
     Ok(())
 }
 
@@ -751,6 +771,19 @@ fn rewind_fail(root: &Path, mode: &str, id: u64, why: String) -> String {
         Some(&format!("回滚确认卡：人点头后没动成——{why}")),
         "desktop", "ui");
     why
+}
+
+/// R19（zcode-found 15 号档·回滚面）：`restore_from_tree` 半途失败的诚实脸——checkout-index
+/// 盖到一半失败（Windows 独占锁等）＝工作树已盖一半留盘，「没动成」话术在半盖现场是说谎
+/// （半盖既不是没动也不是「回滚完成」）；且回滚前的现文保全已在名册——失败句点名它
+/// （对第 N 号保全再发一次「仅代码」回滚＝一步退回点头前）。补偿账行照落（M3 纪律），
+/// note 同步承认半盖（读账的人⛔ 从账上读出「没动」）。
+fn rewind_half_fail(root: &Path, mode: &str, id: u64, why: String, safety_id: u64, safety_sha: &str) -> String {
+    crate::audit::log(root, "agent.ocRewind", "failed", 0, &crate::audit::trace_id(),
+        &serde_json::json!({ "mode": mode, "checkpointId": id, "safetyCheckpointId": safety_id }),
+        Some(&format!("回滚确认卡：人点头后代码盖回半途失败——工作树可能已盖一半：{why}；点头前现文已保全成第 {safety_id} 号检查点（safety sha {safety_sha}），对它再发一次「仅代码」回滚＝一步退回点头前")),
+        "desktop", "ui");
+    format!("代码盖回半途失败——工作树可能已盖一半（不是「没动成」）：{why}。点头前的现文已保全成第 {safety_id} 号检查点（safety sha {safety_sha}）——对它再发一次「仅代码」回滚＝一步退回点头前")
 }
 
 /// tauri command：三档回滚。`mode` ∈ session（仅会话）／code（仅代码）／both（两者）。
@@ -824,14 +857,18 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
         // 「回滚本身可再回滚」：动代码面之前，先把**现文**保全成一颗影子 commit 并记进名册
         // （user_ordinal=0＝纯代码保全哨兵——不代表任何消息前态，会话档对它恒停用）。
         // 保全没落成 ⇒ 本枪拒动（丢了现文的回滚＝不可回滚的回滚，比不回滚更坏；⛔ 静默放行）。
+        // R19（15 号档·回滚面）：名册号＋sha 接出来（safety_ref）——restore 半途失败的
+        // 失败句点名它（一步退回点头前）；记账成后才接出（名册里查得到的才是可指路的锚）。
+        let mut safety_ref: Option<(u64, String)> = None;
         if needs_code {
             let safety_sha = crate::agent_checkpoint::shadow_commit(&root, &format!("vv-agent pre-rewind safety before #{id}"))
                 .map_err(|e| rewind_fail(&root, &mode, id, format!("回滚前的现文保全没落成，本枪没动：{e}")))?;
+            let safety_id = crate::agent_checkpoint::next_id(&list);
             let safety = crate::agent_checkpoint::Checkpoint {
-                id: crate::agent_checkpoint::next_id(&list),
+                id: safety_id,
                 user_ordinal: 0,
                 oc_session: cur_oc.clone(),
-                sha: Some(safety_sha),
+                sha: Some(safety_sha.clone()),
                 why: None,
                 at: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -841,6 +878,7 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
             };
             crate::agent_checkpoint::append_checkpoint(&root, safety)
                 .map_err(|e| rewind_fail(&root, &mode, id, format!("回滚前的保全名册没记下，本枪没动：{e}")))?;
+            safety_ref = Some((safety_id, safety_sha));
         }
         if needs_session {
             if cp.user_ordinal == 0 {
@@ -871,9 +909,10 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
                     if let Some(p) = slot.as_mut() {
                         p.tree = tree;
                         p.rewinds_code = mode == "both";
+                        p.safety = safety_ref.clone();   // R19：both 档带上保全名册项——落定支失败句点名
                     }
                 } else {
-                    *slot = Some(PendingRestore { cp_id: id, tree, root: root.clone(), rewinds_code: mode == "both" });
+                    *slot = Some(PendingRestore { cp_id: id, tree, root: root.clone(), rewinds_code: mode == "both", safety: safety_ref.clone() });
                 }
             }
             let line = serde_json::json!({ "cmd": "revert", "cpId": id, "userOrdinal": cp.user_ordinal }).to_string() + "\n";
@@ -888,7 +927,12 @@ pub fn agent_oc_rewind(app: AppHandle, root: Option<String>, id: u64, mode: Stri
             ));
         }
         let rep = crate::agent_checkpoint::restore_from_tree(&root, cp.sha.as_deref().unwrap_or_default())
-            .map_err(|e| rewind_fail(&root, &mode, id, e))?;
+            .map_err(|e| match safety_ref.as_ref() {
+                // R19（15 号档·回滚面）：checkout-index 盖到一半失败＝工作树已盖一半留盘——
+                // 「没动成」话术在半盖现场是说谎；失败句点名 pre-rewind 保全（一步退回点头前）。
+                Some((sid, ssha)) => rewind_half_fail(&root, &mode, id, e, *sid, ssha),
+                None => rewind_fail(&root, &mode, id, e),   // 防御兜底：code 档必先保全，此臂不可达
+            })?;
         // R20（zcode-found 15 号档·两套账对账）：代码面真回滚 ⇒ `.vv/undo-edit` 撤销包台账一并清
         // ——包双道排除（is_vv_internal）永不进影子/恢复，rewind 后原样留盘＝stale 判据「包不在」
         // 说谎；回滚后点撤销＝「回滚态×撤销态」杂交盘面。包一并清＝撤销面如实回 NOT_FOUND。
@@ -1105,7 +1149,7 @@ mod tests {
     /// 审查线 P1-2：挂账按号认领——cpId 对得上才交出；对不上留槽（⛔ 冒领）；空槽恒 None。
     #[test]
     fn pending_restore_takes_only_matching_cp_id() {
-        let mk = |cp: u64| PendingRestore { cp_id: cp, tree: "t".to_string(), root: PathBuf::from("/tmp/x"), rewinds_code: true };
+        let mk = |cp: u64| PendingRestore { cp_id: cp, tree: "t".to_string(), root: PathBuf::from("/tmp/x"), rewinds_code: true, safety: None };
         let mut slot = Some(mk(3));
         // 对不上号：留槽不动
         assert!(pending_take_if_match(&mut slot, 4).is_none());
@@ -1171,6 +1215,80 @@ mod tests {
         assert_eq!(h["ref"], serde_json::json!("agent.ocRewind"));
         assert!(h["argsDigest"].as_str().unwrap_or("").contains("checkpointId"), "args 摘要带 checkpointId 维: {}", h["argsDigest"]);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R19（zcode-found 15 号档·回滚面）功能尺：restore 半途失败的诚实脸——承认「工作树
+    /// 可能已盖一半」（⛔「没动成」话术——checkout-index 盖到一半失败＝半盖既不是没动
+    /// 也不是「回滚完成」）；点名 pre-rewind 保全的名册号＋safety sha（对它再发一次
+    /// 「仅代码」回滚＝一步退回点头前）；补偿账行照落（M3）且 note 同步承认半盖。
+    /// 反向自证：脸摘「可能已盖一半」退回旧话术＝半盖断言红；摘保全点名＝名册号断言红。
+    #[test]
+    fn rewind_half_fail_admits_half_cover_and_names_the_safety_anchor() {
+        let root = std::env::temp_dir().join(format!("vv-r19half-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let msg = rewind_half_fail(&root, "code", 7, "git checkout-index 断在第 3 颗（Windows 独占锁）".to_string(), 8, "abc123def");
+        assert!(msg.starts_with("代码盖回半途失败"), "脸开头就承认半途失败: {msg}");
+        assert!(msg.contains("可能已盖一半"), "半盖要如实说（⛔「没动成」——半盖既不是没动也不是完成）: {msg}");
+        assert!(!msg.contains("人点头后没动成"), "「没动成」话术在半盖现场是说谎: {msg}");
+        assert!(msg.contains("第 8 号"), "点名保全名册号（可执行的退路把手）: {msg}");
+        assert!(msg.contains("abc123def"), "点名 safety sha: {msg}");
+        assert!(msg.contains("「仅代码」回滚"), "指路下一步（对保全再发一次仅代码回滚＝一步退回点头前）: {msg}");
+        // 补偿账行（M3 纪律）：failed verdict＋note 承认半盖＋点名保全（读账的人⛔ 从账上读出「没动」）
+        let dir = root.join(".vv").join("audit");
+        let text = std::fs::read_to_string(dir.join(format!("trace-{}.jsonl", crate::audit::today()))).unwrap();
+        let hit = text.lines().filter(|l| !l.trim().is_empty())
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| v["tool"] == serde_json::json!("agent.ocRewind") && v["verdict"] == serde_json::json!("failed"));
+        assert!(hit.is_some(), "半盖失败也要落补偿账行（approved 的下文⛔ 断篇）: {text}");
+        let h = hit.unwrap();
+        assert!(h["note"].as_str().unwrap_or("").contains("半途失败"), "账行 note 承认半盖: {}", h["note"]);
+        assert!(h["note"].as_str().unwrap_or("").contains("第 8 号"), "账行 note 点名保全: {}", h["note"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// R19 功能尺（纯函数）：读线程落定支 restore 失败的两臂——both 档点名 pre-rewind 保全
+    /// （名册里可退一步回点头前）；session 档无保全——点名挂账树 T0（它的「点头前现文」锚，
+    /// ⛔ 编一条不存在的名册退路）。两臂都承认半盖（⛔ 裸 err 透传＝既不承认半盖也不指路）。
+    /// 反向自证：摘保全点名＝名册号断言红；摘 T0 点名＝sha 断言红。
+    #[test]
+    fn reader_restore_face_names_the_way_back_for_both_arms() {
+        // both 档：点名保全名册项（一步退回点头前）
+        let both = reader_restore_error_face(
+            "checkout-index 断了".to_string(), &Some((11, "deadbeef99".to_string())), "cafe0000");
+        assert!(both.contains("可能已盖一半"), "both 档半盖要如实说: {both}");
+        assert!(both.contains("第 11 号"), "both 档点名保全名册号: {both}");
+        assert!(both.contains("deadbeef99"), "both 档点名 safety sha: {both}");
+        assert!(both.contains("「仅代码」回滚"), "both 档指路下一步: {both}");
+        // session 档：无保全——点名 T0 树（点头前现文锚）
+        let sess = reader_restore_error_face(
+            "checkout-index 断了".to_string(), &None, "cafe0000");
+        assert!(sess.contains("半途失败"), "session 档也承认半途失败: {sess}");
+        assert!(sess.contains("cafe0000"), "session 档点名 T0 树 sha（点头前现文锚——⛔ 裸 err 不指路）: {sess}");
+        assert!(!sess.contains("「仅代码」回滚"), "session 档没有名册保全可指（⛔ 编一条不存在的退路）: {sess}");
+    }
+
+    /// R19 源码钉：两条恢复支的失败脸都要指路——同步支（mode=code）restore 失败必须走
+    /// `rewind_half_fail`（点名 pre-rewind 保全——旧形 `rewind_fail` 的「没动成」话术在
+    /// 半盖现场是说谎）；读线程落定支（mode=both）restore 失败必须走 `reader_restore_error_face`
+    /// （⛔ 裸 err 透传＝既不承认半盖也不指路）；保全名册项（safety_ref）先接住才点得出名。
+    /// 反向自证：任一支摘回旧脸＝本钉红。
+    #[test]
+    fn restore_failure_faces_name_the_way_back() {
+        let src = include_str!("agent_oc.rs");
+        let body = src.split("pub fn agent_oc_rewind").nth(1).expect("rewind 命令没了").split("mod tests").next().unwrap();
+        // 保全名册项先接住（保全块内）——失败句点得出名的前提
+        let capture = body.find("safety_ref = Some(").expect("R19：保全名册项没接住（safety_ref）——失败脸点不出名");
+        // 同步支：restore 失败接手 rewind_half_fail（半盖脸＋点名保全）
+        let sync_restore = body.find("crate::agent_checkpoint::restore_from_tree(&root").expect("同步代码回滚支没了");
+        let half = body.find("rewind_half_fail(&root").expect("R19：同步支恢复失败脸没走半盖脸（退回「没动成」话术＝半盖现场说谎）");
+        assert!(capture < sync_restore, "保全先记（safety_ref 先接住）——没记下就点不出名");
+        assert!(sync_restore < half, "半盖脸接在恢复调用之后");
+        // 读线程支：restore 失败走诚实脸（⛔ 裸 err 透传）
+        let reader = src.split("stdout 读线程").nth(1).expect("读线程没了");
+        let reader_restore = reader.find("restore_from_tree(&p.root, &p.tree)").expect("读线程恢复支没了");
+        let reader_face = reader.find("reader_restore_error_face(err, &p.safety").expect("R19：读线程恢复失败脸没走诚实脸（裸 err＝不承认半盖也不指路）");
+        assert!(reader_restore < reader_face, "诚实脸接在恢复调用之后");
     }
 
     /// R452/#220・L4 功能尺（R451 审查批）：facts.files 无帽——大树回滚＝几十颗路径全量进卡面
