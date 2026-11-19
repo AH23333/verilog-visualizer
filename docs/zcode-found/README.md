@@ -22,6 +22,12 @@
 - 分区文件：[18-canvas-engine.md](./18-canvas-engine.md)（**12 条：P2×5**——C1 空白右键导出三口冻结首帧闭包/C2 graph.cdc 同域 DFF 环链走挂死两翼同形/C3 Subcircuit mirror 不走还原链/C4 Annotation attrs 还原缺角＝faithful 链最后两缺角/C5 staticPorts Mux 行数 2^selw 烧穿帽假自认；总评＝最脆是 faithful 逐字节还原链的缺角不是主干，内核两翼「坏也一起坏」夹具网对挂死类结构性失明）· [19-compile-chain-event-chain.md](./19-compile-chain-event-chain.md)（**12 条：P2×3**——E1 closure_job 入口语义 R482 未随镜像/E2 .djs IO 变体归一化缺失两壳分叉/E10 recompute 窗 CompileBusy 两枪全丢画布清台；双引擎一致率 ≈80% 核心语义 100% 同构；最脆＝单车道 worker 客户机两颗脸）
 - 第五轮销账对齐：15 号档现役 13 条开放未动；四+五两轮新增 26 条待施工——在岗代理施工队列续弹
 
+## 第六轮（2026-11-20，HEAD dec67b7 R513+）：扩展壳面首度逐行深审
+
+- 方法：单路只读深审（**⑳ 扩展壳**——dispatch.ts 1001 行＋toolsFs/toolsShell/toolsDomain/toolRegistry/sandboxFiles＋extension.ts 生命周期＋package.json manifest 对账＋compilePanel/customEditors/mcpBridge＋test-real 结构；@types/vscode CustomDocument dist 实读）
+- 分区文件：[20-extension-shell.md](./20-extension-shell.md)（**24 条：P2×7 P3×17**——P2＝X1 base64 容错过宽半截档照写/X3 approvalWhen 钩子抛错整枪零账/X6 sys.exec 超时不收进程树/X9 自动重编缺面板在场闸重开抢焦点/X18 custom editor 300ms debounce 保存竞态三脸/X19 openDocs dirty 恒 false 状态谎报/X22 **读面 junction 逃逸整族缺席（桌面 R21 的扩展半边没跟）**）
+- 总评：扩展壳与桌面壳纪律密度同源（四锁/闸序/fail-closed/MAC 链/快照网同构），成熟度差集中在三圈「执行器之外的半环」——①镜像后修面（桌面 R21/R22/N13/base64/指纹五件扩展侧整族缺席＝E1 镜像族的扩展版，两壳对账尺量不到「半边没跟」）②生命周期/时序面③账与闸的旁路半圈；最脆＝X22 读面 junction 逃逸（免卡零卡一发得工程外任意文本，与 M1 拼成扩展壳版全免卡链读半边）；修法密度低（多为行级）按「读面闸一批/生命周期一批」两刀清完
+
 ## 第四轮（2026-11-20，HEAD cc665bd R513+）：UI/MCP 双面逐行深审
 
 - 方法：双路并行只读深审（**⑯ UI 逐行级**——IdeShell 3122 行全读＋11 件壳组件＋机械核查落钉〔i18n 298 键比对 0 缺/isComposing 全仓 0 命中/z-index 层谱/ARIA dist 实读〕／**⑰ MCP 全量逐颗**——名册 76 颗一颗不漏五问审计〔校验/confinement/审批/错误面/审计账〕＋协议层＋两壳镜像对账）
