@@ -47,6 +47,7 @@
 ### agentHost.ts
 
 **F10【P3·路由】空 sid 错误只投最新活跃轮＝旧轮永久悬挂**——agentHost.ts:123/143（尾部＝最新）；并发轮在飞＋sidecar 启动即死＝早登记的轮等不到 done/error 无超时，spinner 挂死到手动停止。修法：空 sid 错误广播全部在飞轮。
+- ✅ **已修（R510，2026-11-19）**：摘 activeRuns 登记与 latest-only 闸——空 sid error 广播全部在飞轮（迟到轮天然收不到自己的 done/error，⛔ 追补）；agentHostAbort.test.ts ③ 重写（两轮并发空 sid error 双双收口；变异验证：摘广播→③ 超时红）。
 
 **F11【P3·类型】AgentEvent 契约缺 `old` 字段**——agentHost.ts:37-60 接口无 old，消费端 `(e as {old?}).old`（AIPanel.tsx:137），sidecar 真发（opencode-agent.mjs:177,205）。类型真源缺列＝对表纪律失守一格。
   - ✅ **已修（R509，2026-11-19）**：AgentEvent 补 `old?: string`（契约真源补列，agentHost.ts:48），`(e as {old?}).old` 收窄退役。
@@ -57,10 +58,13 @@
 ### threadStore.ts
 
 **F13【P3·持久化】rootOf 瞬时失败缓存空串＝整窗持久化停摆**——threadStore.ts:56-65 catch 永不重试、:90 恒拒写、:100 恒交空；起手一拍 status 失败→本窗全部聊天不落盘、关窗即逝、零提示（只 console）。修法：失败重试＋上屏一句。
+- ✅ **已修（R510，2026-11-19）**：rootOf 同笔重试一次（一拍瞬断 ⛔ 丢这笔）；两试都断＝跳过这笔＋warnPersist 广播（AIPanel 订阅闪一句——丢至少留一句）；缓存 ⛔ 钉空串（下一笔仍重试）；threadStore.test.ts 两案（变异验证：catch 钉空串→红／摘广播→红）。
 
 **F14【P3·存档】无 version 字段**——threadStore.ts:29-33/66-76 只验 root+messages；形状演化后旧档静默灌 runtime。
+- ✅ **已修（R510，2026-11-19）**：ARCHIVE_VERSION=1；读端版本闸（未来形状＝当没有——诚实清空，无 version 旧档＝v1 照灌）；upsert/delete/saveNow 三写站全落 version:1（各站独立钉）；threadStore.test.ts 一案（变异验证：摘读闸→红／三写站各摘→红）。
 
 **F15【P3·竞窗】upsert 与 resetForRootSwap 竞窗可让旧根档复活**——:88-94 await 期间换根 removeItem→继续 write 旧根档＝刚抹的键被重建。修法：写序闸（写前再验 root）。
+- ✅ **已修（R510，2026-11-19）**：双闸——世代闸（rootEpoch：挂起中的旧 rootOf 醒来即作废，⛔ 旧结果盖新缓存）＋写前再验 rootStillCurrent（upsert/delete/saveNow 三写路径）；顺刀：upsert 存档根对账（旧形 `(s?.repo.messages ?? [])` 会把他窗/旧根档 merge 进新根存档）；threadStore.test.ts 四案（变异验证：五刀全红）。
 
 ### agentContext.ts
 

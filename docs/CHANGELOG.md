@@ -9,6 +9,37 @@
 
 ---
 
+## [R510] — 2026-11-19 F10/F13/F14/F15 持久化与存档族一批（zcode-found 15 甲）
+
+> zcode-found 15 号档 P3 存量第一批（排期建议第 6 条归批）：**F10**（agentHost.ts）
+> 摘 activeRuns 登记与 latest-only 闸——空 sid error 广播全部在飞轮（旧形「只投
+> 最新」修互相冒充的代价＝并发轮在飞时 sidecar 启动期死亡对全部在飞轮致命——
+> 早登记的轮等不到 done/error 无超时，spinner 挂死；修后迟到轮天然收不到自己的
+> done/error，⛔ 追补）；**F13**（threadStore.ts）rootOf 瞬时失败同笔重试一次＋
+> 两试都断才跳过（旧形：catch 把 '' 钉进缓存且永不失效＝起手一拍失败、整窗
+> upsert/saveNow/delete 全系拒写＝整窗聊天不落盘、关窗即逝、零提示）＋
+> warnPersist 广播口（console＋subscribeAiThreadPersistWarn，AIPanel 订阅
+> flashNote 闪一句「⚠ 工程根解析失败」——丢至少留一句）；**F14** 档形版本
+> ARCHIVE_VERSION=1——读端版本闸（未来形状＝当没有，⛔ 静默灌 runtime；无
+> version 旧档＝v1 照灌，存量 ⛔ 一刀切丢）、upsert/delete/saveNow 三写站全落
+> version:1（三站各独立钉——首摘落错站当场暴露无钉，补 delete/saveNow 两站
+> 断言后三刀全咬）；**F15** 换根竞窗双闸——世代闸（rootEpoch 递增在先，挂起中
+> 的旧 rootOf 醒来即作废，⛔ 旧结果盖新缓存）＋写前再验 rootStillCurrent
+> （upsert/delete/saveNow 三写路径，微任务 FIFO 保证 append 续体先于 swap 链）
+> ＋顺刀 upsert 存档根对账（旧形 `(s?.repo.messages ?? [])` 会把他窗/旧根档
+> merge 进新根存档——load 有根守卫、upsert 没有，同一颗病的两半）。
+>
+> **尺**：agentHostAbort.test.ts ③ 重写（两轮并发空 sid error→双双收口各收
+> ['error']＋迟到轮只收自己 done）；threadStore.test.ts 8→16 案（F13 两案/
+> F14 一案三写站断言/F15 四案——世代闸、写前再验、delete-saveNow 合案、顺刀
+> 跨根）。**变异验证十二刀全红全还原净**：MUT-F13A/B、MUT-F14A/B-upsert/
+> B-delete/B-saveNow、MUT-F15A/B/C/D/E、MUT-F10（超时红——正是挂死症状）。
+>
+> **读数**：cargo **462/0/1**＋vitest **252 册 2937/2937**（R509 基线 2930）＋
+> web tsc 0＋extension typecheck 0＋api:doc 零漂移。施工档＝wb-found 57 号。
+
+---
+
 ## [R509] — 2026-11-19 AI 面板线级审查全量落刀——15 号档十条一批（zcode-found 15 乙）
 
 > zcode-found 15 号档（AI 面板线级审查）排期续刀全量收口，**七提交一批**：
