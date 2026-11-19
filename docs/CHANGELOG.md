@@ -9,6 +9,42 @@
 
 ---
 
+## [R513] — 2026-11-19 F21/F22 ChatPanel 休眠脸族（zcode-found 15 甲）
+
+> zcode-found 15 号档 P3 存量批五（ChatPanel 休眠脸两颗一批）：**F21**（run 不可停、
+> 卸载不退订）旧形不传 abortSignal、订阅只在 done/error 摘——关浮球（卸载）＝闭包
+> 滞留到轮终，关门放跑＝这轮输出永久无头（本面板无线程持久化，重开即白纸——F1 同款
+> 病）。修＝runCtlRef 每轮新起 AbortController＋ctl.signal 进 host.run 第 4 参（停止/
+> 卸载当场摘订阅＋resolve）＋stopRun()＝先 abort（那拍起迟发事件不再进流）再真杀尽
+> desktopAgentAbort 三态 race（killed/no-channel/timeout，2s 帽）＋「回执非真杀」诊断
+> 线（AIPanel 同句同帽）＋busy 亮 ⏹ 停止钮＋卸载即停轮＋⏹ 已停止收场行（停了不是
+> 失败了；AIPanel ⏹ 徽章同句同键）。**F22**（事件面对表落后·休眠 rot）旧形 cast 缺
+> 'opencode'（名册有、类型没有＝说谎的窄化）＋tool_use/approval/done 三分支全盲——
+> 两脸「同源」注成空话。修＝抽共用翻译件 src/app/agentEventLines.ts（errorLine 消息
+> 缺席兜底 ⛔ 渲染「⚠ undefined」／approvalPointerLine 指路句＋尾 \n＝AIPanel 分行
+> 语义、ChatPanel pre-wrap 零代价／doneFailureLine exitCode!=0＋message 才有字否则
+> null ⛔ 编一句冒充）——两脸一份真源 ⛔ 再抄一遍；ChatPanel 三分支补齐（未知 type
+> 静默落过两脸同口径）＋顺刀 flush()（旧形工具边界 buf='' 直接蒸发 agent 先说的话）
+> ；AIPanel error/approval/done 三臂改接共用件（句子搬家非语义变更）；en.ts 新键
+> 「调用工具 {tool}…」。
+>
+> **尺**：新册 chatPanelDormant.test.ts 10 案——①-③ 共用件行为级（i18n 恒等 mock）
+> ＋④-⑥ F21 源码钉（signal 传参/停止钮+卸载/三态+⏹ 脸）＋⑦ cast 钉＋⑧ 三分支＋
+> flush 钉＋⑨ i18n 新键钉＋⑩ AIPanel 两臂接线钉（④-⑩ 含 not-contains 反抄句钉：
+> 「等待审批：{title}」内联句与旧 cast 字面量）；aiPanelPolish ① 钉随刀改口（error
+> 臂内联钉退役——一钉一主）。
+> **变异十四刀全红全还原净**：MUT-F21A/B/C/D/E（signal/停止钮/卸载/裸 abort/⏹ 脸）、
+> MUT-F22A/B/C/D/E/F/G（cast/tool_use/approval/done 分支/AIPanel 臂退内联/exitCode
+> 闸/兜底）、flush（旧形丢字回潮）、i18n（摘 en 键双红——⑨＋完备闸）。
+>
+> **读数**：cargo **462/0/1**（零 Rust 改动封印）＋vitest **255 册 2976/2976**
+> （R512 基线 2966，+1 册 +10 案；首跑 userTools/mcpBridge 4 红＝全量负载时敏抖动，
+> 隔离重跑 100/100 绿、全量重跑净绿收账）＋web tsc 0＋extension typecheck 0＋
+> api:doc 零漂移。
+> 施工档＝wb-found 60 号。
+
+---
+
 ## [R512] — 2026-11-19 F5-F9 AIPanel 杂项族一批（zcode-found 15 甲）
 
 > zcode-found 15 号档 P3 存量批四（「AIPanel 杂项」组五颗同文件一批）：**F5**（合成
