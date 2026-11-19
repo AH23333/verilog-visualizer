@@ -15,6 +15,13 @@
 - 方法：双路并行只读逐行深审（**甲·前端链** AIPanel/threadStore/agentContext/approvalClient/Checkpoint/ChatPanel/agentHost/渲染集成 dist 实读／**乙·Rust 栈** agent.rs 三臂/agent_oc/sidecar/approval.rs/agent_checkpoint.rs/mcpserver 分发面）；⛔ 与 14 号档重复（A1-A40 只深挖不重报）
 - 分区文件：[15-ai-panel-line-level.md](./15-ai-panel-line-level.md)（**甲 24＋乙 23：P2×7**——F1 取消竞态无头执行窗/F2 file_edit 谎言收口卡/F3 错误双通道＋R1 result 错误文案盲/R2 claude 臂缺 --verbose 未真机/R14 opencode 臂 bash 全 allow/R21 读面 junction 逃逸）
 - 两路总评：前端链最脆＝「取消竞态」（F1 abort 监听后注册＝无头执行窗，一颗修三症状）＋「配对键」（command 配对/file_edit 不配/错误双通道——toolCallId 真源未立）；Rust 栈最脆＝**claude 臂无真机 E2E**（R2 一发真机同时证/伪四颗）＋**成链攻击路径**（R21 读面 junction 逃逸 × R14 opencode bash 全免卡＝下载工程→注入→读外→送外全程零卡——两刀各自独立可修）；审批链一处一行修（R16 毒锁恢复三处）；两套账（影子检查点×快照网）核过不互踩，唯一撞面＝undo-edit 包跨 rewind 存活（R20 半颗对账刀）
+
+## 第四轮（2026-11-20，HEAD cc665bd R513+）：UI/MCP 双面逐行深审
+
+- 方法：双路并行只读深审（**⑯ UI 逐行级**——IdeShell 3122 行全读＋11 件壳组件＋机械核查落钉〔i18n 298 键比对 0 缺/isComposing 全仓 0 命中/z-index 层谱/ARIA dist 实读〕／**⑰ MCP 全量逐颗**——名册 76 颗一颗不漏五问审计〔校验/confinement/审批/错误面/审计账〕＋协议层＋两壳镜像对账）
+- 分区文件：[16-ui-line-level.md](./16-ui-line-level.md)（**14 条：P2×6 P3×8**——P2＝IME 组合键全壳零闸〔中文输入回车误触发写盘〕/statusKnown 非桌面壳死锁/粘贴接管不排 Monaco widget/AI 收拢无变窄沿/编辑锚 null 落 AI 坞/AltGr 存盘；质量最高＝树缓存失效链＋quickInput 服务层，最脆＝IdeShell SourcePanel effect 网〔四处省略 deps〕＋window 级键监听六路并存无浮层栈账）· [17-mcp-full-audit.md](./17-mcp-full-audit.md)（**9 条 M1-M9：P2×4**——M1 saveExportFile 唯一免卡写面无 integrity 闸可种 .git/hooks/M2 sys.exec 浅防线两壳不对称/M3 浅防线漏 .vv/api 两档/M5 出口面三颗无 junction 闸；名册 74→76 三处锁 76=76=76=76 全咬合＝纪律密度最高的一张表；两壳对账 72/76 逐字同构）
+- 第四轮销账对齐：15 号档已被在岗代理施工消化 29/47（P2×7 全清，主控抽验六处全属实）——15 号档已重构为现役版（删已修正文留批号台账）；13/14 号档存活复核全开放（R507-R513 施工未触及）
+- 四轮共同结论：**没有 P0**——壳/AI/MCP 三面的地基纪律密度都在线（世代闸/审批 fail-closed/名册四锁咬合/两壳 72/76 同构），差距集中在「家族普查的尺没扫到的旁路」（M1/M2/M3/M5＝同一族）、「时序前提没被断言钉住」（F1/U1 同族）与「功能广度」（13/14 号档）
 - **施工消化（R507-R513，2026-11-19）**：在岗代理已把 15 号档 **29/47 条施工销账**（P2×7 全清——F1 取消闸/F2-F4 配对真源/R1 result 失败脸/R2 --verbose/R14 bash 默认 ask/R21 读面四枪闸/R16/R17/R19/R20/R22/F5-F15/F19-F22 全落刀，逐条变异验证钉）；主控抽验六处修复真实性全属实；15 号档已按用户令重构为**现役版**（删已修正文只留批号台账，开放余 13 条全 P3）——14/13 号档复核全存活（施工未触及），A1/A7 等 P1 双档未动
 - 已修销账（R507，2026-11-19，同批顺刀）：**R16**（审批回执毒锁三处 into_inner，毒锁测试进 mcpserver.test.rs）／**R20**（rewind 真回滚清 undo-edit 包，桌面 only）——销账注记见 15 号档对应条目；其余各项（F1/F2/R1/R2/R14/R21 等）仍在册
 

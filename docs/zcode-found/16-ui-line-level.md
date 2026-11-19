@@ -1,0 +1,82 @@
+# 审查⑰：UI 逐行级深审——稳定壳文件（只读深度审查）
+
+- 审查快照：分支 `agent` · HEAD `cc665bd`（R513+）· 2026-11-20
+- 口径：**绝对只读**；本档是 [13-shell-vscode-parity.md](./13-shell-vscode-parity.md)（维度级对标）的**下一层**——V1-V15 已报的不重报，本档做 13 号档没做的**逐行/状态机/竞态/IME/i18n/CSS 令牌级**审查；快照后（ee5e6df→cc665bd）通用壳 UI 文件零改动——改动全在 AI 链（已由 15 号档深挖＋R507-R513 修复），故本档价值重心＝稳定壳文件的行级审计
+- 方法：IdeShell.tsx 3122 行全读＋11 件壳组件＋quickInput/keybindings 依赖面；机械核查落钉（i18n 覆盖 298 键比对、isComposing 全仓 grep、z-index 层谱、ARIA dist 实读）
+- 防重复：13 号档 V1-V15 已报（chord/菜单广度/工具条 aria/重命名分隔符等）不复报；14/15 号档 AI 链条目归 14/15 档
+- **总计 14 条：P2 × 6（U1-U6），P3 × 8（U7-U14）**；另阳性备案 6 组
+
+## 总评（两段）
+
+**质量最高的一块＝UnifiedTree/ExplorerOps 的缓存失效链＋quickInput 服务层**：懒树「缓存 ref＋epoch 计数＋目录前缀失效＋deleted 目录父层回拉」是全仓最严的异步纪律区（hunt-M3/M4/M12 的台账修正都在这层落地），加上 quickInput 的 trapTab/焦点归还/三模互斥——这两处的「诚实脸＋世代闸＋卸载守卫」三件套可当范本；状态栏/底面板簇（problemsView 单源折法＋双源窄化）次之。
+
+**最脆的一环＝IdeShell.tsx 本体，具体是 SourcePanel 的 effect 网**：3122 行单体里「刻意省略 deps」的 effect 有四处（`[body]`、`[diffOpen]`、`[]`、`[api]`），其中 `[body]` 那颗（:855-1238）为「改名 retarget 不重挂」而把 path 排除，代价是整张 effect 网闭包里冻结了旧 `path`/旧 `readDisk`——依赖省略＋闭包冻结＋「标题主人只有一格」的多写手约定叠在一颗 900 行 effect 里，是下一次回归最可能炸的位置。结构性第二脆点：window 级 keydown 监听已有**六路并存**（注册表全局、SourcePanel 存盘、B79 粘贴、禅双 Esc、TitleBar Alt 访问键、MRU/通知中心），模态占线闸只在注册表那一路有——「谁在模态层之上」目前靠坐标巧合而不是一张浮层栈账（U7/U13 同根）。
+
+## P2（6 颗）
+
+### U1【P2·IME/事件完备性】全壳零 `isComposing` 闸——中文输入法「回车确认候选」提前触发提交/选中/发枪/关层
+
+- 证据：全仓 grep `isComposing|keyCode 229`＝**0 命中**。锚点：`quickInput/QuickInputLayer.tsx:101`（InputView Enter→submit——**重命名/新建文件/夹的主通道**）、:182-183（PickView Enter＝选中/Esc＝整框取消）、`SearchView.tsx:199/:241/:250`（Enter 发枪/重跑）、`BottomPanel.tsx:301-303`（输出查找 Enter 步进）、`ContextMenu.tsx:189-195`（内联输入 Enter 提交）、`SandboxToolbar.tsx:137`（自定义门名保存）。
+- 机制：Chromium 下 IME 组合态敲回车，keydown `key==='Enter'` 且 `isComposing===true` 照常派发；各 handler 只判 `e.key`——「确认候选」同时被当成「提交」，且受控 input 的 value 此刻还是拼音串（compositionend 晚于 keydown）。
+- 触发（按伤害排序）：① 重命名对话框**用拼音串当新文件名落盘**；② 搜索框以拼音发枪；③ 快选拼音过滤中回车**误选第 0 项跳转**；④ 组合态 Esc 被当「取消整个快选」。
+- 参照：VS Code quick input/搜索框全部以 `event.isComposing`（＋keyCode 229）短路 IME 组合键。修法：六锚统一挂 `if (e.isComposing || e.keyCode === 229) return;`。
+
+### U2【P2·状态机】非桌面壳 `statusKnown` 死锁——Dockview 永不挂载，编辑区永久空白零错误脸
+
+- 证据：`IdeShell.tsx:3019`（`{statusKnown && <DockviewReact/>}`）的闸只被 `reload()` 拨（:2105 无壳放行、:2113-2114 桥回包）；轮询入口 :2164-2173 在 `!isDesktopShell()` 时**早退**；桌面壳桥垫片 4s kill 计时器后再无人调 reload。
+- 触发：扩展宿主 webview（无 `__TAURI__`）打开 app 壳→活动栏/侧栏渲染但编辑区永远空白；或桌面壳桥垫片冷启动 >4s（杀毒扫盘）→同死局。
+- 参照：VS Code workbench 骨架先立＋编辑器区空态。修法：无壳 runtime 放行枪补一条（或轮询早退改为「非桌面也拨 statusKnown」）。
+
+### U3【P2·事件/竞态】B79 粘贴接管不排除 Monaco 小部件输入框——查找框里 Ctrl+V 把文本插进代码正文
+
+- 证据：`IdeShell.tsx:965-984`——capture keydown 只判 `ctrl/meta + v + !altKey` **无 target 过滤**；命中即 preventDefault＋executeEdits 落编辑器选区。Monaco find widget/替换框/F2 内联改名框全在 host 捕获段内。
+- 触发：复制信号名→Ctrl+F→Ctrl+V 粘搜索词→**文本被插进代码缓冲区**（压了 undo stop，下次 Ctrl+S 落盘带脏）。参照：VS Code widget 输入框是独立 focus scope。修法：handler 加 target.closest('.monaco-find-widget, .rename-container') 排除。
+
+### U4【P2·意图不符】AI 面板窄窗收拢没有变窄沿判定——窄窗内每次 resize 都再关一次
+
+- 证据：`IdeShell.tsx:1757-1763`——`collapse()` 只判 `innerWidth < 1080`，**无前帧宽度比对**；同段注释自认「收拢只在变窄那一刻关一次」——实现与注释相反。触发：窄窗手动展开 AI 面板→拖窗沿 1px/Ctrl±缩放/开 DevTools（都发 resize）→面板被再次吞掉。修法：记前帧宽，仅跨阈沿触发。
+
+### U5【P2·焦点/落位】编辑锚 null 兜底把编辑 tab 落进 AI 坞组
+
+- 证据：`IdeShell.tsx:2603-2613`——`editorAnchorPanel` 全空（只剩 AI 坞）返回 null→`openSource/openCanvas/openDoc` 的 addPanel 不带 position（:2669）→dockview 把新格落进唯一现存组＝AI 的 320px 列。
+- 触发：宽窗→手动关掉全部编辑 tab→AI 面板点「在源码格打开」→源码格挤进 AI 坞同组同 tab 条（anchor 头注自己点名的病在 fallback 分支回潮）。参照：VS Code 辅助视图与编辑器组永远异组。修法：null 兜底改为强制 position 到编辑区组（或建新组）。
+
+### U6【P2·事件完备性】Ctrl+S 存盘 handler 缺 altKey 闸——AltGr 布局用户打字即触发保存
+
+- 证据：`IdeShell.tsx:841`——只验 `ctrlKey||metaKey`＋key==='s'，**shift/alt 放行**；同文件 B79 粘贴臂 :967 却写了 `|| e.altKey` 挡枪（两臂不一致）；注册表那路 resolveKeybinding 四修饰键全等——只有这颗 window 级存盘宽匹配。
+- 机制：Windows AltGr 在 Chromium 上报 ctrlKey+altKey；AltGr+S＝吞字符＋意外保存。触发：欧洲布局用户打字。修法：四修饰键全等（与注册表那路对齐）。
+
+## P3（8 颗）
+
+**U7【P3·禅模式】双 Esc 手势把被别的浮层消费掉的 Esc 也计票**——IdeShell.tsx:1690-1699 window capture 只判 key+zen，不问是否已被右键菜单/quickInput 消费；禅模式被「Esc 关菜单」两连击无声退出。参照：VS Code 双 Esc 须都是未消费的 Esc。
+
+**U8【P3·持久化】同窗换根把旧根布局档覆写成「只剩欢迎格」＋新根已存布局从不回放**——IdeShell.tsx:2143（逐格 close fire onDidLayoutChange）＋:2803-2820（防抖 write 键取旧根闭包）＋applyRootSwap:2153 只补 welcome 不读新根已存布局。触发：窗 A 开 P1→换 P2→P1 布局键被覆写；参照：VS Code 切工作区按区回放。
+
+**U9【P3·i18n/平台】空编辑区引导层键帽写死 Ctrl 系**——IdeShell.tsx:3026-3035 四颗硬编码；keybindings.ts:70-78 的 currentPlatform/formatAccelerator mac 渲染未用。
+
+**U10【P3·键位】Ctrl+F/Ctrl+H 在 Monaco 之外是死键**——definitions.ts 无 editor.find/replace 全局形（:320 仅 Mod+F5）；树/状态栏焦点下按 Ctrl+F 零反应。参照：VS Code editor.find 的 when 把焦点带进编辑器查找。
+
+**U11【P3·状态机】「新建文档」不走失效链**——ExplorerOps.tsx:422-425 new-doc 分支 run **不带 dirs**（同族全带）；UnifiedTree.tsx:621 dirs undefined＝零失效；web/扩展壳（无 watcher）新建文档永不入树须手刷新。参照：VS Code 新建即时入树。
+
+**U12【P3·键盘可达】搜索命中行全是 button＝200 帽即 200 个 Tab 停靠点**——SearchView.tsx:330-341 无 ↑↓ 行导航/无 F4 下一处。参照：VS Code 结果集 listbox＋箭头导航。
+
+**U13【P3·浮层栈】window 级 Esc 监听互不互斥——关最上层连带关底层**——StatusBar.tsx:167-175（通知中心）＋SettingsWorkbench.tsx:66-70（设置层）无 stopPropagation/层级判断；命令面板 Esc 连带关通知中心。参照：VS Code Esc 只关最顶浮层。修法方向与 F19 同源（浮层栈账）。
+
+**U14【P3·CSS/暗亮两档】空编辑区引导层 hover 用硬编码白 alpha**——ide.css:374 `rgba(255,255,255,0.06)` 裸值（同文件其余 hex 全带 token 回落形）；亮色主题 hover 近乎不可见。
+
+## 已核对齐面（阳性备案，防重复报）
+
+- **树 ARIA**：react-arborist 4.0.1 dist 实读（row-container.js）——UnifiedTree 自定义渲染器不是行渲染器，role="treeitem"/aria-level/aria-selected/aria-expanded/tabIndex 全由库补齐（13 号档 V14-2 只报工具条，树侧语义链是通的）。
+- **i18n**：13 文件 298 个 t() 键与 en.ts 机械比对 **0 缺**；壳层无裸中文 JSX 串。
+- **世代闸纪律**：清单双口 listSeq（IdeShell:2108）、BottomPanel refreshSeq、StatusProblems seq、SourcePanel chkSeq、SearchView seq、quickRunId——「后发作废先发」六处齐全；alive ref StrictMode 复位手法（:2095-2096）正确。
+- **换根序列**：applyRootSwap 关格→补 welcome→清剪贴板/搜索/索引/MRU/model→resetForRootSwap 次序与注释逐条相符（除 U8 写侧覆写）。
+- **quickInput 焦点链**：trapTab 圈焦＋useFocusReturn 首渲染记账归还——对话框开合焦点不落虚空。
+- **CSS**：z-index 层谱 300→950→1000→2000→2100→3000→40000 自洽无倒挂；overflow 抽查五处全带 ellipsis＋min-width 0。
+
+## 修复排期建议
+
+1. **U1（P2·IME）**：六锚统一挂 isComposing 短路（中文第一产品的主输入路径；重命名是写盘动作）
+2. **U3/U6（P2·键监听两臂）**：粘贴接管加 target 排除＋存盘四修饰键全等（同一批——都是 window 级监听的宽匹配）
+3. **U2/U4/U5（P2·状态机三件）**：statusKnown 放行枪补一条·AI 收拢变窄沿判定·编辑锚 null 兜底强制落位
+4. **U7/U13（浮层栈账）**：与 15 号档 F19 的 escRouteFor 同源——浮层栈账建好后三颗同收
+5. **P3 其余**：U8 换根布局回放·U10 editor.find 全局形·U11 new-doc 失效链·U12 listbox·U14 令牌化
