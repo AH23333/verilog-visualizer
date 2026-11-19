@@ -120,12 +120,16 @@ export function acceptsRunEvent(sessionId: string, e: Pick<AgentEvent, 'sessionI
 }
 
 /**
- * R497 P0-6：活跃轮登记（尾部＝最新）。空 sid 的 error（sidecar 失败原因——acceptsRunEvent
- * 放行的例外）在并发轮下**只投最新活跃轮**：旧行为谁的 run 都放行＝同一条错误进每个轮的流
- * （互相冒充）。done/error/abort/rpc-reject 四路各自注销；登记只影响投放，⛔ 在这里改
- * acceptsRunEvent 的纯函数语义（tests/unit/agentHostFilter.test.ts 钉）。
+ * R497 P0-6 → F10（15 号档甲·路由）修订：空 sid 的 error（sidecar 启动期死亡句）
+ * **广播全部在飞轮**。R497 旧形「只投最新活跃轮」修的是互相冒充（同一条错误进每个轮
+ * 的流），代价是 F10 这头：并发轮在飞＋sidecar 启动即死＝早登记的轮等不到 done/error
+ * 无超时，spinner 挂死到手动停止。两害相权：后端一颗、agentRun 不带 backend 参（并发
+ * 轮默认同后端）——sidecar 启动期死亡对所有在飞轮都是致命的，投放全部＝正确归属而
+ * ⛔ 冒充；挂死到手动停止＝不可收口。acceptsRunEvent 的例外放行（acceptsRunEvent 本体
+ * ⛔ 动——agentHostFilter.test.ts 钉）就是广播的通路：每个在飞轮的订阅都收得到，各自
+ * resolve（F3 单通道收口）。事件之后才起跑的轮天然收不到（订阅后注册）——⛔ 追补。
+ * 证人＝tests/unit/agentHostAbort.test.ts ③。
  */
-const activeRuns: string[] = [];
 
 // ── VS Code 实现 ──
 const vscodeAgentHost: AgentHost = {
@@ -136,34 +140,27 @@ const vscodeAgentHost: AgentHost = {
   run(prompt, handlers, context, signal) {
     const sessionId = newSessionId();
     return new Promise<void>((resolve, reject) => {
-      activeRuns.push(sessionId);
-      const unreg = (): void => {
-        const i = activeRuns.indexOf(sessionId);
-        if (i >= 0) activeRuns.splice(i, 1);
-      };
       // F12（15 号档甲·F12）：进场即 aborted＝监听挂在 abort 派发之后（DOM 语义：永不触发）＋
       // rpc 照发＝后端无头整轮跑完全程（文件真改、检查点真记），调用方屏上却报「已停止」。
       // 当场收口：不挂订阅、rpc 一发不出，resolve（「停了」不是「失败了」——与 onAbort 同口径）。
-      if (signal?.aborted) { unreg(); resolve(); return; }
+      if (signal?.aborted) { resolve(); return; }
       const off = onAgentEvent((e) => {
         if (!acceptsRunEvent(sessionId, e)) return;
-        // 空 sid 的 error 只投最新活跃轮（登记序）——其余活跃轮在这退掉
-        // （acceptsRunEvent 纯函数语义 ⛔ 动——agentHostFilter.test.ts 钉）。
-        if (!e.sessionId && activeRuns[activeRuns.length - 1] !== sessionId) return;
+        // F10（15 号档甲·路由）：空 sid 的 error 不再挑轮（R497「只投最新」闸已摘）——
+        // 广播全部在飞轮（见上块注释）；本轮 sid 的事件照旧只进本轮。
         handlers?.onEvent?.(e);
         // F3（15 号档乙·错误单通道）：done 与 error 都 resolve 收口——error 的事件已进流（消费端
         // 流里那行 ⚠ 就是它渲染的），旧形这里再 reject＝消费端 .catch 把同一句再推一遍（AIPanel
         // 的 .catch 与 ChatPanel 的 catch 同构：两头各双渲染）。失败的显示通道唯一＝事件流；
         // rpc 级失败（事件没进过流）才走下面 rpc 那支的 reject——那条路的 .catch 推 ⚠ 是它自己
         // 的单通道另一半。
-        if (e.type === 'done' || e.type === 'error') { unreg(); off(); resolve(); }
+        if (e.type === 'done' || e.type === 'error') { off(); resolve(); }
       });
       // P0-6：真中断的悬挂根——abort 当场摘订阅＋resolve（⛔ reject：「停了」不是「失败了」，
       // 调用方的 cancelled 脸自己画）；调用方 await 的 Promise 不再等下一颗事件才醒。
-      const onAbort = (): void => { unreg(); off(); resolve(); };
+      const onAbort = (): void => { off(); resolve(); };
       signal?.addEventListener('abort', onAbort, { once: true });
       rpc<void>('agentRun', { sessionId, prompt, ...(context === undefined ? {} : { context }) }).catch((err) => {
-        unreg();
         signal?.removeEventListener('abort', onAbort);
         off();
         reject(err instanceof Error ? err : new Error(String(err)));

@@ -67,7 +67,7 @@ import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
-import { aiThreadStorage, subscribeAiThreadReset } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
+import { aiThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
@@ -761,6 +761,12 @@ export default function AIPanel() {
   useEffect(() => subscribeAiThreadReset(() => {
     runtime.thread.import({ headId: null, messages: [] });
   }), [runtime]);
+  // F13（15 号档甲·持久化）：根解析失败＝这笔不落盘——上屏一句（threadStore 是非 React 模块，
+  // 广播口在这收口进 flashNote；threadStore 自己会重试，下一笔恢复即照常落盘——这句是
+  // 「丢至少留一句」，⛔ 静默）。文案由 threadStore 组好（运行时消息照 CheckpointDock :128
+  // 同款 verbatim 闪，⛔ 在这再包一层 t()）。
+  const { note: persistNote, flashNote: flashPersistNote } = useTransientNote();
+  useEffect(() => subscribeAiThreadPersistWarn((reason) => { flashPersistNote(reason); }), [flashPersistNote]);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div data-workbench-ai-panel style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -770,6 +776,8 @@ export default function AIPanel() {
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
         </div>
         <AgentStatusRow runtime={runtime} />
+        {/* F13：持久化警示行（根解析失败这笔不落盘——闪一句，AgentStatusRow 注行同款脸） */}
+        {persistNote && <div data-workbench-ai-persist-note style={{ flex: 'none', padding: '2px 12px', overflowWrap: 'anywhere', fontSize: 11.5, color: persistNote.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{persistNote}</div>}
         {noHost && (
           <p data-workbench-ai-nohost style={{ flex: 'none', margin: 0, padding: '6px 12px', fontSize: 11.5, color: 'var(--ide-error)' }}>
             {t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。')}

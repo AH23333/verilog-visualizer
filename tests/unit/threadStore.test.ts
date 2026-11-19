@@ -23,7 +23,7 @@ const localStorageStub = {
 };
 (globalThis as { localStorage?: Storage }).localStorage = localStorageStub as Storage;
 
-import { makeThreadStorage, subscribeAiThreadReset } from '../../src/app/threadStore';
+import { makeThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn } from '../../src/app/threadStore';
 import { bridgeStatus } from '../../src/lib/host/desktop';
 import type { ExportedMessageRepositoryItem } from '@assistant-ui/react';
 
@@ -151,5 +151,121 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     expect(changed).toBe(false);                         // 无从比对＝不抹不广播
     expect(fired).toBe(0);
     off();
+  });
+
+  // ── F13（15 号档甲·持久化）：rootOf 瞬时失败 ⛔ 缓存空串——旧形 catch 把 '' 钉进缓存
+  //    且永不失效＝起手一拍失败、整窗 upsert/saveNow/delete 全系拒写＝整窗聊天不落盘、
+  //    关窗即逝、零提示。修＝同笔重试一次＋两试都断才跳过（上屏广播一句）＋缓存保持未解析。 ──
+  it('F13：根解析瞬时失败＝同笔重试成功照落（旧形：catch 钉空串＝一拍失败整窗停摆）', async () => {
+    vi.mocked(bridgeStatus).mockImplementationOnce(async () => { throw new Error('瞬断'); });
+    const s = makeThreadStorage();
+    await s.append(item('u1', 'user', null));            // 第一试瞬断→同笔重试→解析成功→这笔照落
+    expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['u1']);
+    await s.append(item('a1', 'assistant', 'u1'));       // 窗没停摆（缓存 ⛔ 钉过空串）
+    expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['u1', 'a1']);
+  });
+
+  it('F13：两试都断＝这笔跳过＋上屏广播一句＋下一笔仍重试（⛔ 永久停摆）', async () => {
+    const warned: string[] = [];
+    const off = subscribeAiThreadPersistWarn((r) => { warned.push(r); });
+    vi.mocked(bridgeStatus).mockImplementationOnce(async () => { throw new Error('断1'); });
+    vi.mocked(bridgeStatus).mockImplementationOnce(async () => { throw new Error('断2'); });
+    const s = makeThreadStorage();
+    await s.append(item('u1', 'user', null));            // 两试都断→这笔不落＋广播（上屏一句）
+    expect(store.has('vv-ai-thread')).toBe(false);       // 这笔确实没落（诚实——根没解析到 ⛔ 造没归属的档）
+    expect(warned.length, '上屏那句发了（订阅方 flashNote；⛔ 静默丢历史）').toBe(1);
+    await s.append(item('a1', 'assistant', null));       // 下一笔：缓存没被钉死→重试→照落
+    expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['a1']);
+    off();
+  });
+
+  // ── F14（15 号档甲·存档）：档形版本——无 version 字段＝形状演化后旧档静默灌 runtime
+  //    （threadStore 只验 root+messages）。修＝写端落 version:1；读端只认「缺席＝v1 旧档」
+  //    与当前版，未来形状＝当没有（诚实清空）。 ──
+  it('F14：版本闸——未来形状（version≠1）＝当没有；无 version 旧档（＝v1）照灌；写端落 version:1', async () => {
+    // 未来形状（读写两端形状分家后）＝诚实清空（⛔ 静默灌 runtime）
+    store.set('vv-ai-thread', JSON.stringify({ version: 99, root: fakeRoot, repo: { headId: 'x1', messages: [item('x1', 'user', null)] } }));
+    const s = makeThreadStorage();
+    expect((await s.load()).messages).toEqual([]);
+    // 无 version 旧档（补版本字段前落的）＝v1 形状——照灌（存量 ⛔ 一刀切丢）
+    store.set('vv-ai-thread', JSON.stringify({ root: fakeRoot, repo: { headId: 'l1', messages: [item('l1', 'user', null)] } }));
+    expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['l1']);
+    // 写端永远落当前版（三个写站各钉：upsert/delete/saveNow）
+    await s.append(item('u1', 'user', null));
+    expect((JSON.parse(store.get('vv-ai-thread')!) as { version?: number }).version, 'upsert 写端落 version:1').toBe(1);
+    await s.delete!([item('u1', 'user', null)]);
+    expect((JSON.parse(store.get('vv-ai-thread')!) as { version?: number }).version, 'delete 写端落 version:1').toBe(1);
+    await s.saveNow({ headId: 'u1', messages: [item('u1', 'user', null)] });
+    expect((JSON.parse(store.get('vv-ai-thread')!) as { version?: number }).version, 'saveNow 写端落 version:1').toBe(1);
+  });
+
+  // ── F15（15 号档甲·竞窗）：upsert/delete/saveNow 的 await 窗口内 resetForRootSwap 动手
+  //    （cachedRoot 摘/换＋世代递增）＝这笔写⛔ 落。两道闸各钉一案：世代闸（挂起中的旧
+  //    rootOf 醒来作废——⛔ 旧结果盖新缓存）＋写前再验 root（续体跑时 cachedRoot 已不是
+  //    本次要写的那颗）。 ──
+  it('F15 世代闸：upsert 挂在根解析上时同窗换根＝旧解析作废、这笔旧根写⛔ 落（旧形：旧根档越窗续写——换回原根时跨根污染回魂）', async () => {
+    const s = makeThreadStorage();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.mocked(bridgeStatus).mockImplementationOnce(async () => { await gate; return { shell: 'test', gatesPresent: false, bridgeListening: false, pendingApprovals: 0, projectRoot: 'D:/proj' }; });
+    const p = s.append(item('u1', 'user', null));        // 停在 rootOf（cachedRoot=null，bridgeStatus 挂起）
+    fakeRoot = 'D:/witness';
+    const swap = s.resetForRootSwap();                   // 世代递增＋cachedRoot 钉到新根（before=null → 不抹不广播——R498-A 案⑤形状）
+    await swap;
+    expect(store.has('vv-ai-thread')).toBe(false);
+    release();                                           // 旧解析醒来——世代对不上＝作废（⛔ cachedRoot 被旧根盖掉）
+    await p;
+    expect(store.has('vv-ai-thread'), '旧根写被世代闸拦下（旧形：{root:D:/proj,u1} 落键＝新根缓存被旧根盖）').toBe(false);
+    fakeRoot = 'D:/proj';                                // 换回原根
+    const s2 = makeThreadStorage();                      // 新颗（cachedRoot 干净）
+    expect((await s2.load()).messages, '跨根污染 ⛔ 回魂').toEqual([]);
+  });
+
+  it('F15 写前再验 root：rootOf 命中缓存后的微任务窗内换根动手＝这笔写⛔ 落（写前再验＝15 号档处方）', async () => {
+    const s = makeThreadStorage();
+    await s.append(item('seed', 'user', null));          // cachedRoot='D:/proj'，键落 seed
+    fakeRoot = 'D:/witness';
+    let releaseSwap!: () => void;
+    const swapGate = new Promise<void>((r) => { releaseSwap = r; });
+    vi.mocked(bridgeStatus).mockImplementationOnce(async () => { await swapGate; return { shell: 'test', gatesPresent: false, bridgeListening: false, pendingApprovals: 0, projectRoot: fakeRoot }; });
+    const p = s.append(item('u1', 'user', null));        // rootOf 命中缓存（resolved）——续体在微任务
+    const swap = s.resetForRootSwap();                   // 同步段先跑：cachedRoot=null＋世代递增；bridgeStatus 挂起
+    await p;                                             // append 续体已跑完（换根 bridgeStatus 还挂着＝抹键未到）
+    const mid = store.get('vv-ai-thread');
+    expect(mid && JSON.parse(mid).repo.messages.some((m: { message: { id: string } }) => m.message.id === 'u1'),
+      '换根在途的写⛔ 落（写前再验 root：cachedRoot 已被摘——旧形这里 u1 已混进旧根档）').toBe(false);
+    releaseSwap();
+    await swap;                                          // 换根收口：根真变＝抹键＋广播
+    expect(store.has('vv-ai-thread')).toBe(false);
+  });
+
+  it('F15 写序闸（delete/saveNow 同款）：换根动手后的微任务窗内 delete 摘 seed ⛔ 落、saveNow 盖档 ⛔ 落（旧形：一摘一盖各自越窗）', async () => {
+    const s = makeThreadStorage();
+    await s.append(item('seed', 'user', null));          // cachedRoot='D:/proj'，键落 seed
+    fakeRoot = 'D:/witness';
+    let releaseSwap!: () => void;
+    const swapGate = new Promise<void>((r) => { releaseSwap = r; });
+    vi.mocked(bridgeStatus).mockImplementationOnce(async () => { await swapGate; return { shell: 'test', gatesPresent: false, bridgeListening: false, pendingApprovals: 0, projectRoot: fakeRoot }; });
+    const pDel = s.delete!([item('seed', 'user', null)]);                          // rootOf 命中缓存——续体在微任务
+    const pSave = s.saveNow({ headId: 'n1', messages: [item('n1', 'user', null)] }); // 同款（续体排后）
+    const swap = s.resetForRootSwap();                   // 同步段先跑：cachedRoot=null＋世代递增
+    await pDel;
+    await pSave;
+    const mid = JSON.parse(store.get('vv-ai-thread')!) as { repo: { messages: Array<{ message: { id: string } }> } };
+    expect(mid.repo.messages.some((m) => m.message.id === 'seed'),
+      '换根在途：seed 档原样（delete ⛔ 摘、saveNow ⛔ 盖——写前再验 root 各自拦下）').toBe(true);
+    releaseSwap();
+    await swap;                                          // 换根收口：根真变＝抹键＋广播
+    expect(store.has('vv-ai-thread')).toBe(false);
+  });
+
+  it('F15 顺刀：upsert 存档根对账——他窗/旧根档（s.root≠当前根）⛔ merge 进新根存档（旧形：load 有根守卫、upsert 没有＝跨窗污染冒充）', async () => {
+    const s1 = makeThreadStorage();
+    await s1.append(item('old1', 'user', null));         // 旧根档落键（root='D:/proj'）
+    fakeRoot = 'D:/other';                               // 他窗/换工程——存档还是旧根的
+    const s2 = makeThreadStorage();
+    await s2.append(item('new1', 'user', null));         // 新根第一笔——旧形会把 old1 merge 进来冒充
+    const repo = await s2.load();
+    expect(repo.messages.map((m) => m.message.id), '新根档从新起笔（旧根消息 ⛔ 混入）').toEqual(['new1']);
   });
 });
