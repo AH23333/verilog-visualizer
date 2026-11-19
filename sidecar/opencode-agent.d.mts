@@ -22,6 +22,7 @@ export interface SidecarAgentEvent {
   path?: string;
   content?: string;
   old?: string;
+  toolCallId?: string;  // tool_use/shell/file_edit（F2/F4·15 号档乙：opencode 的 callID 透传——前端配对真源；缺席＝合成 id＋command 旧形状配对）
   message?: string;
   approvalId?: string;
   title?: string;

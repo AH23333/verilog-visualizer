@@ -61,7 +61,10 @@ describe('agentHost.run：中断悬挂根＋空 sid error 定向（R497 P0-6）'
     const sidOld = sidOf(0);
     expect(sidOf(1), '两轮 sid 各自生成（互不串）').not.toBe(sidOld);
     pushAgentEvent({ sessionId: '', type: 'error', message: 'sidecar 夭亡' });
-    await expect(pNew, '最新轮吃到空 sid error＝以它拒单').rejects.toThrow('sidecar 夭亡');
+    // F3（15 号档乙·错误单通道）：error 也 resolve 收口（⛔ reject——reject＝消费端 .catch 把
+    // 同一句 ⚠ 再推一遍：AIPanel 的 .catch 与 ChatPanel 的 catch 同构，两头各双渲染）。
+    // 错误本身已作为事件进流（gotNew 那行就是它的显示通道）。
+    await pNew;
     expect(gotNew.map((e) => e.type)).toEqual(['error']);
     expect(gotOld, '旧轮不吃这条（旧行为：同一条错误进每个轮的流＝互相冒充）').toEqual([]);
     // 旧轮不受牵连：自己的事件照收、done 照收尾

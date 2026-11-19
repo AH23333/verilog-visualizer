@@ -77,11 +77,15 @@ type ChatPart = NonNullable<ChatModelRunResult['content']>[number];
 type ChatToolPart = Extract<ChatPart, { type: 'tool-call' }>;
 
 let toolSeq = 0;
-/** 在途工具卡（result 缺席）里找同一 command 的那颗——shell 结果事件补进它（mock 的成对形状）。 */
-function pendingToolIndex(parts: readonly ChatPart[], command: string): number {
+/** 在途工具卡（result 缺席）的配对主人（F2/F4·15 号档乙）：事件带 toolCallId（opencode 臂——
+ *  callID 真源）＝按 id 配对（同 command 并发也不串卡）；缺席（mock/claude 臂）＝退回 command
+ *  字符串配对（旧形状——串行臂没有错配面）。 */
+function pendingToolIndex(parts: readonly ChatPart[], e: AgentEvent): number {
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i];
-    if (p.type === 'tool-call' && p.result === undefined && (p.args as { command?: unknown } | undefined)?.command === command) return i;
+    if (p.type !== 'tool-call' || p.result !== undefined) continue;
+    if (e.toolCallId) { if (p.toolCallId === e.toolCallId) return i; }
+    else if ((p.args as { command?: unknown } | undefined)?.command === (e.command ?? '')) return i;
   }
   return -1;
 }
@@ -89,9 +93,11 @@ function pendingToolIndex(parts: readonly ChatPart[], command: string): number {
 /**
  * NDJSON AgentEvent → 消息块的翻译主人（六型照 ChatPanel 的 onEvent 分支对表——两张脸一个真源）：
  *  text＝流式增量（并入最后一块文本）・tool_use＝先出「在途」卡（tool-call part、result 缺席）・
- *  shell＝结果补进同 command 的在途卡（没有在途卡＝自成完成卡）・file_edit＝完成卡（全文进 result，
- *  折 600 字的默认脸归卡面——R377 起）・error＝⚠ 文本进流・done＝错误轮带 ⚠ 文案（R1：
- *  exitCode!=0＋message＝失败脸；成功轮无事——终态由 host.run 的 Promise resolve 收口）。
+ *  shell＝结果补进配对命中的在途卡（toolCallId 真源；缺席＝command 配对——mock 的成对形状；
+ *  都没命中＝自成完成卡）・file_edit＝带 toolCallId 时回填在途卡（F2·15 号档乙：opencode 的
+ *  edit 首发是 tool_use，completed 只发 file_edit——不回填＝每次编辑轮多一张谎言收口卡），
+ *  无 id＝完成卡（全文进 result，折 600 字的默认脸归卡面——R377 起）・error＝⚠ 文本进流・
+ *  done＝错误轮带 ⚠ 文案（R1：exitCode!=0＋message＝失败脸；成功轮无事——终态由 host.run 的 Promise resolve 收口）。
  */
 function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
   switch (e.type) {
@@ -104,7 +110,8 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
     case 'tool_use': {
       const tool: ChatToolPart = {
         type: 'tool-call',
-        toolCallId: `tc${++toolSeq}`,
+        // F2/F4：事件带 toolCallId（opencode 的 callID）就当真源用；缺席（mock/claude 臂）＝合成 id。
+        toolCallId: e.toolCallId || `tc${++toolSeq}`,
         toolName: e.tool ?? 'tool',
         args: { command: e.command ?? '' },
         argsText: JSON.stringify(e.command ?? ''),
@@ -116,13 +123,13 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
     case 'shell': {
       const command = e.command ?? '';
       const result = { command, stdout: e.stdout ?? '', stderr: e.stderr ?? '', exitCode: e.exitCode };
-      const idx = pendingToolIndex(parts, command);
+      const idx = pendingToolIndex(parts, e);
       if (idx >= 0) {
         const p = parts[idx];
         if (p.type === 'tool-call') parts[idx] = { ...p, result, isPreliminary: false };
       } else {
         parts.push({
-          type: 'tool-call', toolCallId: `tc${++toolSeq}`, toolName: 'shell',
+          type: 'tool-call', toolCallId: e.toolCallId || `tc${++toolSeq}`, toolName: 'shell',
           args: { command }, argsText: JSON.stringify(command), result,
         });
       }
@@ -130,12 +137,24 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
     }
     case 'file_edit': {
       // R377：全文原样进 result（R376 在这里截 600＝「展开全文」就成了假全文——折页收口归卡面）。
-      // 事件只带新内容（旧文不在场）⇒ 对照卡是下一刀 agent 事件扩形的事，这里⛔ 画任何对照线。
-      parts.push({
-        type: 'tool-call', toolCallId: `tc${++toolSeq}`, toolName: 'file_edit',
-        args: { path: e.path ?? '' }, argsText: JSON.stringify(e.path ?? ''),
-        result: { path: e.path ?? '', content: e.content ?? '', old: (e as { old?: string }).old ?? '' },
-      });
+      // F2（15 号档乙）：带 toolCallId（opencode 臂）＝回填**在途 tool_use 卡**——edit 首发是
+      // tool_use（tool='edit'），completed 只发 file_edit；不回填＝每次编辑轮多一张没人认领的
+      // 收口卡，在途那张被收口防御折成「这一轮在结果回来前就结束了。」的谎言。两张卡收一张。
+      // 无 id（mock 路径）＝自成完成卡（旧形状零回归）。
+      const path = e.path ?? '';
+      const result = { path, content: e.content ?? '', old: e.old ?? '' };
+      const idx = e.toolCallId ? pendingToolIndex(parts, e) : -1;
+      if (idx >= 0) {
+        const p = parts[idx];
+        if (p.type === 'tool-call') {
+          parts[idx] = { ...p, toolName: 'file_edit', args: { path }, argsText: JSON.stringify(path), result, isPreliminary: false };
+        }
+      } else {
+        parts.push({
+          type: 'tool-call', toolCallId: e.toolCallId || `tc${++toolSeq}`, toolName: 'file_edit',
+          args: { path }, argsText: JSON.stringify(path), result,
+        });
+      }
       break;
     }
     case 'error': {

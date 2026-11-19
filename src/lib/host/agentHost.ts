@@ -45,6 +45,9 @@ export interface AgentEvent {
   exitCode?: number;    // shell
   path?: string;        // file_edit 相对路径
   content?: string;     // file_edit 内容（或片段）
+  old?: string;         // file_edit 改前全文（F11·15 号档甲：sidecar 的 session.diff 真源一直在发——契约补列）
+  toolCallId?: string;  // tool_use/shell/file_edit（F2/F4·15 号档乙：opencode 的 callID——配对真源，
+                        // 同 command 并发也不串卡；缺席（mock/claude 臂）＝消费端合成 id＋按 command 旧形状配对）
   message?: string;     // error；done（R1：错误轮的 result 文案——失败脸，exitCode!=0 时渲染）
   usage?: unknown;      // done（F1：result 帧的 token 用量原样带上——纯加法，⛔ 消费方才读）
   costUsd?: number;     // done（F1：result 帧的 total_cost_usd——同上）
@@ -148,8 +151,12 @@ const vscodeAgentHost: AgentHost = {
         // （acceptsRunEvent 纯函数语义 ⛔ 动——agentHostFilter.test.ts 钉）。
         if (!e.sessionId && activeRuns[activeRuns.length - 1] !== sessionId) return;
         handlers?.onEvent?.(e);
-        if (e.type === 'done') { unreg(); off(); resolve(); }
-        else if (e.type === 'error') { unreg(); off(); reject(new Error(e.message || 'agent error')); }
+        // F3（15 号档乙·错误单通道）：done 与 error 都 resolve 收口——error 的事件已进流（消费端
+        // 流里那行 ⚠ 就是它渲染的），旧形这里再 reject＝消费端 .catch 把同一句再推一遍（AIPanel
+        // 的 .catch 与 ChatPanel 的 catch 同构：两头各双渲染）。失败的显示通道唯一＝事件流；
+        // rpc 级失败（事件没进过流）才走下面 rpc 那支的 reject——那条路的 .catch 推 ⚠ 是它自己
+        // 的单通道另一半。
+        if (e.type === 'done' || e.type === 'error') { unreg(); off(); resolve(); }
       });
       // P0-6：真中断的悬挂根——abort 当场摘订阅＋resolve（⛔ reject：「停了」不是「失败了」，
       // 调用方的 cancelled 脸自己画）；调用方 await 的 Promise 不再等下一颗事件才醒。

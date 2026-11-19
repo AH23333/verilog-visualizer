@@ -1188,7 +1188,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
   it('⑫i R377 file_edit 诚实内容卡（全文 result＋展开 toggle＋在源码格打开——⛔ 伪造 diff 反钉）', () => {
     const panel = stripComments(readPanel());
     // 全文进 result（翻译层⛔ 截 600——截了「展开全文」就是假全文）；折 600 的默认脸归卡面。
-    expect(panel, 'file_edit 全文进 result＋old 透传（翻译层⛔ 截）——R391 扩形').toContain("result: { path: e.path ?? '', content: e.content ?? '', old: (e as { old?: string }).old ?? '' }");
+    expect(panel, 'file_edit 全文进 result＋old 透传（F11·15 号档甲：old 进 AgentEvent 契约——R391 时代的 (e as { old? }) 强转摘除）').toContain("const result = { path, content: e.content ?? '', old: e.old ?? '' };");
     expect(panel, '卡面默认折 600 字照旧').toContain('detail.slice(0, 600)');
     expect(panel, '展开 toggle 锚（data-workbench-ai-expand）').toContain('data-workbench-ai-expand');
     expect(panel, '展开 toggle（超 600 才出——默认脸照旧）').toContain("t('展开全文')");
@@ -1695,7 +1695,7 @@ describe('R391／#202：AI 面板 diff 预览卡（jsdiff 行级＋绿红底色�
     const mockR391L = read('extension/scripts/mock-agent.mjs');
   it('⑫k diff 卡：jsdiff 真库＋old 透传＋折页（⛔ 手搓 LCS ⛔ 无 old 画线）', () => {
       expect(reviewR423L, 'jsdiff 真库（⛔ 手搓 LCS——引擎唯一，diffReview/diffReviewCard 分家后照旧）').toContain('diffLines');
-      expect(panelR391Code, 'file_edit old 透传进 result').toContain('old: (e as { old?: string })');
+      expect(panelR391Code, 'file_edit old 透传进 result（F11：契约字段直读，强转摘除后照旧透传）').toContain("old: e.old ?? ''");
       expect(reviewR423L, '折页语义在场（明细行默认折——操作面不被埋）').toContain('expanded');
       expect(reviewR423L, '＋绿/－红底色行（批次 A-1：色值迁 registry——此处钉 token 消费）').toContain('var(--vv-diff-add-bg)');
       expect(THEME_TOKENS['--vv-diff-add-bg'].dark, '＋绿底色实值仍对表（搬家 ⛔ 改设计）').toBe('rgba(46, 160, 67, 0.18)');

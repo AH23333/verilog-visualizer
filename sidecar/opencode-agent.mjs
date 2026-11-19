@@ -163,7 +163,9 @@ export function makeTranslator(opts = {}) {
       if (st.status === 'running') {
         if (callID && !seenToolCalls.has(callID)) {
           seenToolCalls.add(callID);
-          out.push({ type: 'tool_use', tool, command: summary });
+          // F2/F4（15 号档乙）：toolCallId＝callID 透传——前端配对真源（同 command 并发不串卡；
+          // edit 首发这张卡由 completed 的 file_edit 按 id 回填收口——不回填＝每次编辑轮多一张谎言收口卡）。
+          out.push({ type: 'tool_use', tool, command: summary, toolCallId: callID });
         }
         return out;
       }
@@ -175,18 +177,19 @@ export function makeTranslator(opts = {}) {
             type: 'file_edit', path: file,
             content: d ? String(d.after ?? '') : String(st.output ?? ''),
             old: d ? String(d.before ?? '') : '',
+            toolCallId: callID,
           };
           // 时序妥协：diff 未至 ⇒ 先挂账等 diff（300ms 窗口由 IO 壳的 flushPending 兜底直发）
           if (!d && file) { pendingEdits.set(callID, ev2); return out; }
           diffs.delete(file);
           out.push(ev2);
         } else {
-          out.push({ type: 'shell', command: summary, stdout: String(st.output ?? ''), stderr: '', exitCode: 0 });
+          out.push({ type: 'shell', command: summary, stdout: String(st.output ?? ''), stderr: '', exitCode: 0, toolCallId: callID });
         }
         return out;
       }
       if (st.status === 'error') {
-        out.push({ type: 'shell', command: summary, stdout: '', stderr: String(st.error ?? 'tool error'), exitCode: 1 });
+        out.push({ type: 'shell', command: summary, stdout: '', stderr: String(st.error ?? 'tool error'), exitCode: 1, toolCallId: callID });
         return out;
       }
       return out;

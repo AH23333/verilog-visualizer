@@ -50,22 +50,22 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     const tr = makeTranslator();
     // pending：参数还在累积 ⇒ 吞（⛔ 一刷一张空卡）
     expect(tr.translate(toolPart('c1', 'bash', { status: 'pending', input: {} }))).toEqual([]);
-    // running：input 完整 ⇒ 首发 tool_use
+    // running：input 完整 ⇒ 首发 tool_use（F2/F4：callID 透传成 toolCallId——前端配对真源）
     expect(tr.translate(toolPart('c1', 'bash', { status: 'running', input: { command: 'ls -la' } })))
-      .toEqual([{ type: 'tool_use', tool: 'bash', command: 'ls -la' }]);
+      .toEqual([{ type: 'tool_use', tool: 'bash', command: 'ls -la', toolCallId: 'c1' }]);
     // running 重复更新（title/metadata 刷新）⇒ ⛔ 再发一张
     expect(tr.translate(toolPart('c1', 'bash', { status: 'running', input: { command: 'ls -la' } }))).toEqual([]);
     // 另一颗 callID 照发
     expect(tr.translate(toolPart('c2', 'grep', { status: 'running', input: { pattern: 'module' } })))
-      .toEqual([{ type: 'tool_use', tool: 'grep', command: 'module' }]);
+      .toEqual([{ type: 'tool_use', tool: 'grep', command: 'module', toolCallId: 'c2' }]);
   });
 
   it('tool completed：bash→shell（stdout/exitCode=0）；非编辑族→shell（工具名进 command）', () => {
     const tr = makeTranslator();
     expect(tr.translate(toolPart('c1', 'bash', { status: 'completed', input: { command: 'ls' }, output: 'a.v\nb.v' })))
-      .toEqual([{ type: 'shell', command: 'ls', stdout: 'a.v\nb.v', stderr: '', exitCode: 0 }]);
+      .toEqual([{ type: 'shell', command: 'ls', stdout: 'a.v\nb.v', stderr: '', exitCode: 0, toolCallId: 'c1' }]);
     expect(tr.translate(toolPart('c2', 'grep', { status: 'completed', input: { pattern: 'module' }, output: '3 hits' })))
-      .toEqual([{ type: 'shell', command: 'module', stdout: '3 hits', stderr: '', exitCode: 0 }]);
+      .toEqual([{ type: 'shell', command: 'module', stdout: '3 hits', stderr: '', exitCode: 0, toolCallId: 'c2' }]);
   });
 
   it('tool completed：edit＋diff 已至 ⇒ file_edit 带 old/content；diff 未至 ⇒ 挂账，session.diff 找补', () => {
@@ -76,7 +76,7 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
       properties: { diff: [{ file: 'src/top.v', before: 'module top;', after: 'module top; // v2' }] },
     })).toEqual([]);
     expect(tr.translate(toolPart('c1', 'edit', { status: 'completed', input: { filePath: 'src/top.v' }, output: 'edited' })))
-      .toEqual([{ type: 'file_edit', path: 'src/top.v', content: 'module top; // v2', old: 'module top;' }]);
+      .toEqual([{ type: 'file_edit', path: 'src/top.v', content: 'module top; // v2', old: 'module top;', toolCallId: 'c1' }]);
 
     // ② completed 先行（挂账）⇒ diff 到后找补放出
     expect(tr.translate(toolPart('c2', 'write', { status: 'completed', input: { filePath: 'docs/note.md' }, output: 'written' })))
@@ -84,20 +84,40 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(tr.translate({
       type: 'session.diff',
       properties: { diff: [{ file: 'docs/note.md', before: '', after: '# hello' }] },
-    })).toEqual([{ type: 'file_edit', path: 'docs/note.md', content: '# hello', old: '' }]);
+    })).toEqual([{ type: 'file_edit', path: 'docs/note.md', content: '# hello', old: '', toolCallId: 'c2' }]);
   });
 
   it('file_edit 挂账兜底：flushPending 直发 old=空串（诚实内容卡——⛔ 伪造 diff）', () => {
     const tr = makeTranslator();
     tr.translate(toolPart('c9', 'edit', { status: 'completed', input: { filePath: 'x.v' }, output: 'EDIT OK' }));
-    expect(tr.flushPending()).toEqual([{ type: 'file_edit', path: 'x.v', content: 'EDIT OK', old: '' }]);
+    expect(tr.flushPending()).toEqual([{ type: 'file_edit', path: 'x.v', content: 'EDIT OK', old: '', toolCallId: 'c9' }]);
     expect(tr.flushPending()).toEqual([]); // 清过了＝⛔ 重发
   });
 
   it('tool error：shell stderr＋exitCode=1（失败可读——⛔ 静默吞）', () => {
     const tr = makeTranslator();
     expect(tr.translate(toolPart('c1', 'bash', { status: 'error', input: { command: 'rm -rf /' }, error: 'permission denied' })))
-      .toEqual([{ type: 'shell', command: 'rm -rf /', stdout: '', stderr: 'permission denied', exitCode: 1 }]);
+      .toEqual([{ type: 'shell', command: 'rm -rf /', stdout: '', stderr: 'permission denied', exitCode: 1, toolCallId: 'c1' }]);
+  });
+
+  it('F2/F4（15 号档乙）：同一 callID 的首发与结果同透传一颗 toolCallId（跨形状同 id——前端「在途卡↔结果」配对的真源；挂账/找补/flush 路都带）', () => {
+    const tr = makeTranslator();
+    // bash 全程：running 首发 → completed 结果，同一颗 id
+    expect(tr.translate(toolPart('cc', 'bash', { status: 'running', input: { command: 'make' } })))
+      .toEqual([{ type: 'tool_use', tool: 'bash', command: 'make', toolCallId: 'cc' }]);
+    expect(tr.translate(toolPart('cc', 'bash', { status: 'completed', input: { command: 'make' }, output: 'ok' })))
+      .toEqual([{ type: 'shell', command: 'make', stdout: 'ok', stderr: '', exitCode: 0, toolCallId: 'cc' }]);
+    // edit 全程：running 首发 → completed 挂账（diff 未至）→ session.diff 找补，同一颗 id
+    expect(tr.translate(toolPart('ce', 'edit', { status: 'running', input: { filePath: 'm.v' } })))
+      .toEqual([{ type: 'tool_use', tool: 'edit', command: 'm.v', toolCallId: 'ce' }]);
+    expect(tr.translate(toolPart('ce', 'edit', { status: 'completed', input: { filePath: 'm.v' }, output: 'new' })))
+      .toEqual([]);
+    expect(tr.translate({ type: 'session.diff', properties: { diff: [{ file: 'm.v', before: 'old', after: 'new' }] } }))
+      .toEqual([{ type: 'file_edit', path: 'm.v', content: 'new', old: 'old', toolCallId: 'ce' }]);
+    // 挂账兜底（flush）路同样带：id 在 ev2 建的那一刻就钉上
+    expect(tr.translate(toolPart('cf', 'write', { status: 'completed', input: { filePath: 'n.md' }, output: 'x' })))
+      .toEqual([]);
+    expect(tr.flushPending()).toEqual([{ type: 'file_edit', path: 'n.md', content: 'x', old: '', toolCallId: 'cf' }]);
   });
 
   it('approval：edit 折 writeTextFile（字节数＝after 长度）；bash 折 exec；其余 none＋title 照念', () => {
@@ -194,7 +214,7 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     tr.resetRound();
     // 同一 callID 新一轮照发（集合已清）
     expect(tr.translate(toolPart('c1', 'bash', { status: 'running', input: { command: 'ls' } })))
-      .toEqual([{ type: 'tool_use', tool: 'bash', command: 'ls' }]);
+      .toEqual([{ type: 'tool_use', tool: 'bash', command: 'ls', toolCallId: 'c1' }]);
     // 累计文已清 ⇒ 新全量从头发
     expect(tr.translate(textPart('x', 'x'))).toEqual([{ type: 'text', text: 'x' }]);
   });
@@ -258,13 +278,13 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     const abs = (p: string) => (process.platform === 'win32' ? `D:/proj/${p}` : `/home/u/proj/${p}`);
     // 根内绝对路径 → 根相对（file_edit 与 tool_use 摘要同形状）
     expect(tr.translate(toolPart('c1', 'edit', { status: 'running', input: { filePath: abs('src/a.v') } })))
-      .toEqual([{ type: 'tool_use', tool: 'edit', command: 'src/a.v' }]);
+      .toEqual([{ type: 'tool_use', tool: 'edit', command: 'src/a.v', toolCallId: 'c1' }]);
     expect(tr.translate({
       type: 'session.diff',
       properties: { diff: [{ file: abs('src/a.v'), before: 'old', after: 'new' }] },
     })).toEqual([]);
     expect(tr.translate(toolPart('c1', 'edit', { status: 'completed', input: { filePath: abs('src/a.v') }, output: '' })))
-      .toEqual([{ type: 'file_edit', path: 'src/a.v', content: 'new', old: 'old' }]);
+      .toEqual([{ type: 'file_edit', path: 'src/a.v', content: 'new', old: 'old', toolCallId: 'c1' }]);
     // permission.updated 的 target 同折（facts 与 diff 缓存键同形状对上）
     const ask = tr.translate({
       type: 'permission.updated',
@@ -538,13 +558,13 @@ describe('resetRound 清 diff 缓存（审查线 P2-4：跨轮⛔ 张冠李戴�
     tr.resetRound();                                // 轮次切换
     // R2：同名文件 edit completed，本轮没喂 diff ⇒ 挂账→flush 出 old=''（拿 R1 缓存＝张冠李戴）
     expect(tr.translate(editDone('c1', 'a.v'))).toEqual([]);
-    expect(tr.flushPending()).toEqual([{ type: 'file_edit', path: 'a.v', content: '新文', old: '' }]);
+    expect(tr.flushPending()).toEqual([{ type: 'file_edit', path: 'a.v', content: '新文', old: '', toolCallId: 'c1' }]);
   });
 
   it('对照：同轮 diff 照合成（没清错对象）', () => {
     const tr = makeTranslator();
     tr.translate(diffEv('a.v', '旧文', '新文'));
-    expect(tr.translate(editDone('c1', 'a.v'))).toEqual([{ type: 'file_edit', path: 'a.v', content: '新文', old: '旧文' }]);
+    expect(tr.translate(editDone('c1', 'a.v'))).toEqual([{ type: 'file_edit', path: 'a.v', content: '新文', old: '旧文', toolCallId: 'c1' }]);
   });
 });
 
