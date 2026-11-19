@@ -9,6 +9,44 @@
 
 ---
 
+## [R512] — 2026-11-19 F5-F9 AIPanel 杂项族一批（zcode-found 15 甲）
+
+> zcode-found 15 号档 P3 存量批四（「AIPanel 杂项」组五颗同文件一批）：**F5**（合成
+> toolCallId 跨重启撞号）模块级 toolSeq 计数器重开窗从 0 重新发号——灌回历史带
+> tc1..tcN，现无症状（配对只查本消息内）、启用全局索引即串卡。修＝nextToolCallId()：
+> `tc`+crypto.randomUUID（非安全上下文退时间戳+随机——crashRecovery 同款兜底），三个
+> 合成站（tool_use/shell/file_edit）同源。**F6**（停止回执恒报 killed）旧形
+> desktopInvoke('agent_oc_abort').then(()=>true) 在桥缺席时静默 resolve undefined→
+> 恒真——「回执非真杀」诊断线整段打穿（屏上无谎，诊断编了）。修＝desktop.ts 新增
+> desktopAgentAbort()（三态归一：通道在/调用失败＝false、成功＝true；__TAURI__ 只许这
+> 颗主人摸——desktopSetZoom 先例），AIPanel abortRef.p 换面。**F7**（blur 无变化也发
+> configure＋status）blur＝dirty-check 对 status 真值（agent.model）——无变化不发；
+> 失败重试不伤（configure 失败后 agent.model 没动，草稿仍异于它，再 blur 照发）。
+> **F8**（file_edit 内容卡展开无体量帽）5MB 级全文进 300px 窄栏 pre-wrap＝整面板卡
+> 死；200KB 帽只守 DiffReviewCard 不守内容卡。修＝EXPAND_RENDER_CAP=200000 同帽＋
+> overCap 分支（渲染头 200K 字＋诚实截断句——⛔ 静默截＝R376「假全文」同款病；帽内
+> 全文照旧零回归）。**F9**（审批指路线永久残留）应答后无人回收，重开窗满屏过期指
+> 路。修＝approvalClient 结算广播 onApprovalSettled（fire 点＝settle.ok 应答落地、
+> 带 lastResponse；fail 不广播——失败脸下「还在等」仍是真话）＋AIPanel 指路线入账
+> （approvalId→parts 落位）＋结算原位翻已应答脸（结算即销账）＋停止真杀成未答指路
+> 线就地翻「按拒绝结算」（approval.rs PENDING deny 真源；没杀成照旧 ⛔ 谎称已结算）
+> ＋两处退订（abort 支＋收口支）。
+>
+> **尺**：新册 aiPanelMisc.test.ts 19 案——F5 四案（三臂 UUID 形状＋randomUUID 兜底）
+> ＋F6 三案行为级（回执真源/desktopInvoke 退役＋诊断线 false 响 true 静默）＋F9 五案
+> 行为级（结算翻脸／收口退订／killed 翻转／no-channel 不翻／结算销账）＋源码钉五案
+> （F6 函数体切片钉——全文件正则被 desktopSetZoom 同形 catch 顶缸＝MUT-F6C 假绿实锤
+> 后收紧，MUT-F14B 同型教训；F7 dirty-check；F8 帽；F9 两端接线；退订 count==2）＋
+> i18n 一案。四册 adapter 测试 desktop mock 补 desktopAgentAbort。
+> **变异十五刀全红全还原净**：MUT-F5A/B、F6A/B/C、F7A、F8A/B、F9A/B/C/D/D2+E/F、
+> i18n（摘 en 键→i18n 案红）。
+>
+> **读数**：cargo **462/0/1**（零 Rust 改动封印）＋vitest **254 册 2966/2966**
+> （R511 基线 2947，+1 册 +19 案）＋web tsc 0＋extension typecheck 0＋api:doc 零漂移。
+> 施工档＝wb-found 59 号。
+
+---
+
 ## [R511] — 2026-11-19 F19/F20 检查点 UI——Esc 误路由＋超时假警报（zcode-found 15 甲）
 
 > zcode-found 15 号档 P3 存量批三（排期建议第 6 条「F19/F20 检查点 UI」组）：**F19**

@@ -35,14 +35,19 @@
   - ✅ **已修（R509，2026-11-19）**：并入 F2 同刀——toolCallId 真源配对后 command 字符串找卡退役，同 command 并发错配同根收口。
 
 **F5【P3·id】toolCallId 跨重启撞号**——AIPanel.tsx:79 模块级 toolSeq 从 0 起；灌回历史带上窗的 tc1..tcN；现无症状（消息内 lookup），启用全局索引即串卡。修法：UUID。
+  - ✅ **已修（R512，2026-11-19）**：nextToolCallId()＝`tc`+crypto.randomUUID（非安全上下文退时间戳+随机——crashRecovery 同款兜底）；三个合成站（tool_use/shell/file_edit）同源；aiPanelMisc.test.ts 四案（三臂形状＋兜底；变异：旧形回潮→红／裸抛→红）。
 
 **F6【P3·诊断】VS Code 壳停止回执恒报 killed**——AIPanel.tsx:200 desktopInvoke 静默 resolve undefined→then(()=>true)；「回执非真杀」诊断线被打穿（屏上无谎，诊断编了）。
+  - ✅ **已修（R512，2026-11-19）**：desktop.ts 新增 desktopAgentAbort()（通道在/失败＝false、成功＝true——三态归一；__TAURI__ 只许这颗主人摸，desktopSetZoom 先例）；AIPanel abortRef.p 换面；aiPanelMisc.test.ts 三案行为级（回执真源＋诊断线 false 响/true 静默）＋函数体切片钉（全文件正则被 desktopSetZoom 同形 catch 顶缸＝MUT-F6C 假绿实锤后收紧——MUT-F14B 同型教训再现）。
 
 **F7【P3·噪声】模型框 blur 无变化也发 configure＋status**——AIPanel.tsx:445 无 dirty-check；Enter 路已收敛（R497 36§2）blur 路没收。
+  - ✅ **已修（R512，2026-11-19）**：blur＝dirty-check 对 status 真值（agent.model）——无变化不发；失败重试不伤（configure 失败后 agent.model 没动，草稿仍异于它，再 blur 照发）；aiPanelMisc.test.ts 源码钉（变异：旧形回潮→红）。
 
 **F8【P3·渲染】file_edit 内容卡展开无体量帽**——AIPanel.tsx:536-542 detail 全文＋maxHeight none；200KB 帽只守 DiffReviewCard（:586）不守内容卡；5MB 级展开＝300px 窄栏卡死。修法：同帽＋虚拟化。
+  - ✅ **已修（R512，2026-11-19）**：EXPAND_RENDER_CAP=200000（DiffReviewCard 同帽）＋overCap 分支＝渲染头 200K 字＋诚实截断句（⛔ 静默截＝R376「假全文」同款病；帽内全文照旧零回归）；虚拟化未做——帽内 200K pre-wrap 可渲染、帽上有明示截断，行级虚拟化留后续轮（见 59 号档残余栏）；aiPanelMisc.test.ts 源码钉（变异：摘分支→红／帽值漂移→红）。
 
 **F9【P3·存档】审批指路线永久残留**——AIPanel.tsx:146-151 指路线是普通 text 块落盘；应答后无人回收，重开窗满屏过期指路。参照：Claude Code 审批卡随结算态翻转。
+  - ✅ **已修（R512，2026-11-19）**：approvalClient 结算广播 onApprovalSettled（fire 点＝settle.ok 应答落地，带 lastResponse；fail 不广播——「还在等」对失败脸仍是真话）；AIPanel 指路线入账（approvalId→parts 落位），结算＝原位翻已应答脸（结算即销账）；停止真杀成＝未答指路线就地翻「按拒绝结算」（approval.rs PENDING deny 真源；没杀成照旧「等待审批」⛔ 谎称已结算）；两处退订；aiPanelMisc.test.ts 五案行为级＋接线钉（变异：七刀全红）。残余：轮次收口后迟到结算不翻已存档指路线（退订边界，59 号档在案）。
 
 ### agentHost.ts
 
