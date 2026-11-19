@@ -127,6 +127,7 @@
 ### approval.rs
 
 **R16【P3·毒锁恢复半脸】N6 修了请求侧、回执侧三处仍在 Err 上硬败**：approval.rs:259-264 resolve_choice `Err(_) => false`（人点允许每枪返回 false＝NOT_FOUND 假话）、:279-281 deny_all `return 0`、:270 pending_count 同款。毒一次＝审批应答静默失效直到重启，两头无一句原因（正是 N6 要防的那族）。修法：一行统一 `unwrap_or_else(|p| p.into_inner())` 三处。
+  - ✅ **已修（R507，2026-11-19）**：三处 into_inner 落刀，毒锁测试进 mcpserver.test.rs（毒一次→当场恢复，两头有话）。
 
 **R17【P3·重投边界】2s 重投整包重发＋diff 预览挂起期不重算**：approval.rs:182-191（事件体一次性构造，diff 卡时算好）＋:200-203（每 2s 原样重发至 540s）＝单卡 ≤270 拍 ≈54MB 事件流量；实质角＝**9 分钟人答窗里盘上文件已变，人批的是卡时刻旧 diff**（批后另读盘留快照＝盘安全，但卡面所见与落盘所盖可分叉——R491 四态「卡面诚实」的时间维漏格）。修法：节流或应答时重算。
 
@@ -137,6 +138,7 @@
 **R19【P3·回滚面】restore_from_tree 半途失败＝混合工作树＋「没动成」话术失真＋安全 sha 不指路**：agent_checkpoint.rs:185-188 checkout-index 中途失败（Windows 独占锁）＝已盖一半留盘；失败脸「没动成」（agent_oc.rs:725-731）不承认半盖；回滚前现文保全（pre-rewind safety sha agent_oc.rs:806-821）已在名册——失败句不点名它。修法：失败句点名 safety sha（一步退回点头前）。核过无患：.vv 双道排除保证影子链与快照网不互踩。
 
 **R20【P3·两套账撞面】.vv/undo-edit 撤销包跨 rewind 存活无对账**：撤销包在 .vv/undo-edit/<batchId>/（双道排除＝永不进影子/恢复）——rewind 后旧包原样留盘，stale 判据只有「包不在」；回滚→点撤销＝「回滚态×撤销态」杂交盘面。修法：undoEdit 落笔前对账 batchId 时间戳 vs 名册最近 rewound，或 rewind 时清包。
+  - ✅ **已修（R507，2026-11-19）**：取「rewind 时清包」那支——rewind 真回滚清 undo-edit 包（桌面 only；「回滚态×撤销态」杂交盘面闭合），消费端仍留「包不在＝NOT_FOUND」stale 判据。
 
 ### mcpserver.rs（agent 身份逐颗核）
 

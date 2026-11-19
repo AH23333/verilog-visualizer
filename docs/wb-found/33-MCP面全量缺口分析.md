@@ -44,7 +44,7 @@ saveExportFile/importLegacyData；扩展独有 fs.copyPath/revealInOS/compile.au
 | 缺口 | 两壳现状 | 分量 |
 |---|---|---|
 | **A1 仿真控制全套**（暂停/单步/复位/速度/波形/输入面板） | **皆零**——无任何 sim/wave 工具 | **最重**：AI 建完电路没手可跑、没波形可读，沙盒闭环缺验证段（用户已裁：另立案） |
-| A3 画布图编辑（增删 cell/连线/撤销重做） | 半补：patchCell 属性级＋手写 .djs；整图编辑缺 | 中 |
+| A3 画布图编辑（增删 cell/连线/撤销重做） | **已补**（R507）：circuits.editGraph/circuits.undoEdit 两壳升 mcp 面（file-write、requiresApproval true＝每枪 HITL 卡，审批事实形第 13/14 颗）；整图手术批＝六刀式 ops 依序落盘（addCell/removeCell/renameCell/setCellProps/addWire/removeWire），写前整批打包 .vv/undo-edit 台账（包序 begin→write_bundle→write_text_at＝半路炸不留半份）；撤销面＝单槽台账消费（新枪顶旧枪、消费即清、再撤＝NOT_FOUND〔stale 判据＝包不在〕），盖回走 writeWithSnapshotFs＝快照网可回退；两翼同一颗本体 circuitsEdit.ts（34 案成对夹具）；patchCell 属性级照旧；顺刀收 zcode-found 15 号档 R16/R20 两颗 | ✅ 收口（余＝人面重做键，低） |
 | A4 导航跳转（openDoc/openModuleAt/jumpToSource） | **已补**（R504）：openDoc/jumpToSource 两壳升 `rpc+mcp`（read/none 零副作用免审批；openDoc 校验/效应半拆颗同吃、jumpToSource 补 stat 预检两壳对齐）；listDocs 本就在册；openModuleAt 仍缺（rpc only，低余项） | 低（余＝openModuleAt） |
 | A6 设置写入（~22 可改键） | **已补**（R505）：host.setConfig 两壳升 mcp 面（config-write，requiresApproval true＝每枪 HITL 卡，事实形＝改哪颗键成什么值；与 host.updateConfig 同一颗写路径本体——updateConfig 留人面 rpc 免卡，agent 侧单开 setConfig ⛔ 直接翻面〔人被自己的设置页拦〕）；写面名册逐颗验（名册外 NOT_FOUND／类型/名单/上下限不合 VALUE_REJECTED／key 空串 BAD_ARGS），写靶＝工程 .vscode/settings.json | ✅ 收口 |
 | A7 快照/回滚（CheckpointDock/SnapshotDialog） | **已补齐**：listSnapshots/restoreSnapshot 两壳上 mcp 面（R503，restore 每枪过审批卡）；CheckpointDock **已在盘**（`177aaeb`，2026-11-05 Agent 地基线批②第二块——「UI 仍缺」系 R503 时的误判，R504 勘误） | ✅ 收口 |
