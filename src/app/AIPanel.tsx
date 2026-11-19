@@ -90,8 +90,8 @@ function pendingToolIndex(parts: readonly ChatPart[], command: string): number {
  * NDJSON AgentEvent → 消息块的翻译主人（六型照 ChatPanel 的 onEvent 分支对表——两张脸一个真源）：
  *  text＝流式增量（并入最后一块文本）・tool_use＝先出「在途」卡（tool-call part、result 缺席）・
  *  shell＝结果补进同 command 的在途卡（没有在途卡＝自成完成卡）・file_edit＝完成卡（全文进 result，
- *  折 600 字的默认脸归卡面——R377 起）・error＝⚠ 文本进流・done＝无事（终态由 host.run 的 Promise
- *  resolve 收口）。
+ *  折 600 字的默认脸归卡面——R377 起）・error＝⚠ 文本进流・done＝错误轮带 ⚠ 文案（R1：
+ *  exitCode!=0＋message＝失败脸；成功轮无事——终态由 host.run 的 Promise resolve 收口）。
  */
 function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
   switch (e.type) {
@@ -149,8 +149,12 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       parts.push({ type: 'text', text: `⚠ ${t('等待审批：{title}——审批浮卡在屏幕右下角。', { title: e.title ?? e.tool ?? '' })}\n` });
       break;
     }
-    case 'done':
+    case 'done': {
+      // R1（15 号档乙）：错误轮的 done 带文案（exitCode!=0＋message＝后端 result 帧原话——
+      // 额度尽/断网安静收场的那族）；零文案＝⛔ 编一句冒充（文案缺席时收口防御另给「（这轮没有输出。）」）。
+      if (e.exitCode !== 0 && e.message) parts.push({ type: 'text', text: `⚠ ${e.message}\n` });
       break;
+    }
     default:
       break; // 未知 type：ChatPanel 同款——静默落过（⛔ 拿不认识的形状编内容）
   }

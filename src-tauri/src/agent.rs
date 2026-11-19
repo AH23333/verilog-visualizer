@@ -48,7 +48,8 @@ static CURRENT: Mutex<Option<AgentConfig>> = Mutex::new(None);
 ///  ① `assistant`（claude stream-json）：message.content[] 逐块——text 块→`text` 事件（原文）；
 ///     tool_use 块→`tool_use` 事件（tool＝工具名；command＝input 摘要：Bash 的 command／Edit·Write 的
 ///     file_path／其余 JSON 截 160——AIPanel 的工具卡吃这两颗键）。
-///  ② `result`：→`done`（exitCode＝is_error?1:0；usage/cost 原样带上——纯加法新键）。
+///  ② `result`：→`done`（exitCode＝is_error?1:0；usage/cost 原样带上——纯加法新键；
+///     R1〔15 号档乙〕：subtype＋错误轮文案〔result 字段〕进 message——失败脸，前端按 exitCode!=0 渲染）。
 ///  ③ 非 JSON 行（aider 文本流）⇒原行→`text` 事件（F1 点名：文本流原样）。
 ///  `system`/`user`（claude 内部帧：init/tool_result 载体）⇒吃掉不上屏（它们从未有脸；
 ///  tool_result→结果卡的翻译是后续刀，本刀⛔ 蹭）。mock/opencode 直出的六型原样透传（现用语义）。
@@ -95,6 +96,13 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
         Some("result") => {
             let is_error = v.get("is_error").and_then(|x| x.as_bool()).unwrap_or(false);
             let mut e = json!({ "type": "done", "exitCode": if is_error { 1 } else { 0 } });
+            // R1（15 号档乙）：失败脸——subtype（success/error_max_turns/error_during_execution）原样带；
+            // 错误轮的文案（result 字段＝额度尽/断网那句原话）进 message，前端 done 按它渲染 ⚠
+            // （零文案 done＝失败装正常结束的那族）。成功轮文案⛔ 再带一遍（assistant text 块已流过＝双渲染）。
+            if let Some(st) = v.get("subtype").and_then(|x| x.as_str()) { e["subtype"] = json!(st); }
+            if is_error {
+                if let Some(r) = v.get("result").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) { e["message"] = json!(r); }
+            }
             if let Some(u) = v.get("usage") { e["usage"] = u.clone(); }
             if let Some(c) = v.get("total_cost_usd") { e["costUsd"] = c.clone(); }
             vec![e]
@@ -201,8 +209,19 @@ static LAST_CLAUDE_SESSION: Mutex<Option<String>> = Mutex::new(None);
 pub const PERMISSION_MODES: [&str; 6] = ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"];
 
 /// 有闸姿态摘掉的原生工具面（同上，与 TS 那颗 `NATIVE_WRITE_TOOLS` 逐颗相等）。
-/// ⚠ `--disallowedTools` 收空格分隔的一串 token：拼成 `'Edit,Write'` 一坨＝一颗⛔ 存在的名字，一条都不命中＝fail-open。
+/// R23 定谳（15 号档乙·官方文档 2026-11-19 现读 docs/en/cli-reference）：`--disallowedTools`
+/// 收**空格分隔的多颗 token**（官方示例 `"Bash(git log *)" "Bash(git diff *)" "Edit"` 各自成值）；
+/// 拼成 `'Edit,Write'` 一坨＝一颗⛔ 存在的名字，一条都不命中＝fail-open。真机一发核对仍挂起
+/// （本机无 claude CLI）——文档级证实已闭合「押注」风险。
 pub const NATIVE_WRITE_TOOLS: [&str; 5] = ["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"];
+
+/// R23：`--disallowedTools` 装配（有闸才带）——五颗工具名各自独立 argv 元素（变参语义，见上注）。
+pub(crate) fn disallowed_tools_args(gated: bool) -> Vec<String> {
+    if !gated { return Vec::new(); }
+    let mut a = vec!["--disallowedTools".to_string()];
+    a.extend(NATIVE_WRITE_TOOLS.iter().map(|s| s.to_string()));
+    a
+}
 
 pub struct Posture {
     pub mode: String,
@@ -632,16 +651,15 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 prompt.clone(),
                 "--output-format".to_string(),
                 "stream-json".to_string(),
+                // R2（15 号档乙）：print 模式 stream-json 的官方成套旗（docs/en/headless：「Use
+                // `--output-format stream-json` with `--verbose`」）——旧版 CLI 缺它起手即死
+                // （报错句还误指路 PATH）；新版带上无害。真机一发核对仍挂起（本机无 claude CLI）。
+                "--verbose".to_string(),
                 "--permission-mode".to_string(),
                 posture.mode.clone(),
             ];
-            // 有闸姿态＝摘原生写面（一颗一个 token，`--disallowedTools` 收空格分隔的表）
-            if posture.gated {
-                a.push("--disallowedTools".to_string());
-                for tool in NATIVE_WRITE_TOOLS {
-                    a.push(tool.to_string());
-                }
-            }
+            // 有闸姿态＝摘原生写面（R23：变参多 token——官方文档定谳，见 disallowed_tools_args 注）
+            a.extend(disallowed_tools_args(posture.gated));
             // R161：默认接自家 mcp 桥（有闸有账的那批工具，名单与颗数由 `sys.listTools` 现报）；VV_DISABLE_MCP=1 摘桥对比
             a.extend(claude_mcp_args(&app, &cwd));
             // F3：--resume 续上轮（存着才带——首轮⛔ 带）
@@ -976,6 +994,44 @@ mod tests {
         assert_eq!(done_ev[0]["type"], json!("done"), "result⇒done：run 循环吃到它就不再补终态（双 done 闸的证据源）");
         // 中止路径：abort/空产出＝翻译件零事件（没有「中止之后还往外冒」的形状）
         assert_eq!(translate_stream_line(""), Vec::<Value>::new());
+    }
+
+    /// R1（15 号档乙）：result 帧错误轮不再折成零文案 done——subtype＋错误文案（result 字段
+    /// ＝额度尽/断网那句原话）透传进 done 事件（纯加法新键），前端按 exitCode!=0 渲染失败脸。
+    #[test]
+    fn r1_result_error_face_survives_translation() {
+        // 额度尽/断网轮：is_error＋subtype＋result 文案 → done 带 subtype＋message
+        let out = translate_stream_line(r#"{"type":"result","subtype":"error_during_execution","is_error":true,"result":"API Error: Your credit balance is too low. Add funds to continue.","usage":{"input_tokens":5}}"#);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0]["type"], json!("done"));
+        assert_eq!(out[0]["exitCode"], json!(1));
+        assert_eq!(out[0]["subtype"], json!("error_during_execution"), "subtype 透传＝哪一种失败说得清（max_turns/执行中失败）");
+        assert_eq!(out[0]["message"], json!("API Error: Your credit balance is too low. Add funds to continue."), "错误文案原话进 message（⛔ 编一句冒充后端）");
+        assert_eq!(out[0]["usage"]["input_tokens"], json!(5), "usage 照带（纯加法零回归）");
+        // 成功轮：subtype 照带；文案⛔ 再带一遍（assistant text 块已流过＝双渲染）
+        let ok = translate_stream_line(r#"{"type":"result","subtype":"success","is_error":false,"result":"没问题"}"#);
+        assert_eq!(ok[0]["subtype"], json!("success"));
+        assert!(ok[0].get("message").is_none(), "成功轮的 result 文案⛔ 再带（assistant 块已流过＝双渲染）");
+        // 错误轮零文案（防线）：不编一句冒充（前端只渲染真带来的话）
+        let bare = translate_stream_line(r#"{"type":"result","is_error":true}"#);
+        assert_eq!(bare[0]["exitCode"], json!(1));
+        assert!(bare[0].get("message").is_none(), "文案缺席＝不带（⛔ 编「未知错误」冒充后端原话）");
+    }
+
+    /// R2/R23（15 号档乙）：claude 装配旗标——`--verbose`（print 模式 stream-json 官方成套旗）
+    /// ＋`--disallowedTools` 变参多 token（官方示例空格分隔多值：五颗工具名独立 argv 元素）。
+    #[test]
+    fn r2_r23_claude_flags_shape() {
+        // R23：有闸＝五颗工具名各自独立 argv 元素（⛔ 拼成 'Edit,Write' 一坨＝一颗不存在的
+        // 名字，一条都不命中＝fail-open——15 号档 R23 押的那注，官方文档定谳为空格分隔多值）
+        assert_eq!(
+            disallowed_tools_args(true),
+            vec!["--disallowedTools", "Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"]
+        );
+        assert_eq!(disallowed_tools_args(false), Vec::<String>::new(), "bypass 姿态不摘工具面（闸的主人＝姿态本身）");
+        // R2 在场钉：装配真带 --verbose（同切测试段——⛔ 把自己数进去）
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("\"--verbose\".to_string()"), "claude 装配缺 --verbose（R2：print 模式 stream-json 官方必配——缺它旧版起手即死）");
     }
 
     /// 名册（`shared/agentBackends.json`）里每颗 id 都要能走 `id()`↔`from_id()` 一个来回；名单外一律 `None`。

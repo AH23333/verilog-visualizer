@@ -45,9 +45,10 @@ export interface AgentEvent {
   exitCode?: number;    // shell
   path?: string;        // file_edit 相对路径
   content?: string;     // file_edit 内容（或片段）
-  message?: string;     // error
+  message?: string;     // error；done（R1：错误轮的 result 文案——失败脸，exitCode!=0 时渲染）
   usage?: unknown;      // done（F1：result 帧的 token 用量原样带上——纯加法，⛔ 消费方才读）
   costUsd?: number;     // done（F1：result 帧的 total_cost_usd——同上）
+  subtype?: string;     // done（R1：result 帧原样——success/error_max_turns/error_during_execution）
   approvalId?: string;  // approval（opencode permissionId——应答走 agent_oc_reply，⛔ agentApproval RPC）
   title?: string;       // approval（opencode 给的人话标题）
   pattern?: string;     // approval（被问询的路径/命令模式）
