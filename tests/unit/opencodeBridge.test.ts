@@ -295,7 +295,7 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
   });
 
   it('buildOpencodeConfig：权限三档落位（项目内 allow／项目外 ask）＋MCP 桥缺席不挂（诚实降级）', () => {
-    const withBridge = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: 'D:/repo/mcp/mcp-server.cjs' });
+    const withBridge = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: 'D:/repo/mcp/mcp-server.cjs', allowShell: true });
     expect(withBridge.permission).toEqual({
       edit: 'allow', write: 'allow', bash: 'allow', external_directory: 'ask', doom_loop: 'ask',
     });
@@ -306,16 +306,27 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect('mcpServers' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
   });
 
+  it('buildOpencodeConfig：R14 bash 收口——allowShell 缺席/假＝ask（每枪审批浮卡），true 才 allow', () => {
+    // 原生 bash 不走桥面（零 HITL 卡、零 .vv 审计行、快照网不兜）——'ask' 是底线，
+    // 工程开关 verilogViz.agent.allowShell（Rust 读 .vscode/settings.json 下传）开了才放行。
+    const off = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
+    expect(off.permission.bash).toBe('ask');
+    const explicitOff = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '', allowShell: false });
+    expect(explicitOff.permission.bash).toBe('ask');
+    const on = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '', allowShell: true });
+    expect(on.permission.bash).toBe('allow');
+  });
+
   it('buildOpencodeConfig：工程 opencode.json 亲宣的 permission 必须赢（2026-11-07 真机 E2E——注入档压过工程档＝审批闸永死）', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vv-oc-cfg-'));
     // ① 工程没宣权限段 ⇒ 内嵌默认一字不改
     fs.writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ model: 'x/y' }));
     const silent = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
-    expect(silent.permission).toEqual({ edit: 'allow', write: 'allow', bash: 'allow', external_directory: 'ask', doom_loop: 'ask' });
+    expect(silent.permission).toEqual({ edit: 'allow', write: 'allow', bash: 'ask', external_directory: 'ask', doom_loop: 'ask' });
     // ② 工程宣 edit:'ask' ⇒ 覆盖那颗、其余默认不动
     fs.writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ permission: { edit: 'ask' } }));
     const asked = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });
-    expect(asked.permission).toEqual({ edit: 'ask', write: 'allow', bash: 'allow', external_directory: 'ask', doom_loop: 'ask' });
+    expect(asked.permission).toEqual({ edit: 'ask', write: 'allow', bash: 'ask', external_directory: 'ask', doom_loop: 'ask' });
     // ③ 坏档 ⇒ 安静落默认（⛔ 拿工程配置当启动失败的理由）
     fs.writeFileSync(path.join(dir, 'opencode.json'), '{broken');
     const broken = buildOpencodeConfig({ cwd: dir, nodeBin: 'node', mcpBridge: '' });

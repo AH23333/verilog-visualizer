@@ -166,6 +166,15 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     // RT-27①：sidecar 里的 mcp-server.cjs 也走本进程实例管（同工程双窗卡归本窗）
     // 本机信任域①：管名带每进程 nonce——nonce 缺席＝桥没起＝sidecar 无桥档（与 mcp_bridge 缺席同档）
     let mcp_pipe = crate::mcpserver::pipe_name_for_instance(&root.to_string_lossy(), std::process::id()).unwrap_or_default();
+    // R14（15 号档）：verilogViz.agent.allowShell（.vscode/settings.json——protocol::get_config 同
+    // 一颗主人，sys.exec 的 T3 闸同款读法）开了才经 --allow-shell 放行注入档的 bash；默认关＝
+    // sidecar 注入 bash:'ask'（每枪审批浮卡）。开关读在 sidecar 起那刻——中途翻转要等 sidecar
+    // 重建（换根/崩溃/宿主重启）才生效，如实注记（⛔ 每轮重读的假话）。
+    let allow_shell = crate::protocol::get_config(root)
+        .get("agent")
+        .and_then(|a| a.get("allowShell"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let mut sidecar = Command::new(&node);
     // AG-H3／卷七十五：同一句老规矩——node 是 console 型 exe，打包 GUI 壳不压
     // CREATE_NO_WINDOW ＝黑窗闪驻（mcpserver.rs 两处同款在案）；尺＝tests/unit/spawnFlags.test.ts。
@@ -180,6 +189,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         .arg("--node").arg(&node)
         .arg("--mcp-bridge").arg(&mcp_bridge)
         .arg("--mcp-pipe").arg(&mcp_pipe)
+        .arg("--allow-shell").arg(if allow_shell { "true" } else { "false" })
         .current_dir(root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -912,6 +922,21 @@ mod tests {
         let gate = body.find("rewind_gate(&root").expect("回滚确认卡闸被摘——页内 JS 又能无声盖工作树");
         let snap = body.find("crate::agent_checkpoint::shadow_commit(").expect("回滚前保全调用没了");
         assert!(gate < snap, "先批后动：卡闸必须压在保全之前（挪后＝人未点头先动影）");
+    }
+
+    /// 源码钉（R14·15 号档）：spawn_sidecar 必须先读 verilogViz.agent.allowShell（get_config 同
+    /// 一颗主人——sys.exec 的 T3 闸同款读法）再把 `--allow-shell` 下传给 sidecar，且两步都在
+    /// spawn 之前。摘掉读点或下传＝注入档 bash 回到无开关的 'ask'（开关失效）或永远 'allow'
+    /// （工程内 shell 零事前人审）——两头本钉当场红。
+    #[test]
+    fn spawn_sidecar_reads_allow_shell_and_passes_it_down_before_spawn() {
+        let src = include_str!("agent_oc.rs");
+        let body = src.split("fn spawn_sidecar").nth(1).expect("spawn_sidecar 没了");
+        let body = body.split("mod tests").next().unwrap();
+        let read = body.find("get_config(root)").expect("R14：allowShell 读点没了（开关失效——sidecar 永远按关注入）");
+        let arg = body.find("\"--allow-shell\"").expect("R14：--allow-shell 下传没了（读了的值没接线）");
+        let spawn = body.find(".spawn()").expect("spawn 调用没了");
+        assert!(read < spawn && arg < spawn, "开关先读先传、spawn 后行（挪后＝这轮永远按旧值跑）");
     }
 
     /// 卡闸行为格（真 git 夹具）：deny 桩＝Err 如实「没动」＋账上 denied；allow 桩＝放行＋账上

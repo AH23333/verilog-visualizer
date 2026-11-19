@@ -66,7 +66,9 @@ export interface OpencodeConfigShape {
   model?: string;
   mcpServers?: Record<string, unknown>;
 }
-export function buildOpencodeConfig(opts: { cwd: string; nodeBin: string; mcpBridge: string }): OpencodeConfigShape;
+/** spawn 旋钮：permission 键值册（工程档合并盖内嵌）；R14（15 号档）allowShell（verilogViz.agent.allowShell
+ *  经 --allow-shell 下传）缺席/假＝bash:'ask'（每枪审批浮卡），true 才 'allow'。 */
+export function buildOpencodeConfig(opts: { cwd: string; nodeBin: string; mcpBridge: string; mcpPipe?: string; allowShell?: boolean }): OpencodeConfigShape;
 export function resolveOpencodeBin(opts: { env?: NodeJS.ProcessEnv; repoRoot: string }): string;
 export const DEFAULT_MODEL: string;
 export function parseModelId(s: string): { providerID: string; modelID: string } | null;
