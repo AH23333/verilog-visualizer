@@ -19,6 +19,7 @@
 - 证据：AIPanel.tsx:184-185（`await collectAgentContext(...)` 在 abort 监听注册**之前**）、:199-202（监听此后才挂）、:224-227（首个 yield 后才查 aborted）；dist：local-thread-runtime-core.js:815-817+940（AbortController 在 runCallback 前建）、:953-962（for-await 每拍顶部查 aborted，break 即 `generator.return()`）。
 - 机制：DOM 规范下 abort 已派发后再挂的监听永不触发。时序＝发话→生成器先烧 200 文件/120 目录树采集→用户按停止→cancelRun 已 abort→采集返回后监听才注册（永不触发）→`host.run` 照发、RPC accepted:true→首帧 yield 被运行时消费即见 aborted→break→`return()` 在 yield 点收掉生成器→**abort 分支（:228-252）整段跳过**，`agent_oc_abort` 永不发出→那一轮跑完全程：文件真改、检查点真记、审批卡照弹，消息以 cancelled 空壳收场。
 - 触发：大工程「发送后立刻反悔按停止」。参照：Claude Code/Cline 停止＝立即生效 kill。修法：把 aborted 检查提到采集之后、监听注册之前各一次。
+- ✅ **已修（R508，2026-11-19）**：检查前置两道（进场＋采集后监听注册前的同步块）；生成器本体抽导出函数 agentAdapterRun 供行为级尺咬真生成器（aiPanelAbortRace.test.ts：可控采集窗窗内 abort→rpc 零次＋零帧收场；变异验证两刀——摘检查②→红）。
 
 **F2【P2·配对】file_edit 事件不回填在途 tool_use 卡＝每次 opencode 编辑轮多一张谎言收口卡**
 - 证据：AIPanel.tsx:104-114（tool_use→在途卡）、:116-129（**只有 shell 型**回填）、:131-139（file_edit 自成新卡）、:257-262（收口把 result 缺席卡折成「这一轮在结果回来前就结束了。」）；sidecar opencode-agent.mjs:163-168＋172-183（edit 首发 tool_use、completed 只发 file_edit）。
@@ -47,6 +48,7 @@
 **F11【P3·类型】AgentEvent 契约缺 `old` 字段**——agentHost.ts:37-60 接口无 old，消费端 `(e as {old?}).old`（AIPanel.tsx:137），sidecar 真发（opencode-agent.mjs:177,205）。类型真源缺列＝对表纪律失守一格。
 
 **F12（并入 F1）host 侧 abort 监听同病**——agentHost.ts:150-151 after-abort 注册即死；headless 轮订阅滞留＝整轮时长。
+- ✅ **已修（R508，2026-11-19）**：vscodeAgentHost.run 进场即 aborted＝当场收口（不挂订阅、rpc 一发不出、resolve）；agentHostAbort.test.ts 案④（变异验证：摘闸→红）。
 
 ### threadStore.ts
 

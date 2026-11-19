@@ -9,6 +9,37 @@
 
 ---
 
+## [R508] — 2026-11-19 F1/F12 取消竞态闸——采集窗内取消＝整轮无头执行（zcode-found 15）
+
+> zcode-found 15 号档排期第一刀：**F1（P2·取消竞态）＋F12（host 侧同病）**——
+> 取消落在现场采集窗口内＝整轮 agent 无头执行（文件真改、检查点真记、审批卡
+> 照弹），屏上却报「已停止」。
+>
+> **病根**：`await collectAgentContext(...)`（200 文件/120 目录）在 abort 监听
+> 注册**之前**——窗内取消时监听挂在 abort 派发之后（DOM 语义：永不触发）→
+> host.run 照发 → 首帧 yield 即被 runtime `return()` 收掉 → abort 分支整段
+> 跳过 → `agent_oc_abort` 永不发出。F1 无头执行／F12 host 侧订阅滞留／
+> return()-at-yield 静默跳过＝同一颗根的三种表现。
+>
+> **修**：adapter 侧 aborted 前置检查两道——进场一道、采集之后监听注册之前的
+> 同步块一道（查过即闭合）；host 侧 `vscodeAgentHost.run` 进场即 aborted＝当场
+> 收口（不挂订阅、rpc 一发不出、resolve——「停了」不是「失败了」，与 onAbort
+> 同口径）。生成器本体抽导出函数 `agentAdapterRun`（返回型精确 AsyncGenerator
+> ——行为级尺咬真生成器 ⛔ as 收窄），`agentAdapter` 薄壳包它（useLocalRuntime
+> 面零改动）。
+>
+> **尺**：新档 `tests/unit/aiPanelAbortRace.test.ts`（行为级 4 案——可控采集窗
+> 泊生成器、窗内真 abort，证人＝agentRun rpc 零次＋零帧收场；进场即 aborted＝
+> 采集都不做；采集炸照发〔⛔ 拦发话零回归〕；正常轮事件进块＋complete 收口）；
+> `agentHostAbort.test.ts` +案④（F12 进场即 aborted＝rpc 未发）。变异验证两刀：
+> 摘检查②→①红；摘 F12 闸→④红。
+>
+> **读数**：vitest **2918/2918**（249 册，+5）＋cargo **451/0/1**（零 Rust 改动
+> 跑作封印）＋tsc 0＋extension typecheck 0＋api:doc 零漂移。零契约/零注册面
+> 改动——颗数散文零漂移。
+
+---
+
 ## [R507] — 2026-11-19 A3 整图编辑·circuits.editGraph／circuits.undoEdit 升 mcp 面（wb-found 54）
 
 > 33 号档 §2 A3 行正本落刀：画布整图编辑升 mcp 面——`circuits.editGraph`（手术批）＋
