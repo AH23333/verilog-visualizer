@@ -183,7 +183,6 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
     // F1 前置检查①（15 号档甲·F1）：进场已 aborted＝一枪不发直接收——host.run 不调＝后端零
     // 动作（spawn/检查点/审批卡一颗不冒）；aborted 轮的 yield 本就会被 runtime 丢弃
     // （dist 实读：for-await 每拍顶部查 aborted），return 即 cancelled 空壳收场（徽章由 runtime 画）。
-    if (false && abortSignal.aborted) return;   // MUTATION-A
     if (abortSignal.aborted) return;
     // 块⑤：工作现场随行——开关开＝采一份（当前文件/选区＋工程树；Rust 侧补最近改动段），
     // 挂进 agentRun args 透传链（sidecar 排版进 prompt 尾部）。采集炸＝照发不带（⛔ 拦发话）。
