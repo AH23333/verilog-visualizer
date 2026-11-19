@@ -9,6 +9,43 @@
 
 ---
 
+## [R509] — 2026-11-19 AI 面板线级审查全量落刀——15 号档十条一批（zcode-found 15 乙）
+
+> zcode-found 15 号档（AI 面板线级审查）排期续刀全量收口，**七提交一批**：
+> **R1/R2/R23**（`76c0d58`）claude 臂协议三颗——result 帧错误轮翻出失败脸
+> （subtype＋错误文案进 done，前端 ⚠ 渲染）＋装配补 `--verbose`（print 模式
+> stream-json 官方必配旗）＋`--disallowedTools` 变参语义官方文档定谳（空格分隔
+> ＝既有五元素 argv 写法正确，fail-open 押注解除）；**R21**（`6981f72`）读面
+> 四颗补 refuse_link_escape 只读支（junction/symlink 指根外＝BAD_REQUEST——
+> 工程内链接读外根的零卡链拔除，四刀变异全咬）；**R14**（`bc8afc5`）opencode
+> 臂 bash 收口——注入档 bash 默认 'ask'（每枪审批浮卡），工程开关
+> `verilogViz.agent.allowShell` 开了才 'allow'（spawn 前读 get_config 下传
+> `--allow-shell`）；**F2/F3/F4/F11**（`99f4340`）配对键收敛 toolCallId
+> （sidecar 透传）——file_edit 回填在途卡、轮末假话收口卡退役、error 单通道、
+> AgentEvent 契约补 `old`；**R17**（`6974724`）重投节流（首段 2s×8 拍罩 boot
+> 竞态、其后退 30s——540s 窗 ≤26 发，旧形 ≤270 发）＋应答时重算（预览与卡时刻
+> shown 比对，对不上现盘 ⇒ STALE_APPROVAL 拒落笔）两支全落；**R19**（`83bab76`）
+> 回滚半途失败诚实脸三臂——同步支 rewind_half_fail 承认「可能已盖一半」＋点名
+> pre-rewind 保全名册项（PendingRestore 增 safety 字段），读线程落定支
+> reader_restore_error_face（both 点名保全、session 点名挂账树 T0），「没动成」
+> 话术在半盖现场退役，补偿账行 note 同步承认半盖；**R22**（`0be2f4a`）
+> sys.exec/runTests 超时整树收口——spawn 后套 assign_kill_on_close_job＋到点
+> kill_exec_tree（TerminateJobObject 整树点名，孙辈在内），一颗主人两消费方，
+> 真进程行为尺（cmd→ping 孙辈押管道实证位）＋源码钉。
+>
+> **尺**：新册 3（aiPanelDoneFace／aiPanelToolPairing／aiPanelErrorSingleChannel）
+> ＋agent_oc +3 案＋mcpserver +2 案；**每刀变异验证**（摘修→红→还原摘净→绿），
+> R19/R22 各三刀、R21 四刀。
+>
+> **残余（诚实账）**：R2/R23 真机一发双证挂起——本机无 claude/opencode CLI，
+> 文档级闭合；15 号档 P3 存量（F5-F10/F13-F17/F19-F23、R3-R12/R13/R15）未排期。
+>
+> **读数**：cargo **462/0/1**＋vitest **252 册 2930/2930**（R508 基线 451／
+> 249 册 2918）＋web tsc 0＋extension typecheck 0＋api:doc 零漂移。施工档＝
+> wb-found 56 号。
+
+---
+
 ## [R508] — 2026-11-19 F1/F12 取消竞态闸——采集窗内取消＝整轮无头执行（zcode-found 15）
 
 > zcode-found 15 号档排期第一刀：**F1（P2·取消竞态）＋F12（host 侧同病）**——

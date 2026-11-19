@@ -24,12 +24,15 @@
 **F2【P2·配对】file_edit 事件不回填在途 tool_use 卡＝每次 opencode 编辑轮多一张谎言收口卡**
 - 证据：AIPanel.tsx:104-114（tool_use→在途卡）、:116-129（**只有 shell 型**回填）、:131-139（file_edit 自成新卡）、:257-262（收口把 result 缺席卡折成「这一轮在结果回来前就结束了。」）；sidecar opencode-agent.mjs:163-168＋172-183（edit 首发 tool_use、completed 只发 file_edit）。
 - 机制：opencode 一次编辑＝在途卡「edit・运行中…」＋另落一张 file_edit 卡——在途卡 result 永远缺席、轮末收口塞假话。**工具明明完成了，屏上一句谎＋同一编辑两张卡。** 触发：任何 opencode 编辑轮（常态路径）。修法：配对键收敛到 toolCallId（F2/F3/F4 同根）。
+  - ✅ **已修（R509，2026-11-19）**：配对键收敛 toolCallId（sidecar 透传）——file_edit 事件回填在途卡、轮末不再塞「这一轮在结果回来前就结束了」假话；aiPanelToolPairing.test.ts 钉案＋变异验证。
 
 **F3【P2·重复渲染】backend error 在线程里渲染两遍**
 
 - 证据：agentHost.ts:144-146（onEvent 先调、**然后** reject）＋AIPanel.tsx:141-145（error 型推 ⚠）＋:216-222（reject 被 .catch 再推同文案 ⚠）；ChatPanel.tsx:67-69＋74-75 同构。同一次失败两条一模一样 ⚠ 相邻落地，每次必现。修法：单通道（事件进流即 reject 不再推，或反之）。
+  - ✅ **已修（R509，2026-11-19）**：error 事件 resolve 单通道收口——同一失败双 ⚠ 相邻落地的重复渲染根拔除（rpc 级失败照走 reject 不丢）；aiPanelErrorSingleChannel.test.ts 钉案。
 
 **F4【P3·配对】同 command 并发工具卡错配**——AIPanel.tsx:81-87 按 command 字符串找最后一颗在途卡；agent 连跑两次同名命令＝前一颗被收口塞假话。修法同 F2（toolCallId 真源）。
+  - ✅ **已修（R509，2026-11-19）**：并入 F2 同刀——toolCallId 真源配对后 command 字符串找卡退役，同 command 并发错配同根收口。
 
 **F5【P3·id】toolCallId 跨重启撞号**——AIPanel.tsx:79 模块级 toolSeq 从 0 起；灌回历史带上窗的 tc1..tcN；现无症状（消息内 lookup），启用全局索引即串卡。修法：UUID。
 
@@ -46,6 +49,7 @@
 **F10【P3·路由】空 sid 错误只投最新活跃轮＝旧轮永久悬挂**——agentHost.ts:123/143（尾部＝最新）；并发轮在飞＋sidecar 启动即死＝早登记的轮等不到 done/error 无超时，spinner 挂死到手动停止。修法：空 sid 错误广播全部在飞轮。
 
 **F11【P3·类型】AgentEvent 契约缺 `old` 字段**——agentHost.ts:37-60 接口无 old，消费端 `(e as {old?}).old`（AIPanel.tsx:137），sidecar 真发（opencode-agent.mjs:177,205）。类型真源缺列＝对表纪律失守一格。
+  - ✅ **已修（R509，2026-11-19）**：AgentEvent 补 `old?: string`（契约真源补列，agentHost.ts:48），`(e as {old?}).old` 收窄退役。
 
 **F12（并入 F1）host 侧 abort 监听同病**——agentHost.ts:150-151 after-abort 注册即死；headless 轮订阅滞留＝整轮时长。
 - ✅ **已修（R508，2026-11-19）**：vscodeAgentHost.run 进场即 aborted＝当场收口（不挂订阅、rpc 一发不出、resolve）；agentHostAbort.test.ts 案④（变异验证：摘闸→红）。
@@ -93,8 +97,10 @@
 ### agent.rs（三臂）
 
 **R1【P2·协议】result 帧错误轮被折成零文案 done——失败长得像正常结束**：agent.rs:95-101 只取 is_error/usage/cost；result 错误文案、subtype（error_max_turns/error_during_execution）、structured_output、permission_denials 全丢＋前端 done 不渲染（14 号档 A21）⇒ 额度尽/断网的轮安静结束零反馈。触发：claude 臂＋配额尽。参照：Claude Code CLI 渲染失败脸＋文案。
+  - ✅ **已修（R509，2026-11-19）**：result 帧错误轮翻出失败脸——subtype/错误文案/permission_denials 进 done 事件，前端 ⚠ 渲染（aiPanelDoneFace.test.ts：失败脸四案＋变异两刀）。
 
 **R2【P2·协议·核对项】claude 装配缺 `--verbose`——官方约束「print 模式 stream-json 必配」**：agent.rs:629-637 无该旗；AGENT_PRODUCT_GAP:13 自认翻译层「静态推断未实测」＝**claude 臂从未真机 E2E**。若本机 CLI 仍强制＝每轮起手即死＋报错句指路 PATH（误读成安装问题）。修法：装配补旗（对新版无害）＋真机一发核对。
+  - ✅ **已修（R509，2026-11-19）**：装配补 `--verbose`（print 模式 stream-json 官方必配旗）；真机 E2E 核对挂起——本机无 claude CLI，文档级闭合（AGENT_PRODUCT_GAP 注记在案）。
 
 **R3【P3·NDJSON】stdout 非 UTF-8/读错＝整轮静默截断**：agent.rs:749-752 `Err(_) => break`——一个坏字节跳出读循环，管道 drop 反噬 EPIPE，退出码 0 还折「成功 done」。stdout 主干是 A40（stderr）的同族，丢的是整轮正文。
 
@@ -123,6 +129,7 @@
 **R13【P3·翻译完备性】permission.updated（1.19.5 settle 形）与 asked 同译＝pending 名册回灌已答 id**：opencode-agent.mjs:214-241 两型并收＋:217 注自证问询真名＝asked＋:453 名册列了 replied 却不认；settle .updated→:719 回灌挂起名册（回执销账后）→abort 二扫对已答 id 白拒 404。修法：按版本判型。
 
 **R14【P2·审批档同枪不同尺】opencode 臂项目内 bash/edit/write 全 allow**：opencode-agent.mjs:358-366 内嵌 permission＝edit/write/bash:'allow'＋仅 external_directory/doom_loop 'ask'；agent.rs:229-233 设计注在案。对照同仓：claude gated 臂摘 Bash 整颗（agent.rs:205）＋桥面 sys.exec 过 T3（默认关）＋HITL 卡＋账。病理：选 opencode＝工程内 shell 零事前人审、零 .vv 审计行（原生工具不走桥）、快照网不兜（只有影子检查点）——**注入（R8）→执行直达，只有 doom_loop 启发式一道**。修法（最低）：bash 改 'ask' 或读 `verilogViz.agent.allowShell` 折进注入档。参照：Claude Code 默认每条 Bash 问询；Cline 逐工具 auto-approve 默认全关。
+  - ✅ **已修（R509，2026-11-19）**：注入档 bash 默认 'ask'（每枪审批浮卡）；工程开关 `verilogViz.agent.allowShell` 开了才 'allow'——spawn 前读 get_config 下传 `--allow-shell`，类型皮同步（源码钉＋变异两刀）。
 
 **R15【P3·资源】roles Map 只增不灭**：opencode-agent.mjs:118/125/283——resetRound 不清 roles；几百轮长会话缓涨万条级。修法：与 diffs 同生命周期。
 
@@ -132,12 +139,14 @@
   - ✅ **已修（R507，2026-11-19）**：三处 into_inner 落刀，毒锁测试进 mcpserver.test.rs（毒一次→当场恢复，两头有话）。
 
 **R17【P3·重投边界】2s 重投整包重发＋diff 预览挂起期不重算**：approval.rs:182-191（事件体一次性构造，diff 卡时算好）＋:200-203（每 2s 原样重发至 540s）＝单卡 ≤270 拍 ≈54MB 事件流量；实质角＝**9 分钟人答窗里盘上文件已变，人批的是卡时刻旧 diff**（批后另读盘留快照＝盘安全，但卡面所见与落盘所盖可分叉——R491 四态「卡面诚实」的时间维漏格）。修法：节流或应答时重算。
+  - ✅ **已修（R509，2026-11-19）**：两支全落——重投节流（首段 2s×8 拍罩 boot 竞态，其后退 30s——540s 窗 ≤26 发，旧形 ≤270 发）＋应答时重算（write_diff_preview 与卡时刻 shown 比对，对不上现盘 ⇒ STALE_APPROVAL 拒落笔，新码五处登记）。
 
 **R18【设计注·A12 扩展位】verdict 域现状与 per-tool 记忆落点**：verdict 词表＝allow/deny/session/permanent（resolve_choice:256 词表门）；扩展＝choices 加 session_tool/permanent_tool 两词（三选一卡机制现成）＋记忆表照 OUTSIDE_SESSION 同构（mcpserver.rs:2159-2182）＋判读位在 handle_line_inner:4720 needs_approval 处先查记忆再弹卡；**边界钉死**：记忆只豁免静态 requiresApproval，工程外三档闸/灾难黑名单/契约加严⛔ 可被记忆越过（否则「永久允许写 a.v」漂移成「永久允许工程外写」）。
 
 ### agent_checkpoint.rs
 
 **R19【P3·回滚面】restore_from_tree 半途失败＝混合工作树＋「没动成」话术失真＋安全 sha 不指路**：agent_checkpoint.rs:185-188 checkout-index 中途失败（Windows 独占锁）＝已盖一半留盘；失败脸「没动成」（agent_oc.rs:725-731）不承认半盖；回滚前现文保全（pre-rewind safety sha agent_oc.rs:806-821）已在名册——失败句不点名它。修法：失败句点名 safety sha（一步退回点头前）。核过无患：.vv 双道排除保证影子链与快照网不互踩。
+  - ✅ **已修（R509，2026-11-19）**：半盖诚实脸三臂——同步支 rewind_half_fail（承认「可能已盖一半」＋点名第 N 号保全 sha＋「再发一次『仅代码』回滚＝一步退回点头前」）＋读线程落定支 reader_restore_error_face（both 点名保全名册项、session 点名挂账树 T0——⛔ 编不存在的名册退路）；PendingRestore 增 safety 字段两支接线；补偿账行 note 同步承认半盖（变异三刀）。
 
 **R20【P3·两套账撞面】.vv/undo-edit 撤销包跨 rewind 存活无对账**：撤销包在 .vv/undo-edit/<batchId>/（双道排除＝永不进影子/恢复）——rewind 后旧包原样留盘，stale 判据只有「包不在」；回滚→点撤销＝「回滚态×撤销态」杂交盘面。修法：undoEdit 落笔前对账 batchId 时间戳 vs 名册最近 rewound，或 rewind 时清包。
   - ✅ **已修（R507，2026-11-19）**：取「rewind 时清包」那支——rewind 真回滚清 undo-edit 包（桌面 only；「回滚态×撤销态」杂交盘面闭合），消费端仍留「包不在＝NOT_FOUND」stale 判据。
@@ -145,10 +154,13 @@
 ### mcpserver.rs（agent 身份逐颗核）
 
 **R21【P2·路径逃逸·读面】res.readProjectFile 家族无 junction 闸＋fs.copyPath(mcp) 与 rpc 孪生闸分岔**：读面全走词法闸（res_read_project_file:3105-3127 api_rel→join→read；RT-21 凭据闸 :3110 按请求名判）；fs_copy_path_tool:2838-2845 词法——而 rpc 孪生 protocol.rs:8743-8745 **两道 refuse_link_escape 都挂**＝同颗工具两壳两闸（05-P2-1 家族普查只清了写面）。病理：工程内 junction 指根外→读面把工程外任意文件读进 agent 上下文＋凭据名册别名化绕过；claude 臂网络出口被压死，**opencode 臂 webfetch 不在任何摘除名单**＝读→外送两跳全免卡（与 R14 拼成完整链：下载工程→注入→读外→送外，全程零卡）。修法：读面入口加 refuse_link_escape 只读支（protocol.rs:7447 签名现成）。
+  - ✅ **已修（R509，2026-11-19）**：读面四颗补 refuse_link_escape 只读支（junction/symlink 指根外＝BAD_REQUEST）；根内链接照过、copyPath 无预检承诺不破；读面四刀变异全咬。
 
 **R22【P3·超时收口】sys.exec/runTests 到点只 kill cmd 本体不收树**：run_shell:5717-5721 kill cmd.exe，孙辈不在杀程（无 Job Object）——超时回包 timedOut 后子进程组继续跑。修法：spawn 后套 assign_kill_on_close_job＋terminate_tree。
+  - ✅ **已修（R509，2026-11-19）**：spawn 后套 assign_kill_on_close_job＋到点 kill_exec_tree（TerminateJobObject 整树点名，孙辈在内）——sys.exec/sys.runTests 两支一颗主人两消费方；真进程行为尺（cmd→ping 孙辈押管道实证位）＋源码钉＋变异三刀（mcpserver.test.rs）。
 
 **R23【P3·协议押注·核对项】`--disallowedTools` 变参语义单一押注**：agent.rs:638-644 五颗工具名作为五个独立 argv 元素；:204 注自证「收空格分隔串」——若本机 CLI 实收逗号串单值则只有 Edit 生效，**MultiEdit/Write/NotebookEdit/Bash 照常武装＝gated 静默 fail-open**。与 R2 同一发真机可双证（system.init 帧的 tools 清单直接可读——该帧现被 :103 吃掉）。
+  - ✅ **已修（R509，2026-11-19）**：官方文档定谳——`--disallowedTools` 空格分隔变参＝既有五元素 argv 写法正确，fail-open 押注解除；真机 system.init 双证与 R2 同发挂起（本机无 claude CLI）。
 
 - 核过无患简报：闸序四道齐（surface→grants→required→类型→审批 handle_line_inner:4644-4742）· fs 写面五闸齐 · fs.createFile 无内容参数（注入面不成立）· runTests filter 白名单＋禁 `-` 头（cmd 元字符零在场）· sim.* canvas ack 帽 · 巨帧 RT-13 · 审批 bypass 族全仓 grep dangerously 零命中。
 
