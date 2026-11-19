@@ -4,6 +4,8 @@
  *
  * 覆盖面：
  *  · walkContextTree（BFS 小帽走树）：收全/排除集同源/文件帽/目录帽/深度跳层照注；
+ *  · F16（15 号档甲·预算）：深度判在发枪前（深目录零 RPC）／focus 链预载（焦点邻域先收＋
+ *    seen 防重访）／链穿排除目录到界止步／focus 深过帽 depth 照注／非根炸该颗当空走；
  *  · workbenchFocus 台账：注册→活动→现问／注销／活动格不是 src／改名后 path 现读；
  *  · clipSelectionText：空＝null、超帽截断＋truncated；
  *  · collectAgentContext：focus＋tree 双段形状、走树炸＝tree 缺席 focus 照在（⛔ 拦发话）。
@@ -79,6 +81,81 @@ describe('walkContextTree（块⑤：工程树走查）', () => {
     expect(out.files.some((f) => f.split('/').filter(Boolean).length > SCAN_DEPTH)).toBe(false);
     expect(out.files.length).toBeGreaterThan(0);
   });
+
+  /* ── F16（15 号档甲·预算）：深度判挪发枪前＋focus 链预载 ── */
+
+  it('F16：深度判在发枪前——深过 SCAN_DEPTH 的目录一枪 RPC 都不烧（旧形 8 枪先烧再丢）', async () => {
+    const tree: Tree = { '': { dirs: [dir('a')], files: [] } };
+    let rel = 'a';
+    for (let depth = 1; depth <= SCAN_DEPTH + 2; depth++) {
+      const child = `${rel}/c`;
+      tree[rel] = { dirs: depth <= SCAN_DEPTH + 1 ? [dir(child)] : [], files: [file(`${rel}/f.v`)] };
+      rel = child;
+    }
+    const calls: string[] = [];
+    const countingLister = async (p: string): Promise<ContextChildren> => {
+      calls.push(p);
+      return tree[p] ?? { dirs: [], files: [] };
+    };
+    const out = await walkContextTree(countingLister);
+    // 深度 ≥ SCAN_DEPTH 的路径从未被发枪（旧形：进队→波内 Promise.all 先烧→才判深度丢结果）
+    expect(calls.some((p) => p.split('/').filter(Boolean).length >= SCAN_DEPTH)).toBe(false);
+    expect(out.truncatedBy).toBe('depth');
+    expect(out.files.length).toBeGreaterThan(0);
+  });
+
+  it('F16：focus 链预载——焦点祖先先进队，文件序焦点邻域在前；seen 防重访不双录', async () => {
+    const tree: Tree = {
+      '': { dirs: [dir('src'), dir('docs')], files: [file('README.md')] },
+      src: { dirs: [dir('src/app'), dir('src/util')], files: [file('src/lib.v')] },
+      'src/app': { dirs: [], files: [file('src/app/foo.v')] },
+      'src/util': { dirs: [], files: [file('src/util/u.v')] },
+      docs: { dirs: [], files: [file('docs/g.md')] },
+    };
+    const out = await walkContextTree(lister(tree), 'src/app/foo.v');
+    // 走查序＝焦点邻域（src/src/app）在根与 docs 之前；链种入目录不双录
+    expect(out.files).toEqual(['src/lib.v', 'src/app/foo.v', 'README.md', 'src/util/u.v', 'docs/g.md']);
+    expect(out.truncated).toBe(false);
+    // 无 focus 时序照旧（根 → 子层）——不回归
+    const plain = await walkContextTree(lister(tree));
+    expect(plain.files[0]).toBe('README.md');
+  });
+
+  it('F16：链穿排除目录到界止步（focus 在 node_modules 里链不种入——排除纪律对链同颗生效）', async () => {
+    const tree: Tree = {
+      '': { dirs: [dir('src'), dir('node_modules')], files: [file('README.md')] },
+      src: { dirs: [], files: [file('src/a.v')] },
+      node_modules: { dirs: [dir('node_modules/pkg')], files: [] },
+      'node_modules/pkg': { dirs: [], files: [file('node_modules/pkg/x.js')] },
+    };
+    const out = await walkContextTree(lister(tree), 'node_modules/pkg/x.v');
+    expect(out.files).toEqual(['README.md', 'src/a.v']);   // 排除面一颗不进（链也不带路）
+    expect(out.truncated).toBe(false);
+  });
+
+  it('F16：focus 深过帽＝depth 注记照实（链祖先深过 SCAN_DEPTH 时 truncatedBy=depth）', async () => {
+    const tree: Tree = { '': { dirs: [dir('src')], files: [file('README.md')] }, src: { dirs: [], files: [file('src/a.v')] } };
+    const deep = ['src', ...Array.from({ length: SCAN_DEPTH + 2 }, (_, i) => `d${i}`), 'x.v'].join('/');
+    const out = await walkContextTree(lister(tree), deep);
+    expect(out.truncated).toBe(true);
+    expect(out.truncatedBy).toBe('depth');   // 树够不到焦点那层——照实注，⛔ 静默装够着
+    expect(out.files).toContain('src/a.v');  // 够得到的部分照收
+  });
+
+  it('F16：非根目录 RPC 炸＝该颗当空走（链种入的焦点祖先可能已不在盘上——新档未存盘/已删档，⛔ 赔整棵树）', async () => {
+    const tree: Tree = {
+      '': { dirs: [dir('src')], files: [file('README.md')] },
+      src: { dirs: [], files: [file('src/a.v')] },
+    };
+    const boom = async (p: string): Promise<ContextChildren> => {
+      if (p === 'src/gone') throw new Error('RPC 炸');
+      return tree[p] ?? { dirs: [], files: [] };
+    };
+    const out = await walkContextTree(boom, 'src/gone/new.v');
+    expect(out.files).toContain('README.md');
+    expect(out.files).toContain('src/a.v');
+    expect(out.truncated).toBe(false);
+  });
 });
 
 describe('workbenchFocus（块⑤：当前文件/选区台账）', () => {
@@ -135,6 +212,20 @@ describe('collectAgentContext（块⑤：采集壳）', () => {
     const boom = await collectAgentContext(async () => { throw new Error('RPC 炸'); });
     expect(boom.focus?.path).toBe('c.v');       // focus 不陪树殉
     expect(boom.tree).toBe(null);
+    unregisterSourceEditor('src:c.v');
+  });
+
+  it('F16：collectAgentContext 接线——focus 现读传进走查（树帽裁切序跟焦点走）', async () => {
+    const tree: Tree = {
+      '': { dirs: [dir('docs')], files: [file('README.md')] },
+      'src/app': { dirs: [], files: [file('src/app/c.v')] },
+      docs: { dirs: [], files: [file('docs/g.md')] },
+    };
+    registerSourceEditor('src:c.v', { path: () => 'src/app/c.v', selection: () => null });
+    setActiveSourcePanel('src:c.v');
+    const out = await collectAgentContext(lister(tree));
+    expect(out.focus?.path).toBe('src/app/c.v');
+    expect(out.tree?.files[0]).toBe('src/app/c.v');   // 焦点邻域先收（没接线时根先——src/app 根本不在 BFS 面上）
     unregisterSourceEditor('src:c.v');
   });
 });

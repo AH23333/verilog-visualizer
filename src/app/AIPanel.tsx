@@ -60,7 +60,7 @@ import {
   type ChatModelRunResult,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
+import { MarkdownTextPrimitive, memoizeMarkdownComponents } from '@assistant-ui/react-markdown';
 import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
 import { errorLine, approvalPointerLine, doneFailureLine } from './agentEventLines';   // F22：两脸共用翻译件
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
@@ -594,25 +594,36 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
   );
 }
 
+/** F23（15 号档甲·性能）：markdown components 提模块级**恒定身份**——旧形是 MarkdownText()
+ *  JSX 里的内联字面量：每拍 render 造新对象＋新箭头函数，MarkdownRenderer（memo(ReactMarkdown)）
+ *  的浅比逐键比函数身份⇒每拍必失败＝整棵 markdown 子树重挂，流式期间每 token 一拍全量重渲染。
+ *  修＝memoizeMarkdownComponents（包内现成件，此前没接上）：模块级造一次，且每颗组件按块
+ *  memo（按 hast 节点深比）——流式追加只重渲染变块，稳定身份逐块复用。内层组件不接 `node`
+ *  （包的 WithoutNode 包装层已剥——react-markdown 递下来的 hast 节点在 memo 比较面用掉）。 */
+const markdownComponents = memoizeMarkdownComponents({
+  h1: (p) => <h3 {...p} style={{ fontSize: 13.5, margin: '8px 0 4px' }} />,
+  h2: (p) => <h4 {...p} style={{ fontSize: 13, margin: '8px 0 4px' }} />,
+  h3: (p) => <h4 {...p} style={{ fontSize: 12.5, margin: '6px 0 3px' }} />,
+  a: (p) => <a {...p} target="_blank" rel="noreferrer" style={{ color: 'var(--ide-link)' }} />,
+  pre: (p) => (
+    <pre {...p} style={{ background: 'var(--ide-input)', padding: 8, borderRadius: 6, overflowX: 'auto', fontSize: 12, margin: '4px 0' }} />
+  ),
+  table: (p) => <table {...p} style={{ borderCollapse: 'collapse', margin: '4px 0' }} />,
+  th: (p) => <th {...p} style={{ border: '1px solid var(--ide-border-strong)', padding: '2px 6px' }} />,
+  td: (p) => <td {...p} style={{ border: '1px solid var(--ide-border-strong)', padding: '2px 6px' }} />,
+});
+/** 容器参同 F23：恒定身份（旧形每拍新对象＝同样的浅比失败面）。 */
+const markdownContainerProps: { style: React.CSSProperties } = { style: { fontSize: 12.5, lineHeight: 1.55, overflowWrap: 'anywhere', margin: 0 } };
+
 /** 流式 markdown（@assistant-ui/react-markdown 的现成件——⛔ 手搓渲染器）。窄栏排版：标题降两档、
- *  代码块/表格在 300px 里横向滚；smooth 关掉＝到什么渲染什么（动画美化不冒充事件流）。 */
+ *  代码块/表格在 300px 里横向滚；smooth 关掉＝到什么渲染什么（动画美化不冒充事件流）；
+ *  components/containerProps 用模块级恒定身份（F23——渲染拍间的浅比要过得了）。 */
 function MarkdownText() {
   return (
     <MarkdownTextPrimitive
       smooth={false}
-      containerProps={{ style: { fontSize: 12.5, lineHeight: 1.55, overflowWrap: 'anywhere', margin: 0 } }}
-      components={{
-        h1: ({ node: _n, ...p }) => <h3 {...p} style={{ fontSize: 13.5, margin: '8px 0 4px' }} />,
-        h2: ({ node: _n, ...p }) => <h4 {...p} style={{ fontSize: 13, margin: '8px 0 4px' }} />,
-        h3: ({ node: _n, ...p }) => <h4 {...p} style={{ fontSize: 12.5, margin: '6px 0 3px' }} />,
-        a: ({ node: _n, ...p }) => <a {...p} target="_blank" rel="noreferrer" style={{ color: 'var(--ide-link)' }} />,
-        pre: ({ node: _n, ...p }) => (
-          <pre {...p} style={{ background: 'var(--ide-input)', padding: 8, borderRadius: 6, overflowX: 'auto', fontSize: 12, margin: '4px 0' }} />
-        ),
-        table: ({ node: _n, ...p }) => <table {...p} style={{ borderCollapse: 'collapse', margin: '4px 0' }} />,
-        th: ({ node: _n, ...p }) => <th {...p} style={{ border: '1px solid var(--ide-border-strong)', padding: '2px 6px' }} />,
-        td: ({ node: _n, ...p }) => <td {...p} style={{ border: '1px solid var(--ide-border-strong)', padding: '2px 6px' }} />,
-      }}
+      containerProps={markdownContainerProps}
+      components={markdownComponents}
     />
   );
 }

@@ -26,6 +26,7 @@ import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approva
 import { flatDiffLines, clipFlatDiff, type FlatDiffLine } from '../../app/diffReview';
 import { pushOverlay, popOverlay, OVERLAY_LAYERS } from '../../app/overlayStack';
 import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from './desktop';
+import { isSettled, markSettled } from './approvalSettledLedger';   // F17：结算账持久段（重载/逐出后桥侧重投⛔ 鬼卡）
 
 interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string, caller?: string, diff?: unknown }
 
@@ -115,19 +116,9 @@ let installed = false;
 let ocInstalled = false;
 
 // ── R497 P0-2（wb34 UI 全面深度审查）：结算/堆叠/排队账 ─────────────────────────
-/** 已结算的审批 id（回执成功、NOT_FOUND 已被结算、失败脸都算）——桥侧重发同 id ⛔ 再出鬼卡
- *  （wb34 P1#5：答完的案又弹一张「还能点」的卡＝骗人再答）。 */
-const settledIds = new Set<string>();
-/** settledIds 帽：长跑窗审批会话几十颗封顶——帽防无界（最老先出，Set 保插入序）。 */
-const SETTLED_IDS_CAP = 400;
-
-function markSettled(id: string): void {
-  settledIds.add(id);
-  if (settledIds.size > SETTLED_IDS_CAP) {
-    const oldest = settledIds.values().next().value;
-    if (typeof oldest === 'string') settledIds.delete(oldest);
-  }
-}
+// F17（15 号档甲·幂等）：结算账搬进 approvalSettledLedger（localStorage 持久段——重载/长会话
+// 逐出后桥侧重投 ⛔ 重挂还能点的鬼卡）；本文件只留接线：两 dock 的闸（isSettled）＋settle 两臂
+// 的记账（markSettled——ok/fail 都记，失败脸那族恰是桥侧还会重投的那族）。
 
 // F9（15 号档甲·存档）：审批结算广播。流内指路线（AIPanel 那行「⚠ 等待审批：…——审批浮卡在
 // 屏幕右下角。」落盘存档）的回收真源——settle.ok（应答回执落地）那一刻广播 {approvalId,
@@ -464,7 +455,7 @@ export function installApprovalDock(): void {
     const e = d.event;
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
     if (document.querySelector('[data-vv-approval=' + JSON.stringify(e.approvalId) + ']')) return; // 重复事件⛔ 叠两张
-    if (settledIds.has(e.approvalId)) return; // 已结算的案重发⛔ 鬼卡（R497 P0-2／wb34 P1#5：答完还能再答）
+    if (isSettled(e.approvalId)) return; // 已结算的案重发⛔ 鬼卡（R497 P0-2／wb34 P1#5：答完还能再答；F17：账持久——重载/逐出后也拦得住）
     // §2.3 第二梯队（工程外三档）：choices 在场＝ask 档三选一授权卡（本会话允许/永久允许/拒绝）；
     // outside 在场而 choices 缺席＝auto 档破坏性的二值警示卡。同一颗 op、同一张卡——verdict 域扩展（⛔ 第三套审批）。
     const choices = Array.isArray(e.choices) && e.choices.length ? e.choices : null;
@@ -543,7 +534,7 @@ export function installOcApprovalDock(): void {
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
     const cardId = 'oc-' + e.approvalId;
     if (document.querySelector('[data-vv-approval=' + JSON.stringify(cardId) + ']')) return; // 重复事件⛔ 叠两张
-    if (settledIds.has(cardId)) return; // 已结算的案重发⛔ 鬼卡（R497 P0-2／wb34 P1#5：答完还能再答）
+    if (isSettled(cardId)) return; // 已结算的案重发⛔ 鬼卡（R497 P0-2／wb34 P1#5：答完还能再答；F17：账持久——重载/逐出后也拦得住）
     const facts = factsOf({ approvalId: e.approvalId, tool: e.tool ?? '', facts: e.facts });
     const rendered = renderApprovalFacts(facts, t);
     showApprovalCard({

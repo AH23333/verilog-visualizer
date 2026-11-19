@@ -68,22 +68,51 @@ export interface ContextChildren {
  * BFS 全树走，文件收进清单（稳定序＝走查序），帽咬即停＋点名是哪颗。
  * 跳目录集与深度帽吃 quickOpen 同一颗判据（⛔ 第二套）；返回 null 只有一种：根那一枪就炸
  * （调用方 catch 后 tree 照实缺席）。
+ *
+ * F16（15 号档甲·预算）两刀面：
+ *  · 深度判在**发枪前**——旧形波内 8 枪先烧 RPC（Promise.all 之后）再判深度丢结果：深层目录
+ *    堆着每波白烧一轮。现在深目录根本不进队（深度 ≥SCAN_DEPTH 的子目录进队前即弃，RPC 零烧）。
+ *  · focus 链预载——活动文件的祖先目录链（深度 <SCAN_DEPTH、不穿排除集者）先进队，BFS 先走
+ *    焦点邻域：200 文件帽若咬，咬在非焦点面（Cursor 采集对活动文件置顶同族）。seen 防重访：
+ *    链种入的目录稍后会被父层子目录再发现推一次（⛔ 双录两份文件）。focus 段独立恒保照旧——
+ *    这里只是树帽的裁切序，主承诺不哑。
  */
 export async function walkContextTree(
   listChildren: (path: string) => Promise<ContextChildren>,
+  focusPath?: string | null,
 ): Promise<ContextTree> {
-  const queue: string[] = [''];
+  const seen = new Set<string>(['']);
+  const queue: string[] = [];
   const files: string[] = [];
   let visited = 0;
   let stoppedBy: 'files' | 'dirs' | null = null;
   let depthSkipped = false;
+  // F16：focus 链预载——祖先目录逐级种进队首（根殿后补在链尾：焦点邻域先走，200 帽若咬咬在
+  // 非焦点面）；穿排除目录/深过帽到界止步（排除与深度是全树同一颗尺，对链同样生效——链不能
+  // 带 BFS 走不进去的地方）。
+  if (typeof focusPath === 'string' && focusPath !== '') {
+    const parts = focusPath.split('/').filter(Boolean);
+    for (let i = 1; i < parts.length; i++) {
+      if (isExcludedDirName(parts[i - 1])) break;
+      if (i >= SCAN_DEPTH) { depthSkipped = true; break; }
+      const rel = parts.slice(0, i).join('/');
+      seen.add(rel);
+      queue.push(rel);
+    }
+  }
+  queue.push('');
 
   while (queue.length > 0 && !stoppedBy) {
     const wave = queue.splice(0, CONTEXT_TREE_CONCURRENCY);
-    const results = await Promise.all(wave.map((dir) => listChildren(dir)));
+    // F16：allSettled——根那一枪炸仍整颗 null（旧约不动）；其余目录炸＝该颗当空走。链种入的
+    // 焦点祖先可能已不在盘上（新档未存盘/已删档）——旧形 Promise.all 会为它赔上整棵树。
+    const settled = await Promise.allSettled(wave.map((dir) => listChildren(dir)));
+    const results: ContextChildren[] = settled.map((r, i) => {
+      if (r.status === 'fulfilled') return r.value;
+      if (wave[i] === '') throw r.reason;
+      return { dirs: [], files: [] };
+    });
     for (let i = 0; i < wave.length; i++) {
-      const dir = wave[i];
-      if (dir !== '' && dir.split('/').filter(Boolean).length >= SCAN_DEPTH) { depthSkipped = true; continue; }
       visited++;
       for (const f of results[i].files) {
         if (files.length >= CONTEXT_TREE_FILE_CAP) { stoppedBy = 'files'; break; }
@@ -92,6 +121,9 @@ export async function walkContextTree(
       if (stoppedBy) break;
       for (const d of results[i].dirs) {
         if (isExcludedDirName(d.name)) continue;   // 与 quickOpen/scan_rels 同一颗排除集（⛔ 第二把尺）
+        if (seen.has(d.rel)) continue;             // F16：链种入的目录防重访
+        if (d.rel.split('/').filter(Boolean).length >= SCAN_DEPTH) { depthSkipped = true; continue; }   // F16：深度判挪发枪前——深目录不进队（旧形白烧 RPC 再丢）
+        seen.add(d.rel);
         queue.push(d.rel);
       }
     }
@@ -113,7 +145,7 @@ export async function collectAgentContext(
   const focus: FocusInfo | null = currentFocus();
   let tree: ContextTree | null = null;
   try {
-    tree = await walkContextTree(listChildren);
+    tree = await walkContextTree(listChildren, focus?.path ?? null);   // F16：focus 链预载——树帽的裁切序跟焦点走
   } catch { /* 走树炸＝段缺席（sidecar 排版只渲染在场的段），⛔ 拦发话 */ }
   return { focus: focus ? { path: focus.path, selection: focus.selection } : null, tree };
 }

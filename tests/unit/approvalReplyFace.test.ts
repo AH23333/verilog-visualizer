@@ -6,7 +6,8 @@
  *  ② 卡面接线：settle 双口（成功收卡/失败原位转脸——⛔ 点钮即收卡后只剩 console）、钮灭不收卡、
  *     键盘路径（role=dialog＋初始焦点＋Enter 默认钮＋Tab 圈内＋Esc 归路由器——wb34 P1#2）、
  *     z 单账（⛔ 手写 2300+stack）；
- *  ③ settledIds：已结算的案重发⛔ 鬼卡（答完还能再答＝wb34 P1#5）；含帽防无界；
+ *  ③ settledIds→approvalSettledLedger（F17·15 号档甲：账持久化——重载/逐出后桥侧重投⛔ 鬼卡）：
+ *     已结算的案重发⛔ 鬼卡（答完还能再答＝wb34 P1#5）；含帽防无界＋TTL；
  *  ④ 堆叠帽：视口装不下进排队＋排队数明示（第 N+1 张滑出视口⛔——wb34 P1#4）；
  *     relayout 按可见卡数组定位（⛔ stack 计数只增不减＝收卡留缺口）；
  *  ⑤ en 键在册（i18n 完备性闸的抓漏位）。
@@ -93,13 +94,19 @@ describe('② 卡面接线（P0-2：回执失败原位出真话——⛔ 点钮�
   });
 });
 
-describe('③ settledIds：已结算的案重发⛔ 鬼卡（wb34 P1#5——答完还能再答）', () => {
+describe('③ settledIds→approvalSettledLedger（F17·15 号档甲：账持久化——重载/逐出后桥侧重投⛔ 鬼卡）', () => {
   const src = read('src/lib/host/approvalClient.ts');
-  it('两 dock 都查账＋结算两臂（ok/fail）都记账＋含帽防无界', () => {
-    expect(src).toContain('if (settledIds.has(e.approvalId)) return;');
-    expect(src).toContain('if (settledIds.has(cardId)) return;');
+  it('两 dock 都查账＋结算两臂（ok/fail）都记账', () => {
+    expect(src).toContain("import { isSettled, markSettled } from './approvalSettledLedger';");
+    expect(src).toContain('if (isSettled(e.approvalId)) return;');
+    expect(src).toContain('if (isSettled(cardId)) return;');
     expect(src.match(/markSettled\(opts\.id\);/g)?.length).toBe(2);
-    expect(src).toContain('SETTLED_IDS_CAP');
+  });
+  it('持久段在册：localStorage 落账＋帽 400＋TTL 30min（＞桥侧 540s 重投窗）——ledger 本体', () => {
+    const ledger = read('src/lib/host/approvalSettledLedger.ts');
+    expect(ledger).toContain("const SETTLED_KEY = 'vv-ai-approval-settled';");
+    expect(ledger).toContain('export const SETTLED_IDS_CAP = 400;');
+    expect(ledger).toContain('export const SETTLED_TTL_MS = 30 * 60 * 1000;');
   });
 });
 
