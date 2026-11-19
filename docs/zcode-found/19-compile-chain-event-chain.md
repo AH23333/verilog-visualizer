@@ -1,0 +1,70 @@
+# 审查⑲：编译链双引擎＋fs 事件链逐行级深审（只读深度审查）
+
+- 审查快照：分支 `agent` · HEAD `5a87f9b`（R513+）· 2026-11-20
+- 口径：**绝对只读**；编译链（shared/compileClosure.ts 242 行 JS 正本 × protocol.rs closure_job Rust 镜像**逐行对账**＋verilog.ts 513 行 worker 管线＋useHostCompile/bridgeCompile/autoRecompile）＋fs 事件链（main.rs watcher→fsChanged→消费方扇出）＋懒装载（globals.ts）；防重复基线＝02/03/14/15/16/17 号档＋VERIFY-R468；已修不重报＝R152 绑定权威、双读收口（dfa0d54）、R452、worker 化、CO-H1 看门狗、R468 nonce/指纹
+- **总计 12 条：P2 × 3（E1/E2/E10），P3 × 9**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**
+
+## 总评（编译链总体判断）
+
+**双引擎一致率 ≈80%，核心语义面 100% 同构**（绑定权威/三层键回落/五族错误文案逐字同串/链折叠/TOCTOU 快照/去重/合成名/parse 三族手写镜像——逐点核过等价）。分歧全部集中在**「JS 先修、Rust 镜像没跟」一族**：E1 是 R482 收口没随镜像（且 Rust 注释自称照抄，钉死过期快照——正是 A-2 族的经典形状）；E2 是 R481/#224 的 IO 归一化没进 Rust 名册且无两壳夹具兜底。两颗 P2（E1/E2）都有 agent 可达的 MCP 消费面（compile.closure/物化/绑定审计）——同一工程「画布说行、agent 说不行」或反指顶层。
+
+**最脆一环不在闭包引擎的共享逻辑，在单车道 worker 客户机的两颗脸**：E10（recompute 窗内 CompileBusy＝两枪全丢＋画布清台——唯一把用户日常操作流打进空白画布的路径）与 E9（装载失败混成 120s 假超时）。CO-H1 看门狗把「永挂」收掉之后，这两颗是编译链仅剩的「点了没反应/反应错」残留面。fs 链结构性健康（无路径推送＋固定尾窗＋各消费方世代闸咬合），剩 E11 丢失面与 E12 搜索陈旧两颗 P3 小刀。
+
+**阳性面**：shapeCompileOutputs 防御完整（JSON.parse 炸→裹装/modules 缺→拦/冲突复跑/翻译链）、parseMissingModules 版本漂移只降文案质不降正确性、srcFileMap 键形两路同源、FS 残留取消/超时全灭、closureSignature 指纹（R468 后含错误面）碰撞面 ~2⁻³² 可忽略、闸序 disposed/isOn/waitingCompile/pending 四闸回环闭合、懒装载 promise 备忘录 StrictMode 安全。
+
+## 一、双引擎逐行对账（A-2 族实证）
+
+**一致面**（逐点核过等价，不展开）：normalizeRel↔normalize_rel · dir 探针＋bindings_chain 链折（layer_fold↔layerFold 含空值删除与前缀键宿主段折叠逐字同构）· 三层键回落（KEY_SEP="::"）· **五族错误文案逐字同串**（BINDING_MISSING/UNRESOLVED_RECORD×2/UNRESOLVED_REF/SCHEMA_INVALID/ENTRY_UNREADABLE，含「无」兜底与 >4 加「…」）· **TOCTOU 快照已继承**（read_def_cached 每实档每轮一读＋正文随单入队 ⇔ compileClosure.ts:102-111/183/197）· seen/synthSeen 小写去重与入口预登记 · 合成名剥一尾＋`.inst.v` · parse 三族手写镜像（参数组一层/实例数组/原语表全对齐）· str_of↔String(v||'') 标量面。
+
+### 分歧清单
+
+**E1【P2·镜像过期】入口正文语义：R482 收口未随镜像**——compileClosure.ts:127-129（`if (item.name === entry) entryText = content`，R482 明注 ⛔ 真值性）vs protocol.rs:6871（`if entry_text.is_empty()`＝旧形），且 protocol.rs:6851 注释自称「照抄 JS 旧怪癖」——JS 已不是那个形状，注释钉死了一颗过期快照。后果：空入口＋有依赖 ⇒ Rust 的 entry_text 被第一颗依赖文件正文顶替 ⇒ top_module 取依赖文件首模块（:6944-6949）；JS 回落 entryBase。用户可见：MCP compile.closure 对 agent 交错顶层名；materialize_bindings_at（:7053-7060）用同一 top_module 做 inst.retain 过滤 ⇒ 顶层实例固化判据连带走偏。
+
+**E2【P2·两壳分叉】`.djs` IO 变体归一化缺失**——djsVerilog.ts:95-110（Button/NumEntry/Clock→Input、Lamp/NumDisplay/Display7→Output，R481/#224，归一化**先于**支持面检查）vs protocol.rs:6660-6663 DJS_SUPPORTED（14 型，无四变体、无归一化）＋djs_to_verilog_errors:6960-6978。同一颗含这四变体的部件：画布编译路照常转 IO 参与综合；MCP compile.closure／bindings.audit／物化报「含不支持参与编译的器件」。佐证＝protocol.rs 自己的 graph 角（:3963-3967）已认这批等价——闭包角漏名册；且**仓内无 djsVerilog 两壳夹具**（无 djsVerilogFixtures.json），cargo 那格钉的是「明显不支持器件」，钉不住这族。
+
+**E3【P3·坏档脸分叉】坏损部件子图：JS 抛、Rust 折错**——djsVerilog.ts:263 无 n 守卫（cells 为对象/含 null 即 TypeError）＋compileClosure.ts:220 的 djsToVerilog 调用无 try/catch ⇒ 整个 compile promise reject→useHostCompile 通用 catch→画布清台＋"Cannot read properties of null" 冒充诊断；Rust 侧全兜折成 bindingError。同一输入两壳两种脸。
+
+**E4【P3·等价抽取破角】celltype 撞原语词**——JS 路合成体要被 parseVerilogInstances 复扫，原语表挡 id1（verilogParseLite.ts:5-14）⇒ celltype 名为 and/wire/assign… 的 Subcircuit 提不出实例；Rust djs_part_instances 无原语表滤（protocol.rs:6694-6695）⇒ 提得出 ⇒ 凭空 BINDING_MISSING/进物化口粮。「等价论证」（djs_part_instances 头注 :6665-6670）在撞名这一族不成立。
+
+**E5【P3·读面无帽】closure_job 读面零字节帽**——read_def_cached（protocol.rs:6833）＋部件读（:6917）无帽无域闸；JS 侧同一步走 readSource RPC＝2MB 帽＋域界。MCP compile.closure 是免审批读工具 ⇒ 闭包内一颗巨型 .v＝无帽读进内存且 def_cache＋files 双份持有。
+
+**E6【P3·性能面未登记】Rust 镜像无批量预取无 partCache**——compileClosure.ts:135-163 readTexts 批＋:113/206-210 partCache；Rust 逐颗 fs 读、.djs 按 (part,inst) 对重复读（:6916 每对+1）vs JS 每部件一读；头注未声明「有意省略」——reads 计数语义两壳不可比。
+
+脚注（不值 E 号）：绑定值坏型 str_of 产 JSON 字面 vs JS "[object Object]"（同折 UNRESOLVED_REF、文案不同）；id8 截断 UTF-16 码元 vs chars() 天体平面差。
+
+## 二、worker 管线／shapeCompileOutputs／parseMissingModules
+
+**E7【P3·注入面破自家戒】topModule 裸拼进 yosys 脚本**——verilog.ts:253-254 `hierarchy -top ${topModule}` 无转义；来源链 compileClosure.ts:236←bridgeCompile.ts:30 `cfg.compile.topModule`（设置自由文本）→useHostCompile.ts:92。换行即可注入任意后续 yosys 脚本行（wasm MEMFS 内无宿主逃逸）；本文件 :124-125 白名单纪律明写「⛔ 把设置里的自由文本拼进命令行/脚本」，parseYosysOptions（:147-164）只护住 yosysOptions 一维——**topModule 恰是漏点**。文件名侧安全。
+
+**E8【P3·双日志】worker 路失败＝日志上两遍**——成功路有 `if (!compileWorkerAvailable())` 闸防结尾整倒（useHostCompile.ts:166-167）；**catch 路无闸**：onLogLine 已逐行流入（:153），失败时 err.yosysLog＝同一份全量再 append（:191→:203）。
+
+**E9【P3·假超时】worker 装载失败混入挂死脸**——客户机只挂 onmessage（verilogWorkerClient.ts:118-133），worker 对象的 error 事件（脚本 404/装载失败）无人接 ⇒ 静默直到 CO-H1 120s 咬出 CompileTimeout，hint「超大工程可调大」误导归因。构建/部署残缺的唯一表现是一颗 120s 假超时。
+
+**防御面结论（阳性）**：shapeCompileOutputs（verilog.ts:362-424）防御完整 · parseMissingModules（:457-474）版本漂移只降文案质 · srcFileMap 键形两路同源 · 主/worker 路结果形状一致 · FS 残留取消/超时全灭 · callMain 死模块复用角近不可达（脚注）。
+
+## 三、autoRecompile 世代闸
+
+**E10【P2·竞窗双输】recompute 窗内的 CompileBusy＝两枪全丢＋画布清台**——autoRecompile.ts:69 `isCompiling()` 判后、:71 `await deps.recompute()`（N 枪 RPC 数百 ms）期间用户手动起编（compiling=true）⇒ recompute 返回后指纹变→:76 push→compile()（useHostCompile.ts:77 先 ++seqRef＝**手动那枪的 mySeq 作废**）→startWorkerCompile 撞 inFlight 抛 CompileBusy（verilogWorkerClient.ts:146-147）→catch（:188-208）**setCircuitJson(null) 清台**＋把「已有编译在飞」当编译失败上 Problems。净结果：手动＋自动两枪全不落、画布空白、报错词指错方向。触发＝「保存→300ms 防抖→recompute 进行中点编译」日常流。测试面：compileWorker.test 钉了客户端抛、autoRecompile.test 钉了 isCompiling 闸——**跨模块这个窗无人钉**。修法：push 前复读 isCompiling 转 waitingCompile，CompileBusy 在 useHostCompile 折成放弃等待而非失败脸。
+
+**指纹闸（阳性）**：closureSignature djb2 32 位＋颗数、只对上一张比——碰撞 ~2⁻³² 可忽略；分隔符消歧有夹具钉；bindingErrors/anchors 已进指纹（R473）；bindingRefs 缺席无活洞。
+
+**闸序（阳性）**：disposed 三处回环、isOn 现读（R242）、waitingCompile 单比特由 onCompileEnd 消化、pending finally 补跑不自转；双窗叠加＝300-700ms 延迟设计内；换根 handle.dispose 干净。
+
+## 四、fs 事件链（main.rs watcher → fsChanged → 扇出）
+
+**E11【P3·丢事件面】notify 错误事件只留痕不补发**——main.rs:524 `Ok(Err(e)) => eprintln!(…)`：Windows ReadDirectoryChangesW 缓冲溢出（大构建真实可达，notify 以 Err 报**事件已丢**）时收账线程吞掉、不发 fsChanged ⇒ 清单/符号索引/quick-open/源码格基线/画布 autoRecompile 全停在旧态，直到下一发无关事件才醒。02 号档登记的是通道无界内存面，这颗**丢失面**未登记。修法：Err 支也点一发 on_change（消费者本就是「工程变了→重读」语义，误报无害）。
+
+**E12【P3·扇出缺腿】搜索结果无失效腿**——fsChanged 扇出（IdeShell.tsx:2185-2198）＝reload＋quickDirty＋invalidateSymbolIndex＋notifyFsTick；searchSession 只有换根才清（:2156），SearchView 无 onFsTick 订阅 ⇒ 外部改盘后命中集陈旧：点击跳陈旧行号（SearchView.tsx:334-335）；单处替换有内容比对守卫（:136-139）不误写。对照 VS Code search live-update。
+
+**阳性核对**：rename→deleted+created 事件形状无害（推送无路径＝全量重读语义；目录重命名子事件被 400ms 定尾窗并一发；表腿 :507 窗内攒齐）· root-swapped 专用 kind 绕防抖直走重置（:2190-2192）· watcher 收工自然 · IdeShell reload listSeq＋alive 守卫慢回包不盖新 · emit 失败可接受。
+
+## 五、懒装载（globals.ts）
+
+无新病（阳性备案）：在飞 promise 记忆＋失败清档可重试＝StrictMode 双挂共享同一注入 · onload 后 probe 全局 · nonce 借用有文档 · 失败错误面诚实。两颗脚注级：①injectGlobalScript 无超时（主线程路才可达，worker 路被编译看门狗兜住）②失败重试 head 留旧 tag（无害）。
+
+## 修复排期建议
+
+1. **E10（P2·竞窗双输）**：push 前复读 isCompiling 转 waitingCompile＋CompileBusy 折放弃——日常流唯一打到空白画布的路径
+2. **E1/E2（P2·双引擎分叉）**：closure_job 补 R482 入口语义＋IO 变体归一化名册（补 djsVerilog 两壳夹具同批）——「画布说行 agent 说不行」两格
+3. **E9/E7（P3）**：worker error 事件接线（假超时根拔）＋topModule 校验（白名单纪律补最后一维）
+4. **P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache·E8 失败日志闸·E11 Err 支补发·E12 搜索失效腿

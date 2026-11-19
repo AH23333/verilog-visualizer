@@ -16,6 +16,12 @@
 - 分区文件：[15-ai-panel-line-level.md](./15-ai-panel-line-level.md)（**甲 24＋乙 23：P2×7**——F1 取消竞态无头执行窗/F2 file_edit 谎言收口卡/F3 错误双通道＋R1 result 错误文案盲/R2 claude 臂缺 --verbose 未真机/R14 opencode 臂 bash 全 allow/R21 读面 junction 逃逸）
 - 两路总评：前端链最脆＝「取消竞态」（F1 abort 监听后注册＝无头执行窗，一颗修三症状）＋「配对键」（command 配对/file_edit 不配/错误双通道——toolCallId 真源未立）；Rust 栈最脆＝**claude 臂无真机 E2E**（R2 一发真机同时证/伪四颗）＋**成链攻击路径**（R21 读面 junction 逃逸 × R14 opencode bash 全免卡＝下载工程→注入→读外→送外全程零卡——两刀各自独立可修）；审批链一处一行修（R16 毒锁恢复三处）；两套账（影子检查点×快照网）核过不互踩，唯一撞面＝undo-edit 包跨 rewind 存活（R20 半颗对账刀）
 
+## 第五轮（2026-11-20，HEAD 5a87f9b R513+）：画布引擎＋编译链双引擎＋fs 事件链三面
+
+- 方法：双路并行只读深审（**⑱ 画布引擎面**——SandboxCanvas 3804 行全读＋Canvas 1200＋九件 lib/canvas＋新内核五件〔graphModel/graphAnalysis/graphCdc/graphTiming/graphImpact/graphDrc/graphHierarchy/graphExpr/circuitsEdit/circuitsPatch〕＋protocol.rs 镜像／**⑲ 编译链双引擎＋fs 事件链**——compileClosure.ts × closure_job 逐行对账＋verilog.ts worker 管线＋autoRecompile 世代闸＋watcher 扇出＋懒装载）
+- 分区文件：[18-canvas-engine.md](./18-canvas-engine.md)（**12 条：P2×5**——C1 空白右键导出三口冻结首帧闭包/C2 graph.cdc 同域 DFF 环链走挂死两翼同形/C3 Subcircuit mirror 不走还原链/C4 Annotation attrs 还原缺角＝faithful 链最后两缺角/C5 staticPorts Mux 行数 2^selw 烧穿帽假自认；总评＝最脆是 faithful 逐字节还原链的缺角不是主干，内核两翼「坏也一起坏」夹具网对挂死类结构性失明）· [19-compile-chain-event-chain.md](./19-compile-chain-event-chain.md)（**12 条：P2×3**——E1 closure_job 入口语义 R482 未随镜像/E2 .djs IO 变体归一化缺失两壳分叉/E10 recompute 窗 CompileBusy 两枪全丢画布清台；双引擎一致率 ≈80% 核心语义 100% 同构；最脆＝单车道 worker 客户机两颗脸）
+- 第五轮销账对齐：15 号档现役 13 条开放未动；四+五两轮新增 26 条待施工——在岗代理施工队列续弹
+
 ## 第四轮（2026-11-20，HEAD cc665bd R513+）：UI/MCP 双面逐行深审
 
 - 方法：双路并行只读深审（**⑯ UI 逐行级**——IdeShell 3122 行全读＋11 件壳组件＋机械核查落钉〔i18n 298 键比对 0 缺/isComposing 全仓 0 命中/z-index 层谱/ARIA dist 实读〕／**⑰ MCP 全量逐颗**——名册 76 颗一颗不漏五问审计〔校验/confinement/审批/错误面/审计账〕＋协议层＋两壳镜像对账）
