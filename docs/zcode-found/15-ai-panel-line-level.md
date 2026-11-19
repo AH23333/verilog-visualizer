@@ -79,8 +79,10 @@
 ### CheckpointDock/CheckpointDialog/overlayStack
 
 **F19【P3·Esc 误路由】审批卡含焦点时 Esc 同时 deny 在途审批**——overlayStack.ts:47-63（capture 相从顶找含焦点浮层 stopPropagation）＋approvalClient.ts:401（挂卡即 focus 主钮）＋CheckpointDialog.tsx:49-53：回滚审批卡在屏＋按 Esc＝**deny 被点＋对话框关不上**，回滚枪无声被拒。修法：Esc 路由按浮层栈顶归属，不按焦点归属。
+- ✅ **已修（R511，2026-11-19）**：escRouteFor 纯函数——焦点落在任一在册浮层＝Esc 归**栈顶**（最新一层），⛔ 焦点所在那颗；焦点全不在册（palette/quickInput）＝null 不抢（非模态语义保留）；CheckpointDialog 进浮层栈注册（裸 document 监听留作兜底）。checkpointEscRoute.test.ts 行为级五案＋接线钉（变异四刀：MUT-F19A/B/C/D 全红）。
 
 **F20【P3·超时】15s 假警报＋迟到 rewound 被丢＝屏幕线程与 server 会话分叉**——CheckpointDock.tsx:120-127（15s 判负）＋:62-64（迟到 rewound 丢）；大会话 revert >15s＝假警报＋线程不截枝＋后续回滚 userOrdinal 对账错位。修法：落定以事件为准。
+- ✅ **已修（R511，2026-11-19）**：15s timer 只喊一声「还在等（慢回滚不是失败，落定以事件为准）」——pending/busyId 都不撤（迟到 rewound 照收：截枝/读数/存档全走）；rewound 按 cpId 对账（他枪/迟到他枪 ⛔ 冒领；cpId 缺席＝旧 sidecar 形状照收）；句换 en 键零残留（变异三刀：MUT-F20A/B/C 全红）。
 
 ### ChatPanel.tsx（休眠脸）
 

@@ -9,6 +9,34 @@
 
 ---
 
+## [R511] — 2026-11-19 F19/F20 检查点 UI——Esc 误路由＋超时假警报（zcode-found 15 甲）
+
+> zcode-found 15 号档 P3 存量批三（排期建议第 6 条「F19/F20 检查点 UI」组）：**F19**
+> （Esc 误路由）旧形「capture 相从顶找**含焦点**浮层」在「审批卡挂卡即 focus 主钮＋
+> CheckpointDialog 后开」时＝按 Esc 把卡 deny 掉＋stopPropagation 拦死对话框自己的
+> 监听——「deny 被点＋对话框关不上」，回滚枪无声被拒。修＝路由按浮层栈顶归属：
+> escRouteFor 纯函数（焦点落在**任一**在册浮层＝归**栈顶**最新一层，⛔ 焦点所在那颗；
+> 焦点全不在册〔palette/quickInput〕＝null 不抢——审批卡非模态语义保留）＋
+> CheckpointDialog 进浮层栈注册（pushOverlay/popOverlay 同 id 一进一出，面板＝焦点
+> 锚；裸 document 监听留作兜底——焦点全不在册时本层自己关得上）。**F20**（超时假警报）
+> 旧形 15s timer 判负撤 pending/busyId＋迟到 rewound 被丢＝线程不截枝、屏幕与 server
+> 分叉、后续回滚 userOrdinal 对账错位。修＝落定以事件为准：timer 只喊一声「还在等
+> （慢回滚不是失败）」，pending/busyId 都不撤（迟到 rewound 照收——截枝/读数/存档
+> 全走）；rewound 按 cpId 对账（他枪/迟到他枪 ⛔ 冒领；cpId 缺席＝旧 sidecar 形状
+> 照收——对账是加固不是新门槛）。
+>
+> **尺**：新册 checkpointEscRoute.test.ts 10 案（escRouteFor 行为级五案——F19 本案/
+> 常态/palette 不抢/空栈/三层各就各位＋接线源码钉两案＋F20 源码钉两案＋i18n 一案）；
+> approvalReplyFace 路由钉随刀改口（旧「只归含焦点者」钉退役——那是本刀刻意的语义
+> 变更）。**变异七刀全红全还原净**：MUT-F19A/B/C/D＋MUT-F20A/B/C（摘 en 新键→
+> i18n 使用点闸双红）。
+>
+> **读数**：cargo **462/0/1**（零 Rust 改动封印）＋vitest **253 册 2947/2947**
+> （R510 基线 2937，+1 册 +10 案）＋web tsc 0＋extension typecheck 0＋api:doc 零漂移。
+> 施工档＝wb-found 58 号。
+
+---
+
 ## [R510] — 2026-11-19 F10/F13/F14/F15 持久化与存档族一批（zcode-found 15 甲）
 
 > zcode-found 15 号档 P3 存量第一批（排期建议第 6 条归批）：**F10**（agentHost.ts）
