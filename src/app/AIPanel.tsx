@@ -1,4 +1,4 @@
-﻿/**
+/**
  * R376／#202：壳右栏 AI 面板（assistant-ui 全套——R354 用户裁决②转正）。
  *
  * 通道：custom runtime＝useLocalRuntime 的 ChatModelAdapter——用户发话 → getAgentHost().run()
@@ -62,12 +62,13 @@ import {
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
 import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
-import { bridgeStatus, bridgeChildrenOf, desktopInvoke, type ShellStatus } from '../lib/host/desktop';
+import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
 import { aiThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
+import { onApprovalSettled } from '../lib/host/approvalClient';   // F9：审批结算广播——流内指路线翻脸的拍子
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
@@ -76,7 +77,20 @@ import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } 
 type ChatPart = NonNullable<ChatModelRunResult['content']>[number];
 type ChatToolPart = Extract<ChatPart, { type: 'tool-call' }>;
 
-let toolSeq = 0;
+/**
+ * F5（15 号档甲·id）：事件没带 toolCallId（mock/claude 臂）时的合成 id。旧形 `tc${++toolSeq}`
+ * 是模块级计数器：重开窗从 0 重新发号，灌回的历史带着上窗的 tc1..tcN（现无症状——配对只查本
+ * 消息内；哪天启用全局索引就是跨重启串卡）。修法＝窗种随机（UUID 真源 crypto.randomUUID；
+ * 非安全上下文退时间戳+随机——crashRecovery.ts 同款兜底）：每窗的合成 id 天然不与历史撞号，
+ * `tc` 前缀形状照旧（「合成」与「事件自带」肉眼可分）。
+ */
+function nextToolCallId(): string {
+  try {
+    return `tc${crypto.randomUUID()}`;
+  } catch {
+    return `tc${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
 /** 在途工具卡（result 缺席）的配对主人（F2/F4·15 号档乙）：事件带 toolCallId（opencode 臂——
  *  callID 真源）＝按 id 配对（同 command 并发也不串卡）；缺席（mock/claude 臂）＝退回 command
  *  字符串配对（旧形状——串行臂没有错配面）。 */
@@ -111,7 +125,7 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       const tool: ChatToolPart = {
         type: 'tool-call',
         // F2/F4：事件带 toolCallId（opencode 的 callID）就当真源用；缺席（mock/claude 臂）＝合成 id。
-        toolCallId: e.toolCallId || `tc${++toolSeq}`,
+        toolCallId: e.toolCallId || nextToolCallId(),
         toolName: e.tool ?? 'tool',
         args: { command: e.command ?? '' },
         argsText: JSON.stringify(e.command ?? ''),
@@ -129,7 +143,7 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
         if (p.type === 'tool-call') parts[idx] = { ...p, result, isPreliminary: false };
       } else {
         parts.push({
-          type: 'tool-call', toolCallId: e.toolCallId || `tc${++toolSeq}`, toolName: 'shell',
+          type: 'tool-call', toolCallId: e.toolCallId || nextToolCallId(), toolName: 'shell',
           args: { command }, argsText: JSON.stringify(command), result,
         });
       }
@@ -151,7 +165,7 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
         }
       } else {
         parts.push({
-          type: 'tool-call', toolCallId: e.toolCallId || `tc${++toolSeq}`, toolName: 'file_edit',
+          type: 'tool-call', toolCallId: e.toolCallId || nextToolCallId(), toolName: 'file_edit',
           args: { path }, argsText: JSON.stringify(path), result,
         });
       }
@@ -233,14 +247,37 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
     // 的赋值当成看不见， narrowed 成 null 后真杀支整支报 never。
     const abortRef: { p: Promise<boolean> | null } = { p: null };
     abortSignal.addEventListener('abort', () => {
-      abortRef.p ??= desktopInvoke('agent_oc_abort').then(() => true).catch(() => false);
+      // F6（15 号档甲·诊断）：回执走 desktopAgentAbort 的诚实三态（通道在/失败＝false）——旧形
+      // desktopInvoke().then(()=>true) 在桥缺席时静默 resolve undefined→恒报 killed，「回执非真杀」
+      // 诊断线整段打穿（屏上无谎，诊断编了）。
+      abortRef.p ??= desktopAgentAbort();
       wake?.();
     }, { once: true });
+    // F9（15 号档甲·存档）：流内审批指路线（「⚠ 等待审批：…」落盘存档）的回收账——approvalId →
+    // 指路线在 parts 里的落位＋标题。结算广播（浮卡 settle.ok——应答落地那一刻）一到＝原位翻成
+    // 已应答脸（旧形应答后无人回收，重开窗满屏过期指路）。结算即销账（Map.delete）——停止按拒
+    // 翻转只碰真没答过的那批。
+    const approvalLines = new Map<string, { index: number; title: string }>();
+    const offApprovalSettled = onApprovalSettled((info) => {
+      const rec = approvalLines.get(info.approvalId);
+      if (!rec) return;
+      approvalLines.delete(info.approvalId);
+      const p = parts[rec.index];
+      if (!p || p.type !== 'text') return;
+      parts[rec.index] = { type: 'text', text: `✓ ${t('审批已应答：{title}（{response}）。', { title: rec.title, response: info.response })}\n` };
+      dirty = true;
+      wake?.();
+    });
     const done = (await getAgentHost())
       .run(prompt, {
         onEvent: (e: AgentEvent) => {
           if (dead) return;   // 轮次已死——迟发事件收进来就是新僵尸卡（⛔ 静默折成"还在跑"）
           applyAgentEvent(parts, e);
+          // F9：带 approvalId 的审批问询＝流内刚推的那行指路线入账（落位＝parts 尾——applyAgentEvent
+          // approval 臂只推这一块）。没 id（旧臂）＝浮卡都没有、也无结算可等，不入账。
+          if (e.type === 'approval' && e.approvalId) {
+            approvalLines.set(e.approvalId, { index: parts.length - 1, title: e.title ?? e.tool ?? '' });
+          }
           dirty = true;
           wake?.();
         },
@@ -284,6 +321,20 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
           }
         }
         dead = true;   // 轮次已死——这拍之后迟发的事件一律不收（否则就是没人折的新僵尸卡）
+        // F9：真杀成（killed）＝后端把未答审批按「拒」结算（approval.rs：agent_oc_abort 时 PENDING
+        // 全表 deny）——没答过的指路线就地翻真话（共享引用改写——aborted 后 ⛔ 再 yield，已交付那帧
+        // 的元素对象与 parts 同源，翻写照得见）。没杀成（no-channel/timeout）＝审批还在桥侧等超时
+        // 自拒——指路线的「等待审批」仍是真话，⛔ 谎称已按拒结算。
+        if (outcome === 'killed') {
+          for (const rec of approvalLines.values()) {
+            const p = parts[rec.index];
+            if (p && p.type === 'text') {
+              const w = p as { text?: string };
+              w.text = `⚠ ${t('审批未应答——停止时按拒绝结算（{title}）。', { title: rec.title })}\n`;
+            }
+          }
+        }
+        offApprovalSettled();
         return;
       }
       yield { content: [...parts], status: { type: 'running' } };
@@ -297,6 +348,7 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
       }
     }
     if (parts.length === 0) parts.push({ type: 'text', text: t('（这轮没有输出。）') });
+    offApprovalSettled();   // F9：轮次收口＝结算订阅退订（迟到结算不翻已存档的指路线——residual 在档）
     yield { content: [...parts], status: { type: 'complete', reason: 'stop' } };
 }
 
@@ -480,7 +532,12 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
             : t('模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。')}
           list="vv-oc-models"
           onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
-          onBlur={() => void applyModel()}
+          onBlur={() => {
+            // F7（15 号档甲·噪声）：blur 无变化也发 configure＋status＝纯噪声（Enter 路 R497 已收敛，
+            // blur 路没收）。判据＝草稿对 status 真值（agent.model）——失败重试不伤：configure 失败
+            // 后 agent.model 没动，草稿仍异于它，再 blur 照发重试。
+            if (modelDraft.trim() !== (agent?.model ?? '')) void applyModel();
+          }}
           onKeyDown={(e) => {
             // R497 36§2：Enter 只做「离开焦点」这一件事（preventDefault 拦表单默认）——
             // 旧版 onBlur＋Enter 双调 applyModel＝configure 竞跑两次（wb-found 36 号）。
@@ -554,6 +611,10 @@ function MarkdownText() {
   );
 }
 
+/** F8（15 号档甲·渲染）：file_edit 内容卡展开态的渲染帽——与 DiffReviewCard 的 200KB 守卫同值
+ *  （同族文件体量，同族防窄栏卡死）。超帽＝渲染头 200K 字＋诚实截断句，⛔ 整页渲染 5MB 级全文。 */
+const EXPAND_RENDER_CAP = 200000;
+
 /** 工具调用卡（tools.Fallback 现成组件位——toolName 分流图标，pending/结果/退出码照真念）。
  *  R377：file_edit 分支＝诚实内容卡——result 里是**全文**（翻译层不再截），默认折 600 字照旧，
  *  超 600 出「展开全文/收起全文」toggle（展开＝pre 的 120px 高帽一并摘掉——帽还在＝假全文）；
@@ -577,7 +638,13 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
       : [res.stdout, res.stderr].filter(Boolean).join('\n') || res.why || ''
     : '';
   const folded = !expanded && detail.length > 600;
-  const shown = folded ? detail.slice(0, 600) + '…' : detail;
+  // F8（15 号档甲·渲染）：展开体的渲染帽——200KB 帽只守 DiffReviewCard（old+content 合计）不守
+  // 内容卡：5MB 级全文进 300px 窄栏 pre-wrap＝整面板卡死。同帽：展开且超帽＝渲染头 200K 字＋
+  // 诚实截断句（⛔ 静默截＝R376「展开全文变假全文」同款病；帽内＝全文照旧，零回归）。
+  const overCap = expanded && detail.length > EXPAND_RENDER_CAP;
+  const shown = overCap
+    ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`
+    : folded ? detail.slice(0, 600) + '…' : detail;
   const icon = toolName === 'file_edit' ? 'codicon-file-code' : toolName === 'shell' ? 'codicon-terminal' : 'codicon-tools';
   const miniBtnStyle: React.CSSProperties = {
     flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 8px', fontSize: 11,

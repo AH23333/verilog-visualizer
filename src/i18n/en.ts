@@ -701,6 +701,10 @@ export const EN: Record<string, string> = {
   '退出码 {n}': 'exit code {n}',
   '这一轮在结果回来前就结束了。': 'This turn ended before its result came back.',
   '（这轮没有输出。）': '(No output this turn.)',
+  // ===== R512（15 号档甲 F5-F9）：AIPanel 杂项族 =====
+  '审批已应答：{title}（{response}）。': 'Approval answered: {title} ({response}).',
+  '审批未应答——停止时按拒绝结算（{title}）。': 'Approval unanswered — settled as denied on stop ({title}).',
+  '──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。': '──Over the 200KB render cap: {n} chars total, rendering only the first {m} (guards against narrow-column freezes).',
   '停止': 'Stop',
   // ===== R377／#202 AI 面板收尾（后端下拉搬进壳面板＋file_edit 诚实内容卡） =====
   // 换后端四键（'换后端'/'在读…'/'本机没找到…'/'已切到…'/'换后端失败…'）R200 起在场，⛔ 重复登记。

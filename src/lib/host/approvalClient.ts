@@ -129,6 +129,22 @@ function markSettled(id: string): void {
   }
 }
 
+// F9（15 号档甲·存档）：审批结算广播。流内指路线（AIPanel 那行「⚠ 等待审批：…——审批浮卡在
+// 屏幕右下角。」落盘存档）的回收真源——settle.ok（应答回执落地）那一刻广播 {approvalId,
+// response}，订阅方（AIPanel）把指路线翻成已应答脸。fail 不广播：卡转失败脸、桥侧等超时自拒
+// ——对那颗审批「还在等」仍是真话，⛔ 提前翻脸。⛔ 这里自己碰流内内容（浮卡归浮卡，流归流）。
+export interface ApprovalSettledInfo { approvalId: string; response: string }
+type SettledSub = (info: ApprovalSettledInfo) => void;
+const settledSubs = new Set<SettledSub>();
+/** 订阅审批结算（返回退订函数）。fire 点＝showApprovalCard 的 settle.ok（应答回执落地那一刻）。 */
+export function onApprovalSettled(cb: SettledSub): () => void {
+  settledSubs.add(cb);
+  return () => { settledSubs.delete(cb); };
+}
+function notifyApprovalSettled(info: ApprovalSettledInfo): void {
+  for (const s of settledSubs) s(info);
+}
+
 /** 卡面正文折展的口径（安全线在案：「呈现不全＝审批失效」——超过 APPROVAL_DETAIL_CAP 的正文
  *  只露头＋**明示还有多少字没显示**，并给点开看全的钮；绝不能让卡面看着像「你已经看完了」。 */
 export const APPROVAL_DETAIL_CAP = 320;
@@ -328,6 +344,7 @@ function mountApprovalCard(opts: ApprovalCardOpts): void {
   const row = document.createElement('div');
   row.style.cssText = "display:flex;gap:10px;justify-content:flex-end";
   let settled = false;
+  let lastResponse = ''; // F9：本卡最后一次点钮的 response——settle.ok 广播带上（应答了什么）
   const btns: HTMLButtonElement[] = [];
   let primaryBtn: HTMLButtonElement | null = null;
   let denyBtn: HTMLButtonElement | null = null;
@@ -336,6 +353,7 @@ function mountApprovalCard(opts: ApprovalCardOpts): void {
   const settle: ApprovalReplySettle = {
     ok(): void {
       markSettled(opts.id);
+      notifyApprovalSettled({ approvalId: opts.id, response: lastResponse }); // F9：应答落地＝指路线翻脸那拍
       popOverlay(opts.id);
       host.remove();
       pumpWaitingQueue();
@@ -372,6 +390,7 @@ function mountApprovalCard(opts: ApprovalCardOpts): void {
     b.addEventListener('click', () => {
       if (settled) return; // 一颗卡只结一次（⛔ 手快把两颗钮都点掉＝一发审批两种结论）
       settled = true;
+      lastResponse = btn.value; // F9：结算广播要带「人在浮卡点了什么」——settle.ok 那拍读它
       // R497 P0-2（wb34）：钮全灭但**卡不收**——回执落地（settle.ok）才收；失败原位转脸（settle.fail）。
       // 旧形点钮即收卡＋console 兜底＝人点了「允许」而桥死时，屏上 9 分钟一句真话都没有。
       for (const x of btns) x.disabled = true;

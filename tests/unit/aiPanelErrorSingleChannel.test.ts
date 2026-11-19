@@ -17,6 +17,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeStatus: vi.fn(async () => ({ agent: { rows: [] } })),
   bridgeChildrenOf: vi.fn(async () => []),
   desktopInvoke: vi.fn(async () => undefined),
+  desktopAgentAbort: vi.fn(async () => false),
 }));
 vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));

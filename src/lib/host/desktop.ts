@@ -507,6 +507,26 @@ export function desktopInvoke<T = void>(name: string, args?: Record<string, unkn
   return tauri?.core?.invoke?.(name, args ?? {}) ?? Promise.resolve(undefined);
 }
 
+/**
+ * F6（15 号档甲·诊断）：`agent_oc_abort` 的诚实回执面。旧形（AIPanel 内联
+ * `desktopInvoke('agent_oc_abort').then(() => true)`）两处穿谎：桥不在（VS Code webview 误载/
+ * 浏览器预览）＝desktopInvoke 静默 resolve undefined → then 恒真＝「回执非真杀」诊断线整段打穿
+ * （屏上没谎，诊断编了一个 killed）；桥在但 invoke 面缺（core.invoke 不是函数）＝同一条静默路。
+ * 修法＝回执三态归一成 boolean，判据在通道本身：invoke 面不在/调用失败＝false（没杀成就是没杀
+ * 成，⛔ 装杀成）；真 resolve＝true。`__TAURI__` 只许这颗主人摸（R166 同款纪律；desktopSetZoom
+ * 先例：专用桌面操作收口成具名函数，⛔ 调用点各自摸桥）。
+ */
+export async function desktopAgentAbort(): Promise<boolean> {
+  try {
+    const invoke = (window as any).__TAURI__?.core?.invoke;
+    if (typeof invoke !== 'function') return false;
+    await invoke('agent_oc_abort', {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** B20 窗口缩放的真 zoom 后端（windowZoom.registerZoomBackend 的桌面注册件）：Tauri
  *  `webviewWindow.setZoom`——**视口 CSS 尺寸随缩放变**（100vh 布局跟随＝状态栏不被推出视口）＋
  *  `devicePixelRatio` 变（Monaco/minimap 重栅化不糊）——p89 真机取证（T5/T6）钉出的 CSS `zoom`
