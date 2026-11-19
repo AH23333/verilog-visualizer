@@ -2839,6 +2839,12 @@ fn fs_copy_path_tool(root: &Path, args: &Value) -> Result<Value, (String, String
     let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
     let rel = arg_uri_rel(root, raw, "fs.copyPath")?;
     let abs = root.join(&rel);
+    // R21（15 号档·读面链接逃逸）：rpc 孪生 copy_path_at 的两道闸都在场（src 只读支/dst 写支），
+    // 这具 mcp 臂此前只有词法＝同颗工具两壳两闸的分岔。剪贴板虽只收路径串，「指根外真落点」的
+    // 路径照样⛔ 静默进剪贴板（agent 拿去即引导穿越）。只读支（alias_gate=false）：根内链接指
+    // 根内＝路径照进；「无在场预检」承诺不破——不在盘的路径沿父链解到最近在盘层，父链无逃逸＝照过。
+    crate::protocol::refuse_link_escape(root, &abs, "fs.copyPath", "拷", false)
+        .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
     crate::protocol::clipboard_write_text(&abs.to_string_lossy())
         .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e))?;
     Ok(json!({ "path": abs.to_string_lossy().replace('\\', "/") }))
@@ -3111,6 +3117,12 @@ fn res_read_project_file(root: &Path, args: &Value) -> Result<Value, (String, St
         return Err(("CREDENTIAL_FILE".into(), crate::protocol::errf("CREDENTIAL_FILE", crate::protocol::credential_refusal(&rel))));
     }
     let path = root.join(&rel);
+    // R21（15 号档·读面链接逃逸）：api_rel 只垫词法层——工程内预置 junction/symlink 指根外时
+    // metadata/read 全跟链接＝工程外任意档读进 agent 上下文（RT-21 凭据闸按**请求名**判，链接
+    // 改名＝绕过）。写面 05-P2-1 家族普查清的是写臂；读面这里补同一颗闸的只读支（alias_gate=false：
+    // 根内链接指根内＝反例照过；解不出真落点＝BAD_REQUEST，与写面同码）。
+    crate::protocol::refuse_link_escape(root, &path, "res.readProjectFile", "读", false)
+        .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
     let meta = std::fs::metadata(&path).map_err(|_| {
         ("NOT_FOUND".to_string(), crate::protocol::errf("NOT_FOUND", format!("「{rel}」查无此档")))
     })?;
@@ -3176,6 +3188,11 @@ fn res_read_binding_tables(root: &Path, args: &Value) -> Result<Value, (String, 
         },
     };
     let doc = crate::protocol::api_rel(&doc).map_err(|e| ("BAD_ARGS".to_string(), e))?;
+    // R21（15 号档·读面链接逃逸）：链上每层 meta_table_at 都跟链接读（某层是 junction ⇒ 根外
+    // .verilogviz.json 整份进上下文）。闸打**文档目录**一层就够——canonicalize 解的是整条链，
+    // 目录真落在根内 ⇒ 链上每一层祖先也都在根内（canon 前缀关系）。
+    crate::protocol::refuse_link_escape(root, &root.join(crate::protocol::dir_rel_of(&doc)), "res.readBindingTables", "读", false)
+        .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
     // dirChain(doc) 逆序＝根→文档目录（近层在后，与合并序同向）
     let mut chain: Vec<String> = Vec::new();
     let mut cur = crate::protocol::dir_rel_of(&doc);
@@ -3717,6 +3734,11 @@ fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> 
     // readProjectFile 那颗逐字抄（TOO_LARGE＋同句＝读帽一族同口径）。metadata 先判＝超帽档⛔ 读进
     // 内存（帽的意义就在这半）；档不在＝metadata 失败⇒落下面 fs::read 的 NOT_FOUND verdict 支（原路不变）。
     let path = root.join(&rel);
+    // R21（15 号档·读面链接逃逸）：同 res.readProjectFile 那颗——junction 指根外时 metadata/
+    // fs::read 全跟链接；这颗的 NOT_FOUND verdict 支是「读不到」的读数脸，逃逸是调用方违约＝
+    // 走 Err 落账（BAD_REQUEST），⛔ 混进 verdict 支当读数。
+    crate::protocol::refuse_link_escape(root, &path, "res.parseFile", "读", false)
+        .map_err(|e| ("BAD_REQUEST".to_string(), e))?;
     if let Ok(meta) = std::fs::metadata(&path) {
         if meta.len() > crate::protocol::SOURCE_READ_CAP_BYTES {
             return Err(("TOO_LARGE".into(), crate::protocol::errf("TOO_LARGE",

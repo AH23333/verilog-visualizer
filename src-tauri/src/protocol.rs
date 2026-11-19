@@ -7435,6 +7435,9 @@ const DELETE_SNAPSHOT_BYTES_CAP: u64 = 64 * 1024 * 1024;
 /// `alias_gate=false`＝读面（copyPath 的 from）：点名读一颗工程内链接的目标内容是合法脸
 /// （「反例不拒：根内链接指根内」——读面用链接名＝读目标，无「卡面与落盘各认各」可言），
 /// 跳过 RT-11③ 的真名判；写臂四颗与落点全走 `true`（盖别名＝写面欺骗，照拒）。
+/// R21（15 号档·读面链接逃逸）：mcp 读面四颗（res.readProjectFile／res.parseFile／
+/// res.readBindingTables／fs.copyPath）同走只读支——写面 05-P2-1 家族普查只清了写臂，
+/// 读臂漏网＝工程内 junction 指根外时整颗工程外档读进 agent 上下文。
 /// 真落点是否严格在工程根**之下**（大小写不敏感、按 `/` 段界）。纯判据＝可单测、⛔ 碰盘。
 /// R456：`rn.len()` 是字节数，非 ASCII 根路径下可能不是 `cn` 的字符边界；`str::get` 返回 None
 /// 时按「不在根下」保守拒，⛔ 用 `cn[..rn.len()]` 直接切片（会 panic）。
@@ -7444,7 +7447,7 @@ pub(crate) fn canon_under_root(cn: &str, rn: &str) -> bool {
         && cn.as_bytes().get(rn.len()) == Some(&b'/')
 }
 
-fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str, alias_gate: bool) -> Result<(), String> {
+pub(crate) fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &str, alias_gate: bool) -> Result<(), String> {
     let mut cursor: &Path = path;
     let ancestor = loop {
         if fs::symlink_metadata(cursor).is_ok() {

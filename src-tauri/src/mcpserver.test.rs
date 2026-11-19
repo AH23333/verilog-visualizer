@@ -2640,8 +2640,67 @@
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 第一梯队 5/15（res.readBindingTables）：逐层原文＋截断信号逐格钉。反向自证：摘臂＝分发尺红；
-    /// 名册差颗＝faces 尺红；链序/帽值/capHit/穿越闸错＝本格红。
+    /// R21（15 号档·读面链接逃逸）：工程内 junction 指根外 ⇒ 读面四颗全拒（BAD_REQUEST）——
+    /// 修前 metadata/read 跟链接＝工程外任意档整颗读进 agent 上下文（RT-21 凭据闸按**请求名**判，
+    /// 链接改名即绕过；写面同颗闸 05-P2-1 家族普查只清了写臂）。反例不拒：根内 junction 指根内
+    /// 照读照走链；copyPath「无在场预检」承诺不破＝不在盘的路径父链无逃逸照过（只读支）。
+    #[test]
+    fn r21_read_face_junction_escape_is_refused() {
+        let root = std::env::temp_dir().join(format!("vv-r21-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(root.join("realdir")).unwrap();
+        std::fs::write(root.join("realdir/inside.v"), "module inside; endmodule\n").unwrap();
+        std::fs::write(root.join("realdir/.verilogviz.json"), r#"{"bindings":{"a.v::u":"b.v"}}"#).unwrap();
+        let outside = std::env::temp_dir().join(format!("vv-r21-out-{}-{}", std::process::id(), audit::trace_id()));
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("secret.v"), "module secret; endmodule\n").unwrap();
+        std::fs::write(outside.join(".verilogviz.json"), r#"{"bindings":{"x.v::u":"leaked.v"}}"#).unwrap();
+        // 起真 junction（mklink /J ⛔ 管理员）：建不出的受限环境诚实 skip（⛔ 假绿）
+        let mk = |link: &Path, target: &Path| std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"]).arg(link).arg(target).status()
+            .map(|s| s.success()).unwrap_or(false);
+        if !mk(&root.join("linkout"), &outside) {
+            let _ = std::fs::remove_dir_all(&root);
+            let _ = std::fs::remove_dir_all(&outside);
+            eprintln!("[skip] 本环境建不出 junction（mklink /J 受限）＝这格没法真打");
+            return;
+        }
+        assert!(mk(&root.join("linkin"), &root.join("realdir")), "mklink /J（根内指根内）失败");
+        let fire = |tool: &str, args: &str| -> Value {
+            serde_json::from_str(&handle_line(&root, &format!(r#"{{"id":1,"tool":"{tool}","args":{args}}}"#), &mut fake(true))).unwrap()
+        };
+        // 四颗读面经 linkout＝BAD_REQUEST；回包零工程外内容（secret/leaked 不出场）
+        let r1 = fire("res.readProjectFile", r#"{"path":"linkout/secret.v"}"#);
+        assert_eq!(r1["ok"], json!(false), "junction 透读要拒: {r1}");
+        assert_eq!(r1["code"], json!("BAD_REQUEST"), "拒码进册: {r1}");
+        assert!(!r1.to_string().contains("module secret"), "回包零工程外内容: {r1}");
+        let r2 = fire("res.parseFile", r#"{"path":"linkout/secret.v"}"#);
+        assert_eq!(r2["ok"], json!(false), "parseFile 经 junction 要拒（⛔ 落 NOT_FOUND verdict 支当读数）: {r2}");
+        assert_eq!(r2["code"], json!("BAD_REQUEST"), "parseFile 拒码进册: {r2}");
+        let r3 = fire("res.readBindingTables", r#"{"dir":"linkout"}"#);
+        assert_eq!(r3["code"], json!("BAD_REQUEST"), "readBindingTables 链层经 junction 要拒: {r3}");
+        assert!(!r3.to_string().contains("leaked.v"), "回包零根外表内容: {r3}");
+        // copyPath 的 mcp 臂直调（拒在剪贴板写之前＝无剪贴板副作用）；rpc 孪生两闸早就在场＝两壳收齐
+        let r4 = fs_copy_path_tool(&root, &serde_json::from_str(r#"{"uri":"linkout/secret.v"}"#).unwrap()).unwrap_err();
+        assert_eq!(r4.0, "BAD_REQUEST", "copyPath 经 junction 要拒: {}", r4.1);
+        // 父链逃逸（目标不在盘）：字面全在根内、父链经 junction 在根外＝同一颗闸沿父链抓到
+        let r5 = fire("res.readProjectFile", r#"{"path":"linkout/ghost/deep.v"}"#);
+        assert_eq!(r5["code"], json!("BAD_REQUEST"), "父链经 junction 要拒: {r5}");
+        // 反例不拒：根内 junction 指根内——照读（读的是目标内容）、链照走
+        let ok1 = fire("res.readProjectFile", r#"{"path":"linkin/inside.v"}"#);
+        assert_eq!(ok1["ok"], json!(true), "根内链接指根内＝照读: {ok1}");
+        assert_eq!(ok1["result"]["content"], json!("module inside; endmodule\n"), "读的是目标内容: {ok1}");
+        let ok2 = fire("res.readBindingTables", r#"{"dir":"linkin"}"#);
+        assert_eq!(ok2["ok"], json!(true), "根内链接链＝照走: {ok2}");
+        // 「无在场预检」承诺不破：不在盘的路径（父链无逃逸）照过只读支闸（真剪贴板写留给在册
+        // 行为——测试⛔ 碰用户剪贴板）。
+        let ok3 = crate::protocol::refuse_link_escape(&root, &root.join("realdir/not-on-disk.v"), "fs.copyPath", "拷", false);
+        assert!(ok3.is_ok(), "不在盘的路径照过（无预检承诺）: {ok3:?}");
+        // 收尾：junction 本体 remove_dir 只摘链接 ⛔ 跟进去
+        let _ = std::fs::remove_dir(root.join("linkout"));
+        let _ = std::fs::remove_dir(root.join("linkin"));
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside);
+    }
     #[test]
     fn res_read_binding_tables_layers_and_caps() {
         let root = std::env::temp_dir().join(format!("vv-rbt-{}-{}", std::process::id(), audit::trace_id()));
