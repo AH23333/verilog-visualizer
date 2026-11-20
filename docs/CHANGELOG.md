@@ -9,6 +9,60 @@
 
 ---
 
+## [R521] — 2026-11-21 组件/搜索批 G1-G2-G5-G6-G11（zcode-found 22 号档 P2 全清）
+
+> zcode-found 22 号档五颗 P2 一批一提交（代码批 `66164cc`＋散文批）——
+> 22 号档 P2 清零（16 条只剩 P3 × 11 在册）：
+> **G1**（替换半途写炸＝Err 信封不带 batchId——已起撤销包失联，部分成功
+> 对用户不可撤销；附带脸：catch 后不重搜＝陈旧清单继续可点）修＝search.rs
+> replace_at 循环内 Err 折进 Ok 信封（`truncatedReason:"error"`＋failedFile/
+> failedReason 点名＋batchId 照递〔`undo_batch.unwrap_or(0)` 进回包〕）；
+> SearchView 信封分支＝pushReplaceUndo 在前（撤销照挂）＋点名失败档＋照旧
+> 重搜；desktop.ts ReplaceReceipt 契约补三字段（`string | null`）。尺＝cargo
+> `replace_midway_write_failure_folds_into_envelope`（Windows read-only
+> 注入写炸：信封字段/盘上真相 a 换 b 拒 c 未碰/撤销射程 restored=2——首颗
+> bundle 写失败 batchId>0 但包不存在的退化案可接受，前端 undoLastReplace
+> 有诚实失败脸）＋r521failClosed G1 前端源码钉（撤销＜信封＜重搜三序＋契约钉）。
+> **G2**（替换写回走 `from_utf8_lossy`——非 UTF-8 档静默改码，全文件无效
+> 字节被持久化成 U+FFFD，「悄悄改坏用户数据」级）修＝`std::str::from_utf8`
+> 严格解码失败＝`Ok(None)` 跳读（与超帽/二进制/读不动同桶——写面家族「UTF-8
+> 往返」闸补上唯一绕行的批量写手；借 `&bytes` 不 move，写包 `&bytes` 照用）。
+> 尺＝cargo `non_utf8_files_are_skipped_not_lossy_rewritten`（Latin-1 `0xE9`
+> 档字节一颗不动 ⛔ U+FFFD 毁档＋同枪合法 UTF-8 含 CJK 档照换）。
+> **G5**（行内改名输入框的初值是**全路径**——文件夹里的文件按铅笔→回车＝
+> 文件被静默再嵌一层子目录，R40 主打入口）修＝上/下游双闸：铅笔塞
+> `baseName(f.name)`＋死兜底随删（`defaultValue={localRename!.value}`）；
+> handleFileRenameCommit 文件臂 `split('/').pop()` 剥手输路径段（目录归属
+> 只由 dirOf 单一主人拼；part/gate 臂不带归一是 G7 的 V_SB_NAME 门射程，
+> 另刀）。尺＝r521failClosed G5 源码钉（铅笔正钉＋`value: f.name` 负钉＋
+> `dir + '/' + name` 负钉）。
+> **G6**（reconfigureCell「先删后建」＋17 处菜单重建臂不验 null——重建失败
+> ＝器件连同连线凭空消失，还 toast「已重建为 N 位」）修＝**失败回灌**而非
+> 「spawn 成功后再摘」（同 id addCell 撞键不可行）：spawn 炸时老器件原样放回
+> ＋按 linkSpecs 接回刚摘的连线（id/引用不变，图＝没下过刀），⛔ commit、
+> scheduleDrc 收账；sandboxCellMenu 新 `rebuildOrSay` helper（返回 boolean）
+> 统一 17 处重建臂验空（NARY 臂已验不动；signed 三臂为档外同病顺手收编——
+> 同一疾病同一把刀）＋applyBusDialog 验空念「重建失败：器件保持原样」。
+> 尺＝r521failClosed G6 行为案（reconfigureCell→null 念「保持原样」⛔ 照念
+> 成功 toast；success 对照案）＋回灌源码钉（spawn＜判空＜addCell(old) 三序＋
+> 回灌分支 ⛔ commit）。
+> **G11**（改绑捕获态在面板隐藏后仍全窗吞键——dockview 背景页保持挂载，
+> 用户打不了字而捕获提示条在看不见的那页，「键盘突然全坏」）修＝双事件闸：
+> `props.api.onDidVisibilityChange`（切走 tab）＋`onDidActiveChange`（同组
+> 点到邻面板）不可见/失活即退捕获（清 captureFor/captureErr ⛔ 留半张脸；
+> 订阅返回 Disposable.dispose()）；`_props` 弃用形摘除；点本页铅笔前必先
+> 激活面板（mousedown 先于 click 时序）＝没有「刚点铅笔就误退」窗口。
+> 尺＝r521failClosed G11 源码钉（双闸＋退场清账＋dispose＋`_props` 负钉）。
+> 变异七刀全红全还原净（M1 G1-rs Err 还原整单上抛→cargo 信封测试红；M2 G2
+> 还原 lossy→cargo 跳读测试红在 filesChanged=2；M3 G1-front 摘 SearchView
+> 信封分支→钉红；M4 G5 铅笔还原 f.name→钉红；M5 G6 摘回灌块→回灌钉红；M6
+> G6-臂 Dff 臂还原不验空→行为案红在失败 toast 含「触发器已重建」；M7 G11
+> 摘可见性闸→钉红）。vitest **264 册 3049/3049**（R520 基线 263/3043 →
+> +1 册 +6 案）＋cargo **470/0/1**（+2：G1 Windows-gated＋G2）＋`pnpm
+> build` 0＋ext build 0＋api:doc 零漂移。残余注记：G6 回灌罩「spawn 返回
+> null」脸——spawn 成功但端口接线全炸的极端形仍走 catch 空置（全保要动
+> spawnCell 契约，超本刀射程，观察在案）。
+
 ## [R520] — 2026-11-21 扩展 UI 批 W1-W2（zcode-found 21 号档 P2 全清）
 
 > zcode-found 21 号档两颗 P2 一批一提交（代码批 `c04fcdf`＋散文批）——

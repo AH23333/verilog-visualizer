@@ -3,21 +3,28 @@
 - 审查快照：分支 `agent` · HEAD `a5c2e03`（R513+）· 2026-11-20
 - 口径：**绝对只读**；防重复基线＝13(V)/16(U)/17(M)/05(P) 及 01/07/12/18/21 号档已报编号不复报；U1（IME）/V14-2（aria）/18-C3/C4/C10/07-P2-08/09/05-P2-1/2/10 的家族锚点只引用不立条
 - 方法：search.rs 替换引擎本体（05-P2-2 深挖）＋SandboxFileTree/SandboxToolbar/SettingsDock＋annotationCell/sandboxCellMenu/sandboxCatalog/deviceParams＋DocApp 本体状态机＋Home/CommandPalette/KeybindingsView/RenameReview＋useTransientNote/noticeService 基建
-- **总计 16 条：P2 × 5（G1/G2/G5/G6/G11），P3 × 11**
+- **本版更新：R521 销账注记（2026-11-21）**——在岗代理已把本档 **五颗 P2（G1/G2/G5/G6/G11）一批施工销账**（R521 一批一提交 `66164cc`，变异七刀全红全还原；施工档＝wb-found 68 号）；本档 **P2 至此清零**，余 P3 × 11
+- **总计 16 条：P2 × 5（R521 后全销：G1/G2/G5/G6/G11），P3 × 11**
 
 ## 总评（组件层总体判断）
 
 这一批文件比 IdeShell/树/推送链三面明显**更成熟一代**：帽、闸、诚实脸的纪律密度高（搜索四帽逐颗点名、replace UI 的 busy+stale 双闸、noticeService 的 N2/挤帽修都落了地、导出三脸两壳同构），16 号档「最脆＝IdeShell effect 网」的病灶在这批文件里没有镜像。**但两条结构性裂缝恰好长在「删除/重建类不可逆动作」的排序上**：reconfigureCell 先删后建（G6）与 replace_at 半途 Err 丢 batchId（G1）是同一个形状——**破坏性一步先走、回执腿后走且失败时断**，两处都靠「用户自己发现＋自己 Ctrl+Z/上一版」兜底；与第五轮画布面「最脆是 faithful 还原链的缺角」同一谱系：主干纪律在线、失败半环没接。第二圈裂缝是「同语义两套入口双标」：行内铅笔 vs 对话框（G5 值全路径、G7 闸双标、G8 一臂有脸一臂哑）、dockview 背景页的捕获态（G11）——凡是同一件事有两条入口的地方，就有一条是半成品。search.rs 替换引擎本体：帽与撤销包设计是全仓写面里最完整的一套（210 档全量撤销测试在案），新抓的三颗全是**失败/并发半环**（G1/G2/G3）而非主干语义，G2 的 lossy 写回是唯一「悄悄改坏用户数据」级的。
 
+> **R521 注记**：五颗 P2 已收口——G1（replace_at 单档写炸折 Ok 信封：`truncatedReason:"error"`＋`failedFile`/`failedReason` 点名＋`batchId` 照递；SearchView 吃信封＝撤销照挂＋照旧重搜，附带脸「catch 后不重搜」一并消解）＋G2（⛔ lossy 写回——严格解码失败＝`Ok(None)` 跳读，与超帽/二进制/读不动同桶）＋G5（铅笔塞 baseName＋handleFileRenameCommit 剥路径段＝行内改名只收叶子名，上/下游双闸）＋G6（reconfigureCell 失败回灌＋菜单 17 处重建臂统一 `rebuildOrSay` 验空＋applyBusDialog 验空）＋G11（捕获态 `onDidVisibilityChange`/`onDidActiveChange` 双闸随 dockview 面板失活退场）一批落（`66164cc`，wb-found 68 号）；本档 P2 至此清零，16 条只剩 P3 尾巴。
+
 ## 一、src-tauri/src/search.rs——替换引擎本体（05-P2-2 深挖）
 
 ### G1【P2·原子性/撤销包】替换半途写炸＝Err 信封不带 batchId——已起撤销包失联，部分成功对用户不可撤销
+
+> ✅ **R521 销账**（提交 `66164cc`）：循环内 Err 折进 Ok 信封——`truncatedReason:"error"`＋`failedFile`/`failedReason` 点名＋`batchId` 照递（`undo_batch.unwrap_or(0)` 进回包）；SearchView 信封分支点名失败档（`pushReplaceUndo` 在前＝撤销照挂）＋照旧重搜；desktop.ts `ReplaceReceipt` 契约补三字段（failedFile/failedReason 为 required `string | null`）。证人＝cargo `replace_midway_write_failure_folds_into_envelope`（Windows read-only 注入写炸：信封字段/盘上真相 a 换 b 拒 c 未碰/撤销射程 restored=2——首颗 bundle 写失败 batchId>0 但包不存在的退化案可接受，前端 undoLastReplace 有诚实失败脸）＋vitest r521failClosed G1 前端源码钉（信封分支＋三序：撤销＜信封＜重搜）。
 
 - 证据：`search.rs:488` 循环体 `match replace_in_file(...)?`——**Err 整单上抛**；replace_in_file 内部次序＝起批（:422-424 `begin_undo_batch`，**起批即清整棵 undo-batches 根**，snapshots.rs:378-382）→写前字节进包（:425）→落盘（:427）。undo_batch 号只活在 Ok 路径局部变量里，`?` 上抛时**丢弃**；两处错误串（:426/:428）都不带 id。
 - 机制：R501 撤销包（`.vv/undo-batch/<id>`）之所以存在，正是因为快照 KEEP=20 剪枝让「快照网可退」对大批是空话（snapshots.rs:360-361 自陈、search.rs:758 测试钉「撤销射程＝全量改动档」）——Err 一抛，前端 SearchView.tsx:171-173 只拿到错误串，`pushReplaceUndo`（:163）永不执行：**改到一半的 N-1 个文件真被换了、写前字节躺在包里、UI 撤销钮永远出不来**；错误信封无结构化字段可补带 id。附带脸：SearchView catch 后**不重搜**（:170 只在成功路）＝陈旧清单继续可点单换。
 - 触发：第 3/10 颗档被独占（Windows sharing violation）或盘满/快照写失败——真实高频面。参照：本仓「部分完成必须点名＋给退路」（save_export_at 整单 Err 说人话）。修法：循环内 catch 折进 Ok 信封（truncatedReason:"error"＋failedFile＋已起 batchId——包与号都还在，只差递出来）。
 
 ### G2【P2·数据完整性】替换写回走 `from_utf8_lossy`——非 UTF-8 档静默改码，全文件无效字节被持久化成 U+FFFD
+
+> ✅ **R521 销账**（提交 `66164cc`）：`std::str::from_utf8` 严格解码失败＝`Ok(None)` 跳读（与超帽/二进制/读不动同桶——「读不动它」说同一句话）——写面家族的「UTF-8 往返」闸补上这颗唯一绕行的批量写手；`from_utf8` 借 `&bytes` 不 move，:425 写包 `&bytes` 照用。证人＝cargo `non_utf8_files_are_skipped_not_lossy_rewritten`（Latin-1 `0xE9` 档字节一颗不动 ⛔ U+FFFD 毁档＋同枪合法 UTF-8 含 CJK 档照换——⛔ 顺手把合法档也跳了）。
 
 - 证据：`search.rs:395` `String::from_utf8_lossy(&bytes)` → :396-418 在 lossy 串上替换 → :427 write_with_snapshot **落盘 lossy 版**。二进制探针只查前 8KB 的 NUL（:392）——Latin-1/GBK 遗留编码的 .v（高位字节、无 NUL）照样进替换。
 - 机制：只要 count>0，整档按 lossy 重编码写回——**与查询无关的每一段无效字节都变成 EF BF BD**，变音字符/中文全毁。对照：写面家族其余写手（protocol.rs write_text_at）有「UTF-8 往返」闸（fs.writeTextFile 五道闸之一），replace_in_file 是唯一绕过这颗闸的批量写手；搜索侧同款 lossy 只进回包（显示无害），替换侧把它持久化了。
@@ -37,6 +44,8 @@
 
 ### G5【P2·状态机/数据形状】行内改名输入框的初值是**全路径**——文件夹里的文件按铅笔→回车/失焦＝文件被静默再嵌一层子目录
 
+> ✅ **R521 销账**（提交 `66164cc`）：上游＋下游双闸——铅笔 `setLocalRename({key: f.id, value: baseName(f.name)})`（死兜底随删：isRenaming 成立 ⇒ localRename 必在且 key 相符）＋handleFileRenameCommit 文件臂 `name.split('/').pop()` 剥手输路径段（目录归属只由 dirOf 单一主人拼——`sandboxStore.rename(tgt.key, dir ? dir + '/' + leaf : leaf)`）。part/gate 臂不带归一（G7 的 V_SB_NAME 门射程，另刀）。证人＝vitest r521failClosed G5 源码钉（铅笔正钉＋`value: f.name` 负钉＋`dir + '/' + name` 负钉）。
+
 - 证据：`SandboxFileTree.tsx:212` 铅笔点击 `setLocalRename({key: f.id, value: f.name})`（**f.name＝全路径** `sub/a.djs`）；:194-197 输入框 defaultValue 条件恒真走 localRename.value（**baseName 兜底是死码**），框里显示 `sub/a.djs`；:199-203 Enter/blur 把整串原样上交。
 - 机制：SandboxCanvas.tsx:3048-3077 handleFileRenameCommit 拿到 `sub/a.djs` 后**再前拼一次当前目录**（:3075 dir＝sub）→ `rename(id, "sub/sub/a.djs")`。用户「点铅笔→没改→点别处（blur 提交）」＝文件无声搬进 sub/sub/；对照右键对话框路径（:3229）defaultValue＝baseName 是对的。文件夹行无此病（:258 末段）。
 - 触发：任何子文件夹内文件的行内改名——R40 主打的默认入口。参照：VS Code 行内改名只显基名。修法一行：value 改 baseName(f.name)（顺带删死兜底）＋handleFileRenameCommit 补归一。
@@ -46,6 +55,8 @@
 ## 三、src/components/SandboxCanvas.tsx
 
 ### G6【P2·状态机】reconfigureCell「先删后建」＋多数菜单分支不验 null——重建失败＝器件连同连线凭空消失，还 toast「已重建为 N 位」
+
+> ✅ **R521 销账**（提交 `66164cc`）：取「失败回灌」而非「spawn 成功后再摘」（老器件还在图上时同 id addCell 撞键不可行）——spawn 炸时老器件原样放回（`paper.model.addCell(old)`）＋按 linkSpecs 接回刚摘的连线（id/引用不变，图＝没下过刀），⛔ commit（盘上从未有过「消失」这态）、scheduleDrc 收账；sandboxCellMenu 新 `rebuildOrSay` helper（返回 boolean）统一 **17 处**重建臂验空（NARY 臂已验不动；signed 三臂为档外同病顺手收编——同一疾病同一把刀）＋applyBusDialog 验空念「重建失败：器件保持原样」。证人＝vitest r521failClosed G6 行为案（reconfigureCell→null：念「保持原样」⛔ 照念成功 toast；success 对照案）＋回灌源码钉（spawn＜判空＜addCell(old) 三序＋回灌分支 ⛔ commit）。
 
 - 证据：`SandboxCanvas.tsx:1336-1338`——先删连线 l.remove()＋老器件 old.remove()，**然后**才 spawnCell（整段 try/catch `catch { return null; }`）；:1339 `if (!cell) return null` **在删除之后**，commit（:1365）只挂成功路。消费侧：sandboxCellMenu.ts:86-98 NARY 臂验了 rebuilt（但器件已删，「重建失败」时图上已没这颗）；**其余全部重建臂不验**——Dff 位宽/初值（:128-139）、Mux 两臂（:151-165）、稀疏选择器三臂（:167-197）、位扩展两臂（:198-212）、合/分线器两臂（:213-231）、切片两臂（:232-257）、存储器两臂（:354-370）失败照样 toast「已重建为 {n} 位」。applyBusDialog（:1371-1378）同样不验。
 - 机制：构造抛的实料＝merged 里来自存档的 ctorParams 原样进 ctor（:1314，手编 .djs 的畸形 polarity/rdports/states）＋数字窗口外形状。失败时器件＋连线已移除、commit 未推——**撤销栈顶仍是删除前快照**（Ctrl+Z 可救但没人告诉用户）；成功 toast 与空画布并存＝「按了没反应」的更坏变体「按了谎成功＋东西没了」。
@@ -71,6 +82,8 @@
 ## 六、src/app/KeybindingsView.tsx
 
 **G11【P2·全局输入冻结】改绑捕获态在面板隐藏后仍全窗吞键——dockview 背景页保持挂载，用户打不了字而捕获提示条在看不见的那页**
+
+> ✅ **R521 销账**（提交 `66164cc`）：双事件闸——`props.api.onDidVisibilityChange((e)=>!e.isVisible)`（切走 tab）＋`onDidActiveChange((e)=>!e.isActive)`（同组点到邻面板）即退捕获（清 captureFor/captureErr ⛔ 留半张脸；dockview-core 8.8.0 PanelApi 两事件均验，订阅返回 Disposable.dispose()）；`_props` 弃用形摘除（props 接进来）。点本页铅笔前必先激活面板（mousedown 时序）＝无误退窗口。证人＝vitest r521failClosed G11 源码钉（双闸＋退场清账＋dispose＋`_props` 负钉）。
 
 - 证据：`KeybindingsView.tsx:56-78` 捕获 effect 挂 window keydown capture＋preventDefault+stopPropagation（**全键无差别吞**＝设计「抢先全局处理器」）；退出条件只有 Esc／再点铅笔／面板卸载。dockview 背景 tab **不卸载**只隐藏⇒用户点了铅笔→切去别的 tab（无 blur 兜底）→捕获监听继续活着。
 - 机制：此后全应用每一个键（Monaco 打字/快捷键/其它面板输入框）都被这颗看不见的 capture 吞掉——屏幕上唯一提示「按下新键位，Esc 取消」挂在**隐藏页**里，用户视角＝「键盘突然全坏」；唯一出口是想起 Esc 或点回键位页。
@@ -104,9 +117,9 @@
 
 ## 修复排期建议
 
-1. **G1/G2（P2·替换引擎失败/并发半环）**：Err 折 Ok 信封带 batchId＋from_utf8 失败跳读——「悄悄改坏用户数据」级的一批
-2. **G6（P2·先删后建）**：spawn 成功后再摘老器件＋八处臂验 null——「谎成功＋东西没了」根治
-3. **G5（P2·行内改名全路径）**：value 改 baseName 一行——R40 主打入口的静默再嵌
-4. **G11（P2·捕获态冻结）**：可见性闸——「键盘突然全坏」根治
+1. ~~**G1/G2（P2·替换引擎失败/并发半环）**：Err 折 Ok 信封带 batchId＋from_utf8 失败跳读——「悄悄改坏用户数据」级的一批~~ ✅ 销（R521 `66164cc`，wb-found 68 号）
+2. ~~**G6（P2·先删后建）**：spawn 成功后再摘老器件＋八处臂验 null——「谎成功＋东西没了」根治~~ ✅ 销（R521 `66164cc`，wb-found 68 号——落法取「失败回灌」：同 id addCell 撞键不可行，失败原样放回）
+3. ~~**G5（P2·行内改名全路径）**：value 改 baseName 一行——R40 主打入口的静默再嵌~~ ✅ 销（R521 `66164cc`，wb-found 68 号——上/下游双闸）
+4. ~~**G11（P2·捕获态冻结）**：可见性闸——「键盘突然全坏」根治~~ ✅ 销（R521 `66164cc`，wb-found 68 号——visibility/active 双闸）
 5. **G3/G4/G7/G8（P3·家族闸双标）**：M6/G4/G7/G8 同刀（占位一步＋junction 闸＋V_SB_NAME 统一＋回 bool）
 6. **P3 其余**：G9 帽诚实折头·G10 第三还原路·G12 失败点名·G13 回执半环·G14 三脸顺次排·G15 收编迁 hook
