@@ -3,7 +3,7 @@
 // 差别只有两处：
 //   · webview 不吃示例页，吃 `doc.html`（纯画布入口：SandboxCanvas + PromptDialog/ConfirmDialog，无 yosys）；
 //   · 消息协议：能力调用沿用 vvh RPC（走 dispatch，与 Panel 同一份）；文档流用单向通知
-//     `{vvh:'doc', op}` —— 宿主→webview `init`/`revert`，webview→宿主 `edit`（webview 侧 debounce）。
+//     `{vvh:'doc', op}` —— 宿主→webview `init`/`revert`，webview→宿主 `edit`（webview 侧 commit 即推，X18·20 号档摘了 debounce）。
 //     ⛔ 不走 CustomDocument 的双向确认协议：SandboxCanvas 的 commit 本就是全量序列化落串，
 //     没有增量操作可回放，双向协议只会多一层状态机。脏标/撤销用 edit 事件 + 快照栈兜住。
 //
@@ -51,11 +51,17 @@ export class VvCircuitDocument implements vscode.CustomDocument {
   /** 快照栈：undo 恢复上一版并把 webview 拉回去（custom editor 的 Ctrl+Z 免费档） */
   private readonly _history: string[] = [];
 
+  /** X19（20 号档·2026-11-20）：真脏标——`vscode.CustomDocument` 接口没这颗属性，
+   *  旧 `!!(d as any).isDirty` 恒 false（openDocsSnapshot 那张脸永远说「没改」）。
+   *  pushEdit 置位、save/saveAs/revert 清零；backup ⛔ 清（热退出备份≠保存）。 */
+  isDirty = false;
+
   constructor(readonly uri: vscode.Uri, public content: string) { }
 
   /** webview 推来的最新全量序列化（宿主⛔ 主动写盘——落盘只发生在 save/backup） */
   pushEdit(content: string, fire: (e: vscode.CustomDocumentEditEvent<VvCircuitDocument>) => void): void {
     if (content === this.content) return;
+    this.isDirty = true;
     const previous = this.content;
     this._history.push(previous);
     this.content = content;
@@ -246,14 +252,17 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
 
   async saveCustomDocument(document: VvCircuitDocument, _token: vscode.CancellationToken): Promise<void> {
     await writeWithSnapshotFs(document.uri, new TextEncoder().encode(document.content));   // R280／#179 画布 Cmd-S
+    document.isDirty = false;   // X19：真落了盘才算干净
   }
 
   async saveCustomDocumentAs(document: VvCircuitDocument, destination: vscode.Uri, _token: vscode.CancellationToken): Promise<void> {
     await writeWithSnapshotFs(destination, new TextEncoder().encode(document.content));   // R280／#179 画布另存
+    document.isDirty = false;   // X19：另存也是一次真落盘
   }
 
   async revertCustomDocument(document: VvCircuitDocument, _token: vscode.CancellationToken): Promise<void> {
     document.content = await readText(document.uri);
+    document.isDirty = false;   // X19：revert＝回到盘上那份＝干净
     await document.pushToWebview({ vvh: 'doc', op: 'revert', content: document.content, siblings: await this._siblings(document.uri) });
   }
 
@@ -290,9 +299,10 @@ export function trackOpenDoc(doc: VvCircuitDocument): vscode.Disposable {
   return { dispose: () => { openDocs.delete(doc); } } as vscode.Disposable;
 }
 
-/** 活画布清单（R160 批次四 sys.ctxSnapshot 用，P10）：画布隐藏时 panel dispose＝只含可见画布（S 案在册语义）。 */
+/** 活画布清单（R160 批次四 sys.ctxSnapshot 用，P10）：画布隐藏时 panel dispose＝只含可见画布（S 案在册语义）。
+ *  X19（20 号档）：dirty 读真脏标（VvCircuitDocument.isDirty）——旧 `!!(d as any).isDirty` 恒 false。 */
 export function openDocsSnapshot(): Array<{ name: string; dirty: boolean }> {
-  return [...openDocs].map((d) => ({ name: d.uri.fsPath.replace(/\\/g, '/'), dirty: !!(d as any).isDirty }));
+  return [...openDocs].map((d) => ({ name: d.uri.fsPath.replace(/\\/g, '/'), dirty: d.isDirty }));
 }
 
 export async function refreshAllDocSiblings(context: vscode.ExtensionContext): Promise<void> {

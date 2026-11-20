@@ -4111,6 +4111,30 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     }
   });
 
+  it('自检·X3（20 号档·2026-11-20）：approvalWhen 钩子的拒单也有一行账——修前钩子活在一 try 之外，同一发空 uri「活到 handler＝一行 error 账；死在钩子＝零账」', async () => {
+    // ⚠ .vv/ 开户种子必须有：apiAudit「未开户一律静默」（dirState 只判一次）——没这颗目录，
+    //   钩子那行账被静默吞掉，尺量的是「账面为空」而非「X3 没接上」。
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n', 'D:/p/.vv/keep.txt': 'x' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    // agent 打 fs.rename 空串：闸④的 approvalWhen 钩子走 argUriScopeOf→argUri 抛 BAD_ARGS。
+    // X3 修的是**账**：拒单脸不变（BAD_ARGS 照抛），钩子那一死也要落一行（⛔ 审计盲区）。
+    const err: any = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'fs.rename', { uri: '', newName: 'x.v' }).catch((x: any) => x);
+    expect(err.code, '拒单脸不变＝BAD_ARGS（透传，⛔ 折成 HANDLER_ERROR）').toBe('BAD_ARGS');
+    expect(String(err.message)).toContain('[API_BAD_ARGS]');
+    await new Promise((r) => setTimeout(r, 5));
+    await vscode.commands.executeCommand('verilogViz.auditFlush');
+    const day = auditDay();
+    const key = [...vscode.state.files.keys()].find((k) => k.endsWith('/.vv/audit/trace-' + day + '.jsonl'));
+    expect(key, '账册整颗不在场＝这一跑没落账（先量尺再归责产品）').toBeTruthy();
+    const rows = new TextDecoder().decode(vscode.state.files.get(key!)).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const hit = rows.find((r: any) => r.tool === 'fs.rename' && String(r.note ?? '').includes('API_BAD_ARGS'));
+    expect(hit, '钩子拒单零账＝审计盲区（X3 正身）｜本跑账行: ' + rows.map((r: any) => `${r.tool}/${r.verdict}`).join(',')).toBeTruthy();
+    expect(hit.verdict, 'BAD_ARGS 的 verdict＝error（verdictFor 一份主人）').toBe('error');
+    expect(String(hit.note), '账行要认得出死在钩子').toContain('approvalWhen 钩子拒单透传');
+    expect(String(hit.traceId), '账行自带 traceId（sys.readAudit 按号回看的读法）').toMatch(/^[0-9a-f]{8}$/);
+  });
+
   it('自检·D1-改：逃生舱分域——工程外默认放行（用户拍板＝设计，⛔ 再围栏）；灾难黑名单与开关是唯二拒绝面', async () => {
     await boot({ folders: ['D:/p'], seed: {
       'D:/p/top.v': 'module top; endmodule\n',

@@ -84,7 +84,7 @@ interface Props {
    * .djs 文档编辑器模式（doc.html 入口，片 5）。传了即启用：
    *  · 活动文件用伪 SandboxFile（id 恒 'doc'）承载，画布装载自 initialJson；
    *  · commit（及 Ctrl+S）不再写 sandboxStore，改走 onCommit(全量序列化串)，
-   *    DocApp 300ms debounce 后发 `{vvh:'doc',op:'edit'}` 给宿主落盘；
+   *    DocApp 立即发 `{vvh:'doc',op:'edit'}` 给宿主落盘（X18·20 号档：debounce 已摘）；
    *  · 宿主 revert（重新推送 initialJson）→ 画布按新内容重载；
    *  · 文件管理面整体摘除（文件树/新建/导入/文件夹右键/文件组按钮），
    *    部件库与仿真控制照常；部件解析源是 gateSystem 的 partFileSource（siblings）。
@@ -165,7 +165,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // ── .djs 文档编辑器模式（doc 存在即启用）──
   // 活动文件 = 伪 SandboxFile（id 恒 'doc'）：画布重建 effect、scope、绑定解析全部
   // 照常吃 activeFile，只把「落盘」一处换成 doc.onCommit。宿主 revert 重推 initialJson
-  // 时 bump resetNonce 让画布按新内容重载（编辑→300ms debounce→edit 推送在 DocApp）。
+  // 时 bump resetNonce 让画布按新内容重载（编辑→立即 edit 推送在 DocApp，X18）。
   const docRef = useRef(doc);
   docRef.current = doc;
   const docMode = !!doc;
@@ -893,7 +893,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         forceUpdate(n => n + 1);
         // R37b：每次变更即刻落盘（此前只进撤销栈，画布内容要等切文件/切面板/
         // 卸载才持久化 —— reload 直接丢掉未切换过的内容，r34[8] 回归根因）。
-        // 文档模式落盘改走 doc.onCommit（DocApp debounce 后发给宿主）。
+        // 文档模式落盘改走 doc.onCommit（DocApp 立即发给宿主，X18）。
         if (docRef.current) {
           try { docRef.current.onCommit(stripBoundInlineJson(snap, scopeRef.current)); } catch { /* best effort */ }
         } else if (activeFileRef.current && activeFileRef.current.kind !== 'gate') {

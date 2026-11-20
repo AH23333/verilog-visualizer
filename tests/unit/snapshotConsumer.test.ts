@@ -197,13 +197,12 @@ describe('R289／#191 B 组·名册同张（两处只改一处必红）', () => 
 
   /**
    * R295／#194：退回那一刻要先掐掉**还没推出去的那一发自动保存**（R297 起这件事分两半住：
-   * 「掐什么」在 DocApp 交出的 `beforeRestore` 里，「先掐再发枪」那个顺序由钩子保证一次）。
-   * 病不在"退不回"而在"退完又被盖回去"：`handleCommit` 有 300ms 的 debounce，用户在窗口内点「退回这一版」
-   * ⇒ 宿主先把旧版写回盘，随后那一发带着**退回之前**的画布正文落盘＝用户看到"这功能按了没反应"。
-   * ⚠ 这一格是**顺序**判据（先 hand 再发 RPC），把 clearTimeout 挪进 `.then` 里就红；
-   *    真正的浏览器腿（在画布上挪一颗门后 300ms 内点退回）⛔ 有读数＝登记在 #194 的欠项里。
+   * 「掐什么」在调用方交出的 `beforeRestore` 里，「先掐再发枪」那个顺序由钩子保证一次）。
+   * X18（20 号档·2026-11-20）把文档页的病根连根拔：DocApp 的 handleCommit 从 300ms debounce
+   * 改成 **commit 即推**——「还没推出去的那一发」不再存在，DocApp 不再交 `beforeRestore`。
+   * 钩子的顺序纪律仍钉死（那张脸将来有第二颗消费端时它先站岗）：掐的动作必须排在发枪之前。
    */
-  it('⑤退回前先取消那发未推的自动保存（顺序判据・debounce 窗口在场＝这枪打得穿）', () => {
+  it('⑤退回钩子的顺序纪律：beforeRestore 恒先于发枪；X18 后文档页 commit 即推＝那发未推的自动保存不存在了', () => {
     const hook = code(read('src/hooks/useSnapshots.ts'));
     const at = hook.indexOf('const restore = useCallback');
     expect(at, '找不到那颗 restore＝本格的锚要跟着那张脸改').toBeGreaterThan(-1);
@@ -215,12 +214,15 @@ describe('R289／#191 B 组·名册同张（两处只改一处必红）', () => 
     // 那一发 edit 是在 `getHost()` 那条链里发出去的⇒取消必须排在**这条链起手之前**；
     // 反过来⛔ 管它排在 setBusySeq 前还是后（那种挪法是良性重构，钉住＝把我的写法当判据）。
     expect(hand < send, `掐那一发必须排在退回那一枪起手之前（hand@${hand} send@${send}）＝先发就晚了一步`).toBe(true);
+    // X18 正身（文档页那一半）：commit 即推——「未推的那一发」不再积压在窗里，R295 的竞态前提连根消。
     const doc = code(read('src/doc/DocApp.tsx'));
-    expect(doc, '文档页没把"掐掉未推的 edit"交给钩子＝退回会被那一发盖回去')
-      .toMatch(/beforeRestore:\s*\(\)\s*=>\s*\{\s*if \(debounceRef\.current\)\s*\{\s*clearTimeout\(debounceRef\.current\)/);
-    // 窗口在场＝这颗病不是想象出来的：debounce 的毫秒数与 handleCommit 都用同一颗数字说话
-    expect(doc, 'handleCommit 的 debounce 不在场＝这一族的时序前提变了，本格要重问')
-      .toMatch(/setTimeout\(\s*\(\)\s*=>\s*\{[\s\S]{0,240}vvh: 'doc', op: 'edit'[\s\S]{0,240}\}, 300\)/);
+    expect(doc, 'debounce 复辟＝「未推的那发」跟着复活（R295 那族病门重开）').not.toMatch(/debounceRef/);
+    expect(doc, '文档页不再交 beforeRestore（它的对象已被 X18 摘掉，留着＝死代码）').not.toMatch(/beforeRestore/);
+    const hc = doc.indexOf('const handleCommit');
+    expect(hc, '找不到 handleCommit＝X18 的锚要跟着改').toBeGreaterThan(-1);
+    const hcBody = doc.slice(hc, hc + 500);
+    expect(hcBody, 'commit 即推（edit 那发当场出发）').toMatch(/postMessage\(\{ vvh: 'doc', op: 'edit', content: json \}\)/);
+    expect(hcBody, 'commit 到推之间⛔ 再开异步窗').not.toMatch(/setTimeout/);
   });
 });
 

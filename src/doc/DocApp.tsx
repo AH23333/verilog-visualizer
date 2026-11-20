@@ -4,7 +4,7 @@
 //  · 宿主 → webview：`{vvh:'doc', op:'init', docName, content, siblings}` 开局一次，
 //    `{vvh:'doc', op:'revert', content, siblings?}` 磁盘内容被外部改写时重推；
 //  · webview → 宿主：`{vvh:'doc', op:'edit', content}`——content 是**全量序列化串**，
-//    SandboxCanvas commit（300ms debounce，这里负责）。
+//    SandboxCanvas commit 一到**立即**推（X18·20 号档：debounce 已摘——见 handleCommit 注）。
 // siblings = 工作区里同目录（全仓）其它 .djs 文档，是部件解析的唯一真源
 // （gateSystem.setPartFileSource 顶替 localStorage 里的 sandboxStore 旧档）。
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -61,7 +61,6 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
     }, 400);   // 400ms 让真宿主 init 先位（VS Code 场景双保险）
     return () => { dead = true; clearTimeout(t); };
   }, []);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 会话内「celltype → 部件文件名」绑定（SandboxCanvas doc 模式「部件绑定」对话框
   // 确认后经 doc.onBind 逐条交来；init 时从宿主 .verilogviz.json bindings 段载入）。
   // Map 实例全会话稳定，makePartSource 闭包直读。B3：落盘持久化经 setDocBindings。
@@ -114,28 +113,27 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
   // ── R289／#191 回退网的消费端（那张「上一版」脸）─────────────────────────────
   // 为什么现在才出场：R278/R280 把写前快照网罩上了、R284 让回包说出"留了第几版"，可那些句子答的是
   // 「程序知道」而⛔「用户用得着」——误覆盖之后人要的是颗按钮。
-  // ⚠ 退回后为什么可以直接重装载：doc 模式的编辑本来就 300ms 自动落盘（上面那颗 handleCommit），
+  // ⚠ 退回后为什么可以直接重装载：doc 模式的编辑本就是 commit 即落盘（上面那颗 handleCommit），
   //   所以这里⛔ 存在"还没保存的东西会被吞"——真有的话它已经在盘上，而它自己也会先留成一版。
   // R297：列版／退回这套状态搬进 `useSnapshots`——编译画布是第二张需要它的脸，同一件事⛔ 再写一份。
   // 这一页只交三样：那句"还没落到盘上"的实话、退前先掐掉的东西、退完干什么。
   const docPath = useCallback(() => docNameRef.current, []);
   const snap = useSnapshots(docPath, {
     notOnDisk: t('这份文档还没落到盘上，因此没有上一版可退。'),
-    // R295／#194：先掐掉那一发还没推出去的自动保存——它带的是**退回之前**的画布正文（钩子保证这一步先于那一枪）。
-    beforeRestore: () => { if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null; } },
     // 交宿主重推一份 init＝画布现读盘上那一份（⛔ 在页面里假装已经把正文换好了）
     onRestored: () => bridgeOpenDoc(docNameRef.current),
   });
 
-  // SandboxCanvas commit → 300ms debounce → edit 推送（content = 全量序列化串）
+  // SandboxCanvas commit → 立即 edit 推送（content = 全量序列化串）。
+  // X18（20 号档·2026-11-20）：自动保存 debounce 整颗摘除——修前「画完到落盘」之间有一扇
+  //   亚秒窗：窗内 Ctrl+S／热退出 backup／窗内关页（卸载 clearTimeout 丢那一笔）三张脸
+  //   都读不到最后一笔（vscode 判 clean 静默关页＝丢笔画）。微软 custom-editor 正典
+  //   （custom-editor-sample）＝commit 即推；推送是 postMessage 消息级开销，
+  //   粒度本就是撤销栈变更级（⛔ mousemove 级），debounce 的省不抵丢笔的险。
   const handleCommit = useCallback((json: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      try { bridge()?.postMessage({ vvh: 'doc', op: 'edit', content: json }); }
-      catch (e) { console.warn('doc edit 推送失败', e); }
-    }, 300);
+    try { bridge()?.postMessage({ vvh: 'doc', op: 'edit', content: json }); }
+    catch (e) { console.warn('doc edit 推送失败', e); }
   }, [bridge]);
-  useEffect(() => () => { if (debounceRef.current) clearTimeout(debounceRef.current); }, []);
 
   useEffect(() => {
     // X25（2026-10-18 现读，用户可见缺陷）：`doc.html` 是生产包里沙盒画布的**唯一入口**

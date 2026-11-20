@@ -20,6 +20,10 @@ beforeEach(async () => {
   vi.resetModules();
   vscode = await import('vscode') as unknown as Stub;
   vscode.resetMachine({ workspaceFolders: [{ uri: vscode.Uri.file(ROOT), name: 'race', index: 0 }] });
+  // X9（20 号档·2026-11-20）：recompileOnSave 从此带「面板在场」闸（hostState.panelOpen）——
+  // 本册老判据（①②③）量的是泵的串行/合并，测的全是「面板开着」的世界，先把旗立真。
+  const { hostState } = await import('../../extension/src/hostState');
+  hostState.panelOpen = true;
 });
 
 const ctx = () => ({
@@ -140,5 +144,34 @@ describe('编译泵（重编译竞窗与保存风暴）', () => {
     expect(msgs.length).toBe(3);
     expect(msgs[2].entryName).toBe('b.v');   // 最后上屏＝最后请求的那颗（换入口不被旧重编译盖回）
     expect(cp.lastJobInfo()?.entry.replace(/\\/g, '/')).toBe(`${ROOT}/b.v`);
+  });
+
+  it('④ X9 面板在场闸（20 号档·2026-11-20）：面板已关 ⇒ recompileOnSave 一颗不排、ensurePanel 一颗不叫（⛔ 无邀请重开抢焦点）；开回来照走（闸⛔ 误杀常态）', async () => {
+    seedBase();
+    const cp = await import('../../extension/src/compilePanel');
+    const { hostState } = await import('../../extension/src/hostState');
+    const c = ctx() as any;
+    const topUri = vscode.Uri.file(`${ROOT}/top.v`);
+    const doc = { uri: topUri } as any;
+    // 先在「面板开着」的世界落 lastJob（老判据的原样环境）
+    await cp.compileAndShow(c, topUri, recorder().ensurePanel);
+    // 面板关了（extension.ts 的 onDidDispose 清 hostState.panelOpen）：保存钩子整颗静默
+    hostState.panelOpen = false;
+    const msgs: any[] = [];
+    const panel = { webview: { postMessage: (m: any) => { msgs.push(m); return Promise.resolve(true); } } };
+    let ensureCalls = 0;
+    const ensure = (async () => { ensureCalls++; return panel; }) as any;
+    await cp.recompileOnSave(c, doc, ensure);
+    expect(ensureCalls, '面板关了＝ensurePanel ⛔ 被叫（无邀请重开）').toBe(0);
+    expect(msgs.length, '面板关了＝编译单 ⛔ 排队 ⛔ 上屏').toBe(0);
+    // 外部改盘路（fs watcher→recompileOnExternalChange）走同一颗闸：agent 改闭包内源码也一颗不发
+    await cp.recompileOnExternalChange(c, topUri, ensure);
+    expect(ensureCalls, '外部改盘路同闸：ensure ⛔ 被叫').toBe(0);
+    expect(msgs.length, '外部改盘路同闸：零推单').toBe(0);
+    // 开回来：同一发钩子照走（闸只拦「面板不在场」，⛔ 误杀常态）
+    hostState.panelOpen = true;
+    await cp.recompileOnSave(c, doc, ensure);
+    expect(ensureCalls, '面板开着＝ensure 被叫').toBeGreaterThanOrEqual(1);
+    expect(msgs.length, '面板开着＝重编译推单照走').toBe(1);
   });
 });

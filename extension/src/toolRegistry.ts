@@ -289,7 +289,19 @@ export async function executeTool(
   // 动态审批（逃生舱三件套之三）：approvalWhen 折出一句警示＝这一枪也要人点头——
   // 与静态 requiresApproval 同一颗 modal、同一条审计、同一颗 NOT_APPROVED（⛔ 第三套）。
   // 二改（缺省禁止口径）：ask.outside 在场＝逃生舱授权弹窗（本会话允许/永久允许/拒绝三选一）。
-  const askRaw = await def.approvalWhen?.(context, args);
+  // X3（20 号档·2026-11-20）：钩子抛＝先落账再照抛——修前它活在一一切 try 之外，同一发空 uri
+  //   在 handler 一行有 error 账、死在钩子零账（审计盲区）；落账脸与拒单脸**不变**（照抛）。
+  let askRaw: Awaited<ReturnType<NonNullable<typeof def.approvalWhen>>> | undefined;
+  try {
+    askRaw = await def.approvalWhen?.(context, args);
+  } catch (hookErr) {
+    if (hookErr instanceof ToolError) {
+      audit(verdictFor(hookErr.code) as AuditVerdict, `[API_${hookErr.code}] approvalWhen 钩子拒单透传：${hookErr.message}`);
+    } else {
+      audit('error', `[API_HANDLER_ERROR] approvalWhen 钩子异常：${hookErr instanceof Error ? hookErr.message : String(hookErr)}`);
+    }
+    throw hookErr;
+  }
   const ask = typeof askRaw === 'string' ? { note: askRaw } : askRaw;
   if ((ct.requiresApproval || ask) && !isOwnUi) {
     // 先说"这次动的是哪一颗"，再说"这类工具是什么"——只念 description 的那版让用户点对一颗看不见目标的允许票。

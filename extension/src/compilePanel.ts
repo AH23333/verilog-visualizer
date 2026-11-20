@@ -13,6 +13,7 @@ import { parseVerilogModules } from './verilogParseLite';
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { findVerilogUris, isVerilogPath, rootRel } from './verilogDomain';
 import { buildClosure, type CompileJob } from '../../shared/compileClosure';
+import { hostState } from './hostState';   // X9：面板在场闸（panelOpen 唯一主人）
 
 /**
  * 推给 webview 的编译单——形状正本在 `shared/compileClosure.ts`（引擎与两颗壳吃同一份）。
@@ -212,6 +213,11 @@ export async function recompileOnSave(context: vscode.ExtensionContext, doc: vsc
   if (!isMetaFile && !isVerilogPath(doc.uri.fsPath)) return;
   if (!(vscode.workspace.getConfiguration('verilogViz').get<boolean>('compile.autoRecompile') ?? true)) return;
   if (!lastJob) return;
+  // X9（20 号档·2026-11-20）：面板在场闸——头一句承诺「面板开着」，但这道闸此前只在
+  // ensurePanel 的实现里隐着：agent 改闭包内源码 → fs watcher → 面板已关时 enqueueCompile
+  // 照排队，ensurePanel 把已关画布**无邀请重开**还抢焦点（openPanel preserveFocus:false）。
+  // 补显闸＝关了就是关了，重开那一下只能是用户亲手点的那枪（compileAndShow ⛔ 挂此闸）。
+  if (!hostState.panelOpen) return;
   // 入口读一次进本地（T4）：lastJob 会被泵里并发的 compileAndShow 换新——旧形在 inClosure 判完
   // 又把 lastJob.entry 读第二遍＝守卫与目标可以是两颗不同入口（竞窗的小号同款）。
   const entry = lastJob.entry;

@@ -4,6 +4,9 @@
 //   本档＝扩展壳那一半；桌面 Rust 镜像在刀2（tauriMirror 会把两壳的必填/审批档对账）。
 // 三颗护栏（§10.4 的 shell 版）：
 //   ① 超时帽 120s——命令⛔ 静默长挂（超时＝kill＋回 timedOut:true，这枪判 error 进账）；
+//     X6（20 号档·2026-11-20）超时这刀改成**整树收**：Node 自带的 timeout 只 TerminateProcess
+//     直杀 cmd.exe 一颗，`cmd /C` 拉起的孙进程成孤儿照跑——自管 timer 到点 `taskkill /T /F`
+//     连树拔（execFileTreeP），sys.exec／sys.runTests 两调用点同吃这一颗；
 //   ② cwd＝工程根起步——只限起步，命令里 ⛔ 逃逸（审批＝逃生舱的正规门，人点头＝担责知情）；
 //   ③ 输出帽——整段 stdout ⛔ 进 webview/账本（内存炸＋泄密面），交回头 4KB＋尾 4KB＋truncated 旗；
 //   windowsHide 恒真（仓库老规矩：跑批/后台⛔ 弹黑窗——这条对 agent 触发的命令同样成立）。
@@ -14,7 +17,7 @@
 //   ⚠ 这不是 undo：程序⛔ 能把工作树还原回去（快照栈归 §10 另役），它只让"想回去的人"查得到那一枪之前在哪。
 //   探针⛔ 借 sys.exec 自己跑（回退点是安全读数，不能要靠人点头才拿得到），走只读的两句 git。
 // ============================================================================
-import { execFile } from 'child_process';
+import { execFile, spawnSync, type ExecFileOptionsWithStringEncoding } from 'child_process';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { promisify } from 'util';
@@ -25,6 +28,80 @@ import { VVRollbackFacts } from '../../shared/rollbackFacts';
 
 const execFileP = promisify(execFile);
 const TIMEOUT_MS = 120_000;
+
+/**
+ * X6（20 号档）：整树收尸——win32 走 `taskkill /PID <pid> /T /F`（/T＝按 pid 拔整棵进程树，
+ * cmd.exe 的孙进程一并带走）；posix 无树杀原语，退 process.kill 直杀（那侧 execFile 的直系
+ * 子进程模型也够用）。taskkill 失败回 false＝调用方再走 child.kill()＋1s 兜底，⛔ 永挂。
+ */
+function killTree(pid: number): boolean {
+  if (!pid) return false;
+  if (process.platform === 'win32') {
+    try {
+      const r = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, timeout: 5_000 });
+      return r.status === 0;
+    } catch { return false; }
+  }
+  try { process.kill(pid, 'SIGKILL'); return true; } catch { return false; }
+}
+
+/**
+ * X6（20 号档）：带超时帽的 execFile——超时这一刀**整树收**而不是只 TerminateProcess 直杀父。
+ * Node 自带的 timeout 选项在 Windows 只杀 execFile 的直接子（cmd.exe），`cmd /C command`
+ * 拉起的孙进程成孤儿照跑到天荒地老；这里自管 timer，到点 killTree(child.pid) 连树拔。
+ * 超时拒形＝`{ killed: true, code?, stdout, stderr }`（与 execFileP 的拒形同构、保留部分输出——
+ * 调用点 `e2.killed === true` 的读法不变）；killTree 都失败时 child.kill()＋1s 后 force 拒，
+ * settled 守卫防双 settle。成功/普通错与 execFileP 同形（stdout/stderr 串）。
+ */
+export function execFileTreeP(
+  file: string,
+  args: string[],
+  opts: ExecFileOptionsWithStringEncoding & { timeout: number },
+): Promise<{ stdout: string; stderr: string }> {
+  const { timeout, ...rest } = opts;
+  return new Promise((resolve, reject) => {
+    const child = execFile(file, args, rest);
+    let settled = false;
+    let timedOut = false;
+    let partialOut = '';
+    let partialErr = '';
+    if (child.stdout) child.stdout.on('data', (c: Buffer) => { partialOut += String(c); });
+    if (child.stderr) child.stderr.on('data', (c: Buffer) => { partialErr += String(c); });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      const dead = killTree(child.pid ?? 0);
+      if (!dead) {
+        try { child.kill(); } catch { /* 尽力兜底，1s 后 force 拒兜底 */ }
+        setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          reject({ killed: true, code: undefined, stdout: partialOut, stderr: partialErr });
+        }, 1_000);
+      }
+    }, timeout);
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (timedOut) {
+        // 超时脸由这颗 closure 定（Node 的 killed 旗只认它自己发的 kill——taskkill 收的尸
+        // 在 Node 眼里是「非零退出」，若照抄就把超时播成普通错）。
+        reject({ killed: true, code: code ?? undefined, stdout: partialOut, stderr: partialErr });
+      } else if (code === 0) {
+        resolve({ stdout: partialOut, stderr: partialErr });
+      } else {
+        reject({ killed: false, code: code ?? 1, stdout: partialOut, stderr: partialErr });
+      }
+    });
+  });
+}
+
 /** R493 §8.4-2：测试窄门的帽——测试比 exec 慢（本仓 cargo 全量 67s、vitest 高负载 133s），
  *  sys.exec 的 120s 会把正路也掐了；⛔ 与 TIMEOUT_MS 共用（那颗是命令帽，这颗是套件帽）。 */
 const TESTS_TIMEOUT_MS = 300_000;
@@ -110,7 +187,7 @@ export function registerShellTools(): void {
       // 回退点在**动盘之前**摘（#178 第一件）：这一枪改了什么，事后只能靠这一行 sha＋脏位回溯。
       const rollback = await probeRollback(cwd);
       try {
-        const { stdout, stderr } = await execFileP('cmd.exe', ['/C', command], {
+        const { stdout, stderr } = await execFileTreeP('cmd.exe', ['/C', command], {
           cwd,
           timeout: TIMEOUT_MS,
           windowsHide: true,
@@ -192,7 +269,7 @@ export function registerShellTools(): void {
       const line = (suite === 'cargo' ? 'cargo test' : 'pnpm test') + (filter ? ` ${filter}` : '');
       const t0 = Date.now();
       try {
-        const { stdout, stderr } = await execFileP('cmd.exe', ['/C', line], {
+        const { stdout, stderr } = await execFileTreeP('cmd.exe', ['/C', line], {
           cwd,
           timeout: TESTS_TIMEOUT_MS,
           windowsHide: true,
