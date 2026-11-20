@@ -34,6 +34,12 @@
 - 分区文件：[21-extension-ui.md](./21-extension-ui.md)（**17 条：P2×2 P3×15**——P2＝W1 DocApp bindingsWritten 回执死支〔一行 return 架空成功反馈半环，两壳同病〕/W2 VS Code 壳 .djs 快照退回链断〔openWith 对已开 editor 只是 reveal＝画布停留旧文，桌面壳正常〕；P3＝树刷新账四把不统一〔W3 并发重扫/W4 事件风暴/W9 换根漏刷两树/W10 尺寸副标陈旧〕＋回执半环〔W11 吞错＋谎报成功句/W15 零反馈/W16 无 catch/W17 裸崩〕＋Trust 闸第三处漏（W14）＋i18n lint 盲区〔W19〕）
 - 总评：webview 组件面比宿主接线面成熟一代——后者病全是「回执半环」一族（X 系修审计账的边、W 系修用户脸的边，同一刀两半）；修法密度低按「回执半环一批/刷新账一把/i18n 一把」三刀清完
 
+## 第七轮续（2026-11-21，同快照）：Rust 桌面臂复检＋graph 内核补完（主控亲审）
+
+- 方法：主控亲审（子代理配额耗尽）——02 号档（R457-era）演进漂移复检＋graph 六颗未审内核同族扫描＋term/audit/capabilities 面
+- 分区文件：[23-desktop-arm-drift.md](./23-desktop-arm-drift.md)（**D1-D5，无新 P1**）——D1 capabilities 最小化正面样本＋CSP null 在册重申；D2 graph 六颗内核逐行＝**无 C2/C5 族新洞**（expr 有界/timing 环 null/impact 走 cone 同芯/hierarchy 双帽/analysis Tarjan——修 C2/C5 一批即清整族）；D3 term 非双锁面阳性（ring drops-oldest 诚实脸有测试）；D4 audit roll 链 chainFrom 续链两壳同判；D5 **02 号档 15 格漂移表＝12 格已修、仍开放 3 格**（N3 残半 saveExportFile＝M1 同格/N8 保留名 ADS/N6 残半 R16——全是行级闸）
+- 七轮累计：**约 380 条发现、P0×0**；在岗代理施工队列按六面存活状态持续续弹
+
 ## 第七轮（2026-11-20，HEAD a5c2e03 R513+）：组件层＋search.rs 替换引擎深审（Rust 桌面臂复检并行中）
 
 - 方法：单路只读深审（**㉒ 组件层剩余＋search.rs 替换引擎本体**——SandboxFileTree/SandboxToolbar/SettingsDock＋annotationCell/sandboxCellMenu/sandboxCatalog/deviceParams＋DocApp 本体状态机＋Home/CommandPalette/KeybindingsView/RenameReview＋search.rs 替换引擎〔05-P2-2 深挖〕＋useTransientNote/noticeService 基建）
