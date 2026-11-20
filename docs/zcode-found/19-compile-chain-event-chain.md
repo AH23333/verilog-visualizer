@@ -2,13 +2,14 @@
 
 - 审查快照：分支 `agent` · HEAD `5a87f9b`（R513+）· 2026-11-20
 - 口径：**绝对只读**；编译链（shared/compileClosure.ts 242 行 JS 正本 × protocol.rs closure_job Rust 镜像**逐行对账**＋verilog.ts 513 行 worker 管线＋useHostCompile/bridgeCompile/autoRecompile）＋fs 事件链（main.rs watcher→fsChanged→消费方扇出）＋懒装载（globals.ts）；防重复基线＝02/03/14/15/16/17 号档＋VERIFY-R468；已修不重报＝R152 绑定权威、双读收口（dfa0d54）、R452、worker 化、CO-H1 看门狗、R468 nonce/指纹
-- **总计 12 条：P2 × 3（E1/E2/E10），P3 × 9**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**
+- **本版更新：R518 销账注记（2026-11-20）**——在岗代理已把本档 **三条 P2（E1/E2/E10）全部施工销账**（P2 清零；R518 两提交——代码批 `2a43478`＋散文批；变异五刀 M1-M5 全红全还原净；施工档＝wb-found 65 号）：①三条 P2 各收账留批号；②总评两段注记（双引擎分歧两颗已补齐、竞窗双输已闭合）；③排期建议 1-2 勾销。余 P3 × 9（E3-E9/E11/E12）在册
+- **总计 12 条：P2 × 3（E1/E2/E10，R518 全销），P3 × 9**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**（R518 后 E1/E2 分歧归零）
 
 ## 总评（编译链总体判断）
 
-**双引擎一致率 ≈80%，核心语义面 100% 同构**（绑定权威/三层键回落/五族错误文案逐字同串/链折叠/TOCTOU 快照/去重/合成名/parse 三族手写镜像——逐点核过等价）。分歧全部集中在**「JS 先修、Rust 镜像没跟」一族**：E1 是 R482 收口没随镜像（且 Rust 注释自称照抄，钉死过期快照——正是 A-2 族的经典形状）；E2 是 R481/#224 的 IO 归一化没进 Rust 名册且无两壳夹具兜底。两颗 P2（E1/E2）都有 agent 可达的 MCP 消费面（compile.closure/物化/绑定审计）——同一工程「画布说行、agent 说不行」或反指顶层。
+**双引擎一致率 ≈80%，核心语义面 100% 同构**（绑定权威/三层键回落/五族错误文案逐字同串/链折叠/TOCTOU 快照/去重/合成名/parse 三族手写镜像——逐点核过等价）。分歧全部集中在**「JS 先修、Rust 镜像没跟」一族**：E1 是 R482 收口没随镜像（且 Rust 注释自称照抄，钉死过期快照——正是 A-2 族的经典形状）；E2 是 R481/#224 的 IO 归一化没进 Rust 名册且无两壳夹具兜底。两颗 P2（E1/E2）都有 agent 可达的 MCP 消费面（compile.closure/物化/绑定审计）——同一工程「画布说行、agent 说不行」或反指顶层。（**R518 注**：E1/E2 已双补——closure_job 补 R482 入口语义、IO 变体归一化进闭包角（helper `djs_normalized_type`，先于支持面检查）；E1 行为级不可达（空入口⇒零例化⇒无依赖入队——红见证走两壳源码钉，cargo 案＝对照臂）；分歧两颗归零，细节＝wb-found 65 号。）
 
-**最脆一环不在闭包引擎的共享逻辑，在单车道 worker 客户机的两颗脸**：E10（recompute 窗内 CompileBusy＝两枪全丢＋画布清台——唯一把用户日常操作流打进空白画布的路径）与 E9（装载失败混成 120s 假超时）。CO-H1 看门狗把「永挂」收掉之后，这两颗是编译链仅剩的「点了没反应/反应错」残留面。fs 链结构性健康（无路径推送＋固定尾窗＋各消费方世代闸咬合），剩 E11 丢失面与 E12 搜索陈旧两颗 P3 小刀。
+**最脆一环不在闭包引擎的共享逻辑，在单车道 worker 客户机的两颗脸**：E10（recompute 窗内 CompileBusy＝两枪全丢＋画布清台——唯一把用户日常操作流打进空白画布的路径）与 E9（装载失败混成 120s 假超时）。CO-H1 看门狗把「永挂」收掉之后，这两颗是编译链仅剩的「点了没反应/反应错」残留面。fs 链结构性健康（无路径推送＋固定尾窗＋各消费方世代闸咬合），剩 E11 丢失面与 E12 搜索陈旧两颗 P3 小刀。（**R518 注**：E10 已闭合——指纹闸后让路闸（waitingCompile）＋compile() 顶部预检先于拨代＋catch CompileBusy 分支真杀重进（cancelCurrentCompile＋重进成最新世代），无假失败脸、无清台、无丢失，行为案＋序钉双证；E9 仍在册归 P3 批。）
 
 **阳性面**：shapeCompileOutputs 防御完整（JSON.parse 炸→裹装/modules 缺→拦/冲突复跑/翻译链）、parseMissingModules 版本漂移只降文案质不降正确性、srcFileMap 键形两路同源、FS 残留取消/超时全灭、closureSignature 指纹（R468 后含错误面）碰撞面 ~2⁻³² 可忽略、闸序 disposed/isOn/waitingCompile/pending 四闸回环闭合、懒装载 promise 备忘录 StrictMode 安全。
 
@@ -18,9 +19,13 @@
 
 ### 分歧清单
 
-**E1【P2·镜像过期】入口正文语义：R482 收口未随镜像**——compileClosure.ts:127-129（`if (item.name === entry) entryText = content`，R482 明注 ⛔ 真值性）vs protocol.rs:6871（`if entry_text.is_empty()`＝旧形），且 protocol.rs:6851 注释自称「照抄 JS 旧怪癖」——JS 已不是那个形状，注释钉死了一颗过期快照。后果：空入口＋有依赖 ⇒ Rust 的 entry_text 被第一颗依赖文件正文顶替 ⇒ top_module 取依赖文件首模块（:6944-6949）；JS 回落 entryBase。用户可见：MCP compile.closure 对 agent 交错顶层名；materialize_bindings_at（:7053-7060）用同一 top_module 做 inst.retain 过滤 ⇒ 顶层实例固化判据连带走偏。
+**E1【P2·镜像过期】入口正文语义：R482 收口未随镜像** ✅（R518 销）——compileClosure.ts:127-129（`if (item.name === entry) entryText = content`，R482 明注 ⛔ 真值性）vs protocol.rs:6871（`if entry_text.is_empty()`＝旧形），且 protocol.rs:6851 注释自称「照抄 JS 旧怪癖」——JS 已不是那个形状，注释钉死了一颗过期快照。后果：空入口＋有依赖 ⇒ Rust 的 entry_text 被第一颗依赖文件正文顶替 ⇒ top_module 取依赖文件首模块（:6944-6949）；JS 回落 entryBase。用户可见：MCP compile.closure 对 agent 交错顶层名；materialize_bindings_at（:7053-7060）用同一 top_module 做 inst.retain 过滤 ⇒ 顶层实例固化判据连带走偏。
 
-**E2【P2·两壳分叉】`.djs` IO 变体归一化缺失**——djsVerilog.ts:95-110（Button/NumEntry/Clock→Input、Lamp/NumDisplay/Display7→Output，R481/#224，归一化**先于**支持面检查）vs protocol.rs:6660-6663 DJS_SUPPORTED（14 型，无四变体、无归一化）＋djs_to_verilog_errors:6960-6978。同一颗含这四变体的部件：画布编译路照常转 IO 参与综合；MCP compile.closure／bindings.audit／物化报「含不支持参与编译的器件」。佐证＝protocol.rs 自己的 graph 角（:3963-3967）已认这批等价——闭包角漏名册；且**仓内无 djsVerilog 两壳夹具**（无 djsVerilogFixtures.json），cargo 那格钉的是「明显不支持器件」，钉不住这族。
+**✅ R518 销账**：protocol.rs 改 `if item.name == entry { entry_text = content.clone(); }`（R482 镜像形，:6920；:6899 注释随刀改口）——空入口不再被依赖正文顶替，top_module 回落入口基名与 JS 等高。**行为级不可达判定**：空入口⇒零例化⇒无依赖入队⇒旧新形可达路径行为等价（JS r482P2 同一注记）——红见证＝tests/unit/r518compileChain.test.ts 两壳源码钉（形过期＋「正文才算」过期注释钉死过期快照＝A-2 族正身），cargo `r518_closure_entry_text_semantics_anchor`＝对照臂（空文件≠读不到＋顶层名走入口兜底＋非空入口正常路径）。
+
+**E2【P2·两壳分叉】`.djs` IO 变体归一化缺失** ✅（R518 销）——djsVerilog.ts:95-110（Button/NumEntry/Clock→Input、Lamp/NumDisplay/Display7→Output，R481/#224，归一化**先于**支持面检查）vs protocol.rs:6660-6663 DJS_SUPPORTED（14 型，无四变体、无归一化）＋djs_to_verilog_errors:6960-6978。同一颗含这四变体的部件：画布编译路照常转 IO 参与综合；MCP compile.closure／bindings.audit／物化报「含不支持参与编译的器件」。佐证＝protocol.rs 自己的 graph 角（:3963-3967）已认这批等价——闭包角漏名册；且**仓内无 djsVerilog 两壳夹具**（无 djsVerilogFixtures.json），cargo 那格钉的是「明显不支持器件」，钉不住这族。
+
+**✅ R518 销账**：protocol.rs 新 helper `djs_normalized_type`（:6705；Button/NumEntry/Clock→Input、Lamp/NumDisplay/Display7→Output）接进两消费点（djs_part_instances :6726／djs_to_verilog_errors :7017）且**先于**支持面检查；名册不放宽（Memory 反向臂钉）。两壳夹具缺口补＝cargo `r518_djs_io_variants_normalize_before_supported_check`（四变体行为案＋Memory 反向臂）＋TS 名册钉＋消费点钉（`djs_normalized_type(c)` 恰 2 处）。变异 M5 实锤旧形病理：报「不支持参与编译的器件」的是 Button/NumEntry/NumDisplay/Display7 四变体——Lamp/Clock 本就在名册不报错＝E2 分叉正身。
 
 **E3【P3·坏档脸分叉】坏损部件子图：JS 抛、Rust 折错**——djsVerilog.ts:263 无 n 守卫（cells 为对象/含 null 即 TypeError）＋compileClosure.ts:220 的 djsToVerilog 调用无 try/catch ⇒ 整个 compile promise reject→useHostCompile 通用 catch→画布清台＋"Cannot read properties of null" 冒充诊断；Rust 侧全兜折成 bindingError。同一输入两壳两种脸。
 
@@ -44,7 +49,9 @@
 
 ## 三、autoRecompile 世代闸
 
-**E10【P2·竞窗双输】recompute 窗内的 CompileBusy＝两枪全丢＋画布清台**——autoRecompile.ts:69 `isCompiling()` 判后、:71 `await deps.recompute()`（N 枪 RPC 数百 ms）期间用户手动起编（compiling=true）⇒ recompute 返回后指纹变→:76 push→compile()（useHostCompile.ts:77 先 ++seqRef＝**手动那枪的 mySeq 作废**）→startWorkerCompile 撞 inFlight 抛 CompileBusy（verilogWorkerClient.ts:146-147）→catch（:188-208）**setCircuitJson(null) 清台**＋把「已有编译在飞」当编译失败上 Problems。净结果：手动＋自动两枪全不落、画布空白、报错词指错方向。触发＝「保存→300ms 防抖→recompute 进行中点编译」日常流。测试面：compileWorker.test 钉了客户端抛、autoRecompile.test 钉了 isCompiling 闸——**跨模块这个窗无人钉**。修法：push 前复读 isCompiling 转 waitingCompile，CompileBusy 在 useHostCompile 折成放弃等待而非失败脸。
+**E10【P2·竞窗双输】recompute 窗内的 CompileBusy＝两枪全丢＋画布清台** ✅（R518 销）——autoRecompile.ts:69 `isCompiling()` 判后、:71 `await deps.recompute()`（N 枪 RPC 数百 ms）期间用户手动起编（compiling=true）⇒ recompute 返回后指纹变→:76 push→compile()（useHostCompile.ts:77 先 ++seqRef＝**手动那枪的 mySeq 作废**）→startWorkerCompile 撞 inFlight 抛 CompileBusy（verilogWorkerClient.ts:146-147）→catch（:188-208）**setCircuitJson(null) 清台**＋把「已有编译在飞」当编译失败上 Problems。净结果：手动＋自动两枪全不落、画布空白、报错词指错方向。触发＝「保存→300ms 防抖→recompute 进行中点编译」日常流。测试面：compileWorker.test 钉了客户端抛、autoRecompile.test 钉了 isCompiling 闸——**跨模块这个窗无人钉**。
+
+**✅ R518 销账**：三面落刀——①run() 指纹闸后、`lastSig = sig` 前补让路闸 `if (deps.isCompiling()) { waitingCompile = true; return; }`（落沿补跑不被「没变」吞）；②compile() 顶部预检 `if (compileInFlight()) return;`（**先于** `++seqRef.current`——保在飞枪 authority，后到者整枪放弃不拨代）；③catch 补 CompileBusy 分支＝`cancelCurrentCompile()`＋`void compile(request, fallbackTopModule, sourceName)` 重进——**弃原预案「仅日志＋条件 setCompiling(false)」**：旧预案 compiling 永挂（被作废旧世代跑完进世代闸静默 return，无人 settle）；CompileBusy⇒枪必在被作废旧世代手里⇒terminate＋重进成最新世代＝「最新世代真赢」，无假失败脸、无清台、无丢失。尺＝autoRecompile.test.ts +1 行为案（recompute 窗内翻 compiling→让路＋落沿补跑同内容照 push）＋新册 tests/unit/r518compileChain.test.ts（预检序钉／catch 分支钉／让路闸两处序钉）。
 
 **指纹闸（阳性）**：closureSignature djb2 32 位＋颗数、只对上一张比——碰撞 ~2⁻³² 可忽略；分隔符消歧有夹具钉；bindingErrors/anchors 已进指纹（R473）；bindingRefs 缺席无活洞。
 
@@ -64,7 +71,7 @@
 
 ## 修复排期建议
 
-1. **E10（P2·竞窗双输）**：push 前复读 isCompiling 转 waitingCompile＋CompileBusy 折放弃——日常流唯一打到空白画布的路径
-2. **E1/E2（P2·双引擎分叉）**：closure_job 补 R482 入口语义＋IO 变体归一化名册（补 djsVerilog 两壳夹具同批）——「画布说行 agent 说不行」两格
+1. ~~**E10（P2·竞窗双输）**：push 前复读 isCompiling 转 waitingCompile＋CompileBusy 折放弃——日常流唯一打到空白画布的路径~~ ✅ R518 销（三面落刀；CompileBusy 弃「折放弃」改真杀重进——详见 wb-found 65 号）
+2. ~~**E1/E2（P2·双引擎分叉）**：closure_job 补 R482 入口语义＋IO 变体归一化名册（补 djsVerilog 两壳夹具同批）——「画布说行 agent 说不行」两格~~ ✅ R518 销（E1 判行为级不可达走源码钉；E2 helper 进两消费点＋cargo 行为案同批补夹具缺口）
 3. **E9/E7（P3）**：worker error 事件接线（假超时根拔）＋topModule 校验（白名单纪律补最后一维）
 4. **P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache·E8 失败日志闸·E11 Err 支补发·E12 搜索失效腿

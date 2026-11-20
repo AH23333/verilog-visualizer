@@ -9,6 +9,46 @@
 
 ---
 
+## [R518] — 2026-11-20 编译链批 E1-E2-E10（zcode-found 19 号档 P2 全清）
+
+> zcode-found 19 号档 P2 全清三刀一批两提交（代码批 `2a43478`＋散文批）：
+> **E10**（recompute 窗内 CompileBusy 竞窗双输——`isCompiling()` 判后、
+> `await deps.recompute()` 数百 ms 窗内手动起编 ⇒ recompute 返回后指纹变
+> →push→compile() 先 ++seqRef＝手动那枪作废→startWorkerCompile 撞 inFlight
+> 抛 CompileBusy→catch **清台**＋把「已有编译在飞」当编译失败上 Problems——
+> 手动＋自动两枪全丢、画布空白；跨模块这个窗无人钉）修＝三面：①autoRecompile
+> run() 指纹闸后、`lastSig = sig` 前补让路闸 `if (deps.isCompiling()) {
+> waitingCompile = true; return; }`（落沿补跑不被「没变」吞）；②useHostCompile
+> compile() 顶部预检 `if (compileInFlight()) return;` **先于** `++seqRef.current`
+> （保在飞枪 authority，后到者整枪放弃不拨代）；③catch 补 CompileBusy 分支＝
+> `cancelCurrentCompile()`＋`void compile(request, fallbackTopModule, sourceName)`
+> 重进——弃原预案「仅日志＋条件 setCompiling(false)」（旧预案 compiling 永挂：
+> 被作废旧世代跑完进世代闸静默 return 无人 settle）；CompileBusy⇒枪必在已被
+> 作废的旧世代手里⇒terminate＋重进成最新世代＝「最新世代真赢」，无假失败脸、
+> 无清台、无丢失。**E1**（入口正文语义 R482 收口未随镜像——JS
+> compileClosure.ts:127-129 `if (item.name === entry)` vs Rust
+> `if entry_text.is_empty()`＝旧形，注释自称「照抄 JS 旧怪癖」钉死过期快照；
+> 空入口＋有依赖 ⇒ Rust 的 entry_text 被第一颗依赖正文顶替 ⇒ top_module 取
+> 依赖首模块；行为级不可达＝空入口⇒零例化⇒无依赖入队）修＝protocol.rs 改
+> `if item.name == entry { entry_text = content.clone(); }`（R482 镜像形，
+> 注释随刀改口；红见证走两壳源码钉，cargo 案＝对照臂）。**E2**（`.djs` IO
+> 变体归一化两壳分叉——djsVerilog.ts:95-110 Button/NumEntry/Clock→Input、
+> Lamp/NumDisplay/Display7→Output 先于支持面检查 vs Rust DJS_SUPPORTED 14 型
+> 无四变体无归一化：画布编译照常，MCP compile.closure/bindings.audit/物化报
+> 「含不支持参与编译的器件」；仓内无两壳夹具钉这族）修＝protocol.rs 新 helper
+> `djs_normalized_type` 接进两消费点（djs_part_instances/djs_to_verilog_errors）
+> 且先于支持面检查；名册不放宽（Memory 反向臂钉——归一化不是放宽）。
+> 尺＝autoRecompile.test.ts +1 行为案（窗内翻 compiling→让路＋落沿补跑）＋
+> 新册 tests/unit/r518compileChain.test.ts 5 案（预检序钉/catch 分支钉/让路闸
+> 两处序钉/E1 两壳源码钉/E2 名册＋消费点钉恰 2 处）＋protocol.rs 两新 cargo
+> 测试（r518_djs_io_variants_normalize_before_supported_check＝四变体行为案＋
+> Memory 反向臂；r518_closure_entry_text_semantics_anchor＝对照臂）。变异五刀
+> M1-M5 全红全还原净（M1-M3 竞窗三面各自红且隔离正确；M4 cargo 按设计绿
+> ——不可达注记如实入档；M5 病理复现「不支持参与编译的器件
+> Button/NumEntry/NumDisplay/Display7」）。vitest 260 册 3032/3032（+1 册
+> +6 案）＋cargo 468/0/1（+2）＋tsc 0＋ext build 0＋api:doc 零漂移。
+> 19 号档 P2 清零（余 E3-E9/E11/E12 全 P3）；对拍夹具未动。
+
 ## [R517] — 2026-11-20 画布引擎批 C1-C5（zcode-found 18 号档 P2 全清）
 
 > zcode-found 18 号档 P2 全清五刀一批一提交 `eb5a071`：
