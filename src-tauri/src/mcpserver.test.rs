@@ -899,14 +899,15 @@
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// RT-08 浅防线钉：sys.exec 命令碰 `.vv/audit`／`.vv/tools`＝当场 BAD_REQUEST（⛔ 起进程）。
-    /// 反向自证：摘掉黑名单那格＝这两枪全直跑＝本格红。对照枪＝普通 echo 真跑照过（闸⛔ 全瞎）。
+    /// RT-08 浅防线钉：sys.exec 命令碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝当场 BAD_REQUEST（⛔ 起进程）。
+    /// 反向自证：摘掉黑名单那格＝这几枪全直跑＝本格红。对照枪＝普通 echo 真跑照过（闸⛔ 全瞎）。
+    /// R515（zcode-found 17 号档 M3）：`.vv/api` 补第三处——接口面（api.json/api.grants.json）与账/工具册同族地基。
     #[test]
     fn sys_exec_refuses_to_touch_audit_and_tools_dirs() {
         let root = std::env::temp_dir().join(format!("vv-rt08-{}", audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
-        for cmd in [r"del /Q .vv\audit\trace-2099-01-01.jsonl", r"echo x >> .vv\tools\a\tool.mjs", "echo x > .vv/audit/fake.jsonl"] {
-            let e = run_shell(&root, &json!({ "command": cmd })).expect_err("碰 .vv/audit|.vv/tools 要当场拒");
+        for cmd in [r"del /Q .vv\audit\trace-2099-01-01.jsonl", r"echo x >> .vv\tools\a\tool.mjs", "echo x > .vv/audit/fake.jsonl", r"type .vv\api\api.grants.json", "echo x > .vv/api/api.json"] {
+            let e = run_shell(&root, &json!({ "command": cmd })).expect_err("碰 .vv/audit|.vv/tools|.vv/api 要当场拒");
             assert!(e.starts_with("[API_BAD_REQUEST]"), "{e}");
         }
         let ok = run_shell(&root, &json!({ "command": "echo rt08-ok" })).expect("普通命令照过（闸⛔ 全瞎）");
@@ -917,9 +918,9 @@
     /// R493 §8.4-2：sys.runTests 窄门五拒全在 spawn 之前（approved 支＝真跑 pnpm test/cargo test，
     /// 分钟级＋测测试的递归，⛔ 在单测里打——desktopReplyFaces 的 sys.runTests 条目同认这条分工）。
     /// suite 白名单外＝BAD_ARGS（⛔ 自由命令）；filter 首字符/分词 `-`＝旗注入 BAD_ARGS；
-    /// 字符集外（`;`＝cmd 元字符）＝BAD_ARGS；`.vv/audit`／`.vv/tools`＝RT-08 同款 BAD_REQUEST；
-    /// 无测试面（root 无 package.json／src-tauri 无 Cargo.toml）＝BAD_REQUEST——五枪全是
-    /// 实现体自拒，真起一发进程就是漏闸（temp 根上没有那两颗文件＝无测试面那支也 deterministic）。
+    /// 字符集外（`;`＝cmd 元字符）＝BAD_ARGS；`.vv/audit`／`.vv/tools`／`.vv/api`＝RT-08 同款 BAD_REQUEST
+    /// （R515 补第三处）；无测试面（root 无 package.json／src-tauri 无 Cargo.toml）＝BAD_REQUEST——
+    /// 五枪全是实现体自拒，真起一发进程就是漏闸（temp 根上没有那两颗文件＝无测试面那支也 deterministic）。
     #[test]
     fn sys_run_tests_refuses_before_spawn_on_all_five_gates() {
         let root = std::env::temp_dir().join(format!("vv-r493-{}", audit::trace_id()));
@@ -934,7 +935,9 @@
             assert!(e.starts_with("[API_BAD_ARGS]"), "{tag}：{e}");
         }
         let rt = run_tests(&root, &json!({ "suite": "vitest", "filter": ".vv/audit" })).expect_err("RT-08 浅防线照搬要拒");
-        assert!(rt.starts_with("[API_BAD_REQUEST]"), "{rt}");
+        assert!(rt.starts_with("[API_BAD_REQUEST]") && rt.contains(".vv/audit"), "⛔ 被「无测试面」同码误配——拒单要带 .vv 那串: {rt}");
+        let rt_api = run_tests(&root, &json!({ "suite": "vitest", "filter": ".vv/api" })).expect_err("RT-08 第三处（.vv/api）同款要拒（R515 M3）");
+        assert!(rt_api.starts_with("[API_BAD_REQUEST]") && rt_api.contains(".vv/api"), "⛔ 被「无测试面」同码误配——拒单要带 .vv 那串: {rt_api}");
         for suite in ["vitest", "cargo"] {
             let e = run_tests(&root, &json!({ "suite": suite })).expect_err("temp 根无测试面要拒");
             assert!(e.starts_with("[API_BAD_REQUEST]") && e.contains("无测试面"), "{suite}：{e}");

@@ -1192,6 +1192,9 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(['exitCode', 'timedOut', 'exitMs', 'stdout', 'truncated', 'tail', 'rollback'].every((k) => k in v), '回包键不齐: ' + JSON.stringify(Object.keys(v))).toBe(true);
     // 空串枪：闸④形状放得住（command 在场）但实现体自拒——跑＝骗票
     await expect(executeTool(ctx, agent, 'sys.exec', { command: '   ' })).rejects.toThrow(/API_BAD_ARGS/);
+    // R515 M2：RT-08 浅防线补 `.vv/api` 那串（旧形 `type .vv\api\api.grants.json` 裸过＝接口面可被 shell 碰）
+    await expect(executeTool(ctx, agent, 'sys.exec', { command: 'type .vv\\api\\api.grants.json' }), '反斜杠归一后照咬').rejects.toThrow(/API_BAD_REQUEST/);
+    await expect(executeTool(ctx, agent, 'sys.exec', { command: 'echo x > .vv/api/api.json' }), '正斜杠原样咬').rejects.toThrow(/API_BAD_REQUEST/);
     vscode.state.modalChoice = undefined as unknown as string;
   });
 
@@ -1233,7 +1236,8 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'shell' }), '白名单外＝⛔ 自由命令').rejects.toThrow(/API_BAD_ARGS/);
     await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'vitest', filter: '-x' }), '首字符 - ＝旗注入').rejects.toThrow(/API_BAD_ARGS/);
     await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'vitest', filter: 'ok.js;del x' }), '字符集外的 ; ＝cmd 元字符').rejects.toThrow(/API_BAD_ARGS/);
-    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'cargo', filter: '.vv/audit' }), 'RT-08 浅防线照搬').rejects.toThrow(/API_BAD_REQUEST/);
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'cargo', filter: '.vv/audit' }), 'RT-08 浅防线照搬（⛔ 被「无测试面」同码误配——拒单要带 .vv 那串）').rejects.toThrow(/API_BAD_REQUEST.*\.vv\/audit/);
+    await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'cargo', filter: '.vv/api' }), 'RT-08 浅防线 api 那串（R515 M2 补位；同上⛔ 同码误配）').rejects.toThrow(/API_BAD_REQUEST.*\.vv\/api/);
     await expect(executeTool(ctx, agent, 'sys.runTests', { suite: 'vitest' }), '桩工作区无 package.json＝无测试面（真 spawn 前拒）').rejects.toThrow(/API_BAD_REQUEST.*无测试面/);
     vscode.state.modalChoice = undefined as unknown as string;
   });
@@ -1353,6 +1357,60 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     expect(vscode.state.saveDialogCalls.length, '人那一发⛔ 被顺手改成不落对话框（那是把功能改掉）').toBe(1);
   });
 
+  it('R515 M1/X1：免卡导出臂三牙（完整性目录／2MB 帽／junction）＋base64 强校验两脸同牙', async () => {
+    // 真临时根：junction 牙要真链接才咬得动（内存桩根 realOf 失败＝闸自动放行，那是给既有桩用例的兼容道）。
+    const os = await import('os');
+    const nfa = await import('fs');
+    const base = nfa.mkdtempSync(os.tmpdir().replace(/\\/g, '/') + '/vv-r515m1-');
+    const realRoot = base + '/root';
+    const outside = base + '/outside';
+    nfa.mkdirSync(realRoot, { recursive: true });
+    nfa.mkdirSync(outside, { recursive: true });
+    nfa.writeFileSync(outside + '/evil.svg', 'OUTSIDE-R515');
+    let hasJunction = true;
+    try { nfa.symlinkSync(outside, realRoot + '/linkdir', 'junction'); }
+    catch { hasJunction = false; }
+    await boot({ folders: [realRoot] });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { TEXT_WRITE_CAP } = await import('../../extension/src/toolsFs');
+    const agent = { surface: 'mcp' as const, subject: 'mcp:agent', interactive: false };
+    const b64 = Buffer.from(new TextEncoder().encode('<svg/>')).toString('base64');
+    const panel = vscode.state.panels[0];
+
+    // X1：坏载荷（截断/双 padding/非法字符/单字符）拒——旧形 Node 解码跳过非法字符，半截档照写还报成功
+    for (const bad of ['SGVsbG8', 'SGVsbG8==', 'SGVs!G8=', 'A']) {
+      await expect(executeTool(ctx(PROD) as never, agent, 'host.saveExportFile', { base64: bad, defaultName: 'x.svg' }), `坏载荷 ${bad} 要拒`).rejects.toThrow(/padded standard 形/);
+    }
+    // X1 两脸同牙：人面（rpc 通道直达 handler）同一发同拒——X1 判在分脸之前（⇔ 桌面 export_args）
+    const humanBad = await rpc(panel, 'saveExportFile', { base64: 'SGVsbG8', defaultName: 'x.svg' });
+    expect(humanBad.ok, '人面同一发同牙拒').toBe(false);
+    expect(String(humanBad.error)).toContain('padded standard 形');
+    // X1：缺键拒（旧形 `String(base64||'')` 折成 0 字节静默写还报成功；executor 必填闸先拒，
+    // X1 的 typeof 判是纵深第二层——两层同一码 BAD_ARGS，差分语料 host.saveExportFile.missing 同口径）
+    const miss = await rpc(panel, 'saveExportFile', { defaultName: 'x.svg' });
+    expect(miss.ok).toBe(false);
+    expect(String(miss.error)).toContain('API_BAD_ARGS');
+    expect(String(miss.error), '拒单要点名 base64（⛔ 泛话）').toContain('base64');
+    expect(has(realRoot + '/x.svg'), '缺键⛔ 折成 0 字节静默写').toBe(false);
+
+    // M1①：完整性目录拒——种仓正主＋伪账（免卡链上此前唯一没戴帽的写通道）
+    await expect(executeTool(ctx(PROD) as never, agent, 'host.saveExportFile', { base64: b64, defaultName: '.git/hooks/pre-commit' }), '种 .git/pre-commit 要拒').rejects.toThrow(/完整性目录/);
+    await expect(executeTool(ctx(PROD) as never, agent, 'host.saveExportFile', { base64: b64, defaultName: '.vv/audit/fake.jsonl' }), '种 .vv 伪账要拒').rejects.toThrow(/完整性目录/);
+    // M1②：2MB 帽（TEXT_WRITE_CAP＝fs 写族同一颗帽值单源）
+    const over = Buffer.alloc(TEXT_WRITE_CAP + 1, 0x61).toString('base64');
+    await expect(executeTool(ctx(PROD) as never, agent, 'host.saveExportFile', { base64: over, defaultName: 'over.bin' }), '超帽载荷要拒').rejects.toThrow(/API_TOO_LARGE/);
+    const edge = Buffer.alloc(TEXT_WRITE_CAP, 0x61).toString('base64');
+    const edgeOk = await executeTool(ctx(PROD) as never, agent, 'host.saveExportFile', { base64: edge, defaultName: 'edge.bin' }) as any;
+    expect(edgeOk.savedAs, '恰在帽上（2MB 整）照过——off-by-one 当场红').toBe('edge.bin');
+    // M1③：junction 牙（真链接→工程外；写面 detectLinkEscape 与 fs 写族同判）
+    if (hasJunction) {
+      await expect(executeTool(ctx(PROD) as never, agent, 'host.saveExportFile', { base64: b64, defaultName: 'linkdir/evil.svg' }), '经 junction 写工程外要拒').rejects.toThrow(/工程外/);
+    }
+    // 对照：正常名照过
+    const ok = await executeTool(ctx(PROD) as never, agent, 'host.saveExportFile', { base64: b64, defaultName: 'm1-ok.svg' }) as any;
+    expect(ok.savedAs).toBe('m1-ok.svg');
+  });
+
   it('R171：listDocs / listSources 交出的清单由 shared 那颗主人决定（排除集·深度·字节序）', async () => {
     // 走**真 RPC 通道**（webview → dispatch → dispatchCore）：这两颗在契约名册上只开 rpc 面（现读
     // `docs/API_REFERENCE.md` 的 surfaces 列＝rpc），所以证人从面板那一头发，⛔ 用 mcp  caller 打（会被面闸拦下）。
@@ -1428,7 +1486,9 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
         sites++;
         kinds.push(name);
         if (!HANGS.includes(name) && !NOHANG.includes(name)) { offenders.push(`${rel}:${i + 1} ${name}＝没归类`); return; }
-        if (HANGS.includes(name) && !lines.slice(Math.max(0, i - 25), i).join('\n').includes('if (!caller.interactive)')) {
+        // R515：X1 两判＋M1 三牙插进 saveExportFile 的分脸前后，`if (!caller.interactive)` 到人面
+        // showSaveDialog 的实距撑到 32 行——看守窗按现读实距校准（25→40），射程（在前 40 行内找到那颗 if）不变。
+        if (HANGS.includes(name) && !lines.slice(Math.max(0, i - 40), i).join('\n').includes('if (!caller.interactive)')) {
           offenders.push(`${rel}:${i + 1} ${name}＝没被 caller.interactive 看守`);
         }
       });
@@ -4633,6 +4693,35 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(l.files.map((f: any) => f.name).sort()).toEqual(['lib/adder.v', 'top.v']);   // 根相对（含目录段）
     const s = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.listSandbox', {}) as any;
     expect(s.files.map((f: any) => f.name)).toEqual(['main.djs']);
+  });
+
+  it('X22 读面链接逃逸：工程内 junction 指根外，res.readProjectFile 拒读；工程内对照照读', async () => {
+    // 病理（20 号档·X22）：工程内预置 junction `cfg`→根外目录，`res.readProjectFile {path:"cfg/..."}`
+    // 一发即得工程外正文——凭据/词法闸拦不住（链接路径的段名是干净的）。真临时根＋真 junction 才咬得动
+    // （内存桩根 realOf 失败＝闸自动放行＝既有桩用例零破坏；真盘上这条道关死）。
+    const os = await import('os');
+    const nfa = await import('fs');
+    const base = nfa.mkdtempSync(os.tmpdir().replace(/\\/g, '/') + '/vv-r515x22-');
+    const realRoot = base + '/root';
+    const outside = base + '/outside';
+    nfa.mkdirSync(realRoot, { recursive: true });
+    nfa.mkdirSync(outside, { recursive: true });
+    nfa.writeFileSync(outside + '/notes.txt', 'TOPSECRET-X22');
+    let hasJunction = true;
+    try { nfa.symlinkSync(outside, realRoot + '/cfg', 'junction'); }
+    catch { hasJunction = false; }
+    await boot({ folders: [realRoot], seed: {
+      [realRoot + '/top.v']: 'module top; endmodule',
+      [realRoot + '/main.djs']: '{"cells":[]}',
+    } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const { CALLER_AGENT } = await import('../../extension/src/mcpBridge');
+    if (hasJunction) {
+      await expect(executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.readProjectFile', { path: 'cfg/notes.txt' }),
+        '读面整族裸奔＝一发即得工程外正文').rejects.toThrow(/API_BAD_REQUEST.*没读：目标经链接.*工程外/s);
+    }
+    const ok = await executeTool(ctx(PROD) as never, CALLER_AGENT, 'res.readProjectFile', { path: 'top.v' }) as any;
+    expect(ok.content).toContain('module top');
   });
 
   it('批次二·compile.closure：R152 绑定权威——未绑定进 bindingErrors，补录后进闭包', async () => {

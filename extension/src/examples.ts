@@ -13,13 +13,15 @@ import { integrityDirHit } from '../../shared/projectScan';
 /** 跳目录闸的 rel 形（fs 写族六臂共用一颗，桌面 `refuse_excluded_dirs(with_tail=true)` 镜像）：
  *  R474／用户令「资源管理器不屏蔽文件」——写面闸从扫描排除尺收窄为**完整性集**（只 .git/.vv）：
  *  旧形借扫描尺当写闸＝node_modules/dist/点开头全被拒，.github/ci.yml 连编辑器都打不开（真机复现在案）。
- *  工程根本身另立闸（桌面 `refuse_project_root_target` 同臂——删/改根＝整个工程）。 */
-export function refuseExcludedDirsRel(rel: string, toolId: string, verb: string): void {
+ *  工程根本身另立闸（桌面 `refuse_project_root_target` 同臂——删/改根＝整个工程）。
+ *  R515（17 号档 M1·扩展臂）：`withTail=false`＝尾段是文件名不查（桌面 create_file_at／save_export_at
+ *  文件面同参）——建/改/移/删/拷那族保持缺省 true（尾段也可能是目录）。 */
+export function refuseExcludedDirsRel(rel: string, toolId: string, verb: string, withTail = true): void {
   const norm = rel.replace(/\\/g, '/');
   if (norm === '' || norm === '.' || norm === './') throw new ToolError('BAD_REQUEST',
     `[API_BAD_REQUEST] ${toolId}：工程根本身⛔ ${verb}（那是整个工程）`, '',
     '对具体文件或子目录动手');
-  const bad = integrityDirHit(norm, true);
+  const bad = integrityDirHit(norm, withTail);
   if (bad) throw new ToolError('BAD_REQUEST',
     `[API_BAD_REQUEST] ${toolId} 没${verb}：「${bad}/」是完整性目录（仓库内部与审计账⛔ 归本工具改写）`, '',
     '工程源码树内动手（node_modules/dist/.vscode 等自 R474 起开放；.git/.vv 归仓库与回退网）');

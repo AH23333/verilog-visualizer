@@ -65,3 +65,13 @@ export function escapeWhy(toolId: string, verdict: EscapeVerdict): string {
   return `[API_BAD_REQUEST] ${toolId} 没写：落点经链接（junction/symlink）落到工程外——` +
     `真落点是 ${verdict.realTarget ?? '（读不到）'}${verdict.at ? `（链接在 ${verdict.at}）` : ''}。`;
 }
+
+/**
+ * X22（zcode-found 20 号档·读面 junction 逃逸）：读面拒单话——写面 escapeWhy 的读半边
+ * （「没读」），⛔ 两脸顶包共一句。判据本体还是 detectLinkEscape（逐级 realpath），
+ * 桌面 R21 四枪（mcpserver.rs:2846/3124/3194/3740，读面 alias_gate=false）的扩展半边。
+ */
+export function escapeWhyRead(toolId: string, verdict: EscapeVerdict): string {
+  return `[API_BAD_REQUEST] ${toolId} 没读：目标经链接（junction/symlink）落到工程外——` +
+    `真落点是 ${verdict.realTarget ?? '（读不到）'}${verdict.at ? `（链接在 ${verdict.at}）` : ''}。`;
+}

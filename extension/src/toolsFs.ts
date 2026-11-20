@@ -49,8 +49,10 @@ const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/
  *  2MB 帽／排除目录拒写／父目录闸照旧（那是防呆不是限能力）。 */
 /** 正文帽＝与读那一族同一档（本壳读帽正本 `SOURCE_READ_CAP_BYTES`＝2MB）。
  *  旧值 256KB 与读帽不对称：300KB 的档编辑器打得开（走 2MB 读帽）、Ctrl+S 走这颗当场 TOO_LARGE
- *  ＝"打得开・改得动・存不了"。提到 2MB 与读帽对齐；Rust 镜像同值由 tauriMirror ①-c 钉。 */
-const TEXT_WRITE_CAP = 2048 * 1024;
+ *  ＝"打得开・改得动・存不了"。提到 2MB 与读帽对齐；Rust 镜像同值由 tauriMirror ①-c 钉。
+ *  R515（17 号档 M1·扩展臂）起 export：dispatch.ts 的 saveExportFile 非交互臂吃同一颗帽
+ *  （桌面 save_export_at 的 TEXT_WRITE_CAP 对位）——帽值单源，⛔ 在 dispatch 再抄一份。 */
+export const TEXT_WRITE_CAP = 2048 * 1024;
 
 /** 上账入口（activate 调一次；重复调用幂等跳过）。 */
 export function registerFilesystemTools(): void {

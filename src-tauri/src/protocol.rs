@@ -649,6 +649,9 @@ pub(crate) fn open_doc_rel_of(root: &Path, args: Value) -> Result<String, String
     if !root.join(&rel).is_file() {
         return Err(errf("NOT_FOUND", format!("文档不存在: {rel}")));
     }
+    // R515（zcode-found 17 号档 M5·出口面）：`is_file` 跟 junction/symlink——工程内链接指根外时
+    // 「打开文档」＝零卡打开工程外那颗。读面支 alias_gate=false（点名读链接名＝合法脸），R21 读面同判。
+    refuse_link_escape(root, &root.join(&rel), "openDoc", "开", false)?;
     Ok(rel)
 }
 
@@ -2037,6 +2040,17 @@ pub(crate) fn save_export(app: &AppHandle, state: &State<AppState>, args: Value)
 pub(crate) fn save_export_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let (default_name, bytes) = export_args(&args)?;
     let safe = sanitize_rel(&default_name, "export.bin");
+    // R515（zcode-found 17 号档 M1·免卡写面）：这颗此前是全免卡链上唯一没戴帽的写通道——
+    // `.git/hooks/pre-commit` 种仓载荷、`.vv` 伪账、巨型载荷三路全裸（下方 TEXT_WRITE_CAP 头上
+    // 登记册那行「残余无帽写通道」登记的本体）。两牙与写族同源：完整性目录拒（with_tail=false＝
+    // 文件面，create_file_at 同参）＋2MB 帽（TEXT_WRITE_CAP 单源，⛔ 第二套数）；junction 闸
+    // 由下方 R458 那行继续把守。人面（save_export_ui_at）照旧无这两牙（另存框是人自己选的落点）。
+    refuse_excluded_dirs(&safe, "saveExportFile", "写", false)?;
+    if bytes.len() as u64 > TEXT_WRITE_CAP {
+        return Err(errf("TOO_LARGE", format!(
+            "saveExportFile 没写：载荷 {} 字节超帽 {}（fs 写族同一颗 TEXT_WRITE_CAP；免卡通道⛔ 巨型载荷）",
+            bytes.len(), TEXT_WRITE_CAP)));
+    }
     let final_name = unique_name(root, &safe);
     let path = root.join(&final_name);
     // R458 / zcode-found 02-N3：快照族是第二写原语（write_with_snapshot 直写），
@@ -2135,6 +2149,9 @@ pub(crate) fn reveal_path_at(root: &Path, args: &Value, fx: &SpawnFx) -> Result<
     if !target.exists() {
         return Err(errf("NOT_FOUND", format!("revealPath 没做：{rel} 在工程里查无（可能被改名或删掉了）")));
     }
+    // R515（zcode-found 17 号档 M5·出口面）：`exists` 跟链接——工程内 junction 指根外时
+    // 「亮这颗」＝explorer 零卡亮工程外目录。读面支 alias_gate=false，R21 读面同判。
+    refuse_link_escape(root, &target, "revealPath", "亮", false)?;
     (fx.open_path)(&explorer_select_arg(&target))
         .map_err(|e| errf("HANDLER_ERROR", format!("revealPath 起文件管理器失败: {e}")))?;
     // 回包说得出亮的是哪一颗（R166 写面口径：落点由宿主交回，前端⛔ 自算）。
@@ -2308,6 +2325,9 @@ pub(crate) fn jump_to_source_at(root: &Path, args: Value, fx: &SpawnFx) -> Resul
     if !path.is_file() {
         return Err(errf("NOT_FOUND", format!("jumpToSource：{rel} 在工程里找不到")));
     }
+    // R515（zcode-found 17 号档 M5·出口面）：`is_file` 跟链接——工程内 junction 指根外可执行档时
+    // 「跳到源码」＝系统默认程序零卡打开工程外那颗。读面支 alias_gate=false，R21 读面同判。
+    refuse_link_escape(root, &path, "jumpToSource", "跳", false)?;
     // explorer 的实参里正斜杠会被当开关符（R212 踩过）——统一折反斜杠；⛔ /select，这颗是打开文件本身。
     (fx.open_path)(&path.to_string_lossy().replace('/', "\\"))
         .map_err(|e| errf("HANDLER_ERROR", format!("起 explorer 失败: {e}")))?;
@@ -7406,8 +7426,10 @@ fn gate_rpc(method: &str, args: &Value, contract: &Value, grants: &crate::gates:
 // **残余无帽写通道**（登记在此，⛔ 再让它成为下一轮漂移源）：
 //   · 扩展壳画布保存走 VS Code `saveCustomDocument`/`As`/`backup`（customEditors.ts → `writeWithSnapshotFs`
 //     直写，无帽）——那一壳手动/自动同一条线，⛔"手动拒/自动过"的分裂，故⛔ 在此加帽（帽的主人不搬家）。
-//   · `saveExportFile` 两面（`save_export`/`save_export_ui_at`）写的是导出产物（svg/png/bin），无字节帽——
-//     正文帽不辖导出件；要收这一族另立批次登记。
+//   · ~~`saveExportFile` 两面无字节帽~~ **R515（zcode-found 17 号档 M1）收账**：agent 面（`save_export_at`）
+//     自本批戴 TEXT_WRITE_CAP 帽＋完整性目录拒（免卡链上「种仓载荷/伪账/巨型载荷」三路全裸是 17 号档
+//     点名的残余）；**人面**（`save_export_ui_at`）照旧无帽——另存框是人自己选的落点，正文帽不辖
+//     导出件，那一半的裁量不变。
 // 用户令＝统一文件栏点开任意文本文件都要可编辑（.json 配置档是头号正主——仿 VS Code 装扩展后的效果）。
 // ⚠ 为什么敢撤：白名单原来承担的"域界保护"**转移**给了域过滤——编译画布的读通道 `readSource`
 // 仍只认 `is_bridge_readable`（编译域 ∪ 沙盒域），`listSources` 仍只列 VERILOG_EXT：工程里与电路
@@ -12265,6 +12287,84 @@ mod write_tests {
         let ok = copy_path_at(&root, &no_push, json!({ "from": "linkin", "to": "linkin_copy", "overwrite": false }))
             .expect("根内链接指根内＝照拷");
         assert!(root.join("linkin_copy").join("inner.v").is_file(), "拷的是目标树内容: {ok}");
+        fs::remove_dir_all(&root).ok();   // junction 本体 remove_dir_all 只摘链接⛔ 跟进去
+        fs::remove_dir_all(&outside).ok();
+    }
+
+    /// R515（zcode-found 17 号档 M1·免卡写面）：agent 面 save_export_at 此前是全免卡链上
+    /// 唯一没戴帽的写通道——`.git/hooks/pre-commit` 种仓载荷／`.vv` 伪账／巨型载荷三路全裸。
+    /// 两牙从写族移植：完整性目录拒（with_tail=false＝文件面）＋2MB 帽（TEXT_WRITE_CAP 单源）。
+    /// 反向自证：摘 refuse_excluded_dirs 那行＝种仓直落＝本格红；摘 TEXT_WRITE_CAP 那行＝
+    /// 巨型载荷直落＝本格红。人面（save_export_ui_at）不辖（spawn_fx ① 那格继续钉人面形状）。
+    #[test]
+    fn save_export_agent_face_refuses_excluded_dirs_and_over_cap_payload() {
+        let root = std::env::temp_dir().join(format!("vv-r515m1-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        let no_push = |_: &str| {};
+        // ① 完整性目录拒：种仓正主（.git/hooks/pre-commit）与 .vv 伪账两路
+        let e1 = save_export_at(&root, &no_push, json!({ "defaultName": ".git/hooks/pre-commit", "base64": B64.encode(b"payload") }))
+            .expect_err("种 .git/pre-commit 要拒");
+        assert!(e1.starts_with("[API_BAD_REQUEST]") && e1.contains("完整性目录"), "{e1}");
+        let e2 = save_export_at(&root, &no_push, json!({ "defaultName": ".vv/audit/fake.jsonl", "base64": B64.encode(b"{}") }))
+            .expect_err("种 .vv 伪账要拒");
+        assert!(e2.starts_with("[API_BAD_REQUEST]"), "{e2}");
+        assert!(!root.join(".git").exists() && !root.join(".vv").exists(), "拒在落笔前＝两颗目录都没被建出来");
+        // ② 2MB 帽（TEXT_WRITE_CAP 单源＝写族同值；超一字节＝TOO_LARGE）
+        let huge = vec![b'x'; TEXT_WRITE_CAP as usize + 1];
+        let e3 = save_export_at(&root, &no_push, json!({ "defaultName": "huge.bin", "base64": B64.encode(&huge) }))
+            .expect_err("超帽载荷要拒");
+        assert!(e3.starts_with("[API_TOO_LARGE]"), "{e3}");
+        assert!(!root.join("huge.bin").exists(), "超帽拒后零落盘");
+        // ③ 对照枪：正常名＋小载荷照写（闸⛔ 全瞎）
+        let out = save_export_at(&root, &no_push, json!({ "defaultName": "out.bin", "base64": B64.encode(b"ok") })).unwrap();
+        assert_eq!(out["savedAs"], json!("out.bin"));
+        assert_eq!(fs::read(root.join("out.bin")).unwrap(), b"ok", "对照枪要真落盘");
+        // ④ 恰在帽上（＝帽）照过：边界不是 off-by-one
+        let at_cap = vec![b'x'; TEXT_WRITE_CAP as usize];
+        let out2 = save_export_at(&root, &no_push, json!({ "defaultName": "cap.bin", "base64": B64.encode(&at_cap) })).unwrap();
+        assert_eq!(out2["savedAs"], json!("cap.bin"), "帽上（2MB 整）照过＝边界写对");
+        fs::remove_dir_all(&root).ok();
+    }
+
+    /// R515（zcode-found 17 号档 M5·出口面）：openDoc／revealPath／jumpToSource 三臂的
+    /// junction 逃逸闸——工程内 junction 指根外时 `is_file`/`exists` 都跟链接（旧形三臂零卡
+    /// 开/亮/跳工程外）。反向自证：摘掉任一 refuse_link_escape 行＝那颗枪摸到效应（dead_fx
+    /// 当场炸）＝本格红。对照枪：根内真路径照过（闸⛔ 全瞎）。
+    #[cfg(windows)]
+    #[test]
+    fn m5_exit_arms_refuse_junction_escape() {
+        let root = std::env::temp_dir().join(format!("vv-r515m5-{}-{}", std::process::id(), trace_id()));
+        let outside = std::env::temp_dir().join(format!("vv-r515m5-out-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.v"), "module s; endmodule\n").unwrap();
+        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("linkout")).arg(&outside).status().expect("mklink 起不了");
+        assert!(st.success(), "mklink /J 失败（这台机器连 junction 都不让建＝这格没法真打）");
+        // ① openDoc：经 junction 开工程外文档要拒（dead_fx 的 open_doc 面前＝摘闸那行当场炸）
+        let e1 = open_doc_rel_of(&root, json!({ "path": "linkout/secret.v" })).expect_err("openDoc 经 junction 要拒");
+        assert!(e1.starts_with("[API_BAD_REQUEST]") && e1.contains("工程外"), "{e1}");
+        // ② revealPath：经 junction 亮工程外要拒（dead_fx 的 open_path 面前＝摘闸那行真起 explorer 前炸）
+        let e2 = reveal_path_at(&root, &json!({ "path": "linkout/secret.v" }), &dead_fx()).expect_err("revealPath 经 junction 要拒");
+        assert!(e2.starts_with("[API_BAD_REQUEST]") && e2.contains("工程外"), "{e2}");
+        // ③ jumpToSource：经 junction 跳工程外档要拒
+        let e3 = jump_to_source_at(&root, json!({ "file": "linkout/secret.v" }), &dead_fx()).expect_err("jumpToSource 经 junction 要拒");
+        assert!(e3.starts_with("[API_BAD_REQUEST]") && e3.contains("工程外"), "{e3}");
+        // 对照枪：根内真路径照过（在场闸先放行，junction 闸只挡逃逸——反例不拒）
+        fs::write(root.join("real.v"), "module r; endmodule\n").unwrap();
+        let ok1 = open_doc_rel_of(&root, json!({ "path": "real.v" })).expect("根内真路径照过");
+        assert_eq!(ok1, "real.v");
+        let opens: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let fx = SpawnFx {
+            pick_export: &dead_pick,
+            record_landing: &dead_landing,
+            last_export: &dead_last,
+            open_path: &|a: &str| { opens.borrow_mut().push(a.to_string()); Ok(()) },
+            run_agent: &dead_agent,
+            open_doc: &dead_opendoc,
+        };
+        reveal_path_at(&root, &json!({ "path": "real.v" }), &fx).expect("根内 reveal 照过");
+        jump_to_source_at(&root, json!({ "file": "real.v" }), &fx).expect("根内 jump 照过");
+        assert_eq!(opens.borrow().len(), 2, "对照两枪各起一次效应（闸⛔ 全瞎）");
         fs::remove_dir_all(&root).ok();   // junction 本体 remove_dir_all 只摘链接⛔ 跟进去
         fs::remove_dir_all(&outside).ok();
     }

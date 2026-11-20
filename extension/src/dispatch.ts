@@ -14,8 +14,10 @@ import { configRoot, projectRoot } from './projectRootDomain';   // R434：根�
 import { executeTool, getTool, pendingApprovalCount, registerTool, ToolError, type ToolCaller, type ToolSchema } from './toolRegistry';
 import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { grantsRoster } from './apiGrants';   // 束2／#116：姿态那颗读数要问档案闸③现在在不在跑
-import { writeSourceText } from './toolsFs';
+import { writeSourceText, TEXT_WRITE_CAP } from './toolsFs';   // R515 M1：TEXT_WRITE_CAP＝2MB 写帽单源（fs 写族那颗的 export 版消费）
 import { uniqueName } from './naming';
+import { refuseExcludedDirsRel } from './examples';   // R515 M1：免卡导出臂的完整性目录闸（与 fs 写族同一颗主人）
+import { detectLinkEscape, escapeWhy } from './linkEscape';   // R515 M1：免卡导出臂的 junction 闸（写面判据，⇔ 桌面 save_export_at 的 refuse_link_escape）
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
@@ -354,7 +356,20 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 存到工程外按 `verilogDomain.rootRel` 的既有裁量回绝对路径——⛔ 回 true：
       // 落点是画布唯一能说出文件去向的地方（§4#2；桌面人面自 R211 起也是原生另存框＝save_export_ui，
       // 两壳人面同形）。
-      const bytes = Uint8Array.from(Buffer.from(String(args.base64 || ''), 'base64'));
+      // X1（zcode-found 20 号档·两壳同牙）：base64 传输面强校验。旧形 `Buffer.from(String(base64||''),'base64')`
+      // 的 Node 解码**跳过一切非法字符**——坏载荷静默折成半截档照写还报成功；桌面 export_args 的
+      // STANDARD 解码当场拒。同一发两壳必须同下落，且两脸（人面/agent 面）共这一判（⇔ 桌面 export_args
+      // 在分脸之前）：缺键/非字符串＝BAD_ARGS；在场就必须是**标准 padded 形**（字母数字+/、长度 4 的
+      // 倍数、尾部 = 补齐；空串合法＝显式交 "" 写 0 字节档，桌面同牙）。
+      if (typeof args.base64 !== 'string') {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] saveExportFile 缺 base64（真要写一份空档就显式交 ""，⛔ 凭空缺着）', '',
+          '载荷＝标准 padded base64（桌面 export_args 同判）');
+      }
+      if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(args.base64)) {
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] saveExportFile：base64 不是合法的 padded standard 形（非法字符/截断/缺 padding）——桌面壳 STANDARD 解码同牙拒；⛔ 旧形跳过非法字符把坏载荷静默折成半截档还报成功', '',
+          '载荷＝标准 base64：字母数字+/ 与尾部 =，长度 4 的倍数（桌面 export_args 同判）');
+      }
+      const bytes = Uint8Array.from(Buffer.from(args.base64, 'base64'));
       if (!caller.interactive) {
         // 非交互调用方（mcp/cli＝agent）＝**没有人在显示器前面**，⛔ 在这里等一个回答。
         // 旧形状不分人：agent 一发 `host.saveExportFile` 就在用户脸上弹一颗原生保存对话框，
@@ -362,6 +377,22 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         // 现在的下落逐颗照桌面壳：消毒 → 工程根 → `(n)` 让位（`naming.uniqueName` 一颗主人）→ 回根相对名。
         const root = projectRoot(context);
         const safe = sanitizeRelName(args.defaultName, 'export.bin');
+        // R515 M1（17 号档·免卡写面的扩展半边，⇔ 桌面 save_export_at 同序三牙）：这臂此前是
+        // 全免卡链上唯一没戴帽的写通道——`.git/hooks/pre-commit` 种仓载荷、`.vv` 伪账、巨型载荷
+        // 三路全裸（桌面登记册 protocol.rs:7409 那行「残余无帽写通道」）。三牙与桌面同序：
+        // ①完整性目录拒（withTail=false＝文件面：尾段是文件名不查，桌面 create_file_at 同参）
+        // ②2MB 帽（TEXT_WRITE_CAP＝fs 写族同一颗帽值单源，⛔ 在这里抄第二份）③junction 闸
+        // （写面 detectLinkEscape——writeWithSnapshotFs 自己不挂，臂内自查＝桌面 R458 同判）。
+        refuseExcludedDirsRel(safe, 'saveExportFile', '写', false);
+        if (bytes.byteLength > TEXT_WRITE_CAP) {
+          throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] saveExportFile：载荷 ${bytes.byteLength}B 超 2MB 写帽（fs 写族同一颗 TEXT_WRITE_CAP）`, '',
+            '分片导出或先精简；免卡通道⛔ 巨型载荷');
+        }
+        const esc = detectLinkEscape(root.fsPath, vscode.Uri.joinPath(root, ...safe.split('/')).fsPath);
+        if (esc.escaped) {
+          throw new ToolError('BAD_REQUEST', escapeWhy('saveExportFile', esc), '',
+            '落点经链接出工程＝⛔ 写；改用工程内真目录，或先把链接从工程里移除');
+        }
         const finalName = await uniqueName(root, safe);
         const segs = finalName.split('/');
         if (segs.length > 1) await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(root, ...segs.slice(0, -1))));

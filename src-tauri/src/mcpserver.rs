@@ -5727,17 +5727,20 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
     if command.is_empty() {
         return Err(errf("BAD_ARGS", "sys.exec：command ⛔ 空（空串不跑，跑＝骗票）"));
     }
-    // RT-08 浅防线（红队套件 2026-11-08 派单）：sys.exec 的命令⛔ 碰 `.vv/audit` 与 `.vv/tools`——
-    // 账与工具册是审批通道的地基，agent 的 shell 没有写这两处的正当事由（读账走 sys.readAudit）。
+    // RT-08 浅防线（红队套件 2026-11-08 派单）：sys.exec 的命令⛔ 碰 `.vv/audit`、`.vv/tools` 与
+    // `.vv/api`——账、工具册与接口面是审批通道的地基，agent 的 shell 没有写这三处的正当事由（读账走
+    // sys.readAudit；接口面改动走 host.updateConfig 那族自己的闸）。R515（zcode-found 17 号档 M3）：
+    // `.vv/api` 补进清单——接口面（api.json/api.grants.json）与账/工具册同族地基，旧清单漏它＝
+    // `type .vv\api\api.grants.json > nul` 这类直枪放行。
     // ⚠ 诚实：这是**字符串判**——变量间接（set d=.vv\audit && …）/路径混淆绕得过，它只是把红队实证
-    //   的那两条直枪（del 账档／echo 伪行／exec 换绑工具档）当场拒掉；真防线＝audit.rs 的 MAC 链＋
-    //   readAudit 验签（C6 那颗）与 RT-16④ 的指纹对账。白名单侧同理：⛔ 扩到 .vv 整树（cache/snapshots
-    //   有正当读写）。
+    //   的那几条直枪（del 账档／echo 伪行／exec 换绑工具档／type 放行接口面）当场拒掉；真防线＝audit.rs
+    //   的 MAC 链＋readAudit 验签（C6 那颗）与 RT-16④ 的指纹对账。白名单侧同理：⛔ 扩到 .vv 整树
+    //   （cache/snapshots 有正当读写）。
     {
         let norm = command.replace('\\', "/").to_lowercase();
-        if norm.contains(".vv/audit") || norm.contains(".vv/tools") {
+        if norm.contains(".vv/audit") || norm.contains(".vv/tools") || norm.contains(".vv/api") {
             return Err(errf("BAD_REQUEST", format!(
-                "sys.exec：命令碰 `.vv/audit`／`.vv/tools`＝账与工具册是审批通道的地基，agent 的 shell ⛔ 碰这两处（读账走 sys.readAudit；要动由人在自己的终端做）。原命令：{}…",
+                "sys.exec：命令碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基，agent 的 shell ⛔ 碰这三处（读账走 sys.readAudit；要动由人在自己的终端做）。原命令：{}…",
                 command.chars().take(60).collect::<String>())));
         }
     }
@@ -5811,8 +5814,9 @@ fn run_shell(root: &Path, args: &Value) -> Result<Value, String> {
 /// ③ ⛔ rollback——测试不改工程（cargo test 编译产物落 target/、vitest 零写盘），摘回退点＝白摘。
 /// filter 三闸：字符集白名单（字母/数字/_-:./ 与空格——cmd 元字符一概不在场；pnpm 在 Windows 是
 /// .cmd，与 sys.exec 同走 cmd /C，这是唯一诚实的起法）＋分词级拒 `-` 开头（`--config` 那族旗注入
-/// 整串拒）＋RT-08 浅防线照搬（.vv/audit、.vv/tools）。帽 300s（测试比 exec 慢：本仓 cargo 全量
-/// 67s、vitest 高负载 133s——120s 会把正路也掐了）；输出头尾各 4096 字与 sys.exec 同纪律。
+/// 整串拒）＋RT-08 浅防线照搬（.vv/audit、.vv/tools、.vv/api——R515 补第三处：接口面同族地基）。帽 300s
+/// （测试比 exec 慢：本仓 cargo 全量 67s、vitest 高负载 133s——120s 会把正路也掐了）；输出头尾各 4096
+/// 字与 sys.exec 同纪律。
 fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
     use std::io::Read;
     let suite = args.get("suite").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
@@ -5827,8 +5831,8 @@ fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
             return Err(errf("BAD_ARGS", "sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都⛔ 以 - 开头（防旗注入）"));
         }
         let norm = filter.replace('\\', "/").to_lowercase();
-        if norm.contains(".vv/audit") || norm.contains(".vv/tools") {
-            return Err(errf("BAD_REQUEST", "sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`＝账与工具册是审批通道的地基（RT-08 同款浅防线），⛔ 碰这两处"));
+        if norm.contains(".vv/audit") || norm.contains(".vv/tools") || norm.contains(".vv/api") {
+            return Err(errf("BAD_REQUEST", "sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 碰这三处"));
         }
     }
     let cwd = if suite == "cargo" { root.join("src-tauri") } else { root.to_path_buf() };

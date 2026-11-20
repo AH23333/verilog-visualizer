@@ -19,7 +19,7 @@ import { existsSync } from 'fs';
 import { join } from 'path';
 import { promisify } from 'util';
 import * as vscode from 'vscode';
-import { registerTool } from './toolRegistry';
+import { registerTool, ToolError } from './toolRegistry';
 import { projectRoot } from './dispatch';
 import { VVRollbackFacts } from '../../shared/rollbackFacts';
 
@@ -94,6 +94,15 @@ export function registerShellTools(): void {
     handler: async (context, args) => {
       const command = String(args.command ?? '').trim();
       if (!command) throw new Error('[API_BAD_ARGS] sys.exec：command⛔ 空（空串不跑，跑＝骗票）');
+      // RT-08 浅防线（17 号档 M2·两壳对齐）：`.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册、
+      // 接口面——审批通道的地基，⛔ 从 shell 逃生舱绕过各自的审批面直接动。正反斜杠归一小写判；
+      // 桌面 run_shell 同串同位（浅防在 spawn 前，深防在各工具自己的闸）。
+      const normCmd = command.replace(/\\/g, '/').toLowerCase();
+      if (normCmd.includes('.vv/audit') || normCmd.includes('.vv/tools') || normCmd.includes('.vv/api')) {
+        throw new ToolError('BAD_REQUEST',
+          '[API_BAD_REQUEST] sys.exec：命令碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 从 shell 碰', '',
+          '改审计账/装工具/改接口面＝各自审批面的正规工具；shell 逃生舱⛔ 碰这三处');
+      }
       // R252／#177：走到这儿＝开关已开（闸在 toolRegistry，⛔ 弹票前拦）且人已点头（审批在执行器）。
       const root = projectRoot(context);
       const cwd = root.fsPath ?? root.path ?? String(root);
@@ -145,7 +154,7 @@ export function registerShellTools(): void {
   // 名单只放 `pnpm test`（工程根）／`cargo test`（src-tauri）两族（⛔ 自由命令——要 shell 找 sys.exec；
   // 无 allowShell 开关，窄门即替代非并列）。每枪一张 HITL 卡；帽 300s；输出回交头尾各 4KB 与
   // sys.exec 同纪律；⛔ rollback——测试不改工程，摘回退点＝白摘（⇔ 桌面壳 run_tests 同枪）。
-  // filter 三闸与桌面壳同判：字符集白名单＋分词级拒 `-` 开头（防旗注入）＋RT-08 浅防线（.vv 两处）。
+  // filter 三闸与桌面壳同判：字符集白名单＋分词级拒 `-` 开头（防旗注入）＋RT-08 浅防线（.vv 三处）。
   registerTool({
     id: 'sys.runTests', title: '跑测试套件（窄门）',
     description: '跑本仓测试套件：suite=vitest→pnpm test（工程根）、suite=cargo→cargo test（src-tauri）。可选 filter 过滤（vitest＝档名子串、cargo＝测试名子串）。⛔ 自由命令——要 shell 找 sys.exec；无 allowShell 开关，窄门即替代。每枪一张 HITL 卡；超时帽 300s；输出回交头 4KB＋尾 4KB。',
@@ -170,8 +179,8 @@ export function registerShellTools(): void {
           throw new Error('[API_BAD_ARGS] sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都⛔ 以 - 开头（防旗注入）');
         }
         const norm = filter.replace(/\\/g, '/').toLowerCase();
-        if (norm.includes('.vv/audit') || norm.includes('.vv/tools')) {
-          throw new Error('[API_BAD_REQUEST] sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`＝账与工具册是审批通道的地基（RT-08 同款浅防线），⛔ 碰这两处');
+        if (norm.includes('.vv/audit') || norm.includes('.vv/tools') || norm.includes('.vv/api')) {
+          throw new Error('[API_BAD_REQUEST] sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 碰这三处');
         }
       }
       const root = projectRoot(context);

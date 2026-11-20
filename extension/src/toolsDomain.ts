@@ -56,6 +56,7 @@ import { apiOverrideSnapshot, loadApiContract } from './apiSurface';
 import { isExcludedDirName } from '../../shared/projectScan';   // res.searchProject 的目录排除尺（与走树/事件同一把）
 import { globAllows } from '../../shared/searchGlobs';          // R456：include/exclude 两壳同形判据
 import { refuseExcludedDirsRel } from './examples';   // bindings.set 的 dir 跳目录闸（与 fs 写族同一颗主人——E18/E19 族）
+import { detectLinkEscape, escapeWhyRead } from './linkEscape';   // X22（zcode-found 20 号档）：读面 junction 逃逸闸——判据本体与写面（toolsFs.ts·R456）同一颗
 import { graphReadReply, verdictBranch as graphVerdictBranch, GraphTooLarge, GraphBadArgs } from '../../shared/graphModel';   // graph.read 内核（两壳同一颗主人；桌面镜像＝protocol::graph_read_reply）
 import { coneReply, loopsReply, pathsReply } from '../../shared/graphAnalysis';   // graph.cone／graph.loops／graph.paths 内核（P0-2；桌面镜像＝protocol::graph_cone_reply/graph_loops_reply/graph_paths_reply）
 import { drcReply } from '../../shared/graphDrc';   // graph.drc 内核（P1-1a；桌面镜像＝protocol::graph_drc_reply）
@@ -428,6 +429,7 @@ export function registerDomainTools(): void {
       // dir 显式空串⇒'_'＝根表，⇔ 桌面同支取能过闸的拼法）。旧形 dir='../..' 逐层读根外 .verilogviz.json
       // ＝读面漏界（链上每层原文照回）。
       const doc = a.doc ? relOrBadArgs(String(a.doc)) : (a.dir !== undefined && String(a.dir) !== '' ? `${relOrBadArgs(String(a.dir))}/_` : '_');
+      refuseLinkRead(projectRoot(ctx), doc, 'res.readBindingTables');   // X22：doc 定形即查——dirChain 每层 readMetaAt 都是 doc 的前缀，一次覆盖全链
       const chain = [...dirChain(doc)].reverse();                 // 根→文档目录（与合并序同向）
       const layers: Array<Record<string, unknown>> = [];
       let truncated = false;
@@ -455,6 +457,7 @@ export function registerDomainTools(): void {
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对宿主文档' }, instance: { type: 'string', description: '实例名/celltype' } }, required: ['doc', 'instance'] },
     handler: async (ctx, a) => {
       const doc = relOrBadArgs(String(a.doc));   // 2026-11-08 bindings 族根闸：⇔ 桌面 api_rel（旧形链上读根外表）
+      refuseLinkRead(projectRoot(ctx), doc, 'bindings.explain');   // X22：doc 读面（正文读 :461 同源）
       const inst = String(a.instance);
       const docUri = vscode.Uri.joinPath(projectRoot(ctx), ...doc.split('/'));
       let text = '';
@@ -511,6 +514,7 @@ export function registerDomainTools(): void {
       }
       // ③ 终点检查（与 closureOf 同款分岔）
       const v = hit.folded;
+      refuseLinkRead(projectRoot(ctx), v, 'bindings.explain');   // X22：绑定值终点读面（.v/:517 与 .djs/:525 两支同源同闸）
       const base: Record<string, unknown> = { doc, instance: inst, hit, tried };
       if (isVerilogPath(v)) {
         try {
@@ -540,6 +544,18 @@ export function registerDomainTools(): void {
    *  调用方拿到的是"你的路径不对"而⛔ 是"哪一项不对、该改成什么"。包装留着只为一件事：⛔ 让任何漏网的原生错误溜进来。 */
   const relOrBadArgs = (s: string): string => sanitizeRel(s);
 
+  /** X22（zcode-found 20 号档·读面 junction 逃逸整族）：读面链接闸——写面 detectLinkEscape（toolsFs.ts
+   *  写族·R456）的读半边，桌面 R21 四枪（mcpserver.rs:2846/3124/3194/3740）的扩展对位。旧形读点全部
+   *  裸读：工程内预置 junction `cfg`→`C:\Users\x\.ssh`，`res.readProjectFile {path:"cfg/id_rsa"}` 一发
+   *  即得工程外私钥正文——凭据段闸拦不住（链接路径的段名是干净的）。目标＝各读点同一份 joinPath 形，
+   *  逐级 realpath 判据与写面同一颗（内存桩宿主 realOf 失败自动放行——真盘才咬）。 */
+  const refuseLinkRead = (root: vscode.Uri, rel: string, toolId: string): void => {
+    const esc = detectLinkEscape(root.fsPath, vscode.Uri.joinPath(root, ...rel.split('/')).fsPath);
+    if (esc.escaped) {
+      throw new ToolError('BAD_REQUEST', escapeWhyRead(toolId, esc), '',
+        '目标经链接出工程＝⛔ 读；改用工程内真路径，或先把链接从工程里移除');
+    }
+  };
 
   /** 回包帽 256KB（P9 纪律）：超限就逐个砍最长数组（折半），并标 truncated——列表总数⛔ 静默失真。
    *  R238／#170：那顶帽按标签的单位数（UTF-8 字节）——旧形拿 `JSON.stringify().length` 当字节，
@@ -584,6 +600,7 @@ export function registerDomainTools(): void {
     handler: async (ctx, a) => {
       const rel = relOrBadArgs(String(a.path));
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'res.parseFile');   // X22：读面链接闸（桌面 R21 四枪之一的扩展对位）
       let text: string;
       let raw: Uint8Array;
       // R238／#170：`bytes` 报的是**盘上那颗数**（UTF-8 字节），⛔ 拿解码后的 `text.length` 冒充——
@@ -661,6 +678,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.read 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.read');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -697,6 +715,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.cone 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.cone');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -727,6 +746,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.loops 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.loops');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -763,6 +783,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.paths 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.paths');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -794,6 +815,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.drc 只收 .djs（沙盒电路档）；.v 的解析走 res.parseFile，其他文本走 res.readProjectFile');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.drc');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -825,6 +847,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.hierarchy 只收 .djs（沙盒电路档）；源码级实例树走 compile.hierarchy，其他文本走 res.readProjectFile');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.hierarchy');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -857,6 +880,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.impact 只收 .djs（沙盒电路档）；.v 的影响面走 compile.closure/hierarchy 那族');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.impact');   // X22：读面链接闸（主档）
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -868,6 +892,7 @@ export function registerDomainTools(): void {
           const t = await new ProjectStore(vscodeFs(root), '@root').listSandboxTree();
           const files: Array<{ path: string; text: string }> = [];
           for (const f of t.files) {
+            refuseLinkRead(root, f.name, 'graph.impact');   // X22：批扫逐颗同闸（sandbox 树收 Directory 型 junction——单点闸只保主档）
             try { files.push({ path: f.name, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...f.name.split('/')))) }); }
             catch { /* 读不动的档跳过（它坏它的，⛔ 挡别人对账） */ }
           }
@@ -900,6 +925,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.timingShape 只收 .djs（沙盒电路档）；.v 的时序走 STA 工具（本工具是结构近似）');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.timingShape');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -930,6 +956,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.cdc 只收 .djs（沙盒电路档）；.v 的时钟域走 STA/CDC 专件（本工具是结构启发式）');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.cdc');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -963,6 +990,7 @@ export function registerDomainTools(): void {
       const rel = relOrBadArgs(String(a.path));
       if (!/\.djs$/i.test(rel)) return graphVerdictBranch(rel, 'BAD_EXT', 'graph.expr 只收 .djs（沙盒电路档）；.v 的表达式就是源码本身');
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'graph.expr');   // X22：读面链接闸
       let raw: Uint8Array;
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
@@ -1280,6 +1308,7 @@ export function registerDomainTools(): void {
         const rel = relOrBadArgs(String(a.graphPath));
         if (!/\.djs$/i.test(rel)) return { ok: true, tool: `user.${entry.name}`, verdict: 'BAD_EXT', hint: 'graphPath 只收 .djs' };
         const root = projectRoot(ctx);
+        refuseLinkRead(root, rel, 'user.runTool');   // X22：graphPath 预读折图前的读面链接闸
         let raw: Uint8Array;
         try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
         catch { return { ok: true, tool: `user.${entry.name}`, verdict: 'NOT_FOUND', hint: `读不到「${rel}」` }; }
@@ -1547,6 +1576,7 @@ registerTool({
       let djsScanned = 0;
       for (const name of dfiles) {
         if (djsScanned++ >= 300) break;
+        refuseLinkRead(root, name, 'project.doctor');   // X22：批扫读面（try 外——⛔ 让闸拒折成一条 parseError）
         try {
           const pj = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...name.split('/')))));
           if (!Array.isArray(pj?.cells)) parseErrors.push({ path: name, msg: '顶层没有 cells 数组', line: null });
@@ -1580,6 +1610,7 @@ registerTool({
         const unresolved: Array<{ key: string; value: string; why: string }> = [];
         for (const [k, v] of Object.entries(rec)) {                       // 生效值现场核实（文件在否/含不含该模块——explain 终点同款检查）
           const inst = k.includes('::') ? k.slice(k.lastIndexOf('::') + 2) : k;
+          refuseLinkRead(root, String(v), 'project.doctor');   // X22：绑定值现核读面（try 外——⛔ 折成「指向的文件不存在」）
           try {
             const vu = vscode.Uri.joinPath(root, ...String(v).split('/'));
             const t = new TextDecoder().decode(await vscode.workspace.fs.readFile(vu));
@@ -1712,6 +1743,7 @@ registerTool({
       const credSeg = credentialSegmentOf(rel);
       if (credSeg) throwCredentialRefused(rel, credSeg);
       const root = projectRoot(ctx);
+      refuseLinkRead(root, rel, 'res.readProjectFile');   // X22：链接闸（凭据/词法闸拦不住链接路径——段名是干净的）
       const uri = vscode.Uri.joinPath(root, ...rel.split('/'));
       let st: { size: number; type?: number } | null = null;
       try { st = await vscode.workspace.fs.stat(uri); } catch { st = null; }
@@ -1789,6 +1821,7 @@ registerTool({
         throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] compile.closure：入口在工程外（这颗只服务工程内源码——桌面 arg_uri_rel 同码同域）', '',
           '给工程内入口（res.listProject 列真名；fsPath 也须在工程内）；要分析工程外源码＝把它纳入工作区');
       }
+      refuseLinkRead(projectRoot(ctx), rel, 'compile.closure');   // X22：入口读面（S1 词法半边之后的 junction 半边）；闭包内层读链＝共享 choke point（两壳人面编译同无闸，⛔ 在工具面拦人的编译流）
       const job = await closureOf(ctx, uri);
       return { topModule: job.topModule, files: job.files.map((f) => f.name), bindingErrors: job.bindingErrors ?? [] };
     },

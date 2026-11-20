@@ -1399,7 +1399,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, '"jumpToSource" => Ok(Value::Null) 回来了＝「报成功而什么都没做」复发（#105）').not.toContain('"jumpToSource" => Ok(Value::Null)');
     // R331：自检 assert 引用同文＝替本体答到——剥掉自检区再钉。
     expect(protoProd, '真身接线不见了（名册有、臂没有＝桌面壳静默失灵）').toContain('"jumpToSource" => jump_to_source_at(root, args, fx)');
-    const jts = proto.slice(proto.indexOf('fn jump_to_source_at'), proto.indexOf('fn jump_to_source_at') + 900);
+    // R515：M5 给 jump_to_source_at 挂 refuse_link_escape 后 fn 头到 (fx.open_path) 的实距
+    // 撑过 900——窗按现读实距校准（900→1200），射程（fn 头一段里要有接线/在场判断）不变。
+    const jts = proto.slice(proto.indexOf('fn jump_to_source_at'), proto.indexOf('fn jump_to_source_at') + 1200);
     expect(jts.length, '真身抽不出来＝这把尺瞎').toBeGreaterThan(200);
     expect(jts, 'explorer 接线不见了＝按了没反应（哑巴臂只换了张脸）').toContain('(fx.open_path)');
     expect(jts, '在场判断不见了＝拒单/成功两路分岔坏').toContain('.is_file()');
