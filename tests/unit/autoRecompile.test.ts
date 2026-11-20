@@ -92,6 +92,28 @@ describe('autoRecompile gates (⑧-2)', () => {
     h.dispose();
   });
 
+  it('r19 E10 前半：recompute 窗内编译起跑 ⇒ 这拍让路（⛔ push 顶掉在飞枪）且不动指纹，落沿补跑同内容照 push', async () => {
+    let compiling = false;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const deps = makeDeps({
+      isCompiling: () => compiling,
+      recompute: vi.fn(async () => { await gate; return job([['top.v', 'module top; endmodule']]); }),
+    });
+    const h = createAutoRecompile(deps);
+    h.tick();
+    await vi.advanceTimersByTimeAsync(300);   // run 起跑：闸2 过（还没编译），卡在 recompute 窗内
+    compiling = true;                          // 窗内：手动编译起跑（compiling 翻真——旧形在这直接 push ⇒ 拨代双输）
+    release();
+    await vi.runAllTimersAsync();
+    expect(deps.push).toHaveBeenCalledTimes(0);   // 这拍让路：⛔ push 顶在飞枪（19 号档 E10 病理：双输＋清台）
+    compiling = false;
+    h.onCompileEnd();                             // 编译落沿：让路攒下的那拍补跑
+    await vi.runAllTimersAsync();
+    expect(deps.push).toHaveBeenCalledTimes(1);   // 同内容照 push＝让路那拍没动指纹（先消费再让路＝「没变」吞掉这次保存）
+    h.dispose();
+  });
+
   it('闸1 的 in-flight 半边：重算没落地又来拍＝并进下一次（不并发两枪）', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });

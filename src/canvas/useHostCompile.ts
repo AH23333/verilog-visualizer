@@ -12,7 +12,9 @@ import {
   compileVerilog, MissingModulesError, YosysCompileError, validateModuleInterfaces,
 } from '../lib/verilog';
 import { ensureDigitalJS } from '../lib/globals';
-import { cancelCurrentCompile, compileWorkerAvailable } from '../lib/verilogWorkerClient';
+import {
+  cancelCurrentCompile, compileInFlight, compileWorkerAvailable, CompileBusy,
+} from '../lib/verilogWorkerClient';
 import { hostFire, getHost, type ProblemItem } from '../lib/host/host';
 import { bridgeCompileLogSnapshot } from '../lib/host/desktop';
 import { publishCompileLive } from '../app/outputChannels';   // 用户反馈⑤：编译日志直播进底面板 Output tab（画布抽屉原样——standalone 页唯一日志脸）
@@ -74,6 +76,11 @@ export function useHostCompile() {
   }, []);
 
   const compile = useCallback(async (request: CompileJob | (() => Promise<CompileJob>), fallbackTopModule?: string, sourceName = 'circuit') => {
+    // r19 E10 后半（预检）：worker 里已有在飞编译 ⇒ 零状态变动让路——⛔ 先拨 seqRef 作废在飞枪的
+    // 世代（19 号档病理：autoRecompile 的 push 在手动编译的 recompute 窗内落进来，旧形 ++seq ⇒
+    // 在飞枪结果被世代闸丢弃 ⇒ startWorkerCompile 抛 CompileBusy ⇒ catch 清台假失败脸＝两枪全输）。
+    // 在飞枪保持权威，本拍安静收场（预检先于一切状态变动，含 ++seqRef）。
+    if (compileInFlight()) return;
     const mySeq = ++seqRef.current;
     let entryName = typeof request === 'function' ? sourceName : request.entryName;
     // R497（wb38 B-1）：这里**有意不清** circuitJson——编译进行中画布保留上一份电路（防闪烁：
@@ -187,6 +194,15 @@ export function useHostCompile() {
       setCompiling(false);
     } catch (err: any) {
       if (mySeq !== seqRef.current) return;
+      // r19 E10 后半（残余交错兜底）：预检窗后仍有极窄窗——我这枪最新却抢不到 worker ⇒ 枪在
+      // **已被作废的旧世代**手里（它跑完结果也进世代闸＝白跑，留着＝compiling 永挂＋丢最后一改）。
+      // ⇒ 真杀旧枪（cancelCurrentCompile＝terminate，没有半份产物）后本枪重进成最新世代——
+      // 「最新世代真赢」。⛔ 折成假失败脸（清台＋Problems＝19 号档病理正身）。
+      if (err instanceof CompileBusy) {
+        cancelCurrentCompile();
+        void compile(request, fallbackTopModule, sourceName);
+        return;
+      }
       const message = [String(err?.message || err || t('编译失败')), err?.hint ? String(err.hint) : ''].filter(Boolean).join(' — ');
       const log = (err instanceof MissingModulesError || err instanceof YosysCompileError ? err.yosysLog : '') || message;
       const parsed: ProblemItem[] = err instanceof MissingModulesError

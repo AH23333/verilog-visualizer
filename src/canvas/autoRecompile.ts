@@ -72,6 +72,11 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
       if (disposed || !job) return;
       const sig = closureSignature(job);
       if (sig === lastSig) return;   // 指纹闸：闭包内容没变＝不相干保存，⛔ 惊动编译
+      // r19 E10 前半：recompute 这扇窗里用户的手动编译可能已起跑（compiling 翻真）——这拍 push
+      // 进去＝在飞枪被顶掉（19 号档病理：拨代作废手动枪 ⇒ CompileBusy ⇒ 双输＋清台假失败脸）。
+      // ⛔ 先动 lastSig 再让路：交 waitingCompile，落沿 onCompileEnd→run() 重算闭包再比指纹
+      // （重算幂等、指纹未消费 ⇒ 这一拍的保存不丢，只是等编译落沿再走）。
+      if (deps.isCompiling()) { waitingCompile = true; return; }
       lastSig = sig;
       deps.push(job);
     } finally {

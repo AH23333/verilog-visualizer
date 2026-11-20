@@ -6696,6 +6696,20 @@ const DJS_SUPPORTED: [&str; 14] = [
     "Constant", "Dff", "Clock", "Subcircuit",
 ];
 
+/// R481/#224（r19 E2）· `djsVerilog.ts` 转换前 IO 变体归一化的**类型维**镜像：Button/NumEntry/
+/// Clock→Input、Lamp/NumDisplay/Display7→Output（JS 正本 djsVerilog.ts 的归一化段，与画布
+/// 编译路同一裁决）。JS 还有 net←label 兜底与 propagation 删除两维——只影响合成 Verilog 的
+/// 端口命名/内容，桌面走等价抽取（⛔ 出 Verilog 本体），⛔ 跟进。归一化必须**先于** SUPPORTED
+/// 检查（JS 同序：normalized 后才 filter＋errors 扫），否则这六变体在闭包角被误报「不支持」
+/// ⇒ 同一颗 `.djs` 部件画布照常编译、MCP compile.closure/bindings 报错＝两壳分叉。
+fn djs_normalized_type(c: &Value) -> String {
+    match str_of(c.get("type").unwrap_or(&Value::Null)).as_str() {
+        "Button" | "NumEntry" | "Clock" => "Input".to_string(),
+        "Lamp" | "NumDisplay" | "Display7" => "Output".to_string(),
+        other => other.to_string(),
+    }
+}
+
 /// 闭包里 `.djs/.gate` 部件那颗的**实例清单**（＝「djsToVerilog 合成体 → parseVerilogInstances」的等价抽取）。
 /// `None`＝那颗部件转换有错（djsToVerilog 任一 errors ⇒ closureOf 整颗丢弃合成体）⇒ 零贡献。
 /// 为什么走等价抽取而⛔ 在 Rust 再写一份 Verilog 生成器：合成体被 parse 出来的实例**恰好只有**
@@ -6706,10 +6720,10 @@ fn djs_part_instances(doc: &Value) -> Option<Vec<String>> {
     let empty: Vec<Value> = Vec::new();
     let cells: &Vec<Value> = doc.get("cells").and_then(|v| v.as_array()).unwrap_or(&empty);
     let mut has_error = false;
-    for c in cells {                                        // 第一遍：支持表查错（先于 id 守卫——无 id 的颗照查）
+    for c in cells {                                        // 第一遍：支持表查错（先于 id 守卫——无 id 的颗照查；归一化先于查表＝JS 同序）
         if !js_truthy(c) { continue; }
         if js_truthy(c.get("isLink").unwrap_or(&Value::Null)) { continue; }
-        let t = str_of(c.get("type").unwrap_or(&Value::Null));
+        let t = djs_normalized_type(c);
         if t == "Annotation" { continue; }
         if !DJS_SUPPORTED.contains(&t.as_str()) { has_error = true; }
     }
@@ -6882,7 +6896,8 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
     let mut def_cache: HashMap<String, Option<(String, Vec<String>)>> = HashMap::new();
     let mut reads: usize = 0;
     let mut inst: Vec<String> = Vec::new();
-    let mut entry_text = String::new();                 // JS `if (!entryText)`：第一颗**非空**正文才算（空入口的旧怪癖，照抄）
+    let mut entry_text = String::new();                 // R482 镜像（r19 E1）：入口正文按「这一项就是入口」取（`item.name == entry`），
+                                                        // ⛔ `is_empty()` 真值性——空入口会被第一颗依赖正文顶替 ⇒ 顶层名选错（JS 正本已修，Rust 镜像漏跟）。
     let mut entry_read = false;                         // 入口那颗到底读成功没有——空文件＝读成功而正文为空
     let mut queue: std::collections::VecDeque<Node> = std::collections::VecDeque::new();
     queue.push_back(Node { name: entry.clone(), owner_rel: entry.clone(), inst_override: None, synthetic: false, content: None });
@@ -6902,7 +6917,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
             (text, insts)
         };
         files.push((item.name.clone(), content.clone()));
-        if entry_text.is_empty() { entry_text = content.clone(); }
+        if item.name == entry { entry_text = content.clone(); }   // R482 镜像（r19 E1）：JS `if (item.name === entry)` 同形——⛔ is_empty 真值性
         for i in &instances { if !inst.contains(i) { inst.push(i.clone()); } }
         let ovs_dir = dir_rel_of(&item.owner_rel);
         let ovs = bind_cache.entry(ovs_dir).or_insert_with(|| {
@@ -6995,11 +7010,11 @@ fn djs_to_verilog_errors(doc: &Value, module_name: &str) -> Vec<String> {
     let empty: Vec<Value> = Vec::new();
     let cells: &Vec<Value> = doc.get("cells").and_then(|v| v.as_array()).unwrap_or(&empty);
     let mut errors: Vec<String> = Vec::new();
-    // 第一遍：支持面（含无 type 的颗——`String(c.type||'')` 空串按 '?' 念）
+    // 第一遍：支持面（含无 type 的颗——`String(c.type||'')` 空串按 '?' 念；归一化先于查表＝JS 同序）
     for c in cells {
         if !js_truthy(c) { continue; }
         if js_truthy(c.get("isLink").unwrap_or(&Value::Null)) { continue; }
-        let t = str_of(c.get("type").unwrap_or(&Value::Null));
+        let t = djs_normalized_type(c);
         if t == "Annotation" { continue; }
         if !DJS_SUPPORTED.contains(&t.as_str()) {
             // JS `String(c.id).slice(0,8)`：id 缺席＝"undefined"、null＝"null"
@@ -13959,6 +13974,55 @@ mod materialize_tests {
         let job = closure_job(&root, "top.v");
         assert!(job.inst_names.iter().any(|x| x == "alu"), "具名覆盖的例化进不了闭包口粮：{:?}", job.inst_names);
         assert!(job.inst_names.iter().any(|x| x == "slice"), "实例数组的例化进不了闭包口粮：{:?}", job.inst_names);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// r19 E1（对照臂＋行为锚）：入口正文语义＝「这一项就是入口」（R482 镜像）。可达路径上空入口
+    /// ⇒ 零例化 ⇒ 无依赖入队（与 JS r482 的同一不可达注记）——本格钉两件事：①空文件≠读不到
+    /// （entry_read 分脸）且顶层名走**入口兜底**（strip_verilog_ext(basename)），⛔ 落到别处；
+    /// ②非空入口取入口首 module（修法⛔ 改坏正常路径）。旧形（`is_empty()` 真值性）在可达路径
+    /// 行为等价＝本格不红——红见证在 TS 侧 r518compileChain.test.ts 的两壳源码钉（形过期＋
+    /// 注释自称照抄 JS＝钉死过期快照，正是 A-2 族）。
+    #[test]
+    fn r518_closure_entry_text_semantics_anchor() {
+        let root = temp_root("r518-e1");
+        fs::write(root.join("empty.v"), "").unwrap();
+        let job = closure_job(&root, "empty.v");
+        assert!(job.binding_errors.is_empty(), "空文件≠读不到（entry_read 分脸）：{:?}", job.binding_errors);
+        assert_eq!(job.top_module, "empty", "空入口顶层名走入口兜底（entryBase 同形）");
+        fs::write(root.join("top.v"), "module topX (input a);\nendmodule\n").unwrap();
+        let job2 = closure_job(&root, "top.v");
+        assert_eq!(job2.top_module, "topX", "非空入口取入口首 module（修法⛔ 改坏正常路径）");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// r19 E2：`.djs` 部件含 R481/#224 的 IO 变体（Button/NumEntry/Clock/Lamp/NumDisplay/Display7）
+    /// ⇒ 归一化后过支持面（与画布编译路同一裁决）——⛔ 误报「含不支持参与编译的器件」
+    /// ⇒ 同一颗部件画布照常编译、MCP compile.closure/bindings 报错＝两壳分叉。旧形（无归一化）
+    /// 本格当场红：conv_errors 非空 ⇒ bindingErrors 冒「不支持…Button」。
+    /// 反向臂：真不支持的器件（Memory）照报——归一化⛔ 放宽名册。
+    #[test]
+    fn r518_djs_io_variants_normalize_before_supported_check() {
+        let root = temp_root("r518-e2");
+        fs::write(root.join("top.v"), "module top (input a, output y);\n  part u0 (.a(a), .y(y));\nendmodule\n").unwrap();
+        let cells = r#"[
+            {"id":"i1","type":"Button","net":"a"},
+            {"id":"o1","type":"Lamp","net":"y"},
+            {"id":"ne1","type":"NumEntry","net":"n1"},
+            {"id":"nd1","type":"NumDisplay","net":"n2"},
+            {"id":"ck1","type":"Clock","net":"n3"},
+            {"id":"d7","type":"Display7","net":"n4"},
+            {"id":"w1","isLink":true,"source":{"id":"i1","port":"out"},"target":{"id":"o1","port":"in"}}
+        ]"#;
+        fs::write(root.join("part.djs"), format!(r#"{{"cells":{cells}}}"#)).unwrap();
+        fs::write(root.join(meta_path("")), r#"{"bindings":{"part":"part.djs"}}"#).unwrap();
+        let job = closure_job(&root, "top.v");
+        assert!(job.binding_errors.is_empty(), "六变体＝归一化后支持（画布说行 agent 也说行）：{:?}", job.binding_errors);
+        assert!(job.files.iter().any(|(n, _)| n == "part.part.v"), "部件合成体照常进闭包：{:?}", job.files.iter().map(|(n, _)| n).collect::<Vec<_>>());
+        let doc: Value = serde_json::from_str(&format!(r#"{{"cells":{cells}}}"#)).unwrap();
+        assert!(djs_to_verilog_errors(&doc, "part").is_empty(), "djs_to_verilog_errors 对六变体零错");
+        let bad: Value = serde_json::from_str(r#"{"cells":[{"id":"m1","type":"Memory"}]}"#).unwrap();
+        assert!(!djs_to_verilog_errors(&bad, "part").is_empty(), "名册外的器件照报（归一化⛔ 放宽支持面）");
         let _ = fs::remove_dir_all(&root);
     }
 
