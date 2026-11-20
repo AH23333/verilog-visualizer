@@ -176,6 +176,12 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           setBindFail(t('绑定表没写成：这一版绑定记录没能落盘——你画的还在画布上，那条提示条也不会自己消失。') + ` ${String(d.why || d.reason || '')}`);
           return;
         }
+        // W1（21 号档·2026-11-20）：「写全配置」的成功回执。这颗分支此前落在整个 vvh==='doc' 块
+        // return 之后＝死代码（clearAutoHits 全仓唯一调用点永不可达）——宿主写表成功、画布提示条
+        // 常驻不灭，用户再点（幂等空写）或以为没生效。挪进块内才收得到宿主那颗回执。
+        // ⛔ remount 重载画布（会吞未保存的在编辑）——只清 auto 命中账：写进去的记录与画布现用
+        // 解析同源（写前实解＝写后记录），⛔ 需要重画；提示条数据源即 autoHits，清账即隐。
+        if (d.op === 'bindingsWritten') { clearAutoHits(); return; }
         if (d.op === 'init' || d.op === 'revert') {
           // 部件解析源必须在画布装载前挂好（loadCells 解析实例时就要能查到定义）
           const siblings = Array.isArray(d.siblings) ? d.siblings : [];
@@ -224,10 +230,6 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       // X25：宿主那侧 `verilogViz.sandbox.*` 一改就向**所有** webview 广播 configChanged
       //   （正本 `extension/src/dispatch.ts:93` 那条 sinks 循环，编译面板与文档编辑器同一把）。
       if (d.vvh === 'push' && d.op === 'configChanged') { pullConfig(); }
-      // R146：「写全配置」落表面板回执＝宿主写完并已广播。⛔ remount 重载画布（会吞未保存的
-      // 在编辑）——只清 auto 命中账：写进去的记录与画布现用解析同源（写前实解＝写后记录），
-      // ⛔ 需要重画；提示条数据源即 autoHits，清账即隐，下次装载自然重新审计。
-      if (d.vvh === 'doc' && d.op === 'bindingsWritten') { clearAutoHits(); }
     };
     window.addEventListener('message', onMessage);
     // 就绪握手：宿主⛔ 在 html 赋值后立刻 postMessage（webview 没装载完时消息会被丢弃，

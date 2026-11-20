@@ -702,8 +702,18 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
     // 路径判据住在实现体那一头（`rollback.ts::relOrBadArgs`＝桌面 `api_rel` 的同位），这里⛔ 再写一遍。
     case 'listSnapshots':
       return await listSnapshotVersions(projectRoot(context), String((args as any).path ?? ''));
-    case 'restoreSnapshot':
-      return await restoreSnapshot(projectRoot(context), String((args as any).path ?? ''), Number((args as any).seq));
+    case 'restoreSnapshot': {
+      const restored = await restoreSnapshot(projectRoot(context), String((args as any).path ?? ''), Number((args as any).seq));
+      // W2（21 号档·2026-11-20）：写盘之后把**已开的同名画布**一并拉回盘上真值——openWith 对已开
+      // custom editor 只是 reveal，不重走 ready→init 握手 ⇒ 画布停在退回前那份（真源两截），用户
+      // 下一步保存就把退回版盖掉。桌面壳这半由 Rust open_doc 重推 init 兜住，这边走 revert 通道
+      // （customEditors::revertOpenDocByRel）。webview 快照坞与 agent 面 host.restoreSnapshot
+      // 两臂都收口在这颗 case（registerRpcTools 的 handler 同过 dispatchCore）。
+      // 动态 import：customEditors 静态 import 本档（vvProject 那颗先例）。
+      const { revertOpenDocByRel } = await import('./customEditors');
+      await revertOpenDocByRel(context, restored.path);
+      return restored;
+    }
 
     // R163-C 第 18 颗·审批回执：扩展壳的 HITL 是 VS Code 原生 modal（executeTool 第④闸），
     // 这条线上**没有在途审批**——回执打过来必是拿错壳/迟到的点击，喊真话⛔ 假装结算成功。

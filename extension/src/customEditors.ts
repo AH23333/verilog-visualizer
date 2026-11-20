@@ -261,9 +261,9 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
   }
 
   async revertCustomDocument(document: VvCircuitDocument, _token: vscode.CancellationToken): Promise<void> {
-    document.content = await readText(document.uri);
-    document.isDirty = false;   // X19：revert＝回到盘上那份＝干净
-    await document.pushToWebview({ vvh: 'doc', op: 'revert', content: document.content, siblings: await this._siblings(document.uri) });
+    // W2（21 号档·2026-11-20）：本体一颗主人搬模块级（revertDocFromDisk）——快照退回后的
+    // 推送与这颗契约面共用同一颗（⛔ 两份）。
+    await revertDocFromDisk(this._context, document);
   }
 
   async backupCustomDocument(document: VvCircuitDocument, context: vscode.CustomDocumentBackupContext, _token: vscode.CancellationToken): Promise<vscode.CustomDocumentBackup> {
@@ -288,6 +288,22 @@ export class VvDocProvider implements vscode.CustomEditorProvider<VvCircuitDocum
   }
 }
 
+/** W2（21 号档·2026-11-20）：把一颗已开画布拉回盘上真值——revert 通道的本体一颗主人。
+ *  CustomDocument 契约的 revert 与快照退回后的推送（dispatch 'restoreSnapshot' 臂经
+ *  `revertOpenDocByRel` 进来）共用这颗。信封带 docName：webview 那侧 init|revert 的兜底是
+ *  `d.docName || 'circuit.djs'`——不带＝docNameRef 被盖成兜底名（handleBind 落盘与快照坞
+ *  docPath 全跟着指错档）。 */
+export async function revertDocFromDisk(context: vscode.ExtensionContext, doc: VvCircuitDocument): Promise<void> {
+  doc.content = await readText(doc.uri);
+  doc.isDirty = false;   // X19：revert＝回到盘上那份＝干净
+  await doc.pushToWebview({
+    vvh: 'doc', op: 'revert',
+    docName: relName(projectRoot(context), doc.uri),
+    content: doc.content,
+    siblings: await siblingsOf(context, doc.uri),
+  });
+}
+
 /** R160（批2问题S）：部件源此前＝**打开时快照**——新建/删除/改名 .djs 后，已开的画布永远
  *  看不见新部件（真机实锤：child.djs 画布的部件清单到关页也不会出 demo.djs）。
  *  修向＝活文档注册表 + refreshAllDocSiblings：宿主 refreshAllTrees 总闸顺带把最新
@@ -303,6 +319,20 @@ export function trackOpenDoc(doc: VvCircuitDocument): vscode.Disposable {
  *  X19（20 号档）：dirty 读真脏标（VvCircuitDocument.isDirty）——旧 `!!(d as any).isDirty` 恒 false。 */
 export function openDocsSnapshot(): Array<{ name: string; dirty: boolean }> {
   return [...openDocs].map((d) => ({ name: d.uri.fsPath.replace(/\\/g, '/'), dirty: d.isDirty }));
+}
+
+/** W2（21 号档）：快照退回（rollback.restoreSnapshot）写盘后，把**已开的同名画布**一并拉回
+ *  盘上真值。VS Code 对已开 custom editor 的 openWith 只是 reveal——不重跑 resolveCustomEditor、
+ *  不重走 ready→init 握手（桌面壳这半由 Rust open_doc 重推 init 兜住）；不推＝画布停在退回前
+ *  那份（真源两截），下一步保存就把退回版盖掉。没开的静默空转（盘已是真相）；回包＝拉回几颗。 */
+export async function revertOpenDocByRel(context: vscode.ExtensionContext, rel: string): Promise<number> {
+  const root = projectRoot(context);
+  let reverted = 0;
+  for (const doc of openDocs) {
+    if (relName(root, doc.uri) !== rel) continue;
+    try { await revertDocFromDisk(context, doc); reverted += 1; } catch { /* 单颗拉回失败不拦回包（多半正在 dispose） */ }
+  }
+  return reverted;
 }
 
 export async function refreshAllDocSiblings(context: vscode.ExtensionContext): Promise<void> {
