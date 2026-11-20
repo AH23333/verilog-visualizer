@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridgeWriteTextFile, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
 import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, type SearchHitDto } from './searchLogic';
 import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, isBoundaryEngineMiss } from './searchReplace';
+import { imeComposing } from './keyboardGuards';
 
 /**
  * 批次 C1：侧栏「搜索」视图（VS Code 搜索面对表——输入框＋三开关＋按文件分组结果＋点行跳编辑区）。
@@ -196,7 +197,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           placeholder={t('在工程中搜索')}
           value={session.query}
           onChange={(e) => onPatch({ query: e.target.value })}
-          onKeyDown={(e) => { if (e.key === 'Enter') run(session.query, session.opts); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) run(session.query, session.opts); }}
         />
         <div className="ide-search-toggles">
           <button type="button" className={'ide-search-toggle' + (session.opts.caseSensitive ? ' ide-search-toggle-on' : '')}
@@ -238,7 +239,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           placeholder={t('包含的文件（glob，逗号分隔）')}
           value={session.include}
           onChange={(e) => onPatch({ include: e.target.value })}
-          onKeyDown={(e) => { if (e.key === 'Enter' && session.query.trim() && session.receipt) run(session.query, session.opts); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent) && session.query.trim() && session.receipt) run(session.query, session.opts); }}
         />
         <input
           className="ide-search-input"
@@ -247,7 +248,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           placeholder={t('排除的文件（glob，逗号分隔）')}
           value={session.exclude}
           onChange={(e) => onPatch({ exclude: e.target.value })}
-          onKeyDown={(e) => { if (e.key === 'Enter' && session.query.trim() && session.receipt) run(session.query, session.opts); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent) && session.query.trim() && session.receipt) run(session.query, session.opts); }}
         />
       </div>
       {session.busy && (

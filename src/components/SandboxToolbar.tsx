@@ -4,6 +4,7 @@ import type { CSSProperties } from 'react';
 import { settingsStore, type SandboxSettings } from '../store/settingsStore';
 import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { imeComposing } from '../app/keyboardGuards';
 import type { SandboxFile } from '../store/sandboxStore';
 
 interface Props {
@@ -134,7 +135,7 @@ function SandboxToolbar({
       {savingGate ? (
         <>
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleSaveGate(); if (e.key === 'Escape') { setSavingGate(false); setGateName(''); setGateError(null); } }}
+            onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') handleSaveGate(); if (e.key === 'Escape') { setSavingGate(false); setGateName(''); setGateError(null); } }}
             placeholder={t('自定义门名称')}
             data-testid="gate-name-input"
             style={{ width: 110, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',

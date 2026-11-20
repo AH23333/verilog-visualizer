@@ -1,6 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
-import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel } from 'dockview-react';
+import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
+import { monacoWidgetInput } from './keyboardGuards';
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
@@ -839,6 +840,9 @@ function SourcePanel(props: IDockviewPanelProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+      // R516·U6：Alt/Shift 修饰在枪上＝别的键（Ctrl+Alt+S＝Windows AltGr 出 S、Ctrl+Shift+S＝
+      // 另存为位）——与注册表对齐 ⛔ 吃。AltGr 报 ctrl+alt 双修饰，只认纯 Ctrl/Cmd+S。
+      if (e.altKey || e.shiftKey) return;
       const tgt = e.target as HTMLElement | null;
       if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT')) return;
       if (tgt && tgt.tagName === 'TEXTAREA' && !tgt.closest('.monaco-editor')) return;
@@ -966,6 +970,10 @@ function SourcePanel(props: IDockviewPanelProps) {
         const onPasteKey = (e: KeyboardEvent): void => {
           if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
           if (e.key !== 'v' && e.key !== 'V') return;
+          // R516·U3：Monaco 小部件输入面（find 框 input/rename 框/F2 改名）让路——
+          //  ⛔ 桥读剪贴板＋executeEdits 落正文（压 undo stop＝下次 Ctrl+S 落盘带脏）；
+          //  主输入面 textarea.inputarea 不让（要粘的那颗）。
+          if (monacoWidgetInput(e.target)) return;
           e.preventDefault();
           e.stopPropagation();
           void (async () => {
@@ -1756,10 +1764,19 @@ export default function IdeShell() {
   // 用户的手动展开（收拢只在「变窄那一刻」关一次）。起窗缺省开不开由 onReady 的同判据定。
   useEffect(() => {
     if (!api) return;
-    const collapse = (): void => { if (window.innerWidth < 1080) api.getPanel(AI_PANEL_ID)?.api.close(); };
-    collapse();
-    window.addEventListener('resize', collapse);
-    return () => window.removeEventListener('resize', collapse);
+    // R516·U4：沿判定——只在「宽→窄跨越那一刻」收拢一次（⛔ 窄窗内每次 resize 再关：用户
+    // 手动重开的 AI 面板被下一次窗口微调拍回去）。起窗已窄＝收拢（onReady 的 >= 1080 才补开，
+    // 两臂不冲突）。改窄后回宽 ⛔ 自动补开（R392 原「手动重开」语义保留）。
+    let lastW = window.innerWidth;
+    const close = (): void => { api.getPanel(AI_PANEL_ID)?.api.close(); };
+    if (lastW < 1080) close();
+    const onResize = (): void => {
+      const w = window.innerWidth;
+      if (w < 1080 && lastW >= 1080) close();
+      lastW = w;
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
   }, [api]);
   // R382：底面板（问题/输出）显隐＋高度——开合四路同一颗 panelOpen（活动栏「面板」钮／「查看」
   // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
@@ -2162,13 +2179,18 @@ export default function IdeShell() {
   };
   // 桥面读数（与 Home 同款的有界轮询：垫片没亮就等，4 秒后回静态树）。
   useEffect(() => {
-    if (!isDesktopShell()) { setSources(EMPTY_SOURCES); setDocs(EMPTY_DOCS); return; }
+    // R516·U2：非桌面壳也拨 statusKnown——浏览器/扩展宿主侧 ⛔ 永挂「加载中」脸（放行枪：
+    // reload 的无壳臂同款；静态树是终态不是过渡态）。
+    if (!isDesktopShell()) { setSources(EMPTY_SOURCES); setDocs(EMPTY_DOCS); setStatusKnown(true); return; }
     const poll = setInterval(() => {
       if (!getVsCodeApiOrNull()) return;
       clearInterval(poll);
       reload();
     }, 120);
-    const kill = setTimeout(() => clearInterval(poll), 4000);
+    // R516·U2：4 秒垫片没亮＝回静态树——kill 到点补一发 reload（无壳臂拨 statusKnown 放行；
+    // 有壳但慢＝reload 自己的 bridgeStatus 腿终会拨）。⛔ 只 clearInterval 扬长而去＝
+    // 「4 秒后回静态树」的承诺只兑了一半（statusKnown 永假＝加载脸挂死）。
+    const kill = setTimeout(() => { clearInterval(poll); if (!getVsCodeApiOrNull()) reload(); }, 4000);
     return () => { clearInterval(poll); clearTimeout(kill); };
   }, []);
   // R371／#202：watch 事件链的壳侧接点（审查 P1-3「清单无 watcher」正主的消费端）——宿主
@@ -2611,6 +2633,15 @@ export default function IdeShell() {
     const fallback = api.getPanel('welcome') ?? api.panels.find((p) => p.id !== AI_PANEL_ID);
     return fallback ? fallback.id : null;
   };
+  /** R516·U5：编辑面板落位**参数**主人——anchor 在场＝锚定；anchor 空但 AI 坞在场＝落 AI 坞
+   *  左侧建新组（⛔ 不带 position 直落＝进 AI 320px 定宽组吞编辑 tab；⛔ 落 AI 右侧＝把 AI 栏
+   *  挤进正文）；真零面板＝null（addPanel 不带 position——dockview 落唯一组）。 */
+  const editorPanelPosition = (): { position: AddPanelPositionOptions } | null => {
+    const anchor = editorAnchorPanel();
+    if (anchor) return { position: { referencePanel: anchor } };
+    if (api?.getPanel(AI_PANEL_ID)) return { position: { referencePanel: AI_PANEL_ID, direction: 'left' } };
+    return null;
+  };
   const openCanvas = (src: string | null, name?: string) => {
     if (!api) return;
     // R473（#202 用户报障④）：nonce 每次现造——retarget（同 src 再开）也强制 CanvasApp 重算闭包
@@ -2624,8 +2655,8 @@ export default function IdeShell() {
       wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
       return;
     }
-    const anchor = editorAnchorPanel();
-    api.addPanel({ id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布')), params: { src, nonce }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    const pos = editorPanelPosition();
+    api.addPanel({ id: 'canvas', component: 'canvas', title: baseOf(name ?? t('电路画布')), params: { src, nonce }, ...(pos ?? {}) });
   };
   const openDoc = (path: string, name?: string) => {
     if (!api) return;
@@ -2637,8 +2668,8 @@ export default function IdeShell() {
       wbFireRef.current?.();   // R441：retarget（updateParameters/setTitle）⛅ dockview 事件——上下文补拍
       return;
     }
-    const anchor = editorAnchorPanel();
-    api.addPanel({ id: 'doc', component: 'doc', title: baseOf(name ?? path), params: { path }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    const pos = editorPanelPosition();
+    api.addPanel({ id: 'doc', component: 'doc', title: baseOf(name ?? path), params: { path }, ...(pos ?? {}) });
   };
   // R377／#202：源码格打开主人（ideBus 第四档 kind:'src' 的收端）——侧栏激活与 AI 面板 file_edit
   // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
@@ -2664,9 +2695,9 @@ export default function IdeShell() {
       const closeId = planPreviewSwap(currentPreviewId(), freshId);
       if (closeId) api.getPanel(closeId)?.api.close();
     }
-    // R407／I5：源码格同走 editorAnchorPanel 落位主人（⛔ 落进 AI 坞的组）。
-    const anchor = editorAnchorPanel();
-    api.addPanel({ id: freshId, component: 'source', title: baseOf(path), params: { path, ...(line === undefined ? {} : { line }) }, ...(anchor ? { position: { referencePanel: anchor } } : {}) });   // B56：label＝基名（全路径住 tooltip）
+    // R407／I5：源码格同走 editorPanelPosition 落位主人（⛔ 落进 AI 坞的组）。
+    const pos = editorPanelPosition();
+    api.addPanel({ id: freshId, component: 'source', title: baseOf(path), params: { path, ...(line === undefined ? {} : { line }) }, ...(pos ?? {}) });   // B56：label＝基名（全路径住 tooltip）
     if (opts?.preview) markPreview(freshId);
   };
 
@@ -2757,8 +2788,8 @@ export default function IdeShell() {
     if (!api) return;
     const existing = api.getPanel('welcome');
     if (existing) { existing.focus(); return; }
-    const anchor = editorAnchorPanel();
-    api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎'), ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    const pos = editorPanelPosition();
+    api.addPanel({ id: 'welcome', component: 'welcome', title: t('欢迎'), ...(pos ?? {}) });
   };
   // B9：键盘快捷键面板开格主人（单例——在场聚焦、缺席开格；锚点与 openWelcome 同款）。
   //  ⚠ ctx 在本函数之前构建（依赖链 editorAnchorPanel 也在 ctx 后）——ctx.openKeybindings 经
@@ -2767,8 +2798,8 @@ export default function IdeShell() {
     if (!api) return;
     const existing = api.getPanel('workbench:keybindings');
     if (existing) { existing.focus(); return; }
-    const anchor = editorAnchorPanel();
-    api.addPanel({ id: 'workbench:keybindings', component: 'keybindings', title: t('键盘快捷键'), ...(anchor ? { position: { referencePanel: anchor } } : {}) });
+    const pos = editorPanelPosition();
+    api.addPanel({ id: 'workbench:keybindings', component: 'keybindings', title: t('键盘快捷键'), ...(pos ?? {}) });
   };
   openKeybindingsRef.current = openKeybindings;
   // B27：已关格 → 重开分流（B4a 弹栈与 B27 快选同主人——⛔ 两份 id 形判据；

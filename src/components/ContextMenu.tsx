@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nextMenuIndex } from './menuKeys';
+import { imeComposing } from '../app/keyboardGuards';
 
 export interface ContextMenuItem {
   /** 菜单项文字；'---' 表示分隔线 */
@@ -186,6 +187,9 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
                 onMouseDown={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
                   e.stopPropagation();
+                  // R516·U1：IME 组合态短路——「确认候选」的 Enter ⛔ 当提交（受控 value
+                  // 此刻还是拼音串——拼音会当新名落盘）；组合态 Esc 归输入法 ⛔ 关菜单。
+                  if (imeComposing(e.nativeEvent)) return;
                   if (e.key === 'Enter') {
                     item.input!.onCommit((e.target as HTMLInputElement).value);
                     onClose();

@@ -1769,14 +1769,20 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
     // 编辑 tab，r164[2a]/[25] 实测失守形）。
     expect(shellCodeI5, '编辑面板落位主人（editorAnchorPanel）').toContain('const editorAnchorPanel = (): string | null =>');
     expect(shellCodeI5, '落位主人排掉 AI 坞（非 ai 面板兜底）').toContain('api.panels.find((p) => p.id !== AI_PANEL_ID)');
-    expect(shellCodeI5, 'canvas/doc/source 落位走主人（position referencePanel）').toContain('position: { referencePanel: anchor }');
+    // R516·U5：落位主人拆两层——anchor 判官（editorAnchorPanel 原签名不动）＋参数主人
+    // （editorPanelPosition：anchor 空但 AI 坞在场＝左建新组，⛔ 落进 320px 定宽组吞编辑 tab）。
+    expect(shellCodeI5, '落位参数主人（editorPanelPosition）').toContain('const editorPanelPosition = (): { position: AddPanelPositionOptions } | null =>');
+    expect(shellCodeI5, 'AI 坞在场兜底左建组（direction left）').toContain("referencePanel: AI_PANEL_ID, direction: 'left'");
+    expect((shellCodeI5.match(/\.\.\.\(pos \?\? \{\}\)/g) ?? []).length, 'canvas/doc/source/welcome/keybindings 五开格点全走落位主人（...(pos ?? {})）').toBe(5);
     // 开合真源＝面板在场（tick 只是强制重渲染的拍子——真值每渲染从 api 现读）。
     expect(shellCodeI5, 'auxOpen 从 api 现读派生').toContain('!!api?.getPanel(AI_PANEL_ID)');
     expect(shellCodeI5, '布局变化 tick（onDidLayoutChange）').toContain('api.onDidLayoutChange(() => setAuxTick((n) => n + 1))');
     // 三路同一颗主人：在场关（tab 关闭钮同路径）/不在场补开。
     expect(shellCodeI5, '开合主人（toggleAux）').toContain('const toggleAux = () =>');
-    // R392 窄窗收拢随归位改形：面板 close（判据照旧 <1080）。
-    expect(shellCodeI5, '窄窗收拢（<1080 close）').toContain('if (window.innerWidth < 1080) api.getPanel(AI_PANEL_ID)?.api.close();');
+    // R516·U4：窄窗收拢改沿判定——只在「宽→窄跨越那一刻」关一次（⛔ 窄窗内每次 resize 再关＝
+    // 拍掉用户手动重开的手）。起窗已窄＝收拢（与 onReady 的 >= 1080 补开两臂不冲突）。
+    expect(shellCodeI5, '宽→窄跨越才收拢（沿判定）').toContain('if (w < 1080 && lastW >= 1080) close();');
+    expect(shellCodeI5, '起窗已窄＝收拢一次').toContain('if (lastW < 1080) close();');
   });
 
   it('I5b 固定列退役反钉（aside/.ide-aux 族——⛔ 留着＝同一颗 AIPanel 两处各挂一份）', () => {

@@ -50,6 +50,7 @@ import { isAtTail, shouldFollowOnUpdate } from './outputFollow';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
+import { imeComposing } from './keyboardGuards';
 
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell why 同款主人——裁长度防把面板撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -298,6 +299,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-label={t('在输出中查找')}
                 onChange={(e) => { setOutQuery(e.target.value); setOutActive(0); }}
                 onKeyDown={(e) => {
+                  // R516·U1：IME 组合态短路——组合态 Enter/Esc 归输入法（⛔ 步进/清查找词）。
+                  if (imeComposing(e.nativeEvent)) return;
                   if (e.key === 'Enter') { e.preventDefault(); stepOut(e.shiftKey ? -1 : 1); }
                   else if (e.key === 'Escape' && outQuery) { e.preventDefault(); setOutQuery(''); setOutActive(0); }
                 }}

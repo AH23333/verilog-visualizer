@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import { createPortal } from 'react-dom';
 import { TriangleAlert } from 'lucide-react';
 import { t } from '../../i18n';
+import { imeComposing } from '../keyboardGuards';
 import {
   finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter,
   type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem, type PickRememberResult,
@@ -83,7 +84,7 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
         data-fs-dialog={o.anchor}
         className="animate-fade-in w-[400px] max-w-[92vw] rounded-xl border shadow-2xl" style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onDone(undefined); } trapTab(e, panelRef); }}>
+        onKeyDown={(e) => { if (e.key === 'Escape' && !imeComposing(e.nativeEvent)) { e.preventDefault(); onDone(undefined); } trapTab(e, panelRef); }}>
         <div className="px-5 pt-4 pb-2">
           {o.title && <span className="text-[var(--fs-lg)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span>}
         </div>
@@ -98,7 +99,7 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
             aria-describedby={error ? 'qi-error' : undefined}
             style={{ ...inputStyle, borderColor: error ? 'var(--danger)' : 'var(--input-border)' }}
             onChange={(e) => { setValue(e.target.value); setError(null); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); submit(); } }}
           />
           {error && <span id="qi-error" role="alert" className="text-[var(--fs-sm)]" style={{ color: 'var(--danger)' }}>{error}</span>}
           <div className="flex justify-end gap-2 mt-2">
@@ -177,6 +178,9 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
     onDone(o.rememberLabel ? { item: it, remember } : it);
   };
   const onKey = (e: RKeyboardEvent) => {
+    // R516·U1：IME 组合态整颗短路——组合态的 Enter/Esc/↑↓ 全归输入法（确认候选/取消候选/
+    // 翻候选），⛔ 误选第 0 项或整框取消（受控 query 此刻还是拼音串）。
+    if (imeComposing(e.nativeEvent)) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(i + 1, items.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); pick(items[index]); }
