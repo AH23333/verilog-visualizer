@@ -9,6 +9,65 @@
 
 ---
 
+## [R517] — 2026-11-20 画布引擎批 C1-C5（zcode-found 18 号档 P2 全清）
+
+> zcode-found 18 号档 P2 全清五刀一批一提交 `eb5a071`：
+> **C1**（右键空白菜单三导出口冻结首帧闭包——「导出网表/JSON」死键、
+> 「导出 SVG」丢文件名；openBlankMenu useCallback 全体内联 deps 恒定⇒
+> 菜单体捕获首帧 activeFile/handler〔null〕，只有这条路坏——SandboxToolbar
+> props 每帧新鲜）修＝菜单体改 `openBlankMenuRef` 每帧赋新闭包（值当帧）
+> ＋稳定蹦床 `const openBlankMenu = useCallback((x, y) =>
+> openBlankMenuRef.current(x, y), [])` 身份恒定（画布重建 effect deps 列了
+> openBlankMenu 不翻新——canvasPushRef 同款形状）；gatesRef 注释随刀改口。
+> **C2**（graph.cdc 链走环挂死两翼同形——链走唯一防回头守卫 `m.cell !== cur`
+> 只排当前颗不排已访问颗，两颗 Dff 互接 Q→D ⇒ cur 永交替 chain_len 无帽增长）
+> 修＝起手 `chainSeen = new Set([to])`＋判据 `!chainSeen.has(m.cell)`（cur 判
+> 对环失明——环上 cur 会再次合法出现）＋命中 `chainSeen.add(next.cell)`；
+> Rust protocol.rs 同形 `chain_seen: HashSet<String>`（insert 起手＋contains
+> 判据＋命中 insert）——两翼同文本档同断言。**C3**（loadCells 的 Subcircuit
+> 分支只还原 angle 即 continue——label/mirror/order/applyMirror 全没走 ⇒
+> 存盘重开镜像丢失＋undo 快照逐字节含 mirror、重建 serialize 缺它 ⇒ commit
+> 比对判漂移 ⇒ 幽灵入栈＋截 redo〔r18[8] 同症状〕；pasteClipboard 反而完整
+> ＝两条装载链不等高）修＝`subExtra = ctorParams(c)` 构造期带出 mirror
+> （mirror 在 CTOR_PARAM_KEYS 但手拼 subArgs 不经 ctorParams——显式带出，
+> pasteClipboard 同款形状）＋`sub.set('label'/'order')`（angle 先设——旧档
+> 迁移依赖）＋`migrateMirror(c, sub)`＋`applyMirror(sub, paper)` 重挂。
+> **C4**（Annotation instance attrs 不还原——serialize 白名单带全量 attrs 而
+> attrs 不在 CTOR_PARAM_KEYS ⇒ 重建后只剩 `{label:{text}}`；视觉无差〔noteBg
+> 类级兜底〕但 undo/redo 逐字节比对判漂移 ⇒ 幽灵入栈＋redo 截断，静默）修＝
+> 通用路径 `if (c.type === 'Annotation')` 显式带回 attrs/size（pasteClipboard
+> 同款；Annotation ∈ NATIVE_SIZE_TYPES ⇒ spawnCell 通用 60×32 不钳 size）。
+> **C5**（staticPorts 的 Mux `rows = 2 ** selw`〔selw 63 ⇒ 2^63 行建造期烧穿〕
+> ＋n-gate `inputs=1e9` 直进循环——「64KB 回包帽兜底」自认是假的：帽在建完
+> 端口表之后才量；两翼同形烧资源、graph 族九颗同挂）修＝新常量
+> `GRAPH_PORT_ROWS_CAP = 4096`（TS graphModel.ts export＋Rust protocol.rs
+> 同名 const——两翼同值）；n-gate＋Mux/Mux1Hot 行数各 `.min(CAP)`——合法
+> 电路零影响（帽只咬垃圾档）。
+>
+> **尺**：graphCdc.test.ts ⑦＝合成环档 cdc_ring（d_b1↔d_b2 互接＋d_e 自环，
+> syncChainLen=2/unsynchronized）——成对夹具拍回执、挂死类产不出回执＝夹具网
+> 对挂死类结构性失明，环档内联两翼同文本；graphModel.test.ts C5 describe
+> 四案（帽值在册 4096 双翼同值/垃圾档吃帽三案/合法电路零影响）；新册
+> tests/unit/canvasFaithfulGuards.test.ts 8 案源码钉（C1 ref 每帧闭包＋蹦床
+> 恒定＋三导出口仍在菜单体内；C3 mirror 构造期带出＋label/order/angle set＋
+> migrateMirror/applyMirror 重挂；C4 分支钉＋与 pasteClipboard 形状互证——
+> 两条装载链等高）；protocol.rs 新测试 graph_cdc_chain_visited_set＋
+> graph_static_ports_rows_cap（同合成档/同断言——两翼咬点对齐）。
+> **变异九刀 M1-M9 全红全还原净**（M1/M2 C2 TS/Rust predicate 摘→挂 30s 杀
+> 取证〔正常 <1s/<2s〕；**mtime 陷阱实锤**：Copy-Item 还原保旧 mtime < 变异
+> exe mtime ⇒ cargo 判「源旧于产物」跑陈旧变异二进制——Rust 靶还原必用
+> WriteAllText 刷新 mtime；M3-M6 C5 摘帽→低位字面帽 64 代纯摘除〔OOM 慢红换
+> 快红：65≠4097/64≠4096/两臂 panic 各自咬〕；M7/M8/M9 摘块/摘分支/回旧形
+> 各案红且隔离正确——每刀还原后对应册全绿）。
+>
+> **读数**：cargo **466/0/1**（+2 测试）＋vitest **259 册 3026/3026**（基线
+> 258/3014，+1 册 +12 案）＋`pnpm build`（tsc+vite）0 错＋extension build 0＋
+> api:doc 零漂移；对拍夹具未动（graphCdcFixtures/graphReadFixtures/golden
+> 全原样——修洞不改正常档输出；差分语料 ⛔ VV_DIFF_UPDATE）。
+> 施工档＝wb-found 64 号；18 号档销账注记同批（P2 清零；C6-C12 全 P3 在册）。
+
+---
+
 ## [R516] — 2026-11-20 键盘/输入边缘批 U1-U6（zcode-found 16 号档 U 面 P2 全清）
 
 > zcode-found 16 号档 U 面 P2 全清六刀一批一提交 `e073cd3`：
