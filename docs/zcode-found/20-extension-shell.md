@@ -1,24 +1,27 @@
 # 审查⑳：扩展壳（VS Code extension）面逐行级深审（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
-- **本版更新：R515 销账注记（2026-11-20）**——在岗代理已把本档 **X1/X22 两条 P2 施工销账**（R515 一批一提交 `5bfb0a7`，变异全红全还原；施工档＝wb-found 62 号）；P2 余五条（X3/X6/X9/X18/X19）在册
+- **本版更新：R519 销账注记（2026-11-20）**——在岗代理已把本档 **P2 余五条（X3/X6/X9/X18/X19）一批施工销账**（R519 一批一提交 `65f2b3d`，变异五刀全红全还原；施工档＝wb-found 66 号）；本档 **P2 至此清零**，余 P3 × 17
+- **前版更新：R515 销账注记（2026-11-20）**——X1/X22 两条 P2 施工销账（`5bfb0a7`，施工档＝wb-found 62 号）
 - 口径：**绝对只读**（在岗代理在飞不受扰）；两壳架构的另一半首度逐行级深审——17 号档做的是两壳对账（参数/默认值/拒单码同构），本档挖扩展壳自己的行级洞；防重复基线＝04/08/14/15/17 号档（基线四项：M2 sys.exec 浅防线缺臂/A-2 .djs 分歧/outside true→full/B-4 头注 24 颗——标「重复」不展开）
 - 方法：dispatch.ts 1001 行＋toolsFs/toolsShell/toolsDomain/toolRegistry/sandboxFiles＋extension.ts 生命周期＋package.json manifest 对账＋compilePanel/customEditors/mcpBridge＋test-real 结构；dist 实读核对（@types/vscode CustomDocument 接口）
-- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22），P3 × 17**（R515 后 P2 开放余五：X3/X6/X9/X18/X19）
+- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22），P3 × 17**（R519 后 P2 全销：X1/X22（R515）＋X3/X6/X9/X18/X19（R519））
 
 ## 总评（扩展壳总体判断）
 
 扩展壳与桌面壳的**纪律密度同源**（四把名册锁、闸序、审批 fail-closed、审计 MAC 链、快照网两壳同构都在场），但本轮 24 条显示它的成熟度差集中在**三圈「执行器之外的半环」**：
 
-①**镜像后修面**——桌面 R21（读面 junction）、R22（Job 收树）、N13（读帽）、base64 强校验、closureSignature 指纹这五件桌面已落的闸，扩展侧同位物**整族缺席**且不在任何两壳分歧名册上（X6/X22/X23/X1/X17——**R515 后 X1/X22 两族已补齐销账，余 X6/X23/X17 在册**）——这是 E1「JS 先修 Rust 没跟」的镜像族：这次是「桌面先修、扩展没跟」，两壳对账尺（72/76 同构）量不到「半边没跟」这一形。
+①**镜像后修面**——桌面 R21（读面 junction）、R22（Job 收树）、N13（读帽）、base64 强校验、closureSignature 指纹这五件桌面已落的闸，扩展侧同位物**整族缺席**且不在任何两壳分歧名册上（X6/X22/X23/X1/X17——**R515 后 X1/X22 两族已补齐，R519 后 X6（taskkill /T 整树收）亦销，余 X23/X17 在册**）——这是 E1「JS 先修 Rust 没跟」的镜像族：这次是「桌面先修、扩展没跟」，两壳对账尺（72/76 同构）量不到「半边没跟」这一形。
 
-②**生命周期/时序面**——编译泵与 custom editor 的时序承诺（面板开着闸、save/backup 握手、dirty 真值）都没被断言钉住，是 F1/U1「时序前提没被断言钉住」同族在扩展壳的新巢。
+②**生命周期/时序面**——编译泵与 custom editor 的时序承诺（面板开着闸、save/backup 握手、dirty 真值）都没被断言钉住，是 F1/U1「时序前提没被断言钉住」同族在扩展壳的新巢（**R519 后本圈三颗 P2（X9/X18/X19）已全销**）。
 
-③**账与闸的旁路半圈**——approvalWhen 前抛零账（X3）＋审计缓冲关窗丢（X11）＋受限模式两处写面旁路（X20），都在「闸门本体很硬、闸门边缘漏光」的位置。
+③**账与闸的旁路半圈**——approvalWhen 前抛零账（X3）＋审计缓冲关窗丢（X11）＋受限模式两处写面旁路（X20），都在「闸门本体很硬、闸门边缘漏光」的位置（**R519 后 X3 已销，余 X11/X20 在册**）。
 
 **最脆一环＝X22（读面 junction 逃逸）**：免卡、零卡片、凭据闸可被段名绕过、agent 一发即得工程外任意文本——它与 M1（saveExportFile 种 .git/hooks）拼成「扩展壳版全免卡链」的读半边；其次是 X18/X9（保存链三脸＋画布重开抢焦点），是日常操作流里唯一直接打用户手感的两颗。修法密度都很低（多为一行级：钩子 try/audit、stat 帽、taskkill /T、flushAudit、isDirty 记账、面板在场闸、立即 postMessage），适合按「读面闸一批、生命周期一批」两刀清完。
 
 > **R515 注记**：最脆一环已收口——X22（读面 20 点 refuseLinkRead 挂闸）＋X1（base64 强校验两壳同牙）＋M1（17 号档，同一批）三颗全落，「扩展壳版全免卡链」读写两半齐断；「读面闸一批」半刀已清，「生命周期一批」（X18/X9 等）仍候。
+>
+> **R519 注记**：「生命周期一批」半刀清完——X18/X19（保存链三脸＋真脏标）＋X9（面板在场闸）＋X3（钩子拒单落账）＋X6（超时整树收尸）五颗一批落（`65f2b3d`，wb-found 66 号）；本档 P2 至此清零，24 条只剩 P3 尾巴（排期建议 6 的归批清单）。
 
 **阳性备案**：patchCell per-rel 链＋editGraph/undoEdit 全局手术链把 MCP 并发互踩收干净（toolsDomain.ts:984-1013/1110-1115）；snapshots.ts 凭据豁免/二进制探针/降级判据两壳同构；test-real 四档结构无新病；S2 的 publishProblems 半边已被 badTypePaths 嵌套递归闸（shared/apiProbe.ts:54-67）关死。
 
@@ -36,6 +39,9 @@
 ## toolRegistry.ts
 
 **X3【P2·审计账洞】approvalWhen 钩子抛错＝整枪零账零 verdict（§9.5「每次调用必进账，含被拒」的唯一破口）**
+
+> ✅ **R519 销账**（提交 `65f2b3d`）：:292 钩子调用进 try/catch——ToolError→verdictFor 落账＋非 ToolError→error 落账，落账后**照抛**（拒单脸不变）。证人＝extensionHost X3 案（agent 打 fs.rename 空串：BAD_ARGS 照拒＋账行 verdict=error＋note 带 `[API_BAD_ARGS]`「approvalWhen 钩子拒单透传」＋traceId）；变异 M1 摘审计当场红（账册整颗不在场）。
+
 - 证据：toolRegistry.ts:292 `approvalWhen?.(context, args)` 在一切 try 之外（第一个 try 在 :327 审批块）；fs.rename/move/delete/duplicate×2/import 的钩子走 argUriScopeOf→argUri（:486 空串抛 BAD_ARGS）＋fs.delete 钩子走 statOrNotFound（toolsFs.ts:27 抛 NOT_FOUND）——ToolError 直接穿出 executeTool，`audit()`（:195-206）一次没跑。
 - 对照：同一发空 uri 活到 handler（:430 try 内）→:456 audit('error') 照落账——同形状两样账，只差抛点在钩子还是本体。
 - 触发：agent 打 `fs.rename {uri:"", newName:"x"}`→拒单照回，**.vv/audit 当日账上没有这一行**——「agent 试了什么」在账本上不存在，readAudit/selfCheck 的 denials 对账从此缺格。参照：dispatch.ts:227-231「拒单必进账」教义——钩子层需要同款 try/audit 兜底。
@@ -50,6 +56,8 @@
 
 **X6【P2·进程管理两壳差距】sys.exec/sys.runTests 超时只杀 cmd.exe 直接过，子进程树全部孤儿**——toolsShell.ts:104-110/186-192 `execFileP('cmd.exe',['/C',command],{timeout})`：Node Windows 只 TerminateProcess 直接过，`cmd /C` 起的孙进程无人收；sys.reloadHost 与窗口关闭同样不收在飞子进程。对照桌面：sys.exec 行明载「Job 整树收（R22）✓」。触发：`sys.exec "start /b myserver.exe"`→120s 超时回 timedOut，myserver.exe 永驻后台握端口/文件锁；反复几枪＝进程泄漏零脸。修法：`taskkill /T /F` 或 Job 对位。
 
+> ✅ **R519 销账**（同批）：新 `execFileTreeP`（自管 timer＋`killTree`＝`taskkill /PID <pid> /T /F`，posix 退 process.kill；taskkill 失败→child.kill＋1s force 拒，settled 守卫防双 settle；超时拒形 `{killed:true, code?, stdout, stderr}` 保留部分输出）——sys.exec／sys.runTests 两调用点换用，probeRollback（git）不动。证人＝新册 processTreeKill.test.ts（真进程：成功/普通错/整树三臂，整树臂以 tasklist 查 PING.EXE 孤儿实证）；变异 M2 摘 `/T` 当场红在孤儿臂、对照臂照绿。残余注记：`start /b` 秒回脱管（父已退出）不在本刀射程；X8（maxBuffer 谎报）仍在册（P3）。
+
 **X7【P3·错误脸归责反向】实参形状拒用裸 Error 抛→折成 HANDLER_ERROR＋「不是你的实参问题」**——toolsShell.ts:96/163/170/174 全裸抛；toolRegistry.ts:463-466 hint 明说「这颗工具内部炸了（不是你的实参问题）」；sys.exec schema 连 required:['command'] 都没有。触发：agent 打 `sys.exec {}`→收 HANDLER_ERROR，agent 顺着 hint 去报「人类工具缺陷」。参照：R187/S2 教义——三处换 ToolError。
 
 **X8【P3·退出码谎报】stdout 超 8MB maxBuffer→ENOBUFS 被当普通失败→exitCode:1、timedOut:false**——toolsShell.ts:114-126 catch 支 `e2.code` 字符串判型失败→exitCode:1；partial stdout 照常交回。触发：`type huge.log`（命令 exit 0）→回包说失败，agent 按失败分支重试/改道。参照：capOut 头注「⛔ 悄悄掐尾巴＝#133 同族」。
@@ -59,6 +67,8 @@
 **X9【P2·承诺闸未落实现】保存/外部改盘自动重编译缺「面板开着」闸：闭包内文件一存就重开已关画布并抢焦点**
 - 证据：compilePanel.ts:3 头注自钉「**面板开着**且保存的文件在闭包里→重算重推」；实现（:210-225）四闸无面板在场检查；enqueueCompile→runCompilePump:126 ensurePanel→extension.ts:556-567 `createWebviewPanel({preserveFocus:false})`。
 - 触发：编译一次→关画布→之后每次 Ctrl+S 闭包内 .v（或 agent fs.writeTextFile 改盘触发 watcher）→画布窗**无邀请重开且抢焦点**——agent 每改一轮源码，用户正在打的字被抢焦点一次。参照：桌面 autoRecompile 四闸里「画布在不在」是第一性前提；扩展壳把「不在」变成「拉回来」。
+
+> ✅ **R519 销账**（同批）：recompileOnSave 补第五闸 `if (!hostState.panelOpen) return;`（hostState＝extension.ts wirePanel/onDidDispose 维护的 panelOpen 唯一主人）——外部改盘路（recompileOnExternalChange→recompileOnSave）自动覆盖；compileAndShow **不挂闸**（用户亲手点的那枪要开面板）。证人＝compilePump ④（面板关：ensure 零叫＋零推单＋外部改盘同闸；开回来照走）＋beforeEach 立旗（①②③ 老判据继续量「面板开着」的世界）；变异 M3 摘闸当场红在「关了还排」。
 
 **X10【P3·未捕获 rejection】编译泵三个 void 调用点无 .catch**——extension.ts:417/514/599 裸 void；ensurePanel 造板失败→unhandledRejection 进扩展宿主零感知。参照：toolsShell.ts:61-63 同族已修先例。
 
@@ -83,9 +93,13 @@
 - 触发：①画一笔 300ms 内 Ctrl+S→盘上少最后一批、脏标 300ms 后又亮；②热退出 backup 同取旧文；③画完立刻关页→dirty=false→VS Code 不弹确认→最后一批笔划**无提示永久丢**。
 - 参照：官方 custom-editor-sample 的编辑是**立即** postMessage（防的就是这族）；debounce 想留就得配 save/backup 前 flush 请求。
 
+> ✅ **R519 销账**（同批）：debounce 整颗摘除——handleCommit 改 commit 即推（微软 custom-editor-sample 正典），删 debounceRef/beforeRestore 掐发钩/卸载 cleanup；粒度本就是撤销栈变更级（⛔ mousemove 级）。四处注释随刀（DocApp 线协议头注/handleCommit 注/SandboxCanvas 两处/customEditors 头注）。证人＝新册 docSaveChain X18 源码钉（handleCommit 立即形＋debounceRef 不复辟＋setTimeout 不回潮）＋snapshotConsumer ⑤ 随刀重钉（useSnapshots 的 beforeRestore 顺序纪律保留——钩子恒先于发枪；DocApp 臂改钉「不再交 beforeRestore」）；变异 M4 debounce 回潮当场红。残余注记：r154 cjs 活闸 [19]-[20] 的 debounce 前提随本刀消亡（X18 后「未推的那发」不存在，该活闸退役归散文批注记）。
+
 **X19【P2·状态谎报】openDocsSnapshot 的 dirty 恒 false：vscode.CustomDocument 接口根本没有 isDirty 属性**
 - 证据：customEditors.ts:295 `dirty: !!(d as any).isDirty`；@types/vscode `CustomDocument = {uri, dispose()}` 无 isDirty；VvCircuitDocument 本体不记。消费方＝sys.ctxSnapshot（toolsDomain.ts:1883）与 sys.getStatus openDocs 段。
 - 触发：画布改了没存→agent 打 ctxSnapshot→`dirty:false`→agent 判「盘上最新」跳过保存或读盘比对→读到旧文。参照：ctxSnapshot 头注「null 也是真话」——恒 false 是永不真话；VvCircuitDocument 在 pushEdit/save 两点自己记即可。
+
+> ✅ **R519 销账**（同批）：VvCircuitDocument 加真属性 `isDirty`——pushEdit 过同串早退后置位、save/saveAs 写盘成功后清零、revert 后清零、**backup ⛔ 清**（热退出备份≠保存）；openDocsSnapshot 改 `dirty: d.isDirty`（去 `as any` 强转）。证人＝docSaveChain X19 全链行为案（打开净→pushEdit 脏→save 清→backup 仍脏→saveAs 清→revert 清→snapshot 全程说真话→dispose 出册）；变异 M5 摘置位当场红在「pushEdit 后＝脏」。残余注记：undo/redo 不动脏标（快照栈另有账，下一手活是真值）。
 
 **X20【P3·受限模式旁路】打开 .djs 画布即写表（ensureDirsMeta）与 OS 拖入写盘（writeDropped）都不过 Workspace Trust 闸**——customEditors.ts:312 ensureDirsMeta 无条件跑→sandboxFiles.ts:269-275 writeMeta 直写 .verilogviz.json；extension.ts:160-173 writeDropped 直写。对照同族：normalizeBindingsDisk 在 :486 显式 `if (isTrusted)` 且注释写明理由——同一条判词没罩这两处。触发：受限模式下打开敌工程 .djs→扩展在工程里新建表＋快照目录；设防姿态两处自破格。
 
@@ -117,8 +131,8 @@
 ## 修复排期建议
 
 1. ✅（R515 已修）**X22（P2·读面 junction 整族）**：读面全点挂 detectLinkEscape——扩展壳版全免卡链的读半边（与 M1 对位）
-2. **X18/X19（P2·保存链三脸）**：edit 立即 postMessage（或 save/backup 前 flush 握手）＋isDirty 记账——日常操作流唯一直接打用户手感的两颗
-3. **X9（P2·面板在场闸）**：recompileOnSave 四闸补第五闸（面板开着）——抢焦点根治
-4. ✅（R515 已修 X1 半）**X1/X6（P2·传输/进程）**：base64 强校验两壳同牙（X1 已销）＋taskkill /T 对位（X6 仍候）
-5. **X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底＋deactivate flushAudit——审计纪律补边
+2. ~~**X18/X19（P2·保存链三脸）**：edit 立即 postMessage（或 save/backup 前 flush 握手）＋isDirty 记账——日常操作流唯一直接打用户手感的两颗~~ ✅ 销（R519·`65f2b3d`）
+3. ~~**X9（P2·面板在场闸）**：recompileOnSave 四闸补第五闸（面板开着）——抢焦点根治~~ ✅ 销（R519·`65f2b3d`）
+4. ✅（R515 已修 X1 半）~~**X1/X6（P2·传输/进程）**：base64 强校验两壳同牙（X1 已销）＋taskkill /T 对位（X6 仍候）~~ ✅ X6 销（R519·`65f2b3d`·execFileTreeP 整树收）
+5. ~~**X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底~~ ✅ X3 销（R519·`65f2b3d`）＋deactivate flushAudit——审计纪律补边（X11 仍候，P3）
 6. **P3 归批**：X5/X7/X8/X10/X12/X13/X15/X17/X20/X21/X23/X24

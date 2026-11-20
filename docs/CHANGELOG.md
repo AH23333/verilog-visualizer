@@ -9,6 +9,63 @@
 
 ---
 
+## [R519] — 2026-11-20 扩展壳批 X3-X6-X9-X18-X19（zcode-found 20 号档 P2 全清）
+
+> zcode-found 20 号档 P2 余五颗一批一提交（代码批 `65f2b3d`＋散文批）——
+> 20 号档 P2 清零（24 条只剩 P3 × 17 在册）：
+> **X3**（approvalWhen 钩子拒单零账——钩子活在一 try 之外：同一发空 uri
+> 活到 handler＝一行 error 账、死在钩子＝零账零 verdict，§9.5「每次调用
+> 必进账，含被拒」唯一破口）修＝toolRegistry :292 try/catch——ToolError→
+> `audit(verdictFor(code), '[API_<code>] approvalWhen 钩子拒单透传：…')`、
+> 非 ToolError→error 落账，落账后**照抛**（拒单脸不变）。尺＝extensionHost
+> 行为案（agent 打 fs.rename 空串：BAD_ARGS 照拒＋审计行 verdict/note/
+> traceId 三字段；⚠ `.vv/` 开户种子必需——apiAudit「未开户一律静默」，
+> 无种＝尺量到「账面为空」假红）。
+> **X6**（sys.exec/runTests 超时只杀 cmd.exe 直杀孙进程孤儿——Node
+> Windows timeout 只 TerminateProcess 直接过，`cmd /C` 起的孙进程无人收）
+> 修＝新 `execFileTreeP`（自管 timer＋`killTree`＝win32 `taskkill /PID
+> <pid> /T /F`〔posix 退 process.kill〕；taskkill 失败→child.kill＋1s
+> force 拒；settled 守卫防双 settle；超时拒形 `{killed:true, code?,
+> stdout, stderr}` 保留部分输出）——sys.exec/sys.runTests 两调用点换用，
+> probeRollback（git）不动。尺＝新册 processTreeKill.test.ts 真进程三臂
+> （成功/普通错/整树——整树臂 ping 60 发 400ms 帽掐＋tasklist CSV 查
+> PING.EXE 孤儿实证；itWin skipIf）。
+> **X9**（保存/外部改盘自动重编译缺「面板开着」闸——头注自钉但四闸无
+> 面板在场检查＝关了画布还重开还抢焦点〔openPanel preserveFocus:false〕）
+> 修＝recompileOnSave 补第五闸 `if (!hostState.panelOpen) return;`
+> （panelOpen 唯一主人＝extension.ts wirePanel/onDidDispose）；外部改盘路
+> 自动覆盖；compileAndShow ⛔ 闸（用户亲手点的那枪要开面板）。尺＝
+> compilePump ④（面板关：ensure 零叫零推；开回来照走）＋beforeEach
+> 立旗（①②③ 老判据继续量「面板开着」的世界）。
+> **X18**（300ms debounce 保存竞态三脸——窗内 Ctrl+S 存旧文／热退出
+> backup 备旧文／窗内关页卸载 clearTimeout 丢 edit＝vscode 判 clean 静默
+> 关，最后一批笔划无提示永久丢）修＝摘 debounce 整颗：handleCommit 改
+> commit 即推（微软 custom-editor-sample 正典——粒度本就是撤销栈变更级
+> ⛔ mousemove 级，立即推开销可忽略）；删 debounceRef/beforeRestore 掐发
+> 钩/卸载 cleanup；四处注释随刀（DocApp 线协议头注/handleCommit 注/
+> SandboxCanvas ×2/customEditors 头注——⚠ 注释避免「300ms」字面与源码钉
+> 自撞）。尺＝新册 docSaveChain 源码钉（handleCommit 立即形＋debounceRef
+> 不复辟＋`, 300)` 不回潮）＋snapshotConsumer ⑤ 随刀重钉（useSnapshots
+> 钩子 beforeRestore 顺序纪律保留——钩子恒先于发枪；DocApp 臂改钉
+> 「不再交 beforeRestore」）。
+> **X19**（openDocsSnapshot 的 dirty 恒 false——`!!(d as any).isDirty`
+> vs @types/vscode CustomDocument 根本无此属性＝ctxSnapshot/getStatus
+> 永不真话，agent 判「盘上最新」跳保存读旧文）修＝VvCircuitDocument 真
+> 属性 `isDirty`：pushEdit 置位、save/saveAs/revert 清零、backup ⛔ 清
+> （热退出备份≠保存——脏标说的是对盘上那份改没改）；openDocsSnapshot
+> `dirty: d.isDirty` 去 `as any` 强转。尺＝docSaveChain 全链行为案
+> （打开净→pushEdit 脏→save 清→backup 仍脏→saveAs 清→revert 清→
+> snapshot 全程说真话→trackOpenDoc dispose 出册）。
+> 变异五刀 M1-M5 全红全还原净（M1 X3 审计摘→红「账册整颗不在场」；
+> M2 killTree 摘 `/T`→整树臂红「PING.EXE 孤儿」成功/普通错臂绿；M3 X9
+> 闸恒过→红「面板关了还排」；M4 X18 debounce 回潮→源码钉红；M5 X19
+> 置位摘→红「pushEdit 后＝脏」X18 钉绿）。vitest **262 册 3040/3040**
+> （R518 基线 260/3032 → +2 册 +8 案）＋cargo 468/0/1（零 Rust 平）＋
+> `pnpm build`（tsc+vite）0＋ext build 0＋api:doc 零漂移。残余注记：
+> `start /b` 秒回脱管（父已退出无树可收）不在 X6 射程；undo/redo 不动
+> isDirty（快照栈另有账）；r154 cjs 活闸 [19]-[20] 的 debounce 前提随
+> X18 消亡（活闸退役注记，非必改）。
+
 ## [R518] — 2026-11-20 编译链批 E1-E2-E10（zcode-found 19 号档 P2 全清）
 
 > zcode-found 19 号档 P2 全清三刀一批两提交（代码批 `2a43478`＋散文批）：
