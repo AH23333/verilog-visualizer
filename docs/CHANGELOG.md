@@ -9,6 +9,51 @@
 
 ---
 
+## [R515] — 2026-11-20 安全链批 M1/M2/M3/M5＋X22/X1（zcode-found 17/20 号档 P2）
+
+> zcode-found 17 号档 M 面 P2 全清＋20 号档 X 面最重两颗（安全链六刀一批）：
+> **M1**（saveExportFile 免卡免闸免帽——「种 .git/hooks 零卡链」17 号档本审
+> 最重）修＝save_export_at 补 refuse_excluded_dirs（protocol.rs:2048）＋
+> TEXT_WRITE_CAP 字节帽＋扩展 dispatch.ts:359-395 同臂同批；免卡保留但
+> .git/.vv 关死。**M2**（RT-08 浅防线只在桌面壳——同一命令两壳两种安全答案）
+> 修＝toolsShell.ts sys.exec/sys.runTests 抄同款判（:97-103/:182-184）。
+> **M3**（浅防线串集欠 `.vv/api`——一张 sys.exec 卡批 `echo {} > .vv\api.grants.json`
+> 自拆档案闸 fail-open）修＝串集补 `.vv/api` 一笔盖 api.json/api.grants.json
+> 两颗（桌面 mcpserver.rs:5741/:5834＋扩展同串）。**M5**（junction 出口面三颗
+> 漏挂——jumpToSource junction 指可执行档＝零审批起系统默认程序）修＝三臂照
+> R21 同款 refuse_link_escape(…, false)（protocol.rs:654 openDoc/:2154
+> revealPath/:2330 jumpToSource）。**X22**（扩展壳读面 junction 逃逸整族缺席
+> ——工程内预置 junction 一发即得工程外私钥，免卡零卡片）修＝新包装
+> refuseLinkRead(root, rel, toolId)（toolsDomain.ts:552-558——joinPath 形与
+> 各读点 readFile 完全一致；内存桩宿主 realOf 失败自动放行＝既有桩根测试零
+> 破坏）挂读面 20 点（readBindingTables/explain×2/parseFile/graph 十颗/
+> user.runTool/doctor×2/readProjectFile/compile.closure）＋linkEscape.ts 增
+> escapeWhyRead（读面只查真落点 ⛔没写）。**X1**（base64 解码容错过宽——坏串
+> 静默截断照写还回 ok，两壳分歧＋静默数据损坏）修＝dispatch.ts 强校验解码
+> （非法字节/缺键两拒且零落盘；空串合法＝显式交 "" 写 0 字节；与 M1 共面）。
+>
+> **尺**：cargo 新 save_export_agent_face（.git 种仓/.vv 伪账/超帽/恰帽边界
+> 四案）＋m5_exit_arms（dead_fx 反向自证——摘闸摸到效应当场炸）＋
+> mcpserver.test.rs RT-08 两案断言收紧（补 contains(".vv/audit"/".vv/api")）；
+> vitest 新册 linkReadEscape.test.ts 3 案（escapeWhyRead 单元钉＋真 junction
+> 判据＋20 颗读点接线钉——matchAll 收 refuseLinkRead 调用集合对预期集）＋
+> extensionHost 新 M1/X1 案（真临时根＋真 junction：坏载荷四形两脸拒/缺键拒
+> 且零落盘/.git 种仓/.vv 伪账/超帽/恰帽边界/junction/对照过）＋X22 端到端案
+> （真根真链 res.readProjectFile 拒＋根内对照照读）＋sys.exec 三臂案扩
+> `.vv/api` 两枪＋sys.runTests 案扩 filter 拒。
+> **变异十四刀全红全还原净**（vitest 七刀＋cargo 七刀——M2/M3 的 runTests
+> 两刀先假绿→断言收紧→红）；另揭出三把假尺当场收紧：①vitest sys.runTests
+> 断言被「无测试面」同码误配；②cargo rt/rt_api 同病；③两处源钉窗校准——
+> extensionHost R167d 看守窗 25→40、tauriMirror jumpToSource 窗 900→1200
+> （插行撑破旧窗；钉的射程不变，窗按实距校准带 R515 注释）。
+>
+> **读数**：cargo **464/0/1**（基线 462/0/1，+2）＋vitest **257 册 2996/2996**
+> （基线 256/2991，+1 册 +5 案）＋web tsc 0＋extension typecheck 0＋api:doc
+> 零漂移；差分语料 147 案核安全不动。
+> 施工档＝wb-found 62 号；17/20 号档销账注记同批。
+
+---
+
 ## [R514] — 2026-11-20 F16/F17/F23 前端打磨组（zcode-found 15 甲）
 
 > zcode-found 15 号档 P3 存量批六（前端打磨组三颗一批——甲组开放条就此清零）：

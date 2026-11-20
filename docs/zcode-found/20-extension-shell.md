@@ -1,15 +1,16 @@
 # 审查⑳：扩展壳（VS Code extension）面逐行级深审（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
+- **本版更新：R515 销账注记（2026-11-20）**——在岗代理已把本档 **X1/X22 两条 P2 施工销账**（R515 一批一提交 `5bfb0a7`，变异全红全还原；施工档＝wb-found 62 号）；P2 余五条（X3/X6/X9/X18/X19）在册
 - 口径：**绝对只读**（在岗代理在飞不受扰）；两壳架构的另一半首度逐行级深审——17 号档做的是两壳对账（参数/默认值/拒单码同构），本档挖扩展壳自己的行级洞；防重复基线＝04/08/14/15/17 号档（基线四项：M2 sys.exec 浅防线缺臂/A-2 .djs 分歧/outside true→full/B-4 头注 24 颗——标「重复」不展开）
 - 方法：dispatch.ts 1001 行＋toolsFs/toolsShell/toolsDomain/toolRegistry/sandboxFiles＋extension.ts 生命周期＋package.json manifest 对账＋compilePanel/customEditors/mcpBridge＋test-real 结构；dist 实读核对（@types/vscode CustomDocument 接口）
-- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22），P3 × 17**
+- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22），P3 × 17**（R515 后 P2 开放余五：X3/X6/X9/X18/X19）
 
 ## 总评（扩展壳总体判断）
 
 扩展壳与桌面壳的**纪律密度同源**（四把名册锁、闸序、审批 fail-closed、审计 MAC 链、快照网两壳同构都在场），但本轮 24 条显示它的成熟度差集中在**三圈「执行器之外的半环」**：
 
-①**镜像后修面**——桌面 R21（读面 junction）、R22（Job 收树）、N13（读帽）、base64 强校验、closureSignature 指纹这五件桌面已落的闸，扩展侧同位物**整族缺席**且不在任何两壳分歧名册上（X6/X22/X23/X1/X17）——这是 E1「JS 先修 Rust 没跟」的镜像族：这次是「桌面先修、扩展没跟」，两壳对账尺（72/76 同构）量不到「半边没跟」这一形。
+①**镜像后修面**——桌面 R21（读面 junction）、R22（Job 收树）、N13（读帽）、base64 强校验、closureSignature 指纹这五件桌面已落的闸，扩展侧同位物**整族缺席**且不在任何两壳分歧名册上（X6/X22/X23/X1/X17——**R515 后 X1/X22 两族已补齐销账，余 X6/X23/X17 在册**）——这是 E1「JS 先修 Rust 没跟」的镜像族：这次是「桌面先修、扩展没跟」，两壳对账尺（72/76 同构）量不到「半边没跟」这一形。
 
 ②**生命周期/时序面**——编译泵与 custom editor 的时序承诺（面板开着闸、save/backup 握手、dirty 真值）都没被断言钉住，是 F1/U1「时序前提没被断言钉住」同族在扩展壳的新巢。
 
@@ -17,11 +18,16 @@
 
 **最脆一环＝X22（读面 junction 逃逸）**：免卡、零卡片、凭据闸可被段名绕过、agent 一发即得工程外任意文本——它与 M1（saveExportFile 种 .git/hooks）拼成「扩展壳版全免卡链」的读半边；其次是 X18/X9（保存链三脸＋画布重开抢焦点），是日常操作流里唯一直接打用户手感的两颗。修法密度都很低（多为一行级：钩子 try/audit、stat 帽、taskkill /T、flushAudit、isDirty 记账、面板在场闸、立即 postMessage），适合按「读面闸一批、生命周期一批」两刀清完。
 
+> **R515 注记**：最脆一环已收口——X22（读面 20 点 refuseLinkRead 挂闸）＋X1（base64 强校验两壳同牙）＋M1（17 号档，同一批）三颗全落，「扩展壳版全免卡链」读写两半齐断；「读面闸一批」半刀已清，「生命周期一批」（X18/X9 等）仍候。
+
 **阳性备案**：patchCell per-rel 链＋editGraph/undoEdit 全局手术链把 MCP 并发互踩收干净（toolsDomain.ts:984-1013/1110-1115）；snapshots.ts 凭据豁免/二进制探针/降级判据两壳同构；test-real 四档结构无新病；S2 的 publishProblems 半边已被 badTypePaths 嵌套递归闸（shared/apiProbe.ts:54-67）关死。
 
 ## dispatch.ts
 
 **X1【P2·两壳分歧＋静默数据损坏】saveExportFile 的 base64 解码容错过宽：坏 base64 静默截断照写**
+
+> ✅ **R515 销账**（提交 `5bfb0a7`）：扩展 dispatch.ts 换强校验解码——非法字节/缺键两拒且零落盘（BAD_ARGS 点名 base64）；空串合法＝显式交 `""` 写 0 字节（桌面同款）。证人＝vitest M1/X1 案（坏载荷四形两脸拒/缺键拒/零落盘/junction/对照过）＋变异刀摘校验当场红。
+
 - 证据：dispatch.ts:357 `Uint8Array.from(Buffer.from(String(args.base64||''),'base64'))`——Node base64 解码**跳过一切非法字符**，解出多少写多少，回包照报成功。桌面对位 protocol.rs:7270-7271 强校验解码拒非法字节（BAD_ARGS）——同一发两壳两种下落，且 17 号档四处分歧名册没这格。
 - 触发：agent（mcp 免卡）打 base64 被截断/混入换行的串→写出**半截档**还回 ok；换桌面同枪当场 BAD_ARGS。参照：传输层编码校验必须两壳同牙。
 
@@ -90,6 +96,9 @@
 ## toolsDomain.ts
 
 **X22【P2·读面 junction 逃逸整族缺席（桌面 R21 的扩展半边没跟）】**
+
+> ✅ **R515 销账**（同批）：新包装 `refuseLinkRead(root, rel, toolId)`（toolsDomain.ts:552-558——joinPath 形与各读点 readFile 完全一致；内存桩宿主 realOf 失败自动放行＝既有测试零破坏）挂读面 20 点：readBindingTables/explain×2/parseFile/graph 十颗/user.runTool/doctor×2/readProjectFile/compile.closure。证人＝新册 linkReadEscape.test.ts（单元钉＋真 junction 判据＋20 颗读点接线钉）＋extensionHost X22 端到端案（真根真 junction：res.readProjectFile 拒＋根内对照照读）；变异两刀（readProjectFile 摘→红/X22 包装摘→红）全还原净。
+
 - 证据：扩展壳 detectLinkEscape 全仓只有 toolsFs.ts:461 一处（写面）。读面全部裸读：res.readProjectFile（:1705-1732，有凭据段闸＋2MB 帽**无链接闸**）、res.parseFile（:591）、graph 九颗（:665-967）、res.readBindingTables（:436）、bindings.explain（:461/517/525）、user.runTool graphPath（:1284）、project.doctor（:1551/1585）。桌面对位四枪有 R21 闸。凭据闸是**段名**判——链接路径的段名是干净的，拦不住。
 - 触发：工程内预置 junction `cfg`→`C:\Users\x\.ssh`：agent 打 `res.readProjectFile {path:"cfg/id_rsa"}`→**工程外私钥正文整段进回包**，零审批零卡片（免卡读工具）；parseFile/graph.read 同通。附带 compile.closure 的 readText 链同面（S1 词法半边已报；junction 半边并入本条射程）。
 - 参照：15 号档 R21 桌面落刀时只挂桌面四枪——「同一把刀的扩展半边」未登记未落，17 号档「四处真实分歧」漏数的第五处。
@@ -107,9 +116,9 @@
 
 ## 修复排期建议
 
-1. **X22（P2·读面 junction 整族）**：读面全点挂 detectLinkEscape——扩展壳版全免卡链的读半边（与 M1 对位）
+1. ✅（R515 已修）**X22（P2·读面 junction 整族）**：读面全点挂 detectLinkEscape——扩展壳版全免卡链的读半边（与 M1 对位）
 2. **X18/X19（P2·保存链三脸）**：edit 立即 postMessage（或 save/backup 前 flush 握手）＋isDirty 记账——日常操作流唯一直接打用户手感的两颗
 3. **X9（P2·面板在场闸）**：recompileOnSave 四闸补第五闸（面板开着）——抢焦点根治
-4. **X1/X6（P2·传输/进程）**：base64 强校验两壳同牙＋taskkill /T 对位
+4. ✅（R515 已修 X1 半）**X1/X6（P2·传输/进程）**：base64 强校验两壳同牙（X1 已销）＋taskkill /T 对位（X6 仍候）
 5. **X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底＋deactivate flushAudit——审计纪律补边
 6. **P3 归批**：X5/X7/X8/X10/X12/X13/X15/X17/X20/X21/X23/X24
