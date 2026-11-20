@@ -1,9 +1,10 @@
 # 审查㉑：扩展壳 UI 面逐行级深审——续 20 号档（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
+- **本版更新：R520 销账注记（2026-11-21）**——在岗代理已把本档 **两颗 P2（W1/W2）一批施工销账**（R520 一批一提交 `c04fcdf`，变异三刀全红全还原；施工档＝wb-found 67 号）；本档 **P2 至此清零**，余 P3 × 15
 - 口径：**绝对只读**；本档是 [20-extension-shell.md](./20-extension-shell.md) 的 **UI 半**——X1-X24 已报的 dispatch/tools 族/生命周期/manifest 项不重报（X18/X19 的 webview 侧证据行可深挖新层；X20 的新调用点、X12 的异行同族标注归属）
 - 方法：trees.ts 482 行＋bindingPanel.ts＋userToolsView.ts＋examples.ts＋compilePanel webview 面＋html.ts/webviewAssets.ts（CSP/资产注入）＋i18n.ts/i18n.en.ts 覆盖＋package.json contributes.views/menus 段＋DocApp webview 消息协议侧；树现读实数＝**七棵**（codeFiles/modules/hierarchy/userTools＋sandboxFiles/sandboxParts/sandboxHierarchy，全走 createTreeView＋showCollapseAll，extension.ts:183-192）
-- **总计 17 条：P2 × 2（W1/W2），P3 × 15**
+- **总计 17 条：P2 × 2（R520 后全销：W1/W2），P3 × 15**
 
 ## 总评（扩展 UI 总体判断）
 
@@ -11,15 +12,21 @@
 
 树的刷新链（W3/W4/W9/W10/W12）是第二处系统差：六树七处刷新入口有四把不同的账（refreshAllTrees 六树/workspaceFolders 三树/watcher 两树/viewsWelcome 四视图），「谁该刷谁」没有一颗主人。**最脆一环＝W1**：唯一可从代码结构直接证明的「设计好的反馈回路被一行 return 架空」，两壳同病、修法一行；其次是 W2（VS Code 壳独有、桌面壳正常，revert 通道现成，属接线遗漏）。修法密度与 20 号档同档：两颗 P2 都是一行级接线，P3 大半是 `.catch` 补告示、`t()` 包一层、refresh 名单补两名——按「回执半环一批、刷新账一把、i18n 一把」三刀清完。
 
+> **R520 注记**：两颗 P2 已收口——W1（bindingsWritten 分支挪进 vvh==='doc' 块＝clearAutoHits 死支复活，提示条自灭）＋W2（dispatch 'restoreSnapshot' 臂写盘后接 revert 通道·revertOpenDocByRel＝已开画布拉回盘上真值）一批落（`c04fcdf`，wb-found 67 号）；本档 P2 至此清零，17 条只剩 P3 尾巴（排期建议的三刀清单）。
+
 ## P2（2 颗）
 
 ### W1【P2·回执链死支】DocApp 的 `bindingsWritten` 分支永不可达：画布上「写全配置」成功后提示条永不消失
+
+> ✅ **R520 销账**（提交 `c04fcdf`）：块外死支整颗删，分支挪进 vvh==='doc' 块内（bindingsWriteFailed 之后、init|revert 之前）——`if (d.op === 'bindingsWritten') { clearAutoHits(); return; }`。证人＝新册 r520docChain W1 源码钉（分支在块内＋clearAutoHits 恰一次调用＋块外死形 `d.vvh === 'doc' && d.op === 'bindingsWritten'` 不复辟）＋变异 M1 摘分支当场红。
 
 - 证据：`src/doc/DocApp.tsx:158-210` 的 onMessage 里 `if (d.vvh === 'doc') { …; return; }`——**任何** `vvh==='doc'` 信封都在 :209 无条件 return；:232 `if (d.vvh==='doc' && d.op==='bindingsWritten') { clearAutoHits(); }` 落在 return 之后＝死代码。clearAutoHits 全仓唯一调用点就是这一行（grep 实证）；宿主侧 customEditors.ts:212 写表成功后确实推了 `{vvh:'doc',op:'bindingsWritten'}`。SandboxCanvas 自带监听只吃 parseCanvasPush（SandboxCanvas.tsx:3008-3010），`vvh:'doc'` 恒 null 丢弃。
 - 触发：.djs 画布提示条点「写全配置」→ 宿主落表成功、broadcast 到 → 画布 autoHits 账不清、提示条常驻不灭→用户再点（幂等空写）或以为没生效。DocApp.tsx:229-231 的「清账即隐」注释与 R273/#188 给**失败**支修的 bindingsWriteFailed 红条，都被这颗死支架空了成功半边；桌面壳 DocPanel 复用同一组件同病。
 - 参照：协议回执分支必须挂在能收到它的位置（与 X18「官方 sample 立即 postMessage」同一句教义）。修法：把 :232 挪进 vvh==='doc' 块内或改判序——一行。
 
 ### W2【P2·退回链断】VS Code 壳里 .djs 快照退回＝画布停留旧文：restoreSnapshot 后的 init 重推承诺只对桌面壳成立
+
+> ✅ **R520 销账**（提交 `c04fcdf`）：dispatch 'restoreSnapshot' 臂写盘后接 revert 通道——customEditors 新 `revertDocFromDisk`（revert 本体一颗主人：读盘→isDirty=false→推 `{vvh:'doc',op:'revert',docName,content,siblings}`；契约面 revertCustomDocument 折进同一颗本体，⛔ 两份）＋`revertOpenDocByRel`（按根相对名查 openDocs 活册，命中才推；没开的静默空转）；dispatch 动态 import 防环（customEditors 静态 import 本档——vvProject 先例）。webview 快照坞与 agent 面 host.restoreSnapshot 两臂同收口（registerRpcTools 的 handler 同过 dispatchCore）。证人＝r520docChain W2 行为案（命中→信封带 docName＋content 回盘上真值＋脏标清＋名字对不上零推送＋契约面同封信封）＋dispatch 接线钉（写盘＜拉回＜回包三序）＋变异 M2/M3 当场红。
 
 - 证据：useSnapshots.ts:78-88 restore→onRestored()；DocApp.tsx:127 `onRestored: () => bridgeOpenDoc(docNameRef.current)`→desktop.ts:15 rpc('openDoc')→dispatch.ts:595-609→extension.ts:233→sandboxFiles.ts:332-334 `vscode.openWith(uri,'verilogViz.doc')`。**已打开的 custom editor 对 openWith 只是 reveal，不重跑 resolveCustomEditor、不重走 ready→init 握手**；rollback.ts:118 restoreSnapshot 无任何 revert/pushToWebview/broadcast（grep 实证零命中）。DocApp.tsx:126 注释「交宿主重推一份 init＝画布现读盘上那一份」在 Rust 侧（protocol.rs open_doc）成立，扩展壳不成立。
 - 触发：开 child.djs 画布→点「上一版」退回 seq N→磁盘已退回、.vv/snapshots 记账了，但**画布屏幕还是退回前那份**（真源两截）；用户以为没退成再画几笔→盘上退回版被旧视图下一步保存盖掉（写前快照网可救，事后翻账）。
@@ -79,7 +86,7 @@
 
 ## 修复排期建议
 
-1. **W1/W2（P2·回执与退回两链）**：各一行级接线——:232 挪进 vvh==='doc' 块＋restore 走 revert 通道（customEditors.ts:255-258 现成）
+1. ~~**W1/W2（P2·回执与退回两链）**：各一行级接线——:232 挪进 vvh==='doc' 块＋restore 走 revert 通道（customEditors.ts:255-258 现成）~~ ✅ 销（R520 `c04fcdf`，wb-found 67 号）
 2. **W11/W14/W15/W16/W17（P3·回执半环批）**：.catch 补告示＋Trust 拦＋t() 包装＋JSON.parse 形状判——同一刀
 3. **W3/W4/W9/W10/W12（P3·刷新账一把）**：树刷新主人（single-flight＋debounce＋六树一把刷＋viewsWelcome 补齐）
 4. **W19（P3·i18n lint）**：完备性闸反向扫 CJK 字面量——W7/W15 一批连带关死

@@ -9,6 +9,42 @@
 
 ---
 
+## [R520] — 2026-11-21 扩展 UI 批 W1-W2（zcode-found 21 号档 P2 全清）
+
+> zcode-found 21 号档两颗 P2 一批一提交（代码批 `c04fcdf`＋散文批）——
+> 21 号档 P2 清零（17 条只剩 P3 × 15 在册）：
+> **W1**（DocApp 的 bindingsWritten 分支永不可达——`if (d.vvh === 'doc')`
+> 块在 return 收口，块后的 `d.vvh==='doc' && d.op==='bindingsWritten'`＝
+> 死代码，clearAutoHits 全仓唯一调用点永不可达 ⇒「写全配置」宿主写表成功、
+> 画布提示条常驻不灭，用户再点〔幂等空写〕或以为没生效）修＝死支整颗删、
+> 分支挪进块内（bindingsWriteFailed 之后、init|revert 之前）：
+> `if (d.op === 'bindingsWritten') { clearAutoHits(); return; }`。尺＝新册
+> r520docChain W1 源码钉（doc 块正则捕获〔块内分支 return 10 空格 vs 收口
+> return 8 空格＝非贪婪停在收口〕＋死形负钉＋clearAutoHits 恰一次调用）。
+> **W2**（VS Code 壳 .djs 快照退回＝画布停留旧文——restoreSnapshot 只写盘，
+> openWith 对已开 custom editor 只 reveal、不重跑 ready→init 握手；桌面壳由
+> Rust open_doc 重推 init 兜住，扩展壳断链＝真源两截，用户下一步保存把退回版
+> 盖掉）修＝dispatch 'restoreSnapshot' 臂写盘后接 revert 通道：customEditors
+> 新 `revertDocFromDisk`（revert 本体一颗主人：读盘→isDirty=false→推
+> `{vvh:'doc',op:'revert',docName,content,siblings}`——契约面
+> revertCustomDocument 折进同一颗，⛔ 两份；信封带 docName＝webview 那侧
+> `d.docName || 'circuit.djs'` 兜底不再盖错档）＋`revertOpenDocByRel`（按
+> 根相对名查 openDocs 活册命中才推，没开的静默空转；单颗失败不拦回包）；
+> dispatch 动态 import 防环（customEditors 静态 import 本档——vvProject
+> 先例）。webview 快照坞与 agent 面 host.restoreSnapshot 两臂同收口
+> （registerRpcTools 的 handler 同过 dispatchCore＝一处修两臂罩）。尺＝
+> W2 行为案（真 provider 台架：pushEdit 脏→盘上换回→假 panel 收信封——
+> docName/content/siblings/脏标/命中计数五断言＋名字对不上零推送＋契约面
+> 同封信封）＋dispatch 接线钉（写盘＜拉回＜回包三序）。
+> 变异三刀全红全还原净（M1 W1 分支摘→钉红在「分支要在 doc 块内」；M2 W2a
+> dispatch 调用注释掉→接线钉红——**⚠ 首轮裸 toMatch 对注释逃逸**〔被 `//`
+> 注掉的调用照样命中＝假绿〕，加固 noLineComments 剥行注释再钉才红＝源码钉
+> 常备件；M3 W2b revert 本体跳过只计数→行为案红在 content 不回盘）。vitest
+> **263 册 3043/3043**（R519 基线 262/3040 → +1 册 +3 案）＋cargo 468/0/1
+> （零 Rust 平）＋`pnpm build` 0＋ext build 0＋api:doc 零漂移。残余注记：
+> pushEdit undo/redo 的 apply 推 revert 不带 docName（docNameRef 被盖成
+> 兜底名的邻位半边，观察在案未立案——要带得动 pushEdit 签名，归 P3 批）。
+
 ## [R519] — 2026-11-20 扩展壳批 X3-X6-X9-X18-X19（zcode-found 20 号档 P2 全清）
 
 > zcode-found 20 号档 P2 余五颗一批一提交（代码批 `65f2b3d`＋散文批）——
