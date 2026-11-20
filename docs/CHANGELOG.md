@@ -9,6 +9,50 @@
 
 ---
 
+## [R516] — 2026-11-20 键盘/输入边缘批 U1-U6（zcode-found 16 号档 U 面 P2 全清）
+
+> zcode-found 16 号档 U 面 P2 全清六刀一批一提交 `e073cd3`：
+> **U1**（全壳零 isComposing 闸——中文输入法「回车确认候选」被当「提交」：
+> 拼音串当文件名落盘/以拼音发枪检索/误选第 0 项/误关整框）修＝新册
+> src/app/keyboardGuards.ts `imeComposing` 判官（isComposing===true 或
+> keyCode 229 双判——VS Code quick input 同款；React 19 类型不透传
+> isComposing ⇒ React 事件传 e.nativeEvent）六锚接线：QuickInputLayer 三拍
+> （panel Esc/input Enter/pick onKey 含方向键整颗短路）＋SearchView 三拍
+> （查询/include/exclude Enter）＋BottomPanel 查找框＋ContextMenu 重命名框＋
+> SandboxToolbar 存门框。**U3**（B79 粘贴接管吞 Monaco 小部件——查找框里
+> Ctrl+V 把文本插进代码正文且压 undo stop＝下次 Ctrl+S 落盘带脏）修＝同册
+> `monacoWidgetInput` 判官（INPUT 或非 inputarea 的 TEXTAREA——审查稿的
+> .monaco-find-widget/.rename-container 类名在 Monaco 0.57 实测不存在，改
+> tagName＋inputarea 判）onPasteKey 在 preventDefault 前让路，主输入面
+> textarea.inputarea 不让。**U6**（Ctrl+S 缺 altKey 闸——Windows AltGr 报
+> ctrl+alt，欧洲布局打字即触发假存盘枪）修＝`if (e.altKey || e.shiftKey)
+> return;`（与注册表四修饰键全等对齐）。**U2**（非桌面壳 statusKnown 死锁
+> ——Dockview 永不挂载、编辑区永白；「4 秒后回静态树」只兑一半）修＝双臂：
+> 轮询 effect 非桌面早退支补 setStatusKnown(true)＋4 秒 kill 计时器到点补
+> `if (!getVsCodeApiOrNull()) reload()`（无壳臂放行枪单一主人复用）。
+> **U4**（AI 面板窄窗收拢无变窄沿判定——窄窗内每次 resize 都再关一次，手动
+> 重开被窗口微调拍掉）修＝lastW 沿判定（`w < 1080 && lastW >= 1080` 才关——
+> 只在宽→窄跨越那一刻收一次；起窗已窄＝收拢一次）。**U5**（编辑锚 null 兜底
+> 把编辑 tab 落进 AI 坞 320px 定宽组）修＝新落位参数主人 `editorPanelPosition()`
+> （anchor 空但 AI 坞在场＝referencePanel AI_PANEL_ID direction left 建左
+> 新组；真零面板＝null）——canvas/doc/source/welcome/keybindings 五开格点全走
+> `...(pos ?? {})`（anchor 判官原签名不动）。
+>
+> **尺**：新册 tests/unit/uiEdgeGuards.test.ts 18 案（判官行为级真跑＋六锚
+> 接线钉 matchAll 计数＋反钉「isComposing 判只在判官册」＋U3/U6 顺序钉＋
+> U2 双臂钉）；ideShell.test.ts I5a 两钉随刀改口（U4 沿判定两钉＋U5 签名/
+> direction left/五点计数三钉——旧形已失咬，改口即改尺）。
+> **变异三批十六摘全红全还原净**（批一批量摘→uiEdgeGuards 14 红＋I5a 红；
+> I5a 同 it 内 direction 首红遮后段——U4 与五点计数再各补独立单摘两轮取证；
+> 恢复＝备份字节级拷回＋全绿复跑）。
+>
+> **读数**：cargo **464/0/1**（零 Rust 改动封印确认）＋vitest **258 册
+> 3014/3014**（基线 257/2996，+1 册 +18 案）＋web tsc 0＋extension build 0＋
+> api:doc 零漂移；差分语料 147 案核安全不动。
+> 施工档＝wb-found 63 号；16 号档销账注记同批（P2 清零）。
+
+---
+
 ## [R515] — 2026-11-20 安全链批 M1/M2/M3/M5＋X22/X1（zcode-found 17/20 号档 P2）
 
 > zcode-found 17 号档 M 面 P2 全清＋20 号档 X 面最重两颗（安全链六刀一批）：
