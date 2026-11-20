@@ -195,10 +195,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // 文档模式的左栏恒为「部件」：文件树/文件管理面整体摘除（本组件里仅此一处分流）
   const panel = docMode ? 'modules' : leftPanel;
   const [gates, setGates] = useState<CustomGate[]>([]);
-  // gates 的镜像 ref：菜单回调读它，避免 gates 进 useCallback 依赖。
+  // gates 的镜像 ref：菜单/面板回调读它，避免 gates 进 useCallback 依赖。
   // 为什么不能直接依赖 gates：customGateStore.list() 每次返回新数组，refreshGates()
-  // （R37 起插入示例 / 粘贴时都会调用）会让依赖 openBlankMenu 的画布重建 effect
-  // 重跑 —— 刚插入的器件会被旧档 graphJson 整体冲掉（r27 回归根因）。
+  // （R37 起插入示例 / 粘贴时都会调用）会让吃它的回调身份翻新——原先经 openBlankMenu
+  // 的 deps 直通画布重建 effect（刚插入的器件被旧档 graphJson 整体冲掉，r27 回归根因）。
+  // R517（C1）起 openBlankMenu 改「ref 持本次渲染闭包」（openBlankMenuRef），该直通
+  // 链已断；部件面板等其余读点仍靠 gatesRef 吃最新清单。
   const gatesRef = useRef<CustomGate[]>([]);
   gatesRef.current = gates;
   // activeFile 的镜像 ref：commit 落盘要拿当前文件 id，但不能把它进依赖
@@ -1490,7 +1492,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     return true;
   }, [spawnCell, commit, showToast, ensureSimRunning, refreshGates]);
 
-  const openBlankMenu = useCallback((x: number, y: number) => {
+  // C1（R517）：右键空白菜单体改「ref 持本次渲染闭包」（canvasPushRef 同款形状）——
+  // 原先 useCallback 的 deps 全是恒定身份 ⇒ 菜单捕获首帧闭包：三个导出口里 activeFile
+  // 永远是 null（「导出网表」早退无 toast、「导出 JSON」判空永假、「导出 SVG」丢文件名）。
+  // ref 每帧赋新闭包 ⇒ 菜单动作永远吃到当帧的 activeFile/handler；蹦床身份恒定 ⇒
+  // 画布重建 effect 的 deps（列了 openBlankMenu）不因此翻新。
+  const openBlankMenuRef = useRef<(x: number, y: number) => void>(() => {});
+  openBlankMenuRef.current = (x: number, y: number) => {
     const hasClip = !!clipboardRef.current?.cells?.length;
     // 主模式「复制到沙盒」暂存的整图（App 写入 localStorage）：在任何沙盒文件里
     // 原样粘贴 —— 用户工作流：点复制按钮 → 进沙盒 → 右键粘贴（或自动打开的新文件）。
@@ -1577,10 +1585,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       { label: '---' },
       { label: t('清除选择'), action: () => setSelectionRef.current([]) },
     ], 'canvas');
-  }, [openMenuAt, pasteClipboard, placeAt, redo, resetView, selectAll, undo, zoomBy, zoomToFit, spawnCell, commit, showToast, ensureSimRunning,
-      // gates 不能进依赖（见 gatesRef 注释）：自定义门列表经 gatesRef.current 读取，
-      // 既保证菜单最新（ref 每次渲染同步），又不搅动画布重建 effect 的身份依赖。
-      insertCellsAt]);
+  };
+  // 稳定蹦床：画布重建 effect 的 deps（列了 openBlankMenu）身份恒定，实际派发走 ref
+  // （每次渲染的新闭包）——gates 经 gatesRef.current 读取的纪律不变（见 gatesRef 注释）。
+  const openBlankMenu = useCallback((x: number, y: number) => openBlankMenuRef.current(x, y), []);
 
   useEffect(() => {
     // 文档模式：没有沙盒文件系统——不做旧档迁移、不读文件列表（部件走 partFileSource）

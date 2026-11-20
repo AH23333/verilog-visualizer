@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Webview → Rust 的线协议实现（对应 VS Code 扩展壳的 `extension/src/dispatch.ts`）。
  *
  * SPA 侧 `vscodeHost.rpc` 发出的信封是 `{ vvh:'req', id, method, args }`，
@@ -3962,6 +3962,12 @@ fn gstr(v: Option<&Value>) -> String {
 /// 覆盖面/端口序/位宽缺省逐字镜像 shared/graphModel.ts::staticPorts（§4 词表扩展版——
 /// 沙盒元件库全集：沙盒存盘不归一化类型名，落什么读什么）。设计约束：graph.drc 的 known
 /// 判据拿裸 {type} 探针调这里 ⇒ 每个分支只凭 type 缺省就能出非 null 表。
+///
+/// C5·R517：端口表行数帽（n 元门扇入/Mux 行数的**建造期**上限，4096）——与
+/// shared/graphModel.ts::GRAPH_PORT_ROWS_CAP 同值两翼。原先自认「回包 64KB 帽负责带
+/// flag 截断」是假的：那顶帽在端口表建成之后才量（graphReadReply），垃圾档（inputs=1e9、
+/// sel=63 → 2^63 行）在建造期就烧穿。帽只咬垃圾档（真实 Mux sel ≤12）。
+const GRAPH_PORT_ROWS_CAP: i64 = 4096;
 fn graph_static_ports(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
     let t = gstr(c.get("type"));
     let b = graph_bits_of(c);
@@ -3994,8 +4000,9 @@ fn graph_static_ports(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
         }
         "Not" => Some(vec![("in".into(), "in", b), ("out".into(), "out", b)]),
         "And" | "Or" | "Xor" | "Nand" | "Nor" | "Xnor" => {
+            // C5·R517：扇入吃建造期行数帽——inputs=1e9 的垃圾档原先直进循环（烧资源）。
             let ni = js_num(c.get("inputs").cloned().unwrap_or(Value::Null));
-            let n = if ni > 0.0 { ni.floor() as i64 } else { 2 };
+            let n = if ni > 0.0 { (ni.floor() as i64).min(GRAPH_PORT_ROWS_CAP) } else { 2 };
             let mut ps: Vec<(String, &'static str, i64)> = (1..=n).map(|i| (format!("in{i}"), "in", b)).collect();
             ps.push(("out".into(), "out", b));
             Some(ps)
@@ -4019,16 +4026,18 @@ fn graph_static_ports(c: &Value) -> Option<Vec<(String, &'static str, i64)>> {
         "Mux" | "Mux1Hot" | "MuxSparse" => {
             // mux.mjs：序＝sel→out→in0..inN（out 在 ins 前）；行数：Mux=2^sel（⛔ 位移掩码静默错数）、
             // Mux1Hot=sel+1、MuxSparse=inputs.length＋(default_input?1:0)。
-            // ⛔ 帽：垃圾档超巨 sel/inputs 与 n 元门 inputs 同款不设防（回包 64KB 帽负责带 flag 截断——
-            // 这里静默截断＝假表；超巨＝两壳同款烧资源，i64::MAX 撑住 TS 的 2**selw 溢出档）。
+            // ⛔ 帽（C5·R517）：行数在建造期吃 GRAPH_PORT_ROWS_CAP（4096）——原先自认
+            // 「回包 64KB 帽负责带 flag 截断」是假的：那顶帽在端口表建成之后才量
+            // （graphReadReply），超巨 sel/inputs 在建造期就烧穿（两壳同形）。帽只咬垃圾档
+            // （真实 Mux sel ≤12）；截断后由回包帽带 truncated 旗兜底，⛔ 冒充全表。
             let selw = bk("sel", 1);
             let inw = bk("in", 1);
-            let rows: i64 = match t.as_str() {
+            let rows: i64 = (match t.as_str() {
                 "Mux" => 2i64.checked_pow(selw.clamp(0, 63) as u32).unwrap_or(i64::MAX),
                 "Mux1Hot" => selw.saturating_add(1),
                 _ => c.get("inputs").and_then(|v| v.as_array()).map(|a| a.len() as i64).unwrap_or(0)
                     + if js_truthy(c.get("default_input").unwrap_or(&Value::Null)) { 1 } else { 0 },
-            };
+            }).min(GRAPH_PORT_ROWS_CAP);
             let mut ps: Vec<(String, &'static str, i64)> = vec![("sel".into(), "in", selw), ("out".into(), "out", inw)];
             for i in 0..rows { ps.push((format!("in{i}"), "in", inw)); }
             Some(ps)
@@ -6040,13 +6049,18 @@ pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Valu
             // ③ 同步器图案：to 侧起沿「同 net 直挂同域 Dff.in」数链长（链间无组合逻辑＝同并查集组）
             let mut chain_len = 0i64;
             let mut cur = to.clone();
+            // C2（R517）：链走 visited 集——原先唯一防回头守卫 `!= cur` 只排除当前颗，
+            // 同域两颗 Dff 互接 Q→D（A↔B 永远交替）＝无限循环（②步 BFS 有 seen，③步原先
+            // 漏配同一顶帽子；两翼同形，graphCdc.ts 镜像同补）。visited 亦含自环排除。
+            let mut chain_seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            chain_seen.insert(cur.clone());
             loop {
                 let cur_out_net = nets_v.iter().find(|n| n.get("members").and_then(|v| v.as_array()).map(|a| a.iter().any(|m| gstr(m.get("cell")) == cur && gstr(m.get("port")) == "out")).unwrap_or(false));
                 let next = cur_out_net.and_then(|n| n.get("members")).and_then(|v| v.as_array()).cloned().unwrap_or_default()
                     .into_iter().find(|m| gstr(m.get("port")) == "in" && type_of(&gstr(m.get("cell"))) == "Dff"
-                        && dom_of(&gstr(m.get("cell"))) == dom_to && gstr(m.get("cell")) != cur);
+                        && dom_of(&gstr(m.get("cell"))) == dom_to && !chain_seen.contains(&gstr(m.get("cell"))));
                 chain_len += 1;
-                match next { Some(m) => { cur = gstr(m.get("cell")); } None => break }
+                match next { Some(m) => { let nc = gstr(m.get("cell")); chain_seen.insert(nc.clone()); cur = nc; } None => break }
             }
             let mut row = json!({
                 "from": {"cell": from, "port": "out", "domain": dom_from},
@@ -14284,6 +14298,45 @@ mod materialize_tests {
                 .unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
             assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
         }
+    }
+
+    /// C2（R517）：同域 DFF 环防回头——合成档直钉（成对夹具对「挂死类」结构性失明：环档
+    /// 在旧代码下产不出回执）。d_b1↔d_b2 互接 Q→D 的跨域候选链走原先在 A↔B 交替下无限
+    /// 循环（唯一守卫 `!= cur` 永远放行）；visited 集后链长有界 2。自环（d_e.out→d_e.in）
+    /// 照旧 unsynchronized（visited 含起点，不误杀自环排除）。与 vitest graphCdc.test.ts ⑦
+    /// 吃同一份合成环档。
+    #[test]
+    fn graph_cdc_chain_visited_set() {
+        let text = r#"{"cells":[{"id":"clka","type":"Clock","bits":1,"net":"clka","order":0,"position":{"x":10,"y":10}},{"id":"clkb","type":"Clock","bits":1,"net":"clkb","order":1,"position":{"x":10,"y":120}},{"id":"d_a","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":100,"y":10}},{"id":"d_c","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":100,"y":60}},{"id":"d_b1","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":280,"y":10}},{"id":"d_b2","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":370,"y":10}},{"id":"d_e","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":280,"y":80}},{"id":"wc_a","type":"Wire","bits":1,"isLink":true,"source":{"id":"clka","port":"out"},"target":{"id":"d_a","port":"clk"},"netname":"clka"},{"id":"wc_c","type":"Wire","bits":1,"isLink":true,"source":{"id":"clka","port":"out"},"target":{"id":"d_c","port":"clk"},"netname":"clka"},{"id":"wc_b1","type":"Wire","bits":1,"isLink":true,"source":{"id":"clkb","port":"out"},"target":{"id":"d_b1","port":"clk"},"netname":"clkb"},{"id":"wc_b2","type":"Wire","bits":1,"isLink":true,"source":{"id":"clkb","port":"out"},"target":{"id":"d_b2","port":"clk"},"netname":"clkb"},{"id":"wc_e","type":"Wire","bits":1,"isLink":true,"source":{"id":"clkb","port":"out"},"target":{"id":"d_e","port":"clk"},"netname":"clkb"},{"id":"w_ab1","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_a","port":"out"},"target":{"id":"d_b1","port":"in"}},{"id":"w_ce","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_c","port":"out"},"target":{"id":"d_e","port":"in"}},{"id":"w_b1b2","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_b1","port":"out"},"target":{"id":"d_b2","port":"in"}},{"id":"w_b2b1","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_b2","port":"out"},"target":{"id":"d_b1","port":"in"}},{"id":"w_ee","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_e","port":"out"},"target":{"id":"d_e","port":"in"}}]}"#;
+        let got = graph_cdc_reply("cdc_ring.djs", text.len(), text, &serde_json::json!({}))
+            .expect("合成环档不该抛拒单");
+        let crossings = got["crossings"].as_array().expect("crossings ⛔ 数组");
+        assert_eq!(crossings.len(), 2, "跨域候选恰 2 条（d_a→d_b1、d_c→d_e；同域对不报）");
+        let ring = crossings.iter().find(|x| x["to"]["cell"] == "d_b1").expect("d_a→d_b1 候选在场");
+        assert_eq!(ring["verdict"], "likely-synced", "两颗直挂后回头被 visited 拦下⇒链长有界 2");
+        assert_eq!(ring["syncChainLen"], 2, "环档链长＝2（原先此处 A↔B 交替无限循环）");
+        let bare = crossings.iter().find(|x| x["to"]["cell"] == "d_e").expect("d_c→d_e 候选在场");
+        assert_eq!(bare["verdict"], "unsynchronized", "自环在 visited 集（起点）里⇒照旧单级");
+        assert!(bare.get("syncChainLen").is_none(), "unsynchronized 不带 syncChainLen 键");
+    }
+
+    /// C5（R517）：端口表行数帽（建造期 4096——回包 64KB 帽在端口表建成之后才量，护不住
+    /// 建造期）。垃圾档吃帽、合法电路零影响；与 vitest graphModel.test.ts 的 C5 册同值同断言
+    /// （GRAPH_PORT_ROWS_CAP 两翼同值）。
+    #[test]
+    fn graph_static_ports_rows_cap() {
+        let and = graph_static_ports(&serde_json::json!({"type":"And","inputs":1e9})).expect("And 在词表");
+        assert_eq!(and.len(), (GRAPH_PORT_ROWS_CAP + 1) as usize, "in1..in4096＋out（原 1e9 直进循环）");
+        let mux = graph_static_ports(&serde_json::json!({"type":"Mux","bits":{"sel":63,"in":1}})).expect("Mux 在词表");
+        assert_eq!(mux.iter().filter(|p| p.0.starts_with("in")).count(), GRAPH_PORT_ROWS_CAP as usize,
+            "sel=63 的 2^63 行吃帽（原建造期烧穿）");
+        let hot = graph_static_ports(&serde_json::json!({"type":"Mux1Hot","bits":{"sel":1e9,"in":1}})).expect("Mux1Hot 在词表");
+        assert_eq!(hot.iter().filter(|p| p.0.starts_with("in")).count(), GRAPH_PORT_ROWS_CAP as usize,
+            "Mux1Hot 的 sel+1 同吃帽");
+        // 合法电路零影响（帽只咬垃圾档——真实 Mux sel ≤12）
+        assert_eq!(graph_static_ports(&serde_json::json!({"type":"And","inputs":4})).unwrap().len(), 5);
+        assert_eq!(graph_static_ports(&serde_json::json!({"type":"Mux","bits":{"sel":2,"in":1}})).unwrap().len(), 6);
+        assert_eq!(graph_static_ports(&serde_json::json!({"type":"Mux"})).unwrap().len(), 4);
     }
 
     /// P3：graph.expr 的成对判据——同一份 shared/graphExprFixtures.json（TS 正本现跑生成），

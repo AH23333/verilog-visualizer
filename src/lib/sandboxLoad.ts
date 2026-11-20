@@ -104,15 +104,38 @@ export function loadCells(
         position: { x: px, y: py },
       };
       if (cid) subArgs.id = cid;
+      // C3（R517·faithful 缺角一）：外壳行字段还原——本分支原先只补 angle 即 continue，
+      // label/mirror/order/applyMirror 全没走 ⇒ (a) 存盘重开镜像丢失；(b) undo 快照逐字节
+      // 含 mirror、重建后 serialize 缺它 ⇒ commit 比对判漂移 ⇒ 幽灵入栈＋截 redo（r18[8]
+      // 同症状）。mirror 在 CTOR_PARAM_KEYS 但手拼 subArgs 不经 ctorParams——显式带出
+      // （pasteClipboard 同款形状）。
+      const subExtra = ctorParams(c);
+      if (subExtra.mirror) subArgs.mirror = subExtra.mirror;
       const sub = new digitaljs.cells.Subcircuit(subArgs);
       paper.model.addCell(sub);
       if (c.angle) try { sub.set('angle', c.angle); } catch {}
+      if (c.label != null) try { sub.set('label', c.label); } catch {}
+      if (c.order != null) try { sub.set('order', c.order); } catch {}
       if (cid) cellMap.set(cid, sub);
+      // 镜像重挂（下方通用路径 migrateMirror+applyMirror 同款）：构造期带 mirror，
+      // 锚点/attrs/图形体的落地靠 applyMirror；旧档屏幕语义迁移需要 angle 已 set（上面先设）。
+      const subMirrored = migrateMirror(c, sub);
+      if (subMirrored) { try { applyMirror(sub, paper); } catch { /* ignore */ } }
       continue;
     }
     // 构造期参数按 deviceParams 的清单整体传入：这些字段 digitaljs 在
     // initialize()/构造期读走，事后 set 会被列进「不支持运行时修改」。
     const cellExtra: Record<string, any> = ctorParams(c);
+    // C4（R517·faithful 缺角二）：Annotation 的 instance attrs/size 显式带回
+    // （pasteClipboard 同款）——serialize 白名单带全量 attrs，而 attrs 不在
+    // CTOR_PARAM_KEYS ⇒ 重建后 instance attrs 只剩 {label:{text}}，undo/redo 快照
+    // 逐字节比对判漂移 ⇒ 幽灵入栈＋redo 截断（视觉无差——noteBg 有类级兜底——
+    // 所以只咬撤销历史，静默）。Annotation 在 NATIVE_SIZE_TYPES ⇒ spawnCell 的
+    // 通用 60×32 不会钳掉这里的 size。
+    if (c.type === 'Annotation') {
+      if (c.attrs) cellExtra.attrs = c.attrs;
+      if (c.size) cellExtra.size = c.size;
+    }
     // 注释文字**不走 attrs**：Gate.initialize 的 bindAttrToProp('label/text','label')
     // 会拿 this.get('label')（构造期 undefined）覆写 attrs——构造 attrs 里带的文字
     // 当场被冲掉（r121 诊断探针3）。主人在 label prop，:124 的 cell.set('label', c.label)

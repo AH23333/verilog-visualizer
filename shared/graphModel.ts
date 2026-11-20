@@ -24,6 +24,14 @@ import { jsonUtf8Bytes } from './utf8Len';   // 字节数唯一主人（#170／R
 export const GRAPH_CELL_CAP = 20000;
 export const GRAPH_LINK_CAP = 40000;
 export const GRAPH_REPLY_CAP = 65536;
+/**
+ * 端口表行数帽（C5·R517）：n 元门扇入与 Mux 行数的**建造期**上限。原先自认「回包 64KB
+ * 帽负责带 flag 截断」是假的——那顶帽在端口表建成之后才量（graphReadReply），垃圾档
+ * （inputs=1e9、sel=63）在建造期就烧穿（2^1000=Infinity 循环不终止/先 OOM）。帽只咬
+ * 垃圾档（真实 Mux sel ≤12、门扇入远小于 4096），合法电路零影响；两翼同值
+ * （protocol.rs graph_static_ports 同名帽）。
+ */
+export const GRAPH_PORT_ROWS_CAP = 4096;
 
 export interface GraphPort { name: string; dir: 'in' | 'out'; bits: number }
 export interface GraphCellOut {
@@ -128,7 +136,8 @@ export function staticPorts(c: DjsCellLike): GraphPort[] | null {
     }
     case 'Not': return [{ name: 'in', dir: 'in', bits: b }, { name: 'out', dir: 'out', bits: b }];
     case 'And': case 'Or': case 'Xor': case 'Nand': case 'Nor': case 'Xnor': {
-      const n = Number(c.inputs) > 0 ? Math.floor(Number(c.inputs)) : 2;
+      // C5·R517：扇入吃建造期行数帽——inputs=1e9 的垃圾档原先直进循环（烧资源）。
+      const n = Number(c.inputs) > 0 ? Math.min(Math.floor(Number(c.inputs)), GRAPH_PORT_ROWS_CAP) : 2;
       const ps: GraphPort[] = [];
       for (let i = 1; i <= n; i++) ps.push({ name: `in${i}`, dir: 'in', bits: b });
       ps.push({ name: 'out', dir: 'out', bits: b });
@@ -156,12 +165,16 @@ export function staticPorts(c: DjsCellLike): GraphPort[] | null {
     case 'Mux': case 'Mux1Hot': case 'MuxSparse': {
       // mux.mjs:32-59：序＝sel→out→in0..inN（out 在 ins 前）；out 位宽吃 bits.in；
       // 行数：Mux=2^sel、Mux1Hot=sel+1、MuxSparse=inputs.length＋(default_input?1:0)。
-      // ⛔ 帽：垃圾档（超巨 sel/inputs）与 n 元门 inputs 同款不设防——回包 64KB 帽负责带 flag 截断，这里静默截断＝假表。
+      // ⛔ 帽（C5·R517）：行数在建造期吃 GRAPH_PORT_ROWS_CAP——原先注记「回包 64KB 帽负责
+      // 带 flag 截断」是假的：那顶帽在端口表建成之后才量，sel=63 的 2^63 行在建造期就烧穿
+      // （两翼同形）。帽只咬垃圾档（真实 Mux sel ≤12）；截断后由回包帽带 truncated 旗兜底。
       const selw = bk(c.bits, 'sel', 1);
       const inw = bk(c.bits, 'in', 1);
-      const rows = t === 'Mux' ? 2 ** selw
-        : t === 'Mux1Hot' ? selw + 1
-        : (Array.isArray(c.inputs) ? c.inputs.length : 0) + (c.default_input === true ? 1 : 0);
+      const rows = Math.min(
+        t === 'Mux' ? 2 ** selw
+          : t === 'Mux1Hot' ? selw + 1
+          : (Array.isArray(c.inputs) ? c.inputs.length : 0) + (c.default_input === true ? 1 : 0),
+        GRAPH_PORT_ROWS_CAP);
       const ps: GraphPort[] = [{ name: 'sel', dir: 'in', bits: selw }, { name: 'out', dir: 'out', bits: inw }];
       for (let i = 0; i < rows; i++) ps.push({ name: `in${i}`, dir: 'in', bits: inw });
       return ps;

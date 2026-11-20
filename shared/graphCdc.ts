@@ -96,12 +96,17 @@ export function cdcReply(path: string, bytes: number, text: string, args: Record
       // ③ 同步器图案：to 侧起沿「同 net 直挂同域 Dff.in」数链长（链间无组合逻辑＝同并查集组）
       let chainLen = 0;
       let cur = to;
+      // C2（R517）：链走 visited 集——原先唯一防回头守卫 `m.cell !== cur` 只排除当前颗，
+      // 同域两颗 Dff 互接 Q→D（A↔B 永远交替）＝无限循环（②步 BFS 有 seen，③步原先
+      // 漏配同一顶帽子；两翼同形，protocol.rs 镜像同补）。visited 亦含自环排除（cur ∈ 集）。
+      const chainSeen = new Set<string>([to]);
       for (;;) {
         const curOutNet = nets.find((n) => (n.members ?? []).some((m) => m.cell === cur && m.port === 'out'));
         const next = (curOutNet?.members ?? []).find((m) =>
-          m.port === 'in' && CDC_SEQ_TYPES.has(typeOf.get(m.cell) ?? '') && domOf(m.cell) === domTo && m.cell !== cur);
+          m.port === 'in' && CDC_SEQ_TYPES.has(typeOf.get(m.cell) ?? '') && domOf(m.cell) === domTo && !chainSeen.has(m.cell));
         chainLen++;
         if (!next) break;
+        chainSeen.add(next.cell);
         cur = next.cell;
       }
       const row: Record<string, unknown> = {

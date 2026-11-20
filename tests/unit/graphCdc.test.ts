@@ -83,4 +83,23 @@ describe('graph.cdc 内核（P2-2·时钟域候选——启发式）——夹具
     expect(r3.crossings.some((x: any) => x.to.cell === 'd_d'), 'd_d 域标签缺席⇒它的候选如实消失').toBe(false);
     expect(r3.note).toContain('d_d');
   });
+
+  // C2（R517）：同域 DFF 环防回头。夹具网（成对对拍）对「挂死类」结构性失明——环档在旧代码
+  // 下产不出回执（无限循环）⇒ 黄金档永远收不进这种案；这里用合成档直钉行为：链走必须**返回**
+  // （旧代码＝测试超时红）。与 cargo `graph_cdc_chain_visited_set` 吃同一份合成环档。
+  it('⑦ C2：同域两颗 Dff 互接 Q→D（d_b1↔d_b2）的跨域候选链走有界——visited 集拦回头（原先唯一守卫 m.cell !== cur 在 A↔B 交替下永远放行＝无限循环）；自环（d_e.out→d_e.in）照旧 unsynchronized＝visited 不误杀自环排除', () => {
+    const text = '{"cells":[{"id":"clka","type":"Clock","bits":1,"net":"clka","order":0,"position":{"x":10,"y":10}},{"id":"clkb","type":"Clock","bits":1,"net":"clkb","order":1,"position":{"x":10,"y":120}},{"id":"d_a","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":100,"y":10}},{"id":"d_c","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":100,"y":60}},{"id":"d_b1","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":280,"y":10}},{"id":"d_b2","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":370,"y":10}},{"id":"d_e","type":"Dff","bits":1,"polarity":{"clock":1},"position":{"x":280,"y":80}},{"id":"wc_a","type":"Wire","bits":1,"isLink":true,"source":{"id":"clka","port":"out"},"target":{"id":"d_a","port":"clk"},"netname":"clka"},{"id":"wc_c","type":"Wire","bits":1,"isLink":true,"source":{"id":"clka","port":"out"},"target":{"id":"d_c","port":"clk"},"netname":"clka"},{"id":"wc_b1","type":"Wire","bits":1,"isLink":true,"source":{"id":"clkb","port":"out"},"target":{"id":"d_b1","port":"clk"},"netname":"clkb"},{"id":"wc_b2","type":"Wire","bits":1,"isLink":true,"source":{"id":"clkb","port":"out"},"target":{"id":"d_b2","port":"clk"},"netname":"clkb"},{"id":"wc_e","type":"Wire","bits":1,"isLink":true,"source":{"id":"clkb","port":"out"},"target":{"id":"d_e","port":"clk"},"netname":"clkb"},{"id":"w_ab1","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_a","port":"out"},"target":{"id":"d_b1","port":"in"}},{"id":"w_ce","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_c","port":"out"},"target":{"id":"d_e","port":"in"}},{"id":"w_b1b2","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_b1","port":"out"},"target":{"id":"d_b2","port":"in"}},{"id":"w_b2b1","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_b2","port":"out"},"target":{"id":"d_b1","port":"in"}},{"id":"w_ee","type":"Wire","bits":1,"isLink":true,"source":{"id":"d_e","port":"out"},"target":{"id":"d_e","port":"in"}}]}';
+    const r = cdcReply('cdc_ring.djs', Buffer.byteLength(text, 'utf8'), text, {}) as any;
+    expect(r.domains).toEqual([
+      { name: 'clka', root: { cell: 'clka', port: 'out' }, seqCells: 2 },
+      { name: 'clkb', root: { cell: 'clkb', port: 'out' }, seqCells: 3 },
+    ]);
+    expect(r.crossings.length, '跨域候选恰 2 条（d_a→d_b1、d_c→d_e；同域对不报）').toBe(2);
+    const ring = r.crossings.find((x: any) => x.to.cell === 'd_b1');
+    expect(ring.verdict, '两颗直挂后回头被 visited 拦下⇒链长有界 2＝likely-synced').toBe('likely-synced');
+    expect(ring.syncChainLen, '环档链长＝2（原先此处 A↔B 交替无限循环）').toBe(2);
+    const bare = r.crossings.find((x: any) => x.to.cell === 'd_e');
+    expect(bare.verdict, '自环在 visited 集（起点）里⇒照旧单级 unsynchronized').toBe('unsynchronized');
+    expect(bare.syncChainLen).toBeUndefined();
+  });
 });
