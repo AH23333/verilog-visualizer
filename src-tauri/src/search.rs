@@ -377,10 +377,11 @@ fn expand_js_replacement(template: &str, caps: &regex::Captures) -> String {
     out
 }
 
-/// 替换一颗文件：交回替换处数（0＝没动盘）。读帽/二进制探针与搜索同一套；行 terminator 原样保留
-///（`split_inclusive` 拆 `体+止`，匹配只吃体——CRLF 档⛔ 被改成 LF）。
-/// 返回 Ok(None)＝跳读（超帽/二进制/读不动，与搜索同族沉默）／Ok(Some(n))；写炸＝Err（调用方整单照崩——
-/// 替换半路上的单档写失败⛔ 静默：已写的几档在快照网里，告诉用户哪颗炸了）。
+/// 替换一颗文件：交回替换处数（0＝没动盘）。读帽/二进制探针/UTF-8 往返闸与搜索同一套；行 terminator
+/// 原样保留（`split_inclusive` 拆 `体+止`，匹配只吃体——CRLF 档⛔ 被改成 LF）。
+/// 返回 Ok(None)＝跳读（超帽/二进制/读不动/非 UTF-8，与搜索同族沉默）／Ok(Some(n))；写炸＝Err——
+/// R521（G1）起调用方⛔ 整单上抛：折进 Ok 信封（truncatedReason:"error"＋failedFile＋batchId 照递，
+/// 已换的档要退得回——「部分成功对用户不可撤销」是这刀要摘的病）。
 /// R501（wb37 §1 修法 2）：首颗改动档那拍起撤销批（`undo_batch`：起批清旧包＝一层台账），
 /// 写前**字节**先原子进包（`.vv/undo-batch/<id>/<rel>`——⛔ 受快照 KEEP 剪枝，大批的撤销射程）；
 /// 包写不成 ⇒ 这一档没动盘（⛔ 「已写的几档可退」罩不住包外那颗）。
@@ -392,7 +393,20 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
     if bytes[..bytes.len().min(8192)].contains(&0) {
         return Ok(None);
     }
-    let content = String::from_utf8_lossy(&bytes);
+    // R521（G2·数据完整性）：⛔ lossy 写回。二进制探针只查前 8KB 的 NUL——Latin-1/GBK 老编码
+    // 的 .v（高位字节、无 NUL）照样进替换，旧形 `from_utf8_lossy` 一旦有命中＝整档按 lossy
+    // 重编码落盘：与查询无关的每一段无效字节都被持久化成 U+FFFD（变音/中文全毁）。写面家族
+    // 其余写手（protocol.rs write_text_at）都有「UTF-8 往返」闸，这颗批量写手补上：严格解码，
+    // 失败＝Ok(None) 跳读（与超帽/二进制/读不动同桶——「读不动它」说同一句话；VS Code 替换
+    // 保字节同判）。
+    // R521（G2·数据完整性）：⛔ lossy 写回。二进制探针只查前 8KB 的 NUL——Latin-1/GBK 老编码
+    // 的 .v（高位字节、无 NUL）照样进替换，旧形 `from_utf8_lossy` 一旦有命中＝整档按 lossy
+    // 重编码落盘：与查询无关的每一段无效字节都被持久化成 U+FFFD（变音/中文全毁）。写面家族
+    // 其余写手（protocol.rs write_text_at）都有「UTF-8 往返」闸，这颗批量写手补上：严格解码，
+    // 失败＝Ok(None) 跳读（与超帽/二进制/读不动同桶——「读不动它」说同一句话；VS Code 替换
+    // 保字节同判）。
+    let Ok(content) = std::str::from_utf8(&bytes) else { return Ok(None) };
+    let mut out = String::with_capacity(content.len());
     let mut out = String::with_capacity(content.len());
     let mut count = 0usize;
     for piece in content.split_inclusive('\n') {
@@ -433,8 +447,13 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
 /// 实参：`query`／`replacement`（必填字符串——replacement 空串＝删除命中，是合法语义）、
 /// `caseSensitive`／`regex`／`wholeWord`（可选布尔）、`include`／`exclude`（glob 数组，判据同上）。
 /// 回包：`{ filesChanged, replacements, files: [{file, count}]（展示列帽 200，`filesTruncated` 分家说真话）,
-/// truncated, truncatedReason, scannedFiles, batchId }`——truncatedReason 在搜索那四颗上加 `"replace"`（总处数帽）；
+/// truncated, truncatedReason, scannedFiles, batchId, failedFile, failedReason }`——truncatedReason
+/// 在搜索那四颗上加 `"replace"`（总处数帽）与 `"error"`（R521·G1：替换半途单档写炸——见下）；
 /// `batchId`＝撤销批的号（R501：有改动 ⇒ >0，前端拿它打 `undoReplaceBatch`；零改动 ⇒ 0）。
+/// R521（G1·原子性/撤销包）：单档写炸（写撤销包/写盘失败——档被独占、盘满）⛔ 整单 Err 上抛：
+/// 已换的 N-1 档真被换了、写前字节躺在包里、批次号死在局部变量里——前端只拿到错误串，撤销钮
+/// 永远出不来。折进 Ok 信封：`truncatedReason:"error"`＋`failedFile`/`failedReason` 点名，
+/// `batchId` 照递（包与号都在，只差说出口）。
 /// ⚠ 截断语义的诚实版：truncated 的「没跑完」指**动作没跑完**（帽咬在替换半路上＝已换的是真换了，
 /// 撤销包里有它们的写前正文可退）；`filesTruncated` 只是展示列折头（⛔ 波及撤销射程）。
 pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
@@ -480,15 +499,25 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
     let mut reason: Option<&'static str> = None;
     // R501：撤销批的号——首颗改动档那拍才起（起批＝清旧包；零改动批⛔ 动别人的撤销台账）。
     let mut undo_batch: Option<u64> = None;
+    // R521（G1）：单档写炸的点名（truncatedReason=="error" 时在场；其余恒 null）。
+    let mut failed_file: Option<String> = None;
+    let mut failed_reason: Option<String> = None;
     for rel in &files {
         if bytes_charged >= SEARCH_SCAN_BYTES_CAP { reason = Some("bytes"); break; }
         scanned += 1;
         // 字节预算先记账（replace_in_file 内部读盘——颗数与搜索同尺：读多少报多少）
         if let Ok(meta) = fs::metadata(root.join(rel)) { if meta.is_file() { bytes_charged += meta.len().min(SEARCH_FILE_BYTES_CAP); } }
-        match replace_in_file(root, rel, &re, &replacement, regex_on, &mut undo_batch)? {
-            None => {}
-            Some(0) => {}
-            Some(n) => {
+        // R521（G1）：写炸＝⛔ `?` 整单上抛（batchId 死在半路）——折进信封，break 让回包把话说全。
+        match replace_in_file(root, rel, &re, &replacement, regex_on, &mut undo_batch) {
+            Err(e) => {
+                failed_file = Some(rel.clone());
+                failed_reason = Some(e);
+                reason = Some("error");
+                break;
+            }
+            Ok(None) => {}
+            Ok(Some(0)) => {}
+            Ok(Some(n)) => {
                 files_changed += 1;
                 replacements += n;
                 changed_files.push(json!({ "file": rel, "count": n }));
@@ -509,6 +538,8 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
         "truncatedReason": reason,
         "scannedFiles": scanned,
         "batchId": undo_batch.unwrap_or(0),
+        "failedFile": failed_file,
+        "failedReason": failed_reason,
     }))
 }
 
@@ -771,6 +802,61 @@ mod tests {
         for i in 0..210 {
             assert_eq!(fs::read(root.join(format!("f{i:03}.v"))).unwrap(), b"needle\n", "f{i:03}.v 没盖回");
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R521（G1·原子性/撤销包）：替换半途单档写炸＝旧形整单 Err 上抛（`?`），已换的档真被换了、
+    /// batchId 死在半路——前端撤销钮永远出不来。修后折进 Ok 信封：truncatedReason:"error"＋
+    /// failedFile/failedReason 点名＋batchId 照递（包与号都在，只差说出口）。
+    /// 注入：b.v 只读（Windows 换名盖只读档＝拒绝访问——档里点名的 sharing violation 同族
+    /// 真实写失败面；非 Windows 的 rename 盖只读档成功，该臂让位＝cfg(windows)）。
+    #[test]
+    #[cfg(windows)]
+    fn replace_midway_write_failure_folds_into_envelope() {
+        let root = temp_root("folderr");
+        put(&root, "a.v", b"wire foo;\n");
+        put(&root, "b.v", b"wire foo;\n");
+        put(&root, "c.v", b"wire foo;\n");
+        let mut perm = fs::metadata(root.join("b.v")).unwrap().permissions();
+        perm.set_readonly(true);
+        fs::set_permissions(root.join("b.v"), perm).unwrap();
+        let r = replace_at(&root, &q("foo", json!({ "replacement": "x" }))).unwrap();
+        assert_eq!(r["truncatedReason"], json!("error"), "半途写炸要念自己的名字：{r}");
+        assert_eq!(r["truncated"], json!(true));
+        assert_eq!(r["failedFile"], json!("b.v"), "点名炸的那颗：{r}");
+        assert!(r["failedReason"].as_str().unwrap_or("").contains("b.v"), "原因带档名：{r}");
+        let id = r["batchId"].as_u64().expect("折进信封后 batchId 必须在场");
+        assert!(id > 0, "部分成功也有撤销批（已换的档要退得回）：{r}");
+        // 盘上真相：a.v 已换；b.v 拒写原样；c.v 排在 b 后＝整单停在这颗（未碰）
+        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "wire x;\n");
+        assert_eq!(fs::read_to_string(root.join("b.v")).unwrap(), "wire foo;\n");
+        assert_eq!(fs::read_to_string(root.join("c.v")).unwrap(), "wire foo;\n");
+        // 撤销射程：a.v（已换的）＋b.v（写前字节也进了包——包写在落盘之前）盖回。
+        // 先解只读（注入只管 replace 那一枪——盖回也要写这颗档）。
+        let mut p2 = fs::metadata(root.join("b.v")).unwrap().permissions();
+        p2.set_readonly(false);
+        fs::set_permissions(root.join("b.v"), p2).unwrap();
+        let u = undo_replace_batch(&root, &json!({ "batchId": id })).unwrap();
+        assert_eq!(u["restored"], json!(2), "{u}");
+        assert_eq!(u["failed"].as_array().unwrap().len(), 0, "{u}");
+        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "wire foo;\n");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R521（G2·数据完整性）：非 UTF-8 档（Latin-1 老编码：高位字节、无 NUL——绕得过二进制
+    /// 探针）⛔ lossy 写回（整档无效字节被持久化成 U+FFFD）＝跳读：字节一颗不动；同枪的合法
+    /// UTF-8 档（含 CJK）照常换——⛔ 顺手把合法档也跳了。
+    #[test]
+    fn non_utf8_files_are_skipped_not_lossy_rewritten() {
+        let root = temp_root("utf8skip");
+        let latin1: &[u8] = b"caf\xe9 wire caf\xe9\n";   // 0xE9＝Latin-1 é：无效 UTF-8、无 NUL
+        put(&root, "old.v", latin1);
+        put(&root, "ok.v", "中文 wire 注释\n".as_bytes());
+        let r = replace_at(&root, &q("wire", json!({ "replacement": "x" }))).unwrap();
+        assert_eq!(r["filesChanged"], json!(1), "只有 UTF-8 档进替换射程：{r}");
+        assert_eq!(r["truncatedReason"], json!(null), "跳读⛔ 冒充写炸：{r}");
+        assert_eq!(fs::read(root.join("old.v")).unwrap(), latin1, "非 UTF-8 档字节一颗不动（⛔ U+FFFD 毁档）");
+        assert_eq!(fs::read_to_string(root.join("ok.v")).unwrap(), "中文 x 注释\n", "合法 UTF-8（含 CJK）照常换");
         let _ = fs::remove_dir_all(&root);
     }
 

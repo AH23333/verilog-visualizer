@@ -15,6 +15,16 @@ import { normalizeGroups } from './deviceParams';
 import { ANNOTATION_TYPE } from './annotationCell';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 
+/** R521（G6）：重建类菜单臂统一收口——`reconfigureCell` 返回 null＝重建炸（其失败臂已把
+ *  老器件＋连线复原，图＝没下过刀）。念「保持原样」，⛔ 假装成功念旧 toast、⛔ 拿空值清点
+ *  引脚/报断线数。返回 boolean：后续统计与成功 toast 只在真重建后才有意义。
+ *  （NARY 扇入臂自带 rebuilt 验空——不走这。回灌实现见 SandboxCanvas.reconfigureCell。） */
+function rebuildOrSay(ctx: CellMenuCtx, id: string, extra: Record<string, any>): boolean {
+  if (ctx.reconfigureCell(id, extra)) return true;
+  ctx.showToast(t('重建失败：器件保持原样'));
+  return false;
+}
+
 export interface CellMenuCtx {
   cell: any;
   cellId: string;
@@ -128,13 +138,13 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     items.push({ label: t('位宽'), id: 'bit-width', input: { value: String(bitsNow), placeholder: 'bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('位宽必须是 1–32 的数字')); return; }
-      ctx.reconfigureCell(cellId, { bits: Math.floor(n), polarity: cell.get('polarity') });
+      if (!rebuildOrSay(ctx, cellId, { bits: Math.floor(n), polarity: cell.get('polarity') })) return;
       ctx.showToast(t('触发器已重建为 {count} 位', { count: Math.floor(n) }));
     } } });
     items.push({ label: t('初始值'), input: { value: String(cell.get('initial') ?? 'x'), placeholder: '0/1/x', onCommit: (v) => {
       const s = String(v).trim();
       if (!/^[01x]+$/.test(s)) { ctx.showToast(t('初始值只能由 0/1/x 组成')); return; }
-      ctx.reconfigureCell(cellId, { bits: bitsNow, initial: s, polarity: cell.get('polarity') });
+      if (!rebuildOrSay(ctx, cellId, { bits: bitsNow, initial: s, polarity: cell.get('polarity') })) return;
       ctx.showToast(t('初始值已设为 {value}（器件已重建）', { value: s }));
     } } });
     // 整套控制脚（clk/en/arst/srst/set/clr/aload）＋每一脚的高低有效＋复位值：digitaljs 全在
@@ -154,13 +164,13 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     items.push({ label: t('数据位宽'), input: { value: String(b.in ?? 1), placeholder: 'bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('数据位宽必须是 1–32 的数字')); return; }
-      ctx.reconfigureCell(cellId, { bits: { in: Math.floor(n), sel: b.sel ?? 1 } });
+      if (!rebuildOrSay(ctx, cellId, { bits: { in: Math.floor(n), sel: b.sel ?? 1 } })) return;
       ctx.showToast(t('数据位宽 {count} 位（{ways} 路）', { count: Math.floor(n), ways: type === 'Mux' ? 1 << (b.sel ?? 1) : (b.sel ?? 1) }));
     } } });
     items.push({ label: t('选择位宽'), input: { value: String(b.sel ?? 1), placeholder: 'sel bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 5) { ctx.showToast(t('选择位宽必须是 1–5（最多 32 路）')); return; }
-      ctx.reconfigureCell(cellId, { bits: { in: b.in ?? 1, sel: Math.floor(n) } });
+      if (!rebuildOrSay(ctx, cellId, { bits: { in: b.in ?? 1, sel: Math.floor(n) } })) return;
       ctx.showToast(t('选择位宽 {count} 位 → {ways} 路输入', { count: Math.floor(n), ways: 1 << Math.floor(n) }));
     } } });
   }
@@ -175,24 +185,24 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       if (list.some((s) => !/^\d+$/.test(s))) { ctx.showToast(t('案件值只能是非负十进制整数')); return; }
       if (list.length > 32) { ctx.showToast(t('分支太多（上限 32 行）')); return; }
       const rows = list.length + (curDefault ? 1 : 0);
-      ctx.reconfigureCell(cellId, {
+      if (!rebuildOrSay(ctx, cellId, {
         inputs: list, default_input: curDefault,
         bits: { in: curBits.in ?? 4, sel: sparseSelBits(list, rows) },
-      });
+      })) return;
       ctx.showToast(t('稀疏选择器：{count} 个案件{extra}，共 {rows} 行', { count: list.length, extra: curDefault ? t(' + 默认分支') : '', rows }));
     } } });
     items.push({ label: curDefault ? t('去掉默认分支') : t('加默认分支（其他值走它）'), id: 'toggle-default-branch', action: () => {
       const rows = curCases.length + (curDefault ? 0 : 1);
-      ctx.reconfigureCell(cellId, {
+      if (!rebuildOrSay(ctx, cellId, {
         inputs: curCases, default_input: !curDefault,
         bits: { in: curBits.in ?? 4, sel: sparseSelBits(curCases, rows) },
-      });
+      })) return;
       ctx.showToast(curDefault ? t('已去掉默认分支') : t('已加默认分支：sel 不在案件表里时走这一路'));
     } });
     items.push({ label: t('数据位宽'), input: { value: String(curBits.in ?? 4), placeholder: 'bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('数据位宽必须是 1–32 的数字')); return; }
-      ctx.reconfigureCell(cellId, { inputs: curCases, default_input: curDefault, bits: { in: Math.floor(n), sel: curBits.sel ?? 1 } });
+      rebuildOrSay(ctx, cellId, { inputs: curCases, default_input: curDefault, bits: { in: Math.floor(n), sel: curBits.sel ?? 1 } });
     } } });
   }
   if (EXTEND_TYPES.includes(type)) {
@@ -201,12 +211,12 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     items.push({ label: t('输入位宽'), input: { value: String(ext.input), placeholder: 'input bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('输入位宽必须是 1–32 的数字')); return; }
-      ctx.reconfigureCell(cellId, { extend: { input: Math.floor(n), output: Math.max(Math.floor(n), ext.output ?? 1) } });
+      rebuildOrSay(ctx, cellId, { extend: { input: Math.floor(n), output: Math.max(Math.floor(n), ext.output ?? 1) } });
     } } });
     items.push({ label: t('输出位宽'), input: { value: String(ext.output), placeholder: 'output bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('输出位宽必须是 1–32 的数字')); return; }
-      ctx.reconfigureCell(cellId, { extend: { input: ext.input ?? 1, output: Math.max(ext.input ?? 1, Math.floor(n)) } });
+      if (!rebuildOrSay(ctx, cellId, { extend: { input: ext.input ?? 1, output: Math.max(ext.input ?? 1, Math.floor(n)) } })) return;
       ctx.showToast(t('已改为 {from} → {to} 位扩展', { from: ext.input, to: Math.max(ext.input ?? 1, Math.floor(n)) }));
     } } });
   }
@@ -225,7 +235,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       if (!widths.length || widths.some(x => !Number.isFinite(x) || x < 1 || x > 32)) {
         ctx.showToast(t('请填组数（如 4）或各组位宽（如 2,2,4），单组 1–32 位')); return;
       }
-      ctx.reconfigureCell(cellId, { groups: widths });
+      if (!rebuildOrSay(ctx, cellId, { groups: widths })) return;
       ctx.showToast(t('已重建为 {count} 组（共 {bits} 位）', { count: widths.length, bits: widths.reduce((a, b) => a + b, 0) }));
     } } });
   }
@@ -242,7 +252,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       const first = Math.min(a, b), last = Math.max(a, b);
       const count = last - first + 1;
       if (last > 63 || count > 64) { ctx.showToast(t('切片范围非法（位号 0–63，最多 64 位）')); return; }
-      ctx.reconfigureCell(cellId, { slice: { first, count, total: Math.max(sl.total ?? 4, last + 1) } });
+      if (!rebuildOrSay(ctx, cellId, { slice: { first, count, total: Math.max(sl.total ?? 4, last + 1) } })) return;
       ctx.showToast(t('已取第 {first}–{last} 位，共 {count} 位', { first, last, count }));
     } } });
     items.push({ label: t('总线总位宽'), input: { value: String(sl.total ?? 4), placeholder: 'total bits', onCommit: (v) => {
@@ -252,7 +262,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       // first+count 仍可能越过新 total（切片越界）。
       const first = Math.min(sl.first ?? 0, n - 1);
       const count = Math.min(sl.count ?? 1, n - first);
-      ctx.reconfigureCell(cellId, { slice: { first, count, total: Math.floor(n) } });
+      rebuildOrSay(ctx, cellId, { slice: { first, count, total: Math.floor(n) } });
     } } });
   }
   // Display7 固定 8 位段码（改位宽会让段码错乱），故不列入
@@ -318,7 +328,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       //   对象恒为 truthy ⇒ `toBigInt(signed)` 会把它错读成有符号（形状即语义）。
       items.push({ label: `${sgnOf() ? '√ ' : ''}${t('有符号')}`, id: 'signed', action: () => {
         const next = !sgnOf();
-        ctx.reconfigureCell(cellId, { signed: next });
+        if (!rebuildOrSay(ctx, cellId, { signed: next })) return;
         ctx.showToast(t('{name}：有符号＝{state}（器件已重建）', { name: sgnName, state: next ? t('开') : t('关') }));
       } });
     } else {
@@ -334,7 +344,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
           const next: Record<string, boolean> = { in1: sgnOf('in1'), in2: sgnOf('in2') };
           if (SHIFT_TYPES.includes(type)) next.out = sgnOf('out');
           next[k] = !next[k];
-          ctx.reconfigureCell(cellId, { signed: next });
+          if (!rebuildOrSay(ctx, cellId, { signed: next })) return;
           ctx.showToast(t('{name}：{pin} 有符号＝{state}（器件已重建）', { name: sgnName, pin: sgnLabel[k], state: next[k] ? t('开') : t('关') })
             + (andRule && !(next.in1 && next.in2) ? t('；两个操作数都有符号时才按有符号运算') : ''));
         } });
@@ -345,7 +355,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       if (SHIFT_TYPES.includes(type)) {
         items.push({ label: `${cell.get('fillx') ? '√ ' : ''}${t('移出空隙补 x')}`, id: 'fillx', action: () => {
           const next = !cell.get('fillx');
-          ctx.reconfigureCell(cellId, { fillx: next });
+          if (!rebuildOrSay(ctx, cellId, { fillx: next })) return;
           ctx.showToast(t('{name}：移出空隙补 x＝{state}（器件已重建）', { name: sgnName, state: next ? t('开') : t('关') }));
         } });
       }
@@ -358,13 +368,13 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     items.push({ label: t('数据位宽'), input: { value: String(nBits), placeholder: 'bits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 32) { ctx.showToast(t('数据位宽必须是 1–32 的数字')); return; }
-      ctx.reconfigureCell(cellId, { bits: Math.floor(n), abits, rdports: cell.get('rdports'), wrports: cell.get('wrports') });
+      if (!rebuildOrSay(ctx, cellId, { bits: Math.floor(n), abits, rdports: cell.get('rdports'), wrports: cell.get('wrports') })) return;
       ctx.showToast(t('存储器已重建为 {count} 位数据宽', { count: Math.floor(n) }));
     } } });
     items.push({ label: t('地址位宽'), input: { value: String(abits), placeholder: 'abits', onCommit: (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 1 || n > 12) { ctx.showToast(t('地址位宽必须是 1–12（最多 4096 字）')); return; }
-      ctx.reconfigureCell(cellId, { bits: nBits, abits: Math.floor(n), rdports: cell.get('rdports'), wrports: cell.get('wrports') });
+      if (!rebuildOrSay(ctx, cellId, { bits: nBits, abits: Math.floor(n), rdports: cell.get('rdports'), wrports: cell.get('wrports') })) return;
       ctx.showToast(t('存储器已重建为 {count} 字', { count: 1 << Math.floor(n) }));
     } } });
   }

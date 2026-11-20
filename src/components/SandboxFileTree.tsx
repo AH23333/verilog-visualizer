@@ -194,7 +194,11 @@ export default function SandboxFileTree({
         {isRenaming ? (
           <input
             autoFocus
-            defaultValue={localRename?.key === f.id ? localRename.value : baseName(f.name)}
+            // R521（G5）：行内改名只收**叶子名**——铅笔塞 baseName（旧形塞 f.name 全路径：
+            // 子文件夹里的档一开铅笔就是整条 `sub/a.v`，blur 未改提交＝全路径当叶子名、
+            // handleFileRenameCommit 按 dirOf 再嵌一层 `sub/sub/a.v`）。isRenaming 成立
+            // ⇒ localRename 必在且 key 相符（旧形的 else 兜底是死枝）。
+            defaultValue={localRename!.value}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               if (e.key === 'Enter') { onRenameCommit({ kind: 'file', key: f.id }, (e.target as HTMLInputElement).value); setLocalRename(null); }
@@ -209,7 +213,7 @@ export default function SandboxFileTree({
         )}
         {!isRenaming && (
           <button
-            onClick={(e) => { e.stopPropagation(); setLocalRename({ key: f.id, value: f.name }); }}
+            onClick={(e) => { e.stopPropagation(); setLocalRename({ key: f.id, value: baseName(f.name) }); }}
             title={t('重命名')}
             className="sb-rename-btn"
             style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 2px', opacity: 0.5, flexShrink: 0, display: 'inline-flex' }}>

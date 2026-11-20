@@ -162,11 +162,16 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
       // 原子落盘、⛔ 受快照 KEEP 剪枝）；⛔ 再逐档预读建快照（O(N) 预读＋展示列帽漏罩——
       // R497 那版只是把病情上屏，病根本在这摘）。
       pushReplaceUndo({ kind: 'host', query: session.query, replacement: session.replaceText, at: Date.now(), batchId: r.batchId });
+      // R521（G1）：宿主把「替换半途单档写炸」折进 Ok 信封（truncatedReason:"error"＋failedFile/
+      // failedReason＋batchId 照递）——这里照信封说话：点名炸的那颗，撤销照挂（batchId 在信封里），
+      // 照旧重搜（陈旧清单⛔ 继续可点单换）。⛔ 只把错误串当失败：已换的 N-1 档是真换了。
       onPatch({
         replaceBusy: false,
-        replaceNote: r.filesChanged > 0
-          ? t('已在 {m} 个文件替换 {n} 处（可撤销）。', { m: r.filesChanged, n: r.replacements })
-          : t('已在 {m} 个文件替换 {n} 处。', { m: r.filesChanged, n: r.replacements }),
+        replaceNote: r.truncatedReason === 'error'
+          ? t('替换在 {file} 上失败：{reason}——已换 {m} 个文件 {n} 处（可撤销）。', { file: r.failedFile ?? '', reason: r.failedReason ?? '', m: r.filesChanged, n: r.replacements })
+          : r.filesChanged > 0
+            ? t('已在 {m} 个文件替换 {n} 处（可撤销）。', { m: r.filesChanged, n: r.replacements })
+            : t('已在 {m} 个文件替换 {n} 处。', { m: r.filesChanged, n: r.replacements }),
       });
       run(session.query, session.opts);
     } catch (e) {

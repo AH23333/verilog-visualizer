@@ -360,10 +360,12 @@ export function bridgeSearchInProject(query: string, opts: SearchOptions): Promi
 
 /** `replaceInProject` 回包里一颗被改的文件（count＝该文件换了几处）。 */
 export interface ReplaceFileRow { file: string; count: number }
-/** `replaceInProject` 回包。`truncatedReason`＝"replace"|"scan"|"bytes"|null——
+/** `replaceInProject` 回包。`truncatedReason`＝"replace"|"scan"|"bytes"|"error"|null——
  *  哪颗帽咬下去点名哪颗（searchInProject 同族纪律⛔ 静默截断）。
  *  `batchId`（R501／wb37 §1 修法 2）：这趟替换起的宿主撤销批号（.vv/undo-batch/&lt;id&gt;
- *  写前字节逐档在册）——&gt;0 可打 undoReplaceBatch 整批盖回；0＝零改动（没有可撤销的批）。 */
+ *  写前字节逐档在册）——&gt;0 可打 undoReplaceBatch 整批盖回；0＝零改动（没有可撤销的批）。
+ *  `failedFile`/`failedReason`（R521·G1）：truncatedReason=="error"（替换半途单档写炸——
+ *  档被独占/盘满）时点名那颗＋宿主原话；其余恒 null。已换的档真被换了——batchId 照递，撤销照挂。 */
 export interface ReplaceReceipt {
   filesChanged: number;
   replacements: number;
@@ -373,6 +375,8 @@ export interface ReplaceReceipt {
   truncatedReason: string | null;
   scannedFiles: number;
   batchId: number;
+  failedFile: string | null;
+  failedReason: string | null;
 }
 /** 替换开关（SearchOptions 三颗＋include/exclude 文件 globs〔可选——缺省不交，⛔ 编形状〕）。 */
 export interface ReplaceOptions extends SearchOptions { include?: string[]; exclude?: string[] }

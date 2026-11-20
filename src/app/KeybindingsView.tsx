@@ -31,7 +31,7 @@ import { showNotice } from './notice';
 /** 宿主那句失败串原样上屏（ExplorerOps why 同款——裁 160）。 */
 const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
 
-export default function KeybindingsView(_props: IDockviewPanelProps) {
+export default function KeybindingsView(props: IDockviewPanelProps) {
   const [query, setQuery] = useState('');
   const [tick, bump] = useReducer((n: number) => n + 1, 0);
   const [captureFor, setCaptureFor] = useState<string | null>(null);
@@ -76,6 +76,19 @@ export default function KeybindingsView(_props: IDockviewPanelProps) {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [captureFor, effectiveEntries, platform, titleOf]);
+
+  // R521（G11）：捕获态是 window 级 keydown capture（抢**所有**键）——dockview 把这张脸
+  // 切到背景后它照样抢（别的 tab 敲键被吃、想改的那颗键死锁在看不见的脸上）。面板不可见
+  // /失活即退捕获：切走 tab＝onDidVisibilityChange(false)；同组点到邻面板＝
+  // onDidActiveChange(false)。点本页的改绑铅笔前必先激活本面板（mousedown 先于 click），
+  // 没有误退窗口。退＝清捕获与错误提示（⛔ 留半张脸）。
+  useEffect(() => {
+    if (captureFor === null) return;
+    const exit = () => { setCaptureFor(null); setCaptureErr(null); };
+    const dVis = props.api.onDidVisibilityChange((e) => { if (!e.isVisible) exit(); });
+    const dAct = props.api.onDidActiveChange((e) => { if (!e.isActive) exit(); });
+    return () => { dVis.dispose(); dAct.dispose(); };
+  }, [captureFor, props.api]);
 
   return (
     <div className="ide-kb" data-workbench-keybindings>

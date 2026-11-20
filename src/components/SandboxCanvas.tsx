@@ -1338,7 +1338,31 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     try { paper.model.getConnectedLinks(old).forEach((l: any) => l.remove()); } catch {}
     try { old.remove(); } catch {}
     const cell = spawnCell(type, pos.x, pos.y, String(snapshot.id), merged);
-    if (!cell) return null;
+    if (!cell) {
+      // R521（G6·失败回灌）：重建炸在 spawn（构造参数被 spawnCell 拒/类型不在注册表）——
+      // 走到这里老器件**已经删了**：旧形直接 return null＝用户的器件从图上消失（菜单臂
+      // 拿到 null 还照念成功 toast）。把老器件原样放回＋按 linkSpecs 接回刚摘的连线
+      // （id/引用不变，图＝没下过这刀），再交 DRC 收账；⛔ commit（盘上从未有过「消失」这态）。
+      try { paper.model.addCell(old); } catch { /* ignore */ }
+      for (const spec of linkSpecs) {
+        if (!spec.otherId || !spec.port) continue;
+        let ok = true;
+        try { ok = !!old.getPort?.(spec.port); } catch { ok = false; }
+        if (!ok) continue;
+        try {
+          const wireArgs: any = {
+            source: spec.isSrc ? { id: old.id, port: spec.port } : { id: spec.otherId, port: spec.otherPort },
+            target: spec.isSrc ? { id: spec.otherId, port: spec.otherPort } : { id: old.id, port: spec.port },
+            signal: 'x', netname: spec.netname,
+          };
+          if (spec.vertices) wireArgs.vertices = spec.vertices;
+          const live = new digitaljs.cells.Wire(wireArgs);
+          paper.model.addCell(live);
+        } catch { /* ignore */ }
+      }
+      scheduleDrcRef.current();
+      return null;
+    }
     try {
       if (snapshot.angle) cell.set('angle', snapshot.angle);
       if (snapshot.label != null) cell.set('label', snapshot.label);
@@ -1374,8 +1398,14 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (!busDlg) return;
     const n = Math.max(1, Math.floor(busTotal / Math.max(1, busGroupW)));
     const groups = Array.from({ length: n }, () => busGroupW);
-    reconfigureCell(busDlg.cellId, { groups });
+    // R521（G6）：重建炸＝回灌后老器件还在（reconfigureCell 失败臂已复原图）——只关弹窗
+    // 念失败，⛔ 照念成功方案（旧形不看回值）。
+    const rebuilt = reconfigureCell(busDlg.cellId, { groups });
     setBusDlg(null);
+    if (!rebuilt) {
+      showToast(t('重建失败：器件保持原样'));
+      return;
+    }
     showToast(t('{kind}：{count} 组 × {width} 位 = {total} 位', { kind: busDlg.type === 'BusGroup' ? t('合线器') : t('分线器'), count: n, width: busGroupW, total: n * busGroupW }));
   }, [busDlg, busTotal, busGroupW, reconfigureCell, showToast]);
 
@@ -3081,8 +3111,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       return;
     }
     const dir = dirOf(f);
+    // R521（G5）：行内改名只收**叶子名**——手输带来的路径段一律剥掉（旧形 `sub/叶名` blur
+    // ＝ dirOf 再嵌一层 `sub/sub/叶名`，仓库树套娃）；目录归属只由 dirOf 单一主人决定。
+    const leaf = name.split('/').pop() || name;
     // R101：同名去重交给 store（照抄编译模式的 ` (1)` 格式），不再用沙盒旧的 `_1` 后缀
-    sandboxStore.rename(tgt.key, dir ? dir + '/' + name : name);
+    sandboxStore.rename(tgt.key, dir ? dir + '/' + leaf : leaf);
     if (activeFile?.id === tgt.key) setActiveFile(sandboxStore.get(tgt.key));
     syncAfterFsOp();
   };
