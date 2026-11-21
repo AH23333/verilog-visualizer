@@ -9,6 +9,33 @@
 
 ---
 
+## [R536] — 2026-11-22 agent_oc 竞态批 R11-R12（zcode-found 15 号档乙组批四）
+
+> zcode-found 15 号档乙组「agent_oc 竞态批」两颗 P3 一批一提交（代码批 `3a5f5bf`＋散文批）
+> ——**本批销 R11/R12，15 号档乙组开放 4→2（R13/R15 在册）**，纯 Rust 批（零 TS 改动）：
+> **R11**（竞态·ordinal 预占）：run() 旧形取数（`prompt_count+1` 只读）与进一（写成功后
+> `+= 1`）分两次取 OC 锁、中间夹秒级 shadow_commit（git 全仓 add）⇒ 双轮落窗＝同 ordinal
+> 两颗检查点（revert 定位错位）＋last_sid 后写盖先写（空 sid 事件回填错窗＝前端按 sid
+> 过滤串窗）。修＝照 claim_pending_restore「查空＋占位一步」同款纪律做预占：新纯函数
+> `reserve_ordinal`（**读数＋进一＋last_sid 认领一次成形**），run 里 OC 锁整个包住、压在
+> shadow_commit 之前；写成功后的二次进一（撞号源）整段摘除；写失败＝write_locked 清单例，
+> 烧掉的号随实例走（下一轮 ensure 重建计数归零——不残留漂移）。**R12**（吞错·roster 形状
+> 坏与缺席同折）：ready 行名册段旧形 `unwrap_or_default`——models 字段形状坏＝整段折默认＋
+> modelsError 空串（「读坏了」屏上装「没读过」，两族不可分——对照 sidecar
+> parseProviderRoster 正本口径：形状不认＝error 如实交回，Rust 收侧没接住）。修＝新
+> `roster_from_ready`（缺席＝serde default 空——老 sidecar ⛔ 当错误喊；形状坏＝Err 臂照
+> 正本口径交回：空名册＋models_error 如实带原因〔截 200 字〕），读线程 ready 臂换吃。
+> 尺＝cargo 新三案（reserve_ordinal 行为案：认领即时/接连两轮不撞/rewound 回拨后续占；
+> run 源码钉四钉：预占在锁内＋压在慢工前＋落账＋二次进一已摘；roster_from_ready 行为案
+> 三分：形状坏/缺席/好形状＋wiring 两钉）＋既有 23 案零破坏。变异四刀全红全还原净（M1
+> 复辟旧形取数→源码钉红；M2 摘认领行→行为案红；M3 Err 臂复辟 default 吞错→行为案红；
+> M4 reader 复辟折叠→wiring 钉红）。摸底新观察登记：重启续会话后 prompt_count 归零 vs
+> server 消息续存断层（15 号档 R25 候选——sidecar 侧配合与 R13/R15 同批做）。
+> cargo **486/0/1**（基线 483/0/1 → +3 案）＋vitest **275 册 3183/3183**（平·零 TS 改动）＋
+> `pnpm build` 0（36.65s）＋ext build 0＋api:doc 0——五闸全绿。
+
+---
+
 ## [未发布 Unreleased] — Loomy 独立审查卷三（audit-2026-11-22c）：F3 销案（在途落地复跑 1/1 绿）＋F9 新案（空 catch 50 处全扫分桶——sandboxLoad 14 处真源字段吞错为 P2 候选）＋孤儿面扫描方法弃案教训（逐名 git grep O(n) 超时，改一次读索引内存比对）
 
 ---

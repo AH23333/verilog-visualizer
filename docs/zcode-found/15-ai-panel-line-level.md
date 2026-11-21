@@ -4,10 +4,11 @@
 - **本版更新②：R533 销账注记（2026-11-22）**——在岗代理已把乙组 **R3/R4 两颗（NDJSON 纪律批）施工销账**（R533 一批一提交 `7b7f1e6`，变异四刀全红全还原净；施工档＝wb-found 80 号）：读循环退役 `reader.lines()` 的 `Err(_) => break`（坏字节折 U+FFFD 续读），`MAX_AGENT_LINE`＝1MB 帧帽（与 mcpserver::MAX_LINE 同纪律，过帽说破丢弃后续帧照读）＋BOM/CRLF 对齐；顺手修 r527lifecycleBatch X11 跨午夜假红（时区日界）。**乙组开放 10→8（R5-R8/R11-R13/R15 在册）**
 - **本版更新③：R534 销账注记（2026-11-22）**——在岗代理已把乙组 **R5/R6 两颗（生命周期批）施工销账**（R534 一批一提交 `10e0c44`，变异四刀全红全还原净；施工档＝wb-found 81 号）：CURRENT/LAST_CLAUDE_SESSION 改**按根分槽**（`Mutex<Vec<(PathBuf, T)>>`＋`picked_at(root)`/`claude_resume_sid(slots, cwd)` 纯判据＋`set_config(root, args)` 换签名——同进程换根互顶/跨根 `--resume`/picked 跨根污染三脸齐闭）；prompt 帽 `prompt_arg_cap()`（Windows 30_000 字）＋`cap_prompt_arg`（chars().take() 截＝CJK 码点边界安全，✂ emit 说破）＋`spawn_failure_hint` 按错误类别说真话（NotFound→PATH／206→32K 按真因／else 报类别＋码）。**乙组开放 8→6（R7/R8/R11-R13/R15 在册）**
 - **本版更新④：R535 销账注记（2026-11-22）**——在岗代理已把乙组 **R7/R8 两颗（翻译保真批）施工销账**（R535 一批一提交 `8a42153`，变异四刀全红全还原净；施工档＝wb-found 82 号）：翻译表保真角四角（thinking→💭 text／system 分 subtype／parent_tool_use_id→parentToolUseId／%TEMP% 桥配置档每轮一颗＋两处收档）＋选区围栏动态加长 `fence_for`/`fenceFor` **双壳同修**（CommonMark 同款纪律——正文含 ``` 即破围栏的注入面闭，aider/bypass 姿态直达脸随刀拆除）；f1 旧案随刀翻新（thinking 旧口径→💭 新口径）。**乙组开放 6→4（R11-R13/R15 在册）——注入结构面全清**
+- **本版更新⑤：R536 销账注记（2026-11-22）**——在岗代理已把乙组 **R11/R12 两颗（agent_oc 竞态批）施工销账**（R536 一批一提交 `3a5f5bf`，纯 Rust 批零 TS 改动，变异四刀全红全还原净；施工档＝wb-found 83 号）：**R11** ordinal 预占＝新纯函数 `reserve_ordinal`（读数＋进一＋last_sid 认领一把锁一步——claim_pending_restore「查空＋占位一步」同款纪律），run 里 OC 锁整个包住、压在秒级 shadow_commit 之前，写成功后的二次进一（撞号源）整段摘除——双轮落窗同 ordinal 两检查点＋last_sid 后写盖先写（空 sid 事件回填错窗串窗）两脸齐闭；**R12** roster 形状坏与缺席不同折＝新 `roster_from_ready`（缺席＝serde default 空——老 sidecar ⛔ 当错误喊；形状坏＝Err 臂照 sidecar parseProviderRoster 正本口径交回：空名册＋models_error 如实带原因），读线程 ready 臂换吃。摸底新观察**登记 R25**（重启续会话后 prompt_count 归零 vs server 消息续存断层——sidecar 侧配合与 R13/R15 同批做）。**乙组开放 4→2（R13/R15 在册）**
 - 口径：**绝对只读**（本档由主控按在岗代理销账注记重构——已修条目按用户令**删去正文、只留批号**）；dist 实读版本＝@assistant-ui/react 0.15.32 / @assistant-ui/core 0.3.32 / react-markdown 10.1.0
-- **现役总量：开放 4 条（全 P3）＋处方/设计注 3（R9/R10/R18）＋阳性备案 2（F18/F24）**；已修销账 38 条（**P2×7 全清**——F1/F2/F3/R1/R2/R14/R21 全落刀）
+- **现役总量：开放 3 条（P3×2——R13/R15＋新案 R25）＋处方/设计注 3（R9/R10/R18）＋阳性备案 2（F18/F24）**；已修销账 40 条（**P2×7 全清**——F1/F2/F3/R1/R2/R14/R21 全落刀）
 
-## 销账台账（38 条，R507-R514＋R533-R535）
+## 销账台账（40 条，R507-R514＋R533-R536）
 
 | 条 | 批次 | 条 | 批次 |
 |---|---|---|---|
@@ -20,13 +21,14 @@
 | F21/F22 | R513 | R21/R22/R23 | R509 |
 | F16/F17/F23 | R514 | R3/R4 | R533 |
 | R5/R6 | R534 | R7/R8 | R535 |
+| R11/R12 | R536 | | |
 
 （销账明细原文见 git 历史 d4f8849 版 15 号档；每条销账均带行为级/变异验证钉——施工纪律在案。）
 
 ## 总评（R514 后现役判断）
 
 - **原两处最脆已收口**：取消竞态（F1 前置闸两道＋生成器抽导出供行为尺）与配对键（toolCallId 真源＋错误单通道）；claude 臂三颗协议押注（--verbose/变参旗标/result 失败脸）已按官方文档闭合，**真机 E2E 仍欠一次**（本机无 claude CLI——AGENT_PRODUCT_GAP 注记在案）。
-- **现役剩余面（甲组开放条已清零——F16 采集预算/F17 settled 持久账/F23 渲染恒定身份三颗均于 R514 销账；乙组 R3/R4 已于 R533 销、R5/R6 已于 R534 销、R7/R8 已于 R535 销——注入结构面全清）**：①资源/竞态小件（R11 ordinal 撞号/R15 roles 缓涨/R12 形状坏同折）；②两套账对账（undo-edit 包跨 rewind——R507 重构撤销面时已建单槽台账，对账半刀在册）。
+- **现役剩余面（甲组开放条已清零——F16 采集预算/F17 settled 持久账/F23 渲染恒定身份三颗均于 R514 销账；乙组 R3/R4 已于 R533 销、R5/R6 已于 R534 销、R7/R8 已于 R535 销、R11/R12 已于 R536 销——注入结构面全清）**：①sidecar 翻译完备性/资源小件（R13 permission.updated 同译/R15 roles 缓涨/R25 重启续会话 ordinal 断层——R536 摸底新登记）；②两套账对账（undo-edit 包跨 rewind——R507 重构撤销面时已建单槽台账，对账半刀在册）。
 - **安全面现读**：R14 收口（bash 默认 ask＋allowShell 开关）＋R21 四枪读面闸落地后，上一轮登记的成链攻击路径（注入→读外→送外）已断——claude 臂网络出口被旗标压死、opencode 臂 bash 进卡、读面出不去；R8 选区围栏动态加长（R535）后注入结构面在 aider/bypass 姿态下的直达脸也随刀拆除。
 
 ## 甲·前端链（开放条清零——仅余阳性备案 F24）
@@ -36,7 +38,7 @@
 **校准（阳性）**：头注 yield「全量快照即替换语义」经 dist 实读**成立**（local-thread-runtime-core.js:818+893）；ChatPanel 在统一壳不可达（CanvasApp.tsx:662 !embedded）＝休眠脸；两脸事件分发按 sid 各收各的无抢无丢。
 
 
-## 乙·Rust 栈（开放 R11-R13/R15＋处方 R9/重复标注 R10/设计注 R18）
+## 乙·Rust 栈（开放 R13/R15＋R25＋处方 R9/重复标注 R10/设计注 R18）
 **R3【P3·NDJSON】stdout 非 UTF-8/读错＝整轮静默截断** ✅（R533 销）——读循环退役 `reader.lines()` 的 `Err(_) => break`（一个坏字节跳出读循环、管道 drop 反噬 EPIPE、退出码 0 还折「成功 done」）；新 `read_ndjson_line`（fill_buf 按块扫 `\n`）＋`String::from_utf8_lossy`——坏字节折 U+FFFD 续读、前文无损；真 I/O 错仍 break＝管道真断归 close 兜底取真 status 报；EOF 半行也交一行（旧 `lines()` 最后行行为保持）。
 
 **R4【P3·NDJSON】超长单行无帧帽、BOM 无对齐** ✅（R533 销）——`MAX_AGENT_LINE`＝1MB（与 mcpserver::MAX_LINE 同纪律）：帧帽在**累计时**生效（fill_buf 按块累计，过帽即转丢弃模式只记账不存字节——峰值内存恒 ≤ 帽＋读缓冲），过帽行说破丢弃（带丢弃字节账）、后续帧照读（「连接照活」同款）；行首 BOM（U+FEFF）剥（旧形 BOM 行解析失败折 text 上屏冒充回答）、`\r\n` 都剥。
@@ -55,9 +57,11 @@
 
 **R10【05-P2-3 时序补全·重复标注】write_locked 锁死的具体时序**：sidecar stdin 读者注册在 waitServerReady(30s)＋会话建/恢复＋名册(4s) 之后＝冷启动最长 ~45s 无消费者；prompt＋现场块 >64KB 管缓冲（prompt 无帽 R6）时 agent_oc.rs:426 write_all 阻塞持 OC 锁——期间审批应答/停止钮/models/checkpoints/下轮 ensure 全堵。修法照 05 号档（term.rs:469 先取柄后写）。
 
-**R11【P3·竞态】run() 两次取锁夹秒级 shadow_commit＝双窗 ordinal 撞号＋last_sid 串线**：agent_oc.rs:484-494→495-524（git 全仓 add 秒级）→540→548-553；两枪落窗＝同 ordinal 两检查点＋后窗覆盖 last_sid（前端按 sid 过滤＝对话串窗）。修法：照 claim_pending_restore:705 的「查空＋占位一步」形状做 ordinal 预占。
+**R11【P3·竞态】run() 两次取锁夹秒级 shadow_commit＝双窗 ordinal 撞号＋last_sid 串线** ✅（R536 销）——ordinal 预占：新纯函数 `reserve_ordinal`（**读数＋进一＋last_sid 认领一次成形**），run 里 OC 锁整个包住、压在秒级 shadow_commit（git 全仓 add）之前；写成功后的二次进一（撞号源）整段摘除；写失败＝write_locked 清单例，烧掉的号随实例走（下一轮 ensure 重建计数归零——不残留漂移）；认领即时（写还没发生就已是本轮的——sidecar 启动期空 sid 错误族有主，r423 病形不复发）。
 
-**R12【P3·吞错】roster 形状坏与缺席同折**：agent_oc.rs:246 unwrap_or_default——models 字段形状坏＝整段折默认＋modelsError 空串（「没读过」与「读坏了」屏上不可分）。对照 sidecar parseProviderRoster:496-500 正本自己的口径（形状不认＝error 如实交回），Rust 收侧没接住。
+**R12【P3·吞错】roster 形状坏与缺席同折** ✅（R536 销）——新 `roster_from_ready`（缺席＝serde default 空——老 sidecar 不带这段 ⛔ 当错误喊；形状坏＝Err 臂照 sidecar parseProviderRoster 正本口径交回：空名册＋models_error 如实带原因〔「名册段形状不认（按空名册继续）：{err}」截 200 字〕），读线程 ready 臂换吃（旧形 `unwrap_or_default` 整段折默认＝「读坏了」屏上装「没读过」）。
+
+**R25【P3·竞态·R536 摸底新观察】重启续会话后 prompt_count 归零 vs server 消息续存断层**：sidecar 重启 ensure 重建＝prompt_count 从 0 起，但 opencode 会话从磁盘续回（消息还在）⇒ 重启后首轮检查点 user_ordinal=1 而 server 已有 N 条用户消息——revert 定位 `pickRevertUserMessage` 按第 ord 条用户消息点名＝重启后回滚指错消息。修法：ready 行带 server 现存用户消息数回拨 prompt_count（sidecar 侧配合——与 R13/R15 同批做）。
 
 ### sidecar/opencode-agent.mjs
 
