@@ -109,12 +109,6 @@ describe('i18n 内核：locale 归一（I18N_DESIGN §一）', () => {
         .toContain('initLocale();');
     }
   });
-
-  it('marker 复用串的两语一致性：en 译句必须包含 marker 译文（CanvasApp 检查 n.text.includes(t(未启动仿真))）', () => {
-    expect(WEB_EN['未启动仿真']).toBeTruthy();
-    expect(WEB_EN['电路存在悬空/成环的连线——未启动仿真。']).toContain(WEB_EN['未启动仿真']);
-    expect('电路存在悬空/成环的连线——未启动仿真。').toContain('未启动仿真');   // zh 原文侧天然成立（对偶说明）
-  });
 });
 
 describe('R245／#172：应用内即时换档（setLocale／subscribeLocale／applyLanguageSetting）', () => {

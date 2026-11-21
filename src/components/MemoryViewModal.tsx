@@ -83,7 +83,8 @@ export function MemoryViewModal({ cell, onClose }: Props) {
     setEditing(null); setDraft('');
   };
 
-  /** 批量填充全部字（运行中立即生效 + rows 同步） */
+  /** 批量填充全部字（运行中立即生效 + rows 同步）；展示帽 256 之外的字一并填——
+   *  「清零/全置 1」的「全部」＝整片内存（G9，22 号档），⛔ 只填看得见的前 256。 */
   const fillAll = (bit: '0' | '1') => {
     setRows(prev => prev.map(() => bit.repeat(bits)));
     if (mem) {
@@ -91,7 +92,8 @@ export function MemoryViewModal({ cell, onClose }: Props) {
         const v0 = mem.get(0);
         const Ctor = v0.constructor;
         const vec = bit === '1' ? Ctor.fromBin('1'.repeat(bits), bits) : Ctor.zeros(bits);
-        for (let a = 0; a < words; a++) mem.set(a, vec);
+        const total = 1 << Math.min(Math.max(abits, 1), 12); // 防御帽与 sandboxCellMenu.fillMem 同尺
+        for (let a = 0; a < total; a++) mem.set(a, vec);
         cell.trigger('manualMemChange', cell);
       } catch { /* ignore */ }
     }

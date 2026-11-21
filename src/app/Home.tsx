@@ -116,8 +116,12 @@ export default function Home() {
   // 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成；null＝没话要说）。
   const [openLine, setOpenLine] = useState<string | null>(null);
   const reportOpen = (r: OpenProjectOutcome): void => {
-    const bits = [r.honest, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
+    const bits = [r.honest, r.openError, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
     setOpenLine(bits.length ? bits.join('；') : null);
+  };
+  // G13（22 号档）：决策臂整条 rejects（桥读档/选框那头炸）＝⛔ unhandled rejection 静默——照实上屏。
+  const reportOpenFailure = (e: unknown): void => {
+    setOpenLine(t('打开工程没成：{e}', { e: String((e as Error)?.message ?? e).slice(0, 200) }));
   };
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
@@ -247,7 +251,7 @@ export default function Home() {
           {isDesktopShell() && (
             <section className="wsec" data-home-hero>
               <h2 className="wsec-title">{t('开始')}</h2>
-              <button className="wrow wrow-primary" data-home-open-folder onClick={() => void openProjectWindow().then(reportOpen)}>
+              <button className="wrow wrow-primary" data-home-open-folder onClick={() => void openProjectWindow().then(reportOpen).catch(reportOpenFailure)}>
                 <span className="codicon codicon-folder-opened" />{t('打开工程文件夹…')}
               </button>
               {/* B72：欢迎页四件套之「新建」（VS Code 欢迎页「新建文件」位——流程与右栏文档节同枪）。 */}
@@ -257,7 +261,7 @@ export default function Home() {
               {err && <p className="d" data-home-new-doc-note>{t('失败：')}{err}</p>}
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
-                  onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen)}>
+                  onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen).catch(reportOpenFailure)}>
                   <span className="codicon codicon-link" />{t('在新窗口打开当前工程目录')}
                 </button>
               )}
@@ -309,7 +313,7 @@ export default function Home() {
               <h2 className="wsec-title">{t('最近工程')}</h2>
               {recent.slice(0, 5).map((r) => (
                 <button key={r} className="recent-row" data-home-recent-item
-                  onClick={() => void openProjectWindow(plainPath(r)).then(reportOpen)}>
+                  onClick={() => void openProjectWindow(plainPath(r)).then(reportOpen).catch(reportOpenFailure)}>
                   <span className="codicon codicon-folder" />
                   <span className="recent-name">{baseName(r)}</span>
                   <span className="recent-path">{r}</span>

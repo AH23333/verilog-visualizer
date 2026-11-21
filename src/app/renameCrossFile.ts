@@ -222,7 +222,11 @@ export async function executeCheckedRename(): Promise<void> {
   pushRenameUndo({ word: session.word, newName: session.newName, at: Date.now(), entries: undoEntries });
   const parts = [t('已执行：{f} 个文件 {n} 处', { f: undoEntries.length, n: applied })];
   if (skippedN > 0) parts.push(t('{n} 处因扫描后内容动过被跳过', { n: skippedN }));
-  if (failed.length > 0) parts.push(t('{f} 个文件写失败', { f: failed.length }));
+  // G12（22 号档）：失败要点名——计数＋帽 3 个档名（多的用 …）；「用户逐颗开文件对照才知道
+  // 哪两颗没改成」的反面（05-P2-10「跳过的档本身是用户必须知道的事实」同判；
+  // externalDrop/ExplorerOps 的 slice(0,3)+… 同形）。
+  if (failed.length > 0) parts.push(t('{f} 个文件写失败', { f: failed.length })
+    + '：' + failed.slice(0, 3).join(t('、')) + (failed.length > 3 ? '…' : ''));
   state = { phase: 'done', session, checked: s.checked, result: parts.join('；') };
   emit();
 }

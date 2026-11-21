@@ -38,6 +38,9 @@ import { collectToFiles, stripBoundInlineJson, setBindingPolicy } from '../lib/g
 import { mountProjectPartSource, type MountedPartSource } from './partSourceMount';   // R465／#202 层1
 import { collectLegacyItems, markLegacyMigrated, dismissLegacyMigration } from './legacyMigration';
 import { useVscodeTheme } from '../hooks/useVscodeTheme';
+import { useTransientNote } from '../hooks/useTransientNote';   // G15（R523·22 号档）：格内瞬时注行唯一实现——⛔ 再手搓第六颗
+import { showNotice } from '../app/notice';   // G15：sticky/action 臂改壳级 noticeService（SandboxCanvas 同款）
+import type { NoticeHandle } from '../app/noticeService';   // 句柄类型（notice.ts 只转出口不转这颗类型）
 import PartSearchDialog from '../components/PartSearchDialog';
 import { partSearchRegistry, isCanvasFindKey } from '../lib/partSearch';
 import { SIM_SPEED_DEFAULT_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（两模式默认同值 10ms）
@@ -113,18 +116,15 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
   useEffect(() => { setWaveEpoch((e) => e + 1); }, [viewJson]);
 
   // ---- 轻量提示条（旧 status bar message 的残体：引擎被坏线停了、复制落盘反馈等）----
-  // action（R212·§4#2 收尾）：导出成功那条告示条上的「打开所在目录」——落点由宿主自己记，
-  // 桥上⛔ 传路径（那道「只许开工程根以内」的闸收成更强的一颗：根本没有路径可收）。
-  const [notice, setNotice] = useState<{ text: string; sticky?: boolean; action?: { label: string; run: () => void } } | null>(null);
+  // G15（R523·22 号档）收编：transient 臂走 useTransientNote（格内瞬时注行唯一实现，
+  // ⛔ 再手搓第六颗计时器）；sticky/action 臂（导出成功「打开所在目录」、引擎报错）
+  // 改壳级 noticeService——「action/sticky 只显式覆盖」口径（N2）取代旧 flash() 换条
+  // 顺带清掉 sticky 条及其按钮的手搓互吞。
+  const { note: noticeLine, flashNote: flash, clearNote: clearNoticeLine } = useTransientNote(6000);
   // 画布右键菜单（openCanvasMenuAt 填充，ContextMenu 点外/Esc 自关）
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flash = useCallback((text: string) => {
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(null), 6000);
-    setNotice({ text });
-  }, []);
-  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
+  // 「未启动仿真」sticky 臂的 noticeService 句柄（running 恢复时按它撤——句柄可撤销与 quickInput 同范式）
+  const simStopNoteRef = useRef<NoticeHandle | null>(null);
   useEffect(() => {
     if (restored) return;   // R202 束2：起手还原的是上次会话的留档，「这份源码没能编译」⛔ 跟着上屏（源码可能早已改好）
     const error = problems.find((problem) => problem.severity === 'error');
@@ -154,10 +154,9 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
     setEntryName(typeof job === 'function' ? sourceName : job.entryName || 'circuit');
     setPreviewSub(null);
     setSimPaused(false);
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    setNotice(null);
+    clearNoticeLine();   // G15：transient 臂清位（sticky/service 臂按自家口径——⛔ 手搓互吞）
     void compile(job, cfgRef.current?.compile?.topModule, sourceName);
-  }, [compile]);
+  }, [compile, clearNoticeLine]);
 
   // ---- R164 桌面壳自取源编译：URL 带 `?src=` ⇒ 画布自己算闭包 ----
   // `{vvh:'push',op:'compile'}` 只有 VS Code 的编译面板会发（那颗按钮长在 .v 编辑器标题栏），
@@ -247,22 +246,23 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
     if ('savedAs' in r) {
       // 导出成功的告示条长住＋带「打开所在目录」（R212·§4#2 收尾·一键开目录）：
       // 桥上⛔ 传路径（落点只在宿主手里）；浏览器档（hostId 'browser'）没有系统文件管理器＝不长钮。
-      if (noticeTimer.current) clearTimeout(noticeTimer.current);
-      setNotice({
-        text: t('已导出：{path}', { path: r.savedAs })
+      // G15（R523）：sticky/action 臂走壳级 noticeService（队列不互吞、点击即关＝旧
+      // data-canvas-notice 手搓 sticky 的「flash 换条清按钮」病根摘除，SandboxCanvas 同款）。
+      showNotice(
+        t('已导出：{path}', { path: r.savedAs })
           // R299／#192：另存框里挑中一份已存在的档＝覆盖，那份旧文被写前快照网留下了——不说，用户就
           // 永远不知道自己刚弄丢过什么（`snapshot` 那颗键从 R284 起在回包里，直到今天才有人念）。
           + (r.snapshot !== null ? t('（覆盖了那份档，旧文留在第 {n} 版）', { n: r.snapshot }) : ''),
-        sticky: true,
-        action: hostId() === 'vscode' ? {
-          label: t('打开所在目录'),
-          run: () => {
-            setNotice(null);
-            getHost().then((h) => h.revealLastExport()).catch((e) =>
-              flash(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
-          },
-        } : undefined,
-      });
+        {
+          sticky: true,
+          action: hostId() === 'vscode' ? {
+            label: t('打开所在目录'),
+            run: () => {
+              getHost().then((h) => h.revealLastExport()).catch((e) =>
+                flash(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
+            },
+          } : undefined,
+        });
       return;
     }
     if (r.notSaved === 'noCircuit') flash(t('画布上没有电路可导出。'));
@@ -414,15 +414,17 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
   // ---- Canvas 回调（App.tsx L618/713/761/771 同名残体）----
   const handleCanvasError = useCallback((msg: string) => {
     console.warn('[Canvas]', msg);
-    setNotice({ text: msg, sticky: true });
+    // G15：sticky 臂走 noticeService（点击即关；⛔ 自动消失——引擎报错这件事必须被看见）
+    showNotice(msg, { sticky: true, severity: 'warn' });
   }, []);
 
   const handleCanvasRunningChange = useCallback((running: boolean) => {
     if (running) {
       // 引擎报"在跑"就抹掉"没起来"的提示；编译错误不归这里管（在 Problems 里）
-      setNotice((n) => (n?.sticky && n.text.includes(t('未启动仿真')) ? null : n));
+      if (simStopNoteRef.current) { simStopNoteRef.current.dismiss(); simStopNoteRef.current = null; }
     } else {
-      setNotice({ text: t('电路存在悬空/成环的连线——未启动仿真。'), sticky: true });
+      if (simStopNoteRef.current) simStopNoteRef.current.dismiss();
+      simStopNoteRef.current = showNotice(t('电路存在悬空/成环的连线——未启动仿真。'), { sticky: true, severity: 'warn' });
     }
   }, []);
 
@@ -683,27 +685,20 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
         />
       )}
 
-      {/* 轻量提示条（引擎被坏线停了 / 复制落盘反馈）；导出成功那条带「打开所在目录」（R212） */}
-      {notice && (
+      {/* 轻量提示条（引擎被坏线停了 / 复制落盘反馈）；G15（R523）：transient 臂＝
+          useTransientNote 的注行；导出成功那条 sticky＋「打开所在目录」已迁壳级 noticeService
+          （右上角栈，点击即关）——两臂分家后 flash 换条⛔ 再互吞 sticky 条的按钮。 */}
+      {noticeLine !== null && (
         <div data-canvas-notice style={{
           position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 25,
           maxWidth: '70%', padding: '6px 12px', borderRadius: 6,
-          display: 'flex', alignItems: 'center', gap: 8,
           background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
           /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
            * light 同色 1.00:1 字不可见。 */
           color: 'var(--vv-fg-on-warning-banner, #ffffff)', fontSize: 'var(--fs-xs)',
           boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
         }}>
-          <span>{notice.text}</span>
-          {notice.action && (
-            <button onClick={notice.action.run} style={{
-              padding: '2px 10px', border: 'none', borderRadius: 6, cursor: 'pointer',
-              background: 'var(--vscode-button-background, var(--accent))',
-              color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600, fontSize: 'var(--fs-xs)',
-              whiteSpace: 'nowrap',
-            }}>{notice.action.label}</button>
-          )}
+          <span>{noticeLine}</span>
         </div>
       )}
 

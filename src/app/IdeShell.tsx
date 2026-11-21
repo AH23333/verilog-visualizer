@@ -2319,8 +2319,12 @@ export default function IdeShell() {
   // 批次⑭／§6-B：开窗决策那句上屏（诚实回退／记住没写成；取消＝⛔ 说话）。
   const reportOpenWindow = (r: OpenProjectOutcome): void => {
     if (r.canceled) return;
-    const bits = [r.honest, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
-    if (bits.length) showNotice(bits.join('；'), { severity: r.swapError ? 'error' : 'warn' });
+    const bits = [r.honest, r.openError, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
+    if (bits.length) showNotice(bits.join('；'), { severity: r.swapError || r.openError ? 'error' : 'warn' });
+  };
+  // G13（22 号档）：决策臂整条 rejects＝⛔ unhandled rejection 静默——照实 toast。
+  const reportOpenFailure = (e: unknown): void => {
+    showNotice(t('打开工程没成：{e}', { e: String((e as Error)?.message ?? e).slice(0, 200) }), { severity: 'error' });
   };
   // 批次 A1：命令上下文——每渲染重建（壳态真源仍在本组件，注册表⛔ 反向 import 壳），ctxRef 持最新：
   // 全局 keydown 只挂一次，经 ctxRef 现读（⛔ 把 api/status 焊进闭包＝旧值漂移）。
@@ -2339,8 +2343,8 @@ export default function IdeShell() {
     //  由 onKey 现读 getActiveRequest（notify 只催 Layer 重渲染，壳的 ctx 不跟着重算，⛔ 读旧账）。
     modalOpen: palette.open || settingsOpen,
     // 批次⑭／§6-B：开工程两臂走那颗共用决策（⛔ 直调 vvh_open_project 各开各的）；诚实回退那句上屏。
-    openProject: () => { void openProjectWindow().then(reportOpenWindow); },
-    reopenProject: () => { void openProjectWindow(status?.projectRoot ?? undefined).then(reportOpenWindow); },
+    openProject: () => { void openProjectWindow().then(reportOpenWindow).catch(reportOpenFailure); },
+    reopenProject: () => { void openProjectWindow(status?.projectRoot ?? undefined).then(reportOpenWindow).catch(reportOpenFailure); },
     // B45：project.openRecent——快选最近清单（桌面宿主 vvh_recent_projects 直读⛔ 编历史；读不出/
     //  空账＝照实说）＋openProjectWindow 同一颗开窗决策（reportOpenWindow 同一颗上屏）。
     openRecent: () => {

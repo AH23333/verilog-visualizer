@@ -98,7 +98,6 @@ export default function SandboxFileTree({
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [dragOverFolder, setDragOverFolder] = useState<string | null>(null);
   const [dragOverRoot, setDragOverRoot] = useState(false);
-  const dragDepth = useRef(0);
   // 审查 N1：被拖文件夹路径的拖拽期共享态——dragover 事件读不到 getData（HTML5 安全限制，
   // 只有 drop 能读），非法落点（拖到自己/自己后代）的 hover 判据只能从这里取。dragstart 写、
   // onDragEnd 清。⛔ 判不了＝旧码对任何文件夹行都给 dropEffect='move'＋虚线高亮＝可落假脸，
@@ -152,6 +151,7 @@ export default function SandboxFileTree({
       if (dragging && (path === dragging || path.startsWith(dragging + '/'))) return;
       e.preventDefault(); e.stopPropagation();
       e.dataTransfer.dropEffect = 'move';
+      setDragOverRoot(false);   // G16：落点是文件夹＝根虚线让位（同屏双亮的反面；stopPropagation 挡住根的重置位）
       setDragOverFolder(path);
     },
     onDragLeave: () => setDragOverFolder((c) => (c === path ? null : c)),
@@ -162,7 +162,7 @@ export default function SandboxFileTree({
     },
   });
 
-  const onDragEnd = () => { setDragOverFolder(null); setDragOverRoot(false); dragDepth.current = 0; draggingFolderRef.current = null; };
+  const onDragEnd = () => { setDragOverFolder(null); setDragOverRoot(false); draggingFolderRef.current = null; };
 
   const inputStyle: React.CSSProperties = {
     flex: 1, minWidth: 0, background: 'var(--input-bg)', color: 'var(--text)',
@@ -293,13 +293,17 @@ export default function SandboxFileTree({
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
         e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-        dragDepth.current++; setDragOverRoot(true);
+        // G16（22 号档）：dragover 只置位（幂等）——旧 dragDepth 按 dragover 连发 ++／dragleave
+        // 跨边界 --，悬停文件行几秒计数就漂到几十，移进文件夹行恒 >0＝根虚线与文件夹高亮
+        // 同屏常亮直到 drop。清位归 dragleave（离根）／drop／dragend 三口。
+        setDragOverRoot(true);
       }}
-      onDragLeave={() => {
-        if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragOverRoot(false); }
+      onDragLeave={(e) => {
+        // 只有「真离开根容器」才清（target===currentTarget；子行间挪动的 dragleave 是冒泡噪声）。
+        if (e.target === e.currentTarget) { setDragOverRoot(false); setDragOverFolder(null); }
       }}
       onDrop={(e) => {
-        e.preventDefault(); setDragOverRoot(false); dragDepth.current = 0;
+        e.preventDefault(); setDragOverRoot(false); setDragOverFolder(null);
         applyDrop(readDrop(e), '');
       }}
       style={{

@@ -1248,7 +1248,7 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
     expect(defsCode, 'Ctrl+Shift+P＝命令模在册').toContain("base: 'Mod+Shift+P'");
     expect(defsCode, 'Ctrl+P＝文件模在册').toContain("base: 'Mod+P'");
     expect(defsCode, 'Ctrl+B＝侧栏 toggle（VS Code 缺省）在册').toContain("base: 'Mod+B'");
-    expect(shellCode, '命令接真通道：打开工程走那颗共用决策主人（批次⑭：⛔ 直调 command 各开各的）').toContain('openProject: () => { void openProjectWindow().then(reportOpenWindow); }');
+    expect(shellCode, '命令接真通道：打开工程走那颗共用决策主人（批次⑭：⛔ 直调 command 各开各的；R523·G13 加 catch 臂）').toContain('openProject: () => { void openProjectWindow().then(reportOpenWindow).catch(reportOpenFailure); }');
     expect(read('src/app/openWindowDecision.ts'), '真通道住在决策主人里（无 root＝挑目录框・有 root＝直开）').toContain("desktopInvoke('vvh_open_project', root ? { root } : {})");
     expect(shellCode, '文件快开走 ideBus src 档').toContain("kind: 'src', path: rel");
     expect(shellCode, '文件快开走 ideBus doc 档').toContain("kind: 'doc', path: rel");

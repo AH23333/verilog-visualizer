@@ -265,10 +265,17 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       <HomeLink />
       {/* R466（用户验收⑥）：壳内面板摘设置浮钮（embedded）——设置走顶部菜单与活动栏齿轮；独立页照旧。 */}
       {!embedded && <SettingsDock top={56} />}
+      {/* R523（22 号档 G14）：三张错误脸从「同位 fixed 互遮（z90/91/92 只有最顶可读可关）」
+          改一张纵排容器——并发时逐张可读、逐张可关（16 号档 U13 浮层栈账的局部先手；
+          跨面板的 fixed 逃逸归那张大账）。各脸 data- 锚与「知道了」收条原样保留（活闸按锚认脸）。 */}
+      {(saveErr || saveRefused || bindFail || (bindNote && !bindFail)) && (
+        <div data-doc-error-stack style={{
+          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 92,
+          display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6, maxWidth: '86%',
+        }}>
       {saveErr && (
         <div data-doc-save-error style={{
-          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 90,
-          display: 'flex', alignItems: 'center', gap: 10, maxWidth: '86%', padding: '6px 12px',
+          display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px',
           background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6,
           color: 'var(--danger)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
         }}>
@@ -280,8 +287,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       {/* R200／#140：策略拒的那张脸（黄＝"这条线关着"，⛔ 红＝"东西丢了"）。⛔ 自动消失，给一颗就地确认。 */}
       {saveRefused && (
         <div data-doc-refused style={{
-          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 91,
-          display: 'flex', alignItems: 'center', gap: 10, maxWidth: '86%', padding: '6px 12px',
+          display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px',
           background: 'rgba(204,167,0,0.14)', border: '1px solid var(--vscode-editorWarning-foreground, #cca700)',
           borderRadius: 6, color: 'var(--vscode-editorWarning-foreground, #cca700)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
         }}>
@@ -293,8 +299,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           ⛔ 自动消失，给一颗就地确认——与那颗"盘盖回"的红条分开：那句会谎称"你刚才改的没保住"。 */}
       {bindFail && (
         <div data-doc-bindfail style={{
-          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 92,
-          display: 'flex', alignItems: 'center', gap: 10, maxWidth: '86%', padding: '6px 12px',
+          display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px',
           background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6,
           color: 'var(--danger)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
         }}>
@@ -303,16 +308,18 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         </div>
       )}
       {/* R299／#192：那条绑定写进了哪颗档（中性・自己退）。⛔ 与红条同一时刻摆两张：
-          红条记的是损失（要留住），这条记的是落点（看过就该让位）——同时出现时留红的那句。 */}
+          红条记的是损失（要留住），这条记的是落点（看过就该让位）——同时出现时留红的那句。
+          G14（R523）：搬进纵排容器——⛔ 与错误脸同位 fixed 互遮。 */}
       {bindNote && !bindFail && (
         <div data-doc-bindsaved style={{
-          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 92,
           maxWidth: '86%', padding: '6px 12px', borderRadius: 6,
           background: 'var(--bg-elevated)', border: '1px solid var(--border)',
           color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
         }}>
           <span>{bindNote}</span>
         </div>
+      )}
+      </div>
       )}
       {/* R289／#191：入口常驻在画布角上——网罩了而⛔ 长出按钮＝用户还是只能对着日志猜（这条线欠的就是这一格）。
           R297／#195：那颗钮与那张单子搬进 `SnapshotEntry`（编译画布挂同一颗：坐标／选择器⛔ 两处各写一遍＝#153 那一族）。 */}

@@ -472,6 +472,11 @@ export function overlayAnnotations(paper: any, djs: any, savedCells: any[] | und
       if (c.size) cell.prop('size', c.size);
       if (c.angle) cell.prop('angle', c.angle);
       if (c.mirror) cell.prop('mirror', c.mirror);
+      // G10（22 号档）：第三条还原路补角——另两条（sandboxSerialize 存、sandboxLoad 还）
+      // 都带 noteFontScale/noteUserSized；这条叠加路漏了 ⇒ 展开图里的便签 noteScaleOf
+      // 回落 1 ＝ 盒子按存档 size 放大、字号按 1 画（字小框大）。
+      if (c.noteUserSized) cell.set('noteUserSized', true);
+      if (Number(c.noteFontScale) > 0) cell.set('noteFontScale', Number(c.noteFontScale));
       paper.model.addCell(cell);
       if (c.mirror && (c.mirror.h || c.mirror.v)) applyMirror(cell, paper);
       n++;

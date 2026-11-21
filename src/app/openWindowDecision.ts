@@ -38,6 +38,8 @@ export interface OpenProjectOutcome {
   canceled: boolean;
   /** 诚实回退那句（选中"本窗口"而换根不可用/拿不到具体路径时非空）。 */
   honest?: string;
+  /** 新窗那一枪宿主拒了（G13，22 号档）：spawn 失败折进回执——⛔ fire-and-forget＝点了没反应＋unhandled rejection。 */
+  openError?: string;
   /** 「记住我的选择」没写成时宿主/盘那句（写成了＝undefined）。 */
   rememberWhy?: string;
   /** 换根失败那句（按 why 小码折出的可操作文案；旧根原样保留）。 */
@@ -66,6 +68,16 @@ async function rememberWindowMode(kind: OpenKind, choice: 'newWindow' | 'current
   return writeWindowMode(kind, modeForRememberedChoice(choice));
 }
 
+/** 新窗那一枪：await＋catch（G13，22 号档）——宿主拒单折进回执（out.openError），
+ *  ⛔ fire-and-forget＝「点了没反应」＋unhandled rejection。 */
+async function spawnNewWindow(root: string | undefined, out: OpenProjectOutcome): Promise<void> {
+  try {
+    await desktopInvoke('vvh_open_project', root ? { root } : {});
+  } catch (e) {
+    out.openError = String((e as { message?: string })?.message ?? e).slice(0, 200);
+  }
+}
+
 /**
  * 「本窗口打开」那一臂：closeGuard → `swap_project_root` → 成功（重置走 IdeShell 的 root-swapped 事件腿）
  * ／失败（可操作文案，旧根原样可用）／命令不在场（诚实回退再走新窗）。
@@ -73,9 +85,10 @@ async function rememberWindowMode(kind: OpenKind, choice: 'newWindow' | 'current
  * 桥/命令缺席（旧壳）——⛔ 拿一句"暂未支持"盖三种事实。
  */
 async function swapInCurrentWindow(root: string | undefined, out: OpenProjectOutcome): Promise<OpenProjectOutcome> {
-  const honestFallback = (why?: string): OpenProjectOutcome => {
-    desktopInvoke('vvh_open_project', root ? { root } : {});
-    out.honest = why ?? t('本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。');
+  const honestFallback = async (why?: string): Promise<OpenProjectOutcome> => {
+    await spawnNewWindow(root, out);
+    // 新窗那枪拒了＝⛔ 谎称「已在新窗口打开」（openError 自己会说）。
+    out.honest = why ?? (out.openError ? undefined : t('本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。'));
     return out;
   };
   if (!root) {
@@ -126,6 +139,6 @@ export async function openProjectWindow(root?: string): Promise<OpenProjectOutco
   const out: OpenProjectOutcome = { canceled: false };
   if (remember) out.rememberWhy = await rememberWindowMode('folder', decision as 'newWindow' | 'currentWindow');
   if (decision === 'currentWindow') return swapInCurrentWindow(root, out);
-  desktopInvoke('vvh_open_project', root ? { root } : {});
+  await spawnNewWindow(root, out);
   return out;
 }

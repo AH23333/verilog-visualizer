@@ -285,11 +285,18 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
         const Ctor = v0.constructor;
         const nBits = Number(cell.get('bits')) || 1;
         const vec = bit === '1' ? Ctor.fromBin('1'.repeat(nBits), nBits) : Ctor.zeros(nBits);
-        const words = Math.min(1 << (Number(cell.get('abits')) || 2), 256);
+        // G9（22 号档）：地址位宽输入面帽 1–12（上文「地址位宽」输入口）⇒ 4096 字内
+        // 「全部」是真全部——旧帽 256 让 abits≥9 的「内存全部置 1」只动 1/16 还谎报全量。
+        // 12 位之外（手改 .djs 的荒谬 abits）防御帽 4096＋toast 诚实折头。
+        const abitsN = Math.floor(Number(cell.get('abits')) || 2);
+        const words = 1 << Math.min(Math.max(abitsN, 1), 12);
         for (let a = 0; a < words; a++) mem.set(a, vec);
         cell.trigger('manualMemChange', cell);
         ctx.commit();
-        ctx.showToast(bit === '1' ? t('内存已全部置 1') : t('内存已清零'));
+        const beyond = abitsN > 12;
+        ctx.showToast(bit === '1'
+          ? (beyond ? t('内存已置 1（地址位宽超常，仅前 4096 字）') : t('内存已全部置 1'))
+          : (beyond ? t('内存已清零（地址位宽超常，仅前 4096 字）') : t('内存已清零')));
       } catch { ctx.showToast(t('填充失败')); }
     };
     items.push({ label: t('查看 / 编辑内存'), id: 'mem-edit', hint: '▶', action: () => {
