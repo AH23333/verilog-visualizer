@@ -9,6 +9,33 @@
 
 ---
 
+## [R539] — 2026-11-22 fs 事件链批 E11-E12（zcode-found 19 号档批三）
+
+> zcode-found 19 号档「fs 事件链批」两颗 P3 一批一提交（代码批 `f34201b`＋散文批）
+> ——**本批销 E11/E12，19 号档 fs 链两案清账**（P3 剩 4：E3-E6「闭包镜像批」）：
+> **E11**（Err 支丢事件·溢出静默吞）：收账循环外圈 `Ok(Err(e))` 只 eprintln——
+> notify 的 Windows 后端 ReadDirectoryChangesW **缓冲溢出**就走 Err（＝「事件已丢」
+> 的真实报法），丢失批次没有任何 fsChanged 出门 ⇒ 清单/符号索引/画布 autoRecompile
+> 全停在旧盘面还装新鲜。修＝Err 也走事件同一条窗合并与收尾路（丢的事件内容未知 ⇒
+> 通用腿必发、表腿保守按摸过算——折叠视图多刷一发白刷，⛔ 漏表拍；误报无害）；
+> 窗内 `Ok(Err(_)) => {}` 空臂同病同修。收账循环抽 `run_watch_loop`（rx 面用具体
+> mpsc 通道）——测试手搓同款通道直喂 Err 支（生产通道只在 notify 回调里有人发，
+> 真溢出不可指令复现）。
+> **E12**（搜索无失效腿·旧盘面照片）：fsChanged 扇出四腿（reload 防抖/quickDirty/
+> invalidateSymbolIndex/notifyFsTick）无搜索腿，SearchView 只有换根才清会话 ⇒
+> 外部改盘后命中集是旧盘面的照片——点陈旧行号/死档还挂清单。修＝扇出第五腿抬
+> `stale` 旗（有回包才抬；stale 只标记 ⛔ 清结果——腿住壳主 ⛔ 视图〔视图随侧栏
+> 卸载重挂，订阅住视图＝关着期间失效拍全丢〕）＋SearchView 横幅照实说＋一键重搜
+> ＋新回包落地即清。替换两路不用禁（单个＝落笔前内容验证；全部＝宿主重扫）。
+> 尺＝cargo 两新案（手搓通道直喂；窗 400ms 轮询 2s 上限）＋vitest 五钉
+> （r539fsEventChain 新册——node 无 jsdom，行为级红不可达）。变异三刀全红
+> 全还原净（M1 外圈 Err 臂吞掉→案 1 红〔2.00s＝轮询到期病理复现〕；M2 窗内
+> Err 还原空臂→案 2 红〔tables 0≠1〕；M3 摘 IdeShell 第五腿→腿钉红）。
+> cargo 489/0/1（487 基线 → +2 案）＋vitest 276 册 3201/3201（3196 基线 → +5 案）
+> ＋build 0＋ext build 0＋api:doc 0。施工档＝wb-found 86 号。
+
+---
+
 ## [R538] — 2026-11-22 编译 worker 链批 E7-E8-E9（zcode-found 19 号档批二）
 
 > zcode-found 19 号档「编译 worker 链批」三颗 P3 一批一提交（代码批 `700874f`＋散文批）

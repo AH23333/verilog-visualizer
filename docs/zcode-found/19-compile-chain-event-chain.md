@@ -4,13 +4,14 @@
 - 口径：**绝对只读**；编译链（shared/compileClosure.ts 242 行 JS 正本 × protocol.rs closure_job Rust 镜像**逐行对账**＋verilog.ts 513 行 worker 管线＋useHostCompile/bridgeCompile/autoRecompile）＋fs 事件链（main.rs watcher→fsChanged→消费方扇出）＋懒装载（globals.ts）；防重复基线＝02/03/14/15/16/17 号档＋VERIFY-R468；已修不重报＝R152 绑定权威、双读收口（dfa0d54）、R452、worker 化、CO-H1 看门狗、R468 nonce/指纹
 - **本版更新：R518 销账注记（2026-11-20）**——在岗代理已把本档 **三条 P2（E1/E2/E10）全部施工销账**（P2 清零；R518 两提交——代码批 `2a43478`＋散文批；变异五刀 M1-M5 全红全还原净；施工档＝wb-found 65 号）：①三条 P2 各收账留批号；②总评两段注记（双引擎分歧两颗已补齐、竞窗双输已闭合）；③排期建议 1-2 勾销。余 P3 × 9（E3-E9/E11/E12）在册
 - **本版更新：R538 销账注记（2026-11-22）**——在岗代理已把本档 **「编译 worker 链批」三颗 P3（E7/E8/E9）全部施工销账**（R538 代码批 `700874f`；变异三刀 M1-M3 全红全还原净；施工档＝wb-found 85 号）：①三案各收账留批号；②总评「最脆一环」段收口注记（E10 之后 E9 也闭合——两颗脸全清）；③排期建议 3 勾销、4 去 E8。余 P3 × 6（E3-E6/E11/E12）在册
-- **总计 12 条：P2 × 3（E1/E2/E10，R518 全销），P3 × 9（E7/E8/E9 R538 销，余 6）**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**（R518 后 E1/E2 分歧归零）
+- **本版更新：R539 销账注记（2026-11-22）**——在岗代理已把本档 **「fs 事件链批」两颗 P3（E11/E12）全部施工销账**（R539 代码批 `f34201b`；变异三刀 M1-M3 全红全还原净；施工档＝wb-found 86 号）：①两案各收账留批号；②总评 fs 链段收口注记（丢事件面＋搜索陈旧两颗小刀全清）；③排期建议 4 去 E11/E12。余 P3 × 4（E3-E6「闭包镜像批」）在册
+- **总计 12 条：P2 × 3（E1/E2/E10，R518 全销），P3 × 9（E7/E8/E9 R538 销，E11/E12 R539 销，余 4）**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**（R518 后 E1/E2 分歧归零）
 
 ## 总评（编译链总体判断）
 
 **双引擎一致率 ≈80%，核心语义面 100% 同构**（绑定权威/三层键回落/五族错误文案逐字同串/链折叠/TOCTOU 快照/去重/合成名/parse 三族手写镜像——逐点核过等价）。分歧全部集中在**「JS 先修、Rust 镜像没跟」一族**：E1 是 R482 收口没随镜像（且 Rust 注释自称照抄，钉死过期快照——正是 A-2 族的经典形状）；E2 是 R481/#224 的 IO 归一化没进 Rust 名册且无两壳夹具兜底。两颗 P2（E1/E2）都有 agent 可达的 MCP 消费面（compile.closure/物化/绑定审计）——同一工程「画布说行、agent 说不行」或反指顶层。（**R518 注**：E1/E2 已双补——closure_job 补 R482 入口语义、IO 变体归一化进闭包角（helper `djs_normalized_type`，先于支持面检查）；E1 行为级不可达（空入口⇒零例化⇒无依赖入队——红见证走两壳源码钉，cargo 案＝对照臂）；分歧两颗归零，细节＝wb-found 65 号。）
 
-**最脆一环不在闭包引擎的共享逻辑，在单车道 worker 客户机的两颗脸**：E10（recompute 窗内 CompileBusy＝两枪全丢＋画布清台——唯一把用户日常操作流打进空白画布的路径）与 E9（装载失败混成 120s 假超时）。CO-H1 看门狗把「永挂」收掉之后，这两颗是编译链仅剩的「点了没反应/反应错」残留面。fs 链结构性健康（无路径推送＋固定尾窗＋各消费方世代闸咬合），剩 E11 丢失面与 E12 搜索陈旧两颗 P3 小刀。（**R518 注**：E10 已闭合——指纹闸后让路闸（waitingCompile）＋compile() 顶部预检先于拨代＋catch CompileBusy 分支真杀重进（cancelCurrentCompile＋重进成最新世代），无假失败脸、无清台、无丢失，行为案＋序钉双证；E9 仍在册归 P3 批。）（**R538 注**：E9 也已闭合——WorkerLike 补 onerror 钩＋WorkerLoadError 专用型快败分脸（装载失败≠挂死），假超时根拔；至此「最脆一环」两颗脸全清，worker 客户机「点了没反应/反应错」残留面归零，E7/E8 同批连带清账——详见 wb-found 85 号。）
+**最脆一环不在闭包引擎的共享逻辑，在单车道 worker 客户机的两颗脸**：E10（recompute 窗内 CompileBusy＝两枪全丢＋画布清台——唯一把用户日常操作流打进空白画布的路径）与 E9（装载失败混成 120s 假超时）。CO-H1 看门狗把「永挂」收掉之后，这两颗是编译链仅剩的「点了没反应/反应错」残留面。fs 链结构性健康（无路径推送＋固定尾窗＋各消费方世代闸咬合），剩 E11 丢失面与 E12 搜索陈旧两颗 P3 小刀。（**R518 注**：E10 已闭合——指纹闸后让路闸（waitingCompile）＋compile() 顶部预检先于拨代＋catch CompileBusy 分支真杀重进（cancelCurrentCompile＋重进成最新世代），无假失败脸、无清台、无丢失，行为案＋序钉双证；E9 仍在册归 P3 批。）（**R538 注**：E9 也已闭合——WorkerLike 补 onerror 钩＋WorkerLoadError 专用型快败分脸（装载失败≠挂死），假超时根拔；至此「最脆一环」两颗脸全清，worker 客户机「点了没反应/反应错」残留面归零，E7/E8 同批连带清账——详见 wb-found 85 号。）（**R539 注**：fs 链两颗 P3 也已闭合——E11 收账循环抽 run_watch_loop 后 Err 双臂（外圈＋窗内）照事件同一条窗合并路补发 fsChanged（丢的内容未知 ⇒ 表拍保守按摸过算，宁白刷 ⛔ 漏发）；E12 fsChanged 扇出补第五腿抬 stale 旗（有回包才抬 ⛔ 清结果）＋SearchView 横幅照实说＋一键重搜＋新回包落地即清。至此本档施工面仅余 E3-E6 闭包镜像批——详见 wb-found 86 号。）
 
 **阳性面**：shapeCompileOutputs 防御完整（JSON.parse 炸→裹装/modules 缺→拦/冲突复跑/翻译链）、parseMissingModules 版本漂移只降文案质不降正确性、srcFileMap 键形两路同源、FS 残留取消/超时全灭、closureSignature 指纹（R468 后含错误面）碰撞面 ~2⁻³² 可忽略、闸序 disposed/isOn/waitingCompile/pending 四闸回环闭合、懒装载 promise 备忘录 StrictMode 安全。
 
@@ -66,9 +67,9 @@
 
 ## 四、fs 事件链（main.rs watcher → fsChanged → 扇出）
 
-**E11【P3·丢事件面】notify 错误事件只留痕不补发**——main.rs:524 `Ok(Err(e)) => eprintln!(…)`：Windows ReadDirectoryChangesW 缓冲溢出（大构建真实可达，notify 以 Err 报**事件已丢**）时收账线程吞掉、不发 fsChanged ⇒ 清单/符号索引/quick-open/源码格基线/画布 autoRecompile 全停在旧态，直到下一发无关事件才醒。02 号档登记的是通道无界内存面，这颗**丢失面**未登记。修法：Err 支也点一发 on_change（消费者本就是「工程变了→重读」语义，误报无害）。
+**E11【P3·丢事件面】notify 错误事件只留痕不补发**——main.rs:524 `Ok(Err(e)) => eprintln!(…)`：Windows ReadDirectoryChangesW 缓冲溢出（大构建真实可达，notify 以 Err 报**事件已丢**）时收账线程吞掉、不发 fsChanged ⇒ 清单/符号索引/quick-open/源码格基线/画布 autoRecompile 全停在旧态，直到下一发无关事件才醒。02 号档登记的是通道无界内存面，这颗**丢失面**未登记。修法：Err 支也点一发 on_change（消费者本就是「工程变了→重读」语义，误报无害）。✅ **R539 销**：收账循环抽 `run_watch_loop`（rx 面用具体 mpsc 通道——测试手搓同款通道直喂 Err 支；真溢出不可指令复现），Err 双臂（外圈＋窗内 `Ok(Err(_))` 空臂那半边脸）都走事件同一条窗合并与收尾路——通用腿必发、表腿保守按摸过算（丢的内容未知，宁多刷一发 bindingsChanged ⛔ 漏表拍）；cargo 两行为案（fs_watch_tests::watch_loop_*），变异 M1（外圈吞掉）→案 1 红〔2.00s＝轮询到期病理复现〕、M2（窗内还原空臂）→案 2 红〔tables 0≠1〕——详见 wb-found 86 号。
 
-**E12【P3·扇出缺腿】搜索结果无失效腿**——fsChanged 扇出（IdeShell.tsx:2185-2198）＝reload＋quickDirty＋invalidateSymbolIndex＋notifyFsTick；searchSession 只有换根才清（:2156），SearchView 无 onFsTick 订阅 ⇒ 外部改盘后命中集陈旧：点击跳陈旧行号（SearchView.tsx:334-335）；单处替换有内容比对守卫（:136-139）不误写。对照 VS Code search live-update。
+**E12【P3·扇出缺腿】搜索结果无失效腿**——fsChanged 扇出（IdeShell.tsx:2185-2198）＝reload＋quickDirty＋invalidateSymbolIndex＋notifyFsTick；searchSession 只有换根才清（:2156），SearchView 无 onFsTick 订阅 ⇒ 外部改盘后命中集陈旧：点击跳陈旧行号（SearchView.tsx:334-335）；单处替换有内容比对守卫（:136-139）不误写。对照 VS Code search live-update。✅ **R539 销**：fsChanged 扇出补第五腿 `setSearchSession((s) => (s.receipt && !s.stale ? { ...s, stale: true } : s))`——腿住壳主 ⛔ 视图订阅（SearchView 随侧栏卸载重挂，订阅住视图＝关着期间失效拍全丢）；stale 只标记 ⛔ 清结果（旧照片照留＝用户工作上下文，跳转仍可用）＋SearchView 横幅照实说＋一键重搜＋新回包落地即清；替换两路不用禁（单个＝落笔前内容验证；全部＝宿主重扫）。vitest 五钉（r539fsEventChain 新册——node 无 jsdom 行为级不可达），变异 M3（摘腿）→腿钉红——详见 wb-found 86 号。
 
 **阳性核对**：rename→deleted+created 事件形状无害（推送无路径＝全量重读语义；目录重命名子事件被 400ms 定尾窗并一发；表腿 :507 窗内攒齐）· root-swapped 专用 kind 绕防抖直走重置（:2190-2192）· watcher 收工自然 · IdeShell reload listSeq＋alive 守卫慢回包不盖新 · emit 失败可接受。
 
@@ -81,4 +82,4 @@
 1. ~~**E10（P2·竞窗双输）**：push 前复读 isCompiling 转 waitingCompile＋CompileBusy 折放弃——日常流唯一打到空白画布的路径~~ ✅ R518 销（三面落刀；CompileBusy 弃「折放弃」改真杀重进——详见 wb-found 65 号）
 2. ~~**E1/E2（P2·双引擎分叉）**：closure_job 补 R482 入口语义＋IO 变体归一化名册（补 djsVerilog 两壳夹具同批）——「画布说行 agent 说不行」两格~~ ✅ R518 销（E1 判行为级不可达走源码钉；E2 helper 进两消费点＋cargo 行为案同批补夹具缺口）
 3. ~~**E9/E7（P3）**：worker error 事件接线（假超时根拔）＋topModule 校验（白名单纪律补最后一维）~~ ✅ R538 销（E8 同批连带销——catch 上屏同闸；详见 wb-found 85 号）
-4. **P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache·E11 Err 支补发·E12 搜索失效腿
+4. **P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache（~~E11 Err 支补发·E12 搜索失效腿~~ ✅ R539 销——fs 链两案一批；详见 wb-found 86 号）
