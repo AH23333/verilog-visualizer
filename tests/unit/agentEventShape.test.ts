@@ -22,6 +22,9 @@ const PRODUCERS = [
 const JSON_SCHEMA_TYPES = new Set(['object', 'string', 'number', 'boolean', 'array', 'integer', 'null']);
 // 侧车内部帧（产出但被 agent_oc.rs 的 should_forward 滤掉⇒不进前端流）：登记在案，⛔ 当事件词表外逃
 const INTERNAL_ONLY = new Set(['ready']);
+// 注：sidecar 另有 kebab-case 内部信号（如 R13 的 permission-settled——结算销账信号）——主循环
+// 拦下销账后 continue，⛔ 进 emit；连字符使其结构性落在本扫描的 [a-z_]+ 词形之外（且它本就
+// 到不了前端流），故不入产出集也不入词表。
 
 describe('agent 事件形状＝前端词表一份主人（F1/F2 护栏②）', () => {
   const host = read('src/lib/host/agentHost.ts');

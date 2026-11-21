@@ -10,9 +10,11 @@ export interface OcModelOption {
   isDefault: boolean;// server 自己那颗默认（default 映射对上的）
 }
 
-/** AgentEvent 七型的 sidecar 侧形状（与 src/lib/host/agentHost.ts 对齐，⛔ import 它＝把前端链进运行时）。 */
+/** AgentEvent 七型的 sidecar 侧形状（与 src/lib/host/agentHost.ts 对齐，⛔ import 它＝把前端链进运行时）。
+ *  permission-settled＝sidecar 内部结算信号（R13·15 号档）：主循环拦下销账后 continue，
+ *  ⛔ 进 emit——到不了前端流，也不入前端词表（agentEventShape 的 INTERNAL_ONLY 注记）。 */
 export interface SidecarAgentEvent {
-  type: 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done' | 'approval' | 'ready' | 'rewound';
+  type: 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done' | 'approval' | 'ready' | 'rewound' | 'permission-settled';
   text?: string;
   tool?: string;
   command?: string;
@@ -36,6 +38,8 @@ export interface SidecarAgentEvent {
   models?: OcModelOption[]; // ready（块④：server /provider 现读名册——Rust 缓存并转发面板 datalist）
   defaultModel?: string;    // ready（块④：内嵌默认模型——前端「一键换回默认」钮的显示面）
   modelsError?: string;     // ready（块④：名册现读失败原句——⛔ 静默空名册）
+  userMessageCount?: number;// ready（R25·15 号档·重启断层：server 现存用户消息数——Rust 读线程回拨 prompt_count）
+  requestId?: string;       // permission-settled（R13：结算的 requestID——主循环销账键）
 }
 
 export interface Translator {
@@ -60,6 +64,9 @@ export function pickResumeSession(
   list: unknown,
   cwd: string,
 ): { id: string; directory: string; time?: { updated?: number } } | null;
+/** server 会话现存用户消息数（R25·15 号档·重启断层）：ready 行回拨 prompt_count 的数据源；
+ *  「user 消息」判据与 pickRevertUserMessage 同一条（m.info.role === 'user'）。 */
+export function countUserMessages(list: unknown): number;
 export function parseListening(line: string): string | null;
 /** spawn 配置形：permission 键值册（工程档合并盖内嵌）；model 仅工程档亲宣时在键；mcpServers 仅桥在场时挂。 */
 export interface OpencodeConfigShape {

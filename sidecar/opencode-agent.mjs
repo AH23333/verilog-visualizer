@@ -214,10 +214,24 @@ export function makeTranslator(opts = {}) {
       return out;
     }
 
+    if (type === 'permission.replied') {
+      // R13（15 号档·翻译完备性）：1.19.5 的**结算**事件真名＝permission.replied {sessionID,
+      // requestID, reply}（本仓 node_modules/opencode-ai 的 opencode.exe 二进制 rg 实锤：
+      // `Ce({type:"permission.replied",schema:{sessionID,requestID,reply}})`；permission.updated
+      // 在 1.19.5 里不存在——那是更老版本的问询臂，照留兼容）。旧译结算不认 ⇒ 别家客户端
+      // 答了/超时自动结算后 pendingPermissions 名册滞留已答 id ⇒ abort 收尸白拒 404（T5 尾巴）。
+      // 结算＝内部销账信号：主循环拦下删名册、⛔ 进 emit（结算不是问询——效果随正常事件流走，
+      // 别家答了也不该在我们屏上产卡）。
+      const rid = String(p.requestID ?? p.id ?? '');
+      if (rid) out.push({ type: 'permission-settled', requestId: rid });
+      return out;
+    }
+
     if (type === 'permission.updated' || type === 'permission.asked') {
       // 2026-11-07 真机 E2E 实锤：opencode 1.19.5 的问询事件真名＝**permission.asked**（直测抓到
       // permission.asked＋edit 被真拦下）——旧译只听 permission.updated ⇒ 问询全漏 ⇒ 审批浮卡永死、
-      // 闸外放行。两型同收；字段两形并取（permission/type、patterns[]/pattern、filepath/filePath）。
+      // 闸外放行。两型同收（updated＝老版本兼容臂，1.19.5 不发它）；字段两形并取
+      // （permission/type、patterns[]/pattern、filepath/filePath）。
       // facts 折 shared/approvalFacts 形状：edit/write→writeTextFile（字节数＝after 长度，缺＝0 如实）；
       // bash→exec（命令句——卡面照 sys.exec 同款念法）；其余第一批 kind:'none'＋title 原句（⛔ 编字节数）。
       const ptype = String(p.permission ?? p.type ?? 'tool');
@@ -282,8 +296,11 @@ export function makeTranslator(opts = {}) {
   }
 
   /** 轮次切换复位：新 prompt 清上轮残留（⛔ 跨轮串味——diffs 也在内：上轮的 before/after
-   *  拿到这轮 edit 的合成里＝张冠李戴，审查线 P2-4）。 */
-  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastTextByPart.clear(); diffs.clear(); }
+   *  拿到这轮 edit 的合成里＝张冠李戴，审查线 P2-4）。R15（15 号档）：roles 也在内——
+   *  messageID→role 只增不灭 ⇒ 几百轮后千条 messageID 缓涨（message.removed 只在删消息时
+   *  到，常态轮次根本不删）。时序安全：轮首清，本轮 message.updated 总在 part.updated
+   *  之前到（server 先建消息再发 part），清不掉本轮的账。 */
+  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastTextByPart.clear(); diffs.clear(); roles.clear(); }
 
   return { ctx, translate, flushPending, resetRound };
 }
@@ -320,6 +337,16 @@ export function pickRevertUserMessage(list, ordinal) {
   const ord = Number(ordinal);
   if (!Number.isInteger(ord) || ord < 1 || ord > users.length) return { users: users.length, target: null };
   return { users: users.length, target: users[ord - 1] };
+}
+
+/**
+ * server 会话现存**用户**消息数（纯函数，R25·15 号档·重启断层）：sidecar 重启续会话后
+ * Rust 侧 prompt_count 归零，而 server 消息续存——下一条 prompt 从 1 数起＝与现存消息
+ * 撞号（检查点 user_ordinal 指错、revert 按号定位指错消息）。ready 行带本数回拨。
+ * 「user 消息」判据与 pickRevertUserMessage 同一条（m.info.role === 'user'）。
+ */
+export function countUserMessages(list) {
+  return (Array.isArray(list) ? list : []).filter((m) => m && m.info && m.info.role === 'user').length;
 }
 
 /**
@@ -721,6 +748,22 @@ async function main() {
     fail(`建/恢复 opencode 会话失败：${e.message ?? e}`);
   }
 
+  // R25（15 号档·重启断层）：sidecar 重启续会话 ⇒ Rust 新单例 prompt_count 归零，而 server
+  // 侧消息续存——下一条 prompt 从 1 数起＝与现存消息撞号。恢复会话现读用户消息数随 ready
+  // 行上行（Rust 回拨 prompt_count 的数据源）；新建会话恒 0。读失败＝0＋如实念一句
+  // （⛔ 静默 0——「回滚定位可能指错」要看得见；只进 ready 行的日志面，ready 不上屏）。
+  let userMessageCount = 0;
+  let historyNote = '';
+  if (resumed) {
+    try {
+      const mr = await fetch(`${baseUrl}/session/${ocSessionId}/message`);
+      if (!mr.ok) throw new Error(`HTTP ${mr.status}`);
+      userMessageCount = countUserMessages(await mr.json());
+    } catch (e) {
+      historyNote = `（历史消息数没读成：${e.message ?? e}——回滚定位可能指错）`;
+    }
+  }
+
   const post = async (url, body) => {
     const r = await fetch(url, {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -741,6 +784,9 @@ async function main() {
         for (const out of tr.translate(ev)) {
           // 终态归位：done/error 出流＝本轮收（下一轮 prompt 才进得来）
           if (out.type === 'done' || out.type === 'error') busy = false;
+          // R13：结算信号拦下销账（别家客户端/超时结算也认——名册滞留已答 id ⇒ abort 收尸白拒
+          // 404）；内部信号 ⛔ 进 emit（结算不产卡）。
+          if (out.type === 'permission-settled') { pendingPermissions.delete(String(out.requestId)); continue; }
           if (out.type === 'approval' && out.approvalId) pendingPermissions.add(String(out.approvalId));   // 挂起审批上账（T5）
           emit(tagSession(out, tr.ctx.sessionId));
         }
@@ -871,11 +917,14 @@ async function main() {
 
   emit(tagSession({
     type: 'ready',
-    message: resumed
+    message: (resumed
       ? `sidecar 就绪（server ${baseUrl}，恢复会话 ${ocSessionId}——重开前的话头还在）`
-      : `sidecar 就绪（server ${baseUrl}，新建会话 ${ocSessionId}）`,
+      : `sidecar 就绪（server ${baseUrl}，新建会话 ${ocSessionId}）`) + historyNote,
     ocSession: ocSessionId,
     resumed,
+    // R25（15 号档·重启断层）：server 现存用户消息数——Rust 读线程据回拨 prompt_count
+    // （重启归零＝撞号源；缺席＝不动账，老 sidecar 兼容）。
+    userMessageCount,
     // 块④随行：名册（datalist 现读）＋内嵌默认（前端「一键换回默认」钮的显示面）＋失败原句
     models: roster.models,
     defaultModel: DEFAULT_MODEL,

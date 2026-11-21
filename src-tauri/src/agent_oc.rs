@@ -99,6 +99,15 @@ fn roster_from_ready(v: &serde_json::Value) -> OcRoster {
     }
 }
 
+/// R25（15 号档·重启断层）：ready 行 server 现存用户消息数的摘取（纯函数供单测）。
+/// 病理：sidecar 重启续会话 ⇒ 新单例 prompt_count 归零，而 server 侧消息续存——下一条
+/// prompt 的 ordinal 从 1 数起＝与现存消息撞号（检查点 user_ordinal 指错、revert 按号
+/// 定位指错消息）。sidecar 现读用户消息数随 ready 行上行 ⇒ 读线程回拨到真实账面。
+/// 缺席/非数＝None（老 sidecar 兼容——⛔ 回拨 0 覆盖，缺段＝不动账）。
+fn prompt_count_from_ready(v: &serde_json::Value) -> Option<u64> {
+    v.get("userMessageCount").and_then(|x| x.as_u64())
+}
+
 static OC: Mutex<Option<OcSidecar>> = Mutex::new(None);
 
 /// 会话回滚落定后要补的那一枪代码恢复（批②第二块）：opencode 的 revert 会连带还原文件
@@ -296,6 +305,19 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                                 "vvh": "push", "op": "agentModels",
                                 "models": r.models, "defaultModel": r.default_model, "modelsError": r.models_error,
                             }));
+                            // R25（15 号档·重启断层）：ready 行带 server 现存用户消息数 ⇒ 回拨
+                            // prompt_count（重启归零＝撞号源——检查点 user_ordinal/revert 定位都
+                            // 指错）。pid 对上才动（别家单例的账 ⛔ 碰）；缺席＝不动（老 sidecar
+                            // 兼容）。
+                            if let Some(n) = prompt_count_from_ready(&e) {
+                                if let Ok(mut g) = OC.lock() {
+                                    if let Some(s) = g.as_mut() {
+                                        if s.child.id() == pid {
+                                            s.prompt_count = n;
+                                        }
+                                    }
+                                }
+                            }
                         }
                         eprintln!("[vv-agent-oc] {}", t);
                         continue;
@@ -1519,5 +1541,30 @@ mod tests {
         let reader = src.split("stdout 读线程").nth(1).expect("读线程没了").split("mod tests").next().unwrap();
         assert!(reader.contains("let r = roster_from_ready(&e);"), "R12：读线程 ready 臂要吃 roster_from_ready（形状坏如实交回）");
         assert!(!reader.contains("serde_json::from_value(e.clone()).unwrap_or_default()"), "R12：旧形折叠（读坏了装没读过）已摘");
+    }
+
+    /// R25（15 号档·重启断层）功能尺：ready 行 server 现存用户消息数的摘取。病理：sidecar
+    /// 重启续会话 ⇒ 新单例 prompt_count 归零，而 server 侧消息续存——下一条 prompt 的
+    /// ordinal 从 1 数起＝与现存消息撞号（检查点 user_ordinal 指错、revert 按号定位指错
+    /// 消息）。修＝sidecar 现读用户消息数随 ready 行上行、读线程回拨。缺席/非数＝None
+    /// （老 sidecar 兼容——⛔ 回拨 0 覆盖，缺段＝不动账）。
+    /// 反向自证：摘掉读线程回拨（或复辟 `unwrap_or(0)` 当缺段回 0）＝wiring 钉红。
+    #[test]
+    fn prompt_count_from_ready_rewinds_the_restarted_sidecar_to_server_truth() {
+        // 在场＝Some(n)：重启续会话回拨到真实账面（server 现存 7 条用户消息 ⇒ 下一条从 8 数起）
+        assert_eq!(prompt_count_from_ready(&serde_json::json!({ "type": "ready", "userMessageCount": 7 })), Some(7));
+        // 缺席（老 sidecar）＝None——不动账（⛔ 当 0 回拨：新会话之外的现账全被 0 覆盖）
+        assert_eq!(prompt_count_from_ready(&serde_json::json!({ "type": "ready", "ocSession": "ses_1" })), None);
+        // 非数（坏形）＝None——同缺席，⛔ 崩 ⛔ 瞎猜
+        assert_eq!(prompt_count_from_ready(&serde_json::json!({ "type": "ready", "userMessageCount": "seven" })), None);
+        // wiring：读线程 ready 臂回拨 prompt_count（pid 对上才动——别家单例的账 ⛔ 碰）
+        let src = include_str!("agent_oc.rs");
+        let reader = src.split("stdout 读线程").nth(1).expect("读线程没了").split("mod tests").next().unwrap();
+        let ready_branch = reader.split("if etype == \"ready\"").nth(1).expect("ready 臂没了").split("if etype == \"rewound\"").next().unwrap();
+        assert!(ready_branch.contains("prompt_count_from_ready(&e)"), "R25：ready 臂要吃 prompt_count_from_ready（重启断层回拨源）");
+        assert!(ready_branch.contains("s.prompt_count = n;"), "R25：回拨要落账（读数不落＝白回拨）");
+        assert!(ready_branch.contains("s.child.id() == pid"), "R25：回拨 pid 对上才动（别家单例的账 ⛔ 碰）");
+        // 反向钉：回拨 ⛔ 无条件——老 sidecar 缺段时不得拿 0 覆盖现账
+        assert!(!ready_branch.contains("unwrap_or(0)"), "R25：缺段＝不动账（⛔ unwrap_or(0) 当缺段回 0＝覆盖现账）");
     }
 }

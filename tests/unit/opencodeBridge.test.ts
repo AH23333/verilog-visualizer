@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
-  parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession,
+  parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession, countUserMessages,
   parseProviderRoster, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
   rejectPendingPermissions,
 } from '../../sidecar/opencode-agent.mjs';
@@ -185,6 +185,29 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     }]);
   });
 
+  it('R13：permission.replied（1.19.5 结算真名——exe 二进制 rg 实锤）译内部销账信号 ⛔ 产卡；主循环拦下销账不进 emit（源码钉）', () => {
+    const tr = makeTranslator();
+    // 1.19.5 结算真身形（opencode.exe 内嵌 schema：{sessionID, requestID, reply}）
+    const settled = tr.translate({
+      type: 'permission.replied',
+      properties: { sessionID: 'ses_1', requestID: 'per_ask1', reply: 'once' },
+    });
+    expect(settled).toEqual([{ type: 'permission-settled', requestId: 'per_ask1' }]);
+    // ⛔ 产卡：结算是「问询已答」的回执，不是新问询——产卡＝屏上冒出点不动的浮卡
+    expect(settled.some((e) => e.type === 'approval'), '结算 ⛔ 译 approval').toBe(false);
+    // requestID 缺席＝空信号也 ⛔ 产卡（坏形防护：名册销账按 id，没 id 销不动）
+    expect(tr.translate({ type: 'permission.replied', properties: { sessionID: 'ses_1' } })).toEqual([]);
+    // 看门狗照拨表：结算也是这轮的进展（permission.* 全族）
+    expect(isProgressEvent('permission.replied')).toBe(true);
+    // 源码钉①：主循环拦下 permission-settled 删名册再 continue（⛔ 进 emit——内部信号外泄＝
+    // 前端收到词表外事件型）
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'sidecar', 'opencode-agent.mjs'), 'utf8');
+    expect(src.includes("if (out.type === 'permission-settled') { pendingPermissions.delete(String(out.requestId)); continue; }"),
+      'R13 wiring：主循环要拦结算信号销账（别家客户端答了/超时结算也认——名册滞留 ⇒ abort 收尸白拒 404）').toBe(true);
+    // 源码钉②：上账臂还在（问询照上账——结算销账与问询上账是两条账）
+    expect(src.includes("out.type === 'approval' && out.approvalId"), '上账臂还在（R13 只加结算臂 ⛔ 拆问询臂）').toBe(true);
+  });
+
   it('idle→done；session.error→error（name＋原文）；旁观型一律吞', () => {
     const tr = makeTranslator();
     expect(tr.translate({ type: 'session.idle', properties: { sessionID: 's1' } }))
@@ -201,7 +224,6 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
       { type: 'file.edited', properties: { file: 'a.v' } },
       { type: 'message.updated', properties: { info: {} } },
       { type: 'lsp.updated', properties: {} },
-      { type: 'permission.replied', properties: { sessionID: 's1', permissionID: 'p1', response: 'once' } },
     ]) {
       expect(tr.translate(ev), `${ev.type} 该吞`).toEqual([]);
     }
@@ -252,6 +274,22 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     // message.removed 清账：同 id 再来按未知放行
     expect(tr.translate({ type: 'message.removed', properties: { messageID: 'm1' } })).toEqual([]);
     expect(tr.translate(userText)).toEqual([{ type: 'text', text: 'hi' }]);
+  });
+
+  it('R15：resetRound 清 roles 账（messageID→role 只增不灭＝几百轮千条缓涨）；本轮 message.updated 先到再 part.updated 的时序不变', () => {
+    const tr = makeTranslator();
+    // 同轮时序：message.updated 记 role → user part 吞（回放＝双份）
+    tr.translate({ type: 'message.updated', properties: { info: { id: 'm1', role: 'user' } } });
+    expect(tr.translate({ type: 'message.part.updated', properties: { part: { type: 'text', text: 'hi', messageID: 'm1' }, delta: 'hi' } })).toEqual([]);
+    // 跨轮：resetRound 后同一 messageID 不再滞留（未知放行——老账只增不灭＝Map 缓涨）
+    tr.resetRound();
+    expect(tr.translate({ type: 'message.part.updated', properties: { part: { type: 'text', text: 'hi', messageID: 'm1' }, delta: 'hi' } }),
+      'R15：resetRound 要清 roles（跨轮 messageID 滞留＝缓涨）').toEqual([{ type: 'text', text: 'hi' }]);
+    // 轮首清的安全面：本轮 message.updated 总在 part.updated 之前到（server 先建消息再发 part），
+    // 清不掉本轮的账——新一轮 user part 照吞
+    tr.translate({ type: 'message.updated', properties: { info: { id: 'm2', role: 'user' } } });
+    expect(tr.translate({ type: 'message.part.updated', properties: { part: { type: 'text', text: 'yo', messageID: 'm2' }, delta: 'yo' } }),
+      '清账后本轮的 user part 照吞（时序安全）').toEqual([]);
   });
 
   it('模型解析：cmd（UI 现改现用）＞env＞argv＞内嵌默认；"provider/model" 第一个斜杠分家', () => {
@@ -391,6 +429,28 @@ describe('pickRevertUserMessage（批②第二块：会话回滚定位）', () =
     expect(pickRevertUserMessage([], 1).target).toBeNull();
     expect(pickRevertUserMessage(null, 1).target).toBeNull();
     expect(pickRevertUserMessage([{ noInfo: true }, msg('msg_u1', 'user')], 1).target?.info.id).toBe('msg_u1');
+  });
+});
+
+describe('countUserMessages（R25·15 号档·重启断层：ready 行回拨 prompt_count 的数据源）', () => {
+  const msg = (id: string, role: string) => ({ info: { id, role }, parts: [] });
+
+  it('只数 info.role=user（与 pickRevertUserMessage 同一判据）；assistant/坏形不占位；非数组＝0', () => {
+    expect(countUserMessages([msg('u1', 'user'), msg('a1', 'assistant'), msg('u2', 'user')])).toBe(2);
+    expect(countUserMessages([])).toBe(0);
+    expect(countUserMessages(null)).toBe(0);
+    expect(countUserMessages([{ noInfo: true }, msg('u1', 'user')])).toBe(1);
+  });
+
+  it('ready 行带 userMessageCount＋恢复会话现读（源码钉——Rust 回拨的数据面在 ready 握手里）', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'sidecar', 'opencode-agent.mjs'), 'utf8');
+    // 恢复会话现读 server 消息列表（⛔ 记序——重启/失败轮次记不齐）
+    expect(src.includes('userMessageCount = countUserMessages(await mr.json());'),
+      'R25 wiring：恢复会话要现读 server 侧用户消息数').toBe(true);
+    // ready 行随行（Rust 读线程摘它回拨 prompt_count）
+    expect(src.includes('userMessageCount,'), 'R25 wiring：ready 行要带 userMessageCount').toBe(true);
+    // 读失败＝如实念（⛔ 静默 0——「回滚定位可能指错」要看得见）
+    expect(src.includes('回滚定位可能指错'), 'R25：历史读失败要如实念').toBe(true);
   });
 });
 
