@@ -9,6 +9,42 @@
 
 ---
 
+## [R537] — 2026-11-22 sidecar 批 R13-R15-R25（zcode-found 15 号档乙组批五·乙组开放清零）
+
+> zcode-found 15 号档乙组「sidecar 批」三颗 P3 一批一提交（代码批 `91d8a0f`＋散文批）
+> ——**本批销 R13/R15/R25，15 号档乙组开放条清零**（台账 40→43）：
+> **R13**（翻译完备性·permission.replied 结算不认）：15 号档原记载「permission.updated
+> （1.19.5 settle 形）」经本仓 node_modules/opencode-ai 的 opencode.exe（1.19.5）二进制
+> rg **证据修正**——1.19.5 里没有 permission.updated（问询＝permission.asked 21 处；
+> **结算＝permission.replied 14 处**，内嵌 schema `{sessionID, requestID, reply}`）。
+> 旧译 replied 落「其余 32 型旁观者」静默吞 ⇒ 别家客户端答了/超时自动结算后
+> pendingPermissions 名册滞留已答 id ⇒ abort 收尸白拒 404（T5 尾巴）。修＝翻译臂
+> replied→内部信号 `permission-settled`（带 requestId）；主循环拦下
+> `pendingPermissions.delete` 后 continue（⛔ 进 emit——结算不是问询 ⛔ 产卡）；
+> asked/updated 问询臂照旧（updated＝老版本兼容臂，1.19.5 不发它）。
+> **R15**（资源·roles Map 只增不灭）：resetRound 清四账独漏 roles——几百轮长会话
+> messageID→role 缓涨万条级。修＝`roles.clear()` 进 resetRound（时序安全：本轮
+> message.updated 总先于 part.updated 到——server 先建消息再发 part）。
+> **R25**（竞态·重启续会话断层——R536 摸底新登记顺批销）：sidecar 重启 ensure 重建＝
+> prompt_count 从 0 起，但 opencode 会话从磁盘续回（消息还在）⇒ 重启后首轮检查点
+> user_ordinal=1 而 server 已有 N 条用户消息——revert 定位指错消息。修＝sidecar 新
+> `countUserMessages`（与 pickRevertUserMessage 同一 user 判据）＋恢复会话现读
+> GET /session/:id/message＋ready 行带 `userMessageCount`（读失败＝0＋如实念）；
+> Rust 新 `prompt_count_from_ready`（在场＝Some 回拨源；缺席/非数＝None——老 sidecar
+> 兼容 ⛏ 当 0 回拨覆盖现账）＋读线程 ready 臂回拨 `s.prompt_count = n`（pid 对上才动）。
+> 尺＝vitest 四新案（R13 行为＋源码钉两钉／R15 时序三分／R25 纯函数＋源码钉三钉）＋
+> cargo 一新案（行为三分＋wiring 三钉＋反向钉 `unwrap_or(0)` 不得复辟）。变异五刀
+> 全红全还原净（M1 摘 replied 翻译臂→R13 行为红；M2 摘主循环销账拦截→R13 源码钉红；
+> M3 摘 roles.clear()→R15 红；M4 现读行哑火→R25 源码钉红；M5 prompt_count_from_ready
+> 复辟 unwrap_or(0)→cargo 行为红）。cargo 487/0/1（基线 486/0/1 → +1 案）＋vitest
+> 275 册 3187/3187（3183 基线 → +4 案）＋build 0（首跑红 TS2305——类型皮
+> opencode-agent.d.mts 没跟上 sidecar 新导出，补皮复绿：「改 sidecar 导出必同步本皮」
+> 由 tsc 当场抓分岔，皮的设计意图实证一次）＋ext build 0＋api:doc 0。外部结算后我方
+> 屏上尸卡不撤（approval::resolve NOT_FOUND 既有兜底堵死「点尸卡落地」；撤卡需
+> Rust→前端新事件型，成本收益不配，留档注记）。施工档＝wb-found 84 号。
+
+---
+
 ## [R536] — 2026-11-22 agent_oc 竞态批 R11-R12（zcode-found 15 号档乙组批四）
 
 > zcode-found 15 号档乙组「agent_oc 竞态批」两颗 P3 一批一提交（代码批 `3a5f5bf`＋散文批）
