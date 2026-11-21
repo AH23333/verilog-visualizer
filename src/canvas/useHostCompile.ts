@@ -216,7 +216,11 @@ export function useHostCompile() {
           }];
       setProblems(parsed);
       hostFire('Failed to publish problems', (h) => h.publishProblems(parsed));
-      setYosysLog((prev) => prev + '\n' + log);
+      // E8（19 号档·双日志）：worker 路日志已逐行流过（onLogLine＝进度面真身），catch 再整倒
+      // err.yosysLog＝同一份日志上屏两遍；主线程兜底路没流过＝整倒照旧。与成功路那颗
+      // `!compileWorkerAvailable` 闸同一颗口径。宿主 Output 通道（appendOutput）两路
+      // 都拿全量——流式只进本地面板，宿主侧成功/失败各只发这一枪。
+      setYosysLog((prev) => prev + '\n' + (compileWorkerAvailable() ? message : log));
       hostFire('Failed to append output', (h) => h.appendOutput(log));
       setCircuitJson(null);
       setSrcFileMap({});

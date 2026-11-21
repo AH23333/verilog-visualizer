@@ -206,3 +206,21 @@ describe('Synthesis options wiring (⑧-1)', () => {
     expect(result.yosysOptionsIgnored).toEqual(['-q', 'pwn`whoami`.ys']);
   });
 });
+
+describe('E7（19 号档·注入面）：compile.topModule 自由文本 ⛔ 裸拼 hierarchy -top', () => {
+  it('越形 topModule（换行注入 exec）＝YosysCompileError 如实拒，yosys 根本没被拉起（先于 initYosys）', async () => {
+    const factory = installYosys();
+    const { compileVerilog, YosysCompileError } = await import('../../src/lib/verilog');
+    const bad = await compileVerilog(files('INJECT'), 'top\nexec rm -rf /').catch((error) => error);
+    expect(bad instanceof YosysCompileError, '如实拒（⛔ 静默改写/截断——「看起来在跑」比拒绝更危险）').toBe(true);
+    expect(bad instanceof YosysCompileError ? bad.message : '', '报错带原文（用户看得见自己设置里写了什么）').toContain('exec rm -rf /');
+    expect(bad instanceof YosysCompileError ? bad.message : '', '拒绝话术说破注入面').toContain('已拒绝');
+    expect(factory, '注入面在拼装处收口——yosys 根本没被拉起').not.toHaveBeenCalled();
+  });
+  it('合法 topModule 恒过（标识符就是 Verilog 语法本身——⛔ 把正常设置误伤成拒绝）', async () => {
+    installYosys();
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const result = await compileVerilog(files('OK_TOP'), 'top_1$');
+    expect(result.yosysLog).toContain('OK_TOP');
+  });
+});

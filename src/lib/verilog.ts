@@ -2,7 +2,7 @@ import { yosys2digitaljs, io_ui } from 'yosys2digitaljs/core';
 import { ensureYosys } from './globals';
 import {
   compileWorkerAvailable, startWorkerCompile,
-  CompileCancelled, CompileTimeout, WorkerCompileFailure,
+  CompileCancelled, CompileTimeout, WorkerCompileFailure, WorkerLoadError,
 } from './verilogWorkerClient';
 import { normalizeIoLabels, renameAutoCells, assignAutoNetNames } from './verilogCircuit';
 import { parseVerilogModules, parseVerilogInstances, validateModuleInterfaces, stripBom, parseInstantiations, type ValidationError } from './verilogParse';
@@ -139,6 +139,15 @@ const DEFINE_INLINE = /^-D([A-Za-z_][A-Za-z0-9_]*)(=[A-Za-z0-9_]+)?$/;
 const DEFINE_SPLIT = /^[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_]+)?$/;
 
 /**
+ * E7（19 号档·注入面）：`hierarchy -top` 的 topModule 一维恰是漏点——它是设置里的自由文本
+ * （`compile.topModule`），旧形直拼 yosys 脚本（`hierarchy -top ${topModule}`），一个换行就能
+ * 注入任意脚本行（yosys 的 `exec` 命令能直接跑 shell）。parseYosysOptions 的白名单纪律只护住了
+ * yosysOptions 那一维。合法模块名恒过（标识符就是 Verilog 语法本身）；越形＝如实拒
+ * （⛔ 静默改写/截断——「看起来在跑」比拒绝更危险）。
+ */
+const TOP_MODULE_IDENT = /^[A-Za-z_][A-Za-z0-9_$]*$/;
+
+/**
  * 把设置里的 `yosysOptions` 自由串折成**经过白名单校验的 argv 数组**（⑧-1 裁决：⛔ 原样拼命令）。
  * 只认 Verilog define（`-D NAME[=VAL]`／`-DNAME[=VAL]`）——这是该设置唯一站得住的用途
  * （给 `ifdef` 开特征开关）；其余 token（脚本名、`-s`、shell 元字符…）一律进 `rejected`，
@@ -203,6 +212,12 @@ function buildCompileInputs(
   topModule: string | undefined,
   synthesis: SynthesisOptions | undefined,
 ): CompileInputs {
+  // E7：注入面收口先于一切拼装（main/worker 两路同一颗主人——⛔ 只堵一条）。
+  if (topModule !== undefined && !TOP_MODULE_IDENT.test(topModule)) {
+    throw new YosysCompileError(
+      `compile.topModule「${topModule}」不是合法 Verilog 标识符，已拒绝（自由文本直拼 yosys 脚本＝注入面）`,
+      '');
+  }
   const workerFiles: { path: string; content: string }[] = [];
   const filePaths: string[] = [];
   const srcFileMap: Record<string, string> = {};
@@ -442,6 +457,7 @@ async function compileVerilogViaWorker(
   } catch (e) {
     if (e instanceof CompileCancelled) throw e;            // 取消＝原样上传（调用方按型分脸 ⛔ 当失败报）
     if (e instanceof CompileTimeout) throw e;              // CO-H1：TIMEOUT＝原样上传（⛔ 折成取消/失败——上屏说实话）
+    if (e instanceof WorkerLoadError) throw e;             // E9：装载失败原样上传（⛔ 折成超时判词——根本没起≠挂死）
     if (e instanceof WorkerCompileFailure) throwFromLog(e.log, e.message);   // 判词同一颗
     throw e;
   }

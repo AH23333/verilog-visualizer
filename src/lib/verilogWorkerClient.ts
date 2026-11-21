@@ -46,15 +46,30 @@ export class WorkerCompileFailure extends Error {
 export class CompileBusy extends Error {
   constructor() { super('已有编译在飞（一次一枪——合并层该把它拦在上游）'); this.name = 'CompileBusy'; }
 }
+/** E9（19 号档·假超时）：worker 装载/运行失败（worker 脚本 404、装载错、worker 内未捕获异常）。
+ *  旧形只挂 onmessage——error 事件没人接 ⇒ 静默到 120s 看门狗拒（「编译超时」话术撒谎：不是慢，
+ *  是根本没起来，用户白等两分钟）。快败走与真杀同一条清理路（清 inFlight＋terminate＋拒）；
+ *  分脸＝专用型（⛔ 复用 CompileTimeout——装载失败≠挂死，上屏说实话）。 */
+export class WorkerLoadError extends Error {
+  /** useHostCompile 的 catch 会把 hint 拼进上屏那句（与 CompileTimeout 同一接法）。 */
+  public readonly hint: string;
+  constructor(message: string) {
+    super(message);
+    this.name = 'WorkerLoadError';
+    this.hint = '编译 worker 没能装载/运行（worker 脚本或 yosys 资源 404/网络断）；刷新重试，持续出现请检查构建产物。';
+  }
+}
 export interface CompileHandle {
   done: Promise<WorkerCompileOutcome>;
   /** 真取消：terminate 在飞的 worker（没有半份产物——done 以 CompileCancelled 拒）。 */
   cancel: () => void;
 }
 
-/** WorkerLike：真 Worker 与测试假件的公共面（postMessage/onmessage/terminate 三件套）。 */
+/** WorkerLike：真 Worker 与测试假件的公共面（postMessage/onmessage/onerror/terminate 四件套）。 */
 export interface WorkerLike {
   onmessage: ((ev: MessageEvent) => void) | null;
+  /** E9：装载/运行失败的钩——真 Worker 原生有；旧形没挂它 ⇒ 404/装载错静默等 120s 假超时。 */
+  onerror: ((ev: ErrorEvent) => void) | null;
   postMessage(message: unknown): void;
   terminate(): void;
 }
@@ -130,6 +145,16 @@ function spawnWorker(): WorkerLike {
         cur.resolve({ log: m.log ?? '', jsonStr: m.jsonStr ?? null, netlistVerilog: m.netlistVerilog ?? null });
       }
     }
+  };
+  // E9：装载/运行失败快败——旧形这颗钩子没人挂，worker 脚本 404/装载错只能干等 120s 看门狗
+  // 冒充「编译超时」。走与真杀同一条清理路（钟退场＋inFlight 清空＋terminate＋专用型拒）。
+  worker.onerror = (ev: ErrorEvent): void => {
+    if (!inFlight) { killWorker(); return; }   // 闲置残响＝清僵尸（⛔ 下一拍 post 给死 worker＝假挂死）
+    clearDeadline();                            // 快败＝钟退场（残钟 ⛔ 咬下一拍）
+    const cur = inFlight;
+    inFlight = null;
+    killWorker();                               // 装载失败的 worker 状态未可知——重开新 worker
+    cur.reject(new WorkerLoadError(`编译 worker 装载/运行失败：${String((ev as { message?: unknown })?.message || 'worker error 事件无详情')}`));
   };
   return worker;
 }

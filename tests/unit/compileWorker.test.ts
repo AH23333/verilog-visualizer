@@ -17,7 +17,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   registerCompileWorkerFactory, startWorkerCompile, cancelCurrentCompile, compileInFlight,
-  CompileBusy, CompileCancelled, CompileTimeout, WorkerCompileFailure,
+  CompileBusy, CompileCancelled, CompileTimeout, WorkerCompileFailure, WorkerLoadError,
   DEFAULT_COMPILE_DEADLINE_MS, __resetCompileWorkerForTest,
   type WorkerLike,
 } from '../../src/lib/verilogWorkerClient';
@@ -32,11 +32,14 @@ const readFile = (p: string): string => {
 /** 假 worker：postMessage 记录＋emit 驱动客户机的 onmessage（同工位协议面）。 */
 class FakeWorker implements WorkerLike {
   onmessage: ((ev: MessageEvent) => void) | null = null;
+  onerror: ((ev: ErrorEvent) => void) | null = null;
   posted: unknown[] = [];
   terminated = 0;
   postMessage(m: unknown): void { this.posted.push(m); }
   terminate(): void { this.terminated += 1; }
   emit(m: unknown): void { this.onmessage?.({ data: m } as MessageEvent); }
+  /** E9：装载/运行失败的事件面（真 Worker 的 error 事件——404/装载错/worker 内未捕获异常）。 */
+  fireError(msg: string): void { this.onerror?.({ message: msg } as ErrorEvent); }
 }
 let spawned: FakeWorker[] = [];
 const OK_JSON = JSON.stringify({ modules: { top: { ports: {}, cells: {}, netnames: {} } } });
@@ -249,5 +252,67 @@ describe('⑥ CO-H1 两族串腿：挂死单例顶停自动重编译队列 ⇒ d
     await new Promise((r) => setTimeout(r, 20));
     expect(pushed, '被顶停的那一拍补跑成功＝队列复活').toEqual(['revived']);
     ar.dispose();
+  });
+});
+
+describe('⑦ E9（19 号档·假超时）：worker 装载/运行失败快败——onerror 钩 ⛔ 静默等 120s 看门狗冒充超时', () => {
+  it('装载失败（onerror）＝WorkerLoadError 立刻拒（⛔ CompileTimeout 假脸）＋terminate 真叫＋inFlight 清空', async () => {
+    const h = startWorkerCompile(REQ);
+    spawned[0].fireError('Failed to load worker script (404)');
+    await expect(h.done).rejects.toThrow(WorkerLoadError);
+    await h.done.catch((e) => {
+      expect(e instanceof WorkerLoadError, '按型可分脸（装载失败）').toBe(true);
+      expect(e instanceof CompileTimeout, '装载失败 ⛔ 冒充超时（根本没起来≠挂死——上屏说实话）').toBe(false);
+      expect(String((e as Error).message), '失败原文随行走').toContain('404');
+    });
+    expect(spawned[0].terminated, '装载失败的 worker 终止（状态未可知 ⛔ 复用）').toBe(1);
+    expect(compileInFlight(), 'inFlight 清空（⛔ 顶停后续枪）').toBe(false);
+  });
+  it('装载失败后下一枪重开新 worker（abort 重建语义同款）＋新枪真回执能完成', async () => {
+    const h1 = startWorkerCompile(REQ);
+    spawned[0].fireError('SyntaxError: importScripts boom');
+    await expect(h1.done).rejects.toThrow(WorkerLoadError);
+    const h2 = startWorkerCompile(REQ);
+    expect(spawned.length, '装载失败后下一枪重开新 worker').toBe(2);
+    const req2 = spawned[1].posted[0] as { id: number };
+    spawned[1].emit({ type: 'done', id: req2.id, log: '', jsonStr: OK_JSON, netlistVerilog: null, error: null });
+    await expect(h2.done).resolves.toMatchObject({ jsonStr: OK_JSON });
+  });
+  it('闲置残响（done 结算后 worker 自发 error）＝清僵尸；下一枪重开新 worker（⛔ post 给死 worker 假挂死）', async () => {
+    const h1 = startWorkerCompile(REQ);
+    const req1 = spawned[0].posted[0] as { id: number };
+    spawned[0].emit({ type: 'done', id: req1.id, log: '', jsonStr: OK_JSON, netlistVerilog: null, error: null });
+    await h1.done;
+    spawned[0].fireError('spontaneous crash while idle');   // 无在飞＝僵尸自查
+    expect(spawned[0].terminated, '僵尸被清（terminate）').toBe(1);
+    const h2 = startWorkerCompile(REQ);
+    expect(spawned.length, '⛔ 复用死 worker（下一枪＝新 worker）').toBe(2);
+    const req2 = spawned[1].posted[0] as { id: number };
+    spawned[1].emit({ type: 'done', id: req2.id, log: '', jsonStr: OK_JSON, netlistVerilog: null, error: null });
+    await expect(h2.done).resolves.toMatchObject({ jsonStr: OK_JSON });
+  });
+  it('compileVerilog worker 路：装载失败原样上传（WorkerLoadError ⛔ 折成判词/超时）', async () => {
+    const { compileVerilog } = await import('../../src/lib/verilog');
+    const p = compileVerilog([{ name: 'top.v', content: 'module top; endmodule' }]);
+    spawned[0].fireError('Failed to fetch yosys.browser.js');
+    await expect(p).rejects.toThrow(WorkerLoadError);
+  });
+});
+
+describe('⑧ E8（19 号档·双日志）：useHostCompile catch 路上屏闸——worker 已流日志 ⛔ 再整倒全量', () => {
+  const hook = readFile('src/canvas/useHostCompile.ts');
+  const catchAt = hook.indexOf('} catch (err: any) {');
+  const catchSlice = hook.slice(catchAt);
+
+  it('catch 路上屏与成功路同闸：worker 路只补 message，主线程兜底路整倒全量', () => {
+    expect(catchAt, 'catch 段在场').toBeGreaterThan(-1);
+    expect(catchSlice, '上屏闸（与成功路 `if (!compileWorkerAvailable())` 同一颗口径）')
+      .toMatch(/setYosysLog\(\(prev\) => prev \+ '\\n' \+ \(compileWorkerAvailable\(\) \? message : log\)\)/);
+  });
+  it('宿主 Output 通道两路都拿全量（流式只进本地面板——appendOutput(log) 无闸）', () => {
+    expect(catchSlice).toMatch(/hostFire\('Failed to append output', \(h\) => h\.appendOutput\(log\)\)/);
+  });
+  it('两颗闸成对（成功路那颗＋catch 这颗）——摘任意一颗＝双日志回归', () => {
+    expect((hook.match(/compileWorkerAvailable\(\)/g) ?? []).length, '成功路＋catch 路两颗闸').toBe(2);
   });
 });
