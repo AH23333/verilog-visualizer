@@ -38,7 +38,7 @@ describe('Rust N2/N3/N4（zcode-found 02）', () => {
     const a = read('src-tauri/src/agent.rs');
     const i = a.indexOf('let err_thread = stderr.map(');
     expect(i, '双读线程不在了＝stderr 写满时父子互等').toBeGreaterThan(0);
-    const after = a.slice(i, i + 2600);
+    const after = a.slice(i, i + 4200); // R533 调窗：stdout 读循环加 NDJSON 三臂（帧帽/BOM/lossy）后 handle.join() 出旧 2600 窗——窗随刀调（M12 segOf 同例），钉的序不变
     expect(after, '线程要在 stdout 读循环之前起').toMatch(/err_thread[\s\S]{0,600}if let Some\(out\) = stdout/);
     expect(after, '要 join 拿结果而不是读到底再串行读').toContain('handle.join()');
     expect(after, '旧形串行 read_to_string(stderr) 回来了').not.toContain('if let Some(mut err) = stderr');

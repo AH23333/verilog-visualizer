@@ -112,7 +112,10 @@ describe('X11：deactivate 催落内存审计缓冲（旧行＝空体关窗丢�
     expect(keys, '关窗那一刻账已落盘（旧空体＝这行蒸发）').toHaveLength(1);
     const raw = new TextDecoder().decode(vscode.state.files.get(keys[0]) ?? new Uint8Array());
     expect(raw, '落的就是缓冲里那颗 res.ping').toContain('res.ping');
-    expect(raw.includes(await auditDay()), '落在今天的日档').toBe(true);
+    // 「日档」住在档名上（apiAudit `trace-${auditDay()}.jsonl`＝本地日）；行的 ts 是 UTC ISO——
+    // 00:00-08:00（GMT+8）窗内 UTC 仍是昨日，旧断言拿本地日去 includes UTC 串必红
+    // （R533 顺手修：跨午夜跑套件的预存假红，与本批改动无关）。
+    expect(keys[0], '落在今天的日档（档名＝本地日）').toContain(`trace-${await auditDay()}.jsonl`);
   });
 });
 

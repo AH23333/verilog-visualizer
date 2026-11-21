@@ -119,6 +119,93 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
 /// claude/aider/mock 臂经这颗吃 context（此前只 opencode 臂吃＝同一份现场两副排版＝必漂）；对拍＝
 /// `tests/unit/contextBlock.test.ts`（JS 正本）× cargo `f4_context_block_mirrors_the_sidecar`（同一串字面两边钉）。
 const CONTEXT_BLOCK_CAP: usize = 12000;
+
+/// R3/R4（zcode-found 15 号档乙组·NDJSON 纪律）：claude/aider 臂 stdout 单行帧帽——
+/// 与 `mcpserver.rs::MAX_LINE`（1MB）同一条纪律：帧过帽＝说破丢弃，⛔ 几十 MB
+/// assistant 帧整串进内存。
+pub(crate) const MAX_AGENT_LINE: usize = 1024 * 1024;
+
+/// R3/R4：单行读结果。`OverCap(dropped)` 带该行被丢弃的字节数（说破用）——
+/// 丢弃只丢这一行，后续帧照读（mcpserver「连接照活」的同款语义）。
+pub(crate) enum ReadLineOutcome {
+    /// 一整行（\n/\r\n 已剥、UTF-8 已 lossy 折算、行首 BOM 已剥）。
+    Line(String),
+    /// 单行字节数过帽：整行丢弃，账＝该行字节数（不含行尾 \n）。
+    OverCap(usize),
+    /// 干净 EOF（零字节可读）。
+    Eof,
+}
+
+/// R3/R4：NDJSON 读行纪律——fill_buf 按块扫 `\n`，**帧帽在累计时生效**（过帽即转
+/// 丢弃模式只记账不存字节＝峰值内存恒 ≤ 帽＋读缓冲，几十 MB 帧也只花一个 chunk 的账）：
+/// - 旧形（R3 病理）`reader.lines()` 的 `Err(_) => break`——stdout 非 UTF-8/读错一个
+///   坏字节就跳出读循环，管道 drop 反噬 EPIPE，余正文全丢、退出码 0 还折「成功 done」。
+///   现字节读＋`String::from_utf8_lossy`：坏字节折 U+FFFD 续读（真 I/O 错仍 Err——
+///   那是管道真断了，break 归 close 兜底取真 status 报，不再静默折成功）。
+/// - 旧形（R4 病理）无帧帽、BOM 行解析失败折 text 上屏冒充回答。现行首 U+FEFF 剥、
+///   \r\n 都剥（`lines()` 的旧服务没了，自己补齐）。
+pub(crate) fn read_ndjson_line<R: BufRead>(r: &mut R, cap: usize) -> std::io::Result<ReadLineOutcome> {
+    let mut out: Vec<u8> = Vec::new();
+    let mut dropped: usize = 0;
+    let mut over_mode = false;
+    loop {
+        let available = r.fill_buf()?;
+        if available.is_empty() {
+            // EOF：半行（无 \n 收尾）也交一行——旧 `lines()` 最后一行不带 \n 照样产出的行为保持。
+            if over_mode {
+                return Ok(ReadLineOutcome::OverCap(dropped));
+            }
+            if out.is_empty() {
+                return Ok(ReadLineOutcome::Eof);
+            }
+            return Ok(ReadLineOutcome::Line(finish_line(out)));
+        }
+        match available.iter().position(|&b| b == b'\n') {
+            Some(idx) => {
+                let chunk = &available[..idx];
+                if over_mode {
+                    dropped += chunk.len();
+                } else if out.len() + chunk.len() > cap {
+                    dropped = out.len() + chunk.len();
+                    over_mode = true;
+                } else {
+                    out.extend_from_slice(chunk);
+                }
+                r.consume(idx + 1); // 连 \n 一起吃——行内容永不进 buf 尾
+                if over_mode {
+                    return Ok(ReadLineOutcome::OverCap(dropped));
+                }
+                return Ok(ReadLineOutcome::Line(finish_line(out)));
+            }
+            None => {
+                let n = available.len();
+                if over_mode {
+                    dropped += n;
+                } else if out.len() + n > cap {
+                    dropped = out.len() + n;
+                    over_mode = true;
+                } else {
+                    out.extend_from_slice(available);
+                }
+                r.consume(n);
+            }
+        }
+    }
+}
+
+/// R3/R4：行收尾——剥 \r 尾（CRLF）、UTF-8 lossy 折算（坏字节→U+FFFD，⛔ 弃行）、
+/// 剥行首 BOM（U+FEFF——首行 BOM 让 JSON 解析失败、旧形折 text 冒充回答）。
+fn finish_line(mut bytes: Vec<u8>) -> String {
+    if bytes.last() == Some(&b'\r') {
+        bytes.pop();
+    }
+    let mut s = String::from_utf8_lossy(&bytes).into_owned();
+    if let Some(rest) = s.strip_prefix('\u{FEFF}') {
+        s = rest.to_string();
+    }
+    s
+}
+
 pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
     if !ctx.is_object() { return None; }
     let mut lines: Vec<String> = Vec::new();
@@ -763,10 +850,23 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 }));
 
                 if let Some(out) = stdout {
-                    let reader = BufReader::new(out);
-                    for line in reader.lines() {
-                        let line = match line {
-                            Ok(l) => l,
+                    let mut reader = BufReader::new(out);
+                    loop {
+                        // R3/R4（15 号档乙组）：NDJSON 读行纪律——帧帽/BOM/lossy UTF-8/CR 剥壳全在
+                        // read_ndjson_line 里（行为级测试在册）；旧 `reader.lines()` 遇一个坏字节
+                        // `Err(_) => break` 折「成功 done」的病理退役。
+                        let line = match read_ndjson_line(&mut reader, MAX_AGENT_LINE) {
+                            Ok(ReadLineOutcome::Line(l)) => l,
+                            Ok(ReadLineOutcome::OverCap(dropped)) => {
+                                // R4：帧过帽说破丢弃，后续帧照读（mcpserver「连接照活」同款语义）。
+                                let _ = app2.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+                                    "sessionId": sid.clone(), "type": "error",
+                                    "message": format!("agent stdout 单行超帧帽：该行 {dropped}B 超过 {}B 帽已丢弃，后续帧照读。装不下的产物请分帧输出或直接写盘。", MAX_AGENT_LINE),
+                                } }));
+                                continue;
+                            }
+                            Ok(ReadLineOutcome::Eof) => break,
+                            // 真 I/O 错＝管道真断；close 兜底取真 status 报，⛔ 静默折成功。
                             Err(_) => break,
                         };
                         // F3：捕 session_id（翻译前——翻译层把 system 帧吃掉，sid 只有原始行上有）
@@ -1215,5 +1315,117 @@ mod tests {
         assert!(!r.to_string().contains("sk-secret"), "⛔ 把密钥值交进 status（与 argsDigest 同一条底线：形状可记，原值⛔）");
         assert!(r["rows"].as_array().map(|a| a.len() == 4).unwrap_or(false), "rows ⛔ 是名册那四颗＝面板没东西可列");
         assert_eq!(readout_of(None)["backend"], json!("mock"), "⛔ 人配置过的壳要报默认那颗，⛔ 交 null／空串让面板自己猜");
+    }
+
+    /// R3（15 号档乙组·NDJSON）：坏字节折 U+FFFD 续读——旧形 `reader.lines()` 一个坏
+    /// UTF-8 字节就 `Err(_) => break`，余正文全丢、退出码 0 还折「成功 done」。
+    /// 行为级：坏字节行照读（lossy 折算）、后续行无损、CRLF 剥、EOF 半行也交一行、再读＝Eof。
+    #[test]
+    fn r3_bad_utf8_degrades_to_replacement_and_round_continues() {
+        let mut data: &[u8] = b"{\"type\":\"assistant\"}\xFF\xB2\ntext-after\r\nlast-no-newline";
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("坏字节行 ⛔ 折断整轮") {
+            ReadLineOutcome::Line(l) => {
+                assert!(l.contains("\u{FFFD}"), "坏字节要折 U+FFFD 而不是弃行：{l:?}");
+                assert!(l.starts_with("{\"type\":\"assistant\"}"), "坏字节前的正文无损：{l:?}");
+            }
+            ReadLineOutcome::OverCap(d) => panic!("1MB 帽内不该过帽：{d}B"),
+            ReadLineOutcome::Eof => panic!("首行还没读就 Eof"),
+        }
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("坏字节行之后整轮要续读") {
+            ReadLineOutcome::Line(l) => assert_eq!(l, "text-after", "CRLF 行尾要剥 \\r：{l:?}"),
+            ReadLineOutcome::OverCap(d) => panic!("短行不该过帽：{d}B"),
+            ReadLineOutcome::Eof => panic!("还有两行，不该 Eof"),
+        }
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("无 \\n 收尾的半行也要交一行") {
+            ReadLineOutcome::Line(l) => assert_eq!(l, "last-no-newline", "EOF 半行＝旧 lines() 的最后行行为保持：{l:?}"),
+            ReadLineOutcome::OverCap(d) => panic!("短行不该过帽：{d}B"),
+            ReadLineOutcome::Eof => panic!("半行还在，不该 Eof"),
+        }
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("EOF 后再读要干净返回") {
+            ReadLineOutcome::Eof => {}
+            ReadLineOutcome::Line(l) => panic!("EOF 后不该还有行：{l:?}"),
+            ReadLineOutcome::OverCap(d) => panic!("EOF 后不该过帽：{d}B"),
+        }
+    }
+
+    /// R4（15 号档乙组·NDJSON）：帧帽在**累计时**生效（fill_buf 按块扫描，过帽即转丢弃
+    /// 模式只记账不存字节——峰值内存恒 ≤ 帽＋读缓冲，几十 MB 帧也只花一个 chunk 的账）；
+    /// 过帽只丢这一行，后续帧照读（mcpserver「连接照活」同款）；恰在帽上的行放行。
+    /// `Chunky` 把底层 read 切成 8 字节一块——专测「行内无 \n 的 chunk」那条腿（None 臂）。
+    #[test]
+    fn r4_line_cap_discards_overlong_line_and_keeps_reading() {
+        struct Chunky { data: Vec<u8>, pos: usize }
+        impl Read for Chunky {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                let take = buf.len().min(8).min(self.data.len() - self.pos);
+                buf[..take].copy_from_slice(&self.data[self.pos..self.pos + take]);
+                self.pos += take;
+                Ok(take)
+            }
+        }
+        // 帽＝16：恰 16 字节的行放行；30 字节的行整行丢弃且账＝30；随后短行照读。
+        let mut lines: Vec<u8> = Vec::new();
+        lines.extend_from_slice(b"0123456789abcdef");
+        lines.push(b'\n');
+        lines.extend_from_slice(&[b'x'; 30]);
+        lines.push(b'\n');
+        lines.extend_from_slice(b"ok");
+        let mut data: &[u8] = &lines;
+        match read_ndjson_line(&mut data, 16).expect("恰在帽上的行要放行") {
+            ReadLineOutcome::Line(l) => assert_eq!(l, "0123456789abcdef", "cap 内边界行不该丢：{l:?}"),
+            ReadLineOutcome::OverCap(d) => panic!("16B 行撞 16B 帽不该过帽：{d}B"),
+            ReadLineOutcome::Eof => panic!("首行还没读就 Eof"),
+        }
+        match read_ndjson_line(&mut data, 16).expect("过帽行的读数要交回") {
+            ReadLineOutcome::OverCap(d) => assert_eq!(d, 30, "丢弃账＝整行字节数（不含 \\n）：{d}"),
+            ReadLineOutcome::Line(l) => panic!("30B 行撞 16B 帽不该放行：{l:?}"),
+            ReadLineOutcome::Eof => panic!("过帽行还没读就 Eof"),
+        }
+        match read_ndjson_line(&mut data, 16).expect("过帽行之后后续帧要照读") {
+            ReadLineOutcome::Line(l) => assert_eq!(l, "ok", "丢一行 ⛔ 丢整轮：{l:?}"),
+            ReadLineOutcome::OverCap(d) => panic!("短行不该过帽：{d}B"),
+            ReadLineOutcome::Eof => panic!("还有一行，不该 Eof"),
+        }
+        // 分块腿：8 字节一块的底层流里 30 字节行（行内无 \n 的 chunk 走 None 臂），
+        // 过帽判定发生在累计时（第二块就把 out 推过帽），丢弃账仍＝整行 30。
+        let mut chunky = Chunky { data: [b'y'; 30].to_vec(), pos: 0 };
+        let mut br = std::io::BufReader::new(&mut chunky);
+        match read_ndjson_line(&mut br, 16).expect("分块流的过帽读数要交回") {
+            ReadLineOutcome::OverCap(d) => assert_eq!(d, 30, "分块流丢弃账仍是整行：{d}"),
+            ReadLineOutcome::Line(l) => panic!("30B 行撞 16B 帽不该放行：{l:?}"),
+            ReadLineOutcome::Eof => panic!("行还没读就 Eof"),
+        }
+    }
+
+    /// R4（15 号档乙组·NDJSON）：行首 BOM（U+FEFF）剥——旧形 BOM 行 JSON 解析失败折
+    /// text 上屏冒充回答；空行交空串（旧 lines() 的行为保持，翻译层自吞）。
+    #[test]
+    fn r4_bom_prefix_stripped_and_blank_line_yields_empty() {
+        let mut data: &[u8] = "\u{FEFF}{\"type\":\"init\"}\n\n".as_bytes();
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("BOM 行要能读") {
+            ReadLineOutcome::Line(l) => {
+                assert_eq!(l, "{\"type\":\"init\"}", "BOM 剥掉后这行要能解析成 JSON（旧形折 text 冒充回答）：{l:?}");
+            }
+            ReadLineOutcome::OverCap(d) => panic!("短行不该过帽：{d}B"),
+            ReadLineOutcome::Eof => panic!("首行还没读就 Eof"),
+        }
+        match read_ndjson_line(&mut data, MAX_AGENT_LINE).expect("空行要交空串") {
+            ReadLineOutcome::Line(l) => assert!(l.is_empty(), "空行＝空串（翻译层自吞）：{l:?}"),
+            ReadLineOutcome::OverCap(d) => panic!("空行不该过帽：{d}B"),
+            ReadLineOutcome::Eof => panic!("还有一行，不该 Eof"),
+        }
+    }
+
+    /// R3/R4 源码钉：读循环接线到位、旧病理形退役（`for line in reader.lines()` 的
+    /// `Err(_) => break` 一字节坏 UTF-8 折整轮——那条臂已从生产码退役，doc 注里的
+    /// 引文不算）。
+    #[test]
+    fn r3_r4_read_loop_wiring_is_pinned() {
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(!src.contains("for line in reader.lines()"), "旧读循环形退役（一字节坏 UTF-8 折整轮的病理脸）");
+        assert!(src.contains("read_ndjson_line(&mut reader, MAX_AGENT_LINE)"), "读循环要走帧帽读行纪律");
+        assert!(src.contains("pub(crate) const MAX_AGENT_LINE: usize = 1024 * 1024;"), "帧帽＝1MB（与 mcpserver::MAX_LINE 同纪律）");
+        assert!(src.contains("ReadLineOutcome::OverCap(dropped)"), "过帽臂要接线（说破丢弃）");
+        assert!(src.contains("String::from_utf8_lossy"), "lossy 折算是 R3 的正脸");
     }
 }
