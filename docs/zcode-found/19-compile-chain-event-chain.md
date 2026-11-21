@@ -19,7 +19,7 @@
 
 ### 分歧清单
 
-**E1【P2·镜像过期】入口正文语义：R482 收口未随镜像** ✅（R518 销）——compileClosure.ts:127-129（`if (item.name === entry) entryText = content`，R482 明注 ⛔ 真值性）vs protocol.rs:6871（`if entry_text.is_empty()`＝旧形），且 protocol.rs:6851 注释自称「照抄 JS 旧怪癖」——JS 已不是那个形状，注释钉死了一颗过期快照。后果：空入口＋有依赖 ⇒ Rust 的 entry_text 被第一颗依赖文件正文顶替 ⇒ top_module 取依赖文件首模块（:6944-6949）；JS 回落 entryBase。用户可见：MCP compile.closure 对 agent 交错顶层名；materialize_bindings_at（:7053-7060）用同一 top_module 做 inst.retain 过滤 ⇒ 顶层实例固化判据连带走偏。
+**E1【P2·镜像过期】入口正文语义：R482 收口未随镜像**——✅ **已修（R518，2026-11-22）**：closure_job 入口语义随镜像（`item.name == entry` 同形＋r518_closure_entry_text_semantics_anchor 测试钉） ✅（R518 销）——compileClosure.ts:127-129（`if (item.name === entry) entryText = content`，R482 明注 ⛔ 真值性）vs protocol.rs:6871（`if entry_text.is_empty()`＝旧形），且 protocol.rs:6851 注释自称「照抄 JS 旧怪癖」——JS 已不是那个形状，注释钉死了一颗过期快照。后果：空入口＋有依赖 ⇒ Rust 的 entry_text 被第一颗依赖文件正文顶替 ⇒ top_module 取依赖文件首模块（:6944-6949）；JS 回落 entryBase。用户可见：MCP compile.closure 对 agent 交错顶层名；materialize_bindings_at（:7053-7060）用同一 top_module 做 inst.retain 过滤 ⇒ 顶层实例固化判据连带走偏。
 
 **✅ R518 销账**：protocol.rs 改 `if item.name == entry { entry_text = content.clone(); }`（R482 镜像形，:6920；:6899 注释随刀改口）——空入口不再被依赖正文顶替，top_module 回落入口基名与 JS 等高。**行为级不可达判定**：空入口⇒零例化⇒无依赖入队⇒旧新形可达路径行为等价（JS r482P2 同一注记）——红见证＝tests/unit/r518compileChain.test.ts 两壳源码钉（形过期＋「正文才算」过期注释钉死过期快照＝A-2 族正身），cargo `r518_closure_entry_text_semantics_anchor`＝对照臂（空文件≠读不到＋顶层名走入口兜底＋非空入口正常路径）。
 
