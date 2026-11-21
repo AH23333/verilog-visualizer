@@ -41,3 +41,17 @@
   - **需复核**：V1-1 新菜单组（TitleBar 出现 5 处新组字样）·U6 AltGr 闸·E1 entryText 语义·E2 IO 归一化名册
 - **销账台账（本轮）**：U1→R515±·M1→R515±·W1/E10→R508±后批·批次号以在岗代理施工档为准（wb-found 80-83 号连续在案）
 
+---
+
+## 本次快照：HEAD `4491398`（R536 docs，本任务档提交后无新码批）· 2026-11-22 第三轮
+
+- **区间增量**：无新代码批（a04a2e0 之后仅本任务档与 docs 提交）
+- **上轮信号级五行级复核·全部确认已修**：
+  - M2：toolsShell.ts:202-208 浅防线三串（.vv/audit/.vv/tools/.vv/api）——注释自证「17 号档 M2·两壳对齐」
+  - M3：mcpserver.rs:5730-5745 桌面浅防线补第三处 .vv/api（注「R515 补第三处：接口面同族地基」）＋runTests :5835 同批三串
+  - M5：出口面三臂全挂闸——reveal_path_at:2154「revealPath·亮」/jump_to_source_at:2328「jumpToSource·跳」/open_doc_rel_of:654「openDoc·开」
+  - X22：toolsDomain.ts:59 import＋:550-556 读面闸（escapeWhyRead 同颗判据）——引用「X22（zcode-found 20 号档）读面 junction 逃逸整族」
+  - X6：toolsShell.ts:8/33-35 taskkill /PID /T /F 整树收＋child.kill() 1s 兜底（⛔ 永挂）
+- **销账台账（本轮）**：M2/M3/M5/X22/X6 → R515 批（行级复核在案）；上轮 4 颗（U1/M1/W1/E10）销账维持
+- **仍开放未动**：V2-1 chord·V3-1 格式化·U4 变窄沿·E9 worker error·W2 revert 通道·V1-1 新菜单组（复核转正：TitleBar 新组字样＝菜单组落地信号，需 UI 面验）·U6 AltGr·E1/E2 双引擎
+
