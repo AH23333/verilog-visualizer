@@ -40,15 +40,15 @@
 
 ## 二、worker 管线／shapeCompileOutputs／parseMissingModules
 
-**E7【P3·注入面破自家戒】topModule 裸拼进 yosys 脚本** ✅（R538 销）——verilog.ts:253-254 `hierarchy -top ${topModule}` 无转义；来源链 compileClosure.ts:236←bridgeCompile.ts:30 `cfg.compile.topModule`（设置自由文本）→useHostCompile.ts:92。换行即可注入任意后续 yosys 脚本行（wasm MEMFS 内无宿主逃逸）；本文件 :124-125 白名单纪律明写「⛔ 把设置里的自由文本拼进命令行/脚本」，parseYosysOptions（:147-164）只护住 yosysOptions 一维——**topModule 恰是漏点**。文件名侧安全。
+**E7【P3·注入面破自家戒】topModule 裸拼进 yosys 脚本**——✅ **已修（R538，2026-11-22）**：TOP_MODULE_IDENT 标识符正则先于一切拼装（main/worker 两路同一颗主人；越形＝YosysCompileError 如实拒 ⛔ 静默改写） ✅（R538 销）——verilog.ts:253-254 `hierarchy -top ${topModule}` 无转义；来源链 compileClosure.ts:236←bridgeCompile.ts:30 `cfg.compile.topModule`（设置自由文本）→useHostCompile.ts:92。换行即可注入任意后续 yosys 脚本行（wasm MEMFS 内无宿主逃逸）；本文件 :124-125 白名单纪律明写「⛔ 把设置里的自由文本拼进命令行/脚本」，parseYosysOptions（:147-164）只护住 yosysOptions 一维——**topModule 恰是漏点**。文件名侧安全。
 
 **✅ R538 销账**：buildCompileInputs 入口 `TOP_MODULE_IDENT`（`^[A-Za-z_][A-Za-z0-9_$]*$`）标识符校验——main/worker 两路同一颗主人（脚本拼装只有这一个家）；越形＝YosysCompileError 如实拒（报错带原文＋「已拒绝」话术，⛔ 静默改写/截断——「看起来在跑」比拒绝更危险），且先于 initYosys（yosys 根本没被拉起）。合法模块名恒过（标识符就是 Verilog 语法本身）——正常设置零误伤。红见证＝verilogRuntime E7 行为两案（越形 `top\nexec rm -rf /` 拒＋原文随行＋factory 未调；合法 `top_1$` 恒过）＋变异 M1（真摘守卫→注入编译「成功」红）。
 
-**E8【P3·双日志】worker 路失败＝日志上两遍** ✅（R538 销）——成功路有 `if (!compileWorkerAvailable())` 闸防结尾整倒（useHostCompile.ts:166-167）；**catch 路无闸**：onLogLine 已逐行流入（:153），失败时 err.yosysLog＝同一份全量再 append（:191→:203）。
+**E8【P3·双日志】worker 路失败＝日志上两遍**——✅ **已修（R538）**：catch 路补 compileWorkerAvailable() 同颗口径闸（worker 路已流过＝只补 message；兜底路整倒照旧） ✅（R538 销）——成功路有 `if (!compileWorkerAvailable())` 闸防结尾整倒（useHostCompile.ts:166-167）；**catch 路无闸**：onLogLine 已逐行流入（:153），失败时 err.yosysLog＝同一份全量再 append（:191→:203）。
 
 **✅ R538 销账**：catch 上屏同成功路那颗闸——`setYosysLog((prev) => prev + '\n' + (compileWorkerAvailable() ? message : log))`（worker 路只补 message，主线程兜底路整倒照旧）；`appendOutput(log)` 保持无闸（流式只进本地面板，宿主 Output 通道两路都拿全量——worker 路失败时宿主侧唯一的全量来源，跟着闸＝宿主侧丢失败日志）。红见证＝compileWorker ⑧ E8 三钉（catch 闸形/appendOutput 无闸/两颗闸成对计数）＋变异 M2（还原旧形→闸钉＋计数钉双红）。
 
-**E9【P3·假超时】worker 装载失败混入挂死脸** ✅（R538 销）——客户机只挂 onmessage（verilogWorkerClient.ts:118-133），worker 对象的 error 事件（脚本 404/装载失败）无人接 ⇒ 静默直到 CO-H1 120s 咬出 CompileTimeout，hint「超大工程可调大」误导归因。构建/部署残缺的唯一表现是一颗 120s 假超时。
+**E9【P3·假超时】worker 装载失败混入挂死脸**——✅ **已修（R538）**：WorkerLoadError 专用型＋worker.onerror 钩（404/装载错快败走真杀同条清理路；闲置残响清僵尸）；hint 如实（刷新重试≠调大超时） ✅（R538 销）——客户机只挂 onmessage（verilogWorkerClient.ts:118-133），worker 对象的 error 事件（脚本 404/装载失败）无人接 ⇒ 静默直到 CO-H1 120s 咬出 CompileTimeout，hint「超大工程可调大」误导归因。构建/部署残缺的唯一表现是一颗 120s 假超时。
 
 **✅ R538 销账**：WorkerLike 补 onerror 面＋`WorkerLoadError` 专用型（hint 指真归因——装载失败≠挂死，⛔ 复用 CompileTimeout 分脸）＋spawnWorker 接线：在飞＝钟退场＋inFlight 清空＋terminate＋专用型拒（与真杀同一条清理路）；闲置残响＝清僵尸（done 结算后 worker 自发 error 也 terminate——⛔ 下一拍 post 给死 worker 假挂死）；compileVerilogViaWorker 显式原样上传臂。红见证＝compileWorker ⑦ E9 行为四案（快败分脸 TIMEOUT/装载后重开新 worker/闲置僵尸清/compileVerilog 原样上传）＋变异 M3（真摘 onerror 接线→四案挂到测试超时红＝假超时病理正身复现）。
 
