@@ -39,6 +39,7 @@ export const EN: Record<string, string> = {
   '先在文件/目录上右键再选「移动到…」。': 'Right-click a file/folder and choose "Move To…" first.',
   '项目根（磁盘顶层）': 'project root (disk top level)',
   '移动到哪个目录？（绑定记录随迁）': 'Move to which folder? (binding records move along)',
+  '移动到…': 'Move To…',
   '已复制路径：{rel}（绝对＝{abs}）': 'Copied path: {rel} (absolute = {abs})',
   '项目根目录：{path}（路径已复制）': 'Project root: {path} (path copied)',
   'API 工程覆盖被拒绝：': 'API project override rejected: ',
@@ -47,6 +48,19 @@ export const EN: Record<string, string> = {
   '（该条不生效，详见 .vv/api.grants.json）': ' (that entry is not in effect; see .vv/api.grants.json)',
   '绑定盘归一：{files} 个双后缀文件已裁尾、{tables} 张配置表值已归一（记录语义不变）。': 'Binding disk normalized: {files} double-suffixed files trimmed, {tables} config table values normalized (record semantics unchanged).',
   '打不开 Verilog 可视化窗口：{err}': 'Cannot open the Verilog Visualizer window: {err}',
+  // R524（21 号档 W11/W15）：UI 命令拒单/炸单的统一失败脸（toolRegistry.toolFailToast）
+  '{what}失败：{err}': '{what} failed: {err}',
+
+  // ===== examples.ts（示例与新建命令；R524·W14/W15 随 Trust 闸与失败脸补） =====
+  '打开示例电路': 'Open example circuits',
+  '选择示例电路（写入工作区 examples/ 并打开）': 'Pick an example circuit (written into examples/ of the workspace and opened)',
+  '新建沙盒电路': 'New sandbox circuit',
+  '新沙盒电路名（自动补 .djs 后缀）': 'New sandbox circuit name (.djs suffix appended automatically)',
+  '电路.djs': 'circuit.djs',
+  '新文件夹名（可含子路径）': 'New folder name (subpaths allowed)',
+  '新文件夹': 'New folder',
+  '新建 Verilog 文件': 'New Verilog file',
+  '新 Verilog 文件名（自动补 .v 后缀）': 'New Verilog file name (.v suffix appended automatically)',
 
   // ===== trees.ts（树提示与 welcome 行） =====
   '打开定义': 'Go to definition',
@@ -95,6 +109,7 @@ export const EN: Record<string, string> = {
   '删掉记录「{recorded}」（回落同名兜底/未绑定）': 'Deletes the record "{recorded}" (falls back to same-name fallback / unbound)',
   '当前生效': 'currently active',
   '绑定未写入：{errs}': 'Bindings not written: {errs}',
+  '绑定未写入：{err}': 'Binding not written: {err}',   // R524（21 号档 W16）：写回 IIFE 的拒单/炸单脸（单数 err＝工具层那句；复数 errs＝validateBindingTarget 那句）
 
   // ===== customEditors.ts =====
   '编辑电路': 'Edit circuit',

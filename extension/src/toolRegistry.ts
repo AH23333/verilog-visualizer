@@ -150,6 +150,21 @@ export class ToolError extends Error {
     readonly traceId: string = '', readonly hint?: string) { super(message); }
 }
 
+/** R524（21 号档 W11/W15）：ToolError 的人读句唯一主人——message 与 hint 一起拼
+ *  （拒单只复述 message ＝丢掉"下一步打哪颗"那半句）；非 ToolError 的裸炸取 message 原文。
+ *  UI 命令的失败上脸与 agent 回包共用这颗，⛔ 各拼各的（两副脸＝两套口径）。 */
+export function toolErrText(e: unknown): string {
+  if (e instanceof ToolError) return e.hint ? `${e.message}（${e.hint}）` : e.message;
+  return e instanceof Error ? e.message : String(e);
+}
+
+/** R524（21 号档 W11/W15）：UI 命令 catch 的统一脸——「{what}失败：{err}」红字一条。
+ *  修前九颗命令 `.catch(() => undefined)` 吞掉一切：拒单/炸单都无声，用户只见"点了没反应"。
+ *  CALLER_UI 走 isOwnUi 豁免（审批卡不弹 ⇒ NOT_APPROVED 到不了命令层），catch 所见皆该有脸。 */
+export function toolFailToast(what: string, e: unknown): void {
+  void vscode.window.showErrorMessage(t('{what}失败：{err}', { what, err: toolErrText(e) }));
+}
+
 /** 工具成功执行后的宿主联动（extension.ts 订阅：sideEffects≠none ⇒ refreshAllTrees） */
 const toolExecuted = new vscode.EventEmitter<{ toolId: string; caller: ToolCaller; ms: number }>();
 export const onToolExecuted = toolExecuted.event;

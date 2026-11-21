@@ -6,7 +6,8 @@ import { projectRoot } from './dispatch';
 import { ensureDirMeta, workspaceWriteTrusted } from './sandboxFiles';
 import { uniqueName, sanitizeNameInput } from './naming';
 import { rootRel } from './verilogDomain';
-import { executeTool, CALLER_UI, ToolError } from './toolRegistry';
+import { executeTool, CALLER_UI, ToolError, toolFailToast } from './toolRegistry';
+import { t } from './i18n';   // R524（21 号档 W15）：UI 字面量过 t()（i18n 反向 lint 的面上违例）
 import { VERILOG_EXAMPLES } from '../../shared/examples';
 import { integrityDirHit } from '../../shared/projectScan';
 
@@ -44,9 +45,12 @@ function relOfRoot(root: vscode.Uri, uri: vscode.Uri): string { return rootRel(r
 
 /** QuickPick 选示例 → 写入 examples/<名> → 开文本编辑器 → 自动编译出电路 */
 export async function openExamples(context: vscode.ExtensionContext, compileAndShow: (uri: vscode.Uri) => Promise<void>): Promise<void> {
+  // R524（21 号档 W14）：Workspace Trust 前置拦——openExamples 直写工作区（createDirectory＋落盘），
+  //   修前完全没过信任闸：受限模式里照样能写盘。同族三颗新建命令都有闸，独这颗漏。
+  if (!workspaceWriteTrusted(t('打开示例电路'))) return;
   const picked = await vscode.window.showQuickPick(
     VERILOG_EXAMPLES.map((e) => ({ label: e.title, description: e.fileName, detail: e.description, example: e })),
-    { placeHolder: '选择示例电路（写入工作区 examples/ 并打开）' },
+    { placeHolder: t('选择示例电路（写入工作区 examples/ 并打开）') },
   );
   if (!picked) return;
   const root = projectRoot(context);
@@ -113,14 +117,16 @@ export async function createFolder(context: vscode.ExtensionContext, dirUri: vsc
 export async function newSandboxFile(context: vscode.ExtensionContext, openDoc: (uri: vscode.Uri) => void, dirUri?: vscode.Uri): Promise<vscode.Uri | undefined> {
   // Workspace Trust（2026-11-08）：工具层闸虽在（executeTool 的 .catch 会把拒句吞成静默）——
   // 前置拦＝给用户实话，⛔ 弹完输入框再悄悄没下文。
-  if (!workspaceWriteTrusted('新建沙盒电路')) return undefined;
+  if (!workspaceWriteTrusted(t('新建沙盒电路'))) return undefined;
   const raw = await vscode.window.showInputBox({
-    prompt: '新沙盒电路名（自动补 .djs 后缀）',
-    value: '电路.djs',
+    prompt: t('新沙盒电路名（自动补 .djs 后缀）'),
+    value: t('电路.djs'),
     placeHolder: 'adder.djs',
   });
   if (!raw) return undefined;                           // 取消＝正常下落（⛔ 报错）
-  const r = await executeTool(context, CALLER_UI, 'fs.createFile', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw, kind: 'sandbox' }).catch(() => undefined) as { uri: string } | undefined;
+  // R524（21 号档 W15）：拒单/炸单上脸——消毒后为空这族 BAD_REQUEST 旧形被吞成"点完没反应"。
+  const r = await executeTool(context, CALLER_UI, 'fs.createFile', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw, kind: 'sandbox' })
+    .catch((e) => { toolFailToast(t('新建沙盒电路'), e); return undefined; }) as { uri: string } | undefined;
   if (!r) return undefined;
   const uri = vscode.Uri.file(r.uri);
   openDoc(uri);                                          // 沙盒的一切编辑都在画布里：建完就开
@@ -129,27 +135,31 @@ export async function newSandboxFile(context: vscode.ExtensionContext, openDoc: 
 
 /** 新建沙盒文件夹：输入框拿名字（可含子路径）→ **fs.createFolder 工具**递归建目录。dirUri＝建在它下面。 */
 export async function newSandboxFolder(context: vscode.ExtensionContext, dirUri?: vscode.Uri): Promise<vscode.Uri | undefined> {
-  if (!workspaceWriteTrusted('新建文件夹')) return undefined;   // Workspace Trust：前置拦（同上）
+  if (!workspaceWriteTrusted(t('新建文件夹'))) return undefined;   // Workspace Trust：前置拦（同上）
   const raw = await vscode.window.showInputBox({
-    prompt: '新文件夹名（可含子路径）',
-    value: '新文件夹',
+    prompt: t('新文件夹名（可含子路径）'),
+    value: t('新文件夹'),
     placeHolder: 'parts/gates',
   });
   if (!raw) return undefined;
-  const r = await executeTool(context, CALLER_UI, 'fs.createFolder', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw }).catch(() => undefined) as { uri: string } | undefined;
+  // R524（21 号档 W15）：拒单/炸单上脸（同 newSandboxFile 那条）。
+  const r = await executeTool(context, CALLER_UI, 'fs.createFolder', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw })
+    .catch((e) => { toolFailToast(t('新建文件夹'), e); return undefined; }) as { uri: string } | undefined;
   return r ? vscode.Uri.file(r.uri) : undefined;
 }
 
 /** 新建 .v：输入框拿名字（自动补后缀）→ **fs.createFile 工具**落模板 → 打开编辑器。dirUri＝落进该目录（R144 目录右键）。 */
 export async function newVerilogFile(context: vscode.ExtensionContext, dirUri?: vscode.Uri): Promise<vscode.Uri | undefined> {
-  if (!workspaceWriteTrusted('新建 Verilog 文件')) return undefined;   // Workspace Trust：前置拦（同上）
+  if (!workspaceWriteTrusted(t('新建 Verilog 文件'))) return undefined;   // Workspace Trust：前置拦（同上）
   const raw = await vscode.window.showInputBox({
-    prompt: '新 Verilog 文件名（自动补 .v 后缀）',
+    prompt: t('新 Verilog 文件名（自动补 .v 后缀）'),
     value: 'top.v',
     placeHolder: 'top.v',
   });
   if (!raw) return undefined;                           // 取消＝正常下落（⛔ 报错）
-  const r = await executeTool(context, CALLER_UI, 'fs.createFile', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw, kind: 'verilog' }).catch(() => undefined) as { uri: string } | undefined;
+  // R524（21 号档 W15）：拒单/炸单上脸（同 newSandboxFile 那条）。
+  const r = await executeTool(context, CALLER_UI, 'fs.createFile', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw, kind: 'verilog' })
+    .catch((e) => { toolFailToast(t('新建 Verilog 文件'), e); return undefined; }) as { uri: string } | undefined;
   if (!r) return undefined;
   const uri = vscode.Uri.file(r.uri);
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));

@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { projectRoot } from './dispatch';
 import { vscodeFs } from './dispatch';
 import { META_FILE, openBindingConfig, relFrom, workspaceWriteTrusted } from './sandboxFiles';
-import { executeTool, CALLER_UI } from './toolRegistry';
+import { executeTool, CALLER_UI, toolErrText } from './toolRegistry';
 import { scanDefs } from './compilePanel';
 import { parseVerilogInstances, parseVerilogModules } from './verilogParseLite';
 import { ProjectStore } from './projectStore';
@@ -53,7 +53,10 @@ export async function bindingDataFor(context: vscode.ExtensionContext, uri: vsco
   if (/\.djs$/i.test(uri.fsPath)) {
     const content = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(uri)));
     const tally = new Map<string, number>();
-    const cells = JSON.parse(content)?.cells;
+    // R524（21 号档 W17）：坏档＝零实例下落（⛔ 裸抛）——手编/外部工具把 .djs 写坏时弹窗照开，
+    //   实例栏空着让人看懂"这份档里读不出实例"，对照 customEditors.subcircuitsOf 同款静默降级。
+    let cells: unknown = null;
+    try { cells = JSON.parse(content)?.cells; } catch { cells = null; }
     if (Array.isArray(cells)) {
       for (const c of cells as Array<{ type?: string; celltype?: string }>) {
         if (c?.type === 'Subcircuit' && c.celltype) {
@@ -243,7 +246,7 @@ export async function openBindingPicker(context: vscode.ExtensionContext, uri: v
       data = await bindingDataFor(context, uri);
       renderInst();
       qp.activeItems = qp.items.filter((it) => it.key === partLevel.instKey);   // 编辑中的那颗行保持选中
-    })();
+    })().catch((e) => void vscode.window.showErrorMessage(t('绑定未写入：{err}', { err: toolErrText(e) })));   // R524（21 号档 W16）：写回半环的拒单/炸单上脸（IIFE 旧形无 catch＝unhandled rejection 静默死）
   });
   qp.onDidHide(() => { if (currentQp === qp) currentQp = undefined; qp.dispose(); });
   qp.show();

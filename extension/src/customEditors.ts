@@ -48,6 +48,11 @@ async function readText(uri: vscode.Uri): Promise<string> {
 function relName(root: vscode.Uri, uri: vscode.Uri): string { return rootRel(root, uri); }
 
 export class VvCircuitDocument implements vscode.CustomDocument {
+  /** undo 栈帽（R524·21 号档 W18）：长会话无限 push ＝内存无帽涨（每颗一次全量序列化）。
+   *  盘上留版帽 KEEP_SNAPSHOTS=20 的同款纪律，这里是会话内 undo 步数：50 步内的 Ctrl+Z 全保，
+   *  超帽剪最老（`redo` 是闭包捕获、不读栈，剪枝⛔ 影响 redo）。 */
+  private static readonly HISTORY_CAP = 50;
+
   /** 快照栈：undo 恢复上一版并把 webview 拉回去（custom editor 的 Ctrl+Z 免费档） */
   private readonly _history: string[] = [];
 
@@ -64,6 +69,9 @@ export class VvCircuitDocument implements vscode.CustomDocument {
     this.isDirty = true;
     const previous = this.content;
     this._history.push(previous);
+    if (this._history.length > VvCircuitDocument.HISTORY_CAP) {   // W18：超帽剪最老（undo 保最近 50 步）
+      this._history.splice(0, this._history.length - VvCircuitDocument.HISTORY_CAP);
+    }
     this.content = content;
     const apply = async (value: string) => {
       this.content = value;

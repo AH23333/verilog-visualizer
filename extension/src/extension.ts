@@ -33,7 +33,7 @@ import { freshGrants } from './apiGrants';
 import { initProject } from './vvProject';
 import { flushAudit } from './apiAudit';
 import { uniqueName } from './naming';
-import { executeTool, CALLER_UI, onToolExecuted } from './toolRegistry';
+import { executeTool, CALLER_UI, onToolExecuted, toolFailToast } from './toolRegistry';
 import { registerFilesystemTools } from './toolsFs';
 import { registerDomainTools, setCompileRunner, loadUserToolsAtStartup } from './toolsDomain';
 import { resetProjectTools } from './userTools';   // 换工程清场（P1-① 同族：工程级 user.* 只认旧根的盘）
@@ -195,11 +195,13 @@ export function activate(context: vscode.ExtensionContext) {
   setCompileRunner((c, uri) => compileAndShow(c, uri, ensurePanel));
   context.subscriptions.push(
     codeFilesTv, modulesTv, hierarchyTv, sandboxFilesTv, sandboxPartsTv, sandboxHierarchyTv, userToolsTv,
-    // #13 P3-c：摘除钮（清单页行内）——走 executeTool(CALLER_UI)＝审批卡与账全在闸门那边（拒＝NOT_APPROVED 静默正确）
+    // #13 P3-c：摘除钮（清单页行内）——走 executeTool(CALLER_UI)＝审批卡与账全在闸门那边
+    //   （R524·W11：CALLER_UI isOwnUi 豁免 ⇒ NOT_APPROVED 到不了这里；拒单/炸单一律 toolFailToast 上脸，
+    //    ⛔ 再吞成"点了没反应"）
     vscode.commands.registerCommand('verilogViz.uninstallUserTool', async (item: any) => {
       const name = typeof item?.toolName === 'string' ? item.toolName : '';
       if (!name) return;
-      await executeTool(context, CALLER_UI, 'user.uninstallTool', { name }).catch(() => undefined);
+      await executeTool(context, CALLER_UI, 'user.uninstallTool', { name }).catch((e) => toolFailToast(t('卸载自建分析工具'), e));
     }),
     // 沙盒层次树的数据源：活动 .djs 文档的子电路实例（customEditors init/edit 时上报）
     onActiveSandboxDocChange(() => sandboxHierarchyTree.refresh()),
@@ -238,7 +240,7 @@ export function activate(context: vscode.ExtensionContext) {
       const name = uri.path.split('/').pop() || uri.fsPath;
       const next = await vscode.window.showInputBox({ prompt: t('重命名'), value: name });
       if (!next || next === name) return;
-      await executeTool(context, CALLER_UI, 'fs.rename', { uri: uri.fsPath, newName: next }).catch(() => undefined);
+      await executeTool(context, CALLER_UI, 'fs.rename', { uri: uri.fsPath, newName: next }).catch((e) => toolFailToast(t('重命名'), e));
     }),
     vscode.commands.registerCommand('verilogViz.deleteFile', async (arg: any) => {
       const uri = menuUri(arg); if (!uri) return;
@@ -249,7 +251,7 @@ export function activate(context: vscode.ExtensionContext) {
         ? await vscode.window.showWarningMessage(t('删除目录「{name}」？其中含 {count} 个文件；指向目录内文件的部件记录与绑定将一并清除。', { name, count: files }), { modal: true }, t('删除'))
         : await vscode.window.showWarningMessage(t('删除「{name}」？', { name }), { modal: true }, t('删除'));
       if (pick !== t('删除')) return;
-      await executeTool(context, CALLER_UI, 'fs.delete', { uri: uri.fsPath }).catch(() => undefined);
+      await executeTool(context, CALLER_UI, 'fs.delete', { uri: uri.fsPath }).catch((e) => toolFailToast(t('删除'), e));
     }),
     vscode.commands.registerCommand('verilogViz.duplicateFile', async (arg: any) => {
       const uri = menuUri(arg); if (!uri) return;
@@ -261,7 +263,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (!uri) return;
       // 2026-11-08：直调改走工具层（circuits.toggle）——审计/受限模式闸统一过（旧直调两样都缺；
       //  契约 requiresApproval=false⇒零弹窗，行为只差「留账＋受限模式被拦」）。
-      await executeTool(context, CALLER_UI, 'circuits.toggle', { uri: uri.fsPath }).catch(() => undefined);
+      await executeTool(context, CALLER_UI, 'circuits.toggle', { uri: uri.fsPath }).catch((e) => toolFailToast(t('翻转部件角色'), e));
       sandboxTree.refresh(); sandboxPartsTree.refresh();
     }),
     // 部件绑定（用户多次强调）：两模式文件右键的「部件绑定…」都走这颗——
@@ -290,8 +292,10 @@ export function activate(context: vscode.ExtensionContext) {
       const uri = bindTargetUri(arg);
       if (!uri) { void vscode.window.showInformationMessage(t('先在文件（.djs 或 .v）上右键。')); return; }
       const docRel = rel(projectRoot(context), uri);
-      const r = await executeTool(context, CALLER_UI, 'bindings.materialize', { doc: docRel }).catch(() => undefined) as { done: string[] } | undefined;
-      void vscode.window.showInformationMessage(r?.done.length
+      const r = await executeTool(context, CALLER_UI, 'bindings.materialize', { doc: docRel })
+        .catch((e) => { toolFailToast(t('固化自动绑定'), e); return undefined; }) as { done: string[] } | undefined;
+      if (!r) return;   // 拒单/炸单已上脸——⛔ 再落进「没有需要固化」的谎脸（R524·W11）
+      void vscode.window.showInformationMessage(r.done.length
         ? t('已固化 {count} 条自动绑定进该目录的 {file}：{list}', { count: r.done.length, file: META_FILE, list: r.done.slice(0, 3).join('、') }) + (r.done.length > 3 ? '…' : '')
         : t('没有需要固化的自动绑定（未录入的要么已按记录走，要么无同名可解）。'));
     }),
@@ -366,7 +370,7 @@ export function activate(context: vscode.ExtensionContext) {
         { placeHolder: t('移动到哪个目录？（绑定记录随迁）') },
       );
       if (!pick) return;
-      await executeTool(context, CALLER_UI, 'fs.move', { src: uri.fsPath, destDir: pick.dir.uri.fsPath }).catch(() => undefined);
+      await executeTool(context, CALLER_UI, 'fs.move', { src: uri.fsPath, destDir: pick.dir.uri.fsPath }).catch((e) => toolFailToast(t('移动到…'), e));
     }),
     // C10/C11：工具层管剪贴板/定位，命令层只管告示（根相对口径在告示里同亮）
     vscode.commands.registerCommand('verilogViz.copyPath', async (arg: any) => {
@@ -576,7 +580,13 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
 
   // 释放登记**必须两条装载路都做**（新开 = openPanel，窗口重启 = serializer）。
   // 加 `=== panel` 守卫：旧面板的 dispose ⛔ 抹掉新面板的登记。
+  // R524（21 号档 W13）：装载竞态旗——`WebviewPanel` 公开面没有 `disposed` 属性（@types/vscode 实证），
+  //   面板关闭的唯一官方信号就是这颗 dispose 事件；装载 IIFE 在 await 复苏后要先看它
+  //   （用户在 index.html 还没读完时关面板＝常态：慢盘/网络盘/大 html——旧形照旧写 html＋
+  //   setActiveCanvas＋registerWebviewSink ＝给一颗死面板登记活画布，消息路由进坟里）。
+  let panelDisposed = false;
   panel.onDidDispose(() => {
+    panelDisposed = true;
     if (currentPanel === panel) { currentPanel = undefined; hostState.panelOpen = false; }
     clearActiveCanvas(webview);
     unregisterWebviewSink(webview);
@@ -584,6 +594,7 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
 
   (async () => {
     const html = await loadWebviewHtml(context, webview, 'index.html');
+    if (panelDisposed) return;   // W13：面板已关——⛔ 再写 html/登记画布（沉 sink 的僵尸登记）
     webview.html = html ?? `<!DOCTYPE html><html lang="zh-CN"><body style="font-family:var(--vscode-font-family);padding:2em">
       找不到前端构建产物。<br><br>
       先跑 <code>pnpm build</code>（产出 <code>dist/index.html</code> 与 <code>dist/doc.html</code>），开发态即可直接打开；
@@ -591,7 +602,10 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
     </body></html>`;
     setActiveCanvas(webview, 'panel');
     registerWebviewSink(webview);
-  })().catch((e) => void vscode.window.showErrorMessage(t('打不开 Verilog 可视化窗口：{err}', { err: String(e instanceof Error ? e.message : e) })));
+  })().catch((e) => {
+    if (panelDisposed) return;   // 面板已关＝这次装载没人等（⛔ 拿"打不开"吓活人）
+    void vscode.window.showErrorMessage(t('打不开 Verilog 可视化窗口：{err}', { err: String(e instanceof Error ? e.message : e) }));
+  });
 
   panel.webview.onDidReceiveMessage(async (msg: any) => {
     if (!msg || typeof msg.vvh !== 'string') return;
