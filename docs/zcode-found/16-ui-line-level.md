@@ -6,13 +6,14 @@
 - 防重复：13 号档 V1-V15 已报（chord/菜单广度/工具条 aria/重命名分隔符等）不复报；14/15 号档 AI 链条目归 14/15 档
 - **本版更新：R516 销账注记（2026-11-20）**——在岗代理已把本档 **U1-U6 六条 P2 全部施工销账**（P2 清零；R516 一批一提交 `e073cd3`，变异三批十六摘全红全还原净；施工档＝wb-found 63 号）：①六条 P2 各收账留批号；②「最脆一环」段注记（window 级监听两臂已戴判官）；③排期建议 1-3 勾销。余 P3 × 8（U7-U14）在册
 - **本版更新②：R531 销账注记（2026-11-21）**——在岗代理已把本档 **U7/U10/U12/U13 四条 P3 施工销账**（R531 一批一提交 `c60484d`，变异四刀全红全还原净；施工档＝wb-found 78 号）：U7/U13 收进新 Esc 在场台账（keyboardGuards——与 overlayStack 路由账语义分离），U10 收编 Mod+F/H 全局形（B80 旧负钉改口），U12 命中清单 listbox 化。**余 P3 × 4（U8/U9/U11/U14）在册**
-- **总计 14 条：P2 × 6（U1-U6，R516 全销），P3 × 8（U7/U10/U12/U13 R531 销，余 U8/U9/U11/U14）**；另阳性备案 6 组
+- **本版更新③：R532 销账注记（2026-11-21）——本档闭卷**——在岗代理已把余下 **U8/U9/U11/U14 四条 P3 施工销账**（R532 一批一提交 `75bb68c`，变异七刀全红全还原净；施工档＝wb-found 79 号）：U8 换根布局三臂（保写＋守卫＋回放；status 腿补 statusReadSeq 序号守卫），U9 键帽平台化（commandAcceleratorLabel——palette 同面孔），U11 new-doc 补根层失效链（dirs=['']——刷新钮同款通道），U14 hover 令牌化（var(--ide-list-hover)）。**P3 全清：14 条全销，16 号档闭卷**
+- **总计 14 条：P2 × 6（U1-U6，R516 全销），P3 × 8（U7/U10/U12/U13 R531 销，U8/U9/U11/U14 R532 销——P3 全销，本档闭卷）**；另阳性备案 6 组
 
 ## 总评（两段）
 
 **质量最高的一块＝UnifiedTree/ExplorerOps 的缓存失效链＋quickInput 服务层**：懒树「缓存 ref＋epoch 计数＋目录前缀失效＋deleted 目录父层回拉」是全仓最严的异步纪律区（hunt-M3/M4/M12 的台账修正都在这层落地），加上 quickInput 的 trapTab/焦点归还/三模互斥——这两处的「诚实脸＋世代闸＋卸载守卫」三件套可当范本；状态栏/底面板簇（problemsView 单源折法＋双源窄化）次之。
 
-**最脆的一环＝IdeShell.tsx 本体，具体是 SourcePanel 的 effect 网**：3122 行单体里「刻意省略 deps」的 effect 有四处（`[body]`、`[diffOpen]`、`[]`、`[api]`），其中 `[body]` 那颗（:855-1238）为「改名 retarget 不重挂」而把 path 排除，代价是整张 effect 网闭包里冻结了旧 `path`/旧 `readDisk`——依赖省略＋闭包冻结＋「标题主人只有一格」的多写手约定叠在一颗 900 行 effect 里，是下一次回归最可能炸的位置。结构性第二脆点：window 级 keydown 监听已有**六路并存**（注册表全局、SourcePanel 存盘、B79 粘贴、禅双 Esc、TitleBar Alt 访问键、MRU/通知中心），模态占线闸只在注册表那一路有——「谁在模态层之上」目前靠坐标巧合而不是一张浮层栈账（U7/U13 同根）。**R516 注记**：六路中两路（SourcePanel 存盘、B79 粘贴）的宽匹配已各戴判官（U6 修饰键全等＋U3 widget 让路），但「浮层栈账」的根（U7/U13）仍在册。
+**最脆的一环＝IdeShell.tsx 本体，具体是 SourcePanel 的 effect 网**：3122 行单体里「刻意省略 deps」的 effect 有四处（`[body]`、`[diffOpen]`、`[]`、`[api]`），其中 `[body]` 那颗（:855-1238）为「改名 retarget 不重挂」而把 path 排除，代价是整张 effect 网闭包里冻结了旧 `path`/旧 `readDisk`——依赖省略＋闭包冻结＋「标题主人只有一格」的多写手约定叠在一颗 900 行 effect 里，是下一次回归最可能炸的位置。结构性第二脆点：window 级 keydown 监听已有**六路并存**（注册表全局、SourcePanel 存盘、B79 粘贴、禅双 Esc、TitleBar Alt 访问键、MRU/通知中心），模态占线闸只在注册表那一路有——「谁在模态层之上」目前靠坐标巧合而不是一张浮层栈账（U7/U13 同根）。**R516 注记**：六路中两路（SourcePanel 存盘、B79 粘贴）的宽匹配已各戴判官（U6 修饰键全等＋U3 widget 让路），「浮层栈账」的根（U7/U13）已由 R531 Esc 在场台账（keyboardGuards）销账。
 
 ## P2（6 颗）
 
@@ -64,26 +65,26 @@
 
 **U7【P3·禅模式】双 Esc 手势把被别的浮层消费掉的 Esc 也计票** ✅（R531 销）——zen onKey 加 `if (!escUnclaimed() || cycleIndex() >= 0) return;`（window capture 先于一切消费者执行、defaultPrevented 判不到「将被谁吃」——只能判先验在场：keyboardGuards 新 Esc 台账 escUnclaimed＋MRU 循环 cycleIndex 双让路）。
 
-**U8【P3·持久化】同窗换根把旧根布局档覆写成「只剩欢迎格」＋新根已存布局从不回放**——IdeShell.tsx:2143（逐格 close fire onDidLayoutChange）＋:2803-2820（防抖 write 键取旧根闭包）＋applyRootSwap:2153 只补 welcome 不读新根已存布局。触发：窗 A 开 P1→换 P2→P1 布局键被覆写；参照：VS Code 切工作区按区回放。
+**U8【P3·持久化】同窗换根把旧根布局档覆写成「只剩欢迎格」＋新根已存布局从不回放** ✅（R532 销）——三臂全 ref 形（reload/applyRootSwap 是 [] 闭包）：①保写——applyRootSwap 关格潮前同步 `localStorage.setItem(layoutKeyFor(statusRootRef.current), JSON.stringify(a.toJSON()))` 冲账落旧键（statusRootRef＝status?.projectRoot 渲染期镜像，⛔ 焊死首渲染 null）；②守卫——rootSwapGuard ref 布防＋write() 顶部 `if (rootSwapGuard.current) return;`（防抖尾巴/pagehide/效应重订首写全拦）；③回放——replayRootSwapLayout(root) 住 status 读数腿（守卫不在场 return；在场即揭＋getItem layoutKeyFor(root)→onReady 同形校验→fromJSON；根 falsy＝只揭不回放）；status 腿补 statusReadSeq 序号守卫（旧根 in-flight 读数回包 ⛔ 竞写新根回放——listSeq 同款纪律）。参照：VS Code 切工作区按区回放。
 
-**U9【P3·i18n/平台】空编辑区引导层键帽写死 Ctrl 系**——IdeShell.tsx:3026-3035 四颗硬编码；keybindings.ts:70-78 的 currentPlatform/formatAccelerator mac 渲染未用。
+**U9【P3·i18n/平台】空编辑区引导层键帽写死 Ctrl 系** ✅（R532 销）——commands/index.ts 新 `commandAcceleratorLabel(id, platform = currentPlatform())`（readUserKeymap 覆盖赢默认＋formatAccelerator 按平台——palette 同一幅面孔）；四键帽改调 workbench.paletteFiles/paletteCommands/editor.gotoLine/workbench.reopenClosedEditor（mac ⌘/⇧⌘ 形，用户改键同映；keybindings.ts:70-78 的 currentPlatform/formatAccelerator 至此入用）。
 
 **U10【P3·键位】Ctrl+F/Ctrl+H 在 Monaco 之外是死键** ✅（R531 销）——definitions 收编 editor.find（Mod+F）/editor.replace（Mod+H，mac Mod+Alt+F）全局形；workbenchFocus 新 focus 臂＋focusActiveEditor() 回焦先决步（焦点在 Monaco 内时 standalone 键位命中即 stopPropagation〔standaloneServices.js 实读〕＝全局表收不到、零双触发；焦点在外＝回焦＋runActionInFocus 开内建框，动作 id 实读 findModel.js:49/57）；B80 旧负钉（editorFindReplace 册「壳层 ⛔ 吞 Ctrl+F/H」）前提被实锤推翻、随刀改口。
 
-**U11【P3·状态机】「新建文档」不走失效链**——ExplorerOps.tsx:422-425 new-doc 分支 run **不带 dirs**（同族全带）；UnifiedTree.tsx:621 dirs undefined＝零失效；web/扩展壳（无 watcher）新建文档永不入树须手刷新。参照：VS Code 新建即时入树。
+**U11【P3·状态机】「新建文档」不走失效链** ✅（R532 销）——new-doc 分支改 `run(bridgeNewDoc(v), undefined, [''])`（newDoc 恒落工程根 ⇒ 根层失效提示——刷新钮同款通道）；web/扩展壳（无 watcher）新建文档即时入树 ⛔ 手刷新。参照：VS Code 新建即时入树。
 
 **U12【P3·键盘可达】搜索命中行全是 button＝200 帽即 200 个 Tab 停靠点** ✅（R531 销）——命中清单 listbox 化（role=listbox/option＋roving tabindex：整张清单恒一个 Tab 停靠点）＋↑↓/Enter/Space/F4 导航（stepHitCursor 纯算子环绕步进）＋aria-activedescendant＋scrollIntoView＋点击同路记 cursor。
 
 **U13【P3·浮层栈】window 级 Esc 监听互不互斥——关最上层连带关底层** ✅（R531 销）——keyboardGuards 新 Esc 在场台账（claimEsc/releaseEsc/escBelongsTo/escUnclaimed——最后报到者＝最顶层，存在性账与 overlayStack「焦点在册才出手」的路由账语义分离、⛔ 混用）；七消费者接线：StatusBell/SettingsWorkbench/QuickInputLayer（ActiveView 报到＋三模 Esc 点守卫）/ContextMenu（useId 每菜单各报各的）/approvalClient（挂卡报到＋settle.ok/失败脸 dismiss 两处退场销账）/CheckpointDialog 守卫；CommandPalette 只报到（cmdk 自带收框 ⛔ 双监听；Radix modal 挡外点＝模态序保证 palette 恒最后报到）。
 
-**U14【P3·CSS/暗亮两档】空编辑区引导层 hover 用硬编码白 alpha**——ide.css:374 `rgba(255,255,255,0.06)` 裸值（同文件其余 hex 全带 token 回落形）；亮色主题 hover 近乎不可见。
+**U14【P3·CSS/暗亮两档】空编辑区引导层 hover 用硬编码白 alpha** ✅（R532 销）——ide.css:374 改 `background: var(--ide-list-hover);`（对齐全文件 30+ 处 hover 惯例——token 档暗亮两题同解，亮色主题 hover 复可见）。
 
 ## 已核对齐面（阳性备案，防重复报）
 
 - **树 ARIA**：react-arborist 4.0.1 dist 实读（row-container.js）——UnifiedTree 自定义渲染器不是行渲染器，role="treeitem"/aria-level/aria-selected/aria-expanded/tabIndex 全由库补齐（13 号档 V14-2 只报工具条，树侧语义链是通的）。
 - **i18n**：13 文件 298 个 t() 键与 en.ts 机械比对 **0 缺**；壳层无裸中文 JSX 串。
 - **世代闸纪律**：清单双口 listSeq（IdeShell:2108）、BottomPanel refreshSeq、StatusProblems seq、SourcePanel chkSeq、SearchView seq、quickRunId——「后发作废先发」六处齐全；alive ref StrictMode 复位手法（:2095-2096）正确。
-- **换根序列**：applyRootSwap 关格→补 welcome→清剪贴板/搜索/索引/MRU/model→resetForRootSwap 次序与注释逐条相符（除 U8 写侧覆写）。
+- **换根序列**：applyRootSwap 关格→补 welcome→清剪贴板/搜索/索引/MRU/model→resetForRootSwap 次序与注释逐条相符（U8 写侧覆写已由 R532 三臂销——保写＋守卫＋回放）。
 - **quickInput 焦点链**：trapTab 圈焦＋useFocusReturn 首渲染记账归还——对话框开合焦点不落虚空。
 - **CSS**：z-index 层谱 300→950→1000→2000→2100→3000→40000 自洽无倒挂；overflow 抽查五处全带 ellipsis＋min-width 0。
 
@@ -93,4 +94,4 @@
 2. ~~**U3/U6（P2·键监听两臂）**：粘贴接管加 target 排除＋存盘四修饰键全等（同一批——都是 window 级监听的宽匹配）~~ ✅（R516 `e073cd3`）
 3. ~~**U2/U4/U5（P2·状态机三件）**：statusKnown 放行枪补一条·AI 收拢变窄沿判定·编辑锚 null 兜底强制落位~~ ✅（R516 `e073cd3`——三件同批）
 4. ~~**U7/U13（浮层栈账）**：与 15 号档 F19 的 escRouteFor 同源——浮层栈账建好后三颗同收~~ ✅（R531 `c60484d`——Esc 在场台账方案落地；F19 的 escRouteFor 路由账另立，两账语义分离）
-5. **P3 其余**：~~U10 editor.find 全局形~~（R531 `c60484d`）·~~U12 listbox~~（R531 `c60484d`）·U8 换根布局回放·U9 键帽平台化·U11 new-doc 失效链·U14 令牌化
+5. **P3 其余**：~~U10 editor.find 全局形~~（R531 `c60484d`）·~~U12 listbox~~（R531 `c60484d`）·~~U8 换根布局回放~~（R532 `75bb68c`）·~~U9 键帽平台化~~（R532 `75bb68c`）·~~U11 new-doc 失效链~~（R532 `75bb68c`）·~~U14 令牌化~~（R532 `75bb68c`）——P3 全清，本档闭卷

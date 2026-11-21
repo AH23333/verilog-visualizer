@@ -9,6 +9,47 @@
 
 ---
 
+## [R532] — 2026-11-21 工作台尾批 U8-U9-U11-U14（zcode-found 16 号档 P3 批二·闭卷）
+
+> zcode-found 16 号档「工作台尾批」四颗 P3 一批一提交（代码批 `75bb68c`＋散文批）——
+> **本批销 U8/U9/U11/U14，16 号档 P3 全清：14 条全销，16 号档闭卷**：
+> **U8**（同窗换根把旧根布局档覆写成「只剩欢迎格」＋新根已存布局从不回放——
+> 关格潮逐格 close fire onDidLayoutChange＋防抖 write 键取旧根闭包＋applyRootSwap
+> 只补 welcome 不读新根已存布局）修＝三臂全 ref 形（reload/applyRootSwap 是 []
+> 闭包）：①保写——applyRootSwap 关格潮前同步
+> `localStorage.setItem(layoutKeyFor(statusRootRef.current), JSON.stringify(a.toJSON()))`
+> 冲账落旧键（statusRootRef＝status?.projectRoot 渲染期镜像，⛔ 焊死首渲染 null，
+> apiRef 同款手法）；②守卫——rootSwapGuard ref 布防＋write() 顶部
+> `if (rootSwapGuard.current) return;`（防抖尾巴/pagehide/效应重订首写全拦——
+> 「只欢迎格」的脸 ⛔ 盖分档键）；③回放——replayRootSwapLayout(root) 住 status
+> 读数腿（守卫不在场 return；在场即揭＋getItem layoutKeyFor(root)→onReady 同形
+> 校验→fromJSON；根 falsy＝只揭不回放——欢迎格照旧）；status 腿补 statusReadSeq
+> 序号守卫（旧根 in-flight 读数回包 ⛔ 竞写新根回放——listSeq 同款纪律，顺手修
+> 旧读数竞盖新读数）。尺＝ideLayoutKey U8 五案（保写/守卫/回放臂/回放校验/
+> 序号守卫——顺序钉 indexOf fromIndex）。
+> **U9**（空编辑区引导层键帽写死 Ctrl 系——mac 显示 Ctrl＝假脸、用户键位覆盖
+> 不映）修＝commands/index.ts 新 `commandAcceleratorLabel(id, platform =
+> currentPlatform())`（getCommand＋readUserKeymap 覆盖赢默认＋formatAccelerator
+> 按平台——toPaletteItems 键位腿的单颗形，palette 同一幅面孔）；四颗键帽改调
+> workbench.paletteFiles/paletteCommands/editor.gotoLine/workbench.reopenClosedEditor。
+> 尺＝r532 四键帽点名＋⛔ 手写串负钉＋投影钉＋行为案三平台
+> （win32='Ctrl+P'/darwin='⌘P'/'⇧⌘P'）＋查无=null。
+> **U11**（「新建文档」不走失效链——web/扩展壳无 watcher 新建文档永不入树须手
+> 刷新）修＝new-doc 分支改 `run(bridgeNewDoc(v), undefined, [''])`（newDoc 恒落
+> 工程根 ⇒ 根层失效提示——刷新钮同款通道）。尺＝r532 U11 dirs 钉＋负钉
+> `run(bridgeNewDoc(v));`。
+> **U14**（ide.css:374 hover 硬编码 rgba(255, 255, 255, 0.06)——亮色主题 hover
+> 近乎不可见）修＝`background: var(--ide-list-hover);`（对齐全文件 30+ 处 hover
+> 惯例）。尺＝r532 U14 token 钉＋裸 rgba 负钉。
+> 变异七刀全红全还原净（M1 删保写行→保写案红；M2 删 write 守卫→守卫案红；M3 删
+> 揭守卫行→回放臂案红；M4 删 myStatus 序号→序号案红；M5 删投影 return→U9 两案红；
+> M6 复辟裸 run→U11 案红；M7 复辟裸 rgba→U14 案红）。
+> vitest **275 册 3181/3181**（R531 基线 274 册 3170 → +1 册 +11 案）＋cargo
+> **475/0/1**（平·纯前端）＋`pnpm build` 0＋ext build 0＋api:doc 零漂移。
+> **16 号档 P3 全清：14 条全销，16 号档闭卷。**
+
+---
+
 ## [R531] — 2026-11-21 浮层与键盘批 U7-U10-U12-U13（zcode-found 16 号档 P3 批一）
 
 > zcode-found 16 号档「浮层与键盘批」四颗 P3 一批一提交（代码批 `c60484d`＋散文批）——
