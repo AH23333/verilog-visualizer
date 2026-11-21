@@ -9,6 +9,35 @@
 
 ---
 
+## [R538] — 2026-11-22 编译 worker 链批 E7-E8-E9（zcode-found 19 号档批二）
+
+> zcode-found 19 号档「编译 worker 链批」三颗 P3 一批一提交（代码批 `700874f`＋散文批）
+> ——**本批销 E7/E8/E9，19 号档 worker 管线三案清账**（P3 剩 6：E3-E6/E11/E12）；
+> 总评「最脆一环」两颗脸（E10/E9）至此全闭合：
+> **E7**（注入面·topModule 裸拼）：verilog.ts:254 `hierarchy -top ${topModule}` 无转义
+> ——topModule 是 `compile.topModule` 设置自由文本，一个换行即可注入任意后续 yosys
+> 脚本行；本文件 :124-125 白名单纪律明写「⛔ 把设置里的自由文本拼进命令行/脚本」，
+> parseYosysOptions 只护住 yosysOptions 一维——topModule 恰是漏点。修＝
+> buildCompileInputs 入口 TOP_MODULE_IDENT（`^[A-Za-z_][A-Za-z0-9_$]*$`）标识符校验
+> （main/worker 两路同一颗主人）；越形＝YosysCompileError 如实拒（带原文＋「已拒绝」
+> 话术，⛔ 静默改写/截断），先于 initYosys。合法模块名恒过——正常设置零误伤。
+> **E8**（双日志·catch 路无闸）：成功路有 `if (!compileWorkerAvailable())` 闸防结尾
+> 整倒，catch 路无闸——worker 路日志已 onLogLine 逐行流过，失败时 err.yosysLog
+> 同一份全量再 append＝日志上两遍。修＝catch 上屏同闸（worker 路只补 message，
+> 主线程兜底路整倒照旧）；appendOutput(log) 保持无闸（流式只进本地面板，宿主
+> Output 通道两路都拿全量）。
+> **E9**（假超时·装载失败混挂死脸）：客户机只挂 onmessage，worker 对象 error 事件
+> （脚本 404/装载错/worker 内未捕获异常）无人接 ⇒ 静默到 CO-H1 120s 咬出
+> CompileTimeout——hint「超大工程可调大」误导归因。修＝WorkerLike 补 onerror 面＋
+> WorkerLoadError 专用型（装载失败≠挂死，⛔ 复用 CompileTimeout 分脸）＋
+> spawnWorker 接线（与真杀同一条清理路；闲置残响＝清僵尸，⛔ 下一拍 post 给死
+> worker 假挂死）＋compileVerilogViaWorker 显式原样上传臂。
+> 尺＝vitest 九新案（E7 行为两案／E9 行为四案／E8 源码钉三案）。变异三刀全红
+> 全还原净（M1 真摘 E7 守卫→注入编译「成功」红；M2 还原 E8 catch 旧形→闸钉＋
+> 计数钉双红；M3 真摘 E9 onerror 接线→四案挂到测试超时红＝假超时病理正身复现）。
+> cargo 487/0/1（平——零 Rust 改动）＋vitest 275 册 3196/3196（3187 基线 → +9 案）
+> ＋build 0＋ext build 0＋api:doc 0。施工档＝wb-found 85 号。
+
 ## [R537] — 2026-11-22 sidecar 批 R13-R15-R25（zcode-found 15 号档乙组批五·乙组开放清零）
 
 > zcode-found 15 号档乙组「sidecar 批」三颗 P3 一批一提交（代码批 `91d8a0f`＋散文批）

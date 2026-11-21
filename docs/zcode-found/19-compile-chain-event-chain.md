@@ -3,13 +3,14 @@
 - 审查快照：分支 `agent` · HEAD `5a87f9b`（R513+）· 2026-11-20
 - 口径：**绝对只读**；编译链（shared/compileClosure.ts 242 行 JS 正本 × protocol.rs closure_job Rust 镜像**逐行对账**＋verilog.ts 513 行 worker 管线＋useHostCompile/bridgeCompile/autoRecompile）＋fs 事件链（main.rs watcher→fsChanged→消费方扇出）＋懒装载（globals.ts）；防重复基线＝02/03/14/15/16/17 号档＋VERIFY-R468；已修不重报＝R152 绑定权威、双读收口（dfa0d54）、R452、worker 化、CO-H1 看门狗、R468 nonce/指纹
 - **本版更新：R518 销账注记（2026-11-20）**——在岗代理已把本档 **三条 P2（E1/E2/E10）全部施工销账**（P2 清零；R518 两提交——代码批 `2a43478`＋散文批；变异五刀 M1-M5 全红全还原净；施工档＝wb-found 65 号）：①三条 P2 各收账留批号；②总评两段注记（双引擎分歧两颗已补齐、竞窗双输已闭合）；③排期建议 1-2 勾销。余 P3 × 9（E3-E9/E11/E12）在册
-- **总计 12 条：P2 × 3（E1/E2/E10，R518 全销），P3 × 9**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**（R518 后 E1/E2 分歧归零）
+- **本版更新：R538 销账注记（2026-11-22）**——在岗代理已把本档 **「编译 worker 链批」三颗 P3（E7/E8/E9）全部施工销账**（R538 代码批 `700874f`；变异三刀 M1-M3 全红全还原净；施工档＝wb-found 85 号）：①三案各收账留批号；②总评「最脆一环」段收口注记（E10 之后 E9 也闭合——两颗脸全清）；③排期建议 3 勾销、4 去 E8。余 P3 × 6（E3-E6/E11/E12）在册
+- **总计 12 条：P2 × 3（E1/E2/E10，R518 全销），P3 × 9（E7/E8/E9 R538 销，余 6）**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**（R518 后 E1/E2 分歧归零）
 
 ## 总评（编译链总体判断）
 
 **双引擎一致率 ≈80%，核心语义面 100% 同构**（绑定权威/三层键回落/五族错误文案逐字同串/链折叠/TOCTOU 快照/去重/合成名/parse 三族手写镜像——逐点核过等价）。分歧全部集中在**「JS 先修、Rust 镜像没跟」一族**：E1 是 R482 收口没随镜像（且 Rust 注释自称照抄，钉死过期快照——正是 A-2 族的经典形状）；E2 是 R481/#224 的 IO 归一化没进 Rust 名册且无两壳夹具兜底。两颗 P2（E1/E2）都有 agent 可达的 MCP 消费面（compile.closure/物化/绑定审计）——同一工程「画布说行、agent 说不行」或反指顶层。（**R518 注**：E1/E2 已双补——closure_job 补 R482 入口语义、IO 变体归一化进闭包角（helper `djs_normalized_type`，先于支持面检查）；E1 行为级不可达（空入口⇒零例化⇒无依赖入队——红见证走两壳源码钉，cargo 案＝对照臂）；分歧两颗归零，细节＝wb-found 65 号。）
 
-**最脆一环不在闭包引擎的共享逻辑，在单车道 worker 客户机的两颗脸**：E10（recompute 窗内 CompileBusy＝两枪全丢＋画布清台——唯一把用户日常操作流打进空白画布的路径）与 E9（装载失败混成 120s 假超时）。CO-H1 看门狗把「永挂」收掉之后，这两颗是编译链仅剩的「点了没反应/反应错」残留面。fs 链结构性健康（无路径推送＋固定尾窗＋各消费方世代闸咬合），剩 E11 丢失面与 E12 搜索陈旧两颗 P3 小刀。（**R518 注**：E10 已闭合——指纹闸后让路闸（waitingCompile）＋compile() 顶部预检先于拨代＋catch CompileBusy 分支真杀重进（cancelCurrentCompile＋重进成最新世代），无假失败脸、无清台、无丢失，行为案＋序钉双证；E9 仍在册归 P3 批。）
+**最脆一环不在闭包引擎的共享逻辑，在单车道 worker 客户机的两颗脸**：E10（recompute 窗内 CompileBusy＝两枪全丢＋画布清台——唯一把用户日常操作流打进空白画布的路径）与 E9（装载失败混成 120s 假超时）。CO-H1 看门狗把「永挂」收掉之后，这两颗是编译链仅剩的「点了没反应/反应错」残留面。fs 链结构性健康（无路径推送＋固定尾窗＋各消费方世代闸咬合），剩 E11 丢失面与 E12 搜索陈旧两颗 P3 小刀。（**R518 注**：E10 已闭合——指纹闸后让路闸（waitingCompile）＋compile() 顶部预检先于拨代＋catch CompileBusy 分支真杀重进（cancelCurrentCompile＋重进成最新世代），无假失败脸、无清台、无丢失，行为案＋序钉双证；E9 仍在册归 P3 批。）（**R538 注**：E9 也已闭合——WorkerLike 补 onerror 钩＋WorkerLoadError 专用型快败分脸（装载失败≠挂死），假超时根拔；至此「最脆一环」两颗脸全清，worker 客户机「点了没反应/反应错」残留面归零，E7/E8 同批连带清账——详见 wb-found 85 号。）
 
 **阳性面**：shapeCompileOutputs 防御完整（JSON.parse 炸→裹装/modules 缺→拦/冲突复跑/翻译链）、parseMissingModules 版本漂移只降文案质不降正确性、srcFileMap 键形两路同源、FS 残留取消/超时全灭、closureSignature 指纹（R468 后含错误面）碰撞面 ~2⁻³² 可忽略、闸序 disposed/isOn/waitingCompile/pending 四闸回环闭合、懒装载 promise 备忘录 StrictMode 安全。
 
@@ -39,11 +40,17 @@
 
 ## 二、worker 管线／shapeCompileOutputs／parseMissingModules
 
-**E7【P3·注入面破自家戒】topModule 裸拼进 yosys 脚本**——verilog.ts:253-254 `hierarchy -top ${topModule}` 无转义；来源链 compileClosure.ts:236←bridgeCompile.ts:30 `cfg.compile.topModule`（设置自由文本）→useHostCompile.ts:92。换行即可注入任意后续 yosys 脚本行（wasm MEMFS 内无宿主逃逸）；本文件 :124-125 白名单纪律明写「⛔ 把设置里的自由文本拼进命令行/脚本」，parseYosysOptions（:147-164）只护住 yosysOptions 一维——**topModule 恰是漏点**。文件名侧安全。
+**E7【P3·注入面破自家戒】topModule 裸拼进 yosys 脚本** ✅（R538 销）——verilog.ts:253-254 `hierarchy -top ${topModule}` 无转义；来源链 compileClosure.ts:236←bridgeCompile.ts:30 `cfg.compile.topModule`（设置自由文本）→useHostCompile.ts:92。换行即可注入任意后续 yosys 脚本行（wasm MEMFS 内无宿主逃逸）；本文件 :124-125 白名单纪律明写「⛔ 把设置里的自由文本拼进命令行/脚本」，parseYosysOptions（:147-164）只护住 yosysOptions 一维——**topModule 恰是漏点**。文件名侧安全。
 
-**E8【P3·双日志】worker 路失败＝日志上两遍**——成功路有 `if (!compileWorkerAvailable())` 闸防结尾整倒（useHostCompile.ts:166-167）；**catch 路无闸**：onLogLine 已逐行流入（:153），失败时 err.yosysLog＝同一份全量再 append（:191→:203）。
+**✅ R538 销账**：buildCompileInputs 入口 `TOP_MODULE_IDENT`（`^[A-Za-z_][A-Za-z0-9_$]*$`）标识符校验——main/worker 两路同一颗主人（脚本拼装只有这一个家）；越形＝YosysCompileError 如实拒（报错带原文＋「已拒绝」话术，⛔ 静默改写/截断——「看起来在跑」比拒绝更危险），且先于 initYosys（yosys 根本没被拉起）。合法模块名恒过（标识符就是 Verilog 语法本身）——正常设置零误伤。红见证＝verilogRuntime E7 行为两案（越形 `top\nexec rm -rf /` 拒＋原文随行＋factory 未调；合法 `top_1$` 恒过）＋变异 M1（真摘守卫→注入编译「成功」红）。
 
-**E9【P3·假超时】worker 装载失败混入挂死脸**——客户机只挂 onmessage（verilogWorkerClient.ts:118-133），worker 对象的 error 事件（脚本 404/装载失败）无人接 ⇒ 静默直到 CO-H1 120s 咬出 CompileTimeout，hint「超大工程可调大」误导归因。构建/部署残缺的唯一表现是一颗 120s 假超时。
+**E8【P3·双日志】worker 路失败＝日志上两遍** ✅（R538 销）——成功路有 `if (!compileWorkerAvailable())` 闸防结尾整倒（useHostCompile.ts:166-167）；**catch 路无闸**：onLogLine 已逐行流入（:153），失败时 err.yosysLog＝同一份全量再 append（:191→:203）。
+
+**✅ R538 销账**：catch 上屏同成功路那颗闸——`setYosysLog((prev) => prev + '\n' + (compileWorkerAvailable() ? message : log))`（worker 路只补 message，主线程兜底路整倒照旧）；`appendOutput(log)` 保持无闸（流式只进本地面板，宿主 Output 通道两路都拿全量——worker 路失败时宿主侧唯一的全量来源，跟着闸＝宿主侧丢失败日志）。红见证＝compileWorker ⑧ E8 三钉（catch 闸形/appendOutput 无闸/两颗闸成对计数）＋变异 M2（还原旧形→闸钉＋计数钉双红）。
+
+**E9【P3·假超时】worker 装载失败混入挂死脸** ✅（R538 销）——客户机只挂 onmessage（verilogWorkerClient.ts:118-133），worker 对象的 error 事件（脚本 404/装载失败）无人接 ⇒ 静默直到 CO-H1 120s 咬出 CompileTimeout，hint「超大工程可调大」误导归因。构建/部署残缺的唯一表现是一颗 120s 假超时。
+
+**✅ R538 销账**：WorkerLike 补 onerror 面＋`WorkerLoadError` 专用型（hint 指真归因——装载失败≠挂死，⛔ 复用 CompileTimeout 分脸）＋spawnWorker 接线：在飞＝钟退场＋inFlight 清空＋terminate＋专用型拒（与真杀同一条清理路）；闲置残响＝清僵尸（done 结算后 worker 自发 error 也 terminate——⛔ 下一拍 post 给死 worker 假挂死）；compileVerilogViaWorker 显式原样上传臂。红见证＝compileWorker ⑦ E9 行为四案（快败分脸 TIMEOUT/装载后重开新 worker/闲置僵尸清/compileVerilog 原样上传）＋变异 M3（真摘 onerror 接线→四案挂到测试超时红＝假超时病理正身复现）。
 
 **防御面结论（阳性）**：shapeCompileOutputs（verilog.ts:362-424）防御完整 · parseMissingModules（:457-474）版本漂移只降文案质 · srcFileMap 键形两路同源 · 主/worker 路结果形状一致 · FS 残留取消/超时全灭 · callMain 死模块复用角近不可达（脚注）。
 
@@ -73,5 +80,5 @@
 
 1. ~~**E10（P2·竞窗双输）**：push 前复读 isCompiling 转 waitingCompile＋CompileBusy 折放弃——日常流唯一打到空白画布的路径~~ ✅ R518 销（三面落刀；CompileBusy 弃「折放弃」改真杀重进——详见 wb-found 65 号）
 2. ~~**E1/E2（P2·双引擎分叉）**：closure_job 补 R482 入口语义＋IO 变体归一化名册（补 djsVerilog 两壳夹具同批）——「画布说行 agent 说不行」两格~~ ✅ R518 销（E1 判行为级不可达走源码钉；E2 helper 进两消费点＋cargo 行为案同批补夹具缺口）
-3. **E9/E7（P3）**：worker error 事件接线（假超时根拔）＋topModule 校验（白名单纪律补最后一维）
-4. **P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache·E8 失败日志闸·E11 Err 支补发·E12 搜索失效腿
+3. ~~**E9/E7（P3）**：worker error 事件接线（假超时根拔）＋topModule 校验（白名单纪律补最后一维）~~ ✅ R538 销（E8 同批连带销——catch 上屏同闸；详见 wb-found 85 号）
+4. **P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache·E11 Err 支补发·E12 搜索失效腿
