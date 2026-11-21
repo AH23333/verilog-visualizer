@@ -9,6 +9,32 @@
 
 ---
 
+## [R528] — 2026-11-21 manifest 批 X14-X15-X16（zcode-found 20 号档 P3 第二批）
+
+> zcode-found 20 号档「manifest 批」三颗 P3 一批一提交（代码批 `74c8d5a`＋散文批）——
+> 本档 P3 销 3 余 9：
+> **X14**（activationEvents=onStartupFinished——任意工作区启动即全量 activate
+> ＋开 MCP 命名管道：随手开个文本工程也起七棵树）修＝收窄 `workspaceContains`
+> 四条（.v/.sv/.vh/.djs——与扩展自己的域判断同口径）；命令/视图/自定义编辑器
+> 的激活事件由宿主按 contributes 自动生成（engines ^1.100 ≥ 1.74）——非 Verilog
+> 工作区保持安静、点活动栏图标/命令面板仍可达。尺＝r528manifestBatch X14 案
+> （onStartupFinished 灭绝＋四条各在场）＋extensionHost 旧钉翻新口径。
+> **X15**（verilogViz.agent.backend 扩展壳零消费〔R344 摘 AI 面〕但 manifest
+> 声明还在＝VS Code 用户改了永远没反应）修＝description 注「仅桌面版生效」
+> 双语各一；⛔ 摘键——桌面壳读同一份工程设置，manifest 声明给 VS Code 侧留
+> enum 校验（R344 的零消费登记有意保留，tauriMirror「名单三处同文」钉不动）。
+> 尺＝X15 案（声明保留＋双语注记各钉）。
+> **X16**（ctrl+f5 绑 compileAndShow 夺宿主核心缺省键「运行而不调试」——装了
+> 调试器的 .v 用户按 Ctrl+F5 想跑调试、弹出画布）修＝改绑 `ctrl+alt+f5`（宿主
+> 无缺省绑定），命令与 when 原样随行（改绑不是摘绑，可发现性保留）。尺＝X16 案
+> （改绑＋全键位册无 ctrl+f5）＋extensionHost 键位钉翻新口径。
+> 变异三刀全红全还原净（M1 onStartupFinished 复辟→X14 案红〔r528＋extensionHost
+> 双红〕；M2 摘中文注记→X15 案红；M3 ctrl+f5 复辟→X16 案红〔双红〕）。
+> vitest 271 册 3114/3114（+1 册 +3 案）＋cargo 475/0/1（平·纯扩展壳）＋tsc 0
+> ＋ext build 0＋api:doc 零漂移。残余：20 号档余 P3 × 9。
+
+---
+
 ## [R527] — 2026-11-21 生命周期与回执小刀批 X2-X10-X11-X12-X13（zcode-found 20 号档 P3 第一批）
 
 > zcode-found 20 号档「生命周期与回执小刀批」五颗 P3 一批一提交（代码批 `900903f`＋散文批）——

@@ -1,12 +1,12 @@
 # 审查⑳：扩展壳（VS Code extension）面逐行级深审（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
-- **本版更新：R527 销账注记（2026-11-21）**——在岗代理已把本档「生命周期与回执小刀批」五颗 P3（X2/X10/X11/X12/X13）一批施工销账（R527 一批一提交 `900903f`，变异五刀全红全还原；施工档＝wb-found 74 号）；本档 **余 P3 × 12**
-- **前版更新：R519 销账注记（2026-11-20）**——在岗代理已把本档 **P2 余五条（X3/X6/X9/X18/X19）一批施工销账**（R519 一批一提交 `65f2b3d`，变异五刀全红全还原；施工档＝wb-found 66 号）；本档 **P2 至此清零**，余 P3 × 17
-- **前前版更新：R515 销账注记（2026-11-20）**——X1/X22 两条 P2 施工销账（`5bfb0a7`，施工档＝wb-found 62 号）
+- **本版更新：R528 销账注记（2026-11-21）**——在岗代理已把本档「manifest 批」三颗 P3（X14/X15/X16）一批施工销账（R528 一批一提交 `74c8d5a`，变异三刀全红全还原；施工档＝wb-found 75 号）；本档 **余 P3 × 9**
+- **前版更新：R527 销账注记（2026-11-21）**——在岗代理已把本档「生命周期与回执小刀批」五颗 P3（X2/X10/X11/X12/X13）一批施工销账（R527 一批一提交 `900903f`，变异五刀全红全还原；施工档＝wb-found 74 号）；本档 **余 P3 × 12**
+- **前前版更新：R519 销账注记（2026-11-20）**——在岗代理已把本档 **P2 余五条（X3/X6/X9/X18/X19）一批施工销账**（R519 一批一提交 `65f2b3d`，变异五刀全红全还原；施工档＝wb-found 66 号）；本档 **P2 至此清零**，余 P3 × 17
 - 口径：**绝对只读**（在岗代理在飞不受扰）；两壳架构的另一半首度逐行级深审——17 号档做的是两壳对账（参数/默认值/拒单码同构），本档挖扩展壳自己的行级洞；防重复基线＝04/08/14/15/17 号档（基线四项：M2 sys.exec 浅防线缺臂/A-2 .djs 分歧/outside true→full/B-4 头注 24 颗——标「重复」不展开）
 - 方法：dispatch.ts 1001 行＋toolsFs/toolsShell/toolsDomain/toolRegistry/sandboxFiles＋extension.ts 生命周期＋package.json manifest 对账＋compilePanel/customEditors/mcpBridge＋test-real 结构；dist 实读核对（@types/vscode CustomDocument 接口）
-- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22——R519 后全销），P3 × 17（R527 后销五：X2/X10/X11/X12/X13）——余 P3 × 12**
+- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22——R519 后全销），P3 × 17（R527 后销五：X2/X10/X11/X12/X13；R528 后销三：X14/X15/X16）——余 P3 × 9**
 
 ## 总评（扩展壳总体判断）
 
@@ -91,9 +91,15 @@
 
 **X14【P3·激活面过宽】activationEvents=onStartupFinished：任意工作区启动即全量 activate＋起 MCP 命名管道**——package.json:39-41＋extension.ts:449-459 判据只有 workspaceFolders 非空＋surfacesGlobal.mcp，不判工程里有没有 Verilog。触发：随手开文本工程→扩展激活七棵树＋`\\.\pipe\vv-mcp-<hash>` 开听。参照：VS Code 惯例 workspaceContains 收窄。
 
+> ✅ **R528 销账**（提交 `74c8d5a`）：activationEvents 收窄 `workspaceContains` 四条（.v/.sv/.vh/.djs——与扩展自己的域判断同口径）——非 Verilog 工作区不再全量激活、不再开 MCP 管道；命令/视图/自定义编辑器的激活事件由宿主按 contributes 自动生成（engines ^1.100 ≥ 1.74），Verilog 工作区照常启动即激活、非 Verilog 工作区点活动栏图标/命令面板仍可达。证人＝r528manifestBatch X14 案（onStartupFinished 灭绝＋四条各在场）＋extensionHost 旧钉翻新口径＋变异 M1 复辟当场红（r528＋extensionHost 双红）。
+
 **X15【P3·死设置】verilogViz.agent.backend 在扩展 manifest 还在但 R344 已摘掉本壳唯一消费者→改了永远没反应**——package.json:948-964 对照 extension.ts:43-45/509-511；同键桌面壳有效→「同一设置两壳一个真一个假」。修法：manifest 同步摘键或 description 注「仅桌面版生效」。
 
+> ✅ **R528 销账**（同批）：走档给的第二条路——description 注「仅桌面版生效」双语各一（en "only takes effect in the desktop app"／zh「这颗键仅桌面版生效」）；⛔ 摘键——桌面壳读同一份工程设置，manifest 声明给 VS Code 侧留 enum 校验（R344 的零消费登记是有意保留，tauriMirror「名单三处同文」那颗钉不动）。证人＝r528manifestBatch X15 案（声明保留＋双语注记各钉）＋变异 M2 摘中文注记当场红。
+
 **X16【P3·键位劫持】ctrl+f5 绑 compileAndShow 覆盖 VS Code 内建「运行而不调试」**——package.json:817-822 when 命中时扩展赢；用户在 .v 工程按 Ctrl+F5 想跑调试→弹画布面板。参照：扩展惯例不夺核心缺省键——至少键位冲突账登记。
+
+> ✅ **R528 销账**（同批）：改绑 `ctrl+alt+f5`（宿主无缺省绑定）——不再夺核心缺省键；命令与 when（限定 .v/.sv/.vh 焦点）原样随行，可发现性保留（改绑不是摘绑）。键位冲突账随刀清零：改绑后无冲突在册。证人＝r528manifestBatch X16 案（改绑＋全键位册无 ctrl+f5）＋extensionHost 键位钉翻新口径＋变异 M3 复辟当场红（双红）。
 
 **X17（extension/src/compilePanel.ts）【P3·两壳差距】扩展壳重编译无指纹闸：同一闭包重复保存＝每次全价闭包＋全单重推**——recompileOnSave（:210-225）四闸无「与上一张比对」；桌面 closureSignature 是 19 号档明载阳性件。触发：2400 器件工程连按 Ctrl+S 三次＝三次全价闭包＋画布闪三遍。修法：指纹半搬到扩展泵（低风险）。
 
@@ -146,4 +152,4 @@
 3. ~~**X9（P2·面板在场闸）**：recompileOnSave 四闸补第五闸（面板开着）——抢焦点根治~~ ✅ 销（R519·`65f2b3d`）
 4. ✅（R515 已修 X1 半）~~**X1/X6（P2·传输/进程）**：base64 强校验两壳同牙（X1 已销）＋taskkill /T 对位（X6 仍候）~~ ✅ X6 销（R519·`65f2b3d`·execFileTreeP 整树收）
 5. ~~**X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底~~ ✅ X3 销（R519·`65f2b3d`）＋✅ X11 销（R527·`900903f`·deactivate 返回 flushAudit thenable）
-6. **P3 归批**：X5/X7/X8/X15/X17/X20/X21/X23/X24（~~X10/X12/X13~~ ✅ 销·R527·`900903f`）
+6. **P3 归批**：X5/X7/X8/X17/X20/X21/X23/X24（~~X10/X12/X13~~ ✅ 销·R527·`900903f`；~~X14/X15/X16~~ ✅ 销·R528·`74c8d5a`）
