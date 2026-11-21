@@ -28,3 +28,16 @@
 - R7/R8 → R535（`8a42153`）
 - R11/R12 → R536（`3a5f5bf`）
 - （甲组 F16/F17/F23 → R514，前轮已记）
+
+---
+
+## 本次快照：HEAD `a04a2e0`（R536 docs）· 2026-11-22 第二轮
+
+- **区间增量**：仅 1 笔 docs 提交（R536 散文＋15 号档 R11/R12 销账注记）——无新代码批
+- **轮换抽验（10 条跨档）**：
+  - **行级验证属实·已修**：U1（新模块 keyboardGuards.ts——isComposing+229 双判六锚共用）·M1（R515 save_export_at 补 refuse_excluded_dirs＋2MB 帽＋junction 闸「两牙与写族同源」）·W1（bindingsWritten 挪进 vvh==='doc' 块 :184——成功回执半环闭合）·E10（CompileBusy 在 useHostCompile:201 折放弃——两枪全输清台脸根治）
+  - **信号级·已修（下轮行级复核）**：M2（toolsShell.ts 出现 .vv/audit 浅防线——扩展缺臂补上）·M3（mcpserver 浅防线字串集现 .vv/api）·M5（protocol.rs refuse_link_escape 增至 9 处——出口面三颗疑落）·X22（toolsDomain 出现 detectLinkEscape——扩展读面闸疑落）·X6（toolsShell 出现收树动作）
+  - **仍开放**：V2-1 chord（keybindings 零 chord）·V3-1 格式化 provider 零注册·U4 变窄沿·E9 worker error 事件·W2 revert 通道
+  - **需复核**：V1-1 新菜单组（TitleBar 出现 5 处新组字样）·U6 AltGr 闸·E1 entryText 语义·E2 IO 归一化名册
+- **销账台账（本轮）**：U1→R515±·M1→R515±·W1/E10→R508±后批·批次号以在岗代理施工档为准（wb-found 80-83 号连续在案）
+
