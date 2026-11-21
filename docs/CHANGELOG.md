@@ -9,6 +9,46 @@
 
 ---
 
+## [R525] — 2026-11-21 刷新账批 W3-W4-W9-W10（zcode-found 21 号档 P3 第二批）
+
+> zcode-found 21 号档「刷新账批」四颗 P3 一批一提交（代码批 `27cb5bd`＋散文批）——
+> 本档 P3 销 4 余 5（W5/W6/W7/W8＋W19）：
+> **W3**（HierarchyTree._defIndex 三颗病灶：① 并发 getChildren 各起一次全工作区
+> 重扫——VS Code 恢复视图/多节点并发展开＝N 路全仓 readDirectory；② refresh 打
+> null 后在飞结果照样回写＝旧数据顶掉失效标记〔刷新丢失〕；③ `this._defMap!`
+> 非空断言把 refresh 的 null 递给 hierInstancesOf＝TypeError 该次展开静默失败）
+> 修＝在飞共享（`rebuildDefIndex()` 改**交回 Map**；`_defIndexInFlight` 记
+> `{gen, build}`，同代并发共享同一次 `buildHierDefIndex`）＋世代守卫（refresh
+> 先 `++_defIndexGen` 再打 null；扫完世代对得上才回写 `this._defMap`）＋本地钉
+> （`_instancesOf` 用交回的那份——`this._defMap!` 非空断言灭绝）。尺＝
+> r525refreshBatch W3 行为案 2（并发双展开＝readDirectory spy 恰一次；gated
+> 重扫在飞时 refresh：下钻照常出节点＋之后首查询重扫＝刷新不丢）＋源码钉 1。
+> **W4**（watcher 每发 onDidChange→模块树/层次树全量重读整个工作区零防抖——
+> autosave 500ms×200 文件＝每 0.5s 200-400 次全文件读，空闲 CPU 常态占用）
+> 修＝三臂（增/删/改）全走 `refreshTreesDebounced`——trailing 250ms 防抖折流
+> （单 `refreshTreesTimer` 闭包：窗内每发 clearTimeout 重挂、整批折成窗尾一发）；
+> ⛔ 命令路径的显式 refreshAllTrees 不防抖（单发用户动作＝立即反馈归它）；
+> recompileOnExternalChange/broadcastBindingsChanged 保持逐发即时（各自带守卫面）。
+> 尺＝W4/W10 行为案 1（三连存盘 fake timers：防抖窗内六树零刷、
+> `advanceTimersByTime(300)` 后六树 onDidChangeTreeData 各恰好一次）＋源码钉 1
+> （`refreshTreesDebounced` 恰四处〔定义＋三臂〕＋clearTimeout 重挂＋窗尾
+> `refreshAllTrees(); }, 250)`）。
+> **W9**（onDidChangeWorkspaceFolders 换根只刷三棵树——codeFilesTree/
+> sandboxPartsTree 换根后显示旧工程清单）修＝改过 `refreshAllTrees()`（六树＋
+> userTools 一把刷——它自己立的账）。尺＝W9 行为案 1（换根事件后六棵树各恰好
+> 一次——旧形 codeFiles/sandboxFiles/sandboxParts/userTools 恒 0）。
+> **W10**（watcher.onDidChange 不刷 codeFiles/sandboxFiles 树——保存 .v 后 KB
+> 副标停在旧值）修＝随 W4 防抖折流同刀收：onDidChange 的树刷走 refreshAllTrees
+> 全账。尺＝W4/W10 行为案 1 的六树计数（窗尾 codeFiles/sandboxFiles 各恰好一次
+> ——旧形两棵恒 0）＋源码钉。
+> 变异五刀全红全还原净（M1 在飞共享摘→行为案红；M2 世代守卫摘→行为案红；M3
+> 本地钉摘→行为案＋钉双红；M4 watcher 三臂直刷复辟→W4/W10 案红；M5 W9 三树
+> 复辟→W9 案红）。
+> vitest 268 册 3099/3099（+1 册 +6 案）＋cargo 475/0/1（平·纯扩展壳）＋tsc 0
+> （中途红：新册 TS6133 未用参→改零参形）＋ext build 0＋api:doc 零漂移。
+
+---
+
 ## [R524] — 2026-11-21 回执半环批 W11-W13-W14-W15-W16-W17-W18（zcode-found 21 号档 P3 首批）
 
 > zcode-found 21 号档「回执半环批」七颗 P3 一批一提交（代码批 `5b5ca31`＋散文批）——

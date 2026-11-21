@@ -3,9 +3,10 @@
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
 - **本版更新：R520 销账注记（2026-11-21）**——在岗代理已把本档 **两颗 P2（W1/W2）一批施工销账**（R520 一批一提交 `c04fcdf`，变异三刀全红全还原；施工档＝wb-found 67 号）；本档 **P2 至此清零**
 - **本版更新：R524 销账注记（2026-11-21）**——在岗代理已把本档 **七颗 P3「回执半环批」（W11/W13/W14/W15/W16/W17/W18）一批施工销账**（R524 一批一提交 `5b5ca31`，变异八刀全红全还原；施工档＝wb-found 71 号）；本档 **P3 余 9**（W3-W10＋W19）
+- **本版更新：R525 销账注记（2026-11-21）**——在岗代理已把本档 **四颗 P3「刷新账批」（W3/W4/W9/W10）一批施工销账**（R525 一批一提交 `27cb5bd`，变异五刀全红全还原；施工档＝wb-found 72 号）；本档 **P3 余 5**（W5/W6/W7/W8＋W19）
 - 口径：**绝对只读**；本档是 [20-extension-shell.md](./20-extension-shell.md) 的 **UI 半**——X1-X24 已报的 dispatch/tools 族/生命周期/manifest 项不重报（X18/X19 的 webview 侧证据行可深挖新层；X20 的新调用点、X12 的异行同族标注归属）
 - 方法：trees.ts 482 行＋bindingPanel.ts＋userToolsView.ts＋examples.ts＋compilePanel webview 面＋html.ts/webviewAssets.ts（CSP/资产注入）＋i18n.ts/i18n.en.ts 覆盖＋package.json contributes.views/menus 段＋DocApp webview 消息协议侧；树现读实数＝**七棵**（codeFiles/modules/hierarchy/userTools＋sandboxFiles/sandboxParts/sandboxHierarchy，全走 createTreeView＋showCollapseAll，extension.ts:183-192）
-- **总计 18 条：P2 × 2（R520 后全销：W1/W2），P3 × 16（R524 销 7 后余 9：W3-W10＋W19）**〔旧记「总计 17／P3 × 15」系档头计数误差：正文 P3 实数 16（W3-W11、W13-W19，**无 W12 条目**——总评 :13 与排期 :91 所提 W12 为幻条）；排期第 2 条漏列 W13/W18——R524 随「回执半环」主题顺收〕
+- **总计 18 条：P2 × 2（R520 后全销：W1/W2），P3 × 16（R525 销 4 后余 5：W5/W6/W7/W8＋W19）**〔旧记「总计 17／P3 × 15」系档头计数误差：正文 P3 实数 16（W3-W11、W13-W19，**无 W12 条目**——总评 :13 与排期 :91 所提 W12 为幻条）；排期第 2 条漏列 W13/W18——R524 随「回执半环」主题顺收〕
 
 ## 总评（扩展 UI 总体判断）
 
@@ -39,7 +40,11 @@
 
 **W3【P3·并发无闸＋竞窗】HierarchyTree._defIndex 重建：并发 getChildren＝N 次全工作区重扫；refresh() 置 null 的竞窗把 `this._defMap!` 打成 null**——trees.ts:217-220 await 前无 in-flight 标记（VS Code 恢复视图/多节点展开并发进 _instancesOf 每路各扫一遍）；refresh（:169-173）在飞期间置 null→`hierInstancesOf(…, this._defMap!)`（:213）拿到 null→TypeError 该次展开静默失败。修法：single-flight 共享＋本地变量钉住断言前提。
 
+> ✅ **R525 销账**（提交 `27cb5bd`）：三颗病灶一把收——① 在飞共享：`rebuildDefIndex()` 改**交回 Map**（`_defIndexInFlight` 记 `{gen, build}`，同代并发 getChildren 共享同一次 `buildHierDefIndex`——恢复视图/多节点并发展开＝一次全仓扫）；② 世代守卫：refresh 先 `++_defIndexGen` 再打 null，扫完世代对得上才回写 `this._defMap`——在飞旧结果 ⛔ 顶掉 refresh 的失效标记（刷新不丢）；③ 本地钉：`_instancesOf` 用交回的 `defMap` 局部钉（`this._defMap!` 非空断言灭绝——null ⛔ 再递给 hierInstancesOf）。证人＝新册 r525refreshBatch W3 行为案 2（并发双路＝`readDirectory` 恰一次；gated 重扫在飞时 refresh：下钻照常出节点＋之后首查询重扫）＋源码钉 1；变异 M1/M2/M3（在飞共享摘/世代守卫摘/本地钉摘）当场红。
+
 **W4【P3·事件风暴零合并】watcher 每发 onDidChange→模块树/层次树全量重读整个工作区，零防抖零指纹**——extension.ts:413-414；ModuleTree.getChildren（trees.ts:91-104）每枪 findVerilogUris 后**逐文件 readText 全文**再过滤。触发：autosave 500ms＋200 文件工程＝每 0.5s 200-400 次全文件读，空闲 CPU 常态占用。〔X17 是闭包指纹、X23 是 agent 读面——树 UI 这半边两档都未覆盖。〕
+
+> ✅ **R525 销账**（提交 `27cb5bd`）：三臂（增/删/改）全走 `refreshTreesDebounced`——trailing 250ms 防抖折流（单 `refreshTreesTimer` 闭包：窗内每发 `clearTimeout` 重挂，整批折成窗尾一发）；⛔ 命令路径的显式 `refreshAllTrees` 不防抖（单发用户动作立即反馈归它）；recompileOnExternalChange/broadcastBindingsChanged 保持逐发即时（各自带守卫面，风暴的另两半不受折流）。指纹未立——防抖已把风暴折成单发，余下读量属 lazy getChildren 本职。证人＝r525refreshBatch W4/W10 行为案 1（三连存盘 fake timers：防抖窗内六树零刷、`advanceTimersByTime(300)` 后各恰好一次）＋源码钉 1（`refreshTreesDebounced` 恰四处：定义＋三臂；`clearTimeout` 重挂；窗尾 `refreshAllTrees(); }, 250)`）；变异 M4（三臂直刷复辟）当场红。
 
 **W5【P3·跳转前缀误配】openAtModule 用裸 indexOf：`module adder` 命中 `module adder16`、命中注释行**——trees.ts:51 无词边界无注释过滤；命中后 :53-54 reveal，找不到才静默不滚。修法：至少 `\b` 判定。
 
@@ -53,7 +58,11 @@
 
 **W9【P3·换根漏刷】onDidChangeWorkspaceFolders 只刷三棵树：codeFilesTree/sandboxPartsTree 换根后显示旧工程清单**——extension.ts:494-497 只刷 moduleTree/hierarchyTree/sandboxTree；对照 refreshAllTrees（:110-114）六树＋userTools 总闸账。两棵漏刷树的数据源 storeFactory（:71）按 projectRoot 现取新根——**数据源换了、显示没刷**。触发：多根窗口移除/重排第一颗夹→「文件」「部件」两视图列旧工程文件与 KB 副标。参照：换根＝树数据源整体换轨，六树一把刷（refreshAllTrees 自己立的账）。
 
+> ✅ **R525 销账**（提交 `27cb5bd`）：换根处理器改过 `refreshAllTrees()`（六树＋userTools 一把刷——它自己立的账）。证人＝r525refreshBatch W9 行为案 1（换根事件后六棵树 onDidChangeTreeData 各恰好一次——旧形 codeFiles/sandboxFiles/sandboxParts/userTools 恒 0）；变异 M5（三树复辟 `moduleTree.refresh(); hierarchyTree.refresh(); sandboxTree.refresh();`）当场红。
+
 **W10【P3·尺寸副标陈旧】watcher.onDidChange 不刷 codeFiles/sandboxFiles 树：保存 .v 后 KB 副标停在旧值**——extension.ts:413-414（只 module+hierarchy）vs trees.ts:246/:289（`{sizes:true}` desc 读盘现算 KB）。
+
+> ✅ **R525 销账**（提交 `27cb5bd`）：随 W4 的防抖折流同刀收——onDidChange 的树刷走 `refreshAllTrees` 全账，codeFiles/sandboxFiles 的 KB 副标随存盘动。证人＝r525refreshBatch W4/W10 行为案 1 的六树计数（窗尾 codeFiles/sandboxFiles 各恰好一次——旧形两棵恒 0）＋源码钉（窗尾刷 `refreshAllTrees(); }, 250)`）；变异 M4 当场红。
 
 **W11【P3·吞错双脸】树右键写命令 `.catch(() => undefined)` 吞 ToolError＝失败零反馈；materializeBindings 更把失败谎报成「没有需要固化」成功句**——extension.ts:241/:252/:264/:369/:202 全吞；:293-296 materialize 吞掉后走 else 支弹「没有需要固化的自动绑定…」＝工具明明 NOT_FOUND/BAD_ARGS、用户读到 success 语气。对照组：duplicateFile/:350 duplicateFolder/:374 copyPath/:307 auditBindings/:326 completeBindings **无 catch**——同一右键菜单一半有错脸一半全无声。〔与 X12 同族不同行；与 X7 邻位但这是 UI 层新行。〕参照：R177 教义（examples.ts:63-65 自己写的）——写面失败必须有脸且脸不能是成功句。
 
@@ -103,5 +112,5 @@
 
 1. ~~**W1/W2（P2·回执与退回两链）**：各一行级接线——:232 挪进 vvh==='doc' 块＋restore 走 revert 通道（customEditors.ts:255-258 现成）~~ ✅ 销（R520 `c04fcdf`，wb-found 67 号）
 2. ~~**W11/W14/W15/W16/W17（P3·回执半环批）**：.catch 补告示＋Trust 拦＋t() 包装＋JSON.parse 形状判——同一刀~~ ✅ 销（R524 `5b5ca31`——本条漏列 W13/W18，两颗随「回执半环」主题顺收；施工档＝wb-found 71 号）
-3. **W3/W4/W9/W10/W12（P3·刷新账一把）**：树刷新主人（single-flight＋debounce＋六树一把刷＋viewsWelcome 补齐）
+3. ~~**W3/W4/W9/W10/W12（P3·刷新账一把）**：树刷新主人（single-flight＋debounce＋六树一把刷＋viewsWelcome 补齐）~~ ✅ 销（R525 `27cb5bd`——W12 系幻条无条目可销、「viewsWelcome 补齐」无对应条目不在射程；施工档＝wb-found 72 号）
 4. **W19（P3·i18n lint）**：完备性闸反向扫 CJK 字面量——W7/W15 一批连带关死
