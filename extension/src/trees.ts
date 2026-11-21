@@ -159,8 +159,16 @@ export class HierarchyTree implements vscode.TreeDataProvider<Node> {
   readonly onDidChangeTreeData = this._change.event;
   /** 绑定权威注入（extension.ts 给 makeHierBindingResolver 的产物；缺省＝纯同名索引旧行为） */
   constructor(private readonly _bindingUriOf?: (file: vscode.Uri, mod: string) => Promise<vscode.Uri | null>) { }
-  /** 模块名 → 定义文件（refresh 时作废；约定"模块名=文件名"只是兜底，现在以真扫描为准） */
+  /** 模块名 → 定义文件（refresh 时作废；约定"模块名=文件名"只是兜底，现在以真扫描为准）
+   *  R525（21 号档 W3）：这颗缓存的三颗病灶一次收——并发 getChildren 各起一次全工作区重扫、
+   *  refresh 打 null 后在飞结果照样回写（旧数据顶掉失效标记＝刷新丢失）、`this._defMap!`
+   *  的非空断言把 refresh 的 null 直接递给下钻。修法＝在飞共享＋世代守卫＋调用方本地钉。 */
   private _defMap: Map<string, vscode.Uri> | null = null;
+  /** 在飞的那次全工作区重扫（带世代号）：并发展开共享同一次扫（VS Code 恢复视图/多节点并发
+   *  getChildren 每路各扫一遍＝N 次全仓读的病根）；refresh 之后到达的查询⛔ 复用旧世代的在飞结果。 */
+  private _defIndexInFlight: { gen: number; build: Promise<Map<string, vscode.Uri>> } | null = null;
+  /** 世代号：refresh 递增——在飞重扫完成时世代对不上就⛔ 回写缓存（旧结果不顶掉新世代的失效）。 */
+  private _defIndexGen = 0;
   /** R160（批1问题L）：webview/custom editor 激活时 activeTextEditor＝undefined——层次树此前当场
    *  退 welcome（用户看着画布，树却说"没打开文件"）。记一颗最后的 .v uri 作粘滞兜底。
    *  ⚠ 捕获必须在 refresh()（事件驱动）里做，⛔ 只靠 getChildren——视图藏着时 getChildren 根本
@@ -169,7 +177,10 @@ export class HierarchyTree implements vscode.TreeDataProvider<Node> {
   refresh(): void {
     const ed = vscode.window.activeTextEditor;
     if (ed && isVerilogPath(ed.document.fileName)) this._lastVerilogUri = ed.document.uri;
-    this._defMap = null; this._change.fire();
+    // R525（W3）：世代递增在打 null 之前——在飞重扫完成时的回写守卫看它（对不上＝旧结果⛔ 顶掉新世代）
+    this._defIndexGen++;
+    this._defMap = null;
+    this._change.fire();
   }
 
   getTreeItem(n: Node): vscode.TreeItem {
@@ -209,14 +220,25 @@ export class HierarchyTree implements vscode.TreeDataProvider<Node> {
 
   /** 某文件里例化的模块 → 子节点（跳过链上已有的＝环守卫）——委托模块级主人（compile.hierarchy 同尺） */
   private async _instancesOf(file: vscode.Uri, chain: string): Promise<Node[]> {
-    await this.rebuildDefIndex();
-    return hierInstancesOf(file, chain, this._defMap!, this._bindingUriOf);
+    // R525（W3）：本地钉住 rebuildDefIndex 交回的那份——⛔ 再读 `this._defMap!`：
+    // refresh 的打 null 与这里之间无同步屏障，非空断言会把 null 递给 hierInstancesOf（TypeError 静默炸展开）。
+    const defMap = await this.rebuildDefIndex();
+    return hierInstancesOf(file, chain, defMap, this._bindingUriOf);
   }
 
-  /** 全工作区扫一遍**编译域**文件建模块名→文件的索引（refresh 作废；`getChildren` 异步，正好每次展开前确保就绪） */
-  private async rebuildDefIndex(): Promise<void> {
-    if (this._defMap) return;
-    this._defMap = await buildHierDefIndex();
+  /** 全工作区扫一遍**编译域**文件建模块名→文件的索引并**交回给调用方**（refresh 作废；并发共享在飞那次） */
+  private async rebuildDefIndex(): Promise<Map<string, vscode.Uri>> {
+    if (this._defMap) return this._defMap;
+    const gen = this._defIndexGen;
+    if (!this._defIndexInFlight || this._defIndexInFlight.gen !== gen) {
+      const build = buildHierDefIndex().then((map) => {
+        // 世代守卫：扫完时 refresh 已经来过（gen 对不上）＝这份结果属于旧世代，⛔ 回写缓存
+        if (gen === this._defIndexGen) this._defMap = map;
+        return map;
+      });
+      this._defIndexInFlight = { gen, build };
+    }
+    return this._defIndexInFlight.build;
   }
 }
 

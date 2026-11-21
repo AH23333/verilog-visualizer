@@ -113,6 +113,16 @@ export function activate(context: vscode.ExtensionContext) {
     void refreshAllDocSiblings(context);
   };
 
+  /** R525（21 号档 W4/W10）：watcher 风暴的防抖折流——autosave 500ms×200 文件＝每秒数发
+   *  全量重扫的病根；三臂（增/删/改）的树刷都过这颗 trailing 一发（250ms 窗内的整批折一次），
+   *  且刷的是 refreshAllTrees 全账（W10：codeFiles/sandboxFiles 的 KB 副标不再停在旧值）。
+   *  ⛔ 命令路径的显式 refreshAllTrees 不防抖（单发用户动作＝立即反馈归它）。 */
+  let refreshTreesTimer: ReturnType<typeof setTimeout> | undefined;
+  const refreshTreesDebounced = () => {
+    if (refreshTreesTimer !== undefined) clearTimeout(refreshTreesTimer);
+    refreshTreesTimer = setTimeout(() => { refreshTreesTimer = undefined; refreshAllTrees(); }, 250);
+  };
+
   // X6 域设防（2026-10-17）：导入命令按入口分域——对话框归命令层，机械体走 fs.import 工具
   // （域过滤/落盘/落表/审计全在工具内）；跨界文件当面告示 skipped。
   const doImport = (exts: string[]) => async (arg: any) => {
@@ -413,15 +423,16 @@ export function activate(context: vscode.ExtensionContext) {
   // 片 C2 起这一排 glob 由 `verilogDomain` 从两颗域界**生成**（在这里再列一遍扩展名＝第三份主人）。
   for (const glob of [...watcherGlobs(), '**/.verilogviz.json']) {
     const watcher = vscode.workspace.createFileSystemWatcher(glob);
-    watcher.onDidCreate(refreshAllTrees);                // 新文件/新目录立刻进树（标题按钮建的也走这条）
+    // R525（W4/W10）：三臂全走防抖折流（风暴折 trailing 一发）＋六树一把刷（KB 副标随存盘动）
+    watcher.onDidCreate(refreshTreesDebounced);
     watcher.onDidChange((uri) => {
-      moduleTree.refresh(); hierarchyTree.refresh();
+      refreshTreesDebounced();
       // R160（批1问题H）：外部改盘（agent/Write 直写 .v）⛔ 走编辑器保存事件——此前诊断永远挂旧账。
       //   闭包内的 .v 盘变更补同一脚重编译（lastJob 不在＝从未编译 ⇒ recompileOnSave 自带守卫）。
       void recompileOnExternalChange(context, uri, ensurePanel);
       if (glob.includes('verilogviz')) broadcastBindingsChanged();
     });
-    watcher.onDidDelete(() => { refreshAllTrees(); if (glob.includes('verilogviz')) broadcastBindingsChanged(); });
+    watcher.onDidDelete(() => { refreshTreesDebounced(); if (glob.includes('verilogviz')) broadcastBindingsChanged(); });
     context.subscriptions.push(watcher);
   }
   // R160 假 API 案（真宿主 harness 实锤）：这里曾插过一颗 `workspace.onDidFilesChange`——
@@ -496,7 +507,9 @@ export function activate(context: vscode.ExtensionContext) {
   }).catch(() => { /* 后台清扫失败不拦启动；表值读取侧本就归一，功能不受阻 */ });
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      moduleTree.refresh(); hierarchyTree.refresh(); sandboxTree.refresh();
+      // R525（21 号档 W9）：换根＝树数据源整体换轨——六树一把刷（refreshAllTrees 自己立的账；
+      //  旧形只刷三棵，codeFiles/sandboxParts 显示旧工程的文件清单与 KB 副标）
+      refreshAllTrees();
       // 换工程＝同进程换根（⛔ 重启 host）：工程级 user.* 只认旧根的盘——清场后按新根重装，
       // ⛔ 让新工程的 agent 调到旧工程的工具（P1-① 同族；会话级留册＝生命周期是窗口不是工程）。
       resetProjectTools();
