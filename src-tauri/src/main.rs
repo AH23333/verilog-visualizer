@@ -442,6 +442,72 @@ impl MergeWindow {
     }
 }
 
+/// E11（19 号档·fs 事件链批）：收账循环本体（从 spawn_project_watcher 的线程体抽出来——
+/// rx 面用具体 mpsc 通道，单测手搓同款通道直喂 Err 支〔生产通道只在 notify 回调里有人发〕）。
+/// Err 不只是「这一发读错」：notify 的 Windows 后端 ReadDirectoryChangesW **缓冲溢出**就走
+/// Err（＝「事件已丢」的真实报法）——旧形只 eprintln，丢失批次没有任何 fsChanged 出门，
+/// 清单/符号索引/搜索全停在旧盘面还装新鲜。修法＝Err 也走事件同一条窗合并与收尾路：
+/// 丢的事件内容未知 ⇒ 通用腿必发（relevant 真）、表腿保守按摸过算（折叠视图多刷一发
+/// 白刷，⛔ 漏发）；误报无害（消费者语义本就是「工程变了→重读」）。
+fn run_watch_loop(
+    rx: std::sync::mpsc::Receiver<Result<notify::Event, notify::Error>>,
+    on_change: impl Fn(),
+    on_table: impl Fn(),
+) {
+    let mut window = MergeWindow { opened_at: None };
+    let mut table_hit = false;   // N1：窗内攒"摸过表"，到点随通用拍之后另腿一发
+    loop {
+        match rx.recv() {
+            Ok(Ok(event)) => {
+                // N1：一发三判——写族、非噪声、是否摸表。通用「工程变了」形状逐字不动；表拍只是多记一比特。
+                let (relevant, is_table) = watch_event_flags(&event);
+                if !relevant {
+                    continue;
+                }
+                table_hit |= is_table;
+            }
+            Ok(Err(e)) => {
+                // E11 修点：Err＝「可能丢了变更」（溢出/后端报错）——按一发工程变更走同一条
+                // 窗合并路（⛔ 只打日志吞掉——丢失批次＝前端停旧态的正主）。table_hit 保守
+                // 抬起：丢的事件摸没摸表不知道，宁多刷一发 bindingsChanged ⛔ 漏表拍。
+                eprintln!("[vv-host] watch 事件读错（可能丢了变更——按一发工程变更处理）: {e}");
+                table_hit = true;
+            }
+            Err(_) => return, // sender 掉了＝watcher 没了（换根 stop 正走这条）：收工
+        }
+        if !window.open(std::time::Instant::now()) {
+            continue;
+        }
+        // 开了新窗：等到点（窗内事件只并账——连串保存/构建只发一发）；到点发一发。
+        loop {
+            let now = std::time::Instant::now();
+            if window.closed(now) {
+                break;
+            }
+            match rx.recv_timeout(window.remaining(now)) {
+                Ok(Ok(ev)) => {
+                    // N1：窗内后续事件不再囫囵吞——别的档照常并账，摸表的照攒。
+                    if watched_event_is_change(&ev.kind) {
+                        table_hit |= ev.paths.iter().any(|p| !watched_path_is_noise(p) && is_table_overlay_path(p));
+                    }
+                }
+                // E11 同病同修：窗内 Err＝窗里也可能丢了事件——table_hit 保守抬起（内容未知）。
+                Ok(Err(_)) => table_hit = true,
+                Err(_) => {
+                    window.close();
+                    break;
+                } // 到点/通道断——收尾关窗
+            }
+        }
+        on_change();
+        // N1 的专推腿：只在窗内真摸过表（或丢了不知内容的批次）时才响（⛔ 每拍都发＝给没改表的工程白刷折叠视图）。
+        if table_hit {
+            table_hit = false;
+            on_table();
+        }
+    }
+}
+
 /// §6-B：工程 watcher 的拥有权壳（watcher 本体＋收账线程）。**drop 这颗＝stop**：
 /// notify watcher 一收，回调里的 sender 随之 drop＝收账线程 `rx.recv()` 出错收工——
 /// ⛔ 另起停止旗标/停止通道（第二颗说明书迟早只在一头修）。
@@ -480,51 +546,7 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static, o
         .watch(&root, RecursiveMode::Recursive)
         .map_err(|e| format!("watch 挂不上 {}: {e}", root.display()))?;
     let _thread = std::thread::spawn(move || {
-        let mut window = MergeWindow { opened_at: None };
-        let mut table_hit = false;   // N1：窗内攒"摸过表"，到点随通用拍之后另腿一发
-        loop {
-            match rx.recv() {
-                Ok(Ok(event)) => {
-                    // N1：一发三判——写族、非噪声、是否摸表。通用「工程变了」形状逐字不动；表拍只是多记一比特。
-                    let (relevant, is_table) = watch_event_flags(&event);
-                    if !relevant {
-                        continue;
-                    }
-                    table_hit |= is_table;
-                    if !window.open(std::time::Instant::now()) {
-                        continue;
-                    }
-                    // 开了新窗：等到点（窗内事件只并账——连串保存/构建只发一发）；到点发一发。
-                    loop {
-                        let now = std::time::Instant::now();
-                        if window.closed(now) {
-                            break;
-                        }
-                        match rx.recv_timeout(window.remaining(now)) {
-                            Ok(Ok(ev)) => {
-                                // N1：窗内后续事件不再囫囵吞——别的档照常并账，摸表的照攒。
-                                if watched_event_is_change(&ev.kind) {
-                                    table_hit |= ev.paths.iter().any(|p| !watched_path_is_noise(p) && is_table_overlay_path(p));
-                                }
-                            }
-                            Ok(Err(_)) => {}
-                            Err(_) => {
-                                window.close();
-                                break;
-                            } // 到点/通道断——收尾关窗
-                        }
-                    }
-                    on_change();
-                    // N1 的专推腿：只在窗内真摸过表时才响（⛔ 每拍都发＝给没改表的工程白刷折叠视图）。
-                    if table_hit {
-                        table_hit = false;
-                        on_table();
-                    }
-                }
-                Ok(Err(e)) => eprintln!("[vv-host] watch 事件读错（等下一发）: {e}"),
-                Err(_) => break, // sender 掉了＝watcher 没了（换根 stop 正走这条）：线程收工
-            }
-        }
+        run_watch_loop(rx, on_change, on_table);
     });
     Ok(ProjectWatcher {
         _watcher: watcher,
@@ -1176,6 +1198,57 @@ mod fs_watch_tests {
     fn merge_window_stays_inside_the_300_500ms_contract() {
         let ms = FS_MERGE_WINDOW.as_millis();
         assert!((300..=500).contains(&ms), "合并窗钉在 300–500ms 契约内，现读 {ms}ms");
+    }
+
+    // ── E11（19 号档·fs 事件链批）：Err 支（溢出＝丢事件）也发 fsChanged ──────────
+    //  手搓同款 mpsc 通道直喂（生产通道只在 notify 回调里有人发——真 watcher 的溢出
+    //  不可指令复现）；窗 400ms 用轮询等到点（⏱ 上限 2s，⛔ 睡死）。
+
+    #[test]
+    fn watch_loop_lost_event_err_still_emits_fschanged_and_table() {
+        // E11 正身：ReadDirectoryChangesW 缓冲溢出走 Err（「事件已丢」）——旧形只 eprintln，
+        // 丢失批次没有任何 fsChanged 出门（前端清单/符号/搜索全停旧盘面）。
+        let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
+        let changes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tables = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (c2, t2) = (std::sync::Arc::clone(&changes), std::sync::Arc::clone(&tables));
+        let handle = std::thread::spawn(move || {
+            run_watch_loop(rx, move || { c2.fetch_add(1, Ordering::SeqCst); }, move || { t2.fetch_add(1, Ordering::SeqCst); });
+        });
+        tx.send(Err(notify::Error::generic("ReadDirectoryChangesW 缓冲溢出（测试直喂）"))).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while changes.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        drop(tx);   // 通道断＝收账线程收工（确定性 join——计数落定后才断言）
+        handle.join().unwrap();
+        assert_eq!(changes.load(Ordering::SeqCst), 1, "Err（溢出＝丢事件）必须发一发 fsChanged（E11：⛔ 只打日志吞掉）");
+        assert_eq!(tables.load(Ordering::SeqCst), 1, "丢的批次内容未知——表拍保守按摸过算（⛔ 漏发）");
+    }
+
+    #[test]
+    fn watch_loop_err_inside_open_window_keeps_single_change_and_raises_table() {
+        // E11 窗内脸：开着的合并窗里来 Err（窗内也丢事件）——通用拍还是恰一发（窗合并语义
+        // ⛔ 破）；表拍被 Err 保守抬起（真事件本身没摸表，但丢的批次内容未知）。
+        let (tx, rx) = std::sync::mpsc::channel::<Result<notify::Event, notify::Error>>();
+        let changes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tables = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (c2, t2) = (std::sync::Arc::clone(&changes), std::sync::Arc::clone(&tables));
+        let handle = std::thread::spawn(move || {
+            run_watch_loop(rx, move || { c2.fetch_add(1, Ordering::SeqCst); }, move || { t2.fetch_add(1, Ordering::SeqCst); });
+        });
+        let ev = |paths: Vec<PathBuf>, kind: EventKind| notify::Event { kind, paths, attrs: Default::default() };
+        let change = EventKind::Modify(notify::event::ModifyKind::Data(notify::event::DataChange::Content));
+        tx.send(Ok(ev(vec![PathBuf::from("a.v")], change))).unwrap();
+        tx.send(Err(notify::Error::generic("窗内溢出（测试直喂）"))).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while changes.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        drop(tx);
+        handle.join().unwrap();
+        assert_eq!(changes.load(Ordering::SeqCst), 1, "窗合并语义不破：真事件＋Err 同窗＝还是恰一发 fsChanged");
+        assert_eq!(tables.load(Ordering::SeqCst), 1, "窗内 Err 也保守抬起表拍（旧形 Ok(Err(_)) 空臂吞掉＝丢表拍）");
     }
 }
 

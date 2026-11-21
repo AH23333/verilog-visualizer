@@ -2260,6 +2260,11 @@ export default function IdeShell() {
       quickDirty.current = true;   // 批次②：走树缓存同拨脏（下次开 files 模重走）
       invalidateSymbolIndex();   // B25：改盘＝索引脏（⛔ 拿旧索引卖「文件删了还跳得过去」）
       notifyFsTick();   // R423：清单层刷清单，源码格层各自对账（推送不带路径——每格读盘比基线，抖动闸住在各格）
+      // E12（19 号档·fs 事件链批）：搜索失效腿——fsChanged 扇出第五腿。外部改盘后命中集是
+      // 旧盘面的照片（点陈旧行号/死档还挂清单），旧形只有换根才清会话。会话有回包才抬旗
+      //（没结果＝无陈旧可言）；stale 只标记⛔ 清结果（SearchView 横幅照实说＋一键重搜；
+      // 替换两路自有内容验证/宿主重扫守卫，不用禁）。
+      setSearchSession((s) => (s.receipt && !s.stale ? { ...s, stale: true } : s));
     };
     window.addEventListener('message', onFsChanged);
     return () => {

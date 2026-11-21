@@ -47,6 +47,9 @@ export interface SearchSession {
   replaceNote: string | null;
   /** B69：开枪那一刻的输入快照（替换防错位闸——动了任一而回包没换＝替换禁用）。 */
   runStamp: { query: string; opts: SearchOptions; include: string; exclude: string } | null;
+  /** E12（19 号档·fs 事件链批）：外部改盘拍（fsChanged 扇出第五腿点的旗）——有回包才抬；
+   *  旧照片照留（跳转仍可用，横幅照实说「可能过期」）；新回包落地即清（stale 恒跟随最新盘面）。 */
+  stale: boolean;
 }
 export const EMPTY_SEARCH_SESSION: SearchSession = {
   query: '',
@@ -62,6 +65,7 @@ export const EMPTY_SEARCH_SESSION: SearchSession = {
   replaceBusy: false,
   replaceNote: null,
   runStamp: null,
+  stale: false,
 };
 
 interface Props {
@@ -98,12 +102,12 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
 
   const run = (queryRaw: string, opts: SearchOptions) => {
     const query = queryRaw.trim();
-    if (!query) { onPatch({ receipt: null, error: null, busy: false, runStamp: null }); return; }
+    if (!query) { onPatch({ receipt: null, error: null, busy: false, runStamp: null, stale: false }); return; }
     const my = ++seq.current;
     const stamp = { query: session.query, opts, include: session.include, exclude: session.exclude };
     onPatch({ busy: true, error: null, runStamp: stamp });
     bridgeSearchInProject(query, { ...opts, include: parseGlobs(session.include), exclude: parseGlobs(session.exclude) })
-      .then((r) => { if (seq.current === my) onPatch({ receipt: r, busy: false }); })
+      .then((r) => { if (seq.current === my) onPatch({ receipt: r, busy: false, stale: false }); })
       .catch((e) => { if (seq.current === my) onPatch({ receipt: null, error: why(e), busy: false }); });
   };
 
@@ -318,6 +322,19 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
       )}
       {session.error && (
         <p className="ide-op-error" data-workbench-search-error>{t('搜索没能跑起来：')}{session.error}</p>
+      )}
+      {/* E12（19 号档·fs 事件链批）：外部改盘后旧回包是旧盘面的照片——点击跳陈旧行号/死档
+          还挂清单。⛔ 偷偷清结果（用户的工作上下文照留）：抬旗照实说＋一键重搜（VS Code
+          live-update 的诚实简化形）。替换两路本就有守卫（单个＝落笔前内容验证；全部＝宿主
+          重扫），不用禁。 */}
+      {session.receipt && session.stale && !session.busy && (
+        <p className="ide-search-note" data-workbench-search-stale>
+          {t('工程文件已变动——结果可能过期。')}
+          <button type="button" className="ide-search-toggle" style={{ marginLeft: 8 }}
+            data-workbench-search-stale-refresh
+            title={t('重新搜索')} aria-label={t('重新搜索')}
+            onClick={() => run(session.query, session.opts)}>{t('重新搜索')}</button>
+        </p>
       )}
       {session.replaceNote && (
         <p className="ide-search-note" data-workbench-replace-note>{session.replaceNote}</p>

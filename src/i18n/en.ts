@@ -1557,6 +1557,9 @@ export const EN: Record<string, string> = {
   '全词匹配': 'Match whole word',
   '搜索中…': 'Searching…',
   '搜索没能跑起来：': 'Search could not run: ',
+  // ===== R539 · 19 号档 E12：外部改盘后搜索结果陈旧旗（fsChanged 扇出第五腿） =====
+  '工程文件已变动——结果可能过期。': 'Project files changed — these results may be out of date.',
+  '重新搜索': 'Search again',
   '工程里没有命中。': 'No hits in the project.',
   '{n} 处命中 · {m} 份文件': '{n} hit(s) across {m} file(s)',
   '{n} 处 · {m} 行': '{n} hit(s) · {m} line(s)',
