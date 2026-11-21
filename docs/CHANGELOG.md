@@ -9,6 +9,49 @@
 
 ---
 
+## [R526] — 2026-11-21 树导航收尾批 W5-W6-W7-W8-W19（zcode-found 21 号档 P3 第三批·收尾——21 号档全档闭环）
+
+> zcode-found 21 号档「树导航收尾批」五颗 P3 一批一提交（代码批 `7f7ae74`＋散文批）——
+> 本档 P3 销 5 清零（18 条全部收口）：
+> **W5**（openAtModule 裸 `indexOf('module ' + module)` 两颗误命中——搜 adder 撞上
+> `module adder16`〔前缀同名＝跳错行〕与 `// module adder`〔注释行冒充定义行〕）
+> 修＝词边界正则 `\\bmodule\\s+${escape(module)}\\b`（防前缀同名与 endmodule）＋
+> 逐行剥注释后判定（行注释截断＋`/* … */` 跨行状态机）。尺＝r526treeNavBatch
+> W5 行为案 2（三假行全跳过落真定义；adder16 反向；不存在零跳转；跨行块注释案）
+> ＋W6 端到端案连带。
+> **W6**（层次树右键「打开定义」拿实例名搜——view/item/context 只递 TreeItem，
+> Node.mod 已丢；package.json 实锤菜单实参＝单颗 TreeItem〔a〕、b 恒 undefined，
+> 旧代码 `b?.label ?? a?.label` 实际永远走 a.label——层次树项 a.label＝实例名
+> 「u0」＝病根，ModuleTree 项＝模块名＝碰巧对）修＝HierarchyTree.getTreeItem
+> 把 mod（模块类型名）搭 TreeItem 带出去（`n.uri` 项才带）；命令侧 `a?.mod →
+> b?.mod → label` 三级回落（ModuleTree/explorer 旧形零变化）。尺＝W6 行为案 2
+> （搭车 `item.mod==='adder'`＋右键单实参真菜单形端到端跳定义行＋模块树回落案）。
+> **W7**（SandboxTree 的 vscode.openWith `title:'打开电路画布'` 直写——英文宿主
+> 命令面板露脸；同文件 SandboxPartsTree 走了 t()）修＝`title: t('打开电路画布')`
+> （EN 键早在表）。尺＝W7 行为案 1（en 'Open circuit canvas'/zh 回中文）。
+> **W8**（层次树粘滞兜底覆盖「活动编辑器是别的文本文件」——看 top.v→切
+> README.md→层次树仍亮 top.v 层次无提示）修＝getChildren 顶部「跟随语言过滤」
+> 分支（editor 活着但非 .v/.sv/.vh → hint 新键如实说，⛔ 带跳转目标）；粘滞只留
+> editor 不在的场景（webview/画布激活——R160 保留面）。尺＝W8 行为案 1（hint
+> ＋粘滞保留两臂）。
+> **W19**（i18n 完备性闸只钉「已走 t() 的键」——W7/W15 型漏网无闸能红）修＝
+> i18n.test.ts 完备性闸新增「反向闸」——UI 渲染位正扫九文件两臂（① 消息/Trust
+> 闸调用首个实参＝裸 CJK 字面量；② 渲染键位 title/prompt/value/placeHolder/
+> label/detail/description/tooltip/text/message 的值＝裸 CJK——`t('…')` 形天然
+> 不中；机读面〔ToolError 信封/审计 note/注册表元数据〕不在扫描清单）。修前
+> 基线实锤恰 4 处真违例（W7＋三颗 workspaceWriteTrusted feature 漏网：
+> extension.ts:352/bindingPanel.ts:167/sandboxFiles.ts:288——feature 名直接插值
+> 进 t() 弹窗，英文宿主受限提示里读中文），同批顺收全包 t()＋补 EN 键 2
+> （'初始化 .vv/ 工程骨架'/'打开绑定配置（缺表自动建）'）。
+> 变异六刀全红全还原净（M1 裸 indexOf 复辟→4 案红；M2 搭车摘→W6 案红；M3
+> 命令侧摘 a.mod→W6 案红；M4 W7 直写复辟→W7 案＋W19 闸臂②双红；M5 跟随过滤
+> 摘→W8 案红；M6 Trust feature 复辟→W19 闸臂①＋孤儿键臂双红）。
+> vitest 269 册 3106/3106（+1 册 +7 案）＋cargo 475/0/1（平·纯扩展壳）＋tsc 0
+> （中途红：新册 TS6133×2＋TS2345→删 import＋throw 守卫）＋ext build 0＋
+> api:doc 零漂移。
+
+---
+
 ## [R525] — 2026-11-21 刷新账批 W3-W4-W9-W10（zcode-found 21 号档 P3 第二批）
 
 > zcode-found 21 号档「刷新账批」四颗 P3 一批一提交（代码批 `27cb5bd`＋散文批）——

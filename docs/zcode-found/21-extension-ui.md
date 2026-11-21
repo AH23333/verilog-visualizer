@@ -4,9 +4,10 @@
 - **本版更新：R520 销账注记（2026-11-21）**——在岗代理已把本档 **两颗 P2（W1/W2）一批施工销账**（R520 一批一提交 `c04fcdf`，变异三刀全红全还原；施工档＝wb-found 67 号）；本档 **P2 至此清零**
 - **本版更新：R524 销账注记（2026-11-21）**——在岗代理已把本档 **七颗 P3「回执半环批」（W11/W13/W14/W15/W16/W17/W18）一批施工销账**（R524 一批一提交 `5b5ca31`，变异八刀全红全还原；施工档＝wb-found 71 号）；本档 **P3 余 9**（W3-W10＋W19）
 - **本版更新：R525 销账注记（2026-11-21）**——在岗代理已把本档 **四颗 P3「刷新账批」（W3/W4/W9/W10）一批施工销账**（R525 一批一提交 `27cb5bd`，变异五刀全红全还原；施工档＝wb-found 72 号）；本档 **P3 余 5**（W5/W6/W7/W8＋W19）
+- **本版更新：R526 销账注记（2026-11-21）**——在岗代理已把本档 **末五颗 P3「树导航收尾批」（W5/W6/W7/W8/W19）一批施工销账**（R526 一批一提交 `7f7ae74`，变异六刀全红全还原；施工档＝wb-found 73 号）；本档 **P3 至此清零——18 条全部销账收口**
 - 口径：**绝对只读**；本档是 [20-extension-shell.md](./20-extension-shell.md) 的 **UI 半**——X1-X24 已报的 dispatch/tools 族/生命周期/manifest 项不重报（X18/X19 的 webview 侧证据行可深挖新层；X20 的新调用点、X12 的异行同族标注归属）
 - 方法：trees.ts 482 行＋bindingPanel.ts＋userToolsView.ts＋examples.ts＋compilePanel webview 面＋html.ts/webviewAssets.ts（CSP/资产注入）＋i18n.ts/i18n.en.ts 覆盖＋package.json contributes.views/menus 段＋DocApp webview 消息协议侧；树现读实数＝**七棵**（codeFiles/modules/hierarchy/userTools＋sandboxFiles/sandboxParts/sandboxHierarchy，全走 createTreeView＋showCollapseAll，extension.ts:183-192）
-- **总计 18 条：P2 × 2（R520 后全销：W1/W2），P3 × 16（R525 销 4 后余 5：W5/W6/W7/W8＋W19）**〔旧记「总计 17／P3 × 15」系档头计数误差：正文 P3 实数 16（W3-W11、W13-W19，**无 W12 条目**——总评 :13 与排期 :91 所提 W12 为幻条）；排期第 2 条漏列 W13/W18——R524 随「回执半环」主题顺收〕
+- **总计 18 条：P2 × 2（R520 后全销：W1/W2），P3 × 16（R526 销 5 后全销——本档清零）**〔旧记「总计 17／P3 × 15」系档头计数误差：正文 P3 实数 16（W3-W11、W13-W19，**无 W12 条目**——总评 :13 与排期 :91 所提 W12 为幻条）；排期第 2 条漏列 W13/W18——R524 随「回执半环」主题顺收〕
 
 ## 总评（扩展 UI 总体判断）
 
@@ -48,11 +49,19 @@
 
 **W5【P3·跳转前缀误配】openAtModule 用裸 indexOf：`module adder` 命中 `module adder16`、命中注释行**——trees.ts:51 无词边界无注释过滤；命中后 :53-54 reveal，找不到才静默不滚。修法：至少 `\b` 判定。
 
+> ✅ **R526 销账**（提交 `7f7ae74`）：词边界正则 `\\bmodule\\s+${escape(module)}\\b`（防前缀同名与 endmodule）＋逐行剥注释后判定（行注释截断＋`/* … */` 跨行状态机——注释行⛔ 冒充定义行）。证人＝r526treeNavBatch W5 行为案 2（搜 adder 跳过 adder16/行注释/块注释三假行落真定义；搜 adder16 反向词边界；搜不存在零跳转；跨行块注释案）＋W6 端到端案连带；变异 M1（裸 indexOf 旧形复辟）当场红（4 案连带）。
+
 **W6【P3·菜单实参形状错位】层次树右键「打开定义」拿实例名搜 `module <实例名>`：必然滚不到行**——树项点击带类型名 n.mod ?? n.label（trees.ts:177 正确）；view/item/context 菜单路径 extension.ts:210-215 只读 label（TreeItem 上 mod 已丢，:175-181 没塞）→实例「u0」右键＝搜 u0。参照：右键菜单与项点击必须同语义同参（menuUri 三形通吃规矩的 label 格漏了）。
+
+> ✅ **R526 销账**（提交 `7f7ae74`）：HierarchyTree.getTreeItem 把 mod（模块类型名）搭 TreeItem 带出去（`n.uri` 项才带——提示节点⛔ 冒充）；命令侧 `openModuleItem` 优先读 `a.mod`（package.json 实锤：view/item/context 只递一颗 TreeItem＝实参 a，b 恒 undefined——旧代码 `b?.label ?? a?.label` 实际永远走 a.label）；ModuleTree 项无 mod（label 本就是模块名）⇒ 回落 label 旧行为零变化。证人＝r526treeNavBatch W6 行为案 2（getTreeItem 搭车＋右键单实参端到端跳定义行＋模块树回落零变化）；变异 M2（搭车摘）/M3（命令侧摘 a.mod）当场红。
 
 **W7【P3·i18n 漏网·树】SandboxTree 的 TreeItem command title 直写中文**——trees.ts:395 `title:'打开电路画布'` 不走 t()；同文件 :304 SandboxPartsTree 走了 t()（i18n.en.ts:59 键在表）——同一句两处一走一不走。参照：i18n 完备性闸只钉「走了 t() 的键」，钉不住漏网（W7/W15/W19 同一教训）。
 
+> ✅ **R526 销账**（提交 `7f7ae74`）：`title: t('打开电路画布')`（EN 键 :73 早在表）。证人＝r526treeNavBatch W7 行为案（en 下 'Open circuit canvas'／zh-CN 回中文）＋W19 闸臂②（渲染键位裸中文当场红）；变异 M4（直写复辟）双案当场红。
+
 **W8【P3·粘滞越界】层次树粘滞兜底覆盖了「活动编辑器是别的文本文件」场景**——trees.ts:186-191：`editor && !isVerilogPath` 也落粘滞 uri；看 top.v→切 README.md→层次树仍亮 top.v 层次无提示。参照：VS Code outline 类视图跟随活动编辑器语言过滤。
+
+> ✅ **R526 销账**（提交 `7f7ae74`）：getChildren 顶部「跟随语言过滤」分支——活动编辑器活着但非 .v/.sv/.vh → hint 如实说（新键「当前活动文件不是 Verilog 源码——……」）；粘滞只留 editor 不在的场景（webview/画布激活时 activeTextEditor＝undefined，R160 真机实锤的保留面）。证人＝r526treeNavBatch W8 行为案（top.v→README.md＝hint 且⛔ 带跳转目标；editor 不在→粘滞兜底照旧）；变异 M5（跟随过滤摘——回落粘滞冒充）当场红。
 
 ### extension.ts（宿主接线/manifest 消费）
 
@@ -102,6 +111,8 @@
 
 **W19【P3·闸的盲区】扩展侧 i18n 主人本身健康（语言跟随 vscode.env.language、override 键 manifest:832-846 真实存在、缺译回落原文），但完备性闸只钉「已走 t() 的键」——t() 漏网（W7/W15）无任何闸能红**——i18n.ts:38-43＋i18n.en.ts:1 头注；grep 实证 trees.ts:395、examples.ts:47/116/131/145 四处绕过 t()。修法：完备性测试反向扫「含 CJK 的 UI 字面量未过 t()」——一把 lint 关死的闸。
 
+> ✅ **R526 销账**（提交 `7f7ae74`）：i18n.test.ts 完备性闸新增「W19 反向闸」——**UI 渲染位正扫**九文件（extension/trees/examples/bindingPanel/customEditors/userToolsView/html/webviewAssets/sandboxFiles）：臂①消息/Trust 闸调用（show*Message/setStatusBarMessage/workspaceWriteTrusted）首个实参＝裸 CJK 字面量、臂②渲染键位（title/prompt/value/placeHolder/label/detail/description/tooltip/text/message）的值＝裸 CJK 字面量——`t('…')` 形天然不中（'(' 后跟的是 t 不是引号）；机读面（ToolError 信封/审计 note/工具注册表元数据——:192 注册表闸罩）不在扫描清单。修前基线实锤恰 4 处真违例（W7＋三颗 workspaceWriteTrusted feature 漏网：extension.ts:352/bindingPanel.ts:167/sandboxFiles.ts:288——W15 只清了 examples.ts 段），同批顺收全包 t()＋补 EN 键（'初始化 .vv/ 工程骨架'/'打开绑定配置（缺表自动建）'；W8 新 hint 键同批）。证人＝变异 M4（W7 复辟→臂②红）/M6（Trust feature 复辟→臂①红＋孤儿键臂连带双红）。
+
 ## 阳性备案（空检查申报，防下轮重复开挖）
 
 - **CSP 面（html.ts:45-56）**：img-src https:、style-src unsafe-inline、Math.random nonce——三件均与微软官方 webview sample 同形＋repo 自带 r137 真浏览器变异闸；无「webview 渲染外链图片」实路——无带触发病可报。localResourceRoots 含 ../dist 死根可顺手收紧不立条。
@@ -113,4 +124,5 @@
 1. ~~**W1/W2（P2·回执与退回两链）**：各一行级接线——:232 挪进 vvh==='doc' 块＋restore 走 revert 通道（customEditors.ts:255-258 现成）~~ ✅ 销（R520 `c04fcdf`，wb-found 67 号）
 2. ~~**W11/W14/W15/W16/W17（P3·回执半环批）**：.catch 补告示＋Trust 拦＋t() 包装＋JSON.parse 形状判——同一刀~~ ✅ 销（R524 `5b5ca31`——本条漏列 W13/W18，两颗随「回执半环」主题顺收；施工档＝wb-found 71 号）
 3. ~~**W3/W4/W9/W10/W12（P3·刷新账一把）**：树刷新主人（single-flight＋debounce＋六树一把刷＋viewsWelcome 补齐）~~ ✅ 销（R525 `27cb5bd`——W12 系幻条无条目可销、「viewsWelcome 补齐」无对应条目不在射程；施工档＝wb-found 72 号）
-4. **W19（P3·i18n lint）**：完备性闸反向扫 CJK 字面量——W7/W15 一批连带关死
+4. ~~**W19（P3·i18n lint）**：完备性闸反向扫 CJK 字面量——W7/W15 一批连带关死~~ ✅ 销（R526 `7f7ae74`——UI 渲染位正扫两臂落闸（挂 i18n.test.ts 完备性闸），W7＋三颗 Trust feature 漏网同批顺收；施工档＝wb-found 73 号）
+5. ~~**W5/W6/W7/W8（P3·树导航尾批）**：openAtModule 词边界/菜单实参补 mod/title t()/粘滞越界~~ ✅ 销（R526 `7f7ae74`，同批；施工档＝wb-found 73 号）
