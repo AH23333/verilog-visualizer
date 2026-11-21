@@ -1,22 +1,23 @@
 # 审查⑳：扩展壳（VS Code extension）面逐行级深审（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
-- **本版更新：R529 销账注记（2026-11-21）**——在岗代理已把本档「工具面批」四颗 P3（X4/X5/X7/X8）一批施工销账（R529 一批一提交 `a1d2e4f`，变异四刀全红全还原；施工档＝wb-found 76 号）；本档 **余 P3 × 5**
+- **本版更新：R530 销账注记（2026-11-21）**——在岗代理已把本档「壳尾批」五颗 P3（X17/X20/X21/X23/X24）一批施工销账（R530 一批一提交 `7cf66de`，变异五刀全红全还原；施工档＝wb-found 77 号）；本档 **P3 全清——24 条全销**，20 号档闭卷
+- **前版更新：R529 销账注记（2026-11-21）**——在岗代理已把本档「工具面批」四颗 P3（X4/X5/X7/X8）一批施工销账（R529 一批一提交 `a1d2e4f`，变异四刀全红全还原；施工档＝wb-found 76 号）；本档 **余 P3 × 5**
 - **前版更新：R528 销账注记（2026-11-21）**——在岗代理已把本档「manifest 批」三颗 P3（X14/X15/X16）一批施工销账（R528 一批一提交 `74c8d5a`，变异三刀全红全还原；施工档＝wb-found 75 号）；本档 **余 P3 × 9**
 - **前前版更新：R527 销账注记（2026-11-21）**——在岗代理已把本档「生命周期与回执小刀批」五颗 P3（X2/X10/X11/X12/X13）一批施工销账（R527 一批一提交 `900903f`，变异五刀全红全还原；施工档＝wb-found 74 号）；本档 **余 P3 × 12**
 - 口径：**绝对只读**（在岗代理在飞不受扰）；两壳架构的另一半首度逐行级深审——17 号档做的是两壳对账（参数/默认值/拒单码同构），本档挖扩展壳自己的行级洞；防重复基线＝04/08/14/15/17 号档（基线四项：M2 sys.exec 浅防线缺臂/A-2 .djs 分歧/outside true→full/B-4 头注 24 颗——标「重复」不展开）
 - 方法：dispatch.ts 1001 行＋toolsFs/toolsShell/toolsDomain/toolRegistry/sandboxFiles＋extension.ts 生命周期＋package.json manifest 对账＋compilePanel/customEditors/mcpBridge＋test-real 结构；dist 实读核对（@types/vscode CustomDocument 接口）
-- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22——R519 后全销），P3 × 17（R527 后销五：X2/X10/X11/X12/X13；R528 后销三：X14/X15/X16；R529 后销四：X4/X5/X7/X8）——余 P3 × 5**
+- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22——R519 后全销），P3 × 17 全销（R527 五：X2/X10/X11/X12/X13；R528 三：X14/X15/X16；R529 四：X4/X5/X7/X8；R530 五：X17/X20/X21/X23/X24）——24 条全销，余 0**
 
 ## 总评（扩展壳总体判断）
 
 扩展壳与桌面壳的**纪律密度同源**（四把名册锁、闸序、审批 fail-closed、审计 MAC 链、快照网两壳同构都在场），但本轮 24 条显示它的成熟度差集中在**三圈「执行器之外的半环」**：
 
-①**镜像后修面**——桌面 R21（读面 junction）、R22（Job 收树）、N13（读帽）、base64 强校验、closureSignature 指纹这五件桌面已落的闸，扩展侧同位物**整族缺席**且不在任何两壳分歧名册上（X6/X22/X23/X1/X17——**R515 后 X1/X22 两族已补齐，R519 后 X6（taskkill /T 整树收）亦销，余 X23/X17 在册**）——这是 E1「JS 先修 Rust 没跟」的镜像族：这次是「桌面先修、扩展没跟」，两壳对账尺（72/76 同构）量不到「半边没跟」这一形。
+①**镜像后修面**——桌面 R21（读面 junction）、R22（Job 收树）、N13（读帽）、base64 强校验、closureSignature 指纹这五件桌面已落的闸，扩展侧同位物**整族缺席**且不在任何两壳分歧名册上（X6/X22/X23/X1/X17——**R515 后 X1/X22 两族已补齐，R519 后 X6（taskkill /T 整树收）亦销，R530 后 X23/X17 双销——本圈清零**）——这是 E1「JS 先修 Rust 没跟」的镜像族：这次是「桌面先修、扩展没跟」，两壳对账尺（72/76 同构）量不到「半边没跟」这一形。
 
 ②**生命周期/时序面**——编译泵与 custom editor 的时序承诺（面板开着闸、save/backup 握手、dirty 真值）都没被断言钉住，是 F1/U1「时序前提没被断言钉住」同族在扩展壳的新巢（**R519 后本圈三颗 P2（X9/X18/X19）已全销**）。
 
-③**账与闸的旁路半圈**——approvalWhen 前抛零账（X3）＋审计缓冲关窗丢（X11）＋受限模式两处写面旁路（X20），都在「闸门本体很硬、闸门边缘漏光」的位置（**R519 后 X3 已销、R527 后 X11 亦销，余 X20 在册**）。
+③**账与闸的旁路半圈**——approvalWhen 前抛零账（X3）＋审计缓冲关窗丢（X11）＋受限模式两处写面旁路（X20），都在「闸门本体很硬、闸门边缘漏光」的位置（**R519 后 X3 已销、R527 后 X11 亦销，R530 后 X20 亦销——本圈清零**）。
 
 **最脆一环＝X22（读面 junction 逃逸）**：免卡、零卡片、凭据闸可被段名绕过、agent 一发即得工程外任意文本——它与 M1（saveExportFile 种 .git/hooks）拼成「扩展壳版全免卡链」的读半边；其次是 X18/X9（保存链三脸＋画布重开抢焦点），是日常操作流里唯一直接打用户手感的两颗。修法密度都很低（多为一行级：钩子 try/audit、stat 帽、taskkill /T、flushAudit、isDirty 记账、面板在场闸、立即 postMessage），适合按「读面闸一批、生命周期一批」两刀清完。
 
@@ -111,6 +112,8 @@
 
 **X17（extension/src/compilePanel.ts）【P3·两壳差距】扩展壳重编译无指纹闸：同一闭包重复保存＝每次全价闭包＋全单重推**——recompileOnSave（:210-225）四闸无「与上一张比对」；桌面 closureSignature 是 19 号档明载阳性件。触发：2400 器件工程连按 Ctrl+S 三次＝三次全价闭包＋画布闪三遍。修法：指纹半搬到扩展泵（低风险）。
 
+> ✅ **R530 销账**（提交 `7cf66de`）：closureSignature 整颗搬 `shared/compileClosure.ts`（两壳共主；R473「bindingErrors/anchors 必须进指纹」注随迁）——桌面 autoRecompile 改 import＋原路 re-export（既有 import 面零动）；扩展泵 runCompilePump 挂闸「同面板＋同指纹＝零重推」（lastJob 照更、done 照结）；flushPendingCompile/resetCompilePanelForRootSwitch 前置清指纹＋面板（ready 握手＝空画布同指纹必重推；换根新根首单必推）。只省重推不省重算（判「有没有变」唯一诚实办法＝把闭包再算一遍，桌面同法）。compilePump ①③/extensionHost 保存案按新口径翻新（未改内容的保存＝零重推）。证人＝r530shellTailBatch X17 五案（零重推/换面板/flush/reset/源码钉）＋变异 M1 摘闸当场红。
+
 ## customEditors.ts（webview 面板面）
 
 **X18【P2·保存竞态三脸】300ms debounce edit 无 save/backup/close 握手：Ctrl+S 存旧文、热退出备旧文、窗内关页静默丢最后一批笔划**
@@ -128,9 +131,13 @@
 
 **X20【P3·受限模式旁路】打开 .djs 画布即写表（ensureDirsMeta）与 OS 拖入写盘（writeDropped）都不过 Workspace Trust 闸**——customEditors.ts:312 ensureDirsMeta 无条件跑→sandboxFiles.ts:269-275 writeMeta 直写 .verilogviz.json；extension.ts:160-173 writeDropped 直写。对照同族：normalizeBindingsDisk 在 :486 显式 `if (isTrusted)` 且注释写明理由——同一条判词没罩这两处。触发：受限模式下打开敌工程 .djs→扩展在工程里新建表＋快照目录；设防姿态两处自破格。
 
+> ✅ **R530 销账**（同批）：双闸形——ensureDirMeta 加**静默**闸 `if (!vscode.workspace.isTrusted) return null;`（自动路径＝打开文档/RPC 导入臂，与 normalizeBindingsDisk 同款静默跳过，⛔ 每次开档弹噪音）；writeDropped 顶部**有声**闸 `workspaceWriteTrusted(t('拖入导入'))`（用户亲手发起的直调写面＝该族先例；i18n.en 补英文项）。证人＝r530shellTailBatch X20 两案（受限直调 null＋零写盘＋信任恢复照建／源码钉）＋变异 M2 摘闸当场红。
+
 ## mcpBridge.ts
 
 **X21【P3·注释谎＋并发无闸】「逐枪串行回包」注释与 void 并发派发实现不符；同靶写面并发无闸＋无连接数帽**——mcpBridge.ts:162-163/228-229 注释 vs :175 `void handleMcpLine(...).then(write)` 每枪独立并发（慢审批 540s 不挡快枪、回包可乱序）；append/patchCell 有 per-rel 链而 fs.writeTextFile 无链＝同连接两枪写同档并发 last-wins；liveConns 无帽（桌面 MAX_LIVE_CONNS=32 在册）。修法：注释改实话＋写面补链或串行＋连接数帽。
+
+> ✅ **R530 销账**（同批）：三面——①两处注释改实话（逐枪**并发**派发、慢审批 ⛔ 挡快枪、回包不保序、配对靠 id ⛔ 行序——吞吐不被一颗慢卡绑架是特性）；②`MAX_LIVE_CONNS = 32`（桌面 R456 同数）＋createServer 回调首行到帽 `sock.destroy()`＋stderr 记；③toolsFs writeSourceText 包 per-rel `writeChains`（appendChains 同形：prev.catch 接棒、finally 链尾才摘——同档两枪写各自完整零丢失；dispatch.ts 桌面桥写臂同受益）。残余注记：append 与 write 各持各的链（本批只补 write，⛔ 顺手并链改 append 既有行为面）——同档混发仍可能互踩，两壳对账批候选。证人＝r530shellTailBatch X21 两案（并发双写完整落笔／源码钉）＋变异 M3 摘接棒当场红。
 
 ## toolsDomain.ts
 
@@ -144,7 +151,11 @@
 
 **X23【P3·读面无帽】res.parseFile/graph 九颗/runTool graphPath 读档零字节帽（桌面 N13 帽的对位缺席）**——读点全部 readFile 后直接 decode 无 stat；res.readProjectFile 有帽（:1726）但 parseFile 只有回包 256KB 帽管回包不管读入。触发：agent 打 `res.parseFile {path:"巨型.v"}`→整档进内存＋正则全扫，扩展宿主事件循环卡死数秒到 OOM。修法：SOURCE_READ_CAP_BYTES 主人在隔壁（verilogDomain）——逐点补 stat 一行级。
 
+> ✅ **R530 销账**（同批）：新判官 `assertReadCap(root, rel)`（stat 过帽即拒 ToolError TOO_LARGE——桌面 N13 同句式 `文件过大（{}B > 2MB）：⛔ 整读`；stat 失败吞＝交原 NOT_FOUND 支；挂 refuseLinkRead 之后、readFile 之前＝链接闸先咬）挂 **13 读点**：res.parseFile＋graph 十颗（read/cone/loops/paths/drc/hierarchy/impact×2/timingShape/cdc/expr——原档「九颗」系漏计 expr）＋user.runTool graphPath。帽下常态照走（⛔ 误杀）。project.doctor 批读（:1581）不进本批（残余注记）。证人＝r530shellTailBatch X23 四案（超帽 .v/.djs TOO_LARGE＋readFile spy 证零读入＋帽下常态＋13 点计数钉）＋变异 M4 摘 graph.read 闸当场红（行为＋计数双红）。
+
 **X24【P3·卡面与行为不符】sim.* 六颗描述「缺省＝两画布广播——都开着就都执行」，实现只推单一活画布**——toolsDomain.ts:1471-1513 描述 vs :289 pushToActiveCanvas＋activeCanvas.ts:8-21 `current` 单槽（最后注册的 webview），无广播无分靶。触发：编译画布＋.djs 画布同开→agent 打 sim.toggle→只有后开的那颗翻转。参照：activeCanvas 头注「打进正在看的那颗」也同病（无焦点跟踪）。修法：真广播或卡面改单靶诚实句。
+
+> ✅ **R530 销账**（同批）：走真广播（桌面 emit 本就是全 webview 广播——扩展是落后方，⛔ 改描述迁就落后）：activeCanvas 从单颗 current 升级**注册表** `Map<webview, kind>`＋新 `pushToAllCanvases`（全部注册画布各投一份，Promise.all 聚合任一成＝true；宿主零过滤——前端 CanvasApp/SandboxCanvas 按 args.canvas 自滤两壳同形）；`current`（最近注册那颗）保留——标题栏命令（仿真控制/导出）单发照旧（那族语义是「正在看的那颗」，广播会把命令发给后台画布）；头注补诚实句「无焦点跟踪」。回执单发即销账＝双画布双回执先到者赢（桌面同）。证人＝r530shellTailBatch X24 两案（双注册各收/单发只打最近/全清 false／源码钉）＋变异 M5 复辟单发当场红。
 
 ## 阳性备案
 
@@ -160,4 +171,4 @@
 3. ~~**X9（P2·面板在场闸）**：recompileOnSave 四闸补第五闸（面板开着）——抢焦点根治~~ ✅ 销（R519·`65f2b3d`）
 4. ✅（R515 已修 X1 半）~~**X1/X6（P2·传输/进程）**：base64 强校验两壳同牙（X1 已销）＋taskkill /T 对位（X6 仍候）~~ ✅ X6 销（R519·`65f2b3d`·execFileTreeP 整树收）
 5. ~~**X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底~~ ✅ X3 销（R519·`65f2b3d`）＋✅ X11 销（R527·`900903f`·deactivate 返回 flushAudit thenable）
-6. **P3 归批**：X17/X20/X21/X23/X24（~~X10/X12/X13~~ ✅ 销·R527·`900903f`；~~X14/X15/X16~~ ✅ 销·R528·`74c8d5a`；~~X4/X5/X7/X8~~ ✅ 销·R529·`a1d2e4f`）
+6. ~~**P3 归批**：X17/X20/X21/X23/X24~~ ✅ 全销（R530·`7cf66de`）——（~~X10/X12/X13~~ ✅ 销·R527·`900903f`；~~X14/X15/X16~~ ✅ 销·R528·`74c8d5a`；~~X4/X5/X7/X8~~ ✅ 销·R529·`a1d2e4f`）；**本档 24 条全销闭卷**

@@ -9,6 +9,55 @@
 
 ---
 
+## [R530] — 2026-11-21 壳尾批 X17-X20-X21-X23-X24（zcode-found 20 号档 P3 收官批）
+
+> zcode-found 20 号档「壳尾批」五颗 P3 一批一提交（代码批 `7cf66de`＋散文批）——
+> **本档 P3 全清：24 条全销，20 号档闭卷**：
+> **X17**（扩展泵无指纹闸——同一闭包重复保存＝每次全价闭包＋全单重推〔2400 器件
+> 工程连按 Ctrl+S 三次＝画布闪三遍〕；桌面 closureSignature 是 19 号档阳性件）修＝
+> 指纹整颗搬 `shared/compileClosure.ts`（两壳共主；R473「bindingErrors/anchors
+> 必须进指纹」注随迁），桌面 autoRecompile 改 import＋原路 re-export（既有 import
+> 面零动）；扩展泵挂闸「同面板＋同指纹＝零重推」（lastJob 照更、done 照结），
+> flushPendingCompile/resetCompilePanelForRootSwitch 前置清指纹＋面板（ready＝空
+> 画布同指纹必推；换根新根首单必推）。只省重推不省重算（判「有没有变」唯一诚实
+> 法＝再算一遍，桌面同法）。compilePump ①③/extensionHost 保存案按新口径翻新
+> （未改内容的保存＝零重推）。尺＝r530shellTailBatch X17 五案（零重推/换面板/
+> flush/reset/源码钉）。
+> **X20**（受限模式两处写面旁路——ensureDirMeta 无条件建表〔打开敌工程 .djs 即写
+> .verilogviz.json〕＋writeDropped 直写盘〔OS 拖入〕；同族判词 normalizeBindingsDisk
+> 有 `if (isTrusted)` 没罩这两处）修＝双闸形按路径性质分姿：自动路径＝静默跳过
+> （`if (!vscode.workspace.isTrusted) return null;`——⛔ 每次开档弹噪音）；用户亲手
+> 发起＝有声拦（`workspaceWriteTrusted(t('拖入导入'))`；i18n.en 补英文项）。尺＝
+> X20 两案（受限直调 null＋零写盘＋信任恢复照建／源码钉）。
+> **X21**（「逐枪串行回包」注释与 void 并发派发实现不符＝注释谎；writeSourceText
+> 无链〔同连接两枪写同档并发字节静默丢〕；liveConns 无帽〔桌面 32 在册〕）修＝
+> 三面：两处注释改实话（逐枪并发派发、慢审批 ⛔ 挡快枪、回包不保序、配对靠 id
+> ⛔ 行序）＋`MAX_LIVE_CONNS = 32`（桌面 R456 同数）到帽 `sock.destroy()`＋stderr
+> 记＋toolsFs writeSourceText 包 per-rel `writeChains`（appendChains 同形：prev.catch
+> 接棒、finally 链尾才摘）。残余：append 与 write 各持各的链（并链候两壳对账批）。
+> 尺＝X21 两案（并发双写完整落笔／源码钉）。
+> **X23**（读面 13 点零字节帽——res.parseFile/graph 十颗/user.runTool graphPath
+> 全裸 readFile 后 decode，巨型档整颗进内存才见 judgment；桌面 N13 帽对位缺席）
+> 修＝新判官 `assertReadCap(root, rel)`（stat 过帽即拒 ToolError TOO_LARGE，拒语
+> 与 res.readProjectFile 同句 `文件过大（{}B > 2MB）：⛔ 整读`；stat 失败吞＝交原
+> NOT_FOUND 支）挂 refuseLinkRead 之后、readFile 之前，挂 13 读点（graph 十颗含
+> expr——原档「九颗」系漏计）；⛔ 改描述（api:doc 零漂移）。残余：project.doctor
+> 批读另案；桌面 graph 族无帽＝两壳分叉在案。尺＝X23 四案（超帽 .v/.djs TOO_LARGE
+> ＋readFile spy 零读入＋帽下常态＋13 点计数钉）。
+> **X24**（sim.* 六颗描述「缺省＝两画布广播」实现只推最近注册那颗——双画布同开
+> 另一颗永远收不到；桌面 app.emit 本就是全 webview 广播＝扩展是落后方）修＝真
+> 广播（⛔ 改描述迁就落后）：activeCanvas 从单颗 current 升级**注册表**
+> `Map<webview, kind>`＋`pushToAllCanvases`（Promise.all 各投，任一成＝true；宿主
+> 零过滤——前端按 args.canvas 自滤两壳同形）；current 保留＝标题栏命令单发照旧
+> （「正在看的那颗」语义——广播会把命令发给后台画布）。尺＝X24 两案（双注册各收
+> ／源码钉）。
+> 变异五刀全红全还原净（M1 摘泵闸→X17 双红；M2 摘 trust 闸→X20 双红；M3 摘写链
+> 接棒→X21 行为红；M4 摘 graph.read 闸→X23 双红〔12≠13〕；M5 复辟单发→X24 双红）。
+> vitest 273 册 3136/3136（+1 册 +15 案）＋cargo 475/0/1（平·纯扩展壳）＋tsc 0
+> ＋ext build 0＋api:doc 零漂移。**20 号档闭卷：24 条全销。**
+
+---
+
 ## [R529] — 2026-11-21 工具面批 X4-X5-X7-X8（zcode-found 20 号档 P3 第三批）
 
 > zcode-found 20 号档「工具面批」四颗 P3 一批一提交（代码批 `a1d2e4f`＋散文批）——
