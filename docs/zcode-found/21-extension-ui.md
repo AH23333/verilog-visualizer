@@ -1,10 +1,11 @@
 # 审查㉑：扩展壳 UI 面逐行级深审——续 20 号档（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
-- **本版更新：R520 销账注记（2026-11-21）**——在岗代理已把本档 **两颗 P2（W1/W2）一批施工销账**（R520 一批一提交 `c04fcdf`，变异三刀全红全还原；施工档＝wb-found 67 号）；本档 **P2 至此清零**，余 P3 × 15
+- **本版更新：R520 销账注记（2026-11-21）**——在岗代理已把本档 **两颗 P2（W1/W2）一批施工销账**（R520 一批一提交 `c04fcdf`，变异三刀全红全还原；施工档＝wb-found 67 号）；本档 **P2 至此清零**
+- **本版更新：R524 销账注记（2026-11-21）**——在岗代理已把本档 **七颗 P3「回执半环批」（W11/W13/W14/W15/W16/W17/W18）一批施工销账**（R524 一批一提交 `5b5ca31`，变异八刀全红全还原；施工档＝wb-found 71 号）；本档 **P3 余 9**（W3-W10＋W19）
 - 口径：**绝对只读**；本档是 [20-extension-shell.md](./20-extension-shell.md) 的 **UI 半**——X1-X24 已报的 dispatch/tools 族/生命周期/manifest 项不重报（X18/X19 的 webview 侧证据行可深挖新层；X20 的新调用点、X12 的异行同族标注归属）
 - 方法：trees.ts 482 行＋bindingPanel.ts＋userToolsView.ts＋examples.ts＋compilePanel webview 面＋html.ts/webviewAssets.ts（CSP/资产注入）＋i18n.ts/i18n.en.ts 覆盖＋package.json contributes.views/menus 段＋DocApp webview 消息协议侧；树现读实数＝**七棵**（codeFiles/modules/hierarchy/userTools＋sandboxFiles/sandboxParts/sandboxHierarchy，全走 createTreeView＋showCollapseAll，extension.ts:183-192）
-- **总计 17 条：P2 × 2（R520 后全销：W1/W2），P3 × 15**
+- **总计 18 条：P2 × 2（R520 后全销：W1/W2），P3 × 16（R524 销 7 后余 9：W3-W10＋W19）**〔旧记「总计 17／P3 × 15」系档头计数误差：正文 P3 实数 16（W3-W11、W13-W19，**无 W12 条目**——总评 :13 与排期 :91 所提 W12 为幻条）；排期第 2 条漏列 W13/W18——R524 随「回执半环」主题顺收〕
 
 ## 总评（扩展 UI 总体判断）
 
@@ -32,7 +33,7 @@
 - 触发：开 child.djs 画布→点「上一版」退回 seq N→磁盘已退回、.vv/snapshots 记账了，但**画布屏幕还是退回前那份**（真源两截）；用户以为没退成再画几笔→盘上退回版被旧视图下一步保存盖掉（写前快照网可救，事后翻账）。
 - 参照：custom editor 外部改盘要么走 `revertCustomDocument` 推 revert（本仓自己的 revert 通道就在 customEditors.ts:255-258 现成），要么退回钮在已开文档上如实报「需重开页生效」。
 
-## P3（15 颗）
+## P3（16 颗·旧记 15 系计数误差，R524 对账更正）
 
 ### trees.ts（树提供器族）
 
@@ -56,23 +57,37 @@
 
 **W11【P3·吞错双脸】树右键写命令 `.catch(() => undefined)` 吞 ToolError＝失败零反馈；materializeBindings 更把失败谎报成「没有需要固化」成功句**——extension.ts:241/:252/:264/:369/:202 全吞；:293-296 materialize 吞掉后走 else 支弹「没有需要固化的自动绑定…」＝工具明明 NOT_FOUND/BAD_ARGS、用户读到 success 语气。对照组：duplicateFile/:350 duplicateFolder/:374 copyPath/:307 auditBindings/:326 completeBindings **无 catch**——同一右键菜单一半有错脸一半全无声。〔与 X12 同族不同行；与 X7 邻位但这是 UI 层新行。〕参照：R177 教义（examples.ts:63-65 自己写的）——写面失败必须有脸且脸不能是成功句。
 
+> ✅ **R524 销账**（提交 `5b5ca31`）：toolRegistry 新 `toolErrText`（ToolError＝message＋hint 拼句；非 ToolError 取 message）＋`toolFailToast`（`{what}失败：{err}` 红字模板）两颗主人——⛔ 九处各拼各的；六处全上脸：:202 卸载自建分析工具/:241 重命名/:252 删除/:264 翻转部件角色/:369 移动到… 五吞单改 catch 上脸＋:293 materialize 拒后 `if (!r) return;` 早收——「没有需要固化」谎脸支死；:198 「拒＝NOT_APPROVED 静默正确」旧注随改：CALLER_UI 走 isOwnUi 豁免，NOT_APPROVED 根本到不了命令层——catch 所见皆该有脸。证人＝新册 r524receiptBatch W11 行为案 3（受限模式重命名上脸含 fs.rename 拒因/materialize 谎脸死/删除臂抽样）＋源码钉 2；变异 M1/M2 当场红。
+
 **W13【P3·面板关闭误报错】wirePanel 异步装载竞：面板在 `await loadWebviewHtml` 期间被关→对已 dispose 的 webview 赋 html→弹「打不开 Verilog 可视化窗口」**——extension.ts:585-594 无 alive 判；onDidDispose（:579-583）先跑，赋值抛错落 :594 catch 给无辜用户一张错误脸。参照：异步完成回调先查 disposed（customEditors.ts:105-107 同一 webview getter 已立此纪律，panel 线没跟）。
+
+> ✅ **R524 销账**（提交 `5b5ca31`）：`WebviewPanel` 公开面**无** `disposed` 属性（@types/vscode 实证——档文所引「先查 disposed」在 panel 线无现成属性可用）——本地旗 `panelDisposed` 挂 onDidDispose 置位（面板关闭唯一官方信号）；装载 IIFE `await` 后先看旗再写 html/setActiveCanvas/registerWebviewSink（死面板 ⛔ 僵尸 sink 登记）；catch 内同守卫——已关装载不弹「打不开」吓活人。证人＝r524receiptBatch W13 行为案 2（activate 后放干前关面板→html 恒空〔竞态窗＝IIFE 挂在第一颗 await、微任务未跑，同步 dispose 即入窗〕＋正常装载对照）＋旗序源码钉 1；变异 M3 当场红。
 
 ### examples.ts
 
 **W14【P3·信任闸漏·X20 族新调用点】openExamples 无 Workspace Trust 前置拦：受限模式直写 examples/＋直开编译**——examples.ts:44-58 createDirectory＋writeWithSnapshotFs 直写全文件无 workspaceWriteTrusted；同文件 newSandboxFile:114/newSandboxFolder:130/newVerilogFile:143 都前置拦、initProject（extension.ts:338）也拦。触发：受限模式跑「打开示例」→不受信工程里新建 examples/adder.v＋.vv/snapshots 目录。〔X20 报的是 ensureDirsMeta/writeDropped 两点，本条同族第三处独立调用点。〕参照：写面闸罩所有写入口（X20 判词）。
 
+> ✅ **R524 销账**（提交 `5b5ca31`）：openExamples 顶补 `if (!workspaceWriteTrusted(t('打开示例电路'))) return;`——与同文件三颗新建命令同形。证人＝r524receiptBatch W14 行为案 1（受限模式喂**真选中**看盘上 examples/ 零写盘——⚠ 判据重造：首版「quickPicks 空」判据被桩的 showQuickPick 缺省取消空转骗过＝刀 4 首跑假绿，改喂 `quickPickResult` 真选中才判得动闸）；变异 M4 当场红。
+
 **W15【P3·吞错＋i18n 漏网】新建三命令 `.catch(() => undefined)` 把 BAD_REQUEST（消毒后为空等）吞成零下文；三颗 showInputBox prompt＋QuickPick placeholder 直写中文不走 t()**——examples.ts:121/137/150 三处吞（:112-114 注释只挡了信任档）；:47/:116/:131-134/:144-148 裸中文。触发：新建沙盒电路输入全标点→消毒为空→BAD_REQUEST 被吞→输入框关闭零反应（:113 注释说要防的形状）；英文宿主三个新建框永远中文。
+
+> ✅ **R524 销账**（提交 `5b5ca31`）：三处 catch 改 `toolFailToast` 上脸（what 用既有键「新建沙盒电路/新建文件夹/新建 Verilog 文件」）；全部 CJK UI 字面量过 t()——prompt/value/placeHolder/Trust 标签（examples 段 9 新键；adder.djs/top.v/parts/gates 非 CJK 不包）。证人＝r524receiptBatch W15 行为案 1（消毒后为空 BAD_REQUEST 上脸含拒因）＋t() 源码钉 1；变异 M5 当场红。
 
 ### bindingPanel.ts
 
 **W16【P3·点了没反应】QuickPick onDidAccept 的写回 IIFE 无 try：bindings.set 失败＝unhandled rejection，弹窗停在二级清单零反馈**——bindingPanel.ts:231-246 全臂无 catch（对照 validateBindingTarget 失败路径 :234 有 showErrorMessage）；executeTool 失败抛 ToolError（20 号档 X3 实证）。触发：绑定写回撞盘错/表锁/只读→选完部件回车→picker 原地不动零反馈。参照：交互回执闭环——成功回清单、失败留原级＋一句人话（:234 现成同款）。
 
+> ✅ **R524 销账**（提交 `5b5ca31`）：IIFE 尾 `.catch((e) => void showErrorMessage(t('绑定未写入：{err}', { err: toolErrText(e) })))`——单数 err 新键与 validateBindingTarget 的 `{errs}` 复数键**两键分立**（⛔ 复用 toolFailToast 会拼「绑定未写入失败」病句）。证人＝r524receiptBatch W16 行为案 1（装载后转受限驱动写回拒单→红字含 bindings.set——两级 QuickPick 真驱动：一级选实例 accept 进二级、二级选部件 accept 起写回 IIFE）＋源码钉 1；变异 M6 当场红。
+
 **W17【P3·坏档裸崩】bindingDataFor 对坏 .djs JSON.parse 裸抛：右键「部件绑定」＝原生 toast 念 SyntaxError 内部串**——bindingPanel.ts:57 无 try（对照 customEditors.ts:36-41 同解析有 try）；命令层 extension.ts:272-285 也无 catch。参照：UI 入口对**用户数据**先形状判再进链——H2（customEditors.ts:200 hitsShapeError）现成同款。
+
+> ✅ **R524 销账**（提交 `5b5ca31`）：bindingDataFor 包 try——`let cells: unknown = null; try { cells = JSON.parse(content)?.cells; } catch { cells = null; }`，坏档 cells=null→零实例下落（subcircuitsOf 同款静默降级）：弹窗照开、实例栏空，⛔ 裸抛炸整个弹窗。证人＝r524receiptBatch W17 行为案 1（坏 .djs→instances 空、⛔ 抛）；变异 M7 当场红。
 
 ### customEditors.ts
 
 **W18【P3·无帽累积】VvCircuitDocument._history 每次编辑压一张全量序列化串，无上限**——customEditors.ts:52/57-75 pushEdit 每发 push previous（相邻重复早退只挡相邻）；整个绘制会话不清（dispose 才释放）。触发：大电路连画两小时→宿主内存线性涨无 cap。参照：快照栈设帽/字节预算剪枝（snapshots.ts KEEP_SNAPSHOTS 本仓先例形状）。
+
+> ✅ **R524 销账**（提交 `5b5ca31`）：`HISTORY_CAP = 50`＋pushEdit push 后超帽 `splice(0, length - CAP)` 剪最老（redo 是闭包捕获不读栈——剪枝不影响；盘上 KEEP_SNAPSHOTS=20 同款纪律的会话内孪生）。证人＝r524receiptBatch W18 行为案 1（60 步→undo 50 步回第 10 版、第 51 步空转〔⛔ undefined 填空〕）＋帽序钉 1；变异 M8 当场红。
 
 ### i18n.ts / i18n.en.ts
 
@@ -87,6 +102,6 @@
 ## 修复排期建议
 
 1. ~~**W1/W2（P2·回执与退回两链）**：各一行级接线——:232 挪进 vvh==='doc' 块＋restore 走 revert 通道（customEditors.ts:255-258 现成）~~ ✅ 销（R520 `c04fcdf`，wb-found 67 号）
-2. **W11/W14/W15/W16/W17（P3·回执半环批）**：.catch 补告示＋Trust 拦＋t() 包装＋JSON.parse 形状判——同一刀
+2. ~~**W11/W14/W15/W16/W17（P3·回执半环批）**：.catch 补告示＋Trust 拦＋t() 包装＋JSON.parse 形状判——同一刀~~ ✅ 销（R524 `5b5ca31`——本条漏列 W13/W18，两颗随「回执半环」主题顺收；施工档＝wb-found 71 号）
 3. **W3/W4/W9/W10/W12（P3·刷新账一把）**：树刷新主人（single-flight＋debounce＋六树一把刷＋viewsWelcome 补齐）
 4. **W19（P3·i18n lint）**：完备性闸反向扫 CJK 字面量——W7/W15 一批连带关死

@@ -9,6 +9,64 @@
 
 ---
 
+## [R524] — 2026-11-21 回执半环批 W11-W13-W14-W15-W16-W17-W18（zcode-found 21 号档 P3 首批）
+
+> zcode-found 21 号档「回执半环批」七颗 P3 一批一提交（代码批 `5b5ca31`＋散文批）——
+> 本档 P3 销 7 余 9（W3-W10＋W19）；档头计数对账（旧记 P3 × 15 系误差，实数 16）：
+> **W11**（树右键写命令 `.catch(() => undefined)` 吞 ToolError＝失败零反馈；
+> materializeBindings 更把失败谎报成「没有需要固化」成功句）修＝toolRegistry
+> 新两颗主人——`toolErrText`（ToolError＝message＋hint 拼句；非 ToolError 取
+> message）＋`toolFailToast`（`{what}失败：{err}` 红字模板）；extension.ts 六处
+> 全上脸（:202 卸载自建分析工具/:241 重命名/:252 删除/:264 翻转部件角色/:369
+> 移动到… 五吞单改 catch 上脸＋:293 materialize 拒后 `if (!r) return;` 早收
+> ——「没有需要固化」谎脸支死）；:198 「拒＝NOT_APPROVED 静默正确」旧注随改：
+> CALLER_UI 走 isOwnUi 豁免，NOT_APPROVED 根本到不了命令层——catch 所见皆该
+> 有脸。尺＝r524receiptBatch W11 行为案 3（受限模式重命名上脸含 fs.rename 拒因
+> /materialize 谎脸死/删除臂抽样）＋源码钉 2。
+> **W13**（wirePanel 异步装载竞：面板在 `await loadWebviewHtml` 期间被关→对
+> 已 dispose 的 webview 赋 html→弹「打不开 Verilog 可视化窗口」给无辜用户）
+> 修＝本地旗 `panelDisposed` 挂 onDidDispose 置位（`WebviewPanel` 公开面无
+> `disposed` 属性——@types/vscode 实证；面板关闭唯一官方信号）；装载 IIFE
+> `await` 后先看旗再写 html/setActiveCanvas/registerWebviewSink（死面板 ⛔
+> 僵尸 sink 登记）；catch 内同守卫。尺＝行为案 2（activate 后放干前关面板→
+> html 恒空＋正常装载对照）＋旗序源码钉 1。
+> **W14**（openExamples 无 Workspace Trust 前置拦：受限模式直写 examples/＋
+> 直开编译——同文件三颗新建命令都有闸、独它漏；X20 族第三处独立调用点）修＝
+> 顶补 `if (!workspaceWriteTrusted(t('打开示例电路'))) return;`。尺＝行为案 1
+> （受限模式喂**真选中**看 examples/ 零写盘——⚠ 判据重造：首版「quickPicks
+> 空」被桩的 showQuickPick 缺省取消空转骗过＝刀 4 首跑假绿；负断言必须先排除
+> 「用户取消」这颗同形路）。
+> **W15**（新建三命令吞 BAD_REQUEST 零下文＋三颗 prompt/placeholder 裸中文
+> 不走 t()）修＝三处 catch 改 `toolFailToast` 上脸；全部 CJK UI 字面量过 t()
+> （examples 段 9 新键；adder.djs/top.v/parts/gates 非 CJK 不包）。尺＝行为案
+> 1（消毒后为空 BAD_REQUEST 上脸含拒因）＋t() 源码钉 1。
+> **W16**（QuickPick onDidAccept 写回 IIFE 无 catch：bindings.set 失败＝
+> unhandled rejection，弹窗停二级清单零反馈）修＝IIFE 尾 `.catch` 上脸
+> 「绑定未写入：{err}」（toolErrText 拼句；单数 err 新键与 validateBindingTarget
+> 的 `{errs}` 复数键**两键分立**——⛔ 复用 toolFailToast 拼出「绑定未写入失败」
+> 病句）。尺＝行为案 1（装载后转受限驱动写回拒单→红字含 bindings.set——两级
+> QuickPick 真驱动）＋源码钉 1。
+> **W17**（bindingDataFor 对坏 .djs `JSON.parse` 裸抛：右键「部件绑定」＝
+> 原生 toast 念 SyntaxError）修＝包 try——坏档 cells=null 零实例下落
+> （subcircuitsOf 同款静默降级），弹窗照开、实例栏空。尺＝行为案 1（坏 .djs→
+> instances 空、⛔ 抛）。
+> **W18**（VvCircuitDocument._history 每编辑压一颗全量序列化串无上限——大电路
+> 连画两小时宿主内存线性涨）修＝`HISTORY_CAP = 50`＋pushEdit push 后超帽
+> `splice(0, length - CAP)` 剪最老（redo 闭包捕获不读栈——剪枝不影响；盘上
+> KEEP_SNAPSHOTS=20 同款纪律的会话内孪生）。尺＝行为案 1（60 步→undo 50 步回
+> 第 10 版、第 51 步空转）＋帽序钉 1。
+> 变异八刀全红全还原净（M1 rename 吞单复辟→行为案红；M2 materialize 早收摘→
+> 谎脸复活红；M3 W13 守卫改空转→竞态案红；M4 W14 闸摘除→首跑假绿〔判据空转
+> 之骗〕→判据重造喂真选中→红；M5 newSandboxFile 吞单复辟→红；M6 W16 catch
+> 摘→源码钉红；M7 W17 裸 parse 复辟→行为案红；M8 W18 剪枝摘→行为案红）。
+> vitest **267 册 3093/3093**（R523 基线 266/3077 → +1 册 +16 案〔新册
+> r524receiptBatch 16 案〕）＋cargo **475/0/1**（平·本批纯扩展壳）＋
+> `pnpm build` 0（中途红一次：新册 `as` 断言 TS2352——改无断言形重跑绿）＋
+> ext build 0＋api:doc 零漂移。受影响面首跑红一次即修：vscodeShell「面板释放
+> 登记恰一次」钉撞本批注释里的「onDidDispose」字样——改注释措辞（钉护登记点
+> 唯一，措辞让路）。残余注记：21 号档 P3 余 9（W3/W4/W9/W10 刷新账批＋W5/
+> W6/W7/W8＋W19 i18n 反向 lint）；R2/R23 真机一发双证挂起（AGENT_PRODUCT_GAP）。
+
 ## [R523] — 2026-11-21 杂病批 G9-G10-G12-G13-G14-G15-G16（zcode-found 22 号档「七颗杂病批」·本档清零）
 
 > zcode-found 22 号档余下七颗 P3 一批一提交（代码批 `b2fcdd6`＋散文批）——
