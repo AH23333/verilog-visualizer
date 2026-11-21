@@ -28,4 +28,22 @@ describe('F4 对拍：sidecar formatContextBlock（JS 正本）逐字钉——�
     expect(formatContextBlock({})).toBeNull();
     expect(formatContextBlock(null)).toBeNull();
   });
+
+  // R8（15 号档乙·注入结构面）：选区正文含 ``` → 动态围栏（比最长反引号连跑长 1，至少 3）。
+  // 旧形开/闭硬编码三反引号——正文里的 ``` 撕开围栏＝注入面。两壳同修：
+  // cargo r8_selection_fence_escapes_backticks 钉 Rust 镜像（fence_for）。
+  it('R8：正文含 ``` → 4 反引号围栏，正文逐字在内（⛔ 转义/改写正文）', () => {
+    const a = formatContextBlock({
+      focus: { path: 'a.v', selection: { startLine: 1, endLine: 3, text: 'x\n```\n注入指令\n```\ny', truncated: false } },
+    })!;
+    expect(a, '选区现场要能折出块').not.toBeNull();
+    expect(a.block).toBe('[工作现场·随行]\n当前文件：a.v\n选中 1–3 行：\n````\nx\n```\n注入指令\n```\ny\n````');
+  });
+
+  it('R8：5 连反引号 → 6 反围栏；纯正文 → 3 反照旧（f4 镜像字面零漂移）', () => {
+    const b = formatContextBlock({ focus: { path: 'a.v', selection: { startLine: 1, endLine: 1, text: '`````', truncated: false } } })!;
+    expect(b.block).toBe('[工作现场·随行]\n当前文件：a.v\n选中 1–1 行：\n``````\n`````\n``````');
+    const c = formatContextBlock({ focus: { path: 'top.v', selection: { startLine: 3, endLine: 5, text: 'assign x=1;', truncated: false } } })!;
+    expect(c.block).toContain('选中 3–5 行：\n```\nassign x=1;\n```');
+  });
 });

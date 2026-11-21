@@ -560,6 +560,19 @@ export function isModelErrorShape(name, message) {
 /** 现场块总帽（字符；§11.2）。 */
 export const CONTEXT_BLOCK_CAP = 12000;
 
+/** R8（15 号档乙·注入结构面）：选区围栏要比正文里最长反引号连跑长 1（至少 3）——正文含 ```
+ * 即破旧形硬编码三反引号围栏（「选中正文」其实是用户屏幕上的任意文本，fenced 冒充的结构
+ * 边界被正文撕开＝注入面）。与 Rust format_context_block::fence_for 同一纪律（两壳对拍：
+ * contextBlock.test.ts × cargo f4_context_block_mirrors_the_sidecar）。 */
+function fenceFor(text) {
+  let longest = 0;
+  let run = 0;
+  for (const ch of text) {
+    if (ch === '`') { run += 1; if (run > longest) longest = run; } else { run = 0; }
+  }
+  return '`'.repeat(Math.max(3, longest + 1));
+}
+
 /**
  * context 对象 → { block, summary } | null。
  * 形状（与 agentContext.ts 的 AgentContextPayload 同构；recentChanges 由 Rust 注）：
@@ -579,10 +592,12 @@ export function formatContextBlock(ctx) {
     const sel = focus.selection && typeof focus.selection === 'object' ? focus.selection : null;
     if (sel && typeof sel.text === 'string' && sel.text) {
       lines.push(`选中 ${Number(sel.startLine) || 0}–${Number(sel.endLine) || 0} 行：`);
-      lines.push('```');
+      // R8：动态围栏（正文含 ``` 即破旧形三反引号围栏——fenceFor 加长到比正文连跑长 1）
+      const fence = fenceFor(sel.text);
+      lines.push(fence);
       lines.push(sel.text);
       if (sel.truncated) lines.push('…（选中正文截断：超 2000 字帽）');
-      lines.push('```');
+      lines.push(fence);
       summary.push(`选区 ${Number(sel.startLine) || 0}–${Number(sel.endLine) || 0} 行`);
     }
   }

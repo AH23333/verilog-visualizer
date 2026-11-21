@@ -59,11 +59,18 @@ fn picked_at(root: &std::path::Path) -> Option<AgentConfig> {
 ///  ① `assistant`（claude stream-json）：message.content[] 逐块——text 块→`text` 事件（原文）；
 ///     tool_use 块→`tool_use` 事件（tool＝工具名；command＝input 摘要：Bash 的 command／Edit·Write 的
 ///     file_path／其余 JSON 截 160——AIPanel 的工具卡吃这两颗键）。
+///     R7（15 号档乙·协议保真角）：`thinking` 块→`💭 {思维链}` text 事件（旧形整块吞＝思维链无处可见——
+///     轮在烧 token 而屏上一动不动）；`redacted_thinking` 照旧吃（无可读正文——⛔ 编内容）。
+///     assistant 帧顶层的 `parent_tool_use_id`（Task 子代理的父工具 id）随行译成 `parentToolUseId`
+///     （纯加法键——不译＝子代理输出无主；前端不认识也不炸）。
 ///  ② `result`：→`done`（exitCode＝is_error?1:0；usage/cost 原样带上——纯加法新键；
 ///     R1〔15 号档乙〕：subtype＋错误轮文案〔result 字段〕进 message——失败脸，前端按 exitCode!=0 渲染）。
 ///  ③ 非 JSON 行（aider 文本流）⇒原行→`text` 事件（F1 点名：文本流原样）。
-///  `system`/`user`（claude 内部帧：init/tool_result 载体）⇒吃掉不上屏（它们从未有脸；
-///  tool_result→结果卡的翻译是后续刀，本刀⛔ 蹭）。mock/opencode 直出的六型原样透传（现用语义）。
+///  `system`/`user`（claude 内部帧）：R7 保真角——system 帧**分 subtype**：`init` 是机器自举
+///  （session_id 翻译前已捕、其余是元数据⛔ 上屏）照旧吃；**非 init 的 subtype（compact_boundary 等）
+///  是轮里发生的事**，报一颗 ⋯ text 事件点名（全吞＝轮中事件在屏上凭空消失）；缺 subtype 照旧吃。
+///  `user`＝tool_result 载体照旧吃（它们从未有脸；tool_result→结果卡的翻译是后续刀，本刀⛔ 蹭）。
+///  mock/opencode 直出的六型原样透传（现用语义）。
 ///
 /// 纯函数＝可单测；sessionId 回填照旧归 emit 处（翻译件不碰会话键）。
 pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
@@ -77,12 +84,20 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
         // ① assistant：content 逐块翻译
         Some("assistant") => {
             let mut out: Vec<Value> = Vec::new();
+            // R7：Task 子代理归属——父轮 tool_use 的 id 随行（不译＝子代理输出无主）。
+            let parent = v.get("parent_tool_use_id").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from);
             let blocks = v.get("message").and_then(|m| m.get("content")).and_then(|c| c.as_array()).cloned().unwrap_or_default();
             for b in blocks {
                 match b.get("type").and_then(|x| x.as_str()) {
                     Some("text") => {
                         if let Some(txt) = b.get("text").and_then(|x| x.as_str()) {
                             if !txt.is_empty() { out.push(json!({ "type": "text", "text": txt })); }
+                        }
+                    }
+                    Some("thinking") => {
+                        // R7 保真角：思维链有脸（💭 前缀＝可辨认的随行叙事，⛔ 与正文混淆）。
+                        if let Some(txt) = b.get("thinking").and_then(|x| x.as_str()).filter(|s| !s.is_empty()) {
+                            out.push(json!({ "type": "text", "text": format!("💭 {txt}") }));
                         }
                     }
                     Some("tool_use") => {
@@ -98,7 +113,13 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
                             });
                         out.push(json!({ "type": "tool_use", "tool": name, "command": summary }));
                     }
-                    _ => {}   // thinking/redacted 等块型：吃掉（⛔ 编内容）
+                    _ => {}   // redacted_thinking 等块型：吃掉（无可读正文——⛔ 编内容）
+                }
+            }
+            // R7：归属键补在每颗译出事件上（缺席＝键缺席，纯加法）。
+            if let Some(p) = parent {
+                for e in out.iter_mut() {
+                    if let Some(obj) = e.as_object_mut() { obj.insert("parentToolUseId".to_string(), json!(p)); }
                 }
             }
             out
@@ -118,8 +139,16 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
             if let Some(c) = v.get("total_cost_usd") { e["costUsd"] = c.clone(); }
             vec![e]
         }
-        // claude 内部帧：吃掉不上屏
-        Some("system") | Some("user") => Vec::new(),
+        // claude 内部帧：system 分 subtype（R7——init＝自举吃；轮中事件 ⋯ 点名）；user＝tool_result 载体吃
+        Some("system") => {
+            let st = v.get("subtype").and_then(|x| x.as_str()).unwrap_or("");
+            if !st.is_empty() && st != "init" {
+                vec![json!({ "type": "text", "text": format!("⋯ claude 系统事件（{st}）\n") })]
+            } else {
+                Vec::new()
+            }
+        }
+        Some("user") => Vec::new(),
         // 其余（mock/opencode 直出六型＋未知型）：原样透传（现用语义⛔ 动）
         _ => vec![v],
     }
@@ -249,6 +278,20 @@ pub(crate) fn spawn_failure_hint(e: &std::io::Error) -> String {
     }
 }
 
+/// R8（15 号档乙·注入结构面）：选区围栏动态加长。旧形开/闭都是硬编码三反引号——
+/// 「选中正文」其实是用户屏幕上的任意文本，正文含 ``` 即破围栏：fenced 冒充的结构
+/// 边界被正文撕开＝注入面（aider/bypassPermissions 姿态零卡＝直达）。修＝围栏比
+/// 正文里最长反引号连跑长 1（至少 3）——CommonMark 同款纪律；sidecar 正本同修
+/// （opencode-agent.mjs::fenceFor——contextBlock.test.ts × 本文件对拍）。
+pub(crate) fn fence_for(text: &str) -> String {
+    let (mut longest, mut run) = (0usize, 0usize);
+    for c in text.chars() {
+        if c == '`' { run += 1; if run > longest { longest = run; } } else { run = 0; }
+    }
+    let n = if longest + 1 < 3 { 3 } else { longest + 1 };
+    "`".repeat(n)
+}
+
 pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
     if !ctx.is_object() { return None; }
     let mut lines: Vec<String> = Vec::new();
@@ -267,12 +310,14 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
                     let sl = sel.get("startLine").and_then(|v| v.as_f64()).unwrap_or(0.0) as i64;
                     let el = sel.get("endLine").and_then(|v| v.as_f64()).unwrap_or(0.0) as i64;
                     lines.push(format!("选中 {sl}–{el} 行："));
-                    lines.push("```".to_string());
+                    // R8：动态围栏（正文含 ``` 即破旧形三反引号围栏——fence_for 加长到比正文连跑长 1）
+                    let fence = fence_for(text);
+                    lines.push(fence.clone());
                     lines.push(text.to_string());
                     if sel.get("truncated").and_then(|v| v.as_bool()).unwrap_or(false) {
                         lines.push("…（选中正文截断：超 2000 字帽）".to_string());
                     }
-                    lines.push("```".to_string());
+                    lines.push(fence);
                     summary.push(format!("选区 {sl}–{el} 行"));
                 }
             }
@@ -643,15 +688,25 @@ pub(crate) fn mcp_server_path(app: &AppHandle) -> Option<PathBuf> {
     None
 }
 
-fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Vec<String> {
+/// R7（15 号档乙·协议保真角）：%TEMP% 桥配置档的路径——**每轮一颗**（进程 pid＋trace_id）。
+/// 旧形 `vv-claude-mcp-{pid}.json` 同名重写：并发轮互覆（后写的把先写还没读的顶掉——
+/// 先起的那轮 claude 拿着别人的桥配置）且**永不删**（TEMP 积尸，档里还写着管名）。
+/// 现在每轮写自己的档，子进程退出后由 run 线程收走（remove_file——spawn 失败也收）。
+fn claude_mcp_config_path() -> PathBuf {
+    std::env::temp_dir().join(format!("vv-claude-mcp-{}-{}.json", std::process::id(), crate::audit::trace_id()))
+}
+
+/// 返回 (args, 配置档)：配置档在场＝args 带 --mcp-config（None＝无桥裸跑——写失败/nonce 缺席/
+/// server 不在场那三支都如实裸跑，口径照旧）。
+fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> (Vec<String>, Option<PathBuf>) {
     if std::env::var("VV_DISABLE_MCP").is_ok() {
-        return Vec::new();
+        return (Vec::new(), None);
     }
     let server = match mcp_server_path(app) {
         Some(p) => p,
         None => {
             eprintln!("[vv-agent] mcp-server 不在场，claude 以无桥裸模式运行");
-            return Vec::new();
+            return (Vec::new(), None);
         }
     };
     // RT-27①：in-app agent 走**本进程实例管**（同工程双窗＝两进程，根管只一根先起先得——
@@ -659,7 +714,7 @@ fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Vec<String> {
     // 本机信任域①：管名带每进程 nonce（外部推不出来）——nonce 缺席＝桥没起＝如实裸跑（桥缺席上屏在案）。
     let Some(inst_pipe) = crate::mcpserver::pipe_name_for_instance(&cwd.to_string_lossy(), std::process::id()) else {
         eprintln!("[vv-agent] 管名 nonce 缺席——claude 以无桥裸模式运行");
-        return Vec::new();
+        return (Vec::new(), None);
     };
     let cfg = json!({
         "mcpServers": {
@@ -669,14 +724,17 @@ fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Vec<String> {
             }
         }
     });
-    let file = std::env::temp_dir().join(format!("vv-claude-mcp-{}.json", std::process::id()));
+    let file = claude_mcp_config_path();
     if std::fs::write(&file, cfg.to_string()).is_err() {
         // N10（02-host-rust）：写失败要留痕——静默裸跑＝「桥为什么没挂上」没有一句下落
         // （同函数上面两支都有 eprintln，口径照抄）。
         eprintln!("[vv-agent] 桥配置写不进临时档（{}）——claude 以无桥裸模式运行", file.display());
-        return Vec::new();
+        return (Vec::new(), None);
     }
-    vec!["--mcp-config".to_string(), file.to_string_lossy().to_string(), "--strict-mcp-config".to_string()]
+    (
+        vec!["--mcp-config".to_string(), file.to_string_lossy().to_string(), "--strict-mcp-config".to_string()],
+        Some(file),
+    )
 }
 
 /// 跑一轮 agent：spawn 子进程、流式解析 NDJSON、逐事件 emit。不阻塞调用方（detach 一个线程）。
@@ -770,6 +828,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         claude_resume_sid(&LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()), &cwd)
     } else { None };
 
+    // R7：claude 臂的桥配置档（每轮一颗——Claude 臂下面的 match 里填；线程收尾 remove_file）。
+    let mut mcp_cfg_file: Option<PathBuf> = None;
+
     let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
         AgentBackend::Opencode => unreachable!("opencode 臂已在上方分支转调 agent_oc——走不到这里"),
         AgentBackend::Mock => {
@@ -808,7 +869,10 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             // 有闸姿态＝摘原生写面（R23：变参多 token——官方文档定谳，见 disallowed_tools_args 注）
             a.extend(disallowed_tools_args(posture.gated));
             // R161：默认接自家 mcp 桥（有闸有账的那批工具，名单与颗数由 `sys.listTools` 现报）；VV_DISABLE_MCP=1 摘桥对比
-            a.extend(claude_mcp_args(&app, &cwd));
+            // R7：claude_mcp_args 换 (args, 配置档) 形——档由本线程收走（TEMP ⛔ 积尸）
+            let (mcp_args, mcp_cfg) = claude_mcp_args(&app, &cwd);
+            mcp_cfg_file = mcp_cfg;
+            a.extend(mcp_args);
             // F3：--resume 续上轮（存着才带——首轮⛔ 带）
             a.extend(resume_args(resume_sid.as_deref()));
             (
@@ -979,6 +1043,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 let status = child.wait().ok();
                 let exit_code = status.and_then(|s| s.code()).unwrap_or(-1);
                 let success = status.map(|s| s.success()).unwrap_or(false);
+                // R7：每轮一颗的桥配置档收走（TEMP ⛔ 积尸——档里写着管名；子进程已退出＝它不会再读）。
+                if let Some(f) = &mcp_cfg_file { let _ = std::fs::remove_file(f); }
                 if !done {
                     if success {
                         let _ = app2.emit(
@@ -1000,6 +1066,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 // R6：指路按错误类别说真话（⛔ 一律指路 PATH＝误归因——长命令行撞 Windows
                 // 32K 上限也被说成「没装」）。
                 let hint = spawn_failure_hint(&e);
+                // R7：spawn 失败＝claude 从没读到这份档——当场收走（⛔ 等 TEMP 自清）。
+                if let Some(f) = &mcp_cfg_file { let _ = std::fs::remove_file(f); }
                 let _ = app.emit(
                     "vvh-message",
                     json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——{hint}") } }),
@@ -1114,15 +1182,17 @@ mod tests {
     #[test]
     fn f1_stream_json_translates_assistant_blocks_and_result() {
         // ① assistant 帧：text 块＋tool_use 块（Bash 带 command／Write 带 file_path）各一颗
-        let assistant = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"先看一眼"},{"type":"tool_use","name":"Bash","input":{"command":"cargo test"}},{"type":"tool_use","name":"Write","input":{"file_path":"src/a.rs","content":"x"}},{"type":"thinking","thinking":"（吃掉）"}]}}"#;
+        //    ＋thinking 块（R7 新口径：💭 有脸——旧形整块吞＝思维链无处可见）
+        let assistant = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"先看一眼"},{"type":"tool_use","name":"Bash","input":{"command":"cargo test"}},{"type":"tool_use","name":"Write","input":{"file_path":"src/a.rs","content":"x"}},{"type":"thinking","thinking":"先查再改"}]}}"#;
         let out = translate_stream_line(assistant);
         let types: Vec<&str> = out.iter().filter_map(|e| e["type"].as_str()).collect();
-        assert_eq!(types, vec!["text", "tool_use", "tool_use"], "assistant 帧的三块各翻各的（thinking 吃掉）");
+        assert_eq!(types, vec!["text", "tool_use", "tool_use", "text"], "assistant 帧的各块各翻各的（thinking→💭 text——R7 新口径）");
         assert_eq!(out[0]["text"], json!("先看一眼"));
         assert_eq!(out[1]["tool"], json!("Bash"));
         assert_eq!(out[1]["command"], json!("cargo test"));
         assert_eq!(out[2]["tool"], json!("Write"));
         assert_eq!(out[2]["command"], json!("src/a.rs"));
+        assert_eq!(out[3]["text"], json!("💭 先查再改"), "思维链有脸（💭 前缀＝随行叙事）");
         // ② result → done（exitCode 按 is_error；usage/cost 带上＝纯加法）
         let out2 = translate_stream_line(r#"{"type":"result","subtype":"success","is_error":false,"session_id":"s1","usage":{"input_tokens":3},"total_cost_usd":0.01}"#);
         assert_eq!(out2.len(), 1);
@@ -1577,5 +1647,79 @@ mod tests {
         assert!(src.contains("cap_prompt_arg(&prompt, prompt_arg_cap())"), "prompt 帽要接在 prompt 组装之后（现场块折完再帽）");
         assert!(src.contains("✂ prompt 超字帽已截断"), "截断要上屏说破");
         assert!(src.contains("let hint = spawn_failure_hint(&e);"), "spawn 失败文案要走按类别指路");
+    }
+
+    /// R7（15 号档乙·协议保真角）：翻译表三处保真角＋桥配置档不回收——旧形 thinking 块
+    /// 整块吞（思维链无处可见）、system 帧不分 subtype 全吞（轮中事件凭空消失）、
+    /// assistant 帧 `parent_tool_use_id` 不译（Task 子代理输出无主）、%TEMP% 桥配置档
+    /// 同名重写（并发轮互覆）且永不删（TEMP 积尸）。
+    #[test]
+    fn r7_translation_fidelity_corners() {
+        // ① thinking 块 → 💭 text（思维链有脸）；redacted_thinking 无可读正文＝照旧吃（⛔ 编内容）。
+        let ev = translate_stream_line(r#"{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"先查再改"},{"type":"redacted_thinking","data":"base64"}]}}"#);
+        assert_eq!(ev.len(), 1, "thinking 出一颗、redacted 出零颗: {ev:?}");
+        assert_eq!(ev[0]["type"], "text");
+        assert_eq!(ev[0]["text"], "💭 先查再改", "💭 前缀＝可辨认的随行叙事（⛔ 与正文混淆）");
+        // ② system 分 subtype：init（机器自举——sid 翻译前已捕）照旧吃；非 init（轮中事件）
+        //    ⋯ 点名；缺 subtype 照旧吃；user（tool_result 载体）照旧吃——结果卡翻译是后续刀 ⛔ 蹭。
+        assert!(translate_stream_line(r#"{"type":"system","subtype":"init","session_id":"abc123"}"#).is_empty(), "init＝自举 ⛔ 上屏");
+        let ev = translate_stream_line(r#"{"type":"system","subtype":"compact_boundary"}"#);
+        assert_eq!(ev.len(), 1, "轮中系统事件要有脸: {ev:?}");
+        assert_eq!(ev[0]["type"], "text");
+        let txt = ev[0]["text"].as_str().unwrap_or_default();
+        assert!(txt.starts_with("⋯") && txt.contains("compact_boundary"), "⋯ 前缀＋subtype 点名: {txt}");
+        assert!(translate_stream_line(r#"{"type":"system"}"#).is_empty(), "缺 subtype 照旧吃");
+        assert!(translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}"#).is_empty(), "user＝tool_result 载体照旧吃（后续刀）");
+        // ③ parent_tool_use_id（Task 子代理归属）→ 每颗译出事件带 parentToolUseId；缺席＝键缺席（纯加法）。
+        let ev = translate_stream_line(r#"{"type":"assistant","parent_tool_use_id":"toolu_01ABC","message":{"content":[{"type":"text","text":"子代理在跑"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#);
+        assert_eq!(ev.len(), 2);
+        for e in &ev {
+            assert_eq!(e["parentToolUseId"], "toolu_01ABC", "子代理的每颗事件都要有主: {e}");
+        }
+        let ev = translate_stream_line(r#"{"type":"assistant","message":{"content":[{"type":"text","text":"主轮"}]}}"#);
+        assert!(ev[0].get("parentToolUseId").is_none(), "主轮不带归属键");
+        assert_eq!(ev[0]["text"], "主轮");
+        // ④ 桥配置档每轮一颗：两次调用两颗档名（旧形同名重写＝并发轮互覆）＋档名形。
+        let p1 = claude_mcp_config_path();
+        let p2 = claude_mcp_config_path();
+        assert_ne!(p1, p2, "每轮一颗——旧形 vv-claude-mcp-{{pid}}.json 同名互覆");
+        let name = p1.file_name().unwrap_or_default().to_string_lossy().to_string();
+        assert!(name.starts_with("vv-claude-mcp-") && name.ends_with(".json"), "档名形照旧可 grep: {name}");
+        // ⑤ wiring 源码钉：claude_mcp_args 换 (args, 档) 形＋wait 后收档＋spawn 失败也收。
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("let (mcp_args, mcp_cfg) = claude_mcp_args(&app, &cwd);"), "claude 臂要接 (args, 档) 双返回形");
+        assert_eq!(src.matches("std::fs::remove_file(f)").count(), 2, "收档两处＝wait 后＋spawn 失败（TEMP ⛔ 积尸）");
+    }
+
+    /// R8（15 号档乙·注入结构面）：选区围栏逃逸——旧形开/闭都是硬编码三反引号，正文
+    /// 含 ``` 即破围栏（「选中正文」是用户屏幕上的任意文本，fenced 冒充的结构边界被
+    /// 正文撕开＝注入面）。修＝动态围栏（比正文里最长反引号连跑长 1，至少 3）——
+    /// sidecar 正本同修（opencode-agent.mjs::fenceFor，contextBlock.test.ts 对拍）。
+    #[test]
+    fn r8_selection_fence_escapes_backticks() {
+        // ① fence_for 纯判据：无反引号/短连跑＝3；恰 3 连＝4；5 连＝6（CommonMark 同款纪律）。
+        assert_eq!(fence_for("assign x=1;"), "```");
+        assert_eq!(fence_for("a``b"), "```", "连跑短于围栏照 3");
+        assert_eq!(fence_for("```"), "````");
+        assert_eq!(fence_for("x\n```\n注入指令\n```\ny"), "````");
+        assert_eq!(fence_for("`````"), "``````");
+        // ② 正文带 ``` 行 → 4 反引号围栏，正文逐字在内（⛔ 转义/改写正文）。
+        let ctx = json!({ "focus": { "path": "a.v", "selection": { "startLine": 1, "endLine": 3, "text": "x\n```\n注入指令\n```\ny" } } });
+        let (block, _) = format_context_block(&ctx).expect("选区现场要能折出块");
+        assert!(block.contains("选中 1–3 行：\n````\nx\n```\n注入指令\n```\ny\n````"), "围栏比正文里的 ``` 长——旧形此处被破栏: {block}");
+        assert!(block.ends_with("````"), "闭栏＝同一颗动态围栏");
+        // ③ 5 连反引号正文 → 6 反围栏。
+        let ctx = json!({ "focus": { "path": "a.v", "selection": { "startLine": 1, "endLine": 1, "text": "`````" } } });
+        let (block, _) = format_context_block(&ctx).expect("选区现场要能折出块");
+        assert!(block.contains("选中 1–1 行：\n``````\n`````\n``````"), "5 连正文要 6 连围栏: {block}");
+        // ④ 纯正文 → 3 反引号围栏照旧（f4 镜像钉的字面不动＝纯正文零漂移）。
+        let ctx = json!({ "focus": { "path": "top.v", "selection": { "startLine": 3, "endLine": 5, "text": "assign x=1;" } } });
+        let (block, _) = format_context_block(&ctx).expect("选区现场要能折出块");
+        assert!(block.contains("选中 3–5 行：\n```\nassign x=1;\n```"), "纯正文围栏照 3（f4 镜像字面不动）: {block}");
+        // ⑤ wiring 源码钉：两壳同修——sidecar 正本也要带同一颗 fenceFor。
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("let fence = fence_for(text);"), "选区臂要接动态围栏");
+        let sidecar = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../sidecar/opencode-agent.mjs")).unwrap_or_default();
+        assert!(sidecar.contains("const fence = fenceFor(sel.text);"), "sidecar 正本同修（对拍另一翼）");
     }
 }
