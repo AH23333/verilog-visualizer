@@ -9,6 +9,33 @@
 
 ---
 
+## [R533] — 2026-11-22 NDJSON 纪律批 R3-R4（zcode-found 15 号档乙组批一）
+
+> zcode-found 15 号档乙组「NDJSON 纪律批」两颗 P3 一批一提交（代码批 `7b7f1e6`＋散文批）——
+> **本批销 R3/R4，15 号档开放 10→8（R5-R8/R11-R13/R15 在册）**：
+> **R3**（claude/aider 臂 stdout 非 UTF-8/读错＝整轮静默截断——旧形 `reader.lines()` 的
+> `Err(_) => break` 一个坏字节跳出读循环，管道 drop 反噬 EPIPE，退出码 0 还折「成功 done」）
+> 修＝读循环退役 `lines()` 形，新 `read_ndjson_line`（fill_buf 按块扫 `\n`）＋
+> `String::from_utf8_lossy`——坏字节折 U+FFFD 续读、坏字节前正文无损；真 I/O 错仍 break
+> （管道真断归 close 兜底取真 status 报，⛔ 静默折成功）；EOF 半行也交一行（旧 `lines()`
+> 最后行行为保持）。
+> **R4**（超长单行无帧帽、BOM 无对齐——几十 MB assistant 帧整串进内存；BOM 行解析失败
+> 折 text 上屏冒充回答）修＝`MAX_AGENT_LINE`＝1MB（与 mcpserver::MAX_LINE 同纪律）：
+> 帧帽在**累计时**生效（fill_buf 按块累计，过帽即转丢弃模式只记账不存字节——峰值内存
+> 恒 ≤ 帽＋读缓冲），过帽行说破丢弃（带丢弃字节账）、后续帧照读（mcpserver「连接照活」
+> 同款语义）；行首 BOM（U+FEFF）剥、`\r\n` 都剥。
+> 顺手修两测试债：r527lifecycleBatch X11 跨午夜假红（「日档」住在档名〔本地日〕而行的
+> ts 是 UTC ISO——00:00-08:00 GMT+8 窗内旧断言拿本地日 includes UTC 串必红，单跑也红＝
+> 预存时区日界假红；改钉档名）；r458P1 N4 窗 2600→4200 随刀调窗（读循环加三臂后
+> `handle.join()` 出窗——M12 segOf 同例，钉的序不变）。
+> 尺＝cargo 四案（r3 坏字节 lossy 四读序／r4 恰帽放行·过帽丢弃账·后续帧照读·`Chunky`
+> 分块腿／BOM 剥＋空行／wiring 源码钉五钉）。变异四刀全红全还原净（M1 lossy→严格→r3 红；
+> M2 摘帧帽判定→r4 红；M3 摘 BOM 剥→BOM 案红；M4 生产接线 `usize::MAX` 旁路→wiring 钉红）。
+> cargo **479/0/1**（基线 475/0/1 → +4 案）＋vitest **275 册 3181/3181**（案数平）＋
+> `pnpm build` 0＋ext build 0＋api:doc 0——五闸全绿。
+
+---
+
 ## [R532] — 2026-11-21 工作台尾批 U8-U9-U11-U14（zcode-found 16 号档 P3 批二·闭卷）
 
 > zcode-found 16 号档「工作台尾批」四颗 P3 一批一提交（代码批 `75bb68c`＋散文批）——
