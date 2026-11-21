@@ -9,6 +9,42 @@
 
 ---
 
+## [R527] — 2026-11-21 生命周期与回执小刀批 X2-X10-X11-X12-X13（zcode-found 20 号档 P3 第一批）
+
+> zcode-found 20 号档「生命周期与回执小刀批」五颗 P3 一批一提交（代码批 `900903f`＋散文批）——
+> 本档 P3 销 5 余 12：
+> **X2**（importLegacyData 扩展名正则 `/\.[A-Za-z0-9]+$/` 把数字尾段当「已有扩展名」——
+> `adder.2` 原样落盘不带 .v＝编译域静默少一员，迁移回包照报成功）修＝收紧
+> `/\.[A-Za-z][A-Za-z0-9]*$/`（扩展名首字符须字母）——`adder.2` 补成 `adder.2.v`；
+> `top.v`/`a.b2` 照旧原样。尺＝r527lifecycleBatch X2 行为案 1（三形一批）。
+> **X10**（编译泵三颗 void 调用点无 .catch——watcher 改盘臂/保存臂/画布 ready
+> 补推臂；ensurePanel 造板失败→unhandledRejection 进扩展宿主零感知）修＝三臂
+> 逐颗补 `.catch`（失败经 toolErrText 拼因上脸：重编译两臂共用「自动重编译失败：
+> {err}」、补推臂「补推挂起的编译单失败：{err}」）。尺＝X10 源码钉 1（三臂
+> .catch＋共用键两现＋toolErrText 三臂在场）。
+> **X11**（deactivate 空体——内存审计缓冲〔30 行/5s〕关窗即丢：agent 打一发
+> fs.writeTextFile→5s 内关窗→那次写盘没账＝审计纪律最在乎的「写了没留证」）
+> 修＝deactivate 返回 `flushAudit().catch(() => 0)` 的 thenable（宿主会等＝写入
+> 窗口争取到）。尺＝X11 行为案 1（auditToolCall 一行进缓冲→盘上无档→deactivate
+> 返回 1→trace-*.jsonl 落的就是那颗 res.ping）。
+> **X12**（moveDropped catch 整颗吞——OS 拖 3 文件全失败＝屏幕零反应文件没动；
+> executeTool 拒单自身无脸，静默≠已告示）修＝catch 计数留因（`failed++`＋
+> `lastErr = toolErrText(e)`）；部分败尾注「；{count} 项移动失败：{err}」、全败
+> 警示专句「没有移动任何项：…」（参照 doImport 零写入专句）。尺＝X12 源码钉 1。
+> **X13**（verilogViz.auditFlush 代码注册而 contributes.commands 缺登——
+> sys.selfCheck findings 提示「催一下 auditFlush」→用户照提示搜→查无此命令）
+> 修＝package.json commands 补条（category "Verilog Visualizer"）＋nls 双语
+> 三向（en "Flush Pending Audit Entries"/zh-cn "催落待写审计账"）。尺＝X13
+> 三向案 1（manifest/nls×2/注册面另一半）＋i18n.test.ts 三向闸照绿。
+> 变异五刀全红全还原净（M1 旧正则复辟→X2 案红；M2 摘 watcher 臂 catch→X10 钉红；
+> M3 deactivate 复辟空体→X11 案红；M4 catch 复辟静默吞→X12 钉红；M5 manifest
+> 摘条→X13 案红）。
+> vitest 270 册 3111/3111（+1 册 +5 案）＋cargo 475/0/1（平·纯扩展壳）＋tsc 0
+> （一次过）＋ext build 0＋api:doc 零漂移。残余：20 号档余 P3 × 12；X2 桌面半边
+> （protocol.rs:2439 `base.contains('.')` 更宽）候两壳对账批。
+
+---
+
 ## [R526] — 2026-11-21 树导航收尾批 W5-W6-W7-W8-W19（zcode-found 21 号档 P3 第三批·收尾——21 号档全档闭环）
 
 > zcode-found 21 号档「树导航收尾批」五颗 P3 一批一提交（代码批 `7f7ae74`＋散文批）——

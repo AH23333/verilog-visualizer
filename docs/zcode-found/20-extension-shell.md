@@ -1,11 +1,12 @@
 # 审查⑳：扩展壳（VS Code extension）面逐行级深审（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
-- **本版更新：R519 销账注记（2026-11-20）**——在岗代理已把本档 **P2 余五条（X3/X6/X9/X18/X19）一批施工销账**（R519 一批一提交 `65f2b3d`，变异五刀全红全还原；施工档＝wb-found 66 号）；本档 **P2 至此清零**，余 P3 × 17
-- **前版更新：R515 销账注记（2026-11-20）**——X1/X22 两条 P2 施工销账（`5bfb0a7`，施工档＝wb-found 62 号）
+- **本版更新：R527 销账注记（2026-11-21）**——在岗代理已把本档「生命周期与回执小刀批」五颗 P3（X2/X10/X11/X12/X13）一批施工销账（R527 一批一提交 `900903f`，变异五刀全红全还原；施工档＝wb-found 74 号）；本档 **余 P3 × 12**
+- **前版更新：R519 销账注记（2026-11-20）**——在岗代理已把本档 **P2 余五条（X3/X6/X9/X18/X19）一批施工销账**（R519 一批一提交 `65f2b3d`，变异五刀全红全还原；施工档＝wb-found 66 号）；本档 **P2 至此清零**，余 P3 × 17
+- **前前版更新：R515 销账注记（2026-11-20）**——X1/X22 两条 P2 施工销账（`5bfb0a7`，施工档＝wb-found 62 号）
 - 口径：**绝对只读**（在岗代理在飞不受扰）；两壳架构的另一半首度逐行级深审——17 号档做的是两壳对账（参数/默认值/拒单码同构），本档挖扩展壳自己的行级洞；防重复基线＝04/08/14/15/17 号档（基线四项：M2 sys.exec 浅防线缺臂/A-2 .djs 分歧/outside true→full/B-4 头注 24 颗——标「重复」不展开）
 - 方法：dispatch.ts 1001 行＋toolsFs/toolsShell/toolsDomain/toolRegistry/sandboxFiles＋extension.ts 生命周期＋package.json manifest 对账＋compilePanel/customEditors/mcpBridge＋test-real 结构；dist 实读核对（@types/vscode CustomDocument 接口）
-- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22），P3 × 17**（R519 后 P2 全销：X1/X22（R515）＋X3/X6/X9/X18/X19（R519））
+- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22——R519 后全销），P3 × 17（R527 后销五：X2/X10/X11/X12/X13）——余 P3 × 12**
 
 ## 总评（扩展壳总体判断）
 
@@ -15,7 +16,7 @@
 
 ②**生命周期/时序面**——编译泵与 custom editor 的时序承诺（面板开着闸、save/backup 握手、dirty 真值）都没被断言钉住，是 F1/U1「时序前提没被断言钉住」同族在扩展壳的新巢（**R519 后本圈三颗 P2（X9/X18/X19）已全销**）。
 
-③**账与闸的旁路半圈**——approvalWhen 前抛零账（X3）＋审计缓冲关窗丢（X11）＋受限模式两处写面旁路（X20），都在「闸门本体很硬、闸门边缘漏光」的位置（**R519 后 X3 已销，余 X11/X20 在册**）。
+③**账与闸的旁路半圈**——approvalWhen 前抛零账（X3）＋审计缓冲关窗丢（X11）＋受限模式两处写面旁路（X20），都在「闸门本体很硬、闸门边缘漏光」的位置（**R519 后 X3 已销、R527 后 X11 亦销，余 X20 在册**）。
 
 **最脆一环＝X22（读面 junction 逃逸）**：免卡、零卡片、凭据闸可被段名绕过、agent 一发即得工程外任意文本——它与 M1（saveExportFile 种 .git/hooks）拼成「扩展壳版全免卡链」的读半边；其次是 X18/X9（保存链三脸＋画布重开抢焦点），是日常操作流里唯一直接打用户手感的两颗。修法密度都很低（多为一行级：钩子 try/audit、stat 帽、taskkill /T、flushAudit、isDirty 记账、面板在场闸、立即 postMessage），适合按「读面闸一批、生命周期一批」两刀清完。
 
@@ -35,6 +36,8 @@
 - 触发：agent（mcp 免卡）打 base64 被截断/混入换行的串→写出**半截档**还回 ok；换桌面同枪当场 BAD_ARGS。参照：传输层编码校验必须两壳同牙。
 
 **X2【P3·静默不可见落盘】importLegacyData 把数字尾段当扩展名**——dispatch.ts:500 `/\.[A-Za-z0-9]+$/`：`adder.2` 命中「已有扩展名」判→原样落盘不带 .v→编译域静默少一员，迁移回包照报成功。
+
+> ✅ **R527 销账**（提交 `900903f`）：正则收紧 `/\.[A-Za-z][A-Za-z0-9]*$/`（扩展名首字符须字母）——`adder.2` 补成 `adder.2.v` 落盘；`top.v`/`a.b2` 照旧原样。证人＝新册 r527lifecycleBatch X2 行为案（三形一批：数字尾段补 .v／真扩展名不动／字母起扩展名不动）＋变异 M1 复辟旧正则当场红。残余注记：桌面 `import_legacy_at` 同位用更宽的 `base.contains('.')`（protocol.rs:2439）——`adder.2` 两壳同病，桌面半边不在本档射程（20 号档＝扩展壳深审），候两壳对账批。
 
 ## toolRegistry.ts
 
@@ -72,11 +75,19 @@
 
 **X10【P3·未捕获 rejection】编译泵三个 void 调用点无 .catch**——extension.ts:417/514/599 裸 void；ensurePanel 造板失败→unhandledRejection 进扩展宿主零感知。参照：toolsShell.ts:61-63 同族已修先例。
 
+> ✅ **R527 销账**（提交 `900903f`）：三颗 void 逐颗补 `.catch`（watcher 改盘臂／保存臂／画布 ready 补推臂）——失败经 toolErrText 拼因上脸（重编译两臂共用 `自动重编译失败：{err}`、补推臂 `补推挂起的编译单失败：{err}`）。证人＝r527lifecycleBatch X10 源码钉（三臂 .catch＋共用键两现＋toolErrText 三臂在场）＋变异 M2 摘 watcher 臂 catch 当场红。
+
 **X11【P3·审计丢失窗】deactivate 空体：内存审计缓冲（30 行/5s）不 flush，关窗即丢**——extension.ts:550 空体；apiAudit 头注「内存缓冲＋批量整写」；C7 预落账只兜 sys.exec/sys.reloadHost 两颗。触发：agent 打一发 fs.writeTextFile→5s 内关窗→**那次写盘没有账**（审计纪律最在乎的「写了没留证」）。修法：deactivate 补一发 flushAudit（一行）。
+
+> ✅ **R527 销账**（提交 `900903f`）：deactivate 不再空体——返回 `flushAudit().catch(() => 0)` 的 thenable（宿主会等＝写入窗口争取到），30 行/5s 阈值内的缓冲行关窗前催落盘。证人＝r527lifecycleBatch X11 行为案（auditToolCall 一行进缓冲→盘上无档→deactivate 返回 1→trace-*.jsonl 里落的就是那颗 res.ping）＋变异 M3 复辟空体当场红。
 
 **X12【P3·零反馈】树拖拽移动失败被静默吞：三颗全失败＝一次消息都没有**——extension.ts:148-153 catch 不计数不告示、:154 只有 moved||skipped 才弹；OS 拖 3 文件全失败＝屏幕零反应文件没动。参照：同文件 doImport（:133-134）对零写入有专句。
 
+> ✅ **R527 销账**（提交 `900903f`）：catch 改计数留因（`failed++`＋`lastErr = toolErrText(e)`）——部分败尾注 `；{count} 项移动失败：{err}`、全败警示专句 `没有移动任何项：{count} 项移动全失败：{err}`（参照 doImport 零写入专句）。证人＝r527lifecycleBatch X12 源码钉（计数留因／尾注／全败专句三臂）＋变异 M4 复辟静默吞当场红。
+
 **X13【P3·manifest 缺登】verilogViz.auditFlush 代码注册而 contributes.commands 没有→命令面板永远找不到**——extension.ts:333 注册；package.json commands 全表无此条；sys.selfCheck findings 提示「催一下 auditFlush」→用户照提示搜→查无此命令。
+
+> ✅ **R527 销账**（提交 `900903f`）：manifest commands 补 `verilogViz.auditFlush`（category "Verilog Visualizer"＝面板聚得住）＋nls 双语三向（en "Flush Pending Audit Entries"／zh-cn "催落待写审计账"）——selfCheck 提示的用户照提示搜得到。证人＝r527lifecycleBatch X13 三向案（manifest／nls×2／注册面另一半）＋i18n.test.ts 三向闸照绿＋变异 M5 摘 manifest 条当场红。
 
 **X14【P3·激活面过宽】activationEvents=onStartupFinished：任意工作区启动即全量 activate＋起 MCP 命名管道**——package.json:39-41＋extension.ts:449-459 判据只有 workspaceFolders 非空＋surfacesGlobal.mcp，不判工程里有没有 Verilog。触发：随手开文本工程→扩展激活七棵树＋`\\.\pipe\vv-mcp-<hash>` 开听。参照：VS Code 惯例 workspaceContains 收窄。
 
@@ -134,5 +145,5 @@
 2. ~~**X18/X19（P2·保存链三脸）**：edit 立即 postMessage（或 save/backup 前 flush 握手）＋isDirty 记账——日常操作流唯一直接打用户手感的两颗~~ ✅ 销（R519·`65f2b3d`）
 3. ~~**X9（P2·面板在场闸）**：recompileOnSave 四闸补第五闸（面板开着）——抢焦点根治~~ ✅ 销（R519·`65f2b3d`）
 4. ✅（R515 已修 X1 半）~~**X1/X6（P2·传输/进程）**：base64 强校验两壳同牙（X1 已销）＋taskkill /T 对位（X6 仍候）~~ ✅ X6 销（R519·`65f2b3d`·execFileTreeP 整树收）
-5. ~~**X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底~~ ✅ X3 销（R519·`65f2b3d`）＋deactivate flushAudit——审计纪律补边（X11 仍候，P3）
-6. **P3 归批**：X5/X7/X8/X10/X12/X13/X15/X17/X20/X21/X23/X24
+5. ~~**X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底~~ ✅ X3 销（R519·`65f2b3d`）＋✅ X11 销（R527·`900903f`·deactivate 返回 flushAudit thenable）
+6. **P3 归批**：X5/X7/X8/X15/X17/X20/X21/X23/X24（~~X10/X12/X13~~ ✅ 销·R527·`900903f`）
