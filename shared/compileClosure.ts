@@ -240,3 +240,22 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
     bindingRefs: [...bindingRefs],
   };
 }
+
+/** 闭包内容指纹：颗数 + 逐颗「名+全文」djb2 滚定长码（⛔ 把全文拼成巨串常驻）。
+ *  R473（#202 用户报障④）：bindingErrors/anchors **必须进指纹**——绑定表是闭包的隐藏输入，
+ *  只改表不改源 ⇒ files 相同、错误面全换；旧指纹把这一维吞了 ⇒ autoRecompile 指纹闸把
+ *  "换了个错"当成"没变"跳过 ⇒ 画布挂着上一轮的图/错＝"绑定改了没反应/错绑还出旧图"。
+ *  X17（20 号档·2026-11-21）从桌面 autoRecompile 搬进这颗**两壳共主**：扩展壳的编译泵
+ *  （compilePanel.runCompilePump）从同一份指纹吃「与上一张比对」闸——桌面侧经 re-export
+ *  原路引用（import 面零动），⛔ 在哪一颗壳里再养第二份 djb2。 */
+export function closureSignature(job: CompileJob): string {
+  let h = 5381;
+  const feed = (s: string): void => {
+    for (let i = 0; i < s.length; i++) h = (((h << 5) + h) ^ s.charCodeAt(i)) | 0;
+  };
+  for (const f of job.files) { feed(f.name); feed('\u0000'); feed(f.content); feed('\u0001'); }
+  feed(job.topModule); feed('\u0002'); feed(job.entryName);
+  for (const e of job.bindingErrors ?? []) { feed('\u0004'); feed(e); }
+  for (const a of job.bindingAnchors ?? []) { feed('\u0005'); feed(`${a.file}:${a.line ?? ''}`); }
+  return `${job.files.length}:${h >>> 0}`;
+}

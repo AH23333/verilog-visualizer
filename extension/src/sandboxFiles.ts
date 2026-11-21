@@ -270,6 +270,11 @@ export async function ensureDirMeta(context: vscode.ExtensionContext, dirRel: st
   const uri = metaUri(context, dirRel);
   try { await then(vscode.workspace.fs.stat(uri)); return null;           // 已有＝不覆盖（手编内容珍贵）
   } catch { /* 缺失才建 */ }
+  // X20（20 号档·2026-11-21）：受限模式⛔ 建表——「打开敌工程 .djs 即写表」是 Workspace Trust
+  // 设防姿态的自破格（同族判词：normalizeBindingsDisk 在 extension.ts 整颗跳过）。自动路径
+  // （打开文档/RPC 导入臂）静默跳过（⛔ 每次开档弹一条噪音）；用户亲手发起的那路（拖入/缺表命令）
+  // 的「如实提示」归 workspaceWriteTrusted 那族闸。
+  if (!vscode.workspace.isTrusted) return null;
   await writeMeta(context, { circuits: [], bindings: {} }, dirRel);
   return uri;
 }

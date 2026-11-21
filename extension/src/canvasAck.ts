@@ -2,7 +2,8 @@
 // 同构；帽两壳同数由 tauriMirror ①-e11 钉）。
 //
 // 路线：toolsDomain 的 sim.* handler → `waitForCanvasAck(id)`（push **之前**——回执比注册
-// 先到＝永远等不到）→ `pushToActiveCanvas` 递 `{vvh:'push', op:'canvasCmd', cmd, id, args}` →
+// 先到＝永远等不到）→ `pushToAllCanvases`（X24·20 号档：真广播——桌面 app.emit 同形）递
+// `{vvh:'push', op:'canvasCmd', cmd, id, args}` →
 // 画布执行完 `acquireVsCodeApi().postMessage` 回 `{vvh:'res', op:'canvasAck', id, ok, payload}`
 // → extension.ts（panel 线）／customEditors.ts（doc 线）的递送分支 → 本表 `deliverCanvasAck`
 // 按 id 配对唤醒等待者 → 到帽没人回＝ToolError TOOL_TIMEOUT（⛔ 永久挂骗调用方——

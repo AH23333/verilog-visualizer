@@ -1941,7 +1941,10 @@ describe('verilogViz.compileAndShow（片 5-A3：.v 归原生编辑器，画布�
     const pushes = () => vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'compile');
     expect(pushes().length).toBe(1);
 
-    // 闭包内（lib/adder.v 是 top 的依赖）⇒ 重推
+    // 闭包内（lib/adder.v 是 top 的依赖）⇒ 重推。X17（20 号档·R530）指纹闸翻新口径：
+    // 「保存」判据从「事件发生」改成「内容真变了」——先把盘上正文改掉再保存（新指纹＝必重推）；
+    // 未改内容的 Ctrl+S＝同指纹零重推（compilePump.test.ts X17 案的宿主级对位）。
+    vscode.seedText('D:/p/lib/adder.v', 'module adder(input wire a, input wire b, output wire s); assign s = a ^ b; endmodule\n');
     const adderDoc = await vscode.workspace.openTextDocument(vscode.Uri.file('D:/p/lib/adder.v'));
     for (const fn of [...vscode.state.saveListeners]) fn(adderDoc);
     await new Promise((r) => setTimeout(r, 0));
@@ -1955,6 +1958,7 @@ describe('verilogViz.compileAndShow（片 5-A3：.v 归原生编辑器，画布�
 
     // 设置关掉 ⇒ 同样⛔ 重推
     await vscode.workspace.getConfiguration('verilogViz').update('compile.autoRecompile', false);
+    vscode.seedText('D:/p/lib/adder.v', 'module adder(input wire a, input wire b, output wire s); assign s = a | b; endmodule\n');   // 内容再变：闸关＝连重算都不进
     for (const fn of [...vscode.state.saveListeners]) fn(adderDoc);
     await new Promise((r) => setTimeout(r, 0));
     expect(pushes().length).toBe(2);

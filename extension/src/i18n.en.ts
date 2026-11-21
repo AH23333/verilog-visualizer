@@ -37,6 +37,7 @@ export const EN: Record<string, string> = {
   '打开绑定配置': 'Open binding config',
   // R526（21 号档 W19）：Workspace Trust 闸的 feature 名（英文宿主的受限提示里露脸）
   '打开绑定配置（缺表自动建）': 'Open binding config (auto-create if missing)',
+  '拖入导入': 'drop import',   // X20（20 号档·R530）：Trust 闸 feature 名——OS 拖入直写盘的前置闸（英文宿主的受限提示里露脸）
   '已写全 {count} 条：绑定配置现在是这张电路的完整图景（可打开核对/手改）。': 'Wrote {count} entries: the binding config is now the complete picture of this circuit (open it to verify/edit).',
   '已写全 {count} 条绑定进「{dir}」的 {file}。': 'Wrote {count} binding entries into {file} of "{dir}".',
   '无需写全：{name} 的实例解析记录已是完整状态。': 'Nothing to complete: {name} instance resolution records are already complete.',

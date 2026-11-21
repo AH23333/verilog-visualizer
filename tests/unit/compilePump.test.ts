@@ -93,10 +93,12 @@ describe('编译泵（重编译竞窗与保存风暴）', () => {
     const pB = cp.recompileOnSave(c, doc, ensurePanel);
     await Promise.all([pA, pB]);
 
-    expect(msgs.length).toBe(3);
+    // X17（20 号档·2026-11-21）指纹闸翻新口径：A 抓的是改盘前的 V2 现场——与**已上屏**那张全同
+    // （首编译就是 V2）⇒ 指纹闸跳过 A 的重推（重复内容重推＝画布白闪）；B 的 V3 压尾上屏。
+    expect(msgs.length).toBe(2);
     // 唯一不变式＝**最后上屏的是最新一发**：旧形这里＝A 迟到的 V2 盖回（竞窗实锤）；
-    // 泵化后 A 的在飞旧单先落（它抓的是改盘前的真实现场，⛔ 算错）但 B 的新单恒压尾。
-    expect(aContentOf(msgs[2])).toContain('V3');
+    // 泵化后 A 的在飞旧单与上屏单同指纹＝不惊动画布，B 的新单恒压尾。
+    expect(aContentOf(msgs[1])).toContain('V3');
   });
 
   it('② 风暴：连发 20 发重编译触发，合并上屏（⛔ 20 份全价闭包重叠跑）', async () => {
@@ -141,8 +143,10 @@ describe('编译泵（重编译竞窗与保存风暴）', () => {
     const pB = cp.compileAndShow(c, bUri, ensurePanel);
     await Promise.all([pA, pB]);
 
-    expect(msgs.length).toBe(3);
-    expect(msgs[2].entryName).toBe('b.v');   // 最后上屏＝最后请求的那颗（换入口不被旧重编译盖回）
+    // X17 指纹闸翻新口径：A 的重算内容与已上屏那张全同（top.v V2 现场未变）⇒ 指纹闸跳过 A 重推；
+    // B 换入口（b.v）指纹必异 ⇒ 必推。旧形下 A/B 各自全单上屏＝3 发。
+    expect(msgs.length).toBe(2);
+    expect(msgs[1].entryName).toBe('b.v');   // 最后上屏＝最后请求的那颗（换入口不被旧重编译盖回）
     expect(cp.lastJobInfo()?.entry.replace(/\\/g, '/')).toBe(`${ROOT}/b.v`);
   });
 

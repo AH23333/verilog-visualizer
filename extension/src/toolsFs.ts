@@ -516,7 +516,24 @@ async function assertUtf8Target(target: vscode.Uri, toolId: string, old?: Uint8A
       }
 }
 
+/** X21（20 号档·2026-11-21）：写并发锁 per-rel——appendSourceText 的「读-拼-写」会互踩，
+ *  writeSourceText 的 stat→writeWithSnapshotFs 也会：两枪并发写同档时，快照留版各留各的
+ *  「旧版」，但落盘序不保＝后结算的那枪赢，先结算那枪的字节**静默丢**。写链（appendChains
+ *  同形：prev.catch 接棒、finally 链尾才摘）兑现「同档两枪写各自完整，顺序不确定但零丢失」。
+ *  ⚠ append 与 write 目前各持各的链（本批只给 write 补链，⛔ 顺手并链改 append 的既有行为面）——
+ *  同档 append+write 混发仍可能互踩，注册进销账残余。 */
+const writeChains = new Map<string, Promise<unknown>>();
 export async function writeSourceText(root: vscode.Uri, rel: string, content: string, _overwrite: boolean): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
+  const prev = writeChains.get(rel) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(() => writeSourceTextLocked(root, rel, content));
+  writeChains.set(rel, next);
+  try {
+    return await next;
+  } finally {
+    if (writeChains.get(rel) === next) writeChains.delete(rel);   // 链尾才摘（⛔ 把别人的下一棒摘掉）
+  }
+}
+async function writeSourceTextLocked(root: vscode.Uri, rel: string, content: string): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
       const { segs, target } = assertSourceWriteTarget(root, rel, 'fs.writeTextFile');
       const bytes = new TextEncoder().encode(content);
       if (bytes.byteLength > TEXT_WRITE_CAP) {

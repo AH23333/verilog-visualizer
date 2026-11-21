@@ -174,6 +174,10 @@ export function activate(context: vscode.ExtensionContext) {
     }
   };
   const writeDropped = async (files: Array<{ name: string; bytes: Uint8Array }>, destDir: vscode.Uri, skipped: number) => {
+    // X20（20 号档·2026-11-21）：OS 拖入直写盘是**没走工具层的直调写面**——受限模式（工程不受
+    // 信任）⛔ 落盘（openBindingConfig/examples 同款 workspaceWriteTrusted 前置闸；feature 名走
+    // t()——英文宿主的受限提示里露脸）。
+    if (!workspaceWriteTrusted(t('拖入导入'))) return;
     const written: string[] = [];
     for (const f of files) {
       const final = await uniqueName(destDir, f.name);

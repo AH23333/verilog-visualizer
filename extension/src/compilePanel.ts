@@ -12,7 +12,7 @@ import { bindingsForFile } from './sandboxFiles';
 import { parseVerilogModules } from './verilogParseLite';
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { findVerilogUris, isVerilogPath, rootRel } from './verilogDomain';
-import { buildClosure, type CompileJob } from '../../shared/compileClosure';
+import { buildClosure, closureSignature, type CompileJob } from '../../shared/compileClosure';
 import { hostState } from './hostState';   // X9：面板在场闸（panelOpen 唯一主人）
 
 /**
@@ -79,6 +79,17 @@ function reportBindingErrors(job: CompileJob, quiet: boolean): void {
 /** 面板开着时的"最近一次编译"——保存自动重编译的锚；也是 ready 握手的挂起单 */
 let lastJob: { entry: vscode.Uri, closurePaths: Set<string>, refs: Set<string> } | undefined;
 
+/* ============ X17（20 号档·2026-11-21）：指纹闸——「与上一张比对」的扩展半边 ============
+ *  桌面壳 19 号档阳性件 closureSignature（主人＝shared/compileClosure，两壳共主）搬来这里吃：
+ *  重算出的闭包与**已上屏那张**同指纹（同面板对象＋同内容）⇒ 跳过 postMessage——
+ *  「2400 器件工程连按 Ctrl+S 三次」从三次全单重推（画布闪三遍）收成零次重推。
+ *  ⚠ 只省**重推**不省重算：扩展侧判「有没有变」的唯一诚实办法就是把闭包再算一遍（桌面同法）。
+ *  两个必须重推的例外（⛔ 让指纹闸吃出「改了没反应」）：
+ *   · 换了面板对象（关了重开/重建）⇒ 新画布内存是空的——同指纹也推；
+ *   · ready 握手（flushPendingCompile）⇒ webview 刚装载＝屏幕空——先清指纹再补推。 */
+let lastPushedSig: string | null = null;
+let lastPushedPanel: vscode.WebviewPanel | undefined;
+
 /* ============ 编译泵（2026-11-08 深测续扫 T4：竞窗与风暴的真修） ============
  * 旧形三颗入口（compileAndShow／recompileOnSave／flushPendingCompile）各自
  * `await closureOf → postMessage`，零串行零合并——判据 tests/unit/compilePump.test.ts 三格：
@@ -125,6 +136,11 @@ async function runCompilePump(context: vscode.ExtensionContext, ensurePanel: Ens
         const job = await closureOf(context, req.entry);
         lastJob = { entry: req.entry, closurePaths: new Set(job.files.map((f) => f.name.toLowerCase())), refs: new Set(job.bindingRefs || []) };
         const panel = await ensurePanel(context);
+        // X17：指纹闸——同面板＋同指纹（与已上屏那张全同）＝零重推（⛔ 惊动画布）。
+        const sig = closureSignature(job);
+        if (panel === lastPushedPanel && sig === lastPushedSig) { req.done(); continue; }
+        lastPushedPanel = panel;
+        lastPushedSig = sig;
         await panel.webview.postMessage({ vvh: 'push', op: 'compile', ...job });
         reportBindingErrors(job, req.quiet);
         req.done();
@@ -146,6 +162,8 @@ export function resetCompilePanelForRootSwitch(): void {
   lastJob = undefined;
   lastTextUri = undefined;
   lastErrSig = '';
+  lastPushedSig = null;        // X17：指纹随根清（新根第一张必推——⛔ 让旧根指纹把新根首单当"没变"吞了）
+  lastPushedPanel = undefined;
   for (const req of pumpQueue.splice(0)) req.done();
 }
 
@@ -174,6 +192,10 @@ export async function recompileOnExternalChange(context: vscode.ExtensionContext
  */
 export async function flushPendingCompile(context: vscode.ExtensionContext, panel: vscode.WebviewPanel): Promise<void> {
   if (!lastJob) return;
+  // X17：ready＝webview 刚装载（首推被丢的那张的补推）——画布内存是空的，同指纹也必须重推：
+  // 先清指纹再入队（⛔ 指纹闸把这次补推当"没变"吞了＝屏幕空到下次保存）。
+  lastPushedSig = null;
+  lastPushedPanel = undefined;
   await enqueueCompile(context, lastJob.entry, true, () => Promise.resolve(panel));
 }
 

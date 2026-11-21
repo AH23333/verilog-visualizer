@@ -159,8 +159,10 @@ const OVERFLOW_REPLY = JSON.stringify({ id: null, ok: false, code: 'BAD_REQUEST'
  * 一条连接的分帧与派发（socket 无关——台架直接喂 Buffer＋记录 write；生产由 createServer 接线）。
  * 丢弃模（RT-13 桌面同族）：越帽后进丢弃模，只扫 `\n`（超限内容⛔ 再进内存）——见到＝巨物终结＝
  * 回 OVERFLOW_REPLY＋出模；`\n` 后的尾巴还给分帧器；尾巴又越帽＝回丢弃模。
- * ⚠ 派发是异步的（handleMcpLine 恒 resolve——不变式见 startMcpBridge 顶注），同一连接上
- * 回包顺序＝派发顺序（每枪 dispatch 的 .then 链按注册序结算）。
+ * ⚠ 派发是**逐枪并发**的（X21·20 号档·2026-11-21 改实话）：`void handleMcpLine(...).then(write)`
+ * 每枪独立起跑——慢审批（HITL 卡挂 540s）⛔ 不挡同一连接上的快枪（吞吐不被一颗慢卡绑架是特性，
+ * 旧注释「回包顺序＝派发顺序」与实现不符＝注释谎）。代价＝**回包不保序**：回包序＝各枪实际完成序；
+ * 协议的正确性本体是 **id 配对**（回包带请求 id，客户端按 id 认领——⛔ 依赖行序）。
  */
 export function makeMcpConnHandler(context: vscode.ExtensionContext, write: (s: string) => void): (chunk: Buffer) => void {
   const state = { pending: Buffer.alloc(0), overflow: false };
@@ -195,6 +197,10 @@ export function makeMcpConnHandler(context: vscode.ExtensionContext, write: (s: 
   };
 }
 
+/** R456 同族（X21·20 号档·2026-11-21）：并发连接帽——桌面 `mcpserver.rs::MAX_LIVE_CONNS` 同数 32。
+ *  旧形 liveConns 无帽 ⇒ 多连可无界涨 socket/内存；到帽＝拒这一发（destroy 即断客户端）＋如实记 stderr。 */
+const MAX_LIVE_CONNS = 32;
+
 /**
  * 起桥（activate 在契约落定后调）。返回 Disposable＝真起了；undefined＝没起
  * （开关关/没开文件夹/双开让位/listen 失败——都不算错，静默是常态）。
@@ -222,11 +228,17 @@ export async function startMcpBridge(context: vscode.ExtensionContext): Promise<
   }
   const conns = liveConns;
   const server = net.createServer((sock) => {
+    // X21：并发连接帽（桌面 R456 同款）——到帽拒这一发（⛔ 无界涨 socket；计数由 close 的 delete 归还）。
+    if (conns.size >= MAX_LIVE_CONNS) {
+      process.stderr.write(`[vv-mcp] 并发连接达帽 ${MAX_LIVE_CONNS} ⇒ 拒这一发（⛔ 无界涨连接）\n`);
+      sock.destroy();
+      return;
+    }
     conns.add(sock);
     sock.on('error', () => sock.destroy());
     sock.on('close', () => conns.delete(sock));
     // 分帧/丢弃模/派发一颗主人（makeMcpConnHandler，RT-13 收口：巨物回拒单⛔ 静默掐线）；
-    // 逐枪串行回包（⛔ 并发乱序——协议简单性的代价，读侧工具本就毫秒级）。
+    // 逐枪并发派发＋回包不保序（X21 改实话——慢审批 ⛔ 挡快枪；配对靠 id，⛔ 行序）。
     sock.on('data', makeMcpConnHandler(context, (s) => { if (!sock.destroyed) sock.write(s); }));
   });
   return await new Promise((res) => {
