@@ -821,7 +821,7 @@
       "what": "circuits.editGraph 的改前原字节进 .vv/undo-edit/<batchId>/<rel> 单槽台账（writeUndoEditBundle）",
       "class": "写盘适配器",
       "net": "skip",
-      "why": "R507 台账本体是回退证据（⇔ 桌面 snapshots.rs n13 write_undo_edit_bundle 同族同纪律——R501 undo-batch n12 的台账分树版）：⛔ 单独过网——把回退证据再抄进快照库＝证据套证据（消费即清的单槽台账更⛔ 在 .vv/snapshots 堆尸体）；新枪顶旧枪（beginUndoEdit 先清树）、消费即清、⛔ 受 KEEP 剪枝。"
+      "why": "R507 台账本体是回退证据（⇔ 桌面 snapshots.rs n14 write_undo_edit_bundle 同族同纪律——R501 undo-batch n13 的台账分树版）：⛔ 单独过网——把回退证据再抄进快照库＝证据套证据（消费即清的单槽台账更⛔ 在 .vv/snapshots 堆尸体）；新枪顶旧枪（beginUndoEdit 先清树）、消费即清、⛔ 受 KEEP 剪枝。"
     },
     {
       "file": "extension/src/toolsDomain.ts",
@@ -911,6 +911,16 @@
     {
       "file": "src-tauri/src/snapshots.rs",
       "n": 12,
+      "at": "OpenOptions::new().read(true).write(true).create(true).open(&lock_path)",
+      "what": "撤销批的跨进程锁档（R522·22 号档 G3：`.vv/undo-batch.lock` 只借 OS 字节锁把起批/撤销串成一颗临界区——同进程另有线程闸，柄在锁在、drop 放锁，空档常驻）",
+      "class": "写盘适配器",
+      "net": "skip",
+      "why": "网自己的握手柄（空档、⛔ 是作品）：罩它＝把回退网的机件抄进作品（audit.rs#3 同款纪律）",
+      "atNote": "R522 G3 新增（同 n8 append.lock／n10 prune 锁柄一族——锁档⛔ 是用户数据；undoReplaceBatch 入口同柄另有 search.rs 那颗登记）"
+    },
+    {
+      "file": "src-tauri/src/snapshots.rs",
+      "n": 13,
       "at": "atomic_write(&slot, bytes)",
       "what": "R501 撤销捆绑包：全换写前正文逐档存进 .vv/undo-batch/<id>/<rel>（原子落盘——半截包＝撤销读到截断的「替换前」正文，⛔）",
       "class": "写盘适配器",
@@ -919,12 +929,12 @@
     },
     {
       "file": "src-tauri/src/snapshots.rs",
-      "n": 13,
+      "n": 14,
       "at": "atomic_write(&slot, bytes)",
       "what": "R507 撤销台账：circuits.editGraph 的改前原字节存进 .vv/undo-edit/<batchId>/<rel>（write_undo_edit_bundle——原子落盘，半截包＝撤销读到截断的「改前」正文 ⛔）",
       "class": "写盘适配器",
       "net": "done",
-      "why": "R507（33 号档 §2 A3）与 n12 undo-batch 同族同纪律的台账分树版（undo-batch＝人面 replaceInProject 的批、undo-edit＝agent 面 circuits.editGraph 的枪，号空间⛔ 互踩）：包本体是回退证据（⛔ 受 KEEP 剪枝）、新枪顶旧枪（begin_undo_edit 先清树）、消费即清（read→盖回→consume）。"
+      "why": "R507（33 号档 §2 A3）与 n13 undo-batch 同族同纪律的台账分树版（undo-batch＝人面 replaceInProject 的批、undo-edit＝agent 面 circuits.editGraph 的枪，号空间⛔ 互踩）：包本体是回退证据（⛔ 受 KEEP 剪枝）、新枪顶旧枪（begin_undo_edit 先清树）、消费即清（read→盖回→consume）。"
     }
   ]
 }

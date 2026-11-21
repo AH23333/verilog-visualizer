@@ -359,6 +359,7 @@ export const EN: Record<string, string> = {
   '文件夹内的 {count} 个文件（含子文件夹）会一并删除，此操作无法撤销。': 'The {count} files inside the folder (including subfolders) will be deleted too. This cannot be undone.',
   '文件夹内的文件会一并删除，此操作无法撤销。': 'Files inside the folder will be deleted too. This cannot be undone.',
   '已删除文件夹 {path}{extra}': 'Deleted folder {path}{extra}',
+  '重命名文件夹失败：已有同名文件夹': 'Rename folder failed: a folder with that name already exists',
   '，同时删除其中 {count} 个文件': ', and {count} files inside it',
   '已刷新文件列表': 'File list refreshed',
   '刷新': 'Refresh',

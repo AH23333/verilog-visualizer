@@ -294,14 +294,21 @@ export const sandboxStore = {
     saveFolders(folders);
   },
 
-  /** 重命名最后一段；子文件夹与其中文件路径同步更新 */
-  renameFolder(oldPath: string, newName: string) {
+  /** 重命名最后一段；子文件夹与其中文件路径同步更新。
+   *  回传是否改名达成（R522·22 号档 G8，`moveFolder` 审查 N1 同款纪律）：no-op（新旧等价，
+   *  含「a/b」改成自己的叶子「b」）＝true——「没动」≠「失败」，⛔ 让调用方拿假失败去 toast；
+   *  撞名（目标文件夹已在）＝false——真失败，调用方如实报。 */
+  renameFolder(oldPath: string, newName: string): boolean {
     newName = newName.trim().replace(/^\/+|\/+$/g, '');
-    if (!oldPath || !newName || oldPath === newName) return;
+    if (!oldPath || !newName) return false;
+    if (oldPath === newName) return true;
     const parts = oldPath.split('/');
     parts[parts.length - 1] = newName;
     const newPath = parts.join('/');
-    if (loadFolders().includes(newPath)) return; // 目标已存在，拒绝
+    // no-op 判在撞名**之前**：「a/b」→「b」的 newPath 就是 oldPath 自己——撞名名单里
+    // 恰有它，先查撞名＝把「改成自己的名字」误报成「已有同名文件夹」（G8 的主病）。
+    if (newPath === oldPath) return true;
+    if (loadFolders().includes(newPath)) return false; // 目标已存在，拒绝
     const files = loadAll();
     const prefix = oldPath + '/';
     for (const f of Object.values(files)) {
@@ -314,6 +321,7 @@ export const sandboxStore = {
       return p;
     });
     saveFolders(folders);
+    return true;
   },
 
   /**

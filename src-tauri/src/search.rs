@@ -385,7 +385,9 @@ fn expand_js_replacement(template: &str, caps: &regex::Captures) -> String {
 /// R501（wb37 §1 修法 2）：首颗改动档那拍起撤销批（`undo_batch`：起批清旧包＝一层台账），
 /// 写前**字节**先原子进包（`.vv/undo-batch/<id>/<rel>`——⛔ 受快照 KEEP 剪枝，大批的撤销射程）；
 /// 包写不成 ⇒ 这一档没动盘（⛔ 「已写的几档可退」罩不住包外那颗）。
-fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str, regex_on: bool, undo_batch: &mut Option<u64>) -> Result<Option<usize>, String> {
+/// R522（22 号档 G3）：起批＝`begin_undo_batch` 进临界区（线程闸＋OS 锁——同进程双枪/两具
+/// 桌面壳同工程都不再「B 清 A 的在飞批」）；守卫随批柄走＝「起批→写包→换正文」整段互斥。
+fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str, regex_on: bool, undo_batch: &mut Option<crate::snapshots::UndoBatch>) -> Result<Option<usize>, String> {
     let path = root.join(rel);
     let Ok(meta) = fs::metadata(&path) else { return Ok(None) };
     if !meta.is_file() || meta.len() > SEARCH_FILE_BYTES_CAP { return Ok(None); }
@@ -399,14 +401,7 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
     // 其余写手（protocol.rs write_text_at）都有「UTF-8 往返」闸，这颗批量写手补上：严格解码，
     // 失败＝Ok(None) 跳读（与超帽/二进制/读不动同桶——「读不动它」说同一句话；VS Code 替换
     // 保字节同判）。
-    // R521（G2·数据完整性）：⛔ lossy 写回。二进制探针只查前 8KB 的 NUL——Latin-1/GBK 老编码
-    // 的 .v（高位字节、无 NUL）照样进替换，旧形 `from_utf8_lossy` 一旦有命中＝整档按 lossy
-    // 重编码落盘：与查询无关的每一段无效字节都被持久化成 U+FFFD（变音/中文全毁）。写面家族
-    // 其余写手（protocol.rs write_text_at）都有「UTF-8 往返」闸，这颗批量写手补上：严格解码，
-    // 失败＝Ok(None) 跳读（与超帽/二进制/读不动同桶——「读不动它」说同一句话；VS Code 替换
-    // 保字节同判）。
     let Ok(content) = std::str::from_utf8(&bytes) else { return Ok(None) };
-    let mut out = String::with_capacity(content.len());
     let mut out = String::with_capacity(content.len());
     let mut count = 0usize;
     for piece in content.split_inclusive('\n') {
@@ -434,9 +429,11 @@ fn replace_in_file(root: &Path, rel: &str, re: &regex::Regex, replacement: &str,
         return Ok(Some(0));
     }
     if undo_batch.is_none() {
-        *undo_batch = Some(crate::snapshots::begin_undo_batch(root));
+        // R522（G3）：Err＝起批失败（锁/盘炸）——这一枪没写盘，照 G1 信封上折（⛔ 整单吞）。
+        *undo_batch = Some(crate::snapshots::begin_undo_batch(root)
+            .map_err(|e| format!("{rel}：起撤销批失败（这一枪没写盘）：{e}"))?);
     }
-    crate::snapshots::write_undo_bundle(root, undo_batch.unwrap(), rel, &bytes)
+    crate::snapshots::write_undo_bundle(root, undo_batch.as_ref().unwrap().id, rel, &bytes)
         .map_err(|e| format!("{rel}：写撤销包失败（这一枪没写盘）：{e}"))?;
     crate::snapshots::write_with_snapshot(root, &path, out.as_bytes())
         .map_err(|e| format!("{rel}：写盘失败（已写的几档在快照网里可退）：{e}"))?;
@@ -497,8 +494,9 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
     let mut scanned = 0usize;
     let mut bytes_charged = 0u64;
     let mut reason: Option<&'static str> = None;
-    // R501：撤销批的号——首颗改动档那拍才起（起批＝清旧包；零改动批⛔ 动别人的撤销台账）。
-    let mut undo_batch: Option<u64> = None;
+    // R501：撤销批的柄——首颗改动档那拍才起（起批＝清旧包；零改动批⛔ 动别人的撤销台账）。
+    // R522（G3）：柄上带守卫＝「起批→写包→换正文」整段临界区，批的生死不再让并发枪插队。
+    let mut undo_batch: Option<crate::snapshots::UndoBatch> = None;
     // R521（G1）：单档写炸的点名（truncatedReason=="error" 时在场；其余恒 null）。
     let mut failed_file: Option<String> = None;
     let mut failed_reason: Option<String> = None;
@@ -537,7 +535,7 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
         "truncated": reason.is_some(),
         "truncatedReason": reason,
         "scannedFiles": scanned,
-        "batchId": undo_batch.unwrap_or(0),
+        "batchId": undo_batch.as_ref().map(|b| b.id).unwrap_or(0),
         "failedFile": failed_file,
         "failedReason": failed_reason,
     }))
@@ -551,6 +549,13 @@ pub fn replace_at(root: &Path, args: &Value) -> Result<Value, String> {
 /// 走快照网＝「撤销错了」还能再退（⛔ 第二条撤销通道）。回包
 /// `{ restored, failed: [{file, reason}] }`：`failed` 非空 ⇒ 包留着可重试（重试＝再打同一颗
 /// batchId，盖回过的档再盖一遍幂等）；全清 ⇒ 包出账（整棵收走）。
+/// R522（22 号档 G3）：整段进撤销批临界区——在飞的起批（`replace_at`）⛔ 在「读包→盖回→
+/// 出账」中途清树（撤到一半包没了＝回执说可重试、重试 NOT_FOUND 的撕裂撤销）。
+/// R522（22 号档 G4）：包＝**半信半疑**的输入——「包是我们自己写的」与「盖回的字节过尺寸
+/// 自验」各信一半：包可能被手改/损坏 ⇒ 每颗 rel 过 `api_rel`（词法：`..`／绝对／盘符／
+/// 混写段——M-G4a 的靶）＋`refuse_link_escape`（真路径：rel 走根内 junction/symlink 真落
+/// 点在工程外——M-G4b 的靶）双闸，拦下的照实进 failed 点名（与尺寸自验同信任级——同包
+/// 合法档照回，⛔ 一颗坏档整单拒）。
 pub fn undo_replace_batch(root: &Path, args: &Value) -> Result<Value, String> {
     const METHOD: &str = "undoReplaceBatch";
     let id = match args.get("batchId") {
@@ -563,6 +568,10 @@ pub fn undo_replace_batch(root: &Path, args: &Value) -> Result<Value, String> {
     if id == 0 {
         return Err(errf("BAD_ARGS", format!("{METHOD} 的 batchId 是 0（那批零改动——没有可撤销的东西）")));
     }
+    // R522（G3）：进撤销批临界区（线程闸＋OS 锁——见 snapshots.rs `lock_undo_batch`）。锁开
+    // 不成＝照实拒（⛔ 无锁裸撤：与在飞起批赛跑撕的是账）。
+    let _undo_lock = crate::snapshots::lock_undo_batch(root)
+        .map_err(|e| errf("IO_ERROR", format!("{METHOD} 没退：撤销批的临界区进不去（锁/盘炸）：{e}")))?;
     let bundle = crate::snapshots::undo_bundle_dir(root, id);
     if !bundle.is_dir() {
         return Err(errf("NOT_FOUND", format!("{METHOD} 没退：第 {id} 批的撤销包不在（只留最近一批——新批顶了它、已撤销过，或那批零改动）")));
@@ -577,8 +586,15 @@ pub fn undo_replace_batch(root: &Path, args: &Value) -> Result<Value, String> {
     for rel in rels {
         let src = bundle.join(&rel);
         let target = root.join(&rel);
-        let outcome = fs::metadata(&src)
-            .map_err(|e| format!("读撤销包里的 {rel} 失败：{e}"))
+        // R522（G4·词法）：`..`／绝对／盘符／混写段——被手改的包里混进的路径当场点名。
+        // R522（G4·真路径）：rel 走根内 junction/symlink 真落点在工程外＝盖回写出工程
+        // （alias_gate=true：写面同款保守边）。两闸各拦各的脸，⛔ 互相顶替。
+        let outcome = crate::protocol::api_rel(&rel)
+            .map_err(|e| format!("撤销包里的 {rel} 可疑：{e}"))
+            .and_then(|_| crate::protocol::refuse_link_escape(root, &target, "撤销盖回", "盖", true)
+                .map_err(|e| format!("撤销包里的 {rel} 可疑：{e}")))
+            .and_then(|()| fs::metadata(&src)
+                .map_err(|e| format!("读撤销包里的 {rel} 失败：{e}")))
             .and_then(|m| if m.len() > SEARCH_FILE_BYTES_CAP {
                 Err(format!("撤销包里的 {rel} 有 {} 字节，超过单档帽 {SEARCH_FILE_BYTES_CAP}（包损坏？）", m.len()))
             } else { Ok(()) })
@@ -945,6 +961,97 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("b.v")).unwrap(), "foo\n", "重试后全量盖回");
         assert!(!crate::snapshots::undo_bundle_dir(&root, id).exists(), "全清 ⇒ 出账");
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R522（22 号档 G3）：在飞的批持柄期间，`undoReplaceBatch` 阻在闸上（⛔ 与在飞批赛跑：
+    /// 旧形谁都不等——undo 读包盖回到一半，起批的清树把包端掉＝撕裂撤销）；批放柄 ⇒ 撤销
+    /// 照常全量盖回。反向自证：摘掉 undo 入口那颗锁（M-G3c）＝撤销立刻过＝recv_timeout
+    /// 拿到 Ok＝本格红。
+    #[test]
+    fn undo_waits_for_the_in_flight_batch() {
+        let root = temp_root("undowaits");
+        put(&root, "a.v", b"post\n");
+        let b = crate::snapshots::begin_undo_batch(&root).unwrap();
+        let bid = b.id;
+        crate::snapshots::write_undo_bundle(&root, bid, "a.v", b"pre\n").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel::<Value>();
+        let r2 = root.clone();
+        std::thread::spawn(move || {
+            let u = undo_replace_batch(&r2, &json!({ "batchId": bid }));
+            tx.send(u.expect("批放柄后撤销必须过得去")).unwrap();
+        });
+        assert!(matches!(rx.recv_timeout(std::time::Duration::from_millis(500)), Err(std::sync::mpsc::RecvTimeoutError::Timeout)),
+            "在飞批持柄期间 undo 必须等（G3）");
+        assert!(crate::snapshots::undo_bundle_dir(&root, bid).join("a.v").is_file(), "包在飞——⛔ 被中途出账");
+        drop(b);   // 放柄 ⇒ 撤销过闸
+        let u = rx.recv().unwrap();
+        assert_eq!(u["restored"], json!(1), "{u}");
+        assert_eq!(fs::read_to_string(root.join("a.v")).unwrap(), "pre\n", "放柄后照常盖回写前正文");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R522（22 号档 G4·词法闸）：被手改的包里混进「拉丁×西里尔混写」段（а U+0430 替 a＝
+    /// 同形欺骗那族）⇒ 那颗进 failed 点名（reason 含「混写」）、EVIL ⛔ 落进工程；同包
+    /// 合法档照回（点名纪律，⛔ 一颗坏档整单拒）。反向自证：摘掉 api_rel 半步（M-G4a）
+    /// ＝EVIL 落进工程＝本格红。
+    #[test]
+    fn undo_refuses_lexically_suspect_rels_from_a_tampered_bundle() {
+        let root = temp_root("undomix");
+        put(&root, "good.v", b"replaced\n");
+        let b = crate::snapshots::begin_undo_batch(&root).unwrap();
+        let bid = b.id;
+        crate::snapshots::write_undo_bundle(&root, bid, "good.v", b"original\n").unwrap();
+        // а＝西里尔小写 a（U+0430）＋拉丁 bc——肉眼全等于 abc.v（同形欺骗）
+        crate::snapshots::write_undo_bundle(&root, bid, "\u{0430}bc.v", b"EVIL\n").unwrap();
+        drop(b);   // ⛔ 同线程持柄再进撤销临界区＝死锁
+        let u = undo_replace_batch(&root, &json!({ "batchId": bid })).unwrap();
+        assert_eq!(u["restored"], json!(1), "合法档照回: {u}");
+        assert_eq!(fs::read_to_string(root.join("good.v")).unwrap(), "original\n", "合法档盖回写前正文");
+        let failed = u["failed"].as_array().unwrap();
+        assert_eq!(failed.len(), 1, "坏档恰一颗进 failed: {u}");
+        assert_eq!(failed[0]["file"], json!("\u{0430}bc.v"), "{u}");
+        assert!(failed[0]["reason"].as_str().unwrap_or("").contains("混写"), "reason 点名混写: {u}");
+        assert!(!root.join("\u{0430}bc.v").exists(), "EVIL ⛔ 落进工程");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R522（22 号档 G4·真路径闸）：被手改的包里藏 junction 路径——rel「esc/hijack.v」字面
+    /// 全在根里，真落点经根内 junction 在工程外 ⇒ 那颗进 failed 点名（reason 含「链接」）、
+    /// 根外一字节 ⛔ 动；同包合法档照回。反向自证：摘掉 refuse_link_escape 半步（M-G4b）
+    /// ＝EVIL 盖进根外＝本格红。mklink /J ⛔ 要管理员——失败＝这台机器没法真打，诚实
+    /// skip（⛔ 假红也 ⛔ 假绿）。
+    #[cfg(windows)]
+    #[test]
+    fn undo_refuses_link_escape_targets_from_a_tampered_bundle() {
+        let root = temp_root("undojunc");
+        let out_dir = std::env::temp_dir().join(format!("vv-undojunc-out-{}-{}", std::process::id(), crate::audit::trace_id()));
+        fs::create_dir_all(&out_dir).unwrap();
+        put(&root, "good.v", b"replaced\n");
+        // 根内 junction 指根外（mcpserver.test.rs junction 案同款注入）
+        let st = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(root.join("esc")).arg(&out_dir).status().expect("mklink 起不了");
+        if !st.success() {
+            eprintln!("[vv-host] mklink /J 失败——这台机器连 junction 都不让建，本格 skip");
+            let _ = fs::remove_dir_all(&root);
+            let _ = fs::remove_dir_all(&out_dir);
+            return;
+        }
+        fs::write(out_dir.join("hijack.v"), b"SENTINEL\n").unwrap();
+        // 手植「被手改」的撤销包：合法档＋junction 逃逸档各一
+        let b = crate::snapshots::begin_undo_batch(&root).unwrap();
+        let bid = b.id;
+        crate::snapshots::write_undo_bundle(&root, bid, "good.v", b"original\n").unwrap();
+        crate::snapshots::write_undo_bundle(&root, bid, "esc/hijack.v", b"EVIL\n").unwrap();
+        drop(b);   // ⛔ 同线程持柄再进撤销临界区＝死锁
+        let u = undo_replace_batch(&root, &json!({ "batchId": bid })).unwrap();
+        assert_eq!(u["restored"], json!(1), "合法档照回: {u}");
+        assert_eq!(fs::read_to_string(root.join("good.v")).unwrap(), "original\n", "合法档盖回写前正文");
+        let failed = u["failed"].as_array().unwrap();
+        assert_eq!(failed.len(), 1, "坏档恰一颗进 failed: {u}");
+        assert_eq!(failed[0]["file"], json!("esc/hijack.v"), "{u}");
+        assert!(failed[0]["reason"].as_str().unwrap_or("").contains("链接"), "reason 点名链接逃逸: {u}");
+        assert_eq!(fs::read(out_dir.join("hijack.v")).unwrap(), b"SENTINEL\n", "根外一字节 ⛔ 动（junction 那枪被拒）");
+        let _ = fs::remove_dir_all(&root);   // junction 本体 remove_dir_all 只摘链接 ⛔ 跟进去
+        let _ = fs::remove_dir_all(&out_dir);
     }
 
     #[test]

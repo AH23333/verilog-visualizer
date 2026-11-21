@@ -371,14 +371,75 @@ pub(crate) fn undo_bundle_dir(root: &Path, id: u64) -> PathBuf {
     undo_batches_root(root).join(id.to_string())
 }
 
-/// 撤销包的批次号（进程内单调；重启归 1——起批先清包 ⇒ 旧包⛔ 被新号误领）。
-static UNDO_BATCH_SEQ: AtomicU64 = AtomicU64::new(0);
+/// R522（22 号档 G3）：撤销批起号的**地板**（进程内单调）。号的主源＝盘扫（锁内扫＝无竞态），
+/// 但包会消费/出账（树清空）——空树那拍盘扫归 1，与本进程早前发进回执的号撞（旧回执拿新批
+/// 顶名退）。地板只升不降：本进程发出去的号恒 > 地板 ⇒ 进程内撞号死路。残余在案：另一具
+/// 桌面壳起头（没见我们的地板）＋树恰空 ⇒ 它从 1 起——跨进程由 OS 锁把起批串成队，两具
+/// 壳的号序列不重叠的保证只到「树上有包」那拍；树空＋旧回执恰同号的顶名退，退回的是
+/// **当前批**的内容＝现回执同样做得到的事，伤害面收窄到「错名字做对的事」。
+static UNDO_BATCH_FLOOR: AtomicU64 = AtomicU64::new(0);
 
-/// 起批：清旧包（新批顶旧批）＋起号。号由调用方进回包，`undoReplaceBatch` 按号找包。
-pub(crate) fn begin_undo_batch(root: &Path) -> u64 {
-    let id = UNDO_BATCH_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
-    let _ = fs::remove_dir_all(undo_batches_root(root));
-    id
+/// R522（22 号档 G3）：撤销批的**线程级**闸。为什么 OS 字节锁之外还要这颗：posix 的
+/// `File::lock` 是 fcntl——按**进程**持有（同进程两线程互相看不见对方的锁，flock 同形）；
+/// Windows 的 LockFileEx 倒是按柄，但判据不能赌平台。旧形 `begin_undo_batch` 谁都不等：
+/// 同进程两条 replace 并发——B 的起批把 A 在飞的包整棵清掉，A 的 batchId 从此只罩尾巴档
+/// （回执说「可撤销」，包已没了半路）。同进程双枪互斥靠这颗线程 Mutex；跨进程（两具桌面
+/// 壳同工程）靠下面那颗 OS 锁。
+static UNDO_BATCH_THREAD_LOCK: Mutex<()> = Mutex::new(());
+
+/// 撤销批临界区的守卫（`lock_undo_batch` 的回值）：线程闸＋OS 锁两颗都在柄上，drop 放两颗。
+/// 同线程重入＝死锁（thread Mutex 不可重入）：持柄的代码路径 ⛔ 再调 `begin_undo_batch`／
+/// `lock_undo_batch`——生产路径每批恰一柄（replace_at 全程持有、undo 入口自持）。
+pub(crate) struct UndoBatchGuard {
+    _thread: std::sync::MutexGuard<'static, ()>,
+    _os: std::fs::File,
+}
+
+/// 进撤销批临界区：线程闸（同进程双枪）→ OS 锁（`.vv/undo-batch.lock`）。锁档 **⛔ 放
+/// undo-batch 树里**：起批第一步就是清那棵树，锁档住树内＝持锁人删自己的锁（Windows 开柄
+/// 删不掉＝起批死锁；posix 删掉了＝后来者新开一颗＝互斥失明）——住树外兄弟位。锁序恒定
+/// （⛔ 环）：undo-batch 锁最外 → SNAP（快照网写锁）→ append.lock；本模块 ⛔ 持这颗锁时
+/// 反向调进别的表锁。
+pub(crate) fn lock_undo_batch(root: &Path) -> std::io::Result<UndoBatchGuard> {
+    let thread = UNDO_BATCH_THREAD_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let lock_path = root.join(".vv").join("undo-batch.lock");
+    if let Some(parent) = lock_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let os = OpenOptions::new().read(true).write(true).create(true).open(&lock_path)?;
+    os.lock()?;
+    Ok(UndoBatchGuard { _thread: thread, _os: os })
+}
+
+/// 一批撤销的柄：`id` 进回包（`undoReplaceBatch` 按号找包），守卫在柄上＝「起批→写包→换
+/// 正文」整段在临界区内（`replace_at` 全程持有）。
+pub(crate) struct UndoBatch {
+    pub(crate) id: u64,
+    _guard: UndoBatchGuard,
+}
+
+/// 起批：进临界区（双闸）→ 盘扫起号（数字目录 max+1，空 1——R507 undo-edit 同款，跨翼
+/// 确定；进程计数器两具壳都从 1 起＝撞号顶名退，G3 的病根）∩ 进程内地板 → 清旧包（新批
+/// 顶旧批，单槽台账）→ 交回带守卫的柄。`Err`＝这一枪没写盘（锁/盘炸——调用方照 G1 信封
+/// 折进回包，「快照写不成 ⇒ 拒写」那条纪律一颗不松）。
+pub(crate) fn begin_undo_batch(root: &Path) -> std::io::Result<UndoBatch> {
+    let guard = lock_undo_batch(root)?;
+    let dir = undo_batches_root(root);
+    let mut next = fs::read_dir(&dir).map(|entries| {
+        entries.flatten()
+            .filter(|e| e.path().is_dir())
+            .filter_map(|e| e.file_name().to_string_lossy().parse::<u64>().ok())
+            .max().unwrap_or(0) + 1
+    }).unwrap_or(1);
+    let floor = UNDO_BATCH_FLOOR.load(Ordering::Relaxed);
+    if next <= floor {
+        next = floor + 1;
+    }
+    UNDO_BATCH_FLOOR.store(next, Ordering::Relaxed);
+    if dir.exists() {
+        fs::remove_dir_all(&dir)?;
+    }
+    Ok(UndoBatch { id: next, _guard: guard })
 }
 
 /// 全换写前正文逐档进包（原子落盘——半截包＝撤销读到截断的「替换前」正文，⛔）。
@@ -741,18 +802,76 @@ mod tests {
     }
 
     /// R501（wb37 §1 修法 2）：撤销捆绑包——写前正文原子进包、起批清旧包（一层台账）、号单调。
+    /// R522（G3）：起批交回带守卫的柄（临界区＝线程闸＋OS 锁）——同线程持柄再起批＝死锁
+    /// （thread Mutex 不可重入）⇒ 批与批之间 drop 柄（测试纪律＝生产纪律：replace_at 全程
+    /// 一柄、undo 入口自持，⛔ 中途再起批）。
     #[test]
     fn undo_bundle_roundtrip_and_supersede() {
         let root = tmp("undobundle");
-        let id1 = begin_undo_batch(&root);
+        let b1 = begin_undo_batch(&root).unwrap();
+        let id1 = b1.id;
         write_undo_bundle(&root, id1, "src/a.v", b"old bytes").unwrap();
         assert_eq!(fs::read(undo_bundle_dir(&root, id1).join("src/a.v")).unwrap(), b"old bytes", "包里逐档按 rel 存");
         // 新批顶旧批：整棵让位（盘上恒 ≤ 一批）；号单调。
-        let id2 = begin_undo_batch(&root);
-        assert!(id2 > id1, "批次号单调：{id1} → {id2}");
+        drop(b1);   // ⛔ 同线程持柄再起批＝死锁
+        let b2 = begin_undo_batch(&root).unwrap();
+        let id2 = b2.id;
+        assert!(id2 > id1, "批次号单调：{} → {}", id1, id2);
         assert!(!undo_bundle_dir(&root, id1).join("src/a.v").exists(), "旧包让位（一层台账）");
         write_undo_bundle(&root, id2, "a.v", b"x").unwrap();
         assert!(undo_bundle_dir(&root, id2).join("a.v").is_file(), "新包在位");
+        drop(b2);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// R522（22 号档 G3）：号＝**盘扫**（数字目录 max+1，空 1），⛔ 进程计数器。外来/前批的
+    /// 包在盘（id=3）⇒ 新批号 > 3（旧计数器两具壳各从 1 起＝撞号顶名退——G3 的病根）；
+    /// 起批清账＝外来包让位；零写批之后**地板**仍在 ⇒ 号不回退（树空那拍盘扫归 1＝与本进程
+    /// 早前发进回执的号撞）。反向自证：还原成进程计数器起号（M-G3a）＝首断言红。
+    #[test]
+    fn undo_batch_ids_scan_the_disk_not_the_process_counter() {
+        let root = tmp("undoscan");
+        // 外来包（id=3）手植进盘——模拟另一具壳/上一进程留下的批
+        let foreign = undo_bundle_dir(&root, 3);
+        fs::create_dir_all(foreign.join("src")).unwrap();
+        fs::write(foreign.join("src/x.v"), b"foreign").unwrap();
+        let b1 = begin_undo_batch(&root).unwrap();
+        let id1 = b1.id;
+        assert!(id1 > 3, "号＝盘扫 max+1（外来包 3 ⇒ 新批 > 3），⛔ 计数器从 1 起：{}", id1);
+        assert!(!foreign.exists(), "起批清账＝外来包让位（一层台账）");
+        // 零写批之后地板仍在：b1 没写一颗包（树空），b2 的盘扫归 1——地板把它抬回 b1 之上。
+        drop(b1);   // ⛔ 同线程持柄再起批＝死锁
+        let b2 = begin_undo_batch(&root).unwrap();
+        assert!(b2.id > id1, "零写批之后地板仍在（号不回退——旧回执的号 ⛔ 被新批复用）：{} → {}", id1, b2.id);
+        drop(b2);
+        let _ = fs::remove_dir_all(&root);
+    }
+    /// R522（22 号档 G3）：后一批**等**在飞的那批——A 持柄期间 B 的起批阻塞在闸上（A 的包
+    /// ⛔ 被 B 清走：旧形谁都不等，B 的 remove_dir_all 当场把 A 在飞的包端掉，A 的 batchId
+    /// 从此只罩尾巴档）；A 放柄 ⇒ B 过闸、A 的包让位、号单调。反向自证：摘掉双闸（M-G3b）
+    /// ＝B 立刻过＝recv_timeout 拿到 Ok＝本格红。
+    #[test]
+    fn a_later_batch_waits_for_the_in_flight_one() {
+        let root = tmp("undoinflight");
+        let a = begin_undo_batch(&root).unwrap();
+        let ida = a.id;
+        write_undo_bundle(&root, ida, "src/a.v", b"pre-A").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel::<u64>();
+        let r2 = root.clone();
+        std::thread::spawn(move || {
+            let b = begin_undo_batch(&r2).expect("B 起批（A 放柄之后必须过得去）");
+            tx.send(b.id).expect("tx");
+            drop(b);
+        });
+        // A 持柄期间：B 阻在闸上（500ms 够慢机器排到闸前，而 A 持柄＝B 永远过不去——
+        // 断言的不是时序是互斥），A 的包还在盘上（在飞批 ⛔ 被后来者清走）。
+        assert!(matches!(rx.recv_timeout(std::time::Duration::from_millis(500)), Err(std::sync::mpsc::RecvTimeoutError::Timeout)),
+            "A 持柄期间 B 的起批必须阻塞（G3 双闸）");
+        assert!(undo_bundle_dir(&root, ida).join("src/a.v").is_file(), "在飞批的包在盘（⛔ 被后来者清走）");
+        drop(a);
+        let idb = rx.recv().expect("A 放柄后 B 过闸");
+        assert!(idb > ida, "号单调：{} → {}", ida, idb);
+        assert!(!undo_bundle_dir(&root, ida).join("src/a.v").exists(), "B 起批后 A 的包让位（一层台账）");
         let _ = fs::remove_dir_all(&root);
     }
 }

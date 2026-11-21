@@ -9,7 +9,7 @@ import type { ContextMenuItem } from '../components/ContextMenu';
 import {
   CN_NAME, GATE_TYPES, NARY_GATE_TYPES, IO_TYPES, PORT_TYPES, MUX_TYPES,
   SPARSE_MUX_TYPES, EXTEND_TYPES, REDUCE_TYPES, SOURCE_TYPES,
-  ARITH_TYPES, COMPARE_TYPES, SHIFT_TYPES, sparseSelBits, arithBits,
+  ARITH_TYPES, COMPARE_TYPES, SHIFT_TYPES, sparseSelBits, arithBits, V_SB_NAME,
 } from './sandboxCatalog';
 import { normalizeGroups } from './deviceParams';
 import { ANNOTATION_TYPE } from './annotationCell';
@@ -398,6 +398,11 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       onCommit: (v: string) => {
         const name = String(v).trim();
         if (!name) { ctx.showToast(t('请输入部件名称')); return; }
+        // R522（22 号档 G7）：右键「保存为部件」的名字过 V_SB_NAME——与对话框/行内铅笔
+        // 同一把尺（`a:b`/`*?`/`<>|`/内部 `/` ⛔ 原样进 store 与部件名；对话框路径 askFs
+        // 已验，这口是行内输入那族）。
+        const verr = V_SB_NAME(name);
+        if (verr) { ctx.showToast(verr); return; }
         ctx.saveSubAsPart(cell, name);
       },
     } });

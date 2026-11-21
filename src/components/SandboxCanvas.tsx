@@ -2863,6 +2863,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     }
     const name = gateName.trim();
     if (!name) { setGateError(t('请输入自定义门名称')); return; }
+    // R522（22 号档 G7）：部件名与文件名同一把尺（V_SB_NAME——空/`\ / : * ? " < > |`）。
+    // 「另存为部件」对话框那口 askFs 已验；这口是行内输入与 saveGate 落地前的最后一道。
+    const sverr = V_SB_NAME(name);
+    if (sverr) { setGateError(sverr); return; }
     // R39 绑定入库：整图存为**可编辑部件文件**（.djs，同文件夹）；画布上已放置的
     // 绑定式子部件递归入库并按名绑定 —— 与「复制到沙盒」递归迁移同语义。
     const r = saveGateFromCellsToFolder(name, serializePaper(paper), scopeRef.current);
@@ -3086,6 +3090,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const handleFileRenameCommit = (tgt: RenameTarget, name: string) => {
     name = name.trim();
     if (!name) return;
+    // R522（22 号档 G7）：行内铅笔的名字过 V_SB_NAME——`a:b`/`*?`/`<>|`/内部 `/` 照拒
+    // （对话框路径 askFs 同一把尺；R521 G5 的 leaf 剥离保留为纵深防御）。
+    const verr = V_SB_NAME(name);
+    if (verr) { showToast(verr); return; }
     const f = sandboxStore.get(tgt.key);
     if (!f) return;
     const isPart = f.role === 'part';
@@ -3120,10 +3128,18 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     syncAfterFsOp();
   };
 
-  const handleFolderRenameCommit = (t: RenameTarget, name: string) => {
+  const handleFolderRenameCommit = (tgt: RenameTarget, name: string) => {
     name = name.trim();
     if (!name) return;
-    sandboxStore.renameFolder(t.key, name);
+    // R522（22 号档 G7）：文件夹名同把尺（对话框路径 askFs 已验，行内铅笔这口补上）。
+    const verr = V_SB_NAME(name);
+    if (verr) { showToast(verr); return; }
+    // R522（22 号档 G8）：回值说话——撞名＝false ⇒ toast 点名（旧形 void 静默：用户以为
+    // 改了、树上一颗没动的假成功）；no-op＝true 照常走完同步（⛔ 假失败 toast）。
+    if (!sandboxStore.renameFolder(tgt.key, name)) {
+      showToast(t('重命名文件夹失败：已有同名文件夹'));
+      return;
+    }
     if (activeFile?.id) setActiveFile(sandboxStore.get(activeFile.id));
     syncAfterFsOp();
   };
