@@ -9970,7 +9970,8 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         "jumpToSource" => jump_to_source_at(root, args, fx),
         "agentConfig" => {
             // R200／#139：那颗 setter 现在会拒单（线上给 `command`＝拒），所以这里⛔ 再吞掉 Err。
-            agent::set_config(args)?;
+            // R5（15 号档乙·生命周期）：配置按根入槽（root 在场——别根的槽⛔ 被这发互顶）。
+            agent::set_config(root, args)?;
             Ok(Value::Null)
         }
         "agentRun" => {

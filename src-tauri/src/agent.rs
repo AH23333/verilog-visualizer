@@ -39,7 +39,18 @@ pub struct AgentConfig {
     pub permission_mode: Option<String>,
 }
 
-static CURRENT: Mutex<Option<AgentConfig>> = Mutex::new(None);
+/// R5（15 号档乙·生命周期）：「本窗口按过的那颗」从进程级单槽改**按根分槽**——桌面壳
+/// 一次一颗窗，但「换根」让同一颗进程先后（乃至来回）服务多颗工程根：单槽＝A 根选的
+/// 后端被 B 根的面板互顶、A 根在场点过的「同意」被 B 根的档名白捡
+/// （`ungated_without_consent` 的 picked 判据被跨根污染）。槽键＝工程根（RPC 两臂
+/// 都在场的同一颗 cwd）。
+static CURRENT: Mutex<Vec<(PathBuf, AgentConfig)>> = Mutex::new(Vec::new());
+
+/// R5：这颗根上按过的那颗（别根的槽⛔ 串门；换根回来槽还在——「⛔ 每轮追问」的口径不动）。
+fn picked_at(root: &std::path::Path) -> Option<AgentConfig> {
+    CURRENT.lock().unwrap_or_else(|p| p.into_inner())
+        .iter().find(|(r, _)| r == root).map(|(_, c)| c.clone())
+}
 
 /// F1（P2-1·设计稿 §4.1）：stream-json → AgentEvent 翻译层（**只做加法**：已有六型语义一字不改；
 /// 老前端遇到不认识的事件型静默忽略＝AIPanel/ChatPanel 的 default 分支现成）。
@@ -206,6 +217,38 @@ fn finish_line(mut bytes: Vec<u8>) -> String {
     s
 }
 
+/// R6（15 号档乙·生命周期）：prompt 那颗 argv 元素的字帽。Windows `CreateProcessW` 的
+/// 命令行上限＝32767 UTF-16 字（「argv 32K」）——现场块有 12000 字帽而 prompt 本体
+/// 此前**零帽**：一发长文起手 spawn 失败、失败文案还一律指路 PATH（误归因，
+/// `spawn_failure_hint` 同批改口）。帽按**字**（≈UTF-16 单元）计，只咬 prompt 那颗参数。
+pub(crate) fn prompt_arg_cap() -> usize {
+    if cfg!(windows) { 30_000 } else { 1_000_000 }
+}
+
+/// R6：截断（`chars().take()` 天然字符边界安全——CJK 三字节码点）＋「截了没有」那颗
+/// 布尔（说破用——run 里那句 ✂ 上屏；⛔ 悄悄丢正文）。帽内原样零改动。
+pub(crate) fn cap_prompt_arg(prompt: &str, cap: usize) -> (String, bool) {
+    if prompt.chars().count() <= cap {
+        return (prompt.to_string(), false);
+    }
+    let head: String = prompt.chars().take(cap).collect();
+    (format!("{head}\n…（prompt 截断：超 {cap} 字帽——Windows 命令行 32K 上限护栏，长文请写进文件让 agent 自己读）"), true)
+}
+
+/// R6（15 号档乙·生命周期）：spawn 失败的指路——按错误类别说真话。旧形一律
+/// 「请确认 PATH 里有 node/aider/claude」＝误归因：命令行撞 Windows 32K 上限
+/// （os error 206＝ERROR_FILENAME_EXCED_RANGE）、权限角（os error 5）这类失败
+/// 与 PATH 无关，指错路＝用户照着 PATH 折腾半天而病根在别处。
+pub(crate) fn spawn_failure_hint(e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::NotFound {
+        "没找到可执行文件——请确认 PATH 里有 node/aider/claude；装在别处就在启动壳的环境里设 VV_NODE／VV_AIDER_BIN／VV_CLAUDE_BIN 指到绝对路径（R200／#139 起：可执行文件⛔ 能从 RPC 实参给）".to_string()
+    } else if e.raw_os_error() == Some(206) {
+        "命令行超 Windows 32K 上限（os error 206）——prompt 字帽没兜住的那族（引号转义膨胀），把长文写进文件让 agent 自己读".to_string()
+    } else {
+        format!("失败类别＝{}（os error {}）——⛔ 想当然指路 PATH；prompt 很长时先疑命令行超 Windows 32K 上限", e.kind(), e.raw_os_error().unwrap_or(0))
+    }
+}
+
 pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
     if !ctx.is_object() { return None; }
     let mut lines: Vec<String> = Vec::new();
@@ -288,8 +331,16 @@ pub(crate) fn resume_args(stored: Option<&str>) -> Vec<String> {
     }
 }
 
-/// F3：最近一次 claude 会话的 session_id（进程内一颗槽——桌面单工程单会话链；重启即新链＝如实新开）。
-static LAST_CLAUDE_SESSION: Mutex<Option<String>> = Mutex::new(None);
+/// F3＋R5（15 号档乙·生命周期）：最近一次 claude 会话链——**按根分槽**（旧形进程级单槽：
+/// 换根后新工程的轮 `--resume` 到旧工程的会话＝续错会话，前 8 位还如实上屏＝续错看得见）。
+/// 每根一条链：同根续链（重启即新链＝如实新开），换根如实新开。
+static LAST_CLAUDE_SESSION: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
+
+/// R5：resume 资格判（纯判据——共享状态留给运行期，束8 口径）——这颗根自己的链才续；
+/// 没开过链的根＝首轮（⛔ 带 --resume）；空 sid 同 None（`resume_args` 那道闸同款）。
+pub(crate) fn claude_resume_sid(slots: &[(PathBuf, String)], cwd: &std::path::Path) -> Option<String> {
+    slots.iter().find(|(r, _)| r == cwd).map(|(_, s)| s.clone()).filter(|s| !s.is_empty())
+}
 
 /// `--permission-mode` 认得的档位（R344 起扩展侧同名名单随其 agent 运行时摘除，这颗＝唯一主人；
 /// 2026-10-22 现读官方 docs/en/permission-modes）。
@@ -342,7 +393,7 @@ pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
 /// 前端 `agentConfig`：选后端 + 填配置（model / apiKey / permissionMode 覆盖）。
 /// ⛔ 收 `command`（R200／#139）：那颗能把任意字符串送进 `Command::new`，拒单要说清替代路（环境变量），
 /// ⛔ 静默收下又⛔ 用它——那等于对调用方说"配好了"而实际什么都没改（#121／#136 那一族"写了没人吃"的反面：写了会出事）。
-pub fn set_config(args: Value) -> Result<(), String> {
+pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
     if let Some(cfg) = args.get("config") {
         if cfg.get("command").is_some() {
             return Err(crate::protocol::errf(
@@ -373,7 +424,10 @@ pub fn set_config(args: Value) -> Result<(), String> {
     let model = cfg.get("model").and_then(|v| v.as_str()).map(|s| s.to_string());
     let api_key = cfg.get("apiKey").and_then(|v| v.as_str()).map(|s| s.to_string());
     let permission_mode = cfg.get("permissionMode").and_then(|v| v.as_str()).map(|s| s.to_string());
-    *CURRENT.lock().unwrap_or_else(|p| p.into_inner()) = Some(AgentConfig { backend, model, api_key, permission_mode });
+    // R5：按根记账——上面的拒单都 return 了，落到这里＝验证全过才动槽（拒单⛔ 留下「半个配置」）。
+    let mut slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
+    slots.retain(|(r, _)| r != root);
+    slots.push((root.to_path_buf(), AgentConfig { backend, model, api_key, permission_mode }));
     Ok(())
 }
 
@@ -427,8 +481,7 @@ pub fn backend_from_project(root: &std::path::Path) -> Option<AgentBackend> {
 /// 现在该由谁答：**本窗口按过的那颗 > 工程档点名的那颗 > 内置 mock**。
 /// 面板那句"谁在答"与真起的那颗进程都念这一颗（⛔ 一处问 `CURRENT`、一处问档＝屏幕上说一套、spawn 干一套）。
 fn effective(root: &std::path::Path) -> AgentConfig {
-    let picked = CURRENT.lock().unwrap_or_else(|p| p.into_inner()).clone();
-    effective_with(picked, root)
+    effective_with(picked_at(root), root)
 }
 
 /// `effective` 那颗纯函数那半（共享状态留给运行期——束8 的 `LOST`、束10 的 `readout_of` 同一副脸：
@@ -633,7 +686,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // 起进程的那一颗与面板念的那一颗是**同一颗**（`effective`＝本窗口按过的 > 工程档点名的 > mock）。
     // ⛔ 在这里再抄一份默认值：那正是"屏幕说 aider 而 spawn 起 mock"的成形处（R200／#115 后半）。
     // R309：那颗「本窗口按过」现在**自己也要被问一次**——它是下面那道上屏闸的判据，⛔ 再折进 effective 里看不见。
-    let picked = CURRENT.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    // R5（15 号档乙·生命周期）：「按过」按根分槽——换根后别根的槽⛔ 串门（配置与同意随根走）。
+    let picked = picked_at(&cwd);
     let cfg = effective_with(picked.clone(), &cwd);
 
     // 桌面壳的 agent 面**当下没有闸与账**（PRODUCT_FORM §4#14，现读证据：MCP 桥那根命名管道只有
@@ -704,10 +758,16 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         context_summary = Some(summary);
     }
 
+    // R6（15 号档乙·生命周期）：prompt 那颗 argv 元素的字帽（Windows 命令行 32K 上限——
+    // 现场块有帽而 prompt 本体零帽＝长文起手 spawn 失败那颗病灶）。截断说破（thread 里 ✂ 句）。
+    let (capped_prompt, prompt_truncated) = cap_prompt_arg(&prompt, prompt_arg_cap());
+    prompt = capped_prompt;
+
     // F3（#12）：会话连续——claude 存着上一轮的 session_id 就 --resume 续（首轮⛔ 带；aider/mock 无此概念）。
     // 续没续要上屏（↻ 句进 thread 发）——⛔ 悄悄换会话语境。
     let resume_sid = if matches!(cfg.backend, AgentBackend::Claude) {
-        LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()).clone()
+        // R5：按根取链——别根的会话⛔ 续（旧形单槽：换根后 --resume 到旧工程的会话＝续错看得见）。
+        claude_resume_sid(&LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()), &cwd)
     } else { None };
 
     let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
@@ -806,6 +866,14 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 "text": format!("⚙ 现场随行：{summary}\n"),
             }}));
         }
+        // R6：截断说破（⛔ 悄悄丢正文）
+        if prompt_truncated {
+            let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+                "sessionId": session_id.clone(),
+                "type": "text",
+                "text": "✂ prompt 超字帽已截断（Windows 命令行 32K 上限护栏）——被截的长文请写进文件让 agent 自己读。\n",
+            }}));
+        }
         // F3：↻ 续上轮念出来（⛔ 悄悄换会话语境；sid 只露前 8 位＝可核对不泄密面）
         if let Some(sid) = &resume_sid {
             let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
@@ -869,10 +937,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                             // 真 I/O 错＝管道真断；close 兜底取真 status 报，⛔ 静默折成功。
                             Err(_) => break,
                         };
-                        // F3：捕 session_id（翻译前——翻译层把 system 帧吃掉，sid 只有原始行上有）
+                        // F3：捕 session_id（翻译前——翻译层把 system 帧吃掉，sid 只有原始行上有）。
+                        // R5：按根记账——这条链属于当下这颗根（别根的槽⛔ 串门）。
                         if let Ok(v) = serde_json::from_str::<Value>(&line) {
                             if let Some(found) = session_id_of_frame(&v) {
-                                *LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()) = Some(found);
+                                let mut slots = LAST_CLAUDE_SESSION.lock().unwrap_or_else(|p| p.into_inner());
+                                slots.retain(|(r, _)| r != &cwd);
+                                slots.push((cwd.clone(), found));
                             }
                         }
                         // F1：先过翻译层（assistant→text/tool_use、result→done、aider 文本→text、
@@ -926,9 +997,12 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 }
             }
             Err(e) => {
+                // R6：指路按错误类别说真话（⛔ 一律指路 PATH＝误归因——长命令行撞 Windows
+                // 32K 上限也被说成「没装」）。
+                let hint = spawn_failure_hint(&e);
                 let _ = app.emit(
                     "vvh-message",
-                    json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——请确认 PATH 里有 node/aider/claude；装在别处就在启动壳的环境里设 VV_NODE／VV_AIDER_BIN／VV_CLAUDE_BIN 指到绝对路径（R200／#139 起：可执行文件⛔ 能从 RPC 实参给）") } }),
+                    json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——{hint}") } }),
                 );
             }
         }
@@ -1180,14 +1254,15 @@ mod tests {
     /// 线上来的一句 `command`＝当场拒，且要说清替代路；⛔ 静默收下又⛔ 用它（那是"写了没人吃"的反面：写了会出事）。
     #[test]
     fn agent_config_refuses_a_wire_supplied_executable() {
-        let good = set_config(json!({ "backend": "claude", "config": { "model": "sonnet" } }));
+        let root = std::env::temp_dir().join(format!("vv-agentcfg-reject-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let good = set_config(&root, json!({ "backend": "claude", "config": { "model": "sonnet" } }));
         assert!(good.is_ok(), "正常配置该收下：{:?}", good.err());
-        let bad = set_config(json!({ "backend": "claude", "config": { "command": "C:/tmp/evil.exe" } }));
+        let bad = set_config(&root, json!({ "backend": "claude", "config": { "command": "C:/tmp/evil.exe" } }));
         let msg = bad.unwrap_err();
         assert!(msg.starts_with("[API_BAD_ARGS]"), "拒单得带机读码（两壳同一套前缀纪律）：{msg}");
         assert!(msg.contains("VV_CLAUDE_BIN"), "拒单要说出替代路，⛔ 只说\"不行\"：{msg}");
-        // 拒单⛔ 留下"半个配置"：CURRENT 仍是上一发那颗好配置（model 在、permissionMode 没被线外改写）。
-        let cur = CURRENT.lock().unwrap().clone().expect("CURRENT 该有好配置在场");
+        // 拒单⛔ 留下"半个配置"：本根的槽仍是上一发那颗好配置（model 在、permissionMode 没被线外改写）。
+        let cur = picked_at(&root).expect("本根该有好配置在场");
         assert_eq!(cur.model.as_deref(), Some("sonnet"));
         assert_eq!(cur.permission_mode, None);
     }
@@ -1427,5 +1502,80 @@ mod tests {
         assert!(src.contains("pub(crate) const MAX_AGENT_LINE: usize = 1024 * 1024;"), "帧帽＝1MB（与 mcpserver::MAX_LINE 同纪律）");
         assert!(src.contains("ReadLineOutcome::OverCap(dropped)"), "过帽臂要接线（说破丢弃）");
         assert!(src.contains("String::from_utf8_lossy"), "lossy 折算是 R3 的正脸");
+    }
+
+    /// R5（15 号档乙·生命周期）：CURRENT／LAST_CLAUDE_SESSION 从进程级单槽改**按根分槽**——
+    /// 换根后新工程的轮 `--resume` 到旧工程的会话（前 8 位如实上屏＝续错看得见）、
+    /// A 根在场点过的「同意」被 B 根的档名白捡（`ungated_without_consent` 的 picked 被跨根
+    /// 污染），两颗病灶同一颗修法＝槽随根走。
+    #[test]
+    fn r5_slots_scoped_per_project_root() {
+        // ① resume 资格判（纯判据）：本根的链才续；别根的槽⛔ 串门；空 sid 同 None。
+        let slots = vec![
+            (PathBuf::from("D:/projA"), "sess-aaa111".to_string()),
+            (PathBuf::from("D:/projB"), "sess-bbb222".to_string()),
+        ];
+        assert_eq!(claude_resume_sid(&slots, std::path::Path::new("D:/projA")), Some("sess-aaa111".to_string()), "本根的链照续（F3 语义不动）");
+        assert_eq!(claude_resume_sid(&slots, std::path::Path::new("D:/projB")), Some("sess-bbb222".to_string()), "多根各续各的链");
+        assert_eq!(claude_resume_sid(&slots, std::path::Path::new("D:/projC")), None, "没开过链的根＝首轮 ⛔ 带 --resume（旧形单槽会把别根的链串进来）");
+        let empty_chain = vec![(PathBuf::from("D:/projA"), String::new())];
+        assert_eq!(claude_resume_sid(&empty_chain, std::path::Path::new("D:/projA")), None, "空 sid 同 None（resume_args 那道闸同款）");
+        // ② CURRENT 分槽实存实取（真全局——临时根防并行串门）：两根各配各的互不顶、拒单与拒单后的别根槽都完好。
+        let root_a = std::env::temp_dir().join(format!("vv-r5a-{}-{}", std::process::id(), crate::audit::trace_id()));
+        let root_b = std::env::temp_dir().join(format!("vv-r5b-{}-{}", std::process::id(), crate::audit::trace_id()));
+        assert!(set_config(&root_a, json!({ "backend": "claude", "config": { "model": "sonnet" } })).is_ok());
+        assert!(set_config(&root_b, json!({ "backend": "aider" })).is_ok());
+        assert_eq!(picked_at(&root_a).expect("A 根的槽要在").backend.id(), "claude", "B 根的配置 ⛔ 顶掉 A 根的（单槽互顶病灶）");
+        assert_eq!(picked_at(&root_a).and_then(|c| c.model).as_deref(), Some("sonnet"));
+        assert_eq!(picked_at(&root_b).expect("B 根的槽要在").backend.id(), "aider");
+        assert_eq!(picked_at(&root_b).and_then(|c| c.model), None, "B 根 ⛔ 白捡 A 根的 model");
+        // ③ 拒单后本根槽完好＋别根槽⛔ 被误清（拒单在动槽之前 return——「半个配置」那道旧闸不动）。
+        let bad = set_config(&root_b, json!({ "backend": "aider", "config": { "command": "C:/tmp/evil.exe" } }));
+        assert!(bad.is_err(), "线上 command 该拒");
+        assert_eq!(picked_at(&root_b).expect("拒单后 B 根槽要完好").backend.id(), "aider");
+        assert_eq!(picked_at(&root_a).and_then(|c| c.model).as_deref(), Some("sonnet"), "B 根的拒单 ⛔ 清掉 A 根的槽");
+        // ④ wiring 源码钉（同切测试段——⛔ 把自己数进去）：run 的 resume 读与捕获都走按根那套。
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("claude_resume_sid(&LAST_CLAUDE_SESSION.lock()"), "run 的 resume 读要走按根资格判");
+        assert!(src.contains("slots.push((cwd.clone(), found))"), "捕获按根记账（换根＝如实新开一条链）");
+    }
+
+    /// R6（15 号档乙·生命周期）：prompt 那颗 argv 元素的字帽（Windows 命令行 32K 上限——
+    /// 现场块有 12000 字帽而 prompt 本体零帽＝长文起手 spawn 失败）＋失败文案按错误类别
+    /// 说真话（旧形一律指路 PATH＝误归因）。
+    #[test]
+    fn r6_prompt_cap_and_honest_spawn_failure_hint() {
+        // ① 帽内原样零截断
+        let (p, hit) = cap_prompt_arg("短 prompt", 30_000);
+        assert_eq!(p, "短 prompt");
+        assert!(!hit, "帽内不该截");
+        // ② 超帽截断：CJK 三字节码点截在字符边界、尾带说破句；恰在帽上放行。
+        let long_cjk = "中".repeat(30_001);
+        let (p, hit) = cap_prompt_arg(&long_cjk, 30_000);
+        assert!(hit, "超帽要截");
+        assert!(p.chars().take(30_000).all(|c| c == '中'), "前 30000 字原样（chars 截＝字符边界安全）");
+        assert!(p.contains("prompt 截断：超 30000 字帽"), "截断要带说破句（⛔ 悄悄丢正文）");
+        let exact_cap = "中".repeat(30_000);
+        let (p2, hit2) = cap_prompt_arg(&exact_cap, 30_000);
+        assert!(!hit2, "恰在帽上放行");
+        assert_eq!(p2.chars().count(), 30_000, "帽上原样零附加");
+        // 帽值不变式：给 32767 上限留出旗标/路径/说破句的余量（防帽值漂成「看着安全、起手照撞」）。
+        assert!(prompt_arg_cap() >= 20_000 && prompt_arg_cap() < 32_767, "帽要给 32K 上限留余量：{}", prompt_arg_cap());
+        // ③ 失败指路按类别：NotFound 才指 PATH；206＝命令行 32K 上限；其余报类别与码原话。
+        let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert!(spawn_failure_hint(&not_found).contains("PATH"), "NotFound 指路 PATH 是对的归因");
+        let over_argv = std::io::Error::from_raw_os_error(206);
+        let h206 = spawn_failure_hint(&over_argv);
+        assert!(h206.contains("32K"), "os error 206＝命令行超 Windows 32K 上限要按真因说：{h206}");
+        assert!(!h206.contains("请确认 PATH"), "206 被指路 PATH＝误归因（R6 病灶）");
+        let denied = std::io::Error::from_raw_os_error(5);
+        let h5 = spawn_failure_hint(&denied);
+        assert!(!h5.contains("请确认 PATH"), "权限角（os error 5）与 PATH 无关");
+        assert!(h5.contains("os error 5"), "类别与码要照实说：{h5}");
+        // ④ wiring 源码钉：帽接线＋截断说破＋失败文案走按类别指路。
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("cap_prompt_arg(&prompt, prompt_arg_cap())"), "prompt 帽要接在 prompt 组装之后（现场块折完再帽）");
+        assert!(src.contains("✂ prompt 超字帽已截断"), "截断要上屏说破");
+        assert!(src.contains("let hint = spawn_failure_hint(&e);"), "spawn 失败文案要走按类别指路");
     }
 }
