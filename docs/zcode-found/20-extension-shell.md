@@ -1,12 +1,12 @@
 # 审查⑳：扩展壳（VS Code extension）面逐行级深审（只读深度审查）
 
 - 审查快照：分支 `agent` · HEAD `dec67b7`（R513+）· 2026-11-20
-- **本版更新：R528 销账注记（2026-11-21）**——在岗代理已把本档「manifest 批」三颗 P3（X14/X15/X16）一批施工销账（R528 一批一提交 `74c8d5a`，变异三刀全红全还原；施工档＝wb-found 75 号）；本档 **余 P3 × 9**
-- **前版更新：R527 销账注记（2026-11-21）**——在岗代理已把本档「生命周期与回执小刀批」五颗 P3（X2/X10/X11/X12/X13）一批施工销账（R527 一批一提交 `900903f`，变异五刀全红全还原；施工档＝wb-found 74 号）；本档 **余 P3 × 12**
-- **前前版更新：R519 销账注记（2026-11-20）**——在岗代理已把本档 **P2 余五条（X3/X6/X9/X18/X19）一批施工销账**（R519 一批一提交 `65f2b3d`，变异五刀全红全还原；施工档＝wb-found 66 号）；本档 **P2 至此清零**，余 P3 × 17
+- **本版更新：R529 销账注记（2026-11-21）**——在岗代理已把本档「工具面批」四颗 P3（X4/X5/X7/X8）一批施工销账（R529 一批一提交 `a1d2e4f`，变异四刀全红全还原；施工档＝wb-found 76 号）；本档 **余 P3 × 5**
+- **前版更新：R528 销账注记（2026-11-21）**——在岗代理已把本档「manifest 批」三颗 P3（X14/X15/X16）一批施工销账（R528 一批一提交 `74c8d5a`，变异三刀全红全还原；施工档＝wb-found 75 号）；本档 **余 P3 × 9**
+- **前前版更新：R527 销账注记（2026-11-21）**——在岗代理已把本档「生命周期与回执小刀批」五颗 P3（X2/X10/X11/X12/X13）一批施工销账（R527 一批一提交 `900903f`，变异五刀全红全还原；施工档＝wb-found 74 号）；本档 **余 P3 × 12**
 - 口径：**绝对只读**（在岗代理在飞不受扰）；两壳架构的另一半首度逐行级深审——17 号档做的是两壳对账（参数/默认值/拒单码同构），本档挖扩展壳自己的行级洞；防重复基线＝04/08/14/15/17 号档（基线四项：M2 sys.exec 浅防线缺臂/A-2 .djs 分歧/outside true→full/B-4 头注 24 颗——标「重复」不展开）
 - 方法：dispatch.ts 1001 行＋toolsFs/toolsShell/toolsDomain/toolRegistry/sandboxFiles＋extension.ts 生命周期＋package.json manifest 对账＋compilePanel/customEditors/mcpBridge＋test-real 结构；dist 实读核对（@types/vscode CustomDocument 接口）
-- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22——R519 后全销），P3 × 17（R527 后销五：X2/X10/X11/X12/X13；R528 后销三：X14/X15/X16）——余 P3 × 9**
+- **总计 24 条：P2 × 7（X1/X3/X6/X9/X18/X19/X22——R519 后全销），P3 × 17（R527 后销五：X2/X10/X11/X12/X13；R528 后销三：X14/X15/X16；R529 后销四：X4/X5/X7/X8）——余 P3 × 5**
 
 ## 总评（扩展壳总体判断）
 
@@ -53,7 +53,11 @@
 
 **X4【P3·双份全量 IO】fs.delete 每枪两遍全量快照读**——toolsFs.ts:154（approvalWhen 内 collectDeleteSnapshot 全树读）＋:164（handler 内再来一遍）；isOwnUi 调用方照样双跑（toolRegistry.ts:292 不看豁免）。触发：树右键删 3000 文件目录＝IO/内存双倍。参照：桌面删面预检与落刀共享一次收集。
 
+> ✅ **R529 销账**（提交 `a1d2e4f`）：单槽备忘——snapshots.ts 出口 `DeleteCollect` 形状＋`snapshotBeforeDelete(target, precollected?)`；toolsFs.ts 模块级 `fsDeletePrecheck` 槽（approvalWhen 收完按 `uri.toString()` 存槽，handler 键中即消费即清槽；键不中/无槽/直调＝现收集回退——并发与旁路下落照旧，⛔ 谎报快照）。免弹路径目标全量读 2 遍→1 遍（同一发 executeTool 毫秒级窗口，新鲜度无损）。证人＝r529toolFaceBatch X4 行为案（readFile spy：目标恰读 1 遍＋留版本体真落槽）＋回退臂案＋变异 M1 摘存槽当场红（读 2 遍）。
+
 **X5【P3·注释谎】fs.import 的 exts CSV 容错支被自己的类型闸杀死（永不可达）**——toolsFs.ts:235 容错支 vs 契约 schema `exts:{type:'array'}`（:217）→字符串 exts 当场 BAD_ARGS；注释承诺的容错不存在。参照：R262「注释跟着实现走」。
+
+> ✅ **R529 销账**（同批）：死支摘除——handler 改 `Array.isArray(a.exts) ? a.exts.map(String) : undefined`，注释改说实话（非数组形在进 handler 前已被 badTypePaths 类型闸拒成 BAD_ARGS）；⛔ 放宽 schema（契约翻动＝两壳分歧面）。证人＝r529toolFaceBatch X5 源码钉（CSV 支灭绝＋「或 csv 串」注释灭绝＋正形在场）＋变异 M2 复辟当场红。
 
 ## toolsShell.ts
 
@@ -63,7 +67,11 @@
 
 **X7【P3·错误脸归责反向】实参形状拒用裸 Error 抛→折成 HANDLER_ERROR＋「不是你的实参问题」**——toolsShell.ts:96/163/170/174 全裸抛；toolRegistry.ts:463-466 hint 明说「这颗工具内部炸了（不是你的实参问题）」；sys.exec schema 连 required:['command'] 都没有。触发：agent 打 `sys.exec {}`→收 HANDLER_ERROR，agent 顺着 hint 去报「人类工具缺陷」。参照：R187/S2 教义——三处换 ToolError。
 
+> ✅ **R529 销账**（提交 `a1d2e4f`）：五处全换 `ToolError`（码按消息前缀：command 空/suite 白名单外/filter 字符集＝BAD_ARGS，filter 碰 .vv/无测试面＝BAD_REQUEST；消息原样——既有行为格的 /API_BAD_ARGS|API_BAD_REQUEST/ 消息钉零破坏；hint 指路各配一句）。⛔ 加 schema required（契约/桌面镜像翻动）。证人＝r529toolFaceBatch X7 源码钉（零裸 `throw new Error(`＋五脸逐张点名）＋变异 M3 复辟当场红。
+
 **X8【P3·退出码谎报】stdout 超 8MB maxBuffer→ENOBUFS 被当普通失败→exitCode:1、timedOut:false**——toolsShell.ts:114-126 catch 支 `e2.code` 字符串判型失败→exitCode:1；partial stdout 照常交回。触发：`type huge.log`（命令 exit 0）→回包说失败，agent 按失败分支重试/改道。参照：capOut 头注「⛔ 悄悄掐尾巴＝#133 同族」。
+
+> ✅ **R529 销账**（同批）：抽共享 `execFailReply(err, t0)`（sys.exec/sys.runTests 两 catch 支共吃——顺带 DRY）：ENOBUFS（code 串形＋killed:true）→`exitCode:null`（没走到退出码那一步——null 也是真话）＋`timedOut:false`（溢出杀⛔ 念成超时）＋`truncated:true`；真超时（killTree 收树）/普通失败形状原样保留。⛔ 加 bufferOverflow 字段（契约 returns 串两壳同文＝镜像纪律；exitCode:null＋timedOut:false＋truncated:true 组合唯一可辨）。证人＝r529toolFaceBatch X8 三形直测（溢出/真超时/普通失败）＋两 catch 支共吃源码钉＋rollbackFacts ④ 失败面钉翻新口径＋变异 M4 摘 overflow 支当场红。
 
 ## extension.ts（生命周期/manifest）
 
@@ -152,4 +160,4 @@
 3. ~~**X9（P2·面板在场闸）**：recompileOnSave 四闸补第五闸（面板开着）——抢焦点根治~~ ✅ 销（R519·`65f2b3d`）
 4. ✅（R515 已修 X1 半）~~**X1/X6（P2·传输/进程）**：base64 强校验两壳同牙（X1 已销）＋taskkill /T 对位（X6 仍候）~~ ✅ X6 销（R519·`65f2b3d`·execFileTreeP 整树收）
 5. ~~**X3/X11（P2/P3·账）**：approvalWhen try/audit 兜底~~ ✅ X3 销（R519·`65f2b3d`）＋✅ X11 销（R527·`900903f`·deactivate 返回 flushAudit thenable）
-6. **P3 归批**：X5/X7/X8/X17/X20/X21/X23/X24（~~X10/X12/X13~~ ✅ 销·R527·`900903f`；~~X14/X15/X16~~ ✅ 销·R528·`74c8d5a`）
+6. **P3 归批**：X17/X20/X21/X23/X24（~~X10/X12/X13~~ ✅ 销·R527·`900903f`；~~X14/X15/X16~~ ✅ 销·R528·`74c8d5a`；~~X4/X5/X7/X8~~ ✅ 销·R529·`a1d2e4f`）

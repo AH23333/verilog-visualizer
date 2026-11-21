@@ -9,6 +9,41 @@
 
 ---
 
+## [R529] — 2026-11-21 工具面批 X4-X5-X7-X8（zcode-found 20 号档 P3 第三批）
+
+> zcode-found 20 号档「工具面批」四颗 P3 一批一提交（代码批 `a1d2e4f`＋散文批）——
+> 本档 P3 销 4 余 5：
+> **X4**（fs.delete 每枪两遍全量快照读——approvalWhen 预检与 handler 留版各收
+> 一遍全树，isOwnUi 调用方照样双跑；删 3000 文件目录＝IO/内存双倍）修＝单槽备忘
+> 共享一次收集（snapshots.ts 出口 `DeleteCollect` 形状＋`snapshotBeforeDelete(target,
+> precollected?)`；toolsFs.ts 模块级 `fsDeletePrecheck` 槽——approvalWhen 收完按
+> `uri.toString()` 存槽、handler 键中即消费即清槽）；免弹路径目标全量读 2 遍→
+> 1 遍，键不中/无槽/直调＝现收集回退（并发与旁路下落照旧）。尺＝r529toolFaceBatch
+> X4 行为案（readFile spy：目标恰读 1 遍＋留版本体真落槽）＋回退臂案。
+> **X5**（fs.import exts CSV 容错支被自己的类型闸杀死——schema `exts:{type:'array'}`
+> ＋badTypePaths 在 handler 前把串形拒成 BAD_ARGS，注释还承诺「或 csv 串（容错）」）
+> 修＝死支摘除＋注释改说实话（R262「注释跟着实现走」）；⛔ 放宽 schema（契约翻动＝
+> 两壳分歧面）。尺＝X5 源码钉（CSV 支灭绝＋正形在场）。
+> **X7**（toolsShell 五处实现体自拒裸 `throw new Error`——执行器把裸抛折成
+> HANDLER_ERROR〔「工具内部炸了（不是你的实参问题）」〕，五处全是调用方实参/意图
+> 问题＝归责全顶缸）修＝全换 `ToolError`（码按消息前缀：BAD_ARGS × 3/BAD_REQUEST × 2；
+> 消息原样＝既有行为格零翻钉，hint 指路各配一句）；⛔ 加 schema required（契约/
+> 桌面镜像翻动）。尺＝X7 源码钉（零裸抛＋五脸逐张点名）。
+> **X8**（stdout 超 8MB maxBuffer→ENOBUFS 拒形〔code:'ENOBUFS' 串＋killed:true〕
+> 被旧形念成 `exitCode:-1`＋`timedOut:true`＝「跑超时了」的谎；`type huge.log`
+> 〔命令 exit 0〕回包说失败，agent 按失败分支重试/改道）修＝抽共享
+> `execFailReply(err, t0)`（sys.exec/sys.runTests 两 catch 支共吃——顺带 DRY）：
+> 溢出形 `exitCode:null`（没走到退出码那一步——null 也是真话）＋`timedOut:false`
+> ＋`truncated:true`；真超时/普通失败形状原样。⛔ 加 bufferOverflow 字段（契约
+> returns 串两壳同文＝镜像纪律）。尺＝X8 三形直测＋两 catch 支共吃源码钉＋
+> rollbackFacts ④ 失败面钉翻新口径（契约「失败面带 rollback」不变、形状改 spread）。
+> 变异四刀全红全还原净（M1 摘存槽→X4 行为案红〔读 2 遍〕；M2 CSV 支复辟→X5
+> 源码钉红；M3 裸 Error 复辟→X7 源码钉红；M4 摘 overflow 支→X8 溢出形红）。
+> vitest 272 册 3121/3121（+1 册 +7 案）＋cargo 475/0/1（平·纯扩展壳）＋tsc 0
+> ＋ext build 0＋api:doc 零漂移。残余：20 号档余 P3 × 5。
+
+---
+
 ## [R528] — 2026-11-21 manifest 批 X14-X15-X16（zcode-found 20 号档 P3 第二批）
 
 > zcode-found 20 号档「manifest 批」三颗 P3 一批一提交（代码批 `74c8d5a`＋散文批）——
