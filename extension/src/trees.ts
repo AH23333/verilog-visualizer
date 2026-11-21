@@ -44,14 +44,39 @@ function makeItem(n: Node, cmd?: vscode.Command): vscode.TreeItem {
   return item;
 }
 
-/** 打开文件并把视口滚到 `module <名>` 行（与主仓 openAtModule 同语义） */
+/** 打开文件并把视口滚到 `module <名>` 行（与主仓 openAtModule 同语义）。
+ *  R526（21 号档 W5）：裸 indexOf 两颗误命中——搜 `module adder` 会先撞上 `module adder16`
+ *  （前缀同名模块＝跳错行）与注释里的 `// module adder`（注释行冒充定义行）。修法＝
+ *  词边界正则（\b：防前缀同名与 endmodule）＋逐行剥注释后判定（行注释截断＋块注释状态机）。 */
 export async function openAtModule(uri: vscode.Uri, module: string): Promise<void> {
   const doc = await vscode.workspace.openTextDocument(uri);
   const editor = await vscode.window.showTextDocument(doc);
-  const idx = doc.getText().indexOf('module ' + module);
-  if (idx >= 0) {
-    const line = doc.positionAt(idx).line;
-    editor.revealRange(new vscode.Range(line, 0, line, 0), vscode.TextEditorRevealType.InCenter);
+  const re = new RegExp(`\\bmodule\\s+${module.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+  const lines = doc.getText().split('\n');
+  let inBlock = false;                                    // /* … */ 跨行状态机
+  for (let i = 0; i < lines.length; i++) {
+    let s = lines[i];
+    if (inBlock) {
+      const end = s.indexOf('*/');
+      if (end < 0) continue;                              // 整行仍在块注释里
+      s = s.slice(end + 2);
+      inBlock = false;
+    }
+    let code = '';
+    for (let j = 0; j < s.length; j++) {
+      if (s[j] === '/' && s[j + 1] === '/') break;        // 行注释起：余行剥净
+      if (s[j] === '/' && s[j + 1] === '*') {             // 块注释起（可能跨行）
+        const end = s.indexOf('*/', j + 2);
+        if (end < 0) { inBlock = true; break; }
+        j = end + 1;
+        continue;
+      }
+      code += s[j];
+    }
+    if (re.test(code)) {
+      editor.revealRange(new vscode.Range(i, 0, i, 0), vscode.TextEditorRevealType.InCenter);
+      return;
+    }
   }
 }
 
@@ -189,12 +214,22 @@ export class HierarchyTree implements vscode.TreeDataProvider<Node> {
     } : undefined);
     // 右键菜单（view/item/context）的 when 靠它点亮：找到定义的实例才给菜单（提示节点/找不到定义的⛔ 冒充）
     item.contextValue = n.uri ? 'hierarchyItem' : undefined;
+    // R526（21 号档 W6）：view/item/context 只递 TreeItem（Node 的 mod 字段全丢）——菜单
+    // 「打开定义」拿 label 搜＝实例名「u0」（⛔ 模块类型名，搜它＝跳不到定义）。mod 搭
+    // TreeItem 这颗车带出去：openModuleItem 侧优先读它；提示节点/找不到定义的项⛔ 带（菜单也不亮）。
+    if (n.uri) (item as vscode.TreeItem & { mod?: string }).mod = n.mod ?? n.label;
     return item;
   }
 
   async getChildren(el?: Node): Promise<Node[]> {
     if (!el) {
       const editor = vscode.window.activeTextEditor;
+      // R526（21 号档 W8）：活动编辑器开着别的文本文件（README.md 等）＝跟随语言过滤——
+      // ⛔ 落粘滞兜底把上一颗 .v 的层次冒充成当前文件的（VS Code outline 语义：看什么跟什么）。
+      // 粘滞只留 editor 不在的场景（webview/画布激活时 activeTextEditor＝undefined，R160 保留）。
+      if (editor && !isVerilogPath(editor.document.fileName)) {
+        return [{ label: t('当前活动文件不是 Verilog 源码——打开一个 .v/.sv/.vh 文件以查看层次结构'), desc: '', kind: 'hint' }];
+      }
       const uri = editor && isVerilogPath(editor.document.fileName)
         ? editor.document.uri
         : (this._lastVerilogUri && isVerilogPath(this._lastVerilogUri.fsPath) ? this._lastVerilogUri : null);
@@ -414,7 +449,8 @@ export class SandboxTree implements vscode.TreeDataProvider<Node> {
     const uri = n.uri ?? (n.name ? uriOfRel(n.name) : undefined);   // childrenOfLayer 产的叶子带 name，不带 uri
     const item = makeItem(n, uri ? {
       // ⛔ 用 openFile（文本）：`.djs` 的主人是电路画布 custom editor——树点与双击同进画布
-      command: 'vscode.openWith', title: '打开电路画布', arguments: [uri, 'verilogViz.doc'],
+      // （R526·21 号档 W7：title 走 t()——vscode.openWith 的 title 在英文宿主命令面板里露脸）
+      command: 'vscode.openWith', title: t('打开电路画布'), arguments: [uri, 'verilogViz.doc'],
     } : undefined);
     // H1（Q4 裁决 2026-10-17 做角标）：circuits 名单里的 .djs＝主电路，circuit-board 图标在列表里一眼可辨
     if (n.circuit) item.iconPath = new vscode.ThemeIcon('circuit-board');

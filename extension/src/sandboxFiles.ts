@@ -285,7 +285,8 @@ export async function openBindingConfig(context: vscode.ExtensionContext, docUri
   try { await then(vscode.workspace.fs.stat(uri)); }
   catch {
     // Workspace Trust（2026-11-08）：受限模式⛔ 建表（写面拦——缺表这一支全是写）；已有表照开（读面放行）。
-    if (!workspaceWriteTrusted('打开绑定配置（缺表自动建）')) return;
+    // （R526·W19：feature 名走 t()——英文宿主的受限提示里露脸）
+    if (!workspaceWriteTrusted(t('打开绑定配置（缺表自动建）'))) return;
     if (docUri) {
       try {
         const docRel = pathRel(root, docUri);

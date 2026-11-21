@@ -219,10 +219,15 @@ export function activate(context: vscode.ExtensionContext) {
     // 树项点击的两颗落点（trees.ts 的 item.command 引用；⛔ 只引用不注册＝"点了报 command not found"）
     vscode.commands.registerCommand('verilogViz.openModuleAt', (uri, mod) => openAtModule(uri, String(mod))),
     vscode.commands.registerCommand('verilogViz.openFile', (uri) => void vscode.window.showTextDocument(uri)),
-    // 右键菜单里的「打开定义」：view/item/context 只递 Uri/TreeItem，拿⛔ 到我们的字段 ⇒ 模块名从 TreeItem.label 取
+    // 右键菜单里的「打开定义」：view/item/context 只递一颗 TreeItem（实参 a——modules 与
+    // hierarchy 两张菜单共用本命令）。R526·21 号档 W6：层次树的 TreeItem 现在带 mod（模块
+    // 类型名——它的 label 是实例名「u0」，拿 label 搜＝跳不到定义）；ModuleTree 的项没有
+    // mod（label 本就是模块名）⇒ 回落 label，旧行为零变化。
     vscode.commands.registerCommand('verilogViz.openModuleItem', (a: any, b: any) => {
       const uri = menuUri(a) ?? menuUri(b);
-      const mod = String(b?.label ?? a?.label ?? '');
+      const mod = typeof a?.mod === 'string' && a.mod ? a.mod
+        : typeof b?.mod === 'string' && b.mod ? b.mod
+        : String(b?.label ?? a?.label ?? '');
       if (uri && mod) void openAtModule(uri, mod);
     }),
 
@@ -349,7 +354,8 @@ export function activate(context: vscode.ExtensionContext) {
     // 协议步⑥：.vv/ 工程骨架初始化（幂等——已有文件一颗不覆，只补缺）
     vscode.commands.registerCommand('verilogViz.initProject', async (arg: any) => {
       // Workspace Trust（2026-11-08）：建 .vv 骨架＝写面——受限模式拦（⛔ 建完报「已初始化」误导）。
-      if (!workspaceWriteTrusted('初始化 .vv/ 工程骨架')) return;
+      // （R526·W19：feature 名走 t()——英文宿主的受限提示里露脸）
+      if (!workspaceWriteTrusted(t('初始化 .vv/ 工程骨架'))) return;
       const r = await initProject(context);
       void vscode.window.showInformationMessage(r.created.length
         ? t('已初始化 .vv/：{created}{kept}', { created: r.created.map((p) => p.split('/').pop()).join(' + '), kept: r.kept.length ? t('（{count} 个已存在，保持原样）', { count: r.kept.length }) : '' })

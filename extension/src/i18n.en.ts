@@ -30,9 +30,12 @@ export const EN: Record<string, string> = {
   '「{name}」有 {count} 个子部件实例⛔ 录入绑定配置，正靠同名兜底解析：{sample}{more}': '"{name}" has {count} subpart instances ⛔ recorded in the binding config, resolving via same-name fallback: {sample}{more}',
   '写全配置': 'Write all bindings',
   '打开绑定配置': 'Open binding config',
+  // R526（21 号档 W19）：Workspace Trust 闸的 feature 名（英文宿主的受限提示里露脸）
+  '打开绑定配置（缺表自动建）': 'Open binding config (auto-create if missing)',
   '已写全 {count} 条：绑定配置现在是这张电路的完整图景（可打开核对/手改）。': 'Wrote {count} entries: the binding config is now the complete picture of this circuit (open it to verify/edit).',
   '已写全 {count} 条绑定进「{dir}」的 {file}。': 'Wrote {count} binding entries into {file} of "{dir}".',
   '无需写全：{name} 的实例解析记录已是完整状态。': 'Nothing to complete: {name} instance resolution records are already complete.',
+  '初始化 .vv/ 工程骨架': 'Initialize the .vv/ project skeleton',   // R526·W19：Trust 闸 feature 名
   '已初始化 .vv/：{created}{kept}': 'Initialized .vv/: {created}{kept}',
   '（{count} 个已存在，保持原样）': '({count} already existed, left as-is)',
   '工程配置就绪，无需初始化（.vv/project.json 与规则表都在位）。': 'Project config is ready — no init needed (.vv/project.json and rule tables are in place).',
@@ -67,6 +70,7 @@ export const EN: Record<string, string> = {
   '打开文件': 'Open file',
   '未找到定义': 'Definition not found',
   '打开一个 Verilog 源码文件（.v/.sv/.vh）以查看层次结构': 'Open a Verilog source file (.v/.sv/.vh) to see the hierarchy',
+  '当前活动文件不是 Verilog 源码——打开一个 .v/.sv/.vh 文件以查看层次结构': 'The active file is not Verilog source — open a .v/.sv/.vh file to see the hierarchy',   // R526·W8：跟随语言过滤的如实提示
   '多根工作区：层次树只服务第一颗文件夹「{root}」（当前文件在另一颗文件夹）': 'Multi-root workspace: the hierarchy tree only serves the first folder "{root}" (the current file is in another folder)',
   '多根工作区：本扩展只服务第一颗文件夹「{root}」——这颗文件在另一颗文件夹里（在那一颗单开窗口，或调整文件夹顺序）。': 'Multi-root workspace: this extension only serves the first folder "{root}" — this file is in another folder (open that folder in its own window, or reorder the folders).',
   '项目目录还没就绪（先打开一个文件夹）': 'Project folder not ready yet (open a folder first)',

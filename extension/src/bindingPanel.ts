@@ -164,7 +164,8 @@ async function validateBindingTarget(context: vscode.ExtensionContext, instName:
 
 export async function openBindingPicker(context: vscode.ExtensionContext, uri: vscode.Uri, focus?: string): Promise<void> {
   // Workspace Trust（2026-11-08）：本弹窗的全部下落都是写表——受限模式整颗拦（⛔ 让人选完才拒）。
-  if (!workspaceWriteTrusted('部件绑定')) return;
+  // （R526·W19：feature 名走 t()——英文宿主的受限提示里露脸）
+  if (!workspaceWriteTrusted(t('部件绑定'))) return;
   let data = await bindingDataFor(context, uri);
   // 深层行的 key＝根相对前缀（`sub/ctrl.djs::adder`，读侧折叠后的形状）；**进表必须换成
   //   表层目录相对**（`ctrl.djs::adder`）——bindingsForFile 折叠语义按层相对写，两把尺⛔ 混。

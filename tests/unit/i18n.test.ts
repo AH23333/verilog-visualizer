@@ -250,6 +250,28 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
     const extBad = Object.entries(EXT_EN).filter(([, v]) => CJK.test(stripCode(v))).map(([k]) => k);
     expect(extBad, `扩展英文表含 CJK：\n${extBad.join('\n')}`).toEqual([]);
   });
+  // W19（R526·21 号档）：完备性闸的反向半——上面几颗只钉「已走 t() 的键」，钉不住**漏网**：
+  // UI 渲染位写裸中文（W7/W15 同一教训），英文宿主直接读中文且全部既有闸常绿。这颗正扫
+  // 扩展 UI 面九文件：消息/Trust 闸调用的首个实参与渲染键位（title/prompt/label…）的裸
+  // CJK 字面量当场红。机读面（ToolError 信封/审计 note/工具注册表元数据——:192 那颗闸罩）
+  // 不在扫描清单里；清单外新增 UI 文件时这里跟着补。
+  it('W19 反向闸：UI 渲染位的裸中文＝英文宿主直读中文（消息/Trust 实参与渲染键位必须过 t()）', () => {
+    const UI_FILES = ['extension.ts', 'trees.ts', 'examples.ts', 'bindingPanel.ts', 'customEditors.ts',
+      'userToolsView.ts', 'html.ts', 'webviewAssets.ts', 'sandboxFiles.ts'];
+    const bad: string[] = [];
+    for (const f of UI_FILES) {
+      const code = stripComments(readFileSync(join(REPO, 'extension/src', f), 'utf8'));
+      // 臂①：消息/Trust 闸调用的首个实参＝裸 CJK 字面量（t('…') 形不中：'(' 后跟的是 t 不是引号）
+      for (const m of code.matchAll(/(?:showInformationMessage|showWarningMessage|showErrorMessage|setStatusBarMessage|workspaceWriteTrusted)\(\s*(['"])([^'"]*[\u4e00-\u9fff][^'"]*)\1/g)) {
+        bad.push(`${f}: 消息/Trust 闸裸中文——${m[2].slice(0, 40)}`);
+      }
+      // 臂②：渲染键位的值＝裸 CJK 字面量（同上，t( 形不中；标题/占位/标签/描述/工具提示全收）
+      for (const m of code.matchAll(/\b(title|prompt|value|placeHolder|placeholder|label|detail|description|tooltip|text|message)\s*:\s*(['"])([^'"]*[\u4e00-\u9fff][^'"]*)\2/g)) {
+        bad.push(`${f}: 渲染键位「${m[1]}」裸中文——${m[3].slice(0, 40)}`);
+      }
+    }
+    expect(bad, `W19：UI 渲染位裸中文（英文宿主直读中文）——包 t() 并补 extension/src/i18n.en.ts 键：\n${bad.join('\n')}`).toEqual([]);
+  });
   // 重复键闸（B24 教训「'重新加载窗口' 两处登记＝TS1117」）：对象字面量在 tsc 才炸，vitest 跑 import 静默
   // 取末颗——补一颗源码级闸，重复登记当场红（⛔ 靠 tsc 顺手抓）。
   it('英文表源码级无重复键（同键两处登记＝后写的静默赢，前一颗是死键）', () => {
