@@ -528,7 +528,9 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       for (const sh of shapes) {
         const legacyBase = sanitizeRelName(sh.name, 'legacy');
         const content = sh.content;
-        const withExt = /\.[A-Za-z0-9]+$/.test(legacyBase) ? legacyBase : `${legacyBase}.v`;
+        // X2（20 号档）：数字尾段不是扩展名——`adder.2` 此前被当「已有扩展名」原样落盘（不带 .v 打不开）。
+        //   收紧＝扩展名首字符须字母；`top.v`/`a.b2` 照旧原样，`adder.2` 补成 `adder.2.v`。
+        const withExt = /\.[A-Za-z][A-Za-z0-9]*$/.test(legacyBase) ? legacyBase : `${legacyBase}.v`;
         let name = withExt;
         for (let i = 2; taken.has(name.toLowerCase()) || await then(vscode.workspace.fs.stat(vscode.Uri.joinPath(root, ...name.split('/')))).then(() => true, () => false); i++) {
           const dot = withExt.lastIndexOf('.');

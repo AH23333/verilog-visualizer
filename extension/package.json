@@ -311,6 +311,11 @@
         "icon": "$(search)"
       },
       {
+        "command": "verilogViz.auditFlush",
+        "title": "%vv.cmd.verilogViz.auditFlush%",
+        "category": "Verilog Visualizer"
+      },
+      {
         "command": "verilogViz.completeBindings",
         "title": "%vv.cmd.verilogViz.completeBindings%",
         "icon": "$(checklist)"

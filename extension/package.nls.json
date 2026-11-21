@@ -41,6 +41,7 @@
   "vv.cmd.verilogViz.copyPath": "Copy Path",
   "vv.cmd.verilogViz.revealInOS": "Reveal in File Explorer",
   "vv.cmd.verilogViz.auditBindings": "Check Binding Integrity…",
+  "vv.cmd.verilogViz.auditFlush": "Flush Pending Audit Entries",
   "vv.cmd.verilogViz.completeBindings": "Write Complete Binding Config",
   "vv.cmd.verilogViz.initProject": "Initialize Project Config (.vv/)",
   "vv.config.verilogViz.compile.topModule": "Top module name for compilation. Leave empty to use the first module defined in the entry file.",

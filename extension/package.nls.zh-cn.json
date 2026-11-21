@@ -41,6 +41,7 @@
   "vv.cmd.verilogViz.copyPath": "复制路径",
   "vv.cmd.verilogViz.revealInOS": "在磁盘显示",
   "vv.cmd.verilogViz.auditBindings": "检查绑定完整性…",
+  "vv.cmd.verilogViz.auditFlush": "催落待写审计账",
   "vv.cmd.verilogViz.completeBindings": "写全绑定配置",
   "vv.cmd.verilogViz.initProject": "初始化工程配置（.vv/）",
   "vv.config.verilogViz.compile.topModule": "编译的顶层模块名。留空则用入口文件里定义的第一个模块。",

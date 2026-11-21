@@ -15,6 +15,11 @@ export const EN: Record<string, string> = {
   '项目根': 'project root',
   '；另有 {count} 个非本域文件被域限制拦下': '; {count} out-of-domain files were blocked by the domain restriction',
   '已移动 {count} 项到「{dest}」{note}（绑定记录随迁）。': 'Moved {count} items to "{dest}"{note} (binding records move along).',
+  // R527（20 号档 X10/X12）：编译泵 void 补 catch 的上脸句＋树拖拽移动失败的脸
+  '自动重编译失败：{err}': 'Auto-recompile failed: {err}',
+  '补推挂起的编译单失败：{err}': 'Failed to re-push the pending compile job: {err}',
+  '；{count} 项移动失败：{err}': '; {count} item(s) failed to move: {err}',
+  '没有移动任何项：{count} 项移动全失败：{err}': 'Nothing was moved: all {count} item(s) failed to move: {err}',
   '已拖入 {count} 个文件{extra}。': 'Dropped {count} files{extra}.',
   '重命名': 'Rename',
   '删除目录「{name}」？其中含 {count} 个文件；指向目录内文件的部件记录与绑定将一并清除。': 'Delete folder "{name}"? It contains {count} files; part records and bindings pointing into it will be removed too.',

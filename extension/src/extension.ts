@@ -33,7 +33,7 @@ import { freshGrants } from './apiGrants';
 import { initProject } from './vvProject';
 import { flushAudit } from './apiAudit';
 import { uniqueName } from './naming';
-import { executeTool, CALLER_UI, onToolExecuted, toolFailToast } from './toolRegistry';
+import { executeTool, CALLER_UI, onToolExecuted, toolFailToast, toolErrText } from './toolRegistry';
 import { registerFilesystemTools } from './toolsFs';
 import { registerDomainTools, setCompileRunner, loadUserToolsAtStartup } from './toolsDomain';
 import { resetProjectTools } from './userTools';   // 换工程清场（P1-① 同族：工程级 user.* 只认旧根的盘）
@@ -157,14 +157,20 @@ export function activate(context: vscode.ExtensionContext) {
   //   ⛔ 当 TreeView 可写属性赋（TS2339 实测）。
   const moveDropped = async (srcs: vscode.Uri[], destDir: vscode.Uri, skipped: number) => {
     let moved = 0;
+    let failed = 0;
+    let lastErr = '';
     for (const src of srcs) {
       try { await executeTool(context, CALLER_UI, 'fs.move', { src: src.fsPath, destDir: destDir.fsPath }); moved++; }
-      catch { /* 单颗失败不拦整批（错误已告示/已审计） */ }
+      catch (e) { failed++; lastErr = toolErrText(e); }   // X12（20 号档）：拒单计数＋留因——⛔ 再静默吞（全败＝屏幕零反应）
     }
+    // X12：全败也要有脸（参照 doImport 对零写入的专句）；部分败把颗数与原因附在句尾。
+    const failNote = failed ? t('；{count} 项移动失败：{err}', { count: failed, err: lastErr }) : '';
     if (moved || skipped) {
       const destName = rel(projectRoot(context), destDir) || t('项目根');
       const note = skipped ? t('；另有 {count} 个非本域文件被域限制拦下', { count: skipped }) : '';
-      void vscode.window.showInformationMessage(t('已移动 {count} 项到「{dest}」{note}（绑定记录随迁）。', { count: moved, dest: destName, note }));
+      void vscode.window.showInformationMessage(t('已移动 {count} 项到「{dest}」{note}（绑定记录随迁）。', { count: moved, dest: destName, note }) + failNote);
+    } else if (failed) {
+      void vscode.window.showWarningMessage(t('没有移动任何项：{count} 项移动全失败：{err}', { count: failed, err: lastErr }));
     }
   };
   const writeDropped = async (files: Array<{ name: string; bytes: Uint8Array }>, destDir: vscode.Uri, skipped: number) => {
@@ -435,7 +441,11 @@ export function activate(context: vscode.ExtensionContext) {
       refreshTreesDebounced();
       // R160（批1问题H）：外部改盘（agent/Write 直写 .v）⛔ 走编辑器保存事件——此前诊断永远挂旧账。
       //   闭包内的 .v 盘变更补同一脚重编译（lastJob 不在＝从未编译 ⇒ recompileOnSave 自带守卫）。
-      void recompileOnExternalChange(context, uri, ensurePanel);
+      // X10（20 号档）：编译泵 void 调用点补 .catch——ensurePanel 造板失败上脸，⛔ unhandledRejection 零感知。
+      // X10（20 号档）：编译泵 void 调用点补 .catch——ensurePanel 造板失败上脸，⛔ unhandledRejection 零感知。
+      void recompileOnExternalChange(context, uri, ensurePanel).catch((e) => {
+        void vscode.window.showErrorMessage(t('自动重编译失败：{err}', { err: toolErrText(e) }));
+      });
       if (glob.includes('verilogviz')) broadcastBindingsChanged();
     });
     watcher.onDidDelete(() => { refreshTreesDebounced(); if (glob.includes('verilogviz')) broadcastBindingsChanged(); });
@@ -534,7 +544,13 @@ export function activate(context: vscode.ExtensionContext) {
       if (e.affectsConfiguration('verilogViz') || e.affectsConfiguration('editor.fontSize')) broadcastConfigChanged();
     }),
     // `.v` 保存 → 画布开着就自动重编译（verilogViz.compile.autoRecompile，默认开）
-    vscode.workspace.onDidSaveTextDocument((doc) => { if (doc) void recompileOnSave(context, doc, ensurePanel); }),
+    // X10（20 号档）：同族第二颗 void——理由同上（⛔ unhandledRejection）。
+    vscode.workspace.onDidSaveTextDocument((doc) => {
+      if (!doc) return;
+      void recompileOnSave(context, doc, ensurePanel).catch((e) => {
+        void vscode.window.showErrorMessage(t('自动重编译失败：{err}', { err: toolErrText(e) }));
+      });
+    }),
   );
   markActivated('commands-watchers');
   // R344（用户硬尺②）：启动时从设置吃后端那一拍随扩展侧 agent 运行时摘除——
@@ -570,7 +586,11 @@ export function activate(context: vscode.ExtensionContext) {
   markActivated('done');       // 同步体跑完＝活到底（桥等异步补点排在 done 之后，登记簿语义见 activationTrail）
 }
 
-export function deactivate() { }
+/** X11（20 号档）：deactivate 不再是空体——关窗/停用那一刻，内存审计缓冲（30 行/5s 阈值）补一发催落盘：
+ *  agent 打一发写盘→5s 内关窗＝那次写盘没账的丢行窗由此关上。返回 thenable＝宿主会等它（写入窗口争取到）。 */
+export function deactivate(): Thenable<number> {
+  return flushAudit().catch(() => 0);
+}
 
 /* ============ 编译画布 Panel（空态引导；编译单由 compilePanel 推） ============ */
 
@@ -629,7 +649,13 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
   panel.webview.onDidReceiveMessage(async (msg: any) => {
     if (!msg || typeof msg.vvh !== 'string') return;
     // 画布就绪握手（首编译推送被丢的修法，与 doc ready 同族）：ready → 补推挂起的编译单
-    if (msg.vvh === 'push' && msg.op === 'ready') { void flushPendingCompile(context, panel); return; }
+    // X10（20 号档）：同族第三颗 void——补推失败（入口档已删/改名）上脸，⛔ 静默。
+    if (msg.vvh === 'push' && msg.op === 'ready') {
+      void flushPendingCompile(context, panel).catch((e) => {
+        void vscode.window.showErrorMessage(t('补推挂起的编译单失败：{err}', { err: toolErrText(e) }));
+      });
+      return;
+    }
     // R502 A1：画布回执（sim.* 六颗的回程路）——vvh='res' 的信封 ⛔ 走 dispatch，递进 canvasAck
     // 等待表（deliver 自滤 op='canvasAck'＋非空 id；panel 线上行只此一族会发 res）。
     if (msg.vvh === 'res') { deliverCanvasAck(msg); return; }
