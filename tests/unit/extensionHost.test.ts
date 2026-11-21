@@ -141,8 +141,12 @@ describe('装载前提（manifest）', () => {
     expect(resolved).not.toMatch(/%/);   // 解析后不许残留 %（半解析＝真机裸 %key%）
   });
 
-  it('activationEvents 里有 onStartupFinished（⛔ 它，没人调命令时扩展根本⛔ 激活，面板也⛔ 自己弹）', () => {
-    expect(manifest.activationEvents).toContain('onStartupFinished');
+  it('activationEvents 收窄到 workspaceContains（X14：旧 onStartupFinished＝任意工作区启动即全量 activate＋开 MCP 管道；命令/视图/自定义编辑器激活事件由宿主按 contributes 自动生成——engines ^1.100 ≥ 1.74）', () => {
+    expect(manifest.activationEvents, 'onStartupFinished 复辟＝随手开个文本工程又起七棵树＋MCP 管道（X14 正身）').not.toContain('onStartupFinished');
+    expect(manifest.activationEvents, '少 .v 那条＝Verilog 工作区里该激活的也不激活了').toContain('workspaceContains:**/*.v');
+    expect(manifest.activationEvents).toContain('workspaceContains:**/*.sv');
+    expect(manifest.activationEvents).toContain('workspaceContains:**/*.vh');
+    expect(manifest.activationEvents, '.djs 电路文档工程也认本域（树/编译历史要在场，⛔ 只靠 onCustomEditor 兜）').toContain('workspaceContains:**/*.djs');
   });
 
   it('main 指的是那份 esbuild 产物（改打包格式忘了同步这里＝宿主加载一颗⛔ 存在的文件）', () => {
@@ -158,7 +162,10 @@ describe('装载前提（manifest）', () => {
     expect(editorTitle.some((m: any) => m.command === 'verilogViz.compileAndShow'
       && /resourceExtname/.test(String(m.when)) && String(m.when).includes('v|sv'))).toBe(true);
     expect(manifest.contributes.configuration?.properties?.['verilogViz.compile.topModule']).toBeTruthy();
-    expect(manifest.contributes.keybindings?.some((k: any) => k.command === 'verilogViz.compileAndShow' && k.key === 'ctrl+f5')).toBe(true);
+    // X16：ctrl+f5 是宿主「运行而不调试」核心缺省键——.v 工程里夺它＝装了 Verilog 调试器的用户
+    // 按 Ctrl+F5 想跑调试、弹出来的却是画布。改绑 ctrl+alt+f5（宿主无缺省绑定），命令与 when 原样。
+    expect(manifest.contributes.keybindings?.some((k: any) => k.command === 'verilogViz.compileAndShow' && k.key === 'ctrl+alt+f5' && /resourceExtname/.test(String(k.when)))).toBe(true);
+    expect(manifest.contributes.keybindings?.some((k: any) => k.key === 'ctrl+f5'), 'ctrl+f5 复辟＝又去夺核心缺省键（X16 正身）').toBe(false);
     // 片 5-B 起的补面：F7 单步（画布语境）+ 资源管理器右键（新建 Verilog / 编译查看）
     expect(manifest.contributes.keybindings?.some((k: any) => k.command === 'verilogViz.sim.stepOnce' && k.key === 'f7')).toBe(true);
     expect((manifest.contributes.menus?.['explorer/context'] ?? []).some((m: any) => m.command === 'verilogViz.newVerilogFile')).toBe(true);

@@ -70,7 +70,7 @@
   "vv.config.verilogViz.language.label1": "中文",
   "vv.config.verilogViz.language.label2": "English",
   "vv.config.verilogViz.agent.allowShell": "T3 逃生舱开关（R252/#177）：关着（默认）时，MCP 工具 `sys.exec` 在弹审批**之前**就当场拒绝（ALLOW_CLOSED，fail-closed）并说清是开关拦的；打开后每一枪仍要人逐次点头。开关改后下一枪现读生效。⚠ 打开＝允许被批准的 agent 在工程根跑任意命令，风险自担（语义见 docs/AGENT_ARCH_DECISION.md §10）。\n\n⚠ 回退网现状（#178）：每一枪在动盘**之前**先把一行回退点记进审计账（`rollback head=<sha> dirty=<true|false|unknown>`），但程序⛔ 能把工作树还原回去——改坏了要你自己按那行 sha 回溯。没有自动回退时，别放开这颗开关。",
-  "vv.config.verilogViz.agent.backend": "「AI 助手」面板对接哪一颗 coding agent。名单的主人是 `shared/agentBackends.json`；这台机器跑不动的那几颗仍然列在名单里，旁边写着为什么。要指到别的可执行文件＝在启动 VS Code 的环境里设 `VV_AIDER_BIN`／`VV_CLAUDE_BIN`／`VV_NODE`（线上传命令行一律不收，R200／#139）。",
+  "vv.config.verilogViz.agent.backend": "「AI 助手」面板对接哪一颗 coding agent。名单的主人是 `shared/agentBackends.json`；这台机器跑不动的那几颗仍然列在名单里，旁边写着为什么。要指到别的可执行文件＝在启动 VS Code 的环境里设 `VV_AIDER_BIN`／`VV_CLAUDE_BIN`／`VV_NODE`（线上传命令行一律不收，R200／#139）。这颗键仅桌面版生效；VS Code 扩展壳零消费、改了没有反应（R344／X15）。",
   "vv.config.verilogViz.agent.backend.label0": "内置 mock（不起外部进程）",
   "vv.config.verilogViz.agent.backend.label1": "Aider 命令行",
   "vv.config.verilogViz.agent.backend.label2": "Claude Code 命令行",

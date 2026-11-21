@@ -37,7 +37,10 @@
   ],
   "main": "./dist/extension.cjs",
   "activationEvents": [
-    "onStartupFinished"
+    "workspaceContains:**/*.v",
+    "workspaceContains:**/*.sv",
+    "workspaceContains:**/*.vh",
+    "workspaceContains:**/*.djs"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -822,7 +825,7 @@
     "keybindings": [
       {
         "command": "verilogViz.compileAndShow",
-        "key": "ctrl+f5",
+        "key": "ctrl+alt+f5",
         "when": "resourceExtname =~ /\\.(v|sv|vh)$/"
       },
       {
