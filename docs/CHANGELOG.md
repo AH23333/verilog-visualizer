@@ -9,6 +9,38 @@
 
 ---
 
+## [R534] — 2026-11-22 生命周期批 R5-R6（zcode-found 15 号档乙组批二）
+
+> zcode-found 15 号档乙组「生命周期批」两颗 P3 一批一提交（代码批 `10e0c44`＋散文批）——
+> **本批销 R5/R6，15 号档乙组开放 8→6（R7/R8/R11-R13/R15 在册）**：
+> **R5**（CURRENT／LAST_CLAUDE_SESSION 进程级单槽——同进程换根互顶：B 根的 `set_config`
+> 顶掉 A 根的后端选择；B 根的 run `--resume` 到 A 根的 claude 会话；A 根「在场同意」的
+> picked 被 B 根档名白捡——ungated_without_consent 判据跨根污染）修＝两槽改**按根分槽**
+> （`CURRENT: Mutex<Vec<(PathBuf, AgentConfig)>>`＋`LAST_CLAUDE_SESSION:
+> Mutex<Vec<(PathBuf, String)>>`——Vec 而非 HashMap：const 静态初始化撞 1.77 MSRV）：
+> 新 `picked_at(root)`＋`claude_resume_sid(slots, cwd)`（根等＋非空过滤）纯判据；
+> `set_config` 签名改 `set_config(root, args)`（protocol.rs:9973 同步改；拒单臂在动槽前
+> return＝「半个配置」旧闸不动）；捕获臂 retain+push `(cwd.clone(), found)`；effective
+> 改 `effective_with(picked_at(root), root)`；run 的 picked 改 `picked_at(&cwd)`。
+> 分槽键＝工程根（agentHost.ts:141 每轮 `newSessionId()`——panel sid 每轮新造当链键会杀
+> F3 resume）；同根双窗单进程不可达（单窗 app）——留档注记，真修需 RPC 带窗标识。
+> **R6**（prompt 本体零帽——现场块 12000 字帽护不住 argv 总长，Windows 32767 上限 spawn
+> 失败；失败文案一律指路 PATH＝误归因）修＝新 `prompt_arg_cap()`（windows 30_000／else
+> 1_000_000）＋`cap_prompt_arg(prompt, cap)`（chars().take() 截＝CJK 码点边界安全，尾带
+> 说破句）——run 里 prompt 组装后接帽、thread 内 ✂ emit 上屏说破（⛔ 悄悄截）；新
+> `spawn_failure_hint(e)`（NotFound→PATH 指路／raw_os_error 206→「命令行超 Windows 32K
+> 上限」按真因说／else 报类别＋码）；spawn Err 臂改 `format!("启动 agent 失败: {e}——{hint}")`。
+> 尺＝cargo 两新案（r5_slots_scoped_per_project_root：纯判据四断言＋真全局双根互不顶＋
+> 拒单后本根/别根槽完好＋wiring 源码钉两钉；r6_prompt_cap_and_honest_spawn_failure_hint：
+> 帽内原样＋30_001 CJK 截/恰帽放行/帽值不变式＋失败文案三类别＋wiring 三钉）＋既有
+> agent_config_refuses 案随新签名翻新。变异四刀全红全还原净（M1 摘 claude_resume_sid 根
+> 判据→r5 红；M2 摘 picked_at 根判据→r5 红；M3 cap_prompt_arg 帽放宽 usize::MAX→r6 红
+> 〔初刀 `< 0 ||` 恒假＝无效刀不算数——已换真刀〕；M4 spawn_failure_hint 摘类别判据→r6 红）。
+> cargo **481/0/1**（基线 479/0/1 → +2 案）＋vitest **275 册 3181/3181**（案数平·零 TS
+> 改动）＋`pnpm build` 0（55.80s）＋ext build 0＋api:doc 0——五闸全绿。
+
+---
+
 ## [R533] — 2026-11-22 NDJSON 纪律批 R3-R4（zcode-found 15 号档乙组批一）
 
 > zcode-found 15 号档乙组「NDJSON 纪律批」两颗 P3 一批一提交（代码批 `7b7f1e6`＋散文批）——
