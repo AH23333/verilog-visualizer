@@ -3,14 +3,16 @@
 - 审查快照：分支 `agent` · HEAD `a5c2e03`（R513+）· 2026-11-20
 - 口径：**绝对只读**；防重复基线＝13(V)/16(U)/17(M)/05(P) 及 01/07/12/18/21 号档已报编号不复报；U1（IME）/V14-2（aria）/18-C3/C4/C10/07-P2-08/09/05-P2-1/2/10 的家族锚点只引用不立条
 - 方法：search.rs 替换引擎本体（05-P2-2 深挖）＋SandboxFileTree/SandboxToolbar/SettingsDock＋annotationCell/sandboxCellMenu/sandboxCatalog/deviceParams＋DocApp 本体状态机＋Home/CommandPalette/KeybindingsView/RenameReview＋useTransientNote/noticeService 基建
-- **本版更新：R521 销账注记（2026-11-21）**——在岗代理已把本档 **五颗 P2（G1/G2/G5/G6/G11）一批施工销账**（R521 一批一提交 `66164cc`，变异七刀全红全还原；施工档＝wb-found 68 号）；本档 **P2 至此清零**，余 P3 × 11
-- **总计 16 条：P2 × 5（R521 后全销：G1/G2/G5/G6/G11），P3 × 11**
+- **本版更新：R522 销账注记（2026-11-21）**——在岗代理已把本档 **四颗 P3（G3/G4/G7/G8「家族闸双标批」）一批施工销账**（R522 一批一提交 `14bd277`，变异十刀全红全还原；施工档＝wb-found 69 号）；本档 **只剩 P3 × 7**
+- **总计 16 条：P2 × 5（R521 全销：G1/G2/G5/G6/G11），P3 × 11（R522 销四颗：G3/G4/G7/G8，余 × 7）**
 
 ## 总评（组件层总体判断）
 
 这一批文件比 IdeShell/树/推送链三面明显**更成熟一代**：帽、闸、诚实脸的纪律密度高（搜索四帽逐颗点名、replace UI 的 busy+stale 双闸、noticeService 的 N2/挤帽修都落了地、导出三脸两壳同构），16 号档「最脆＝IdeShell effect 网」的病灶在这批文件里没有镜像。**但两条结构性裂缝恰好长在「删除/重建类不可逆动作」的排序上**：reconfigureCell 先删后建（G6）与 replace_at 半途 Err 丢 batchId（G1）是同一个形状——**破坏性一步先走、回执腿后走且失败时断**，两处都靠「用户自己发现＋自己 Ctrl+Z/上一版」兜底；与第五轮画布面「最脆是 faithful 还原链的缺角」同一谱系：主干纪律在线、失败半环没接。第二圈裂缝是「同语义两套入口双标」：行内铅笔 vs 对话框（G5 值全路径、G7 闸双标、G8 一臂有脸一臂哑）、dockview 背景页的捕获态（G11）——凡是同一件事有两条入口的地方，就有一条是半成品。search.rs 替换引擎本体：帽与撤销包设计是全仓写面里最完整的一套（210 档全量撤销测试在案），新抓的三颗全是**失败/并发半环**（G1/G2/G3）而非主干语义，G2 的 lossy 写回是唯一「悄悄改坏用户数据」级的。
 
 > **R521 注记**：五颗 P2 已收口——G1（replace_at 单档写炸折 Ok 信封：`truncatedReason:"error"`＋`failedFile`/`failedReason` 点名＋`batchId` 照递；SearchView 吃信封＝撤销照挂＋照旧重搜，附带脸「catch 后不重搜」一并消解）＋G2（⛔ lossy 写回——严格解码失败＝`Ok(None)` 跳读，与超帽/二进制/读不动同桶）＋G5（铅笔塞 baseName＋handleFileRenameCommit 剥路径段＝行内改名只收叶子名，上/下游双闸）＋G6（reconfigureCell 失败回灌＋菜单 17 处重建臂统一 `rebuildOrSay` 验空＋applyBusDialog 验空）＋G11（捕获态 `onDidVisibilityChange`/`onDidActiveChange` 双闸随 dockview 面板失活退场）一批落（`66164cc`，wb-found 68 号）；本档 P2 至此清零，16 条只剩 P3 尾巴。
+
+> **R522 注记**：四颗 P3「家族闸双标批」收口——G3（起批/撤销双临界区：`UNDO_BATCH_THREAD_LOCK` 线程闸＋`.vv/undo-batch.lock` OS 锁＋盘扫起号＋`UNDO_BATCH_FLOOR` 只升不降；`replace_in_file` 末参带 `UndoBatch`，`undo_replace_batch` 入口自持——落法取临界区锁而非排期里的「占位一步」，目标等价机件更省；M6 undo-edit TOCTOU 不在本刀射程）＋G4（盖回每 rel `api_rel`＋`refuse_link_escape` 双闸，拦下进 failed 点名「撤销包里的 {rel} 可疑：」，⛔ 一颗坏档整单拒；锁失败＝IO_ERROR）＋G7（四口过 `V_SB_NAME`：行内铅笔 file/folder、handleSaveGate、右键存部件——G5 leaf 剥离保留为纵深）＋G8（renameFolder 回 bool：撞名 false 点名 toast、no-op true 判在撞名之前；次角留观察）一批落（`14bd277`，wb-found 69 号）；本档 16 条只剩 P3 × 7。
 
 ## 一、src-tauri/src/search.rs——替换引擎本体（05-P2-2 深挖）
 
@@ -32,10 +34,14 @@
 
 ### G3【P3·并发】双 replace 批互撕撤销包：begin_undo_batch 清整棵根＋跨进程号归 1
 
+> ✅ **R522 销账**（提交 `14bd277`）：起批/撤销双临界区——线程闸（`UNDO_BATCH_THREAD_LOCK`，同进程双窗起批串行化）＋OS 锁（`.vv/undo-batch.lock` 字节锁，跨进程互斥）＋盘扫起号＋`UNDO_BATCH_FLOOR` 只升不降（外来残余包 id=3 ⇒ 新批 >3；零写批后地板不回退）。`replace_in_file` 末参带 `UndoBatch`（起批失败折「这一枪没写盘」进信封），`undo_replace_batch` 入口自持同一临界区（⛔ 与在飞起批赛跑撕账）。落法取「临界区」而非「占位一步」：目标等价（清树只在临界区内发生），机件更省。证人＝cargo 新测试 3：盘扫号地板（`undo_batch_ids_scan_the_disk_not_the_process_counter`）＋批等批（`a_later_batch_waits_for_the_in_flight_one`，A 持柄 B 阻 500ms）＋undo 等批（`undo_waits_for_the_in_flight_batch`）；变异 M-G3a/b/c 全红。M6（undo-edit TOCTOU，33 号档）不在本刀射程。
+
 - 证据：`search.rs:482-488`（全程无引擎级串行化——SNAP_WRITE_LOCK 只护单次写，不护「begin→包→写」序列）× snapshots.rs:378-382（begin＝remove_dir_all 整树＋进程内单调号「重启归 1」:374-375）。① 同进程双窗：A 批写到一半，B begin **清掉 A 已记的写前字节** ⇒ A 回包 batchId 只罩得住尾巴档——search.rs:758 测试钉死的承诺在并发脸下静默失效。② 双进程同根：两进程 UNDO_BATCH_SEQ 都从 1 起号，A 的 undo(batchId=1) 可命中 B 的包＝**顶名退**（盖回的不是 A 的写前正文，回包 restored 照报成功）。
 - 触发：两窗/两实例各点一次「全部替换」＋时间窗重叠（大批秒级窗口足够）。参照：M6（undo-edit 单槽 TOCTOU）同族——begin 改「查空＋占位一步」（claim_seq_slot:65-80 现成形状）或 deskLocal 臂加工程级互斥。
 
 ### G4【P3·家族闸】undo 盖回写面无 junction 闸＋包内 rel 不验路径——05-P2-1 家族的 R501 第二调用点，且「信任自家包」政策同函数双标
+
+> ✅ **R522 销账**（提交 `14bd277`）：盖回循环每 rel 双闸——先 `api_rel`（词法：混写段/`..` 点名）再 `refuse_link_escape`（真路径：根内 junction/symlink 真落点在工程外拒），拦下进 failed 点名（「撤销包里的 {rel} 可疑：」前缀，⛔ 一颗坏档整单拒——与尺寸自验同信任级）；撤销临界区锁开不成＝IO_ERROR 照实拒。证人＝cargo 新测试 2：`\u{0430}bc.v` 混写点名＋good.v 照回（`undo_refuses_lexically_suspect_rels_from_a_tampered_bundle`）＋mklink /J 逃根点名＋根外 SENTINEL 一字不动（`undo_refuses_link_escape_targets_from_a_tampered_bundle`）；变异 M-G4a/b 全红。
 
 - 证据：`search.rs:555` write_with_snapshot(root, &target, &bytes)——rel 来自撤销包目录树，全函数无 refuse_link_escape；:538-541 注释自钉「包是我们自己写的 ⛔ 再当不可信输入重验」，但同函数却对包内文件**验了尺寸**（:551-553）——「不信任」与「信任」同函数各取一半。且 write_with_snapshot 的判据是词法 strip_prefix（snapshots.rs:89-91）：手改包里塞 `..` 段可穿根落盘。
 - 触发：包被手改/被 M1 族写面投毒＋用户按撤销。可达链长＝P3；家族普查（05-P2-1 只点名 :419）没把 R501 新增的这处写面收进名册。修法：盖回前 refuse_link_escape 一行＋包 rel 过 api_rel 同款词法闸（与尺寸自验对齐）。
@@ -64,10 +70,14 @@
 
 ### G7【P3·命名闸双标】行内改名/自定义门名/「保存为部件」三处无 V_SB_NAME——同一棵树里对话框路径有闸、铅笔路径裸奔
 
+> ✅ **R522 销账**（提交 `14bd277`）：四口统一过 V_SB_NAME——行内铅笔 file 臂（handleFileRenameCommit）/folder 臂（handleFolderRenameCommit）、工具栏 handleSaveGate（setGateError 落地前最后一道）、右键「保存为部件」（sandboxCellMenu save-part onCommit→ctx.showToast）；`a:b`/`*?`/`<>|`/内部 `/` 照拒；R521 G5 的 leaf 剥离保留为纵深。证人＝vitest r522familyGates G7 行为案 4（坏名 `a:b`/路径 `sub/x`/好名 `half_adder`/空名）＋源码钉（两口 `const verr = V_SB_NAME(name);`＋sverr 两钉）；变异 M-G7a/b/c 全红。
+
 - 证据：对话框路径全带闸（SandboxCanvas.tsx:3209/3229/3247/3251/3257/3288/3292 askFs validate: V_SB_NAME）；裸奔三处——①行内铅笔改名 SandboxFileTree.tsx:200/261→handleFileRenameCommit:3049-3050（只 trim）；②工具栏自定义门名 handleSaveGate:2826-2827（只 trim）；③右键「保存为部件」sandboxCellMenu.ts:385-393→SandboxCanvas.tsx:1410-1420 直接 saveGateFromCellsToFolder。`a:b`/`*?`/`<>|` 原样进 store 与**部件名/celltype**——部件名带 `/` 会在 buildFolderTree（SandboxFileTree.tsx:50-76 按 `/` 切）里裂成目录＋文件、绑定/解析按名查找的面翻面（store.rename 的 `foo/bar` 跨目录写法是**半支持**——store:254 自钉）。
 - 参照：13 号档 V4-3 同族——沙盒独立实现的另一半；修法同刀：三处入口统一过 V_SB_NAME（catalog 现成判据）。
 
 ### G8【P3·静默 no-op】文件夹改名撞已有名＝renameFolder 静默 return，两条改名入口都无脸
+
+> ✅ **R522 销账**（提交 `14bd277`）：renameFolder void→boolean 回值说话——撞名 false（真失败）＋no-op true（「a/b」改「b」＝newPath 与 oldPath 相等，判在撞名**之前**，⛔ 把「改成自己的名字」误报成「已有同名文件夹」）；handleFolderRenameCommit 拿 false ⇒ toast 点名（en.ts 新键「重命名文件夹失败：已有同名文件夹」），no-op＝true 照常走完同步（⛔ 假失败 toast）。次角（改成与现有**文件**同名不拦）留观察项。证人＝vitest r522familyGates G8 行为案 3（撞名 false/no-op true/真改 true＋文件随迁）＋源码钉；变异 M-G8a/b 全红。
 
 - 证据：`sandboxStore.ts:304` `if (loadFolders().includes(newPath)) return;`——**返回 void**；handleFolderRenameCommit（SandboxCanvas.tsx:3082-3088）调完不看回值、无条件 syncAfterFsOp、无 toast。触发：把 a 改名成已存在的 b＝什么都没发生屏幕零声。对照 N1 修刀：move 臂已回 bool＋按回值说话（store:358），**rename 臂漏了同一刀**。次角：拒绝判据只查文件夹集，改成与现有文件同名不拦。修法：renameFolder 回 bool＋两臂按回值 toast。
 
@@ -121,5 +131,5 @@
 2. ~~**G6（P2·先删后建）**：spawn 成功后再摘老器件＋八处臂验 null——「谎成功＋东西没了」根治~~ ✅ 销（R521 `66164cc`，wb-found 68 号——落法取「失败回灌」：同 id addCell 撞键不可行，失败原样放回）
 3. ~~**G5（P2·行内改名全路径）**：value 改 baseName 一行——R40 主打入口的静默再嵌~~ ✅ 销（R521 `66164cc`，wb-found 68 号——上/下游双闸）
 4. ~~**G11（P2·捕获态冻结）**：可见性闸——「键盘突然全坏」根治~~ ✅ 销（R521 `66164cc`，wb-found 68 号——visibility/active 双闸）
-5. **G3/G4/G7/G8（P3·家族闸双标）**：M6/G4/G7/G8 同刀（占位一步＋junction 闸＋V_SB_NAME 统一＋回 bool）
+5. ~~**G3/G4/G7/G8（P3·家族闸双标）**：M6/G4/G7/G8 同刀（占位一步＋junction 闸＋V_SB_NAME 统一＋回 bool）~~ ✅ 销（R522 `14bd277`，wb-found 69 号——G3 落法取临界区锁而非占位一步：线程闸＋OS 锁＋盘扫号地板，目标等价机件更省；M6 undo-edit TOCTOU 在 33 号档射程，不在本刀）
 6. **P3 其余**：G9 帽诚实折头·G10 第三还原路·G12 失败点名·G13 回执半环·G14 三脸顺次排·G15 收编迁 hook

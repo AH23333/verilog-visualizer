@@ -9,6 +9,70 @@
 
 ---
 
+## [R522] — 2026-11-21 家族闸批 G3-G4-G7-G8（zcode-found 22 号档「家族闸双标批」）
+
+> zcode-found 22 号档四颗 P3 一批一提交（代码批 `14bd277`＋散文批）——
+> 22 号档 16 条只剩 P3 × 7（G9-G16）：
+> **G3**（双 replace 批互撕撤销包——begin_undo_batch 清整棵根＋进程号「重启
+> 归 1」：① 同进程双窗 B 的 begin 清掉 A 在飞包的写前字节 ⇒ A 回包 batchId
+> 只罩得住尾巴档；② 双进程同根两进程都从 1 起号 ⇒ A 的 undo(1) 命中 B 的包
+> ＝顶名退还报成功）修＝起批/撤销**双临界区**（`UNDO_BATCH_THREAD_LOCK`
+> 线程闸〔static Mutex，`unwrap_or_else(|p| p.into_inner())` 防毒化〕＋
+> `.vv/undo-batch.lock` OS 字节锁〔std File::lock，append.lock AG-H1 先例〕
+> ＋盘扫起号∩`UNDO_BATCH_FLOOR` 只升不降〔外来残余包 id=3 ⇒ 新批 >3；零写
+> 批后地板不回退〕；`replace_in_file` 末参带 `UndoBatch`——起批失败折「这一
+> 枪没写盘」进信封；`undo_replace_batch` 入口自持同一临界区〔⛔ 与在飞起批
+> 赛跑撕账〕；落法取临界区锁而非排期里的「占位一步」——目标等价机件更省）。
+> 尺＝cargo 3 新：`undo_batch_ids_scan_the_disk_not_the_process_counter`（外
+> 来包 id=3→新批>3＋零写批后地板不回退）＋`a_later_batch_waits_for_the_
+> in_flight_one`（A 持柄 B 阻 `recv_timeout(500ms)` Err(Timeout)＋A 包在飞
+> 不被清＋放柄后 idb>ida）＋`undo_waits_for_the_in_flight_batch`（undo 阻闸
+> ＋放柄后 restored=1）＋roundtrip 适配新 drop 纪律（`let bid = b.id;` 先存
+> 后 drop——E0382 坑）。
+> **G4**（undo 盖回写面无 junction 闸＋包内 rel 不验路径——「信任自家包」
+> 与同函数的尺寸自验双标；手改包 `..` 段可穿根、根内 junction 真落点可逃根
+> 外——05-P2-1 家族的 R501 第二调用点）修＝盖回循环每 rel 双闸：先
+> `api_rel`（词法：混写段/`..`）再 `refuse_link_escape`（真路径：根内
+> junction/symlink 真落点在工程外拒），Err 进 failed 点名（「撤销包里的
+> {rel} 可疑：」前缀，⛔ 一颗坏档整单拒——与尺寸自验同信任级）；撤销临界
+> 区锁开不成＝IO_ERROR 照实拒。尺＝cargo 2 新：`undo_refuses_lexically_
+> suspect_rels_from_a_tampered_bundle`（`\u{0430}bc.v`→failed 含「混写」＋
+> good.v 照回）＋`undo_refuses_link_escape_targets_from_a_tampered_bundle`
+> （#[cfg(windows)] mklink /J：failed 含「链接」＋根外 SENTINEL 一字不动；
+> mklink 失败 eprintln＋skip 诚实跳过——⛔ 假红 ⛔ 假绿）。
+> **G7**（行内铅笔 file/folder、工具栏自定义门名、右键「保存为部件」四口
+> V_SB_NAME 裸奔——同一棵树里对话框路径 askFs 有闸、这四口原样进 store 与
+> 部件名/celltype）修＝四口统一 `const verr = V_SB_NAME(name); if (verr) {
+> showToast(verr); return; }`（handleSaveGate 用 setGateError 落地前最后一
+> 道；sandboxCellMenu save-part onCommit 用 ctx.showToast）；`a:b`/`*?`/
+> `<>|`/内部 `/` 照拒；R521 G5 leaf 剥离保留为纵深；handleFolderRenameCommit
+> 参数 t→tgt（与 i18n `t` 遮蔽）。尺＝r522familyGates G7 行为案 4（坏名
+> `a:b`/路径 `sub/x`/好名 `half_adder`/空名，fake ctx 照 r521failClosed 体
+> 例）＋源码钉（两口 verr count=2＋sverr 两钉＋G5 `split('/').pop()` 正钉）。
+> **G8**（文件夹改名撞已有名＝renameFolder 静默 return void——把 a 改名成
+> 已存在的 b 什么都没发生屏幕零声；对照 N1 修刀 move 臂已回 bool，rename 臂
+> 漏同一刀）修＝`renameFolder(…): boolean` 回值说话——撞名 false（真失败）
+> ＋no-op true（「a/b」改自己的叶子「b」＝newPath 与 oldPath 相等，判在撞名
+> **之前**，⛔ 把「改成自己的名字」误报成「已有同名文件夹」＝G8 主病）；
+> handleFolderRenameCommit 拿 false ⇒ toast 点名（en.ts 新键「重命名文件夹
+> 失败：已有同名文件夹」），no-op＝true 照常走完同步（⛔ 假失败 toast）。
+> 尺＝r522familyGates G8 行为案 3（撞名 false/no-op true/真改 true＋文件随
+> 迁，memLS 桩照 gateSystemSavePart 体例）＋源码钉。
+> writeSites 名册同批改号（名册 735 纪律）：G3 新锁档 snapshots.rs 源内序
+> 12（`.vv/undo-batch.lock`——同 append.lock／prune 锁柄族 net=skip，网自己
+> 的握手柄 ⛔ 是作品）⇒ 原 n12（undo bundle）/n13（undo edit）改号 13/14，
+> 跨档散文引用同批改——五闸第一次跑 vitest 红在这里＝尺抓设计兑现（新写路
+> 径要当场归类）。
+> 变异十刀全红全还原净（M-G3a 还原进程计数器→盘扫红；M-G3b 拆双闸→批等批
+> 红〔⚠ Windows LockFileEx 按柄不按进程：只摘线程闸同进程 B 仍被 OS 锁挡
+> ＝假绿，刀必须双闸全摘〕；M-G3c undo 入口不进临界区→undo 等批红；M-G4a
+> 摘 api_rel→混写红；M-G4b 摘 refuse_link_escape→junction 红；M-G7a/b/c
+> 摘三口闸→钉红/行为案红；M-G8a 撞名照走→行为案红；M-G8b 回值不看→源码钉
+> 红）。vitest **265 册 3058/3058**（R521 基线 264/3049 → +1 册 +9 案）＋
+> cargo **475/0/1**（+5）＋`pnpm build` 0＋ext build 0＋api:doc 零漂移。
+> 残余注记：M6（undo-edit TOCTOU，33 号档）不在本刀射程；G8 次角（改成与现
+> 有文件同名不拦）留观察。
+
 ## [R521] — 2026-11-21 组件/搜索批 G1-G2-G5-G6-G11（zcode-found 22 号档 P2 全清）
 
 > zcode-found 22 号档五颗 P2 一批一提交（代码批 `66164cc`＋散文批）——
