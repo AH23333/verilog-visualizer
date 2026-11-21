@@ -50,7 +50,7 @@ describe('回退点那句（#178 第一件）：一句主人、两壳同文、�
     const rs = read('src-tauri/src/mcpserver.rs');
     expect(shell, '探针定义了而 handler ⛔ 叫＝回退点永远是 null（恒真的一句假话）').toContain('const rollback = await probeRollback(cwd)');
     expect(shell.match(/return \{ exitCode: 0[\s\S]*?\};/)?.[0] ?? '', '成功那面没带 rollback＝agent 拿不到位置').toContain('rollback');
-    expect(shell.match(/return \{\n\s*exitCode: typeof e2[\s\S]*?\};/)?.[0] ?? '', '失败那面（超时/非零退出）没带 rollback＝坏的那一枪反而没说位置').toContain('rollback');
+    expect(shell, '失败那面（超时/非零退出）没带 rollback＝坏的那一枪反而没说位置（R529/X8 起失败支共吃 execFailReply，rollback 随回包另拼）').toContain('return { ...execFailReply(err, t0), rollback };');
     expect(registry, '进账那句没吃主人＝两壳各写一遍（note 走 noteBits：回退点那句＋工程外标）').toContain('const noteBits = [rollbackNoteOf(out),');
     expect(registry, '进账行仍把 noteBits 上账（回退点那句⛔ 被无标折丢）').toContain("audit(approved ? 'approved' : 'auto', noteBits.length ? noteBits.join('；') : undefined);");
     expect(registry, '主人 import 不在场＝上一行是抄来的字面串').toContain("from '../../shared/rollbackFacts'");

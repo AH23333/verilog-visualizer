@@ -9,7 +9,7 @@ import * as vscode from 'vscode';
 import { registerTool, argUri, argUriScoped, argUriScopeOf, assertNotDisaster, outsideMark, outsidePermNow, ToolError } from './toolRegistry';
 import { broadcastBindingsChanged, projectRoot } from './dispatch';
 import { rootRel } from './verilogDomain';
-import { writeWithSnapshotFs, snapshotBeforeDelete, collectDeleteSnapshot } from './snapshots';   // R280／#179＋删除留版（2026-11-04）
+import { writeWithSnapshotFs, snapshotBeforeDelete, collectDeleteSnapshot, type DeleteCollect } from './snapshots';   // R280／#179＋删除留版（2026-11-04）
 import { integrityDirHit } from '../../shared/projectScan';
 import {
   moveToFile, renameEntry, deleteEntry, importFromUris, duplicateFile, duplicateFolder,
@@ -53,6 +53,11 @@ const uriOut = (u: vscode.Uri): { uri: string } => ({ uri: u.fsPath.replace(/\\/
  *  R515（17 号档 M1·扩展臂）起 export：dispatch.ts 的 saveExportFile 非交互臂吃同一颗帽
  *  （桌面 save_export_at 的 TEXT_WRITE_CAP 对位）——帽值单源，⛔ 在 dispatch 再抄一份。 */
 export const TEXT_WRITE_CAP = 2048 * 1024;
+
+/** R529/X4：fs.delete 的单槽备忘——approvalWhen 收完的删除留版收集暂存这里，handler 键中即复用
+ *  （免弹路径里预检与留版本就毫秒级相邻，重读一遍盘＝双倍读＋读间漂移窗）；单槽＝只认最后一发
+ *  预检，键不中/直调 handler＝回退现收集（并发与旁路的下落照旧，⛔ 谎报快照）。 */
+let fsDeletePrecheck: { uri: string; collect: DeleteCollect } | undefined;
 
 /** 上账入口（activate 调一次；重复调用幂等跳过）。 */
 export function registerFilesystemTools(): void {
@@ -153,8 +158,9 @@ export function registerFilesystemTools(): void {
         if (perm === 'ask') return { outside: s.rel };
         return { note: t('目标在工程外（逃生舱）：{detail}', { detail: `删除 ${s.rel}（进回收站）` }) };   // auto：破坏性逐枪
       }
-      const { degraded } = await collectDeleteSnapshot(s.uri, rootRel(projectRoot(ctx), s.uri).split('/'));
-      if (degraded) return { note: t('快照不可用：{why}——删这颗没有回退网兜底', { why: degraded }) };
+      const collect = await collectDeleteSnapshot(s.uri, rootRel(projectRoot(ctx), s.uri).split('/'));
+      fsDeletePrecheck = { uri: s.uri.toString(), collect };   // R529/X4：暂存给 handler 同一发复用（毫秒级窗口，新鲜度无损）
+      if (collect.degraded) return { note: t('快照不可用：{why}——删这颗没有回退网兜底', { why: collect.degraded }) };
       return undefined;   // 工程内＋快照可用＝免弹
     },
     handler: async (ctx, a) => {
@@ -162,8 +168,11 @@ export function registerFilesystemTools(): void {
       if (!scope.outside) refuseExcludedDirsRel(scope.rel, 'fs.delete', '删');   // 跳目录闸（桌面 L1968 同臂；isOwnUi 豁免路的兜底）
       await statOrNotFound(scope.uri, scope.rel, 'fs.delete', '删');   // 在场判（桌面 L1970 同臂；旧形 fs.delete 裸抛折 HANDLER_ERROR＝顶缸）
       // 先留版再删（免弹窗的前提）；降级情形（approvalWhen 没拦到的路径＝isOwnUi 豁免/直调）也照删——
-      // 那些路径有人在场，回包 degraded 说透（⛔ 静默没网兜底）。
-      const shot = await snapshotBeforeDelete(scope.uri);
+      // 那些路径有人在场，回包 degraded 说透（⛔ 静默没网兜底）。R529/X4：approvalWhen 那遍收集经
+      // 单槽备忘复用（键不中＝并发/旁路/降级窗口，回退现收集——双倍读是浪费，谎报快照才是事故）。
+      const pre = fsDeletePrecheck;
+      fsDeletePrecheck = undefined;   // 键中与否都清槽——handler 已动，旧收集一律视为过期
+      const shot = await snapshotBeforeDelete(scope.uri, pre !== undefined && pre.uri === scope.uri.toString() ? pre.collect : undefined);
       await deleteEntry(ctx, scope.uri);
       broadcastBindingsChanged();
       return { ok: true, snapshot: shot.seq, ...(shot.degraded ? { snapshotDegraded: shot.degraded } : {}), ...outsideMark(scope) };
@@ -233,8 +242,10 @@ export function registerFilesystemTools(): void {
     },
     handler: async (ctx, a) => {
       const sources = (Array.isArray(a.sources) ? a.sources : []).map((s) => argUri(s, projectRoot(ctx)));
-      // exts 双形态收货：JSON 数组（agent 正形态）或 csv 串（容错）
-      const exts = Array.isArray(a.exts) ? a.exts.map(String) : (a.exts ? String(a.exts).split(',') : undefined);
+      // R529/X5：exts 只认 JSON 数组——非数组形在进 handler 前已被执行器的 badTypePaths 类型闸
+      // 拒成 BAD_ARGS（schema type:'array'），旧 CSV 串容错支是类型闸之外够不着的死支，摘除
+      // （R262：注释跟实现走，⛔ 留着「或 csv 串」骗下一颗读的人）。
+      const exts = Array.isArray(a.exts) ? a.exts.map(String) : undefined;
       // ⚠ 只判 destDir（D1-改）：sources 天然在工程外——这颗工具的语义就是把外部文件复制进来
       const destScope = argUriScoped(a.destDir, projectRoot(ctx), 'fs.import', 'destDir');
       // 跳目录闸在落笔前面（⑧ 两壳同批补；桌面 fs_import_tool 同臂）——R474：destDir＝工程根是正当落点

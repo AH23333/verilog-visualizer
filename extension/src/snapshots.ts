@@ -88,10 +88,15 @@ async function prune(snapRoot: vscode.Uri): Promise<void> {
   }
 }
 
+/** R529/X4：删除留版收集的形状出口——fs.delete 的 approvalWhen 预检与 handler 留版本是
+ *  同一发 executeTool 里的两遍全量读盘；两处经单槽备忘共享**同一次**收集（形状只有这颗主人，
+ *  ⛔ 各写一套探针）。 */
+export type DeleteCollect = { items: Array<{ segs: string[]; bytes: Uint8Array }>; degraded: string | null };
+
 /** 删除留版的字节收集（快照不可用判定唯一主人——`snapshotBeforeDelete` 与 fs.delete 的
  *  approvalWhen 预检同吃，⛔ 各写一套探针）。目录＝递归逐文件；任一成员留不了版＝整颗降级
  *  （快照不完整＝回退网有洞，比不留更坏）。 */
-export async function collectDeleteSnapshot(target: vscode.Uri, rel: string[]): Promise<{ items: Array<{ segs: string[]; bytes: Uint8Array }>; degraded: string | null }> {
+export async function collectDeleteSnapshot(target: vscode.Uri, rel: string[]): Promise<DeleteCollect> {
   const items: Array<{ segs: string[]; bytes: Uint8Array }> = [];
   const walk = async (uri: vscode.Uri, segs: string[]): Promise<string | null> => {
     let st: { size: number; type?: number } | null = null;
@@ -130,13 +135,15 @@ export async function collectDeleteSnapshot(target: vscode.Uri, rel: string[]): 
  *  调用方再删。语义与写前快照同族：无工作区／根外＝透传（那颗⛔ 是这颗工程的账）。
  *  交回 { seq, degraded }：seq＝槽号；degraded＝降级原因（快照留不全＝该情形仍须确认——
  *  二进制／超 2MB／读不动／目录里含留不了版的成员）。空目录＝建 seq 空槽＋index 一行 dir 标记
- *  （目录的存在本身也是状态）。index 行带 `op:"delete"`（与写前的覆盖行区分；读侧按 rel 取不受影响）。 */
-export async function snapshotBeforeDelete(target: vscode.Uri): Promise<{ seq: number | null; degraded: string | null }> {
+ *  （目录的存在本身也是状态）。index 行带 `op:"delete"`（与写前的覆盖行区分；读侧按 rel 取不受影响）。
+ *  R529/X4：`precollected`＝调用方（fs.delete 的 approvalWhen）刚收集好的同一发——免弹路径里
+ *  预检与留版本就毫秒级相邻，重读一遍盘＝双倍读＋读间漂移窗；键不中/直调＝缺省现收集回退。 */
+export async function snapshotBeforeDelete(target: vscode.Uri, precollected?: DeleteCollect): Promise<{ seq: number | null; degraded: string | null }> {
   const root = rootFor(target);
   if (!root) return { seq: null, degraded: null };   // 无工作区＝透传（同写侧①）
   const rel = relOf(root, target);
   if (!rel) return { seq: null, degraded: null };    // 根外＝那颗⛔ 是这颗工程的账（同①）
-  const { items, degraded } = await collectDeleteSnapshot(target, rel);
+  const { items, degraded } = precollected ?? await collectDeleteSnapshot(target, rel);
   if (degraded) return { seq: null, degraded };
   const snapRoot = vscode.Uri.joinPath(root, ...SNAP_DIR_SEGMENTS);
   const seq = await nextSeq(snapRoot);

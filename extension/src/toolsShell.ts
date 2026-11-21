@@ -120,6 +120,33 @@ function capOut(s: string): { text: string; truncated: boolean } {
   return { text: s.slice(0, HEAD_CAP) + `\n\n……（中间省略 ${dropped} 字）……\n\n` + s.slice(-TAIL_CAP), truncated: true };
 }
 
+/**
+ * R529/X8（20 号档）：sys.exec／sys.runTests 两 catch 支共享的失败回包——把拒形折成六键回包。
+ *  三种下落分得清（⛔ 互相顶包）：
+ *   · ENOBUFS（maxBuffer 溢出）：Node 拒形的 `code` 是**串** 'ENOBUFS'＋`killed:true`——旧形
+ *     `typeof code === 'number' ? code : killed ? -1 : 1` 把它折成 exitCode:-1、`killed===true`
+ *     折成 timedOut:true＝「跑超时了」的谎。诚实的脸＝exitCode:null（没走到退出码那一步）
+ *     ＋timedOut:false＋truncated:true（头尾帽照给——溢出＝输出远超帽，截断是唯一真话）。
+ *   · 真超时（execFileTreeP 的 killTree 收树那族）：killed:true＋code 缺席 ⇒ exitCode:-1＋timedOut:true。
+ *   · 普通失败（非零退出）：code 是数字 ⇒ 原样透传，timedOut:false。
+ *  exitMs 与头尾帽两调用点同纪律；rollback 不在这颗（sys.exec 调用点随回包另拼）。
+ */
+export function execFailReply(err: unknown, t0: number): {
+  exitCode: number | null; timedOut: boolean; exitMs: number; stdout: string; truncated: boolean; tail: string;
+} {
+  const e2 = err as { killed?: boolean; code?: number | string; stdout?: string; stderr?: string };
+  const overflow = e2.code === 'ENOBUFS';
+  const o = capOut(String(e2.stdout ?? ''));
+  return {
+    exitCode: overflow ? null : typeof e2.code === 'number' ? e2.code : e2.killed ? -1 : 1,
+    timedOut: overflow ? false : e2.killed === true,
+    exitMs: Date.now() - t0,
+    stdout: o.text,
+    truncated: overflow || o.truncated,
+    tail: capOut(String(e2.stderr ?? '')).text,
+  };
+}
+
 /** 一句失败原因（⛔ 整段 stack；git 的 fatal 行就在 message 头几行，60 字帽由主人那颗负责）。 */
 function whyOf(e: unknown): string {
   const m = String((e as Error)?.message ?? e).split('\n').map((s) => s.trim()).filter(Boolean);
@@ -170,7 +197,8 @@ export function registerShellTools(): void {
     },
     handler: async (context, args) => {
       const command = String(args.command ?? '').trim();
-      if (!command) throw new Error('[API_BAD_ARGS] sys.exec：command⛔ 空（空串不跑，跑＝骗票）');
+      if (!command) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.exec：command⛔ 空（空串不跑，跑＝骗票）', '',
+        '给一条完整命令整句（Windows＝cmd /C 语义）；长句拆短——审批卡只念头 160 字');
       // RT-08 浅防线（17 号档 M2·两壳对齐）：`.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册、
       // 接口面——审批通道的地基，⛔ 从 shell 逃生舱绕过各自的审批面直接动。正反斜杠归一小写判；
       // 桌面 run_shell 同串同位（浅防在 spawn 前，深防在各工具自己的闸）。
@@ -198,17 +226,7 @@ export function registerShellTools(): void {
         const e = capOut(String(stderr ?? ''));
         return { exitCode: 0, timedOut: false, exitMs: Date.now() - t0, stdout: o.text, truncated: o.truncated || e.truncated, tail: e.text, rollback };
       } catch (err) {
-        const e2 = err as { killed?: boolean; code?: number; stdout?: string; stderr?: string };
-        const o = capOut(String(e2.stdout ?? ''));
-        return {
-          exitCode: typeof e2.code === 'number' ? e2.code : e2.killed ? -1 : 1,
-          timedOut: e2.killed === true,
-          exitMs: Date.now() - t0,
-          stdout: o.text,
-          truncated: o.truncated,
-          tail: capOut(String(e2.stderr ?? '')).text,
-          rollback,
-        };
+        return { ...execFailReply(err, t0), rollback };
       }
     },
   });
@@ -246,25 +264,29 @@ export function registerShellTools(): void {
     handler: async (context, args) => {
       const suite = String(args.suite ?? '').trim();
       if (suite !== 'vitest' && suite !== 'cargo') {
-        throw new Error('[API_BAD_ARGS] sys.runTests：suite 只认 vitest／cargo（枚举两支，⛔ 自由命令——要 shell 找 sys.exec）');
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：suite 只认 vitest／cargo（枚举两支，⛔ 自由命令——要 shell 找 sys.exec）', '',
+          'suite=vitest（pnpm test，工程根）或 suite=cargo（cargo test，src-tauri）；自由命令走 sys.exec（先开 allowShell 开关）');
       }
       const filter = String(args.filter ?? '').trim();
       if (filter) {
         const charsetOk = /^[A-Za-z0-9_\-:./ ]+$/.test(filter);
         const dashOk = !filter.startsWith('-') && !filter.split(' ').some((t) => t.startsWith('-'));
         if (!charsetOk || !dashOk) {
-          throw new Error('[API_BAD_ARGS] sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都⛔ 以 - 开头（防旗注入）');
+          throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都⛔ 以 - 开头（防旗注入）', '',
+            'filter 收字母/数字/_-:./ 与空格，分词⛔ 以 - 开头；要传旗＝这不是那颗门，走 sys.exec');
         }
         const norm = filter.replace(/\\/g, '/').toLowerCase();
         if (norm.includes('.vv/audit') || norm.includes('.vv/tools') || norm.includes('.vv/api')) {
-          throw new Error('[API_BAD_REQUEST] sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 碰这三处');
+          throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 碰这三处', '',
+            '账/工具册/接口面各有各自审批面的正规工具，窄门⛔ 碰这三处');
         }
       }
       const root = projectRoot(context);
       const rootPath = root.fsPath ?? root.path ?? String(root);
       const cwd = suite === 'cargo' ? join(rootPath, 'src-tauri') : rootPath;
       if (!existsSync(join(cwd, suite === 'cargo' ? 'Cargo.toml' : 'package.json'))) {
-        throw new Error(`[API_BAD_REQUEST] sys.runTests：${suite === 'cargo' ? 'src-tauri 无 Cargo.toml' : '工程根无 package.json'}（无测试面）`);
+        throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] sys.runTests：${suite === 'cargo' ? 'src-tauri 无 Cargo.toml' : '工程根无 package.json'}（无测试面）`, '',
+          'cwd 里没有那颗测试面的锚档——确认工程根/package.json（或 src-tauri/Cargo.toml）在场；别处的测试用 sys.exec 显式指 cwd');
       }
       const line = (suite === 'cargo' ? 'cargo test' : 'pnpm test') + (filter ? ` ${filter}` : '');
       const t0 = Date.now();
@@ -280,16 +302,7 @@ export function registerShellTools(): void {
         const e = capOut(String(stderr ?? ''));
         return { exitCode: 0, timedOut: false, exitMs: Date.now() - t0, stdout: o.text, truncated: o.truncated || e.truncated, tail: e.text };
       } catch (err) {
-        const e2 = err as { killed?: boolean; code?: number; stdout?: string; stderr?: string };
-        const o = capOut(String(e2.stdout ?? ''));
-        return {
-          exitCode: typeof e2.code === 'number' ? e2.code : e2.killed ? -1 : 1,
-          timedOut: e2.killed === true,
-          exitMs: Date.now() - t0,
-          stdout: o.text,
-          truncated: o.truncated,
-          tail: capOut(String(e2.stderr ?? '')).text,
-        };
+        return execFailReply(err, t0);
       }
     },
   });
