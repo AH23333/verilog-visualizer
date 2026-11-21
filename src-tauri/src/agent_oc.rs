@@ -40,8 +40,8 @@ struct OcSidecar {
     /// 按它标「这颗检查点属不属于当前会话」（sidecar 重启＝新会话，旧检查点的会话回滚
     /// 必须可读地拒，⛔ 装能退）。
     oc_session: std::sync::Arc<Mutex<String>>,
-    /// 本会话已发出的 prompt 数＝下一条用户消息在 server 会话里的序号（检查点的
-    /// user_ordinal 数据源；revert 落定后读线程回拨到回滚点）。
+    /// 本会话已预占到的 prompt 序号上限＝下一条用户消息在 server 会话里的序号（检查点的
+    /// user_ordinal 数据源；R11 预占在发话前一步进一；revert 落定后读线程回拨到回滚点）。
     prompt_count: u64,
     /// 模型名册缓存（块④：ready 行随行的 server /provider 现读结果——面板 datalist 的
     /// 真源；agent_oc_models command 与 op:'agentModels' 推送都吃这份）。
@@ -82,6 +82,21 @@ pub struct OcModelsView {
     pub default_model: String,
     pub models_error: String,
     pub sidecar_up: bool,
+}
+
+/// R12（15 号档·吞错）：ready 行名册段的收侧口径——形状坏 ⛔ 与缺席同折。缺席＝serde
+/// default（Ok——老 sidecar 不带这段＝空名册，⛔ 当错误喊）；形状坏（models 对不上型等）
+/// ＝Err ⇒ 旧形 `unwrap_or_default` 把「读坏了」整段折成默认（modelsError 空串——屏上
+/// 与「没读过」不可分，对照 sidecar parseProviderRoster 正本自己的口径：形状不认＝error
+/// 如实交回）。修＝Err 臂照正本口径交回：空名册＋models_error 如实带原因。纯函数供单测。
+fn roster_from_ready(v: &serde_json::Value) -> OcRoster {
+    match serde_json::from_value(v.clone()) {
+        Ok(r) => r,
+        Err(err) => {
+            let msg = format!("名册段形状不认（按空名册继续）: {err}");
+            OcRoster { models: Vec::new(), default_model: String::new(), models_error: msg.chars().take(200).collect() }
+        }
+    }
 }
 
 static OC: Mutex<Option<OcSidecar>> = Mutex::new(None);
@@ -273,8 +288,9 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                             }
                             // 块④：名册段摘进缓存＋推面板（datalist 现读——推送让「sidecar
                             // 后于面板起」的常态拿到名册；agent_oc_models 管「面板后开」的补握）。
-                            // 老 sidecar 不带这段＝空名册（serde default），⛔ 当错误喊。
-                            let r: OcRoster = serde_json::from_value(e.clone()).unwrap_or_default();
+                            // 老 sidecar 不带这段＝空名册（serde default），⛔ 当错误喊；
+                            // R12：形状坏＝modelsError 如实带原因（⛔ 与缺席同折）。
+                            let r = roster_from_ready(&e);
                             *roster_reader.lock().unwrap_or_else(|p| p.into_inner()) = r.clone();
                             let _ = app2.emit("vvh-message", serde_json::json!({
                                 "vvh": "push", "op": "agentModels",
@@ -501,6 +517,15 @@ pub fn with_recent_changes(mut ctx: Value, stat: Option<&str>) -> Value {
 /// 块⑤：`args.context`（前端工作现场：当前文件/选区/工程树）在场 ⇒ 影子落定后补「最近改动」
 /// 段（上一颗带 sha 检查点 → 新影子＝上一轮净账）随行；缺席（前端开关关）＝原样发——
 /// 开关的唯一主人在前端（⛔ 这里硬塞＝用户关了还被带数据）。
+/// R11（15 号档·竞态）：ordinal 预占＝读数＋进一＋last_sid 认领一把锁一步（旧形取数与进一
+/// 分两次取锁、中间夹秒级 shadow_commit ⇒ 双轮落窗＝同 ordinal 两颗检查点＋last_sid 后写盖
+/// 先写＝空 sid 事件回填错窗串窗）。预占步本体是纯函数（供单测），锁纪律由源码钉钉住。
+fn reserve_ordinal(prompt_count: u64, last_sid: &mut String, sid: &str) -> u64 {
+    let ord = prompt_count + 1;
+    *last_sid = sid.to_string();
+    ord
+}
+
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -523,14 +548,23 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         // 块⑤：diff 两端（上一颗带 sha 检查点 → 这轮新影子）顺手带出检查点块
         let mut diff_pair: Option<(String, String)> = None;
         {
+            // R11（15 号档·竞态）：ordinal 预占＝**读数＋进一＋last_sid 认领一把锁一步**
+            // （claim_pending_restore「查空＋占位一步」同款纪律）。旧形取数（只读 +1）与进一
+            // （写成功后 `+= 1`）分两次取锁、中间夹秒级 shadow_commit（git 全仓 add）⇒ 双轮
+            // 落窗＝同 ordinal 两颗检查点＋last_sid 后写盖先写（空 sid 事件回填错窗＝前端按
+            // sid 过滤串窗）。预占压在慢工之前；写失败＝write_locked 清单例，烧掉的号随实例
+            // 一起走（下一轮 ensure 重建、计数归零——不残留漂移）。
             let (oc_session, user_ordinal) = {
-                let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
-                match guard.as_ref() {
-                    Some(s) => (
-                        s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone(),
-                        s.prompt_count + 1,
-                    ),
-                    None => (String::new(), 1),
+                let mut guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+                match guard.as_mut() {
+                    Some(s) => {
+                        let oc = s.oc_session.lock().unwrap_or_else(|p| p.into_inner()).clone();
+                        let mut lsid = s.last_sid.lock().unwrap_or_else(|p| p.into_inner());
+                        let ord = reserve_ordinal(s.prompt_count, &mut *lsid, &session_id);
+                        s.prompt_count = ord;
+                        (oc, ord)
+                    }
+                    None => (String::new(), 1), // 防御臂：ensure 刚建好就在场——此臂不可达
                 }
             };
             let list = crate::agent_checkpoint::load_checkpoints(&cwd);
@@ -584,14 +618,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             }}));
             return;
         }
-        // 写入成功＝当前轮归属这颗 sidecar（last_sid 是读线程给空 sid 事件回填的唯一数据源）；
-        // prompt_count 同步进一（下一条用户消息的序号＝名册里下一颗检查点的 user_ordinal）。
-        if let Ok(mut guard) = OC.lock() {
-            if let Some(s) = guard.as_mut() {
-                s.prompt_count += 1;
-                *s.last_sid.lock().unwrap_or_else(|p| p.into_inner()) = session_id;
-            }
-        }
+        // R11：ordinal 与 last_sid 已在预占步一步拿下（写成功后无二次进一——旧形 `+= 1` 是撞号源）。
     });
 }
 
@@ -1423,5 +1450,74 @@ mod tests {
             let _ = s.child.wait();
         }
         assert!(kept, "同根 sidecar 不作废（A→B→A 中途没发话的会话还作数）");
+    }
+
+    /// R11（15 号档·竞态）功能尺：ordinal 预占的纯步——**读数＋进一＋last_sid 认领一次
+    /// 成形**。旧形取数（prompt_count+1 只读）与进一（写成功后 `+= 1`）分两步 ⇒ 双轮
+    /// 落窗＝同 ordinal 两颗检查点＋last_sid 后写盖先写（空 sid 事件回填错窗串窗）。
+    /// 预占后：接连两轮 ordinal 单调不撞；认领即时（⛔ 等写成功才认——sidecar 启动期
+    /// 空 sid 事件在写之前就该归本轮）；rewound 回拨后再预占从回拨点续。
+    #[test]
+    fn reserve_ordinal_claims_sid_and_advances_in_one_step() {
+        let mut last_sid = String::new();
+        // 首轮：count 0 ⇒ ordinal 1；last_sid 认领即时（写还没发生就已是本轮的）
+        assert_eq!(reserve_ordinal(0, &mut last_sid, "ses-a"), 1);
+        assert_eq!(last_sid, "ses-a", "认领即时——写成功前的空 sid 事件（sidecar 启动期错误族）已归本轮");
+        // 次轮：count 已进到 1 ⇒ ordinal 2——接连两轮不撞号（旧形：两轮都读 count+1＝撞）
+        assert_eq!(reserve_ordinal(1, &mut last_sid, "ses-b"), 2);
+        assert_eq!(last_sid, "ses-b", "后轮认领盖前轮（单槽语义——最新轮 owns 空 sid 回填）");
+        // rewound 读线程回拨（prompt_count = user_ord-1 = 1）后再预占：从回拨点续
+        assert_eq!(reserve_ordinal(1, &mut last_sid, "ses-c"), 2);
+        assert_eq!(last_sid, "ses-c");
+    }
+
+    /// R11 源码钉：预占一把锁＋压在慢工之前。钉四面：①预占步（reserve_ordinal）在 run
+    /// 里被 OC 锁包住；②预占压在秒级 shadow_commit 之前；③预占落账（`s.prompt_count =
+    /// ord`——读数不落账＝白占）；④写成功后的二次进一（旧形 `s.prompt_count += 1`——
+    /// 撞号源）已摘。反向自证：复辟旧形（取数与进一分两次取锁）＝①②④任一红。
+    #[test]
+    fn run_reserves_ordinal_atomically_before_the_slow_shadow_commit() {
+        let src = include_str!("agent_oc.rs");
+        let body = src.split("pub fn run(app: AppHandle, cwd: PathBuf, args: Value)").nth(1)
+            .expect("run 没了").split("mod tests").next().unwrap();
+        let lock = body.find("OC.lock()").expect("预占要持 OC 锁");
+        let reserve = body.find("reserve_ordinal(").expect("R11：预占步没接（ordinal 撞号源还在——取数与进一仍分两次取锁）");
+        assert!(lock < reserve, "预占在锁内（读数＋进一＋认领一把锁——分两次取锁＝竞窗）");
+        let commit = body.find("crate::agent_checkpoint::shadow_commit(&cwd").expect("影子 commit 没了");
+        assert!(reserve < commit, "预占压在慢工（秒级 shadow_commit）之前——夹在中间＝双轮落窗撞号");
+        assert!(body.contains("s.prompt_count = ord;"), "R11：预占要落账（读数不落＝白占）");
+        assert!(!body.contains("s.prompt_count += 1"), "R11：写成功后的二次进一已摘（旧形撞号＋重复计数）");
+    }
+
+    /// R12（15 号档·吞错）功能尺：ready 名册段**形状坏与缺席不同折**。缺席（老 sidecar
+    /// 不带这段）＝全默认空——⛔ 当错误喊；形状坏（models 对不上型）＝modelsError 如实
+    /// 带原因（旧形 `unwrap_or_default` 整段折默认——「读坏了」屏上装「没读过」，两族
+    /// 不可分）。好形状照穿。wiring：读线程 ready 臂吃 roster_from_ready、旧形折叠已摘。
+    /// 反向自证：Err 臂复辟 unwrap_or_default＝形状坏断言红。
+    #[test]
+    fn roster_from_ready_distinguishes_broken_shape_from_absent_segment() {
+        // 形状坏：models 对不上型 ⇒ 空名册＋modelsError 带原因（对照 sidecar parseProviderRoster 正本口径）
+        let broken = roster_from_ready(&serde_json::json!({ "type": "ready", "ocSession": "ses_1", "models": "oops" }));
+        assert!(broken.models.is_empty(), "形状坏＝空名册继续（⛔ 半份名册上屏）");
+        assert!(!broken.models_error.is_empty(), "形状坏要如实说（⛔ modelsError 空串＝装「没读过」）: {}", broken.models_error);
+        assert!(broken.models_error.contains("形状不认"), "口径与 sidecar 正本对齐: {}", broken.models_error);
+        // 缺席（老 sidecar）＝全默认空——⛔ 当错误喊
+        let old = roster_from_ready(&serde_json::json!({ "type": "ready", "ocSession": "ses_1" }));
+        assert!(old.models.is_empty() && old.default_model.is_empty() && old.models_error.is_empty(),
+            "缺席段＝默认空（老 sidecar 兼容——⛔ 当错误喊）");
+        // 好形状照穿
+        let ok = roster_from_ready(&serde_json::json!({
+            "type": "ready", "ocSession": "ses_1",
+            "models": [ { "id": "m1", "label": "M1", "connected": true } ],
+            "defaultModel": "m1",
+        }));
+        assert_eq!(ok.models.len(), 1);
+        assert_eq!(ok.models[0].id, "m1");
+        assert!(ok.models_error.is_empty(), "好形状不带错（⛔ 无病呻吟）");
+        // wiring：读线程 ready 臂吃 roster_from_ready；旧形折叠已摘
+        let src = include_str!("agent_oc.rs");
+        let reader = src.split("stdout 读线程").nth(1).expect("读线程没了").split("mod tests").next().unwrap();
+        assert!(reader.contains("let r = roster_from_ready(&e);"), "R12：读线程 ready 臂要吃 roster_from_ready（形状坏如实交回）");
+        assert!(!reader.contains("serde_json::from_value(e.clone()).unwrap_or_default()"), "R12：旧形折叠（读坏了装没读过）已摘");
     }
 }
