@@ -3,8 +3,8 @@
 - 审查快照：分支 `agent` · HEAD `a5c2e03`（R513+）· 2026-11-20
 - 口径：**绝对只读**；防重复基线＝13(V)/16(U)/17(M)/05(P) 及 01/07/12/18/21 号档已报编号不复报；U1（IME）/V14-2（aria）/18-C3/C4/C10/07-P2-08/09/05-P2-1/2/10 的家族锚点只引用不立条
 - 方法：search.rs 替换引擎本体（05-P2-2 深挖）＋SandboxFileTree/SandboxToolbar/SettingsDock＋annotationCell/sandboxCellMenu/sandboxCatalog/deviceParams＋DocApp 本体状态机＋Home/CommandPalette/KeybindingsView/RenameReview＋useTransientNote/noticeService 基建
-- **本版更新：R522 销账注记（2026-11-21）**——在岗代理已把本档 **四颗 P3（G3/G4/G7/G8「家族闸双标批」）一批施工销账**（R522 一批一提交 `14bd277`，变异十刀全红全还原；施工档＝wb-found 69 号）；本档 **只剩 P3 × 7**
-- **总计 16 条：P2 × 5（R521 全销：G1/G2/G5/G6/G11），P3 × 11（R522 销四颗：G3/G4/G7/G8，余 × 7）**
+- **本版更新：R523 销账注记（2026-11-21）**——在岗代理已把本档**余下七颗 P3「杂病批」一批施工销账**（R523 一批一提交 `b2fcdd6`，变异七刀全红全还原；施工档＝wb-found 70 号）；**本档 16 条至此全部清零**
+- **总计 16 条：P2 × 5（R521 全销：G1/G2/G5/G6/G11），P3 × 11（R522 销四颗：G3/G4/G7/G8；R523 销七颗：G9/G10/G12/G13/G14/G15/G16）——本档清零**
 
 ## 总评（组件层总体判断）
 
@@ -13,6 +13,8 @@
 > **R521 注记**：五颗 P2 已收口——G1（replace_at 单档写炸折 Ok 信封：`truncatedReason:"error"`＋`failedFile`/`failedReason` 点名＋`batchId` 照递；SearchView 吃信封＝撤销照挂＋照旧重搜，附带脸「catch 后不重搜」一并消解）＋G2（⛔ lossy 写回——严格解码失败＝`Ok(None)` 跳读，与超帽/二进制/读不动同桶）＋G5（铅笔塞 baseName＋handleFileRenameCommit 剥路径段＝行内改名只收叶子名，上/下游双闸）＋G6（reconfigureCell 失败回灌＋菜单 17 处重建臂统一 `rebuildOrSay` 验空＋applyBusDialog 验空）＋G11（捕获态 `onDidVisibilityChange`/`onDidActiveChange` 双闸随 dockview 面板失活退场）一批落（`66164cc`，wb-found 68 号）；本档 P2 至此清零，16 条只剩 P3 尾巴。
 
 > **R522 注记**：四颗 P3「家族闸双标批」收口——G3（起批/撤销双临界区：`UNDO_BATCH_THREAD_LOCK` 线程闸＋`.vv/undo-batch.lock` OS 锁＋盘扫起号＋`UNDO_BATCH_FLOOR` 只升不降；`replace_in_file` 末参带 `UndoBatch`，`undo_replace_batch` 入口自持——落法取临界区锁而非排期里的「占位一步」，目标等价机件更省；M6 undo-edit TOCTOU 不在本刀射程）＋G4（盖回每 rel `api_rel`＋`refuse_link_escape` 双闸，拦下进 failed 点名「撤销包里的 {rel} 可疑：」，⛔ 一颗坏档整单拒；锁失败＝IO_ERROR）＋G7（四口过 `V_SB_NAME`：行内铅笔 file/folder、handleSaveGate、右键存部件——G5 leaf 剥离保留为纵深）＋G8（renameFolder 回 bool：撞名 false 点名 toast、no-op true 判在撞名之前；次角留观察）一批落（`14bd277`，wb-found 69 号）；本档 16 条只剩 P3 × 7。
+
+> **R523 注记**：余下七颗 P3「杂病批」收口——G9（fillMem 帽 256→`1<<min(max(abits,1),12)`＝输入面 1–12 的真全部；abits>12 手改 .djs 防御帽 4096＋toast 诚实折头；MemoryViewModal.fillAll 同尺）＋G10（overlayAnnotations 第三条还原路补还 noteUserSized/noteFontScale——另两条还原路都带这对；attrs 不还：renderNote 拥有 label 最终 DOM，还原无渲染面）＋G12（『{f} 个文件写失败』后点名 failed 前 3＋超 3 省略号——externalDrop/ExplorerOps 先例形）＋G13（OpenProjectOutcome 新 `openError` 字段＋`spawnNewWindow` 单主人 await＋catch 折回执 ≤200 字；honestFallback 改 async——spawn 拒单 ⇒ honest=undefined ⛔ 谎称已开新窗；Home 三口＋IdeShell 两口 `.catch(reportOpenFailure)`）＋G14（三张错误脸收进 `data-doc-error-stack` 纵排容器——fixed top:8/zIndex 92 只容器一处；各脸 data- 锚与「知道了」收条原样；跨面板 fixed 逃逸归 16 号档 U13 大账）＋G15（transient 迁 `useTransientNote(6000)`；sticky/action 臂走 noticeService（导出成功 sticky+action、「未启动仿真」句柄化 dismiss）；noticeTimer/setNotice 拆净；en.ts『未启动仿真』独立键退役——旧用法＝setNotice 子串检查，句柄化后零使用点）＋G16（dragDepth 计数 ref 拆净——根 onDragOver 幂等置位、dragleave `target===currentTarget` 守卫、drop/dragend 双清、文件夹行 dragover 根让位——落法取「置位＋守卫清」而非 dragenter/dragleave 配对：文件夹行 stopPropagation 下配对破对称）一批落（`b2fcdd6`，wb-found 70 号）；**本档 16 条清零**。
 
 ## 一、src-tauri/src/search.rs——替换引擎本体（05-P2-2 深挖）
 
@@ -58,6 +60,8 @@
 
 ### G16【P3·CSS/拖拽】根投放区高亮滞留：dragDepth 用 dragover 事件计数——连续 dragover 只加不减**——SandboxFileTree.tsx:292 根 onDragOver 每次 ++（持续事件）＋:157 文件夹行 stopPropagation；onDragLeave 只在跨边界各减一 ⇒ 悬停文件行再移入文件夹行恒 >0——根虚线与文件夹高亮**同屏常亮**直到 drop。纯视觉（applyDrop 双保险守着）。修法：dragenter/dragleave 配对或只 dragover 置位＋dragend 清位。
 
+> ✅ **R523 销账**（提交 `b2fcdd6`）：取档给两案中的「只 dragover 置位＋清位」而非 dragenter/dragleave 配对——文件夹行 stopPropagation 下配对破对称，置位＋守卫清不依赖事件配对。dragDepth ref 全拆：根 onDragOver 只 `setDragOverRoot(true)`（幂等置位，连续 dragover 无漂移）；onDragLeave `e.target === e.currentTarget` 守卫才清（子行间挪动的 dragleave 是冒泡噪声）；onDrop 双清（dragOverRoot＋dragOverFolder）；文件夹行 dragover 加 `setDragOverRoot(false)`（根虚线让位——同屏双亮的反面）。证人＝vitest r523p3Batch6 G16 源码钉 6（dragDepth 负钉＋置位/守卫/双清/让位正钉）；变异 M-G16 删守卫全红。
+
 ## 三、src/components/SandboxCanvas.tsx
 
 ### G6【P2·状态机】reconfigureCell「先删后建」＋多数菜单分支不验 null——重建失败＝器件连同连线凭空消失，还 toast「已重建为 N 位」
@@ -85,9 +89,13 @@
 
 **G9【P3·帽/脸矛盾】内存批量填充只盖前 256 字，菜单却自许「全部清零/全部置 1」**——sandboxCellMenu.ts:278 `Math.min(1<<abits, 256)` 而同文件地址位宽输入允许 1–12（:364-368，4096 字）；abits≥9 点「内存全部置 1」只处理前 256 个地址、toast 对 3840 个未动字谎报全量。参照：05-P2-2 显示侧变体。修法：帽提到 4096 或 toast 带诚实折头。
 
+> ✅ **R523 销账**（提交 `b2fcdd6`）：帽/脸矛盾双保险——帽提 `1 << Math.min(Math.max(abits, 1), 12)`（输入面 1–12 的**真全部**：abits=10 的「全部置 1」旧形只动 1/4 还谎报全量）＋abits>12（手改 .djs）防御帽 4096＋toast 诚实折头（「内存已置 1/已清零（地址位宽超常，仅前 4096 字）」）；MemoryViewModal.fillAll 同尺（展示帽 256 保留——有诚实标注）。证人＝vitest r523p3Batch6 G9 行为案 4（abits=10→1024 字、12→4096、14→防御帽 4096＋折头、3→8 对照）＋源码钉 2；变异 M-G9 改帽全红（3 案）。
+
 ## 五、src/lib/annotationCell.ts
 
 **G10【P3·还原缺角】展开图叠加路（overlayAnnotations）不还 noteFontScale/noteUserSized**——annotationCell.ts:462-481 只还 id/size/angle/mirror/label；对照另两条还原路都带了这对 prop（sandboxSerialize.ts:57-60、sandboxLoad.ts:144-145 注释自钉「丢了它重开拉伸就白做」）。机制：内部电路展开图重建的便签 noteScaleOf 回落 1＝**盒子按存档 size 放大、字号按 1 画**＝字小框大；18 号档 C4 盘点的是 loadCells 的 attrs 缺角，这条叠加路不在 C4 普查清单里（**第三条还原路**）。顺带 :469 也未还 attrs（C4 同族镜像）。
+
+> ✅ **R523 销账**（提交 `b2fcdd6`）：第三条还原路补还 `noteUserSized`/`noteFontScale`（sandboxLoad :167-168 同形，addCell 前落）；attrs 还原**明确跳过**——renderNote 拥有 label 最终 DOM（annotationCell.ts:240 自钉 joint 视图不监听这两颗 prop），attrs 还原对注释无渲染面，C4 镜像角不扩刀。证人＝vitest r523p3Batch6 G10 行为案 2（FakeAnn 桩记录 set：叠加后 noteFontScale=1.5/noteUserSized=true 在场）＋三路同尺钉（sandboxSerialize/sandboxLoad/overlayAnnotations 各含两 set）；变异 M-G10 删一对 set 全红。
 
 ## 六、src/app/KeybindingsView.tsx
 
@@ -103,17 +111,25 @@
 
 **G12【P3·诚实脸】执行结果句只报失败计数不点名——failed 数组里明明有档名**——renameCrossFile.ts:220 failed.push(path)、:225 结果句只拼 {f} 个文件写失败；RenameReview.tsx:110-114 原样渲染。对照撤销腿：同文件撤销失败有「留在撤销账里可重试」指路（:247），执行失败连哪颗都问不到。触发：十文件批 2 颗写失败——用户逐颗开文件对照才知道哪两颗没改成。参照：05-P2-10「跳过的档本身是用户必须知道的事实」同判——至少帽 3 个点名＋`…`。（Esc 键/busy 锁/done 相勾选禁用/撤销一层快照＋失败留账重试形状核对为正——不另立。）
 
+> ✅ **R523 销账**（提交 `b2fcdd6`）：执行结果句点名——『{f} 个文件写失败』后拼 `failed.slice(0, 3).join(t('、'))`＋超 3 省略号（externalDrop.ts:88/ExplorerOps.tsx:337 的先例形）。证人＝vitest r523p3Batch6 G12 行为案 3（2 失败点名、4 失败帽 3＋…、0 失败对照——mock 桌面读写桥真跑 renameCrossFile）；变异 M-G12 删点名全红（2 案）。
+
 ## 八、src/app/Home.tsx（＋openWindowDecision.ts）
 
 **G13【P3·回执半环】开工程「新窗」臂 fire-and-forget——宿主拒单＝点了没反应＋unhandled rejection**——Home.tsx:250/260/312 三处 `void openProjectWindow(...).then(reportOpen)` 无 catch；openWindowDecision.ts:129 新窗臂不 await 不 catch。对照：同窗换根臂有完整诚实脸（:59/:96 catch→honest flags→reportOpen）。触发：选择器成功→决策「新窗」→宿主那枪失败＝零反应。「打开工程文件夹…/最近工程/重开当前根」三口同病。参照：06 号档 P 同族（同文件 createDoc 已修出脸，这颗同页漏网）。修法：await＋catch 折进 OpenProjectOutcome。
+
+> ✅ **R523 销账**（提交 `b2fcdd6`）：回执折进 OpenProjectOutcome 新 `openError` 字段（reporters 已有 honest/rememberWhy 同形消费）而非新 toast 通道——`spawnNewWindow` 单主人（await＋catch 折回执 ≤200 字）；主臂 `await spawnNewWindow(root, out)`；honestFallback 改 async：spawn 拒单 ⇒ honest=undefined（⛔ 谎称「已在新窗口打开」——双写矛盾让位）；Home 三口＋IdeShell 两口各挂 `.catch(reportOpenFailure)`（『打开工程没成：{e}』——Home→状态行、IdeShell→错误 notice）。证人＝vitest r523p3Batch6 G13 行为案 4（spawn ok/拒单、honestFallback 拒单 honest=undefined、成功 honest 照旧）＋五口 catch 钉＋ideShell.test pin 更新；变异 M-G13 删一口 catch 全红。
 
 ## 九、src/doc/DocApp.tsx
 
 **G14【P3·浮层栈】三张 fixed 错误脸同位叠放互遮＋fixed 逃逸面板——只有最顶层那张可读可关**——DocApp.tsx:268-316 saveErr（z90）/saveRefused（z91）/bindFail（z92）全部 fixed top:8 left:50% 同位；:305-306 只处理 bindNote vs bindFail 互斥，**三红黄之间无互斥无堆叠账**——保存失败＋绑定失败并发时 z92 盖 z90，两句只可见一句；fixed 定位在壳内 DocPanel 里画出 dockview 面板盖住整个窗口顶。参照：16 号档 U13（浮层栈账）／07 号档三脸分工被叠放几何吃掉。修法：三脸纵向顺次排或并入 noticeService 队列。
 
+> ✅ **R523 销账**（提交 `b2fcdd6`）：取档给两案中的「纵排容器」而非并入 noticeService——保全部 data- 锚与「知道了」/`data-doc-bindfail-dismiss` 收条（tauriMirror 钉 data-doc-bindsaved/data-doc-bindfail-dismiss 按锚认脸）。三脸（saveErr/saveRefused/bindFail＋bindsaved）收进一张 `data-doc-error-stack` 容器：fixed top:8/zIndex 92 只容器一处、flex column gap 6 纵排——并发时逐张可读、逐张可关；条件含 `bindNote && !bindFail`（互斥照旧）。跨面板 fixed 逃逸归 16 号档 U13 浮层栈账大账（本刀只治同面板互遮）。证人＝vitest r523p3Batch6 G14 源码钉（容器＋fixed 几何唯一＋zIndex 92 唯一＋五锚在场＋互斥句）；变异 M-G14 破容器纵排全红。
+
 ## 十、src/canvas/CanvasToolbar.tsx（＋CanvasApp）
 
 **G15【P3·收编欠账】画布页自带手搓 notice 计时器——useTransientNote「唯一实现 ⛔ 再手搓」宣言外的第六颗**——CanvasApp.tsx:118-127 自写 notice state＋timer（6s flash）＋sticky 变体；同页族 DocApp 已迁 useTransientNote（DocApp.tsx:54），hook 头注明钉「⛔ 再手搓第三遍」。行为漂移点：flash() 换条时顺带清掉 sticky 成功条及其「打开所在目录」钮（:122-125），与 noticeService 的「action/sticky 只显式覆盖」口径（noticeService.ts:182-186，N2 修的就是这族）不一致。修法：迁 useTransientNote＋sticky 成功条改 noticeService（SandboxCanvas 同款）。
+
+> ✅ **R523 销账**（提交 `b2fcdd6`）：按 N2「action/sticky 只显式覆盖」口径分家——transient 臂迁 `useTransientNote(6000)`（`{ note: noticeLine, flashNote: flash, clearNote: clearNoticeLine }`，render 块 `data-canvas-notice` 锚保留）；导出成功 sticky+action → `showNotice(..., { sticky: true, action })`（SandboxCanvas 同款，flash 换条不再吞成功条及其「打开所在目录」钮）；handleCanvasError/handleCanvasRunningChange → noticeService（「未启动仿真」sticky `simStopNoteRef` 句柄化——running 恢复按句柄 dismiss，旧形 setNotice 子串检查随之退役：en.ts『未启动仿真』独立键摘除＋i18n.test marker 复用案同移——句柄化后零使用点）；noticeTimer/setNotice 全拆。证人＝vitest r523p3Batch6 G15 源码钉 8；变异 M-G15 改 hook 形全红。
 
 ## 阳性备案（防重复报）
 
@@ -132,4 +148,4 @@
 3. ~~**G5（P2·行内改名全路径）**：value 改 baseName 一行——R40 主打入口的静默再嵌~~ ✅ 销（R521 `66164cc`，wb-found 68 号——上/下游双闸）
 4. ~~**G11（P2·捕获态冻结）**：可见性闸——「键盘突然全坏」根治~~ ✅ 销（R521 `66164cc`，wb-found 68 号——visibility/active 双闸）
 5. ~~**G3/G4/G7/G8（P3·家族闸双标）**：M6/G4/G7/G8 同刀（占位一步＋junction 闸＋V_SB_NAME 统一＋回 bool）~~ ✅ 销（R522 `14bd277`，wb-found 69 号——G3 落法取临界区锁而非占位一步：线程闸＋OS 锁＋盘扫号地板，目标等价机件更省；M6 undo-edit TOCTOU 在 33 号档射程，不在本刀）
-6. **P3 其余**：G9 帽诚实折头·G10 第三还原路·G12 失败点名·G13 回执半环·G14 三脸顺次排·G15 收编迁 hook
+6. ~~**P3 其余**：G9 帽诚实折头·G10 第三还原路·G12 失败点名·G13 回执半环·G14 三脸顺次排·G15 收编迁 hook~~ ✅ 销（R523 `b2fcdd6`，wb-found 70 号——G16 同批顺收：dragDepth 拆净改「置位＋守卫清」；**本档 16 条全部清零**）

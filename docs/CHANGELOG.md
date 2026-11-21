@@ -9,6 +9,79 @@
 
 ---
 
+## [R523] — 2026-11-21 杂病批 G9-G10-G12-G13-G14-G15-G16（zcode-found 22 号档「七颗杂病批」·本档清零）
+
+> zcode-found 22 号档余下七颗 P3 一批一提交（代码批 `b2fcdd6`＋散文批）——
+> **22 号档 16 条至此全部清零**：
+> **G9**（内存批量填充只盖前 256 字，菜单却自许「全部清零/全部置 1」——
+> sandboxCellMenu fillMem `Math.min(1<<abits, 256)` 而地址位宽输入允许
+> 1–12〔4096 字〕；abits≥9 点「全部置 1」只处理前 256 地址、toast 对 3840
+> 未动字谎报全量）修＝帽/脸矛盾双保险——帽提 `1 << Math.min(Math.max(
+> abits, 1), 12)`（输入面 1–12 的**真全部**）＋abits>12（手改 .djs）防御帽
+> 4096＋toast 诚实折头（「内存已置 1/已清零（地址位宽超常，仅前 4096 字）」
+> ——en.ts 两新键）；MemoryViewModal.fillAll 同尺（展示帽 256＋诚实标注
+> 不动）。尺＝r523p3Batch6 G9 行为案 4（FakeVec 桩 mem：abits=10→1024 字/
+> 12→4096/14→防御帽 4096＋折头/3→8 对照）＋帽钉 2。
+> **G10**（展开图叠加路 overlayAnnotations 不还 noteFontScale/
+> noteUserSized——**第三条还原路**缺角：另两条〔sandboxSerialize 存/
+> sandboxLoad 还〕都带这对；叠加路漏了 ⇒ 展开图便签 noteScaleOf 回落 1＝
+> 字小框大；18 号档 C4 盘的 loadCells attrs 不在这条清单里）修＝addCell 前
+> 补还 `noteUserSized`/`noteFontScale`（sandboxLoad 同形）；attrs 还原明确
+> 跳过——renderNote 拥有 label 最终 DOM（annotationCell.ts:240 自钉 joint
+> 视图不监听这两颗 prop），还原对注释无渲染面，C4 镜像角不扩刀。尺＝行为案
+> 2（FakeAnn 桩记录 set/prop）＋三路同尺钉。
+> **G12**（执行结果句只报『{f} 个文件写失败』计数不点名——failed 数组里
+> 明明有档名；十文件批 2 颗写炸，用户逐颗开文件对照才知道哪两颗）修＝结果
+> 句点名 `failed.slice(0, 3).join(t('、'))`＋超 3 省略号（externalDrop/
+> ExplorerOps 先例形）；en.ts 键名不动。尺＝行为案 3（mock 桌面读写桥真跑
+> renameCrossFile：2 失败点名/4 失败帽 3＋…/0 失败对照）。
+> **G13**（开工程「新窗」臂 fire-and-forget——Home 三口＋IdeShell 两口
+> `void openProjectWindow(...).then(...)` 无 catch、openWindowDecision 新窗
+> 臂不 await 不 catch；宿主拒单＝点了没反应＋unhandled rejection；对照同窗
+> 换根臂有完整诚实脸）修＝回执折进 OpenProjectOutcome 新 `openError` 字段
+> （reporters 已有 honest/rememberWhy 同形消费）——`spawnNewWindow` 单主人
+> （await＋catch 折回执 ≤200 字）；honestFallback 改 async：spawn 拒单 ⇒
+> honest=undefined（⛔ 双写矛盾——回执说失败、honest 说已开窗）；五口各挂
+> `.catch(reportOpenFailure)`（『打开工程没成：{e}』——Home→状态行、
+> IdeShell→错误 notice；en.ts 新键）。尺＝行为案 4（spawn ok/拒单、
+> honestFallback 拒单 honest=undefined、成功 honest 照旧）＋五口 catch 钉
+> ＋spawn 双点钉；ideShell.test:1251 pin 同批更新。
+> **G14**（三张 fixed 错误脸同位叠放互遮——saveErr〔z90〕/saveRefused
+> 〔z91〕/bindFail〔z92〕全 fixed top:8 同位，只有最顶张可读可关；保存失败
+> ＋绑定失败并发时 z92 盖 z90）修＝三脸（＋bindsaved）收进一张
+> `data-doc-error-stack` 纵排容器（fixed top:8/zIndex 92 只容器一处、flex
+> column gap 6）——并发时逐张可读、逐张可关；各脸 data- 锚与「知道了」/
+> `data-doc-bindfail-dismiss` 收条原样（tauriMirror 按锚认脸）；取「纵排容
+> 器」而非并入 noticeService＝保全部锚、改动面最小；跨面板 fixed 逃逸归
+> 16 号档 U13 浮层栈大账。尺＝源码钉（fixed 几何唯一＋zIndex 92 唯一＋五锚
+> 在场＋互斥句）。
+> **G15**（画布页自带手搓 notice 计时器——useTransientNote「唯一实现 ⛔ 再
+> 手搓」宣言外的第六颗；flash() 换条顺带吞 sticky 成功条及其「打开所在目
+> 录」钮，与 noticeService「action/sticky 只显式覆盖」口径〔N2〕不一致）
+> 修＝按 N2 口径分家——transient 臂迁 `useTransientNote(6000)`；sticky/
+> action 臂走 noticeService（导出成功 sticky+action、「未启动仿真」
+> `simStopNoteRef` 句柄化 dismiss——running 恢复按句柄撤）；noticeTimer/
+> setNotice 全拆；en.ts『未启动仿真』独立键随句柄化退役（旧用法＝setNotice
+> 子串检查，句柄化后零使用点——i18n 完备性闸当场抓孤儿键，五闸中途第一红）
+> ＋i18n.test marker 复用案随移（护的运行时机制已不存在）。尺＝源码钉 8。
+> **G16**（根投放区高亮滞留——dragDepth 用 dragover 事件计数只加不减：
+> 根 onDragOver 每次 ++（持续事件）＋文件夹行 stopPropagation ⇒ 悬停文件行
+> 再移入文件夹行恒 >0，根虚线与文件夹高亮同屏常亮直到 drop；纯视觉）修＝
+> dragDepth 计数 ref 全拆——根 onDragOver 只 `setDragOverRoot(true)`（幂等
+> 置位，不赌事件配对）、onDragLeave `target===currentTarget` 守卫才清（子行
+> 间挪动的 dragleave 是冒泡噪声）、onDrop 双清、文件夹行 dragover 加根让位
+> （同屏双亮反面）；落法取「置位＋守卫清」而非 dragenter/dragleave 配对
+> （文件夹行 stopPropagation 下配对破对称）。尺＝源码钉 6。
+> 变异七刀全红全还原净（M-G9 改帽→3 案红；M-G10 删一对 set→1 案红；
+> M-G12 删点名→2 案红；M-G13 删一口 catch→1 案红；M-G14 容器 column→row→
+> 1 案红；M-G15 hook 时长改→1 案红；M-G16 删守卫→1 案红）。vitest **266 册
+> 3077/3077**（R522 基线 265/3058 → +1 册 +19 案〔新册 20 案－i18n marker
+> 复用案随移 1 案〕）＋cargo **475/0/1**（平·本批纯前端）＋`pnpm build` 0
+> （五闸中途第二红：tsc 抓 CanvasApp `dismissNotice` import 残留未用——
+> 源码钉射程外的互补闸）＋ext build 0＋api:doc 零漂移。残余注记：G8 次角
+> （改成与现有文件同名不拦）承 69 号档留观察；跨面板 fixed 逃逸归 16 号档
+> U13。
+
 ## [R522] — 2026-11-21 家族闸批 G3-G4-G7-G8（zcode-found 22 号档「家族闸双标批」）
 
 > zcode-found 22 号档四颗 P3 一批一提交（代码批 `14bd277`＋散文批）——
