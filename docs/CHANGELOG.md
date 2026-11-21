@@ -9,6 +9,47 @@
 
 ---
 
+## [R531] — 2026-11-21 浮层与键盘批 U7-U10-U12-U13（zcode-found 16 号档 P3 批一）
+
+> zcode-found 16 号档「浮层与键盘批」四颗 P3 一批一提交（代码批 `c60484d`＋散文批）——
+> **本批销 U7/U10/U12/U13，16 号档 P3 销 4 余 4（U8/U9/U11/U14 在册）**：
+> **U7**（禅模式双 Esc 手势把被别的浮层消费掉的 Esc 也计票——window capture
+> 先于一切消费者执行、defaultPrevented 判不到「将被谁吃」）修＝zen onKey 双让路
+> `if (!escUnclaimed() || cycleIndex() >= 0) return;`（keyboardGuards 新 Esc
+> 在场台账 escUnclaimed 判「有没有别的浮层在场」＋MRU 循环 cycleIndex 在场即让）。
+> 尺＝r531 ①②（台账在场→Esc 不计票＋循环在场同理）。
+> **U10**（Ctrl+F/Ctrl+H 在 Monaco 之外是死键——焦点在编辑器外按查找键全壳零反应）
+> 修＝definitions 收编 editor.find（Mod+F）/editor.replace（Mod+H，mac Mod+Alt+F）
+> 全局形；workbenchFocus 新 focus 臂＋focusActiveEditor() 回焦先决步；registry
+> CommandContext 补 findReplace 臂。焦点在 Monaco 内时 standalone 键位命中即
+> preventDefault＋stopPropagation（standaloneServices.js 实读）＝全局表收不到、
+> 零双触发；焦点在外＝回焦＋runActionInFocus 开内建框，失败 showNotice B38 同句。
+> B80 旧负钉（editorFindReplace 册「壳层 ⛔ 吞 Ctrl+F/H」）前提被实锤推翻、随刀
+> 改口。尺＝r531 focusActiveEditor 2＋名册 4＋resolveKeybinding 4。
+> **U12**（搜索命中行全是 button＝200 帽即 200 个 Tab 停靠点）修＝命中清单
+> listbox 化（role=listbox/option＋roving tabindex：整张清单恒一个 Tab 停靠点）＋
+> ↑↓/Enter/Space/F4 导航（stepHitCursor 纯算子环绕步进）＋aria-activedescendant＋
+> scrollIntoView＋点击同路记 cursor；Enter/Space 让路 closest('button,input')
+> （button 的 Enter 是原生 click——拦掉＝折叠钮 Enter 反去开文件）；悬空选中夹界
+> render 期做（hitCur 派生）。ide.css 补 [aria-selected="true"] 高亮＋:focus 环。
+> 尺＝r531 stepHitCursor 4＋listbox 钉 5。
+> **U13**（window 级 Esc 监听互不互斥——关最上层连带关底层）修＝keyboardGuards
+> 新 Esc 在场台账（claimEsc/releaseEsc/escBelongsTo/escUnclaimed——最后报到者＝
+> 最顶层；**存在性账**与 overlayStack「焦点在册才出手」的**路由账**语义分离 ⛔ 混用）；
+> 七消费者接线：StatusBell/SettingsWorkbench/QuickInputLayer（ActiveView 报到＋
+> 三模 Esc 点守卫）/ContextMenu（useId 每菜单各报各的）/approvalClient（挂卡报到＋
+> settle/失败脸两处销账）/CheckpointDialog 守卫；CommandPalette 只报到不守卫
+> （cmdk 自带收框 ⛔ 双监听；Radix modal 挡外点＝palette 恒最后报到）。尺＝r531
+> 台账判官 5＋七接线钉 7。
+> 变异四刀全红全还原净（M1 摘 zen 守卫→r531 ①②红；M2 摘 find/replace 键位→
+> 键位形/resolveKeybinding 红；M3 摘 role="listbox"→listbox 钉红；M4 摘 bell
+> claim→r531 ①＋noticeCenter 双红）。⚠ 教训：变异必须真删行——只加 `// MUTATION`
+> 注释＝假变异（首轮 M1 摆乌龙）。
+> vitest 274 册 3170/3170（+1 册 +34 案）＋cargo 475/0/1（平·纯前端）＋tsc 0
+> ＋ext build 0＋api:doc 零漂移。**16 号档 P3 销 4 余 4。**
+
+---
+
 ## [R530] — 2026-11-21 壳尾批 X17-X20-X21-X23-X24（zcode-found 20 号档 P3 收官批）
 
 > zcode-found 20 号档「壳尾批」五颗 P3 一批一提交（代码批 `7cf66de`＋散文批）——

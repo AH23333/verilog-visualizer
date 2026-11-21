@@ -5,7 +5,8 @@
 - 方法：IdeShell.tsx 3122 行全读＋11 件壳组件＋quickInput/keybindings 依赖面；机械核查落钉（i18n 覆盖 298 键比对、isComposing 全仓 grep、z-index 层谱、ARIA dist 实读）
 - 防重复：13 号档 V1-V15 已报（chord/菜单广度/工具条 aria/重命名分隔符等）不复报；14/15 号档 AI 链条目归 14/15 档
 - **本版更新：R516 销账注记（2026-11-20）**——在岗代理已把本档 **U1-U6 六条 P2 全部施工销账**（P2 清零；R516 一批一提交 `e073cd3`，变异三批十六摘全红全还原净；施工档＝wb-found 63 号）：①六条 P2 各收账留批号；②「最脆一环」段注记（window 级监听两臂已戴判官）；③排期建议 1-3 勾销。余 P3 × 8（U7-U14）在册
-- **总计 14 条：P2 × 6（U1-U6，R516 全销），P3 × 8（U7-U14）**；另阳性备案 6 组
+- **本版更新②：R531 销账注记（2026-11-21）**——在岗代理已把本档 **U7/U10/U12/U13 四条 P3 施工销账**（R531 一批一提交 `c60484d`，变异四刀全红全还原净；施工档＝wb-found 78 号）：U7/U13 收进新 Esc 在场台账（keyboardGuards——与 overlayStack 路由账语义分离），U10 收编 Mod+F/H 全局形（B80 旧负钉改口），U12 命中清单 listbox 化。**余 P3 × 4（U8/U9/U11/U14）在册**
+- **总计 14 条：P2 × 6（U1-U6，R516 全销），P3 × 8（U7/U10/U12/U13 R531 销，余 U8/U9/U11/U14）**；另阳性备案 6 组
 
 ## 总评（两段）
 
@@ -61,19 +62,19 @@
 
 ## P3（8 颗）
 
-**U7【P3·禅模式】双 Esc 手势把被别的浮层消费掉的 Esc 也计票**——IdeShell.tsx:1690-1699 window capture 只判 key+zen，不问是否已被右键菜单/quickInput 消费；禅模式被「Esc 关菜单」两连击无声退出。参照：VS Code 双 Esc 须都是未消费的 Esc。
+**U7【P3·禅模式】双 Esc 手势把被别的浮层消费掉的 Esc 也计票** ✅（R531 销）——zen onKey 加 `if (!escUnclaimed() || cycleIndex() >= 0) return;`（window capture 先于一切消费者执行、defaultPrevented 判不到「将被谁吃」——只能判先验在场：keyboardGuards 新 Esc 台账 escUnclaimed＋MRU 循环 cycleIndex 双让路）。
 
 **U8【P3·持久化】同窗换根把旧根布局档覆写成「只剩欢迎格」＋新根已存布局从不回放**——IdeShell.tsx:2143（逐格 close fire onDidLayoutChange）＋:2803-2820（防抖 write 键取旧根闭包）＋applyRootSwap:2153 只补 welcome 不读新根已存布局。触发：窗 A 开 P1→换 P2→P1 布局键被覆写；参照：VS Code 切工作区按区回放。
 
 **U9【P3·i18n/平台】空编辑区引导层键帽写死 Ctrl 系**——IdeShell.tsx:3026-3035 四颗硬编码；keybindings.ts:70-78 的 currentPlatform/formatAccelerator mac 渲染未用。
 
-**U10【P3·键位】Ctrl+F/Ctrl+H 在 Monaco 之外是死键**——definitions.ts 无 editor.find/replace 全局形（:320 仅 Mod+F5）；树/状态栏焦点下按 Ctrl+F 零反应。参照：VS Code editor.find 的 when 把焦点带进编辑器查找。
+**U10【P3·键位】Ctrl+F/Ctrl+H 在 Monaco 之外是死键** ✅（R531 销）——definitions 收编 editor.find（Mod+F）/editor.replace（Mod+H，mac Mod+Alt+F）全局形；workbenchFocus 新 focus 臂＋focusActiveEditor() 回焦先决步（焦点在 Monaco 内时 standalone 键位命中即 stopPropagation〔standaloneServices.js 实读〕＝全局表收不到、零双触发；焦点在外＝回焦＋runActionInFocus 开内建框，动作 id 实读 findModel.js:49/57）；B80 旧负钉（editorFindReplace 册「壳层 ⛔ 吞 Ctrl+F/H」）前提被实锤推翻、随刀改口。
 
 **U11【P3·状态机】「新建文档」不走失效链**——ExplorerOps.tsx:422-425 new-doc 分支 run **不带 dirs**（同族全带）；UnifiedTree.tsx:621 dirs undefined＝零失效；web/扩展壳（无 watcher）新建文档永不入树须手刷新。参照：VS Code 新建即时入树。
 
-**U12【P3·键盘可达】搜索命中行全是 button＝200 帽即 200 个 Tab 停靠点**——SearchView.tsx:330-341 无 ↑↓ 行导航/无 F4 下一处。参照：VS Code 结果集 listbox＋箭头导航。
+**U12【P3·键盘可达】搜索命中行全是 button＝200 帽即 200 个 Tab 停靠点** ✅（R531 销）——命中清单 listbox 化（role=listbox/option＋roving tabindex：整张清单恒一个 Tab 停靠点）＋↑↓/Enter/Space/F4 导航（stepHitCursor 纯算子环绕步进）＋aria-activedescendant＋scrollIntoView＋点击同路记 cursor。
 
-**U13【P3·浮层栈】window 级 Esc 监听互不互斥——关最上层连带关底层**——StatusBar.tsx:167-175（通知中心）＋SettingsWorkbench.tsx:66-70（设置层）无 stopPropagation/层级判断；命令面板 Esc 连带关通知中心。参照：VS Code Esc 只关最顶浮层。修法方向与 F19 同源（浮层栈账）。
+**U13【P3·浮层栈】window 级 Esc 监听互不互斥——关最上层连带关底层** ✅（R531 销）——keyboardGuards 新 Esc 在场台账（claimEsc/releaseEsc/escBelongsTo/escUnclaimed——最后报到者＝最顶层，存在性账与 overlayStack「焦点在册才出手」的路由账语义分离、⛔ 混用）；七消费者接线：StatusBell/SettingsWorkbench/QuickInputLayer（ActiveView 报到＋三模 Esc 点守卫）/ContextMenu（useId 每菜单各报各的）/approvalClient（挂卡报到＋settle.ok/失败脸 dismiss 两处退场销账）/CheckpointDialog 守卫；CommandPalette 只报到（cmdk 自带收框 ⛔ 双监听；Radix modal 挡外点＝模态序保证 palette 恒最后报到）。
 
 **U14【P3·CSS/暗亮两档】空编辑区引导层 hover 用硬编码白 alpha**——ide.css:374 `rgba(255,255,255,0.06)` 裸值（同文件其余 hex 全带 token 回落形）；亮色主题 hover 近乎不可见。
 
@@ -91,5 +92,5 @@
 1. ~~**U1（P2·IME）**：六锚统一挂 isComposing 短路（中文第一产品的主输入路径；重命名是写盘动作）~~ ✅（R516 `e073cd3`）
 2. ~~**U3/U6（P2·键监听两臂）**：粘贴接管加 target 排除＋存盘四修饰键全等（同一批——都是 window 级监听的宽匹配）~~ ✅（R516 `e073cd3`）
 3. ~~**U2/U4/U5（P2·状态机三件）**：statusKnown 放行枪补一条·AI 收拢变窄沿判定·编辑锚 null 兜底强制落位~~ ✅（R516 `e073cd3`——三件同批）
-4. **U7/U13（浮层栈账）**：与 15 号档 F19 的 escRouteFor 同源——浮层栈账建好后三颗同收
-5. **P3 其余**：U8 换根布局回放·U10 editor.find 全局形·U11 new-doc 失效链·U12 listbox·U14 令牌化
+4. ~~**U7/U13（浮层栈账）**：与 15 号档 F19 的 escRouteFor 同源——浮层栈账建好后三颗同收~~ ✅（R531 `c60484d`——Esc 在场台账方案落地；F19 的 escRouteFor 路由账另立，两账语义分离）
+5. **P3 其余**：~~U10 editor.find 全局形~~（R531 `c60484d`）·~~U12 listbox~~（R531 `c60484d`）·U8 换根布局回放·U9 键帽平台化·U11 new-doc 失效链·U14 令牌化
