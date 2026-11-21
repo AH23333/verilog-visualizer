@@ -9,6 +9,35 @@
 
 ---
 
+## [R535] — 2026-11-22 翻译保真批 R7-R8（zcode-found 15 号档乙组批三）
+
+> zcode-found 15 号档乙组「翻译保真批」两颗 P3 一批一提交（代码批 `8a42153`＋散文批）——
+> **本批销 R7/R8，15 号档乙组开放 6→4（R11-R13/R15 在册）**：
+> **R7**（翻译表三处保真角＋临时档不回收）四角修＝①`thinking` 块→`💭 {思维链}` text
+> 事件（旧形整块吞＝思维链无处可见；redacted_thinking 照旧吃——无可读正文 ⛔ 编内容）；
+> ②system 帧分 subtype（init＝自举照旧吃——sid 翻译前已捕；非 init subtype〔compact_boundary
+> 等〕＝轮中事件，报 `⋯ claude 系统事件（{subtype}）` text 点名；缺 subtype 吃；user＝
+> tool_result 载体照旧吃——结果卡翻译是后续刀 ⛔ 蹭）；③assistant 帧 `parent_tool_use_id`
+> （Task 子代理归属）随行译成 `parentToolUseId` 纯加法键（不译＝子代理输出无主）；④
+> `%TEMP%` 桥配置档每轮一颗（`claude_mcp_config_path()`＝pid＋trace_id；旧形 `vv-claude-mcp-
+> {pid}.json` 同名重写＝并发轮互覆、且永不删＝TEMP 积尸）＋`claude_mcp_args` 换
+> `(args, Option<PathBuf>)` 形＋run 线程 wait 后/spawn 失败**两处** `remove_file` 收档。
+> **R8**（选区围栏无逃逸——旧形开/闭硬编码三反引号，正文含 ``` 即破围栏＝注入面；
+> aider/bypassPermissions 姿态零卡＝直达）修＝动态围栏 `fence_for`/`fenceFor`（比正文里
+> 最长反引号连跑长 1，至少 3——CommonMark 同款纪律；正文逐字在内 ⛔ 转义/改写）**双壳
+> 同修**（agent.rs＋sidecar/opencode-agent.mjs 正本——F4 镜像纪律，对拍＝contextBlock.test.ts
+> × cargo r8 案）。
+> 尺＝cargo 两新案（r7_translation_fidelity_corners：thinking/system 四格/parent_tool_use_id/
+> 桥配置档每轮一颗/wiring 三钉；r8_selection_fence_escapes_backticks：fence_for 纯判据六格＋
+> 4 反/6 反/3 反三样例＋双壳 wiring 钉）＋contextBlock.test.ts +2 对拍案＋f1 旧案随刀翻新
+> （thinking 旧口径「吃掉」→新口径 💭 有脸，事件序列 3→4——X14 旧钉翻新先例）。变异四刀
+> 全红全还原净（M1 摘 thinking 臂→r7 红；M2 system 复辟全吞→r7 红；M3 fence_for 摘动态
+> 加长→r8 红；M4 claude_mcp_config_path 复辟同名→r7 红）。
+> cargo **483/0/1**（基线 481/0/1 → +2 案）＋vitest **275 册 3183/3183**（+2 案）＋
+> `pnpm build` 0（58.82s）＋ext build 0＋api:doc 0——五闸全绿。
+
+---
+
 ## [未发布 Unreleased] — Loomy 独立审查卷二（audit-2026-11-22b）：F1/F2 根因定位到拍＋关键链体检 6/6 完好
 
 - F1 定性：openExample 成功腿只有开格两枪＋注行，**共盘表刷新拍在实现里不存在**——修向一句话（复用既有 listSources 臂，⛔ 第二套刷新）。F2 定性：面板分组渲染/徽章/数据源俱在，断点在"校验告警→聚合"或"R473 组头改后断言选择器过期"并发——起步先运行时探针分诊，⛔ 盲改。

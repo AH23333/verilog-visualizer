@@ -3,10 +3,11 @@
 - 审查快照：首审 HEAD `ee5e6df`（2026-11-19）· **本版更新：R514 后存活核对（2026-11-20）**——在岗代理已把本档 47 条中的 **32 条施工销账**（R507-R514 八批，批号见下方销账台账；R514 收掉甲组末三颗 F16/F17/F23——甲组开放条清零）；主控抽验六处修复真实性全部属实（F1 前置闸 AIPanel.tsx:226-251 · R21 读面四枪闸 mcpserver.rs:2846/3124/3194/3740 · R14 bash 默认 ask sidecar:371 · R22 terminate_tree_and_wait mcpserver.rs:5713 · R1 失败脸 agent.rs:97-99 · 配对真源 pendingToolIndex:98）
 - **本版更新②：R533 销账注记（2026-11-22）**——在岗代理已把乙组 **R3/R4 两颗（NDJSON 纪律批）施工销账**（R533 一批一提交 `7b7f1e6`，变异四刀全红全还原净；施工档＝wb-found 80 号）：读循环退役 `reader.lines()` 的 `Err(_) => break`（坏字节折 U+FFFD 续读），`MAX_AGENT_LINE`＝1MB 帧帽（与 mcpserver::MAX_LINE 同纪律，过帽说破丢弃后续帧照读）＋BOM/CRLF 对齐；顺手修 r527lifecycleBatch X11 跨午夜假红（时区日界）。**乙组开放 10→8（R5-R8/R11-R13/R15 在册）**
 - **本版更新③：R534 销账注记（2026-11-22）**——在岗代理已把乙组 **R5/R6 两颗（生命周期批）施工销账**（R534 一批一提交 `10e0c44`，变异四刀全红全还原净；施工档＝wb-found 81 号）：CURRENT/LAST_CLAUDE_SESSION 改**按根分槽**（`Mutex<Vec<(PathBuf, T)>>`＋`picked_at(root)`/`claude_resume_sid(slots, cwd)` 纯判据＋`set_config(root, args)` 换签名——同进程换根互顶/跨根 `--resume`/picked 跨根污染三脸齐闭）；prompt 帽 `prompt_arg_cap()`（Windows 30_000 字）＋`cap_prompt_arg`（chars().take() 截＝CJK 码点边界安全，✂ emit 说破）＋`spawn_failure_hint` 按错误类别说真话（NotFound→PATH／206→32K 按真因／else 报类别＋码）。**乙组开放 8→6（R7/R8/R11-R13/R15 在册）**
+- **本版更新④：R535 销账注记（2026-11-22）**——在岗代理已把乙组 **R7/R8 两颗（翻译保真批）施工销账**（R535 一批一提交 `8a42153`，变异四刀全红全还原净；施工档＝wb-found 82 号）：翻译表保真角四角（thinking→💭 text／system 分 subtype／parent_tool_use_id→parentToolUseId／%TEMP% 桥配置档每轮一颗＋两处收档）＋选区围栏动态加长 `fence_for`/`fenceFor` **双壳同修**（CommonMark 同款纪律——正文含 ``` 即破围栏的注入面闭，aider/bypass 姿态直达脸随刀拆除）；f1 旧案随刀翻新（thinking 旧口径→💭 新口径）。**乙组开放 6→4（R11-R13/R15 在册）——注入结构面全清**
 - 口径：**绝对只读**（本档由主控按在岗代理销账注记重构——已修条目按用户令**删去正文、只留批号**）；dist 实读版本＝@assistant-ui/react 0.15.32 / @assistant-ui/core 0.3.32 / react-markdown 10.1.0
-- **现役总量：开放 6 条（全 P3）＋处方/设计注 3（R9/R10/R18）＋阳性备案 2（F18/F24）**；已修销账 36 条（**P2×7 全清**——F1/F2/F3/R1/R2/R14/R21 全落刀）
+- **现役总量：开放 4 条（全 P3）＋处方/设计注 3（R9/R10/R18）＋阳性备案 2（F18/F24）**；已修销账 38 条（**P2×7 全清**——F1/F2/F3/R1/R2/R14/R21 全落刀）
 
-## 销账台账（36 条，R507-R514＋R533-R534）
+## 销账台账（38 条，R507-R514＋R533-R535）
 
 | 条 | 批次 | 条 | 批次 |
 |---|---|---|---|
@@ -18,15 +19,15 @@
 | F19/F20 | R511 | R19 | R509 |
 | F21/F22 | R513 | R21/R22/R23 | R509 |
 | F16/F17/F23 | R514 | R3/R4 | R533 |
-| R5/R6 | R534 | | |
+| R5/R6 | R534 | R7/R8 | R535 |
 
 （销账明细原文见 git 历史 d4f8849 版 15 号档；每条销账均带行为级/变异验证钉——施工纪律在案。）
 
 ## 总评（R514 后现役判断）
 
 - **原两处最脆已收口**：取消竞态（F1 前置闸两道＋生成器抽导出供行为尺）与配对键（toolCallId 真源＋错误单通道）；claude 臂三颗协议押注（--verbose/变参旗标/result 失败脸）已按官方文档闭合，**真机 E2E 仍欠一次**（本机无 claude CLI——AGENT_PRODUCT_GAP 注记在案）。
-- **现役剩余面（甲组开放条已清零——F16 采集预算/F17 settled 持久账/F23 渲染恒定身份三颗均于 R514 销账；乙组 R3/R4 已于 R533 销、R5/R6 已于 R534 销）**：①读面逃逸的相邻半（R7 翻译保真角＋R8 注入结构面——aider/bypassPermissions 姿态仍零卡）；②资源/竞态小件（R11 ordinal 撞号/R15 roles 缓涨/R12 形状坏同折）；③两套账对账（undo-edit 包跨 rewind——R507 重构撤销面时已建单槽台账，对账半刀在册）。
-- **安全面现读**：R14 收口（bash 默认 ask＋allowShell 开关）＋R21 四枪读面闸落地后，上一轮登记的成链攻击路径（注入→读外→送外）已断——claude 臂网络出口被旗标压死、opencode 臂 bash 进卡、读面出不去。剩余注入结构面（R8 围栏无逃逸）在 aider/bypass 姿态下仍是裸奔面（P3 在册）。
+- **现役剩余面（甲组开放条已清零——F16 采集预算/F17 settled 持久账/F23 渲染恒定身份三颗均于 R514 销账；乙组 R3/R4 已于 R533 销、R5/R6 已于 R534 销、R7/R8 已于 R535 销——注入结构面全清）**：①资源/竞态小件（R11 ordinal 撞号/R15 roles 缓涨/R12 形状坏同折）；②两套账对账（undo-edit 包跨 rewind——R507 重构撤销面时已建单槽台账，对账半刀在册）。
+- **安全面现读**：R14 收口（bash 默认 ask＋allowShell 开关）＋R21 四枪读面闸落地后，上一轮登记的成链攻击路径（注入→读外→送外）已断——claude 臂网络出口被旗标压死、opencode 臂 bash 进卡、读面出不去；R8 选区围栏动态加长（R535）后注入结构面在 aider/bypass 姿态下的直达脸也随刀拆除。
 
 ## 甲·前端链（开放条清零——仅余阳性备案 F24）
 
@@ -35,7 +36,7 @@
 **校准（阳性）**：头注 yield「全量快照即替换语义」经 dist 实读**成立**（local-thread-runtime-core.js:818+893）；ChatPanel 在统一壳不可达（CanvasApp.tsx:662 !embedded）＝休眠脸；两脸事件分发按 sid 各收各的无抢无丢。
 
 
-## 乙·Rust 栈（开放 R7/R8/R11-R13/R15＋处方 R9/重复标注 R10/设计注 R18）
+## 乙·Rust 栈（开放 R11-R13/R15＋处方 R9/重复标注 R10/设计注 R18）
 **R3【P3·NDJSON】stdout 非 UTF-8/读错＝整轮静默截断** ✅（R533 销）——读循环退役 `reader.lines()` 的 `Err(_) => break`（一个坏字节跳出读循环、管道 drop 反噬 EPIPE、退出码 0 还折「成功 done」）；新 `read_ndjson_line`（fill_buf 按块扫 `\n`）＋`String::from_utf8_lossy`——坏字节折 U+FFFD 续读、前文无损；真 I/O 错仍 break＝管道真断归 close 兜底取真 status 报；EOF 半行也交一行（旧 `lines()` 最后行行为保持）。
 
 **R4【P3·NDJSON】超长单行无帧帽、BOM 无对齐** ✅（R533 销）——`MAX_AGENT_LINE`＝1MB（与 mcpserver::MAX_LINE 同纪律）：帧帽在**累计时**生效（fill_buf 按块累计，过帽即转丢弃模式只记账不存字节——峰值内存恒 ≤ 帽＋读缓冲），过帽行说破丢弃（带丢弃字节账）、后续帧照读（「连接照活」同款）；行首 BOM（U+FEFF）剥（旧形 BOM 行解析失败折 text 上屏冒充回答）、`\r\n` 都剥。
@@ -44,9 +45,9 @@
 
 **R6【P3·生命周期】prompt 无长度帽→Windows argv 32K 上限 spawn 失败** ✅（R534 销）——新 `prompt_arg_cap()`（windows 30_000／else 1_000_000）＋`cap_prompt_arg(prompt, cap)`（chars().take() 截＝CJK 码点边界安全，尾带说破句）；run 里 prompt 组装后接帽、thread 内 ✂ emit 上屏说破（⛔ 悄悄截）；新 `spawn_failure_hint(e)` 按错误类别说真话（NotFound→PATH 指路／raw_os_error 206→「命令行超 Windows 32K 上限」按真因说／else 报类别＋码）；spawn Err 臂改 `format!("启动 agent 失败: {e}——{hint}")`。
 
-**R7【P3·协议保真】翻译表三处保真角＋临时档不回收**：agent.rs:89 thinking 块吞（思维链无处可见）· :103 system 臂不分 subtype 全吞 · assistant 帧 `parent_tool_use_id`（Task 子代理归属）不译——A1 修完后这颗成新归属盲 · :513-519 %TEMP% mcp 配置档永不删。
+**R7【P3·协议保真】翻译表三处保真角＋临时档不回收** ✅（R535 销）——四角齐闭：①thinking 块→`💭 {思维链}` text 事件（redacted_thinking 照旧吃——无可读正文 ⛔ 编内容）；②system 帧分 subtype（init＝自举照旧吃〔sid 翻译前已捕〕；非 init subtype〔compact_boundary 等〕＝轮中事件报 `⋯ claude 系统事件（{subtype}）` text 点名；缺 subtype 吃；user＝tool_result 载体照旧吃——结果卡翻译是后续刀）；③assistant 帧 `parent_tool_use_id`（Task 子代理归属）随行译成 `parentToolUseId` 纯加法键（不译＝子代理输出无主）；④`claude_mcp_config_path()` 每轮一颗（pid＋trace_id——旧形 `{pid}.json` 同名重写＝并发轮互覆且永不删＝TEMP 积尸）＋`claude_mcp_args` 换 `(args, Option<PathBuf>)` 形＋wait 后/spawn 失败两处 `remove_file` 收档。
 
-**R8【P3·注入结构面】现场块选区 ``` 围栏无逃逸**：agent.rs:132-137＋sidecar 正本同病（opencode-agent.mjs:572-575）——正文含 ``` 即破围栏。防线核查：gated 臂每枪过卡兜底；**aider/bypassPermissions 姿态零卡＝注入直达**。
+**R8【P3·注入结构面】现场块选区 ``` 围栏无逃逸** ✅（R535 销）——动态围栏 `fence_for`/`fenceFor`（比正文里最长反引号连跑长 1，至少 3——CommonMark 同款纪律；正文逐字在内 ⛔ 转义/改写）**双壳同修**（agent.rs＋sidecar/opencode-agent.mjs 正本——F4 镜像纪律，对拍＝contextBlock.test.ts × cargo r8 案）：正文含 ``` 即破围栏的注入面闭（aider/bypassPermissions 姿态的直达脸随刀拆除）。
 
 **R9【A3 处方细化】三臂 watchdog 落点**：挂点 agent.rs:730（spawn 后先套 `process::assign_kill_on_close_job`＝一并兑现 A39，再起 watchdog 线＋读循环每行拨表）；软帽＝无输出 300s 且 `approval::pending_count()==0`（审批感知——挂着卡等人是合法静默）；硬帽 30min；收口＝Job terminate 整树＋emit error。侧证：540s fail-closed 已在（approval.rs:31），帽须＞540s×2。
 
