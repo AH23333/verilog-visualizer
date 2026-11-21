@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { nextMenuIndex } from './menuKeys';
-import { imeComposing } from '../app/keyboardGuards';
+import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';
 
 export interface ContextMenuItem {
   /** 菜单项文字；'---' 表示分隔线 */
@@ -39,6 +39,9 @@ interface ContextMenuProps {
 
 export default function ContextMenu({ x, y, items, title, menuId, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  // R531·U13（16 号档 P3）：Esc 台账报到键——每颗开着的菜单一颗 useId（多菜单并存各报各的，
+  // 谁在最顶〔最后报到〕谁收这颗 Esc；⛔ 共用一颗常量 id＝先开的菜单被后开的顶账）。
+  const escId = useId();
 
   // Esc 关窗的回调要经 ref：父组件每次渲染都新建箭头函数，把它写进依赖表＝每渲染一次就
   // "摘掉旧的、挂上新的"一轮，按下那一刻挂没挂上是运气（本仓 r84 实测：事件到了 document 而弹窗没关）。
@@ -51,9 +54,12 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       }
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current();
+      // R531·U13：escBelongsTo 守卫——更上层消费者（quickInput/审批卡…）后开＝让路，
+      // ⛔ 一颗 Esc 连坐关掉人家底下的菜单。
+      if (e.key === 'Escape' && escBelongsTo(escId)) closeRef.current();
     };
 
+    claimEsc(escId);
     const timer = setTimeout(() => {
       // 必须用捕获阶段：画布里 jointjs 的 cell:pointerdown 会调用 evt.stopPropagation()，
       // 冒泡阶段挂在 document 上的监听器根本收不到画布上的左键按下，导致右键菜单
@@ -65,13 +71,14 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     }, 0);
 
     return () => {
+      releaseEsc(escId);
       clearTimeout(timer);
       document.removeEventListener('mousedown', handleClick, true);
       document.removeEventListener('pointerdown', handleClick, true);
       document.removeEventListener('contextmenu', handleClick, true);
       document.removeEventListener('keydown', handleKey);
     };
-  }, []);
+  }, [escId]);
 
   // 4-③ 全键盘面：开＝焦点进第一颗可用项（内联 input 的菜单＝它自己 autoFocus 照旧 ⛔ 抢）；
   // ↑/↓/Home/End 在可用项间走（VS Code 菜单同款）；关＝焦点还给打开前的元素

@@ -22,6 +22,7 @@
  *    语言切换后面板整树重渲染，TOC 若吃模块级译名就念旧话，EditorSettingsRows 同款教训）。
  */
 import { useCallback, useEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（设置页报到/守卫）
 import { SETTINGS_GROUPS } from '../canvas/settingsGroups';
 import { t } from '../i18n';
 
@@ -63,10 +64,13 @@ export default function SettingsWorkbench({ children, onClose }: {
   const [active, setActive] = useState('all');
   // R466A 补笔：Esc 关设置编辑器（onClose 的真实消费——VS Code Settings 编辑器同款键盘出口；
   // ⛔ 收下 prop 不用＝TS6133 假挂件）。window 级＝编辑器内焦点也在场照关。
+  // R531·U13（16 号档 P3）：Esc 在场报到＋守卫（台账住 keyboardGuards——最后报到者＝最顶层；
+  // 更上层消费者后开＝让路，⛔ 一颗 Esc 连坐关掉人家底下的设置页）。
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose(); };
+    claimEsc('ide-settings');
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && escBelongsTo('ide-settings')) onClose(); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => { releaseEsc('ide-settings'); window.removeEventListener('keydown', onKey); };
   }, [onClose]);
 
   /** 点导航＝面板体内滚到该族组标题（锚缺席＝no-op——⛔ 编造假滚）。 */

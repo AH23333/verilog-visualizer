@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import { createPortal } from 'react-dom';
 import { TriangleAlert } from 'lucide-react';
 import { t } from '../../i18n';
-import { imeComposing } from '../keyboardGuards';
+import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../keyboardGuards';
 import {
   finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter,
   type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem, type PickRememberResult,
@@ -84,7 +84,7 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
         data-fs-dialog={o.anchor}
         className="animate-fade-in w-[400px] max-w-[92vw] rounded-xl border shadow-2xl" style={panelStyle}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Escape' && !imeComposing(e.nativeEvent)) { e.preventDefault(); onDone(undefined); } trapTab(e, panelRef); }}>
+        onKeyDown={(e) => { if (e.key === 'Escape' && !imeComposing(e.nativeEvent) && escBelongsTo('ide-quickinput')) { e.preventDefault(); onDone(undefined); } trapTab(e, panelRef); }}>
         <div className="px-5 pt-4 pb-2">
           {o.title && <span className="text-[var(--fs-lg)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span>}
         </div>
@@ -131,7 +131,8 @@ function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean)
         className="animate-fade-in w-[420px] max-w-[92vw] rounded-xl border shadow-2xl" style={panelStyle}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') { e.preventDefault(); onDone(false); }
+          // R531·U13：escBelongsTo 守卫——审批卡等更上层后开＝让路（⛔ 用户填一半的改名框被连坐取消）。
+          if (e.key === 'Escape' && escBelongsTo('ide-quickinput')) { e.preventDefault(); onDone(false); }
           // Enter＝聚焦按钮的原生 click 承接（mount 即 focus 确认钮，L124）——审查 N4：原「Enter &&
           // e.target===panelRef」分支是死码（panel 无 tabIndex 永不获焦），已删。
           trapTab(e, panelRef);
@@ -184,7 +185,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
     if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(i + 1, items.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
     else if (e.key === 'Enter') { e.preventDefault(); pick(items[index]); }
-    else if (e.key === 'Escape') { e.preventDefault(); pick(undefined); }
+    else if (e.key === 'Escape' && escBelongsTo('ide-quickinput')) { e.preventDefault(); pick(undefined); }
   };
 
   return (
@@ -233,6 +234,12 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
 
 function ActiveView({ req }: { req: NonNullable<ReturnType<typeof getActiveRequest>> }): ReactNode {
   useFocusReturn(req.id);   // 批次③：三模（input/confirm/pick）共用一颗归还主人（key＝req.id 换请求重记）
+  // R531·U13（16 号档 P3）：Esc 在场报到（请求在队＝台账上有我；请求结算/卸载即销账——key=req.id
+  //  换请求重挂，报到幂等不叠账）。守卫分住三模各自的 Esc 点（escBelongsTo——更上层后开＝让路）。
+  useEffect(() => {
+    claimEsc('ide-quickinput');
+    return () => releaseEsc('ide-quickinput');
+  }, []);
   if (req.kind === 'input') return <InputView o={req.o} onDone={(v) => finishRequest(req, v)} />;
   if (req.kind === 'confirm') return <ConfirmView o={req.o} onDone={(v) => finishRequest(req, v)} />;
   return <PickView o={req.o} onDone={(v) => finishRequest(req, v)} />;

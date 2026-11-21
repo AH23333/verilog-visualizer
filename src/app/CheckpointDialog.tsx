@@ -9,6 +9,7 @@
 import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { pushOverlay, popOverlay } from './overlayStack';
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（对话框报到/守卫）
 
 export interface CheckpointView {
   id: number;
@@ -49,10 +50,13 @@ export function CheckpointDialog({ list, err, busyId, note, onRewind, onClose }:
   closeRef.current = onClose;
   const panelRef = useRef<HTMLDivElement | null>(null);
   // 裸 document 监听留作兜底：焦点全不在册（palette/quickInput——路由不抢）时本层还得自己关得上。
+  // R531·U13（16 号档 P3）：Esc 在场报到（对话框开着＝台账上有我；卸载销账——zen 双击计票的
+  //  让路面）＋escBelongsTo 守卫：更上层后开者让路，⛔ 兜底监听连坐关掉人家底下的对话框。
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
+    claimEsc('vv-checkpoint-dialog');
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && escBelongsTo('vv-checkpoint-dialog')) closeRef.current(); };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => { releaseEsc('vv-checkpoint-dialog'); document.removeEventListener('keydown', onKey); };
   }, []);
   // F19（15 号档甲·Esc 误路由）：对话框进浮层栈注册——Esc 路由按栈顶归属后，「审批卡在屏
   // （挂卡即抢焦点）＋本对话框后开」时 Esc 归本对话框（栈顶），⛔ 被卡吃掉（旧形：overlayStack

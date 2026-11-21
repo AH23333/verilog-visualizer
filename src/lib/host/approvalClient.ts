@@ -25,6 +25,7 @@ import { t } from '../../i18n';
 import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approvalFacts';
 import { flatDiffLines, clipFlatDiff, type FlatDiffLine } from '../../app/diffReview';
 import { pushOverlay, popOverlay, OVERLAY_LAYERS } from '../../app/overlayStack';
+import { claimEsc, releaseEsc } from '../../app/keyboardGuards';   // R531·U13：Esc 台账（审批卡在场报到/退场销账）
 import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from './desktop';
 import { isSettled, markSettled } from './approvalSettledLedger';   // F17：结算账持久段（重载/逐出后桥侧重投⛔ 鬼卡）
 
@@ -346,6 +347,7 @@ function mountApprovalCard(opts: ApprovalCardOpts): void {
       markSettled(opts.id);
       notifyApprovalSettled({ approvalId: opts.id, response: lastResponse }); // F9：应答落地＝指路线翻脸那拍
       popOverlay(opts.id);
+      releaseEsc(opts.id); // R531·U13：卡退场＝Esc 台账销账（在场账与浮层路由账两本各销各的）
       host.remove();
       pumpWaitingQueue();
     },
@@ -354,6 +356,7 @@ function mountApprovalCard(opts: ApprovalCardOpts): void {
       markSettled(opts.id);
       dismissBtn = turnApprovalErrorFace(host, err, () => {
         popOverlay(opts.id);
+        releaseEsc(opts.id); // R531·U13：失败脸「知道了」退场＝台账销账（ok 臂同款）
         host.remove();
         pumpWaitingQueue();
       });
@@ -411,6 +414,9 @@ function mountApprovalCard(opts: ApprovalCardOpts): void {
     }
   });
   document.body.appendChild(host);
+  // R531·U13（16 号档 P3）：Esc 在场台账报到——审批卡在屏的期间「有 Esc 消费者在场」要在账上
+  //  （zen 双击计票的让路面）；销账在两处退场点（settle.ok／失败脸 dismiss——与 popOverlay 同拍）。
+  claimEsc(opts.id);
   pushOverlay({ id: opts.id, element: host, close: closeFromEsc });
   (primaryBtn ?? btns[0])?.focus(); // 初始焦点＝主钮（wb34 P1#2：键盘用户一 Tab 就到默认动作）
 }

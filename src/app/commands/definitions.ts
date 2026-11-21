@@ -427,6 +427,25 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.reloadActiveSource(),
   },
+  // ── R531·U10（16 号档 P3）：查找/替换（VS Code Mod+F／Mod+H〔mac 替换＝Mod+Alt+F〕同款）。
+  //    全局形：焦点在 Monaco 内时 standalone 键位命中即 preventDefault＋stopPropagation
+  //    （standaloneServices.js 实读）＝本表收不到、零双触发；焦点在外（侧栏/终端/树/搜索面）＝
+  //    这条先 focusActiveEditor 拉回活动格再 runAction 开框。动作 id 实读（findModel.js:49/57）：
+  //    actions.find／editor.action.startFindReplaceAction。──
+  {
+    id: 'editor.find',
+    title: () => t('查找'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+F' },
+    run: (ctx) => ctx.findReplace?.('find'),
+  },
+  {
+    id: 'editor.replace',
+    title: () => t('替换'),
+    category: () => t('编辑器'),
+    keybinding: { base: 'Mod+H', mac: 'Mod+Alt+F' },
+    run: (ctx) => ctx.findReplace?.('replace'),
+  },
   // ── B1：转到行（VS Code Ctrl+G 同款；流程住 gotoLine.ts——状态栏 Ln/Col 点击同一颗主人）──
   {
     id: 'editor.gotoLine',

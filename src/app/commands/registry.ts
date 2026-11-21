@@ -145,6 +145,10 @@ export interface CommandContext {
   openRecent(): void;
   /** B38：在活动源码格执行 Monaco 内建动作（editor.foldAll 族——臂住 workbenchFocus 台账）。 */
   runEditorAction(actionId: string): void;
+  /** R531·U10（16 号档 P3）：editor.find/editor.replace——活动源码格开 Monaco 查找/替换框
+   *  （focusActiveEditor 回焦＋runActionInFocus 内建动作；无活动格＝宿主照实说「没有活动源码编辑器」）。
+   *  可选＝commandRegistry 单测的假 ctx 不必逐颗补（同 newTerminal 理由）。 */
+  findReplace?(mode: 'find' | 'replace'): void;
   /** B47：editor.toggleRenderWhitespace——切换显示空白字符（档住 editorActions.ts）。 */
   toggleRenderWhitespace(): void;
   /** B71：editor.toggleColumnSelection——切换列选择模式（档住 editorActions.ts 同族）。 */

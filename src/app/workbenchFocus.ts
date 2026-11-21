@@ -74,6 +74,11 @@ export interface SourceEditorEntry {
   /** B38：在格内执行 Monaco 内建动作（ed.getAction(id).run()——foldAll/jumpToBracket 那族；
    *  动作缺席＝静默 no-op（壳侧反馈由 runActionInFocus 的 false 分说）。 */
   runAction?: (actionId: string) => void;
+  /** R531·U10（16 号档 P3）：夺回焦点（ed.focus()——editor.find/replace 的先决臂：
+   *  全局键只在焦点不在 Monaco 内时收到〔Monaco standalone 键位命中即
+   *  preventDefault＋stopPropagation——node_modules 实读〕，runAction 前不回焦＝
+   *  查找框开进「上次焦点」而不是这颗格。 */
+  focus?: () => void;
   /** B6a：现读全文（Monaco model getValue；问不出＝null——大纲解析的真源）。 */
   text?: () => string | null;
   /** B6a：现读模型版本号（大纲解析的 memo 键；问不出＝null）。 */
@@ -256,6 +261,15 @@ export function runActionInFocus(actionId: string): boolean {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.runAction) return false;
   ed.runAction(actionId);
+  return true;
+}
+
+/** R531·U10：夺回活动源码格焦点（ed.focus()——editor.find/replace 的先决步：
+ *  有 focus 臂才动并回 true；无活动格/无臂＝false（命令侧照实说，⛔ 无声失败）。 */
+export function focusActiveEditor(): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.focus) return false;
+  ed.focus();
   return true;
 }
 

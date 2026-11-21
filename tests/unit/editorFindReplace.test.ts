@@ -27,11 +27,18 @@ describe('B80 ①：装配钉（findController 进 Monaco 装载链）', () => {
     expect(sh).toMatch(/\n\s*await import\('monaco-editor\/editor\/contrib\/folding\/browser\/folding\.js'\);/);
     expect(sh).toContain('P84');
   });
-  it('壳层键位表不吞 Ctrl+F/Ctrl+H（编辑器内查找的键不被全局命令抢走）', () => {
+  it('R531·U10 改口：壳层键位表收编 Ctrl+F/Ctrl+H 为「焦点在外」的回焦路（旧负钉退役）', () => {
+    // B80 旧负钉（「壳层键位表 ⛔ 吞 Ctrl+F/Ctrl+H」）防的是全局键抢走编辑器内查找——R531·U10
+    // （16 号档 P3）实锤推翻其前提：焦点在 Monaco 内时 standalone 键位命中即
+    // preventDefault＋stopPropagation（node_modules monaco-editor/esm/vs/editor/standalone/
+    // browser/standaloneServices.js 实读），全局命令处理器根本收不到＝零抢走、零双触发。
+    // 16 号档审计项 U10 反向成立：焦点在**外**（侧栏/终端/树）时 Mod+F 无人收＝命令哑键——
+    // 修＝注册 editor.find/editor.replace（global），执行臂先 focusActiveEditor 回焦再开内建框。
     const defs = readFile('src/app/commands/definitions.ts');
-    for (const bad of ["'Mod+F'", "'Mod+H'", "'Ctrl+F'", "'Ctrl+H'"]) {
-      expect(defs.includes(bad), `键位 ${bad} 被壳层注册＝编辑器内查找被抢`).toBe(false);
-    }
+    expect(defs, 'editor.find＝Mod+F（VS Code 同款）').toContain("keybinding: { base: 'Mod+F' }");
+    expect(defs, 'editor.replace＝Mod+H（mac Mod+Alt+F）').toContain("keybinding: { base: 'Mod+H', mac: 'Mod+Alt+F' }");
+    expect(defs, '两条命令的执行臂同形（findReplace 臂）').toContain("run: (ctx) => ctx.findReplace?.('find')");
+    expect(defs, '两条命令的执行臂同形（findReplace 臂）').toContain("run: (ctx) => ctx.findReplace?.('replace')");
   });
   it('P84：folding.js 原生面在册（引入即活的依据——FoldingController＋Fold 动作族自注册）', () => {
     const folding = readFile('node_modules/monaco-editor/esm/vs/editor/contrib/folding/browser/folding.js');

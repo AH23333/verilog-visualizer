@@ -93,7 +93,10 @@ describe('B7a ④：接线源码钉', () => {
     expect(sb, '面板走 portal——statusbar overflow:hidden 裁不掉').toContain('createPortal(');
     expect(sb, 'portal 落点是 body').toContain('document.body');
     expect(sb, '点外关（wrap/portal 面板外点击）').toContain("closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center]')");
-    expect(sb, 'Esc 关').toContain("if (e.key === 'Escape') setOpen(false);");
+    // R531·U13（16 号档 P3）改口：Esc 关带 escBelongsTo 守卫（keyboardGuards 在场台账——
+    // 更上层消费者后开＝让路，⛔ 一颗 Esc 连坐关掉人家底下的通知中心）。
+    expect(sb, 'Esc 关（带台账守卫）').toContain("if (e.key === 'Escape' && escBelongsTo('ide-status-bell')) setOpen(false);");
+    expect(sb, '报到/销账两拍（开面板＝claimEsc；卸载＝releaseEsc）').toContain("claimEsc('ide-status-bell')");
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '铃铛挂右簇末颗').toContain('<StatusBell />');
     const css = readFile('src/app/ide.css');

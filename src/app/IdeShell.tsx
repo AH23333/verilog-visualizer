@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
-import { monacoWidgetInput } from './keyboardGuards';
+import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
@@ -32,7 +32,7 @@ import { showPick, showConfirm, getActiveRequest, type QuickPickItem } from './q
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, focusActiveEditor, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
 // R441／#205：工作台上下文上行（「现场是什么」三面随 dockview 事件防抖推宿主——sys.ctxSnapshot
 // 的 activeEditor/lastTextUri/visibleTabs 数据源；collect 现问⛔ 快照，reporter/防抖住 workbenchContextReport.ts）。
 import { createWorkbenchReporter } from './workbenchContextReport';
@@ -1093,6 +1093,10 @@ function SourcePanel(props: IDockviewPanelProps) {
         // B38：内建动作执行臂（foldAll/unfoldAll/jumpToBracket 族——getAction().run() 官方缝；
         //  动作不在（Monaco 版本差异）＝静默 no-op，「格有没有臂」由台账层分说）。
         runAction: (actionId) => { const a = ed?.getAction(actionId); if (a) void a.run(); },
+        // R531·U10（16 号档 P3）：夺回焦点臂——editor.find/replace 全局路的先决步（焦点在
+        //  Monaco 内时 standalone 键位命中即 stopPropagation〔实读〕，命令表收到 Mod+F ＝
+        //  焦点必在外〔侧栏/终端/树〕；不回焦＝查找框开进「上次焦点」而不是这颗格）。
+        focus: () => { ed?.focus(); },
         // B6a：大纲解析的两臂（全文＋版本号——现读⛔ 快照）。
         text: () => ed?.getModel()?.getValue() ?? null,
         version: () => ed?.getModel()?.getVersionId() ?? null,
@@ -1698,6 +1702,12 @@ export default function IdeShell() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || !zenRef.current) return;
+      // R531·U7（16 号档 P3）：Esc 消费者在场让路——命令面板/设置页/通知中心/quickInput/
+      //  右键菜单/审批卡/检查点对话框任一开着，这颗 Esc 恒不进双击计票（本监听是 window
+      //  capture，先于一切消费者执行，defaultPrevented 判不到「将被谁吃」——只能判先验
+      //  在场：keyboardGuards 的 Esc 台账）。MRU 循环展开（cycleIndex ≥ 0）同拍照让：
+      //  那颗 Esc 归循环收口，进计票＝循环关掉后下一颗 Esc 凭旧时戳误退禅。
+      if (!escUnclaimed() || cycleIndex() >= 0) return;
       const now = Date.now();
       if (isDoubleEsc(lastZenEscRef.current, now)) { setZen(false); lastZenEscRef.current = -1; }
       else lastZenEscRef.current = now;
@@ -2552,6 +2562,16 @@ export default function IdeShell() {
     //  （palette 来路常见：焦点在 palette 输入框，「没接住的命令」⛔ 无声失败同族纪律）。
     runEditorAction: (actionId) => {
       if (!runActionInFocus(actionId)) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });
+    },
+    // R531·U10（16 号档 P3）：editor.find/editor.replace〔Mod+F／Mod+H·mac Mod+Alt+F〕——
+    //  先 focusActiveEditor 拉回活动格再开 Monaco 内建查找/替换框（动作 id 实读 findModel.js:49/57：
+    //  actions.find／editor.action.startFindReplaceAction）；无活动格＝B38 同族纪律照实说，⛔ 无声失败。
+    findReplace: (mode) => {
+      const noEditor = t('没有活动源码编辑器。');
+      if (!focusActiveEditor()) { showNotice(noEditor, { severity: 'warn' }); return; }
+      if (!runActionInFocus(mode === 'find' ? 'actions.find' : 'editor.action.startFindReplaceAction')) {
+        showNotice(noEditor, { severity: 'warn' });
+      }
     },
     canvasCmd: dispatchCanvasCmd,
     openPalette,

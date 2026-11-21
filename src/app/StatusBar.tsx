@@ -17,6 +17,7 @@ import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, currentF
 import { gotoLineInteractive } from './gotoLine';
 import { langLabel, pickLanguageInteractive, pickTabSizeInteractive, pickEolInteractive, pickEncodingInteractive } from './editorPrefs';
 import { encodingLabel } from './fileEncoding';   // B73：编码念法唯一主人（专名原样⛔ 过 i18n）
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（通知中心报到/守卫）
 import { snapshotConfigProblems, subscribeConfigProblems } from './configProblems';
 import { narrowProblems } from './BottomPanel';
 import { countProblemsFrom } from './problemsView';   // B67：与面板同一颗折法与计数（⛔ 本地再养一份）
@@ -166,13 +167,18 @@ export function StatusBell() {
   useEffect(() => subscribeNoticeHistory(bump), []);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') setOpen(false); };
+    // R531·U13（16 号档 P3）：Esc 在场报到（面板开着＝台账上有我；卸载/关闭即销账）＋守卫
+    //  （escBelongsTo＝最后报到者是我才动手——更上层消费者后开＝让路，⛔ 一颗 Esc 连坐
+    //  关掉人家底下的通知中心）。台账住 keyboardGuards（存在性账），与 overlayStack 的
+    //  路由账语义不同，⛔ 混用。
+    claimEsc('ide-status-bell');
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && escBelongsTo('ide-status-bell')) setOpen(false); };
     const onClick = (e: MouseEvent): void => {
       if (!((e.target as HTMLElement | null)?.closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center]'))) setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('click', onClick);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('click', onClick); };
+    return () => { releaseEsc('ide-status-bell'); window.removeEventListener('keydown', onKey); window.removeEventListener('click', onClick); };
   }, [open]);
   const unseen = unseenNoticeCount();
   const rows = getNoticeHistory();

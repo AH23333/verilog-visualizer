@@ -1,7 +1,44 @@
 /**
  * R516（zcode-found 16 号档 U1/U3）：键盘/输入面两颗共用判官——IME 组合态短路＋
  * Monaco 小部件输入面判定。两颗都是「判官唯一」形状（⛔ 各接线点各写一遍＝迟早漂）。
+ *
+ * R531（16 号档 U13/U7）：Esc 消费者在场台账——答「此刻有没有 Esc 消费者开着、
+ * 最顶层是谁」的存在性账（最后报到者＝最顶层）。与 overlayStack 的 escRouteFor 语义
+ * 不同：那是「焦点在册浮层内才出手」的路由账；本账答的是「消费者在不在场」——zen 的
+ * window capture 先于一切消费者执行，defaultPrevented 此刻恒假，「已被消费」判不到，
+ * 只能判先验事实（谁报到过）。
+ * 报到点：CommandPalette（cmdk 内建 Esc ⛔ 挂自己监听——只报到）/SettingsWorkbench/
+ * StatusBell/QuickInputLayer/ContextMenu/approvalClient（审批卡）/CheckpointDialog；
+ * 守卫点：各消费者自己的 Esc 监听——escBelongsTo(self)（最顶报到者是我自己）才动手，
+ * 更上层后开者＝让路。台账按报到序维护模态序：palette（Radix modal 挡外点）→
+ * bell/settings 不可能后开于 palette ⇒ 报到顺序＝视觉堆叠顺序。
  */
+
+/** 在场台账（报到序＝堆叠序；id 重复报到幂等——重挂/同 id 双报到不记账）。 */
+const escClaimants: string[] = [];
+
+/** 消费者报到（挂载/开浮层时调；重复 id 幂等）。 */
+export function claimEsc(id: string): void {
+  if (!id || escClaimants.includes(id)) return;
+  escClaimants.push(id);
+}
+
+/** 消费者退场（卸载/关浮层时调；不在账＝no-op——release 先于 claim 的重挂序安全）。 */
+export function releaseEsc(id: string): void {
+  const i = escClaimants.indexOf(id);
+  if (i >= 0) escClaimants.splice(i, 1);
+}
+
+/** 守卫判官：这颗 Esc 归 self 吗（最顶报到者＝self 才动手；账空＝false——没人报到
+ *  过≠归我，各消费者 ⛔ 拿它当「账空所以归我」的旁路）。 */
+export function escBelongsTo(self: string): boolean {
+  return escClaimants.length > 0 && escClaimants[escClaimants.length - 1] === self;
+}
+
+/** 台账空吗（zen window capture 的让路判据：有任一消费者在场＝壳不吃这颗 Esc）。 */
+export function escUnclaimed(): boolean {
+  return escClaimants.length === 0;
+}
 
 /** U1：IME 组合态短路。Chromium 下组合态敲 Enter/Esc 照常派发 keydown 且 isComposing=true；
  *  各 handler 只判 e.key 会把「确认候选/取消候选」当「提交/取消整个框」——此刻受控 input 的

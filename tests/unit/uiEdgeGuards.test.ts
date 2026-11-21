@@ -84,11 +84,13 @@ describe('R516·U1：六锚接线钉（imeComposing(e.nativeEvent)——React �
 
   it('① QuickInputLayer 三拍：panel Esc／input Enter／pick onKey 整颗短路', () => {
     expect(count(quick, /imeComposing\(e\.nativeEvent\)/g), '三处接线（⛔ 漏一处＝那一拍吞候选确认）').toBe(3);
-    expect(quick, 'import 判官（quickInput 子目录相对路径）').toContain("import { imeComposing } from '../keyboardGuards';");
+    // R531·U13 改口：import 面扩（Esc 台账接线），判官仍从 keyboardGuards 进。
+    expect(quick, 'import 判官（quickInput 子目录相对路径）').toContain("imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../keyboardGuards';");
   });
 
   it('② SearchView 三拍：查询框 Enter／include Enter／exclude Enter', () => {
-    expect(count(search, /imeComposing\(e\.nativeEvent\)/g), '三处接线（组合态 Enter ⛔ 发枪检索）').toBe(3);
+    // R531·U12 改口：命中清单 listbox 化多一拍（onListKey 组合态短路）——三拍变四拍。
+    expect(count(search, /imeComposing\(e\.nativeEvent\)/g), '四处接线（组合态 Enter ⛔ 发枪检索／组合态 ↑↓ ⛔ 误走命中）').toBe(4);
     expect(search, 'import 判官').toContain("import { imeComposing } from './keyboardGuards';");
   });
 
@@ -99,7 +101,8 @@ describe('R516·U1：六锚接线钉（imeComposing(e.nativeEvent)——React �
 
   it('④ ContextMenu 一拍：重命名框 Enter 提交／Esc 关菜单', () => {
     expect(count(menu, /imeComposing\(e\.nativeEvent\)/g), '一处接线（⛔ 拼音串当新名落盘）').toBe(1);
-    expect(menu, 'import 判官（components → app）').toContain("import { imeComposing } from '../app/keyboardGuards';");
+    // R531·U13 改口：import 面扩（Esc 台账接线 useId 报到/守卫），判官仍从 keyboardGuards 进。
+    expect(menu, 'import 判官（components → app）').toContain("imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';");
   });
 
   it('⑤ SandboxToolbar 一拍：存门框 Enter／Esc', () => {
@@ -126,7 +129,8 @@ describe('R516·U3/U6/U2：IdeShell 三刀钉（粘贴让路／Ctrl+S 修饰键�
     expect(guardAt, 'widget 让路判在场（monacoWidgetInput）').toBeGreaterThanOrEqual(0);
     expect(preventAt, 'preventDefault 在场').toBeGreaterThanOrEqual(0);
     expect(guardAt, '让路在拦下**之前**').toBeLessThan(preventAt);
-    expect(shell, 'import 判官').toContain("import { monacoWidgetInput } from './keyboardGuards';");
+    expect(shell, 'import 判官（R531·U13 改口：import 面扩进 escUnclaimed——zen 双击计票让路面）')
+      .toContain("import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';");
   });
 
   it('② U6：Ctrl+S 枪让 Alt/Shift 修饰（AltGr 报 ctrl+alt 双修饰——注册表只认纯 Ctrl/Cmd+S）', () => {

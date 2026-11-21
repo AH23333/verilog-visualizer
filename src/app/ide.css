@@ -927,6 +927,10 @@
   padding: 2px 4px; font-family: 'Consolas', 'Cascadia Mono', monospace; font-size: 12px;
 }
 .ide-search-hit:hover { background: var(--ide-list-hover); }
+/* R531·U12（16 号档 P3）：命中行 option 皮——aria-selected＝键盘/点击当前项高亮；
+   焦点环＝roving tabindex 的唯一停靠点（命中帽 200 时侧栏 Tab 停靠点从 200+ 收敛到 1）。 */
+.ide-search-hit[aria-selected="true"] { background: var(--ide-list-active); }
+.ide-search-hit:focus { outline: 1px solid var(--ide-accent); outline-offset: -1px; }
 .ide-search-lineno { flex: none; color: var(--ide-chrome-muted); min-width: 2.5em; text-align: right; }
 .ide-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-search-text mark { background: var(--ide-list-active); color: var(--ide-chrome-fg); }

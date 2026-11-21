@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridgeWriteTextFile, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
 import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, type SearchHitDto } from './searchLogic';
@@ -77,6 +77,15 @@ interface Props {
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell.why 同口径：裁长度⛔ 把侧栏撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 
+/** R531·U12（16 号档 P3）：命中行键盘导航的纯算子——可见命中（折叠组滤掉）的下标步进。
+ *  cursor＝-1 还没进列表（首步进落在首/尾项）；环绕步进（VS Code 结果集同款：到底回绕）；
+ *  空集恒 -1（结果换代/全折叠后的夹界由调用方 render 期做，这颗只管步进）。 */
+export function stepHitCursor(cursor: number, total: number, delta: 1 | -1): number {
+  if (total <= 0) return -1;
+  if (cursor < 0) return delta > 0 ? 0 : total - 1;
+  return (cursor + delta + total) % total;
+}
+
 export default function SearchView({ session, onPatch, focusTick, onOpenHit }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -117,6 +126,49 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
     if (next.has(file)) next.delete(file);
     else next.add(file);
     onPatch({ collapsed: [...next] });
+  };
+
+  // ── R531·U12（16 号档 P3）：命中清单 listbox 化 ──
+  //  旧形：每颗命中一颗 <button>＝命中帽 200 时侧栏里 200+ 个 Tab 停靠点（键盘用户从输入框
+  //  到底要 Tab 200+ 次）。新形：WAI-ARIA listbox/option＋roving tabindex（整张清单恒一个
+  //  Tab 停靠点）＋↑↓/Enter/Space/F4（VS Code 搜索面同款导航；F4/Shift+F4＝下/上一命中带跳行）。
+  const [hitCursor, setHitCursor] = useState(-1);
+  /** 可见命中的平铺账（折叠组滤掉）——键盘导航/roving tabindex/activedescendant 全按这份账。 */
+  const visibleHits: Array<{ file: string; h: SearchHitDto; i: number }> = [];
+  for (const g of rows) {
+    if (collapsed.has(g.file)) continue;
+    for (const h of g.hits) visibleHits.push({ file: g.file, h, i: visibleHits.length });
+  }
+  /** 结果换代/折叠后夹回界内（cursor 指向已消失的命中＝回 -1，⛔ 悬空选中）。 */
+  const hitCur = hitCursor >= 0 && hitCursor < visibleHits.length ? hitCursor : -1;
+  useEffect(() => {
+    if (hitCur < 0) return;
+    document.getElementById(`ide-search-opt-${hitCur}`)?.scrollIntoView({ block: 'nearest' });
+  }, [hitCur]);
+  const onListKey = (e: RKeyboardEvent) => {
+    if (imeComposing(e.nativeEvent)) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHitCursor(stepHitCursor(hitCur, visibleHits.length, e.key === 'ArrowDown' ? 1 : -1));
+      return;
+    }
+    // Enter/Space 只在焦点落在清单本体（option/容器）时开命中——折叠钮/替换钮自己的键语义优先
+    // （button 的 Enter 是原生 click：容器拦掉＝折叠钮 Enter 反而去开文件了）。
+    if (e.key === 'Enter' || e.key === ' ') {
+      if ((e.target as HTMLElement | null)?.closest?.('button,input')) return;
+      if (hitCur < 0) return;
+      e.preventDefault();
+      const f = visibleHits[hitCur];
+      if (f) onOpenHit(f.file, f.h.line, f.h.col);
+      return;
+    }
+    if (e.key === 'F4') {
+      e.preventDefault();
+      const next = stepHitCursor(hitCur, visibleHits.length, e.shiftKey ? -1 : 1);
+      setHitCursor(next);
+      const f = next >= 0 ? visibleHits[next] : undefined;
+      if (f) onOpenHit(f.file, f.h.line, f.h.col);
+    }
   };
 
   // ── B69：替换侧 ──
@@ -319,10 +371,19 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
               )}
             </div>
           )}
+          {/* R531·U12：命中清单＝listbox（roving tabindex——整张清单恒一个 Tab 停靠点；
+              activedescendant 报当前命中；命中帽 200 时旧形 200+ Tab 停的病在这摘）。 */}
+          <div
+            role="listbox"
+            aria-label={t('搜索结果')}
+            data-workbench-search-list
+            aria-activedescendant={hitCur >= 0 ? `ide-search-opt-${hitCur}` : undefined}
+            onKeyDown={onListKey}
+          >
           {rows.map((g) => {
             const fileCollapsed = collapsed.has(g.file);
             return (
-              <div key={g.file} className="ide-search-file" data-workbench-search-file={g.file}>
+              <div key={g.file} className="ide-search-file" role="group" aria-label={g.file} data-workbench-search-file={g.file}>
                 <div className="ide-search-file-head">
                   <button type="button" className="ide-search-file-fold" data-workbench-search-fold
                     aria-expanded={!fileCollapsed} aria-label={fileCollapsed ? t('展开 {file}', { file: g.file }) : t('折叠 {file}', { file: g.file })}
@@ -333,18 +394,26 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                   <span className="ide-search-file-name">{g.file}</span>
                   <span className="ide-search-file-count">{t('{n} 处 · {m} 行', { n: g.hits.length, m: g.lineCount })}</span>
                 </div>
-                {!fileCollapsed && g.hits.map((h, i) => (
+                {!fileCollapsed && g.hits.map((h, i) => {
+                  const flat = visibleHits.find((v) => v.file === g.file && v.h === h);
+                  const optIndex = flat ? flat.i : -1;
+                  return (
                   <div key={`${h.line}:${h.col}:${i}`} className="ide-search-hit-row">
-                    <button type="button" className="ide-search-hit"
+                    <div
+                      role="option"
+                      id={`ide-search-opt-${optIndex}`}
+                      aria-selected={optIndex === hitCur}
+                      tabIndex={optIndex === (hitCur >= 0 ? hitCur : 0) ? 0 : -1}
+                      className="ide-search-hit"
                       data-workbench-search-hit={`${g.file}:${h.line}:${h.col}`}
-                      onClick={() => onOpenHit(g.file, h.line, h.col)}
+                      onClick={() => { setHitCursor(optIndex); onOpenHit(g.file, h.line, h.col); }}
                       title={t('第 {n} 行，第 {c} 列', { n: h.line, c: h.col })}>
                       <span className="ide-search-lineno">{h.line}</span>
                       <span className="ide-search-text">
                         {splitHitText(h).map((seg, j) => (seg.mark ? <mark key={j}>{seg.text}</mark> : <span key={j}>{seg.text}</span>))}
                         {h.textTruncated && <span className="ide-search-cut">⋯</span>}
                       </span>
-                    </button>
+                    </div>
                     {session.replaceOpen && ready && (
                       <button type="button" className="ide-search-toggle" data-workbench-replace-one
                         title={t('替换这一处')} aria-label={t('替换这一处')}
@@ -353,10 +422,12 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                         <span className="codicon codicon-replace" /></button>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             );
           })}
+          </div>
         </>
       )}
     </div>

@@ -30,6 +30,7 @@ import { outlineRowsMemo } from './outline';
 // B54：「#工程符号」手势的索引行形（构建/台账住 projectSymbols——⛔ 面板里扫盘）。
 import type { ProjectSymbol } from './projectSymbols';
 import { showNotice } from './notice';
+import { claimEsc, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（palette 开期报到）
 
 /** 一颗可执行项：run 必须接既有真通道（⛔ 假动作）；keybinding 只作展示（真拦截在 IdeShell 全局键表）。 */
 export interface PaletteItem {
@@ -98,6 +99,15 @@ export default function CommandPalette(props: {
     const h = setTimeout(() => setSettled(query), QUICKOPEN_DEBOUNCE_MS);
     return () => clearTimeout(h);
   }, [query, props.open]);
+  // R531·U13（16 号档 P3）：Esc 在场报到——palette 开着的期间「有 Esc 消费者在场」要在账上
+  //  （zen 双击计票的让路面＝keyboardGuards 台账）。⛔ 挂自己 Esc 监听：cmdk 自带收框，双监听＝
+  //  双关；也 ⛔ 守卫 escBelongsTo：Radix modal 挡外点 ⇒ palette 之上不可能再开后开者，
+  //  模态序保证 palette 恒最后报到，自带收框已是正确行为。
+  useEffect(() => {
+    if (!props.open) return;
+    claimEsc('ide-command-palette');
+    return () => releaseEsc('ide-command-palette');
+  }, [props.open]);
   const items = props.mode === 'files' ? props.files : props.commands;
   const rankedD = rankQuickOpenItemsDetailed(items, settled, QUICKOPEN_RENDER_CAP);
   const ranked = rankedD.items;
