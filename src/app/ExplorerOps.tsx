@@ -422,7 +422,9 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     } else if (d.mode === 'new-doc') {
       // R369 局限：newDoc 没有落点参数（恒落工程根——Home 同款通道），夹内建文档＝后续刀。
       // 它还会推 open_doc（壳内此刻没人接＝无副作用）；建档后由用户在文档节点开。
-      run(bridgeNewDoc(v));
+      // R532·U11：恒落工程根 ⇒ 失效链给根层（dirs=['']——刷新钮 onChanged(['']) 同款）；⛔ 裸 run＝
+      //   树缓存收不到根层失效提示，建档后资源管理器根层恒旧脸（新档不现身）。
+      run(bridgeNewDoc(v), undefined, ['']);
     } else if (d.mode === 'rename') {
       const to = d.from.slice(0, d.from.length - d.name.length) + v;
       // R370：成功后两路回调——台账（目录展开态随迁）＋改名联动（已开的源码格/画布格 retarget，

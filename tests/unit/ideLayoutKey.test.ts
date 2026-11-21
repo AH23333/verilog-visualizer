@@ -41,3 +41,47 @@ describe('P0-8：布局键按工程根分档（多窗互相覆盖/冷启动回�
     expect(src).toMatch(/\}, \[api, status\?\.projectRoot\]\);/);
   });
 });
+
+describe('R532·U8：换根布局保写＋守卫＋回放（关格潮毁旧档/新根存档从不回放）', () => {
+  const src = read('src/app/IdeShell.tsx');
+  it('保写：applyRootSwap 关格潮前把旧根布局同步冲账落旧键（statusRootRef 镜像——[] 闭包腿 ⛔ 焊死首渲染 null）', () => {
+    expect(src).toContain('const statusRootRef = useRef<string | null | undefined>(undefined);');
+    expect(src).toContain('statusRootRef.current = status?.projectRoot;');
+    expect(src).toContain('localStorage.setItem(layoutKeyFor(statusRootRef.current), JSON.stringify(a.toJSON()))');
+    // 顺序钉：保写在关格潮之前（之后写＝「只欢迎格」的脸盖旧键）
+    const swapFn = src.indexOf('const applyRootSwap');
+    const saveAt = src.indexOf('localStorage.setItem(layoutKeyFor(statusRootRef.current)', swapFn);
+    expect(saveAt).toBeGreaterThan(swapFn);
+    expect(saveAt).toBeLessThan(src.indexOf('suspendClosed', swapFn));
+  });
+  it('守卫：布守卫在关格潮前；写腿（防抖尾巴/pagehide/效应重订首写）进场先查守卫', () => {
+    const swapFn = src.indexOf('const applyRootSwap');
+    const armAt = src.indexOf('rootSwapGuard.current = true;', swapFn);
+    expect(armAt).toBeGreaterThan(swapFn);
+    expect(armAt).toBeLessThan(src.indexOf('suspendClosed', swapFn));
+    const writeFn = src.indexOf('const write = (): void => {');
+    const guardAt = src.indexOf('if (rootSwapGuard.current) return;', writeFn);
+    expect(guardAt).toBeGreaterThan(writeFn);
+    expect(guardAt).toBeLessThan(src.indexOf('localStorage.setItem(layoutKeyFor(status?.projectRoot)', writeFn));
+  });
+  it('回放臂：住 status 读数腿（新根读数到手当场揭守卫＋回放；守卫不在场＝日常读数 ⛔ 碰布局）', () => {
+    expect(src).toContain('const replayRootSwapLayout = (root: string | null | undefined): void => {');
+    expect(src).toContain('if (!rootSwapGuard.current) return;');
+    expect(src).toContain('rootSwapGuard.current = false;');
+    expect(src).toContain('localStorage.getItem(layoutKeyFor(root))');
+    expect(src).toContain('replayRootSwapLayout(s.projectRoot)');
+    expect(src).toContain('replayRootSwapLayout(undefined)');
+  });
+  it('回放校验同 onReady 形（object＋panels 数组＋非空；坏档＝保持欢迎格 ⛔ 炸壳）', () => {
+    const fnAt = src.indexOf('const replayRootSwapLayout');
+    const body = src.slice(fnAt, src.indexOf('\n  };', fnAt) + 5);
+    expect(body).toContain('Array.isArray(layout.panels) && layout.panels.length > 0');
+    expect(body).toContain('a.fromJSON(layout)');
+    expect(body).toContain('try {');
+  });
+  it('status 读数腿序号守卫（换根窗内更早发出的旧根读数回包 ⛔ 竞写新根回放——listSeq 同款纪律）', () => {
+    expect(src).toContain('const statusReadSeq = useRef(0);');
+    expect(src).toContain('const myStatus = ++statusReadSeq.current;');
+    expect(src).toContain('statusReadSeq.current === myStatus');
+  });
+});

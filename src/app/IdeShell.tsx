@@ -118,7 +118,7 @@ import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signa
 // R466②：壳里挂 **SettingsWorkbench**（src/app/——VS Code Settings 编辑器形的改形壳：全幅居中
 // ＋左分类导航让位逻辑）**包着**画布侧 SettingsPanel 整颗（children 组合——换代键/写回链/
 // 活闸 testid 家族全住面板自身；⛔ 复制第二份设置真相）。
-import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, type CommandContext } from './commands';
+import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, commandAcceleratorLabel, type CommandContext } from './commands';
 import SettingsWorkbench from './SettingsWorkbench';
 import SettingsPanel from '../canvas/SettingsPanel';
 // R417／W4 收尾：配置档告警的问题面板活账（每拍 marks 入账＋编辑器卸载收走；store 本体住 configProblems.ts）。
@@ -1572,6 +1572,10 @@ export default function IdeShell() {
   const [sources, setSources] = useState<SourcesList | null>(null);
   const [docs, setDocs] = useState<DocsList | null>(null);
   const [status, setStatus] = useState<ShellStatus | null>(null);
+  // R532·U8：status.projectRoot 的渲染期镜像——applyRootSwap（root-swapped 事件腿是 [] 闭包）关格潮前
+  //   保写旧根布局要拿旧根分档键，⛔ 焊死首渲染的 null（apiRef 同款手法：每渲染期对齐）。
+  const statusRootRef = useRef<string | null | undefined>(undefined);
+  statusRootRef.current = status?.projectRoot;
   // R497 P0-8（wb34）：根到没到（bridgeStatus 结算即真——成败都算「到了」）。Dockview 挂载等它：
   // 布局键按工程根分档，根未到就回放＝读错档/回放别工程的格；无壳（纯 web 形）reload 放行时同置。
   const [statusKnown, setStatusKnown] = useState(false);
@@ -2124,6 +2128,26 @@ export default function IdeShell() {
   // 乱序守卫底座（R500，wb34§4）：清单读数两入口（reload 全量／reloadCounts 树操作补读）都写
   // setSources/setDocs——共一颗序号，后发补读作废先发在途回包（慢回包旧清单 ⛔ 盖新）。
   const listSeq = useRef(0);
+  // R532·U8：换根布局守卫＋status 读数序号（两颗都 ref——reload/applyRootSwap 是 [] 闭包消费端，⛔ state）。
+  const rootSwapGuard = useRef(false);
+  const statusReadSeq = useRef(0);
+  /** R532·U8（回放臂——住 status 读数腿）：守卫在场＝本窗刚走过 applyRootSwap（旧根布局已在关格潮前同步
+   *  保写落旧键）。新根读数到手当场揭守卫＋回放该根的分档布局（换根补的欢迎格被换掉；无档/坏档＝欢迎格
+   *  照旧）；桥断（根 falsy）＝不回放只揭守卫（欢迎格照旧＝先在行为）。揭守卫 ⛔ 带条件——死守卫把后续
+   *  所有布局写腿焊死。全 ref 形（apiRef/入参 root——⛔ 读 state：reload 是 [] 闭包）。 */
+  const replayRootSwapLayout = (root: string | null | undefined): void => {
+    if (!rootSwapGuard.current) return;   // 守卫不在场＝日常读数，⛔ 碰布局
+    rootSwapGuard.current = false;        // 揭守卫（回放成败都揭）
+    const a = apiRef.current;
+    if (!root || !a) return;              // 桥断/格未挂＝保持欢迎格
+    try {
+      const saved = localStorage.getItem(layoutKeyFor(root));
+      if (saved) {
+        const layout = JSON.parse(saved);
+        if (layout && typeof layout === 'object' && Array.isArray(layout.panels) && layout.panels.length > 0) a.fromJSON(layout);
+      }
+    } catch { /* 坏档＝保持换根补的欢迎格（onReady 回放同款纪律） */ }
+  };
   /** 清单刷新的主人（轮询到位后与头部「刷新」钮共用——⛔ 两处各拉一遍）。R387：资源管理器节的
    *  「清缓存重取根」也汇到这颗（uReload 计数递增→UnifiedTree 的缓存 effect——⛔ 第二套刷新入口）。 */
   const [uReload, setUReload] = useState(0);
@@ -2133,12 +2157,16 @@ export default function IdeShell() {
     setSideErr(null);
     setUReload((n) => n + 1);
     const g = ++listSeq.current;
+    const myStatus = ++statusReadSeq.current;   // R532·U8：status 腿序号——换根窗内更早发出的旧根读数回包 ⛔ 竞写新根回放（listSeq 同款纪律）
     bridgeListSources().then((r: SourcesList) => { if (alive.current && g === listSeq.current) setSources(r); })
       .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
     bridgeListDocs().then((r: DocsList) => { if (alive.current && g === listSeq.current) setDocs(r); })
       .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setDocs(EMPTY_DOCS); setSideErr(why(e)); } });
-    bridgeStatus().then((s: ShellStatus) => { if (alive.current) { setStatus(s); setStatusKnown(true); } })
-      .catch(() => { if (alive.current) { setStatus(null); setStatusKnown(true); } });
+    bridgeStatus().then((s: ShellStatus) => {
+      // R532·U8：序号守卫＋新根到手＝换根回放臂当场揭守卫回放（回放先于写效应重订——同一回包内同步完成）。
+      if (alive.current && statusReadSeq.current === myStatus) { setStatus(s); setStatusKnown(true); replayRootSwapLayout(s.projectRoot); }
+    })
+      .catch(() => { if (alive.current && statusReadSeq.current === myStatus) { setStatus(null); setStatusKnown(true); replayRootSwapLayout(undefined); } });
   };
   /** 树内文件操作落了盘 ⇒ 状态栏颗数这条**树外读数**跟着刷（r369 [s1] 实证：R387 懒树换代后产品
    *  操作只失效树的目录缓存，sources/docs 停在 boot 拍——删完档状态栏照念旧数）。⛔  bump uReload
@@ -2165,6 +2193,11 @@ export default function IdeShell() {
   const applyRootSwap = () => {
     const a = apiRef.current;
     if (a) {
+      // R532·U8（保写）：关格潮前把旧根布局同步冲账落旧键——关格＋补欢迎格会触发布局事件，放行防抖尾巴/
+      //   pagehide/效应重订的首写＝「只欢迎格」的脸盖进旧键（旧工程存档被毁＝换根布局丢失的正主）。
+      try { localStorage.setItem(layoutKeyFor(statusRootRef.current), JSON.stringify(a.toJSON())); } catch { /* 写不进＝保写尽力（write 同款容忍） */ }
+      // R532·U8（守卫）：布守卫——到新根读数回包（replayRootSwapLayout 揭）之间所有布局写腿 return。
+      rootSwapGuard.current = true;
       // B4：批量关格挂起入栈＋两本账（已关栈/导航史）清场——旧根的格在新根下是死链
       //（⛔ Ctrl+Shift+T／Alt+← 把旧根格叫回来＝开格即错误脸的新病）。
       suspendClosed(() => { for (const p of a.panels.slice()) p.api.close(); });
@@ -2859,6 +2892,8 @@ export default function IdeShell() {
     if (!api) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const write = (): void => {
+      // R532·U8：换根窗守卫——旧键已同步保写，窗内任何写＝「只欢迎格」的脸盖进分档键。
+      if (rootSwapGuard.current) return;
       try { localStorage.setItem(layoutKeyFor(status?.projectRoot), JSON.stringify(api.toJSON())); } catch { /* 写不进＝内存里还留着 */ }
     };
     const flush = (): void => {
@@ -3077,17 +3112,19 @@ export default function IdeShell() {
                 带它走——⛔ 第二颗 state）。 */}
             {editorEmpty && (
               <div className="ide-editor-empty" data-workbench-editor-empty>
+                {/* R532·U9：键帽全走命令注册表投影（commandAcceleratorLabel——用户键位覆盖同面孔，
+                    ⛔ 手写 'Ctrl+P' 平台串：mac 上显示 Ctrl＝假脸〔palette/菜单早同一把尺〕）。 */}
                 <button type="button" className="ide-editor-empty-row" onClick={() => openPalette('files')}>
-                  <span className="ide-editor-empty-key">Ctrl+P</span>{t('转到文件')}
+                  <span className="ide-editor-empty-key">{commandAcceleratorLabel('workbench.paletteFiles') ?? ''}</span>{t('转到文件')}
                 </button>
                 <button type="button" className="ide-editor-empty-row" onClick={() => openPalette('commands')}>
-                  <span className="ide-editor-empty-key">Ctrl+Shift+P</span>{t('命令面板')}
+                  <span className="ide-editor-empty-key">{commandAcceleratorLabel('workbench.paletteCommands') ?? ''}</span>{t('命令面板')}
                 </button>
                 <button type="button" className="ide-editor-empty-row" onClick={() => ctxRef.current.gotoLine()}>
-                  <span className="ide-editor-empty-key">Ctrl+G</span>{t('转到行…')}
+                  <span className="ide-editor-empty-key">{commandAcceleratorLabel('editor.gotoLine') ?? ''}</span>{t('转到行…')}
                 </button>
                 <button type="button" className="ide-editor-empty-row" onClick={() => ctxRef.current.reopenClosedEditor()}>
-                  <span className="ide-editor-empty-key">Ctrl+Shift+T</span>{t('重新打开已关闭的编辑器')}
+                  <span className="ide-editor-empty-key">{commandAcceleratorLabel('workbench.reopenClosedEditor') ?? ''}</span>{t('重新打开已关闭的编辑器')}
                 </button>
               </div>
             )}

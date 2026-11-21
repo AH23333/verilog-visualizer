@@ -7,7 +7,7 @@
 import type { PaletteItem } from '../CommandPalette';
 import {
   type CommandContext, type MenuProjection, type MenuGroup,
-  registerCommands, listVisible, menuProjections, runCommand,
+  registerCommands, listVisible, menuProjections, runCommand, getCommand,
 } from './registry';
 import { type Platform, currentPlatform, formatAccelerator, type KeyBindingSpec } from './keybindings';
 // B63：用户键位覆盖层台账（⛔ 环——userKeymap 只引 keybindings 纯件）。
@@ -46,6 +46,17 @@ export function toPaletteItems(ctx: CommandContext, platform: Platform = current
       run: () => runCommand(d.id, ctx),
     };
   });
+}
+
+/** R532·U9：单命令键帽投影（空编辑区引导层四颗键帽——⛔ 手写 'Ctrl+P' 平台串〔mac 上 Ctrl 假脸〕）。
+ *  默认键位与用户覆盖同路解析（palette 写的与这里写的同一幅面孔——toPaletteItems 键位腿的单颗形），
+ *  按平台格式化。命令查无/无键位＝null（消费端自兜）。 */
+export function commandAcceleratorLabel(id: string, platform: Platform = currentPlatform()): string | null {
+  const d = getCommand(id);
+  if (!d) return null;
+  const overrides = readUserKeymap();
+  const acc: KeyBindingSpec | null = overrides[id] !== undefined ? { base: overrides[id] } : (d.keybinding ?? null);
+  return acc !== null ? formatAccelerator(acc, platform) : null;
 }
 
 /** TitleBar 菜单投影（file/view/terminal/help 四颗——R466 用户验收⑤扩；勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */
