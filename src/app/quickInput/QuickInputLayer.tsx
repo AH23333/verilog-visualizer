@@ -189,10 +189,13 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
   };
 
   return (
-    <div className="fixed inset-0 z-[2100] flex items-center justify-center" style={overlayStyle} onClick={() => pick(undefined)}>
+    // U3（体验走查卷五）：pick 脸对表命令面板 `.vv-palette` 真值——顶偏 12%・宽 600・圆角 6・
+    // 列表帽 340（旧形全屏居中＋420＋rounded-xl＝同产品两副 QuickPick 脸）。confirm/input 的
+    // 对话框形（居中窄卡）是 VS Code dialog 语义，⛔ 跟本刀——只有"选择清单"这族归一。
+    <div className="fixed inset-0 z-[2100] flex items-start justify-center pt-[12vh]" style={overlayStyle} onClick={() => pick(undefined)}>
       <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? 'pick'}
         data-quick-pick={o.anchor ?? ''}
-        className="animate-fade-in w-[420px] max-w-[92vw] rounded-xl border shadow-2xl flex flex-col overflow-hidden" style={panelStyle}
+        className="animate-fade-in w-[600px] max-w-[92vw] rounded-[6px] border shadow-2xl flex flex-col overflow-hidden" style={panelStyle}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => trapTab(e, panelRef)}>
         {o.title && <div className="px-4 pt-3 pb-1"><span className="text-[var(--fs-md)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span></div>}
@@ -204,7 +207,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
             aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
             onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKey} />
         </div>
-        <div id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 320 }}>
+        <div id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 340 }}>
           {items.length === 0
             ? <div className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (
