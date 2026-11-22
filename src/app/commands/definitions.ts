@@ -50,12 +50,14 @@ export const IDE_COMMANDS: CommandDef[] = [
   },
   // ── R466（用户验收③）：文件(F) 补「新建文件／新建文件夹」——VS Code File 菜单同位（Open Recent
   //    之后）。执行臂＝explorer 信封递 UnifiedTree，树内 ExplorerOps openNamePrompt **同一颗主人**
-  //    （⛔ 第二套新建流程）；无工程时 when 滤掉（菜单不摆点不动的死项）。⛔ 键位（VS Code 原键
-  //    Ctrl+N 是 chord 族，解析器不支持，诚实不挂）──
+  //    （⛔ 第二套新建流程）；无工程时 when 滤掉（菜单不摆点不动的死项）。
+  //    V2-2（zcode-found 13 号档·2026-11-20）：Mod+N 落地——VS Code 原键「New Untitled File」是
+  //    **单段键**非 chord 族（旧注释误判在册更正）；Chord 族（Ctrl+K ×*）仍缺席在册。──
   {
     id: 'explorer.newFile',
     title: () => t('新建文件'),
     category: () => t('工程'),
+    keybinding: { base: 'Mod+N' },
     when: (ctx) => !!ctx.projectRoot,
     whenKey: 'projectRoot',
     menu: { group: 'file', order: 26 },
@@ -173,6 +175,9 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'terminal.new',
     title: () => t('新建终端'),
     category: () => t('终端'),
+    // V2-4（zcode-found 13 号档）：VS Code 标准缺省键 Ctrl+Shift+`（新终端）；toggleTerminal
+    // 的 Mod+` 与之并存——开新 vs 翻面收两颗语义各占一键（13 号档 V2-4）。
+    keybinding: { base: 'Mod+Shift+Backquote' },
     menu: { group: 'terminal', order: 10 },
     run: (ctx) => ctx.newTerminal?.(),
   },
