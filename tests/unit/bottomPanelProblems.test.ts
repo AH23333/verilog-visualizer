@@ -77,6 +77,6 @@ describe('R500：不可跳问题行的 a11y（wb34§4——没带行号的行 ro
   it('aria-disabled 跟随可跳判据（line===null）——屏读器与键盘都能听出「这行不可跳」', () => {
     const src = readFileSync(join(__dirname, '..', '..', 'src', 'app', 'BottomPanel.tsx'), 'utf8').replace(/\r\n/g, '\n');
     expect(src, 'aria-disabled 挂上（title 已说破「这颗没带行号——不可跳」，a11y 同步）')
-      .toContain('aria-disabled={r.line === null}');
+      .toContain("aria-disabled={r.line === null && r.source !== 'bind'}");
   });
 });

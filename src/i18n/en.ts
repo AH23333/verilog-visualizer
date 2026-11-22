@@ -835,7 +835,6 @@ export const EN: Record<string, string> = {
   // R200／#116：工程 `.vv/api.json` 在桌面也真被读了，角标要说得出它动没动（三档下落⛔ 糊成一句）。
   // R434／#204：三态的第三态＝那份档在盘上而读不动（权限／占用／它是颗目录）。角标⛔ 把它念成"没那份档"
   // 也⛔ 念成"没改动生效字段"——两种都在替用户把他写给 agent 的防线抹掉；事实串（哪颗档＋哪一发错）由回包交，句子在这张表里。
-  '那份档案在场但读不成': 'project allowlist present but unreadable',
   '工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）': 'failed to read the tool-range file — running on the default range (project narrowing NOT in effect)',
   '授权设置读取失败：本次按默认策略运行（工程里的授权未生效）': 'failed to read the grants file — running on the default policy (project grants NOT in effect)',
   // R200／#117：账本写不进去的那颗数上屏（原因住在 status.audit.lastError，角标只报数——一行小字⛔ 塞得下一句话）。
@@ -876,8 +875,6 @@ export const EN: Record<string, string> = {
   '密钥：没填': 'API key: not set',
   '审计通道': 'Audit channel',
   '授权档案（.vv/api.grants.json）': 'Authorization file (.vv/api.grants.json)',
-  '档案在场': 'that file present',
-  '没那份档案': 'no such file',
   '白名单在生效': 'allowlist is in effect',
   '白名单没在生效': 'allowlist not in effect',
   '绑了这些调用方': 'bound callers',
@@ -1661,7 +1658,10 @@ export const EN: Record<string, string> = {
   '绑定配置是完整的（{name}：{n} 颗实例全部有记录）。': 'Binding config is complete ({name}: all {n} instances recorded).',
   '{name} 有 {n} 颗实例未录入绑定：{sample}{more}。用右键「写全绑定配置」或「部件绑定…」补齐。': '{name} has {n} unrecorded instance(s): {sample}{more}. Use right-click "Write all bindings" or "Part binding…".',
   '已写全 {n} 条绑定到 {table}：{list}': 'Wrote {n} bindings into {table}: {list}',
-  '已打开绑定配置：{path}': 'Opened binding config: {path}',
+  '已打开绑定配置：{path}': 'Opened binding config: {path}',  '授权档案读不出（按默认策略运行）': 'grants file unreadable (default policy in effect)',
+  '授权档案在场': 'grants file present',
+  '还没有授权档案': 'no grants file yet',
+
   '这颗改过默认值——⤺ 可恢复': 'This value differs from the default — ⤺ restores it',  '有 {n} 项配置未生效': '{n} config entrie(s) not in effect',
   '没有未生效的配置项': 'no ineffective config entries',
   '「{v}」这个语言暂不支持：本屏仍按原语言显示': '"{v}" is not supported yet — this screen keeps the previous language',

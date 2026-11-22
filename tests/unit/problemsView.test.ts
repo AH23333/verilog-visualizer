@@ -84,7 +84,7 @@ describe('B14 ③：过滤态 store', () => {
 describe('B14 ④：接线源码钉', () => {
   it('BottomPanel 统一行形＋过滤件＋分组渲染', () => {
     const bp = readFile('src/app/BottomPanel.tsx');
-    expect(bp, '统一行形（B67 起走 problemsView 同一颗——⛔ 组件里再折一遍）').toContain('const allRows = buildPanelRows(cfgRows, problems);');
+    expect(bp, '统一行形（B67 起走 problemsView 同一颗——⛔ 组件里再折一遍；U2/F11 三源含 bind 账）').toContain('buildPanelRows(cfgRows, problems, bindingWatch.panelRows())');
     expect(bp, '过滤框').toContain('data-workbench-problems-filter-input');
     expect(bp, 'severity 两钮').toContain("onClick={() => toggleProblemsSeverity('error')}");
     expect(bp, 'severity 两钮').toContain("onClick={() => toggleProblemsSeverity('warning')}");
@@ -94,9 +94,9 @@ describe('B14 ④：接线源码钉', () => {
   });
   it('B67 联动：单击预览＋双击打开＋Enter 同单击（line null＝诚实不跳）', () => {
     const bp = readFile('src/app/BottomPanel.tsx');
-    expect(bp, '单击＝预览').toContain("onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); }}");
-    expect(bp, '双击＝正式打开').toContain("onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); }}");
-    expect(bp, 'Enter 同单击（role=button 的键盘面）').toContain("if (e.key === 'Enter' && r.line !== null)");
+    expect(bp, '单击＝预览（U2/F11 后 bind 行例外＝开档）').toContain("onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path, preview: true }); }}");
+    expect(bp, '双击＝正式打开').toContain("onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path }); }}");
+    expect(bp, 'Enter 同单击（role=button 的键盘面）').toContain("if (e.key === 'Enter' && (r.line !== null || r.source === 'bind'))");
     expect(bp, '无行号诚实脸').toContain("t('这颗没带行号——不可跳。')");
     const bus = readFile('src/app/ideBus.ts');
     expect(bus, 'src 档带 preview 旗').toContain("line?: number; column?: number; preview?: boolean }");

@@ -1139,7 +1139,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
       'agent 读数：问不出（status 读取失败）。',
       '模型信息暂时读不到。',
       '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。',
-      '{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。',
+      '{n} 项待你审批——审批卡片在屏幕右下角，等你决定。',
       '退出码 {n}',
       '这一轮在结果回来前就结束了。',
       '（这轮没有输出。）',
@@ -1944,7 +1944,7 @@ describe('W3／R413：工程根那一层（MAP#10 那行的名字本身——无
     expect(deskRoster('revealProjectDir'), '两份 DESK_LOCAL_RPC 逐字相同・这颗在两份里').toBe(true);
     expect(deskHostRoster('revealProjectDir'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
     expect(read('tests/_deskhost.cjs'), '假宿主应答臂在').toContain("if (m.method === 'revealProjectDir')");
-    expect(read('src/i18n/en.ts'), '那颗钮有英文项').toContain("'打开工程目录': 'Open Project Folder'");
+    expect(read('src/i18n/en.ts'), '那颗钮有英文项').toContain("'在文件管理器里打开工程文件夹': 'Open Project Folder in Explorer'");
   });
 });
 

@@ -464,8 +464,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // ⚠ 钉的是**触发条件**整颗（`au && au.lost > 0`）而⛔ 是"体内出现过那颗字段"——
     // 把守卫改成 `if (false)` 时后者照旧在场，那是一颗只在名字上存在的尺（名册 411/412 那族）。
     expect(dock, '角标⛔ 吃审计现状＝丢账只在 status 里躺着').toMatch(/au && au\.lost > 0/);
-    expect(dock, '角标那句中文没走 t()（#143 那族：硬中文⛔ 被 i18n 差闸管，切语言也不翻）').toContain("t('审计丢账 {n} 行'");
-    expect(en, 'i18n 表里没那颗键＝英文界面拿到中文串').toContain("'审计丢账 {n} 行'");
+    expect(dock, '角标那句中文没走 t()（#143 那族：硬中文⛔ 被 i18n 差闸管，切语言也不翻）').toContain("t('审计日志丢失 {n} 行'");
+    expect(en, 'i18n 表里没那颗键＝英文界面拿到中文串').toContain("'审计日志丢失 {n} 行'");
     // 契约那颗 returns 也要带上这一段（agent 按契约读回包，⛔ 契约说六颗而实回七颗）。
     expect(contract.tools['host.status']?.returns ?? '', '契约 host.status 的 returns ⛔ 带 audit＝说明书比实现旧一轮').toContain('audit:{ready:boolean,pending:number,lost:number,lastError:string|null}');
     expect(dispatch, '扩展壳 status ⛔ 交那颗现状（两壳同名臂⛔ 同键集＝§4 老纪律）').toContain('audit: await auditChannelState(context)');
@@ -486,11 +486,11 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // 角标：第三态那颗臂排在 present 之前，且⛔ 落进"没改动生效字段"那句。
     expect(dock, '角标⛔ 吃 readError＝读不动那颗只在回包里躺着').toMatch(/if \(ov\?\.readError\)/);
     expect(dock.indexOf('ov?.readError'), '第三态臂排在 present 之后＝读不动被"那份档在场"先接走').toBeLessThan(dock.indexOf('else if (ov?.present)'));
-    expect(dock, '角标那句⛔ 走 t()').toContain("t('那份档在场但读不成')");
+    expect(dock, '角标那句⛔ 走 t()').toContain("t('配置文件读不出（按默认运行）')");
     // 设置面板两段各一条三元＋一行红色事实串（事实串要原样上屏，⛔ 只说"读不成"而不说是哪颗档）。
     for (const [seg, key, sentence] of [
-      ['override', '那份档在场但读不成', '工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）'],
-      ['grants', '那份档案在场但读不成', '授权设置读取失败：本次按默认策略运行（工程里的授权未生效）'],
+      ['override', '配置文件读不出（按默认运行）', '工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）'],
+      ['grants', '授权档案读不出（按默认策略运行）', '授权设置读取失败：本次按默认策略运行（工程里的授权未生效）'],
     ] as const) {
       expect(panel, `设置面板 ${seg} 段⛔ 认第三态`).toContain(`st.${seg}.readError ? t('${key}')`);
       expect(panel, `设置面板 ${seg} 段⛔ 把事实串念出来＝用户说不出是哪颗档读不动`).toContain(`String(st.${seg}.readError)`);

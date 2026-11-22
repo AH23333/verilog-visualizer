@@ -604,7 +604,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         {focus === 'all' && st?.grants && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
-            <div>{st.grants.readError ? t('那份档案在场但读不成') : st.grants.present ? t('档案在场') : t('没那份档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
+            <div>{st.grants.readError ? t('授权档案读不出（按默认策略运行）') : st.grants.present ? t('授权档案在场') : t('还没有授权档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
             {st.grants.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
             {st.grants.boundSubjects.length ? <div>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
             {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8 }}>{n}</div>)}

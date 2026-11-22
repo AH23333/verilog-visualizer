@@ -103,6 +103,8 @@ export const THEME_TOKENS = {
   '--vv-editor-selection': { dark: '#264f78', light: '#add6ff' },
   /* 体验走查卷五 U1：Peek/Rename 命中高亮底——消费面旧形 var(--vscode-…,深色半透兜底)，在册后两档随动。 */
   '--vv-bg-find-match': { dark: 'rgba(234,146,0,.4)', light: 'rgba(255,180,0,.35)' },
+  /* 体验轨卷五 U2/F11：画布 hard 红条底（防复发尺咬出的缺表洞——⛔ 深色兜底进浅色壳）。 */
+  '--vv-bg-error-banner': { dark: 'rgba(140,30,45,0.94)', light: 'rgba(255,225,225,0.97)' },
   /* AI 面板（原 AIPanel 内联值收编）——R500（35§3）：两档同橙 on 白底 ≈1.98 看不清
    * （HITL 审批强调色）；light 收口深琥珀 #b45309（5.03:1），dark 原橙 ⛔ 动（深底上本就够） */
   '--vv-fg-ai-approval': { dark: '#f0a35e', light: '#b45309' },
@@ -198,6 +200,7 @@ export const VSCODE_ALIASES: Readonly<Record<string, TokenName>> = {
   '--vscode-scrollbarSlider-background': '--vv-scrollbar-slider',
   '--vscode-widget-shadow': '--vv-shadow-color',
   '--vscode-errorForeground': '--vv-error',
+  '--vscode-editorError-foreground': '--vv-error',
   '--vscode-testing-iconPassed': '--vv-fg-success',
   '--vscode-editorWarning-foreground': '--vv-warning',
   '--vscode-editorWarning-background': '--vv-bg-warning-banner',
@@ -222,6 +225,7 @@ export const VSCODE_ALIASES: Readonly<Record<string, TokenName>> = {
   '--vscode-charts-green': '--vv-fg-success',
   '--vscode-settings-modifiedItemIndicator': '--vv-accent',
   '--vscode-editorInfo-background': '--vv-editor-selection',
+  '--vscode-inputValidation-errorBackground': '--vv-bg-error-banner',
 };
 
 /** 产出整套令牌层的 CSS 文本（纯函数——测试可直咬，⛔ 依赖 DOM）。

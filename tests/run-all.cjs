@@ -54,7 +54,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // R369/R370（#202）：explorer 文件操作（右键四枪接 R368 四颗桌面 RPC＋复制路径）与源码写链
   //   （可编辑・脏标记 ● ・Ctrl+S 存盘・先存后编）两颗浏览器活闸。GATES +2 ⇒ 「名册现读 N 格」
   //   的两处门面（shared/selfClaims.json 的 gateRoster＋README）由主控随涨改（gateRosterGap ⑤ 钉三处同值）。
-  'r369-explorer-ops-gate', 'r402-open-doc-gate', 'r401-live-window-gate', 'r370-edit-save-gate',
+   'r369-explorer-ops-gate', 'r402-open-doc-gate', 'r401-live-window-gate', 'r370-edit-save-gate',
+   // 体验轨卷五 U2/F11：绑定完整性三处出声活闸（树徽标/面板 bind 行/画布 hard 条＋写全语义 11 格）。
+   'r-f11-bindwatch-gate',
   // R421／批次⑫-A：资源管理器拖拽活闸（拖移收口＝renamePath 落盘＋源行消失；真壳那半由
   //   tauri.conf dragDropEnabled:false 配置钉合证——workbenchChrome①/ideShell① 钉在 vitest）。
   'r421-explorer-drag-gate',

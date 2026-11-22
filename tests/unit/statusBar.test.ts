@@ -35,7 +35,7 @@ describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', 
   });
   it('B67：StatusBar 走同源入口（本地 countSeverities 已退役——两处各算必打架）', () => {
     const sb = read('src/app/StatusBar.tsx');
-    expect(sb).toContain('countProblemsFrom(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []))');
+    expect(sb).toContain('countProblemsFrom(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []), bindingWatch.panelRows())');
     expect(sb.includes('export function countSeverities'), '本地 countSeverities 回潮').toBe(false);
   });
 
