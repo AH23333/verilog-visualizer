@@ -33,6 +33,7 @@
 - 证据：`agent.rs:103`（`Some("system")|Some("user") => Vec::new()`，注释自认「tool_result→结果卡的翻译是后续刀」）＋`agent.rs:53-54`。74 颗 MCP 工具的 tool_result 帧被吃 ⇒ 前端只见 tool_use 在途卡（`AIPanel.tsx:104-115`），轮末被收口防御折成「这一轮在结果回来前就结束了。」（`AIPanel.tsx:256-262`）——轮其实正常完成。
 - 参照：Claude Code/Cursor 每颗工具调用＋结果内联成卡。
 - 修法：翻译 user.tool_result（按 tool_use id 配对）成 shell/result 事件——F1/G1 的未完半段。
+- ✅ **已修（接手批三 1fb1d4e，2026-11-22）**：user 帧 tool_result 块⇒shell 结果事件（toolCallId 配对回填在途卡；stdout＝正文串接；exitCode 跟 is_error）＋assistant tool_use 随行 toolCallId（配对真源）。f1 测试钉换 A1 形（四键钉）。前端 AIPanel shell 卡 face 零改动（R509 配对真源已立）。
 
 ### A2【P2·流式】claude/aider 臂无逐 token 流式
 

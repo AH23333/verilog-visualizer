@@ -127,3 +127,13 @@
 - **销账**：13 号档 V2-2 全修＋V2-4 部分修（替换进文件 Mod+Shift+H 与打开最近仍缺）；V2-2/V2-4 原文注记已落 13 号档
 - **闸**：commandRegistry/keybindingsCopy/canvasCommands 54/54 绿＋tsc 零红
 - **滚动状态**：代理静默持续（~2.7h）；接手模式继续，下批候补＝21-W2/W3/W4 或 22-G6/G1111
+
+## 本次快照：HEAD `1fb1d4e`（A1 接手批三）· 2026-11-22 第二十轮＝接手模式续
+
+- **接手批三**：14 号档 **A1【P1】claude 臂工具结果渲染**——两半修（`1fb1d4e`）：
+  - 半 1：assistant tool_use 块随行译 toolCallId（claude 块 id）——在途卡挂真 id（配对真源）
+  - 半 2：user 帧 tool_result 块⇒shell 结果事件（toolCallId 配对回填在途卡；stdout＝正文串接；exitCode 跟 is_error）
+  - 旧形 user 帧整颗吃掉＝74 颗 MCP 工具的结果无处可见——**队列最大开放项闭合**
+- **闸**：cargo 490/490 全绿（f1 测试钉换 A1 形＋r7 的 user 载体钉换 text 块形）
+- **销账**：14 号档 A1 → 已修（1fb1d4e）
+- **在飞观察**：无新批次（代理静默持续≈4h）——接手模式继续，下批候补＝14-A7 todo 面／22-G6 先删后建／13-V2-3 视图跳转键
