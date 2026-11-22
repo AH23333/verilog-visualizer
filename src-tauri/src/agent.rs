@@ -200,6 +200,46 @@ const CONTEXT_BLOCK_CAP: usize = 12000;
 /// assistant 帧整串进内存。
 pub(crate) const MAX_AGENT_LINE: usize = 1024 * 1024;
 
+/// R9（zcode-found 15 号档乙组处方落地·三臂 watchdog）：软帽＝无输出静默 300s 且
+/// 无挂起审批（审批等人＝合法静默——`approval::pending_count()` 感知，挂着卡不杀）；
+/// 硬帽 30min 无条件收口（含审批中——540s 审批窗早收，还挂着＝真挂死）。大小自洽：
+/// 300s 软帽 < `APPROVAL_TIMEOUT_SECS`（540s）< 30min 硬帽。
+pub(crate) const WATCHDOG_SOFT_SECS: u64 = 300;
+/// R9：硬帽＝30min（无审批豁免——超软帽十倍的沉默只有死进程给得出）。
+pub(crate) const WATCHDOG_HARD_SECS: u64 = 1800;
+/// R9：watchdog 巡检节拍（5s 一拍——收口延迟 ≤5s，CPU 零负担）。
+const WATCHDOG_TICK_MS: u64 = 5000;
+
+/// R9：watchdog 收口判据（纯函数——行为测试在测试模块）。返回收口铭牌：
+/// `Some("hard")`／`Some("soft")`＝该杀（Job terminate 整树＋emit error）；`None`＝继续等。
+/// `finished`（进程已终）／`done`（终态已发）拍内不抢发——收口只属于「还在跑却死了心」的轮。
+pub(crate) fn watchdog_verdict(
+    elapsed_secs: u64,
+    idle_secs: u64,
+    pending: usize,
+    done: bool,
+    finished: bool,
+) -> Option<&'static str> {
+    if finished || done {
+        return None;
+    }
+    if elapsed_secs >= WATCHDOG_HARD_SECS {
+        return Some("hard");
+    }
+    if idle_secs >= WATCHDOG_SOFT_SECS && pending == 0 {
+        return Some("soft");
+    }
+    None
+}
+
+/// R9：Unix 时戳（秒）——watchdog「最后输出」账的时基（读循环每行拨的表）。
+fn unix_now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 /// R3/R4：单行读结果。`OverCap(dropped)` 带该行被丢弃的字节数（说破用）——
 /// 丢弃只丢这一行，后续帧照读（mcpserver「连接照活」的同款语义）。
 pub(crate) enum ReadLineOutcome {
@@ -1007,6 +1047,64 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 let sid = session_id.clone();
                 let mut done = false;
 
+                // R9（15 号档乙组处方·三臂 watchdog）：子进程整树挂进 KILL_ON_JOB_CLOSE 的
+                // Job Object（A39 兑现——exe 一死整树随收，claude 手底下起的 MCP stdio 子进程
+                // 不再成孤儿）。挂不上只降保险丝（⛔ 为它否掉进程本身），照实记日志——
+                // agent_oc.rs sidecar 臂同款纪律。
+                #[cfg(windows)]
+                let job = match crate::process::assign_kill_on_close_job(&child) {
+                    Ok(j) => Some(std::sync::Arc::new(j)),
+                    Err(e) => {
+                        eprintln!("[vv-agent] Job Object 挂不上（保险丝缺，watchdog 收口退化）：{e}");
+                        None
+                    }
+                };
+                // R9：watchdog 共享账——「最后输出时刻」读循环每行拨表（OverCap 也是活动证据）；
+                // done/finished 让 watchdog 终态拍内收手；tripped 拦 close 兜底双发（watchdog 的
+                // error 就是终态，⛔ 同一轮再补一句「异常退出」）。
+                let last_output = std::sync::Arc::new(std::sync::atomic::AtomicI64::new(unix_now_secs()));
+                let done_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                let tripped = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                #[cfg(windows)]
+                if let Some(job) = job {
+                    let last_output_w = std::sync::Arc::clone(&last_output);
+                    let done_w = std::sync::Arc::clone(&done_flag);
+                    let finished_w = std::sync::Arc::clone(&finished);
+                    let tripped_w = std::sync::Arc::clone(&tripped);
+                    let app_w = app.clone();
+                    let sid_w = session_id.clone();
+                    std::thread::spawn(move || {
+                        let started = std::time::Instant::now();
+                        loop {
+                            std::thread::sleep(std::time::Duration::from_millis(WATCHDOG_TICK_MS));
+                            let idle = (unix_now_secs() - last_output_w.load(std::sync::atomic::Ordering::Relaxed)).max(0) as u64;
+                            // 判据在纯函数里（行为测试在测试模块）——软帽带审批感知
+                            // （approval::pending_count()>0＝合法静默不杀），硬帽无条件。
+                            let Some(tag) = watchdog_verdict(
+                                started.elapsed().as_secs(),
+                                idle,
+                                crate::approval::pending_count(),
+                                done_w.load(std::sync::atomic::Ordering::Relaxed),
+                                finished_w.load(std::sync::atomic::Ordering::Relaxed),
+                            ) else { continue };
+                            // 收口：Job terminate 整树（claude＋它起的 MCP stdio 子进程一锅端）
+                            // ＋emit error 终态；close 兜底被 tripped 拦——双发⛔。
+                            let _ = job.terminate_tree_and_wait(5000);
+                            tripped_w.store(true, std::sync::atomic::Ordering::Relaxed);
+                            let message = if tag == "hard" {
+                                format!("agent 运行超 {} 分钟硬帽（{}s），强制收口——进程树已终止；可重试。", WATCHDOG_HARD_SECS / 60, WATCHDOG_HARD_SECS)
+                            } else {
+                                format!("agent 无输出 {}s 且无挂起审批，判挂死收口（软帽 {}s）——进程树已终止；可重试。", idle, WATCHDOG_SOFT_SECS)
+                            };
+                            let _ = app_w.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
+                                "sessionId": sid_w, "type": "error", "message": message,
+                            } }));
+                            break;
+                        }
+                    });
+                }
+
                 // R458 / zcode-found 02-N4：旧形「stdout 读到底 → 才 read_to_string(stderr)」
                 // 在 stderr 写满管道缓冲时父子互等（agent 卡死无输出、panic hook 也不响）。
                 // 照 mcpserver.rs::run_shell 的双读线程：stdout 循环开跑前先把 stderr 抽干。
@@ -1023,8 +1121,14 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                         // read_ndjson_line 里（行为级测试在册）；旧 `reader.lines()` 遇一个坏字节
                         // `Err(_) => break` 折「成功 done」的病理退役。
                         let line = match read_ndjson_line(&mut reader, MAX_AGENT_LINE) {
-                            Ok(ReadLineOutcome::Line(l)) => l,
+                            // R9：每行拨表——「有输出」是活着的证据（watchdog 软帽从这颗账起算）。
+                            Ok(ReadLineOutcome::Line(l)) => {
+                                last_output.store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed);
+                                l
+                            }
                             Ok(ReadLineOutcome::OverCap(dropped)) => {
+                                // R9：过帽丢弃也是活动证据——照样拨表。
+                                last_output.store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed);
                                 // R4：帧过帽说破丢弃，后续帧照读（mcpserver「连接照活」同款语义）。
                                 let _ = app2.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
                                     "sessionId": sid.clone(), "type": "error",
@@ -1051,6 +1155,8 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                         for mut e in translate_stream_line(&line) {
                             if e.get("type").and_then(|v| v.as_str()) == Some("done") {
                                 done = true;
+                                // R9：终态已发——watchdog 收手（软帽不抢发）。
+                                done_flag.store(true, std::sync::atomic::Ordering::Relaxed);
                             }
                             if let Some(obj) = e.as_object_mut() {
                                 obj.entry("sessionId").or_insert_with(|| Value::String(sid.clone()));
@@ -1076,11 +1182,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 // 静默的空对话。现在取真 status：成功才补 done，失败补 error 让上层 reject，
                 // 并把真实退出码（取不到信号终止时给 -1）带在话里。
                 let status = child.wait().ok();
+                // R9：进程已终——watchdog 收摊（⛔ 这之后再触发收口/发终态）。
+                finished.store(true, std::sync::atomic::Ordering::Relaxed);
                 let exit_code = status.and_then(|s| s.code()).unwrap_or(-1);
                 let success = status.map(|s| s.success()).unwrap_or(false);
                 // R7：每轮一颗的桥配置档收走（TEMP ⛔ 积尸——档里写着管名；子进程已退出＝它不会再读）。
                 if let Some(f) = &mcp_cfg_file { let _ = std::fs::remove_file(f); }
-                if !done {
+                if !done && !tripped.load(std::sync::atomic::Ordering::Relaxed) {
                     if success {
                         let _ = app2.emit(
                             "vvh-message",
@@ -1763,5 +1871,56 @@ mod tests {
         assert!(src.contains("let fence = fence_for(text);"), "选区臂要接动态围栏");
         let sidecar = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../sidecar/opencode-agent.mjs")).unwrap_or_default();
         assert!(sidecar.contains("const fence = fenceFor(sel.text);"), "sidecar 正本同修（对拍另一翼）");
+    }
+
+    /// R9（15 号档乙组处方·三臂 watchdog）：判据纯函数八臂——硬帽无条件（审批中也杀：
+    /// 540s 审批窗早收，30min 还挂着＝真挂死）；软帽带审批感知（pending>0＝合法静默）；
+    /// done/finished 拍内不抢发；大小自洽（软帽 < 审批窗 < 硬帽，硬帽 > 审批窗×2）。
+    #[test]
+    fn r9_watchdog_verdict_three_arms() {
+        // ① 硬帽：elapsed≥1800 → Some("hard")——pending>0 也杀（硬帽无审批豁免）。
+        assert_eq!(watchdog_verdict(1800, 0, 0, false, false), Some("hard"), "硬帽到点必收口");
+        assert_eq!(watchdog_verdict(2000, 10, 3, false, false), Some("hard"), "硬帽无审批豁免——审批中挂满 30min 也杀");
+        // ② 软帽：idle≥300 且无挂起审批 → Some("soft")。
+        assert_eq!(watchdog_verdict(600, 300, 0, false, false), Some("soft"), "静默到软帽＝判挂死收口");
+        // ③ 审批豁免：idle≥300 但 pending>0 → None（挂着卡等人＝合法静默）。
+        assert_eq!(watchdog_verdict(600, 300, 1, false, false), None, "审批等人不杀——软帽带审批感知");
+        // ④ 未到帽：idle<300 → None。
+        assert_eq!(watchdog_verdict(600, 299, 0, false, false), None, "5 分钟内的沉默是常温思考");
+        // ⑤ done 拍内不抢发（硬帽到点也拦——终态已定，⛔ 补刀）。
+        assert_eq!(watchdog_verdict(1800, 400, 0, true, false), None, "done 已发＝watchdog 收手");
+        // ⑥ finished（进程已终）拍内同样收手。
+        assert_eq!(watchdog_verdict(1800, 400, 0, false, true), None, "进程已终＝watchdog 收摊");
+        // ⑦ done 优先于 hard（判定序：终态检查在前）。
+        assert_eq!(watchdog_verdict(1800, 0, 0, true, true), None, "终态双旗齐立更要收手");
+        // ⑧ 大小自洽：软帽 < 审批窗 < 硬帽，且硬帽 > 审批窗×2（处方侧证——540s fail-closed
+        //    已在，帽必须罩得住两倍审批窗，审批结束后的静默仍落在软硬帽的射程内）。
+        assert!(WATCHDOG_SOFT_SECS < crate::approval::APPROVAL_TIMEOUT_SECS, "软帽要小于审批窗（否则审批静默期误杀）");
+        assert!(WATCHDOG_HARD_SECS > crate::approval::APPROVAL_TIMEOUT_SECS * 2, "硬帽要罩得住两倍审批窗（处方侧证）");
+    }
+
+    /// R9 wiring 源码钉：Job 挂载（A39）＋读循环拨表＋done/finished 置位＋收口收尾
+    /// （terminate_tree_and_wait）＋close 兜底 tripped 拦双发＋审批感知接线——六钉。
+    /// 摘任一钉＝watchdog 掉一条臂（挂不上 Job＝收不了树；不拨表＝软帽恒到点；
+    /// 不置 done＝终态后误杀；不拦 close 兜底＝同一轮双 error）。
+    #[test]
+    fn r9_watchdog_wiring_six_nails() {
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        // ① A39：spawn Ok 臂挂 Job Object（KILL_ON_JOB_CLOSE——孤儿面闭）。
+        assert!(src.contains("crate::process::assign_kill_on_close_job(&child)"), "子进程要挂进 KILL_ON_JOB_CLOSE 的 Job（A39）");
+        // ② 读循环每行拨表（软帽从这颗账起算）。
+        assert!(src.contains("last_output.store(unix_now_secs(), std::sync::atomic::Ordering::Relaxed)"), "读循环每行拨表——「有输出」是活着的证据");
+        // ③ done 置位同步给 watchdog（终态拍不抢发）。
+        assert!(src.contains("done_flag.store(true, std::sync::atomic::Ordering::Relaxed)"), "done 置位要同步给 watchdog");
+        // ④ 收口＝Job terminate 整树（R499 的等树死臂，⛔ 只杀直子漏孙辈）。
+        assert!(src.contains("job.terminate_tree_and_wait(5000)"), "收口走 terminate_tree_and_wait——整树点名＋等树死");
+        // ⑤ 审批感知接线（软帽豁免的真源在 approval 表）。
+        assert!(src.contains("crate::approval::pending_count()"), "软帽判据要读挂起审批真源");
+        // ⑥ close 兜底被 tripped 拦（watchdog 的 error 就是终态，⛔ 同轮双发）。
+        assert!(src.contains("if !done && !tripped.load(std::sync::atomic::Ordering::Relaxed)"), "close 兜底要查 tripped——双 error 拦死");
+        // ⑦ finished 在 wait 后收摊（进程已终 ⛏ 再触发）。
+        let wait_at = src.find("let status = child.wait().ok();").expect("wait 臂在");
+        let fin_at = src.find("finished.store(true, std::sync::atomic::Ordering::Relaxed);").expect("finished 收摊在");
+        assert!(fin_at > wait_at, "finished 收摊压在 wait 之后（进程真终了才收 watchdog）");
     }
 }
