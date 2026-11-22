@@ -230,6 +230,13 @@ export default function Home() {
       requestIdeOpen({ kind: 'src', path: r.path, name: r.path });
       requestIdeOpen({ kind: 'canvas', src: r.path, name: r.path });
       setExampleLine(t('示例已写入 {p}：{b} 字节', { p: r.path, b: r.bytes }));
+      // F1（loomy 卷二）：成功腿补共盘表刷新拍——刚写进 examples/ 的那颗 .v 要长到首页
+      // 「编译画布」那节卡里（此前清单只在挂载时拉一次：写完回首页看，列表还是旧的＝
+      // 「落了盘但屏幕说没有」）。复用挂载那颗 bridgeListSources 臂（⛔ 新起第二套刷新）；
+      // 刷新失败**保旧清单**（⛔ 空数组覆盖：旧值仍真只是过时，抹掉＝把有过的事实
+      // 销了），但要说出来（现成那颗 srcErr 失败脸——⛔ 静默吞，F9 判例）。
+      bridgeListSources().then((r2: SourcesList) => { setSources(r2.sources); setSrcInfo({ total: r2.total, truncated: r2.truncated }); })
+        .catch((e2) => { setSrcErr(why(e2)); });
     } catch (e) { setExampleErr(why(e)); }
     setExampleBusy(null);
   };
