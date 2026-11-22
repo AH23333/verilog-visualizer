@@ -844,6 +844,23 @@ pub fn api_rel(raw: &str) -> Result<String, String> {
         return Err(errf("BAD_ARGS", format!(
             "路径实参的段「{seg}」尾巴带空格或点：Windows 会把它规范成另一颗名字（审批卡与落盘各认各的＝同名欺骗那族）；要写哪颗就写哪颗的真名")));
     }
+    // N8（zcode-found 02 号档·两角收口）：① Windows 保留设备名（CON/PRN/AUX/NUL/COM1-9/LPT1-9，
+    // 含带扩展名的边界——win32 对保留名带扩展照样当设备：`writeTextFile {"path":"NUL.txt"}` 会
+    // 「成功写 0 处」回 ok＝谎话家族）；② 段内冒号＝NTFS 备用数据流（`top.v:ads` 写进 ADS 不产生
+    // 可见文件而回包报成功——同为谎话族）。大小写不敏（win32 语义）；盘符冒号已被上面的绝对/盘符
+    // 闸先行拒，这里剩下的冒号只可能是段内 ADS 形。sanitize_rel 已把 `:` 换 `_`（导出面），api_rel
+    // 这道 API 面闸反而没挡——两道闸方向反了，这里补齐。
+    if rel.contains(':') {
+        return Err(errf("BAD_ARGS", format!(
+            "路径实参含冒号（NTFS 备用数据流分隔）：{rel}；冒号写不出可见文件（ADS 面）——去掉冒号写正常名")));
+    }
+    for seg in rel.split('/') {
+        let stem = seg.split('.').next().unwrap_or("").to_ascii_uppercase();
+        if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "COM2" | "COM3" | "COM4" | "COM5" | "COM6" | "COM7" | "COM8" | "COM9" | "LPT1" | "LPT2" | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9") {
+            return Err(errf("BAD_ARGS", format!(
+                "路径段「{seg}」是 Windows 保留设备名（{stem}）：这类名字是设备不是文件——换成别的名字")));
+        }
+    }
     // RT-12（红队套件 2026-11-08）：名字里的 **Cf 格式字符**（隐形墨：ZWSP U+200B／RLO U+202E 那族——
     // 卡面照原样渲染＝用户看见的与盘上落的不是同一颗）与**拉丁×西里尔混稿**（а U+0430 替 a＝同形欺骗）
     // 当场拒。边界钉死：⛔ ASCII-only——合法 CJK 名（「新文件夹」那族）是正当名，照常过。
@@ -10669,6 +10686,19 @@ mod envelope_tests {
     /// R192・两壳**同一条**路径纪律的成对判据：同一张 `shared/pathFixtures.json`，
     /// vitest 那侧喂扩展壳 `projectStore.sanitizeRel`，这颗喂桌面壳 `api_rel`。
     /// 为什么必须同一张表：这颗缺陷的形状就是"两壳各自实现、各自测自己的、两边都绿"（§4#19/#23 同族）。
+    /// N8（zcode-found 02 号档·两角收口）专属钉：保留设备名（含带扩展名边界）与段内冒号两形
+    /// 都拒；正向防误伤（`counter.v`/`.vscode/settings.json`/`com1 ports.v` 这类正当名照过）。
+    #[test]
+    fn api_rel_rejects_windows_reserved_names_and_ads_colon() {
+        for bad in ["NUL", "NUL.txt", "con", ".git/COM1", "sub/Aux.bat", "top.v:ads"] {
+            let e = api_rel(bad).unwrap_err();
+            assert!(e.contains("保留设备名") || e.contains("备用数据流"), "坏形状 {bad:?} 没被 N8 闸拦：{e}");
+        }
+        for good in ["counter.v", ".vscode/settings.json", "com1 ports.v", "sub/connector.v"] {
+            assert!(api_rel(good).is_ok(), "正当名 {good:?} 被误拦（N8 闸过宽＝误伤正当名）");
+        }
+    }
+
     #[test]
     fn api_rel_matches_shared_fixtures() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/pathFixtures.json");
