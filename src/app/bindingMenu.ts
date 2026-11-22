@@ -128,7 +128,7 @@ export async function openBindingPicker(docRel: string, deps: BindingActionDeps)
     ],
   });
   if (!first) return;
-  if (first.id === 'open-config') { openBindingConfig(docRel, deps); return; }
+  if (first.id === 'open-config') { await openBindingConfig(docRel, deps); return; }
   const row = data.rows.find((r) => `inst:${r.name}` === first.id);
   if (!row) return;
   const current = row.recorded || row.auto || '';
@@ -180,12 +180,24 @@ export async function completeBindings(docRel: string, deps: BindingActionDeps):
   });
 }
 
-/** 「打开绑定配置」：直开该目录的 .verilogviz.json（SourcePanel 对域外文件走 readAnyText）。 */
-export function openBindingConfig(docRel: string, deps: BindingActionDeps): void {
-  const path = (() => {
-    const dir = dirOfRel(docRel);
-    return dir ? `${dir}/${META_FILE}` : META_FILE;
-  })();
+/**
+ * 「打开绑定配置」：开该目录的 .verilogviz.json（SourcePanel 对域外文件走 readAnyText）。
+ * 2026-11-22 用户报障体验修：表是**首次写绑定才产生**的——旧形对缺表工程直开Missing 文件，
+ * 编辑器正文只剩宿主原文（`源码没能读出来 [API_NOT_FOUND]…`）＝用户实感「绑定配置都打不开」。
+ * 新形先探表：缺＝就地落一张空骨架表（overwrite:false＝create-only，与并发写不踩面）＋回执
+ * 注行，然后照样开出来——开出来即能编辑；表在＝原样开。
+ */
+export async function openBindingConfig(docRel: string, deps: BindingActionDeps): Promise<void> {
+  const dir = dirOfRel(docRel);
+  const path = dir ? `${dir}/${META_FILE}` : META_FILE;
+  let missing = false;
+  try { await bridgeReadAnyText(path); } catch { missing = true; }
+  if (missing) {
+    await bridgeWriteTextFile(path, '{\n  "bindings": {}\n}\n', false);
+    deps.onChanged([dir]);
+    deps.note(t('这个目录还没有绑定表，已新建一张空骨架：{path}——用「部件绑定…」选部件即录入，「写全绑定配置」可一次落齐。', { path }));
+  } else {
+    deps.note(t('已打开绑定配置：{path}', { path }));
+  }
   deps.openFile(path);
-  deps.note(t('已打开绑定配置：{path}', { path }));
 }

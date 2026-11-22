@@ -1694,6 +1694,7 @@ export const EN: Record<string, string> = {
   '{name} 有 {n} 颗实例未录入绑定：{sample}{more}。用右键「写全绑定配置」或「部件绑定…」补齐。': '{name} has {n} unrecorded instance(s): {sample}{more}. Use right-click "Write all bindings" or "Part binding…".',
   '已写全 {n} 条绑定到 {table}：{list}': 'Wrote {n} bindings into {table}: {list}',
   '已打开绑定配置：{path}': 'Opened binding config: {path}',
+  '这个目录还没有绑定表，已新建一张空骨架：{path}——用「部件绑定…」选部件即录入，「写全绑定配置」可一次落齐。': 'This folder has no binding table yet — created an empty skeleton: {path}. Pick parts via "Part binding…" to record entries, or use "Write all bindings" to fill them in at once.',
   '部件绑定…': 'Part binding…',
   '检查绑定完整性': 'Check binding completeness',
   '写全绑定配置': 'Write all bindings',

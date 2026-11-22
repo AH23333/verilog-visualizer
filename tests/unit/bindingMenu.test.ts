@@ -4,10 +4,23 @@
  * `extension/package.json` 的 explorer/context 绑定组为基准做差集（判据＝用户原话
  * 「按装上插件后的 vscode 的效果」）。
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { foldBindingRows, djsInstanceTally, dirOfRel, stemOf } from '../../src/app/bindingRows';
+
+/* 2026-11-22 用户报「连打开部件绑定配置都无法打开」：openBindingConfig 的行为格需要真跑，
+ *  宿主桥在此 mock 到边界（vi.mock 提升先于静态 import，桌面/host 顶层探测一并钉住）。 */
+vi.mock('../../src/lib/host/desktop', () => ({
+  bridgeListSources: vi.fn(async () => ({ sources: [] as string[], total: 0, truncated: false })),
+  bridgeListDocs: vi.fn(async () => ({ docs: [] as string[], total: 0, truncated: false })),
+  bridgeReadSource: vi.fn(async () => ({ content: '' })),
+  bridgeReadAnyText: vi.fn(async () => { throw new Error('[API_NOT_FOUND] readAnyText 没读: .verilogviz.json 不是文件 (目录走 childrenOf)'); }),
+  bridgeWriteTextFile: vi.fn(async () => ({ path: '.verilogviz.json', bytesWritten: 20 })),
+}));
+vi.mock('../../src/lib/host/host', () => ({
+  getHost: async () => ({ getAllBindings: async () => ({}), setDocBindings: async () => ({}) }),
+}));
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => readFileSync(join(REPO, p), 'utf8');
@@ -91,5 +104,34 @@ describe('菜单形态：桌面 ⊇ 扩展壳 explorer/context 绑定组', () =>
     expect(ops).toContain('openBindingPicker(rel, bindingDeps)');
     expect(ops).toContain('auditBindings(rel)');
     expect(ops).toContain('completeBindings(rel, bindingDeps)');
+  });
+});
+
+/* ── 「打开绑定配置」缺表救助（行为格，真 import 真跑）── */
+import * as desk from '../../src/lib/host/desktop';
+import { openBindingConfig } from '../../src/app/bindingMenu';
+
+describe('openBindingConfig：缺表先落空骨架再开（2026-11-22 报障体验修）', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+  it('表不在：create-only 写空骨架（overwrite=false）＋失效目录＋回执注行＋照样开出来', async () => {
+    const opened: string[] = []; const notes: string[] = []; const changed: string[][] = [];
+    await openBindingConfig('sub/top.v', {
+      note: (m) => { notes.push(m); }, openFile: (p) => { opened.push(p); }, onChanged: (d) => { changed.push(d); },
+    });
+    expect(desk.bridgeWriteTextFile).toHaveBeenCalledWith(
+      'sub/.verilogviz.json', expect.stringContaining('"bindings": {}'), false);
+    expect(opened).toEqual(['sub/.verilogviz.json']);
+    expect(notes[0]).toContain('空骨架');
+    expect(changed).toEqual([['sub']]);
+  });
+  it('表已在：⛔ 写表覆盖，原样开（旧回执不变）', async () => {
+    vi.mocked(desk.bridgeReadAnyText).mockResolvedValueOnce({ content: '{\n  "bindings": {}\n}\n' } as never);
+    const opened: string[] = []; const notes: string[] = [];
+    await openBindingConfig('top.v', {
+      note: (m) => { notes.push(m); }, openFile: (p) => { opened.push(p); }, onChanged: () => { /* 无改动 */ },
+    });
+    expect(desk.bridgeWriteTextFile).not.toHaveBeenCalled();
+    expect(opened).toEqual(['.verilogviz.json']);
+    expect(notes[0]).toContain('已打开绑定配置');
   });
 });

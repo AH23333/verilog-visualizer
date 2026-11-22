@@ -398,7 +398,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
         { id: 'explorer-bind-parts', label: t('部件绑定…'), action: () => bindingGo(openBindingPicker(rel, bindingDeps)) },
         { id: 'explorer-audit-bindings', label: t('检查绑定完整性'), action: () => bindingGo(auditBindings(rel)) },
         { id: 'explorer-complete-bindings', label: t('写全绑定配置'), action: () => bindingGo(completeBindings(rel, bindingDeps)) },
-        { id: 'explorer-open-binding-config', label: t('打开绑定配置'), action: () => openBindingConfig(rel, bindingDeps) },
+        { id: 'explorer-open-binding-config', label: t('打开绑定配置'), action: () => bindingGo(openBindingConfig(rel, bindingDeps)) },
       );
       if (/\.djs$/i.test(rel)) {
         items.push(
