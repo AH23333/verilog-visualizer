@@ -538,7 +538,14 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     title={modified ? t('这颗改过默认值——⤺ 可恢复') : undefined}
                     data-testid={modified ? `set-modified-${k}` : undefined}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                      <code><Marked text={k} ranges={keyRanges} /></code>
+                      {/* U9（体验走查卷五）：人话描述升主标题、英文 key 降副题（中文用户正着读）；
+                          set-desc testid 随 desc 行搬位（锚名不动——settingsSearch/r195 消费照旧）。 */}
+                      <div style={{ minWidth: 0 }}>
+                        {desc !== '' && (
+                          <div data-testid={`set-desc-${k}`}><Marked text={desc} ranges={descRanges} /></div>
+                        )}
+                        <div style={{ opacity: 0.55, fontSize: '0.92em', marginTop: 2 }}><code><Marked text={k} ranges={keyRanges} /></code></div>
+                      </div>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         <span>{val(v)}</span>
                         <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} />
@@ -558,11 +565,6 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                         )}
                       </span>
                     </div>
-                    {desc !== '' && (
-                      <div data-testid={`set-desc-${k}`} style={{ opacity: 0.7, paddingRight: 8 }}>
-                        <Marked text={desc} ranges={descRanges} />
-                      </div>
-                    )}
                     {rs ? <div data-testid={`set-err-${k}`} style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* R245／#172：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
