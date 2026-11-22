@@ -9,6 +9,16 @@
 
 ---
 
+## [R552] — 2026-11-22 体验轨巡检轮：U17 收官（`#` 索引在途的状态行是颗会关掉面板的假动作）——状态行按 cmdk disabled 让路
+
+- **选题＝屏幕上看得见的**：卷九 §四 立案那颗（U16 那刀把它从"藏在运气里"挪到招牌手势上）。`Ctrl+P`→打 `#`＝索引还在跑时屏幕上只有一行「正在盘点工程符号…」而它**就是被选中的那颗**→按 Enter→**面板关掉、什么都没发生**（tab 没长・零报错）。破的是 `PaletteItem` 上那句「run 必须接既有真通道・⛔ 假动作」。
+- **前提先探针核对**（⛔ 把没跑通的腿写成绿灯）：`.tmpbuild/probe-u17.cjs` 对**未修**产品源读数——① boot 后 `readSource` 只 3 发、`#` 之后 8 发 ⇒ 假宿主里 `#` 真拉得出索引且台账没被别的路预热（状态行会出现）；② 在途形状 `{"rows":1,"selected":1,"first":"goto-wsymbol:loading","selectedId":"goto-wsymbol:loading","firstDisabled":"false"}`；③ 在途 Enter `open:false`・tabs 不变；④ 落地后首行 `goto-wsymbol:top.v:1:top`・Enter 真开出 `top.v`＝正件对照本来就通。
+- **修复**（`src/app/CommandPalette.tsx`）：三面一起闭——`PaletteItem` 新增 `disabled?`（状态行的形）＋那颗 `disabled: true` ＋ `Command.Item` 递下去（cmdk `disabled` 那颗⛔ 挂 `cmdk-item-select`、`onClick` 让路、导航选择器 `[cmdk-item=""]:not([aria-disabled="true"])` 跳过）＋自家选中名单从"可见"改成"**可落锤**"（`selectableIds`＝滤掉 disabled，零可落锤＝零选中）。顺带把交回 cmdk 的"没选中"用**空串**收口：它的受控同步写的是 `if (value !== undefined)`，递 `undefined`＝"没说"＝旧值赖在店里。
+- **仪器一课**：状态行在真宿主里只活几毫秒，⛔ 拿机器快慢赌读数——`tests/_dochost.cjs` 的 RPC 回执延迟改成**运行时可拨**（`window.__vvState.replyDelayMs`・unset＝0＝逐字旧形），那一档才稳稳挂在屏上、证人指认得了。
+- **闸臂**：`tests/r-f13-palette-enter-gate.cjs` 加 `[6]` 一族七臂（现读 17→**24 格**；名册颗数⛔ 动＝加臂不改名册，正本现读 97 格）・卫生那颗随之改号 `[7]`。
+- **活证（尺先行・红过的读数在案）**：把产品源临时换回 HEAD 那一版跑**同一颗**闸＝`PASS 19 / FAIL 5`：`[6c]` `aria-disabled=false`・`[6d]` `sel:"goto-wsymbol:loading"`・`[6e]` `open:false` 三颗正是缺陷三面；另两颗 `[6f]/[6g]` 归我自己写错——正件在 `[6e]` 关面板后的空现场上接力＝一颗缺陷报成五颗红、分不出维度（改成"重开重打走常轨"后仍⛔ 松：循环判据 `first!=='goto-wsymbol:loading'` 把 89 行文件常轨也判成满足＝**判据比主人宽**，收窄成"必须落进 `goto-wsymbol:` 那一路"）。修后 `PASS 24 / FAIL 0`。
+- 起手账面复测（对 `d492cad`）：vitest 281 files/3240 全绿・tsc 0・build 0・六颗体验轨活闸 17/16/11/25/21/9 全绿・名册 97 格（`readings-2318.txt`）。交付复测（含本刀）：tsc 0・build 0・vitest 281 files/3240 全绿・六颗活闸 **24**/16/11/25/21/9 全绿・名册现读 97 格（`readings-2358.txt`）。提交 `3f33e9a`（刀＋闸＋仪器）。
+
 ## [R551] — 2026-11-22 体验轨巡检轮：U16 收官（命令面板敲完名字按 Enter 空转）——选中值收回自家受控
 
 - **选题＝屏幕上看得见的**：卷八 §三 立案那颗。`Ctrl+Shift+P`→敲「键盘快捷键」→那一行就在眼前→按 Enter **什么都没发生**（面板还开着・零报错）；只有先按 `↓` 再 Enter 才开得出格。这是 VS Code 招牌手势的首次使用面。
