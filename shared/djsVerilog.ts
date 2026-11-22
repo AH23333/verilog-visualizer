@@ -260,7 +260,12 @@ export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): 
     // R481/#224：Clock 已归一化成 Input；不可综合的 `initial forever #...` 已移除。
     if (t === 'Subcircuit') {
       const ct = String(c.celltype || '').trim();
-      const innerIO = (c.subcircuitGraph?.cells || []).filter((n) => n.type === 'Input' || n.type === 'Output');
+      // R540/r19 E3：内部图是毒件（cells 非数组／颗为 null）时旧形直接 TypeError 炸穿整个
+      // buildClosure——compile promise reject、画布清台、"Cannot read properties of null"
+      // 冒充诊断；Rust 镜像（djs_part_instances 的 as_array）折「缺内部图」。这里对齐成同一张
+      // 脸：非数组当无图、null 颗跳过 ⇒ 走既有「缺内部图／无可辨识端口」诚实错误。
+      const innerCells = c.subcircuitGraph?.cells;
+      const innerIO = (Array.isArray(innerCells) ? innerCells : []).filter((n) => n && (n.type === 'Input' || n.type === 'Output'));
       if (!ct) { errors.push(`部件「${moduleName}」有一个未指名（celltype 空）的子电路实例`); continue; }
       if (!innerIO.length) { errors.push(`部件「${moduleName}」的子电路「${ct}」缺内部图／无可辨识端口`); continue; }
       const conns: string[] = [];

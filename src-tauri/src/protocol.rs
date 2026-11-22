@@ -6757,6 +6757,11 @@ fn djs_part_instances(doc: &Value) -> Option<Vec<String>> {
         }).unwrap_or(false);
         if !inner { has_error = true; continue; }
         let idd = js_ident(&ct);
+        // r19 E4：JS 面合成体要被 parseVerilogInstances 复扫一遍——行首 id1 撞原语表
+        // （VERILOG_LITE_PRIMITIVES：and/wire/assign…）的行被挡 ⇒ celltype 撞原语词的
+        // Subcircuit 在 JS 提不出实例；旧 Rust 形照提 ⇒ 凭空 BINDING_MISSING/物化口粮＝两壳
+        // 分叉。同一张表滤（⛔ 抄第二份：:3023 那颗正本）。
+        if VERILOG_LITE_PRIMITIVES.contains(&idd.as_str()) { continue; }
         if !out.contains(&idd) { out.push(idd); }
     }
     if has_error { return None; }
@@ -6884,10 +6889,27 @@ pub(crate) struct ClosureJob {
     /// 消费面零成本——⛔ 上 mcp 回包，只供钉与将来诊断）。
     pub reads: usize,
 }
+/// r19 E5：闭包读面收口——JS 正本每颗落盘读都过 `readSource` 三道闸（`api_rel` 消毒 `..` 穿越 →
+/// `is_bridge_readable` 域界 → `SOURCE_READ_CAP_BYTES` 2MB 帽），旧 Rust 镜像在闭包路上直接
+/// `fs::read_to_string(root.join(rel))`：免审批读通道上 ①`..` 前缀（`normalize_rel` 保留它）
+/// 可逃出工程根 ②巨型档无帽整读进内存（files＋def_cache 双份持有）＝两壳读面分叉。
+/// 修＝同一套闸的**静默版**：任一道不过＝读失败（None）。折法与 JS 同脸——JS 侧 readText 抛错
+/// 被 catch 折成 defCache null／partCache null ⇒ 同一句「文件不存在」族 bindingError。
+fn closure_read_capped(root: &Path, rel: &str) -> Option<String> {
+    let clean = normalize_rel(rel);
+    if clean.is_empty() || clean.split('/').any(|s| s == "..") { return None; }   // 消毒：`..` 段＝逃逸（api_rel 同规则）
+    if !is_bridge_readable(&clean) { return None; }                                // 域界：编译域 ∪ 沙盒域 ∪ .gate＝readSource 同一把尺
+    let path = root.join(&clean);
+    let meta = fs::metadata(&path).ok()?;
+    if !meta.is_file() { return None; }
+    if meta.len() > SOURCE_READ_CAP_BYTES { return None; }                         // 2MB 帽（JS 超帽折「不存在」同脸）
+    fs::read_to_string(&path).ok()
+}
 /// 定义档读数收口（dfa0d54 桌面镜像，2026-11-08）：每颗实档每轮闭包**只读一次**——defMods 检查与
 /// 队列取正文同吃这份缓存（旧形两读＝121 闭包 241 读）。顺带收编 TOCTOU 混编暗病：两读之间被改写
 /// ＝检查见旧、内容见新；现正文与检查同一份快照。None＝读失败（错误面与旧形同；同颗烂档多实例
-/// 引用只读一遍、每颗引用点各报各的错——错误计数语义不变）。
+/// 引用只读一遍、每颗引用点各报各的错——错误计数语义不变）。读本体走 `closure_read_capped`
+/// （r19 E5：消毒/域界/帽三道闸，JS readText 同尺）。
 fn read_def_cached<'a>(
     cache: &'a mut HashMap<String, Option<(String, Vec<String>)>>,
     root: &Path,
@@ -6895,7 +6917,7 @@ fn read_def_cached<'a>(
     reads: &mut usize,
 ) -> Option<&'a (String, Vec<String>)> {
     cache.entry(rel.to_lowercase()).or_insert_with(|| {
-        fs::read_to_string(root.join(rel)).ok().map(|t| {
+        closure_read_capped(root, rel).map(|t| {
             *reads += 1;
             let mods = parse_verilog_modules(&t);
             (t, mods)
@@ -6911,6 +6933,11 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
     let mut synth_seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut bind_cache: HashMap<String, serde_json::Map<String, Value>> = HashMap::new();
     let mut def_cache: HashMap<String, Option<(String, Vec<String>)>> = HashMap::new();
+    // 部件正文缓存（r19 E6）：同一颗 .djs/.gate 被多实例引用＝每部件一读（JS partCache 同规）。
+    // 旧形按 (part,inst) 对重复读——N 实例同部件＝N 读。批量预取（JS readTexts 性能批①）**有意
+    // 省略**：JS 那颗是 RPC 回路病（真机 p50 9.8ms/枪），这条 Rust 路是同进程 fs 直读
+    // （~0.1ms/颗），预取零收益；reads 计数＝真读次数（消毒/域界/帽收口后的落盘读）。
+    let mut part_cache: HashMap<String, Option<String>> = HashMap::new();
     let mut reads: usize = 0;
     let mut inst: Vec<String> = Vec::new();
     let mut entry_text = String::new();                 // R482 镜像（r19 E1）：入口正文按「这一项就是入口」取（`item.name == entry`），
@@ -6979,8 +7006,17 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
                 let key = gen_name.to_lowercase();
                 if synth_seen.contains(&key) { continue; }
                 synth_seen.insert(key);
-                reads += 1;   // .djs 部件档真读一次（读数钉只认落盘读；合成体无读）
-                let doc = match fs::read_to_string(root.join(&part_rel)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+                // r19 E6：部件正文走 part_cache——每部件一读（多实例同部件零重读，JS partCache
+                // 同规）；读面走 closure_read_capped（r19 E5 三道闸：消毒/域界/2MB 帽），任一道
+                // 不过＝None ⇒ 同一句 UNRESOLVED_REF（JS partCache null 同脸）。
+                // reads＝真读成功才计（每部件一次，⛔ 每引用点）。
+                let pkey = part_rel.to_lowercase();
+                if !part_cache.contains_key(&pkey) {
+                    let t = closure_read_capped(root, &part_rel);
+                    if t.is_some() { reads += 1; }
+                    part_cache.insert(pkey.clone(), t);
+                }
+                let doc = match part_cache.get(&pkey).and_then(|t| t.as_ref()).and_then(|t| serde_json::from_str::<Value>(t).ok()) {
                     Some(d) => d,
                     None => {
                         binding_errors.push(format!("[UNRESOLVED_REF] 模块「{i}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）"));
@@ -14054,6 +14090,96 @@ mod materialize_tests {
         assert!(djs_to_verilog_errors(&doc, "part").is_empty(), "djs_to_verilog_errors 对六变体零错");
         let bad: Value = serde_json::from_str(r#"{"cells":[{"id":"m1","type":"Memory"}]}"#).unwrap();
         assert!(!djs_to_verilog_errors(&bad, "part").is_empty(), "名册外的器件照报（归一化⛔ 放宽支持面）");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// r19 E4：celltype 撞原语表词（and/wire/assign…，VERILOG_LITE_PRIMITIVES）的 Subcircuit——
+    /// JS 面合成体被 parseVerilogInstances 复扫，行首 id1 撞原语表 ⇒ 提不出实例；旧 Rust 形
+    /// djs_part_instances 照提 ⇒ 凭空 BINDING_MISSING（原语词既无定义也无绑定＝闭包必报错）
+    /// ＝两壳分叉。修＝同一张表滤（:3023 正本，⛔ 抄第二份）。控制臂：正当 celltype 照进。
+    #[test]
+    fn r540_primitive_named_celltype_not_in_closure_feed() {
+        let root = temp_root("r540-e4");
+        fs::write(root.join("top.v"), "module top (input a, output y);\n  part u0 (.a(a), .y(y));\nendmodule\n").unwrap();
+        // 部件内三颗要例化的：一颗门（合成行 `and g1 (…)`＝原语行本来就不进实例）、
+        // 一颗 celltype=and（撞原语词＝E4 案）、一颗 celltype=inner（正当名＝控制臂）。
+        let cells = r#"[
+            {"id":"i1","type":"Input","net":"a"},
+            {"id":"o1","type":"Lamp","net":"y"},
+            {"id":"g","type":"And"},
+            {"id":"sc1","type":"Subcircuit","celltype":"and","subcircuitGraph":{"cells":[{"type":"Input","net":"x"}]}},
+            {"id":"sc2","type":"Subcircuit","celltype":"inner","subcircuitGraph":{"cells":[{"type":"Input","net":"x"}]}},
+            {"id":"w1","isLink":true,"source":{"id":"i1","port":"out"},"target":{"id":"g","port":"in1"}},
+            {"id":"w2","isLink":true,"source":{"id":"g","port":"out"},"target":{"id":"o1","port":"in"}}
+        ]"#;
+        fs::write(root.join("part.djs"), format!(r#"{{"cells":{cells}}}"#)).unwrap();
+        fs::write(root.join(meta_path("")), r#"{"bindings":{"part":"part.djs"}}"#).unwrap();
+        let job = closure_job(&root, "top.v");
+        assert!(!job.inst_names.iter().any(|x| x == "and"), "原语词 celltype 提进了实例口粮（JS 面被原语表挡）＝两壳分叉：{:?}", job.inst_names);
+        assert!(job.inst_names.iter().any(|x| x == "inner"), "正当 celltype 被误滤：{:?}", job.inst_names);
+        assert!(job.binding_errors.iter().all(|e| !e.contains("「and」")), "原语词 celltype 照旧冒 BINDING_MISSING＝两壳分叉：{:?}", job.binding_errors);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// r19 E5：闭包读面三道闸（消毒 `..` 逃逸／域界 is_bridge_readable／2MB 帽）——JS 正本每颗
+    /// 落盘读都过 readSource 三道，旧 Rust 形闭包路直读 `fs::read_to_string(root.join(rel))`：
+    /// ①绑定值带 `..` 前缀（normalize_rel 保留）可逃出工程根 ②巨型档无帽整读进内存
+    /// （files＋def_cache 双份持有）③非域入口（.txt 等）免审批照读＝两壳读面分叉。
+    /// 修＝closure_read_capped 三道闸，任一道不过＝读失败；折法与 JS 同脸（readText 抛→
+    /// catch→null ⇒ 同一句「文件不存在」族／ENTRY_UNREADABLE）。
+    #[test]
+    fn r540_closure_read_face_escape_domain_and_cap() {
+        let root = temp_root("r540-e5");
+        let outside = root.parent().unwrap().join("r540-e5-outside");
+        fs::create_dir_all(&outside).unwrap();
+        // 根外档定义的恰是 esc 本尊＝旧形（无消毒）能真读成功并进闭包——翼红得最狠的靶
+        fs::write(outside.join("secret.v"), "module esc();\nendmodule\n").unwrap();
+        fs::write(root.join("top.v"), "module top (input a);\n  esc u0 (.a(a));\nendmodule\n").unwrap();
+        // ①消毒：`..` 逃逸读面（旧形 root.join("../…") 真读得到根外档）
+        fs::write(root.join(meta_path("")), r#"{"bindings":{"esc":"../r540-e5-outside/secret.v"}}"#).unwrap();
+        let job = closure_job(&root, "top.v");
+        assert!(job.binding_errors.iter().any(|e| e.contains("[BINDING_UNRESOLVED_RECORD]") && e.contains("文件不存在")), "`..` 逃逸没折进「文件不存在」族：{:?}", job.binding_errors);
+        assert!(!job.files.iter().any(|(n, _)| n.contains("secret")), "根外颗进了闭包＝读面无消毒闸");
+        // ②帽：3MB 定义档（SOURCE_READ_CAP_BYTES＝2MB）＝读失败折同一句（JS 超帽 TOO_LARGE 被 catch 折 null 同脸）
+        let big = format!("module big;\nendmodule\n//{}", "x".repeat(3 * 1024 * 1024));
+        fs::write(root.join("big.v"), &big).unwrap();
+        fs::write(root.join(meta_path("")), r#"{"bindings":{"esc":"big.v"}}"#).unwrap();
+        let job2 = closure_job(&root, "top.v");
+        assert!(job2.binding_errors.iter().any(|e| e.contains("[BINDING_UNRESOLVED_RECORD]") && e.contains("big") && e.contains("文件不存在")), "超帽档没折「文件不存在」：{:?}", job2.binding_errors);
+        assert!(!job2.files.iter().any(|(n, _)| n == "big.v"), "超帽颗进了闭包＝读面无帽");
+        // ③域界：非编译域入口（.txt）＝ENTRY_UNREADABLE（JS readSource 域界拒 ⇒ 同一句）
+        fs::write(root.join("notes.txt"), "not a circuit\n").unwrap();
+        let job3 = closure_job(&root, "notes.txt");
+        assert!(job3.binding_errors.iter().any(|e| e.contains("[ENTRY_UNREADABLE]")), "非域入口该折 ENTRY_UNREADABLE（JS readSource 域界同脸）：{:?}", job3.binding_errors);
+        assert!(!job3.files.iter().any(|(n, _)| n == "notes.txt"), "非域档进了闭包＝读面无域界闸");
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&outside);
+    }
+
+    /// r19 E6：部件正文走 part_cache——同一颗 .djs 被多模块名绑定＝每部件一读（JS partCache
+    /// 同规；旧形按 (part,inst) 对每引用点重读）。reads＝真读次数（读不到不计数）；读不到＝
+    /// 每引用点各报各的 UNRESOLVED_REF（gen_name 按实例名分键 ⇒ synth_seen 不吞引用点）。
+    #[test]
+    fn r540_part_cache_reads_once_per_part() {
+        let root = temp_root("r540-e6");
+        fs::write(root.join("top.v"), "module top (input a, output y);\n  pa u0 (.a(a), .y(y));\n  pb u1 (.a(a), .y(y));\nendmodule\n").unwrap();
+        let cells = r#"[
+            {"id":"i1","type":"Input","net":"a"},
+            {"id":"o1","type":"Output","net":"y"},
+            {"id":"g","type":"And"},
+            {"id":"w1","isLink":true,"source":{"id":"i1","port":"out"},"target":{"id":"g","port":"in1"}},
+            {"id":"w2","isLink":true,"source":{"id":"g","port":"out"},"target":{"id":"o1","port":"in"}}
+        ]"#;
+        fs::write(root.join("part.djs"), format!(r#"{{"cells":{cells}}}"#)).unwrap();
+        fs::write(root.join(meta_path("")), r#"{"bindings":{"pa":"part.djs","pb":"part.djs"}}"#).unwrap();
+        let job = closure_job(&root, "top.v");
+        assert_eq!(job.reads, 2, "top.v 一读＋part.djs 一读（同部件两模块名零重读；旧形 3 读）");
+        assert!(job.binding_errors.is_empty(), "两模块名同部件＝同一颗闭包照走：{:?}", job.binding_errors);
+        // 读不到的部件（partCache null）＝每引用点各报 UNRESOLVED_REF，⛔ 只报一次；读数不增
+        fs::write(root.join(meta_path("")), r#"{"bindings":{"pa":"missing.djs","pb":"missing.djs"}}"#).unwrap();
+        let job2 = closure_job(&root, "top.v");
+        assert_eq!(job2.reads, 1, "部件读不到不计读数（真读才计）＝top.v 一读：{}", job2.reads);
+        assert_eq!(job2.binding_errors.iter().filter(|e| e.contains("[UNRESOLVED_REF]")).count(), 2, "两引用点各报各的 UNRESOLVED_REF：{:?}", job2.binding_errors);
         let _ = fs::remove_dir_all(&root);
     }
 

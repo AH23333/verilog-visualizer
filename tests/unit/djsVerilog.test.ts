@@ -118,6 +118,42 @@ describe('djsToVerilog：子电路与硬报错', () => {
     expect(r.errors.length).toBe(1);
     expect(r.errors[0]).toContain('mux');
   });
+
+  // ── R540/r19 E3：内部图毒件不再 TypeError 炸穿整个 buildClosure（与 Rust 镜像同脸）──
+  // 旧形：subcircuitGraph.cells 非数组 → `.filter` TypeError／颗为 null → `n.type` TypeError
+  // ⇒ compileClosure 的 djsToVerilog 调用点无 try/catch ⇒ compile promise reject、
+  // 画布清台、"Cannot read properties of null" 冒充诊断。修＝非数组当无图、毒颗跳过
+  // ⇒ 折既有「缺内部图／无可辨识端口」诚实错误（Rust djs_part_instances 的 as_array 同脸）。
+  it('R540 E3：内部图 cells 非数组 ⇒ 折「缺内部图」硬报错，⛔ TypeError 炸穿 compile', () => {
+    const cells = [
+      { id: 'i1', type: 'Input', net: 'a' },
+      { id: 'o1', type: 'Output', net: 'y' },
+      { id: 'sc', type: 'Subcircuit', celltype: 'mux', subcircuitGraph: { cells: { i1: { type: 'Input' } } } },
+    ];
+    const r = djsToVerilog(cells as never, 'm');
+    expect(r.verilog).toBe('');
+    expect(r.errors.length).toBe(1);
+    expect(r.errors[0]).toContain('缺内部图');
+  });
+
+  it('R540 E3：内部图颗含 null ⇒ 毒颗跳过，活的 IO 照常出端口', () => {
+    const cells = [
+      { id: 'i1', type: 'Input', net: 'a' },
+      { id: 'o1', type: 'Output', net: 'y' },
+      { id: 'sc', type: 'Subcircuit', celltype: 'mux', subcircuitGraph: { cells: [
+        null,
+        { type: 'Input', net: 'd' },
+        { type: 'Output', net: 'o' },
+      ] } },
+      wire('w1', 'i1', 'out', 'sc', 'd'),
+      wire('w2', 'sc', 'o', 'o1', 'in'),
+    ];
+    const r = djsToVerilog(cells as never, 'm');
+    expect(r.errors).toEqual([]);
+    expect(r.verilog).toContain('mux sub1 (');
+    expect(r.verilog).toContain('.d(a)');
+    expect(r.verilog).toContain('.o(y)');
+  });
 });
 
 // ── R481/#224（审查档 §7-6）：向量门不再塞 1 位原语；未接输入按位号垫 x ──────────
