@@ -15,6 +15,30 @@
 - F10 活证：探针三截图+行为格 2 颗+i18n 27/27+tsc 0+r402 16/16。
 
 ---
+
+## [R547] — 2026-11-22 15 号档乙组 R9 处方：三臂 watchdog＋Job Object（A39）
+
+> zcode-found 15 号档乙组 R9【A3 处方细化】落地（对账确认未实施仍有效）。
+> claude/aider 臂（统一 spawn 点）此前：无 Job Object（exe 死后 MCP stdio
+> 子进程成孤儿＝A39 挂账）、无 watchdog（agent 挂死只能用户手停）。施工：
+> **① Job 挂载**（`assign_kill_on_close_job`——KILL_ON_JOB_CLOSE 整树随收；
+> 挂不上降保险丝照实记日志）；**② watchdog 三臂**——软帽＝无输出 300s 且
+> `approval::pending_count()==0`（审批等人＝合法静默——挂着卡不杀）、硬帽
+> ＝30min 无条件、收口＝`terminate_tree_and_wait` 整树点名＋等树死＋emit
+> error 终态；**③ 读循环每行拨表**（Line/OverCap 都算活动证据）；**④ 双发/
+> 误杀拦**——`tripped` 旗拦 close 兜底同轮双 error、done/finished 终态拍
+> watchdog 收手（finished 压 wait 后＝防护全程无空窗）。帽自洽
+> 300s<540s 审批窗<1800s（测试⑧断言）。尺＝`watchdog_verdict` 纯函数行为
+> 八臂＋wiring 六钉（include_str 源码钉）。变异三刀（拨表/收口/tripped
+> 拦）全红全还原净。**教训第三例**：源码钉切点串（"mod tests"）⛔ 出现在
+> 正文注释——doc 注释裸写它被 split 提前切断＝钉①假红（R543「not-match
+> 靶字符串 ⛏ 注释」同族）。**撞见并行代理**（git log 防撞车纪律生效）：
+> R546 后落了 `3cf0f02`（loomy 卷四 F10）＋`18e21b6`（卷四档）——本批
+> vitest 全量在并行批 +2 之上跑，**叠加 3230/3230 全绿**（比孤立验证强）。
+> 五闸：cargo **495/0/1**（+2 案）＋vitest 279 册 3230/3230＋build 0＋
+> ext 0＋api:doc 0。施工档＝wb-found 94 号。15 号档乙组余 R10/R18。
+
+---
 ## [R546] — 2026-11-22 loomy 三卷收官批：F8 两壳「打开示例」对答案（P3·卷二）
 
 > loomy-found 卷二 F8（P3·最后一颗）：「桌面壳 openExample 连开两格

@@ -53,6 +53,7 @@
 **R8【P3·注入结构面】现场块选区 ``` 围栏无逃逸** ✅（R535 销）——动态围栏 `fence_for`/`fenceFor`（比正文里最长反引号连跑长 1，至少 3——CommonMark 同款纪律；正文逐字在内 ⛔ 转义/改写）**双壳同修**（agent.rs＋sidecar/opencode-agent.mjs 正本——F4 镜像纪律，对拍＝contextBlock.test.ts × cargo r8 案）：正文含 ``` 即破围栏的注入面闭（aider/bypassPermissions 姿态的直达脸随刀拆除）。
 
 **R9【A3 处方细化】三臂 watchdog 落点**：挂点 agent.rs:730（spawn 后先套 `process::assign_kill_on_close_job`＝一并兑现 A39，再起 watchdog 线＋读循环每行拨表）；软帽＝无输出 300s 且 `approval::pending_count()==0`（审批感知——挂着卡等人是合法静默）；硬帽 30min；收口＝Job terminate 整树＋emit error。侧证：540s fail-closed 已在（approval.rs:31），帽须＞540s×2。
+**✅ R547 销（2026-11-22，`74a1221`，处方全数照单施工）**：Job 挂载（A39 兑现）＋watchdog 三臂（软帽 300s 审批感知／硬帽 30min 无条件／收口 terminate_tree_and_wait 整树＋emit error）＋读循环每行拨表＋tripped 拦 close 兜底双发＋done/finished 终态拍收手（finished 压 wait 后＝防护无空窗）。帽自洽 300s<540s<1800s（测试断言钉死）。尺＝watchdog_verdict 纯函数八臂＋wiring 六钉；变异三刀全红全还原净。施工档＝wb-found 94 号。**watchdog 实战首验未发生**（判据＋钉到位，真挂死首例留观察）；非 Windows 无 watchdog（Job 是 Windows 面，平台门注记）。
 
 **✅ 对账（2026-11-22·R541 后）**：处方**未实施仍有效**——claude 臂现读无 Job Object、无 watchdog（挂死只能用户手停），处方价值不变。机制引用全数现读成立：`assign_kill_on_close_job` 在 process.rs:57（agent_oc.rs:247 sidecar 臂同款已用——claude 臂照抄即可）、`pending_count()` approval.rs:286、540s 侧证 approval.rs:31 恰确（软硬帽大小关系 300s<18min<30min 自洽）。行号漂移重钉：挂点 spawn 现读 **agent.rs:1002**（thread::spawn :952、NDJSON 读循环 :1019-1060——「每行拨表」落点现成，R3/R4 读行纪律已在）。
 
