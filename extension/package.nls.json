@@ -49,7 +49,7 @@
   "vv.config.verilogViz.compile.noFlatten": "Don't flatten the hierarchy (keep module boundaries).",
   "vv.config.verilogViz.compile.noOpt": "Don't optimize (keep the original gate structure).",
   "vv.config.verilogViz.compile.autoRecompile": "Recompile and refresh the canvas when a `.v` file is saved (while the canvas panel is open).",
-  "vv.config.verilogViz.compile.timeoutMs": "Hard deadline (ms) for the compile worker watchdog: a hung synthesis is killed at this point (default 120000; raise it for very large designs).",
+  "vv.config.verilogViz.compile.timeoutMs": "Maximum compile wait time (ms); compilation stops automatically when exceeded (default 120000; raise it for very large designs).",
   "vv.config.verilogViz.sandbox.gridSize": "Sandbox canvas grid spacing (px).",
   "vv.config.verilogViz.sandbox.showGrid": "Show the grid on the sandbox canvas.",
   "vv.config.verilogViz.sandbox.snapToGrid": "Snap parts to the grid while dragging.",

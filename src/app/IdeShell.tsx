@@ -214,7 +214,7 @@ const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
  *  判不出（unknown/tooLarge）沿用旧句＋原始报错（⛔ 拿本地化 OS 串糊用户，⛔ 裁掉诚实腿）。 */
 const openErrMsg = (raw: string): string => {
   const k = classifyDiskError(raw);
-  return (k === 'deleted' || k === 'directory' || k === 'binary') ? diskGoneMessage(k, raw) : t('源码没能读出来：') + raw;
+  return (k === 'deleted' || k === 'directory' || k === 'binary') ? diskGoneMessage(k, raw) : t('文件打开失败：') + raw;
 };
 /** 源码语言分流（.sv/.svh 走 systemverilog——R364 判据；R370 抽一颗主人：建格与改名重指共用）。 */
 const langOf = (p: string) => (/\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog');

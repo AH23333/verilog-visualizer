@@ -489,8 +489,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(dock, '角标那句⛔ 走 t()').toContain("t('那份档在场但读不成')");
     // 设置面板两段各一条三元＋一行红色事实串（事实串要原样上屏，⛔ 只说"读不成"而不说是哪颗档）。
     for (const [seg, key, sentence] of [
-      ['override', '那份档在场但读不成', '这轮按默认账走：工程写下的收窄⛔ 生效'],
-      ['grants', '那份档案在场但读不成', '这轮当作没有档案闸：工程写下的授权⛔ 生效'],
+      ['override', '那份档在场但读不成', '工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）'],
+      ['grants', '那份档案在场但读不成', '授权设置读取失败：本次按默认策略运行（工程里的授权未生效）'],
     ] as const) {
       expect(panel, `设置面板 ${seg} 段⛔ 认第三态`).toContain(`st.${seg}.readError ? t('${key}')`);
       expect(panel, `设置面板 ${seg} 段⛔ 把事实串念出来＝用户说不出是哪颗档读不动`).toContain(`String(st.${seg}.readError)`);

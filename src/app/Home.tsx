@@ -47,7 +47,7 @@ export function provenanceLine(c: ConfigProvenance): string {
   if (c.sourceKind === 'unreadable')
     return t('工程里那份 {p} 读不成，这轮用的都是默认值（{e}）', { p: SETTINGS_FILE, e: String(c.sourceError ?? '').slice(0, 80) });
   if (c.sourceKind !== 'project-file')
-    return t('工程里没有 {p}，这轮设置用的都是默认值（要改就在工程根建那份文件，或用 VS Code 那壳改）', { p: SETTINGS_FILE });
+    return t('工程里还没有 {p}，当前设置都是默认值。想为本工程单独配置，可在工程根新建这个文件', { p: SETTINGS_FILE });
   // R200／束23／#158：那颗语言键"写了而⛔ 认"的原文，到今天才有出口——`localeSeed` 一直交得出来，
   // 而⛔ 静默丢掉用户显式写下的东西（束20 那句"点名⛔ 出口"就是这一格）。
   const { ignored: langIgnored } = localeSeed(c.languageRaw);

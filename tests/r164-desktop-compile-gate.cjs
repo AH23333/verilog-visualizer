@@ -733,7 +733,7 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
         : bad('[13] 首页没说出设置出处或那颗忽略名单', JSON.stringify(cfgTxt).slice(0, 300));
       await pageCfg.close();
 
-      // ── [14] 同一行在"工程里没那份文件"那一档必须说"用的是默认值" ──
+      // ── [14] 同一行在"工程里还没有工程配置文件"那一档必须说"用的是默认值" ──
       const pageCfg2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       wire(pageCfg2, 'pCfg2', perr, net);
       await DH.installFakeHost(pageCfg2, {

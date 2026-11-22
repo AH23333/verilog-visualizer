@@ -4899,7 +4899,7 @@ describe('阶段三·给 agent 的四档深度（D0 全表／D1 单颗预演／D
     expect(typeof out).toBe('object');                                        // 收窄没跟着搬家
   });
 
-  it('R434／#204·那份工程档**在场而读不动**＝第三态上屏：自检说得出"这轮按默认账走"，⛔ 说成"没那份档"', async () => {
+  it('R434／#204·那份工程档**在场而读不动**＝第三态上屏：自检说得出"本次按默认范围运行"，⛔ 说成"没那份档"', async () => {
     // 三态在扩展壳的**行为**腿（桌面对应那几臂＝cargo `overlay_three_states_…`・`grants_three_states_…`・`self_check_answers_the_three_states` ④）。
     // 假宿主那颗 `failReads` 带的是⛔ 是 FileNotFound 的码——旧桩一律抛裸 `Error`＝按码分档这条路在这里⛔ 存在（#129 同一课）。
     const narrow = JSON.stringify({ surfacesGlobal: { rpc: false } });

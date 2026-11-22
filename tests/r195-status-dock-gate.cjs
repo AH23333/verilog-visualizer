@@ -292,8 +292,8 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await UI.boot(page9, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
     await openPanel(page9);
     const s2 = await panelText(page9);
-    if (s2 && s2.includes('没那份文件') && s2.includes('没认的键：0 颗') && !/有 \d+ 颗没认/.test(s2) && s2.includes('（空＝没说）'))
-      ok('[12] 全默认那档＝说"没那份文件"＋"0 颗没认"，空串念成"没说"而⛔ 编成 12', JSON.stringify(s2.slice(0, 160)));
+    if (s2 && s2.includes('还没有工程配置文件') && s2.includes('没认的键：0 颗') && !/有 \d+ 颗没认/.test(s2) && s2.includes('（空＝没说）'))
+      ok('[12] 全默认那档＝说"还没有工程配置文件"＋"0 颗没认"，空串念成"没说"而⛔ 编成 12', JSON.stringify(s2.slice(0, 160)));
     else bad('[12] 默认档被念歪（喊了没认的键／或把空串与默认值冒充成用户的配置）', JSON.stringify((s2 || '').slice(0, 320)));
     await page9.close();
 

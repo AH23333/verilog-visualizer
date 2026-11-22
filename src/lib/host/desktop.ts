@@ -108,7 +108,7 @@ export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListe
 /**
  * R199／#116：`getConfig` 回包里"这批值从哪来、哪几颗没认"那四颗（桌面首页要说这句）。
  * 命名 interface 的理由同 `SourceBody`（泛型实参带分号会截断「前端调用表」那把尺的抽取）。
- * `sourceKind` 四档＝`project-file`（工程那份文件）／`host-settings`（vscode 设置）／`defaults`（没那份文件）／`unreadable`（读不成）。
+ * `sourceKind` 四档＝`project-file`（工程那份文件）／`host-settings`（vscode 设置）／`defaults`（还没有工程配置文件）／`unreadable`（读不成）。
  */
 export interface ConfigProvenance {
   sourceKind?: 'project-file' | 'host-settings' | 'defaults' | 'unreadable';

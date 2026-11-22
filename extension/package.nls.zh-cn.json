@@ -49,7 +49,7 @@
   "vv.config.verilogViz.compile.noFlatten": "⛔ 展平层次（保留模块边界）。",
   "vv.config.verilogViz.compile.noOpt": "⛔ 优化（保留原始门结构）。",
   "vv.config.verilogViz.compile.autoRecompile": "保存 `.v` 文件时自动重新编译并刷新画布（画布面板开着时）。",
-  "vv.config.verilogViz.compile.timeoutMs": "编译 worker 看门狗的硬时限（毫秒）：挂死的综合到点被停（默认 120000；超大工程可调大）。",
+  "vv.config.verilogViz.compile.timeoutMs": "编译最长等待时间（毫秒），超时自动停止（默认 120000；超大工程可调大）。",
   "vv.config.verilogViz.sandbox.gridSize": "沙盒画布网格间距（px）。",
   "vv.config.verilogViz.sandbox.showGrid": "沙盒画布显示网格。",
   "vv.config.verilogViz.sandbox.snapToGrid": "拖动部件时吸附到网格。",

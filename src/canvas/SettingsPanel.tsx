@@ -55,8 +55,8 @@ export const WHY: Record<string, string> = {
 export const SOURCE: Record<string, string> = {
   'project-file': '工程那份文件',
   'host-settings': 'VS Code 设置（含用户级）',
-  defaults: '没那份文件，这轮全是默认值',
-  unreadable: '那份档读不成',
+  defaults: '还没有工程配置文件，当前都是默认值',
+  unreadable: '配置文件读取失败',
 };
 
 // B64：每颗键的一句话描述——搜索语料＋行下副标题（名册只带类型/默认值不带话，话由界面层出；
@@ -68,7 +68,7 @@ export const SETTINGS_DESC: Record<string, string> = {
   'compile.noFlatten': '编译时不平铺设计（保留模块层级）',
   'compile.noOpt': '编译时关闭优化',
   'compile.autoRecompile': '源文件改动后自动重新编译',
-  'compile.timeoutMs': '编译看门狗硬时限（毫秒）——挂死的综合到点被停',
+  'compile.timeoutMs': '编译最长等待时间（毫秒），超时自动停止',
   'sandbox.gridSize': '画布网格大小',
   'sandbox.showGrid': '在画布上显示网格',
   'sandbox.snapToGrid': '放置器件与连线时吸附到网格',
@@ -504,7 +504,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           <>
             <div style={{ padding: '6px 10px' }}>
               <div>{t('出处')}：{t(SOURCE[cfg.sourceKind ?? 'defaults'] ?? String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
-              {cfg.sourceError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('那份档读不成：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
+              {cfg.sourceError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('配置文件读取失败：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
             </div>
             {/* R466（用户验收⑥）：折叠表那组行的「当前值」区——聚焦窗口/编辑器两族时整段让位
                 （那两族的行面住独立节，折叠表里没有它们的行——空壳标题⛔ 摆着冒充）。 */}
@@ -602,7 +602,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
             <div>{st.grants.readError ? t('那份档案在场但读不成') : st.grants.present ? t('档案在场') : t('没那份档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
-            {st.grants.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('这轮当作没有档案闸：工程写下的授权⛔ 生效')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
+            {st.grants.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
             {st.grants.boundSubjects.length ? <div>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
             {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8 }}>{n}</div>)}
           </div>
@@ -619,7 +619,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('工程收窄')}</div>
             <div>{st.override.readError ? t('那份档在场但读不成') : st.override.present ? t('那份档在场') : t('没那份档')} · {st.override.narrowed ? t('动过闸会读的字段') : t('没动过闸会读的字段')}</div>
-            {st.override.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('这轮按默认账走：工程写下的收窄⛔ 生效')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
+            {st.override.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
             {st.override.closedSurfaces.length ? <div>{t('工程关掉了端点 {list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
             {st.override.rejects.length ? <div>{t('那份档有 {n} 颗没认', { n: st.override.rejects.length })}</div> : null}
           </div>

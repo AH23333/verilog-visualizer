@@ -1114,7 +1114,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
   it('⑫f 诚实边界：问不出照说・宿主没报照说・browser 无 runtime 直说＋失败 ⚠ 进流（⛔ 假流式・假输入框）', () => {
     const panel = stripComments(readPanel());
     expect(panel, 'status 读失败的脸（问不出本身上屏——statusDock 同款）').toContain('agent 读数：问不出（status 读取失败）。');
-    expect(panel, '宿主没报 agent 段的脸（⛔ 折回编一句「已就绪」）').toContain('后端读数没报出来（宿主没这一段）。');
+    expect(panel, '宿主没报 agent 段的脸（⛔ 折回编一句「已就绪」）').toContain('模型信息暂时读不到。');
     expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。');
     expect(panel, '无 runtime＝输入面真停用（disabled 传到 Composer.Input）').toContain('disabled={noHost}');
     expect(panel, '失败原句进流（⚠ 前缀——ChatPanel 同款；⛔ 静默吞）').toContain('⚠ ${');
@@ -1130,7 +1130,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     const en = read('src/i18n/en.ts');
     for (const k of [
       'agent 读数：问不出（status 读取失败）。',
-      '后端读数没报出来（宿主没这一段）。',
+      '模型信息暂时读不到。',
       '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。',
       '{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。',
       '退出码 {n}',

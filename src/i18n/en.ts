@@ -656,7 +656,7 @@ export const EN: Record<string, string> = {
   '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。': 'The project holds more than this — the host returned only the first {n} entries (list cap); anything outside this batch is reachable via the explorer tree or Ctrl+P quick open.',
   // R199／#116：设置的出处与"哪几颗没认"（桌面首页那一句）
   '工程里那份 {p} 读不成，这轮用的都是默认值（{e}）': 'The project’s {p} could not be parsed, so this session uses the built-in defaults ({e}).',
-  '工程里没有 {p}，这轮设置用的都是默认值（要改就在工程根建那份文件，或用 VS Code 那壳改）': 'There is no {p} in this project, so every setting is at its default (create that file in the project root, or edit settings in the VS Code shell).',
+  '工程里还没有 {p}，当前设置都是默认值。想为本工程单独配置，可在工程根新建这个文件': 'No {p} in this project yet — all settings are at their defaults. To configure this project separately, create that file in the project root.',
   '设置来自 {p}': 'Settings come from {p}.',
   '设置来自 {p}；有 {n} 颗没认（{k}），那几颗用的仍是默认值': 'Settings come from {p}; {n} keys were not accepted ({k}) and still use their defaults.',
   '界面语言那颗没认（{v}）：只认 zh／en 两族，这轮照默认中文走': 'The interface-language setting was not accepted ({v}): only the zh / en families are recognized, so this run keeps the Chinese default.',
@@ -700,7 +700,7 @@ export const EN: Record<string, string> = {
   '打开空白画布（AI 助手在线）': 'Open the blank canvas (AI assistant live)',
   // ===== R376／#202 AI 面板（AIPanel——assistant-ui 全套） =====
   'agent 读数：问不出（status 读取失败）。': 'Agent readout: unavailable (status read failed).',
-  '后端读数没报出来（宿主没这一段）。': 'The backend readout did not come through (the host does not report it).',
+  '模型信息暂时读不到。': 'Model info is unavailable right now.',
   '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。': 'This window has no agent runtime (browser preview) — run agents from the desktop shell or the VS Code shell.',
   '{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。': '{n} approval(s) pending — the approval card floats at the bottom-right of the screen, waiting for a decision.',
   '退出码 {n}': 'exit code {n}',
@@ -724,7 +724,7 @@ export const EN: Record<string, string> = {
   // 批次②：'源码' 键退役——快开文件域换全树走树后唯一使用点消失（完备性闸点名孤儿；⛔ 留孤儿装有人用）。
   '文档': 'Documents',
   '读取中…': 'Loading…',
-  '源码没能读出来：': 'Could not read this source: ',
+  '文件打开失败：': 'Could not open this file: ',
   '清单没能读出来：': 'Could not read the file list: ',
   '编译并查看电路': 'Compile & view circuit',
   '应用遇到了意外错误': 'Something went wrong',
@@ -854,8 +854,8 @@ export const EN: Record<string, string> = {
   // 也⛔ 念成"没改动生效字段"——两种都在替用户把他写给 agent 的防线抹掉；事实串（哪颗档＋哪一发错）由回包交，句子在这张表里。
   '那份档在场但读不成': 'project overlay present but unreadable',
   '那份档案在场但读不成': 'project allowlist present but unreadable',
-  '这轮按默认账走：工程写下的收窄⛔ 生效': 'this round runs on the default account — the narrowing written in the project is NOT in effect',
-  '这轮当作没有档案闸：工程写下的授权⛔ 生效': 'this round is treated as having no allowlist gate — the grants written in the project are NOT in effect',
+  '工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）': 'failed to read the tool-range file — running on the default range (project narrowing NOT in effect)',
+  '授权设置读取失败：本次按默认策略运行（工程里的授权未生效）': 'failed to read the grants file — running on the default policy (project grants NOT in effect)',
   // R200／#117：账本写不进去的那颗数上屏（原因住在 status.audit.lastError，角标只报数——一行小字⛔ 塞得下一句话）。
   '审计丢账 {n} 行': 'audit lost {n} line(s)',
   // R200／#115：面板抬头与每行前缀改吃宿主真值——那颗"AI 助手"此前恒定，而两壳只能跑 mock 罐头。
@@ -874,7 +874,7 @@ export const EN: Record<string, string> = {
   '（空＝没说）': '(empty = not specified)',
   '设置读不成：{msg}': 'Could not read settings: {msg}',
   '出处': 'Source',
-  '那份档读不成：{msg}': 'That file could not be read: {msg}',
+  '配置文件读取失败：{msg}': 'Config file could not be read: {msg}',
   '当前值': 'Current values',
   '有 {n} 颗没认': '{n} value(s) not accepted',
   '没认的键：0 颗': 'Not accepted: 0',
@@ -888,8 +888,8 @@ export const EN: Record<string, string> = {
   '没这颗键（拼错？）': 'no such key (typo?)',
   '工程那份文件': "the project's file",
   'VS Code 设置（含用户级）': 'VS Code settings (including user-level)',
-  '没那份文件，这轮全是默认值': 'no such file — this round is all defaults',
-  '那份档读不成': 'that file could not be read',
+  '还没有工程配置文件，当前都是默认值': 'no project config file yet — everything is at its default',
+  '配置文件读取失败': 'that file could not be read',
   '写了「{v}」而⛔ 认这一档：这一屏照旧说话': '“{v}” was written but this build does not know that language: this screen keeps speaking as before.',
   '助手后端': 'Assistant backend',
   '现在答你的是': 'Answering now',
@@ -960,7 +960,7 @@ export const EN: Record<string, string> = {
   '等待审批：{title}——审批浮卡在屏幕右下角。': 'Waiting for approval: {title} — the approval card is at the bottom-right of the screen.',
   // 模型框（⛔ 靠环境变量——写进 configure 的 config.model，下一轮生效）
   '模型': 'Model',
-  '（仅 opencode 后端可改）': '(editable only for the opencode backend)',
+  '（模型由 AI 服务指定）': '(model chosen by the AI service)',
   'provider/model 形；名册已从 server 现读（已接的排前）；留空＝内嵌默认；失配时该轮的错误原句会上屏。': 'provider/model form; roster fetched live from the server (connected first); empty = built-in default; on mismatch the round\'s error is shown verbatim.',
   'provider/model 形；名册待发第一条消息后从 server 现读；留空＝内嵌默认；失配时该轮的错误原句会上屏。': 'provider/model form; roster is fetched from the server after the first message; empty = built-in default; on mismatch the round\'s error is shown verbatim.',
   '模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。': 'The model box only applies to the opencode backend — switch to opencode in the backend dropdown first.',
@@ -1453,7 +1453,7 @@ export const EN: Record<string, string> = {
   '编译时不平铺设计（保留模块层级）': 'Do not flatten the design (keep module hierarchy)',
   '编译时关闭优化': 'Disable optimization during compile',
   '源文件改动后自动重新编译': 'Recompile automatically when sources change',
-  '编译看门狗硬时限（毫秒）——挂死的综合到点被停': 'Compile watchdog hard deadline (ms) — a hung synthesis is killed at this point',
+  '编译最长等待时间（毫秒），超时自动停止': 'Maximum compile wait time (ms); compilation stops automatically when it is exceeded',
   '画布网格大小': 'Canvas grid size',
   '在画布上显示网格': 'Show grid on the canvas',
   '放置器件与连线时吸附到网格': 'Snap parts and wires to the grid',

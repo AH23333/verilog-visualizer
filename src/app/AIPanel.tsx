@@ -494,7 +494,7 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
           {failed
             ? t('agent 读数：问不出（status 读取失败）。')
             : status && !status.agent
-              ? t('后端读数没报出来（宿主没这一段）。')
+              ? t('模型信息暂时读不到。')
               : <>{t('助手')} · {speaker}</>}
         </span>
         {/* R377 后端下拉：选项＝名册真源（status.agent.rows），available 照实标（disabled＋title 说
@@ -530,7 +530,7 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
           data-workbench-ai-model
           value={modelDraft}
           disabled={!agent || agent.backend !== 'opencode'}
-          placeholder={agent?.backend === 'opencode' ? (roster.defaultModel || 'opencode/deepseek-v4.1-flash-free') : t('（仅 opencode 后端可改）')}
+          placeholder={agent?.backend === 'opencode' ? (roster.defaultModel || 'opencode/deepseek-v4.1-flash-free') : t('（模型由 AI 服务指定）')}
           title={agent?.backend === 'opencode'
             ? roster.models.length > 0
               ? t('provider/model 形；名册已从 server 现读（已接的排前）；留空＝内嵌默认；失配时该轮的错误原句会上屏。')

@@ -43,7 +43,7 @@ export interface HostConfig {
   /**
    * R199／#116：这批值的**出处**（两壳同一口径）。四档＝
    * `project-file`（工程根那份 `.vscode/settings.json`）／`host-settings`（VS Code 设置，含用户级）／
-   * `defaults`（没那份文件）／`unreadable`（那份读不成，原因在 `sourceError`）。
+   * `defaults`（还没有工程配置文件）／`unreadable`（那份读不成，原因在 `sourceError`）。
    * ⛔ 让桌面壳再交回一颗写死的字面量冒充"用户的配置"——那副脸是"改了没生效也没人 say"。
    */
   sourceKind?: 'project-file' | 'host-settings' | 'defaults' | 'unreadable';
