@@ -26,7 +26,7 @@ export const IDE_COMMANDS: CommandDef[] = [
   },
   {
     id: 'project.reopen',
-    title: () => t('在新窗口打开当前工程目录'),
+    title: () => t('在新窗口打开当前工程'),
     category: () => t('工程'),
     when: (ctx) => !!ctx.projectRoot,
     whenKey: 'projectRoot',

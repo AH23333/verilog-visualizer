@@ -57,7 +57,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
       if (!initCall7) await sleep(250);
     }
     const initNote7 = await waitUntil(page, () => { const el = document.querySelector('[data-home-init-note]'); return !!el && /已就绪/.test(el.textContent || ''); }, { timeout: 8000 });
-    // W3／R413·MAP#10 后半颗：Home「打开工程目录」那颗（无实参＝root 归宿主）。
+    // W3／R413·MAP#10 后半颗：Home「在文件管理器里打开工程文件夹」那颗（无实参＝root 归宿主）。
     // ⚠ 与示例画廊同在那一段"欢迎页还站着"的窗口里吃——排在 [8] 之后就撞上 R411 那条教训
     //   （[8] 成功那一支会开格把欢迎页挤下去，钮已经不在这张脸上了）。
     // 两张脸：失败腿拨 fail.revealDir→宿主那句上错误注行；成功腿放开后再点→那一发真发到宿主边界**且⛔ 带路径实参**。
@@ -375,7 +375,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[7] Home「初始化 .vv 骨架」：initProject 真发到宿主＋幂等报告上屏（W3／R409 活证）', !!initCall7 && initNote7, 'call=' + JSON.stringify(initCall7).slice(0, 90) + ' note=' + initNote7);
     hard('[8] Home 示例画廊：openExamples 真发到宿主＋落点上屏＋共盘表长出那颗档；失败脸注行说得出宿主那句（W3／R411 活证）', !!exCall8 && exOnScreen8 && exWrote8.length === 1 && exFailNote8 && backHome8, 'home=' + backHome8 + ' call=' + JSON.stringify(exCall8 && exCall8.args).slice(0, 60) + ' screen=' + exOnScreen8 + ' wrote=' + JSON.stringify(exWrote8) + ' failNote=' + exFailNote8);
     hard('[9] 统一树右键「在文件管理器里显示」：revealPath 两发真发到宿主边界（失败＝宿主原文进现成错误脸・成功＝回包交回点的那颗名）（W3／R412 活证）', revCall9 >= 1 && revErr9 && !!revOk9 && revOk9.data.path === 'demo.djs' && revPaths9.filter((p) => p === 'demo.djs').length >= 2, 'call=' + revCall9 + ' err=' + revErr9 + ' ok=' + JSON.stringify(revOk9 && revOk9.data) + ' paths=' + JSON.stringify(revPaths9));
-    hard('[10] Home「打开工程目录」：那颗在欢迎页上还站着时两发真发到宿主（失败腿上屏・成功发⛔ 带路径实参）（W3／R413 活证）', !!dirBtn10 && dirErrNote10 && !!dirCall10 && dirOk10 && JSON.stringify(dirCall10.args) === '{}', 'btn=' + !!dirBtn10 + ' errNote=' + dirErrNote10 + ' call=' + JSON.stringify(dirCall10 && dirCall10.args) + ' ok=' + dirOk10);
+    hard('[10] Home「在文件管理器里打开工程文件夹」：那颗在欢迎页上还站着时两发真发到宿主（失败腿上屏・成功发⛔ 带路径实参）（W3／R413 活证）', !!dirBtn10 && dirErrNote10 && !!dirCall10 && dirOk10 && JSON.stringify(dirCall10.args) === '{}', 'btn=' + !!dirBtn10 + ' errNote=' + dirErrNote10 + ' call=' + JSON.stringify(dirCall10 && dirCall10.args) + ' ok=' + dirOk10);
     hard('[11] 那两颗配置档在源码格两张脸：失败腿＝"红线读不到"上屏＋只读那一句在场；成功腿＝readAnyText 到宿主＋checkConfigText 交的是编辑器正文＋屏幕上长出红色波浪线（W3／R415 活证）', !!cfgErrShown11 && !!roRo11 && !!cfgCall11 && bodyFed11 && !!cfgCall11b && readAny11 && !!squiggle11, 'errFace=' + cfgErrShown11 + ' readonly=' + roRo11 + ' callA=' + JSON.stringify(cfgCall11 && cfgCall11.args).slice(0, 80) + ' callB=' + JSON.stringify(cfgCall11b && cfgCall11b.args).slice(0, 50) + ' readAny=' + readAny11 + ' squiggle=' + squiggle11);
     hard('[12] 层表可编辑脸（roles 词错＝黄线，无只读句）＋声明档只读脸（坏 JSON＝红线）（W4／R416 活证）', metaSquiggle12 && metaNoRo12 && !!metaCall12 && metaFed12 && projSquiggle12 && projRo12 && !!projCall12, 'metaSq=' + metaSquiggle12 + ' metaNoRo=' + metaNoRo12 + ' metaCall=' + JSON.stringify(metaCall12 && metaCall12.args).slice(0, 70) + ' projSq=' + projSquiggle12 + ' projRo=' + projRo12 + ' projCall=' + JSON.stringify(projCall12 && projCall12.args).slice(0, 60));
     hard('[13] 问题面板落行：配置档告警长成面板行（≥3 行・声明档组头在场〔R473：路径住组头〕・徽章计数）＋点行开到那颗档（W4／R417 活证）', cfgRows13 && !!projGroup13 && badge13 >= 3 && projActive13, 'rows=' + cfgRows13 + ' projGroup=' + projGroup13 + ' badge=' + badge13 + ' active=' + projActive13);

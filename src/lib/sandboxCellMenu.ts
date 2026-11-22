@@ -392,7 +392,7 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
     items.push({ label: t('查看内部电路'), id: 'open-inner', hint: t('双击'), action: () => ctx.openInner(cell) });
     // 绑定（与编译模式一致：「绑定...」开对话框；样式也同款）——实例按 celltype 名绑定
     // 部件文件，「绑定...」改这个名字并重建实例（rebindSubcircuitCell 单一主人）。
-    items.push({ label: t('绑定...'), id: 'bind', hint: '▶', action: () => {
+    items.push({ label: t('部件绑定…'), id: 'bind', hint: '▶', action: () => {
       setTimeout(() => {
         ctx.openRebind(cellId, String(cell.get('celltype') || ''));
       }, 0);

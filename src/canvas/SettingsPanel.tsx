@@ -535,6 +535,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                       </div>
                     )}
                   <div style={modified ? { boxShadow: 'inset 2px 0 0 var(--vscode-settings-modifiedItemIndicator, #0e639c)', paddingLeft: 6 } : undefined}
+                    title={modified ? t('这颗改过默认值——⤺ 可恢复') : undefined}
                     data-testid={modified ? `set-modified-${k}` : undefined}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                       <code><Marked text={k} ranges={keyRanges} /></code>

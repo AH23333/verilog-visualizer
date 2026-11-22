@@ -203,7 +203,6 @@ export const EN: Record<string, string> = {
   '编辑注释': 'Edit note',
   '双击': 'double-click',
   '查看内部电路': 'View inner circuit',
-  '绑定...': 'Bind…',
   '保存为部件（可编辑电路）': 'Save as part (editable circuit)',
   '部件名': 'part name',
   '请输入部件名称': 'Enter a part name',
@@ -680,7 +679,7 @@ export const EN: Record<string, string> = {
   '工程目录里还没有电路文档。': 'No circuit documents in this project folder yet.',
   '新建电路文档': 'New circuit document',
   '打开工程文件夹…': 'Open project folder…',
-  '在新窗口打开当前工程目录': 'Open the current project folder in a new window',
+  '在新窗口打开当前工程': 'Open the current project in a new window',
   // W3／R409·#31：Home「初始化 .vv 骨架」入口（桌面壳）。
   '初始化 .vv 骨架': 'Initialize the .vv skeleton',
   '还没挑工程目录——先「打开工程文件夹…」': 'No project folder picked yet — "Open project folder…" first',
@@ -1004,7 +1003,7 @@ export const EN: Record<string, string> = {
   // R412／MAP#10：桌面 reveal 门（宿主起 explorer；那颗桌面本地臂⛔ 进契约＝agent 面没有这一发）
   '在文件管理器里显示': 'Reveal in File Explorer',
   // R413／MAP#10 后半颗：Home 那行工程目录的出口（无实参那颗——root 归宿主拿）
-  '打开工程目录': 'Open Project Folder',
+  '在文件管理器里打开工程文件夹': 'Open Project Folder in Explorer',
   // R415／W4 前半：读数腿炸了那一格（红线画不出来≠你没有错）
   '红线读不到：': 'Cannot read the in-editor checks:',
   // W3／R415：那两颗配置档在桌面壳只读那一句（写侧跳目录闸的 why＋已有那颗 reveal 的路径，⛔ 新机制）。
@@ -1662,7 +1661,8 @@ export const EN: Record<string, string> = {
   '绑定配置是完整的（{name}：{n} 颗实例全部有记录）。': 'Binding config is complete ({name}: all {n} instances recorded).',
   '{name} 有 {n} 颗实例未录入绑定：{sample}{more}。用右键「写全绑定配置」或「部件绑定…」补齐。': '{name} has {n} unrecorded instance(s): {sample}{more}. Use right-click "Write all bindings" or "Part binding…".',
   '已写全 {n} 条绑定到 {table}：{list}': 'Wrote {n} bindings into {table}: {list}',
-  '已打开绑定配置：{path}': 'Opened binding config: {path}',  '有 {n} 项配置未生效': '{n} config entrie(s) not in effect',
+  '已打开绑定配置：{path}': 'Opened binding config: {path}',
+  '这颗改过默认值——⤺ 可恢复': 'This value differs from the default — ⤺ restores it',  '有 {n} 项配置未生效': '{n} config entrie(s) not in effect',
   '没有未生效的配置项': 'no ineffective config entries',
   '「{v}」这个语言暂不支持：本屏仍按原语言显示': '"{v}" is not supported yet — this screen keeps the previous language',
   '审计日志目录就绪': 'audit log directory ready',

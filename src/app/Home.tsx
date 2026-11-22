@@ -269,7 +269,7 @@ export default function Home() {
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
                   onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen).catch(reportOpenFailure)}>
-                  <span className="codicon codicon-link" />{t('在新窗口打开当前工程目录')}
+                  <span className="codicon codicon-link" />{t('在新窗口打开当前工程')}
                 </button>
               )}
               {/* 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成）。 */}
@@ -288,7 +288,7 @@ export default function Home() {
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
                 <button className="wrow" data-home-reveal-dir onClick={revealProjectDir} disabled={revealDirBusy}>
-                  <span className="codicon codicon-folder-opened" />{t('打开工程目录')}
+                  <span className="codicon codicon-folder-opened" />{t('在文件管理器里打开工程文件夹')}
                 </button>
               )}
               {revealDirErr && <p className="d" data-home-reveal-note>{t('失败：')}{revealDirErr}</p>}
