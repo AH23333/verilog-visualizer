@@ -120,4 +120,10 @@
 - **接手批一**：02 号档 N8 api_rel 两角闸——保留设备名逐段 stem 拒（CON/PRN/AUX/NUL/COM1-9/LPT1-9 含带扩展名边界）＋段内 ADS 冒号拒（大小写不敏）；正向防误伤钉四案（counter.v/.vscode/com1 ports.v/sub/connector.v 照过）＋专属测试六坏四好
 - **连带发现**：15 号档 R16 已被在岗代理修净（三处 unwrap_or_else＋R16 注引——普查滞后修正）
 - **销账**：02-N8 → 已修；下批候补＝21-W2 revert 通道／22-G6 先删后建／22-G11 捕获可见性闸
-- **cargo 490/490 全绿**
+
+## 本次快照：HEAD `9d073e7`（接手批二）· 2026-11-22 第十九轮＝接手模式续
+
+- **接手批二**：13 号档键位族 V2-2/V22-4 两条（definitions.ts 单文件）——explorer.newFile 补 Mod+N（旧注释误判 chord 在册更正正）＋terminal.new 补 Mod+Shift+Backquote；正向防误伤＝注册表 when 判据既有链零改动
+- **销账**：13 号档 V2-2 全修＋V2-4 部分修（替换进文件 Mod+Shift+H 与打开最近仍缺）；V2-2/V2-4 原文注记已落 13 号档
+- **闸**：commandRegistry/keybindingsCopy/canvasCommands 54/54 绿＋tsc 零红
+- **滚动状态**：代理静默持续（~2.7h）；接手模式继续，下批候补＝21-W2/W3/W4 或 22-G6/G1111
