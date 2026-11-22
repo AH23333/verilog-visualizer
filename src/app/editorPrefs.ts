@@ -34,6 +34,9 @@ export type LanguageId = (typeof LANGUAGE_CHOICES)[number];
 export function langLabel(id: string): string {
   if (id === 'verilog') return 'Verilog';
   if (id === 'systemverilog') return 'SystemVerilog';
+  if (id === 'markdown') return 'Markdown';
+  if (id === 'json') return 'JSON';
+  if (id === 'ini') return 'TOML/INI';
   if (id === 'plaintext') return t('纯文本');
   return id;
 }

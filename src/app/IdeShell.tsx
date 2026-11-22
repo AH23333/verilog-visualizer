@@ -217,7 +217,15 @@ const openErrMsg = (raw: string): string => {
   return (k === 'deleted' || k === 'directory' || k === 'binary') ? diskGoneMessage(k, raw) : t('文件打开失败：') + raw;
 };
 /** 源码语言分流（.sv/.svh 走 systemverilog——R364 判据；R370 抽一颗主人：建格与改名重指共用）。 */
-const langOf = (p: string) => (/\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog');
+// 体验走查卷五 U5b：语言模式按后缀分流——旧形「非 sv 即 verilog」让 .md/.json 的状态栏
+//  读数撒谎（用户截图点名）。Monaco 缺的语言静默回 plaintext，无害。
+const langOf = (p: string): string => {
+  if (/\.(sv|svh)$/i.test(p)) return 'systemverilog';
+  if (/\.v$/i.test(p)) return 'verilog';
+  if (/\.md$/i.test(p)) return 'markdown';
+  if (/\.toml$/i.test(p)) return 'ini'; // monaco 0.57 名册无独立 toml——ini tokenizer 覆盖 key=value 族
+  return 'plaintext';
+};
 /** R423：路径基名（三选一文案点名文件——⛔ 无名的通用告警框）。 */
 const baseOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
 /** 侧栏宽度夹紧域（VS Code 同族：min 170＝sidebarPart.ts:48 minimumWidth；拖太宽编辑区没地方住→480 自有帽）。 */
@@ -273,6 +281,13 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   if (!globalThis.MonacoEnvironment) globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
   const monaco = await import('monaco-editor/editor/editor.api.js');
   await import('monaco-editor/languages/definitions/systemverilog/register.js');
+  // 体验走查卷五 U5b：markdown/ini 两颗 tokenizer 单颗引入（与 systemverilog 同形
+  //  definitions/<lang>/register.js，⛔ 全家桶 70 语言）。langOf 按后缀分流后语言必须在册，
+  //  否则 Monaco 静默回 plaintext——读数诚实但高亮丢了（探针实测坐实过这一步）。
+  //  ⚠ json 不在此列：0.57 名册里 json 属 language/json 服务件（带 worker 面，本壳
+  //  MonacoEnvironment 只喂 editor.worker）——.json 保持 plaintext 诚实回退，高亮归后续刀。
+  await import('monaco-editor/languages/definitions/markdown/register.js');
+  await import('monaco-editor/languages/definitions/ini/register.js');
   // B80：查找/替换部件（在案实锤——findController 全仓只被 editor.main.js 引入，本壳装的是
   //  editor.api.js：Ctrl+F/Ctrl+H 建格即死〔产物捆里 find-widget/StartFindAction 零痕迹〕。
   //  引入即注册：FindController＋Ctrl+F 查找／Ctrl+H 替换〔mac Ctrl+Alt+F〕／F3 导航／
@@ -1391,6 +1406,10 @@ function SourcePanel(props: IDockviewPanelProps) {
           用户反馈③（2026-11-16）：编译钮＝VS Code 运行钮脸——icon-only 绿 ▶ play＋tooltip/aria 话术保留；
           🔒 DOM 首位＋.vv-source-act 类不动（r164/r370/p92 活闸点 .vv-source-head .vv-source-act 首匹配＝这颗）。 */}
       <div className="vv-source-head">
+        {/* 体验走查卷五 U5a：编译▶ 只对可编译域长出（.v/.sv/.vh＋.djs/.gate 沙盒域）——
+            旧形对 notes.md 也摆绿▶＝点了必败的假动作（用户截图点名）。DOM 首位纪律不变：
+            可编译域打开时这颗仍是 .vv-source-act 首匹配（活闸 r164/r370/p92 锚安全）。 */}
+        {(isVerilogPath(path) || isSandboxPath(path)) && (
         <button className="vv-source-act vv-source-run" data-workbench-source-run
           title={t('编译并查看电路')} aria-label={t('编译并查看电路')} onClick={async () => {
             if (await saveDirtyNow()) {
@@ -1402,6 +1421,7 @@ function SourcePanel(props: IDockviewPanelProps) {
           }}>
           <span className="codicon codicon-play" />
         </button>
+        )}
         {/* 用户反馈③：部件绑定显眼入口——原只有资源管理器右键组/命令面板（用户原话「完全不显眼」）。
             可绑域（.v/.sv/.vh＋.djs 沙盒档）才长；走 bindingMenu openBindingPicker 同一颗两级弹窗；
             表改动→宿主 fsChanged 推送→壳 300ms 防抖 reload＝树刷新主人（onChanged 本格无树缓存可失效）。 */}

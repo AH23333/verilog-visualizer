@@ -156,7 +156,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       ref={menuRef}
       data-context-menu=""
       data-menu-id={menuId}
-      className="animate-scale-in fixed z-[2000] min-w-[280px] py-2 select-none rounded-lg"
+      className="animate-scale-in fixed z-[2300] min-w-[280px] py-2 select-none rounded-lg"
       style={{
         left: pos.left,
         top: pos.top,

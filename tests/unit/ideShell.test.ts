@@ -255,7 +255,12 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '只读那颗由域界主人定（⛔ 写死 true/false——两处各写一遍会漂）').toContain('readOnly: isReadonlyConfigDoc(path),');
     expect(stripComments(shell).includes('readOnly: true'), '全域只读格回潮（R370 改判后⛔ 复辟；只读只许发给那两颗配置档）').toBe(false);
     // R370 改判：语言分流判据抽成 langOf 主人（建格与改名重指共用一颗——⛔ 两处各写一遍）。
-    expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册——R370 抽 langOf 主人）').toContain("/\\.(sv|svh)$/i.test(p) ? 'systemverilog' : 'verilog'");
+    // 体验走查卷五 U5b：分流扩到"按后缀各归各位"（.md/.json 状态栏不再谎报 Verilog）——
+    // 钉形随块体新语，但语义不放宽：sv 分流、verilog 归位、md/json 归位三判据缺一不可。
+    expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册——R370 抽 langOf 主人）').toContain("/\\.(sv|svh)$/i.test(p)) return 'systemverilog'");
+    expect(shell, '.v 归 verilog（U5b 扩面后旧语义仍在）').toContain("/\\.v$/i.test(p)) return 'verilog'");
+    expect(shell, '.md 不再谎报 verilog（U5b）').toContain("/\\.md$/i.test(p)) return 'markdown'");
+    expect(shell, '其余后缀（含 .json）明文诚实回退（⛔ 谎报 verilog）').toContain("return 'plaintext'");
     expect(shell, 'dockview 面板尺寸跟随（automaticLayout）').toContain('automaticLayout: true,');
     expect(shell, 'Dark+ 对表主题').toContain("defineTheme('vv-dark'");
     expect(shell, 'Light+ 对表主题').toContain("defineTheme('vv-light'");
