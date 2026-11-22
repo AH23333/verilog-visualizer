@@ -9,6 +9,30 @@
 
 ---
 
+## [R546] — 2026-11-22 loomy 三卷收官批：F8 两壳「打开示例」对答案（P3·卷二）
+
+> loomy-found 卷二 F8（P3·最后一颗）：「桌面壳 openExample 连开两格
+> （src＋canvas）与扩展壳『打开示例』只开画布是否一致，复刻对齐面值得
+> 后任对一眼」。**对答案定案：两边一致——扩展壳同样双开**：
+> extension/src/examples.ts 的 openExamples 全链＝写盘 →
+> `showTextDocument`（开文本编辑器）→ `compileAndShow`（开画布面板）——
+> loomy 登记「只开画布」**与盘上代码不符**（showTextDocument 一直在场，
+> Home.tsx 注释本就自证同构对照「源码格 ⇔ showTextDocument／编译画布
+> ⇔ compileAndShow」）。**行为一致·不改实现**——落静态锚钉住两壳同构
+> 防漂移（r543homeRefresh 册加第 5 案：Home requestIdeOpen src/canvas
+> 两发 ⇔ 扩展壳两开；变异刀红→还原净）。**新教训（⑪ 咬注释）**：
+> `tests/unit` 在 docPointers 语料射程内——测试册注释里写行号指针必须带
+> 目录前缀（本批头注裸写 `examples.ts:63` 被 ⑪「同名多颗」当咬——
+> extension/src/shared/src/lib 三颗同名）；另记一笔自犯规：CJK 档用
+> PowerShell Get-Content/Set-Content 做变异刀直接毁档（GBK 读 UTF-8 乱码），
+> git checkout 还原后改用 edit 工具通道——**变异刀也走 edit 工具**。
+> 五闸：vitest **279 册 3228/3228**（+1 案）＋cargo **493/0/1**（82.94s）
+> ＋build 0（59.86s）＋ext 0＋api:doc 0。施工档＝wb-found 93 号。
+> **loomy 三卷至此全清**（卷一收官〔R545〕·卷二 F1〔R543〕/F2〔R544〕/
+> F8〔本批〕·卷三 F9〔R542〕）。
+
+---
+
 ## [R545] — 2026-11-22 loomy 卷一收官批：F5 台账销行＋F6 卫生（P3 小件合并批）
 
 > loomy-found 卷一（audit-2026-11-22.md）两枚 P3 小件合并一批（纯散文批，
