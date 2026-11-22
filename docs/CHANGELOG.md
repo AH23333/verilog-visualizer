@@ -9,6 +9,45 @@
 
 ---
 
+## [R540] — 2026-11-22 闭包镜像批 E3-E6（zcode-found 19 号档批四·P3 清零）
+
+> zcode-found 19 号档「闭包镜像批」四颗 P3 一批一提交（代码批 `bbfc2f5`＋散文批）
+> ——**本批销 E3/E4/E5/E6，19 号档 P3 清零——12 条全销**（P2 × 3 R518 销；
+> P3 × 9 分三批：E7/E8/E9 R538、E11/E12 R539、E3-E6 R540）：
+> **E3**（坏档脸分叉·JS 抛 Rust 折）：djsVerilog.ts Subcircuit 臂读内部图无守卫
+> ——`subcircuitGraph.cells` 非数组 → `.filter` TypeError、颗为 null →
+> `n.type` TypeError，且 compileClosure 的 djsToVerilog 调用点无 try/catch ⇒
+> 整个 compile promise reject→画布清台＋"Cannot read properties of null"
+> 冒充诊断；Rust 镜像折「缺内部图」。修＝:263 一行守卫（Array.isArray 非数组
+> 当无图＋n 判空毒颗跳过）⇒ 走既有「缺内部图／无可辨识端口」诚实错误，两壳
+> 同脸（入口 :91 已守＝唯一炸点单刀收；:220 不加 try/catch 绷带——守卫后对
+> 任意 JSON 输入已 throw-free）。
+> **E4**（原语表撞名·等价抽取破角）：JS 路合成体被 parseVerilogInstances 复扫，
+> 行首 id1 撞原语表（VERILOG_LITE_PRIMITIVES 35 词）的行被挡 ⇒ celltype 撞
+> 原语词（and/wire/assign…）的 Subcircuit 在 JS 提不出实例；旧 Rust
+> djs_part_instances 照提 ⇒ 凭空 BINDING_MISSING/进物化口粮。修＝push 前同一张
+> 表滤（:3023 正本，⛔ 抄第二份）。
+> **E5**（读面无帽）：JS 正本每颗落盘读都过 readSource 三道闸（api_rel 消毒
+> `..` 穿越 → is_bridge_readable 域界 → SOURCE_READ_CAP_BYTES 2MB 帽）；旧
+> Rust 闭包路直读 `fs::read_to_string(root.join(rel))`——`..` 前缀（normalize_rel
+> 保留）可逃出工程根、巨型档无帽整读进内存（files＋def_cache 双份持有）、非域
+> 入口免审批照读。修＝新 helper `closure_read_capped`（同一套三道闸的静默版），
+> read_def_cached 与 .djs 部件读全收口；任一道不过＝读失败，折法与 JS 同脸
+> （readText 抛→catch→null ⇒ 同一句「文件不存在」族／ENTRY_UNREADABLE）。
+> **E6**（性能面未登记）：.djs 部件正文走 part_cache（每部件一读，JS partCache
+> 同规；旧形按 (part,inst) 对每引用点重读）；reads＝真读成功才计（读不到不
+> 计数）；批量预取（JS readTexts 性能批①）头注声明**有意省略**——JS 那颗是
+> RPC 回路病（真机 p50 9.8ms/枪），Rust 路同进程 fs 直读 ~0.1ms/颗，预取零收益。
+> 尺＝vitest 两案（djsVerilog 既有册内）＋cargo 三案（r540_primitive／
+> r540_closure_read_face／r540_part_cache——逃逸案的靶＝根外档定义的恰是本尊
+> 模块＝旧形真逃逸成功红得最狠；同部件多引用须不同模块名分键，gen_name 按实例
+> 名分键的连带发现已注记）。变异四刀全红全还原净（M1 摘守卫→两案恰红 TypeError；
+> M2 原语表滤恒假旁路→凭空口粮红；M3 三闸短路→逃逸断言先炸；M4 缓存读面摘掉→
+> reads 4≠2）。cargo 493/0/1（490 基线 → +3 案）＋vitest 276 册 3203/3203
+> （3201 基线 → +2 案）＋build 0＋ext build 0＋api:doc 0。施工档＝wb-found 87 号。
+
+---
+
 ## [R539] — 2026-11-22 fs 事件链批 E11-E12（zcode-found 19 号档批三）
 
 > zcode-found 19 号档「fs 事件链批」两颗 P3 一批一提交（代码批 `f34201b`＋散文批）

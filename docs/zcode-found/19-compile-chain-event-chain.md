@@ -5,7 +5,8 @@
 - **本版更新：R518 销账注记（2026-11-20）**——在岗代理已把本档 **三条 P2（E1/E2/E10）全部施工销账**（P2 清零；R518 两提交——代码批 `2a43478`＋散文批；变异五刀 M1-M5 全红全还原净；施工档＝wb-found 65 号）：①三条 P2 各收账留批号；②总评两段注记（双引擎分歧两颗已补齐、竞窗双输已闭合）；③排期建议 1-2 勾销。余 P3 × 9（E3-E9/E11/E12）在册
 - **本版更新：R538 销账注记（2026-11-22）**——在岗代理已把本档 **「编译 worker 链批」三颗 P3（E7/E8/E9）全部施工销账**（R538 代码批 `700874f`；变异三刀 M1-M3 全红全还原净；施工档＝wb-found 85 号）：①三案各收账留批号；②总评「最脆一环」段收口注记（E10 之后 E9 也闭合——两颗脸全清）；③排期建议 3 勾销、4 去 E8。余 P3 × 6（E3-E6/E11/E12）在册
 - **本版更新：R539 销账注记（2026-11-22）**——在岗代理已把本档 **「fs 事件链批」两颗 P3（E11/E12）全部施工销账**（R539 代码批 `f34201b`；变异三刀 M1-M3 全红全还原净；施工档＝wb-found 86 号）：①两案各收账留批号；②总评 fs 链段收口注记（丢事件面＋搜索陈旧两颗小刀全清）；③排期建议 4 去 E11/E12。余 P3 × 4（E3-E6「闭包镜像批」）在册
-- **总计 12 条：P2 × 3（E1/E2/E10，R518 全销），P3 × 9（E7/E8/E9 R538 销，E11/E12 R539 销，余 4）**；双引擎一致率＝约 30 个对账点中 **24 点逐字等价（≈80%）**（R518 后 E1/E2 分歧归零）
+- **本版更新：R540 销账注记（2026-11-22）**——在岗代理已把本档 **「闭包镜像批」四颗 P3（E3/E4/E5/E6）全部施工销账**（R540 代码批 `bbfc2f5`；变异四刀 M1-M4 全红全还原净；施工档＝wb-found 87 号）：①四案各收账留批号；②排期建议 4 划销。**P3 清零——本档 12 条全销**（P2 × 3 R518 一批；P3 × 9 分三批：E7/E8/E9 R538、E11/E12 R539、E3-E6 R540）
+- **总计 12 条全销：P2 × 3（E1/E2/E10，R518 全销），P3 × 9（E7/E8/E9 R538 销，E11/E12 R539 销，E3-E6 R540 销）**；双引擎一致率＝约 30 个对账点全数收敛或显式声明分叉理由（R518 后 E1/E2 分歧归零；R540 后 E3-E6 收敛）
 
 ## 总评（编译链总体判断）
 
@@ -29,13 +30,21 @@
 
 **✅ R518 销账**：protocol.rs 新 helper `djs_normalized_type`（:6705；Button/NumEntry/Clock→Input、Lamp/NumDisplay/Display7→Output）接进两消费点（djs_part_instances :6726／djs_to_verilog_errors :7017）且**先于**支持面检查；名册不放宽（Memory 反向臂钉）。两壳夹具缺口补＝cargo `r518_djs_io_variants_normalize_before_supported_check`（四变体行为案＋Memory 反向臂）＋TS 名册钉＋消费点钉（`djs_normalized_type(c)` 恰 2 处）。变异 M5 实锤旧形病理：报「不支持参与编译的器件」的是 Button/NumEntry/NumDisplay/Display7 四变体——Lamp/Clock 本就在名册不报错＝E2 分叉正身。
 
-**E3【P3·坏档脸分叉】坏损部件子图：JS 抛、Rust 折错**——djsVerilog.ts:263 无 n 守卫（cells 为对象/含 null 即 TypeError）＋compileClosure.ts:220 的 djsToVerilog 调用无 try/catch ⇒ 整个 compile promise reject→useHostCompile 通用 catch→画布清台＋"Cannot read properties of null" 冒充诊断；Rust 侧全兜折成 bindingError。同一输入两壳两种脸。
+**E3【P3·坏档脸分叉】坏损部件子图：JS 抛、Rust 折错**——✅ **已修（R540，2026-11-22）**：:263 一行守卫（Array.isArray 非数组当无图＋n 判空毒颗跳过）⇒ 折既有「缺内部图」诚实错误，两壳同脸 ✅（R540 销）——djsVerilog.ts:263 无 n 守卫（cells 为对象/含 null 即 TypeError）＋compileClosure.ts:220 的 djsToVerilog 调用无 try/catch ⇒ 整个 compile promise reject→useHostCompile 通用 catch→画布清台＋"Cannot read properties of null" 冒充诊断；Rust 侧全兜折成 bindingError。同一输入两壳两种脸。
 
-**E4【P3·等价抽取破角】celltype 撞原语词**——JS 路合成体要被 parseVerilogInstances 复扫，原语表挡 id1（verilogParseLite.ts:5-14）⇒ celltype 名为 and/wire/assign… 的 Subcircuit 提不出实例；Rust djs_part_instances 无原语表滤（protocol.rs:6694-6695）⇒ 提得出 ⇒ 凭空 BINDING_MISSING/进物化口粮。「等价论证」（djs_part_instances 头注 :6665-6670）在撞名这一族不成立。
+**✅ R540 销账**：djsVerilog.ts Subcircuit 臂 `Array.isArray(c.subcircuitGraph?.cells)` 非数组当无图＋filter 内 `n &&` 毒颗跳过 ⇒ 走既有「缺内部图／无可辨识端口」错误（与 Rust as_array 同脸）；:220 不加 try/catch——入口 :91 已守＋守卫后 djsToVerilog 对任意 JSON 输入 throw-free（逐访问面核过），第二层绷带是死代码不写。红见证＝vitest djsVerilog 两案（非数组折「缺内部图」/null 颗跳过）＋变异 M1（摘守卫回旧形）→两案恰红（TypeError 病理正身）。
 
-**E5【P3·读面无帽】closure_job 读面零字节帽**——read_def_cached（protocol.rs:6833）＋部件读（:6917）无帽无域闸；JS 侧同一步走 readSource RPC＝2MB 帽＋域界。MCP compile.closure 是免审批读工具 ⇒ 闭包内一颗巨型 .v＝无帽读进内存且 def_cache＋files 双份持有。
+**E4【P3·等价抽取破角】celltype 撞原语词**——✅ **已修（R540，2026-11-22）**：djs_part_instances push 前补 VERILOG_LITE_PRIMITIVES 滤（:3023 正本，⛔ 抄第二份） ✅（R540 销）——JS 路合成体要被 parseVerilogInstances 复扫，原语表挡 id1（verilogParseLite.ts:5-14）⇒ celltype 名为 and/wire/assign… 的 Subcircuit 提不出实例；Rust djs_part_instances 无原语表滤（protocol.rs:6694-6695）⇒ 提得出 ⇒ 凭空 BINDING_MISSING/进物化口粮。「等价论证」（djs_part_instances 头注 :6665-6670）在撞名这一族不成立。
 
-**E6【P3·性能面未登记】Rust 镜像无批量预取无 partCache**——compileClosure.ts:135-163 readTexts 批＋:113/206-210 partCache；Rust 逐颗 fs 读、.djs 按 (part,inst) 对重复读（:6916 每对+1）vs JS 每部件一读；头注未声明「有意省略」——reads 计数语义两壳不可比。
+**✅ R540 销账**：djs_part_instances 第二遍 `js_ident(&ct)` 后补 `if VERILOG_LITE_PRIMITIVES.contains(&idd.as_str()) { continue; }`——与 JS 复扫被挡同一张表同一串；正当 celltype 照常进（控制臂）。红见证＝cargo r540_primitive_named_celltype_not_in_closure_feed（撞名不进口粮＋正当名控制臂＋错误面无「and」）＋变异 M2（滤恒假旁路）→案红。
+
+**E5【P3·读面无帽】closure_job 读面零字节帽**——✅ **已修（R540，2026-11-22）**：新 helper `closure_read_capped` 三道闸静默版（api_rel 同款消毒拒 `..` 逃逸＋is_bridge_readable 域界＋SOURCE_READ_CAP_BYTES 2MB 帽），read_def_cached 与 .djs 部件读全收口；折法与 JS 同脸（readText 抛→catch→null ⇒ 同一句「文件不存在」族／ENTRY_UNREADABLE） ✅（R540 销）——read_def_cached（protocol.rs:6833）＋部件读（:6917）无帽无域闸；JS 侧同一步走 readSource RPC＝2MB 帽＋域界。MCP compile.closure 是免审批读工具 ⇒ 闭包内一颗巨型 .v＝无帽读进内存且 def_cache＋files 双份持有。
+
+**✅ R540 销账**：三道闸逐面红见证＝cargo r540_closure_read_face_escape_domain_and_cap——①逃逸：绑定值带 `..` 前缀（normalize_rel 保留）旧形 root.join 真读得到工程根外档（测试靶＝根外档定义的恰是本尊模块＝旧形真逃逸成功红得最狠）；②帽：3MB 定义档折「文件不存在」（JS 超帽 TOO_LARGE 被 catch 折 null 同脸）；③域界：非编译域入口（.txt）折 ENTRY_UNREADABLE（JS readSource 域界拒同句）。变异 M3（三闸短路成恒真直读）→案红。TOCTOU 残面（metadata 与 read 之间改大）与 read_source_one/JS 正本同款，收敛优先于独善——详见 wb-found 87 号。
+
+**E6【P3·性能面未登记】Rust 镜像无批量预取无 partCache**——✅ **已修（R540，2026-11-22）**：.djs 部件正文走 part_cache（每部件一读，JS partCache 同规；reads＝真读成功才计）；批量预取头注声明**有意省略**（JS 那颗是 RPC 回路病 p50 9.8ms/枪，Rust 路同进程 fs 直读 ~0.1ms/颗＝预取零收益） ✅（R540 销）——compileClosure.ts:135-163 readTexts 批＋:113/206-210 partCache；Rust 逐颗 fs 读、.djs 按 (part,inst) 对重复读（:6916 每对+1）vs JS 每部件一读；头注未声明「有意省略」——reads 计数语义两壳不可比。
+
+**✅ R540 销账**：closure_job 顶部 part_cache: HashMap<rel, Option<String>>——.djs 臂查缓存 miss 才读（每部件一读），doc 解析仍每引用点各做（JS partCache 缓 ptext 每引用点 JSON.parse 同形）；读不到＝每引用点各报 UNRESOLVED_REF（gen_name 按实例名分键 ⇒ synth_seen 不吞引用点）。红见证＝cargo r540_part_cache_reads_once_per_part（同部件两模块名一读：reads 2 vs 旧形 3；读不到不计读数＋两引用点各报）＋变异 M4（缓存读面摘掉）→案红（reads 4≠2）。
 
 脚注（不值 E 号）：绑定值坏型 str_of 产 JSON 字面 vs JS "[object Object]"（同折 UNRESOLVED_REF、文案不同）；id8 截断 UTF-16 码元 vs chars() 天体平面差。
 
@@ -82,4 +91,4 @@
 1. ~~**E10（P2·竞窗双输）**：push 前复读 isCompiling 转 waitingCompile＋CompileBusy 折放弃——日常流唯一打到空白画布的路径~~ ✅ R518 销（三面落刀；CompileBusy 弃「折放弃」改真杀重进——详见 wb-found 65 号）
 2. ~~**E1/E2（P2·双引擎分叉）**：closure_job 补 R482 入口语义＋IO 变体归一化名册（补 djsVerilog 两壳夹具同批）——「画布说行 agent 说不行」两格~~ ✅ R518 销（E1 判行为级不可达走源码钉；E2 helper 进两消费点＋cargo 行为案同批补夹具缺口）
 3. ~~**E9/E7（P3）**：worker error 事件接线（假超时根拔）＋topModule 校验（白名单纪律补最后一维）~~ ✅ R538 销（E8 同批连带销——catch 上屏同闸；详见 wb-found 85 号）
-4. **P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache（~~E11 Err 支补发·E12 搜索失效腿~~ ✅ R539 销——fs 链两案一批；详见 wb-found 86 号）
+4. ~~**P3 归批**：E3 try/catch·E4 原语表对齐·E5 读帽·E6 partCache（~~E11 Err 支补发·E12 搜索失效腿~~ ✅ R539 销——fs 链两案一批；详见 wb-found 86 号）~~ ✅ R540 销（E3 守卫真修 ⛔ try/catch 绷带；E4 原语表同张滤；E5 closure_read_capped 三道闸；E6 part_cache＋预取有意省略声明——P3 清零，本档 12 条全销；详见 wb-found 87 号）
