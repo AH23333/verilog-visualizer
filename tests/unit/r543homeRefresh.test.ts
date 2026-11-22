@@ -19,6 +19,13 @@ const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8').replace(
  *
  * 本册为静态源锚册（node 无 jsdom，React 组件 ⛔ 挂载——r458P1 同款测法）；
  * 行为级（真发到宿主边界＋落点上屏）归 tests/r402-open-doc-gate.cjs 假浏览器那案。
+ *
+ * R546·loomy-found F8（P3·卷二·对答案批）：「打开示例」两壳开格同构锚。
+ * loomy 卷二登记问「桌面壳 openExample 连开两格（src＋canvas）与扩展壳
+ * 『打开示例』只开画布是否一致」——盘上对答案：**扩展壳同样双开**
+ * （extension/src/examples.ts 的 showTextDocument 开文本编辑器＋compileAndShow
+ * 开画布面板），登记描述与代码不符。本案静态锚钉住同构防两壳漂移
+ * （一边改单开另一边忘改＝对齐面破）。
  */
 
 const BODY_MARK = 'const openExample = async (fileName: string, source: string) =>';
@@ -68,5 +75,14 @@ describe('R543·loomy F1：openExample 成功腿共盘表刷新拍', () => {
     const eff = mountEffectBody();
     expect(eff, '挂载拍初次拉取臂在场').toContain('bridgeListSources().then((r: SourcesList) =>');
     expect(eff, '挂载拍失败脸照旧（读不到≠没有文件，那句原话上屏）').toContain('setSrcErr(why(e));');
+  });
+
+  it('F8 对答案：两壳「打开示例」双开同构（src 格⇔showTextDocument＋canvas 格⇔compileAndShow）', () => {
+    const body = openExampleBody();
+    expect(body, '桌面壳双开前半：src 格（⇔ 扩展壳 showTextDocument——Home.tsx 注释同构对照原话）').toContain("requestIdeOpen({ kind: 'src', path: r.path, name: r.path });");
+    expect(body, '桌面壳双开后半：canvas 格（⇔ 扩展壳 compileAndShow 首帧自动编译）').toContain("requestIdeOpen({ kind: 'canvas', src: r.path, name: r.path });");
+    const ex = read('extension/src/examples.ts');
+    expect(ex, '扩展壳双开前半：showTextDocument 开文本编辑器（loomy 卷二 F8 登记说「只开画布」与盘上代码不符——此行在场即证）').toContain('showTextDocument(await vscode.workspace.openTextDocument(uri))');
+    expect(ex, '扩展壳双开后半：compileAndShow 开画布面板').toContain('await compileAndShow(uri);');
   });
 });
