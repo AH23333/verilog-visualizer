@@ -361,7 +361,7 @@ export function rebindLiveGraph(graph: any, oldName: string, newName: string, de
  * 部件文件改名 = 全库重绑定：扫描所有画布文件与部件文件里的 celltype
  * 引用（以及符号标签 attrs.type.text），把旧名改写为新名，再改文件名。
  * 这是「实例按模块名绑定定义」语义下重命名的配套动作。
- * 返回被改写的存储引用数。
+ * 返回被改写的存储引用数；撞名返回 -1（未做任何改动——先查后改，⛔ 半做）。
  */
 export function renamePartDef(id: string, newName: string): number {
   const target = sandboxStore.get(id);
@@ -370,6 +370,13 @@ export function renamePartDef(id: string, newName: string): number {
   if (!newName) return 0;
   const oldName = baseName(target.name).replace(/\.(djs|gate|json)$/i, '');
   if (!oldName || newName === oldName) return 0;
+  const dir = dirOf(target);
+  const fname = (dir ? dir + '/' : '') + newName + '.djs';
+  // R541·C11（18 号档）：撞名**先**查——旧形先改写全库引用落盘、后查撞名且**静默跳过**
+  // 改名 ⇒ 引用已改绑到不存在的文件名（半做），全库实例静默改吃别人的实现
+  // （adder 与 adder2 并存 → adder2 改名 adder → 原指 adder2 的实例全改绑 adder）。
+  // 撞名时 ⛔ 改引用 ⛔ 改名，返回 -1 让调用方显式报错。
+  if (sandboxStore.list().some((o) => o.id !== id && o.name === fname)) return -1;
   let changed = 0;
   const rebindCells = (cells: any[]) => {
     let hit = false;
@@ -398,13 +405,8 @@ export function renamePartDef(id: string, newName: string): number {
       }
     } catch { /* 坏档跳过 */ }
   }
-  // 部件文件改名（保持 role，扩展名 .djs）
-  const dir = dirOf(target);
-  const fname = (dir ? dir + '/' : '') + newName + '.djs';
-  const files = sandboxStore.list();
-  if (!files.some((o) => o.id !== id && o.name === fname)) {
-    sandboxStore.rename(id, fname);
-  }
+  // 部件文件改名（保持 role，扩展名 .djs）——撞名闸已在顶部先查，这里必成。
+  sandboxStore.rename(id, fname);
   return changed;
 }
 

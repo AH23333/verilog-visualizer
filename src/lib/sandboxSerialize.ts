@@ -40,6 +40,9 @@ function serializeCellsOf(getCells: () => any[]): any[] {
       // 不带上它，部件文件的引脚顺序就和编译模式对不上（sum/cout 上下颠倒）。
       order: c.get('order'),
       memdataInit: c.get('memdataInit'),
+      // R541·C7（18 号档）：joint 渲染层序（置顶/置底写的 z）——旧形白名单漏它，
+      // 重开/undo 层序回潮（白名单「同源对齐」纪律 R11.1 漏了这一格）。
+      z: c.get('z'),
     };
     // 器件参数一律按 deviceParams 的清单整体带上：以往这里、sandboxLoad、
     // subcircuitView 两个方向各写一份字段链，清单靠人手对齐，digitaljs 构造期
@@ -73,7 +76,10 @@ function serializeCellsOf(getCells: () => any[]): any[] {
     if (type === 'Memory' && c.memdata) {
       try {
         const mem: any = c.memdata;
-        const nWords = Math.min(1 << (Number(c.get('abits')) || 2), 256);
+        // R541·C8（18 号档）：摘 256 字硬帽——MemPortsModal 可建 abits≤16（65536 字），
+        // 旧形第 256 字后内容在存盘/undo 快照里整段消失、重建回 x 无提示（R28 修了有→无，
+        // 没修长→短）。帽改 abits 上限本身：16＝UI 校验上限，防手改档恶值溢出。
+        const nWords = 1 << Math.min(16, Number(c.get('abits')) || 2);
         cell.memdataInit = Array.from({ length: nWords }, (_, a) => {
           const v = mem.get(a);
           return v ? String(v).replace(/^Vector3vl\s+/, '') : 'x';

@@ -4,7 +4,7 @@ import { serializeGraphCells } from '../lib/sandboxSerialize';
 import { ensureDigitalJS } from '../lib/globals';   // R403
 import { ctorParams, normalizeGroups } from '../lib/deviceParams';
 import { applyWireStyle } from '../lib/wireRouting';
-import { setSimInterval } from '../lib/simClock';
+import { setSimInterval, quantizeSimSpeedMs } from '../lib/simClock';
 import { flipCell, applyMirror } from '../lib/cellMirror';
 import { RebindDialog } from './RebindDialog';
 import BusWidthDialog from './BusWidthDialog';
@@ -1283,6 +1283,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (!c) continue;
       try { front ? c.toFront() : c.toBack(); } catch {}
     }
+    // R541·C7（18 号档）：z 序是序列化面（serialize 带 z）——旧形改完不 commit ⇒
+    // 层序变更不入撤销栈也不落盘，重开/undo 层序回潮。commit 按快照比对去重，
+    // 无变更不推栈（同 setProp 的收尾形状）。
+    commitRef.current();
   }, []);
 
   const setProp = useCallback((id: string, prop: string, value: any) => {
@@ -2446,7 +2450,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (e.key.startsWith('Arrow')) {
         if (!selectionRef.current.size) return;
         e.preventDefault();
-        const step = e.shiftKey ? gridSize * 4 : gridSize;
+        // R541·C6（18 号档）：gridSize 走 ref 现值——大 effect 闭包捕获 effect 帧的
+        // gridSize（settings 不在 big-effect deps），改网格后方向键步进仍是旧值直到
+        // 切档（r18「settings→闭包」家族第三条）。
+        const gs = gridSizeRef.current;
+        const step = e.shiftKey ? gs * 4 : gs;
         const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]!;
         nudgeSelection(d[0], d[1]);
         commit();
@@ -2566,6 +2574,18 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       } catch { /* ignore */ }
       try { circuit.stop(); } catch {}
       partSourceRef.current = null;   // ⑫：本格自管源同源清空（identity 纪律同 unregister）
+      // R541·C10（18 号档）：window 级调试钩随画布卸载置空——旧形卸载后仍指向已
+      // remove() 的 paper ＝QC 探针假读数（01 号档 #20 __vvTermProbe 同族，这次补上清理）。
+      {
+        const w = window as any;
+        w.__sandboxPaper = null;
+        w.__sandboxCircuit = null;
+        w.__sandboxSelection = null;
+        w.__sandboxExport = null;
+        w.__sandboxGates = null;
+        w.__sandboxHistory = null;
+        w.__sandboxDrc = null;
+      }
       paper.remove();
     };
   }, [engineReady, activeFile?.id, spawnCell, resetNonce, selectAll, copySelection, deleteSelection,
@@ -3032,7 +3052,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       case 'simReset': handleReset(); return true;
       case 'simSpeed': {
         const ms = p.args.ms;
-        if (typeof ms === 'number') settingsStore.setSandboxSettings({ simSpeedMs: ms });
+        // R541·C9（18 号档）：过 simClock 同一颗尺（5–200ms、5ms 量化）——直写旧形
+        // `{ms:0}`/负数/1e9 照进店，R475「连播饿死渲染」症状在钳制地板之下回潮。
+        if (typeof ms === 'number' && Number.isFinite(ms)) {
+          settingsStore.setSandboxSettings({ simSpeedMs: quantizeSimSpeedMs(ms) });
+        }
         return true;
       }
       case 'exportSvg': handleExportSvg(); return true;
@@ -3103,6 +3127,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       const base = name.replace(/\.(djs|gate|json)$/i, '');
       const oldName = baseName(f.name).replace(/\.(djs|gate|json)$/i, '');
       const n = renamePartDef(tgt.key, base);
+      // R541·C11（18 号档）：撞名 -1 sentinel——引用未动、文件未改名，显式报错收脸
+      // （旧形 toast 只报重写计数＝成功脸，半做静默）。⛔ 继续走 rebind/refresh。
+      if (n < 0) {
+        showToast(t('部件「{name}」已存在——改名未执行，引用未动', { name: base }));
+        return;
+      }
       // 必须在 refreshGates（会触发画布 effect 重建 → cleanup 持久化）之前
       // 同步活画布：否则画布上仍是旧 celltype 的活实例会把存储盖回去。
       let live = 0;

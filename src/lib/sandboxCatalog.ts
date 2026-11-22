@@ -5,6 +5,16 @@ import { ANNOTATION_TYPE } from './annotationCell';
 import { serializePaperCells } from './sandboxSerialize';
 import { t } from '../i18n';   // i18n：仅函数体内的运行时串走 t（本文件的数据表先于 initLocale 加载，⛔ 表内调 t）
 
+/**
+ * R541·C10（18 号档）：window 调试日志数组限长——旧形 __restoreLog/__flushLog 的
+ * `(window).__x = (window).__x || []` 只增不减，长会话下读数无界膨胀。保留最近 LOG_CAP 条。
+ */
+export const LOG_CAP = 200;
+export function pushCappedLog(log: unknown[], entry: unknown): void {
+  log.push(entry);
+  if (log.length > LOG_CAP) log.splice(0, log.length - LOG_CAP);
+}
+
 /** 文件/文件夹名校验（与编译模式同名：`V_NAME_VALIDATE` 那一条规则，禁非法字符与空名） */
 export const V_SB_NAME = (v: string): string | null =>
   !v.trim() ? t('名称不能为空。')
@@ -325,7 +335,7 @@ export function restoreMemoryData(getPaper: () => any, attempt = 0) {
     const mem = c.memdata;
     // circuit.start() 返回时 gate 的 prepare 可能尚未跑（memdata 未建）—— 安排延迟重试。
     // 闭包持 getPaper 而非 paper：重试时永远写「当前」paper（重建会换新 paper，旧引用已废弃）。
-    if (!mem) { pending = true; log.push({ attempt, pending: 'no-memdata' }); continue; }
+    if (!mem) { pending = true; pushCappedLog(log, { attempt, pending: 'no-memdata' }); continue; }
     try {
       const v0 = mem.get(0);
       const Ctor = v0.constructor; // Vector3vl（未导出，从实例取）
@@ -339,11 +349,11 @@ export function restoreMemoryData(getPaper: () => any, attempt = 0) {
             return;
           }
           mem.set(addr, Ctor.fromBin(bin, nBits));
-        } catch (e: any) { log.push({ attempt, addr, err: String(e).slice(0, 60) }); }
+        } catch (e: any) { pushCappedLog(log, { attempt, addr, err: String(e).slice(0, 60) }); }
       });
       c.trigger('manualMemChange', c);
-      log.push({ attempt, word1: String(mem.get(1)).replace('Vector3vl ', '') });
-    } catch (e: any) { log.push({ attempt, outerErr: String(e).slice(0, 80) }); }
+      pushCappedLog(log, { attempt, word1: String(mem.get(1)).replace('Vector3vl ', '') });
+    } catch (e: any) { pushCappedLog(log, { attempt, outerErr: String(e).slice(0, 80) }); }
   }
   if (pending && attempt < 10) {
     setTimeout(() => { try { restoreMemoryData(getPaper, attempt + 1); } catch { /* ignore */ } }, 300);
@@ -368,13 +378,13 @@ export function flushStaleQueue(getCircuit: () => any, guard = 0) {
   try {
     const peek = eng._pq.peek();
     if (peek == null || peek >= eng._tick || guard > 60) {
-      log.push({ guard, peek: String(peek), tick: eng._tick, action: 'return' });
+      pushCappedLog(log, { guard, peek: String(peek), tick: eng._tick, action: 'return' });
       return;
     }
-    log.push({ guard, peek: String(peek), tick: eng._tick, action: 'flush' });
+    pushCappedLog(log, { guard, peek: String(peek), tick: eng._tick, action: 'flush' });
     eng.updateGatesNext();
     flushStaleQueue(getCircuit, guard + 1);
-  } catch (e: any) { log.push({ err: String(e).slice(0, 80) }); }
+  } catch (e: any) { pushCappedLog(log, { err: String(e).slice(0, 80) }); }
 }
 
 export function pickDefinedVector(digitaljs: any, paper: any) {

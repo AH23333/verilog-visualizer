@@ -27,6 +27,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { utf8Bytes } from './utf8Len';   // 字节数唯一主人（#170／R238），⛔ 在本档再数一遍
+import { EDIT_CELL_TYPES } from './circuitsEdit';   // R541·C12：set.type 词表——与 circuits.edit 同一份（⛔ 第二套清单）
 
 /** patch 后写盘文本帽——与 fs.writeTextFile 的 TEXT_WRITE_CAP（2048*1024）同值（⛔ 第二套数字）。 */
 export const CIRCUITS_PATCH_WRITE_CAP = 2048 * 1024;
@@ -112,6 +113,13 @@ export function patchCellCore(
     }
     if (set.type === 'Wire') {
       return reject('BAD_ARGS', 'set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）');
+    }
+    // R541·C12（18 号档）：set.type 借 circuits.edit 的 EDIT_CELL_TYPES 同一份词表——
+    // 旧形只拒 ''/'Wire'，`set.type:'Bff'` 落盘；graph.read 里它还在、画布 loadCells
+    // 对未知类型静默跳行 ⇒ 器件消失而 agent 视角一切正常（graph 与画布两脸分裂）。
+    // 正当用例（IO 翻转/Constant↔Clock）恰被这份词表覆盖；改门类型走 circuits.edit。
+    if (set.type !== undefined && !EDIT_CELL_TYPES.includes(String(set.type))) {
+      return reject('BAD_ARGS', `set.type 词表外类型「${set.type}」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）`);
     }
     if (set.constant === '') {
       return reject('BAD_ARGS', 'set.constant 要非空——Constant 清成空串无意义；整行不要走 delete');

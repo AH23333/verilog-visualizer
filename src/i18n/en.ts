@@ -327,6 +327,7 @@ export const EN: Record<string, string> = {
   '，随行补齐 {count} 个部件定义': ', {count} part definitions carried along',
   '已粘贴 {count} 个文件': 'Pasted {count} files',
   '已重命名为「{name}」{extra}': 'Renamed to "{name}"{extra}',
+  '部件「{name}」已存在——改名未执行，引用未动': 'A part named "{name}" already exists — rename not executed, references untouched',
   '，{refCount} 处存储引用 + {liveCount} 个画布实例已重绑定': ', {refCount} stored references + {liveCount} canvas instances rebound',
   '已创建文件夹 {name}': 'Created folder {name}',
   '已创建 {name}': 'Created {name}',

@@ -116,6 +116,8 @@ export function loadCells(
       if (c.angle) try { sub.set('angle', c.angle); } catch {}
       if (c.label != null) try { sub.set('label', c.label); } catch {}
       if (c.order != null) try { sub.set('order', c.order); } catch {}
+      // R541·C7（18 号档）：z 序还原——serialize 带 z，这里不还原＝置顶/置底重开即回潮。
+      if (c.z != null) try { sub.set('z', c.z); } catch {}
       if (cid) cellMap.set(cid, sub);
       // 镜像重挂（下方通用路径 migrateMirror+applyMirror 同款）：构造期带 mirror，
       // 锚点/attrs/图形体的落地靠 applyMirror；旧档屏幕语义迁移需要 angle 已 set（上面先设）。
@@ -162,6 +164,8 @@ export function loadCells(
       if (c.angle) try { cell.set('angle', c.angle); } catch {}
       if (c.initial != null) try { cell.set('initial', c.initial); } catch {}
       if (c.order != null) try { cell.set('order', c.order); } catch {}
+      // R541·C7（18 号档）：z 序还原——与 Subcircuit 分支同格（serialize 带 z）。
+      if (c.z != null) try { cell.set('z', c.z); } catch {}
       // 注释「用户手动拉过尺寸」标记（见 sandboxSerialize 同侧注释）：丢了它，重开后
       // 一提交文字就会把用户拉好的盒子重新贴小。
       if (c.noteUserSized) try { cell.set('noteUserSized', true); } catch {}
@@ -197,6 +201,8 @@ export function loadCells(
       // 非 faithful 路径（粘贴/示例插入）照旧发新 id（跨画布 id 冲突防住）。
       if (faithful && c.id) linkArgs.id = mapId(c.id);
       if (c.vertices) linkArgs.vertices = c.vertices;
+      // R541·C7（18 号档）：连线 z 序同还原（joint 的 Wire 也是带 z 的 cell）。
+      if (c.z != null) linkArgs.z = c.z;
       const link = new digitaljs.cells.Wire(linkArgs);
       paper.model.addCell(link);
     } catch { /* skip broken link */ }

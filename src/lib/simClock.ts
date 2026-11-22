@@ -42,3 +42,14 @@ export function clampSimIntervalForSize(ms: number, deviceCount: number): number
   const floor = deviceCount > 10000 ? 500 : deviceCount > 5000 ? 250 : deviceCount > 2000 ? 100 : deviceCount > 800 ? 50 : 0;
   return Math.max(ms, floor);
 }
+
+/**
+ * R541·C9（18 号档）：宿主推来的 simSpeed ms 的唯一量纲闸。
+ * 旧形 canvasPushRef 直写 settingsStore 无钳无量化——`{ms:0}`/负数/1e9 照进店，
+ * ≤800 器件时钳制地板不生效，setInterval 连播饿死渲染＝R475 症状在地板之下回潮。
+ * 过共享量纲表：5–200ms、5ms 量化（R502——与两条工具栏滑条同投影）。
+ */
+export function quantizeSimSpeedMs(ms: number): number {
+  const q = Math.round(ms / SIM_SPEED_STEP_MS) * SIM_SPEED_STEP_MS;
+  return Math.min(SIM_SPEED_MAX_MS, Math.max(SIM_SPEED_MIN_MS, q));
+}

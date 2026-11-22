@@ -9144,6 +9144,15 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
         if s.get("type") == Some(&Value::String("Wire".to_string())) {
             return bad_args("set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）".to_string());
         }
+        // R541·C12（18 号档）：set.type 借 circuits_edit 的 EDIT_CELL_TYPES 同一份词表——
+        // 旧形只拒 ''/"Wire"，`set.type:"Bff"` 落盘；graph.read 里它还在、画布 loadCells
+        // 对未知类型静默跳行 ⇒ 器件消失而 agent 视角一切正常（graph 与画布两脸分裂）。
+        // 与 TS 侧 shared/circuitsPatch.ts 同步改（两壳同一颗主人）。
+        if let Some(Value::String(t)) = s.get("type") {
+            if !EDIT_CELL_TYPES.contains(&t.as_str()) {
+                return bad_args(format!("set.type 词表外类型「{t}」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）"));
+            }
+        }
         if s.get("constant") == Some(&Value::String(String::new())) {
             return bad_args("set.constant 要非空——Constant 清成空串无意义；整行不要走 delete".to_string());
         }

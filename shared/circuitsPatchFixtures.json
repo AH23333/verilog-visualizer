@@ -40,7 +40,7 @@
       }
     },
     {
-      "name": "patch 单键 type（Xor→Or）",
+      "name": "BAD_ARGS：set.type=Or 词表外（R541·C12——改门类型走 circuits.edit，patchCell 只认 EDIT_CELL_TYPES 四类）",
       "file": "half_adder.djs",
       "path": "half_adder.djs",
       "args": {
@@ -50,16 +50,32 @@
         }
       },
       "expect": {
+        "kind": "reject",
+        "code": "BAD_ARGS",
+        "message": "set.type 词表外类型「Or」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）"
+      }
+    },
+    {
+      "name": "patch 单键 type（Input→Output·R541·C12 词表内 IO 翻转）",
+      "file": "half_adder.djs",
+      "path": "half_adder.djs",
+      "args": {
+        "id": "in_a",
+        "set": {
+          "type": "Output"
+        }
+      },
+      "expect": {
         "kind": "ok",
         "receipt": {
           "ok": true,
           "path": "half_adder.djs",
-          "id": "xor1",
+          "id": "in_a",
           "action": "patch",
           "changed": {
             "type": {
-              "from": "Xor",
-              "to": "Or"
+              "from": "Input",
+              "to": "Output"
             }
           },
           "counts": {
