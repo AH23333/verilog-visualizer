@@ -516,7 +516,7 @@
 
 /* ── 欢迎页（Home 在 dockview 欢迎格里滚）＋ 源码只读格 ──────────────────────────────── */
 .vv-welcome { height: 100%; overflow: auto; background: var(--ide-editor); color: var(--ide-editor-fg); }
-.vv-welcome .home { width: 100%; max-width: 1080px; padding: 28px 36px 48px; }
+.vv-welcome .home { width: 100%; max-width: 1080px; padding: 28px 36px 48px; container-type: inline-size; container-name: vv-home; }
 .vv-welcome .welcome-head { text-align: left; }
 .vv-welcome h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: 0.3px; color: var(--ide-editor-fg); }
 .vv-welcome .sub { color: var(--ide-editor-muted); margin-bottom: 28px; }
@@ -524,6 +524,10 @@
    的 2×260px 内容宽反推撑爆列，AI 面板开着时右列卡片被截半（w01 截图实锤）。 */
 .vv-welcome .welcome-cols { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 48px; align-items: start; text-align: left; }
 @media (max-width: 860px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
+/* U7b（体验走查卷十一・r402 [17] 实锤）：折叠⛔ 只吃视口——AI 面板（dockview 右坞 320）把首页挤窄时
+   视口仍 >860，旧形左列 minmax(280,340) 吃满而 1fr 那列归零（1120 窗实测右列 0px・卡照 240px 画到列外）。
+   ⇒ 再问一道容器真值：620 ＝ 左列最小 280＋gap 48＋一卡最小 240，容器窄过它就单列。 */
+@container vv-home (max-width: 620px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
 .vv-welcome .wsec-title { font-size: 14px; font-weight: 650; margin: 0 0 6px; color: var(--ide-editor-fg); }
 .vv-welcome .wsec + .wsec { margin-top: 24px; }
 .vv-welcome .wrow {
@@ -570,7 +574,9 @@
 .vv-welcome .recent-path { flex-basis: 100%; color: var(--ide-editor-muted); font-size: 11.5px; padding-left: 25px; overflow-wrap: anywhere; }
 .vv-welcome h2.sec { font-size: 15px; font-weight: 600; color: var(--ide-editor-fg); margin: 0 0 10px; }
 /* U7：repeat(2,...) 硬两列改 auto-fill——可用宽度只装得下一颗时自动单列（⛔ 截半）。 */
-.vv-welcome .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 340px)); gap: 16px; }
+/* U7b 第二维：轨道最小值⛔ 吃死 240——列被挤到 238 时旧形照样画 240（r402 [17] 修前 clipped=true・溢出 2px）。
+   min(240px, 100%)＝这一维问容器真值，任何挤压下卡片都不越列。 */
+.vv-welcome .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 340px)); gap: 16px; }
 @media (max-width: 720px) { .vv-welcome .grid { grid-template-columns: minmax(240px, 92vw); } }
 .vv-welcome a.card {
   display: block;

@@ -382,6 +382,41 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[14] 统一树 .djs 右键角色两颗：「设为部件」真发 setDocRole 到宿主（doc/role 实参・回包被吃・错误脸零）＋.v 行反钉只长固化 ⛔ 长角色（W2·MAP#15 深验活证）', !!roleCall14 && roleCall14.args.doc === 'demo.djs' && roleCall14.args.role === 'part' && roleOk14 && roleErrClean14 && vRowShown14 && vRoleAbsent14 && perr.length === perr14, 'call=' + JSON.stringify(roleCall14).slice(0, 90) + ' ok=' + roleOk14 + ' errClean=' + roleErrClean14 + ' vRow=' + vRowShown14 + ' vRoleAbsent=' + vRoleAbsent14 + ' perr+=' + (perr.length - perr14));
     hard('[15] 统一树目录「复制→粘贴」：examples 夹右键复制＋demo.djs 行粘贴＝copyPath 真发到宿主（from/to 实参・回包 files 报整拷颗数被吃）＋树刷新后「examples 副本」夹行现形・错误脸零（W2·MAP#22 深验活证）', !!copyCall15 && copyCall15.args.from === 'examples' && copyCall15.args.to === 'examples 副本' && copyOk15 && dupRowShown15 && copyErrClean15 && perr.length === perr15, 'call=' + JSON.stringify(copyCall15 && copyCall15.args).slice(0, 90) + ' ok=' + copyOk15 + ' dupRow=' + dupRowShown15 + ' errClean=' + copyErrClean15 + ' perr+=' + (perr.length - perr15));
     hard('[16] 「审计部件绑定」广播真接到 doc 画布接收臂：ack 当场＋审计结果上屏（backlog §2 尾巴活证）', auditShown16 === 'shown', 'audit=' + auditShown16);
+    // [17][18] U7b（体验走查卷十一・探针 .tmpbuild/probe-u7b-width.cjs 实锤）：欢迎页卡区⇔AI 面板挤压的宽度真值。
+    //   旧形折叠只吃视口 @media(860)，而挤压是 dockview 右坞给的——1120 窗开着面板时右列算成 0px、卡片照
+    //   240px 画到列外（修前 clip=true／内溢 240／首页内溢 204），1366 档溢出 2px。页面级溢出两档都恒 0＝
+    //   卷七扫台照不到这一维的原因。修＝容器查询按 `.home` 真宽折叠＋轨道最小 min(240px, 100%)。
+    const u7bGeom = () => page.evaluate(() => {
+      const cols = document.querySelector('[data-home-cols]');
+      const right = document.querySelector('[data-home-col-content]');
+      const welcome = document.querySelector('.vv-welcome');
+      const grids = [...document.querySelectorAll('.vv-welcome .grid')];
+      const b = document.querySelector('[data-workbench-toggle-aux]');
+      return {
+        tracks: cols ? getComputedStyle(cols).gridTemplateColumns.split(' ').length : 0,
+        rightW: right ? Math.round(right.getBoundingClientRect().width) : 0,
+        innerOvf: Math.max(0, ...grids.map((g) => g.scrollWidth - g.clientWidth)),
+        welOvf: welcome ? welcome.scrollWidth - welcome.clientWidth : 0,
+        clipped: grids.some((g) => [...g.querySelectorAll('a.card')].some((c) => c.getBoundingClientRect().right > g.getBoundingClientRect().right + 1)),
+        cards: grids.reduce((n, g) => n + g.querySelectorAll('a.card').length, 0),
+        aux: b ? b.getAttribute('aria-expanded') : null,
+      };
+    });
+    const u7bAt = async (w) => {
+      await page.setViewportSize({ width: w, height: 900 });
+      await sleep(900);
+      const exp = await page.evaluate(() => { const x = document.querySelector('[data-workbench-toggle-aux]'); return x ? x.getAttribute('aria-expanded') : null; });
+      if (exp !== 'true') { await page.click('[data-workbench-toggle-aux]').catch(() => { }); await sleep(1400); }
+      return await u7bGeom();
+    };
+    await page.evaluate(() => import('/src/app/ideBus.ts').then((m) => m.requestIdeOpen({ kind: 'welcome' })));
+    await waitUntil(page, () => document.querySelectorAll('.vv-welcome .grid a.card').length > 0, { timeout: 12000 });
+    const u7b1120 = await u7bAt(1120);
+    const u7b1366 = await u7bAt(1366);
+    const u7b1666 = await u7bAt(1666);
+    hard('[17] 欢迎页卡区⇔AI 面板挤压的宽度真值（U7b）：1120／1366 开着面板时卡片⛔ 越出那一列・右列⛔ 归零・首页⛔ 内溢', u7b1120.aux === 'true' && u7b1366.aux === 'true' && u7b1120.cards > 0 && !u7b1120.clipped && !u7b1366.clipped && u7b1120.innerOvf === 0 && u7b1366.innerOvf === 0 && u7b1120.rightW > 0 && u7b1120.welOvf === 0 && u7b1366.rightW > 0, 'g1120=' + JSON.stringify(u7b1120) + ' g1366=' + JSON.stringify(u7b1366));
+    hard('[18] 挤窄那两档的正件对照：1666 宽窗开着面板仍是两列（反钉「把折叠写成一律单列」也照绿那扇门）', u7b1666.aux === 'true' && u7b1666.tracks === 2 && !u7b1666.clipped && u7b1666.innerOvf === 0, 'g1666=' + JSON.stringify(u7b1666));
+    await page.setViewportSize({ width: 1440, height: 900 });
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }
