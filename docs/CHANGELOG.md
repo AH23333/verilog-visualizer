@@ -9,6 +9,35 @@
 
 ---
 
+## [R542] — 2026-11-22 sandboxLoad 吞错收口批 F9（loomy-found 卷三·P2）
+
+> loomy-found 卷三 F9 一颗一批一提交（代码批 `17aba04`＋散文批）——sandboxLoad.ts
+> 20 处空 catch 吞错面收口（loomy 原数 14 处；R541·C7 z 序两处新添后现读 20 处）：
+> **F9**（载入路径静默吞 set 失败——「看着对其实丢」）：Subcircuit 外壳行字段
+> 4 处＋通用路径 12 处（celltype/net/bits 真源字段丢失＝materialize/审计/表解
+> 断链，R168 载入版病理）＋migrateMirror/applyMirror 3 处（镜像标记/落地丢）＋
+> wire 链 1 处（画布少线无因可查）——全部 `try { set(...) } catch {}` 静默。
+> 修＝每处失败记一条 `LoadLoss`（kind cell/wire＋field＋id/type＋error），
+> 载入完成聚合交 `opts.onLoss`（无丢 ⛔ 回调——正常路径零噪音；不传＝零行为
+> 变化）；调用方三级分级：开档主路径 toast 一句「载入时 {n} 处未能还原（明细见
+> 控制台）」＋console.warn 明细（en.ts 对应键）、undo/redo rebuild（faithful
+> 高频）⛔ toast（一步一弹＝刷屏）只 console.warn、示例插入同款低噪。
+> 分诊裁决＝**全部记账、调用方分级**（loomy「⛔ 一杆子打」边界内化）：lib 层
+> 不判「哪些字段值得报」——field 名在明细里，分级留给消费者。
+> 尺＝新册 r542loadLoss 8 案（行为五：celltype set 抛→onLoss 收恰一条五字段齐/
+> 多丢聚合三条含 kind wire/正常零丢 onLoss 不调/不传 onLoss 兼容臂/Subcircuit
+> label set 抛；静态锚三：开档块段内 match onLoss＋showToast 句、rebuild 块段内
+> match console.warn 接线、sandboxLoad 吞错旧形退役 not-match 两形）。变异五刀
+> 全红全还原净（M1 setTracked catch 旁路→三行为案红；M2 尾部聚合旁路→三行为案
+> 红；M3 wire catch 旁路→多丢案独红；M4 开档接线摘→静态锚独红；M5 rebuild 接线
+> 摘→静态锚独红——单刀单跑、还原后复绿）。vitest **278 册 3223/3223**（277 册
+> 3215 基线 → +1 册 +8 案——首跑 3 红＝canvasFaithfulGuards C3 两案＋
+> r523p3Batch6 G10 一案旧锚钉裸 try/set 旧形，语法随刀翻新两旧锚重钉〔C12 夹具
+> 先例〕后绿）＋cargo **493/0/1**（85.73s 平基线）＋build 0（49.17s）＋ext
+> build 0＋api:doc 0。施工档＝wb-found 89 号。
+
+---
+
 ## [R541] — 2026-11-22 SandboxCanvas 小件批 C6-C12（zcode-found 18 号档批二·P3 清零）
 
 > zcode-found 18 号档「SandboxCanvas 小件批」七颗 P3 一批一提交（代码批 `7811b5c`＋散文批）
