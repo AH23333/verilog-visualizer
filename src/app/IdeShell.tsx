@@ -223,6 +223,7 @@ const langOf = (p: string): string => {
   if (/\.(sv|svh)$/i.test(p)) return 'systemverilog';
   if (/\.v$/i.test(p)) return 'verilog';
   if (/\.md$/i.test(p)) return 'markdown';
+  if (/\.json$/i.test(p)) return 'json';   // U5c：json 服务件在册后归位（旧形明文回退）
   if (/\.toml$/i.test(p)) return 'ini'; // monaco 0.57 名册无独立 toml——ini tokenizer 覆盖 key=value 族
   return 'plaintext';
 };
@@ -281,6 +282,18 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
   if (!globalThis.MonacoEnvironment) globalThis.MonacoEnvironment = { getWorker: () => new EditorWorker() };
   const monaco = await import('monaco-editor/editor/editor.api.js');
   await import('monaco-editor/languages/definitions/systemverilog/register.js');
+  // U5c（体验走查卷五）：json 高亮——⛔ 走 language/json 服务件（实测：其 WorkerManager 用
+  //   `new URL('json.worker.js', import.meta.url)` 自建 Worker，vite dev 下解析断流，doValidation
+  //   请求回落主 worker＝"Missing requestHandler" 三发 uncaught 咬 r402〔4〕零 pageerror 钉）。
+  //   只手工注册 tokenizer（tokenization 件纯主线程・零 worker）；校验波浪线本就归项目自己的
+  //   checkConfigText 真源链（r402〔11〕〔12〕在册），两不冲突。
+  monaco.languages.register({ id: 'json' });
+  monaco.languages.setLanguageConfiguration('json', {
+    brackets: [['{', '}'], ['[', ']']], autoClosingPairs: [{ open: '{', close: '}' }, { open: '[', close: ']' }, { open: '"', close: '"' }],
+  });
+  // @ts-expect-error -- tokenization 件无类型面（副作用装载族同形）
+  const { createTokenizationSupport } = await import('monaco-editor/languages/features/json/tokenization.js');
+  monaco.languages.setTokensProvider('json', createTokenizationSupport(true));
   // 体验走查卷五 U5b：markdown/ini 两颗 tokenizer 单颗引入（与 systemverilog 同形
   //  definitions/<lang>/register.js，⛔ 全家桶 70 语言）。langOf 按后缀分流后语言必须在册，
   //  否则 Monaco 静默回 plaintext——读数诚实但高亮丢了（探针实测坐实过这一步）。

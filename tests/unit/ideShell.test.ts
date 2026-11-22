@@ -260,6 +260,8 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '语言分流（.sv/.svh 走 systemverilog 注册——R370 抽 langOf 主人）').toContain("/\\.(sv|svh)$/i.test(p)) return 'systemverilog'");
     expect(shell, '.v 归 verilog（U5b 扩面后旧语义仍在）').toContain("/\\.v$/i.test(p)) return 'verilog'");
     expect(shell, '.md 不再谎报 verilog（U5b）').toContain("/\\.md$/i.test(p)) return 'markdown'");
+    expect(shell, '.json 归位 json 高亮（U5c 手工 tokenizer・⛔ 服务件——worker 分流实测咬 r402 钉）').toContain("monaco.languages.register({ id: 'json' })");
+    expect(read('src/app/workbenchFocus.ts'), '读数簇缺席的时序缝已补（U13 register 发 notify）').toContain('if (id === activeId) notifyFocus();');
     expect(shell, '其余后缀（含 .json）明文诚实回退（⛔ 谎报 verilog）').toContain("return 'plaintext'");
     expect(shell, 'dockview 面板尺寸跟随（automaticLayout）').toContain('automaticLayout: true,');
     expect(shell, 'Dark+ 对表主题').toContain("defineTheme('vv-dark'");
@@ -1436,7 +1438,7 @@ describe('R384／#202：问题行点击跳源码行（VS Code Problems 交互）
   });
   it('⑯c BottomPanel 行可点：line 非空才可点＋走 ideBus（⛔ 越权通道）', () => {
     expect(bpL, '行 onClick 走 ideBus').toContain("requestIdeOpen({ kind: 'src', path: r.path, line: r.line })");   // B14：统一行形 r
-    expect(bpL, 'line=null 不可点（cursor default）').toContain("r.line === null ? 'default' : 'pointer'");   // B14：统一行形 r
+    expect(bpL, 'line=null 不可点（cursor default；U2/F11 bind 行例外＝点击开档）').toContain("r.line === null && r.source !== 'bind' ? 'default' : 'pointer'");
   });
 });
 describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜单——关闭/关闭其他/关闭右侧/全部关闭）', () => {
