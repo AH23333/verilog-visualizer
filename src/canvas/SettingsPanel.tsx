@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   bridgeConfigProvenance, bridgeStatus, bridgeUpdateConfig, bridgeReadAnyText, isDesktopShell,
   type ConfigProvenance, type ShellStatus,
@@ -345,7 +345,14 @@ function Marked({ text, ranges }: { text: string; ranges: readonly number[] }) {
   );
 }
 
-export default function SettingsPanel({ onClose }: { onClose: () => void }) {
+export default function SettingsPanel({ onClose, initialFocus = 'all', keybindingsFace }: {
+  onClose: () => void;
+  /** F12／U11：开面预选那一族（桌面壳齿轮「键盘快捷键」＝开设置并落在第九族那格；⛔ 记档，开合即卸）。 */
+  initialFocus?: SettingsGroupId | 'all';
+  /** F12／U11：第九族的**主人组件**（IdeShell 递 `<KeybindingsView/>`——两脸同源，⛔ 在这再抄一张表）。
+   *  缺席＝分类栏不摆那颗：两块画布页（index/doc）根本没有快捷键脸，摆了＝点了长不出东西的假类目。 */
+  keybindingsFace?: ReactNode;
+}) {
   const [cfg, setCfg] = useState<ConfigProvenance | null>(null);
   const [st, setSt] = useState<ShellStatus | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -361,7 +368,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   /** R466（用户验收⑥）：分类聚焦（VS Code Settings 左栏同款——点分类只看那组；'all'＝全部）。
    *  过滤只作用「当前值」区与两族独立节；ignored／姿态区＝问题清单/读数（滤掉＝藏问题），
    *  聚焦分类时整段让位（用户点名看某组＝其余不看，VS Code 同行为）。⛔ 记档（开合即卸）。 */
-  const [focus, setFocus] = useState<SettingsGroupId | 'all'>('all');
+  const [focus, setFocus] = useState<SettingsGroupId | 'all'>(initialFocus);
 
   useEffect(() => {
     // 两条出口各问一次；失败要说出来（⛔ catch 掉就顶一句"没设置"——那是把读不到说成没配）
@@ -402,30 +409,35 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
   // 只是外面套一层 Fragment 与组标题——既有搜索/改动指示的判据一颗不碰。
   const grouped = groupSettingRows(hits);
   const groupCounts = grouped.reduce((m, h) => { m.set(h.group, (m.get(h.group) ?? 0) + 1); return m; }, new Map<SettingsGroupId, number>());
-  const GROUP_LABEL: Record<SettingsGroupId, string> = {
-    compile: t('编译'), sandbox: t('沙盒'), bindings: t('绑定'), agent: t('助手'),
-    mcp: t('MCP 与授权'), window: t('窗口'), editor: t('编辑器'), other: t('其它'),
-  };
+  // 族名由名册那颗主人派生（⛔ 这里再抄一份字面串——F12 加第九族时漏抄一处＝面板念不出族名）。
+  const GROUP_LABEL: Record<SettingsGroupId, string> = Object.fromEntries(
+    SETTINGS_GROUPS.map((g) => [g.id, t(g.label)]),
+  ) as Record<SettingsGroupId, string>;
   const ignored = cfg?.ignored ?? [];
   /** 写了⛔ 认的语系 ⇒ 把原文点出来（#158 欠的那句出口就在这格）；取舍照前端唯一读者那颗**纯**函数问。 */
   const langIgnored = cfg ? localeSeed(cfg.languageRaw ?? null).ignored : null;
   // R466（用户验收⑥）：左栏分类名册——折叠表里真有行的组（⛔ 摆空组冒充）＋桌面壳的窗口/编辑器
   // 两族（它们住独立节 WindowOpenRows/EditorSettingsRows，名册真源是 VV_WINDOW_OPEN_MODE／
   // EDITOR_SETTING_SPECS——颗数照真名册念）。'全部' 恒排首。
-  const sideGroups: Array<{ id: SettingsGroupId | 'all'; label: string; count: number }> = [
+  const sideGroups: Array<{ id: SettingsGroupId | 'all'; label: string; count?: number }> = [
     { id: 'all', label: t('全部'), count: rows.length },
     ...SETTINGS_GROUPS
-      .filter((g) => (g.id === 'window' || g.id === 'editor')
-        ? isDesktopShell()
-        : rows.some((r) => settingsGroupOf(r.spec.key) === g.id))
+      .filter((g) => g.id === 'keybindings'
+        // F12／U11：那颗只在上游真递了主人组件时摆——两块画布页⛔ 快捷键脸，摆了＝点了长不出东西的假类目。
+        ? keybindingsFace !== undefined
+        : (g.id === 'window' || g.id === 'editor')
+          ? isDesktopShell()
+          : rows.some((r) => settingsGroupOf(r.spec.key) === g.id))
       .map((g) => ({
         id: g.id,
         label: GROUP_LABEL[g.id],
-        count: g.id === 'window'
-          ? VV_WINDOW_OPEN_MODE.length
-          : g.id === 'editor'
-            ? EDITOR_SETTING_SPECS.length
-            : hitsAll.filter((h) => settingsGroupOf(h.row.spec.key) === g.id).length,
+        // 快捷键那族⛔ "已改动的颗数"可念（行由命令注册表投影）＝不摆数字（⛔ 填 0 冒充没键位）。
+        count: g.id === 'keybindings' ? undefined
+          : g.id === 'window'
+            ? VV_WINDOW_OPEN_MODE.length
+            : g.id === 'editor'
+              ? EDITOR_SETTING_SPECS.length
+              : hitsAll.filter((h) => settingsGroupOf(h.row.spec.key) === g.id).length,
       })),
   ];
   const box: React.CSSProperties = {
@@ -447,8 +459,10 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         <button onClick={onClose} data-testid="settings-close" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       {/* B15/B64：搜索框（VS Code 设置页首件）——模糊搜 key＋描述；「只看已修改」开关与 @modified
-          过滤词同效两路都认；滤中时念 N/M（⛔ 静默收窄）。 */}
-      {cfg && (
+          过滤词同效两路都认；滤中时念 N/M（⛔ 静默收窄）。
+          F12／U11：第九族在场时这栏让位——它滤的是设置键，快捷键表自己那栏搜索才是真主人
+          （摆一颗管不着屏幕上那列的搜索框＝U5a 同款假动作）。 */}
+      {cfg && focus !== 'keybindings' && (
         <div style={{ padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)', display: 'flex', gap: 8, alignItems: 'center' }}>
           <input
             type="text"
@@ -493,14 +507,21 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                 aria-pressed={focus === g.id}
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '4px 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
-                <span style={{ opacity: 0.6, fontSize: 11, flex: 'none' }}>{g.count}</span>
+                {g.count !== undefined && (
+                  <span style={{ opacity: 0.6, fontSize: 11, flex: 'none' }}>{g.count}</span>
+                )}
               </button>
             ))}
           </nav>
         )}
         <div style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
-        {!cfg && <div style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
-        {cfg && (
+        {/* F12／U11：第九族＝**同一颗主人组件**（IdeShell 递进来的 `<KeybindingsView/>`）长在活的那副
+            导航的右栏里；行面（当前值／两族独立节／姿态三段）整段让位＝点谁看谁，VS Code 同行为。 */}
+        {focus === 'keybindings' && keybindingsFace !== undefined && (
+          <div data-workbench-settings-keybindings style={{ display: 'flex', minHeight: '100%' }}>{keybindingsFace}</div>
+        )}
+        {!cfg && focus !== 'keybindings' && <div style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
+        {cfg && focus !== 'keybindings' && (
           <>
             <div style={{ padding: '6px 10px' }}>
               <div>{t('出处')}：{t(SOURCE[cfg.sourceKind ?? 'defaults'] ?? String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
@@ -628,9 +649,11 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
           </div>
         )}
         {!st && cfg && focus === 'all' && <div style={sec}>{t('运行状态还没读到')}</div>}
-        <div style={{ ...sec, opacity: 0.8 }}>
-          {t('每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。')}
-        </div>
+        {focus !== 'keybindings' && (
+          <div style={{ ...sec, opacity: 0.8 }}>
+            {t('每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。')}
+          </div>
+        )}
         </div>{/* 右列（行面滚动列）收 */}
       </div>{/* 两栏体收 */}
     </div>

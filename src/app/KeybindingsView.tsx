@@ -31,7 +31,12 @@ import { showNotice } from './notice';
 /** 宿主那句失败串原样上屏（ExplorerOps why 同款——裁 160）。 */
 const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
 
-export default function KeybindingsView(props: IDockviewPanelProps) {
+/**
+ * 两副脸同一颗主人（F12／U11）：dockview 开格形（`props.api` 在场）与设置壳第九族嵌入形
+ * （⛔ dockview props——IdeShell 直接递 `<KeybindingsView/>`）都走这里，⛔ 第二张表。
+ * 因此 props 全可选：只有开格形拿得到可见性/激活事件。
+ */
+export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}) {
   const [query, setQuery] = useState('');
   const [tick, bump] = useReducer((n: number) => n + 1, 0);
   const [captureFor, setCaptureFor] = useState<string | null>(null);
@@ -85,8 +90,12 @@ export default function KeybindingsView(props: IDockviewPanelProps) {
   useEffect(() => {
     if (captureFor === null) return;
     const exit = () => { setCaptureFor(null); setCaptureErr(null); };
-    const dVis = props.api.onDidVisibilityChange((e) => { if (!e.isVisible) exit(); });
-    const dAct = props.api.onDidActiveChange((e) => { if (!e.isActive) exit(); });
+    // 开格形才有 api（面板藏/失焦＝退出捕获，⛔ 看不见时还在吃键）；设置壳嵌入形⛔ dockview 事件，
+    // 切族即整棵卸载＝同一件事由 unmount 收（⛔ 为嵌入形再造一套可见性判据）。
+    const api = props.api;
+    if (!api) return;
+    const dVis = api.onDidVisibilityChange((e) => { if (!e.isVisible) exit(); });
+    const dAct = api.onDidActiveChange((e) => { if (!e.isActive) exit(); });
     return () => { dVis.dispose(); dAct.dispose(); };
   }, [captureFor, props.api]);
 

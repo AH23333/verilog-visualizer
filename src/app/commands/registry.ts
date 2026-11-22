@@ -18,6 +18,8 @@
  */
 import type { CanvasCmd } from '../ideBus';
 import type { PaletteMode } from '../CommandPalette';
+// F12／U11：设置壳族名＝名册那颗主人的 id 型（⛔ 在这里手写字符串＝两份族名）。
+import type { SettingsGroupId } from '../../canvas/settingsGroups';
 import { t } from '../../i18n';
 import { showNotice } from '../noticeService';
 // B63：用户键位覆盖层台账（⛔ 环——userKeymap 只引 keybindings 纯件，不回头）。
@@ -155,7 +157,9 @@ export interface CommandContext {
   toggleColumnSelection(): void;
   canvasCmd(cmd: CanvasCmd): void;
   openPalette(mode: PaletteMode): void;
-  openSettings(): void;
+  /** 开设置壳；`family`＝预选那一族（F12／U11：齿轮「键盘快捷键」＝开**同一扇**壳落在 keybindings 族——
+   *  ⛔ 为某一项再写一颗 setter，菜单路与命令路必须汇在这条 ctx 主人上）。省略＝'all'。 */
+  openSettings(family?: SettingsGroupId | 'all'): void;
   /** B9：workbench.openKeyboardShortcuts——开「键盘快捷键」面板（dockview 单例格）。 */
   openKeybindings(): void;
   windowControl(op: 'minimize' | 'maximize' | 'close'): void;

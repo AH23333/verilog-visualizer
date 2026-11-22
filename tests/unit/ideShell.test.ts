@@ -2421,6 +2421,9 @@ describe('UI 拉齐批 B8c：齿轮「管理」菜单', () => {
   });
   it('三颗真项全走 ctx 主人（⛔ 空枪装饰项）＋菜单皮复用 ContextMenu（⛔ 重造菜单皮）', () => {
     expect(shell, '设置项').toContain("{ id: 'gear-settings', label: t('设置'), action: () => ctxRef.current.openSettings() }");
+    // F12／U11：快捷键项＝开**同一扇**设置壳并预选第九族（⛔ 再开一扇窗・⛔ 第二副快捷键脸）；
+    //  命令面那颗 workbench.openKeyboardShortcuts 仍走开格形（VS Code 双入口同件）。
+    expect(shell, '快捷键项走 ctx 主人＋预选族').toContain("{ id: 'gear-keybindings', label: t('键盘快捷键'), action: () => ctxRef.current.openSettings('keybindings') }");
     expect(shell, '命令面板项').toContain("{ id: 'gear-palette', label: t('命令面板'), action: () => ctxRef.current.openPalette('commands') }");
     expect(shell, '转到文件项').toContain("{ id: 'gear-files', label: t('转到文件'), action: () => ctxRef.current.openPalette('files') }");
     expect(shell, 'ContextMenu 复用（四处先例——⛔ 重造菜单皮）').toContain("import ContextMenu, { type ContextMenuItem } from '../components/ContextMenu'");
@@ -2821,7 +2824,10 @@ describe('R466·B：底面板/侧栏四件套（②设置 VS Code 形・③输�
     expect(swB, '设置编辑器内点击不外泄（stopPropagation 原语义）').toContain('data-workbench-settings-shell');
     // IdeShell：遮罩锚/点遮罩关闭原样；Workbench 包着 SettingsPanel（换代键原地）。
     expect(shellB, '壳挂 SettingsWorkbench（children 组合）').toContain('<SettingsWorkbench onClose={() => setSettingsOpen(false)}>');
-    expect(shellB, '面板整颗照旧（key=projectRoot 换代重挂＝windowOpenMode ⑧ 钉的语义）').toContain('<SettingsPanel key={status?.projectRoot ?? \'none\'} onClose={() => setSettingsOpen(false)} />');
+    expect(shellB, '面板整颗照旧（key=projectRoot 换代重挂＝windowOpenMode ⑧ 钉的语义）').toContain('<SettingsPanel key={status?.projectRoot ?? \'none\'} onClose={() => setSettingsOpen(false)}');
+    // F12／U11：那颗面板多收两颗＝预选族＋第九族主人组件（活的那副导航在面板里，壳 TOC 由 :has 让位）。
+    //  children 组合与换代键一颗不动——动了＝getConfig 现读新根的链断掉（R466② 立壳的理由）。
+    expect(shellB, '第九族＝调用点递主人组件（⛔ 让下一任去猜哪一侧画表）').toContain('initialFocus={settingsGroup} keybindingsFace={<KeybindingsView />}');
     expect(shellB, '遮罩锚在册').toContain('data-workbench-settings-overlay');
     // 活闸 testid 家族一颗不动（p91/r195/r245/r339 的活锚——住 canvas 文件，本刀⛔ 碰它）。
     const panelB = read('src/canvas/SettingsPanel.tsx');
@@ -2857,6 +2863,8 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
   const treeA = stripComments(read('src/app/UnifiedTree.tsx'));
   const termA = stripComments(read('src/app/TerminalPanel.tsx'));
   const panelA = stripComments(read('src/canvas/SettingsPanel.tsx'));
+  // F12／U11：改形壳也要现读——第九族的内容分流只许住在面板（活导航那侧），壳里再分一股＝两副脸轮流出没。
+  const swA = stripComments(read('src/app/SettingsWorkbench.tsx'));
   const enA = read('src/i18n/en.ts');
 
   it('① AI 球摘除：壳内画布格⛔ 再有浮球/ChatPanel/设置浮钮（embedded 门控）＋独立页两脸照旧（活闸锚两不误）', () => {
@@ -2935,14 +2943,30 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     // 左栏名册＝SETTINGS_GROUPS 派生＋settingsGroupOf 同一颗判官（⛔ 面板里再写第二份前缀判据）。
     expect(panelA, '分类过滤吃 settingsGroupOf').toContain('settingsGroupOf(h.row.spec.key)');
     expect(panelA, '名册派生').toContain('SETTINGS_GROUPS');
-    expect(panelA, '聚焦态在册').toContain("useState<SettingsGroupId | 'all'>('all')");
+    // F12／U11：聚焦初值⛔ 硬写 'all'——齿轮「键盘快捷键」那一路的预选由调用方递（递了不吃＝点了白点）。
+    expect(panelA, 'initialFocus 可选・默认 all（画布页⛔ 递这颗照旧全表）').toContain("initialFocus = 'all'");
+    expect(panelA, '聚焦态初值＝调用方递的那颗').toContain("useState<SettingsGroupId | 'all'>(initialFocus)");
+    // 第九族的落点＝**活的那副导航**（面板分类栏；壳 TOC 今天由 :has 让位＝display:none，探针实测）。
+    expect(panelA, '快捷键那颗只在上游递了主人组件时摆（画布页摆＝点了长不出东西的假类目）').toContain('? keybindingsFace !== undefined');
+    expect(panelA, '快捷键族不摆颗数（⛔ 填 0 冒充没键位）').toContain("count: g.id === 'keybindings' ? undefined");
+    expect(panelA, '第九族右栏＝同一颗主人组件（⛔ 面板里再抄一张表）').toContain('<div data-workbench-settings-keybindings');
+    expect(panelA, '主人组件由上游递进右栏').toContain('>{keybindingsFace}</div>');
+    // 让位三面（行面／搜索栏／保存说明句）——摆一颗管不着屏幕上那列的控件＝U5a 同款假动作。
+    expect(panelA, '行面让位').toContain("{cfg && focus !== 'keybindings' && (");
+    expect(panelA, '在读提示让位').toContain("{!cfg && focus !== 'keybindings' &&");
+    expect(panelA, '保存说明句让位').toContain("{focus !== 'keybindings' && (");
     // 锚纪律：新锚一律 data-workbench-*（TID_PIN 只收活闸引用的颗）；这颗也是 R466② :has 让位机制的探测面。
     expect(panelA, '分类栏锚（②刀 :has 探测面）').toContain('data-workbench-settings-cats');
     expect(panelA, '分类行锚').toContain('data-workbench-settings-cat={g.id}');
     expect(panelA.includes('data-testid="settings-cat'), '⛔ data-testid 新增（TID_PIN 纪律）').toBe(false);
+    // ⛔ 第二套落点：内容分流只许住在面板（活导航那侧）——壳 TOC 里再分一股＝两副脸轮流出没。
+    expect(swA.includes("active === 'keybindings'"), '⛔ SettingsWorkbench 再造一股 keybindings 内容分流').toBe(false);
     // 既有活闸 testid 家族一颗不动（r195/r245/r339/p91 的锚）。
     expect(panelA, 'settings-panel 根锚原样').toContain('data-testid="settings-panel"');
     expect(panelA, 'settings-search 锚原样').toContain('data-testid="settings-search"');
+    // 调用点递什么（⛔ 只钉组件收得到、不钉上游真递）。
+    expect(shellA, '桌面壳递第九族主人组件（两脸同源）').toContain('keybindingsFace={<KeybindingsView />}');
+    expect(shellA, '桌面壳递预选族（齿轮那一路现写）').toContain('initialFocus={settingsGroup}');
     // en 新键（i18n 完备性闸同源）。
     expect(enA).toContain("'终端(T)': 'Terminal'");
     expect(enA).toContain("'帮助(H)': 'Help'");
@@ -2950,6 +2974,7 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(enA).toContain("'打开 README'");
     expect(enA).toContain("'关于'");
     expect(enA).toContain("'全部'");
+    expect(enA, '键盘快捷键 en 在册（第九族族名上屏）').toContain("'键盘快捷键': 'Keyboard Shortcuts'");
   });
 });
 

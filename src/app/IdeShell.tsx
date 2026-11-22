@@ -120,6 +120,8 @@ import { instContextBefore, portsOfModuleDecl, signatureShapeFor } from './signa
 // 活闸 testid 家族全住面板自身；⛔ 复制第二份设置真相）。
 import { ensureCommandsRegistered, toPaletteItems, resolveKeybinding, runCommand, currentPlatform, commandAcceleratorLabel, type CommandContext } from './commands';
 import SettingsWorkbench from './SettingsWorkbench';
+// F12／U11：第九族那颗名册的 id 型（开壳预选族用它，⛔ 在这里手写字符串字面串＝两份族名）。
+import type { SettingsGroupId } from '../canvas/settingsGroups';
 import SettingsPanel from '../canvas/SettingsPanel';
 // R417／W4 收尾：配置档告警的问题面板活账（每拍 marks 入账＋编辑器卸载收走；store 本体住 configProblems.ts）。
 import { publishConfigProblems, clearConfigProblems } from './configProblems';
@@ -2393,6 +2395,10 @@ export default function IdeShell() {
   };
   // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／「文件」菜单／B8c 齿轮菜单里的「设置」项——三路同一颗）。
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // F12／U11：开壳预选族——齿轮「键盘快捷键」＝开**同一扇**设置壳并落在第九族那格（⛔ 再开一扇窗・
+  //  ⛔ 第二套快捷键脸）。写这颗的唯一入口＝下面 ctx.openSettings（菜单路与命令路同源，⛔ 第二颗 setter）；
+  //  每次开都现写（Mod+,／「文件」菜单那两路带 family 缺席＝回 'all'，⛔ 让上一族的预选偷偷跟回来）。
+  const [settingsGroup, setSettingsGroup] = useState<SettingsGroupId | 'all'>('all');
   // B9：键盘快捷键开格主人的 ref 桥（ctx 构建早于 openKeybindings 定义——渲染期赋值现调，apiRef 同款）。
   const openKeybindingsRef = useRef<() => void>(() => {});
   // B8c：齿轮「管理」菜单开合（VS Code Manage 形——设置从单动作钮升成菜单主入口）。
@@ -2646,7 +2652,7 @@ export default function IdeShell() {
     },
     canvasCmd: dispatchCanvasCmd,
     openPalette,
-    openSettings: () => setSettingsOpen(true),
+    openSettings: (family) => { setSettingsGroup(family ?? 'all'); setSettingsOpen(true); },
     // B9：workbench.openKeyboardShortcuts——开格主人在本组件（单例幂等）。
     openKeybindings: () => openKeybindingsRef.current(),
     windowControl: (op) => desktopInvoke('vvh_window_control', { op }),
@@ -2978,7 +2984,7 @@ export default function IdeShell() {
   //  B9：键盘快捷键入列（VS Code Manage 菜单同位——「首选项」族的键盘面入口）。
   const gearItems: ContextMenuItem[] = [
     { id: 'gear-settings', label: t('设置'), action: () => ctxRef.current.openSettings() },
-    { id: 'gear-keybindings', label: t('键盘快捷键'), action: () => ctxRef.current.openKeybindings() },
+    { id: 'gear-keybindings', label: t('键盘快捷键'), action: () => ctxRef.current.openSettings('keybindings') },
     { id: 'gear-palette', label: t('命令面板'), action: () => ctxRef.current.openPalette('commands') },
     { id: 'gear-files', label: t('转到文件'), action: () => ctxRef.current.openPalette('files') },
   ];
@@ -3215,7 +3221,10 @@ export default function IdeShell() {
       {settingsOpen && (
         <div className="ide-settings-overlay" data-workbench-settings-overlay onClick={() => setSettingsOpen(false)}>
           <SettingsWorkbench onClose={() => setSettingsOpen(false)}>
-            <SettingsPanel key={status?.projectRoot ?? 'none'} onClose={() => setSettingsOpen(false)} />
+            {/* F12／U11：快捷键作第九族＝把那颗主人组件递进面板活着的分类栏右栏（⛔ 第二套表・⛔ 死 TOC）。
+                initialFocus＝齿轮「键盘快捷键」那一路的预选格；其余入口都带 'all' 回来。 */}
+            <SettingsPanel key={status?.projectRoot ?? 'none'} onClose={() => setSettingsOpen(false)}
+              initialFocus={settingsGroup} keybindingsFace={<KeybindingsView />} />
           </SettingsWorkbench>
         </div>
       )}

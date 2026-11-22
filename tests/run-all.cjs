@@ -57,6 +57,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
    'r369-explorer-ops-gate', 'r402-open-doc-gate', 'r401-live-window-gate', 'r370-edit-save-gate',
    // 体验轨卷五 U2/F11：绑定完整性三处出声活闸（树徽标/面板 bind 行/画布 hard 条＋写全语义 11 格）。
    'r-f11-bindwatch-gate',
+   // 体验轨 U11/F12：快捷键作设置壳第九族活闸（22 格——活的那副分类栏长出那颗・表真占位・行面与搜索栏
+   //   让位・齿轮预选落同一扇壳⛔ 另开窗・两栏⛔ 同屏）。
+   'r-f12-keybindings-gate',
   // R421／批次⑫-A：资源管理器拖拽活闸（拖移收口＝renamePath 落盘＋源行消失；真壳那半由
   //   tauri.conf dragDropEnabled:false 配置钉合证——workbenchChrome①/ideShell① 钉在 vitest）。
   'r421-explorer-drag-gate',

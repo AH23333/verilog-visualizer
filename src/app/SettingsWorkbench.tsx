@@ -23,11 +23,16 @@
  */
 import { useCallback, useEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
 import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（设置页报到/守卫）
-import { SETTINGS_GROUPS } from '../canvas/settingsGroups';
+import { SETTINGS_GROUPS, type SettingsGroupId } from '../canvas/settingsGroups';
 import { t } from '../i18n';
 
-/** 八族的导航图标（@vscode/codicons 名册里真有的名字——R466④ 同一把尺，⛔ 编不存在的 glyph）。 */
-const GROUP_ICON: Record<string, string> = {
+/**
+ * 八→九族的导航图标（⚠ 名册的族⛔ 许缺席这颗表里的一格——缺席＝TOC 摆不出图标＝空槽脸；
+ * 覆盖性由 `tests/unit/settingsGroups.test.ts` 真跑钉，⛔ 靠人复查。
+ * 名字全部**现读** @vscode/codicons 那份 css（`ideShell.test.ts` ④ 全壳 glyph 审计走 src/app，
+ * 这颗表留在壳里就是为了落进那把尺的射程）。
+ */
+export const GROUP_ICON: Record<SettingsGroupId, string> = {
   compile: 'codicon-tools',
   sandbox: 'codicon-circuit-board',
   bindings: 'codicon-link',
@@ -35,6 +40,7 @@ const GROUP_ICON: Record<string, string> = {
   mcp: 'codicon-shield',
   window: 'codicon-window',
   editor: 'codicon-edit',
+  keybindings: 'codicon-keyboard',   // F12／U11：第九族（快捷键页嵌进本壳，⛔ 第二套实现）
   other: 'codicon-settings-gear',
 };
 
@@ -56,7 +62,9 @@ function scrollerOf(el: HTMLElement, stopAt: HTMLElement): HTMLElement {
 }
 
 export default function SettingsWorkbench({ children, onClose }: {
-  /** 调用方递入的设置面板整颗（IdeShell：画布侧 SettingsPanel 带 key=projectRoot 换代键）。 */
+  /** 调用方递入的设置面板整颗（IdeShell：画布侧 SettingsPanel 带 key=projectRoot 换代键——
+   *  F12／U11 的第九族落在**面板自己那栏分类**上，⛔ 在本壳再分一股内容：本壳 TOC 由 ide.css 的
+   *  `:has()` 让位规则今天恒隐藏（探针实测 cats w=132・toc display:none），活的主人在面板里）。 */
   children: ReactNode;
   onClose: () => void;
 }) {
@@ -133,7 +141,7 @@ export default function SettingsWorkbench({ children, onClose }: {
               data-workbench-settings-toc={g.id}
               aria-current={active === g.id ? 'true' : undefined}
               onClick={() => jump(g.id, anchor)}>
-              <span className={'codicon ' + (GROUP_ICON[g.id] ?? 'codicon-settings-gear')} />
+              <span className={'codicon ' + GROUP_ICON[g.id]} />
               <span className="ide-settings-toc-label">{t(g.label)}</span>
             </button>
           );

@@ -76,6 +76,9 @@ const TID_PIN: Array<{ tid: string; files: string[]; needle?: string }> = [
   // ＝③-c 死钉）；产品侧那颗 data-testid 仍在（桌面壳门控）＝tauriMirror ①-j 钉。
   { tid: 'settings-entry', files: ['src/canvas/SettingsDock.tsx'] },
   { tid: 'settings-panel', files: ['src/canvas/SettingsPanel.tsx'] },
+  // F12／U11：r-f12 那颗活闸按「面板搜索栏让位」认第九族（摆一颗管不着屏幕上那列的框＝U5a 同款假动作），
+  // 这颗锚从此有活闸引用＝必须登记（⛔ 让闸瞎写一颗产品里没人负责的字符串）。
+  { tid: 'settings-search', files: ['src/canvas/SettingsPanel.tsx'] },
   // r195 的 set-*：SettingsPanel 模板产出（data-testid={`set-${spec.key}`} / set-err-${k}）
   { tid: 'set-compile.noFlatten', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
   { tid: 'set-sandbox.gridSize', files: ['src/canvas/SettingsPanel.tsx'], needle: 'set-${spec.key}' },
@@ -158,7 +161,9 @@ describe('R204 台账锚闸：活闸选择器纪律（#153）', () => {
     //   由 ContextMenu.tsx 钉住）——写个不存在的锚＝运行期静默超时，这里静态抓。
     //   R369/R370（#202）：explorer 右键菜单的 id 全家（explorer-new-file/new-folder/rename/delete/
     //   copy-path）住 src/app/ExplorerOps.tsx 的 menuItems——r369 那颗活闸按它认项，名单随刀涨。
-    const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx', 'src/lib/sandboxCellMenu.ts', 'src/app/ExplorerOps.tsx']
+    //   F12／U11：齿轮「管理」菜单的 id 全家（gear-settings/gear-keybindings/gear-palette/gear-files）
+    //   住 IdeShell 的 gearItems——r-f12 那颗活闸按它认项，不加这面＝闸点了颗不存在的锚、静默超时。
+    const prod = ['src/components/SandboxCanvas.tsx', 'src/canvas/CanvasApp.tsx', 'src/lib/sandboxCellMenu.ts', 'src/app/ExplorerOps.tsx', 'src/app/IdeShell.tsx']
       .map((f) => read(f)).join('\n');
     // 批次B：ConfirmDialog 已并入 QuickInput 服务层——ok/cancel 锚改钉渲染面（QuickInputLayer）。
     const dialog = read('src/app/quickInput/QuickInputLayer.tsx');

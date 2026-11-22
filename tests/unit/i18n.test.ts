@@ -174,10 +174,11 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
     expect(orphans, `英文表孤儿键（表里有、代码没人用＝漂移，删掉或补使用点）：\n${orphans.join('\n')}`).toEqual([]);
   });
   // F3 反向闸：上一颗只查 SHARED_VOCAB ⊆ EN——⛔ 没有闸查「动态键源 ⊆ SHARED_VOCAB」：新增器件/面板/
-  // 选项改了名字忘登记＝英文界面静默露中文原文且所有闸常绿。六张表直接 import 真身（⛔ 抄件漂移）。
-  it('F3：动态键源六表并集 ⊆ SHARED_VOCAB（漏登记当场红）', async () => {
+  // 选项改了名字忘登记＝英文界面静默露中文原文且所有闸常绿。七张表直接 import 真身（⛔ 抄件漂移）。
+  it('F3：动态键源七表并集 ⊆ SHARED_VOCAB（漏登记当场红）', async () => {
     const { CN_NAME, PALETTE, SANDBOX_PANEL_TITLE } = await import('../../src/lib/sandboxCatalog');
     const { WHY, SOURCE, SETTINGS_DESC } = await import('../../src/canvas/SettingsPanel');
+    const { SETTINGS_GROUPS } = await import('../../src/canvas/settingsGroups');
     const dynKeys = new Set<string>([
       ...Object.values(CN_NAME),                                        // 器件中文名（cellMenu/侧栏/画布动态插值）
       ...PALETTE.map((g) => g.group),                                   // 调色板组名
@@ -185,6 +186,7 @@ describe('i18n 完备性闸：源码 t(…) 字面量 ↔ 英文表双向对齐'
       ...Object.values(SANDBOX_PANEL_TITLE),                            // 沙盒侧栏面板标题
       ...Object.values(WHY), ...Object.values(SOURCE),                  // 设置面板校验原因/出处两表
       ...Object.values(SETTINGS_DESC),                                  // B64：设置面板每颗键一句话描述表
+      ...SETTINGS_GROUPS.map((g) => g.label),                           // F12／U11：分类族名（渲染点 t(g.label)＝TOC＋分类栏两处）
     ]);
     const missing = [...dynKeys].filter((k) => !SHARED_VOCAB.has(k));
     expect(missing, `动态键源漏登记（补进 src/i18n/index.ts 的 SHARED_VOCAB 并配 en.ts 译文；⛔ 缩本断言射程）：\n${missing.join('\n')}`).toEqual([]);
