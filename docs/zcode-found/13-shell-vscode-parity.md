@@ -49,10 +49,6 @@
 
 - 证据：`search.focus` 有 Mod+Shift+F（:121）但 Ctrl+Shift+H（Replace in Files）无命令；`terminal.new`（:172-178）无键位（VS Code Ctrl+Shift+`）；`project.openRecent`（:38-44）无键位。修法：补 `Mod+Shift+H`／`Mod+Shift+Backquote`／`Mod+R` 系。✅ **部分已修（接手批二 9d073e7）**：terminal.new 补 Mod+Shift+Backquote；替换进文件 Mod+Shift+H 与打开最近仍缺。
 
-### V2-2/V2-4 原注（接手批二前存档）
-
-- 证据（原）：`definitions.ts:53` 注「…诚实不挂」；`terminal.new` 无键位——见上两条销账。
-
 ### V2-5【P2·键位】键位编辑器缺 VS Code 进阶面
 
 - 证据：`KeybindingsView.tsx:34-172` 有搜索/改绑/冲突报名/恢复默认/复制命令 ID；缺：chord 录制、右键菜单（移除键位/改 when/按按键排序/同键组）、when 列编辑（keybindingsPage.ts:9-12 只显身份串）。修法：先补右键四项，when 编辑后置。
