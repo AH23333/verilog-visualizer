@@ -135,7 +135,7 @@
 
 ## mcpBridge.ts
 
-**X21【P3·注释谎＋并发无闸】「逐枪串行回包」注释与 void 并发派发实现不符；同靶写面并发无闸＋无连接数帽**——mcpBridge.ts:162-163/228-229 注释 vs :175 `void handleMcpLine(...).then(write)` 每枪独立并发（慢审批 540s 不挡快枪、回包可乱序）；append/patchCell 有 per-rel 链而 fs.writeTextFile 无链＝同连接两枪写同档并发 last-wins；liveConns 无帽（桌面 MAX_LIVE_CONNS=32 在册）。修法：注释改实话＋写面补链或串行＋连接数帽。
+**X21【P3·注释谎＋并发无闸】「逐枪串行回包」注释与 void 并发派发实现不符；同靶写面并发无闸＋无连接数帽**——✅ **部分已修（行级验证，2026-11-21 R524±批）**：并发连接帽落地（MAX_LIVE_CONNS=32 桌面同数＋到帽 destroy＋stderr 如实——mcpBridge.ts:200-233 注引用 X21）；注释谎半（串行回包句）与写面补链半仍开放——mcpBridge.ts:162-163/228-229 注释 vs :175 `void handleMcpLine(...).then(write)` 每枪独立并发（慢审批 540s 不挡快枪、回包可乱序）；append/patchCell 有 per-rel 链而 fs.writeTextFile 无链＝同连接两枪写同档并发 last-wins；liveConns 无帽（桌面 MAX_LIVE_CONNS=32 在册）。修法：注释改实话＋写面补链或串行＋连接数帽。
 
 > ✅ **R530 销账**（同批）：三面——①两处注释改实话（逐枪**并发**派发、慢审批 ⛔ 挡快枪、回包不保序、配对靠 id ⛔ 行序——吞吐不被一颗慢卡绑架是特性）；②`MAX_LIVE_CONNS = 32`（桌面 R456 同数）＋createServer 回调首行到帽 `sock.destroy()`＋stderr 记；③toolsFs writeSourceText 包 per-rel `writeChains`（appendChains 同形：prev.catch 接棒、finally 链尾才摘——同档两枪写各自完整零丢失；dispatch.ts 桌面桥写臂同受益）。残余注记：append 与 write 各持各的链（本批只补 write，⛔ 顺手并链改 append 既有行为面）——同档混发仍可能互踩，两壳对账批候选。证人＝r530shellTailBatch X21 两案（并发双写完整落笔／源码钉）＋变异 M3 摘接棒当场红。
 
