@@ -101,6 +101,8 @@ export const THEME_TOKENS = {
   /* Monaco 编辑器面（原 IdeShell 内联值收编；--vv-fg-editor 复用为行号激活色） */
   '--vv-fg-linenum': { dark: '#6e7681', light: '#6e7681' },
   '--vv-editor-selection': { dark: '#264f78', light: '#add6ff' },
+  /* 体验走查卷五 U1：Peek/Rename 命中高亮底——消费面旧形 var(--vscode-…,深色半透兜底)，在册后两档随动。 */
+  '--vv-bg-find-match': { dark: 'rgba(234,146,0,.4)', light: 'rgba(255,180,0,.35)' },
   /* AI 面板（原 AIPanel 内联值收编）——R500（35§3）：两档同橙 on 白底 ≈1.98 看不清
    * （HITL 审批强调色）；light 收口深琥珀 #b45309（5.03:1），dark 原橙 ⛔ 动（深底上本就够） */
   '--vv-fg-ai-approval': { dark: '#f0a35e', light: '#b45309' },
@@ -206,6 +208,20 @@ export const VSCODE_ALIASES: Readonly<Record<string, TokenName>> = {
   /* R497 P0-4（wb34）追记：源文件运行图钉（ide.css:642）——原兜底 #89d185＝绿族 →
    * --vv-fg-success（light #1a7f37 同为 VS Code 浅色绿）。 */
   '--vscode-icon-startForeground': '--vv-fg-success',
+  /* 体验走查卷五 U1 批扫对账（消费面 `var(--vscode-*, 深色兜底)` 全量比别名表——缺表项在浅色壳
+   *  即白底白字/深底深字：SettingsPanel 正文族首当其冲）。补全在册＝两档随动；
+   *  ⛔ 再留缺表洞（同款雷由 themeVscodeAliasParity 尺钉死，见 tests/unit）。 */
+  '--vscode-editor-foreground': '--vv-fg-editor',
+  '--vscode-input-foreground': '--vv-fg-editor',
+  '--vscode-textLink-foreground': '--vv-link',
+  '--vscode-list-activeSelectionBackground': '--vv-bg-list-active',
+  '--vscode-list-activeSelectionForeground': '--vv-fg-chrome',
+  '--vscode-button-secondaryForeground': '--vv-fg-chrome',
+  '--vscode-editor-findMatchHighlightBackground': '--vv-bg-find-match',
+  '--vscode-inputValidation-warningBackground': '--vv-bg-warning-banner',
+  '--vscode-charts-green': '--vv-fg-success',
+  '--vscode-settings-modifiedItemIndicator': '--vv-accent',
+  '--vscode-editorInfo-background': '--vv-editor-selection',
 };
 
 /** 产出整套令牌层的 CSS 文本（纯函数——测试可直咬，⛔ 依赖 DOM）。

@@ -193,7 +193,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           <button
             onClick={() => void stopRun()}
             title={t('停止')}
-            style={{ padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-secondary-background, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)' }}
+            style={{ padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-secondaryBackground, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)' }}
           >
             ⏹ {t('停止')}
           </button>
