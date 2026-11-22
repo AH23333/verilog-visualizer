@@ -520,7 +520,9 @@
 .vv-welcome .welcome-head { text-align: left; }
 .vv-welcome h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: 0.3px; color: var(--ide-editor-fg); }
 .vv-welcome .sub { color: var(--ide-editor-muted); margin-bottom: 28px; }
-.vv-welcome .welcome-cols { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 48px; align-items: start; text-align: left; }
+/* U7（体验走查卷五）：第二列 minmax(0,1fr)——旧形 1fr 默认 min-width:auto＝卡片网格
+   的 2×260px 内容宽反推撑爆列，AI 面板开着时右列卡片被截半（w01 截图实锤）。 */
+.vv-welcome .welcome-cols { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 48px; align-items: start; text-align: left; }
 @media (max-width: 860px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
 .vv-welcome .wsec-title { font-size: 14px; font-weight: 650; margin: 0 0 6px; color: var(--ide-editor-fg); }
 .vv-welcome .wsec + .wsec { margin-top: 24px; }
@@ -567,8 +569,9 @@
 .vv-welcome .recent-name { color: var(--ide-editor-fg); font-weight: 550; }
 .vv-welcome .recent-path { flex-basis: 100%; color: var(--ide-editor-muted); font-size: 11.5px; padding-left: 25px; overflow-wrap: anywhere; }
 .vv-welcome h2.sec { font-size: 15px; font-weight: 600; color: var(--ide-editor-fg); margin: 0 0 10px; }
-.vv-welcome .grid { display: grid; grid-template-columns: repeat(2, minmax(260px, 340px)); gap: 16px; }
-@media (max-width: 720px) { .vv-welcome .grid { grid-template-columns: minmax(260px, 92vw); } }
+/* U7：repeat(2,...) 硬两列改 auto-fill——可用宽度只装得下一颗时自动单列（⛔ 截半）。 */
+.vv-welcome .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 340px)); gap: 16px; }
+@media (max-width: 720px) { .vv-welcome .grid { grid-template-columns: minmax(240px, 92vw); } }
 .vv-welcome a.card {
   display: block;
   text-decoration: none;

@@ -108,6 +108,10 @@ const focusListeners = new Set<() => void>();
 export function registerSourceEditor(id: string, entry: SourceEditorEntry): void {
   if (!id) return;
   editors.set(id, entry);
+  // U13（体验走查卷五）：活动格的臂就绪那一刻补一发 notify——旧形只 unregister 发 notify，
+  // register 不发＝"active 事件先于 Monaco 建好"的时序缝里状态栏读数永远缺席
+  // （用户新开文件不点正文就看不到 Ln/Col/语言；探针 A/B 坐实）。
+  if (id === activeId) notifyFocus();
 }
 
 /** SourcePanel 关格/卸载注销。 */
