@@ -220,8 +220,12 @@ async function suite(page, tag, mode) {
       const pageIde = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       pageIde.on('pageerror', (e) => errors.push('[ide]' + String(e).slice(0, 150)));
       try {
-        await DH.installFakeHost(pageIde, { seedId: 'r135-' + Date.now(), tauri: true, files: { 'r135neg.v': rd('adder.v') } });
+        // U14 修（体验走查卷五）：R455 一档满幅换代后 src 节⛔ 默认在场——旧形直接 waitForFunction
+        //   30s 空等＝夹具没跟上宿主换代（A/B 坐实非 F11/U3 引入）。补两笔：status 报 projectRoot
+        //   （无工程＝侧栏树恒空）＋活动栏点「编译源码」档那颗，再等行。
+        await DH.installFakeHost(pageIde, { seedId: 'r135-' + Date.now(), tauri: true, status: { projectRoot: 'D:\\r135' }, files: { 'r135neg.v': rd('adder.v') } });
         await UI.boot(pageIde, URL_APP, { marker: 'a.card' });
+        await pageIde.click('[data-workbench-toggle-srcview]');
         // 侧栏点源码行 → 源码格（Monaco）；行名是数据值（文件名，非文案锚）
         await pageIde.waitForFunction(() => !!document.querySelector('[data-workbench-section="src"] .ide-node'), null, { timeout: 30000 });
         const row = await pageIde.evaluate(() => {
