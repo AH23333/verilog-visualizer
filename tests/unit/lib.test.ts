@@ -286,6 +286,22 @@ describe('gateSystem R157④ getBindingAudit 的 bindingsOverride（「写全配
       setActivePartBindings(null); setActiveCtxDoc(''); setPartFileSource(null);
     }
   });
+  it('U2/F11 hard 桶：无同名部件且未录入的实例也点名（file 空＝空壳）——w11 alu 三处沉默案', async () => {
+    const { getBindingAudit, setPartFileSource, setActivePartBindings, setActiveCtxDoc } = await import('../../src/lib/gateSystem');
+    const files: any[] = [{ id: 'adder.djs', name: 'adder.djs', role: 'part', kind: 'djs', graphJson: '{"cells":[]}' }];
+    const cells = [{ type: 'Subcircuit', celltype: 'ghost' }];
+    try {
+      setPartFileSource(() => files);
+      setActiveCtxDoc('main.djs');
+      setActivePartBindings({});
+      const hits = getBindingAudit(cells);
+      expect(hits.length, '旧形 `!hit continue`＝空壳实例整条吞——修后必须点名').toBe(1);
+      expect(hits[0].name).toBe('ghost');
+      expect(hits[0].file, 'hard 桶＝没有可落点的部件档').toBe('');
+    } finally {
+      setActivePartBindings(null); setActiveCtxDoc(''); setPartFileSource(null);
+    }
+  });
   it('auditRows：同层同名多实例＝一条绑定账（呈现去重——⛔ 重复行装成两条绑定还撞 pick id）', async () => {
     const { auditRows } = await import('../../src/lib/gateSystem');
     // 最小失败例（修前现场）：main.djs 里两颗 adder 实例 ⇒ getBindingAudit 逐实例各推一行

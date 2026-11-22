@@ -44,6 +44,9 @@ import { clearDraggingLeaves, isDocRel, setDraggingLeaves } from './dragOpen';
 import { copyOsFilesIntoProject, copyOutcomeLine, dropDirOfRowId, makeDropWriter } from './externalDrop';
 // 取父目录只许转发主人（r90 单主闸：⛔ 本文件再手写形状）。
 import { parentDir as parentDirOf } from '../lib/vpath';
+// U2/F11：绑定完整性观察引擎（树徽标/面板行共用一本账——装载挂钩与失效挂钩都汇这一颗）。
+import * as bindingWatch from './bindingWatch';
+import { useSyncExternalStore } from 'react';
 
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell 的 why 同款 160——⛔ import 回环，就地复制）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -132,6 +135,8 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
   const cacheRef = useRef(new Map<string, import('../lib/host/desktop').ChildrenList>());
   const [cacheEpoch, bumpCache] = useReducer((n: number) => n + 1, 0);
+  // U2/F11：绑定账订阅（版本号当快照——引擎落账即 bump，行徽标随派生重渲染）。
+  useSyncExternalStore(bindingWatch.subscribe, bindingWatch.getVersion);
   const treeApi = useRef<TreeApi<UnifiedNode> | null>(null);
   const [opReq, setOpReq] = useState<ExplorerOpRequest | null>(null);
   /** 节尾 transient 错误脸（加载失败/拖拽失败——6s 自退，ExplorerOps flash 同形）。
@@ -151,10 +156,12 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
   const fetchDir = useCallback((rel: string, force = false) => {
     if (!force && (cacheRef.current.has(rel) || inflight.current.has(rel))) return;
     inflight.current.add(rel);
-    bridgeChildrenOf(rel)
+     bridgeChildrenOf(rel)
       .then((c) => {
         inflight.current.delete(rel);
         cacheRef.current.set(rel, c);
+        // U2/F11：清单落地那一刻喂可绑域文件（引擎自己筛——⛔ 在这里判域界第二遍）。
+        bindingWatch.onDirsLoaded(rel, c.files.map((f) => f.rel));
         bumpCache();
       })
       .catch((e) => {
@@ -180,6 +187,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
   const clearAndRefetch = useCallback(() => {
     const had = [...cacheRef.current.keys()];
     cacheRef.current.clear();
+    bindingWatch.invalidateAll();   // U2/F11：整本账随缓存重开（fetchDir 落地自会再喂）
     fetchDir('', true);
     for (const k of had) if (k !== '') fetchDir(k, true);
   }, [fetchDir]);
@@ -198,6 +206,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
     }
     const dropped: string[] = [];
     for (const d of dirs) {
+      bindingWatch.dropDir(d);   // U2/F11：账先摘（重扫交给下面 fetchDir 落地再喂——⛔ 双跑）
       const pfx = d + '/';
       for (const k of [...cacheRef.current.keys()]) {
         if (k === d || k.startsWith(pfx)) { dropped.push(k); cacheRef.current.delete(k); }
@@ -555,6 +564,23 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
         <span className="ide-node-name">
           {n.data.note ? t('此目录的清单被截断——只列出前 {n} 项。', { n: n.data.noteCount ?? 0 }) : n.data.name}
         </span>
+        {/* U2/F11（用户点名「应该对未绑定完配置的文件高亮警告」）：可绑域文件行尾徽标——
+            硬未绑（实例连同名部件都没有）＝警告色红徽标；仅同名兜底未录入＝黄徽标。
+            读数主人＝bindingWatch（树/面板/画布同一本账——⛔ 这里再判一遍）。 */}
+        {(() => {
+          if (!n.isLeaf || n.data.note) return null;
+          const st = bindingWatch.statusOf(n.id.slice(2));
+          if (!st || (!st.hard && !st.auto)) return null;
+          return (
+            <span className={'ide-bind-badge ' + (st.hard ? 'ide-bind-hard' : 'ide-bind-auto')}
+              data-vv-bindwarn={st.hard ? 'hard' : 'auto'}
+              title={st.hard
+                ? t('{n} 个实例未绑定部件——右键「部件绑定…」补齐', { n: st.hard })
+                : t('{n} 个实例靠同名兜底、未录入配置——右键「写全绑定配置」可一次落齐', { n: st.auto })}>
+              <span className="codicon codicon-warning" />
+            </span>
+          );
+        })()}
       </div>
     );
   };

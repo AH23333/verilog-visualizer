@@ -118,7 +118,9 @@ export function getBindingAudit(rootCells?: any[], bindingsOverride?: Record<str
       const name = String(c.celltype);
       const ref = resolvePartRef(name, scope, ctx);
       const hit = ref ? ref.file : scoreHit(scope, name);            // strict 被拦也拿真相
-      if (!hit) continue;
+      // U2/F11（体验走查 w11 实锤）：旧形 `!hit` 直接 continue＝"连同名部件都没有"的实例
+      //  三处全沉默——画布看着对、其实那颗是空壳。现在它也点名（file:''＝hard 桶）。
+      if (!hit) { out.push({ ctx, name, file: '' }); continue; }
       // 录入判定＝裸键或该层前缀键任一在册（与展开判定同口径：表说了算才算配了）
       const covered = pb[name] !== undefined || pb[`${ctx}::${name}`] !== undefined
         || (ctx === activeCtxDoc && pb[`${activeCtxDoc}::${name}`] !== undefined);

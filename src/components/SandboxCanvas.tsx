@@ -358,10 +358,20 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (cmd !== 'auditBindings') return;
       const cells = (paperRef.current?.model.getCells() ?? []).map((c: any) => ({ type: c.get('type'), celltype: c.get('celltype') }));
       const hits = getBindingAudit(cells, docRef.current?.initialBindings ?? undefined);
+      // U2/F11：两桶分报——auto＝同名兜底未录（可一键写全）／hard＝连部件都没找到（⛔ 写全按钮
+      //  对它无意义：没部件可写，写了也是错绑。指路＝造部件或改 celltype）。
+      const autoHits = hits.filter((h) => h.file !== '');
+      const hardHits = hits.filter((h) => h.file === '');
       if (!hits.length) { showToast(t('部件绑定审计：当前画布没有靠同名兜底、未录入配置的实例。'), { timeoutMs: 3500 }); return; }
       const d = docRef.current;
-      showToast(t('部件绑定审计：{count} 个子部件实例靠同名兜底、未录入配置。', { count: hits.length }),
-        { severity: 'warn', sticky: true, action: d?.onFixBindings ? { label: t('写全配置'), run: () => { d.onFixBindings?.(hits); } } : undefined });
+      if (autoHits.length) {
+        showToast(t('部件绑定审计：{count} 个子部件实例靠同名兜底、未录入配置。', { count: autoHits.length }),
+          { severity: 'warn', sticky: true, action: d?.onFixBindings ? { label: t('写全配置'), run: () => { d.onFixBindings?.(autoHits); } } : undefined });
+      }
+      if (hardHits.length) {
+        showToast(t('部件绑定审计：{count} 个子部件实例找不到对应部件（同名部件不存在、也没录入绑定）——请先造部件档或改正实例类型。', { count: hardHits.length }),
+          { severity: 'error', sticky: true });
+      }
       // ① 总览欠账：审计此前只报数——「列出哪些绑定、点得进对应电路」才叫总览。
       // 行＝「实例名（celltype）→ 解析落点」，副题＝所在层 ctx；点行跳那颗部件档
       // （.djs＝电路格、.gate＝源码格——与快开同一路由判据）。
@@ -3688,22 +3698,36 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           </div>
         )}
         {/* R146/R150 绑定完整性提示条（doc 模式）：⚠ 未录入绑定配置的子部件实例（不管解析过没解析过，
-            实时按当前电路+绑定表审计）——「写全配置」交真相给宿主落 .verilogviz.json，写全后条自动消失。 */}
-        {doc?.onFixBindings && (() => {
-          // 「写全配置」点了没反应（2026-10-18 用户实锤）的根修：判定表直吃 **doc.initialBindings**
-          //   （宿主落表→bindingsChanged 重读→这个 state 变→本帧重算＝条立灭）——⛔ 等 effect 喂
-          //   gateSystem 那份模块快照（落后两拍，暂停仿真时条会永久冻结在旧表上）。
-          const hits = getBindingAudit((paperRef.current?.model.getCells() ?? []).map((c: any) => ({ type: c.get('type'), celltype: c.get('celltype') })), doc.initialBindings ?? undefined).map((h) => ({ ctx: h.ctx, name: h.name, file: h.file }));
-          if (!hits.length) return null;
+            实时按当前电路+绑定表审计）——「写全配置」交真相给宿主落 .verilogviz.json，写全后条自动消失。
+            U2/F11 两桶分条：auto＝同名兜底未录（蓝条＋写全钮）／hard＝连部件都没找到（红条・⛔ 写全钮——
+            没部件可写，指路＝造部件或改实例类型；w11 截图实锤旧形对 hard 全沉默）。 */}
+        {(() => {
+          const hits = getBindingAudit((paperRef.current?.model.getCells() ?? []).map((c: any) => ({ type: c.get('type'), celltype: c.get('celltype') })), doc?.initialBindings ?? undefined).map((h) => ({ ctx: h.ctx, name: h.name, file: h.file }));
+          const autoHits = hits.filter((h) => h.file !== '');
+          const hardHits = hits.filter((h) => h.file === '');
+          if (!hardHits.length && !autoHits.length) return null;
           return (
-            <div data-sb-bind-audit style={{ position: 'absolute', top: cycleWarn ? 44 : 8, left: '50%', transform: 'translateX(-50%)',
-              background: 'var(--vscode-editorInfo-background, rgba(14,99,156,0.92))',
-              color: 'var(--vscode-editorInfo-foreground, #fff)', padding: '6px 12px', borderRadius: 6,
-              fontSize: 'var(--fs-xs)', zIndex: 29, maxWidth: '84%', display: 'flex', gap: 10, alignItems: 'center',
-              boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
-              <span>⚠ {t('{count} 个子部件实例靠', { count: hits.length })}<b>{t('同名兜底')}</b>{t('解析、未录入绑定配置：')}{hits.slice(0, 4).map((h) => h.name).join(t('、'))}{hits.length > 4 ? t(' …（共 {count}）', { count: hits.length }) : ''}</span>
-              <button data-doc-fix-all onClick={() => doc.onFixBindings!(hits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit' }}>{t('写全配置')}</button>
-            </div>
+            <>
+            {hardHits.length > 0 && (
+              <div data-sb-bind-hard style={{ position: 'absolute', top: cycleWarn ? 44 : 8, left: '50%', transform: 'translateX(-50%)',
+                background: 'var(--vscode-inputValidation-errorBackground, rgba(140,30,45,0.94))',
+                color: 'var(--vscode-editorError-foreground, #f1f1f1)', padding: '6px 12px', borderRadius: 6,
+                fontSize: 'var(--fs-xs)', zIndex: 30, maxWidth: '84%', display: 'flex', gap: 10, alignItems: 'center',
+                boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
+                <span>⛔ {t('{count} 个子部件实例找不到对应部件：', { count: hardHits.length })}{hardHits.slice(0, 4).map((h) => h.name).join(t('、'))}{hardHits.length > 4 ? t(' …（共 {count}）', { count: hardHits.length }) : ''}——{t('请先造部件档或改正实例类型。')}</span>
+              </div>
+            )}
+            {doc?.onFixBindings && autoHits.length > 0 && (
+              <div data-sb-bind-audit style={{ position: 'absolute', top: (cycleWarn ? 44 : 8) + (hardHits.length ? 34 : 0), left: '50%', transform: 'translateX(-50%)',
+                background: 'var(--vscode-editorInfo-background, rgba(14,99,156,0.92))',
+                color: 'var(--vscode-editorInfo-foreground, #fff)', padding: '6px 12px', borderRadius: 6,
+                fontSize: 'var(--fs-xs)', zIndex: 29, maxWidth: '84%', display: 'flex', gap: 10, alignItems: 'center',
+                boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
+                <span>⚠ {t('{count} 个子部件实例靠', { count: autoHits.length })}<b>{t('同名兜底')}</b>{t('解析、未录入绑定配置：')}{autoHits.slice(0, 4).map((h) => h.name).join(t('、'))}{autoHits.length > 4 ? t(' …（共 {count}）', { count: autoHits.length }) : ''}</span>
+                <button data-doc-fix-all onClick={() => doc.onFixBindings!(autoHits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit' }}>{t('写全配置')}</button>
+              </div>
+            )}
+            </>
           );
         })()}
         {innerCell && (

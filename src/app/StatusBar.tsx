@@ -19,6 +19,8 @@ import { langLabel, pickLanguageInteractive, pickTabSizeInteractive, pickEolInte
 import { encodingLabel } from './fileEncoding';   // B73：编码念法唯一主人（专名原样⛔ 过 i18n）
 import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（通知中心报到/守卫）
 import { snapshotConfigProblems, subscribeConfigProblems } from './configProblems';
+// U2/F11：绑定完整性账（与问题面板同一颗 buildPanelRows 折法——计数与面板读数⛔ 打架）。
+import * as bindingWatch from './bindingWatch';
 import { narrowProblems } from './BottomPanel';
 import { countProblemsFrom } from './problemsView';   // B67：与面板同一颗折法与计数（⛔ 本地再养一份）
 import {
@@ -58,6 +60,7 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
   const [readErr, setReadErr] = useState<string | null>(null);
   useEffect(() => subscribeConfigProblems(bump), []);
+  useEffect(() => bindingWatch.subscribe(bump), []);   // U2/F11：绑定账落拍同 bump（⛔ 面板变了栏上装没看见）
   useEffect(() => {
     let live = true;
     let seq = 0;   // 乱序守卫（R500，wb34§4）：挂载读与 vv-compile-done 各自发枪——慢回包的旧档 ⛔ 盖新读
@@ -71,7 +74,7 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
     window.addEventListener('vv-compile-done', refresh);
     return () => { live = false; window.removeEventListener('vv-compile-done', refresh); };
   }, []);
-  const counts = countProblemsFrom(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []));
+  const counts = countProblemsFrom(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []), bindingWatch.panelRows());
   return (
     <button type="button" className="ide-status-item" data-workbench-status-problems
       title={readErr ? t('编译留档读不出：{e}', { e: readErr }) : t('问题（点击打开问题面板）')}

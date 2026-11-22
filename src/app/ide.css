@@ -238,6 +238,11 @@
 }
 .ide-node:hover { background: var(--ide-list-hover); }
 .ide-node .ide-node-name { overflow: hidden; text-overflow: ellipsis; }
+/* U2/F11：绑定完整性行徽标（树行尾警示——hard＝警告红・auto＝未录黄；读数主人＝bindingWatch）。 */
+.ide-bind-badge { flex: none; margin-left: 4px; display: inline-flex; align-items: center; }
+.ide-bind-badge .codicon { font-size: 13px; }
+.ide-bind-hard .codicon { color: var(--ide-error); }
+.ide-bind-auto .codicon { color: var(--ide-warning); }
 .ide-node .codicon { font-size: 16px; color: var(--ide-chrome-fg); flex: none; }
 /* R466⑦：缩进引导线（VS Code explorer 的 indent guides——每层一条 1px 竖线，画在该层 16px 带
    的中央：left = 16*i − 8，i = 1..level；条数由 UnifiedTree renderRow 按行层级渲染）。

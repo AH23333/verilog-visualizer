@@ -34,6 +34,8 @@ import {
   compileLiveText, compileLiveRunning, subscribeCompileLive, clearCompileLive,
 } from './outputChannels';
 import { subscribeNoticeHistory } from './noticeService';
+// U2/F11：绑定完整性账第三源（面板与状态栏同一颗折法——树徽标/画布提示条同这本账）。
+import * as bindingWatch from './bindingWatch';
 import { snapshotConfigProblems, subscribeConfigProblems, type ConfigProblemRow } from './configProblems';   // R417·源②：配置档告警活账
 // B14：问题面板视图层真源（统一行形/过滤/分组/过滤态 store——⛔ 本组件里再养第二份判据）。
 import {
@@ -47,7 +49,7 @@ import { copyText } from './ExplorerOps';
 import { showNotice } from './notice';
 // B31：输出自动跟尾（钉尾判据住 outputFollow.ts——⛔ tsx 里手写几何）。
 import { isAtTail, shouldFollowOnUpdate } from './outputFollow';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
 import { imeComposing } from './keyboardGuards';
@@ -175,7 +177,9 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
 
   const problems = narrowProblems(snap?.problems ?? []);
   // B67：两源统一行形走 problemsView 的 buildPanelRows（与状态栏计数同一颗折法——⛔ 这里再折一遍）。
-  const allRows = buildPanelRows(cfgRows, problems);
+  // U2/F11：第三源 bind 账——订阅版本驱动重排（panelRows() 每渲染现取＝引擎当下真值）。
+  useSyncExternalStore(bindingWatch.subscribe, bindingWatch.getVersion);
+  const allRows = buildPanelRows(cfgRows, problems, bindingWatch.panelRows());
   const counts = countBySeverity(allRows);                       // 过滤前总数（severity 钮念的数）
   const filtered = filterRows(allRows, view.query, view.showErrors, view.showWarnings);
   const groups = groupRows(filtered, view.groupMode);            // B41：模态分流（⛔ 组件里再写 if）
@@ -418,13 +422,14 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                         {g.rows.map((r, i) => (
                           <li key={i} className="vv-bp-row" data-workbench-panel-row
                             {...(r.source === 'config' ? { 'data-workbench-panel-row-config': '' } : {})}
+                            {...(r.source === 'bind' ? { 'data-workbench-panel-row-bind': '' } : {})}
                             role="button" tabIndex={0}
-                            aria-disabled={r.line === null}
-                            title={r.line === null ? t('这颗没带行号——不可跳。') : t('单击预览 · 双击打开 · Enter 同单击')}
-                            style={{ cursor: r.line === null ? 'default' : 'pointer' }}
-                            onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); }}
-                            onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); }}
-                            onKeyDown={(e) => { if (e.key === 'Enter' && r.line !== null) { e.preventDefault(); requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); } }}>
+                            aria-disabled={r.line === null && r.source !== 'bind'}
+                            title={r.line === null && r.source !== 'bind' ? t('这颗没带行号——不可跳。') : r.line === null ? t('单击打开这份文件') : t('单击预览 · 双击打开 · Enter 同单击')}
+                            style={{ cursor: r.line === null && r.source !== 'bind' ? 'default' : 'pointer' }}
+                            onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path, preview: true }); }}
+                            onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path }); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter' && (r.line !== null || r.source === 'bind')) { e.preventDefault(); if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else requestIdeOpen({ kind: 'src', path: r.path, preview: true }); } }}>
                             <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
                             <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
                             <span className="vv-bp-msg">{r.message}</span>

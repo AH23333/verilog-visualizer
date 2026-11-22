@@ -24,9 +24,12 @@ export interface PanelRow {
   line: number | null;
   message: string;
   severity: 'error' | 'warning';
-  /** 源族（config＝配置档活账／log＝编译留档）——跳法/图标细节有差时行级认这颗。 */
-  source: 'config' | 'log';
+  /** 源族（config＝配置档活账／log＝编译留档／bind＝U2/F11 绑定完整性账）——跳法/图标细节有差时行级认这颗。 */
+  source: 'config' | 'log' | 'bind';
 }
+
+/** U2/F11 bind 源族入料形（bindingWatch.panelRows() 直喂——无行号，点击＝开那颗文件）。 */
+export interface BindRowLike { path: string; message: string }
 
 /** 过滤算子：severity 开关先滤，查询串后滤（path＋message 大小写不敏感子串；空串＝全表）。 */
 export function filterRows(rows: readonly PanelRow[], query: string, showErrors: boolean, showWarnings: boolean): PanelRow[] {
@@ -85,16 +88,18 @@ export interface ConfigRowLike { path: string; line: number | null; message: str
 export interface CompileRowLike { fileName: string; line: number | null; message: string; severity: 'error' | 'warning' }
 
 /** 两族源 → 统一行（config 在前〔既有纪律〕；error 布尔 ⇄ severity 词的折法只此一份）。 */
-export function buildPanelRows(cfgRows: readonly ConfigRowLike[], compileRows: readonly CompileRowLike[]): PanelRow[] {
+export function buildPanelRows(cfgRows: readonly ConfigRowLike[], compileRows: readonly CompileRowLike[], bindRows: readonly BindRowLike[] = []): PanelRow[] {
   return [
     ...cfgRows.map((c): PanelRow => ({ path: c.path, line: c.line, message: c.message, severity: c.error ? 'error' : 'warning', source: 'config' })),
     ...compileRows.map((p): PanelRow => ({ path: p.fileName, line: p.line, message: p.message, severity: p.severity, source: 'log' })),
+    // U2/F11：绑定账第三源（默认 []＝旧两源调用方零改动兼容；面板与状态栏计数必须都喂这颗——⛔ 两读数打架）。
+    ...bindRows.map((b): PanelRow => ({ path: b.path, line: null, message: b.message, severity: 'warning', source: 'bind' })),
   ];
 }
 
 /** 状态栏与面板同一颗计数（＝buildPanelRows 后 countBySeverity——折法改了只漂一处）。 */
-export function countProblemsFrom(cfgRows: readonly ConfigRowLike[], compileRows: readonly CompileRowLike[]): { errors: number; warnings: number } {
-  return countBySeverity(buildPanelRows(cfgRows, compileRows));
+export function countProblemsFrom(cfgRows: readonly ConfigRowLike[], compileRows: readonly CompileRowLike[], bindRows: readonly BindRowLike[] = []): { errors: number; warnings: number } {
+  return countBySeverity(buildPanelRows(cfgRows, compileRows, bindRows));
 }
 
 /* ── B41：分组模态（VS Code Problems 的 Group by Severity 面） ── */
