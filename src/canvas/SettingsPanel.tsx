@@ -565,7 +565,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
                     {rs ? <div data-testid={`set-err-${k}`} style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* R245／#172：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
-                    {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('写了「{v}」而⛔ 认这一档：这一屏照旧说话', { v: langIgnored })}</div> : null}
+                    {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
                   </div>
                   </Fragment>
                 );
@@ -573,7 +573,7 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
             </div>
             {/* ignored／姿态区＝问题清单/读数（⛔ 藏问题）——只在「全部」档摆；聚焦分类＝用户点名看那组。 */}
             <div style={sec} hidden={focus !== 'all'}>
-              <div style={{ fontWeight: 600 }}>{ignored.length ? t('有 {n} 颗没认', { n: ignored.length }) : t('没认的键：0 颗')}</div>
+              <div style={{ fontWeight: 600 }}>{ignored.length ? t('有 {n} 项配置未生效', { n: ignored.length }) : t('没有未生效的配置项')}</div>
               {ignored.map((i) => (
                 <div key={i.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <code>{i.key}</code><span>{t(WHY[i.why] ?? i.why)}</span>
@@ -610,23 +610,23 @@ export default function SettingsPanel({ onClose }: { onClose: () => void }) {
         {focus === 'all' && st?.audit && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('审计通道')}</div>
-            <div>{st.audit.ready ? t('账目录在场') : t('账目录不在盘上')} · {t('审计丢账 {n} 行', { n: st.audit.lost })} · {t('在途 {n} 颗', { n: st.audit.pending })}</div>
+            <div>{st.audit.ready ? t('审计日志目录就绪') : t('审计日志目录不存在')} · {t('审计日志丢失 {n} 行', { n: st.audit.lost })} · {t('待写入 {n} 条', { n: st.audit.pending })}</div>
             {st.audit.lastError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{String(st.audit.lastError)}</div> : null}
-            <div style={{ opacity: 0.75 }}>{t('（桌面一枪一行直写，"在途"这颗恒 0——同形⛔ 同义）')}</div>
+            <div style={{ opacity: 0.75 }}>{t('（桌面版逐条直写，"待写入"通常显示 0）')}</div>
           </div>
         )}
         {focus === 'all' && st?.override && (
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('工程收窄')}</div>
-            <div>{st.override.readError ? t('那份档在场但读不成') : st.override.present ? t('那份档在场') : t('没那份档')} · {st.override.narrowed ? t('动过闸会读的字段') : t('没动过闸会读的字段')}</div>
+            <div>{st.override.readError ? t('配置文件读不出（按默认运行）') : st.override.present ? t('配置文件在场') : t('还没有配置文件')} · {st.override.narrowed ? t('改过受控字段') : t('没改过受控字段')}</div>
             {st.override.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
-            {st.override.closedSurfaces.length ? <div>{t('工程关掉了端点 {list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
-            {st.override.rejects.length ? <div>{t('那份档有 {n} 颗没认', { n: st.override.rejects.length })}</div> : null}
+            {st.override.closedSurfaces.length ? <div>{t('已按工程配置关闭：{list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
+            {st.override.rejects.length ? <div>{t('配置有 {n} 项不识别', { n: st.override.rejects.length })}</div> : null}
           </div>
         )}
-        {!st && cfg && focus === 'all' && <div style={sec}>{t('姿态读数没拿到（这轮⛔ 说它是什么）')}</div>}
+        {!st && cfg && focus === 'all' && <div style={sec}>{t('运行状态还没读到')}</div>}
         <div style={{ ...sec, opacity: 0.8 }}>
-          {t('改一颗存一颗：写进工程 .vscode/settings.json（与手编同一份店）；被拒时那行带原因。')}
+          {t('每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。')}
         </div>
         </div>{/* 右列（行面滚动列）收 */}
       </div>{/* 两栏体收 */}

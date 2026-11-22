@@ -27,14 +27,14 @@ export function nextRetryDelayMs(cur: number): number {
 }
 
 function line(s: ShellStatus | null, failed: boolean): string {
-  if (!s) return failed ? t('姿态读数：问不出（status 读取失败）') : t('正在问宿主我在哪颗壳…');
-  const shell = s.shell === 'desktop' ? t('桌面壳') : t('VS Code 壳');
-  const gates = s.gatesPresent ? t('闸账在场') : t('闸账缺席');
+  if (!s) return failed ? t('状态读不出（读取失败）') : t('正在识别运行环境…');
+  const shell = s.shell === 'desktop' ? t('桌面版') : t('VS Code 版');
+  const gates = s.gatesPresent ? t('命令闸已加载') : t('命令闸未加载');
   const bridge = s.shell === 'desktop'
     ? (s.bridgeListening
-        ? t('桥在听') + (s.pendingApprovals > 0 ? ' ' + t('· 在途审批 {n}', { n: s.pendingApprovals }) : '')
-        : t('桥待 agent 起'))
-    : (s.bridgeListening ? t('MCP 桥在听') : t('MCP 桥未起'));
+        ? t('AI 桥接就绪') + (s.pendingApprovals > 0 ? ' ' + t('· 待你审批 {n}', { n: s.pendingApprovals }) : '')
+        : t('AI 后台待命'))
+    : (s.bridgeListening ? t('MCP 桥接已连接') : t('MCP 桥接未启动'));
   // R200／#116：工程那份 `.vv/api.json` 现在在桌面也真被读了——角标要说得出它动没动。
   // ⚠ 三档下落⛔ 糊成一句：没那份档＝一句⛔ 说；有档但⛔ 改生效字段＝"没改动"（⛔ 跟着 present 就说"已收窄"，那正是 #122）；
   //   有野字段＝那颗数得上屏（"我以为裁过了"与"其实⛔ 裁过"必须分得开）。
@@ -42,22 +42,22 @@ function line(s: ShellStatus | null, failed: boolean): string {
   const parts: string[] = [shell, gates, bridge];
   // R434／#204：第三态单列一颗臂——⛔ 让它落进下面那句"没改动生效字段"（那份档明明写了收窄，
   // 只是这一枪读不动；把它说成"没改动"＝替用户把他的防线抹了）。
-  if (ov?.readError) parts.push(t('那份档在场但读不成'));
+  if (ov?.readError) parts.push(t('配置文件读不出（按默认运行）'));
   else if (ov?.present) {
     if (ov.narrowed) {
       parts.push(ov.closedSurfaces.length
-        ? t('工程关掉了端点 {list}', { list: ov.closedSurfaces.join('/') })
-        : t('工程裁窄了工具面'));
+        ? t('已按工程配置关闭：{list}', { list: ov.closedSurfaces.join('/') })
+        : t('已按工程配置收窄工具范围'));
     } else {
-      parts.push(t('工程那份档没改动生效字段'));
+      parts.push(t('工程配置未改动默认范围'));
     }
-    if (ov.rejects.length) parts.push(t('那份档有 {n} 颗没认', { n: ov.rejects.length }));
+    if (ov.rejects.length) parts.push(t('配置有 {n} 项不识别', { n: ov.rejects.length }));
   }
   // R200／#117：账本写不进去曾经只往 stderr 说话，而发版形态下那颗 stderr⛔ 读者——这里给它一张脸。
   // ⚠ 只在 `lost > 0` 时开口：桌面的 `ready` 在首行账落盘前本就是 false（一枪一行直写、⛔ 缓冲），
   // 拿它当故障喊出去＝每天起手一句假警报（扩展壳那颗 `ready` 说的是"⛔ 开户"，两壳同名字面⛔ 同义）。
   const au = s.audit;
-  if (au && au.lost > 0) parts.push(t('审计丢账 {n} 行', { n: au.lost }));
+  if (au && au.lost > 0) parts.push(t('审计日志丢失 {n} 行', { n: au.lost }));
   return parts.join(' · ');
 }
 
@@ -118,7 +118,7 @@ export function installStatusDock(): void {
     if (!document.body || host) return;
     host = document.createElement('div');
     host.setAttribute('data-vv-status', '');
-    host.textContent = t('正在问宿主我在哪颗壳…');
+    host.textContent = t('正在识别运行环境…');
     migrateIntoStatusbar();
     void refresh();
     // 三触发：审批卡上下＋agent 事件流（done 后桥多半起了）；message 形状与 agentHost 同款过滤。

@@ -586,7 +586,7 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
       {pending > 0 && (
         <div data-workbench-ai-approvals style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>
           <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} />
-          {t('{n} 颗在途审批——审批浮卡在屏幕右下角，等人在那点头。', { n: pending })}
+          {t('{n} 项待你审批——审批卡片在屏幕右下角，等你决定。', { n: pending })}
         </div>
       )}
       {note && <div style={{ marginTop: 2, overflowWrap: 'anywhere', color: note.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{note}</div>}

@@ -60,7 +60,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     // ── [1] 起手角标 ──
     await page.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && e.textContent && !/正在问/.test(e.textContent); }, { timeout: 5000 }).catch(() => { });
     const b1 = await badge();
-    if (b1 && b1.text.includes('桌面壳') && b1.text.includes('闸账在场') && b1.text.includes('桥待')) ok('[1] 角标上屏：桌面壳·闸账在场·桥待 agent 起', JSON.stringify(b1.text));
+    if (b1 && b1.text.includes('桌面版') && b1.text.includes('命令闸已加载') && b1.text.includes('AI 后台待命')) ok('[1] 角标上屏：桌面版·命令闸已加载·AI 后台待命', JSON.stringify(b1.text));
     else bad('[1] 角标缺席或文案缺料', JSON.stringify(b1));
 
     // ── [2][3] 桥在听＋在途颗数（翻 status 注入→approval 事件触发重读）──
@@ -109,10 +109,10 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
       ok('[20] 认不到的枚举照原文念（futureMode9 上屏，五句已知文案一句没冒）', rootF);
     else bad('[20] 认不到的下落被折成默认/吞掉（#145 那族回到屏幕）', JSON.stringify({ rootF, knownF }));
     await pageF.close();
-    await page2.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /桥在听/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
+    await page2.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /AI 桥接就绪/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
     const b2 = await page2.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
-    if (b2 && b2.includes('桥在听') && b2.includes('在途审批 1')) ok('[2][3] 桥在听＋在途颗数上屏', JSON.stringify(b2));
-    else bad('[2][3] 注入桥在听没翻上文案', JSON.stringify(b2));
+    if (b2 && b2.includes('AI 桥接就绪') && b2.includes('待你审批 1')) ok('[2][3] AI 桥接就绪＋待审批颗数上屏', JSON.stringify(b2));
+    else bad('[2][3] 注入 AI 桥接就绪没翻上文案', JSON.stringify(b2));
     // ── [15] R200／束23／#158：工程写了而⛔ 认的界面语言，首页那行**点得出名**（`ignored` 那句终于有出口）。
     // ⚠ 变量名带 `Lang` 前缀：这颗档后半段本就有 `page3`／`page4`（一次装载期 SyntaxError＝整档一行读数都没留下）。
     const pageLang = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -145,9 +145,9 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     page3.on('pageerror', (e) => perr.push('p3:' + String(e).slice(0, 140)));
     await DH.installFakeHost(page3, { seedId: 'r195c' + Date.now(), tauri: true, files: {}, failStatus: true });
     await UI.boot(page3, APP_URL, { marker: 'a.card' });
-    await page3.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /问不出/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
+    await page3.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /读不出/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
     const b3 = await page3.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? { t: e.textContent, s: e.getAttribute('data-vv-status') } : null; });
-    if (b3 && b3.t.includes('问不出') && b3.s === 'fail') ok('[4] status 被拒＝角标把"问不出"说上屏', JSON.stringify(b3));
+    if (b3 && b3.t.includes('读不出') && b3.s === 'fail') ok('[4] status 被拒＝角标把"读不出"说上屏', JSON.stringify(b3));
     else bad('[4] 失败态没说真话', JSON.stringify(b3));
     await page3.close();
 
@@ -166,7 +166,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await UI.boot(page4, APP_URL, { marker: 'a.card' });
     await page4.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /关掉/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
     const b4 = await page4.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
-    if (b4 && b4.includes('工程关掉了端点 mcp') && b4.includes('2 颗没认')) ok('[7] 收窄与"几颗没认"都上了角标', JSON.stringify(b4));
+    if (b4 && b4.includes('已按工程配置关闭：mcp') && b4.includes('配置有 2 项不识别')) ok('[7] 收窄与"几颗没认"都上了角标', JSON.stringify(b4));
     else bad('[7] 那份档动了生效字段而角标没说出来', JSON.stringify(b4));
     await page4.close();
 
@@ -180,9 +180,9 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
       },
     });
     await UI.boot(page5, APP_URL, { marker: 'a.card' });
-    await page5.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /桌面壳/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
+    await page5.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /桌面版/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
     const b5 = await page5.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
-    if (b5 && b5.includes('没改动生效字段') && !/收窄|裁窄/.test(b5)) ok('[8] 在场但⛔ 改生效字段＝说"没改动"，⛔ 跟着 present 喊收窄', JSON.stringify(b5));
+    if (b5 && b5.includes('工程配置未改动默认范围') && !/收窄|裁窄/.test(b5)) ok('[8] 在场但⛔ 改生效字段＝说"没改动"，⛔ 跟着 present 喊收窄', JSON.stringify(b5));
     else bad('[8] 那份空档被读成了"已收窄"（#122 那副脸回到屏幕上了）', JSON.stringify(b5));
     await page5.close();
 
@@ -202,7 +202,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await UI.boot(page6, APP_URL, { marker: 'a.card' });
     await page6.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /丢账/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
     const b6 = await page6.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
-    if (b6 && b6.includes('审计丢账 3 行')) ok('[9] 审计丢账的颗数上了角标', JSON.stringify(b6));
+    if (b6 && b6.includes('审计日志丢失 3 行')) ok('[9] 审计丢账的颗数上了角标', JSON.stringify(b6));
     else bad('[9] 丢了 3 行而屏幕上看不出来＝丢账只在 stderr 说话', JSON.stringify(b6));
     await page6.close();
 
@@ -217,7 +217,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
       },
     });
     await UI.boot(page7, APP_URL, { marker: 'a.card' });
-    await page7.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /桌面壳/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
+    await page7.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && /桌面版/.test(e.textContent || ''); }, { timeout: 5000 }).catch(() => { });
     const b7 = await page7.evaluate(() => { const e = document.querySelector('[data-vv-status]'); return e ? e.textContent : null; });
     if (b7 && !/丢账/.test(b7)) ok('[10] 零丢账＝角标不开口（ready:false 也不被当成故障）', JSON.stringify(b7));
     else bad('[10] 一颗没丢过账的通道被喊成"丢账"＝警报从此没人看', JSON.stringify(b7));
@@ -270,8 +270,8 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await openPanel(page8);
     const s1 = await panelText(page8);
     const need1 = ['工程那份文件', '.vscode/settings.json', 'agent.backend', 'aider', 'sandbox.gridSize', '20',
-      '有 2 颗没认', 'sandbox.simSpeedMs', '超出可用范围', 'sandbox.defaultBits', '不在名单里',
-      '现在答你的是', 'Aider', '本机没找到 claude', '密钥：没填', '审计丢账 2 行', '工程关掉了端点 mcp', '改一颗存一颗'];
+      '有 2 项配置未生效', 'sandbox.simSpeedMs', '超出可用范围', 'sandbox.defaultBits', '不在名单里',
+      '现在答你的是', 'Aider', '本机没找到 claude', '密钥：没填', '审计日志丢失 2 行', '已按工程配置关闭：mcp', '每改一项立即保存'];
     const miss1 = need1.filter((w) => !(s1 || '').includes(w));
     if (s1 && miss1.length === 0) ok('[11] 面板念得出出处＋当前值＋哪颗没认＋为什么', `屏幕 ${s1.length} 字`);
     else bad('[11] 面板缺这几段', 'missing=' + JSON.stringify(miss1) + ' text=' + JSON.stringify((s1 || '').slice(0, 320)));
@@ -292,7 +292,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await UI.boot(page9, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
     await openPanel(page9);
     const s2 = await panelText(page9);
-    if (s2 && s2.includes('还没有工程配置文件') && s2.includes('没认的键：0 颗') && !/有 \d+ 颗没认/.test(s2) && s2.includes('（空＝没说）'))
+    if (s2 && s2.includes('还没有工程配置文件') && s2.includes('没有未生效的配置项') && !/有 \d+ 项配置未生效/.test(s2) && s2.includes('（空＝没说）'))
       ok('[12] 全默认那档＝说"还没有工程配置文件"＋"0 颗没认"，空串念成"没说"而⛔ 编成 12', JSON.stringify(s2.slice(0, 160)));
     else bad('[12] 默认档被念歪（喊了没认的键／或把空串与默认值冒充成用户的配置）', JSON.stringify((s2 || '').slice(0, 320)));
     await page9.close();
