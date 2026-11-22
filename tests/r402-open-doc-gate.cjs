@@ -264,13 +264,30 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     // ⚠ 哪一行/什么严重度＝真值归 tests/unit/configMarks.test.ts＋cargo 那两案，本闸钉
     //   "行真上了屏・徽章真计数・点行真开到那颗档"三件活事。面板在 dockview 之外常驻
     //   （panelOpen 默认开），但照旧按 offsetParent 收窄（[12] 那课同款——防旧 DOM 假绿）。
+    // F2 修（loomy 卷二·探针定案 2026-11-22）：[13] 此前长期红的根因不在实现——[11]/[12] 那
+    // 几步走**树单击**＝预览开格（B32 single preview slot），每次换档关旧预览格，
+    // configProblems 随 close 收账（VS Code 同款语义：预览换档旧诊断消失）；[13] 却期望
+    // 4 颗档的告警**同时**在面板（≥3 行）＝断言场景与预览语义互斥（探针实锤：4 发
+    // checkConfigText 全发全回，tab 条上始终只有一颗 source 格）。修＝[13] 前把 3 颗告警
+    // 档**正式打开**（ideBus 直调 kind:'src' 不带 preview＝各开各格不换预览槽——:162
+    // welcome 直调同款；正式格 tab 在诊断在）；预览槽现住的 project.json（[12] 最后单击
+    // 那颗）走 existing 聚焦不重 publish（[12] 已入账）。api.json 那颗 [11] 拨 fail 没入
+    // 账（catch 脸）——不计入。
+    for (const cfgPath13 of ['.vv/api.grants.json', '.verilogviz.json', '.vv/project.json']) {
+      await page.evaluate((pp) => import('/src/app/ideBus.ts').then((m) => m.requestIdeOpen({ kind: 'src', path: pp })), cfgPath13);
+      await sleep(300);
+    }
     const cfgRows13 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-panel-row-config]')].filter((el) => el.offsetParent !== null).length >= 3, { timeout: 12000 });
     // R473 重锚：问题面板缺省 **按文件分组**（problemsView groupMode 'file'）——路径住组头
     // （.vv-bp-group-path），行文本只剩行号+消息。旧钉在行文本里找 `.vv/project.json`＝路径
     // 已搬家的形状。现读：组头点名那颗档 → 组内首行（点行开档的断言语义不变）。
     const projGroup13 = await page.evaluate(() => {
+      // F2①真身：R473 重锚写的 [data-workbench-panel-group-path] 是幻觉锚——BottomPanel 组头
+      // path span 只有 className .vv-bp-group-path（:413 一带），从来没有那颗 data 属性 ⇒
+      // 恒空串 ⇒ [13] 恒红（loomy 卷二「选择器查无对应 data 属性」的真身）。改 className 选择器
+      // （problemsView.test.ts .vv-bp-group-head 同款先例）。
       const g = [...document.querySelectorAll('[data-workbench-panel-group]')].find((el) => (el.textContent || '').includes('.vv/project.json') && el.offsetParent !== null);
-      return g ? (g.querySelector('[data-workbench-panel-group-path]') || {}).textContent || '' : '';
+      return g ? ((g.querySelector('.vv-bp-group-path') || {}).textContent || '') : '';
     });
     const badge13 = await page.evaluate(() => { const b = document.querySelector('[data-workbench-panel-badge]'); return b ? Number((b.textContent || '').trim()) || 0 : 0; });
     // 点行＝开到那颗档：点声明档那行 → 既有源码格 retarget＋focus（active tab 换成那颗档；
