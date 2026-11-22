@@ -9,6 +9,33 @@
 
 ---
 
+## [R544] — 2026-11-22 问题面板落行活闸批 F2（loomy-found 卷二·P1）
+
+> loomy-found 卷二 F2 一颗一批一提交（代码批 `675d0fc`＋散文批）——
+> **F2**（问题面板落行活闸 [13] 长红·P1·卷二击破序第 2 位）：r402 假浏览器
+> [13] 断言「配置档告警长成面板行（≥3 行・声明档组头在场・徽章计数）＋点行
+> 开档」长期红（`rows=false projGroup= badge=1`）。loomy 卷二留两解待探针
+> （①选择器过期／②告警没进聚合），明令「先探针分诊后动 ⛔ 盲改」。**探针三轮
+> 定案：①②都真但真身都跟猜的不一样**——①真身＝R473 重锚发明的**幻觉锚**
+> （`[data-workbench-panel-group-path]` 从未存在——BottomPanel 组头只有
+> className `.vv-bp-group-path`）⇒ projGroup 恒空串；②真身＝**断言场景与
+> 预览语义互斥**（[11]/[12] 树单击＝预览开格〔B32 single preview slot〕，
+> 换档关旧预览格＝configProblems 随 close 收账〔VS Code 同款语义〕——[13]
+> 却期望 4 档告警同时在账）。**面板/聚合实现无罪**。修①＝evaluate 选择器
+> 改 className；修②＝[13] 前 3 颗告警档 ideBus 直调 `requestIdeOpen({kind:'src'})`
+> 正式打开（不带 preview 不换预览槽——:162 welcome 直调先例）。**弯路回滚
+> 纪律**：中途按「dockview 激活切换即卸载」假设施工（clear 挪 onDidRemovePanel）
+> ——探针第二轮证伪（tabs 只 3 颗＝预览换档真关格，非激活切换卸载）——整刀
+> git checkout 回滚 ⛔ 将错就错。教训两则：**重锚必对照真源**（⛔ 凭记忆发明
+> 锚——R473 幻觉锚正身）；**「断言过分不是实现缺拍」**（F1 反面判例——本案
+> 修断言不修实现，预览语义无罪）。探针件三用三删（⛔ 入库）。r402 **16/16
+> 两跑两绿**（防 flake 复验）＋vitest **279 册 3227/3227**（平——.cjs 不进
+> vitest）＋cargo **493/0/1**（70.10s 平）＋build 0（38.82s）＋ext 0＋api:doc 0。
+> 施工档＝wb-found 91 号。**loomy 卷二击破序全清**（F1 R543＋F2 R544——
+> 两颗 P1 皆闭合；余 F5/F6/F8 小件在册）。
+
+---
+
 ## [R543] — 2026-11-22 示例画廊刷新拍批 F1（loomy-found 卷二·P1）
 
 > loomy-found 卷二 F1 一颗一批一提交（代码批 `cd7a62a`＋散文批）——
