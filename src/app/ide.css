@@ -988,6 +988,9 @@
 
 /* ── B9：键盘快捷键只读页（VS Code Keyboard Shortcuts 编辑器形——搜索框＋四列表格・行 hover） ── */
 .ide-kb { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+/* 卷八 U15（嵌入形专属）：设置壳那一格是 flex 行容器，`.ide-kb` 默认 flex:0 1 auto＝按内容宽缩成
+   546px，右侧留一条 380px 空白（开格形⛔ 这条——那里父是块级、满宽本来就成立）。 */
+[data-workbench-settings-keybindings] > * { flex: 1 1 auto; min-width: 0; }
 .ide-kb-head { flex: none; padding: 8px 12px 4px; }
 .ide-kb-search {
   width: 100%; box-sizing: border-box; background: var(--ide-input); border: 1px solid var(--ide-border);

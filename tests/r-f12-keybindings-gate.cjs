@@ -74,6 +74,20 @@ const rectOf = async (page, sel) => page.evaluate((s) => {
     ok('[2c] 面板搜索栏让位（摆管不着屏幕上那列的框＝假动作）', !(await page.$('[data-testid="settings-search"]')));
     ok('[2d] 快捷键自己的搜索框在场（主人组件那颗＝KeybindingsView 真锚）', !!(await page.$('[data-workbench-keybindings-search]')));
     ok('[2e] 行面让位（settings-panel 根⛔ 拆・只是当前值段不画）', !!(await page.$('[data-testid="settings-panel"]')));
+    // 体验轨巡检 2026-11-22（卷八 U15）：[2] 那颗量的是**外层 wrapper**——wrapper 926×2766 而脸只有
+    //   546 宽、整张摊在壳的外栏上，它照样绿＝判据比主人宽。三臂各钉一维几何读数：
+    //   脸吃满栏／外栏⛔ 代滚／表体自己是滚动主人（sticky 列头的主人只有它——外栏滚＝标题翻起来就跑）。
+    const geo2 = await page.evaluate(() => {
+      const wrap = document.querySelector('[data-workbench-settings-keybindings]');
+      const face = document.querySelector('[data-workbench-keybindings]');
+      const body = document.querySelector('[data-workbench-keybindings-body]');
+      const pane = wrap && wrap.parentElement;
+      const px = (el) => (el ? { w: Math.round(el.getBoundingClientRect().width), h: Math.round(el.getBoundingClientRect().height) } : null);
+      return { wrap: px(wrap), face: px(face), pane: px(pane), paneOvf: pane ? pane.scrollHeight - pane.clientHeight : null, bodyOvf: body ? body.scrollHeight - body.clientHeight : null };
+    });
+    ok('[2f] 脸吃满右栏（⛔ 按内容宽缩成半幅・右侧留一条空白）', !!geo2.face && !!geo2.wrap && geo2.face.w >= geo2.wrap.w * 0.9, JSON.stringify(geo2));
+    ok('[2g] 壳的外栏⛔ 代表滚动（整张摊上去＝列头失去滚动主人）', !!geo2.pane && geo2.paneOvf <= 4, 'paneOvf=' + geo2.paneOvf + ' pane=' + JSON.stringify(geo2.pane));
+    ok('[2h] 表体自己是滚动主人（行真能滚・sticky 列头有主人）', !!geo2.bodyOvf && geo2.bodyOvf > 20, 'bodyOvf=' + geo2.bodyOvf);
 
     console.log('[3] 表可用＝搜得动（同一颗过滤真源）');
     const n0 = await kbRows();

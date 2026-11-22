@@ -517,8 +517,10 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         <div style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
         {/* F12／U11：第九族＝**同一颗主人组件**（IdeShell 递进来的 `<KeybindingsView/>`）长在活的那副
             导航的右栏里；行面（当前值／两族独立节／姿态三段）整段让位＝点谁看谁，VS Code 同行为。 */}
+        {/* 高度给**定值**而⛔ minHeight：minHeight:100% 会被 89 行的内容顶到 2766px，滚动落到壳的外栏上
+            ＝表体自己不滚、sticky 列头翻起来跑掉（卷八 U15・活证 r-f12 [2g][2h]）。 */}
         {focus === 'keybindings' && keybindingsFace !== undefined && (
-          <div data-workbench-settings-keybindings style={{ display: 'flex', minHeight: '100%' }}>{keybindingsFace}</div>
+          <div data-workbench-settings-keybindings style={{ display: 'flex', height: '100%' }}>{keybindingsFace}</div>
         )}
         {!cfg && focus !== 'keybindings' && <div style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
         {cfg && focus !== 'keybindings' && (

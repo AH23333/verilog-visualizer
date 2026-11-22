@@ -120,7 +120,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
           </button>
         )}
       </div>
-      <div className="ide-kb-body">
+      <div className="ide-kb-body" data-workbench-keybindings-body>
         <table className="ide-kb-table">
           <thead>
             <tr>
