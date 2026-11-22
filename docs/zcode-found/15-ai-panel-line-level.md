@@ -54,6 +54,8 @@
 
 **R9【A3 处方细化】三臂 watchdog 落点**：挂点 agent.rs:730（spawn 后先套 `process::assign_kill_on_close_job`＝一并兑现 A39，再起 watchdog 线＋读循环每行拨表）；软帽＝无输出 300s 且 `approval::pending_count()==0`（审批感知——挂着卡等人是合法静默）；硬帽 30min；收口＝Job terminate 整树＋emit error。侧证：540s fail-closed 已在（approval.rs:31），帽须＞540s×2。
 
+**✅ 对账（2026-11-22·R541 后）**：处方**未实施仍有效**——claude 臂现读无 Job Object、无 watchdog（挂死只能用户手停），处方价值不变。机制引用全数现读成立：`assign_kill_on_close_job` 在 process.rs:57（agent_oc.rs:247 sidecar 臂同款已用——claude 臂照抄即可）、`pending_count()` approval.rs:286、540s 侧证 approval.rs:31 恰确（软硬帽大小关系 300s<18min<30min 自洽）。行号漂移重钉：挂点 spawn 现读 **agent.rs:1002**（thread::spawn :952、NDJSON 读循环 :1019-1060——「每行拨表」落点现成，R3/R4 读行纪律已在）。
+
 ### agent_oc.rs（opencode 臂）
 
 **R10【05-P2-3 时序补全·重复标注】write_locked 锁死的具体时序**：sidecar stdin 读者注册在 waitServerReady(30s)＋会话建/恢复＋名册(4s) 之后＝冷启动最长 ~45s 无消费者；prompt＋现场块 >64KB 管缓冲（prompt 无帽 R6）时 agent_oc.rs:426 write_all 阻塞持 OC 锁——期间审批应答/停止钮/models/checkpoints/下轮 ensure 全堵。修法照 05 号档（term.rs:469 先取柄后写）。
@@ -73,6 +75,8 @@
 ### approval.rs
 
 **R18【设计注·A12 扩展位】verdict 域现状与 per-tool 记忆落点**：verdict 词表＝allow/deny/session/permanent（resolve_choice:256 词表门）；扩展＝choices 加 session_tool/permanent_tool 两词（三选一卡机制现成）＋记忆表照 OUTSIDE_SESSION 同构（mcpserver.rs:2159-2182）＋判读位在 handle_line_inner:4720 needs_approval 处先查记忆再弹卡；**边界钉死**：记忆只豁免静态 requiresApproval，工程外三档闸/灾难黑名单/契约加严⛔ 可被记忆越过（否则「永久允许写 a.v」漂移成「永久允许工程外写」）。
+
+**✅ 对账（2026-11-22·R541 后）**：设计注**未实施仍有效**——session_tool/permanent_tool 仍不在词表＝扩展位仍空。引用现读核验：词表 allow/deny/session/permanent 在 **approval.rs:272**（resolve_choice :271 词表门——原记 :256 漂 15 行）；OUTSIDE_SESSION 记忆表 **mcpserver.rs:2159-2181**（原记 2159-2182 仍准）；判读位 handle_line_inner 现读 **:4636**、needs_approval 赋值 **:4742**（原记 :4720 漂 ~22 行——机制引用不变，「先查记忆再弹卡」落点即此格）。边界钉死条款与 OUTSIDE_SESSION 三档闸的现结构仍自洽。
 
 ### agent_checkpoint.rs
 
