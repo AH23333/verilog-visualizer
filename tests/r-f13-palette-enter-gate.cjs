@@ -1,9 +1,11 @@
-// r-f13-palette-enter-gate：U16「命令面板敲完名字按 Enter 没反应」活闸（真页面・假宿主・headless）
-// 缺陷形状（loomy 卷八 §三）：CommandPalette 是 shouldFilter={false}＋自家过滤——cmdk 因此不再管
-//   「把首行置为选中」，清单一换、选中值就没人接。屏幕上＝敲完命令名按回车什么都没发生（面板还开着、
-//   格没开、零报错），只有按 ↓ 再回车才成。命令模与文件模同一颗 Dialog ⇒ 首次使用招牌手势全家中招。
+// r-f13-palette-enter-gate：命令面板「选中值→Enter」这条招牌手势的活闸（真页面・假宿主・headless）
+// U16（loomy 卷八 §三）：shouldFilter={false}＝过滤由自家做，而 cmdk 换选中只在"同一族内"接得住——
+//   清单一换、选中值就没人接。屏幕上＝敲完命令名按回车什么都没发生（面板还开着、格没开、零报错），
+//   只有按 ↓ 再回车才成。命令模与文件模同一颗 Dialog ⇒ 首次使用招牌手势全家中招。
+// U17（loomy 卷九 §四・[6] 那一族）：`#工程符号` 索引在途时清单里只有那颗状态行（run 空转），
+//   自家把它选上＝按 Enter 面板关掉却什么都没干＝假动作上了招牌手势。
 // 判据读 DOM 选中信号（cmdk 1.1.1 发的是 data-selected/aria-selected——⛔ 认 data-active，那颗名字
-//   是旧版形状，量到恒缺＝假红）。
+//   是旧版形状，量到恒缺＝假红）；不可落锤那一维读 aria-disabled。
 // 跑法：node tests/r-f13-palette-enter-gate.cjs
 const path = require('path');
 const { spawn } = require('child_process');
@@ -34,6 +36,7 @@ const palRead = (page) => page.evaluate(() => {
     selected: sel.length,
     first: items.length ? items[0].getAttribute('data-workbench-palette-item') : null,
     selectedId: sel.length === 1 ? sel[0].getAttribute('data-workbench-palette-item') : null,
+    firstDisabled: items.length ? items[0].getAttribute('aria-disabled') : null,
     firstText: items.length ? (items[0].textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) : null,
     emptyShown: !!em && getComputedStyle(em).display !== 'none',
   };
@@ -125,8 +128,45 @@ const tabs = (page) => page.evaluate(() => [...document.querySelectorAll('.dv-ta
     const t5 = await tabs(page);
     ok('[5d] 文件模 Enter 真开那颗文件（.dv-tab 长出 uart_tx.v）', t5.some((x) => /uart_tx\.v/.test(x)), 'tabs=' + JSON.stringify(t5));
 
-    console.log('[6] 卫生');
-    ok('[6] 全程零 pageerror', perr.length === 0, perr.slice(0, 2).join(' | '));
+    console.log('[6] 「#工程符号」索引在途＝状态行⛔ 是颗能关掉面板的假动作（卷九 §四 U17）');
+    // 状态行只在"索引在途"那一档在场，真宿主里那是毫秒级窗口——⛔ 拿机器快慢赌读数：仪器侧把假宿主的
+    // RPC 回执整体压慢（`window.__vvState.replyDelayMs` 运行时可拨・unset＝0），让那一档稳稳挂在屏上。
+    await page.evaluate(() => { window.__vvState.replyDelayMs = 1200; });
+    ok('[6a] Mod+P 重开＝在打手势的那条线上', await openFilePalette());
+    await page.fill('[data-workbench-palette] input', '');
+    await sleep(250);
+    await page.type('[data-workbench-palette] input', '#top', { delay: 30 });
+    await sleep(1100);
+    const r6b = await palRead(page);
+    ok('[6b] 索引在途＝状态行真在场（rows=1・首行＝goto-wsymbol:loading・⛔ 空脸谎称「没有匹配」）', r6b.rows === 1 && r6b.first === 'goto-wsymbol:loading', JSON.stringify(r6b));
+    ok('[6c] 状态行按 cmdk disabled 让路（屏幕上说得出它⛔ 可落锤）', r6b.firstDisabled === 'true', 'aria-disabled=' + r6b.firstDisabled);
+    ok('[6d] 索引在途＝零选中（⛔ 让招牌手势落在空转件上）', r6b.selected === 0 && r6b.selectedId === null, JSON.stringify({ rows: r6b.rows, sel: r6b.selectedId, selected: r6b.selected }));
+    const t6Before = await tabs(page);
+    await page.keyboard.press('Enter');
+    await sleep(500);
+    ok('[6e] 在途按 Enter＝面板仍开（⛔ 关掉面板演「有反应」＝假动作）', !!(await page.$('[data-workbench-palette="files"]')), JSON.stringify(await palRead(page)).slice(0, 96));
+    // 放开回执＝索引落地。正件两臂走"索引已就绪"的常轨（重开重打・不在 [6e] 那块现场上接力——
+    // 旧脸下 Enter 已把面板关掉，接力读数只会把一颗缺陷报成五颗红，分不出维度）。
+    await page.evaluate(() => { window.__vvState.replyDelayMs = 0; });
+    await closeShell();
+    await openFilePalette();
+    await page.fill('[data-workbench-palette] input', '');
+    await sleep(250);
+    await page.type('[data-workbench-palette] input', '#top', { delay: 30 });
+    await sleep(500);
+    let r6f = null;
+    const t6 = Date.now();
+    // 等的是「手势真落锤」那一副清单（⛔ 只问"不是 loading"——空查询/文件常轨都满足那颗＝判据比主人宽）
+    while (Date.now() - t6 < 20000) { r6f = await palRead(page); if (/^goto-wsymbol:/.test(r6f.first || '') && r6f.first !== 'goto-wsymbol:loading') break; await sleep(200); }
+    ok('[6f] 索引落地＝首行换成真符号・且恰一颗选中', !!r6f && /^goto-wsymbol:/.test(r6f.first || '') && r6f.selected === 1 && r6f.firstDisabled === 'false', JSON.stringify(r6f));
+    await page.keyboard.press('Enter');
+    await sleep(2500);
+    const t6After = await tabs(page);
+    ok('[6g] 工程符号 Enter 真开那颗文件（top.v 那颗 tab 从⛔ 在场到在场）', !t6Before.some((x) => /top\.v/.test(x)) && t6After.some((x) => /top\.v/.test(x)), 'before=' + JSON.stringify(t6Before) + ' after=' + JSON.stringify(t6After));
+    await closeShell();
+
+    console.log('[7] 卫生');
+    ok('[7] 全程零 pageerror', perr.length === 0, perr.slice(0, 2).join(' | '));
     console.log(`== r-f13-palette-enter: PASS ${pass} / FAIL ${fail} ==`);
     if (fail) process.exitCode = 1;
   } catch (e) { console.log('FATAL ::', String(e).slice(0, 200)); process.exitCode = 1; } finally { await browser.close().catch(() => { }); server.kill('SIGTERM'); }

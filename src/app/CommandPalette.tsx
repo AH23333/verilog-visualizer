@@ -40,6 +40,8 @@ export interface PaletteItem {
   keybinding?: string;
   /** toggle 类命令的勾态（registry.isChecked 投影——palette 呈现的真数据）。 */
   checked?: boolean;
+  /** 状态行（进度／提示）：画在清单里但⛔ 可落锤——cmdk `disabled` ＋自家选中名单都跳过它。 */
+  disabled?: boolean;
   /** MRU 权重（数据源侧烘好；rank 与 fuzzyScore 同池——见 quickOpen.ts）。 */
   weight?: number;
   run: () => void;
@@ -188,7 +190,7 @@ export default function CommandPalette(props: {
   const wsItems: PaletteItem[] | null = !wsQuery ? null
     : !wsActive ? null
     : wsIdx === null
-      ? [{ id: 'goto-wsymbol:loading', group: t('工程符号'), title: t('正在盘点工程符号…'), run: () => { /* 状态行——⛔ 假动作 */ } }]
+      ? [{ id: 'goto-wsymbol:loading', group: t('工程符号'), title: t('正在盘点工程符号…'), disabled: true, run: () => { /* 状态行——⛔ 假动作（disabled＝Enter／点击／↑↓ 三面都不落它） */ } }]
       : wsRankD!.items;
   // B78：「>命令」手势（files 模专属——与 commands 模同一数据源〔props.commands〕；
   //  '>' 光杆＝全列命令 MRU 序〔「最近使用的命令排前面」的落点〕）。首字符与 '@'/'#'/':' 互斥。
@@ -220,15 +222,17 @@ export default function CommandPalette(props: {
   const groups = groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? cmdItems ?? unified);
   // R551·U16（卷八 §三）：shouldFilter={false}＝过滤由自家做，而 cmdk 换选中只在"同一族内"接得住——
   // 整族被键入挤出清单时，选中值悬在已卸载的那颗上，屏幕上＝敲完命令名按 Enter 什么都没发生（只有先
-  // 按 ↓ 才成）。选中值收回自家受控：可见清单一换就把选中落到首行，零行时置空（⛔ 让 Enter 抓一颗没有的），
+  // 按 ↓ 才成）。选中值收回自家受控：可见清单一换就把选中落到**首个可落锤行**（R552·U17＝disabled 的状态行
+  // 不进名单），零行时置空（⛔ 让 Enter 抓一颗没有的），
   // 关窗即弃（⛔ 上一趟选的颗偷偷跟回下一趟——文件模与命令模共用同一份 state，跟得回来就成了第二副脸）。
+  // 交回 cmdk 的"没选中"用空串收口：它的受控同步写的是 `if (value !== undefined)`，递 undefined＝"没说"＝旧值赖在店里。
   const [active, setActive] = useState<string | undefined>(undefined);
-  const visibleIds = groups.flatMap((g) => g.items.map((i) => i.id));
-  const visibleKey = visibleIds.join('\u0002');
+  const selectableIds = groups.flatMap((g) => g.items.filter((i) => !i.disabled).map((i) => i.id));
+  const visibleKey = selectableIds.join('\u0002');
   useEffect(() => {
     if (!props.open) { if (active !== undefined) setActive(undefined); return; }
-    if (active !== undefined && visibleIds.includes(active)) return;
-    const next = visibleIds[0];
+    if (active !== undefined && selectableIds.includes(active)) return;
+    const next = selectableIds[0];
     if (next !== active) setActive(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deps 吃 open＋visibleKey（＝"清单换了没"的真源）；带上 active 会把 ↓ 选中的那颗当场拽回首行
   }, [props.open, visibleKey]);
@@ -256,8 +260,8 @@ export default function CommandPalette(props: {
       className="vv-palette"
       data-workbench-palette={props.mode}
       shouldFilter={false}
-      value={active}
-      onValueChange={setActive}
+      value={active ?? ''}
+      onValueChange={(v) => setActive(v || undefined)}
       loop
     >
       {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
@@ -270,6 +274,7 @@ export default function CommandPalette(props: {
               <Command.Item
                 key={item.id}
                 value={item.id}
+                disabled={item.disabled}
                 onSelect={() => { props.onClose(); item.run(); }}
                 data-workbench-palette-item={item.id}
                 {...(item.checked ? { 'data-workbench-palette-checked': 'true' } : {})}

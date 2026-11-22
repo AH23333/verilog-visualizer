@@ -75,9 +75,11 @@ async function installFakeHost(page, seed) {
       if (s.tauri) { for (const cb of subs) cb({ payload }); return; }
       window.dispatchEvent(new MessageEvent('message', { data: payload }));
     };
+    // 回执延迟运行时可拨（`window.__vvState.replyDelayMs`・unset＝0＝逐字旧形）：r-f13 [7] 要问的是
+    // 「索引在途那一档屏幕上画了什么」，真宿主里那是毫秒级窗口——⛔ 拿机器快慢赌读数。
     const reply = (id, data, err) => setTimeout(() => emit(
       err ? { vvh: 'res', id, ok: false, error: err } : { vvh: 'res', id, ok: true, data },
-    ), 0);
+    ), s.replyDelayMs || 0);
     // 落盘名算法照抄宿主：无扩展名补 `.djs`（dispatch 的 copyToSandbox / importLegacyData 分支）
     const withDjs = (n) => (/\.[A-Za-z0-9]+$/.test(n) ? n : `${n}.djs`);
     // ── R290／#191 尾腿：假宿主照**同一张网的样子**留版（槽＝`.vv/snapshots/<seq>/<rel>`＋`index.jsonl`）。
