@@ -4,7 +4,8 @@
 - 口径：**绝对只读**；产品心脏面（历史回归最多发区——r18 undo 栈断/r33 粘贴命名/R454 五视图连带都在这）的下一层；防重复基线＝01/13/15/16 号档＋KNOWN_ISSUES_2026-11-08；已修不重报＝r18 三链/R33 闸锚/R483 分帧/R476 折叠跳过/R478 间隔判据/R480 RCE 关阀
 - 方法：SandboxCanvas.tsx 3804 行全读＋Canvas.tsx 1200 行＋九件 lib/canvas 辅助（viewBatching/sandboxLoad/sandboxSerialize/subcircuit/gateSystem/cellMirror/sandboxDrc/simClock/autoRecompile）＋新内核五件（graphModel/graphAnalysis/graphCdc/graphTiming/graphImpact/graphDrc/graphHierarchy/graphExpr/circuitsEdit/circuitsPatch）＋protocol.rs 的 Rust 镜像（circuits_patch_core/circuits_edit_core/graph_static_ports/graph_cdc_reply）
 - **本版更新：R517 销账注记（2026-11-20）**——在岗代理已把本档 **C1-C5 五条 P2 全部施工销账**（P2 清零；R517 一批一提交 `eb5a071`，变异九刀 M1-M9 全红全还原净；施工档＝wb-found 64 号）：①五条 P2 各收账留批号；②总评两段注记（faithful 缺角已补、挂死类负向夹具已按「内联合成档直钉」落地）；③排期建议 1-3 勾销。余 P3 × 7（C6-C12）在册（C6 未随 C1 顺手——不同 handler，归 P3 批）
-- **总计 12 条：P2 × 5（C1-C5，R517 全销），P3 × 7（C6-C12）**
+- **本版更新：R541 销账注记（2026-11-22）**——在岗代理已把本档 **C6-C12 七条 P3 全部施工销账**（P3 清零；R541 一批一提交 `7811b5c`，变异十一刀全红全还原净；施工档＝wb-found 88 号）：①七条 P3 各收账留批号；②排期建议 4 勾销。**本档 12 条全销结案。**
+- **总计 12 条：P2 × 5（C1-C5，R517 全销），P3 × 7（C6-C12，R541 全销）——12 条全销结案**
 
 ## 总评（画布引擎总体判断）
 
@@ -54,23 +55,37 @@
 
 ## P3（7 颗）
 
-**C6【P3·陈旧闭包】方向键微移步长吃旧 gridSize**——大 effect onKey :2411 捕获 effect 帧的 gridSize（settings 不在 big-effect deps）⇒ 改网格后步进仍是旧值直到切档。r18「settings→闭包」家族第三条（这次是 stale 读数不是断栈）；修法同款（settingsStore 现值或 gridSizeRef）。
+**C6【P3·陈旧闭包】方向键微移步长吃旧 gridSize** ✅（R541 销）——大 effect onKey :2411 捕获 effect 帧的 gridSize（settings 不在 big-effect deps）⇒ 改网格后步进仍是旧值直到切档。r18「settings→闭包」家族第三条（这次是 stale 读数不是断栈）；修法同款（settingsStore 现值或 gridSizeRef）。
 
-**C7【P3·持久化缺口】z 序（置顶/置底）既不序列化也不入撤销栈**——serializeCellsOf 白名单无 z、loadCells 不还原、bringToFront（SandboxCanvas.tsx:1276-1284）改 toFront/toBack 后连 commit 都不调；重开/undo＝层序回潮。参照：白名单「同源对齐」纪律（R11.1）漏了这一格。
+**✅ R541 销账**：SandboxCanvas.tsx onKey `const gs = gridSizeRef.current; const step = e.shiftKey ? gs * 4 : gs;`（ref 现值当帧新鲜——修法同款落地）。尺＝r541sandboxSmall.test.ts 静态锚两钉（not-match 旧形 `\? gridSize \* 4 : gridSize`＋match `const gs = gridSizeRef\.current;`；组件面 node 无 jsdom 走 r523p3Batch6 先例）＋变异 M-C6（step 回裸 gridSize→静态红）。
 
-**C8【P3·数据丢失】Memory memdataInit 序列化 256 字硬帽静默截断**——sandboxSerialize.ts:76 `Math.min(1<<abits, 256)`；MemPortsModal 可建 abits>8（512+ 字）存储器，第 256 字后内容在存盘/undo 快照里整段消失重建回 x 无提示。参照：R28 链修了有→无，没修长→短。
+**C7【P3·持久化缺口】z 序（置顶/置底）既不序列化也不入撤销栈** ✅（R541 销）——serializeCellsOf 白名单无 z、loadCells 不还原、bringToFront（SandboxCanvas.tsx:1276-1284）改 toFront/toBack 后连 commit 都不调；重开/undo＝层序回潮。参照：白名单「同源对齐」纪律（R11.1）漏了这一格。
 
-**C9【P3·旁路】R502 simSpeed 接线不钳 5–200 量纲**——SandboxCanvas.tsx:2991-2994 canvas push 直写店无范围/量化校验；≤800 器件 0/负数照直进 setInterval。触发：agent 发 `simSpeed {ms:0}`＝R475 症状在钳制地板之下回潮。修法：接臂过 simClock 同一颗尺。
+**✅ R541 销账**：三面一收——sandboxSerialize.ts 白名单带 `z: c.get('z')`（order/memdataInit 后）；sandboxLoad.ts 三分支还原（Subcircuit/generic `if (c.z != null) try { cell.set('z', c.z); } catch {}`、wire `if (c.z != null) linkArgs.z = c.z;`——joint.js Wire 走构造参数非 set）；bringToFront 尾补 `commitRef.current();`（快照比对去重，无变更不推栈）。尺＝r541sandboxSmall serialize/load 各一案（mkCell/mkPaper 假件＋fake digitaljs.cells.Wire 记 args）＋bringToFront 静态锚＋变异 M-C7a/b/c 三刀（a＝白名单 undefined→serialize 红；b＝`&& false` 旁路 generic z set→load 红；c＝摘 commit→静态红——**初跑不红**，正则 `[\s\S]*?` 泄漏跨到 setProp 的 commitRef，收紧为块段先截后断言才红＝静态锚纪律教训入档）。
 
-**C10【P3·残留】window 级调试钩卸载不清＋日志数组只增不减**——`__sandboxPaper/__sandboxCircuit/…/__sandboxDrc`（:1693-1816）cleanup 不置空（卸载后指向已 remove 的 paper＝QC 探针假读数）；`__restoreLog/__flushLog`（sandboxCatalog.ts:320/367）push 永不收敛。参照：01 #20 `__vvTermProbe` 同族先例。
+**C8【P3·数据丢失】Memory memdataInit 序列化 256 字硬帽静默截断** ✅（R541 销）——sandboxSerialize.ts:76 `Math.min(1<<abits, 256)`；MemPortsModal 可建 abits>8（512+ 字）存储器，第 256 字后内容在存盘/undo 快照里整段消失重建回 x 无提示。参照：R28 链修了有→无，没修长→短。
 
-**C11【P3·静默半败】部件改名撞名时引用已重写、文件却没改名＝全库实例静默改绑到别人的实现**——gateSystem.ts renamePartDef :374-390 先改写全库引用落盘、:404-407 才改文件名且撞名**静默跳过**；调用方 toast 只报重写计数＝成功脸。触发：adder 与 adder2 并存→adder2 改名 adder→原指 adder2 的实例全部静默改吃 adder 实现。修法：改名入口先查重（编译模式/文件系统都有唯一性闸，这条旁路没有）。
+**✅ R541 销账**：`const nWords = 1 << Math.min(16, Number(c.get('abits')) || 2);`——摘 256 硬帽；帽改 abits 上限 16（＝UI 校验上限，防手改档恶值 1<<30 溢出），abits≤16 的 65536 字全量进快照。尺＝r541sandboxSmall 两案（abits=10→1024 字全量、abits=20→65536 字封帽）＋变异 M-C8（回 256 帽→两案红）。
 
-**C12【P3·词表洞】patchCell 的 set.type 收词表外任意类型——画布装载静默丢器件，graph.read 与画布两脸分裂**——两翼同形只拒 `''`/`'Wire'`（TS circuitsPatch.ts:110-115/Rust :9037-9041），`set.type:'Bff'` 落盘；graph.read 里它还在、画布 loadCells 对未知类型 return null 静默跳行（SandboxCanvas.tsx:713-714）⇒ 器件消失而 agent 视角一切正常。修法：set.type 借 EDIT_CELL_TYPES 同一份词表（circuitsEdit.ts:25 现成）。
+**C9【P3·旁路】R502 simSpeed 接线不钳 5–200 量纲** ✅（R541 销）——SandboxCanvas.tsx:2991-2994 canvas push 直写店无范围/量化校验；≤800 器件 0/负数照直进 setInterval。触发：agent 发 `simSpeed {ms:0}`＝R475 症状在钳制地板之下回潮。修法：接臂过 simClock 同一颗尺。
+
+**✅ R541 销账**：simClock.ts 新 `export function quantizeSimSpeedMs(ms)`（round(ms/STEP)*STEP 量化＋min(MAX, max(MIN, q))——5–200ms/5ms 档位，先钳后取整与滑条投影同帖）；SandboxCanvas simSpeed case 校验 `typeof ms === 'number' && Number.isFinite(ms)` 后 `settingsStore.setSandboxSettings({ simSpeedMs: quantizeSimSpeedMs(ms) })`。尺＝simClock.test.ts C9 describe 7 断言（三档位取整＋双界钳制＋NaN/Infinity 折地）＋接线静态锚＋变异 M-C9（quantize 直返 ms→describe 红）。
+
+**C10【P3·残留】window 级调试钩卸载不清＋日志数组只增不减** ✅（R541 销）——`__sandboxPaper/__sandboxCircuit/…/__sandboxDrc`（:1693-1816）cleanup 不置空（卸载后指向已 remove 的 paper＝QC 探针假读数）；`__restoreLog/__flushLog`（sandboxCatalog.ts:320/367）push 永不收敛。参照：01 #20 `__vvTermProbe` 同族先例。
+
+**✅ R541 销账**：cleanup 块（partSourceRef 置 null 后）内置空七钩 `__sandboxPaper/__sandboxCircuit/__sandboxSelection/__sandboxExport/__sandboxGates/__sandboxHistory/__sandboxDrc = null;`；sandboxCatalog.ts 新 `export const LOG_CAP = 200; export function pushCappedLog(log, entry)`（push 后 splice 超帽丢最旧），restoreMemoryData 四处＋flushStaleQueue 三处 `log.push` 全改收口（七处一颗函数，第八处落进来帽语义自动继承）。尺＝r541sandboxSmall pushCappedLog 案＋cleanup 静态锚＋变异 M-C10a/b 两刀（a＝`if (false)` 旁路 splice→红；b＝`__sandboxPaper = undefined`→静态红）。
+
+**C11【P3·静默半败】部件改名撞名时引用已重写、文件却没改名＝全库实例静默改绑到别人的实现** ✅（R541 销）——gateSystem.ts renamePartDef :374-390 先改写全库引用落盘、:404-407 才改文件名且撞名**静默跳过**；调用方 toast 只报重写计数＝成功脸。触发：adder 与 adder2 并存→adder2 改名 adder→原指 adder2 的实例全部静默改吃 adder 实现。修法：改名入口先查重（编译模式/文件系统都有唯一性闸，这条旁路没有）。
+
+**✅ R541 销账**：撞名**先**查（`const fname` 算好后 `if (sandboxStore.list().some((o) => o.id !== id && o.name === fname)) return -1;`——引用一字不动），尾部 `sandboxStore.rename(id, fname)` 必行（⛔ 半做是病根——先查后动才是诚实的失败脸）；调用方 SandboxCanvas :3105 后补 `if (n < 0) { showToast(t('部件「{name}」已存在——改名未执行，引用未动', { name: base })); return; }`（en.ts :330 后对应英文键）。尺＝r541sandboxSmall 两案（memLS() stub localStorage：撞名 -1 引用未改＋不撞名 n=1 落账）＋变异 M-C11（撞名闸挪回尾部静默跳＝旧形完整复原→撞名案红）。
+
+**C12【P3·词表洞】patchCell 的 set.type 收词表外任意类型——画布装载静默丢器件，graph.read 与画布两脸分裂** ✅（R541 销）——两翼同形只拒 `''`/`'Wire'`（TS circuitsPatch.ts:110-115/Rust :9037-9041），`set.type:'Bff'` 落盘；graph.read 里它还在、画布 loadCells 对未知类型 return null 静默跳行（SandboxCanvas.tsx:713-714）⇒ 器件消失而 agent 视角一切正常。修法：set.type 借 EDIT_CELL_TYPES 同一份词表（circuitsEdit.ts:25 现成）。
+
+**✅ R541 销账**：两翼同位同文案 reject——circuitsPatch.ts import EDIT_CELL_TYPES，Wire 检查后补 `if (set.type !== undefined && !EDIT_CELL_TYPES.includes(String(set.type))) return reject('BAD_ARGS', 'set.type 词表外类型「…」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）')`；protocol.rs patch_cell 同位（`if let Some(Value::String(t)) = s.get("type")` + `!EDIT_CELL_TYPES.contains(&t.as_str())`——Rust const 本在 :9359，借表 ⛔ 抄第二份）。正当用例（IO 翻转 Input↔Output、Constant↔Clock）恰被词表覆盖；改门类型（Xor→Or）走 circuits.edit 整链语义。夹具重钉（circuitsPatchFixtures.json——夹具「钉现行语义」，语义本批有意变更随刀重钉）：「patch 单键 type（Xor→Or）」ok 案改「BAD_ARGS：set.type=Or 词表外」reject 案＋新增「patch 单键 type（Input→Output·IO 翻转）」ok 案（receipt changed.type from Input to Output、counts 12/12/0、basis sha `e2a03359…`）。尺＝circuitsPatch.test.ts ② 写穿语义＋③ r1b 'Bff'/r1c 'Or' 文案逐字锚＋变异 M-C12/M-C12R 两刀（TS `&& false` 旁路→夹具①＋文案③红；Rust `if false &&` 旁路→cargo parity FAILED）。
 
 ## 修复排期建议
 
 1. ~~**C2/C5（P2·挂死/烧穿双翼同补）**：cdc visited Set＋staticPorts 行数帽——各一行、两翼同补；附带补「限时杀超时」型负向夹具（夹具网对挂死类结构性失明）~~ ✅ R517 销
 2. ~~**C3/C4（P2·faithful 缺角）**：Subcircuit 外壳行字段还原＋Annotation attrs 显式带回——r18 家族最后两个缺角~~ ✅ R517 销
 3. ~~**C1（P2·陈旧闭包）**：openBlankMenu 收进 canvasPushRef 形状（C6 同颗顺手）~~ ✅ R517 销（C6 未顺手，归 P3 批）
-4. **P3 归批**：C7 z 序序列化·C8 memdata 帽随 abits·C9 simSpeed 过尺·C11 改名查重·C12 词表借 EDIT_CELL_TYPES
+4. ~~**P3 归批**：C7 z 序序列化·C8 memdata 帽随 abits·C9 simSpeed 过尺·C11 改名查重·C12 词表借 EDIT_CELL_TYPES~~ ✅ R541 销（C6-C12 七颗一批一提交——18 号档 12 条全销结案）

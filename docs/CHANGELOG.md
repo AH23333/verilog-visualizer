@@ -9,6 +9,65 @@
 
 ---
 
+## [R541] — 2026-11-22 SandboxCanvas 小件批 C6-C12（zcode-found 18 号档批二·P3 清零）
+
+> zcode-found 18 号档「SandboxCanvas 小件批」七颗 P3 一批一提交（代码批 `7811b5c`＋散文批）
+> ——**本批销 C6-C12，18 号档 P3 清零——12 条全销**（P2 × 5 C1-C5 R517 销；P3 × 7 C6-C12 R541 销）：
+> **C6**（方向键步长吃旧 gridSize）：onKey 捕获 effect 帧的 gridSize（settings 不在
+> big-effect deps）⇒ 改网格后步进仍旧值直到切档（r18「settings→闭包」家族第三条）。
+> 修＝`const gs = gridSizeRef.current; const step = e.shiftKey ? gs * 4 : gs;`（ref 现值当帧新鲜）。
+> **C7 三面**（z 序〔置顶/置底〕不持久不入栈）：serializeCellsOf 白名单无 z、loadCells
+> 不还原、bringToFront 改 toFront/toBack 后连 commit 都不调 ⇒ 重开/undo 层序回潮。
+> 修＝白名单带 `z: c.get('z')`；loadCells 三分支还原（Subcircuit/generic
+> `cell.set('z', c.z)`、wire 走构造参数 `linkArgs.z = c.z`——joint.js Wire 不走 set）；
+> bringToFront 尾补 `commitRef.current();`（快照比对去重，无变更不推栈）。
+> **C8**（memdata 序列化 256 字硬帽静默截断）：`Math.min(1<<abits, 256)`——abits>8 的
+> 存储器第 256 字后内容在存盘/undo 快照里整段消失。修＝
+> `const nWords = 1 << Math.min(16, Number(c.get('abits')) || 2);`（摘 256 硬帽；帽改
+> abits 上限 16＝UI 校验上限，防手改档恶值——65536 字全量进快照）。
+> **C9**（simSpeed 接线不钳 5–200 量纲）：canvas push 直写店无范围/量化校验，
+> `{ms:0}`/负数照直进 setInterval。修＝simClock.ts 新
+> `export function quantizeSimSpeedMs(ms)`（round/STEP 量化＋min(MAX, max(MIN, q))
+> ——5–200ms/5ms 档位与滑条投影同帖）；SandboxCanvas simSpeed case 校验 finite 后过尺落店。
+> **C10**（调试钩卸载不清＋日志数组只增不减）：window 级七钩
+> （`__sandboxPaper/__sandboxCircuit/__sandboxSelection/__sandboxExport/__sandboxGates/
+> __sandboxHistory/__sandboxDrc`）cleanup 不置空（卸载后指向已 remove 的 paper＝QC 探针
+> 假读数）；sandboxCatalog 日志 push 永不收敛。修＝cleanup 块内置空七钩＋sandboxCatalog.ts
+> 新 `LOG_CAP = 200`/`pushCappedLog`（push 后 splice 超帽丢最旧），restoreMemoryData
+> 四处＋flushStaleQueue 三处 push 全改收口。
+> **C11**（改名撞名静默半败）：renamePartDef 先改写全库引用落盘、尾部才改文件名且撞名
+> **静默跳过** ⇒ adder2 改名 adder＝原指 adder2 的实例全部静默改吃 adder 实现。修＝撞名
+> **先**查（`sandboxStore.list().some((o) => o.id !== id && o.name === fname)` 命中
+> `return -1`——引用一字不动），尾部 `sandboxStore.rename` 必行；调用方 n<0 toast
+> 「部件「{name}」已存在——改名未执行，引用未动」（en.ts 对应键）。
+> **C12 两翼**（patchCell set.type 收词表外任意类型）：两翼同形只拒 `''`/`'Wire'`
+> （TS circuitsPatch.ts/Rust protocol.rs）⇒ `set.type:'Bff'` 落盘、graph.read 里还在、
+> 画布 loadCells 对未知类型静默跳行＝器件消失而 agent 视角一切正常。修＝借
+> EDIT_CELL_TYPES 同一份词表（circuitsEdit.ts:25 正本 Input/Output/Constant/Clock，
+> ⛔ 抄第二份）两翼同位同文案 reject（「set.type 词表外类型「{t}」——只认
+> Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）」）。
+> 夹具重钉（circuitsPatchFixtures.json）：「patch 单键 type（Xor→Or）」ok 案改
+> 「BAD_ARGS：set.type=Or 词表外」reject 案＋新增「patch 单键 type（Input→Output·IO
+> 翻转）」ok 案（receipt changed.type from Input to Output、basis sha `e2a03359…`）。
+> 尺＝vitest 新册 r541sandboxSmall 11 案（C7 serialize/load z 各一案〔假件＋fake
+> digitaljs.cells.Wire 记 args〕/C8 两案〔abits=10→1024、abits=20→65536〕/C10
+> pushCappedLog/C11 两案〔memLS() stub localStorage——撞名 -1 引用未改＋不撞名落账〕/
+> 静态锚四案〔组件面 node 无 jsdom——C6 not-match 旧形＋match ref 形、C7 bringToFront
+> 块段内 match commitRef、C9 match 接线、C10 match cleanup 置空〕）＋simClock.test.ts
+> C9 describe 7 断言＋circuitsPatch.test.ts Input→Output 写穿语义＋r1b/r1c 文案逐字锚。
+> 变异十一刀全红全还原净（M-C6 step 回裸 gridSize→静态红；M-C7a z 白名单 undefined→
+> serialize 红；M-C7b `&& false` 旁路 generic z set→load 红；M-C7c 摘 bringToFront
+> commit→静态红〔初跑不红——正则 `[\s\S]*?` 泄漏跨到 setProp 的 commitRef，收紧为
+> 块段先截后断言才红〕；M-C8 回 256 帽→两案红；M-C9 quantize 直返 ms→simClock 红；
+> M-C10a `if (false)` 旁路 splice→红；M-C10b `= undefined`→静态红；M-C11 撞名闸挪回
+> 尾部静默跳＝旧形完整复原→撞名案红；M-C12 TS `&& false` 旁路→夹具①＋文案③红；
+> M-C12R Rust `if false &&` 旁路→cargo parity FAILED）。cargo 493/0/1（88.98s，无新增
+> 测试函数——Rust C12 reject 面由既有 parity 夹具流验证）＋vitest 277 册 3215/3215
+> （3203 基线 → +1 册 +12 案）＋build 0（57.97s——首跑 TS6133 未用参数 `_` 前缀收口后
+> 绿）＋ext build 0＋api:doc 0。施工档＝wb-found 88 号。
+
+---
+
 ## [R540] — 2026-11-22 闭包镜像批 E3-E6（zcode-found 19 号档批四·P3 清零）
 
 > zcode-found 19 号档「闭包镜像批」四颗 P3 一批一提交（代码批 `bbfc2f5`＋散文批）
