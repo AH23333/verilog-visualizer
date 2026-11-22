@@ -275,7 +275,10 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     return { surface: surface as 'ui' | 'rpc' | 'mcp', subject: 'ui', interactive: true };
   };
 
-  it('每一枪的真回包必须落进声明的某一格（键名集＋枚举字面串）', async () => {
+  // ⛔ 吃 vitest 那颗 5s 默认帽：本臂 seeded 起壳后真打满 CALLS 名册，读数＝单跑 1166ms／全量 281 档并跑
+  //   那一跑落到 6250ms（2026-11-22 现测）——帽是仪器前置而⛔ 判据（判据＝键名集与枚举字面串比对），
+  //   预算给到 20s＝实测的三倍余量，涨了要在收摊读数里点名。
+  it('每一枪的真回包必须落进声明的某一格（键名集＋枚举字面串）', { timeout: 20000 }, async () => {
     await bootSeeded();
     const { executeTool } = await import('../../extension/src/toolRegistry');
     const fails: string[] = [];

@@ -23,7 +23,10 @@ const fmt = (label: string, xs: number[]): string => {
 };
 
 describe('扩展壳性能基线（打数⛔ 断言）', () => {
-  it('激活构成：import＋activate ×5', async () => {
+  // ⛔ 吃 vitest 那颗 5s 默认帽：五拍每拍都 `vi.resetModules()` 重 import 整颗扩展 bundle（transform
+  //   在这一档最贵）。读数＝单跑 1369ms／全量并跑整档 16324ms（2026-11-22 现测）。本格⛔ 断言只打数，
+  //   帽纯粹是仪器前置，故给到 20s；真要治本＝降 transform 重复成本，另案登记（见 CHANGELOG 本批）。
+  it('激活构成：import＋activate ×5', { timeout: 20000 }, async () => {
     const rows: string[] = [];
     for (let i = 0; i < 5; i++) {
       vi.resetModules();
