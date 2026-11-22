@@ -96,3 +96,13 @@
 - **C5 行级复核属实**：graphModel.ts:34 `GRAPH_PORT_ROWS_CAP = 4096`＋:140/:168/:177 建造期帽（n 元门 Math.min 同数）＋「帽只咬垃圾档（真实 Mux sel ≤12）；截断后回包帽带 truncated 旗兜底」——注释引用「C5·R517」＝施工纪律在案
 - **销账台账（本轮）**：C2/C5 → R517（18 号档两颗 P2 同批清）；连带确认 17-M9 root_rel_of 段界**仍未加**（0 命中）——M 系残量在册
 - **轮换抽验（17/18 号档切片）**：M9 段界 0·C7 z 序列化 0·C11 改名查重未核——**仍开放维持**
+
+## 本次快照：HEAD `a04a2e0`（R536 docs，代理静默中）· 2026-11-22 第十六轮
+
+- **区间增量**：无新提交——但轮换抽验命中**扩展壳四颗已被修复**（行级验证全属实，销账入 20/21 号档）：
+  - X11：deactivate(): Thenable<number> { return flushAudit().catch(() => 0); }——关窗审计缓冲不再丢
+  - X13：package.json contributes.commands 补 verilogViz.auditFlush（category Verilog Visualizer）——「排障手催」承诺兑现
+  - X17：compilePanel.ts import closureSignature（两壳共主）＋const sig = closureSignature(job) 指纹闸——同一闭包重复保存全价重推闭合
+  - W16：bindingPanel onDidAccept catch → showErrorMessage（绑定未写入）——IIFE 静默死根治（R524 批，21 号档销账注记在案）
+- **销账台账（本轮）**：X11/X13/X17 → 20 号档销账；W16 → 21 号档销账
+- **滚动状态**：代理静默约 2h（接近接手阈值）；本轮四颗销账后开放总量约 170 条

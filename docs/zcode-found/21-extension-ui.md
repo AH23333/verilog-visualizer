@@ -93,7 +93,7 @@
 
 ### bindingPanel.ts
 
-**W16【P3·点了没反应】QuickPick onDidAccept 的写回 IIFE 无 try：bindings.set 失败＝unhandled rejection，弹窗停在二级清单零反馈**——bindingPanel.ts:231-246 全臂无 catch（对照 validateBindingTarget 失败路径 :234 有 showErrorMessage）；executeTool 失败抛 ToolError（20 号档 X3 实证）。触发：绑定写回撞盘错/表锁/只读→选完部件回车→picker 原地不动零反馈。参照：交互回执闭环——成功回清单、失败留原级＋一句人话（:234 现成同款）。
+**W16【P3·点了没反应】QuickPick onDidAccept 的写回 IIFE 无 try：bindings.set 失败＝unhandled rejection，弹窗停在二级清单零反馈**——✅ **已修（R524，在岗代理销账注记在案）**：IIFE catch → showErrorMessage（绑定未写入：{err}）——bindingPanel.ts:231-246 全臂无 catch（对照 validateBindingTarget 失败路径 :234 有 showErrorMessage）；executeTool 失败抛 ToolError（20 号档 X3 实证）。触发：绑定写回撞盘错/表锁/只读→选完部件回车→picker 原地不动零反馈。参照：交互回执闭环——成功回清单、失败留原级＋一句人话（:234 现成同款）。
 
 > ✅ **R524 销账**（提交 `5b5ca31`）：IIFE 尾 `.catch((e) => void showErrorMessage(t('绑定未写入：{err}', { err: toolErrText(e) })))`——单数 err 新键与 validateBindingTarget 的 `{errs}` 复数键**两键分立**（⛔ 复用 toolFailToast 会拼「绑定未写入失败」病句）。证人＝r524receiptBatch W16 行为案 1（装载后转受限驱动写回拒单→红字含 bindings.set——两级 QuickPick 真驱动：一级选实例 accept 进二级、二级选部件 accept 起写回 IIFE）＋源码钉 1；变异 M6 当场红。
 

@@ -86,7 +86,7 @@
 
 > ✅ **R527 销账**（提交 `900903f`）：三颗 void 逐颗补 `.catch`（watcher 改盘臂／保存臂／画布 ready 补推臂）——失败经 toolErrText 拼因上脸（重编译两臂共用 `自动重编译失败：{err}`、补推臂 `补推挂起的编译单失败：{err}`）。证人＝r527lifecycleBatch X10 源码钉（三臂 .catch＋共用键两现＋toolErrText 三臂在场）＋变异 M2 摘 watcher 臂 catch 当场红。
 
-**X11【P3·审计丢失窗】deactivate 空体：内存审计缓冲（30 行/5s）不 flush，关窗即丢**——extension.ts:550 空体；apiAudit 头注「内存缓冲＋批量整写」；C7 预落账只兜 sys.exec/sys.reloadHost 两颗。触发：agent 打一发 fs.writeTextFile→5s 内关窗→**那次写盘没有账**（审计纪律最在乎的「写了没留证」）。修法：deactivate 补一发 flushAudit（一行）。
+**X11【P3·审计丢失窗】deactivate 空体：内存审计缓冲（30 行/5s）不 flush，关窗即丢**——✅ **已修（R524±，2026-11-22 行级验证）**：deactivate(): Thenable<number> { return flushAudit().catch(() => 0); }——extension.ts:550 空体；apiAudit 头注「内存缓冲＋批量整写」；C7 预落账只兜 sys.exec/sys.reloadHost 两颗。触发：agent 打一发 fs.writeTextFile→5s 内关窗→**那次写盘没有账**（审计纪律最在乎的「写了没留证」）。修法：deactivate 补一发 flushAudit（一行）。
 
 > ✅ **R527 销账**（提交 `900903f`）：deactivate 不再空体——返回 `flushAudit().catch(() => 0)` 的 thenable（宿主会等＝写入窗口争取到），30 行/5s 阈值内的缓冲行关窗前催落盘。证人＝r527lifecycleBatch X11 行为案（auditToolCall 一行进缓冲→盘上无档→deactivate 返回 1→trace-*.jsonl 里落的就是那颗 res.ping）＋变异 M3 复辟空体当场红。
 
