@@ -60,6 +60,9 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
    // 体验轨 U11/F12：快捷键作设置壳第九族活闸（22 格——活的那副分类栏长出那颗・表真占位・行面与搜索栏
    //   让位・齿轮预选落同一扇壳⛔ 另开窗・两栏⛔ 同屏）。
    'r-f12-keybindings-gate',
+   // 体验轨卷九 U16：命令面板选中值活闸（键入后恰有一行选中・Enter 真落锤・空脸⛔ 抓假项・↓ 导航照旧・
+   //   命令模与文件模同一颗 Dialog＝17 格）。
+   'r-f13-palette-enter-gate',
   // R421／批次⑫-A：资源管理器拖拽活闸（拖移收口＝renamePath 落盘＋源行消失；真壳那半由
   //   tauri.conf dragDropEnabled:false 配置钉合证——workbenchChrome①/ideShell① 钉在 vitest）。
   'r421-explorer-drag-gate',

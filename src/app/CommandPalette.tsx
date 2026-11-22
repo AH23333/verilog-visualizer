@@ -218,6 +218,20 @@ export default function CommandPalette(props: {
     ...unifiedSymbolD!.items,
   ];
   const groups = groupPaletteItems(wsItems ?? symbolItems ?? lineItems ?? cmdItems ?? unified);
+  // R551·U16（卷八 §三）：shouldFilter={false}＝过滤由自家做，而 cmdk 换选中只在"同一族内"接得住——
+  // 整族被键入挤出清单时，选中值悬在已卸载的那颗上，屏幕上＝敲完命令名按 Enter 什么都没发生（只有先
+  // 按 ↓ 才成）。选中值收回自家受控：可见清单一换就把选中落到首行，零行时置空（⛔ 让 Enter 抓一颗没有的），
+  // 关窗即弃（⛔ 上一趟选的颗偷偷跟回下一趟——文件模与命令模共用同一份 state，跟得回来就成了第二副脸）。
+  const [active, setActive] = useState<string | undefined>(undefined);
+  const visibleIds = groups.flatMap((g) => g.items.map((i) => i.id));
+  const visibleKey = visibleIds.join('\u0002');
+  useEffect(() => {
+    if (!props.open) { if (active !== undefined) setActive(undefined); return; }
+    if (active !== undefined && visibleIds.includes(active)) return;
+    const next = visibleIds[0];
+    if (next !== active) setActive(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deps 吃 open＋visibleKey（＝"清单换了没"的真源）；带上 active 会把 ↓ 选中的那颗当场拽回首行
+  }, [props.open, visibleKey]);
   // C3：当前展示路的截断真数 → 诚实注（与 groups 同一颗 ?? 链选路——⛔ 两张嘴）。
   const truncNote = wsItems
     ? truncationNote(wsIdx === null ? [] : [{ label: t('工程符号'), shown: wsItems.length, total: wsRankD!.total }])
@@ -242,6 +256,8 @@ export default function CommandPalette(props: {
       className="vv-palette"
       data-workbench-palette={props.mode}
       shouldFilter={false}
+      value={active}
+      onValueChange={setActive}
       loop
     >
       {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
