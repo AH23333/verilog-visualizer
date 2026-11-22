@@ -175,7 +175,8 @@ describe('G10：overlayAnnotations 还 noteFontScale/noteUserSized（行为案�
     const ser = noLineComments(read('../../src/lib/sandboxSerialize.ts'));
     const load = noLineComments(read('../../src/lib/sandboxLoad.ts'));
     expect(ser).toMatch(/cell\.noteFontScale = Number\(c\.get\('noteFontScale'\)\)/);
-    expect(load).toMatch(/cell\.set\('noteFontScale', Number\(c\.noteFontScale\)\)/);
+    // R542（F9 吞错收口）重钉：裸 set 旧形改 setTracked（语义不变——失败从静默改记账）。
+    expect(load).toMatch(/setTracked\(cell, 'noteFontScale', Number\(c\.noteFontScale\), c\)/);
   });
 });
 

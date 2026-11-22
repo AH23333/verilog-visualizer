@@ -30,6 +30,23 @@ export interface LoadCellsOptions {
    * redo 永远丢（r18[8] 2→1→1 实测）。faithful=true＝内部图直吃快照 subcircuitGraph。
    */
   faithful?: boolean;
+  /**
+   * F9（loomy-found 卷三·P2）：吞错面收口——本文件原先 20 处 `try { set(...) } catch {}`
+   * 把属性还原失败全静默（真源字段 celltype/net 丢失＝materialize/审计/表解断链的
+   * 「看着对其实丢」，R168 载入版）。现在每处失败记一条 LoadLoss，载入完成时聚合
+   * 交给调用方（开档路径 toast 一句＋明细进控制台；undo/redo 高频路径 console.warn
+   * 防 toast 刷屏）。不传＝零行为变化（渐进接线）。
+   */
+  onLoss?: (losses: LoadLoss[]) => void;
+}
+
+/** F9：一次属性/连线还原失败的记账（kind 区分器件字段 vs 连线构造；id/type 供定位） */
+export interface LoadLoss {
+  kind: 'cell' | 'wire';
+  field: string;
+  id?: string;
+  type?: string;
+  error?: string;
 }
 
 /**
@@ -44,7 +61,7 @@ export interface LoadCellsOptions {
  *   两处各写一个数字早晚会对不上。
  */
 
-function migrateMirror(saved: any, cell: any): boolean {
+function migrateMirror(saved: any, cell: any, losses?: LoadLoss[]): boolean {
   const m = saved?.mirror;
   if (!m || typeof m !== 'object') return false;
   const ver = Number(saved?.mirrorVer || 0);
@@ -57,7 +74,12 @@ function migrateMirror(saved: any, cell: any): boolean {
     local = swap ? { h: !!m.v, v: !!m.h } : { h: !!m.h, v: !!m.v };
     if (!local.h && !local.v) local = null;
   }
-  try { cell?.prop?.('mirror', local); } catch { /* ignore */ }
+  // F9：prop 失败＝镜像标记没落上（applyMirror 随后读不到 ⇒ 镜像静默丢）——记账。
+  try {
+    cell?.prop?.('mirror', local);
+  } catch (e) {
+    losses?.push({ kind: 'cell', field: 'mirror', id: saved?.id != null ? String(saved.id) : undefined, type: saved?.type != null ? String(saved.type) : undefined, error: e instanceof Error ? e.message : String(e) });
+  }
   return !!local;
 }
 
@@ -73,6 +95,23 @@ export function loadCells(
   const Graph = (paper.model as any).constructor;
   const { idMap, dx = 0, dy = 0, scope = '', faithful = false } = opts;
   const mapId = (id: any) => (idMap && id != null && idMap.has(String(id))) ? idMap.get(String(id)) : id;
+  // F9（loomy-found 卷三）：吞错聚合账——每处「还原失败」记一条，载入完成时交调用方
+  // （⛔ 全静默旧形：真源字段丢失＝「看着对其实丢」，R168 载入版病理）。
+  const losses: LoadLoss[] = [];
+  const lossMeta = (c: any): { id?: string; type?: string } => ({
+    id: c?.id != null ? String(c.id) : undefined,
+    type: c?.type != null ? String(c.type) : undefined,
+  });
+  const setTracked = (cell: any, field: string, v: unknown, c: any) => {
+    try { cell.set(field, v); } catch (e) {
+      losses.push({ kind: 'cell', field, ...lossMeta(c), error: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  const applyMirrorTracked = (cell: any, c: any) => {
+    try { applyMirror(cell, paper); } catch (e) {
+      losses.push({ kind: 'cell', field: 'mirror-apply', ...lossMeta(c), error: e instanceof Error ? e.message : String(e) });
+    }
+  };
   const cellMap = new Map<string, any>();
   for (const c of saved.cells || []) {
     // 兼容旧格式：有 source+target 的是 wire，跳过
@@ -113,16 +152,17 @@ export function loadCells(
       if (subExtra.mirror) subArgs.mirror = subExtra.mirror;
       const sub = new digitaljs.cells.Subcircuit(subArgs);
       paper.model.addCell(sub);
-      if (c.angle) try { sub.set('angle', c.angle); } catch {}
-      if (c.label != null) try { sub.set('label', c.label); } catch {}
-      if (c.order != null) try { sub.set('order', c.order); } catch {}
+      // F9：外壳行字段还原失败记账（旧形 `catch {}` 全静默）
+      if (c.angle) setTracked(sub, 'angle', c.angle, c);
+      if (c.label != null) setTracked(sub, 'label', c.label, c);
+      if (c.order != null) setTracked(sub, 'order', c.order, c);
       // R541·C7（18 号档）：z 序还原——serialize 带 z，这里不还原＝置顶/置底重开即回潮。
-      if (c.z != null) try { sub.set('z', c.z); } catch {}
+      if (c.z != null) setTracked(sub, 'z', c.z, c);
       if (cid) cellMap.set(cid, sub);
       // 镜像重挂（下方通用路径 migrateMirror+applyMirror 同款）：构造期带 mirror，
       // 锚点/attrs/图形体的落地靠 applyMirror；旧档屏幕语义迁移需要 angle 已 set（上面先设）。
-      const subMirrored = migrateMirror(c, sub);
-      if (subMirrored) { try { applyMirror(sub, paper); } catch { /* ignore */ } }
+      const subMirrored = migrateMirror(c, sub, losses);
+      if (subMirrored) applyMirrorTracked(sub, c);
       continue;
     }
     // 构造期参数按 deviceParams 的清单整体传入：这些字段 digitaljs 在
@@ -155,27 +195,29 @@ export function loadCells(
       // 会触发 change:bits 重建端口（如 Display7 8位→1位），连线随之位宽 warning，
       // 而 digitaljs 在 warning 时会 stop 整个引擎（R28 根因链最后一环）
       const portManaged = ['Display7', 'Memory', 'BusGroup', 'BusUngroup', 'BusSlice'].includes(c.type);
-      if (c.bits != null && !portManaged) try { cell.set('bits', c.bits); } catch {}
-      if (c.net != null) try { cell.set('net', c.net); } catch {}
-      if (c.label != null) try { cell.set('label', c.label); } catch {}
-      if (c.celltype != null) try { cell.set('celltype', c.celltype); } catch {}
-      if (c.propagation != null) try { cell.set('propagation', c.propagation); } catch {}
-      if (c.size) try { cell.set('size', c.size); } catch {}
-      if (c.angle) try { cell.set('angle', c.angle); } catch {}
-      if (c.initial != null) try { cell.set('initial', c.initial); } catch {}
-      if (c.order != null) try { cell.set('order', c.order); } catch {}
+      // F9：全部字段还原失败记账（真源字段 celltype/net/bits 的丢失＝表解/审计/位宽
+      // 断链的静默病根——「看着对其实丢」；视觉小件一并记，明细在调用方手里分级）。
+      if (c.bits != null && !portManaged) setTracked(cell, 'bits', c.bits, c);
+      if (c.net != null) setTracked(cell, 'net', c.net, c);
+      if (c.label != null) setTracked(cell, 'label', c.label, c);
+      if (c.celltype != null) setTracked(cell, 'celltype', c.celltype, c);
+      if (c.propagation != null) setTracked(cell, 'propagation', c.propagation, c);
+      if (c.size) setTracked(cell, 'size', c.size, c);
+      if (c.angle) setTracked(cell, 'angle', c.angle, c);
+      if (c.initial != null) setTracked(cell, 'initial', c.initial, c);
+      if (c.order != null) setTracked(cell, 'order', c.order, c);
       // R541·C7（18 号档）：z 序还原——与 Subcircuit 分支同格（serialize 带 z）。
-      if (c.z != null) try { cell.set('z', c.z); } catch {}
+      if (c.z != null) setTracked(cell, 'z', c.z, c);
       // 注释「用户手动拉过尺寸」标记（见 sandboxSerialize 同侧注释）：丢了它，重开后
       // 一提交文字就会把用户拉好的盒子重新贴小。
-      if (c.noteUserSized) try { cell.set('noteUserSized', true); } catch {}
-      if (Number(c.noteFontScale) > 0) try { cell.set('noteFontScale', Number(c.noteFontScale)); } catch {}
+      if (c.noteUserSized) setTracked(cell, 'noteUserSized', true, c);
+      if (Number(c.noteFontScale) > 0) setTracked(cell, 'noteFontScale', Number(c.noteFontScale), c);
       cellMap.set(cid ?? cell.id, cell);
       // 镜像翻转（R99→R100 模型级镜像）：mirror 在构造期名单里（ctorParams 已带上），
       // 但锚点/attrs/图形体的落地要靠 applyMirror 重挂——这里必须调，否则存盘重开镜像消失。
       // paper 传下去做 body 内文本的字形回正。
-      const mirrored = migrateMirror(c, cell);
-      if (mirrored) { try { applyMirror(cell, paper); } catch { /* ignore */ } }
+      const mirrored = migrateMirror(c, cell, losses);
+      if (mirrored) applyMirrorTracked(cell, c);
     }
   }
   for (const c of saved.cells || []) {
@@ -205,6 +247,11 @@ export function loadCells(
       if (c.z != null) linkArgs.z = c.z;
       const link = new digitaljs.cells.Wire(linkArgs);
       paper.model.addCell(link);
-    } catch { /* skip broken link */ }
+    } catch (e) {
+      // F9：连线构造失败记账（旧形 `/* skip broken link */` 全静默＝画布少线无因可查）。
+      losses.push({ kind: 'wire', field: 'link', ...lossMeta(c), error: e instanceof Error ? e.message : String(e) });
+    }
   }
+  // F9：载入完成一次性聚合上报（无丢 ⛔ 回调——「正常路径零噪音」同款纪律）。
+  if (losses.length && opts.onLoss) opts.onLoss(losses);
 }

@@ -17,13 +17,16 @@ describe('C3：loadCells 的 Subcircuit 分支补齐外壳行字段还原（fait
     expect(src).toContain('if (subExtra.mirror) subArgs.mirror = subExtra.mirror;');
   });
   it('label/order/angle 三行字段 set 还原（原先只补 angle 即 continue）', () => {
-    expect(src).toContain("if (c.label != null) try { sub.set('label', c.label); } catch {}");
-    expect(src).toContain("if (c.order != null) try { sub.set('order', c.order); } catch {}");
-    expect(src).toContain("if (c.angle) try { sub.set('angle', c.angle); } catch {}");
+    // R542（F9 吞错收口）重钉：裸 try/set 旧形改 setTracked（语义不变——还原仍走 cell.set，
+    // 失败从静默改记账）。三字段各自仍有条件守卫＋tracked set。
+    expect(src).toContain("if (c.label != null) setTracked(sub, 'label', c.label, c);");
+    expect(src).toContain("if (c.order != null) setTracked(sub, 'order', c.order, c);");
+    expect(src).toContain("if (c.angle) setTracked(sub, 'angle', c.angle, c);");
   });
   it('migrateMirror＋applyMirror 重挂（旧档屏幕语义迁移＋镜像落地——通用路径同款）', () => {
-    expect(src).toContain('const subMirrored = migrateMirror(c, sub);');
-    expect(src).toContain('applyMirror(sub, paper)');
+    // R542 重钉：migrateMirror 加 losses 记账参数（第三参）、applyMirror 收进 applyMirrorTracked。
+    expect(src).toContain('const subMirrored = migrateMirror(c, sub, losses);');
+    expect(src).toContain('applyMirrorTracked(sub, c)');
   });
 });
 

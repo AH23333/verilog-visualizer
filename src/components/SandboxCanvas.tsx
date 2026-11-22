@@ -14,6 +14,7 @@ import { buildInnerGraph } from '../lib/subcircuit';
 import { circuitJsonToCells } from '../lib/subcircuitView';
 import { t } from '../i18n';   // i18n：目录数据显示点（本文件深串 S2 另批渐进迁移）
 import { loadCells } from '../lib/sandboxLoad';
+import type { LoadLoss } from '../lib/sandboxLoad';
 import { collectClipboardCells, clipCellExtra } from '../lib/sandboxClipboard';   // R11.1：复制粘贴字段保真（白名单与 serializePaper/loadCells 同源）
 import SandboxExpandModal from './SandboxExpandModal';
 import { sandboxStore, customGateStore, baseName, dirOfName, dirOf, type SandboxFile, type CustomGate } from '../store/sandboxStore';
@@ -912,7 +913,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       [...paper.model.getCells()].forEach((c: any) => { try { c.remove(); } catch {} });
       // R468（r18[8]）：undo/redo 的 rebuild 必须 faithful——快照逐字节还原（内部 id 不漂，
       // commit 快照比对才认得出"没变"），开档路径（loadCells 其他消费方）不受影响。
-      loadCells(paper, digitaljs, json, spawnCell, wireCountRef, { scope: scopeRef.current, faithful: true });
+      // F9（loomy-found 卷三）：高频路径 ⛔ toast（undo/redo 一步一弹＝刷屏）——丢属性进控制台。
+      loadCells(paper, digitaljs, json, spawnCell, wireCountRef, {
+        scope: scopeRef.current, faithful: true,
+        onLoss: (losses: LoadLoss[]) => { console.warn('[sandboxLoad] rebuild 未还原', losses); },
+      });
     } catch { /* corrupted snapshot — ignore */ }
     scheduleDrcRef.current();
   }, [spawnCell]);
@@ -1515,7 +1520,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (c.isLink) { c.source.id = idMap.get(c.source.id); c.target.id = idMap.get(c.target.id); }
     });
     // id 已在上方内联重映射完毕，这里只传绑定作用域
-    loadCells(paper, digitaljs, JSON.stringify(data), spawnCell, wireCountRef, { scope: scopeRef.current });
+    // F9（loomy-found 卷三）：示例是内置 JSON，丢＝数错了账——进控制台即可（⭐ 同款低噪）。
+    loadCells(paper, digitaljs, JSON.stringify(data), spawnCell, wireCountRef, {
+      scope: scopeRef.current,
+      onLoss: (losses: LoadLoss[]) => { console.warn('[sandboxLoad] 示例插入未还原', losses); },
+    });
     seedGateOutputs(digitaljs, paper); // 反馈环（T 触发器）自举，避免 x 锁定
     // 内存快照回写（数字钟示例的段码 ROM 走这里）——commit 不触发 rebuild，须显式调用
     try { restoreMemoryData(() => paperRef.current); } catch { /* best effort */ }
@@ -2000,7 +2009,18 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const sourceJson = pendingResetJsonRef.current ?? activeFile.graphJson ?? null;
     pendingResetJsonRef.current = null;
     if (sourceJson && sourceJson !== JSON.stringify({ cells: [] })) {
-      try { loadCells(paper, digitaljs, sourceJson, spawnCell, wireCountRef, { scope: scopeRef.current }); } catch { /* corrupted */ }
+      // F9（loomy-found 卷三·P2）：开档主路径——吞错面收口后聚合一句上屏
+      // （「看着对其实丢」不再是静默病——真源字段 celltype/net 丢失＝表解/审计断链），
+      // 明细进控制台；toast 在本 effect 内直调有先例（位宽转换器 :1987 同款）。
+      try {
+        loadCells(paper, digitaljs, sourceJson, spawnCell, wireCountRef, {
+          scope: scopeRef.current,
+          onLoss: (losses: LoadLoss[]) => {
+            showToast(t('载入时 {n} 处未能还原（明细见控制台）', { n: losses.length }));
+            console.warn('[sandboxLoad] 开档未还原明细', losses);
+          },
+        });
+      } catch { /* corrupted */ }
     }
     // 环检测（用户报障 2026-10-11：套娃/互嵌必须看得见）：从当前画布的部件引用出发
     // 找第一条循环路径；渲染侧已有断环空壳兜底（cellsToCircuitJson __cycle），这里管提示。
