@@ -75,7 +75,7 @@
 - 位置：`src-tauri/src/audit.rs:145`
 - 证据：fs::read 读到 EOF 为止，/dev/urandom 永不 EOF ⇒ 非 Windows 构建上首用 MAC 钥匙即无限读＋内存无限涨。同仓 mcpserver.rs:212 用 read_exact（正确）——一正一误。桌面仅 Windows 发货，降 P2；一行修法。
 
-### N8【P2·路径】api_rel 不拒 Windows 保留设备名与 NTFS ADS 冒号
+### N8【P2·路径】api_rel 不拒 Windows 保留设备名与 NTFS ADS 冒号——✅ **已修（接手批一，2026-11-22）**：api_rel 补两角闸（保留设备名逐段 stem 拒含带扩展名边界＋段内 ADS 冒号拒，大小写不敏；正向防误伤钉四案）；专属测试在册
 - 位置：`protocol.rs:783-827`
 - 证据：词法闸挡了 ../盘符/绝对/空白/尾空格点/格式字符/混写，但没挡：① 保留名 CON/NUL/AUX/COM1..9/LPT1..9（含 NUL.txt 边界）——writeTextFile {"path":"NUL"} 会「成功写 0 处」回 ok:true；② 段内冒号 top.v:ads ＝ NTFS 备用数据流，写进 ADS 不产生可见文件而回包报成功。
 - why：都是「回包说成功、盘上没那颗」的谎话家族。sanitize_rel 已把 : 换 _，api_rel（API 面）反而没挡，两道闸方向反了。
