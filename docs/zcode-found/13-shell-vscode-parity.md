@@ -39,15 +39,19 @@
 
 ### V2-2【P2·键位】Ctrl+N 错误引用 chord 借口而缺席
 
-- 证据：`definitions.ts:53` 注「VS Code 原键 Ctrl+N 是 chord 族」——**事实错误**：VS Code「New Untitled File」＝单段键。修法：`explorer.newFile` 或 `doc.new` 挂 `Mod+N`（顺手更正注释）。
+- 证据：`definitions.ts:53` 注「VS Code 原键 Ctrl+N 是 chord 族」——**事实错误**：VS Code「New Untitled File」＝单段键。修法：`explorer.newFile` 或 `doc.new` 挂 `Mod+N`（顺手更正注释）。✅ **已修（接手批二 9d073e7）**：explorer.newFile 补 Mod+N＋旧注释在册更正。
 
 ### V2-3【P2·键位】视图跳转键族缺
 
-- 证据：definitions.ts 37 条无 Ctrl+Shift+E（Explorer）/M（Problems）/U（Output）/Y（Debug Console）/D/G/X。参照：VS Code 侧栏与面板视图 focus 键标准缺省。修法：五视图 toggle 命令各补 `Mod+Shift+<字母>`（M/U 挂 BottomPanel 切 tab）。
+- 证据：definitions.ts 37 条无 Ctrl+Shift+E（Explorer）/M（Problems）/U（Output）/Y（Debug Console）/D/G/X。参照：VS Code 侧栏与面板视图 focus 键标准缺省。修法：五视图 toggle 命令各补 `Mod+Shift+<字母>`（M/U 挂 BottomPanel 切 tab）。〔仍开放〕
 
 ### V2-4【P2·键位】替换进文件/新终端/打开最近无键
 
-- 证据：`search.focus` 有 Mod+Shift+F（:121）但 Ctrl+Shift+H（Replace in Files）无命令；`terminal.new`（:172-178）无键位（VS Code Ctrl+Shift+`）；`project.openRecent`（:38-44）无键位。修法：补 `Mod+Shift+H`／`Mod+Shift+Backquote`／`Mod+R` 系。
+- 证据：`search.focus` 有 Mod+Shift+F（:121）但 Ctrl+Shift+H（Replace in Files）无命令；`terminal.new`（:172-178）无键位（VS Code Ctrl+Shift+`）；`project.openRecent`（:38-44）无键位。修法：补 `Mod+Shift+H`／`Mod+Shift+Backquote`／`Mod+R` 系。✅ **部分已修（接手批二 9d073e7）**：terminal.new 补 Mod+Shift+Backquote；替换进文件 Mod+Shift+H 与打开最近仍缺。
+
+### V2-2/V2-4 原注（接手批二前存档）
+
+- 证据（原）：`definitions.ts:53` 注「…诚实不挂」；`terminal.new` 无键位——见上两条销账。
 
 ### V2-5【P2·键位】键位编辑器缺 VS Code 进阶面
 
