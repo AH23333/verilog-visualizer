@@ -111,7 +111,12 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
                                 let s = serde_json::to_string(&input).unwrap_or_default();
                                 if s.chars().count() > 160 { s.chars().take(160).collect::<String>() + "…" } else { s }
                             });
-                        out.push(json!({ "type": "tool_use", "tool": name, "command": summary }));
+                        // A1（zcode-found 14 号档·P1·claude 臂工具结果渲染·半 1）：tool_use 块的
+                        // `id` 随行译成 toolCallId（纯加法键）——user 帧 tool_result 按它配对回填
+                        // （半 2），前端在途卡⇒结果卡原位流转（配对真源＝R509 toolCallId 单一真源）。
+                        let mut ev = json!({ "type": "tool_use", "tool": name, "command": summary });
+                        if let Some(id) = b.get("id") { ev["toolCallId"] = id.clone(); }
+                        out.push(ev);
                     }
                     _ => {}   // redacted_thinking 等块型：吃掉（无可读正文——⛔ 编内容）
                 }
@@ -148,7 +153,37 @@ pub(crate) fn translate_stream_line(line: &str) -> Vec<Value> {
                 Vec::new()
             }
         }
-        Some("user") => Vec::new(),
+        // A1（zcode-found 14 号档·P1·claude 臂工具结果渲染·半 2）：user 帧＝tool_result 载体——
+        // 旧形整帧吃掉＝74 颗工具的结果无处可见（屏上只见在途卡，结果回来前轮已结束的那族）。
+        // 现按块翻译：tool_result→`shell` 结果事件（toolCallId＝配对真源回填在途卡；stdout＝
+        // 正文 text/块串接；exitCode＝is_error）。is_error 的 result 载体另有 result 帧 R1 失败脸
+        // 兜底——两路不冲突（shell 卡是工具面、done 是轮面）。非 tool_result 的 user 块照旧吃。
+        Some("user") => {
+            let mut out: Vec<Value> = Vec::new();
+            let blocks = v.get("message").and_then(|m| m.get("content")).and_then(|c| c.as_array()).cloned().unwrap_or_default();
+            for b in blocks {
+                if b.get("type").and_then(|x| x.as_str()) != Some("tool_result") { continue; }
+                let tid = b.get("tool_use_id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                let is_error = b.get("is_error").and_then(|x| x.as_bool()).unwrap_or(false);
+                // content 两形：字符串直取；块数组＝串接 text 块（image 等块型占位点名——⛔ 编内容）。
+                let text = match b.get("content") {
+                    Some(Value::String(s)) => s.clone(),
+                    Some(Value::Array(arr)) => arr.iter().filter_map(|c| {
+                        if c.get("type").and_then(|x| x.as_str()) == Some("text") {
+                            c.get("text").and_then(|x| x.as_str()).map(String::from)
+                        } else {
+                            Some(format!("〔{} 块〕", c.get("type").and_then(|x| x.as_str()).unwrap_or("unknown")))
+                        }
+                    }).collect::<Vec<String>>().join("\n"),
+                    _ => String::new(),
+                };
+                out.push(json!({
+                    "type": "shell", "command": "", "stdout": text,
+                    "exitCode": if is_error { 1 } else { 0 }, "toolCallId": tid,
+                }));
+            }
+            out
+        }
         // 其余（mock/opencode 直出六型＋未知型）：原样透传（现用语义⛔ 动）
         _ => vec![v],
     }
@@ -1205,9 +1240,16 @@ mod tests {
         // ③ aider 文本流（非 JSON 行）⇒原行 text 上屏；空行⇒零事件
         assert_eq!(translate_stream_line("aider: applied edit to src/a.rs"), vec![json!({ "type": "text", "text": "aider: applied edit to src/a.rs" })]);
         assert_eq!(translate_stream_line("   "), Vec::<Value>::new());
-        // ④ claude 内部帧（system init／user=tool_result 载体）⇒吃掉不上屏；未知 JSON 型与六型直出＝原样透传
+        // ④ claude 内部帧（system init 照旧吃）；未知 JSON 型与六型直出＝原样透传
         assert_eq!(translate_stream_line(r#"{"type":"system","subtype":"init","session_id":"s1"}"#), Vec::<Value>::new());
-        assert_eq!(translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}"#), Vec::<Value>::new());
+        // A1（zcode-found 14 号档·P1）：user 帧 tool_result ⇒shell 结果事件（toolCallId 配对回填
+        // 在途卡；exitCode 跟 is_error）。is_error 的 result 载体有 R1 失败脸兜底——两路不冲突。
+        let tr = translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"tu_1","content":"ok","is_error":false}]}}"#);
+        let tr0 = tr.first().expect("tool_result 应翻出 shell 事件");
+        assert_eq!(tr0["type"], "shell", "tool_result→shell 结果事件（A1）：{tr0}");
+        assert_eq!(tr0["stdout"], "ok", "正文直取：{tr0}");
+        assert_eq!(tr0["toolCallId"], "tu_1", "配对真源：{tr0}");
+        assert_eq!(tr0["exitCode"], 0, "成功态：{tr0}");
         assert_eq!(translate_stream_line(r#"{"type":"text","text":"mock 直出"}"#), vec![json!({ "type": "text", "text": "mock 直出" })], "六型直出透传（现用语义⛔ 动）");
     }
 
@@ -1669,7 +1711,7 @@ mod tests {
         let txt = ev[0]["text"].as_str().unwrap_or_default();
         assert!(txt.starts_with("⋯") && txt.contains("compact_boundary"), "⋯ 前缀＋subtype 点名: {txt}");
         assert!(translate_stream_line(r#"{"type":"system"}"#).is_empty(), "缺 subtype 照旧吃");
-        assert!(translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}"#).is_empty(), "user＝tool_result 载体照旧吃（后续刀）");
+        assert!(translate_stream_line(r#"{"type":"user","message":{"content":[{"type":"text","text":"人类补充"}]}}"#).is_empty(), "user 非 tool_result 块照旧吃（A1 半 2 只翻 tool_result 载体）");
         // ③ parent_tool_use_id（Task 子代理归属）→ 每颗译出事件带 parentToolUseId；缺席＝键缺席（纯加法）。
         let ev = translate_stream_line(r#"{"type":"assistant","parent_tool_use_id":"toolu_01ABC","message":{"content":[{"type":"text","text":"子代理在跑"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#);
         assert_eq!(ev.len(), 2);
