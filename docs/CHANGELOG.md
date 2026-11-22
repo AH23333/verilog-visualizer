@@ -9,7 +9,28 @@
 
 ---
 
+## [R549] — 2026-11-22 体验轨 U11/F12 收官：快捷键作设置壳第九族（落在活着的那副导航上）
+
+- 症状＝卷四 §F12 用户原话「快捷键界面与设置页两脸」：设置＝编辑器形壳、快捷键＝独立一格表，齿轮菜单两颗同列不同脸。
+- **定案前提被探针洗掉**：卷四写「第九族进 TOC」，实测壳左栏 `.ide-settings-toc` 今天 `display:none`（`ide.css:906` 的 `:has([data-workbench-settings-cats])` 让位），活的是面板分类栏 w=132——照字面施工＝造一颗用户点不到的死类目。落点因此改到**面板分类栏**。
+- 施工五件：`settingsGroups` 名册涨 `keybindings`（与 window/editor 同形＝名册有位置・分组流没行，`settingsGroupOf` 永不回它）；`SettingsPanel` 分类栏摆那颗且不摆假颗数＋右栏渲染调用方递进来的主人组件＋三处同时让位（配置行面・面板搜索栏・保存说明句）；`KeybindingsView` props 改 `Partial<IDockviewPanelProps> = {}`（开格形与嵌入形同一颗主人，api 缺席那档显式让路）；齿轮项＝`ctx.openSettings('keybindings')` 开同一扇壳预选第九族（命令面开格形保留＝VS Code 双入口同件）；`GROUP_LABEL` 由名册派生（⛔ 两份族名）。
+- 活证＝新闸 `tests/r-f12-keybindings-gate.cjs` **22/22**（活分类栏长出那颗・表真占位 926・rows=89・搜索真滤＋清空回全表・齿轮那一路当场落在第九族・同屏只一枚壳・零 pageerror），名册 95→96。
+- **随迁批（定向⛔ 等于全量）**：全量抓出两颗旧钉——`r521failClosed` G11 吃旧签名/旧接收者（同批补正件钉「api 缺席那档显式让路」）；`shared/selfClaims.json` 的 gateRoster 只改了 anchor 句子而⛔ 改那颗 `number`。⇒ **门面颗数是四处**：run-all ⇄ anchor 句子 ⇄ claim 数字字段 ⇄ README；`gateRosterGap` ⑤ 只比前两者，它全绿⛔ 代表四处齐（已写进定时巡检工单）。提交 `97cb6df`→`7d34611`。
+- 案卷＝`docs/loomy-found/audit-2026-11-22g.md`（卷七：另含三面自动扫台首跑与 B 谓词自纠・巡检定时任务上岗）。
+
+---
+
+## [R548] — 2026-11-22 护航批：接手复测洗红账面两处＋仓根卫生
+
+- 交接档 §3 那句「281 files / 3238 全绿」盘上现读 **3236/3238**：两颗红全落在 vitest 那颗 5s 默认帽（`Test timed out`）——contractReturns ③ 单跑 1166ms→并跑整档 6250ms、perfBaseline 激活构成 单跑 1369ms→整档 16324ms；两档单跑 14/14 绿＝产品与判据都没坏。归因＝**仪器前置⛔ 判据**，照 `mcpBridge.test.ts:230` 先例给两颗显式 20s 预算＋读数写进注释，⛔ 放宽任何断言。
+- ⚠ 我自己的新尺也造过一次假红：`--reporter=basic` 在 vitest 5 已移除 ⇒ Startup Error 被读成跑批红。新尺首跑先问"这把尺自己起没起来"。
+- 仓根清掉两颗误落盘残骸：43MB 的 grep 输出档（命令引号拆坏后重定向落盘）＋PS `>` 产的 UTF-16LE `log`——留在仓根＝语料尺的假红源；移 `.tmpbuild/stray-2026-11-22/` 留证⛔ 直接删。
+- 提交 `cce0348`。
+
+---
+
 ## [未发布 Unreleased] — Loomy 体验审查卷五（audit-2026-11-22e）：新用户 14 屏走查批扫——U1 浅色设置白底白字(已修・防复发尺在册)・U6 内部黑话文案刀(21 对全仓零 miss)・U4 齿轮菜单遮挡(已修)・U5a 域外▶假动作(已修)・U5b 语言读数谎报(已修・markdown/ini tokenizer 单颗补装)・U13/U5c 新立案・U2(F11)/U3/U7-U12 待施工
+
 
 ---
 ## [未发布 Unreleased] — Loomy 独立审查卷四（audit-2026-11-22d）·用户动线专项：F10「打开绑定配置」缺表死局已修（空骨架表 create-only＋回执注行＋照样开出来）
