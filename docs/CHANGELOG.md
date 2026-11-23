@@ -9,6 +9,9 @@
 
 ---
 
+## [未发布 Unreleased] — Loomy 体验轨卷十四（audit-2026-11-23d）：点穿深巡二~五轮——真修一枚（AI 面板头竖排挤坏・nowrap+flexWrap）＋假警报四枚解剖全成仪器知识（confirm 真锚 data-quick-confirm／落点词汇表四锚型／kb 行锚⛔ 猜名）；九族/14 右键/面板/三 tab 全面定格真好・零 pageerror・3247 全绿。
+
+---
 ## [未发布 Unreleased] — Loomy 体验轨卷十三（audit-2026-11-23c）：点穿式深巡第一轮——三疑点两枚定性探针形错・一枚坐实假宿主 status 缺 agent 段（#129 族第三犯）；补装 agentState merge 状态机＋新闸 r-ai-config-gate 10/10・名册 97→98 四处同涨。
 
 ---
