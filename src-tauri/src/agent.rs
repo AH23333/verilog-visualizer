@@ -31,6 +31,9 @@ pub struct AgentConfig {
     pub backend: AgentBackend,
     pub model: Option<String>,
     pub api_key: Option<String>,
+    /// 2026-11-23 用户报障②：自定义网关 URL（claude 臂吃 ANTHROPIC_BASE_URL 官方 env；
+    ///  其他后端不消费＝effective 面照实，⛔ 摆了不收的那族＝#121 反面）。
+    pub base_url: Option<String>,
     /// ⚠ 这里**没有** `command`（R200／#139 摘掉的）：那颗此前由 `host.agentConfig` 的线上实参填，
     /// 再原样交给 `Command::new`＝任何能 postMessage 的 webview 一发 `agentConfig{command:"…exe"}` ＋
     /// `agentRun` 就是**任意子进程启动**，而这条线⛔ 经注册表那四道闸（契约里 `surfaces:["rpc"]`＝只给面板，
@@ -541,13 +544,24 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
         )),
     };
     let cfg = args.get("config").cloned().unwrap_or(Value::Null);
-    let model = cfg.get("model").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let api_key = cfg.get("apiKey").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let permission_mode = cfg.get("permissionMode").and_then(|v| v.as_str()).map(|s| s.to_string());
-    // R5：按根记账——上面的拒单都 return 了，落到这里＝验证全过才动槽（拒单⛔ 留下「半个配置」）。
+    // R（2026-11-23 用户报障②）：merge 语义——**缺席＝继承旧槽、显式 null＝清、有值＝设**。
+    //  旧形整槽顶换：UI 三输入（模型/key/URL）任何一发只带自己那颗就会抹掉其余两颗＝字段互擦。
+    //  换后端的"清"语义交回调用方显式 null（AIPanel switchBackend 已随迁），这里⛔ 猜。
     let mut slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
+    let prev = slots.iter().find(|(r, _)| r == root).map(|(_, c)| c.clone());
+    let inherit = |k: &str, get: fn(&AgentConfig) -> Option<String>| -> Option<String> {
+        match cfg.get(k) {
+            None => prev.as_ref().and_then(|p| get(p)),
+            Some(v) => v.as_str().map(|s| s.to_string()),
+        }
+    };
+    let model = inherit("model", |c| c.model.clone());
+    let api_key = inherit("apiKey", |c| c.api_key.clone());
+    let base_url = inherit("baseUrl", |c| c.base_url.clone());
+    let permission_mode = inherit("permissionMode", |c| c.permission_mode.clone());
+    // R5：按根记账——上面的拒单都 return 了，落到这里＝验证全过才动槽（拒单⛔ 留下「半个配置」）。
     slots.retain(|(r, _)| r != root);
-    slots.push((root.to_path_buf(), AgentConfig { backend, model, api_key, permission_mode }));
+    slots.push((root.to_path_buf(), AgentConfig { backend, model, api_key, base_url, permission_mode }));
     Ok(())
 }
 
@@ -614,6 +628,7 @@ pub fn effective_with(picked: Option<AgentConfig>, root: &std::path::Path) -> Ag
             backend: backend_from_project(root).unwrap_or(AgentBackend::Mock),
             model: None,
             api_key: None,
+            base_url: None,
             permission_mode: None,
         },
     }
@@ -688,19 +703,22 @@ pub fn readout(root: &std::path::Path) -> Value {
 /// 拆开这一层是⛔ 为了好看，是为了⛔ 碰全局：`CURRENT` 一被测试写，同进程并行的另一臂就会读到别人的配置
 /// （束8 那颗 `LOST` 计数器同一副脸，那一族的处理办法就是"共享状态留给运行期，判据做成纯函数"）。
 pub fn readout_of(cfg: Option<&AgentConfig>) -> Value {
-    let (backend, model, key_present) = match cfg {
+    let (backend, model, key_present, base_url) = match cfg {
         Some(c) => (
             c.backend.id(),
             c.model.clone(),
             c.api_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false),
+            // URL 不是秘密（端点地址本就可示人）——回显给面板做草稿底；key ⛔ 回显只报在场。
+            c.base_url.clone(),
         ),
         // ⛔ 有人 configure 过＝跑的就是默认那颗 mock（那颗"没设"⛔ 等于"没在答"——面板要说的是这颗，⛔ 空着）
-        None => ("mock", None, false),
+        None => ("mock", None, false, None),
     };
     json!({
         "backend": backend,
         "model": model,
         "apiKeyPresent": key_present,
+        "baseUrl": base_url,
         "rows": availability_rows_with(|k| std::env::var(k).ok(), std::env::var("PATH").ok(), |p| std::path::Path::new(p).exists(), cfg!(windows)),
     })
 }
@@ -906,13 +924,14 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // R7：claude 臂的桥配置档（每轮一颗——Claude 臂下面的 match 里填；线程收尾 remove_file）。
     let mut mcp_cfg_file: Option<PathBuf> = None;
 
-    let (cmd, cmd_args, api_key_env): (String, Vec<String>, Option<String>) = match cfg.backend {
+    let (cmd, cmd_args, api_key_env, base_url_env): (String, Vec<String>, Option<String>, Option<String>) = match cfg.backend {
         AgentBackend::Opencode => unreachable!("opencode 臂已在上方分支转调 agent_oc——走不到这里"),
         AgentBackend::Mock => {
             let script = mock_script(&app).to_string_lossy().to_string();
             (
                 node_bin(),
                 vec![script, prompt.clone(), cwd.to_string_lossy().to_string()],
+                None,
                 None,
             )
         }
@@ -926,7 +945,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             a.push("--no-auto-commits".to_string());
             a.push("--message".to_string());
             a.push(prompt.clone());
-            (executable_for(&AgentBackend::Aider, |k| std::env::var(k).ok()), a, None)
+            (executable_for(&AgentBackend::Aider, |k| std::env::var(k).ok()), a, None, None)
         }
         AgentBackend::Claude => {
             let mut a = vec![
@@ -941,6 +960,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 "--permission-mode".to_string(),
                 posture.mode.clone(),
             ];
+            // 2026-11-23 用户报障②：claude CLI 原生 --model 旗——旧形臂上**没接**这颗，
+            //  而 UI 注释宣称「claude＝--model」＝话术跑在能力前头（模型框对 claude 整个 disabled）。
+            //  现接上：model 有值带旗，缺席照旧吃 CLI 自身默认。
+            if let Some(m) = &cfg.model {
+                a.push("--model".to_string());
+                a.push(m.clone());
+            }
             // 有闸姿态＝摘原生写面（R23：变参多 token——官方文档定谳，见 disallowed_tools_args 注）
             a.extend(disallowed_tools_args(posture.gated));
             // R161：默认接自家 mcp 桥（有闸有账的那批工具，名单与颗数由 `sys.listTools` 现报）；VV_DISABLE_MCP=1 摘桥对比
@@ -954,6 +980,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 executable_for(&AgentBackend::Claude, |k| std::env::var(k).ok()),
                 a,
                 cfg.api_key.clone(),
+                cfg.base_url.clone(),
             )
         }
     };
@@ -1037,6 +1064,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             .stderr(Stdio::piped());
         if let Some(key) = &api_key_env {
             command.env("ANTHROPIC_API_KEY", key);
+        }
+        // 自定义网关（用户报障②）：claude CLI 官方 ANTHROPIC_BASE_URL env——有值才注入，
+        //  缺席＝吃 CLI 自身默认端点（⛔ 空串顶掉官方地址）。
+        if let Some(url) = &base_url_env {
+            if !url.trim().is_empty() {
+                command.env("ANTHROPIC_BASE_URL", url.trim());
+            }
         }
 
         match command.spawn() {
@@ -1254,7 +1288,7 @@ mod tests {
         assert_eq!(backend_from_project(&root).map(|b| b.id()), Some("aider"));
         assert_eq!(effective_with(None, &root).backend.id(), "aider");
         // ② 本窗口按过的那颗赢（面板那次切换＝当场意图，赢过档里的默认）
-        let picked = AgentConfig { backend: AgentBackend::Claude, model: None, api_key: None, permission_mode: None };
+        let picked = AgentConfig { backend: AgentBackend::Claude, model: None, api_key: None, base_url: None, permission_mode: None };
         assert_eq!(effective_with(Some(picked), &root).backend.id(), "claude");
         // ③ 名单外＝回落 mock。⚠ 这里⛔ 指望 `backend_from_project` 交回 None：折叠主人（`fold_vv_settings`）
         //   对名单外的值交回的是**默认那颗**，"没认"那句话住在 `ignored` 里（同④那颗角标读的同一份）。
@@ -1493,9 +1527,9 @@ mod tests {
     #[test]
     fn an_ungated_backend_named_by_the_project_needs_an_in_person_pick() {
         let none: Option<AgentConfig> = None;
-        let picked = Some(AgentConfig { backend: AgentBackend::Aider, model: None, api_key: None, permission_mode: None });
+        let picked = Some(AgentConfig { backend: AgentBackend::Aider, model: None, api_key: None, base_url: None, permission_mode: None });
         let cfg = |backend: AgentBackend, mode: Option<&str>| AgentConfig {
-            backend, model: None, api_key: None, permission_mode: mode.map(|s| s.to_string()),
+            backend, model: None, api_key: None, base_url: None, permission_mode: mode.map(|s| s.to_string()),
         };
         assert!(!agent_posture(&AgentBackend::Aider, &cfg(AgentBackend::Aider, None)).gated,
             "判据的前提：aider 那颗姿态确实是放开的（`--yes-always` 且它⛔ 接我们的桥）");
@@ -1518,7 +1552,7 @@ mod tests {
     #[test]
     fn the_desktop_books_the_same_posture_line_the_extension_shell_does() {
         let cfg = |backend: AgentBackend, mode: Option<&str>| AgentConfig {
-            backend, model: None, api_key: None, permission_mode: mode.map(|s| s.to_string()),
+            backend, model: None, api_key: None, base_url: None, permission_mode: mode.map(|s| s.to_string()),
         };
         let note = |backend: AgentBackend, mode: Option<&str>| {
             // `id` 与 `raw_cli` 先算再交出 `backend`（`cfg` 把它搬进结构体＝之后再 `.id()` 是 E0382）。
@@ -1601,6 +1635,7 @@ mod tests {
             backend: AgentBackend::Claude,
             model: Some("sonnet".to_string()),
             api_key: Some("sk-secret-do-not-echo".to_string()),
+            base_url: None,
             permission_mode: None,
         };
         let r = readout_of(Some(&cfg));
@@ -1758,6 +1793,29 @@ mod tests {
         let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
         assert!(src.contains("claude_resume_sid(&LAST_CLAUDE_SESSION.lock()"), "run 的 resume 读要走按根资格判");
         assert!(src.contains("slots.push((cwd.clone(), found))"), "捕获按根记账（换根＝如实新开一条链）");
+    }
+
+    /// 2026-11-23 用户报障②（AI 面板厂商/URL/key）：set_config 的 merge 语义判据——
+    /// **缺席＝继承旧槽、显式 null＝清、有值＝设**。旧形整槽顶换＝UI 三输入（模型/key/URL）
+    /// 任何一发只带自己那颗会把其余两颗抹掉（字段互擦），接不成多输入面。
+    #[test]
+    fn config_fields_merge_instead_of_clobber() {
+        let root = std::env::temp_dir().join(format!("vv-merge-{}-{}", std::process::id(), crate::audit::trace_id()));
+        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+        assert!(set_config(&root, json!({ "backend": "claude", "config": { "model": "sonnet", "apiKey": "sk-1", "baseUrl": "https://gw.example" } })).is_ok());
+        // 部分更新：只交 model——key/URL 该活着（旧形这里全抹）
+        assert!(set_config(&root, json!({ "backend": "claude", "config": { "model": "opus" } })).is_ok());
+        let c = picked_at(&root).expect("槽要在");
+        assert_eq!(c.model.as_deref(), Some("opus"));
+        assert_eq!(c.api_key.as_deref(), Some("sk-1"), "缺席＝继承——换 model ⛔ 抹 key");
+        assert_eq!(c.base_url.as_deref(), Some("https://gw.example"), "缺席＝继承——换 model ⛔ 抹 URL");
+        // 显式 null＝清（换后端/恢复默认由调用方明说，这里⛔ 猜）
+        assert!(set_config(&root, json!({ "backend": "claude", "config": { "apiKey": null, "baseUrl": null } })).is_ok());
+        let c = picked_at(&root).unwrap();
+        assert_eq!(c.api_key, None, "显式 null＝清");
+        assert_eq!(c.base_url, None, "显式 null＝清");
+        assert_eq!(c.model.as_deref(), Some("opus"), "没点的字段照旧继承");
+        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
     }
 
     /// R6（15 号档乙·生命周期）：prompt 那颗 argv 元素的字帽（Windows 命令行 32K 上限——
