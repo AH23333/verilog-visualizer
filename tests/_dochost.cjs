@@ -266,6 +266,18 @@ async function installFakeHost(page, seed) {
             // 后端/模型切换接受即生效（status 读数的 agent 段由 s.status 演——闸不验真切换语义，
             // 只验调用面发了什么；真切换归 cargo 的 agent 测试与真机闸 r423）。
             hist.agentConfigs = (hist.agentConfigs || []).concat([m.args ?? {}]);
+            // 2026-11-23 点穿深巡补装：假宿主也演**回读面**——agentState 按 merge 语义演化
+            // （缺席=继承・显式 null=清・有值=设，与真宿主 agent.rs::set_config 同一把尺）。
+            // 此前 status 没 agent 段＝面板后端下拉永远 disabled、key/URL 行永远进不了 headless 活证。
+            s.agentState = s.agentState || { backend: 'mock', model: null, apiKeyPresent: false, baseUrl: null };
+            const ac = m.args ?? {};
+            if (ac.backend) s.agentState.backend = String(ac.backend);
+            const cfg = ac.config;
+            if (cfg && typeof cfg === 'object') {
+              if ('model' in cfg) s.agentState.model = cfg.model == null ? null : String(cfg.model);
+              if ('apiKey' in cfg) s.agentState.apiKeyPresent = cfg.apiKey != null && String(cfg.apiKey).trim() !== '';
+              if ('baseUrl' in cfg) s.agentState.baseUrl = cfg.baseUrl == null ? null : String(cfg.baseUrl);
+            }
             return reply(m.id, null);
           }
           if (m.method === 'status') {
@@ -273,7 +285,17 @@ async function installFakeHost(page, seed) {
             // R195：姿态读数臂——默认报"桌面壳·桥未起"，s.status 可整颗翻（活验档演桥在听＋在途审批）
             // R200／#157：默认形状带上 `projectRoot`/`projectRootSource` 两颗——真宿主这两颗**每次都交**，
             // 假宿主比真宿主瘦＝活档证的⛔ 是"宿主真交回的形状"（#129／822 那一族，⛔ 在这里第二遍犯）。
-            return reply(m.id, Object.assign({ shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0, projectRoot: '/fake/project', projectRootSource: 'launchedWith' }, s.status || {}));
+            // 2026-11-23 点穿深巡：默认形状补 agent 段（rows 抄 shared/agentBackends.json 真名册四颗・
+            // available 全 true＝假环境都可试；backend/model/apiKeyPresent/baseUrl 吃 agentState 演化值）。
+            // s.status 整颗注入照旧可覆盖（r195 等老活验档形状零改动）。
+            const agentRows = [
+              { id: 'mock', label: '罐头演示（mock）', bin: 'node', envKey: 'VV_NODE', available: true, why: '' },
+              { id: 'aider', label: 'Aider', bin: 'aider', envKey: 'VV_AIDER_BIN', available: true, why: '' },
+              { id: 'claude', label: 'Claude Code', bin: 'claude', envKey: 'VV_CLAUDE_BIN', available: true, why: '' },
+              { id: 'opencode', label: 'opencode（Agent 地基线）', bin: 'opencode', envKey: 'VV_OPENCODE_BIN', available: true, why: '' },
+            ];
+            const ast = s.agentState || { backend: 'mock', model: null, apiKeyPresent: false, baseUrl: null };
+            return reply(m.id, Object.assign({ shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0, projectRoot: '/fake/project', projectRootSource: 'launchedWith', agent: Object.assign({ backend: ast.backend, model: ast.model, apiKeyPresent: ast.apiKeyPresent, baseUrl: ast.baseUrl, rows: agentRows }) }, s.status || {}));
           }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
           if (m.method === 'appendOutput') { hist.outputs.push(String(args.text || '')); return reply(m.id, null); }
