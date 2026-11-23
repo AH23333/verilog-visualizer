@@ -74,7 +74,7 @@ export function activate(context: vscode.ExtensionContext) {
   const sandboxTree = new SandboxTree(storeFactory, () => getCircuitsSet(context));
   const codeFilesTree = new CodeFilesTree(storeFactory);
   const sandboxPartsTree = new SandboxPartsTree(storeFactory, () => getCircuitsSet(context));
-  const sandboxHierarchyTree = new SandboxHierarchyTree();
+  const sandboxHierarchyTree = new SandboxHierarchyTree(makeHierBindingResolver(context));
   markActivated('trees');
 
   const ensurePanel: EnsurePanel = (ctx) => openPanel(ctx);

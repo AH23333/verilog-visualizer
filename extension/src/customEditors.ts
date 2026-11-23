@@ -17,7 +17,7 @@ import { dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSi
 import { clearActiveCanvas, setActiveCanvas } from './activeCanvas';
 import { deliverCanvasAck } from './canvasAck';   // R502 A1：画布回执（sim.* 六颗回程路）的 doc 线递送口
 import { ensureDirsMeta, getCircuitsSet, completeFromHits } from './sandboxFiles';
-import { setActiveSandboxDoc } from './trees';
+import { setActiveSandboxDoc, subcircuitsOf } from './trees';
 import { ProjectStore } from './projectStore';
 import { channelOpen, refreshApiContract } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道⛔ 是任何一颗 tool，⛔ 问 canSurface；R242／#174：这条线⛔ 走 `executeTool`，所以自己刷一发生效账
 import { auditToolCall, type AuditVerdict } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳⛔ 写这一行）
@@ -32,13 +32,7 @@ export const DOC_VIEW_TYPE = 'verilogViz.doc';
 /** 部件解析的兄弟文档：同文件夹 + 根目录的全部 `.djs`（gateSystem 的部件源，顶替 localStorage） */
 export interface SiblingDoc { name: string, content: string, role: 'part' | 'circuit' }
 
-/** 文档里的子电路实例（去重 celltype 名单）：沙盒「层次结构」树的数据源 */
-function subcircuitsOf(content: string): string[] {
-  try {
-    const cells = (JSON.parse(content)?.cells || []) as Array<{ type?: string; celltype?: string }>;
-    return [...new Set(cells.filter((c) => c?.type === 'Subcircuit' && c.celltype).map((c) => String(c.celltype)))];
-  } catch { return []; }
-}
+/* subcircuitsOf 2026-11-23 挪进 trees.ts（沙盒层次树递归下钻也要吃・⛔ 第二套判据）——这里改 import。 */
 
 async function readText(uri: vscode.Uri): Promise<string> {
   return new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));

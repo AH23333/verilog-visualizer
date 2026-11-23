@@ -13,7 +13,17 @@ import * as path from 'path';
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { parseVerilogModules, parseVerilogInstanceRows } from './verilogParseLite';
 import { ProjectStore } from './projectStore';
-import { findVerilogUris, isVerilogPath, rootRel } from './verilogDomain';
+import { findVerilogUris, findSandboxUris, isVerilogPath, rootRel } from './verilogDomain';
+
+/** 文档里的子电路实例（去重 celltype 名单）——沙盒「层次结构」树的数据源。
+ *  2026-11-23 从 customEditors **逐字挪来**（树自己也要吃它做递归下钻；customEditors 改 import 这边——
+ *  ⛔ 第二套判据，也 ⛔ trees⇄customEditors 循环 import）。 */
+export function subcircuitsOf(content: string): string[] {
+  try {
+    const cells = (JSON.parse(content)?.cells || []) as Array<{ type?: string; celltype?: string }>;
+    return [...new Set(cells.filter((c) => c?.type === 'Subcircuit' && c.celltype).map((c) => String(c.celltype)))];
+  } catch { return []; }
+}
 
 type Node = {
   label: string;
@@ -31,6 +41,8 @@ type Node = {
   /** T4 实例级：例化所在行（1-based——compile.hierarchy 的 line 字段直用，⛔ 类型级首现行冒充） */
   line?: number;
   kind?: 'file' | 'module' | 'instance' | 'hint';
+  /** 沙盒层次树实例节点：这颗实例**所在**的 .djs 文档（bindParts 点击目标——子层展开后⛔ 都指向活动档） */
+  docUri?: vscode.Uri | null;
   /** 沙盒树文件叶子的角色角标（H1/Q4）：circuits 名单里的 .djs＝主电路（circuit-board 图标） */
   circuit?: boolean;
   collapsible?: vscode.TreeItemCollapsibleState;
@@ -408,32 +420,75 @@ export function getActiveSandboxDocUri(): vscode.Uri | undefined {
     : undefined;
 }
 
-/** 沙盒「层次结构」：活动电路文档里例化的子电路（celltype 名单，去重）。 */
+/** .djs 同名兜底索引（celltype→`celltype.djs`，全工作区首扫）——与画布 resolvePartRef 的同名兜底同形；
+ *  表值命中优先（_bindingUriOf），没说话才轮到名字。 */
+async function buildDjsDefIndex(): Promise<Map<string, vscode.Uri>> {
+  const map = new Map<string, vscode.Uri>();
+  for (const uri of await findSandboxUris()) {
+    const base = path.basename(uri.fsPath).replace(/\.djs$/i, '');
+    if (!map.has(base)) map.set(base, uri);
+  }
+  return map;
+}
+
+/** 沙盒「层次结构」：活动 .djs 的子电路实例——2026-11-23 用户报障「完全没做到显示打开部件的模块
+ *  多层级结构」：旧形 getChildren 不吃 el＝**一层平铺**，实例展不开下一层。现形与 .v 侧
+ *  HierarchyTree 同构：实例→解析部件 .djs（绑定权威优先・同名兜底）→展开其子电路→递归，
+ *  chain 环守卫（A⇄B 互例化⛔ 死循环）。 */
 export class SandboxHierarchyTree implements vscode.TreeDataProvider<Node> {
   private _change = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this._change.event;
+  /** 绑定权威注入（与 HierarchyTree 同一颗 makeHierBindingResolver 产物——⛔ 第二套下钻判据） */
+  constructor(private readonly _bindingUriOf?: (file: vscode.Uri, mod: string) => Promise<vscode.Uri | null>) { }
   refresh(): void { this._change.fire(); }
 
+  private _docUri(rel: string): vscode.Uri | null {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+    return root ? vscode.Uri.joinPath(root, ...rel.split('/')) : null;
+  }
+
   getTreeItem(n: Node): vscode.TreeItem {
-    // 点层次树项 = 直奔该子电路的部件绑定（带活动文档 uri + **实例名**：面板打开后聚焦那一行）
-    const cmd = n.kind === 'instance' && activeSandboxDoc.name ? {
-      command: 'verilogViz.bindParts', title: t('部件绑定'),
-      arguments: [vscode.Uri.joinPath(
-        vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file('.'),
-        ...activeSandboxDoc.name.split('/')), n.label],
+    // 点层次树项＝直奔该实例所在档的部件绑定（子层展开后⛔ 还拿活动文档当目标——归属上移 n.docUri）
+    const owner = n.docUri ?? (activeSandboxDoc.name ? this._docUri(activeSandboxDoc.name) : null);
+    const cmd = n.kind === 'instance' && owner ? {
+      command: 'verilogViz.bindParts', title: t('部件绑定'), arguments: [owner, n.label],
     } : undefined;
     const item = makeItem(n, cmd);
     item.contextValue = n.kind === 'instance' ? 'sandboxHierarchyItem' : undefined;
     return item;
   }
 
-  async getChildren(): Promise<Node[]> {
-    if (!activeSandboxDoc.name) {
-      return [{ label: t('打开一个 .djs 电路画布以查看层次结构'), desc: '', kind: 'hint' }];
+  async getChildren(el?: Node): Promise<Node[]> {
+    if (!el) {
+      if (!activeSandboxDoc.name) {
+        return [{ label: t('打开一个 .djs 电路画布以查看层次结构'), desc: '', kind: 'hint' }];
+      }
+      return this._layers(this._docUri(activeSandboxDoc.name), activeSandboxDoc.instances, '');
     }
-    return activeSandboxDoc.instances.map((celltype) => ({
-      label: celltype, desc: activeSandboxDoc.name, kind: 'instance' as const,
-    }));
+    // 子层展开：读那颗部件 .djs 自己的子电路（读不到＝空children诚实，⛔ 谎报展开面）
+    if (!el.uri) return [];
+    let content: string;
+    try { content = await readText(el.uri); } catch { return []; }
+    return this._layers(el.uri, subcircuitsOf(content), el.chain ?? el.label);
+  }
+
+  private async _layers(ownerUri: vscode.Uri | null, celltypes: string[], chain: string): Promise<Node[]> {
+    const seen = new Set(chain.split('/').filter(Boolean));
+    const defs = await buildDjsDefIndex();
+    const out: Node[] = [];
+    for (const ct of celltypes) {
+      if (seen.has(ct)) continue;                       // 环守卫按类型链（与 .v 侧同判据）
+      const uri = (ownerUri && this._bindingUriOf ? await this._bindingUriOf(ownerUri, ct) : null) ?? defs.get(ct) ?? null;
+      out.push({
+        label: ct,
+        desc: uri ? path.basename(uri.fsPath) : t('未找到定义'),
+        mod: ct, uri, docUri: ownerUri,
+        chain: chain ? `${chain}/${ct}` : ct,
+        kind: 'instance' as const,
+        collapsible: uri ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None,
+      });
+    }
+    return out;
   }
 }
 
