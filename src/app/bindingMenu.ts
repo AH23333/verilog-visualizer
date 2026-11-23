@@ -115,45 +115,53 @@ export async function openBindingPicker(docRel: string, deps: BindingActionDeps)
     deps.note(t('{name} 里没有需要绑定的实例。', { name: baseOf(docRel) }));
     return;
   }
-  const first = await showPick<QuickPickItem>({
-    title: t('部件绑定：{name}', { name: baseOf(docRel) }),
-    placeHolder: t('选实例改绑定；Esc＝完成'),
-    items: [
-      ...data.rows.map((r) => ({
-        id: `inst:${r.name}`, label: r.name,
-        description: r.count > 1 ? `×${r.count}` : undefined,
-        detail: rowDetail(r),
-      })),
-      { id: 'open-config', label: t('打开绑定配置（{file} 手改）', { file: META_FILE }), detail: data.metaPath },
-    ],
-  });
-  if (!first) return;
-  if (first.id === 'open-config') { await openBindingConfig(docRel, deps); return; }
-  const row = data.rows.find((r) => `inst:${r.name}` === first.id);
-  if (!row) return;
-  const current = row.recorded || row.auto || '';
-  const second = await showPick<QuickPickItem>({
-    title: t('「{inst}」绑定到部件', { inst: row.name }),
-    placeHolder: current ? t('当前生效：{value}；Esc＝返回', { value: current }) : t('选部件文件；Esc＝返回'),
-    items: [
-      { id: 'back', label: t('← 返回实例清单') },
-      ...(row.recorded ? [{ id: 'clear', label: t('清除绑定（删掉记录「{value}」）', { value: row.recorded }) }] : []),
-      ...data.parts.map((p) => ({
-        id: `part:${p}`, label: p,
-        description: p === current ? t('当前生效') : undefined,
-      })),
-    ],
-  });
-  if (!second || second.id === 'back') return;
-  if (second.id === 'clear') {
-    await writeBinding(data, row.name, null);
-    deps.note(t('已清除「{inst}」的绑定记录。', { inst: row.name }));
-  } else {
-    const value = second.id.slice('part:'.length);
-    await writeBinding(data, row.name, value);
-    deps.note(t('已写入「{inst}」→ {file}（{table}）。', { inst: row.name, file: value, table: data.metaPath }));
+  // 两级清单循环形（2026-11-23 用户报障：「← 返回实例清单」实际整窗退出——旧形
+  //   `!second || back → return`；且第二级 placeHolder 早写着「Esc＝返回」＝UI 在撒谎）。
+  //   现形：第二级 Esc/返回＝回实例清单继续开着；写/清完也回清单（row.recorded 就地更新，
+  //   行明细现新态）；只有第一级 Esc（＝完成）退出。
+  for (;;) {
+    const first = await showPick<QuickPickItem>({
+      title: t('部件绑定：{name}', { name: baseOf(docRel) }),
+      placeHolder: t('选实例改绑定；Esc＝完成'),
+      items: [
+        ...data.rows.map((r) => ({
+          id: `inst:${r.name}`, label: r.name,
+          description: r.count > 1 ? `×${r.count}` : undefined,
+          detail: rowDetail(r),
+        })),
+        { id: 'open-config', label: t('打开绑定配置（{file} 手改）', { file: META_FILE }), detail: data.metaPath },
+      ],
+    });
+    if (!first) return;
+    if (first.id === 'open-config') { await openBindingConfig(docRel, deps); return; }
+    const row = data.rows.find((r) => `inst:${r.name}` === first.id);
+    if (!row) continue;
+    const current = row.recorded || row.auto || '';
+    const second = await showPick<QuickPickItem>({
+      title: t('「{inst}」绑定到部件', { inst: row.name }),
+      placeHolder: current ? t('当前生效：{value}；Esc＝返回', { value: current }) : t('选部件文件；Esc＝返回'),
+      items: [
+        { id: 'back', label: t('← 返回实例清单') },
+        ...(row.recorded ? [{ id: 'clear', label: t('清除绑定（删掉记录「{value}」）', { value: row.recorded }) }] : []),
+        ...data.parts.map((p) => ({
+          id: `part:${p}`, label: p,
+          description: p === current ? t('当前生效') : undefined,
+        })),
+      ],
+    });
+    if (!second || second.id === 'back') continue;
+    if (second.id === 'clear') {
+      await writeBinding(data, row.name, null);
+      row.recorded = null;
+      deps.note(t('已清除「{inst}」的绑定记录。', { inst: row.name }));
+    } else {
+      const value = second.id.slice('part:'.length);
+      await writeBinding(data, row.name, value);
+      row.recorded = value;
+      deps.note(t('已写入「{inst}」→ {file}（{table}）。', { inst: row.name, file: value, table: data.metaPath }));
+    }
+    deps.onChanged([data.dir]);
   }
-  deps.onChanged([data.dir]);
 }
 
 /** 「检查绑定完整性」：本文件作用域，齐＝正面确认，不齐＝列出未录实例并给下一步。 */

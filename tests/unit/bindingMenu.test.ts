@@ -11,6 +11,7 @@ import { foldBindingRows, djsInstanceTally, dirOfRel, stemOf } from '../../src/a
 
 /* 2026-11-22 用户报「连打开部件绑定配置都无法打开」：openBindingConfig 的行为格需要真跑，
  *  宿主桥在此 mock 到边界（vi.mock 提升先于静态 import，桌面/host 顶层探测一并钉住）。 */
+const { setDocBindingsSpy } = vi.hoisted(() => ({ setDocBindingsSpy: vi.fn(async (..._a: unknown[]) => ({})) }));
 vi.mock('../../src/lib/host/desktop', () => ({
   bridgeListSources: vi.fn(async () => ({ sources: [] as string[], total: 0, truncated: false })),
   bridgeListDocs: vi.fn(async () => ({ docs: [] as string[], total: 0, truncated: false })),
@@ -19,7 +20,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeWriteTextFile: vi.fn(async () => ({ path: '.verilogviz.json', bytesWritten: 20 })),
 }));
 vi.mock('../../src/lib/host/host', () => ({
-  getHost: async () => ({ getAllBindings: async () => ({}), setDocBindings: async () => ({}) }),
+  getHost: async () => ({ getAllBindings: async () => ({}), setDocBindings: (...a: unknown[]) => setDocBindingsSpy(...a) }),
 }));
 
 const REPO = join(__dirname, '..', '..');
@@ -109,7 +110,10 @@ describe('菜单形态：桌面 ⊇ 扩展壳 explorer/context 绑定组', () =>
 
 /* ── 「打开绑定配置」缺表救助（行为格，真 import 真跑）── */
 import * as desk from '../../src/lib/host/desktop';
-import { openBindingConfig } from '../../src/app/bindingMenu';
+import { openBindingConfig, openBindingPicker } from '../../src/app/bindingMenu';
+// 2026-11-23 用户报障「返回实例清单＝整窗退出」：picker 循环形行为格需要 mock showPick 到边界。
+vi.mock('../../src/app/quickInput/quickInputService', () => ({ showPick: vi.fn() }));
+import { showPick } from '../../src/app/quickInput/quickInputService';
 
 describe('openBindingConfig：缺表先落空骨架再开（2026-11-22 报障体验修）', () => {
   beforeEach(() => { vi.clearAllMocks(); });
@@ -133,5 +137,39 @@ describe('openBindingConfig：缺表先落空骨架再开（2026-11-22 报障体
     expect(desk.bridgeWriteTextFile).not.toHaveBeenCalled();
     expect(opened).toEqual(['.verilogviz.json']);
     expect(notes[0]).toContain('已打开绑定配置');
+  });
+});
+
+/* ── openBindingPicker 两级循环形（2026-11-23 用户报障「← 返回实例清单实际直接退出」）── */
+describe('openBindingPicker：back/Esc(第二级)＝回实例清单继续开・只第一级 Esc 退', () => {
+  const sp = vi.mocked(showPick);
+  beforeEach(() => {
+    sp.mockReset();
+    setDocBindingsSpy.mockClear();
+    vi.mocked(desk.bridgeReadSource).mockResolvedValue({ content: 'module top;\n sub_a a1();\n sub_b b2();\nendmodule\n' } as never);
+    vi.mocked(desk.bridgeListSources).mockResolvedValue({ sources: ['sub_a.v', 'sub_b.v'], total: 2, truncated: false } as never);
+    vi.mocked(desk.bridgeReadAnyText).mockRejectedValue(new Error('[API_NOT_FOUND] 缺表') as never);
+    vi.mocked(desk.bridgeWriteTextFile).mockClear();
+  });
+  it('点「← 返回实例清单」后第一级再长出来；选部件写入也回清单；第一级 Esc 才收窗', async () => {
+    sp.mockResolvedValueOnce({ id: 'inst:sub_a' } as never);    // 一级：点 sub_a
+    sp.mockResolvedValueOnce({ id: 'back' } as never);           // 二级：点返回——旧形这里整窗退出！
+    sp.mockResolvedValueOnce({ id: 'inst:sub_b' } as never);    // 一级再现：点 sub_b
+    sp.mockResolvedValueOnce({ id: 'part:sub_a.v' } as never);  // 二级：选部件＝写入
+    sp.mockResolvedValueOnce(undefined as never);               // 一级 Esc＝完成
+    const notes: string[] = []; const changed: string[][] = [];
+    await openBindingPicker('top.v', { note: (m) => { notes.push(m); }, openFile: () => { /* 本腿不走 */ }, onChanged: (d) => { changed.push(d); } });
+    expect(sp.mock.calls.length, 'back 不退出＝一级至少再现一次（共 5 发 showPick）').toBe(5);
+    expect(setDocBindingsSpy, '写入腿走宿主 setDocBindings RPC（writeBinding 非空值支）').toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(setDocBindingsSpy.mock.calls[0]), '落的是 sub_b→sub_a.v').toContain('sub_a.v');
+    expect(notes.some((n) => n.includes('sub_b')), '写入回执点名 sub_b').toBe(true);
+    expect(changed.length, '写入拍通知失效').toBe(1);
+  });
+  it('第二级 Esc＝返回（兑现 placeHolder「Esc＝返回」的承诺・⛔ 整窗退出）', async () => {
+    sp.mockResolvedValueOnce({ id: 'inst:sub_a' } as never);
+    sp.mockResolvedValueOnce(undefined as never);               // 二级 Esc
+    sp.mockResolvedValueOnce(undefined as never);               // 一级 Esc＝真退出
+    await openBindingPicker('top.v', { note: () => { /* 略 */ }, openFile: () => { /* 略 */ }, onChanged: () => { /* 略 */ } });
+    expect(sp.mock.calls.length, '二级 Esc 后一级再现一发＝共 3 发').toBe(3);
   });
 });
