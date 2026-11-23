@@ -428,6 +428,58 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[17] 欢迎页卡区⇔AI 面板挤压的宽度真值（U7b）：1120／1366 开着面板时卡片⛔ 越出那一列・右列⛔ 归零・首页⛔ 内溢', u7b1120.aux === 'true' && u7b1366.aux === 'true' && u7b1120.cards > 0 && !u7b1120.clipped && !u7b1366.clipped && u7b1120.innerOvf === 0 && u7b1366.innerOvf === 0 && u7b1120.rightW > 0 && u7b1120.welOvf === 0 && u7b1366.rightW > 0, 'g1120=' + JSON.stringify(u7b1120) + ' g1366=' + JSON.stringify(u7b1366));
     hard('[18] 挤窄那两档的正件对照：1666 宽窗开着面板仍是两列（反钉「把折叠写成一律单列」也照绿那扇门）', u7b1666.aux === 'true' && u7b1666.tracks === 2 && !u7b1666.clipped && u7b1666.innerOvf === 0, 'g1666=' + JSON.stringify(u7b1666));
     await page.setViewportSize({ width: 1440, height: 900 });
+    // [19] U13 的**屏幕上那一拍**（体验轨题库①・卷十四）：从树单击点开一颗 .v，⛔ 点正文，
+    //   状态栏那两颗读数当场是**这颗档**的（行列念得出＋语言念 Verilog）。
+    //   源钉 tests/unit/ideShell.test.ts:264 只钉 `if (id === activeId) notifyFocus();` 那一行在场＝
+    //   机制在册；这一拍钉的是用户看见的那件事（旧形：新开文件不点正文，栏上一直空着）。
+    //   反钉不靠"栏上有东西"——活动档此前住在 .vv/project.json（[13] 点问题面板行落定・语言 JSON），
+    //   walk.v 在这台假宿主里**只被创建、从没被打开**：读数停在旧渲染＝'JSON' 照红，整颗缺席也照红。
+    //   ⛔ 硬编码"行 1，列 1"那句话（闸门⛔ 当文案的第四份抄本）——只问念得出两颗数＝行列都在。
+    //   ⛔ 点正文／⛔ 代按 focus：那条路会自己送 Monaco 光标事件＝证的是另一件事；
+    //     这一维由页内 mousedown 探针自证（计数必须恒 0，否则这一拍根本没跑到"没点"那一档）。
+    const perr19 = perr.length;
+    await page.evaluate(() => {
+      window.__vv19BodyDown = 0;
+      document.addEventListener('mousedown', (e) => {
+        const el = e.target && e.target.closest ? e.target.closest('.monaco-editor') : null;
+        if (el) window.__vv19BodyDown++;
+      }, true);
+    });
+    const langBefore19 = await page.evaluate(() => {
+      const l = document.querySelector('[data-workbench-status-language]');
+      return l ? (l.textContent || '').trim() : '(absent)';
+    });
+    const vRow19 = page.locator('[data-workbench-section="u"] .ide-node', { hasText: 'walk.v' }).first();
+    await vRow19.waitFor({ timeout: 8000 });
+    let bb19 = await vRow19.boundingBox();
+    for (let r19 = 0; r19 < 6 && !bb19; r19++) { await sleep(300); bb19 = await vRow19.boundingBox(); }
+    await page.mouse.click(bb19.x + Math.min(60, bb19.width / 2), bb19.y + bb19.height / 2);
+    const readout19 = async () => page.evaluate(() => {
+      const c = document.querySelector('[data-workbench-status-cursor]');
+      const l = document.querySelector('[data-workbench-status-language]');
+      const digits = (s) => (s.match(/\d/g) || []).length;
+      const ct = c ? (c.textContent || '').trim() : '';
+      return {
+        cur: ct, lang: l ? (l.textContent || '').trim() : '',
+        curOk: !!c && /\d/.test(ct) && digits(ct) >= 2,
+        langOk: !!l && (l.textContent || '').trim() === 'Verilog',
+        curAria: c ? (c.getAttribute('aria-label') || '').trim() : '',
+        langAria: l ? (l.getAttribute('aria-label') || '').trim() : '',
+        tab: ((document.querySelector('.dv-tab.dv-active-tab') || {}).textContent || '').trim().slice(0, 24),
+        bodyDown: window.__vv19BodyDown || 0,
+      };
+    });
+    let face19 = await readout19();
+    let shown19 = false;
+    for (let i19 = 0; i19 < 48 && !shown19; i19++) {
+      face19 = await readout19();
+      shown19 = face19.curOk && face19.langOk;
+      if (!shown19) await sleep(250);
+    }
+    face19 = await readout19();
+    hard('[19] 树点开 .v・⛔ 点正文：状态栏行列当场念得出两颗数＋语言那颗换成本颗档（Verilog），aria 名册非空・正文零点击（体验轨 U13 屏幕那一拍）',
+      shown19 && face19.bodyDown === 0 && face19.curAria !== '' && face19.langAria !== '' && /walk\.v/.test(face19.tab) && perr.length === perr19,
+      'before=' + langBefore19 + ' face=' + JSON.stringify(face19) + ' perr+=' + (perr.length - perr19));
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

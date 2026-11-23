@@ -9,6 +9,15 @@
 
 ---
 
+## [R554] — 2026-11-23 体验轨巡检轮：U13 补上屏幕上那一拍（树点开 .v・不点正文，状态栏当场念得出这颗档）
+
+- **选题＝屏幕上看得见的**（本轮题库①）：U13 那句「用户新开文件不点正文就看不到 Ln/Col／语言」早修好了，可证它的只有**源钉**——`tests/unit/ideShell.test.ts:264` 钉 `if (id === activeId) notifyFocus();` 那一行在场；全仓 `tests/*.cjs` 现读＝`[data-workbench-status-cursor]` 只被 `p79`/`p88` 两颗真机性能闸用过，假宿主浏览器腿一直⛔ 有这一拍（在册教训：定向全绿⛔ 等于屏幕上那棵树）。
+- **闸臂**：`tests/r402-open-doc-gate.cjs` 补 `[19]`（该闸现读 18→19 格・**名册⛔ 动**＝现读 98 格・⛔ 新闸档）＝四件同时成立才算过：① 状态栏行列那颗**念得出两颗数**（⛔ 硬编码「行 1，列 1」那句话——闸门⛔ 当文案的第四份抄本）・② 语言那颗换成本颗档（`Verilog`＝`langLabel` 的专名・locale 稳）・③ 两颗 `aria-label` 非空・④ 活动 tab 真是那颗档。
+- **正件为何有牙**：`walk.v` 由 `[14]` 的节头「新建文件」造出来、**在这台假宿主里从没被打开过**，而活动档此前住在 `.vv/project.json`（`[13]` 点问题面板行落定・语言 `JSON`）⇒ 读数停在旧渲染＝`JSON` 照红・整颗缺席也照红。
+- **自证那一维真踩到**：页内 `mousedown` 捕获探针（命中 `.monaco-editor` 计数）——`bodyDown` 恒 0 才算"没点正文"；否则那只是一句自我描述（点正文会自己送 Monaco 光标事件＝证的是另一件事）。
+- **变异对照（M1・`.tmpbuild/patrol/gate-r402-m1-2015.txt`）**：摘掉 `workbenchFocus.ts:114` 那发 notify＝U13 回潮那一形，跑**同一颗**闸＝`18 PASS / 1 FAIL`（只红 `[19]`），读数正是缺陷形状 `before=JSON tab=walk.v bodyDown=0 cur="" lang=""`（两颗整颗缺席）。还原＝与备份 `.tmpbuild/workbenchFocus.ts.m1bak` sha 逐字节相等（`60c992bf…`）・`git status -- src/` 空。
+- 起手与交付：起手 HEAD `6ab4cfc`・`gates-count` 现读 98 格；本臂首跑 `19/19`（`gate-r402-arm19-2005.txt`）。本刀⛔ 动产品源（只动那颗证人）。
+
 ## [未发布 Unreleased] — Loomy 体验轨卷十四（audit-2026-11-23d）：点穿深巡二~五轮——真修一枚（AI 面板头竖排挤坏・nowrap+flexWrap）＋假警报四枚解剖全成仪器知识（confirm 真锚 data-quick-confirm／落点词汇表四锚型／kb 行锚⛔ 猜名）；九族/14 右键/面板/三 tab 全面定格真好・零 pageerror・3247 全绿。
 
 ---
