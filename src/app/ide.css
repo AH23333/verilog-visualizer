@@ -577,7 +577,10 @@
 /* U7b 第二维：轨道最小值⛔ 吃死 240——列被挤到 238 时旧形照样画 240（r402 [17] 修前 clipped=true・溢出 2px）。
    min(240px, 100%)＝这一维问容器真值，任何挤压下卡片都不越列。 */
 .vv-welcome .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 340px)); gap: 16px; }
-@media (max-width: 720px) { .vv-welcome .grid { grid-template-columns: minmax(240px, 92vw); } }
+/* 卷十一 §四 1・`:580` 档（视口≤720）：旧形轨道最小吃死 240px＝绕过 :579 那道 min(240px,100%) 闸，
+   把折叠后的 1fr 列反撑开（700×aux 开实测列 28px 而轨道 240・首页内溢 184）。
+   最小值同形问容器真值——极窄档溢出归滚动（设计内），但⛔ 比必要再宽 63px。 */
+@media (max-width: 720px) { .vv-welcome .grid { grid-template-columns: minmax(min(240px, 100%), 92vw); } }
 .vv-welcome a.card {
   display: block;
   text-decoration: none;
