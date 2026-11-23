@@ -527,8 +527,17 @@
 @media (max-width: 860px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
 /* U7b（体验走查卷十一・r402 [17] 实锤）：折叠⛔ 只吃视口——AI 面板（dockview 右坞 320）把首页挤窄时
    视口仍 >860，旧形左列 minmax(280,340) 吃满而 1fr 那列归零（1120 窗实测右列 0px・卡照 240px 画到列外）。
-   ⇒ 再问一道容器真值：620 ＝ 左列最小 280＋gap 48＋一卡最小 240，容器窄过它就单列。 */
-@container vv-home (max-width: 620px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
+   ⇒ 再问一道容器真值。
+   体验轨题库②定形＝**让位由卡带反推，三段形状**（探针 .tmpbuild/probe-u7d-cols.cjs 五档现读・都开着右坞：
+   1440 卡带 312・1366 卡带 302・1666 卡带 538 ⇒ 旧形只有"content≤620 才单列"那一道，中间那大片留白：
+   左栏白占 300~340、卡区一屏一张而卡片才 302px）。一颗卡舒适 340・两颗卡要 2×240＋卡间 16＝496 ⇒
+   · content ≥ 884＝两列宽形（上面那条 @media≥1440 给的 340/48 或默认档 300/24），卡带本来就 ≥496；
+   · 732 ≤ content < 884＝**先把左栏收到它自己的既有下限 220・列间收到 16**（220＋16＋496＝732）——卡区照样两张，
+     hero 那颗⛔ 消失（220 是现行 minmax(220px,300px) 本来就允许的下限＝⛔ 新发明一种窄法）；
+   · content < 732＝连收窄都放不下两张 ⇒ **卡区吃整行**（单列）。
+   旧阈值 620 退役（它只保证"一卡放得下"，而两列形状要到寿是"两卡放不下"）。 */
+@container vv-home (min-width: 732px) and (max-width: 884px) { .vv-welcome .welcome-cols { grid-template-columns: 220px minmax(0, 1fr); gap: 16px; } }
+@container vv-home (max-width: 731px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
 .vv-welcome .wsec-title { font-size: 14px; font-weight: 650; margin: 0 0 6px; color: var(--ide-editor-fg); }
 .vv-welcome .wsec + .wsec { margin-top: 24px; }
 .vv-welcome .wrow {

@@ -480,6 +480,48 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[19] 树点开 .v・⛔ 点正文：状态栏行列当场念得出两颗数＋语言那颗换成本颗档（Verilog），aria 名册非空・正文零点击（体验轨 U13 屏幕那一拍）',
       shown19 && face19.bodyDown === 0 && face19.curAria !== '' && face19.langAria !== '' && /walk\.v/.test(face19.tab) && perr.length === perr19,
       'before=' + langBefore19 + ' face=' + JSON.stringify(face19) + ' perr+=' + (perr.length - perr19));
+    // [20] 体验轨题库②定形＝**让位由卡带反推**（探针 .tmpbuild/probe-u7d-cols.cjs 五档实锤・都开着右坞：
+    //   1440 卡带 312・1366 卡带 302・1666 卡带 538 ⇒ 旧形只有 content≤620 才单列那一道，中间那大片
+    //   左栏白占 300~340・卡区一屏一张而卡片才 302px）。新形状三段（884/732 的推导写在 ide.css 那颗注释）：
+    //   挤窄两档⇒卡区吃整行两张、宽档⇒左栏仍在位而卡区照样两张。
+    //   ⛔ 钉"1666 走的是收窄段还是宽形段"——同一颗 1666 在本闸的 chrome 里容器 860 而探针里 926
+    //     （差 66＝本闸跑到那一刻右坞/侧栏占的更多），两段的**形状**不同而**结局**相同（两列・卡带≥496）
+    //     ⇒ 本臂钉结局，⛔ 钉那 66px 的运气。"宽窗仍是两列"那颗反钉⛔ 在这里重复＝[18] 钉着。
+    const homeAt20 = async (w) => {
+      await page.evaluate(() => import('/src/app/ideBus.ts').then((m) => m.requestIdeOpen({ kind: 'welcome' })));
+      await waitUntil(page, () => document.querySelectorAll('.vv-welcome .grid a.card').length > 0, { timeout: 12000 });
+      await page.setViewportSize({ width: w, height: 900 });
+      await sleep(900);
+      const exp20 = await page.evaluate(() => { const x = document.querySelector('[data-workbench-toggle-aux]'); return x ? x.getAttribute('aria-expanded') : null; });
+      if (exp20 !== 'true') { await page.click('[data-workbench-toggle-aux]').catch(() => { }); await sleep(1400); }
+      return await page.evaluate(() => {
+        const cols = document.querySelector('[data-home-cols]');
+        const trackCount = (el) => (el ? getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length : 0);
+        const welcome = document.querySelector('.vv-welcome');
+        const aux = document.querySelector('[data-workbench-toggle-aux]');
+        const grids = [...document.querySelectorAll('.vv-welcome .grid')];
+        const perRow = (g) => { const m = new Map(); [...g.children].forEach((c) => { const k = Math.round(c.getBoundingClientRect().top); m.set(k, (m.get(k) || 0) + 1); }); return Math.max(0, ...m.values()); };
+        const wide = grids.filter((g) => g.children.length >= 2);
+        return {
+          tracks: trackCount(cols),
+          leftW: Math.round((document.querySelector('[data-home-col-start]') || { getBoundingClientRect: () => ({ width: 0 }) }).getBoundingClientRect().width),
+          rightW: Math.round((document.querySelector('[data-home-col-content]') || { getBoundingClientRect: () => ({ width: 0 }) }).getBoundingClientRect().width),
+          band: Math.max(0, ...grids.map((g) => Math.round(g.getBoundingClientRect().width))),
+          gridTracks: Math.max(0, ...grids.map((g) => trackCount(g))),
+          twoUp: wide.every((g) => perRow(g) >= 2),
+          cardN: grids.reduce((n, g) => n + g.children.length, 0),
+          aux: aux ? aux.getAttribute('aria-expanded') : null,
+          welOvf: welcome ? welcome.scrollWidth - welcome.clientWidth : 0,
+        };
+      });
+    };
+    const h20n = await homeAt20(1366);
+    const h20m = await homeAt20(1440);
+    const h20w = await homeAt20(1666);
+    const twoUpOK = (g) => g.cardN >= 2 && g.band >= 496 && g.twoUp && g.rightW > 0 && g.welOvf === 0 && g.aux === 'true';
+    hard('[20] 欢迎页让位定形（题库②）：1366／1440 开着右坞＝卡区吃整行两列网格（单列・卡带≥496・两张以上每行≥2），1666＝左栏仍在位而卡区照样两张・三档首页⛔ 内溢',
+      twoUpOK(h20n) && twoUpOK(h20m) && twoUpOK(h20w) && h20n.tracks === 1 && h20m.tracks === 1 && h20w.tracks === 2,
+      'g1366=' + JSON.stringify(h20n) + ' g1440=' + JSON.stringify(h20m) + ' g1666=' + JSON.stringify(h20w));
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }
