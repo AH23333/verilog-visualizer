@@ -394,9 +394,17 @@
   font-size: 13px;
   user-select: none;
   /* R363：⛔ overflow:hidden——它把下拉整块裁掉（menuProbe DOM 在场而像素缺席的元凶）；
-     行高由 grid 行 35px 定死，窗口级裁剪由 .ide-shell 兜底。层叠位抬到 .ide-body 之上＝下拉浮得住。 */
+     行高由 grid 行 35px 定死，窗口级裁剪由 .ide-shell 兜底。层叠位抬到 .ide-body 之上＝下拉浮得住。
+     R556（体验轨题库③「chrome 保留可点」定案）：40 → **1100＝越过设置遮罩那一档**。只改 inset
+     不够——「文件」下拉从 y≈40 起挂，40 档＝菜单画进遮罩**底下**且点不动（带子放开了却开不了菜单＝半坏）。
+     名册现读（源码 z 档位）：1100 越过 .ide-settings-overlay(1000) 与 .ide-notice-center(950・右下角・
+     与本带不相交)，仍在 quickInput/ExprGenDialog(2100)・ContextMenu(2300)・palette(3000)・HomeLink(4000)・
+     dialogs(10000)・closeGuard(40000)・notice(41000) 之下＝那些模态照旧盖住标题栏，语义⛔ 变。
+     ⚠ 画布族那颗 `position:fixed` 浮件（如文档面「上一版」chip・z 93）实测住在被 transform 包住的
+     容器里＝坐标相对面板而⛔ 视口（1440×900 现场 rect 1056,79・修前/修后两跑逐字同值・中心命中自己）
+     ⇒ 那一族的 z 够不到本带，档位升到 1100 对它⛔ 影响（探针 `.tmpbuild/probe-r556-snap.cjs`）。 */
   position: relative;
-  z-index: 40;
+  z-index: 1100;
 }
 .tb-left { display: flex; align-items: center; gap: 2px; }
 .tb-menu { position: relative; }
@@ -838,10 +846,16 @@
 /* ── 批次 A2：设置覆盖层 ─────────────────────────────────────────────
    SettingsPanel（画布侧整颗复用）自带 box＝absolute right/top/bottom——覆盖层给一个
    fixed 全壳参照系；点遮罩关闭、面板内 stopPropagation（IdeShell 渲染）。
-   层叠：1000＝在 dockview/菜单之上、cmdk palette(3000)/QuickInput(2100)/closeGuard(40000) 之下。 */
+   层叠：1000＝在 dockview/菜单之上、cmdk palette(3000)/QuickInput(2100)/closeGuard(40000) 之下。
+   R556（体验轨题库③定案・半模态）：inset 从 0 改成让出标题栏那 35px（主人＝上面 .ide-shell
+   的 grid-template-rows 首档・同源硬编码，改那一行要同批改这里）。理由＝这 35px 里住着三颗
+   窗口钮＋四颗菜单＋command center：遮罩盖住它们＝开着设置面连**最小化/关窗口都点不动**，
+   只能先 Esc（用户视角＝程序不听使唤）。工作区块（活动栏｜侧栏｜编辑区｜状态栏）仍按设计被遮＝
+   模态那面⛔ 散开（点遮罩即关的落点由它自己说）。配套：标题栏层叠位 1100（见 .ide-titlebar）＝
+   「文件」下拉浮得住，放开带子而菜单开不出来＝半坏。 */
 .ide-settings-overlay {
   position: fixed;
-  inset: 0;
+  inset: 35px 0 0 0;
   z-index: 1000;
   background: rgba(0, 0, 0, 0.25);
   /* R466②：设置编辑器居中成块（VS Code Settings 打开是一整面编辑器，⛔ 右上角 480px 浮卡）。 */

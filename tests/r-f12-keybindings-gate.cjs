@@ -126,6 +126,57 @@ const rectOf = async (page, sel) => page.evaluate((s) => {
     }));
     ok('[5e] ⛔ 另开一扇窗（同屏只一枚设置壳）', (await page.$$('[data-workbench-settings-shell]')).length === 1);
 
+    console.log('[7] 设置面⛔ 吃掉标题栏 chrome（题库③定案＝半模态：窗口钮与菜单始终可点）');
+    // 判据＝屏幕上中心那一点 elementFromPoint 命中谁（⛔ 读 CSS 猜"应该点得动"）：命中自己或自己的
+    // 子孙＝真点得动。正件有牙＝本臂跑在 [5c] 之后＝设置面**正开着**那一拍，遮罩今天还盖着标题栏就照红。
+    const chromeProbe = await page.evaluate(() => {
+      const hits = (els) => els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const h = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+        return !!(h && (h === el || el.contains(h) || h.contains(el)));
+      });
+      const ov = document.querySelector('[data-workbench-settings-overlay]');
+      const wins = [...document.querySelectorAll('[data-titlebar-minimize],[data-titlebar-maximize],[data-titlebar-close]')];
+      const menus = [...document.querySelectorAll('.tb-menu-title')];
+      const ccs = [...document.querySelectorAll('[data-titlebar-command-center]')];
+      return {
+        overlay: !!ov,
+        overlayTop: ov ? Math.round(ov.getBoundingClientRect().top) : null,
+        winCount: wins.length, menuCount: menus.length,
+        wins: hits(wins), menus: hits(menus), ccs: hits(ccs),
+      };
+    });
+    ok('[7] 本臂前提＝设置面真开着（⛔ 空跑把它混成绿）', chromeProbe.overlay === true, 'overlayTop=' + chromeProbe.overlayTop);
+    ok('[7b] 三颗窗口钮真点得动（开着设置也关得掉窗口・遮罩顶边让出标题栏带）',
+      chromeProbe.winCount === 3 && chromeProbe.overlayTop === 35 && chromeProbe.wins.every(Boolean), JSON.stringify(chromeProbe.wins));
+    ok('[7c] 四颗菜单＋command center 真点得动',
+      chromeProbe.menuCount === 4 && chromeProbe.menus.every(Boolean) && chromeProbe.ccs.every(Boolean),
+      'menus=' + JSON.stringify(chromeProbe.menus) + ' cc=' + JSON.stringify(chromeProbe.ccs));
+    // 只放开带子⛔ 够——下拉挂在带子下缘（y≈40）起，档位还在遮罩之下就画不出来且点不动＝半坏。
+    // ⇒ 真点「文件」那颗，看下拉真浮在遮罩之上、行行点得动，而设置面⛔ 被这一发点击顺手关掉。
+    let menuErr = '';
+    const fileTitle = await page.$('.tb-menu-title');
+    try { if (fileTitle) await fileTitle.click({ timeout: 4000 }); } catch (e) { menuErr = String((e && e.message) || e).slice(0, 80); }
+    await sleep(700);
+    const dropProbe = await page.evaluate(() => {
+      const dd = document.querySelector('[data-titlebar-menu="file"]');
+      const rows = dd ? [...dd.querySelectorAll('.tb-menu-item')] : [];
+      const hitSelf = (el) => {
+        const r = el.getBoundingClientRect();
+        const h = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
+        return !!(h && (h === el || el.contains(h) || h.contains(el)));
+      };
+      return {
+        open: !!dd, rows: rows.length, rowsHit: rows.slice(0, 6).map(hitSelf),
+        overlay: !!document.querySelector('[data-workbench-settings-overlay]'),
+      };
+    });
+    ok('[7d] 真点「文件」＝下拉浮在遮罩之上且行行点得动（带子放开而菜单开不出来＝半坏）',
+      !menuErr && dropProbe.open && dropProbe.rows > 0 && dropProbe.rowsHit.length > 0 && dropProbe.rowsHit.every(Boolean),
+      (menuErr ? 'clickErr=' + menuErr + ' ' : '') + JSON.stringify(dropProbe));
+    ok('[7e] 那一拍没被遮罩吞掉（点标题栏⛔ 顺手把设置面关了）', dropProbe.overlay === true, JSON.stringify(dropProbe));
+    await page.keyboard.press('Escape'); await sleep(500);
+
     console.log('[6] 卫生');
     ok('[6] 全程零 pageerror', perr.length === 0, perr.slice(0, 2).join(' | '));
     console.log(`== r-f12-keybindings: PASS ${pass} / FAIL ${fail} ==`);

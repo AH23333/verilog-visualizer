@@ -281,7 +281,16 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // （负钉只咬**可执行码**——本尺 :24 同族教训：说明注释里写着那名字，反钉把它当回潮红牌。）
     const ideCssCode = stripComments(ideCss);
     expect(ideCssCode.match(/\.ide-titlebar \{[^}]*overflow: hidden/s), '标题栏 overflow:hidden 回潮（下拉又被整块裁掉）').toBe(null);
-    expect(ideCssCode, '标题栏层叠位（下拉浮在主内容之上）').toContain('z-index: 40;');
+    // R556（体验轨题库③「设置面⛔ 吃掉 chrome」定案）：让位由**两半**合成——遮罩 inset 让出那 35px・
+    // 标题栏层叠位越过遮罩那一档。只钉其一就半坏：inset 放开而 z 仍在遮罩之下＝「文件」下拉画进遮罩
+    // 底下开不出来；z 放开而 inset 仍 0＝三颗窗口钮点不动。判据问**关系**（谁压过谁）而⛔ 钉住某颗数字，
+    // 档位以后要重排⛔ 逼着回来改这里；旧档 40 另加反钉（退回＝chrome 又被盖，正是本刀治的那颗）。
+    const tbZ = Number(ideCssCode.match(/\.ide-titlebar \{[^}]*z-index: (\d+)/s)?.[1] ?? 0);
+    const ovZ = Number(ideCssCode.match(/\.ide-settings-overlay \{[^}]*z-index: (\d+)/s)?.[1] ?? 0);
+    expect(tbZ, '标题栏层叠位读数拿不到（规则形状变了——本尺与 overflow 那枝同一颗前提）').toBeGreaterThan(0);
+    expect(tbZ > ovZ, `标题栏⛔ 浮在设置遮罩之上（现读 tb=${tbZ} overlay=${ovZ}＝下拉与菜单会被遮罩吃掉）`).toBe(true);
+    expect(ideCssCode.match(/\.ide-titlebar \{[^}]*z-index: 40;/s), '标题栏档位退回 40（＝又被设置遮罩盖住）').toBe(null);
+    expect(ideCssCode, '设置遮罩让出标题栏那 35px（三颗窗口钮＋四颗菜单⛔ 被吃）').toContain('inset: 35px 0 0 0;');
     expect(ideCssCode, '激活 tab 顶线对位覆写（特异性 0,7,0 压过 theme-vs 的隐形顶线族）')
       .toContain('.ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab { border-top: 1px solid var(--ide-tab-active-top); }');
     expect(ideCssCode.includes('.dv-activegroup-visiblepanel-tab'), '死类回潮（dockview DOM 里没有这类——规则永远不咬）').toBe(false);

@@ -9,6 +9,23 @@
 
 ---
 
+## [R556] — 2026-11-23 体验轨巡检轮：设置壳模态性定案（题库③）——遮罩让出标题栏那 35px・标题栏档位越过遮罩＝开着设置面也关得掉窗口、开得出菜单
+
+- **起手复跑（账面⛔ 当真实）**：HEAD `8323b14`・工作树只剩 7 颗他人未跟踪档（全程⛔ 碰）・锁起手段⛔ 存在→本轮占。题库①② 先复称：`r402` **20 PASS/0 FAIL**（`gate-r402-base-2100.txt`）・名册现读 **98 格**・扫台 30 组合 `inv=0 cov=0 ovr=0 perr=0`（`sweep-base-2100.txt`）⇒ 上轮那两刀在盘上是真的，⛔ 重复施工。
+- **③ 现读＝缺陷说得出**：`.ide-settings-overlay` 是 `position:fixed; inset:0; z-index:1000`＋点遮罩即关，标题栏那 35px 带里住的**四颗菜单＋command center＋三颗窗口钮（最小化/最大化/关闭）全被吃掉**。用户视角＝开着设置面连窗口都关不掉，只能先 Esc。扫台 settings 面 byDesign 桶 **58/50/49 颗/组合**（1666/1366/1120・dark⇔light 同值）——这串数字挂在"按设计如此"名下跑了两天，而⛔ 有一句定案说它是不是设计。
+- **裁决（两支路落一支，⛔ 长期模模糊糊）**：选「**chrome 保留可点**」＝半模态定形。⛔ 复刻 VS Code 的非模态设置 tab（那要把 `SettingsWorkbench` 整颗搬进 dockview 面板格＝另立工程，⛔ 本刀射程）；标题栏带（菜单＋command center＋三颗窗口钮）始终可点，**工作区块（活动栏｜侧栏｜编辑区｜状态栏）照旧被遮**＝模态那面⛔ 散开，「点遮罩即关」的落点由它自己说。
+- **修复＝两半缺一不可**（`src/app/ide.css`）：
+  - `.ide-settings-overlay` `inset: 0` → `inset: 35px 0 0 0`（主人＝`.ide-shell` 的 `grid-template-rows` 首档 35px，同源硬编码・改那一行要同批改这里）；
+  - `.ide-titlebar` `z-index: 40` → **1100**。只放开带子⛔ 够——「文件」下拉挂在带子下缘（y≈40）起，档位还在遮罩之下就画得出来而点不动（变异 M-b 现场：`open:true・rows:9` 而六行中心全命中遮罩＝半坏）。
+  - 1100 那档的名册现读（⛔ 手写加码）：越过 `.ide-settings-overlay`(1000) 与 `.ide-notice-center`(950・右下角与本带不相交)，仍在 quickInput/ExprGenDialog(2100)・ContextMenu(2300)・palette(3000)・HomeLink(4000)・dialogs(10000)・closeGuard(40000)・notice(41000) 之下＝那些模态照旧盖住标题栏，语义⛔ 变。屏幕上看得见的连带：「关闭」那颗钮中心现在命中自己（`[7b]` 实测＝这一发点得出去了）；它落到 closeGuard 那张三选一的真机那一拍本轮⛔ 跑（见末段 NOVERDICT）。
+- **证人**：`tests/r-f12-keybindings-gate.cjs` 25→**30 格**（该闸今天已把设置壳开在屏幕上＝同一条路，⛔ 新增闸档・名册 98 格⛔ 动）——`[7]` 前提（设置面真开着・`overlayTop=35`）・`[7b]` 三颗窗口钮中心命中自己＋遮罩顶边让开（钉 inset 那一半）・`[7c]` 四颗菜单＋command center 同上・`[7d]` **真点**「文件」＝下拉九行采样六颗中心全命中自己・`[7e]` 那一拍⛔ 被遮罩顺手关掉设置面。判据一律 `elementFromPoint`（⛔ 读 CSS 猜"应该点得动"）。
+- **旧针改口（⛔ 放宽，是升格）**：`tests/unit/ideShell.test.ts:284` 那颗 `toContain('z-index: 40;')` 是全档松散抄本（哪颗规则写 40 都算绿・本刀改完就红），换成**问关系**的 scoped 判据（`.ide-titlebar` 档 ⇔ `.ide-settings-overlay` 档・`tbZ > ovZ`）＋一条拿不到读数就红的下限针＋旧档 40 的反钉；另钉 `inset: 35px 0 0 0`。该档 **144/144**（`vitest-ideShell-2110.txt`）。
+- **变异两发（各咬一半・还原 sha 逐字节相等 `057fc41f…`）**：M-a（`inset` 退回 0）＝`29 PASS/1 FAIL`・只红 `[7b]`・读数交出关键一格：`overlayTop=0` 而 `wins=[true,true,true]`——那颗针⛔ 只盯"命中自己"就照绿（标题栏画在遮罩之上时中心仍命中自己），所以顶边那一维必须留在判据里（`gate-rf12-ma-2120.txt`）；M-b（`z` 退回 40）＝`29 PASS/1 FAIL`・只红 `[7d]`（`gate-rf12-mb-2115.txt`）。定形后同一颗 r-f12 **30/0**、`r402` **20/0**（`gate-r402-after-2125.txt`）。
+- **改后扫台（同一颗尺・30 组合）**：settings 面 byDesign **50/42/41**＝每档正好少 **8** 颗（四颗菜单＋command center＋三颗窗口钮），`cov/inv/ovr/perr` 仍全 0；其余四面逐字未动（welcome 0・palette 11/7/10・gearMenu 3・bottomPanel 0）（`sweep-after-2130.txt` ⇔ `sweep-base-2100.txt`）。
+- **一条差点凭 z 数字猜错的连带**：文档面那颗「上一版」chip 写 `position:fixed; top:8; right:8; z-index:93`——按数字算 93<1100 会被升档后的标题栏埋掉（＝壳里回退网入口失踪）。实测⛔ 是（`.tmpbuild/probe-r556-snap.cjs` 修前/修后两跑）：它住在被 transform 包住的容器里＝坐标相对面板而⛔ 视口，两跑 rect 逐字同值 `1056,79,56,23`・中心命中自己＝⛔ 影响；证据写进 `:403` 注释。⇒ 画布族 fixed 浮件的 z 够不到标题栏带，本刀那格"档位册"⛔ 需要把它们列进来。
+- 交付复测（这一批＝最终源码树・docs 本条写完再单跑一把文档尺）・`static-2130.log`／`gates-final.log`：`tsc --noEmit` rc=**0**・`pnpm -s build` rc=**0**・全量 vitest **282 files／3247 全绿**（`vitest-full-2130.txt`）・名册现读 **98 格**・体验轨五颗活闸 r402 **20**／r-f11 **11**／r-f12 **30**／r195 **21**／r135 **9 pass 0 fail 0 unverified**（全 rc=0・⛔ 一颗红）。
+- ⚠ 如实记：**真机那一腿本轮⛔ 跑**——`p91-settings-gate`（设置页逐项真点）要 debug exe＋真开窗抢前台，`src-tauri/target/debug/*.exe` 现读 17:35 那份比本轮源码旧＝跑它等于测旧装配（片154 那一课）⇒ **NOVERDICT（真机设置面）**，屏幕上那一拍由 headless 的 `[7b][7c][7d]` 作证。④ 那颗「扫台升在册」仍等排期（98→99），本轮把 settings 面噪声从 49~58 收到 41~50＝⛔ 归零，前置①（模态吃 chrome 的豁免）现在只剩工作区块那一档。
+
 ## [R555] — 2026-11-23 体验轨巡检轮：首页让位定形（题库②续刀）——三段形状全由卡带反推，1366／1440 那两档不再一屏一张
 
 - **选题＝屏幕上看得见的**：R550 只把卡片改成吃满整行，剩下那句「hero 列与卡区谁先让位」没定形。先量再改（`.tmpbuild/probe-u7d-cols.cjs`・六档都开着 AI 右坞・修前 `probe-u7d-before.txt`）：1440 卡带 **312**・1366 卡带 **302**・1666 卡带 538・1120 卡带 380・980 卡带 240・六档 `pageScrollX` 全 false。⇒ 病不在截半（那颗 R553 收过），在**中间那大片**：左栏白占 300~340 而卡区一屏一张。
