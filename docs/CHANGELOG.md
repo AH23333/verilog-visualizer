@@ -9,6 +9,21 @@
 
 ---
 
+## [R558] — 2026-11-23 体验轨巡检轮：扫台在册闸补面（键盘快捷键页／树右键两面升格＋presence 闸）＋真机起屏腿 `r-ux-faces-live-gate` 首跑
+
+- **起手护栏与复称**：HEAD `1d7a909`・分支 `agent`・工作树只剩 7 颗起手就在的他人未跟踪档（全程⛔ 碰⛔ 代提交）・锁 22:20 本会话所占。**C 盘 22:25 一称 0.003GB・30 秒后复称 4.9GB・起真机腿前再称 6GB**＝并发写者在吞放临时空间，逐称重后才放行浏览器/真机腿。题库①②③④ 账面全数交刀（`e17b8a4`/`8323b14`/`4ca8d1c`/`a19732d`）且上一轮已在**当前树**复称（全量 3247・tsc 0・在册闸 42/0×两跑）⇒ ⛔ 重复施工，本轮吃上轮 §6-1 续刀选题（扫台补面）。真机前置：`src-tauri/target/debug/*.exe`（17:35）现读**比 `agent.rs`（18:35 提交）旧**＝照片154 先 `cargo build`（34.7s・rc0・exe 22:31 新）再谈真机读数；`dist`（21:31）比全部 `src` 新。
+- **三面先现读、后升格（⛔ 拿仓外旧读数当现状）**：一次性探针把 `settings-kb`／`ctxMenu`／`aiPanel` 喂给在册判据唯一主人 `tests/_sweepOracle.cjs`（2 主题×3 视口・开面全真点・`probe-sweep-faces.txt`／`probe-aipanel.txt`・截图 18+6 张落 `.tmpbuild/shots/`）：
+  - `settings-kb` 六组合 `inv/cov/ovr/perr` 全 0（rows=89・byDesign=50/42/41＝设置壳吃 chrome 按设计那一档）⇒ **升在册**。
+  - `ctxMenu` 六组合全 0（真右键弹 `explorer-ops`・菜单根 280x462・byDesign=2/3＝浮层压住的那几颗归 popup 语义）⇒ **升在册**。
+  - `aiPanel` 第一发 PRESENT=FALSE＝**我的夹具形状错**：`onReady` 在 `innerWidth>=1080` 已默认补开 AI 坞（IdeShell.tsx:2330），无条件点 toggle＝把它关掉。补探针按「现读在场否」重跑：六组合开态在场・box=320 宽・三面全 0。⇒ 三面里它**⛔ 进 S 段**（假宿主下与 welcome 同形＝零新增覆盖），改交真机腿做**开↔关往返**点验（见下）。⚠ 仓外旧档 `sweep-ux-c` 那颗「aiPanel 面」当年真点的是**关掉**那一拍＝面名与读数一直对不上，本轮按现场改口。
+- **落刀＝`tests/r-ux-sweep-gate.cjs` 42→54 格（五面→七面）＋每格 presence 闸**：
+  - S 段面序 `welcome/settings/palette/gearMenu/settings-kb/ctxMenu/bottomPanel`＝7×2×3＝42 格＋H 段 12 格＝**54 格**。`settings-kb`/`ctxMenu` 插在 `bottomPanel` **之前**——状态栏「问题」钮是单向开（StatusBar `onOpen`）、Escape ⛔ 收它，留它殿后＝页内⛔ 泄漏给后续面。
+  - **presence 闸**＝开面动作后现读那面真锚在场（`.ide-settings-shell`／`.vv-palette`／`[data-menu-id="ide-gear-menu"]` 且 button≥3／`[data-workbench-keybindings]`／`[data-context-menu]` 且 button≥4／`[data-workbench-panel-area]`／`.home`），开不起来＝`FACE_NOT_OPEN` 当场红。这一手同时治了旧形四面的静默假绿路（`page.$` 缺席就跳过开面动作、拿基线面冒充该面读数）。
+  - 首跑 **48/6**：六红全在 `S-palette`＝**我新写的锚选错**（`[data-quick-pick]` 是 QuickInput 那颗的皮，CommandPalette 真身＝`.vv-palette`・CommandPalette.tsx:260）⇒ 归因＝断言语义（⛔ 产品红、⛔ 放宽判据），改锚重跑 **54 PASS／0 FAIL**（`gate-r-ux-sweep-r558b.txt`）；旧五面读数与 R557 逐字对照未动（settings 50/42/41・gearMenu 3・palette byDesign 58/50/49 形状）。run-all 那颗注释随迁（42→54・五面→七面・整跑时长落**认证跑现读 159 秒**＝`gate-r-ux-sweep-r558-cert.txt` 54/0，⛔ 脑补秒数）。
+- **新真机腿＝`tests/r-ux-faces-live-gate.cjs`（7 格・名册外豁免）**：真 exe＋真 WebView2＋独立 profile（`wv2-uxfaces-profile-*` 跑前清旧・跑后删己）＋CDP 9374＋静态代理喂 dist。逐项真点：L1 起窗（`.home` 上屏）・L2 真 Ctrl+, → 真点快捷键分类钮（elementFromPoint 命中校）→ 判据真机读数・L3 真右键树行弹 `[data-context-menu]`（`menuId=explorer-ops` 现读）・L4 AI 坞钮真点一次＝**状态必须翻面**＋翻回＋开态判据读数。首跑 **7 PASS／0 FAIL**・pid 收尾 taskkill・截图 4 张 `live-01..04`・`gate-r-ux-faces-live-r558.txt`。真机读数：`settings-kb inv/cov/ovr=0 byDesign=53 total=241`・`ctxMenu 0/0/0 byDesign=3 total=70`・`aiPanel 开态 0/0/0 total=61`（iw=1920 单窗单主题＝与假宿主六组合分栏记账，⛔ 互相冒充）。名册差集随迁：`gateRosterGap.test.ts` EXEMPT 登记＋③ 形状验九钉（不进 run-all GATES／remote-debugging-port／三锚名／taskkill／uxfaces-proj 种子）定向 5/5 绿。
+- **账面与交付**：名册颗数**未动**（99＝GATES 颗数；本轮⛔ 新增 run-all 在册颗、新腿走真机豁免通道）⇒ README/selfClaims 那颗 `number` 随迁**不适用**；闸引用锚射程零新增（全 `data-workbench-*`/`.vv-palette`/`[data-context-menu]` 既有主，⛔ 落 testid／data-vv-item 两家 ⇒ `gateAnchors` 无新登记）。**⛔ 产品源改动**（`src/` 零触碰）。全量 vitest 第一跑 **3246/3247**：独红 `r524receiptBatch` W11 一颗＝`Test timed out in 5000ms`（同跑真机腿与两把浏览器闸在抢 CPU）・**零断言红**⇒ 单跑 isolated **16/16 绿**（定性＝并发超时，⛔ 记成产品红）；tsc **0**（`tsc-r558.txt`）。交付树收口再复全量一次（读数见当日巡检报告）。
+- NOVERDICT：真机腿只吃 iw=1920 单窗单主题（三视口×双主题＝假宿主那把在册闸的射程）；`aiPanel` 面在假宿主 S 段缺席的账由真机 L4 往返那一拍结，⛔ 反向拿它当六组合读数。下一轮选题见 `.tmpbuild/patrol/` 本轮报告。
+
 ## [R557] — 2026-11-23 体验轨巡检轮：扫台 B 面自纠跑通（题库④）＝三面诚实性臂＋全扫升成在册闸（名册 98→99）
 
 - **起手复跑（账面⛔ 当真实）**：HEAD `69d5d96`・分支 `agent`・工作树只剩 7 颗起手就在的他人未跟踪档（全程⛔ 碰⛔ 代提交）・锁 21:36 现读⛔ 存在→本轮占。题库①②③ 先复称：全量 vitest **282 files／3247 全绿**・`npx tsc --noEmit` **0**・`node tests/gates-count.cjs` 现读 **98 格**（`vitest-base-r557b.txt`／`tsc-base-r557.txt`）⇒ 上轮那三刀在盘上是真的，⛔ 重复施工；本轮做剩下的④。

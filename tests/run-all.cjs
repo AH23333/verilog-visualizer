@@ -106,11 +106,12 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
   // R352：cargo build 警告数棘轮——R336 起 7 颗走 R348（Manager）＋R351（六颗）清零后，这颗数从此有闸
   //   （R171 曾把摘掉的 Manager 带回来＝没人盯的读数会回流）；增量热构建几秒，cargo 是本项目硬依赖。
   'r352-cargo-warnings-gate',
-  // 体验轨 R557・扫台升在册（卷七「B 面自纠跑通」那道前置兑现）：三谓词诚实性臂 12 格＋五面×两主题×三视口
-  //   全扫 30 格＝42 格。判据的唯一主人＝tests/_sweepOracle.cjs（中心那一发按可点主人判・遮罩吃 chrome 与
-  //   模态把整窗置灰两种机制都归 byDesign・其余才是 covered）。H 段是「⛔ 虚绿」那颗闸：全扫读数 0 只证明
-  //   今天没红，⛔ 证明这把尺咬得动东西。
-  //   ⚠ 首跑现读整跑 106 秒（页按主题×视口六扇复用）・四段名册同值见 docs/CHANGELOG.md R557。
+  // 体验轨 R557・扫台升在册（卷七「B 面自纠跑通」那道前置兑现）：三谓词诚实性臂 12 格＋全扫逐面开合格。
+  //   R558 补面：五面→七面（＋键盘快捷键页/树右键）×两主题×三视口＝42 格・总 54 格；每格加 presence 闸
+  //   （开不起来＝FACE_NOT_OPEN 红・⛔ 拿「面没开」冒充「面干净」）。判据的唯一主人＝tests/_sweepOracle.cjs
+  //   （中心那一发按可点主人判・遮罩吃 chrome 与模态把整窗置灰两种机制都归 byDesign・其余才是 covered）。
+  //   H 段是「⛔ 虚绿」那颗闸：全扫读数 0 只证明今天没红，⛔ 证明这把尺咬得动东西。
+  //   ⚠ 整跑现读 159 秒（R558 认证跑）・四段名册同值见 docs/CHANGELOG.md R557/R558。
   'r-ux-sweep-gate',
   'qc-audit', 'qc-audit2', 'qc-paused', 'qc-preview', 'qc-realuser'];
 const only = process.argv.slice(2);
