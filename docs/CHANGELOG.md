@@ -9,6 +9,20 @@
 
 ---
 
+## [R559] — 2026-11-23 体验轨巡检轮：真机起屏复称二-11＝设置页「编辑器」「窗口」两区当场生效翻成正件（先把 p91 那条腿修好，才谈得上读数）
+
+- **起手护栏**：HEAD `f7bab24`（＝R558）・分支 `agent`・起手在的他人未跟踪档 **7 颗**（全程⛔ 碰⛔ 代提交）。锁：`.tmpbuild/patrol/lock` mtime 22:20＝已 20 分钟，但**写者一分钟内还在写盘**（`tests/r-ux-faces-live-gate.cjs` 22:39:51）⇒ 按「并行写者同档＝停下」那条，⛔ 抢它那副计时敏感的浏览器腿，等 `f7bab24` 落刀才占锁（22:56:31・收尾撤）。盘：C 可用 **6.1G**（>1.5G⇒真机腿放行）・读数与截图全落 D 盘。真机前置复称（片154）：`src-tauri/target/debug/verilog-visualizer.exe`（22:31）比全部 `src`＋`src-tauri/src` 新・`dist`（21:31）比 `src` 新，且**bundle 里现读得到 R556 那两行**（`ide-settings-overlay{inset:35px 0 0`・`.ide-titlebar{…z-index:1100`）⇒ 测的是当前装配。名册现读 **99 格**（本刀⛔ 动）。
+- **选题**＝上轮 §6-3 那颗「真机那一腿的复称链」：题库①②③④ 已交刀（`e17b8a4`/`8323b14`/`4ca8d1c`/`a19732d`＋R558 补面），连续两轮真机记 NOVERDICT ⇒ 本轮按「起屏优先」补那一栏，刀口＝账面 `KNOWN_ISSUES` **二-11**（设置页「编辑器」「窗口」两区改不动）。
+- **第一跑红的是腿，⛔ 是产品**（`gate-p91-base-2257.txt`：**RC=2・PASS=0/FAIL=0・异常中止**，卡在 [S1] 之前的前置「编辑器出内容 超时」）：一次性诊断探针（`probe-p91-boot.txt`＋两张图）现读——exe 真起、工程根真落沙盒 `.tmpbuild/settings-proj`（`.vv/` 被当场建出来）、树里 `u:settings_top.v` **在场**（旧锚选择器命中 1）、**CDP 真点当场把正文开出来**（`module settings_top(…`）、minimap canvas 也在 ⇒ 病灶＝前置那句**页内合成 click**：arborist 不认合成事件（r401 在案），而旧形找不到元素也照返 true＝点开没中⛔ 有人知道。装配来源同批核清：1420 无监听⇒页面由本闸那颗 18147 静态代理喂 `dist`（⛔ 误当 vite 源码树读数）。
+- **腿修通后第一副读数＝账面那句「改不动」被当场推翻**（`gate-p91-legfix-2302.txt`・[S6] 判据原样未动・**PASS=21 FAIL=5**）：五颗红全在 [S6] 且**红得反了**——屏上 `checked:false`・`eset-why` 缺席・盘上落 `{"editor.minimap": false, "verilogViz.sandbox.gridSize": 16}`・字号 `14px→20px`。现读源码对上号：二-11 那两处调用点（`SettingsPanel.tsx` 的 `EditorSettingsRows.commit`・`openWindowDecision.ts` 的 `writeWindowMode`）在 **R456（`4bc3ebb4`，11-13）** 就改走 `bridgeUpdateConfig`，而 p91 最后一次改是 11-08（`b3413508`）⇒ 闸一直钉着 11-08 那副「写面闸误伤 `.vscode`」的旧形状；它按设计⛔ 进 run-all⇒没人跑就没人红，**挂了 15 天**。
+- **第二处纠正＝一把会说谎的尺**（一次性五维探针 `probe-p91-minimap.txt`＋`probe-mm-1/2/3.png`）：旧臂拿 `!!querySelector('.monaco-editor .minimap canvas')` 判「小地图还在不在」，实测 Monaco 关它是把容器**收成 0 宽而⛔ 摘节点**（`boxW`/`canvasW` 120→0→120，`display` 仍 `block`、`visibility` 仍 `visible`、节点一直在）⇒ 那一维恒 true。改口后那格问**渲染宽度**，另留一颗反钉（`inDom===true`＝屏上没了⛔ 等于节点被摘）。镜像盘点：p89／p90／p87 里同一颗 `querySelector` 只用作**前置等待**（等它长出来再量背储/重栅化），⛔ 同一把尺的用途⇒本批⛔ 动它们。
+- **落的刀（一颗・`tests/p91-settings-gate.cjs`＋`tests/unit/editorSettings.test.ts`）**：① 前置改**真点＋命中校**——`clickSelector` 现在中心那一发交给⛔ 是自己也⛔ 是子孙就返 false，加一颗 `[前置]` 的 hard＝点不中要响；② [S6] 五臂按屏上真读数**翻成正件**（零拒句・勾态跟手・当场收宽・勾回即回＝两拍对照・盘上顶层平名⛔ 前缀影子・字号 14px→20px 当场变）；③ 新增 **[S7]** 覆盖二-11 的第二颗调用点（那颗 select 走**真键盘**换档 `prompt→off`→盘上落的就是屏上那一档＋零拒句；原生下拉的弹出层⛔ 是页内 DOM，所以换档那一发用真键而⛔ 赋 `value`）；④ 摘掉 `residuals++`（移交在案那半颗结案＝残余 0）；⑤ 补截图腿 `shot()`（拿不到图照实说，⛔ 静默吞＝⛔ 让正文那句「截图在 X」变谎话）。
+- **证人**：真机闸 p91 **35 格全绿・残余 0・RC=0**（首绿＝`gate-p91-flip-2308.txt`；那颗断言语义改口后对**交付字节**复跑＝`gate-p91-delivered.txt`・逐行 PASS 恰 35＝与 banner 同值・截图四张 23:11 同拍）＋在册 vitest 新两格 `B77 ④`（静态反钉：合成 click 旧形⛔ 长回来・`mmNow` 那把说谎尺⛔ 长回来——真机闸⛔ 进 run-all，它坏掉时全仓没人会红，这两格就是那声红）。⚠ 首跑那格红是**我自己写的说明句**撞了自家负针（注释里复述了被禁的那串形状）⇒ 改正文措辞、⛔ 放宽针。
+- **账面随迁**：`docs/KNOWN_ISSUES_2026-11-08.md` 顶部新增 11-23 同步注记（二-11 结案・⛔ 追改历史句・附「腿坏了 15 天」与「DOM 在场⛔ 等于屏上在场」两句）・本档顶部新增 [R559]。名册四处（run-all⇄selfClaims 句子⇄claim 数字⇄README）**一处⛔ 动**＝仍 99 格；`gateAnchors` 射程零新锚（`data-testid="eset-*"`／`set-window-open`／`data-workbench-u-node` 全是既有锚）。
+- **残余/下一轮**：① p91 里「窗口」区那颗 select 的**焦点**由页内给（换档那一发才是真键）——要连焦点也真点，得先解决原生下拉弹层；② 二-9 那句「strict 已复验全绿」同样是账面（p89 本轮⛔ 复跑）；③ 真机腿缺一条「装配比源码旧就⛔ 开跑」的自动闸，今天靠我手核 mtime。
+
+---
+
 ## [R558] — 2026-11-23 体验轨巡检轮：扫台在册闸补面（键盘快捷键页／树右键两面升格＋presence 闸）＋真机起屏腿 `r-ux-faces-live-gate` 首跑
 
 - **起手护栏与复称**：HEAD `1d7a909`・分支 `agent`・工作树只剩 7 颗起手就在的他人未跟踪档（全程⛔ 碰⛔ 代提交）・锁 22:20 本会话所占。**C 盘 22:25 一称 0.003GB・30 秒后复称 4.9GB・起真机腿前再称 6GB**＝并发写者在吞放临时空间，逐称重后才放行浏览器/真机腿。题库①②③④ 账面全数交刀（`e17b8a4`/`8323b14`/`4ca8d1c`/`a19732d`）且上一轮已在**当前树**复称（全量 3247・tsc 0・在册闸 42/0×两跑）⇒ ⛔ 重复施工，本轮吃上轮 §6-1 续刀选题（扫台补面）。真机前置：`src-tauri/target/debug/*.exe`（17:35）现读**比 `agent.rs`（18:35 提交）旧**＝照片154 先 `cargo build`（34.7s・rc0・exe 22:31 新）再谈真机读数；`dist`（21:31）比全部 `src` 新。

@@ -179,6 +179,25 @@ describe('B77 ③：生效接线钉', () => {
   });
 });
 
+/**
+ * 真机腿 p91 的两把静态反钉。为什么要钉在源码层：p91 是真机闸、按设计⛔ 进 run-all ⇒ 它**自己坏掉**时
+ * 全仓没人会红。2026-11-23 第一跑现场＝前置那颗页内合成 `el.click()` 根本不中（arborist 不认合成事件），
+ * 整闸在 [S1] 之前超时中止、PASS=0/FAIL=0——一格没量到而账面看不出来，二-11 那条「改不动」因此挂了 15 天。
+ */
+describe('B77 ④：真机腿 p91 的形状反钉（⛔ 让这条腿静默失效或说反话）', () => {
+  const p91 = readFile('tests/p91-settings-gate.cjs');
+  it('开那份 .v 的前置＝真点＋命中校，⛔ 合成 click 冒充交互长回来', () => {
+    expect(p91).toContain(`clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:settings_top.v"]')`);
+    expect(p91, '旧形 `if (el) el.click()` 回来＝点开没中也恒返 true＝整闸静默中止').not.toContain('if (el) el.click()');
+    expect(p91, '点不中要响：那颗 [前置] 的 hard 在场').toContain("hard('[前置] 树里那颗 .v 真点得到");
+  });
+  it('「小地图看不见」那一维＝渲染宽，⛔ 退回「DOM 里有没有 canvas」那把会说谎的尺', () => {
+    // 实测（probe-p91-minimap.txt）：关掉小地图是 box/canvas 宽 120→0→120，而节点一直⛔ 不摘。
+    expect(p91).toContain('canvasW === 0');
+    expect(p91, 'mmNow＝把 DOM 在场当屏上在场（真机实测恒 true），⛔ 再当那把尺').not.toContain('mmNow');
+  });
+});
+
 function readFile(p: string): string {
   const f = join(__dirname, '..', '..', p);
   expect(existsSync(f), `文件缺席：${p}`).toBe(true);

@@ -12,10 +12,16 @@
 //       同族〕——⛔ 超界值发 RPC 撞宿主 range 拒单噪声）；再输 32 回车＝**真提交**（改动杠/恢复钮出现）
 //  [S5] 恢复默认：点 set-reset-sandbox.gridSize＝回 def 16＋恢复钮消失（改动态清）＋盘上
 //       .vscode/settings.json 真落 32→16 两颗值（**持久链**）
-//  [S6] 即时生效：勾掉 editor.minimap＝Monaco minimap canvas **不reload即消失**；勾回即回。
-//       fontSize 14→20＝编辑器字号**不reload即变**（updateOptions 直播链）
+//  [S6] 即时生效（editor.*／files.* 那颗调用点）：勾掉 editor.minimap＝小地图**不 reload 当场收宽看不见**、
+//       勾回即回（两拍对照）；fontSize 14→20＝编辑器字号**不 reload 即变**；盘上落的是顶层平名
+//       `"editor.minimap": false`（VS Code 自家形状・⛔ verilogViz 前缀影子）；行面⛔ 出拒句。
+//       ⚠ 「看不见」那一维＝渲染宽度：Monaco 关小地图是把容器收成 0 宽而⛔ 摘 DOM 节点，
+//        旧臂拿 `!!querySelector('.minimap canvas')` 判它＝把 DOM 在场当屏上在场（实测恒 true＝会说谎的尺）。
+//  [S7] 「窗口」区那颗调用点（window.* 两颗・`writeWindowMode`）：真键盘 ArrowUp 换档 → 盘上落屏上那一档＋零拒句。
+// 前置＝从树**真点**（CDP 鼠标＋命中校）开那份 .v：旧形是页内合成 `el.click()`，arborist 不认合成事件
+//  ⇒ 整条腿在 [S1] 之前超时中止（2026-11-23 实测 RC=2・PASS=0/FAIL=0＝一格没量到）。
 // PASS/FAIL 只管**功能健全**（页真开/搜真滤/错真拒/界真拦/默认真回/改真生效）。
-// 工程 .tmpbuild/settings-proj 幂等清建；wv2 档案跑完收（磁盘纪律）。
+// 工程 .tmpbuild/settings-proj 幂等清建；wv2 档案跑完收（磁盘纪律）；截图落 .tmpbuild/shots/。
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,6 +33,7 @@ const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.
 const PROJ = path.join(ROOT, '.tmpbuild', 'settings-proj');
 const DIST = path.resolve(ROOT, process.argv[2] || 'dist');
 const PROFILE = path.join(ROOT, '.tmpbuild', 'wv2-settings-profile');
+const SHOTS = path.join(ROOT, '.tmpbuild', 'shots');
 let profileDir = '';
 const CDP = '9372';
 const PROXY_PORT = 18147;
@@ -134,12 +141,25 @@ async function pressCombo(b, key, code, vk, modifiers) {
 async function clickSelector(b, selector) {
   // 先滚进视口再取坐标（p91 S6 实证：设置页可滚——目标在视口外时 elementFromPoint=null，
   //  CDP 鼠标打在空处＝点击无声蒸发）
-  const box = await b.evalExpr(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  const box = await b.evalExpr(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; const hit = document.elementFromPoint(x, y); return { x, y, self: !!hit && (hit === el || el.contains(hit)) }; })()`);
   if (!box) return false;
+  // 中心那一发交给谁＝自己或自己的子孙（bubbles 得到）才算点中；命中别人＝点击蒸发，⛔ 照发枪当没事。
+  if (!box.self) return false;
   await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 });
   await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 });
   return true;
 }
+/** 屏上那一眼的存档：CDP 截图落 D 盘 `.tmpbuild/shots/`（数字要能对回那张图）。
+ *  ⛔ 静默吞失败——拿不到图就照实说，⛔ 让正文里那句「截图在 X」变成谎话。 */
+async function shot(b, name) {
+  try {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    const r = await b.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(SHOTS, name), Buffer.from(r.data ?? r.result?.data, 'base64'));
+    return true;
+  } catch (e) { log(`  ⚠ 截图没成 ${name}：${String(e).slice(0, 80)}`); return false; }
+}
+
 /** 输入一颗草稿值（点聚焦→Ctrl+A→insertText→Enter〔fire on blur 同款〕）。 */
 async function typeInto(b, selector, text) {
   const ok = await clickSelector(b, selector);
@@ -181,8 +201,12 @@ async function main() {
     lastLog = b.getLog;
     exes.push(b.proc);
     await waitFor('活动栏在（壳真起来）', () => b.evalExpr(`!!document.querySelector('[data-workbench-toggle-search]')`), 120000, 500);
-    // 开一份源码（minimap/字号即时生效的对照面）
-    await b.evalExpr(`(() => { const el = document.querySelector('[data-workbench-section="u"] [data-workbench-u-node="u:settings_top.v"]'); if (el) el.click(); return true; })()`);
+    // 开一份源码（minimap/字号即时生效的对照面）——旧形这里是页内合成 `el.click()`：arborist 不认
+    // 合成 click（r401 在案「树行开格类交互⛔ 合成事件」），且旧那两行找不到元素也照返 true
+    // ⇒ 点开没中也没人知道，整条腿在 [S1] 之前超时中止（2026-11-23 实测 RC=2・PASS=0/FAIL=0）。
+    // 现在＝真点（CDP 鼠标）＋命中校，点不开当场把读数报出来。
+    const openedFromTree = await clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:settings_top.v"]');
+    hard('[前置] 树里那颗 .v 真点得到（命中者＝它自己或它的子孙）', openedFromTree === true, 'selector 命中不到或中心交给别人');
     await waitFor('编辑器出内容', () => b.evalExpr(`(document.querySelector('.view-lines')?.textContent || '').includes('settings_top')`), 60000);
     await waitFor('minimap canvas 在', () => b.evalExpr(`!!document.querySelector('.monaco-editor .minimap canvas')`), 30000);
 
@@ -252,37 +276,82 @@ async function main() {
     const diskReset = fs.readFileSync(path.join(PROJ, '.vscode', 'settings.json'), 'utf8');
     hard('[S5] 盘上回 16（或键摘——默认不 persistent 脏值）', /"verilogViz\.sandbox\.gridSize"\s*:\s*16/.test(diskReset) || !diskReset.includes('gridSize'), diskReset.slice(0, 200));
 
-    // ── [S6] 即时生效（editor.minimap 勾勾链）＋.vscode 写闸误伤的真机实证 ────────────────
-    const minimapBefore = await b.evalExpr(`!!document.querySelector('.monaco-editor .minimap canvas')`);
-    hard('[S6] minimap 起始在（def true）', minimapBefore === true);
-    const mmClick = await clickSelector(b, '[data-testid="eset-editor.minimap"]');
-    hard('[S6] 点 editor.minimap 勾', mmClick);
-    await sleep(1200);
-    const mmDiag = await b.evalExpr(`(() => {
-      const cb = document.querySelector('[data-testid="eset-editor.minimap"]');
-      const whyEl = document.querySelector('[data-testid="eset-why"]');
-      return { checked: cb ? cb.checked : null, esetWhy: whyEl ? whyEl.textContent : null,
-        mmNow: !!document.querySelector('.monaco-editor .minimap canvas') };
+    // ── [S6] 即时生效（editor.* 走 updateConfig 的 Leaf 通道保形写 `.vscode/settings.json` 顶层平名）─────
+    // 二-11 的两处调用点在 R456（`4bc3ebb4`）就接好线了，而本闸一直⛔ 复跑＝五臂还钉着「写面闸误伤 .vscode
+    // ⇒ 拒句上屏＋勾态回弹＋盘上没写」那副已过期形状（2026-11-23 腿修通后现读：五颗全红＝红得反了）。
+    // ⚠ 屏上那一维＝小地图的**渲染宽度**：Monaco 关它是把容器收成 0 宽、⛔ 摘 DOM 节点——旧臂那句
+    //  `!!document.querySelector('.minimap canvas')` 把「DOM 在场」当「屏上在场」，实测宽 120→0→120 它恒 true。
+    //  五维对照读数＝`.tmpbuild/patrol/probe-p91-minimap.txt`（inDom／offsetParent／display／visibility／rect 宽）。
+    const mmRead = () => b.evalExpr(`(() => {
+      const bx = document.querySelector('.monaco-editor .minimap'), cv = document.querySelector('.monaco-editor .minimap canvas');
+      const w = (el) => el ? Math.round(el.getBoundingClientRect().width) : -1;
+      return { boxW: w(bx), canvasW: w(cv), inDom: !!cv };
     })()`);
-    log(`[S6] 勾后 1.2s：${JSON.stringify(mmDiag)}`);
-    // 真机实证（残余在案——KNOW ISSUES）：editor.* 写链撞写面闸的「点开头目录 ⛔ 归本工具改」
-    //  （.vscode 是设置档的**家**却被同尺挡）——三脸诚实呈现：拒句上屏＋勾态受控回弹（⛔ 假装改成）＋
-    //  盘上 ⛔ 静默没写。即时生效链断＝移交在案（修法＝名册 Leaf 通道扩 editor.*/window.*——
-    //  protocol.rs updateConfig 族；⛔ 给写面闸开 .vscode 后门〔绕开花名册校验〕）。
-    hard('[S6] 拒句真上屏（.vscode 写闸误伤的诚实脸——⛔ 静默没反应）', mmDiag.esetWhy !== null && mmDiag.esetWhy.includes('writeTextFile'), JSON.stringify(mmDiag));
-    hard('[S6] 勾态受控回弹（写链被拒＝不假装改成）', mmDiag.checked === true, JSON.stringify(mmDiag));
+    const uiRead = () => b.evalExpr(`(() => ({
+      checked: document.querySelector('[data-testid="eset-editor.minimap"]')?.checked ?? null,
+      why: document.querySelector('[data-testid="eset-why"]')?.textContent ?? null,
+    }))()`);
+    const mm0 = await mmRead();
+    hard('[S6] 小地图起始看得见（def true・渲染宽 >0）', mm0.canvasW > 0 && mm0.boxW > 0, JSON.stringify(mm0));
+    await shot(b, 'p91-s6-1-minimap-on.png');
+    hard('[S6] 点 editor.minimap 勾（真鼠标＋命中校）', (await clickSelector(b, '[data-testid="eset-editor.minimap"]')) === true);
+    await sleep(2000);
+    const mm1 = await mmRead(), ui1 = await uiRead();
+    log(`[S6] 勾后 2s：${JSON.stringify(mm1)} ui=${JSON.stringify(ui1)}`);
+    hard('[S6] ⛔ 拒句上屏（eset-why 缺席＝写链真成；旧形那颗「被拒：writeTextFile…」＝写面闸误伤，二-11 已结案）', ui1.why === null, JSON.stringify(ui1));
+    hard('[S6] 勾态跟手＝画成关着（⛔ 受控回弹装「改不动」，也⛔ 没写成却假装改成）', ui1.checked === false, JSON.stringify(ui1));
+    hard('[S6] 小地图不 reload 当场收宽＝屏上看不见（即时生效链真踩到那一拍）', mm1.canvasW === 0 && mm1.boxW === 0, JSON.stringify(mm1));
+    hard('[S6] 反钉新尺的射程＝DOM 节点照旧在场（屏上没了⛔ 等于节点被摘・⛔ 再拿 querySelector 当那把尺）', mm1.inDom === true, JSON.stringify(mm1));
+    await shot(b, 'p91-s6-2-minimap-off.png');
     const diskMm = (() => { try { return fs.readFileSync(path.join(PROJ, '.vscode', 'settings.json'), 'utf8'); } catch { return '(无档)'; } })();
-    hard('[S6] 盘上 ⛔ 静默落 editor.minimap（被拒即没写——fail-closed）', !/"editor\.minimap"\s*:/.test(diskMm), diskMm.slice(0, 200));
-    log('  残余 [S6] editor.*/window.* 即时生效链断（写面闸把 .vscode 当构建产物挡——修法＝名册 Leaf 通道扩编〔Rust 线在案〕；详细 KNOWN_ISSUES 二-11）');
-    residuals++;
-    const fsBefore = await b.evalExpr(`(() => { const el = document.querySelector('.monaco-editor .view-lines'); return el ? getComputedStyle(el).fontSize : null; })()`);
+    hard('[S6] 盘上真落顶层平名 "editor.minimap": false（保形写・⛔ verilogViz 前缀影子＝VS Code 自家形状）',
+      /"editor\.minimap"\s*:\s*false/.test(diskMm) && !diskMm.includes('verilogViz.editor'), diskMm.slice(0, 200));
+    // 第三拍＝勾回（两拍对照：那颗 0 宽是这一勾造成的，⛔ 拿「恰好读到 0」当巧合）
+    hard('[S6] 勾回那颗勾真点得到', (await clickSelector(b, '[data-testid="eset-editor.minimap"]')) === true);
+    await sleep(2000);
+    const mm2 = await mmRead();
+    hard('[S6] 勾回即回（宽 0→正＝同一颗腿的反向对照）', mm2.canvasW > 0 && mm2.boxW > 0, JSON.stringify(mm2));
+    await shot(b, 'p91-s6-3-minimap-back.png');
+    const fsOf = () => b.evalExpr(`(() => { const el = document.querySelector('.monaco-editor .view-lines'); return el ? getComputedStyle(el).fontSize : null; })()`);
+    const whyOf = () => b.evalExpr(`(document.querySelector('[data-testid="eset-why"]')?.textContent ?? null)`);
+    const fsBefore = await fsOf();
     await typeInto(b, '[data-testid="eset-editor.fontSize"]', '20');
-    await sleep(1200);
-    const fsAfter = await b.evalExpr(`(() => { const el = document.querySelector('.monaco-editor .view-lines'); return el ? getComputedStyle(el).fontSize : null; })()`);
-    const esetWhy2 = await b.evalExpr(`(document.querySelector('[data-testid="eset-why"]')?.textContent ?? null)`);
-    log(`[S6] fontSize 20 后：${fsBefore}→${fsAfter} why=${esetWhy2}`);
-    hard('[S6] fontSize 写链同被拒（同一张 .vscode 闸——拒句在屏）', esetWhy2 !== null && esetWhy2.includes('writeTextFile'), `why=${esetWhy2}`);
-    hard('[S6] 字号不动（被拒＝不生效 ⛔ 半生效）', fsAfter === fsBefore, `${fsBefore}→${fsAfter}`);
+    await sleep(1500);
+    const fsAfter = await fsOf(), why2 = await whyOf();
+    log(`[S6] fontSize：${fsBefore}→${fsAfter} why=${why2}`);
+    hard('[S6] 字号当场真变（14px→20px＝同一颗广播腿的第二颗正件・⛔ 只存值不生效）', fsBefore === '14px' && fsAfter === '20px', `${fsBefore}→${fsAfter}`);
+    hard('[S6] 字号那颗⛔ 出拒句（同一颗 updateConfig 写链）', why2 === null, String(why2));
+    const diskFs = (() => { try { return fs.readFileSync(path.join(PROJ, '.vscode', 'settings.json'), 'utf8'); } catch { return '(无档)'; } })();
+    // ⚠ 这一颗问的是「保形写没顶掉上一颗」，值按**最后一拍**写：第三拍勾回＝盘上该是 true（2026-11-23
+    //  首跑就是栽在这儿——要求 false＝把自家上一拍的勾回当产品错，红得是我这条断言而⛔ 产品）。
+    hard('[S6] 盘上两颗键共存（fontSize 20 没顶掉 minimap 那颗・落的＝勾回那拍的 true）',
+      /"editor\.fontSize"\s*:\s*20/.test(diskFs) && /"editor\.minimap"\s*:\s*true/.test(diskFs), diskFs.slice(0, 240));
+
+    // ── [S7] 「窗口」区那颗调用点（`openWindowDecision.writeWindowMode`＝二-11 的第二半）─────────────
+    // ⛔ 拿编辑器区通了替它结案：那是另一颗调用点、另一族键（window.* 两颗）。
+    // 原生 <select> 的弹出层⛔ 是页内 DOM（CDP 鼠标点不到那张系统菜单），所以换档这一发走**真键盘**：
+    // 焦点落上去（focus 由页内给＝夹具，⛔ 它改值）＋ArrowUp 真键（Chromium 键盘换档当场 fire change＝
+    // 与用户手改同一发信号）。判据咬的是「值真变了＋盘上落的就是屏上那一档＋零拒句」，⛔ 页内赋 select.value。
+    const winSel = '[data-testid="set-window-open"] select';
+    const winRow = () => b.evalExpr(`(() => { const sel = document.querySelector(${JSON.stringify(winSel)}); if (!sel) return null; const row = sel.closest('div'); return { key: row?.querySelector('code')?.textContent ?? null, value: sel.value, focused: document.activeElement === sel }; })()`);
+    await b.evalExpr(`(() => { const sel = document.querySelector(${JSON.stringify(winSel)}); if (sel) sel.scrollIntoView({ block: 'center' }); })()`);
+    await sleep(300);
+    const win0 = await winRow();
+    hard('[S7] 窗口区那颗 select 在场且行面认得出键名（同颗 select 与它自己的 key 一起读・⛔ 猜哪一行）',
+      !!win0 && /^window\.open(Folders|Files)InNewWindow$/.test(String(win0.key)), JSON.stringify(win0));
+    await b.evalExpr(`(() => { const sel = document.querySelector(${JSON.stringify(winSel)}); sel.focus(); return true; })()`);
+    await pressCombo(b, 'ArrowUp', 'ArrowUp', 38, 0);
+    await sleep(1500);
+    const win1 = await winRow();
+    const winWhy = await b.evalExpr(`(document.querySelector('[data-testid="set-window-why"]')?.textContent ?? null)`);
+    log(`[S7] 档位：${JSON.stringify(win0)}→${JSON.stringify(win1)} why=${winWhy}`);
+    hard('[S7] 真键盘那一发真换到档（值变了＝change 真发过・⛔ 赋 value 冒充）', !!win1 && win1.value !== win0.value, `${win0.value}→${win1?.value}`);
+    hard('[S7] ⛔ 拒句上屏（set-window-why 缺席＝writeWindowMode 那颗调用点接通）', winWhy === null, String(winWhy));
+    const diskWin = (() => { try { return fs.readFileSync(path.join(PROJ, '.vscode', 'settings.json'), 'utf8'); } catch { return '(无档)'; } })();
+    const winLanded = new RegExp('"' + String(win1.key).replace(/\./g, '\\.') + '"\\s*:\\s*"' + win1.value + '"').test(diskWin);
+    hard('[S7] 盘上落的就是屏上那一档（顶层平名 window.*・⛔ verilogViz 前缀影子）',
+      winLanded && !diskWin.includes('verilogViz.window'), `${win1.key}=${win1.value} :: ${diskWin.slice(0, 240)}`);
+    await shot(b, 'p91-s7-window-mode.png');
   } catch (e) {
     failed = e;
     console.log('  [debug] 异常中止：' + String(e && e.stack || e).slice(0, 400));
