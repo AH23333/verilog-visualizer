@@ -26,6 +26,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('child_process');
+// 真机腿共用的交互主人（⛔ 在本档另抄一份点击形状——p91 同一颗）。
+const { clickSelector } = require('./_liveUi.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
@@ -246,9 +248,11 @@ async function main() {
     lastLog = b.getLog;
     exes.push(b.proc);
     await waitFor('活动栏在（壳真起来）', () => b.evalExpr(`!!document.querySelector('[data-workbench-toggle-search]')`), 120000, 500);
-    // 打开源文件（编辑器/minimap 上场）
-    const openRow = await b.evalExpr(`(() => { const el = document.querySelector('[data-workbench-section="u"] [data-workbench-u-node="u:theme_top.v"]'); if (!el) return false; el.click(); return true; })()`);
-    hard('[T0] 点 theme_top.v 树行', openRow === true);
+    // 打开源文件（编辑器/minimap 上场）＝真点＋命中校（主人＝tests/_liveUi.cjs）。
+    // 旧形那句"查到元素就 click"只答元素在不在：2026-11-23 现场＝第一发 RC=2・"编辑器出内容"超时，
+    // 而那颗 [T0] 照报 PASS＝谎话；合成 click 在 arborist 树行上不认（R559 p91 同一族）。
+    const openRow = await clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:theme_top.v"]');
+    hard('[T0] 点 theme_top.v 树行（真鼠标落中心・命中者⛔ 是自己也⛔ 是子孙就返 false＝点不中要响）', openRow === true);
     await waitFor('编辑器出内容', () => b.evalExpr(`(document.querySelector('.view-lines')?.textContent || '').includes('theme_top')`), 60000);
     await waitFor('minimap canvas 在', () => b.evalExpr(`!!document.querySelector('.monaco-editor .minimap canvas')`), 30000);
 

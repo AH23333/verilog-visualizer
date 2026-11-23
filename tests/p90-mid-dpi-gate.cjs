@@ -22,6 +22,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('child_process');
+// 真机腿共用的交互主人（⛔ 在本档另抄一份点击形状——p91 同一颗）。
+const { clickSelector } = require('./_liveUi.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
@@ -174,8 +176,9 @@ async function main() {
     lastLog = b.getLog;
     exes.push(b.proc);
     await waitFor('活动栏在（壳真起来）', () => b.evalExpr(`!!document.querySelector('[data-workbench-toggle-search]')`), 120000, 500);
-    const openRow = await b.evalExpr(`(() => { const el = document.querySelector('[data-workbench-section="u"] [data-workbench-u-node="u:dpi_top.v"]'); if (!el) return false; el.click(); return true; })()`);
-    hard('[P0] 点 dpi_top.v 树行', openRow === true);
+    // 真点＋命中校（主人＝tests/_liveUi.cjs）——旧形只答"元素在不在"，点开没中也照报 PASS（R560 立案）。
+    const openRow = await clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:dpi_top.v"]');
+    hard('[P0] 点 dpi_top.v 树行（真鼠标落中心・命中者⛔ 是自己也⛔ 是子孙就返 false＝点不中要响）', openRow === true);
     await waitFor('编辑器出内容', () => b.evalExpr(`(document.querySelector('.view-lines')?.textContent || '').includes('dpi_top')`), 60000);
     await waitFor('minimap canvas 在', () => b.evalExpr(`!!document.querySelector('.monaco-editor .minimap canvas')`), 30000);
 

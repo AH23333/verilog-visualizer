@@ -27,6 +27,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn, execFileSync } = require('child_process');
+// 真点那颗＝真机腿共用的主人（tests/_liveUi.cjs）——⛔ 在本档另抄一份点击形状（R560：p89/p90 接同一颗）。
+const { clickSelector } = require('./_liveUi.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
@@ -137,17 +139,6 @@ async function startProxy() {
 async function pressCombo(b, key, code, vk, modifiers) {
   await b.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
   await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
-}
-async function clickSelector(b, selector) {
-  // 先滚进视口再取坐标（p91 S6 实证：设置页可滚——目标在视口外时 elementFromPoint=null，
-  //  CDP 鼠标打在空处＝点击无声蒸发）
-  const box = await b.evalExpr(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2; const hit = document.elementFromPoint(x, y); return { x, y, self: !!hit && (hit === el || el.contains(hit)) }; })()`);
-  if (!box) return false;
-  // 中心那一发交给谁＝自己或自己的子孙（bubbles 得到）才算点中；命中别人＝点击蒸发，⛔ 照发枪当没事。
-  if (!box.self) return false;
-  await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 });
-  await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 });
-  return true;
 }
 /** 屏上那一眼的存档：CDP 截图落 D 盘 `.tmpbuild/shots/`（数字要能对回那张图）。
  *  ⛔ 静默吞失败——拿不到图就照实说，⛔ 让正文里那句「截图在 X」变成谎话。 */

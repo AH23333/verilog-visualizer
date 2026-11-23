@@ -180,11 +180,12 @@ describe('B77 ③：生效接线钉', () => {
 });
 
 /**
- * 真机腿 p91 的两把静态反钉。为什么要钉在源码层：p91 是真机闸、按设计⛔ 进 run-all ⇒ 它**自己坏掉**时
- * 全仓没人会红。2026-11-23 第一跑现场＝前置那颗页内合成 `el.click()` 根本不中（arborist 不认合成事件），
- * 整闸在 [S1] 之前超时中止、PASS=0/FAIL=0——一格没量到而账面看不出来，二-11 那条「改不动」因此挂了 15 天。
+ * 真机腿 p91／p89／p90 的三把静态反钉。为什么要钉在源码层：这三颗是真机闸、按设计⛔ 进 run-all ⇒
+ * 它们**自己坏掉**时全仓没人会红。2026-11-23 现场＝p91 前置那颗页内合成 click 根本不中（arborist
+ * 不认合成事件），整闸在 [S1] 之前超时中止、PASS=0/FAIL=0——一格没量到而账面看不出来，二-11 那条
+ * 「改不动」因此挂了 15 天。2026-11-23 晚 p89 同一副形状再犯一次（第一发 RC=2 而 [T0] 照报 PASS）。
  */
-describe('B77 ④：真机腿 p91 的形状反钉（⛔ 让这条腿静默失效或说反话）', () => {
+describe('B77 ④：真机腿的形状反钉（⛔ 让这条腿静默失效或说反话）', () => {
   const p91 = readFile('tests/p91-settings-gate.cjs');
   it('开那份 .v 的前置＝真点＋命中校，⛔ 合成 click 冒充交互长回来', () => {
     expect(p91).toContain(`clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:settings_top.v"]')`);
@@ -195,6 +196,21 @@ describe('B77 ④：真机腿 p91 的形状反钉（⛔ 让这条腿静默失效
     // 实测（probe-p91-minimap.txt）：关掉小地图是 box/canvas 宽 120→0→120，而节点一直⛔ 不摘。
     expect(p91).toContain('canvasW === 0');
     expect(p91, 'mmNow＝把 DOM 在场当屏上在场（真机实测恒 true），⛔ 再当那把尺').not.toContain('mmNow');
+  });
+  it('p89／p90 的开档前置＝同一颗主人（⛔ 三处各抄一份鼠标形状・⛔ 查到元素就 click 冒充交互）', () => {
+    // R560 现场：p89 原样第一发 RC=2・"编辑器出内容"超时，而那颗 [T0] 照报 PASS＝谎话；第二发 22/0 全绿
+    // ⇒ 同一颗腿两种读数而账面分不出来。真机闸⛔ 进 run-all，所以这条谎只能由静态形状作证。
+    const p89 = readFile('tests/p89-theme-zoom-gate.cjs');
+    const p90 = readFile('tests/p90-mid-dpi-gate.cjs');
+    const live = readFile('tests/_liveUi.cjs');
+    expect(p89).toContain(`clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:theme_top.v"]')`);
+    expect(p90).toContain(`clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:dpi_top.v"]')`);
+    for (const [name, src] of [['p89', p89], ['p90', p90], ['p91', p91]] as const) {
+      expect(src, `${name} 里那颗前置⛔ 吃共用主人`).toContain("require('./_liveUi.cjs')");
+      expect(src, `${name} 里另抄一份 CDP 鼠标形状＝主人变第四份抄本`).not.toContain('Input.dispatchMouseEvent');
+    }
+    expect(live, '主人自己必须真发鼠标事件（⛔ 空壳）').toContain('Input.dispatchMouseEvent');
+    expect(live, '主人必须问中心命中者（⛔ 把"元素在"当"点得中"）').toContain('elementFromPoint');
   });
 });
 

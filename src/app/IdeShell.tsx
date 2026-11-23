@@ -258,6 +258,12 @@ const AI_PANEL_ID = 'ai';
 /** R407／I5：AI 右坞组宽（320：含 tab 头；拖拽随时可改——setSize 只管「补开那一刻」的初始宽；
  *  dockview 8.8 面板分组尺寸入口＝panel.api.group.api.setSize）。 */
 const AI_PANEL_WIDTH = 320;
+/** R560・AI 右坞的**下限**宽（⛔ 拿它当初始宽的第二份抄本——setSize 管补开那一刻，这颗管被压的时候）。
+ *  立案读数＝真窗 1120 与假宿主 resize→1120 两脸同值：没有下限时 dockview 等比重算把右坞压到 157，
+ *  输入面内宽只剩 10px，占位句「问点什么，或让它改代码…」折成 15 行（一行一字）。
+ *  240 由输入面反推：ComposerRoot padding 16＋发送 68＋停止 35＋两颗 gap 12＝123，剩 117 给输入框
+ *  ＝内宽 101，而占位单行需 149（同一拍现读）⇒ 最多两行，⛔ 一行一字。 */
+const AI_PANEL_MIN_WIDTH = 240;
 /** 主题档位记忆键（与 IdeShell 的 toggle 共用；app.html 先行脚本读同一颗）。 */
 const THEME_KEY = 'vvh.ide.theme';
 /** R383：编辑器布局记忆键（面板/params 全量——会话恢复的主人）。 */
@@ -1566,8 +1572,11 @@ function DocPanel(props: IDockviewPanelProps) {
 }
 
 /** AI 面板格（R407／I5 归位）：AIPanel 整颗进 dockview 右坞（data-workbench-ai 锚随面板走——
- *  r164 [16] 的 aux 诊断字段照读得到）；面板体满高（.ide-ai-dock），内容样式都住 AIPanel。 */
-function AIPanelDock() {
+ *  r164 [16] 的 aux 诊断字段照读得到）；面板体满高（.ide-ai-dock），内容样式都住 AIPanel。
+ *  R560：约束挂在**这颗组件的挂载臂**＝补开（addAuxPanel）与布局恢复（fromJSON）两条路都过这里；
+ *  ⛔ 只钉 addAuxPanel 那一处＝拖窄窗口的用户走的正是恢复那条路，下限照旧不存在。 */
+function AIPanelDock(props: IDockviewPanelProps) {
+  useEffect(() => { props.api.group.api.setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH }); }, [props.api]);
   return (
     <div className="ide-ai-dock" data-workbench-ai>
       <AIPanel />

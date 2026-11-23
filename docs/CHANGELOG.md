@@ -9,6 +9,37 @@
 
 ---
 
+## [R560] — 2026-11-24 体验轨巡检轮：窄窗那一拍——AI 右坞被窗口压扁（真窗四档⇔假宿主 resize 两脸同值）＝右坞补下限 240・首页 1366 档随迁单列；真机腿 p89/p90 那颗会谎报的前置收成唯一主人
+
+- **起手护栏**：HEAD `bff604d`（＝R559）・分支 `agent`・起手在的他人未跟踪档 **7 颗**（全程⛔ 碰⛔ 代提交）・锁 23:21 本会话所占（收尾撤）。盘：C 可用 **5.89G**・D 6.02G（>1.5G ⇒ 真机/浏览器腿放行），读数与截图全落 D 盘 `.tmpbuild/patrol/`、`.tmpbuild/shots/`。真机前置复称（片154）：`src-tauri/target/debug/verilog-visualizer.exe`（22:31）比 `src-tauri/src`（18:33）与全部 `src`（21:17）新・`dist`（21:31）比 `src` 新 ⇒ 真机量的是当前装配。名册现读 **99 格**（本刀⛔ 动＝⛔ 新增 run-all 闸档）。
+- **起手复跑（账面⛔ 当真实）**：全量 vitest 第一跑 **3 files／3 tests 红**（`extensionHost` 开发宿主／`lib` gateSystem 前缀键／`mcpBridge` 算法同文）＝三颗都是 `Test timed out in 5000ms` 那一族 ⇒ 单跑那三档 **392/392 全绿**（`vitest-r560-iso3.txt`）定性＝并发超时（那一跑紧跟在真机腿之间），⛔ 记成产品红、⛔ 放宽判据。
+- **选题**＝上轮 §6-1「p89／p90 那两册的『strict 已复验全绿』同样是账面（二-9）」＋题库② 那条「hero 列与卡区谁先让位」的续账。两件事在同一发探针上接上了。
+
+- **真机起屏第一栏（真 exe＋真 WebView2＋CDP 真点・⛔ 拿 headless 冒充）**：
+  - `p89-theme-zoom` 原样第一发＝**RC=2・PASS=1/FAIL=0・异常中止**（`gate-p89-base-2325.txt`，卡在「编辑器出内容 超时」），而那颗 `[T0] 点 theme_top.v 树行` **照报 PASS**＝谎话（它只答"元素在不在"）。第二、三发原样 **22 PASS/0 FAIL・残余 0**（`gate-p89-base2-2331.txt`／`gate-p89-base3-2341.txt`）＝账面那句读数能复现，但这条腿⛔ 有牙。
+  - 一次性诊断探针（`.tmpbuild/probe-p89-click.cjs`）：合成 click 三发**全真点开**（点→编辑器出内容 340~400ms・`tabs=[欢迎|theme_top.v|AI 面板]`），真鼠标一发也开（`probe-p89-{synth,real}-0.png`）⇒ 第一发红定性＝**并发负载下的偶发**（那一发紧跟在 392 格 vitest 之后），⛔ 归因成产品红、⛔ 写成"合成 click 恒不中"。⚠ 顺带量到一颗形状事实：点完 150ms 那颗树行节点 `isConnected=false`＝arborist 重渲染换掉了它（陈旧节点那一维真存在，只是这一发没咬到人）。
+  - `p90-mid-dpi` 原样 **11 PASS/0 FAIL**（`gate-p90-base-2327.txt`）＝二-9 那颗 DPI 迁移（1→2 重栅化跟上・2→1 停在过采样不糊）在当前装配上复称通过。
+  - 真窗四档首页（`.tmpbuild/probe-home-real.cjs`・CDP `Browser.setWindowBounds` **真改窗口**而⛔ 视口模拟・`probe-home-composer.txt`＋四张截图）：修前 AI 坞 **268／222／207／157**（1666／1440／1366／1120）、输入面内宽 **121／75／60／10**、占位句折行 **2／2／3／15**。1120 那一档＝输入框被压成**一行一字**（截图 `probe-home-1120.png` 现场），同档「模型」那颗框也截尾。
+
+- **两脸对照（本轮结论的形状）**（`.tmpbuild/probe-ai-narrow-fake.cjs`）：**一开机就是这副视口 ⇒ 坞恒 320・内宽 173・1 行**（三档全这样）；**从 1920 真缩下去 ⇒ 268／207／157・121／60／10・2／3／15 行＝与真机逐字同值**。⇒ ① 这一族的入口是 **resize 那一拍**，在册扫台（`r-ux-sweep-gate` 30 组合＝新建页即视口）按形状⛔ 看得见它——账面那句"三面读数 0"并不假，它照不到这一维；② 机制同一颗（dockview 等比重算）⇒ 证人可以落在 headless 那条便宜路上，真机只作同值旁证。
+
+- **裁决与修复**（`src/app/IdeShell.tsx`・11/2）：AI 右坞补**下限**宽 `AI_PANEL_MIN_WIDTH = 240`＝在 `AIPanelDock` 的挂载臂发 `props.api.group.api.setConstraints({ minimumWidth })`。落点选在组件＝**补开（addAuxPanel）⇔ 布局恢复（fromJSON）两条路都过这里**；⛔ 只钉补开那一处＝拖窄窗的用户走的正是恢复那条路。240 由输入面反推（⛔ 拍一颗 VS Code 同族数字）：ComposerRoot padding 16＋发送 68＋停止 35＋两颗 gap 12＝123，剩 117 给输入框＝内宽 93，而占位句单行需 **149**（同一拍现读）⇒ 最窄也只折两行。
+  - ⚠ **第一版钉在面板级 `props.api.setConstraints`＝⛔ 生效**（两档读数一字未动）：现读 dockview 8.8 实现——`DockviewPanel._minimumWidth` 只在**创建／反序列化**时赋值，面板 api 那颗 `onDidConstraintsChangeInternal` 不进它；组级 `DockviewGroupPanel.minimumWidth` 才吃 `_explicitConstraints`（优先级最高）⇒ 改钉组级才动。这一维是"复用现成 API 前先读它怎么聚合"那颗旧课的第四次。
+- **连带（屏幕上看得见、按既有语义走）**：右坞不再让位 ⇒ 编辑区窄 **18~83px**，首页跟着换档：1440 卡带 556→538（仍两张一行）、**1366 容器 733→700＝掉进 `@container ≤731` 档＝单列**（卡宽 241→342・仍两张一行）、1120 537→454＝卡区**一张一行**；1666 逐字未动（972・340px 584px）。这三段是 R555 定形的既有 `@container` 语义，本刀⛔ 改它——代价写在账上：窄窗同时开 AI 坞时，欢迎页让位给面板。
+
+- **证人**：在册闸 `tests/r402-open-doc-gate.cjs` 20→**21 格**（名册⛔ 动＝⛔ 新增闸档）——新 `[21]` 接 `[20]` 留在的 1666 现场**真缩**到 1366／1120，判 坞宽 ≥240・输入面内宽 ≥90・占位句 ≤2 行・⛔ 横向溢出；行数由**同一副字体现渲一颗 nowrap span** 量单行宽（⛔ 抄界面字符串＝纪律 3）。首跑 **21 PASS/0 FAIL**（`gate-r402-arm21.txt`）。
+  - **变异对照**：抹掉那行 `setConstraints` 跑同一颗闸＝**20 PASS/1 FAIL・只红 `[21]`**（`gate-r402-m-r560.txt`，读数交出 `w1120={dockW:226,taInner:80,lines:2}`＝本闸 chrome 里挤压比真窗轻，而判据钉的是那颗**下限**而⛔ 这一跑的运气）；还原与备份 `.tmpbuild/IdeShell.tsx.r560bak` sha 逐字节相等（`c7013556…`）。
+
+- **第二刀＝真机腿有牙（R559 那一课的续账）**：新增 `tests/_liveUi.cjs`＝真机腿点击形状的**唯一主人**（真鼠标落中心＋`elementFromPoint` 命中校＋点不中返 false・⛔ 把"元素在"当"点得中"）。p89/p90 的前置从"查到元素就 click"换成它，`[T0]`/`[P0]` 的判词同批改口；p91 的内联副本改 require 同一颗（三颗闸各抄一份＝第四份抄本的入口）。复跑＝p89 **22/0・残余 0**（`gate-p89-legfix-2359.txt`）・p90 **11/0**（`gate-p90-legfix-0002.txt`）・p91 **35/0・残余 0**（`gate-p91-after-require-0004.txt`＝搬 helper 之后的回归那一发）。
+  - 在册反钉扩面：`tests/unit/editorSettings.test.ts` 那颗 describe 两格→**三格**（该档 **17/17**・`vitest-r560-pin.txt`）——新格钉 p89/p90 各吃到共用主人・三颗真机闸源码里⛔ 再出现第二份 `Input.dispatchMouseEvent`・主人自己必须真发鼠标事件并问命中者。真机闸按设计⛔ 进 run-all ⇒ 它坏掉时全仓没人会红，这一格就是那声红。
+
+- **账面随迁**：`docs/KNOWN_ISSUES_2026-11-08.md` 顶部新增 11-24 同步注记（二-9 两颗真机复称通过＋那颗谎报前置的改口＋新增「窄窗 AI 坞压扁」这颗已修）・本档顶部新增 [R560]（纯新增）。⚠ 这颗「窄窗压扁」在账面**⛔ 有任何一条**＝本轮屏幕上量出来的。
+- **名册四处**（run-all ⇄ selfClaims 句子 ⇄ claim 数字 ⇄ README）**一处⛔ 动**＝仍 99 格；`gateAnchors` 射程**零新增**（`[21]` 用 `data-workbench-ai`＝data-workbench 家族，⛔ 落 testid／data-vv-item 两家）。
+- **残余／下一轮**：① 1120 档欢迎页首屏被底面板（问题／输出／终端・"没有问题。"）吃掉 ~230px＝主行动落在折叠线以下（截图现场），**要不要默认收底面板＝产品裁决**（本刀⛔ 动它）；② 在册扫台按"新建页即视口"量版面＝⛔ 覆盖 resize 那一拍，本刀只把 AI 坞这一族交进 r402 `[21]`，其余三面（遮挡／隐形字／溢出）是否也在 resize 后各扫一遍要单独定；③ 真机腿仍缺「装配比源码旧就⛔ 开跑、照实报 NOVERDICT」那颗自动闸（今天还是我手核 mtime）。
+- **NOVERDICT**：⛔ 有——本轮真机起屏跑成（p89/p90/p91 三册＋真窗四档探针），两栏读数都在。
+
+---
+
 ## [R559] — 2026-11-23 体验轨巡检轮：真机起屏复称二-11＝设置页「编辑器」「窗口」两区当场生效翻成正件（先把 p91 那条腿修好，才谈得上读数）
 
 - **起手护栏**：HEAD `f7bab24`（＝R558）・分支 `agent`・起手在的他人未跟踪档 **7 颗**（全程⛔ 碰⛔ 代提交）。锁：`.tmpbuild/patrol/lock` mtime 22:20＝已 20 分钟，但**写者一分钟内还在写盘**（`tests/r-ux-faces-live-gate.cjs` 22:39:51）⇒ 按「并行写者同档＝停下」那条，⛔ 抢它那副计时敏感的浏览器腿，等 `f7bab24` 落刀才占锁（22:56:31・收尾撤）。盘：C 可用 **6.1G**（>1.5G⇒真机腿放行）・读数与截图全落 D 盘。真机前置复称（片154）：`src-tauri/target/debug/verilog-visualizer.exe`（22:31）比全部 `src`＋`src-tauri/src` 新・`dist`（21:31）比 `src` 新，且**bundle 里现读得到 R556 那两行**（`ide-settings-overlay{inset:35px 0 0`・`.ide-titlebar{…z-index:1100`）⇒ 测的是当前装配。名册现读 **99 格**（本刀⛔ 动）。

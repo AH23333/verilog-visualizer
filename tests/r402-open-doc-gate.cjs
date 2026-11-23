@@ -522,6 +522,42 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[20] 欢迎页让位定形（题库②）：1366／1440 开着右坞＝卡区吃整行两列网格（单列・卡带≥496・两张以上每行≥2），1666＝左栏仍在位而卡区照样两张・三档首页⛔ 内溢',
       twoUpOK(h20n) && twoUpOK(h20m) && twoUpOK(h20w) && h20n.tracks === 1 && h20m.tracks === 1 && h20w.tracks === 2,
       'g1366=' + JSON.stringify(h20n) + ' g1440=' + JSON.stringify(h20m) + ' g1666=' + JSON.stringify(h20w));
+    // [21] 体验轨 R560・AI 右坞被窗口压扁（真机与假宿主两脸同值读数，机制同一颗＝dockview 等比重算）：
+    //   修前＝从宽窗往窄拖，右坞没有下限 ⇒ 1366 档坞 207・输入面内宽 60・占位句折 3 行；
+    //   1120 档坞 157・内宽 10・**折成 15 行＝一行一字**（截图 probe-home-1120.png 现场）。
+    //   ⚠ 这一族只在 resize 那一拍现形：一开机就是这副视口时坞照旧 320・1 行（同一颗探针两路对照实锤），
+    //   所以本臂⛔ 新建页，接 [20] 的 1666 现场**真缩**视口下去；判据读的是"占位句被折成几行"这颗
+    //   渲染量（拿同一副字体现渲一颗 nowrap span 量单行宽），⛔ 抄界面字符串。
+    const auxAt21 = async (w) => {
+      await page.setViewportSize({ width: w, height: 900 });
+      await sleep(900);   // 给 dockview 两拍重排
+      return await page.evaluate(() => {
+        const dock = document.querySelector('[data-workbench-ai]');
+        if (!dock) return { present: false };
+        const ta = dock.querySelector('textarea');
+        if (!ta || !ta.placeholder) return { present: true, noInput: true };
+        const cs = getComputedStyle(ta);
+        const probe = document.createElement('span');
+        probe.textContent = ta.placeholder;
+        probe.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:nowrap;font:' + cs.font;
+        document.body.appendChild(probe);
+        const oneLine = probe.getBoundingClientRect().width;
+        probe.remove();
+        const inner = ta.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        return {
+          present: true,
+          dockW: Math.round(dock.getBoundingClientRect().width),
+          taInner: Math.round(inner),
+          lines: inner > 0 ? Math.ceil(oneLine / inner) : null,
+          hOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+        };
+      });
+    };
+    const a1366 = await auxAt21(1366);
+    const a1120 = await auxAt21(1120);
+    const auxBandOK = (x) => x.present && !x.noInput && x.dockW >= 240 && x.taInner >= 90 && x.lines <= 2 && x.hOverflow === false;
+    hard('[21] 窗口从宽往窄拖・AI 右坞有下限：1366／1120 两档坞宽≥240・输入面内宽≥90・占位句≤2 行・⛔ 横向溢出（修前 1120＝坞 157・内宽 10・15 行）',
+      auxBandOK(a1366) && auxBandOK(a1120), 'w1366=' + JSON.stringify(a1366) + ' w1120=' + JSON.stringify(a1120));
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }
