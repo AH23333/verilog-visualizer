@@ -18,6 +18,8 @@
 //       ⚠ 「看不见」那一维＝渲染宽度：Monaco 关小地图是把容器收成 0 宽而⛔ 摘 DOM 节点，
 //        旧臂拿 `!!querySelector('.minimap canvas')` 判它＝把 DOM 在场当屏上在场（实测恒 true＝会说谎的尺）。
 //  [S7] 「窗口」区那颗调用点（window.* 两颗・`writeWindowMode`）：真键盘 ArrowUp 换档 → 盘上落屏上那一档＋零拒句。
+//  [S8] 两级 Esc 出口（R561・题库③续账）：设置面开着真点「文件」开下拉 → 第一颗 Esc 只收下拉（设置页
+//       与面板仍在场）→ 第二颗才收设置页。修前那一拍＝一颗 Esc 把两层一起关掉（真机现读 C2）。
 // 前置＝从树**真点**（CDP 鼠标＋命中校）开那份 .v：旧形是页内合成 `el.click()`，arborist 不认合成事件
 //  ⇒ 整条腿在 [S1] 之前超时中止（2026-11-23 实测 RC=2・PASS=0/FAIL=0＝一格没量到）。
 // PASS/FAIL 只管**功能健全**（页真开/搜真滤/错真拒/界真拦/默认真回/改真生效）。
@@ -343,6 +345,35 @@ async function main() {
     hard('[S7] 盘上落的就是屏上那一档（顶层平名 window.*・⛔ verilogViz 前缀影子）',
       winLanded && !diskWin.includes('verilogViz.window'), `${win1.key}=${win1.value} :: ${diskWin.slice(0, 240)}`);
     await shot(b, 'p91-s7-window-mode.png');
+
+    // ── [S8] 两级 Esc 出口（R561・题库③续账）───────────────────────────────
+    // 屏幕上那一眼＝设置面开着・真点「文件」开下拉・真按 Esc。修前那一拍：下拉与**整面设置页**一起没了
+    // （下拉既没进 Esc 在场台账、也没消费那一颗，底下 SettingsWorkbench 的 window 监听照判"最顶＝我"）。
+    // 判据一律现读屏上在场否・⛔ 拿 z 档或 CSS 猜"应该关不掉"——那正是 R556 把这题记成 NOVERDICT 欠下的那一栏。
+    const s8Expr = `({ overlay: !!document.querySelector('[data-workbench-settings-overlay]'), panel: !!document.querySelector('[data-testid="settings-panel"]'), drop: !!document.querySelector('[data-titlebar-menu="file"]') })`;
+    if (!(await b.evalExpr(`!!document.querySelector('[data-workbench-settings-overlay]')`))) {
+      await pressCombo(b, ',', 'Comma', 188, 2);
+      await waitFor('设置页回到场（[S8] 前置）', () => b.evalExpr(`!!document.querySelector('[data-workbench-settings-overlay]')`), 15000, 250);
+    }
+    hard('[S8] 前置＝设置面真开着（⛔ 空跑把两级出口混成一颗绿灯）', (await b.evalExpr(s8Expr)).overlay === true);
+    // `.tb-menu-title` 第 0 颗＝「文件」（tb-left 序 file/view/terminal/help・与 r-f12 [7d] 同一颗约定），
+    // 且中心命中校过＝开着遮罩也真点得动那颗（R556 放开的那 35px 带在这一拍一并复称）。
+    hard('[S8] 开着设置面真点得到「文件」（命中自己）', (await clickSelector(b, '.tb-menu-title')) === true);
+    await sleep(400);
+    const s8open = await b.evalExpr(s8Expr);
+    hard('[S8] 下拉真开而设置页仍在场（承 [7d][7e] 的真机同拍）', s8open.drop === true && s8open.overlay === true, JSON.stringify(s8open));
+    await shot(b, 'p91-s8-1-drop-open.png');
+    await pressCombo(b, 'Escape', 'Escape', 27, 0);
+    await sleep(450);
+    const s8one = await b.evalExpr(s8Expr);
+    hard('[S8] 第一颗 Esc 只收下拉＝设置页还在那一页（⛔ 连坐关掉用户正看着的那一面）',
+      s8one.drop === false && s8one.overlay === true && s8one.panel === true, JSON.stringify(s8one));
+    await shot(b, 'p91-s8-2-esc-one.png');
+    await pressCombo(b, 'Escape', 'Escape', 27, 0);
+    await sleep(450);
+    const s8two = await b.evalExpr(s8Expr);
+    hard('[S8] 第二颗 Esc 收得掉设置页（下拉的账随关随销・⛔ 把出口做成 Esc 叫不动）', s8two.overlay === false, JSON.stringify(s8two));
+    await shot(b, 'p91-s8-3-esc-two.png');
   } catch (e) {
     failed = e;
     console.log('  [debug] 异常中止：' + String(e && e.stack || e).slice(0, 400));

@@ -175,7 +175,25 @@ const rectOf = async (page, sel) => page.evaluate((s) => {
       !menuErr && dropProbe.open && dropProbe.rows > 0 && dropProbe.rowsHit.length > 0 && dropProbe.rowsHit.every(Boolean),
       (menuErr ? 'clickErr=' + menuErr + ' ' : '') + JSON.stringify(dropProbe));
     ok('[7e] 那一拍没被遮罩吞掉（点标题栏⛔ 顺手把设置面关了）', dropProbe.overlay === true, JSON.stringify(dropProbe));
+    // R561（题库③续账・真机起屏现读 C2 那一拍）：下拉浮在设置面之上时，一颗 Esc 曾把**两层**一起关掉
+    // ——用户正在翻的设置页没了。修＝下拉进 Esc 在场台账（开＝报到/关＝销账）＋在自己的 Esc 分支里
+    // 就地消费那一颗（⛔ 只报到＝React 的销账 effect 抢在冒泡到 window 前跑完，底下那层照判"最顶＝我"，
+    // 本臂首跑现读＝drop:false 且 overlay:false）⇒ 两级出口：第一颗只收下拉，第二颗才收设置页。
     await page.keyboard.press('Escape'); await sleep(500);
+    const escOne = await page.evaluate(() => ({
+      drop: !!document.querySelector('[data-titlebar-menu="file"]'),
+      overlay: !!document.querySelector('[data-workbench-settings-overlay]'),
+      panel: !!document.querySelector('[data-testid="settings-panel"]'),
+    }));
+    ok('[7f] 那颗 Esc 只收下拉（设置面与面板当场还在・⛔ 连坐关掉人家底下那一页）',
+      escOne.drop === false && escOne.overlay === true && escOne.panel === true, JSON.stringify(escOne));
+    await page.keyboard.press('Escape'); await sleep(600);
+    const escTwo = await page.evaluate(() => ({
+      overlay: !!document.querySelector('[data-workbench-settings-overlay]'),
+      shell: !!document.querySelector('[data-workbench-settings-shell]'),
+    }));
+    ok('[7g] 第二颗 Esc 收得掉设置页（下拉的账随关随销・⛔ 把设置页写成 Esc 叫不动）',
+      escTwo.overlay === false && escTwo.shell === false, JSON.stringify(escTwo));
 
     console.log('[6] 卫生');
     ok('[6] 全程零 pageerror', perr.length === 0, perr.slice(0, 2).join(' | '));

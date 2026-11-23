@@ -14,7 +14,7 @@
  *   监听全带 escBelongsTo 守卫（在场台账最后报到者＝最顶层）；palette 只报到
  *   （cmdk 自带收框 ⛔ 双监听）。
  * 尺法：台账/步进/焦点臂判官行为级（真 import 真跑）＋名册行为（resolveKeybinding/
- *  runCommand）＋七文件接线钉（node 无 jsdom——stripComments 后 toContain／计数）。
+ *  runCommand）＋八文件接线钉（node 无 jsdom——stripComments 后 toContain／计数）。
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -32,7 +32,7 @@ import { currentPlatform, type KeyEventLike } from '../../src/app/commands/keybi
 
 ensureCommandsRegistered();
 // 台账是模块级单例——用例尾清场（⛔ 留脏账给别家；release 不在账＝no-op，清场恒安全）。
-afterEach(() => { for (const id of ['a', 'b', 'c', 'u7']) releaseEsc(id); });
+afterEach(() => { for (const id of ['a', 'b', 'c', 'u7', 'ide-settings', 'ide-titlebar-menu']) releaseEsc(id); });
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -81,6 +81,21 @@ describe('R531·U13：Esc 台账判官（claimEsc/releaseEsc/escBelongsTo/escUnc
     claimEsc('b');
     releaseEsc('b');
     expect(escUnclaimed()).toBe(true);
+  });
+
+  it('⑥ R561 两级出口：下拉开在设置页之上＝顶（在场账翻面）；销账后设置页重新接位', () => {
+    // 真机现读的那颗病：设置面开着・「文件」下拉浮在它上面・一颗 Esc 把两层一起关掉。
+    // 这一格只管**在场账**那一维（zen 的 window capture 先于目标触发，只认它）；同一颗事件里
+    // 底下那层⛔ 连坐＝靠 onMenuKeys 就地消费，那一半的证据在 r-f12 [7f]（真页真按键）。
+    claimEsc('ide-settings');                      // SettingsWorkbench 挂载报到
+    expect(escBelongsTo('ide-settings')).toBe(true);
+    claimEsc('ide-titlebar-menu');                 // 下拉后开＝更上层
+    expect(escBelongsTo('ide-titlebar-menu'), '下拉在场＝最顶').toBe(true);
+    expect(escBelongsTo('ide-settings'), '下拉在场时设置页⛔ 认这颗 Esc（连坐那一路的形状）').toBe(false);
+    releaseEsc('ide-titlebar-menu');               // 下拉关＝effect 清理销账
+    expect(escBelongsTo('ide-settings'), '下一颗 Esc 才轮到设置页——出口没被卡住').toBe(true);
+    releaseEsc('ide-settings');
+    expect(escUnclaimed(), '两层都收完＝账清').toBe(true);
   });
 });
 
@@ -242,9 +257,9 @@ describe('R531·U12：SearchView listbox 源码钉', () => {
   });
 });
 
-// ─────────────────────────── U13：七接线点钉（报到/守卫） ───────────────────────────
+// ─────────────────────────── U13：八接线点钉（报到/守卫） ───────────────────────────
 
-describe('R531·U13：Esc 接线钉（在场台账——七消费者的报到与守卫）', () => {
+describe('R531·U13：Esc 接线钉（在场台账——八消费者的报到与守卫）', () => {
   const sb = stripComments(read('src/app/StatusBar.tsx'));
   const sw = stripComments(read('src/app/SettingsWorkbench.tsx'));
   const qi = stripComments(read('src/app/quickInput/QuickInputLayer.tsx'));
@@ -252,6 +267,7 @@ describe('R531·U13：Esc 接线钉（在场台账——七消费者的报到与
   const pal = stripComments(read('src/app/CommandPalette.tsx'));
   const cp = stripComments(read('src/app/CheckpointDialog.tsx'));
   const ap = stripComments(read('src/lib/host/approvalClient.ts'));
+  const tb = stripComments(read('src/app/TitleBar.tsx'));
 
   it('① StatusBell（通知中心）：开面板报到＋Esc 守卫', () => {
     expect(sb).toContain("claimEsc('ide-status-bell')");
@@ -293,5 +309,17 @@ describe('R531·U13：Esc 接线钉（在场台账——七消费者的报到与
   it('⑦ approvalClient（审批卡）：挂卡报到＋两处退场销账（settle.ok／失败脸 dismiss）', () => {
     expect(ap, '挂卡报到（pushOverlay 同拍）').toContain('claimEsc(opts.id)');
     expect(count(ap, /releaseEsc\(opts\.id\)/g), '两处退场销账（ok 臂与失败脸 dismiss 臂——与 popOverlay 同拍）').toBe(2);
+  });
+
+  it('⑧ TitleBar 下拉（R561 补的第八颗）：开＝报到・关＝销账・自己那颗 Esc 带守卫', () => {
+    expect(tb, '在册名＝台账那一个名字（⛔ 各写各的 id＝两本账）').toContain("const TB_MENU_ESC_ID = 'ide-titlebar-menu';");
+    expect(tb, '下拉开＝报到').toContain('claimEsc(TB_MENU_ESC_ID)');
+    expect(tb, '下拉关＝销账（effect 清理——第二颗 Esc 才轮得到底下那层）').toContain('releaseEsc(TB_MENU_ESC_ID)');
+    expect(count(tb, /claimEsc\(TB_MENU_ESC_ID\)/g), '报到恰一颗（四族菜单共用 open 那一颗状态）').toBe(1);
+    expect(count(tb, /escBelongsTo\(TB_MENU_ESC_ID\)/g), '守卫恰一颗（下拉内那颗 Esc 出口）').toBe(1);
+    // 在场账只管「谁在场」，同一颗事件里底下那层⛔ 连坐要靠就地消费——r-f12 [7f] 首跑现读＝只报到
+    // 不消费时，React 把销账 effect 赶在冒泡到 window 之前跑完，两层还是一起关。
+    expect(tb, 'Escape 分支里真消费这一颗（preventDefault＋stopPropagation 同拍）')
+      .toMatch(/e\.key === 'Escape'[\s\S]{0,360}e\.preventDefault\(\);[\s\S]{0,40}e\.stopPropagation\(\);/);
   });
 });

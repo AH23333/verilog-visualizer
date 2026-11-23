@@ -6,6 +6,11 @@ import { bridgeStatus, desktopInvoke, isDesktopShell, type ShellStatus } from '.
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // 批次 A1：两级菜单不再手写两份数组——「文件/查看」项由命令注册表派生（勾态/when/分节线都在名册声明）。
 import { toMenuEntries, type CommandContext } from './commands';
+// R561：下拉自己也是 Esc 消费者（与 ContextMenu/SettingsWorkbench 同族第八颗——判据见 keyboardGuards 档头）。
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
+
+/** 标题栏下拉在 Esc 台账里的名字（一颗账管四族菜单：同一时刻只可能开着 `open` 那一颗）。 */
+const TB_MENU_ESC_ID = 'ide-titlebar-menu';
 
 /** 真·窗口 API 在场判定：getCurrentWindow 读 `__TAURI_INTERNALS__.metadata.currentWindow`（v2 内管），
  *  而假宿主只 mock `__TAURI__`（invoke 形状）——isDesktopShell 认前者，窗口内管缺席 ⇒ 批次⑧ 九颗
@@ -115,6 +120,15 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, [open]);
+  // R561（真机起屏现读 C2 那一拍）：开着设置面真点「文件」开下拉，再按一颗 Esc——下拉与**整面设置页**
+  // 一起没了（下拉缺席 Esc 在场台账，底下那层的守卫照判"最顶报到者＝我"，把归下拉那一颗也吃了）。
+  // ⇒ 下拉开＝报到、关＝销账，与 palette/quickInput/右键菜单同族：在场账管的是 zen 的 window capture
+  // （它先于目标触发，只认在场判据＝R531·U7），同一颗事件的两层互斥靠 onMenuKeys 就地消费。
+  useEffect(() => {
+    if (!open) return;
+    claimEsc(TB_MENU_ESC_ID);
+    return () => releaseEsc(TB_MENU_ESC_ID);
+  }, [open]);
   // R452／#221（中②）：Alt+F／Alt+V 开对应菜单（标题钮括注 (F)/(V) 的兑现腿——window 级：
   // 标题钮没焦点也要应；下拉内的键盘链〔onMenuKeys〕管不到按钮外）。命中即 preventDefault
   // （⛔ 浏览器默认再抢一口）。
@@ -162,6 +176,15 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     Array.from(dropRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
   const onMenuKeys = (e: RKeyboardEvent): void => {
     if (e.key === 'Escape') {
+      // 台账守卫（R561 同族）：更上层消费者后开＝这颗 Esc 归它，下拉⛔ 连坐。
+      if (!escBelongsTo(TB_MENU_ESC_ID)) return;
+      // 就地吃掉这一颗：报到⛔ 够——React 把 effect 清理（销账）赶在事件冒泡到 window 之前跑完，
+      // 底下那层（SettingsWorkbench 的 window 监听）再问台账时账已空，照判"最顶＝我"＝两层一起关
+      // （r-f12 [7f] 首跑现读：drop:false 且 overlay:false）。stopPropagation＝确定性消费（native
+      // 事件随合成一起停，IdeShell 的 MRU 循环收口同族）；账照旧留＝zen 的 window capture 先于目标
+      // 触发，那一头只认在场账（R531·U7）。
+      e.preventDefault();
+      e.stopPropagation();
       const k = open;
       setOpen(null);
       if (k) titleRefs.current[k]?.focus();   // 焦点归还触发件（硬指标——⛔ 关完掉回 body）

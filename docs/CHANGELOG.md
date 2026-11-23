@@ -9,6 +9,39 @@
 
 ---
 
+## [R561] — 2026-11-24 体验轨巡检轮：题库③补上真机那一栏（遮罩吃 chrome 的现读账）＝并交一刀「两级 Esc 出口」——开着设置面按一颗 Esc，曾把「文件」下拉与整面设置页一起关掉
+
+- **起手护栏**：HEAD `af0dce1`（＝R560）・分支 `agent`・起手在的他人未跟踪档 **7 颗**（全程⛔ 碰⛔ 代提交）・锁 00:30 本会话所占（收尾撤）。盘：C 可用 **7.6G**（>1.5G ⇒ 真机/浏览器腿放行）・读数与截图全落 D 盘 `.tmpbuild/patrol/`、`.tmpbuild/shots/`。真机前置复称（片154）：debug exe（11-23 22:31）比 `src-tauri/src` 全部源新・`dist`（00:28）比 `src/app/IdeShell.tsx`（00:23）新 ⇒ 起屏量的是当前装配；本轮改码后同批 `pnpm -s build`（rc=0）把 dist 重建到 00:52 才跑 p91＝测的正是交付字节。名册现读 **99 格**（本刀⛔ 新增 run-all 闸档＝只往在册闸 r-f12 加臂）。
+- **题库四颗先现读，三颗已被改掉＝划掉**：① 状态栏那一拍＝`r402` `[19]` 在册；② 首页让位定形＝`ide.css:539-548` 三段形状＋`r402 [20]`；④ 扫台 B「按可点主人判」＝`_sweepOracle.cjs:64-72`＋H 段诚实性臂 12 格在册。⇒ 只剩③，而③ R556 自己只交了一半：账面原文＝**「真机那一腿本轮⛔ 跑……屏幕上那一拍由 headless 的 `[7b][7c][7d]` 作证」**＝那一栏 NOVERDICT 一直欠着。选题＝先把那一栏补齐，再谈改。
+
+- **真机起屏（第一栏・修前现场＝`src` 未动的那一发）**：
+  - `.tmpbuild/probe-r561-modal-fold.cjs`（真 exe＋独立 profile `wv2-probe-modal-profile-*`＋CDP 9376＋静态代理喂 dist・`Browser.setWindowBounds` 真改窗而⛔ 视口模拟）：
+    - **A 折叠线四档**（1666×980／1440×900／1366×850／1120×780）：`[data-home-open-folder]` 恒在 y=207..236，而欢迎格折叠线 y=698／618／568／498 ⇒ **四档 `aboveFold` 全 true**。⚠ 这一发**否掉 R560 残余①那句「主行动落在折叠线以下」**——按真窗读数它不成立；真的那一半是**底面板恒占 260px**（`panelAreaRect.h=260`・四档同值）把**后续**那些节压到折叠线下（1120 档 `scrollH 1224 ⇔ clientH 427`＝三倍长）。截图 `probe-modal-fold-*.png` 四张。
+    - **B 命中表（设页真开着）**：标题栏那八颗（四颗菜单＋command center＋三颗窗口钮）中心命中**自己**＝R556 半模态定案在真窗成立（欠的那栏就地补掉）；活动栏三颗・侧栏树行・状态栏＝中心交给 `[data-workbench-settings-overlay]`。
+  - `.tmpbuild/probe-r561-modal2.cjs`（CDP 9377・**每一颗真点前把设置面重新开到真开那一拍**）：⚠ #1 的 B3 段没做这一道＝第一颗之后设页已被那颗 Esc 关掉，后面那几行"活动栏点得动"读的是设页关着的现场＝**无效读数**（新针⛔ 覆盖别颗留下的余场，这一课记在正文）。
+    - **C1 设页真开着逐颗真点后果**：活动栏「资源管理器／搜索／面板」・侧栏树行・状态栏五颗＝`settingsOpen true→false` 而**那颗动作没发生**（`aria-expanded` 与 activeView 逐字未动）；command center＝设页 `true→true` 且 palette 真开（z 3000 在遮罩之上）。截图 `probe-modal2-C1-*.png`。
+    - **C2＝本轮的刀口**：设页开着真点「文件」→ 下拉九行**行行命中自己**→ 真按一颗 Esc → `fileDrop:false` **且** `settingsOpen:false`＝**一颗 Esc 关掉两层**。用户视角＝我想把弹出那张菜单收掉，结果正在翻的整面设置页也没了。截图 `probe-modal2-C2-filedrop-open.png` ⇔ `probe-modal2-C2-after-esc.png`。
+    - **C2b 窗口钮**：设页开着真点「最大化／还原」＝设页全程 `true`（⛔ 被这一发顺手关掉）・窗尺寸 1440×900→1920×1199→还原。⚠ 那一拍 `Browser.getWindowBounds.state` 两次都报 `normal`＝CDP 那颗键在 WebView2 上⛔ 跟得住 Tauri 的 maximize，只有尺寸是真读数。
+    - **C3 底面板默认那一拍**（全新 profile・首用）：高 260、屏上念「问题／输出／终端 0 0 **没有问题。**」＝空态占掉窗口 29% 高。
+  - **根因（读码对上现读）**：两层 Esc 的互斥本由 `keyboardGuards` 在场台账答（`escBelongsTo`＝最后报到者＝最顶层），在册消费者是**七颗**——`TitleBar` 的下拉⛔ 在账，且它 `onMenuKeys` 收完 `setOpen(null)` 就让事件继续冒泡到 window，底下 `SettingsWorkbench.tsx:79` 照判"最顶＝我"＝两层一起关。
+
+- **裁决与修复（一刀・`src/app/TitleBar.tsx`＋`src/app/keyboardGuards.ts` 名册句随迁）**：走**既有机制**、⛔ 发明新交互——下拉开（`open` 非空）报到 `ide-titlebar-menu`、关＝effect 清理销账，自己那颗 Esc 出口加 `escBelongsTo` 守卫（更上层后开＝让路，与右键菜单同形）。
+  - ⚠ **第一版只报到＝⛔ 生效**（在册闸首跑现读 `{"drop":false,"overlay":false,"panel":false}`＝两层照旧一起关）：React 把那条销账 effect 赶在事件冒泡到 window **之前**跑完，底下那层再问台账时账已空。⇒ 补第二半＝Escape 分支就地 `preventDefault()+stopPropagation()`（合成事件的 stopPropagation 连 native 一起停＝IdeShell 的 MRU 循环收口同族）。在场账照旧留：它答的是 zen 那颗 **window capture**（先于目标触发、只看在场＝R531·U7）——两半各管一维、缺一不可（这是"值／机制换了就同批问那一层原本由谁答"的又一次兑现）。
+  - 屏幕上拿到的形状＝**两级出口**：第一颗 Esc 只收下拉（设置页还停在用户正在翻的那一页），第二颗才收设置页（账随关随销・出口没被做成"关不掉"）。
+
+- **headless 假宿主（第二栏・同一件事的另一张脸）**：
+  - 在册闸 `tests/r-f12-keybindings-gate.cjs` 30→**32 格**（名册⛔ 动）：`[7f]`＝那颗 Esc 后 `drop:false 且 overlay:true 且 panel:true`；`[7g]`＝第二颗 `overlay:false 且 shell:false`（反钉"两级"⛔ 变"关不掉"）。修后 **32 PASS／0 FAIL**（`gate-r-f12-r561b.txt`）。
+  - 真机在册腿 `tests/p91-settings-gate.cjs` 加 **[S8] 五格**（前置＝设页真开着・真点「文件」命中自己・下拉真开而设页在场・第一颗只收下拉・第二颗收得掉设页）＝**40 PASS／0 FAIL・残余 0・RC=0**（`gate-p91-r561-s8.txt`・截图 `p91-s8-1/2/3.png` 同拍 00:52）。
+  - 变异两发各咬一半：M-a＝上面那句「第一版只报到」的现场（`gate-r-f12-r561.txt`・**31/1・只红 `[7f]`**）；M-b（摘 `claimEsc` 那一行跑同一颗闸）＝**31/1・只红 `[7f]`**・读数交出另一副坏形状 `{"drop":true,"overlay":false,"panel":false}`＝下拉没收、设置页先被连坐（`gate-r-f12-mb-r561.txt`）。还原与备份 `.tmpbuild/TitleBar.tsx.r561bak` **sha 逐字节相等**（`4a539276…`）。
+  - vitest 定向（台账册＋名册差集＋标题栏镜像尺四档）`7 files`／**237 案**全绿（`vitest-r561-target.txt`）・`tsc --noEmit` **0**・`pnpm -s build` **0**・全量 **282 files／3252 全绿**（`vitest-full-r561.txt`・本刀新增 2 案在此数内・零断言红）。
+
+- **账面随迁**：`src/app/keyboardGuards.ts` 档头那句「报到点」名册＝这份机制的唯一正文，七颗→八颗补 `TitleBar 下拉`。`docs/KNOWN_ISSUES_2026-11-08.md` 顶部新增 11-24（R561）同步注记（这颗「一颗 Esc 关两层」在账面**⛔ 有任何一条**＝本轮屏幕上量出来的・⛔ 追改历史句）。`tests/unit/r531overlayKeyboardBatch.test.ts`：判官册补 **⑥**（在场账两级翻面）＋接线钉补 **⑧**（在册名/报到/销账/计数各一颗＋Escape 分支真消费那颗的正则针）；卷首「七文件接线钉」与该 describe 标题「七消费者」随迁**八**（清单标题颗数与表体行数同批动）。该档现读 **36 案**。`tests/unit/gateRosterGap.test.ts` 那颗 p91 豁免描述补「两级 Esc 出口」——真机腿按设计⛔ 进 run-all，它坏掉时全仓⛔ 有人红，靠的就是 `[7f]` 与 ⑥⑧。
+- **名册四处**（run-all ⇄ selfClaims 句子 ⇄ claim 数字 ⇄ README「名册现读 99 格」）**一处⛔ 动**＝仍 99 格；`gateAnchors` 射程**零新锚**（`[data-titlebar-menu]`／`[data-workbench-settings-overlay]`／`[data-testid="settings-panel"]` 全是 r-f12 既有引用）；⛔ 屏幕文案改动 ⇒ chip/SettingsPanel/扩展壳 nls/`src/i18n/en.ts`/SHARED_VOCAB 随迁**不适用**。
+- **残余／下一轮**：① **工作区块那一整片仍被遮**（C1 现读：活动栏点下去＝设置面消失而那颗动作没发生）——R556 裁的是"遮罩该不该吃标题栏带"，"活动栏/侧栏/状态栏被吃掉后用户能不能知道"没人裁过；真做非模态＝把 `SettingsWorkbench` 搬进 dockview 编辑格（VS Code 同款 tab），那是另立工程：先定 settings 作格的身份键／布局恢复／i18n 契约。② **底面板首用默认 260px 念「没有问题。」**（C3 现读）＝空态占窗口 29% 高；改默认要同批动三处前提（`chromeMemory.test.ts:59` 那颗逐字钉 `?? true` 的镜像针・`r164`／`r402 [12]` 档头「panelOpen 缺省开」的射程・`writeChromeMemory` 首用即写会不会把"从没选过"记成"选了收起"）——本刀⛔ 动它。③ **真机窗口态那颗读数**：`getWindowBounds.state` 跟不住 Tauri 的 maximize（C2b 现读），要长期钉"开着设置面关得掉窗口"得换屏上可读的那颗（`isMaximized()` 桥／图标 class 翻面）。
+- **NOVERDICT**：⛔ 有——本轮真机起屏跑成（两发探针＋p91 修后复称），R556 欠的那一栏已就地结掉；只有 C2b 那颗窗口态读数交在案（改判据才是结论，本轮只如实记）。
+
+---
+
 ## [R560] — 2026-11-24 体验轨巡检轮：窄窗那一拍——AI 右坞被窗口压扁（真窗四档⇔假宿主 resize 两脸同值）＝右坞补下限 240・首页 1366 档随迁单列；真机腿 p89/p90 那颗会谎报的前置收成唯一主人
 
 - **起手护栏**：HEAD `bff604d`（＝R559）・分支 `agent`・起手在的他人未跟踪档 **7 颗**（全程⛔ 碰⛔ 代提交）・锁 23:21 本会话所占（收尾撤）。盘：C 可用 **5.89G**・D 6.02G（>1.5G ⇒ 真机/浏览器腿放行），读数与截图全落 D 盘 `.tmpbuild/patrol/`、`.tmpbuild/shots/`。真机前置复称（片154）：`src-tauri/target/debug/verilog-visualizer.exe`（22:31）比 `src-tauri/src`（18:33）与全部 `src`（21:17）新・`dist`（21:31）比 `src` 新 ⇒ 真机量的是当前装配。名册现读 **99 格**（本刀⛔ 动＝⛔ 新增 run-all 闸档）。
