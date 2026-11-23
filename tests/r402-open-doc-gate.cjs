@@ -2,7 +2,10 @@
 // R401 闸 [3] 吃过"格没开的假绿"（诊断实锤 crash:true 而断言 PASS），本闸把断言对象钉在"格开出来"上。
 // 由已证通的诊断版转正（同姿势、加判定与退出码）。
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execSync } = require('child_process');
+// 卷十一 §四 2・[8] 自证预算的"抢窗现场"读数（同机 node/msedge/chrome 颗数——红那发跑在几抢的窗里，
+// 读数自己带证据；⛔ 拿它放宽判据，只给第二枪预算提供归因旁证）。
+const contention = () => { try { const o = execSync('tasklist /FO CSV /NH', { encoding: 'utf8', windowsHide: true, maxBuffer: 8e6 }); const cnt = (re) => (o.match(re) || []).length; return 'node=' + cnt(/"node\.exe"/gi) + ' msedge=' + cnt(/"msedge\.exe"/gi) + ' chrome=' + cnt(/"chrome\.exe"/gi); } catch { return 'n/a'; } };
 const ROOT = path.resolve(__dirname, '..');
 const PW = require(path.join(ROOT, 'node_modules/playwright-core'));
 const UI = require(path.join(ROOT, 'tests/_ui.cjs'));
@@ -183,7 +186,15 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
       if (!exCall8) await sleep(250);
     }
     const exWrote8 = Object.keys(exFs8).filter((k) => /^examples\/[^/]+\.v$/.test(k));
-    const exOnScreen8 = await waitUntil(page, () => (document.body.textContent || '').includes('examples/example_and.v'), { timeout: 8000 });
+    // 卷十一 §四 2：[8] 自证预算——这颗臂四次并跑洗红实锤（8s 预算输给同机浏览器/CPU 抢占、
+    //   isolated 单跑全绿是反证）。形状＝两枪预算＋抢窗读数随臂：首枪 8s；落空先拍同机负载再补 24s 一枪。
+    //   ⛔ 判据放宽——延的是预算、记的是窗证据：红那发一眼看出跑在几抢的窗里。
+    let exOnScreen8 = await waitUntil(page, () => (document.body.textContent || '').includes('examples/example_and.v'), { timeout: 8000 });
+    let load8 = '';
+    if (!exOnScreen8) {
+      load8 = contention();
+      exOnScreen8 = await waitUntil(page, () => (document.body.textContent || '').includes('examples/example_and.v'), { timeout: 24000 });
+    }
     // W3／R412·MAP#10：统一树右键「在文件管理器里显示」两张脸（⛔ 拿"菜单项在场"当成功证据）。
     //   失败腿＝拨 fail.reveal：宿主那句原文要进**现成那颗**错误脸（data-workbench-op-error）；
     //   成功腿＝放开后再点一次：那一发真发到宿主边界＋**回包交回点的那颗名**（⛔ 前端自拼绝对路径）。
@@ -373,7 +384,7 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     hard('[5] 节头新建文件夹：createFolder 被宿主应答（W2 活证）', !!folderCall5, '40 拍没等到 createFolder 调用');
     hard('[6] 统一树右键「固化自动绑定」：materializeBindings 真发到宿主＋注行上屏（W3 活证）', !!matCall6 && matCall6.args && matCall6.args.doc === 'demo.djs' && noteShown6, 'call=' + JSON.stringify(matCall6).slice(0, 90) + ' note=' + noteShown6);
     hard('[7] Home「初始化 .vv 骨架」：initProject 真发到宿主＋幂等报告上屏（W3／R409 活证）', !!initCall7 && initNote7, 'call=' + JSON.stringify(initCall7).slice(0, 90) + ' note=' + initNote7);
-    hard('[8] Home 示例画廊：openExamples 真发到宿主＋落点上屏＋共盘表长出那颗档；失败脸注行说得出宿主那句（W3／R411 活证）', !!exCall8 && exOnScreen8 && exWrote8.length === 1 && exFailNote8 && backHome8, 'home=' + backHome8 + ' call=' + JSON.stringify(exCall8 && exCall8.args).slice(0, 60) + ' screen=' + exOnScreen8 + ' wrote=' + JSON.stringify(exWrote8) + ' failNote=' + exFailNote8);
+    hard('[8] Home 示例画廊：openExamples 真发到宿主＋落点上屏＋共盘表长出那颗档；失败脸注行说得出宿主那句（W3／R411 活证・卷十一 §四 2 自证预算）', !!exCall8 && exOnScreen8 && exWrote8.length === 1 && exFailNote8 && backHome8, 'home=' + backHome8 + ' call=' + JSON.stringify(exCall8 && exCall8.args).slice(0, 60) + ' screen=' + exOnScreen8 + ' wrote=' + JSON.stringify(exWrote8) + ' failNote=' + exFailNote8 + (load8 ? ' loadOnRed=' + load8 : ' load=未触发第二枪'));
     hard('[9] 统一树右键「在文件管理器里显示」：revealPath 两发真发到宿主边界（失败＝宿主原文进现成错误脸・成功＝回包交回点的那颗名）（W3／R412 活证）', revCall9 >= 1 && revErr9 && !!revOk9 && revOk9.data.path === 'demo.djs' && revPaths9.filter((p) => p === 'demo.djs').length >= 2, 'call=' + revCall9 + ' err=' + revErr9 + ' ok=' + JSON.stringify(revOk9 && revOk9.data) + ' paths=' + JSON.stringify(revPaths9));
     hard('[10] Home「在文件管理器里打开工程文件夹」：那颗在欢迎页上还站着时两发真发到宿主（失败腿上屏・成功发⛔ 带路径实参）（W3／R413 活证）', !!dirBtn10 && dirErrNote10 && !!dirCall10 && dirOk10 && JSON.stringify(dirCall10.args) === '{}', 'btn=' + !!dirBtn10 + ' errNote=' + dirErrNote10 + ' call=' + JSON.stringify(dirCall10 && dirCall10.args) + ' ok=' + dirOk10);
     hard('[11] 那两颗配置档在源码格两张脸：失败腿＝"红线读不到"上屏＋只读那一句在场；成功腿＝readAnyText 到宿主＋checkConfigText 交的是编辑器正文＋屏幕上长出红色波浪线（W3／R415 活证）', !!cfgErrShown11 && !!roRo11 && !!cfgCall11 && bodyFed11 && !!cfgCall11b && readAny11 && !!squiggle11, 'errFace=' + cfgErrShown11 + ' readonly=' + roRo11 + ' callA=' + JSON.stringify(cfgCall11 && cfgCall11.args).slice(0, 80) + ' callB=' + JSON.stringify(cfgCall11b && cfgCall11b.args).slice(0, 50) + ' readAny=' + readAny11 + ' squiggle=' + squiggle11);
