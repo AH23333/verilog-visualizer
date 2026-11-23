@@ -522,7 +522,8 @@
 .vv-welcome .sub { color: var(--ide-editor-muted); margin-bottom: 28px; }
 /* U7（体验走查卷五）：第二列 minmax(0,1fr)——旧形 1fr 默认 min-width:auto＝卡片网格
    的 2×260px 内容宽反推撑爆列，AI 面板开着时右列卡片被截半（w01 截图实锤）。 */
-.vv-welcome .welcome-cols { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 48px; align-items: start; text-align: left; }
+.vv-welcome .welcome-cols { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; text-align: left; }
+@media (min-width: 1440px) { .vv-welcome .welcome-cols { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 48px; } }
 @media (max-width: 860px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
 /* U7b（体验走查卷十一・r402 [17] 实锤）：折叠⛔ 只吃视口——AI 面板（dockview 右坞 320）把首页挤窄时
    视口仍 >860，旧形左列 minmax(280,340) 吃满而 1fr 那列归零（1120 窗实测右列 0px・卡照 240px 画到列外）。
@@ -576,7 +577,7 @@
 /* U7：repeat(2,...) 硬两列改 auto-fill——可用宽度只装得下一颗时自动单列（⛔ 截半）。 */
 /* U7b 第二维：轨道最小值⛔ 吃死 240——列被挤到 238 时旧形照样画 240（r402 [17] 修前 clipped=true・溢出 2px）。
    min(240px, 100%)＝这一维问容器真值，任何挤压下卡片都不越列。 */
-.vv-welcome .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 340px)); gap: 16px; }
+.vv-welcome .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; }
 /* 卷十一 §四 1・`:580` 档（视口≤720）：旧形轨道最小吃死 240px＝绕过 :579 那道 min(240px,100%) 闸，
    把折叠后的 1fr 列反撑开（700×aux 开实测列 28px 而轨道 240・首页内溢 184）。
    最小值同形问容器真值——极窄档溢出归滚动（设计内），但⛔ 比必要再宽 63px。 */
