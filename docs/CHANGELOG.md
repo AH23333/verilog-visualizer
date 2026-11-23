@@ -25,7 +25,7 @@
 - **全扫前后对照（同一颗尺・⛔ 顺手换形状）**：`sweep-after-2130.txt`（旧口径・上轮 R556 收口那跑）⇔ `sweep-after-r557.txt`（新口径）＝30 组合 `inv/cov/ovr/perr` **仍全 0**（⇒ 今天屏上确实没有一颗被洗掉的真遮挡，这条改口⛔ 制造红）・`settings 50/42/41`・`gearMenu 3`・`welcome/bottomPanel 0` **逐字未动**・**只有 palette 11/7/10 → 58/50/49**。新账的来路按分类探针相加闭合：`11+47=58`・`7+43=50`・`10+39=49`（⛔ 凭空多出来的一颗）。
 - **名册四处同值 98→99**：`tests/run-all.cjs` 那颗 GATES＋`shared/selfClaims.json` 的 anchor 句子与同一颗 claim 的 `number` 字段＋`README.md`「名册现读 99 格」＝`gates-count` 现读 99・全量 vitest **282 files／3247 全绿**（`vitest-r557-full.txt`）・tsc **0**。⛔ 新增判据档＝名册只 +1 格；闸引用的锚射程零新增（用的都是既有 `data-workbench-*` 与 `a.card`、⛔ 落 testid／data-vv-item 那两家 ⇒ `gateAnchors` 无新登记）。
 - **收摊＝仓外副本搬空**：仓外那份 runner／自纠／判据各抄一颗＝「第四份抄本」的入口。本轮把 runner 与臂合成在册闸一颗、判据搬进 `tests/`，旧三颗就地封存成 `.pre-r557.bak`（⛔ 留第二份 B 口径在盘上被下一个人顺手改）。在册闸收尾钉死 `browser.close()`＝上一版仓外仪器漏了这颗、每跑留一排孤儿 msedge（本轮跑完实测 msedge 0 颗、1697 ⛔ LISTENING、只剩 TIME_WAIT）。
-- NOVERDICT：本轮⛔ 真机腿（全是 headless 假宿主、没起 exe）；`p91-settings-gate` 那颗欠账口径不变。下一轮选题见 `.tmpbuild/patrol/2026-11-23-2255.md`。
+- NOVERDICT：本轮⛔ 真机腿（全是 headless 假宿主、没起 exe）；`p91-settings-gate` 那颗欠账口径不变。下一轮选题见 `.tmpbuild/patrol/2026-11-23-2212.md`（那颗 2255 是我把名字当指针写早了——文件还不存在时就写了它自己的档名・真位＝写盘时刻）。
 
 ## [R556] — 2026-11-23 体验轨巡检轮：设置壳模态性定案（题库③）——遮罩让出标题栏那 35px・标题栏档位越过遮罩＝开着设置面也关得掉窗口、开得出菜单
 
