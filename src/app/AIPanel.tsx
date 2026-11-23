@@ -521,8 +521,11 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
   };
   return (
     <div style={statusRowStyle} data-workbench-ai-status>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+      {/* 深巡五轮咬伤（deep5-audit.png 实锤）：面板 320 宽时「助手 · 罐头演示（mock）」这颗
+          span 被按钮组挤到窄列——中文逐字换行竖成一列（用户看着像渲染坏了）。
+          修法＝文本整颗不折行（挤了截省略号，VS Code 状态栏同形）＋行允许 wrap（下拉/钮落第二行）。 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {failed
             ? t('agent 读数：问不出（status 读取失败）。')
             : status && !status.agent
