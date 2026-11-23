@@ -571,7 +571,12 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(read('src/canvas/CanvasApp.tsx'), '入口那颗⛔ 带 data-testid＝活闸只能按上屏文案认元素（#153 那一族）').toContain('data-testid="agent-entry"');
     expect(gate164, 'r164 的 boot marker 不再钉那颗 data-testid＝它又去吃上屏文案了（改名就炸整档）').toContain(`marker: 'button[data-testid="settings-entry"]'`);
     // ④ 密钥⛔ 外流：读数只交"填了没有"
-    expect(rsAgent, '桌面把 apiKey 原值交进了 status（⛔ 上屏⛔ 进账同一条底线）').not.toMatch(/"apiKey":\s/);
+    // 射程＝readout 函数体（2026-11-23 报障②随迁：set_config 的输入面与 merge 测试 json 合法带
+    // "apiKey" 键名——整文件正则会把正当输入误当泄漏；泄漏的定义在**回包面**）。
+    const readoutBody = rsAgent.slice(rsAgent.indexOf('fn readout_of'), rsAgent.indexOf('/// mock 脚本路径'));
+    expect(readoutBody.length > 100, 'readout_of 函数体切出来要真实存在（锚掉了这把尺就空跑）').toBe(true);
+    expect(readoutBody, '桌面把 apiKey 原值交进了 status（⛔ 上屏⛔ 进账同一条底线）').not.toMatch(/"apiKey":\s/);
+    expect(readoutBody, 'key 只许报在场布尔，URL 可回显（非秘密）').toMatch(/apiKeyPresent/);
   });
 
   // ①-k（R200／#115 后半）：那颗 `verilogViz.agent.backend` 是不是**真有消费者**——#121／#136 那一族的形状是

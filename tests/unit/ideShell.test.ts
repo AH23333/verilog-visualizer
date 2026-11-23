@@ -1181,7 +1181,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panel, '可用性照实标（跑不动的选项 disabled——⛔ 藏起来，R200 同款）').toContain('disabled={!r.available}');
     expect(panel, '不可选要说得出为什么（title why｜本机没找到——R200 同款诚实）').toContain("t('本机没找到 {bin}（或设 {env}）'");
     // 切换＝ChatPanel 同款既有通道（getAgentHost().configure——RPC agentConfig），⛔ 第二套切换路。
-    expect(panel, '切换走既有通道（configure(id, {})——ChatPanel 同款）').toMatch(/getAgentHost\(\)\)\.configure\(id as AgentBackend, \{\}\)/);
+    expect(panel, '切换走既有通道（2026-11-23 报障②起＝显式清三颗字段——merge 语义下交 {} 会全继承）').toMatch(/getAgentHost\(\)\)\.configure\(id as AgentBackend, \{ model: null, apiKey: null, baseUrl: null \}\)/);
     // 切换成功后再读一次 status（「谁在答」由真值刷新——ChatPanel「切换后再问一次」同款；
     // 轮询反钉 ⑫e 已咬全面板，这里不再放第二颗 setInterval 钉）。
     expect(panel, '切换成功后再读 status（⛔ 本地改 state 假装切成）').toMatch(/await refresh\(\);[\s\S]{0,80}flashNote\(t\('已切到/);   // R424 批次①：回执上屏搬 useTransientNote

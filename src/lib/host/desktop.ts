@@ -98,7 +98,7 @@ export interface AuditReadout { ready: boolean; pending: number; lost: number; l
  *    `apiKeyPresent` 只说"填了没有"——密钥原值⛔ 上屏也⛔ 进账（与 `argsDigest` 同一条底线）。
  */
 export interface AgentRowReadout { id: string; label: string; bin: string; envKey: string; available: boolean; why: string }
-export interface AgentReadout { backend: string; model: string | null; apiKeyPresent: boolean; rows: AgentRowReadout[] }
+export interface AgentReadout { backend: string; model: string | null; apiKeyPresent: boolean; baseUrl?: string | null; rows: AgentRowReadout[] }
 
 export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListening: boolean, pendingApprovals: number, override?: OverlayReadout, grants?: GrantsReadout, audit?: AuditReadout, agent?: AgentReadout,
   /** R200／#157：现在开的**哪颗目录**（桌面＝生效工程根・扩展壳＝工作区文件夹），两壳同键各报自己的真值。 */

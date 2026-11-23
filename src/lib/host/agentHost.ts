@@ -16,9 +16,12 @@ import { rpc } from './vscodeHost';
 export type AgentBackend = 'mock' | 'aider' | 'claude' | 'opencode';
 
 export interface AgentConfig {
-  /** Aider: 模型名或本地端点（如 http://localhost:11434）；Claude: Anthropic key */
-  model?: string;
-  apiKey?: string;
+  /** Aider: 模型名或本地端点（如 http://localhost:11434）；Claude: --model 旗（2026-11-23 起臂上真接） */
+  model?: string | null;
+  apiKey?: string | null;
+  /** 2026-11-23 用户报障②：自定义网关（claude 臂吃 ANTHROPIC_BASE_URL；其他后端不消费＝UI 只对 claude 摆出）。
+   *  null＝清（set_config merge 语义：缺席=继承、显式 null=清、有值=设）。 */
+  baseUrl?: string | null;
   /** ⚠ 这里⛔ 有 `command`（R200／#139）：那颗会把线上来的一串送进 `spawn()` 的可执行位。
    *  两壳都关掉了这条路（扩展 `dispatch.ts` 拒、桌面 `agent.rs::set_config` 拒），
    *  类型上再留着＝给调用方一颗"能填而填了就报错"的键。要换路径：宿主进程环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN。 */

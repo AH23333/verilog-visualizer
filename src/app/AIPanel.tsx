@@ -452,7 +452,8 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
   const switchBackend = async (id: string): Promise<void> => {
     const name = agent?.rows.find((r) => r.id === id)?.label ?? id;
     try {
-      await (await getAgentHost()).configure(id as AgentBackend, {});
+      // 换后端＝新会话干净态：三颗字段显式清（merge 语义下交 `{}` 会把旧后端的 model/key/URL 带给新后端）。
+      await (await getAgentHost()).configure(id as AgentBackend, { model: null, apiKey: null, baseUrl: null });
       await refresh();
       flashNote(t('已切到 {name}（本窗口内有效）', { name }));
     } catch (err) {
@@ -467,11 +468,41 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
     if (!agent) return;
     const v = modelDraft.trim();
     try {
-      await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { model: v } : {});
+      // merge 语义（2026-11-23 用户报障②）：清空要**显式 null**——交 `{}` 现在＝"没点这颗字段"＝继承旧值。
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { model: v } : { model: null });
       await refresh();
       flashNote(v ? t('模型记为 {m}（下一轮生效）', { m: v }) : t('模型已清回默认（下一轮生效）'));
     } catch (err) {
       holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  };
+  // 2026-11-23 用户报障②「AI 面板无法输入 api-key/自定义网址」：key/URL 输入腿接上——
+  //  · key：内存面（宿主槽里放，⛔ 落盘・⛔ 回显——status 只报 apiKeyPresent，草稿框留空即"不动"，清空交显式 null）；
+  //  · URL：只对 claude 后端摆（臂上真消费 ANTHROPIC_BASE_URL；其他后端不消费＝⛔ 摆了收的假功能，#121 反面）。
+  const [keyDraft, setKeyDraft] = useState('');
+  const applyKey = async (): Promise<void> => {
+    if (!agent) return;
+    const v = keyDraft.trim();
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { apiKey: v } : { apiKey: null });
+      setKeyDraft('');
+      await refresh();
+      flashNote(v ? t('密钥已记下（只在本窗口内存，⛔ 写盘；下一轮生效）') : t('密钥已清除（下一轮生效）'));
+    } catch (err) {
+      holdNote(`⚠ ${t('存密钥失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  };
+  const [urlDraft, setUrlDraft] = useState('');
+  useEffect(() => { setUrlDraft(agent?.baseUrl ?? ''); }, [agent?.baseUrl]);
+  const applyUrl = async (): Promise<void> => {
+    if (!agent) return;
+    const v = urlDraft.trim();
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { baseUrl: v } : { baseUrl: null });
+      await refresh();
+      flashNote(v ? t('网关地址记为 {u}（下一轮生效）', { u: v }) : t('网关地址已清回官方默认（下一轮生效）'));
+    } catch (err) {
+      holdNote(`⚠ ${t('存网关地址失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
   };
   // 块④：模型族错误的出路钮——清回空配置＝sidecar 解析序落回内嵌默认（DEFAULT_MODEL，ready 的
@@ -479,7 +510,8 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
   const revertModel = async (): Promise<void> => {
     if (!agent) return;
     try {
-      await (await getAgentHost()).configure(agent.backend as AgentBackend, {});
+      // merge 语义随迁（2026-11-23 报障②）：出路钮的"清"＝显式 null——交 `{}` 现在＝全继承＝什么也没清。
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: null });
       await refresh();
       setModelErr('');
       flashNote(t('已换回内嵌默认模型（下一轮生效）'));
@@ -529,13 +561,15 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
         <input
           data-workbench-ai-model
           value={modelDraft}
-          disabled={!agent || agent.backend !== 'opencode'}
-          placeholder={agent?.backend === 'opencode' ? (roster.defaultModel || 'opencode/deepseek-v4.1-flash-free') : t('（模型由 AI 服务指定）')}
+          disabled={!agent || (agent.backend !== 'opencode' && agent.backend !== 'claude')}
+          placeholder={agent?.backend === 'opencode' ? (roster.defaultModel || 'opencode/deepseek-v4.1-flash-free') : agent?.backend === 'claude' ? t('如 sonnet／opus（留空＝吃 CLI 默认）') : t('（模型由 AI 服务指定）')}
           title={agent?.backend === 'opencode'
             ? roster.models.length > 0
               ? t('provider/model 形；名册已从 server 现读（已接的排前）；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
               : t('provider/model 形；名册待发第一条消息后从 server 现读；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
-            : t('模型框只对 opencode 后端生效——先在后端下拉里切到 opencode。')}
+            : agent?.backend === 'claude'
+              ? t('写进 claude 的 --model 旗（2026-11-23 起臂上真接）；留空＝吃 claude CLI 自身默认。')
+              : t('这个后端不接模型名（mock/aider 照旧）——要手定模型请切到 opencode 或 claude。')}
           list="vv-oc-models"
           onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
           onBlur={() => {
@@ -561,6 +595,46 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
           ))}
         </datalist>
       </div>
+      {/* 2026-11-23 用户报障②「无法输入 api-key/自定义网址」：claude 后端的 key/URL 输入行——
+          只对**真消费这两颗的后端**摆出（臂上 ANTHROPIC_API_KEY／ANTHROPIC_BASE_URL env 已接，
+          c012d4b）；mock/aider/opencode 不消费＝⛔ 在这摆（#121「写了没人吃」反面教材）。
+          key 只在内存（宿主槽里放，⛔ 落盘⛔ 回显——回显面只有 apiKeyPresent；框留空提交＝显式清）。 */}
+      {agent?.backend === 'claude' && (
+        <>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
+          <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('密钥')}</span>
+          <input
+            data-workbench-ai-apikey
+            type="password"
+            value={keyDraft}
+            placeholder={agent.apiKeyPresent ? t('已设（留空提交＝不动；清空请点右侧「清除」）') : t('sk-…（只在本窗口内存，⛔ 写盘）')}
+            title={t('Anthropic API key——交进 claude 子进程的 ANTHROPIC_API_KEY（内存面・下一轮生效・⛔ 屏幕回显也⛔ 进账）。')}
+            onChange={(e) => setKeyDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void applyKey(); } }}
+            style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          />
+          {agent.apiKeyPresent && (
+            <button type="button" data-workbench-ai-apikey-clear onClick={() => { setKeyDraft(''); void (async () => { try { await (await getAgentHost()).configure(agent.backend as AgentBackend, { apiKey: null }); await refresh(); flashNote(t('密钥已清除（下一轮生效）')); } catch (err) { holdNote(`⚠ ${t('存密钥失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`); } })(); }}
+              style={{ flex: 'none', fontSize: 11, padding: '1px 8px', background: 'transparent', color: 'var(--ide-chrome-muted)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer' }}>
+              {t('清除')}
+            </button>
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
+          <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('网关')}</span>
+          <input
+            data-workbench-ai-baseurl
+            value={urlDraft}
+            placeholder={t('https://…（留空＝官方端点）')}
+            title={t('自定义网关地址——交进 claude 子进程的 ANTHROPIC_BASE_URL（OpenAI 兼容/中转端点；下一轮生效）。')}
+            onChange={(e) => setUrlDraft(e.target.value)}
+            onBlur={() => { if (urlDraft.trim() !== (agent?.baseUrl ?? '')) void applyUrl(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+            style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          />
+        </div>
+        </>
+      )}
       {/* 块④：名册现读失败（⛔ 静默空名册——空得有个说法；手输路照样通）＋模型族错误出路钮
           （错误原句在流里，这里给「怎么爬出来」的一键）。 */}
       {roster.modelsError && agent?.backend === 'opencode' && (
