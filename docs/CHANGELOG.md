@@ -9,6 +9,24 @@
 
 ---
 
+## [R557] — 2026-11-23 体验轨巡检轮：扫台 B 面自纠跑通（题库④）＝三面诚实性臂＋全扫升成在册闸（名册 98→99）
+
+- **起手复跑（账面⛔ 当真实）**：HEAD `69d5d96`・分支 `agent`・工作树只剩 7 颗起手就在的他人未跟踪档（全程⛔ 碰⛔ 代提交）・锁 21:36 现读⛔ 存在→本轮占。题库①②③ 先复称：全量 vitest **282 files／3247 全绿**・`npx tsc --noEmit` **0**・`node tests/gates-count.cjs` 现读 **98 格**（`vitest-base-r557b.txt`／`tsc-base-r557.txt`）⇒ 上轮那三刀在盘上是真的，⛔ 重复施工；本轮做剩下的④。
+  ⚠ 起手第一发 `npx vitest run --reporter=basic` 报 rc=1＝**我的命令形状错**（vitest 5 没这颗 reporter ⇒ `Failed to load custom Reporter`・一格都没跑），⛔ 读成产品红、⛔ 进任何结论；去参重跑那一发才是基线（名册 736 那一课「台架换命令形状＝假红」第二犯，这次是我自己犯在自己手上）。
+- **④ 现读＝这把尺今天还在洗东西**：仓外扫台的 B 谓词写的是 `hit !== el && !el.contains(hit) && !hit.contains(el)`——后那一颗⛔ 问"这一发点交给谁"，只问 element 身份 ⇒ **凡中心命中落在自己某颗祖先上的可点件，一律静默算 self**。为此先造一把一次性分类探针（五面×三视口・逐档分桶 self/desc/ancOwner/ancDead/modal・读数 `probe-sweep-b-2150.txt`），量到今天那族的真身：**palette 面 39~47 颗/组合（去重 46 颗）的命中者是 `HTML.vscode-dark`**＝命令面板把整窗 `pointer-events:none` 置灰、命中一路掉到根。旧口径对这一族⛔ 报遮挡也⛔ 报 byDesign＝**整族洗掉**（对照维：welcome/settings/gearMenu/bottomPanel 的 `ancDead=0` 而 `desc=267`＝"行中心命中同族单元格"那一档本来就是子孙命中、bubbles 得到、归 self 归得对；`ancOwner=0`＝今天屏上还没有"主人是祖先可点件"那颗真样本）。
+- **修复＝判据搬进仓＋改成"按可点主人判"**（新增 `tests/_sweepOracle.cjs`＝A/B/C 三面判据的**唯一主人**，在册闸与它的臂 require 同一颗・⛔ 在任何一侧另抄形状）：
+  - `desc`＝命中自己或子孙 ⇒ bubbles 得到 el ⇒ self；`owner`＝命中祖先而那位祖先（或更上）自己可点 ⇒ 同一颗主人接管 ⇒ ⛔ 算遮挡；`byDesign`＝**两种模态机制都问**（①命中者自己站在可见模态层里＝遮罩吃 chrome；②有可见模态开着・el 在外面・而 el 那条链 pointer-events 被置 none＝命令面板那一档）；**其余＝covered**。
+  - ⇒ 卷七 前置①（模态吃 chrome 要豁免）射程从"只认命中者的祖先"扩到两种机制都有账；前置②（⛔ 拿身份判）落实成"中心那一发交给谁"，被洗的那一族升格进 byDesign 明账、⛔ 再静默。
+- **证人＝新增在册闸 `tests/r-ux-sweep-gate.cjs`（42 格＝H 段 12 ＋ S 段 30）**：
+  - H 段（诚实性臂・往真窗种带 `data-vv-arm` 标的合成缺陷、按**标**问结果・⛔ 拿坐标/文案猜是哪一颗）：`H-B1` 死区（命中者＝el 的祖先而那位祖先⛔ 可点 ⇒ covered，并钉 `anc===true`＝这颗夹具真在复现"被洗那一族"，⛔ 退化成兄弟层命中也算绿）・`H-B2` 兄弟层真盖住 ⇒ covered・`H-B3` 主人是祖先可点件 ⇒ ⛔ 算遮挡・`H-B4` 行中心命中同族子孙单元格 ⇒ self（前置②正面）・`H-B5a/B5b` 模态吃 chrome 两种机制各一臂 ⇒ byDesign・`H-A1` 前景==有效背景 ⇒ invisible・`H-C1` 右缘越视口且无可滚祖先 ⇒ overflow・`H0/H0b/H0c` 基线三面全 0＋可点件扫描⛔ 虚（total=58）＋desc 那一档真在场（50）・`H9` 八颗臂种完拔干净屏上不留红。
+  - S 段＝五面（welcome／设置壳／命令面板／齿轮菜单／底面板）×两主题×三视口 30 组合，一颗组合一格，`inv/cov/ovr/perr` 全 0 才绿；`byDesign` 与 cov 样本写在读数里当旁证。
+  - 首跑与改口后复跑都是 **42 PASS／0 FAIL**（`gate-r-ux-sweep-first.txt`／`gate-r-ux-sweep-final.txt`）・整跑 **103~106 秒**（页按主题×视口六扇复用、30 组合的分摊在逐面开合那 4.8 秒里）＝上轮报告估的"约 4 分钟"实测便宜。banner 与逐行颗数同一颗尺互核（`_gateVerdict` 的 SUSPECT 那一维今天⛔ 响）。
+- **变异取证＝两颗各红自己那一臂**（交进名册前要先证这把尺咬得动东西）：**M-a** 把旧身份口径塞回 judge ⇒ 三臂红 `B1・B3・B5b`（`sweep-selfcheck-ma-2225.txt`・9/3）——B1 那颗夹具在 `covered` 里直接不点名＝"洗掉"的现场，B5b 的 byDesign 归 0＝那一族回到静默；**M-b** 只抹「模态把整窗置灰」那一支 ⇒ **恰一臂红** `B5b`（`sweep-selfcheck-mb-2230.txt`・11/1・`cov=1`＝50+ 颗噪声回来的样子）。两发都按 sha `30f241481a69725c…` 逐字节还原（⛔ 认 mtime）。
+- **全扫前后对照（同一颗尺・⛔ 顺手换形状）**：`sweep-after-2130.txt`（旧口径・上轮 R556 收口那跑）⇔ `sweep-after-r557.txt`（新口径）＝30 组合 `inv/cov/ovr/perr` **仍全 0**（⇒ 今天屏上确实没有一颗被洗掉的真遮挡，这条改口⛔ 制造红）・`settings 50/42/41`・`gearMenu 3`・`welcome/bottomPanel 0` **逐字未动**・**只有 palette 11/7/10 → 58/50/49**。新账的来路按分类探针相加闭合：`11+47=58`・`7+43=50`・`10+39=49`（⛔ 凭空多出来的一颗）。
+- **名册四处同值 98→99**：`tests/run-all.cjs` 那颗 GATES＋`shared/selfClaims.json` 的 anchor 句子与同一颗 claim 的 `number` 字段＋`README.md`「名册现读 99 格」＝`gates-count` 现读 99・全量 vitest **282 files／3247 全绿**（`vitest-r557-full.txt`）・tsc **0**。⛔ 新增判据档＝名册只 +1 格；闸引用的锚射程零新增（用的都是既有 `data-workbench-*` 与 `a.card`、⛔ 落 testid／data-vv-item 那两家 ⇒ `gateAnchors` 无新登记）。
+- **收摊＝仓外副本搬空**：仓外那份 runner／自纠／判据各抄一颗＝「第四份抄本」的入口。本轮把 runner 与臂合成在册闸一颗、判据搬进 `tests/`，旧三颗就地封存成 `.pre-r557.bak`（⛔ 留第二份 B 口径在盘上被下一个人顺手改）。在册闸收尾钉死 `browser.close()`＝上一版仓外仪器漏了这颗、每跑留一排孤儿 msedge（本轮跑完实测 msedge 0 颗、1697 ⛔ LISTENING、只剩 TIME_WAIT）。
+- NOVERDICT：本轮⛔ 真机腿（全是 headless 假宿主、没起 exe）；`p91-settings-gate` 那颗欠账口径不变。下一轮选题见 `.tmpbuild/patrol/2026-11-23-2255.md`。
+
 ## [R556] — 2026-11-23 体验轨巡检轮：设置壳模态性定案（题库③）——遮罩让出标题栏那 35px・标题栏档位越过遮罩＝开着设置面也关得掉窗口、开得出菜单
 
 - **起手复跑（账面⛔ 当真实）**：HEAD `8323b14`・工作树只剩 7 颗他人未跟踪档（全程⛔ 碰）・锁起手段⛔ 存在→本轮占。题库①② 先复称：`r402` **20 PASS/0 FAIL**（`gate-r402-base-2100.txt`）・名册现读 **98 格**・扫台 30 组合 `inv=0 cov=0 ovr=0 perr=0`（`sweep-base-2100.txt`）⇒ 上轮那两刀在盘上是真的，⛔ 重复施工。
