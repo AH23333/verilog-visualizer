@@ -20,6 +20,7 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 export const RETRY_DELAY_BASE_MS = 3000;
 export const RETRY_DELAY_CAP_MS = 10000;
 let retryDelay = RETRY_DELAY_BASE_MS;   // R473：失败重试退避（3s 起、×2、帽 10s；成功即清）
+let consecutiveFailures = 0;
 
 /** R500：退避下一档（纯算子——先按当前档排枪、再升档；成功复位起档）。 */
 export function nextRetryDelayMs(cur: number): number {
@@ -70,9 +71,13 @@ async function refresh(): Promise<void> {
     host.dataset.vvStatus = 'ok';
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }   // R473：成功即停重试
     retryDelay = RETRY_DELAY_BASE_MS;   // R500：成功即复位起档（旧形到过帽后永远 10s 起跳）
+    consecutiveFailures = 0;
   } catch {
-    host.textContent = line(null, true);
-    host.dataset.vvStatus = 'fail';
+    consecutiveFailures += 1;
+    // 启动时桥可能晚一拍；首读未落读先保持识别中，连续失败才把故障说成定论。
+    const failed = consecutiveFailures >= 2;
+    host.textContent = line(null, failed);
+    host.dataset.vvStatus = failed ? 'fail' : 'waiting';
     // R473（#202 用户报障①）：boot 期首读失败后原形永不重试＝"问不出"恒挂（直调 status 早已
     // 成功——桥晚到一拍而已）。退避重试：3s 起、逐次 ×2、帽 10s；成功即清（⛔ 桥起来还挂着 fail）。
     if (!retryTimer) {
