@@ -828,7 +828,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_models])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

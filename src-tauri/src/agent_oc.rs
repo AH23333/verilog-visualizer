@@ -18,8 +18,29 @@ use serde_json::Value;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter};
+
+#[derive(Clone, Default, PartialEq, Eq)]
+struct OcConnection {
+    model: String,
+    api_key: String,
+    base_url: String,
+}
+
+impl OcConnection {
+    fn from_config(cfg: &crate::agent::AgentConfig) -> Self {
+        let api_key = cfg.api_key.clone().unwrap_or_default().trim().to_string();
+        let base_url = cfg.base_url.clone().unwrap_or_default().trim().to_string();
+        let model = if api_key.is_empty() && base_url.is_empty() {
+            String::new()
+        } else {
+            cfg.model.clone().unwrap_or_default().trim().to_string()
+        };
+        Self { model, api_key, base_url }
+    }
+}
 
 struct OcSidecar {
     child: Child,
@@ -31,6 +52,8 @@ struct OcSidecar {
     _job: Option<JobGuard>,
     /// 这颗 sidecar 看的是哪个工程根（换根后旧 sidecar 必须重建——⛔ 拿旧根的会话改新根）
     root: PathBuf,
+    /// 连接配置只住内存；变更时换整颗 sidecar，会话仍由 opencode 磁盘存储恢复。
+    connection: OcConnection,
     /// 当前/上一轮的前端 sessionId：读线程给**空 sid 事件**回填用——sidecar 启动期错误
     /// （server 起不来等）发生在它读到 prompt 之前，天然空 sid，而前端 run 过滤按 sid 收——
     /// 空 sid＝错误被整颗丢弃＝「聊天窗是哑的」的又一形（r423 真机批实锤）。Rust 知道
@@ -110,6 +133,95 @@ fn prompt_count_from_ready(v: &serde_json::Value) -> Option<u64> {
 
 static OC: Mutex<Option<OcSidecar>> = Mutex::new(None);
 
+/// 停止回执按前端 sessionId 等 sidecar 的明确应答，命令受理不等于轮次已死。
+struct OcAbortAck {
+    tx: std::sync::Mutex<Option<std::sync::mpsc::Sender<bool>>>,
+    rx: std::sync::Mutex<std::sync::mpsc::Receiver<bool>>,
+}
+
+impl OcAbortAck {
+    fn new() -> Arc<Self> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        Arc::new(Self { tx: std::sync::Mutex::new(Some(tx)), rx: std::sync::Mutex::new(rx) })
+    }
+}
+
+static OC_ABORT_ACKS: std::sync::LazyLock<Mutex<HashMap<String, Arc<OcAbortAck>>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn abort_ack_insert(session_id: &str) -> Arc<OcAbortAck> {
+    let ack = OcAbortAck::new();
+    OC_ABORT_ACKS.lock().unwrap_or_else(|p| p.into_inner()).insert(session_id.to_string(), ack.clone());
+    ack
+}
+
+fn abort_ack_complete(session_id: &str) {
+    let ack = OC_ABORT_ACKS.lock().unwrap_or_else(|p| p.into_inner()).remove(session_id);
+    if let Some(ack) = ack {
+        if let Some(tx) = ack.tx.lock().unwrap_or_else(|p| p.into_inner()).take() {
+            let _ = tx.send(true);
+        }
+    }
+}
+
+fn abort_ack_cancel(session_id: &str) {
+    if let Some(ack) = OC_ABORT_ACKS.lock().unwrap_or_else(|p| p.into_inner()).remove(session_id) {
+        if let Some(tx) = ack.tx.lock().unwrap_or_else(|p| p.into_inner()).take() { let _ = tx.send(false); }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OcRunPhase { Starting, Writing, Running, Finished }
+
+struct OcActiveRun {
+    phase: Mutex<OcRunPhase>,
+    cancelled: std::sync::atomic::AtomicBool,
+    abort_sent: std::sync::atomic::AtomicBool,
+    pid: std::sync::atomic::AtomicU32,
+}
+
+static OC_ACTIVE_RUNS: std::sync::LazyLock<Mutex<HashMap<String, Arc<OcActiveRun>>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn oc_run_insert(session_id: &str) -> Arc<OcActiveRun> {
+    let run = Arc::new(OcActiveRun {
+        phase: Mutex::new(OcRunPhase::Starting),
+        cancelled: std::sync::atomic::AtomicBool::new(false),
+        abort_sent: std::sync::atomic::AtomicBool::new(false),
+        pid: std::sync::atomic::AtomicU32::new(0),
+    });
+    OC_ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).insert(session_id.to_string(), run.clone());
+    run
+}
+
+fn oc_run_remove(session_id: &str, run: &Arc<OcActiveRun>) -> bool {
+    let mut runs = OC_ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner());
+    if runs.get(session_id).is_some_and(|r| Arc::ptr_eq(r, run)) {
+        runs.remove(session_id);
+        true
+    } else {
+        false
+    }
+}
+
+fn oc_run_finish(session_id: &str) {
+    let run = OC_ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).remove(session_id);
+    if let Some(run) = run { *run.phase.lock().unwrap_or_else(|p| p.into_inner()) = OcRunPhase::Finished; }
+    abort_ack_complete(session_id);
+}
+
+fn oc_run_finish_pid(pid: u32) {
+    let ids: Vec<String> = OC_ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).iter()
+        .filter(|(_, r)| r.pid.load(std::sync::atomic::Ordering::Relaxed) == pid)
+        .map(|(id, _)| id.clone()).collect();
+    for id in ids { oc_run_finish(&id); }
+}
+
+fn oc_send_abort(run: &OcActiveRun, session_id: &str) -> Result<(), String> {
+    if run.abort_sent.swap(true, std::sync::atomic::Ordering::SeqCst) { return Ok(()); }
+    write_running(&abort_line(session_id))
+}
+
 /// 会话回滚落定后要补的那一枪代码恢复（批②第二块）：opencode 的 revert 会连带还原文件
 /// （它的快照语义 "restoring the previous state"），而我们要么保住现文（仅会话）、要么
 /// 盖回检查点影子（两者）——恢复必须排在 revert **之后**，所以挂账等 rewound 事件落手。
@@ -175,9 +287,9 @@ pub fn sidecar_script_in(
     manifest_dir.join("..").join("sidecar").join("opencode-agent.mjs")
 }
 
-/// 事件行过滤（纯函数）：ready＝内部握手（吞），其余一律转发上屏。
+/// 内部握手与停止回执不上屏，AgentEvent 原样转发。
 pub fn should_forward(event_type: &str) -> bool {
-    event_type != "ready"
+    !matches!(event_type, "ready" | "abort-ack" | "abort-failed")
 }
 
 // ── 审查线 P1-1·Rust 半：Job Object 进程树收口 ─────────────────────────────────
@@ -189,7 +301,7 @@ use crate::process::{assign_kill_on_close_job, JobGuard};
 /// spawn sidecar（node 解析＝agent::executable_for 的 Mock 臂——VV_NODE/node 同一颗主人）；
 /// mcp 桥路径复用 agent.rs 的两支路（桥缺席＝空串，sidecar 配置里不挂 MCP——诚实降级，
 /// server 照常起，只是没有 verilog 工具面，事件流里看得见工具名单短了）。
-fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
+fn spawn_sidecar(app: &AppHandle, root: &Path, connection: &OcConnection) -> Result<OcSidecar, String> {
     use tauri::Manager;
     let resource_dir = app.path().resource_dir().ok();
     let script = sidecar_script_in(
@@ -217,6 +329,10 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     let mut sidecar = Command::new(&node);
+    sidecar.env_remove("VV_OC_API_KEY").env_remove("VV_OC_BASE_URL").env_remove("VV_OC_MODEL");
+    if !connection.api_key.is_empty() { sidecar.env("VV_OC_API_KEY", &connection.api_key); }
+    if !connection.base_url.is_empty() { sidecar.env("VV_OC_BASE_URL", &connection.base_url); }
+    if !connection.model.is_empty() { sidecar.env("VV_OC_MODEL", &connection.model); }
     // AG-H3／卷七十五：同一句老规矩——node 是 console 型 exe，打包 GUI 壳不压
     // CREATE_NO_WINDOW ＝黑窗闪驻（mcpserver.rs 两处同款在案）；尺＝tests/unit/spawnFlags.test.ts。
     #[cfg(windows)]
@@ -319,6 +435,16 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                                 }
                             }
                         }
+                        if etype == "abort-ack" {
+                            let target = e.get("sessionId").and_then(|v| v.as_str()).unwrap_or("");
+                            if e.get("stopped").and_then(|v| v.as_bool()).unwrap_or(false) {
+                                abort_ack_complete(target);
+                            } else {
+                                abort_ack_cancel(target);
+                            }
+                        } else if etype == "abort-failed" {
+                            abort_ack_cancel(e.get("sessionId").and_then(|v| v.as_str()).unwrap_or(""));
+                        }
                         eprintln!("[vv-agent-oc] {}", t);
                         continue;
                     }
@@ -384,6 +510,9 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
                             obj.insert("sessionId".to_string(), Value::String(cur));
                         }
                     }
+                    if matches!(etype.as_str(), "done" | "error") {
+                        if let Some(target) = e.get("sessionId").and_then(|v| v.as_str()) { oc_run_finish(target); }
+                    }
                     let _ = app2.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": e }));
                 }
                 Err(_) => {
@@ -394,6 +523,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
             }
             let _ = &root_reader; // 读线程目前用不到根（restore 的根在挂账里自带），留位防误删
         }
+        oc_run_finish_pid(pid);
         // R499：报丧只由「尸检时单例还挂这具 pid」的读线程发——换根让位（retire 先摘
         // 后杀）与新单例已顶上（崩溃后 ensure 先重建）都不报：预期内断连报「连接中断」
         // ＝往刚清过场的面板塞噪声。
@@ -422,6 +552,7 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
         #[cfg(windows)]
         _job: job,
         root: root.to_path_buf(),
+        connection: connection.clone(),
         last_sid,
         oc_session,
         prompt_count: 0,
@@ -429,20 +560,38 @@ fn spawn_sidecar(app: &AppHandle, root: &Path) -> Result<OcSidecar, String> {
     })
 }
 
-/// ensure 单例：在场且活着且同根 ⇒ 复用；否则重建（旧那颗先杀——换根后⛔ 拿旧会话改新工程）。
+/// ensure 单例：在场且活着、同根且连接配置未变 ⇒ 复用；否则先收旧树再重建。
 fn ensure(app: &AppHandle, root: &Path) -> Result<(), String> {
+    let connection = OC.lock().unwrap_or_else(|p| p.into_inner())
+        .as_ref().map(|s| s.connection.clone()).unwrap_or_default();
+    ensure_with_connection(app, root, &connection)
+}
+
+fn ensure_with_connection(app: &AppHandle, root: &Path, connection: &OcConnection) -> Result<(), String> {
     let mut guard = OC.lock().unwrap_or_else(|p| p.into_inner());
     if let Some(s) = guard.as_mut() {
         let alive = matches!(s.child.try_wait(), Ok(None));
-        if alive && s.root == root {
+        if alive && s.root == root && s.connection == *connection {
             return Ok(());
         }
         if alive {
-            let _ = s.child.kill(); // 换根：杀旧 sidecar（server 随进程树收）
+            #[cfg(windows)]
+            let had_job = s._job.is_some();
+            #[cfg(windows)]
+            let tree_dead = match s._job.take() {
+                Some(job) => job.terminate_tree_and_wait(3000),
+                None => false,
+            };
+            let _ = s.child.kill();
+            let _ = s.child.wait();
+            #[cfg(windows)]
+            if had_job && !tree_dead {
+                eprintln!("[vv-agent-oc] 重建 sidecar：整树未等死（Job 超时）——kill node 兜底，残树由 KILL_ON_JOB_CLOSE 收尾");
+            }
         }
         *guard = None;
     }
-    *guard = Some(spawn_sidecar(app, root)?);
+    *guard = Some(spawn_sidecar(app, root, connection)?);
     // r428 实锤：spawn ≠ ready——ready 握手行（ocSession）要几百 ms 后才到读线程。若不等它，
     // 紧随其后的名册记账（run 的检查点段）读到的 oc_session 恒为空串 ⇒ 名册的 sessionAlive
     // 恒 false＝「会话断」假报（直驱探针证过 resume 链本身是通的）。等 ready 摘入再交还：
@@ -548,23 +697,37 @@ fn reserve_ordinal(prompt_count: u64, last_sid: &mut String, sid: &str) -> u64 {
     ord
 }
 
-pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
+pub fn run(app: AppHandle, cwd: PathBuf, args: Value, config: crate::agent::AgentConfig) {
+    let connection = OcConnection::from_config(&config);
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let prompt = args.get("prompt").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let active_run = oc_run_insert(&session_id);
     // 面板模型框的那颗（agent.rs 注入；空＝sidecar 走它自己的解析序）
     let model = args.get("ocModel").and_then(|v| v.as_str()).unwrap_or("").to_string();
     // 块⑤：工作现场整颗透传（⛔ 逐字段摘——字段表的主人是 agentContext.ts/formatContextBlock）
     let context = args.get("context").cloned().filter(|v| v.is_object());
     std::thread::spawn(move || {
+        let mut abort_guard = AbortRunGuard { session_id: session_id.clone(), run: active_run.clone(), armed: true };
         let mut cmd = serde_json::json!({ "cmd": "prompt", "sessionId": session_id, "text": prompt });
         if !model.is_empty() {
             cmd["model"] = Value::String(model);
         }
         // 检查点在发话前落：ensure（sidecar 起来才有 oc_session）→ 名册记账 → 写 prompt
-        if let Err(e) = ensure(&app, &cwd) {
-            let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
-                "sessionId": session_id, "type": "error", "message": e,
-            }}));
+        if let Err(e) = ensure_with_connection(&app, &cwd, &connection) {
+            if active_run.cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+                abort_ack_complete(&session_id);
+            } else {
+                abort_ack_cancel(&session_id);
+                let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
+                    "sessionId": session_id, "type": "error", "message": e,
+                }}));
+            }
+            return;
+        }
+        let pid = OC.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|s| s.child.id()).unwrap_or(0);
+        active_run.pid.store(pid, std::sync::atomic::Ordering::Relaxed);
+        if active_run.cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+            abort_ack_complete(&session_id);
             return;
         }
         // 块⑤：diff 两端（上一颗带 sha 检查点 → 这轮新影子）顺手带出检查点块
@@ -633,13 +796,47 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             };
             cmd["context"] = with_recent_changes(ctx, stat.as_deref());
         }
-        let line = cmd.to_string() + "\n";
-        if let Err(e) = write_line(&app, &cwd, &line) {
-            let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
-                "sessionId": session_id, "type": "error", "message": e,
-            }}));
+        let should_write = {
+            let mut phase = active_run.phase.lock().unwrap_or_else(|p| p.into_inner());
+            if *phase != OcRunPhase::Starting { false } else if active_run.cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+                *phase = OcRunPhase::Finished;
+                false
+            } else {
+                *phase = OcRunPhase::Writing;
+                true
+            }
+        };
+        if !should_write {
+            abort_ack_complete(&session_id);
             return;
         }
+        let line = cmd.to_string() + "\n";
+        if let Err(e) = write_line(&app, &cwd, &line) {
+            *active_run.phase.lock().unwrap_or_else(|p| p.into_inner()) = OcRunPhase::Finished;
+            if active_run.cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+                abort_ack_complete(&session_id);
+            } else {
+                abort_ack_cancel(&session_id);
+                let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
+                    "sessionId": session_id, "type": "error", "message": e,
+                }}));
+            }
+            return;
+        }
+        let send_abort = {
+            let mut phase = active_run.phase.lock().unwrap_or_else(|p| p.into_inner());
+            *phase = OcRunPhase::Running;
+            active_run.cancelled.load(std::sync::atomic::Ordering::SeqCst)
+        };
+        if send_abort {
+            if let Err(e) = oc_send_abort(&active_run, &session_id) {
+                abort_ack_cancel(&session_id);
+                let _ = app.emit("vvh-message", serde_json::json!({ "vvh": "push", "op": "agent", "event": {
+                    "sessionId": session_id, "type": "error", "message": e,
+                }}));
+            }
+        }
+        abort_guard.armed = false;
         // R11：ordinal 与 last_sid 已在预占步一步拿下（写成功后无二次进一——旧形 `+= 1` 是撞号源）。
     });
 }
@@ -655,25 +852,60 @@ pub fn agent_oc_reply(_app: AppHandle, approval_id: String, response: String) ->
     write_running(&line)
 }
 
-/// tauri command：真停止（opencode 臂解开「停止＝停显示」的既有局限——POST abort 杀轮次）。
-#[tauri::command]
-pub fn agent_oc_abort(_app: AppHandle) -> Result<(), String> {
-    let n = abort_with(write_running)?;
-    if n > 0 {
-        eprintln!("[vv-agent-oc] abort 收尸 {n} 颗在途审批（按 deny 结算）");
-    }
-    Ok(())
+struct AbortRunGuard {
+    session_id: String,
+    run: Arc<OcActiveRun>,
+    armed: bool,
 }
 
-/// abort 装线（T5 桌面半颗，2026-11-08）：abort 真递到 sidecar 才收尸——桥侧挂着的审批
-/// （approval.rs PENDING：静态卡/工程外三选一/降级警示卡）全表按 deny 结算，「已停止」之后
-/// 尸卡点了＝NOT_FOUND＝点不动盘子（与 sidecar rejectPendingPermissions 同机制，一人一半）。
-/// 写失败（sidecar 没在跑）⇒ ⛔ 收尸：别家的在途卡不是这轮的孩子，不许误杀。
-/// 写路注入＝装线钉的测试口（钉的是「先写后收／写败不收」的次序与闸，⛔ 起真 sidecar）。
-fn abort_with(write: impl FnOnce(&str) -> Result<(), String>) -> Result<usize, String> {
-    let line = serde_json::json!({ "cmd": "abort" }).to_string() + "\n";
-    write(&line)?;
-    Ok(crate::approval::deny_all_pending())
+impl Drop for AbortRunGuard {
+    fn drop(&mut self) {
+        if self.armed && oc_run_remove(&self.session_id, &self.run) {
+            *self.run.phase.lock().unwrap_or_else(|p| p.into_inner()) = OcRunPhase::Finished;
+            abort_ack_cancel(&self.session_id);
+        }
+    }
+}
+
+/// tauri command：停止指定轮次。opencode 等 sidecar 的 abort-ack；直接臂交回进程注册表。
+/// 回 false＝没找到/没杀成，调用方不得把「已脱订阅」说成「进程已停」。
+#[tauri::command]
+pub fn agent_oc_abort(_app: AppHandle, session_id: String) -> Result<bool, String> {
+    if session_id.trim().is_empty() { return Ok(false); }
+    if crate::agent::abort_run(&session_id) { return Ok(true); }
+    abort_oc_session(&session_id)
+}
+
+fn abort_oc_session(session_id: &str) -> Result<bool, String> {
+    let run = OC_ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).get(session_id).cloned();
+    let Some(run) = run else { return Ok(false) };
+    run.cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
+    let ack = abort_ack_insert(session_id);
+    let phase = *run.phase.lock().unwrap_or_else(|p| p.into_inner());
+    if phase == OcRunPhase::Finished {
+        abort_ack_cancel(session_id);
+        return Ok(false);
+    }
+    if phase == OcRunPhase::Running {
+        if let Err(e) = oc_send_abort(&run, session_id) {
+            abort_ack_cancel(session_id);
+            return Err(e);
+        }
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() { abort_ack_cancel(session_id); return Ok(false); }
+        match ack.rx.lock().unwrap_or_else(|p| p.into_inner()).recv_timeout(left) {
+            Ok(killed) => return Ok(killed),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => { abort_ack_cancel(session_id); return Ok(false); }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Ok(false),
+        }
+    }
+}
+
+fn abort_line(session_id: &str) -> String {
+    serde_json::json!({ "cmd": "abort", "sessionId": session_id }).to_string() + "\n"
 }
 
 /// tauri command（块④）：模型名册的**补握**——sidecar ready 时名册已推送（op:'agentModels'），
@@ -688,6 +920,65 @@ pub fn agent_oc_models() -> OcModelsView {
             OcModelsView { models: r.models, default_model: r.default_model, models_error: r.models_error, sidecar_up: true }
         }
         None => OcModelsView::default(),
+    }
+}
+
+/// tauri command（2026-11-23 DDL 批・供应商/自定义模型配置）：连接测试——
+/// 一次性 node 脚本（sidecar/test-connection.mjs）替前端 GET {base}/models。
+/// 安全：key ⛔ 走 argv（进程表人人可见）——只经 stdin 递交；同步执行（tauri command
+/// 跑线程池，UI ⛔ 卡）；8s 超时在脚本内 AbortSignal 兜住。缺脚本/起不来＝诚实报错，⛔ 假绿。
+#[tauri::command]
+pub fn agent_oc_test_connection(app: AppHandle, base_url: String, api_key: String, model: String) -> Value {
+    use std::io::Write;
+    use tauri::Manager;
+    let script_dir = sidecar_script_in(
+        |q| q.exists(),
+        app.path().resource_dir().ok(),
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        !cfg!(debug_assertions),
+    )
+    .parent()
+    .map(|p| p.to_path_buf())
+    .unwrap_or_default();
+    let script = script_dir.join("test-connection.mjs");
+    if !script.exists() {
+        return serde_json::json!({ "ok": false, "status": 0, "modelFound": false, "message": "连接测试脚本不在场（sidecar/test-connection.mjs）" });
+    }
+    let node = crate::agent::executable_for(&crate::agent::AgentBackend::Mock, |k| std::env::var(k).ok());
+    let mut cmd = Command::new(&node);
+    cmd.arg(&script).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        // 同一颗老规矩：console 型 exe 不压 CREATE_NO_WINDOW＝黑窗闪驻（spawn_sidecar／mcpserver 同款）。
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => return serde_json::json!({ "ok": false, "status": 0, "modelFound": false, "message": format!("测试进程起不来：{e}") }),
+    };
+    {
+        let si = match child.stdin.as_mut() {
+            Some(si) => si,
+            None => return serde_json::json!({ "ok": false, "status": 0, "modelFound": false, "message": "测试进程没有 stdin 面" }),
+        };
+        let payload = serde_json::json!({ "baseUrl": base_url, "apiKey": api_key, "model": model }).to_string();
+        if let Err(e) = si.write_all(payload.as_bytes()).and_then(|_| si.write_all(b"\n")) {
+            return serde_json::json!({ "ok": false, "status": 0, "modelFound": false, "message": format!("递交测试参数失败：{e}") });
+        }
+    }
+    match child.wait_with_output() {
+        Ok(o) if o.status.success() => {
+            let line = String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or("").to_string();
+            serde_json::from_str::<Value>(&line).unwrap_or_else(|_| {
+                serde_json::json!({ "ok": false, "status": 0, "modelFound": false, "message": format!("测试脚本答的不是 JSON：{}", line.chars().take(120).collect::<String>()) })
+            })
+        }
+        Ok(o) => serde_json::json!({
+            "ok": false, "status": 0, "modelFound": false,
+            "message": format!("测试脚本退出（{:?}）：{}", o.status.code(), String::from_utf8_lossy(&o.stderr).chars().take(160).collect::<String>()),
+        }),
+        Err(e) => serde_json::json!({ "ok": false, "status": 0, "modelFound": false, "message": format!("等测试进程失败：{e}") }),
     }
 }
 
@@ -1032,6 +1323,46 @@ mod tests {
         assert!(read < spawn && arg < spawn, "开关先读先传、spawn 后行（挪后＝这轮永远按旧值跑）");
     }
 
+    #[test]
+    fn connection_configuration_is_trimmed_and_model_only_pins_custom_provider() {
+        let cfg = |model: Option<&str>, key: Option<&str>, url: Option<&str>| crate::agent::AgentConfig {
+            backend: crate::agent::AgentBackend::Opencode,
+            model: model.map(str::to_string), api_key: key.map(str::to_string),
+            base_url: url.map(str::to_string), permission_mode: None,
+        };
+        let custom = OcConnection::from_config(&cfg(Some(" vv-custom/gpt "), Some(" sk-memory "), Some(" https://api.example/v1 ")));
+        assert_eq!(custom.model, "vv-custom/gpt");
+        assert_eq!(custom.api_key, "sk-memory");
+        assert_eq!(custom.base_url, "https://api.example/v1");
+        let ordinary = OcConnection::from_config(&cfg(Some("anthropic/claude"), None, None));
+        assert!(ordinary.model.is_empty(), "无自定义 API 时模型走每轮 prompt，⛔ 为换模型重启 sidecar");
+        let blank = OcConnection::from_config(&cfg(Some("openai/gpt"), Some("  "), Some("")));
+        assert_eq!(ordinary.model, blank.model);
+        assert_eq!(ordinary.api_key, blank.api_key);
+        assert_eq!(ordinary.base_url, blank.base_url);
+    }
+
+    #[test]
+    fn sidecar_credentials_use_child_env_and_configuration_changes_force_rebuild() {
+        let src = include_str!("agent_oc.rs");
+        let spawn = src.split("fn spawn_sidecar").nth(1).unwrap().split("mod tests").next().unwrap();
+        let spawn_at = spawn.find(".spawn()").unwrap();
+        for wiring in [
+            ".env_remove(\"VV_OC_API_KEY\")", ".env_remove(\"VV_OC_BASE_URL\")",
+            "sidecar.env(\"VV_OC_API_KEY\", &connection.api_key)",
+            "sidecar.env(\"VV_OC_BASE_URL\", &connection.base_url)",
+        ] {
+            let at = spawn.find(wiring).unwrap_or_else(|| panic!("连接配置接线没了：{wiring}"));
+            assert!(at < spawn_at, "连接配置必须先交给 Command 再 spawn");
+        }
+        let remove = spawn.find(".env_remove(\"VV_OC_API_KEY\")").unwrap();
+        let set = spawn.find("sidecar.env(\"VV_OC_API_KEY\"").unwrap();
+        assert!(remove < set, "先摘继承来的旧环境再写本窗口配置——反序＝env_remove 把刚设的 key 摘掉");
+        let ensure = src.split("fn ensure_with_connection").nth(1).unwrap().split("mod tests").next().unwrap();
+        assert!(ensure.contains("s.connection == *connection"), "连接配置变化必须换 sidecar，不能继续用旧 provider");
+        assert!(ensure.contains("spawn_sidecar(app, root, connection)?"), "新连接必须落到新 sidecar");
+    }
+
     /// 卡闸行为格（真 git 夹具）：deny 桩＝Err 如实「没动」＋账上 denied；allow 桩＝放行＋账上
     /// approved；卡面事实全量形（kind/mode/checkpointId/files/fileCount/preRewindSnapshot 一颗不少）。
     /// 反向自证：闸里摘掉 `if !approved` 拒单支＝deny 桩照过＝本格红。
@@ -1105,12 +1436,10 @@ mod tests {
         assert_eq!(got, man.join("..").join("sidecar").join("opencode-agent.mjs"));
     }
 
-    /// ready 行是内部握手（吞），AgentEvent 七型一律转发——⛔ 让握手行上屏污染聊天流，
-    /// 也⛔ 把真事件吞了（聊天窗哑的一半就是这族）。
     #[test]
-    fn forward_filter_swallows_ready_and_passes_the_seven() {
-        assert!(!should_forward("ready"));
-        for t in ["text", "tool_use", "shell", "file_edit", "error", "done", "approval"] {
+    fn forward_filter_swallows_internal_frames_and_passes_agent_events() {
+        for t in ["ready", "abort-ack", "abort-failed"] { assert!(!should_forward(t), "{t} 是内部帧"); }
+        for t in ["text", "tool_use", "shell", "file_edit", "error", "done", "approval", "rewound"] {
             assert!(should_forward(t), "{t} 该转发");
         }
     }
@@ -1157,42 +1486,45 @@ mod tests {
         assert_eq!(fixed["recentChanges"], serde_json::json!("真影子 diff"));
     }
 
-    /// T5 桌面半颗装线钉（2026-11-08）：abort 装线的次序与闸——
-    /// 写路成功 ⇒ 收尸在途审批（尸卡补答⛔ 结算）；写路失败 ⇒ ⛔ 收尸（别家的卡不许误杀）。
-    /// 写路注入＝钉次序与闸（⛔ 起真 sidecar）；协调锁＝approval::TEST_COORD（PENDING 全局表）。
     #[test]
-    fn abort_wiring_collects_corpses_only_after_a_successful_write() {
-        use crate::approval::{self, TEST_COORD};
-        let _g = TEST_COORD.lock().unwrap();
-        use std::sync::mpsc;
-        use std::time::Duration;
-        // 挂一颗在途审批（二值卡族——装线对全家族同一机制，approval.rs 自己的钉管逐族）
-        let (idtx, idrx) = mpsc::channel::<String>();
-        let facts = approval::facts_for("fs.writeTextFile", &serde_json::json!({ "uri": "a.v", "content": "x" }));
-        let h = std::thread::spawn(move || approval::request_blocking("fs.writeTextFile", &facts, None, Duration::from_secs(30), &move |ev| {
-            let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
-        }));
-        let id = idrx.recv_timeout(Duration::from_secs(5)).expect("卡没上屏");
-        // ① 写败（sidecar 没在跑族）⇒ 报错且⛔ 收尸：在途颗照活、人点「允许」照常放行
-        assert!(abort_with(|_| Err("sidecar 没在跑".to_string())).is_err(), "写路失败＝错误原样上交");
-        assert!(approval::resolve(&id, true), "写败不许误杀：在途卡照活可批");
-        assert!(h.join().unwrap(), "人点头＝放行（没被 abort 收尸）");
-        // ② 写成功 ⇒ 先写后收：收尸返回颗数，尸卡补答⛔ 结算（NOT_FOUND）
-        let (idtx2, idrx2) = mpsc::channel::<String>();
-        let facts2 = approval::facts_for("fs.delete", &serde_json::json!({ "uri": "b.v" }));
-        let h2 = std::thread::spawn(move || approval::request_blocking("fs.delete", &facts2, None, Duration::from_secs(30), &move |ev| {
-            let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string());
-        }));
-        let id2 = idrx2.recv_timeout(Duration::from_secs(5)).expect("卡二没上屏");
-        let seen = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
-        let s = seen.clone();
-        let n = abort_with(move |line| { *s.lock().unwrap() = line.to_string(); Ok(()) }).expect("写路通＝装线成功");
-        assert_eq!(n, 1, "一颗在途被收尸");
-        assert!(seen.lock().unwrap().contains("\"cmd\":\"abort\""), "写出去的是 abort 命令");
-        assert!(!h2.join().unwrap(), "在途卡＝deny（abort 后⛔ 放行）");
-        assert!(!approval::resolve(&id2, true), "尸卡补答允许⛔ 结算（NOT_FOUND）");
-        // ③ 空表写成功＝零开销
-        assert_eq!(abort_with(|_| Ok(())).unwrap(), 0, "空表零开销");
+    fn targeted_abort_waits_for_a_receipt_and_ignores_unknown_sessions() {
+        let unknown = format!("abort-unknown-{}", crate::audit::trace_id());
+        assert!(!abort_oc_session(&unknown).unwrap(), "旧号/空闲号不能误停当前轮");
+
+        let stopped = format!("abort-stopped-{}", crate::audit::trace_id());
+        let run = oc_run_insert(&stopped);
+        let waiter = {
+            let sid = stopped.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                abort_ack_complete(&sid);
+            })
+        };
+        assert!(abort_oc_session(&stopped).unwrap(), "发话前取消要等启动窗明确收口");
+        assert!(run.cancelled.load(std::sync::atomic::Ordering::SeqCst));
+        waiter.join().unwrap();
+        oc_run_finish(&stopped);
+
+        let failed = format!("abort-failed-{}", crate::audit::trace_id());
+        let _run = oc_run_insert(&failed);
+        let waiter = {
+            let sid = failed.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                abort_ack_cancel(&sid);
+            })
+        };
+        assert!(!abort_oc_session(&failed).unwrap(), "失败回执不能冒充真杀");
+        waiter.join().unwrap();
+        oc_run_finish(&failed);
+    }
+
+    #[test]
+    fn abort_command_names_only_the_target_session() {
+        let line: Value = serde_json::from_str(abort_line("s-target").trim()).unwrap();
+        assert_eq!(line["cmd"], "abort");
+        assert_eq!(line["sessionId"], "s-target");
+        assert_eq!(line.as_object().unwrap().len(), 2, "⛔ 混进全局停止开关");
     }
 
     /// 审查线 P1-2：挂账按号认领——cpId 对得上才交出；对不上留槽（⛔ 冒领）；空槽恒 None。
@@ -1452,7 +1784,7 @@ mod tests {
                 .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
             let stdin = child.stdin.take().expect("ping stdin 管道缺席");
             OcSidecar {
-                child, stdin, _job: None, root: PathBuf::from(root),
+                child, stdin, _job: None, root: PathBuf::from(root), connection: OcConnection::default(),
                 last_sid: std::sync::Arc::new(Mutex::new(String::new())),
                 oc_session: std::sync::Arc::new(Mutex::new(String::new())),
                 prompt_count: 0, roster: std::sync::Arc::new(Mutex::new(OcRoster::default())),
@@ -1500,7 +1832,7 @@ mod tests {
     #[test]
     fn run_reserves_ordinal_atomically_before_the_slow_shadow_commit() {
         let src = include_str!("agent_oc.rs");
-        let body = src.split("pub fn run(app: AppHandle, cwd: PathBuf, args: Value)").nth(1)
+        let body = src.split("pub fn run(app: AppHandle").nth(1)
             .expect("run 没了").split("mod tests").next().unwrap();
         let lock = body.find("OC.lock()").expect("预占要持 OC 锁");
         let reserve = body.find("reserve_ordinal(").expect("R11：预占步没接（ordinal 撞号源还在——取数与进一仍分两次取锁）");

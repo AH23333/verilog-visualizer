@@ -24,9 +24,8 @@
  * 刷新纪律照 statusDock：起手一次＋审批卡上下（op=approval）＋agent 一轮收尾（op=agent
  * type=done/error）——⛔ 轮询（status 每读必进账 §9.5，定时轮询＝账本灌水）。
  *
- * 停止语义（块⑥起）：opencode 臂＝**真杀轮次**（停止钮 → agent_oc_abort → sidecar POST abort，
- * 子进程当场收，runtime 标 cancelled＋⏹ 徽章）；claude/aider/mock 臂＝照旧**只停显示**
- * （它们没有 abort 通道——⛔ 为对称伪造；ChatPanel 连停止钮都没有，同一局限在册）。
+ * 停止语义（块⑥起）：停止钮把当前 sessionId 交给 agent_oc_abort，由宿主终止对应进程树；
+ * 未拿到真杀回执时只记诊断，不把命令受理冒充进程已死。
  *
  * R377／#202（R376 在册的两条 P2 尾巴收掉）：
  *  · 后端下拉搬进面板头（「谁在答」行旁）——名册/可用性照实念 status.agent.rows（agentBackends.json
@@ -47,7 +46,7 @@
  * 写 `react ^18 || ^19`（本仓 React 19.1）＝官方兼容档，pnpm 装**未用 --force**（peer 零冲突）。
  * 样式：ide.css 在白名单外——本面板样式内联（引用 --ide-* 令牌，双主题自动跟随；ChatPanel 同族做法）。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AssistantRuntimeProvider,
   AuiIf,
@@ -61,7 +60,7 @@ import {
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive, memoizeMarkdownComponents } from '@assistant-ui/react-markdown';
-import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
+import { agentSessionId, getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
 import { errorLine, approvalPointerLine, doneFailureLine } from './agentEventLines';   // F22：两脸共用翻译件
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
@@ -73,10 +72,22 @@ import { onApprovalSettled } from '../lib/host/approvalClient';   // F9：审批
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
+import { AgentComposerControls } from './AgentComposerControls';
+import { useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
+import {
+  AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED,
+  createAgentStopController, useAgentStop, type AgentStopController, type AgentStopState,
+} from './useAgentStop';
 
 /** 消息块形状＝ChatModelRunResult 的 content 元素（从出口类型折出来——⛔ 再抄一份形状）。 */
 type ChatPart = NonNullable<ChatModelRunResult['content']>[number];
 type ChatToolPart = Extract<ChatPart, { type: 'tool-call' }>;
+
+/** adapter 与 composer 之间的稳定桥：run 取快照后立刻清空 UI 附件，⛔ 靠渲染时序碰运气。 */
+interface AgentAttachmentSource {
+  current: AgentAttachment[];
+  onConsumed(): void;
+}
 
 /**
  * F5（15 号档甲·id）：事件没带 toolCallId（mock/claude 臂）时的合成 id。旧形 `tc${++toolSeq}`
@@ -221,18 +232,32 @@ function lastUserText(messages: ChatModelRunOptions['messages']): string {
  * 导出＝给 tests/unit/aiPanelAbortRace.test.ts 咬真生成器（F1·15 号档甲：取消落在采集窗内
  * ＝整轮无头执行的竞态闸——行为级尺要真跑 run，⛔ 只读源断言）。
  */
-export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOptions): AsyncGenerator<ChatModelRunResult, void> {
+export async function* agentAdapterRun(
+  { messages, abortSignal }: ChatModelRunOptions,
+  attachmentSource?: AgentAttachmentSource,
+  stop?: AgentStopController,
+): AsyncGenerator<ChatModelRunResult, void> {
+    const controller = stop ?? createAgentStopController();
     const prompt = lastUserText(messages);
     // F1 前置检查①（15 号档甲·F1）：进场已 aborted＝一枪不发直接收——host.run 不调＝后端零
     // 动作（spawn/检查点/审批卡一颗不冒）；aborted 轮的 yield 本就会被 runtime 丢弃
     // （dist 实读：for-await 每拍顶部查 aborted），return 即 cancelled 空壳收场（徽章由 runtime 画）。
-    if (abortSignal.aborted) return;
+    if (abortSignal.aborted || !controller.canSend()) return;
+    // 显式附件在发送被接下的这一刻取快照；随后清 UI，采集期间再增删也不会串到这一轮。
+    const refs = attachmentSource?.current.map(({ path, kind }) => ({ path, kind })) ?? [];
+    attachmentSource?.onConsumed();
     // 块⑤：工作现场随行——开关开＝采一份（当前文件/选区＋工程树；Rust 侧补最近改动段），
-    // 挂进 agentRun args 透传链（sidecar 排版进 prompt 尾部）。采集炸＝照发不带（⛔ 拦发话）。
-    // 开关关＝context 字段**缺席**（「没采」与「采了但空」两态分得开——⛔ 带空壳）。
+    // 显式附件合并进 refs。开关关且没有附件＝context 字段缺席；附件在场＝只带 refs，⛔ 带空现场。
     let context: unknown;
-    if (isContextInjectEnabled()) {
-      try { context = await collectAgentContext(bridgeChildrenOf); } catch { context = undefined; }
+    if (isContextInjectEnabled() || refs.length > 0) {
+      try {
+        const collected = isContextInjectEnabled()
+          ? await collectAgentContext(bridgeChildrenOf)
+          : { focus: null, tree: null };
+        context = { ...collected, ...(refs.length > 0 ? { refs } : {}) };
+      } catch {
+        context = refs.length > 0 ? { focus: null, tree: null, refs } : undefined;
+      }
     }
     // F1 前置检查②（15 号档甲·F1）：采集窗＝监听注册前唯一的大窗口 await（200 文件/120 目录）。
     // 旧病＝取消落窗内：abort 已派发后才挂监听（DOM 语义：永不触发）→ host.run 照发 → 首帧
@@ -247,18 +272,22 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
     // 迟发 tool_use 落进共享 parts＝没人再折它＝新僵尸卡「运行中…」永远挂屏上，① 复跑实锤）。
     let dead = false;
     let wake: (() => void) | null = null;
-    // 块⑥：真中断。泊在 wake 上时取消永远不会被下一拍看见（dist 实读：runtime 只在 yield 间查
-    // aborted，cancelRun 不调 generator.return）——监听负责唤醒；真杀轮（opencode 臂）发后不理，
-    // 回执归下面的循环等（⛔ 监听器当 async 用）。⚠ 装对象盒里——裸局部变量 TS 会把监听器里
-    // 的赋值当成看不见， narrowed 成 null 后真杀支整支报 never。
+    // 块⑥：共享停止状态机已在采集前登记；这里只负责唤醒泊在事件间的生成器。
+    // 本地 abort 立即生效，但「已停止」徽章必须等共享状态机拿到 killed 回执。
+    abortSignal.addEventListener('abort', () => { wake?.(); }, { once: true });
+    const host = await getAgentHost();
+    // getAgentHost 也可能异步；停止落在这一窗时不能继续无头 spawn，也尚未挂审批订阅。
+    if (abortSignal.aborted) {
+      dead = true;
+      return;
+    }
+    // 真正 spawn 前同步登记，且此后到 host.run 之间没有 await：共享监听器先于 host 监听器，
+    // sessionId 仍在 WeakMap 时发给停止桥。未注入 controller 的独立调用保留原桥接表达式。
     const abortRef: { p: Promise<boolean> | null } = { p: null };
-    abortSignal.addEventListener('abort', () => {
-      // F6（15 号档甲·诊断）：回执走 desktopAgentAbort 的诚实三态（通道在/失败＝false）——旧形
-      // desktopInvoke().then(()=>true) 在桥缺席时静默 resolve undefined→恒报 killed，「回执非真杀」
-      // 诊断线整段打穿（屏上无谎，诊断编了）。
-      abortRef.p ??= desktopAgentAbort();
-      wake?.();
-    }, { once: true });
+    if (!controller.track(abortSignal, stop ? undefined : () => {
+      abortRef.p ??= desktopAgentAbort(agentSessionId(abortSignal));
+      return abortRef.p;
+    })) return;
     // F9（15 号档甲·存档）：流内审批指路线（「⚠ 等待审批：…」落盘存档）的回收账——approvalId →
     // 指路线在 parts 里的落位＋标题。结算广播（浮卡 settle.ok——应答落地那一刻）一到＝原位翻成
     // 已应答脸（旧形应答后无人回收，重开窗满屏过期指路）。结算即销账（Map.delete）——停止按拒
@@ -274,7 +303,7 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
       dirty = true;
       wake?.();
     });
-    const done = (await getAgentHost())
+    const done = host
       .run(prompt, {
         onEvent: (e: AgentEvent) => {
           if (dead) return;   // 轮次已死——迟发事件收进来就是新僵尸卡（⛔ 静默折成"还在跑"）
@@ -299,6 +328,8 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
         settled = true;
         wake?.();
       });
+    // host.run 同步建档后立刻补 sessionId；用户 abort 时共享状态机不必依赖 WeakMap 存活。
+    controller.updateSession(abortSignal);
     // 首帧空壳先落：发话后助手消息立刻在线程里（⛔ 等首事件才冒出来）
     yield { content: [], status: { type: 'running' } };
     while (!settled) {
@@ -307,12 +338,7 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
       if (abortSignal.aborted) {
         // 块⑥：回执只为「没杀成不许装杀成」（2s 帽⛔ 挂住收尾）；⛔ 再 yield/push——aborted 后
         // 全被 runtime 丢弃（dist 实读 L953-962）。徽章由 AssistantMessage 按 cancelled 态画。
-        const outcome: 'killed' | 'no-channel' | 'timeout' = abortRef.p
-          ? await Promise.race([
-            abortRef.p.then((v) => (v ? 'killed' as const : 'no-channel' as const)),
-            new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 2000)),
-          ])
-          : 'no-channel';
+        const outcome = await controller.result();
         if (outcome !== 'killed') console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
         // 2026-11-07 块二（真机 vv-interrupt 实锤）：在途工具卡就地折成真话——aborted 后⛔ 再 yield
         // （runtime 丢弃），但 `parts` 的元素与已交付的 `[...parts]` 共享**对象引用**，cancelled 那拍
@@ -341,6 +367,7 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
           }
         }
         offApprovalSettled();
+        controller.release(abortSignal);
         return;
       }
       yield { content: [...parts], status: { type: 'running' } };
@@ -355,11 +382,14 @@ export async function* agentAdapterRun({ messages, abortSignal }: ChatModelRunOp
     }
     if (parts.length === 0) parts.push({ type: 'text', text: t('（这轮没有输出。）') });
     offApprovalSettled();   // F9：轮次收口＝结算订阅退订（迟到结算不翻已存档的指路线——residual 在档）
+    controller.release(abortSignal);
     yield { content: [...parts], status: { type: 'complete', reason: 'stop' } };
 }
 
-/** 薄壳：assistant-ui 的 useLocalRuntime 只认 ChatModelAdapter 面（run 契约「Promise | AsyncGenerator」联合）——本体在 agentAdapterRun。 */
-const agentAdapter: ChatModelAdapter = { run: agentAdapterRun };
+/** 薄壳：assistant-ui 的 useLocalRuntime 只认 ChatModelAdapter 面；附件源由 AIPanel 的稳定 ref 注入。 */
+function agentAdapterFor(source: AgentAttachmentSource, stop: AgentStopController): ChatModelAdapter {
+  return { run: (options) => agentAdapterRun(options, source, stop) };
+}
 
 /* ── 渲染面（样式内联引用 --ide-* 令牌——ide.css 白名单外，见头注） ─────────────────────── */
 
@@ -390,6 +420,48 @@ function ContextToggle() {
   );
 }
 
+interface AgentRoster {
+  models: { id: string; label: string; connected: boolean; isDefault: boolean }[];
+  defaultModel: string;
+  modelsError: string;
+  sidecarUp: boolean;
+}
+
+/** 状态行与 composer 共用同一份宿主读数；名册仍只由 sidecar 推送/补握，⛔ 本地编模型。 */
+function useAgentPanelState() {
+  const [status, setStatus] = useState<ShellStatus | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [roster, setRoster] = useState<AgentRoster>({ models: [], defaultModel: '', modelsError: '', sidecarUp: false });
+  const [modelErr, setModelErr] = useState('');
+  const { note, flashNote, holdNote } = useTransientNote();
+  const refresh = useCallback(async (): Promise<void> => {
+    try { setStatus(await bridgeStatus()); setFailed(false); } catch { setFailed(true); }
+  }, []);
+  // 起手一次＋名册补握（非桌面壳没有这条 invoke——catch 掉留空名册照实说）。
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    let live = true;
+    void desktopInvoke<AgentRoster>('agent_oc_models')
+      .then((r) => { if (live && r) setRoster(r); })
+      .catch(() => { /* 非桌面壳＝这条 invoke 不在场，名册空着照实说 */ });
+    return () => { live = false; };
+  }, []);
+  // 审批卡上下＋agent 一轮收尾＋名册推送/模型错误——事件驱动，⛔ 轮询。
+  useEffect(() => {
+    const onMsg = (ev: MessageEvent) => {
+      const d = ev.data as { vvh?: string; op?: string; event?: { type?: string; context?: string; message?: string }; models?: { id: string; label: string; connected: boolean; isDefault: boolean }[]; defaultModel?: string; modelsError?: string } | undefined;
+      if (!d || d.vvh !== 'push') return;
+      if (d.op === 'approval') void refresh();
+      if (d.op === 'agent' && (d.event?.type === 'done' || d.event?.type === 'error')) void refresh();
+      if (d.op === 'agentModels') setRoster({ models: d.models ?? [], defaultModel: d.defaultModel ?? '', modelsError: d.modelsError ?? '', sidecarUp: true });
+      if (d.op === 'agent' && d.event?.type === 'error' && d.event.context === 'model') setModelErr(d.event.message ?? '');
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [refresh]);
+  return { status, failed, roster, setRoster, modelErr, setModelErr, refresh, note, flashNote, holdNote };
+}
+
 const statusRowStyle: React.CSSProperties = {
   flex: 'none', padding: '6px 12px', fontSize: 11, lineHeight: 1.5,
   color: 'var(--ide-chrome-muted)', borderBottom: '1px solid var(--ide-border)',
@@ -401,50 +473,28 @@ const statusRowStyle: React.CSSProperties = {
  * 跑不动的选项⛔ 藏起来而是摆出来说清为什么）＋在途审批 N 指路浮卡。读不出/没报都照真说——
  * ⛔ 编「已就绪」。
  */
-function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntime> }) {
-  const [status, setStatus] = useState<ShellStatus | null>(null);
-  const [failed, setFailed] = useState(false);
-  // 换后端回执（R377）：成功＝transient（6s 自退）；失败脸住到下一次再试
-  // ——切换没做成这件事就还在，脸先走＝吞声（⛔ 静默吞失败）。
-  // R424 批次①：两态收编进 useTransientNote（flashNote＝自退／holdNote＝留住）。
-  const { note, flashNote, holdNote } = useTransientNote();
-  // 块④：模型名册现读（datalist ⛔ 硬编码——server /provider 是唯一的真名册，zen 免费档会漂移）。
-  // 两条到达路：①sidecar ready 时 Rust 推 op:'agentModels'（sidecar 后于面板起的常态）；
-  // ②起手 invoke agent_oc_models 补握缓存（面板后开/推送漏在重载间隙）。都没到＝名册空＋
-  // 照实说「发第一条消息后现读」（⛔ 编一份硬编码冒充）。
-  const [roster, setRoster] = useState<{ models: { id: string; label: string; connected: boolean; isDefault: boolean }[]; defaultModel: string; modelsError: string; sidecarUp: boolean }>({ models: [], defaultModel: '', modelsError: '', sidecarUp: false });
-  // 模型族错误（块④）：sidecar 翻译层给 Provider*/Model* 族的 session.error 打 context:'model'——
-  // 错误原句已在流里（applyAgentEvent 的 ⚠ 行），这里给出路：一键换回内嵌默认（⛔ 只留错误让人自己爬）。
-  const [modelErr, setModelErr] = useState('');
-  const refresh = useCallback(async (): Promise<void> => {
-    try { setStatus(await bridgeStatus()); setFailed(false); } catch { setFailed(true); }
-  }, []);
-  // 起手一次（statusDock 同款三触发的第一颗）＋名册补握（非桌面壳没有这条 invoke——catch 掉留空名册照实说）
-  useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => {
-    let live = true;
-    void desktopInvoke<{ models: { id: string; label: string; connected: boolean; isDefault: boolean }[]; defaultModel: string; modelsError: string; sidecarUp: boolean }>('agent_oc_models')
-      .then((r) => { if (live && r) setRoster(r); })
-      .catch(() => { /* 非桌面壳＝这条 invoke 不在场，名册空着照实说 */ });
-    return () => { live = false; };
-  }, []);
-  // 审批卡上下（op=approval）＋agent 一轮收尾（op=agent done/error）→ 刷新——⛔ 轮询（每读进账）
-  useEffect(() => {
-    const onMsg = (ev: MessageEvent) => {
-      const d = ev.data as { vvh?: string; op?: string; event?: { type?: string; context?: string; message?: string }; models?: { id: string; label: string; connected: boolean; isDefault: boolean }[]; defaultModel?: string; modelsError?: string } | undefined;
-      if (!d || d.vvh !== 'push') return;
-      if (d.op === 'approval') void refresh();
-      if (d.op === 'agent' && (d.event?.type === 'done' || d.event?.type === 'error')) void refresh();
-      // 块④：名册推送（sidecar ready 时 Rust 转发）
-      if (d.op === 'agentModels') setRoster({ models: d.models ?? [], defaultModel: d.defaultModel ?? '', modelsError: d.modelsError ?? '', sidecarUp: true });
-      // 块④：模型族错误 → 出路钮的数据面（错误原句照流里那份，这里只记「该亮钮了」）
-      if (d.op === 'agent' && d.event?.type === 'error' && d.event.context === 'model') setModelErr(d.event.message ?? '');
-    };
-    window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
-  }, [refresh]);
+/** 供应商预设（2026-11-23 DDL 批）：选供应商＝填端点＋给模型候选，落进 vv-custom 机制
+ *  （sidecar 装配＋Rust OcConnection 已就位）——列表是**起点不是天花板**：
+ *  「自定义端点…」留给任意 OpenAI 兼容地址；url/model 框始终可手改。 */
+const PROVIDER_PRESETS = [
+  { id: 'openai', label: 'OpenAI', url: 'https://api.openai.com/v1', models: ['gpt-4o', 'gpt-4o-mini'] },
+  { id: 'deepseek', label: 'DeepSeek', url: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] },
+  { id: 'moonshot', label: 'Moonshot（Kimi）', url: 'https://api.moonshot.cn/v1', models: ['moonshot-v1-8k', 'kimi-k2-0905-preview'] },
+  { id: 'zhipu', label: '智谱 GLM', url: 'https://open.bigmodel.cn/api/paas/v4', models: ['glm-4.7', 'glm-4.6'] },
+  { id: 'siliconflow', label: 'SiliconFlow', url: 'https://api.siliconflow.cn/v1', models: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen3-235B-A22B'] },
+  { id: 'openrouter', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1', models: [] },
+  { id: 'custom', label: '自定义端点…', url: '', models: [] },
+] as const;
+function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
+  runtime: ReturnType<typeof useLocalRuntime>;
+  state: ReturnType<typeof useAgentPanelState>;
+  configOpen: boolean;
+  onConfigOpenChange(open: boolean): void;
+}) {
+  const { status, failed, roster, modelErr, setModelErr, refresh, note, flashNote, holdNote } = state;
   const agent = status?.agent ?? null;
-  const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
+  const speaker = agent?.backend === 'mock' ? t('演示模式（不会调用真实 AI）') : agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
+  const currentBackend = agent?.rows.find((r) => r.id === agent.backend);
   const pending = status?.pendingApprovals ?? 0;
   // R377：换后端＝ChatPanel 同款既有通道 `configure(id, {})`（RPC agentConfig——真语义见头注：
   // 桌面 Rust 侧每轮 spawn 现读，切换对下一轮生效）。成功后**再读一次 status**（ChatPanel 的
@@ -452,8 +502,8 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
   const switchBackend = async (id: string): Promise<void> => {
     const name = agent?.rows.find((r) => r.id === id)?.label ?? id;
     try {
-      // 换后端＝新会话干净态：三颗字段显式清（merge 语义下交 `{}` 会把旧后端的 model/key/URL 带给新后端）。
-      await (await getAgentHost()).configure(id as AgentBackend, { model: null, apiKey: null, baseUrl: null });
+      // 换后端＝新会话干净态：连接与权限都显式清（merge 语义下交 `{}` 会把旧后端的配置带给新后端）。
+      await (await getAgentHost()).configure(id as AgentBackend, { model: null, apiKey: null, baseUrl: null, permissionMode: null });
       await refresh();
       flashNote(t('已切到 {name}（本窗口内有效）', { name }));
     } catch (err) {
@@ -476,23 +526,55 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
       holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
   };
-  // 2026-11-23 用户报障②「AI 面板无法输入 api-key/自定义网址」：key/URL 输入腿接上——
-  //  · key：内存面（宿主槽里放，⛔ 落盘・⛔ 回显——status 只报 apiKeyPresent，草稿框留空即"不动"，清空交显式 null）；
-  //  · URL：只对 claude 后端摆（臂上真消费 ANTHROPIC_BASE_URL；其他后端不消费＝⛔ 摆了收的假功能，#121 反面）。
+  // key/URL 只在本窗口内存；status 只报 apiKeyPresent。Claude 吃 ANTHROPIC_* 环境，
+  // opencode 吃自定义 provider 的 options；草稿留空提交＝不动，清除必须走显式 null。
   const [keyDraft, setKeyDraft] = useState('');
   const applyKey = async (): Promise<void> => {
     if (!agent) return;
     const v = keyDraft.trim();
+    if (!v) return;
     try {
-      await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { apiKey: v } : { apiKey: null });
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, { apiKey: v });
       setKeyDraft('');
       await refresh();
-      flashNote(v ? t('密钥已记下（只在本窗口内存，⛔ 写盘；下一轮生效）') : t('密钥已清除（下一轮生效）'));
+      flashNote(t('密钥已记下（只在本窗口内存，⛔ 写盘；下一轮生效）'));
     } catch (err) {
       holdNote(`⚠ ${t('存密钥失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
   };
   const [urlDraft, setUrlDraft] = useState('');
+  const [providerId, setProviderId] = useState('');
+  const [testState, setTestState] = useState<{ phase: 'idle' | 'testing' | 'done'; ok?: boolean; message?: string }>({ phase: 'idle' });
+  // 测试连接（DDL 批）：拿当前表单草稿真发一次性探测（desktopInvoke agent_oc_test_connection →
+  //  node test-connection.mjs GET {base}/models）。key 只从内存表单走，⛔ 命令行；结果照实上屏。
+  const testConnection = async (): Promise<void> => {
+    setTestState({ phase: 'testing' });
+    try {
+      const r = await desktopInvoke<{ ok: boolean; status: number; modelFound: boolean; message: string }>('agent_oc_test_connection', {
+        baseUrl: urlDraft.trim(), apiKey: keyDraft.trim(), model: modelDraft.trim(),
+      });
+      setTestState({ phase: 'done', ok: !!r?.ok, message: r?.message ?? t('测试进程没答话') });
+    } catch (e) {
+      setTestState({ phase: 'done', ok: false, message: String((e as Error)?.message || e) });
+    }
+  };
+  // 选供应商＝填端点＋模型草稿＋自动落配置（configure 一次交齐三颗——merge 语义下同发不互擦）；
+  //  「自定义端点…」＝清空等待手填。候选模型进 datalist（仍⛔ 锁死名单——框可手输）。
+  const chooseProvider = async (id: string): Promise<void> => {
+    setProviderId(id);
+    const preset = PROVIDER_PRESETS.find((x) => x.id === id);
+    if (!preset || id === 'custom') { setUrlDraft(''); setModelDraft(''); return; }
+    setUrlDraft(preset.url);
+    setModelDraft(`vv-custom/${preset.models[0] ?? 'default'}`);
+    if (!agent) return;
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, { baseUrl: preset.url, model: `vv-custom/${preset.models[0] ?? 'default'}` });
+      await refresh();
+      flashNote(t('已切到 {name}——填好密钥就能测试连接。', { name: preset.label }));
+    } catch (err) {
+      holdNote(`⚠ ${t('保存供应商配置失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  };
   useEffect(() => { setUrlDraft(agent?.baseUrl ?? ''); }, [agent?.baseUrl]);
   const applyUrl = async (): Promise<void> => {
     if (!agent) return;
@@ -532,8 +614,7 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
               ? t('模型信息暂时读不到。')
               : <>{t('助手')} · {speaker}</>}
         </span>
-        {/* R377 后端下拉：选项＝名册真源（status.agent.rows），available 照实标（disabled＋title 说
-            为什么——ChatPanel 同款）；读不出＝「在读…」一颗假选项停在那（⛔ 编一个当前后端）。 */}
+        {/* 后端名册不可用的项仍可选，先把配置存好；title 与选中后的警示说明缺什么。 */}
         <select
           data-workbench-ai-backend
           aria-label={t('换后端')}
@@ -545,7 +626,7 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
         >
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
-            <option key={r.id} value={r.id} disabled={!r.available} title={r.available ? r.why : `${r.why}｜${t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}`}>
+            <option key={r.id} value={r.id} title={r.available ? r.why : `${r.why}｜${t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}`}>
               {r.label}{r.available ? '' : ` · ${t('本机没找到')}`}
             </option>
           ))}
@@ -556,23 +637,81 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
             它只是渲染拍子）。开＝发话采工作现场随行；关＝prompt 只带用户的话（context 字段缺席）。 */}
         <ContextToggle />
       </div>
-      {/* Agent 地基线：模型框（⛔ 靠环境变量）——只对 opencode 后端生效（其他后端各自吃
-          config.model 的语义不同：claude＝--model、mock/aider 忽略）；失配（没写对 provider/model
-          或该模型本机不可达）由 opencode 的 session.error 原句上屏，⛔ 90s 静默那族。 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+        <button
+          type="button"
+          data-workbench-ai-config-toggle
+          aria-expanded={configOpen}
+          onClick={() => onConfigOpenChange(!configOpen)}
+          style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+        >
+          <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} />
+          {t('API 配置')}
+        </button>
+        <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-chrome-muted)' }}>
+          {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设（仅本窗口内存）') : t('模型与连接设置')}
+        </span>
+      </div>
+      {agent?.backend === 'mock' && (
+        <div data-workbench-ai-demo-warning style={{ marginTop: 4, padding: '5px 7px', color: 'var(--ide-chrome-muted)', background: 'var(--ide-list-inactive-sel)', borderRadius: 4 }}>
+          {t('演示模式只返回预设内容，不能回答你的工程问题。选择真实后端；可复用 CLI 登录，或按需配置 API。')}
+        </div>
+      )}
+      {currentBackend && !currentBackend.available && agent?.backend !== 'mock' && (
+        <div data-workbench-ai-backend-unavailable style={{ marginTop: 3, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
+          {t('本机还没找到 {bin}。可先保存配置，或设置 {env} 后重试。', { bin: currentBackend.bin, env: currentBackend.envKey })}
+        </div>
+      )}
+      {configOpen && agent?.backend === 'mock' && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+          <button type="button" data-workbench-ai-choose-claude onClick={() => void switchBackend('claude')}
+            style={{ padding: '3px 9px', fontSize: 11.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}>
+            {t('配置 Claude')}
+          </button>
+          <button type="button" data-workbench-ai-choose-opencode onClick={() => void switchBackend('opencode')}
+            style={{ padding: '3px 9px', fontSize: 11.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}>
+            {t('配置 Opencode')}
+          </button>
+        </div>
+      )}
+      {configOpen && (agent?.backend === 'claude' || agent?.backend === 'opencode' || agent?.backend === 'aider') && (
+      <>
+            {/* DDL 批：供应商预设下拉（opencode 专属——claude/aider 的模型语义各归各家）。 */}
+      {agent?.backend === 'opencode' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
+          <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('供应商')}</span>
+          <select
+            data-workbench-ai-provider
+            value={providerId}
+            title={t('选常见供应商＝自动填端点与候选模型；「自定义端点…」填任意 OpenAI 兼容地址。仍可手改下方三框。')}
+            onChange={(e) => void chooseProvider(e.target.value)}
+            style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          >
+            <option value="">{t('（未选——用下方手填）')}</option>
+            {PROVIDER_PRESETS.map((x) => (<option key={x.id} value={x.id}>{x.id === 'custom' ? t('自定义端点…') : x.label}</option>))}
+          </select>
+        </div>
+      )}
+
+{/* Claude 把模型写进 --model；opencode 用 provider/model，自定义连接会自动归到 vv-custom。 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
         <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('模型')}</span>
         <input
           data-workbench-ai-model
           value={modelDraft}
-          disabled={!agent || (agent.backend !== 'opencode' && agent.backend !== 'claude')}
-          placeholder={agent?.backend === 'opencode' ? (roster.defaultModel || 'opencode/deepseek-v4.1-flash-free') : agent?.backend === 'claude' ? t('如 sonnet／opus（留空＝吃 CLI 默认）') : t('（模型由 AI 服务指定）')}
+          disabled={!agent}
+          placeholder={agent?.backend === 'opencode'
+            ? (agent.apiKeyPresent || agent.baseUrl ? 'vv-custom/default' : (roster.defaultModel || t('provider/model（留空＝默认）')))
+            : agent?.backend === 'claude'
+              ? t('如 sonnet／opus（留空＝吃 CLI 默认）')
+              : t('Aider 模型名或本地端点（留空＝CLI 默认）')}
           title={agent?.backend === 'opencode'
             ? roster.models.length > 0
               ? t('provider/model 形；名册已从 server 现读（已接的排前）；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
               : t('provider/model 形；名册待发第一条消息后从 server 现读；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
             : agent?.backend === 'claude'
               ? t('写进 claude 的 --model 旗（2026-11-23 起臂上真接）；留空＝吃 claude CLI 自身默认。')
-              : t('这个后端不接模型名（mock/aider 照旧）——要手定模型请切到 opencode 或 claude。')}
+              : t('写进 aider 的 --model；可填模型名或本地端点。留空＝吃 aider CLI 自身默认。')}
           list="vv-oc-models"
           onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
           onBlur={() => {
@@ -598,11 +737,8 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
           ))}
         </datalist>
       </div>
-      {/* 2026-11-23 用户报障②「无法输入 api-key/自定义网址」：claude 后端的 key/URL 输入行——
-          只对**真消费这两颗的后端**摆出（臂上 ANTHROPIC_API_KEY／ANTHROPIC_BASE_URL env 已接，
-          c012d4b）；mock/aider/opencode 不消费＝⛔ 在这摆（#121「写了没人吃」反面教材）。
-          key 只在内存（宿主槽里放，⛔ 落盘⛔ 回显——回显面只有 apiKeyPresent；框留空提交＝显式清）。 */}
-      {agent?.backend === 'claude' && (
+      {/* Claude 与 opencode 都真消费 key/URL；mock/aider 不摆这两行。 */}
+      {(agent?.backend === 'claude' || agent?.backend === 'opencode') && (
         <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
           <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('密钥')}</span>
@@ -611,7 +747,9 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
             type="password"
             value={keyDraft}
             placeholder={agent.apiKeyPresent ? t('已设（留空提交＝不动；清空请点右侧「清除」）') : t('sk-…（只在本窗口内存，⛔ 写盘）')}
-            title={t('Anthropic API key——交进 claude 子进程的 ANTHROPIC_API_KEY（内存面・下一轮生效・⛔ 屏幕回显也⛔ 进账）。')}
+            title={agent?.backend === 'claude'
+              ? t('Anthropic API key——交进 claude 子进程的 ANTHROPIC_API_KEY（内存面・下一轮生效・⛔ 屏幕回显也⛔ 进账）。')
+              : t('OpenAI 兼容服务的 API key——只用于本窗口的 opencode 自定义 provider（内存面・下一轮生效・⛔ 写盘）。')}
             onChange={(e) => setKeyDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void applyKey(); } }}
             style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
@@ -629,14 +767,35 @@ function AgentStatusRow({ runtime }: { runtime: ReturnType<typeof useLocalRuntim
             data-workbench-ai-baseurl
             value={urlDraft}
             placeholder={t('https://…（留空＝官方端点）')}
-            title={t('自定义网关地址——交进 claude 子进程的 ANTHROPIC_BASE_URL（OpenAI 兼容/中转端点；下一轮生效）。')}
+            title={agent?.backend === 'claude'
+              ? t('自定义 Anthropic 兼容网关地址——交进 claude 子进程的 ANTHROPIC_BASE_URL（下一轮生效）。')
+              : t('OpenAI 兼容端点——用于 opencode 自定义 provider 的 baseURL；留空＝官方端点。')}
             onChange={(e) => setUrlDraft(e.target.value)}
             onBlur={() => { if (urlDraft.trim() !== (agent?.baseUrl ?? '')) void applyUrl(); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
             style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
           />
         </div>
+        {agent?.backend === 'opencode' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
+            <button
+              type="button"
+              data-workbench-ai-test
+              disabled={testState.phase === 'testing' || !urlDraft.trim()}
+              onClick={() => void testConnection()}
+              style={{ padding: '3px 9px', fontSize: 11.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {testState.phase === 'testing' ? t('测试中…') : t('测试连接')}
+            </button>
+            {testState.phase === 'done' && (
+              <span data-workbench-ai-test-result style={{ flex: '1 1 auto', minWidth: 0, color: testState.ok ? 'var(--ide-success, #3fb950)' : 'var(--ide-error)', overflowWrap: 'anywhere' }}>
+                {testState.ok ? '✓ ' : '✗ '}{testState.message}
+              </span>
+            )}
+          </div>
+        )}
         </>
+      )}
+      </>
       )}
       {/* 块④：名册现读失败（⛔ 静默空名册——空得有个说法；手输路照样通）＋模型族错误出路钮
           （错误原句在流里，这里给「怎么爬出来」的一键）。 */}
@@ -809,32 +968,36 @@ function UserMessage() {
   );
 }
 
-/** 块⑥：停止徽章（runtime 原生 cancelled 态＝真源——aborted 后往 parts 塞「⏹」行会被
- *  消费循环整颗丢弃〔dist 实读〕，所以脸由这里画。读数＝thread scope 的 messages 里
- *  **最后一颗** assistant 消息的 status（incomplete+cancelled ⇒ 刚被停的那轮就在屏尾——
- *  用户按完停止视线正落在这）；⚠ 语义＝标记「最新那轮被停了」，⛔ 冒充逐消息永久标记
- *  （新一轮发出后徽章自然让位给新消息——逐消息钉标是后续刀，§13 在册）。 */
-function StoppedBadge() {
-  return (
-    <AuiIf
-      condition={(s) => {
-        const msgs = (s.optional.thread as { messages?: ReadonlyArray<{ role?: string; status?: { type?: string; reason?: string } }> } | undefined)?.messages ?? [];
-        for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgs[i].role !== 'assistant') continue;
-          const st = msgs[i].status;
-          return st?.type === 'incomplete' && st?.reason === 'cancelled';
-        }
-        return false;
-      }}
+/** 块⑥：runtime 的 cancelled 只证明本地流已取消；只有共享状态机拿到 killed 才画「已停止」。 */
+function StoppedBadge({ stop }: { stop: AgentStopState }) {
+  return stop.phase === 'stopped' ? (
+    <div
+      data-workbench-ai-stopped
+      style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-chrome-muted)' }}
     >
-      <div
-        data-workbench-ai-stopped
-        title={t('opencode 臂＝真杀轮次（子进程当场收）；其余后端＝只停显示（进程照旧跑完）')}
-        style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-chrome-muted)' }}
+      ⏹ {t('已停止')}
+    </div>
+  ) : null;
+}
+
+/** 停止回执未到/未确认必须独立于 runtime 的 running 态上屏；重试仍打同一共享 controller。 */
+function AgentStopNotice({ stop, retry }: { stop: AgentStopState; retry: () => void }) {
+  if (stop.phase === 'confirming') {
+    return <div role="status" data-workbench-ai-stop-confirming style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t(AGENT_STOP_CONFIRMING)}</div>;
+  }
+  if (stop.phase !== 'unconfirmed') return null;
+  return (
+    <div role="alert" data-workbench-ai-stop-unconfirmed style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-error)' }}>
+      {t(AGENT_STOP_UNCONFIRMED)}
+      <button
+        type="button"
+        data-workbench-ai-stop-retry
+        onClick={retry}
+        style={{ marginLeft: 6, padding: '1px 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
       >
-        ⏹ {t('已停止')}
-      </div>
-    </AuiIf>
+        {t(AGENT_STOP_RETRY)}
+      </button>
+    </div>
   );
 }
 
@@ -874,32 +1037,46 @@ function AssistantMessage() {
   );
 }
 
-/** 输入面：Send（空串/运行中＝真禁用——@assistant-ui 禁用时连 onClick 都没有，点了也是空操作）＋
- *  Cancel（恒渲染；不在跑＝disabled——现成件只停用不卸载）。浏览器预览＝停用＋
- *  占位句说真话（⛔ 假输入框——点了也发不出的摆设）。 */
-function ComposerRow({ noHost }: { noHost: boolean }) {
+/** Send 空串/运行中真禁用；Cancel 只在助手消息 running 时挂载。浏览器预览禁用输入。 */
+function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; canSend: boolean; controls: ReactNode; error: string | null }) {
   return (
-    <ComposerPrimitive.Root style={{ flex: 'none', display: 'flex', gap: 6, padding: 8, borderTop: '1px solid var(--ide-border)', alignItems: 'flex-end' }}>
-      <ComposerPrimitive.Input
-        autoFocus
-        minRows={1}
-        maxRows={6}
-        disabled={noHost}
-        placeholder={noHost ? t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。') : t('问点什么，或让它改代码…')}
-        style={{ flex: 1, minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
-      />
-      <ComposerPrimitive.Send
-        style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)' }}
-      >
-        <span className="codicon codicon-send" style={{ fontSize: 13 }} />
-        {t('发送')}
-      </ComposerPrimitive.Send>
-      <ComposerPrimitive.Cancel
-        title={t('停止')}
-        style={{ flex: 'none', padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)' }}
-      >
-        <span className="codicon codicon-debug-stop" style={{ fontSize: 13 }} />
-      </ComposerPrimitive.Cancel>
+    <ComposerPrimitive.Root
+      onSubmit={(e) => { if (!canSend) e.preventDefault(); }}
+      style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderTop: '1px solid var(--ide-border)', minWidth: 0, boxSizing: 'border-box' }}
+    >
+      <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', minWidth: 0 }}>
+        <ComposerPrimitive.Input
+          autoFocus
+          minRows={1}
+          maxRows={6}
+          disabled={noHost}
+          readOnly={!canSend}
+          placeholder={noHost ? t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。') : t('问点什么，或让它改代码…')}
+          style={{ flex: '1 1 140px', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+        />
+        <ComposerPrimitive.Send
+          disabled={noHost || !canSend}
+          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)' }}
+        >
+          <span className="codicon codicon-send" style={{ fontSize: 13 }} />
+          {t('发送')}
+        </ComposerPrimitive.Send>
+        <AuiIf condition={(s) => {
+          const msgs = (s.optional.thread as { messages?: ReadonlyArray<{ role?: string; status?: { type?: string } }> } | undefined)?.messages ?? [];
+          return msgs.some((m) => m.role === 'assistant' && m.status?.type === 'running');
+        }}>
+          <ComposerPrimitive.Cancel
+            data-workbench-ai-stop=""
+            title={t('停止')}
+            style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)' }}
+          >
+            <span className="codicon codicon-debug-stop" style={{ fontSize: 13 }} />
+            {t('停止')}
+          </ComposerPrimitive.Cancel>
+        </AuiIf>
+      </div>
+      {controls}
+      {error && <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 11, overflowWrap: 'anywhere' }}>{error}</div>}
     </ComposerPrimitive.Root>
   );
 }
@@ -909,10 +1086,42 @@ function ComposerRow({ noHost }: { noHost: boolean }) {
  * → 去画布通道钮（flex none——同一 agent 通道另一张脸的入口）。
  */
 export default function AIPanel() {
+  const agentStop = useAgentStop();
+  const { attachments, addFile, addPath, remove, clear, error: attachmentError } = useAgentAttachments();
+  const attachmentSourceRef = useRef<AgentAttachmentSource>({ current: [], onConsumed: () => {} });
+  attachmentSourceRef.current.current = attachments;
+  attachmentSourceRef.current.onConsumed = clear;
+  const attachmentAdapter = useMemo(() => agentAdapterFor(attachmentSourceRef.current, agentStop.controller), [agentStop.controller]);
   // 批②第三块：history 适配器上场——线程落 localStorage（aiThreadStorage 单例，一窗一工程），
   // 关窗重开原样灌回（模型上下文那半由 sidecar 的 opencode 会话 resume 管，两瓣合起来才是
   // 「会话还在」）；换根/他窗对不上＝诚实清空（⛔ 拿别的工程的线程冒充）。
-  const runtime = useLocalRuntime(agentAdapter, { maxSteps: 1, adapters: { history: aiThreadStorage } });
+  const runtime = useLocalRuntime(attachmentAdapter, { maxSteps: 1, adapters: { history: aiThreadStorage } });
+  agentStop.setLocalCancel(() => runtime.thread.cancelRun());
+  const agentState = useAgentPanelState();
+  const { status, roster, refresh, flashNote, holdNote } = agentState;
+  const [configOpen, setConfigOpen] = useState(false);
+  const agent = status?.agent ?? null;
+  const permissionMode = agent?.permissionMode;
+  const changeModel = useCallback(async (id: string): Promise<void> => {
+    if (!agent || !id) return;
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: id });
+      await refresh();
+      flashNote(t('模型记为 {m}（下一轮生效）', { m: id }));
+    } catch (err) {
+      holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  }, [agent, refresh, flashNote, holdNote]);
+  const changePermission = useCallback(async (mode: string): Promise<void> => {
+    if (!agent || agent.backend !== 'claude') return;
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, { permissionMode: mode });
+      await refresh();
+      flashNote(t('权限记为 {mode}（下一轮生效）', { mode }));
+    } catch (err) {
+      holdNote(`⚠ ${t('换权限失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+    }
+  }, [agent, refresh, flashNote, holdNote]);
   // 浏览器预览窗＝browser 档（getAgentHost 收口的主人说了算——⛔ 自己摸 __TAURI__/acquireVsCodeApi）
   const [noHost, setNoHost] = useState(false);
   useEffect(() => { void getAgentHost().then((h) => setNoHost(h.id === 'browser')); }, []);
@@ -921,13 +1130,15 @@ export default function AIPanel() {
   // 盘上那半在 resetForRootSwap 里抹，两头一起才是「诚实清空」）。
   useEffect(() => subscribeAiThreadReset(() => {
     runtime.thread.import({ headId: null, messages: [] });
-  }), [runtime]);
+    clear();   // 根相对附件属于旧根，换根不能带进新工程
+  }), [runtime, clear]);
   // F13（15 号档甲·持久化）：根解析失败＝这笔不落盘——上屏一句（threadStore 是非 React 模块，
   // 广播口在这收口进 flashNote；threadStore 自己会重试，下一笔恢复即照常落盘——这句是
   // 「丢至少留一句」，⛔ 静默）。文案由 threadStore 组好（运行时消息照 CheckpointDock :128
   // 同款 verbatim 闪，⛔ 在这再包一层 t()）。
   const { note: persistNote, flashNote: flashPersistNote } = useTransientNote();
   useEffect(() => subscribeAiThreadPersistWarn((reason) => { flashPersistNote(reason); }), [flashPersistNote]);
+  const composerModel = agent?.model ?? (agent?.backend === 'opencode' ? roster.defaultModel || null : null);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div data-workbench-ai-panel style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -936,7 +1147,7 @@ export default function AIPanel() {
           <span className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} />
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
         </div>
-        <AgentStatusRow runtime={runtime} />
+        <AgentStatusRow runtime={runtime} state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} />
         {/* F13：持久化警示行（根解析失败这笔不落盘——闪一句，AgentStatusRow 注行同款脸） */}
         {persistNote && <div data-workbench-ai-persist-note style={{ flex: 'none', padding: '2px 12px', overflowWrap: 'anywhere', fontSize: 11.5, color: persistNote.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{persistNote}</div>}
         {noHost && (
@@ -955,10 +1166,27 @@ export default function AIPanel() {
               </div>
             </ThreadPrimitive.Empty>
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
-            {/* 块⑥：停止徽章（最新那轮被停＝在屏尾亮 ⏹；语义与让位规则见组件注） */}
-            <StoppedBadge />
+            {/* 块⑥：killed 才画已停止；确认中/未确认由共享回执独立上屏。 */}
+            <StoppedBadge stop={agentStop.state} />
+            <AgentStopNotice stop={agentStop.state} retry={() => { void agentStop.controller.stop(); }} />
           </ThreadPrimitive.Viewport>
-          <ComposerRow noHost={noHost} />
+          <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend()} error={attachmentError} controls={
+            <AgentComposerControls
+              backend={agent?.backend ?? ''}
+              model={composerModel}
+              models={agent?.backend === 'opencode' ? roster.models : []}
+              modelsError={agent?.backend === 'opencode' ? roster.modelsError : ''}
+              permissionMode={permissionMode}
+              disabled={noHost || !agent || !agentStop.controller.canSend()}
+              attachments={attachments}
+              onAddFile={() => { void addFile(); }}
+              onAddPath={() => { void addPath(); }}
+              onRemove={remove}
+              onModelChange={(id) => { void changeModel(id); }}
+              onPermissionChange={(mode) => { void changePermission(mode); }}
+              onManageModels={() => setConfigOpen(true)}
+            />
+          } />
         </ThreadPrimitive.Root>
         {/* 画布上的浮动 ChatPanel＝同一 agent 通道的另一张脸（头注「两张脸」）——这颗钮开那一格。 */}
         <button className="ide-aux-btn" data-workbench-open-canvas
