@@ -117,7 +117,8 @@ export function registerSourceEditor(id: string, entry: SourceEditorEntry): void
 /** SourcePanel 关格/卸载注销。 */
 export function unregisterSourceEditor(id: string): void {
   editors.delete(id);
-  if (activeId === id) activeId = '';
+  // Monaco 重建是 cleanup→异步 register；活动身份不随注销清，免得注册晚一拍就被判成关格。
+  // 在册缺席本身已让 currentFocus/revealInFocus 诚实返回空；真正换源码格由活动格事件改账。
   notifyFocus();   // B1：活动格被关＝Ln/Col 读数当场撤（⛔ 留在栏上装还活着）
 }
 
@@ -136,7 +137,8 @@ export function notifyFocus(): void {
  *  `src:` 族）；非 src 格（AI 面板/欢迎/画布）抢焦点**不清**——「当前文件」粘住最近那颗源码格
  *  （点进 AI 输入框发话那一刻，活动格恒是 AI 面板——不粘性＝特性整颗哑掉，见头注）。 */
 export function setActiveSourcePanel(id: string): void {
-  if (id.startsWith('src:')) activeId = id;
+  if (!id) activeId = '';
+  else if (id.startsWith('src:')) activeId = id;
 }
 
 /** 发话那一刻现问：活动格已注册 ⇒ {path, selection}（path 现读）；没开源码格/活动格不是 src/已注销 ⇒ null（照实缺席，⛔ 编一颗）。 */

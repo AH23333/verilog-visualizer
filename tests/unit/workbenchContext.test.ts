@@ -15,7 +15,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { DockviewApi, IDockviewPanel } from 'dockview-react';
 import { collectWorkbenchContext, createWorkbenchReporter, WORKBENCH_REPORT_DEBOUNCE_MS, type WorkbenchReporter } from '../../src/app/workbenchContextReport';
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, type SourceEditorEntry } from '../../src/app/workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, currentFocusDocument, revealInFocus, type SourceEditorEntry } from '../../src/app/workbenchFocus';
 import type { WorkbenchCtxReport } from '../../src/lib/host/desktop';
 
 /** 台架面板：collect 只吃 id/title/api.isActive 三颗（params 不进上下文）。 */
@@ -103,6 +103,49 @@ describe('R441／#205：collectWorkbenchContext（三面现读——纯函数案
     const ctx = collectWorkbenchContext(api);
     expect(ctx.activeEditor).toBeNull();
     expect(ctx.lastTextUri, '没开过＝null 也是真话').toBeNull();
+  });
+});
+
+describe('工作台焦点台账：活动源码格重建', () => {
+  afterEach(() => {
+    unregisterSourceEditor('src:rebuild.v');
+    unregisterSourceEditor('src:closed.v');
+    setActiveSourcePanel('');
+  });
+
+  it('同一格 cleanup→异步 register 不被误判成关格：快开后的 :行号／@符号仍认当前文件', async () => {
+    const id = 'src:rebuild.v';
+    const reveal = vi.fn();
+    const entry = (text: string): SourceEditorEntry => ({
+      path: () => 'rebuild.v', selection: () => null, text: () => text, revealLine: reveal,
+    });
+    registerSourceEditor(id, entry('旧装配'));
+    setActiveSourcePanel(id);
+    expect(currentFocusDocument()?.text).toBe('旧装配');
+
+    unregisterSourceEditor(id);
+    expect(currentFocusDocument()).toBeNull();
+    await Promise.resolve();
+    await Promise.resolve();
+    registerSourceEditor(id, entry('新装配'));
+
+    expect(currentFocusDocument()?.text).toBe('新装配');
+    expect(revealInFocus(42)).toBe(true);
+    expect(reveal).toHaveBeenCalledWith(42, undefined);
+  });
+
+  it('真关格先撤在册实例；切到另一源码格后旧 id 再注册不会复活活动身份', async () => {
+    const id = 'src:closed.v';
+    registerSourceEditor(id, { path: () => 'closed.v', selection: () => null, text: () => 'closed' });
+    setActiveSourcePanel(id);
+    unregisterSourceEditor(id);
+    await Promise.resolve();
+
+    expect(currentFocusDocument()).toBeNull();
+    expect(revealInFocus(42)).toBe(false);
+    setActiveSourcePanel('src:other.v');
+    registerSourceEditor(id, { path: () => 'closed.v', selection: () => null, text: () => 'reopened' });
+    expect(currentFocusDocument()).toBeNull();
   });
 });
 
