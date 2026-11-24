@@ -271,10 +271,10 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     const ro12b = await DESK.deskReadout(page);
     const projCall12 = ro12b.calls.filter((c) => c.method === 'checkConfigText' && c.args && c.args.path === '.vv/project.json').pop() || null;
     // W4／R417·MAP#43/#50 收尾：[11]/[12] 那几发 checkConfigText 的告警这回长成问题面板的行
-    // （活账住 configProblems 那本模块级 store：面板默认随壳开着、挂载即读全量＋订阅跟进）。
+    // （活账住 configProblems 那本模块级 store：R562 起首用收起，本格真点活动栏面板钮后再读行）。
     // ⚠ 哪一行/什么严重度＝真值归 tests/unit/configMarks.test.ts＋cargo 那两案，本闸钉
     //   "行真上了屏・徽章真计数・点行真开到那颗档"三件活事。面板在 dockview 之外常驻
-    //   （panelOpen 默认开），但照旧按 offsetParent 收窄（[12] 那课同款——防旧 DOM 假绿）。
+    //   （显式开后），照旧按 offsetParent 收窄（[12] 那课同款——防旧 DOM 假绿）。
     // F2 修（loomy 卷二·探针定案 2026-11-22）：[13] 此前长期红的根因不在实现——[11]/[12] 那
     // 几步走**树单击**＝预览开格（B32 single preview slot），每次换档关旧预览格，
     // configProblems 随 close 收账（VS Code 同款语义：预览换档旧诊断消失）；[13] 却期望
@@ -288,6 +288,8 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
       await page.evaluate((pp) => import('/src/app/ideBus.ts').then((m) => m.requestIdeOpen({ kind: 'src', path: pp })), cfgPath13);
       await sleep(300);
     }
+    if (!(await page.locator('[data-workbench-panel-area]').count())) await page.click('[data-workbench-toggle-panel]');
+    await page.waitForSelector('[data-workbench-panel-area]');
     const cfgRows13 = await waitUntil(page, () => [...document.querySelectorAll('[data-workbench-panel-row-config]')].filter((el) => el.offsetParent !== null).length >= 3, { timeout: 12000 });
     // R473 重锚：问题面板缺省 **按文件分组**（problemsView groupMode 'file'）——路径住组头
     // （.vv-bp-group-path），行文本只剩行号+消息。旧钉在行文本里找 `.vv/project.json`＝路径
@@ -558,6 +560,50 @@ const waitUntil = async (page, fn, { timeout = 15000 } = {}) => {
     const auxBandOK = (x) => x.present && !x.noInput && x.dockW >= 240 && x.taInner >= 90 && x.lines <= 2 && x.hOverflow === false;
     hard('[21] 窗口从宽往窄拖・AI 右坞有下限：1366／1120 两档坞宽≥240・输入面内宽≥90・占位句≤2 行・⛔ 横向溢出（修前 1120＝坞 157・内宽 10・15 行）',
       auxBandOK(a1366) && auxBandOK(a1120), 'w1366=' + JSON.stringify(a1366) + ' w1120=' + JSON.stringify(a1120));
+    // [22] R562・首用空面板不再吃欢迎页：新 context 真点活动栏钮开、真点关闭钮收，
+    //   260px 高度与显式关偏好落盘；重载仍收起，⛔ 把"默认收起"写成只活首屏。
+    const context22 = await browser.newContext({ viewport: { width: 1120, height: 780 } });
+    const page22 = await context22.newPage();
+    const perr22 = [];
+    page22.on('pageerror', (e) => perr22.push(String(e.message).slice(0, 140)));
+    await DH.installFakeHost(page22, {
+      seedId: 'r562' + Date.now(), tauri: true, status: { projectRoot: 'D:\\r562' },
+      files: { 'panel_top.v': 'module panel_top(input clk);\nendmodule\n' },
+    });
+    await DESK.installDeskOps(page22, {});
+    await UI.boot(page22, APP_URL, { marker: 'a.card' });
+    await waitUntil(page22, () => document.querySelector('[data-workbench-toggle-panel]')?.getAttribute('aria-expanded') === 'false'
+      && JSON.parse(localStorage.getItem('vvh.wb.chrome') || '{}').panelOpen === false, { timeout: 12000 });
+    const closed22 = await page22.evaluate(() => {
+      const w = document.querySelector('.vv-welcome');
+      return { panel: !!document.querySelector('[data-workbench-panel-area]'), welcomeH: w ? Math.round(w.getBoundingClientRect().height) : null };
+    });
+    await page22.click('[data-workbench-toggle-panel]');
+    await page22.waitForSelector('[data-workbench-panel-area]');
+    await sleep(700);
+    const open22 = await page22.evaluate(() => {
+      const p = document.querySelector('[data-workbench-panel-area]');
+      const w = document.querySelector('.vv-welcome');
+      return {
+        panelH: p ? Math.round(p.getBoundingClientRect().height) : null,
+        welcomeH: w ? Math.round(w.getBoundingClientRect().height) : null,
+        expanded: document.querySelector('[data-workbench-toggle-panel]')?.getAttribute('aria-expanded'),
+        memory: JSON.parse(localStorage.getItem('vvh.wb.chrome') || '{}').panelOpen,
+      };
+    });
+    await page22.click('[data-workbench-panel-close]');
+    await page22.waitForSelector('[data-workbench-panel-area]', { state: 'detached' });
+    await waitUntil(page22, () => JSON.parse(localStorage.getItem('vvh.wb.chrome') || '{}').panelOpen === false, { timeout: 8000 });
+    await page22.reload();
+    await UI.boot(page22, APP_URL, { marker: 'a.card' });
+    await waitUntil(page22, () => document.querySelector('[data-workbench-toggle-panel]')?.getAttribute('aria-expanded') === 'false'
+      && !document.querySelector('[data-workbench-panel-area]'), { timeout: 12000 });
+    hard('[22] 首用底面板收起・真点开后高 260・真点关闭后偏好落盘・重载仍收起（欢迎页空间只在需要时让位）',
+      !closed22.panel && closed22.welcomeH > 0 && open22.panelH === 260 && open22.welcomeH < closed22.welcomeH
+      && open22.expanded === 'true' && open22.memory === true
+      && !(await page22.locator('[data-workbench-panel-area]').count()) && perr22.length === 0,
+      'closed=' + JSON.stringify(closed22) + ' open=' + JSON.stringify(open22) + ' perr=' + JSON.stringify(perr22));
+    await context22.close();
     console.log(pass + ' PASS / ' + fail + ' FAIL');
     process.exit(fail === 0 ? 0 : 1);
   } catch (e) { console.log('  FAIL 闸炸 ::', String(e).slice(0, 160)); process.exitCode = 1; } finally { await browser.close().catch(() => {}); server.kill('SIGTERM'); }

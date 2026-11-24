@@ -22,7 +22,7 @@
 //    data-workbench-toggle-docview / -srcview 才挂——[26] 前切 doc 档、[25] 前切 src 档
 //    （openSideView helper；clickSideNode 的节锚本体不变——UnifiedTree sectionId 同名同锚）。
 //  · [16] 几何判据升级：R454 后编辑区变纵向 flex 列（上半 dockview＋下半底面板
-//    data-workbench-panel-area，panelOpen 缺省开）——"不压状态栏"之上加钉"不压底面板顶"
+//    data-workbench-panel-area，R562 起首用收起、测量前显式点开）——"不压状态栏"之上加钉"不压底面板顶"
 //    （诊断区若侵入面板区域，旧判据看不见）。
 //  · [6] 非锚病稳定化：R438 worker 化后一次一枪在飞锁释放晚于 paper 铺出——push 撞 CompileBusy
 //    被拒（基线两遍同因红实锤），闸术侧有界重推（busy 句在屏才重推，帽 6 发；⛔ 碰 src）。
@@ -435,9 +435,11 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       //    （R368 改锚：旧流比的是独立页的 app.html 链接/[data-vv-status] 角标；壳内流的邻居＝
       //    编辑区容器与壳状态栏——面板盒 overflow:hidden，压线/出界都会在这一格现形。
       //    R461 重锚：R454 五视图后编辑区（.ide-editor-host）变纵向 flex 列——上半 dockview 编辑区
-      //    ＋下半底面板（data-workbench-panel-area，panelOpen 缺省开）——状态栏顶判据之上再钉
+      //    ＋下半底面板（data-workbench-panel-area，首用收起、本格测量前显式点开）——状态栏顶判据之上再钉
       //    **底面板顶**：诊断区若侵入底面板区域，旧的"不压状态栏"判据看不见（中间隔着面板）。）
       const summary = page.locator('[data-compile-diagnostics] > summary');
+      if (!(await page.locator('[data-workbench-panel-area]').count())) await page.click('[data-workbench-toggle-panel]');
+      await page.waitForSelector('[data-workbench-panel-area]');
       await summary.focus();
       await summary.press('Enter');
       await page.waitForFunction(() => !document.querySelector('[data-compile-diagnostics]').open);
@@ -486,7 +488,7 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       }
       const fitOk = !!fit.panel && !!fit.editor && fit.sbTop !== null
         && fit.panel.l >= fit.editor.l - 1 && fit.panel.r <= fit.editor.r + 1 && fit.panel.b <= fit.sbTop + 1
-        && (fit.paTop === null || fit.panelVisBottom <= fit.paTop + 1)
+        && fit.paTop !== null && fit.panelVisBottom <= fit.paTop + 1
         && (fit.retryBottom === null || fit.retryBottom <= fit.panel.t + 1) && fit.scrollW <= fit.iw;
       fitOk ? ok('[16] 键盘折叠/展开可用，800×600 时诊断区住在编辑区里、不压底面板与壳状态栏、与重编钮互不遮挡') : bad('[16] 壳内最小窗口布局发生遮挡/出界', JSON.stringify(fit));
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -530,6 +532,7 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       const beforeRecovery = await DH.fakeHostReadout(page);
       await page.click('[data-testid="source-recompile"]');
       await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, beforeRecovery.problems, { timeout: 60000 });
+      await page.waitForFunction(() => document.querySelectorAll('[data-workbench-panel-canvas] .joint-cell').length > 0, null, { timeout: 30000 });
       const recovered = await UI.canvasReadout(page);
       const recoveredHost = await DH.fakeHostReadout(page);
       const latestProblems = await page.evaluate(() => window.__vvHost.hist.problems.at(-1));
@@ -588,6 +591,7 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       const beforeWarning = (await DH.fakeHostReadout(page)).problems;
       await UI.pushCompile(page, { files: [{ name: 'r56_conflict_named.v', content: rd('r56_conflict_named.v') }], topModule: 'r56_conflict_named', entryName: 'r56_conflict_named.v' });
       await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, beforeWarning, { timeout: 60000 });
+      await page.waitForFunction(() => document.querySelectorAll('[data-workbench-panel-canvas] .joint-cell').length > 0, null, { timeout: 30000 });
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const warning = await page.evaluate(() => ({
         latest: window.__vvHost.hist.problems.at(-1),

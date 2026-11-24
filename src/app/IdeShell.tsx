@@ -1838,7 +1838,8 @@ export default function IdeShell() {
   }, [api]);
   // R382：底面板（问题/输出）显隐＋高度——开合四路同一颗 panelOpen（活动栏「面板」钮／「查看」
   // 菜单「切换问题面板」／命令面板 view.panel／Ctrl+J 全局键位）；高度可拖 100–400（见 resizer）。
-  const [panelOpen, setPanelOpen] = useState(() => readChromeMemory().panelOpen ?? true);   // B82：开合态记忆（sideOpen 同族）
+  // 首用收起空面板；诊断、输出与终端入口仍会主动展开。
+  const [panelOpen, setPanelOpen] = useState(() => readChromeMemory().panelOpen ?? false);
   // P5-7 打磨：默认 200→260（真机验收①读数：200px 下终端只有 8 行〔15px 行高＋tab/term 两杠〕——
   //  终端主力 panel 的默认可用行数太薄；260px≈12 行。夹紧域/记忆/可拖原样，⛔ 为用户改语义）。
   const [panelHeight, setPanelHeight] = useState(260);

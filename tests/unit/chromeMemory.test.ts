@@ -45,6 +45,13 @@ describe('B82 ①：档键＋整形', () => {
 });
 
 describe('B82 ②：写读往返（整覆写）', () => {
+  it('缺键保持未决；显式开/关各读各的', () => {
+    expect(readChromeMemory().panelOpen).toBeUndefined();
+    for (const panelOpen of [true, false]) {
+      writeChromeMemory({ panelOpen });
+      expect(readChromeMemory().panelOpen).toBe(panelOpen);
+    }
+  });
   it('三族一本账写回再读全对', () => {
     writeChromeMemory({ sideOpen: false, panelOpen: true, secOpen: { u: true, src: false, doc: true, ol: false } });
     expect(JSON.parse(store.get(CHROME_MEMORY_KEY)!)).toEqual({ sideOpen: false, panelOpen: true, secOpen: { u: true, src: false, doc: true, ol: false } });
@@ -56,7 +63,7 @@ describe('B82 ③：接线钉（IdeShell）', () => {
   const shell = read('src/app/IdeShell.tsx');
   it('三颗 state 读档铺初值（缺键＝真缺省——用户收掉的重开别再弹出来）', () => {
     expect(shell, 'sideOpen 读档').toContain('useState(() => readChromeMemory().sideOpen ?? true)');
-    expect(shell, 'panelOpen 读档').toContain('useState(() => readChromeMemory().panelOpen ?? true)');
+    expect(shell, 'panelOpen 读档').toContain('useState(() => readChromeMemory().panelOpen ?? false)');
     expect(shell, 'secOpen 读档').toContain('const s = readChromeMemory().secOpen;');
     expect(shell, 'secOpen 缺键全真缺省').toContain("{ u: s?.u ?? true, src: s?.src ?? true, doc: s?.doc ?? true, ol: s?.ol ?? true }");
   });

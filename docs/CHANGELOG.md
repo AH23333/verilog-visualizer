@@ -9,6 +9,17 @@
 
 ---
 
+## [R562] — 2026-11-24 体验轨巡检轮：首用不再用 260px 空问题面板吃欢迎页——缺省收起，显式开/关与诊断、输出、终端入口原样保留
+
+- **起手与选题**：HEAD `a97ba30`（R561）・分支 `agent`・名册现读 **99 格**・他人未跟踪档 **7 颗**全程不碰；本轮无巡检锁。R561 真机 C3 已量到全新 profile 首用面板恒开 260px、屏上念「没有问题。」，在 1120×780 窗里占 29% 高、欢迎/编辑可用区只剩 427px。根因＝`IdeShell` 的 `readChromeMemory().panelOpen ?? true`，且挂载 effect 会立刻把缺省值写回；不是面板高度或恢复链坏了。
+- **最小修复**：`src/app/IdeShell.tsx` 只把缺省改为 `?? false`，面板高度仍 260px、拖拽范围与记忆键不变。缺 `panelOpen` 时首用收起；显式 `true`/`false` 重载后各恢复各的。活动栏面板钮、`Ctrl+J`、状态栏问题计数、编译输出与终端入口仍主动开面板，不拿"默认收起"挡功能；没有新增 tri-state 字段或第二份状态源。
+- **真机起屏复称**（真 exe＋真 WebView2＋CDP 真鼠标＋独立 profile；先 `pnpm -s build` 再起窗喂当前 `dist`）：`.tmpbuild/probe-panel-default.cjs` ⇔ `.tmpbuild/patrol/probe-panel-default-{before,after}.txt`。1120×780 修前首用＝面板 `y498/h260`、欢迎 `h427`；修后首用＝面板缺席、欢迎 `h687`（**+260px**）、状态栏仍在 `y758`。修后真点活动栏钮开＝面板 `y498/h260`、欢迎 `h427`；真点关闭＝欢迎 `h687`；同 profile 重载的 `restore-closed` 与 `restore-open` 均与显式选择逐字一致，横向溢出全 false。截图 `panel-default-after-{fresh-default,explicit-open-from-default,explicit-closed,restore-closed,restore-open,final-closed}.png`，收摊只关自己的 pid＋删自己的 profile。
+- **在册证人**：`tests/unit/chromeMemory.test.ts` 补「缺键保持未决＋显式 true/false 各读各的」，并把镜像钉改为 `?? false`；`tests/r402-open-doc-gate.cjs` `[13]` 先真点面板钮再读诊断行，新 `[22]` 用全新 context 钉首用收起→真点开 260→真点关→偏好落盘→重载仍收起，**21→22 格、22 PASS／0 FAIL**。`tests/r164-desktop-compile-gate.cjs` `[16]` 测量前显式开面板，并去掉 `paTop === null` 的空放过；最终 **30 PASS／0 FAIL**。
+- **r164 两红归因（⛔ 当成产品红）**：前两发均只在 `[20]/[22]` 红，共同读数＝宿主 problems 已回、全局 paper 已有 58 颗，而格内 `.joint-cell` 尚为 0；旧门禁在宿主回包后立刻读 DOM，把"渲染还没上屏"写成"出图失败"。修＝两处补格内 `.joint-cell > 0` 的确定性等待，原断言一颗未减；第三发 30/0。前两发读数保留在 `gate-r164-r562{,b}.txt`，修后读数在 `gate-r164-r562c.txt`。
+- **回归与账面**：`pnpm -s build`（tsc＋vite）0；定向 `chromeMemory`＋`ideShell` **150/150**；全量 vitest **282 files／3253 案全绿**（本刀新增 1 案）；`gates:count` 仍 **99 格**，本刀⛔ 新增闸档，故 run-all／selfClaims 数字／README 名册数不动。`docs/KNOWN_ISSUES_2026-11-08.md` 顶部追加 R562 同步注记；`docs/USER_GUIDE.md` 问题面板段补首用收起与四个入口。
+
+---
+
 ## [R561] — 2026-11-24 体验轨巡检轮：题库③补上真机那一栏（遮罩吃 chrome 的现读账）＝并交一刀「两级 Esc 出口」——开着设置面按一颗 Esc，曾把「文件」下拉与整面设置页一起关掉
 
 - **起手护栏**：HEAD `af0dce1`（＝R560）・分支 `agent`・起手在的他人未跟踪档 **7 颗**（全程⛔ 碰⛔ 代提交）・锁 00:30 本会话所占（收尾撤）。盘：C 可用 **7.6G**（>1.5G ⇒ 真机/浏览器腿放行）・读数与截图全落 D 盘 `.tmpbuild/patrol/`、`.tmpbuild/shots/`。真机前置复称（片154）：debug exe（11-23 22:31）比 `src-tauri/src` 全部源新・`dist`（00:28）比 `src/app/IdeShell.tsx`（00:23）新 ⇒ 起屏量的是当前装配；本轮改码后同批 `pnpm -s build`（rc=0）把 dist 重建到 00:52 才跑 p91＝测的正是交付字节。名册现读 **99 格**（本刀⛔ 新增 run-all 闸档＝只往在册闸 r-f12 加臂）。
