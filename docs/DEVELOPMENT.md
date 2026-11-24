@@ -204,7 +204,7 @@ scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\我的工程   # 起我
 
 ### 账本规范
 
-`docs/PROJECT_DEEP_REVIEW_2026-10-05.md` 是持续追加的整改账本：
+`docs/archive/PROJECT_DEEP_REVIEW_2026-10-05.md` 是持续追加的整改账本：
 - 每卷 = 一个批次或一次报障的「**根因 → 修复 → 验证读数**」全链；
 - 判据自身的错误要**如实记录**（「闸门两处判据自纠」式条目）；
 - 未做登记 ≠ 缺陷结论：没做的事写进「未闭清单」，不许沉默蒸发；
@@ -250,7 +250,7 @@ scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\我的工程   # 起我
   entry (a missing ledger volume means the batch gets rejected — see ledger vol. 28).
 - Multi-line messages via `git commit -F <file>`; author identity injected via env vars
   (never `git config`); check `ahead/behind` after `git fetch` before pushing.
-- `docs/PROJECT_DEEP_REVIEW_2026-10-05.md` is the append-only ledger: every volume records
+- `docs/archive/PROJECT_DEEP_REVIEW_2026-10-05.md` is the append-only ledger: every volume records
   root-cause → fix → verification readings, including the harness's own mistakes.
 
 ### Code red-lines (from the ledger)

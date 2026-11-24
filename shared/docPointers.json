@@ -53,7 +53,14 @@
     { "prefix": ".tmpbuild/", "why": "批内探针／台架产物：刻意为 gitignored，那句记的是「当时跑过什么」，⛔ 承诺今天还在盘上。" },
     { "prefix": "build/", "why": "基座（Qoder／VS Code）那颗库的构建目录，本仓索引里没有它才对。" },
     { "prefix": "packages/", "why": "基座的多包布局（AGENTS.md 那颗在人家仓里）。" },
-    { "prefix": "cells/", "why": "依赖 digitaljs 里的器件目录（`cells/FSM.mjs` 这类指针说的是 node_modules 那颗）。" }
+  {
+   "prefix": "cells/",
+   "why": "依赖 digitaljs 里的器件目录（`cells/FSM.mjs` 这类指针说的是 node_modules 那颗）。"
+  },
+  {
+   "prefix": "docs/archive/",
+   "why": "归档区那一族（skipDirs 已把 archive 摘出索引）：2026-11-23 docs 整理批把 25 颗日期化一次性记录移进 archive 后，活档（PRODUCT_FORM_AND_HANDOFF／HANDOFF_2026-11-09／DEVELOPMENT）的历史指针随迁指过去——档真在盘上（git mv 留痕），只是住在尺的索引外；存在性由整理批的三链完整性扫描另管。"
+  }
   ],
   "outsideRefs": [
     {
