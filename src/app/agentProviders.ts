@@ -297,10 +297,15 @@ export function normalizeBaseUrl(value: string, providerId: AgentProviderId | st
 }
 
 /** 模型名可手工输入；只做结构校验，不要求命中静态建议名单。 */
-export function normalizeModelId(value: string): string {
+export function normalizeModelId(value: string, allowEmpty = false): string {
   let modelId = String(value ?? '').trim();
   if (modelId.startsWith('vv-custom/')) modelId = modelId.slice('vv-custom/'.length).trim();
-  if (!modelId || modelId.startsWith('/') || modelId.endsWith('/')
+  if (!modelId) {
+    // 自定义模式空模型＝合法（宿主侧 vv-custom/default 兜底同尺）；其余形制⛔ 放过空值。
+    if (allowEmpty) return '';
+    throw new AgentProviderValidationError({ modelId: ERRORS.model });
+  }
+  if (modelId.startsWith('/') || modelId.endsWith('/')
     || /\s/.test(modelId) || hasControlChars(modelId)) {
     throw new AgentProviderValidationError({ modelId: ERRORS.model });
   }
@@ -332,7 +337,7 @@ export function validateAgentProviderForm(form: AgentProviderForm): AgentProvide
     if (error instanceof AgentProviderValidationError) Object.assign(errors, error.errors);
     else errors.baseUrl = ERRORS.baseUrl;
   }
-  try { normalizeModelId(form?.modelId); } catch (error) {
+  try { normalizeModelId(form?.modelId, provider?.id === CUSTOM_PROVIDER_ID); } catch (error) {
     if (error instanceof AgentProviderValidationError) Object.assign(errors, error.errors);
     else errors.modelId = ERRORS.model;
   }
@@ -357,7 +362,7 @@ function validatedParts(form: AgentProviderForm, options?: ResolveAgentProviderO
   return {
     provider,
     baseUrl: normalizeBaseUrl(form.baseUrl, provider.id),
-    modelId: normalizeModelId(form.modelId),
+    modelId: normalizeModelId(form.modelId, provider.id === CUSTOM_PROVIDER_ID),
     apiKey: options?.emptyApiKey && !String(form.apiKey ?? '').trim() ? '' : normalizeApiKey(form.apiKey),
   };
 }

@@ -1821,10 +1821,6 @@ export const EN: Record<string, string> = {
   "密钥已设（仅本窗口内存）": "Key set (this window only)",
   "模型与连接设置": "Model and connection settings",
   "本机还没找到 {bin}。可先保存配置，或设置 {env} 后重试。": "{bin} is not installed. You can save the configuration now, or set {env} and retry.",
-  "配置 Claude": "Set up Claude",
-  "配置 Opencode": "Set up Opencode",
   "provider/model（留空＝默认）": "provider/model (blank = default)",
-  "OpenAI 兼容服务的 API key——只用于本窗口的 opencode 自定义 provider（内存面・下一轮生效・⛔ 写盘）。": "API key for an OpenAI-compatible service — used only by this window’s opencode custom provider (memory only; effective next turn; never written to disk).",
-  "OpenAI 兼容端点——用于 opencode 自定义 provider 的 baseURL；留空＝官方端点。": "OpenAI-compatible endpoint — used as the opencode custom provider baseURL; blank = official endpoint.",
 
 };

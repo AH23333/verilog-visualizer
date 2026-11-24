@@ -1,10 +1,61 @@
-import { useEffect, useRef, useState } from 'react';
-import { getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
-import { bridgeStatus, desktopAgentAbort, type AgentReadout } from '../lib/host/desktop';
+import { type ComponentProps, type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import '@vscode/codicons/dist/codicon.css';
+import { getAgentHost, type AgentBackend, type AgentConfig, type AgentEvent } from '../lib/host/agentHost';
+import { bridgeStatus, desktopInvoke, type AgentReadout } from '../lib/host/desktop';
 import { errorLine, approvalPointerLine, doneFailureLine } from '../app/agentEventLines';   // F22：两脸共用翻译件（句子/i18n 键一份主人）
+import { AgentComposerControls } from '../app/AgentComposerControls';
+import { AgentConnectionConfig } from '../app/AgentConnectionConfig';
+import { useAgentAttachments } from '../app/useAgentAttachments';
+import { useAgentConnection } from '../app/useAgentConnection';
+import { AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED, useAgentStop } from '../app/useAgentStop';
+import { onApprovalSettled, type ApprovalSettledInfo } from '../lib/host/approvalClient';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；差闸 v4 盯上屏直出
 
-interface Msg { role: 'user' | 'agent'; text: string; }
+export interface Msg { role: 'user' | 'agent'; text: string; approvalId?: string; approvalTitle?: string }
+interface AgentModel { id: string; label: string; connected: boolean; isDefault: boolean }
+interface AgentModelsReadout {
+  models: AgentModel[];
+  defaultModel: string;
+  modelsError: string;
+  sidecarUp: boolean;
+}
+
+type ComposerControlsProps = ComponentProps<typeof AgentComposerControls>;
+type PermissionMode = ComposerControlsProps['permissionMode'];
+type ModelSelection = ComposerControlsProps['model'];
+type ChatAgentReadout = AgentReadout & { permissionMode?: PermissionMode };
+type ChatAgentConfig = AgentConfig & { permissionMode?: PermissionMode };
+
+/** 审批结算只翻匹配 id 的指路线；消费后摘掉 id，重复广播＝原样返回（不追加、不改写）。 */
+export function settleApprovalMessage(log: Msg[], info: ApprovalSettledInfo): Msg[] {
+  const index = log.findIndex((m) => m.approvalId === info.approvalId);
+  if (index < 0) return log;
+  const msg = log[index];
+  const next = log.slice();
+  next[index] = {
+    ...msg,
+    text: `✓ ${t('审批已应答：{title}（{response}）。', { title: msg.approvalTitle ?? '', response: info.response })}\n`,
+    approvalId: undefined,
+    approvalTitle: undefined,
+  };
+  return next;
+}
+
+/** 共用 controls 在壳里吃 --ide-*；独立画布没有 ide.css/主题注入，这里只补同名令牌，不改它的视觉语义。 */
+const composerTokenStyle = {
+  display: 'contents',
+  '--ide-chrome-fg': 'var(--vv-fg-chrome, var(--vscode-editor-foreground, #ddd))',
+  '--ide-chrome-muted': 'var(--vv-fg-chrome-muted, var(--vscode-descriptionForeground, #aaa))',
+  '--ide-border-strong': 'var(--vv-border-strong, var(--vscode-input-border, #555))',
+  '--ide-list-hover': 'var(--vv-bg-list-hover, var(--vscode-list-hoverBackground, #333))',
+  '--ide-list-active': 'var(--vv-bg-list-active, var(--vscode-list-activeSelectionBackground, #094771))',
+  '--ide-list-inactive-sel': 'var(--vv-bg-list-inactive-sel, var(--vscode-list-inactiveSelectionBackground, #37373d))',
+  '--ide-menu': 'var(--vv-bg-menu, var(--vscode-menu-background, #252526))',
+  '--ide-menu-border': 'var(--vv-border-menu, var(--vscode-menu-border, #454545))',
+  '--ide-shadow': 'var(--vv-shadow, 0 4px 16px rgba(0, 0, 0, 0.5))',
+  '--ide-error': 'var(--vv-error, var(--vscode-errorForeground, #f44))',
+  '--ide-accent': 'var(--vv-accent, var(--vscode-focusBorder, #007fd4))',
+} as CSSProperties;
 
 /**
  * agent 对话面板：发 prompt → 经 getAgentHost().run 把请求送宿主后端 spawn 的 agent，
@@ -17,8 +68,8 @@ interface Msg { role: 'user' | 'agent'; text: string; }
  *
  * R513（15 号档甲 F21/F22·休眠脸族）：
  *  · F21 run 可停＋卸载即停：每轮 AbortController 进 host.run 第 4 参（停止/卸载当场摘订阅＋resolve，
- *    ⛔ 悬挂到轮终）；停止钮真杀尽 desktopAgentAbort（诚实三态＋诊断——AIPanel 同款；claude/aider/mock
- *    臂无杀通道＝只停显示，同一在册局限）；卸载（关浮球）＝停轮——本面板无线程持久化（重开即白纸），
+ *    ⛔ 悬挂到轮终）；停止钮按当前 sessionId 调 desktopAgentAbort（诚实三态＋诊断——AIPanel 同款）；
+ *    卸载（关浮球）＝停轮——本面板无线程持久化（重开即白纸），
  *    关门放跑＝这轮输出永久无头（F1 同款病）。停了不是失败了：⏹ 已停止行（AIPanel 徽章同句同键）。
  *  · F22 事件面对表落后（休眠 rot）：configure cast 用 AgentBackend 真型（旧字面量缺 'opencode'）；
  *    tool_use/approval/done 三分支补齐（句子主人＝agentEventLines 两脸共用件——⛔ 再抄一遍）；
@@ -29,9 +80,24 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<Msg[]>([]);
   const [stream, setStream] = useState('');
-  const [agent, setAgent] = useState<AgentReadout | null>(null);
+  const [agent, setAgent] = useState<ChatAgentReadout | null>(null);
+  const [models, setModels] = useState<AgentModel[]>([]);
+  const [modelsError, setModelsError] = useState('');
+  const [configOpen, setConfigOpen] = useState(false);
+  const [modelDraft, setModelDraft] = useState('');
+  const { attachments, addFile, addPath, remove, clear, error: attachmentError } = useAgentAttachments();
+  const connection = useAgentConnection({ agent, refresh: () => refreshAgent() });
+  const permissionMode = agent?.permissionMode ?? 'default';
   const scrollRef = useRef<HTMLDivElement>(null);
   const runCtlRef = useRef<AbortController | null>(null);   // F21：在飞轮的停止柄
+  const offApprovalSettledRef = useRef<(() => void) | null>(null);
+  const agentStop = useAgentStop();
+  agentStop.setLocalCancel(() => runCtlRef.current?.abort());
+
+  useEffect(() => () => {
+    offApprovalSettledRef.current?.();
+    offApprovalSettledRef.current = null;
+  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -39,35 +105,51 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   }, [log, stream]);
 
   // 起手问一次，切换后再问一次（⛔ 轮询：`status` 每读必进账 §9.5，与角标同一口径）
-  useEffect(() => { void refreshAgent(); }, []);
-  async function refreshAgent(): Promise<void> {
+  const refreshAgent = useCallback(async (): Promise<void> => {
     try { setAgent((await bridgeStatus()).agent ?? null); } catch { setAgent(null); }
-  }
+  }, []);
+  useEffect(() => { void refreshAgent(); }, [refreshAgent]);
 
-  // F21：卸载（关浮球）即停轮——订阅当场摘（⛔ 闭包滞留到轮终；F10 悬挂则滞留到关窗）＋真杀尽
-  // desktopAgentAbort。本面板无线程持久化（重开即白纸），关门放跑＝这轮输出永久无头（F1 同款病）。
-  useEffect(() => () => { void stopRun(); }, []);
+  // 模型名册两条到达路：sidecar ready 推送＋面板后开时补握缓存；非桌面壳没有这条 invoke。
+  const refreshModels = useCallback(async (): Promise<void> => {
+    try {
+      const roster = await desktopInvoke<AgentModelsReadout>('agent_oc_models');
+      if (roster) { setModels(roster.models ?? []); setModelsError(roster.modelsError ?? ''); }
+    } catch { /* 非桌面壳＝名册空着照实说 */ }
+  }, []);
+  useEffect(() => { void refreshModels(); }, [refreshModels]);
+  useEffect(() => {
+    const onMsg = (ev: MessageEvent): void => {
+      const data = ev.data as { vvh?: string; op?: string; models?: AgentModel[]; modelsError?: string } | undefined;
+      if (data?.vvh !== 'push' || data.op !== 'agentModels') return;
+      setModels(data.models ?? []);
+      setModelsError(data.modelsError ?? '');
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+  useEffect(() => { setModelDraft(agent?.model ?? ''); }, [agent?.model]);
 
   /** 抬头与每行前缀用那颗真值；读不到（老宿主/没那段读数）时说"不知道"，⛔ 退回写"AI"。 */
   const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
 
-  /** F21：停止＝先摘订阅（abort——那拍起迟发事件不再进流），再等真杀回执（desktopAgentAbort
-   * 诚实三态：killed/no-channel/timeout——「回执非真杀」诊断照 AIPanel 同句；2s 帽⛔ 挂住收尾）。 */
-  async function stopRun(): Promise<void> {
-    const ctl = runCtlRef.current;
-    if (!ctl || ctl.signal.aborted) return;
-    ctl.abort();
-    const outcome: 'killed' | 'no-channel' | 'timeout' = await Promise.race([
-      desktopAgentAbort().then((v) => (v ? 'killed' as const : 'no-channel' as const)),
-      new Promise<'timeout'>((r) => setTimeout(() => r('timeout'), 2000)),
-    ]);
-    if (outcome !== 'killed') console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
+  /** F21：点击停止只负责同步取消本地流；后端回执/重试/卸载停止全部归共享状态机。 */
+  function stopRun(): void {
+    runCtlRef.current?.abort();
+  }
+
+  /** 首次回执未确认后的重试仍打同一 session；重试拿到 killed 才补「已停止」行。 */
+  async function retryStop(): Promise<void> {
+    if (agentStop.controller.getState().phase !== 'unconfirmed') return;
+    const outcome = await agentStop.controller.stop();
+    if (outcome === 'killed') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}` }]);
+    else console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
   }
 
   async function switchBackend(id: string): Promise<void> {
     try {
       // F22：cast 用 AgentBackend 真型——旧字面量 'mock'|'aider'|'claude' 缺 'opencode'（名册有、类型没有＝说谎的窄化）。
-      await (await getAgentHost()).configure(id as AgentBackend, {});
+      await (await getAgentHost()).configure(id as AgentBackend, { model: null, apiKey: null, baseUrl: null, permissionMode: null });
       await refreshAgent();
       setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: agent?.rows.find((r) => r.id === id)?.label ?? id }) }]);
     } catch (err) {
@@ -75,10 +157,37 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     }
   }
 
+  async function changeModel(value: ModelSelection): Promise<void> {
+    if (!agent) return;
+    const model = String(value ?? '').trim();
+    try {
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: model || null });
+      await refreshAgent();
+      setLog((l) => [...l, { role: 'agent', text: model ? t('模型记为 {m}（下一轮生效）', { m: model }) : t('模型已清回默认（下一轮生效）') }]);
+    } catch (err) {
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('换模型失败：{msg}', { msg: (err as Error).message })}` }]);
+    }
+  }
+
+  async function changePermission(value: PermissionMode): Promise<void> {
+    if (!agent) return;
+    try {
+      const config: ChatAgentConfig = { permissionMode: value };
+      await (await getAgentHost()).configure(agent.backend as AgentBackend, config);
+      await refreshAgent();
+    } catch (err) {
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('换权限失败：{msg}', { msg: (err as Error).message })}` }]);
+    }
+  }
+
   async function send() {
     const text = input.trim();
-    if (!text || busy) return;
+    if (!text || busy || runCtlRef.current || !agentStop.controller.canSend()) return;
+    const ctl = new AbortController();
+    runCtlRef.current = ctl;
+    const context = attachments.length > 0 ? { focus: null, tree: null, refs: attachments } : undefined;
     setInput('');
+    clear();
     setLog((l) => [...l, { role: 'user', text }]);
     setBusy(true);
     let buf = '';
@@ -88,11 +197,15 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       if (buf) { setLog((l) => [...l, { role: 'agent', text: buf }]); buf = ''; }
       setStream('');
     };
-    const ctl = new AbortController();
-    runCtlRef.current = ctl;
     try {
       const host = await getAgentHost();
-      await host.run(text, {
+      if (ctl.signal.aborted) return;
+      if (!agentStop.controller.track(ctl.signal)) return;
+      const offApprovalSettled = onApprovalSettled((info) => {
+        setLog((l) => settleApprovalMessage(l, info));
+      });
+      offApprovalSettledRef.current = offApprovalSettled;
+      const running = host.run(text, {
         onEvent: (e: AgentEvent) => {
           // F22：七型对表 AIPanel 的 applyAgentEvent（句子主人＝agentEventLines 共用件）；rewound
           // 消费归检查点坞 ⛔ run 流（AgentEvent 契约注）；未知 type 静默落过（两脸同款口径——认不出的⛔ 编内容）。
@@ -111,20 +224,32 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             setLog((l) => [...l, { role: 'agent', text: errorLine(e) }]);
           } else if (e.type === 'approval') {
             flush();
-            setLog((l) => [...l, { role: 'agent', text: approvalPointerLine(e) }]);
+            setLog((l) => [...l, {
+              role: 'agent', text: approvalPointerLine(e),
+              approvalId: e.approvalId, approvalTitle: e.title ?? e.tool ?? '',
+            }]);
           } else if (e.type === 'done') {
             flush();
             const line = doneFailureLine(e);
             if (line) setLog((l) => [...l, { role: 'agent', text: line }]);
           }
         },
-      }, undefined, ctl.signal);   // F21：abortSignal 进场——停止/卸载当场摘订阅＋resolve（⛔ 悬挂到轮终）
+      }, context, ctl.signal);   // F21：abortSignal 进场——停止/卸载当场摘订阅＋resolve（⛔ 悬挂到轮终）
+      agentStop.controller.updateSession(ctl.signal);
+      await running;
       if (buf) { setLog((l) => [...l, { role: 'agent', text: buf }]); setStream(''); }
-      if (ctl.signal.aborted) setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}` }]);   // F21：停了不是失败了（AIPanel ⏹ 徽章同句同键）
+      if (ctl.signal.aborted) {
+        const outcome = await agentStop.controller.result();
+        if (outcome === 'killed') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}` }]);
+        else console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
+      }
     } catch (err) {
       setLog((l) => [...l, { role: 'agent', text: `⚠ ${(err as Error).message}` }]);
     } finally {
-      runCtlRef.current = null;
+      offApprovalSettledRef.current?.();
+      offApprovalSettledRef.current = null;
+      agentStop.controller.release(ctl.signal);
+      if (runCtlRef.current === ctl) runCtlRef.current = null;
       setBusy(false);
       setStream('');
     }
@@ -147,7 +272,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         <select
           aria-label={t('换后端')}
           value={agent?.backend ?? ''}
-          disabled={!agent || busy}
+          disabled={!agent || busy || !agentStop.controller.canSend()}
           onChange={(e) => void switchBackend(e.target.value)}
           style={{ flex: 1, minWidth: 0, fontSize: 12, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4 }}
         >
@@ -158,7 +283,10 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </select>
-        <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        <button aria-label={t('关闭')} onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+      </div>
+      <div data-chat-transient-note role="note" style={{ flex: 'none', padding: '4px 10px', fontSize: 11, lineHeight: 1.4, color: 'var(--vscode-descriptionForeground, #aaa)', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-textBlockQuote-background, var(--vscode-sideBar-background, #252526))' }}>
+        {t('临时会话：关闭后清空；需要保存历史与完整工具审阅，请使用工作台 AI 面板。')}
       </div>
       <div ref={scrollRef} style={{ flex: 1, overflow: 'auto', padding: 10, fontSize: 13, lineHeight: 1.5 }}>
         {log.map((m, i) => (
@@ -171,32 +299,109 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         ))}
         {stream && <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}><b style={{ color: 'var(--vscode-charts-green, #6c6)' }}>{speaker}:</b> {stream}</div>}
       </div>
-      <div style={{ display: 'flex', padding: 8, gap: 8, borderTop: '1px solid var(--vscode-panel-border, #333)' }}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
-          placeholder={busy ? t('运行中…') : t('问点什么，或让它改代码…')}
-          disabled={busy}
-          style={{
-            flex: 1, padding: '4px 8px', fontSize: 13,
-            background: 'var(--vscode-input-background, #3c3c3c)',
-            color: 'var(--vscode-input-foreground, #ddd)',
-            border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4,
-          }}
-        />
-        <button onClick={() => void send()} disabled={busy} style={{ padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)' }}>
-          {t('发送')}
-        </button>
-        {/* F21：停止钮——run 从此可停（真杀尽 desktopAgentAbort 三态；AIPanel 停止钮同款局限在册：claude/aider/mock 臂只停显示）。 */}
-        {busy && (
-          <button
-            onClick={() => void stopRun()}
-            title={t('停止')}
-            style={{ padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-secondaryBackground, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)' }}
-          >
-            ⏹ {t('停止')}
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderTop: '1px solid var(--vscode-panel-border, #333)' }}>
+        {agentStop.state.phase === 'confirming' && (
+          <div role="status" data-workbench-ai-stop-confirming style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{t(AGENT_STOP_CONFIRMING)}</div>
+        )}
+        {agentStop.state.phase === 'unconfirmed' && (
+          <div role="alert" data-workbench-ai-stop-unconfirmed style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--vscode-errorForeground, #f44)' }}>
+            <span style={{ flex: 1 }}>{t(AGENT_STOP_UNCONFIRMED)}</span>
+            <button type="button" data-workbench-ai-stop-retry onClick={() => { void retryStop(); }}
+              style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+              {t(AGENT_STOP_RETRY)}
+            </button>
+          </div>
+        )}
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
+            placeholder={busy ? t('运行中…') : t('问点什么，或让它改代码…')}
+            disabled={busy || !agentStop.controller.canSend()}
+            style={{
+              flex: 1, minWidth: 0, padding: '4px 8px', fontSize: 13,
+              background: 'var(--vscode-input-background, #3c3c3c)',
+              color: 'var(--vscode-input-foreground, #ddd)',
+              border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4,
+            }}
+          />
+          <button onClick={() => void send()} disabled={busy || !agentStop.controller.canSend()} style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)' }}>
+            {t('发送')}
           </button>
+          {/* F21：停止钮——按当前轮次的 sessionId 请求宿主终止进程。 */}
+          {busy && (
+            <button
+              onClick={() => void stopRun()}
+              disabled={agentStop.state.phase === 'confirming'}
+              title={t('停止')}
+              style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-secondaryBackground, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)' }}
+            >
+              ⏹ {t('停止')}
+            </button>
+          )}
+        </div>
+        <div style={composerTokenStyle}>
+          <AgentComposerControls
+            backend={agent?.backend ?? ''}
+            model={agent?.model ?? null}
+            models={agent?.backend === 'opencode' ? models : []}
+            modelsError={agent?.backend === 'opencode' ? modelsError : ''}
+            permissionMode={permissionMode}
+            disabled={busy || !agent || !agentStop.controller.canSend()}
+            attachments={attachments}
+            onAddFile={addFile}
+            onAddPath={addPath}
+            onRemove={remove}
+            onModelChange={(value) => void changeModel(value)}
+            onPermissionChange={(value) => void changePermission(value)}
+            onManageModels={() => { void refreshModels(); setConfigOpen(true); }}
+          />
+        </div>
+        {configOpen && (
+          <div data-workbench-ai-config="" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 7, border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 4, background: 'var(--vscode-sideBarBackground, #252526)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" onClick={() => setConfigOpen(false)}
+                style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+                <span className="codicon codicon-settings" style={{ fontSize: 11, marginRight: 3 }} />{t('API 配置')}
+              </button>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--vscode-descriptionForeground, #aaa)', fontSize: 11 }}>
+                {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : t('模型与连接设置')}
+              </span>
+            </div>
+            {agent && agent.backend !== 'aider' && (
+              <AgentConnectionConfig
+                providers={connection.providers}
+                draft={connection.draft}
+                models={models}
+                modelsError={modelsError}
+                apiKeyPresent={connection.apiKeyPresent}
+                disabled={busy}
+                onDraftChange={connection.setDraft}
+                onTest={connection.test}
+                onSave={connection.save}
+              />
+            )}
+            {agent?.backend === 'aider' && (
+              <>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+                  <span style={{ flex: 'none', color: 'var(--vscode-descriptionForeground, #aaa)' }}>{t('模型')}</span>
+                  <input data-workbench-ai-model="" value={modelDraft} list="vv-chat-oc-models" disabled={busy}
+                    placeholder={t('Aider 模型名或本地端点（留空＝CLI 默认）')}
+                    onChange={(e) => setModelDraft(e.target.value)}
+                    onBlur={() => { if (modelDraft.trim() !== (agent.model ?? '')) void changeModel(modelDraft.trim() || null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+                    style={{ flex: 1, minWidth: 0, padding: '2px 6px', fontSize: 11, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3 }} />
+                </label>
+                <datalist id="vv-chat-oc-models" />
+              </>
+            )}
+          </div>
+        )}
+        {attachmentError && (
+          <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f44)', fontSize: 11, overflowWrap: 'anywhere' }}>
+            {String(attachmentError)}
+          </div>
         )}
       </div>
     </div>
