@@ -12,7 +12,7 @@
 //     实测洗掉 palette 面 39~47 颗/组合（分类读数＝R557 那把一次性命中分类探针・台架产物见当日巡检报告）。
 //     反钉＝r-ux-sweep 的 H-B1 臂（那颗夹具的 covered 记录里 anc 必须为真・旧口径下整臂不点名）。
 const CLICK = 'button, a, [role="button"], [role="menuitem"], input[type="checkbox"], .ide-node, a.card';
-const MODAL = '[role="dialog"], [data-quick-pick], .ide-settings-overlay, .ide-settings-shell, .vv-palette, [data-context-menu]';
+const MODAL = '[role="dialog"], [data-quick-pick], .ide-settings-overlay, .ide-settings-shell, .vv-palette, [data-context-menu], [data-vv-agent-menu]';
 
 // 交进页面执行的判据（函数体⛔ 引用本模块外层——page.evaluate 只序列化函数自己，选择器一律由 opts 递进来）。
 module.exports = function vvSweepOracle(opts) {
