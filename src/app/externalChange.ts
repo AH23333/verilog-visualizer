@@ -27,7 +27,7 @@ import type { PickBoxOptions, QuickPickItem } from './quickInput/quickInputServi
 //
 // 判据来源＝宿主回包的 OS 错误尾注：Rust std 的 io::Error Display 恒带 `(os error N)`，
 // 与系统语言无关（中文 Windows 上消息本体会本地化，编号不会）——所以尺咬编号不咬句子。
-//   os error 2  ＝找不到文件（被删/改名）；os error 5＝拒绝访问（Windows 读目录的形）；
+//   os error 2/3＝路径被删/改名（Unix/Windows 两种编号）；os error 5＝拒绝访问（Windows 读目录的形）；
 //   os error 21＝Is a directory（Unix 读目录的形）；`stream did not contain valid UTF-8`＝
 //   std 自产（域内 .v 变二进制）；宿主自家「是二进制文件」句（readAnyText NUL 探针拒单）与
 //   `[API_TOO_LARGE]`/超帽＝自家产、本地化免疫。⚠ 21 含 "os error 2" 前缀——\b 定界防串咬。
@@ -38,7 +38,7 @@ export function classifyDiskError(whyText: string): DiskErrorKind {
   if (whyText.includes('是二进制文件') || whyText.includes('valid UTF-8')) return 'binary';
   if (whyText.includes('[API_TOO_LARGE]') || whyText.includes('超帽')) return 'tooLarge';
   if (/\bos error 5\b/.test(whyText) || /\bos error 21\b/.test(whyText)) return 'directory';
-  if (/\bos error 2\b/.test(whyText)) return 'deleted';
+  if (/\bos error (2|3)\b/.test(whyText)) return 'deleted';
   return 'unknown';
 }
 

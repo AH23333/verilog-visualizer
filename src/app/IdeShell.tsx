@@ -17,7 +17,7 @@ import {
   QUICKOPEN_MRU_KEY, QUICKOPEN_FILE_CAP, QUICKOPEN_DIR_CAP, type QuickOpenScan,
   mapWithConcurrency, QUICKOPEN_CONCURRENCY,
 } from './quickOpen';
-import { SCAN_DEPTH } from '../../shared/projectScan';   // 深度帽话术（判据正本＝projectScan，⛔ 第二把尺）
+import { integrityDirHit, SCAN_DEPTH } from '../../shared/projectScan';   // 深度帽与完整性入口（判据正本＝projectScan）
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
@@ -2786,6 +2786,11 @@ export default function IdeShell() {
   // 工具卡的「在源码格打开」共用这一颗（⛔ 两处各写一遍格 id/去重＝迟早漂成两种开格）。
   // H 刀的格 id 逻辑原样搬：单实例不靠恒定 id（源码格可多开）而按 params.path 认格。
   const openSource = (path: string, line?: number, opts?: { preview?: boolean }) => {
+    const protectedDir = integrityDirHit(path, false);
+    if (protectedDir) {
+      showNotice(t('「{dir}/」是工具完整性目录，不能当普通文档打开；请在对应功能页查看。', { dir: protectedDir }), { severity: 'warn' });
+      return;
+    }
     if (!api) return;
     // R370：去重按 params.path 认格（⛔ 只认面板 id）——改名 retarget 后面板 id 仍是旧
     // `src:<from>`（dockview 面板 id 只读），改名≠重开；旧名新建同颗文件时 id 撞车（react 层

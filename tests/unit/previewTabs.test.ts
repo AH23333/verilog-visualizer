@@ -86,6 +86,11 @@ describe('B32 ③：接线钉', () => {
     expect(tree).toContain('onDoubleClick={() => onRowDoubleClick(n)}');
     expect(tree).toContain('if (!isDocRel(rel)) onOpenFile(rel);');
   });
+  it('完整性目录在统一开格入口拒入普通编辑器（树／快开／搜索同一颗主人）', () => {
+    expect(shell).toContain('const protectedDir = integrityDirHit(path, false);');
+    expect(shell).toContain('工具完整性目录，不能当普通文档打开');
+    expect(shell.indexOf('const protectedDir = integrityDirHit(path, false);')).toBeLessThan(shell.indexOf('const existing = api.panels.find'));
+  });
   it('编译源码节同口径（4-①：三节共用一颗 UnifiedTree——预览臂逐节递，⛔ 只给资源管理器）', () => {
     // 旧形＝legacy 平铺树在壳里手写 `openSource(id.slice(4), …, { preview: true })`；4-① 后三节都是
     //  UnifiedTree 的过滤实例，activate 预览／行双击转正的编排全住树侧（上一格已钉），壳只逐节递臂。

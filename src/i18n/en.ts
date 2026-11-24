@@ -844,6 +844,7 @@ export const EN: Record<string, string> = {
   '未知后端': 'unknown backend',
   '换后端': 'switch backend',
   '在读…': 'reading…',
+  '「{dir}/」是工具完整性目录，不能当普通文档打开；请在对应功能页查看。': '"{dir}/" is a tool integrity directory and cannot be opened as a regular document. Use its dedicated feature page instead.',
   '本机没找到': 'not on this machine',
   '本机没找到 {bin}（或设 {env}）': "{bin} (or set {env}) wasn't found on this machine",
   '已切到 {name}（本窗口内有效）': 'switched to {name} (this window only)',

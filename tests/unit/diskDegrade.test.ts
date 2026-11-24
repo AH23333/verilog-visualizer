@@ -19,9 +19,10 @@ const read = (p: string): string => {
 const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
 describe('classifyDiskError：读腿炸的三态判定（尺咬 os error 编号，⛔ 咬本地化句子）', () => {
-  it('①被删＝os error 2（Windows/Unix 两种本体同一编号）', () => {
+  it('①被删＝os error 2/3（Windows/Unix 两种编号；含构建目录消失竞速）', () => {
     expect(classifyDiskError('[API_HANDLER_ERROR] 读 top.v 失败: The system cannot find the file specified. (os error 2)')).toBe('deleted');
     expect(classifyDiskError('[API_HANDLER_ERROR] 读 top.v 失败: No such file or directory (os error 2)')).toBe('deleted');
+    expect(classifyDiskError('[API_NOT_FOUND] childrenOf 读不到 target/debug/.fingerprint（系统找不到指定的路径。 (os error 3)）')).toBe('deleted');
   });
   it('②换成目录＝os error 5（Windows 拒访问）/ 21（Unix Is a directory）', () => {
     expect(classifyDiskError('[API_HANDLER_ERROR] 读 a.json 失败: Access is denied. (os error 5)')).toBe('directory');
