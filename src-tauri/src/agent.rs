@@ -10,10 +10,12 @@
  * 子进程自己发了 done 就不再补终态（防双 done），逻辑照搬扩展壳的 `doneReceived` 守卫。
  */
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -31,8 +33,7 @@ pub struct AgentConfig {
     pub backend: AgentBackend,
     pub model: Option<String>,
     pub api_key: Option<String>,
-    /// 2026-11-23 用户报障②：自定义网关 URL（claude 臂吃 ANTHROPIC_BASE_URL 官方 env；
-    ///  其他后端不消费＝effective 面照实，⛔ 摆了不收的那族＝#121 反面）。
+    /// Claude 吃 ANTHROPIC_BASE_URL；opencode 把它折进 vv-custom provider 的 baseURL。
     pub base_url: Option<String>,
     /// ⚠ 这里**没有** `command`（R200／#139 摘掉的）：那颗此前由 `host.agentConfig` 的线上实参填，
     /// 再原样交给 `Command::new`＝任何能 postMessage 的 webview 一发 `agentConfig{command:"…exe"}` ＋
@@ -52,7 +53,7 @@ static CURRENT: Mutex<Vec<(PathBuf, AgentConfig)>> = Mutex::new(Vec::new());
 /// R5：这颗根上按过的那颗（别根的槽⛔ 串门；换根回来槽还在——「⛔ 每轮追问」的口径不动）。
 fn picked_at(root: &std::path::Path) -> Option<AgentConfig> {
     CURRENT.lock().unwrap_or_else(|p| p.into_inner())
-        .iter().find(|(r, _)| r == root).map(|(_, c)| c.clone())
+        .iter().rev().find(|(r, _)| r == root).map(|(_, c)| c.clone())
 }
 
 /// F1（P2-1·设计稿 §4.1）：stream-json → AgentEvent 翻译层（**只做加法**：已有六型语义一字不改；
@@ -370,6 +371,32 @@ pub(crate) fn fence_for(text: &str) -> String {
     "`".repeat(n)
 }
 
+const CONTEXT_REF_CAP: usize = 20;
+
+fn normalize_context_refs(ctx: &Value) -> Vec<(String, &'static str)> {
+    let mut refs = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let Some(items) = ctx.get("refs").and_then(Value::as_array) else { return refs; };
+    for item in items {
+        let Some(path) = item.get("path").and_then(Value::as_str) else { continue; };
+        let Some(kind) = item.get("kind").and_then(Value::as_str) else { continue; };
+        if kind != "file" && kind != "dir" { continue; }
+        let path = path.trim().replace('\\', "/");
+        if path.is_empty() || path.starts_with('/') || path.as_bytes().get(1) == Some(&b':')
+            || path.chars().any(|c| c.is_control() || c == '\u{2028}' || c == '\u{2029}') { continue; }
+        let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
+        if segments.is_empty() || segments.iter().any(|s| *s == "..") { continue; }
+        if segments.iter().any(|s| s.eq_ignore_ascii_case(".git") || s.eq_ignore_ascii_case(".vv")) { continue; }
+        let path = segments.join("/");
+        if path.starts_with('/') || crate::protocol::is_credential_path(&path) { continue; }
+        if seen.insert((kind.to_string(), path.clone())) {
+            refs.push((path, if kind == "file" { "文件" } else { "目录" }));
+            if refs.len() >= CONTEXT_REF_CAP { break; }
+        }
+    }
+    refs
+}
+
 pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
     if !ctx.is_object() { return None; }
     let mut lines: Vec<String> = Vec::new();
@@ -400,6 +427,12 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
                 }
             }
         }
+    }
+
+    let refs = normalize_context_refs(ctx);
+    if !refs.is_empty() {
+        lines.push(format!("用户指定上下文：{}", refs.iter().map(|(path, kind)| format!("{kind} {path}")).collect::<Vec<_>>().join(" / ")));
+        summary.push(format!("用户指定 {} 项", refs.len()));
     }
 
     let tree = ctx.get("tree").filter(|t| t.is_object());
@@ -546,9 +579,10 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
     let cfg = args.get("config").cloned().unwrap_or(Value::Null);
     // R（2026-11-23 用户报障②）：merge 语义——**缺席＝继承旧槽、显式 null＝清、有值＝设**。
     //  旧形整槽顶换：UI 三输入（模型/key/URL）任何一发只带自己那颗就会抹掉其余两颗＝字段互擦。
-    //  换后端的"清"语义交回调用方显式 null（AIPanel switchBackend 已随迁），这里⛔ 猜。
+    //  按 backend 分槽（2026-11-23 主控令）：继承源＝同 (root, backend) 的旧槽——切走再切回，
+    //  那颗后端自己的模型/key/URL/权限档原样回退（内存面，⛔ 落盘）；新后端没配过＝全默认。
     let mut slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
-    let prev = slots.iter().find(|(r, _)| r == root).map(|(_, c)| c.clone());
+    let prev = slots.iter().rev().find(|(r, c)| r == root && c.backend.id() == backend.id()).map(|(_, c)| c.clone());
     let inherit = |k: &str, get: fn(&AgentConfig) -> Option<String>| -> Option<String> {
         match cfg.get(k) {
             None => prev.as_ref().and_then(|p| get(p)),
@@ -560,7 +594,7 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
     let base_url = inherit("baseUrl", |c| c.base_url.clone());
     let permission_mode = inherit("permissionMode", |c| c.permission_mode.clone());
     // R5：按根记账——上面的拒单都 return 了，落到这里＝验证全过才动槽（拒单⛔ 留下「半个配置」）。
-    slots.retain(|(r, _)| r != root);
+    slots.retain(|(r, c)| !(r == root && c.backend.id() == backend.id()));
     slots.push((root.to_path_buf(), AgentConfig { backend, model, api_key, base_url, permission_mode }));
     Ok(())
 }
@@ -695,7 +729,7 @@ pub fn availability_rows_with(
 }
 
 /// `status.agent` 的那一段（#115：屏幕上那句"AI 助手"从此有真值可念）。
-/// ⚠ ⛔ 报 `apiKey` 的值，只报"填了没有"（与 `argsDigest` 同一条底线：形状可记，原值⛔）。
+/// ⚠ ⛔ 报 `apiKey` 的值，只报"填了没有"；`permissionMode` 只回档名（与 `argsDigest` 同一条底线：形状可记，原值⛔）。
 pub fn readout(root: &std::path::Path) -> Value {
     readout_of(Some(&effective(root)))
 }
@@ -703,22 +737,25 @@ pub fn readout(root: &std::path::Path) -> Value {
 /// 拆开这一层是⛔ 为了好看，是为了⛔ 碰全局：`CURRENT` 一被测试写，同进程并行的另一臂就会读到别人的配置
 /// （束8 那颗 `LOST` 计数器同一副脸，那一族的处理办法就是"共享状态留给运行期，判据做成纯函数"）。
 pub fn readout_of(cfg: Option<&AgentConfig>) -> Value {
-    let (backend, model, key_present, base_url) = match cfg {
+    let (backend, model, key_present, base_url, permission_mode) = match cfg {
         Some(c) => (
             c.backend.id(),
             c.model.clone(),
             c.api_key.as_ref().map(|k| !k.trim().is_empty()).unwrap_or(false),
             // URL 不是秘密（端点地址本就可示人）——回显给面板做草稿底；key ⛔ 回显只报在场。
             c.base_url.clone(),
+            // 权限档名可回显；有效档位/未知值回落仍由 agent_posture 独家决定，这里不另造映射。
+            c.permission_mode.clone(),
         ),
         // ⛔ 有人 configure 过＝跑的就是默认那颗 mock（那颗"没设"⛔ 等于"没在答"——面板要说的是这颗，⛔ 空着）
-        None => ("mock", None, false, None),
+        None => ("mock", None, false, None, None),
     };
     json!({
         "backend": backend,
         "model": model,
         "apiKeyPresent": key_present,
         "baseUrl": base_url,
+        "permissionMode": permission_mode,
         "rows": availability_rows_with(|k| std::env::var(k).ok(), std::env::var("PATH").ok(), |p| std::path::Path::new(p).exists(), cfg!(windows)),
     })
 }
@@ -830,6 +867,96 @@ fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> (Vec<String>, Option<PathB
     )
 }
 
+struct ActiveRun {
+    cancelled: AtomicBool,
+    completed: AtomicBool,
+    child: Mutex<Option<Child>>,
+    #[cfg(windows)]
+    job: Mutex<Option<Arc<crate::process::JobGuard>>>,
+}
+
+impl ActiveRun {
+    fn attach(&self, child: Child, #[cfg(windows)] job: Option<Arc<crate::process::JobGuard>>) {
+        #[cfg(windows)]
+        self.job.lock().unwrap_or_else(|p| p.into_inner()).clone_from(&job);
+        self.child.lock().unwrap_or_else(|p| p.into_inner()).replace(child);
+    }
+
+    fn wait(&self) -> Option<std::process::ExitStatus> {
+        loop {
+            let mut slot = self.child.lock().unwrap_or_else(|p| p.into_inner());
+            let Some(child) = slot.as_mut() else { return None };
+            match child.try_wait() {
+                Ok(Some(status)) => { slot.take(); return Some(status); }
+                Ok(None) => drop(slot),
+                Err(_) => return None,
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    fn terminate(&self) {
+        let child = self.child.lock().unwrap_or_else(|p| p.into_inner()).take();
+        #[cfg(windows)]
+        {
+            let job = self.job.lock().unwrap_or_else(|p| p.into_inner()).take();
+            if let Some(job) = job {
+                let _ = job.terminate_tree_and_wait(1000);
+                return;
+            }
+        }
+        if let Some(mut child) = child {
+            let _ = child.kill();
+        }
+    }
+}
+
+static ACTIVE_RUNS: std::sync::LazyLock<Mutex<HashMap<String, Arc<ActiveRun>>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+struct ActiveRunGuard {
+    session_id: String,
+    run: Arc<ActiveRun>,
+}
+
+impl Drop for ActiveRunGuard {
+    fn drop(&mut self) {
+        self.run.completed.store(true, Ordering::SeqCst);
+        let mut runs = ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner());
+        if runs.get(&self.session_id).is_some_and(|r| Arc::ptr_eq(r, &self.run)) {
+            runs.remove(&self.session_id);
+        }
+    }
+}
+
+fn active_run_insert(session_id: &str) -> Arc<ActiveRun> {
+    let run = Arc::new(ActiveRun {
+        cancelled: AtomicBool::new(false),
+        completed: AtomicBool::new(false),
+        child: Mutex::new(None),
+        #[cfg(windows)]
+        job: Mutex::new(None),
+    });
+    ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).insert(session_id.to_string(), run.clone());
+    run
+}
+
+pub fn abort_run(session_id: &str) -> bool {
+    let run = ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).get(session_id).cloned();
+    let Some(run) = run else { return false };
+    run.cancelled.store(true, Ordering::SeqCst);
+    // 直接臂的桥审批只有子进程 PID，无法安全归属到会话；停止时按拒绝结算，避免放行后继续写盘。
+    let _ = crate::approval::deny_all_pending();
+    run.terminate();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1500);
+    while !run.completed.load(Ordering::SeqCst) {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() { return false; }
+        std::thread::sleep(left.min(std::time::Duration::from_millis(20)));
+    }
+    true
+}
+
 /// 跑一轮 agent：spawn 子进程、流式解析 NDJSON、逐事件 emit。不阻塞调用方（detach 一个线程）。
 pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     let session_id = args.get("sessionId").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -895,7 +1022,12 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 oc_args["ocModel"] = json!(m);
             }
         }
-        crate::agent_oc::run(app, cwd, oc_args);
+        let custom_api = cfg.api_key.as_deref().is_some_and(|s| !s.trim().is_empty())
+            || cfg.base_url.as_deref().is_some_and(|s| !s.trim().is_empty());
+        if custom_api && cfg.model.as_deref().unwrap_or("").trim().is_empty() {
+            oc_args["ocModel"] = json!("vv-custom/default");
+        }
+        crate::agent_oc::run(app, cwd, oc_args, cfg);
         return;
     }
 
@@ -1016,7 +1148,10 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         Some("⚠ 本轮 agent 放开在跑（claude＝bypassPermissions，aider＝--yes-always）：原生工具不做任何安全确认——它若用原生 Write/Bash 改文件，既不过桥的闸、也⛔ 进 .vv/audit 那本账（桥上的只读注册表照有账，但它⛔ 必经）。".to_string())
     };
 
+    let active_run = active_run_insert(&session_id);
     thread::spawn(move || {
+        let _run_guard = ActiveRunGuard { session_id: session_id.clone(), run: active_run.clone() };
+        if active_run.cancelled.load(Ordering::SeqCst) { return; }
         if let Some(line) = posture_line {
             let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id.clone(),
@@ -1074,7 +1209,13 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         }
 
         match command.spawn() {
-            Ok(mut child) => {
+            Ok(child) => {
+                if active_run.cancelled.load(Ordering::SeqCst) {
+                    let mut child = child;
+                    let _ = child.kill();
+                    return;
+                }
+                let mut child = child;
                 let stdout = child.stdout.take();
                 let stderr = child.stderr.take();
                 let app2 = app.clone();
@@ -1093,6 +1234,11 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                         None
                     }
                 };
+                active_run.attach(child, #[cfg(windows)] job.clone());
+                if active_run.cancelled.load(Ordering::SeqCst) {
+                    active_run.terminate();
+                    return;
+                }
                 // R9：watchdog 共享账——「最后输出时刻」读循环每行拨表（OverCap 也是活动证据）；
                 // done/finished 让 watchdog 终态拍内收手；tripped 拦 close 兜底双发（watchdog 的
                 // error 就是终态，⛔ 同一轮再补一句「异常退出」）。
@@ -1106,11 +1252,14 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                     let done_w = std::sync::Arc::clone(&done_flag);
                     let finished_w = std::sync::Arc::clone(&finished);
                     let tripped_w = std::sync::Arc::clone(&tripped);
+                    let active_w = std::sync::Arc::clone(&active_run);
                     let app_w = app.clone();
                     let sid_w = session_id.clone();
                     std::thread::spawn(move || {
                         let started = std::time::Instant::now();
                         loop {
+                            if done_w.load(Ordering::Relaxed) || finished_w.load(Ordering::Relaxed)
+                                || active_w.cancelled.load(Ordering::SeqCst) { break; }
                             std::thread::sleep(std::time::Duration::from_millis(WATCHDOG_TICK_MS));
                             let idle = (unix_now_secs() - last_output_w.load(std::sync::atomic::Ordering::Relaxed)).max(0) as u64;
                             // 判据在纯函数里（行为测试在测试模块）——软帽带审批感知
@@ -1215,14 +1364,15 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 // 崩溃/被杀/CLI 不存在（从没发过 done）被报成「成功完成」，前端只看到一场
                 // 静默的空对话。现在取真 status：成功才补 done，失败补 error 让上层 reject，
                 // 并把真实退出码（取不到信号终止时给 -1）带在话里。
-                let status = child.wait().ok();
+                let status = active_run.wait();
                 // R9：进程已终——watchdog 收摊（⛔ 这之后再触发收口/发终态）。
                 finished.store(true, std::sync::atomic::Ordering::Relaxed);
+                let cancelled = active_run.cancelled.load(Ordering::SeqCst);
                 let exit_code = status.and_then(|s| s.code()).unwrap_or(-1);
                 let success = status.map(|s| s.success()).unwrap_or(false);
                 // R7：每轮一颗的桥配置档收走（TEMP ⛔ 积尸——档里写着管名；子进程已退出＝它不会再读）。
                 if let Some(f) = &mcp_cfg_file { let _ = std::fs::remove_file(f); }
-                if !done && !tripped.load(std::sync::atomic::Ordering::Relaxed) {
+                if !done && !cancelled && !tripped.load(std::sync::atomic::Ordering::Relaxed) {
                     if success {
                         let _ = app2.emit(
                             "vvh-message",
@@ -1245,6 +1395,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
                 let hint = spawn_failure_hint(&e);
                 // R7：spawn 失败＝claude 从没读到这份档——当场收走（⛔ 等 TEMP 自清）。
                 if let Some(f) = &mcp_cfg_file { let _ = std::fs::remove_file(f); }
+                if active_run.cancelled.load(Ordering::SeqCst) { return; }
                 let _ = app.emit(
                     "vvh-message",
                     json!({ "vvh": "push", "op": "agent", "event": { "sessionId": session_id, "type": "error", "message": format!("启动 agent 失败: {e}——{hint}") } }),
@@ -1252,6 +1403,341 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             }
         }
     });
+}
+
+/// 远端连接探针只经 stdin 收配置；密钥与端点不进 argv、日志或回包。
+/// Node 复用桌面既有运行时、系统代理和证书环境，Rust 只负责硬帽与安全结果收敛。
+const AGENT_CONNECTION_PROBE: &str = r#"
+'use strict';
+const CAP = 1024 * 1024;
+const signal = AbortSignal.timeout(12000);
+let finished = false;
+function emit(value) {
+  if (finished) return;
+  finished = true;
+  process.stdout.write(JSON.stringify(value), () => process.exit(0));
+}
+function fail(kind, status = 0) { return { ok: false, status, kind }; }
+function text(value, name, max) {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw new Error('invalid_config');
+  if (/[\u0000-\u001f\u007f]/.test(value)) throw new Error(name === 'apiKey' ? 'invalid_key' : (name === 'baseUrl' ? 'invalid_url' : 'invalid_model'));
+  const s = value.trim();
+  if (s.length > max) throw new Error('invalid_config');
+  return s;
+}
+function endpoints(raw, backend) {
+  if (!raw || /[\u0000-\u0020\u007f\\?#]/.test(raw)) throw new Error('invalid_url');
+  let u;
+  try { u = new URL(raw); } catch { throw new Error('invalid_url'); }
+  if (u.protocol !== 'https:' || !u.hostname || u.username || u.password || u.search || u.hash) throw new Error('invalid_url');
+  if (/%(?:00|0a|0d|5c)/i.test(u.pathname)) throw new Error('invalid_url');
+  let p = u.pathname.replace(/\/+$/, '');
+  if (backend === 'claude') {
+    p = p.replace(/\/(?:v1\/)?messages$/, '').replace(/\/v1$/, '');
+    return { base: u.origin + p, origin: u.origin, messages: u.origin + p + '/v1/messages' };
+  }
+  p = p.replace(/\/(?:models|chat\/completions)$/, '');
+  return { base: u.origin + p, origin: u.origin, models: u.origin + p + '/models', chat: u.origin + p + '/chat/completions' };
+}
+async function body(res) {
+  if (!res.body) return { json: null, tooLarge: false };
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0, s = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      bytes += value.length;
+      if (bytes > CAP) { await reader.cancel(); return { json: null, tooLarge: true }; }
+      s += decoder.decode(value, { stream: true });
+    }
+    s += decoder.decode();
+  } catch { return { json: null, tooLarge: false, readError: true }; }
+  try { return { json: JSON.parse(s), tooLarge: false }; }
+  catch { return { json: null, tooLarge: false }; }
+}
+async function call(url, init) {
+  let res;
+  try { res = await fetch(url, { ...init, redirect: 'manual', signal }); }
+  catch (e) {
+    if (signal.aborted || e?.name === 'TimeoutError') return fail('timeout');
+    const code = String(e?.cause?.code || '');
+    return fail(/CERT|TLS|SELF_SIGNED|ALTNAME|VERIFY/.test(code) ? 'tls' : 'network');
+  }
+  const status = res.status;
+  if (status >= 300 && status < 400) { try { await res.body?.cancel(); } catch {} return fail('redirect', status); }
+  if (status < 200 || status >= 300) { try { await res.body?.cancel(); } catch {} return fail('http', status); }
+  return { kind: 'body', status, ...(await body(res)) };
+}
+function modelList(json, secrets) {
+  const rows = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.models) ? json.models : null);
+  if (!rows) return null;
+  const out = [], seen = new Set();
+  for (const row of rows) {
+    const id = typeof row === 'string' ? row : (typeof row?.id === 'string' ? row.id : row?.name);
+    if (typeof id !== 'string') continue;
+    const s = id.trim();
+    if (!s || s.length > 200 || /[\u0000-\u001f\u007f]/.test(s)) continue;
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || secrets.some((x) => x && s.includes(x))) continue;
+    if (!seen.has(s)) { seen.add(s); out.push(s); }
+  }
+  if (rows.length && !out.length) return null;
+  return out.sort().slice(0, 100);
+}
+function validClaude(json) { return json?.type === 'message' && Array.isArray(json.content); }
+function validChat(json) {
+  if (!Array.isArray(json?.choices) || !json.choices.length) return false;
+  return json.choices.some((c) => c && (typeof c.message === 'object' && c.message !== null || typeof c.text === 'string'));
+}
+async function probe(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid_config');
+  const backend = input.backend;
+  if (backend !== 'claude' && backend !== 'opencode') throw new Error('invalid_backend');
+  if ('command' in input || (input.config !== undefined && (!input.config || typeof input.config !== 'object' || Array.isArray(input.config)))) throw new Error('invalid_config');
+  const c = input.config || {};
+  if (c.permissionMode !== undefined && c.permissionMode !== null && typeof c.permissionMode !== 'string') throw new Error('invalid_config');
+  const model = text(c.model, 'model', 512);
+  const apiKey = text(c.apiKey, 'apiKey', 8192);
+  const rawBase = text(c.baseUrl, 'baseUrl', 4096);
+  if (backend === 'claude' && !apiKey) throw new Error('api_key_required');
+  if (backend === 'claude' && !model) throw new Error('model_required');
+  if (backend === 'opencode' && !rawBase) throw new Error('base_url_required');
+  const ep = endpoints(rawBase || 'https://api.anthropic.com', backend);
+  const jsonHeaders = { 'content-type': 'application/json' };
+  if (backend === 'claude') {
+    const r = await call(ep.messages, { method: 'POST', headers: { ...jsonHeaders, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] }) });
+    if (r.kind !== 'body') return r;
+    if (r.readError) return fail('network', r.status);
+    if (r.tooLarge) return fail('body_too_large', r.status);
+    return validClaude(r.json) ? { ok: true, status: r.status, kind: 'claude' } : fail('protocol', r.status);
+  }
+  const auth = apiKey ? { authorization: 'Bearer ' + apiKey } : {};
+  const listed = await call(ep.models, { method: 'GET', headers: auth });
+  if (listed.kind === 'http' && [404, 405, 501].includes(listed.status)) {
+    if (!model) return fail('model_required', listed.status);
+    const r = await call(ep.chat, { method: 'POST', headers: { ...jsonHeaders, ...auth }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1, stream: false }) });
+    if (r.kind !== 'body') return r;
+    if (r.readError) return fail('network', r.status);
+    if (r.tooLarge) return fail('body_too_large', r.status);
+    return validChat(r.json) ? { ok: true, status: r.status, kind: 'chat' } : fail('protocol', r.status);
+  }
+  if (listed.kind !== 'body') return listed;
+  if (listed.readError) return fail('network', listed.status);
+  if (listed.tooLarge) return fail('body_too_large', listed.status);
+  const models = modelList(listed.json, [apiKey, rawBase, ep.base, ep.origin]);
+  if (models === null) {
+    if (!model) return fail('model_required', listed.status);
+    const r = await call(ep.chat, { method: 'POST', headers: { ...jsonHeaders, ...auth }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1, stream: false }) });
+    if (r.kind !== 'body') return r;
+    if (r.readError) return fail('network', r.status);
+    if (r.tooLarge) return fail('body_too_large', r.status);
+    return validChat(r.json) ? { ok: true, status: r.status, kind: 'chat' } : fail('protocol', r.status);
+  }
+  return { ok: true, status: listed.status, kind: 'models', models };
+}
+(async () => {
+  let raw = '';
+  for await (const chunk of process.stdin) {
+    raw += chunk;
+    if (raw.length > 32768) return emit(fail('invalid_config'));
+  }
+  let input;
+  try { input = JSON.parse(raw); } catch { return emit(fail('invalid_config')); }
+  try { emit(await probe(input)); } catch (e) { emit(fail(e?.message || 'probe_failed')); }
+})().catch(() => emit(fail('probe_failed')));
+"#;
+
+const AGENT_CONNECTION_HARD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(14);
+
+struct ConnectionInput {
+    backend: String,
+    model: String,
+    api_key: String,
+    base_url: String,
+}
+
+fn connection_config_string(cfg: &Value, key: &str, max: usize) -> Result<String, &'static str> {
+    match cfg.get(key) {
+        None | Some(Value::Null) => Ok(String::new()),
+        Some(Value::String(s)) => {
+            if s.chars().any(char::is_control) {
+                return Err(match key {
+                    "apiKey" => "invalid_key",
+                    "baseUrl" => "invalid_url",
+                    _ => "invalid_model",
+                });
+            }
+            let s = s.trim();
+            if s.len() > max { return Err("invalid_config"); }
+            Ok(s.to_string())
+        }
+        Some(_) => Err("invalid_config"),
+    }
+}
+
+fn parse_connection_input(backend: &str, config: &Value) -> Result<ConnectionInput, &'static str> {
+    if backend != "claude" && backend != "opencode" { return Err("invalid_backend"); }
+    let cfg = config.as_object().ok_or("invalid_config")?;
+    if cfg.contains_key("command") { return Err("invalid_config"); }
+    if let Some(v) = cfg.get("permissionMode") {
+        if !v.is_null() && !v.is_string() { return Err("invalid_config"); }
+    }
+    let model = connection_config_string(config, "model", 512)?;
+    let api_key = connection_config_string(config, "apiKey", 8192)?;
+    let base_url = connection_config_string(config, "baseUrl", 4096)?;
+    if backend == "claude" && api_key.is_empty() { return Err("api_key_required"); }
+    if backend == "claude" && model.is_empty() { return Err("model_required"); }
+    if backend == "opencode" && base_url.is_empty() { return Err("base_url_required"); }
+    Ok(ConnectionInput { backend: backend.to_string(), model, api_key, base_url })
+}
+
+fn connection_failure(kind: &str, status: u16) -> Value {
+    let message = match kind {
+        "invalid_backend" => "仅支持 claude 或 opencode 后端。".to_string(),
+        "invalid_config" => "连接配置格式无效。".to_string(),
+        "api_key_required" => "Claude 连接测试需要 API 密钥。".to_string(),
+        "base_url_required" => "OpenAI 兼容连接测试需要 HTTPS 服务地址。".to_string(),
+        "model_required" => "该连接测试需要指定模型。".to_string(),
+        "invalid_url" => "仅支持有效 HTTPS 地址，且不得包含凭据、查询参数或片段。".to_string(),
+        "invalid_key" => "API 密钥含有无效字符。".to_string(),
+        "invalid_model" => "模型名称含有无效字符或超出长度限制。".to_string(),
+        "timeout" => "连接测试超时，请检查网络、代理或服务响应。".to_string(),
+        "network" => "无法连接到远端服务，请检查网络、代理或证书配置。".to_string(),
+        "tls" => "远端 TLS 证书校验失败，请检查证书配置。".to_string(),
+        "redirect" => "远端返回重定向；为防止凭据泄露，测试不会跟随。".to_string(),
+        "body_too_large" => "远端响应超过连接测试的大小限制。".to_string(),
+        "protocol" => "远端响应格式不符合该 API 协议。".to_string(),
+        "runtime_unavailable" => "无法启动内置 Node 连接测试运行时。".to_string(),
+        "probe_failed" => "连接测试进程失败。".to_string(),
+        "http" => match status {
+            401 | 403 => format!("认证失败（HTTP {status}），请检查 API 密钥。"),
+            429 => format!("请求受限（HTTP {status}），请稍后重试。"),
+            500..=599 => format!("远端服务错误（HTTP {status}）。"),
+            _ => format!("远端拒绝连接测试（HTTP {status}）。"),
+        },
+        _ => "连接测试返回了无效结果。".to_string(),
+    };
+    json!({ "ok": false, "status": status, "message": message })
+}
+
+fn sanitize_connection_models(value: &Value, input: &ConnectionInput) -> Vec<String> {
+    let Some(rows) = value.as_array() else { return Vec::new(); };
+    let mut models = Vec::new();
+    for row in rows {
+        let Some(id) = row.as_str() else { continue; };
+        let id = id.trim();
+        if id.is_empty() || id.chars().count() > 200 || id.chars().any(char::is_control) { continue; }
+        if id.contains("://") || (!input.api_key.is_empty() && id.contains(&input.api_key))
+            || (!input.base_url.is_empty() && id.contains(&input.base_url)) { continue; }
+        if !models.iter().any(|m| m == id) { models.push(id.to_string()); }
+    }
+    models.sort();
+    models.truncate(100);
+    models
+}
+
+fn connection_result(raw: &Value, input: &ConnectionInput) -> Value {
+    let kind = raw.get("kind").and_then(Value::as_str).unwrap_or("invalid_response");
+    let status = raw.get("status").and_then(Value::as_u64).filter(|s| *s <= 599).unwrap_or(0) as u16;
+    let success = matches!(kind, "claude" | "chat" | "models");
+    if success && !(200..300).contains(&status) { return connection_failure("invalid_response", status); }
+    if kind == "models" && !raw.get("models").is_some_and(Value::is_array) {
+        return connection_failure("invalid_response", status);
+    }
+    match kind {
+        "claude" => json!({ "ok": true, "status": status, "message": "Claude Messages API 连接成功。" }),
+        "chat" => json!({ "ok": true, "status": status, "message": "连接成功（已通过最小对话请求验证）。" }),
+        "models" => {
+            let models = sanitize_connection_models(raw.get("models").unwrap_or(&Value::Null), input);
+            let message = if models.is_empty() { "连接成功，端点未返回可用模型。" } else { "连接成功，已读取模型列表。" };
+            json!({ "ok": true, "status": status, "message": message, "models": models })
+        }
+        _ => connection_failure(kind, status),
+    }
+}
+
+fn stop_connection_child(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn run_connection_probe_with(
+    backend: String,
+    config: Value,
+    node: String,
+    hard_timeout: std::time::Duration,
+    extra_env: &[(&str, &str)],
+) -> Value {
+    let input = match parse_connection_input(&backend, &config) {
+        Ok(input) => input,
+        Err(kind) => return connection_failure(kind, 0),
+    };
+    let payload = json!({
+        "backend": input.backend,
+        "config": { "model": input.model, "apiKey": input.api_key, "baseUrl": input.base_url }
+    }).to_string();
+    let mut command = Command::new(node);
+    command.arg("-e").arg(AGENT_CONNECTION_PROBE)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .env("NODE_USE_ENV_PROXY", "1");
+    for (key, value) in extra_env { command.env(key, value); }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(_) => return connection_failure("runtime_unavailable", 0),
+    };
+    let Some(mut stdin) = child.stdin.take() else {
+        stop_connection_child(&mut child);
+        return connection_failure("probe_failed", 0);
+    };
+    if stdin.write_all(payload.as_bytes()).is_err() {
+        drop(stdin);
+        stop_connection_child(&mut child);
+        return connection_failure("probe_failed", 0);
+    }
+    drop(stdin);
+    let reader = child.stdout.take().map(|out| thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = out.take(64 * 1024).read_to_end(&mut bytes);
+        bytes
+    }));
+    let started = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {}
+            Err(_) => {
+                stop_connection_child(&mut child);
+                return connection_failure("probe_failed", 0);
+            }
+        }
+        if started.elapsed() >= hard_timeout {
+            stop_connection_child(&mut child);
+            let _ = reader.map(std::thread::JoinHandle::join);
+            return connection_failure("timeout", 0);
+        }
+        thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let bytes = reader.and_then(|handle| handle.join().ok()).unwrap_or_default();
+    if !status.success() { return connection_failure("probe_failed", 0); }
+    let Ok(raw) = serde_json::from_slice::<Value>(&bytes) else {
+        return connection_failure("invalid_response", 0);
+    };
+    connection_result(&raw, &input)
+}
+
+/// 发真实远端 HTTPS 请求；本地 agent/sidecar 是否 ready 与本结果无关。
+#[tauri::command(async)]
+pub async fn agent_test_connection(backend: String, config: Value) -> Value {
+    tauri::async_runtime::spawn_blocking(move || {
+        run_connection_probe_with(backend, config, node_bin(), AGENT_CONNECTION_HARD_TIMEOUT, &[])
+    }).await.unwrap_or_else(|_| connection_failure("probe_failed", 0))
 }
 
 #[cfg(test)]
@@ -1352,6 +1838,27 @@ mod tests {
         let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
         assert!(src.contains("prompt = format!(\"{prompt}\\n\\n{block}\")"), "现场块没拼进 prompt 尾部");
         assert!(src.contains("⚙ 现场随行："), "⚙ 回执句失踪（随行要念出来——⛔ 悄悄带数据出屏）");
+    }
+
+    #[test]
+    fn direct_backends_render_only_safe_explicit_refs() {
+        let out = format_context_block(&json!({
+            "focus": {"path":"top.v","selection":null},
+            "refs": [
+                {"path":"src\\top.v","kind":"file"},
+                {"path":"src/top.v","kind":"file"},
+                {"path":"src/rtl","kind":"dir"},
+                {"path":"../secret","kind":"file"},
+                {"path":"C:/secret","kind":"file"},
+                {"path":".git/config","kind":"file"},
+                {"path":".vv/api.json","kind":"file"},
+                {"path":".env","kind":"file"}
+            ],
+            "tree": {"files":["a.v"],"truncated":false,"truncatedBy":null}
+        })).expect("合法显式引用要出块");
+        assert_eq!(out.0, "[工作现场·随行]\n当前文件：top.v\n用户指定上下文：文件 src/top.v / 目录 src/rtl\n工程文件 1 颗：\na.v");
+        assert_eq!(out.1, "当前文件 top.v・用户指定 2 项・工程树 1 颗");
+        assert_eq!(format_context_block(&json!({"refs":[{"path":"../secret","kind":"file"}]})), None);
     }
 
     /// F1（P2-1）：stream-json 翻译层的六族格＋护栏三格。样例流逐行喂 translate_stream_line，
@@ -1798,6 +2305,28 @@ mod tests {
     /// 2026-11-23 用户报障②（AI 面板厂商/URL/key）：set_config 的 merge 语义判据——
     /// **缺席＝继承旧槽、显式 null＝清、有值＝设**。旧形整槽顶换＝UI 三输入（模型/key/URL）
     /// 任何一发只带自己那颗会把其余两颗抹掉（字段互擦），接不成多输入面。
+    /// 2026-11-23 主控令・按 backend 内存配置回退：切走再切回＝那颗后端自己的配置原样回来。
+#[test]
+fn configuration_falls_back_per_backend() {
+    let root = std::env::temp_dir().join(format!("vv-bk-{}-{}", std::process::id(), crate::audit::trace_id()));
+    CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+    assert!(set_config(&root, serde_json::json!({ "backend": "claude", "config": { "model": "opus", "apiKey": "sk-claude" } })).is_ok());
+    assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": { "baseUrl": "https://ds.test/v1" } })).is_ok());
+    // 切回 claude 只动权限档：model/key 该从 claude 自己的旧槽回退（⛔ 被 opencode 的轮次抹掉）。
+    assert!(set_config(&root, serde_json::json!({ "backend": "claude", "config": { "permissionMode": "plan" } })).is_ok());
+    let c = picked_at(&root).expect("槽要在");
+    assert_eq!(c.backend.id(), "claude");
+    assert_eq!(c.model.as_deref(), Some("opus"), "按 backend 回退——切走再回 ⛔ 丢模型");
+    assert_eq!(c.api_key.as_deref(), Some("sk-claude"), "按 backend 回退——⛔ 丢密钥");
+    assert_eq!(c.permission_mode.as_deref(), Some("plan"));
+    // opencode 那颗也还在自己的槽里（切回去该原样）。
+    assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": {} })).is_ok());
+    let c = picked_at(&root).unwrap();
+    assert_eq!(c.backend.id(), "opencode");
+    assert_eq!(c.base_url.as_deref(), Some("https://ds.test/v1"), "opencode 端点⛔ 被 claude 轮次顶掉");
+    CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+}
+
     #[test]
     fn config_fields_merge_instead_of_clobber() {
         let root = std::env::temp_dir().join(format!("vv-merge-{}-{}", std::process::id(), crate::audit::trace_id()));
@@ -1816,6 +2345,64 @@ mod tests {
         assert_eq!(c.base_url, None, "显式 null＝清");
         assert_eq!(c.model.as_deref(), Some("opus"), "没点的字段照旧继承");
         CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+    }
+
+    /// permission_mode 的前端状态链：agentConfig 的 merge 语义不变，status.agent 只回档名。
+    /// 缺席继承、显式 null 清除都由 set_config 决定；换后端时调用方可以同一发 config 交 null。
+    #[test]
+    fn permission_mode_config_merge_and_status_readout() {
+        let root = std::env::temp_dir().join(format!("vv-permission-{}-{}", std::process::id(), crate::audit::trace_id()));
+        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+        assert!(set_config(&root, json!({
+            "backend": "claude",
+            "config": { "permissionMode": "plan", "apiKey": "sk-permission-secret" }
+        })).is_ok());
+        let status = readout(&root);
+        assert_eq!(status["permissionMode"], json!("plan"), "status.agent 要读回已配置的权限档名");
+        assert!(status.get("apiKey").is_none(), "回包⛔ 带 apiKey 键");
+        assert!(!status.to_string().contains("sk-permission-secret"), "密钥原值⛔ 进 status");
+
+        // 只改 model＝permissionMode 缺席继承；换后端交空 config 也继承，由调用方决定要不要清。
+        assert!(set_config(&root, json!({ "backend": "claude", "config": { "model": "sonnet" } })).is_ok());
+        assert_eq!(picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "缺席＝继承");
+        assert!(set_config(&root, json!({ "backend": "aider", "config": {} })).is_ok());
+        assert_eq!(picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "换后端且缺席＝继承");
+
+        // 换后端时显式 null＝清，status.agent 如实回 null（⛔ 前端自己编 default）。
+        assert!(set_config(&root, json!({ "backend": "opencode", "config": { "permissionMode": null } })).is_ok());
+        let cleared = picked_at(&root).unwrap();
+        assert_eq!(cleared.backend.id(), "opencode");
+        assert_eq!(cleared.permission_mode, None, "显式 null＝清");
+        assert_eq!(readout(&root)["permissionMode"], Value::Null, "清除后 status.agent 回 null");
+        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+    }
+
+    /// 真权限档只有六颗；未知值仍由 Rust 的 agent_posture 落 default，前端不再造映射。
+    #[test]
+    fn permission_mode_roster_and_unknown_fallback() {
+        assert_eq!(PERMISSION_MODES, ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions"]);
+        let cfg = |mode: Option<&str>| AgentConfig {
+            backend: AgentBackend::Claude,
+            model: None,
+            api_key: None,
+            base_url: None,
+            permission_mode: mode.map(|s| s.to_string()),
+        };
+        for mode in PERMISSION_MODES {
+            let posture = agent_posture(&AgentBackend::Claude, &cfg(Some(mode)));
+            assert_eq!(posture.mode.as_str(), mode, "真档位原样生效：{mode}");
+            assert_eq!(posture.requested.as_str(), mode);
+            assert!(!posture.unknown, "真档位不该被当未知值：{mode}");
+            assert_eq!(posture.gated, mode != "bypassPermissions", "闸姿态由 Claude 档位决定：{mode}");
+        }
+        let defaulted = agent_posture(&AgentBackend::Claude, &cfg(None));
+        assert_eq!(defaulted.mode, "default");
+        assert!(!defaulted.unknown, "没配＝默认档，不是拼错");
+        let unknown = agent_posture(&AgentBackend::Claude, &cfg(Some("yolo")));
+        assert_eq!(unknown.mode, "default", "未知值仍落 Rust 默认档");
+        assert_eq!(unknown.requested, "yolo", "原文留给告警/审计，不静默冒充 default");
+        assert!(unknown.unknown);
+        assert!(unknown.gated, "未知值回落 default＝有闸一侧");
     }
 
     /// R6（15 号档乙·生命周期）：prompt 那颗 argv 元素的字帽（Windows 命令行 32K 上限——
@@ -1931,6 +2518,38 @@ mod tests {
         assert!(sidecar.contains("const fence = fenceFor(sel.text);"), "sidecar 正本同修（对拍另一翼）");
     }
 
+    #[test]
+    fn active_run_abort_waits_for_worker_completion() {
+        let _coord = crate::approval::TEST_COORD.lock().unwrap();
+        let sid = format!("abort-direct-{}", crate::audit::trace_id());
+        let run = active_run_insert(&sid);
+        let worker = {
+            let run = run.clone();
+            let sid = sid.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                drop(ActiveRunGuard { session_id: sid, run });
+            })
+        };
+        assert!(abort_run(&sid), "停止要等工作者收口，不能只置取消位");
+        assert!(run.cancelled.load(Ordering::SeqCst));
+        assert!(run.completed.load(Ordering::SeqCst));
+        worker.join().unwrap();
+        assert!(!ACTIVE_RUNS.lock().unwrap().contains_key(&sid));
+    }
+
+    #[test]
+    fn active_run_guard_does_not_remove_a_replacement_session() {
+        let sid = format!("abort-replace-{}", crate::audit::trace_id());
+        let first = active_run_insert(&sid);
+        let second = active_run_insert(&sid);
+        drop(ActiveRunGuard { session_id: sid.clone(), run: first });
+        assert!(ACTIVE_RUNS.lock().unwrap().get(&sid).is_some_and(|r| Arc::ptr_eq(r, &second)));
+        drop(ActiveRunGuard { session_id: sid.clone(), run: second });
+        assert!(!ACTIVE_RUNS.lock().unwrap().contains_key(&sid));
+        assert!(!abort_run("abort-never-started"), "未知 sessionId 不能留下取消墓碑");
+    }
+
     /// R9（15 号档乙组处方·三臂 watchdog）：判据纯函数八臂——硬帽无条件（审批中也杀：
     /// 540s 审批窗早收，30min 还挂着＝真挂死）；软帽带审批感知（pending>0＝合法静默）；
     /// done/finished 拍内不抢发；大小自洽（软帽 < 审批窗 < 硬帽，硬帽 > 审批窗×2）。
@@ -1972,13 +2591,237 @@ mod tests {
         assert!(src.contains("done_flag.store(true, std::sync::atomic::Ordering::Relaxed)"), "done 置位要同步给 watchdog");
         // ④ 收口＝Job terminate 整树（R499 的等树死臂，⛔ 只杀直子漏孙辈）。
         assert!(src.contains("job.terminate_tree_and_wait(5000)"), "收口走 terminate_tree_and_wait——整树点名＋等树死");
+        assert!(src.contains("active_run.attach(child, #[cfg(windows)] job.clone())"), "spawn 后立刻把进程树交给停止注册表");
+        assert!(src.contains("|| active_w.cancelled.load(Ordering::SeqCst) { break; }"), "正常终态/取消后 watchdog 必须退，不能抱着 Job Arc 到进程结束");
         // ⑤ 审批感知接线（软帽豁免的真源在 approval 表）。
         assert!(src.contains("crate::approval::pending_count()"), "软帽判据要读挂起审批真源");
         // ⑥ close 兜底被 tripped 拦（watchdog 的 error 就是终态，⛔ 同轮双发）。
-        assert!(src.contains("if !done && !tripped.load(std::sync::atomic::Ordering::Relaxed)"), "close 兜底要查 tripped——双 error 拦死");
+        assert!(src.contains("if !done && !cancelled && !tripped.load(std::sync::atomic::Ordering::Relaxed)"), "close 兜底要拦取消与 watchdog——双 error 拦死");
         // ⑦ finished 在 wait 后收摊（进程已终 ⛏ 再触发）。
-        let wait_at = src.find("let status = child.wait().ok();").expect("wait 臂在");
+        let wait_at = src.find("let status = active_run.wait();").expect("wait 臂在");
         let fin_at = src.find("finished.store(true, std::sync::atomic::Ordering::Relaxed);").expect("finished 收摊在");
         assert!(fin_at > wait_at, "finished 收摊压在 wait 之后（进程真终了才收 watchdog）");
+    }
+
+    #[test]
+    fn connection_input_and_result_fail_closed_without_echoing_secrets() {
+        assert_eq!(parse_connection_input("mock", &json!({})).err(), Some("invalid_backend"));
+        assert_eq!(parse_connection_input("claude", &json!({})).err(), Some("api_key_required"));
+        assert_eq!(parse_connection_input("claude", &json!({ "apiKey": "k" })).err(), Some("model_required"));
+        assert_eq!(parse_connection_input("opencode", &json!({ "apiKey": "k" })).err(), Some("base_url_required"));
+        assert_eq!(parse_connection_input("opencode", &json!({ "baseUrl": "https://example.test", "command": "calc" })).err(), Some("invalid_config"));
+        assert_eq!(parse_connection_input("claude", &json!({ "apiKey": "k\n", "model": "m" })).err(), Some("invalid_key"));
+
+        let input = parse_connection_input("opencode", &json!({
+            "baseUrl": "https://gateway.example/private", "apiKey": "secret-key-123", "model": "m"
+        })).expect("合法配置要能解析");
+        let safe = connection_result(&json!({
+            "ok": true, "status": 200, "kind": "models",
+            "models": ["model-b", "model-a", "model-a", "leak-secret-key-123", "https://gateway.example/private", "x".repeat(250)]
+        }), &input);
+        assert_eq!(safe["models"], json!(["model-a", "model-b"]));
+        let encoded = serde_json::to_string(&safe).unwrap();
+        assert!(!encoded.contains("secret-key-123") && !encoded.contains("gateway.example"));
+
+        for url in ["http://example.test", "https://user:pass@example.test", "https://example.test/?key=x", "https://example.test/#x", "https://example.test\\path"] {
+            let got = run_connection_probe_with("opencode".to_string(), json!({ "baseUrl": url, "apiKey": "k" }), node_bin(), std::time::Duration::from_secs(3), &[]);
+            assert_eq!(got["ok"], false, "非法 URL 不能发请求: {url}");
+            assert_eq!(got["status"], 0);
+            assert!(!serde_json::to_string(&got).unwrap().contains(url));
+        }
+    }
+
+    const MOCK_CONNECTION_CERT: &str = r#"-----BEGIN CERTIFICATE-----
+MIIDNTCCAh2gAwIBAgIUYqFD5RXNKL76Bq/dK5GHB2moMS4wDQYJKoZIhvcNAQEL
+BQAwFDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MTEyNDA5MzMwMVoXDTM2MTEy
+MTA5MzMwMVowFDESMBAGA1UEAwwJbG9jYWxob3N0MIIBIjANBgkqhkiG9w0BAQEF
+AAOCAQ8AMIIBCgKCAQEAxnbDZkrCQ/e60y3mlzNWOX6B50FYHHZbl0a9+G2Y5csC
+1aSVSN+5RnGLIGRCcIuKkEtu6jm3adzxTy40xYHhYm+ZPu5m8MuuSLSxqpmYAcRW
+AD7NQlDqftuyr9esLRy15lP5qqs5H1qboS/5fSQH+4ef4XbTZ7/iiaKvB2/NXzMI
+9BOccsJUDjOm2oDixJwbZefBJo9FwsBzs1tLoKuamHiTtPEhVoddIA4I/VgJeyX0
+yDVBcA6wypL838iNbeF+HHATDWZED20zmkUbxQBRTmpFeiOsrnaaXwCK6ZC07hC5
+MD1sN5xy308k74Q0u591QRUHgv9dtDSzXJig0JDAOQIDAQABo38wfTAdBgNVHQ4E
+FgQUZEpqY1TBC9Ud26rTD7ryDoRazR4wHwYDVR0jBBgwFoAUZEpqY1TBC9Ud26rT
+D7ryDoRazR4wGgYDVR0RBBMwEYIJbG9jYWxob3N0hwR/AAABMA8GA1UdEwEB/wQF
+MAMBAf8wDgYDVR0PAQH/BAQDAgKkMA0GCSqGSIb3DQEBCwUAA4IBAQA97qnwOoS9
+I7pTl9pzlpXFIif1KvctwjRUOBCefoQICEZCltF5Pz4eX7GerxKvhzjunLfqwS2c
+opPg1BKq5Ta+Qi/PynPwoZHQz5ZAXNdI2mSn24z2GLkywuHKO/OGvr35FvXLVSJF
+30AnJpqSGPxa5T1vk7NDkHz+03shKgBnMPtsvs+xnSuKeNlHgSYtYQa9DrjEZsxe
+Vb3qoC6GiHPMMoJY0xn5GQr8k2d6QrR0sr7wPyRE/uf2jVMpIsEvU18XzPcAC7og
+uGGCzRNWZ2uzOojFl/9vS124YTq2dxRO+EL90DhYAOstW3cAw2GvqlBqB8P9sVpJ
+dQV9tXnlU3dv
+-----END CERTIFICATE-----
+"#;
+
+    const MOCK_CONNECTION_KEY: &str = r#"-----BEGIN PRIVATE KEY-----
+MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDGdsNmSsJD97rT
+LeaXM1Y5foHnQVgcdluXRr34bZjlywLVpJVI37lGcYsgZEJwi4qQS27qObdp3PFP
+LjTFgeFib5k+7mbwy65ItLGqmZgBxFYAPs1CUOp+27Kv16wtHLXmU/mqqzkfWpuh
+L/l9JAf7h5/hdtNnv+KJoq8Hb81fMwj0E5xywlQOM6bagOLEnBtl58Emj0XCwHOz
+W0ugq5qYeJO08SFWh10gDgj9WAl7JfTINUFwDrDKkvzfyI1t4X4ccBMNZkQPbTOa
+RRvFAFFOakV6I6yudppfAIrpkLTuELkwPWw3nHLfTyTvhDS7n3VBFQeC/120NLNc
+mKDQkMA5AgMBAAECggEAUFasM8Dokf369Vi74xIngd+ps1T614679elvplyrS75Z
+9+UHf3f9Nrxo3uRnFssN/OpkTFGv4x1K28wvFZLFi4T0ioqURj6VXx4yW4aQh4qU
+a8YAbit2OYMy+sa6Dor0QXhV9VYZqg0SOfZDLvrCdnpI6MqiunltOV0PMFn8T2AR
+PmtM64MT7xcWvXqwOPyfhO5jFTQgkQhuRRR/IuB5SkBPnIDt254ophwe13pldWyg
+hPQ0EokJ3VoH+TyFd7QoC4vjIVKWE3UiF7gWC0drGai4lPISlTrE5rb46qYE39K3
+fh3D2v5bxxzaC1VxKu5fX3C+kYwj3bESinDXWe8P7wKBgQDr5JUZ9ZR/U4RYHVpV
+t3t6G9Rbh5BiKG9pQpBsgsrInC+gWozuCZ7XpNBriTQbeNM3EjyoDQ6M1SzUOu/0
++JcvI0S2dH1/bmFTHKxGb4aluvhn3RAYLPpNdFM+rfKv4Pu7s9WGY63gXfhy/bnJ
+NcIvydyWjjIukm/CDk6OfYTWDwKBgQDXYXF6vMA3ahh8Q+OegXq7wzpUCd98jsBi
+j5sjNejY3kr87WTAczPkY0ctpbBdxduWgOpNj/n3NZ+KwQcjenElV8Px4oFDIqiE
+2rHpAsOHmfNLPdGREU9Z57/fP6zxUu4Ubfjq5qydSfo51+ViyozQiIG0vL/kf5kf
+Ea+aK1gNNwKBgGOLaoAx6iBxFgA5Is3ZR/oXlF2rr3o8pgc9V8TyzLAreM2qaJ5q
+4OUPYASBOcP+EOPEhmREXkeADhLhbDFsViBGOdDlB7Cm29s+1lRC7Ac0B2+NEiWh
+lV7qH9brgOZHgvOKyCiWF+H+xcGA4M3QKcoQ3U2LZBHTKeYyM2ReA5hxAoGASqWx
+KPLmQ853sgnth/AkU5M0UhAh7w+iygYvpKJ4k0FoCAVXGARVheCKuN1mJPoAQ0dm
+7X7rCa0CIJsKGFfFg0XJ2bnBRz1p3rHVW4bjscm/suI4EelH8UcLDxsIm5M8hMQg
+s3lDdjg/i3CyRe0hpNzK55NLhqxaq5P7oplHKT0CgYBb+LzZG0z90L8is9pdr72s
+I4sjyECA297liN4SldQvrN6vfJTQCq3cTeAoDTjQced1UkTzy65YzO7qP42o0c+Z
+QgTQAvdBJpTW3sQ7XlHICp9ZrW+mfxxGgsjP4csQcd5a+HGR/8jeSxxdPlxCo7ZR
+d2mSHTx4i9Z9envDhjtCyQ==
+-----END PRIVATE KEY-----
+"#;
+
+    const MOCK_CONNECTION_SERVER: &str = r#"
+'use strict';
+const https = require('node:https');
+const secret = 'test-secret-conn-123';
+function chatBodyOk(body) {
+  return body?.model === 'mock-model' && body?.max_tokens === 1 && body?.stream === false
+    && body?.messages?.[0]?.role === 'user' && body?.messages?.[0]?.content === 'ping';
+}
+process.stdin.once('data', (data) => {
+  const { cert, key } = JSON.parse(data.toString('utf8'));
+  const server = https.createServer({ cert, key }, (req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const path = new URL(req.url, 'https://localhost').pathname;
+      const authOk = req.headers.authorization === 'Bearer ' + secret;
+      const send = (status, value, headers = {}) => {
+        res.writeHead(status, { 'content-type': 'application/json', ...headers });
+        res.end(JSON.stringify(value));
+      };
+      if (path === '/slow/models') return;
+      if (path === '/redirect/models') return send(302, { redirect: true }, { location: 'http://127.0.0.1/models' });
+      if (path === '/auth/models') return send(401, { error: secret });
+      if (path === '/auth/chat/completions') return send(200, { choices: [{ message: { content: 'ok' } }] });
+      if (path === '/models' || path === '/v1/models') {
+        if (!authOk) return send(401, { error: 'bad auth' });
+        return send(200, { data: [{ id: 'model-b' }, { id: 'model-a' }, { id: 'model-a' },
+          { id: 'leak-' + secret }, { id: 'https://gateway.example/private' }, { id: 'x'.repeat(250) }] });
+      }
+      if (path === '/fallback/models') return send(404, { error: secret });
+      if (path === '/fallback-405/models') return send(405, { error: secret });
+      if (path === '/fallback-501/models') return send(501, { error: secret });
+      if (path === '/malformed/models') return send(200, { unexpected: true });
+      if (path === '/claude-bad/v1/messages') return send(200, { ok: true });
+      if (path === '/fallback/chat/completions' || path === '/fallback-405/chat/completions'
+        || path === '/fallback-501/chat/completions' || path === '/malformed/chat/completions') {
+        let body;
+        try { body = JSON.parse(raw); } catch { return send(400, { error: 'bad json' }); }
+        if (!authOk || !chatBodyOk(body)) return send(400, { error: 'bad request' });
+        if (path === '/malformed/chat/completions') return send(200, { choices: [] });
+        return send(200, { choices: [{ message: { role: 'assistant', content: 'ok' } }] });
+      }
+      if (path === '/claude/v1/messages') {
+        let body;
+        try { body = JSON.parse(raw); } catch { return send(400, { error: 'bad json' }); }
+        if (req.headers['x-api-key'] !== secret || req.headers['anthropic-version'] !== '2023-06-01'
+          || body?.model !== 'mock-model' || body?.max_tokens !== 1 || body?.messages?.[0]?.content !== 'ping') {
+          return send(400, { error: 'bad claude request' });
+        }
+        return send(200, { type: 'message', content: [{ type: 'text', text: 'ok' }] });
+      }
+      send(404, { error: 'not found' });
+    });
+  });
+  server.listen(0, '127.0.0.1', () => process.stdout.write(String(server.address().port) + '\n'));
+});
+"#;
+
+    #[test]
+    fn connection_probe_exercises_real_https_models_chat_claude_and_failures() {
+        struct CaGuard(std::path::PathBuf);
+        impl Drop for CaGuard { fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); } }
+        struct ServerGuard(Child);
+        impl Drop for ServerGuard { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+
+        let nonce = format!("{}-{}", std::process::id(), crate::audit::trace_id());
+        let ca_file = CaGuard(std::env::temp_dir().join(format!("vv-conn-ca-{nonce}.pem")));
+        std::fs::write(&ca_file.0, MOCK_CONNECTION_CERT).expect("测试 CA 要能落盘");
+        let mut server = ServerGuard(Command::new(node_bin()).arg("-e").arg(MOCK_CONNECTION_SERVER)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+            .env("NODE_USE_ENV_PROXY", "1").spawn().expect("HTTPS mock 要能启动"));
+        let mut server_stdin = server.0.stdin.take().unwrap();
+        server_stdin.write_all(json!({ "cert": MOCK_CONNECTION_CERT, "key": MOCK_CONNECTION_KEY }).to_string().as_bytes()).unwrap();
+        drop(server_stdin);
+        let mut port = String::new();
+        BufReader::new(server.0.stdout.take().unwrap()).read_line(&mut port).expect("mock 要报监听端口");
+        let base = format!("https://127.0.0.1:{}", port.trim());
+        let ca_text = ca_file.0.to_string_lossy();
+        let env = [("NODE_EXTRA_CA_CERTS", ca_text.as_ref()), ("NO_PROXY", "127.0.0.1,localhost")];
+        let run = |backend: &str, path: &str, model: &str| run_connection_probe_with(
+            backend.to_string(),
+            json!({ "baseUrl": format!("{base}{path}"), "apiKey": "test-secret-conn-123", "model": model }),
+            node_bin(), std::time::Duration::from_secs(4), &env,
+        );
+
+        let listed = run("opencode", "", "mock-model");
+        assert_eq!(listed["ok"], true, "models 真 HTTPS 请求要成功: {listed}");
+        assert_eq!(listed["status"], 200);
+        assert_eq!(listed["models"], json!(["model-a", "model-b"]));
+
+        let chat = run("opencode", "/fallback", "mock-model");
+        assert_eq!(chat["ok"], true, "404 后最小 chat 要成功: {chat}");
+        assert_eq!(chat["status"], 200);
+        assert!(chat.get("models").is_none());
+        assert!(chat["message"].as_str().unwrap().contains("最小对话"));
+
+        for path in ["/fallback-405", "/fallback-501"] {
+            let got = run("opencode", path, "mock-model");
+            assert_eq!(got["ok"], true, "{path} 不支持 models 时应走最小 chat: {got}");
+        }
+        let no_model = run("opencode", "/fallback", "");
+        assert_eq!(no_model["ok"], false);
+        assert_eq!(no_model["status"], 404);
+        assert!(no_model["message"].as_str().unwrap().contains("需要指定模型"));
+
+        let untrusted = run_connection_probe_with("opencode".to_string(), json!({
+            "baseUrl": base, "apiKey": "test-secret-conn-123", "model": "mock-model"
+        }), node_bin(), std::time::Duration::from_secs(4), &[("NO_PROXY", "127.0.0.1,localhost"), ("NODE_EXTRA_CA_CERTS", "")]);
+        assert_eq!(untrusted["ok"], false, "自签证书不能被关闭校验后放行");
+        assert!(untrusted["message"].as_str().unwrap().contains("TLS"));
+
+        let auth = run("opencode", "/auth", "mock-model");
+        assert_eq!(auth["ok"], false);
+        assert_eq!(auth["status"], 401, "401 不能 fallback 成假成功");
+        assert!(!serde_json::to_string(&auth).unwrap().contains("test-secret-conn-123"));
+
+        let malformed = run("opencode", "/malformed", "mock-model");
+        assert_eq!(malformed["ok"], false, "任意 200 不能冒充 chat 成功");
+        assert_eq!(malformed["status"], 200);
+
+        let redirect = run("opencode", "/redirect", "mock-model");
+        assert_eq!(redirect["ok"], false);
+        assert_eq!(redirect["status"], 302);
+        assert!(redirect["message"].as_str().unwrap().contains("不会跟随"));
+
+        let claude = run("claude", "/claude", "mock-model");
+        assert_eq!(claude["ok"], true, "Claude 原生 Messages 请求要成功: {claude}");
+        assert_eq!(claude["status"], 200);
+        let claude_bad = run("claude", "/claude-bad", "mock-model");
+        assert_eq!(claude_bad["ok"], false, "任意 200 不能冒充 Anthropic message");
+
+        let preserved_v1 = run("opencode", "/v1", "mock-model");
+        assert_eq!(preserved_v1["ok"], true, "显式 /v1 不能被重复拼接");
+
+        let timed = run_connection_probe_with("opencode".to_string(), json!({
+            "baseUrl": format!("{base}/slow"), "apiKey": "test-secret-conn-123", "model": "mock-model"
+        }), node_bin(), std::time::Duration::from_millis(250), &env);
+        assert_eq!(timed["ok"], false);
+        assert_eq!(timed["status"], 0);
+        assert!(timed["message"].as_str().unwrap().contains("超时"));
     }
 }

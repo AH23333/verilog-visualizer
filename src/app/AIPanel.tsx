@@ -73,6 +73,8 @@ import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
 import { AgentComposerControls } from './AgentComposerControls';
+import { AgentConnectionConfig } from './AgentConnectionConfig';
+import { useAgentConnection } from './useAgentConnection';
 import { useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
 import {
   AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED,
@@ -473,18 +475,6 @@ const statusRowStyle: React.CSSProperties = {
  * 跑不动的选项⛔ 藏起来而是摆出来说清为什么）＋在途审批 N 指路浮卡。读不出/没报都照真说——
  * ⛔ 编「已就绪」。
  */
-/** 供应商预设（2026-11-23 DDL 批）：选供应商＝填端点＋给模型候选，落进 vv-custom 机制
- *  （sidecar 装配＋Rust OcConnection 已就位）——列表是**起点不是天花板**：
- *  「自定义端点…」留给任意 OpenAI 兼容地址；url/model 框始终可手改。 */
-const PROVIDER_PRESETS = [
-  { id: 'openai', label: 'OpenAI', url: 'https://api.openai.com/v1', models: ['gpt-4o', 'gpt-4o-mini'] },
-  { id: 'deepseek', label: 'DeepSeek', url: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] },
-  { id: 'moonshot', label: 'Moonshot（Kimi）', url: 'https://api.moonshot.cn/v1', models: ['moonshot-v1-8k', 'kimi-k2-0905-preview'] },
-  { id: 'zhipu', label: '智谱 GLM', url: 'https://open.bigmodel.cn/api/paas/v4', models: ['glm-4.7', 'glm-4.6'] },
-  { id: 'siliconflow', label: 'SiliconFlow', url: 'https://api.siliconflow.cn/v1', models: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen3-235B-A22B'] },
-  { id: 'openrouter', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1', models: [] },
-  { id: 'custom', label: '自定义端点…', url: '', models: [] },
-] as const;
 function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
   runtime: ReturnType<typeof useLocalRuntime>;
   state: ReturnType<typeof useAgentPanelState>;
@@ -496,14 +486,16 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
   const speaker = agent?.backend === 'mock' ? t('演示模式（不会调用真实 AI）') : agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
   const currentBackend = agent?.rows.find((r) => r.id === agent.backend);
   const pending = status?.pendingApprovals ?? 0;
+  const connection = useAgentConnection({ agent, refresh });
   // R377：换后端＝ChatPanel 同款既有通道 `configure(id, {})`（RPC agentConfig——真语义见头注：
   // 桌面 Rust 侧每轮 spawn 现读，切换对下一轮生效）。成功后**再读一次 status**（ChatPanel 的
   // 「切换后再问一次」同款——「谁在答」由真值刷新，⛔ 本地先改 state 假装切成了）。
   const switchBackend = async (id: string): Promise<void> => {
     const name = agent?.rows.find((r) => r.id === id)?.label ?? id;
     try {
-      // 换后端＝新会话干净态：连接与权限都显式清（merge 语义下交 `{}` 会把旧后端的配置带给新后端）。
-      await (await getAgentHost()).configure(id as AgentBackend, { model: null, apiKey: null, baseUrl: null, permissionMode: null });
+      // 换后端＝按 backend 内存回退（Rust 槽已分后端）：交 `{}`＝缺席继承那颗后端自己的旧配置——
+    // 切走再切回，模型/密钥/端点/权限原样回来；没配过的新后端＝全默认（内存面，⛔ 落盘）。
+      await (await getAgentHost()).configure(id as AgentBackend, {});
       await refresh();
       flashNote(t('已切到 {name}（本窗口内有效）', { name }));
     } catch (err) {
@@ -524,67 +516,6 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
       flashNote(v ? t('模型记为 {m}（下一轮生效）', { m: v }) : t('模型已清回默认（下一轮生效）'));
     } catch (err) {
       holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
-    }
-  };
-  // key/URL 只在本窗口内存；status 只报 apiKeyPresent。Claude 吃 ANTHROPIC_* 环境，
-  // opencode 吃自定义 provider 的 options；草稿留空提交＝不动，清除必须走显式 null。
-  const [keyDraft, setKeyDraft] = useState('');
-  const applyKey = async (): Promise<void> => {
-    if (!agent) return;
-    const v = keyDraft.trim();
-    if (!v) return;
-    try {
-      await (await getAgentHost()).configure(agent.backend as AgentBackend, { apiKey: v });
-      setKeyDraft('');
-      await refresh();
-      flashNote(t('密钥已记下（只在本窗口内存，⛔ 写盘；下一轮生效）'));
-    } catch (err) {
-      holdNote(`⚠ ${t('存密钥失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
-    }
-  };
-  const [urlDraft, setUrlDraft] = useState('');
-  const [providerId, setProviderId] = useState('');
-  const [testState, setTestState] = useState<{ phase: 'idle' | 'testing' | 'done'; ok?: boolean; message?: string }>({ phase: 'idle' });
-  // 测试连接（DDL 批）：拿当前表单草稿真发一次性探测（desktopInvoke agent_oc_test_connection →
-  //  node test-connection.mjs GET {base}/models）。key 只从内存表单走，⛔ 命令行；结果照实上屏。
-  const testConnection = async (): Promise<void> => {
-    setTestState({ phase: 'testing' });
-    try {
-      const r = await desktopInvoke<{ ok: boolean; status: number; modelFound: boolean; message: string }>('agent_oc_test_connection', {
-        baseUrl: urlDraft.trim(), apiKey: keyDraft.trim(), model: modelDraft.trim(),
-      });
-      setTestState({ phase: 'done', ok: !!r?.ok, message: r?.message ?? t('测试进程没答话') });
-    } catch (e) {
-      setTestState({ phase: 'done', ok: false, message: String((e as Error)?.message || e) });
-    }
-  };
-  // 选供应商＝填端点＋模型草稿＋自动落配置（configure 一次交齐三颗——merge 语义下同发不互擦）；
-  //  「自定义端点…」＝清空等待手填。候选模型进 datalist（仍⛔ 锁死名单——框可手输）。
-  const chooseProvider = async (id: string): Promise<void> => {
-    setProviderId(id);
-    const preset = PROVIDER_PRESETS.find((x) => x.id === id);
-    if (!preset || id === 'custom') { setUrlDraft(''); setModelDraft(''); return; }
-    setUrlDraft(preset.url);
-    setModelDraft(`vv-custom/${preset.models[0] ?? 'default'}`);
-    if (!agent) return;
-    try {
-      await (await getAgentHost()).configure(agent.backend as AgentBackend, { baseUrl: preset.url, model: `vv-custom/${preset.models[0] ?? 'default'}` });
-      await refresh();
-      flashNote(t('已切到 {name}——填好密钥就能测试连接。', { name: preset.label }));
-    } catch (err) {
-      holdNote(`⚠ ${t('保存供应商配置失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
-    }
-  };
-  useEffect(() => { setUrlDraft(agent?.baseUrl ?? ''); }, [agent?.baseUrl]);
-  const applyUrl = async (): Promise<void> => {
-    if (!agent) return;
-    const v = urlDraft.trim();
-    try {
-      await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { baseUrl: v } : { baseUrl: null });
-      await refresh();
-      flashNote(v ? t('网关地址记为 {u}（下一轮生效）', { u: v }) : t('网关地址已清回官方默认（下一轮生效）'));
-    } catch (err) {
-      holdNote(`⚠ ${t('存网关地址失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
   };
   // 块④：模型族错误的出路钮——清回空配置＝sidecar 解析序落回内嵌默认（DEFAULT_MODEL，ready 的
@@ -662,36 +593,22 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
           {t('本机还没找到 {bin}。可先保存配置，或设置 {env} 后重试。', { bin: currentBackend.bin, env: currentBackend.envKey })}
         </div>
       )}
-      {configOpen && agent?.backend === 'mock' && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-          <button type="button" data-workbench-ai-choose-claude onClick={() => void switchBackend('claude')}
-            style={{ padding: '3px 9px', fontSize: 11.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}>
-            {t('配置 Claude')}
-          </button>
-          <button type="button" data-workbench-ai-choose-opencode onClick={() => void switchBackend('opencode')}
-            style={{ padding: '3px 9px', fontSize: 11.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}>
-            {t('配置 Opencode')}
-          </button>
+      {configOpen && agent && agent.backend !== 'aider' && (
+        <div style={{ marginTop: 4 }}>
+          <AgentConnectionConfig
+            providers={connection.providers}
+            draft={connection.draft}
+            models={roster.models}
+            modelsError={roster.modelsError}
+            apiKeyPresent={connection.apiKeyPresent}
+            onDraftChange={connection.setDraft}
+            onTest={connection.test}
+            onSave={connection.save}
+          />
         </div>
       )}
-      {configOpen && (agent?.backend === 'claude' || agent?.backend === 'opencode' || agent?.backend === 'aider') && (
+      {configOpen && agent?.backend === 'aider' && (
       <>
-            {/* DDL 批：供应商预设下拉（opencode 专属——claude/aider 的模型语义各归各家）。 */}
-      {agent?.backend === 'opencode' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-          <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('供应商')}</span>
-          <select
-            data-workbench-ai-provider
-            value={providerId}
-            title={t('选常见供应商＝自动填端点与候选模型；「自定义端点…」填任意 OpenAI 兼容地址。仍可手改下方三框。')}
-            onChange={(e) => void chooseProvider(e.target.value)}
-            style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
-          >
-            <option value="">{t('（未选——用下方手填）')}</option>
-            {PROVIDER_PRESETS.map((x) => (<option key={x.id} value={x.id}>{x.id === 'custom' ? t('自定义端点…') : x.label}</option>))}
-          </select>
-        </div>
-      )}
 
 {/* Claude 把模型写进 --model；opencode 用 provider/model，自定义连接会自动归到 vv-custom。 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
@@ -700,18 +617,8 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
           data-workbench-ai-model
           value={modelDraft}
           disabled={!agent}
-          placeholder={agent?.backend === 'opencode'
-            ? (agent.apiKeyPresent || agent.baseUrl ? 'vv-custom/default' : (roster.defaultModel || t('provider/model（留空＝默认）')))
-            : agent?.backend === 'claude'
-              ? t('如 sonnet／opus（留空＝吃 CLI 默认）')
-              : t('Aider 模型名或本地端点（留空＝CLI 默认）')}
-          title={agent?.backend === 'opencode'
-            ? roster.models.length > 0
-              ? t('provider/model 形；名册已从 server 现读（已接的排前）；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
-              : t('provider/model 形；名册待发第一条消息后从 server 现读；留空＝内嵌默认；失配时该轮的错误原句会上屏。')
-            : agent?.backend === 'claude'
-              ? t('写进 claude 的 --model 旗（2026-11-23 起臂上真接）；留空＝吃 claude CLI 自身默认。')
-              : t('写进 aider 的 --model；可填模型名或本地端点。留空＝吃 aider CLI 自身默认。')}
+          placeholder={t('Aider 模型名或本地端点（留空＝CLI 默认）')}
+          title={t('写进 aider 的 --model；可填模型名或本地端点。留空＝吃 aider CLI 自身默认。')}
           list="vv-oc-models"
           onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
           onBlur={() => {
@@ -737,73 +644,9 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
           ))}
         </datalist>
       </div>
-      {/* Claude 与 opencode 都真消费 key/URL；mock/aider 不摆这两行。 */}
-      {(agent?.backend === 'claude' || agent?.backend === 'opencode') && (
-        <>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-          <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('密钥')}</span>
-          <input
-            data-workbench-ai-apikey
-            type="password"
-            value={keyDraft}
-            placeholder={agent.apiKeyPresent ? t('已设（留空提交＝不动；清空请点右侧「清除」）') : t('sk-…（只在本窗口内存，⛔ 写盘）')}
-            title={agent?.backend === 'claude'
-              ? t('Anthropic API key——交进 claude 子进程的 ANTHROPIC_API_KEY（内存面・下一轮生效・⛔ 屏幕回显也⛔ 进账）。')
-              : t('OpenAI 兼容服务的 API key——只用于本窗口的 opencode 自定义 provider（内存面・下一轮生效・⛔ 写盘）。')}
-            onChange={(e) => setKeyDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void applyKey(); } }}
-            style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
-          />
-          {agent.apiKeyPresent && (
-            <button type="button" data-workbench-ai-apikey-clear onClick={() => { setKeyDraft(''); void (async () => { try { await (await getAgentHost()).configure(agent.backend as AgentBackend, { apiKey: null }); await refresh(); flashNote(t('密钥已清除（下一轮生效）')); } catch (err) { holdNote(`⚠ ${t('存密钥失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`); } })(); }}
-              style={{ flex: 'none', fontSize: 11, padding: '1px 8px', background: 'transparent', color: 'var(--ide-chrome-muted)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer' }}>
-              {t('清除')}
-            </button>
-          )}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-          <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('网关')}</span>
-          <input
-            data-workbench-ai-baseurl
-            value={urlDraft}
-            placeholder={t('https://…（留空＝官方端点）')}
-            title={agent?.backend === 'claude'
-              ? t('自定义 Anthropic 兼容网关地址——交进 claude 子进程的 ANTHROPIC_BASE_URL（下一轮生效）。')
-              : t('OpenAI 兼容端点——用于 opencode 自定义 provider 的 baseURL；留空＝官方端点。')}
-            onChange={(e) => setUrlDraft(e.target.value)}
-            onBlur={() => { if (urlDraft.trim() !== (agent?.baseUrl ?? '')) void applyUrl(); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
-            style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
-          />
-        </div>
-        {agent?.backend === 'opencode' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-            <button
-              type="button"
-              data-workbench-ai-test
-              disabled={testState.phase === 'testing' || !urlDraft.trim()}
-              onClick={() => void testConnection()}
-              style={{ padding: '3px 9px', fontSize: 11.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}>
-              {testState.phase === 'testing' ? t('测试中…') : t('测试连接')}
-            </button>
-            {testState.phase === 'done' && (
-              <span data-workbench-ai-test-result style={{ flex: '1 1 auto', minWidth: 0, color: testState.ok ? 'var(--ide-success, #3fb950)' : 'var(--ide-error)', overflowWrap: 'anywhere' }}>
-                {testState.ok ? '✓ ' : '✗ '}{testState.message}
-              </span>
-            )}
-          </div>
-        )}
-        </>
-      )}
       </>
       )}
-      {/* 块④：名册现读失败（⛔ 静默空名册——空得有个说法；手输路照样通）＋模型族错误出路钮
-          （错误原句在流里，这里给「怎么爬出来」的一键）。 */}
-      {roster.modelsError && agent?.backend === 'opencode' && (
-        <div data-workbench-ai-model-roster-error style={{ marginTop: 2, color: 'var(--ide-error)' }}>
-          {t('名册现读失败：{msg}（仍可手输 provider/model）', { msg: roster.modelsError })}
-        </div>
-      )}
+      {/* 模型族错误的出路钮：错误原句在流里，这里给「怎么爬出来」的一键。 */}
       {modelErr && agent?.backend === 'opencode' && (
         <div data-workbench-ai-model-error style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
