@@ -150,7 +150,7 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
         <span className="text-[var(--fs-sm)] font-semibold uppercase tracking-wider"
           data-waveform-channels={channels.length}
           style={{ color: 'var(--text-muted)' }}>
-          Waveform {channels.length === 0 && '— no named nets'}
+          {channels.length === 0 ? `${t('波形')} — ${t('没有命名连线')}` : t('波形')}
         </span>
         <button onClick={onClose} data-testid="wave-close" title={t('关闭波形图')}
           className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-md)]"

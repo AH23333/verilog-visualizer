@@ -46,6 +46,7 @@ export const EN: Record<string, string> = {
   '单步': 'Step',
   '速度': 'Speed',
   '波形': 'Waveform',
+  '没有命名连线': 'no named nets',
   '输入': 'Inputs',
   '复制到沙盒': 'Copy to Sandbox',
   '导出': 'Export',
