@@ -356,15 +356,15 @@ function SandboxSidebar({
 
           <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', margin: '8px 0 4px', fontWeight: 600 }}>{t('操作提示')}</div>
           <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-            · 拖端口连线：靠近端口自动吸附，不必精准对准<br/>
-            · 位宽不同的两端相连会自动插入转换器<br/>
-            · 分线器 / 合线器放下即选位宽方案（1/2/4/8 位互转）<br/>
-            · 空白拖拽 = 框选<br/>
-            · 右键部件 = 菜单（含位宽 / 旋转）<br/>
-            · Shift/Ctrl 点击 = 多选<br/>
-            · 双击自定义门 = 查看内部<br/>
-            · Ctrl+Z/Y 撤销重做，Ctrl+R 旋转<br/>
-            · 方向键微移，Ctrl+0 复位视图
+            · {t('拖端口连线：靠近端口自动吸附，不必精准对准')}<br/>
+            · {t('位宽不同的两端相连会自动插入转换器')}<br/>
+            · {t('分线器 / 合线器放下即选位宽方案（1/2/4/8 位互转）')}<br/>
+            · {t('空白拖拽 = 框选')}<br/>
+            · {t('右键部件 = 菜单（含位宽 / 旋转）')}<br/>
+            · {t('Shift/Ctrl 点击 = 多选')}<br/>
+            · {t('双击自定义门 = 查看内部')}<br/>
+            · {t('Ctrl+Z/Y 撤销重做，Ctrl+R 旋转')}<br/>
+            · {t('方向键微移，Ctrl+0 复位视图')}
           </div>
           </div>)}
         </div>

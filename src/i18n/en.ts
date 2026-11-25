@@ -622,6 +622,15 @@ export const EN: Record<string, string> = {
   '点击定位该连线': 'Click to locate this wire',
   '定位「{name}」': 'Locate "{name}"',
   '操作提示': 'Hints',
+  '拖端口连线：靠近端口自动吸附，不必精准对准': 'Drag from a port to wire: snaps near ports, no precise aim needed',
+  '位宽不同的两端相连会自动插入转换器': 'Connecting endpoints of different bit widths auto-inserts a converter',
+  '分线器 / 合线器放下即选位宽方案（1/2/4/8 位互转）': 'Splitter / merger picks a bit-width scheme on drop (1/2/4/8-bit conversion)',
+  '空白拖拽 = 框选': 'Drag on empty space = box select',
+  '右键部件 = 菜单（含位宽 / 旋转）': 'Right-click a part = menu (bit width / rotation)',
+  'Shift/Ctrl 点击 = 多选': 'Shift/Ctrl click = multi-select',
+  '双击自定义门 = 查看内部': 'Double-click a custom gate = view internals',
+  'Ctrl+Z/Y 撤销重做，Ctrl+R 旋转': 'Ctrl+Z/Y undo/redo, Ctrl+R rotate',
+  '方向键微移，Ctrl+0 复位视图': 'Arrow keys nudge, Ctrl+0 reset view',
   '状态机转移表 — {label}': 'State machine transition table — {label}',
   // ===== R161 产品形态 AI 面板（ChatPanel/CanvasApp） =====
   // R200／#115：这颗键随按钮改名退役（"AI 助手"→"助手"）——屏幕上那句话此前⛔ 有真值可念。
