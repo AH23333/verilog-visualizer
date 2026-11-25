@@ -9,6 +9,16 @@
 
 ---
 
+## [R569] — 2026-11-26 沙盒显式「运行 DRC」按钮与执行回执（闭合 P96 两项缺口）
+
+- **起手与归属**：HEAD `3d80542`（R568）。本刀只改 `SandboxToolbar`/`SandboxCanvas`/前端英文表/P96 真机闸/名册豁免理由；并行会话在途文件未碰。
+- **产品修复**：沙盒工具条部件绑定旁新增「运行 DRC」钮（`data-sandbox-drc-run`，ShieldCheck 图标，复用既有 `sm`/`dis` 令牌与 `showNotice` 唯一浮动提示，⛔ 新设计系统）；点击真跑 `runCanvasDrc(paper)` 并上屏回执——无问题念「DRC 检查完成：未发现问题」，有问题念「DRC 检查完成：发现 N 个问题」。新增执行计数 `window.__sandboxDrcRuns` **只数手动运行**（自动防抖⛔ 计入），据以证明本轮真跑过；`SandboxCanvas` 补 `runDrcRef`＋`handleRunDrc` 接线。
+- **真机复称（P96 升级证人）**：`inspectAutoDrc` 的回执臂从硬编码 FAIL 占位改为**真点该钮**（CDP 真鼠标），要求 `__sandboxDrcRuns` +1 且上屏 DRC 回执才转绿。最终 **35 PASS／1 FAIL**：「显式 DRC 入口存在」（visible/hit/enabled，文本「运行 DRC」）与「DRC 执行回执钩子」（`runsBefore:0→runsAfter:1`，回执「DRC 检查完成：未发现问题」）两格转绿；唯一 FAIL＝mock AI→`host.copyToSandbox`/`host.openDoc` 工具桥（mock 后端 limitation，已登记缺口，闸按设计预期非零退出）。
+- **i18n**：5 新键（按钮短词/标题/回执三句）补前端英文表，i18n 完备性闸双向无孤儿；`gateRosterGap` 的 p96 豁免理由同步改口「显式 DRC 真点运行取证」。
+- **验证**：`pnpm -s build` 0；定向 Vitest `i18n`＋`gateRosterGap` **2 文件／32 案**全绿；P96 真机 **35／1**。⛔ push。
+
+---
+
 ## [R568] — 2026-11-26 编译图→沙盒往返与观测三件套・MCP 工具链闭环・保存确认修复
 
 - **起手与归属**：HEAD `14bde55`。本批只改本人文件（画布命令/沙盒观测/MCP 注册/契约账/连接配置保存键/真机闸与豁免）；并行会话的 AI 在途文件（`AgentApprovalInbox`/`AgentComposerControls`/`AgentToolCard`/`CheckpointInbox`/`useAgent*` 及其测试、`.workbuddy/`、`演示/`、`test_files/新文件夹/`）全程未碰、未代提交。

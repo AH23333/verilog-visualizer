@@ -34,6 +34,11 @@ export const EN: Record<string, string> = {
   '导出电路文档（.djs）：含引用的部件定义——与编译模式工具栏的「电路 JSON（.json）」（电路数据快照）是两种产物': 'Export circuit document (.djs): with referenced part definitions — a different artifact from the compiled-mode toolbar\'s "Circuit JSON (.json)" (a circuit data snapshot)',
   '部件绑定：给当前文件里的子电路实例选择部件定义文件': 'Part binding: pick part definition files for subcircuit instances in the current file',
   '输入 / 输出面板：列出画布上全部输入（可点击切换）与输出（只读）': 'I/O panel: lists all inputs on the canvas (click to toggle) and outputs (read-only)',
+  '运行 DRC': 'Run DRC',
+  '运行设计规则检查（DRC）：检查非法连线并高亮': 'Run design rule check (DRC): find and highlight illegal connections',
+  'DRC 检查完成：未发现问题': 'DRC check complete: no issues found',
+  'DRC 检查完成：发现': 'DRC check complete: found',
+  '个问题': 'issues',
 
   // ===== 工具条短词（两颗工具条共用） =====
   '运行': 'Run',

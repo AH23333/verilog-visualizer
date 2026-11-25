@@ -6,17 +6,17 @@
 // 本次交付只允许 node --check；本文件运行时才创建 OS 临时工程并启动独立 debug exe。
 //
 // 真产品路径：欢迎页 .v 卡 → Yosys 编译 → 产品「复制到沙盒」→ 沙盒文档树真点 .djs →
-// 部件库真点新增 And → Ctrl+R 真旋转 → 自动 DRC 只读取证 → 命令面板审计绑定 →
+// 部件库真点新增 And → Ctrl+R 真旋转 → 显式「运行 DRC」真点取证 → 命令面板审计绑定 →
 // 暂停/IO 真拨输入/单步 → 波形运行与冻结。所有写操作只经产品 UI/快捷键。
 // ⛔ DOM click、合成事件、selectOption、bridgeOpenDoc、copyToSandbox、__sandboxSave、
 // __sandboxDrc() 执行等内部写/执行入口。__sandboxPaper/__sandboxCircuit/__sandboxDrc/
-// __sandboxSelection 只作只读断言；__sandboxDrc() 返回既有快照，不触发 DRC。
+// __sandboxDrcRuns/__sandboxSelection 只作只读断言；DRC 真运行只经工具栏 data-sandbox-drc-run 钮。
 //
 // 诚实边界：当前 mock 只广播预设 shell/file_edit 事件，不执行 shell、不写文件，也没有
 // AI→host.copyToSandbox/host.openDoc 产品工具桥。该缺口在本闸明确 FAIL，随后继续独立
 // 的人工 UI 产品路径；mock 工具卡绝不冒充真实模型或真实文件修改。
-// 当前沙盒另有缺口：无显式「运行 DRC」入口及执行回执/计数；0 issues 不能证明执行过。
-// 因而在产品补齐这两个钩子前，本闸预期非零退出。
+// 显式「运行 DRC」入口与执行计数/回执已补齐：本闸真点该钮，要求 __sandboxDrcRuns +1
+// 且上屏 DRC 回执（0 issues 本身⛔ 作为执行证明）。仍预期非零退出＝mock AI→沙盒工具桥缺口。
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -690,6 +690,22 @@ async function inspectAutoDrc() {
   check('显式 DRC 入口存在', explicitReady, explicitReady ? explicit.items : '未找到可见、可点且可用的 [data-testid="drc-run"] 或 [data-sandbox-drc-run]');
   if (!explicitReady) {
     check('DRC 执行回执钩子', false, '产品没有显式运行 DRC 按钮，也没有执行计数/回执；只读 __sandboxDrc() 无法证明本轮真运行');
+    return;
+  }
+  // 真点显式 DRC 按钮：执行计数必须 +1（只数手动运行，自动防抖⛔ 计入）且上屏 DRC 回执，证明本轮真跑过。
+  const runsBefore = await evalExpr('Number(window.__sandboxDrcRuns ?? 0)');
+  await click(SEL.explicitDrc);
+  try {
+    const receipt = await waitFor('DRC 执行计数推进＋回执上屏', async () => {
+      const runsAfter = await evalExpr('Number(window.__sandboxDrcRuns ?? 0)');
+      if (runsAfter <= runsBefore) return null;
+      const rows = await evalExpr(`Array.from(document.querySelectorAll(${JSON.stringify(SEL.notice)})).map((el) => String(el.innerText || el.textContent || '').trim())`);
+      const notice = rows.find((text) => /DRC/.test(text)) || null;
+      return notice ? { runsBefore, runsAfter, notice } : null;
+    }, 8000, 100);
+    check('DRC 执行回执钩子', receipt.runsAfter > receipt.runsBefore, receipt);
+  } catch (error) {
+    check('DRC 执行回执钩子', false, error.message);
   }
 }
 
@@ -945,6 +961,6 @@ async function cleanup() {
   }
   console.log(`\n══ P96 AI→沙盒真机闸：PASS=${pass} FAIL=${fail}`);
   if (proxyMisses.length) console.log(`  [dist 404] ${clip(proxyMisses.join(', '), 500)}`);
-  console.log('  预期缺口：AI→host.copyToSandbox/host.openDoc 工具桥；显式 DRC 运行入口与执行回执。');
+  console.log('  预期缺口：AI→host.copyToSandbox/host.openDoc 工具桥（mock 后端 limitation，⛔ 计作真实模型能力）。');
   process.exitCode = fail ? 1 : 0;
 })();

@@ -1,5 +1,5 @@
 import { Undo2, Play, Pause, StepForward, RotateCcw, Redo2, RotateCw, Save, Cpu,
-  FunctionSquare, Download, FileCode, Link2, SlidersHorizontal, AudioWaveform } from 'lucide-react';
+  FunctionSquare, Download, FileCode, Link2, SlidersHorizontal, AudioWaveform, ShieldCheck } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { settingsStore, type SandboxSettings } from '../store/settingsStore';
 import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
@@ -36,13 +36,14 @@ interface Props {
   setFileBindingId: (v: string | null) => void;
   setIoOpen: React.Dispatch<React.SetStateAction<boolean>>;
   ioOpen: boolean;
+  onRunDrc: () => void;
 }
 
 function SandboxToolbar({
   activeFile, running, handlePlayPause, handleStep, handleReset, settings, waveOpen, setWaveOpen,
   undo, canUndo, redo, canRedo, selCount, rotateSelection, handleSave, savingGate, gateName,
   setGateName, handleSaveGate, setSavingGate, setGateError, setExprGenOpen, handleExportSvg,
-  handleExportNetlist, handleExportDjs, setFileBindingId, setIoOpen, ioOpen,
+  handleExportNetlist, handleExportDjs, setFileBindingId, setIoOpen, ioOpen, onRunDrc,
 }: Props) {
   const sm: CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: 4, pointerEvents: 'auto',
@@ -156,6 +157,9 @@ function SandboxToolbar({
           （DocApp 会话 Map），部件候选走 gateSystem partFileSource（见对话框接线处） */}
       <button onClick={() => activeFile && setFileBindingId(activeFile.id)} data-sandbox-bindings disabled={!activeFile || activeFile.kind === 'gate'}
         title={t('部件绑定：给当前文件里的子电路实例选择部件定义文件')}         style={activeFile && activeFile.kind !== 'gate' ? sm : dis}><Link2 size={13} />{t('部件绑定')}</button>
+      <button onClick={onRunDrc} data-sandbox-drc-run disabled={!activeFile}
+        title={t('运行设计规则检查（DRC）：检查非法连线并高亮')}
+        style={activeFile ? sm : dis}><ShieldCheck size={13} />{t('运行 DRC')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 输入 / 输出统计与交互：与编译模式的「输入」面板同一颗组件（输出段只读） */}
       <button onClick={() => setIoOpen((v) => !v)} data-sandbox-io

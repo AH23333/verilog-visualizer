@@ -149,6 +149,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const selectionRef = useRef<Set<string>>(new Set());
   const setSelectionRef = useRef<(ids: string[]) => void>(() => {});
   const scheduleDrcRef = useRef<() => void>(() => {});
+  const runDrcRef = useRef<() => DrcIssue[]>(() => []);
   const commitRef = useRef<() => void>(() => {});
   const clipboardRef = useRef<{ cells: any[]; links: any[] } | null>(null);
   const historyRef = useRef<{ stack: string[]; idx: number }>({ stack: [], idx: -1 });
@@ -357,6 +358,14 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     setGates([...parts, ...legacy]);
   }, []);
   const showToast = useCallback((msg: string, opts?: NoticeOptions) => { showNotice(msg, { timeoutMs: 2800, ...opts }); }, []);   // 批次⑤：唯一实现＝noticeService（2.8s 自退逐字保留）；批次⑩：opts 透传＝action/sticky 漏斗开闸
+  // 显式「运行 DRC」：真跑一次规则检查并上屏回执；执行计数只在此手动入口 +1（自动防抖⛔ 计入）。
+  const handleRunDrc = useCallback(() => {
+    const issues = runDrcRef.current();
+    (window as any).__sandboxDrcRuns = Number((window as any).__sandboxDrcRuns ?? 0) + 1;
+    showToast(issues.length === 0
+      ? t('DRC 检查完成：未发现问题')
+      : `${t('DRC 检查完成：发现')} ${issues.length} ${t('个问题')}`);
+  }, [showToast]);
   // backlog §2 尾巴：桌面壳「审计部件绑定」命令的画布接收臂（bindings.audit→ideBus 广播→这里）。
   // 审计口径＝R146 横幅同款：现画布 cells＋当下绑定表实时审（doc 模式直吃 doc.initialBindings——
   // ⛔ 走 effect 喂的模块快照，那条链落后两拍）。⛔ 无声：0 颗＝正面确认上屏，N 颗＝warn sticky，
@@ -1926,6 +1935,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     // 这里只保留 drcIssues 闭包、__sandboxDrc QC 钩子与 React 状态。
     let drcIssues: DrcIssue[] = [];
     (window as any).__sandboxDrc = () => drcIssues;
+    // 显式「运行 DRC」的执行计数（只数手动运行，自动防抖⛔ 计入）：真机闸据此证明本轮真跑过。
+    (window as any).__sandboxDrcRuns = (window as any).__sandboxDrcRuns ?? 0;
     let drcTimer: any = null;
     const runDrc = () => {
       const issues = runCanvasDrc(paper);
@@ -1938,6 +1949,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       drcTimer = setTimeout(() => { drcTimer = null; runDrc(); }, 120);
     };
     scheduleDrcRef.current = scheduleDrc;
+    runDrcRef.current = runDrc;
 
     // 连线落点即时校验：规则本体在 lib/sandboxDrc.ts（与 runCanvasDrc 同一套判定的单条版）
     const validateConnection = (srcId: string, srcPort: string, tgtId: string, tgtPort: string, ignoreId?: string) =>
@@ -3701,6 +3713,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             setFileBindingId={setFileBindingId}
             setIoOpen={setIoOpen}
             ioOpen={ioOpen}
+            onRunDrc={handleRunDrc}
           />
         )}
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
