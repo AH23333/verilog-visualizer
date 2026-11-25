@@ -536,6 +536,9 @@ pub struct Posture {
 /// 这一轮 agent 被给了多大面（桌面壳侧的那一份；与扩展壳同一判据）。
 /// 名单外的档位回落 `default` 并如实说一句——⛔ 默默收下拼错＝那道闸其实不存在，
 /// 而把拼错变成"整轮起不来"又是更坏的形状。
+/// Claude `acceptEdits` 精确语义＝允许 CLI 自己接受其原生编辑提议，不＝桌面桥完全访问：
+/// 原生写面仍整体禁用，桥侧编辑与覆写都继续审批。现有桥豁免只收布尔完全访问且窄名单含覆写，
+/// 在 agent.rs 内无法安全再按「编辑而非覆盖」分流，故 runtime 明确说明而不放宽 `gated`。
 pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
     let requested = cfg.permission_mode.clone().unwrap_or_else(|| "default".to_string());
     let known = PERMISSION_MODES.contains(&requested.as_str());
@@ -814,7 +817,8 @@ pub fn executable_for(backend: &AgentBackend, lookup: impl Fn(&str) -> Option<St
 }
 
 /// claude 默认可用（R161·agent 走统一调用层）：spawn mcp 子进程——先取打包 resource 的
-/// `mcp/mcp-server.cjs`，dev 态退仓库 `../mcp/mcp-server.cjs`；两处都没有＝无桥裸跑（console 留痕，不上屏）。
+/// `mcp/mcp-server.cjs`，dev 态退仓库 `../mcp/mcp-server.cjs`；两处都没有＝桥装配失败，
+/// 由 `claude_mcp_args` 交回真实原因并在 spawn 前 fail-closed（⛔ 无桥裸跑）。
 /// pub(crate)：Agent 地基线 opencode 臂（agent_oc.rs）复用同一支路给 sidecar 挂 verilog 工具面。
 pub(crate) fn mcp_server_path(app: &AppHandle) -> Option<PathBuf> {
     if let Ok(dir) = app.path().resource_dir() {
@@ -838,26 +842,25 @@ fn claude_mcp_config_path() -> PathBuf {
     std::env::temp_dir().join(format!("vv-claude-mcp-{}-{}.json", std::process::id(), crate::audit::trace_id()))
 }
 
-/// 返回 (args, 配置档)：配置档在场＝args 带 --mcp-config（None＝无桥裸跑——写失败/nonce 缺席/
-/// server 不在场那三支都如实裸跑，口径照旧）。
-fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> (Vec<String>, Option<PathBuf>) {
-    if std::env::var("VV_DISABLE_MCP").is_ok() {
-        return (Vec::new(), None);
+/// Claude MCP 的三态装配：`Some`＝桥配置就位；`None`＝仅调用方显式禁用；`Err`＝其余失败。
+/// 写盘与资源查找注入到纯函数里，让「缺桥 / 缺 nonce / 写失败 / 显式禁用」可逐支回归；
+/// 写失败还要收掉可能残留的半颗配置，避免 TEMP 留下含私有管名的假配置。
+fn claude_mcp_args_with(
+    disabled: bool,
+    server: Option<PathBuf>,
+    inst_pipe: Option<String>,
+    cwd: &PathBuf,
+    file: PathBuf,
+    write: impl FnOnce(&PathBuf, &str) -> std::io::Result<()>,
+) -> Result<Option<(Vec<String>, PathBuf)>, String> {
+    if disabled {
+        return Ok(None);
     }
-    let server = match mcp_server_path(app) {
-        Some(p) => p,
-        None => {
-            eprintln!("[vv-agent] mcp-server 不在场，claude 以无桥裸模式运行");
-            return (Vec::new(), None);
-        }
-    };
+    let server = server.ok_or_else(|| "桌面桥未挂载：mcp-server.cjs 不在场（打包资源或开发目录均未找到）".to_string())?;
     // RT-27①：in-app agent 走**本进程实例管**（同工程双窗＝两进程，根管只一根先起先得——
     // ⛔ 让 agent 按根推导管名＝审批卡弹到别人窗）。mcp-server.cjs 吃 `--pipe` 显式覆盖。
-    // 本机信任域①：管名带每进程 nonce（外部推不出来）——nonce 缺席＝桥没起＝如实裸跑（桥缺席上屏在案）。
-    let Some(inst_pipe) = crate::mcpserver::pipe_name_for_instance(&cwd.to_string_lossy(), std::process::id()) else {
-        eprintln!("[vv-agent] 管名 nonce 缺席——claude 以无桥裸模式运行");
-        return (Vec::new(), None);
-    };
+    // 本机信任域①：管名带每进程 nonce（外部推不出来）——nonce 缺席＝桥没起，禁止无桥裸跑。
+    let inst_pipe = inst_pipe.ok_or_else(|| "桌面桥未挂载：本进程实例管 nonce 缺席".to_string())?;
     let cfg = json!({
         "mcpServers": {
             "verilog-visualizer": {
@@ -866,17 +869,57 @@ fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> (Vec<String>, Option<PathB
             }
         }
     });
-    let file = claude_mcp_config_path();
-    if std::fs::write(&file, cfg.to_string()).is_err() {
-        // N10（02-host-rust）：写失败要留痕——静默裸跑＝「桥为什么没挂上」没有一句下落
-        // （同函数上面两支都有 eprintln，口径照抄）。
-        eprintln!("[vv-agent] 桥配置写不进临时档（{}）——claude 以无桥裸模式运行", file.display());
-        return (Vec::new(), None);
+    if let Err(error) = write(&file, &cfg.to_string()) {
+        // 写失败可能已经留下半颗文件；不能让后续轮次误读含私有管名的假配置。
+        let _ = std::fs::remove_file(&file);
+        return Err(format!("桥配置写不进临时档（{}）：{error}", file.display()));
     }
-    (
+    Ok(Some((
         vec!["--mcp-config".to_string(), file.to_string_lossy().to_string(), "--strict-mcp-config".to_string()],
-        Some(file),
-    )
+        file,
+    )))
+}
+
+/// 返回 `Some((args, 配置档))`＝桥配置就位；`Ok(None)`＝仅显式 `VV_DISABLE_MCP` 对比模式；
+/// `Err(reason)`＝缺桥、缺 nonce 或写配置失败，调用方必须在 spawn 前上屏并结束本轮。
+fn claude_mcp_args(app: &AppHandle, cwd: &PathBuf) -> Result<Option<(Vec<String>, PathBuf)>, String> {
+    let disabled = std::env::var("VV_DISABLE_MCP").is_ok();
+    if disabled {
+        return Ok(None);
+    }
+    let server = mcp_server_path(app);
+    // RT-27①：in-app agent 走**本进程实例管**。nonce 缺席不能静默降级成无桥裸跑。
+    let inst_pipe = crate::mcpserver::pipe_name_for_instance(&cwd.to_string_lossy(), std::process::id());
+    claude_mcp_args_with(disabled, server, inst_pipe, cwd, claude_mcp_config_path(), |file, payload| {
+        std::fs::write(file, payload)
+    })
+}
+
+fn claude_mcp_failure_event(run_id: &str, reason: &str) -> Value {
+    json!({
+        "vvh": "push",
+        "op": "agent",
+        "event": {
+            "sessionId": run_id,
+            "type": "error",
+            "message": format!("本轮没起：Claude MCP 桥未能就位——{reason}。已停止本轮，禁止无桥裸跑；请修复后重试。")
+        }
+    })
+}
+
+fn claude_mcp_notice(posture: &Posture, mcp_disabled: bool) -> Option<String> {
+    if mcp_disabled {
+        let tools = if posture.gated {
+            "原生 Edit／MultiEdit／Write／NotebookEdit／Bash 本轮已禁用，桌面桥也未挂载"
+        } else {
+            "权限完全交给 Claude CLI，本轮没有桌面桥工具或桌面审批兜底"
+        };
+        return Some(format!("注意：VV_DISABLE_MCP 已显式设置：本轮 Claude 按无桥对比模式裸跑，桌面桥未挂载；{tools}。"));
+    }
+    if posture.mode == "acceptEdits" {
+        return Some("说明：acceptEdits 不等于桌面桥自动写入，也不等于 bypassPermissions：原生 Edit／MultiEdit／Write／NotebookEdit／Bash 仍禁用；桥上的编辑与覆写继续走既有审批，shell、删除、导入和系统操作也不会自动放行。".to_string());
+    }
+    None
 }
 
 struct ActiveRun {
@@ -1067,6 +1110,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
 
     // R7：claude 臂的桥配置档（每轮一颗——Claude 臂下面的 match 里填；线程收尾 remove_file）。
     let mut mcp_cfg_file: Option<PathBuf> = None;
+    let mut mcp_disabled = false;
 
     let (cmd, cmd_args, api_key_env, base_url_env): (String, Vec<String>, Option<String>, Option<String>) = match cfg.backend {
         AgentBackend::Opencode => unreachable!("opencode 臂已在上方分支转调 agent_oc——走不到这里"),
@@ -1113,9 +1157,19 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             }
             // 有闸姿态＝摘原生写面（R23：变参多 token——官方文档定谳，见 disallowed_tools_args 注）
             a.extend(disallowed_tools_args(posture.gated));
-            // R161：默认接自家 mcp 桥（有闸有账的那批工具，名单与颗数由 `sys.listTools` 现报）；VV_DISABLE_MCP=1 摘桥对比
-            // R7：claude_mcp_args 换 (args, 配置档) 形——档由本线程收走（TEMP ⛔ 积尸）
-            let (mcp_args, mcp_cfg) = claude_mcp_args(&app, &cwd);
+            // R161：默认接自家 mcp 桥（有闸有账的那批工具，名单与颗数由 `sys.listTools` 现报）；
+            // VV_DISABLE_MCP 只保留显式对比裸跑。其余缺桥／缺 nonce／写配置失败一律 fail-closed。
+            let (mcp_args, mcp_cfg) = match claude_mcp_args(&app, &cwd) {
+                Ok(Some((args, file))) => (args, Some(file)),
+                Ok(None) => {
+                    mcp_disabled = true;
+                    (Vec::new(), None)
+                }
+                Err(reason) => {
+                    let _ = app.emit("vvh-message", claude_mcp_failure_event(&session_id, &reason));
+                    return;
+                }
+            };
             mcp_cfg_file = mcp_cfg;
             a.extend(mcp_args);
             // F3：--resume 续上轮（存着才带——首轮⛔ 带）
@@ -1132,7 +1186,15 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // 一句上屏的真话（ChatPanel 现成渲染 `text` 事件，SPA 零改动）——**按姿态说**，⛔ 三档共用一句旧文案。
     // 旧那句说"改动不进门禁、也不落 .vv/audit"，而 R188 之后有闸姿态下它根本改不了文件：
     // 屏幕上留一句过期但"听起来更危险"的话，与留一句假安全一样是错的那一面。
-    let posture_line: Option<String> = if !raw_cli {
+    // Claude 的 acceptEdits／显式摘桥另有专用说明：⛔ 再借用「桥已就位」或「原生自动接受编辑」误导。
+    let mcp_notice = if matches!(cfg.backend, AgentBackend::Claude) {
+        claude_mcp_notice(&posture, mcp_disabled)
+    } else {
+        None
+    };
+    let posture_line: Option<String> = if let Some(line) = mcp_notice {
+        Some(line)
+    } else if !raw_cli {
         None
     } else if posture.gated {
         Some(if posture.unknown {
@@ -2615,9 +2677,10 @@ for (mode, expected, unknown) in [
         assert_ne!(p1, p2, "每轮一颗——旧形 vv-claude-mcp-{{pid}}.json 同名互覆");
         let name = p1.file_name().unwrap_or_default().to_string_lossy().to_string();
         assert!(name.starts_with("vv-claude-mcp-") && name.ends_with(".json"), "档名形照旧可 grep: {name}");
-        // ⑤ wiring 源码钉：claude_mcp_args 换 (args, 档) 形＋wait 后收档＋spawn 失败也收。
+        // ⑤ wiring 源码钉：三态桥装配（Some 接档／None 仅显式禁用／Err 上屏并 return）＋wait 后收档＋spawn 失败也收。
         let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
-        assert!(src.contains("let (mcp_args, mcp_cfg) = claude_mcp_args(&app, &cwd);"), "claude 臂要接 (args, 档) 双返回形");
+        assert!(src.contains("match claude_mcp_args(&app, &cwd) {"), "claude 臂要接三态桥装配");
+        assert!(src.contains("Ok(Some((args, file))) => (args, Some(file))"), "成功支要同时接 args 与配置档");
         assert_eq!(src.matches("std::fs::remove_file(f)").count(), 2, "收档两处＝wait 后＋spawn 失败（TEMP ⛔ 积尸）");
     }
 
@@ -3088,5 +3151,207 @@ let audit = run("opencode", "/audit", "");
             json!(["posts=0"]),
             "整条探针链只能发 GET: {audit}"
         );
+    }
+
+    /// acceptEdits 的桌面语义＝Claude CLI 档位照旧，但不得冒充桥写入自动放行。
+    /// 现有桥豁免只收一个布尔值且名单含覆写；本文件无权按工具/实参再收窄，故必须保留审批。
+    #[test]
+    fn agent_regression_accept_edits_keeps_bridge_and_native_gates() {
+        let root = std::env::temp_dir().join(format!(
+            "vv-accept-edits-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(saved, _)| saved != &root);
+        assert!(set_config(
+            &root,
+            json!({ "backend": "claude", "config": { "permissionMode": "acceptEdits" } })
+        )
+        .is_ok());
+        let cfg = picked_at(&root).expect("本根配置要在");
+        let posture = agent_posture(&cfg.backend, &cfg);
+        assert_eq!(posture.mode, "acceptEdits", "CLI 档位不能被偷换成 bypassPermissions");
+        assert!(posture.gated, "acceptEdits 仍有闸：原生写面继续摘掉");
+        assert_eq!(
+            disallowed_tools_args(posture.gated),
+            vec!["--disallowedTools", "Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"],
+            "shell 与原生写面都不能因 acceptEdits 放行"
+        );
+        assert!(
+            !explicit_full_access(&root),
+            "acceptEdits 不得开启桥执行器的完全访问豁免（其窄名单仍含覆写）"
+        );
+        let notice = claude_mcp_notice(&posture, false).expect("acceptEdits 要单独说清桌面语义");
+        assert!(notice.contains("acceptEdits 不等于桌面桥自动写入"), "文案必须点破取舍：{notice}");
+        assert!(notice.contains("继续走既有审批"), "桥编辑与覆写仍要审批：{notice}");
+        assert!(notice.contains("不等于 bypassPermissions"), "不得把两种档位说成同一件事：{notice}");
+        CURRENT
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .retain(|(saved, _)| saved != &root);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn agent_regression_disabled_mcp_notice_is_honest_for_every_claude_mode() {
+        let cfg = |mode: &str| AgentConfig {
+            backend: AgentBackend::Claude,
+            model: None,
+            api_key: None,
+            base_url: None,
+            permission_mode: Some(mode.to_string()),
+        };
+        for mode in ["default", "acceptEdits", "bypassPermissions"] {
+            let posture = agent_posture(&AgentBackend::Claude, &cfg(mode));
+            let notice = claude_mcp_notice(&posture, true).expect("显式禁用必须有诚实裸跑文案");
+            assert!(notice.contains("VV_DISABLE_MCP 已显式设置"), "{mode} 要说明显式对比模式");
+            assert!(notice.contains("无桥对比模式"), "{mode} 要说明确实裸跑：{notice}");
+            assert!(notice.contains("桌面桥未挂载"), "{mode} 不得声称桥就位：{notice}");
+            assert!(!notice.contains("桌面壳自带桥已就位"), "{mode} 不得念就位假话：{notice}");
+        }
+    }
+
+    #[test]
+    fn agent_regression_claude_mcp_missing_bridge_fails_closed() {
+        let file = std::env::temp_dir().join(format!(
+            "vv-mcp-missing-server-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        let cwd = PathBuf::from("D:/project");
+        let err = claude_mcp_args_with(false, None, None, &cwd, file, |_, _| {
+            panic!("桥文件缺席时不得写临时配置")
+        })
+        .unwrap_err();
+        assert!(err.contains("mcp-server.cjs 不在场"), "真实原因要上屏：{err}");
+    }
+
+    #[test]
+    fn agent_regression_claude_mcp_missing_nonce_fails_closed() {
+        let file = std::env::temp_dir().join(format!(
+            "vv-mcp-missing-nonce-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        let cwd = PathBuf::from("D:/project");
+        let err = claude_mcp_args_with(
+            false,
+            Some(PathBuf::from("D:/tools/mcp-server.cjs")),
+            None,
+            &cwd,
+            file,
+            |_, _| panic!("nonce 缺席时不得写临时配置"),
+        )
+        .unwrap_err();
+        assert!(err.contains("nonce 缺席"), "真实原因要上屏：{err}");
+    }
+
+    #[test]
+    fn agent_regression_claude_mcp_write_failure_fails_closed_and_cleans_partial_file() {
+        let file = std::env::temp_dir().join(format!(
+            "vv-mcp-write-failed-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        let cwd = PathBuf::from("D:/project");
+        let err = claude_mcp_args_with(
+            false,
+            Some(PathBuf::from("D:/tools/mcp-server.cjs")),
+            Some("private-pipe".to_string()),
+            &cwd,
+            file.clone(),
+            |path, _| {
+                std::fs::write(path, "partial").unwrap();
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "test write denied",
+                ))
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("桥配置写不进临时档"), "真实原因要上屏：{err}");
+        assert!(err.contains("test write denied"), "OS 错误原话要保留：{err}");
+        assert!(!file.exists(), "写失败的半颗配置也要收走，不能留成下次误用");
+    }
+
+    #[test]
+    fn agent_regression_claude_mcp_explicit_disable_keeps_bare_run() {
+        let file = std::env::temp_dir().join(format!(
+            "vv-mcp-disabled-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        let cwd = PathBuf::from("D:/project");
+        let setup = claude_mcp_args_with(true, None, None, &cwd, file, |_, _| {
+            panic!("显式禁用不得探桥、写配置或报错")
+        })
+        .expect("VV_DISABLE_MCP 是对比模式，不是故障");
+        assert!(setup.is_none(), "显式禁用必须交空 MCP 参数，保留裸跑");
+    }
+
+    #[test]
+    fn agent_regression_claude_mcp_ready_uses_private_pipe_and_strict_config() {
+        let server = PathBuf::from("D:/tools/mcp-server.cjs");
+        let file = PathBuf::from("D:/temp/vv-claude-mcp-test.json");
+        let cwd = PathBuf::from("D:/project");
+        let mut captured = None;
+        let setup = claude_mcp_args_with(
+            false,
+            Some(server.clone()),
+            Some("private-pipe".to_string()),
+            &cwd,
+            file.clone(),
+            |path, body| {
+                captured = Some((path.clone(), body.to_string()));
+                Ok(())
+            },
+        )
+        .expect("桥文件、nonce、写盘都在时必须成功")
+        .expect("成功必须带配置档");
+        assert_eq!(
+            setup.0,
+            vec![
+                "--mcp-config".to_string(),
+                file.to_string_lossy().to_string(),
+                "--strict-mcp-config".to_string(),
+            ]
+        );
+        assert_eq!(setup.1, file);
+        let (written_path, body) = captured.expect("配置必须真写");
+        assert_eq!(written_path, setup.1);
+        let cfg: Value = serde_json::from_str(&body).expect("临时配置必须是合法 JSON");
+        assert_eq!(cfg["mcpServers"]["verilog-visualizer"]["args"], json!([
+            server.to_string_lossy(),
+            "--project",
+            cwd.to_string_lossy(),
+            "--pipe",
+            "private-pipe",
+        ]));
+    }
+
+    #[test]
+    fn agent_regression_claude_mcp_failure_event_precedes_spawn_and_returns() {
+        let event = claude_mcp_failure_event("session-test", "nonce 缺席");
+        assert_eq!(event["vvh"], "push");
+        assert_eq!(event["op"], "agent");
+        assert_eq!(event["event"]["sessionId"], "session-test");
+        assert_eq!(event["event"]["type"], "error");
+        let message = event["event"]["message"].as_str().unwrap_or_default();
+        assert!(message.contains("nonce 缺席"), "error 要带真实原因：{message}");
+        assert!(message.contains("已停止本轮"), "error 要说明本轮已收口：{message}");
+        assert!(message.contains("无桥裸跑"), "禁止静默降级：{message}");
+
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        let call = src.find("claude_mcp_args(&app, &cwd)").expect("生产臂要接桥装配");
+        let emit = src
+            .find("claude_mcp_failure_event(&session_id, &reason)")
+            .expect("失败要交 error 事件");
+        let spawn = src.find("command.spawn()").expect("spawn 臂要在");
+        assert!(call < emit && emit < spawn, "桥失败必须在 spawn 前结算");
+        let arm = &src[emit..spawn];
+        assert!(arm.contains("return;"), "失败臂必须结束本轮，不能继续裸跑");
     }
 }

@@ -621,6 +621,41 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     }
   });
 
+  it('agent acceptEdits 不冒充桥自动写入：覆写仍审批、原生写面仍禁用', () => {
+    const fullAccessStart = rsAgentProd.indexOf('pub(crate) fn explicit_full_access');
+    const fullAccessEnd = rsAgentProd.indexOf('/// F1（P2-1', fullAccessStart);
+    expect(fullAccessStart >= 0 && fullAccessEnd > fullAccessStart, 'explicit_full_access 函数体切不出来＝本闸瞎了').toBe(true);
+    const fullAccess = rsAgentProd.slice(fullAccessStart, fullAccessEnd);
+    expect(fullAccess, '桥豁免仍只认精确 bypassPermissions').toContain('Some("bypassPermissions")');
+    expect(fullAccess, 'acceptEdits 不得借用含覆写的完全访问窄名单').not.toContain('acceptEdits');
+    expect(rsAgentProd, '有闸姿态必须继续摘原生 Edit/Write/NotebookEdit/Bash').toContain('a.extend(disallowed_tools_args(posture.gated));');
+    expect(rsAgentProd, 'acceptEdits 必须有独立的诚实桌面语义文案').toContain('acceptEdits 不等于桌面桥自动写入');
+    expect(rsAgentProd, '文案必须明确桥编辑与覆写继续审批').toContain('继续走既有审批');
+    expect(rsAgentProd, '文案不得把 acceptEdits 说成 bypassPermissions').toContain('不等于 bypassPermissions');
+  });
+
+  it('agent Claude MCP 失败 spawn 前上屏并收口，VV_DISABLE_MCP 仅保留诚实裸跑', () => {
+    expect(rsAgentProd, '桥装配必须交可判定的三态结果，不能再把故障折成空参').toMatch(
+      /fn claude_mcp_args_with\([\s\S]*?-> Result<Option<\(Vec<String>, PathBuf\)>, String>/,
+    );
+    expect(rsAgentProd, '显式禁用必须短路成 Ok(None)，不得探桥或写盘').toMatch(/if disabled \{\s*return Ok\(None\);\s*\}/);
+    expect(rsAgentProd, '禁用裸跑文案必须点名显式对比模式与未挂载').toContain('VV_DISABLE_MCP 已显式设置');
+    expect(rsAgentProd, '禁用裸跑文案不得再说桥已就位').toContain('桌面桥未挂载');
+
+    const runStart = rsAgentProd.indexOf('pub fn run(');
+    const runEnd = rsAgentProd.indexOf('/// 连接探针', runStart);
+    expect(runStart >= 0 && runEnd > runStart, 'agent::run 函数体切不出来＝本闸瞎了').toBe(true);
+    const run = rsAgentProd.slice(runStart, runEnd);
+    const call = run.indexOf('claude_mcp_args(&app, &cwd)');
+    const failure = run.indexOf('Err(reason) => {');
+    const emit = run.indexOf('claude_mcp_failure_event(&session_id, &reason)');
+    const spawn = run.indexOf('command.spawn()');
+    expect(call >= 0 && failure > call && emit > failure && spawn > emit, '桥故障必须在 spawn 前进入失败臂并上屏').toBe(true);
+    const arm = run.slice(emit, spawn);
+    expect(arm, '失败臂必须 return，禁止继续无桥裸跑').toContain('return;');
+    expect(run, '旧形空参解构＝故障静默裸跑，必须退役').not.toContain('let (mcp_args, mcp_cfg) = claude_mcp_args(&app, &cwd);');
+  });
+
   // ①-k（R200／#115 后半）：那颗 `verilogViz.agent.backend` 是不是**真有消费者**——#121／#136 那一族的形状是
   // "在册、可写、两份文档都说了它，而运行期零消费点"。R344（用户硬尺②）后这颗尺的答案改成**登记在案的单侧**：
   // 消费者＝桌面壳（同一份工程设置里的那颗键，agent.rs 真起后端时读它）；扩展壳零消费＝**有意的**（硬尺②
@@ -1046,8 +1081,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   it('桥缺席＝桌面把"无闸无账"这句话发到面板（⛔ 只写 console；R344 扩展壳不再起后端）', () => {
     const rs = read('src-tauri/src/agent.rs');
     // R188 之后那句不再是"裸 CLI 一律无闸无账"，而是**按姿态现算**（默认档已摘原生写面＝它根本改不了文件）。
-    // 这颗闸管的那一维没换：面板上必须出现那句后果，且那句话必须由 posture 派生，⛔ 再是一句硬编常量。
-    expect(rs).toContain('let posture_line: Option<String> = if !raw_cli');
+    // Claude 的 acceptEdits／显式摘桥由专用 notice 优先覆盖，避免再念"桥已就位"；其余后端仍按 posture 派生。
+    expect(rs).toContain('let mcp_notice = if matches!(cfg.backend, AgentBackend::Claude) {');
+    expect(rs).toContain('let posture_line: Option<String> = if let Some(line) = mcp_notice {');
     expect(rs).toContain('if let Some(line) = posture_line {');
     expect(rs.slice(rs.indexOf('if let Some(line) = posture_line {'), rs.indexOf('if let Some(line) = posture_line {') + 900)).toContain('"vvh": "push"');
     // R188 安全默认・2026-11-25 接管批钉形升格：旧裸串尺误伤 opencode posture 的合法映射臂
