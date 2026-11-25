@@ -100,8 +100,9 @@ const feedbackStyle: CSSProperties = {
   overflowWrap: 'anywhere', whiteSpace: 'pre-wrap',
 };
 
+// 密钥只写：保存后宿主刷新把草稿密钥重置为 null（保留已存密钥），这非用户编辑，⛔ 让它抹掉刚成功的确认，故耦合键不含 apiKey。
 function draftKey(draft: AgentConnectionDraft): string {
-  return JSON.stringify([draft.providerId, draft.baseUrl, draft.apiKey, draft.model]);
+  return JSON.stringify([draft.providerId, draft.baseUrl, draft.model]);
 }
 
 /** 空端点（或显式 custom）即自定义模式；未选供应商也保留手填路。 */
