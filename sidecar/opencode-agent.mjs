@@ -513,8 +513,15 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShe
   }
   if (mcpBridge) {
     // RT-27①：桌面壳实例管（每窗一根）——显式 --mcp-pipe 优先；缺省按根推导（扩展壳/单窗照旧）。
-    cfg.mcpServers = {
-      'verilog-visualizer': { command: nodeBin, args: [mcpBridge, '--project', cwd, ...(mcpPipe ? ['--pipe', mcpPipe] : [])] },
+    // opencode 1.19.x 读的是 V1 形状：顶层 `mcp.<name>` ＝ {type:'local', command:[exe,...args], enabled}，
+    // ⛔ Claude Desktop/Cursor 那套 `mcpServers` + {command,args} ——后者会被 opencode 静默忽略，桥永远挂不上
+    // （agent 只拿到内置 bash/edit 与全局继承的 MCP，没有 verilog 工具，compile.compileAndShow 调不动＝大头断在这）。
+    cfg.mcp = {
+      'verilog-visualizer': {
+        type: 'local',
+        command: [nodeBin, mcpBridge, '--project', cwd, ...(mcpPipe ? ['--pipe', mcpPipe] : [])],
+        enabled: true,
+      },
     };
   }
   return cfg;

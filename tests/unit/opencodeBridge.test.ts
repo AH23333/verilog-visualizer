@@ -377,11 +377,15 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(withBridge.permission).toEqual({
       edit: 'allow', write: 'allow', bash: 'allow', external_directory: 'ask', doom_loop: 'ask',
     });
-    expect(withBridge.mcpServers).toEqual({
-      'verilog-visualizer': { command: 'node', args: ['D:/repo/mcp/mcp-server.cjs', '--project', 'D:/proj'] },
+    expect(withBridge.mcp).toEqual({
+      'verilog-visualizer': {
+        type: 'local',
+        command: ['node', 'D:/repo/mcp/mcp-server.cjs', '--project', 'D:/proj'],
+        enabled: true,
+      },
     });
     const bare = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
-    expect('mcpServers' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
+    expect('mcp' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
   });
 
   it('buildOpencodeConfig：完全访问只放开工程内 edit/write，shell 与外部权限不连带放宽', () => {

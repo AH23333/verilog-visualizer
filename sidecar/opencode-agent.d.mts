@@ -85,11 +85,11 @@ export function pickPrepareSession(
  *  「user 消息」判据与 pickRevertUserMessage 同一条（m.info.role === 'user'）。 */
 export function countUserMessages(list: unknown): number;
 export function parseListening(line: string): string | null;
-/** spawn 配置形：permission 键值册（工程档合并盖内嵌）；model 仅工程档亲宣时在键；mcpServers 仅桥在场时挂。 */
+/** spawn 配置形：permission 键值册（工程档合并盖内嵌）；model 仅工程档亲宣时在键；mcp 仅桥在场时挂（opencode V1 形状：mcp.<name>＝type/command 数组/enabled）。 */
 export interface OpencodeConfigShape {
   permission: Record<string, string>;
   model?: string;
-  mcpServers?: Record<string, unknown>;
+  mcp?: Record<string, unknown>;
   provider?: Record<string, {
     npm: string;
     name: string;

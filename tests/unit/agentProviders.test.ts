@@ -223,6 +223,31 @@ describe('AgentConfig 映射', () => {
   });
 });
 
+describe('buildOpencodeConfig：verilog 桥按 opencode V1 形状注册（mcpServers 会被静默忽略）', () => {
+  it('mcpBridge 在场＝写 mcp.<name>（type/command 数组/enabled），且不再有 Claude 那套 mcpServers', () => {
+    const config = buildOpencodeConfig({
+      cwd: 'D:/proj', nodeBin: 'node', mcpBridge: 'D:/app/mcp-server.cjs', mcpPipe: 'vv-pipe-123',
+    });
+    expect(config.mcp?.['verilog-visualizer']).toEqual({
+      type: 'local',
+      command: ['node', 'D:/app/mcp-server.cjs', '--project', 'D:/proj', '--pipe', 'vv-pipe-123'],
+      enabled: true,
+    });
+    expect('mcpServers' in config).toBe(false);
+  });
+
+  it('缺省无 --mcp-pipe＝command 不拼 --pipe', () => {
+    const config = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: 'D:/app/mcp-server.cjs' });
+    expect((config.mcp?.['verilog-visualizer'] as { command: string[] }).command).toEqual(['node', 'D:/app/mcp-server.cjs', '--project', 'D:/proj']);
+  });
+
+  it('mcpBridge 缺席＝不注册任何 MCP（扩展壳/单窗照旧）', () => {
+    const config = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
+    expect(config.mcp).toBeUndefined();
+    expect('mcpServers' in config).toBe(false);
+  });
+});
+
 describe('测试连接纯输入', () => {
   it('Anthropic 使用原生 /v1/models 与 x-api-key', () => {
     expect(buildAgentConnectionTest(form('anthropic'))).toEqual({
