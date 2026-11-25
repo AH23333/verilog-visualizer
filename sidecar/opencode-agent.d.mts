@@ -139,3 +139,4 @@ export function promptMatchesPreparedRun(
   cmd: { sessionId?: unknown; ocSessionId?: unknown },
 ): boolean;
 export function abortTargetsActiveRun(opts: { busy: boolean; activeSessionId: string; targetSessionId: string }): boolean;
+export const ABORT_TERMINAL_TIMEOUT_MS: number;

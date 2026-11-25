@@ -17,7 +17,7 @@ import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession, countUserMessages,
   parseProviderRoster, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
-  rejectPendingPermissions, redactSecrets, shouldForward, abortTargetsActiveRun,
+  rejectPendingPermissions, redactSecrets, shouldForward, abortTargetsActiveRun, ABORT_TERMINAL_TIMEOUT_MS,
   pickPrepareSession, normalizeOcDirectory, ocSessionMatchesDirectory,
   ocEventSessionId, ocEventBelongsToSession, promptMatchesPreparedRun,
 } from '../../sidecar/opencode-agent.mjs';
@@ -1412,6 +1412,7 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-b' && ev.stopped === true, 'prepared abort-ack');
       expect(h.events.some((ev) => ev.type === 'session-ready' && ev.sessionId === 'front-b')).toBe(true);
       expect(h.state.prompts).toHaveLength(0);
+      expect(h.state.aborts).toHaveLength(0);
       const c = await prepareReady(h, 'front-c', 'new');
       expect(c.ocSessionId).not.toBe(b.ocSessionId);
       h.prompt('front-c', c.ocSessionId!, 'C');
@@ -1444,7 +1445,8 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.inject(roundApproval(a.ocSessionId!, 'perm-2'));
       await h.waitEvent((ev) => ev.type === 'approval' && ev.approvalId === 'perm-2', '第二颗审批上行');
       h.send({ cmd: 'abort', sessionId: 'front-a' });
-      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'abort-ack');
+      await waitFor(() => h.state.aborts.length === 1, 'abort 路径到达');
+      await waitFor(() => h.state.permissionReplies.some((r) => r.path.includes('perm-2')), 'abort 后权限收尸');
       expect(h.state.aborts).toEqual([`/session/${a.ocSessionId}/abort`]);
       expect(h.state.permissionReplies.find((r) => r.path.includes('perm-2')))
         .toEqual({ path: `/session/${a.ocSessionId}/permissions/perm-2`, body: { response: 'reject' } });
@@ -1454,7 +1456,111 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prepare('front-b', 'new');
       await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-b' && String(ev.message).includes('上一轮还没结束'), '别家 idle 不解锁');
       h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'idle 后 abort-ack');
+      await prepareReady(h, 'front-b', 'new');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('running abort 必须等本轮 idle 才确认 stopped，迟到 SSE 不污染下一轮', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-a', 'new');
+      h.prompt('front-a', a.ocSessionId!, 'A');
+      await waitFor(() => h.state.prompts.length === 1, 'A prompt 到达');
+      h.send({ cmd: 'abort', sessionId: 'front-a' });
+      await waitFor(() => h.state.aborts.length === 1, 'server abort 到达');
       await delay(40);
+      expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true),
+        'server idle 前不得把“已请求停止”误报成“已停止”').toBe(false);
+
+      h.inject(roundText(a.ocSessionId!, 'late-before-idle', 'late-before'));
+      h.prepare('front-b', 'new');
+      await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-b' && String(ev.message).includes('上一轮还没结束'), 'server 收尾前不解锁');
+      h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'idle 后 abort-ack');
+
+      const b = await prepareReady(h, 'front-b', 'new');
+      h.prompt('front-b', b.ocSessionId!, 'B');
+      await waitFor(() => h.state.prompts.length === 2, 'B prompt 到达');
+      h.inject(roundText(a.ocSessionId!, 'late-after-idle', 'late-after'));
+      h.inject(roundError(a.ocSessionId!, 'late error'));
+      h.inject(roundIdle(a.ocSessionId!));
+      await delay(40);
+      expect(h.events.some((ev) => ev.type === 'text' && String(ev.text).includes('late-'))).toBe(false);
+      expect(h.events.some((ev) => ev.type === 'error' && String(ev.message).includes('late error'))).toBe(false);
+      expect(h.events.some((ev) => ev.type === 'done' && ev.sessionId === 'front-b')).toBe(false);
+
+      h.inject(roundText(b.ocSessionId!, 'B clean', 'b-part'));
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-b' && ev.text === 'B clean', 'B 文本上行');
+      h.inject(roundIdle(b.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-b', 'B 完成');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('running abort 等本轮 session.error 才确认 stopped', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-a', 'new');
+      h.prompt('front-a', a.ocSessionId!, 'A');
+      await waitFor(() => h.state.prompts.length === 1, 'A prompt 到达');
+      h.send({ cmd: 'abort', sessionId: 'front-a' });
+      await waitFor(() => h.state.aborts.length === 1, 'server abort 到达');
+      await delay(40);
+      expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toBe(false);
+      h.inject(roundError(a.ocSessionId!, 'aborted by server'));
+      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'error 后 abort-ack');
+      await prepareReady(h, 'front-b', 'new');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('running abort 终态超时发 abort-failed 且绝不 stopped:true，保留 stopping 供重试', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-a', 'new');
+      h.prompt('front-a', a.ocSessionId!, 'A');
+      await waitFor(() => h.state.prompts.length === 1, 'A prompt 到达');
+      h.send({ cmd: 'abort', sessionId: 'front-a' });
+      await waitFor(() => h.state.aborts.length === 1, 'server abort 到达');
+      await delay(40);
+      h.setClock(ABORT_TERMINAL_TIMEOUT_MS);
+      await h.waitEvent((ev) => ev.type === 'abort-failed' && ev.sessionId === 'front-a' && String(ev.message).includes('停止超时'), '有界终态超时');
+      expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toBe(false);
+
+      h.prepare('front-b', 'new');
+      await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-b' && String(ev.message).includes('上一轮还没结束'), '超时不伪造终态解锁');
+      h.send({ cmd: 'abort', sessionId: 'front-a' });
+      await waitFor(() => h.state.aborts.length === 2, '超时后重试 server abort');
+      await delay(40);
+      expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toBe(false);
+      h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, '重试等 idle 后 abort-ack');
+      expect(h.events.filter((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toHaveLength(1);
+      await prepareReady(h, 'front-b', 'new');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('running abort 超时后迟到 idle 只收口，不补发 stopped:true', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-a', 'new');
+      h.prompt('front-a', a.ocSessionId!, 'A');
+      await waitFor(() => h.state.prompts.length === 1, 'A prompt 到达');
+      h.send({ cmd: 'abort', sessionId: 'front-a' });
+      await waitFor(() => h.state.aborts.length === 1, 'server abort 到达');
+      await delay(40);
+      h.setClock(ABORT_TERMINAL_TIMEOUT_MS);
+      await h.waitEvent((ev) => ev.type === 'abort-failed' && ev.sessionId === 'front-a', 'abort-failed');
+      h.inject(roundIdle(a.ocSessionId!));
+      await delay(60);
+      expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toBe(false);
       await prepareReady(h, 'front-b', 'new');
     } finally {
       await h.cleanup();
@@ -1469,12 +1575,12 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prompt('front-a', a.ocSessionId!, 'A');
       await h.waitHeldPrompt();
       h.send({ cmd: 'abort', sessionId: 'front-a' });
-      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, '在途 prompt abort-ack');
+      await waitFor(() => h.state.aborts.length === 1, '在途 prompt abort 路径');
       expect(h.state.aborts).toEqual([`/session/${a.ocSessionId}/abort`]);
       h.prepare('front-b', 'new');
       await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-b' && String(ev.message).includes('上一轮还没结束'), 'server 收尾前不解锁');
       h.inject(roundIdle(a.ocSessionId!));
-      await delay(40);
+      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'idle 后在途 prompt abort-ack');
       await prepareReady(h, 'front-b', 'new');
     } finally {
       h.releasePrompt();

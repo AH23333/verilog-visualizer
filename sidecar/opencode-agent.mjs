@@ -347,6 +347,9 @@ export function abortTargetsActiveRun({ busy, activeSessionId, targetSessionId }
   return busy === true && target.length > 0 && target === String(activeSessionId ?? '');
 }
 
+/** abort 回执只等 server 的本轮 idle/error；超时保留 stopping，供重试或迟到终态收口。 */
+export const ABORT_TERMINAL_TIMEOUT_MS = 5_000;
+
 /**
  * 挂起审批的收尸（2026-11-08 T5 真机实锤）：abort 只杀轮次、⛔ 收尸——server 侧挂起的
  * permission 照活，「已停止」之后用户点后到的尸卡照样落地（盘照写）。abort 前先把
@@ -943,10 +946,35 @@ async function main() {
     return info;
   };
 
+  const waitForRunTerminal = (run) => {
+    if (!run || run.phase === 'done') return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const waiter = { resolve, deadline: Date.now() + ABORT_TERMINAL_TIMEOUT_MS };
+      run.stopWaiters.add(waiter);
+      if (run.stopTimer) return;
+      run.stopTimer = setInterval(() => {
+        const now = Date.now();
+        for (const pending of [...run.stopWaiters]) {
+          if (now < pending.deadline) continue;
+          run.stopWaiters.delete(pending);
+          pending.resolve(false);
+        }
+        if (run.stopWaiters.size === 0) {
+          clearInterval(run.stopTimer);
+          run.stopTimer = null;
+        }
+      }, 100).unref();
+    });
+  };
+
   const finishRun = (run) => {
     if (!run || activeRun !== run || run.phase === 'done') return;
     run.phase = 'done';
+    activeRun = null;
     busy = false;
+    if (run.stopTimer) { clearInterval(run.stopTimer); run.stopTimer = null; }
+    for (const waiter of run.stopWaiters) waiter.resolve(true);
+    run.stopWaiters.clear();
     run.controller.abort();   // 终态若先于 prompt_async 回包，也别把 stdinQueue 吊在旧请求上
   };
 
@@ -1057,6 +1085,7 @@ async function main() {
     try { cmd = JSON.parse(t); } catch { emit(tagSession({ type: 'error', message: 'sidecar 收到坏命令行' }, '')); return; }
 
     let abortRun = null;
+    let abortTerminal = null;
     if (cmd.cmd === 'abort') {
       const target = String(cmd.sessionId ?? '');
       const run = activeRun;
@@ -1068,10 +1097,12 @@ async function main() {
       run.stopRequested = true;
       if (!run.promptStarted) {
         finishRun(run);
+        abortRun = null;
         emit(tagSession({ type: 'abort-ack', sessionId: target, stopped: true }, target));
         return;
       }
       if (run.phase === 'running') beginRunStop(run);
+      abortTerminal = waitForRunTerminal(run);
     }
 
     // 忙时的新 prepare/不匹配 prompt 当场拒，⛔ 排在别家会话后面等空位。唯一例外是
@@ -1106,6 +1137,7 @@ async function main() {
             sessionId, localThreadId, controller: new AbortController(), phase: 'preparing',
             ocSessionId: '', userMessageCount: 0, resumed: false, historyNote: '',
             pendingPermissions: new Set(), stopRequested: false, promptStarted: false,
+            stopWaiters: new Set(), stopTimer: null,
           };
           prepareRun = run;
           activeRun = run;
@@ -1189,18 +1221,25 @@ async function main() {
           const run = abortRun;
           const target = String(cmd.sessionId ?? '');
           try {
-            // preparing/prepared 尚未发 prompt：本地取消即足够，⛔ 去 abort 一颗可能正被别家
-            // 客户端复用的旧会话。running 才需要清 server run 与挂起 permission。
-            if (run.promptStarted && run.phase !== 'done') {
+            // preparing/prepared 已在收行时同步收掉；running/stopping 必须等本轮 server 终态。
+            const terminal = abortTerminal;
+            const stopServer = async () => {
+              if (!run.promptStarted || run.phase === 'done') return;
               await rejectPendingPermissions({ post, baseUrl, sessionId: run.ocSessionId, pending: run.pendingPermissions });
+              if (run.phase === 'done') return;
               await post(ocSessionUrl(run.ocSessionId, '/abort'));
+              if (run.phase === 'done') return;
               await rejectPendingPermissions({ post, baseUrl, sessionId: run.ocSessionId, pending: run.pendingPermissions });
-            }
-            emit(tagSession({ type: 'abort-ack', sessionId: target, stopped: true }, target));
-            if (!run.promptStarted) finishRun(run);
+            };
+            // 请求先回就继续等终态；终态/超时先到则立即收口，⛔ 被在途 HTTP 吊住。
+            const stopped = await Promise.race([terminal, stopServer().then(() => terminal)]);
+            if (stopped) emit(tagSession({ type: 'abort-ack', sessionId: target, stopped: true }, target));
+            else emit(tagSession({
+              type: 'abort-failed', sessionId: target,
+              message: '停止超时：server 尚未确认 idle/error（可重试停止；终态到达前不能发下一轮）',
+            }, target));
           } catch (e) {
             emit(tagSession({ type: 'abort-failed', sessionId: target, message: redact(`停止失败：${e.message ?? e}`) }, target));
-            if (!run.promptStarted) finishRun(run);
           }
         } else if (cmd.cmd === 'revert') {
           // 回滚目标由命令自带 ocSessionId；⛔ 借用启动 ready 或当前 activeRun 的会话。
@@ -1248,6 +1287,9 @@ async function main() {
         const message = cmd.cmd === 'prepare'
           ? `准备 opencode 会话失败：${e.message ?? e}` : redact(`命令 ${cmd.cmd} 失败：${e.message ?? e}`);
         emit(tagSession({ type: 'error', message: redact(message) }, errorSession));
+      } finally {
+        abortRun = null;
+        abortTerminal = null;
       }
     }).catch(() => {});
   });
