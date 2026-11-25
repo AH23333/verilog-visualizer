@@ -9,6 +9,15 @@
 
 ---
 
+## [R573] — 2026-11-26 纳入上一会话未提交的 AI 面板 UI（修 HEAD 无法干净构建 P0）
+
+- **起手与归属**：HEAD `7ffd798`（R572）。本刀**只新增**上一会话写完却未跟踪的 7 个 AI UI 源文件＋6 个测试，未改任何既有跟踪文件（提交前 `git diff HEAD` 为空）；经用户授权方提交（常驻约束⛔擅自提交他会话未跟踪文件）。
+- **P0 修复（仓库完整性）**：HEAD 已跟踪的 `AIPanel.tsx`/`ChatPanel.tsx`/`CheckpointDock.tsx`/`DiffReviewCard.tsx`/`en.ts` 均 `import` 这 7 个文件（`AgentApprovalInbox`/`AgentComposerControls`/`AgentToolCard`/`CheckpointInbox`/`useAgentAttachments`/`useAgentConnection`/`useAgentStop`），但它们未入库 ⇒ **HEAD 单独 clone 无法构建**。本刀把这批已完成的「会话内审批／工具卡／回溯／composer 控件／连接配置／停止状态机」纳入版本，HEAD 恢复可干净构建并保住成果（c243fac 记录的中途批次就此收口）。
+- **AI 引擎实测（Bailu）**：真 `sidecar/opencode-agent.mjs`→`opencode serve`→Bailu `vv-custom/bailu-2.7-free` 链路跑出**真工具调用**（bash `ls`）＋真结果＋正确回答（ENGINE_OK）；密钥仅驻窗口内存，13 文件秘密扫描干净（无硬编码）。
+- **验证**：`pnpm -s build`（tsc＋vite）rc=0，4060 模块；定向 Vitest 6 文件 **51 案**全过。⛔ push（待逐一授权）。
+
+---
+
 ## [R572] — 2026-11-26 波形面板标题去硬编码英文（中文 locale 露英文）
 
 - **起手与归属**：HEAD `5e22ebd`（R571）。本刀只改 `WaveformPanel.tsx` 与前端英文表；并行会话在途文件未碰。
