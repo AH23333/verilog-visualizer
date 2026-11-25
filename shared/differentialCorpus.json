@@ -1481,6 +1481,41 @@
       "note": "R502 A1：同族类型枪——类型闸拒，零投递"
     },
     {
+      "id": "sim.snapshot.missing",
+      "tool": "sim.snapshot",
+      "args": {},
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "沙盒观察三颗：path 必填（apiRequired mcp 段）——缺参闸拒，零投递"
+    },
+    {
+      "id": "sim.setInputs.badinputs",
+      "tool": "sim.setInputs",
+      "args": {
+        "path": "demo/mini.djs",
+        "inputs": []
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "inputs 必须是对象映射（引脚→0/1）；数组形＝类型闸拒，零投递"
+    },
+    {
+      "id": "sim.readWave.badpath",
+      "tool": "sim.readWave",
+      "args": {
+        "path": "../escape.djs"
+      },
+      "expect": {
+        "ok": false,
+        "code": "BAD_ARGS"
+      },
+      "note": "path 穿越闸（api_rel／sanitizeRel 同规）——拒，零投递"
+    },
+    {
       "id": "sim.speed.missing",
       "tool": "sim.speed",
       "args": {},

@@ -240,6 +240,9 @@ describe('③ 真回包 ↔ 声明（假宿主真打一枪再比键名）', () =
     'sim.speed': 'R502 A1：同族——缺参/越界两拒由差分语料成对（sim.speed.missing／sim.speed.range）',
     'sim.wave': 'R502 A1：同族（sim.wave.badcanvas）',
     'sim.inputs': 'R502 A1：同族（sim.inputs.badcanvas）',
+    'sim.snapshot': '沙盒观察三颗：回包＝活沙盒画布动态 payload——台架无画布可回执；拒单支两翼差分语料成对（sim.snapshot.missing）',
+    'sim.setInputs': '沙盒观察三颗：同族（sim.setInputs.badinputs）',
+    'sim.readWave': '沙盒观察三颗：同族（sim.readWave.badpath）',
   };
 
   it('测到的＋排除的＝在册全部（⛔ 让一颗工具既⛔ 被测也⛔ 在名单上＝悄悄掉出射程）', () => {

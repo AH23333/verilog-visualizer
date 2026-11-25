@@ -16,7 +16,7 @@
 import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，⛔ 再散 slice(0,10)
 import * as vscode from 'vscode';
 import { createHash } from 'node:crypto';   // #13 P3-b：user.runTool 的 basis.graphSha256（盘上 .djs 实算）
-import { registerTool, argUri, getTool, listTools, ToolError, argUriScopeOf, outsidePermNow, newTraceId, type ScopedUri, type ToolCaller, type ToolSurface } from './toolRegistry';
+import { registerTool, argUri, getTool, listTools, ToolError, argUriScopeOf, outsidePermNow, newTraceId, type ScopedUri, type ToolCaller, type ToolSurface, type ToolSchema } from './toolRegistry';
 
 /** #13 P3-a：user.* 沙箱 api 表的 `hash`（djb2——同步纯函数，沙箱墙内合法）。 */
 const djb2 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(16); };
@@ -36,7 +36,7 @@ export async function loadUserToolsAtStartup(root: string, log: (line: string) =
   const r = await loadProjectTools(vscodeUserToolsFs, root, listTools().map((td) => td.id));
   for (const s of r.skipped) log(`[user.*] 装载跳过 ${s.name}：${s.why}`);
 }
-import { broadcastBindingsChanged, projectRoot, vscodeFs } from './dispatch';
+import { broadcastBindingsChanged, projectRoot, vscodeFs, registerRpcTools } from './dispatch';
 import { ProjectStore, sanitizeRel } from './projectStore';
 import { credentialSegmentOf, throwCredentialRefused, isCredentialPath } from './credentialGuard';   // RT-21②：凭据档判官（名单＝shared/credentialFiles.json 两壳同一张表）
 import { rootRel, isVerilogPath, SOURCE_READ_CAP_BYTES } from './verilogDomain';
@@ -260,7 +260,10 @@ async function probeTool(id: string, probeArgs: Record<string, unknown>, caller:
 /** 上账入口（activate 调一次；幂等）。 */
 /** activate 期注入（extension.ts）：编译面板执行体（ensurePanel 闭包住在 activate 域，工具本体住这里给元数据闸扫到）。 */
 let compileRunner: ((ctx: vscode.ExtensionContext, uri?: vscode.Uri) => Promise<void>) | null = null;
-export function setCompileRunner(fn: (ctx: vscode.ExtensionContext, uri?: vscode.Uri) => Promise<void>): void { compileRunner = fn; }
+export function setCompileRunner(fn: (ctx: vscode.ExtensionContext, uri?: vscode.Uri) => Promise<void>): void {
+  compileRunner = fn;
+  installCompileSandboxCanvasMode();   // activate 在 registerRpcTools 之后注入；此时原写手已在册
+}
 
 /** R502 A1：sim.* 六颗的同芯校验＋投递＋回执等待（⇔ 桌面 mcpserver.rs::sim_push_tool——
  *  canvas 枚举＋ms 1..2000 两句 BAD_ARGS 同文）。次序是正确性本体：先 `waitForCanvasAck`
@@ -306,8 +309,93 @@ async function simPushTool(tool: string, cmd: string, a: Record<string, unknown>
   if (ack.ok) return { ok: true, payload: ack.payload };
   // 画布诚实拒（能力矩阵缺的那格）：reason 透传，⛔ 编一颗"不支持"了事。
   const reason = typeof ack.payload.reason === 'string' && ack.payload.reason ? ack.payload.reason : '画布没说原因';
+  const message = typeof ack.payload.message === 'string' && ack.payload.message ? ack.payload.message : reason;
+  if (reason === 'sandbox-doc-mismatch') {
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${tool}：${message}`,
+      '', 'path 必须等于当前打开的沙盒 .djs；先 host.openDoc 打开目标文档再观察');
+  }
+  if (reason === 'sandbox-observation-failed') {
+    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] ${tool}：${message}`,
+      '', '检查输入引脚名与 0/1 取值；仿真未就绪时先打开并编译/装载沙盒电路');
+  }
   throw new ToolError('UNSUPPORTED', `[API_UNSUPPORTED] ${tool} 画布拒了这一发：${reason}`,
-    '', '能力矩阵：reset 沙盒画布独有；wave/inputs 编译画布独有——canvas 点对家即诚实拒');
+    '', '能力矩阵：reset 沙盒画布独有；snapshot/setInputs/readWave 沙盒独有——canvas 点对家即诚实拒');
+}
+
+const COMPILE_COPY_SCHEMA_DESCRIPTION =
+  'MCP mode: omit files to copy the current compile canvas main graph and all subparts; explicit files (including []) writes the caller-supplied batch.';
+
+/** 只给 agent 的发布视图补用法说明；registry 原 schema 保持不变（API_REFERENCE 由它生成，⛔ 手改第二份）。 */
+function publishedToolSchema(id: string, schema: ToolSchema) {
+  const rendered = tSchema(schema);
+  return id === 'host.copyToSandbox' ? { ...rendered, description: COMPILE_COPY_SCHEMA_DESCRIPTION } : rendered;
+}
+
+/** MCP 无 files 模式：编译画布收集主图/子部件并经既有 host.copyToSandbox RPC 落盘，回执才交真实路径。 */
+async function copyCurrentCompileCanvasToSandbox(): Promise<string[]> {
+  const id = newTraceId();
+  const ackP = waitForCanvasAck(id);
+  void ackP.catch(() => undefined);   // push 慢过帽时也有人接；真下落仍由下面 try/catch 折成 TOOL_TIMEOUT
+  const pushed = await pushToAllCanvases({
+    vvh: 'push', op: 'canvasCmd', cmd: 'copyToSandbox', id, args: { canvas: 'compile' },
+  });
+  if (!pushed) {
+    throw new ToolError('NOT_FOUND', '[API_NOT_FOUND] host.copyToSandbox：没有活画布可推（先编译并查看电路）',
+      '', 'compile.compileAndShow 开编译画布；编译出图后再调用 host.copyToSandbox');
+  }
+  let ack: CanvasAckBody;
+  try {
+    ack = await ackP;
+  } catch {
+    throw new ToolError('TOOL_TIMEOUT', `[API_TOOL_TIMEOUT] host.copyToSandbox 发出后 ${ACK_TIMEOUT_MS}ms 内没等到画布回执（编译画布没开？）`,
+      '', '先确认编译画布开着；超时可能发生在落盘过程中，核对沙盒目录后再决定是否重试');
+  }
+  if (!ack.ok) {
+    const reason = typeof ack.payload.reason === 'string' && ack.payload.reason ? ack.payload.reason : '画布没说原因';
+    const message = typeof ack.payload.message === 'string' && ack.payload.message ? ack.payload.message : reason;
+    if (reason === 'no-compiled-circuit') {
+      throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] host.copyToSandbox：${message}`,
+        '', '先 compile.compileAndShow 编译出图，再调用 host.copyToSandbox');
+    }
+    if (reason === 'copy-failed') {
+      throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] host.copyToSandbox：${message}`,
+        '', '检查工作区可写性；若错误已列出部分落盘路径，先核对沙盒目录再重试');
+    }
+    throw new ToolError('UNSUPPORTED', `[API_UNSUPPORTED] host.copyToSandbox 画布拒了这一发：${message}`,
+      '', '这颗无 files 模式只接受当前编译画布；显式 files 仍走调用方供批');
+  }
+  const written: string[] = [];
+  const raw = ack.payload.written;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new ToolError('HANDLER_ERROR', '[API_HANDLER_ERROR] host.copyToSandbox 画布回执缺少非空 written:string[]（未把投递当落盘）',
+      '', '核对沙盒目录；这是画布回执形状错误，不要盲目重试');
+  }
+  for (const p of raw) {
+    if (typeof p !== 'string' || p.length === 0) {
+      throw new ToolError('HANDLER_ERROR', '[API_HANDLER_ERROR] host.copyToSandbox 画布回执缺少非空 written:string[]（未把投递当落盘）',
+        '', '核对沙盒目录；这是画布回执形状错误，不要盲目重试');
+    }
+    written.push(p);
+  }
+  return written;
+}
+
+let compileSandboxCanvasModeInstalled = false;
+
+/** 一颗 host.copyToSandbox、一个 handler：MCP 缺 files 才走画布；RPC 与显式 files 原样委托既有写手。 */
+function installCompileSandboxCanvasMode(): void {
+  if (compileSandboxCanvasModeInstalled) return;
+  // registerRpcTools 幂等；setCompileRunner 在 activate 的 RPC 注册之后调用，原写手此时已在册。
+  registerRpcTools();
+  const def = getTool('host.copyToSandbox');
+  if (!def) throw new ToolError('HANDLER_ERROR', '[API_HANDLER_ERROR] host.copyToSandbox 未注册，无法安装编译画布模式',
+    '', 'activate 注册顺序异常；确认 registerRpcTools 已执行后重试');
+  const directWriter = def.handler;
+  def.handler = async (ctx, args, caller) => {
+    if (caller.surface === 'mcp' && args.files === undefined) return copyCurrentCompileCanvasToSandbox();
+    return directWriter(ctx, args, caller);
+  };
+  compileSandboxCanvasModeInstalled = true;
 }
 
 export function registerDomainTools(): void {
@@ -1528,7 +1616,8 @@ registerTool({
   /* ============ R502 A1：画布仿真控制六颗（sim.*）——两壳同臂（桌面 sim_push_tool 同芯校验）。
      回程路 canvasAck（帽 5000ms 两壳同数，tauriMirror ①-e11 钉）。能力矩阵（两壳同一张）：
      编译画布（CanvasApp）toggle/step/speed/wave/inputs 真接、reset 无（只读渲染）；
-     沙盒画布（SandboxCanvas）toggle/step/reset/speed 真接、wave/inputs 无——
+     沙盒画布（SandboxCanvas）toggle/step/reset/speed/wave/inputs 真接；
+     snapshot/setInputs/readWave 三颗观察工具沙盒独有，宿主固定点名 sandbox。
      缺的那格画布侧 ok:false 诚实拒（UNSUPPORTED，reason 透传）。 ============ */
 
   registerTool({
@@ -1568,16 +1657,65 @@ registerTool({
 
   registerTool({
     id: 'sim.wave', title: '切换波形面板',
-    description: '把编译画布的波形面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无波形面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    description: '把活画布的波形面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
     schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.wave', 'simWave', a),
   });
 
   registerTool({
     id: 'sim.inputs', title: '切换输入面板',
-    description: '把编译画布的输入面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无输入面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    description: '把活画布的输入面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
     schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.inputs', 'simInputs', a),
+  });
+
+  const pushSandboxObservation = async (tool: string, cmd: string, a: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const path = relOrBadArgs(String(a.path));
+    const r = await simPushTool(tool, cmd, { ...a, path, canvas: 'sandbox' });
+    if (!r.ok || !r.payload || typeof r.payload !== 'object' || Array.isArray(r.payload)) {
+      throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] ${tool}：沙盒画布没交回观察结果`, '', '先 host.openDoc 打开目标 .djs；电路未装载时先编译/装载');
+    }
+    return r.payload as Record<string, unknown>;
+  };
+
+  registerTool({
+    id: 'sim.snapshot', title: '沙盒仿真快照',
+    description: '读当前沙盒电路的仿真状态快照（running/paused/speedMs/inputs/outputs/nets），不推进时钟。path 必须是当前打开的沙盒 .djs（根相对）；不一致＝BAD_ARGS。沙盒独有：编译画布诚实拒。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '沙盒 .djs 根相对路径；必须等于当前打开文档' },
+      },
+      required: ['path'],
+    },
+    handler: async (_ctx, a) => pushSandboxObservation('sim.snapshot', 'simSnapshot', a),
+  });
+
+  registerTool({
+    id: 'sim.setInputs', title: '设定沙盒仿真输入',
+    description: '把沙盒电路的输入引脚设成给定 0/1（整批校验后一次更新；未知引脚或非 0/1＝整批拒绝）。path 必须是当前打开的沙盒 .djs（根相对）。返回 updated 与当前 inputs。沙盒独有。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '沙盒 .djs 根相对路径；必须等于当前打开文档' },
+        inputs: { type: 'object', description: '引脚名→0/1 的映射（如 {"a":1,"b":0}）；未知引脚或非法取值整批拒绝' },
+      },
+      required: ['path', 'inputs'],
+    },
+    handler: async (_ctx, a) => pushSandboxObservation('sim.setInputs', 'simSetInputs', a),
+  });
+
+  registerTool({
+    id: 'sim.readWave', title: '读沙盒仿真波形',
+    description: '读当前沙盒电路的波形通道与最新采样（channels/sample），不推进时钟。path 必须是当前打开的沙盒 .djs（根相对）；不一致＝BAD_ARGS。沙盒独有：编译画布诚实拒。',
+    schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: '沙盒 .djs 根相对路径；必须等于当前打开文档' },
+      },
+      required: ['path'],
+    },
+    handler: async (_ctx, a) => pushSandboxObservation('sim.readWave', 'simReadWave', a),
   });
 
   /* ============ R160 批次四 四-4c：project.doctor（L5 聚合——一枪"几处坏、各处哪坏、分别打哪颗"） ============ */
@@ -1873,7 +2011,7 @@ registerTool({
       const rows = listTools().map((tool) => {
         const ct = c.tools[tool.id];
         return {
-          id: tool.id, title: t(tool.title), description: t(tool.description), schema: tSchema(tool.schema),   // i18n：元数据渲染层翻译（数据存中文）
+          id: tool.id, title: t(tool.title), description: t(tool.description), schema: publishedToolSchema(tool.id, tool.schema),   // i18n：元数据渲染层翻译（数据存中文）
           perm: ct?.perm, sideEffects: ct?.sideEffects, surfaces: ct?.surfaces,
           requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since, returns: ct?.returns,   // R173②：回值形状给到 agent（⛔ 只长在文档里＝没人念的账）
           timeoutMs: ct?.timeoutMs, maxConcurrent: ct?.maxConcurrent,   // R208（#121）：折后旋钮交给 agent——桥那侧超时分档/并发帽吃这颗（⛔ 只做 describeTool 弱暴露）
@@ -1994,7 +2132,7 @@ registerTool({
         tool: id, ref,
         asked: { surface: gates.surface, subject: gates.subject, askedSurface: tgt.askedSurface, surfaceFallback: tgt.surfaceFallback },
         caller: { subject: caller.subject, surface: caller.surface, interactive: caller.interactive },
-        card: def ? { id: def.id, title: t(def.title), description: t(def.description), schema: tSchema(def.schema) } : null,   // i18n：元数据渲染层翻译
+        card: def ? { id: def.id, title: t(def.title), description: t(def.description), schema: publishedToolSchema(def.id, def.schema) } : null,   // i18n：元数据渲染层翻译
         contract: ct ? { perm: ct.perm, sideEffects: ct.sideEffects, surfaces: ct.surfaces, ref: ct.ref, requiresApproval: !!ct.requiresApproval, idempotent: ct.idempotent === true, since: ct.since ?? null, returns: ct.returns } : null,
         gates, recent,
         auditDate: day.date, auditExists: day.exists,

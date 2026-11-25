@@ -30,11 +30,33 @@
 /** 画布指令稳定枚举（执行侧按这张表映射能力，未在本组件实现的指令诚实回 ok:false）。 */
 export type CanvasCommand =
   | 'simToggle' | 'simStep' | 'simReset' | 'simSpeed' | 'simWave' | 'simInputs'
-  | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'exprGenerate';
+  | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'exprGenerate'
+  | typeof COMPILE_COPY_TO_SANDBOX
+  | typeof SIM_SNAPSHOT | typeof SIM_SET_INPUTS | typeof SIM_READ_WAVE;
+
+/**
+ * 编译画布专属指令。宿主 MCP 用它把「当前已编译主图 + 全部子部件」交给画布收集后落沙盒。
+ * 故意不进 CANVAS_COMMANDS：那张 10 项旧名册被既有调用方/测试当作稳定 API；解析名册单独扩一项，
+ * 沙盒画布没有这个能力，且宿主永远以 args.canvas==='compile' 点名，不会误落沙盒。
+ */
+export const COMPILE_COPY_TO_SANDBOX = 'copyToSandbox' as const;
+
+/** 沙盒观察三颗：只读/写当前沙盒文档的既有仿真与波形桥，宿主永远点名 sandbox。 */
+export const SIM_SNAPSHOT = 'simSnapshot' as const;
+export const SIM_SET_INPUTS = 'simSetInputs' as const;
+export const SIM_READ_WAVE = 'simReadWave' as const;
 
 export const CANVAS_COMMANDS: readonly CanvasCommand[] = [
   'simToggle', 'simStep', 'simReset', 'simSpeed', 'simWave', 'simInputs',
   'exportSvg', 'exportJson', 'exportNetlist', 'exprGenerate',
+];
+
+const PARSED_CANVAS_COMMANDS: readonly CanvasCommand[] = [
+  ...CANVAS_COMMANDS,
+  COMPILE_COPY_TO_SANDBOX,
+  SIM_SNAPSHOT,
+  SIM_SET_INPUTS,
+  SIM_READ_WAVE,
 ];
 
 /** 允许承载画布指令的 op 白名单（其余 op＝旧包/无关包，一律返回 null 落回旧接收臂）。 */
@@ -65,6 +87,64 @@ export interface CanvasAck {
   payload: Record<string, unknown>;
 }
 
+export interface CompileCopyFile {
+  name: string;
+  content: string;
+}
+
+export type CompileCopyToSandboxResult =
+  | { ok: true; written: string[] }
+  | { ok: false; reason: 'no-compiled-circuit' | 'copy-failed'; message: string };
+
+/**
+ * 用户按钮与 MCP 指令共用的「收集 → 落盘 → 回报真实路径」流水线。
+ * 依赖全部由调用方注入，本文件仍不依赖 React / DOM / 具体宿主；画布只在 writeFiles resolve 后回执，
+ * 因此 MCP 不会把「命令已送达」误报成「文件已落盘」。
+ */
+export interface CompileCopyToSandboxOps {
+  getGraphJson: () => string | null | undefined;
+  hasCompiledCircuit: () => boolean;
+  collectParts: () => Promise<CompileCopyFile[]>;
+  stripInlineJson: (graphJson: string) => string;
+  writeFiles: (files: CompileCopyFile[]) => Promise<unknown>;
+}
+
+const isWrittenPaths = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length > 0 && v.every((p) => typeof p === 'string' && p.length > 0);
+
+const errorMessage = (e: unknown): string => {
+  if (typeof e === 'object' && e !== null && 'message' in e) {
+    const message = (e as { message?: unknown }).message;
+    if (typeof message === 'string' && message) return message;
+  }
+  return String(e);
+};
+
+export async function copyCompileCanvasToSandbox(
+  folder: string,
+  mainName: string,
+  ops: CompileCopyToSandboxOps,
+): Promise<CompileCopyToSandboxResult> {
+  try {
+    const graphJson = ops.getGraphJson();
+    if (!ops.hasCompiledCircuit() || !graphJson) {
+      return { ok: false, reason: 'no-compiled-circuit', message: 'No compiled circuit is available; compile the Verilog first.' };
+    }
+    const partFiles = await ops.collectParts();
+    const storedJson = ops.stripInlineJson(graphJson);
+    const written = await ops.writeFiles([
+      { name: `${folder}/${mainName}`, content: storedJson },
+      ...partFiles,
+    ]);
+    if (!isWrittenPaths(written)) {
+      throw new Error('copyToSandbox did not return a non-empty array of landed paths');
+    }
+    return { ok: true, written: [...written] };
+  } catch (e) {
+    return { ok: false, reason: 'copy-failed', message: errorMessage(e) };
+  }
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -82,7 +162,7 @@ export function parseCanvasPush(d: unknown): ParsedCanvasPush | null {
   if (!isRecord(d)) return null;
   if (d.vvh !== 'push') return null;
   if (typeof d.op !== 'string' || !includesString(CANVAS_PUSH_OPS, d.op)) return null;
-  if (typeof d.cmd !== 'string' || !includesString(CANVAS_COMMANDS, d.cmd)) return null;
+  if (typeof d.cmd !== 'string' || !includesString(PARSED_CANVAS_COMMANDS, d.cmd)) return null;
 
   const cmd = d.cmd as CanvasCommand;
   const id = typeof d.id === 'string' && d.id.length > 0 ? d.id : undefined;
@@ -93,6 +173,11 @@ export function parseCanvasPush(d: unknown): ParsedCanvasPush | null {
   if (cmd === 'simSpeed') {
     const ms = args.ms;
     if (!isFiniteNumber(ms) || ms < SIM_SPEED_MIN_MS || ms > SIM_SPEED_MAX_MS) return null;
+  }
+
+  // 沙盒观察三颗必须点名当前文档；缺 path 时整包拒，⛔ 让宿主等到超时。
+  if (cmd === SIM_SNAPSHOT || cmd === SIM_SET_INPUTS || cmd === SIM_READ_WAVE) {
+    if (typeof args.path !== 'string' || !args.path.trim()) return null;
   }
 
   // export：format 若带，必须落在白名单；缺席＝按 cmd 隐含格式，放行。

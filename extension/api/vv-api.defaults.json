@@ -1062,6 +1062,38 @@
       "ref": "sim.inputs",
       "returns": "ok:true, payload:object",
       "since": "0.6.0"
+    },
+    "sim.snapshot": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.snapshot",
+      "returns": "running:bool, paused:bool, speedMs:number, inputs:array, outputs:array, nets:array",
+      "idempotent": true,
+      "since": "0.6.0"
+    },
+    "sim.setInputs": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.setInputs",
+      "returns": "updated:array, inputs:array",
+      "since": "0.6.0"
+    },
+    "sim.readWave": {
+      "perm": "process",
+      "sideEffects": "process",
+      "surfaces": [
+        "mcp"
+      ],
+      "ref": "sim.readWave",
+      "returns": "channels:array, sample:object",
+      "idempotent": true,
+      "since": "0.6.0"
     }
   }
 }

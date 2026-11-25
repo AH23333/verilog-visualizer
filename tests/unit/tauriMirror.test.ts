@@ -826,6 +826,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
       'host.copyToSandbox', 'host.importLegacyData', 'host.initProject', 'host.restoreSnapshot', 'host.saveExportFile', 'host.setConfig', 'host.setDocBindings',
       // R502 A1：sim.* 六颗（画布仿真族——sideEffects=process：驱动活画布执行、⛔ 落盘；回程＝canvas_ack 回执等待表，两壳同臂）。
       'sim.toggle', 'sim.step', 'sim.reset', 'sim.speed', 'sim.wave', 'sim.inputs',
+      // 沙盒观察三颗（snapshot/setInputs/readWave——同族回程；宿主固定点名 sandbox，path 必填）。
+      'sim.snapshot', 'sim.setInputs', 'sim.readWave',
       // R250／#176：T3 逃生舱 sys.exec（契约 sideEffects=process、mcp 面在册）——旧册漏它是因为它当时是
       // 注册表**末条目**（`},];` 让上面那把条目切片正则收不到末条，2026-11-04 读面收敛时把末条
       // 终止符改成 `},\n];`＝末条目从此进切片，这颗陈旧漏登当场显形）。

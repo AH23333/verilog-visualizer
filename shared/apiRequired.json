@@ -381,6 +381,16 @@
     ],
     "sim.wave": [],
     "sim.inputs": [],
+    "sim.snapshot": [
+      "path"
+    ],
+    "sim.setInputs": [
+      "path",
+      "inputs"
+    ],
+    "sim.readWave": [
+      "path"
+    ],
     "host.listSnapshots": [
       "path"
     ],
@@ -701,6 +711,16 @@
     },
     "sim.inputs": {
       "canvas": "string"
+    },
+    "sim.snapshot": {
+      "path": "string"
+    },
+    "sim.setInputs": {
+      "path": "string",
+      "inputs": "object"
+    },
+    "sim.readWave": {
+      "path": "string"
     }
   }
 }

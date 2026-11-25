@@ -9,6 +9,25 @@
 
 ---
 
+## [R568] — 2026-11-26 编译图→沙盒往返与观测三件套・MCP 工具链闭环・保存确认修复
+
+- **起手与归属**：HEAD `14bde55`。本批只改本人文件（画布命令/沙盒观测/MCP 注册/契约账/连接配置保存键/真机闸与豁免）；并行会话的 AI 在途文件（`AgentApprovalInbox`/`AgentComposerControls`/`AgentToolCard`/`CheckpointInbox`/`useAgent*` 及其测试、`.workbuddy/`、`演示/`、`test_files/新文件夹/`）全程未碰、未代提交。
+- **#48 编译图→沙盒往返（大头・真机已证）**：`canvasCommands.ts` 新增编译画布专用 `copyToSandbox` 管线（取图→判已编译电路→收集子部件→剥离内联 JSON→写盘→校验非空写入路径），以及观测三件套 `simSnapshot`/`simSetInputs`/`simReadWave`（缺 `args.path` 整包拒绝）；稳定 10 项 `CANVAS_COMMANDS` 名册不动，另立 14 项 `PARSED_CANVAS_COMMANDS` 供推送解析。`SandboxCanvas.tsx` 接 `ioHost.setInput` 精确写既有器件输出信号；新增纯函数 `src/sandbox/sandboxSimObservation.ts`（快照/拨输入/读波形，无 React/DOM 依赖）。
+- **#48 真机复称（P96・模拟用户点击）**：新增 `tests/p96-ai-sandbox-roundtrip-real-gate.cjs`，自含 debug exe＋独立 WebView2 档案（仅 `WEBVIEW2_USER_DATA_FOLDER`，⛔ 重定向 HOME）＋CDP 真鼠标/真键盘，全程经产品 UI 与快捷键写盘。最终 **33 PASS／3 FAIL**：欢迎页 `.v` 卡真编译出图（7 器件）→产品 UI 真复制回执「已复制到沙盒文件夹『p96_roundtrip/』：主电路 + 0 个子部件」→沙盒真开→真点新增 And（屏幕 7→8、自动选中、磁盘 SHA-256 真变化）→真旋转 0→90（屏幕模型与 `.djs` 同变）→命令面板真跑部件绑定审计→真拨输入 `a=1,b=1` 单步后输出 `0→1`→波形真收 3 通道、运行态像素真推进／暂停态像素冻结。3 项 FAIL 均为已登记缺口：mock AI→`host.copyToSandbox`/`host.openDoc` 工具桥（mock 后端 limitation，⛔ 计作真实模型能力）、显式「运行 DRC」入口与执行回执×2（真实产品缺口，列为下一刀候选）。
+- **#49 MCP 权限与工具链闭环**：`mcpserver.rs` 注册 `sim.snapshot`/`sim.setInputs`/`sim.readWave`，两条派发链（`handle_line` Outcome 匹配与 `TauriHost::write_tool`）同批补齐；`toolsDomain.ts`、`apiRequired.json`、`desktopReplyFaces.json`、`differentialCorpus/Desktop/Baseline`、`vv-api.defaults.json` 随动，`API_REFERENCE.md` 由 `pnpm api:doc` 重生（93 工具，⛔ 手改）。`gateRosterGap` 点名豁免 p96/p97 并验真档头「不进 run-all GATES」＋CDP 口＋`_liveUi` 真点主人＋`taskkill` 清理形状（p97 另验 `opencode-ai`）。
+- **#50 保存确认修复（真机已证）＋诚实挂账**：`AgentConnectionConfig.tsx` 的 `draftKey` 耦合键摘掉 `apiKey`——保存后宿主刷新把草稿密钥重置为 `null`（保留已存密钥）属非用户编辑，⛔ 让它抹掉刚成功的「已保存」确认；经 P100 配置真机点击复称。诚实 finding：真实模型端到端（P97 opencode／P100 bailu-auto）因模型不按脚本（越界 `fs.readTextFile` 探索后停滞／预算内未产出 canary 写入或审批）而未跑通，属模型行为而非产品断点；MCP 只读工具已证可用（5 次 ok 调用），未改有争议的 sidecar 指令。
+- **验证**：`pnpm -s build` 0；定向 Vitest **6 文件／86 案**全绿（含名册差集 5 案）；`cargo test mcpserver` **133／0**；P96 真机 **33／3**（3 项已登记缺口）。全量 Vitest 既有红（`callerIdentity`／`contextBlock`／`extensionHost`）与 lint 既有 error 均不在本批改动内，未追改他人在途文件。⛔ push。
+
+---
+
+## [R567] — 2026-11-25 补记：Claude 权限语义 fail-closed 与 OpenCode 停止真终态（#51/#52）
+
+- **补记缘由**：`14bde55`（#51）与 `259a3c6`（#52）两提交当时未随附 CHANGELOG，本条按提交事实补记，⛔ 改写历史。
+- **#51 `14bde55` Claude 权限语义＋MCP 裸跑假就绪**：`src-tauri/src/agent.rs`（+335）在 MCP 桥缺失时停止本轮并如实提示权限语义，⛔ 以裸跑冒充就绪；`tests/unit/tauriMirror.test.ts`（+40）补语义尺（缺省=default＋bypass 行须 `full_access` 守卫，不误伤显式档映射臂）。
+- **#52 `259a3c6` OpenCode 停止真终态**：`sidecar/opencode-agent.mjs`（+56）与 `.d.mts`（+1）等真实终态再确认停止，⛔ 假终态；`tests/unit/opencodeBridge.test.ts`（+114）补停止行为回归。
+
+---
+
 ## [R566] — 2026-11-25 文档空画布首用引导：准确说明点击放置，可收起且不挡首颗器件
 
 - **起手与归属**：HEAD `8c5443b`（R565）。本刀只改 `SandboxCanvas` 的空文档引导、英文案、在册 r154 断言、名册外真机豁免与 P95 真机闸；并行会话的 AI 在途文件全程未碰、未代提交。

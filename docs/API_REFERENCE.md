@@ -1,7 +1,7 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
 > ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
-> apiVersion `0.1.0` · 生成工具数 **90** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
+> apiVersion `0.1.0` · 生成工具数 **93** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
@@ -85,7 +85,10 @@
 | `res.readProjectFile` | Read project file | read | none | mcp | — | `res.readProjectFile` | 0.2.0 |
 | `res.searchProject` | Search Project | read | none | mcp | — | `res.searchProject` | 0.6.0 |
 | `sim.inputs` | Toggle the inputs panel | process | process | mcp | — | `sim.inputs` | 0.6.0 |
+| `sim.readWave` | Read sandbox simulation waveform | process | process | mcp | — | `sim.readWave` | 0.6.0 |
 | `sim.reset` | Reset simulation | process | process | mcp | — | `sim.reset` | 0.6.0 |
+| `sim.setInputs` | Set sandbox simulation inputs | process | process | mcp | — | `sim.setInputs` | 0.6.0 |
+| `sim.snapshot` | Sandbox simulation snapshot | process | process | mcp | — | `sim.snapshot` | 0.6.0 |
 | `sim.speed` | Set the simulation clock rate | process | process | mcp | — | `sim.speed` | 0.6.0 |
 | `sim.step` | Step the simulation once | process | process | mcp | — | `sim.step` | 0.6.0 |
 | `sim.toggle` | Toggle simulation run/pause | process | process | mcp | — | `sim.toggle` | 0.6.0 |
@@ -2169,7 +2172,7 @@ results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textT
 
 ### `sim.inputs` — Toggle the inputs panel
 
-Toggles the compile canvas inputs panel between open and closed (flips, twice = back to the original). ⚠ Capability matrix: only the compile canvas accepts it (the sandbox canvas has no inputs panel) — firing it unnamed at the sandbox canvas = an honest ok:false refusal (UNSUPPORTED). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+Toggles the live canvas inputs panel between open and closed (flips, twice = back to the original; both the compile and sandbox canvases accept it). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
 
 ```json
 {
@@ -2191,6 +2194,31 @@ Toggles the compile canvas inputs panel between open and closed (flips, twice = 
 
 ```ts
 ok:true, payload:object
+```
+
+### `sim.readWave` — Read sandbox simulation waveform
+
+Reads the current sandbox circuit waveform channels and latest sample (channels/sample) without advancing the clock. path must be the currently open sandbox .djs (root-relative); a mismatch = BAD_ARGS. Sandbox-only: the compile canvas honestly refuses.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative sandbox .djs path; must equal the currently open document"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+channels:array, sample:object
 ```
 
 ### `sim.reset` — Reset simulation
@@ -2217,6 +2245,61 @@ Resets the live canvas simulation to its initial state (idempotent: repeated res
 
 ```ts
 ok:true, payload:object
+```
+
+### `sim.setInputs` — Set sandbox simulation inputs
+
+Sets the sandbox circuit input pins to the given 0/1 values (validates the whole batch before a single update; unknown pins or non-0/1 values = the whole batch is rejected). path must be the currently open sandbox .djs (root-relative). Returns updated and the current inputs. Sandbox-only.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative sandbox .djs path; must equal the currently open document"
+    },
+    "inputs": {
+      "type": "object",
+      "description": "Pin-name to 0/1 mapping (e.g. {\"a\":1,\"b\":0}); unknown pins or illegal values reject the whole batch"
+    }
+  },
+  "required": [
+    "path",
+    "inputs"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+updated:array, inputs:array
+```
+
+### `sim.snapshot` — Sandbox simulation snapshot
+
+Reads a snapshot of the current sandbox circuit simulation state (running/paused/speedMs/inputs/outputs/nets) without advancing the clock. path must be the currently open sandbox .djs (root-relative); a mismatch = BAD_ARGS. Sandbox-only: the compile canvas honestly refuses.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Root-relative sandbox .djs path; must equal the currently open document"
+    }
+  },
+  "required": [
+    "path"
+  ]
+}
+```
+
+成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+
+```ts
+running:bool, paused:bool, speedMs:number, inputs:array, outputs:array, nets:array
 ```
 
 ### `sim.speed` — Set the simulation clock rate
@@ -2306,7 +2389,7 @@ ok:true, payload:object
 
 ### `sim.wave` — Toggle the waveform panel
 
-Toggles the compile canvas waveform panel between open and closed (flips, twice = back to the original). ⚠ Capability matrix: only the compile canvas accepts it (the sandbox canvas has no waveform panel) — firing it unnamed at the sandbox canvas = an honest ok:false refusal (UNSUPPORTED). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+Toggles the live canvas waveform panel between open and closed (flips, twice = back to the original; both the compile and sandbox canvases accept it). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
 
 ```json
 {

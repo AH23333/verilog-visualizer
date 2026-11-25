@@ -32,7 +32,10 @@ import { getHost, hostFire, hostId, type HostConfig } from '../lib/host/host';
 import { srcParam, isDesktopShell, bridgeListDocs, bridgeReadSources, bridgeReadSource, bridgeReadAnyText } from '../lib/host/desktop';   // isDesktopShell：R344 AI 面双门控（用户硬尺②：扩展 webview 里⛔ 渲染）
 import { compileSourceViaBridge } from '../lib/bridgeCompile';
 import { notifyReady, getVsCodeApiOrNull } from '../lib/host/vscodeHost';
-import { parseCanvasPush, canvasPushReply, type ParsedCanvasPush, type CanvasAck } from './canvasCommands';
+import {
+  COMPILE_COPY_TO_SANDBOX, copyCompileCanvasToSandbox,
+  parseCanvasPush, canvasPushReply, type ParsedCanvasPush, type CanvasAck,
+} from './canvasCommands';
 import { exportSVG, exportCircuitJSON, exportNetlistVerilog, type ExportOutcome } from '../lib/exportUtils';
 import { collectToFiles, stripBoundInlineJson, setBindingPolicy } from '../lib/gateSystem';
 import { mountProjectPartSource, type MountedPartSource } from './partSourceMount';   // R465／#202 层1
@@ -304,23 +307,28 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
   }, [doExportSvg, doExportJson, doExportNetlist]);
 
   // ---- 复制到沙盒（B2）：主电路 + 全部子部件递归固化成 `folder/*.djs` 一批落工作区，
-  //      子模块实例按 celltype 名绑定（同文件夹解析）——语义照抄旧 handleCopyToSandbox ----
+  //      子模块实例按 celltype 名绑定（同文件夹解析）——用户按钮与 MCP 共用同一颗 ----
+  const copyCompileToSandbox = useCallback(() => {
+    const currentCircuit = circuitJson;
+    return copyCompileCanvasToSandbox(entryBase, `${entryBase}_sandbox`, {
+      getGraphJson: () => canvasRef.current?.getGraphJson(),
+      hasCompiledCircuit: () => Boolean(currentCircuit),
+      collectParts: () => collectToFiles(currentCircuit, entryBase),   // elk 坐标固化（0.4-0.8s/个）
+      stripInlineJson: (graphJson) => stripBoundInlineJson(graphJson, entryBase), // 内嵌快照剥离（单一真源）
+      writeFiles: async (files) => (await getHost()).copyToSandbox(files),
+    });
+  }, [circuitJson, entryBase]);
+
   const handleCopyToSandbox = useCallback(async () => {
-    const graphJson = canvasRef.current?.getGraphJson();
-    if (!graphJson || !circuitJson) { flash(t('先编译出电路，再复制到沙盒。')); return; }
-    try {
-      const folder = entryBase;
-      const partFiles = await collectToFiles(circuitJson, folder);   // elk 坐标固化（0.4-0.8s/个）
-      const storedJson = stripBoundInlineJson(graphJson, folder);    // 内嵌快照剥离（单一真源）
-      const written = await (await getHost()).copyToSandbox([
-        { name: `${folder}/${entryBase}_sandbox`, content: storedJson },
-        ...partFiles,
-      ]);
-      flash(t('已复制到沙盒文件夹「{folder}/」：主电路 + {count} 个子部件，双击即可编辑。', { folder, count: written.length - 1 }));
-    } catch (e) {
-      flash(t('复制到沙盒失败：') + String((e as Error)?.message || e).slice(0, 80));
+    const result = await copyCompileToSandbox();
+    if (!result.ok) {
+      flash(result.reason === 'no-compiled-circuit'
+        ? t('先编译出电路，再复制到沙盒。')
+        : t('复制到沙盒失败：') + result.message.slice(0, 80));
+      return;
     }
-  }, [circuitJson, entryBase, flash]);
+    flash(t('已复制到沙盒文件夹「{folder}/」：主电路 + {count} 个子部件，双击即可编辑。', { folder: entryBase, count: result.written.length - 1 }));
+  }, [copyCompileToSandbox, entryBase, flash]);
 
   // R401／I4：命令面板的业务颗经 ideBus 广播到这里（compile 走"没有编译输入"的诚实拒单——
   // 真源推送那路带 files，面板这颗只重放最近一次；sim/export 直接吃现成 handler）。
@@ -373,6 +381,22 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         // R502 A1：canvas 点名了另一类画布（sandbox）＝这发不归本画布——静默跳过（⛔ 执行也 ⛔ 回执，
         // 等的人只收对家那一发；点名 compile 的照常走下面的执行＋回执）。
         if (p.args.canvas === 'sandbox') return;
+        if (p.cmd === COMPILE_COPY_TO_SANDBOX) {
+          if (p.args.canvas !== 'compile') {
+            if (p.id !== undefined) {
+              postCanvasAck(canvasPushReply(p, false, { reason: 'compile-canvas-required' }));
+            }
+            return;
+          }
+          // 异步收集/落盘完成后才回执；payload 带宿主真实返回的落盘路径数组。
+          void copyCompileToSandbox().then((result) => {
+            if (p.id === undefined) return;
+            postCanvasAck(canvasPushReply(p, result.ok, result.ok
+              ? { written: result.written }
+              : { reason: result.reason, message: result.message }));
+          });
+          return;
+        }
         const ok = runCanvasPush(p);
         if (p.id !== undefined) {
           postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on compile canvas' }));
@@ -409,7 +433,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [runCompileJob, doExportSvg, runCanvasPush]);
+  }, [runCompileJob, doExportSvg, runCanvasPush, copyCompileToSandbox]);
 
   // ---- Canvas 回调（App.tsx L618/713/761/771 同名残体）----
   const handleCanvasError = useCallback((msg: string) => {

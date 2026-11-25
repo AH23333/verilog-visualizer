@@ -297,6 +297,9 @@ fn schema_copy_sandbox() -> Value {
         } } } } })
     // 嵌套两条 2026-11-05 补齐（mcpArgTypes 对账：扩展壳 RPC_SCHEMAS 真身同位——⛔ 只声明不验的旧账）
 }
+
+const COMPILE_COPY_SANDBOX_USAGE: &str =
+    "MCP mode: omit files to copy the current compile canvas main graph and all subparts; explicit files (including []) writes the caller-supplied batch.";
 fn schema_set_bindings() -> Value {
     json!({ "type": "object", "properties": {
         "docName": { "type": "string", "description": "根相对文档路径；表落在它的目录层" },
@@ -697,10 +700,10 @@ fn schema_user_uninstall() -> Value {
     } })
 }
 
-// R502 A1：sim.* 六颗的 schema。`canvas` 是六颗共享的点名参数（枚举只在此**声明**——
+// R502 A1：sim.* 控制六颗的 schema。`canvas` 是六颗共享的点名参数（枚举只在此**声明**——
 // 类型闸两壳都⛔ 判枚举，合法性在臂层 sim_push_tool／扩展壳 handler 同芯校验：
 // 拿 'bogus' 点名＝BAD_ARGS「只认 compile/sandbox」）。required 归名册
-// （apiRequired.json 的 mcp 段：五颗 []、sim.speed ["ms"]），这里⛔ 手写第二份。
+// （apiRequired.json 的 mcp 段：五颗 []、sim.speed ["ms"]；观察三颗 path/inputs 另见下方），这里⛔ 手写第二份。
 fn schema_sim_canvas() -> Value {
     json!({ "type": "object", "properties": {
         "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
@@ -710,6 +713,17 @@ fn schema_sim_speed() -> Value {
     json!({ "type": "object", "properties": {
         "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
         "ms": { "type": "number", "description": "仿真节拍毫秒（1..2000，含端点；越界＝BAD_ARGS）" },
+    } })
+}
+fn schema_sim_observation() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "沙盒 .djs 根相对路径；必须等于当前打开文档" },
+    } })
+}
+fn schema_sim_set_inputs() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "沙盒 .djs 根相对路径；必须等于当前打开文档" },
+        "inputs": { "type": "object", "description": "引脚名→0/1 的映射（如 {\"a\":1,\"b\":0}）；未知引脚或非法取值整批拒绝" },
     } })
 }
 
@@ -1651,12 +1665,13 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_compile_and_show,
     },
     DesktopTool {
-        // R502 A1：画布仿真控制族（六颗，sim.* 域开户）。实体＝sim_push_tool（同芯校验）＋
+        // R502 A1：画布仿真控制族（六颗，sim.* 域开户）＋沙盒观察三颗。实体＝sim_push_tool（同芯校验）＋
         // canvas_ack 等待表（回程路）：push canvasCmd → 画布执行 → canvasAck 按 id 回执，
         // 5000ms 帽 TOOL_TIMEOUT。perm/sideEffects 均 process（驱动活画布、⛔ 落盘）、
         // requiresApproval false（画布动作人眼可见；拒/超时两兜底诚实）。能力矩阵：
         // 编译画布（CanvasApp）＝toggle/step/speed/wave/inputs 真接、reset 无（只读渲染）；
-        // 沙盒画布（SandboxCanvas）＝toggle/step/reset/speed 真接、wave/inputs 无——
+        // 沙盒画布（SandboxCanvas）＝toggle/step/reset/speed/wave/inputs 真接；
+        // snapshot/setInputs/readWave 沙盒独有，宿主固定点名 sandbox。
         // 缺的那格回 ok:false 诚实拒（UNSUPPORTED，reason 透传）。
         id: "sim.toggle",
         title: "切换仿真运行/暂停",
@@ -1700,7 +1715,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.wave",
         title: "切换波形面板",
-        description: "把编译画布的波形面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无波形面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "把活画布的波形面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",
@@ -1710,17 +1725,47 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.inputs",
         title: "切换输入面板",
-        description: "把编译画布的输入面板在开/关之间切换（翻转，两次＝回原态）。⚠ 能力矩阵：只有编译画布接（沙盒画布无输入面板）——不点名打给沙盒画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "把活画布的输入面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",
         requires_approval: false,
         schema: schema_sim_canvas,
     },
+    DesktopTool {
+        id: "sim.snapshot",
+        title: "沙盒仿真快照",
+        description: "读当前沙盒电路的仿真状态快照（running/paused/speedMs/inputs/outputs/nets），不推进时钟。path 必须是当前打开的沙盒 .djs（根相对）；不一致＝BAD_ARGS。沙盒独有：编译画布诚实拒。",
+        returns: "running:bool, paused:bool, speedMs:number, inputs:array, outputs:array, nets:array",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_observation,
+    },
+    DesktopTool {
+        id: "sim.setInputs",
+        title: "设定沙盒仿真输入",
+        description: "把沙盒电路的输入引脚设成给定 0/1（整批校验后一次更新；未知引脚或非 0/1＝整批拒绝）。path 必须是当前打开的沙盒 .djs（根相对）。返回 updated 与当前 inputs。沙盒独有。",
+        returns: "updated:array, inputs:array",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_set_inputs,
+    },
+    DesktopTool {
+        id: "sim.readWave",
+        title: "读沙盒仿真波形",
+        description: "读当前沙盒电路的波形通道与最新采样（channels/sample），不推进时钟。path 必须是当前打开的沙盒 .djs（根相对）；不一致＝BAD_ARGS。沙盒独有：编译画布诚实拒。",
+        returns: "channels:array, sample:object",
+        perm: "process",
+        side_effects: "process",
+        requires_approval: false,
+        schema: schema_sim_observation,
+    },
 ];
 
 /// sim.* 工具 id → 画布指令名（`canvasCommands.ts::CanvasCommand` 枚举——两壳同一张词表；
-/// unreachable 有外层 or-list 把门：六颗之外的名字进不了这颗函数）。
+/// unreachable 有外层 or-list 把门：控制六颗＋观察三颗之外的名字进不了这颗函数）。
 fn sim_canvas_cmd(tool: &str) -> &'static str {
     match tool {
         "sim.toggle" => "simToggle",
@@ -1729,7 +1774,10 @@ fn sim_canvas_cmd(tool: &str) -> &'static str {
         "sim.speed" => "simSpeed",
         "sim.wave" => "simWave",
         "sim.inputs" => "simInputs",
-        _ => unreachable!("sim_canvas_cmd 只接 sim.* 六颗（外层 or-list 把门）"),
+        "sim.snapshot" => "simSnapshot",
+        "sim.setInputs" => "simSetInputs",
+        "sim.readWave" => "simReadWave",
+        _ => unreachable!("sim_canvas_cmd 只接 sim.* 控制六颗＋观察三颗（外层 or-list 把门）"),
     }
 }
 
@@ -1766,9 +1814,122 @@ fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str)) -> Result<(Value
         // 画布诚实拒（能力矩阵缺的那格）：reason 透传，⛔ 编一颗"不支持"了事。
         Some(ack) => {
             let reason = ack.pointer("/payload/reason").and_then(|v| v.as_str()).unwrap_or("画布没说原因").to_string();
-            Err(errf("UNSUPPORTED", format!("{tool} 画布拒了这一发：{reason}")))
+            let message = ack.pointer("/payload/message").and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty()).unwrap_or(&reason).to_string();
+            match reason.as_str() {
+                "sandbox-doc-mismatch" => Err(errf("BAD_ARGS", format!("{tool}：{message}"))),
+                "sandbox-observation-failed" => Err(errf("HANDLER_ERROR", format!("{tool}：{message}"))),
+                _ => Err(errf("UNSUPPORTED", format!("{tool} 画布拒了这一发：{reason}"))),
+            }
         }
         None => Err(errf("TOOL_TIMEOUT", format!("{tool} 发出后 {}ms 内没等到画布回执（画布没开/不在点名那类？）", crate::canvas_ack::CANVAS_ACK_TIMEOUT_MS))),
+    }
+}
+
+/// 沙盒观察三颗（snapshot/setInputs/readWave）：path 过 api_rel（⇔ 扩展壳 sanitizeRel），
+/// 宿主固定点名 sandbox，回执 payload 必须是对象；否则「命令送达」不能冒充「观察结果」。
+fn sim_observation_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -> Result<(Value, bool), String> {
+    let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+    let path = crate::protocol::api_rel(raw)?;
+    let mut forced = args.clone();
+    if let Some(obj) = forced.as_object_mut() {
+        obj.insert("path".to_string(), json!(path));
+        obj.insert("canvas".to_string(), json!("sandbox"));
+    }
+    let (v, outside) = sim_push_tool(tool, &forced, &|id| push(id, &forced))?;
+    let payload = v.get("payload").cloned().unwrap_or(Value::Null);
+    if !payload.is_object() {
+        return Err(errf("HANDLER_ERROR", format!("{tool}：沙盒画布没交回观察结果")));
+    }
+    Ok((payload, outside))
+}
+
+#[cfg(test)]
+mod sim_observation_tests {
+    use super::*;
+
+    fn ack(id: &str, ok: bool, payload: Value) {
+        let _ = crate::canvas_ack::deliver(&json!({ "vvh": "res", "op": "canvasAck", "id": id, "ok": ok, "payload": payload }));
+    }
+
+    #[test]
+    fn observation_cmd_names_match_canvas_roster() {
+        assert_eq!(sim_canvas_cmd("sim.snapshot"), "simSnapshot");
+        assert_eq!(sim_canvas_cmd("sim.setInputs"), "simSetInputs");
+        assert_eq!(sim_canvas_cmd("sim.readWave"), "simReadWave");
+    }
+
+    #[test]
+    fn observation_forces_sandbox_and_normalizes_path() {
+        let seen = std::cell::RefCell::new(None);
+        let push = |id: &str, a: &Value| {
+            *seen.borrow_mut() = Some(a.clone());
+            ack(id, true, json!({ "running": false, "paused": true }));
+        };
+        let (v, outside) = sim_observation_tool("sim.snapshot", &json!({ "path": "demo\\mini.djs" }), &push).unwrap();
+        assert_eq!(v, json!({ "running": false, "paused": true }));
+        assert!(!outside);
+        let a = seen.borrow().clone().unwrap();
+        assert_eq!(a.get("canvas").and_then(|x| x.as_str()), Some("sandbox"));
+        assert_eq!(a.get("path").and_then(|x| x.as_str()), Some("demo/mini.djs"));
+    }
+
+    #[test]
+    fn observation_rejects_traversal_before_push() {
+        let err = sim_observation_tool("sim.readWave", &json!({ "path": "../escape.djs" }), &|_, _| {}).unwrap_err();
+        assert!(err.contains("BAD_ARGS"), "{err}");
+    }
+
+    #[test]
+    fn observation_maps_doc_mismatch_to_bad_args() {
+        let push = |id: &str, _: &Value| ack(id, false, json!({ "reason": "sandbox-doc-mismatch", "message": "target differs" }));
+        let err = sim_observation_tool("sim.snapshot", &json!({ "path": "demo/mini.djs" }), &push).unwrap_err();
+        assert!(err.contains("BAD_ARGS"), "{err}");
+    }
+
+    #[test]
+    fn observation_maps_failure_to_handler_error() {
+        let push = |id: &str, _: &Value| ack(id, false, json!({ "reason": "sandbox-observation-failed", "message": "unknown pin" }));
+        let err = sim_observation_tool("sim.setInputs", &json!({ "path": "demo/mini.djs", "inputs": { "a": 1 } }), &push).unwrap_err();
+        assert!(err.contains("HANDLER_ERROR"), "{err}");
+    }
+
+    #[test]
+    fn observation_requires_object_payload() {
+        let push = |id: &str, _: &Value| ack(id, true, json!([]));
+        let err = sim_observation_tool("sim.readWave", &json!({ "path": "demo/mini.djs" }), &push).unwrap_err();
+        assert!(err.contains("HANDLER_ERROR"), "{err}");
+    }
+}
+
+/// `host.copyToSandbox` 的 MCP 无 files 模式：让当前编译画布收集主图/全部子部件，再经既有
+/// `host.copyToSandbox({files})` RPC 真落盘。这里只负责投递与回执折叠，⛔ 另造写盘实现。
+/// 回执必须含非空 `written:string[]`；否则「命令送达」不能冒充「落盘成功」。
+fn compile_copy_to_sandbox_tool(push: &dyn Fn(&str)) -> Result<(Value, bool), String> {
+    let id = crate::audit::trace_id();
+    let wait = crate::canvas_ack::register(&id);
+    push(&id);
+    match wait.wait() {
+        Some(ack) if ack.get("ok") == Some(&json!(true)) => {
+            let written = ack.pointer("/payload/written").cloned().unwrap_or(Value::Null);
+            let valid = written.as_array().map(|paths| !paths.is_empty()
+                && paths.iter().all(|p| p.as_str().map(|s| !s.is_empty()).unwrap_or(false))).unwrap_or(false);
+            if !valid {
+                return Err(errf("HANDLER_ERROR", "host.copyToSandbox 画布回执缺少非空 written:string[]（未把投递当落盘）"));
+            }
+            Ok((written, false))
+        }
+        Some(ack) => {
+            let reason = ack.pointer("/payload/reason").and_then(|v| v.as_str()).unwrap_or("画布没说原因");
+            let message = ack.pointer("/payload/message").and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty()).unwrap_or(reason);
+            match reason {
+                "no-compiled-circuit" => Err(errf("NOT_FOUND", format!("host.copyToSandbox：{message}"))),
+                "copy-failed" => Err(errf("HANDLER_ERROR", format!("host.copyToSandbox：{message}"))),
+                _ => Err(errf("UNSUPPORTED", format!("host.copyToSandbox 画布拒了这一发：{message}"))),
+            }
+        }
+        None => Err(errf("TOOL_TIMEOUT", format!("host.copyToSandbox 发出后 {}ms 内没等到画布回执（编译画布没开？）", crate::canvas_ack::CANVAS_ACK_TIMEOUT_MS))),
     }
 }
 
@@ -1968,7 +2129,21 @@ fn set_instance_pipe(&mut self, instance: bool) {
         let out = match tool {
             "fs.writeTextFile" => write_text_tool(&self.root, args).map(|v| (v, false)),
             "fs.appendTextFile" => append_text_tool(&self.root, args).map(|v| (v, false)),
-            "host.copyToSandbox" => crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()).map(|v| (v, false)),
+            "host.copyToSandbox" => {
+                if args.get("files").is_none() {
+                    // MCP 专属无 files 模式：固定点名编译画布；显式 files（含 []）仍走既有 protocol 写手。
+                    use tauri::Emitter;
+                    let app = &self.app;
+                    compile_copy_to_sandbox_tool(&|id| {
+                        let _ = app.emit("vvh-message", json!({
+                            "vvh": "push", "op": "canvasCmd", "cmd": "copyToSandbox", "id": id,
+                            "args": { "canvas": "compile" }
+                        }));
+                    })
+                } else {
+                    crate::protocol::copy_to_sandbox(&self.app, &state, args.clone()).map(|v| (v, false))
+                }
+            }
             "host.setDocBindings" => crate::protocol::set_doc_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
             "bindings.materialize" => crate::protocol::materialize_bindings(&self.app, &state, args.clone()).map(|v| (v, false)),
             "host.saveExportFile" => crate::protocol::save_export(&self.app, &state, args.clone()).map(|v| (v, false)),
@@ -2064,6 +2239,14 @@ fn set_instance_pipe(&mut self, instance: bool) {
                 let app = &self.app;
                 sim_push_tool(tool, args, &|id| {
                     let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "canvasCmd", "cmd": cmd, "id": id, "args": args }));
+                })
+            }
+            "sim.snapshot" | "sim.setInputs" | "sim.readWave" => {
+                use tauri::Emitter;
+                let cmd = sim_canvas_cmd(tool);
+                let app = &self.app;
+                sim_observation_tool(tool, args, &|id, a| {
+                    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "canvasCmd", "cmd": cmd, "id": id, "args": a }));
                 })
             }
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
@@ -4382,6 +4565,12 @@ fn published_schema(id: &str, mut s: Value) -> Value {
             o.insert("required".to_string(), req.iter().map(|k| json!(k)).collect());
         }
     }
+    // p98：只在发给 agent 的发布视图补「省略 files」用法，⛔ 改 registry 原 schema（API 生成文档以它为正本）。
+    if id == "host.copyToSandbox" {
+        if let Some(o) = s.as_object_mut() {
+            o.insert("description".to_string(), json!(COMPILE_COPY_SANDBOX_USAGE));
+        }
+    }
     s
 }
 
@@ -4887,7 +5076,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         //   外层 match 没加⇒ 桌面（唯一主发货形态）上每一枪点头之后都落进下面那颗 `_`＝"在册而⛔ 分发臂"，
         //   逃生舱⛔ 打得响，而 R254 那颗开关格三档全停在审批前后、量不到这一跳（名册 466"下一跳还执行得到吗"）。
         //   补这颗的静态尺＝`every_registry_tool_has_a_dispatch_arm`（注册表颗名逐颗问分发）。
-        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "host.initProject" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "circuits.editGraph" | "circuits.undoEdit" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" => {
+        "fs.writeTextFile" | "fs.appendTextFile" | "host.copyToSandbox" | "host.setDocBindings" | "host.saveExportFile" | "host.importLegacyData" | "host.restoreSnapshot" | "host.setConfig" | "host.initProject" | "sys.exec" | "sys.reloadHost" | "sys.runTests" | "bindings.materialize" | "circuits.toggle" | "circuits.patchCell" | "circuits.editGraph" | "circuits.undoEdit" | "bindings.set" | "bindings.complete" | "compile.completeBindings" | "fs.rename" | "fs.move" | "fs.delete" | "fs.duplicateFile" | "fs.duplicateFolder" | "fs.createFile" | "fs.createFolder" | "fs.import" | "compile.compileAndShow" | "sim.toggle" | "sim.step" | "sim.reset" | "sim.speed" | "sim.wave" | "sim.inputs" | "sim.snapshot" | "sim.setInputs" | "sim.readWave" => {
             match host.write_tool(&tool, &args) {
                 Ok((v, carded)) => { outside_carded = carded; Ok(v) }
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -6099,4 +6288,7 @@ fn target_note_of(v: &Value, root: &Path) -> Option<String> {
 #[path = "mcpserver.test.rs"]
 mod tests;   // 测试体迁 `mcpserver.test.rs`（rustProd ③ 的 0.5 帽被 ~4.6k 行测试质量压穿——剥蚀哨兵变结构信号；
              // mod 名不变＝`super::*` 与 cargo 颗名 mcpserver::tests::* 全不漂；`.test.` 命名入 writeSites 的测试档豁免）
+#[cfg(test)]
+#[path = "p98-compile-sandbox-mcp.test.rs"]
+mod p98_compile_sandbox_mcp_tests;
 

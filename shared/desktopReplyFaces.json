@@ -1800,15 +1800,36 @@
       "id": "sim.wave",
       "how": "excluded",
       "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
-      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；能力矩阵（编译画布独有）归前端过滤与 UNSUPPORTED 诚实拒",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；编译/沙盒两画布都接，能力矩阵归前端过滤与 UNSUPPORTED 诚实拒",
       "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.wave.badcanvas）"
     },
     {
       "id": "sim.inputs",
       "how": "excluded",
       "why": "R502 A1：成功支＝活画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",
-      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；能力矩阵（编译画布独有）归前端过滤与 UNSUPPORTED 诚实拒",
+      "pinned": "回包形状归契约 returns（ok:true, payload:object）＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；编译/沙盒两画布都接，能力矩阵归前端过滤与 UNSUPPORTED 诚实拒",
       "pairWhy": "R502 A1：回包 payload＝画布执行后的动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.inputs.badcanvas）"
+    },
+    {
+      "id": "sim.snapshot",
+      "how": "excluded",
+      "why": "沙盒观察三颗：成功支＝活沙盒画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；缺参/穿越拒单支仍被差分语料真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；path 必填/穿越归 apiRequired mcp 段与 api_rel/sanitizeRel 同规",
+      "pairWhy": "回包 payload＝沙盒仿真态动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.snapshot.missing）"
+    },
+    {
+      "id": "sim.setInputs",
+      "how": "excluded",
+      "why": "沙盒观察三颗：成功支＝活沙盒画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；缺参/类型拒单支仍被差分语料真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；inputs 对象映射与整批校验归沙盒观察适配器",
+      "pairWhy": "回包 payload＝沙盒仿真态动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.setInputs.badinputs）"
+    },
+    {
+      "id": "sim.readWave",
+      "how": "excluded",
+      "why": "沙盒观察三颗：成功支＝活沙盒画布真执行后回 canvasAck（台架无画布可回——正常枪会空等 5000ms 帽＝打不得）；缺参/穿越拒单支仍被差分语料真打（gate 拒＝不碰效应）",
+      "pinned": "回包形状归契约 returns＋cargo canvas_ack 等待表族与 protocol Route::CanvasAck 行为格；path 必填/穿越归 apiRequired mcp 段与 api_rel/sanitizeRel 同规",
+      "pairWhy": "回包 payload＝沙盒波形动态体（随电路态变）＝两翼台架都摆不出固定翼；拒单支两翼在差分语料成对（sim.readWave.badpath）"
     },
     {
       "id": "host.listSnapshots",

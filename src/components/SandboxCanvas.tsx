@@ -29,7 +29,10 @@ import { settingsStore, type SandboxSettings } from '../store/settingsStore';
 import { exportSvg, exportSvgString } from '../utils/sandboxExport';
 import { getHost, hostId } from '../lib/host/host';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
-import { parseCanvasPush, canvasPushReply, type ParsedCanvasPush, type CanvasAck } from '../canvas/canvasCommands';
+import {
+  parseCanvasPush, canvasPushReply, SIM_SNAPSHOT, SIM_SET_INPUTS, SIM_READ_WAVE,
+  type ParsedCanvasPush, type CanvasAck,
+} from '../canvas/canvasCommands';
 import { generateVerilog } from '../utils/sandboxVerilog';
 // ⑫（R466）：isCanvasFindKey＝Ctrl+F 分流判定件（partSearch.ts 主人，⛔ 在组件里再写 if）；
 //  partSearchRegistry 全局单例不再进这颗文件（本格自管源——覆盖制串台的注册端摘除）。
@@ -41,7 +44,7 @@ import { zoomPaperAtClient } from '../lib/paperZoom';
 import { DffPortsModal } from './DffPortsModal';
 import { FsmTableModal } from './FsmTableModal';
 import { MemPortsModal } from './MemPortsModal';
-import IOPanel, { type IOHost } from './IOPanel';
+import IOPanel from './IOPanel';
 import { showInput, showConfirm, showPick } from '../app/quickInput/quickInputService';
 import { showNotice, type NoticeOptions } from '../app/notice';   // 批次⑤收编：浮动提示唯一实现（⛔ 第二套 toast）
 import { onCanvasCmd, requestIdeOpen } from '../app/ideBus';   // backlog §2 尾巴：「审计部件绑定」命令的接收缝（bindings.audit→ideBus 广播→本组件臂）；① 总览清单的点跳回路（requestIdeOpen）
@@ -64,6 +67,10 @@ import {
 import { type DrcIssue, runCanvasDrc, validateConnectionEnds } from '../lib/sandboxDrc';
 import { buildCellMenuItems } from '../lib/sandboxCellMenu';
 import { getWaveChannels, getWaveSample } from '../lib/sandboxWaveBridge';
+import {
+  snapshotSandboxSimulation, setSandboxSimulationInputs, readSandboxSimulationWave,
+  type SandboxIOHost, type SandboxSimObservation, type SandboxSimObservationHost,
+} from '../sandbox/sandboxSimObservation';
 // 示例插入的 id 批号计数器（模块级可变，故意留在消费方而非 catalog）
 let EXAMPLE_SEQ = 0;
 
@@ -487,7 +494,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (typeof V?.make === 'function') return V.make(bits, isNaN(n) ? 0 : n);
     return null;
   };
-  const ioHost = useMemo<IOHost>(() => ({
+  const ioHost = useMemo<SandboxIOHost>(() => ({
     listInputs: () => {
       const p = paperRef.current;
       if (!p) return [];
@@ -525,6 +532,26 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         }
       } catch { /* ignore */ }
       return out;
+    },
+    /** 精确写 0/1；只改现有器件的 outputSignals，传播由观察适配层统一驱动一次。 */
+    setInput: (id: string, value: 0 | 1) => {
+      const p = paperRef.current;
+      const c = p?.model.getCell(id);
+      if (!c || !SB_IN_TYPES.includes(String(c.get('type')))) {
+        throw new Error(`Unknown sandbox input pin "${id}"`);
+      }
+      try {
+        const sigs = c.get('outputSignals') || {};
+        const v = sigs.out ?? Object.values(sigs)[0];
+        const V = (v as any)?.constructor;
+        if (!V) throw new Error('input has no output signal');
+        const bits = Number((v as any)?.bits ?? c.get('bits') ?? 1);
+        const nv = sbMakeVec(V, bits, String(value).repeat(bits));
+        if (!nv) throw new Error('input vector cannot be written');
+        c.set('outputSignals', { ...sigs, out: nv });
+      } catch (e) {
+        throw new Error(`Unable to set sandbox input "${id}": ${String((e as Error)?.message || e)}`);
+      }
     },
     /**
      * 整条切换 0↔全1。⚠ R102 修 bug：老实现用 `String(v) === '1'` 判"当前是不是 1"，
@@ -636,6 +663,26 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     // 采样序号自增：固定 60ms 间隔下即为真实时间轴
     return { tick: waveTickRef.current++, values };
   }, []);
+  // 快照只读同一波形桥，不消耗 WaveformPanel 的采样 tick。
+  const waveGetValues = useCallback(() => getWaveSample(paperRef.current), []);
+
+  // sim.snapshot / sim.setInputs / sim.readWave 的组件调用面：全部委托给现有 ref、IOHost
+  // 与波形回调，不另造仿真或状态。共享 canvasCmd/注册表由协议层接入此对象。
+  const simObservationHost = useMemo<SandboxSimObservationHost>(() => ({
+    ioHost,
+    runningRef,
+    circuitRef,
+    getSpeedMs: () => settingsStore.getSandboxSettings().simSpeedMs,
+    waveGetChannels,
+    waveGetValues,
+    waveGetSample,
+    afterInputsChanged: () => commitRef.current(),
+  }), [ioHost, waveGetChannels, waveGetValues, waveGetSample]);
+  const simObservation = useMemo<SandboxSimObservation>(() => ({
+    snapshot: () => snapshotSandboxSimulation(simObservationHost),
+    setInputs: (inputs) => setSandboxSimulationInputs(simObservationHost, inputs),
+    readWave: () => readSandboxSimulationWave(simObservationHost),
+  }), [simObservationHost]);
 
   /**
    * 确保仿真在运行。用户与电路交互（点击输入引脚、完成连线）即意味着想看到它工作；
@@ -1755,6 +1802,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     paperRef.current = paper;
     (window as any).__sandboxPaper = paper;
     (window as any).__sandboxCircuit = circuit;
+    // 后续共享协议只消费此调用面；生命周期与当前 paper/circuit 严格同源。
+    (window as any).__sandboxSimObservation = simObservation;
     // R113：选区的 DEV 只读钩子。r113 闸门要断言「框选真的选中 ≥2 颗」——
     // 没有它就只能靠坐标断言碰运气，空选区时 flipSelection 直接 return 会伪装成通过。
     (window as any).__sandboxSelection = () => [...selectionRef.current];
@@ -2613,6 +2662,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         const w = window as any;
         w.__sandboxPaper = null;
         w.__sandboxCircuit = null;
+        w.__sandboxSimObservation = null;
         w.__sandboxSelection = null;
         w.__sandboxExport = null;
         w.__sandboxGates = null;
@@ -2624,7 +2674,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   }, [engineReady, activeFile?.id, spawnCell, resetNonce, selectAll, copySelection, deleteSelection,
       pasteClipboard, duplicateSelection, rotateSelection, alignSelection, distributeSelection,
       nudgeSelection, undo, redo, resetView, commit, rebuildFromJson, zoomBy, zoomToFit,
-      openCellMenu, openLinkMenu, openBlankMenu, showToast, ensureSimRunning]);
+      openCellMenu, openLinkMenu, openBlankMenu, showToast, ensureSimRunning, simObservation]);
 
   /** 新建沙盒文件。给了 name 用它（弹窗流程）；不给则自动编号（右键菜单之外的兜底）。 */
   const handleNew = (name?: string) => {
@@ -3075,9 +3125,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // ---- 新协议层：宿主 push（带 cmd）→ 沙盒能力（带 id 回执）------------------
   // 这些 handler 每次渲染重建（闭包吃 running / activeFile 等），故用 ref 持有"本次渲染"
   // 的最新闭包；监听只注册一次（cleanup 移除），⛔ 重复注册、⛔ 捕获过期状态。
-  // 只映射本组件真有的能力；simWave / simInputs / exprGenerate 本档未接，回 ok:false
-  // （诚实拒单，⛔ 静默让宿主等超时；后续在此补 case 即可扩展）。
-  const canvasPushRef = useRef<(p: ParsedCanvasPush) => boolean>(() => false);
+  // 观察三颗只消费 simObservation（同一颗 paper/circuit/波形桥），⛔ 另存输入或波形状态。
+  const canvasPushRef = useRef<(p: ParsedCanvasPush) => boolean | { ok: boolean; payload: Record<string, unknown> }>(() => false);
   canvasPushRef.current = (p) => {
     switch (p.cmd) {
       case 'simToggle': handlePlayPause(); return true;
@@ -3091,6 +3140,27 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           settingsStore.setSandboxSettings({ simSpeedMs: quantizeSimSpeedMs(ms) });
         }
         return true;
+      }
+      case 'simWave': setWaveOpen((v) => !v); return true;
+      case 'simInputs': setIoOpen((v) => !v); return true;
+      case SIM_SNAPSHOT:
+      case SIM_SET_INPUTS:
+      case SIM_READ_WAVE: {
+        const target = String(p.args.path ?? '').replace(/\\/g, '/');
+        const current = (activeFile?.name ?? '').replace(/\\/g, '/');
+        if (!activeFile || target !== current) {
+          return { ok: false, payload: { reason: 'sandbox-doc-mismatch', message: `sandbox observation targets "${target}" but active document is "${current}"` } };
+        }
+        try {
+          const payload = p.cmd === SIM_SET_INPUTS
+            ? simObservation.setInputs(p.args.inputs as Record<string, 0 | 1>)
+            : p.cmd === SIM_SNAPSHOT
+              ? simObservation.snapshot()
+              : simObservation.readWave();
+          return { ok: true, payload: payload as unknown as Record<string, unknown> };
+        } catch (e) {
+          return { ok: false, payload: { reason: 'sandbox-observation-failed', message: e instanceof Error ? e.message : String(e) } };
+        }
       }
       case 'exportSvg': handleExportSvg(); return true;
       case 'exportNetlist': handleExportNetlist(); return true;
@@ -3108,9 +3178,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // R502 A1：canvas 点名了另一类画布（compile）＝这发不归本画布——静默跳过（⛔ 执行也 ⛔ 回执，
       // 等的人只收对家那一发；点名 sandbox 的照常走下面的执行＋回执）。
       if (p.args.canvas === 'compile') return;
-      const ok = canvasPushRef.current(p);
+      const result = canvasPushRef.current(p);
+      const ok = typeof result === 'boolean' ? result : result.ok;
+      const payload = typeof result === 'boolean'
+        ? (ok ? {} : { reason: 'unsupported on sandbox canvas' })
+        : result.payload;
       if (p.id !== undefined) {
-        postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on sandbox canvas' }));
+        postCanvasAck(canvasPushReply(p, ok, payload));
       }
     };
     window.addEventListener('message', onMessage);
