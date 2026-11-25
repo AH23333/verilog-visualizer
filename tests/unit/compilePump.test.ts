@@ -179,3 +179,70 @@ describe('编译泵（重编译竞窗与保存风暴）', () => {
     expect(msgs.length, '面板开着＝重编译推单照走').toBe(1);
   });
 });
+
+const readTextAt = async (rel: string): Promise<string> =>
+  new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(`${ROOT}/${rel}`)));
+
+describe('编译入口自动生成目录配置', () => {
+  it('缺表＋传递依赖：入口与各依赖宿主目录分别建表，并逐层补齐可解析绑定', async () => {
+    vscode.seedText(`${ROOT}/src/top.v`, 'module top(); child u0(); endmodule\n');
+    vscode.seedText(`${ROOT}/lib/child.v`, 'module child(); leaf u1(); endmodule\n');
+    vscode.seedText(`${ROOT}/lib/leaf.v`, 'module leaf(); endmodule\n');
+    const cp = await import('../../extension/src/compilePanel');
+    const { msgs, ensurePanel } = recorder();
+    await cp.compileAndShow(ctx() as any, vscode.Uri.file(`${ROOT}/src/top.v`), ensurePanel);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].bindingErrors).toBeUndefined();
+    expect(msgs[0].files.map((f: any) => f.name).sort()).toEqual(['lib/child.v', 'lib/leaf.v', 'src/top.v']);
+    const table = JSON.parse(await readTextAt('src/.verilogviz.json'));
+    expect(Object.keys(table).sort()).toEqual(['bindings', 'circuits']);
+    expect(table.circuits).toEqual([]);
+    expect(table.bindings['top.v::child']).toBe('../lib/child.v');
+    const childTable = JSON.parse(await readTextAt('lib/.verilogviz.json'));
+    expect(childTable.bindings['child.v::leaf']).toBe('leaf.v');
+    await expect(vscode.workspace.fs.readFile(vscode.Uri.file(`${ROOT}/.verilogviz.json`))).rejects.toBeTruthy();
+  });
+
+  it('已有完整表＝编译后字节原样，⛔ 覆盖用户配置', async () => {
+    vscode.seedText(`${ROOT}/top.v`, 'module top(); child u0(); endmodule\n');
+    vscode.seedText(`${ROOT}/child.v`, 'module child(); endmodule\n');
+    const raw = '{\n  "custom": {"keep": true},\n  "bindings": {"child": "child.v"},\n  "circuits": []\n}\n';
+    vscode.seedText(`${ROOT}/.verilogviz.json`, raw);
+    const cp = await import('../../extension/src/compilePanel');
+    const { msgs, ensurePanel } = recorder();
+    await cp.compileAndShow(ctx() as any, vscode.Uri.file(`${ROOT}/top.v`), ensurePanel);
+    expect(msgs[0].bindingErrors).toBeUndefined();
+    expect(await readTextAt('.verilogviz.json')).toBe(raw);
+  });
+
+  it('已有表缺字段＝补 circuits，保留私货与旧绑定，只新增缺失绑定', async () => {
+    vscode.seedText(`${ROOT}/top.v`, 'module top(); child u0(); leaf u1(); endmodule\n');
+    vscode.seedText(`${ROOT}/child.v`, 'module child(); endmodule\n');
+    vscode.seedText(`${ROOT}/leaf.v`, 'module leaf(); endmodule\n');
+    vscode.seedText(`${ROOT}/.verilogviz.json`, JSON.stringify({ custom: { keep: 1 }, bindings: { child: 'child.v' } }));
+    const cp = await import('../../extension/src/compilePanel');
+    const { msgs, ensurePanel } = recorder();
+    await cp.compileAndShow(ctx() as any, vscode.Uri.file(`${ROOT}/top.v`), ensurePanel);
+    expect(msgs[0].bindingErrors).toBeUndefined();
+    expect(JSON.parse(await readTextAt('.verilogviz.json'))).toEqual({
+      custom: { keep: 1 }, circuits: [], bindings: { child: 'child.v', 'top.v::leaf': 'leaf.v' },
+    });
+  });
+
+  it('坏表＝拒绝编译且盘字节原样，⛔ 静默重建', async () => {
+    vscode.seedText(`${ROOT}/top.v`, 'module top(); endmodule\n');
+    const bad = '{broken';
+    vscode.seedText(`${ROOT}/.verilogviz.json`, bad);
+    const cp = await import('../../extension/src/compilePanel');
+    await expect(cp.compileAndShow(ctx() as any, vscode.Uri.file(`${ROOT}/top.v`), recorder().ensurePanel))
+      .rejects.toMatchObject({ code: 'HANDLER_ERROR' });
+    expect(await readTextAt('.verilogviz.json')).toBe(bad);
+  });
+
+  it('根外实参 ⇒ 零配置写入（路径只取工程内编译实参）', async () => {
+    vscode.seedText('D:/outside/top.v', 'module top(); endmodule\n');
+    const cp = await import('../../extension/src/compilePanel');
+    await cp.compileAndShow(ctx() as any, vscode.Uri.file('D:/outside/top.v'), recorder().ensurePanel);
+    expect(vscode.state.writeCalls.filter((w) => w.path.endsWith('.verilogviz.json'))).toHaveLength(0);
+  });
+});

@@ -4,8 +4,8 @@
  *     term-data/term-exit 事件过滤四件套不齐＝null／lost 背压提示行格式）；
  *  ② TerminalPanel 接线钉（xterm＋FitAddon＋css／复用优先 list→alive[0]⛔ 重造 shell／回放
  *     read(since:0)／onData→b64→write／term-data 信号→read〔seq 台账⛔ 轮询〕／ResizeObserver
- *     →fit→resize〔hidden 跳过⛔ 塞 0×0〕／kill→close＋清台账／门脸 ALLOW_CLOSED→gated＋
- *     settings.json 快捷路〔⛔ 代笔写设置〕）；
+ *     →fit→resize〔hidden 跳过⛔ 塞 0×0〕／kill→close＋清台账／门脸 ALLOW_CLOSED→风险确认→
+ *     宿主启用→重试原动作〔取消零写入，失败上屏〕）；
  *  ③ BottomPanel/IdeShell 整合钉（第三 tab＋keep-mounted hidden＋visible 下行／toggleTerminal
  *     臂＋命令 Mod+`＋en 键）。
  */
@@ -111,12 +111,36 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp, '有货连追读到空＋空转帽').toContain('if (!hasData && !drainRef.dirty) break;');
     expect(tp).toContain('if (++guard >= 200) break;');
   });
-  it('尺寸腿（hidden 跳过⛔ 塞 0×0）＋门脸（⛔ 代笔写设置）', () => {
+  it('尺寸腿（hidden 跳过⛔ 塞 0×0）＋门脸（确认后宿主代笔，设置入口留作次要路）', () => {
     expect(tp).toContain('new ResizeObserver(() => {');
     expect(tp).toContain('if (el.offsetWidth === 0) return;');
     expect(tp).toContain("void bridgeTermResize(id, term!.cols, term!.rows, termTokenGet(id) ?? '')")
-    expect(tp).toContain("if (msg.includes('ALLOW_CLOSED')) setPhase('gated');");
+    expect(tp).toContain("if (msg.includes('ALLOW_CLOSED')) {");
+    expect(tp).toContain("showTerminalGate(async () => {");
+    expect(tp).toContain('showTerminalGate(newSession);');
+    expect(tp).toContain('showTerminalGate(async () => respawnGhost(ghostId));');
     expect(tp).toContain("requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' })");
+  });
+  it('启用入口：风险确认在 RPC 前，取消零写入，成功重试原动作，失败上屏', () => {
+    const start = tp.indexOf('const enableTerminal = async');
+    const end = tp.indexOf('/** 回收当前活动会话', start);
+    const block = tp.slice(start, end);
+    const confirmAt = block.indexOf('await showConfirm(');
+    const cancelAt = block.indexOf('if (!ok) return;');
+    const rpcAt = block.indexOf('await bridgeTermEnable();');
+    expect(confirmAt).toBeGreaterThan(-1);
+    expect(cancelAt).toBeGreaterThan(confirmAt);
+    expect(rpcAt).toBeGreaterThan(cancelAt);
+    expect(block).toContain("message: t('启用终端会在工程 .vscode/settings.json 中写入 verilogViz.terminal.enabled: true。");
+    expect(block).toContain('danger: true');
+    expect(block).toContain("anchor: 'terminal-enable'");
+    expect(block).toContain('if (receipt.enabled !== true) throw new Error');
+    expect(block).toContain('const retry = retryRef.current;');
+    expect(block).toContain('if (retry) await retry();');
+    expect(block).toContain('setEnableErr(why(e));');
+    expect(tp).toContain('data-workbench-terminal-enable');
+    expect(tp).toContain('data-workbench-terminal-enable-error');
+    expect(tp).toContain('disabled={enabling}');
   });
   it('B70 多会话：tab 条＋切换整屏回放（⛔ 共用缓冲＝历史必串）＋新建＋关闭确认＋墓碑', () => {
     expect(tp).toContain('data-workbench-term-tab={m.id}');
@@ -138,7 +162,8 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(tp).toContain('el.removeEventListener(\'contextmenu\', onContextMenu);');
     expect(tp).toContain('if (term.hasSelection()) {');
     expect(tp).toContain('navigator.clipboard?.writeText(sel)');
-    expect(tp).toContain('navigator.clipboard?.readText()');
+    expect(tp).toContain('bridgeClipboardReadText()');
+    expect(tp).not.toContain('navigator.clipboard?.readText()');
     expect(tp).toContain('term.paste(text);');
     // 真机验收闸的探针面（__vvTermProbe——闸约只读口，⛔ 产品功能消费）
     expect(tp).toContain('.__vvTermProbe = () => termRef.current;');
@@ -181,6 +206,40 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(en).toContain("'合并推送 {n} 条（数据没丢）'");
     expect(en).toContain("'宿主把 {n} 条输出合并为一次推送");
     expect(readFile('src/app/ide.css')).toContain('.vv-term-merged');
+  });
+});
+
+describe('P5-7 ④：termControl enable 宿主写入钉', () => {
+  const term = readFile('src-tauri/src/term.rs');
+  const writer = term.slice(term.indexOf('fn enable_terminal'), term.indexOf('fn arg_u16'));
+  it('只走现有 termControl enable，不新增 RPC 或命令执行通道', () => {
+    expect(term).toContain('"enable" => enable_terminal(root, args),');
+    expect(writer).toContain('root.join(".vscode").join("settings.json")');
+    expect(writer).not.toContain('Command::new');
+    const desk = readFile('src/lib/host/desktop.ts');
+    expect(desk).toContain('export function bridgeTermEnable(): Promise<TermEnableReceipt>');
+    expect(desk).toContain("rpc<TermEnableReceipt>('termControl', { op: 'enable' })");
+  });
+  it('固定路径＋链接逃逸检查＋JSONC 保形＋原子写＋写后读回', () => {
+    expect(writer).toContain('crate::protocol::refuse_link_escape');
+    expect(writer).toContain('crate::protocol::CONFIG_WRITE_LOCK');
+    expect(writer).toContain('crate::protocol::splice_setting_text');
+    expect(writer).toContain('std::fs::create_dir_all');
+    expect(writer).toContain('crate::snapshots::atomic_write');
+    expect(writer).toContain('if !terminal_enabled(root)');
+    expect(writer).toContain('value.as_bool().is_none()');
+    expect(writer).toContain('parsed.as_object()');
+  });
+  it('缺文件可开、坏档不覆盖、非布尔拒绝、其它设置保留都有宿主测试', () => {
+    for (const name of [
+      'fn term_enable_creates_missing_settings()',
+      'fn term_enable_then_open_uses_the_new_gate()',
+      'fn term_enable_rejects_bad_json_without_overwriting()',
+      'fn term_enable_rejects_non_boolean_values_without_overwriting()',
+      'fn term_enable_preserves_other_settings_and_jsonc_shape()',
+      'fn term_enable_inserts_setting_without_dropping_existing_keys()',
+      'fn term_enable_rejects_caller_paths_and_values()',
+    ]) expect(term).toContain(name);
   });
 });
 

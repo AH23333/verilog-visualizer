@@ -1,352 +1,359 @@
 {
- "note": "R237／#167：活档里**自指现值陈述**的名册（「现读 N 颗」「assert 里那颗数」「名册几颗」这一族）。两条纪律：① `claims` 每颗数必须等于**主人现算值**（owner＝`tests/unit/selfClaims.test.ts` 里那本配方，主人＝契约／`shared/*.json`／`shared/hostConfig.ts`／Rust 源里真在那儿的表）；② 清扫＝被治域里凡「保证词＋字面数＋量词」的行都要有下落（在 `claims` 或 `exempts` 里由逐字 anchor 认到），**新添一颗而⛔ 登记＝当场红**。⚠ 历史节⛔ 在射程内：`docs/CHANGELOG.md`／`PRODUCT_FORM` 各 §8BN 里那些数＝**当时**读数，改它们等于毁证据（R229 名册 900 那条：登记要带口径）。⚠ anchor 是逐字串＝改措辞会让那颗 dead-entry 红，那是刻意的：换说法要连着改名册。⚠ R239／#168 起 `domains` 里可以写**单颗档名**（`README.md`＝门面：那里的现值陈述是用户第一眼读到的，而扫描域既能是一目录也能是一颗档）。",
- "domains": [
-  "shared",
-  "extension/src",
-  "src-tauri/src",
-  "src",
-  "tests/unit",
-  "extension/api",
-  "README.md"
- ],
- "claims": [
-  {
-   "file": "extension/src/dispatch.ts",
-   "anchor": "RPC 面**现读 24 颗**",
-   "number": 24,
-   "owner": "contractRpc",
-   "why": "rpc 线名册的颗数（正本＝`RPC_METHODS`，与契约由 vscodeShell 三向对账锁钉）"
-  },
-  {
-   "file": "shared/apiRequired.json",
-   "anchor": "**RPC 线**那 24 颗",
-   "number": 24,
-   "owner": "rpcRequired",
-   "why": "必填名册的键＝（线×工具），这句说的是 RPC 线那一半"
-  },
-  {
-   "file": "shared/apiCrossLine.json",
-   "anchor": "的 24 颗是 **RPC 线**",
-   "number": 24,
-   "owner": "rpcRequired",
-   "why": "两线必填对账档里那句归谁的话"
-  },
-     {
-      "file": "src-tauri/src/gates.rs",
-       "anchor": "assert_eq!(tools.len(), 92,",
-        "number": 92,
-       "owner": "contractTotal",
-       "why": "产品账那颗 assert（改一张工具账必响）——现读 62→82：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）／#13 P3-a＝75（user.installTool/user.runTool——扩展壳先落 mcp 面直发，桌面跟进归梯队）／#13 P3-b＝78（user.listTools/rollbackTool/uninstallTool——管理面三颗同风 mcp 面直发）／R488＝79（graph.expr——.djs 折 assign 链三件套，两壳同臂）／R489＝80（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）／R492＝81（sys.reloadHost——§8.4-1 宿主重启，两壳同臂）／R493＝82（sys.runTests——§8.4-2 测试窄门，两壳同臂）／R502＝88（sim.toggle/step/reset/speed/wave/inputs——A1 画布仿真控制族，mcp 面直发，两壳同臂）／R505＝89（host.setConfig——A6 设置写：宿主配置回写升 agent 面，mcp-only，requiresApproval true，两壳同臂）／R506＝90（host.initProject——A8 工程初始化：幂等建 .vv 骨架两件（project.json＋.gitignore 模板），零参免审批（fs.createFile 先例），mcp-only，两壳同臂）／R507＝91-92（circuits.editGraph/circuits.undoEdit——33 号档 §2 A3 整图编辑＋撤销：.djs 顶层 cells 手术批（任一拒＝整批拒）＋.vv/undo-edit/<batchId> 单槽台账盖回，两壳同臂）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
+  "note": "R237／#167：活档里**自指现值陈述**的名册（「现读 N 颗」「assert 里那颗数」「名册几颗」这一族）。两条纪律：① `claims` 每颗数必须等于**主人现算值**（owner＝`tests/unit/selfClaims.test.ts` 里那本配方，主人＝契约／`shared/*.json`／`shared/hostConfig.ts`／Rust 源里真在那儿的表）；② 清扫＝被治域里凡「保证词＋字面数＋量词」的行都要有下落（在 `claims` 或 `exempts` 里由逐字 anchor 认到），**新添一颗而⛔ 登记＝当场红**。⚠ 历史节⛔ 在射程内：`docs/CHANGELOG.md`／`PRODUCT_FORM` 各 §8BN 里那些数＝**当时**读数，改它们等于毁证据（R229 名册 900 那条：登记要带口径）。⚠ anchor 是逐字串＝改措辞会让那颗 dead-entry 红，那是刻意的：换说法要连着改名册。⚠ R239／#168 起 `domains` 里可以写**单颗档名**（`README.md`＝门面：那里的现值陈述是用户第一眼读到的，而扫描域既能是一目录也能是一颗档）。",
+  "domains": [
+    "shared",
+    "extension/src",
+    "src-tauri/src",
+    "src",
+    "tests/unit",
+    "extension/api",
+    "README.md"
+  ],
+  "claims": [
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "RPC 面**现读 24 颗**",
+      "number": 24,
+      "owner": "contractRpc",
+      "why": "rpc 线名册的颗数（正本＝`RPC_METHODS`，与契约由 vscodeShell 三向对账锁钉）"
     },
     {
-        "file": "src-tauri/src/mcpserver.test.rs",
-            "anchor": "assert_eq!(tools.len(), 76,",
-            "number": 76,
-       "owner": "desktopRegistry",
-       "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌；R456＝56（res.searchProject＋fs.appendTextFile 补桌面臂，豁免集清零）——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂）；R488＝57（graph.expr——两壳同臂）；R489＝58（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）；R492＝59（sys.reloadHost——§8.4-1 宿主重启：write_tool 臂 spawn 分离线程 750ms 后 app.restart()，回包 {restarting:true} 先走，两壳同臂）；R493＝60（sys.runTests——§8.4-2 测试窄门：write_tool 臂 run_tests 白名单只放 pnpm test/cargo test，帽 300s，两壳同臂））；R496＝62（fs.copyPath＋fs.revealInOS——ui→mcp 升面批：剪贴板写＋explorer 亮颗，两壳同臂）；R502＝68（sim.* 六颗——A1 画布仿真族：sim_push_tool 同芯校验＋canvas_ack 回执等待表回程路，两壳同臂）；R503＝70（host.listSnapshots/host.restoreSnapshot 两颗——A7 前半刀·全刀翻案：R289 已入产品册，本轮升 pub(crate)＋桌面注册表读/写两臂＋审批事实，两壳同臂）；R504＝72（host.openDoc/host.jumpToSource 两颗——A4 导航批：open_doc_rel_of 校验半＋BridgeHost::open_doc 效应半（生产＝open_doc_effect）、jump_to_source_mcp 直调（reveal_in_os_mcp 同款），只读零副作用免审批，两壳同臂）；R505＝73（host.setConfig——A6 设置写：TauriHost::write_tool setConfig 臂直调 protocol::update_config_at（RPC 桥 updateConfig 同一颗本体），requiresApproval true 配 approval::facts_for 的 setConfig 事实形，两壳同臂）；R506＝74（host.initProject——A8 工程初始化：TauriHost::write_tool initProject 臂直调 protocol::init_project_at（桌面 rpc 桥同一实现体），零参免审批（fs.createFile 先例），回 {created, kept}（根相对名），两壳同臂））；R507＝75-76（circuits.editGraph/circuits.undoEdit——33 号档 §2 A3 整图编辑＋撤销：.djs 顶层 cells 手术批（任一拒＝整批拒）＋.vv/undo-edit/<batchId> 单槽台账盖回，对拍＝circuitsEditFixtures，两壳同臂）"
-   },
-   {
-    "file": "shared/hostConfig.ts",
-    "anchor": "折叠名册（17 颗）",
-    "number": 17,
-    "owner": "foldRoster",
-    "why": "写面名册那句里的折叠数（R236 现读：两职两册；CO-H1 16→17＝加 compile.timeoutMs）"
-   },
-   {
-    "file": "shared/hostConfig.ts",
-    "anchor": "折叠名册那 17 颗住「域→叶」",
-    "number": 17,
-    "owner": "foldRoster",
-    "why": "落点那颗函数的射程说明（CO-H1 16→17）"
-   },
-   {
-    "file": "shared/hostConfig.ts",
-    "anchor": "19 颗里经 `getConfig` 上屏的 17 颗",
-    "number": 19,
-    "owner": "contributesKeys",
-    "why": "编辑器 declare 的那批键数（17→18＝并行线加 `mcp.allowOutsideProject`；18→19＝CO-H1 加 compile.timeoutMs；同一句里另一颗数由 foldRoster 管，见下一条）"
-   },
-     {
-       "file": "tests/unit/differentialRig.test.ts",
-        "anchor": "且 mcp 面 76 颗逐颗有案",
-             "number": 76,
-         "owner": "contractMcp",
-         "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红；R489 起 58＝circuits.patchCell 入语料 NOT_APPROVED 案；R492 起 59＝sys.reloadHost 入语料 NOT_APPROVED 案；R493 起 60＝sys.runTests 入语料 NOT_APPROVED 案；R496 起 62＝fs.copyPath/fs.revealInOS 两颗 ui→mcp 升面入语料 blankuri 案，同批销 surface.fs.* 两支旧拒单探针）；R502 起 68＝sim.* 六颗入语料 badcanvas／missing／range 拒单族（A1 仿真族——有效支要活画布回执，语料只收拒单）；R503 起 70＝host.listSnapshots/host.restoreSnapshot 入语料八案（A7 前半刀·全刀翻案——读面四支：normal/empty/missing/badtype；回写逃生门四支：审批恒拒收 NOT_APPROVED、实参两闸收 BAD_ARGS）；R504 起 72＝host.openDoc/host.jumpToSource 入语料六案（A4 导航批——missing/badtype/absent 拒单三支各两颗：开档正常案在扩展翼撞 command not found（差分台不 activate），跳源成功支两翼都真起窗，语料均只收拒单（R502 sim.* 先例））；R505 起 73＝host.setConfig 入语料三案（A6 设置写——normal 收 NOT_APPROVED（审批恒拒）：「允许」人面直调；missing/badtype 收 BAD_ARGS（审批前实参两闸），语料只收拒单（R503 回写逃生门同风））；R506 起 74＝host.initProject 入语料一案（A8 工程初始化——normal 真效应：零参免审批＝两翼真落 .vv 两件（幂等，回 {created, kept} 根相对名；扩展翼 handler 归一 uri.path），语料首颗写面 ok 支——真效应归差分语料成对钉）；R507 起 76＝circuits.editGraph/undoEdit 入语料四案（33 号档 §2 A3 整图编辑——editGraph.normal 收 NOT_APPROVED（审批恒拒＝零落盘零台账）、editGraph.missing 收 BAD_ARGS（缺必填先于审批）、undoEdit.normal 收 NOT_APPROVED（种子预置 .vv/undo-edit/1 台账，包与盘原样）、undoEdit.stale 收 NOT_APPROVED（stale 判据（包不在＝NOT_FOUND）归 circuitsEditFixtures 的 undoEdit 案））"
+      "file": "shared/apiRequired.json",
+      "anchor": "**RPC 线**那 24 颗",
+      "number": 24,
+      "owner": "rpcRequired",
+      "why": "必填名册的键＝（线×工具），这句说的是 RPC 线那一半"
     },
-   {
-    "file": "shared/hostConfig.ts",
-    "anchor": "19 颗里经 `getConfig` 上屏的 17 颗",
-    "number": 17,
-    "owner": "foldRoster",
-    "why": "同一句的折叠数（CO-H1 16→17）"
-   },
-   {
-    "file": "tests/unit/hostConfig.test.ts",
-    "anchor": "全默认那一格真的钉住了 17 颗",
-    "number": 17,
-    "owner": "foldRoster",
-    "why": "折叠表的非空正件标题（CO-H1 16→17）"
-   },
-  {
-   "file": "shared/uiSurface.json",
-   "anchor": "标 `ui` 的 22 颗",
-   "number": 22,
-   "owner": "contractUi",
-   "why": "R322/#195 定裁收口那句：契约里标 ui 的颗数（摘 17 后每颗都有三声称层之一的真入口）——后来者动 ui 标记＝这颗先红，名册散文要连着改（#13 P3-c：user.uninstallTool 标 ui＝清单页摘除钮层③入口）"
-  },
-  {
-   "file": "README.md",
-    "anchor": "名册现读 99 格",
-    "number": 99,
-    "owner": "gateRoster",
-    "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）；R370：81→83＝补登 r369-explorer-ops（13 格）与 r370-edit-save（9 格）两颗活闸（L 刀交付，run-all GATES 同步登记）；R377：83→82＝r150-bundle-gate 退役（钉 Wave 2 已删的 filesWebview fold——预存红三周余，档归 tests/retired/ 有账）；R421：84→85＝补登 r421-explorer-drag-gate（资源管理器拖拽活闸，现读 2 格〔拖移腿＋脏账豁免〕，随 A②/A③ 续格）；Agent 地基线批①：85→86＝补登 r422-oc-agent-approval-gate（opencode 审批浮卡链 7 格）；批②第一块：86→87＝补登 r424-diff-review-gate（逐块 diff 审阅 6 格）；批②第二块：87→88＝补登 r425-checkpoint-gate（检查点三档回滚 6 格）；批②块④：88→89＝补登 r429-oc-models-gate（模型名册现读＋出路钮 5 格，验证绿后入册）；批②块⑤：89→90＝补登 r430-context-inject-gate（工作现场随行 5 格，验证绿后入册）；批②块⑥：90→91＝补登 r431-oc-stop-abort-gate（真中断 3 格，验证绿后入册）；R432：91→92＝补登 r432-untracked-producer-gate（生产者雷静态闸 1 格——被 tracked 码引用而未入库的档，git 双命令反查，无浏览器）；批②块③：92→93＝补登 r427-thread-persist-gate（线程持久化三态 5 格，验证绿后入册）；R442·#207：93→94＝补登 r442-search-desk-gate（searchInProject 验证腿活闸 10 格——「登记≠被跑过」那一族收口，假宿主臂补齐后点一次，验证绿后入册）；体验轨卷五 U2/F11：94→95＝补登 r-f11-bindwatch-gate（绑定完整性三处出声活闸 11 格——树徽标/面板 bind 行/画布 hard 条）；体验轨 U11/F12：95→96＝补登 r-f12-keybindings-gate（快捷键作设置壳第九族活闸 22 格——活分类栏长出那颗＋表真占位＋行面与搜索栏让位＋齿轮预选落同一扇壳）；体验轨卷九 U16：96→97＝补登 r-f13-palette-enter-gate（命令面板选中值活闸 17 格——键入后恰有一行选中＋Enter 真落锤＋空脸⛔ 抓假项＋↓ 导航照旧＋命令模与文件模同一颗 Dialog）；2026-11-23 点穿深巡：97→98＝补登 r-ai-config-gate（AI 面板配置腿 10 臂——后端下拉 enabled／claude 态密钥・网关・模型三框长出／agentConfig 真发／apiKeyPresent 与 baseUrl 回读／清除钮随态收放・假宿主 status agent 状态机补装后首验）；体验轨 R557・扫台升在册：98→99＝补登 r-ux-sweep-gate（屏幕上三面缺陷的自动扫台：三谓词诚实性臂 12 格＋五面×两主题×三视口全扫 30 格＝42 格・判据主人 tests/_sweepOracle.cjs 中心那一发改按可点主人判・整跑现读 106 秒）"
-  }
- ],
- "exempts": [
-  {
-   "file": "tests/unit/writeRoster.test.ts",
-   "anchor": "`VV_SPECS` 16 颗",
-   "reason": "档头「现读到本批之前」那句＝R236 时点的历史读数（改数毁证据）；VV_SPECS 现值 17 由 shared/hostConfig.ts 那几颗 claim 钉"
-  },
-  {
-   "file": "tests/unit/i18n.test.ts",
-   "anchor": "首跑量到 9 颗既有分译",
-   "reason": "「首跑量到」＝2026-11-07 同译闸上岗首跑的历史读数（证据，与台账 §十三-③ 互文，⛔ 随名册降数改字——名册现读由「前端线收编 3 颗归扩展形后现读 6」那条 claims 管）"
-  },
-  {
-   "file": "README.md",
-   "anchor": "R365 抄表在册",
-   "reason": "「在册」指队列账本（#202）里那笔欠项，句里的「两件」「4 种」＝R368 收口时点的欠项清点（账本读数，源在 _openItems #202 与 R365 抄表），⛔ 本仓现值陈述——R369 开刀后此行随之更新或退役"
-  },
-  {
-   "file": "extension/api/vv-api.defaults.json",
-   "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
-   "reason": "「第 20 颗」＝引入时的序号（历史），句里的「现读」是**动词**（读那份档），⛔ 自指颗数"
-  },
-  {
-   "file": "extension/src/i18n.en.ts",
-   "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
-   "reason": "同一句的英文表键（那颗键是查表字面串）"
-  },
-  {
-   "file": "extension/src/i18n.en.ts",
-   "anchor": "R195 第 19 颗·姿态读数",
-   "reason": "序号＝历史"
-  },
-  {
-   "file": "extension/src/i18n.en.ts",
-   "anchor": "R163-C 第 18 颗·审批回执",
-   "reason": "序号＝历史"
-  },
-  {
-   "file": "extension/src/i18n.en.ts",
-   "anchor": "R203 第 21 颗·就地改一颗 verilogViz 设置",
-   "reason": "序号＝历史（R236 已把这句里的手打颗数摘掉）"
-  },
-  {
-   "file": "extension/src/i18n.en.ts",
-   "anchor": "第 22 颗：把最近一次",
-   "reason": "序号＝历史"
-  },
-  {
-   "file": "extension/src/dispatch.ts",
-   "anchor": "R163-C 第 18 颗·审批回执",
-   "reason": "序号＝历史"
-  },
-  {
-   "file": "extension/src/dispatch.ts",
-   "anchor": "R195 第 19 颗·姿态读数",
-   "reason": "序号＝历史"
-  },
-  {
-   "file": "extension/src/dispatch.ts",
-   "anchor": "R202 第 20 颗·编译留档出口",
-   "reason": "序号＝历史"
-  },
-  {
-   "file": "src-tauri/src/protocol.rs",
-   "anchor": "第 19 颗：留档现读",
-   "reason": "序号＋动词现读"
-  },
-  {
-   "file": "src-tauri/src/mcpserver.test.rs",
-   "anchor": "R201 第 10 颗 sys.selfCheck",
-   "reason": "同一行里那颗 assert 已在 claims；这颗是序号注脚"
-  },
-  {
-   "file": "extension/src/toolsDomain.ts",
-   "anchor": "dff 族在册",
-   "reason": "「在册」指 P5 案底在册⛔ 颗数陈述"
-  },
-  {
-   "file": "shared/verilogParse.ts",
-   "anchor": "在册 P5 案底",
-   "reason": "同上"
-  },
-  {
-   "file": "shared/verilogParseLite.ts",
-   "anchor": "在册 P5 案底",
-   "reason": "同上"
-  },
-  {
-   "file": "shared/agentBackends.ts",
-   "anchor": "（R200／#115 现读）",
-   "reason": "明确标成**当时**的读数（R237 把那句的时态钉住），⛔ 当现行值"
-  },
-  {
-   "file": "src-tauri/src/gates.rs",
-   "anchor": "夹具瘦到 15 案以下",
-   "reason": "阈值＋运行时插值（`现读 {}` 由 assert 自己填）"
-  },
-  {
-   "file": "src/components/SandboxCanvas.tsx",
-   "anchor": "r17 实测：框选只选中 1 颗",
-   "reason": "真机历史读数（那次闸门的现场），⛔ 可机检"
-  },
-  {
-   "file": "src/lib/deviceParams.ts",
-   "anchor": "r48_exotic 实测 25 颗",
-   "reason": "真机历史读数"
-  },
-  {
-   "file": "tests/unit/apiProbe.test.ts",
-   "anchor": "案＝0 颗即尺瞎",
-   "reason": "插值＋阈值"
-  },
-  {
-   "file": "tests/unit/extensionHost.test.ts",
-   "anchor": "= 12 条菜单在册",
-   "reason": "本档那颗格自己算的算式（标题里的读数＝断言目标）"
-  },
-  {
-   "file": "tests/unit/extensionHost.test.ts",
-   "anchor": "裸抛（现读 0 颗",
-   "reason": "本档那颗禁项尺的运行时读数（添一颗它就红）"
-  },
-  {
-   "file": "tests/unit/mcpBridge.test.ts",
-   "anchor": "该有 3 颗回包",
-   "reason": "本档断言目标＋插值"
-  },
-  {
-   "file": "tests/unit/mcpBridge.test.ts",
-   "anchor": "该有 2 颗回包",
-   "reason": "同上"
-  },
-  {
-   "file": "tests/unit/mcpBridge.test.ts",
-   "anchor": "该有 6 颗回包",
-   "reason": "本档断言目标＋插值（同 3 颗/2 颗那族）"
-  },
-  {
-   "file": "tests/unit/mcpBridge.test.ts",
-   "anchor": "该有 4 颗回包",
-   "reason": "同上"
-  },
-  {
-   "file": "tests/unit/mcpBridge.test.ts",
-   "anchor": "应回 2 颗（-32800",
-   "reason": "本档断言目标＋插值（同 3 颗/2 颗那族）"
-  },
-  {
-   "file": "tests/unit/mcpBridge.test.ts",
-   "anchor": "立碑截胡＋ping＝2 颗",
-   "reason": "同上"
-  },
-  {
-   "file": "tests/unit/releasePath.test.ts",
-   "anchor": "应⛔ 少于 2 颗",
-   "reason": "非空正件阈值（那颗数⛔ 指向某个名册）"
-  },
-  {
-   "file": "tests/unit/tauriMirror.test.ts",
-   "anchor": "内部块都缩进 4 格",
-   "reason": "排版说明＋当时实测"
-  },
-  {
-   "file": "tests/unit/vscodeShell.test.ts",
-   "anchor": "批次六「写面全部放开」那份拍板册",
-   "reason": "历史拍板册的名字（句里没有自指颗数，命中的是「在册」字样）"
-  },
-  {
-   "file": "shared/desktopReplyFaces.json",
-   "anchor": "200 键",
-   "reason": "回包名册数据行的 note：那颗数是**帽值**（bindingTables 的 200 键帽），主人＝代码里的常量＋现成的成对尺 bindingTableCaps.test.ts；本行只是把帽值抄在注释里给读名册的人看，⛔ 又一处自指读数"
-  },
-  {
-   "file": "shared/desktopReplyFaces.json",
-   "anchor": "10 键",
-   "reason": "同上——那颗数说的是 sys.getStatus 回包**必须存在的键清单**有几颗（清单本身在 mcpKeys 字段里，尺咬的是清单⇄回包），⛔ 拿 note 里的字数当现值陈述"
-  },
-  {
-   "file": "shared/desktopReplyFaces.json",
-   "anchor": "6 键",
-   "reason": "同上（sys.ctxSnapshot 的键清单长度）——颗数由 mcpKeys 那颗数组算，note 里写的是**当时读到的长度**"
-  },
-  {
-   "file": "shared/desktopReplyFaces.json",
-   "anchor": "300 颗",
-   "reason": "那颗＝compile.completeBindings 的节点预算帽（#178 一族），主人＝代码常量＋partialWrite/bindingTableCaps 那两把尺；note 里写帽值是给读的人一个量级，⛔ 本册的第二份账"
-  },
-  {
-   "file": "shared/graphModel.ts",
-   "anchor": "UTF-16 码元",
-   "reason": "「UTF-16 码元」是编码术语（命中的是「16」＋量词「码」），那句讲的是排序口径的引擎差，⛔ 数任何东西"
-  },
-  {
-   "file": "src-tauri/src/mcpserver.rs",
-   "anchor": "两颗解析器",
-   "reason": "L4 那颗探针的描述文本：「两颗解析器」＝main 栏与 lite 栏这两具（点名结构，⛔ 现值读数）；句里的「80 案」是案件编号写法"
-  },
-  {
-   "file": "src-tauri/src/mcpserver.rs",
-   "anchor": "三张跳表的差集",
-   "reason": "探针回包的一句说明：三张跳表＝代码里那三颗 skip 词表（结构事实，改表就随代码走），「P5 案底」是案件编号，⛔ 自指颗数陈述"
-  },
-  {
-   "file": "src-tauri/src/mcpserver.rs",
-   "anchor": ">1 颗同框",
-   "reason": "那句讲的是折位判据的条件（同长数组要 >1 颗同框才分得出顺序），⛔ 某个名册的读数"
-  },
-  {
-   "file": "src-tauri/src/mcpserver.test.rs",
-   "anchor": "TOO_LARGE 帽格（20001",
-   "reason": "cargo 台架注释：20001＝那颗夹具造出来的 cells 颗数（夹具自己写的字面量），实测那句指台架那一跑的文案，⛔ 产品账的现值陈述"
-  },
-  {
-   "file": "src-tauri/src/mcpserver.test.rs",
-   "anchor": "TOO_LARGE 帽格：20001",
-   "reason": "同上一条的另一半（用例正文里同一颗夹具字面量）"
-  },
-  {
-   "file": "src-tauri/src/protocol.rs",
-   "anchor": "两把尺并存",
-   "reason": "那句说的是 lite 镜像与主解析器两把判据并存的结构决定（「P5 案底」＝案件编号写法），⛔ 现值读数"
-  },
-  {
-   "file": "extension/src/trees.ts",
-   "anchor": "闸只挂在**真·多根**（≥2 颗文件夹）",
-   "reason": "「≥2 颗」＝多根闸的挂接条件（设计常量——单文件夹照旧下钻是老形状），⛔ 哪个名册的现值读数（8bd289c 在途补登，扩展线复查）"
-  },
-  {
-   "file": "tests/unit/auditMacChain.test.ts",
-   "anchor": "AuditLine.mac 第 11 颗字段在册",
-   "reason": "「第 11 颗」＝字段序位注脚（mac 在字段名册里的座次），⛔ 现值读数"
-  },
-  {
-   "file": "shared/verilogDomain.ts",
-   "anchor": "任意文本通道\"——写侧配套＝isBindablePath（`.gate` 只读不写，R37 案在册）。",
-   "reason": "R37＝`.gate` 只读裁决的历史批次号（案底出处叙事），非活体读数；域集本体的行为面由 ideShell「domain-bridge」真值表钉与 tauriMirror/vscodeShell 三向对账看住。"
-  },
-  {
-   "file": "extension/src/toolsDomain.ts",
-   "anchor": "celltype 允 0/1 颗",
-   "reason": "H2/H3（卷七十九）闸的挂接条件（键面允 0/1 颗 `::`——设计常量，⛔ 名册读数）；「在册合法用法」＝host::inst 属在册用法分类（案底归属），非颗数陈述"
-  },
-  {
-   "file": "src-tauri/src/protocol.rs",
-   "anchor": "celltype 允 0/1 颗",
-   "reason": "同 toolsDomain 那颗：H3 闸条件＋「在册」＝用法分类（两壳同句）"
-  }
- ]
+    {
+      "file": "shared/apiCrossLine.json",
+      "anchor": "的 24 颗是 **RPC 线**",
+      "number": 24,
+      "owner": "rpcRequired",
+      "why": "两线必填对账档里那句归谁的话"
+    },
+    {
+      "file": "src-tauri/src/gates.rs",
+      "anchor": "assert_eq!(tools.len(), 92,",
+      "number": 92,
+      "owner": "contractTotal",
+      "why": "产品账那颗 assert（改一张工具账必响）——现读 62→82：那颗 assert 自己的账写着 N4＝63（fs.appendTextFile）／N2＝64（res.searchProject）／§2.3 第一梯队＝65（graph.read）／P0-2 块A＝66（graph.cone）／块C＝67（graph.loops）／块B＝68（graph.paths）／P1-1a＝69（graph.drc）／P1-2a＝70（graph.hierarchy）／P1-2b＝71（graph.impact）／P1-3＝72（graph.timingShape）／P2-2＝73（graph.cdc）／#13 P3-a＝75（user.installTool/user.runTool——扩展壳先落 mcp 面直发，桌面跟进归梯队）／#13 P3-b＝78（user.listTools/rollbackTool/uninstallTool——管理面三颗同风 mcp 面直发）／R488＝79（graph.expr——.djs 折 assign 链三件套，两壳同臂）／R489＝80（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）／R492＝81（sys.reloadHost——§8.4-1 宿主重启，两壳同臂）／R493＝82（sys.runTests——§8.4-2 测试窄门，两壳同臂）／R502＝88（sim.toggle/step/reset/speed/wave/inputs——A1 画布仿真控制族，mcp 面直发，两壳同臂）／R505＝89（host.setConfig——A6 设置写：宿主配置回写升 agent 面，mcp-only，requiresApproval true，两壳同臂）／R506＝90（host.initProject——A8 工程初始化：幂等建 .vv 骨架两件（project.json＋.gitignore 模板），零参免审批（fs.createFile 先例），mcp-only，两壳同臂）／R507＝91-92（circuits.editGraph/circuits.undoEdit——33 号档 §2 A3 整图编辑＋撤销：.djs 顶层 cells 手术批（任一拒＝整批拒）＋.vv/undo-edit/<batchId> 单槽台账盖回，两壳同臂）。名册里这颗的数只许由 contractTotal 现算，⛔ 手抄第二份"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.test.rs",
+      "anchor": "assert_eq!(tools.len(), 76,",
+      "number": 76,
+      "owner": "desktopRegistry",
+      "why": "桌面 MCP 桥在册表：assert 的字面数⇔源里真在那儿的条目数（两头互为 redundancy；R417/W3 步② 11→12＝bindings.materialize 上桌；§2.3 两梯队一路到 41＝第二梯队 13/13 收官那颗 compile.compileAndShow；P0-2 块B＝43（graph.paths）；P0-3a＝44（host.getConfig）；P1-1a＝45（graph.drc）；P1-2a＝46（graph.hierarchy）；P1-2b＝47（graph.impact）；P1-3＝48（graph.timingShape）；P2-2＝49（graph.cdc）；#13 P3-e＝54（user.* 五颗上桌；R456＝56（res.searchProject＋fs.appendTextFile 补桌面臂，豁免集清零）——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂）；R488＝57（graph.expr——两壳同臂）；R489＝58（circuits.patchCell——设计稿 §5 属性级回写，两壳同臂）；R492＝59（sys.reloadHost——§8.4-1 宿主重启：write_tool 臂 spawn 分离线程 750ms 后 app.restart()，回包 {restarting:true} 先走，两壳同臂）；R493＝60（sys.runTests——§8.4-2 测试窄门：write_tool 臂 run_tests 白名单只放 pnpm test/cargo test，帽 300s，两壳同臂））；R496＝62（fs.copyPath＋fs.revealInOS——ui→mcp 升面批：剪贴板写＋explorer 亮颗，两壳同臂）；R502＝68（sim.* 六颗——A1 画布仿真族：sim_push_tool 同芯校验＋canvas_ack 回执等待表回程路，两壳同臂）；R503＝70（host.listSnapshots/host.restoreSnapshot 两颗——A7 前半刀·全刀翻案：R289 已入产品册，本轮升 pub(crate)＋桌面注册表读/写两臂＋审批事实，两壳同臂）；R504＝72（host.openDoc/host.jumpToSource 两颗——A4 导航批：open_doc_rel_of 校验半＋BridgeHost::open_doc 效应半（生产＝open_doc_effect）、jump_to_source_mcp 直调（reveal_in_os_mcp 同款），只读零副作用免审批，两壳同臂）；R505＝73（host.setConfig——A6 设置写：TauriHost::write_tool setConfig 臂直调 protocol::update_config_at（RPC 桥 updateConfig 同一颗本体），requiresApproval true 配 approval::facts_for 的 setConfig 事实形，两壳同臂）；R506＝74（host.initProject——A8 工程初始化：TauriHost::write_tool initProject 臂直调 protocol::init_project_at（桌面 rpc 桥同一实现体），零参免审批（fs.createFile 先例），回 {created, kept}（根相对名），两壳同臂））；R507＝75-76（circuits.editGraph/circuits.undoEdit——33 号档 §2 A3 整图编辑＋撤销：.djs 顶层 cells 手术批（任一拒＝整批拒）＋.vv/undo-edit/<batchId> 单槽台账盖回，对拍＝circuitsEditFixtures，两壳同臂）"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "折叠名册（17 颗）",
+      "number": 17,
+      "owner": "foldRoster",
+      "why": "写面名册那句里的折叠数（R236 现读：两职两册；CO-H1 16→17＝加 compile.timeoutMs）"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "折叠名册那 17 颗住「域→叶」",
+      "number": 17,
+      "owner": "foldRoster",
+      "why": "落点那颗函数的射程说明（CO-H1 16→17）"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "19 颗里经 `getConfig` 上屏的 17 颗",
+      "number": 19,
+      "owner": "contributesKeys",
+      "why": "编辑器 declare 的那批键数（17→18＝并行线加 `mcp.allowOutsideProject`；18→19＝CO-H1 加 compile.timeoutMs；同一句里另一颗数由 foldRoster 管，见下一条）"
+    },
+    {
+      "file": "tests/unit/differentialRig.test.ts",
+      "anchor": "且 mcp 面 76 颗逐颗有案",
+      "number": 76,
+      "owner": "contractMcp",
+      "why": "差分台语料覆盖闸的 it 名：mcp 面工具颗数（正本＝契约 surfaces——加工具不补语料当场红；R489 起 58＝circuits.patchCell 入语料 NOT_APPROVED 案；R492 起 59＝sys.reloadHost 入语料 NOT_APPROVED 案；R493 起 60＝sys.runTests 入语料 NOT_APPROVED 案；R496 起 62＝fs.copyPath/fs.revealInOS 两颗 ui→mcp 升面入语料 blankuri 案，同批销 surface.fs.* 两支旧拒单探针）；R502 起 68＝sim.* 六颗入语料 badcanvas／missing／range 拒单族（A1 仿真族——有效支要活画布回执，语料只收拒单）；R503 起 70＝host.listSnapshots/host.restoreSnapshot 入语料八案（A7 前半刀·全刀翻案——读面四支：normal/empty/missing/badtype；回写逃生门四支：审批恒拒收 NOT_APPROVED、实参两闸收 BAD_ARGS）；R504 起 72＝host.openDoc/host.jumpToSource 入语料六案（A4 导航批——missing/badtype/absent 拒单三支各两颗：开档正常案在扩展翼撞 command not found（差分台不 activate），跳源成功支两翼都真起窗，语料均只收拒单（R502 sim.* 先例））；R505 起 73＝host.setConfig 入语料三案（A6 设置写——normal 收 NOT_APPROVED（审批恒拒）：「允许」人面直调；missing/badtype 收 BAD_ARGS（审批前实参两闸），语料只收拒单（R503 回写逃生门同风））；R506 起 74＝host.initProject 入语料一案（A8 工程初始化——normal 真效应：零参免审批＝两翼真落 .vv 两件（幂等，回 {created, kept} 根相对名；扩展翼 handler 归一 uri.path），语料首颗写面 ok 支——真效应归差分语料成对钉）；R507 起 76＝circuits.editGraph/undoEdit 入语料四案（33 号档 §2 A3 整图编辑——editGraph.normal 收 NOT_APPROVED（审批恒拒＝零落盘零台账）、editGraph.missing 收 BAD_ARGS（缺必填先于审批）、undoEdit.normal 收 NOT_APPROVED（种子预置 .vv/undo-edit/1 台账，包与盘原样）、undoEdit.stale 收 NOT_APPROVED（stale 判据（包不在＝NOT_FOUND）归 circuitsEditFixtures 的 undoEdit 案））"
+    },
+    {
+      "file": "shared/hostConfig.ts",
+      "anchor": "19 颗里经 `getConfig` 上屏的 17 颗",
+      "number": 17,
+      "owner": "foldRoster",
+      "why": "同一句的折叠数（CO-H1 16→17）"
+    },
+    {
+      "file": "tests/unit/hostConfig.test.ts",
+      "anchor": "全默认那一格真的钉住了 17 颗",
+      "number": 17,
+      "owner": "foldRoster",
+      "why": "折叠表的非空正件标题（CO-H1 16→17）"
+    },
+    {
+      "file": "shared/uiSurface.json",
+      "anchor": "标 `ui` 的 22 颗",
+      "number": 22,
+      "owner": "contractUi",
+      "why": "R322/#195 定裁收口那句：契约里标 ui 的颗数（摘 17 后每颗都有三声称层之一的真入口）——后来者动 ui 标记＝这颗先红，名册散文要连着改（#13 P3-c：user.uninstallTool 标 ui＝清单页摘除钮层③入口）"
+    },
+    {
+      "file": "docs/archive/README-ARCHIVE-20261124.md",
+      "anchor": "名册现读 100 格",
+      "number": 100,
+      "owner": "gateRoster",
+      "why": "门面那句「全量回归闸门几格」＝`tests/run-all.cjs` 里 `GATES` 那颗名册的颗数（R239：原写 75，加过两颗闸门后⛔ 有人改文档；R245：77→78；R292：78→80＝补登 `r150`/`r202` 两颗有判定而⛔ 在射程的活闸，差集从此由 `tests/unit/gateRosterGap.test.ts` 管）；R370：81→83＝补登 r369-explorer-ops（13 格）与 r370-edit-save（9 格）两颗活闸（L 刀交付，run-all GATES 同步登记）；R377：83→82＝r150-bundle-gate 退役（钉 Wave 2 已删的 filesWebview fold——预存红三周余，档归 tests/retired/ 有账）；R421：84→85＝补登 r421-explorer-drag-gate（资源管理器拖拽活闸，现读 2 格〔拖移腿＋脏账豁免〕，随 A②/A③ 续格）；Agent 地基线批①：85→86＝补登 r422-oc-agent-approval-gate（opencode 审批浮卡链 7 格）；批②第一块：86→87＝补登 r424-diff-review-gate（逐块 diff 审阅 6 格）；批②第二块：87→88＝补登 r425-checkpoint-gate（检查点三档回滚 6 格）；批②块④：88→89＝补登 r429-oc-models-gate（模型名册现读＋出路钮 5 格，验证绿后入册）；批②块⑤：89→90＝补登 r430-context-inject-gate（工作现场随行 5 格，验证绿后入册）；批②块⑥：90→91＝补登 r431-oc-stop-abort-gate（真中断 3 格，验证绿后入册）；R432：91→92＝补登 r432-untracked-producer-gate（生产者雷静态闸 1 格——被 tracked 码引用而未入库的档，git 双命令反查，无浏览器）；批②块③：92→93＝补登 r427-thread-persist-gate（线程持久化三态 5 格，验证绿后入册）；R442·#207：93→94＝补登 r442-search-desk-gate（searchInProject 验证腿活闸 10 格——「登记≠被跑过」那一族收口，假宿主臂补齐后点一次，验证绿后入册）；体验轨卷五 U2/F11：94→95＝补登 r-f11-bindwatch-gate（绑定完整性三处出声活闸 11 格——树徽标/面板 bind 行/画布 hard 条）；体验轨 U11/F12：95→96＝补登 r-f12-keybindings-gate（快捷键作设置壳第九族活闸 22 格——活分类栏长出那颗＋表真占位＋行面与搜索栏让位＋齿轮预选落同一扇壳）；体验轨卷九 U16：96→97＝补登 r-f13-palette-enter-gate（命令面板选中值活闸 17 格——键入后恰有一行选中＋Enter 真落锤＋空脸⛔ 抓假项＋↓ 导航照旧＋命令模与文件模同一颗 Dialog）；2026-11-23 点穿深巡：97→98＝补登 r-ai-config-gate（AI 面板配置腿 10 臂——后端下拉 enabled／claude 态密钥・网关・模型三框长出／agentConfig 真发／apiKeyPresent 与 baseUrl 回读／清除钮随态收放・假宿主 status agent 状态机补装后首验）；体验轨 R557・扫台升在册：98→99＝补登 r-ux-sweep-gate（屏幕上三面缺陷的自动扫台：三谓词诚实性臂 12 格＋五面×两主题×三视口全扫 30 格＝42 格・判据主人 tests/_sweepOracle.cjs 中心那一发改按可点主人判・整跑现读 106 秒） ｜ 2026-11-24 README 重写为门面，含此句的完整版归档指向该档"
+    },
+    {
+      "file": "README.md",
+      "anchor": "名册现读 100 格",
+      "number": 100,
+      "owner": "gateRoster",
+      "why": "2026-11-24 README 重写后门面重新钉这句；完整版归档里那颗历史指针另留。"
+    }
+  ],
+  "exempts": [
+    {
+      "file": "tests/unit/writeRoster.test.ts",
+      "anchor": "`VV_SPECS` 16 颗",
+      "reason": "档头「现读到本批之前」那句＝R236 时点的历史读数（改数毁证据）；VV_SPECS 现值 17 由 shared/hostConfig.ts 那几颗 claim 钉"
+    },
+    {
+      "file": "tests/unit/i18n.test.ts",
+      "anchor": "首跑量到 9 颗既有分译",
+      "reason": "「首跑量到」＝2026-11-07 同译闸上岗首跑的历史读数（证据，与台账 §十三-③ 互文，⛔ 随名册降数改字——名册现读由「前端线收编 3 颗归扩展形后现读 6」那条 claims 管）"
+    },
+    {
+      "file": "docs/archive/README-ARCHIVE-20261124.md",
+      "anchor": "R365 抄表在册",
+      "reason": "「在册」指队列账本（#202）里那笔欠项，句里的「两件」「4 种」＝R368 收口时点的欠项清点（账本读数，源在 _openItems #202 与 R365 抄表），⛔ 本仓现值陈述——R369 开刀后此行随之更新或退役"
+    },
+    {
+      "file": "extension/api/vv-api.defaults.json",
+      "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
+      "reason": "「第 20 颗」＝引入时的序号（历史），句里的「现读」是**动词**（读那份档），⛔ 自指颗数"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
+      "reason": "同一句的英文表键（那颗键是查表字面串）"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R195 第 19 颗·姿态读数",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R163-C 第 18 颗·审批回执",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "R203 第 21 颗·就地改一颗 verilogViz 设置",
+      "reason": "序号＝历史（R236 已把这句里的手打颗数摘掉）"
+    },
+    {
+      "file": "extension/src/i18n.en.ts",
+      "anchor": "第 22 颗：把最近一次",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "R163-C 第 18 颗·审批回执",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "R195 第 19 颗·姿态读数",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "extension/src/dispatch.ts",
+      "anchor": "R202 第 20 颗·编译留档出口",
+      "reason": "序号＝历史"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "anchor": "第 19 颗：留档现读",
+      "reason": "序号＋动词现读"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.test.rs",
+      "anchor": "R201 第 10 颗 sys.selfCheck",
+      "reason": "同一行里那颗 assert 已在 claims；这颗是序号注脚"
+    },
+    {
+      "file": "extension/src/toolsDomain.ts",
+      "anchor": "dff 族在册",
+      "reason": "「在册」指 P5 案底在册⛔ 颗数陈述"
+    },
+    {
+      "file": "shared/verilogParse.ts",
+      "anchor": "在册 P5 案底",
+      "reason": "同上"
+    },
+    {
+      "file": "shared/verilogParseLite.ts",
+      "anchor": "在册 P5 案底",
+      "reason": "同上"
+    },
+    {
+      "file": "shared/agentBackends.ts",
+      "anchor": "（R200／#115 现读）",
+      "reason": "明确标成**当时**的读数（R237 把那句的时态钉住），⛔ 当现行值"
+    },
+    {
+      "file": "src-tauri/src/gates.rs",
+      "anchor": "夹具瘦到 15 案以下",
+      "reason": "阈值＋运行时插值（`现读 {}` 由 assert 自己填）"
+    },
+    {
+      "file": "src/components/SandboxCanvas.tsx",
+      "anchor": "r17 实测：框选只选中 1 颗",
+      "reason": "真机历史读数（那次闸门的现场），⛔ 可机检"
+    },
+    {
+      "file": "src/lib/deviceParams.ts",
+      "anchor": "r48_exotic 实测 25 颗",
+      "reason": "真机历史读数"
+    },
+    {
+      "file": "tests/unit/apiProbe.test.ts",
+      "anchor": "案＝0 颗即尺瞎",
+      "reason": "插值＋阈值"
+    },
+    {
+      "file": "tests/unit/extensionHost.test.ts",
+      "anchor": "= 12 条菜单在册",
+      "reason": "本档那颗格自己算的算式（标题里的读数＝断言目标）"
+    },
+    {
+      "file": "tests/unit/extensionHost.test.ts",
+      "anchor": "裸抛（现读 0 颗",
+      "reason": "本档那颗禁项尺的运行时读数（添一颗它就红）"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 3 颗回包",
+      "reason": "本档断言目标＋插值"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 2 颗回包",
+      "reason": "同上"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 6 颗回包",
+      "reason": "本档断言目标＋插值（同 3 颗/2 颗那族）"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "该有 4 颗回包",
+      "reason": "同上"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "应回 2 颗（-32800",
+      "reason": "本档断言目标＋插值（同 3 颗/2 颗那族）"
+    },
+    {
+      "file": "tests/unit/mcpBridge.test.ts",
+      "anchor": "立碑截胡＋ping＝2 颗",
+      "reason": "同上"
+    },
+    {
+      "file": "tests/unit/releasePath.test.ts",
+      "anchor": "应⛔ 少于 2 颗",
+      "reason": "非空正件阈值（那颗数⛔ 指向某个名册）"
+    },
+    {
+      "file": "tests/unit/tauriMirror.test.ts",
+      "anchor": "内部块都缩进 4 格",
+      "reason": "排版说明＋当时实测"
+    },
+    {
+      "file": "tests/unit/vscodeShell.test.ts",
+      "anchor": "批次六「写面全部放开」那份拍板册",
+      "reason": "历史拍板册的名字（句里没有自指颗数，命中的是「在册」字样）"
+    },
+    {
+      "file": "shared/desktopReplyFaces.json",
+      "anchor": "200 键",
+      "reason": "回包名册数据行的 note：那颗数是**帽值**（bindingTables 的 200 键帽），主人＝代码里的常量＋现成的成对尺 bindingTableCaps.test.ts；本行只是把帽值抄在注释里给读名册的人看，⛔ 又一处自指读数"
+    },
+    {
+      "file": "shared/desktopReplyFaces.json",
+      "anchor": "10 键",
+      "reason": "同上——那颗数说的是 sys.getStatus 回包**必须存在的键清单**有几颗（清单本身在 mcpKeys 字段里，尺咬的是清单⇄回包），⛔ 拿 note 里的字数当现值陈述"
+    },
+    {
+      "file": "shared/desktopReplyFaces.json",
+      "anchor": "6 键",
+      "reason": "同上（sys.ctxSnapshot 的键清单长度）——颗数由 mcpKeys 那颗数组算，note 里写的是**当时读到的长度**"
+    },
+    {
+      "file": "shared/desktopReplyFaces.json",
+      "anchor": "300 颗",
+      "reason": "那颗＝compile.completeBindings 的节点预算帽（#178 一族），主人＝代码常量＋partialWrite/bindingTableCaps 那两把尺；note 里写帽值是给读的人一个量级，⛔ 本册的第二份账"
+    },
+    {
+      "file": "shared/graphModel.ts",
+      "anchor": "UTF-16 码元",
+      "reason": "「UTF-16 码元」是编码术语（命中的是「16」＋量词「码」），那句讲的是排序口径的引擎差，⛔ 数任何东西"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.rs",
+      "anchor": "两颗解析器",
+      "reason": "L4 那颗探针的描述文本：「两颗解析器」＝main 栏与 lite 栏这两具（点名结构，⛔ 现值读数）；句里的「80 案」是案件编号写法"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.rs",
+      "anchor": "三张跳表的差集",
+      "reason": "探针回包的一句说明：三张跳表＝代码里那三颗 skip 词表（结构事实，改表就随代码走），「P5 案底」是案件编号，⛔ 自指颗数陈述"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.rs",
+      "anchor": ">1 颗同框",
+      "reason": "那句讲的是折位判据的条件（同长数组要 >1 颗同框才分得出顺序），⛔ 某个名册的读数"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.test.rs",
+      "anchor": "TOO_LARGE 帽格（20001",
+      "reason": "cargo 台架注释：20001＝那颗夹具造出来的 cells 颗数（夹具自己写的字面量），实测那句指台架那一跑的文案，⛔ 产品账的现值陈述"
+    },
+    {
+      "file": "src-tauri/src/mcpserver.test.rs",
+      "anchor": "TOO_LARGE 帽格：20001",
+      "reason": "同上一条的另一半（用例正文里同一颗夹具字面量）"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "anchor": "两把尺并存",
+      "reason": "那句说的是 lite 镜像与主解析器两把判据并存的结构决定（「P5 案底」＝案件编号写法），⛔ 现值读数"
+    },
+    {
+      "file": "extension/src/trees.ts",
+      "anchor": "闸只挂在**真·多根**（≥2 颗文件夹）",
+      "reason": "「≥2 颗」＝多根闸的挂接条件（设计常量——单文件夹照旧下钻是老形状），⛔ 哪个名册的现值读数（8bd289c 在途补登，扩展线复查）"
+    },
+    {
+      "file": "tests/unit/auditMacChain.test.ts",
+      "anchor": "AuditLine.mac 第 11 颗字段在册",
+      "reason": "「第 11 颗」＝字段序位注脚（mac 在字段名册里的座次），⛔ 现值读数"
+    },
+    {
+      "file": "shared/verilogDomain.ts",
+      "anchor": "任意文本通道\"——写侧配套＝isBindablePath（`.gate` 只读不写，R37 案在册）。",
+      "reason": "R37＝`.gate` 只读裁决的历史批次号（案底出处叙事），非活体读数；域集本体的行为面由 ideShell「domain-bridge」真值表钉与 tauriMirror/vscodeShell 三向对账看住。"
+    },
+    {
+      "file": "extension/src/toolsDomain.ts",
+      "anchor": "celltype 允 0/1 颗",
+      "reason": "H2/H3（卷七十九）闸的挂接条件（键面允 0/1 颗 `::`——设计常量，⛔ 名册读数）；「在册合法用法」＝host::inst 属在册用法分类（案底归属），非颗数陈述"
+    },
+    {
+      "file": "src-tauri/src/protocol.rs",
+      "anchor": "celltype 允 0/1 颗",
+      "reason": "同 toolsDomain 那颗：H3 闸条件＋「在册」＝用法分类（两壳同句）"
+    }
+  ]
 }

@@ -56,6 +56,15 @@ fn picked_at(root: &std::path::Path) -> Option<AgentConfig> {
         .iter().rev().find(|(r, _)| r == root).map(|(_, c)| c.clone())
 }
 
+/// 只认本窗在**同一工程根**亲手选中的精确完全访问；工程档推导/default/其它后端都不算同意。
+/// MCP 桥另有实例管身份闸，两者缺一不可；配置一改这里立即回落。
+pub(crate) fn explicit_full_access(root: &std::path::Path) -> bool {
+    picked_at(root).as_ref().is_some_and(|cfg| {
+        matches!(&cfg.backend, AgentBackend::Claude | AgentBackend::Opencode)
+            && cfg.permission_mode.as_deref() == Some("bypassPermissions")
+    })
+}
+
 /// F1（P2-1·设计稿 §4.1）：stream-json → AgentEvent 翻译层（**只做加法**：已有六型语义一字不改；
 /// 老前端遇到不认识的事件型静默忽略＝AIPanel/ChatPanel 的 default 分支现成）。
 ///
@@ -539,10 +548,13 @@ pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
         // aider 的 `--yes-always` 就是"改动全部自动同意"，且它⛔ 接我们的桥
         AgentBackend::Aider => Posture { mode: "--yes-always".to_string(), requested, unknown: !known, gated: false },
         AgentBackend::Mock => Posture { mode: "n/a".to_string(), requested, unknown: false, gated: true },
-        // opencode 的闸＝sidecar 注入的 permission 配置（计划 §1.5：项目内 allow／项目外 ask／doom_loop ask）。
-        // gated=true＝有闸——但闸的主人是 opencode 引擎⛔ 是我们，上屏那句要如实说（⛔ 冒充"改动进门禁账"）。
-        // 配置注入失败＝sidecar 不起（fail 事件原句上屏），⛔ 裸奔默认配置。
-        AgentBackend::Opencode => Posture { mode: "opencode-managed".to_string(), requested, unknown: false, gated: true },
+// opencode 只认 default／bypassPermissions；完全访问仍保留 external_directory/doom_loop、
+        // 独立 shell 与 MCP 破坏性工具闸，所以 gated 永远为 true（⛔ 把它说成无闸）。
+        AgentBackend::Opencode => {
+            let full_access = known && requested == "bypassPermissions";
+            let supported = known && (requested == "default" || full_access); Posture { mode: if full_access {
+                    "bypassPermissions".to_string()
+                } else { "opencode-managed".to_string()}, requested, unknown: !supported, gated: true }}
     }
 }
 
@@ -1405,149 +1417,38 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     });
 }
 
-/// 远端连接探针只经 stdin 收配置；密钥与端点不进 argv、日志或回包。
-/// Node 复用桌面既有运行时、系统代理和证书环境，Rust 只负责硬帽与安全结果收敛。
-const AGENT_CONNECTION_PROBE: &str = r#"
-'use strict';
-const CAP = 1024 * 1024;
-const signal = AbortSignal.timeout(12000);
-let finished = false;
-function emit(value) {
-  if (finished) return;
-  finished = true;
-  process.stdout.write(JSON.stringify(value), () => process.exit(0));
-}
-function fail(kind, status = 0) { return { ok: false, status, kind }; }
-function text(value, name, max) {
-  if (value === undefined || value === null) return '';
-  if (typeof value !== 'string') throw new Error('invalid_config');
-  if (/[\u0000-\u001f\u007f]/.test(value)) throw new Error(name === 'apiKey' ? 'invalid_key' : (name === 'baseUrl' ? 'invalid_url' : 'invalid_model'));
-  const s = value.trim();
-  if (s.length > max) throw new Error('invalid_config');
-  return s;
-}
-function endpoints(raw, backend) {
-  if (!raw || /[\u0000-\u0020\u007f\\?#]/.test(raw)) throw new Error('invalid_url');
-  let u;
-  try { u = new URL(raw); } catch { throw new Error('invalid_url'); }
-  if (u.protocol !== 'https:' || !u.hostname || u.username || u.password || u.search || u.hash) throw new Error('invalid_url');
-  if (/%(?:00|0a|0d|5c)/i.test(u.pathname)) throw new Error('invalid_url');
-  let p = u.pathname.replace(/\/+$/, '');
-  if (backend === 'claude') {
-    p = p.replace(/\/(?:v1\/)?messages$/, '').replace(/\/v1$/, '');
-    return { base: u.origin + p, origin: u.origin, messages: u.origin + p + '/v1/messages' };
-  }
-  p = p.replace(/\/(?:models|chat\/completions)$/, '');
-  return { base: u.origin + p, origin: u.origin, models: u.origin + p + '/models', chat: u.origin + p + '/chat/completions' };
-}
-async function body(res) {
-  if (!res.body) return { json: null, tooLarge: false };
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0, s = '';
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      bytes += value.length;
-      if (bytes > CAP) { await reader.cancel(); return { json: null, tooLarge: true }; }
-      s += decoder.decode(value, { stream: true });
+/// 连接探针只有这一份 JS 正本：dev/release 资源在场时直接运行 sidecar/test-connection.mjs；
+/// 旧打包配置未收录该脚本时，编译同一文件作兜底（⛔ 在 Rust 里另抄一套协议）。
+const AGENT_CONNECTION_PROBE_SOURCE: &str = include_str!("../../sidecar/test-connection.mjs");
+
+fn connection_script_in(
+    exists: impl Fn(&std::path::Path) -> bool,
+    resource_dir: Option<PathBuf>,
+    manifest_dir: &std::path::Path,
+    prefer_resource: bool,
+) -> Option<PathBuf> {
+    let resource = resource_dir.map(|dir| dir.join("sidecar").join("test-connection.mjs"));
+    let repo = manifest_dir
+        .join("..")
+        .join("sidecar")
+        .join("test-connection.mjs");
+    if prefer_resource {
+        if let Some(path) = resource.as_ref().filter(|p| exists(p)) {
+            return Some(path.clone());
+        }
+        if exists(&repo) {
+            return Some(repo);
+        }
+    } else {
+        if exists(&repo) {
+            return Some(repo);
+        }
+        if let Some(path) = resource.filter(|p| exists(&p)) {
+            return Some(path);
+        }
     }
-    s += decoder.decode();
-  } catch { return { json: null, tooLarge: false, readError: true }; }
-  try { return { json: JSON.parse(s), tooLarge: false }; }
-  catch { return { json: null, tooLarge: false }; }
+    None
 }
-async function call(url, init) {
-  let res;
-  try { res = await fetch(url, { ...init, redirect: 'manual', signal }); }
-  catch (e) {
-    if (signal.aborted || e?.name === 'TimeoutError') return fail('timeout');
-    const code = String(e?.cause?.code || '');
-    return fail(/CERT|TLS|SELF_SIGNED|ALTNAME|VERIFY/.test(code) ? 'tls' : 'network');
-  }
-  const status = res.status;
-  if (status >= 300 && status < 400) { try { await res.body?.cancel(); } catch {} return fail('redirect', status); }
-  if (status < 200 || status >= 300) { try { await res.body?.cancel(); } catch {} return fail('http', status); }
-  return { kind: 'body', status, ...(await body(res)) };
-}
-function modelList(json, secrets) {
-  const rows = Array.isArray(json?.data) ? json.data : (Array.isArray(json?.models) ? json.models : null);
-  if (!rows) return null;
-  const out = [], seen = new Set();
-  for (const row of rows) {
-    const id = typeof row === 'string' ? row : (typeof row?.id === 'string' ? row.id : row?.name);
-    if (typeof id !== 'string') continue;
-    const s = id.trim();
-    if (!s || s.length > 200 || /[\u0000-\u001f\u007f]/.test(s)) continue;
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s) || secrets.some((x) => x && s.includes(x))) continue;
-    if (!seen.has(s)) { seen.add(s); out.push(s); }
-  }
-  if (rows.length && !out.length) return null;
-  return out.sort().slice(0, 100);
-}
-function validClaude(json) { return json?.type === 'message' && Array.isArray(json.content); }
-function validChat(json) {
-  if (!Array.isArray(json?.choices) || !json.choices.length) return false;
-  return json.choices.some((c) => c && (typeof c.message === 'object' && c.message !== null || typeof c.text === 'string'));
-}
-async function probe(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('invalid_config');
-  const backend = input.backend;
-  if (backend !== 'claude' && backend !== 'opencode') throw new Error('invalid_backend');
-  if ('command' in input || (input.config !== undefined && (!input.config || typeof input.config !== 'object' || Array.isArray(input.config)))) throw new Error('invalid_config');
-  const c = input.config || {};
-  if (c.permissionMode !== undefined && c.permissionMode !== null && typeof c.permissionMode !== 'string') throw new Error('invalid_config');
-  const model = text(c.model, 'model', 512);
-  const apiKey = text(c.apiKey, 'apiKey', 8192);
-  const rawBase = text(c.baseUrl, 'baseUrl', 4096);
-  if (backend === 'claude' && !apiKey) throw new Error('api_key_required');
-  if (backend === 'claude' && !model) throw new Error('model_required');
-  if (backend === 'opencode' && !rawBase) throw new Error('base_url_required');
-  const ep = endpoints(rawBase || 'https://api.anthropic.com', backend);
-  const jsonHeaders = { 'content-type': 'application/json' };
-  if (backend === 'claude') {
-    const r = await call(ep.messages, { method: 'POST', headers: { ...jsonHeaders, 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ model, max_tokens: 1, messages: [{ role: 'user', content: 'ping' }] }) });
-    if (r.kind !== 'body') return r;
-    if (r.readError) return fail('network', r.status);
-    if (r.tooLarge) return fail('body_too_large', r.status);
-    return validClaude(r.json) ? { ok: true, status: r.status, kind: 'claude' } : fail('protocol', r.status);
-  }
-  const auth = apiKey ? { authorization: 'Bearer ' + apiKey } : {};
-  const listed = await call(ep.models, { method: 'GET', headers: auth });
-  if (listed.kind === 'http' && [404, 405, 501].includes(listed.status)) {
-    if (!model) return fail('model_required', listed.status);
-    const r = await call(ep.chat, { method: 'POST', headers: { ...jsonHeaders, ...auth }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1, stream: false }) });
-    if (r.kind !== 'body') return r;
-    if (r.readError) return fail('network', r.status);
-    if (r.tooLarge) return fail('body_too_large', r.status);
-    return validChat(r.json) ? { ok: true, status: r.status, kind: 'chat' } : fail('protocol', r.status);
-  }
-  if (listed.kind !== 'body') return listed;
-  if (listed.readError) return fail('network', listed.status);
-  if (listed.tooLarge) return fail('body_too_large', listed.status);
-  const models = modelList(listed.json, [apiKey, rawBase, ep.base, ep.origin]);
-  if (models === null) {
-    if (!model) return fail('model_required', listed.status);
-    const r = await call(ep.chat, { method: 'POST', headers: { ...jsonHeaders, ...auth }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 1, stream: false }) });
-    if (r.kind !== 'body') return r;
-    if (r.readError) return fail('network', r.status);
-    if (r.tooLarge) return fail('body_too_large', r.status);
-    return validChat(r.json) ? { ok: true, status: r.status, kind: 'chat' } : fail('protocol', r.status);
-  }
-  return { ok: true, status: listed.status, kind: 'models', models };
-}
-(async () => {
-  let raw = '';
-  for await (const chunk of process.stdin) {
-    raw += chunk;
-    if (raw.length > 32768) return emit(fail('invalid_config'));
-  }
-  let input;
-  try { input = JSON.parse(raw); } catch { return emit(fail('invalid_config')); }
-  try { emit(await probe(input)); } catch (e) { emit(fail(e?.message || 'probe_failed')); }
-})().catch(() => emit(fail('probe_failed')));
-"#;
 
 const AGENT_CONNECTION_HARD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(14);
 
@@ -1558,35 +1459,80 @@ struct ConnectionInput {
     base_url: String,
 }
 
+fn connection_text(value: &str, key: &str, max: usize) -> Result<String, &'static str> {
+    let kind = match key {
+        "apiKey" => "invalid_key",
+        "baseUrl" => "invalid_url",
+        _ => "invalid_model",
+    };
+    // 先查原值再 trim：换行贴在首尾也不能被 trim 吞掉。
+    if value.chars().any(char::is_control) {
+        return Err(kind);
+    }
+    let value = value.trim();
+    if value.len() > max {
+        return Err(kind);
+    }
+    Ok(value.to_string())
+}
+
 fn connection_config_string(cfg: &Value, key: &str, max: usize) -> Result<String, &'static str> {
     match cfg.get(key) {
         None | Some(Value::Null) => Ok(String::new()),
-        Some(Value::String(s)) => {
-            if s.chars().any(char::is_control) {
-                return Err(match key {
+        Some(Value::String(s)) => connection_text( s, key, max),
+        Some(_)=> Err(match key {
                     "apiKey" => "invalid_key",
                     "baseUrl" => "invalid_url",
                     _ => "invalid_model",
-                });
+                }),
             }
-            let s = s.trim();
-            if s.len() > max { return Err("invalid_config"); }
-            Ok(s.to_string())
-        }
-        Some(_) => Err("invalid_config"),
+}
+
+fn connection_field_with_stored(
+    draft: String,
+    stored: Option<&str>,
+    key: &str,
+    max: usize,
+) -> Result<String, &'static str> {
+    if !draft.is_empty() { return Ok(draft); }
+match stored {
+        Some(value) => connection_text(value, key, max),
+        None =>
+            Ok(String::new()),
     }
 }
 
 fn parse_connection_input(backend: &str, config: &Value) -> Result<ConnectionInput, &'static str> {
+    parse_connection_input_with_stored(backend, config, &[])
+}
+
+/// 连接测试的 null/空值是“请用内存值”，不是 set_config 的显式清空语义。
+/// stored 必须已由调用方按 backend 隔离；本函数不读盘、不写 CURRENT、不碰日志。
+fn parse_connection_input_with_stored(
+    backend: &str,
+    config: &Value,
+    stored: &[AgentConfig],) -> Result<ConnectionInput, &'static str> {
     if backend != "claude" && backend != "opencode" { return Err("invalid_backend"); }
     let cfg = config.as_object().ok_or("invalid_config")?;
     if cfg.contains_key("command") { return Err("invalid_config"); }
     if let Some(v) = cfg.get("permissionMode") {
         if !v.is_null() && !v.is_string() { return Err("invalid_config"); }
     }
-    let model = connection_config_string(config, "model", 512)?;
-    let api_key = connection_config_string(config, "apiKey", 8192)?;
-    let base_url = connection_config_string(config, "baseUrl", 4096)?;
+    let saved = stored.iter().rev().find(|c| c.backend.id() == backend);
+    let model = connection_field_with_stored( connection_config_string(config, "model", 512)?,
+        saved.and_then(|c| c.model.as_deref()),
+        "model",
+        512,
+    )?;
+    let api_key = connection_field_with_stored( connection_config_string(config, "apiKey", 8192)?,
+        saved.and_then(|c| c.api_key.as_deref()),
+        "apiKey",
+        8192,
+    )?;
+    let base_url = connection_field_with_stored( connection_config_string(config, "baseUrl", 4096)?,
+        saved.and_then(|c| c.base_url.as_deref()),
+        "baseUrl",
+        4096,)?;
     if backend == "claude" && api_key.is_empty() { return Err("api_key_required"); }
     if backend == "claude" && model.is_empty() { return Err("model_required"); }
     if backend == "opencode" && base_url.is_empty() { return Err("base_url_required"); }
@@ -1611,6 +1557,7 @@ fn connection_failure(kind: &str, status: u16) -> Value {
         "protocol" => "远端响应格式不符合该 API 协议。".to_string(),
         "runtime_unavailable" => "无法启动内置 Node 连接测试运行时。".to_string(),
         "probe_failed" => "连接测试进程失败。".to_string(),
+"invalid_response" => "连接测试返回了无效结果。".to_string(),
         "http" => match status {
             401 | 403 => format!("认证失败（HTTP {status}），请检查 API 密钥。"),
             429 => format!("请求受限（HTTP {status}），请稍后重试。"),
@@ -1627,9 +1574,14 @@ fn sanitize_connection_models(value: &Value, input: &ConnectionInput) -> Vec<Str
     let mut models = Vec::new();
     for row in rows {
         let Some(id) = row.as_str() else { continue; };
+if id.chars().any(char::is_control) {
+            continue;
+        }
         let id = id.trim();
-        if id.is_empty() || id.chars().count() > 200 || id.chars().any(char::is_control) { continue; }
-        if id.contains("://") || (!input.api_key.is_empty() && id.contains(&input.api_key))
+        let lower = id.to_ascii_lowercase();
+        if id.is_empty() || id.chars().count() > 200 || id.contains("://")
+            || lower.starts_with("http%3a%2f%2f")
+            || lower.starts_with("https%3a%2f%2f") || (!input.api_key.is_empty() && id.contains(&input.api_key))
             || (!input.base_url.is_empty() && id.contains(&input.base_url)) { continue; }
         if !models.iter().any(|m| m == id) { models.push(id.to_string()); }
     }
@@ -1670,7 +1622,26 @@ fn run_connection_probe_with(
     hard_timeout: std::time::Duration,
     extra_env: &[(&str, &str)],
 ) -> Value {
-    let input = match parse_connection_input(&backend, &config) {
+run_connection_probe_with_stored(backend, config, Vec::new(), node, hard_timeout, extra_env)
+}
+
+/// 探针临时脚本的收尸守卫：函数任何 return 路径都删（⛔ 逐颗 return 手写清理必漏）。
+struct TempProbe(PathBuf);
+impl Drop for TempProbe {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn run_connection_probe_with_stored(
+    backend: String,
+    config: Value,
+    stored: Vec<AgentConfig>,
+    node: String,
+    hard_timeout: std::time::Duration,
+    extra_env: &[(&str, &str)],
+) -> Value {
+    let input = match parse_connection_input_with_stored(&backend, &config, &stored) {
         Ok(input) => input,
         Err(kind) => return connection_failure(kind, 0),
     };
@@ -1678,8 +1649,16 @@ fn run_connection_probe_with(
         "backend": input.backend,
         "config": { "model": input.model, "apiKey": input.api_key, "baseUrl": input.base_url }
     }).to_string();
+// 探针脚本是 ESM（import.meta 主循环守卫），`-e` 内联跑不动——写 nonce 命名临时文件执行；
+    // 调用行旧形 `arg("-e").arg(AGENT_CONNECTION_PROBE)` 是 include_str 换代的中断残留（E0425 正主）。
+    let probe_path =
+        std::env::temp_dir().join(format!("vv-probe-{}.mjs", crate::audit::trace_id()));
+    let _temp_probe = TempProbe(probe_path.clone());
+    if std::fs::write(&probe_path, AGENT_CONNECTION_PROBE_SOURCE).is_err() {
+        return connection_failure("probe_failed", 0);
+    }
     let mut command = Command::new(node);
-    command.arg("-e").arg(AGENT_CONNECTION_PROBE)
+    command.arg(&probe_path)
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .env("NODE_USE_ENV_PROXY", "1");
     for (key, value) in extra_env { command.env(key, value); }
@@ -1688,6 +1667,7 @@ fn run_connection_probe_with(
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
+let started = std::time::Instant::now();
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(_) => return connection_failure("runtime_unavailable", 0),
@@ -1707,7 +1687,6 @@ fn run_connection_probe_with(
         let _ = out.take(64 * 1024).read_to_end(&mut bytes);
         bytes
     }));
-    let started = std::time::Instant::now();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -1735,8 +1714,20 @@ fn run_connection_probe_with(
 /// 发真实远端 HTTPS 请求；本地 agent/sidecar 是否 ready 与本结果无关。
 #[tauri::command(async)]
 pub async fn agent_test_connection(backend: String, config: Value) -> Value {
+// 只快照当前 backend 的内存配置；错 backend 的 key/base/model 不会进入探针输入。
+    let stored = {
+        let slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
+        slots
+            .iter()
+            .rev()
+            .find(|(_, c)| c.backend.id() == backend)
+            .map(|(_, c)| c.clone())
+            .into_iter()
+            .collect()
+    };
     tauri::async_runtime::spawn_blocking(move || {
-        run_connection_probe_with(backend, config, node_bin(), AGENT_CONNECTION_HARD_TIMEOUT, &[])
+run_connection_probe_with_stored(backend, config,
+            stored, node_bin(), AGENT_CONNECTION_HARD_TIMEOUT, &[])
     }).await.unwrap_or_else(|_| connection_failure("probe_failed", 0))
 }
 
@@ -2362,11 +2353,17 @@ fn configuration_falls_back_per_backend() {
         assert!(status.get("apiKey").is_none(), "回包⛔ 带 apiKey 键");
         assert!(!status.to_string().contains("sk-permission-secret"), "密钥原值⛔ 进 status");
 
-        // 只改 model＝permissionMode 缺席继承；换后端交空 config 也继承，由调用方决定要不要清。
+// 只改 model＝permissionMode 缺席继承；后端按 (root, backend) 各存一槽，⛔ 跨后端串权限。
         assert!(set_config(&root, json!({ "backend": "claude", "config": { "model": "sonnet" } })).is_ok());
-        assert_eq!(picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "缺席＝继承");
+        assert_eq!(picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "同后端缺席＝继承");
         assert!(set_config(&root, json!({ "backend": "aider", "config": {} })).is_ok());
-        assert_eq!(picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "换后端且缺席＝继承");
+        assert_eq!(picked_at(&root).unwrap().permission_mode,
+            None,
+            "新后端不捡别颗后端的权限"
+        );
+        assert!(set_config(&root, json!({ "backend": "claude", "config": {} })).is_ok());
+        assert_eq!(
+            picked_at(&root).unwrap().permission_mode.as_deref(), Some("plan"), "切回原后端＝自己的槽还在");
 
         // 换后端时显式 null＝清，status.agent 如实回 null（⛔ 前端自己编 default）。
         assert!(set_config(&root, json!({ "backend": "opencode", "config": { "permissionMode": null } })).is_ok());
@@ -2403,6 +2400,144 @@ fn configuration_falls_back_per_backend() {
         assert_eq!(unknown.requested, "yolo", "原文留给告警/审计，不静默冒充 default");
         assert!(unknown.unknown);
         assert!(unknown.gated, "未知值回落 default＝有闸一侧");
+for (mode, expected, unknown) in [
+            (None, "opencode-managed", false),
+            (Some("default"), "opencode-managed", false),
+            (Some("bypassPermissions"), "bypassPermissions", false),
+            (Some("plan"), "opencode-managed", true),
+            (Some("yolo"), "opencode-managed", true),
+            (Some(" bypassPermissions "), "opencode-managed", true),
+        ] {
+            let mut oc = cfg(mode);
+            oc.backend = AgentBackend::Opencode;
+            let posture = agent_posture(&AgentBackend::Opencode, &oc);
+            assert_eq!(
+                posture.mode, expected,
+                "opencode 档位 {mode:?} 的屏幕姿态必须与 sidecar 一致"
+            );
+            assert_eq!(
+                posture.unknown, unknown,
+                "opencode 不支持的档位必须如实报未知：{mode:?}"
+            );
+            assert!(posture.gated, "完全访问也不等于外部/破坏性/shell 无闸");
+        }
+    }
+
+    #[test]
+    fn explicit_full_access_needs_same_root_in_window_exact_pick() {
+        let root = std::env::temp_dir().join(format!(
+            "vv-full-access-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        let other = std::env::temp_dir().join(format!(
+            "vv-full-access-other-{}-{}",
+            std::process::id(),
+            crate::audit::trace_id()
+        ));
+        for r in [&root, &other] {
+            CURRENT
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .retain(|(saved, _)| saved != r);
+        }
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(
+            root.join(".vscode/settings.json"),
+            r#"{"verilogViz.agent.backend":"opencode"}"#,
+        )
+        .unwrap();
+        assert!(
+            !explicit_full_access(&root),
+            "工程档点名后端不等于本窗同意完全访问"
+        );
+
+        assert!(set_config(
+            &root,
+            json!({ "backend": "opencode", "config": { "permissionMode": "default" } })
+        )
+        .is_ok());
+        assert!(!explicit_full_access(&root));
+        assert!(set_config(
+            &root,
+            json!({ "backend": "opencode", "config": { "model": "vv-custom/gpt" } })
+        )
+        .is_ok());
+        assert!(
+            !explicit_full_access(&root),
+            "provider 字段缺席继承，不能凭空放大权限"
+        );
+        assert!(set_config(
+            &root,
+            json!({ "backend": "opencode", "config": { "permissionMode": "bypassPermissions" } })
+        )
+        .is_ok());
+        assert!(explicit_full_access(&root));
+        assert!(!explicit_full_access(&other), "别根的同意⛔ 串门");
+        assert!(set_config(
+            &other,
+            json!({ "backend": "opencode", "config": { "permissionMode": "bypassPermissions" } })
+        )
+        .is_ok());
+        assert!(explicit_full_access(&other));
+        assert!(set_config(
+            &root,
+            json!({ "backend": "opencode", "config": { "model": "vv-custom/opus" } })
+        )
+        .is_ok());
+        assert!(
+            explicit_full_access(&root),
+            "同根同后端只改 model＝完全访问仍在"
+        );
+        assert!(set_config(
+            &other,
+            json!({ "backend": "opencode", "config": { "permissionMode": "default" } })
+        )
+        .is_ok());
+        assert!(
+            !explicit_full_access(&other) && explicit_full_access(&root),
+            "别根撤回不能撤本根"
+        );
+
+        for mode in [" bypassPermissions ", "BYPASSPERMISSIONS", "plan", "yolo"] {
+            assert!(set_config(
+                &root,
+                json!({ "backend": "opencode", "config": { "permissionMode": mode } })
+            )
+            .is_ok());
+            assert!(
+                !explicit_full_access(&root),
+                "非精确值 {mode:?} 不算完全访问"
+            );
+        }
+        assert!(set_config(
+            &root,
+            json!({ "backend": "aider", "config": { "permissionMode": "bypassPermissions" } })
+        )
+        .is_ok());
+        assert!(
+            !explicit_full_access(&root),
+            "Aider 的 --yes-always ⛔ 冒充 Claude/opencode 的显式完全访问"
+        );
+        assert!(set_config(
+            &root,
+            json!({ "backend": "claude", "config": { "permissionMode": "bypassPermissions" } })
+        )
+        .is_ok());
+        assert!(explicit_full_access(&root));
+        assert!(set_config(
+            &root,
+            json!({ "backend": "opencode", "config": { "permissionMode": null } })
+        )
+        .is_ok());
+        assert!(!explicit_full_access(&root), "显式 null＝立即撤回");
+        for r in [&root, &other] {
+            CURRENT
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .retain(|(saved, _)| saved != r);
+            let _ = std::fs::remove_dir_all(r);
+        }
     }
 
     /// R6（15 号档乙·生命周期）：prompt 那颗 argv 元素的字帽（Windows 命令行 32K 上限——
@@ -2607,23 +2742,118 @@ fn configuration_falls_back_per_backend() {
     fn connection_input_and_result_fail_closed_without_echoing_secrets() {
         assert_eq!(parse_connection_input("mock", &json!({})).err(), Some("invalid_backend"));
         assert_eq!(parse_connection_input("claude", &json!({})).err(), Some("api_key_required"));
-        assert_eq!(parse_connection_input("claude", &json!({ "apiKey": "k" })).err(), Some("model_required"));
+assert!(parse_connection_input("claude", &json!({ "apiKey": "k" })).is_ok(), "只读目录无需 model");
         assert_eq!(parse_connection_input("opencode", &json!({ "apiKey": "k" })).err(), Some("base_url_required"));
-        assert_eq!(parse_connection_input("opencode", &json!({ "baseUrl": "https://example.test", "command": "calc" })).err(), Some("invalid_config"));
+        assert_eq!(parse_connection_input("opencode", &json!({ "baseUrl": "http://localhost:11434/v1", "command": "calc" })).err(), Some("invalid_config"));
         assert_eq!(parse_connection_input("claude", &json!({ "apiKey": "k\n", "model": "m" })).err(), Some("invalid_key"));
 
+assert_eq!(
+            parse_connection_input(
+                "opencode",
+                &json!({ "baseUrl": "http://127.0.0.1:11434/v1\n" })
+            )
+            .err(),
+            Some("invalid_url")
+        );
+        assert!(parse_connection_input(
+            "opencode",
+            &json!({ "baseUrl": "http://127.0.0.1:11434/v1" })
+        )
+        .is_ok());
+
+        let saved = vec![AgentConfig {
+            backend: AgentBackend::Claude,
+            model: Some("saved-model".to_string()),
+            api_key: Some("saved-key".to_string()),
+            base_url: Some("http://localhost:11434/v1".to_string()),
+            permission_mode: None,
+        }];
+        let inherited = parse_connection_input_with_stored(
+            "claude",
+            &json!({ "apiKey": null, "baseUrl": "", "model": null }),
+            &saved,
+        )
+        .expect("同 backend 空 draft 要继承内存值");
+        assert_eq!(inherited.api_key, "saved-key");
+        assert_eq!(inherited.base_url, "http://localhost:11434/v1");
+        assert_eq!(inherited.model, "saved-model");
+        let overridden = parse_connection_input_with_stored(
+            "claude", &json!({ "apiKey": "draft-key", "baseUrl": "https://draft.example", "model": "draft-model" }), &saved,
+        ).expect("非空 draft 要赢");
+        assert_eq!(overridden.api_key, "draft-key");
+        assert_eq!(overridden.base_url, "https://draft.example");
+        assert_eq!(overridden.model, "draft-model");
+        assert_eq!(
+            parse_connection_input_with_stored(
+                "claude",
+                &json!({}),
+                &[AgentConfig {
+                    backend: AgentBackend::Opencode,
+                    model: Some("wrong".to_string()),
+                    api_key: Some("wrong-key".to_string()),
+                    base_url: Some("https://wrong.example".to_string()),
+                    permission_mode: None,
+                }],
+            )
+            .err(),
+            Some("api_key_required"),
+            "错 backend 的 key 不能继承"
+        );
+        let no_wrong_key = parse_connection_input_with_stored(
+            "opencode",
+            &json!({ "baseUrl": "http://localhost:11434/v1", "apiKey": null }),
+            &saved,
+        )
+        .expect("显式 base 仍可测");
+        assert!(
+            no_wrong_key.api_key.is_empty(),
+            "错 backend 的 key 不能混入 Authorization"
+        );
+
         let input = parse_connection_input("opencode", &json!({
-            "baseUrl": "https://gateway.example/private", "apiKey": "secret-key-123", "model": "m"
+            "baseUrl": "https://gateway.example/private", "apiKey": "secret-key-123", "model": "missing"
         })).expect("合法配置要能解析");
         let safe = connection_result(&json!({
             "ok": true, "status": 200, "kind": "models",
-            "models": ["model-b", "model-a", "model-a", "leak-secret-key-123", "https://gateway.example/private", "x".repeat(250)]
+"message": "leak secret-key-123 https://gateway.example/private",
+            "models": ["model-b", "model-a", "model-a", "leak-secret-key-123", "https://gateway.example/private",
+                    "https%3A%2F%2Fgateway.example%2Fprivate", "\nmodel-control", "x".repeat(250)]
         }), &input);
         assert_eq!(safe["models"], json!(["model-a", "model-b"]));
+        assert_eq!(safe["ok"], true);
+        assert!(safe["message"].as_str().unwrap().contains("未找到所选模型"));
         let encoded = serde_json::to_string(&safe).unwrap();
         assert!(!encoded.contains("secret-key-123") && !encoded.contains("gateway.example"));
 
-        for url in ["http://example.test", "https://user:pass@example.test", "https://example.test/?key=x", "https://example.test/#x", "https://example.test\\path"] {
+assert!(!encoded.contains("model-control"));
+        assert_eq!(
+            connection_result(
+                &json!({
+                    "ok": true, "status": 200, "kind": "chat", "message": "最小对话请求"
+                }),
+                &input
+            )["ok"],
+            false,
+            "旧推理成功协议不能再被接受"
+        );
+        assert_eq!(
+            connection_result(
+                &json!({
+                    "ok": false, "status": 200, "kind": "models", "models": ["model-a"]
+                }),
+                &input
+            )["ok"],
+            false,
+            "ok=false 不能靠 kind 冒充成功"
+        );
+        assert!(connection_failure("http", 404)["message"]
+            .as_str()
+            .unwrap()
+            .contains("不会发送推理请求"));
+
+        for url in [ "https://user:pass@example.test", "https://example.test/?key=x", "https://example.test/#x", "https://example.test\\path",
+            "https://example.test/%0a",
+            "https://example.test/%5c"] {
             let got = run_connection_probe_with("opencode".to_string(), json!({ "baseUrl": url, "apiKey": "k" }), node_bin(), std::time::Duration::from_secs(3), &[]);
             assert_eq!(got["ok"], false, "非法 URL 不能发请求: {url}");
             assert_eq!(got["status"], 0);
@@ -2631,197 +2861,232 @@ fn configuration_falls_back_per_backend() {
         }
     }
 
-    const MOCK_CONNECTION_CERT: &str = r#"-----BEGIN CERTIFICATE-----
-MIIDNTCCAh2gAwIBAgIUYqFD5RXNKL76Bq/dK5GHB2moMS4wDQYJKoZIhvcNAQEL
-BQAwFDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MTEyNDA5MzMwMVoXDTM2MTEy
-MTA5MzMwMVowFDESMBAGA1UEAwwJbG9jYWxob3N0MIIBIjANBgkqhkiG9w0BAQEF
-AAOCAQ8AMIIBCgKCAQEAxnbDZkrCQ/e60y3mlzNWOX6B50FYHHZbl0a9+G2Y5csC
-1aSVSN+5RnGLIGRCcIuKkEtu6jm3adzxTy40xYHhYm+ZPu5m8MuuSLSxqpmYAcRW
-AD7NQlDqftuyr9esLRy15lP5qqs5H1qboS/5fSQH+4ef4XbTZ7/iiaKvB2/NXzMI
-9BOccsJUDjOm2oDixJwbZefBJo9FwsBzs1tLoKuamHiTtPEhVoddIA4I/VgJeyX0
-yDVBcA6wypL838iNbeF+HHATDWZED20zmkUbxQBRTmpFeiOsrnaaXwCK6ZC07hC5
-MD1sN5xy308k74Q0u591QRUHgv9dtDSzXJig0JDAOQIDAQABo38wfTAdBgNVHQ4E
-FgQUZEpqY1TBC9Ud26rTD7ryDoRazR4wHwYDVR0jBBgwFoAUZEpqY1TBC9Ud26rT
-D7ryDoRazR4wGgYDVR0RBBMwEYIJbG9jYWxob3N0hwR/AAABMA8GA1UdEwEB/wQF
-MAMBAf8wDgYDVR0PAQH/BAQDAgKkMA0GCSqGSIb3DQEBCwUAA4IBAQA97qnwOoS9
-I7pTl9pzlpXFIif1KvctwjRUOBCefoQICEZCltF5Pz4eX7GerxKvhzjunLfqwS2c
-opPg1BKq5Ta+Qi/PynPwoZHQz5ZAXNdI2mSn24z2GLkywuHKO/OGvr35FvXLVSJF
-30AnJpqSGPxa5T1vk7NDkHz+03shKgBnMPtsvs+xnSuKeNlHgSYtYQa9DrjEZsxe
-Vb3qoC6GiHPMMoJY0xn5GQr8k2d6QrR0sr7wPyRE/uf2jVMpIsEvU18XzPcAC7og
-uGGCzRNWZ2uzOojFl/9vS124YTq2dxRO+EL90DhYAOstW3cAw2GvqlBqB8P9sVpJ
-dQV9tXnlU3dv
------END CERTIFICATE-----
-"#;
+#[test]
+    fn connection_script_prefers_the_selected_single_source_and_can_fall_back() {
+        let resource = PathBuf::from("resource");
 
-    const MOCK_CONNECTION_KEY: &str = r#"-----BEGIN PRIVATE KEY-----
-MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDGdsNmSsJD97rT
-LeaXM1Y5foHnQVgcdluXRr34bZjlywLVpJVI37lGcYsgZEJwi4qQS27qObdp3PFP
-LjTFgeFib5k+7mbwy65ItLGqmZgBxFYAPs1CUOp+27Kv16wtHLXmU/mqqzkfWpuh
-L/l9JAf7h5/hdtNnv+KJoq8Hb81fMwj0E5xywlQOM6bagOLEnBtl58Emj0XCwHOz
-W0ugq5qYeJO08SFWh10gDgj9WAl7JfTINUFwDrDKkvzfyI1t4X4ccBMNZkQPbTOa
-RRvFAFFOakV6I6yudppfAIrpkLTuELkwPWw3nHLfTyTvhDS7n3VBFQeC/120NLNc
-mKDQkMA5AgMBAAECggEAUFasM8Dokf369Vi74xIngd+ps1T614679elvplyrS75Z
-9+UHf3f9Nrxo3uRnFssN/OpkTFGv4x1K28wvFZLFi4T0ioqURj6VXx4yW4aQh4qU
-a8YAbit2OYMy+sa6Dor0QXhV9VYZqg0SOfZDLvrCdnpI6MqiunltOV0PMFn8T2AR
-PmtM64MT7xcWvXqwOPyfhO5jFTQgkQhuRRR/IuB5SkBPnIDt254ophwe13pldWyg
-hPQ0EokJ3VoH+TyFd7QoC4vjIVKWE3UiF7gWC0drGai4lPISlTrE5rb46qYE39K3
-fh3D2v5bxxzaC1VxKu5fX3C+kYwj3bESinDXWe8P7wKBgQDr5JUZ9ZR/U4RYHVpV
-t3t6G9Rbh5BiKG9pQpBsgsrInC+gWozuCZ7XpNBriTQbeNM3EjyoDQ6M1SzUOu/0
-+JcvI0S2dH1/bmFTHKxGb4aluvhn3RAYLPpNdFM+rfKv4Pu7s9WGY63gXfhy/bnJ
-NcIvydyWjjIukm/CDk6OfYTWDwKBgQDXYXF6vMA3ahh8Q+OegXq7wzpUCd98jsBi
-j5sjNejY3kr87WTAczPkY0ctpbBdxduWgOpNj/n3NZ+KwQcjenElV8Px4oFDIqiE
-2rHpAsOHmfNLPdGREU9Z57/fP6zxUu4Ubfjq5qydSfo51+ViyozQiIG0vL/kf5kf
-Ea+aK1gNNwKBgGOLaoAx6iBxFgA5Is3ZR/oXlF2rr3o8pgc9V8TyzLAreM2qaJ5q
-4OUPYASBOcP+EOPEhmREXkeADhLhbDFsViBGOdDlB7Cm29s+1lRC7Ac0B2+NEiWh
-lV7qH9brgOZHgvOKyCiWF+H+xcGA4M3QKcoQ3U2LZBHTKeYyM2ReA5hxAoGASqWx
-KPLmQ853sgnth/AkU5M0UhAh7w+iygYvpKJ4k0FoCAVXGARVheCKuN1mJPoAQ0dm
-7X7rCa0CIJsKGFfFg0XJ2bnBRz1p3rHVW4bjscm/suI4EelH8UcLDxsIm5M8hMQg
-s3lDdjg/i3CyRe0hpNzK55NLhqxaq5P7oplHKT0CgYBb+LzZG0z90L8is9pdr72s
-I4sjyECA297liN4SldQvrN6vfJTQCq3cTeAoDTjQced1UkTzy65YzO7qP42o0c+Z
-QgTQAvdBJpTW3sQ7XlHICp9ZrW+mfxxGgsjP4csQcd5a+HGR/8jeSxxdPlxCo7ZR
-d2mSHTx4i9Z9envDhjtCyQ==
------END PRIVATE KEY-----
-"#;
+let manifest = std::path::Path::new("repo/src-tauri");
+
+let resource_script = resource.join("sidecar").join("test-connection.mjs");
+        let repo_script = manifest
+            .join("..")
+            .join("sidecar")
+            .join("test-connection.mjs");
+        assert_eq!(
+            connection_script_in(
+                |p| p == resource_script,
+                Some(resource.clone()),
+                manifest,
+                true
+            ),
+            Some(resource_script.clone())
+        );
+        assert_eq!(
+            connection_script_in(
+                |p| p == repo_script,
+                Some(resource.clone()),
+                manifest,
+                false
+            ),
+            Some(repo_script.clone())
+        );
+        assert_eq!(
+            connection_script_in(|p| p == repo_script, Some(resource), manifest, true),
+            Some(repo_script)
+        );
+        assert_eq!(connection_script_in(|_| false, None, manifest, true), None);
+    }
 
     const MOCK_CONNECTION_SERVER: &str = r#"
 'use strict';
-const https = require('node:https');
+const http = require('node:http');
 const secret = 'test-secret-conn-123';
-function chatBodyOk(body) {
-  return body?.model === 'mock-model' && body?.max_tokens === 1 && body?.stream === false
-    && body?.messages?.[0]?.role === 'user' && body?.messages?.[0]?.content === 'ping';
-}
-process.stdin.once('data', (data) => {
-  const { cert, key } = JSON.parse(data.toString('utf8'));
-  const server = https.createServer({ cert, key }, (req, res) => {
-    let raw = '';
-    req.on('data', (c) => { raw += c; });
-    req.on('end', () => {
-      const path = new URL(req.url, 'https://localhost').pathname;
-      const authOk = req.headers.authorization === 'Bearer ' + secret;
-      const send = (status, value, headers = {}) => {
-        res.writeHead(status, { 'content-type': 'application/json', ...headers });
-        res.end(JSON.stringify(value));
-      };
-      if (path === '/slow/models') return;
-      if (path === '/redirect/models') return send(302, { redirect: true }, { location: 'http://127.0.0.1/models' });
-      if (path === '/auth/models') return send(401, { error: secret });
-      if (path === '/auth/chat/completions') return send(200, { choices: [{ message: { content: 'ok' } }] });
-      if (path === '/models' || path === '/v1/models') {
-        if (!authOk) return send(401, { error: 'bad auth' });
-        return send(200, { data: [{ id: 'model-b' }, { id: 'model-a' }, { id: 'model-a' },
-          { id: 'leak-' + secret }, { id: 'https://gateway.example/private' }, { id: 'x'.repeat(250) }] });
-      }
-      if (path === '/fallback/models') return send(404, { error: secret });
-      if (path === '/fallback-405/models') return send(405, { error: secret });
-      if (path === '/fallback-501/models') return send(501, { error: secret });
-      if (path === '/malformed/models') return send(200, { unexpected: true });
-      if (path === '/claude-bad/v1/messages') return send(200, { ok: true });
-      if (path === '/fallback/chat/completions' || path === '/fallback-405/chat/completions'
-        || path === '/fallback-501/chat/completions' || path === '/malformed/chat/completions') {
-        let body;
-        try { body = JSON.parse(raw); } catch { return send(400, { error: 'bad json' }); }
-        if (!authOk || !chatBodyOk(body)) return send(400, { error: 'bad request' });
-        if (path === '/malformed/chat/completions') return send(200, { choices: [] });
-        return send(200, { choices: [{ message: { role: 'assistant', content: 'ok' } }] });
-      }
-      if (path === '/claude/v1/messages') {
-        let body;
-        try { body = JSON.parse(raw); } catch { return send(400, { error: 'bad json' }); }
-        if (req.headers['x-api-key'] !== secret || req.headers['anthropic-version'] !== '2023-06-01'
-          || body?.model !== 'mock-model' || body?.max_tokens !== 1 || body?.messages?.[0]?.content !== 'ping') {
-          return send(400, { error: 'bad claude request' });
-        }
-        return send(200, { type: 'message', content: [{ type: 'text', text: 'ok' }] });
-      }
-      send(404, { error: 'not found' });
-    });
-  });
-  server.listen(0, '127.0.0.1', () => process.stdout.write(String(server.address().port) + '\n'));
+let posts = 0;
+let origin = '';
+const server = http.createServer((req, res) => {
+  const path = new URL(req.url, 'http://localhost').pathname;
+  if (req.method !== 'GET') posts += 1;
+  const send = (status, value, headers = {}) => {
+    res.writeHead(status, { 'content-type': 'application/json', ...headers });
+    res.end(JSON.stringify(value));
+  };
+  if (path === '/slow/models') return;
+  if (path === '/drop/models') { req.socket.destroy(); return; }
+  if (path === '/redirect/models') return send(302, { redirect: true }, { location: '/openai/v1/models' });
+  if (path === '/forbidden/models') return send(403, { error: secret });
+  if (path === '/missing/models') return send(200, { data: [{ id: 'only-other-model' }] });
+  if (path === '/empty/models') return send(200, { data: [] });
+  if (path === '/malformed/models') return send(200, { unexpected: true });
+  if (path === '/large/models') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify({ data: [{ id: 'a'.repeat(1024 * 1024 + 1) }] }));
+  }
+  if (path === '/claude/v1/models') {
+    if (req.method !== 'GET' || req.headers['x-api-key'] !== secret
+      || req.headers['anthropic-version'] !== '2023-06-01') return send(400, { error: 'bad Claude GET' });
+    return send(200, { data: [{ id: 'claude-sonnet' }] });
+  }
+  if (path === '/openai/v1/models') {
+    if (req.method !== 'GET' || req.headers.authorization !== 'Bearer ' + secret) return send(401, { error: secret });
+    return send(200, { data: [{ id: 'model-b' }, { id: 'model-a' }, { id: 'model-a' },
+      { id: 'leak-' + secret }, { id: origin }, { id: 'https://gateway.example/private' },
+      { id: 'bad\nmodel' }, { id: 'x'.repeat(250) }] });
+  }
+  if (path === '/public/models') {
+    if (req.headers.authorization) return send(400, { error: 'empty key sent Authorization' });
+    return send(200, { models: ['public-model'] });
+  }
+  const status = /^\/status\/(\d+)\/models$/.exec(path);
+  if (status) return send(Number(status[1]), { error: secret });
+  if (path === '/audit/models') return send(200, { data: [{ id: 'posts=' + posts }] });
+  if (path.includes('/chat/completions')) return send(200, { choices: [{ message: { content: 'must-not-run' } }] });
+  send(404, { error: 'not found' });
+});
+server.listen(0, '127.0.0.1', () => {
+  origin = 'http://127.0.0.1:' + server.address().port;
+  process.stdout.write(String(server.address().port) + '\n');
 });
 "#;
 
     #[test]
-    fn connection_probe_exercises_real_https_models_chat_claude_and_failures() {
-        struct CaGuard(std::path::PathBuf);
-        impl Drop for CaGuard { fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); } }
+    fn connection_probe_exercises_real_http_get_models_and_failures() {
+
         struct ServerGuard(Child);
         impl Drop for ServerGuard { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
 
-        let nonce = format!("{}-{}", std::process::id(), crate::audit::trace_id());
-        let ca_file = CaGuard(std::env::temp_dir().join(format!("vv-conn-ca-{nonce}.pem")));
-        std::fs::write(&ca_file.0, MOCK_CONNECTION_CERT).expect("测试 CA 要能落盘");
-        let mut server = ServerGuard(Command::new(node_bin()).arg("-e").arg(MOCK_CONNECTION_SERVER)
-            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
-            .env("NODE_USE_ENV_PROXY", "1").spawn().expect("HTTPS mock 要能启动"));
-        let mut server_stdin = server.0.stdin.take().unwrap();
-        server_stdin.write_all(json!({ "cert": MOCK_CONNECTION_CERT, "key": MOCK_CONNECTION_KEY }).to_string().as_bytes()).unwrap();
-        drop(server_stdin);
+        let  mut server = ServerGuard(Command::new(node_bin()).arg("-e").arg(MOCK_CONNECTION_SERVER)
+            .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
+            .env("NODE_USE_ENV_PROXY", "1").spawn().expect("HTTP mock 要能启动"));
         let mut port = String::new();
         BufReader::new(server.0.stdout.take().unwrap()).read_line(&mut port).expect("mock 要报监听端口");
-        let base = format!("https://127.0.0.1:{}", port.trim());
-        let ca_text = ca_file.0.to_string_lossy();
-        let env = [("NODE_EXTRA_CA_CERTS", ca_text.as_ref()), ("NO_PROXY", "127.0.0.1,localhost")];
+        let base = format!("http://127.0.0.1:{}", port.trim());
+        let  env = [("NO_PROXY", "127.0.0.1,localhost"), ("no_proxy", "127.0.0.1,localhost"),
+            ("HTTP_PROXY", ""),
+            ("HTTPS_PROXY", ""),
+            ("ALL_PROXY", "")];
         let run = |backend: &str, path: &str, model: &str| run_connection_probe_with(
             backend.to_string(),
             json!({ "baseUrl": format!("{base}{path}"), "apiKey": "test-secret-conn-123", "model": model }),
             node_bin(), std::time::Duration::from_secs(4), &env,
         );
 
-        let listed = run("opencode", "", "mock-model");
-        assert_eq!(listed["ok"], true, "models 真 HTTPS 请求要成功: {listed}");
+        let listed = run("opencode", "/openai/v1", "model-a");
+        assert_eq!(listed["ok"], true, "models 真 HTTP GET 要成功: {listed}");
         assert_eq!(listed["status"], 200);
         assert_eq!(listed["models"], json!(["model-a", "model-b"]));
 
-        let chat = run("opencode", "/fallback", "mock-model");
-        assert_eq!(chat["ok"], true, "404 后最小 chat 要成功: {chat}");
-        assert_eq!(chat["status"], 200);
-        assert!(chat.get("models").is_none());
-        assert!(chat["message"].as_str().unwrap().contains("最小对话"));
+        let listed_text = serde_json::to_string(&listed).unwrap();
+        assert!(!listed_text.contains("test-secret-conn-123")&& !listed_text.contains("gateway.example"));
+        assert!(!listed_text.contains("127.0.0.1"));
 
-        for path in ["/fallback-405", "/fallback-501"] {
-            let got = run("opencode", path, "mock-model");
-            assert_eq!(got["ok"], true, "{path} 不支持 models 时应走最小 chat: {got}");
-        }
-        let no_model = run("opencode", "/fallback", "");
-        assert_eq!(no_model["ok"], false);
-        assert_eq!(no_model["status"], 404);
-        assert!(no_model["message"].as_str().unwrap().contains("需要指定模型"));
 
-        let untrusted = run_connection_probe_with("opencode".to_string(), json!({
-            "baseUrl": base, "apiKey": "test-secret-conn-123", "model": "mock-model"
-        }), node_bin(), std::time::Duration::from_secs(4), &[("NO_PROXY", "127.0.0.1,localhost"), ("NODE_EXTRA_CA_CERTS", "")]);
-        assert_eq!(untrusted["ok"], false, "自签证书不能被关闭校验后放行");
-        assert!(untrusted["message"].as_str().unwrap().contains("TLS"));
+            let claude = run("claude", "/claude", "");
+        assert_eq!(claude["ok"], true,
+            "Claude GET /v1/models 与 headers 要成功: {claude}");
+        assert_eq!(claude["models"], json!(["claude-sonnet"]));
 
-        let auth = run("opencode", "/auth", "mock-model");
+        let public = run_connection_probe_with("opencode".to_string(), json!({
+            "baseUrl": format!("{base}/public"), "apiKey": "", "model": "public-model"
+        }), node_bin(), std::time::Duration::from_secs(4), &env);
+        assert_eq!(public["ok"], true, "空 key 要省略 Authorization: {public}");
+
+        let auth = run_connection_probe_with("opencode".to_string(), json!({
+                "baseUrl": format!("{base}/openai/v1"), "apiKey": "wrong", "model": "model-a"
+            }),
+            node_bin(),
+            std::time::Duration::from_secs(4),
+            &env,);
         assert_eq!(auth["ok"], false);
-        assert_eq!(auth["status"], 401, "401 不能 fallback 成假成功");
-        assert!(!serde_json::to_string(&auth).unwrap().contains("test-secret-conn-123"));
+        assert_eq!(auth["status"], 401);
+        assert!(auth["message"].as_str().unwrap().contains("认证失败"));
 
-        let malformed = run("opencode", "/malformed", "mock-model");
-        assert_eq!(malformed["ok"], false, "任意 200 不能冒充 chat 成功");
+let forbidden = run("opencode", "/forbidden", "model-a");
+        assert_eq!(forbidden["ok"], false);
+        assert_eq!(forbidden["status"], 403);
+
+        for status in [404, 405, 501] {
+            let got = run("opencode", &format!("/status/{status}"), "model-a");
+            assert_eq!(got["ok"], false, "{status} 不能 fallback 成推理成功: {got}");
+            assert_eq!(got["status"], status);
+            assert!(got["message"]
+                .as_str()
+                .unwrap()
+                .contains("不会发送推理请求"));
+        }
+
+        let malformed = run("opencode", "/malformed", "model-a");
+        assert_eq!(malformed["ok"], false, "无法解析目录不能 fallback 成推理成功: {malformed}");
         assert_eq!(malformed["status"], 200);
 
-        let redirect = run("opencode", "/redirect", "mock-model");
+        let missing = run("opencode", "/missing", "not-listed");
+        assert_eq!(missing["ok"], true, "200 缺模型仍成功: {missing}");
+        assert!(missing["message"]
+            .as_str()
+            .unwrap()
+            .contains("未找到所选模型"));
+        let empty = run("opencode", "/empty", "not-listed");
+        assert_eq!(empty["ok"], true);
+        assert_eq!(empty["models"], json!([]));
+
+        let redirect = run("opencode", "/redirect", "model-a");
         assert_eq!(redirect["ok"], false);
         assert_eq!(redirect["status"], 302);
         assert!(redirect["message"].as_str().unwrap().contains("不会跟随"));
 
-        let claude = run("claude", "/claude", "mock-model");
-        assert_eq!(claude["ok"], true, "Claude 原生 Messages 请求要成功: {claude}");
-        assert_eq!(claude["status"], 200);
-        let claude_bad = run("claude", "/claude-bad", "mock-model");
-        assert_eq!(claude_bad["ok"], false, "任意 200 不能冒充 Anthropic message");
+        let large = run("opencode", "/large", "model-a");
+        assert_eq!(large["ok"], false);
+        assert_eq!(large["status"], 200);
+assert!(large["message"].as_str().unwrap().contains("大小限制"));
+        let network = run("opencode", "/drop", "model-a");
+        assert_eq!(network["ok"], false);
+        let network_text = serde_json::to_string(&network).unwrap();
+        assert!(
+            !network_text.contains("test-secret-conn-123") && !network_text.contains("127.0.0.1")
+        );
 
-        let preserved_v1 = run("opencode", "/v1", "mock-model");
-        assert_eq!(preserved_v1["ok"], true, "显式 /v1 不能被重复拼接");
+        let saved = vec![AgentConfig {
+            backend: AgentBackend::Claude,
+            model: Some("claude-sonnet".to_string()),
+            api_key: Some("test-secret-conn-123".to_string()),
+            base_url: Some(format!("{base}/claude")),
+            permission_mode: None,
+        }];
+        let inherited = run_connection_probe_with_stored(
+            "claude".to_string(), json!({ "apiKey": null, "baseUrl": "", "model": null }), saved.clone(),
+            node_bin(), std::time::Duration::from_secs(4), &env,
+        );
+        assert_eq!(inherited["ok"], true, "同 backend 空 key/base/model 要继承内存值: {inherited}");
+        let wrong_backend = run_connection_probe_with_stored(
+            "opencode".to_string(), json!({ "baseUrl": format!("{base}/openai/v1"), "apiKey": null }), saved,
+            node_bin(), std::time::Duration::from_secs(4), &env,
+        );
+        assert_eq!(wrong_backend["ok"], false, "错 backend 不能继承 Claude key: {wrong_backend}");
+        assert_eq!(wrong_backend["status"], 401);
+
+        // 直接验证 include_str! 内嵌源码的真实脚本行为，⛔ 只钉死常量。
+        let embedded = run_connection_probe_with_stored(
+            "claude".to_string(), json!({ "baseUrl": format!("{base}/claude"), "apiKey": "test-secret-conn-123" }),
+            Vec::new(), node_bin(), std::time::Duration::from_secs(4), &env,
+        );
+        assert_eq!(embedded["ok"], true, "编译源码兜底也要发 Claude GET: {embedded}");
+        let embedded_404 = run_connection_probe_with_stored(
+            "opencode".to_string(), json!({ "baseUrl": format!("{base}/status/404"), "apiKey": "test-secret-conn-123", "model": "x" }),
+            Vec::new(), node_bin(), std::time::Duration::from_secs(4), &env,
+        );
+        assert_eq!(embedded_404["ok"], false);
+        assert_eq!(embedded_404["status"], 404);
 
         let timed = run_connection_probe_with("opencode".to_string(), json!({
-            "baseUrl": format!("{base}/slow"), "apiKey": "test-secret-conn-123", "model": "mock-model"
+            "baseUrl": format!("{base}/slow"), "apiKey": "test-secret-conn-123", "model": "model-a"
         }), node_bin(), std::time::Duration::from_millis(250), &env);
         assert_eq!(timed["ok"], false);
         assert_eq!(timed["status"], 0);
         assert!(timed["message"].as_str().unwrap().contains("超时"));
+let audit = run("opencode", "/audit", "");
+        assert_eq!(
+            audit["models"],
+            json!(["posts=0"]),
+            "整条探针链只能发 GET: {audit}"
+        );
     }
 }

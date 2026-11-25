@@ -16,8 +16,8 @@
  *   · 持久＝**元数据**（顺序/标题/活动位按工程根进 localStorage）：窗口重载（宿主进程还在）
  *     ＝真会话全在、标题照贴；**app 重启＝宿主清零 → 墓碑 tab**（名字留着，点击才重开——
  *     ⛔ 自动复活已死的 shell〔父会话原话〕）；
- *   · 闸＝宿主 ALLOW_CLOSED（默认关——门要人亲手开）：诚实门脸＋打开 .vscode/settings.json
- *     的快捷路（写设置 ⛔ 我们代笔——指到档前，用户自己落笔）。
+ *   · 闸＝宿主 ALLOW_CLOSED（默认关——门要人亲手开）：诚实门脸＋风险确认后由宿主代写设置，
+ *     成功后重试原动作；打开 .vscode/settings.json 只留作次要入口。
  * 边界自知（诚实）：切换回放＝环缓冲帽内全量（更早的历史只有宿主有〔lost 洞照实标〕）；
  *   进程名没有 RPC（pid 在册——命名走 OSC/cwd，照实注）。
  */
@@ -27,7 +27,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { t } from '../i18n';
 import {
-  bridgeTermOpen, bridgeTermWrite, bridgeTermRead, bridgeTermResize, bridgeTermClose, bridgeTermList, bridgeTermInterrupt, bridgeStatus,
+  bridgeTermOpen, bridgeTermWrite, bridgeTermRead, bridgeTermResize, bridgeTermClose, bridgeTermList, bridgeTermInterrupt, bridgeTermEnable, bridgeStatus, bridgeClipboardReadText,
 } from '../lib/host/desktop';
 import {
   b64encodeUtf8, asTermDataPush, asTermExitPush, makeSliceDecoder, lostNoteText, isInterruptKey, interruptNoteText,
@@ -82,6 +82,10 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [phase, setPhase] = useState<TermPhase>('boot');
   const [err, setErr] = useState<string | null>(null);
+  const [enableErr, setEnableErr] = useState<string | null>(null);
+  const [enabling, setEnabling] = useState(false);
+  const enablingRef = useRef(false);
+  const retryRef = useRef<(() => Promise<void>) | null>(null);
   const [root, setRoot] = useState('');
 
   // 工程根读数（持久分档＋命名兜底——一次读定，⛔ 每拍问）。
@@ -112,6 +116,13 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     rtRef.current.set(id, { seq: seqRef.current, decoder: decoderRef.current });
     setMergedCount(mergedRef.current.get(id) ?? 0);   // 切屏＝合并台账随会话换脸
     setActiveId(id);
+  };
+
+  const showTerminalGate = (retry: () => Promise<void>): void => {
+    retryRef.current = retry;
+    setEnableErr(null);
+    setErr(null);
+    setPhase('gated');
   };
 
   // 开会话/复用＋接线（整颗 effect 一挂——boot 重走靠 bootTick 翻面）。
@@ -175,8 +186,8 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       void bridgeTermWrite(id, b64encodeUtf8(d), termTokenGet(id) ?? '').catch(() => { /* 写失败＝宿主拒；死面由 read/exit 两腿报 */ });
     });
     // ② 右键＝VS Code copyPaste 语义：有选中＝复制、无选中＝粘贴（⛔ 弹 WebView2 默认菜单——
-    //  那颗菜单的「粘贴」不经 xterm，会绕过 onData 直接塞进 textarea）。剪贴板读写炸＝照实哑
-    //  （WebView2 权限策略拒——⛔ 发明 fallback 装能贴）。
+    //  那颗菜单的「粘贴」不经 xterm，会绕过 onData 直接塞进 textarea）。读取走宿主 CF_UNICODETEXT 桥，
+    //  ⛔ navigator.clipboard.readText——WebView2 的权限提示会把右键粘贴挂数分钟。
     const onContextMenu = (e: MouseEvent) => {
       e.preventDefault();
       if (term.hasSelection()) {
@@ -184,9 +195,9 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         if (sel !== '') void navigator.clipboard?.writeText(sel).catch(() => { /* 权限拒＝照实哑 */ });
         return;
       }
-      void navigator.clipboard?.readText().then((text) => {
+      void bridgeClipboardReadText().then(({ text }) => {
         if (text !== '') term.paste(text);   // term.paste＝走 onData 同一颗（⛔ 绕过输入链直写）
-      }).catch(() => { /* 权限拒＝照实哑 */ });
+      }).catch(() => { /* 宿主拒＝照实哑；剪贴板占用由下一次右键重试 */ });
     };
     el.addEventListener('contextmenu', onContextMenu);
     // 标题腿：OSC 0/2（ConPTY 推控制台标题——cmd/PowerShell/程序自己改题）只贴活动 tab。
@@ -292,8 +303,12 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       } catch (e) {
         if (disposed) return;
         const msg = why(e);
-        if (msg.includes('ALLOW_CLOSED')) setPhase('gated');
-        else { setErr(msg); setPhase('dead'); }
+        if (msg.includes('ALLOW_CLOSED')) {
+          showTerminalGate(async () => {
+            setPhase('boot');
+            setBootTick((n) => n + 1);
+          });
+        } else { setErr(msg); setPhase('dead'); }
       }
     })();
     return () => {
@@ -366,7 +381,9 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       await attach(term, o.id);
       void bridgeTermResize(o.id, term.cols, term.rows, o.token).catch(() => { /* 同上 */ });
     } catch (e) {
-      setErr(why(e));   // TOO_MANY 等拒单原话上屏（err 条照实——⛔ 静默）
+      const msg = why(e);
+      if (msg.includes('ALLOW_CLOSED')) showTerminalGate(newSession);
+      else { setErr(msg); setPhase('dead'); }
     }
   };
 
@@ -418,12 +435,48 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       const o = await bridgeTermOpen({ cols: term.cols, rows: term.rows });
       setTabs((ts) => ts.map((m) => (m.id === ghostId ? { ...m, id: o.id, exited: false, ghost: false } : m)));
       await attach(term, o.id);
-    } catch (e) { setErr(why(e)); }
+    } catch (e) {
+      const msg = why(e);
+      if (msg.includes('ALLOW_CLOSED')) showTerminalGate(async () => respawnGhost(ghostId));
+      else { setErr(msg); setPhase('dead'); }
+    }
+  };
+
+  const enableTerminal = async (): Promise<void> => {
+    if (enablingRef.current) return;
+    enablingRef.current = true;
+    try {
+      const ok = await showConfirm({
+        title: t('启用终端'),
+        message: t('启用终端会在工程 .vscode/settings.json 中写入 verilogViz.terminal.enabled: true。终端中的 shell 可执行任意进程，可能修改或删除文件。确认启用吗？'),
+        confirmLabel: t('启用终端'),
+        cancelLabel: t('取消'),
+        danger: true,
+        anchor: 'terminal-enable',
+      });
+      if (!ok) return;
+      setEnabling(true);
+      setEnableErr(null);
+      const receipt = await bridgeTermEnable();
+      if (receipt.enabled !== true) throw new Error(t('宿主没有确认终端已启用'));
+      const retry = retryRef.current;
+      retryRef.current = null;
+      setErr(null);
+      setPhase('ready');
+      if (retry) await retry();
+    } catch (e) {
+      setEnableErr(why(e));
+    } finally {
+      enablingRef.current = false;
+      setEnabling(false);
+    }
   };
 
   /** 回收当前活动会话（kill）＝closeSession 的快捷路；重开＝boot 重走（⛔ 自动）。 */
   const reopen = (): void => {
+    retryRef.current = null;
     rtRef.current.clear();
+    setEnableErr(null);
     setErr(null);
     setPhase('boot');
     setBootTick((n) => n + 1);
@@ -480,14 +533,21 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       {phase === 'gated' && (
         <div className="vv-term-gate" data-workbench-terminal-gate>
           <span className="codicon codicon-lock" />
-          <p>{t('终端默认关——shell 是任意进程执行面，这门要人亲手开。在工程设置里把 verilogViz.terminal.enabled 设为 true 再重试。')}</p>
+          <p>{t('终端默认关闭。启用后，shell 可执行任意进程；请只在信任当前工程时开启。')}</p>
+          {enableErr !== null && (
+            <p role="alert" data-workbench-terminal-enable-error>{t('启用终端失败：')}{enableErr}</p>
+          )}
           <div className="vv-term-gate-actions">
+            <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-enable
+              disabled={enabling} onClick={() => void enableTerminal()}>
+              {enabling ? t('正在启用…') : t('启用终端')}
+            </button>
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-open-settings
-              onClick={() => requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' })}>
+              disabled={enabling} onClick={() => requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' })}>
               {t('打开 .vscode/settings.json')}
             </button>
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-retry
-              onClick={reopen}>{t('重试')}</button>
+              disabled={enabling} onClick={reopen}>{t('重试')}</button>
           </div>
         </div>
       )}

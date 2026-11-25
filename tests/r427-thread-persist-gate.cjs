@@ -8,8 +8,9 @@
 //  [1] 真发两轮 → reload ⇒ 线程原样灌回（两条用户消息在屏）＝持久化生效
 //  [2] 存档根改成别工程 → reload ⇒ 诚实清空（0 条＋面板照起）＝⛔ 冒充
 //  [3] 恢复两轮 → 仅会话截枝（rewound 落定）→ reload ⇒ 剪掉的不回魂（1 条）＝saveNow 穿透
-//  [4] 坏档（'{broken'）→ reload ⇒ 面板照起 0 条（⛔ 一颗坏 JSON 炸面板）
-//  [5] 全程无 pageerror、无 4xx/5xx（favicon 豁免随 _ui 口径）
+//  [4] 新建 A/B 会话→往返切换→reload⇒历史不串，首轮 new、后续 resume 各自模型会话
+//  [5] 默认旧档首轮 latest、绑定后 resume；坏档（'{broken'）⇒ 面板照起 0 条
+//  [6] 全程无 pageerror、无 4xx/5xx（favicon 豁免随 _ui 口径）
 //
 // 反向自证杠杆（摘掉必须红，手动验过一轮）：
 //  · threadStore upsert 里摘掉 write(…) ⇒ [1] 红（落不了盘，reload 后 0 条）；
@@ -39,8 +40,8 @@ const CPS = [
   { id: 1, userOrdinal: 1, at: NOW - 60000, prompt: '甲轮', codeAvailable: true, why: null, sessionAlive: true },
 ];
 
-/** 真发一句话并跑完（推 text＋done 收口），与 r425 同一条假宿主链。 */
-async function runRound(page, text) {
+/** 真发一句话并跑完（可模拟 prepare 回执绑定模型会话），与 r425 同一条假宿主链。 */
+async function runRound(page, text, binding) {
   const before = await page.evaluate(() => window.__vvHost.hist.agentRuns.length);
   await page.evaluate((t2) => {
     const ta = document.querySelector('[data-workbench-ai-panel] textarea');
@@ -51,10 +52,29 @@ async function runRound(page, text) {
   }, text);
   await page.waitForFunction((n) => window.__vvHost.hist.agentRuns.length > n, before, { timeout: 8000 });
   const sid = await page.evaluate((n) => window.__vvHost.hist.agentRuns[n].sessionId, before);
-  await page.evaluate((s) => {
+  await page.evaluate(({ s, b }) => {
+    if (b) window.__vvHost.pushAgentEvent({ sessionId: s, type: 'session-bound', localThreadId: b.localThreadId, ocSessionId: b.ocSessionId });
     window.__vvHost.pushAgentEvent({ sessionId: s, type: 'text', text: '答：' + s.slice(0, 4) });
     window.__vvHost.pushAgentEvent({ sessionId: s, type: 'done', exitCode: 0 });
-  }, sid);
+  }, { s: sid, b: binding });
+  await page.waitForFunction(() => document.querySelector('[data-workbench-ai-panel] textarea')?.disabled === false, { timeout: 5000 });
+  return page.evaluate((n) => window.__vvHost.hist.agentRuns[n], before);
+}
+
+async function createThread(page) {
+  await page.click('[data-workbench-ai-thread-new]');
+  await page.waitForFunction(() => document.querySelector('[data-workbench-ai-thread-select]')?.value !== 'default', { timeout: 5000 });
+  return page.evaluate(() => document.querySelector('[data-workbench-ai-thread-select]').value);
+}
+
+async function selectThread(page, id) {
+  await page.selectOption('[data-workbench-ai-thread-select]', id);
+  await page.waitForFunction((wanted) => document.querySelector('[data-workbench-ai-thread-select]')?.value === wanted
+    && document.querySelector('[data-workbench-ai-thread-select]')?.disabled === false, id, { timeout: 5000 });
+}
+
+async function userTexts(page) {
+  return page.evaluate(() => [...document.querySelectorAll('[data-workbench-ai-user-message]')].map((x) => x.textContent || ''));
 }
 
 /** reload → 等壳起＋AI 面板在 → 交回屏上用户消息文本串。 */
@@ -112,16 +132,69 @@ async function reloadAndRead(page) {
     if (s3.length === 1 && s3[0].includes('甲轮')) ok('[3] 截枝→reload⇒剪掉的不回魂（穿透到盘）');
     else bad('[3] 截枝穿透', JSON.stringify(s3).slice(0, 200));
 
-    // ── [4] 坏档＝当没有（面板照起，⛔ 炸） ───────────────────────────────────
-    await page.evaluate((k) => localStorage.setItem(k, '{broken'), THREAD_KEY);
-    const s4 = await reloadAndRead(page);
-    const panelAlive4 = await page.evaluate(() => !!document.querySelector('[data-workbench-ai-panel] textarea'));
-    if (s4.length === 0 && panelAlive4) ok('[4] 坏档⇒当没有（面板照起 0 条）');
-    else bad('[4] 坏档兜底', JSON.stringify({ texts: s4, panelAlive4 }).slice(0, 200));
+    // ── [4] A/B 独立模型会话：new→resume，切换与 reload 都不串历史 ─────────────
+    const threadA = await createThread(page);
+    const runA1 = await runRound(page, 'A 首轮', { localThreadId: threadA, ocSessionId: 'oc-a' });
+    await page.waitForFunction((id) => {
+      const s = JSON.parse(localStorage.getItem('vv-ai-thread:' + id) || 'null');
+      return s?.ocSessionId === 'oc-a';
+    }, threadA, { timeout: 5000 });
 
-    // ── [5] 卫生格 ─────────────────────────────────────────────────────────
-    if (perr.length === 0 && net.length === 0) ok('[5] 全程无 pageerror、无 4xx/5xx');
-    else bad('[5] 卫生', `perr=${perr.slice(0, 2).join('|')} net=${net.slice(0, 2).join('|')}`);
+    const threadB = await createThread(page);
+    const runB1 = await runRound(page, 'B 首轮', { localThreadId: threadB, ocSessionId: 'oc-b' });
+    await page.waitForFunction((id) => {
+      const s = JSON.parse(localStorage.getItem('vv-ai-thread:' + id) || 'null');
+      return s?.ocSessionId === 'oc-b';
+    }, threadB, { timeout: 5000 });
+
+    await selectThread(page, threadA);
+    const switchA = await userTexts(page);
+    const runA2 = await runRound(page, 'A 第二轮', { localThreadId: threadA, ocSessionId: 'oc-a' });
+    const afterReloadA = await reloadAndRead(page);
+    const activeAfterReload = await page.evaluate(() => document.querySelector('[data-workbench-ai-thread-select]')?.value);
+    const runA3 = await runRound(page, 'A 第三轮', { localThreadId: threadA, ocSessionId: 'oc-a' });
+
+    await selectThread(page, threadB);
+    const switchB = await userTexts(page);
+    const runB2 = await runRound(page, 'B 第二轮', { localThreadId: threadB, ocSessionId: 'oc-b' });
+
+    const isolated = threadA !== threadB
+      && runA1.localThreadId === threadA && runA1.sessionMode === 'new' && !runA1.ocSessionId
+      && runB1.localThreadId === threadB && runB1.sessionMode === 'new' && !runB1.ocSessionId
+      && runA2.localThreadId === threadA && runA2.sessionMode === 'resume' && runA2.ocSessionId === 'oc-a'
+      && runA3.localThreadId === threadA && runA3.sessionMode === 'resume' && runA3.ocSessionId === 'oc-a'
+      && runB2.localThreadId === threadB && runB2.sessionMode === 'resume' && runB2.ocSessionId === 'oc-b'
+      && switchA.length === 1 && switchA[0].includes('A 首轮')
+      && switchB.length === 1 && switchB[0].includes('B 首轮')
+      && activeAfterReload === threadA && afterReloadA.length === 2
+      && afterReloadA[0].includes('A 首轮') && afterReloadA[1].includes('A 第二轮');
+    if (isolated) ok('[4] A/B 新建与往返切换独立；reload 后仍 resume 各自模型会话');
+    else bad('[4] 会话隔离', JSON.stringify({ threadA, threadB, runA1, runB1, runA2, runA3, runB2, switchA, switchB, activeAfterReload, afterReloadA }).slice(0, 900));
+
+    // ── [5] 默认旧档 latest 兼容＋绑定后 resume；坏档不炸面板 ──────────────────
+    await selectThread(page, 'default');
+    const defaultTexts = await userTexts(page);
+    const runDefault1 = await runRound(page, '默认会话首轮', { localThreadId: 'default', ocSessionId: 'oc-default' });
+    await page.waitForFunction(() => {
+      const s = JSON.parse(localStorage.getItem('vv-ai-thread') || 'null');
+      return s?.ocSessionId === 'oc-default';
+    }, null, { timeout: 5000 });
+    const runDefault2 = await runRound(page, '默认会话第二轮', { localThreadId: 'default', ocSessionId: 'oc-default' });
+    if (defaultTexts.length === 1 && defaultTexts[0].includes('甲轮')
+      && runDefault1.localThreadId === 'default' && runDefault1.sessionMode === 'latest' && !runDefault1.ocSessionId
+      && runDefault2.localThreadId === 'default' && runDefault2.sessionMode === 'resume' && runDefault2.ocSessionId === 'oc-default') {
+      ok('[5a] 默认旧档首轮 latest，绑定后下一轮 resume');
+    } else bad('[5a] 默认会话兼容', JSON.stringify({ defaultTexts, runDefault1, runDefault2 }).slice(0, 500));
+
+    await page.evaluate((k) => localStorage.setItem(k, '{broken'), THREAD_KEY);
+    const s5 = await reloadAndRead(page);
+    const panelAlive5 = await page.evaluate(() => !!document.querySelector('[data-workbench-ai-panel] textarea'));
+    if (s5.length === 0 && panelAlive5) ok('[5b] 坏档⇒当没有（面板照起 0 条）');
+    else bad('[5b] 坏档兜底', JSON.stringify({ texts: s5, panelAlive5 }).slice(0, 200));
+
+    // ── [6] 卫生格 ─────────────────────────────────────────────────────────
+    if (perr.length === 0 && net.length === 0) ok('[6] 全程无 pageerror、无 4xx/5xx');
+    else bad('[6] 卫生', `perr=${perr.slice(0, 2).join('|')} net=${net.slice(0, 2).join('|')}`);
 
     await browser.close();
     server.kill();

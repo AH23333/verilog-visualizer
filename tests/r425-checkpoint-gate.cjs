@@ -85,7 +85,16 @@ async function runRound(page, text) {
       const rows = [...document.querySelectorAll('[data-vv-cp-row]')].map((r) => r.getAttribute('data-vv-cp-row'));
       const btn = (id, mode) => document.querySelector(`[data-vv-cp-rewind="${id}:${mode}"]`);
       return {
-        dialog: !!document.querySelector('[data-vv-cp-dialog]'),
+        inbox: !!document.querySelector('[data-vv-cp-inbox][role="region"]'),
+        inlineInHost: !!document.querySelector('[data-workbench-ai-checkpoints-host] [data-vv-cp-inbox]')
+          && getComputedStyle(document.querySelector('[data-vv-cp-inbox]')).position !== 'fixed'
+          && getComputedStyle(document.querySelector('[data-vv-cp-inbox]')).position !== 'absolute',
+        noOverflow: (() => {
+          const el = document.querySelector('[data-vv-cp-inbox]');
+          return !!el && el.clientWidth <= 680 && el.scrollWidth <= el.clientWidth + 1
+            && [...el.querySelectorAll('[data-vv-cp-row]')].every((r) => r.scrollWidth <= r.clientWidth + 1);
+        })(),
+        width: document.querySelector('[data-vv-cp-inbox]')?.clientWidth || 0,
         rows,
         nocode: !!document.querySelector('[data-vv-cp-nocode]'),
         dead: !!document.querySelector('[data-vv-cp-dead]'),
@@ -97,9 +106,17 @@ async function runRound(page, text) {
         id3AllEnabled: btn(3, 'session')?.disabled === false && btn(3, 'code')?.disabled === false && btn(3, 'both')?.disabled === false,
       };
     });
-    if (s1.dialog && s1.rows.join(',') === '3,2,1' && s1.nocode && s1.dead && s1.id2CodeDisabled && s1.id2BothDisabled && s1.id2SessionEnabled && s1.id1SessionDisabled && s1.id1CodeEnabled && s1.id3AllEnabled) {
-      ok('[1] 名册三行新→旧＋可退性照真念（无影子/会话断各停两档）');
-    } else bad('[1] 名册与可退性', JSON.stringify(s1));
+    if (s1.inbox && s1.inlineInHost && s1.noOverflow && s1.rows.join(',') === '3,2,1' && s1.nocode && s1.dead && s1.id2CodeDisabled && s1.id2BothDisabled && s1.id2SessionEnabled && s1.id1SessionDisabled && s1.id1CodeEnabled && s1.id3AllEnabled) {
+      ok('[1] 会话内名册三行新→旧＋可退性照念＋窄栏零横溢', `width=${s1.width}`);
+    } else bad('[1] 会话内名册与可退性', JSON.stringify(s1));
+
+    await page.click('[data-vv-cp-close]');
+    await page.waitForFunction(() => !document.querySelector('[data-vv-cp-inbox]'), { timeout: 3000 }).catch(() => { });
+    const closed = await page.evaluate(() => document.querySelector('[data-workbench-ai-checkpoints]')?.getAttribute('aria-expanded') === 'false');
+    await page.click('[data-workbench-ai-checkpoints]');
+    await page.waitForSelector('[data-vv-cp-inbox]', { timeout: 5000 });
+    if (closed && await page.isVisible('[data-vv-cp-inbox]')) ok('[1b] 会话内回溯可显式收起并原路重开');
+    else bad('[1b] 收起/重开', `closed=${closed}`);
 
     // ── [2] 仅代码：invoke 真发（id/mode 一对）＋回执上屏＋busy 收口 ──────────
     await page.click('[data-vv-cp-rewind="1:code"]');
@@ -117,11 +134,16 @@ async function runRound(page, text) {
     // ── [3] 仅会话：落定（rewound）才把线程真截短 ───────────────────────────
     await runRound(page, '第一轮问题');
     await runRound(page, '第二轮问题');
-    // ⚠ 判据只看**用户消息锚**（data-workbench-ai-user-message）：对话框名册行本身就印着
+    // ⚠ 判据只看**用户消息锚**（data-workbench-ai-user-message）：会话内回溯名册行本身就印着
     //   「第二轮问题」话头——拿 body 全文比＝截枝成了也被自己的名册行骗红（初跑实测踩空）。
     const userCount0 = await page.evaluate(() => document.querySelectorAll('[data-workbench-ai-user-message]').length);
     await page.click('[data-vv-cp-rewind="3:session"]');
     await page.waitForFunction(() => window.__vvHost.hist.invokes.filter((i) => i.cmd === 'agent_oc_rewind').length >= 2, { timeout: 6000 }).catch(() => { });
+    await page.waitForFunction(() => document.querySelector('[data-workbench-ai-thread-select]')?.disabled === true, { timeout: 3000 }).catch(() => { });
+    const switchLocked = await page.evaluate(() => ({
+      select: document.querySelector('[data-workbench-ai-thread-select]')?.disabled === true,
+      create: document.querySelector('[data-workbench-ai-thread-new]')?.disabled === true,
+    }));
     // 落定事件推回（真身＝sidecar→Rust 合并推；假宿主由闸推——「落定才截枝」这半程必须真演）
     await page.evaluate(() => window.__vvHost.pushAgentEvent({ sessionId: '', type: 'rewound', cpId: 3, userOrdinal: 2 }));
     await page.waitForFunction(() => document.querySelectorAll('[data-workbench-ai-user-message]').length === 1, { timeout: 6000 }).catch(() => { });
@@ -129,10 +151,13 @@ async function runRound(page, text) {
       userTexts: [...document.querySelectorAll('[data-workbench-ai-user-message]')].map((x) => x.textContent || ''),
       note: document.querySelector('[data-vv-cp-note]')?.textContent || '',
       busyGone: document.querySelector('[data-vv-cp-rewind="3:session"]')?.disabled === false,
+      switchReleased: document.querySelector('[data-workbench-ai-thread-select]')?.disabled === false,
     }));
     const truncated = s3.userTexts.length === 1 && s3.userTexts[0].includes('第一轮问题');
-    if (userCount0 === 2 && truncated && s3.note.includes('代码面没动') && s3.busyGone) {
-      ok('[3] 仅会话＋落定⇒线程真截到第 1 轮＋读数上屏＋busy 收口');
+    if (switchLocked.select && switchLocked.create) ok('[3a] 回滚落定前禁用会话切换与新建');
+    else bad('[3a] 回滚在途切换闸', JSON.stringify(switchLocked));
+    if (userCount0 === 2 && truncated && s3.note.includes('代码面没动') && s3.busyGone && s3.switchReleased) {
+      ok('[3] 仅会话＋落定⇒线程真截到第 1 轮＋读数上屏＋busy/切换闸收口');
     } else bad('[3] 仅会话截枝', JSON.stringify({ userCount0, ...s3 }).slice(0, 300));
 
     // ── [4] 回滚被拒：⚠ 留住＋busy 收口（⛔ 静默吞） ─────────────────────────

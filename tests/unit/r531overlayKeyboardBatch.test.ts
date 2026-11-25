@@ -10,11 +10,11 @@
  *   findModel.js:49/57）。B80 旧负钉（「壳层 ⛔ 吞 Ctrl+F/H」）前提被实锤推翻，已改口。
  *  U12 搜索命中 listbox：旧形每命中一颗 <button>＝命中帽 200 时侧栏 200+ Tab 停靠点；
  *   新形 listbox/option＋roving tabindex（恒一个停靠点）＋↑↓/Enter/Space/F4 导航。
- *  U13 Esc 连坐：bell/settings/quickInput/ContextMenu/审批卡/CheckpointDialog 的 Esc
- *   监听全带 escBelongsTo 守卫（在场台账最后报到者＝最顶层）；palette 只报到
- *   （cmdk 自带收框 ⛔ 双监听）。
+ *  U13 Esc 连坐：bell/settings/quickInput/ContextMenu 的 Esc 监听全带
+ *   escBelongsTo 守卫（在场台账最后报到者＝最顶层）；palette 只报到
+ *   （cmdk 自带收框 ⛔ 双监听）；会话内审批与回溯不抢 Esc/浮层栈。
  * 尺法：台账/步进/焦点臂判官行为级（真 import 真跑）＋名册行为（resolveKeybinding/
- *  runCommand）＋八文件接线钉（node 无 jsdom——stripComments 后 toContain／计数）。
+ *  runCommand）＋浮层文件接线钉＋会话内收件箱反钉（node 无 jsdom——stripComments 后 toContain／计数）。
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -257,16 +257,17 @@ describe('R531·U12：SearchView listbox 源码钉', () => {
   });
 });
 
-// ─────────────────────────── U13：八接线点钉（报到/守卫） ───────────────────────────
+// ─────────────────────────── U13：浮层接线钉＋会话内审批/回溯反钉 ───────────────────────────
 
-describe('R531·U13：Esc 接线钉（在场台账——八消费者的报到与守卫）', () => {
+describe('R531·U13：Esc 接线钉（浮层消费者的报到/守卫＋会话内交互不抢 Esc）', () => {
   const sb = stripComments(read('src/app/StatusBar.tsx'));
   const sw = stripComments(read('src/app/SettingsWorkbench.tsx'));
   const qi = stripComments(read('src/app/quickInput/QuickInputLayer.tsx'));
   const menu = stripComments(read('src/components/ContextMenu.tsx'));
   const pal = stripComments(read('src/app/CommandPalette.tsx'));
-  const cp = stripComments(read('src/app/CheckpointDialog.tsx'));
+  const cp = stripComments(read('src/app/CheckpointInbox.tsx'));
   const ap = stripComments(read('src/lib/host/approvalClient.ts'));
+  const inbox = stripComments(read('src/app/AgentApprovalInbox.tsx'));
   const tb = stripComments(read('src/app/TitleBar.tsx'));
 
   it('① StatusBell（通知中心）：开面板报到＋Esc 守卫', () => {
@@ -300,15 +301,20 @@ describe('R531·U13：Esc 接线钉（在场台账——八消费者的报到与
     expect(count(pal, /escBelongsTo/g), 'palette 无守卫（模态序保证恒最后报到；cmdk 不经台账）——反钉').toBe(0);
   });
 
-  it('⑥ CheckpointDialog（检查点对话框）：报到＋兜底监听守卫（overlayStack 路由账之外的存在性账）', () => {
-    expect(cp).toContain("claimEsc('vv-checkpoint-dialog')");
-    expect(cp).toContain("releaseEsc('vv-checkpoint-dialog')");
-    expect(cp, '兜底 Esc 守卫').toContain("e.key === 'Escape' && escBelongsTo('vv-checkpoint-dialog')");
+  it('⑥ CheckpointInbox（会话内回溯）：region＋显式收起，⛔ 抢 Esc 或接浮层栈', () => {
+    expect(cp, '会话内语义').toContain('role="region"');
+    expect(cp, '收件箱锚').toContain('data-vv-cp-inbox=""');
+    expect(cp, '不抢 Esc').not.toContain('claimEsc(');
+    expect(cp, '不接 overlayStack').not.toContain('pushOverlay(');
   });
 
-  it('⑦ approvalClient（审批卡）：挂卡报到＋两处退场销账（settle.ok／失败脸 dismiss）', () => {
-    expect(ap, '挂卡报到（pushOverlay 同拍）').toContain('claimEsc(opts.id)');
-    expect(count(ap, /releaseEsc\(opts\.id\)/g), '两处退场销账（ok 臂与失败脸 dismiss 臂——与 popOverlay 同拍）').toBe(2);
+  it('⑦ AgentApprovalInbox（会话内审批）：非模态 group，不报到 Esc 也不接浮层栈', () => {
+    expect(inbox, '会话内语义').toContain('role="group"');
+    expect(inbox, '收件箱锚').toContain('data-vv-approval-inbox={surfaceId}');
+    expect(inbox, 'React 卡面不抢 Esc').not.toContain('claimEsc(');
+    expect(inbox, 'React 卡面不接 overlayStack').not.toContain('pushOverlay(');
+    expect(ap, '审批宿主层不再有旧 DOM 键盘路径').not.toContain('claimEsc(');
+    expect(ap, '审批宿主层不再有旧 DOM 浮层路径').not.toContain('pushOverlay(');
   });
 
   it('⑧ TitleBar 下拉（R561 补的第八颗）：开＝报到・关＝销账・自己那颗 Esc 带守卫', () => {

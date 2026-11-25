@@ -72,14 +72,14 @@ export async function readMetaAt(context: vscode.ExtensionContext, dirRel: strin
  *  ＋修法〔修好或删掉重建〕）——旧形 `readMetaAt || 空表`＝把手编/在用的表**静默抹成空再盖写**
  *  （数据损坏，账上连一声都没有）。读面（readMetaAt/bindingsForFile）口径不动——
  *  读面⛔ 拒成 Err 是另一颗的账。 */
-async function readMetaForWrite(context: vscode.ExtensionContext, dirRel: string): Promise<VvMeta> {
+async function readMetaObjectForWrite(context: vscode.ExtensionContext, dirRel: string): Promise<Record<string, unknown> | null> {
   const uri = metaUri(context, dirRel);
   let raw: Uint8Array;
   try { raw = await then(vscode.workspace.fs.readFile(uri)); }
   catch (e) {
     const code = String((e as { code?: string })?.code ?? '');
     const msg = String((e as Error)?.message || e);
-    if (code === 'FileNotFound' || /ENOENT|no such file/i.test(msg)) return { circuits: [], bindings: {} };   // 缺席＝建一张
+    if (code === 'FileNotFound' || /ENOENT|no such file/i.test(msg)) return null;   // 缺席＝建一张
     throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」在场而读不动（${msg.slice(0, 120)}）——⛔ 静默重建（会把在用的表抹成空再盖写）`, '',
       '先修读不动的根因（权限/被占用）；要重建＝你自己删掉这颗表（数据损坏 ⛔ 工具代劳静默抹）');
   }
@@ -93,7 +93,12 @@ async function readMetaForWrite(context: vscode.ExtensionContext, dirRel: string
     throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」不是对象（形状坏）——⛔ 静默重建`, '',
       '修成对象形（{"circuits":[],"bindings":{}}），或删掉它重建');
   }
-  const m = meta as { circuits?: unknown; bindings?: unknown } & Record<string, unknown>;
+  return meta as Record<string, unknown>;
+}
+
+async function readMetaForWrite(context: vscode.ExtensionContext, dirRel: string): Promise<VvMeta> {
+  const m = await readMetaObjectForWrite(context, dirRel);
+  if (!m) return { circuits: [], bindings: {} };
   const extra: Record<string, unknown> = {};
   for (const k of Object.keys(m)) if (k !== 'circuits' && k !== 'bindings') extra[k] = m[k];
   return {
@@ -111,19 +116,22 @@ async function readMeta(context: vscode.ExtensionContext): Promise<VvMeta> {
   return readMetaForWrite(context, '');
 }
 
-async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel = ''): Promise<void> {
+async function writeMetaObject(context: vscode.ExtensionContext, src: Record<string, unknown>, dirRel = ''): Promise<void> {
   const uri = metaUri(context, dirRel);
-  const ex = meta._extra || {};
   // M1／卷八十：顶层键序定形＝shared `tableTextKeyOrder` 唯一主人（桌面 canonical_text 同尺镜像——
   // 旧形"私货殿后保序"是扩展壳插入序，而 serde BTreeMap 天然字母序＝同一张表两壳两脸；
   // "碰到那天再评"由 tableOrder 夹具族落钉结案：字母序（码点）为正）。circuits/bindings 强制在场。
-  const src: Record<string, unknown> = { ...ex };
-  src.circuits = meta.circuits || [];                        // 空也是一句真话（显式取消表的语义在段上）
-  src.bindings = meta.bindings || {};
   const out: Record<string, unknown> = {};
   for (const k of tableTextKeyOrder(Object.keys(src))) out[k] = src[k];
   await then(vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..')));
   await writeWithSnapshotFs(uri, new TextEncoder().encode(JSON.stringify(out, null, 2) + '\n'));   // R280／#179 —— 网挂进路
+}
+
+async function writeMeta(context: vscode.ExtensionContext, meta: VvMeta, dirRel = ''): Promise<void> {
+  const src: Record<string, unknown> = { ...(meta._extra || {}) };
+  src.circuits = meta.circuits || [];                        // 空也是一句真话（显式取消表的语义在段上）
+  src.bindings = meta.bindings || {};
+  await writeMetaObject(context, src, dirRel);
 }
 
 /**
@@ -263,19 +271,22 @@ export async function setDocBindings(context: vscode.ExtensionContext, docName: 
 }
 
 /**
- * 「入目录就有表」：文档目录存在 .djs 部件而缺 `.verilogviz.json` ⇒ 建空模板
- * （用户裁决：绑定关系显式落在目录里，看得见才能手改）。
+ * 「入目录就有表」：文档目录缺 `.verilogviz.json` ⇒ 建空模板；已有表只补缺失的
+ * `circuits`/`bindings` 两颗字段，其余用户内容原样保留（编译入口也走这颗，⛔ 整表替换）。
  */
 export async function ensureDirMeta(context: vscode.ExtensionContext, dirRel: string): Promise<vscode.Uri | null> {
   const uri = metaUri(context, dirRel);
-  try { await then(vscode.workspace.fs.stat(uri)); return null;           // 已有＝不覆盖（手编内容珍贵）
-  } catch { /* 缺失才建 */ }
   // X20（20 号档·2026-11-21）：受限模式⛔ 建表——「打开敌工程 .djs 即写表」是 Workspace Trust
   // 设防姿态的自破格（同族判词：normalizeBindingsDisk 在 extension.ts 整颗跳过）。自动路径
   // （打开文档/RPC 导入臂）静默跳过（⛔ 每次开档弹一条噪音）；用户亲手发起的那路（拖入/缺表命令）
   // 的「如实提示」归 workspaceWriteTrusted 那族闸。
   if (!vscode.workspace.isTrusted) return null;
-  await writeMeta(context, { circuits: [], bindings: {} }, dirRel);
+  const meta = await readMetaObjectForWrite(context, dirRel);
+  if (meta && Object.prototype.hasOwnProperty.call(meta, 'circuits') && Object.prototype.hasOwnProperty.call(meta, 'bindings')) return null;
+  const merged: Record<string, unknown> = { ...(meta || {}) };
+  if (!Object.prototype.hasOwnProperty.call(merged, 'circuits')) merged.circuits = [];
+  if (!Object.prototype.hasOwnProperty.call(merged, 'bindings')) merged.bindings = {};
+  await writeMetaObject(context, merged, dirRel);
   return uri;
 }
 

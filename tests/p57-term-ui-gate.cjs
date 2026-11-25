@@ -2,6 +2,7 @@
 // 不许看着正常就过」）。⚠ 真机活闸——**不进 run-all GATES**（真开窗、真起 ConPTY、真 taskkill）。
 //
 // 跑法：先 `cargo build`（debug exe），再 `node tests/p57-term-ui-gate.cjs`。vite 1420 缺席自起。
+// 启用前置：缺 settings.json → 风险确认 → 取消零写入 → 确认写 true → 原 boot 动作自动重试开终端。
 // 五条验收面（宿主线 p57-term-real-gate.cjs 验的是 RPC/进程面——本闸验 xterm 面板面，两条腿）：
 //  ① 渲染清晰度：字体族/字号/格子像素宽高真读数；CJK 对齐＝写「中文AB」后光标列=6
 //    （宽字符占两格——xterm 内部 cell 逐个对：中(2)+文(2)+A+B）。
@@ -16,18 +17,37 @@
 //    全程量面板侧 list RPC 延迟与 xterm 吃流耗时（卡不卡＝读数不是感觉）。
 'use strict';
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
 const PROJ = path.join(ROOT, '.tmpbuild', 'term-ui-proj');
+// 仓库在 D 盘：真窗 profile、截图与日志全部落 D，不碰系统临时目录。
+const ARTIFACTS = path.join(ROOT, '.tmpbuild', `p57-term-ui-${process.pid}`);
+const PROFILE = path.join(ARTIFACTS, 'webview2-profile');
+const SHOTS = path.join(ARTIFACTS, 'screenshots');
+const APP_LOG = path.join(ARTIFACTS, 'app.log');
+const VITE_LOG = path.join(ARTIFACTS, 'vite.log');
+const TERM_TOKENS_KEY = 'vvh.term.tokens';
 const CDP = '9338';
 const VITE = 'http://127.0.0.1:1420/';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
 const log = (s) => console.log(`[t+${String(Date.now() - t0).padStart(7)}ms] ${s}`);
+
+// 收尾只认本脚本亲眼启动/经 open 回包见证的 PID；凭证只留内存，⛔ 进日志。
+const ownedPids = new Set();
+const termTokens = new Map();
+let appLogStream = null;
+let viteLogStream = null;
+const rememberPid = (pid) => { if (Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid) ownedPids.add(pid); };
+const killOwnedPids = () => {
+  for (const pid of [...ownedPids].reverse()) {
+    try { execFileSync('taskkill', ['/F', '/PID', String(pid)], { stdio: 'pipe' }); } catch { }
+  }
+  ownedPids.clear();
+};
 
 let pass = 0, fail = 0;
 const hard = (name, cond, why) => {
@@ -70,6 +90,37 @@ async function connectCdp() {
   });
 }
 
+// 所有用户点击都走真 CDP 鼠标事件；页内脚本直接触发点击不算真窗输入。
+async function click(selector, label) {
+  const p = await evalExpr(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el || el.disabled) return null;
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!p) throw new Error(`${label} 不在场或不可点：${selector}`);
+  for (const e of [
+    { type: 'mouseMoved', x: p.x, y: p.y, button: 'none', buttons: 0 },
+    { type: 'mousePressed', x: p.x, y: p.y, button: 'left', buttons: 1, clickCount: 1 },
+    { type: 'mouseReleased', x: p.x, y: p.y, button: 'left', buttons: 0, clickCount: 1 },
+  ]) {
+    const r = await send('Input.dispatchMouseEvent', e);
+    if (r?.error) throw new Error(`${label} CDP 点击失败：${r.error.message || JSON.stringify(r.error)}`);
+  }
+}
+async function captureFailure(tag) {
+  if (!send) return;
+  try {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    const r = await send('Page.captureScreenshot', { format: 'png' });
+    if (!r?.result?.data) throw new Error(r?.error?.message || '截图回包无 data');
+    const file = path.join(SHOTS, `${tag}-${Date.now()}.png`);
+    fs.writeFileSync(file, Buffer.from(r.result.data, 'base64'));
+    log(`现场截图：${file}`);
+  } catch (e) { log(`截图失败：${String(e?.message || e).slice(0, 160)}`); }
+}
+
 // ── RPC 直发（宿主线闸同款 __vvPend 应答分发＋ensureArmed 重置容忍）──
 const ARM_MARK = 'p57-ui-arm-v1';
 let resetCount = 0;
@@ -77,8 +128,12 @@ async function arm() {
   await evalExpr(`(() => {
     window.__vvPend = {};
     window.__vvArm = ${JSON.stringify(ARM_MARK)};
+    window.__vvInterrupts = [];
     window.__TAURI__.event.listen('vvh-message', (e) => {
       const p = e.payload;
+      if (p && p.vvh === 'res' && p.ok && p.data?.interrupted === true) {
+        window.__vvInterrupts.push({ id: p.data.id, killed: Array.isArray(p.data.killed) ? p.data.killed.slice() : [] });
+      }
       if (p && p.vvh === 'res' && window.__vvPend[p.id]) { window.__vvPend[p.id](p); delete window.__vvPend[p.id]; }
     });
     // xterm 6：整缓冲 dump＝逐行 translateToString（IBufferLine 面——IBuffer 上没有整颗的，
@@ -103,6 +158,52 @@ async function arm() {
 async function ensureArmed() {
   const cur = await evalExpr(`window.__vvArm || ''`).catch(() => '');
   if (cur !== ARM_MARK) { resetCount++; log(`  ⚠ 页上下文被重置（第 ${resetCount} 次——重挂应答分发）`); await arm(); }
+  await syncTermTokens();
+}
+function receiptData(r, label) {
+  if (!r || r.ok !== true) throw new Error(`${label} 失败：${r?.code || ''} ${r?.error || '回包缺席/超时'}`.slice(0, 240));
+  return r.data;
+}
+async function syncTermTokens() {
+  const m = await evalExpr(`(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(${JSON.stringify(TERM_TOKENS_KEY)}) || '{}');
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+    } catch { return null; }
+  })()`);
+  if (!m) throw new Error('终端会话凭证档读不出（vvh.term.tokens）');
+  termTokens.clear();
+  for (const [id, token] of Object.entries(m)) if (typeof token === 'string' && token !== '') termTokens.set(id, token);
+  return termTokens;
+}
+async function storeTermToken(id, token) {
+  if (!Number.isSafeInteger(id) || id <= 0 || typeof token !== 'string' || token === '') throw new Error('open 回包的 id/token 不合法');
+  await evalExpr(`(() => {
+    const key = ${JSON.stringify(TERM_TOKENS_KEY)};
+    let m = {};
+    try { const v = JSON.parse(sessionStorage.getItem(key) || '{}'); if (v && typeof v === 'object' && !Array.isArray(v)) m = v; } catch { }
+    m[String(${id})] = ${JSON.stringify(token)};
+    sessionStorage.setItem(key, JSON.stringify(m));
+    return true;
+  })()`);
+  termTokens.set(String(id), token);
+}
+async function dropTermToken(id) {
+  termTokens.delete(String(id));
+  await evalExpr(`(() => {
+    const key = ${JSON.stringify(TERM_TOKENS_KEY)};
+    try {
+      const v = JSON.parse(sessionStorage.getItem(key) || '{}');
+      if (v && typeof v === 'object' && !Array.isArray(v)) { delete v[String(${id})]; sessionStorage.setItem(key, JSON.stringify(v)); }
+    } catch { }
+    return true;
+  })()`);
+}
+async function termToken(id) {
+  let token = termTokens.get(String(id));
+  if (!token) { await syncTermTokens(); token = termTokens.get(String(id)); }
+  if (!token) throw new Error(`term#${id} 的会话凭证不在场（list 不发 token；只认 UI/open 回包）`);
+  return token;
 }
 let rpcSeq = 0;
 async function rpc(method, args, timeoutMs = 20000) {
@@ -116,41 +217,90 @@ async function rpc(method, args, timeoutMs = 20000) {
   }))()`;
   return evalExpr(expr);
 }
+async function clipboardProbe() {
+  const reply = await rpc('clipboardReadText', {}, 4000);
+  if (reply?.__timeout) return { err: 'TIMEOUT_4S' };
+  if (!reply?.ok) return { err: String(reply?.error || 'clipboardReadText failed') };
+  return { v: String(reply.data?.text ?? '') };
+}
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
-const writeTerm = (id, text) => rpc('termControl', { op: 'write', id, data: b64(text) });
-const listTerm = () => rpc('termControl', { op: 'list' });
-const openTermRpc = (cols, rows) => rpc('termControl', { op: 'open', cols, rows });
-const closeTerm = (id) => rpc('termControl', { op: 'close', id });
+async function writeTerm(id, text) {
+  const token = await termToken(id);
+  const r = await rpc('termControl', { op: 'write', id, token, data: b64(text) });
+  const d = receiptData(r, `term#${id} write`);
+  if (!Number.isSafeInteger(d?.accepted)) throw new Error(`term#${id} write 回包缺 accepted`);
+  return r;
+}
+async function listTerm(timeoutMs = 20000) {
+  const r = await rpc('termControl', { op: 'list' }, timeoutMs);
+  const d = receiptData(r, 'termControl list');
+  if (!Array.isArray(d?.sessions)) throw new Error('termControl list 回包缺 sessions');
+  return r;
+}
+async function openTermRpc(cols, rows) {
+  const r = await rpc('termControl', { op: 'open', cols, rows });
+  const d = receiptData(r, 'termControl open');
+  if (!Number.isSafeInteger(d?.id) || !Number.isSafeInteger(d?.pid) || typeof d?.token !== 'string') throw new Error('termControl open 回包缺 id/pid/token');
+  await storeTermToken(d.id, d.token);
+  rememberPid(d.pid);
+  return r;
+}
+async function closeTerm(id, timeoutMs = 20000) {
+  const token = await termToken(id);
+  const r = await rpc('termControl', { op: 'close', id, token }, timeoutMs);
+  receiptData(r, `term#${id} close`);
+  await dropTermToken(id).catch(() => { });
+  return r;
+}
+async function interruptTerm(id) {
+  const token = await termToken(id);
+  const r = await rpc('termControl', { op: 'interrupt', id, token });
+  const d = receiptData(r, `term#${id} interrupt`);
+  if (typeof d?.interrupted !== 'boolean') throw new Error('termControl interrupt 回包缺 interrupted');
+  return r;
+}
 
 (async () => {
   if (!fs.existsSync(EXE)) { console.log('  FAIL 闸炸 :: debug exe 不在（先 cargo build）: ' + EXE); process.exit(1); }
+  const cdpBusy = await fetch(`http://127.0.0.1:${CDP}/json`).then((r) => r.ok).catch(() => false);
+  if (cdpBusy) { console.log(`  FAIL 闸炸 :: CDP ${CDP} 已被占用；⛔ 连接/清理别人的 WebView2`); process.exit(1); }
   fs.rmSync(PROJ, { recursive: true, force: true });
-  fs.mkdirSync(path.join(PROJ, '.vscode'), { recursive: true });
-  fs.writeFileSync(path.join(PROJ, '.vscode', 'settings.json'), '{"verilogViz":{"terminal":{"enabled":true}}}\n');
+  fs.mkdirSync(PROJ, { recursive: true });
+  fs.rmSync(ARTIFACTS, { recursive: true, force: true });
+  fs.mkdirSync(PROFILE, { recursive: true });
+  fs.mkdirSync(SHOTS, { recursive: true });
   fs.writeFileSync(path.join(PROJ, 'top.v'), 'module top; endmodule\n');
 
   let viteChild = null;
   const viteUp = await fetch(VITE).then((r) => r.ok).catch(() => false);
   if (!viteUp) {
+    viteLogStream = fs.createWriteStream(VITE_LOG, { flags: 'a' });
     viteChild = spawn(process.execPath, [path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', '1420', '--strictPort'],
       { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    rememberPid(viteChild.pid);
+    viteChild.stdout.pipe(viteLogStream);
+    viteChild.stderr.pipe(viteLogStream);
     await waitFor('vite 起服', async () => (await fetch(VITE).catch(() => null))?.ok, 60000, 1000);
   }
-  log(`前置：工程=${PROJ}｜vite=${viteUp ? '复用' : '自起'}`);
+  log(`前置：工程=${PROJ}｜vite=${viteUp ? '复用' : '自起'}｜现场=${ARTIFACTS}`);
 
-  const profile = path.join(os.tmpdir(), `vv-term-ui-wv2-${process.pid}`);
+  appLogStream = fs.createWriteStream(APP_LOG, { flags: 'a' });
   const proc = spawn(EXE, [], {
     cwd: PROJ,
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP} --host-resolver-rules="MAP localhost 127.0.0.1"`, WEBVIEW2_USER_DATA_FOLDER: profile },
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${CDP} --host-resolver-rules="MAP localhost 127.0.0.1"`, WEBVIEW2_USER_DATA_FOLDER: PROFILE },
     stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
   });
-  const killExe = () => { try { execFileSync('taskkill', ['/F', '/PID', String(proc.pid)], { stdio: 'pipe' }); } catch { } };
+  rememberPid(proc.pid);
+  proc.stdout.pipe(appLogStream);
+  proc.stderr.pipe(appLogStream);
 
   try {
     await connectCdp();
     await waitFor('__TAURI__ 桥', async () => (await evalExpr(`!!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event)`)) || null, 30000, 800);
     await arm();
+    await syncTermTokens();
     log(`exe 起：pid=${proc.pid}`);
+    await waitFor('工作台快捷键监听挂载', async () => (await evalExpr(`!!(document.querySelector('[data-workbench-root]') && document.querySelector('[data-workbench-activitybar]'))`)) || null, 30000, 250);
 
     // 开终端面板：Ctrl+`（**页内合成事件**——探针实证 CDP Input.dispatchKeyEvent 在这台 WebView2
     //  只到 window 不进 textarea〔OS 焦点缺位时合成键落到 body〕；合成 KeyboardEvent 直投目标元素。
@@ -172,21 +322,65 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
       await key('`', true);
     }
     await waitFor('终端面板 xterm 上场', async () => (await evalExpr(`!!document.querySelector('[data-workbench-terminal-host] .xterm')`)) || null, 30000, 1000);
+    const settingsPath = path.join(PROJ, '.vscode', 'settings.json');
+    const readEnabled = () => {
+      try {
+        const j = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+        return j['verilogViz.terminal.enabled'] === true || j.verilogViz?.terminal?.enabled === true || j.verilogViz?.['terminal.enabled'] === true || j['terminal.enabled'] === true;
+      } catch { return false; }
+    };
+    await waitFor('终端默认关门脸', async () => (await evalExpr(`!!document.querySelector('[data-workbench-terminal-gate]')`)) || null);
+    hard('启用前置：settings.json 缺席且终端门默认关闭', !fs.existsSync(settingsPath));
+    await click('[data-workbench-terminal-enable]', '启用终端按钮');
+    await waitFor('启用终端风险确认框', async () => (await evalExpr(`!!document.querySelector('[data-quick-confirm="terminal-enable"]')`)) || null);
+    const riskText = await evalExpr(`document.querySelector('[data-quick-confirm="terminal-enable"]').textContent || ''`);
+    hard('启用前置：确认框明说 shell 可执行任意进程', /任意进程|arbitrary processes/i.test(riskText), riskText);
+    await click('[data-quick-confirm="terminal-enable"] [data-vv-cancel]', '取消启用按钮');
+    await waitFor('取消关闭风险确认框', async () => !(await evalExpr(`!!document.querySelector('[data-quick-confirm="terminal-enable"]')`)) || null, 5000, 100);
+    await sleep(300);
+    hard('启用前置：取消零写入（settings.json 仍缺席）', !fs.existsSync(settingsPath));
+    await click('[data-workbench-terminal-enable]', '再次启用终端按钮');
+    await waitFor('再次打开风险确认框', async () => (await evalExpr(`!!document.querySelector('[data-quick-confirm="terminal-enable"]')`)) || null);
+    await click('[data-quick-confirm="terminal-enable"] [data-vv-ok]', '确认启用按钮');
+    await waitFor('确认后 settings.json 写入 true', readEnabled);
+    hard('启用前置：确认后固定路径写入 terminal.enabled=true', readEnabled());
+    await waitFor('原 boot 动作自动重试并开终端', async () => (await evalExpr(`!!document.querySelector('[data-workbench-term-tab]') && !document.querySelector('[data-workbench-terminal-gate]')`)) || null);
+    hard('启用前置：门状态刷新且原终端动作重试成功', (await listTerm())?.data?.sessions?.length >= 1);
     await waitFor('面板会话 ready（tab 条上场＝B70 新脸）', async () => (await evalExpr(`!!document.querySelector('[data-workbench-term-tab]')`)) || null, 30000, 1000);
     // ③ 腿要可见（hidden＝fit 跳过⛔ 塞 0×0 的那颗守卫）：量不出宽＝按 Ctrl+` 开出来再量。
     const visBoot = await evalExpr(`(() => { const h = document.querySelector('[data-workbench-terminal-host]'); return h ? h.offsetWidth : 0; })()`);
     if (visBoot === 0) { await key('`', true); await sleep(1500); }
     // 面板的会话 id⛔ 猜：名册序在闸与面板两头可能不一致（首跑实证 [2,1]/[1,2] 漂移——面板挂
-    //  alive[0] 是它那拍的序）。对证法＝逐颗写 WHOAMI 标记，**在 xterm dump 里现身的那颗才是面板的**。
+    //  alive[0] 只是旧猜法；现改为活动 tab 数据属性＋会话凭证＋WHOAMI 三方对证。
     const ids = ((await listTerm())?.data?.sessions ?? []).map((s) => s.id);
     hard('开机面板起 1~2 颗会话（StrictMode 双挂形≤2——宿主闸实证；>2＝贪婪回潮）', ids.length >= 1 && ids.length <= 2, JSON.stringify(ids));
+    const panelSnap = await evalExpr(`(() => {
+      const selected = [...document.querySelectorAll('[data-workbench-term-tab][aria-selected="true"]')];
+      if (selected.length !== 1) return { selected: selected.length };
+      const el = selected[0];
+      const raw = el.getAttribute('data-workbench-term-tab');
+      const id = Number(raw);
+      return { selected: 1, id: Number.isSafeInteger(id) && id > 0 ? id : null, raw,
+        ghost: el.classList.contains('vv-term-tab-ghost') };
+    })()`);
+    const PANEL_ID = panelSnap?.id ?? null;
     for (const id of ids) await writeTerm(id, `echo WHOAMI_${id}_Z9\r\n`);
-    await sleep(1500);
-    const whoDump = await evalExpr(`window.__vvTermDump()`);
-    const PANEL_ID = ids.find((id) => whoDump.includes(`WHOAMI_${id}_Z9`));
-    hard('面板会话 id 对证在场（WHOAMI 恰一颗现身——⛔ 拿名册序当面板 id）', PANEL_ID !== undefined,
-      `ids=${JSON.stringify(ids)} dump 尾=${JSON.stringify(whoDump.slice(-120))}`);
-    log(`面板会话 id=${PANEL_ID}（名册 ${JSON.stringify(ids)}——对证法）`);
+    let whoDump = '';
+    try {
+      whoDump = await waitFor('WHOAMI 恰一颗现身', async () => {
+        const d = await evalExpr(`window.__vvTermDump()`);
+        return ids.filter((id) => d.includes(`WHOAMI_${id}_Z9`)).length === 1 ? d : null;
+      }, 15000, 300);
+    } catch {
+      whoDump = await evalExpr(`window.__vvTermDump()`);
+    }
+    const whoIds = ids.filter((id) => whoDump.includes(`WHOAMI_${id}_Z9`));
+    const panelTokenOk = PANEL_ID !== null && termTokens.has(String(PANEL_ID));
+    const panelOk = panelSnap?.selected === 1 && !panelSnap.ghost && ids.includes(PANEL_ID) && panelTokenOk && whoIds.length === 1 && whoIds[0] === PANEL_ID;
+    hard('面板会话 id 对证在场（WHOAMI 恰一颗现身——⛔ 拿名册序当面板 id）', panelOk,
+      `tab=${JSON.stringify(panelSnap)} ids=${JSON.stringify(ids)} who=${JSON.stringify(whoIds)} token=${panelTokenOk} dump 尾=${JSON.stringify(whoDump.slice(-120))}`);
+    log(`面板会话 id=${PANEL_ID}（活动 tab 数据属性；名册 ${JSON.stringify(ids)}；WHOAMI ${JSON.stringify(whoIds)}）`);
+    if (!panelOk) throw new Error('活动 tab/凭证/WHOAMI 对证失败——⛔ 继续用猜出来的会话 id');
 
     console.log('\n—— ① 渲染清晰度 ——');
     const probeOk = await evalExpr(`(() => { const p = window.__vvTermProbe; if (typeof p !== 'function') return null; const t = p(); return t ? Object.keys(t).length : null; })()`);
@@ -223,46 +417,36 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
     console.log('\n—— ② 复制粘贴 ——');
     // xterm 焦点（键事件路由的前提）
     await evalExpr(`document.querySelector('[data-workbench-terminal-host] textarea')?.focus(); true`);
-    // (a) Ctrl+C 无选中＝中断：阻塞探针＝`ping -n 999`（**不读输入**——choice 会吃掉探针文本里的
-    //  'n' 把剧本带沟里〔首跑实证〕；999 包自然跑完要 ~16 分钟，⛔ 用 -n 30〔自然完赛也会印统计
-    //  信息＝上一轮「打断成」是假绿实证〕）。判据＝统计信息**提前**上屏（≤12s＝打断，⛔ 字样 '^C'）。
-    //  ⚠ 输出串中英两档都认（本机 zh：「字节=」/「Ping 统计信息」）。
+    // (a) Ctrl+C 无选中＝终止前台进程树：阻塞探针＝ping -n 999（不读输入；自然完赛约 16 分钟）。
+    // 当前 ConPTY 的真实契约是 interrupt op 杀前台子树（term.rs）：ping 被杀没有清理窗、不打印统计。
+    // 判据＝UI 键链发出 interrupt、回包 killed 非空且 xterm 出现「已终止前台进程」；不再等统计字样。
     await evalExpr(`navigator.clipboard.writeText('SENTINEL_CLIP_9Q').catch(() => {}); true`);
     await writeTerm(PANEL_ID, 'ping -n 999 127.0.0.1\r\n');
     const pingRe = `s.includes('bytes=') || s.includes('字节=')`;
-    const statsRe = `s.includes('Ping statistics') || s.includes('Ping 统计信息')`;
     await waitFor('ping 起跑（回包上场）', async () => (await evalExpr(`(() => { const t = window.__vvTermProbe();
       const s = t ? window.__vvTermDump() : '';
       return (${pingRe}) ? true : null; })()`)) || null, 15000, 700);
     const pingT0 = Date.now();
-    const wBefore = await evalExpr(`window.__vvWrites.length`);   // 写入侧取证起点（⛔ 偷剪贴板＝按键前后零写入）
-    await key('c', true);   // 合成 Ctrl+C（直投 textarea——xterm 键链照吃；口径见上注）
-    const intOk = await waitFor('ping 被打断（统计信息提前上屏）', async () => (await evalExpr(`(() => {
-      const s = window.__vvTermDump();
-      return (${statsRe}) ? true : null; })()`)) || null, 12000, 700).catch(() => null);
+    const wBefore = await evalExpr(`window.__vvWrites.length`);   // 写入侧取证起点（偷剪贴板＝按键前后零写入）
+    await evalExpr(`window.__vvInterrupts = []; true`);
+    await key('c', true);   // 合成 Ctrl+C（直投 textarea——xterm 自定义键处理器照吃）
+    const intOk = await waitFor('Ctrl+C 终止 ping 前台树', async () => (await evalExpr(`(() => {
+      const hit = window.__vvInterrupts.some((r) => r.id === ${PANEL_ID} && r.killed.length > 0);
+      return hit && window.__vvTermDump().includes('[已终止前台进程]') ? true : null;
+    })()`)) || null, 12000, 700).catch(() => null);
     const intMs = Date.now() - pingT0;
     if (intOk !== true) {
-      // 对证：␄ 走 RPC 直写（绕过页内键链——证 pty 面的中断语义在不在；同样 ≤12s 才算数）
-      await writeTerm(PANEL_ID, '\x03');
-      const int2 = await waitFor('␄ 直写打断 ping', async () => (await evalExpr(`(() => {
-        const s = window.__vvTermDump();
-        return (${statsRe}) ? true : null; })()`)) || null, 12000, 700).catch(() => 'TIMEOUT');
-      log(`② 对证：␄ 直写（绕过键链）→ ${int2 === true ? `打断成（${Date.now() - pingT0}ms）` : '仍不断（≤12s 没断——ConPTY 中断语义可疑，报宿主线）'}`);
-      hard('② ␄ 直写能断 ping（pty 中断语义在——断点在页内键链的对证）', int2 === true, `int2=${int2}`);
+      // 对证只走宿主 interrupt op；⛔ 再拿 \x03 字节当 SIGINT（term.rs 已钉死此路不通）。
+      const direct = await interruptTerm(PANEL_ID).catch((e) => ({ error: String(e?.message || e) }));
+      const int2 = direct?.data?.interrupted === true && Array.isArray(direct.data.killed) && direct.data.killed.length > 0;
+      log(`② 对证：interrupt 直调（绕过页内键链）→ ${int2 ? `杀前台树 ${JSON.stringify(direct.data.killed)}（${Date.now() - pingT0}ms）` : '未杀到前台树：' + String(direct?.error || JSON.stringify(direct?.data || direct)).slice(0, 180)}`);
+      hard('② interrupt 直调能终止 ping 前台树（断点在页内键链的对证）', int2, `interrupted=${direct?.data?.interrupted}`);
     }
-    // 收 ping **带外**（闸从 node 直 taskkill——带内写 taskkill 会排在 ping 后面一起阻塞
-    //  〔上轮 ③ mode con 就是这么被排队拖死的〕）。
-    try { execFileSync('taskkill', ['/F', '/IM', 'PING.EXE'], { stdio: 'pipe' }); } catch { }
     await sleep(1500);
-    // 剪贴板读＝4s 竞速帽（WebView2 的 clipboard-read 权限提示会挂 ~5 分钟才拒〔上轮实证 334s〕——
-    //  ⛔ 裸 await 把闸吊死；挂帽照实记 denied/timeout 两档）。
-    const clipReadRace = `(async () => await Promise.race([
-      navigator.clipboard.readText().then((v) => ({ v })).catch((e) => ({ err: String(e && e.name || e) })),
-      new Promise((r) => setTimeout(() => r({ err: 'TIMEOUT_4S' }), 4000)),
-    ])())`;
+    // 剪贴板读取与产品同走宿主 CF_UNICODETEXT 桥；4s 帽只防别家占用，⛔ 再触发 WebView2 权限提示。
     const wAfter = await evalExpr(`window.__vvWrites.length`);
-    log(`② Ctrl+C 无选中：打断=${intOk === true}（${intMs}ms——999 包自然完赛 ~16 分钟）｜按键前后剪贴板写入 ${wBefore}→${wAfter}`);
-    hard('② Ctrl+C 无选中＝中断（ping 被打断——\x03 经 xterm 键链真进 pty）', intOk === true, `intMs=${intMs}`);
+    log(`② Ctrl+C 无选中：终止前台树=${intOk === true}（${intMs}ms——interrupt 回包 killed 非空＋界面提示）｜按键前后剪贴板写入 ${wBefore}→${wAfter}`);
+    hard('② Ctrl+C 无选中＝终止前台进程树（interrupt 回包＋界面提示）', intOk === true, `intMs=${intMs}`);
     hard('② Ctrl+C 无选中⛔ 偷剪贴板（按键前后**零写入**——写入侧取证，多一笔＝复制错路）', wAfter === wBefore, `${wBefore}→${wAfter}`);
     // (b) 有选中＝复制：**本闸输入面的诚实边界**——合成 KeyboardEvent 不触发浏览器原生 copy 默认
     //  动作（xterm 的 Ctrl+C 复制走它 textarea 的原生 copy 事件，要 trusted 输入）；本闸验得了
@@ -276,51 +460,41 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
       sel0.sel === true && sel0.selLen > 100, JSON.stringify(sel0));
     await key('c', true);
     await sleep(600);
-    const clipCopyRaw = await evalExpr(clipReadRace);
+    const clipCopyRaw = await clipboardProbe();
     const clipCopy = clipCopyRaw && clipCopyRaw.v !== undefined ? clipCopyRaw.v : '__' + String(clipCopyRaw?.err || 'denied') + '__';
     const copyWorked = String(clipCopy).includes('INT') || String(clipCopy).includes('Ping') || String(clipCopy).includes('WHOAMI');
     log(`② Ctrl+C 有选中（诚实边界）：按键前选中=${sel0.sel}(${sel0.selLen}字符)｜剪贴板含终端内容=${copyWorked}（${JSON.stringify(String(clipCopy).slice(0, 40))}）`);
     if (copyWorked) hard('② Ctrl+C 有选中＝复制（剪贴板真吃到——意外之喜照实记）', true);
     else log('② Ctrl+C 有选中＝复制：**合成事件不触发原生 copy 默认动作——本闸不证这条，列人工真机抽验**（⛔ 装绿）');
     await evalExpr(`window.__vvTermProbe().clearSelection(); true`);
-    // (c) 右键无选中＝粘贴：先装计数器证 contextmenu 到没到，再真右键；真右键不成＝合成事件对证
-    //  （把「输入没到」与「handler/剪贴板链断」两副脸分开——读数各归各位）。
-    //  ⚠ 本机 WebView2 的 clipboard-read 权限会挂提示 ~5 分钟才拒（上轮 334s 实证）——readText
-    //  全挂 4s 竞速帽；读不出＝环境阻断照实报（产品侧的解法＝宿主剪贴板桥——跨线需求，回报在案）。
+    // (c) 右键无选中＝粘贴：CDP 真右键＋contextmenu 计数器；⛔ 用合成事件替代真输入装绿。
+    //  产品与探针都走宿主文本桥，写入侧等真完成后再发右键，⛔ 让落盘竞态冒充粘贴失败。
     await evalExpr(`(() => { const el = document.querySelector('[data-workbench-terminal-host]');
       window.__vvCtxN = 0; el.addEventListener('contextmenu', () => { window.__vvCtxN++; }); return true; })()`);
-    await evalExpr(`navigator.clipboard.writeText('echo PASTEMARK_7Z').catch(() => {}); true`);
-    const clipProbeRaw = await evalExpr(clipReadRace);
+    await evalExpr(`(async () => { try { await navigator.clipboard.writeText('echo PASTEMARK_7Z'); } catch { } return true; })()`);
+    const clipProbeRaw = await clipboardProbe();
     const clipReadable = clipProbeRaw && clipProbeRaw.v !== undefined;
-    log(`② 剪贴板读权限现读：${clipReadable ? '可读（' + JSON.stringify(String(clipProbeRaw.v).slice(0, 24)) + '）' : '读不出＝' + String(clipProbeRaw?.err || 'denied')}`);
+    log(`② 宿主剪贴板桥现读：${clipReadable ? '可读（' + JSON.stringify(String(clipProbeRaw.v).slice(0, 24)) + '）' : '读不出＝' + String(clipProbeRaw?.err || 'denied')}`);
     const box = await evalExpr(`(() => { const r = document.querySelector('[data-workbench-terminal-host] .xterm').getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'right', buttons: 2, clickCount: 1 });
-    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'right', buttons: 2, clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'right', buttons: 0, clickCount: 1 });
     await sleep(1200);
     const ctxN = await evalExpr(`window.__vvCtxN`);
     const pasteReal = await evalExpr(`window.__vvTermDump().includes('PASTEMARK_7Z')`);
     log(`② 右键（真机）：contextmenu 到达 ${ctxN} 次｜粘贴落地=${pasteReal}`);
-    let pasteAny = pasteReal;
-    if (!pasteReal) {
-      // 合成事件对证（handler＋clipboard 链的真伪——读不出时落地必败，但 handler 到没到要照实分开）
-      await evalExpr(`document.querySelector('[data-workbench-terminal-host]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); true`);
-      await sleep(1200);
-      pasteAny = await evalExpr(`window.__vvTermDump().includes('PASTEMARK_7Z')`);
-      log(`② 右键（合成对证）：粘贴落地=${pasteAny}`);
-    }
     hard('② 右键无选中：contextmenu 到 handler（真机右键到达＝皮在）', ctxN >= 1, `ctxN=${ctxN}`);
-    hard('② 右键无选中＝粘贴（PASTEMARK 经 onData 进 pty 回显）', pasteAny,
-      clipReadable ? `real=${pasteReal} synth=${pasteAny}` : `环境阻断：clipboard-read ${String(clipProbeRaw?.err || 'denied')}（解法＝宿主剪贴板桥——跨线需求）`);
+    hard('② 右键无选中＝粘贴（PASTEMARK 经 onData 进 pty 回显）', pasteReal,
+      `宿主桥可读=${clipReadable}${clipReadable ? '' : '：' + String(clipProbeRaw?.err || 'denied')}｜real=${pasteReal}`);
     await writeTerm(PANEL_ID, '\r\n');   // 把贴进来的命令放跑（回车）
     await sleep(800);
     // (d) 右键有选中＝复制（写路径判据＝**写入侧间谍**：handler 把选中内容交进 writeText——
-    //  ⛔ 读回验证〔clipboard-read 本机被拒，读不出≠没复制〕）
+    //  ⛔ 只拿读回失败冒充没复制）
     await evalExpr(`window.__vvTermProbe().selectAll(); true`);
     await sleep(300);
     const wD0 = await evalExpr(`window.__vvWrites.length`);
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'right', buttons: 2, clickCount: 1 });
-    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'right', buttons: 2, clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'right', buttons: 0, clickCount: 1 });
     await sleep(600);
     const wD = await evalExpr(`(() => { const w = window.__vvWrites.slice(${wD0});
       return { n: w.length, hasTermText: w.some((x) => x.includes('PASTEMARK') || x.includes('WHOAMI') || x.includes('Ping')) }; })()`);
@@ -358,18 +532,18 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
     for (const id of ids) await closeTerm(id);
     await sleep(800);
     const foreign = await openTermRpc(80, 24);
-    hard('④ 外部会话开成', !!(foreign && foreign.ok), JSON.stringify(foreign).slice(0, 100));
+    hard('④ 外部会话开成', !!(foreign && foreign.ok), JSON.stringify({ id: foreign.data.id, pid: foreign.data.pid, cols: foreign.data.cols, rows: foreign.data.rows }));
     const FID = foreign.data.id;
     await writeTerm(FID, 'echo MARK_FOREIGN_3Z\r\n');
     await sleep(1200);
     // 翻底面板 tab（problems→terminal）＝visible 翻面 → 重对账 → FID 上 tab 条
-    await evalExpr(`document.querySelector('[data-workbench-panel-tab="problems"]')?.click(); true`);
+    await click('[data-workbench-panel-tab="problems"]', '问题面板 tab');
     await sleep(400);
-    await evalExpr(`document.querySelector('[data-workbench-panel-tab="terminal"]')?.click(); true`);
+    await click('[data-workbench-panel-tab="terminal"]', '终端面板 tab');
     await waitFor('外部会话经重对账上 tab 条', async () => (await evalExpr(`!!document.querySelector('[data-workbench-term-tab="${FID}"]')`)) || null, 15000, 700);
     hard('④ 外部开的会话经重对账上 tab 条（⛔ 轮询——visible 翻面触发）', true);
     // 点 FID tab＝切 tab 整屏回放（reset＋read(since:0)——B70 切换语义）
-    await evalExpr(`document.querySelector('[data-workbench-term-tab="${FID}"]')?.click(); true`);
+    await click(`[data-workbench-term-tab="${FID}"]`, '外部会话 tab');
     await waitFor('切到 FID 回放外部 MARK', async () => (await evalExpr(`(() => { const t = window.__vvTermProbe();
       return t && window.__vvTermDump().includes('MARK_FOREIGN_3Z') ? true : null; })()`)) || null, 20000, 800);
     hard('④ 切 tab 整屏回放不丢（挂接外部活会话＋回放 MARK 可见）', true);
@@ -385,7 +559,7 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
 
     console.log('\n—— ⑤ 长输出滚动 ——');
     const lat0 = Date.now();
-    await rpc('termControl', { op: 'list' });
+    await listTerm();
     const listLatIdle = Date.now() - lat0;
     const floodT0 = Date.now();
     await writeTerm(FID, 'for /L %i in (1,1,10000) do @echo LINE-%i\r\n');
@@ -394,7 +568,7 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
       const st = await evalExpr(`(() => { const t = window.__vvTermProbe(); const b = t.buffer.active;
         return { len: b.length, baseY: b.baseY, viewportY: b.viewportY, hasTail: window.__vvTermDump().includes('LINE-10000'), rows: t.rows }; })()`);
       if (st.baseY > 2000 && listLatFlood < 0) {   // 洪水中段量一发 list RPC 延迟
-        const tL = Date.now(); await rpc('termControl', { op: 'list' }); listLatFlood = Date.now() - tL;
+        const tL = Date.now(); await listTerm(); listLatFlood = Date.now() - tL;
       }
       return st.hasTail ? st : null;
     }, 150000, 900);
@@ -433,13 +607,23 @@ const closeTerm = (id) => rpc('termControl', { op: 'close', id });
     await closeTerm(FID);
 
     console.log(`\n== p57-term-ui-gate: PASS ${pass} / FAIL ${fail} ｜ 页上下文重置 ${resetCount} 次 ==`);
+    if (fail > 0) await captureFailure('gate-fail');
     process.exitCode = fail === 0 ? 0 : 1;
   } catch (e) {
     console.log('  FAIL 闸炸 ::', String(e && e.message || e).slice(0, 260));
+    await captureFailure('exception');
     process.exitCode = 1;
   } finally {
-    killExe();
-    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { }
-    try { if (viteChild) viteChild.kill(); } catch { }
+    // 先经宿主关本闸创建的会话（Job Object 收子树），再只杀亲眼见证的 PID。
+    if (send && evalExpr && proc.exitCode === null) {
+      try {
+        const left = await listTerm(3000);
+        await Promise.all(left.data.sessions.map((s) => closeTerm(s.id, 3000).catch(() => { })));
+      } catch { }
+    }
+    killOwnedPids();
+    try { fs.rmSync(PROFILE, { recursive: true, force: true }); } catch { }
+    try { appLogStream?.end(); } catch { }
+    try { viteLogStream?.end(); } catch { }
   }
 })();

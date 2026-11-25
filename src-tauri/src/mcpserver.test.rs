@@ -245,6 +245,25 @@
         fn set_caller_face(&mut self, f: &str) { self.face = Some(f.to_string()); }
     }
 
+    /// 完全访问行为格：实体仍走 FacesHost 的生产臂；实例管标志可翻转，模拟本窗私有管与外部根管。
+    struct ConsentHost {
+        inner: FacesHost,
+        instance_pipe: bool,
+    }
+    impl BridgeHost for ConsentHost {
+        fn approval(&mut self, t: &str, f: &Value, d: Option<&Value>) -> bool { self.inner.approval(t, f, d) }
+        fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> { self.inner.write_tool(t, a) }
+        fn current_doc(&self) -> Option<String> { self.inner.current_doc() }
+        fn agent_full_access(&self) -> bool { self.instance_pipe }
+        fn set_instance_pipe(&mut self, instance: bool) { self.instance_pipe = instance; }
+    }
+    fn consent_host(root: &Path, instance_pipe: bool) -> ConsentHost {
+        ConsentHost {
+            inner: FacesHost { allow: false, root: root.to_path_buf(), seen: Vec::new(), writes: Vec::new(), outside_choice: None },
+            instance_pipe,
+        }
+    }
+
     /* ── 双壳差分台·桌面翼（台账 §十一移交＝差分基线）：同一语料（shared/differentialCorpus.json）
      * 逐案打 `handle_line`，行式 {id,tool,ok,code,keys,msgFamily,hintFamily,writes,events} 落
      * shared/differentialDesktop.jsonl——tests/unit/differentialRig.test.ts 格六在场即比。
@@ -3923,6 +3942,110 @@
         assert_eq!(shot_d["code"], json!("NOT_APPROVED"), "放宽那一档的下落与摇头同码：{shot_d}");
         assert_eq!(row("fs.writeTextFile")["requiresApproval"], json!(true), "目录跟着那份档放宽＝工程拿到了松闸的权力");
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// 完全访问不是总 bypass：只有本窗实例管＋窄安全写名单免普通卡，根管/破坏性/shell/外部路径照旧拒。
+    #[test]
+    fn full_access_bypasses_only_instance_pipe_project_local_safe_writes() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-full-{}", audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        std::fs::write(root.join(".vv/api.json"), r#"{"tools":{"fs.delete":{"requiresApproval":true},"sys.exec":{"requiresApproval":true}}}"#).unwrap();
+        std::fs::write(root.join("top.v"), "module old; endmodule\n").unwrap();
+        let mut host = consent_host(&root, true);
+
+        let write = json!({ "id": 1, "tool": "fs.writeTextFile", "args": { "uri": "top.v", "content": "module new; endmodule\n", "overwrite": true } }).to_string();
+        let out: Value = serde_json::from_str(&handle_line(&root, &write, &mut host)).unwrap();
+        assert_eq!(out["ok"], json!(true), "本窗明确完全访问仍被普通写审批拦下：{out}");
+        assert!(host.inner.seen.is_empty(), "窄名单安全写不该再弹普通审批：{:?}", host.inner.seen);
+        assert_eq!(host.inner.writes, vec!["fs.writeTextFile".to_string()]);
+        assert_eq!(std::fs::read_to_string(root.join("top.v")).unwrap(), "module new; endmodule\n", "回包成功但盘没改");
+        let day = audit::today();
+        let book = std::fs::read_to_string(root.join(".vv/audit").join(format!("trace-{day}.jsonl"))).unwrap();
+        let line = book.lines().rev().find(|l| l.contains(r#""tool":"fs.writeTextFile""#)).unwrap_or_default();
+        assert!(line.contains(r#""verdict":"auto""#), "自动执行不能记账成有人批准：{line}");
+        assert!(line.contains("完全访问：本窗显式选择，工程内安全写工具自动执行"), "自动放行必须留明确同意来源：{line}");
+
+        host.set_instance_pipe(false); // 同一颗桥的外部根管
+        let root_pipe: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"fs.writeTextFile","args":{"uri":"root-pipe.v","content":"x"}}"#, &mut host)).unwrap();
+        assert_eq!(root_pipe["code"], json!("NOT_APPROVED"), "根管借到了面板的完全访问：{root_pipe}");
+        assert_eq!(host.inner.seen.len(), 1, "根管必须走普通审批");
+        assert!(!root.join("root-pipe.v").exists());
+
+        host.set_instance_pipe(true);
+        let outside_name = format!("{}-escape.v", root.file_name().unwrap().to_string_lossy());
+        let outside_path = root.parent().unwrap().join(&outside_name);
+        let outside_req = json!({ "id": 3, "tool": "fs.writeTextFile", "args": { "uri": format!("../{outside_name}"), "content": "x" } }).to_string();
+        let outside: Value = serde_json::from_str(&handle_line(&root, &outside_req, &mut host)).unwrap();
+        assert_eq!(outside["code"], json!("BAD_ARGS"), "完全访问不能绕工程内路径校验：{outside}");
+        assert_eq!(host.inner.writes.len(), 2, "外部路径进入共享写面臂后必须由 root_rel_of 拒绝");
+        assert!(!outside_path.exists(), "外部路径真的落盘了");
+        assert_eq!(std::fs::read_to_string(root.join("top.v")).unwrap(), "module new; endmodule\n", "外部路径拒单伤到了工程内文件");
+
+        let delete: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"fs.delete","args":{"uri":"top.v"}}"#, &mut host)).unwrap();
+        assert_eq!(delete["code"], json!("NOT_APPROVED"), "完全访问放行了破坏性删除：{delete}");
+        assert_eq!(host.inner.seen.len(), 2, "删除仍须普通审批");
+        assert!(root.join("top.v").exists(), "拒绝后文件真被删了");
+
+        let exec: Value = serde_json::from_str(&handle_line(&root, r#"{"id":5,"tool":"sys.exec","args":{"command":"echo should-not-run"}}"#, &mut host)).unwrap();
+        assert_eq!(exec["code"], json!("ALLOW_CLOSED"), "完全访问不能代开独立 shell 开关：{exec}");
+        assert_eq!(host.inner.seen.len(), 2, "shell 开关关着时先拒，⛔ 到审批");
+        std::fs::create_dir_all(root.join(".vscode")).unwrap();
+        std::fs::write(root.join(".vscode/settings.json"), r#"{"verilogViz.agent.allowShell":true}"#).unwrap();
+        let exec_open: Value = serde_json::from_str(&handle_line(&root, r#"{"id":6,"tool":"sys.exec","args":{"command":"echo should-not-run"}}"#, &mut host)).unwrap();
+        assert_eq!(exec_open["code"], json!("NOT_APPROVED"), "shell 单独开启也不等于 MCP sys.exec 免审：{exec_open}");
+        assert_eq!(host.inner.seen.len(), 3, "sys.exec 不在安全写窄名单");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn full_access_keeps_earlier_gates_and_default_host_fail_closed() {
+        let root = std::env::temp_dir().join(format!("vv-mcp-full-gates-{}", audit::trace_id()));
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        let mut no_consent = FacesHost { allow: false, root: root.clone(), seen: Vec::new(), writes: Vec::new(), outside_choice: None };
+        let denied: Value = serde_json::from_str(&handle_line(&root, r#"{"id":1,"tool":"fs.writeTextFile","args":{"uri":"a.v","content":"x"}}"#, &mut no_consent)).unwrap();
+        assert_eq!(denied["code"], json!("NOT_APPROVED"), "测试/生产默认宿主不能悄悄获得完全访问");
+        assert_eq!(no_consent.seen.len(), 1);
+        assert!(no_consent.writes.is_empty());
+
+        let mut host = consent_host(&root, true);
+        let missing: Value = serde_json::from_str(&handle_line(&root, r#"{"id":2,"tool":"fs.writeTextFile","args":{"content":"x"}}"#, &mut host)).unwrap();
+        assert_eq!(missing["code"], json!("BAD_ARGS"), "必填闸必须先于完全访问");
+        let bad_type: Value = serde_json::from_str(&handle_line(&root, r#"{"id":3,"tool":"fs.writeTextFile","args":{"uri":"a.v","content":7}}"#, &mut host)).unwrap();
+        assert_eq!(bad_type["code"], json!("BAD_ARGS"), "类型闸必须先于完全访问");
+        assert!(host.inner.seen.is_empty() && host.inner.writes.is_empty());
+
+        std::fs::write(root.join(".vv/api.json"), r#"{"surfacesGlobal":{"mcp":false}}"#).unwrap();
+        let surface: Value = serde_json::from_str(&handle_line(&root, r#"{"id":4,"tool":"fs.writeTextFile","args":{"uri":"a.v","content":"x"}}"#, &mut host)).unwrap();
+        assert_eq!(surface["code"], json!("SURFACE_DENIED"), "端点闸必须先于完全访问");
+        std::fs::write(root.join(".vv/api.json"), r#"{}"#).unwrap();
+        std::fs::write(root.join(".vv/api.grants.json"), r#"{"subjects":{"agent":"readonly"},"profiles":{"readonly":["sys.listTools"]}}"#).unwrap();
+        let grant: Value = serde_json::from_str(&handle_line(&root, r#"{"id":5,"tool":"fs.writeTextFile","args":{"uri":"a.v","content":"x"}}"#, &mut host)).unwrap();
+        assert_eq!(grant["code"], json!("NOT_GRANTED"), "授权闸必须先于完全访问");
+        assert!(host.inner.seen.is_empty() && host.inner.writes.is_empty());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn full_access_mcp_allowlist_excludes_destructive_external_and_system_tools() {
+        for tool in ["fs.writeTextFile", "fs.appendTextFile", "bindings.set", "bindings.complete", "circuits.toggle", "circuits.patchCell", "circuits.editGraph"] {
+            assert!(full_access_mcp_tool(tool), "安全工程内编辑应在窄名单：{tool}");
+        }
+        for tool in [
+            "fs.delete", "fs.move", "fs.rename", "fs.import", "fs.duplicateFile", "fs.duplicateFolder",
+            "sys.exec", "sys.runTests", "sys.reloadHost", "user.installTool", "user.uninstallTool",
+            "host.setConfig", "host.importLegacyData", "host.saveExportFile", "host.restoreSnapshot",
+            "compile.compileAndShow", "compile.completeBindings", "sim.toggle", "circuits.undoEdit",
+        ] {
+            assert!(!full_access_mcp_tool(tool), "危险/外部/系统工具绝不能进免审名单：{tool}");
+        }
+        let src = include_str!("mcpserver.rs");
+        let serve = src.split("fn serve_one_pipe").nth(1).unwrap().split("fn serve_conn").next().unwrap();
+        let mark = serve.find("host.set_instance_pipe(!yield_if_busy)").expect("实例管标记没了");
+        let call = serve.find("serve_conn(accepted, host, rr)").expect("serve_conn 调用没了");
+        assert!(mark < call, "必须先标实例管再处理请求，⛔ 根管借同意");
+        let compact: String = src.chars().filter(|c| !c.is_whitespace()).collect();
+        assert!(compact.contains("self.instance_pipe&&crate::agent::explicit_full_access(&self.root)"), "生产同意必须同时认私有管与同根 picked 槽");
+        assert!(compact.contains("fnagent_full_access(&self)->bool{false}"), "默认宿主必须 fail-closed");
     }
 
     /// R200 束2／#116 最后一半＋#130：`.vv/api.grants.json` 在桌面桥那条线上**真被读**，

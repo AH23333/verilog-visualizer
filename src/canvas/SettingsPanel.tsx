@@ -456,7 +456,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
     <div style={box} data-testid="settings-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
         <span style={{ fontWeight: 600, fontSize: 13 }}>{t('设置与姿态')}</span>
-        <button onClick={onClose} data-testid="settings-close" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        <button aria-label={t('关闭')} onClick={onClose} data-testid="settings-close" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       {/* B15/B64：搜索框（VS Code 设置页首件）——模糊搜 key＋描述；「只看已修改」开关与 @modified
           过滤词同效两路都认；滤中时念 N/M（⛔ 静默收窄）。

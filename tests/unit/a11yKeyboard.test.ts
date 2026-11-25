@@ -74,9 +74,9 @@ describe('B81 ④：按钮可读名全仓审计（读数＝违规颗数）', () 
       else if (e.endsWith('.tsx')) yield f.slice(REPO.length + 1).replace(/\\/g, '/');
     }
   }
-  it('壳面（src/app+components）按钮零违规', () => {
+  it('壳面与独立画布（src/app+components+canvas）按钮零违规', () => {
     const offenders: string[] = [];
-    for (const f of [...walk(join(REPO, 'src', 'app')), ...walk(join(REPO, 'src', 'components'))]) {
+    for (const f of [...walk(join(REPO, 'src', 'app')), ...walk(join(REPO, 'src', 'components')), ...walk(join(REPO, 'src', 'canvas'))]) {
       const src = read(f);
       const openTags = src.match(/<button\b[^>]*>/g) ?? [];
       let idx = 0;
@@ -96,6 +96,13 @@ describe('B81 ④：按钮可读名全仓审计（读数＝违规颗数）', () 
       }
     }
     expect(offenders, `codicon-only 且无可读名的按钮（读数 ${offenders.length}）：\n${offenders.join('\n')}`).toEqual([]);
+  });
+  it('ChatPanel／SettingsPanel 关闭 ✕ 有明确可读名（符号本身不等于“关闭”）', () => {
+    for (const [file, testId] of [['src/canvas/ChatPanel.tsx', ''], ['src/canvas/SettingsPanel.tsx', ' data-testid="settings-close"']] as const) {
+      const src = stripComments(read(file));
+      const close = src.match(new RegExp(`<button\\b[^>]*aria-label=\\{t\\('关闭'\\)\\}[^>]*onClick=\\{onClose\\}${testId}[^>]*>✕<\\/button>`))?.[0];
+      expect(close, `${file} 关闭按钮可读名`).toBeDefined();
+    }
   });
 });
 

@@ -5,8 +5,8 @@
  *     ＝Esc 把卡 deny 掉＋stopPropagation 拦死对话框＝「deny 被点＋对话框关不上」）；
  *     焦点全不在册（palette/quickInput/编辑器）＝null 不抢（审批卡非模态——原语义保留）；
  *     空栈／target null＝null。
- *  ② 接线源码钉（F19）：CheckpointDialog 进浮层栈注册（pushOverlay/popOverlay 同 id
- *     一进一出）＋capture 路由器真消费 escRouteFor＋裸 document 监听留作兜底。
+ *  ② 接线源码钉（F19）：capture 路由器真消费 escRouteFor；检查点回溯已改为会话内非模态面板，
+ *     ⛔ 再进浮层栈或监听 Esc。
  *  ③ 源码钉（F20）：15s timer 只喊一声——块内 ⛔ 撤 pending/busyId（落定以事件为准：
  *     旧形假警报定负＋迟到 rewound 被丢＝线程不截枝、屏幕与 server 分叉、后续回滚
  *     userOrdinal 对账错位）；rewound 按 cpId 对账（他枪/迟到他枪 ⛔ 冒领）。
@@ -71,12 +71,13 @@ describe('F19 接线源码钉：路由器与对话框两头都接上', () => {
     expect(src).toContain('hit.close();');
   });
 
-  it('CheckpointDialog：pushOverlay/popOverlay 同 id 一进一出（面板＝焦点锚）＋裸监听留作兜底', () => {
-    const src = read('src/app/CheckpointDialog.tsx');
-    expect(src).toContain("pushOverlay({ id: 'vv-checkpoint-dialog', element: panel, close: () => closeRef.current() })");
-    expect(src).toContain("popOverlay('vv-checkpoint-dialog')");
-    // 兜底还在：焦点全不在册（palette/quickInput——路由不抢）时本层自己关得上
-    expect(src).toContain('document.addEventListener(\'keydown\', onKey)');
+  it('CheckpointInbox：会话内 region＋显式收起；⛔ 浮层栈与 Esc 监听', () => {
+    const src = read('src/app/CheckpointInbox.tsx');
+    expect(src).toContain('data-vv-cp-inbox=""');
+    expect(src).toContain('role="region"');
+    expect(src).toContain('data-vv-cp-close');
+    expect(src).not.toContain('pushOverlay(');
+    expect(src).not.toContain("addEventListener('keydown'");
   });
 });
 
@@ -85,6 +86,17 @@ describe('F20 源码钉：落定以事件为准（CheckpointDock）', () => {
 
   it('rewound 按 cpId 对账：他枪/迟到他枪 ⛔ 冒领（cpId 缺席＝旧 sidecar 形状照收）', () => {
     expect(src).toContain("if (typeof e.cpId === 'number' && e.cpId !== p.id) return;");
+  });
+
+  it('迟到 rewound 必须仍属当前选中会话（纯 helper 接线）', () => {
+    expect(src).toContain('checkpointEventBelongsToConversation(e, p.binding, aiThreadStorage.scopeId)');
+  });
+
+  it('会话回滚先挂在途枪再发命令（同拍 rewound ⛔ 落空）', () => {
+    const armed = src.indexOf('pending.current = request;');
+    const sent = src.indexOf("desktopInvoke<string>('agent_oc_rewind'");
+    expect(armed, '在途枪已登记').toBeGreaterThanOrEqual(0);
+    expect(sent, '回滚命令已发出').toBeGreaterThan(armed);
   });
 
   it('15s timer 只喊一声——块内 ⛔ 撤 pending（迟到 rewound 要收）／⛔ 撤 busyId（在途是真状态）', () => {

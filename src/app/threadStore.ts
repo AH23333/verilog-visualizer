@@ -25,19 +25,63 @@ import type { ExportedMessageRepository, ExportedMessageRepositoryItem, ThreadHi
 import { bridgeStatus } from '../lib/host/desktop';
 
 const KEY = 'vv-ai-thread';
+const INDEX_KEY = 'vv-ai-threads';
+const DEFAULT_THREAD_ID = 'default';
 
 /** F14（15 号档甲·存档）：档形版本——写端永远落当前版；读端只认「缺席＝首批前旧档（＝v1）」
  * 与当前版两形，未来形状＝当没有（⛔ 形状演化后旧档静默灌 runtime——读端自己说不认，诚实清空）。 */
 const ARCHIVE_VERSION = 1;
+const INDEX_VERSION = 2;
+
+export type OcSessionMode = 'new' | 'resume' | 'latest';
+
+export interface AiThreadSessionBinding {
+  localThreadId: string;
+  sessionMode: OcSessionMode;
+  ocSessionId?: string;
+}
 
 interface Stored {
   version?: number; // F14：缺席＝v1 旧档（补版本字段前落的）——照认；≠当前版＝未来形状，当没有
   /** 存档时所在的工程根（load 只对得上才灌——换根/他窗＝诚实清空） */
   root: string;
   repo: ExportedMessageRepository;
+  /**  opaque opencode 模型会话 id；缺席＝旧档按 latest 续。 */
+  ocSessionId?: string;
+  /** 新会话首轮创建；绑定后落 resume。 */
+  sessionMode?: OcSessionMode;
+}
+
+interface StoredThreadMeta {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messageCount: number;
+}
+
+interface StoredIndex {
+  version: number;
+  root: string;
+  activeId: string;
+  threads: StoredThreadMeta[];
+}
+
+export type AiThreadSummary = StoredThreadMeta;
+
+export interface AiThreadList {
+  activeId: string;
+  threads: AiThreadSummary[];
 }
 
 export interface AiThreadStorage extends ThreadHistoryAdapter {
+  /** LocalRuntime 靠 scopeId 识别会话切换：值一变就取消旧运行、清空并 load 新会话。 */
+  readonly scopeId: string;
+  listThreads(): Promise<AiThreadList>;
+  createThread(): Promise<string | null>;
+  activateThread(id: string): Promise<ExportedMessageRepository | null>;
+  getSessionBinding(localThreadId: string): Promise<AiThreadSessionBinding | null>;
+  bindOcSession(localThreadId: string, expected: AiThreadSessionBinding, ocSessionId: string): Promise<boolean>;
   /** 全量重写（回滚截枝后的穿透写——见头注①）。R497 36§1：async 化——root 未解析时**等
    *  解析完再写**（旧同步版在这里静默不写＝CheckpointDock 起手早期的截枝穿透最可能丢的那笔）；
    *  解析不出根仍 ⛔ 写（⛔ 写一颗没归属的档）。 */
@@ -70,8 +114,46 @@ function warnPersist(reason: string, e: unknown): void {
   for (const cb of persistWarnListeners) { try { cb(reason); } catch { /* 一家炸 ⛔ 株连别家 */ } }
 }
 
+type ThreadListListener = () => void;
+const threadListListeners = new Set<ThreadListListener>();
+export function subscribeAiThreads(cb: ThreadListListener): () => void {
+  threadListListeners.add(cb);
+  return () => { threadListListeners.delete(cb); };
+}
+function notifyThreads(): void {
+  for (const cb of threadListListeners) { try { cb(); } catch { /* 一家炸 ⛔ 株连别家 */ } }
+}
+
+const threadKey = (id: string): string => id === DEFAULT_THREAD_ID ? KEY : `${KEY}:${id}`;
+const emptyRepo = (): ExportedMessageRepository => ({ headId: null, messages: [] });
+const newThreadId = (): string => {
+  const random = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  return `thread-${random}`;
+};
+const messageText = (message: ExportedMessageRepositoryItem['message']): string => {
+  const content = message.content as ReadonlyArray<{ type?: string; text?: unknown }>;
+  return content.map((part) => part.type === 'text' && typeof part.text === 'string' ? part.text : '').join(' ').replace(/\s+/g, ' ').trim();
+};
+const threadTitle = (repo: ExportedMessageRepository): string => {
+  const firstUser = repo.messages.find(({ message }) => message.role === 'user');
+  return firstUser ? messageText(firstUser.message).slice(0, 72) : '';
+};
+const threadMeta = (id: string, repo: ExportedMessageRepository | undefined, createdAt = 0): StoredThreadMeta => ({
+  id,
+  title: repo ? threadTitle(repo) : '',
+  createdAt,
+  updatedAt: 0,
+  messageCount: repo?.messages.length ?? 0,
+});
+const sessionBindingOf = (id: string, stored: Stored | null): AiThreadSessionBinding => ({
+  localThreadId: id,
+  sessionMode: stored?.sessionMode ?? (stored?.ocSessionId ? 'resume' : 'latest'),
+  ...(stored?.ocSessionId ? { ocSessionId: stored.ocSessionId } : {}),
+});
+
 export function makeThreadStorage(): AiThreadStorage {
   let cachedRoot: string | null = null;
+  let activeId = DEFAULT_THREAD_ID;
   /** F15（15 号档甲·竞窗）：换根世代——resetForRootSwap 动手即递增；挂起中的旧解析醒来
    * 发现世代变了＝作废（⛔ 旧结果盖新缓存——盖了＝后续写拿旧根写新窗）。 */
   let rootEpoch = 0;
@@ -95,9 +177,9 @@ export function makeThreadStorage(): AiThreadStorage {
     }
     return '';
   };
-  const read = (): Stored | null => {
+  const read = (id: string): Stored | null => {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(threadKey(id));
       if (!raw) return null;
       const s = JSON.parse(raw) as Stored;
       if (!s || typeof s.root !== 'string' || !s.repo || !Array.isArray(s.repo.messages)) return null;
@@ -108,12 +190,88 @@ export function makeThreadStorage(): AiThreadStorage {
       return null; // 坏档档＝当没有（⛔ 一颗坏 JSON 炸掉整面板）
     }
   };
-  const write = (s: Stored): void => {
+  const write = (id: string, s: Stored): boolean => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(s));
+      localStorage.setItem(threadKey(id), JSON.stringify(s));
+      return true;
     } catch (e) {
-      console.warn('[vv-ai-thread] 线程历史写不进 localStorage（满了/被拒）——本轮起历史只在内存里：', e);
+      warnPersist('⚠ 线程历史写不进本地存储（满了或被拒）——当前历史只在内存里，关闭后可能丢失。', e);
+      return false;
     }
+  };
+  const readIndex = (root: string): StoredIndex | null => {
+    try {
+      const raw = localStorage.getItem(INDEX_KEY);
+      if (!raw) return null;
+      const idx = JSON.parse(raw) as StoredIndex;
+      if (idx?.version !== INDEX_VERSION || idx.root !== root || !Array.isArray(idx.threads)) return null;
+      const threads = idx.threads.filter((meta) => meta && typeof meta.id === 'string' && meta.id.length > 0);
+      return { ...idx, threads };
+    } catch {
+      return null;
+    }
+  };
+  const indexFor = (root: string): StoredIndex => {
+    const idx = readIndex(root);
+    if (idx) {
+      if (!idx.threads.some((meta) => meta.id === DEFAULT_THREAD_ID)) {
+        idx.threads.push(threadMeta(DEFAULT_THREAD_ID, read(DEFAULT_THREAD_ID)?.repo));
+      }
+      return idx;
+    }
+    // 旧版只有 vv-ai-thread 一颗键；把它原样收编为 default，⛔ 搬迁或丢历史。
+    return {
+      version: INDEX_VERSION,
+      root,
+      activeId: DEFAULT_THREAD_ID,
+      threads: [threadMeta(DEFAULT_THREAD_ID, read(DEFAULT_THREAD_ID)?.repo)],
+    };
+  };
+  const writeIndex = (idx: StoredIndex): boolean => {
+    try {
+      localStorage.setItem(INDEX_KEY, JSON.stringify(idx));
+      return true;
+    } catch (e) {
+      warnPersist('⚠ 会话名单写不进本地存储（满了或被拒）——当前对话仍在内存里，关闭后可能丢失。', e);
+      return false;
+    }
+  };
+  const selectActive = (root: string): void => {
+    const idx = indexFor(root);
+    activeId = idx.threads.some((meta) => meta.id === idx.activeId) ? idx.activeId : DEFAULT_THREAD_ID;
+  };
+  const persist = (
+    root: string,
+    id: string,
+    repo: ExportedMessageRepository,
+    createdAt?: number,
+    binding?: AiThreadSessionBinding,
+  ): boolean => {
+    const storedPrevious = read(id);
+    const current = storedPrevious?.root === root ? storedPrevious : null;
+    const next = binding ?? sessionBindingOf(id, current);
+    if (!write(id, {
+      version: ARCHIVE_VERSION,
+      root,
+      repo,
+      ...(next.ocSessionId ? { ocSessionId: next.ocSessionId } : {}),
+      ...(next.sessionMode === 'new' ? { sessionMode: 'new' } : {}),
+    })) return false;
+    const idx = indexFor(root);
+    const previous = idx.threads.find((meta) => meta.id === id);
+    const now = Date.now();
+    const meta: StoredThreadMeta = {
+      id,
+      title: threadTitle(repo),
+      createdAt: previous?.createdAt ?? createdAt ?? now,
+      updatedAt: now,
+      messageCount: repo.messages.length,
+    };
+    idx.threads = [meta, ...idx.threads.filter((item) => item.id !== id)];
+    if (!idx.threads.some((item) => item.id === idx.activeId)) idx.activeId = activeId;
+    writeIndex(idx);
+    notifyThreads();
+    return true;
   };
   /** F15（15 号档甲·竞窗）：写序闸——root 解析的 await 窗口内 resetForRootSwap 若已动手
    * （cachedRoot 被摘〔null〕或被换成新根），这笔写⛔ 落：旧形照写＝旧根档越窗续写（换根
@@ -124,41 +282,118 @@ export function makeThreadStorage(): AiThreadStorage {
     // 旧序「先 read 后 await」拿的是窗口前的旧档，写回＝把那笔整颗盖掉（丢消息竞态）；
     // read→write 同步段内完成＝对 localStorage 原子。
     const root = await rootOf();
-    const s = read();
-    if (!root || !rootStillCurrent(root)) return; // 根没解析到＝⛔ 写（⛔ 造一颗没归属的存档，下窗对不上又说不清为什么）
+    if (!root || !rootStillCurrent(root)) return;
+    selectActive(root);
+    const id = activeId;
+    const s = read(id);
+    if (!rootStillCurrent(root) || activeId !== id) return;
     // F15 顺刀（15 号档甲·同族）：存档根对账——load/delete 都有根守卫，upsert 旧形没有：
     // 他窗/旧根档（s.root≠当前根）被 merge 进新根存档＝跨窗污染冒充（「诚实清空」只做了
     // load 那半）。对不上＝不 merge，从新档起笔。
     const messages = (s && s.root === root ? s.repo.messages : []).filter((m) => m.message.id !== item.message.id);
     messages.push(item);
-    const headId = item.message.id;
-    write({ version: ARCHIVE_VERSION, root, repo: { headId, messages } });
+    persist(root, id, { headId: item.message.id, messages });
   };
   return {
+    get scopeId() { return activeId; },
+    async listThreads() {
+      const root = await rootOf();
+      if (!root || !rootStillCurrent(root)) return { activeId: DEFAULT_THREAD_ID, threads: [] };
+      selectActive(root);
+      const idx = indexFor(root);
+      const threads = idx.threads.map((meta) => {
+        const stored = read(meta.id);
+        if (!stored || stored.root !== root) return meta;
+        return { ...meta, title: threadTitle(stored.repo), messageCount: stored.repo.messages.length };
+      }).sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt);
+      return { activeId, threads };
+    },
+    async createThread() {
+      const root = await rootOf();
+      if (!root || !rootStillCurrent(root)) return null;
+      const idx = indexFor(root);
+      const id = newThreadId();
+      if (!write(id, { version: ARCHIVE_VERSION, root, repo: emptyRepo(), sessionMode: 'new' })) return null;
+      const now = Date.now();
+      idx.threads.unshift({ id, title: '', createdAt: now, updatedAt: now, messageCount: 0 });
+      idx.activeId = id;
+      if (!writeIndex(idx)) {
+        try { localStorage.removeItem(threadKey(id)); } catch { /* 自己刚写的孤儿键，删不掉也不影响当前会话 */ }
+        return null;
+      }
+      activeId = id;
+      notifyThreads();
+      return id;
+    },
+    async activateThread(id) {
+      const root = await rootOf();
+      if (!root || !rootStillCurrent(root)) return null;
+      const idx = indexFor(root);
+      if (!idx.threads.some((meta) => meta.id === id)) return null;
+      idx.activeId = id;
+      if (!writeIndex(idx)) return null;
+      activeId = id;
+      notifyThreads();
+      const stored = read(id);
+      return stored?.root === root ? stored.repo : emptyRepo();
+    },
+    async getSessionBinding(localThreadId) {
+      const root = await rootOf();
+      if (!root || !rootStillCurrent(root)) return null;
+      selectActive(root);
+      if (activeId !== localThreadId) return null;
+      const stored = read(localThreadId);
+      if (!stored || stored.root !== root || !rootStillCurrent(root) || activeId !== localThreadId) return null;
+      return sessionBindingOf(localThreadId, stored);
+    },
+    async bindOcSession(localThreadId, expected, ocSessionId) {
+      if (!ocSessionId) return false;
+      const root = await rootOf();
+      if (!root || !rootStillCurrent(root)) return false;
+      selectActive(root);
+      if (activeId !== localThreadId) return false;
+      const stored = read(localThreadId);
+      if (!stored || stored.root !== root || !rootStillCurrent(root) || activeId !== localThreadId) return false;
+      const current = sessionBindingOf(localThreadId, stored);
+      if (current.sessionMode !== expected.sessionMode || current.ocSessionId !== expected.ocSessionId) return false;
+      return persist(root, localThreadId, stored.repo, undefined, {
+        localThreadId,
+        sessionMode: 'resume',
+        ocSessionId,
+      });
+    },
     async load() {
       const root = await rootOf();
-      const s = read();
-      if (!s || !root || s.root !== root) return { headId: null, messages: [] };
+      if (!root || !rootStillCurrent(root)) return emptyRepo();
+      selectActive(root);
+      const s = read(activeId);
+      if (!s || s.root !== root) return emptyRepo();
       return s.repo;
     },
     append: upsert,
     update: upsert,
     async delete(items) {
       const root = await rootOf();
-      const s = read();
-      if (!s || !root || s.root !== root || !rootStillCurrent(root)) return;
+      if (!root || !rootStillCurrent(root)) return;
+      selectActive(root);
+      const id = activeId;
+      const s = read(id);
+      if (!s || s.root !== root || !rootStillCurrent(root) || activeId !== id) return;
       const dead = new Set(items.map((i) => i.message.id));
       const messages = s.repo.messages.filter((m) => !dead.has(m.message.id));
       const headId = s.repo.headId && dead.has(s.repo.headId)
         ? (messages[messages.length - 1]?.message.id ?? null)
         : (s.repo.headId ?? null);
-      write({ version: ARCHIVE_VERSION, root, repo: { headId, messages } });
+      persist(root, id, { headId, messages });
     },
     async saveNow(repo) {
       // R497 36§1：等 root 解析完再写（见接口注）——解析不出根＝⛔ 写没归属的档。
       const root = await rootOf();
       if (!root || !rootStillCurrent(root)) return;
-      write({ version: ARCHIVE_VERSION, root, repo });
+      selectActive(root);
+      const id = activeId;
+      if (!rootStillCurrent(root) || activeId !== id) return;
+      persist(root, id, repo);
     },
     async resetForRootSwap() {
       // R498-A：见接口注——失效重解析＋根真变才抹档＋广播。
@@ -168,7 +403,13 @@ export function makeThreadStorage(): AiThreadStorage {
       const after = await rootOf();
       const changed = before !== null && before !== after;
       if (changed) {
-        try { localStorage.removeItem(KEY); } catch { /* 删不掉＝load 对不上新根也会诚实清空（双保险） */ }
+        const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+          .filter((key): key is string => key !== null && (key === KEY || key === INDEX_KEY || key.startsWith(`${KEY}:`)));
+        for (const key of keys) {
+          try { localStorage.removeItem(key); } catch { /* 删不掉＝load 对不上新根也会诚实清空（双保险） */ }
+        }
+        activeId = DEFAULT_THREAD_ID;
+        notifyThreads();
         for (const cb of resetListeners) { try { cb(); } catch { /* 一家炸 ⛔ 株连别家 */ } }
       }
       return changed;

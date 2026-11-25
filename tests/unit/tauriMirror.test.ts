@@ -7,12 +7,14 @@
  * 静默"按了没反应"。本闸读三份**源码文本**做双向对账（与"名册↔实现体"锁同族思想：⛔ 运行期才炸）。
  * 文件缺失即红（Rust 半边被重构掉也要喊，而不是"扫不到就算绿"）。
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
 import { rustProdDomain } from '../../shared/rustProd';   // R434／#206：生产域那颗主人（R331 那颗剥法换成逐颗抹条目）
 import { readLf } from './_readLf';   // R443／#210：读时统一行尾——L719 那颗前瞻 `\n    DesktopTool {` 只假设 LF，行尾责任归这颗主人
+
+vi.mock('../../src/lib/host/vscodeHost', () => ({ rpc: vi.fn(async () => undefined) }));
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -57,6 +59,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // 而 `mcpserver.rs` 的自检模块插在文件中间＝后半的生产码整段读没，两格尺因此假红过）。
   const protoProd = rustProdDomain(proto);
   const rsAgent = read('src-tauri/src/agent.rs');
+  const rsAgentProd = rustProdDomain(rsAgent);
   const agentHost = read('src/lib/host/agentHost.ts');
   const indexHtml = read('index.html');
   const docHtml = read('doc.html');
@@ -540,7 +543,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
 
   // ①-j（R200／#115）：屏幕上那句"谁在答"。缺陷不是崩而是**说假话**：面板抬头恒定"AI 助手"、每行前缀逐字 `AI:`，
   // 而 `AgentHost.configure` 在 `src/**` 零调用点＝两壳只能跑 mock 罐头。这一族要三件事同时在场：
-  // 名册一份（shared JSON）·桌面读数同键（backend/model/apiKeyPresent/rows）·面板吃读数而⛔ 吃字面量。
+  // 名册一份（shared JSON）·桌面读数同键（backend/model/apiKeyPresent/permissionMode/rows）·面板吃读数而⛔ 吃字面量。
   // R344（用户硬尺②）：扩展壳读数臂摘除——status 的 `agent` 段成**桌面独有**（登记分岔：dispatch 侧反转钉）。
   it('agent 后端读数：名册一份主人、桌面同键、面板那句念的是真值（R200／#115；R344 扩展壳臂摘除）', () => {
     const rsAgent = read('src-tauri/src/agent.rs');
@@ -551,8 +554,8 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     // ② 桌面 status 交 `agent`，且四颗键同名；R344：扩展壳⛔ 再交（键级分岔登记在 rpcReplyFaces 的 diverge）
     expect(proto, '桌面 status_json ⛔ 转 agent 段').toContain('"agent": crate::agent::readout(root)');
     expect(dispatch, '扩展壳 status 又交 agent 段＝R344 登记的分岔过期（该销账或该回滚，⛔ 静默两头对不上）').not.toContain('agent: agentReadout()');
-    for (const k of ['backend', 'model', 'apiKeyPresent', 'rows']) {
-      expect(rsAgent, `桌面 readout ⛔ 交 ${k}＝读数分家`).toContain(`"${k}"`);
+    for (const k of ['backend', 'model', 'apiKeyPresent', 'permissionMode', 'rows']) {
+      expect(rsAgentProd, `桌面 readout ⛔ 交 ${k}＝读数分家`).toContain(`"${k}"`);
     }
     expect(contract.tools['host.status']?.returns ?? '', '契约 host.status 的 returns ⛔ 带 agent 段＝说明书比实现旧一轮')
       .toContain('agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:');
@@ -577,6 +580,45 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(readoutBody.length > 100, 'readout_of 函数体切出来要真实存在（锚掉了这把尺就空跑）').toBe(true);
     expect(readoutBody, '桌面把 apiKey 原值交进了 status（⛔ 上屏⛔ 进账同一条底线）').not.toMatch(/"apiKey":\s/);
     expect(readoutBody, 'key 只许报在场布尔，URL 可回显（非秘密）').toMatch(/apiKeyPresent/);
+    expect(readoutBody, '权限档只回档名（⛔ 回整颗 config／args）').toContain('"permissionMode": permission_mode');
+  });
+
+  it('permissionMode 契约：agentConfig 原样透传字符串/null/缺席，前端状态与 Rust status 同键', async () => {
+    const configShape = /export interface AgentConfig \{([\s\S]*?)\n\}/.exec(agentHost)?.[1] ?? '';
+    expect(configShape, 'AgentConfig 形状抽不到＝这把尺瞎了').toContain('permissionMode?: string | null;');
+    const desktop = read('src/lib/host/desktop.ts');
+    const readoutShape = /export interface AgentReadout \{([\s\S]*?)\n\}/.exec(desktop)?.[1] ?? '';
+    expect(readoutShape, 'AgentReadout 形状抽不到＝这把尺瞎了').toContain('permissionMode?: string | null;');
+    expect(rsAgentProd, 'Rust merge 必须认 permissionMode（缺席继承／null 清）').toContain('inherit("permissionMode", |c| c.permission_mode.clone())');
+    expect(rsAgentProd, 'status.agent 必须走 effective 的真配置').toContain('readout_of(Some(&effective(root)))');
+
+    const globals = globalThis as { window?: unknown };
+    const hadWindow = Object.prototype.hasOwnProperty.call(globals, 'window');
+    const previousWindow = globals.window;
+    globals.window = { acquireVsCodeApi: () => ({}) };
+    try {
+      const { getAgentHost } = await import('../../src/lib/host/agentHost');
+      const { rpc } = await import('../../src/lib/host/vscodeHost');
+      const rpcMock = vi.mocked(rpc);
+      rpcMock.mockReset();
+      rpcMock.mockResolvedValue(undefined);
+      const host = await getAgentHost();
+      await host.configure('claude', { permissionMode: 'plan' });
+      expect(rpcMock, '权限档字符串必须原样进 agentConfig.config').toHaveBeenLastCalledWith('agentConfig', {
+        backend: 'claude', config: { permissionMode: 'plan' },
+      });
+      await host.configure('opencode', { permissionMode: null });
+      expect(rpcMock, '切后端时显式 null 必须透传，不能被前端省略').toHaveBeenLastCalledWith('agentConfig', {
+        backend: 'opencode', config: { permissionMode: null },
+      });
+      await host.configure('aider', {});
+      expect(rpcMock, '缺席必须保持缺席，交给 Rust merge 继承').toHaveBeenLastCalledWith('agentConfig', {
+        backend: 'aider', config: {},
+      });
+    } finally {
+      if (hadWindow) globals.window = previousWindow;
+      else delete globals.window;
+    }
   });
 
   // ①-k（R200／#115 后半）：那颗 `verilogViz.agent.backend` 是不是**真有消费者**——#121／#136 那一族的形状是
@@ -1008,7 +1050,14 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rs).toContain('let posture_line: Option<String> = if !raw_cli');
     expect(rs).toContain('if let Some(line) = posture_line {');
     expect(rs.slice(rs.indexOf('if let Some(line) = posture_line {'), rs.indexOf('if let Some(line) = posture_line {') + 900)).toContain('"vvh": "push"');
-    expect(rs, 'Rust 又把默认档位硬编回 bypassPermissions＝安全默认岔开').not.toContain('"bypassPermissions".to_string()');
+    // R188 安全默认・2026-11-25 接管批钉形升格：旧裸串尺误伤 opencode posture 的合法映射臂
+    // （用户显式设 bypassPermissions＝自己点过头，full_access 守卫下映射合法）。语义尺两维：
+    // ① 缺省档必须落 "default"；② 任何 `"bypassPermissions".to_string()` 行须有 full_access 守卫同行/前导行。
+    expect(rs, '缺省档位＝default（R188 安全默认）').toContain('unwrap_or_else(|| "default".to_string())');
+    const blines = rs.split(/\r?\n/);
+    const bypassHard = blines.filter((l, i) => l.includes('"bypassPermissions".to_string()')
+      && !(blines[i] || '').includes('full_access') && !(blines[i - 1] || '').includes('full_access') && !(blines[i - 2] || '').includes('full_access'));
+    expect(bypassHard, 'bypassPermissions 只许出现在显式档映射臂（无 full_access 守卫＝硬编默认）').toEqual([]);
     // 那句话必须点到同一件后果（账本路径＝后果的那颗可核实的落点）
     expect(rs).toContain('.vv/audit');
   });
@@ -1025,6 +1074,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(glue).toContain('bridgeReadSource');
     // R331：头注释提过这名字＝替真接线答到——改钉接线那一整行。
     expect(glue, '绑定表要接宿主那颗（R152 权威语义的一半）').toContain('bindingsFor: async (doc) => (await getHost()).getAllBindings(doc)');
+    expect(glue, '编译前只补入口目录配置（不下发 root/path/value）').toContain("rpc<{ done: string[] }>('materializeBindings', { doc: srcRel, configOnly: true })");
+    expect(glue, '缺失绑定逐层复用既有 materialize').toContain('bridgeMaterializeBindings(srcRel)');
+    expect(proto, '桌面 configOnly 只走保形补表').toContain('if args.get("configOnly").and_then(Value::as_bool) == Some(true)');
+    expect(proto, '桌面补表复用 ensure_dir_meta').toContain('ensure_dir_meta(root, &dir)?;');
     const canvas = read('src/canvas/CanvasApp.tsx');
     expect(canvas, '画布⛔ 认 ?src=＝首页那张卡点进去还是空画布').toContain('srcParam()');
     expect(canvas).toContain('compileSourceViaBridge(');

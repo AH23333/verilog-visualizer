@@ -1804,6 +1804,12 @@ pub trait BridgeHost {
     fn caller_face(&self) -> Option<&str> { None }
     /// 生产侧连接出生时由 serve_conn 现读现塞（GetNamedPipeClientProcessId）；台架用槽预置。
     fn set_caller_face(&mut self, _face: &str) {}
+/// 完全访问同意只给本窗私有实例管；根管/台架默认 false，外部 MCP 客户端不能借面板选择绕过审批。
+    fn agent_full_access(&self) -> bool {
+        false
+    }
+    /// 接客前标出私有实例管；默认 no-op＝测试宿主可按需显式开启。
+    fn set_instance_pipe(&mut self, _instance: bool) {}
     /// R504（#193·A4 导航批）：`host.openDoc` 的效应半（登记当前文档＋读盘推 init）。
     /// 生产 TauriHost 覆写＝`protocol::open_doc_effect`（emit 走真窗）；默认 no-op＝台架宿主
     /// 不背窗，校验半（open_doc_rel_of）的拒单形状照真打，效应归真机点验。
@@ -1926,8 +1932,16 @@ pub struct TauriHost {
     pub root: PathBuf,
     /// 本机信任域②：这连接对面的调用方脸（serve_conn 在接客时现读现塞；空串＝还没塞/读不到）。
     pub caller: String,
+/// true 只可能由 serve_one_pipe 的实例管路径设置；根管与直接构造恒 false。
+    pub instance_pipe: bool,
 }
 impl BridgeHost for TauriHost {
+fn set_instance_pipe(&mut self, instance: bool) {
+        self.instance_pipe = instance;
+    }
+    fn agent_full_access(&self) -> bool {
+        self.instance_pipe && crate::agent::explicit_full_access(&self.root)
+    }
     fn caller_face(&self) -> Option<&str> {
         if self.caller.is_empty() { None } else { Some(&self.caller) }
     }
@@ -4593,6 +4607,22 @@ fn tools_list_json(contract: &Value) -> Value {
 
 // ────────────────────────────── 协议纯函数（判全在这，socket 层只收发）──────────────────────────────
 
+/// 本窗显式完全访问可免普通审批卡的**窄名单**：只收工程内文本/绑定/电路编辑。
+/// 删除、移动/重名、导入导出、快照恢复、系统/shell/测试、安装卸载、编译仿真与 undo 都不在册；
+/// 端点/授权/实参/路径校验仍先跑，外部目标与独立 allowShell 闸也一概不动。
+fn full_access_mcp_tool(tool: &str) -> bool {
+    matches!(
+        tool,
+        "fs.writeTextFile"
+            | "fs.appendTextFile"
+            | "bindings.set"
+            | "bindings.complete"
+            | "circuits.toggle"
+            | "circuits.patchCell"
+            | "circuits.editGraph"
+    )
+}
+
 /// 一行请求文本 → 一行回包文本。⛔ 抛：一切异常折成 ok:false（连接要活到下一枪）。
 /// 每枪都上账（含被拒——§9.5「每次调用必进账」两壳同纪）。
 ///
@@ -4740,6 +4770,10 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
     // 同一道闸两壳相反答案，且收紧那一档正是用户写给 agent 防线用的那一句。静态那棵只做**缺省与下限**
     //（⛔ 放宽由那颗 helper 自己守：`static || overlay`，工程写 false 而静态 true ⇒ 照旧要点头）。
     let needs_approval = crate::gates::approval_required(&contract, &tool, dt.requires_approval);
+// 完全访问只免窄名单里的普通卡；同意来自生产宿主的私有实例管＋同根精确 picked 槽。
+    // 名单外的破坏性/外部/系统操作仍走原审批，工程配置自己写 bypassPermissions 也换不来这颗同意。
+    let approval_bypassed =
+        needs_approval && host.agent_full_access() && full_access_mcp_tool(&tool);
         // R252／#177 前半：T3 逐项开关——与扩展壳 toolRegistry 同位同码（关着＝没开⛔ 弹票；每枪现读，R242/#174 口径）。
         if tool == "sys.exec"
             && crate::protocol::get_config(root).get("agent").and_then(|a| a.get("allowShell")).and_then(|v| v.as_bool()) != Some(true)
@@ -4749,7 +4783,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
             return json!({ "id": id, "ok": false, "code": "ALLOW_CLOSED", "message": msg, "traceId": trace,
                 "hint": crate::gates::hint_for("ALLOW_CLOSED") }).to_string();
         }
-        if needs_approval {
+        if needs_approval && !approval_bypassed {
         let facts = crate::approval::facts_for(&tool, &args);
         // R491 §8.4-3：写前 diff 预览（fs.writeTextFile）——四态载荷由 write_diff_preview 供，
         // 走事件体独立键 `diff` 上卡（⛔ facts），非写颗 None（键整颗消失）。
@@ -4867,7 +4901,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
             // 扩展壳同规则＝`toolRegistry` 吃 `shared/rollbackFacts.ts::rollbackNoteOf`）。
             // §2.3 权限对齐：工程外成功那行的 note 带「工程外：{path}」（扩展壳 executeTool 的 noteBits 同位同串
             // ——回包的 outsideProject 键是生产者，这里照着读；同一事实用户/账/调用方三方同见）。
-            let note_bits = [
+            let mut note_bits = [
                 rollback_note_of(&result),
                 target_note_of(&result, root),   // 面④收口：工程内动作的受力路径也进账（⛔ 只有散列）
                 result.get("outsideProject").and_then(|v| v.as_str()).map(|p| format!("工程外：{p}")),
@@ -4880,8 +4914,11 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
                 // 互斥部署、单 agent 接管），差集由 callerIdentity.test.ts ⑧ 对账，⛔ 在这里代答。
                 host.caller_face().map(|f| format!("调用方进程：{f}")),
             ].into_iter().flatten().collect::<Vec<_>>();
+if approval_bypassed {
+                note_bits.push("完全访问：本窗显式选择，工程内安全写工具自动执行".to_string());
+            }
             let note = if note_bits.is_empty() { None } else { Some(note_bits.join("；")) };
-            let verdict_ok = if needs_approval || outside_carded { "approved" } else { "auto" };
+            let verdict_ok = if ( needs_approval && !approval_bypassed) || outside_carded { "approved" } else { "auto" };
             match &exec_digest {
                 Some(d) => audit::log_digest(root, &tool, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, d, note.as_deref(), "agent", "mcp"),
                 None => audit::log(root, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp"),
@@ -5470,7 +5507,8 @@ mod win_pipe {
 #[cfg(windows)]
 fn serve_loop(root: PathBuf, app: AppHandle, my_gen: u64) {
     let factory: std::sync::Arc<dyn Fn(PathBuf) -> Box<dyn BridgeHost + Send> + Send + Sync> =
-        std::sync::Arc::new(move |r| Box::new(TauriHost { app: app.clone(), root: r, caller: String::new() }));
+        std::sync::Arc::new(move |r| Box::new(TauriHost { app: app.clone(), root: r, caller: String::new() ,
+                instance_pipe: false }));
     serve_two_pipes(root, factory, my_gen);
 }
 
@@ -5577,7 +5615,9 @@ fn serve_one_pipe(
             continue;
         }
         let permit = ConnPermit;
-        let host = make_host(root.clone());
+        let mut host = make_host(root.clone());
+        // 私有实例管才可能是本窗 agent；根管恒 false。标记必须先于 serve_conn，⛔ 让外部连接借面板同意。
+        host.set_instance_pipe(!yield_if_busy);
         let rr = root.clone(); // move 闭包吞 root——每轮自己先拍一份
         std::thread::spawn(move || { let _permit = permit; serve_conn(accepted, host, rr); });
     }

@@ -300,7 +300,10 @@ export function makeTranslator(opts = {}) {
    *  messageID→role 只增不灭 ⇒ 几百轮后千条 messageID 缓涨（message.removed 只在删消息时
    *  到，常态轮次根本不删）。时序安全：轮首清，本轮 message.updated 总在 part.updated
    *  之前到（server 先建消息再发 part），清不掉本轮的账。 */
-  function resetRound() { seenToolCalls.clear(); pendingEdits.clear(); lastTextByPart.clear(); diffs.clear(); roles.clear(); }
+  function resetRound() {
+    seenToolCalls.clear(); pendingEdits.clear(); lastTextByPart.clear(); diffs.clear(); roles.clear();
+    retrySince = 0; retryStalled = false;   // stopping 的终态不过翻译器，新模型会话不得继承旧 retry 段
+  }
 
   return { ctx, translate, flushPending, resetRound };
 }
@@ -308,6 +311,40 @@ export function makeTranslator(opts = {}) {
 /** 把 AgentEvent 贴上前端 sessionId（⛔ 在这里造 id——id 归 prompt 命令）。 */
 export function tagSession(ev, sessionId) {
   return Object.assign({ sessionId }, ev);
+}
+
+export function shouldForward(type) {
+  return !['ready', 'session-ready', 'abort-ack', 'abort-failed'].includes(type);
+}
+
+/** 从 opencode 现有事件形状取模型会话 id；全局事件没有 id 时交回空串。 */
+export function ocEventSessionId(ev) {
+  const p = ev && ev.properties && typeof ev.properties === 'object' ? ev.properties : null;
+  for (const holder of [ev, p, p?.info, p?.part, p?.message, p?.permission]) {
+    const id = holder && holder.sessionID;
+    if (id !== undefined && id !== null && String(id).trim()) return String(id).trim();
+  }
+  return '';
+}
+
+/** SSE 闸门：带 id 的事件只认本轮模型会话；无 id 的全局事件维持旧规则。 */
+export function ocEventBelongsToSession(ev, ocSessionId) {
+  const eventId = ocEventSessionId(ev);
+  return !eventId || eventId === String(ocSessionId ?? '');
+}
+
+/** prompt 只能认同一前端会话、同一模型会话且仍停在 prepared 的 activeRun。 */
+export function promptMatchesPreparedRun(run, cmd) {
+  if (!run || run.phase !== 'prepared') return false;
+  const sessionId = String(cmd?.sessionId ?? '');
+  const ocSessionId = String(cmd?.ocSessionId ?? '');
+  return sessionId.length > 0 && ocSessionId.length > 0
+    && sessionId === String(run.sessionId ?? '') && ocSessionId === String(run.ocSessionId ?? '');
+}
+
+export function abortTargetsActiveRun({ busy, activeSessionId, targetSessionId }) {
+  const target = String(targetSessionId ?? '');
+  return busy === true && target.length > 0 && target === String(activeSessionId ?? '');
 }
 
 /**
@@ -358,15 +395,21 @@ export function countUserMessages(list) {
  * recency：time.updated 优先；缺席退 id 字典序（opencode id＝时间序串——ses_/evt_ 同款
  * ascending 编码，字典序＝时序）。没有本目录的＝null（调用方新建）。
  */
+export function normalizeOcDirectory(value) {
+  let s = String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+  if (process.platform === 'win32') s = s.toLowerCase();
+  return s;
+}
+
+/** 会话目录必须显式同源；缺 directory＝不猜（万一是别处的）。 */
+export function ocSessionMatchesDirectory(session, cwd) {
+  return !!session && typeof session.directory === 'string'
+    && normalizeOcDirectory(session.directory) === normalizeOcDirectory(cwd);
+}
+
 export function pickResumeSession(list, cwd) {
-  const norm = (p) => {
-    let s = String(p ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
-    if (process.platform === 'win32') s = s.toLowerCase();
-    return s;
-  };
-  const dir = norm(cwd);
   const mine = (Array.isArray(list) ? list : []).filter(
-    (s) => s && typeof s.id === 'string' && typeof s.directory === 'string' && norm(s.directory) === dir,
+    (s) => s && typeof s.id === 'string' && ocSessionMatchesDirectory(s, cwd),
   );
   if (!mine.length) return null;
   mine.sort((a, b) => {
@@ -378,14 +421,37 @@ export function pickResumeSession(list, cwd) {
   return mine[0];
 }
 
+/** prepare 选择：new＝新建；resume＝指定 id 且校验目录；latest＝本目录最近（空则新建）。 */
+export function pickPrepareSession(list, cwd, sessionMode, ocSessionId) {
+  const mode = String(sessionMode ?? '');
+  if (mode === 'new') return null;
+  if (mode === 'latest') return pickResumeSession(list, cwd);
+  if (mode === 'resume') {
+    const id = String(ocSessionId ?? '').trim();
+    if (!id) throw new Error('resume 缺少 ocSessionId');
+    const found = (Array.isArray(list) ? list : []).find((s) => s && String(s.id) === id);
+    if (!found) throw new Error(`opencode 会话不存在：${id}`);
+    if (!ocSessionMatchesDirectory(found, cwd)) {
+      throw new Error(`opencode 会话目录不匹配（${String(found.directory ?? '')} ≠ ${String(cwd ?? '')}）`);
+    }
+    return found;
+  }
+  throw new Error(`未知 sessionMode：${mode || '（缺席）'}`);
+}
+
 /** 解析 serve 的 listening 行（例：`opencode server listening on http://127.0.0.1:4096`）。 */
 export function parseListening(line) {
   const m = /listening on (https?:\/\/[^\s]+)/.exec(String(line));
   return m ? m[1] : null;
 }
 
+/** 完全访问是精确字符串契约；缺席、空白、大小写变体与未知档一律回默认，⛔ 宽解析。 */
+export function normalizeOpencodePermissionMode(value) {
+  return value === 'bypassPermissions' ? 'bypassPermissions' : 'default';
+}
+
 /** spawn 用的 opencode 配置（注入 OPENCODE_CONFIG_CONTENT；形状纪律见计划 §1.5）。 */
-export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShell }) {
+export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShell, permissionMode = 'default', model = '', apiKey = '', baseUrl = '' }) {
   const cfg = {
     permission: {
       edit: 'allow',
@@ -418,6 +484,30 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShe
       }
     }
   } catch { /* 没档/坏档＝内嵌默认 */ }
+  // 本窗明确选择完全访问时，只盖掉工程内的 edit/write；shell 仍由独立 allowShell 开关决定，
+  // external_directory／doom_loop 与工程其余权限键原样保留——⛔ 把整本 permission 册放开。
+  if (normalizeOpencodePermissionMode(permissionMode) === 'bypassPermissions') {
+    cfg.permission.edit = 'allow';
+    cfg.permission.write = 'allow';
+    if (allowShell) cfg.permission.bash = 'allow';
+  }
+  if (typeof model === 'string' && model.trim()) cfg.model = model.trim();
+  const key = String(apiKey ?? '').trim();
+  const url = String(baseUrl ?? '').trim();
+  if (key || url) {
+    const requested = typeof model === 'string' ? model.trim() : '';
+    const modelId = requested.startsWith('vv-custom/') ? requested.slice('vv-custom/'.length) : requested || 'default';
+    cfg.provider = {
+      ...(cfg.provider && typeof cfg.provider === 'object' ? cfg.provider : {}),
+      'vv-custom': {
+        npm: '@ai-sdk/openai-compatible',
+        name: 'Custom API',
+        options: { ...(url ? { baseURL: url } : {}), ...(key ? { apiKey: key } : {}) },
+        models: { [modelId]: { name: modelId } },
+      },
+    };
+    cfg.model = `vv-custom/${modelId}`;
+  }
   if (mcpBridge) {
     // RT-27①：桌面壳实例管（每窗一根）——显式 --mcp-pipe 优先；缺省按根推导（扩展壳/单窗照旧）。
     cfg.mcpServers = {
@@ -425,6 +515,15 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShe
     };
   }
   return cfg;
+}
+
+/** 错误/日志回显前遮掉本窗口注入的连接秘密（⛔ 把 provider 原样报错当成可上屏正文）。 */
+export function redactSecrets(text, secrets) {
+  let out = String(text ?? '');
+  for (const secret of [...new Set(secrets.map((s) => String(s ?? '').trim()).filter(Boolean))].sort((a, b) => b.length - a.length)) {
+    out = out.split(secret).join('[redacted]');
+  }
+  return out;
 }
 
 /** opencode 二进制解析序：VV_OPENCODE_BIN > 仓 node_modules/opencode-ai/bin > PATH。 */
@@ -483,13 +582,13 @@ async function* readSse(body) {
  *  都不算轮的进展（retry 长跑静默的「收得了」靠它抓——§12.2 修了「看得见」，这里修「收得了」）。 */
 export function isProgressEvent(type) {
   const t = String(type ?? '');
-  return t.startsWith('permission.') || t.startsWith('todo.')
+  return t.startsWith('message.') || t.startsWith('permission.') || t.startsWith('todo.')
     || t === 'session.diff' || t === 'session.idle' || t === 'session.error'
     || t === 'session.compacted' || t === 'session.created' || t === 'session.updated' || t === 'session.deleted';
 }
 
 function parseArgs(argv) {
-  const out = { cwd: '', nodeBin: 'node', mcpBridge: '', mcpPipe: '', model: '', allowShell: false };
+  const out = { cwd: '', nodeBin: 'node', mcpBridge: '', mcpPipe: '', model: '', allowShell: false, permissionMode: 'default' };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--cwd') out.cwd = argv[++i] ?? '';
     else if (argv[i] === '--node') out.nodeBin = argv[++i] ?? 'node';
@@ -498,6 +597,7 @@ function parseArgs(argv) {
     else if (argv[i] === '--model') out.model = argv[++i] ?? '';
     // R14：Rust 侧读 verilogViz.agent.allowShell 下传（'true' 才开——其余值全按关念，⛔ 宽解析）
     else if (argv[i] === '--allow-shell') out.allowShell = String(argv[++i] ?? '') === 'true';
+    else if (argv[i] === '--permission-mode') out.permissionMode = normalizeOpencodePermissionMode(argv[++i] ?? '');
   }
   return out;
 }
@@ -587,6 +687,43 @@ export function isModelErrorShape(name, message) {
 /** 现场块总帽（字符；§11.2）。 */
 export const CONTEXT_BLOCK_CAP = 12000;
 
+/** 显式引用帽（与 src/app/agentContext.ts 同值）。 */
+const CONTEXT_REF_CAP = 20;
+// sidecar 是单文件资源，⛔ 运行时 import shared/credentialFiles.json；名单与共享正本镜像。
+const REF_CREDENTIAL_EXACT = new Set(['.env', '.npmrc', '.git-credentials', 'opencode.json', 'opencode.jsonc', '.opencode.json']);
+const REF_CREDENTIAL_PREFIXES = ['.env.', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519'];
+const REF_CREDENTIAL_SUFFIXES = ['.key', '.pem', '.p12', '.pfx'];
+
+/** 原始 JSON 防御性归一：与前端 normalizeAgentContextRefs 同判据，非法项跳过不抛。 */
+function normalizeContextRefs(input) {
+  if (!Array.isArray(input)) return [];
+  const refs = [];
+  const seen = new Set();
+  for (const item of input) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rawPath = item.path;
+    const kind = item.kind;
+    if (typeof rawPath !== 'string' || (kind !== 'file' && kind !== 'dir')) continue;
+    const raw = rawPath.trim().replace(/\\/g, '/');
+    if (!raw || raw.startsWith('/') || /^[A-Za-z]:/.test(raw) || /[\u0000-\u001f\u007f\u2028\u2029]/.test(raw)) continue;
+    const segments = raw.split('/').filter((segment) => segment !== '' && segment !== '.');
+    if (segments.length === 0 || segments.some((segment) => segment === '..')) continue;
+    if (segments.some((segment) => segment.toLowerCase() === '.git' || segment.toLowerCase() === '.vv')) continue;
+    const rel = segments.join('/');
+    if (/^[A-Za-z]:/.test(rel)) continue;
+    const base = (segments[segments.length - 1] ?? '').toLowerCase();
+    if (REF_CREDENTIAL_EXACT.has(base)
+      || REF_CREDENTIAL_PREFIXES.some((prefix) => base.startsWith(prefix))
+      || REF_CREDENTIAL_SUFFIXES.some((suffix) => base.endsWith(suffix))) continue;
+    const key = `${kind}\u0000${rel}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    refs.push({ path: rel, kind });
+    if (refs.length >= CONTEXT_REF_CAP) break;
+  }
+  return refs;
+}
+
 /** R8（15 号档乙·注入结构面）：选区围栏要比正文里最长反引号连跑长 1（至少 3）——正文含 ```
  * 即破旧形硬编码三反引号围栏（「选中正文」其实是用户屏幕上的任意文本，fenced 冒充的结构
  * 边界被正文撕开＝注入面）。与 Rust format_context_block::fence_for 同一纪律（两壳对拍：
@@ -605,6 +742,7 @@ function fenceFor(text) {
  * 形状（与 agentContext.ts 的 AgentContextPayload 同构；recentChanges 由 Rust 注）：
  *   { focus: { path, selection: {startLine,endLine,text,truncated} | null } | null,
  *     tree:  { files: string[], truncated, truncatedBy: 'files'|'dirs'|null } | null,
+ *     refs?: { path: string, kind: 'file'|'dir' }[],
  *     recentChanges?: string }
  */
 export function formatContextBlock(ctx) {
@@ -627,6 +765,14 @@ export function formatContextBlock(ctx) {
       lines.push(fence);
       summary.push(`选区 ${Number(sel.startLine) || 0}–${Number(sel.endLine) || 0} 行`);
     }
+  }
+
+  // 用户显式引用排在工程树之前＝大树咬帽时也不把用户点名的路径挤出 prompt。
+  // 只渲染路径数据（⛔ 读文件/执行引用）；换行/控制字符已在归一段拒掉，避免伪装成结构行。
+  const refs = normalizeContextRefs(ctx.refs);
+  if (refs.length > 0) {
+    lines.push(`用户指定上下文：${refs.map((ref) => `${ref.kind === 'file' ? '文件' : '目录'} ${ref.path}`).join(' / ')}`);
+    summary.push(`用户指定 ${refs.length} 项`);
   }
 
   const tree = ctx.tree && typeof ctx.tree === 'object' ? ctx.tree : null;
@@ -671,12 +817,21 @@ async function main() {
   // ＝「聊天窗是哑的」的又一形，r423 真机批实锤）。
   const tr = makeTranslator({ rootDir: cwd });
   let busy = false;
-  // 挂起审批名册（T5）：permission.asked 上账、用户回执销账、abort 全册收尸。
-  const pendingPermissions = new Set();
-  const fail = (msg) => { emit(tagSession({ type: 'error', message: msg }, tr.ctx.sessionId)); killTree(); process.exit(1); };
+  // 一轮一枚前端身份＋一颗独立模型会话。preparing/prepared 也占 busy；stopping 期间彻底
+  // 停转发，直到 server 的 idle/error 终态落地才放下一轮（preparing/prepared 无 prompt 可直接收）。
+  let activeRun = null;
+  const connectionSecrets = [process.env.VV_OC_API_KEY, process.env.VV_OC_BASE_URL];
+  const redact = (value) => redactSecrets(value, connectionSecrets);
+  const currentSessionId = () => activeRun && activeRun.phase !== 'done' ? activeRun.sessionId : tr.ctx.sessionId;
+  const fail = (msg) => { emit(tagSession({ type: 'error', message: redact(msg) }, currentSessionId())); killTree(); process.exit(1); };
 
   const bin = resolveOpencodeBin({ repoRoot });
-  const config = buildOpencodeConfig({ cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge, mcpPipe: args.mcpPipe, allowShell: args.allowShell });
+  const config = buildOpencodeConfig({
+    cwd, nodeBin: args.nodeBin, mcpBridge: args.mcpBridge, mcpPipe: args.mcpPipe, allowShell: args.allowShell,
+    permissionMode: args.permissionMode,
+    model: process.env.VV_OC_MODEL ?? '',
+    apiKey: process.env.VV_OC_API_KEY ?? '', baseUrl: process.env.VV_OC_BASE_URL ?? '',
+  });
 
   // 端口（审查线 P3-6）：`--port 0`＝OS 分口、listening 行里现读真口——findFreePort 的
   // 「探空再放」是 TOCTOU（探完到 spawn 之间口可被抢）；stdout 从此常读（pipe 了从不读＝
@@ -692,7 +847,7 @@ async function main() {
     fail(`opencode 二进制起不来（${bin}）：${e.message ?? e}——装着没装看 VV_OPENCODE_BIN／仓 node_modules/opencode-ai／PATH 这三处`);
   }
   let serverErr = '';
-  server.stderr.on('data', (d) => { serverErr = (serverErr + String(d)).slice(-4096); });
+  server.stderr.on('data', (d) => { serverErr = (serverErr + String(d)).slice(-8192); });
 
   // listening 行现读真口（10s 没报＝fail「server 没报监听口」＋stderr 尾随行——⛔ 退回探空法）
   const baseUrl = await new Promise((resolve, reject) => {
@@ -710,7 +865,7 @@ async function main() {
     });
   }).catch((e) => fail(e.message));
   server.on('exit', (code) => {
-    emit(tagSession({ type: 'error', message: `opencode server 退出（code ${code}）${serverErr ? '：' + serverErr.slice(-800) : ''}` }, tr.ctx.sessionId));
+    emit(tagSession({ type: 'error', message: redact(`opencode server 退出（code ${code}）${serverErr ? '：' + serverErr.slice(-800) : ''}`) }, currentSessionId()));
     process.exit(code === 0 ? 1 : code ?? 1);
   });
 
@@ -720,29 +875,28 @@ async function main() {
     fail(`${e.message}；server stderr 尾：${serverErr.slice(-800) || '（空）'}`);
   }
 
-  // 建会话（批②第三块：先 GET /session 找**本目录**既有会话复用——会话躺在 opencode 磁盘存储里，
-  // sidecar/窗口重开要续上同一颗，⛔ 每轮全新会话；没有才 POST 新建。revert 状态随会话在
-  // server 侧持久——恢复后下一条 prompt 从回滚点继续，语义闭环）
-  let ocSessionId = '';
-  let resumed = false;
+  // 启动 ready 的兼容会话：仅供名册/检查点名册读数，⛔ 再当全局 prompt 会话。每轮模型会话
+  // 由 prepare 建立；latest 仍复用「本目录最近」的旧默认，new 则每轮新建。
+  let startupOcSessionId = '';
+  let startupResumed = false;
   try {
     const lr = await fetch(`${baseUrl}/session`);
     if (lr.ok) {
       const found = pickResumeSession(await lr.json(), cwd);
       if (found) {
-        ocSessionId = String(found.id);
-        resumed = true;
+        startupOcSessionId = String(found.id);
+        startupResumed = true;
       }
     }
-    if (!ocSessionId) {
+    if (!startupOcSessionId) {
       const r = await fetch(`${baseUrl}/session`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ title: 'vv-desktop' }),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 400)}`);
       const info = await r.json();
-      ocSessionId = String(info.id ?? '');
-      if (!ocSessionId) throw new Error('回包里没有 id');
+      startupOcSessionId = String(info.id ?? '');
+      if (!startupOcSessionId) throw new Error('回包里没有 id');
     }
   } catch (e) {
     fail(`建/恢复 opencode 会话失败：${e.message ?? e}`);
@@ -754,9 +908,9 @@ async function main() {
   // （⛔ 静默 0——「回滚定位可能指错」要看得见；只进 ready 行的日志面，ready 不上屏）。
   let userMessageCount = 0;
   let historyNote = '';
-  if (resumed) {
+  if (startupResumed) {
     try {
-      const mr = await fetch(`${baseUrl}/session/${ocSessionId}/message`);
+      const mr = await fetch(`${baseUrl}/session/${encodeURIComponent(startupOcSessionId)}/message`);
       if (!mr.ok) throw new Error(`HTTP ${mr.status}`);
       userMessageCount = countUserMessages(await mr.json());
     } catch (e) {
@@ -764,13 +918,45 @@ async function main() {
     }
   }
 
-  const post = async (url, body) => {
+  const post = async (url, body, signal) => {
     const r = await fetch(url, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: body === undefined ? '{}' : JSON.stringify(body),
+      body: body === undefined ? '{}' : JSON.stringify(body), signal,
     });
     if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
     return r;
+  };
+
+  const ocSessionUrl = (id, suffix = '') => `${baseUrl}/session/${encodeURIComponent(String(id))}${suffix}`;
+  const listOcSessions = async (signal) => {
+    const r = await fetch(`${baseUrl}/session`, { signal });
+    if (!r.ok) throw new Error(`读会话列表失败 HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const list = await r.json();
+    if (!Array.isArray(list)) throw new Error('会话列表回包形状不认（数组缺席）');
+    return list;
+  };
+  const createOcSession = async (signal) => {
+    const r = await post(`${baseUrl}/session`, { title: 'vv-desktop' }, signal);
+    const info = await r.json();
+    const id = String(info?.id ?? '').trim();
+    if (!id) throw new Error('建会话回包里没有 id');
+    return info;
+  };
+
+  const finishRun = (run) => {
+    if (!run || activeRun !== run || run.phase === 'done') return;
+    run.phase = 'done';
+    busy = false;
+    run.controller.abort();   // 终态若先于 prompt_async 回包，也别把 stdinQueue 吊在旧请求上
+  };
+
+  const beginRunStop = (run) => {
+    if (!run || activeRun !== run || run.phase !== 'running') return false;
+    // 已译出的 edit 不再留到下一轮；其余 stopping 帧由 SSE 闸门直接丢弃。
+    for (const out of tr.flushPending()) emit(tagSession(out, run.sessionId));
+    run.phase = 'stopping';
+    run.controller.abort();
+    return true;
   };
 
   // SSE 订阅（断流＝诚实 error＋自退；⛔ 静默重连——重连漏事件＝流里少字没人知道）
@@ -780,128 +966,294 @@ async function main() {
       if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
       for await (const ev of readSse(r.body)) {
         if (DEBUG()) process.stderr.write('[oc-raw] ' + JSON.stringify(ev).slice(0, 500) + '\n');
+        const run = activeRun;
+        if (!run || run.phase === 'done') continue;
+        // 模型会话闸必须先于 translate：别家的 idle/error/tool/text 既不能收本轮，也不能污染
+        // diff/role/累计文账；无 id 的全局事件仍按旧规则进翻译器。
+        if (!ocEventBelongsToSession(ev, run.ocSessionId)) continue;
+        if (run.phase === 'preparing' || run.phase === 'prepared') continue;
+        if (run.phase === 'stopping') {
+          // 中止后只认本轮 server 终态；迟到 text/tool/permission 一律不转，避免贴到下一轮。
+          if (ev && (ev.type === 'session.idle' || ev.type === 'session.error')) finishRun(run);
+          continue;
+        }
         if (isProgressEvent(ev && ev.type)) lastProgressAt = Date.now();   // 看门狗拨表（心跳/状态帧不拨）
+        const pendingPermissions = run.pendingPermissions;
         for (const out of tr.translate(ev)) {
-          // 终态归位：done/error 出流＝本轮收（下一轮 prompt 才进得来）
-          if (out.type === 'done' || out.type === 'error') busy = false;
           // R13：结算信号拦下销账（别家客户端/超时结算也认——名册滞留已答 id ⇒ abort 收尸白拒
           // 404）；内部信号 ⛔ 进 emit（结算不产卡）。
           if (out.type === 'permission-settled') { pendingPermissions.delete(String(out.requestId)); continue; }
           if (out.type === 'approval' && out.approvalId) pendingPermissions.add(String(out.approvalId));   // 挂起审批上账（T5）
-          emit(tagSession(out, tr.ctx.sessionId));
+          emit(tagSession({
+            ...out,
+            ...(run.ocSessionId ? { ocSessionId: run.ocSessionId } : {}),
+            ...(run.localThreadId ? { localThreadId: run.localThreadId } : {}),
+          }, run.sessionId));
+          // 终态归位：done/error 出流＝本轮收（下一轮 prompt 才进得来）
+          if (out.type === 'done' || out.type === 'error') { finishRun(run); break; }
         }
       }
-      emit(tagSession({ type: 'error', message: 'opencode 事件流中断（server 可能已退出）' }, tr.ctx.sessionId));
+      emit(tagSession({ type: 'error', message: 'opencode 事件流中断（server 可能已退出）' }, currentSessionId()));
       process.exit(1);
     } catch (e) {
-      emit(tagSession({ type: 'error', message: `事件订阅失败：${e.message ?? e}` }, tr.ctx.sessionId));
+      emit(tagSession({ type: 'error', message: `事件订阅失败：${e.message ?? e}` }, currentSessionId()));
       process.exit(1);
     }
   })();
 
   // busy 看门狗（审查线 P2-5②）：busy 期间只有「进展事件」拨表（isProgressEvent）；120s 无进展
-  // ⇒ error 上屏收这轮（⛔ 静默挂住＝「发送钮永远停用」的鬼影）＋busy 本地清（用户可再发话；
-  // server 若后来真收尾，done 到达照旧幂等）。空闲期表跟手走（⛔ 没轮也算超时）。
+  // ⇒ 取消在途请求＋POST server abort，并闸住 SSE，等 idle/error 终态才解锁下一轮。
+  // 中止请求即时上屏；stopping 期间保持 busy，直到 server idle/error 终态才解锁。
   let lastProgressAt = Date.now();
   const STALL_MS = 120_000;
   setInterval(() => {
-    if (!busy) { lastProgressAt = Date.now(); return; }
+    const run = activeRun;
+    if (!busy || !run || run.phase !== 'running') { lastProgressAt = Date.now(); return; }
     if (Date.now() - lastProgressAt >= STALL_MS) {
-      busy = false;
+      if (!beginRunStop(run)) return;
       lastProgressAt = Date.now();
       emit(tagSession({
         type: 'error',
-        message: `这轮 ${Math.round(STALL_MS / 1000)} 秒没有进展（最后在：重试/忙等族——上面若有 ⚠ 行就是它；可再发话、可换模型、可停止）`,
-      }, tr.ctx.sessionId));
+        message: `这轮 ${Math.round(STALL_MS / 1000)} 秒没有进展（最后在：重试/忙等族——上面若有 ⚠ 行就是它；已请求中止，待 server 收尾后可再发话、可换模型、可停止）`,
+      }, run.sessionId));
+      void (async () => {
+        try {
+          await post(ocSessionUrl(run.ocSessionId, '/abort'));
+        } catch (e) {
+          if (activeRun === run && run.phase === 'stopping') {
+            emit(tagSession({ type: 'error', message: redact(`watchdog 中止失败：${e.message ?? e}（server 尚未收尾，暂不能发下一轮）`) }, run.sessionId));
+          }
+        }
+        try {
+          await rejectPendingPermissions({ post, baseUrl, sessionId: run.ocSessionId, pending: run.pendingPermissions });
+        } catch (e) {
+          if (activeRun === run && run.phase === 'stopping') {
+            emit(tagSession({ type: 'error', message: redact(`watchdog 权限收尸失败：${e.message ?? e}`) }, run.sessionId));
+          }
+        }
+      })();
     }
   }, 5000).unref();
 
-  // diff 找补窗口：挂账的 file_edit 每 300ms 兜底直发（old='' 诚实内容卡）
+  // diff 找补窗口：仅 running 时把挂账 file_edit 兜底直发（old='' 诚实内容卡）；
+  // preparing/prepared/stopping 都不补发，下一轮 resetRound 再清账。
   setInterval(() => {
-    for (const out of tr.flushPending()) emit(tagSession(out, tr.ctx.sessionId));
+    const run = activeRun;
+    if (!run || run.phase !== 'running') return;
+    for (const out of tr.flushPending()) emit(tagSession(out, run.sessionId));
   }, 300).unref();
 
   const rl = readline.createInterface({ input: process.stdin });
   // stdin EOF＝Rust 死了（窗口关/崩溃/被 Job 收）——「随进程树收」的这半：带着 server 一起走，
   // ⛔ 留孤儿 serve 占口（审查线 P1-1；stdout 这行 best-effort——没人看也要把 server 收了）。
   rl.on('close', () => { killTree(); process.exit(1); });
+  // prepare/prompt/permission/revert/abort 的 HTTP 副作用串行；abort 在收行时先取消在途
+  // prepare/prompt，再排队清 server，避免 prepare 的 fetch 吊住队列而错过停止。
+  let stdinQueue = Promise.resolve();
   rl.on('line', (line) => {
     const t = line.trim();
     if (!t) return;
     let cmd;
     try { cmd = JSON.parse(t); } catch { emit(tagSession({ type: 'error', message: 'sidecar 收到坏命令行' }, '')); return; }
-    void (async () => {
+
+    let abortRun = null;
+    if (cmd.cmd === 'abort') {
+      const target = String(cmd.sessionId ?? '');
+      const run = activeRun;
+      if (!run || !abortTargetsActiveRun({ busy, activeSessionId: run.sessionId, targetSessionId: target })) {
+        emit(tagSession({ type: 'abort-ack', sessionId: target, stopped: false }, target));
+        return;
+      }
+      abortRun = run;
+      run.stopRequested = true;
+      if (!run.promptStarted) {
+        finishRun(run);
+        emit(tagSession({ type: 'abort-ack', sessionId: target, stopped: true }, target));
+        return;
+      }
+      if (run.phase === 'running') beginRunStop(run);
+    }
+
+    // 忙时的新 prepare/不匹配 prompt 当场拒，⛔ 排在别家会话后面等空位。唯一例外是
+    // 已 prepared 的同一 sessionId＋ocSessionId prompt。
+    if (cmd.cmd === 'prepare' || cmd.cmd === 'prompt') {
+      const run = activeRun;
+      const occupied = !!run && run.phase !== 'done';
+      const matchingPrompt = cmd.cmd === 'prompt' && promptMatchesPreparedRun(run, cmd);
+      if ((cmd.cmd === 'prepare' && occupied) || (cmd.cmd === 'prompt' && !matchingPrompt)) {
+        const sessionId = String(cmd.sessionId ?? '');
+        const message = occupied
+          ? '上一轮还没结束（⛔ 排队——done 归属会错位）'
+          : 'prompt 没有匹配的 prepare（sessionId/ocSessionId）';
+        emit(tagSession({ type: 'error', message }, sessionId));
+        return;
+      }
+    }
+
+    stdinQueue = stdinQueue.then(async () => {
+      let prepareRun = null;
+      let promptRun = null;
       try {
-        if (cmd.cmd === 'prompt') {
-          if (busy) { emit(tagSession({ type: 'error', message: '上一轮还没结束（⛔ 排队——done 归属会错位）' }, String(cmd.sessionId ?? ''))); return; }
+        if (cmd.cmd === 'prepare') {
+          const sessionId = String(cmd.sessionId ?? '');
+          const localThreadId = String(cmd.localThreadId ?? '');
+          if (!sessionId) throw new Error('prepare 缺少 sessionId');
+          if (busy || (activeRun && activeRun.phase !== 'done')) {
+            emit(tagSession({ type: 'error', message: '上一轮还没结束（⛔ 排队——done 归属会错位）' }, sessionId));
+            return;
+          }
+          const run = {
+            sessionId, localThreadId, controller: new AbortController(), phase: 'preparing',
+            ocSessionId: '', userMessageCount: 0, resumed: false, historyNote: '',
+            pendingPermissions: new Set(), stopRequested: false, promptStarted: false,
+          };
+          prepareRun = run;
+          activeRun = run;
           busy = true;
+          lastProgressAt = Date.now();
+
+          const mode = String(cmd.sessionMode ?? '');
+          let info = null;
+          let resumed = false;
+          if (mode === 'new') {
+            info = await createOcSession(run.controller.signal);
+          } else {
+            const list = await listOcSessions(run.controller.signal);
+            const picked = pickPrepareSession(list, cwd, mode, String(cmd.ocSessionId ?? ''));
+            if (picked) { info = picked; resumed = true; }
+            else info = await createOcSession(run.controller.signal); // latest 无兼容旧会话＝旧默认新建
+          }
+          if (run.stopRequested || run.controller.signal.aborted) return;
+          run.ocSessionId = String(info?.id ?? '').trim();
+          if (!run.ocSessionId) throw new Error('会话回包里没有 id');
+          run.resumed = resumed;
+          if (resumed) {
+            try {
+              const mr = await fetch(ocSessionUrl(run.ocSessionId, '/message'), { signal: run.controller.signal });
+              if (!mr.ok) throw new Error(`HTTP ${mr.status}`);
+              run.userMessageCount = countUserMessages(await mr.json());
+            } catch (e) {
+              if (run.stopRequested || run.controller.signal.aborted) throw e;
+              run.historyNote = `（历史消息数没读成：${e.message ?? e}——回滚定位可能指错）`;
+            }
+          }
+          if (run.stopRequested || run.controller.signal.aborted) return;
+          run.phase = 'prepared';
+          emit(tagSession({
+            type: 'session-ready', sessionId, localThreadId, ocSessionId: run.ocSessionId,
+            userMessageCount: run.userMessageCount, resumed: run.resumed,
+            ...(run.historyNote ? { historyNote: run.historyNote } : {}),
+          }, sessionId));
+        } else if (cmd.cmd === 'prompt') {
+          if (!promptMatchesPreparedRun(activeRun, cmd)) {
+            emit(tagSession({ type: 'error', message: 'prompt 没有匹配的 prepare（sessionId/ocSessionId）' }, String(cmd.sessionId ?? '')));
+            return;
+          }
+          const run = activeRun;
+          promptRun = run;
+          run.phase = 'running';
+          run.promptStarted = true;
+          busy = true;
+          lastProgressAt = Date.now();
           tr.resetRound();
-          tr.ctx.sessionId = String(cmd.sessionId ?? '');
+          tr.ctx.sessionId = run.sessionId;
           // 模型显式（默认模型赌出图像模型的教训——见 DEFAULT_MODEL 注）；每轮解析＝UI 现改现用
           // （cmd.model＝AIPanel 模型框写入的那颗），读数上屏（claude 臂 posture_line 同款调性）。
           const model = resolveModel({ argvModel: args.model, cmdModel: String(cmd.model ?? '') });
           if (model) {
-            emit(tagSession({ type: 'text', text: `⚙ 本轮模型：${model.providerID}/${model.modelID}（换：面板模型框直接改，或设 VV_OPENCODE_MODEL）\n` }, tr.ctx.sessionId));
+            emit(tagSession({ type: 'text', text: `⚙ 本轮模型：${model.providerID}/${model.modelID}（换：面板模型框直接改，或设 VV_OPENCODE_MODEL）\n` }, run.sessionId));
           }
           // 块⑤：工作现场随行——context 在场 ⇒ 排版拼进 prompt 尾部（用户的话在前：检查点名册
           // 记 prompt 前 80 字不被现场块冲掉）；⚙ 回执行念出随行了什么（⛔ 悄悄带数据出屏）。
           const ctxBlock = formatContextBlock(cmd.context);
           const userText = String(cmd.text ?? '');
           if (ctxBlock) {
-            emit(tagSession({ type: 'text', text: `⚙ 现场随行：${ctxBlock.summary}\n` }, tr.ctx.sessionId));
+            emit(tagSession({ type: 'text', text: `⚙ 现场随行：${ctxBlock.summary}\n` }, run.sessionId));
           }
-          await post(`${baseUrl}/session/${ocSessionId}/prompt_async`, {
+          await post(ocSessionUrl(run.ocSessionId, '/prompt_async'), {
             ...(model ? { model } : {}),
             parts: [{ type: 'text', text: ctxBlock ? `${userText}\n\n${ctxBlock.block}` : userText }],
-          });
+          }, run.controller.signal);
         } else if (cmd.cmd === 'permission') {
-          await post(`${baseUrl}/session/${ocSessionId}/permissions/${encodeURIComponent(String(cmd.permissionId ?? ''))}`, {
+          const run = activeRun;
+          if (!run || !run.ocSessionId || (run.phase !== 'running' && run.phase !== 'stopping')) {
+            throw new Error('没有可审批的 active run');
+          }
+          if (cmd.ocSessionId && String(cmd.ocSessionId) !== run.ocSessionId) throw new Error('审批目标 ocSessionId 不匹配');
+          const permissionId = String(cmd.permissionId ?? '');
+          await post(ocSessionUrl(run.ocSessionId, `/permissions/${encodeURIComponent(permissionId)}`), {
             response: String(cmd.response ?? 'reject'),
           });
-          pendingPermissions.delete(String(cmd.permissionId ?? ''));   // 回执销账（T5）
+          run.pendingPermissions.delete(permissionId);   // 回执销账（T5）
         } else if (cmd.cmd === 'abort') {
-          // busy 本地即清（审查线 P2-5①：abort 是「我不等了」的本地决定——POST 若失败/无应答，
-          // busy 永真＝发送钮永远停用的鬼影；随后 done 到了照旧幂等清）。
-          busy = false;
-          // 先收尸（T5）：挂起的 permission 全拒——「已停止」之后尸卡点了＝查无此卡＝点不动盘子。
-          await rejectPendingPermissions({ post, baseUrl, sessionId: ocSessionId, pending: pendingPermissions });
-          await post(`${baseUrl}/session/${ocSessionId}/abort`);
-          // 二扫收竞窗（同日 T3 深测补）：abort POST 在途期间 SSE 还在往 pendingPermissions 上账
-          // （一问一杀之间赶到的问询是 T5 同洞的小窗）。abort 已确认 ⇒ 轮次死透，此后 server
-          // 生不出新问询；二扫只花「名册为空＝零 POST」的价，竞窗收到毫秒级。
-          await rejectPendingPermissions({ post, baseUrl, sessionId: ocSessionId, pending: pendingPermissions });
+          const run = abortRun;
+          const target = String(cmd.sessionId ?? '');
+          try {
+            // preparing/prepared 尚未发 prompt：本地取消即足够，⛔ 去 abort 一颗可能正被别家
+            // 客户端复用的旧会话。running 才需要清 server run 与挂起 permission。
+            if (run.promptStarted && run.phase !== 'done') {
+              await rejectPendingPermissions({ post, baseUrl, sessionId: run.ocSessionId, pending: run.pendingPermissions });
+              await post(ocSessionUrl(run.ocSessionId, '/abort'));
+              await rejectPendingPermissions({ post, baseUrl, sessionId: run.ocSessionId, pending: run.pendingPermissions });
+            }
+            emit(tagSession({ type: 'abort-ack', sessionId: target, stopped: true }, target));
+            if (!run.promptStarted) finishRun(run);
+          } catch (e) {
+            emit(tagSession({ type: 'abort-failed', sessionId: target, message: redact(`停止失败：${e.message ?? e}`) }, target));
+            if (!run.promptStarted) finishRun(run);
+          }
         } else if (cmd.cmd === 'revert') {
-          // 批②第二块：会话回滚。定位＝GET 消息列表现数（⛔ 记序——重启/失败轮次记不齐）；
-          // 落定发 rewound（Rust 侧补代码面后合并上屏）；失败带 context:'revert'（Rust 靠它清挂账）。
+          // 回滚目标由命令自带 ocSessionId；⛔ 借用启动 ready 或当前 activeRun 的会话。
           const cpId = Number(cmd.cpId ?? 0);
           const ord = Number(cmd.userOrdinal ?? 0);
+          const ocSessionId = String(cmd.ocSessionId ?? '').trim();
+          const identity = {
+            ocSessionId,
+            ...(cmd.localThreadId !== undefined ? { localThreadId: String(cmd.localThreadId) } : {}),
+          };
+          const sessionId = String(cmd.sessionId ?? '');
           try {
-            const r = await fetch(`${baseUrl}/session/${ocSessionId}/message`);
+            if (!ocSessionId) throw new Error('revert 缺少 ocSessionId');
+            const r = await fetch(ocSessionUrl(ocSessionId, '/message'));
             if (!r.ok) throw new Error(`读会话消息失败 HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
             const pick = pickRevertUserMessage(await r.json(), ord);
             if (!pick.target) {
               throw new Error(`会话里没有第 ${ord} 条用户消息（共 ${pick.users} 条——那一轮可能没发出，或 opencode 会话已随 sidecar 重启换新）`);
             }
-            await post(`${baseUrl}/session/${ocSessionId}/revert`, { messageID: String(pick.target.info.id) });
-            emit(tagSession({ type: 'rewound', cpId, userOrdinal: ord }, ''));
+            await post(ocSessionUrl(ocSessionId, '/revert'), { messageID: String(pick.target.info.id) });
+            emit(tagSession({ type: 'rewound', cpId, userOrdinal: ord, ...identity }, sessionId));
           } catch (e) {
             // cpId 随行（审查线 P1-2：Rust 挂账按号清——⛔ 拿别家的失败清自己的账）
-            emit(tagSession({ type: 'error', message: `会话回滚失败：${e.message ?? e}`, context: 'revert', cpId }, ''));
+            emit(tagSession({ type: 'error', message: `会话回滚失败：${e.message ?? e}`, context: 'revert', cpId, ...identity }, sessionId));
           }
         } else if (cmd.cmd === 'shutdown') {
           killTree();
           process.exit(0);
         }
       } catch (e) {
-        emit(tagSession({ type: 'error', message: `命令 ${cmd.cmd} 失败：${e.message ?? e}` }, tr.ctx.sessionId));
-        if (cmd.cmd === 'prompt') busy = false;
+        const run = cmd.cmd === 'prepare' ? prepareRun : cmd.cmd === 'prompt' ? promptRun : null;
+        if (run) {
+          // 取消句柄引发的 reject 不是另一颗 error；stopping/done 也不能清掉后来的一轮。
+          if (run.stopRequested) {
+            // prepare/prepared 未发 prompt，本地收掉即可；running 的取消 fetch 只是让
+            // 串行队列走到 abort 清理，stopping 必须留到 server 的 idle/error 终态。
+            if (activeRun === run && !run.promptStarted) finishRun(run);
+            return;
+          }
+          if (run.phase === 'stopping' || run.phase === 'done') return;
+          if (activeRun === run) finishRun(run);
+        }
+        const errorSession = (cmd.cmd === 'prepare' || cmd.cmd === 'prompt')
+          ? String(cmd.sessionId ?? '') : String(cmd.sessionId ?? currentSessionId());
+        const message = cmd.cmd === 'prepare'
+          ? `准备 opencode 会话失败：${e.message ?? e}` : redact(`命令 ${cmd.cmd} 失败：${e.message ?? e}`);
+        emit(tagSession({ type: 'error', message: redact(message) }, errorSession));
       }
-    })();
+    }).catch(() => {});
   });
 
-  // ocSession 随行（批②第二块）：检查点名册靠它标「这颗检查点属不属于当前 server 会话」——
-  // sidecar 重启换新会话后，旧检查点的会话回滚要可读地拒，⛔ 装能退。
-  // resumed（批②第三块）：这颗会话是磁盘上续回来的还是新建的——前端/读数区分「会话还在」的实证。
+  // 启动 ready 的 ocSession 只作检查点名册兼容读数；每轮 prompt/revert 的模型会话身份
+  // 来自 prepare/命令自带 ocSessionId，⛔ 共用一个全局 id。
 
   // 模型名册现读（块④）：面板 datalist ⛔ 硬编码——server /provider 是唯一的真名册
   // （zen 免费档会漂移，硬编码名册＝今天的名册明天的谎）。读不到/形状不认＝名册空＋
@@ -912,16 +1264,16 @@ async function main() {
     if (!pr.ok) throw new Error(`HTTP ${pr.status}: ${(await pr.text()).slice(0, 200)}`);
     roster = parseProviderRoster(await pr.json());
   } catch (e) {
-    roster = { models: [], error: `GET /provider 失败：${e.message ?? e}` };
+    roster = { models: [], error: redact(`GET /provider 失败：${e.message ?? e}`) };
   }
 
   emit(tagSession({
     type: 'ready',
-    message: (resumed
-      ? `sidecar 就绪（server ${baseUrl}，恢复会话 ${ocSessionId}——重开前的话头还在）`
-      : `sidecar 就绪（server ${baseUrl}，新建会话 ${ocSessionId}）`) + historyNote,
-    ocSession: ocSessionId,
-    resumed,
+    message: (startupResumed
+      ? `sidecar 就绪（server ${baseUrl}，恢复会话 ${startupOcSessionId}——重开前的话头还在）`
+      : `sidecar 就绪（server ${baseUrl}，新建会话 ${startupOcSessionId}）`) + historyNote,
+    ocSession: startupOcSessionId,
+    resumed: startupResumed,
     // R25（15 号档·重启断层）：server 现存用户消息数——Rust 读线程据回拨 prompt_count
     // （重启归零＝撞号源；缺席＝不动账，老 sidecar 兼容）。
     userMessageCount,
@@ -935,7 +1287,8 @@ async function main() {
 // 主循环守卫：vitest import 纯函数层时 ⛔ 带起服务（mcp-server.cjs 同款）。
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
-    process.stdout.write(JSON.stringify({ sessionId: '', type: 'error', message: `sidecar 自举失败：${e.message ?? e}` }) + '\n');
+    const message = redactSecrets(`sidecar 自举失败：${e.message ?? e}`, [process.env.VV_OC_API_KEY, process.env.VV_OC_BASE_URL]);
+    process.stdout.write(JSON.stringify({ sessionId: '', type: 'error', message }) + '\n');
     killTree();   // 自举炸也要收（审查线 P1-1：没 fail 到的意外支不许留孤儿）
     process.exit(1);
   });

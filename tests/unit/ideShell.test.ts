@@ -126,7 +126,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
       const m = /generate_handler!\[([^\]]*)\]/.exec(src);
       return m ? m[1].split(',').map((x) => x.trim().replace(/^[A-Za-z_0-9]+::/, '')).filter(Boolean) : [];
     };
-    const definedCmds = [...cmdNames(rsProd), ...cmdNames(rustProdDomain(read('src-tauri/src/agent_oc.rs'))), ...cmdNames(protoProd)];
+    const definedCmds = [...cmdNames(rsProd), ...cmdNames(rustProdDomain(read('src-tauri/src/agent.rs'))), ...cmdNames(rustProdDomain(read('src-tauri/src/agent_oc.rs'))), ...cmdNames(protoProd)];
     const handlerList = handlerNames(rsCode);
     expect(handlerList.length, '名册抽取失败（generate_handler 形状变了要同步改本闸）').toBeGreaterThanOrEqual(10);
     expect(definedCmds.length, 'command 定义抽取失败（属性/可见性写法变了要同步改本闸）').toBeGreaterThanOrEqual(10);
@@ -1148,7 +1148,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
       'agent 读数：问不出（status 读取失败）。',
       '模型信息暂时读不到。',
       '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。',
-      '{n} 项待你审批——审批卡片在屏幕右下角，等你决定。',
+      '{n} 项待你审批——请在当前会话内处理。',
       '退出码 {n}',
       '这一轮在结果回来前就结束了。',
       '（这轮没有输出。）',
@@ -1187,10 +1187,15 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     // 选项＝名册真源的宿主读数（status.agent.rows）——⛔ 前端自列 mock/aider/claude 第二份名册。
     expect(panel, '选项＝名册真值（agent.rows map）').toContain('(agent?.rows ?? []).map(');
     expect(panel, '当前值＝宿主真值（agent.backend——⛔ 本地 state 先行假装切成）').toContain("value={agent?.backend ?? ''}");
-    expect(panel, '可用性照实标（跑不动的选项 disabled——⛔ 藏起来，R200 同款）').toContain('disabled={!r.available}');
+    expect(panel, '不可用项仍可选（先存配置），label 照实标「本机没找到」').toContain("{r.label}{r.available ? '' : ` · ${t('本机没找到')}`}");
+    expect(panel, '不可用项不再用 disabled 藏掉（先存配置＝当前 UI 语义）').not.toContain('disabled={!r.available}');
     expect(panel, '不可选要说得出为什么（title why｜本机没找到——R200 同款诚实）').toContain("t('本机没找到 {bin}（或设 {env}）'");
     // 切换＝ChatPanel 同款既有通道（getAgentHost().configure——RPC agentConfig），⛔ 第二套切换路。
-    expect(panel, '切换走既有通道（2026-11-23 报障②起＝显式清三颗字段——merge 语义下交 {} 会全继承）').toMatch(/getAgentHost\(\)\)\.configure\(id as AgentBackend, \{ model: null, apiKey: null, baseUrl: null \}\)/);
+    // Rust 已按 backend 分槽：交 {}＝继承目标后端自己的内存配置，切回时模型/密钥/端点/权限原样回来。
+    expect(panel, '切换走既有 configure 通道').toContain('configure(id as AgentBackend, {});');
+    const switchArgs = /getAgentHost\(\)\)\.configure\(id as AgentBackend, \{([^}]*)\}\)/.exec(panel)?.[1] ?? '';
+    expect(switchArgs, '切换不把别后端配置带进目标槽').toBe('');
+    expect(panel, '切换成功后重新读真实状态').toContain('await refresh();');
     // 切换成功后再读一次 status（「谁在答」由真值刷新——ChatPanel「切换后再问一次」同款；
     // 轮询反钉 ⑫e 已咬全面板，这里不再放第二颗 setInterval 钉）。
     expect(panel, '切换成功后再读 status（⛔ 本地改 state 假装切成）').toMatch(/await refresh\(\);[\s\S]{0,80}flashNote\(t\('已切到/);   // R424 批次①：回执上屏搬 useTransientNote
@@ -1201,25 +1206,37 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。')");
   });
 
-  it('⑫i R377 file_edit 诚实内容卡（全文 result＋展开 toggle＋在源码格打开——⛔ 伪造 diff 反钉）', () => {
+  it('⑫h2 permissionMode 状态契约：配置可空、status.agent 回同名档位、清除不靠前端映射', () => {
+    const host = read('src/lib/host/agentHost.ts');
+    const configShape = /export interface AgentConfig \{([\s\S]*?)\n\}/.exec(host)?.[1] ?? '';
+    expect(configShape, 'AgentConfig 形状抽不到＝这把尺瞎了').toContain('permissionMode?: string | null;');
+    const desktop = read('src/lib/host/desktop.ts');
+    const readoutShape = /export interface AgentReadout \{([\s\S]*?)\n\}/.exec(desktop)?.[1] ?? '';
+    expect(readoutShape, 'AgentReadout 形状抽不到＝这把尺瞎了').toContain('permissionMode?: string | null;');
+    const rsAgent = rustProdDomain(read('src-tauri/src/agent.rs'));
+    expect(rsAgent, 'agentConfig merge 必须保留缺席继承／显式 null 清').toContain('inherit("permissionMode", |c| c.permission_mode.clone())');
+    expect(rsAgent, 'status.agent 必须回 permissionMode 档名').toContain('"permissionMode": permission_mode');
+    expect(rsAgent, '权限档回落只许 Rust agent_posture，前端不造映射').toContain('let mode = if known { requested.clone() } else { "default".to_string() };');
+  });
+
+  it('⑫i 工具活动默认紧凑（全文 result＋完整展开回路＋在源码格打开——⛔ 伪造 diff 反钉）', () => {
     const panel = stripComments(readPanel());
-    // 全文进 result（翻译层⛔ 截 600——截了「展开全文」就是假全文）；折 600 的默认脸归卡面。
-    expect(panel, 'file_edit 全文进 result＋old 透传（F11·15 号档甲：old 进 AgentEvent 契约——R391 时代的 (e as { old? }) 强转摘除）').toContain("const result = { path, content: e.content ?? '', old: e.old ?? '' };");
-    expect(panel, '卡面默认折 600 字照旧').toContain('detail.slice(0, 600)');
-    expect(panel, '展开 toggle 锚（data-workbench-ai-expand）').toContain('data-workbench-ai-expand');
-    expect(panel, '展开 toggle（超 600 才出——默认脸照旧）').toContain("t('展开全文')");
-    expect(panel, '收起 toggle').toContain("t('收起全文')");
-    expect(panel, '展开＝120px 高帽一并摘（帽还在＝假全文）').toContain("maxHeight: expanded ? 'none' : 120");
-    // 「在源码格打开」：门槛＝域界主人（isVerilogPath）——md/txt/svh 的 readSource 域门不开，
-    // 按钮给了也只会喂错误脸（⛔ 摆点不动的死按钮）；发枪走 ideBus 第四档。
-    expect(panel, '域界主人判（isVerilogPath——⛔ 前端自列扩展名第二权威）').toContain('isVerilogPath(path)');
-    expect(panel, 'ideBus src 档真发（requestIdeOpen kind:\'src\'）').toMatch(/requestIdeOpen\(\{\s*kind:\s*'src',\s*path \}\)/);
-    expect(panel, '开格钮锚（data-workbench-ai-open-src）').toContain('data-workbench-ai-open-src');
-    // ⛔ 伪造 diff：file_edit 事件只有新内容没有旧文——对照卡是下一刀（agent 事件扩形）的事，
-    // 本刀一张对照线都⛔ 画（stripComments 只咬可执行码——头注 why 里写着 diff 那句不算回潮）。
-    expect(panel.includes('改前'), '改前/改后对照回潮（file_edit 事件没有旧文——画了＝伪造）').toBe(false);
-    // R391 翻案：事件扩形带 old（mock 自备旧文）⇒ diff 卡有资格画了——反钉退役，正钉落 ⑫k。
-    // en 新键随行（本刀四颗点名——完备性闸双向咬着之外这里再钉在场）。
+    const card = stripComments(read('src/app/AgentToolCard.tsx'));
+    expect(panel, 'file_edit 全文进 result＋old 透传').toContain("const result = { path, content: e.content ?? '', old: e.old ?? '' };");
+    expect(card, '默认整卡收起').toContain('const [expanded, setExpanded] = useState(false);');
+    expect(card, '完整展开回路').toContain('{expanded && (');
+    expect(card, '展开态报屏').toContain('aria-expanded={expanded}');
+    expect(card, '展开 toggle 锚').toContain('data-workbench-ai-expand');
+    expect(card, '展开文案').toContain("t('展开全文')");
+    expect(card, '收起文案').toContain("t('收起全文')");
+    expect(card, '详情只在展开时挂载').toContain('data-workbench-ai-tool-detail');
+    expect(card, '长输出在详情区内滚动').toContain('maxHeight: 360');
+    expect(card, '⛔ 旧的 600 字半展开预览回潮').not.toContain('detail.slice(0, 600)');
+    expect(card, '200KB 诚实渲染帽').toContain('const EXPAND_RENDER_CAP = 200000;');
+    expect(panel, '域界主人判（isVerilogPath）').toContain('isVerilogPath(path)');
+    expect(panel, 'ideBus src 档真发').toMatch(/requestIdeOpen\(\{\s*kind:\s*'src',\s*path:\s*target\s*\}\)/);
+    expect(card, '开格钮锚').toContain('data-workbench-ai-open-src');
+    expect(panel.includes('改前'), '⛔ 伪造改前/改后对照').toBe(false);
     for (const k of ['切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
@@ -2790,7 +2807,9 @@ describe('R466·B：底面板/侧栏四件套（②设置 VS Code 形・③输�
     // （模板串 codicon-${x} 拼形静不过这把尺——grep 不到完整名＝审计让路，钉字面用法）。
     const used = new Set<string>();
     for (const rel of walkTs('src/app').concat(walkTs('src/components'))) {
-      for (const m of stripComments(read(rel)).matchAll(/codicon-([a-z0-9-]+)/g)) used.add(m[1]);
+      for (const m of stripComments(read(rel)).matchAll(/codicon-([a-z0-9-]+)/g)) {
+        if (!m[1].startsWith('modifier-')) used.add(m[1]);
+      }
     }
     expect(used.size, '审计读到空＝下面每颗 has 断言全体恒真').toBeGreaterThan(10);
     const missing = [...used].filter((n) => !codiconCss.includes(`.codicon-${n}:before`));

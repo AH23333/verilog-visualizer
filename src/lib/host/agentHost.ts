@@ -12,6 +12,7 @@
 import type { HostId } from './host';
 import { HostUnsupported } from './host';
 import { rpc } from './vscodeHost';
+import { desktopAgentTestConnection, isDesktopShell } from './desktop';
 
 export type AgentBackend = 'mock' | 'aider' | 'claude' | 'opencode';
 
@@ -19,23 +20,27 @@ export interface AgentConfig {
   /** Aider: 模型名或本地端点（如 http://localhost:11434）；Claude: --model 旗（2026-11-23 起臂上真接） */
   model?: string | null;
   apiKey?: string | null;
-  /** 2026-11-23 用户报障②：自定义网关（claude 臂吃 ANTHROPIC_BASE_URL；其他后端不消费＝UI 只对 claude 摆出）。
+  /** 自定义网关：Claude 吃 ANTHROPIC_BASE_URL，opencode 吃 vv-custom provider 的 baseURL。
    *  null＝清（set_config merge 语义：缺席=继承、显式 null=清、有值=设）。 */
   baseUrl?: string | null;
+  /** 权限档名：Claude 六档；opencode 只认 default／bypassPermissions（完全访问仅限本工程）。
+   *  与 baseUrl 同颗 merge 语义：缺席＝继承、显式 null＝清；名单外值的回落由 Rust 决定。 */
+  permissionMode?: string | null;
   /** ⚠ 这里⛔ 有 `command`（R200／#139）：那颗会把线上来的一串送进 `spawn()` 的可执行位。
    *  两壳都关掉了这条路（扩展 `dispatch.ts` 拒、桌面 `agent.rs::set_config` 拒），
    *  类型上再留着＝给调用方一颗"能填而填了就报错"的键。要换路径：宿主进程环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN。 */
 }
 
 export type AgentEventType =
-  | 'text'        // 一段自由文本（流式增量）
-  | 'tool_use'    // 将要调用某工具（如 shell / file_edit）
-  | 'shell'       // 一次 shell 命令的执行结果
-  | 'file_edit'   // 改动了一个项目文件
-  | 'error'       // 运行出错
-  | 'done'        // 本轮结束
-  | 'approval'    // 权限问询（Agent 地基线：opencode permission.updated 的翻译形；交互归 approvalClient 同款浮卡）
-  | 'rewound';    // 回滚落定（批②第二块：opencode 会话 revert＋代码面恢复合并上屏；消费归检查点坞，⛔ run 流）
+  | 'text'          // 一段自由文本（流式增量）
+  | 'tool_use'      // 将要调用某工具（如 shell / file_edit）
+  | 'shell'         // 一次 shell 命令的执行结果
+  | 'file_edit'     // 改动了一个项目文件
+  | 'error'         // 运行出错
+  | 'done'          // 本轮结束
+  | 'approval'      // 权限问询（opencode permission.updated；交互归当前会话内审批卡）
+  | 'session-bound' // opencode 模型会话已选定；本地线程落绑定，⛔ 当助手正文
+  | 'rewound';      // 回滚落定（批②第二块：opencode 会话 revert＋代码面恢复合并上屏；消费归检查点坞，⛔ run 流）
 
 export interface AgentEvent {
   sessionId: string;
@@ -64,15 +69,32 @@ export interface AgentEvent {
   code?: { restored: number; removed: number }; // rewound（代码面恢复读数；缺席＝本会话档没碰盘）
   codeError?: string;   // rewound（代码面恢复失败——会话已退但代码没盖回，必须可读上屏）
   context?: string;     // error（'revert'＝会话回滚链路的失败——Rust 靠它清挂账，前端靠它指给回滚坞）
+  localThreadId?: string; // session-bound/rewound：本地会话身份，迟到事件不冒领别线程
+  ocSessionId?: string;   // session-bound/rewound/approval：opencode 模型会话身份
+}
+
+export interface AgentSessionBinding {
+  localThreadId: string;
+  sessionMode: 'new' | 'resume' | 'latest';
+  ocSessionId?: string;
 }
 
 export interface AgentHandlers {
   onEvent?: (e: AgentEvent) => void;
 }
 
+export interface AgentTestConnectionResult {
+  ok: boolean;
+  status?: number;
+  message?: string;
+  models?: string[];
+}
+
 export interface AgentHost {
   readonly id: HostId;
   configure(backend: AgentBackend, config: AgentConfig): Promise<void>;
+  /** 真实远端 HTTPS 连接测试；浏览器与 VS Code 扩展宿主没有该桌面能力。 */
+  testConnection(backend: AgentBackend, config: AgentConfig): Promise<AgentTestConnectionResult>;
   /** 跑一轮 agent：spawn 子进程、把 prompt 喂进去、流式事件经 onEvent 回传，结束后 Promise resolve。
    *  `context`（块⑤·工作现场随行）：结构化现场（当前文件/选区/工程树；Rust 侧补最近改动段）——
    *  整颗挂进 agentRun args 透传（protocol.rs/agent.rs 整颗 clone 链），opencode 臂的 sidecar
@@ -81,7 +103,7 @@ export interface AgentHost {
  *  「失败了」；调用方的 cancelled 脸自己画）。旧行为＝订阅等下一颗事件才摘，停止后永远
  *  不来事件＝调用方 `await` 悬挂到关窗（wb-found 34 号 P0-6）。
  *  `signal` 进场即 aborted＝一轮不起跑（F12·15 号档甲：rpc 不发＝后端零动作），当场 resolve。 */
-  run(prompt: string, handlers?: AgentHandlers, context?: unknown, signal?: AbortSignal): Promise<void>;
+  run(prompt: string, handlers?: AgentHandlers, context?: unknown, signal?: AbortSignal, binding?: AgentSessionBinding): Promise<void>;
 }
 
 // ── SPA 侧事件订阅：统一收口 push op:'agent' ──
@@ -104,10 +126,27 @@ export function onAgentEvent(cb: Sub): () => void {
   return () => { subs.delete(cb); };
 }
 
+// 配置变更只通知同窗各读取面刷新，不携带也不授予任何权限；权威状态仍由 Rust 按工程根保管。
+const agentConfigSubs = new Set<() => void>();
+export function onAgentConfigChanged(cb: () => void): () => void {
+  agentConfigSubs.add(cb);
+  return () => { agentConfigSubs.delete(cb); };
+}
+export function notifyAgentConfigChanged(): void {
+  for (const cb of [...agentConfigSubs]) cb();
+}
+
 let seq = 0;
 function newSessionId(): string {
   seq += 1;
   return `s${Date.now().toString(36)}${seq}`;
+}
+
+const runSessions = new WeakMap<AbortSignal, string>();
+
+/** 停止钮按 sessionId 收口真进程时取这颗身份；终态/取消/发话失败即摘，⛔ 误杀下一轮。 */
+export function agentSessionId(signal: AbortSignal | undefined): string | undefined {
+  return signal ? runSessions.get(signal) : undefined;
 }
 
 /** run 流的事件过滤（唯一主人）：本轮 sid 才收；**例外＝空 sid 的 error 放行**——
@@ -140,13 +179,23 @@ const vscodeAgentHost: AgentHost = {
   async configure(backend, config) {
     await rpc<void>('agentConfig', { backend, config });
   },
-  run(prompt, handlers, context, signal) {
+  async testConnection(backend, config) {
+    if (!isDesktopShell()) throw new HostUnsupported('testConnection', 'vscode');
+    return desktopAgentTestConnection(backend, config);
+  },
+  run(prompt, handlers, context, signal, binding) {
     const sessionId = newSessionId();
     return new Promise<void>((resolve, reject) => {
       // F12（15 号档甲·F12）：进场即 aborted＝监听挂在 abort 派发之后（DOM 语义：永不触发）＋
       // rpc 照发＝后端无头整轮跑完全程（文件真改、检查点真记），调用方屏上却报「已停止」。
       // 当场收口：不挂订阅、rpc 一发不出，resolve（「停了」不是「失败了」——与 onAbort 同口径）。
       if (signal?.aborted) { resolve(); return; }
+      if (signal) runSessions.set(signal, sessionId);
+      const finish = (): void => {
+        if (signal) runSessions.delete(signal);
+        off();
+        resolve();
+      };
       const off = onAgentEvent((e) => {
         if (!acceptsRunEvent(sessionId, e)) return;
         // F10（15 号档甲·路由）：空 sid 的 error 不再挑轮（R497「只投最新」闸已摘）——
@@ -157,13 +206,23 @@ const vscodeAgentHost: AgentHost = {
         // 的 .catch 与 ChatPanel 的 catch 同构：两头各双渲染）。失败的显示通道唯一＝事件流；
         // rpc 级失败（事件没进过流）才走下面 rpc 那支的 reject——那条路的 .catch 推 ⚠ 是它自己
         // 的单通道另一半。
-        if (e.type === 'done' || e.type === 'error') { off(); resolve(); }
+        if (e.type === 'done' || e.type === 'error') finish();
       });
       // P0-6：真中断的悬挂根——abort 当场摘订阅＋resolve（⛔ reject：「停了」不是「失败了」，
       // 调用方的 cancelled 脸自己画）；调用方 await 的 Promise 不再等下一颗事件才醒。
-      const onAbort = (): void => { off(); resolve(); };
+      const onAbort = (): void => { finish(); };
       signal?.addEventListener('abort', onAbort, { once: true });
-      rpc<void>('agentRun', { sessionId, prompt, ...(context === undefined ? {} : { context }) }).catch((err) => {
+      rpc<void>('agentRun', {
+        sessionId,
+        prompt,
+        ...(context === undefined ? {} : { context }),
+        ...(binding === undefined ? {} : {
+          localThreadId: binding.localThreadId,
+          sessionMode: binding.sessionMode,
+          ...(binding.ocSessionId ? { ocSessionId: binding.ocSessionId } : {}),
+        }),
+      }).catch((err) => {
+        if (signal) runSessions.delete(signal);
         signal?.removeEventListener('abort', onAbort);
         off();
         reject(err instanceof Error ? err : new Error(String(err)));
@@ -176,6 +235,7 @@ const vscodeAgentHost: AgentHost = {
 const browserAgentHost: AgentHost = {
   id: 'browser',
   configure() { return Promise.reject(new HostUnsupported('configure', 'browser')); },
+  testConnection() { return Promise.reject(new HostUnsupported('testConnection', 'browser')); },
   run() { return Promise.reject(new HostUnsupported('run', 'browser')); },
 };
 

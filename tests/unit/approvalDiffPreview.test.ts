@@ -5,17 +5,17 @@
  *  ① flatDiffLines／clipFlatDiff 纯算子（jsdiff 行级 parts 拍平——引擎仍唯一，本层⛔ 第二份 diff 实现）；
  *  ② diffOf 事件体形状守卫（diff 走**事件体独立键**，四态载荷：正常／新档／超帽／读不出／路径解析失败；
  *     认不出＝null ⛔ 假预览——factsOf 同款纪律：没有就是没有）；
- *  ③ 卡面接线钉：三态旗的诚实注进 detail（⛔ 静默——人不知道没看全就点头＝呈现不全的审批失效）、
- *     正常态出 data-vv-approval-diff 块、帽内明示句＋展开／收起回路、＋/− 行前缀；
+ *  ③ 接线钉：三态旗的诚实注进 detail（⛔ 静默——人不知道没看全就点头＝呈现不全的审批失效）、
+ *     AgentApprovalInbox 正常态出 data-vv-approval-diff 块、帽内明示句＋展开／收起回路、＋/− 行前缀；
  *  ④ en 键在册（i18n 完备性闸的抓漏位——表在 src/i18n/en.ts）。
  *
- * vitest 环境＝node（无 jsdom）⇒ DOM 行为走源码钉（approvalCardCollapse.test.ts 同款手法）；纯算子直跑。
+ * vitest 环境＝node（无 jsdom）⇒ React 接线走源码钉（approvalCardCollapse.test.ts 同款手法）；纯算子直跑。
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-// approvalClient 模块级 install*Dock 依赖 window/document——桩掉（approvalCardCollapse.test.ts 同款）
+// approvalClient 模块级 install*Dock 依赖 window——桩掉（approvalCardCollapse.test.ts 同款）
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: vi.fn() }));
 vi.mock('../../src/lib/host/desktop', () => ({
   desktopInvoke: vi.fn(() => Promise.resolve(null)),
@@ -123,18 +123,18 @@ describe('R491 §8.4-3 ③：卡面接线源码钉（数据走事件体 diff 键
     expect(src).toContain('diff: diff && diff.kind === \'diff\' ? diff : undefined,');
   });
   it('正常态出 diff 块：data-vv-approval-diff＋＋/− 行前缀＋帽内明示句＋展开回路', () => {
-    const src = read('src/lib/host/approvalClient.ts');
-    expect(src).toContain('const diffBlock = opts.diff ? buildDiffBlock(opts.diff) : null;');
-    expect(src).toContain('if (diffBlock) host.appendChild(diffBlock);');
-    expect(src).toContain('function buildDiffBlock(diff: DiffPreview): HTMLElement | null');
-    expect(src).toContain("wrap.setAttribute('data-vv-approval-diff', '1')");
-    expect(src).toContain("more.setAttribute('data-vv-approval-diff-more', '1')");
-    expect(src).toContain("row.textContent = (l.op === 'add' ? '+ ' : l.op === 'del' ? '- ' : '  ') + l.text;");
-    expect(src).toContain("capLine.textContent = t('改动预览（{add} 行新增、{del} 行删除）', { add, del });");
+    const src = read('src/app/AgentApprovalInbox.tsx');
+    expect(src).toContain('{record.opts.diff && <ApprovalDiff diff={record.opts.diff} />}');
+    expect(src).toContain('data-vv-approval-diff="1"');
+    expect(src).toContain('data-vv-approval-diff-more="1"');
+    expect(src).toContain("line.op === 'add' ? '+ ' : line.op === 'del' ? '- ' : '  '");
+    expect(src).toContain("t('改动预览（{add} 行新增、{del} 行删除）', { add, del })");
     expect(src).toContain("t('…另有 {n} 行未显示——展开 diff', { n: clip.hidden })");
-    expect(src).toContain('const clip = clipFlatDiff(lines);');
+    expect(src).toContain('const clip = useMemo(() => clipFlatDiff(lines), [lines]);');
+    expect(src).toContain('const shown = open ? lines : clip?.lines ?? lines;');
+    expect(src).toContain('aria-expanded={open}');
     // 纯算子接线：卡层⛔ 自拍平（jsdiff 拍平归 diffReview 纯逻辑层——diff 逻辑/渲染分家）
-    expect(src).toContain("import { flatDiffLines, clipFlatDiff, type FlatDiffLine } from '../../app/diffReview';");
+    expect(src).toContain("import { flatDiffLines, clipFlatDiff } from './diffReview';");
   });
   it('en 键在册（i18n 完备性闸的抓漏位）', () => {
     const en = read('src/i18n/en.ts');

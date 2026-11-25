@@ -23,7 +23,7 @@ vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
 vi.mock('../../src/app/CheckpointDock', () => ({ CheckpointDock: () => null }));
 vi.mock('../../src/app/threadStore', () => ({
-  aiThreadStorage: {},
+  aiThreadStorage: { getSessionBinding: vi.fn(async () => ({ localThreadId: 'default', sessionMode: 'latest' })), bindOcSession: vi.fn(async () => true) },
   subscribeAiThreadReset: () => () => {},
 }));
 vi.mock('../../src/app/ideBus', () => ({ requestIdeOpen: vi.fn() }));

@@ -92,3 +92,37 @@ describe('5b92277 同尺 ③：写面三处换臂接线钉（⛔ 静默重建回
     expect(sf, '缺席支＝建一张（FileNotFound／ENOENT 兜底两判）').toContain("code === 'FileNotFound' || /ENOENT|no such file/i.test(msg)");
   });
 });
+
+describe('编译配置保形补齐（ensureDirMeta）', () => {
+  it('缺席＝在调用方目录建最小表，只含 circuits/bindings', async () => {
+    const { ensureDirMeta } = await import('../../extension/src/sandboxFiles');
+    const uri = await ensureDirMeta(ctx(), 'src');
+    expect(String(uri?.path)).toContain('/src/.verilogviz.json');
+    expect(JSON.parse(await readDisk('src/.verilogviz.json'))).toEqual({ circuits: [], bindings: {} });
+  });
+
+  it('已有完整表＝零改写（用户字节原样）', async () => {
+    const raw = '{\n  "custom": {"keep": true},\n  "bindings": {"child": "child.v"},\n  "circuits": []\n}\n';
+    await stub.seedText(`${ROOT}/.verilogviz.json`, raw);
+    const { ensureDirMeta } = await import('../../extension/src/sandboxFiles');
+    expect(await ensureDirMeta(ctx(), '')).toBeNull();
+    expect(await readDisk('.verilogviz.json')).toBe(raw);
+  });
+
+  it('缺字段＝只补缺失项，未知字段与已有绑定不丢', async () => {
+    await stub.seedText(`${ROOT}/.verilogviz.json`, JSON.stringify({ custom: { keep: 1 }, bindings: { child: 'user/child.v' } }));
+    const { ensureDirMeta } = await import('../../extension/src/sandboxFiles');
+    await ensureDirMeta(ctx(), '');
+    expect(JSON.parse(await readDisk('.verilogviz.json'))).toEqual({
+      custom: { keep: 1 }, circuits: [], bindings: { child: 'user/child.v' },
+    });
+  });
+
+  it('坏表＝拒绝且盘字节原样，⛔ 静默重建', async () => {
+    const bad = '{broken';
+    await stub.seedText(`${ROOT}/.verilogviz.json`, bad);
+    const { ensureDirMeta } = await import('../../extension/src/sandboxFiles');
+    await expect(ensureDirMeta(ctx(), '')).rejects.toMatchObject({ code: 'HANDLER_ERROR' });
+    expect(await readDisk('.verilogviz.json')).toBe(bad);
+  });
+});

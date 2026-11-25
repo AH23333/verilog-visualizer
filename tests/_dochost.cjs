@@ -63,7 +63,7 @@ async function installFakeHost(page, seed) {
       Object.keys(mem).forEach((k) => delete mem[k]);
       Object.assign(mem, fs);
     };
-    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [], invokes: [], agentRuns: [] };
+    const hist = { reqs: [], reads: [], exports: [], tables: [], completes: [], edits: [], problems: [], outputs: [], docMessages: [], unknown: [], approvals: [], restores: [], invokes: [], agentRuns: [], agentConfigs: [], connectionTests: [], connectionTestCommands: [], agentStatuses: [] };
     // 批次⑪-a：__vvState 与 seed 同一颗对象——window.__vvState.capSources 运行时可拨，
     // 下面各 handler 现读的 s.* 跟着变（帽真值证人 r369 [s3] 用；⛔ 整颗换掉——换了 handler 读不到旧字段）。
     window.__vvState = s;
@@ -263,21 +263,43 @@ async function installFakeHost(page, seed) {
             return reply(m.id, { accepted: true });
           }
           if (m.method === 'agentConfig') {
-            // 后端/模型切换接受即生效（status 读数的 agent 段由 s.status 演——闸不验真切换语义，
-            // 只验调用面发了什么；真切换归 cargo 的 agent 测试与真机闸 r423）。
             hist.agentConfigs = (hist.agentConfigs || []).concat([m.args ?? {}]);
-            // 2026-11-23 点穿深巡补装：假宿主也演**回读面**——agentState 按 merge 语义演化
-            // （缺席=继承・显式 null=清・有值=设，与真宿主 agent.rs::set_config 同一把尺）。
-            // 此前 status 没 agent 段＝面板后端下拉永远 disabled、key/URL 行永远进不了 headless 活证。
-            s.agentState = s.agentState || { backend: 'mock', model: null, apiKeyPresent: false, baseUrl: null };
             const ac = m.args ?? {};
-            if (ac.backend) s.agentState.backend = String(ac.backend);
-            const cfg = ac.config;
-            if (cfg && typeof cfg === 'object') {
-              if ('model' in cfg) s.agentState.model = cfg.model == null ? null : String(cfg.model);
-              if ('apiKey' in cfg) s.agentState.apiKeyPresent = cfg.apiKey != null && String(cfg.apiKey).trim() !== '';
-              if ('baseUrl' in cfg) s.agentState.baseUrl = cfg.baseUrl == null ? null : String(cfg.baseUrl);
+            if (s.agentConfigError) return reply(m.id, null, String(s.agentConfigError));
+            const cfg = ac.config && typeof ac.config === 'object' ? ac.config : {};
+            const backend = ac.backend ? String(ac.backend) : String(s.agentState?.backend || 'mock');
+            // agentStates opts into the shared UI's per-backend memory fallback. An empty/null-only
+            // configure is a backend switch, not permission to leak the previous backend's config.
+            if (s.agentStates || s.agentStateByBackend) {
+              const states = s.agentStates || (s.agentStates = {});
+              const secrets = s.agentSecretsByBackend || (s.agentSecretsByBackend = {});
+              const next = states[backend]
+                ? Object.assign({ backend, model: null, apiKeyPresent: false, baseUrl: null }, states[backend], { backend })
+                : { backend, model: null, apiKeyPresent: false, baseUrl: null };
+              const meaningful = ['model', 'apiKey', 'baseUrl', 'permissionMode']
+                .some((key) => cfg[key] != null && String(cfg[key]).trim() !== '');
+              const switching = backend !== String(s.agentState?.backend || 'mock');
+              const explicitOnCurrent = !switching && ['model', 'apiKey', 'baseUrl']
+                .some((key) => Object.prototype.hasOwnProperty.call(cfg, key));
+              if (meaningful || explicitOnCurrent) {
+                if ('model' in cfg) next.model = cfg.model == null ? null : String(cfg.model);
+                if ('apiKey' in cfg) {
+                  const key = cfg.apiKey == null ? '' : String(cfg.apiKey);
+                  next.apiKeyPresent = key.trim() !== '';
+                  if (next.apiKeyPresent) secrets[backend] = key;
+                  else delete secrets[backend];
+                }
+                if ('baseUrl' in cfg) next.baseUrl = cfg.baseUrl == null ? null : String(cfg.baseUrl);
+              }
+              states[backend] = { model: next.model, apiKeyPresent: next.apiKeyPresent, baseUrl: next.baseUrl };
+              s.agentState = next;
+              return reply(m.id, null);
             }
+            s.agentState = s.agentState || { backend: 'mock', model: null, apiKeyPresent: false, baseUrl: null };
+            s.agentState.backend = backend;
+            if ('model' in cfg) s.agentState.model = cfg.model == null ? null : String(cfg.model);
+            if ('apiKey' in cfg) s.agentState.apiKeyPresent = cfg.apiKey != null && String(cfg.apiKey).trim() !== '';
+            if ('baseUrl' in cfg) s.agentState.baseUrl = cfg.baseUrl == null ? null : String(cfg.baseUrl);
             return reply(m.id, null);
           }
           if (m.method === 'status') {
@@ -287,15 +309,17 @@ async function installFakeHost(page, seed) {
             // 假宿主比真宿主瘦＝活档证的⛔ 是"宿主真交回的形状"（#129／822 那一族，⛔ 在这里第二遍犯）。
             // 2026-11-23 点穿深巡：默认形状补 agent 段（rows 抄 shared/agentBackends.json 真名册四颗・
             // available 全 true＝假环境都可试；backend/model/apiKeyPresent/baseUrl 吃 agentState 演化值）。
-            // s.status 整颗注入照旧可覆盖（r195 等老活验档形状零改动）。
-            const agentRows = [
+            // s.agentRows 只换名册，不盖掉动态 backend；s.status 整颗注入照旧可覆盖。
+            const agentRows = Array.isArray(s.agentRows) ? s.agentRows : [
               { id: 'mock', label: '罐头演示（mock）', bin: 'node', envKey: 'VV_NODE', available: true, why: '' },
               { id: 'aider', label: 'Aider', bin: 'aider', envKey: 'VV_AIDER_BIN', available: true, why: '' },
               { id: 'claude', label: 'Claude Code', bin: 'claude', envKey: 'VV_CLAUDE_BIN', available: true, why: '' },
               { id: 'opencode', label: 'opencode（Agent 地基线）', bin: 'opencode', envKey: 'VV_OPENCODE_BIN', available: true, why: '' },
             ];
             const ast = s.agentState || { backend: 'mock', model: null, apiKeyPresent: false, baseUrl: null };
-            return reply(m.id, Object.assign({ shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0, projectRoot: '/fake/project', projectRootSource: 'launchedWith', agent: Object.assign({ backend: ast.backend, model: ast.model, apiKeyPresent: ast.apiKeyPresent, baseUrl: ast.baseUrl, rows: agentRows }) }, s.status || {}));
+            const out = Object.assign({ shell: 'desktop', gatesPresent: true, bridgeListening: false, pendingApprovals: 0, projectRoot: '/fake/project', projectRootSource: 'launchedWith', agent: Object.assign({ backend: ast.backend, model: ast.model, apiKeyPresent: ast.apiKeyPresent, baseUrl: ast.baseUrl, rows: agentRows }) }, s.status || {});
+            hist.agentStatuses = (hist.agentStatuses || []).concat([out.agent]);
+            return reply(m.id, out);
           }
           if (m.method === 'publishProblems') { hist.problems.push(args.items || []); return reply(m.id, null); }
           if (m.method === 'appendOutput') { hist.outputs.push(String(args.text || '')); return reply(m.id, null); }
@@ -422,6 +446,12 @@ async function installFakeHost(page, seed) {
           // 块④：模型名册补握（真身＝Rust 单例里 ready 名册段的缓存；假宿主由 s.ocModels 喂——
           // 没喂＝sidecarUp:false 全空，与真壳「sidecar 没在跑」同形）
           if (cmd === 'agent_oc_models') { hist.invokes.push({ cmd, args: a || {} }); return Promise.resolve(s.ocModels || { models: [], defaultModel: '', modelsError: '', sidecarUp: false }); }
+          if (cmd === 'agent_test_connection' || cmd === 'agent_oc_test_connection') {
+            hist.connectionTests = (hist.connectionTests || []).concat([a || {}]);
+            hist.connectionTestCommands = (hist.connectionTestCommands || []).concat([cmd]);
+            if (s.connectionTestError) return Promise.reject(new Error(String(s.connectionTestError)));
+            return Promise.resolve(s.connectionTestResult || { ok: true, message: 'Connected', models: [] });
+          }
           hist.invokes.push({ cmd, args: a || {} });
           return Promise.resolve();
         } },

@@ -3,6 +3,7 @@
  * Home/DocApp ⛔ 自行拼字符串调这颗方法（调用面漂移＝桌面壳静默 404）。
  */
 import { rpc } from './vscodeHost';
+import type { AgentBackend, AgentConfig, AgentTestConnectionResult } from './agentHost';
 // 解耦刀2：五颗 dock/ingress 装配归位 src/app/hostDockBoot.ts（桥层反向 import 消费层＝depgraph 实测 2 环病根；「模块加载即装」纪律由 boot 聚合器承接，防漏装面改由三窗接线钉＋反钉看住）。
 
 /** R172：两颗列表都带"一共几颗/帽有没有咬下去"。⚠ 页面那句"共 {n} 份""只读出前 {m} 份"只许读这两颗键，
@@ -98,7 +99,7 @@ export interface AuditReadout { ready: boolean; pending: number; lost: number; l
  *    `apiKeyPresent` 只说"填了没有"——密钥原值⛔ 上屏也⛔ 进账（与 `argsDigest` 同一条底线）。
  */
 export interface AgentRowReadout { id: string; label: string; bin: string; envKey: string; available: boolean; why: string }
-export interface AgentReadout { backend: string; model: string | null; apiKeyPresent: boolean; baseUrl?: string | null; rows: AgentRowReadout[] }
+export interface AgentReadout { backend: string; model: string | null; apiKeyPresent: boolean; baseUrl?: string | null; permissionMode?: string | null; rows: AgentRowReadout[] }
 
 export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListening: boolean, pendingApprovals: number, override?: OverlayReadout, grants?: GrantsReadout, audit?: AuditReadout, agent?: AgentReadout,
   /** R200／#157：现在开的**哪颗目录**（桌面＝生效工程根・扩展壳＝工作区文件夹），两壳同键各报自己的真值。 */
@@ -416,6 +417,11 @@ export interface TermOpenReceipt { id: number; pid: number; cols: number; rows: 
 export interface TermReadReceipt { data: string; from: number; to: number; exited: boolean; exitCode?: number; lost?: { from: number; to: number } }
 /** list 的一颗会话（R457 瘦身＝{id, exited}＋Windows 遥测——**凭证⛔ 进名单**，own_session 硬话）。 */
 export interface TermSessionRow { id: number; exited: boolean; emitted?: number; supTotal?: number }
+export interface TermEnableReceipt { enabled: boolean }
+
+export function bridgeTermEnable(): Promise<TermEnableReceipt> {
+  return rpc<TermEnableReceipt>('termControl', { op: 'enable' });
+}
 
 /** 开会话（cols/rows 缺省不交＝宿主 80×24，夹界 [2,400]×[2,200]；帽 TERM_SESSION_CAP 在宿主）。 */
 export function bridgeTermOpen(opts?: { cols?: number; rows?: number }): Promise<TermOpenReceipt> {
@@ -511,21 +517,47 @@ export function desktopInvoke<T = void>(name: string, args?: Record<string, unkn
   return tauri?.core?.invoke?.(name, args ?? {}) ?? Promise.resolve(undefined);
 }
 
+/** 远端连接测试必须经 desktopInvoke；缺桥、undefined 或非法回包一律失败，不能伪装成功。 */
+export async function desktopAgentTestConnection(
+  backend: AgentBackend,
+  config: AgentConfig,
+): Promise<AgentTestConnectionResult> {
+  try {
+    const result = await desktopInvoke<AgentTestConnectionResult>('agent_test_connection', { backend, config });
+    if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean'
+      || (result.status !== undefined && (!Number.isInteger(result.status) || result.status < 0 || result.status > 599))
+      || (result.message !== undefined && typeof result.message !== 'string')
+      || (result.models !== undefined && (!Array.isArray(result.models) || result.models.some((id) => typeof id !== 'string')))) {
+      throw new Error('invalid connection result');
+    }
+    return {
+      ok: result.ok,
+      ...(result.status === undefined ? {} : { status: result.status }),
+      ...(result.message === undefined ? {} : { message: result.message }),
+      ...(result.models === undefined ? {} : { models: result.models }),
+    };
+  } catch {
+    throw new Error('桌面连接测试桥不可用或返回无效结果');
+  }
+}
+
 /**
  * F6（15 号档甲·诊断）：`agent_oc_abort` 的诚实回执面。旧形（AIPanel 内联
  * `desktopInvoke('agent_oc_abort').then(() => true)`）两处穿谎：桥不在（VS Code webview 误载/
  * 浏览器预览）＝desktopInvoke 静默 resolve undefined → then 恒真＝「回执非真杀」诊断线整段打穿
  * （屏上没谎，诊断编了一个 killed）；桥在但 invoke 面缺（core.invoke 不是函数）＝同一条静默路。
  * 修法＝回执三态归一成 boolean，判据在通道本身：invoke 面不在/调用失败＝false（没杀成就是没杀
- * 成，⛔ 装杀成）；真 resolve＝true。`__TAURI__` 只许这颗主人摸（R166 同款纪律；desktopSetZoom
+ * 成，⛔ 装杀成）；只认后端 literal true（命令受理≠目标已死）。sessionId 缺场也回 false，
+ * ⛔ 把前端脱订阅当成整颗后端的停止回执。`__TAURI__` 只许这颗主人摸（R166 同款纪律；desktopSetZoom
  * 先例：专用桌面操作收口成具名函数，⛔ 调用点各自摸桥）。
  */
-export async function desktopAgentAbort(): Promise<boolean> {
+export async function desktopAgentAbort(sessionId?: string): Promise<boolean> {
+  if (!sessionId) return false;
   try {
     const invoke = (window as any).__TAURI__?.core?.invoke;
     if (typeof invoke !== 'function') return false;
-    await invoke('agent_oc_abort', {});
-    return true;
+    const killed = await invoke('agent_oc_abort', { sessionId });
+    return killed === true;
   } catch {
     return false;
   }

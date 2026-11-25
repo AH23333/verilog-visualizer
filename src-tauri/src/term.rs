@@ -375,6 +375,72 @@ fn terminal_enabled(root: &Path) -> bool {
     crate::protocol::raw_vv_setting(root, "terminal.enabled").and_then(|v| v.as_bool()).unwrap_or(false)
 }
 
+const TERMINAL_SETTING: &str = "terminal.enabled";
+
+fn terminal_setting_values(table: &serde_json::Map<String, Value>) -> [Option<&Value>; 4] {
+    let vv = table.get("verilogViz").and_then(Value::as_object);
+    [
+        table.get(TERMINAL_SETTING),
+        table.get("verilogViz.terminal.enabled"),
+        vv.and_then(|v| v.get(TERMINAL_SETTING)),
+        vv.and_then(|v| v.get("terminal")).and_then(Value::as_object).and_then(|v| v.get("enabled")),
+    ]
+}
+
+fn terminal_setting_value(table: &serde_json::Map<String, Value>) -> Option<&Value> {
+    terminal_setting_values(table).into_iter().flatten().next()
+}
+
+fn parse_terminal_settings(src: &str) -> Result<Value, String> {
+    serde_json::from_str(&crate::protocol::strip_jsonc(src.trim_start_matches('\u{feff}')))
+        .map_err(|e| errf("VALUE_REJECTED", format!("工程 .vscode/settings.json 不是合法 JSONC：{e}")))
+}
+
+fn enable_terminal(root: &Path, args: &Value) -> Result<Value, String> {
+    if !root.is_absolute() || !root.is_dir() {
+        return Err(errf("BAD_REQUEST", "termControl 启用终端：当前工程根不是盘上的绝对目录"));
+    }
+    if args.as_object().is_some_and(|o| o.keys().any(|key| key != "op")) {
+        return Err(errf("BAD_ARGS", "termControl 启用终端只收 op：路径与值都由宿主固定，⛔ 前端指定"));
+    }
+    let _guard = crate::protocol::CONFIG_WRITE_LOCK.lock().unwrap();
+    let path = root.join(".vscode").join("settings.json");
+    crate::protocol::refuse_link_escape(root, &path, "termControl", "写", true)?;
+    let current = match std::fs::read_to_string(&path) {
+        Ok(src) => src,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            format!("{{\n  \"{}.{}\": true\n}}\n", "verilogViz", TERMINAL_SETTING)
+        }
+        Err(e) => return Err(errf("HANDLER_ERROR", format!("工程 .vscode/settings.json 读不动：{e}"))),
+    };
+    let parsed = parse_terminal_settings(&current)?;
+    let table = parsed.as_object()
+        .ok_or_else(|| errf("VALUE_REJECTED", "工程 .vscode/settings.json 顶层要对象——⛔ 覆盖"))?;
+    for value in terminal_setting_values(table).into_iter().flatten() {
+        if value.as_bool().is_none() {
+            return Err(errf("VALUE_REJECTED", "工程 .vscode/settings.json 的 terminal.enabled 要布尔——⛔ 覆盖"));
+        }
+    }
+    let next = crate::protocol::splice_setting_text(&current, TERMINAL_SETTING, &json!(true))?;
+    let verified = parse_terminal_settings(&next)?;
+    let verified = verified.as_object()
+        .ok_or_else(|| errf("HANDLER_ERROR", "启用终端：改完的设置顶层不是对象——没写"))?;
+    if !terminal_setting_value(verified).and_then(Value::as_bool).unwrap_or(false) {
+        return Err(errf("HANDLER_ERROR", "启用终端：设置写进去后读不回 true——没写"));
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| errf("HANDLER_ERROR", format!("工程 .vscode 目录建不动：{e}")))?;
+    }
+    crate::protocol::refuse_link_escape(root, &path, "termControl", "写", true)?;
+    crate::snapshots::atomic_write(&path, next.as_bytes())
+        .map_err(|e| errf("HANDLER_ERROR", format!("工程 .vscode/settings.json 写不动：{e}")))?;
+    if !terminal_enabled(root) {
+        return Err(errf("HANDLER_ERROR", "启用终端：设置已落盘，但终端门读回仍是关——没假报成功"));
+    }
+    Ok(json!({ "enabled": true }))
+}
+
 fn arg_u16(args: &Value, key: &str, default: u16, lo: u16, hi: u16) -> Result<u16, String> {
     match args.get(key) {
         None => Ok(default),
@@ -411,9 +477,10 @@ fn own_session(id: u64, args: &Value) -> Result<std::sync::Arc<TermSession>, Str
 }
 
 /// `termControl`（deskLocal 一颗臂——dispatch 只加这一行；op 分派全在这）：
-/// open {cols?,rows?}→{id,token,…} / write {id,token,data} / read {id,token,since} / resize {id,token,cols,rows} /
-/// close {id,token} / interrupt {id,token} / list。开/写/关三族记审计（ref＝`term#<id>`；写入只记字节数——
-/// 内容是用户 shell 的私密通道）。RT-32②：token＝归属凭证（open 回包唯一来路，⛔ 进账/事件/list）。
+/// open {cols?,rows?}→{id,token,…} / enable→{enabled} / write {id,token,data} / read {id,token,since} /
+/// resize {id,token,cols,rows} / close {id,token} / interrupt {id,token} / list。开/写/关三族记审计
+/// （ref＝`term#<id>`；写入只记字节数——内容是用户 shell 的私密通道）。RT-32②：token＝归属凭证
+/// （open 回包唯一来路，⛔ 进账/事件/list）。
 pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
     let op = args.get("op").and_then(|v| v.as_str()).unwrap_or("");
     let t0 = std::time::Instant::now();
@@ -424,6 +491,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
             None, "user", "ui");
     };
     match op {
+        "enable" => enable_terminal(root, args),
         "open" => {
             if !terminal_enabled(root) {
                 return Err(errf("ALLOW_CLOSED", "终端默认关——工程设置 `verilogViz.terminal.enabled: true` 显式开（shell 是任意进程执行面，这门要人亲手开）"));
@@ -578,7 +646,7 @@ pub(crate) fn term_control(root: &Path, args: &Value) -> Result<Value, String> {
             #[cfg(not(windows))]
             return Err(errf("UNSUPPORTED", "终端只长在 Windows 桌面壳"));
         }
-        _ => Err(errf("BAD_ARGS", format!("termControl 不认的 op：{op}（词表＝open/write/read/resize/close/list/interrupt）"))),
+        _ => Err(errf("BAD_ARGS", format!("termControl 不认的 op：{op}（词表＝enable/open/write/read/resize/close/list/interrupt）"))),
     }
 }
 
@@ -846,6 +914,122 @@ mod tests {
         std::fs::write(root.join(".vscode/settings.json"), "{ broken").unwrap();
         let e2 = term_control(&root, &json!({ "op": "open" })).unwrap_err();
         assert!(e2.contains("ALLOW_CLOSED"), "坏档⛔ 当开：{e2}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn term_enable_creates_missing_settings() {
+        let root = fresh_root("enable-missing");
+        let path = root.join(".vscode/settings.json");
+        assert!(!path.exists());
+        let out = term_control(&root, &json!({ "op": "enable" })).unwrap();
+        assert_eq!(out, json!({ "enabled": true }));
+        assert!(terminal_enabled(&root));
+        let parsed = parse_terminal_settings(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(terminal_setting_value(parsed.as_object().unwrap()), Some(&json!(true)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn term_enable_then_open_uses_the_new_gate() {
+        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let root = fresh_root("enable-open");
+        term_control(&root, &json!({ "op": "enable" })).unwrap();
+        let (id, tok) = open(&root);
+        term_control(&root, &json!({ "op": "close", "id": id, "token": tok })).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn term_enable_rejects_bad_json_without_overwriting() {
+        for src in ["{ broken", "", "[1,2]", "null", "\"text\""] {
+            let root = fresh_root("enable-bad-json");
+            let path = root.join(".vscode/settings.json");
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, src).unwrap();
+            let e = term_control(&root, &json!({ "op": "enable" })).unwrap_err();
+            assert!(e.starts_with("[API_VALUE_REJECTED]"), "{src:?} ⇒ {e}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), src);
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
+
+    #[test]
+    fn term_enable_rejects_non_boolean_values_without_overwriting() {
+        for bad in [json!("true"), json!(1), json!({}), json!([]), Value::Null] {
+            for src in [
+                format!(r#"{{"terminal.enabled":{bad},"editor.fontSize":18}}"#),
+                format!(r#"{{"verilogViz.terminal.enabled":{bad},"editor.fontSize":18}}"#),
+                format!(r#"{{"verilogViz":{{"terminal.enabled":{bad},"keep":true}},"editor.fontSize":18}}"#),
+                format!(r#"{{"verilogViz":{{"terminal":{{"enabled":{bad}}},"keep":true}},"editor.fontSize":18}}"#),
+            ] {
+                let root = fresh_root("enable-type");
+                let path = root.join(".vscode/settings.json");
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(&path, &src).unwrap();
+                let e = term_control(&root, &json!({ "op": "enable" })).unwrap_err();
+                assert!(e.starts_with("[API_VALUE_REJECTED]"), "{src} ⇒ {e}");
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), src);
+                let _ = std::fs::remove_dir_all(&root);
+            }
+        }
+    }
+
+    #[test]
+    fn term_enable_preserves_other_settings_and_jsonc_shape() {
+        let root = fresh_root("enable-preserve");
+        let path = root.join(".vscode/settings.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let src = "\u{feff}{\r\n  // keep this comment\r\n  \"editor.fontSize\": 18,\r\n  \"custom.keep\": { \"x\": 1 },\r\n  \"verilogViz\": {\r\n    \"agent\": { \"allowShell\": false },\r\n    \"terminal\": { \"enabled\": false },\r\n  },\r\n}\r\n";
+        std::fs::write(&path, src).unwrap();
+        term_control(&root, &json!({ "op": "enable" })).unwrap();
+        let next = std::fs::read_to_string(&path).unwrap();
+        assert!(next.starts_with('\u{feff}'));
+        assert!(next.contains("// keep this comment"));
+        assert!(next.contains("\r\n"));
+        let parsed = parse_terminal_settings(&next).unwrap();
+        assert_eq!(parsed["editor.fontSize"], json!(18));
+        assert_eq!(parsed["custom.keep"]["x"], json!(1));
+        assert_eq!(parsed["verilogViz"]["agent"]["allowShell"], json!(false));
+        assert_eq!(parsed["verilogViz"]["terminal"]["enabled"], json!(true));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn term_enable_inserts_setting_without_dropping_existing_keys() {
+        let root = fresh_root("enable-insert");
+        let path = root.join(".vscode/settings.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let src = "{\n  // keep this comment\n  \"editor.fontSize\": 18,\n  \"custom.keep\": { \"x\": 1 },\n}\n";
+        std::fs::write(&path, src).unwrap();
+        term_control(&root, &json!({ "op": "enable" })).unwrap();
+        let next = std::fs::read_to_string(&path).unwrap();
+        assert!(next.contains("// keep this comment"));
+        let parsed = parse_terminal_settings(&next).unwrap();
+        assert_eq!(parsed["editor.fontSize"], json!(18));
+        assert_eq!(parsed["custom.keep"]["x"], json!(1));
+        assert_eq!(terminal_setting_value(parsed.as_object().unwrap()), Some(&json!(true)));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn term_enable_rejects_caller_paths_and_values() {
+        let root = fresh_root("enable-fixed-path");
+        let path = root.join(".vscode/settings.json");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let src = r#"{"editor.fontSize":18}"#;
+        std::fs::write(&path, src).unwrap();
+        for args in [
+            json!({ "op": "enable", "path": "../outside/settings.json" }),
+            json!({ "op": "enable", "root": "../outside" }),
+            json!({ "op": "enable", "value": true }),
+        ] {
+            let e = term_control(&root, &args).unwrap_err();
+            assert!(e.starts_with("[API_BAD_ARGS]"), "{e}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), src);
+        }
+        assert!(!terminal_enabled(&root));
         let _ = std::fs::remove_dir_all(&root);
     }
 

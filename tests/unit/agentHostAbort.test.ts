@@ -22,7 +22,7 @@ class FakeWindow extends EventTarget {
 }
 (globalThis as { window?: unknown }).window = new FakeWindow();
 
-import { getAgentHost, type AgentEvent } from '../../src/lib/host/agentHost';
+import { agentSessionId, getAgentHost, type AgentEvent } from '../../src/lib/host/agentHost';
 import { rpc } from '../../src/lib/host/vscodeHost';
 
 const rpcMock = vi.mocked(rpc);
@@ -33,7 +33,7 @@ function pushAgentEvent(e: AgentEvent): void {
   (globalThis as { window: EventTarget }).window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'agent', event: e } }));
 }
 
-beforeEach(() => { rpcMock.mockClear(); });
+beforeEach(() => { rpcMock.mockReset(); rpcMock.mockResolvedValue(undefined); });
 
 describe('agentHost.run：中断悬挂根＋空 sid error 定向（R497 P0-6）', () => {
   it('① abort＝订阅当场摘＋Promise resolve（旧行为：悬挂——永远不来事件＝永远不醒）', async () => {
@@ -76,6 +76,28 @@ describe('agentHost.run：中断悬挂根＋空 sid error 定向（R497 P0-6）'
     pushAgentEvent({ sessionId: sidOf(2), type: 'done' });
     await pLate;
     expect(gotLate.map((e) => e.type), '迟到轮只收自己的事件').toEqual(['done']);
+  });
+
+  it('⑤ 在飞轮持有与 RPC 相同的 sessionId；终态、取消、发话失败都摘映射', async () => {
+    const host = await getAgentHost();
+    const ctrl = new AbortController();
+    const p = host.run('hi', undefined, undefined, ctrl.signal);
+    const sid = sidOf(0);
+    expect(agentSessionId(ctrl.signal)).toBe(sid);
+    pushAgentEvent({ sessionId: sid, type: 'done' });
+    await p;
+    expect(agentSessionId(ctrl.signal)).toBeUndefined();
+
+    const ctrl2 = new AbortController();
+    const p2 = host.run('hi2', undefined, undefined, ctrl2.signal);
+    ctrl2.abort();
+    await p2;
+    expect(agentSessionId(ctrl2.signal)).toBeUndefined();
+
+    rpcMock.mockRejectedValueOnce(new Error('rpc down'));
+    const ctrl3 = new AbortController();
+    await expect(host.run('hi3', undefined, undefined, ctrl3.signal)).rejects.toThrow('rpc down');
+    expect(agentSessionId(ctrl3.signal)).toBeUndefined();
   });
 
   it('④ 进场即 aborted（15 号档甲·F12）：rpc 一枪未发＝后端零动作（旧行为：监听挂在 abort 派发之后永不触发＋rpc 照发＝无头整轮跑完全程）', async () => {

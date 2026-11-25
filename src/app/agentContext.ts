@@ -17,6 +17,7 @@
  * （生产＝AIPanel 递 bridgeChildrenOf，单测＝假树），node vitest 直跑。
  */
 import { isExcludedDirName, SCAN_DEPTH } from '../../shared/projectScan';
+import credentialFiles from '../../shared/credentialFiles.json';
 import { currentFocus, type FocusInfo, type FocusSelection } from './workbenchFocus';
 
 /* ── 预算帽（§11.2 全表的前端半）── */
@@ -50,11 +51,63 @@ export interface ContextTree {
   truncatedBy: 'files' | 'dirs' | 'depth' | null;
 }
 
+export interface AgentContextRef {
+  path: string;
+  kind: 'file' | 'dir';
+}
+
 export interface AgentContextPayload {
   focus: { path: string; selection: FocusSelection | null } | null;
   tree: ContextTree | null;
+  /** 用户显式点名的文件/目录；只传根相对路径，不在这里读内容。 */
+  refs?: AgentContextRef[];
   /** Rust agent_oc 补的段（影子 diff 摘要）——前端⛔ 填（它摸不着 git）。 */
   recentChanges?: string;
+}
+
+/** 显式引用帽：每轮 prompt 最多带 20 颗（⛔ 把整棵工程伪装成用户引用）。 */
+export const AGENT_CONTEXT_REF_CAP = 20;
+
+const CREDENTIAL_EXACT = new Set(credentialFiles.exact);
+const CREDENTIAL_PREFIXES = credentialFiles.prefixes;
+const CREDENTIAL_SUFFIXES = credentialFiles.suffixes;
+
+/** 末段凭据档判（与 shared/credentialFiles.json 同表；大小写不敏）。 */
+function isCredentialRefPath(path: string): boolean {
+  const base = (path.split('/').pop() ?? '').toLowerCase();
+  return CREDENTIAL_EXACT.has(base)
+    || CREDENTIAL_PREFIXES.some((prefix) => base.startsWith(prefix))
+    || CREDENTIAL_SUFFIXES.some((suffix) => base.endsWith(suffix));
+}
+
+/**
+ * 用户显式引用归一（纯函数）：根相对、正斜杠、最多 20 颗、path+kind 去重。
+ * 非法项逐颗跳过且绝不抛；绝对路径/盘符/父目录跳转/.git/.vv/凭据档一律拒。
+ */
+export function normalizeAgentContextRefs(input: unknown): AgentContextRef[] {
+  if (!Array.isArray(input)) return [];
+  const refs: AgentContextRef[] = [];
+  const seen = new Set<string>();
+  for (const item of input) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const rawPath = (item as { path?: unknown }).path;
+    const kind = (item as { kind?: unknown }).kind;
+    if (typeof rawPath !== 'string' || (kind !== 'file' && kind !== 'dir')) continue;
+    const path = rawPath.trim().replace(/\\/g, '/');
+    // 根相对＝不打头斜杠（UNC 也在此拒）、无盘符、无父目录段；点段可归一掉。
+    if (!path || path.startsWith('/') || /^[A-Za-z]:/.test(path) || /[\u0000-\u001f\u007f\u2028\u2029]/.test(path)) continue;
+    const segments = path.split('/').filter((segment) => segment !== '' && segment !== '.');
+    if (segments.length === 0 || segments.some((segment) => segment === '..')) continue;
+    if (segments.some((segment) => segment.toLowerCase() === '.git' || segment.toLowerCase() === '.vv')) continue;
+    const normalizedPath = segments.join('/');
+    if (/^[A-Za-z]:/.test(normalizedPath) || isCredentialRefPath(normalizedPath)) continue;
+    const key = `${kind}\u0000${normalizedPath}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    refs.push({ path: normalizedPath, kind });
+    if (refs.length >= AGENT_CONTEXT_REF_CAP) break;
+  }
+  return refs;
 }
 
 /** childrenOf 回包的最小形状（结构兼容——QuickOpenChildren 同族）。 */

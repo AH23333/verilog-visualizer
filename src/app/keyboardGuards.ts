@@ -8,7 +8,7 @@
  * window capture 先于一切消费者执行，defaultPrevented 此刻恒假，「已被消费」判不到，
  * 只能判先验事实（谁报到过）。
  * 报到点：CommandPalette（cmdk 内建 Esc ⛔ 挂自己监听——只报到）/SettingsWorkbench/
- * StatusBell/QuickInputLayer/ContextMenu/approvalClient（审批卡）/CheckpointDialog/
+ * StatusBell/QuickInputLayer/ContextMenu/TitleBar 下拉（会话内审批与回溯不报到）/
  * TitleBar 下拉（R561・开＝报到关＝销账：此前缺席＝开着设置面按一颗 Esc，下拉与设置页一起没了）；
  * 守卫点：各消费者自己的 Esc 监听——escBelongsTo(self)（最顶报到者是我自己）才动手，
  * 更上层后开者＝让路。台账按报到序维护模态序：palette（Radix modal 挡外点）→

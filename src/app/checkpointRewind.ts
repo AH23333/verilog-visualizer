@@ -20,6 +20,17 @@ export interface TruncateOut {
   cut: boolean;
 }
 
+/** 迟到回滚只许落回发起它的会话；旧事件缺身份字段时仍按本地会话收口。 */
+export function checkpointEventBelongsToConversation(
+  event: { localThreadId?: string; ocSessionId?: string },
+  binding: { localThreadId: string; ocSessionId?: string },
+  selectedLocalThreadId: string,
+): boolean {
+  return selectedLocalThreadId === binding.localThreadId
+    && (!event.localThreadId || event.localThreadId === binding.localThreadId)
+    && (!binding.ocSessionId || !event.ocSessionId || event.ocSessionId === binding.ocSessionId);
+}
+
 /**
  * 把线程截到「第 ordinal 条用户消息之前」（ordinal 1 基；与服务端 revert 的用户消息序号同一颗）。
  * 非法 ordinal（<1）与「数不到第 N 条」都交 cut:false——⛔ 硬截＝把整段历史误杀。

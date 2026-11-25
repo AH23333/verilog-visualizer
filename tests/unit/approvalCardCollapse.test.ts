@@ -1,8 +1,8 @@
 /**
  * 安全插单闸：审批卡折展——「呈现不全＝审批失效」。
  *  ① collapseDetail 纯算子：短正文原样（null）、超帽露头＋没显示字数；
- *  ② 卡面接线钉：collapseDetail 真被消费＋「另有 N 字未显示」明示句＋点开看全的钮（data-vv-approval-more）
- *     ＋展开给收起回路＋aria-expanded 真态；
+ *  ② AgentApprovalInbox 接线钉：collapseDetail 真被消费＋「另有 N 字未显示」明示句＋点开看全的钮
+ *     （data-vv-approval-more）＋展开给收起回路＋aria-expanded 真态；
  *  ③ 口径钉：en 键在册＋exec 产源供**全量**（RT-01/02 红队套件：shared/approvalFacts.ts 的
  *     slice(0,160) 已撤——掐在产源＝恶意尾巴出票外；截断只许留在本卡显示层〔collapseDetail〕，
  *     且一律「到达什么显什么＋超帽必明示」）。
@@ -11,7 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-// approvalClient 模块级 install*Dock 依赖 window/document（searchLogic 档头在案的同一颗雷）——桩掉
+// approvalClient 模块级 install*Dock 依赖 window（searchLogic 档头在案的同一颗雷）——桩掉
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: vi.fn() }));
 vi.mock('../../src/lib/host/desktop', () => ({
   desktopInvoke: vi.fn(() => Promise.resolve(null)),
@@ -41,21 +41,22 @@ describe('审批卡折展①：collapseDetail 纯算子', () => {
   });
 });
 
-describe('审批卡折展②：卡面接线源码钉', () => {
+describe('审批卡折展②：AgentApprovalInbox 接线源码钉', () => {
   const read = (p: string): string => {
     const f = join(__dirname, '..', '..', p);
     expect(existsSync(f), `文件缺席：${p}`).toBe(true);
     return readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
   };
-  it('showApprovalCard 真走 collapseDetail＋余量明示句＋看全钮＋收起回路＋aria 真态', () => {
-    const src = read('src/lib/host/approvalClient.ts');
-    expect(src).toContain('const collapsed = collapseDetail(opts.detail);');
+  it('AgentApprovalInbox 真走 collapseDetail＋余量明示句＋看全钮＋收起回路＋aria 真态', () => {
+    const src = read('src/app/AgentApprovalInbox.tsx');
+    expect(src).toContain('const collapsed = collapseDetail(record.opts.detail, APPROVAL_DETAIL_CAP);');
     expect(src).toContain("t('…另有 {n} 字未显示——点开看全', { n: collapsed.hidden })");
-    expect(src).toContain("data-vv-approval-more");
+    expect(src).toContain('data-vv-approval-more="1"');
     expect(src).toContain("t('（收起）')");
-    expect(src).toContain("more.setAttribute('aria-expanded', String(open))");
-    // 折起态 tail 恒 display:none（没显示的绝不假装在场）
-    expect(src).toContain('tail.style.display = open ? \'\' : \'none\'');
+    expect(src).toContain('aria-expanded={detailOpen}');
+    expect(src).toContain('onClick={() => setDetailOpen((value) => !value)}');
+    // 折起态只露头；展开后才渲染完整正文（没显示的绝不假装在场）。
+    expect(src).toContain("collapsed && !detailOpen ? `${collapsed.head}…` : record.opts.detail");
   });
   it('en 键在册（F3 闸抓漏登记）', () => {
     const en = read('src/i18n/en.ts');

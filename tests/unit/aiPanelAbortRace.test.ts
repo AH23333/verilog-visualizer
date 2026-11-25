@@ -11,7 +11,9 @@
  *    在窗内 abort——证人＝「host.run 未被调（agentRun rpc 零次）＋生成器零帧收场」。
  * @vitest-environment node
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 vi.mock('../../src/lib/host/vscodeHost', () => ({ rpc: vi.fn(async () => undefined) }));
 
@@ -27,7 +29,7 @@ vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
 vi.mock('../../src/app/CheckpointDock', () => ({ CheckpointDock: () => null }));
 vi.mock('../../src/app/threadStore', () => ({
-  aiThreadStorage: {},
+  aiThreadStorage: { getSessionBinding: vi.fn(async () => ({ localThreadId: 'default', sessionMode: 'latest' })), bindOcSession: vi.fn(async () => true) },
   subscribeAiThreadReset: () => () => {},
 }));
 vi.mock('../../src/app/ideBus', () => ({ requestIdeOpen: vi.fn() }));
@@ -53,13 +55,14 @@ class FakeWindow extends EventTarget {
 (globalThis as { window?: unknown }).window = new FakeWindow();
 
 import { agentAdapterRun } from '../../src/app/AIPanel';
+import { createAgentStopController } from '../../src/app/useAgentStop';
 import { rpc } from '../../src/lib/host/vscodeHost';
-import { desktopInvoke } from '../../src/lib/host/desktop';
+import { desktopAgentAbort } from '../../src/lib/host/desktop';
 import type { AgentEvent } from '../../src/lib/host/agentHost';
 import type { ChatModelRunResult, ThreadUserMessage } from '@assistant-ui/react';
 
 const rpcMock = vi.mocked(rpc);
-const ocAbortMock = vi.mocked(desktopInvoke);
+const ocAbortMock = vi.mocked(desktopAgentAbort);
 /** 第 i 轮 run 的 sessionId（rpc('agentRun', { sessionId, … }) 落账里读——sid 是 host 内部生成的）。 */
 const sidOf = (i: number): string => (rpcMock.mock.calls[i]?.[1] as { sessionId?: string } | undefined)?.sessionId ?? '';
 
@@ -79,9 +82,13 @@ function userMsg(text: string): ThreadUserMessage {
   };
 }
 
-function startRun(text: string, signal: AbortSignal): AsyncGenerator<ChatModelRunResult, void> {
+function startRun(
+  text: string,
+  signal: AbortSignal,
+  stop = createAgentStopController(),
+): AsyncGenerator<ChatModelRunResult, void> {
   const msg = userMsg(text);
-  return agentAdapterRun({ messages: [msg], runConfig: {}, abortSignal: signal, context: {}, unstable_getMessage: () => msg });
+  return agentAdapterRun({ messages: [msg], runConfig: {}, abortSignal: signal, context: {}, unstable_getMessage: () => msg }, undefined, stop);
 }
 
 /** 取一帧 yield（done 即抛——next().value 的联合型含 TReturn=void，这里只要 yield 帧，窄化靠
@@ -104,10 +111,14 @@ async function drainComplete(gen: AsyncGenerator<ChatModelRunResult, void>): Pro
 }
 
 beforeEach(() => {
-  rpcMock.mockClear();
-  ocAbortMock.mockClear();
+  rpcMock.mockReset().mockResolvedValue(undefined);
+  ocAbortMock.mockReset().mockResolvedValue(false);
   collectMock.mockReset();
   enabledMock.mockReset().mockReturnValue(true);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内取消＝一枪未发）', () => {
@@ -118,7 +129,7 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     const ctrl = new AbortController();
     const gen = startRun('hi', ctrl.signal);
     const first = gen.next();
-    expect(collectMock, '生成器已泊进采集窗（F1 的病窗）').toHaveBeenCalled();
+    await vi.waitFor(() => expect(collectMock, '生成器已泊进采集窗（F1 的病窗）').toHaveBeenCalled());
     ctrl.abort(); // 取消落在窗口内——旧实现从这里开始无头跑全程
     release();    // 采集返回
     const r = await first;
@@ -151,6 +162,55 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     expect(fin.content?.[0]).toMatchObject({ type: 'text' });
   });
 
+  it('⑤ 真运行中取消＝把当前 host.run 的 sessionId 原样交给停止桥；killed 才进入 stopped', async () => {
+    collectMock.mockResolvedValue(undefined);
+    ocAbortMock.mockResolvedValueOnce(true);
+    const stop = createAgentStopController();
+    const ctrl = new AbortController();
+    const gen = startRun('stop me', ctrl.signal, stop);
+    await nextFrame(gen);
+    const sid = sidOf(0);
+    ctrl.abort();
+    const r = await gen.next();
+    expect(r.done).toBe(true);
+    expect(ocAbortMock).toHaveBeenCalledTimes(1);
+    expect(ocAbortMock).toHaveBeenCalledWith(sid);
+    expect(stop.getState().phase, '只有 killed 回执允许 stopped').toBe('stopped');
+  });
+
+  it('⑥ false＝no-channel 未确认，不能把本地 cancelled 画成「已停止」', async () => {
+    collectMock.mockResolvedValue(undefined);
+    ocAbortMock.mockResolvedValueOnce(false);
+    const stop = createAgentStopController();
+    const ctrl = new AbortController();
+    const gen = startRun('stop me', ctrl.signal, stop);
+    await nextFrame(gen);
+    ctrl.abort();
+    expect((await gen.next()).done).toBe(true);
+    expect(stop.getState()).toMatchObject({ phase: 'unconfirmed', reason: 'no-channel' });
+    expect(stop.canSend(), '后台可能仍在跑＝禁止再发一轮').toBe(false);
+  });
+
+  it('⑦ 回执悬挂超过 2 秒＝timeout 未确认，保留同一 session 可重试', async () => {
+    vi.useFakeTimers();
+    collectMock.mockResolvedValue(undefined);
+    ocAbortMock.mockReturnValueOnce(new Promise<boolean>(() => {}));
+    const stop = createAgentStopController();
+    const ctrl = new AbortController();
+    const gen = startRun('stop me', ctrl.signal, stop);
+    await nextFrame(gen);
+    const sid = sidOf(0);
+    ctrl.abort();
+    const ending = gen.next();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await ending).done).toBe(true);
+    expect(stop.getState()).toMatchObject({ phase: 'unconfirmed', reason: 'timeout', sessionId: sid });
+    ocAbortMock.mockResolvedValueOnce(true);
+    await stop.stop();
+    expect(ocAbortMock.mock.calls.map(([id]) => id)).toEqual([sid, sid]);
+    expect(stop.getState().phase).toBe('stopped');
+  });
+
   it('④ 不 abort 的正常轮：事件进块＋complete 收口（F1 前置检查只拦 aborted，⛔ 伤正常路）', async () => {
     collectMock.mockResolvedValue(undefined);
     const ctrl = new AbortController();
@@ -167,5 +227,15 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     expect(fin.status?.type).toBe('complete');
     expect(fin.content).toEqual([{ type: 'text', text: 'hello' }]);
     expect(ocAbortMock, '正常轮不碰 agent_oc_abort').not.toHaveBeenCalled();
+  });
+
+  it('⑧ 停止脸由共享回执状态驱动：cancelled 本身不再冒充已停止，未确认可重试', () => {
+    const src = readFileSync(join(__dirname, '../../src/app/AIPanel.tsx'), 'utf8').replace(/\r\n/g, '\n');
+    const badge = src.slice(src.indexOf('function StoppedBadge'), src.indexOf('function EmptyRunningHint'));
+    expect(badge, 'killed 才允许显示已停止').toContain("stop.phase === 'stopped'");
+    expect(badge, '本地 cancelled 不是进程死亡回执').not.toContain("st?.reason === 'cancelled'");
+    expect(src, '未确认明确上屏').toContain('t(AGENT_STOP_UNCONFIRMED)');
+    expect(src, '保留重试停止动作').toContain('t(AGENT_STOP_RETRY)');
+    expect(src, '重试仍走同一共享 controller').toContain('agentStop.controller.stop()');
   });
 });

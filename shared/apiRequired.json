@@ -169,6 +169,40 @@
       "seq": "number"
     }
   },
+  "tauriCommands": {
+    "agent_test_connection": {
+      "required": [
+        "backend",
+        "config"
+      ],
+      "argTypes": {
+        "backend": "string",
+        "config": "object",
+        "config.model": [
+          "string",
+          "null"
+        ],
+        "config.apiKey": [
+          "string",
+          "null"
+        ],
+        "config.baseUrl": [
+          "string",
+          "null"
+        ],
+        "config.permissionMode": [
+          "string",
+          "null"
+        ]
+      },
+      "result": {
+        "ok": "boolean",
+        "status": "number",
+        "message": "string",
+        "models": "string[]"
+      }
+    }
+  },
   "mcp": {
     "sys.describeTool": [
       "tool"

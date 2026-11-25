@@ -8,11 +8,13 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { projectRoot } from './dispatch';
-import { bindingsForFile } from './sandboxFiles';
-import { parseVerilogModules } from './verilogParseLite';
+import { bindingsForFile, completeFromHits, ensureDirMeta, pathRel } from './sandboxFiles';
+import { sanitizeRel } from './projectStore';
+import { parseVerilogInstances, parseVerilogModules } from './verilogParseLite';
 import { t } from './i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { findVerilogUris, isVerilogPath, rootRel } from './verilogDomain';
 import { buildClosure, closureSignature, type CompileJob } from '../../shared/compileClosure';
+import type { BindingHit } from '../../shared/bindingsLayer';
 import { hostState } from './hostState';   // X9：面板在场闸（panelOpen 唯一主人）
 
 /**
@@ -63,6 +65,51 @@ export async function closureOf(context: vscode.ExtensionContext, entry: vscode.
     entryBase: path.basename(entry.fsPath),
     t,
   });
+}
+
+/** 编译入口专用：先保形补齐入口目录表，再把可自动同名的缺失绑定逐层补齐。纯 `closureOf` 仍保持只读。 */
+async function closureForCompile(context: vscode.ExtensionContext, entry: vscode.Uri): Promise<CompileJob> {
+  const root = projectRoot(context);
+  let entryRel: string;
+  try { entryRel = sanitizeRel(toRel(root, entry)); }
+  catch { return closureOf(context, entry); }                 // 根外/非法实参 ⛔ 自动写盘，仍交严格闭包如实报错
+  const dir = entryRel.includes('/') ? entryRel.slice(0, entryRel.lastIndexOf('/')) : '';
+  await ensureDirMeta(context, dir);
+  let job = await closureOf(context, entry);
+  const hasMissing = (): boolean => !!job.bindingErrors?.some((e) => e.includes('[BINDING_MISSING]'));
+  if (!hasMissing() || !vscode.workspace.isTrusted) return job;
+
+  const defs = await scanDefs();
+  // 每轮至少新增一条绑定；300 轮与现有实例枚举预算同尺，环/重复解析不会把编译泵挂死。
+  for (let pass = 0; pass < 300 && hasMissing(); pass++) {
+    const hits: BindingHit[] = [];
+    for (const f of job.files) {
+      for (const inst of new Set(parseVerilogInstances(f.content))) {
+        if (inst === job.topModule) continue;
+        const def = defs.get(inst);
+        if (!def) continue;
+        let file: string;
+        try { file = sanitizeRel(pathRel(root, def)); }
+        catch { continue; }
+        if (file === entryRel) continue;                      // 与既有 materialize 同判：⛔ 把入口自己录成部件
+        hits.push({ ctx: f.name, name: inst, file });
+      }
+    }
+    if (!hits.length) break;
+    const byHost = new Map<string, BindingHit[]>();
+    for (const hit of hits) {
+      const hostHits = byHost.get(hit.ctx) || [];
+      hostHits.push(hit);
+      byHost.set(hit.ctx, hostHits);
+    }
+    let written = 0;
+    for (const [hostRel, hostHits] of byHost) {
+      written += (await completeFromHits(context, hostRel, hostHits)).length;
+    }
+    if (!written) break;                                       // 已有用户绑定／坏记录 ⇒ 不覆写，余下错误照实上报
+    job = await closureOf(context, entry);
+  }
+  return job;
 }
 
 /** 相邻两次同一错误集不重复弹窗（保存自动重编译的刷屏守卫） */
@@ -133,7 +180,7 @@ async function runCompilePump(context: vscode.ExtensionContext, ensurePanel: Ens
     while (pumpQueue.length) {
       const req = pumpQueue.shift()!;
       try {
-        const job = await closureOf(context, req.entry);
+        const job = await closureForCompile(context, req.entry);
         lastJob = { entry: req.entry, closurePaths: new Set(job.files.map((f) => f.name.toLowerCase())), refs: new Set(job.bindingRefs || []) };
         const panel = await ensurePanel(context);
         // X17：指纹闸——同面板＋同指纹（与已上屏那张全同）＝零重推（⛔ 惊动画布）。

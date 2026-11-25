@@ -1,7 +1,7 @@
 // Agent 地基线·批②块⑥ 闸门 r431：**真中断**——停止钮接 agent_oc_abort（事件到屏到手）。
 //
-// 为什么要有这颗：「停止」此前只停显示（abortSignal 断在渲染层，子进程照跑）；块⑥把停止钮
-// 接到真杀通道（opencode 臂），并让「停了的轮」在流里可读（runtime cancelled 徽章）。
+// 为什么要有这颗：「停止」此前只停显示（abortSignal 断在渲染层，子进程照跑）；现在停止钮
+// 按当前 sessionId 请求宿主终止进程，并让「停了的轮」在流里可读（runtime cancelled 徽章）。
 // 纯逻辑无可测件（全是 IO 壳＋runtime 原生件）——本闸量「点了停止 ⇒ invoke 真发＋徽章真亮＋
 // 轮真收口（Send 复归、下一句发得出）」。
 //
@@ -13,7 +13,7 @@
 // 反向自证杠杆（摘掉必须红）：
 //  · 摘掉 adapter 的 abort 监听（wake?.()）⇒ [1] 红（泊住的生成器看不见取消——徽章永不到场，
 //    runtime 只在 yield 间查 aborted，dist 实读 L953-962）；
-//  · 摘掉监听的 desktopInvoke('agent_oc_abort') ⇒ [1] 红（invoke 没落账）；
+//  · 摘掉监听的 desktopAgentAbort(sessionId) ⇒ [1] 红（invoke 没落账或号码不相等）；
 //  · 摘掉 StoppedBadge ⇒ [1] 红（徽章锚不在）。
 
 const { spawn } = require('child_process');
@@ -59,6 +59,8 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     });
     await UI.boot(page, APP_URL, { marker: 'a.card' });
     await page.waitForSelector('[data-workbench-ai-panel] textarea', { timeout: 15000 });
+    if (!(await page.$('[data-workbench-ai-stop]'))) ok('[0] 空闲态不摆停止钮');
+    else bad('[0] 空闲态停止钮', '停止钮在首轮前就已挂载');
 
     // ── [1] 发话（假宿主挂住）⇒ Cancel ⇒ invoke 落账＋徽章＋Send 复归 ──────────
     await page.evaluate(() => {
@@ -69,8 +71,11 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
       [...document.querySelectorAll('[data-workbench-ai-panel] button')].find((b) => /发送|Send/.test(b.textContent || '')).click();
     });
     await page.waitForFunction(() => window.__vvHost.hist.agentRuns.length >= 1, { timeout: 8000 });
-    // Cancel 钮（running 才画——debug-stop 图标那颗）
-    await page.waitForSelector('[data-workbench-ai-panel] .codicon-debug-stop', { timeout: 8000 });
+    // Cancel 钮（running 才画——有文字标签，不只一颗图标）
+    await page.waitForSelector('[data-workbench-ai-stop]', { timeout: 8000 });
+    const stopText = (await page.textContent('[data-workbench-ai-stop]')) || '';
+    if (stopText.includes('停止')) ok('[1a] 真运行中才出现带「停止」文字的钮', stopText.trim());
+    else bad('[1a] 停止钮文字', JSON.stringify(stopText));
     await page.evaluate(() => {
       const icon = document.querySelector('[data-workbench-ai-panel] .codicon-debug-stop');
       (icon.closest('button') || icon).click();
@@ -81,10 +86,14 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     const s1 = await page.evaluate(() => ({
       badge: document.querySelector('[data-workbench-ai-stopped]')?.textContent || '',
       abortInvoked: window.__vvHost.hist.invokes.some((i) => i.cmd === 'agent_oc_abort'),
+      abortSessionId: window.__vvHost.hist.invokes.find((i) => i.cmd === 'agent_oc_abort')?.args?.sessionId || '',
+      runSessionId: window.__vvHost.hist.agentRuns[0]?.sessionId || '',
     }));
-    if (s1.abortInvoked && s1.badge.includes('已停止')) {
+    if (s1.abortInvoked && s1.abortSessionId === s1.runSessionId && s1.badge.includes('已停止')) {
       ok('[1] 点 Cancel ⇒ agent_oc_abort 落账＋⏹ 徽章上屏（runtime 标 cancelled）');
     } else bad('[1] 真中断两件齐', JSON.stringify(s1));
+    await page.waitForFunction(() => !document.querySelector('[data-workbench-ai-stop]'), { timeout: 8000 });
+    ok('[1b] 取消后停止钮卸载，不再常显');
 
     // ── [2] 再发一句 ⇒ 发得出（轮真收口不是装收）＋done 推回收尾（⛔ 留挂着的轮出闸） ──
     await page.evaluate(() => {
@@ -102,8 +111,8 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     }
     if (s2 >= 2 && sid2) ok('[2] 停止后再发 ⇒ 发得出（agentRuns 第 2 颗在账）＋done 推回收尾');
     else bad('[2] 停止后再发', `agentRuns=${s2}`);
-    // ⚠ 观察项（不在判）：Cancel 钮在首次取销后**常显**（assistant-ui composer.canCancel 卡真——
-    //   语义未查清，功能无碍：再发正常、徽章正常、done 正常；记 §13.5 偏差，留作后续刀）。
+    await page.waitForFunction(() => !document.querySelector('[data-workbench-ai-stop]'), { timeout: 8000 });
+    ok('[2b] done 后停止钮再次卸载');
 
     // ── [3] 卫生 ────────────────────────────────────────────────────────────
     if (perr.length === 0 && net.length === 0) ok('[3] 卫生：无 pageerror / 无 ≥400');

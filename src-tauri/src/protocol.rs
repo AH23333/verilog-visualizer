@@ -1235,6 +1235,7 @@ fn write_json(root: &Path, path: &Path, value: &Value) -> Result<(), String> {
 /// 持锁线程 panic 后档已 atomic 落成一致形状，续跑安全）。⛔ 进快照网（用户手编档不配 20 版复制）。
 /// 锁序：CONFIG 与 TABLE/SNAP 零互调（这四臂从不碰 write_json）——若将来互调，须把 CONFIG 排进
 /// "TABLE → SNAP → append.lock → OS" 的既有恒定序之前并把此句改口。
+pub(crate)
 static CONFIG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 static TABLE_WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -1574,6 +1575,7 @@ pub(crate) fn fold_vv_settings(raw: &Value) -> (Value, Vec<Value>) {
 /// 只给 `.vscode/settings.json` 用——那颗档的**格式主人是编辑器**，VS Code 天天写注释进去；
 /// 工程自己那两份（`.vv/api.json`／`.vv/api.grants.json`）规矩由本项设定＝严格 JSON（CONFIG_PROTOCOL §9.1）。
 /// 按状态机走而⛔ 正则替换：`"url": "http://x"` 里那两颗 `/` 一旦被当注释咬掉，交回的就不是用户写的那颗值。
+pub(crate)
 fn strip_jsonc(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let mut chars = src.chars().peekable();
@@ -1873,6 +1875,7 @@ fn setting_value_span(src: &str, key: &str) -> Option<(usize, usize)> {
 /// 把 settings.json 原文改成「key = norm」那一颗的新形状——**保形**：注释/尾逗号/BOM/换行风格都⛔ 动，
 /// 只动那颗值的跨度；四种形状都不在场才在顶层 `{` 后插一行平名形（②——折叠里排①之后，
 /// 而插入前提恰是①不在场，所以它就是生效的那颗）。
+pub(crate)
 fn splice_setting_text(src: &str, key: &str, norm: &Value) -> Result<String, String> {
     let literal = serde_json::to_string(norm)
         .map_err(|e| errf("HANDLER_ERROR", format!("updateConfig：值序列化失败: {e}")))?;
@@ -2608,15 +2611,25 @@ fn put_bindings_in_dir(root: &Path, dir_rel: &str, entries: &[(String, String)])
     Ok(Some(bindings_diff_string(dir_rel, &before, &after)))
 }
 
-/// `ensureDirMeta` 的桌面镜像（sandboxFiles.ts:193）：`dir_rel` 层表**缺席才建**
-/// `{circuits:[],bindings:{}}`（已有＝一颗不碰，手编内容珍贵 ⛔ 覆盖）。fs.duplicateFolder 的副本落表支用。
+/// `ensureDirMeta` 的桌面镜像：`dir_rel` 层表缺席时建 `{circuits:[],bindings:{}}`；
+/// 已有表只补缺失的两颗字段，用户其余内容保留（编译入口也走这颗，⛔ 整表替换）。
 pub(crate) fn ensure_dir_meta(root: &Path, dir_rel: &str) -> Result<(), String> {
     let _table = table_write_guard();   // H1a：在场检查＋落表同一临界区（读判与写之间别枪插进来）
     let table = root.join(meta_path(dir_rel));
-    if table.exists() {
-        return Ok(());
+    let mut obj = read_table_for_write(&table, "绑定表补字段")?;
+    let Some(fields) = obj.as_object_mut() else {
+        return Err(errf("HANDLER_ERROR", "绑定表补字段：目录层表不是 JSON 对象"));
+    };
+    let mut changed = !table.exists();
+    if !fields.contains_key("circuits") {
+        fields.insert("circuits".to_string(), json!([]));
+        changed = true;
     }
-    write_json(root, &table, &json!({ "circuits": [], "bindings": {} }))
+    if !fields.contains_key("bindings") {
+        fields.insert("bindings".to_string(), json!({}));
+        changed = true;
+    }
+    if changed { write_json(root, &table, &obj) } else { Ok(()) }
 }
 
 /// 往某张目录层表**合并一条**绑定：值交**根相对**名，内部按本层相对化（＝扩展壳 `setBindingInDir` 那颗）。
@@ -6885,6 +6898,8 @@ pub(crate) struct ClosureJob {
     pub binding_errors: Vec<String>,
     /// 每颗已读文件（含合成体）里 parseVerilogInstances 见过的实例名（去重保序）＝物化那半颗的口粮
     pub inst_names: Vec<String>,
+/// 实例名连同宿主文档（含合成体）保序——自动补齐时各写回各自宿主目录，不串目录。
+    pub inst_entries: Vec<(String, String)>,
     /// 本轮闭包真实落盘读的次数（dfa0d54 桌面镜像的读数钉出口：defCache 后每颗实档每轮 1 次；
     /// 消费面零成本——⛔ 上 mcp 回包，只供钉与将来诊断）。
     pub reads: usize,
@@ -6940,6 +6955,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
     let mut part_cache: HashMap<String, Option<String>> = HashMap::new();
     let mut reads: usize = 0;
     let mut inst: Vec<String> = Vec::new();
+    let mut inst_entries: Vec<(String, String)> = Vec::new();
     let mut entry_text = String::new();                 // R482 镜像（r19 E1）：入口正文按「这一项就是入口」取（`item.name == entry`），
                                                         // ⛔ `is_empty()` 真值性——空入口会被第一颗依赖正文顶替 ⇒ 顶层名选错（JS 正本已修，Rust 镜像漏跟）。
     let mut entry_read = false;                         // 入口那颗到底读成功没有——空文件＝读成功而正文为空
@@ -6962,7 +6978,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
         };
         files.push((item.name.clone(), content.clone()));
         if item.name == entry { entry_text = content.clone(); }   // R482 镜像（r19 E1）：JS `if (item.name === entry)` 同形——⛔ is_empty 真值性
-        for i in &instances { if !inst.contains(i) { inst.push(i.clone()); } }
+        for i in &instances { if !inst.contains(i) { inst.push(i.clone()); } inst_entries.push((item.name.clone(), i.clone())); }
         let ovs_dir = dir_rel_of(&item.owner_rel);
         let ovs = bind_cache.entry(ovs_dir).or_insert_with(|| {
             let d = dir_rel_of(&item.owner_rel);
@@ -7049,7 +7065,7 @@ pub(crate) fn closure_job(root: &Path, entry: &str) -> ClosureJob {
         parse_verilog_modules(&entry_text).first().cloned()
             .unwrap_or_else(|| strip_verilog_ext_of(entry.rsplit('/').next().unwrap_or(&entry)))
     };
-    ClosureJob { files, top_module, binding_errors, inst_names: inst, reads }
+    ClosureJob { files, top_module, binding_errors, inst_names: inst, inst_entries, reads }
 }
 
 /// 空串折「无」（引擎那句"该文件内定义的是：{defs}"的 `|| t('无')` 兜底）。
@@ -7118,6 +7134,11 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
     let raw_doc = str_of(args.get("doc").unwrap_or(&Value::Null));
     let doc_rel = api_rel(&raw_doc)?;
     let dir = dir_rel_of(&doc_rel);
+// 编译前端专用：只保形补齐入口目录表，不扫定义/不写绑定；路径仍只有 `doc` 一颗实参。
+    if args.get("configOnly").and_then(Value::as_bool) == Some(true) {
+        ensure_dir_meta(root, &dir)?;
+        return Ok(json!({ "done": [] }));
+    }
     let recorded = bindings_chain(root, &doc_rel);
     let mut done: Vec<String> = Vec::new();
     let mut diffs: Vec<String> = Vec::new();   // 裁断 2026-11-08：每条固化各一颗 diff，收尾合一一颗明细行
@@ -7153,19 +7174,25 @@ pub(crate) fn materialize_bindings_at(root: &Path, push: &dyn Fn(&str), args: Va
         }
     } else {
         let job = closure_job(root, &doc_rel);   // 顺带收它的悬空判（UNRESOLVED_RECORD 族＝同一份引擎判据）
-        let mut inst = job.inst_names;
+        let inst_entries = job.inst_entries;
         let top_module = job.top_module;
         dangling = job.binding_errors.iter()
             .filter(|e| e.starts_with("[BINDING_UNRESOLVED_RECORD]"))
             .cloned()
             .collect();
-        inst.retain(|i| *i != top_module);                       // 顶层名⛔ 当实例固化
-        let defs = scan_defs(root);
-        for n in &inst {
-            if recorded.contains_key(n.as_str()) || recorded.contains_key(format!("{doc_rel}{KEY_SEP}{n}").as_str()) { continue; }
-            let Some((_, def_rel)) = defs.iter().find(|(m, _)| m == n) else { continue };
-            if def_rel == &doc_rel { continue; }                  // ⛔ 把自己录成部件
-            if let Some(d) = set_binding_in_dir(root, &dir, &format!("{}{KEY_SEP}{n}", rel_from(&dir, &doc_rel)), def_rel)? { diffs.push(d); }
+let defs = scan_defs(root);
+        for (host_rel, n) in inst_entries {
+            if n == top_module{
+                continue;
+            }                       // 顶层名⛔ 当实例固化
+        let host_dir = dir_rel_of(&host_rel);
+            let host_recorded = bindings_chain(root, &host_rel);
+            if host_recorded.contains_key( n .as_str())
+                || host_recorded.contains_key(format!("{host_rel}{KEY_SEP}{n}").as_str()) { continue; }
+            let Some((_, def_rel)) = defs.iter().find(|(m, _)| m == & n) else { continue };
+            if def_rel == &host_rel { continue; }                  // ⛔ 把宿主自己录成部件
+              // 依赖可能位于另一目录：绑定写回它自己的宿主目录，下一轮闭包才看得见。
+            if let Some(d) = set_binding_in_dir(root, &host_dir, &format!("{}{KEY_SEP}{n}", rel_from(&host_dir, &host_rel)), def_rel)? { diffs.push(d); }
             done.push(format!("{n} → {}", def_rel.rsplit('/').next().unwrap_or(def_rel)));
         }
     }
@@ -10113,7 +10140,7 @@ fn dispatch(root: &Path, method: &str, args: Value, push: &dyn Fn(&str), fx: &Sp
         // **字节**存进撤销包（`.vv/undo-batch/<id>/<rel>`——⛔ 受 KEEP 剪枝），这颗臂按回包
         // batchId 逐档盖回（盖回这枪自己走网＝撤销错了还能再退）。
         "undoReplaceBatch" => crate::search::undo_replace_batch(root, &args),
-        // P5-7：集成终端（term.rs 一颗臂全收——open/write/read/resize/close/list 走 op 分派；默认关＝
+// P5-7：集成终端（term.rs 一颗臂全收——enable/open/write/read/resize/close/list/interrupt 走 op 分派；默认关＝
         // verilogViz.terminal.enabled 闸；字节透传 base64，⛔ UTF-8 假设）。
         "termControl" => crate::term::term_control(root, &args),
         // 缺陷二（2026-11-07）：剪贴板读文本一条 RPC——WebView2 的 clipboard-read 权限提示挂约 5 分钟
@@ -14921,8 +14948,15 @@ mod materialize_tests {
         let table: Value = serde_json::from_str(&fs::read_to_string(root.join(META_FILE)).unwrap()).unwrap();
         assert_eq!(table["bindings"]["top.v::Sub1"], json!("lib/sub1.v"), "已录入那条一颗字节没动");
         assert_eq!(table["bindings"]["top.v::Sub2"], json!("Sub2.v"));
-        assert_eq!(table["bindings"]["top.v::Inner"], json!("Inner.v"));
-        assert_eq!(table["bindings"].as_object().unwrap().len(), 3);
+let lib_table: Value =
+            serde_json::from_str(&fs::read_to_string(root.join("lib").join(META_FILE)).unwrap())
+                .unwrap();
+        assert_eq!(
+            lib_table["bindings"]["sub1.v::Inner"],
+            json!("../Inner.v"),
+            "跨目录依赖写回 lib 自己的表"
+        );
+        assert_eq!(table["bindings"].as_object().unwrap().len(), 2);
         assert_eq!(pushes.into_inner().len(), 1);
         let _ = fs::remove_dir_all(&root);
     }
@@ -15001,6 +15035,67 @@ mod materialize_tests {
         assert!(missing.starts_with("[API_BAD_ARGS]"), "缺 doc＝形状闸拦：{missing}");
         let nf = materialize_bindings_at(&root, &|_| {}, json!({ "doc": "gone.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap_err();
         assert!(nf.starts_with("[API_NOT_FOUND]"), "读不到要说读不到：{nf}");
+        let _ = fs::remove_dir_all(&root);
+    }
+#[test]
+    fn ensure_dir_meta_merges_only_missing_fields() {
+        let root = temp_root("ensure-merge");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(
+            root.join("src").join(META_FILE),
+            r#"{"custom":{"keep":1},"bindings":{"child":"child.v"}}"#,
+        )
+        .unwrap();
+        ensure_dir_meta(&root, "src").unwrap();
+        let table: Value =
+            serde_json::from_str(&fs::read_to_string(root.join("src").join(META_FILE)).unwrap())
+                .unwrap();
+        assert_eq!(table["custom"], json!({"keep":1}), "用户私货不能丢");
+        assert_eq!(
+            table["bindings"],
+            json!({"child":"child.v"}),
+            "旧绑定不能覆写"
+        );
+        assert_eq!(table["circuits"], json!([]), "只补缺失字段");
+        let once = fs::read(root.join("src").join(META_FILE)).unwrap();
+        ensure_dir_meta(&root, "src").unwrap();
+        assert_eq!(
+            fs::read(root.join("src").join(META_FILE)).unwrap(),
+            once,
+            "完整表再次 ensure＝零改写"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn materialize_config_only_ensures_table_without_binding_scan_or_push() {
+        let root = temp_root("config-only");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::write(
+            root.join("src/top.v"),
+            "module top(); child u0(); endmodule\n",
+        )
+        .unwrap();
+        fs::write(root.join("src/child.v"), "module child(); endmodule\n").unwrap();
+        let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
+        let out = materialize_bindings_at(
+            &root,
+            &sink,
+            json!({ "doc": "src/top.v", "configOnly": true }),
+            (crate::gates::SUBJECT_DESKTOP, "ui"),
+        )
+        .unwrap();
+        assert_eq!(out, json!({"done":[]}), "configOnly 不固化绑定");
+        let table: Value =
+            serde_json::from_str(&fs::read_to_string(root.join("src").join(META_FILE)).unwrap())
+                .unwrap();
+        assert_eq!(
+            table,
+            json!({"circuits":[],"bindings":{}}),
+            "只在入口目录建最小表"
+        );
+        assert!(pushes.into_inner().is_empty(), "只补配置不能谎报绑定变更");
         let _ = fs::remove_dir_all(&root);
     }
 }

@@ -7,7 +7,7 @@
 //  · 仿真控制/导出/复制到沙盒归画布内工具条与扩展命令；
 //  · 配置归 contributes.configuration：启动拉一次 getConfig，configChanged 推送后重拉。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Cpu, TriangleAlert, ArrowLeft } from 'lucide-react';
+import { Cpu, TriangleAlert, ArrowLeft, Files } from 'lucide-react';
 import Canvas from '../components/Canvas';
 import type { CanvasHandle } from '../components/Canvas';
 import ContextMenu from '../components/ContextMenu';
@@ -60,7 +60,7 @@ function postCanvasAck(reply: CanvasAck): void {
  * 菜单（文件▸设置 Mod+,）与活动栏齿轮菜单——⛔ 浮球/浮钮回潮。独立页不传＝两脸照旧
  * （活闸 boot marker settings-entry 与 tauriMirror 的 agent-entry 源钉两不误）。
  */
-export default function CanvasApp({ paneActive, embedded = false, compileNonce }: { paneActive?: boolean; embedded?: boolean; compileNonce?: number } = {}) {
+export default function CanvasApp({ paneActive, embedded = false, compileNonce, onOpenSourcePicker }: { paneActive?: boolean; embedded?: boolean; compileNonce?: number; onOpenSourcePicker?: () => void } = {}) {
   const theme = useVscodeTheme();
   const canvasRef = useRef<CanvasHandle>(null);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
@@ -536,7 +536,9 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
             <div style={{ opacity: 0.15, display: 'flex' }}>
               {compiling
                 ? <Cpu size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />
-                : <TriangleAlert size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
+                : errorCount
+                  ? <TriangleAlert size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />
+                  : <Files size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
             </div>
             <div className="text-base font-medium" style={{ color: 'var(--text)' }}>
               {compiling ? t('正在编译…（画布暂显上一份电路）') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
@@ -552,6 +554,13 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce }
                     : t('从左侧工程文件（或 Ctrl+P 快开）选一份 Verilog 源码点「编译并查看电路」，电路会显示在这里。')
                   : t('在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。')}
             </div>
+            {onOpenSourcePicker && !selfSrc && !compiling && !errorCount && (
+              <button type="button" data-testid="canvas-open-source" onClick={onOpenSourcePicker}
+                className="px-3 py-2 rounded border cursor-pointer flex items-center gap-2"
+                style={{ borderColor: 'var(--ide-accent, #0e639c)', background: 'var(--ide-accent, #0e639c)', color: '#fff' }}>
+                <span className="codicon codicon-files" aria-hidden="true" />{t('转到文件')}
+              </button>
+            )}
             {selfSrc && (
               <button type="button" data-testid="source-recompile" disabled={compiling}
                 onClick={() => { void runSelfCompile(); }}

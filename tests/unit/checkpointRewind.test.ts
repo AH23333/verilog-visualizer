@@ -3,7 +3,7 @@
  * 形状照 `@assistant-ui/core` message-repository 实读：{headId, messages:[{message,parentId}]} 一颗树。
  */
 import { describe, it, expect } from 'vitest';
-import { truncateAtUserOrdinal, userMessageCount } from '../../src/app/checkpointRewind';
+import { checkpointEventBelongsToConversation, truncateAtUserOrdinal, userMessageCount } from '../../src/app/checkpointRewind';
 import type { ExportedMessageRepository } from '@assistant-ui/react';
 
 type Msg = ExportedMessageRepository['messages'][number];
@@ -25,6 +25,33 @@ function linear(): ExportedMessageRepository {
     ],
   };
 }
+
+describe('checkpointEventBelongsToConversation（迟到回滚的会话归属）', () => {
+  const binding = { localThreadId: 'thread-a', ocSessionId: 'ses-a' };
+
+  it('同会话＋同模型会话＝收；缺身份字段的旧事件仍按当前本地会话收', () => {
+    expect(checkpointEventBelongsToConversation({ localThreadId: 'thread-a', ocSessionId: 'ses-a' }, binding, 'thread-a')).toBe(true);
+    expect(checkpointEventBelongsToConversation({}, binding, 'thread-a')).toBe(true);
+    expect(checkpointEventBelongsToConversation({ localThreadId: 'thread-a' }, binding, 'thread-a')).toBe(true);
+  });
+
+  it('已切到别会话＝迟到事件不截新线程（⛔ 旧回滚穿墙）', () => {
+    expect(checkpointEventBelongsToConversation({ localThreadId: 'thread-a', ocSessionId: 'ses-a' }, binding, 'thread-b')).toBe(false);
+  });
+
+  it('本地会话或模型会话对不上＝不冒领', () => {
+    expect(checkpointEventBelongsToConversation({ localThreadId: 'thread-b', ocSessionId: 'ses-a' }, binding, 'thread-a')).toBe(false);
+    expect(checkpointEventBelongsToConversation({ localThreadId: 'thread-a', ocSessionId: 'ses-b' }, binding, 'thread-a')).toBe(false);
+  });
+
+  it('未绑定模型会话时接受宿主补发的模型身份（latest legacy 路径）', () => {
+    expect(checkpointEventBelongsToConversation(
+      { localThreadId: 'thread-a', ocSessionId: 'ses-latest' },
+      { localThreadId: 'thread-a' },
+      'thread-a',
+    )).toBe(true);
+  });
+});
 
 describe('truncateAtUserOrdinal（批②第二块：回滚截枝）', () => {
   it('截到第 2 条用户消息前：u2 及之后全摘，head 落 a1', () => {

@@ -18,37 +18,52 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useLocalRuntime } from '@assistant-ui/react';
 import { bridgeStatus, desktopInvoke } from '../lib/host/desktop';
 import { onAgentEvent } from '../lib/host/agentHost';
-import { truncateAtUserOrdinal, type TruncateOut } from './checkpointRewind';
-import { aiThreadStorage } from './threadStore';
-import { CheckpointDialog, type CheckpointView } from './CheckpointDialog';
+import { checkpointEventBelongsToConversation, truncateAtUserOrdinal, type TruncateOut } from './checkpointRewind';
+import { aiThreadStorage, type AiThreadSessionBinding } from './threadStore';
+import { CheckpointInbox, type CheckpointView } from './CheckpointInbox';
 import { useTransientNote } from '../hooks/useTransientNote';
 import { t } from '../i18n';
 
 type Mode = 'session' | 'code' | 'both';
 type Runtime = ReturnType<typeof useLocalRuntime>;
+type CheckpointBinding = Pick<AiThreadSessionBinding, 'sessionMode' | 'ocSessionId'> & { localThreadId: string };
+type PendingRewind = { id: number; mode: Mode; timer: ReturnType<typeof setTimeout>; binding: CheckpointBinding };
 
-export function CheckpointDock({ runtime }: { runtime: Runtime }) {
+export function CheckpointDock({ runtime, onBusyChange }: { runtime: Runtime; onBusyChange(busy: boolean): void }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<CheckpointView[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const { note, flashNote, holdNote } = useTransientNote();
   // 在途回滚（只有它在场才听 rewound——⛔ 把陈年事件当成我这枪的落定去截枝）
-  const pending = useRef<{ id: number; mode: Mode; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pending = useRef<PendingRewind | null>(null);
+
+  const bindingNow = useCallback(async (): Promise<CheckpointBinding> => {
+    const localThreadId = aiThreadStorage.scopeId;
+    return await aiThreadStorage.getSessionBinding(localThreadId)
+      ?? { localThreadId, sessionMode: 'latest' };
+  }, []);
 
   const pull = useCallback(async () => {
+    const binding = await bindingNow();
     try {
       // root 由 status 现问（批②第三块：sidecar 没起时名册也要读得到——Rust 按这根读盘）
       const st = await bridgeStatus();
       const root = st?.projectRoot ?? '';
-      const rows = await desktopInvoke<CheckpointView[]>('agent_oc_checkpoints', { root });
+      const rows = await desktopInvoke<CheckpointView[]>('agent_oc_checkpoints', {
+        root,
+        sessionMode: binding.sessionMode,
+        ...(binding.ocSessionId ? { ocSessionId: binding.ocSessionId } : {}),
+      });
+      if (aiThreadStorage.scopeId !== binding.localThreadId) return;
       setList(Array.isArray(rows) ? rows : []);
       setErr(null);
     } catch (e) {
+      if (aiThreadStorage.scopeId !== binding.localThreadId) return;
       setList(null);
       setErr(String((e as Error)?.message || e));
     }
-  }, []);
+  }, [bindingNow]);
 
   const openDialog = useCallback(() => {
     setOpen(true);
@@ -62,6 +77,7 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
     const off = onAgentEvent((e) => {
       const p = pending.current;
       if (!p) return;
+      if (!checkpointEventBelongsToConversation(e, p.binding, aiThreadStorage.scopeId)) return;
       if (e.type === 'rewound') {
         // F20（15 号档甲·超时）：落定以事件为准——rewound 带 cpId（对账：他枪/迟到他枪
         // 不冒领；cpId 缺席＝旧 sidecar 形状照收——对账是加固不是新门槛）。迟到也收：
@@ -71,6 +87,7 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
         clearTimeout(p.timer);
         pending.current = null;
         setBusyId(null);
+        onBusyChange(false);
         // 会话档：线程真截枝（模型记住的与屏幕看见的必须同一段——⛔ 两张皮）
         if (typeof e.userOrdinal === 'number' && e.userOrdinal >= 1) {
           const out: TruncateOut = truncateAtUserOrdinal(runtime.thread.export(), e.userOrdinal);
@@ -96,11 +113,12 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
         clearTimeout(p.timer);
         pending.current = null;
         setBusyId(null);
+        onBusyChange(false);
         holdNote(`⚠ ${e.message ?? t('会话回滚失败')}`);
       }
     });
     return off;
-  }, [runtime, pending, flashNote, holdNote, pull]);
+  }, [runtime, pending, flashNote, holdNote, pull, onBusyChange]);
 
   const rewind = useCallback(async (id: number, mode: Mode) => {
     // 在跑的那轮不许撞回滚（server 会以 SessionBusyError 拒——前端先拦一句人话，错误面更干净）
@@ -109,42 +127,72 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
       return;
     }
     setBusyId(id);
+    onBusyChange(true);
+    let request: PendingRewind | null = null;
     try {
+      const binding = await bindingNow();
+      if (aiThreadStorage.scopeId !== binding.localThreadId) {
+        setBusyId(null);
+        onBusyChange(false);
+        return;
+      }
       // root 随行（批②第三块：sidecar 没起时 Rust 也能按根读盘/现场拉起续会话）
       const st = await bridgeStatus();
+      if (aiThreadStorage.scopeId !== binding.localThreadId) {
+        setBusyId(null);
+        onBusyChange(false);
+        return;
+      }
       const root = st?.projectRoot ?? '';
-      const msg = await desktopInvoke<string>('agent_oc_rewind', { root, id, mode });
+      if (mode !== 'code') {
+        // 先挂在途枪再发命令：Rust 返回与 sidecar 的 rewound 事件可能同拍到达，⛔ 等 Promise 后才记账。
+        const timer = setTimeout(() => {
+          if (pending.current === request) {
+            holdNote(`⚠ ${t('会话回滚 15 秒还没落定——还在等（慢回滚不是失败，落定以事件为准）。')}`);
+          }
+        }, 15000);
+        request = { id, mode, timer, binding };
+        pending.current = request;
+      }
+      const msg = await desktopInvoke<string>('agent_oc_rewind', {
+        root,
+        id,
+        mode,
+        localThreadId: binding.localThreadId,
+        sessionMode: binding.sessionMode,
+        ...(binding.ocSessionId ? { ocSessionId: binding.ocSessionId } : {}),
+      });
       if (mode === 'code') {
         // 仅代码＝同步恢复（rewound 事件随后只带读数上屏——本坞不当在途枪等它）
         flashNote(typeof msg === 'string' && msg ? msg : t('代码已回滚。'));
         setBusyId(null);
+        onBusyChange(false);
         void pull();
         return;
       }
-      // 会话档＝异步（sidecar POST revert → rewound 事件收口）；15s 没落定＝喊一声（⛔ 无声）。
-      // F20（15 号档甲·超时）：只喊——pending/busyId 都不撤（落定以事件为准：大会话 revert
-      // >15s 是慢不是死；旧形假警报定负＋迟到 rewound 被丢＝屏幕与 server 分叉的起手式）。
-      const timer = setTimeout(() => {
-        if (pending.current?.id === id) {
-          holdNote(`⚠ ${t('会话回滚 15 秒还没落定——还在等（慢回滚不是失败，落定以事件为准）。')}`);
-        }
-      }, 15000);
-      pending.current = { id, mode, timer };
+      if (pending.current !== request) return;
       if (typeof msg === 'string' && msg) flashNote(msg);
     } catch (e) {
+      if (request) {
+        clearTimeout(request.timer);
+        if (pending.current === request) pending.current = null;
+      }
       setBusyId(null);
+      onBusyChange(false);
       holdNote(`⚠ ${String((e as Error)?.message || e)}`);
     }
-  }, [runtime, flashNote, holdNote, pull]);
+  }, [runtime, flashNote, holdNote, pull, bindingNow, onBusyChange]);
 
   return (
     <>
       <button
+        type="button"
         data-workbench-ai-checkpoints
+        aria-expanded={open}
         onClick={openDialog}
         title={t('检查点回滚：每条消息前自动记一颗（代码 git 影子＋会话上下文），三档回退')}
         style={{
-          flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px',
+          flex: 'none', alignSelf: 'flex-end', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px',
           fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)',
           border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
         }}
@@ -153,7 +201,7 @@ export function CheckpointDock({ runtime }: { runtime: Runtime }) {
         {t('回滚')}
       </button>
       {open && (
-        <CheckpointDialog
+        <CheckpointInbox
           list={list}
           err={err}
           busyId={busyId}

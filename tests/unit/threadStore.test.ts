@@ -29,6 +29,10 @@ import type { ExportedMessageRepositoryItem } from '@assistant-ui/react';
 
 const item = (id: string, role: 'user' | 'assistant', parentId: string | null): ExportedMessageRepositoryItem =>
   ({ message: { id, role, content: [], createdAt: new Date(0) } as unknown as ExportedMessageRepositoryItem['message'], parentId });
+const textItem = (id: string, text: string): ExportedMessageRepositoryItem => ({
+  message: { id, role: 'user', content: [{ type: 'text', text }], createdAt: new Date(0) } as unknown as ExportedMessageRepositoryItem['message'],
+  parentId: null,
+});
 
 beforeEach(() => {
   store.clear();
@@ -199,6 +203,25 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     expect((JSON.parse(store.get('vv-ai-thread')!) as { version?: number }).version, 'saveNow 写端落 version:1').toBe(1);
   });
 
+  it('F16：localStorage 写入被拒＝上屏广播明确原因（⛔ 只进 console 静默丢历史）', async () => {
+    const warned: string[] = [];
+    const off = subscribeAiThreadPersistWarn((reason) => { warned.push(reason); });
+    const setItem = vi.spyOn(localStorageStub, 'setItem').mockImplementationOnce(() => { throw new Error('quota exceeded'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const s = makeThreadStorage();
+      await s.append(item('u1', 'user', null));
+      expect(store.has('vv-ai-thread')).toBe(false);
+      expect(warned, '用户看得见的持久化失败原因').toEqual([
+        '⚠ 线程历史写不进本地存储（满了或被拒）——当前历史只在内存里，关闭后可能丢失。',
+      ]);
+    } finally {
+      setItem.mockRestore();
+      warn.mockRestore();
+      off();
+    }
+  });
+
   // ── F15（15 号档甲·竞窗）：upsert/delete/saveNow 的 await 窗口内 resetForRootSwap 动手
   //    （cachedRoot 摘/换＋世代递增）＝这笔写⛔ 落。两道闸各钉一案：世代闸（挂起中的旧
   //    rootOf 醒来作废——⛔ 旧结果盖新缓存）＋写前再验 root（续体跑时 cachedRoot 已不是
@@ -267,5 +290,92 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     await s2.append(item('new1', 'user', null));         // 新根第一笔——旧形会把 old1 merge 进来冒充
     const repo = await s2.load();
     expect(repo.messages.map((m) => m.message.id), '新根档从新起笔（旧根消息 ⛔ 混入）').toEqual(['new1']);
+  });
+
+  it('会话①：旧单线程档原样收编 default；名单标题跟首条用户消息走', async () => {
+    store.set('vv-ai-thread', JSON.stringify({ root: fakeRoot, repo: { headId: 'l1', messages: [textItem('l1', '  修好\n 顶层模块  ')] } }));
+    const s = makeThreadStorage();
+    expect(s.scopeId).toBe('default');
+    const list = await s.listThreads();
+    expect(list.activeId).toBe('default');
+    expect(list.threads).toHaveLength(1);
+    expect(list.threads[0]).toMatchObject({ id: 'default', title: '修好 顶层模块', messageCount: 1 });
+    expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['l1']);
+  });
+
+  it('会话②：新建／切换互不串消息；scopeId 随会话变，回默认仍读旧档', async () => {
+    const s = makeThreadStorage();
+    await s.append(textItem('d1', '默认会话'));
+    const id = await s.createThread();
+    expect(id).toBeTruthy();
+    expect(s.scopeId).toBe(id);
+    expect((await s.load()).messages).toEqual([]);
+    await s.append(textItem('n1', '新会话'));
+    expect((await s.listThreads()).threads.map((meta) => meta.id)).toEqual([id, 'default']);
+    expect(await s.activateThread('default')).not.toBeNull();
+    expect(s.scopeId).toBe('default');
+    expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['d1']);
+    expect(await s.activateThread(id!)).not.toBeNull();
+    expect((await s.load()).messages.map((m) => m.message.id)).toEqual(['n1']);
+  });
+
+  it('会话③：重开实例恢复 activeId 与各档；saveNow 截枝只改当前会话', async () => {
+    const s = makeThreadStorage();
+    await s.append(textItem('d1', '默认会话'));
+    const id = await s.createThread();
+    await s.append(textItem('n1', '新会话'));
+    await s.append(item('n2', 'assistant', 'n1'));
+    const reopened = makeThreadStorage();
+    const list = await reopened.listThreads();
+    expect(list.activeId).toBe(id);
+    expect(reopened.scopeId).toBe(id);
+    expect((await reopened.load()).messages.map((m) => m.message.id)).toEqual(['n1', 'n2']);
+    await reopened.saveNow({ headId: 'n1', messages: [textItem('n1', '新会话')] });
+    await reopened.activateThread('default');
+    expect((await reopened.load()).messages.map((m) => m.message.id)).toEqual(['d1']);
+    await reopened.activateThread(id!);
+    expect((await reopened.load()).messages.map((m) => m.message.id)).toEqual(['n1']);
+  });
+
+  it('会话④：换根清掉默认档、全部会话档与名单；旧根会话⛔ 回魂', async () => {
+    const s = makeThreadStorage();
+    await s.append(textItem('d1', '默认会话'));
+    const id = await s.createThread();
+    await s.append(textItem('n1', '新会话'));
+    expect(store.has('vv-ai-thread')).toBe(true);
+    expect(store.has(`vv-ai-thread:${id}`)).toBe(true);
+    expect(store.has('vv-ai-threads')).toBe(true);
+    fakeRoot = 'D:/next';
+    expect(await s.resetForRootSwap()).toBe(true);
+    expect([...store.keys()].filter((key) => key === 'vv-ai-thread' || key === 'vv-ai-threads' || key.startsWith('vv-ai-thread:'))).toEqual([]);
+    expect((await s.load()).messages).toEqual([]);
+    expect((await s.listThreads()).threads.map((meta) => meta.id)).toEqual(['default']);
+    fakeRoot = 'D:/proj';
+    expect((await s.load()).messages).toEqual([]);
+  });
+
+  it('会话⑤：旧档 latest、新会话 new；绑定后 resume 且穿过 update/saveNow/重开', async () => {
+    const s = makeThreadStorage();
+    await s.append(textItem('legacy', '旧档'));
+    expect(await s.getSessionBinding('default')).toEqual({ localThreadId: 'default', sessionMode: 'latest' });
+    const id = await s.createThread();
+    const expected = await s.getSessionBinding(id!);
+    expect(expected).toEqual({ localThreadId: id, sessionMode: 'new' });
+    expect(await s.bindOcSession(id!, expected!, 'ses-A')).toBe(true);
+    await s.append(textItem('a1', 'A 的第一句'));
+    await s.saveNow({ headId: 'a1', messages: [textItem('a1', 'A 的第一句')] });
+    const reopened = makeThreadStorage();
+    expect(await reopened.getSessionBinding(id!)).toEqual({ localThreadId: id, sessionMode: 'resume', ocSessionId: 'ses-A' });
+  });
+
+  it('会话⑥：迟到绑定⛔ 冒领别会话或覆盖已经变化的绑定', async () => {
+    const s = makeThreadStorage();
+    const a = await s.createThread();
+    const expectedA = await s.getSessionBinding(a!);
+    expect(await s.bindOcSession(a!, expectedA!, 'ses-A')).toBe(true);
+    expect(await s.bindOcSession(a!, expectedA!, 'ses-late')).toBe(false);
+    const b = await s.createThread();
+    expect(await s.bindOcSession(a!, expectedA!, 'ses-A2')).toBe(false);
+    expect(await s.getSessionBinding(b!)).toEqual({ localThreadId: b, sessionMode: 'new' });
   });
 });

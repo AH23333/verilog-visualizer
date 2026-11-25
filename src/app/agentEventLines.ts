@@ -16,7 +16,7 @@ export function errorLine(e: Pick<AgentEvent, 'message'>): string {
 
 /** approval 问询的流内指路句（交互归 approvalClient 浮卡——全窗可见；流内只指路 ⛔ 第二套卡）。 */
 export function approvalPointerLine(e: Pick<AgentEvent, 'title' | 'tool'>): string {
-  return `⚠ ${t('等待审批：{title}——审批浮卡在屏幕右下角。', { title: e.title ?? e.tool ?? '' })}\n`;
+  return `⚠ ${t('等待审批：{title}', { title: e.title ?? e.tool ?? '' })}\n`;
 }
 
 /** done 的失败脸：错误轮（exitCode!=0）带 result 帧原话才有字；成功轮/零文案＝null

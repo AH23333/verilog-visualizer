@@ -1,5 +1,5 @@
 // F2 之后补的护栏②尺（用户拍板三护栏之二「两壳同一份事件形状」）：
-// **生产侧 emit 进 agent 事件流的 type 词 ⊆ 前端词表**（AgentEventType），且词表八颗颗颗有产出点。
+// **生产侧 emit 进 agent 事件流的 type 词 ⊆ 前端词表**（AgentEventType），且词表九颗颗颗有产出点。
 // 旧形状：agent.rs 头注手抄一份词表（缺 approval/rewound＝过期）而无人量——F1 的 done 新键（usage/costUsd）
 // 在词表外裸奔一天才想起来补。本尺把「词表⇄生产产出」钉成双向：词表外产出＝红；词表里某颗再无产出点＝红。
 // @vitest-environment node
@@ -21,20 +21,19 @@ const PRODUCERS = [
 // JSON Schema 的 type 词（schema 构造里的合法键值——⛔ 当事件型吃）
 const JSON_SCHEMA_TYPES = new Set(['object', 'string', 'number', 'boolean', 'array', 'integer', 'null']);
 // 侧车内部帧（产出但被 agent_oc.rs 的 should_forward 滤掉⇒不进前端流）：登记在案，⛔ 当事件词表外逃
-const INTERNAL_ONLY = new Set(['ready']);
+const INTERNAL_ONLY = new Set(['ready', 'session-ready', 'abort-ack', 'abort-failed', 'permission-settled']);
 // 注：sidecar 另有 kebab-case 内部信号（如 R13 的 permission-settled——结算销账信号）——主循环
-// 拦下销账后 continue，⛔ 进 emit；连字符使其结构性落在本扫描的 [a-z_]+ 词形之外（且它本就
-// 到不了前端流），故不入产出集也不入词表。
+// 拦下销账后 continue，⛔ 进 emit；本扫描也会扫连字符，内部信号仍须登记在 INTERNAL_ONLY。
 
 describe('agent 事件形状＝前端词表一份主人（F1/F2 护栏②）', () => {
   const host = read('src/lib/host/agentHost.ts');
   const typeBlock = host.match(/export type AgentEventType =([\s\S]*?);/)?.[1] ?? '';
-  const vocab = [...typeBlock.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+  const vocab = [...typeBlock.matchAll(/'([a-z_-]+)'/g)].map((m) => m[1]);
   const fields = [...(host.match(/export interface AgentEvent \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/^\s*(\w+)\??:/gm)].map((m) => m[1]);
 
-  it('词表读出八颗在册（尺聋守卫＋名册账）', () => {
-    expect(vocab.sort(), 'AgentEventType 成员集').toEqual(['approval', 'done', 'error', 'file_edit', 'rewound', 'shell', 'text', 'tool_use']);
-    expect(fields, 'AgentEvent 字段集读出').toContain('sessionId');
+  it('词表读出九颗在册（尺聋守卫＋名册账）', () => {
+    expect(vocab.sort(), 'AgentEventType 成员集').toEqual(['approval', 'done', 'error', 'file_edit', 'rewound', 'session-bound', 'shell', 'text', 'tool_use']);
+    expect(fields, 'AgentEvent 字段集读出').toEqual(expect.arrayContaining(['sessionId', 'localThreadId', 'ocSessionId']));
   });
 
   it('生产侧 emit 的 type ⊆ 词表（词表外产出＝前端静默吃不到＝红）', () => {
@@ -44,23 +43,23 @@ describe('agent 事件形状＝前端词表一份主人（F1/F2 护栏②）', (
       let src = read(f);
       const cut = src.search(/\n(?:#\[cfg\(test\)\]\s*\n)?(?:pub\s+)?mod\s+tests/);
       if (cut >= 0) src = src.slice(0, cut);
-      for (const m of src.matchAll(/"type":\s*"([a-z_]+)"/g)) {
+      for (const m of src.matchAll(/"type":\s*"([a-z_-]+)"/g)) {
         const t = m[1];
         if (JSON_SCHEMA_TYPES.has(t) || INTERNAL_ONLY.has(t)) continue;
         produced.add(t);
       }
       // JS 侧（mock/opencode 侧车）：单引号形同吃
-      for (const m of src.matchAll(/type:\s*'([a-z_]+)'/g)) {
+      for (const m of src.matchAll(/type:\s*'([a-z_-]+)'/g)) {
         const t = m[1];
         if (JSON_SCHEMA_TYPES.has(t) || INTERNAL_ONLY.has(t)) continue;
         produced.add(t);
       }
     }
-    expect(produced.size, '五颗产地读出产出型（尺聋守卫）').toBeGreaterThanOrEqual(8);
+    expect(produced.size, '五颗产地读出产出型（尺聋守卫）').toBeGreaterThanOrEqual(9);
     for (const t of produced) {
       expect(vocab, `${t}：生产侧产出而词表外（新事件型先进 agentHost.ts 词表——两壳同一份形状）`).toContain(t);
     }
-    // 反向：词表八颗颗颗有产出点（某颗再无产出＝词表养了死词——死词＝ agent 发不出它而前端留着渲染支）
+    // 反向：词表九颗颗颗有产出点（某颗再无产出＝词表养了死词——死词＝ agent 发不出它而前端留着渲染支）
     for (const v of vocab) {
       expect(produced, `${v}：词表在册但生产侧零产出（死词——摘掉词或补产出点）`).toContain(v);
     }

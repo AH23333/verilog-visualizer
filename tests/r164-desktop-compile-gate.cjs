@@ -122,7 +122,15 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
 /** 每颗新 page 的脏账监听（pageerror/console.error/4xx5xx 全记账，账本归 [8] 那格统一判）。 */
 const wire = (p, tag, perr, net) => {
   p.on('pageerror', (e) => perr.push(`[${tag}] ` + String(e).slice(0, 180)));
-  p.on('console', (m) => { if (m.type() === 'error') perr.push(`[${tag} console] ` + (m.text() || '').slice(0, 120) + ' @' + String((m.location() || {}).url || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 80)); });
+  p.on('console', async (m) => {
+    if (m.type() !== 'error') return;
+    const text = (m.text() || '').slice(0, 120);
+    perr.push(`[${tag} console] ` + text + ' @' + String((m.location() || {}).url || '?').replace(/^https?:\/\/[^/]+/, '').slice(0, 80));
+    if (text.includes('Maximum update depth')) {
+      const extra = await Promise.all(m.args().slice(1).map((arg) => arg.jsonValue().catch(() => '')));
+      perr.push(`[${tag} console-detail] ` + JSON.stringify(extra).slice(0, 1200));
+    }
+  });
   p.on('response', (r) => { if (r.status() >= 400) net.push(`[${tag}] ` + r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });
 };
 
@@ -308,6 +316,15 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       (c1.status === 'compiled' && joint1 >= 1)
         ? ok('[2b] 画布格内编译真的发生（自取源→Yosys WASM→digitaljs 电路元素在格内）', `器件 ${c1.cells} 颗／格内 joint-cell ${joint1} 颗`)
         : bad('[2b] 选了源码而画布格没出图（或图没长在格内）', JSON.stringify({ ...c1, joint1 }));
+
+      const autoConfig = await page.evaluate((doc) => ({
+        calls: window.__vvDesk.calls.filter((c) => c.method === 'materializeBindings' && c.args.doc === doc),
+      }), ENTRY);
+      (autoConfig.calls.length > 0
+        && autoConfig.calls.every((c) => c.args.configOnly === true
+          && Object.keys(c.args).sort().join(',') === 'configOnly,doc'))
+        ? ok('[2c] 编译前只向宿主递 doc/configOnly，自动补入口目录配置且不代传路径或配置值')
+        : bad('[2c] 编译自动配置调用形状不对', JSON.stringify(autoConfig).slice(0, 320));
 
       // ── [3][4] 读的是**假宿主发出去的字节**：闭包跨文件读了哪几颗 ──
       //    R469 重锚：读数＝**闭包集＋部件架名册腿**两半。R4xx 起 mountProjectPartSource
@@ -592,7 +609,16 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
       await UI.pushCompile(page, { files: [{ name: 'r56_conflict_named.v', content: rd('r56_conflict_named.v') }], topModule: 'r56_conflict_named', entryName: 'r56_conflict_named.v' });
       await page.waitForFunction((before) => window.__vvHost.hist.problems.length > before, beforeWarning, { timeout: 60000 });
       await page.waitForFunction(() => document.querySelectorAll('[data-workbench-panel-canvas] .joint-cell').length > 0, null, { timeout: 30000 });
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.waitForFunction(() => {
+        const latest = window.__vvHost.hist.problems.at(-1) || [];
+        const rows = [...document.querySelectorAll('[data-compile-problem] > div')];
+        return latest.length > 0 && latest.every((p) => p.severity === 'warning')
+          && rows.length === latest.length
+          && rows.every((row, i) => row.textContent === latest[i]?.message)
+          && document.querySelectorAll('[data-workbench-panel-canvas] .joint-cell').length > 0
+          && document.querySelector('[data-compile-diagnostics]')?.open === true
+          && document.querySelector('[data-compile-diagnostics] [role="status"]')?.textContent === `错误 0 · 警告 ${latest.length}`;
+      }, null, { timeout: 30000 });
       const warning = await page.evaluate(() => ({
         latest: window.__vvHost.hist.problems.at(-1),
         rows: [...document.querySelectorAll('[data-compile-problem] > div')].map((e) => e.textContent),
@@ -600,10 +626,20 @@ async function waitRetargetCompiled(page, wantChip, { timeout = 90000 } = {}) {
         open: !!document.querySelector('[data-compile-diagnostics]') && document.querySelector('[data-compile-diagnostics]').open,
       }));
       const warningJoint = await panelJointCells(page);
+      const warningDebug = {
+        open: warning.open,
+        count: warning.count,
+        latestCount: warning.latest.length,
+        allWarnings: warning.latest.every((p) => p.severity === 'warning'),
+        rowCount: warning.rows.length,
+        firstDiff: warning.rows.findIndex((row, i) => row !== warning.latest[i]?.message),
+        rowShapes: warning.rows.map((row) => ({ len: row.length, head: row.slice(0, 48), tail: row.slice(-48) })),
+        warningJoint,
+      };
       warning.latest.length > 0 && warning.latest.every((p) => p.severity === 'warning') && warning.open
         && JSON.stringify(warning.rows) === JSON.stringify(warning.latest.map((p) => p.message))
         && warning.count === `错误 0 · 警告 ${warning.latest.length}` && warningJoint > 0
-        ? ok('[22] 有名网多驱动仍出图，警告逐条显示且不冒充编译失败') : bad('[22] 警告展示不对', JSON.stringify({ ...warning, warningJoint }).slice(0, 340));
+        ? ok('[22] 有名网多驱动仍出图，警告逐条显示且不冒充编译失败') : bad('[22] 警告展示不对', JSON.stringify(warningDebug).slice(0, 900));
 
       // ── [21] R344/R367：扩展壳（独立画布页、无 __TAURI__）继续上送原生 Problems，不叠加桌面诊断区 ──
       const pageVs = await browser.newPage();

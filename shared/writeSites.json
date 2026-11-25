@@ -204,6 +204,14 @@
       "class": "诊断留档"
     },
     {
+      "file": "src-tauri/src/term.rs",
+      "n": 1,
+      "at": "crate::snapshots::atomic_write(&path, next.as_bytes())",
+      "what": "termControl enable：风险确认后把 terminal.enabled 保形写进工程 .vscode/settings.json",
+      "class": "编辑器设置",
+      "why": "沿用设置档原子保形写；坏 JSON/非布尔先拒，⛔ 覆盖，也⛔ 为用户设置堆快照。"
+    },
+    {
       "file": "src-tauri/src/mcpserver.rs",
       "n": 1,
       "at": "crate::snapshots::write_with_snapshot(root, &target, &bytes)",
@@ -280,6 +288,14 @@
       "at": "std::fs::write(&file, cfg.to_string())",
       "what": "给外部 agent 拼的临时 mcp 配置档",
       "class": "姿态与临时"
+    },
+    {
+      "file": "src-tauri/src/agent.rs",
+      "n": 2,
+      "at": "std::fs::write(&probe_path, AGENT_CONNECTION_PROBE_SOURCE)",
+      "what": "连接探针临时脚本档（系统 tmp・nonce 命名・TempProbe Drop 收尸——⛔ 工程目录，⛔ 有必要进回退网）",
+      "class": "姿态与临时",
+      "net": "skip"
     },
     {
       "file": "src-tauri/src/audit.rs",

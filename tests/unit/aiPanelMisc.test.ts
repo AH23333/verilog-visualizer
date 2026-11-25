@@ -28,8 +28,10 @@ vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
 vi.mock('../../src/app/CheckpointDock', () => ({ CheckpointDock: () => null }));
 vi.mock('../../src/app/threadStore', () => ({
-  aiThreadStorage: {},
+  aiThreadStorage: { scopeId: 'default', getSessionBinding: vi.fn(async () => ({ localThreadId: 'default', sessionMode: 'latest' })), bindOcSession: vi.fn(async () => true) },
   subscribeAiThreadReset: () => () => {},
+  subscribeAiThreadPersistWarn: () => () => {},
+  subscribeAiThreads: () => () => {},
 }));
 vi.mock('../../src/app/ideBus', () => ({ requestIdeOpen: vi.fn() }));
 vi.mock('../../src/hooks/useTransientNote', () => ({
@@ -45,6 +47,9 @@ const approvalMock = vi.hoisted(() => {
   };
 });
 vi.mock('../../src/lib/host/approvalClient', () => ({
+  claimApprovalSurface: vi.fn(),
+  getInlineApprovalSnapshot: () => [],
+  subscribeInlineApprovals: () => () => {},
   onApprovalSettled: (cb: (info: { approvalId: string; response: string }) => void): (() => void) => {
     approvalMock.subs.add(cb);
     return () => { approvalMock.subs.delete(cb); };
@@ -67,12 +72,15 @@ class FakeWindow extends EventTarget {
 (globalThis as { window?: unknown }).window = new FakeWindow();
 
 import { agentAdapterRun } from '../../src/app/AIPanel';
+import { aiThreadStorage } from '../../src/app/threadStore';
 import { rpc } from '../../src/lib/host/vscodeHost';
 import { desktopAgentAbort, desktopInvoke } from '../../src/lib/host/desktop';
 import type { AgentEvent } from '../../src/lib/host/agentHost';
 import type { ChatModelRunResult, ThreadUserMessage } from '@assistant-ui/react';
 
 const rpcMock = vi.mocked(rpc);
+const bindingMock = vi.mocked(aiThreadStorage.getSessionBinding);
+const bindMock = vi.mocked(aiThreadStorage.bindOcSession);
 const abortMock = vi.mocked(desktopAgentAbort);
 const invokeMock = vi.mocked(desktopInvoke);
 const sidOf = (i: number): string => (rpcMock.mock.calls[i]?.[1] as { sessionId?: string } | undefined)?.sessionId ?? '';
@@ -127,11 +135,60 @@ function toolCallIds(f: ChatModelRunResult): string[] {
 
 beforeEach(() => {
   rpcMock.mockClear();
+  bindingMock.mockReset().mockResolvedValue({ localThreadId: 'default', sessionMode: 'latest' });
+  bindMock.mockReset().mockResolvedValue(true);
   abortMock.mockClear();
   invokeMock.mockClear();
   approvalMock.subs.clear();
   collectMock.mockReset().mockResolvedValue(undefined);
   enabledMock.mockReset().mockReturnValue(true);
+});
+
+describe('agentAdapterRun：本地会话与模型会话绑定', () => {
+  it('① resume 绑定原样交给 agentRun（前端轮次 id 与模型会话 id 不混用）', async () => {
+    bindingMock.mockResolvedValueOnce({ localThreadId: 'default', sessionMode: 'resume', ocSessionId: 'ses-a' });
+    const gen = startRun(new AbortController().signal);
+    await nextFrame(gen);
+    expect(rpcMock).toHaveBeenCalledWith('agentRun', expect.objectContaining({
+      localThreadId: 'default', sessionMode: 'resume', ocSessionId: 'ses-a',
+    }));
+    pushAgentEvent({ sessionId: sidOf(0), type: 'done', exitCode: 0 });
+    await drainComplete(gen);
+  });
+
+  it('② 旧档没有绑定＝按 latest 续，⛔ 硬造新模型会话', async () => {
+    bindingMock.mockResolvedValueOnce(null);
+    const gen = startRun(new AbortController().signal);
+    await nextFrame(gen);
+    const payload = rpcMock.mock.calls[0]?.[1] as { sessionMode?: string; ocSessionId?: string };
+    expect(payload.sessionMode).toBe('latest');
+    expect(payload.ocSessionId).toBeUndefined();
+    pushAgentEvent({ sessionId: sidOf(0), type: 'done', exitCode: 0 });
+    await drainComplete(gen);
+  });
+
+  it('③ 当前轮次 session-bound＝把模型会话 id 持久化回本地线程', async () => {
+    const expected = { localThreadId: 'default', sessionMode: 'new' as const };
+    bindingMock.mockResolvedValueOnce(expected);
+    const gen = startRun(new AbortController().signal);
+    await nextFrame(gen);
+    pushAgentEvent({ sessionId: sidOf(0), type: 'session-bound', localThreadId: 'default', ocSessionId: 'ses-new' });
+    await vi.waitFor(() => expect(bindMock).toHaveBeenCalledWith('default', expected, 'ses-new'));
+    pushAgentEvent({ sessionId: sidOf(0), type: 'done', exitCode: 0 });
+    await drainComplete(gen);
+  });
+
+  it('④ 别轮次或别线程的 session-bound＝不冒领（同线程旧轮次也拒）', async () => {
+    const gen = startRun(new AbortController().signal);
+    await nextFrame(gen);
+    const sid = sidOf(0);
+    pushAgentEvent({ sessionId: 'stale-run', type: 'session-bound', localThreadId: 'default', ocSessionId: 'ses-stale' });
+    pushAgentEvent({ sessionId: sid, type: 'session-bound', localThreadId: 'thread-b', ocSessionId: 'ses-other' });
+    await Promise.resolve();
+    expect(bindMock).not.toHaveBeenCalled();
+    pushAgentEvent({ sessionId: sid, type: 'done', exitCode: 0 });
+    await drainComplete(gen);
+  });
 });
 
 // ── F5：合成 toolCallId 窗种随机（行为级） ──────────────────────────────────────────────
@@ -246,7 +303,7 @@ describe('agentAdapterRun：F9 审批指路线回收（15 号档甲——应答�
     pushAgentEvent({ sessionId: sid, type: 'approval', approvalId: 'perm-1', title: '写 main.v', tool: 'edit' });
     const f2 = await nextFrame(gen);
     expect(textParts(f2), '指路线照旧（applyAgentEvent approval 臂零回归；t 恒等 mock——占位符原样）').toEqual([expect.stringContaining('等待审批：')]);
-    approvalMock.fireSettled({ approvalId: 'perm-1', response: 'allow' });
+    approvalMock.fireSettled({ approvalId: 'oc-perm-1', response: 'allow' });
     const f3 = await nextFrame(gen);
     expect(textParts(f3), '已应答脸（原位翻——同落位单块）').toEqual([expect.stringContaining('审批已应答：')]);
     expect(textParts(f3)[0], '⛔ 指路线残留（翻脸＝替换不是追加）').not.toContain('等待审批');
@@ -304,7 +361,7 @@ describe('agentAdapterRun：F9 审批指路线回收（15 号档甲——应答�
     const sid = sidOf(0);
     pushAgentEvent({ sessionId: sid, type: 'approval', approvalId: 'perm-1', title: '写 main.v', tool: 'edit' });
     await nextFrame(gen);
-    approvalMock.fireSettled({ approvalId: 'perm-1', response: 'deny' });
+    approvalMock.fireSettled({ approvalId: 'oc-perm-1', response: 'deny' });
     const f3 = await nextFrame(gen);
     ctrl.abort();
     await gen.next();
@@ -339,12 +396,19 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     expect(fn).toContain("if (typeof invoke !== 'function') return false;");
     expect(fn, 'invoke 面不在＝false（⛔ 旧形静默 undefined→then 恒真）').toContain("if (typeof invoke !== 'function') return false;");
     expect(fn, '调用失败＝false（catch 归一）').toMatch(/catch\s*\{\s*return false;\s*\}/);
-    expect(fn, '真命令名（agent_oc_abort）').toContain("await invoke('agent_oc_abort', {});");
+    expect(fn, '真命令名＋当前轮次身份（agent_oc_abort）').toContain("await invoke('agent_oc_abort', { sessionId });");
   });
 
-  it('F6⑤ AIPanel 消费面：abortRef.p ??= desktopAgentAbort()；旧形 desktopInvoke 回执路退役', () => {
-    expect(aiCode).toContain('abortRef.p ??= desktopAgentAbort();');
+  it('F6⑤ AIPanel 消费面：把当前 sessionId 交给停止桥；旧形 desktopInvoke 回执路退役', () => {
+    expect(aiCode).toContain('abortRef.p ??= desktopAgentAbort(agentSessionId(abortSignal));');
     expect(aiCode, '⛔ 旧形回执穿谎回潮（桥缺席恒报 killed）').not.toContain("desktopInvoke('agent_oc_abort')");
+  });
+
+  it('换后端继承该后端自己的内存配置——⛔ 把别后端权限档带过去', () => {
+    const start = aiCode.indexOf('const switchBackend = async');
+    const fn = aiCode.slice(start, aiCode.indexOf('const applyModel', start));
+    expect(fn).toContain('configure(id as AgentBackend, {});');
+    expect(fn).not.toContain('permissionMode: null');
   });
 
   it('F7 模型框 blur＝无变化不发 configure（dirty-check 对 status 真值；失败重试不伤——agent.model 没动）', () => {
@@ -352,21 +416,44 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
   });
 
   it('F8 内容卡展开体量帽：200KB 常量＋overCap 分支＋诚实截断句（⛔ 静默截＝假全文）', () => {
-    expect(aiCode, '帽值＝DiffReviewCard 同值').toContain('const EXPAND_RENDER_CAP = 200000;');
-    expect(aiCode).toContain('const overCap = expanded && detail.length > EXPAND_RENDER_CAP;');
-    expect(aiCode).toContain("t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。'");
+    const card = stripComments(read('src/app/AgentToolCard.tsx'));
+    expect(card, '帽值＝DiffReviewCard 同值').toContain('const EXPAND_RENDER_CAP = 200000;');
+    expect(card).toContain('const overCap = expanded && detail.length > EXPAND_RENDER_CAP;');
+    expect(card).toContain("t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。'");
   });
 
-  it('F9⑥ approvalClient 接线：settle.ok 广播（应答落地那拍）＋lastResponse 捕获（点了什么带上）', () => {
+  it('F9⑥ approvalClient 接线：settle.ok 广播应答落地那拍，id/value 来自内联回执实参', () => {
     expect(apCode).toContain('export function onApprovalSettled(');
-    expect(apCode).toContain('notifyApprovalSettled({ approvalId: opts.id, response: lastResponse });');
-    expect(apCode).toContain('lastResponse = btn.value;');
+    expect(apCode).toContain('notifyApprovalSettled({ approvalId: id, response: value });');
+    expect(apCode).toContain('export function replyInlineApproval(id: string, value: string): void');
   });
 
-  it('F9⑦ AIPanel 接线：订阅＋指路线入账（approvalId→落位）＋两处退订（abort 支与收口支各一）', () => {
+  it('F9⑦ AIPanel 接线：订阅＋指路线按 oc- 命名空间入账＋两处退订（abort 支与收口支各一）', () => {
     expect(aiCode).toContain('const offApprovalSettled = onApprovalSettled(');
-    expect(aiCode).toContain('approvalLines.set(e.approvalId,');
+    expect(aiCode).toContain("approvalLines.set('oc-' + e.approvalId,");
     expect((aiCode.match(/offApprovalSettled\(\);/g) ?? []).length, '退订两处＝每条收场路都摘订阅').toBe(2);
+  });
+
+  it('模型会话绑定：只认当前轮次＋当前本地线程；回滚在途禁用会话切换', () => {
+    expect(aiCode).toContain('e.sessionId === agentSessionId(abortSignal) && e.localThreadId === localThreadId && e.ocSessionId');
+    expect(aiCode).toContain('<CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} />');
+    expect(aiCode).toContain('busy={threadBusy || checkpointBusy}');
+    expect(aiCode).toContain("t('回滚落定前暂不能切换会话')");
+    expect(en).toContain("'回滚落定前暂不能切换会话':");
+  });
+
+  it('会话切换：稳定 history adapter＋新建/切换接线；运行中、未确认停止与待审批都禁用', () => {
+    expect(aiCode).toContain('adapters: { history: aiThreadStorage }');
+    expect(aiCode).toContain('aiThreadStorage.listThreads()');
+    expect(aiCode).toContain('aiThreadStorage.createThread()');
+    expect(aiCode).toContain('aiThreadStorage.activateThread(id)');
+    expect(aiCode).toContain('agentStop.controller.reset()');
+    expect(aiCode).toContain('data-workbench-ai-thread-switcher');
+    expect(aiCode).toContain('data-workbench-ai-thread-select');
+    expect(aiCode).toContain('data-workbench-ai-thread-new');
+    expect(aiCode).toContain('useAuiState((s) => s.thread.isRunning)');
+    expect(aiCode).toContain('useSyncExternalStore(subscribeInlineApprovals, getInlineApprovalSnapshot, getInlineApprovalSnapshot)');
+    expect(aiCode).toContain('const blocked = running || !canSend || approvals.length > 0 || busy || list.threads.length === 0;');
   });
 
   it('i18n：R512 三新键在册（翻脸两句＋超帽截断句——无孤儿无缺项）', () => {

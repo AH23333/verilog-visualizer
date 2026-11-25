@@ -13,8 +13,9 @@
 import { buildClosure, type ClosureDeps, type CompileJob } from '../../shared/compileClosure';
 import { baseName, stripVerilogExt } from '../../shared/verilogDomain';
 import { t } from '../i18n';
-import { bridgeReadSource, bridgeReadSources } from './host/desktop';
+import { bridgeMaterializeBindings, bridgeReadSource, bridgeReadSources } from './host/desktop';
 import { getHost, type HostConfig } from './host/host';
+import { rpc } from './host/vscodeHost';
 
 /**
  * 以 `srcRel`（根相对源码名）为入口算出编译单。
@@ -23,6 +24,8 @@ import { getHost, type HostConfig } from './host/host';
  * N×9.8ms 回路开销塌成一层一枪）；宿主没这颗能力时引擎自动回逐颗旧形（⛔ 这半边⛔ 假设渠道在）。
  */
 export async function compileSourceViaBridge(srcRel: string, cfg?: HostConfig | null): Promise<CompileJob> {
+  // 宿主只收编译实参 `doc`；root/path/value 均不下发，凭据更不进入配置生成链。
+  await rpc<{ done: string[] }>('materializeBindings', { doc: srcRel, configOnly: true });
   const deps: ClosureDeps = {
     readText: async (rel) => (await bridgeReadSource(rel)).content,
     readTexts: (rels) => bridgeReadSources(rels),
@@ -31,5 +34,13 @@ export async function compileSourceViaBridge(srcRel: string, cfg?: HostConfig | 
     entryBase: stripVerilogExt(baseName(srcRel)),
     t,
   };
-  return buildClosure(srcRel, deps);
+  let job = await buildClosure(srcRel, deps);
+  const hasMissing = (): boolean => !!job.bindingErrors?.some((e) => e.includes('[BINDING_MISSING]'));
+  // 与扩展编译入口同尺：每轮至少新增一条绑定，300 轮封顶；解不到的错误仍交严格闭包如实报。
+  for (let pass = 0; pass < 300 && hasMissing(); pass++) {
+    const receipt = await bridgeMaterializeBindings(srcRel);
+    if (!receipt.done.length) break;
+    job = await buildClosure(srcRel, deps);
+  }
+  return job;
 }

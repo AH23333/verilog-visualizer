@@ -60,6 +60,7 @@ const GATES = ['r7-p1a-wire', 'r11-sim-control', 'r12-export', 'r13-custom-gate'
    // 2026-11-23 点穿深巡：AI 面板配置腿活证闸（假宿主 agent 状态机补装后的首验——后端切换/模型/
    // 密钥/网关/回读/清除全链 headless 可证，10 臂・~35s 帽内）。
    'r-ai-config-gate',
+   'r-ai-composer-gate',
    // 体验轨 U11/F12：快捷键作设置壳第九族活闸（22 格——活的那副分类栏长出那颗・表真占位・行面与搜索栏
    //   让位・齿轮预选落同一扇壳⛔ 另开窗・两栏⛔ 同屏）。
    'r-f12-keybindings-gate',

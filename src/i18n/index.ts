@@ -117,4 +117,6 @@ export const SHARED_VOCAB: ReadonlySet<string> = new Set([
   '绑定策略（auto＝同名兜底；strict＝未录入不兜底）', '回答你的助手后端',
   '允许助手执行 shell 命令（穿透开关——默认关）', '界面语言（auto＝跟随宿主）',
   '编译最长等待时间（毫秒），超时自动停止',
+  // Agent 双面板停止状态机（t(AGENT_STOP_*) 动态键）
+  '停止确认中…', '停止请求未确认，后台可能仍在运行', '重试停止',
 ]);

@@ -396,7 +396,7 @@ describe('i18n 可见面直出差闸 v5（R161 质检 F2：治「该包的没包
   });
 });
 
-describe('R206／#143＋R224 下半：审批浮卡的 DOM 写入位全过 t()，而宿主⛔ 再递句子', () => {
+describe('R206／#143＋R224 下半：会话内审批卡的可见文案全过 t()，而宿主⛔ 再递句子', () => {
   const src = readFileSync(join(REPO, 'src', 'lib', 'host', 'approvalClient.ts'), 'utf8');
   it('①标题/回落/钮字都包静态键 t()，名册键都在 WEB_EN 且译文无 CJK（颗数⛔ 写进名字）', () => {
     // mk('…') 的钮字实参那一形差闸的 sink 仍够不着（泛实参含 zh＝名册数据 by design，desktop.ts:62 先例），
@@ -418,7 +418,7 @@ describe('R206／#143＋R224 下半：审批浮卡的 DOM 写入位全过 t()，
     // 这两颗一起红＝落位与翻译同批才许动。
     expect(src).toContain("{ value: 'session', label: t('本会话允许'), primary: true }");
     expect(src).toContain("{ value: 'permanent', label: t('永久允许') }");
-    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '本会话允许', '永久允许', '请求方进程：{face}', '目标在工程外（逃生舱，缺省每次询问）：{path}', '目标在工程外（逃生舱）：{path}', '快照不可用：{why}——删这颗没有回退网兜底', '等待审批：{title}——审批浮卡在屏幕右下角。']) {
+    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '本会话允许', '永久允许', '请求方进程：{face}', '目标在工程外（逃生舱，缺省每次询问）：{path}', '目标在工程外（逃生舱）：{path}', '快照不可用：{why}——删这颗没有回退网兜底', '等待审批：{title}']) {
       expect(WEB_EN[k], `WEB_EN 缺键：${k}`).toBeTruthy();
       expect(CJK.test(WEB_EN[k] ?? ''), `WEB_EN 译文含 CJK：${k}`).toBe(false);
     }

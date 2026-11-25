@@ -18,9 +18,8 @@
  *  · agent 跑失败 → 失败原句以 ⚠ 文本进流（ChatPanel 同款）；无事件就无字（⛔ 假流式）；
  *  · 未知 type 的事件静默落过（ChatPanel 同款口径——认得六型翻六型，认不出的⛔ 编内容）。
  *
- * HITL：审批仍走既有浮卡（desktop.ts 模块尾自装的 approvalClient——agent 写面要人点头的正主 UI，
- * 全窗可见故挂 DOM 不挂 React 树）。本面板只放一颗「在途审批 N」状态行**指向**那套（浮卡在屏幕
- * 右下角），⛔ 在这里重做第二套审批 UI（⛔ bridgeAgentApproval 调用点、⛔ data-vv-approval 卡）。
+ * HITL：审批由共享 React 审批收件箱直接内嵌当前会话；两张脸按焦点认领同一份审批记录，
+ * 回执仍只经 approvalClient 的既有桥路送出。
  * 刷新纪律照 statusDock：起手一次＋审批卡上下（op=approval）＋agent 一轮收尾（op=agent
  * type=done/error）——⛔ 轮询（status 每读必进账 §9.5，定时轮询＝账本灌水）。
  *
@@ -37,22 +36,21 @@
  *    R309 的「放开姿态要人在场点头」也是这一颗（选一次＝在场同意，之后每轮照旧直跑）。
  *    刷新纪律：起手一次＋审批卡上下＋agent 一轮收尾之外，**切换成功后再读一次**（ChatPanel 同款
  *    「切换后再问一次」）——⛔ 轮询（status 每读必进账 §9.5）。
- *  · file_edit 工具卡升级成诚实内容卡：全文原样进 result（翻译层⛔ 再截 600——截了「展开全文」
- *    就是假全文），卡面默认折 600 字照旧＋「展开全文/收起全文」toggle＋源码域路径（isVerilogPath＝
- *    shared/verilogDomain 的域界主人）加「在源码格打开」小钮（ideBus 第四档 kind:'src'——IdeShell
- *    的 openSource 收，侧栏激活同一颗）。**⛔ 伪造 diff**：file_edit 事件只有新内容没有旧文，
- *    改前/改后对照卡是下一刀（agent 事件扩形带旧文）的事，本刀一张对照线都不画。
+ *  · 工具活动统一走共享紧凑卡：默认只显示单行摘要，所有工具都可展开/收起完整详情；
+ *    file_edit 全文原样进 result，展开后保留 200KB 诚实渲染帽。源码域路径由 isVerilogPath
+ *    守门，DiffReviewCard 只在事件确实带旧文时出现。
  * 依赖：@assistant-ui/react 0.15.32＋@assistant-ui/react-markdown 0.14.24——两颗 peer 名单实读都
  * 写 `react ^18 || ^19`（本仓 React 19.1）＝官方兼容档，pnpm 装**未用 --force**（peer 零冲突）。
  * 样式：ide.css 在白名单外——本面板样式内联（引用 --ide-* 令牌，双主题自动跟随；ChatPanel 同族做法）。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AssistantRuntimeProvider,
   AuiIf,
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
+  useAuiState,
   useLocalRuntime,
   type ChatModelAdapter,
   type ChatModelRunOptions,
@@ -67,8 +65,10 @@ import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
-import { aiThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn } from './threadStore';               // Agent 地基线·批②第三块：线程持久化（关窗重开还在）
-import { onApprovalSettled } from '../lib/host/approvalClient';   // F9：审批结算广播——流内指路线翻脸的拍子
+import { AgentApprovalInbox } from './AgentApprovalInbox';
+import { AgentToolCard as SharedAgentToolCard, type AgentToolResult } from './AgentToolCard';
+import { aiThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn, subscribeAiThreads, type AiThreadList } from './threadStore';
+import { claimApprovalSurface, getInlineApprovalSnapshot, onApprovalSettled, subscribeInlineApprovals } from '../lib/host/approvalClient';
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
@@ -193,8 +193,8 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       break;
     }
     case 'approval': {
-      // Agent 地基线：opencode 权限问询——交互归 approvalClient 同款浮卡（右下角），
-      // 流内只留一行指路（⛔ 沉默⛔ 第二套卡）。尾换行＝后续 text 增量自然另起一行。
+      // opencode 权限问询在流内留一行说明，操作卡由 AgentApprovalInbox 原位呈现。
+      // 尾换行＝后续 text 增量自然另起一行。
       // F22：句子主人＝agentEventLines（两脸共用件——ChatPanel 行面同句）。
       parts.push({ type: 'text', text: approvalPointerLine(e) });
       break;
@@ -245,6 +245,9 @@ export async function* agentAdapterRun(
     // 动作（spawn/检查点/审批卡一颗不冒）；aborted 轮的 yield 本就会被 runtime 丢弃
     // （dist 实读：for-await 每拍顶部查 aborted），return 即 cancelled 空壳收场（徽章由 runtime 画）。
     if (abortSignal.aborted || !controller.canSend()) return;
+    const localThreadId = aiThreadStorage.scopeId;
+    const binding = await aiThreadStorage.getSessionBinding(localThreadId) ?? { localThreadId, sessionMode: 'latest' as const };
+    if (abortSignal.aborted || aiThreadStorage.scopeId !== localThreadId) return;
     // 显式附件在发送被接下的这一刻取快照；随后清 UI，采集期间再增删也不会串到这一轮。
     const refs = attachmentSource?.current.map(({ path, kind }) => ({ path, kind })) ?? [];
     attachmentSource?.onConsumed();
@@ -266,7 +269,7 @@ export async function* agentAdapterRun(
     // yield 即被 runtime return() 收掉 → abort 分支整段跳过 → agent_oc_abort 永不发出＝整轮
     // 无头执行（文件真改、检查点真记、审批卡照弹），屏上却报「已停止」。本检查到监听注册
     // 之间是同步块（无穿插窗）——查过即闭合。
-    if (abortSignal.aborted) return;
+    if (abortSignal.aborted || aiThreadStorage.scopeId !== localThreadId) return;
     const parts: ChatPart[] = [];
     let settled = false;
     let dirty = false;
@@ -291,7 +294,7 @@ export async function* agentAdapterRun(
       return abortRef.p;
     })) return;
     // F9（15 号档甲·存档）：流内审批指路线（「⚠ 等待审批：…」落盘存档）的回收账——approvalId →
-    // 指路线在 parts 里的落位＋标题。结算广播（浮卡 settle.ok——应答落地那一刻）一到＝原位翻成
+    // 指路线在 parts 里的落位＋标题。结算广播（会话内卡 settle.ok——应答落地那一刻）一到＝原位翻成
     // 已应答脸（旧形应答后无人回收，重开窗满屏过期指路）。结算即销账（Map.delete）——停止按拒
     // 翻转只碰真没答过的那批。
     const approvalLines = new Map<string, { index: number; title: string }>();
@@ -309,16 +312,22 @@ export async function* agentAdapterRun(
       .run(prompt, {
         onEvent: (e: AgentEvent) => {
           if (dead) return;   // 轮次已死——迟发事件收进来就是新僵尸卡（⛔ 静默折成"还在跑"）
+          if (e.type === 'session-bound') {
+            if (e.sessionId === agentSessionId(abortSignal) && e.localThreadId === localThreadId && e.ocSessionId) {
+              void aiThreadStorage.bindOcSession(localThreadId, binding, e.ocSessionId);
+            }
+            return;
+          }
           applyAgentEvent(parts, e);
           // F9：带 approvalId 的审批问询＝流内刚推的那行指路线入账（落位＝parts 尾——applyAgentEvent
-          // approval 臂只推这一块）。没 id（旧臂）＝浮卡都没有、也无结算可等，不入账。
+          // approval 臂只推这一块）。没 id（旧臂）＝内联卡都没有、也无结算可等，不入账。
           if (e.type === 'approval' && e.approvalId) {
-            approvalLines.set(e.approvalId, { index: parts.length - 1, title: e.title ?? e.tool ?? '' });
+            approvalLines.set('oc-' + e.approvalId, { index: parts.length - 1, title: e.title ?? e.tool ?? '' });
           }
           dirty = true;
           wake?.();
         },
-      }, context, abortSignal)
+      }, context, abortSignal, binding)
       // R497 P0-6：abortSignal 进 host.run——abort 当场摘订阅＋resolve 本 Promise（旧行为：
       // 订阅挂着等下一颗事件才醒，停止后永远不来事件＝await done 悬挂到关窗）。resolve 而非
       // reject＝「停了」不是「失败了」（cancelled 徽章由 runtime 画，⛔ ⚠ 失败行冒充）。
@@ -475,8 +484,7 @@ const statusRowStyle: React.CSSProperties = {
  * 跑不动的选项⛔ 藏起来而是摆出来说清为什么）＋在途审批 N 指路浮卡。读不出/没报都照真说——
  * ⛔ 编「已就绪」。
  */
-function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
-  runtime: ReturnType<typeof useLocalRuntime>;
+function AgentStatusRow({ state, configOpen, onConfigOpenChange }: {
   state: ReturnType<typeof useAgentPanelState>;
   configOpen: boolean;
   onConfigOpenChange(open: boolean): void;
@@ -562,8 +570,6 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
             </option>
           ))}
         </select>
-        {/* 批②第二块：检查点回滚坞（每条消息一颗检查点；三档回退的入口与落定消费都在它里面） */}
-        <CheckpointDock runtime={runtime} />
         {/* 块⑤：现场随行开关（默认开；localStorage 台账在 agentContext.ts——⛔ 这颗 state 当真源，
             它只是渲染拍子）。开＝发话采工作现场随行；关＝prompt 只带用户的话（context 字段缺席）。 */}
         <ContextToggle />
@@ -608,10 +614,7 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
         </div>
       )}
       {configOpen && agent?.backend === 'aider' && (
-      <>
-
-{/* Claude 把模型写进 --model；opencode 用 provider/model，自定义连接会自动归到 vv-custom。 */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
         <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('模型')}</span>
         <input
           data-workbench-ai-model
@@ -619,7 +622,6 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
           disabled={!agent}
           placeholder={t('Aider 模型名或本地端点（留空＝CLI 默认）')}
           title={t('写进 aider 的 --model；可填模型名或本地端点。留空＝吃 aider CLI 自身默认。')}
-          list="vv-oc-models"
           onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
           onBlur={() => {
             // F7（15 号档甲·噪声）：blur 无变化也发 configure＋status＝纯噪声（Enter 路 R497 已收敛，
@@ -634,17 +636,7 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
           }}
           style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />
-        {/* 块④：datalist 现读——sidecar 起服后 server /provider 拉来的平铺名册（已接/server默认
-            靠前，未接的照摆出但标「未接」）；名册没到过＝零选项（⛔ 硬编码六颗冒充真源）。 */}
-        <datalist id="vv-oc-models">
-          {roster.models.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}{m.connected ? '' : `（${t('未接')}）`}{m.isDefault ? `（${t('server 默认')}）` : ''}
-            </option>
-          ))}
-        </datalist>
       </div>
-      </>
       )}
       {/* 模型族错误的出路钮：错误原句在流里，这里给「怎么爬出来」的一键。 */}
       {modelErr && agent?.backend === 'opencode' && (
@@ -665,7 +657,7 @@ function AgentStatusRow({ runtime, state, configOpen, onConfigOpenChange }: {
       {pending > 0 && (
         <div data-workbench-ai-approvals style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>
           <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} />
-          {t('{n} 项待你审批——审批卡片在屏幕右下角，等你决定。', { n: pending })}
+          {t('{n} 项待你审批——请在当前会话内处理。', { n: pending })}
         </div>
       )}
       {note && <div style={{ marginTop: 2, overflowWrap: 'anywhere', color: note.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{note}</div>}
@@ -707,91 +699,20 @@ function MarkdownText() {
   );
 }
 
-/** F8（15 号档甲·渲染）：file_edit 内容卡展开态的渲染帽——与 DiffReviewCard 的 200KB 守卫同值
- *  （同族文件体量，同族防窄栏卡死）。超帽＝渲染头 200K 字＋诚实截断句，⛔ 整页渲染 5MB 级全文。 */
-const EXPAND_RENDER_CAP = 200000;
-
-/** 工具调用卡（tools.Fallback 现成组件位——toolName 分流图标，pending/结果/退出码照真念）。
- *  R377：file_edit 分支＝诚实内容卡——result 里是**全文**（翻译层不再截），默认折 600 字照旧，
- *  超 600 出「展开全文/收起全文」toggle（展开＝pre 的 120px 高帽一并摘掉——帽还在＝假全文）；
- *  源码域路径（isVerilogPath＝shared/verilogDomain 域界主人——.v/.sv/.vh 之外 readSource 的域
- *  门不开，按钮给了也只会喂出错误脸，⛔ 摆点不动的死按钮）加「在源码格打开」小钮（ideBus 第四档
- *  kind:'src'，IdeShell 的 openSource 收——侧栏激活同一颗）。
- *  R391：事件带 old（编辑前全文——mock 自备；真后端原生给）⇒ jsdiff 行级 diff 卡（＋绿/－红），
- *  默认折 8 行、展开看全 patch；无 old＝内容卡照旧（旧后端兼容，⛔ 伪造对照线）。 */
+/** assistant-ui 工具 part 到共享紧凑卡的适配层；diff 与源码打开仍只属于工作台面。 */
 function AgentToolCard(props: ToolCallMessagePartProps) {
-  const { toolName, args, result, isPreliminary, isError } = props;
-  const [expanded, setExpanded] = useState(false);
-  const arg = args as { command?: unknown; path?: unknown } | undefined;
-  const command = typeof arg?.command === 'string' ? arg.command : '';
-  const path = typeof arg?.path === 'string' ? arg.path : '';
-  const res = (result ?? null) as { stdout?: string; stderr?: string; exitCode?: number; content?: string; path?: string; why?: string; old?: string } | null;
-  const pending = isPreliminary === true || result === undefined;
-  const isEdit = toolName === 'file_edit';
-  const detail = res
-    ? isEdit
-      ? (res.content ?? '') // file_edit：正文就是内容卡本体（stdout/stderr 对它⛔ 在场——不走 shell 那条拼接）
-      : [res.stdout, res.stderr].filter(Boolean).join('\n') || res.why || ''
-    : '';
-  const folded = !expanded && detail.length > 600;
-  // F8（15 号档甲·渲染）：展开体的渲染帽——200KB 帽只守 DiffReviewCard（old+content 合计）不守
-  // 内容卡：5MB 级全文进 300px 窄栏 pre-wrap＝整面板卡死。同帽：展开且超帽＝渲染头 200K 字＋
-  // 诚实截断句（⛔ 静默截＝R376「展开全文变假全文」同款病；帽内＝全文照旧，零回归）。
-  const overCap = expanded && detail.length > EXPAND_RENDER_CAP;
-  const shown = overCap
-    ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`
-    : folded ? detail.slice(0, 600) + '…' : detail;
-  const icon = toolName === 'file_edit' ? 'codicon-file-code' : toolName === 'shell' ? 'codicon-terminal' : 'codicon-tools';
-  const miniBtnStyle: React.CSSProperties = {
-    flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 8px', fontSize: 11,
-    background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)',
-    borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
-  };
+  const arg = props.args as { path?: unknown } | undefined;
+  const res = (props.result ?? null) as AgentToolResult | null;
+  const path = typeof arg?.path === 'string' ? arg.path : res?.path ?? '';
+  const hasDiff = props.toolName === 'file_edit'
+    && typeof res?.old === 'string' && res.old.length > 0
+    && typeof res.content === 'string' && res.old.length + res.content.length <= 200000;
   return (
-    <div data-workbench-ai-tool={toolName}
-      style={{ border: '1px solid var(--ide-border-strong)', borderRadius: 6, margin: '4px 0', fontSize: 12, overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 8px', background: 'var(--ide-list-hover)', flexWrap: 'wrap' }}>
-        <span className={'codicon ' + icon} style={{ fontSize: 13, flex: 'none' }} />
-        <span style={{ fontWeight: 600 }}>{toolName}</span>
-        {pending && <span style={{ color: 'var(--ide-chrome-muted)' }}>{t('运行中…')}</span>}
-        {isError && <span style={{ color: 'var(--ide-error)' }}>⚠</span>}
-        {typeof res?.exitCode === 'number' && <span style={{ color: 'var(--ide-chrome-muted)' }}>{t('退出码 {n}', { n: res.exitCode })}</span>}
-        {isEdit && detail.length > 600 && (
-          <button data-workbench-ai-expand onClick={() => setExpanded((v) => !v)} style={{ ...miniBtnStyle, marginLeft: 'auto' }}>
-            <span className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
-            {expanded ? t('收起全文') : t('展开全文')}
-          </button>
-        )}
-      </div>
-      {(command || path) && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 8px', flexWrap: 'wrap' }}>
-          <span style={{ flex: '1 1 auto', minWidth: 0, fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-            {command ? `$ ${command}` : t('编辑文件 {path}', { path })}
-          </span>
-          {isEdit && path && isVerilogPath(path) && (
-            <button data-workbench-ai-open-src
-              onClick={() => requestIdeOpen({ kind: 'src', path })}
-              title={t('在源码格打开')}
-              style={miniBtnStyle}>
-              <span className="codicon codicon-go-to-file" style={{ fontSize: 12 }} />
-              {t('在源码格打开')}
-            </button>
-          )}
-        </div>
-      )}
-      {shown && (
-        <pre style={{ margin: 0, padding: '3px 8px', borderTop: '1px solid var(--ide-border)', maxHeight: expanded ? 'none' : 120, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: "Consolas, 'Cascadia Mono', monospace", fontSize: 11.5 }}>
-          {shown}
-        </pre>
-      )}
-      {isEdit && typeof res?.old === 'string' && res.old.length > 0 && typeof res.content === 'string' && res.old.length + res.content.length <= 200000 && (
-        // Agent 地基线·批②第一块：逐块 diff 审阅（丢弃这块/全部丢弃）——
-        // R391 的只读 jsdiff 段退役进 DiffReviewCard（200KB 守卫照旧：超大文件只读内容卡，⛔ 卡死整面板）。
-        // R497 P0-1（G-2）：old.length > 0 闸——old 空串（diff 未至兜底/跨轮重置/真新文件）前端
-        // 无法区分，一律退内容卡（⛔ 空串冒充「全新文件」给删档钮——wb-found 34 号 P0-1）。
-        <DiffReviewCard path={path} oldText={res.old ?? ''} content={res.content ?? ''} />
-      )}
-    </div>
+    <SharedAgentToolCard
+      {...props}
+      diffReview={hasDiff ? <DiffReviewCard path={path} oldText={res?.old ?? ''} content={res?.content ?? ''} /> : undefined}
+      onOpenSource={isVerilogPath(path) ? (target) => requestIdeOpen({ kind: 'src', path: target }) : undefined}
+    />
   );
 }
 
@@ -924,6 +845,57 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
   );
 }
 
+function AiThreadSwitcher({ list, busy, busyReason, canSend, onSelect, onNew }: {
+  list: AiThreadList;
+  busy: boolean;
+  busyReason?: string;
+  canSend: boolean;
+  onSelect(id: string): void;
+  onNew(): void;
+}) {
+  const running = useAuiState((s) => s.thread.isRunning);
+  const approvals = useSyncExternalStore(subscribeInlineApprovals, getInlineApprovalSnapshot, getInlineApprovalSnapshot);
+  const blocked = running || !canSend || approvals.length > 0 || busy || list.threads.length === 0;
+  const reason = running || !canSend
+    ? t('当前任务运行中，暂不能切换会话')
+    : approvals.length > 0
+      ? t('请先处理当前会话内的审批')
+      : busy
+        ? busyReason ?? t('正在切换会话…')
+        : list.threads.length === 0
+          ? t('会话名单还没读出来')
+          : '';
+  return (
+    <div data-workbench-ai-thread-switcher style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+      <select
+        data-workbench-ai-thread-select
+        aria-label={t('切换会话')}
+        value={list.activeId}
+        disabled={blocked}
+        title={reason || t('切换会话')}
+        onChange={(e) => onSelect(e.target.value)}
+        style={{ flex: '1 1 120px', minWidth: 0, maxWidth: 150, height: 24, padding: '0 4px', border: '1px solid var(--ide-border)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer' }}
+      >
+        {list.threads.length === 0 && <option value="default">{t('默认会话')}</option>}
+        {list.threads.map((meta) => (
+          <option key={meta.id} value={meta.id}>{meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话'))}</option>
+        ))}
+      </select>
+      <button
+        type="button"
+        data-workbench-ai-thread-new
+        aria-label={t('新会话')}
+        title={reason || t('新会话')}
+        disabled={blocked}
+        onClick={onNew}
+        style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: '1px solid var(--ide-border)', borderRadius: 4, background: 'transparent', color: 'var(--ide-chrome-fg)', cursor: blocked ? 'default' : 'pointer' }}
+      >
+        <span className="codicon codicon-add" style={{ fontSize: 14 }} />
+      </button>
+    </div>
+  );
+}
+
 /**
  * 壳右栏 AI 面板本体。布局：状态行（flex none）→ 线程（flex 1 min-height 0）→ 输入面（flex none）
  * → 去画布通道钮（flex none——同一 agent 通道另一张脸的入口）。
@@ -942,6 +914,48 @@ export default function AIPanel() {
   agentStop.setLocalCancel(() => runtime.thread.cancelRun());
   const agentState = useAgentPanelState();
   const { status, roster, refresh, flashNote, holdNote } = agentState;
+  const [threadList, setThreadList] = useState<AiThreadList>({ activeId: 'default', threads: [] });
+  const [threadBusy, setThreadBusy] = useState(false);
+  const [checkpointBusy, setCheckpointBusy] = useState(false);
+  const refreshThreads = useCallback(async () => {
+    setThreadList(await aiThreadStorage.listThreads());
+  }, []);
+  useEffect(() => {
+    void refreshThreads();
+    return subscribeAiThreads(() => { void refreshThreads(); });
+  }, [refreshThreads]);
+  const selectThread = useCallback(async (id: string) => {
+    if (id === threadList.activeId || threadBusy || checkpointBusy) return;
+    setThreadBusy(true);
+    try {
+      const repo = await aiThreadStorage.activateThread(id);
+      if (!repo) {
+        holdNote(`⚠ ${t('会话切换失败：工程根尚未就绪。')}`);
+        return;
+      }
+      clear();
+      agentStop.controller.reset();
+      await refreshThreads();
+    } finally {
+      setThreadBusy(false);
+    }
+  }, [threadList.activeId, threadBusy, checkpointBusy, clear, agentStop.controller, holdNote, refreshThreads]);
+  const createThread = useCallback(async () => {
+    if (threadBusy || checkpointBusy) return;
+    setThreadBusy(true);
+    try {
+      const id = await aiThreadStorage.createThread();
+      if (!id) {
+        holdNote(`⚠ ${t('新会话未能创建：工程根尚未就绪。')}`);
+        return;
+      }
+      clear();
+      agentStop.controller.reset();
+      await refreshThreads();
+    } finally {
+      setThreadBusy(false);
+    }
+  }, [threadBusy, checkpointBusy, clear, agentStop.controller, holdNote, refreshThreads]);
   const [configOpen, setConfigOpen] = useState(false);
   const agent = status?.agent ?? null;
   const permissionMode = agent?.permissionMode;
@@ -984,13 +998,21 @@ export default function AIPanel() {
   const composerModel = agent?.model ?? (agent?.backend === 'opencode' ? roster.defaultModel || null : null);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div data-workbench-ai-panel style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div data-workbench-ai-panel onPointerDownCapture={() => claimApprovalSurface('aipanel')} onFocusCapture={() => claimApprovalSurface('aipanel')} style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {/* 用户反馈⑥：面板头——VS Code 面板标题脸（sparkle＋标题），原裸摆无题头退役。 */}
         <div data-workbench-ai-header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 6px' }}>
           <span className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} />
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
+          <AiThreadSwitcher
+            list={threadList}
+            busy={threadBusy || checkpointBusy}
+            busyReason={checkpointBusy ? t('回滚落定前暂不能切换会话') : undefined}
+            canSend={agentStop.controller.canSend()}
+            onSelect={(id) => { void selectThread(id); }}
+            onNew={() => { void createThread(); }}
+          />
         </div>
-        <AgentStatusRow runtime={runtime} state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} />
+        <AgentStatusRow state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} />
         {/* F13：持久化警示行（根解析失败这笔不落盘——闪一句，AgentStatusRow 注行同款脸） */}
         {persistNote && <div data-workbench-ai-persist-note style={{ flex: 'none', padding: '2px 12px', overflowWrap: 'anywhere', fontSize: 11.5, color: persistNote.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{persistNote}</div>}
         {noHost && (
@@ -1009,6 +1031,10 @@ export default function AIPanel() {
               </div>
             </ThreadPrimitive.Empty>
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
+            <AgentApprovalInbox surfaceId="aipanel" />
+            <div data-workbench-ai-checkpoints-host style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', margin: '8px 0' }}>
+              <CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} />
+            </div>
             {/* 块⑥：killed 才画已停止；确认中/未确认由共享回执独立上屏。 */}
             <StoppedBadge stop={agentStop.state} />
             <AgentStopNotice stop={agentStop.state} retry={() => { void agentStop.controller.stop(); }} />
