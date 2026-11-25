@@ -114,12 +114,12 @@ export default function SandboxFileBindingDialog({
         {/* Header —— 与编译模式 BindingDialog 同结构同令牌 */}
         <div style={{ marginBottom: 16, flexShrink: 0 }}>
           <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)' }}>
-            部件绑定：{fileName}
+            {t('部件绑定：{name}', { name: fileName })}
           </h2>
           <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-md)', color: 'var(--text-secondary)' }}>
             {celltypes.length > 0
-              ? `发现 ${celltypes.length} 个绑定名（${celltypes.reduce((a, b) => a + b.count, 0)} 个实例）。为每个绑定名选择部件定义文件。`
-              : '这张电路没有子电路实例，无需绑定。'}
+              ? t('发现 {count} 个绑定名（{n} 个实例）。为每个绑定名选择部件定义文件。', { count: celltypes.length, n: celltypes.reduce((a, b) => a + b.count, 0) })
+              : t('这张电路没有子电路实例，无需绑定。')}
           </p>
         </div>
 
@@ -155,7 +155,7 @@ export default function SandboxFileBindingDialog({
                 fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--warning)',
                 marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.5px',
               }}>
-                实例的绑定名 ({celltypes.length})
+                {t('实例的绑定名')} ({celltypes.length})
               </div>
               {celltypes.map((ct) => {
                 const boundFileId = bindings[ct.name];
@@ -201,7 +201,7 @@ export default function SandboxFileBindingDialog({
                       }}
                     >
                       <option value="">
-                        {autoName ? `自动：${autoName}` : '-- 选择部件文件 --'}
+                        {autoName ? t('自动：{name}', { name: autoName }) : t('-- 选择部件文件 --')}
                       </option>
                       {allParts.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -211,7 +211,7 @@ export default function SandboxFileBindingDialog({
                     </select>
                     {boundPart && (
                       <span data-bound="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
-                        <Check size={12} /> 已绑定
+                        <Check size={12} /> {t('已绑定')}
                       </span>
                     )}
                   </div>
@@ -259,7 +259,7 @@ export default function SandboxFileBindingDialog({
               fontWeight: 600,
             }}
           >
-            确定{boundCount ? `（${boundCount}）` : ''}
+            {t('确定')}{boundCount ? `（${boundCount}）` : ''}
           </button>
         </div>
       </div>

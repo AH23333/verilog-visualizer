@@ -67,7 +67,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
             fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--warning)',
             marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.5px',
           }}>
-            部件文件 ({parts.length})
+            {t('部件文件')} ({parts.length})
           </div>
           {parts.map((p) => {
             const isCur = p.name === cur;
@@ -97,7 +97,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
                 <span style={{ color: 'var(--text-muted)', display: 'inline-flex' }}><ArrowRight size={14} /></span>
                 {isCur ? (
                   <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
-                    <Check size={12} /> 当前绑定
+                    <Check size={12} /> {t('当前绑定')}
                   </span>
                 ) : (
                   <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
