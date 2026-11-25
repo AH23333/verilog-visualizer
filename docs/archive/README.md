@@ -46,3 +46,13 @@ overturned by later batches — archaeology only, never current truth.
 | CODE-REVIEW-2026-11-09.md | 2026-11（体验/闸门批次期间） | 一次性作战/验证记录——只作考古，不作现状 |
 | PROJECT_DEEP_REVIEW_2026-10-05.md | 2026-11（体验/闸门批次期间） | 一次性作战/验证记录——只作考古，不作现状 |
 | HANDOFF_LOW_BATTERY_2026-11-04.md | 2026-11（体验/闸门批次期间） | 一次性作战/验证记录——只作考古，不作现状 |
+
+## 2026-11-24 整理批补登（一次性报告按来源分档）
+
+| 目录 | 颗数 | 来源与口径 |
+|------|------|-----------|
+| [wb-found-施工批/](./wb-found-施工批/) | 51 | R496–R547 一次性施工/结案报告；索引正本 `docs/wb-found/README.md` 的 51 行已改指过去 |
+| [loomy-audit/](./loomy-audit/) | 14 | 2026-11-22/23 审计日报流水账 |
+| [zcode-审查/](./zcode-审查/) | 23 | zcode 只读代码审查快照；原目录留 README 与 cross-cutting 两颗总览 |
+
+三档均 `git mv` 留痕可找回，且在文档指针闸 `skipDirs` 内，不触发悬空检查。

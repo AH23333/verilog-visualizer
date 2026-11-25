@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>verilog-visualizer 架构深度解析 · Architecture Deep Dive</title>
+<style>
+  :root{
+    --bg:#0b1020; --bg2:#0e1530; --panel:#111a36; --panel2:#0d1428;
+    --line:#1f2c55; --text:#d7e2f7; --muted:#8ea3c8; --dim:#5f7398;
+    --cyan:#39d0d8; --green:#3ddc97; --amber:#ffc857; --red:#ff6b81; --violet:#a78bfa; --pink:#f472b6;
+    --code-bg:#0a0f1f; --code-line:#1a2444;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:15px;line-height:1.75}
+  a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 28px 120px}
+  header.hero{border:1px solid var(--line);border-radius:14px;padding:34px 36px;background:linear-gradient(135deg,#0d1730 0%,#0b1226 55%,#101b3f 100%);margin-bottom:28px}
+  header.hero h1{margin:0 0 10px;font-size:30px;letter-spacing:.5px}
+  header.hero .sub{color:var(--muted);font-size:15px}
+  .badges{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+  .badge{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#0c1430}
+  .badge b{color:var(--text);font-weight:600}
+  nav.toc{border:1px solid var(--line);border-radius:14px;background:var(--panel2);padding:20px 24px;margin-bottom:34px}
+  nav.toc h2{margin:0 0 12px;font-size:16px;color:var(--cyan)}
+  nav.toc ol{margin:0;padding-left:22px;columns:2;column-gap:36px}
+  nav.toc li{margin:3px 0;break-inside:avoid}
+  nav.toc a{color:var(--text)} nav.toc a:hover{color:var(--cyan)}
+  /* —— 侧边栏目录 —— */
+  aside#vv-toc{position:fixed;top:0;left:0;bottom:0;width:284px;overflow-y:auto;background:#0a1128;border-right:1px solid var(--line);padding:20px 0 44px;z-index:50;scrollbar-width:thin;scrollbar-color:#22335f transparent}
+  aside#vv-toc .toc-title{font-size:13.5px;color:var(--cyan);letter-spacing:1px;padding:0 20px 12px;border-bottom:1px solid var(--line);margin-bottom:10px}
+  aside#vv-toc .toc-title small{display:block;color:var(--dim);font-size:11px;letter-spacing:0;margin-top:2px}
+  aside#vv-toc a{display:block;color:var(--muted);text-decoration:none;line-height:1.5;padding:3.5px 20px;border-left:2px solid transparent;font-size:12.8px}
+  aside#vv-toc a.l1{color:var(--text);font-weight:600;margin-top:6px}
+  aside#vv-toc a.l2{padding-left:36px;font-size:11.8px;color:var(--dim)}
+  aside#vv-toc a:hover{color:var(--cyan);background:#0d1730}
+  aside#vv-toc a.active{color:var(--cyan);border-left-color:var(--cyan);background:#0c1834}
+  @media(min-width:1151px){ body{padding-left:284px} }
+  @media(max-width:1150px){ aside#vv-toc{display:none} }
+  section{scroll-margin-top:14px}
+  section h3{scroll-margin-top:14px}
+  section{margin:52px 0}
+  section > h2{font-size:24px;margin:0 0 6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  section > h2 .no{color:var(--cyan);font-family:Consolas,monospace;margin-right:10px;font-size:20px}
+  section > p.lead{color:var(--muted);margin-top:8px}
+  h3{font-size:18px;margin:34px 0 10px;color:var(--amber)}
+  h3 .fn{font-family:Consolas,monospace;font-size:15px;color:var(--cyan)}
+  h4{font-size:15.5px;margin:24px 0 8px;color:var(--violet)}
+  p{margin:10px 0}
+  ul,ol{margin:8px 0 8px 4px;padding-left:22px}
+  li{margin:4px 0}
+  .panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:18px 22px;margin:16px 0}
+  .panel.warn{border-color:#5a3a22;background:#191023}
+  .panel.ok{border-color:#1f4a3a;background:#0c1a1a}
+  .panel h4{margin-top:2px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+  th{background:#122046;color:var(--cyan);font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:#0d1730}
+  td code, li code, p code, h3 code, h4 code{font-family:Consolas,"JetBrains Mono",monospace;font-size:12.5px;background:var(--code-bg);border:1px solid var(--code-line);border-radius:5px;padding:1px 6px;color:#9fe8f9;word-break:break-all}
+  pre{background:var(--code-bg);border:1px solid var(--code-line);border-radius:10px;padding:14px 18px;overflow-x:auto;font-family:Consolas,"JetBrains Mono",monospace;font-size:12.8px;line-height:1.65;color:#c9e3ff;margin:14px 0}
+  pre code{background:none;border:none;padding:0;color:inherit}
+  pre .c{color:#6a7ba3} pre .k{color:#7dd3fc} pre .s{color:#a5e8a5} pre .f{color:#ffd479} pre .n{color:#f0a6c2}
+  .diagram-frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#070b18;margin:18px 0;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .diagram-frame iframe{display:block;width:100%;height:640px;border:0}
+  .diagram-cap{padding:8px 16px;font-size:12.5px;color:var(--dim);border-top:1px solid var(--line);background:#0a1128}
+  .diagram-cap a{color:var(--muted)}
+  .pill{display:inline-block;font-size:11.5px;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin:0 2px;vertical-align:middle}
+  .pill.g{color:var(--green);border-color:#1f4a3a} .pill.a{color:var(--amber);border-color:#5a4a22} .pill.r{color:var(--red);border-color:#5a2230} .pill.v{color:var(--violet);border-color:#3a2f5a} .pill.c{color:var(--cyan);border-color:#1f4a55}
+  .kbd{font-family:Consolas,monospace;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;background:#0c1430;color:var(--text)}
+  .flow{font-family:Consolas,monospace;font-size:12.8px;color:#bfe3ff;background:#0a0f1f;border:1px dashed var(--code-line);border-radius:8px;padding:10px 14px;margin:10px 0;overflow-x:auto;white-space:nowrap}
+  .flow b{color:var(--cyan);font-weight:600}
+  .top-link{float:right;font-size:12px;color:var(--dim)}
+  .top-link:hover{color:var(--cyan)}
+  footer{margin-top:80px;border-top:1px solid var(--line);padding-top:18px;color:var(--dim);font-size:12.5px}
+  .tree{font-family:Consolas,monospace;font-size:12.8px;color:#bfe3ff;background:#0a0f1f;border:1px solid var(--code-line);border-radius:10px;padding:14px 18px;overflow-x:auto;line-height:1.6;margin:14px 0}
+  .tree b{color:var(--cyan)} .tree i{color:#6a7ba3;font-style:normal}
+</style>
+</head>
+<body>
+<aside id="vv-toc" aria-label="目录">
+  <div class="toc-title"><a href="#top">架构深度解析 · 目录</a><small>14 章 · 随页面结构自动生成</small></div>
+  <nav id="vv-toc-nav"></nav>
+</aside>
+<div class="wrap">
+
+<header class="hero" id="top">
+  <h1>verilog-visualizer 架构深度解析</h1>
+  <div class="sub">Verilog 编译 + 可交互电路图 + 自由逻辑沙盒 —— 一份前端产物，多颗壳消费的离线数字逻辑工作台。<br>
+  本文是对 2026-10-29 现状源码的逐模块精读汇总：每一个模块、每一条通路、每一处防御与坑。交互图由 archify 生成，全部可缩放/拖拽/点击。</div>
+  <div class="badges">
+    <span class="badge">前端 <b>React 19 + TS strict</b></span>
+    <span class="badge">桌面壳 <b>Tauri 2 / Rust</b></span>
+    <span class="badge">兼容壳 <b>VS Code Extension</b></span>
+    <span class="badge">综合 <b>Yosys WASM</b></span>
+    <span class="badge">渲染 <b>DigitalJS + JointJS + elkjs</b></span>
+    <span class="badge">工具面 <b>62 颗 · 四道闸</b></span>
+    <span class="badge">闸门 <b>~80 颗 Playwright + ~810 格 vitest</b></span>
+  </div>
+</header>
+
+<nav class="toc">
+  <h2>目录</h2>
+  <ol>
+    <li><a href="#s1">总览：一份 dist，多颗壳</a></li>
+    <li><a href="#s2">前端 SPA 分层与四个入口</a></li>
+    <li><a href="#s3">编译模式全链路（.v → 电路）</a></li>
+    <li><a href="#s4">沙盒模式全链路（编辑 · 提交 · 回放）</a></li>
+    <li><a href="#s5">部件系统与序列化往返（核心域）</a></li>
+    <li><a href="#s6">宿主中立层 src/lib/host/</a></li>
+    <li><a href="#s7">VS Code 扩展宿主（协议正本）</a></li>
+    <li><a href="#s8">Tauri 桌面壳（Rust 镜像）</a></li>
+    <li><a href="#s9">统一调用层与安全模型（四道闸）</a></li>
+    <li><a href="#s10">shared/ 判据层（两壳一份主人）</a></li>
+    <li><a href="#s11">MCP 接入面</a></li>
+    <li><a href="#s12">测试与质量体系</a></li>
+    <li><a href="#s13">状态与存储总表</a></li>
+    <li><a href="#s14">关键设计决策（ADR 汇编）</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<section id="s1">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">01</span>总览：一份 dist，多颗壳</h2>
+  <p class="lead">整个仓库最核心的一条架构事实：Vite 把三个 HTML 入口构建成<b>同一份 dist 产物</b>，桌面壳、VS Code 扩展壳、纯浏览器三种宿主消费的都是这批 SPA；前端⛔直连任何宿主 API，一切宿主能力（文件/配置/另存/审批/agent）只从 <code>src/lib/host/</code> 一层进出。</p>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/arch-forms.html?frame=1" title="运行形态与进程模型"></iframe>
+    <div class="diagram-cap">图 1 · 运行形态与进程模型 —— 可交互：滚轮缩放、拖拽平移、悬停高亮（<a href="arch-diagrams/arch-forms.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>六种可辨认的运行形态</h3>
+  <table>
+    <tr><th>形态</th><th>定位</th><th>入口链路</th></tr>
+    <tr><td><b>Tauri 独立桌面壳</b></td><td>先发的唯一主形态（<code>src-tauri/</code>，Rust 后端）</td><td><code>pnpm app</code> → tauri dev → Vite :1420 → Rust 窗口装载 <code>app.html</code>（首页 <code>src/app/main.tsx → Home</code>）→ 选工程/选源后进 <code>index.html</code>（编译）或 <code>doc.html</code>（.djs 文档）；<b>每个工程独立进程</b>（<code>main.rs</code> 以选中目录为 cwd spawn 本 exe）</td></tr>
+    <tr><td><b>VS Code 扩展壳</b></td><td>协议/闸序正本 + 兼容壳（<code>extension/</code>，esbuild → <code>dist/extension.cjs</code>）</td><td><code>pnpm app:vscode</code>（基座官方 <code>code.bat --extensionDevelopmentPath</code>）或 <code>pnpm ext:package</code> 出 .vsix；激活 → WebviewPanel（<code>verilogVisualizer</code>）+ <code>.djs</code> custom editor（<code>verilogViz.doc</code>）+ 侧边栏双容器六棵树；<code>webviewAssets.ts</code> 读 dist/index.html 改写资产 URI/CSP/nonce</td></tr>
+    <tr><td>纯浏览器 dev 预览</td><td>⛔ 交付物，仅开发</td><td><code>pnpm dev</code> → :1420；<code>getHost()</code> 现读判为 browser，<code>browserHost</code> 对写面一律 reject、导出退化为 <code>&lt;a download&gt;</code></td></tr>
+    <tr><td><b>MCP server（agent 面）</b></td><td>零 GUI 依赖的 agent 入口</td><td><code>node mcp/mcp-server.cjs --project &lt;工程根&gt;</code> → stdio JSON-RPC 2.0 ⇄ Windows 命名管道 <code>\\.\pipe\vv-mcp-&lt;sha1(工程根)前12位&gt;</code>（NDJSON）→ 桥服务端住在壳内（<code>mcpBridge.ts</code> 或 <code>mcpserver.rs</code>），所有闸在壳侧 <code>executeTool</code> 执行；桥进程零判断</td></tr>
+    <tr><td>内置 agent 对话</td><td>仅桌面壳（R344 起扩展壳⛔自带 AI 面）</td><td><code>ChatPanel.tsx</code> → RPC <code>agentRun</code> → Rust <code>agent.rs</code> spawn mock/aider/claude 子进程（claude 后端带 <code>--mcp-config</code> 指向打进包里的 <code>mcp-server.cjs</code>）</td></tr>
+    <tr><td>已废止历史形态</td><td><code>studio/</code>（Code-OSS fork 独立二进制）与 R138 曾整删的旧 Tauri 线</td><td><code>pnpm studio:brand</code> 仅历史；基座 <code>D:\vv-studio\vscode</code> 现在只当扩展壳的一种载体</td></tr>
+  </table>
+
+  <h3>关键事实（横切）</h3>
+  <ul>
+    <li><b>统一线协议</b>：两颗壳吃同一份 <code>vvh</code> 信封 —— 请求 <code>{vvh:'req', id, method, args}</code>、应答 <code>{vvh:'res', id, ok, data|error, code?, hint?, trace?}</code>、单向推送 <code>{vvh:'push', op:'compile'|'sim'|'export'|'configChanged'|'agent'|'approval'}</code>、文档通道 <code>{vvh:'doc', op:'init'|'edit'|'revert'|'siblings'|…}</code>。桌面壳通过三颗 HTML 内联的 <b>Tauri 垫片</b>伪造成 <code>acquireVsCodeApi</code>（<code>postMessage → tauri.core.invoke('vvh_request',{msg})</code>、<code>tauri.event.listen('vvh-message')</code> 回放成 window MessageEvent），从而零改动复用 VS Code webview 线协议。</li>
+    <li><b>Rust 端是 TS 端的手写镜像</b>（<code>protocol.rs</code> ↔ <code>dispatch.ts</code>），由常驻漂移闸 <code>tests/unit/tauriMirror.test.ts</code>（1092 行）做静态逐字对账；两壳共语义的判断逻辑收在 <code>shared/</code> 一份主人 + 成对 Fixtures JSON（vitest 与 cargo 双头消费）。</li>
+    <li><b>综合与仿真全部发生在 webview 内</b>：Yosys 以 WASM（<code>public/yosys/yosys.browser.js</code> + 16.4MB <code>yosys.wasm</code>）、DigitalJS 以 UMD bundle（<code>public/digitaljs.js</code> 挂全局 <code>window.digitaljs</code>）静态装载，完全离线。npm 依赖里的 <code>digitaljs/yosys</code> 运行时⛔不被 import（类型自备 <code>digitaljs.d.ts</code>）；<code>yosys2digitaljs</code> 是唯一走 Vite bundle 的转换器。</li>
+    <li><b>每工程独立进程</b>（桌面）：窗口标题显示工程路径；「工程→在新窗口打开工程…」（<span class="kbd">Ctrl+Shift+O</span>）以新目录为 cwd spawn 本 exe；上次工程记在系统配置目录 <code>last-project.json</code>，双击 exe 直接开在它上面，读不成当没记住。</li>
+  </ul>
+
+  <h3>三份仓库级"制度保证"</h3>
+  <ul>
+    <li><b>文档自指现读</b>：颗数/名册/清单一律禁止手抄进第二处 —— <code>docs/API_REFERENCE.md</code> 由 <code>pnpm api:doc</code> 从 registry+契约生成（手改无效）；多处 vitest 钉住文档与源码一致。</li>
+    <li><b>漂移闸网络</b>：TS↔Rust（tauriMirror）、MCP 桥管道名算法双源锁（<code>mcpBridge.ts</code> ↔ <code>mcp-server.cjs</code> 函数体归一空白后逐字相等）、shared/*.json 成对判据双头消费、新增一颗 RPC 要<b>六处同改</b>（dispatch 名册 + dispatchCore case + RPC_SCHEMAS + 契约 JSON + 前端调用点 + Rust 镜像臂）。</li>
+    <li><b>闸门即验收</b>：新能力必配 Playwright 闸门 + 变异台架；三态判定（pass / fail / 未验证），"没判成"⛔混进绿灯。</li>
+  </ul>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/tree-repo.html?frame=1" title="代码库结构"></iframe>
+    <div class="diagram-cap">图 2 · 代码库结构：目录与职责（<a href="arch-diagrams/tree-repo.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="s2">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">02</span>前端 SPA 分层与四个入口</h2>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/arch-layers.html?frame=1" title="前端 SPA 内部分层"></iframe>
+    <div class="diagram-cap">图 3 · 前端 SPA 内部分层（<a href="arch-diagrams/arch-layers.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>四颗 HTML 入口</h3>
+  <table>
+    <tr><th>HTML</th><th>JS 入口</th><th>根组件</th><th>装载的静态件</th><th>用途</th></tr>
+    <tr><td><code>index.html</code></td><td><code>src/canvas/main.tsx</code></td><td><code>CanvasApp</code></td><td>Tauri 垫片 + /digitaljs.js + /yosys/yosys.browser.js</td><td>编译画布（扩展编译面板与桌面 <code>?src=</code> 共用）</td></tr>
+    <tr><td><code>doc.html</code></td><td><code>src/doc/main.tsx</code></td><td><code>DocApp</code></td><td>垫片 + /digitaljs.js（无 yosys —— 文档编辑器不编译）</td><td><code>.djs</code> 交互电路文档编辑器；<code>#sb</code> hash = 独立沙盒模式</td></tr>
+    <tr><td><code>app.html</code></td><td><code>src/app/main.tsx</code></td><td><code>Home</code></td><td>垫片</td><td>桌面壳启动首页：文档卡 / Verilog 工程卡 / 设置面板</td></tr>
+    <tr><td><code>gates.html</code></td><td><code>src/gates/main.tsx</code></td><td><code>GateHarness</code></td><td>仅 /digitaljs.js</td><td>⛔ 不进构建产物，vite dev 按需服务，专供闸门夹具</td></tr>
+  </table>
+
+  <h4>入口共同模板</h4>
+  <p>四颗 main.tsx 都是同一形状：渲染前 <code>bootLocale()</code> 有界地（≤400ms）问一次宿主语言设置（桌面壳；问不到照旧 zh-CN）→ <code>ReactDOM.createRoot</code> → <code>&lt;StrictMode&gt;&lt;ErrorBoundary&gt;&lt;LocaleLive render={…}/&gt;&lt;/ErrorBoundary&gt;&lt;/StrictMode&gt;</code>。<code>LocaleLive</code> 用 render-prop 而⛔children —— children 是同一元素引用，换档重渲染会被 bail out 整树装死；render() 交回全新元素树才能整树重翻。</p>
+
+  <h4>旧 UI 的去向</h4>
+  <p><code>src/App.tsx</code> 与 <code>fileStore</code> <b>已不存在</b>——旧 React 全功能 UI（菜单栏/文件面板/TabBar/命令面板）整体退役，文件管理归 VS Code Explorer、配置归 <code>contributes.configuration</code>；<code>CanvasApp.tsx</code> 文件头注释即"App.tsx 瘦身后的电路视图残体"。旧 localStorage 档由 <code>legacyMigration.ts</code> 读旧键做一次性迁移（双墓碑 <code>verilog-viz-legacy-migrated</code> / <code>-djs</code>，按<b>落盘名</b>封墓碑）。</p>
+
+  <h3>vite.config.ts 要点</h3>
+  <ul>
+    <li><code>base</code>：build 态 <code>'./'</code>（webview 的 asWebviewUri 与桌面打包读相对路径），dev 态 <code>'/'</code>。</li>
+    <li>dev server 端口 <b>1420 strictPort</b>（闸门体系在用）；<code>watch.ignored: ["**/src-tauri/**"]</code>（Windows 下 cargo 持续写 target 会锁 .exe，chokidar 看 EBUSY 拖垮 tauri dev）。</li>
+    <li>三个构建入口 main/doc/app；binding.html 已退役；gates.html⛔进产物。</li>
+  </ul>
+
+  <h3>状态层与主题/i18n 机制</h3>
+  <ul>
+    <li><b><code>store/sandboxStore.ts</code></b>（449 行）：沙盒文件系统 = localStorage 上的 <code>SandboxFile{id,name(含路径),graphJson,updatedAt,role?,partBindings?}</code>；<b>不是响应式 store</b> —— 纯模块单例 + 函数式 API，SandboxCanvas 用 <code>refreshList/refreshFolders</code> 手动拉回 state。读穿缓存以<b>原始串长度</b>为新鲜度哨兵；<code>safeSetItem</code> 配额超限广播 <code>CustomEvent('vv-storage-error')</code>。文件夹的唯一真相是文件名里的 <code>/</code>（<code>vpath.parentDir</code> 是全仓唯一拼法，r90 闸钉住）。</li>
+    <li><b><code>store/settingsStore.ts</code></b>：沙盒偏好影子内存（真源在宿主 contributes.configuration，不再持久化）；自带 subscribe/notify 手动订阅；<code>applyHostConfig</code> 落店并 <code>hostConfigSeq++</code>（消费方用它分辨"配置到得比建树晚"）。</li>
+    <li><b>i18n</b>：中文原文即键；<code>t(msg,vars)</code> en 查表缺译回落；<code>useLocale = useSyncExternalStore</code> 是全仓唯一用点；运行期换档 = <code>setLocale</code> 置档广播 + LocaleLive 整树重渲染（⛔重载/⛔remount）；<code>SHARED_VOCAB</code> 动态键白名单供完备性闸免孤儿检查。装载期两条路：扩展壳由 <code>html.ts</code> 注 <code>&lt;meta name="vv-locale"&gt;</code>；桌面壳 <code>bootLocale()</code> 渲染前问宿主写同一颗 meta —— <code>initLocale()</code> 只认 meta，⛔读 navigator.language（测试机器语言不能翻 UI）。</li>
+    <li><b>主题</b>：<code>useVscodeTheme</code> 读 <code>document.body.classList</code> 的 vscode-dark/light（唯一真源）+ MutationObserver 跟随，写 <code>data-theme</code> 供 CSS 令牌。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s3">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">03</span>编译模式全链路（.v 源码 → 可交互电路）</h2>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/df-compile.html?frame=1" title="编译管线"></iframe>
+    <div class="diagram-cap">图 4 · 编译管线五阶段（<a href="arch-diagrams/df-compile.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>3.1 两条触发通路</h3>
+  <p><b>通路 A（VS Code 扩展壳，宿主推送）</b>：用户在 .v 编辑器标题栏点「编译并查看电路」（<span class="kbd">Ctrl+F5</span>）→ <code>compilePanel.closureOf</code> 算依赖闭包（引擎 = <code>shared/compileClosure.buildClosure</code>）→ <code>postMessage {vvh:'push', op:'compile', files, topModule, entryName, bindingErrors?, bindingAnchors?}</code> → webview 侧 <code>CanvasApp</code> 的 window message 监听 case 'compile' → <code>runCompileJob</code> → <code>useHostCompile.compile</code>。<b>就绪握手</b>：宿主在 html 赋值后立刻 postMessage 会被丢（webview 未装载完）⇒ 画布挂载完发 <code>{vvh:'push',op:'ready'}</code> → 宿主 <code>flushPendingCompile</code> 补推挂起编译单。</p>
+  <p><b>通路 B（桌面壳，自取源）</b>：Home 卡片 <code>index.html?src=top.v</code> → CanvasApp <code>srcParam()</code> 非空即 <code>runSelfCompile()</code> → 现拉 <code>getConfig</code> → <code>compileSourceViaBridge(selfSrc, cfg)</code>（<code>lib/bridgeCompile.ts</code>，32 行接线）→ <code>buildClosure(srcRel, deps)</code>，deps = <code>readText: bridgeReadSource RPC</code> / <code>bindingsFor: getHost().getAllBindings</code> / topModule / entryBase / i18n 字典 —— <b>与扩展壳吃同一份闭包引擎，差别只在 fs 由谁递</b>；红线：⛔在 Rust 里再写一遍闭包/绑定（第三份实现）。</p>
+
+  <h3>3.2 编译闭包引擎 shared/compileClosure.ts</h3>
+  <ul>
+    <li>语义正本：<b>"绑定即权威"</b>——所有被例化的模块都必须显式绑定，⛔同名自动兜底（R152）；<code>宿主::实例</code> 前缀键只约束那一层、回落裸键（R145）；绑定值引用到的文件即便解析失败也记进 <code>bindingRefs</code>（否则闭包收缩 = 修好文件也等不来自动重编译，R160）。</li>
+    <li>BFS 队列逐文件展开：实例绑定键三级回落 <code>ovs['${item.name}::${inst}'] ?? ovs['${ownerRel}::${inst}'] ?? ovs[inst]</code>；绑定目标三类 —— <code>.v/.sv/.vh</code> 定义（校验文件存在且真定义该模块）、<code>.djs/.gate</code> 部件（<code>djsToVerilog</code> 转成 <code>&lt;stem&gt;.&lt;inst&gt;.v</code> 合成文件，子部件按部件目录递归解析）、其他 → SCHEMA_INVALID。</li>
+    <li>错误四类：<code>[BINDING_MISSING]</code>（无表项）、<code>[BINDING_UNRESOLVED_RECORD]</code>（记录的文件不存在/不含该模块）、<code>[UNRESOLVED_REF]</code>（部件不存在或非合法电路 json）、<code>[ENTRY_UNREADABLE]</code>（入口读不到 —— 修前会静默交出一张空单）；<code>bindingAnchors</code> 与 bindingErrors <b>逐条等长平行</b>（1-based 行号，给不出 = null，⛔冒充第 1 行）。</li>
+    <li>防环 = <code>seen</code>（真实文件按小写名）+ <code>synthSeen</code>（合成文件按生成名）；顶层名 = 配置显式 &gt; 入口第一颗 module &gt; 入口基名。</li>
+  </ul>
+
+  <h3>3.3 useHostCompile.ts（前端编译中枢，183 行）</h3>
+  <ol>
+    <li>启动还原：拉 <code>bridgeCompileLogSnapshot()</code>（桌面壳读 <code>.vv/logs</code> 留档），有货则灌 problems/yosysLog 并 <code>restored:true</code>（"上次会话的编译留档"）。</li>
+    <li><code>seqRef</code> 乱序防护：每次 compile <code>++seq</code>，回包序号≠当前即弃。</li>
+    <li><code>bindingErrors</code> 非空 → 直接拦下：逐条转 ProblemItem（行号用 bindingAnchors 平行落点）、<code>publishProblems</code>、<code>setCircuitJson(null)</code> 清台（R160：拦下⛔挂上一轮旧图）。</li>
+    <li>接口预检 <code>validateModuleInterfaces</code>（shared/verilogParse）：重复定义 / 未定义模块 / 实例连了不存在的端口 / 定义端口未连 / 位宽不匹配（<code>estimateExpressionWidth</code> 估不出返 0 不报）。</li>
+    <li>主编译 <code>compileVerilog</code> → 成功 <code>setCircuitJson/srcFileMap/netlistVerilog</code>；<code>netConflicts</code> 非空 → 逐条 warning 且 <b>publishProblems(conflicts)</b>；否则 <b>publishProblems([])</b>（必须上送空清单才会踢宿主清空诊断，R160）。</li>
+    <li>catch：MissingModulesError 每缺一颗一条 error（"在工作区补一个定义它的 .v 再保存"）；YosysCompileError 出 message+hint；都清台。</li>
+  </ol>
+
+  <h3>3.4 verilog.ts 编译管线（381 行，逐段）</h3>
+  <h4>initYosys —— WASM 实例单例</h4>
+  <ul>
+    <li>双守卫：实例已建直接返回；initPromise 在飞则复用（并发编译只初始化一次）。前置检查 <code>window.Yosys</code> 是函数。</li>
+    <li><code>window.Yosys({noInitialRun:true, print/printErr:收进 logLines, locateFile: p=>'yosys/'+p})</code> —— 两个实测坑：①Emscripten 初始化时捕获回调，事后改 <code>Module.print</code> 不换接收者，必须在 init 时传；②<code>locateFile</code> 必须<b>相对路径</b>让 <code>&lt;base&gt;</code> 解析，写绝对 <code>/yosys/…</code> 落到 webview origin 根 = 资源协议 404（症状 <code>Aborted(both async and sync fetching of the wasm failed)</code>）。</li>
+    <li>日志按实例隔离（<code>WeakMap&lt;YosysModule, string[]&gt;</code>）；失败回滚 <code>initPromise=null</code> 允许重试。</li>
+  </ul>
+  <h4>compileVerilog —— 主流程 11 步</h4>
+  <ol>
+    <li>空文件守卫 → <code>YosysCompileError('No Verilog files to compile.')</code>。</li>
+    <li><b>实例新鲜性循环</b> <code>while (mod !== yosysModule) mod = await initYosys()</code> —— 同一实例上的另一轮编译可能已让 WASM 异常退出（callMain 抛错时置 <code>yosysModule=null</code>）；<b>没有 AbortController</b>，取消由调用方 seqRef 序号守卫实现。</li>
+    <li>写虚拟 FS：每文件 <code>/input_${i}.v</code>，先过 <code>stripBom()</code>（BOM 会让 yosys-wasm 的 read_verilog 抛不可捕获的 emscripten 异常；CRLF 一并归一 LF）。</li>
+    <li><b>正则预检（必须在 callMain 之前）</b>：收集 declared（parseVerilogModules + <code>/^\s*primitive\s+(\w+)/gm</code> 抓 UDP），对每份文件 parseInstantiations，例化名不在 declared → <code>MissingModulesError</code>。为什么必须预检：yosys 报 C++ 异常而这版 wasm 关了异常捕获 ⇒ 直接 abort，用户只能看到 "Exception catching is disabled"。</li>
+    <li>构建 Yosys 脚本两套流程：<b>旧流（默认）</b> <code>hierarchy -top → proc → opt → fsm → memory → techmap → opt</code>，高层算术被打散成门阵，与 InputPanel/parity 全链路兼容（63 格历史基线）；<b>官方流（EXPERIMENTAL_FLOW）</b> <code>proc → opt_clean → fsm → memory -nomap → wreduce -memx</code> 保留高层器件（Multiplication.signed / Memory.words），已知缺口：异宽操作数触发 InputPanel 位宽错、同步读 mem 降级 FF 海 —— 修复完才切默认。</li>
+    <li><code>mod.callMain([scriptFile])</code> 包 try/catch：抛错 → 实例作废 → 先 parseMissingModules（四个正则轮扫去重）有货抛 MissingModulesError，否则取最后一条 <code>/\bERROR:/</code> 抛 YosysCompileError（带全量日志与 cause）。</li>
+    <li>读产物：<code>/output.json</code> 读不到 → 再查 missing → 都没有抛"…No output produced."；网表读不到<b>静默置 null</b>（bonus 永不失败）。unlink 清理整段吞错。</li>
+    <li><code>normalizeStdDffCells</code>：上游 yosys2digitaljs@0.10.3 的 <code>techmap_dff_kinds</code> 把 <code>'$_DFF_'</code> 键声明两次，clk+arst 项静默覆盖 clk-only 项 ⇒ 单极性标准单元从未注册（转换抛 <code>Invalid cell type: $_DFF_P_</code>）。归一：<code>$_DFF_(N|P)_</code> → <code>$dff</code>（注入 CLK_POLARITY/WIDTH、重映射 connections）、<code>$_DFFE_…</code> → <code>$dffe</code>。</li>
+    <li><b>冲突分级（用户裁决的降级语义）</b>：<code>findNetConflicts</code> → 有冲突时，若有「无名冲突位」（net=null）则⛔摘；否则 <code>stripExtraDrivers</code> 摘驱动（每位保留第一个驱动；整端口全多余才置空 <code>connections[port]=[]</code> ⛔删键——上游读 undefined.length 会崩；输出被摘空的器件所有输出端口都空才删整颗——上游对每输出端口 assert 长度=位宽）、复跑 findNetConflicts；仍有残留或涉及顶层端口（<code>PORT_DRIVER_PREFIX='端口 '</code>）→ 组装 why 抛 YosysCompileError；能摘干净则 <code>conflictsReported</code> 照常出图、UI 报警。input 端口按 yosys2digitaljs 语义记为<b>驱动源</b>（记反会把正常结构误判成冲突，实测踩过）。</li>
+    <li><code>yosys2digitaljs(output, {propagation:1})</code> catch 三层：①有冲突记录 → 报冲突+上游原文前 140 字；②消息 <code>/^Invalid cell type: (\S+)$/</code> 且不在 modules → 翻成 MissingModulesError（yosys 不带 -check 把缺模块留成黑盒）；③原样 rethrow。</li>
+    <li><b>四步后处理（顺序固定不可换）</b>：<code>io_ui</code>（Input/Output → Button/Lamp 交互器件）→ <code>assignAutoNetNames</code>（无名连线补 N1/N2…，<b>必须在 io_ui 后、渲染前</b>——Wire 只在 initialize 建标签节点，事后 set('netname') 不长标签）→ <code>normalizeIoLabels</code>（IO 标签换端口名，必须 patch <code>attrs.label.text</code>——只写 device.label 会被 fromJSON 忽略）→ <code>renameAutoCells</code>（yosys 自动名 $and→AND_1…，判据是 label 含 $auto/$abc/$techmap；devices 键重排 + <b>connectors 两端 id 同步改写</b>，漏了连线全断）。</li>
+  </ol>
+
+  <h3>3.5 Canvas.tsx —— 编译模式只读渲染器（1140 行）</h3>
+  <p>定位：把 circuitJson 渲染成 <code>window.digitaljs.Circuit</code> + joint paper；<b>不做编辑</b>——非 IO cell 全部 <code>interactive:false + draggable:false</code>（拖动触发 elk 重排连线狂弯），交互以观察为主。模块级辅助：<code>outSig</code>（outputSignals 存在 attributes 上，必须 <code>cell.get('outputSignals')</code>）、<code>setOutBit</code>（写电平必须用现成向量构造器 <code>C.fromBin</code>——手写 _bvec 会变 x，单步不走的根因）、<code>settle</code>（反复 <code>eng.updateGatesNext()</code> 直到 <code>_pq.peek() &gt;= _tick</code> 排空）。</p>
+  <h4>主构建 effect（每次 circuitJson 换代整段重跑）</h4>
+  <ol>
+    <li>清理旧实例（stop+shutdown）、清 DOM、重置 zoom/pan。</li>
+    <li>建 wrapper div（承载 CSS transform）+ hover tooltip div。</li>
+    <li>hover tooltip：mousemove → elementFromPoint → link 显示 <code>net {netname}[bits-1:0] = {signal}</code>、cell 显示 label·type；panning 时隐藏。</li>
+    <li><code>new window.digitaljs.Circuit(foldArithConstants(window.digitaljs, circuitJson), {layoutEngine:'elkjs'})</code> → displayOn。<code>foldArithConstants</code>（displayFold.ts）：借 digitaljs 自家 transform 把「运算器+Constant 喂入」折叠成 +5 圆圈；守卫链——foldConstants 开关关/上游缺失/异常 → 原样返回；<b>任何一层存在 Subcircuit → 整棵不折叠</b>（上游器件表只存 cloneDeep(dev)，内嵌图 toJSON 往返后剩空壳，R114 热修）。</li>
+    <li><code>applyWireStyle</code>（wireRouting.ts：走线方式是全局设置——只改 <code>paper.options.defaultRouter</code> 对已渲染 link 不生效，须逐条 <code>link.router(name,args)</code> 重排；'straight' 实为 joint 的 normal 路由——本版 Link 没有 removeRouter）。</li>
+    <li>顶点合并（from_elkjs 把每个角拆成相距 10px 两点，&lt;25px 合并成锐角）、IO 标签修正、多 bit 连线加粗 2.5。</li>
+    <li>线值 overlay：<code>setInterval(300ms)</code> 给每根命名 link 的 label 写 <code>net = value</code>（值变化才写；<b>document.hidden 可见性门</b>跳过整轮）。</li>
+    <li>render:done 钩子：前 5 次 elk 异步布局完成后 rAF 里 <code>applyThemeToPaper + fitToWindow</code>（用户没动过视图时）。</li>
+    <li>paused → <code>stop()</code> 否则 <code>setSimInterval(circuit, speedMs, true)</code> —— simClock.ts（17 行）是<b>引擎定时器唯一合法改档入口</b>：上游 setInterval 只在 start() 读一次 _interval_ms，改档必须 stop+start 重起表。</li>
+    <li>dblclick → <code>source_positions</code> → <code>onSourceJump(file,line,col)</code>（代码↔电路联动）；<code>paper.on('cell:pointerclick')</code> 高亮被点对象（<b>必须 paper.on</b>——joint pointerclick 由 paper 派发参数是 View）；<code>paper.off('open:subcircuit') + on(firePreview)</code> 拦截成只读预览（subcircuits 必须平表——digitaljs <code>_makeGraph</code> 递归沿用同一张表）。</li>
+    <li>DEV 调试钩子 <code>window.__djsDebug</code>；cleanup 移除监听/tip/valueTimers/高亮/circuit。</li>
+  </ol>
+  <h4>命令面 CanvasHandle（useImperativeHandle）</h4>
+  <p><code>resetZoom/fitToWindow/zoomBy/setFixed/setPaused/setSpeed/reapplySimState/highlightSource/clearSourceHighlight/getWaveChannels/getWaveSample/stepOnce/listInputs/listOutputs/toggleInput/toggleInputBit/probeCellAt/getGraphJson</code>。要点：<b>stepOnce</b> = stop → 收集 Clock cell → 无钟（纯组合）settle(24)；有钟 <code>setOutBit(clk,false)→settle→true→settle</code>（人造 0→1 上升沿）；<b>toggleInput</b> 判据用 <code>circuit._engine.running</code> 实际状态（⛔pausedRef——编译后引擎未起也要能算静态值）；<b>getGraphJson</b> = 白名单序列化（「复制到沙盒」用）；<b>probeCellAt</b> = <code>probeSubcircuitAt</code>（canvasProbe.ts：不靠 elementFromPoint——连线常赢下命中；查询域收窄到 paper.el 内防命中别的 paper；包围盒命中取面积最小者优先）。</p>
+  <h4>缩放</h4>
+  <p>编译画布用 <b>wrapper CSS transform</b>（zoomRef/panRef），沙盒用 <b>paper.scale/translate</b> —— 两套坐标系互不相通。Ctrl+滚轮锚点公式 <code>pan = m - scale*(m - pan)</code> 且必须置 userViewRef=true（否则 render:done 的自动适应抹掉用户缩放）；弹窗类展开图走 <code>paperZoom.zoomPaperAtClient</code>（两次 clientToLocalPoint 差 × 新缩放系数补进 translate——joint SVG y 轴翻转，自推公式实测偏 140~326px，r57 闸钉住全仓三处画布必须用这一份）。</p>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/seq-rpc.html?frame=1" title="VS Code 壳 RPC 时序"></iframe>
+    <div class="diagram-cap">图 5 · VS Code 壳：编译推送与 RPC 往返时序（<a href="arch-diagrams/seq-rpc.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>3.6 编译模式的观测面板</h3>
+  <ul>
+    <li><b>InputPanel/IOPanel/WaveformPanel</b> 都是宿主无关的哑面板：<code>InputPanel</code> 把 <code>canvasRef</code> 转调成 <code>IOHost{listInputs,listOutputs,toggleInput,toggleInputBit}</code>，共用 <code>IOPanel</code>（200ms 轮询 + document.hidden 门；位宽&gt;1 渲染逐位方块，位序左=高位）；波形面板 props <code>getChannels/getSample/resetKey/running</code>，60ms 采样、<b>running=false 只 draw 不采样不推进</b>（R103 定格）、值变化才 push transition（上限 900）、1 位画方波多位画 hex 总线段；编译模式 resetKey = waveEpoch（新编译/钻取代次+1 清历史）。</li>
+    <li><b>编译诊断区</b>（仅桌面壳）：<code>&lt;details data-compile-diagnostics&gt;</code> —— problems 逐条（真行号；给不出行的显式落文件级）+ 可展开原始 yosys 日志 + 失败态就地「重新编译」。VS Code 壳照旧走原生 Problems，⛔叠第二块面板。</li>
+    <li><b>复制到沙盒</b>（CanvasApp.handleCopyToSandbox）：canvasRef.getGraphJson()（白名单）+ <code>collectToFiles(circuitJson, folder)</code>（每个子模块跑 elk 坐标固化 0.4-0.8s）+ <code>stripBoundInlineJson</code> → <code>host.copyToSandbox([主电路, …部件文件])</code> —— 宿主整批先验后写、重名 (n) 递增、子部件逐颗落显式绑定。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s4">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">04</span>沙盒模式全链路（编辑 · 提交 · 回放）</h2>
+  <p class="lead"><code>SandboxCanvas.tsx</code>（3654 行）是所有交互模式的实现主体，有两种形态：<b>普通沙盒</b>（文件系统在 sandboxStore/localStorage）与 <b>doc 模式</b>（活动文件是伪 <code>SandboxFile(id='doc')</code>，commit/Ctrl+S 改走 <code>doc.onCommit(json)</code> → DocApp 300ms debounce → <code>{vvh:'doc',op:'edit'}</code>；宿主 revert 用 <code>revertToken</code> 触发重载——因为 initialJson 常与 state 里那颗逐字相等，只看 content effect ⛔跑）。</p>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/wf-sandbox.html?frame=1" title="沙盒编辑工作流"></iframe>
+    <div class="diagram-cap">图 6 · 沙盒编辑工作流（<a href="arch-diagrams/wf-sandbox.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>4.1 核心 refs 与镜像 ref 模式</h3>
+  <p><code>circuitRef/paperRef/selectionRef/historyRef(撤销栈 ≤80)/wireCountRef/runningRef/activeFileRef/gatesRef/scopeRef/docRef/simDecisionSeqRef/simManualToggleRef/pendingResetJsonRef…</code>。<b>镜像 ref 模式</b>：<code>gates</code>/<code>activeFile</code> 不能进画布重建 effect 的依赖（否则 customGateStore.list() 每次新数组 → refreshGates → effect 重跑 → 刚插入的器件被旧档 graphJson 冲掉，r27 根因），每次渲染同步 <code>xxxRef.current = xxx</code>。</p>
+
+  <h3>4.2 paper 重建 effect（画布的心脏，依赖 activeFile.id + resetNonce）</h3>
+  <ol>
+    <li><code>registerAnnotation(digitaljs)</code> 幂等注册注释 cell；<code>activeSessions</code> 在途鼠标会话注册表（effect 销毁兜底摘除——孤儿监听防护）。</li>
+    <li>清 DOM；旧 circuit stop、paper remove。</li>
+    <li><code>new digitaljs.Circuit({devices:{},connectors:[],subcircuits:{}}, {layoutEngine:false})</code>（空图，⛔elk——沙盒手工布局）→ displayOn；挂测试钩子 <code>__sandboxPaper/__sandboxCircuit/__sandboxSelection/__sandboxExport</code>。</li>
+    <li><code>paper.options.interactive=false; async=false</code> + <code>applyWireStyle</code> + <code>paper.off('render:done')</code> + scale(1)。</li>
+    <li><b>defaultAnchor 重定义</b>：锚线到端口磁铁的<b>圆中心</b>（否则端点偏 11px）。</li>
+    <li><b>起仿决策现读 store</b>：<code>settingsStore.getSandboxSettings().autoStartSim && runningRef.current → circuit.start()</code>（⛔用 React settings 闭包——X25 晚到配置问题）；否则如实置 false；<code>simDecisionSeqRef = getHostConfigSeq()</code>、<code>simManualToggleRef=false</code>（换画布=用户表态清零，此后晚到配置⛔插手）。</li>
+    <li><code>restoreMemoryData</code>（memdataInit 回写 + <code>manualMemChange</code>，prepare 未跑完则 300ms 重试 ≤10 次）+ <code>flushStaleQueue</code>（冲刷过期传播片——上游 <code>updateGates()</code> 只在 <code>_pq.peek()===_tick</code> 精确相等时消费，loadCells 同 tick 批量建线的事件排到旧时间片永久滞留 → 「输入有信号输出恒 x」；循环 <code>updateGatesNext()</code> 至队列回当前 tick）。</li>
+    <li>selection 管理（<code>sm-selected</code> class）；DRC：<code>runDrc</code> + 120ms debounce <code>scheduleDrc</code>，graph add/remove/change:source/target/bits 全触发。</li>
+    <li><b>连线基础设施</b>：<code>portBitsOf</code> / <code>reseedPortFromDriver</code>（上游 <code>_changeTarget/_clearInput</code> 无差别清端口后，把还活着的驱动线值经 <code>live._changeSignal</code> 重播——r72「线在值却是 x」的修复）/ <code>finalizeWire</code>（set bits+source+target、重播两口、<code>ensureSimRunning(); scheduleDrc(); commit()</code>）/ <code>mkWire</code>（bits 跟源端口，netname <code>N${++wireCount}</code>）/ <code>connectWithAutoConvert</code>（位宽不匹配自动插 <code>ZeroExtend</code> 窄→宽 / <code>BusSlice</code> 宽→窄，toast 告知）。</li>
+    <li><code>loadCells</code>（见 5.3）；环检测：收集全部 Subcircuit celltype → <code>findPartCycle</code> → 常驻警告条。</li>
+    <li><b>展开衔接</b>：<code>paper.off('open:subcircuit') + on(m=&gt;setInnerCell(m))</code>（先 off 掉 digitaljs 自带裸弹窗——「展开图出现两个」的根因）+ 放大镜几何命中兜底（document 捕获 mousedown 遍历 Subcircuit view 的 <code>a.zoom</code> 矩形——joint 路由不可靠）。</li>
+    <li><b>注释便签</b>：<code>paper.on('blank:pointerdblclick')</code>（joint 4.1 事件名⛔blank:dblclick）→ <code>makeAnnotationCell + startNoteEdit</code>；<code>annotation:resized</code> → commit。</li>
+    <li><b>blank:pointerdown 三重仲裁</b>：①端口磁吸（<code>nearestPortDot</code> 16px → 起线）②放大镜兜底 ③清选 + 启动<b>框选会话</b>（marquee div，&gt;3px 判 moved，mouseup client→local 包围盒命中）。</li>
+    <li><b>cell:pointerdown</b>（最复杂）：找 magnet → 起手端磁吸(14px) → <code>startWireDrag</code>（支持反向起线；tempWire pointerEvents=none；缓存 <code>collectPortDots</code>，磁吸 SNAP_PX=26；换 target 先记 prevTarget 丢弃后 reseedPortFromDriver；mouseup：磁吸命中→validateConnection→位宽不匹配走 autoConvert，其它错误 dropTempWire+toast，成功 finalizeWire）；否则 400ms 双击检测（Subcircuit→展开、注释→编辑）→ 单击选择（Shift/Ctrl 加减选）→ <b>批量拖拽会话</b>（mousemove 移动选区全部 cell + 吸附；mouseup 未拖动且 type==='Input' → toggleInput——整个引脚可点，⛔只 btnface 60%；拖动过 → commit）。</li>
+    <li><b>键盘 onKey</b>（INPUT/TEXTAREA/SELECT 聚焦直接 return）：<span class="kbd">Ctrl+A/C/X/V/D/S/F/Z/Y/R/0</span>、Escape、Delete、方向键微移（Shift ×4）→ commit。全局快捷键另有注册表纪律（沙盒先注册并 preventDefault 消费，App 全局处理器检查 defaultPrevented 短路）。</li>
+    <li><b>滚轮</b>：Ctrl → <code>zoomPaperAtClient(paper,x,y,1.1,0.3,3)</code>；否则平移（Shift 横移）。</li>
+    <li><b>右键平移 + 菜单</b>：root mousedown(button 2) 记起点；document mousemove <code>paper.translate</code>（&gt;4px 判 panMoved）；mouseup 必须确认 panning（监听在 document，侧栏右键不能弹画布菜单）；<code>elementFromPoint → closest('[model-id]')</code> → link → openLinkMenu / cell → openCellMenu / 空白 → openBlankMenu。</li>
+    <li>resize：ResizeObserver；<b>cleanup</b>：摘全部监听、activeSessions 逐条、<b>Persist LIVE topology</b>（切面板卸载也保住：store.save(activeFile.id, serializePaper)）、circuit.stop、partSearchRegistry.unregister、paper.remove。</li>
+  </ol>
+
+  <h3>4.3 commit() —— 每次画布变更的唯一出口</h3>
+  <ol>
+    <li><code>seedGateOutputs</code>：给输出仍为 x 的门播种 0 + 悬空输入默认 0——交叉耦合门（NOR 锁存器）从 (0,0) 收敛到 (1,0) 自举；<b>只播未定义的，绝不覆盖已锁存状态</b>。</li>
+    <li>引擎自愈：<code>runningRef && circuit._engine 存在且 !running && warnings==0 → circuit.start()</code> + toast「引擎此前被连线告警停止，已自动恢复运行」。</li>
+    <li>撤销栈：序列化串与栈顶不同 → 截断重做分支、push（&gt;80 shift）。</li>
+    <li><b>即时落盘</b>（R37b，⛔防抖）：doc 模式 → <code>doc.onCommit(stripBoundInlineJson(snap, scope))</code>；否则 <code>sandboxStore.save</code>。</li>
+  </ol>
+
+  <h3>4.4 器件配置器族 → reconfigureCell（重建式参数）</h3>
+  <p>digitaljs 把 <code>groups/slice/extend/bits(部分)/initial/polarity/states/…</code> 列进 <code>_unsupportedPropChanges</code>——事后 <code>cell.set()</code> 被回滚、端口不重建。统一重建路径 <code>reconfigureCell</code>（SandboxCanvas + sandboxCellMenu 的大量项消费）：</p>
+  <ol>
+    <li><b>参数合并守卫</b>：<code>merged = {...ctorParams(old), ...extra}</code> 再删 undefined 键——<code>spawnCell</code> 每项有默认值，只传 <code>{bits,polarity}</code> 会把 initial 抹回 x、只传三样会把 arst_value/srst_value/enable_srst/no_data 抹掉（R48 族）；extra 显式 undefined = 这一项要清掉。Memory 的 bits 不在 CTOR_PARAM_KEYS 单独补。</li>
+    <li>记录两侧连线端点（linkSpecs）与外观快照（id/angle/label/net/mirror）。</li>
+    <li><b>先摘连线再删器件</b>（Wire.remove() 会把目标端口清成 x）→ <code>spawnCell(type,pos,id,merged)</code>（<b>id 必须构造期传</b>——事后 set('id') 留旧 model-id，findView 全哑）→ 补 angle/label/net → <code>applyMirror</code> 重挂。</li>
+    <li>逐条接回连线（新器件上不存在该端口则丢弃这条线）→ <code>scheduleDrc + commit + setSelection</code>。重建后核对端口数、<code>lost = linksBefore - linksAfter</code> <b>如实报断线数</b>。</li>
+  </ol>
+  <p>配置弹窗族（全部 onApply=reconfigureCell）：<code>DffPortsModal</code>（七脚 clock/en/arst/srst/set/clr/aload——<b>端口由 polarity 键在不在生成，「不要这个口」必须删键</b>；低有效必须严格 false）、<code>FsmTableModal</code>（行 = {state_in, ctrl_in(可含 x), state_out, ctrl_out}，apply 校验范围/二进制/重复条件；<code>change:current_state</code>+300ms 轮询显示当前状态）、<code>MemPortsModal</code>（读/写口：时钟/使能/复位/同址读写/写口 bitenable 粒度；<code>setSel 'none'=删键</code>——键在=端口在）、<code>BusWidthDialog</code>（合线器/分线器位宽方案 1/2/4/8/16/32 × 整除项）、<code>MemoryViewModal</code>（<code>mem.set(addr, fromBin)</code> + <code>trigger('manualMemChange')</code> 立即生效；关闭时生成 memdataInit 快照）。</p>
+
+  <h3>4.5 DRC 与右键菜单</h3>
+  <ul>
+    <li><b><code>sandboxDrc.ts</code></b>：全量 <code>runCanvasDrc</code>（悬空/指向已删器件/端口不存在/自环/方向非法(必须 out→in)/位宽不匹配/<b>多驱动冲突</b> byTarget 分组）+ 单条 <code>validateConnectionEnds</code>（拖线松手判定，与全量<b>同一套规则逐字对齐</b>——「抽出即分叉是『两套算法』类事故的头号来源」；输入已被占用=单驱动原则，ignoreId 豁免重建中的旧线）；违规线刷 <code>sm-illegal</code> class。</li>
+    <li><b><code>sandboxCellMenu.ts</code></b>（412 行）：菜单构建器纯搬家，<code>CellMenuCtx</code> 注入 23 个回调。按类型逐组：通用（删除/复制/剪切/副本带 id 锚/双向旋转/双向镜像/对齐 6 向/等距分布/置顶置底/全选）、Clock 传播延迟、n 元门输入引脚 2-16、PORT/IO 引脚名+位宽（+<code>resetIoOutput</code>——位宽变化后把输出重置为 n 位 0，多位 x 向量点击解不出）、Constant <code>/^[01x]{1,32}$/</code>、Dff 位宽 1-32/初始值/端口极性、FSM 转移表、MUX 数据/选择位宽(1-5=最多 32 路)、MuxSparse 案件表（<code>sparseSelBits</code>：sel 位宽=能表示最大案件值而非够行数——上游 <code>inputs.indexOf</code> 语义）、Extend 输入/输出位宽、BusGroup/Ungroup 分组方案、BusSlice「起始位:结束位」<b>含两端</b>记法（0:3=4 位；收缩时先夹 first 再夹 count）、Reduce/显示件位宽、Memory 查看/端口/清零/全置 1、算术族位宽按形 + <b>signed 开关</b>（Negation/UnaryPlus 是布尔——对象恒 truthy 会被 toBigInt 错读；二元运算按 <code>sgn.in1 &amp;&amp; sgn.in2</code> 解释两脚全开才有符号；移位另有 fillx「移出空隙补 x」：Vector3vl.make 初值 0=补 x、-1=补 0、signbit=补符号）、Subcircuit 查看内部/绑定/保存为部件。</li>
+  </ul>
+
+  <h3>4.6 表达式引擎 exprToCircuit.ts（517 行）</h3>
+  <p>移植 OpenCircuits 的 ExprToCircuit（GenerateTokens + GenerateInputTree + TreeToCircuit + ComponentOrganizer）。语法：与 <code>&amp; &amp;&amp; *</code>、或 <code>| || +</code>、异或 <code>^ ^^</code>、非 <code>! ~ NOT</code>、拼接 <code>{,}</code>（左高右低）、常量 0/1、赋值 =、语句分隔 ;/换行、切片 <code>var[msb:lsb]</code>；<code>MAX_FAN=8</code>、<code>MAX_BIT=32</code>。</p>
+  <ul>
+    <li><b>lex</b>：关键字表按长度降序匹配（ANDX 不是 AND*X）；<code>=</code> 后跟 = 报「暂不支持 ==」；标识符后跟撇号给明确改写指引。</li>
+    <li><b>递归下降 parseCore</b>（优先级 PREC=['|','^','&amp;','!','{','(']）：同型结合打平（左子树 !final &amp;&amp; 同型 → 展开 children 复用）；<b>反相融合</b>——<code>!</code> 作用于未反相 binop 直接置 isNot=true（Nand/Nor/Xnor，不生成 Not 门）；<code>{</code> 拼接层吃 <code>{</code> 后回最低层解析（内容是完整表达式）；&gt;8 子节点 nestOverflow（头部留 7 + 尾部换嵌套子门）。</li>
+    <li><b>放置 place()</b> 四个 CSE 池：placed（变量全宽→Input）/ constRef / sliceRef（Input 全宽 + BusSlice）/ cse（门/拼接按 <code>structKey</code>——<b>严格同构、子序敏感</b>，a&amp;b 与 b&amp;a 视为不同，保守不猜）。级联：leaf 先查 <code>outputsRef</code>（前面语句的输出名），命中直接扇出不新建 Input。</li>
+    <li>拼接：<b>Verilog 左高右低 → BusGroup groups 位宽数组 reverse 后低位在前</b>（parts[0] 接 in{N-1}）；位宽校验 binop 各子树等宽（不等 →「请用切片」<b>不猜扩展</b>）。</li>
+    <li>布局 <code>COL_X(d)=120+d*170</code> 按树深定列；产物 <code>ExprGenResult{cells,vars,varBits,outputs,gateCounts,shared}</code>；<code>evalExpr(src,env)</code> 独立求值路径（位运算模拟 + 语句级联写回环境）供闸门与电路仿真对拍。</li>
+  </ul>
+
+  <h3>4.7 其余沙盒面</h3>
+  <ul>
+    <li><b>注释便签 annotationCell.ts</b>（492 行）：三个刻意形状——①纯 SVG text + 手动 tspan 换行（⛔foreignObject——SVG 导出与栅格化都存活）；②文字主人 = <code>label</code> prop（⛔attrs——Gate.initialize 的 bindAttrToProp 会拿构造期 undefined 的 label 冲掉 attrs）；③body 是 <code>&lt;g&gt;</code>（镜像=整块板翻转、文字随翻——刻意语义）。<b>缩放律不变量</b>：字号/行距/内边距全由 <code>noteFontScale</code> 一个数驱动（曾从盒宽反推字号 → 两个死结）；量宽用<b>真实 SVG 排版</b>（⛔canvas measureText——字体回退与字距不同，实测同句 CJK 133 vs 111）。<code>registerAnnotation</code> 幂等注册（markup 手柄属性在 renderNote 显式 setAttribute——joint 不应用 markup 条目自带 attrs；attrs 里 <code>refX:null/refDy:null</code> 压掉基类默认）；手柄缩放刚体约束（不动点=对角/对边中点世界坐标；<b>只有四角缩放字号</b>——边拖只改外形）；mouseup 置 <code>noteUserSized=true</code>（此后 fitAnnotationToText 不再贴字）。引擎安全：Annotation 是 Gate 子类但不进 circuit.devices，digitaljs 引擎只迭代 devices。</li>
+    <li><b>波形桥 sandboxWaveBridge.ts</b>：<code>getWaveChannels(paper)</code>（连线 netname 去重，上限 24 与编译模式对齐）、<code>getWaveSample</code>（一次全通道采样，<code>String(sig).replace(/^Vector3vl\s+/,'')</code> 同款读数，逐根兜底——某条线向量坏了只记 x 不停整批）。</li>
+    <li><b>部件搜索 partSearch.ts</b>：单槽总线 <code>partSearchRegistry{register/unregister(identity)/get}</code>——谁在台上谁注册自己 paper 的搜索/定位能力，画布卸载必须同源注销（r87「挂着旧引用」教训）；Ctrl+F 按焦点分流（画布聚焦=部件搜索）。</li>
+    <li><b>导出 exportUtils.ts</b>：<code>ExportOutcome</code> 三条下落折不成一颗 bool（savedAs+snapshot / notSaved: noCircuit|cancelled|failed）——下一步动作不同；<code>saveExport</code> 统一落盘单一真源（VS Code 走宿主另存、桌面原生另存框、浏览器 <code>&lt;a download&gt;</code>）；自包含 SVG 构建器：<code>pickPaperSvg</code> 退化取面积最大 svg（⛔querySelector 第一颗是 24×19 的 lucide 图标——「导出的电路图是枚图标」事故）→ cloneNode → 逐元素内联 26 项计算样式（digitaljs/joint 颜色大量来自 CSS，克隆出来脱离样式表就一片默认黑）→ 删 foreignObject/工具层 → 摘视口层 transform（取景=视口层自己的 getBBox=模型坐标）→ 插主题底色 rect（沿容器链找第一颗不透明背景，⛔写死 #ffffff）。<code>sandboxVerilog.generateVerilog</code>：图形→结构化 Verilog——两遍算法：net 合并（key=驱动端口 cellId:port，同驱动端口所有连线=同一 net）、Input/Output 端口表 + 7 种门 + Constant(assign) + Dff(always @(posedge clk)) + Clock(initial forever #half ~clk)。</li>
+    <li><b>SandboxSidebar/FileTree/Toolbar</b>：纯展示，40+ props 注入；文件树拖拽 <code>DRAG_MIME='application/x-sandbox-fs'</code>、Ctrl+点击多选、行内重命名；工具栏独占一行（⛔浮层——会挡住画布左上角框选起点 r17）；速度滑条直接写 settingsStore。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s5">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">05</span>部件系统与序列化往返（核心域）</h2>
+  <p class="lead">「一切皆可编辑 .djs 文件 + 文件夹作用域绑定」模型（R39 终态）：部件文件（<code>role:'part'</code> 的 .djs cells 画布）既是可编辑画布又能被实例按 <b>celltype 名 = 文件名去扩展名</b> 绑定。顶层不变量：<b>digitaljs <code>_makeGraph</code> 按 celltype 直查平铺表且无环守卫——表里每个被引用的 celltype 必有项</b>，是渲染不崩的死规矩。</p>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/lc-part.html?frame=1" title="部件生命周期"></iframe>
+    <div class="diagram-cap">图 7 · 部件（自定义门）生命周期（<a href="arch-diagrams/lc-part.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>5.1 gateSystem.ts（707 行）—— 部件绑定系统单一主人</h3>
+  <h4>模块级状态（可变单例）</h4>
+  <ul>
+    <li><code>partFileSource</code>：.djs 文档编辑器（无沙盒 FS）的部件源注入点；resolvePartRef 优先走它，没挂回落 <code>sandboxStore.list()</code>。</li>
+    <li><code>activePartBindings</code>：文件级绑定表（对齐编译模式 file.moduleBindings），解析时<b>优先于</b>文件夹打分。</li>
+    <li><code>activeCtxDoc</code>：当前活动文档名——表键 <code>'main.djs::adder'</code> 只管 main 这张画布的 adder 实例（R145 多层精控）。</li>
+    <li><code>autoHits</code>：记录「表里没有、靠同名打分兜底解析」的实例，供画布提示条与「一键写全」。</li>
+    <li><code>bindingPolicy: 'auto'|'strict'</code>：strict 下未录入实例<b>不吃同名兜底</b>（与编译侧 closureOf 的 strict 分支同语义）。</li>
+  </ul>
+  <h4>resolvePartRef —— 绑定解析打分</h4>
+  <ol>
+    <li><code>boundId = activePartBindings['${ctx}::${name}'] || activePartBindings[name]</code>（前缀键优先于裸键）；命中的文件还活着就直接采用（<b>哪怕同名文件在别处</b>），返 origin:'binding'。</li>
+    <li>否则按 <code>baseName 去扩展名 === name</code> 过滤候选打分：<code>role==='part'</code>（可编辑部件，最优）inScope <b>0</b>/atRoot <b>2</b>/其他 <b>6</b>；legacy gate 3/5/8；普通 .djs 1/4/9。</li>
+    <li>无候选或 strict → null；否则最低分，origin:'auto'（记入 autoHits）。</li>
+  </ol>
+  <h4>三层断环防御（R123）</h4>
+  <table>
+    <tr><th>层</th><th>函数</th><th>机制</th></tr>
+    <tr><td>① 放置前</td><td><code>findPartCycle(name, scope, maxNodes=200)</code></td><td>沿「定义文件 → 画布 Subcircuit.celltype 引用 → 再解析定义」DFS；stack/onStack 双结构；命中祖先链返回可读路径 ['foo','bar','foo']；budget 防坏档爆炸。SandboxCanvas 在放置/保存前拦截。</td></tr>
+    <tr><td>② 解析期</td><td><code>resolveDefCells(name, scope, seen, ctxDoc)</code></td><td>物化递归守卫；<b>关键不变量：chain = new Set(seen) 后 add(name)——递归链按「祖先路径」传递而非全局共享</b>：一个模块被同层 4 个实例引用是常态，共享 seen 会让第 2..N 个实例拿不到内图 → 空壳 → 连线全部还原失败。</td></tr>
+    <tr><td>③ 渲染期</td><td><code>cellsToCircuitJson</code> 三分支</td><td>celltype 命中祖先链 → 改名 <code>__cycle</code> 登记空壳（label 带 ⟲循环）；有内嵌图 → chain.add→建→chain.delete 回溯（兄弟同名实例不误判）；空壳引用 → 表里登记 EMPTY_DEF 占位。三种死法（表缺项 undefined.devices 抛、回边无限递归）各自堵死。</td></tr>
+  </table>
+  <h4>其余核心函数</h4>
+  <ul>
+    <li><code>getBindingAudit(rootCells, bindingsOverride)</code>：R150 实时多层审计——递归走 cells 树（depth ≤8、ctxStack 防环），每个 Subcircuit 求 resolvePartRef（strict 被拦时另走一次本地打分拿真相）；「已录入」判定必须吃<b>渲染当下</b>的表（activePartBindings 由 effect 在 render 之后喂，链条落后两拍——bindingsOverride 参数是 2026-10-18 根修）。</li>
+    <li><code>rebindLiveGraph(graph, oldName, newName, depth≤16)</code>：递归改写<b>活图</b>上所有 Subcircuit 的 celltype——必须 <code>c.set('celltype', newName, {init:true})</code>（digitaljs 对该属性变更有回滚监听）并下钻内图。改名只重写存储的话，打开中的画布一次持久化就会用旧名盖回去。</li>
+    <li><code>renamePartDef(id, newName)</code>：全库重绑定——扫所有 graphJson walk cells 改写 celltype 与 attrs.type.text，最后把部件文件改名（同名冲突不动名）。</li>
+    <li><code>layoutModuleCells(mod, pool, name)</code> —— <b>坐标固化核心</b>：「复制到沙盒」的子部件要有好坐标。步骤：pool 递归收全树（seen 防自引用）→ <code>flatTable()</code> 平铺成<b>整张</b> {devices,connectors,subcircuits} 表（digitaljs 递归建图沿用父层那张表，只挂直连子模块会让第 3 层查不到 → ctor 抛错 → 静默回落无坐标快照——「所有部件堆叠在原点」根因）→ <code>unIoUi</code>（io_ui 的完整逆运算：Button/NumEntry→Input、Clock→Input 并 delete propagation、Lamp/NumDisplay/Display7→Output；漏掉 NumEntry/NumDisplay 等于把总线引脚从定义里抹掉）→ <b>布局前先 io_ui</b>（布局引擎只对转换后器件正常落位）→ <code>new djs.Circuit(view,{layoutEngine:'elkjs'})</code> 挂隐形 host → displayOn → <code>waitLayoutSettled</code>（每 100ms 快照全部元素位置，连续两次不变判稳定，上限 5s——<b>elk 而非 dagre 的理由</b>：elk_layout 是 fire-and-forget 异步，joint 4 无 getLayoutPosition；dagre 落盘的部件与编译展开图归一化位置平均偏 17%、最差 45%）→ serializeGraphCells。失败三级降级：flatTable → 空壳子模块参与布局 → cellsFallback。</li>
+    <li><code>collectToFolder / collectToFiles</code>：编译结果全部子模块递归入库（后者不写 store、<b>⛔不带 .djs 后缀</b>——宿主统一落 .djs，双后缀会让按名匹配错位）。</li>
+    <li><code>saveGateFromCellsToFolder</code>：画布存为部件 + walk cells 递归把未入库 Subcircuit 一起 savePartFile（跳过 __sub 前缀匿名内联）。</li>
+    <li><code>stripBoundInlineJson(graphJsonText, scope)</code>：持久化瘦身——顶层 cells 里 partExists 的实例剥掉内嵌 subcircuitGraph（<b>单一真源 = 各部件文件</b>）。</li>
+    <li><code>migrateLegacy()</code>：三个 localStorage 旗标各管一段的幂等迁移（旧 gates 数组 / 内嵌快照补定义+剥内嵌 / 旧 .gate 格式转 .djs）。</li>
+  </ul>
+
+  <h3>5.2 deviceParams.ts —— 三处对称往返契约（123 行）</h3>
+  <p>「编译 JSON ↔ 沙盒 cells 快照 ↔ 画布模型」三处必须对称的参数清单与取值规则。失去对称的血泪：<code>ZeroExtend.extend</code> 丢 → 3→4 位变 1→1 位；<code>Dff.arst_value/srst_value</code> 丢 → 复位值 1 变 0；angle 单向丢 → 旋转过的器件全摆回 0°——<b>拓扑闸门全绿、仿真却和编译模式不一样</b>（器件数与连线数都不变）。</p>
+  <ul>
+    <li><b><code>CTOR_PARAM_KEYS</code></b>（必须构造期给出，事后 set 被回滚）：电气构造参数 <code>polarity, initial, arst_value, srst_value, enable_srst, no_data, constant, extend, groups, slice, abits, rdports, wrports</code>；yosys2digitaljs 专写四项 <code>signed</code>（丢→有符号乘除/比较变无符号）、<code>fillx</code>（丢→$shiftx 补 x 变补 0）、<code>words/offset</code>（丢→128 字存储器按默认行数建，高位地址数据不见——官方流实证）；<code>numbase</code>（hex 改 dec 存盘重开变回 hex）；FSM <code>states, init_state, trans_table</code>（丢任一项状态机退化成单圈机器恒 x）；<code>inputs</code>（n 元门扇入——r68 实测存档写 4 重开变回 2、size 还是 120×64，端口点与连线落点一起错位）；<code>default_input</code>（MuxSparse 默认分支）；<code>bits</code>（r94：4 位带 srst_value 的寄存器重开 bits 变回 1——器件数端口名连线数全对只有仿真错）；<code>mirror</code>。</li>
+    <li><b><code>DEVICE_PARAM_KEYS = ['angle','propagation', …CTOR_PARAM_KEYS]</code></b>：两份转换与存档序列化之间逐字段往返的全集——sandboxSerialize、cellsToCircuitJson、circuitJsonToCells 三处循环它。</li>
+    <li><code>paramValue(key, cell)</code>：groups 走 <code>normalizeGroups</code>（digitaljs 把 groups 当<b>每组位宽数组</b>用；历史 Map 形状 → 高度 NaN 报 <code>&lt;rect&gt; attribute height: Expected length, "NaN"</code>；[下标,位宽] 对数组 → bits += [0,4] → NaN 且合线器端口错掉）；<b>null/undefined 才算缺省</b>（0/false/"0" 都是有效值）；BigInt 降级（上游 MuxSparse 把 inputs 转 BigInt，BigInt 进不了 JSON.stringify 整次保存直接抛——单值转字符串、数组逐个降）。</li>
+    <li><code>ctorParams(cc)</code>：存档 → digitaljs 构造参数；Memory 特判 bits 也带上。</li>
+  </ul>
+
+  <h3>5.3 白名单序列化 ⇄ 装载往返</h3>
+  <div class="panel warn">
+    <h4>为什么⛔ paper.model.toJSON()</h4>
+    <p>digitaljs cells 的 attrs 上挂着运行时对象（Vector3vl signal、嵌套 Subcircuit 的活 Graph），joint 的 toJSON 深克隆会在循环/重原型值上<b>挂死</b>。所有存档走 <code>sandboxSerialize</code> 白名单。</p>
+  </div>
+  <h4>sandboxSerialize.ts —— serializeCellsOf 白名单字段</h4>
+  <ul>
+    <li>基础：<code>id, type, position, attrs, size, bits, net, celltype, label, order, memdataInit</code> + DEVICE_PARAM_KEYS 循环。<b>order 是 IO 引脚排序键</b>：digitaljs 的 Subcircuit.initialize 有 order 按它排端口、没有退回 net 名字母序——不带它，部件文件的引脚顺序和编译模式对不上（sum/cout 上下颠倒）。</li>
+    <li>mirror 有效时写 <code>mirrorVer = 2</code>——不写标记，每次存盘重开都会把已迁移的器件再迁移一次（h/v 又对调回去）。</li>
+    <li>Annotation 额外 <code>noteUserSized</code>（不存，重开后一提交文字就会把用户拉好的盒子重新贴小；⛔不进 DEVICE_PARAM_KEYS——没有电气含义）与 <code>noteFontScale</code>。</li>
+    <li>Subcircuit：<code>subcircuitGraph = c.get('subcircuitGraph')</code>；没有时（编译模式 Subcircuit 只有活 graph）用活 graph <b>兜底白名单序列化，必须包成 {cells:[…]}</b>（它的丢失让「复制到沙盒」丢光模块实例，R34）。</li>
+    <li>Memory 且有 memdata：<code>memdataInit</code> 快照——<code>nWords = min(1&lt;&lt;abits, 256)</code>，每字 String(v) 剥前缀，空字 'x'。</li>
+    <li>连线：<code>isLink:true, source, target, netname, vertices, bits</code>。</li>
+  </ul>
+  <h4>sandboxLoad.ts —— loadCells 两遍扫描</h4>
+  <ul>
+    <li><b>第一遍（器件）</b>：position 缺省 + idMap 过粘贴冲突；<b>Subcircuit 分支——resolveDefCells(celltype, scope) 优先</b>（绑定改了重开即生效，部件原地编辑也随重开落到实例上），解析不到退内嵌快照（旧档/部件已删），再失败空图兜底；<code>buildInnerGraph</code> 合成活图；<code>new digitaljs.cells.Subcircuit({type, graph, subcircuitGraph, celltype, position, id?})</code>。</li>
+    <li>普通器件：<code>ctorParams(c)</code> 构造 + 显式 set 列表 <code>bits/net/label/celltype/propagation/size/angle/initial/order</code>——<b>portManaged 名单 {Display7, Memory, BusGroup, BusUngroup, BusSlice} 的 bits 禁事后 set</b>（bits 由构造参数决定，事后 set 触发 change:bits 重建端口 → 连线位宽 warning → digitaljs stop 整个引擎，R28 根因链最后一环）；Memory <code>memdataInit → memdata</code> <b>换名</b>（构造属性必须叫 memdata——Mem3vl.fromJSON 只认它，只带 memdataInit 的话全 x 初始化、组合读恒 x）。</li>
+    <li><b>镜像</b>：<code>migrateMirror</code>（mirrorVer&lt;2 的旧存档是屏幕语义：带角度的旧器件 h/v 对调，angle 0/180 不动——一次性幂等）→ <code>applyMirror</code> 重挂（ctorParams 虽带 mirror，但锚点/attrs/图形体要 applyMirror 落地）。</li>
+    <li><b>第二遍（连线）</b>：两端都在 cellMap 才建；<b>bits 跟住源端口</b>（<code>srcCell.getPort(srcPort)?.bits</code>，否则多位信号在恢复的连线上被截坏）；netname 缺省 N{n}。</li>
+  </ul>
+
+  <h3>5.4 subcircuitView.ts —— 展开图管线（两模式 100% 同源）</h3>
+  <ul>
+    <li><b><code>cellsToCircuitJson</code></b>（cells → circuit JSON，与 circuitJsonToCells 互为对偶）：Annotation 跳过（不进 devices，否则 digitaljs 判「无法识别器件」；展开图里的注释走 <code>overlayAnnotations</code> 叠回）；连线 → connector；Subcircuit → 断环三分支（见上）+ DEVICE_PARAM_KEYS 全清单（<b>编译产物给每颗器件含模块实例都写了组合延迟，漏了 propagation 时序就不一致</b>）；普通器件逐键 paramValue——漏掉的 extend/arst_value/srst_value 正是 digitaljs <b>构造期</b>读走的。顶层平铺不变量：整棵定义树必须 <code>top.subcircuits = flat</code> 平铺在顶层一张表（与编译产物同形）。</li>
+    <li><b><code>renderCircuitView(digitaljs, mount, circuitJson, opts)</code></b> 9 步：空 devices 返 null；起诊断时间线 <code>window.__expandStages</code>；structuredClone + 防御性补 connectors/subcircuits；与 buildViewJson 完全一致的三步后处理（io_ui → normalizeIoLabels → renameAutoCells）；autoLayout 时 stripPositions 递归剥全部层级 position（判据 <code>shouldAutoLayout</code>：非链 cell 的 x 坐标去重后 &lt; min(节点数,3) → 需要 elk）；<code>constructCircuit(foldArithConstants(…))</code>；displayOn → <code>mergeWireVertices</code>（合并相距 10px 点对）；<b>displayOn 后补标签</b>（digitaljs cell 构造把 label 硬设为器件 id，JSON 的 label 不生效——IO_TYPES 用 net 补写，BusGroup 用触碰它的第一条有名连线）；滚轮交互（滚轮=平移、Shift+滚轮=横移、Ctrl+滚轮=锚点缩放）。autoLayout=true 时<b>不叠注释</b>——elk 挪器件注释跟不住，宁可暂隐也不给「相对位置有差错」。</li>
+    <li><b><code>constructCircuit</code> 兜底链</b>：先 <code>pruneDanglingConnectors</code>（递归摘端点器件不存在的连线——joint 允许悬空 link 不抛，会画成断头线还被底栏计入「完整还原」）→ 正常 <code>new Circuit(json,{layoutEngine:'elkjs'})</code> → 降级1 <code>sanitizeModule</code>（后序遍历 top+全部嵌套层，临时 Graph 试建每器件每连线，坏的剔除计数——<b>为什么必须构造前剥</b>：Circuit._makeGraph 对 Subcircuit 先建内图，内图连线在器件构造期就 addCell，一条坏线让 ctor 抛 TypeError，「剔线重建」兜底会原样重跑同样炸）→ 降级2 剥全层级连线重建 → 降级3 <code>reAdd</code> 逐模块补线（<b>端口存在性预检</b> getCell+getPort 双检——joint addCell 坏线「先插入图、后抛异常」，预检让坏线根本不入图；<b>刻意不做端口名猜测</b>：「把引用不存在的端口自动改接到猜出来的同名脚上，等于把错的图当『完整还原』呈现，比少画一条线更糟」）→ 全败 throw 真实原因。</li>
+    <li><b><code>subcircuit.ts buildInnerGraph</code></b>（白名单 cells → 活 joint Graph，放置/展开/装载共用一条实现）：嵌套 Subcircuit 递归重建内图；显式 size（Memory 88×16*口数*3+8、BusGroup 40×16*组数+8、端口 30×30、其余 60×32）；IO 引脚特殊处理——<code>set('mode',0)</code> → addCell <b>之后</b>才 set box_resized + 钉死 30×30 + 显式换 <code>markupInSubcircuit</code>（IO 的 onAdd 会重置 box_resized，digitaljs _calculateBoxWidth 在 mode 0 返回「标签宽度+10」≈58 的横条——只有展开图变形）；<b><code>dedupeIoNets</code></b>：digitaljs Subcircuit.initialize 用 io.get('net') 当端口 id——空名/重名让 joint 抛 "found id duplicities in ports"；按画布位置排序，已有唯一网名的保留，空名/重名自动编 inN/outN；<b>仿真接线</b>：<code>inner.listenTo(inner,'change:outputSignals', …_changeOutputSignals)</code> 与 change:signal → _changeSignal——镜像 circuit.js 的布线，内图才能真正传播信号。</li>
+    <li><b>SandboxExpandModal</b>：钻取栈三形态 <code>{kind:'circuit'|'def'|'inline'}</code>；30ms 先渲染骨架再跑管线；只读化 <code>setInteractivity(false)+fixed(true)</code> + scoped CSS <code>[data-inner-host] .btnface{pointer-events:none!important}</code>（jQuery 委托绕过 setInteractivity；⛔整层 none——会把 a.zoom 也打死）；settleFit 轮询（elk 异步写坐标，scaleContentToFit 每 100ms 重试至包围盒稳定 ≤12 次）；面包屑回跳、zoom 按钮组走 <code>pw.__zoomAtClient</code>。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s6">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">06</span>宿主中立层 src/lib/host/</h2>
+  <p class="lead">前端⛔直连宿主 API 的那条红线就住在这一层。8 个文件，三个核心纪律：<b>探测每次现读</b>（闸门在点击前往 window 注入桩，模块加载期求值 = 假绿灯）、<b>能力缺失必须 reject 而不是返回空结果</b>（调用方 .catch 靠 rejection 区分「宿主没有」与「宿主说没有」——fileStore 拿空表删光用户文件那族教训）、<b>缺席与在场但空是两种下落</b>。</p>
+
+  <h3>host.ts —— 接口面与探测</h3>
+  <ul>
+    <li><code>HostId = 'vscode' | 'browser'</code> 仅两档：<b>Tauri 桌面壳的垫片注入的正是 acquireVsCodeApi，所以在统一调用层里也属 'vscode' 档</b>（区分两壳要用 <code>desktop.isDesktopShell()</code>）。这仍是「在付的债」（#105：要补的是能力声明⛔加第三个字面量）。</li>
+    <li><code>ProjectHost</code> 接口 10 颗方法：<code>id / getConfig / updateConfig / saveExportFile / revealLastExport / listSnapshots / restoreSnapshot / publishProblems / appendOutput / copyToSandbox / importLegacyData / getAllBindings / setDocBindings / jumpToSource</code>。</li>
+    <li>关键类型：<code>ExportReceipt {savedAs, cancelled, snapshot}</code>（R299 对象化——旧 string|false 把「用户取消」与「落点是假值」并成一句，把程序失职报成用户动作；snapshot ⛔恒 null 的装饰键，只长在真覆盖了下落上）；<code>SnapshotList</code> 的 <code>indexPresent</code> 分开「从没留过」与「读不到」；<code>ProblemItem.line: number|null</code>（⛔冒充第 1 行）。</li>
+    <li><code>getHost()</code> 每次现读 <code>acquireVsCodeApi</code> 判 host；cached 只在 id 相同时复用；两实现<b>动态 import</b>（浏览器与测试环境 ⛔把宿主代码强推进主包）。<code>hostFire(warnPrefix, run)</code> fire-and-forget——前缀语句是有人在读的（tauriMirror 钉过反件）。</li>
+  </ul>
+
+  <h3>vscodeHost.ts —— RPC 客户端</h3>
+  <ul>
+    <li><code>acquireVsCodeApi()</code> 一个会话只准调一次 ⇒ <code>bridge()</code> 模块级缓存；<code>getVsCodeApiOrNull()</code> 供要碰 API 的模块统一取。</li>
+    <li><code>rpc&lt;T&gt;(method, args, timeout=20000)</code>：id = <code>req${++seq}</code>；pending Map 按 id 配对；超时唯一分档 <b>saveExportFile 300000ms</b>（用户点对话框不能上短超时）。发送体 <code>{vvh:'req', id, method, args}</code>；onMessage 只认 <code>vvh==='res' &amp;&amp; id</code>，认领不到忽略（上一批会话的尾巴）。</li>
+    <li><code>hostReject</code> → <code>HostRejected = Error &amp; {code?, hint?, traceId?}</code>——message ⛔变（老调用方读数逐字同），code/hint/trace 只在有值时挂（R165 机读错误形状；tauriMirror 钉三行接线）。</li>
+    <li>导出字节走 <b>base64</b>（JSON 序列化会丢 Uint8Array）；<code>bytesToBase64</code> 分块 CH=0x8000（apply 大数组栈溢出）。</li>
+    <li><code>notifyReady()</code> 发 <code>{vvh:'push', op:'ready'}</code> 就绪握手。</li>
+  </ul>
+
+  <h3>browserHost.ts —— 无宿主降级</h3>
+  <ul>
+    <li><code>nope(method)</code> 必须 <code>Promise.reject(HostUnsupported)</code> 而⛔同步 throw（接口声明的是 Promise，同步抛会在调用点炸开而不是走到自己的 catch）。</li>
+    <li>三档方法：<b>真实现</b>（getConfig/updateConfig 内存假持久化——刷新即回默认，⛔偷偷落 localStorage 装成真店；saveExportFile 走 Blob+<code>&lt;a download&gt;</code>，savedAs 只有名没目录、snapshot 恒 null=真话、cancelled 恒 false=没有对话框可取消；publishProblems/appendOutput no-op）；<b>reject</b>（copyToSandbox/importLegacyData/getAllBindings/setDocBindings/jumpToSource/revealLastExport/listSnapshots/restoreSnapshot——浏览器没有「项目目录」概念，⛔拿空结果糊弄）。</li>
+  </ul>
+
+  <h3>desktop.ts —— 桌面壳专用调用点（155 行）</h3>
+  <p><b>方法名集中此文件</b>——vscodeShell 的「前端调用表」读本文件为第三源，Home/DocApp ⛔自行拼字符串调方法（调用面漂移 = 桌面壳静默 404）。导出 <code>bridgeListDocs/bridgeOpenDoc/bridgeNewDoc/bridgeListSources/bridgeReadSource/bridgeWriteTextFile/bridgeConfigProvenance/bridgeUpdateConfig/bridgeCompileLogSnapshot/bridgeStatus/bridgeAgentApproval + openParam/srcParam/isDesktopShell</code>。<code>isDesktopShell(): !!window.__TAURI__</code> 是<b>唯一</b>认得两壳的判据（hostId() 分不出——垫片把两壳都伪装成 vscode）。<b>模块尾自装</b> <code>installApprovalDock(); installStatusDock();</code>——import 这颗桥的窗自动有审批卡与姿态角标（漏一处 = 那条线上 agent 写面永远等不到人）。</p>
+
+  <h3>agentHost / approvalClient / statusDock / locale</h3>
+  <ul>
+    <li><b>agentHost.ts</b>：<code>AgentConfig</code> ⛔有 command（R200/#139：那颗会把线上来的一串送进 spawn() 可执行位；两壳都关了，换路径走宿主环境 <code>VV_AIDER_BIN/VV_CLAUDE_BIN</code>）；事件六型 <code>text|tool_use|shell|file_edit|error|done</code>；<code>onAgentEvent</code> 模块级订阅收口（只认 <code>{vvh:'push',op:'agent',event}</code>）；run = newSessionId → 订阅过滤 sessionId → rpc('agentRun') → done 退订 resolve。</li>
+    <li><b>approvalClient.ts</b>：桌面壳 HITL 浮卡，<b>纯 DOM ⛔React</b>（agent 跑着时用户可能已关 ChatPanel——挂在 React 树=挂在一棵可能不存在的树上）。收 <code>{vvh:'push',op:'approval',event:{approvalId,tool,facts}}</code>；事件体交的是<b>事实</b>而⛔句子（R224：旧版 Rust format! 拼好中文，切英文不翻译且漏 overwrite）；<code>factsOf</code> 认形状认不出折 {kind:'none'}；点钮<b>先收卡再发 RPC</b>（防人手快把两颗钮都点掉）；回执 NOT_FOUND（已超时/已答过）照常收卡；按钮带 <code>data-vv-approval-btn=allow|deny</code> 身份锚（活闸认钮⛔按钮文案）；多颗堆叠 z 递增，重复事件不叠两张。</li>
+    <li><b>statusDock.ts</b>：左下角姿态角标——「我在哪颗壳 · 闸账在不在场 · 桥听没听 · 有没有人欠着审批」。<b>刷新⛔轮询</b>（status 每读必进账，定时轮询=账本灌水）——三触发全是现成消息：起手一次 + 审批卡上下 + agent 一轮结束。override 三档⛔糊成一句（收窄/没改动生效字段/有 n 颗没认）；audit 只在 <code>lost &gt; 0</code> 时开口（桌面的 ready 在首行账落盘前本就是 false，拿它当故障喊=每天起手一句假警报）。</li>
+    <li><b>locale.ts</b>：<code>localeSeed(raw)</code> 纯函数 + <code>bootLocale(budget=400ms)</code> = <code>Promise.race([bridgeConfigProvenance, timeout])</code> → token 过 <code>safeLocaleToken</code> 写 meta —— 把「问宿主」提到 render 之前且<b>有界</b>（⛔让用户对着一颗不会回的桥干等）。三条例外（扩展壳/浏览器/闸门）直接 <code>initLocale()</code>。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s7">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">07</span>VS Code 扩展宿主（协议/闸序正本）</h2>
+  <p class="lead"><code>extension/src/</code> 34 个 TS 文件约 7400 行，esbuild 单入口 bundle 成 <code>dist/extension.cjs</code>（external vscode）。五条消息通道：<b>Panel webview ⇄ 宿主</b>（req/res id 配对 + push）、<b>custom editor doc 通道</b>（同上 + {vvh:'doc'}）、<b>MCP 命名管道</b>、<b>stdio MCP 客户端</b>（mcp-server.cjs）、<b>vscode.commands 命令层</b>。所有工具调用最终汇入唯一执行器 <code>toolRegistry.executeTool</code>。</p>
+
+  <h3>7.1 extension.ts —— 激活流程（567 行）</h3>
+  <ol>
+    <li><code>markActivationStart()</code>（activationTrail 航行记录仪——病灶「扩展半活假象」的可编程终结者，读数进 sys.ping/getStatus/selfCheck 三张脸）。</li>
+    <li>工具登记四连：<code>registerFilesystemTools → registerDomainTools → registerShellTools → registerRpcTools</code>。</li>
+    <li>六棵树实例化（ModuleTree / HierarchyTree / SandboxTree / CodeFilesTree / SandboxPartsTree / SandboxHierarchyTree）；<code>createTreeView</code> 必须（showCollapseAll 才点得亮基座折叠按钮）。</li>
+    <li>目标解析链：<code>menuUri(arg)</code> 三形通吃（Uri/TreeItem/数据节点）；<code>bindTargetUri</code> = menuUri ?? activeTextEditor ?? activeSandboxDocUri ?? lastTextUri。</li>
+    <li>约 25 颗命令注册（compileAndShow / newSandboxFile / bindParts / openExamples / importFiles / moveTo / copyPath / revealInOS / openBindingConfig / initProject / duplicateFolder / sim.togglePause / sim.stepOnce / exportSvg …）；<code>onToolExecuted</code> 订阅：契约 sideEffects ≠ none ⇒ refreshAllTrees。</li>
+    <li>watcher：<code>**/*.{v,sv,vh,djs}</code> + <code>**/.verilogviz.json</code> —— create/delete 刷树；change → 模块树刷新 + <code>recompileOnExternalChange</code> + (meta glob) broadcastBindingsChanged。</li>
+    <li><code>onDidRenameFiles/onDidDeleteFiles</code>（R160：Explorer F2/Del 走 workbench 原生编辑不过 fs.* 工具 ⇒ 补 G1 绑定迁移账）。</li>
+    <li><code>refreshApiContract</code> 先跑（开机播报被拒原因）→ .then 里 <code>startMcpBridge</code>（契约落定后决定开不开门）；freshGrants 开机校验档案（只为把坏档说给用户听）；<code>normalizeBindingsDisk</code> 后台 M7 归一清扫（fire-and-forget 幂等）。</li>
+    <li>配置变化/保存/工作区/活动编辑器监听；custom editor provider 注册（retainContextWhenHidden）；panel serializer；<b>启动策略三档</b> <code>shouldAutoOpen</code>：① <code>VERILOG_VIZ_AUTOOPEN=1</code>（点验强开）② <code>extensionMode===Development</code>（F5）③ <code>builtIntoThisApp</code>（扩展 fsPath 位于 appRoot 内=内置扩展）——否则（被装进别人的编辑器）⛔自动开窗但命令照挂。</li>
+  </ol>
+
+  <h3>7.2 dispatch.ts —— RPC 唯一路由（919 行）</h3>
+  <ul>
+    <li><b>RPC_METHODS 名册</b>（22 颗实际 + 桌面独有 agentConfig/agentRun 两颗 deskOnly）：<code>getConfig, updateConfig, saveExportFile, publishProblems, appendOutput, copyToSandbox, importLegacyData, getAllBindings, setDocBindings, jumpToSource, listDocs, openDoc, newDoc, listSources, readSource, writeTextFile, agentApproval(恒 NOT_FOUND——扩展壳 HITL 是原生 modal), status, compileLogSnapshot, revealLastExport, listSnapshots, restoreSnapshot</code>。颗数由 vscodeShell.test 三向对账锁钉死（契约 rpc 投影 == 名册 == 前端真调 == dispatchCore case 表）。</li>
+    <li><code>dispatch()</code> 只一行：<code>executeTool(context, {surface:'rpc', subject:'ui', interactive:true}, 'host.'+method, args)</code> —— <b>刻意不在前面挡野 method</b>：否则抛错不进账，破坏「每次调用必进账，含被拒」；幽灵名字由执行器判 NOT_REGISTERED。</li>
+    <li><code>dispatchAndReply</code> 错误契约 v2：<code>{vvh:'res', id, ok:false, error, code, trace, hint?}</code>（机读 code + hint 同包，向后兼容加键）。</li>
+    <li>重要臂：getConfig（VV_SPECS 折叠 + projectSettingsTable 数"用户写了哪颗键" + ignored + languageRaw）；updateConfig（validateVVWrite → Workspace 级写，<b>不手动广播</b>——update() 会触发 watcher，写两次=双推）；saveExportFile（<b>caller.interactive===false 的 agent 臂</b>：消毒→uniqueName 让位→带快照落工程根；交互臂 showSaveDialog，取消回 cancelled:true，成功记 <code>lastExportLanding</code>——人面导出落点，revealLastExport 只认它）；copyToSandbox（两段式<b>整批先验完再动盘</b>；第 N 颗坏 → <code>rewrapWithLanded</code> 把「已落哪几颗」接在失败原因前，保住 code/traceId/hint；written&gt;1 的子部件逐颗落显式绑定）；importLegacyData（keyToWritten 字典；role:part 落<b>裸键</b>、partBindings 产<b>前缀键</b>；解不到目标 dangling 记账⛔落悬空绑定）；readSource（射程闸 <code>isBindingTargetValue</code> ⛔当任意文件读通道；2MB 帽）；status（bridge/override/grants/audit 四脸 + projectRoot + projectRootSource）。</li>
+  </ul>
+
+  <h3>7.3 compilePanel.ts —— 编译闭包与推送（150 行）</h3>
+  <ul>
+    <li><code>closureOf(context, entry)</code>：宿主侧接四件事进 <code>buildClosure</code>（readText / bindingsForFile / topModuleFromConfig / entryBase / t）——<b>引擎在 shared，语义⛔在此重写</b>。</li>
+    <li><code>compileAndShow</code>：uri 解析链 → 非编译域提示（X8：从前写死 .v|.sv 挡掉 .vh）→ 记 <code>lastJob</code> → ensurePanel → 推 compile push → 报 bindingErrors（相邻同错误集签名去重防刷屏）。</li>
+    <li><code>recompileOnSave</code>：.verilogviz.json 或编译域文件；<code>compile.autoRecompile</code> 默认 true；射程 = meta ∪ entry ∪ closurePaths ∪ <b>bindingRefs</b>（防闭包收缩死锁）；<code>recompileOnExternalChange</code> 以 <code>{uri} as TextDocument</code> 复用（agent/直写盘不走保存事件）。</li>
+  </ul>
+
+  <h3>7.4 toolRegistry.ts —— 统一执行器（278 行）</h3>
+  <p>详见 §9。要点：<code>ToolCaller{surface, subject, interactive}</code> 身份与端点分立（RPC 路径上端点是 rpc 而身份是 ui）；<code>newTraceId()</code> 唯一发号处（R304：桥侧信封都读不懂也要留号）；<code>ToolError</code> 11 码 + traceId + hint；<code>argUri</code> 宽漏斗（对象 fsPath / file:// 剥码 / 盘符·UNC·uri.path 判绝对）；豁免 <code>isOwnUi</code> 三条件齐验（⛔只信自报 interactive）。</p>
+
+  <h3>7.5 契约与账本三件套</h3>
+  <ul>
+    <li><b>apiSurface.ts</b>：内置契约 <code>extension/api/vv-api.defaults.json</code>（62 颗工具，esbuild resolveJsonModule import）+ 工程 <code>.vv/api.json</code> 覆盖（<code>foldApiOverlay</code>：<b>只许收窄</b>——端点交集、总开关 AND、审批只加严、timeoutMs/maxConcurrent 只降；<b>固有属性 perm/ref/sideEffects/returns 出现即整份拒绝</b>；narrowed 口径=生效字段变了⛔等于"文件在场"）。<b>刷新点在每一发决策头</b>（executeTool 头 + customEditors 两颗写面前），消的是过期性而非隐式性。</li>
+    <li><b>apiGrants.ts</b>：<code>freshGrants</code> 每枪现读 <code>.vv/api.grants.json</code>（R240：改档案下一枪生效，⛔"请重启"）；判定本体⛔在此包第二层——只有 <code>shared/apiGrants.grantAllows</code> 一份主人。</li>
+    <li><b>apiAudit.ts</b>：审计账本 <code>.vv/audit/trace-YYYY-MM-DD.jsonl</code>。verdict 七值 <code>{auto, approved, denied, not-registered, not-granted, surface-denied, error}</code>（正本 = shared/apiVerdicts）；<code>AuditLine</code> 11 键含 ref/subject/channel/configHash；argsDigest 形状摘要（<code>array[N]</code>/<code>string(UTF-8字节B)</code>/<code>object(jsonB)</code>…尾挂总字节）；缓冲 ≥30 行或 5s flush，串行写者链（修两个 in-flight 互覆盖）；&gt;500 行裁到最后 400 + unshift 滚动标记行 <code>ref:'audit.roll'</code>；写失败=那批回缓冲（⛔先清后写）+ lost 计数。</li>
+  </ul>
+
+  <h3>7.6 工具族（62 颗的handler 所在）</h3>
+  <table>
+    <tr><th>域</th><th>代表工具</th><th>要点</th></tr>
+    <tr><td>fs.*（11 颗）</td><td>rename/move/delete/duplicateFile/duplicateFolder/import/copyPath/revealInOS/createFile/createFolder/writeTextFile</td><td><code>writeSourceText</code> 六道拒单：①根外 ②排除目录（node_modules/点开头）③扩展∉SOURCE_WRITE_EXT（.djs 归编辑器保存、.verilogviz.json 归 bindings、.vv/* 归配置层）④&gt;256KB ⑤已在盘而 !overwrite ⑥父目录不在（⛔顺手建——那是 createFolder 的主人）。</td></tr>
+    <tr><td>bindings.*（6）</td><td>get/set/audit/complete/materialize/explain</td><td>set 的 part 允许 <code>['string','null']</code>（null=删键——类型闸揪出声明不实的先例）；materialize 两支（.djs cells 提取 / .v 闭包实例+scanDefs 真扫描索引）；explain 单实例解析轨迹（逐层 tried + 终点 verdict 四态）；可解释性双枪 <code>res.readBindingTables</code>（32KB/200 键帽折半截断）。</td></tr>
+    <tr><td>compile.*（5）</td><td>closure/hierarchy/compileAndShow/auditBindings/completeBindings</td><td>hierarchy 深度帽 4、节点预算 500、64KB 二分截断；completeBindings 可预喂 hits=调用方自担完整，预算耗尽只写一半时回包 truncated+unexpanded 说谎⛔。</td></tr>
+    <tr><td>res.*（5）</td><td>parseFile/readProjectFile/listProject/listSandbox/readBindingTables</td><td>parseFile 同一字节喂两颗解析器（main=shared/verilogParse，lite=verilogParseLite）报 divergence——三张跳表差集是<b>在册 P5 案底</b>；capLists256 回包帽按 UTF-8 字节（⛔.length）。</td></tr>
+    <tr><td>sys.*（7+1）</td><td>listTools/ping/getStatus/ctxSnapshot/readAudit/describeTool/selfCheck/exec</td><td>describeTool=D1 闸前预演（probeTool 照 executeTool 硬序判一遍⛔调 handler + 该 ref 最近 5 行审计——按 ref 聚合⛔tool，拒单行 tool=null）；selfCheck=D2（drift 双向 + byVerdict 统计 + denials + verdict 只由真故障决定）；exec=T3 逃生舱（见 §9）。</td></tr>
+  </table>
+
+  <h3>7.7 mcpBridge.ts —— MCP 桥服务端（176 行）</h3>
+  <ul>
+    <li><code>CALLER_AGENT = {surface:'mcp', subject:'agent', interactive:false}</code> —— <b>传输固化身份</b>，业务代码⛔自造。</li>
+    <li><code>pipeNameFor(rootFsPath)</code>：规范化（反斜杠→/、去尾/、lowercase）→ sha1 前 12 hex → win <code>\\.\pipe\vv-mcp-${h}</code> / posix <code>${tmp}/vv-mcp-${h}.sock</code>。与 mcp-server.cjs <b>逐字同算法</b>（台架双向钉）。管道名不落用户仓库。</li>
+    <li><code>handleMcpLine</code>（协议纯函数⛔抛）：JSON.parse + tool 非空（空串也算"名字没给"）→ executeTool → <code>{id, ok:true, result}</code> 或 <code>{id, ok:false, code, message, traceId, hint}</code>（R305 hint <b>恒带</b>，兜底句主人 shared/hintTable.json）；BAD_REQUEST 支也上账（ref:'(无 tool)'）。</li>
+    <li><code>startMcpBridge</code>：skip 分支都记 skipped（VV_MCP=off / 无工作区 / 契约 mcp 总闸=false=<b>门不开=零监听面</b> / probeAlive 命中=双开让位）；<code>frameLines</code>（shared/lineFraming，MAX_LINE 1MB）null=overflow 掐线；<b>逐枪串行</b>（⛔并发乱序——协议简单性的代价）。开关语义：<b>门开不开=activate 那拍定；每一枪让不让=executeTool 头上现读</b>（工程把 mcp 裁掉后下一枪就拒 SURFACE_DENIED，管子下次开机才不再建）。</li>
+  </ul>
+
+  <h3>7.8 文件与快照域</h3>
+  <ul>
+    <li><b>sandboxFiles.ts</b>（865 行）——绑定表机械体：<code>VvMeta{circuits, bindings, _extra}</code>（_extra 透传袋：HEAD_KEYS 置前其余殿后保序——手编内容绝不覆盖）；部件角色语义=<b>兄弟 .djs 缺省全是部件，circuits 名单=显式取消表</b>（⛔parts 正向名单——空名单=无可放部件，真机踩过）；<code>bindingsForFile</code> 目录链逐层 layerFold（近层覆盖，单次调用生命周期内按宿主缓存——跨调用缓存=陈旧判据）；<code>setDocBindings</code> 的 <code>docLayerWrite</code>（只覆本文档条目、别档前缀键⛔落本层、本档条目一律产前缀键；docRel==='' 回 '' 且⛔动——无名文档没资格写表）；<b>G1 引擎</b> migratePrefix/migrateFileRef（目录/文件搬家的绑定随迁，含 ../ 跨目录引用；workbench 原生 rename/delete 的账务补丁）；<code>collectInstanceHits</code> BFS 全层枚举（预算 300；.djs 支打分同 gateSystem：同目录 part0 → 同目录 circuit1 → 根 part2 → 根 circuit3）。</li>
+    <li><b>projectStore.ts</b>：<code>FsLike</code> 注入式 fs 8 方法 + <code>sanitizeRel</code>（API 面路径规则主人：空/绝对/盘符/.. 段三种坏形状各说一句为什么；桌面 api_rel 同判，成对 pathFixtures）；collect 一次遍历双表共用（跳 node_modules/点开头、软链整支跳、深度 16）；<b>listTree 与 listSandboxTree⛔合一</b>——编译域那份每一颗都会被当源码 parse，.djs 混进=垃圾模块名。</li>
+    <li><b>snapshots.ts</b> —— 写前快照网（常量主人 shared/rollbackFacts）：<code>writeWithSnapshotFs(target, bytes)</code> 四步语义 ①根外落点=直写回 null ②新建=直写回 null（没有上一版可退）③快照写不成=<b>整颗拒写</b>（写了而没快照=不可恢复，比不写更坏）④recordIndex + prune（KEEP_SNAPSHOTS=20，index.jsonl 幽灵行同步剪）。布局 = <code>&lt;root&gt;/.vv/snapshots/&lt;seq&gt;/&lt;rel&gt;</code> + <code>index.jsonl</code>（{seq,at,rel,oldBytes,newBytes} 一行）。</li>
+    <li><b>rollback.ts</b>：listSnapshotVersions（逐行 parse 坏行计 unreadableRows；每版<b>当场 stat 验槽</b> present；seq 新到旧）；restoreSnapshot（槽不在分两态：索引还有=已随帽剪 / 索引也没有=查无；&gt;2MB TOO_LARGE；<b>退回这一枪自己也走网</b>——退错还能再退）。</li>
+    <li><b>customEditors.ts</b>（322 行）—— .djs custom editor 全生命周期：<code>VvCircuitDocument</code> 持 _history 快照栈（宿主⛔主动写盘——落盘只发生在 save/backup）；消息分支：ready ⇒ sendInit（握手）；edit ⇒ 非字符串推 revert(missingContent)+BAD_ARGS 上账；<code>refreshApiContract 后 !channelOpen('doc')</code> ⇒ 推 <b>editRefused(surfaceDenied)</b> + 上账 surface-denied（<b>⛔revert</b>——那会把用户刚画的盖掉）；completeBindings ⇒ 形状闸（显式 [] 照收）→ completeFromHits → bindingsWritten / bindingsWriteFailed；其余 req ⇒ dispatchAndReply。siblings = 全部 .djs（⛔再限"同级+根"）按目录优先排序排除自身；<code>refreshAllDocSiblings</code> 广播（新建/删除/改名 .djs 不再要重开页）。</li>
+    <li><b>webviewAssets + html.ts</b>：loadWebviewHtml 读 dist 原文 → 32 位 nonce → <code>rewriteWebviewHtml</code>（纯函数⛔import vscode）：LOCAL_REF 只改同源绝对路径、注 <code>&lt;base href&gt;</code>（emscripten/joint 运行时按 base 拼 wasm/图片/字体）、注 vv-locale 与 vv-host-locale meta（过 safeLocaleToken 写入点闸——⛔引号/尖括号进 HTML 属性）、每颗 script 挂 nonce。CSP 三条必需：nonce 与 cspSource <b>并存</b>（动态 import() 的 nonce 传递行为规范没写死，不赌）、<code>wasm-unsafe-eval</code>（yosys-wasm 实例化）、style unsafe-inline（joint/digitaljs 注 style + React inline）。</li>
+    <li><b>trees.ts / bindingPanel.ts</b>：六棵树（hierarchy 根=activeTextEditor→lastVerilogUri 粘滞——在 refresh 事件驱动里捕获，视图藏着 getChildren 不跑；sandboxHierarchy 数据源=模块级 activeSandboxDoc）；拖拽 <code>dropMimeTypes=['application/vnd.code.tree.&lt;viewId&gt;']</code>（跨树拖动被平台拒=域限制第一道闸）+ OS 拖入 DataTransferFile 读字节写盘；bindingPanel 单颗 QuickPick 两级导航（真宿主同一时刻只显示一颗 QuickPick，第二颗 show 会顶没第一颗并断 dispose 链），写前 validateBindingTarget（.v 必须真定义该模块）。</li>
+    <li><b>package.json contributes</b>：activationEvents 仅 onStartupFinished；viewsContainers 双容器（code/sandbox）；customEditors verilogViz.doc → *.djs；languages verilog+systemverilog + tmLanguage；commands 31 颗 + keybindings（ctrl+f5 编译 / f7 单步 when activeWebviewPanel|activeCustomEditor）；configuration <b>17 颗 verilogViz.*</b>（设置真源）；jsonValidation 四 schema 挂钩。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s8">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">08</span>Tauri 桌面壳（Rust 镜像）</h2>
+  <p class="lead"><code>src-tauri/</code> 十个模块约 10000 行 Rust；依赖仅 5 项（tauri 2 / tauri-plugin-dialog / serde / serde_json(arbitrary_precision) / base64）——SHA-1、FNV-1a、儒约日历、Windows 命名管道 FFI <b>全部手写</b>（"离线⛔赌新依赖"纪律）。<code>protocol.rs</code> 是 TS <code>dispatch.ts</code> 的手写镜像，由 tauriMirror 逐字对账。</p>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/seq-agent.html?frame=1" title="桌面壳 MCP 一枪写面时序"></iframe>
+    <div class="diagram-cap">图 8 · 桌面壳：MCP 一枪写面的完整旅程（<a href="arch-diagrams/seq-agent.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>8.1 main.rs（395 行）</h3>
+  <ul>
+    <li><b>AppState 三槽</b>：<code>project_dir: Mutex&lt;PathBuf&gt;</code>（生效工程根）、<code>open_doc: Mutex&lt;Option&lt;String&gt;&gt;</code>（doc.html 正在编辑的文档——{vvh:'doc',op:'edit'} 靠它落盘，没有它编辑线就没有主人）、<code>last_export: Mutex&lt;Option&lt;PathBuf&gt;&gt;</code>（最近<b>人面</b>导出落点；agent 面⛔写——两壳同尺）。</li>
+    <li><b>启动根三档</b> <code>resolve_startup_root(cwd, exe_dir, saved)</code>：cwd ≠ exe_dir ⇒ LaunchedWith（显式给的 cwd 永远优先⛔被 last-project 顶掉）；否则 saved ⇒ LastProject；None ⇒ NoProjectChosen（<b>直接把选目录框摆出来</b>，⛔要求用户先发现菜单）。</li>
+    <li><b>新窗 spawn</b>：<code>Command::new(exe).current_dir(root)</code> 0 参数（测试钉死 get_args().count()==0——不经过 shell、不继承参数）+ Windows <code>CREATE_NO_WINDOW</code>；⚠ <b>⛔set_parent</b>——rfd 0.16.1 的 IFileDialog::Show 跨线程 owner 会永挂（R336 实锤）。成功后 save_last_project（写失败弹警告"这次已经打开，但下次启动不会记得"）；<code>ProjectLaunch</code> RAII 守卫：debug 版且最后一个且无窗 ⇒ app.exit(0)（tauri dev 监管进程；仅关原窗时为新工程保留 Vite，显式退出仍放行）。</li>
+    <li><b>capabilities 只发 core:default</b>：app 级自定义命令不走 capability ACL；<code>dialog:default</code> 反而把 allow-open/save/message 整扇交给 webview（=agent 在用户脸上弹原生模态的门，#167d 关掉）。守卫尺 = main.rs 里扫全仓 html+ts 的 <code>tauri.&lt;模块&gt;.&lt;方法&gt;(</code> 调用形状与 capabilities 双向对账。</li>
+    <li>builder 只注册<b>一颗</b> command：<code>protocol::vvh_request</code>（async——Rpc 支路里有 blocking_save_file，blocking 族⛔主线程，否则事件泵堵死、对话框永挂）。</li>
+  </ul>
+
+  <h3>8.2 protocol.rs（4073 行）—— vvh 线协议本体</h3>
+  <ul>
+    <li><b>route 分道</b>：vvh=req → Rpc；doc → Doc；push → Handshake（画布 ready——桌面壳没有挂起编译单，什么都不做）；其它 → stderr 丢下。<b>R161 的坏形状</b>（doc 信封被当 RPC 丢，编辑静默丢）就是没分道造成的。</li>
+    <li><b>SpawnFx 效应缝</b>（R324-R325）：六颗宿主效应收在一处供生产构造/测试记录器——<code>pick_export / record_landing / last_export / open_path / run_agent / open_doc</code>。</li>
+    <li><b>失败信封唯一构造处</b> <code>errf(code,msg)</code> → <code>[API_*]</code> 前缀由构造保证⛔正文手打；<code>failure_envelope</code> 同时给 error(人读)/code(机读)/hint(查 shared/hintTable.json，⛔现造第二套)。</li>
+    <li><b>doc 通道三臂</b>：Ready ⇒ send_init；Edit ⇒ <b>先问闸后动盘</b>（<code>doc_line_closed</code>：契约 doc 线关着 → emit editRefused(surfaceDenied)+上账；content=None 坏信封 → emit revert(磁盘真值)+BAD_ARGS 账；⚠ Some("") 是合法清空,None 是信封没带正文,#134 两形必须分开）→ <code>write_with_snapshot</code>（写失败 emit revert(writeFailed)+error 账；成功 auto 账，channel 恒 doc）；CompleteBindings ⇒ 形状闸（docName 非串/badHits，显式 [] 照收）→ complete_bindings（计划非空才写；失败⛔发成功回执；然后推 bindingsChanged + bindingsWritten）。</li>
+    <li><b>路径双函数分工</b>：<code>api_rel</code> 是指名读写判据（空/绝对/盘符/.. 一律 BAD_ARGS <b>拒而不改写</b>）；<code>sanitize_rel</code> 是输入框建议名（丢段+fallback）。混淆 = 拿没要求过的档还回 ok:true。</li>
+    <li><b>绑定表层</b>（bindingsLayer 镜像，吃 shared/bindingsFixtures.json）：split/join_binding_key、normalize_part_name（a.djs.djs→a.djs、无扩展补 .djs、.v 原样⛔再套尾）、resolve_layer_value/rel_from 互逆、doc_layer_write/layer_fold/complete_plan、bindings_chain（文档目录向上逐层合并近层覆盖）。</li>
+    <li><b>配置折叠</b>：<code>fold_vv_settings</code> 四种在场形状按优先序取值（顶层相对名 / verilogViz. 平名 / 真嵌套 / 子对象里点分）+ ignored 按 key 排序（与 shared/hostConfigFixtures.json 成对判）；<code>strip_jsonc</code> 手写状态机（换行留原处——报错行号⛔漂；字符串里的 // 不咬；/*/ 算没关的注释）；<b>updateConfig 保形就地改</b>：JSONC 字节级光标找"正在生效的那颗值"的跨度 → splice（注释/BOM/CRLF/尾逗号一字不动）→ <code>verify_spliced</code> 写前回读自检（读不回=没写）→ 缺档建最小档、坏档拒写⛔覆盖。</li>
+    <li><b>24 颗 RPC 臂全表</b>（与 TS 同名同语义，见 §7.2 的 TS 侧描述；桌面独有）：agentConfig（拒线上 command——可执行⛔从线上来；认不出后端 BAD_ARGS ⛔静默折回 mock——屏幕上"谁在答"会变假话；拒单⛔留"半个配置"）、agentRun（fx.run_agent：<b>桥先起 + 不阻塞</b>，即回 accepted:true）。</li>
+    <li><b>rpc_reply</b>：每枪现读 <code>gates::effective(root)</code> + <code>grants_effective(root,&contract)</code> → <code>gate_rpc</code>（RPC 线硬序：登记(ref 反查，<b>契约查无此 ref ⇒ 端点闸放过——fail-closed 用错地方会打死用户自己的应用</b>) → 端点 → 档案 → 必填(shared/apiRequired.json) → 形状(arg_types_table)）→ dispatch → 上账（verdict_for + note 截 180）→ 信封补 trace。</li>
+  </ul>
+
+  <h3>8.3 gates.rs（1331 行）—— 四道闸的 Rust 镜像</h3>
+  <ul>
+    <li>默认账⛔复制第二份：<code>include_str!("../../extension/api/vv-api.defaults.json")</code>（62 颗工具契约正本）。</li>
+    <li><code>fold_api_overlay</code>：固有属性越权 ⇒ <b>整份拒绝一颗⛔动</b>；surfaces 只许交集、requiresApproval 只许加严(OR)、timeoutMs/maxConcurrent 只许降(min)、surfacesGlobal 只吃 ==Some(false)；apiVersion 只记账（工程 claimed &gt; 内置 baseline 时 rejects 点名一句但<b>照折</b>）；narrowed 只数闸读到的字段（改 description 不算——#122 空档⛔叫收窄）。</li>
+    <li><code>fold_api_grants</code>：解析失败/形状坏 ⇒ <b>fail-open</b>（active:false + GRANTS_FAIL_OPEN_TAIL——"这道自设的闸当作未设置……每一枪现读这份档，改好即生效"，与 TS 主人 byte 相等；⛔出现"请重启"）；绑了查无此 profile ⇒ <b>白名单清空(fail-closed)</b>——"作者明确想绑而档案缺失，是『错发错』⛔是『忘写』"；野工具 id 逐 profile 只报一次。</li>
+    <li><code>grant_allows</code> 闸③唯一判定：闸不在跑=放行；subject 未绑=放行；绑了=白名单内才放行。</li>
+    <li><code>probe</code> 闸前预演（镜像 shared/apiProbe，吃 apiProbeFixtures.json）：blockers 五类机读话逐字对齐 TS；needsApproval = requiresApproval &amp;&amp; !is_own_ui。</li>
+    <li><code>verdict_for / hint_for</code>：verdict 表从 shared/apiVerdicts.ts 现读对账；hint 表 include_str shared/hintTable.json（一份主人两壳读）。</li>
+  </ul>
+
+  <h3>8.4 mcpserver.rs（2924 行）—— 桌面壳自带 MCP 桥</h3>
+  <ul>
+    <li><b>命名管道手写 FFI</b>（kernel32：CreateNamedPipeW/ConnectNamedPipe/CreateFileW/ReadFile/WriteFile）——<b>byte 流模式</b>（PIPE_READMODE_MESSAGE 对 Node 客户端当场 error 87，探针实锤；分帧归应用层 \n）；<b>双缓冲</b>：交接当前连接之前先备好下一实例（管上任何时刻都有等待者；mcp-server.cjs 一连接一枪，背靠背两枪撞上空窗=客户端吃 231 全忙且它没有重试）。</li>
+    <li><code>pipe_name_for</code> = 手写 SHA-1（FIPS 向量测试）前 12 hex，期望值由 node crypto 现算钉。<code>take_lines</code> NDJSON 分帧：<b>缓冲按字节攒，只对完整行做 UTF-8 解码</b>（旧形每块 from_utf8_lossy——三字节中文被切=两边各得 U+FFFD=正文静默改坏）；攒到 MAX_LINE*2 还没换行 ⇒ 掐线。</li>
+    <li><b>注册表 11 颗</b>（颗数由测试双钉，⛔写进面向 agent 的文案——旧版 description 逐字写"只读 8 颗"被 cjs 原样送进 tools/list）：读面 5（sys.describeTool/listTools/readAudit/bindings.get/sys.selfCheck）+ 写面 6（fs.writeTextFile、host.copyToSandbox/setDocBindings/saveExportFile/importLegacyData、sys.exec）；授权四字段逐颗<b>抄自</b>契约（registry_authorization_matches_the_contract 对账——R197 的教训：三颗字段抄漂过，importLegacyData 抄成 false=fail-open）；<b>⛔再带 required 字段</b>（必填正本=shared/apiRequired.json 的 mcp 段——旧形闸吃表字面串、对外 inputSchema 又手写一遍=同档两份真值）；<b>⛔再带 detail 闭包</b>（卡上句子归前端 t()，事实归 approval::facts_for）。</li>
+    <li><b>handle_line 闸序</b>（每枪都上账含被拒）：解析失败 → 账+BAD_REQUEST；缺 tool → BAD_REQUEST+hint；注册表查无 → NOT_REGISTERED（⛔写颗数/写面下落，只指向 sys.listTools 现读）；闸② surface_open（契约每枪现读）；闸③ grant_allows(SUBJECT_AGENT)；必填（缺哪颗点名，<b>账落 error⛔denied</b>——denied 专指人摇头）；实参类型 bad_type_paths；T3 开关（sys.exec 且 allowShell≠true ⇒ ALLOW_CLOSED——每枪现读，关着=没开⛔弹票）；审批闸（facts_for → host.approval → false ⇒ NOT_APPROVED，hint:"人没点头=这次意图已尽，⛔循环重试"）；outcome match 分发（<b>or-list 与注册表分家过一次</b>——R250 加 sys.exec 只补了 TauriHost 臂外层 match 没加 ⇒ 点头后落 _；静态尺 every_registry_tool_has_a_dispatch_arm 把两段分发链逐颗点名）。</li>
+    <li><b>sys.exec 执行体</b>：command 空串拒（"空串不跑，跑=骗票"）；<code>probe_rollback</code> <b>动盘之前</b>先摘回退点（两枪 git 并发各 5s 帽：rev-parse HEAD + status --porcelain；<b>只读一枪 git，⛔借 sys.exec 自己</b>——回退点是安全读数⛔要靠人点头）；cmd /C + cwd 钉工程根 + CREATE_NO_WINDOW；两条读线程先抽干 stdout/stderr 再收 status（防大输出把 wait 挂死）；超时帽 120s（try_wait 循环 kill）；输出帽头尾各 4096 <b>字</b>(chars)；<code>RollbackFacts{head,dirty,why}</code> 三颗都可⛔得——<b>None≠空</b>（⛔把"查不到"折成"干净"，dirty:null=未知）；<code>render_rollback</code> why 按码点截 60（TS 主人同口径——按 UTF-16 切=两壳两种截法）。</li>
+  </ul>
+
+  <h3>8.5 agent.rs（754 行）—— 唯一 agent 运行时</h3>
+  <ul>
+    <li>三档后端（名册唯一真源 <code>include_str!("../../shared/agentBackends.json")</code>）：mock（node + scripts/mock-agent.mjs，打包态从 resource_dir 找）/ aider（<code>--model M --yes-always --no-auto-commits --message</code>）/ claude（<code>-p &lt;prompt&gt; --output-format stream-json --permission-mode &lt;mode&gt;</code>；gated ⇒ 追加 <code>--disallowedTools Edit MultiEdit Write NotebookEdit Bash</code>——<b>⚠每颗一个 token</b>：拼成一坨=一个⛔存在的名字=fail-open；<code>--mcp-config</code> 指向临时档 %TEMP%/vv-claude-mcp-&lt;pid&gt;.json + --strict-mcp-config——"claude 不依赖 MCP"的旧话被推翻）。</li>
+    <li><b>posture</b>：requested=permission_mode||"default"；名单外回落 default 且 unknown=true（⛔默默收下拼错=闸不存在）；claude gated = mode≠bypassPermissions；aider mode=--yes-always gated=false；mock gated=true。</li>
+    <li><b>拒起闸</b>（R309）：<code>ungated_without_consent = picked.is_none() && !posture.gated</code> —— 放开姿态+本窗口⛔有人亲手选过 = 工程自带配置在替用户点头 ⇒ 上账 NOT_APPROVED + emit error 事件（要"在本窗口的 AI 助手面板里亲手选一次"）。</li>
+    <li><b>姿态账</b>（R310）：挂在拒起之后、spawn 之前——<code>audit::log_ref(&cwd,"agentRun","agent.posture","auto",…,Some(posture_note))</code>（"没跑的那轮"不留假账；真起不来也已落账）。posture_note 现算颗数/名单/540s（引常量⛔手抄）。</li>
+    <li><b>NDJSON 事件流</b>：thread::spawn → BufReader::lines 逐行解析 → 事件补 sessionId（entry().or_insert，子进程已带则不覆盖）→ emit <code>{vvh:'push',op:'agent',event}</code>；stderr 非空发一条 text；wait 后 !done ⇒ 兜底补 <code>{type:'done',exitCode:0}</code>（<b>终态只发一次</b>，防双 done）；启动失败 emit error（点名 VV_NODE/VV_AIDER_BIN/VV_CLAUDE_BIN）。</li>
+  </ul>
+
+  <h3>8.6 approval / snapshots / rollback / partial_write / audit</h3>
+  <ul>
+    <li><b>approval.rs</b>：request_blocking = oneshot channel + PENDING 表 + notify(app.emit 全窗——agent 那轮从哪颗窗发起⛔赌，ChatPanel 关了也要看得见) + recv_timeout(540s)；<b>超时/断流=拒(fail-closed)</b>；收尸 PENDING.remove（迟到回执吃 NOT_FOUND——"已答过/已超时——浮卡自收，⛔重复结算"）。540s 不是拍脑袋：mcp-server.cjs 对审批工具给 600s 窗——人这边必须先出结论，否则 agent 侧超时丢回包、弹窗还挂着骗人（不变式由测试钉：现读 cjs 的 APPROVAL_WINDOW_MS）。<code>facts_for</code> 镜像 shared/approvalFacts（writeTextFile{target,bytes,overwrite} / delete{target} / importLegacy{count,bytes,names帽8} / exec{command前160字——chars 计⛔字节切：中文切缝=坏字}）。</li>
+    <li><b>snapshots.rs</b>：<code>write_with_snapshot</code> —— Err 的唯一含义=<b>这一枪没写</b>（盘上原样）；根外直写回 None（那颗⛔是这颗工程的账，快照进 .vv/ 反而写脏别人目录）；快照写不成 ⇒ 整颗拒写；record_index 失败只 eprintln（那一枪已写成，⛔事后把成功改写成失败）；prune 同步剪 index.jsonl（行串匹配在 Windows 行尾下不稳所以用<b>数值比较</b>——R288 首跑实测全滤=索引清零的教训）。</li>
+    <li><b>rollback.rs</b>：list_versions 三条读侧纪律（每版当场验槽 present / 坏行计 unreadableRows / 退回这一枪自己也走网）；restore 的 excluded 目录 BAD_REQUEST（"那类目录⛔归本工具网罩"）。</li>
+    <li><b>partial_write.rs</b>：批写中断句 <code>已落成 {landed}/{requested} 颗：前三颗…——这几颗真在盘上，再按一次会多出重名副本</code>；事实放<b>句首</b>（屏幕上 CanvasApp 截 80 字，放句尾=最要紧那半颗被切掉）；一颗都没落=空串（⛔造"已落成 0/N"）。</li>
+    <li><b>audit.rs</b>：一枪一行直写⛔内存缓冲（所以 channel_state().pending 恒 0 是"同形⛔同语义"）；<code>trace_id</code> = 毫秒时戳 xor 计数折 32 位（与扩展壳的 crypto.randomBytes 是<b>已声明</b>的分歧）；configHash = FNV-1a(canon_contract) 16hex（扩展壳=sha256 64hex——同样是已声明分歧；<b>每行现算⛔缓存</b>——任何哨兵都会在契约热更新那一刻骗过账本）；三颗失败脸（建目录/开档/写行）各记 lost——"账本⛔能把主通道炸掉"。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s9">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">09</span>统一调用层与安全模型（四道闸）</h2>
+  <p class="lead">「同一能力同一入口/契约/授权/审计，agent 是端点之一⛔特权方」（CONFIG_PROTOCOL 的二期宪法落地）。两颗壳、四种端点（ui / rpc / mcp / cli——doc 是第五条<b>通道</b>⛔带工具身份）全部汇入 <code>executeTool</code>。</p>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/wf-gates.html?frame=1" title="executeTool 四道闸"></iframe>
+    <div class="diagram-cap">图 9 · executeTool 四道闸工作流（<a href="arch-diagrams/wf-gates.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>9.1 executeTool 闸序（硬）</h3>
+  <table>
+    <tr><th>#</th><th>闸</th><th>判据</th><th>拒码</th></tr>
+    <tr><td>0</td><td>决策头</td><td><code>newTraceId()</code> 发号 → <code>refreshApiContract</code> + <code>freshGrants</code> <b>每枪现读</b>（R242/R240：改档下一发就按新账判，⛔重启、⛔"桌面先 VS Code 后"两副面孔）</td><td>—</td></tr>
+    <tr><td>①</td><td>登记</td><td>registry ∧ 契约<b>双查</b>，孤儿任一即拒（名册有而 switch 漏 = 真 bug 形状）</td><td>NOT_REGISTERED</td></tr>
+    <tr><td>②</td><td>端点</td><td>surfacesGlobal[surface] ≠ false ∧ 该工具 surfaces ∋ 端点（<b>先判资格再校实参</b>——保证两壳首拒码相同）</td><td>SURFACE_DENIED</td></tr>
+    <tr><td>③</td><td>档案</td><td><code>grantAllows(grants, subject, id)</code>：闸不在跑/未绑 → 放行；绑了 → 白名单内才放行</td><td>NOT_GRANTED</td></tr>
+    <tr><td>②′</td><td>实参</td><td>schema.required 在场 + <code>badTypePaths</code> 点路径（<code>config.model</code>/<code>items[].name</code>——强转谎报 ok 的洞；⛔下标、一颗自己型不合⛔再往里钻、范围/枚举两维都不判——预演说得比执行闸宽=假话）</td><td>BAD_ARGS</td></tr>
+    <tr><td>④</td><td>HITL 审批</td><td>豁免 <code>isOwnUi = ui ∧ ui ∧ interactive</code>（三条件齐验⛔只信自报）；<code>sys.exec</code> 且 <code>allowShell !== true</code> ⇒ <b>ALLOW_CLOSED</b>（T3 开关先于审批——关着连审批卡都不弹）；否则 renderApprovalFacts 折事实卡 + modal 警告</td><td>NOT_APPROVED / ALLOW_CLOSED</td></tr>
+    <tr><td>—</td><td>执行</td><td>handler 成功 → <code>audit(approved|auto, rollbackNoteOf(out))</code>（#178 回退点句跟随成功行）+ toolExecuted.fire；抛错 → error 上账、ToolError 重包<b>覆盖 traceId 为本次的</b></td><td>HANDLER_ERROR 等</td></tr>
+  </table>
+
+  <h3>9.2 三处同串与被拒也进账</h3>
+  <ul>
+    <li><b>traceId 三处同串</b>：executeTool 发号 → 账行 → ToolError.traceId → RPC 回包 trace / MCP 回包 traceId。调用失败时手里那串就是账上那行的检索键。</li>
+    <li><b>每次调用必进账，含被拒</b>：dispatch 刻意不挡野 method；桥侧信封都读不懂也要留号上账（BAD_REQUEST 支 ref:'(无 tool)'）；坏信封的 doc:edit 也进账。</li>
+    <li><b>verdict 七值</b>：<code>auto</code>(闸放行直通) / <code>approved</code>(人点头) / <code>denied</code>(<b>专指</b>人摇头/超时，含 NOT_APPROVED 与 ALLOW_CLOSED 两码——码自成一格分得开「人摇了头」与「闸本来就锁着」) / not-registered / not-granted / surface-denied / error(其余一切)。词表正本 = extension AUDIT_VERDICTS；code→verdict 主人 = shared/apiVerdicts。</li>
+  </ul>
+
+  <h3>9.3 契约与工程收窄</h3>
+  <ul>
+    <li><b>vv-api.defaults.json</b>：62 颗工具按八域（bindings/circuits/compile/fs/host/project/res/sys）；每颗带 <code>perm（read/file-write/config-write/process）/ sideEffects / surfaces / ref / requiresApproval / since / returns（成功回值形状声明）/ timeoutMs / maxConcurrent / idempotent</code>。surfacesGlobal: ui/rpc/mcp/doc=true，<b>cli=false</b>。</li>
+    <li><b>工程层 .vv/api.json 只许收窄</b>（想改属性是产品的权力）；<code>.vv/api.grants.json</code> 按调用方身份绑 profile 白名单（subjects 词表 ui/agent/desktop 三处对账——旧 mcp:&lt;serverId&gt;/cli:&lt;proc&gt; 形状因零生产者摘掉）。</li>
+    <li><b>probe 闸前预演</b>（D1 describeTool）：照硬序判一遍⛔调 handler；blockers 五句机读话与扩展壳逐字同串——主形态上 agent 不用真打一枪才知道被哪道闸拦。</li>
+  </ul>
+
+  <h3>9.4 T3 逃生舱 sys.exec</h3>
+  <ul>
+    <li>契约 surfaces 只有 mcp + requiresApproval + perm=process；<b>两道都过才起进程</b>：<code>verilogViz.agent.allowShell</code> 正主开关（默认关——关着连审批卡都不弹、当场拒 ALLOW_CLOSED；开着也走进"每一枪都要人点头"；<b>开关本身每枪现读</b>）+ HITL 审批卡。</li>
+    <li>动盘之前先摘回退点（<code>rollback head=&lt;sha&gt; dirty=&lt;true|false|unknown&gt;</code>，句子主人 shared/rollbackFacts 两壳逐字同文）——它说得出"这一枪之前仓库在哪"，<b>⛔替你把工作树还原回去</b>（shell 那一枪⛔没有自动回退，要回去自己按 sha 走；宿主自己的写面另有快照网罩着）。</li>
+  </ul>
+
+  <h3>9.5 快照网（宿主自己的写面）</h3>
+  <p>文档 / 绑定表 / 导出落盘之前先把上一版留在 <code>.vv/snapshots/&lt;seq&gt;/&lt;rel&gt;</code> + index.jsonl；被罩的写回包说得出留的是<b>第几版</b>（snapshot 键，没留版=null）；文档画布右上角「上一版」列出这一档留过的版本、点一行就换回来——<b>退回这一枪自己也走网</b>，退错了还能再退。扩展壳与桌面壳是同构的两份实现（常量主人 shared/rollbackFacts，KEEP_SNAPSHOTS=20 两壳同值）。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s10">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">10</span>shared/ 判据层（两壳一份主人）</h2>
+  <p class="lead">24 个 .ts + 一批 *Fixtures.json。存在动机：闭包引擎、绑定键值规则、扫描判据、i18n 语言归属、回退网布局、审计形状——这些逻辑桌面壳（Rust 镜像）也要用，而 Rust⛔能依赖 vscode/node ⇒ <b>判断逻辑在 shared 只有一份，每颗壳接自己的 fs 与 i18n（ClosureDeps 模式）</b>；成对判据由 vitest 与 cargo 各吃一次，外加 tauriMirror 静态对账抓"字面量/接线/调用点"维度。</p>
+
+  <div class="diagram-frame">
+    <iframe loading="lazy" src="arch-diagrams/arch-shared.html?frame=1" title="shared 判据层与镜像对账"></iframe>
+    <div class="diagram-cap">图 10 · shared 判据层与双壳镜像对账（<a href="arch-diagrams/arch-shared.html" target="_blank">新窗口打开</a>）</div>
+  </div>
+
+  <h3>10.1 判据文件逐个</h3>
+  <table>
+    <tr><th>文件</th><th>职责与关键算法</th><th>消费方</th></tr>
+    <tr><td><code>compileClosure.ts</code></td><td>编译闭包引擎（见 §3.2）；<code>normalizeRel</code> ⛔靠 path/Uri（桌面也要能用）；readText 读不到=抛（⛔静默跳过一颗引用，入口另有兜底）</td><td>bridgeCompile / compilePanel / toolsDomain / 测试</td></tr>
+    <tr><td><code>hostConfig.ts</code></td><td>17 颗设置的折叠主人：VV_SPECS 16 颗（类型/默认/枚举/上下限/blankMeansUnset）+ VV_WRITE_ONLY 的 language；<code>foldVVSettings</code> 四种形状优先序（顶层相对名 → verilogViz.平名 → 真嵌套 → 子对象点分）；<code>validateVVWrite</code> 写前唯一主人（unknown/type/enum/range 四 why）；拼错键点名两层都扫（顶层剥前缀、sub 钻一层——<code>{"verilogViz":{"sandbox":{"gridSise":2}}}</code> 从前两壳都静默）；ignored 按 key 排序（两壳交回同一串顺序）</td><td>SettingsPanel / dispatch / protocol.rs 镜像</td></tr>
+    <tr><td><code>bindingsLayer.ts</code></td><td>绑定键值规则唯一判据层：<code>normalizePartName</code>（剥重复 .djs、无扩展补、.v 原样⛔再套尾）、<code>resolveLayerValue/relFrom</code>（本层⇄根相对，互逆）、<code>dirChain</code>、<code>splitBindingKey/joinBindingKey</code>（:: 前缀）、<code>layerValue</code>、<code>completePlan</code>（写全配置落表计划：已录⛔覆写、命中无文件⛔写空值落表——读侧的空值是"点名取消远层那条"、一律产前缀键）、<code>docLayerWrite</code>（只覆本文档条目）、<code>layerFold</code>（读侧：宿主段也按层折回根相对、本层空值=取消远层）</td><td>sandboxFiles(只许 re-export) / protocol.rs 镜像</td></tr>
+    <tr><td><code>verilogParse.ts</code> (497 行)</td><td>正则解析域：<b>两张原语跳表刻意分岔</b>（instances 表含 dff 族、instantiations 表刻意不列——yosys 不认，当原语跳过的话门级网表的未声明单元会一路走到 callMain 撞 wasm abort；分岔=在册 P5 案底）；<code>parseModulePorts</code>（ANSI 端口表按方向关键词切段、<b>段内逗号逐项收</b>——旧正则只抓第一个名字，<code>input a, b</code> 的 b 全丢=假阳性）；<code>cleanVerilogWithMap</code>（折叠空白同时产出 srcIdx 映射 → 折叠文本上的 match.index 换算回<b>真实 1 起行号</b>——旧 indexOf 只能命中第一处，同模块多实例全显示同一行 r80 实测）；<code>validateModuleInterfaces</code> 五步；<code>estimateExpressionWidth</code>（拼接求和/复制取 N/位选跨度/N'data 取 N，估不出返 0 不报）</td><td>verilog.ts / useHostCompile / res.parseFile</td></tr>
+    <tr><td><code>verilogParseLite.ts</code></td><td>轻量解析（TreeView/闭包行号锚）：注释用<b>等长掩码</b>（⛔拼成单空格——行号整体漂移）；跳表与主仓分岔（在册案底如实并存）；判据差异：lite 看第二捕获组（实例名）是否已定义模块</td><td>compileClosure / trees</td></tr>
+    <tr><td><code>verilogDomain.ts</code></td><td>域界唯一声明处：<code>VERILOG_EXT=['v','sv','vh']</code>、<code>SANDBOX_EXT=['djs']</code>、<code>LEGACY_PART_EXT='gate'</code>、<code>SOURCE_READ_CAP_BYTES=2MB</code>（Rust 同数 tauriMirror 钉）；<code>isBindablePath/isBindingTargetValue/stripVerilogExt</code>（历史坑：两处手写 /\.sv?$/ <b>读反了</b>——只剥得掉 .sv，对 .v 原样返回）；<code>watcherGlobs</code></td><td>两壳全域</td></tr>
+    <tr><td><code>djsVerilog.ts</code></td><td>.djs 部件 → Verilog 纯函数转换器（闭包里实例绑定到部件时注入 yosys）：并查集 net 合并 + 位宽登记；端口名 ident 消毒；门/Dff(always)/Clock(initial forever)/Subcircuit(例化 celltype)；不支持器件 → errors（<b>硬报错阻断</b>）；IGNORED: Annotation</td><td>compileClosure</td></tr>
+    <tr><td><code>jsonc.ts</code></td><td>JSONC 状态机（⛔正则替换——值里 :// 一旦被当注释咬掉，交回的就不是用户写的值）：行注释吃掉但<b>换行留原处</b>；块注释数 newlines 补位；<code>/*/
+</code> 算没关的注释；<code>}</code>/<code>]</code> 只摘那颗逗号后面的空白留原处；<code>parseJsonc</code> 三态（empty=没写⛔报"读不成" / syntax 才欠用户一句）</td><td>dispatch / protocol.rs 镜像</td></tr>
+    <tr><td><code>languageOwner.ts</code></td><td>语言取舍唯一主人：工程设置优先、auto/空串=没说；zh/en 词法吃下大小写/下划线/地区后缀；写了⛔认 → 回落宿主显示语言并<b>把原文带出来</b>(ignored)点名；<code>safeLocaleToken</code> 写入点闸（守"字符串要被插进 HTML 属性"那一维）</td><td>html.ts / i18n / locale.ts</td></tr>
+    <tr><td><code>lineFraming.ts</code></td><td>NDJSON 分帧：<b>字节攒到 0x0A 才解码</b> + 单行帽 MAX_LINE=1MB（三处同值）；pending &gt; 2×帽 → null=没有换行的巨物掐线</td><td>mcpBridge / mcp-server.cjs / mcpserver.rs 镜像</td></tr>
+    <tr><td><code>utf8Len.ts</code></td><td>字节单位主人：JS String.length 数 UTF-16、Rust str::len 数 UTF-8——同一句"超 1MB 帽"两壳各数各的（中文 3 倍）；凡带 B/KB/字节的取值一律过 <code>utf8Bytes/jsonUtf8Bytes</code></td><td>apiAudit/customEditors/mcpBridge/toolsDomain</td></tr>
+    <tr><td><code>projectScan.ts</code></td><td>工程盘点规则唯一主人：<code>SCAN_EXCLUDE_DIRS=['node_modules','dist','target']</code>（大小写<b>不折</b>——照 Rust，win 上 Dist 也进清单）、SCAN_DEPTH=9、SCAN_CAP=200（只切<b>给人看的清单</b>⛔切走树本身）；<code>compareUtf8Bytes</code>（⛔localeCompare——它会按语言环境折大小写与重音）；capInfo 三键 {items,total,truncated}</td><td>dispatch / verilogDomain / scan_rels 镜像</td></tr>
+    <tr><td><code>rollbackFacts.ts</code></td><td>回退点事实：三颗都可⛔得（head⛔空串、dirty:null=未知⛔折 false、why 短摘要）；<code>renderRollback</code> why 按码点截 60（⛔UTF-16 切——emoji 两壳两种长度）；<code>rollbackNoteOf</code> 只认回包 rollback 键（⛔给所有工具凭空造一句；形状不合宁可 unknown 也⛔静默丢——"这一枪没记回退点"本身要看得见）；常量 KEEP_SNAPSHOTS=20 / SNAP_DIR_SEGMENTS / SNAPSHOT_INDEX_NAME</td><td>toolRegistry / toolsShell / snapshots.rs 镜像</td></tr>
+    <tr><td><code>approvalFacts.ts</code></td><td>审批卡<b>事实</b>主人（句子交回各壳 t()）：APPROVAL_FACT_TOOLS 四颗；exec 只念命令头 160 字（chars⛔字节切）；renderApprovalFacts 的参数<b>故意叫 t</b>——i18n 完备性闸按 \bt\( 收字面量键，换名就绕过两颗字典</td><td>approvalClient / toolsFs / approval.rs 镜像</td></tr>
+    <tr><td><code>partialWriteFacts.ts</code></td><td>批写中断事实：<code>已落成 landed/requested 颗：前三颗…——这几颗真在盘上，再按一次会多出重名副本</code>；<b>事实放句首</b>（CanvasApp 截 80 字）；空数组=空串⛔造"已落成 0/N"；分母 &lt; 分子抬到实数</td><td>dispatch / partial_write.rs 镜像</td></tr>
+    <tr><td><code>apiOverlay.ts</code></td><td>闸②契约折叠主人（规则见 §7.5/§8.3）；SURFACE_NAMES 含第五颗 <code>doc</code>——{vvh:'doc'} 是画布保存 .djs 走的那条线，此前⛔在词表（工程写 rpc:false 只裁 RPC，文档通道照旧写盘）；<code>channelOpen</code> 单独一颗（doc 线⛔住在任何工具的 surfaces 里，拿 surfaceOpen 问会因"查无此颗"恒假="加闸"写成"永远拒"）</td><td>apiSurface / toolsDomain / gates.rs 镜像</td></tr>
+    <tr><td><code>apiGrants.ts</code></td><td>闸③折叠主人（fail-open/fail-closed 语义见 §8.3）；GRANTS_FAIL_OPEN_TAIL byte 相等钉死；⛔写"请重启"</td><td>apiGrants / toolRegistry / gates.rs 镜像</td></tr>
+    <tr><td><code>apiProbe.ts</code></td><td>闸前预演：argTypeOk（null 单判/数组形 some）；badTypePaths 递归 walk（⛔下标、首坏层停）；gateProbe 纯函数（⛔读盘⛔碰 vscode/tauri⛔执行工具）；blockers 五句机读话两壳逐字同串</td><td>toolRegistry / toolsDomain / gates.rs 镜像</td></tr>
+    <tr><td><code>apiVerdicts.ts</code></td><td>code→verdict 主人：12 码逐颗写死（两壳错误码并集）；ALLOW_CLOSED→denied（人话类与 NOT_APPROVED 同档，但<b>码</b>分得开）；未知码回落 error（⛔瞎猜一格）</td><td>toolRegistry::fail / gates.rs 镜像（include_str 读 TS 正本）</td></tr>
+    <tr><td><code>gateOrder.ts</code> + <code>hintTable.ts</code></td><td>闸序名册 TS 读者（正本 gateOrder.json 被 cargo 臂 include_str! 吃——号-道-码三角跨语言绑住）；gateChainSentence ⛔任何调用点手抄；hint 表 = 拒单兜底下限（各闸自己那句更具体的优先；桌面同一支走 errf fold 头恒补）</td><td>apiDoc / mcpBridge / gates.rs</td></tr>
+    <tr><td><code>agentBackends.ts</code></td><td>agent 后端名册判据（三颗注入 env/pathDirs/exists = 纯函数，SPA/扩展宿主/Rust 三处同一张夹具真跑；⛔spawn 任何进程——status 每读必进账）；WINDOWS_EXE_SUFFIXES 固定名册（⛔读 PATHEXT=同一份盘两壳跑出两种可用性）；env 指哪儿就看那儿⛔顺带"目录里恰好也有"</td><td>ChatPanel / extension.ts / agent.rs</td></tr>
+    <tr><td><code>returnsShape.ts</code></td><td>契约 returns 语法解析：顶层键:类型、?整颗缺席、+条件键、带空格 | =互斥分支（⛔不带空格=类型联合）；familyOf 混合联合='other'；解析不动=null 由完备性闸点名（⛔静默收下坏形状=在比对臂里等于"没声明"=要防的谎）</td><td>apiDoc / contractReturns.test</td></tr>
+    <tr><td><code>examples.ts</code></td><td>5 颗内置 Verilog 示例（门级与门/行为级半加器/mux2/计数器/层次化全加器），每颗都对 Yosys WASM 管线 known-good</td><td>两壳 re-export</td></tr>
+  </table>
+
+  <h3>10.2 tauriMirror.test.ts —— 镜像对账的制度保证（1092 行）</h3>
+  <p>读三份<b>源码文本</b>做双向对账（与"名册↔实现体"锁同族思想：⛔运行期才炸）；<b>文件缺失即红</b>。方法论四条：①<b>剥自检区再钉</b>（<code>#[cfg(test)]</code> 会引用同一批字面量，全档 toContain 时自检文本替生产本体答到=无牙）；②<b>函数体/条目切片</b>（⛔整档匹配——邻居文本替本体答到/跨条目误吃都有实录）；③<b>先证"抽到了"</b>（抽取结果非空/≥门槛——抽不到当绿=尺瞎）；④<b>禁项尺防自咬</b>（先抹注释再扫 + 带反件）与<b>反向销账钉</b>（"有意分岔名单"里每颗要现在确实还分岔——修好了不回来删名单=闸养瞎）。</p>
+  <p>对账臂包括：① RPC 方法集等式（DESK_ONLY_RPC 两颗有意差）①-b 必填表 ①-c 写正文三颗常量 ①-f 可执行来路 ①-e readAudit 帽 ①-g configHash ①-h 审计丢账链（环上每环）①-i 目录 surfaces 现读 ①-j agent 读数 ①-k agent.backend 名册三处同文 ①-l 设置面板 ①-m 预演判据一份 ①-n projectRoot ⓪R163 桌面桥注册表 ⊆ 契约 mcp 面 ② 信封词表+三 HTML 垫片 ③ 后端集等式 ④ getConfig 键面（Rust VVSpec 键集 = 运行时 VV_SPECS 排序相等）⑤ 打包资源双在场 ⑥ 文档通道 op 双向 ⑦ newDoc 种子逐字 ⑩ 域界双壳同数 ⑫ 报错形状（禁项式：抹注释后 <code>return Err((?!errf\()</code> 全档零命中）⑬ 写面回吐落点 ⑭ 绑定判据一份主人 ⑮ 假宿主⇔真宿主出向集合双向相等 ⑯ 盘点三旋钮 + R233 三句拒单逐字 + R236 名册颗数现读插值 + R280 KEEP_SNAPSHOTS。</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="s11">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">11</span>MCP 接入面</h2>
+  <h3>11.1 mcp-server.cjs —— 桥客户端（零判断纪律）</h3>
+  <ul>
+    <li>stdio JSON-RPC 2.0 ⇄ 命名管道 NDJSON 两跳；<b>桥进程零判断</b>：闸/账/HITL 全在壳侧 executeTool；tools/list 现读一次 <code>sys.listTools</code> 过滤 surfaces∋mcp（⛔客户端缓存名册），缓存 approvalSet/knobMap（超时分档 <code>max(契约 timeoutMs, 审批 600000)</code> 与每工具并发帽 FIFO 等位）。</li>
+    <li><b>按字节攒到换行才解码</b>（R269：旧形 setEncoding utf8 中文被两块写切开=U+FFFD 进闸落盘）；解析失败/非 Request 各回 -32700/-32600（带 id 就还 id，R267/R184 修"静默吞枪"）。</li>
+    <li>正本在仓库根 <code>mcp/</code>；<code>extension/mcp/</code> 是 sync-mcp.js 生成的镜像（sha256 相同不落盘——⛔碰 mtime 骗 watch）；esbuild 每次构建先重铺镜像（防开发态跑上一版桥）。</li>
+    <li>管道名算法与 mcpBridge.ts <b>逐字同文</b>（mcpBridge.test 把两个函数体归一空白后逐字相等——漂一字符=桥永远连不上）。</li>
+  </ul>
+  <h3>11.2 接入与调用语义</h3>
+  <ul>
+    <li>三前置：壳运行且工程已打开（管道名=工程根 sha1）、契约 mcp 开关开、Node≥18。接入配置 <code>node mcp/mcp-server.cjs --project &lt;工程根&gt;</code>（必须同一路径，归一后同管）。</li>
+    <li>调用语义六件事：进门先 <code>sys.ping</code>；一切目标显式实参；错误回包带 <code>hint</code>；回包有帽（truncated/total）；写面 HITL（不批=NOT_APPROVED，⛔重试轰炸）；盲重放前查 <code>contract.idempotent</code> 与 <code>sys.readAudit</code>。</li>
+    <li>冒烟：<code>node mcp/smoke.cjs &lt;工程&gt;</code> —— initialize → tools/list（下限 35 颗+近期新面代表在场）→ 四枪只读真调用（sys.ping/res.listProject/sys.describeTool/project.doctor），退出码=失败数。</li>
+    <li>边界：只服务一个工程；管道 ACL=同用户会话，⛔当远程 API；双开同工程后起让位。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s12">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">12</span>测试与质量体系</h2>
+  <h3>12.1 五层模型（GATE_LAYERS）</h3>
+  <table>
+    <tr><th>层</th><th>判的是谁</th><th>驱动方式</th><th>证人</th></tr>
+    <tr><td><b>U</b> vitest 无头</td><td>纯函数（lib/extension 算法）</td><td><code>pnpm test</code></td><td>tests/unit/* 约 64 颗 810 格</td></tr>
+    <tr><td><b>X</b> 扩展宿主仿真</td><td>dispatch RPC/命令/树/custom editor</td><td><code>vscode</code> 桩 + boot({folders,seed})</td><td>extensionHost.test.ts（最大）、vscodeShell.test.ts</td></tr>
+    <tr><td><b>W</b> 编译画布</td><td>CanvasApp 真渲染</td><td>pushCompile 推送单</td><td><b>只许读屏幕</b>（__djsDebug、data-canvas-notice），⛔读 store</td></tr>
+    <tr><td><b>H</b> 宿主 RPC 截获</td><td>点按钮交出去什么载荷</td><td>点击<b>前</b>注入 acquireVsCodeApi 桩</td><td>copyToSandboxCapture（探测每次现读——模块加载期求值=假绿灯）</td></tr>
+    <tr><td><b>S</b> 沙盒画布</td><td>SandboxCanvas 真渲染</td><td>seedSandboxStore 播种 + boot(page,'/gates.html')</td><td>__sandboxPaper/__innerPaper/DOM</td></tr>
+  </table>
+  <p>三条硬规矩：W 层只许读屏幕；H 层桩必须点击前注入；S 层播种只当"宿主已落盘"的替身。老判据只有三种正当下落：<b>换层重锚 / 就地删除并说明 / 登记未验证；⛔第四种（复活主人让老锚点继续绿）</b>。</p>
+
+  <h3>12.2 run-all.cjs 跑批编排</h3>
+  <ul>
+    <li>硬编码 GATES 名册约 80 颗；纯读数探针⛔并入（没判定，混进来污染汇总）；差集由 gateRosterGap.test 钉住（⛔靠人想起来）。</li>
+    <li>逐颗 spawnSync（timeout 900s）；跑完按文件里 <code>PORT=\d{4}</code> 正则<b>收掉每颗闸自己 spawn 的 vite</b>（孙进程 server.kill 杀不死 shell 包装，30 格跑下来会 OOM；唯一主人在 _ui.cjs::reapViteByPort）；每格落定更新 roster.json 心跳（SIGKILL 中途死也能对出欠账）。</li>
+    <li><b>三态判定</b>（_gateVerdict.cjs::classifyRun）：RED=有 FAIL/FATAL/非 0/超时；<b>ENVRED</b>=机器自己撑不住的签名（浏览器起不来/资源耗尽/vite 没起来/0xC0000409——不是通过也不算产品缺陷，必须重跑；故意不含 locator 断言超时=那是真 RED）；<b>NOVERDICT</b>=一条 PASS 都没打⛔读成绿；<b>SUSPECT</b>=banner 与逐行读数打架或 UNVERIFIED&gt;0（"跳过⛔是通过"）；GREEN=以上全不中。</li>
+    <li><b>格数棘轮</b>：基线 tests/_cellsBaseline.json 由真跑产生；往后少跑=DROP 进 SUSPECT；基线只新增/上调，⛔自动下调（要人改文件写理由）。<b>名册判据</b>：ran &lt; scheduled = 欠跑，exitCode 1——崩溃路径不许让未跑的格<b>无声通过</b>。</li>
+  </ul>
+
+  <h3>12.3 夹具层与闸门骨架</h3>
+  <ul>
+    <li><b>_ui.cjs</b>（43KB）：起因=沙盒部件库可折叠分组，老闸门 querySelector click 在分组未展开时静默什么都不做 ⇒ "cells=0 → 导出全白 → 误判产品坏"。规则：展开必须显式动作（expandAllGroups 循环点 group-toggle 直到收敛）；点不到<b>响亮失败</b>，诊断带真实可见的 data-activity 清单。主要 helper：ensurePalette（必须 waitFor——vite 冷启动慢≠产品缺陷）、enterSandbox/newSandboxFile（必须 DOM click⛔坐标点击——坐标会命中编译侧同名按钮弹错对话框）、clickGate/dragWire/busDialog、boot（不等 networkidle 等 button[data-activity] 标记）、ensureFreshDist、pushCompile/waitCompiled、installHostStub/copyToSandboxCapture、seedSandboxStore、reapViteByPort/freePort。</li>
+    <li><b>fixtures.cjs</b>：test_files/ 同时是闸门夹具库与用户真机试验台 ⇒ <b>⛔认死路径</b>——fixture(name) 按末段名递归解析；查无/同名多颗都抛并列出全量清单（同名多颗⛔挑一颗——会让闸门在"看起来绿"的状态测到另一颗东西）。</li>
+    <li><b>rNNN 闸门骨架</b>：档头注释列全部门格语义 → freePort → spawn vite --strictPort（90s 起不来=FATAL）→ playwright-core chromium.launch（<b>headless Edge 写死本机路径</b>）→ pageerror 全程无=固定一格 → UI.boot → 清 localStorage → enterSandbox → 逐格 ok()/bad() 打 PASS/FAIL 行（判定靠 run-all 逐行数）→ finally 关浏览器+收 vite。</li>
+    <li><b>真宿主 E2E</b>：integration/run.cjs spawn 基座官方 code.bat --extensionTestsPath=suite.cjs；<b>console 哨兵</b>：四条曾真机咬人的病灶正则出现在宿主 stderr 即判红；150s 超时强杀；退出码=失败颗数。suite.cjs 断言写的是"真 VS Code 会怎么干"（扩展真激活、.v 真注册 languageId、.djs 真开 custom editor、MCP 活编辑器桥真管道往返）。</li>
+    <li><b>变异台架</b>：rNNN-mutate.cjs 验证闸门在功能坏掉时确实会红（<code>--check</code> 模式）；闸门先过变异检查才计入覆盖面。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s13">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">13</span>状态与存储总表</h2>
+  <h3>13.1 前端 localStorage 键</h3>
+  <table>
+    <tr><th>键</th><th>内容</th></tr>
+    <tr><td><code>verilog-viz-sandbox-files</code></td><td>沙盒文件数组（SandboxFile{id,name,graphJson,updatedAt,role,partBindings}）</td></tr>
+    <tr><td><code>verilog-viz-sandbox-active</code> / <code>-folders</code></td><td>活动文件 id / 文件夹清单（另从文件名路径推断去重）</td></tr>
+    <tr><td><code>verilog-viz-sandbox-gates</code></td><td>旧版门存档（只读迁移源）</td></tr>
+    <tr><td><code>verilog-viz-legacy-migrated</code> / <code>-djs</code> 及 gateSystem 三个旗标</td><td>一次性迁移墓碑（按落盘名分半颗封）</td></tr>
+    <tr><td><code>verilog-viz-sandbox-w</code></td><td>侧栏宽（伪持久化）</td></tr>
+    <tr><td>旧 <code>verilog-viz-files</code> / <code>verilog-viz-sandbox-files</code>（legacyMigration 读）</td><td>已退役 fileStore 档</td></tr>
+  </table>
+  <h3>13.2 工程目录（宿主侧）</h3>
+  <table>
+    <tr><th>路径</th><th>内容</th></tr>
+    <tr><td><code>.verilogviz.json</code>（每目录）</td><td>绑定链唯一真源：<code>{schemaVersion?, kind?, circuits: string[], bindings: {"前缀键|裸键": "相对部件路径"}}</code>；_extra 透传袋保手编内容</td></tr>
+    <tr><td><code>.vscode/settings.json</code></td><td>桌面壳设置真源（四种键写法都认）；扩展壳真源=contributes.configuration + 用户级</td></tr>
+    <tr><td><code>.vv/project.json</code> + <code>.vv/.gitignore</code></td><td>声明档（schemaVersion 0.3.1、paths、resolution——两壳运行期零读者）+ 本机/易失不提交规则</td></tr>
+    <tr><td><code>.vv/api.json</code></td><td>工程收窄档（只许收窄；固有属性越权=整份拒绝）</td></tr>
+    <tr><td><code>.vv/api.grants.json</code></td><td>授权档案 {subjects:{ui|agent|desktop→profile}, profiles:{profile→工具 id 数组}}</td></tr>
+    <tr><td><code>.vv/audit/trace-YYYY-MM-DD.jsonl</code></td><td>审计账本：{ts,traceId,tool,ref,subject,channel,verdict,ms,argsDigest,configHash,note?}；&gt;500 行裁尾 400+滚动标记</td></tr>
+    <tr><td><code>.vv/snapshots/&lt;seq&gt;/&lt;rel&gt;</code> + <code>index.jsonl</code></td><td>写前快照网（KEEP 20 版；index 行 {seq,at,rel,oldBytes,newBytes}）</td></tr>
+    <tr><td><code>.vv/logs/compile.log</code> / <code>problems.json</code></td><td>桌面壳编译日志留档（256KB 帽裁头留尾）/ 最新诊断快照</td></tr>
+  </table>
+  <h3>13.3 系统级</h3>
+  <ul>
+    <li>桌面壳 <code>last-project.json</code>（系统应用配置目录）：{"projectDir"}——双击 exe 直接开上次工程；读不成/目录不在=当没记住。</li>
+    <li>Tauri 打包资源：extension/scripts/mock-agent.mjs + mcp/mcp-server.cjs（正本）直接进安装包。</li>
+    <li>claude --mcp-config 临时档：<code>%TEMP%/vv-claude-mcp-&lt;pid&gt;.json</code>。</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section id="s14">
+  <span class="top-link"><a href="#top">回到顶部 ↑</a></span>
+  <h2><span class="no">14</span>关键设计决策（ADR 汇编）</h2>
+  <ol>
+    <li><b>白名单序列化，禁 paper.model.toJSON()</b>——digitaljs cells 的 attrs 挂 Vector3vl 运行时对象、嵌套 Subcircuit 挂活 Graph，joint 深拷贝会挂死。所有存档走 sandboxSerialize 白名单。</li>
+    <li><b>构造期参数单一清单</b>（deviceParams.ts）——digitaljs 把 bits/polarity/groups/slice/… 列为「运行时不可改」，事后 set 被回滚；改动这类参数走 reconfigureCell 重建（保 id/位置/连线）。三处对称清单是仿真一致性的根。</li>
+    <li><b>展开图同管线</b>——两模式钻取共用 renderCircuitView（提升为顶层 + io_ui + elk）；「所见 = 编译所得」；端口名模糊匹配只存在于降级补线（宁可 skip + 计数，不猜端口）。</li>
+    <li><b>循环依赖三层防御</b>（R123）——物化链祖先守卫（resolveDefCells 的 chain 按祖先路径传递）→ 平铺表断环（cellsToCircuitJson 三分支：__cycle 空壳 / 加-建-删回溯 / 空壳占位登记）→ 放置拦截 + 常驻警告。<b>表里每个被引用的 celltype 必有项</b>是渲染不崩的不变量（digitaljs _makeGraph 无环守卫）。</li>
+    <li><b>镜像走模型级</b>（cellMirror）——joint 无原生 flip；mirror {h,v} 存<b>器件本地轴</b>（applyMirror 绝不读 angle——否则每转一次镜像轴被重新解释一次），mirrorVer=2 随存档往返做一次性语义迁移；图形变换落在 body 元素上，注释文本随板翻转（刻意）、器件标签回正。</li>
+    <li><b>端口 id = IO net</b>——digitaljs Subcircuit 用 IO cell 的 net 作 port id；空名/重名必须经<b>同一套</b>唯一化算法（dedupeIoNets），任何第二实现都是断线隐患。</li>
+    <li><b>宿主中立层纪律</b>——前端⛔直连宿主 API；探测每次现读；能力缺失必须 reject ⛔返回空结果；browserHost 的 getConfig 假持久化只写在注释里（⛔偷偷落 localStorage 装成真店）。</li>
+    <li><b>每枪现读</b>（R240/R242）——契约 .vv/api.json、档案 .vv/api.grants.json、T3 开关、设置：改完下一发就按新账判，⛔重启、⛔"请重启"话术。</li>
+    <li><b>闸档只许收窄 + fail-closed/fail-open 分型</b>——覆盖档固有属性越权=整份拒绝；grants 解析坏=fail-open（收窄器自身坏了⛔砖死全 UI——"紧告警宽运行"）、绑了查无 profile=fail-closed（"错发错"⛔是"忘写"）。</li>
+    <li><b>缺席与在场但空是两种下落</b>——SnapshotList.indexPresent、grants present/active、dirty:null、parseJsonc 三态、ExportReceipt 三键、partialWrite 空串、line:null——程序⛔把"没看见"说成"干净"或"取消"。</li>
+    <li><b>每能力必配闸门 + 三态判定</b>——新能力必配新闸门进 GATES 名册才算存在；闸门先过变异检查才计入覆盖面；环境没跑成⛔冒充绿灯；"没判成"⛔混进绿灯。</li>
+    <li><b>两壳一份主人 + 成对判据 + 静态镜像对账</b>——判断逻辑收 shared；fixtures vitest/cargo 双头消费；tauriMirror 抓只有静态对账抓得到的维度（字面量/接线/调用点）；"文档自指现读"（颗数/名册一律现读，API_REFERENCE 是生成物）。</li>
+    <li><b>拒绝的双向诚实</b>——人面与 agent 面分立（saveExportFile 的 interactive 分岔：agent 臂⛔弹框——"没人在显示器前面，弹的是模态、超时的是 agent"；人面才记导出落点）；审批卡交事实⛔句子（句子归前端 t()）；拒单必带 hint（下一步怎么做）；被拒也进账。</li>
+  </ol>
+
+  <div class="panel ok">
+    <h4>读完全文后的一条主线</h4>
+    <p>这个项目的架构主题不是"分层"本身，而是<b>把每一次跨边界的说谎机会都堵死</b>：前端与宿主之间隔一层探测（⛔直连）；两颗壳之间隔一份 shared 主人 + 成对夹具（⛔第二实现）；调用与能力之间隔四道闸（⛔特权）；写盘与丢失之间隔一张快照网（⛔不可恢复）；成功与账本之间隔一条审计线（⛔无声失败）；文档与代码之间隔一把现读的尺（⛔手抄颗数）。每一处"⛔"背后都有一格真机踩过的案底编号。</p>
+  </div>
+</section>
+
+<footer>
+  <p>verilog-visualizer 架构深度解析 · 生成于 2026-10-29 · 基于当日源码现状精读（R344+ 台账之后）· 交互图由 archify 生成，规格源与批量脚本在仓库外 <code>_vv-arch-build/gen-vv-arch.mjs</code>（改图改那里重跑）。</p>
+  <p>相关文档：docs/ARCHITECTURE.md（总览）· docs/CONFIG_PROTOCOL.md（配置与 API 层协议）· docs/GATE_LAYERS.md（闸门分层）· docs/SANDBOX_DEV.md（沙盒细节）· docs/PRODUCT_FORM_AND_HANDOFF.md（现状准绳）· docs/API_REFERENCE.md（生成物，60 颗工具）。</p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  var doc = document, nav = doc.getElementById('vv-toc-nav');
+  if(!nav) return;
+  var links = [], hn = 0;
+  doc.querySelectorAll('section > h2, section > h3').forEach(function(h){
+    var a = doc.createElement('a');
+    if(h.tagName === 'H2'){
+      a.className = 'l1';
+      a.textContent = h.textContent.replace(/^[0-9]+/, '').trim();
+      a.href = '#' + h.parentElement.id;
+      links.push({el:a, target:h.parentElement});
+    }else{
+      if(!h.id) h.id = 'h-' + (++hn);
+      a.className = 'l2';
+      a.textContent = h.textContent.trim();
+      if(a.textContent.length > 36) a.textContent = a.textContent.slice(0, 34) + '…';
+      a.href = '#' + h.id;
+      links.push({el:a, target:h});
+    }
+    nav.appendChild(a);
+  });
+  var current = -1, ticking = false;
+  function pick(){
+    ticking = false;
+    var mark = window.scrollY + 150, idx = -1;
+    for(var i = 0; i < links.length; i++){
+      if(links[i].target.getBoundingClientRect().top + window.scrollY <= mark) idx = i;
+    }
+    if(idx !== current){
+      current = idx;
+      links.forEach(function(l, i){ l.el.classList.toggle('active', i === idx); });
+      if(idx >= 0) links[idx].el.scrollIntoView({block:'nearest'});
+    }
+  }
+  window.addEventListener('scroll', function(){
+    if(!ticking){ ticking = true; requestAnimationFrame(pick); }
+  }, {passive:true});
+  pick();
+})();
+</script>
+</body>
+</html>
