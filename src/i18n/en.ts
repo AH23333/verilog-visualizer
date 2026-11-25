@@ -645,6 +645,7 @@ export const EN: Record<string, string> = {
   '这条绑定只在眼前这一回有效：这份文档还没落到盘上，⛔ 有表可写——重开就会丢。': 'This binding only lasts for this session: the document is not on disk yet, so there is no table to write to — reopen it and the binding is gone.',
   '这条绑定写进了：{table}': 'This binding was written to: {table}',
   '知道了': 'Got it',
+  '建议先放输入、输出，再从左侧选择逻辑门；点击部件即可放到画布。': 'Start with input and output ports, then pick logic gates from the parts panel. Click a part to place it on the canvas.',
   '这份文档没能打开：': 'This document could not be opened: ',
   '它可能刚被改名或删掉——回首页挑一份还在的。': 'It may have just been renamed or deleted — go back to the start page and pick one that is still there.',
   'Verilog 清单没能读出来：': 'Could not read the Verilog list: ',

@@ -170,6 +170,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const docRef = useRef(doc);
   docRef.current = doc;
   const docMode = !!doc;
+  const [docEmptyGuideHiddenFor, setDocEmptyGuideHiddenFor] = useState<string | null>(null);
   const firstDocLoadRef = useRef(true);
   useEffect(() => {
     if (!doc) { firstDocLoadRef.current = true; return; }
@@ -881,6 +882,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const commit = useCallback(() => {
     const paper = paperRef.current;
     if (!paper) return;
+    if (docRef.current && paper.model.getCells().length > 0) setDocEmptyGuideHiddenFor(docRef.current.name);
     // 每次改动后都尝试播种：用户边搭边连出的反馈环（或非门锁存器 / D 触发器）
     // 同样会锁在 x，只靠重建时播种一次救不了。只播种输出仍为 x 的门，安全无副作用。
     try { seedGateOutputs((window as any).digitaljs, paper); } catch { /* best effort */ }
@@ -2053,6 +2055,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     try { restoreMemoryData(() => paperRef.current); } catch { /* best effort */ }
     try { flushStaleQueue(() => circuitRef.current); } catch { /* best effort */ }
     historyRef.current = { stack: [JSON.stringify(serializePaper(paper))], idx: 0 };
+    if (docRef.current && paper.model.getCells().length > 0) setDocEmptyGuideHiddenFor(docRef.current.name);
     scheduleDrc();
 
     // 展开自定义门内部电路
@@ -3628,6 +3631,21 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         )}
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           <div ref={wrapperRef} data-sandbox-wrapper style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
+          {docMode && activeFileRef.current?.name === doc?.name && docEmptyGuideHiddenFor !== doc?.name
+            && paperRef.current && paperRef.current.model.getCells().length === 0 && (
+            <div data-sb-doc-empty-guide role="status" style={{
+              position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 25,
+              display: 'flex', alignItems: 'center', gap: 8, maxWidth: 'calc(100% - 24px)', boxSizing: 'border-box',
+              padding: '6px 10px', borderRadius: 6, background: 'var(--bg-elevated, var(--surface))',
+              border: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)',
+              boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
+            }}>
+              <span className="codicon codicon-info" aria-hidden="true" />
+              <span>{t('建议先放输入、输出，再从左侧选择逻辑门；点击部件即可放到画布。')}</span>
+              <button type="button" className="plain" data-sb-doc-empty-guide-dismiss
+                onClick={() => setDocEmptyGuideHiddenFor(doc?.name ?? null)}>{t('知道了')}</button>
+            </div>
+          )}
           {/* 注释手柄只在选中态显示（annotationCell 的 View 画了 8 个 .ann-h） */}
           <style>{ANNOTATION_CSS}</style>
           {/* 注释编辑 overlay：正向文字（cell 的旋转/镜像保持不动，提交后原样呈现） */}

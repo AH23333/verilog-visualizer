@@ -48,6 +48,7 @@ const EXEMPT: Record<string, string> = {
   'p91-settings-gate': '真机活闸（设置页逐项真点：Ctrl+, 开页＋搜索模糊过滤/零命中/清空回表＋gridSize 错值回草稿/超界本地拦〔⛔ RPC 拒单噪声〕/合法真提交＋恢复默认回 def＋盘上 settings.json 持久链＋editor.minimap 勾勾即时生效不 reload＋fontSize 直播＋两级 Esc 出口〔开着设置面真点「文件」：第一颗 Esc 只收下拉・第二颗才收设置页〕）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p92-compile-worker-gate': '真机活闸（编译 worker 化·真取消与主线程可交互：小工程出图→60 级大锥编译中 ticker 采样主线程 maxGap<1500ms〔yosys 不占主线程〕＋日志逐行流→CDP 真点取消钮＝compiling 2s 内速灭＋「已取消编译……没有半份产物」诚实句上屏＋状态干净〔换 src 重挂场景无图 ⛔ 错挂 problems〕＋重编跑完出图＋同 src 重编中途再取消＝旧图照留）：真 exe＋真 WebView2＋CDP 口＋幂等清建测试工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p93-quickopen-real-gate': '真机活闸（P93 文件快开·真点击回归：Ctrl+P／过滤／ArrowDown／Esc／空脸／Enter 开文件／:行号／@符号／#工程符号／>命令；源码格 cleanup→register 后 :行号与 @符号仍认当前文件）：自含真 exe＋真 WebView2＋CDP 口＋幂等清建 quickopen-proj——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
+  'p95-doc-empty-real-gate': '真机活闸（P95 文档空态·真点击回归：欢迎页新建空文档→首用引导可见→「知道了」只收引导→命令面板再建空文档→引导重现→部件库真点 And→器件 +1 且引导自动隐）：自含真 exe＋真 WebView2＋CDP 口＋幂等清建 doc-empty-proj——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'r-ux-faces-live-gate': '真机活闸（R558 扫台三面真机起屏点验：真 Ctrl+, 开壳→真点键盘快捷键分类钮上屏＋判据读数／真右键统一树行弹 [data-context-menu]＋判据读数／真点 AI 坞钮一次＝状态翻面往返＋开态判据读数＋截图落 .tmpbuild/shots/live-*.png）：真 exe＋真 WebView2＋CDP 口＋幂等清建 uxfaces-proj——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
 };
 
@@ -187,6 +188,14 @@ describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么�
     expect(p93, '豁免理由说它验 @符号＝档里得真见 goto-symbol 落锤').toContain('goto-symbol:1:uart_tx');
     expect(p93, '豁免理由说它造快开工程＝档里得真见 quickopen-proj 种子').toContain('quickopen-proj');
     expect(p93, '豁免理由说它收尾杀自己的窗＝档里得真见 taskkill').toMatch(/taskkill/);
+    const p95 = read('p95-doc-empty-real-gate');
+    expect(p95, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
+    expect(p95, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
+    expect(p95, '豁免理由说它复用真点主人＝档里得真见 _liveUi').toContain("require('./_liveUi.cjs')");
+    expect(p95, '豁免理由说它验空态引导＝档里得真见引导锚与 dismiss 锚').toContain('data-sb-doc-empty-guide');
+    expect(p95, '豁免理由说它验首颗落地＝档里得真见 And 部件与模型颗数判据').toContain('data-gate="And"');
+    expect(p95, '豁免理由说它造空态工程＝档里得真见 doc-empty-proj 种子').toContain('doc-empty-proj');
+    expect(p95, '豁免理由说它收尾杀自己的窗＝档里得真见 taskkill').toMatch(/taskkill/);
     const uxLive = read('r-ux-faces-live-gate');
     expect(uxLive, '真机活闸那句"不进 run-all GATES"是它豁免的凭据').toContain('不进 run-all GATES');
     expect(uxLive, '豁免理由说它走真 CDP 口＝档里得真见那口').toMatch(/--remote-debugging-port/);
