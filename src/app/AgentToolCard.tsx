@@ -63,7 +63,10 @@ export function AgentToolCard({
   const failed = isError === true || (typeof exitCode === 'number' && exitCode !== 0);
   const isEdit = toolName === 'file_edit';
   const icon = isEdit ? 'codicon-file-code' : toolName === 'shell' || toolName === 'bash' ? 'codicon-terminal' : 'codicon-tools';
-  const summary = command || path || (detail ? t('{n} 字输出', { n: detail.length }) : '');
+  const label = toolLabel(toolName);
+  // MCP 工具的 command 往往就是工具名本身，会与左侧标签重复成「name name」；同名时只留标签那一份。
+  const rawSummary = command || path || (detail ? t('{n} 字输出', { n: detail.length }) : '');
+  const summary = rawSummary === label ? '' : rawSummary;
   const overCap = expanded && detail.length > EXPAND_RENDER_CAP;
   const shown = overCap
     ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`
@@ -83,7 +86,7 @@ export function AgentToolCard({
         style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', textAlign: 'left', color: 'var(--ide-editor-fg)', background: 'var(--ide-list-hover)', border: 0, font: 'inherit', cursor: 'pointer' }}
       >
         <span className={`codicon ${icon}`} style={{ fontSize: 13, flex: 'none' }} />
-        <span style={{ flex: 'none', fontWeight: 600 }}>{toolLabel(toolName)}</span>
+        <span style={{ flex: 'none', fontWeight: 600 }}>{label}</span>
         <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: "Consolas, 'Cascadia Mono', monospace", color: 'var(--ide-chrome-muted)' }} title={summary}>
           {summary}
         </span>

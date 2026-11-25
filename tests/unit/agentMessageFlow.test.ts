@@ -34,6 +34,31 @@ describe('Agent 消息流：工具卡默认紧凑', () => {
   });
 });
 
+describe('Agent 消息流：MCP 工具卡不重复工具名', () => {
+  it('command 等于工具名时只渲染一次（标签 + data 属性），不再当摘要回显第二遍', () => {
+    const name = 'compile.compileAndShow';
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: name,
+      args: { command: name },
+      result: { stdout: 'graph-ok', exitCode: 0 },
+    }));
+    // 去重生效：name 仅出现在 data-workbench-ai-tool 与标签 span 各一次＝2；
+    // 若回归（摘要再回显一遍）会变成 4（多出摘要文本 + 摘要 title）。
+    expect(html.split(name).length - 1).toBe(2);
+    expect(html).not.toContain(`title="${name}"`);
+  });
+
+  it('普通命令卡仍显示命令摘要，不被去重误伤', () => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'shell',
+      args: { command: 'ls -la' },
+      result: { stdout: 'x', exitCode: 0 },
+    }));
+    expect(html).toContain('执行命令');
+    expect(html).toContain('ls -la');
+  });
+});
+
 describe('Agent 消息流：ChatPanel 工具事件配对', () => {
   it('toolCallId 回填对应在途卡，结果与 pending 状态同时落地', () => {
     const pending = applyChatToolEvent([], event({ type: 'tool_use', tool: 'bash', toolCallId: 'c1', command: 'make' }));
