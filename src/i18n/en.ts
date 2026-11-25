@@ -693,6 +693,16 @@ export const EN: Record<string, string> = {
   'AI 面板': 'AI panel',
   // 用户反馈⑥（2026-11-16）：AI 面板美化——面板头＋空态欢迎面共用标题（VS Code Copilot Chat 拉齐）。
   'AI 助手': 'AI Assistant',
+  '默认会话': 'Default conversation',
+  '新会话': 'New conversation',
+  '切换会话': 'Switch conversation',
+  '会话名单还没读出来': 'Conversation list is not available yet',
+  '正在切换会话…': 'Switching conversation…',
+  '当前任务运行中，暂不能切换会话': 'Finish or stop the current task before switching conversations',
+  '回滚落定前暂不能切换会话': 'Wait for the rewind to finish before switching conversations',
+  '请先处理当前会话内的审批': 'Respond to the approval in the current conversation first',
+  '会话切换失败：工程根尚未就绪。': 'Could not switch conversations: the project root is not ready.',
+  '新会话未能创建：工程根尚未就绪。': 'Could not create a conversation: the project root is not ready.',
   // R376／#202：占位句「AI 助手住在电路画布里：画布上的浮动按钮。」随 assistant-ui 面板转正退役
   // （键随葬——留着＝孤儿键，完备性闸会咬）；「打开空白画布（AI 助手在线）」仍在场——那颗通道钮
   // 搬进了 AIPanel 底部（同一 agent 通道两张脸之间的真通道）。
@@ -702,6 +712,13 @@ export const EN: Record<string, string> = {
   '模型信息暂时读不到。': 'Model info is unavailable right now.',
   '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。': 'This window has no agent runtime (browser preview) — run agents from the desktop shell or the VS Code shell.',
   '退出码 {n}': 'exit code {n}',
+  '执行命令': 'Run command',
+  '编辑文件': 'Edit file',
+  '读取文件': 'Read file',
+  '已完成': 'Completed',
+  '失败': 'Failed',
+  '{n} 字输出': '{n} chars of output',
+  '回到底部': 'Jump to latest',
   '这一轮在结果回来前就结束了。': 'This turn ended before its result came back.',
   '（这轮没有输出。）': '(No output this turn.)',
   // ===== R512（15 号档甲 F5-F9）：AIPanel 杂项族 =====
@@ -735,10 +752,12 @@ export const EN: Record<string, string> = {
   '移除 {path}': 'Remove {path}',
   '当前权限': 'Current permission',
   '当前权限：{mode}': 'Current permission: {mode}',
-  'opencode 权限由引擎管理': 'Opencode permissions are managed by the engine',
+  '保留 opencode 与工程配置的权限规则': 'Keep opencode and project permission rules',
+  '完全访问（工程内）': 'Full access (project only)',
+  '自动允许本工程内的编辑，其他保护不变': 'Allow project-local edits automatically; keep other protections',
+  '完全访问（工程内）会自动允许本工程内的文件编辑；不会开启 shell 或放宽工程外访问，MCP 删除、导入和系统操作仍会询问。确定继续吗？': 'Project-only full access allows file edits inside this project automatically. It does not enable shell or external-directory access; MCP deletion, import, and system operations still require approval. Continue?',
   'Aider 固定使用 --yes-always 自动同意': 'Aider always runs with --yes-always',
   '演示模式没有权限档': 'Demo mode has no permission modes',
-  '引擎管理': 'Engine-managed',
   '固定自动同意': 'Always auto-approved',
   '权限不适用': 'Permissions not applicable',
   '当前模型': 'Current model',
@@ -987,7 +1006,8 @@ export const EN: Record<string, string> = {
   // ===== Agent 地基线（批①）：opencode 审批浮卡与流内提示 =====
   '仅这次': 'This time only',
   '本会话不再问': 'Always for this session',
-  '等待审批：{title}——审批浮卡在屏幕右下角。': 'Waiting for approval: {title} — the approval card is at the bottom-right of the screen.',
+  '等待审批：{title}': 'Waiting for approval: {title}',
+  '正在送达审批回执…': 'Sending the approval reply…',
   // 模型框（⛔ 靠环境变量——写进 configure 的 config.model，下一轮生效）
   '模型': 'Model',
   '模型记为 {m}（下一轮生效）': 'Model set to {m} (takes effect next round)',
@@ -1625,7 +1645,7 @@ export const EN: Record<string, string> = {
   // ===== 命令注册表（审查修：runCommand 异常上报） =====
   '命令 {id} 执行出错：{msg}': 'Command {id} failed: {msg}',
 
-  // ===== Agent 地基线·批②第二块：检查点三档回滚（CheckpointDock/CheckpointDialog） =====
+  // ===== Agent 地基线·批②第二块：检查点三档回滚（CheckpointDock/CheckpointInbox） =====
   '回滚': 'Rewind',
   '检查点回滚': 'Rewind to checkpoint',
   '检查点回滚：每条消息前自动记一颗（代码 git 影子＋会话上下文），三档回退': 'Checkpoint rewind: one checkpoint is recorded before every message (git shadow for code + conversation context); three restore modes',
@@ -1696,7 +1716,6 @@ export const EN: Record<string, string> = {
   '应答没有送达桥侧——桥侧会在超时后自动拒绝（fail-closed）。': 'Your decision did not reach the bridge — it will be rejected automatically after the timeout (fail-closed).',
   '错误码：{code}': 'Error code: {code}',
   '（无错误详情）': '(no error details)',
-  '还有 {n} 张审批排队中': '{n} approval card(s) waiting in queue',
   '显示编译源码视图': 'Show Compiled Sources View',
   '显示沙盒文档视图': 'Show Sandbox Documents View',
   '显示大纲视图': 'Show Outline View',
@@ -1722,7 +1741,8 @@ export const EN: Record<string, string> = {
   '绑定配置是完整的（{name}：{n} 颗实例全部有记录）。': 'Binding config is complete ({name}: all {n} instances recorded).',
   '{name} 有 {n} 颗实例未录入绑定：{sample}{more}。用右键「写全绑定配置」或「部件绑定…」补齐。': '{name} has {n} unrecorded instance(s): {sample}{more}. Use right-click "Write all bindings" or "Part binding…".',
   '已写全 {n} 条绑定到 {table}：{list}': 'Wrote {n} bindings into {table}: {list}',
-  '已打开绑定配置：{path}': 'Opened binding config: {path}',  '连接可用': 'Connection OK',
+  '已打开绑定配置：{path}': 'Opened binding config: {path}',  '收起': 'Collapse',
+  '连接可用': 'Connection OK',
   '连接测试失败：{err}': 'Connection test failed: {err}',
   '接口地址': 'Endpoint',
   'https://api.example.com/v1': 'https://api.example.com/v1',
@@ -1765,7 +1785,7 @@ export const EN: Record<string, string> = {
   '已按工程配置关闭：{list}': 'closed per project config: {list}',
   '运行状态还没读到': 'runtime status not read yet',
   '每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。': 'Each change saves immediately to the project .vscode/settings.json (the same file manual edits touch); rejected rows carry the reason.',
-  '{n} 项待你审批——审批卡片在屏幕右下角，等你决定。': '{n} item(s) await your approval — the approval card is at the bottom-right of the screen.',
+  '{n} 项待你审批——请在当前会话内处理。': '{n} item(s) await your approval — respond in the current conversation.',
   '状态读不出（读取失败）': 'Status unavailable (read failed)',
   '正在识别运行环境…': 'Detecting the runtime environment…',
   '桌面版': 'Desktop',

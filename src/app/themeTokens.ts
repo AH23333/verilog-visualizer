@@ -191,6 +191,10 @@ export const VSCODE_ALIASES: Readonly<Record<string, TokenName>> = {
   '--vscode-button-hoverBackground': '--vv-bg-button-hover',
   '--vscode-button-secondaryBackground': '--vv-bg-list-inactive-sel',
   '--vscode-list-hoverBackground': '--vv-bg-list-hover',
+  // 体验轨接管批：防复发尺咬出的三颗缺表洞（笔误那颗走消费面改形，这里补真名三颗）。
+  '--vscode-list-inactiveSelectionBackground': '--vv-bg-list-inactive-sel',
+  '--vscode-menu-border': '--vv-border',
+  '--vscode-textBlockQuote-background': '--vv-bg-list-hover',
   '--vscode-menu-background': '--vv-bg-menu',
   '--vscode-menu-selectionBackground': '--vv-bg-menu-selected',
   '--vscode-dropdown-background': '--vv-bg-input',

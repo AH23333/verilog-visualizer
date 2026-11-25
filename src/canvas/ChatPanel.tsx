@@ -8,10 +8,25 @@ import { AgentConnectionConfig } from '../app/AgentConnectionConfig';
 import { useAgentAttachments } from '../app/useAgentAttachments';
 import { useAgentConnection } from '../app/useAgentConnection';
 import { AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED, useAgentStop } from '../app/useAgentStop';
-import { onApprovalSettled, type ApprovalSettledInfo } from '../lib/host/approvalClient';
+import { claimApprovalSurface, onApprovalSettled, type ApprovalSettledInfo } from '../lib/host/approvalClient';
+import { AgentApprovalInbox } from '../app/AgentApprovalInbox';
+import { AgentToolCard, type AgentToolResult } from '../app/AgentToolCard';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；差闸 v4 盯上屏直出
 
-export interface Msg { role: 'user' | 'agent'; text: string; approvalId?: string; approvalTitle?: string }
+export interface Msg {
+  role: 'user' | 'agent';
+  text: string;
+  kind?: 'text' | 'tool';
+  toolName?: string;
+  toolCallId?: string;
+  command?: string;
+  path?: string;
+  result?: AgentToolResult;
+  pending?: boolean;
+  isError?: boolean;
+  approvalId?: string;
+  approvalTitle?: string;
+}
 interface AgentModel { id: string; label: string; connected: boolean; isDefault: boolean }
 interface AgentModelsReadout {
   models: AgentModel[];
@@ -41,12 +56,53 @@ export function settleApprovalMessage(log: Msg[], info: ApprovalSettledInfo): Ms
   return next;
 }
 
+/** 工具事件与 AIPanel 同口径配对：有 id 认 id，旧 mock/Claude shell 才按命令回填。 */
+export function applyChatToolEvent(log: Msg[], e: AgentEvent): Msg[] {
+  if (e.type === 'tool_use') {
+    return [...log, {
+      role: 'agent', kind: 'tool', text: t('调用工具 {tool}…', { tool: e.tool ?? 'tool' }),
+      toolName: e.tool ?? 'tool', toolCallId: e.toolCallId, command: e.command, pending: true,
+    }];
+  }
+  if (e.type !== 'shell' && e.type !== 'file_edit') return log;
+  const command = e.command ?? '';
+  const path = e.path ?? '';
+  const result: AgentToolResult = e.type === 'shell'
+    ? { stdout: e.stdout ?? '', stderr: e.stderr ?? '', exitCode: e.exitCode }
+    : { path, content: e.content ?? '', old: e.old ?? '' };
+  let index = -1;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const msg = log[i];
+    if (msg.kind !== 'tool' || !msg.pending) continue;
+    if (e.toolCallId) {
+      if (msg.toolCallId === e.toolCallId) { index = i; break; }
+    } else if (e.type === 'shell' && msg.command === command) { index = i; break; }
+  }
+  const completed: Msg = {
+    role: 'agent', kind: 'tool', toolName: e.type === 'shell' ? 'shell' : 'file_edit',
+    toolCallId: e.toolCallId, command, path, result, pending: false,
+    isError: e.type === 'shell' && typeof e.exitCode === 'number' && e.exitCode !== 0,
+    text: e.type === 'shell' ? `$ ${command}` : t('编辑文件 {path}', { path }),
+  };
+  if (index < 0) return [...log, completed];
+  const next = log.slice();
+  next[index] = { ...next[index], ...completed };
+  return next;
+}
+
+/** 轮终没有结果的在途卡就地收口，避免永远显示“运行中…”。 */
+export function settlePendingChatTools(log: Msg[]): Msg[] {
+  return log.map((msg) => msg.kind === 'tool' && msg.pending
+    ? { ...msg, pending: false, result: { why: t('这一轮在结果回来前就结束了。') } }
+    : msg);
+}
+
 /** 共用 controls 在壳里吃 --ide-*；独立画布没有 ide.css/主题注入，这里只补同名令牌，不改它的视觉语义。 */
-const composerTokenStyle = {
-  display: 'contents',
+const chatTokenStyle = {
   '--ide-chrome-fg': 'var(--vv-fg-chrome, var(--vscode-editor-foreground, #ddd))',
   '--ide-chrome-muted': 'var(--vv-fg-chrome-muted, var(--vscode-descriptionForeground, #aaa))',
   '--ide-border-strong': 'var(--vv-border-strong, var(--vscode-input-border, #555))',
+  '--ide-border': 'var(--vv-border, var(--vscode-panel-border, #333))',
   '--ide-list-hover': 'var(--vv-bg-list-hover, var(--vscode-list-hoverBackground, #333))',
   '--ide-list-active': 'var(--vv-bg-list-active, var(--vscode-list-activeSelectionBackground, #094771))',
   '--ide-list-inactive-sel': 'var(--vv-bg-list-inactive-sel, var(--vscode-list-inactiveSelectionBackground, #37373d))',
@@ -55,7 +111,10 @@ const composerTokenStyle = {
   '--ide-shadow': 'var(--vv-shadow, 0 4px 16px rgba(0, 0, 0, 0.5))',
   '--ide-error': 'var(--vv-error, var(--vscode-errorForeground, #f44))',
   '--ide-accent': 'var(--vv-accent, var(--vscode-focusBorder, #007fd4))',
+  '--ide-input': 'var(--vv-bg-input, var(--vscode-input-background, #252526))',
+  '--ide-editor-fg': 'var(--vv-fg-editor, var(--vscode-editor-foreground, #ddd))',
 } as CSSProperties;
+const composerTokenStyle: CSSProperties = { display: 'contents', ...chatTokenStyle };
 
 /**
  * agent 对话面板：发 prompt → 经 getAgentHost().run 把请求送宿主后端 spawn 的 agent，
@@ -89,6 +148,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const connection = useAgentConnection({ agent, refresh: () => refreshAgent() });
   const permissionMode = agent?.permissionMode ?? 'default';
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [following, setFollowing] = useState(true);
   const runCtlRef = useRef<AbortController | null>(null);   // F21：在飞轮的停止柄
   const offApprovalSettledRef = useRef<(() => void) | null>(null);
   const agentStop = useAgentStop();
@@ -101,8 +161,14 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const el = scrollRef.current;
+    if (el && following) el.scrollTop = el.scrollHeight;
+  }, [log, stream, following]);
+
+  function followLatest(): void {
+    const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [log, stream]);
+    setFollowing(true);
+  }
 
   // 起手问一次，切换后再问一次（⛔ 轮询：`status` 每读必进账 §9.5，与角标同一口径）
   const refreshAgent = useCallback(async (): Promise<void> => {
@@ -210,15 +276,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           // F22：七型对表 AIPanel 的 applyAgentEvent（句子主人＝agentEventLines 共用件）；rewound
           // 消费归检查点坞 ⛔ run 流（AgentEvent 契约注）；未知 type 静默落过（两脸同款口径——认不出的⛔ 编内容）。
           if (e.type === 'text') { buf += e.text || ''; setStream(buf); }
-          else if (e.type === 'tool_use') {
+          else if (e.type === 'tool_use' || e.type === 'shell' || e.type === 'file_edit') {
             flush();
-            setLog((l) => [...l, { role: 'agent', text: `⚙ ${t('调用工具 {tool}…', { tool: e.tool ?? 'tool' })}` }]);
-          } else if (e.type === 'shell') {
-            flush();
-            setLog((l) => [...l, { role: 'agent', text: `$ ${e.command}\n${e.stdout || ''}${e.stderr || ''}` }]);
-          } else if (e.type === 'file_edit') {
-            flush();
-            setLog((l) => [...l, { role: 'agent', text: `✎ ${t('编辑文件 {path}', { path: e.path || '' })}` }]);
+            setLog((l) => applyChatToolEvent(l, e));
           } else if (e.type === 'error') {
             flush();
             setLog((l) => [...l, { role: 'agent', text: errorLine(e) }]);
@@ -226,7 +286,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             flush();
             setLog((l) => [...l, {
               role: 'agent', text: approvalPointerLine(e),
-              approvalId: e.approvalId, approvalTitle: e.title ?? e.tool ?? '',
+              approvalId: 'oc-' + e.approvalId, approvalTitle: e.title ?? e.tool ?? '',
             }]);
           } else if (e.type === 'done') {
             flush();
@@ -250,6 +310,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       offApprovalSettledRef.current = null;
       agentStop.controller.release(ctl.signal);
       if (runCtlRef.current === ctl) runCtlRef.current = null;
+      setLog((l) => settlePendingChatTools(l));
       setBusy(false);
       setStream('');
     }
@@ -257,7 +318,10 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div
+      onPointerDownCapture={() => claimApprovalSurface('chatpanel')}
+      onFocusCapture={() => claimApprovalSurface('chatpanel')}
       style={{
+        ...chatTokenStyle,
         position: 'absolute', right: 8, top: 56, bottom: 8, width: 360, zIndex: 50,
         display: 'flex', flexDirection: 'column',
         background: 'var(--vscode-editor-background, #1e1e1e)',
@@ -288,16 +352,42 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       <div data-chat-transient-note role="note" style={{ flex: 'none', padding: '4px 10px', fontSize: 11, lineHeight: 1.4, color: 'var(--vscode-descriptionForeground, #aaa)', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-textBlockQuote-background, var(--vscode-sideBar-background, #252526))' }}>
         {t('临时会话：关闭后清空；需要保存历史与完整工具审阅，请使用工作台 AI 面板。')}
       </div>
-      <div ref={scrollRef} style={{ flex: 1, overflow: 'auto', padding: 10, fontSize: 13, lineHeight: 1.5 }}>
-        {log.map((m, i) => (
-          <div key={i} style={{ marginBottom: 8, whiteSpace: 'pre-wrap' }}>
-            <b style={{ color: m.role === 'user' ? 'var(--vscode-textLink-foreground, #4af)' : 'var(--vscode-charts-green, #6c6)' }}>
-              {m.role === 'user' ? `${t('你')}:` : `${speaker}:`}
-            </b>{' '}
-            {m.text}
+      <div
+        ref={scrollRef}
+        onScroll={() => {
+          const el = scrollRef.current;
+          if (el) setFollowing(el.scrollHeight - el.scrollTop - el.clientHeight < 48);
+        }}
+        style={{ flex: 1, overflow: 'auto', padding: 10, fontSize: 13, lineHeight: 1.5 }}
+      >
+        {!following && (
+          <button type="button" data-chat-follow-latest onClick={followLatest} style={{ position: 'sticky', top: 8, float: 'right', zIndex: 1, padding: '3px 8px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 12, background: 'var(--vscode-sideBar-background, #252526)', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+            {t('回到底部')}
+          </button>
+        )}
+        {log.map((m, i) => m.kind === 'tool' ? (
+          <AgentToolCard
+            key={i}
+            toolName={m.toolName ?? 'tool'}
+            args={{ command: m.command, path: m.path }}
+            result={m.result}
+            isPreliminary={m.pending}
+            isError={m.isError}
+          />
+        ) : (
+          <div key={i} style={{ margin: m.role === 'user' ? '10px 0 8px' : '4px 0 8px', whiteSpace: 'pre-wrap' }}>
+            {m.role === 'user' ? (
+              <div style={{ display: 'inline-block', maxWidth: '92%', padding: '5px 9px', borderRadius: '4px 10px 10px 10px', background: 'var(--vscode-list-inactiveSelectionBackground, #37373d)', color: 'var(--vscode-editor-foreground, #ddd)' }}>
+                <span style={{ display: 'block', marginBottom: 2, fontSize: 11, color: 'var(--vscode-textLink-foreground, #4af)' }}>{t('你')}</span>
+                {m.text}
+              </div>
+            ) : (
+              <><span style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{speaker}:</span>{' '}{m.text}</>
+            )}
           </div>
         ))}
-        {stream && <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85 }}><b style={{ color: 'var(--vscode-charts-green, #6c6)' }}>{speaker}:</b> {stream}</div>}
+        {stream && <div style={{ whiteSpace: 'pre-wrap', opacity: 0.85, margin: '4px 0 8px' }}><span style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{speaker}:</span> {stream}</div>}
+        <AgentApprovalInbox surfaceId="chatpanel" />
       </div>
       <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderTop: '1px solid var(--vscode-panel-border, #333)' }}>
         {agentStop.state.phase === 'confirming' && (
@@ -359,7 +449,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           />
         </div>
         {configOpen && (
-          <div data-workbench-ai-config="" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 7, border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 4, background: 'var(--vscode-sideBarBackground, #252526)' }}>
+          <div data-workbench-ai-config="" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 7, border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 4, background: 'var(--vscode-sideBar-background, #252526)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" onClick={() => setConfigOpen(false)}
                 style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
