@@ -1,8 +1,8 @@
 // P93／文件快开·真机逐项真点闸（⚠ 真机活闸——**不进 run-all GATES**：自含起真 exe＋真 WebView2
 //  ＋CDP 口＋幂等测试工程，headless/CI 形 ⛔ 跑）。
 // 跑法：node tests/p93-quickopen-real-gate.cjs [distDir]
-// 真点链：Ctrl+P／uart 过滤／ArrowDown／Esc 重开／零命中／Enter 开文件／:行号／@符号／
-// #工程符号／>命令。:行号只读状态栏自己的光标读数；Monaco 虚拟化行的 current-line DOM 不是判据。
+// 真点链：空白画布「转到文件」／Ctrl+P／uart 过滤／ArrowDown／Esc 重开／零命中／Enter 开文件／
+// :行号／@符号／#工程符号／>命令。:行号只读状态栏自己的光标读数；Monaco 虚拟化行的 current-line DOM 不是判据。
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -109,6 +109,35 @@ async function shot(b, name) {
   let b;
   try {
     b = await boot();
+    hard('空白编译画布卡真点得到', await clickSelector(b, 'a.card[href="index.html"]'));
+    await waitFor('空白画布格', () => b.evalExpr('!!document.querySelector("[data-workbench-panel-canvas]")'));
+    const emptyAction = await b.evalExpr(`(() => {
+      const root = document.querySelector('[data-workbench-panel-canvas]');
+      const items = [...(root?.querySelectorAll('[data-testid="canvas-open-source"]') || [])];
+      const el = items[0];
+      if (!el) return { count: items.length, visible: false, disabled: true };
+      const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+      return { count: items.length, visible: r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden', disabled: !!el.disabled };
+    })()`);
+    hard('空画布唯一可见可用的转到文件钮', emptyAction.count === 1 && emptyAction.visible && !emptyAction.disabled, emptyAction);
+    hard('空画布转到文件钮真点得到', await clickSelector(b, '[data-testid="canvas-open-source"]'));
+    const canvasFiles = await waitFor('空态文件快开有文件行', async () => { const x = await read(b); return x.open && x.ids.some((id) => id.startsWith('file:')) ? x : null; });
+    const inputFocused = await b.evalExpr(`document.activeElement === document.querySelector('[data-workbench-palette="files"] input')`);
+    hard('空态动作真开文件快开且输入聚焦', canvasFiles.ids.filter((id) => id.startsWith('file:')).length >= 3 && inputFocused, canvasFiles);
+    await shot(b, 'p93-canvas-empty-action.png');
+    await key(b, 'Escape', 'Escape', 27); await sleep(300);
+    const canvasAfter = await b.evalExpr(`(() => {
+      const root = document.querySelector('[data-workbench-panel-canvas]');
+      return { paletteOpen: !!document.querySelector('[data-workbench-palette="files"]'), svg: root?.querySelectorAll('svg').length || 0,
+        cells: root?.querySelectorAll('.joint-cell').length || 0, action: !!root?.querySelector('[data-testid="canvas-open-source"]') };
+    })()`);
+    hard('Esc 只收快开且空画布与动作保持', !canvasAfter.paletteOpen && canvasAfter.svg === 1 && canvasAfter.cells === 0 && canvasAfter.action, canvasAfter);
+    hard('空态动作二次真点可重开快开', await clickSelector(b, '[data-testid="canvas-open-source"]'));
+    const canvasFilesAgain = await waitFor('重开文件快开有文件行', async () => { const x = await read(b); return x.open && x.ids.some((id) => id.startsWith('file:')) ? x : null; });
+    hard('重开选中落在文件行而非命令', canvasFilesAgain.selected.length === 1 && canvasFilesAgain.selected[0].startsWith('file:'), canvasFilesAgain.selected);
+    await key(b, 'Enter', 'Enter', 13);
+    await waitFor('空态动作 Enter 开文件', () => b.evalExpr('[...document.querySelectorAll(".dv-tab")].some((x) => /settings_top\\.v/.test(x.textContent || ""))'));
+    hard('空态动作 Enter 真开文件', await b.evalExpr('[...document.querySelectorAll(".dv-tab")].some((x) => /settings_top\\.v/.test(x.textContent || "")) && !document.querySelector("[data-workbench-palette=\\"files\\"]")'));
     hard('前置树文件真点开', await clickSelector(b, '[data-workbench-section="u"] [data-workbench-u-node="u:settings_top.v"]'));
     await waitFor('源码内容', () => b.evalExpr('(document.querySelector(".view-lines")?.textContent || "").includes("settings_top")'));
     await openFiles(b); await waitFor('扫描有文件', async () => (await read(b)).rows > 0); const r0 = await read(b);

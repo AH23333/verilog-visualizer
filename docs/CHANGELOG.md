@@ -9,6 +9,15 @@
 
 ---
 
+## [R565] — 2026-11-25 首用画布「转到文件」接通壳内快开
+
+- **起手与归属**：HEAD `c243facd`。空白画布的动作钮与文件图标已由并行会话带入该提交；本刀只补壳内接线、真窗点击证人与文档，不改写历史，也不代提交他人文件。
+- **最小接线**：`IdeShell` 用模块级 ref 把画布动作接到既有 `openPalette('files')`；函数不塞进 dockview 的 JSON params，独立画布页不递回调时仍不显示该钮。文件扫描、MRU、命令混排和快捷键全部复用原主人。
+- **真机复称**：P93 从欢迎卡真点进空白画布，真点「转到文件」后必须出现 `file:` 行且输入聚焦；Esc 只收快开并保持空画布；二次真点重开后选中必须落在文件行，Enter 真开 `settings_top.v`。最终 **32 PASS／0 FAIL**，截图 `p93-canvas-empty-action.png`。首版只数总行数会被命令项凑绿，已按子代理复核改成文件域与真实打开结果。
+- **验证**：`pnpm -s build` 0；`cargo build` 0（15 条既有 warning）；定向 `ideShell.test.ts` **145/145**。全量 Vitest **287 files／3446 案通过，3 files／9 案红**，红仍在 `callerIdentity`、`contextBlock`、`extensionHost`，与本刀三文件 diff 无关；lint 的 3 个 error 位于 `agentContext.ts` 与起手即存在的未跟踪 `useAgentConnection.ts`，未触碰。
+
+---
+
 ## [R564] — 2026-11-24 Agent 连接配置：预设供应商、自定义模型与真实连接测试
 
 - **配置入口**：AI 面板与画布临时会话共用连接配置组件；预设供应商只需选择供应商、填写 API key、选择或输入模型，自定义模型填写 OpenAI 兼容接口地址、API key 和模型名。

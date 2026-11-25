@@ -1525,6 +1525,8 @@ function WelcomePanel() {
   return <div className="vv-welcome"><Home /></div>;
 }
 
+const canvasOpenFilesRef: { current: (() => void) | null } = { current: null };
+
 /** 画布格（R367／#202）：CanvasApp 整颗进壳。⚠ 渲染体内**同步** setSrcOverride——嵌进面板的窗
  *  改不了自己的 location.search，编译目标由宿主塞内存覆盖值交（srcParam() 有覆盖直回）；父渲染体
  *  先于子 effect ⇒ 覆盖必须发生在渲染期（⛔ 塞 effect＝晚一拍，CanvasApp 首帧拿到旧 src）。
@@ -1542,7 +1544,8 @@ function CanvasPanel(props: IDockviewPanelProps) {
       {/* R466（用户验收①⑥）：embedded＝壳内面板画布——画布自带的浮动 AI 球（agent-entry）与
           设置浮钮（SettingsDock）都是**独立页**的脸；进壳后 AI 走壳 AI 面板（活动栏/查看菜单/
           命令面板三路）、设置走顶部菜单（文件▸设置 Mod+,）与活动栏齿轮——⛔ 浮球/浮钮回潮。 */}
-      <CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded compileNonce={nonce} />
+      <CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded compileNonce={nonce}
+        onOpenSourcePicker={() => canvasOpenFilesRef.current?.()} />
     </div>
   );
 }
@@ -2403,6 +2406,7 @@ export default function IdeShell() {
     if (mode === 'files' && isDesktopShell() && status?.projectRoot && quickDirty.current) runQuickWalk();
     setPalette({ open: true, mode });
   };
+  canvasOpenFilesRef.current = () => openPalette('files');
   // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／「文件」菜单／B8c 齿轮菜单里的「设置」项——三路同一颗）。
   const [settingsOpen, setSettingsOpen] = useState(false);
   // F12／U11：开壳预选族——齿轮「键盘快捷键」＝开**同一扇**设置壳并落在第九族那格（⛔ 再开一扇窗・

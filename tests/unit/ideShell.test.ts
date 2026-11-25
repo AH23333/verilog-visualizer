@@ -2903,7 +2903,9 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(docA, '文档页浮钮同款门控').toContain('{!embedded && <SettingsDock top={56} />}');
     // 兑现腿：壳侧两格递 embedded（画布/文档面板都挂壳内＝摘除落到用户眼前的面上）。
     // R473：compileNonce 随行（同 src 再按「编译并查看电路」也强制重算闭包——绑定表现读现判）。
-    expect(shellA, 'CanvasPanel 递 embedded').toContain("<CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded compileNonce={nonce} />");
+    expect(shellA, 'CanvasPanel 递 embedded').toContain("<CanvasApp key={src ?? ''} paneActive={!!props.api.isActive} embedded compileNonce={nonce}");
+    expect(shellA, 'CanvasPanel 空态文件快开走模块 ref（函数⛔ 进 params JSON）').toContain('onOpenSourcePicker={() => canvasOpenFilesRef.current?.()}');
+    expect(shellA, '模块 ref 接现有文件快开主人').toContain("canvasOpenFilesRef.current = () => openPalette('files');");
     expect(shellA, 'DocPanel 递 embedded').toContain('<DocApp embedded />');
     // 独立页两脸照旧：agent-entry 源钉仍在（tauriMirror ①-j 的字面钉——锚点纪律不破）；
     // settings-entry（活闸 boot marker，r164/r195/r245/r339/r92 的锚）住 SettingsDock 本体＝零碰。
