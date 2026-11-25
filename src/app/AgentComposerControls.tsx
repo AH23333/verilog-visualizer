@@ -1,0 +1,384 @@
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { t } from '../i18n';
+import type { AgentAttachment } from './useAgentAttachments';
+import { configureOpencodePermission } from './useAgentConnection';
+
+export type { AgentAttachment } from './useAgentAttachments';
+
+export interface AgentComposerControlsProps {
+  backend: string;
+  model: string | null | undefined;
+  models: Array<{ id: string; label: string; connected: boolean; isDefault: boolean }>;
+  modelsError: string;
+  permissionMode: string | null | undefined;
+  disabled?: boolean;
+  attachments: AgentAttachment[];
+  onAddFile(): void;
+  onAddPath(): void;
+  onRemove(path: string): void;
+  onModelChange(id: string): void;
+  onPermissionChange(mode: string): void;
+  onManageModels(): void;
+}
+
+interface MenuOption {
+  id: string;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+  selected?: boolean;
+}
+
+interface MenuConfirmation {
+  message: string;
+  accept(): void;
+  cancel(): void;
+}
+
+const triggerStyle: CSSProperties = {
+  flex: '1 1 0', minWidth: 0, height: 24, display: 'inline-flex', alignItems: 'center', gap: 4,
+  padding: '1px 6px', border: '1px solid var(--ide-border-strong)', borderRadius: 4,
+  background: 'transparent', color: 'var(--ide-chrome-fg)', fontFamily: 'inherit', fontSize: 11,
+  cursor: 'pointer', textAlign: 'left',
+};
+const actionStyle: CSSProperties = {
+  flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, height: 24,
+  padding: '1px 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 4,
+  background: 'transparent', color: 'var(--ide-chrome-fg)', fontFamily: 'inherit', fontSize: 11,
+  cursor: 'pointer', whiteSpace: 'nowrap',
+};
+const menuStyle: CSSProperties = {
+  position: 'absolute', bottom: 'calc(100% + 4px)', left: 0, width: 240, maxWidth: '100%',
+  maxHeight: 208, overflowY: 'auto', boxSizing: 'border-box', zIndex: 2200,
+  background: 'var(--ide-menu)', border: '1px solid var(--ide-menu-border)', borderRadius: 4,
+  boxShadow: 'var(--ide-shadow)', padding: 3,
+};
+
+function OptionMenu({ id, label, options, onPick, onClose, confirmation, align = 'left' }: {
+  id: string;
+  label: string;
+  options: MenuOption[];
+  onPick(id: string): void;
+  onClose(focusTrigger: boolean): void;
+  confirmation?: MenuConfirmation;
+  align?: 'left' | 'right';
+}): React.JSX.Element {
+  const listRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const hasConfirmation = confirmation !== undefined;
+  const firstEnabled = options.findIndex((o) => !o.disabled);
+  const selectedEnabled = options.findIndex((o) => o.selected && !o.disabled);
+  const [active, setActive] = useState(selectedEnabled >= 0 ? selectedEnabled : firstEnabled);
+
+  useEffect(() => { listRef.current?.focus(); }, []);
+  useEffect(() => { if (hasConfirmation) cancelRef.current?.focus(); }, [hasConfirmation]);
+
+  const move = (delta: number): void => {
+    if (options.length === 0) return;
+    let i = active;
+    for (let n = 0; n < options.length; n++) {
+      i = (i + delta + options.length) % options.length;
+      if (!options[i]?.disabled) { setActive(i); return; }
+    }
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+    else if (e.key === 'Home') { e.preventDefault(); setActive(Math.max(0, firstEnabled)); }
+    else if (e.key === 'End') {
+      e.preventDefault();
+      for (let i = options.length - 1; i >= 0; i--) if (!options[i]?.disabled) { setActive(i); break; }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const option = options[active];
+      if (option && !option.disabled) onPick(option.id);
+    } else if (e.key === 'Tab') {
+      onClose(false);
+    }
+  };
+
+  return (
+    <div style={{ ...menuStyle, ...(align === 'right' ? { left: 'auto', right: 0 } : null) }} data-vv-agent-menu="">
+      <div
+        ref={listRef}
+        id={id}
+        role="listbox"
+        aria-label={label}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        aria-activedescendant={active >= 0 ? `${id}-opt-${active}` : undefined}
+        style={{ outline: 'none', minWidth: 0 }}
+      >
+        {options.length === 0 ? (
+          <div style={{ padding: '5px 7px', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('暂无模型名册')}</div>
+        ) : options.map((option, i) => (
+          <div
+            key={option.id}
+            id={`${id}-opt-${i}`}
+            role="option"
+            aria-selected={option.selected === true}
+            aria-disabled={option.disabled || undefined}
+            onMouseMove={() => { if (!option.disabled) setActive(i); }}
+            onClick={() => { if (!option.disabled) onPick(option.id); }}
+            style={{
+              padding: '3px 6px', borderRadius: 3, cursor: option.disabled ? 'default' : 'pointer',
+              background: i === active ? 'var(--ide-list-active)' : 'transparent',
+              color: option.disabled ? 'var(--ide-chrome-muted)' : 'var(--ide-chrome-fg)',
+              opacity: option.disabled ? 0.65 : 1, fontSize: 11, lineHeight: 1.45, overflowWrap: 'anywhere',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+              <span style={{ flex: '1 1 auto', minWidth: 0 }}>{option.label}</span>
+              {option.selected && <span className="codicon codicon-check" style={{ fontSize: 12, flex: 'none' }} />}
+            </div>
+            {option.description && <div style={{ color: 'var(--ide-chrome-muted)', fontSize: 10.5 }}>{option.description}</div>}
+          </div>
+        ))}
+      </div>
+      {confirmation && (
+        <div
+          data-workbench-ai-permission-confirm=""
+          role="group"
+          aria-label={confirmation.message}
+          style={{ borderTop: '1px solid var(--ide-border-strong)', marginTop: 3, padding: '6px 3px 3px', display: 'flex', flexDirection: 'column', gap: 6 }}
+        >
+          <div style={{ color: 'var(--ide-chrome-fg)', fontSize: 11, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{confirmation.message}</div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4 }}>
+            <button ref={cancelRef} type="button" data-workbench-ai-permission-confirm-cancel=""
+              onClick={() => { confirmation.cancel(); listRef.current?.focus(); }} style={{ ...actionStyle, height: 22, padding: '0 7px', fontSize: 11 }}>
+              {t('取消')}
+            </button>
+            <button type="button" data-workbench-ai-permission-confirm-accept=""
+              onClick={confirmation.accept} style={{ ...actionStyle, height: 22, padding: '0 8px', fontSize: 11, borderColor: 'var(--ide-accent)' }}>
+              {t('确定')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Composer 输入框下方的常驻控制面：显式附件、权限、真实模型名册与配置入口。 */
+export function AgentComposerControls({
+  backend, model, models, modelsError, permissionMode, disabled = false,
+  attachments, onAddFile, onAddPath, onRemove, onModelChange, onPermissionChange, onManageModels,
+}: AgentComposerControlsProps): React.JSX.Element {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const permissionTriggerRef = useRef<HTMLButtonElement>(null);
+  const modelTriggerRef = useRef<HTMLButtonElement>(null);
+  const [openMenu, setOpenMenu] = useState<'permission' | 'model' | null>(null);
+  const [permissionConfirm, setPermissionConfirm] = useState(false);
+  const [permissionError, setPermissionError] = useState('');
+  const menuId = useId();
+  const canChangePermission = backend === 'claude' || backend === 'opencode';
+
+  const permissionOptions: MenuOption[] = backend === 'opencode' ? [
+    { id: 'default', label: t('默认'), description: t('保留 opencode 与工程配置的权限规则') },
+    { id: 'bypassPermissions', label: t('完全访问（工程内）'), description: t('自动允许本工程内的编辑，其他保护不变') },
+  ] : [
+    { id: 'default', label: t('默认'), description: t('按 Claude 默认方式询问') },
+    { id: 'acceptEdits', label: t('接受编辑'), description: t('自动接受文件编辑') },
+    { id: 'plan', label: t('计划'), description: t('只读规划，不执行改动') },
+    { id: 'auto', label: t('自动'), description: t('由 Claude 自动判断') },
+    { id: 'dontAsk', label: t('不询问'), description: t('拒绝需要确认的操作') },
+    { id: 'bypassPermissions', label: t('跳过权限'), description: t('关闭权限确认，风险最高') },
+  ];
+  const currentPermission = backend === 'opencode'
+    ? (permissionMode === 'bypassPermissions' ? 'bypassPermissions' : 'default')
+    : permissionMode?.trim() || 'default';
+  const currentPermissionLabel = permissionOptions.find((o) => o.id === currentPermission)?.label
+    ?? t('未知权限（{mode}）', { mode: currentPermission });
+  const currentModel = models.find((m) => m.id === model);
+  const defaultModel = models.find((m) => m.isDefault);
+  const modelLabel = backend === 'mock'
+    ? t('模型不适用')
+    : currentModel?.label ?? (model || (defaultModel ? t('默认 · {model}', { model: defaultModel.label }) : t('默认模型')));
+  const modelOptions: MenuOption[] = models.map((m) => ({
+    id: m.id,
+    label: m.label,
+    description: [m.connected ? null : t('未接'), m.isDefault ? t('默认') : null].filter(Boolean).join(' · ') || undefined,
+    disabled: !m.connected,
+    selected: m.id === model || (!model && m.isDefault),
+  }));
+  if (model && !modelOptions.some((option) => option.id === model)) {
+    modelOptions.unshift({ id: model, label: model, selected: true });
+  }
+  const canSwitchModel = backend === 'claude' || backend === 'opencode' || backend === 'aider';
+
+  const closeMenu = useCallback((focusTrigger: boolean): void => {
+    const which = openMenu;
+    setOpenMenu(null);
+    setPermissionConfirm(false);
+    if (focusTrigger) (which === 'model' ? modelTriggerRef : permissionTriggerRef).current?.focus();
+  }, [openMenu]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onPointerDown = (e: PointerEvent): void => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpenMenu(null);
+    };
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu(true);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [openMenu, closeMenu]);
+
+  useEffect(() => { if (disabled) setOpenMenu(null); }, [disabled]);
+
+  const permissionQuestion = backend === 'opencode'
+    ? t('完全访问（工程内）会自动允许本工程内的文件编辑；不会开启 shell 或放宽工程外访问，MCP 删除、导入和系统操作仍会询问。确定继续吗？')
+    : t('跳过权限会关闭 Claude 的权限确认，工具可直接执行。确定继续吗？');
+
+  const applyPermission = async (mode: string): Promise<void> => {
+    setPermissionError('');
+    if (backend === 'opencode') {
+      // AIPanel 的回调只接 Claude；这里直接走同一宿主配置面，再靠共享订阅刷新两处读取面。
+      // ChatPanel 的回调本身已支持 opencode，故不再重复调用，避免同一选择 configure 两次。
+      try {
+        await configureOpencodePermission(mode);
+        closeMenu(true);
+      } catch (error) {
+        setPermissionError(t('换权限失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) }));
+      }
+      return;
+    }
+    onPermissionChange(mode);
+    closeMenu(true);
+  };
+
+  const pickPermission = (mode: string): void => {
+    if (mode === 'bypassPermissions') {
+      setPermissionConfirm(true);
+      return;
+    }
+    void applyPermission(mode);
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      data-workbench-ai-composer-controls=""
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpenMenu(null); }}
+      style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}
+    >
+      <style>{`
+        [data-workbench-ai-composer-controls] button:focus-visible,
+        [data-workbench-ai-composer-controls] [role="listbox"]:focus-visible {
+          outline: 1px solid var(--ide-accent) !important;
+          outline-offset: -1px;
+        }
+        [data-workbench-ai-composer-controls] button:not(:disabled):hover {
+          background: var(--ide-list-hover);
+        }
+      `}</style>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
+        <button type="button" data-workbench-ai-add-file="" aria-haspopup="dialog" disabled={disabled}
+          onClick={onAddFile} style={actionStyle}>
+          <span className="codicon codicon-add" style={{ fontSize: 12 }} />{t('添加文件')}
+        </button>
+        <button type="button" data-workbench-ai-add-path="" aria-haspopup="dialog" disabled={disabled}
+          onClick={onAddPath} style={actionStyle}>
+          <span className="codicon codicon-folder" style={{ fontSize: 12 }} />{t('添加路径')}
+        </button>
+        {attachments.map((attachment) => (
+          <span key={attachment.path} data-workbench-ai-attachment={attachment.path} data-workbench-ai-context-chip=""
+            title={`${attachment.kind === 'dir' ? t('目录') : t('文件')} · ${attachment.path}`}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0,
+              height: 22, padding: '0 2px 0 6px', boxSizing: 'border-box', borderRadius: 4,
+              border: '1px solid var(--ide-border-strong)', background: 'var(--ide-list-inactive-sel)',
+              color: 'var(--ide-chrome-fg)', fontSize: 11,
+            }}>
+            <span className={`codicon ${attachment.kind === 'dir' ? 'codicon-folder' : 'codicon-file'}`} style={{ fontSize: 12, flex: 'none' }} />
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.path}</span>
+            <button type="button" data-workbench-ai-attachment-remove="" disabled={disabled}
+              aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => onRemove(attachment.path)}
+              style={{ flex: 'none', width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
+              <span className="codicon codicon-close" style={{ fontSize: 11 }} />
+            </button>
+          </span>
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%' }}>
+        <div style={{ position: 'relative', flex: '1 1 0', minWidth: 0 }}>
+          <button
+            ref={permissionTriggerRef}
+            type="button"
+            data-workbench-ai-permission=""
+            aria-haspopup={canChangePermission ? 'listbox' : undefined}
+            aria-expanded={canChangePermission ? openMenu === 'permission' : undefined}
+            aria-label={`${t('当前权限')} · ${currentPermissionLabel}`}
+            disabled={disabled || !canChangePermission}
+            title={canChangePermission
+              ? t('当前权限：{mode}', { mode: currentPermissionLabel })
+              : backend === 'aider'
+                ? t('Aider 固定使用 --yes-always 自动同意')
+                : t('演示模式没有权限档')}
+            onClick={() => { setPermissionError(''); setPermissionConfirm(false); setOpenMenu((v) => v === 'permission' ? null : 'permission'); }}
+            onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setPermissionError(''); setPermissionConfirm(false); setOpenMenu('permission'); } }}
+            style={{ ...triggerStyle, width: '100%', opacity: disabled || !canChangePermission ? 0.65 : 1, cursor: disabled || !canChangePermission ? 'default' : 'pointer' }}
+          >
+            <span className="codicon codicon-shield" style={{ fontSize: 12, flex: 'none' }} />
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {canChangePermission ? currentPermissionLabel : backend === 'aider' ? t('固定自动同意') : t('权限不适用')}
+            </span>
+            {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} />}
+          </button>
+          {openMenu === 'permission' && (
+            <OptionMenu id={`${menuId}-permission`} label={t('当前权限')}
+              options={permissionOptions.map((o) => ({ ...o, selected: o.id === currentPermission }))}
+              onPick={pickPermission} onClose={closeMenu}
+              confirmation={permissionConfirm ? {
+                message: permissionQuestion,
+                accept: () => void applyPermission('bypassPermissions'),
+                cancel: () => setPermissionConfirm(false),
+              } : undefined} />
+          )}
+        </div>
+        <div style={{ position: 'relative', flex: '1 1 0', minWidth: 0 }}>
+          <button
+            ref={modelTriggerRef}
+            type="button"
+            data-workbench-ai-model-picker=""
+            aria-haspopup={canSwitchModel ? 'listbox' : undefined}
+            aria-expanded={canSwitchModel ? openMenu === 'model' : undefined}
+            aria-label={`${t('当前模型')} · ${modelLabel}`}
+            disabled={disabled || !canSwitchModel}
+            title={modelsError || (canSwitchModel ? t('当前模型：{model}', { model: modelLabel }) : t('演示模式没有模型切换'))}
+            onClick={() => setOpenMenu((v) => v === 'model' ? null : 'model')}
+            onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpenMenu('model'); } }}
+            style={{ ...triggerStyle, width: '100%', opacity: disabled || !canSwitchModel ? 0.65 : 1, cursor: disabled || !canSwitchModel ? 'default' : 'pointer' }}
+          >
+            <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} />
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelLabel}</span>
+            {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} />}
+          </button>
+          {openMenu === 'model' && (
+            <OptionMenu id={`${menuId}-model`} label={t('选择模型')} align="right" options={modelOptions}
+              onPick={(id) => { onModelChange(id); closeMenu(true); }} onClose={closeMenu} />
+          )}
+        </div>
+        <button type="button" data-workbench-ai-manage-models="" disabled={disabled}
+          aria-label={t('模型管理')} title={t('模型管理')} onClick={onManageModels}
+          style={{ ...actionStyle, flex: '0 0 auto', padding: '1px 6px' }}>
+          <span className="codicon codicon-settings" style={{ fontSize: 12 }} />{t('管理')}
+        </button>
+      </div>
+      {openMenu === 'permission' && permissionError && (
+        <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 11, overflowWrap: 'anywhere' }}>{permissionError}</div>
+      )}
+      {openMenu === 'model' && modelsError && (
+        <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 11, overflowWrap: 'anywhere' }}>{modelsError}</div>
+      )}
+    </div>
+  );
+}

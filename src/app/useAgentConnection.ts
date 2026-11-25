@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { t } from '../i18n';
+import { getAgentHost, notifyAgentConfigChanged, onAgentConfigChanged } from '../lib/host/agentHost';
+import type { AgentReadout } from '../lib/host/desktop';
+import {
+  AGENT_PROVIDERS,
+  AgentProviderValidationError,
+  getAgentProvider,
+  normalizeBaseUrl,
+  resolveAgentProviderConfig,
+  type AgentProvider,
+} from './agentProviders';
+import type { AgentConnectionDraft } from './AgentConnectionConfig';
+
+interface UseAgentConnectionArgs {
+  agent: AgentReadout | null;
+  refresh(): Promise<void> | void;
+}
+
+const CONNECTION_PROVIDERS = AGENT_PROVIDERS.map((provider) => ({
+  id: provider.id,
+  label: provider.label,
+  url: provider.baseUrl,
+  custom: provider.id === 'custom',
+  models: provider.models,
+  description: provider.docsUrl,
+}));
+
+function currentProvider(agent: AgentReadout | null): AgentProvider | undefined {
+  if (agent?.backend === 'claude') return getAgentProvider('anthropic');
+  if (agent?.backend !== 'opencode' || !agent.baseUrl) return undefined;
+  const matched = AGENT_PROVIDERS.find((provider) => {
+    if (provider.id === 'custom') return false;
+    try {
+      return normalizeBaseUrl(provider.baseUrl, provider.id) === normalizeBaseUrl(agent.baseUrl!, provider.id);
+    } catch {
+      return false;
+    }
+  });
+  return matched ?? getAgentProvider('custom');
+}
+
+function draftFromAgent(agent: AgentReadout | null): AgentConnectionDraft {
+  const provider = currentProvider(agent);
+  const custom = agent?.backend === 'opencode' && !!agent.baseUrl && !provider;
+  return {
+    providerId: provider?.id ?? (custom ? 'custom' : ''),
+    baseUrl: agent?.baseUrl ?? '',
+    apiKey: null,
+    model: (agent?.model ?? '').replace(/^vv-custom\//, ''),
+  };
+}
+
+function validationMessage(error: unknown): string {
+  if (error instanceof AgentProviderValidationError) {
+    return Object.values(error.errors)[0] ?? error.message;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** opencode 没有 Claude 的六档语义；只把明确选择的默认/完全访问送到同一配置合并面。 */
+export async function configureOpencodePermission(mode: string): Promise<void> {
+  if (mode !== 'default' && mode !== 'bypassPermissions') {
+    throw new Error(t('未知权限（{mode}）', { mode }));
+  }
+  await (await getAgentHost()).configure('opencode', { permissionMode: mode });
+  notifyAgentConfigChanged();
+}
+
+export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
+  const [draft, setDraft] = useState<AgentConnectionDraft>(() => draftFromAgent(agent));
+  useEffect(() => { setDraft(draftFromAgent(agent)); }, [agent?.backend, agent?.baseUrl, agent?.model]);
+  useEffect(() => onAgentConfigChanged(() => {
+    void Promise.resolve().then(refresh).catch(() => {});
+  }), [refresh]);
+
+  const selectedProvider = getAgentProvider(draft.providerId);
+  const apiKeyPresent = useMemo(() => {
+    if (!agent?.apiKeyPresent || !selectedProvider) return false;
+    const activeProvider = currentProvider(agent);
+    return agent.backend === selectedProvider.defaultBackend && activeProvider?.id === selectedProvider.id;
+  }, [agent?.apiKeyPresent, agent?.backend, agent?.baseUrl, selectedProvider]);
+
+  const resolveDraft = useCallback((value: AgentConnectionDraft) => {
+    if (value.apiKey === null && !apiKeyPresent) throw new Error(t('请先填写 API key'));
+    if (value.apiKey === '') throw new Error(t('请先填写 API key'));
+    try {
+      return resolveAgentProviderConfig({
+        providerId: value.providerId,
+        baseUrl: value.baseUrl,
+        modelId: value.model,
+        apiKey: value.apiKey ?? '',
+      }, undefined, value.apiKey === null ? { emptyApiKey: 'preserve' } : undefined);
+    } catch (error) {
+      throw new Error(validationMessage(error));
+    }
+  }, [apiKeyPresent]);
+
+  const test = useCallback(async (value: AgentConnectionDraft): Promise<string> => {
+    const resolved = resolveDraft(value);
+    const result = await (await getAgentHost()).testConnection(resolved.backend, resolved.config);
+    if (!result.ok) throw new Error(result.message || t('连接测试失败'));
+    return result.message || t('连接可用');
+  }, [resolveDraft]);
+
+  const save = useCallback(async (value: AgentConnectionDraft): Promise<string> => {
+    let resolved: ReturnType<typeof resolveAgentProviderConfig>;
+    if (value.apiKey === null && !apiKeyPresent) throw new Error(t('请先填写 API key'));
+    try {
+      resolved = resolveAgentProviderConfig({
+        providerId: value.providerId,
+        baseUrl: value.baseUrl,
+        modelId: value.model,
+        apiKey: value.apiKey ?? '',
+      }, undefined, value.apiKey === null ? { emptyApiKey: 'preserve' } : value.apiKey === '' ? { emptyApiKey: 'clear' } : undefined);
+    } catch (error) {
+      throw new Error(validationMessage(error));
+    }
+    await (await getAgentHost()).configure(resolved.backend, resolved.config);
+    await refresh();
+    return t('已保存并启用（下一轮生效）');
+  }, [apiKeyPresent, refresh]);
+
+  return { draft, setDraft, apiKeyPresent, providers: CONNECTION_PROVIDERS, test, save };
+}

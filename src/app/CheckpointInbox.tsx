@@ -1,0 +1,124 @@
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
+import { t } from '../i18n';
+
+export interface CheckpointView {
+  id: number;
+  userOrdinal: number;
+  at: number;
+  prompt: string;
+  codeAvailable: boolean;
+  why: string | null;
+  sessionAlive: boolean;
+  /** sidecar 不在跑时会话档仍可点（Rust 现场拉起并续上 opencode 磁盘会话） */
+  sidecarUp?: boolean;
+}
+
+interface Props {
+  list: CheckpointView[] | null;
+  err: string | null;
+  busyId: number | null;
+  note: string | null;
+  onRewind: (id: number, mode: 'session' | 'code' | 'both') => void;
+  onClose: () => void;
+}
+
+function whenText(at: number): string {
+  if (!Number.isFinite(at) || at <= 0) return t('时间没记到');
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? t('时间没记到') : d.toLocaleString();
+}
+
+const cardStyle: CSSProperties = {
+  width: '100%', maxWidth: 680, boxSizing: 'border-box', margin: '8px 0 0', padding: '12px 14px',
+  background: 'var(--bg-elevated)', color: 'var(--text)', border: '1px solid var(--border)',
+  borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-md)',
+};
+
+const buttonStyle: CSSProperties = {
+  flex: '1 1 72px', minHeight: 26, padding: '2px 8px', fontSize: 11.5, fontFamily: 'inherit',
+  background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border)',
+  borderRadius: 'var(--radius-md)', cursor: 'pointer',
+};
+
+export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: Props) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const titleId = `checkpoint-title-${useId().replace(/:/g, '')}`;
+  useEffect(() => { rootRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, []);
+  const rows = list ?? [];
+  return (
+    <div
+      ref={rootRef}
+      data-vv-cp-inbox=""
+      role="region"
+      aria-labelledby={titleId}
+      style={cardStyle}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+        <span className="codicon codicon-history" aria-hidden="true" style={{ flex: 'none', color: 'var(--accent)' }} />
+        <h3 id={titleId} style={{ flex: '1 1 auto', minWidth: 0, margin: 0, fontSize: 'var(--fs-md)', fontWeight: 600 }}>{t('检查点回滚')}</h3>
+        <button type="button" data-vv-cp-close aria-label={t('收起')} onClick={onClose} style={{ ...buttonStyle, flex: 'none', minHeight: 24, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+          <span className="codicon codicon-chevron-up" aria-hidden="true" />{t('收起')}
+        </button>
+      </div>
+      <p style={{ margin: '6px 0 10px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', lineHeight: 1.5 }}>
+        {t('每条你发出的消息前自动记一颗：git 影子罩住代码面（agent 改的、bash 跑出来的都在网里），opencode 会话记住上下文。')}
+        {t('「仅会话」只退上下文、代码不动；「仅代码」只退文件、聊天不动；「两者」一起退。')}
+      </p>
+
+      {err && <p data-vv-cp-error="" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>{t('没能问出检查点名册：')}{err}</p>}
+      {!err && !list && (
+        <p data-vv-cp-loading="" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
+          <span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" />{t('正在问宿主名册…')}
+        </p>
+      )}
+      {list && rows.length === 0 && (
+        <p data-vv-cp-empty="" style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
+          {t('还没有检查点——opencode 后端下每发一条消息自动记一颗（其他后端不记；sidecar 没起时名册也读不出）。')}
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <div data-vv-cp-rows="" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflow: 'auto' }}>
+          {rows.map((c) => {
+            const canSession = c.userOrdinal >= 1 && (c.sidecarUp === false ? true : c.sessionAlive);
+            const canCode = c.codeAvailable;
+            const busy = busyId === c.id;
+            return (
+              <div key={c.id} data-vv-cp-row={String(c.id)} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 9px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--menu-bg)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0, fontSize: 11.5 }}>
+                  <b style={{ flex: 'none' }}>{t('第 {n} 号', { n: c.id })}</b>
+                  <span style={{ flex: 'none', color: 'var(--text-secondary)' }}>{c.userOrdinal >= 1 ? t('第 {n} 条消息前', { n: c.userOrdinal }) : t('保全')}</span>
+                  <span style={{ flex: '1 1 90px', minWidth: 0, color: 'var(--text-muted)', fontSize: 11 }}>{whenText(c.at)}</span>
+                  <span data-vv-cp-nocode={canCode ? undefined : ''} title={canCode ? undefined : c.why ?? t('原因没记下')} style={{ flex: 'none', color: canCode ? 'var(--success)' : 'var(--warning)', fontSize: 11 }}>{canCode ? t('代码✓') : t('无影子')}</span>
+                  <span data-vv-cp-dead={canSession ? undefined : ''} title={canSession ? undefined : t('属于上一个 opencode 会话（sidecar 重启过）')} style={{ flex: 'none', color: canSession ? 'var(--success)' : 'var(--text-muted)', fontSize: 11 }}>{canSession ? t('会话✓') : t('会话断')}</span>
+                </div>
+                <div title={c.prompt} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-secondary)', fontSize: 11.5 }}>
+                  {c.prompt || t('（话头没记下）')}
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button type="button" data-vv-cp-rewind={`${c.id}:session`} disabled={busyId !== null || !canSession}
+                    title={c.userOrdinal < 1 ? t('这颗是回滚前的自动保全（纯代码）——没有会话边界可退') : canSession ? t('只退会话上下文（代码一根汗毛不动）') : t('会话档不可退：sidecar 重启过，那颗会话随进程走了')}
+                    style={buttonStyle} onClick={() => onRewind(c.id, 'session')}>
+                    {busy ? t('回滚中…') : t('仅会话')}
+                  </button>
+                  <button type="button" data-vv-cp-rewind={`${c.id}:code`} disabled={busyId !== null || !canCode}
+                    title={canCode ? t('只退代码（聊天与上下文不动）') : `${t('代码档不可退：')}${c.why ?? t('原因没记下')}`}
+                    style={buttonStyle} onClick={() => onRewind(c.id, 'code')}>
+                    {busy ? t('回滚中…') : t('仅代码')}
+                  </button>
+                  <button type="button" data-vv-cp-rewind={`${c.id}:both`} disabled={busyId !== null || !(canSession && canCode)}
+                    title={canSession && canCode ? t('会话与代码一起退到这颗') : t('要两档都可退才能一起退')}
+                    style={buttonStyle} onClick={() => onRewind(c.id, 'both')}>
+                    {busy ? t('回滚中…') : t('两者')}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {note && <p data-vv-cp-note="" role="status" aria-live="polite" style={{ margin: '10px 0 0', overflowWrap: 'anywhere', color: note.startsWith('⚠') ? 'var(--danger)' : 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>{note}</p>}
+    </div>
+  );
+}
