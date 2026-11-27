@@ -218,7 +218,9 @@ describe('AgentConfig 映射', () => {
       npm: '@ai-sdk/openai-compatible',
       name: 'Custom API',
       options: { baseURL: 'https://gateway.example/v1', apiKey: TEST_KEY },
-      models: { 'vendor/model': { name: 'vendor/model' } },
+      // R575/R577 真机实锤：vv-custom 模型缺 `tool_call:true`＝网关侧不认工具调用，两颗真模型都把
+      // 调用打成正文文本。这颗是契约面，⛔ 再当可省字段，故随动钉住。
+      models: { 'vendor/model': { name: 'vendor/model', tool_call: true } },
     });
   });
 });
@@ -230,15 +232,18 @@ describe('buildOpencodeConfig：verilog 桥按 opencode V1 形状注册（mcpSer
     });
     expect(config.mcp?.['verilog-visualizer']).toEqual({
       type: 'local',
-      command: ['node', 'D:/app/mcp-server.cjs', '--project', 'D:/proj', '--pipe', 'vv-pipe-123'],
+      command: ['node', 'D:/app/mcp-server.cjs', '--facade', '--project', 'D:/proj', '--pipe', 'vv-pipe-123'],
       enabled: true,
+      // R577：请求帽必须宽过桥侧审批窗，否则人手审批必丢回包（-32001）；耦合关系由
+      // opencodeBridge.test.ts 现读 `mcp-server.cjs` 的窗口钉住，这里只钉形状与本值。
+      timeout: 660000,
     });
     expect('mcpServers' in config).toBe(false);
   });
 
   it('缺省无 --mcp-pipe＝command 不拼 --pipe', () => {
     const config = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: 'D:/app/mcp-server.cjs' });
-    expect((config.mcp?.['verilog-visualizer'] as { command: string[] }).command).toEqual(['node', 'D:/app/mcp-server.cjs', '--project', 'D:/proj']);
+    expect((config.mcp?.['verilog-visualizer'] as { command: string[] }).command).toEqual(['node', 'D:/app/mcp-server.cjs', '--facade', '--project', 'D:/proj']);
   });
 
   it('mcpBridge 缺席＝不注册任何 MCP（扩展壳/单窗照旧）', () => {

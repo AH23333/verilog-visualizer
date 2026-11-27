@@ -2172,7 +2172,7 @@ results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textT
 
 ### `sim.inputs` — Toggle the inputs panel
 
-Toggles the live canvas inputs panel between open and closed (flips, twice = back to the original; both the compile and sandbox canvases accept it). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+Toggle the active canvas input panel; twice restores it. Works on compile and sandbox canvases. This does not return inputs; use sim.snapshot. Broadcasts by default; a named canvas kind with none visible times out after 5000 ms with TOOL_TIMEOUT.
 
 ```json
 {
@@ -2249,7 +2249,7 @@ ok:true, payload:object
 
 ### `sim.setInputs` — Set sandbox simulation inputs
 
-Sets the sandbox circuit input pins to the given 0/1 values (validates the whole batch before a single update; unknown pins or non-0/1 values = the whole batch is rejected). path must be the currently open sandbox .djs (root-relative). Returns updated and the current inputs. Sandbox-only.
+Validate and set sandbox inputs as one batch. Prefer snapshot input ids; unique labels are accepted. Single-bit pins take 0/1; multi-bit pins (bits>1, e.g. NumEntry) also take an integer within 0..2^bits-1 or an equally wide 01 bit string. Unknown keys, duplicate labels, or invalid values reject the batch. path must be the currently open sandbox .djs (root-relative; open it with host.openDoc first). Returns updated and current inputs. Sandbox only.
 
 ```json
 {
@@ -2261,7 +2261,7 @@ Sets the sandbox circuit input pins to the given 0/1 values (validates the whole
     },
     "inputs": {
       "type": "object",
-      "description": "Pin-name to 0/1 mapping (e.g. {\"a\":1,\"b\":0}); unknown pins or illegal values reject the whole batch"
+      "description": "Map of input id or unique label to a value (for example {\"dev1\":1,\"en\":0}); id takes priority, duplicate labels require id. Single-bit pins take 0/1; multi-bit pins (bits>1) also take an integer within 0..2^bits-1 or an equally wide 01 bit string. Unknown keys or invalid values reject the entire batch."
     }
   },
   "required": [
@@ -2279,7 +2279,7 @@ updated:array, inputs:array
 
 ### `sim.snapshot` — Sandbox simulation snapshot
 
-Reads a snapshot of the current sandbox circuit simulation state (running/paused/speedMs/inputs/outputs/nets) without advancing the clock. path must be the currently open sandbox .djs (root-relative); a mismatch = BAD_ARGS. Sandbox-only: the compile canvas honestly refuses.
+Read the current sandbox simulation snapshot without advancing the clock. Inputs contain id/label/value. path must identify the currently open root-relative sandbox .djs; mismatch returns BAD_ARGS. Sandbox only.
 
 ```json
 {

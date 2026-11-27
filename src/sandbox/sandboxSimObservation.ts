@@ -1,7 +1,13 @@
 import type { IOHost, IOItem } from '../components/IOPanel';
 
 export type SandboxBit = 0 | 1;
-export type SandboxInputValues = Readonly<Record<string, SandboxBit>>;
+/**
+ * R578：一颗输入的取值。`0 | 1`＝老语义（多位端口＝整条全 0／全 1，⛔ 改）；
+ * 位宽 > 1 的端口另收「范围内的整数」与「01 位串」——真机实锤：4 位 NumEntry 端口
+ * 发 `a: 5` 被旧闸一句 `must be 0 or 1` 拒掉＝用户在面板里能敲的数，agent⛔ 敲不进。
+ */
+export type SandboxInputValue = SandboxBit | number | string;
+export type SandboxInputValues = Readonly<Record<string, SandboxInputValue>>;
 
 export interface SandboxWaveChannel {
   name: string;
@@ -16,6 +22,8 @@ export interface SandboxWaveSample {
 /** IOHost 的同一颗实例；只补一个精确写值入口，不另存输入状态。 */
 export interface SandboxIOHost extends IOHost {
   setInput(id: string, value: SandboxBit): void;
+  /** R578：多位端口整条写位串（owner＝SandboxCanvas 的 `sbWriteInputVec`，与 setInput 同芯）。 */
+  setInputVector(id: string, vector: string): void;
 }
 
 export interface SandboxCircuitDriver {
@@ -53,7 +61,8 @@ export interface SandboxSimSnapshot {
 }
 
 export interface SandboxSetInputsResult {
-  updated: Array<{ pin: string; value: SandboxBit }>;
+  /** `0 | 1`＝单位语义（多位端口＝整条全 0／全 1）；R578 起多位端口可回整条位串。 */
+  updated: Array<{ pin: string; value: SandboxBit | string }>;
   inputs: IOItem[];
 }
 
@@ -97,7 +106,7 @@ export function snapshotSandboxSimulation(host: SandboxSimObservationHost): Sand
   };
 }
 
-/** sim.setInputs：先整批校验，再精确写 0/1，并立即驱动同一个 digitaljs Circuit。 */
+/** sim.setInputs：先整批校验（R578 起含位宽），再精确写值，并立即驱动同一个 digitaljs Circuit。 */
 export function setSandboxSimulationInputs(
   host: SandboxSimObservationHost,
   inputs: SandboxInputValues,
@@ -107,26 +116,57 @@ export function setSandboxSimulationInputs(
   }
 
   const entries = Object.entries(inputs);
-  for (const [pin, value] of entries) {
-    if (value !== 0 && value !== 1) {
-      throw observationError(`Input "${pin}" must be 0 or 1; received ${String(value)}`);
-    }
-  }
-
+  // R578：位宽判据要跟「目标解析」用同一份名册（面板那份），所以 listInputs 提到校验之前——
+  // 它是读操作，⛔ 破坏「任何一颗不合格就一颗都不写」的原子性（写全在第二个循环）。
   const available = host.ioHost.listInputs();
   const knownPins = new Set(available.map((item) => item.id));
-  for (const [pin] of entries) {
-    if (!knownPins.has(pin)) throw observationError(`Unknown sandbox input pin "${pin}"`);
-  }
+  const resolvedTargets = new Set<string>();
+  const updated: Array<{ pin: string; value: SandboxBit | string }> = [];
+  for (const [pin, value] of entries) {
+    let target = pin;
+    let item = available.find((it) => it.id === target);
+    if (!knownPins.has(target)) {
+      const matches = available.filter((it) => it.label === pin);
+      if (matches.length > 1) {
+        throw observationError(`Ambiguous sandbox input label "${pin}"; use one of ids: ${matches.map((it) => it.id).join(', ')}`);
+      }
+      item = matches[0];
+      target = item?.id ?? '';
+      if (!target) {
+        throw observationError(`Unknown sandbox input pin "${pin}"; available ids: ${available.map((it) => it.id).join(', ') || '(none)'}`);
+      }
+    }
+    if (resolvedTargets.has(target)) throw observationError(`Duplicate sandbox input target "${target}"`);
+    resolvedTargets.add(target);
 
-  const updated = entries.map(([pin, value]) => ({ pin, value }));
+    // 0/1＝老语义原样保留（多位端口＝整条全 0／全 1），⛔ 借 R578 顺手改语义。
+    if (value === 0 || value === 1) { updated.push({ pin: target, value }); continue; }
+    const bits = Math.max(1, Math.trunc(Number((item as { bits?: unknown })?.bits ?? 1) || 1));
+    // 单位端口⛔ 收多位值——报错串沿用旧形逐字不动（p99「outside the 0/1 boundary」钉的就是它）。
+    if (bits <= 1) throw observationError(`Input "${pin}" must be 0 or 1; received ${String(value)}`);
+    const max = bits >= 31 ? Number.MAX_SAFE_INTEGER : (1 << bits) - 1;
+    const rangeHint = `Input "${pin}" (${bits} bits) 收 0..${max} 的整数或 ${bits} 位以内的 01 位串；received ${String(value)}`;
+    if (typeof value === 'number') {
+      if (!Number.isInteger(value) || value < 0 || value > max) throw observationError(rangeHint);
+      updated.push({ pin: target, value: value.toString(2).padStart(bits, '0') });
+      continue;
+    }
+    if (typeof value === 'string' && /^[01]+$/.test(value) && value.length <= bits) {
+      updated.push({ pin: target, value: value.padStart(bits, '0') });
+      continue;
+    }
+    throw observationError(rangeHint);
+  }
   if (updated.length === 0) return { updated, inputs: available };
 
   const circuit = requireCircuit(host);
   if (typeof circuit.updateGates !== 'function') {
     throw observationError('Sandbox simulation cannot update gates');
   }
-  for (const change of updated) host.ioHost.setInput(change.pin, change.value);
+  for (const change of updated) {
+    if (change.value === 0 || change.value === 1) host.ioHost.setInput(change.pin, change.value);
+    else host.ioHost.setInputVector(change.pin, change.value);   // R578：多位端口整条写
+  }
   circuit.updateGates();
   host.afterInputsChanged?.();
   return { updated, inputs: host.ioHost.listInputs() };

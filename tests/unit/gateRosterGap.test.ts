@@ -51,6 +51,7 @@ const EXEMPT: Record<string, string> = {
   'p95-doc-empty-real-gate': '真机活闸（P95 文档空态·真点击回归：欢迎页新建空文档→首用引导可见→「知道了」只收引导→命令面板再建空文档→引导重现→部件库真点 And→器件 +1 且引导自动隐）：自含真 exe＋真 WebView2＋CDP 口＋幂等清建 doc-empty-proj——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p96-ai-sandbox-roundtrip-real-gate': '真机活闸（P96 AI→沙盒往返·真点击回归：欢迎页 .v 卡→Yosys 编译→产品「复制到沙盒」→沙盒文档树真点 .djs→部件库真点 And→Ctrl+R 旋转→显式 DRC 真点运行取证→命令面板审计绑定→暂停/IO 真拨/单步→波形运行与冻结；mock 后端，所有写只经产品 UI/快捷键）：自含真 exe＋真 WebView2＋CDP 口＋幂等清建临时工程——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
   'p97-mcp-permissions-real-gate': '真机活闸（P97 MCP 权限·真模型审批回路：opencode「默认」权限下 fs.writeTextFile canary 走 MCP 桥审批浮卡→仅这次/本会话/拒绝三档结算；真 opencode 二进制＋真模型，⛔ 注入 fake host）：自含真 exe＋真 WebView2＋CDP 口＋真 sidecar——headless/CI 形⛔ 跑且跑批⛔ 真打模型；档头逐字写明「不进 run-all GATES」',
+  'p101-ai-closure-real-gate': '真机活闸（P101 AI 头号闭环·真实模型驱动逐段取证：`编译成图 → 复制到沙盒 → 二次编辑 → graph.drc → sim.setInputs/step/readWave → 结果回 AI 对话`；真 exe＋真 opencode＋真模型＋真鼠标键盘，run 步骤带真点审批浮卡与独立 CDP 连接收割环，另有 provider 替身臂只作结构证明 ⛔ 冒充真实模型）：⛔ 跑批⛔ 真打模型（花钱且依赖供应商网关在不在），档头逐字写明「不进 run-all GATES」',
   'r-ux-faces-live-gate': '真机活闸（R558 扫台三面真机起屏点验：真 Ctrl+, 开壳→真点键盘快捷键分类钮上屏＋判据读数／真右键统一树行弹 [data-context-menu]＋判据读数／真点 AI 坞钮一次＝状态翻面往返＋开态判据读数＋截图落 .tmpbuild/shots/live-*.png）：真 exe＋真 WebView2＋CDP 口＋幂等清建 uxfaces-proj——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
 };
 

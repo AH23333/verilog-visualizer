@@ -29,6 +29,9 @@ function makeHost() {
       setInput: vi.fn((id: string, value: SandboxBit) => {
         inputValues.set(id, String(value));
       }),
+      setInputVector: vi.fn((id: string, vector: string) => {
+        inputValues.set(id, vector);
+      }),
     },
     runningRef: { current: true },
     circuitRef: { current: { updateGates } },
@@ -42,6 +45,32 @@ function makeHost() {
     afterInputsChanged,
   };
   return { host, updateGates, afterInputsChanged };
+}
+
+/** R578 夹具：真机实锤的形状——4 位 NumEntry 端口 `a` ＋ 1 位 `sel`（bitmix.v 那一发）。 */
+function makeWideHost() {
+  const inputValues = new Map<string, string>([['a', 'xxxx'], ['sel', '0']]);
+  const updateGates = vi.fn();
+  const host: SandboxSimObservationHost = {
+    ioHost: {
+      listInputs: vi.fn(() => [
+        { id: 'a', label: 'A', type: 'NumEntry', value: inputValues.get('a') ?? 'x', bits: 4 },
+        { id: 'sel', label: 'SEL', type: 'Input', value: inputValues.get('sel') ?? 'x', bits: 1 },
+      ]),
+      listOutputs: vi.fn(() => [{ id: 'y', label: 'Y', type: 'NumDisplay', value: 'xxxx', bits: 4 }]),
+      toggleInput: vi.fn(),
+      toggleInputBit: vi.fn(),
+      setInput: vi.fn((id: string, value: SandboxBit) => { inputValues.set(id, String(value)); }),
+      setInputVector: vi.fn((id: string, vector: string) => { inputValues.set(id, vector); }),
+    },
+    runningRef: { current: true },
+    circuitRef: { current: { updateGates } },
+    getSpeedMs: vi.fn(() => 40),
+    waveGetChannels: vi.fn(() => [{ name: 'a', bits: 4 }, { name: 'y', bits: 4 }]),
+    waveGetValues: vi.fn(() => ({ a: '0101', y: '0001' })),
+    waveGetSample: vi.fn(() => ({ tick: 1, values: { a: '0101', y: '0001' } })),
+  };
+  return { host, updateGates, inputValues };
 }
 
 describe('sandbox sim observation adapter', () => {
@@ -59,6 +88,43 @@ describe('sandbox sim observation adapter', () => {
       { pin: 'b', value: 0 },
     ]);
     expect(result.inputs.map((item) => item.value)).toEqual(['1', '0']);
+  });
+
+  it('resolves unique labels to stable input ids', () => {
+    const { host, updateGates, afterInputsChanged } = makeHost();
+
+    const result = setSandboxSimulationInputs(host, { A: 1, B: 0 });
+
+    expect(host.ioHost.setInput).toHaveBeenNthCalledWith(1, 'a', 1);
+    expect(host.ioHost.setInput).toHaveBeenNthCalledWith(2, 'b', 0);
+    expect(updateGates).toHaveBeenCalledTimes(1);
+    expect(afterInputsChanged).toHaveBeenCalledTimes(1);
+    expect(result.updated).toEqual([
+      { pin: 'a', value: 1 },
+      { pin: 'b', value: 0 },
+    ]);
+  });
+
+  it('rejects an ambiguous label before mutating any input', () => {
+    const { host, updateGates } = makeHost();
+    host.ioHost.listInputs = vi.fn(() => [
+      { id: 'dev1', label: 'en', type: 'Button', value: '0', bits: 1 },
+      { id: 'dev2', label: 'en', type: 'Button', value: '0', bits: 1 },
+    ]);
+
+    expect(() => setSandboxSimulationInputs(host, { en: 1 }))
+      .toThrow('Ambiguous sandbox input label "en"');
+    expect(host.ioHost.setInput).not.toHaveBeenCalled();
+    expect(updateGates).not.toHaveBeenCalled();
+  });
+
+  it('rejects two keys that resolve to the same input before mutating', () => {
+    const { host, updateGates } = makeHost();
+
+    expect(() => setSandboxSimulationInputs(host, { a: 1, A: 0 }))
+      .toThrow('Duplicate sandbox input target "a"');
+    expect(host.ioHost.setInput).not.toHaveBeenCalled();
+    expect(updateGates).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown pin before mutating any input', () => {
@@ -79,6 +145,52 @@ describe('sandbox sim observation adapter', () => {
     }
     expect(host.ioHost.setInput).not.toHaveBeenCalled();
     expect(updateGates).not.toHaveBeenCalled();
+  });
+
+  // R578／真机实锤：GLM 在真窗里发 `sim.setInputs {a:5,b:3,sel:0}` 打 4 位按位混合器，被旧闸一句
+  // `Input "a" must be 0 or 1; received 5` 拒死——用户在面板里敲得进的数，agent⛔ 敲不进（仿真段断点）。
+  it('R578：多位端口（bits>1）收范围内整数＝按位宽展开写向量', () => {
+    const { host, updateGates, inputValues } = makeWideHost();
+
+    const result = setSandboxSimulationInputs(host, { a: 5, sel: 0 });
+
+    expect(host.ioHost.setInputVector).toHaveBeenCalledTimes(1);
+    expect(host.ioHost.setInputVector).toHaveBeenCalledWith('a', '0101');
+    expect(host.ioHost.setInput).toHaveBeenCalledWith('sel', 0);   // 单位端口老语义原样
+    expect(updateGates).toHaveBeenCalledTimes(1);
+    expect(result.updated).toEqual([{ pin: 'a', value: '0101' }, { pin: 'sel', value: 0 }]);
+    expect(inputValues.get('a')).toBe('0101');
+  });
+
+  it('R578：多位端口给 0/1 仍走老语义（整条全 0／全 1），⛔ 借修法偷改既有契约', () => {
+    const { host } = makeWideHost();
+
+    setSandboxSimulationInputs(host, { a: 1 });
+
+    expect(host.ioHost.setInput).toHaveBeenCalledWith('a', 1);
+    expect(host.ioHost.setInputVector).not.toHaveBeenCalled();
+  });
+
+  it('R578：多位端口收 01 位串（等长或更短补高位）', () => {
+    const { host } = makeWideHost();
+
+    const result = setSandboxSimulationInputs(host, { a: '1010' });
+    expect(result.updated).toEqual([{ pin: 'a', value: '1010' }]);
+
+    const short = setSandboxSimulationInputs(host, { a: '11' });
+    expect(short.updated).toEqual([{ pin: 'a', value: '0011' }]);
+  });
+
+  it('R578：越界值与非整数整批拒，⛔ 一颗都不写', () => {
+    const cases: Array<Record<string, unknown>> = [{ a: 16 }, { a: -1 }, { a: 1.5 }, { a: '10101' }, { a: 'zz' }, { a: 5, sel: 2 }];
+    for (const inputs of cases) {
+      const { host, updateGates } = makeWideHost();
+      expect(() => setSandboxSimulationInputs(host, inputs as never))
+        .toThrow(/收 0\.\.15 的整数|must be 0 or 1/);
+      expect(host.ioHost.setInputVector).not.toHaveBeenCalled();
+      expect(host.ioHost.setInput).not.toHaveBeenCalled();
+      expect(updateGates).not.toHaveBeenCalled();
+    }
   });
 
   it('snapshots paused state, speed, IO values and real internal-net samples', () => {

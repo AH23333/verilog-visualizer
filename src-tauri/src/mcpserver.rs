@@ -723,7 +723,7 @@ fn schema_sim_observation() -> Value {
 fn schema_sim_set_inputs() -> Value {
     json!({ "type": "object", "properties": {
         "path": { "type": "string", "description": "沙盒 .djs 根相对路径；必须等于当前打开文档" },
-        "inputs": { "type": "object", "description": "引脚名→0/1 的映射（如 {\"a\":1,\"b\":0}）；未知引脚或非法取值整批拒绝" },
+        "inputs": { "type": "object", "description": "输入 id 或唯一 label→取值的映射（如 {\"dev1\":1,\"en\":0}）；id 优先，重名 label 需改用 id；单位端口收 0/1，多位端口（bits>1）另收 0..2^bits-1 的整数或等长 01 位串；未知或非法取值整批拒绝" },
     } })
 }
 
@@ -1725,7 +1725,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.inputs",
         title: "切换输入面板",
-        description: "把活画布的输入面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "把活画布的输入面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。⚠ 这是界面开关，不返回输入清单；要读当前沙盒输入（id/label/value）请用 sim.snapshot。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",
@@ -1735,7 +1735,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.snapshot",
         title: "沙盒仿真快照",
-        description: "读当前沙盒电路的仿真状态快照（running/paused/speedMs/inputs/outputs/nets），不推进时钟。path 必须是当前打开的沙盒 .djs（根相对）；不一致＝BAD_ARGS。沙盒独有：编译画布诚实拒。",
+        description: "读当前沙盒电路的仿真状态快照（running/paused/speedMs/inputs/outputs/nets），不推进时钟。inputs 每项含 id/label/value；sim.setInputs 优先用 id，也接受唯一 label。path 必须是当前打开的沙盒 .djs（根相对）；不一致＝BAD_ARGS。沙盒独有：编译画布诚实拒。",
         returns: "running:bool, paused:bool, speedMs:number, inputs:array, outputs:array, nets:array",
         perm: "process",
         side_effects: "process",
@@ -1745,7 +1745,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.setInputs",
         title: "设定沙盒仿真输入",
-        description: "把沙盒电路的输入引脚设成给定 0/1（整批校验后一次更新；未知引脚或非 0/1＝整批拒绝）。path 必须是当前打开的沙盒 .djs（根相对）。返回 updated 与当前 inputs。沙盒独有。",
+        description: "把沙盒电路的输入引脚设成给定取值（整批校验后一次更新）。inputs 的键优先用 sim.snapshot 返回的 inputs[].id，也接受唯一 label；单位端口收 0/1，多位端口（bits>1，如 NumEntry）另收 0..2^bits-1 的整数或等长 01 位串；未知、重名或非法取值＝整批拒绝。path 必须是当前打开的沙盒 .djs（根相对，没开先 host.openDoc）。返回 updated 与当前 inputs。沙盒独有。",
         returns: "updated:array, inputs:array",
         perm: "process",
         side_effects: "process",

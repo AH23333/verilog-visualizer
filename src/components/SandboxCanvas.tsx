@@ -503,6 +503,32 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (typeof V?.make === 'function') return V.make(bits, isNaN(n) ? 0 : n);
     return null;
   };
+  /**
+   * R578：把「一位」或「多位位串」写进现有输入器件的 outputSignals——唯一写入口。
+   * 单字符（'0'/'1'）＝整条逐位复制（沿用老 setInput 语义：多位输入给 1＝全 1，⛔ 改行为）；
+   * 多位位串按位宽归一（`sbBitStr` 补/截，x→0）。setInput 与 setInputVector 都走这里，
+   * ⛔ 第二份写值实现。报错串沿用原形（`Unknown sandbox input pin` / `Unable to set sandbox input`）。
+   */
+  const sbWriteInputVec = (id: string, value: string): void => {
+    const p = paperRef.current;
+    const c = p?.model.getCell(id);
+    if (!c || !SB_IN_TYPES.includes(String(c.get('type')))) {
+      throw new Error(`Unknown sandbox input pin "${id}"`);
+    }
+    try {
+      const sigs = c.get('outputSignals') || {};
+      const v = sigs.out ?? Object.values(sigs)[0];
+      const V = (v as any)?.constructor;
+      if (!V) throw new Error('input has no output signal');
+      const bits = Number((v as any)?.bits ?? c.get('bits') ?? 1);
+      const bitStr = value.length === 1 ? value.repeat(bits) : sbBitStr(value, bits);
+      const nv = sbMakeVec(V, bits, bitStr);
+      if (!nv) throw new Error('input vector cannot be written');
+      c.set('outputSignals', { ...sigs, out: nv });
+    } catch (e) {
+      throw new Error(`Unable to set sandbox input "${id}": ${String((e as Error)?.message || e)}`);
+    }
+  };
   const ioHost = useMemo<SandboxIOHost>(() => ({
     listInputs: () => {
       const p = paperRef.current;
@@ -543,25 +569,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       return out;
     },
     /** 精确写 0/1；只改现有器件的 outputSignals，传播由观察适配层统一驱动一次。 */
-    setInput: (id: string, value: 0 | 1) => {
-      const p = paperRef.current;
-      const c = p?.model.getCell(id);
-      if (!c || !SB_IN_TYPES.includes(String(c.get('type')))) {
-        throw new Error(`Unknown sandbox input pin "${id}"`);
-      }
-      try {
-        const sigs = c.get('outputSignals') || {};
-        const v = sigs.out ?? Object.values(sigs)[0];
-        const V = (v as any)?.constructor;
-        if (!V) throw new Error('input has no output signal');
-        const bits = Number((v as any)?.bits ?? c.get('bits') ?? 1);
-        const nv = sbMakeVec(V, bits, String(value).repeat(bits));
-        if (!nv) throw new Error('input vector cannot be written');
-        c.set('outputSignals', { ...sigs, out: nv });
-      } catch (e) {
-        throw new Error(`Unable to set sandbox input "${id}": ${String((e as Error)?.message || e)}`);
-      }
-    },
+    setInput: (id: string, value: 0 | 1) => sbWriteInputVec(id, String(value)),
+    /** R578：多位输入（`bits > 1`，如 NumEntry 的 4 位端口）整条写位串——用户能在面板里输入的数值，
+     *  agent 那一发⛔ 只能给 0/1。归一与写值与 setInput 同芯（`sbWriteInputVec`）。 */
+    setInputVector: (id: string, vector: string) => sbWriteInputVec(id, vector),
     /**
      * 整条切换 0↔全1。⚠ R102 修 bug：老实现用 `String(v) === '1'` 判"当前是不是 1"，
      * 多位向量（如 "1010"）永远不等于 '1' ⇒ 每次点击都写 1 ⇒ **input 引脚只能开不能关**。
