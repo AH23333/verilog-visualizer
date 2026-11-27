@@ -22,7 +22,7 @@ class FakeWindow extends EventTarget {
 }
 (globalThis as { window?: unknown }).window = new FakeWindow();
 
-import { agentSessionId, getAgentHost, type AgentEvent } from '../../src/lib/host/agentHost';
+import { agentSessionId, getAgentHost, onAgentConfigChanged, type AgentEvent } from '../../src/lib/host/agentHost';
 import { rpc } from '../../src/lib/host/vscodeHost';
 
 const rpcMock = vi.mocked(rpc);
@@ -106,5 +106,31 @@ describe('agentHost.run：中断悬挂根＋空 sid error 定向（R497 P0-6）'
     ctrl.abort(); // 先 abort 后 run：abort 事件已派发，后挂监听永不触发（DOM 语义）
     await expect(host.run('hi', undefined, undefined, ctrl.signal), '当场 resolve（「停了」不是「失败了」）').resolves.toBeUndefined();
     expect(rpcMock, 'agentRun rpc 一枪未发（旧病：rpc 照发＝后端整轮无头执行）').not.toHaveBeenCalled();
+  });
+
+  it('⑥ configure 成功后通知同窗读取面刷新', async () => {
+    const host = await getAgentHost();
+    let refreshed = 0;
+    const off = onAgentConfigChanged(() => { refreshed++; });
+    try {
+      await host.configure('opencode', { model: 'persisted-model' });
+      expect(rpcMock).toHaveBeenCalledWith('agentConfig', { backend: 'opencode', config: { model: 'persisted-model' } });
+      expect(refreshed).toBe(1);
+    } finally {
+      off();
+    }
+  });
+
+  it('⑦ configure 失败时不广播假成功', async () => {
+    const host = await getAgentHost();
+    let refreshed = 0;
+    const off = onAgentConfigChanged(() => { refreshed++; });
+    rpcMock.mockRejectedValueOnce(new Error('save failed'));
+    try {
+      await expect(host.configure('opencode', { model: 'persisted-model' })).rejects.toThrow('save failed');
+      expect(refreshed).toBe(0);
+    } finally {
+      off();
+    }
   });
 });

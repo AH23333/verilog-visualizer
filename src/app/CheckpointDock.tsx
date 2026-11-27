@@ -29,7 +29,7 @@ type Runtime = ReturnType<typeof useLocalRuntime>;
 type CheckpointBinding = Pick<AiThreadSessionBinding, 'sessionMode' | 'ocSessionId'> & { localThreadId: string };
 type PendingRewind = { id: number; mode: Mode; timer: ReturnType<typeof setTimeout>; binding: CheckpointBinding };
 
-export function CheckpointDock({ runtime, onBusyChange }: { runtime: Runtime; onBusyChange(busy: boolean): void }) {
+export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { runtime: Runtime; onBusyChange(busy: boolean): void; blocked?: boolean }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<CheckpointView[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -89,6 +89,7 @@ export function CheckpointDock({ runtime, onBusyChange }: { runtime: Runtime; on
         setBusyId(null);
         onBusyChange(false);
         // 会话档：线程真截枝（模型记住的与屏幕看见的必须同一段——⛔ 两张皮）
+        let screenCut = true;
         if (typeof e.userOrdinal === 'number' && e.userOrdinal >= 1) {
           const out: TruncateOut = truncateAtUserOrdinal(runtime.thread.export(), e.userOrdinal);
           if (out.cut) {
@@ -97,10 +98,14 @@ export function CheckpointDock({ runtime, onBusyChange }: { runtime: Runtime; on
             // 属它的内部裁量⛔ 赌；全量重写一遍存档（赌输了＝刷新后剪掉的消息回魂）。
             // R497 36§1：saveNow async 化——void 前缀＝有意漂浮（root 解析完自会落盘）。
             void aiThreadStorage.saveNow(out.repo);
+          } else {
+            screenCut = false;
           }
         }
         if (e.codeError) {
           holdNote(`⚠ ${t('会话已回退，但代码面没盖回来：{msg}', { msg: e.codeError.slice(0, 200) })}`);
+        } else if (!screenCut) {
+          holdNote(`⚠ ${t('服务端会话已回退，但当前屏幕线程找不到第 {n} 条用户消息，未截枝；代码面按回执处理。', { n: e.userOrdinal ?? 0 })}`);
         } else if (e.code) {
           flashNote(t('已回滚到第 {id} 号检查点：会话退到第 {n} 条消息前；代码盖回 {r} 颗档、摘掉 {m} 颗新建档。', {
             id: p.id, n: e.userOrdinal ?? 0, r: e.code.restored, m: e.code.removed,
@@ -121,6 +126,10 @@ export function CheckpointDock({ runtime, onBusyChange }: { runtime: Runtime; on
   }, [runtime, pending, flashNote, holdNote, pull, onBusyChange]);
 
   const rewind = useCallback(async (id: number, mode: Mode) => {
+    if (blocked) {
+      holdNote(`⚠ ${t('回滚或分支处理中，请等当前操作落定。')}`);
+      return;
+    }
     // 在跑的那轮不许撞回滚（server 会以 SessionBusyError 拒——前端先拦一句人话，错误面更干净）
     if (runtime.thread.getState().isRunning) {
       holdNote(`⚠ ${t('这一轮还在跑——先等它收尾或按停止，再来回滚。')}`);
@@ -181,7 +190,7 @@ export function CheckpointDock({ runtime, onBusyChange }: { runtime: Runtime; on
       onBusyChange(false);
       holdNote(`⚠ ${String((e as Error)?.message || e)}`);
     }
-  }, [runtime, flashNote, holdNote, pull, bindingNow, onBusyChange]);
+  }, [runtime, flashNote, holdNote, pull, bindingNow, onBusyChange, blocked]);
 
   return (
     <>
@@ -189,12 +198,13 @@ export function CheckpointDock({ runtime, onBusyChange }: { runtime: Runtime; on
         type="button"
         data-workbench-ai-checkpoints
         aria-expanded={open}
+        disabled={blocked}
         onClick={openDialog}
-        title={t('检查点回滚：每条消息前自动记一颗（代码 git 影子＋会话上下文），三档回退')}
+        title={blocked ? t('回滚或分支处理中，请等当前操作落定。') : t('检查点回滚：每条消息前自动记一颗（代码 git 影子＋会话上下文），三档回退')}
         style={{
           flex: 'none', alignSelf: 'flex-end', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px',
           fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)',
-          border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
+          border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.45 : 1, fontFamily: 'inherit',
         }}
       >
         <span className="codicon codicon-history" style={{ fontSize: 12 }} />

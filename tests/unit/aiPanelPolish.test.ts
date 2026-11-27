@@ -50,3 +50,71 @@ describe('R514·F23：markdown 渲染恒定身份（components/containerProps �
     expect(aiCode).not.toMatch(/components=\{\{\s*h1:/);
   });
 });
+
+describe('消息复制与引用：公开 primitive＋稳定锚', () => {
+  const aiCode = stripComments(read('src/app/AIPanel.tsx'));
+  it('用户与助手消息都挂同一组紧凑操作，复制走 assistant-ui 原生实现', () => {
+    expect(aiCode.match(/<MessageActions \/>/g)?.length).toBe(2);
+    expect(aiCode).toContain('<ActionBarPrimitive.Copy');
+    expect(aiCode).toContain('data-workbench-ai-message-copy=""');
+    expect(aiCode).toContain('data-workbench-ai-message-quote=""');
+    expect(aiCode).toContain('aria-label={copyLabel}');
+  });
+  it('引用写入 composer 真状态；预览与移除按钮只用公开 primitive', () => {
+    expect(aiCode).toContain('runtime.thread.composer.setQuote(quote)');
+    expect(aiCode).toContain('<MessageQuoteContext.Provider value={setMessageQuote}>');
+    expect(aiCode).toContain('setQuote?.({ text, messageId })');
+    expect(aiCode).not.toContain('aui.composer.setQuote');
+    expect(aiCode).toContain('<ComposerPrimitive.Quote');
+    expect(aiCode).toContain('<ComposerPrimitive.QuoteText');
+    expect(aiCode).toContain('<ComposerPrimitive.QuoteDismiss');
+    expect(aiCode).toContain('data-workbench-ai-composer-quote=""');
+    expect(aiCode).toContain('data-workbench-ai-composer-quote-dismiss=""');
+    expect(aiCode).toContain('WebkitLineClamp: 3');
+    expect(aiCode).toContain("aria-label={t('移除引用')}");
+  });
+  it('历史用户消息显示自己的上下文附件，adapter 只从最后一条用户消息读取 refs', () => {
+    expect(aiCode).toContain('<MessagePrimitive.Attachments>{renderMessageContextAttachment}</MessagePrimitive.Attachments>');
+    expect(aiCode).toContain('data-workbench-ai-message-attachment={ref.path}');
+    expect(aiCode).toContain('const refs = lastUserAttachments(messages);');
+  });
+  it('后端 revert/fork 对齐前不暴露原生 Edit/Reload 假分叉', () => {
+    expect(aiCode).not.toContain('ActionBarPrimitive.Edit');
+    expect(aiCode).not.toContain('ActionBarPrimitive.Reload');
+  });
+});
+
+describe('消息编辑与重新生成：先 fork 后截本地历史（#90）', () => {
+  const aiCode = stripComments(read('src/app/AIPanel.tsx'));
+  it('OpenCode 分支请求带完整身份，落定后才截枝、绑定并重跑', () => {
+    expect(aiCode).toContain("desktopInvoke<string>('agent_oc_branch'");
+    expect(aiCode).toContain('branchEventBelongsToRequest(e, request, \'branched\')');
+    expect(aiCode).toContain('truncateAtUserOrdinal(repo, request.userOrdinal)');
+    expect(aiCode).toContain('aiThreadStorage.bindOcSession(request.localThreadId, request.binding, newOcSessionId, out.repo)');
+    expect(aiCode).toContain('runtime.thread.import(out.repo)');
+    expect(aiCode).toContain('runtime.thread.append(appendMessage)');
+    expect(aiCode).toContain('branchAppendMessage(source, request.text, out.repo.headId ?? null)');
+    expect(aiCode).toContain('regenerationTarget(repo, messageId)');
+  });
+  it('迟到 invoke 失败不能覆盖已收到的 branched 成功回执', () => {
+    expect(aiCode).toContain('request.settled = true;');
+    expect(aiCode).toContain('if (request?.settled) return;');
+  });
+  it('用户编辑与助手重新生成有独立锚；编辑框 Enter 保存、Shift+Enter 换行、IME 不截', () => {
+    expect(aiCode).toContain('data-workbench-ai-message-edit=""');
+    expect(aiCode).toContain('data-workbench-ai-message-regenerate=""');
+    expect(aiCode).toContain('data-workbench-ai-message-edit-editor=""');
+    expect(aiCode).toContain('data-workbench-ai-message-edit-save=""');
+    expect(aiCode).toContain('data-workbench-ai-message-edit-cancel=""');
+    expect(aiCode).toContain("if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;");
+    expect(aiCode).toContain("if (e.key === 'Enter' && !e.shiftKey)");
+    expect(aiCode).toContain('onClick={() => branch.regenerate(messageId)}');
+  });
+  it('分支、回滚、切换与未发送附件都锁住冲突操作，且明确不会回滚代码文件', () => {
+    expect(aiCode).toContain('const mutationBusy = threadBusy || checkpointBusy || branchBusy;');
+    expect(aiCode).toContain('blocked={branchBusy}');
+    expect(aiCode).toContain("t('请先移除输入框下方尚未发送的附件，再编辑或重新生成。')");
+    expect(aiCode).toContain("t('保存后会从这条消息前新建分支并重新生成；代码文件不会回滚。')");
+    expect(aiCode).toContain('<MessageBranchContext.Provider value={messageBranch}>');
+  });
+});

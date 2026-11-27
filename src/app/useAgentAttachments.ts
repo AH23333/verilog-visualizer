@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Attachment, CompleteAttachment, CreateAttachment } from '@assistant-ui/react';
 import { t } from '../i18n';
 import { bridgeChildrenOf } from '../lib/host/desktop';
 import { integrityDirHit } from '../../shared/projectScan';
@@ -11,6 +12,17 @@ export interface AgentAttachment {
 }
 
 const ATTACHMENT_LIMIT = 20;
+const CONTEXT_ATTACHMENT_TYPE = 'agent-context';
+const CONTEXT_PART_NAME = 'agent-context';
+
+interface AgentAttachmentComposer {
+  getState(): { attachments: readonly Attachment[] };
+  addAttachment(attachment: CreateAttachment): Promise<void>;
+  getAttachmentByIndex(index: number): { remove(): Promise<void> };
+  clearAttachments(): Promise<void>;
+  subscribe(callback: () => void): () => void;
+}
+
 const CREDENTIAL_NAMES = new Set([
   '.env', '.envrc', '.npmrc', '.pypirc', '.netrc', '.git-credentials', '.gitconfig',
   'credentials', 'credentials.json', 'application_default_credentials.json',
@@ -52,6 +64,29 @@ function sameRel(a: string, b: string): boolean {
   return a.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '') === b.replace(/^\.\//, '').replace(/\/+$/, '');
 }
 
+export function createAgentContextAttachment(attachment: AgentAttachment): Omit<CompleteAttachment, 'status'> {
+  return {
+    id: `agent-context:${attachment.path}`,
+    type: CONTEXT_ATTACHMENT_TYPE,
+    name: attachment.path,
+    contentType: 'application/vnd.verilog-visualizer.context+json',
+    content: [{ type: 'data', name: CONTEXT_PART_NAME, data: { path: attachment.path, kind: attachment.kind } }],
+  };
+}
+
+export function readAgentContextAttachment(attachment: Attachment): AgentAttachment | null {
+  if (attachment.type !== CONTEXT_ATTACHMENT_TYPE || attachment.status.type !== 'complete') return null;
+  const content = attachment.content;
+  if (!content) return null;
+  const part = content.find((p) => p.type === 'data' && p.name === CONTEXT_PART_NAME);
+  if (!part || part.type !== 'data') return null;
+  const data: unknown = part.data;
+  if (!data || typeof data !== 'object' || !('path' in data) || !('kind' in data)) return null;
+  if (typeof data.path !== 'string' || (data.kind !== 'file' && data.kind !== 'dir')) return null;
+  const checked = checkPath(data.path);
+  return checked.ok ? { path: checked.path, kind: data.kind } : null;
+}
+
 async function attachmentKind(path: string): Promise<AgentAttachment['kind'] | null> {
   const cut = path.lastIndexOf('/');
   const parent = cut < 0 ? '' : path.slice(0, cut);
@@ -61,36 +96,39 @@ async function attachmentKind(path: string): Promise<AgentAttachment['kind'] | n
   return null;
 }
 
-/**
- * Composer 的显式上下文附件。文件走现有 quick-open 走树 + showPick；路径走现有 showInput，
- * 落库前统一根相对化、去重并挡住凭据/仓库内部目录。最多 20 颗，发送时由 adapter 快照消费。
- */
-export function useAgentAttachments(): {
+/** Composer 的标准外部附件；随用户消息持久化，adapter 只读目标消息，不碰输入框临时状态。 */
+export function useAgentAttachments(composer?: AgentAttachmentComposer): {
   attachments: AgentAttachment[];
   addFile(): Promise<void>;
   addPath(): Promise<void>;
-  remove(path: string): void;
-  clear(): void;
+  remove(path: string): Promise<void>;
+  clear(): Promise<void>;
   error: string | null;
 } {
-  const [attachments, setAttachments] = useState<AgentAttachment[]>([]);
+  const [localAttachments, setLocalAttachments] = useState<readonly CompleteAttachment[]>([]);
+  const [, setComposerVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const attachmentsRef = useRef<AgentAttachment[]>([]);
   const pendingRef = useRef(false);
   const aliveRef = useRef(true);
 
   useEffect(() => {
     aliveRef.current = true;
-    return () => { aliveRef.current = false; pendingRef.current = false; };
-  }, []);
+    if (!composer) return () => { aliveRef.current = false; pendingRef.current = false; };
+    const unsubscribe = composer.subscribe(() => setComposerVersion((version) => version + 1));
+    return () => { aliveRef.current = false; pendingRef.current = false; unsubscribe(); };
+  }, [composer]);
 
-  const commit = useCallback((next: AgentAttachment[]): void => {
-    attachmentsRef.current = next;
-    setAttachments(next);
-  }, []);
+  const sourceAttachments = composer?.getState().attachments ?? localAttachments;
+  const attachments = sourceAttachments.flatMap((attachment) => {
+    const ref = readAgentContextAttachment(attachment);
+    return ref ? [ref] : [];
+  });
 
-  const append = useCallback((attachment: AgentAttachment): void => {
-    const current = attachmentsRef.current;
+  const append = useCallback(async (attachment: AgentAttachment): Promise<void> => {
+    const current = sourceAttachments.flatMap((item) => {
+      const ref = readAgentContextAttachment(item);
+      return ref ? [ref] : [];
+    });
     if (current.some((a) => a.path === attachment.path)) {
       setError(t('这个路径已经在上下文里了。'));
       return;
@@ -99,9 +137,14 @@ export function useAgentAttachments(): {
       setError(t('最多只能添加 20 个文件或路径。'));
       return;
     }
-    commit([...current, attachment]);
-    setError(null);
-  }, [commit]);
+    try {
+      if (composer) await composer.addAttachment(createAgentContextAttachment(attachment));
+      else setLocalAttachments((items) => [...items, { ...createAgentContextAttachment(attachment), status: { type: 'complete' } }]);
+      if (aliveRef.current) setError(null);
+    } catch (err) {
+      if (aliveRef.current) setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [composer, sourceAttachments]);
 
   const addFile = useCallback(async (): Promise<void> => {
     if (pendingRef.current) { setError(t('已有文件或路径选择正在进行，请先完成或取消。')); return; }
@@ -125,7 +168,7 @@ export function useAgentAttachments(): {
       if (!aliveRef.current || !picked) return;
       const checked = checkPath(picked.id);
       if (!checked.ok) { setError(checked.error); return; }
-      append({ path: checked.path, kind: 'file' });
+      await append({ path: checked.path, kind: 'file' });
     } catch (err) {
       if (aliveRef.current) setError(t('无法读取工程文件清单：{msg}', { msg: String((err as Error)?.message || err).slice(0, 180) }));
     } finally {
@@ -161,22 +204,34 @@ export function useAgentAttachments(): {
       }
       if (!aliveRef.current) return;
       if (!kind) { setError(t('路径不存在：{path}', { path: checked.path })); return; }
-      append({ path: checked.path, kind });
+      await append({ path: checked.path, kind });
     } finally {
       pendingRef.current = false;
     }
   }, [append]);
 
-  const remove = useCallback((path: string): void => {
-    commit(attachmentsRef.current.filter((a) => a.path !== path));
-    setError(null);
-  }, [commit]);
+  const remove = useCallback(async (path: string): Promise<void> => {
+    const index = sourceAttachments.findIndex((attachment) => readAgentContextAttachment(attachment)?.path === path);
+    if (index < 0) return;
+    try {
+      if (composer) await composer.getAttachmentByIndex(index).remove();
+      else setLocalAttachments((items) => items.filter((_, itemIndex) => itemIndex !== index));
+      if (aliveRef.current) setError(null);
+    } catch (err) {
+      if (aliveRef.current) setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [composer, sourceAttachments]);
 
-  const clear = useCallback((): void => {
-    if (attachmentsRef.current.length === 0) return;
-    commit([]);
-    setError(null);
-  }, [commit]);
+  const clear = useCallback(async (): Promise<void> => {
+    if (attachments.length === 0) return;
+    try {
+      if (composer) await composer.clearAttachments();
+      else setLocalAttachments([]);
+      if (aliveRef.current) setError(null);
+    } catch (err) {
+      if (aliveRef.current) setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [attachments, composer]);
 
   return { attachments, addFile, addPath, remove, clear, error };
 }

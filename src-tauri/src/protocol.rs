@@ -12764,6 +12764,22 @@ mod write_tests {
         let nested_bad = check_arg_types("agentConfig", &json!({ "config": 42 })).unwrap_err();
         assert!(nested_bad.contains("实参类型不合：config（"), "config 自己型不合就该报它这一层，交回的是：{nested_bad}");
         assert!(!nested_bad.contains("config.model"), "一颗自己已经型不合＝⛔ 再往里钻（一次只说真正坏的那一层，两壳同一句话）");
+        let nullable_agent = json!({
+            "backend": "opencode",
+            "config": { "model": null, "apiKey": null, "baseUrl": null, "permissionMode": null }
+        });
+        assert!(check_arg_types("agentConfig", &nullable_agent).is_ok(), "agentConfig 的显式 null＝清除／恢复默认，形状闸⛔ 误拒");
+        for (key, bad) in [
+            ("model", json!(7)),
+            ("apiKey", json!(false)),
+            ("baseUrl", json!([])),
+            ("permissionMode", json!({})),
+        ] {
+            let mut args = json!({ "backend": "opencode", "config": {} });
+            args["config"][key] = bad;
+            let error = check_arg_types("agentConfig", &args).unwrap_err();
+            assert!(error.contains(&format!("config.{key}")), "agentConfig.{key} 的坏形状没被点名：{error}");
+        }
         assert!(check_arg_types("openDoc", &json!({ "path": "a.djs", "whatever": 7 })).is_ok(), "未知字段容忍＝协议正当语义");
         // 接线：闸必须长在 gate_rpc 上（判据写了⛔ 有人调＝名册 814／793 那一族）。扫描域⛔ 含测试模块。
         let production = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("").to_string();

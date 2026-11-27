@@ -330,8 +330,8 @@ export function AgentConnectionConfig({
           spellCheck={false}
           placeholder={apiKeyPresent
             ? t('已设（留空提交＝不动；清空请点右侧「清除」）')
-            : t('sk-…（只在本窗口内存，⛔ 写盘）')}
-          title={t('所选服务的 API key——只驻留当前窗口内存，不写入工程、日志或状态。')}
+            : t('sk-…（保存到系统安全凭据存储，⛔ 写工程）')}
+          title={t('所选服务的 API key——仅保存到系统安全凭据存储，不写入工程、日志或状态。')}
           onChange={(event) => updateDraft({ ...draft, apiKey: event.target.value })}
           style={controlStyle}
         />

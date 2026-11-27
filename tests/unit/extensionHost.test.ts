@@ -3199,10 +3199,24 @@ describe('R146/R147 绑定完整性（配置不齐＝可见、可一键写全、
       'D:/p/adder.v': 'module adder; endmodule',                 // 同名旧档：⛔ 再自动兜底
       'D:/p/.verilogviz.json': JSON.stringify({ circuits: [], bindings: {} }),
     } });
+    vscode.state.workspace.trusted = false;
     await vscode.commands.executeCommand('verilogViz.compileAndShow', vscode.Uri.file('D:/p/top.v'));
     const job2 = [...vscode.state.panels[0].messageLog].reverse().find((m: any) => m.vvh === 'push' && m.op === 'compile');
     expect((job2?.files || []).map((f: any) => f.name)).not.toContain('adder.v');     // 未录＝断供
     expect(vscode.state.errorMessages.some((m: string) => m.includes('未录入绑定配置'))).toBe(true);
+  });
+
+  it('R152 受信任工作区：编译自动补齐同名绑定并入闭包', async () => {
+    await boot({ folders: ['D:/p'], seed: {
+      'D:/p/top.v': 'module top; adder a1(); endmodule',
+      'D:/p/adder.v': 'module adder; endmodule',
+    } });
+    vscode.state.workspace.trusted = true;
+    await vscode.commands.executeCommand('verilogViz.compileAndShow', vscode.Uri.file('D:/p/top.v'));
+    const job = [...vscode.state.panels[0].messageLog].reverse().find((m: any) => m.vvh === 'push' && m.op === 'compile');
+    expect((job?.files || []).map((f: any) => f.name)).toContain('adder.v');
+    expect(String(job?.bindingErrors || [])).not.toContain('[BINDING_MISSING]');
+    expect(metaOf('D:/p/.verilogviz.json').bindings['top.v::adder']).toBe('adder.v');
   });
 
   it('R173：[BINDING_MISSING] 那句先说两壳都在的路，"右键"那颗标清只有 VS Code 有', async () => {
@@ -3214,6 +3228,7 @@ describe('R146/R147 绑定完整性（配置不齐＝可见、可一键写全、
       'D:/p/adder.v': 'module adder; endmodule',
       'D:/p/.verilogviz.json': JSON.stringify({ circuits: [], bindings: {} }),
     } });
+    vscode.state.workspace.trusted = false;
     await vscode.commands.executeCommand('verilogViz.compileAndShow', vscode.Uri.file('D:/p/top.v'));
     const msg = vscode.state.errorMessages.find((m: string) => m.includes('[BINDING_MISSING]')) || '';
     expect(msg, '宿主没把这句交给画布（上一格的证人响还是这句改坏了？）').toContain('未录入绑定配置');
@@ -5491,6 +5506,7 @@ describe('R160 批次四 四-4：错误契约 v2 九码满表 + project.doctor �
       'D:/p/top.v': 'module top; adder u1(); endmodule',
       'D:/p/adder.v': 'module adder; endmodule',
     } });
+    vscode.state.workspace.trusted = false;
     await vscode.commands.executeCommand('verilogViz.compileAndShow', { label: 'top.v', desc: '', uri: vscode.Uri.file('D:/p/top.v'), kind: 'file' });
     const r = await call('project.doctor', { probe: 'fs.copyPath' });
     expect(String(r.closure.entry)).toContain('top.v');

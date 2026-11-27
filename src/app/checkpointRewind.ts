@@ -10,7 +10,7 @@
  * 分支尖。本面板无分支 UI（线性线程），但实现按树走：从 head 回溯出当前链数用户消息，
  * 切掉目标及其**后代**（不动其它分支——有也是别人的现场），head 回指切点的父。
  */
-import type { ExportedMessageRepository } from '@assistant-ui/react';
+import type { ExportedMessageRepository, ThreadUserMessage } from '@assistant-ui/react';
 
 export interface TruncateOut {
   repo: ExportedMessageRepository;
@@ -82,4 +82,84 @@ export function userMessageCount(repo: ExportedMessageRepository): number {
     cur = it.parentId;
   }
   return n;
+}
+
+function headChain(repo: ExportedMessageRepository): ExportedMessageRepository['messages'] {
+  const byId = new Map(repo.messages.map((it) => [it.message.id, it] as const));
+  const chain: ExportedMessageRepository['messages'] = [];
+  for (let cur = repo.headId ?? null; cur; ) {
+    const it = byId.get(cur);
+    if (!it) break;
+    chain.unshift(it);
+    cur = it.parentId;
+  }
+  return chain;
+}
+
+/** 当前分支上这颗用户消息的 1 基序号；侧支或找不到＝null（⛔ 拿全树顺序冒充模型历史）。 */
+export function userOrdinalForMessage(repo: ExportedMessageRepository, messageId: string): number | null {
+  let ordinal = 0;
+  for (const it of headChain(repo)) {
+    if (it.message.role !== 'user') continue;
+    ordinal += 1;
+    if (it.message.id === messageId) return ordinal;
+  }
+  return null;
+}
+
+/** 重新生成一颗助手消息＝重跑它前面最近的那颗用户消息；不是把助手自己当 prompt。 */
+export function regenerationTarget(repo: ExportedMessageRepository, assistantMessageId: string): { messageId: string; ordinal: number } | null {
+  const chain = headChain(repo);
+  const at = chain.findIndex((it) => it.message.id === assistantMessageId);
+  if (at < 0 || chain[at]?.message.role !== 'assistant') return null;
+  let ordinal = 0;
+  for (const it of chain.slice(0, at + 1)) if (it.message.role === 'user') ordinal += 1;
+  for (let i = at - 1; i >= 0; i -= 1) {
+    if (chain[i]?.message.role !== 'user') continue;
+    return { messageId: chain[i]!.message.id, ordinal };
+  }
+  return null;
+}
+
+/** 边界 fork 后重跑目标用户消息：只换文本与父链，附件和引用元数据原样随消息带走。 */
+export function branchAppendMessage(source: ThreadUserMessage, text: string, parentId: string | null) {
+  const { id: _oldId, ...message } = source;
+  return {
+    ...message,
+    content: [{ type: 'text' as const, text }],
+    createdAt: new Date(),
+    parentId,
+    sourceId: source.id,
+    runConfig: undefined,
+    startRun: true,
+  };
+}
+
+export interface BranchRequestIdentity {
+  sessionId: string;
+  localThreadId: string;
+  ocSessionId: string;
+  userOrdinal: number;
+}
+
+/** 分支落定/失败只认发起那一枪；少一个身份字段都不收（迟到事件⛔ 截新线程）。 */
+export function branchEventBelongsToRequest(
+  event: { type?: string; context?: string; sessionId?: string; localThreadId?: string; ocSessionId?: string; userOrdinal?: number; newOcSessionId?: string },
+  request: BranchRequestIdentity,
+  kind: 'branched' | 'error',
+): boolean {
+  if (kind === 'branched') {
+    return event.type === 'branched'
+      && typeof event.newOcSessionId === 'string' && event.newOcSessionId.length > 0
+      && event.sessionId === request.sessionId
+      && event.localThreadId === request.localThreadId
+      && event.ocSessionId === request.ocSessionId
+      && event.userOrdinal === request.userOrdinal;
+  }
+  return event.type === 'error'
+    && event.context === 'branch'
+    && event.sessionId === request.sessionId
+    && event.localThreadId === request.localThreadId
+    && event.ocSessionId === request.ocSessionId
+    && event.userOrdinal === request.userOrdinal;
 }

@@ -689,7 +689,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rsAgent, 'run() ⛔ 走那颗折好的出口＝那颗键写在设置里而起的还是 mock').toContain('let cfg = effective_with(picked.clone(), &cwd);');
     // R309（安全）同批加的一根针：放开姿态＋本窗口⛔ 亲手选过＝不起进程。判据函数存在而⛔ 被 run() 调＝
     // 那颗闸是画的（R296 那一族「声明得出／⛔ 生产者」），所以钉**调用点**而⛔ 只钉定义。
-    expect(rsAgent, '桌面那颗「放开姿态要先在场点头」⛔ 接在 run() 上＝判据白写').toContain('if ungated_without_consent(&picked, &cfg) {');
+    expect(rsAgent, '桌面那颗「放开姿态要先在场点头」⛔ 接在 run() 上＝判据白写').toContain('if ungated_without_consent(&window_picked, &cfg) {');
     // R310／#199：账上那一行「这一轮给了多大面」桌面侧同形状。钉的是**四颗键的字面**＋**调用点**
     // （只钉函数定义＝那行可以白定义着没人落账，R296 那一族「声明得出／⛔ 生产者」在这里的第二副脸）。
     expect(rsAgent, '桌面的姿态串缺键＝两壳账本并读时对不上（四颗在前）').toContain(

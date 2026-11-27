@@ -78,6 +78,34 @@ function awaitPositions(sf: ts.SourceFile): Map<string, number[]> {
   return m;
 }
 
+/** 只认语句表里的紧邻下一句；getChildren 的 token/语法节点顺序⛔ 冒充兄弟句。 */
+function immediateCatchHandles(
+  declaration: ts.VariableDeclaration,
+  name: string,
+  firstLaterAwait: number,
+): boolean {
+  const declarationList = declaration.parent;
+  const statement = declarationList.parent;
+  if (!ts.isVariableStatement(statement) || statement.declarationList !== declarationList
+    || statement.declarationList.declarations.length !== 1) return false;
+  const parent = statement.parent;
+  const statements = ts.isSourceFile(parent) || ts.isBlock(parent) || ts.isModuleBlock(parent)
+    || ts.isCaseClause(parent) || ts.isDefaultClause(parent)
+    ? parent.statements : undefined;
+  if (!statements) return false;
+  const index = statements.indexOf(statement);
+  const next = index >= 0 ? statements[index + 1] : undefined;
+  if (!next || !ts.isExpressionStatement(next) || !ts.isVoidExpression(next.expression)) return false;
+  const call = next.expression.expression;
+  return ts.isCallExpression(call)
+    && call.arguments.length === 1
+    && ts.isPropertyAccessExpression(call.expression)
+    && call.expression.name.text === 'catch'
+    && ts.isIdentifier(call.expression.expression)
+    && call.expression.expression.text === name
+    && next.getEnd() < firstLaterAwait;
+}
+
 type Row = { where: string; why: string };
 function census(src: string, tag: string): { hits: Row[]; outOfScope: Row[] } {
   const sf = ts.createSourceFile(tag, src, ts.ScriptTarget.Latest, true);
@@ -88,10 +116,13 @@ function census(src: string, tag: string): { hits: Row[]; outOfScope: Row[] } {
     if (ts.isVariableDeclaration(n) && n.initializer && ts.isIdentifier(n.name)) {
       const name = n.name.text, init = n.initializer, pos = n.getStart(sf);
       const line = sf.getLineAndCharacterOfPosition(pos).line + 1;
-      if ((awaits.get(name) ?? []).some((p) => p > pos)) {
+      const laterAwaits = (awaits.get(name) ?? []).filter((p) => p > n.getEnd());
+      const firstLaterAwait = laterAwaits.length === 0 ? undefined : Math.min(...laterAwaits);
+      if (firstLaterAwait !== undefined) {
         const sh = chainShape(init, sf);
-        if (!sh.handled && sh.bareThen) hits.push({ where: `${tag}:${name}@${line}`, why: '创建时 `.then` 只交成功分支・之后才 await' });
-        else if (!sh.handled && !sh.bareThen && ts.isCallExpression(init)) {
+        const separateCatchHandled = immediateCatchHandles(n, name, firstLaterAwait);
+        if (!sh.handled && !separateCatchHandled && sh.bareThen) hits.push({ where: `${tag}:${name}@${line}`, why: '创建时 `.then` 只交成功分支・之后才 await' });
+        else if (!sh.handled && !separateCatchHandled && !sh.bareThen && ts.isCallExpression(init)) {
           const callee = ts.isPropertyAccessExpression(init.expression) ? init.expression.name.text
             : ts.isIdentifier(init.expression) ? init.expression.text : '';
           if (aSet.has(callee)) hits.push({ where: `${tag}:${name}@${line}`, why: `由同文件 async 函数 ${callee}() 创建・创建时⛔ 失败分支・之后才 await` });
@@ -105,7 +136,7 @@ function census(src: string, tag: string): { hits: Row[]; outOfScope: Row[] } {
   return { hits, outOfScope };
 }
 
-// ── 三颗夹具：坏形必被抓住（正件），两种合规形⛔ 许被误报（反件）──
+// ── 六颗夹具：坏形必被抓住（正件），合规形⛔ 许被误报（反件）──
 const FIX_BAD = `
 async function runGit(a: string[]) { return 1; }
 async function probeRollback() {
@@ -130,6 +161,31 @@ async function probeRollback() {
   const head = await runGit(['rev-parse', 'HEAD']);
   return head;
 }`;
+const FIX_OK_SEPARATE_CATCH = `
+async function runGit(a: string[]) { return 1; }
+async function probeRollback() {
+  const headP = runGit(['rev-parse', 'HEAD']);
+  void headP.catch(() => '');
+  const head = await headP;
+  return head;
+}`;
+const FIX_BAD_LATE_CATCH = `
+async function runGit(a: string[]) { return 1; }
+async function probeRollback() {
+  const headP = runGit(['rev-parse', 'HEAD']);
+  const head = await headP;
+  void headP.catch(() => '');
+  return head;
+}`;
+const FIX_BAD_SEPARATED_CATCH = `
+async function runGit(a: string[]) { return 1; }
+async function probeRollback() {
+  const headP = runGit(['rev-parse', 'HEAD']);
+  const marker = 1;
+  void headP.catch(() => '');
+  const head = await headP;
+  return head + marker;
+}`;
 
 describe('R313／#196：promise「先创建、后才 await」而无失败分支＝unhandledRejection 那一族的 AST 普查', () => {
   it('① 正件：R298 那副老写法喂给本判据，两颗都要被抓住（缺这一格＝下面的零命中⛔ 是证据）', () => {
@@ -145,7 +201,19 @@ describe('R313／#196：promise「先创建、后才 await」而无失败分支�
     expect(b.hits, `创建即 await（压根没无主窗口）被误报了：${JSON.stringify(b.hits)}`).toEqual([]);
   });
 
-  it('③ 全仓普查：这一族现在⛔ 有别处在场；判不出的也⛔ 许静默跳过（要红要登记）', { timeout: 30000 }, () => {
+  it('③ 独立 catch：紧邻且在首个 await 前才兜住；晚兜或夹了别句都仍算无主窗口', () => {
+    const safe = census(FIX_OK_SEPARATE_CATCH, 'fixture-ok-separate-catch');
+    const late = census(FIX_BAD_LATE_CATCH, 'fixture-bad-late-catch');
+    const separated = census(FIX_BAD_SEPARATED_CATCH, 'fixture-bad-separated-catch');
+    expect(safe.hits, `await 前紧邻 catch 被误报：${JSON.stringify(safe)}`).toEqual([]);
+    expect(safe.outOfScope, `await 前紧邻 catch 仍被推去射程外：${JSON.stringify(safe)}`).toEqual([]);
+    expect(late.hits, '首个 await 之后才 catch＝拒绝早已发生').toHaveLength(1);
+    expect(late.hits[0]?.where).toContain('headP');
+    expect(separated.hits, 'catch 前夹了无关语句＝不再是创建点紧邻兜底').toHaveLength(1);
+    expect(separated.hits[0]?.where).toContain('headP');
+  });
+
+  it('④ 全仓普查：这一族现在⛔ 有别处在场；判不出的也⛔ 许静默跳过（要红要登记）', { timeout: 30000 }, () => {
     const files: string[] = [];
     for (const d of ['extension/src', 'src']) files.push(...corpusFiles(join(REPO, d)));
     expect(files.length, '语料为空＝这两条扫路都⛔ 通，本格⛔ 是证据').toBeGreaterThan(50);
@@ -158,7 +226,7 @@ describe('R313／#196：promise「先创建、后才 await」而无失败分支�
     expect(outOfScope, `这批样本判不出 callee 是不是 async（跨文件）＝本尺射程外，要么改进判据要么在名册里点名放行，⛔ 静默跳过：${JSON.stringify(outOfScope.slice(0, 6))}`).toEqual([]);
   });
 
-  it('④ R298 那颗修好的落点照旧在场（防"那颗档被搬走而普查悄悄失去靶"）', () => {
+  it('⑤ R298 那颗修好的落点照旧在场（防"那颗档被搬走而普查悄悄失去靶"）', () => {
     const src = readFileSync(join(REPO, 'extension/src/toolsShell.ts'), 'utf8');
     expect(src, 'probeRollback 不在那颗档里＝同批改指它的所有针（名册 735）').toContain('function probeRollback');
     expect(src, '两颗 git 又回到"只交成功分支"那副＝R298 那记修复被摘掉了').toContain('.then');

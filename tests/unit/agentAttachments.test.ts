@@ -338,11 +338,11 @@ class ComposerHarness {
 /* ── 真实模块导入（必须在 vi.mock 之后） ── */
 
 import { AgentComposerControls, type AgentComposerControlsProps } from '../../src/app/AgentComposerControls';
-import { useAgentAttachments, type AgentAttachment } from '../../src/app/useAgentAttachments';
+import { createAgentContextAttachment, useAgentAttachments, type AgentAttachment } from '../../src/app/useAgentAttachments';
 import { normalizeAgentContextRefs } from '../../src/app/agentContext';
 import { finishRequest, getActiveRequest } from '../../src/app/quickInput/quickInputService';
 import { agentAdapterRun } from '../../src/app/AIPanel';
-import type { ChatModelRunResult, ThreadUserMessage } from '@assistant-ui/react';
+import type { Attachment, ChatModelRunResult, CompleteAttachment, CreateAttachment, ThreadUserMessage } from '@assistant-ui/react';
 
 /* ── 测试辅助 ── */
 
@@ -355,6 +355,49 @@ function mountHook<T>(renderFn: () => T): HookView<T> {
   view.render();
   mountedHooks.push(view as HookView<unknown>);
   return view;
+}
+
+class AttachmentComposerStub {
+  private items: CompleteAttachment[] = [];
+  private readonly listeners = new Set<() => void>();
+  private sequence = 0;
+
+  getState(): { attachments: readonly Attachment[] } { return { attachments: this.items }; }
+  subscribe(callback: () => void): () => void {
+    this.listeners.add(callback);
+    return () => this.listeners.delete(callback);
+  }
+  async addAttachment(input: CreateAttachment): Promise<void> {
+    this.items = [...this.items, { ...input, type: input.type ?? 'file', id: input.id ?? `attachment-${++this.sequence}`, status: { type: 'complete' } }];
+    this.notify();
+  }
+  getAttachmentByIndex(index: number): { remove(): Promise<void> } {
+    const id = this.items[index]?.id;
+    return { remove: async () => {
+      this.items = this.items.filter((item) => item.id !== id);
+      this.notify();
+    } };
+  }
+  async clearAttachments(): Promise<void> {
+    this.items = [];
+    this.notify();
+  }
+  send(text: string): ThreadUserMessage {
+    const message = { ...userMessage(text), attachments: this.items };
+    this.items = [];
+    this.notify();
+    return message;
+  }
+  private notify(): void { for (const listener of [...this.listeners]) listener(); }
+}
+
+function mountAttachments(): HookView<ReturnType<typeof useAgentAttachments>> {
+  const composer = new AttachmentComposerStub();
+  return mountHook(() => useAgentAttachments(composer));
+}
+
+function contextAttachment(path: string, kind: AgentAttachment['kind'] = 'file'): CompleteAttachment {
+  return { ...createAgentContextAttachment({ path, kind }), status: { type: 'complete' } };
 }
 
 function mountComposer(overrides: Partial<AgentComposerControlsProps> = {}): ComposerHarness {
@@ -471,9 +514,9 @@ function userMessage(text: string): ThreadUserMessage {
   };
 }
 
-function startAdapter(text: string, attachmentSource?: { current: AgentAttachment[]; onConsumed(): void }): AsyncGenerator<ChatModelRunResult, void> {
-  const message = userMessage(text);
-  return agentAdapterRun({ messages: [message], runConfig: {}, abortSignal: new AbortController().signal, context: {}, unstable_getMessage: () => message }, attachmentSource);
+function startAdapter(text: string, attachments: readonly CompleteAttachment[] = []): AsyncGenerator<ChatModelRunResult, void> {
+  const message = { ...userMessage(text), attachments };
+  return agentAdapterRun({ messages: [message], runConfig: {}, abortSignal: new AbortController().signal, context: {}, unstable_getMessage: () => message });
 }
 
 beforeEach(() => {
@@ -498,8 +541,24 @@ afterEach(() => {
 /* ── 附件 hook：真实 quickInput + 文件桥 ── */
 
 describe('useAgentAttachments：添加路与安全边界', () => {
+  it('无 runtime composer 的独立聊天面仍可添加、去重、移除与清空本地附件', async () => {
+    const view = mountHook(() => useAgentAttachments());
+    await submitPath(view, 'src/top.v');
+    await submitPath(view, 'src/top.v');
+    expect(view.current.attachments).toEqual([{ path: 'src/top.v', kind: 'file' }]);
+    expect(view.current.error).toContain('已经在上下文');
+    await view.current.remove('src/top.v');
+    view.render();
+    expect(view.current.attachments).toEqual([]);
+    await submitPath(view, 'src');
+    await view.current.clear();
+    view.render();
+    expect(view.current.attachments).toEqual([]);
+    expect(view.current.error).toBeNull();
+  });
+
   it('添加文件走 walkQuickOpenFiles + showPick，选中后才落库', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     const pending = view.current.addFile();
     await vi.waitFor(() => expect(getActiveRequest()?.kind).toBe('pick'));
     const request = getActiveRequest();
@@ -516,7 +575,7 @@ describe('useAgentAttachments：添加路与安全边界', () => {
   });
 
   it('StrictMode 双挂后仍能打开文件选择器', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     view.replayEffects();
     const pending = view.current.addFile();
     await vi.waitFor(() => expect(getActiveRequest()?.kind).toBe('pick'));
@@ -529,7 +588,7 @@ describe('useAgentAttachments：添加路与安全边界', () => {
   });
 
   it('添加路径走 showInput，并按文件桥真实区分文件/目录', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     const pending = view.current.addPath();
     const request = getActiveRequest();
     if (request?.kind !== 'input') throw new Error('缺少 input 请求');
@@ -550,7 +609,7 @@ describe('useAgentAttachments：添加路与安全边界', () => {
   });
 
   it('工程根 . 明确拒绝且不落库；不存在的路径同样拒绝', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     const root = await submitPath(view, '.');
     expect(root.o.validate?.('.')).toContain('工程根会自动作为上下文');
     expect(view.current.attachments).toEqual([]);
@@ -561,7 +620,7 @@ describe('useAgentAttachments：添加路与安全边界', () => {
   });
 
   it('绝对路径/UNC/盘符/URL/home/父目录跳转/.git/.vv 在 validate 与提交两道都拒', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     const rejected = [
       '/etc/passwd', '\\server\\share\\a.v', 'C:/Windows/win.ini', 'c:secret',
       'https://example.test/a.v', '~/a.v', '../a.v', 'src/../a.v',
@@ -581,7 +640,7 @@ describe('useAgentAttachments：添加路与安全边界', () => {
   });
 
   it('凭据档在 validate 与提交两道都拒（大小写与深层路径同样适用）', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     const rejected = [
       '.env', '.ENV', '.env.production', '.npmrc', '.git-credentials', 'credentials.json',
       'application_default_credentials.json', 'api.json', 'auth.json', 'token.json',
@@ -602,23 +661,23 @@ describe('useAgentAttachments：添加路与安全边界', () => {
   });
 
   it('归一后按路径去重；删除与 clear 走同一份 ref 账', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     await submitPath(view, './src//top.v/');
     await submitPath(view, 'src\\top.v');
     expect(view.current.attachments).toEqual([{ path: 'src/top.v', kind: 'file' }]);
     expect(view.current.error).toContain('已经在上下文');
-    view.current.remove('src/top.v');
+    await view.current.remove('src/top.v');
     view.render();
     expect(view.current.attachments).toEqual([]);
     await submitPath(view, 'src');
-    view.current.clear();
+    await view.current.clear();
     view.render();
     expect(view.current.attachments).toEqual([]);
     expect(view.current.error).toBeNull();
   });
 
   it('第 20 颗可加，第 21 颗拒绝且不挤掉旧附件', async () => {
-    const view = mountHook(useAgentAttachments);
+    const view = mountAttachments();
     for (let index = 0; index < 20; index++) await submitPath(view, `f${index}.v`);
     expect(view.current.attachments).toHaveLength(20);
     await submitPath(view, 'f20.v');
@@ -638,30 +697,23 @@ describe('useAgentAttachments：添加路与安全边界', () => {
   });
 });
 
-/* ── 发送快照：真跑 adapter，防旧轮消费清掉采集窗内新加的下一轮附件 ── */
+/* ── 消息附件：真跑 adapter，钉目标用户消息自带 refs 与输入框临时状态隔离 ── */
 
-describe('agentAdapterRun：附件发送快照消费', () => {
-  it('接单即复制并消费；采集窗内新增的下一轮附件既不入旧轮，也不被旧轮清掉', async () => {
-    const view = mountHook(useAgentAttachments);
-    await submitPath(view, 'src/top.v');
-    const consumed = vi.fn(() => view.current.clear());
-    const source: { current: AgentAttachment[]; onConsumed: () => void } = {
-      current: view.current.attachments,
-      onConsumed: consumed,
-    };
+describe('agentAdapterRun：消息附件快照', () => {
+  it('标准发送把附件交给消息并清空 composer；采集窗内新增的下一轮附件既不入旧轮，也不被旧轮清掉', async () => {
+    const composer = new AttachmentComposerStub();
+    await composer.addAttachment(createAgentContextAttachment({ path: 'src/top.v', kind: 'file' }));
+    const sent = composer.send('first round');
+    expect(composer.getState().attachments).toEqual([]);
 
     let release!: (value: unknown) => void;
     mocks.contextEnabled.mockReturnValue(true);
     mocks.collect.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
-    const generator = startAdapter('first round', source);
+    const generator = startAdapter('first round', sent.attachments);
     const first = generator.next();
     await vi.waitFor(() => expect(mocks.collect).toHaveBeenCalledTimes(1));
-    expect(consumed).toHaveBeenCalledTimes(1);
-    view.render();
-    expect(view.current.attachments).toEqual([]);
 
-    await submitPath(view, 'src/readme.md'); // 模拟采集期间用户给下一轮加附件
-    source.current = view.current.attachments; // AIPanel 重渲染时同步稳定 ref
+    await composer.addAttachment(createAgentContextAttachment({ path: 'src/readme.md', kind: 'file' }));
     release({ focus: null, tree: null });
     const frame = await first;
     expect(frame.done).toBe(false);
@@ -671,9 +723,39 @@ describe('agentAdapterRun：附件发送快照消费', () => {
       tree: null,
       refs: [{ path: 'src/top.v', kind: 'file' }],
     });
-    expect(source.current).toEqual([{ path: 'src/readme.md', kind: 'file' }]);
-    expect(consumed).toHaveBeenCalledTimes(1);
+    expect(sent.attachments.map((attachment) => attachment.name)).toEqual(['src/top.v']);
+    expect(composer.getState().attachments.map((attachment) => attachment.name)).toEqual(['src/readme.md']);
     expect((await generator.next()).value).toMatchObject({ status: { type: 'complete' } });
+  });
+
+  it('Edit/Regenerate 只读最后一颗用户消息的 refs；旧消息与 composer 临时附件都不能串入', async () => {
+    const composer = new AttachmentComposerStub();
+    await composer.addAttachment(createAgentContextAttachment({ path: 'draft/not-sent.v', kind: 'file' }));
+    const older = { ...userMessage('older'), attachments: [contextAttachment('old/not-target.v')] };
+    const target = { ...userMessage('target'), attachments: [contextAttachment('src/target.v')] };
+    const generator = agentAdapterRun({
+      messages: [older, target], runConfig: {}, abortSignal: new AbortController().signal,
+      context: {}, unstable_getMessage: () => target,
+    });
+    expect((await generator.next()).value).toMatchObject({ status: { type: 'running' } });
+    expect(mocks.hostRun.mock.calls[0]?.[2]).toEqual({
+      focus: null, tree: null, refs: [{ path: 'src/target.v', kind: 'file' }],
+    });
+    expect(composer.getState().attachments.map((attachment) => attachment.name)).toEqual(['draft/not-sent.v']);
+    expect((await generator.next()).value).toMatchObject({ status: { type: 'complete' } });
+  });
+
+  it('历史附件在发送边界复核；凭据与越界 refs 不因持久化绕过准入', async () => {
+    const generator = startAdapter('safe', [
+      contextAttachment('.env'),
+      contextAttachment('../secret.v'),
+      contextAttachment('src/top.v'),
+    ]);
+    await generator.next();
+    expect(mocks.hostRun.mock.calls[0]?.[2]).toEqual({
+      focus: null, tree: null, refs: [{ path: 'src/top.v', kind: 'file' }],
+    });
+    await generator.next();
   });
 });
 

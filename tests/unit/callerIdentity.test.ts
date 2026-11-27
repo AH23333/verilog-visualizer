@@ -62,17 +62,25 @@ describe('R225／#163：执行线身份由传输层钉死（UI 豁免的前提�
 
   it('④桌面 MCP 执行线⛔ own-UI 豁免：要点头就直问人（桥那侧永远⛔ "自己人"）', () => {
     const src = read(`${TAURI_DIR}/mcpserver.rs`);
-    // R432 把这一行的档位从静态 `dt.requires_approval` 换成生效契约那颗（`gates::approval_required`）；
-    // 锚跟着搬到那颗 helper 的调用点＋`if needs_approval {`——静态那颗⛔ 再当现行判据（工程加严必须问人）。
-    const gate = src.indexOf('crate::gates::approval_required(&contract, &tool, dt.requires_approval)');
-    expect(gate, '档位没吃生效契约＝工程 `.vv/api.json` 那句「这颗也要点头」在桌面又没人读了').toBeGreaterThan(0);
-    const i = src.indexOf('if needs_approval {');
-    expect(i, '审批段锚失踪＝本尺的锚要跟着改（审批搬哪去了？）').toBeGreaterThan(0);
-    expect(gate < i, '档位算出来⛔ 接着问人＝那颗 helper 的调用点跑到审批段之后（闸空转）').toBe(true);
+    // 现行审批线四锚严格同序：生效契约 → 完全访问 bypass → 带 bypass 的守卫 → 真人审批。
+    const gateAnchor = 'crate::gates::approval_required(&contract, &tool, dt.requires_approval)';
+    const bypassAnchor = 'let approval_bypassed =';
+    const guardedAnchor = 'if needs_approval && !approval_bypassed {';
+    const approvalAnchor = 'host.approval(&tool, &facts, diff.as_ref())';
+    const gate = src.indexOf(gateAnchor);
+    const bypass = src.indexOf(bypassAnchor);
+    const guarded = src.indexOf(guardedAnchor);
+    const approval = src.indexOf(approvalAnchor);
+    for (const [label, at] of [['gate', gate], ['bypass', bypass], ['guarded', guarded], ['approval', approval]] as Array<[string, number]>) {
+      expect(at, `${label} 锚失踪＝本尺的锚要跟着改（审批搬哪去了？）`).toBeGreaterThan(0);
+    }
+    expect(gate, '生效契约档位必须早于 bypass').toBeLessThan(bypass);
+    expect(bypass, 'bypass 必须早于带它的审批守卫').toBeLessThan(guarded);
+    expect(guarded, '审批守卫必须早于真人审批').toBeLessThan(approval);
     // 窗 260→400（R491 §8.4-3）：闸内多了写前 diff 预览那两行（facts_for 之后、问人之前——判据不变：
     // 档位算出来接着问人，中间没有豁免判据；量窗不是量产品）。
-    const seg = src.slice(i, i + 400);
-    expect(seg).toContain('host.approval(');
+    const seg = src.slice(guarded, guarded + 400);
+    expect(seg).toContain(approvalAnchor);
     expect(seg, '桥那侧长出了"自己人免批"＝浮卡可被绕过').not.toMatch(/is_own_ui|interactive/);
   });
 

@@ -88,7 +88,7 @@ function startRun(
   stop = createAgentStopController(),
 ): AsyncGenerator<ChatModelRunResult, void> {
   const msg = userMsg(text);
-  return agentAdapterRun({ messages: [msg], runConfig: {}, abortSignal: signal, context: {}, unstable_getMessage: () => msg }, undefined, stop);
+  return agentAdapterRun({ messages: [msg], runConfig: {}, abortSignal: signal, context: {}, unstable_getMessage: () => msg }, stop);
 }
 
 /** 取一帧 yield（done 即抛——next().value 的联合型含 TReturn=void，这里只要 yield 帧，窄化靠

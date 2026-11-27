@@ -285,7 +285,7 @@
     {
       "file": "src-tauri/src/agent.rs",
       "n": 1,
-      "at": "std::fs::write(&file, cfg.to_string())",
+      "at": "std::fs::write(file, payload)",
       "what": "给外部 agent 拼的临时 mcp 配置档",
       "class": "姿态与临时"
     },
@@ -296,6 +296,13 @@
       "what": "连接探针临时脚本档（系统 tmp・nonce 命名・TempProbe Drop 收尸——⛔ 工程目录，⛔ 有必要进回退网）",
       "class": "姿态与临时",
       "net": "skip"
+    },
+    {
+      "file": "src-tauri/src/agent_config.rs",
+      "n": 1,
+      "at": "fs::write(&temp, bytes)",
+      "what": "AI 连接的非秘密设置原子替换：临时文件落盘",
+      "class": "姿态与临时"
     },
     {
       "file": "src-tauri/src/audit.rs",
@@ -311,6 +318,22 @@
       "what": "检查点名册整本落 `.vv/agent-checkpoints.json`（每条用户消息一颗：影子 commit 的 sha／会话号／那句 prompt 前 80 字；越帽只剪最近这一段）",
       "class": "审计账",
       "why": "名册是回退与追责的证据源本身（`agent_checkpoint.rs` 文件头纪律①：`.vv/` 永不进影子 commit＝名册回滚＝自己咬尾巴）；这颗⛔ 在快照网里＝由构造，罩它＝把账抄进账"
+    },
+    {
+      "file": "src-tauri/src/agent_checkpoint.rs",
+      "n": 2,
+      "at": "fs::write(&temp, body)",
+      "what": "fork 改绑前序检查点时先原子写临时名册，再由 rename 替换；目标及其后检查点仍归旧会话",
+      "class": "审计账",
+      "why": "临时档与正式名册都住 .vv，是回退与追责证据链本身；写进快照网会抄账并自我放大，原子替换由写后 rename 与失败清临时档保证"
+    },
+    {
+      "file": "src-tauri/src/agent_checkpoint.rs",
+      "n": 3,
+      "at": "fs::write(&temp, body)",
+      "what": "整会话 fork/delete 原子替换检查点名册前写临时档",
+      "class": "审计账",
+      "why": "临时档与正式名册都住 .vv，是回退与追责证据链本身；写进快照网会抄账并自我放大"
     },
     {
       "file": "src-tauri/src/main.rs",

@@ -280,11 +280,28 @@ pub fn load_checkpoints(root: &Path) -> Vec<Checkpoint> {
     }
 }
 
+fn load_checkpoints_for_mutation(root: &Path) -> Result<Vec<Checkpoint>, String> {
+    let path = records_path(root);
+    let raw = match fs::read_to_string(&path) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(format!("检查点名册读取失败：{e}")),
+    };
+    serde_json::from_str::<RecordsFile>(&raw)
+        .map(|file| file.checkpoints)
+        .map_err(|e| format!("检查点名册解析失败：{e}"))
+}
+
 /// 追加一颗（帽 `KEEP_CHECKPOINTS`＝名册只留最近这一段；git 侧对象不剪，链在 ref 上）。
 /// Err＝名册没落盘——那一轮的检查点只剩影子 commit（⛔ 拦 prompt：发话的权利比记账重要，
 /// 但失败要喊出来，调用方负责把这句变可读上屏/日志）。
 pub fn append_checkpoint(root: &Path, cp: Checkpoint) -> Result<(), String> {
     let mut list = load_checkpoints(root);
+    if cp.user_ordinal > 0 {
+        list.retain(|existing| {
+            existing.oc_session != cp.oc_session || existing.user_ordinal < cp.user_ordinal
+        });
+    }
     list.push(cp);
     if list.len() > KEEP_CHECKPOINTS {
         let drop = list.len() - KEEP_CHECKPOINTS;
@@ -294,6 +311,137 @@ pub fn append_checkpoint(root: &Path, cp: Checkpoint) -> Result<(), String> {
     let body = serde_json::to_string_pretty(&file).map_err(|e| format!("名册序列化失败：{e}"))?;
     fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
     fs::write(records_path(root), body).map_err(|e| format!("检查点名册落盘失败：{e}"))
+}
+
+/// fork 后改绑被复制进新会话的检查点（Edit/Regenerate 用；⛔ revert/文件恢复）。
+/// opencode 的 fork 严格复制目标用户消息**之前**的历史，所以只有旧会话且序号小于目标序号的
+/// 检查点属于新会话；目标本身及其后的检查点仍留在旧会话，⛔ 一并改绑。
+/// 临时档写完后 rename 原子替换；写失败＝旧名册原样保留，由读线程如实日志（分支已经存在）。
+pub fn rebind_checkpoints_for_fork(
+    root: &Path,
+    old_session: &str,
+    new_session: &str,
+    target_ordinal: u64,
+) -> Result<usize, String> {
+    if old_session.trim().is_empty() || new_session.trim().is_empty() {
+        return Err("fork 检查点改绑缺少新旧会话 id".to_string());
+    }
+    if old_session == new_session {
+        return Err("fork 检查点改绑的新旧会话 id 相同".to_string());
+    }
+    if target_ordinal == 0 {
+        return Err("fork 检查点改绑的目标序号必须大于 0".to_string());
+    }
+    let mut list = load_checkpoints_for_mutation(root)?;
+    let mut rebound = 0usize;
+    for cp in &mut list {
+        if cp.oc_session == old_session && cp.user_ordinal < target_ordinal {
+            cp.oc_session = new_session.to_string();
+            rebound += 1;
+        }
+    }
+    if rebound == 0 {
+        return Ok(0); // 没有可复制的前序检查点＝不重写名册
+    }
+    let file = RecordsFile {
+        version: 1,
+        checkpoints: list,
+    };
+    let body = serde_json::to_string_pretty(&file).map_err(|e| format!("名册序列化失败：{e}"))?;
+    let dir = root.join(".vv");
+    fs::create_dir_all(&dir).map_err(|e| format!(".vv 目录建不成：{e}"))?;
+    let temp = dir.join(format!(
+        "agent-checkpoints.branch-{}-{}.tmp",
+        std::process::id(),
+        now_millis()
+    ));
+    fs::write(&temp, body).map_err(|e| format!("fork 检查点临时名册落盘失败：{e}"))?;
+    if let Err(e) = fs::rename(&temp, records_path(root)) {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("fork 检查点名册替换失败：{e}"));
+    }
+    Ok(rebound)
+}
+
+fn replace_records(root: &Path, list: Vec<Checkpoint>, operation: &str) -> Result<(), String> {
+    let file = RecordsFile { version: 1, checkpoints: list };
+    let body = serde_json::to_string_pretty(&file).map_err(|e| format!("名册序列化失败：{e}"))?;
+    let dir = root.join(".vv");
+    fs::create_dir_all(&dir).map_err(|e| format!(".vv 目录建不成：{e}"))?;
+    let temp = dir.join(format!(
+        "agent-checkpoints.{operation}-{}-{}.tmp",
+        std::process::id(),
+        now_millis()
+    ));
+    fs::write(&temp, body).map_err(|e| format!("{operation} 检查点临时名册落盘失败：{e}"))?;
+    if let Err(e) = fs::rename(&temp, records_path(root)) {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("{operation} 检查点名册替换失败：{e}"));
+    }
+    Ok(())
+}
+
+/// 整线程 fork：源检查点原样保留，副本换新 id 并绑定新会话。
+pub fn clone_checkpoints_for_thread_fork(
+    root: &Path,
+    old_session: &str,
+    new_session: &str,
+) -> Result<usize, String> {
+    clone_checkpoints_for_thread_fork_through(root, old_session, new_session, u64::MAX)
+}
+
+/// 只复制当前活跃历史覆盖的检查点；回滚后已隐藏的旧轮次不许随 fork 复活。
+pub fn clone_checkpoints_for_thread_fork_through(
+    root: &Path,
+    old_session: &str,
+    new_session: &str,
+    user_message_count: u64,
+) -> Result<usize, String> {
+    if old_session.trim().is_empty() || new_session.trim().is_empty() {
+        return Err("整会话 fork 检查点复制缺少新旧会话 id".to_string());
+    }
+    if old_session == new_session {
+        return Err("整会话 fork 检查点复制的新旧会话 id 相同".to_string());
+    }
+    let mut list = load_checkpoints_for_mutation(root)?;
+    if list.iter().any(|cp| cp.oc_session == new_session) {
+        return Ok(0);
+    }
+    let sources: Vec<Checkpoint> = list
+        .iter()
+        .filter(|cp| cp.oc_session == old_session && cp.user_ordinal <= user_message_count)
+        .cloned()
+        .collect();
+    if sources.is_empty() {
+        return Ok(0);
+    }
+    let mut next_id = next_id(&list);
+    let mut cloned = 0usize;
+    for mut cp in sources {
+        cp.id = next_id;
+        next_id += 1;
+        cp.oc_session = new_session.to_string();
+        list.push(cp);
+        cloned += 1;
+    }
+    replace_records(root, list, "thread-fork")?;
+    Ok(cloned)
+}
+
+/// 后端会话删除落定后，只清该会话的检查点；404 幂等重试也走这里。
+pub fn delete_checkpoints_for_session(root: &Path, session: &str) -> Result<usize, String> {
+    if session.trim().is_empty() {
+        return Err("删除检查点缺少会话 id".to_string());
+    }
+    let mut list = load_checkpoints_for_mutation(root)?;
+    let before = list.len();
+    list.retain(|cp| cp.oc_session != session);
+    let removed = before - list.len();
+    if removed == 0 {
+        return Ok(0);
+    }
+    replace_records(root, list, "thread-delete")?;
+    Ok(removed)
 }
 
 /// 下一颗 id（名册最大 id＋1——⛔ 用长度：剪帽后长度会回退，id 必须单调）。
@@ -388,6 +536,304 @@ mod tests {
         assert_eq!(list.len(), KEEP_CHECKPOINTS, "名册戴帽");
         assert_eq!(list.last().unwrap().prompt, format!("p{}", KEEP_CHECKPOINTS + 5));
         assert_eq!(next_id(&list), (KEEP_CHECKPOINTS + 6) as u64, "id 单调不随剪帽回退");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn fork_rebinds_only_checkpoints_before_the_target_user_message() {
+        let root = tmp("fork-rebind");
+        let rows = [
+            (1, 0, "ses_old"),
+            (2, 1, "ses_old"),
+            (3, 2, "ses_old"),
+            (4, 3, "ses_old"), // 目标用户消息之前的工作树＝不随 fork 复制
+            (5, 4, "ses_old"),
+            (6, 1, "ses_other"),
+        ];
+        for (id, ordinal, session) in rows {
+            append_checkpoint(
+                &root,
+                Checkpoint {
+                    id,
+                    user_ordinal: ordinal,
+                    oc_session: session.into(),
+                    sha: Some(format!("sha-{id}")),
+                    why: None,
+                    at: id,
+                    prompt: format!("prompt-{id}"),
+                },
+            )
+            .unwrap();
+        }
+        let before = load_checkpoints(&root);
+        assert_eq!(rebind_checkpoints_for_fork(&root, "ses_old", "ses_new", 3), Ok(3));
+        let after = load_checkpoints(&root);
+        assert_eq!(after.len(), before.len(), "fork 只改会话归属，不增删检查点");
+        for (old, new) in before.iter().zip(&after) {
+            let expected = if old.oc_session == "ses_old" && old.user_ordinal < 3 {
+                "ses_new"
+            } else {
+                old.oc_session.as_str()
+            };
+            assert_eq!(new.oc_session, expected, "第 {} 颗改绑边界", old.id);
+            assert_eq!(new.id, old.id);
+            assert_eq!(new.user_ordinal, old.user_ordinal);
+            assert_eq!(new.sha, old.sha);
+            assert_eq!(new.why, old.why);
+            assert_eq!(new.at, old.at);
+            assert_eq!(new.prompt, old.prompt, "⛔ 碰检查点内容");
+        }
+        assert_eq!(rebind_checkpoints_for_fork(&root, "ses_old", "ses_new", 3), Ok(0), "重复落定不二次改绑");
+        assert!(!fs::read_dir(root.join(".vv"))
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().ends_with(".tmp")), "原子替换后不留临时档");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn thread_fork_clones_all_checkpoints_without_mutating_source() {
+        let root = tmp("thread-fork-clone");
+        let rows = [
+            (1, 0, "ses_old"),
+            (2, 1, "ses_old"),
+            (3, 2, "ses_old"),
+            (4, 3, "ses_old"),
+            (5, 1, "ses_other"),
+        ];
+        for (id, ordinal, session) in rows {
+            append_checkpoint(
+                &root,
+                Checkpoint {
+                    id,
+                    user_ordinal: ordinal,
+                    oc_session: session.into(),
+                    sha: Some(format!("sha-{id}")),
+                    why: Some(format!("why-{id}")),
+                    at: id,
+                    prompt: format!("prompt-{id}"),
+                },
+            )
+            .unwrap();
+        }
+        let before = load_checkpoints(&root);
+        assert_eq!(
+            clone_checkpoints_for_thread_fork(&root, "ses_old", "ses_new"),
+            Ok(4)
+        );
+        let after = load_checkpoints(&root);
+        assert_eq!(
+            after.len(),
+            before.len() + 4,
+            "整会话 fork 只追加副本，不删源行"
+        );
+        for source in &before {
+            assert!(
+                after.iter().any(|cp| cp == source),
+                "源检查点第 {} 颗被改动",
+                source.id
+            );
+        }
+        let copies: Vec<_> = after
+            .iter()
+            .filter(|cp| cp.oc_session == "ses_new")
+            .collect();
+        assert_eq!(copies.len(), 4, "旧会话全部检查点都要复制");
+        for source in before.iter().filter(|cp| cp.oc_session == "ses_old") {
+            let copy = copies
+                .iter()
+                .find(|cp| {
+                    cp.at == source.at
+                        && cp.user_ordinal == source.user_ordinal
+                        && cp.prompt == source.prompt
+                })
+                .expect("副本必须保留检查点内容");
+            assert_ne!(copy.id, source.id, "副本不能沿用源 id");
+            assert_eq!(copy.user_ordinal, source.user_ordinal);
+            assert_eq!(copy.sha, source.sha);
+            assert_eq!(copy.why, source.why);
+            assert_eq!(copy.at, source.at);
+            assert_eq!(copy.prompt, source.prompt);
+        }
+        let mut ids = std::collections::HashSet::new();
+        for cp in &after {
+            assert!(ids.insert(cp.id), "检查点 id 必须全册唯一：{}", cp.id);
+        }
+        assert_eq!(
+            clone_checkpoints_for_thread_fork(&root, "ses_old", "ses_new"),
+            Ok(0),
+            "重复 fork 不二次克隆"
+        );
+        assert_eq!(load_checkpoints(&root), after, "重复调用不得再改名册");
+        assert!(
+            fs::read_dir(root.join(".vv"))
+                .unwrap()
+                .flatten()
+                .all(|e| !e.file_name().to_string_lossy().ends_with(".tmp")),
+            "原子替换后不留临时档"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn thread_fork_through_active_count_excludes_inactive_checkpoints() {
+        let root = tmp("thread-fork-active");
+        let rows = [
+            (1, 0, "ses_old"),
+            (2, 1, "ses_old"),
+            (3, 2, "ses_old"),
+            (4, 1, "ses_other"),
+        ];
+        for (id, ordinal, session) in rows {
+            append_checkpoint(
+                &root,
+                Checkpoint {
+                    id,
+                    user_ordinal: ordinal,
+                    oc_session: session.into(),
+                    sha: Some(format!("sha-{id}")),
+                    why: None,
+                    at: id,
+                    prompt: format!("prompt-{id}"),
+                },
+            )
+            .unwrap();
+        }
+        let before = load_checkpoints(&root);
+        assert_eq!(
+            clone_checkpoints_for_thread_fork_through(&root, "ses_old", "ses_new", 1),
+            Ok(2)
+        );
+        let after = load_checkpoints(&root);
+        let copies: Vec<_> = after.iter().filter(|cp| cp.oc_session == "ses_new").collect();
+        assert_eq!(copies.len(), 2, "只复制活跃用户数以内的检查点");
+        assert_eq!(copies.iter().map(|cp| cp.user_ordinal).collect::<Vec<_>>(), vec![0, 1]);
+        for source in &before {
+            assert!(after.iter().any(|cp| cp == source), "源检查点不得被移动或改写");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn append_checkpoint_replaces_revoked_same_and_future_ordinals() {
+        let root = tmp("checkpoint-ordinal-reuse");
+        let cp = |id: u64, user_ordinal: u64, session: &str, prompt: &str| Checkpoint {
+            id,
+            user_ordinal,
+            oc_session: session.into(),
+            sha: Some(format!("sha-{id}")),
+            why: None,
+            at: id,
+            prompt: prompt.into(),
+        };
+        for row in [
+            cp(1, 0, "ses_old", "sentinel"),
+            cp(2, 1, "ses_old", "active-1"),
+            cp(3, 2, "ses_old", "revoked-2"),
+            cp(4, 3, "ses_old", "revoked-3"),
+            cp(5, 2, "ses_other", "other-2"),
+        ] {
+            append_checkpoint(&root, row).unwrap();
+        }
+        append_checkpoint(&root, cp(6, 2, "ses_old", "replacement-2")).unwrap();
+
+        let list = load_checkpoints(&root);
+        let active: Vec<_> = list.iter().filter(|c| c.oc_session == "ses_old").collect();
+        assert_eq!(
+            active.iter().map(|c| c.user_ordinal).collect::<Vec<_>>(),
+            vec![0, 1, 2],
+            "回滚后同序号重写要摘掉旧同号与已撤销的未来轮次"
+        );
+        assert!(active.iter().any(|c| c.prompt == "replacement-2"));
+        assert!(!active.iter().any(|c| c.prompt == "revoked-2" || c.prompt == "revoked-3"));
+        assert!(list.iter().any(|c| c.oc_session == "ses_other" && c.prompt == "other-2"));
+
+        assert_eq!(
+            clone_checkpoints_for_thread_fork_through(&root, "ses_old", "ses_new", 2),
+            Ok(3)
+        );
+        let copies: Vec<_> = load_checkpoints(&root)
+            .into_iter()
+            .filter(|c| c.oc_session == "ses_new")
+            .collect();
+        assert_eq!(copies.iter().map(|c| c.user_ordinal).collect::<Vec<_>>(), vec![0, 1, 2]);
+        assert!(copies.iter().any(|c| c.prompt == "replacement-2"));
+        assert!(!copies.iter().any(|c| c.prompt == "revoked-3"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn thread_mutations_fail_closed_on_corrupt_records() {
+        let root = tmp("checkpoint-mutation-corrupt");
+        fs::create_dir_all(root.join(".vv")).unwrap();
+        fs::write(root.join(".vv").join(RECORDS_NAME), "这不是 JSON").unwrap();
+
+        let fork = clone_checkpoints_for_thread_fork_through(&root, "ses_old", "ses_new", 2);
+        assert!(fork.is_err(), "坏名册不得被当成空册伪报 fork 成功");
+        assert!(fork.unwrap_err().contains("名册"));
+        assert_eq!(fs::read_to_string(root.join(".vv").join(RECORDS_NAME)).unwrap(), "这不是 JSON");
+
+        let delete = delete_checkpoints_for_session(&root, "ses_old");
+        assert!(delete.is_err(), "坏名册不得被当成空册伪报 delete 成功");
+        assert!(delete.unwrap_err().contains("名册"));
+        assert_eq!(fs::read_to_string(root.join(".vv").join(RECORDS_NAME)).unwrap(), "这不是 JSON");
+
+        let missing = tmp("checkpoint-mutation-missing");
+        assert_eq!(clone_checkpoints_for_thread_fork_through(&missing, "ses_old", "ses_new", 2), Ok(0));
+        assert_eq!(delete_checkpoints_for_session(&missing, "ses_old"), Ok(0));
+        let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(&missing);
+    }
+
+    #[test]
+    fn delete_checkpoints_removes_only_the_target_session_and_is_idempotent() {
+        let root = tmp("checkpoint-delete-session");
+        let rows = [
+            (1, 0, "ses_keep"),
+            (2, 1, "ses_delete"),
+            (3, 2, "ses_keep"),
+            (4, 3, "ses_delete"),
+        ];
+        for (id, ordinal, session) in rows {
+            append_checkpoint(
+                &root,
+                Checkpoint {
+                    id,
+                    user_ordinal: ordinal,
+                    oc_session: session.into(),
+                    sha: Some(format!("sha-{id}")),
+                    why: None,
+                    at: id,
+                    prompt: format!("prompt-{id}"),
+                },
+            )
+            .unwrap();
+        }
+        let before = load_checkpoints(&root);
+        assert_eq!(delete_checkpoints_for_session(&root, "ses_delete"), Ok(2));
+        let after = load_checkpoints(&root);
+        assert_eq!(after.len(), 2, "只删目标会话的两颗");
+        assert!(after.iter().all(|cp| cp.oc_session != "ses_delete"));
+        for source in before.iter().filter(|cp| cp.oc_session == "ses_keep") {
+            assert!(
+                after.iter().any(|cp| cp == source),
+                "别家检查点第 {} 颗被改动",
+                source.id
+            );
+        }
+        assert_eq!(
+            delete_checkpoints_for_session(&root, "ses_delete"),
+            Ok(0),
+            "重复删除返回 0"
+        );
+        assert_eq!(load_checkpoints(&root), after, "重复删除不得再改名册");
+        assert!(
+            fs::read_dir(root.join(".vv"))
+                .unwrap()
+                .flatten()
+                .all(|e| !e.file_name().to_string_lossy().ends_with(".tmp")),
+            "原子替换后不留临时档"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 

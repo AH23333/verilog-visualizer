@@ -89,14 +89,14 @@ function pushAgentEvent(e: AgentEvent): void {
   (globalThis as { window: EventTarget }).window.dispatchEvent(new MessageEvent('message', { data: { vvh: 'push', op: 'agent', event: e } }));
 }
 
-function userMsg(text: string): ThreadUserMessage {
+function userMsg(text: string, quote?: { text: string; messageId: string }): ThreadUserMessage {
   return {
     id: `m-${text}`,
     createdAt: new Date(0),
     role: 'user',
     content: [{ type: 'text', text }],
     attachments: [],
-    metadata: { custom: {} },
+    metadata: { custom: quote ? { quote } : {} },
   };
 }
 
@@ -187,6 +187,17 @@ describe('agentAdapterRun：本地会话与模型会话绑定', () => {
     await Promise.resolve();
     expect(bindMock).not.toHaveBeenCalled();
     pushAgentEvent({ sessionId: sid, type: 'done', exitCode: 0 });
+    await drainComplete(gen);
+  });
+
+  it('⑤ 引用块随最后一条用户消息进入 agent prompt——⛔ 只显示预览却不传给模型', async () => {
+    const msg = userMsg('解释这一句', { text: 'always @(posedge clk);', messageId: 'answer-1' });
+    const gen = agentAdapterRun({ messages: [msg], runConfig: {}, abortSignal: new AbortController().signal, context: {}, unstable_getMessage: () => msg });
+    await nextFrame(gen);
+    expect(rpcMock).toHaveBeenCalledWith('agentRun', expect.objectContaining({
+      prompt: '引用内容：\nalways @(posedge clk);\n\n解释这一句',
+    }));
+    pushAgentEvent({ sessionId: sidOf(0), type: 'done', exitCode: 0 });
     await drainComplete(gen);
   });
 });
@@ -436,10 +447,12 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
 
   it('模型会话绑定：只认当前轮次＋当前本地线程；回滚在途禁用会话切换', () => {
     expect(aiCode).toContain('e.sessionId === agentSessionId(abortSignal) && e.localThreadId === localThreadId && e.ocSessionId');
-    expect(aiCode).toContain('<CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} />');
-    expect(aiCode).toContain('busy={threadBusy || checkpointBusy}');
+    expect(aiCode).toContain('<CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} blocked={branchBusy} />');
+    expect(aiCode).toContain('busy={mutationBusy}');
     expect(aiCode).toContain("t('回滚落定前暂不能切换会话')");
+    expect(aiCode).toContain("t('编辑或重新生成落定前暂不能切换会话')");
     expect(en).toContain("'回滚落定前暂不能切换会话':");
+    expect(en).toContain("'编辑或重新生成落定前暂不能切换会话':");
   });
 
   it('会话切换：稳定 history adapter＋新建/切换接线；运行中、未确认停止与待审批都禁用', () => {
@@ -454,6 +467,26 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     expect(aiCode).toContain('useAuiState((s) => s.thread.isRunning)');
     expect(aiCode).toContain('useSyncExternalStore(subscribeInlineApprovals, getInlineApprovalSnapshot, getInlineApprovalSnapshot)');
     expect(aiCode).toContain('const blocked = running || !canSend || approvals.length > 0 || busy || list.threads.length === 0;');
+  });
+
+  it('会话改名与搜索：标题/正文结果可选中，改名表单用 Enter/Escape，320px 弹层锚在切换器内', () => {
+    expect(aiCode).toContain('aiThreadStorage.renameThread(id, title)');
+    expect(aiCode).toContain('aiThreadStorage.searchThreads(query)');
+    expect(aiCode).toContain('data-workbench-ai-thread-search=""');
+    expect(aiCode).toContain('data-workbench-ai-thread-rename=""');
+    expect(aiCode).toContain('data-workbench-ai-thread-search-input=""');
+    expect(aiCode).toContain('data-workbench-ai-thread-result=""');
+    expect(aiCode).toContain('data-workbench-ai-thread-rename-input=""');
+    expect(aiCode).toContain("aria-label={t('搜索会话标题或消息')}");
+    expect(aiCode).toContain("t('没有匹配的会话')");
+    expect(aiCode).toContain("t('重命名会话')");
+    expect(aiCode).toContain("onSubmit={(e) => { e.preventDefault(); void submitRename(); }}");
+    expect(aiCode).toContain("if (event.key !== 'Escape' || busy) return;");
+    expect(aiCode).toContain("onClick={() => { onSelect(meta.id); setPanel(null); }}");
+    expect(aiCode).toContain("position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)'");
+    for (const key of ['搜索会话', '搜索会话标题或消息', '没有匹配的会话', '重命名会话', '会话重命名失败：工程根尚未就绪。', '会话已重命名为 {title}。']) {
+      expect(en.includes(`'${key}':`), `en.ts 在册：${key}`).toBe(true);
+    }
   });
 
   it('i18n：R512 三新键在册（翻脸两句＋超帽截断句——无孤儿无缺项）', () => {

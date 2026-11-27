@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n';
-import { getAgentHost, notifyAgentConfigChanged, onAgentConfigChanged } from '../lib/host/agentHost';
+import { getAgentHost, onAgentConfigChanged } from '../lib/host/agentHost';
 import type { AgentReadout } from '../lib/host/desktop';
 import {
   AGENT_PROVIDERS,
@@ -64,12 +64,11 @@ export async function configureOpencodePermission(mode: string): Promise<void> {
     throw new Error(t('未知权限（{mode}）', { mode }));
   }
   await (await getAgentHost()).configure('opencode', { permissionMode: mode });
-  notifyAgentConfigChanged();
 }
 
 export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
   const [draft, setDraft] = useState<AgentConnectionDraft>(() => draftFromAgent(agent));
-  useEffect(() => { setDraft(draftFromAgent(agent)); }, [agent?.backend, agent?.baseUrl, agent?.model]);
+  useEffect(() => { setDraft(draftFromAgent(agent)); }, [agent?.backend, agent?.baseUrl, agent?.model, agent?.apiKeyPresent]);
   useEffect(() => onAgentConfigChanged(() => {
     void Promise.resolve().then(refresh).catch(() => {});
   }), [refresh]);
@@ -118,6 +117,7 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
     }
     await (await getAgentHost()).configure(resolved.backend, resolved.config);
     await refresh();
+    setDraft((current) => ({ ...current, apiKey: null }));
     return t('已保存并启用（下一轮生效）');
   }, [apiKeyPresent, refresh]);
 

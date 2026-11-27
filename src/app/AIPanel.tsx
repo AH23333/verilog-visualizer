@@ -30,10 +30,10 @@
  *  · 后端下拉搬进面板头（「谁在答」行旁）——名册/可用性照实念 status.agent.rows（agentBackends.json
  *    那份真源的宿主读数），切换走 ChatPanel 同款既有通道 `getAgentHost().configure(id, {})`（RPC
  *    `agentConfig`；桌面 Rust 侧 protocol.rs:2718 → agent.rs::set_config——扩展壳 R344 起两臂摘除、
- *    browser 档 reject，本面板只挂在桌面壳）。切换真语义（agent.rs 实读）：`CURRENT` 是窗口进程内存里
- *    的静态，**每轮 spawn 时现读**（agent.rs::run → effective_with＝本窗口按过的 > 工程档点名的 >
- *    内置 mock）——所以切换是「下一轮生效」⛔ 热切：正在跑的那轮子进程照旧跑完，下一轮起才用新后端；
- *    R309 的「放开姿态要人在场点头」也是这一颗（选一次＝在场同意，之后每轮照旧直跑）。
+ *    browser 档 reject，本面板只挂在桌面壳）。切换真语义（agent.rs 实读）：普通连接设置按工程根与
+ *    后端持久保存，`CURRENT` 另存本窗口选择与权限同意，**每轮 spawn 时现读**（本窗口按过的 > 已保存
+ *    连接设置 > 工程档点名的 > 内置 mock）——所以切换是「下一轮生效」⛔ 热切：正在跑的那轮子进程
+ *    照旧跑完，下一轮起才用新后端；完全访问同意只在本窗口有效，重启后必须重新确认。
  *    刷新纪律：起手一次＋审批卡上下＋agent 一轮收尾之外，**切换成功后再读一次**（ChatPanel 同款
  *    「切换后再问一次」）——⛔ 轮询（status 每读必进账 §9.5）。
  *  · 工具活动统一走共享紧凑卡：默认只显示单行摘要，所有工具都可展开/收起完整详情；
@@ -43,8 +43,9 @@
  * 写 `react ^18 || ^19`（本仓 React 19.1）＝官方兼容档，pnpm 装**未用 --force**（peer 零冲突）。
  * 样式：ide.css 在白名单外——本面板样式内联（引用 --ide-* 令牌，双主题自动跟随；ChatPanel 同族做法）。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  ActionBarPrimitive,
   AssistantRuntimeProvider,
   AuiIf,
   ComposerPrimitive,
@@ -52,22 +53,25 @@ import {
   ThreadPrimitive,
   useAuiState,
   useLocalRuntime,
+  type Attachment,
   type ChatModelAdapter,
   type ChatModelRunOptions,
   type ChatModelRunResult,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { MarkdownTextPrimitive, memoizeMarkdownComponents } from '@assistant-ui/react-markdown';
-import { agentSessionId, getAgentHost, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
+import { agentSessionId, getAgentHost, onAgentEvent, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
 import { errorLine, approvalPointerLine, doneFailureLine } from './agentEventLines';   // F22：两脸共用翻译件
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
+import { branchAppendMessage, branchEventBelongsToRequest, regenerationTarget, truncateAtUserOrdinal, userOrdinalForMessage, type BranchRequestIdentity } from './checkpointRewind';
 import { AgentApprovalInbox } from './AgentApprovalInbox';
 import { AgentToolCard as SharedAgentToolCard, type AgentToolResult } from './AgentToolCard';
-import { aiThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn, subscribeAiThreads, type AiThreadList } from './threadStore';
+import { aiThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn, subscribeAiThreads, type AiThreadList, type AiThreadSessionBinding } from './threadStore';
+import { deleteCurrentThread, forkCurrentThread } from './threadMutations';
 import { claimApprovalSurface, getInlineApprovalSnapshot, onApprovalSettled, subscribeInlineApprovals } from '../lib/host/approvalClient';
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
@@ -75,7 +79,7 @@ import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } 
 import { AgentComposerControls } from './AgentComposerControls';
 import { AgentConnectionConfig } from './AgentConnectionConfig';
 import { useAgentConnection } from './useAgentConnection';
-import { useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
+import { readAgentContextAttachment, useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
 import {
   AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED,
   createAgentStopController, useAgentStop, type AgentStopController, type AgentStopState,
@@ -84,12 +88,7 @@ import {
 /** 消息块形状＝ChatModelRunResult 的 content 元素（从出口类型折出来——⛔ 再抄一份形状）。 */
 type ChatPart = NonNullable<ChatModelRunResult['content']>[number];
 type ChatToolPart = Extract<ChatPart, { type: 'tool-call' }>;
-
-/** adapter 与 composer 之间的稳定桥：run 取快照后立刻清空 UI 附件，⛔ 靠渲染时序碰运气。 */
-interface AgentAttachmentSource {
-  current: AgentAttachment[];
-  onConsumed(): void;
-}
+type PanelRuntime = ReturnType<typeof useLocalRuntime>;
 
 /**
  * F5（15 号档甲·id）：事件没带 toolCallId（mock/claude 臂）时的合成 id。旧形 `tc${++toolSeq}`
@@ -212,14 +211,32 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
   }
 }
 
-/** 取最后一颗用户消息的纯文本（composer 发出的就是它——喂给 host.run 的 prompt）。 */
+/** 取最后一颗用户消息的纯文本；引用块随 composer 元数据落在这颗消息上，必须一并交给模型。 */
 function lastUserText(messages: ChatModelRunOptions['messages']): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.role !== 'user') continue;
-    return m.content.filter((p) => p.type === 'text').map((p) => ('text' in p ? p.text : '')).join('\n');
+    const text = m.content.filter((p) => p.type === 'text').map((p) => ('text' in p ? p.text : '')).join('\n');
+    const quote = m.metadata.custom.quote;
+    if (!quote || typeof quote !== 'object') return text;
+    const quotedText = (quote as { text?: unknown }).text;
+    if (typeof quotedText !== 'string' || !quotedText.trim()) return text;
+    const quoted = `引用内容：\n${quotedText}`;
+    return text ? `${quoted}\n\n${text}` : quoted;
   }
   return '';
+}
+
+function lastUserAttachments(messages: ChatModelRunOptions['messages']): AgentAttachment[] {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message.role !== 'user') continue;
+    return message.attachments.flatMap((attachment) => {
+      const ref = readAgentContextAttachment(attachment);
+      return ref ? [ref] : [];
+    });
+  }
+  return [];
 }
 
 /**
@@ -236,7 +253,6 @@ function lastUserText(messages: ChatModelRunOptions['messages']): string {
  */
 export async function* agentAdapterRun(
   { messages, abortSignal }: ChatModelRunOptions,
-  attachmentSource?: AgentAttachmentSource,
   stop?: AgentStopController,
 ): AsyncGenerator<ChatModelRunResult, void> {
     const controller = stop ?? createAgentStopController();
@@ -248,9 +264,8 @@ export async function* agentAdapterRun(
     const localThreadId = aiThreadStorage.scopeId;
     const binding = await aiThreadStorage.getSessionBinding(localThreadId) ?? { localThreadId, sessionMode: 'latest' as const };
     if (abortSignal.aborted || aiThreadStorage.scopeId !== localThreadId) return;
-    // 显式附件在发送被接下的这一刻取快照；随后清 UI，采集期间再增删也不会串到这一轮。
-    const refs = attachmentSource?.current.map(({ path, kind }) => ({ path, kind })) ?? [];
-    attachmentSource?.onConsumed();
+    // refs 只属于最后一颗用户消息；输入框后续增删与 Edit/Regenerate 重跑都改不到这份快照。
+    const refs = lastUserAttachments(messages);
     // 块⑤：工作现场随行——开关开＝采一份（当前文件/选区＋工程树；Rust 侧补最近改动段），
     // 显式附件合并进 refs。开关关且没有附件＝context 字段缺席；附件在场＝只带 refs，⛔ 带空现场。
     let context: unknown;
@@ -397,9 +412,9 @@ export async function* agentAdapterRun(
     yield { content: [...parts], status: { type: 'complete', reason: 'stop' } };
 }
 
-/** 薄壳：assistant-ui 的 useLocalRuntime 只认 ChatModelAdapter 面；附件源由 AIPanel 的稳定 ref 注入。 */
-function agentAdapterFor(source: AgentAttachmentSource, stop: AgentStopController): ChatModelAdapter {
-  return { run: (options) => agentAdapterRun(options, source, stop) };
+/** 薄壳：assistant-ui 的 useLocalRuntime 只认 ChatModelAdapter 面。 */
+function agentAdapterFor(stop: AgentStopController): ChatModelAdapter {
+  return { run: (options) => agentAdapterRun(options, stop) };
 }
 
 /* ── 渲染面（样式内联引用 --ide-* 令牌——ide.css 白名单外，见头注） ─────────────────────── */
@@ -484,10 +499,11 @@ const statusRowStyle: React.CSSProperties = {
  * 跑不动的选项⛔ 藏起来而是摆出来说清为什么）＋在途审批 N 指路浮卡。读不出/没报都照真说——
  * ⛔ 编「已就绪」。
  */
-function AgentStatusRow({ state, configOpen, onConfigOpenChange }: {
+function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
   state: ReturnType<typeof useAgentPanelState>;
   configOpen: boolean;
   onConfigOpenChange(open: boolean): void;
+  busy: boolean;
 }) {
   const { status, failed, roster, modelErr, setModelErr, refresh, note, flashNote, holdNote } = state;
   const agent = status?.agent ?? null;
@@ -501,11 +517,11 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange }: {
   const switchBackend = async (id: string): Promise<void> => {
     const name = agent?.rows.find((r) => r.id === id)?.label ?? id;
     try {
-      // 换后端＝按 backend 内存回退（Rust 槽已分后端）：交 `{}`＝缺席继承那颗后端自己的旧配置——
-    // 切走再切回，模型/密钥/端点/权限原样回来；没配过的新后端＝全默认（内存面，⛔ 落盘）。
+      // 换后端＝按 backend 回退：交 `{}`＝缺席继承那颗后端自己的旧配置——切走再切回，模型/密钥/
+    // 端点照旧回来；没配过的新后端＝全默认。权限同意只继承当前窗口，不跨重启恢复。
       await (await getAgentHost()).configure(id as AgentBackend, {});
       await refresh();
-      flashNote(t('已切到 {name}（本窗口内有效）', { name }));
+      flashNote(t('已切到 {name}（设置已保存）', { name }));
     } catch (err) {
       holdNote(`⚠ ${t('换后端失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
@@ -558,7 +574,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange }: {
           data-workbench-ai-backend
           aria-label={t('换后端')}
           value={agent?.backend ?? ''}
-          disabled={!agent}
+          disabled={!agent || busy}
           onChange={(e) => void switchBackend(e.target.value)}
           title={t('切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。')}
           style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
@@ -579,6 +595,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange }: {
           type="button"
           data-workbench-ai-config-toggle
           aria-expanded={configOpen}
+          disabled={busy}
           onClick={() => onConfigOpenChange(!configOpen)}
           style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
         >
@@ -586,7 +603,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange }: {
           {t('API 配置')}
         </button>
         <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-chrome-muted)' }}>
-          {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设（仅本窗口内存）') : t('模型与连接设置')}
+          {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设（安全保存）') : t('模型与连接设置')}
         </span>
       </div>
       {agent?.backend === 'mock' && (
@@ -722,12 +739,312 @@ const userRowStyle: React.CSSProperties = {
 };
 const assistantRowStyle: React.CSSProperties = { margin: '2px 0 10px', alignSelf: 'flex-start', maxWidth: '100%' };
 const runningHintStyle: React.CSSProperties = { color: 'var(--ide-chrome-muted)', fontSize: 12.5 };
+const messageActionStyle: React.CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
+  width: 24, height: 22, padding: 0, border: '1px solid var(--ide-border)', borderRadius: 4,
+  background: 'transparent', color: 'var(--ide-chrome-fg)', cursor: 'pointer', fontFamily: 'inherit',
+};
+
+type MessageQuote = { text: string; messageId: string };
+// 消息操作在 Composer scope 外，引用写入必须走线程 runtime。
+const MessageQuoteContext = createContext<((quote: MessageQuote) => void) | null>(null);
+
+interface MessageBranchValue {
+  runtime: PanelRuntime;
+  available: boolean;
+  busy: boolean;
+  blockedReason?: string;
+  edit(messageId: string, text: string): boolean;
+  regenerate(messageId: string): boolean;
+}
+const MessageBranchContext = createContext<MessageBranchValue | null>(null);
+
+type BranchBinding = AiThreadSessionBinding & { ocSessionId: string };
+interface PendingBranch extends BranchRequestIdentity {
+  settled: boolean;
+  timer: ReturnType<typeof setTimeout>;
+  binding: BranchBinding;
+  root: string;
+  messageId: string;
+  text: string;
+}
+
+function branchRequestId(): string {
+  try { return `branch-${crypto.randomUUID()}`; }
+  catch { return `branch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; }
+}
+
+/** 编辑/重新生成：后端先按用户边界 fork，落定后才截本地历史并绑定新会话重跑。 */
+function useMessageBranch(
+  runtime: PanelRuntime,
+  available: boolean,
+  flashNote: (note: string) => void,
+  holdNote: (note: string) => void,
+  blockedReason?: string,
+): MessageBranchValue & { busy: boolean } {
+  const pendingRef = useRef<PendingBranch | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const finishBranch = useCallback(async (request: PendingBranch, newOcSessionId: string) => {
+    try {
+      if (aiThreadStorage.scopeId !== request.localThreadId || runtime.thread.getState().isRunning) {
+        throw new Error(t('会话已变化或已有任务在跑，未截断当前历史。'));
+      }
+      const repo = runtime.thread.export();
+      const out = truncateAtUserOrdinal(repo, request.userOrdinal);
+      const source = repo.messages.find((it) => it.message.id === request.messageId)?.message;
+      if (!out.cut || !source || source.role !== 'user') {
+        throw new Error(t('当前线程已找不到目标用户消息，未截断历史。'));
+      }
+      const appendMessage = branchAppendMessage(source, request.text, out.repo.headId ?? null);
+      // 截枝后的仓与新绑定同笔落盘；避免中途崩溃留下「短历史＋旧模型会话」。
+      const bound = await aiThreadStorage.bindOcSession(request.localThreadId, request.binding, newOcSessionId, out.repo);
+      if (!bound || aiThreadStorage.scopeId !== request.localThreadId) {
+        throw new Error(t('模型会话绑定已变化，未截断当前历史。'));
+      }
+      runtime.thread.import(out.repo);
+      await aiThreadStorage.saveNow(out.repo);
+      runtime.thread.append(appendMessage);
+      pendingRef.current = null;
+      clearTimeout(request.timer);
+      setBusy(false);
+      flashNote(t('已从第 {n} 条消息前新建分支，正在重新生成。', { n: request.userOrdinal }));
+    } catch (e) {
+      if (pendingRef.current === request) pendingRef.current = null;
+      clearTimeout(request.timer);
+      setBusy(false);
+      holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: String((e as Error)?.message || e).slice(0, 200) })}`);
+    }
+  }, [runtime, flashNote, holdNote]);
+
+  useEffect(() => onAgentEvent((e) => {
+    const request = pendingRef.current;
+    if (!request) return;
+    if (branchEventBelongsToRequest(e, request, 'branched') && e.newOcSessionId) {
+      request.settled = true;
+      pendingRef.current = null;
+      void finishBranch(request, e.newOcSessionId);
+    } else if (branchEventBelongsToRequest(e, request, 'error')) {
+      request.settled = true;
+      pendingRef.current = null;
+      clearTimeout(request.timer);
+      setBusy(false);
+      holdNote(`⚠ ${e.message ?? t('编辑/重新生成失败')}`);
+    }
+  }), [finishBranch, holdNote]);
+
+  useEffect(() => () => {
+    if (pendingRef.current) clearTimeout(pendingRef.current.timer);
+    pendingRef.current = null;
+  }, []);
+
+  const start = useCallback((messageId: string, replacement?: string): boolean => {
+    if (!available || pendingRef.current || busy) return false;
+    if (blockedReason) {
+      holdNote(`⚠ ${blockedReason}`);
+      return false;
+    }
+    const repo = runtime.thread.export();
+    const editOrdinal = replacement === undefined ? null : userOrdinalForMessage(repo, messageId);
+    const target = replacement === undefined
+      ? regenerationTarget(repo, messageId)
+      : editOrdinal === null ? null : { messageId, ordinal: editOrdinal };
+    if (!target) {
+      holdNote(`⚠ ${replacement === undefined ? t('当前没有可重新生成的用户消息。') : t('当前线程已找不到要编辑的用户消息。')}`);
+      return false;
+    }
+    const source = repo.messages.find((it) => it.message.id === target.messageId)?.message;
+    const text = replacement ?? source?.content.map((part) => part.type === 'text' ? part.text : '').join('\n') ?? '';
+    if (!text.trim()) {
+      holdNote(`⚠ ${t('消息内容不能为空。')}`);
+      return false;
+    }
+    if (replacement !== undefined && text === source?.content.map((part) => part.type === 'text' ? part.text : '').join('\n')) return false;
+    setBusy(true);
+    void (async () => {
+      let request: PendingBranch | null = null;
+      try {
+        const localThreadId = aiThreadStorage.scopeId;
+        const binding = await aiThreadStorage.getSessionBinding(localThreadId);
+        if (!binding?.ocSessionId || binding.localThreadId !== localThreadId) {
+          throw new Error(t('当前会话还没有绑定可编辑的 OpenCode 历史。'));
+        }
+        const st = await bridgeStatus();
+        if (aiThreadStorage.scopeId !== localThreadId || runtime.thread.getState().isRunning) {
+          throw new Error(t('会话已变化或已有任务在跑，未截断当前历史。'));
+        }
+        const timer = setTimeout(() => {
+          if (pendingRef.current === request) holdNote(`⚠ ${t('会话分支 15 秒还没落定——仍在等待，当前历史不会提前截断。')}`);
+        }, 15000);
+        request = {
+          sessionId: branchRequestId(), localThreadId, ocSessionId: binding.ocSessionId,
+          userOrdinal: target.ordinal, timer, settled: false,
+          binding: { ...binding, ocSessionId: binding.ocSessionId },
+          root: st?.projectRoot ?? '', messageId: target.messageId, text,
+        };
+        pendingRef.current = request;
+        await desktopInvoke<string>('agent_oc_branch', {
+          root: request.root,
+          sessionId: request.sessionId,
+          localThreadId,
+          ocSessionId: request.ocSessionId,
+          userOrdinal: request.userOrdinal,
+        });
+      } catch (e) {
+        if (request?.settled) return;
+        if (request) clearTimeout(request.timer);
+        if (pendingRef.current === request) pendingRef.current = null;
+        setBusy(false);
+        holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: String((e as Error)?.message || e).slice(0, 200) })}`);
+      }
+    })();
+    return true;
+  }, [available, blockedReason, busy, runtime, holdNote]);
+
+  return {
+    runtime, available, busy, blockedReason,
+    edit: (messageId, text) => start(messageId, text),
+    regenerate: (messageId) => start(messageId),
+  };
+}
+
+function MessageActions() {
+  const setQuote = useContext(MessageQuoteContext);
+  const branch = useContext(MessageBranchContext);
+  const messageId = useAuiState((s) => s.message.id);
+  const role = useAuiState((s) => s.message.role);
+  const isCopied = useAuiState((s) => s.message.isCopied);
+  const running = useAuiState((s) => s.message.status?.type === 'running');
+  const rawText = useAuiState((s) => s.message.content.map((part) => part.type === 'text' ? part.text : '').join('\n'));
+  const text = rawText.trim();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(rawText);
+  const editorRef = useRef<HTMLTextAreaElement>(null);
+  const composingRef = useRef(false);
+  useEffect(() => {
+    if (!editing) return;
+    editorRef.current?.focus();
+    editorRef.current?.select();
+  }, [editing]);
+  const copyLabel = isCopied ? t('已复制到剪贴板') : t('复制');
+  const quoteDisabled = !text || running || !setQuote;
+  const branchDisabled = !branch?.available || branch.busy || !!branch.blockedReason || running;
+  const branchTitle = branch?.busy
+    ? t('编辑或重新生成正在处理，请等当前操作落定。')
+    : branch?.blockedReason ?? (running ? t('当前消息仍在运行。') : t('编辑或重新生成会新建会话分支，只改变对话历史，不会恢复代码文件。'));
+  const unchanged = !draft.trim() || draft.trim() === text;
+  const beginEdit = (): void => {
+    setDraft(rawText);
+    setEditing(true);
+  };
+  const saveEdit = (): void => {
+    if (unchanged || !branch) return;
+    if (branch.edit(messageId, draft)) setEditing(false);
+  };
+  return (
+    <>
+      <ActionBarPrimitive.Root
+        role="group"
+        aria-label={t('消息操作')}
+        data-workbench-ai-message-actions=""
+        style={{ display: 'flex', justifyContent: role === 'user' ? 'flex-end' : 'flex-start', gap: 4, marginTop: 4, minWidth: 0 }}
+      >
+        <ActionBarPrimitive.Copy
+          data-workbench-ai-message-copy=""
+          aria-label={copyLabel}
+          title={copyLabel}
+          style={messageActionStyle}
+        >
+          <span className={'codicon ' + (isCopied ? 'codicon-check' : 'codicon-copy')} style={{ fontSize: 13 }} aria-hidden="true" />
+        </ActionBarPrimitive.Copy>
+        <button
+          type="button"
+          data-workbench-ai-message-quote=""
+          aria-label={t('引用')}
+          title={t('引用')}
+          disabled={quoteDisabled}
+          onClick={() => setQuote?.({ text, messageId })}
+          style={{ ...messageActionStyle, opacity: quoteDisabled ? 0.45 : 1, cursor: quoteDisabled ? 'default' : 'pointer' }}
+        >
+          <span className="codicon codicon-quote" style={{ fontSize: 13 }} aria-hidden="true" />
+        </button>
+        {branch?.available && role === 'user' && (
+          <button
+            type="button"
+            data-workbench-ai-message-edit=""
+            aria-label={t('编辑消息')}
+            title={branchTitle}
+            disabled={branchDisabled || editing}
+            onClick={beginEdit}
+            style={{ ...messageActionStyle, opacity: branchDisabled || editing ? 0.45 : 1, cursor: branchDisabled || editing ? 'default' : 'pointer' }}
+          >
+            <span className="codicon codicon-edit" style={{ fontSize: 13 }} aria-hidden="true" />
+          </button>
+        )}
+        {branch?.available && role === 'assistant' && (
+          <button
+            type="button"
+            data-workbench-ai-message-regenerate=""
+            aria-label={t('重新生成')}
+            title={branchTitle}
+            disabled={branchDisabled}
+            onClick={() => branch.regenerate(messageId)}
+            style={{ ...messageActionStyle, opacity: branchDisabled ? 0.45 : 1, cursor: branchDisabled ? 'default' : 'pointer' }}
+          >
+            <span className="codicon codicon-refresh" style={{ fontSize: 13 }} aria-hidden="true" />
+          </button>
+        )}
+      </ActionBarPrimitive.Root>
+      {editing && role === 'user' && (
+        <div data-workbench-ai-message-edit-editor="" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6, minWidth: 0 }}>
+          <div style={{ color: 'var(--ide-chrome-muted)', fontSize: 11, lineHeight: 1.4 }}>{t('保存后会从这条消息前新建分支并重新生成；代码文件不会回滚。')}</div>
+          <textarea
+            ref={editorRef}
+            aria-label={t('编辑消息')}
+            value={draft}
+            disabled={branch?.busy}
+            onChange={(e) => setDraft(e.target.value)}
+            onCompositionStart={() => { composingRef.current = true; }}
+            onCompositionEnd={() => { composingRef.current = false; }}
+            onKeyDown={(e) => {
+              if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === 'Escape') { e.preventDefault(); setEditing(false); return; }
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(); }
+            }}
+            style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', minHeight: 76, maxHeight: 220, resize: 'vertical', padding: '7px 8px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.45 }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+            <button type="button" data-workbench-ai-message-edit-cancel="" disabled={branch?.busy} onClick={() => setEditing(false)} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-message-edit-save="" disabled={branch?.busy || unchanged} onClick={saveEdit} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: branch?.busy || unchanged ? 0.45 : 1 }}>{t('保存并重新生成')}</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function renderMessageContextAttachment({ attachment }: { attachment: Attachment }): ReactNode {
+  const ref = readAgentContextAttachment(attachment);
+  if (!ref) return null;
+  return (
+    <span
+      data-workbench-ai-message-attachment={ref.path}
+      title={ref.path}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', margin: '3px 4px 0 0', padding: '1px 5px', border: '1px solid var(--ide-border)', borderRadius: 3, color: 'var(--ide-chrome-muted)', fontSize: 11, overflowWrap: 'anywhere' }}
+    >
+      <span className={`codicon codicon-${ref.kind === 'dir' ? 'folder' : 'file'}`} style={{ fontSize: 11, flex: 'none' }} aria-hidden="true" />
+      {ref.path}
+    </span>
+  );
+}
 
 /** 用户消息（默认 Text 件＝p＋pre-line——真文字，⛔ 手搓）。data 锚＝闸数用户消息的活口（#153 纪律）。 */
 function UserMessage() {
   return (
     <MessagePrimitive.Root style={userRowStyle} data-workbench-ai-user-message="">
       <MessagePrimitive.Parts />
+      <MessagePrimitive.Attachments>{renderMessageContextAttachment}</MessagePrimitive.Attachments>
+      <MessageActions />
     </MessagePrimitive.Root>
   );
 }
@@ -797,6 +1114,7 @@ function AssistantMessage() {
       <div style={{ color: 'var(--ide-error)', fontSize: 12.5, margin: '4px 0' }}>
         <MessagePrimitive.Error />
       </div>
+      <MessageActions />
     </MessagePrimitive.Root>
   );
 }
@@ -808,6 +1126,24 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
       onSubmit={(e) => { if (!canSend) e.preventDefault(); }}
       style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderTop: '1px solid var(--ide-border)', minWidth: 0, boxSizing: 'border-box' }}
     >
+      <ComposerPrimitive.Quote
+        data-workbench-ai-composer-quote=""
+        style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0, padding: '5px 7px', borderLeft: '2px solid var(--ide-accent)', background: 'var(--ide-list-inactive-sel)', borderRadius: 3 }}
+      >
+        <span className="codicon codicon-quote" style={{ fontSize: 13, flex: 'none', marginTop: 2, color: 'var(--ide-chrome-muted)' }} aria-hidden="true" />
+        <ComposerPrimitive.QuoteText
+          data-workbench-ai-composer-quote-text=""
+          style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', minWidth: 0, flex: '1 1 auto', fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+        />
+        <ComposerPrimitive.QuoteDismiss
+          data-workbench-ai-composer-quote-dismiss=""
+          aria-label={t('移除引用')}
+          title={t('移除引用')}
+          style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none' }}
+        >
+          <span className="codicon codicon-close" style={{ fontSize: 13 }} aria-hidden="true" />
+        </ComposerPrimitive.QuoteDismiss>
+      </ComposerPrimitive.Quote>
       <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', minWidth: 0 }}>
         <ComposerPrimitive.Input
           autoFocus
@@ -845,13 +1181,18 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
   );
 }
 
-function AiThreadSwitcher({ list, busy, busyReason, canSend, onSelect, onNew }: {
+function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, onNew, onSearch, onRename, onFork, onDelete }: {
   list: AiThreadList;
   busy: boolean;
   busyReason?: string;
   canSend: boolean;
+  bound: boolean;
   onSelect(id: string): void;
   onNew(): void;
+  onSearch(query: string): Promise<AiThreadList>;
+  onRename(id: string, title: string): Promise<boolean>;
+  onFork(): Promise<boolean>;
+  onDelete(): Promise<boolean>;
 }) {
   const running = useAuiState((s) => s.thread.isRunning);
   const approvals = useSyncExternalStore(subscribeInlineApprovals, getInlineApprovalSnapshot, getInlineApprovalSnapshot);
@@ -865,8 +1206,78 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, onSelect, onNew }: 
         : list.threads.length === 0
           ? t('会话名单还没读出来')
           : '';
+  const [panel, setPanel] = useState<'search' | 'rename' | 'menu' | 'fork' | 'delete' | null>(null);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<AiThreadList['threads']>(list.threads);
+  const [searching, setSearching] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [renaming, setRenaming] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchSeq = useRef(0);
+  const activeMeta = list.threads.find((meta) => meta.id === list.activeId);
+  useEffect(() => {
+    if (!panel) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!busy && !rootRef.current?.contains(event.target as Node)) setPanel(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || busy) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPanel(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [panel, busy]);
+  const runSearch = async (value: string) => {
+    const seq = ++searchSeq.current;
+    setQuery(value);
+    setSearching(true);
+    const found = await onSearch(value);
+    if (seq !== searchSeq.current) return;
+    setResults(found.threads);
+    setSearching(false);
+  };
+  const openSearch = () => {
+    if (panel === 'search') { setPanel(null); return; }
+    searchSeq.current += 1;
+    setQuery('');
+    setResults(list.threads);
+    setSearching(false);
+    setPanel('search');
+  };
+  const openRename = () => {
+    if (panel === 'rename') { setPanel(null); return; }
+    setDraft(activeMeta?.title ?? '');
+    setPanel('rename');
+  };
+  const submitRename = async () => {
+    if (!activeMeta || renaming) return;
+    setRenaming(true);
+    try {
+      if (await onRename(activeMeta.id, draft)) setPanel(null);
+    } finally {
+      setRenaming(false);
+    }
+  };
+  const submitMutation = async (operation: 'fork' | 'delete') => {
+    if (submitting || busy || (operation === 'fork' && !bound)) return;
+    setSubmitting(true);
+    try {
+      const ok = operation === 'fork' ? await onFork() : await onDelete();
+      if (ok) setPanel(null);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  const mutationPanel = panel === 'fork' || panel === 'delete' ? panel : null;
   return (
-    <div data-workbench-ai-thread-switcher style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+    <div ref={rootRef} data-workbench-ai-thread-switcher style={{ position: 'relative', marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
       <select
         data-workbench-ai-thread-select
         aria-label={t('切换会话')}
@@ -874,7 +1285,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, onSelect, onNew }: 
         disabled={blocked}
         title={reason || t('切换会话')}
         onChange={(e) => onSelect(e.target.value)}
-        style={{ flex: '1 1 120px', minWidth: 0, maxWidth: 150, height: 24, padding: '0 4px', border: '1px solid var(--ide-border)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer' }}
+        style={{ flex: '1 1 90px', minWidth: 0, maxWidth: 118, height: 24, padding: '0 4px', border: '1px solid var(--ide-border)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer' }}
       >
         {list.threads.length === 0 && <option value="default">{t('默认会话')}</option>}
         {list.threads.map((meta) => (
@@ -883,15 +1294,179 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, onSelect, onNew }: 
       </select>
       <button
         type="button"
+        data-workbench-ai-thread-search=""
+        aria-label={t('搜索会话')}
+        title={t('搜索会话')}
+        aria-expanded={panel === 'search'}
+        disabled={list.threads.length === 0}
+        onClick={openSearch}
+        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none', opacity: list.threads.length ? 1 : 0.45 }}
+      >
+        <span className="codicon codicon-search" style={{ fontSize: 13 }} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-workbench-ai-thread-rename=""
+        aria-label={t('重命名会话')}
+        title={t('重命名会话')}
+        aria-expanded={panel === 'rename'}
+        disabled={!activeMeta}
+        onClick={openRename}
+        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none', opacity: activeMeta ? 1 : 0.45 }}
+      >
+        <span className="codicon codicon-edit" style={{ fontSize: 13 }} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        data-workbench-ai-thread-more=""
+        aria-label={t('会话操作')}
+        title={t('会话操作')}
+        aria-haspopup="menu"
+        aria-expanded={panel === 'menu' || mutationPanel !== null}
+        disabled={blocked}
+        onClick={() => setPanel(panel === 'menu' ? null : 'menu')}
+        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none' }}
+      >
+        <span className="codicon codicon-ellipsis" style={{ fontSize: 14 }} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
         data-workbench-ai-thread-new
         aria-label={t('新会话')}
         title={reason || t('新会话')}
         disabled={blocked}
         onClick={onNew}
-        style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: '1px solid var(--ide-border)', borderRadius: 4, background: 'transparent', color: 'var(--ide-chrome-fg)', cursor: blocked ? 'default' : 'pointer' }}
+        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none' }}
       >
-        <span className="codicon codicon-add" style={{ fontSize: 14 }} />
+        <span className="codicon codicon-add" style={{ fontSize: 14 }} aria-hidden="true" />
       </button>
+      {panel === 'menu' && (
+        <div
+          data-workbench-ai-thread-menu=""
+          role="menu"
+          aria-label={t('会话操作')}
+          style={{ position: 'absolute', top: 30, right: 0, width: 180, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', padding: 4, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            data-workbench-ai-thread-fork=""
+            disabled={!bound}
+            title={bound ? t('分叉会话') : t('当前会话还没有绑定 OpenCode 历史。')}
+            onClick={() => setPanel('fork')}
+            style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', gap: 7, padding: '0 7px', fontSize: 11.5, opacity: bound ? 1 : 0.45 }}
+          >
+            <span className="codicon codicon-split-horizontal" style={{ fontSize: 13 }} aria-hidden="true" />
+            {t('分叉会话')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            data-workbench-ai-thread-delete=""
+            onClick={() => setPanel('delete')}
+            style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', gap: 7, padding: '0 7px', fontSize: 11.5, color: 'var(--ide-error)' }}
+          >
+            <span className="codicon codicon-trash" style={{ fontSize: 13 }} aria-hidden="true" />
+            {t('删除会话')}
+          </button>
+        </div>
+      )}
+      {mutationPanel && (
+        <div
+          data-workbench-ai-thread-mutation-panel=""
+          data-operation={mutationPanel}
+          role="region"
+          aria-label={mutationPanel === 'fork' ? t('分叉会话') : t('删除会话')}
+          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 81 }}
+        >
+          <strong style={{ fontSize: 12, color: 'var(--ide-chrome-fg)' }}>{activeMeta?.title || (activeMeta?.id === 'default' ? t('默认会话') : t('新会话'))}</strong>
+          <span style={{ fontSize: 11.5, lineHeight: 1.45, color: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>
+            {mutationPanel === 'fork'
+              ? t('将当前会话的活跃历史复制为一条新线程；源会话保留，工作树文件不会恢复。')
+              : list.threads.length <= 1
+                ? t('禁止删除最后一颗线程。请先新建会话。')
+                : t('删除当前线程及其后端会话；此操作不可撤销。')}
+          </span>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+            <button type="button" data-workbench-ai-thread-mutation-cancel="" disabled={submitting || busy} onClick={() => setPanel(null)} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button
+              type="button"
+              data-workbench-ai-thread-mutation-confirm=""
+              disabled={submitting || busy || (mutationPanel === 'fork' && !bound) || (mutationPanel === 'delete' && list.threads.length <= 1)}
+              onClick={() => { void submitMutation(mutationPanel); }}
+              style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5, background: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)' }}
+            >
+              {mutationPanel === 'fork'
+                ? submitting ? t('正在分叉会话…') : t('确认分叉')
+                : submitting ? t('正在删除会话…') : t('确认删除')}
+            </button>
+          </div>
+        </div>
+      )}
+      {panel === 'search' && (
+        <div
+          data-workbench-ai-thread-search-panel=""
+          role="region"
+          aria-label={t('搜索会话')}
+          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 280, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+        >
+          <div style={{ flex: 'none', padding: 7 }}>
+            <input
+              autoFocus
+              data-workbench-ai-thread-search-input=""
+              aria-label={t('搜索会话标题或消息')}
+              placeholder={t('搜索会话标题或消息')}
+              value={query}
+              onChange={(e) => { void runSearch(e.target.value); }}
+              style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
+            />
+          </div>
+          <div data-workbench-ai-thread-results="" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 5px 5px' }}>
+            {results.map((meta) => (
+              <button
+                key={meta.id}
+                type="button"
+                data-workbench-ai-thread-result=""
+                data-thread-id={meta.id}
+                disabled={blocked}
+                title={blocked ? reason : undefined}
+                onClick={() => { onSelect(meta.id); setPanel(null); }}
+                style={{ display: 'block', width: '100%', minWidth: 0, boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left', padding: '6px 7px', border: 'none', borderRadius: 3, background: meta.id === list.activeId ? 'var(--ide-list-active)' : 'transparent', color: 'var(--ide-menu-fg, var(--ide-chrome-fg))', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.55 : 1 }}
+              >
+                {meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话'))}
+              </button>
+            ))}
+            {!searching && results.length === 0 && (
+              <div data-workbench-ai-thread-search-empty="" style={{ padding: '10px 7px', color: 'var(--ide-chrome-muted)', fontSize: 11.5 }}>{t('没有匹配的会话')}</div>
+            )}
+          </div>
+        </div>
+      )}
+      {panel === 'rename' && activeMeta && (
+        <form
+          data-workbench-ai-thread-rename-panel=""
+          aria-label={t('重命名会话')}
+          onSubmit={(e) => { e.preventDefault(); void submitRename(); }}
+          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 7, padding: 9, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+        >
+          <label style={{ color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('名称')}</label>
+          <input
+            autoFocus
+            data-workbench-ai-thread-rename-input=""
+            aria-label={t('名称')}
+            maxLength={72}
+            value={draft}
+            disabled={renaming}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setDraft(e.target.value)}
+            style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
+            <button type="button" data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => setPanel(null)} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="submit" data-workbench-ai-thread-rename-save="" disabled={renaming || !draft.trim()} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)' }}>{t('保存')}</button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
@@ -902,30 +1477,41 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, onSelect, onNew }: 
  */
 export default function AIPanel() {
   const agentStop = useAgentStop();
-  const { attachments, addFile, addPath, remove, clear, error: attachmentError } = useAgentAttachments();
-  const attachmentSourceRef = useRef<AgentAttachmentSource>({ current: [], onConsumed: () => {} });
-  attachmentSourceRef.current.current = attachments;
-  attachmentSourceRef.current.onConsumed = clear;
-  const attachmentAdapter = useMemo(() => agentAdapterFor(attachmentSourceRef.current, agentStop.controller), [agentStop.controller]);
+  const attachmentAdapter = useMemo(() => agentAdapterFor(agentStop.controller), [agentStop.controller]);
   // 批②第三块：history 适配器上场——线程落 localStorage（aiThreadStorage 单例，一窗一工程），
   // 关窗重开原样灌回（模型上下文那半由 sidecar 的 opencode 会话 resume 管，两瓣合起来才是
   // 「会话还在」）；换根/他窗对不上＝诚实清空（⛔ 拿别的工程的线程冒充）。
   const runtime = useLocalRuntime(attachmentAdapter, { maxSteps: 1, adapters: { history: aiThreadStorage } });
+  const { attachments, addFile, addPath, remove, clear, error: attachmentError } = useAgentAttachments(runtime.thread.composer);
+  const setMessageQuote = useCallback((quote: MessageQuote) => runtime.thread.composer.setQuote(quote), [runtime]);
   agentStop.setLocalCancel(() => runtime.thread.cancelRun());
   const agentState = useAgentPanelState();
   const { status, roster, refresh, flashNote, holdNote } = agentState;
   const [threadList, setThreadList] = useState<AiThreadList>({ activeId: 'default', threads: [] });
   const [threadBusy, setThreadBusy] = useState(false);
+  const [threadAction, setThreadAction] = useState<'fork' | 'delete' | null>(null);
+  const [threadBound, setThreadBound] = useState(false);
   const [checkpointBusy, setCheckpointBusy] = useState(false);
+  const branchBlockedReason = attachments.length > 0
+    ? t('请先移除输入框下方尚未发送的附件，再编辑或重新生成。')
+    : checkpointBusy
+      ? t('回滚落定前暂不能编辑或重新生成。')
+      : threadBusy ? t('会话切换落定前暂不能编辑或重新生成。') : undefined;
+  const messageBranch = useMessageBranch(runtime, status?.agent?.backend === 'opencode', flashNote, holdNote, branchBlockedReason);
+  const branchBusy = messageBranch.busy;
+  const mutationBusy = threadBusy || checkpointBusy || branchBusy;
   const refreshThreads = useCallback(async () => {
-    setThreadList(await aiThreadStorage.listThreads());
+    const next = await aiThreadStorage.listThreads();
+    setThreadList(next);
+    const binding = await aiThreadStorage.getSessionBinding(next.activeId);
+    if (aiThreadStorage.scopeId === next.activeId) setThreadBound(!!binding?.ocSessionId);
   }, []);
   useEffect(() => {
     void refreshThreads();
     return subscribeAiThreads(() => { void refreshThreads(); });
   }, [refreshThreads]);
   const selectThread = useCallback(async (id: string) => {
-    if (id === threadList.activeId || threadBusy || checkpointBusy) return;
+    if (id === threadList.activeId || threadBusy || checkpointBusy || branchBusy) return;
     setThreadBusy(true);
     try {
       const repo = await aiThreadStorage.activateThread(id);
@@ -933,15 +1519,15 @@ export default function AIPanel() {
         holdNote(`⚠ ${t('会话切换失败：工程根尚未就绪。')}`);
         return;
       }
-      clear();
+      await clear();
       agentStop.controller.reset();
       await refreshThreads();
     } finally {
       setThreadBusy(false);
     }
-  }, [threadList.activeId, threadBusy, checkpointBusy, clear, agentStop.controller, holdNote, refreshThreads]);
+  }, [threadList.activeId, threadBusy, checkpointBusy, branchBusy, clear, agentStop.controller, holdNote, refreshThreads]);
   const createThread = useCallback(async () => {
-    if (threadBusy || checkpointBusy) return;
+    if (threadBusy || checkpointBusy || branchBusy) return;
     setThreadBusy(true);
     try {
       const id = await aiThreadStorage.createThread();
@@ -949,13 +1535,79 @@ export default function AIPanel() {
         holdNote(`⚠ ${t('新会话未能创建：工程根尚未就绪。')}`);
         return;
       }
-      clear();
+      await clear();
       agentStop.controller.reset();
       await refreshThreads();
     } finally {
       setThreadBusy(false);
     }
-  }, [threadBusy, checkpointBusy, clear, agentStop.controller, holdNote, refreshThreads]);
+  }, [threadBusy, checkpointBusy, branchBusy, clear, agentStop.controller, holdNote, refreshThreads]);
+  const renameThread = useCallback(async (id: string, title: string) => {
+    if (mutationBusy) return false;
+    const ok = await aiThreadStorage.renameThread(id, title);
+    if (!ok) {
+      holdNote(`⚠ ${t('会话重命名失败：工程根尚未就绪。')}`);
+      return false;
+    }
+    await refreshThreads();
+    flashNote(t('会话已重命名为 {title}。', { title: title.trim().replace(/\s+/g, ' ').slice(0, 72) }));
+    return true;
+  }, [mutationBusy, holdNote, refreshThreads, flashNote]);
+  const forkThread = useCallback(async (): Promise<boolean> => {
+    if (mutationBusy) return false;
+    setThreadBusy(true);
+    setThreadAction('fork');
+    try {
+      const status = await bridgeStatus();
+      const out = await forkCurrentThread(status?.projectRoot ?? '');
+      if (!out.ok) {
+        holdNote(`⚠ ${t('会话分叉失败：{msg}', { msg: out.message.slice(0, 300) })}`);
+        return false;
+      }
+      if (aiThreadStorage.scopeId === out.value.localThreadId) runtime.thread.import(out.value.repo);
+      await clear();
+      agentStop.controller.reset();
+      await refreshThreads();
+      flashNote(t('已分叉当前会话。'));
+      return true;
+    } catch (error) {
+      holdNote(`⚠ ${t('会话分叉失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 300) })}`);
+      return false;
+    } finally {
+      setThreadBusy(false);
+      setThreadAction(null);
+    }
+  }, [mutationBusy, runtime, clear, agentStop.controller, holdNote, refreshThreads, flashNote]);
+  const deleteThread = useCallback(async (): Promise<boolean> => {
+    if (mutationBusy) return false;
+    setThreadBusy(true);
+    setThreadAction('delete');
+    try {
+      const status = await bridgeStatus();
+      const out = await deleteCurrentThread(status?.projectRoot ?? '');
+      if (!out.ok) {
+        holdNote(`⚠ ${t('会话删除失败：{msg}', { msg: out.message.slice(0, 300) })}`);
+        return false;
+      }
+      if (aiThreadStorage.scopeId === out.value) {
+        const nextRepo = await aiThreadStorage.activateThread(out.value);
+        if (nextRepo) runtime.thread.import(nextRepo);
+      }
+      await clear();
+      agentStop.controller.reset();
+      await refreshThreads();
+      if (out.warning) holdNote(`⚠ ${out.warning}`);
+      else flashNote(t('已删除会话。'));
+      return true;
+    } catch (error) {
+      holdNote(`⚠ ${t('会话删除失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 300) })}`);
+      return false;
+    } finally {
+      setThreadBusy(false);
+      setThreadAction(null);
+    }
+  }, [mutationBusy, runtime, clear, agentStop.controller, holdNote, refreshThreads, flashNote]);
+  const searchThreads = useCallback((query: string) => aiThreadStorage.searchThreads(query), []);
   const [configOpen, setConfigOpen] = useState(false);
   const agent = status?.agent ?? null;
   const permissionMode = agent?.permissionMode;
@@ -987,7 +1639,7 @@ export default function AIPanel() {
   // 盘上那半在 resetForRootSwap 里抹，两头一起才是「诚实清空」）。
   useEffect(() => subscribeAiThreadReset(() => {
     runtime.thread.import({ headId: null, messages: [] });
-    clear();   // 根相对附件属于旧根，换根不能带进新工程
+    void clear();   // 根相对附件属于旧根，换根不能带进新工程
   }), [runtime, clear]);
   // F13（15 号档甲·持久化）：根解析失败＝这笔不落盘——上屏一句（threadStore 是非 React 模块，
   // 广播口在这收口进 flashNote；threadStore 自己会重试，下一笔恢复即照常落盘——这句是
@@ -1005,14 +1657,25 @@ export default function AIPanel() {
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
           <AiThreadSwitcher
             list={threadList}
-            busy={threadBusy || checkpointBusy}
-            busyReason={checkpointBusy ? t('回滚落定前暂不能切换会话') : undefined}
+            busy={mutationBusy}
+            busyReason={branchBusy
+              ? t('编辑或重新生成落定前暂不能切换会话')
+              : checkpointBusy
+                ? t('回滚落定前暂不能切换会话')
+                : threadAction === 'fork'
+                  ? t('正在分叉会话…')
+                  : threadAction === 'delete' ? t('正在删除会话…') : undefined}
             canSend={agentStop.controller.canSend()}
+            bound={threadBound}
             onSelect={(id) => { void selectThread(id); }}
             onNew={() => { void createThread(); }}
+            onSearch={(query) => searchThreads(query)}
+            onRename={(id, title) => renameThread(id, title)}
+            onFork={forkThread}
+            onDelete={deleteThread}
           />
         </div>
-        <AgentStatusRow state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} />
+        <AgentStatusRow state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} busy={mutationBusy} />
         {/* F13：持久化警示行（根解析失败这笔不落盘——闪一句，AgentStatusRow 注行同款脸） */}
         {persistNote && <div data-workbench-ai-persist-note style={{ flex: 'none', padding: '2px 12px', overflowWrap: 'anywhere', fontSize: 11.5, color: persistNote.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{persistNote}</div>}
         {noHost && (
@@ -1020,7 +1683,9 @@ export default function AIPanel() {
             {t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。')}
           </p>
         )}
-        <ThreadPrimitive.Root style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        <MessageQuoteContext.Provider value={setMessageQuote}>
+          <MessageBranchContext.Provider value={messageBranch}>
+          <ThreadPrimitive.Root style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <ThreadPrimitive.Viewport autoScroll style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
             <ThreadPrimitive.Empty>
               {/* 用户反馈⑥：空态从一行小字升级成 Copilot Chat 问候脸（居中 sparkle＋引导句立式排）。 */}
@@ -1033,30 +1698,32 @@ export default function AIPanel() {
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
             <AgentApprovalInbox surfaceId="aipanel" />
             <div data-workbench-ai-checkpoints-host style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', margin: '8px 0' }}>
-              <CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} />
+              <CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} blocked={branchBusy} />
             </div>
             {/* 块⑥：killed 才画已停止；确认中/未确认由共享回执独立上屏。 */}
             <StoppedBadge stop={agentStop.state} />
             <AgentStopNotice stop={agentStop.state} retry={() => { void agentStop.controller.stop(); }} />
           </ThreadPrimitive.Viewport>
-          <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend()} error={attachmentError} controls={
+          <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend() && !mutationBusy} error={attachmentError} controls={
             <AgentComposerControls
               backend={agent?.backend ?? ''}
               model={composerModel}
               models={agent?.backend === 'opencode' ? roster.models : []}
               modelsError={agent?.backend === 'opencode' ? roster.modelsError : ''}
               permissionMode={permissionMode}
-              disabled={noHost || !agent || !agentStop.controller.canSend()}
+              disabled={noHost || !agent || !agentStop.controller.canSend() || mutationBusy}
               attachments={attachments}
               onAddFile={() => { void addFile(); }}
               onAddPath={() => { void addPath(); }}
-              onRemove={remove}
+              onRemove={(path) => { void remove(path); }}
               onModelChange={(id) => { void changeModel(id); }}
               onPermissionChange={(mode) => { void changePermission(mode); }}
               onManageModels={() => setConfigOpen(true)}
             />
           } />
-        </ThreadPrimitive.Root>
+          </ThreadPrimitive.Root>
+          </MessageBranchContext.Provider>
+        </MessageQuoteContext.Provider>
         {/* 画布上的浮动 ChatPanel＝同一 agent 通道的另一张脸（头注「两张脸」）——这颗钮开那一格。 */}
         <button className="ide-aux-btn" data-workbench-open-canvas
           onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>

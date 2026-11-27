@@ -133,10 +133,23 @@
     "agentConfig": {
       "backend": "string",
       "config": "object",
-      "config.model": "string",
-      "config.apiKey": "string",
+      "config.model": [
+        "string",
+        "null"
+      ],
+      "config.apiKey": [
+        "string",
+        "null"
+      ],
+      "config.baseUrl": [
+        "string",
+        "null"
+      ],
       "config.command": "string",
-      "config.permissionMode": "string"
+      "config.permissionMode": [
+        "string",
+        "null"
+      ]
     },
     "agentRun": {
       "sessionId": "string",

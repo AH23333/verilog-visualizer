@@ -89,16 +89,50 @@ function annotationsFor(t) {
   if (t.id === 'sys.exec') a.openWorldHint = true;
   return a;
 }
+const FACADE_TOOLS = [
+  {
+    name: 'tools.list',
+    title: 'List tools',
+    description: 'List available tool ids and summaries. Use tools.describe for a schema.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'tools.describe',
+    title: 'Describe tool',
+    description: 'Return one tool schema and gate preflight without executing it.',
+    inputSchema: {
+      type: 'object',
+      properties: { tool: { type: 'string' }, args: { type: 'object' } },
+      required: ['tool'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'tools.call',
+    title: 'Call tool',
+    description: 'Execute a listed tool by id. Permission, approval and audit checks still apply.',
+    inputSchema: {
+      type: 'object',
+      properties: { tool: { type: 'string' }, args: { type: 'object' } },
+      required: ['tool'],
+      additionalProperties: false,
+    },
+  },
+];
 module.exports = { pipeNameFor, takeInbound, MAX_LINE, annotationsFor, DESTRUCTIVE_TOOLS };
 if (require.main !== module) return;   // 被 require＝只取算法，⛔ 起服务/吃 stdin
 const argv = process.argv.slice(2);
 let project = null;
 let pipeOverride = null;
+let facade = false;
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--project' && argv[i + 1]) project = path.resolve(argv[++i]);
   // RT-27①：桌面壳 in-app agent 的实例管（每窗一根 `vv-mcp-<根>-p<pid>`）——显式指定优先于按根推导；
   // 同工程双窗时根管先起先得，没这颗旗＝审批卡弹到别人窗（红队实证）。
   if (argv[i] === '--pipe' && argv[i + 1]) pipeOverride = argv[++i];
+  if (argv[i] === '--facade') facade = true;
 }
 if (!project) {
   process.stderr.write('用法：node mcp-server.cjs --project <工程文件夹>（该工程须正开在 Verilog Visualizer 基座里）\n');
@@ -209,6 +243,41 @@ function releaseSlot(name) {
   running.set(name, Math.max(0, (running.get(name) || 1) - 1));
 }
 
+function toolReply(id, r) {
+  reply(id, r.ok
+    ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
+    : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）${r.hint ? `\n→ ${r.hint}` : ''}` }], isError: true });
+}
+
+async function runToolCall(id, name, args) {
+  try { await fetchToolMeta(); } catch { /* 元数据失败不挡真调用 */ }
+  const knob = (knobMap && knobMap.get(name)) || {};
+  const APPROVAL_WINDOW_MS = 600000;
+  const ms = (approvalSet && approvalSet.has(name))
+    ? Math.max(knob.timeoutMs || 0, APPROVAL_WINDOW_MS)
+    : (knob.timeoutMs || 30000);
+  await acquireSlot(name);
+  if (cancelTomb.delete(id)) {
+    replyErr(id, -32800,
+      `已放弃等待（notifications/cancelled 收到 requestId=${JSON.stringify(id)}）。注意：这是放弃等待，⛔ 是撤销执行——下游那一枪可能已落副作用；重打或追问前先查证那一枪的下落`);
+    releaseSlot(name);
+    return;
+  }
+  const tracker = { sock: null };
+  inflight.set(id, tracker);
+  try {
+    const r = await callPipe(name, args, ms, (s) => { tracker.sock = s; });
+    if (!inflight.has(id)) return;
+    if (!r.ok && (r.code === 'SURFACE_DENIED' || r.code === 'NOT_APPROVED')) {
+      toolCache = null; approvalSet = null; knobMap = null;
+    }
+    toolReply(id, r);
+  } finally {
+    inflight.delete(id);
+    releaseSlot(name);
+  }
+}
+
 // ---- MCP stdio：换行分隔 JSON-RPC 2.0（stdin 进、stdout 出；stderr 只放人读日志） ----
 // D3（2026-11-04 审计，T22c 格实锤）：客户端中途消失（stdout 断管）时，下一发回包写在断管上
 // ⇒ 未捕获 EPIPE ⇒ 桥以 code=1 崩（`throw er; // Unhandled 'error' event`），在途枪连同服务面一起死。
@@ -283,7 +352,7 @@ process.stdin.on('data', async (chunk) => {
       } else if (method === 'ping') {
         reply(id, {});
       } else if (method === 'tools/list') {
-        reply(id, { tools: await fetchToolMeta() });
+        reply(id, { tools: facade ? FACADE_TOOLS : await fetchToolMeta() });
       } else if (method === 'tools/call') {
         // D6①（2026-11-04 审计，P12 格实锤）：无 id 的 tools/call＝信封残缺的 Request，
         // ⛔ 是通知——MCP 的通知命名空间是 notifications/*，tools/call 不在其列。旧形照执行
@@ -300,48 +369,43 @@ process.stdin.on('data', async (chunk) => {
           continue;
         }
         const name = params.name;
-        try { await fetchToolMeta(); } catch { /* 清单拉不到＝退回默认超时/无帽，⛔ 因元数据失败挡死正调用 */ }
-        // R208／#121：超时三档优先级＝契约 timeoutMs（工程折后的）＞审批 10 分钟窗口＞默认 30s。
-        // 手抄字面量只剩回落位（此前是唯一来源＝#118 第三实例）；正本＝生效契约那两颗旋钮。
-        // R227／#118 补那一维：**要人点头的那颗，等人的时间⛔ 被 `timeoutMs` 剪短**——
-        // 真发生过的形状是 R167d（agent 侧超时丢回包、弹窗却还挂在屏幕上骗人）；把窗口配成 30s
-        // 就等于把它请回来。⇒ 那颗键对非审批工具是上限，对审批工具只是**下限之一**（取 max）。
-        // 人那边的帽（540s）必须⊂这一颗：正本 `src-tauri/src/approval.rs::APPROVAL_TIMEOUT_SECS`，
-        // 由 cargo `approval_window_precedes_the_agent_wait` 双向钉（540×1000 < 这一颗，且 max 那颗门在场）。
-        const knob = (knobMap && knobMap.get(name)) || {};
-        const APPROVAL_WINDOW_MS = 600000;
-        const ms = (approvalSet && approvalSet.has(name))
-          ? Math.max(knob.timeoutMs || 0, APPROVAL_WINDOW_MS)
-          : (knob.timeoutMs || 30000);
-        await acquireSlot(name);
-        // 立碑自查：cancelled 在 fetchToolMeta 窗口里先到＝登记这一刻立刻截胡，⛔ 漏取
-        // （这颗枪根本没发出＝没有后续 reject 要拦，⛔ 进 cancelledShots 白占一颗）
-        if (cancelTomb.delete(id)) {
-          replyErr(id, -32800,
-            `已放弃等待（notifications/cancelled 收到 requestId=${JSON.stringify(id)}）。注意：这是放弃等待，⛔ 是撤销执行——下游那一枪可能已落副作用；重打或追问前先查证那一枪的下落`);
-          releaseSlot(name);
+        const args = params.arguments === undefined ? {} : params.arguments;
+        if (!args || typeof args !== 'object' || Array.isArray(args)) {
+          replyErr(id, -32602, 'Invalid params：params.arguments 必须是对象');
           continue;
         }
-        const tracker = { sock: null };
-        inflight.set(id, tracker);   // N3：登记在途——cancelled 的靶
-        try {
-          const r = await callPipe(name, (params && params.arguments) || {}, ms, (s) => { tracker.sock = s; });
-          if (!inflight.has(id)) continue;   // N3：已被 cancelled 截胡（-32800 回过），⛔ 第二颗回包
-          // D4（2026-11-04 审计，T20 格实锤）：toolCache/approvalSet/knobMap 旧形终身固化——下游
-          // 清单变了（契约裁面／审批档改），桥还把旧清单发给 agent（下游 6→7 颗，桥照报 6 颗）。
-          // 自愈触发＝与元数据直接矛盾的两类拒单：SURFACE_DENIED（这颗在 mcp 面被裁＝清单失真）、
-          // NOT_APPROVED（这颗的审批档与桥记账对不上＝分档超时算错的同源信号）。invalidate＝
-          // 本枪照实回包（拒单是真下落），**下一枪**重拉清单。⛔ 给 cache 上 TTL——定时刷新在
-          // "没变"时白付 RTT，在"变了"时还有整段窗口照发旧账；事件驱动才是正解。
-          if (!r.ok && (r.code === 'SURFACE_DENIED' || r.code === 'NOT_APPROVED')) {
-            toolCache = null; approvalSet = null; knobMap = null;
+        if (!facade) {
+          await runToolCall(id, name, args);
+          continue;
+        }
+        if (!FACADE_TOOLS.some((t) => t.name === name)) {
+          replyErr(id, -32602, `动态工具面只接受 ${FACADE_TOOLS.map((t) => t.name).join(' / ')}`);
+          continue;
+        }
+        if (name === 'tools.list') {
+          if (Object.keys(args).length) {
+            replyErr(id, -32602, 'tools.list 不接受实参');
+            continue;
           }
-          reply(id, r.ok
-            ? { content: [{ type: 'text', text: JSON.stringify(r.result, null, 2) }] }
-            // D5：下游信封的 hint（错误契约 v2"去哪修"那句，R305 起扩展侧恒带）必须到 agent 手里——
-            // 旧形只拼 code+message+traceId，hint 整颗丢在桥这侧＝agent 被拒了不知道下一步打哪颗。
-            : { content: [{ type: 'text', text: `[${r.code}] ${r.message}（traceId=${r.traceId || '-'}）${r.hint ? `\n→ ${r.hint}` : ''}` }], isError: true });
-        } finally { inflight.delete(id); releaseSlot(name); }   // 帽的账恒清：回包/超时/炸都走这里，⛔ 漏放＝名额漏死
+          const tools = (await fetchToolMeta()).map((t) => ({ name: t.name, title: t.title, description: t.description }));
+          reply(id, { tools });
+          continue;
+        }
+        if (typeof args.tool !== 'string' || !args.tool.trim()) {
+          replyErr(id, -32602, `${name} 要非空字符串实参 tool`);
+          continue;
+        }
+        const targetArgs = args.args === undefined ? {} : args.args;
+        if (!targetArgs || typeof targetArgs !== 'object' || Array.isArray(targetArgs)) {
+          replyErr(id, -32602, `${name} 的 args 必须是对象`);
+          continue;
+        }
+        if (name === 'tools.describe') {
+          const r = await callPipe('sys.describeTool', { tool: args.tool, args: targetArgs });
+          toolReply(id, r);
+          continue;
+        }
+        await runToolCall(id, args.tool, targetArgs);
       } else if (id !== undefined) {
         replyErr(id, -32601, `方法不支持：${method}`);
       }

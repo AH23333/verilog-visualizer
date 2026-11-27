@@ -259,6 +259,301 @@ fn prepare_ack_cancel(session_id: &str) {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct OcThreadMutationIdentity {
+    request_id: String,
+    session_id: String,
+    local_thread_id: String,
+    oc_session_id: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OcThreadMutationResult {
+    pub ok: bool,
+    pub new_oc_session_id: Option<String>,
+    pub already_missing: bool,
+    pub user_message_count: u64,
+    pub message: String,
+}
+
+impl OcThreadMutationResult {
+    fn failure(message: impl Into<String>) -> Self {
+        Self {
+            ok: false,
+            new_oc_session_id: None,
+            already_missing: false,
+            user_message_count: 0,
+            message: message.into(),
+        }
+    }
+}
+
+struct OcThreadMutationAck {
+    pid: u32,
+    operation: &'static str,
+    identity: OcThreadMutationIdentity,
+    deadline: std::time::Instant,
+    tx: std::sync::Mutex<Option<std::sync::mpsc::Sender<OcThreadMutationResult>>>,
+    rx: std::sync::Mutex<std::sync::mpsc::Receiver<OcThreadMutationResult>>,
+}
+
+impl OcThreadMutationAck {
+    fn new(pid: u32, operation: &'static str, identity: OcThreadMutationIdentity) -> Arc<Self> {
+        Self::new_with_deadline(
+            pid,
+            operation,
+            identity,
+            std::time::Instant::now() + std::time::Duration::from_secs(25),
+        )
+    }
+
+    fn new_with_deadline(
+        pid: u32,
+        operation: &'static str,
+        identity: OcThreadMutationIdentity,
+        deadline: std::time::Instant,
+    ) -> Arc<Self> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        Arc::new(Self {
+            pid,
+            operation,
+            identity,
+            deadline,
+            tx: std::sync::Mutex::new(Some(tx)),
+            rx: std::sync::Mutex::new(rx),
+        })
+    }
+}
+
+static OC_THREAD_MUTATION_ACKS: std::sync::LazyLock<
+    Mutex<HashMap<String, Arc<OcThreadMutationAck>>>,
+> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn thread_ack_insert(
+    pid: u32,
+    operation: &'static str,
+    identity: OcThreadMutationIdentity,
+) -> Result<Arc<OcThreadMutationAck>, String> {
+    let ack = OcThreadMutationAck::new(pid, operation, identity.clone());
+    let mut acks = OC_THREAD_MUTATION_ACKS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    if acks.contains_key(&identity.request_id) {
+        return Err("整会话操作 requestId 重复".to_string());
+    }
+    acks.insert(identity.request_id.clone(), ack.clone());
+    Ok(ack)
+}
+
+fn thread_ack_take(request_id: &str, pid: u32) -> Option<Arc<OcThreadMutationAck>> {
+    let mut acks = OC_THREAD_MUTATION_ACKS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let matches = acks
+        .get(request_id)
+        .map(|ack| ack.pid == pid)
+        .unwrap_or(false);
+    if matches {
+        acks.remove(request_id)
+    } else {
+        None
+    }
+}
+
+fn thread_ack_send(ack: &OcThreadMutationAck, result: OcThreadMutationResult) {
+    if let Some(tx) = ack.tx.lock().unwrap_or_else(|p| p.into_inner()).take() {
+        let _ = tx.send(result);
+    }
+}
+
+fn thread_ack_cancel(request_id: &str, pid: u32, message: &str) {
+    if let Some(ack) = thread_ack_take(request_id, pid) {
+        thread_ack_send(&ack, OcThreadMutationResult::failure(message));
+    }
+}
+
+fn thread_ack_cancel_pid(pid: u32) {
+    let acks: Vec<Arc<OcThreadMutationAck>> = OC_THREAD_MUTATION_ACKS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .filter(|(_, ack)| ack.pid == pid)
+        .map(|(_, ack)| ack.clone())
+        .collect();
+    for ack in acks {
+        if thread_ack_take(&ack.identity.request_id, pid).is_some() {
+            thread_ack_send(
+                &ack,
+                OcThreadMutationResult::failure("opencode sidecar 连接中断，整会话操作未确认"),
+            );
+        }
+    }
+}
+
+fn thread_event_matches(ack: &OcThreadMutationAck, e: &Value) -> bool {
+    let field = |name: &str| e.get(name).and_then(|v| v.as_str()).unwrap_or("");
+    e.get("type").and_then(|v| v.as_str()) == Some(ack.operation)
+        && field("requestId") == ack.identity.request_id
+        && field("sessionId") == ack.identity.session_id
+        && field("localThreadId") == ack.identity.local_thread_id
+        && field("ocSessionId") == ack.identity.oc_session_id
+}
+
+fn settle_thread_mutation_ack(pid: u32, root: &Path, e: &Value) {
+    let request_id = e
+        .get("requestId")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let Some(ack) = thread_ack_take(request_id, pid) else {
+        return;
+    };
+    if !thread_event_matches(&ack, e) {
+        thread_ack_send(
+            &ack,
+            OcThreadMutationResult::failure("整会话操作回执身份不匹配"),
+        );
+        return;
+    }
+    if std::time::Instant::now() >= ack.deadline {
+        thread_ack_send(
+            &ack,
+            OcThreadMutationResult::failure("整会话操作回执已超过确认期限，拒绝迟到结算"),
+        );
+        return;
+    }
+    let ok = e.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let message = e
+        .get("message")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if !ok {
+        thread_ack_send(
+            &ack,
+            OcThreadMutationResult::failure(if message.is_empty() {
+                "整会话后端操作失败".to_string()
+            } else {
+                message
+            }),
+        );
+        return;
+    }
+    let already_missing = e
+        .get("alreadyMissing")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if ack.operation == "thread-fork-ack" {
+        let new_session = e
+            .get("newOcSessionId")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let Some(count) = e.get("userMessageCount").and_then(|v| v.as_u64()) else {
+            thread_ack_send(
+                &ack,
+                OcThreadMutationResult {
+                    ok: false,
+                    new_oc_session_id: (!new_session.is_empty()).then_some(new_session),
+                    already_missing: false,
+                    user_message_count: 0,
+                    message: "fork 已建立，但回执缺少活跃消息数——需要补偿删除".to_string(),
+                },
+            );
+            return;
+        };
+        if new_session.is_empty() {
+            thread_ack_send(
+                &ack,
+                OcThreadMutationResult::failure("fork 已执行，但回执缺少新会话 id"),
+            );
+            return;
+        }
+        if let Err(err) = crate::agent_checkpoint::clone_checkpoints_for_thread_fork_through(
+            root,
+            &ack.identity.oc_session_id,
+            &new_session,
+            count,
+        ) {
+            thread_ack_send(
+                &ack,
+                OcThreadMutationResult {
+                    ok: false,
+                    new_oc_session_id: Some(new_session),
+                    already_missing: false,
+                    user_message_count: count,
+                    message: format!("fork 已建立，但检查点复制失败：{err}——需要补偿删除"),
+                },
+            );
+            return;
+        }
+        if let Ok(mut guard) = OC.lock() {
+            if let Some(s) = guard.as_mut().filter(|s| s.child.id() == pid) {
+                s.prompt_counts
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .insert(new_session.clone(), count);
+            }
+        }
+        thread_ack_send(
+            &ack,
+            OcThreadMutationResult {
+                ok: true,
+                new_oc_session_id: Some(new_session),
+                already_missing: false,
+                user_message_count: count,
+                message,
+            },
+        );
+        return;
+    }
+    if let Err(err) = crate::agent_checkpoint::delete_checkpoints_for_session(
+        root,
+        &ack.identity.oc_session_id,
+    ) {
+        thread_ack_send(
+            &ack,
+            OcThreadMutationResult {
+                ok: true,
+                new_oc_session_id: None,
+                already_missing,
+                user_message_count: 0,
+                message: format!("后端会话已删除，但检查点清理失败：{err}"),
+            },
+        );
+        return;
+    }
+    if let Ok(mut guard) = OC.lock() {
+        if let Some(s) = guard.as_mut().filter(|s| s.child.id() == pid) {
+            let current = s
+                .oc_session
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clone();
+            if current == ack.identity.oc_session_id {
+                *s.oc_session
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner()) = String::new();
+                s.prompt_counts
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .remove(&ack.identity.oc_session_id);
+            }
+        }
+    }
+    thread_ack_send(
+        &ack,
+        OcThreadMutationResult {
+            ok: true,
+            new_oc_session_id: None,
+            already_missing,
+            user_message_count: 0,
+            message,
+        },
+    );
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum OcRunPhase {
     Starting,
@@ -409,8 +704,13 @@ pub fn sidecar_script_in(
 pub fn should_forward(event_type: &str) -> bool {
     !matches!(
         event_type,
-        "ready" | "session-ready" | "abort-ack" | "abort-failed"
+        "ready" | "session-ready" | "abort-ack" | "abort-failed" | "thread-fork-ack"
+            | "thread-delete-ack"
     )
+}
+
+fn branched_session_matches(current: &str, old_session: &str) -> bool {
+    !old_session.is_empty() && current == old_session
 }
 
 // ── 审查线 P1-1·Rust 半：Job Object 进程树收口 ─────────────────────────────────
@@ -534,8 +834,8 @@ fn spawn_sidecar(
         });
     }
 
-    // stdout 读线程：逐行 NDJSON → ready 吞（握手读数＋摘 ocSession 进单例）→ rewound 补代码面
-    // → 空 sid 回填 last_sid（见 OcSidecar 注）→ 其余原样 emit 上屏。EOF＝sidecar 断了：清单例
+    // stdout 读线程：逐行 NDJSON → ready 吞（握手读数＋摘 ocSession 进单例）→ branched 改当前会话/检查点
+    // → rewound 补代码面 → 空 sid 回填 last_sid（见 OcSidecar 注）→ 其余原样 emit 上屏。EOF＝sidecar 断了：清单例
     // （**按 pid 对身份**——换根重建的新单例在场时⛔ 误清）＋error 事件（下一轮 ensure 重建，⛔ 静默重启）。
     let app2 = app.clone();
     let last_sid_reader = std::sync::Arc::clone(&last_sid);
@@ -560,6 +860,11 @@ fn spawn_sidecar(
                         .and_then(|v| v.as_str())
                         .unwrap_or("")
                         .to_string();
+                    if matches!(etype.as_str(), "thread-fork-ack" | "thread-delete-ack") {
+                        settle_thread_mutation_ack(pid, &root_reader, &e);
+                        eprintln!("[vv-agent-oc] {}", t);
+                        continue;
+                    }
                     if !should_forward(&etype) {
                         // ready 握手：ocSession 摘进单例（检查点名册的「会话已断」判定数据源）
                         if etype == "ready" {
@@ -665,6 +970,51 @@ fn spawn_sidecar(
                         eprintln!("[vv-agent-oc] {}", t);
                         continue;
                     }
+                    // branched＝fork 已建立：新会话从目标用户消息之前开始，prompt_count 回到 ordinal-1。
+                    // 只改当前这颗 pid 的单例账；检查点改绑失败⛔ 反称分支失败（server 侧分支已经存在）。
+                    if etype == "branched" {
+                        let old_session = e
+                            .get("ocSessionId")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let new_session = e
+                            .get("newOcSessionId")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let user_ord = e.get("userOrdinal").and_then(|v| v.as_u64()).unwrap_or(0);
+                        if !new_session.is_empty() {
+                            if let Ok(mut g) = OC.lock() {
+                                if let Some(s) = g.as_mut() {
+                                    let current_session = s
+                                        .oc_session
+                                        .lock()
+                                        .unwrap_or_else(|p| p.into_inner());
+                                    if s.child.id() == pid
+                                        && branched_session_matches(&current_session, &old_session)
+                                    {
+                                        drop(current_session);
+                                        *s.oc_session
+                                            .lock()
+                                            .unwrap_or_else(|p| p.into_inner()) = new_session.clone();
+                                        s.prompt_counts
+                                            .lock()
+                                            .unwrap_or_else(|p| p.into_inner())
+                                            .insert(new_session.clone(), user_ord.saturating_sub(1));
+                                    }
+                                }
+                            }
+                        }
+                        if let Err(err) = crate::agent_checkpoint::rebind_checkpoints_for_fork(
+                            &root_reader,
+                            &old_session,
+                            &new_session,
+                            user_ord,
+                        ) {
+                            eprintln!("[vv-agent-oc] 分支已建立（{old_session} → {new_session}），但检查点会话改绑失败：{err}；分支本身仍然有效");
+                        }
+                    }
                     // rewound＝会话回滚落定（批②第二块）：先补挂账的代码恢复（恢复必须排在
                     // revert 之后——opencode 会连带还原文件），回拨 prompt_count，再合并事件上屏。
                     if etype == "rewound" {
@@ -768,9 +1118,9 @@ fn spawn_sidecar(
                     eprintln!("[vv-agent-oc] sidecar 坏行（截 200 字节）: {}", &t[..cut]);
                 }
             }
-            let _ = &root_reader; // 读线程目前用不到根（restore 的根在挂账里自带），留位防误删
         }
         oc_run_finish_pid(pid);
+        thread_ack_cancel_pid(pid);
         // R499：报丧只由「尸检时单例还挂这具 pid」的读线程发——换根让位（retire 先摘
         // 后杀）与新单例已顶上（崩溃后 ensure 先重建）都不报：预期内断连报「连接中断」
         // ＝往刚清过场的面板塞噪声。
@@ -1200,6 +1550,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value, config: crate::agent::Agen
                 .iter()
                 .rev()
                 .filter(|c| c.oc_session == oc_session)
+                .filter(|c| c.user_ordinal < user_ordinal)
                 .find_map(|c| c.sha.clone());
             let (sha, why) = match crate::agent_checkpoint::shadow_commit(
                 &cwd,
@@ -1585,6 +1936,203 @@ pub fn agent_oc_checkpoints(
         .collect()
 }
 
+/// tauri command：从目标用户消息之前 fork 出新会话（Edit/Regenerate 的安全分支路）。
+/// 只确保 sidecar 在场并写 fork；⛔ 占 run 槽／审批／revert／恢复文件。分支落定与检查点改绑由
+/// 读线程处理 branched 事件，本命令的 Ok 仅表示命令已写入 sidecar。
+#[tauri::command(async)]
+pub async fn agent_oc_branch(
+    app: AppHandle,
+    root: Option<String>,
+    local_thread_id: String,
+    oc_session_id: String,
+    user_ordinal: u64,
+    session_id: String,
+) -> Result<(), String> {
+    let local_thread_id = local_thread_id.trim();
+    let oc_session_id = oc_session_id.trim();
+    let session_id = session_id.trim();
+    if local_thread_id.is_empty() || oc_session_id.is_empty() || session_id.is_empty() {
+        return Err("agent_oc_branch：localThreadId／ocSessionId／sessionId 均不能为空".to_string());
+    }
+    if user_ordinal == 0 {
+        return Err("agent_oc_branch：userOrdinal 必须大于 0".to_string());
+    }
+    let root = root
+        .filter(|r| !r.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            OC.lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .as_ref()
+                .map(|s| s.root.clone())
+        })
+        .ok_or_else(|| "opencode 还没跑起来，也没给工程根——先发起一轮对话".to_string())?;
+    let line = format!(
+        "{}\n",
+        serde_json::json!({
+            "cmd": "fork",
+            "sessionId": session_id,
+            "localThreadId": local_thread_id,
+            "ocSessionId": oc_session_id,
+            "userOrdinal": user_ordinal,
+        })
+    );
+    write_line(&app, &root, &line)
+}
+
+fn thread_mutation_root(root: Option<String>) -> Result<PathBuf, String> {
+    root.filter(|r| !r.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            OC.lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .as_ref()
+                .map(|s| s.root.clone())
+        })
+        .ok_or_else(|| "opencode 还没跑起来，也没给工程根——先发起一轮对话".to_string())
+}
+
+fn thread_mutation_identity(
+    request_id: String,
+    session_id: String,
+    local_thread_id: String,
+    oc_session_id: String,
+) -> Result<OcThreadMutationIdentity, String> {
+    let identity = OcThreadMutationIdentity {
+        request_id: request_id.trim().to_string(),
+        session_id: session_id.trim().to_string(),
+        local_thread_id: local_thread_id.trim().to_string(),
+        oc_session_id: oc_session_id.trim().to_string(),
+    };
+    if identity.request_id.is_empty()
+        || identity.session_id.is_empty()
+        || identity.local_thread_id.is_empty()
+        || identity.oc_session_id.is_empty()
+    {
+        return Err("整会话操作缺少 requestId／sessionId／localThreadId／ocSessionId".to_string());
+    }
+    Ok(identity)
+}
+
+fn thread_mutation_blocking(
+    app: AppHandle,
+    root: PathBuf,
+    operation: &'static str,
+    identity: OcThreadMutationIdentity,
+    line: String,
+) -> Result<OcThreadMutationResult, String> {
+    ensure(&app, &root)?;
+    let (ack, pid) = {
+        let mut guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+        let pid = guard
+            .as_ref()
+            .map(|s| s.child.id())
+            .ok_or("sidecar 未在跑")?;
+        let ack = thread_ack_insert(pid, operation, identity.clone())?;
+        if let Err(err) = write_locked(&mut guard, &line) {
+            thread_ack_cancel(&identity.request_id, pid, &err);
+            return Err(err);
+        }
+        (ack, pid)
+    };
+    let left = ack
+        .deadline
+        .saturating_duration_since(std::time::Instant::now());
+    let received = match ack
+        .rx
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .recv_timeout(left)
+    {
+        Ok(result) => Ok(result),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            thread_ack_cancel(
+                &identity.request_id,
+                pid,
+                "整会话后端操作确认超时；结果可能尚未落定",
+            );
+            Err("整会话后端操作确认超时；结果可能尚未落定".to_string())
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            thread_ack_cancel(
+                &identity.request_id,
+                pid,
+                "整会话操作回执通道已断开",
+            );
+            Err("整会话操作回执通道已断开".to_string())
+        }
+    };
+    received
+}
+
+fn thread_mutation_deadline_at() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+        + 20_000
+}
+
+/// 整线程 fork：等真实新会话 id 与检查点复制落定后才交还。
+#[tauri::command(async)]
+pub async fn agent_oc_fork_thread(
+    app: AppHandle,
+    root: Option<String>,
+    request_id: String,
+    session_id: String,
+    local_thread_id: String,
+    oc_session_id: String,
+) -> Result<OcThreadMutationResult, String> {
+    let identity = thread_mutation_identity(request_id, session_id, local_thread_id, oc_session_id)?;
+    let root = thread_mutation_root(root)?;
+    let line = format!(
+        "{}\n",
+        serde_json::json!({
+            "cmd": "fork-thread",
+            "requestId": identity.request_id,
+            "sessionId": identity.session_id,
+            "localThreadId": identity.local_thread_id,
+            "ocSessionId": identity.oc_session_id,
+            "deadlineAt": thread_mutation_deadline_at(),
+        })
+    );
+    tauri::async_runtime::spawn_blocking(move || {
+        thread_mutation_blocking(app, root, "thread-fork-ack", identity, line)
+    })
+    .await
+    .map_err(|e| format!("整会话 fork 任务没跑完：{e}"))?
+}
+
+/// 整线程 delete：后端 200/404 都落定后才允许本地删除。
+#[tauri::command(async)]
+pub async fn agent_oc_delete_thread(
+    app: AppHandle,
+    root: Option<String>,
+    request_id: String,
+    session_id: String,
+    local_thread_id: String,
+    oc_session_id: String,
+) -> Result<OcThreadMutationResult, String> {
+    let identity = thread_mutation_identity(request_id, session_id, local_thread_id, oc_session_id)?;
+    let root = thread_mutation_root(root)?;
+    let line = format!(
+        "{}\n",
+        serde_json::json!({
+            "cmd": "delete-thread",
+            "requestId": identity.request_id,
+            "sessionId": identity.session_id,
+            "localThreadId": identity.local_thread_id,
+            "ocSessionId": identity.oc_session_id,
+            "deadlineAt": thread_mutation_deadline_at(),
+        })
+    );
+    tauri::async_runtime::spawn_blocking(move || {
+        thread_mutation_blocking(app, root, "thread-delete-ack", identity, line)
+    })
+    .await
+    .map_err(|e| format!("整会话删除任务没跑完：{e}"))?
+}
+
 /// 回滚确认卡闸（本机信任域③，2026-11-08 指挥派单）：`agent_oc_rewind` 挂在 invoke 面上——页内
 /// 任意 JS 能直调它全量盖工作树 ⇒ 动代码面之前必须过人这关。卡面事实＝现文↔检查点影子的全量
 /// 差册（会动哪几颗档）＋回滚前自动保全承诺（保全落不成＝本枪拒动＝卡上那句永远真）。
@@ -1719,8 +2267,25 @@ fn rewind_half_fail(
 /// 仅会话的挂账树＝现捕 T0（保现文）；两者的挂账树＝检查点影子 sha。
 /// 批②第三块：`root` 由前端带（status.projectRoot）；会话档需要 sidecar 时**现场拉起**
 /// （ensure——sidecar 启动即从 opencode 磁盘存储续上同一会话，重启后回滚照样成立）。
-#[tauri::command]
-pub fn agent_oc_rewind(
+#[tauri::command(async)]
+pub async fn agent_oc_rewind(
+    app: AppHandle,
+    root: Option<String>,
+    id: u64,
+    mode: String,
+    session_mode: Option<String>,
+    oc_session_id: Option<String>,
+    local_thread_id: Option<String>,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        agent_oc_rewind_blocking(app, root, id, mode, session_mode, oc_session_id, local_thread_id)
+    })
+    .await
+    .map_err(|e| format!("会话回滚任务没跑完：{e}"))?
+}
+
+// 审批与 git 恢复会阻塞；必须在后台线程，主线程才收得到「允许」回执。
+fn agent_oc_rewind_blocking(
     app: AppHandle,
     root: Option<String>,
     id: u64,
@@ -1990,13 +2555,26 @@ mod tests {
         src.chars().filter(|c| !c.is_whitespace()).collect()
     }
 
+    #[test]
+    fn rewind_command_offloads_blocking_work() {
+        let src = include_str!("agent_oc.rs");
+        let body = src
+            .split("pub async fn agent_oc_rewind")
+            .nth(1)
+            .expect("rewind 命令没了");
+        let body = body.split("fn agent_oc_rewind_blocking").next().unwrap();
+        let body = compact(body);
+        assert!(body.contains("tauri::async_runtime::spawn_blocking"), "回滚仍在 Tauri 主线程等审批");
+        assert!(body.contains("agent_oc_rewind_blocking("), "后台任务没接上回滚本体");
+    }
+
     /// 源码钉（本机信任域③）：命令体里 rewind_gate 必须先于 shadow_commit——先批后动。
     /// 闸被整颗摘掉／挪到保全之后（人还没点头影子先落）＝本钉当场红。
     #[test]
     fn rewind_command_gates_before_snapshotting() {
         let src = include_str!("agent_oc.rs");
         let body = src
-            .split("pub fn agent_oc_rewind")
+            .split("fn agent_oc_rewind_blocking")
             .nth(1)
             .expect("rewind 命令没了");
         let body = body.split("mod tests").next().unwrap();
@@ -2272,7 +2850,14 @@ mod tests {
 
     #[test]
     fn forward_filter_swallows_internal_frames_and_passes_agent_events() {
-        for t in ["ready", "session-ready", "abort-ack", "abort-failed"] {
+        for t in [
+            "ready",
+            "session-ready",
+            "abort-ack",
+            "abort-failed",
+            "thread-fork-ack",
+            "thread-delete-ack",
+        ] {
             assert!(!should_forward(t), "{t} 是内部帧");
         }
         for t in [
@@ -2284,10 +2869,117 @@ mod tests {
             "done",
             "approval",
             "rewound",
+            "branched",
             "session-bound",
         ] {
             assert!(should_forward(t), "{t} 该转发");
         }
+    }
+
+    #[test]
+    fn thread_ack_requires_full_identity_and_the_owning_pid() {
+        let identity = OcThreadMutationIdentity {
+            request_id: "req-identity".into(),
+            session_id: "run-identity".into(),
+            local_thread_id: "thread-identity".into(),
+            oc_session_id: "ses-identity".into(),
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ack = OcThreadMutationAck {
+            pid: 41,
+            operation: "thread-fork-ack",
+            identity: identity.clone(),
+            deadline: std::time::Instant::now() + std::time::Duration::from_secs(25),
+            tx: std::sync::Mutex::new(Some(tx)),
+            rx: std::sync::Mutex::new(rx),
+        };
+        let event = serde_json::json!({
+            "type": "thread-fork-ack",
+            "requestId": identity.request_id,
+            "sessionId": identity.session_id,
+            "localThreadId": identity.local_thread_id,
+            "ocSessionId": identity.oc_session_id,
+            "ok": true,
+        });
+        assert!(thread_event_matches(&ack, &event));
+        for field in ["type", "requestId", "sessionId", "localThreadId", "ocSessionId"] {
+            let mut wrong = event.clone();
+            wrong[field] = serde_json::json!("wrong");
+            assert!(!thread_event_matches(&ack, &wrong), "{field} 错身份不得结算");
+        }
+
+        let request_id = identity.request_id.clone();
+        thread_ack_insert(41, "thread-delete-ack", identity).unwrap();
+        assert!(thread_ack_take(&request_id, 42).is_none(), "别家 PID 不得摘回执");
+        assert!(thread_ack_take(&request_id, 41).is_some(), "owner PID 才能取回执");
+    }
+
+    #[test]
+    fn expired_thread_ack_does_not_delete_checkpoints() {
+        let identity = OcThreadMutationIdentity {
+            request_id: "req-late-delete".into(),
+            session_id: "run-late-delete".into(),
+            local_thread_id: "thread-late-delete".into(),
+            oc_session_id: "ses-late-delete".into(),
+        };
+        let root = std::env::temp_dir().join(format!(
+            "vv-oc-late-ack-{}-{}",
+            std::process::id(),
+            identity.request_id
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join(".vv")).unwrap();
+        let records = root.join(".vv").join(crate::agent_checkpoint::RECORDS_NAME);
+        std::fs::write(
+            &records,
+            serde_json::json!({
+                "version": 1,
+                "checkpoints": [{
+                    "id": 1,
+                    "userOrdinal": 1,
+                    "ocSession": identity.oc_session_id,
+                    "sha": null,
+                    "why": null,
+                    "at": 1,
+                    "prompt": "late ack"
+                }]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let ack = OcThreadMutationAck::new_with_deadline(
+            41,
+            "thread-delete-ack",
+            identity.clone(),
+            std::time::Instant::now() - std::time::Duration::from_millis(1),
+        );
+        OC_THREAD_MUTATION_ACKS
+            .lock()
+            .unwrap()
+            .insert(identity.request_id.clone(), ack);
+        let event = serde_json::json!({
+            "type": "thread-delete-ack",
+            "requestId": identity.request_id,
+            "sessionId": identity.session_id,
+            "localThreadId": identity.local_thread_id,
+            "ocSessionId": identity.oc_session_id,
+            "ok": true,
+            "message": "late"
+        });
+        settle_thread_mutation_ack(41, &root, &event);
+        let after = std::fs::read_to_string(records).unwrap();
+        let preserved = after.contains(&identity.oc_session_id);
+        let _ = std::fs::remove_dir_all(root);
+        assert!(preserved, "过期回执不得清检查点：{after}");
+    }
+
+    #[test]
+    fn branched_event_only_switches_the_session_it_left() {
+        assert!(branched_session_matches("ses-old", "ses-old"));
+        assert!(!branched_session_matches("ses-new", "ses-old"));
+        assert!(!branched_session_matches("ses-old", ""));
+        let production = include_str!("agent_oc.rs").split("mod tests").next().unwrap_or("");
+        assert!(production.contains("branched_session_matches(&current_session, &old_session)"));
     }
 
     /// ready 名册段（块④）的 serde 对形：camelCase 全段对得上；老 sidecar 不带这段＝全默认
@@ -2623,7 +3315,7 @@ mod tests {
     fn restore_failure_faces_name_the_way_back() {
         let src = include_str!("agent_oc.rs");
         let body = src
-            .split("pub fn agent_oc_rewind")
+            .split("fn agent_oc_rewind_blocking")
             .nth(1)
             .expect("rewind 命令没了")
             .split("mod tests")
@@ -2733,7 +3425,7 @@ mod tests {
     fn rewind_claims_before_asking_and_books_every_post_approval_failure() {
         let src = include_str!("agent_oc.rs");
         let body = src
-            .split("pub fn agent_oc_rewind")
+            .split("fn agent_oc_rewind_blocking")
             .nth(1)
             .expect("rewind 命令没了")
             .split("mod tests")
@@ -2770,7 +3462,7 @@ mod tests {
         let src = include_str!("agent_oc.rs");
         // ① 同步支（mode=code）：restore 之后紧跟清台账
         let body = src
-            .split("pub fn agent_oc_rewind")
+            .split("fn agent_oc_rewind_blocking")
             .nth(1)
             .expect("rewind 命令没了")
             .split("mod tests")
@@ -3090,7 +3782,7 @@ mod tests {
             "列表按目标模型会话过滤"
         );
         let rewind = src
-            .split("pub fn agent_oc_rewind")
+            .split("fn agent_oc_rewind_blocking")
             .nth(1)
             .expect("回滚命令没了")
             .split("mod tests")

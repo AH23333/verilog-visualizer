@@ -14,7 +14,7 @@ export interface OcModelOption {
  *  permission-settled＝sidecar 内部结算信号（R13·15 号档）：主循环拦下销账后 continue，
  *  ⛔ 进 emit——到不了前端流，也不入前端词表（agentEventShape 的 INTERNAL_ONLY 注记）。 */
 export interface SidecarAgentEvent {
-  type: 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done' | 'approval' | 'ready' | 'session-ready' | 'rewound' | 'permission-settled' | 'abort-ack' | 'abort-failed';
+  type: 'text' | 'tool_use' | 'shell' | 'file_edit' | 'error' | 'done' | 'approval' | 'ready' | 'session-ready' | 'rewound' | 'branched' | 'permission-settled' | 'abort-ack' | 'abort-failed' | 'thread-fork-ack' | 'thread-delete-ack';
   text?: string;
   tool?: string;
   command?: string;
@@ -31,20 +31,23 @@ export interface SidecarAgentEvent {
   pattern?: string;
   facts?: unknown;
   cpId?: number;        // rewound（批②第二块：回滚落定的检查点号）
-  userOrdinal?: number; // rewound（会话退到第 N 条用户消息前）
-  context?: string;     // error（'revert'＝回滚链路的失败，Rust 靠它清挂账；'model'＝模型族错误，前端出路钮）
+  userOrdinal?: number; // rewound/branched（分支或回滚定位到第 N 条用户消息）
+  context?: string;     // error（'revert'＝回滚链路的失败，Rust 靠它清挂账；'branch'＝fork 失败；'model'＝模型族错误）
   ocSession?: string;   // ready（sidecar 的 server 会话 id——检查点名册「会话已断」判定用）
-  ocSessionId?: string; // session-ready/rewound（本轮模型会话 id）
-  localThreadId?: string; // session-ready/rewound（前端本地线程 id）
+  ocSessionId?: string; // session-ready/rewound/branched（branched 为 fork 前的旧模型会话 id）
+  newOcSessionId?: string; // branched（fork 出的新模型会话 id）
+  localThreadId?: string; // session-ready/rewound/branched（前端本地线程 id）
   historyNote?: string;   // session-ready（历史消息数读取失败的可读说明）
   resumed?: boolean;    // ready/session-ready（true＝会话是从 opencode 磁盘存储续回来的）
   models?: OcModelOption[]; // ready（块④：server /provider 现读名册——Rust 缓存并转发面板 datalist）
   defaultModel?: string;    // ready（块④：内嵌默认模型——前端「一键换回默认」钮的显示面）
   modelsError?: string;     // ready（块④：名册现读失败原句——⛔ 静默空名册）
-  userMessageCount?: number;// ready/session-ready（R25·15 号档·重启断层：server 现存用户消息数——Rust 读线程回拨 prompt_count）
-  requestId?: string;       // permission-settled（R13：结算的 requestID——主循环销账键）
+  userMessageCount?: number;// ready/session-ready/thread-fork-ack（server 现存用户消息数——Rust 回拨计数并按活跃边界复制检查点）
+  requestId?: string;       // permission-settled／thread-*-ack（内部结算或整线程操作的请求身份）
   sessionId?: string;       // 全部出站帧的前端运行身份；abort-ack/abort-failed 即停止目标
   stopped?: boolean;        // abort-ack（true＝server 确认停止）
+  ok?: boolean;             // thread-*-ack（true＝后端操作已落定）
+  alreadyMissing?: boolean; // thread-delete-ack（后端本就不在；按幂等成功结算）
 }
 
 export interface Translator {
@@ -81,15 +84,18 @@ export function pickPrepareSession(
   sessionMode: string,
   ocSessionId?: string,
 ): OcSessionSummary | null;
+/** 按 session.revert.messageID 截出当前活跃历史；边界那条及其后的消息不算当前线程。 */
+export function activeOcMessages(session: unknown, list: unknown): unknown[];
 /** server 会话现存用户消息数（R25·15 号档·重启断层）：ready 行回拨 prompt_count 的数据源；
- *  「user 消息」判据与 pickRevertUserMessage 同一条（m.info.role === 'user'）。 */
-export function countUserMessages(list: unknown): number;
+ *  第二参可收 session 或兼容旧调用的 revert 边界 id。 */
+export function countUserMessages(list: unknown, sessionOrRevertMessageId?: unknown): number;
 export function parseListening(line: string): string | null;
 /** spawn 配置形：permission 键值册（工程档合并盖内嵌）；model 仅工程档亲宣时在键；mcp 仅桥在场时挂（opencode V1 形状：mcp.<name>＝type/command 数组/enabled）。 */
 export interface OpencodeConfigShape {
   permission: Record<string, string>;
   model?: string;
   mcp?: Record<string, unknown>;
+  agent?: { build: { prompt: string; tools: Record<string, boolean> } };
   provider?: Record<string, {
     npm: string;
     name: string;

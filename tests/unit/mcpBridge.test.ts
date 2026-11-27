@@ -108,7 +108,7 @@ describe('MCP 桥·镜像件（正本一颗，extension/mcp 是构建产物）',
     // 钉三颗接线点（判据不变：帽在消费、callPipe 在 try 里、finally 恒放），⛔ 钉"它们紧挨着"。
     expect(src).toMatch(/await acquireSlot\(name\);/);
     expect(src).toMatch(/try \{\s*const r = await callPipe/);
-    expect(src).toMatch(/finally \{ inflight\.delete\(id\); releaseSlot\(name\); \}/);
+    expect(src).toMatch(/finally \{\s*inflight\.delete\(id\);\s*releaseSlot\(name\);\s*\}/);
     expect(src).toContain('maxConcurrent');
   });
 
@@ -1563,7 +1563,7 @@ describe('D6／D8（2026-11-04 审计）：协议收束与文案', () => {
 describe('N1（2026-11-04）：tools/list 的 MCP annotations 从契约折（保守映射，⛔ 虚假安全感）', () => {
   const BRIDGE = path.join(ROOT, 'mcp', 'mcp-server.cjs');
 
-  it('对账：mcp 面 39 颗逐颗断言映射结果（契约正本 ⇔ 桥的 annotationsFor 同一颗尺）', () => {
+  it('对账：mcp 面逐颗断言映射结果（契约正本 ⇔ 桥的 annotationsFor 同一颗尺）', () => {
     const req = createRequire(path.join(ROOT, 'noop.js'));
     const { annotationsFor, DESTRUCTIVE_TOOLS } = req(BRIDGE) as {
       annotationsFor: (t: Record<string, unknown>) => Record<string, boolean>;
@@ -1573,7 +1573,7 @@ describe('N1（2026-11-04）：tools/list 的 MCP annotations 从契约折（保
       tools: Record<string, { perm?: string; sideEffects?: string; idempotent?: boolean; surfaces?: string[] }>;
     };
     const mcpTools = Object.entries(contract.tools).filter(([, t]) => (t.surfaces || []).includes('mcp'));
-    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 58＝39＋N4 fs.appendTextFile＋N5 host.getConfig＋N2 res.searchProject＋第一梯队 15/15 graph.read＋P0-2 块A graph.cone＋块C graph.loops＋块B graph.paths＋P1-1a graph.drc＋P1-2a graph.hierarchy＋P1-2b graph.impact＋P1-3 graph.timingShape＋P2-2 graph.cdc＋#13 P3-a user.installTool/user.runTool＋P3-b user.listTools/rollbackTool/uninstallTool（mcp 面——发布闸 H1 翻面：F1/F2 已收）＋R488 graph.expr（两壳同臂：exprReply×graph_expr_reply）＋R489 circuits.patchCell（两壳同臂：patchCellCore×circuits_patch_core——设计稿 §5 属性级回写）＋R492 sys.reloadHost（两壳同臂：restartExtensionHost×app.restart()——§8.4-1 宿主重启，每枪一张 HITL 卡）＋R493 sys.runTests（两壳同臂：pnpm test/cargo test 白名单——§8.4-2 测试窄门，每枪一张 HITL 卡）＋R496 fs.copyPath/fs.revealInOS（ui→mcp 升面批：剪贴板写＋explorer 亮颗——两壳同臂）＋R502 sim.toggle/step/reset/speed/wave/inputs（A1 画布仿真控制族——两壳同臂：宿主广播 push＋canvas_ack 回执等待表（5000ms 帽 TOOL_TIMEOUT）×扩展 pushToActiveCanvas＋canvasAck.ts）＋R503 host.listSnapshots/host.restoreSnapshot（A7 前半刀·全刀翻案：快照读面＋R327 回写逃生门——读面免卡、restore 每枪 HITL，两壳同臂）＋R504 host.openDoc/host.jumpToSource（A4 导航批：L4 文件桥开档＋反向导航跳源——只读零副作用免审批，两壳同臂）＋R505 host.setConfig（A6 设置写升 agent 面：update_config_at 同颗本体，config-write，每枪一张 HITL 卡，两壳同臂）＋R506 host.initProject（A8 工程初始化：init_project_at 幂等建 .vv 骨架两件（project.json＋.gitignore 模板）——零参免审批（fs.createFile 先例），回 {created, kept}（根相对名），mcp-only，两壳同臂）＋R507 circuits.editGraph/circuits.undoEdit（33 号档 §2 A3 整图编辑：手术批＋按号盖回——editGraphCore×circuits_edit_core/undoEditCore×circuits_undo_edit_core 两壳同臂，撤销台账 .vv/undo-edit/<batchId>/<rel> 单槽，每枪一张 HITL 卡）').toBe(76);
+    expect(mcpTools.length, 'mcp 面名册颗数漂移（对账基线 58＝39＋N4 fs.appendTextFile＋N5 host.getConfig＋N2 res.searchProject＋第一梯队 15/15 graph.read＋P0-2 块A graph.cone＋块C graph.loops＋块B graph.paths＋P1-1a graph.drc＋P1-2a graph.hierarchy＋P1-2b graph.impact＋P1-3 graph.timingShape＋P2-2 graph.cdc＋#13 P3-a user.installTool/user.runTool＋P3-b user.listTools/rollbackTool/uninstallTool（mcp 面——发布闸 H1 翻面：F1/F2 已收）＋R488 graph.expr（两壳同臂：exprReply×graph_expr_reply）＋R489 circuits.patchCell（两壳同臂：patchCellCore×circuits_patch_core——设计稿 §5 属性级回写）＋R492 sys.reloadHost（两壳同臂：restartExtensionHost×app.restart()——§8.4-1 宿主重启，每枪一张 HITL 卡）＋R493 sys.runTests（两壳同臂：pnpm test/cargo test 白名单——§8.4-2 测试窄门，每枪一张 HITL 卡）＋R496 fs.copyPath/fs.revealInOS（ui→mcp 升面批：剪贴板写＋explorer 亮颗——两壳同臂）＋R502 sim.toggle/step/reset/speed/wave/inputs（A1 画布仿真控制族——两壳同臂：宿主广播 push＋canvas_ack 回执等待表（5000ms 帽 TOOL_TIMEOUT）×扩展 pushToActiveCanvas＋canvasAck.ts）＋R503 host.listSnapshots/host.restoreSnapshot（A7 前半刀·全刀翻案：快照读面＋R327 回写逃生门——读面免卡、restore 每枪 HITL，两壳同臂）＋R504 host.openDoc/host.jumpToSource（A4 导航批：L4 文件桥开档＋反向导航跳源——只读零副作用免审批，两壳同臂）＋R505 host.setConfig（A6 设置写升 agent 面：update_config_at 同颗本体，config-write，每枪一张 HITL 卡，两壳同臂）＋R506 host.initProject（A8 工程初始化：init_project_at 幂等建 .vv 骨架两件（project.json＋.gitignore 模板）——零参免审批（fs.createFile 先例），回 {created, kept}（根相对名），mcp-only，两壳同臂）＋R507 circuits.editGraph/circuits.undoEdit（33 号档 §2 A3 整图编辑：手术批＋按号盖回——editGraphCore×circuits_edit_core/undoEditCore×circuits_undo_edit_core 两壳同臂，撤销台账 .vv/undo-edit/<batchId>/<rel> 单槽，每枪一张 HITL 卡）＋R568 sim.snapshot/sim.setInputs/sim.readWave（#48 AI 编译图→沙盒往返・二次分析：沙盒观察三颗——两壳同臂 sim_observation_tool，强制 canvas:sandbox＋api_rel 路径校验，回包走 canvas_ack 等待表 5000ms 帽 TOOL_TIMEOUT；snapshot 交运行态＋IO＋网表值、setInputs 整批校验引脚→0/1 映射、readWave 交波形通道＋采样；process 档免审批，只作用沙盒活动文档）').toBe(79);
     expect([...DESTRUCTIVE_TOOLS].sort(), '破坏名册漂移').toEqual(['fs.delete', 'fs.move', 'fs.writeTextFile', 'sys.exec']);
     for (const [id, t] of mcpTools) {
       const a = annotationsFor({ id, ...t });

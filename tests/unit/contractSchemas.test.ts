@@ -260,11 +260,14 @@ describe('⑤ 说明书⛔ 是第二份真相（R176②）：`docs/CONFIG_PROTOC
     // 而契约的册＝下面那颗 assert 现算的那个数（fs.writeTextFile 等三颗是 R190 之后进的账）。名册颗数是**自指的数**，⛔ 从上一批散文里抄。
     const live = Object.keys(api.tools).length;
     const dir = path.join(ROOT, 'docs');
+    const historicalDocs = new Set(['GATE_LAYERS.md', 'CHANGELOG.md', 'PRODUCT_FORM_AND_HANDOFF.md']);
     const stale: string[] = [];
     let hits = 0;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.md'))) {
       const text = fs.readFileSync(path.join(dir, f), 'utf8');
       for (const m of text.matchAll(/(?:全册|tools) (\d+) 颗/g)) {
+        const suffix = text.slice((m.index ?? 0) + m[0].length);
+        if (historicalDocs.has(f) && suffix.startsWith('（历史读数，非现读）')) continue;
         hits += 1;
         if (Number(m[1]) !== live) stale.push(`${f} 写的是 ${m[1]} 颗`);
       }

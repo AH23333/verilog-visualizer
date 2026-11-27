@@ -33,7 +33,8 @@ export function formatAgentEvent(e: AgentEvent): string | null {
     case 'done': return '[done]\n';
     case 'approval': return null;   // 审批浮卡的脸在它自己家——输出路不剧透
     case 'rewound': return `[rewound] 检查点 #${e.cpId ?? '?'}${e.code ? `（恢复 ${e.code.restored}／移除 ${e.code.removed}）` : ''}${e.codeError ? `（恢复失败：${e.codeError}）` : ''}\n`;
-    case 'session-bound': return null;
+    case 'session-bound':
+    case 'branched': return null;
   }
 }
 

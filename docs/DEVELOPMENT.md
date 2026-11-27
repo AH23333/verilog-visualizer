@@ -107,6 +107,17 @@ grep -rn "@tauri-apps\|__TAURI" src/ extension/ tests/   # 现读（2026-10-21�
 - VS Code 那档的消息是 JSON 序列化的：二进制走 base64；一问一答按 id 配对，⛔ 拿"最后一条回复"当结果。
 - 迁移进度与拉取的官方基座见 `docs/MIGRATION_VSCODE.md`。
 
+### 桌面 Agent／OpenCode 会话（`sidecar/`、`src-tauri/`）
+
+- sidecar 是长驻进程：每轮先 `prepare`／`session-ready` 绑定真实 OpenCode session，再发 `prompt`；本地线程历史与模型会话绑定共同落盘，换根或迟到绑定不得串线程。
+- 用户消息 Edit 与助手消息 Regenerate 走 `agent_oc_branch` → sidecar `fork` → `branched`：从目标用户消息**之前**建立新 OpenCode 会话，截短本地历史并原子改绑后重跑。普通编辑／重新生成**不调用 `revert`**，因为 `revert` 会恢复文件快照；目标及其后的检查点仍归旧分支，只有目标之前的检查点改绑新会话且不改号。
+- 会话菜单的整线程 Fork／Delete 走 `fork-thread`／`delete-thread` 与内部 ack。Fork 必须取得真实新 OpenCode session id 后才切本地线程；无 revert 时空 body 复制全部活跃历史，有 revert 时以 `revert.messageID` 为边界，只复制本地仍可见的历史。源会话保留，工作树文件不恢复。
+- Delete 对绑定会话坚持后端优先：先核对会话目录，再删 OpenCode，最后以绑定 CAS 删本地线程与检查点；后端 404 按幂等成功收尾，本地持久化失败时保留线程并允许再次确认重试。最后一颗线程禁止删除，迟到 fork／delete 不得改绑新会话。
+- 整线程 mutation 使用 Rust 递下的 20 秒绝对 `deadlineAt`，排队与回执恢复等待都计入同一期限；首阶段 HTTP 最多等 15 秒，恢复请求只取剩余时间且单次最多等 3 秒，绝不重新起算。sidecar 在 mutation 在途或排队时拒绝新 prepare／prompt／fork，避免历史与 done 归属错位。坏检查点名册在 mutation 路径 fail-closed，不静默挪走；fork 仅在传输中断或 2xx 回包解析失败时进入丢回执恢复，显式 HTTP 错误不重试。恢复只接受同目录、标题严格为 `源标题 (fork #N)`、消息数与角色序列均匹配的唯一新会话，候选历史读取失败、空源标题、零颗或多颗候选都拒绝猜 id；delete 回执丢失则复核 404，仍不确定时不删本地。Rust 的 25 秒确认期限同样写入回执登记，超时后迟到的 ack 不得再执行检查点复制或删除。
+- 消息附件使用 assistant-ui 标准 `agent-context` attachment，随目标用户消息持久化；历史消息显示自己的附件，adapter 与分支重跑只读目标消息的 refs。输入框里尚未发送的附件不属于任何历史消息，会阻断 Edit／Regenerate，移除后才允许执行。旧消息若当时未保存 refs，不得凭空重建。
+- 为兼容真实供应商的请求体上限，sidecar 给 OpenCode 挂 `mcp/mcp-server.cjs --facade`，只静态暴露 `tools.list`／`tools.describe`／`tools.call` 三颗动态门面。工具清单与 schema 仍由既有 `sys.listTools`／`sys.describeTool` 现读，执行仍进共享 `runToolCall`；权限、审批、审计、超时、并发、取消与提示语义不变，**不另抄第二份工具注册表**。其他 MCP 客户端继续使用完整工具面。
+- 定向证人：`tests/unit/opencodeBridge.test.ts`、`tests/unit/mcpServerFacade.test.ts`、`tests/unit/checkpointRewind.test.ts`、`tests/unit/agentAttachments.test.ts`、`tests/unit/threadStore.test.ts` 与 Rust `agent_oc`／`agent_checkpoint` 测试。真实供应商验收还必须起隔离桌面窗，经真实点击发送、编辑与重新生成，并核对文件未被恢复。
+
 ### VS Code 壳的开发回路（`extension/`，R137 起）
 
 ```bash
