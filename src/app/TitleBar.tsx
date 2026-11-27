@@ -260,12 +260,15 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
         <span className="tb-cc-name">{formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : 'Verilog Visualizer')}</span>
       </button>
       <div className="tb-right">
-        {/* 批次③：图标钮给可读名（title 只喂鼠标；读屏认 aria-label——VS Code 窗口钮同款语义）。 */}
-        <button className="tb-win-btn" data-titlebar-minimize title={t('最小化')} aria-label={t('最小化')}
+        {/* 批次③：图标钮给可读名（title 只喂鼠标；读屏认 aria-label——VS Code 窗口钮同款语义）。
+            R582：三颗窗控钮**不进 Tab 序**（`tabIndex={-1}`）——真窗实测（p101 gate `tabwalk`）
+            从 AI 面板一路 Tab 会走到「最小化 → 最大化 → 关闭」，回车即关程序＝键盘路径上的破坏性动作。
+            Windows 惯例＝标题栏按钮由鼠标与系统快捷键（Alt+F4／Win）负责；⛔ 顺手 aria-hidden（读屏照常念）。 */}
+        <button className="tb-win-btn" data-titlebar-minimize tabIndex={-1} title={t('最小化')} aria-label={t('最小化')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'minimize' })}><span className="codicon codicon-chrome-minimize" /></button>
-        <button className="tb-win-btn" data-titlebar-maximize title={t('最大化/还原')} aria-label={t('最大化/还原')}
+        <button className="tb-win-btn" data-titlebar-maximize tabIndex={-1} title={t('最大化/还原')} aria-label={t('最大化/还原')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'maximize' })}><span className={`codicon codicon-${maximized ? 'chrome-restore' : 'chrome-maximize'}`} /></button>
-        <button className="tb-win-btn tb-win-close" data-titlebar-close title={t('关闭')} aria-label={t('关闭')}
+        <button className="tb-win-btn tb-win-close" data-titlebar-close tabIndex={-1} title={t('关闭')} aria-label={t('关闭')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'close' })}><span className="codicon codicon-chrome-close" /></button>
       </div>
     </div>

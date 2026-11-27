@@ -123,3 +123,22 @@ describe('4-③ ⑤：树行键盘开右键菜单（Shift+F10／ContextMenu 键�
     expect(cm).toContain("document.addEventListener('keydown', onNav);");
   });
 });
+
+describe('R582 ⑥：Tab 序⛔ 把窗控钮交给键盘（真窗 p101 `tabwalk` 实证）', () => {
+  // 现场：从 AI 面板一路 Tab，链尾走到「最小化 → 最大化 → 关闭」——回车即关程序＝键盘路径上的破坏性动作。
+  // 修法＝三颗 `tabIndex={-1}`（鼠标与 Alt+F4／Win 快捷键照常）；⛔ 顺手 aria-hidden（读屏仍要念得出）。
+  const tb = stripComments(read('src/app/TitleBar.tsx'));
+  for (const hook of ['data-titlebar-minimize', 'data-titlebar-maximize', 'data-titlebar-close'] as const) {
+    it(`${hook} 不进 Tab 序且仍有可读名`, () => {
+      const tag = tb.match(new RegExp(`<button\\b[^>]*${hook}\\b[^>]*>`))?.[0];
+      expect(tag, `TitleBar 缺 ${hook} 那颗开标签`).toBeDefined();
+      expect(tag as string, `${hook} ⛔ 再进 Tab 序（要 tabIndex={-1}）`).toContain('tabIndex={-1}');
+      expect(tag as string, `${hook} 的 aria-label⛔ 跟着撤（鼠标之外还得念得出）`).toContain('aria-label={t(');
+    });
+  }
+  it('AI 面板发送钮有 data 钩子（真窗读数：20 颗可见钮里曾只有它没有＝台架只能按中文文本认它）', () => {
+    const ai = stripComments(read('src/app/AIPanel.tsx'));
+    expect(ai, 'ComposerPrimitive.Send 缺 data-workbench-ai-send').toContain('data-workbench-ai-send');
+    expect(ai, '停止那颗的钩子⛔ 跟着掉').toContain('data-workbench-ai-stop=""');
+  });
+});
