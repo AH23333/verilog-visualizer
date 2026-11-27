@@ -9,6 +9,60 @@
 
 ---
 
+## [R577] — 2026-11-28 真实模型压头号闭环：桌面壳工具面、审批帽、看门狗三颗断点与仿真段缺口
+
+- **起手与归属**：HEAD `9b648d8`（R576）。本批工作树尚未提交；其他会话的配置、演示与未跟踪文件（`agent_config.rs`、`threadMutations.ts`、`mcpServerFacade.test.ts`、`useAgentConnection.test.ts`、`.workbuddy/`、`演示/`、`test_files/新文件夹/`、`.verilogviz.json`、`counter.v`、`counter/`）未改、未代提交。本批只动：`agent.rs`、`main.rs`、`sidecar/opencode-agent.mjs`、`opencodeBridge.test.ts`、`contextBlock.test.ts`、`p101-ai-closure-real-gate.cjs`、`p101-provider-double.cjs`、本档。
+- **本批要压的东西**：用户点名的头号闭环——**编译成图 → 复制到沙盒 → 二次编辑 → 分析／仿真／调试 → 结果回 AI 对话**——此前只在替身与纯渲染管线证过。本批用真窗、真鼠标、真供应商模型重压，并把每一颗断点如实归到「产品断点」或「模型行为」，⛔ 把测试活儿回抛用户。
+- **断点①（Rust 桌面壳＝产品断点）**：活实例进程树里**没有 mcp-server.cjs 子进程**，`GET /mcp` 交 `verilog-visualizer: failed（MCP error -32000: Connection closed）`；现读壳递给 sidecar 的 argv 是 `--mcp-bridge "\\?\D:\…\mcp-server.cjs"`——**Windows verbatim 前缀进了 node argv**，`fs.lstat` 当场 `Cannot find module`。同机同管名同工程只换路径形状的 A/B：verbatim ⇒ rc=1 死；plain ⇒ 子进程起桥。⇒ 桌面壳里 verilog 工具面**归零**，两颗真模型（Bailu／GLM）之所以把调用打成正文文本，是因为**根本没有工具可点**，⛔ 模型行为。
+- **断点① 修法**：`agent.rs::mcp_server_path` 拆出名册纯判据 `mcp_server_path_in(resource_dir, dev, exists)`，release／dev 两档都过 `crate::strip_verbatim`（正主＝`main.rs::strip_verbatim`，由 private 改 `pub(crate)`，⛔ 第二份实现）；`use std::path::{Path, PathBuf}` 随动。复验＝重启后 `GET /mcp` 在真实 GLM 臂交 `connected`，替身端点请求体从 `hasTools:false, toolCount:0` 变 `hasTools:true, toolCount:3, toolChoice:auto`（names＝`tools_list/describe/call`）。新增 cargo 钉 `r577_mcp_server_path_keeps_verbatim_out_of_child_argv` 五面：drive 剥净／UNC verbatim→`\\server\share`／dev 档同剥且存在性判据吃剥前原形／两处都没＝None／wiring 源码必走纯判据。
+- **断点②（sidecar 审批帽＝产品断点）**：桥侧 `APPROVAL_WINDOW_MS=600000` 与壳侧 `APPROVAL_TIMEOUT_SECS=540` 都比 opencode 客户端默认请求帽宽 ⇒ opencode 先丢 `-32001 Request timed out`，用户后点的「允许」照落盘但**结果永远回不了对话**——R167d「桥先丢回包、卡还活着」在 opencode 臂复活。外部依据（⛔ 靠猜）＝opencode 文档确认 per-server `timeout`（ms，含 tool call，V1 形状＝number，本仓装 1.19.5）。
+- **断点② 修法**：`sidecar/opencode-agent.mjs` 模块级 `MCP_REQUEST_TIMEOUT_MS = 660000` 并喂进 `cfg.mcp['verilog-visualizer'].timeout`；vitest 三钉随动，其中耦合钉从 `mcp/mcp-server.cjs` **现读**窗口再断 `timeout > 窗口`（⛔ 抄字面量）。A/B 真机复验（C 剧本驻留 120 真秒后批准）＝面板现读 `ECHO<{bytes:7,created:true,…canary6.txt}>`、canary6 在盘、全档 jsonl 里 `-32001` 仅修前那 1 次。
+- **断点③（sidecar 看门狗＝产品断点）**：120s busy 看门狗把「等人手点卡」当无进展——GLM 请求 `fs.writeTextFile` 写 `p101-soak/bitmix.v`（216B／16 行、语义正确的 `sel==0 ? a&b : a|b`）后 120s，面板打「这轮 120 秒没有进展…已请求中止」，`bitmix.v` 当时**没落盘**：看门狗不但判死，还 `rejectPendingPermissions` **替用户把卡拒了**，事后那颗「允许」是颗已收尸的卡。
+- **断点③ 修法**：watchdog tick 在 `run.phase !== 'running'` 之后加 `if (run.pendingPermissions && run.pendingPermissions.size > 0) { lastProgressAt = Date.now(); return; }`——挂起审批＝等人手，自有 540／600／660s 三颗更宽时限管着，⛔ 再立第二套「审批挂起时临时放宽 STALL_MS」的时限；名册一空出，静默判死这一维照旧回来（豁免≠无界挂死）。行为钉落 `opencodeBridge.test.ts`（`roundApproval` ＋ 真答卡路由 `/session/:id/permissions/:id`）：pending 期 120s／240s 不判死不 abort、答完后判死恢复并真去 abort。⛔ 留在 `contextBlock.test.ts`——那档假 server 没接 `/permissions` 这支，测出来的是台架缺口，已留注释指路。
+- **台架（p101）**：`run` 步骤支持三形（`text|file` 发消息／`click` 真点／`approve` 等浮卡浮现再真点 `[data-vv-approval-btn]`，实际值只有 `deny`/`allow`）＋ `sleep` 驻留真秒（⛔ 靠「马上点」绕过超时维）＋ `autoApprove`/`approvePick`：**独立 CDP 连接**的收割环真点「允许」并逐颗入账（⛔ 同连接并发 evalExpr＝包装按串行写；⛔ 调内部放行入口＝量的不是用户路径）——旧剧本「轮结束后再点」量出的「模型没干活」是假象。替身 `p101-provider-double.cjs` 三处自修都是台架自伤（⛔ 记成产品断点）：`--port` 曾被无声忽略、boot 截档自毁上一臂决定性证据（加 `--keep`）、按顺序 pop 会被 opencode 的标题请求吃掉（加 `match` 剧本协议＋`kind:'echo'` 让「结果回 AI 对话」可断言）。
+- **五段台账（真实 GLM-4.5-Air／隔离 root `.tmpbuild/vv-p101-proj`）**：① 写源码 **PASS**——`bitmix.v` 经真点 allow 落盘；② 编译成图 **PASS**——`graph.read` 交 36356B／cells（`bits:4`、`dev0`…），真审批卡两次；③ 复制到沙盒 **PASS 带缺陷**——`.djs` 确实在盘，但文档 id＝`p101-soak/bitmix/p101-soak/bitmix_sandbox.djs`，`p101-soak/` 被拼两遍（`copyToSandbox` 命名缺陷，本批未定性未修）；④ 二次编辑 **PASS**——`circuits.editGraph` 首发 `BAD_ARGS`（`addCell.net` 要非空 string），模型按报错自纠后 `action:"edit"` 真落盘；`circuits.patchCell` 一发 `BAD_ARGS 缺 ["path","id"]`＝模型用错参数，产品报错面可执行；⑤ 分析 **PASS**——`graph.drc` 真回包（`basis:"graph.read+drc/2"`、七条连线层规则 caveats）；⑥ 仿真 **FAIL＝本批新暴露的产品断点**——`sim.setInputs`／`sim.readWave`／`sim.snapshot` 三连 `TOOL_TIMEOUT（5000ms 内没等到画布回执）`，现读 DOM `[data-sandbox-paper-host]`＝`false`、`__sandboxCircuit`＝`undefined` 而 `.djs` 已在盘 36356B：沙盒画布没挂载上屏，而工具面**没有一颗**能把沙盒画布开到屏上的工具（`host.openDoc` 只回 `{"via":"path"}`），5000ms 帽对「确定性缺画布」只会重复超时——模型照报错文案重试也救不回来。**这是头号闭环最后一段的真断点，留作 R578 首颗**。
+- **其他现读**：`fs.readTextFile` → `NOT_REGISTERED`（桌面注册表没这颗）＝工具面与文档口径的缺口，本批未修；单变量归因（只加 `tool_call:true` 不修 verbatim 仍 `hasTools:false`）未做；审批按钮文案在 READ_EXPR 量不到（button 映射无 `text` 字段）＝台架待补。
+- **真实 Bailu 臂**：修后重启 root=`src-tauri` → `GET /mcp` `connected`、facade 子进程恰一颗（先前「两颗」是本人 pattern 太宽把 sidecar 自身算进去，已核 parent）。同一条复杂任务 157.6s 收在 `⚠ provider 重试中（第 1 次）：Service Unavailable: gateway_unavailable` → 看门狗判死 → 干净中止，零工具卡、零审批。＝bailucode.com 网关侧不可用，**⛔ 记产品断点**（产品侧诚实：重试上屏＋看门狗＋可再发话），但真实 Bailu 驱动的五段证明**本批未取得**；换臂压测须用隔离 root（同 root 换连接会冲掉 Bailu 明文 key，且该 key 只在 Windows 凭据管理器按 root hash 分槽，不可取回）。
+- **验证**：`cargo test` **558 过／0 红／1 ignored**（基线 557＋本批新钉 1）；`opencodeBridge.test.ts`＋`contextBlock.test.ts` **127／127**（其中 `opencodeBridge` 单档 113）；台架两档 `node --check` 过；全程 `page-events.jsonl` 零页面异常。全量 Vitest（基线 296 文件／3581 案）与 `pnpm build`／`api:doc` 零漂移本批未重跑，收口时按 R578 一并补。
+- **收口**：`src-tauri/p101-soak/` 空目录、provider 替身进程、GLM 臂真窗实例已清；p101 未进 `gateRosterGap` 名册（p96／p97 口径＝⛔ 进 run-all）；一次 exe 干净退出（无 WER／无页面异常）归因未定，未记 P0。**本批 ⛔ push**（R573–R576 一律未 push，逐批待用户授权）。
+
+---
+
+## [R576] — 2026-11-27 整会话 Fork／Delete 与后端优先原子收尾
+
+- **起手与归属**：HEAD `9b648d8`（R575）。本批工作树尚未提交；其他会话的配置、演示与未跟踪文件未改、未代提交。
+- **整线程 Fork**：会话菜单就地确认后，sidecar 必须取得真实新 OpenCode session id，Rust 等回执与检查点复制落定才切本地线程。无 revert 时空 body 复制全部活跃历史；有 revert 时以 `revert.messageID` 为边界，只复制本地仍可见的历史。源会话与工作树文件保留，附件与 Quote 随各自消息复制。
+- **Delete 原子链**：绑定会话先核对目录，再删 OpenCode，最后以绑定 CAS 删本地线程与检查点；后端 404 按幂等成功收尾。本地持久化失败时保留线程与确认面板，重试只补本地收尾；最后一颗线程禁止删除，迟到操作不得改绑。
+- **不确定回执与期限**：mutation 排队、首阶段 HTTP 与恢复等待共用 Rust 递下的 20 秒绝对 `deadlineAt`；在途或排队时拒绝新 prepare／prompt／fork。fork 显式 HTTP 错误不重试，仅传输中断或 2xx 回包解析失败才进入恢复；只接受同目录、标题严格为 `源标题 (fork #N)`、消息数与角色序列均匹配的唯一新会话，候选历史读取失败、空标题或零／多候选均 fail-closed。delete 丢回执只复核 404 并最多重试一次，仍不确定时不删本地；Rust 25 秒确认期限后的迟到 ack 不得再执行检查点复制或删除。
+- **检查点与安全边界**：复制只覆盖当前活跃用户轮次并保留源行，暂不在 clone 后立即全局剪帽；删除随后端落定后清理。mutation 使用严格名册读取，坏 JSON 不静默覆盖；同序号重新回溯会替换该轮及未来旧行，`prev_sha` 只取活跃前序。
+- **验证（原生）**：最终源码在隔离桌面窗用真实 Bailu `vv-custom/bailu-2.7-free` 与真实鼠标完成两轮对话、完整 Fork／Delete、真实 session rewind、活跃边界 Fork、本地写失败重试与最后一线程保护，复称 **92 PASS／0 FAIL**：真实新会话 id、全新消息 id、附件／Quote／Git 检查点、后端 404、源会话与工作树保留、页面零错误均经现读确认。sidecar 定向 **112／112**、Rust `agent_oc` **34／34**通过。
+- **验证（全量与构建）**：Vitest **296 文件／3581 案**、Rust **557 过／0 红／1 ignored**；`pnpm build`、`pnpm -C extension check`、`cargo build` 与 `api:doc` 零漂移检查通过。
+
+---
+
+## [R575] — 2026-11-27 Agent 编辑／重新生成、消息附件与动态 MCP 门面
+
+- **起手与归属**：HEAD `9b648d8`（R574）。本批工作树尚未提交；其他会话的配置、演示与未跟踪文件未改、未代提交。
+- **会话操作**：用户消息支持 Edit、助手消息支持 Regenerate；先按目标用户消息边界 fork 出真实 OpenCode 会话，再原子截短本地历史、改绑并重跑。普通编辑／重新生成不调用会恢复文件的 `revert`；忙锁、迟到事件过滤、会话绑定与检查点前序改绑保留，旧 OpenCode 分支不被删除。
+- **附件持久化**：文件／路径 refs 改随标准用户消息 attachment 落盘，历史消息显示自己的附件，adapter 与 Edit／Regenerate 只使用目标消息 refs；未发送的 composer 附件不串入重跑，且存在时阻断分支操作。路径、凭据与 20 颗上限在读取持久化 refs 时仍复核。
+- **真实供应商兼容**：OpenCode 的 MCP 配置增加 `--facade` 动态门面，仅暴露 `tools.list`／`tools.describe`／`tools.call`；清单与 schema 由既有工具服务现读，执行复用原权限／审批／审计／超时／并发／取消链，不维护第二份注册表。扩展侧 MCP 镜像仍由 `extension/sync-mcp.js` 从正本生成并逐字节核对。
+- **验证**：收口定向 6 文件／163 案、生产与扩展构建通过；全量 Vitest **295 文件／3540 案**通过。隔离桌面窗用真实 Bailu `vv-custom/bailu-2.7-free`、真实鼠标／键盘完成两轮添加附件、Edit、Regenerate，**79 PASS／0 FAIL**：每次请求只带目标 refs、未发送 refs 被排除、代码文件未恢复、旧分支仍完整、页面零错误。HEAD 仍为 `9b648d8`，未提交、未 push。
+
+---
+
+## [R574] — 2026-11-27 AI 连接安全落盘、检查点回滚复测与全量测试修复
+
+- **起手与归属**：HEAD `9b648d8`（R573）。本批工作树尚未提交；其他会话的 `.workbuddy/`、`test_files/新文件夹/`、`演示/` 与 `src-tauri` 演示文件未改、未代提交。
+- **AI 连接持久化与秘密边界**：新增 `agent_config.rs`，供应商、模型与 Base URL 等非秘密设置按工程根／后端落盘并跨重启恢复；Windows API key 仅写入系统凭据管理器，普通配置、日志、状态、截图与审计不携带密钥。留空保留、显式清除移除；权限档仍只在当前进程有效。
+- **模型与权限状态**：修正「模型不适用」「权限不适用」的显示与合并链，OpenCode MCP 配置改用其实际的顶层 `mcp` 形状；保留完全访问的工程内边界与真实审批。
+- **检查点序号与回滚**：用户消息序号改为每条本地线程从 1 起算；会话内回溯支持仅会话／仅代码／两者。GLM 真窗复测同一后端会话连续两轮均显示「第 1 条消息前」，仅会话保护代码，两者回滚删除新建档并保持 qdbg 不变。
+- **沙盒观测工具**：补齐 `sim.snapshot`／`sim.setInputs`／`sim.readWave` 的 MCP 注册、派发、契约与中英文说明；同步 API 参考、注册表计数和写盘登记。
+- **真实模型证据**：Bailu 多个模型直连工具调用可用，但真实 OpenCode 路径连续 provider 500；按用户指示改测现有 `zhipu/glm-4-flash`，真窗 `sys.ping`、检查点与回滚共 11 项断言全过，页面和网络零错误。未把任何密钥写入仓库或日志。
+- **全量测试修复**：修正历史／当前文档计数口径、MCP 投影、i18n、写盘名册与静态扫描假阳性；可信工作区自动补绑定保留为正向行为，旧严格夹具显式改为不受信任工作区。
+- **验证**：`pnpm -s test` 全绿（294 文件／3505 案），`pnpm -s build` 与 Rust 全量（548 通过／1 忽略）通过；`pnpm exec tauri build --bundles nsis` 产出 12.67 MiB 安装包。全目标打包的 MSI 步骤因系统代理 407 拒绝下载 WiX 而未生成，NSIS 使用本机缓存完成。`git diff --check` 通过；HEAD 仍为 `9b648d8`，未提交、未 push。
+
+---
+
 ## [R573] — 2026-11-26 纳入上一会话未提交的 AI 面板 UI（修 HEAD 无法干净构建 P0）
 
 - **起手与归属**：HEAD `7ffd798`（R572）。本刀**只新增**上一会话写完却未跟踪的 7 个 AI UI 源文件＋6 个测试，未改任何既有跟踪文件（提交前 `git diff HEAD` 为空）；经用户授权方提交（常驻约束⛔擅自提交他会话未跟踪文件）。
@@ -7097,7 +7151,7 @@ vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐�
   ⛔ 新造"允许不同"的口径、也⛔ 把分岔塞进豁免名单。名单只剩一颗（`host.saveExportFile` 的 `false` 那支＝对话框取消，桌面壳不弹框），
   且名单每颗**反向查"现在确实还分岔"**——`sys.listTools` 这一颗本批就这样销了账。
 - **`sys.listTools` 学会说清自己交了什么**：两壳都加 `total`＋`scope`（`"contract"`／`"desktop-registry"`）。
-  旧形状＝同一颗 id 在两壳回答两个问题（全册 92 颗·R198 当时是 53→R250 现读 60 vs 本壳 11 颗——现读句形按 R198 自打先例），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
+  旧形状＝同一颗 id 在两壳回答两个问题（全册 92 颗（历史读数，非现读）·R198 当时是 53→R250 现读 60 vs 本壳 11 颗——现读句形按 R198 自打先例），而外部 MCP client 吃的是同一份 `mcp-server.cjs`——
   数到 8 就写"这工程只有 8 颗工具"＝R172"帽咬了而那句不上屏"那一族的 API 版（§4#27 同族）。
 - **一条真通道证据**：cargo `node_byte_stream_client_can_roundtrip_the_real_pipe`——旧腿是 Rust 客户端连 Rust 服务端，
   而消费方是 Node 的**字节流**（当年就卡在这：`PIPE_READMODE_MESSAGE` 对 Node 客户端当场 error 87）。**首跑即绿**＝实测，⛔ 推断。
@@ -7155,7 +7209,7 @@ vitest **718/718（48 档）**・cargo **114/0**（＋两颗 Rust 新臂，逐�
 
 ### 顺手照出来、本批⛔ 动的那半（登记＝§4#37／任务 #113）
 桌面注册表的 `returns` 与契约不同形四颗（`sys.readAudit`／`host.copyToSandbox`／`host.importLegacyData`／`host.saveExportFile`），
-  其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 92 颗（R198 登记时为 53、R250 现读 60）、桌面交回自家 11 颗（R250 现读），
+  其中两颗更像**契约过期**；而 `sys.listTools` 是**同名两义**——扩展壳交回全册 92 颗（历史读数，非现读）（R198 登记时为 53、R250 现读 60）、桌面交回自家 11 颗（R250 现读），
 外部 MCP client 吃同一份 `mcp-server.cjs` 却无从知道拿到的是全集还是子集（§4#27"这颗工程有多深没有唯一答案"那一族的 API 版）。
 
 ---
