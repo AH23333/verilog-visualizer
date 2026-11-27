@@ -26,6 +26,12 @@
 //   shot <out.png>                     真窗截图
 //   errors                             host 记录的页面异常/控制台错误
 //   run <剧本.json>                     连续多轮（[{file|text,label,timeout}]）
+//
+// ⚠ 两条口径（R580 用一颗 P0 的误读换来的，⛔ 再犯）：
+//   1) 外层调用者（shell／agent 工具）的命令帽必须 **> --timeout + 90s**：到点收进程树会把
+//      gate 拉起的活窗 exe 一起带走，读起来就像「产品自己死了」（3:32 那例正是这样）。
+//   2) 反过来也⛔ 把「turn 在途时另开 eval/clk 抢 CDP」当死因——R580 全程不并发照崩，
+//      那条腿只是让命令卡住（由本文件 HARD_CAP 总闸兜住），真因在产品侧（见 CHANGELOG R580）。
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -320,6 +326,10 @@ async function hostMode(argv) {
   const profile = path.join(work, 'webview2-profile');
   fs.mkdirSync(profile, { recursive: true });
   const errLog = path.join(work, 'page-events.jsonl');
+  // R580 台架自修（P0 立案那刻吃过亏）：旧形只在**真收到页面事件时**才 appendFileSync ⇒
+  // 「档不存在」与「零事件」在磁盘上长得一模一样，查死亡现场时 `Test-Path` False＝证据盲区。
+  // 起手先建档并落一颗基准行（此后 appendFileSync 用 'a' 照旧追加）。
+  try { fs.writeFileSync(errLog, JSON.stringify({ t: Date.now(), kind: 'bench-up', runId, projectRoot }) + '\n'); } catch { /* 建不成照旧跑，⛔ 因台架挡产品 */ }
   const appLog = path.join(work, 'app-stdio.log');
   const appOut = fs.openSync(appLog, 'a');
   const cdpPort = await freePort();

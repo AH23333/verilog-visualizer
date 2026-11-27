@@ -9,6 +9,21 @@
 
 ---
 
+## [R580] — 2026-11-28 AI 面板第二轮量测面收口＋一颗 P0 立案：opencode 臂真轮把整个 app 带走（mock 臂同一条腿 1 秒回、照活）
+
+- **本批性质**：⛔ 修任何码（除台架外）——纯**量测＋立案＋两处改判**。接 R579（`1169260`／`3c7721f`／`81c0439`／`b6a5d00`）。**本批 ⛔ push**。
+- **P0 立案（可复现，三例同形）**：活窗（`up --root .tmpbuild/vv-p101-proj`、debug exe、真 GLM/bailu 配置）在**发出一条 opencode 臂真轮后约 20 秒**整窗消失：`Get-CimInstance` 查无 `verilog-visualizer.exe`、CDP 端口 `积极拒绝`、`app-stdio.log` **最后一行停在 `[vv-agent-oc] {"type":"session-ready",…,"resumed":true,"userMessageCount":16|18}`**、无 panic 文本、**Application 日志 25 分钟内 0 条 WER/Application Error**、`page-events.jsonl` 那颗档根本没落（台架按惰性写）⇒ 属「干净消失」而不是崩溃转储。
+  - **分臂实验（决定性）**：同一活窗同一发话剧本「在吗」——切到 **mock 臂** ⇒ `turn` **1.0s 回包**、面板照读、`exe` 照活（pid 22980）；再切回 **opencode 臂** 同一条剧本 ⇒ `P101 ERROR CDP 已关闭`、`exe` 归零。⇒ **断点在 opencode 臂那条腿**（sidecar 起＋`agent_oc_models` 名册推＋`resumed` 会话历史），⛔ 通用轮次路径、⛔ 台架并发。收尸核：`down` 后 `opencode.exe` 也零残留＝sidecar 随主进程一起没。
+  - **嫌疑排序（供下一批打）**：① `main.rs:50-55` 那句**只在 debug** 生效的规则「`ExitRequested` 且 `webview_windows().is_empty()` ⇒ `exit(0)`」＝只要 WebView2 那颗渲染进程/窗口先没，进程就照 0 退出（与「无 panic、无 WER、日志戛然而止」完全吻合）——所以真正的凶手很可能是**页面/webview 先死**，⛔ 把 debug 壳的这句当成凶手本身；② 死亡时刻正卡在 `agent_oc_models` 那一推（单行 JSON 里数百条 `xxapi/*`、`zai-coding-plan/*`、`vivgrid/*` 模型，`app-stdio.log` 因此 1.19MB）＋ `resumed:true` 的历史（16／18 条 user 消息）落地；③ sidecar 与主进程/stdout 的 IO 面（`[vv-agent-oc]` 逐行进同一档）。
+  - **下一批取证口径（已想好⛔ 靠猜）**：(a) 换 **release exe** 跑同一条 opencode 臂剧本——release 没有②那句 debug 规则，若「只丢页面不丢进程」就能把「窗口销毁」与「进程退出」切开；(b) 给台架补 `page-events.jsonl` 的**起手即建**＋`WebView2` 的 `ProcessFailed` 事件读面（现在那颗档缺席＝证据盲区，本批已吃亏）；(c) 把 `agent_oc_models` 那一推**限量**后再打（几百条一次进页＝②的直接检验），⛔ 先改产品语义。
+- **两处改判（我自己写错的归因，诚实收回）**：① R577 台账把 pid 12064 之死归给「工具调用被中断时命令树回收把 exe 当后代带走」，并据此在 R578 记了一句「一次 exe 干净退出归因未定，未记 P0」——本批分臂实验证明**不需要任何外部杀**就能复现，那两处的归因作废，改记为本条 P0；② R579 交账时我猜「`turn` 在途时我另开 `eval` 抢 CDP 把轮带崩」——本批**全程不并发第二条 CDP**（只用 `Wait`/`TaskOutput`）照崩，假设证伪。`eval` 抢通道那件事仍然真（会把命令卡住，靠 R579 的总闸兜），但它⛔ 是死亡原因。
+- **面板第二轮已量面（都读数，⛔ 缺陷的都定性）**：① 空态模型菜单＝`role=listbox`＋`aria-label="选择模型"`，**1 项**（sidecar 未起＝名册还没进来）、114×38、在视口内、项内无横向溢出——**「菜单只有一颗」不是缺陷**，但它是 P0 那条腿的前置读数（等名册进来后有没有几百条一项没测到，本批被 P0 打断）；② 后端下拉 4 项（`mock/aider/claude/opencode`，`sw===w===161` 不裁）；③ 线程切换器 1 项；④ 切换后端是**真异步**——脚本 `set value + dispatch change` 那一拍读回还是 `opencode`，4 秒后才落 `mock` 且状态行改念「助手 · 演示模式（不会调用真实 AI）」＝口径诚实（⛔ 本地乐观翻转）；⑤ 检查点坞＝外层消息面（ch770/sh1502）滚到底后坞体 bottom 952 < vh 1152、最后一颗钮 904–930 可达（R579 那条「屏外 134px」已撤回）；⑥ 配置面三格输入（URL/模型/`type=password` 密钥）在 320 宽全不溢出、`overflowX:false`；⑦ 49 颗可见钮零裁切，但**「回滚」钮高 19px** 与同排 21–24px 不齐＝已量未改（视觉一致性，改它要重拍整屏像素核）。
+- **台架纪律（本批新增，写进 gate 头注）**：`turn --timeout T` 时，**外层命令的帽必须 > T + 90s**——R579 交账后那两轮的「CDP 已关闭」里，至少 3:32 那例撞上了我给的 400s 工具帽（到点收进程树＝把活窗 exe 一起带走），3:40 那例则没有任何外部杀照崩（＝本批 P0）。两例同形曾让我把 P0 误读成台架自伤，这条纪律就是那次误读的代价。
+- **验证**：本批⛔ 动产品码 ⇒ 全量套件照 R579 交账数（Vitest **296 文件／3593 案／0 红**、`cargo test` **558／0 红／1 ignored**、`tsc` 净、extension `tsc`＋`esbuild` 双 rc=0）；台架改动只有 gate 头注与台账档，`node --check` 过。活窗收尾＝`down` 交 `down:true / exeAlive:false`、`verilog-visualizer.exe` 与 `opencode.exe` 零残留。
+- **仍开着（⛔ 谎称收口）**：P0 本条未修；面板未量面＝DiffReviewCard（要真 edit 轮，被 P0 挡住）、错误卡 hint 换行、消息编辑/引用面、Tab 焦点序与 Enter 发送与审批卡键盘可达；R579 记的六颗已修面⛔ 再回潮（各有钉）；R578 遗留三颗照旧（`copyToSandbox` 双段 id、桌面⛔ `fs.readTextFile`、sim 读两拍）；扩展面（工具镜像与文案 parity）仍未开始。
+
+---
+
 ## [R579] — 2026-11-28 AI 面板第一轮真窗逐面量测：六颗上屏真缺陷落账，并诚实撤回两处我自己的误判
 
 - **起手与归属**：接 R578（`0b0b134`／`4c66569`）。用户点名顺序＝①一起落账（已在 R578 做完）②先把 **AI 面板**做好 ③再扫其他 UI/UX ④最后收扩展面；本批＝第②段第一轮。手段＝`tests/p101-ai-closure-real-gate.cjs` 起真窗＋真供应商模型轮（`up/turn/click/eval/shot`），逐面量面板（空态／文字面／工具卡／审批卡／检查点坞／配置面／通道钮），量出的每一颗先归「产品断点／台架自伤／我的测量错」再动手。**本批 ⛔ push**（R573–R579 一律未 push，逐批待用户授权）。
