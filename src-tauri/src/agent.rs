@@ -11,7 +11,7 @@
  */
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::collections::HashMap;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -49,17 +49,51 @@ pub struct AgentConfig {
 /// （`ungated_without_consent` 的 picked 判据被跨根污染）。槽键＝工程根（RPC 两臂
 /// 都在场的同一颗 cwd）。
 static CURRENT: Mutex<Vec<(PathBuf, AgentConfig)>> = Mutex::new(Vec::new());
+static CONFIG_WRITE: Mutex<()> = Mutex::new(());
 
-/// R5：这颗根上按过的那颗（别根的槽⛔ 串门；换根回来槽还在——「⛔ 每轮追问」的口径不动）。
-fn picked_at(root: &std::path::Path) -> Option<AgentConfig> {
+fn window_picked_at(root: &std::path::Path) -> Option<AgentConfig> {
     CURRENT.lock().unwrap_or_else(|p| p.into_inner())
         .iter().rev().find(|(r, _)| r == root).map(|(_, c)| c.clone())
 }
 
-/// 只认本窗在**同一工程根**亲手选中的精确完全访问；工程档推导/default/其它后端都不算同意。
+fn window_backend_at(root: &std::path::Path, backend: &str) -> Option<AgentConfig> {
+    CURRENT.lock().unwrap_or_else(|p| p.into_inner())
+        .iter().rev().find(|(r, c)| r == root && c.backend.id() == backend).map(|(_, c)| c.clone())
+}
+
+fn config_from_stored(saved: crate::agent_config::StoredSelection) -> Result<AgentConfig, String> {
+    let backend = AgentBackend::from_id(&saved.backend)
+        .ok_or_else(|| "AI 连接设置档里的后端无效。".to_string())?;
+    Ok(AgentConfig {
+        backend,
+        model: saved.settings.model,
+        api_key: saved.api_key,
+        base_url: saved.settings.base_url,
+        permission_mode: None,
+    })
+}
+
+fn stored_selection(root: &std::path::Path, backend: &str) -> Result<Option<AgentConfig>, String> {
+    crate::agent_config::saved_backend(root, backend)?
+        .map(config_from_stored)
+        .transpose()
+}
+
+fn picked_at(root: &std::path::Path) -> Option<AgentConfig> {
+    if let Some(current) = window_picked_at(root) { return Some(current); }
+    match crate::agent_config::active(root) {
+        Ok(saved) => saved.and_then(|saved| config_from_stored(saved).ok()),
+        Err(error) => {
+            eprintln!("[vv-ai-config] {error}");
+            None
+        }
+    }
+}
+
+/// 只认本窗在**同一工程根**亲手选中的精确完全访问；持久设置与工程档推导都不算同意。
 /// MCP 桥另有实例管身份闸，两者缺一不可；配置一改这里立即回落。
 pub(crate) fn explicit_full_access(root: &std::path::Path) -> bool {
-    picked_at(root).as_ref().is_some_and(|cfg| {
+    window_picked_at(root).as_ref().is_some_and(|cfg| {
         matches!(&cfg.backend, AgentBackend::Claude | AgentBackend::Opencode)
             && cfg.permission_mode.as_deref() == Some("bypassPermissions")
     })
@@ -592,12 +626,12 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
         )),
     };
     let cfg = args.get("config").cloned().unwrap_or(Value::Null);
-    // R（2026-11-23 用户报障②）：merge 语义——**缺席＝继承旧槽、显式 null＝清、有值＝设**。
-    //  旧形整槽顶换：UI 三输入（模型/key/URL）任何一发只带自己那颗就会抹掉其余两颗＝字段互擦。
-    //  按 backend 分槽（2026-11-23 主控令）：继承源＝同 (root, backend) 的旧槽——切走再切回，
-    //  那颗后端自己的模型/key/URL/权限档原样回退（内存面，⛔ 落盘）；新后端没配过＝全默认。
-    let mut slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
-    let prev = slots.iter().rev().find(|(r, c)| r == root && c.backend.id() == backend.id()).map(|(_, c)| c.clone());
+    let _write = CONFIG_WRITE.lock().unwrap_or_else(|p| p.into_inner());
+    // 缺席继承同根同 backend 的旧值；显式 null 清空。持久权限不恢复，避免跨进程自动获得同意。
+    let prev = match window_backend_at(root, backend.id()) {
+        Some(current) => Some(current),
+        None => stored_selection(root, backend.id())?,
+    };
     let inherit = |k: &str, get: fn(&AgentConfig) -> Option<String>| -> Option<String> {
         match cfg.get(k) {
             None => prev.as_ref().and_then(|p| get(p)),
@@ -608,7 +642,19 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
     let api_key = inherit("apiKey", |c| c.api_key.clone());
     let base_url = inherit("baseUrl", |c| c.base_url.clone());
     let permission_mode = inherit("permissionMode", |c| c.permission_mode.clone());
-    // R5：按根记账——上面的拒单都 return 了，落到这里＝验证全过才动槽（拒单⛔ 留下「半个配置」）。
+    let key_change = match cfg.get("apiKey") {
+        None => crate::agent_config::KeyChange::Keep,
+        Some(Value::Null) => crate::agent_config::KeyChange::Clear,
+        Some(Value::String(value)) => crate::agent_config::KeyChange::Set(value.clone()),
+        Some(_) => crate::agent_config::KeyChange::Clear,
+    };
+    crate::agent_config::save(
+        root,
+        backend.id(),
+        crate::agent_config::StoredBackend { model: model.clone(), base_url: base_url.clone() },
+        key_change,
+    )?;
+    let mut slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
     slots.retain(|(r, c)| !(r == root && c.backend.id() == backend.id()));
     slots.push((root.to_path_buf(), AgentConfig { backend, model, api_key, base_url, permission_mode }));
     Ok(())
@@ -820,16 +866,38 @@ pub fn executable_for(backend: &AgentBackend, lookup: impl Fn(&str) -> Option<St
 /// `mcp/mcp-server.cjs`，dev 态退仓库 `../mcp/mcp-server.cjs`；两处都没有＝桥装配失败，
 /// 由 `claude_mcp_args` 交回真实原因并在 spawn 前 fail-closed（⛔ 无桥裸跑）。
 /// pub(crate)：Agent 地基线 opencode 臂（agent_oc.rs）复用同一支路给 sidecar 挂 verilog 工具面。
+///
+/// ⚠ R577（真机 AI 闭环压测实锤）：这颗交回的路径**原样进子进程 argv**（sidecar 的
+/// `--mcp-bridge` → opencode 配置里的 `mcp.<name>.command`）。Windows 的 `current_exe()`
+/// （resource_dir 由它推）交回 verbatim 形态（反斜杠问号前缀），而 node 的 CJS loader 不认
+/// 这颗前缀——现场证据＝子进程当场 `Error: Cannot find module`（fs.lstat 炸，rc=1），
+/// opencode 那侧永远报 `MCP error -32000: Connection closed`。后果不是"某颗工具坏了"，
+/// 是**桌面壳的 verilog 工具面颗数归零**：模型只在提示词里读到工具名，⛔ 请求体里没有 tools
+/// 数组（provider 侧现读 `hasTools:false, toolCount:0`），于是它把调用打成正文里的文本交回来，
+/// 面板零工具卡、零审批、canary 不落盘，产品侧还按成功收尾＝整条 AI→产品闭环
+/// （编译成图→复制到沙盒→二次编辑→仿真→结果回对话）从没真通过。
+/// 修＝出门前剥 verbatim，主人＝`crate::strip_verbatim`（R371 那半颗的同一个正主，⛔ 在此重写）。
 pub(crate) fn mcp_server_path(app: &AppHandle) -> Option<PathBuf> {
-    if let Ok(dir) = app.path().resource_dir() {
+    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../mcp/mcp-server.cjs");
+    mcp_server_path_in(app.path().resource_dir().ok(), dev, |p| p.exists())
+}
+
+/// 名册面的纯判据（资源目录／dev 退路／存在性三颗注入，形状对齐 `agent_oc::sidecar_script_in`）：
+/// 命中哪档交哪档，两档都过 strip_verbatim——argv 正形与存在性判据同吃一颗，
+/// ⛔ "判据认得、argv 认不得"那种分叉。
+fn mcp_server_path_in(
+    resource_dir: Option<PathBuf>,
+    dev: PathBuf,
+    exists: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    if let Some(dir) = resource_dir {
         let p = dir.join("mcp").join("mcp-server.cjs");
-        if p.exists() {
-            return Some(p);
+        if exists(&p) {
+            return Some(crate::strip_verbatim(p));
         }
     }
-    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../mcp/mcp-server.cjs");
-    if dev.exists() {
-        return Some(dev);
+    if exists(&dev) {
+        return Some(crate::strip_verbatim(dev));
     }
     None
 }
@@ -1021,6 +1089,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // R309：那颗「本窗口按过」现在**自己也要被问一次**——它是下面那道上屏闸的判据，⛔ 再折进 effective 里看不见。
     // R5（15 号档乙·生命周期）：「按过」按根分槽——换根后别根的槽⛔ 串门（配置与同意随根走）。
     let picked = picked_at(&cwd);
+    let window_picked = window_picked_at(&cwd);
     let cfg = effective_with(picked.clone(), &cwd);
 
     // 桌面壳的 agent 面**当下没有闸与账**（PRODUCT_FORM §4#14，现读证据：MCP 桥那根命名管道只有
@@ -1039,7 +1108,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // 既不过桥的闸也⛔ 进 .vv/audit 那本账；claude 若被档里写成 `bypassPermissions` 同形）。
     // 从下载来的工程里读出一颗「放开」＝这一侧没人在场点过头 ⇒ 当场拒起，⛔ 让一句注释替它作保。
     // 要真用：在本窗口的面板里亲手选一次那颗后端——那一下＝在场同意，之后每轮照旧直跑（⛔ 每轮追问）。
-    if ungated_without_consent(&picked, &cfg) {
+    if ungated_without_consent(&window_picked, &cfg) {
         let why = format!(
             "⛔ 本轮没起：后端「{}」由**这份工程自己的配置**点名，而它的姿态是放开的（{}）——原生改动不过闸、不进账。桌面壳⛔ 工作区信任那颗概念（R200／#139 定的口径），所以这一发要你先在**本窗口的 AI 助手面板里亲手选一次这颗后端**（那一下＝你本人在场同意），之后照旧直跑。",
             cfg.backend.id(),
@@ -1596,7 +1665,6 @@ fn parse_connection_input_with_stored(
         "baseUrl",
         4096,)?;
     if backend == "claude" && api_key.is_empty() { return Err("api_key_required"); }
-    if backend == "claude" && model.is_empty() { return Err("model_required"); }
     if backend == "opencode" && base_url.is_empty() { return Err("base_url_required"); }
     Ok(ConnectionInput { backend: backend.to_string(), model, api_key, base_url })
 }
@@ -1605,9 +1673,9 @@ fn connection_failure(kind: &str, status: u16) -> Value {
     let message = match kind {
         "invalid_backend" => "仅支持 claude 或 opencode 后端。".to_string(),
         "invalid_config" => "连接配置格式无效。".to_string(),
+        "stored_config" => "当前工程的已存连接设置无法读取。".to_string(),
         "api_key_required" => "Claude 连接测试需要 API 密钥。".to_string(),
         "base_url_required" => "OpenAI 兼容连接测试需要 HTTPS 服务地址。".to_string(),
-        "model_required" => "该连接测试需要指定模型。".to_string(),
         "invalid_url" => "仅支持有效 HTTPS 地址，且不得包含凭据、查询参数或片段。".to_string(),
         "invalid_key" => "API 密钥含有无效字符。".to_string(),
         "invalid_model" => "模型名称含有无效字符或超出长度限制。".to_string(),
@@ -1622,6 +1690,7 @@ fn connection_failure(kind: &str, status: u16) -> Value {
 "invalid_response" => "连接测试返回了无效结果。".to_string(),
         "http" => match status {
             401 | 403 => format!("认证失败（HTTP {status}），请检查 API 密钥。"),
+            404 | 405 | 501 => format!("端点未提供模型目录接口（HTTP {status}）；测试不会发送推理请求。"),
             429 => format!("请求受限（HTTP {status}），请稍后重试。"),
             500..=599 => format!("远端服务错误（HTTP {status}）。"),
             _ => format!("远端拒绝连接测试（HTTP {status}）。"),
@@ -1655,21 +1724,20 @@ if id.chars().any(char::is_control) {
 fn connection_result(raw: &Value, input: &ConnectionInput) -> Value {
     let kind = raw.get("kind").and_then(Value::as_str).unwrap_or("invalid_response");
     let status = raw.get("status").and_then(Value::as_u64).filter(|s| *s <= 599).unwrap_or(0) as u16;
-    let success = matches!(kind, "claude" | "chat" | "models");
-    if success && !(200..300).contains(&status) { return connection_failure("invalid_response", status); }
-    if kind == "models" && !raw.get("models").is_some_and(Value::is_array) {
+    if raw.get("ok").and_then(Value::as_bool) != Some(true) {
+        return connection_failure(kind, status);
+    }
+    if kind != "models" || !(200..300).contains(&status) || !raw.get("models").is_some_and(Value::is_array) {
         return connection_failure("invalid_response", status);
     }
-    match kind {
-        "claude" => json!({ "ok": true, "status": status, "message": "Claude Messages API 连接成功。" }),
-        "chat" => json!({ "ok": true, "status": status, "message": "连接成功（已通过最小对话请求验证）。" }),
-        "models" => {
-            let models = sanitize_connection_models(raw.get("models").unwrap_or(&Value::Null), input);
-            let message = if models.is_empty() { "连接成功，端点未返回可用模型。" } else { "连接成功，已读取模型列表。" };
-            json!({ "ok": true, "status": status, "message": message, "models": models })
-        }
-        _ => connection_failure(kind, status),
-    }
+    let models = sanitize_connection_models(raw.get("models").unwrap_or(&Value::Null), input);
+    let model_found = input.model.is_empty() || models.iter().any(|name| {
+        input.model == *name || input.model.ends_with(&format!(":{name}")) || input.model.ends_with(&format!("/{name}"))
+    });
+    let message = if !model_found { "连接成功，但模型名册中未找到所选模型。" }
+        else if models.is_empty() { "连接成功，端点未返回可用模型。" }
+        else { "连接成功，已读取模型列表。" };
+    json!({ "ok": true, "status": status, "message": message, "models": models })
 }
 
 fn stop_connection_child(child: &mut Child) {
@@ -1773,24 +1841,28 @@ let started = std::time::Instant::now();
     connection_result(&raw, &input)
 }
 
+fn connection_stored(root: &std::path::Path, backend: &str) -> Result<Option<AgentConfig>, String> {
+    if let Some(current) = window_backend_at(root, backend) {
+        return Ok(Some(current));
+    }
+    stored_selection(root, backend)
+}
+
 /// 发真实远端 HTTPS 请求；本地 agent/sidecar 是否 ready 与本结果无关。
 #[tauri::command(async)]
-pub async fn agent_test_connection(backend: String, config: Value) -> Value {
-// 只快照当前 backend 的内存配置；错 backend 的 key/base/model 不会进入探针输入。
-    let stored = {
-        let slots = CURRENT.lock().unwrap_or_else(|p| p.into_inner());
-        slots
-            .iter()
-            .rev()
-            .find(|(_, c)| c.backend.id() == backend)
-            .map(|(_, c)| c.clone())
-            .into_iter()
-            .collect()
+pub async fn agent_test_connection(
+    state: tauri::State<'_, crate::AppState>,
+    backend: String,
+    config: Value,
+) -> Result<Value, String> {
+    let root = state.project_dir.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    let stored = match connection_stored(&root, &backend) {
+        Ok(stored) => stored.into_iter().collect(),
+        Err(_) => return Ok(connection_failure("stored_config", 0)),
     };
-    tauri::async_runtime::spawn_blocking(move || {
-run_connection_probe_with_stored(backend, config,
-            stored, node_bin(), AGENT_CONNECTION_HARD_TIMEOUT, &[])
-    }).await.unwrap_or_else(|_| connection_failure("probe_failed", 0))
+    Ok(tauri::async_runtime::spawn_blocking(move || {
+        run_connection_probe_with_stored(backend, config, stored, node_bin(), AGENT_CONNECTION_HARD_TIMEOUT, &[])
+    }).await.unwrap_or_else(|_| connection_failure("probe_failed", 0)))
 }
 
 #[cfg(test)]
@@ -1798,6 +1870,49 @@ mod tests {
     use super::*;
 
     /// R458 / zcode-found 02-N2：现场块字节帽落在 CJK 码点中间会 panic。
+    /// R577／真机闭环压测实锤：`mcp_server_path` 的产物原样进子进程 argv（sidecar
+    /// `--mcp-bridge` → opencode `mcp.<name>.command` → node）。Windows 的 resource_dir 从
+    /// `current_exe()` 推，交回 verbatim 形态；node 的 CJS loader 不认这颗前缀＝MCP 子进程
+    /// 当场死（opencode 报 `Connection closed`）⇒ 桌面壳 verilog 工具面归零、整条 AI 闭环断。
+    /// 判据＝名册两档都剥净 verbatim＋命中档原样交形＋两处都没＝fail-closed 交 None。
+    #[test]
+    fn r577_mcp_server_path_keeps_verbatim_out_of_child_argv() {
+        let dev = PathBuf::from(r"D:\repo\src-tauri\..\mcp\mcp-server.cjs");
+
+        // ① resource 命中（现场真形：盘符 verbatim）——剥净＋指到同一颗文件。
+        let drive = PathBuf::from(r"\\?\D:\Visual Studio Code\Something\verilog-visualizer\src-tauri\target\debug");
+        let got = mcp_server_path_in(Some(drive), dev.clone(), |_| true).expect("resource 命中要交路");
+        let text = got.to_string_lossy().to_string();
+        assert!(!text.starts_with(r"\\?\"), "argv 正形不许带 verbatim 前缀: {text}");
+        assert_eq!(got, PathBuf::from(r"D:\Visual Studio Code\Something\verilog-visualizer\src-tauri\target\debug\mcp\mcp-server.cjs"));
+
+        // ② UNC verbatim 同族（\\?\UNC\server\share → \\server\share）——正主那半颗的判据在这也生效。
+        let unc = PathBuf::from(r"\\?\UNC\fileserv\share\app");
+        let got = mcp_server_path_in(Some(unc), dev.clone(), |_| true).expect("UNC resource 命中要交路");
+        assert_eq!(got, PathBuf::from(r"\\fileserv\share\app\mcp\mcp-server.cjs"));
+
+        // ③ resource 缺席/没命中 ⇒ dev 退路照样过剥（两档同源，⛔ 一档净一档脏）。
+        let dev_verbatim = PathBuf::from(r"\\?\E:\repo\src-tauri\..\mcp\mcp-server.cjs");
+        let existed: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(vec![]);
+        let got = mcp_server_path_in(None, dev_verbatim.clone(), |p| {
+            existed.borrow_mut().push(p.to_string_lossy().to_string());
+            p == &dev_verbatim
+        })
+        .expect("dev 退路要交路");
+        assert!(!got.to_string_lossy().starts_with(r"\\?\"), "dev 档也要剥净: {got:?}");
+        // 存在性判据吃的是**剥之前**的原形（同一颗路径，⛔ 判据与 argv 各认各的）。
+        assert_eq!(existed.borrow().len(), 1, "只判该判的那颗: {:?}", existed.borrow());
+
+        // ④ 两处都没有＝fail-closed 口径一字不动（⛔ 无桥裸跑）。
+        assert!(mcp_server_path_in(None, dev.clone(), |_| false).is_none());
+        assert!(mcp_server_path_in(Some(PathBuf::from(r"C:\nowhere")), dev, |_| false).is_none());
+
+        // ⑤ wiring 源码钉：生产那颗入口必须走纯判据（⛔ 再抄一份 resource/dev 两支）。
+        let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
+        assert!(src.contains("mcp_server_path_in(app.path().resource_dir().ok(), dev, |p| p.exists())"),
+            "mcp_server_path 要交纯判据，别再自己走两档");
+    }
+
     /// 纯中文 recentChanges 让 CAP=12000 的切点必然落在三字节字符中间
     /// （前缀 "[工作现场·随行]\n" 是 24 字节，非 3 的倍数）。
     /// 旧形 `&block[..CONTEXT_BLOCK_CAP]` 在这一枪必 panic ⇒ agentRun 回 HOST_PANIC。
@@ -2374,6 +2489,9 @@ fn configuration_falls_back_per_backend() {
     assert_eq!(c.permission_mode.as_deref(), Some("plan"));
     // opencode 那颗也还在自己的槽里（切回去该原样）。
     assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": {} })).is_ok());
+    let stored_claude = connection_stored(&root, "claude").unwrap().expect("切走后连接测试仍读本后端旧槽");
+    assert_eq!(stored_claude.model.as_deref(), Some("opus"));
+    assert_eq!(stored_claude.api_key.as_deref(), Some("sk-claude"));
     let c = picked_at(&root).unwrap();
     assert_eq!(c.backend.id(), "opencode");
     assert_eq!(c.base_url.as_deref(), Some("https://ds.test/v1"), "opencode 端点⛔ 被 claude 轮次顶掉");
@@ -2599,6 +2717,22 @@ for (mode, expected, unknown) in [
                 .unwrap_or_else(|p| p.into_inner())
                 .retain(|(saved, _)| saved != r);
             let _ = std::fs::remove_dir_all(r);
+        }
+    }
+
+    #[test]
+    fn connection_test_inherits_only_the_current_project_backend() {
+        let root = std::env::temp_dir().join(format!("vv-connection-root-{}", crate::audit::trace_id()));
+        let other = std::env::temp_dir().join(format!("vv-connection-other-{}", crate::audit::trace_id()));
+        set_config(&root, json!({ "backend": "claude", "config": { "apiKey": "fixture-root-key", "model": "root-model" } })).unwrap();
+        set_config(&other, json!({ "backend": "claude", "config": { "apiKey": "fixture-other-key", "model": "other-model" } })).unwrap();
+        let stored = connection_stored(&root, "claude").unwrap().unwrap();
+        assert_eq!(stored.api_key.as_deref(), Some("fixture-root-key"));
+        assert_eq!(stored.model.as_deref(), Some("root-model"));
+        assert!(connection_stored(&root, "opencode").unwrap().is_none());
+        for path in [&root, &other] {
+            CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(saved, _)| saved != path);
+            let _ = std::fs::remove_dir_all(path);
         }
     }
 
@@ -2889,16 +3023,16 @@ assert_eq!(
         assert!(!encoded.contains("secret-key-123") && !encoded.contains("gateway.example"));
 
 assert!(!encoded.contains("model-control"));
-        assert_eq!(
-            connection_result(
-                &json!({
-                    "ok": true, "status": 200, "kind": "chat", "message": "最小对话请求"
-                }),
-                &input
-            )["ok"],
-            false,
-            "旧推理成功协议不能再被接受"
-        );
+        for legacy_kind in ["chat", "claude"] {
+            assert_eq!(
+                connection_result(
+                    &json!({ "ok": true, "status": 200, "kind": legacy_kind, "message": "旧协议" }),
+                    &input
+                )["ok"],
+                false,
+                "旧推理成功协议不能再被接受"
+            );
+        }
         assert_eq!(
             connection_result(
                 &json!({

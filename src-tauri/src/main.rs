@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agent;
+mod agent_config;
 // Agent 地基线·批②第二块：checkpoint 的 git 影子面（⛔ 碰用户 HEAD/index——全走 plumbing）
 mod agent_checkpoint;
 // Agent 地基线（批①）：opencode 后端的 sidecar 长驻管理面（⛔ 进 agent.rs——那里是「每轮一进程」模型）
@@ -322,7 +323,8 @@ fn norm(path: &Path) -> PathBuf {
 
 /// 剥 verbatim 前缀的纯半颗（norm 与单测共用一颗主人——⛔ 两处各写一遍）。canonicalize 失败
 /// 落回原串的案也过这里：原串若本就带 verbatim（调用方带来的）照样剥；普通路径原样通过。
-fn strip_verbatim(p: PathBuf) -> PathBuf {
+/// R577 起 `pub(crate)`：agent.rs 的 mcp_server_path 也吃这颗（交进子进程 argv 的路径⛔ verbatim）。
+pub(crate) fn strip_verbatim(p: PathBuf) -> PathBuf {
     let s = p.to_string_lossy();
     if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
         return PathBuf::from(format!(r"\\{rest}"));
@@ -783,6 +785,7 @@ fn main() {
             // 启动根＝"这颗进程被怎么叫起来的"那颗判断（R200／#157）：
             // 双击 `.exe` 时 cwd 就是 exe 那颗目录，里面⛔ 用户的工程——用上次挑过的那颗顶上。
             let config_dir = app.path().app_config_dir().ok();
+            agent_config::init(config_dir.clone());
             let saved = config_dir.as_deref().and_then(load_last_project);
             let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
             let _ = STARTUP_ROOT_SOURCE.set(source);
@@ -828,7 +831,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_branch, agent_oc::agent_oc_fork_thread, agent_oc::agent_oc_delete_thread, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
