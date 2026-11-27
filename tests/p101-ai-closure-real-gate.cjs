@@ -470,10 +470,21 @@ function pidAlive(pid) {
 async function down() {
   if (!fs.existsSync(STATE)) { out({ down: '无起屏实例' }); return; }
   const state = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+  // R579 台架自修（真咬到两处）：旧形只跑 taskkill 且⛔ 验落定——实测一次 down 之后
+  // target/debug/verilog-visualizer.exe 照活（挡住 cargo 链接＝os error 5「拒绝访问」），
+  // 而 STATE 与工作目录已被删：孤儿进程既无主可寻、日志证据也一起没了（本段「exe 神秘退出」
+  // 查不到底的直接原因之一）。修＝kill 后必验；taskkill 不通再走 TerminateProcess；
+  // 只要还有一颗活着，⛔ 删 STATE／⛔ 删工作目录（留档让用户与下一枪都能收）。
+  const survivors = [];
   for (const pid of [state.exePid, state.hostPid]) {
-    if (pid && pidAlive(pid)) { try { execFileSync('taskkill', ['/F', '/T', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' }); } catch { /* 已退 */ } }
+    if (!pid || !pidAlive(pid)) continue;
+    try { execFileSync('taskkill', ['/F', '/T', '/PID', String(pid)], { windowsHide: true, stdio: 'ignore' }); } catch { /* 见下兜底 */ }
+    await sleep(500);
+    if (pidAlive(pid)) { try { process.kill(pid); } catch { /* 已退 */ } }
+    if (pidAlive(pid)) survivors.push(pid);
   }
-  await sleep(1500);
+  await sleep(1200);
+  if (survivors.length) { out({ down: false, alive: survivors, note: 'taskkill 与 TerminateProcess 都没杀净——STATE 与工作目录照留，⛔ 造无主孤儿', work: state.work }); return; }
   if (state.work) { try { fs.rmSync(state.work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 残留 */ } }
   fs.rmSync(STATE, { force: true });
   out({ down: true, exeAlive: pidAlive(state.exePid), work: state.work });
@@ -704,6 +715,19 @@ async function setconfig(argv) {
 
 async function main() {
   const [cmd, ...argv] = process.argv.slice(2);
+  // R579 台架自修（本段真咬到两次：一条 eval 页内抛 ReferenceError，CDP 那颗回包没影，
+  // 前台白等 200–300s 才被系统挪进后台）：每条命令挂一颗**总闸**——到点交 error 并退，
+  // ⛔ 让调用方无限等一颗不回包的命令。turn/run 自己有 --timeout（真模型轮要几分钟），
+  // 闸设在它之上再加 60s 余量；拿不到就按 4 分钟封顶。
+  const turnTimeoutIdx = argv.indexOf('--timeout');
+  const turnTimeoutMs = turnTimeoutIdx >= 0 ? Number(argv[turnTimeoutIdx + 1]) || 0 : 0;
+  const HARD_CAP_MS = Number(process.env.P101_HARD_CAP_MS || 0)
+    || ((cmd === 'turn' || cmd === 'run') ? turnTimeoutMs + 60_000 : 90_000);
+  const hardCap = setTimeout(() => {
+    out({ error: `hard-cap ${HARD_CAP_MS}ms 到点：命令 ${cmd} 没交回包（⛔ 无限等）` });
+    process.exit(9);
+  }, HARD_CAP_MS);
+  hardCap.unref?.();
   if (cmd === 'host') return hostMode(argv);
   if (cmd === 'up') return up(argv);
   if (cmd === 'down') return down();
