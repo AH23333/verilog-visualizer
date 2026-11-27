@@ -5,7 +5,29 @@
  *  ③ 壳接线源码钉（命令在册 F6/Shift+F6、ctx 两方法、tabIndex=-1 兜底落点）。
  */
 import { describe, it, expect } from 'vitest';
-import { FOCUS_RING, nextRingIndex } from '../../src/app/focusRing';
+import { FOCUS_RING, nextRingIndex, pickRingTarget } from '../../src/app/focusRing';
+
+describe('R582 ①：段内落点＝按候选序命中（真窗 F6 实锤那颗文档不符）', () => {
+  it('逗号是**优先级**而非文档序：textarea 不在场才退第一颗钮', () => {
+    const probed: string[] = [];
+    const host = { textarea: { n: 'TA' }, button: { n: 'BT' } } as Record<string, unknown>;
+    const got = pickRingTarget({
+      querySelector: (sel: string) => { probed.push(sel); return (host[sel] ?? null) as Element | null; },
+    }, 'textarea, button');
+    expect(got, '输入面在场＝落输入面（⛔ 落顶部那颗钮＝到面板打不了字）').toBe(host.textarea as never);
+    expect(probed, '候选逐颗试且**首命中即停**（⛔ 回魂一次合成串交给 querySelector＝拿的是文档序）').toEqual(['textarea']);
+  });
+  it('首候选不在场→次候选；全不在场→null（交容器本体兜底，⛔ 在此处瞎造落点）', () => {
+    const host = { button: { n: 'BT' } } as Record<string, unknown>;
+    const probed: string[] = [];
+    expect(pickRingTarget({
+      querySelector: (s: string) => { probed.push(s); return (host[s] ?? null) as Element | null; },
+    }, 'textarea, button')).toBe(host.button as never);
+    expect(probed, '输入面不在场才轮到钮（候选序＝优先级）').toEqual(['textarea', 'button']);
+    expect(pickRingTarget({ querySelector: () => null }, 'textarea, button')).toBeNull();
+    expect(pickRingTarget({ querySelector: () => null }, ' , ')).toBeNull();   // 空候选⛔ 炸
+  });
+});
 
 describe('B8a ①：环序算子', () => {
   it('无段（cur=-1）：正向去首、反向去末', () => {
@@ -24,15 +46,21 @@ describe('B8a ①：环序算子', () => {
 });
 
 describe('B8a ②：环段表', () => {
-  it('序即环序＋五段在册', () => {
-    expect(FOCUS_RING.map((p) => p.id)).toEqual(['activitybar', 'sidebar', 'editor', 'panel', 'statusbar']);
+  it('序即环序＋六段在册（R582 补 AI 辅助栏）', () => {
+    expect(FOCUS_RING.map((p) => p.id)).toEqual(['activitybar', 'sidebar', 'editor', 'panel', 'aibar', 'statusbar']);
   });
   it('容器锚全是壳上真锚（⛔ 钉不存在的锚）', () => {
-    const shell = readFile('src/app/IdeShell.tsx');
+    const shell = readFile('src/app/IdeShell.tsx') + readFile('src/app/AIPanel.tsx');   // 辅助栏锚在面板真身
     for (const p of FOCUS_RING) {
       const anchor = p.container.replace(/[[\]]/g, '');
       expect(shell.includes(anchor), `容器锚在壳：${anchor}`).toBe(true);
     }
+  });
+  it('R582：AI 辅助栏落点＝输入面优先（真窗实测旧环从不进面板；到面板⛔ 打不了字＝B81 诱饵同一维）', () => {
+    const ai = FOCUS_RING.find((p) => p.id === 'aibar')!;
+    expect(ai.container, '锚必须是面板那颗真钩子').toBe('[data-workbench-ai-panel]');
+    expect(ai.target, 'textarea 优先（F6 之后直接能打字）').toBe('textarea, button');
+    expect(ai.target.startsWith('button'), '⛔ 只落钮（到面板却打不了字）').toBe(false);
   });
 });
 
