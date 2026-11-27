@@ -38,6 +38,9 @@ function toolLabel(toolName: string): string {
   if (toolName === 'shell' || toolName === 'bash') return t('执行命令');
   if (toolName === 'file_edit' || toolName === 'edit' || toolName === 'write') return t('编辑文件');
   if (toolName === 'read' || toolName === 'read_file') return t('读取文件');
+  // R579（真窗实锤）：opencode 把「模型点了颗不存在的工具」那颗叫 `invalid`——那是上游的字段名，
+  // 直接上屏＝黑话（用户看见一张写着 invalid 的卡，不知道谁 invalid 了什么）。
+  if (toolName === 'invalid') return t('调用了不存在的工具');
   return toolName;
 }
 
@@ -55,6 +58,8 @@ export function AgentToolCard({
 }: AgentToolCardProps) {
   const [expanded, setExpanded] = useState(false);
   const detailId = `agent-tool-${useId().replace(/:/g, '')}`;
+  // R579：工具面「在干什么」这句话的唯一主人在 sidecar 的 summarizeToolInput（MCP 门面那颗在那里
+  // 已换成内层真名＋关键实参）——卡面⛔ 再解释一遍 `tools_call` 的套娃形，否则两处口径迟早分家。
   const command = stringField(args, 'command');
   const path = stringField(args, 'path') || stringField(result, 'path');
   const detail = resultDetail(result, toolName === 'file_edit');
@@ -62,6 +67,10 @@ export function AgentToolCard({
   const exitCode = result && typeof result === 'object' ? (result as { exitCode?: unknown }).exitCode : undefined;
   const failed = isError === true || (typeof exitCode === 'number' && exitCode !== 0);
   const isEdit = toolName === 'file_edit';
+  // R579（真窗实锤）：`退出码` 是进程概念，而事件面上那颗 0/1 是翻译层的**成败标志**——MCP 那颗
+  // （`…_tools_call`／`…_tools_list`）与编辑颗根本不是进程，卡面却念「已完成 退出码 0」，
+  // 用户会以为面板里跑过一条命令。只有 shell 族那两颗念码，其余颗由状态 chip 说结果。
+  const isShell = toolName === 'shell' || toolName === 'bash';
   const icon = isEdit ? 'codicon-file-code' : toolName === 'shell' || toolName === 'bash' ? 'codicon-terminal' : 'codicon-tools';
   const label = toolLabel(toolName);
   // MCP 工具的 command 往往就是工具名本身，会与左侧标签重复成「name name」；同名时只留标签那一份。
@@ -86,14 +95,17 @@ export function AgentToolCard({
         style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', textAlign: 'left', color: 'var(--ide-editor-fg)', background: 'var(--ide-list-hover)', border: 0, font: 'inherit', cursor: 'pointer' }}
       >
         <span className={`codicon ${icon}`} style={{ fontSize: 13, flex: 'none' }} />
-        <span style={{ flex: 'none', fontWeight: 600 }}>{label}</span>
+        {/* R579 真窗实测（320 宽面板）：工具名长（`verilog-visualizer_tools_call`）时这颗 flex:none
+            把整行顶到 302px 而卡面 overflow:hidden——右端「展开全文」被裁掉 14px，用户看不出这卡能展开。
+            修＝标签自己可缩（省略号收尾＋title 兜全文），把行宽优先让给右端的状态与展开 affordance。 */}
+        <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }} title={label}>{label}</span>
         <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: "Consolas, 'Cascadia Mono', monospace", color: 'var(--ide-chrome-muted)' }} title={summary}>
           {summary}
         </span>
         <span role="status" style={{ flex: 'none', color: failed ? 'var(--ide-error)' : 'var(--ide-chrome-muted)', fontSize: 11 }}>
           {pending ? t('运行中…') : failed ? t('失败') : isEdit ? t('已修改') : t('已完成')}
         </span>
-        {typeof exitCode === 'number' && <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('退出码 {n}', { n: exitCode })}</span>}
+        {isShell && typeof exitCode === 'number' && <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('退出码 {n}', { n: exitCode })}</span>}
         <span className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`} style={{ fontSize: 12, flex: 'none' }} />
         <span style={{ flex: 'none', fontSize: 11 }}>{expanded ? t('收起全文') : t('展开全文')}</span>
       </button>

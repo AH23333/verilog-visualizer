@@ -33,6 +33,9 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 /** 参数摘要帽：防巨参数撑爆 NDJSON 单行（mcp-server.cjs MAX_LINE 同款教训）。 */
 export const SUMMARY_CAP = 200;
 
+/** 巨块键名册（R579）：这几颗是「内容本体」，⛔ 出现在一行摘要里（全文本来就随 result 走）。 */
+const BLOB_KEYS = new Set(['content', 'text', 'code', 'diff', 'patch', 'body', 'source']);
+
 function clip(s) {
   const t = String(s ?? '');
   return t.length > SUMMARY_CAP ? t.slice(0, SUMMARY_CAP) + '…' : t;
@@ -47,7 +50,29 @@ export function summarizeToolInput(tool, input) {
     case 'grep': case 'glob': return clip(i.pattern);
     case 'webfetch': return clip(i.url);
     case 'todowrite': return 'todos';
-    default: return clip(tool);
+    // R579（AI 面板真窗实锤）：MCP 桥把桌面工具面收成三颗门面工具，opencode 递来的 `tool` 恒是
+    // `verilog-visualizer_tools_call`——**真在干活的那颗名与它的实参藏在 input 第二层**（`{tool, args}`）。
+    // 旧形 default＝`clip(tool)`＝卡面只念桥入口名，而同一轮的审批卡写的是「agent 请求执行：fs.writeTextFile
+    // 写入 p101-soak/panel_probe.v」——屏幕把一件事说成两颗不同的东西，且工具面卡永远没有摘要。
+    // 门面那颗的摘要改念内层真名＋它的关键实参（⛔ 全文，全文进 result；⛔ 第二份主人：这颗是 command 字段的唯一主人）。
+    default: {
+      const inner = typeof i.tool === 'string' ? i.tool.trim() : '';
+      if (inner && /(^|_)tools_call$/.test(String(tool))) {
+        const a = i.args && typeof i.args === 'object' ? i.args : {};
+        // 关键实参＝先认「档/命令/网址」这一族身份键；没命中则取第一颗短标量（⛔ 为每颗工具另列
+        // 一份键名册——那是 mcp-server 那份名册的第二份影子）。巨块（正文/补丁）⛔ 上摘要行。
+        let key = a.command || a.path || a.uri || a.filePath || a.pattern || a.url || a.name || '';
+        if (!key) {
+          for (const [k, v] of Object.entries(a)) {
+            if (BLOB_KEYS.has(k)) continue;
+            const s = typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
+            if (s && s.length <= 60) { key = `${k}=${s}`; break; }
+          }
+        }
+        return clip(key ? `${inner} → ${key}` : inner);
+      }
+      return clip(tool);
+    }
   }
 }
 
@@ -183,6 +208,15 @@ export function makeTranslator(opts = {}) {
           if (!d && file) { pendingEdits.set(callID, ev2); return out; }
           diffs.delete(file);
           out.push(ev2);
+        } else if (tool === 'invalid') {
+          // R579（AI 面板真窗实锤）：opencode 把「模型点了一颗不存在的工具」也当 `completed` 发回来
+          // （part.tool 字面量 'invalid'，output 是上游那句拒绝理由）。旧形走通用臂 ⇒ 卡面念
+          // 「invalid 已完成 退出码 0」——没跑成的事被报成跑赢了，用户照着这条绿卡以为活儿已干。
+          // 改走失败臂：结果面念「失败」，理由留在 stderr（⛔ 谎称成功、⛔ 给没跑的东西编一颗退出码）。
+          out.push({
+            type: 'shell', command: '', stdout: '',
+            stderr: String(st.output ?? st.error ?? 'tool error'), exitCode: 1, toolCallId: callID,
+          });
         } else {
           out.push({ type: 'shell', command: summary, stdout: String(st.output ?? ''), stderr: '', exitCode: 0, toolCallId: callID });
         }

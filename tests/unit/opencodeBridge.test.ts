@@ -101,6 +101,17 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
       .toEqual([{ type: 'shell', command: 'module', stdout: '3 hits', stderr: '', exitCode: 0, toolCallId: 'c2' }]);
   });
 
+  /**
+   * R579（AI 面板真窗实锤）：模型点了一颗不存在的工具时，opencode 发的是 `tool:'invalid'` 且
+   * `status:'completed'`（拒绝理由塞在 output）。通用臂照旧发 exitCode:0 ⇒ 面板那张绿卡念
+   * 「invalid 已完成 退出码 0」＝把没干成的活报成干完了。这颗钉死它走失败臂。
+   */
+  it('tool invalid＋completed ⇒ 走失败臂（⛔ 绿卡谎称成功）', () => {
+    const tr = makeTranslator();
+    expect(tr.translate(toolPart('c9', 'invalid', { status: 'completed', input: {}, output: 'Tool not found: foo' })))
+      .toEqual([{ type: 'shell', command: '', stdout: '', stderr: 'Tool not found: foo', exitCode: 1, toolCallId: 'c9' }]);
+  });
+
   it('tool completed：edit＋diff 已至 ⇒ file_edit 带 old/content；diff 未至 ⇒ 挂账，session.diff 找补', () => {
     const tr = makeTranslator();
     // ① diff 先行
@@ -286,6 +297,39 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     const long = summarizeToolInput('bash', { command: 'x'.repeat(500) });
     expect(long.length).toBe(201);
     expect(long.endsWith('…')).toBe(true);
+  });
+
+  /**
+   * R579（AI 面板真窗实锤）：MCP 桥把桌面工具面收成三颗门面工具，opencode 递来的 tool 恒是
+   * `verilog-visualizer_tools_call`，真在干活的那颗名与它的实参藏在 input 第二层。旧形 default
+   * ＝卡面只念桥入口名（同一轮审批卡却写着「fs.writeTextFile 写入 …」＝一件事两张皮，且工具面
+   * 永远没有摘要）。这三颗钉＝**摘要层的唯一主人**口径：门面提内层、缺内层照旧、非 call 门面跟着旧形。
+   */
+  it('MCP 门面 tools_call 的摘要念内层真颗名＋关键实参（R579）', () => {
+    expect(summarizeToolInput('verilog-visualizer_tools_call', {
+      tool: 'fs.writeTextFile',
+      args: { uri: '.tmpbuild/p101-proj/p101-soak/panel_probe.v', content: 'x'.repeat(900) },
+    }), 'fs 面目标档键是 uri，⛔ 只认 path（那样卡面一句话说不出来）')
+      .toBe('fs.writeTextFile → .tmpbuild/p101-proj/p101-soak/panel_probe.v');
+    expect(summarizeToolInput('other_mcp_tools_call', { tool: 'sim.runTests', args: { suite: 'core' } }),
+      '身份键族没命中＝取第一颗短标量（⛔ 为每颗工具另列键名册）')
+      .toBe('sim.runTests → suite=core');
+    expect(summarizeToolInput('verilog-visualizer_tools_call', { tool: 'fs.listFiles', args: {} }))
+      .toBe('fs.listFiles');
+    expect(summarizeToolInput('verilog-visualizer_tools_call', { tool: 'fs.writeTextFile', args: { content: 'y'.repeat(900) } }),
+      '正文是巨块——⛔ 漏进一行摘要（全文随 result 走）')
+      .toBe('fs.writeTextFile');
+  });
+
+  it('门面摘要只认 tools_call 那颗；内层残缺回退旧形（⛔ 空摘要、⛔ 编一颗名）', () => {
+    expect(summarizeToolInput('verilog-visualizer_tools_list', { tool: 'fs.writeTextFile' }),
+      'list/describe 的 args.tool 不是"要执行的那颗"，⛔ 跟着提内层')
+      .toBe('verilog-visualizer_tools_list');
+    expect(summarizeToolInput('verilog-visualizer_tools_call', { args: { uri: 'a.v' } }),
+      '内层没带 tool＝照旧念外层，⛔ 凭空拼一颗')
+      .toBe('verilog-visualizer_tools_call');
+    expect(summarizeToolInput('verilog-visualizer_tools_call', null))
+      .toBe('verilog-visualizer_tools_call');
   });
 
   it('tagSession：id 只贴不造（id 归 prompt 命令）', () => {

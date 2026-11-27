@@ -755,9 +755,10 @@ export const EN: Record<string, string> = {
   '分叉回执把新会话 id 写成了源会话 id，未切换本地线程。': 'The fork receipt reused the source session id; the local conversation was not switched.',
   '桌面桥没有返回删除回执。': 'The desktop bridge returned no deletion receipt.',
   // R376／#202：占位句「AI 助手住在电路画布里：画布上的浮动按钮。」随 assistant-ui 面板转正退役
-  // （键随葬——留着＝孤儿键，完备性闸会咬）；「打开空白画布（AI 助手在线）」仍在场——那颗通道钮
-  // 搬进了 AIPanel 底部（同一 agent 通道两张脸之间的真通道）。
-  '打开空白画布（AI 助手在线）': 'Open the blank canvas (AI assistant live)',
+  // （键随葬——留着＝孤儿键，完备性闸会咬）。通道钮搬进 AIPanel 底部（同一 agent 通道两张脸之间的
+  // 真通道），文案改回既存键「打开空白画布」；R579 摘掉「（AI 助手在线）」那截＝没状态来源的断言，
+  // 键一并随葬（孤儿键同款教训），通道含义改由 title 那颗新键说。
+  '画布上那张对话面与本面板走同一条 agent 通道': 'The chat panel on the canvas shares this panel’s agent channel',
   // ===== R376／#202 AI 面板（AIPanel——assistant-ui 全套） =====
   'agent 读数：问不出（status 读取失败）。': 'Agent readout: unavailable (status read failed).',
   '模型信息暂时读不到。': 'Model info is unavailable right now.',
@@ -874,6 +875,7 @@ export const EN: Record<string, string> = {
   // 换后端四键（'换后端'/'在读…'/'本机没找到…'/'已切到…'/'换后端失败…'）R200 起在场，⛔ 重复登记。
   '切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。': 'Takes effect on the NEXT agent turn — a turn already running keeps its backend to the end.',
   '展开全文': 'Show full content',
+  '调用了不存在的工具': 'Called a tool that does not exist',
   '收起全文': 'Collapse',
   '在源码格打开': 'Open in source editor',
   '工程目录：{root}': 'Project folder: {root}',

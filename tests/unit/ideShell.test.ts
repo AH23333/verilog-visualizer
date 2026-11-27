@@ -1075,6 +1075,10 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     // 通道钮搬进 AIPanel 底部（同一 agent 通道两张脸之间的真通道——⛔ 从面板里消失＝断链）。
     expect(panelCode, '去画布的真通道钮（data-workbench-open-canvas——R363 锚随行）').toContain('data-workbench-open-canvas');
     expect(panelCode, '通道钮＝requestIdeOpen 开壳内画布格（ideBus 同一颗主人——⛔ location.href 跳页）').toMatch(/requestIdeOpen\(\{\s*kind:\s*'canvas'/);
+    // R579（真窗量到底部那颗钮）：文案「打开空白画布（AI 助手在线）」里那截括号＝**没有状态来源的断言**
+    // ——agent 没连上时它照样念「在线」。钮只说自己确定的事（去画布），通道含义进 title（⛔ 猜状态）。
+    expect(panelCode, '通道钮⛔ 再挂无状态来源的「在线」断言（R579）').not.toContain('打开空白画布（AI 助手在线）');
+    expect(en.includes("'打开空白画布（AI 助手在线）':"), 'en.ts 该键随葬失败（孤儿键，完备性闸同罪）').toBe(false);
   });
 
   it('⑫b assistant-ui 两颗依赖真用上（package.json deps＋AIPanel import 面——⛔ 只装不用）', () => {

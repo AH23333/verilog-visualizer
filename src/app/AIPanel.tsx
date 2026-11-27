@@ -1724,10 +1724,14 @@ export default function AIPanel() {
           </ThreadPrimitive.Root>
           </MessageBranchContext.Provider>
         </MessageQuoteContext.Provider>
-        {/* 画布上的浮动 ChatPanel＝同一 agent 通道的另一张脸（头注「两张脸」）——这颗钮开那一格。 */}
+        {/* 画布上的浮动 ChatPanel＝同一 agent 通道的另一张脸（头注「两张脸」）——这颗钮开那一格。
+            R579（真窗量底部钮）：原文案「打开空白画布（AI 助手在线）」把一句**没有状态来源的断言**
+            焊在钮上——agent 没连上（后端没找到／API 没配）时它照样念「在线」＝屏幕说谎。
+            修法＝钮只说它确定的事（去画布），通道含义挪进 title（⛔ 猜状态、⛔ 第二份连接读数）。 */}
         <button className="ide-aux-btn" data-workbench-open-canvas
+          title={t('画布上那张对话面与本面板走同一条 agent 通道')}
           onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>
-          <span className="codicon codicon-link" />{t('打开空白画布（AI 助手在线）')}
+          <span className="codicon codicon-link" />{t('打开空白画布')}
         </button>
       </div>
     </AssistantRuntimeProvider>
