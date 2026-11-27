@@ -26,12 +26,19 @@
 //   shot <out.png>                     真窗截图
 //   errors                             host 记录的页面异常/控制台错误
 //   run <剧本.json>                     连续多轮（[{file|text,label,timeout}]）
+//   solo --script <剧本.json> [--root <path>] [--keep]
+//                                       起屏→跑剧本→收尾**整场待在同一条命令里**（host 作亲生子）
+//                                       剧本步：file|text（发一轮）/click/approve/sleep/eval/shot/watch
+//                                       （watch＝时间轴取样 exe 与页面目标；inspect＝待批卡**点前**先量）
 //
-// ⚠ 两条口径（R580 用一颗 P0 的误读换来的，⛔ 再犯）：
+// ⚠ 三条口径（R580/R581 用一颗**误立案的 P0**换来的，⛔ 再犯）：
 //   1) 外层调用者（shell／agent 工具）的命令帽必须 **> --timeout + 90s**：到点收进程树会把
-//      gate 拉起的活窗 exe 一起带走，读起来就像「产品自己死了」（3:32 那例正是这样）。
-//   2) 反过来也⛔ 把「turn 在途时另开 eval/clk 抢 CDP」当死因——R580 全程不并发照崩，
-//      那条腿只是让命令卡住（由本文件 HARD_CAP 总闸兜住），真因在产品侧（见 CHANGELOG R580）。
+//      gate 拉起的活窗 exe 一起带走，读起来就像「产品自己死了」。
+//   2) ⛔ 把「turn 在途时另开 eval/clk 抢 CDP」当死因——那条腿只让命令卡住（由本文件总闸兜），
+//      ⛔ 杀进程。
+//   3) **R581 补**：活窗静置约 60-90s「整窗干净消失」曾经是本文件自己的 `HARD_CAP_MS` 吃到 `host`
+//      子命令（host＝会话持有者，到点 exit(9)，exe 随控制台一起收）——⛔ 再拿「跨命令静置就死」
+//      当产品证据；要长跑就**用 solo**（或保证闸豁免 host）。定罪前先 `Get-Command`/读本文件常量。
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -355,8 +362,16 @@ async function hostMode(argv) {
   }
   const proc = spawn(EXE, [], { cwd: projectRoot, env, stdio: ['ignore', appOut, appOut], windowsHide: false });
   let exeExit = null;
-  proc.once('error', (error) => { exeExit = String(error.message || error); });
-  proc.once('exit', (code, signal) => { exeExit = `code=${code} signal=${signal || ''}`; });
+  // R581（P0 取证）：旧形把退场码只存 host 内存，而 host 是 `stdio:'ignore'` 的脱管进程 ⇒ 拿到就扔；
+  // 加上 `down` 成功即删 work ⇒ 现场二次归零。现往 work 外落一颗永久台账（.tmpbuild/p101-exits.jsonl）。
+  const exitLedger = path.join(ROOT, '.tmpbuild', 'p101-exits.jsonl');
+  const recordExit = (payload) => {
+    exeExit = `code=${payload.code} signal=${payload.signal || ''}`;
+    try { fs.appendFileSync(errLog, JSON.stringify({ t: Date.now(), kind: 'exe-exit', ...payload }) + '\n'); } catch { /* 档可能已随 down 走 */ }
+    try { fs.appendFileSync(exitLedger, JSON.stringify({ t: Date.now(), runId, work, exePid: proc.pid, ...payload }) + '\n'); } catch { /* 台账建不成也不挡收尾 */ }
+  };
+  proc.once('error', (error) => { recordExit({ code: null, signal: null, spawnError: String(error.message || error) }); });
+  proc.once('exit', (code, signal) => recordExit({ code, signal: signal || '' }));
 
   const state = { runId, work, profile, appLog, cdpPort, proxyPort, exePid: proc.pid, hostPid: process.pid, projectRoot, dist, startedAt: Date.now(), errLog };
   fs.writeFileSync(STATE, JSON.stringify(state, null, 2));
@@ -445,14 +460,26 @@ async function teardown(state, proxy, proc) {
 }
 
 // ── 客户端命令 ─────────────────────────────────────────────────────────────
-async function up(argv) {
+async function up(argv, { owned = false } = {}) {
   if (fs.existsSync(STATE)) {
     const old = JSON.parse(fs.readFileSync(STATE, 'utf8'));
     if (old.exePid && pidAlive(old.exePid)) throw new Error(`已有起屏实例（exe ${old.exePid}）——先 down`);
     fs.rmSync(STATE, { force: true });
   }
-  const child = spawn(process.execPath, [__filename, 'host', ...argv], { detached: true, stdio: 'ignore', windowsHide: false });
-  child.unref();
+  // R581：host 的 stderr 落盘（旧形 `stdio:'ignore'`＝host 自己报什么永远看不见，本段两轮诊断因此绕远）。
+  // owned＝solo 形状：host 作**亲生子**随本条命令同生同死（整场量测待在同一条命令里）；
+  // 非 owned 仍走脱管——⚠ 本批一度把这颗换成 `Start-Process`（怀疑脱管被连树收走），
+  // 真凶查明是我的 90s 总闸吃到 `host`（见 CHANGELOG [R581]）⇒ 那颗基于错误假设的改动撤回，
+  // 只保留 stderr 落盘这件确实有用的事。
+  const errSink = path.join(ROOT, '.tmpbuild', 'p101-host-stderr.log');
+  let errFd = -1;
+  try { errFd = fs.openSync(errSink, 'a'); } catch { /* 落不成＝退回旧形的看不见，⛔ 因台架挡起屏 */ }
+  const child = spawn(process.execPath, [__filename, 'host', ...argv],
+    { detached: !owned, stdio: errFd >= 0 ? ['ignore', errFd, errFd] : 'ignore' });
+  if (!owned) child.unref();
+  const hostPid = child.pid;
+  if (errFd >= 0) { try { fs.closeSync(errFd); } catch { /* 子进程已带自己的句柄 */ } }
+  if (!hostPid) throw new Error(`host 起不来（没拿到 PID，详见 ${errSink}）`);
   const t0 = Date.now();
   while (Date.now() - t0 < 180000) {
     if (fs.existsSync(STATE)) {
@@ -462,7 +489,7 @@ async function up(argv) {
         const { browser } = await connect();
         const status = await browser.evalExpr(STATUS_EXPR);
         const state = await browser.evalExpr(READ_EXPR);
-        out({ up: true, hostPid: child.pid, cdpPort: live.cdpPort, work: live.work, status, ui: { backend: state.backend, modelText: state.modelText, busy: state.busy, panelVisible: state.panelVisible, tools: state.tools.length, canvases: state.canvases.map((c) => ({ elements: c.elements, links: c.links })) } });
+        out({ up: true, hostPid, cdpPort: live.cdpPort, work: live.work, status, ui: { backend: state.backend, modelText: state.modelText, busy: state.busy, panelVisible: state.panelVisible, tools: state.tools.length, canvases: state.canvases.map((c) => ({ elements: c.elements, links: c.links })) } });
         browser.ws.close();
         return;
       }
@@ -475,6 +502,30 @@ async function up(argv) {
 function pidAlive(pid) {
   if (!pid) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code !== 'ESRCH'; }
+}
+
+// R581 solo＝**整场真窗量测待在同一条命令里**（起屏 → 剧本若干步 → 收尾），host 作亲生子随命令同活。
+// 立案依据（本段三发实测全同形）：脱管形状的 host 与它的 exe 在「起屏 CLI 退场后约 60-70s」落在
+// **同一 100ms 拍**一起消失——node 的 child 'exit' 回调没跑、onFatal 一行没落、STATE 原封、无 WER。
+// 宿主进程是被外部连树收的（产品码没有能力杀我的 node 进程）⇒ R580 那颗「opencode 臂带走整窗」
+// 的 P0 按环境口径重判：真窗只要跨命令静置就会没，与臂无关（见 CHANGELOG [R581]）。
+// 用法：node tests/p101-ai-closure-real-gate.cjs solo --script <剧本.json> [--root <path>]
+async function solo(argv) {
+  const script = arg(argv, '--script');
+  if (!script) throw new Error('solo 需要 --script <剧本.json>');
+  const file = path.resolve(ROOT, script);
+  if (!fs.existsSync(file)) throw new Error(`solo 缺剧本：${file}`);
+  const rest = argv.filter((a, i) => a !== '--script' && argv[i - 1] !== '--script');
+  const t0 = Date.now();
+  await up(rest, { owned: true });
+  try {
+    await runScript([script]);
+  } finally {
+    out({ solo: true, script: file, elapsedMs: Date.now() - t0 });
+    // R581：--keep＝收尾不 down（down 会连工作目录一起删＝日志现场二次归零），留给下一发读档。
+    if (argv.includes('--keep')) out({ keep: true, note: '工作目录与 host/exe 保留，读完记得 down' });
+    else await down();
+  }
 }
 
 async function down() {
@@ -571,6 +622,50 @@ async function runScript(argv) {
         console.log(JSON.stringify(sanitizeValue(results.at(-1))));
         continue;
       }
+      // R581 剧本步两形（solo 用）：eval＝现读一段表达式；shot＝落一张全屏图。
+      // 起因＝真窗量测的「一轮＋若干次量测」必须待在同一条命令里（见下方 solo 的注释），
+      // 而旧剧本只有 turn/click/approve/sleep，量完还得回前台再开一条命令——那条命令的窗 already 被收了。
+      // R581 剧本步 watch＝带时间轴的存活取样（P0 那颗「静置后页面目标没了」必须靠时间轴定性：
+      // 页面目标先没＝窗口/渲染面先死；exe 先没＝进程自己退。⛔ 用外部探针——外部探针自己也会被收树，
+      // 量到的「同一拍一起没」分辨不了谁先谁后（本段就是这么绕了一圈）。
+      if (step.watch) {
+        const st = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+        const rows = [];
+        const endAt = Date.now() + step.watch;
+        while (Date.now() < endAt) {
+          let pages = -1;
+          let urls = [];
+          try {
+            const list = await (await fetch(`http://127.0.0.1:${st.cdpPort}/json/list`)).json();
+            urls = list.filter((x) => x.type === 'page').map((x) => String(x.url).slice(-24));
+            pages = urls.length;
+          } catch { pages = 0; }
+          const ex = pidAlive(st.exePid);
+          rows.push({ dt: Date.now() - t0, exe: ex, pages, urls });
+          if (!ex) break;
+          await sleep(step.every || 2000);
+        }
+        browser.ws.close();
+        const firstLoss = rows.findIndex((r, i) => i > 0 && r.pages < rows[i - 1].pages);
+        results.push({ label: step.label, kind: 'watch', samples: rows.length, targetLostAtMs: firstLoss >= 0 ? rows[firstLoss].dt : null, exeDiedAtMs: rows.at(-1) && !rows.at(-1).exe ? rows.at(-1).dt : null, tail: rows.slice(-4) });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.eval) {
+        const value = await browser.evalExpr(step.eval);
+        browser.ws.close();
+        results.push({ label: step.label, kind: 'eval', value, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.shot) {
+        const image = await browser.send('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.resolve(ROOT, step.shot), Buffer.from(image.data, 'base64'));
+        browser.ws.close();
+        results.push({ label: step.label, kind: 'shot', file: step.shot, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
       if (step.click) {
         await realClick(browser, step.click, 20000);
         await sleep(step.settle || 600);
@@ -580,7 +675,7 @@ async function runScript(argv) {
         continue;
       }
       if (step.approve) {
-        const picked = await waitAndClickApproval(browser, step.pick, step.timeout || 150000);
+        const picked = await waitAndClickApproval(browser, step.pick, step.timeout || 150000, step.inspect);
         browser.ws.close();
         results.push({ label: step.label, kind: 'approve', elapsedMs: Date.now() - t0, ...picked });
         console.log(JSON.stringify(sanitizeValue(results.at(-1))));
@@ -603,8 +698,8 @@ async function runScript(argv) {
         const loop = (async () => {
           while (alive) {
             try {
-              const got = await waitAndClickApproval(m.browser, step.approvePick || 'allow', 4000);
-              if (got.approved) clicks.push({ at: new Date().toISOString(), value: got.clickedValue, card: got.approvalText });
+              const got = await waitAndClickApproval(m.browser, step.approvePick || 'allow', 4000, step.inspect);
+              if (got.approved) clicks.push({ at: new Date().toISOString(), value: got.clickedValue, card: got.approvalText, inspect: got.inspect });
             } catch { /* 连接抖动＝这一拍跳过，⛔ 将收割环弄死 */ }
             await sleep(1200);
           }
@@ -631,7 +726,7 @@ async function runScript(argv) {
 
 /// 等审批浮卡**浮现**（⛔ 不等就点＝抢在渲染前，量到的是空气），再按 DOM 上真有的那颗钮的
 /// `data-vv-approval-btn` 值定位真点。pick 可给按钮值（如 once/session/deny）或文案子串。
-async function waitAndClickApproval(browser, pick, timeoutMs) {
+async function waitAndClickApproval(browser, pick, timeoutMs, inspectExpr) {
   const deadline = Date.now() + timeoutMs;
   let card = null;
   while (Date.now() < deadline) {
@@ -641,15 +736,25 @@ async function waitAndClickApproval(browser, pick, timeoutMs) {
     await sleep(700);
   }
   if (!card) return { approved: false, why: '审批浮卡在预算内没浮现' };
+  // R581 点前先量（inspectExpr＝接受浮卡元素的函数表达式）：DiffReviewCard 只挂在**待批那一会儿**
+  // 的浮卡上（AIPanel:730 `diffReview={hasDiff ? …}`），点完即收——R580 那发拿 autoApprove 秒点后
+  // 才去量，量到的是空场（`cards:[]`）＝我的时机错，⛔ 缺陷。
+  let inspect = null;
+  if (inspectExpr) {
+    const sel = `[data-vv-approval="${card.id}"]`;
+    try {
+      inspect = await browser.evalExpr(`(()=>{const c=document.querySelector(${JSON.stringify(sel)});return (${inspectExpr})(c)})()`);
+    } catch (error) { inspect = { inspectError: clip(error.message || error, 200) }; }
+  }
   const live = card.buttons.filter((b) => b.visible && !b.disabled);
   const want = pick
     ? live.find((b) => b.value === pick || (b.text || '').includes(pick))
     : live[0];
-  if (!want) return { approved: false, why: `浮卡在但没有匹配「${pick}」的可用按钮`, buttons: live.map((b) => `${b.value}/${b.text}`) };
+  if (!want) return { approved: false, why: `浮卡在但没有匹配「${pick}」的可用按钮`, buttons: live.map((b) => `${b.value}/${b.text}`), inspect };
   const sel = `[data-vv-approval="${card.id}"] [data-vv-approval-btn="${want.value}"]`;
   await realClick(browser, sel, 20000);
   return { approved: true, cardState: card.state, clickedValue: want.value, clickedText: want.text,
-    buttons: live.map((b) => `${b.value}/${b.text}`), approvalText: card.text.slice(0, 200) };
+    buttons: live.map((b) => `${b.value}/${b.text}`), approvalText: card.text.slice(0, 200), inspect };
 }
 
 // 现场换真模型连接：真键盘填 API 配置对话（provider 保持 custom）。
@@ -732,14 +837,24 @@ async function main() {
   const turnTimeoutIdx = argv.indexOf('--timeout');
   const turnTimeoutMs = turnTimeoutIdx >= 0 ? Number(argv[turnTimeoutIdx + 1]) || 0 : 0;
   const HARD_CAP_MS = Number(process.env.P101_HARD_CAP_MS || 0)
-    || ((cmd === 'turn' || cmd === 'run') ? turnTimeoutMs + 60_000 : 90_000);
-  const hardCap = setTimeout(() => {
+    // R581：`up` 内部本来就等到 180s 才判失败，旧形给它 90s 帽＝我的闸总比它自己先咬（假 rc=9）。
+    // solo 是一整场（起屏＋多轮真模型＋量测＋收尾），另给 30 分钟帽——它按设计跑在受追踪的后台任务里。
+    || (cmd === 'host' ? 0 : cmd === 'solo' ? 1_800_000 : cmd === 'up' ? 210_000 : (cmd === 'turn' || cmd === 'run') ? turnTimeoutMs + 60_000 : 90_000);
+  // R581 真凶就在这颗闸的**适用范围**上：`host` 是整场会话的持有者，旧形照吃 90s 帽 ⇒ 每发起屏后
+  // 90s host 自己 process.exit(9)；活窗随它的控制台一起收（CTRL_CLOSE → tauri 关窗 → 干净退出），
+  // 于是量到「无 panic／无 WER／STATE 原封／node 的 exit 回调没跑／日志戛然而止」——R580 把它
+  // 立案成「opencode 臂真轮带走整窗」的 P0，其实是台架自杀（真轮约 40s＋静置约 50s≈90s，
+  // mock 臂 1s 回所以量在闸前＝假的分臂信号）。实测：静置那发在 dt=89.2s 整窗没（本轮⛔ 发轮）。
+  // 现 host 明确豁免（0＝不封顶，⛔ 再造一颗新常量）。
+  if (HARD_CAP_MS <= 0 && cmd !== 'host') throw new Error('总闸帽必须为正');
+  const hardCap = HARD_CAP_MS > 0 ? setTimeout(() => {
     out({ error: `hard-cap ${HARD_CAP_MS}ms 到点：命令 ${cmd} 没交回包（⛔ 无限等）` });
     process.exit(9);
-  }, HARD_CAP_MS);
-  hardCap.unref?.();
+  }, HARD_CAP_MS) : null;
+  hardCap?.unref?.();
   if (cmd === 'host') return hostMode(argv);
   if (cmd === 'up') return up(argv);
+  if (cmd === 'solo') return solo(argv);
   if (cmd === 'down') return down();
   if (cmd === 'status') return status();
   if (cmd === 'state') return state();
