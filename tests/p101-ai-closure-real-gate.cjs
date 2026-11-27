@@ -317,6 +317,37 @@ async function pressKey(browser, key, code, vk, modifiers = 0) {
   await browser.send('Input.dispatchKeyEvent', { ...base, type: 'keyUp' });
 }
 
+// R581 键盘面：真窗量测此前只会 `el.click()` 程序化点，于是「键盘能不能走到」永远量不到——
+// 而模型菜单那颗项**不是 button**（`menu.querySelectorAll('button')` 交空），只能靠真按键判。
+// 在册键名（⛔ 加一整张键盘表，只放本轮要用的这几颗）：
+const KEY_CODES = {
+  Tab: ['Tab', 9], Enter: ['Enter', 13], Escape: ['Escape', 27], Backspace: ['Backspace', 8],
+  ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
+  Space: [' ', 32], F6: ['F6', 117],
+};
+async function pressNamed(browser, name, modifiers = 0) {
+  const hit = KEY_CODES[name];
+  if (!hit) throw new Error(`台架⛔ 认识这颗键名：${name}（在册＝${Object.keys(KEY_CODES).join('/')}）`);
+  await pressKey(browser, hit[0], name, hit[1], modifiers);
+}
+// 焦点读数：谁拿到焦点、在不在面板内、元素自己怎么说（aria／dataset／tabindex）。
+const FOCUS_EXPR = `(() => { const a = document.activeElement; if (!a) return { tag: 'NULL' };
+  const r = a.getBoundingClientRect();
+  return { tag: a.tagName, cls: String(a.className || '').slice(0, 40),
+    ds: Object.keys(a.dataset).map((k) => k + '=' + a.dataset[k]).join('|').slice(0, 60),
+    aria: a.getAttribute('aria-label'), role: a.getAttribute('role'), tabindex: a.getAttribute('tabindex'),
+    text: String(a.innerText || a.value || '').replace(/\\s+/g, ' ').slice(0, 26),
+    geo: [r.x | 0, r.y | 0, r.width | 0, r.height | 0],
+    inPanel: !!(a.closest && a.closest('[data-workbench-ai-panel]')) }; })()`;
+async function tabWalk(browser, times) {
+  const chain = [];
+  for (let i = 0; i < times; i += 1) {
+    await pressNamed(browser, 'Tab');
+    chain.push(await browser.evalExpr(FOCUS_EXPR));
+  }
+  return chain;
+}
+
 async function waitIdle(browser, timeout = 240000) {
   return waitFor('本轮收尾', async () => {
     const state = await browser.evalExpr(READ_EXPR);
@@ -651,6 +682,21 @@ async function runScript(argv) {
         console.log(JSON.stringify(sanitizeValue(results.at(-1))));
         continue;
       }
+      if (step.key) {
+        await pressNamed(browser, step.key, Number(step.mods || 0));
+        const focus = await browser.evalExpr(FOCUS_EXPR);
+        browser.ws.close();
+        results.push({ label: step.label, kind: 'key', key: step.key, focus, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.tabwalk) {
+        const chain = await tabWalk(browser, Number(step.tabwalk));
+        browser.ws.close();
+        results.push({ label: step.label, kind: 'tabwalk', chain, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
       if (step.eval) {
         const value = await browser.evalExpr(step.eval);
         browser.ws.close();
@@ -862,6 +908,28 @@ async function main() {
   if (cmd === 'setconfig') return setconfig(argv);
   if (cmd === 'run') return runScript(argv);
   if (cmd === 'click') { const { browser } = await connect(); await realClick(browser, argv[0]); out({ clicked: argv[0] }); browser.ws.close(); return; }
+  // R581 键盘面三颗子命令（⛔ 只靠 el.click() 判「可达」＝键盘用户走不到的面永远量不到）。
+  if (cmd === 'focus') { const { browser } = await connect(); out(await browser.evalExpr(FOCUS_EXPR)); browser.ws.close(); return; }
+  // type <选择器> <文本>＝真点聚焦再 Input.insertText（⛔ 页内 set value——那绕过 React onChange，量的不是用户路径）。
+  if (cmd === 'type') {
+    const { browser } = await connect();
+    await realClick(browser, argv[0]);
+    await browser.send('Input.insertText', { text: argv.slice(1).join(' ') });
+    out({ typed: argv.slice(1).join(' '), focus: await browser.evalExpr(FOCUS_EXPR) });
+    browser.ws.close(); return;
+  }
+  if (cmd === 'key') {
+    const { browser } = await connect();
+    await pressNamed(browser, argv[0], Number(arg(argv, '--mods') || 0));
+    out({ key: argv[0], focus: await browser.evalExpr(FOCUS_EXPR) });
+    browser.ws.close(); return;
+  }
+  if (cmd === 'tabwalk') {
+    const { browser } = await connect();
+    const chain = await tabWalk(browser, Number(argv[0] || 10));
+    out({ tabwalk: Number(argv[0] || 10), chain });
+    browser.ws.close(); return;
+  }
   if (cmd === 'eval') { const { browser } = await connect(); out(await browser.evalExpr(argv.join(' '))); browser.ws.close(); return; }
   if (cmd === 'shot') {
     const { browser } = await connect();
