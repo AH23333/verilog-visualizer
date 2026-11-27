@@ -1134,9 +1134,12 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // 账照上面那行落（posture 四键两壳同形），⛔ 为这颗臂另开账格式。
     if matches!(cfg.backend, AgentBackend::Opencode) {
         let sid = session_id.clone();
+        // R579（AI 面板实测实锤）：这句是**上屏给用户读**的（真窗实测：它整串进消息气泡），
+        // 原来括号里写着「Agent 地基线」＝我们内部批次代号，用户读到的是黑话——摘掉，事实不减。
+        // 钉子＝tests/unit/agentBackends.test.ts 的「上屏文案⛔ 夹带内部批次代号」（同尺扫 Rust 这支串）。
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
             "sessionId": sid, "type": "text",
-            "text": "opencode 引擎驱动（Agent 地基线）：工具回路与权限由 opencode 管理——项目内读写默认允许、项目外改动弹审批浮卡（仅这次/本会话/拒绝）；verilog 工具面经 MCP 桥常开挂载。会话长驻（sidecar 若重启＝上下文丢失，那会如实上屏）。",
+            "text": "opencode 引擎驱动：工具回路与权限由 opencode 管理——项目内读写默认允许、项目外改动弹审批浮卡（仅这次/本会话/拒绝）；verilog 工具面经 MCP 桥常开挂载。会话长驻（sidecar 若重启＝上下文丢失，那会如实上屏）。",
         }}));
         // 模型链：面板模型框（configure 的 config.model）→ 每轮 prompt 的 model 字段
         // （sidecar 解析序 cmd＞env＞argv＞内嵌默认——UI 现改现用，⛔ 靠环境变量）。

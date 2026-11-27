@@ -14,8 +14,11 @@
 import table from './agentBackends.json';
 
 export interface AgentBackendRow {
-  /** 送进 `host.agentConfig` 的那颗档名（与两壳的 `AgentBackend` 枚举同词表） */
-  id: 'mock' | 'aider' | 'claude';
+  /** 送进 `host.agentConfig` 的那颗档名（与两壳的 `AgentBackend` 枚举同词表）。
+   *  R579 现读：词表漏了 `opencode`（Agent 地基线批①加员时只改了 JSON，这颗联合没跟着长）——
+   *  面板选到 opencode 时 `backendRow('opencode')` 交回的档被类型说成不可能是这颗，
+   *  扩展壳按档名收窄的那几处会当它不存在（⛔ 让类型替名册说谎，名册唯一真源是 JSON）。 */
+  id: 'mock' | 'aider' | 'claude' | 'opencode';
   /** 上屏给人看的那句（⛔ 由 `t()` 翻——它是名册里的数据，不是界面文案；面板按原文渲染） */
   label: string;
   /** 覆盖可执行文件路径的那颗环境变量（R200／#139：换路径只走机器本地 env，⛔ 从线上来） */
