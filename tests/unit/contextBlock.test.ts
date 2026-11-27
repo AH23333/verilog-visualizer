@@ -4,6 +4,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -16,12 +17,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const SIDECAR = path.join(ROOT, 'sidecar', 'opencode-agent.mjs');
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function waitFor<T>(read: () => T | Promise<T>, label: string, timeoutMs = 3000): Promise<T> {
+async function waitFor<T>(read: () => T | Promise<T>, label: string, timeoutMs = 3000): Promise<NonNullable<T>> {
   const deadline = Date.now() + timeoutMs;
   let last: unknown;
   while (Date.now() < deadline) {
     const value = await read();
-    if (value) return value;
+    if (value) return value as NonNullable<T>;
     last = value;
     await delay(10);
   }
@@ -92,6 +93,10 @@ setInterval(() => {}, 1000);
       }
       if (req.method === 'POST' && url.pathname === '/session') {
         json(res, { id: 'oc1' });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/session/oc1') {
+        json(res, { id: 'oc1', directory: cwd, time: { updated: 1 } });
         return;
       }
       if (req.method === 'GET' && url.pathname === '/session/oc1/message') {
@@ -180,17 +185,67 @@ setInterval(() => {}, 1000);
   const send = (cmd: Record<string, unknown>) => { child.stdin.write(`${JSON.stringify(cmd)}\n`); };
   const waitEvent = (predicate: (ev: SidecarEvent) => boolean, label: string) =>
     waitFor(() => events.find(predicate), label);
+  const prepare = (sessionId: string) => send({ cmd: 'prepare', sessionId, sessionMode: 'new' });
+  const prompt = (sessionId: string, text: string, ocSessionId = 'oc1') =>
+    send({ cmd: 'prompt', sessionId, text, ocSessionId });
+  const round = async (sessionId: string, text: string) => {
+    const from = events.length;
+    prepare(sessionId);
+    await waitFor(
+      () => events.slice(from).find((ev) => ev.type === 'session-ready' && ev.sessionId === sessionId),
+      `${sessionId} session-ready`,
+    );
+    prompt(sessionId, text);
+  };
   const cleanup = async () => {
-    try { child.stdin.end(); } catch { /* 已退出 */ }
-    await delay(50);
-    if (child.exitCode === null && child.signalCode === null) child.kill();
+    const hasExited = () => child.exitCode !== null || child.signalCode !== null;
+    // 先拍退出态再挂监听：已退出的子进程不会再发 exit，晚挂＝ cleanup 假超时。
+    const exitedAtStart = hasExited();
+    const exitP: Promise<unknown[]> = exitedAtStart ? Promise.resolve([]) : once(child, 'exit');
+    const exitedInTime = async (timeoutMs: number) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          exitP.then(() => true),
+          new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
     try {
-      const pid = Number(readFileSync(pidFile, 'utf8'));
-      if (pid > 0) process.kill(pid);
-    } catch { /* 假 server 已被 sidecar 收走/尚未写 pid */ }
-    state.sse?.destroy();
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (!exitedAtStart) child.stdin.end();
+      if (!await exitedInTime(1000)) {
+        if (!hasExited()) {
+          try { child.kill(); }
+          catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ESRCH') throw e; }
+        }
+        if (!await exitedInTime(1000)) throw new Error('sidecar 退出超时（stdin EOF 与 kill 后均未退出）');
+      }
+      await exitP;
+
+      let pid: number | undefined;
+      try { pid = Number(readFileSync(pidFile, 'utf8')); }
+      catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; }
+      if (pid !== undefined) {
+        if (!Number.isInteger(pid) || pid <= 0) throw new Error(`fake server PID 无效：${pid}`);
+        const serverPid = pid;
+        const alive = () => {
+          try { process.kill(serverPid, 0); return true; }
+          catch (e) { if ((e as NodeJS.ErrnoException).code === 'ESRCH') return false; throw e; }
+        };
+        if (alive()) {
+          try { process.kill(serverPid); }
+          catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ESRCH') throw e; }
+          await waitFor(() => !alive(), 'fake server 退出', 2000);
+        }
+      }
+    } finally {
+      state.sse?.destroy();
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => error ? reject(error) : resolve()));
+    }
     rmSync(temp, { recursive: true, force: true });
   };
 
@@ -202,10 +257,9 @@ setInterval(() => {}, 1000);
     throw new Error(`${String(e)}；sidecar stderr：${stderr}`);
   }
   return {
-    child, events, state, send, inject, cleanup,
+    child, events, state, send, inject, cleanup, prepare, prompt, round,
     setClock: (ms: number) => writeFileSync(clockFile, String(ms)),
     waitEvent,
-    prompt: (sessionId: string, text: string) => send({ cmd: 'prompt', sessionId, text }),
   };
 }
 
@@ -324,7 +378,7 @@ describe('sidecar watchdog 请求生命周期', () => {
   it('120 秒无进展会真正 abort 在途 prompt 请求和 server run', async () => {
     const h = await startSidecarHarness({ holdPrompt: true });
     try {
-      h.prompt('front-s1', '第一轮');
+      await h.round('front-s1', '第一轮');
       await waitFor(() => h.state.prompts.length === 1, '首轮 prompt 到达 server');
 
       h.setClock(120_000);
@@ -337,15 +391,25 @@ describe('sidecar watchdog 请求生命周期', () => {
     }
   });
 
+  // R577「挂起审批＝等人手，⛔ 算看门狗判死」这颗钉挪到 opencodeBridge.test.ts——那里的台架假
+  // server 有 /session/:id/permissions/:id 这支路（用户答卡的真路径），本档的假 server 没接它，
+  // 在这答不动名册＝测出来的是台架缺口，⛔ 冒充产品行为。
+
   it('终态前不解锁下一轮，旧轮迟到文本不会贴上新 sessionId', async () => {
     const h = await startSidecarHarness();
+    const busyError = '上一轮还没结束（⛔ 排队——done 归属会错位）';
     try {
-      h.prompt('front-old', '旧轮');
+      await h.round('front-old', '旧轮');
       await waitFor(() => h.state.prompts.length === 1, '旧轮 prompt 到达 server');
       h.setClock(120_000);
       await h.waitEvent((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展'), 'watchdog 超时 error');
 
-      h.prompt('front-new', '新轮');
+      h.prepare('front-new');
+      const rejected = await h.waitEvent(
+        (ev) => ev.type === 'error' && ev.sessionId === 'front-new' && ev.message === busyError,
+        'busy prepare error',
+      );
+      expect(rejected.message).toBe(busyError);
       await delay(60);
       h.inject(textSse('只属于旧轮的迟到文本', 'late-old-part'));
       await delay(60);
@@ -354,11 +418,10 @@ describe('sidecar watchdog 请求生命周期', () => {
       expect(lateEvents.map((ev) => ev.sessionId)).not.toContain('front-new');
       expect(lateEvents).toHaveLength(0);
       expect(h.state.prompts).toHaveLength(1);
-      expect(h.events.some((ev) => ev.type === 'error' && String(ev.message).includes('上一轮还没结束'))).toBe(true);
 
       h.inject(idleSse());
       await delay(60);
-      h.prompt('front-new', '新轮重试');
+      await h.round('front-new', '新轮重试');
       await waitFor(() => h.state.prompts.length === 2, '旧轮终态后接受新轮');
       expect(h.state.prompts[1]?.parts?.[0]?.text).toBe('新轮重试');
     } finally {
@@ -369,7 +432,7 @@ describe('sidecar watchdog 请求生命周期', () => {
   it('消息进展会拨回 watchdog，正常完成仍清理本轮', async () => {
     const h = await startSidecarHarness();
     try {
-      h.prompt('front-progress', '流式回复');
+      await h.round('front-progress', '流式回复');
       await waitFor(() => h.state.prompts.length === 1, '首轮 prompt 到达 server');
 
       h.setClock(119_000);
@@ -386,7 +449,7 @@ describe('sidecar watchdog 请求生命周期', () => {
       h.inject(idleSse());
       await delay(60);
 
-      h.prompt('front-next', '完成后的下一轮');
+      await h.round('front-next', '完成后的下一轮');
       await waitFor(() => h.state.prompts.length === 2, 'watchdog 终态后接受下一轮');
     } finally {
       await h.cleanup();
@@ -396,12 +459,12 @@ describe('sidecar watchdog 请求生命周期', () => {
   it('普通 done 和 session.error 都会清理本轮', async () => {
     const h = await startSidecarHarness();
     try {
-      h.prompt('front-done', '正常完成');
+      await h.round('front-done', '正常完成');
       await waitFor(() => h.state.prompts.length === 1, '正常完成轮 prompt 到达 server');
       h.inject(idleSse());
       await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-done', '正常 done 上行');
 
-      h.prompt('front-error', '错误完成');
+      await h.round('front-error', '错误完成');
       await waitFor(() => h.state.prompts.length === 2, '错误轮 prompt 到达 server');
       h.inject({
         type: 'session.error',
@@ -409,7 +472,7 @@ describe('sidecar watchdog 请求生命周期', () => {
       });
       await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-error' && String(ev.message).includes('预期错误'), 'session.error 上行');
 
-      h.prompt('front-after-error', '错误后的下一轮');
+      await h.round('front-after-error', '错误后的下一轮');
       await waitFor(() => h.state.prompts.length === 3, '错误终态后接受下一轮');
     } finally {
       await h.cleanup();
@@ -419,15 +482,15 @@ describe('sidecar watchdog 请求生命周期', () => {
   it('显式停止仍 POST abort 并回 abort-ack', async () => {
     const h = await startSidecarHarness();
     try {
-      h.prompt('front-stop', '请停止');
+      await h.round('front-stop', '请停止');
       await waitFor(() => h.state.prompts.length === 1, '停止轮 prompt 到达 server');
       h.send({ cmd: 'abort', sessionId: 'front-stop' });
+      await waitFor(() => h.state.abortCalls >= 1, '显式停止 POST server abort');
+      h.inject(idleSse());
       await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-stop' && ev.stopped === true, '显式停止 ack');
       expect(h.state.abortCalls).toBeGreaterThanOrEqual(1);
 
-      h.inject(idleSse());
-      await delay(60);
-      h.prompt('front-after-stop', '停止后的下一轮');
+      await h.round('front-after-stop', '停止后的下一轮');
       await waitFor(() => h.state.prompts.length === 2, '停止终态后接受下一轮');
     } finally {
       await h.cleanup();

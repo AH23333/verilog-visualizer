@@ -314,7 +314,7 @@ export function tagSession(ev, sessionId) {
 }
 
 export function shouldForward(type) {
-  return !['ready', 'session-ready', 'abort-ack', 'abort-failed'].includes(type);
+  return !['ready', 'session-ready', 'abort-ack', 'abort-failed', 'thread-fork-ack', 'thread-delete-ack'].includes(type);
 }
 
 /** 从 opencode 现有事件形状取模型会话 id；全局事件没有 id 时交回空串。 */
@@ -380,13 +380,29 @@ export function pickRevertUserMessage(list, ordinal) {
 }
 
 /**
+ * 当前活跃历史（纯函数）：opencode 的 revert 只把消息标成已撤销，GET /message 仍列它们；
+ * session.revert.messageID 那条及其后的消息不属于当前线程，fork 也必须严格从它之前取历史。
+ * 边界缺席＝没有撤销（兼容旧会话）；边界 id 不在列表里时由读历史一支拒为状态不一致。
+ */
+export function activeOcMessages(session, list) {
+  const all = Array.isArray(list) ? list : [];
+  const boundaryId = session?.revert?.messageID;
+  if (typeof boundaryId !== 'string' || !boundaryId) return all;
+  const boundary = all.findIndex((m) => m && m.info && m.info.id === boundaryId);
+  return boundary >= 0 ? all.slice(0, boundary) : all;
+}
+
+/**
  * server 会话现存**用户**消息数（纯函数，R25·15 号档·重启断层）：sidecar 重启续会话后
  * Rust 侧 prompt_count 归零，而 server 消息续存——下一条 prompt 从 1 数起＝与现存消息
  * 撞号（检查点 user_ordinal 指错、revert 按号定位指错消息）。ready 行带本数回拨。
- * 「user 消息」判据与 pickRevertUserMessage 同一条（m.info.role === 'user'）。
+ * 第二参收 session（正本）或旧测试所用的边界 id；两者都走同一条活跃历史派生。
  */
-export function countUserMessages(list) {
-  return (Array.isArray(list) ? list : []).filter((m) => m && m.info && m.info.role === 'user').length;
+export function countUserMessages(list, sessionOrRevertMessageId) {
+  const session = typeof sessionOrRevertMessageId === 'string'
+    ? { revert: { messageID: sessionOrRevertMessageId } }
+    : sessionOrRevertMessageId;
+  return activeOcMessages(session, list).filter((m) => m && m.info && m.info.role === 'user').length;
 }
 
 /**
@@ -453,6 +469,22 @@ export function normalizeOpencodePermissionMode(value) {
   return value === 'bypassPermissions' ? 'bypassPermissions' : 'default';
 }
 
+/**
+ * R577：opencode 侧的 MCP 请求帽（口径含 tool call，docs：「Timeout in ms for requests to the
+ * MCP server, including tool calls」）。这颗必须**长于**桥里等人点头的那扇窗——窗的正主＝
+ * `mcp/mcp-server.cjs::APPROVAL_WINDOW_MS`（600000，按 `sys.listTools` 现读的
+ * requiresApproval／dynamicApproval 两颗标分档），壳里同维正主＝
+ * `src-tauri/src/approval.rs::APPROVAL_TIMEOUT_SECS`（540）。
+ * 帽短于窗的真形（本批真机实锤）：面板还显示「运行中…」，opencode 先把
+ * `MCP error -32001: Request timed out` 交回模型，而用户随后点「允许」那一枪**照样落盘**——
+ * 副作用发生了、真结果却回不了对话，agent 只剩瞎猜或重打（R167d 那类"桥先丢回包、卡还活着、
+ * 点了照落盘"在 opencode 臂的复活）。660s＝600s 窗口＋收尾余量；⛔ 反过来缩窗迁就默认帽——
+ * 人手不是可加速件。
+ */
+const MCP_REQUEST_TIMEOUT_MS = 660000;
+
+const COMPACT_AGENT_PROMPT = 'You are Verilog Visualizer Agent. Use the connected editor tools to inspect Verilog projects, compile diagrams, edit sandboxes, simulate, and debug. Discover ids with verilog-visualizer_tools_list; inspect schemas and gate preflight with verilog-visualizer_tools_describe; execute with verilog-visualizer_tools_call ({tool,args}). Never invent tool names. Use project-relative paths, inspect every result, preserve user work, and report failures without claiming success.';
+
 /** spawn 用的 opencode 配置（注入 OPENCODE_CONFIG_CONTENT；形状纪律见计划 §1.5）。 */
 export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShell, permissionMode = 'default', model = '', apiKey = '', baseUrl = '' }) {
   const cfg = {
@@ -500,13 +532,19 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShe
   if (key || url) {
     const requested = typeof model === 'string' ? model.trim() : '';
     const modelId = requested.startsWith('vv-custom/') ? requested.slice('vv-custom/'.length) : requested || 'default';
+    // R577（真机闭环压测实锤）：vv-custom 的模型是现场造的一颗，models.dev 没有它的元数据。
+    // 旧形只给 name 一颗字段＝opencode 眼里这颗模型不支持工具调用：工具只写进提示词，⛔ 不进
+    // 请求体的 tools 数组。后果＝闭环断在第一环——真实 Bailu 只能把调用当正文打出来（打出
+    // 尖括号 tool_call 伪文本），面板零工具卡、零审批、零 MCP 调用，产品侧却照样按成功收尾。
+    // 声明 tool_call 是本品对「自定义 API＝agent 运行时」这条主链的默认承诺（⛔ 让用户配好
+    // key 之后拿到一个只会聊天、永远不会动手的助手）。
     cfg.provider = {
       ...(cfg.provider && typeof cfg.provider === 'object' ? cfg.provider : {}),
       'vv-custom': {
         npm: '@ai-sdk/openai-compatible',
         name: 'Custom API',
         options: { ...(url ? { baseURL: url } : {}), ...(key ? { apiKey: key } : {}) },
-        models: { [modelId]: { name: modelId } },
+        models: { [modelId]: { name: modelId, tool_call: true } },
       },
     };
     cfg.model = `vv-custom/${modelId}`;
@@ -519,8 +557,24 @@ export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShe
     cfg.mcp = {
       'verilog-visualizer': {
         type: 'local',
-        command: [nodeBin, mcpBridge, '--project', cwd, ...(mcpPipe ? ['--pipe', mcpPipe] : [])],
+        command: [nodeBin, mcpBridge, '--facade', '--project', cwd, ...(mcpPipe ? ['--pipe', mcpPipe] : [])],
         enabled: true,
+        // R577（真机闭环压测实锤）：opencode 自己的 MCP 客户端请求帽默认只有几十秒（docs：
+        // 「Timeout in ms for requests to the MCP server, **including tool calls**」），而
+        // `mcp-server.cjs::APPROVAL_WINDOW_MS` 为 requiresApproval/dynamicApproval 的工具等人手
+        // **600000ms**（approval.rs::APPROVAL_TIMEOUT_SECS=540 是同一维的正主）。帽比等人手短＝
+        // 现场真形：卡片显示「运行中…」→ opencode 先丢回 `MCP error -32001: Request timed out`
+        // → 用户随后点「允许」那一枪**照样落盘**（canary 文件在盘上），可模型收到的却是超时——
+        // 结果回不了对话，agent 只能瞎猜或重打（R167d 那类"桥先丢回包、卡还活着、点了照落盘"
+        // 在 opencode 臂的复活）。修＝把客户端帽抬到等人手之上（660s＝600s 窗口＋收尾余量），
+        // 让「人点头 → 真结果回模型」这段有路；⛔ 反过来缩审批窗口去迁就默认帽。
+        timeout: MCP_REQUEST_TIMEOUT_MS,
+      },
+    };
+    cfg.agent = {
+      build: {
+        prompt: COMPACT_AGENT_PROMPT,
+        tools: { bash: false, edit: false, glob: false, grep: false, question: false, read: false, skill: false, task: false, todowrite: false, webfetch: false, write: false },
       },
     };
   }
@@ -912,6 +966,36 @@ async function main() {
     fail(`建/恢复 opencode 会话失败：${e.message ?? e}`);
   }
 
+  const readOcHistory = async (id, signal) => {
+    const sessionUrl = `${baseUrl}/session/${encodeURIComponent(String(id))}`;
+    const [sr, mr] = await Promise.all([
+      fetch(sessionUrl, { signal }),
+      fetch(`${sessionUrl}/message`, { signal }),
+    ]);
+    if (!sr.ok) throw new Error(`读会话状态失败 HTTP ${sr.status}`);
+    if (!mr.ok) throw new Error(`读会话消息失败 HTTP ${mr.status}`);
+    const session = await sr.json();
+    const list = await mr.json();
+    if (!session || typeof session !== 'object' || Array.isArray(session)) {
+      throw new Error('会话状态回包形状不认（对象缺席）');
+    }
+    if (!ocSessionMatchesDirectory(session, cwd)) {
+      throw new Error('会话目录与当前工程不一致（⛔ 跨工程 fork/delete）');
+    }
+    if (!Array.isArray(list)) throw new Error('会话消息回包形状不认（数组缺席）');
+    const revertMessageId = session?.revert?.messageID;
+    if (revertMessageId && !list.some((m) => m?.info?.id === revertMessageId)) {
+      throw new Error('会话的回滚边界不在消息列表里（历史状态不一致）');
+    }
+    const active = activeOcMessages(session, list);
+    return {
+      session,
+      list: active,
+      userMessageCount: countUserMessages(list, session),
+      revertMessageId: typeof revertMessageId === 'string' ? revertMessageId : null,
+    };
+  };
+
   // R25（15 号档·重启断层）：sidecar 重启续会话 ⇒ Rust 新单例 prompt_count 归零，而 server
   // 侧消息续存——下一条 prompt 从 1 数起＝与现存消息撞号。恢复会话现读用户消息数随 ready
   // 行上行（Rust 回拨 prompt_count 的数据源）；新建会话恒 0。读失败＝0＋如实念一句
@@ -920,9 +1004,7 @@ async function main() {
   let historyNote = '';
   if (startupResumed) {
     try {
-      const mr = await fetch(`${baseUrl}/session/${encodeURIComponent(startupOcSessionId)}/message`);
-      if (!mr.ok) throw new Error(`HTTP ${mr.status}`);
-      userMessageCount = countUserMessages(await mr.json());
+      userMessageCount = (await readOcHistory(startupOcSessionId)).userMessageCount;
     } catch (e) {
       historyNote = `（历史消息数没读成：${e.message ?? e}——回滚定位可能指错）`;
     }
@@ -937,6 +1019,50 @@ async function main() {
     return r;
   };
 
+  const branchIdentity = (cmd) => ({
+    sessionId: String(cmd.sessionId ?? '').trim(),
+    localThreadId: String(cmd.localThreadId ?? '').trim(),
+    ocSessionId: String(cmd.ocSessionId ?? '').trim(),
+    userOrdinal: cmd.userOrdinal ?? 0,
+  });
+  const threadMutationIdentity = (cmd) => ({
+    requestId: String(cmd.requestId ?? '').trim(),
+    sessionId: String(cmd.sessionId ?? '').trim(),
+    localThreadId: String(cmd.localThreadId ?? '').trim(),
+    ocSessionId: String(cmd.ocSessionId ?? '').trim(),
+  });
+  let pendingThreadMutations = 0;
+  const runBusy = () => busy || !!(activeRun && activeRun.phase !== 'done');
+  const branchBusy = () => runBusy() || pendingThreadMutations > 0;
+  const emitBranchError = (identity, message) => emit(tagSession({
+    type: 'error', context: 'branch', message: redact(message), ...identity,
+  }, identity.sessionId));
+  const emitThreadAck = (type, identity, result) => emit(tagSession({
+    type, ...identity, ok: result.ok !== false,
+    ...(result.newOcSessionId ? { newOcSessionId: result.newOcSessionId } : {}),
+    ...(result.alreadyMissing ? { alreadyMissing: true } : {}),
+    ...(Number.isSafeInteger(result.userMessageCount) ? { userMessageCount: result.userMessageCount } : {}),
+    ...(result.message ? { message: redact(result.message) } : {}),
+  }, identity.sessionId));
+  const validateThreadMutation = (identity, operation) => {
+    if (!identity.requestId) throw new Error(`${operation} 缺少 requestId`);
+    if (!identity.sessionId) throw new Error(`${operation} 缺少 sessionId`);
+    if (!identity.localThreadId) throw new Error(`${operation} 缺少 localThreadId`);
+    if (!identity.ocSessionId) throw new Error(`${operation} 缺少 ocSessionId`);
+  };
+  const threadMutationDeadline = (cmd) => {
+    const deadlineAt = cmd.deadlineAt;
+    if (typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt) || deadlineAt <= 0) {
+      throw new Error('deadlineAt 缺失或不是有效绝对期限');
+    }
+    return deadlineAt;
+  };
+  const threadMutationSignal = (deadlineAt, capMs = 15000) => {
+    const left = deadlineAt - Date.now();
+    if (left <= 0) throw new Error('deadlineAt 已过期（排队与恢复等待不得越过绝对期限）');
+    return AbortSignal.timeout(Math.max(1, Math.min(capMs, left)));
+  };
+
   const ocSessionUrl = (id, suffix = '') => `${baseUrl}/session/${encodeURIComponent(String(id))}${suffix}`;
   const listOcSessions = async (signal) => {
     const r = await fetch(`${baseUrl}/session`, { signal });
@@ -944,6 +1070,44 @@ async function main() {
     const list = await r.json();
     if (!Array.isArray(list)) throw new Error('会话列表回包形状不认（数组缺席）');
     return list;
+  };
+  const lookupOcSession = async (id, signal) => {
+    const r = await fetch(ocSessionUrl(id), { signal });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`读会话状态失败 HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const session = await r.json();
+    if (!session || typeof session !== 'object' || Array.isArray(session)) {
+      throw new Error('会话状态回包形状不认（对象缺席）');
+    }
+    return session;
+  };
+  const reconcileForkAfterLostAck = async (source, beforeIds, deadlineAt) => {
+    const signal = threadMutationSignal(deadlineAt, 3000);
+    const sessions = await listOcSessions(signal);
+    const sourceTitle = String(source.session?.title ?? '').trim();
+    if (!sourceTitle) throw new Error('fork 回执丢失但源会话标题为空，拒绝猜 id');
+    const forkPrefix = `${sourceTitle} (fork #`;
+    const candidates = sessions.filter((session) => {
+      const id = String(session?.id ?? '').trim();
+      if (!id || beforeIds.has(id) || !ocSessionMatchesDirectory(session, cwd)) return false;
+      const title = String(session?.title ?? '').trim();
+      if (!title.startsWith(forkPrefix) || !title.endsWith(')')) return false;
+      return /^[1-9]\d*$/.test(title.slice(forkPrefix.length, -1));
+    });
+    const matches = [];
+    for (const candidate of candidates) {
+      const id = String(candidate.id).trim();
+      const r = await fetch(ocSessionUrl(id, '/message'), { signal });
+      if (!r.ok) throw new Error(`候选会话历史读取失败 HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+      const list = await r.json();
+      if (!Array.isArray(list) || list.length !== source.list.length) continue;
+      if (list.every((message, index) => message?.info?.role === source.list[index]?.info?.role)) {
+        matches.push(id);
+      }
+    }
+    if (matches.length === 1) return matches[0];
+    if (matches.length === 0) throw new Error('fork 回执丢失后未找到唯一匹配的新会话');
+    throw new Error('fork 回执丢失后找到多颗同形新会话，拒绝猜 id');
   };
   const createOcSession = async (signal) => {
     const r = await post(`${baseUrl}/session`, { title: 'vv-desktop' }, signal);
@@ -1044,6 +1208,16 @@ async function main() {
   setInterval(() => {
     const run = activeRun;
     if (!busy || !run || run.phase !== 'running') { lastProgressAt = Date.now(); return; }
+    // R577（真机闭环压测实锤）：本轮**在等用户点头**时⛔ 算"没有进展"。审批挂起期间 server 一发
+    // 事件都不发（等人手＝静默是常态），120s 一到这支就把在途请求 abort 掉，再
+    // `rejectPendingPermissions` 把用户正盯着的那张卡**替他拒了**——现场真形：模型请求
+    // fs.writeTextFile 写 bitmix.v，卡浮着没人来得及点，看门狗判死→拒卡→文件没落盘，
+    // 用户随后点「允许」点的是一颗已被收尸的卡。整条 HITL 闭环就是这么断的，⛔ 模型行为。
+    // 等人手自有正主管时限：壳里 approval.rs::APPROVAL_TIMEOUT_SECS（540s，到点自己结算成
+    // 拒绝并上屏）＋桥 mcp-server.cjs::APPROVAL_WINDOW_MS（600s）＋本档刚抬的 opencode 帽（660s）
+    // ——三颗都比这颗看门狗宽，正是为了让人有点数的时间。所以这颗只管拨表：卡一结算
+    // （permission-settled）名册空出来，静默判死照旧恢复，⛔ 无声 hang。
+    if (run.pendingPermissions && run.pendingPermissions.size > 0) { lastProgressAt = Date.now(); return; }
     if (Date.now() - lastProgressAt >= STALL_MS) {
       if (!beginRunStop(run)) return;
       lastProgressAt = Date.now();
@@ -1082,7 +1256,7 @@ async function main() {
   // stdin EOF＝Rust 死了（窗口关/崩溃/被 Job 收）——「随进程树收」的这半：带着 server 一起走，
   // ⛔ 留孤儿 serve 占口（审查线 P1-1；stdout 这行 best-effort——没人看也要把 server 收了）。
   rl.on('close', () => { killTree(); process.exit(1); });
-  // prepare/prompt/permission/revert/abort 的 HTTP 副作用串行；abort 在收行时先取消在途
+  // prepare/prompt/permission/revert/fork/abort 的 HTTP 副作用串行；abort 在收行时先取消在途
   // prepare/prompt，再排队清 server，避免 prepare 的 fetch 吊住队列而错过停止。
   let stdinQueue = Promise.resolve();
   rl.on('line', (line) => {
@@ -1112,15 +1286,32 @@ async function main() {
       abortTerminal = waitForRunTerminal(run);
     }
 
+    // fork 不占 run 槽，但绝不能切走正在 preparing/prepared/running/stopping 的线程历史。
+    // 与 prepare 同款当场拒，不排在别家会话后面等空位。
+    if (cmd.cmd === 'fork' && branchBusy()) {
+      emitBranchError(branchIdentity(cmd), '上一轮还没结束（⛔ 排队——done 归属会错位）');
+      return;
+    }
+    if (cmd.cmd === 'fork-thread' || cmd.cmd === 'delete-thread') {
+      const identity = threadMutationIdentity(cmd);
+      if (branchBusy()) {
+        emitThreadAck(cmd.cmd === 'fork-thread' ? 'thread-fork-ack' : 'thread-delete-ack', identity, {
+          ok: false, message: '上一轮还没结束（⛔ 排队——会话归属会错位）',
+        });
+        return;
+      }
+      pendingThreadMutations++;
+    }
+
     // 忙时的新 prepare/不匹配 prompt 当场拒，⛔ 排在别家会话后面等空位。唯一例外是
     // 已 prepared 的同一 sessionId＋ocSessionId prompt。
     if (cmd.cmd === 'prepare' || cmd.cmd === 'prompt') {
       const run = activeRun;
       const occupied = !!run && run.phase !== 'done';
       const matchingPrompt = cmd.cmd === 'prompt' && promptMatchesPreparedRun(run, cmd);
-      if ((cmd.cmd === 'prepare' && occupied) || (cmd.cmd === 'prompt' && !matchingPrompt)) {
+      if (pendingThreadMutations > 0 || (cmd.cmd === 'prepare' && occupied) || (cmd.cmd === 'prompt' && !matchingPrompt)) {
         const sessionId = String(cmd.sessionId ?? '');
-        const message = occupied
+        const message = pendingThreadMutations > 0 || occupied
           ? '上一轮还没结束（⛔ 排队——done 归属会错位）'
           : 'prompt 没有匹配的 prepare（sessionId/ocSessionId）';
         emit(tagSession({ type: 'error', message }, sessionId));
@@ -1168,9 +1359,7 @@ async function main() {
           run.resumed = resumed;
           if (resumed) {
             try {
-              const mr = await fetch(ocSessionUrl(run.ocSessionId, '/message'), { signal: run.controller.signal });
-              if (!mr.ok) throw new Error(`HTTP ${mr.status}`);
-              run.userMessageCount = countUserMessages(await mr.json());
+              run.userMessageCount = (await readOcHistory(run.ocSessionId, run.controller.signal)).userMessageCount;
             } catch (e) {
               if (run.stopRequested || run.controller.signal.aborted) throw e;
               run.historyNote = `（历史消息数没读成：${e.message ?? e}——回滚定位可能指错）`;
@@ -1272,6 +1461,154 @@ async function main() {
             // cpId 随行（审查线 P1-2：Rust 挂账按号清——⛔ 拿别家的失败清自己的账）
             emit(tagSession({ type: 'error', message: `会话回滚失败：${e.message ?? e}`, context: 'revert', cpId, ...identity }, sessionId));
           }
+        } else if (cmd.cmd === 'fork') {
+          // Edit/Regenerate 的安全语义＝从目标用户消息之前 fork，再重跑；⛔ revert（会还原文件）。
+          const identity = branchIdentity(cmd);
+          try {
+            if (runBusy()) {
+              emitBranchError(identity, '上一轮还没结束（⛔ 排队——done 归属会错位）');
+              return;
+            }
+            if (!identity.sessionId) throw new Error('fork 缺少 sessionId');
+            if (!identity.localThreadId) throw new Error('fork 缺少 localThreadId');
+            if (!identity.ocSessionId) throw new Error('fork 缺少 ocSessionId');
+            const ord = Number(identity.userOrdinal);
+            if (!Number.isSafeInteger(ord) || ord < 1) throw new Error('fork 的 userOrdinal 必须是大于 0 的整数');
+            const { list } = await readOcHistory(identity.ocSessionId);
+            const users = list.filter((m) => m && m.info && m.info.role === 'user');
+            const target = users[ord - 1];
+            if (!target || typeof target.info.id !== 'string' || !target.info.id.trim()) {
+              throw new Error(`会话里没有第 ${ord} 条活跃用户消息（共 ${users.length} 条）`);
+            }
+            const r = await post(ocSessionUrl(identity.ocSessionId, '/fork'), { messageID: target.info.id });
+            const info = await r.json();
+            const newOcSessionId = String(info?.id ?? '').trim();
+            if (!newOcSessionId) throw new Error('fork 回包里没有新会话 id（分支可能已建立）');
+            emit(tagSession({
+              type: 'branched', ...identity, userOrdinal: ord, newOcSessionId,
+            }, identity.sessionId));
+          } catch (e) {
+            emitBranchError(identity, `分支操作失败：${e.message ?? e}`);
+          }
+        } else if (cmd.cmd === 'fork-thread' || cmd.cmd === 'delete-thread') {
+          const identity = threadMutationIdentity(cmd);
+          const ackType = cmd.cmd === 'fork-thread' ? 'thread-fork-ack' : 'thread-delete-ack';
+          try {
+            if (runBusy()) {
+              emitThreadAck(ackType, identity, {
+                ok: false, message: '上一轮还没结束（⛔ 排队——会话归属会错位）',
+              });
+              return;
+            }
+            validateThreadMutation(identity, cmd.cmd);
+            const deadlineAt = threadMutationDeadline(cmd);
+            const signal = threadMutationSignal(deadlineAt);
+            if (cmd.cmd === 'fork-thread') {
+              const source = await readOcHistory(identity.ocSessionId, signal);
+              const beforeIds = new Set((await listOcSessions(signal)).map((session) => String(session?.id ?? '').trim()));
+              const body = source.revertMessageId ? { messageID: source.revertMessageId } : {};
+              let newOcSessionId = '';
+              let forkError = null;
+              try {
+                let r;
+                try {
+                  r = await fetch(ocSessionUrl(identity.ocSessionId, '/fork'), {
+                    method: 'POST', headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify(body), signal,
+                  });
+                } catch (e) {
+                  const error = new Error(`fork 请求回执丢失：${e.message ?? e}`);
+                  error.ackLost = true;
+                  throw error;
+                }
+                if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+                let info;
+                try {
+                  info = await r.json();
+                } catch (e) {
+                  const error = new Error(`fork 回包解析失败：${e.message ?? e}`);
+                  error.ackLost = true;
+                  throw error;
+                }
+                newOcSessionId = String(info?.id ?? '').trim();
+              } catch (e) {
+                if (!e?.ackLost) throw e;
+                forkError = e;
+              }
+              if (!newOcSessionId) {
+                try {
+                  newOcSessionId = await reconcileForkAfterLostAck(source, beforeIds, deadlineAt);
+                } catch (reconcileError) {
+                  const prefix = forkError?.message ?? 'fork 回包里没有新会话 id';
+                  throw new Error(`${prefix}；${reconcileError.message ?? reconcileError}`);
+                }
+              }
+              emitThreadAck(ackType, identity, {
+                ok: true, newOcSessionId, userMessageCount: source.userMessageCount,
+              });
+            } else {
+              const session = await lookupOcSession(identity.ocSessionId, signal);
+              if (!session) {
+                emitThreadAck(ackType, identity, { ok: true, alreadyMissing: true });
+                return;
+              }
+              if (!ocSessionMatchesDirectory(session, cwd)) {
+                throw new Error('会话目录与当前工程不一致（⛔ 跨工程 fork/delete）');
+              }
+              const performDelete = async (deleteSignal) => {
+                let r;
+                try {
+                  r = await fetch(ocSessionUrl(identity.ocSessionId), { method: 'DELETE', signal: deleteSignal });
+                } catch (e) {
+                  const error = new Error(`delete 请求回执丢失：${e.message ?? e}`);
+                  error.ackLost = true;
+                  throw error;
+                }
+                if (r.status === 404) return 'missing';
+                if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 300)}`);
+                let result;
+                try {
+                  result = await r.json();
+                } catch (e) {
+                  const error = new Error(`delete 回包解析失败：${e.message ?? e}`);
+                  error.ackLost = true;
+                  throw error;
+                }
+                if (result !== true) throw new Error('delete 回包不是 true（后端可能尚未删除）');
+                return 'deleted';
+              };
+              let lostAck = false;
+              let outcome;
+              try {
+                outcome = await performDelete(signal);
+              } catch (e) {
+                if (!e.ackLost) throw e;
+                lostAck = true;
+                const after = await lookupOcSession(identity.ocSessionId, threadMutationSignal(deadlineAt, 3000));
+                if (!after) {
+                  outcome = 'missing';
+                } else {
+                  try {
+                    outcome = await performDelete(threadMutationSignal(deadlineAt, 3000));
+                  } catch (retryError) {
+                    const final = await lookupOcSession(identity.ocSessionId, threadMutationSignal(deadlineAt, 3000));
+                    if (final) throw new Error(`${e.message ?? e}；重试仍未确认删除：${retryError.message ?? retryError}`);
+                    outcome = 'missing';
+                  }
+                  if (outcome !== 'missing') {
+                    const verified = await lookupOcSession(identity.ocSessionId, threadMutationSignal(deadlineAt, 3000));
+                    if (verified) throw new Error('delete 回包称成功，但复核会话仍在');
+                  }
+                }
+              }
+              emitThreadAck(ackType, identity, {
+                ok: true,
+                ...(!lostAck && outcome === 'missing' ? { alreadyMissing: true } : {}),
+              });
+            }
+          } catch (e) {
+            emitThreadAck(ackType, identity, { ok: false, message: `${cmd.cmd} 失败：${e.message ?? e}` });
+          }
         } else if (cmd.cmd === 'shutdown') {
           killTree();
           process.exit(0);
@@ -1295,6 +1632,9 @@ async function main() {
           ? `准备 opencode 会话失败：${e.message ?? e}` : redact(`命令 ${cmd.cmd} 失败：${e.message ?? e}`);
         emit(tagSession({ type: 'error', message: redact(message) }, errorSession));
       } finally {
+        if (cmd.cmd === 'fork-thread' || cmd.cmd === 'delete-thread') {
+          pendingThreadMutations = Math.max(0, pendingThreadMutations - 1);
+        }
         abortRun = null;
         abortTerminal = null;
       }

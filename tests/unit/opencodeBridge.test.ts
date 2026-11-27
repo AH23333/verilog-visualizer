@@ -15,7 +15,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
-  parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession, countUserMessages,
+  parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession, activeOcMessages, countUserMessages,
   parseProviderRoster, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
   rejectPendingPermissions, redactSecrets, shouldForward, abortTargetsActiveRun, ABORT_TERMINAL_TIMEOUT_MS,
   pickPrepareSession, normalizeOcDirectory, ocSessionMatchesDirectory,
@@ -33,9 +33,22 @@ const toolPart = (callID: string, tool: string, state: Record<string, unknown>) 
 });
 
 describe('opencode sidecar 定向停止协议', () => {
-  it('内部回执不进前端事件流，八颗 AgentEvent 原样转发', () => {
+  it('内部回执不进前端事件流，十颗 AgentEvent 原样转发', () => {
     for (const type of ['ready', 'session-ready', 'abort-ack', 'abort-failed']) expect(shouldForward(type)).toBe(false);
-    for (const type of ['text', 'tool_use', 'shell', 'file_edit', 'error', 'done', 'approval', 'rewound']) expect(shouldForward(type)).toBe(true);
+    for (const type of ['text', 'tool_use', 'shell', 'file_edit', 'error', 'done', 'approval', 'rewound', 'branched']) expect(shouldForward(type)).toBe(true);
+  });
+
+  it('fork-thread/delete-thread ack 是内部回执，sidecar 与 Rust 前端闸都不转发', () => {
+    for (const type of ['thread-fork-ack', 'thread-delete-ack']) {
+      expect(shouldForward(type), `${type} 不得进前端事件流`).toBe(false);
+    }
+    const src = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'src-tauri', 'src', 'agent_oc.rs'),
+      'utf8',
+    );
+    const filter = /pub fn should_forward\(event_type: &str\) -> bool \{[\s\S]*?\n\}/.exec(src)?.[0] ?? '';
+    expect(filter).toContain('"thread-fork-ack"');
+    expect(filter).toContain('"thread-delete-ack"');
   });
 
   it('只停当前在飞且 sessionId 相同的轮次；空闲/旧号/空号都不碰', () => {
@@ -380,12 +393,25 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(withBridge.mcp).toEqual({
       'verilog-visualizer': {
         type: 'local',
-        command: ['node', 'D:/repo/mcp/mcp-server.cjs', '--project', 'D:/proj'],
+        command: ['node', 'D:/repo/mcp/mcp-server.cjs', '--facade', '--project', 'D:/proj'],
         enabled: true,
+        timeout: 660000,
       },
     });
+    // R577（真机实锤）：opencode 的 MCP 请求帽⛔ 短于桥里等人点头的窗——短了就是
+    // 「模型收到 -32001 超时／用户随后点允许照样落盘／真结果永远回不了对话」。
+    // 这颗⛔ 抄字面量：窗口正主从 `mcp-server.cjs` 现读，谁缩窗口这里立刻响。
+    const facadeSrc = fs.readFileSync(path.resolve(__dirname, '..', '..', 'mcp', 'mcp-server.cjs'), 'utf8');
+    const approvalWindowMs = Number(facadeSrc.match(/const APPROVAL_WINDOW_MS = (\d+)/)?.[1]);
+    expect(Number.isInteger(approvalWindowMs) && approvalWindowMs > 0).toBe(true);
+    expect((withBridge.mcp as any)['verilog-visualizer'].timeout).toBeGreaterThan(approvalWindowMs);
+    expect(withBridge.agent).toBeDefined();
+    expect(withBridge.agent!.build.prompt).toContain('verilog-visualizer_tools_list');
+    expect(withBridge.agent!.build.prompt.length).toBeLessThan(1000);
+    expect(Object.values(withBridge.agent!.build.tools)).toEqual(Array(11).fill(false));
     const bare = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
     expect('mcp' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
+    expect('agent' in bare).toBe(false); // 没动态桥时保留原生工具，⛔ 把唯一操作面也关掉
   });
 
   it('buildOpencodeConfig：完全访问只放开工程内 edit/write，shell 与外部权限不连带放宽', () => {
@@ -429,7 +455,7 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(cfg.provider?.['vv-custom']).toEqual({
       npm: '@ai-sdk/openai-compatible', name: 'Custom API',
       options: { baseURL: 'https://gateway.example/v1', apiKey: 'sk-test-memory-only' },
-      models: { 'glm-4.7': { name: 'glm-4.7' } },
+      models: { 'glm-4.7': { name: 'glm-4.7', tool_call: true } }, // R577：⛔ 只给 name——那样 opencode 认为这颗模型不会调工具，工具只进提示词不进请求体
     });
     expect(cfg.permission.bash).toBe('ask');
   });
@@ -442,7 +468,7 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(urlOnly.provider?.['vv-custom'].options).toEqual({ baseURL: 'https://api.example/v1' });
     expect(urlOnly.model).toBe('vv-custom/default');
     const blank = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '', model: '   ', apiKey: 'k' });
-    expect(blank.provider?.['vv-custom'].models).toEqual({ default: { name: 'default' } });
+    expect(blank.provider?.['vv-custom'].models).toEqual({ default: { name: 'default', tool_call: true } }); // R577 随动：空模型名也吃同一颗承诺
   });
 
   it('buildOpencodeConfig：没 key/URL ⛔ 凭空挂自定义 provider；显式模型仍按原链消费', () => {
@@ -529,6 +555,24 @@ describe('pickRevertUserMessage（批②第二块：会话回滚定位）', () =
   });
 });
 
+describe('activeOcMessages（session.revert 活跃边界）', () => {
+  const msg = (id: string, role: string) => ({ info: { id, role }, parts: [] });
+  const list = [msg('u1', 'user'), msg('a1', 'assistant'), msg('u2', 'user'), msg('a2', 'assistant')];
+
+  it('边界消息及其后的历史排除；边界之前的 user/assistant 原样保留', () => {
+    expect(activeOcMessages({ revert: { messageID: 'u2' } }, list)).toEqual([list[0], list[1]]);
+    expect(activeOcMessages({ revert: { messageID: 'a1' } }, list)).toEqual([list[0]]);
+    expect(activeOcMessages({ revert: { messageID: 'u1' } }, list)).toEqual([]);
+  });
+
+  it('无 revert／旧形 revert:null＝全量；边界失踪时纯函数不猜，由读历史支拒绝状态不一致', () => {
+    expect(activeOcMessages({}, list)).toEqual(list);
+    expect(activeOcMessages({ revert: null }, list)).toEqual(list);
+    expect(activeOcMessages({ revert: { messageID: 'missing' } }, list)).toEqual(list);
+    expect(activeOcMessages(null, null)).toEqual([]);
+  });
+});
+
 describe('countUserMessages（R25·15 号档·重启断层：ready 行回拨 prompt_count 的数据源）', () => {
   const msg = (id: string, role: string) => ({ info: { id, role }, parts: [] });
 
@@ -539,11 +583,21 @@ describe('countUserMessages（R25·15 号档·重启断层：ready 行回拨 pro
     expect(countUserMessages([{ noInfo: true }, msg('u1', 'user')])).toBe(1);
   });
 
+  it('revert 边界及其后的消息仍躺在 server 列表里，但不计入活跃线程', () => {
+    const list = [msg('u1', 'user'), msg('a1', 'assistant'), msg('u2', 'user'), msg('a2', 'assistant')];
+    expect(countUserMessages(list, 'u2')).toBe(1);
+    expect(countUserMessages(list, { revert: { messageID: 'u2' } })).toBe(1);
+    expect(countUserMessages(list, 'u1')).toBe(0);
+    expect(countUserMessages(list)).toBe(2);
+  });
+
   it('ready 行带 userMessageCount＋恢复会话现读（源码钉——Rust 回拨的数据面在 ready 握手里）', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', '..', 'sidecar', 'opencode-agent.mjs'), 'utf8');
     // 恢复会话现读 server 消息列表（⛔ 记序——重启/失败轮次记不齐）
-    expect(src.includes('userMessageCount = countUserMessages(await mr.json());'),
+    expect(src.includes('userMessageCount = (await readOcHistory(startupOcSessionId)).userMessageCount;'),
       'R25 wiring：恢复会话要现读 server 侧用户消息数').toBe(true);
+    expect(src.includes('run.userMessageCount = (await readOcHistory(run.ocSessionId, run.controller.signal)).userMessageCount;'),
+      'R25 wiring：prepare 要按 revert 边界现读活跃用户消息数').toBe(true);
     // ready 行随行（Rust 读线程摘它回拨 prompt_count）
     expect(src.includes('userMessageCount,'), 'R25 wiring：ready 行要带 userMessageCount').toBe(true);
     // 读失败＝如实念（⛔ 静默 0——「回滚定位可能指错」要看得见）
@@ -979,12 +1033,23 @@ describe('rejectPendingPermissions（T5：abort 收尸——「已停止」后�
 
 // ───────────────────────────── 按轮模型会话：真实 sidecar IO 行为 ─────────────────────────────
 
+type OcHarnessMessage = {
+  info: { id: string; role: string; sessionID?: string };
+  parts?: Array<Record<string, unknown>>;
+};
+
 type SidecarIoEvent = {
   type: string;
+  requestId?: string;
   sessionId?: string;
   localThreadId?: string;
   ocSessionId?: string;
+  newOcSessionId?: string;
+  deleted?: boolean;
+  alreadyMissing?: boolean;
+  error?: string;
   ocSession?: string;
+  context?: string;
   resumed?: boolean;
   userMessageCount?: number;
   stopped?: boolean;
@@ -1047,22 +1112,38 @@ try { fs.writeFileSync(process.env.VV_TEST_SERVER_PID, String(process.pid)); } c
 setInterval(() => {}, 1000);
 `);
 
-  const sessions: Array<{ id: string; directory: string; time: { updated: number } }> = [
+  const sessions: Array<{ id: string; directory: string; time: { updated: number }; title?: string }> = [
     { id: 'oc-other', directory: other, time: { updated: 0 } },
   ];
-  const messages = new Map<string, unknown[]>();
+  const messages = new Map<string, OcHarnessMessage[]>();
+  const revertBySession = new Map<string, string>();
   const requests: Array<{ method: string; path: string; body?: unknown }> = [];
   const prompts: PromptCall[] = [];
   const aborts: string[] = [];
   const permissionReplies: ReplyCall[] = [];
   const reverts: Array<{ path: string; body: { messageID?: string } }> = [];
+  const forks: Array<{ path: string; body: { messageID?: string }; newOcSessionId: string }> = [];
   let nextSession = 1;
+  let nextFork = 1;
+  let failNextFork = false;
+  let failNextDelete = false;
   let holdNextList = false;
   let heldLists = 0;
   let releaseHeldList: (() => void) | null = null;
   let holdNextPrompt = false;
   let heldPrompts = 0;
   let releaseHeldPrompt: (() => void) | null = null;
+  let holdNextFork = false;
+  let heldForks = 0;
+  let releaseHeldFork: (() => void) | null = null;
+  let dropNextForkResponse = false;
+  let dropNextDeleteResponse = false;
+  let expireClockOnDroppedFork = false;
+  let expireClockOnDroppedDelete = false;
+  let nextForkTitle: string | undefined;
+  let duplicateNextForkCandidate = false;
+  let failNextDuplicateCandidateRead = false;
+  const failedCandidateReads = new Set<string>();
   let sse: ServerResponse | null = null;
   let baseUrl = '';
 
@@ -1105,15 +1186,140 @@ setInterval(() => {}, 1000);
       }
       if (method === 'POST' && pathname === '/session') {
         const id = `oc-${nextSession++}`;
-        const session = { id, directory: cwd, time: { updated: nextSession } };
+        const session = { id, directory: cwd, time: { updated: nextSession }, title: 'vv-desktop' };
         sessions.push(session);
         messages.set(id, [{ info: { id: `msg-${id}-1`, role: 'user' }, parts: [] }]);
         json(res, session);
         return;
       }
+      const sessionMatch = /^\/session\/([^/]+)$/.exec(pathname);
+      if (method === 'DELETE' && sessionMatch) {
+        const id = decodeURIComponent(sessionMatch[1]);
+        if (failNextDelete) {
+          failNextDelete = false;
+          res.writeHead(500, { 'content-type': 'text/plain' });
+          res.end('injected delete failure');
+          return;
+        }
+        const index = sessions.findIndex((item) => item.id === id);
+        if (index < 0) { res.writeHead(404); res.end(); return; }
+        sessions.splice(index, 1);
+        messages.delete(id);
+        revertBySession.delete(id);
+        if (dropNextDeleteResponse) {
+          dropNextDeleteResponse = false;
+          res.destroy();
+          if (expireClockOnDroppedDelete) {
+            expireClockOnDroppedDelete = false;
+            fs.writeFileSync(clockFile, '25000');
+          }
+          return;
+        }
+        json(res, true);
+        return;
+      }
+      if (method === 'GET' && sessionMatch) {
+        const id = decodeURIComponent(sessionMatch[1]);
+        const session = sessions.find((item) => item.id === id);
+        if (!session) { res.writeHead(404); res.end(); return; }
+        const revertMessageId = revertBySession.get(id);
+        json(res, { ...session, revert: revertMessageId ? { messageID: revertMessageId } : null });
+        return;
+      }
+      const forkMatch = /^\/session\/([^/]+)\/fork$/.exec(pathname);
+      if (method === 'POST' && forkMatch) {
+        const id = decodeURIComponent(forkMatch[1]);
+        const sourceSession = sessions.find((s) => s.id === id);
+        if (!sourceSession) {
+          res.writeHead(404, { 'content-type': 'text/plain' });
+          res.end('fork target missing');
+          return;
+        }
+        if (failNextFork) {
+          failNextFork = false;
+          res.writeHead(500, { 'content-type': 'text/plain' });
+          res.end('injected fork failure');
+          return;
+        }
+        if (holdNextFork) {
+          holdNextFork = false;
+          heldForks++;
+          await new Promise<void>((resolve) => {
+            let settled = false;
+            const done = () => { if (!settled) { settled = true; resolve(); } };
+            releaseHeldFork = done;
+            res.once('close', done);
+          });
+          releaseHeldFork = null;
+          if (res.destroyed) return;
+        }
+        const source = messages.get(id) || [];
+        const forkBody = body && typeof body === 'object' && !Array.isArray(body)
+          ? body as { messageID?: unknown }
+          : {};
+        const messageID = String(forkBody.messageID || '');
+        // 1.19.5：空 body＝整会话 fork（连 revert 后的存储消息也复制）；带 messageID＝旧边界 fork。
+        const boundary = messageID ? source.findIndex((m) => m && m.info && m.info.id === messageID) : source.length;
+        if (boundary < 0) {
+          res.writeHead(404, { 'content-type': 'text/plain' });
+          res.end('fork target missing');
+          return;
+        }
+        const newId = 'oc-' + nextSession++;
+        const copied = source.slice(0, boundary).map((m, index) => {
+          const newMessageId = 'msg-' + newId + '-' + (index + 1);
+          return {
+            ...m,
+            info: { ...(m.info || {}), id: newMessageId, sessionID: newId },
+            parts: Array.isArray(m.parts) ? m.parts.map((p, partIndex) => ({
+              ...p, id: 'part-' + newId + '-' + (index + 1) + '-' + (partIndex + 1),
+              messageID: newMessageId, sessionID: newId,
+            })) : [],
+          };
+        });
+        const sourceTitle = String(sourceSession.title ?? '').trim();
+        const session = {
+          id: newId, directory: sourceSession.directory, time: { updated: nextSession },
+          title: nextForkTitle ?? (sourceTitle ? `${sourceTitle} (fork #${nextFork++})` : ''),
+        };
+        nextForkTitle = undefined;
+        sessions.push(session);
+        messages.set(newId, copied);
+        revertBySession.delete(newId);
+        forks.push({ path: pathname, body: messageID ? { messageID } : {}, newOcSessionId: newId });
+        if (duplicateNextForkCandidate) {
+          duplicateNextForkCandidate = false;
+          const duplicateId = `oc-${nextSession++}`;
+          if (failNextDuplicateCandidateRead) {
+            failNextDuplicateCandidateRead = false;
+            failedCandidateReads.add(duplicateId);
+          }
+          sessions.push({ ...session, id: duplicateId });
+          messages.set(duplicateId, copied.map((message) => ({
+            ...message, info: { ...message.info, id: `msg-${duplicateId}-${message.info.id}`, sessionID: duplicateId },
+          })));
+        }
+        if (dropNextForkResponse) {
+          dropNextForkResponse = false;
+          res.destroy();
+          if (expireClockOnDroppedFork) {
+            expireClockOnDroppedFork = false;
+            fs.writeFileSync(clockFile, '25000');
+          }
+          return;
+        }
+        json(res, session);
+        return;
+      }
       const messageMatch = /^\/session\/([^/]+)\/message$/.exec(pathname);
       if (method === 'GET' && messageMatch) {
-        json(res, messages.get(decodeURIComponent(messageMatch[1])) || []);
+        const id = decodeURIComponent(messageMatch[1]);
+        if (failedCandidateReads.delete(id)) {
+          res.writeHead(500, { 'content-type': 'text/plain' });
+          res.end('injected candidate history failure');
+          return;
+        }
+        json(res, messages.get(id) || []);
         return;
       }
       if (method === 'GET' && pathname === '/provider') {
@@ -1203,9 +1409,21 @@ setInterval(() => {}, 1000);
   child.stderr.on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-4000); });
   child.stdin.on('error', () => {});
 
-  const send = (cmd: Record<string, unknown>) => { child.stdin.write(`${JSON.stringify(cmd)}\n`); };
-  const waitEvent = (predicate: (ev: SidecarIoEvent) => boolean, label: string) =>
-    waitFor(() => events.find(predicate), label);
+  const send = (cmd: Record<string, unknown>) => {
+    const payload = (cmd.cmd === 'fork-thread' || cmd.cmd === 'delete-thread') && cmd.deadlineAt === undefined
+      ? { ...cmd, deadlineAt: Date.now() + 20_000 }
+      : cmd;
+    child.stdin.write(`${JSON.stringify(payload)}\n`);
+  };
+  const waitEvent = async (
+    predicate: (ev: SidecarIoEvent) => boolean,
+    label: string,
+    timeoutMs = 3000,
+  ): Promise<SidecarIoEvent> => {
+    const ev = await waitFor(() => events.find(predicate), label, timeoutMs);
+    if (!ev) throw new Error(`${label}：事件缺席`);
+    return ev;
+  };
   const cleanup = async () => {
     try { child.stdin.end(); } catch { /* 已退出 */ }
     await Promise.race([once(child, 'exit').catch(() => {}), delay(300)]);
@@ -1229,8 +1447,11 @@ setInterval(() => {}, 1000);
   }
 
   return {
-    events, state: { sessions, requests, prompts, aborts, permissionReplies, reverts },
+    cwd, baseUrl,
+    events, state: { sessions, messages, requests, prompts, aborts, permissionReplies, reverts, forks },
     send, waitEvent, cleanup,
+    failNextFork: () => { failNextFork = true; },
+    failNextDelete: () => { failNextDelete = true; },
     prepare: (sessionId: string, sessionMode: string, ocSessionId?: string, localThreadId = `thread-${sessionId}`) =>
       send({ cmd: 'prepare', sessionId, localThreadId, sessionMode, ...(ocSessionId ? { ocSessionId } : {}) }),
     prompt: (sessionId: string, ocSessionId: string, text: string) =>
@@ -1245,7 +1466,20 @@ setInterval(() => {}, 1000);
     holdNextPrompt: () => { holdNextPrompt = true; },
     releasePrompt: () => releaseHeldPrompt?.(),
     waitHeldPrompt: () => waitFor(() => heldPrompts, 'prompt 请求被闸住'),
+    holdNextFork: () => { holdNextFork = true; },
+    releaseFork: () => releaseHeldFork?.(),
+    waitHeldFork: () => waitFor(() => heldForks, 'fork 请求被闸住'),
+    dropNextForkResponse: (expireClock = false) => { dropNextForkResponse = true; expireClockOnDroppedFork = expireClock; },
+    dropNextDeleteResponse: (expireClock = false) => { dropNextDeleteResponse = true; expireClockOnDroppedDelete = expireClock; },
+    setNextForkTitle: (title: string) => { nextForkTitle = title; },
+    duplicateNextForkCandidate: () => { duplicateNextForkCandidate = true; },
+    failNextDuplicateCandidateRead: () => { failNextDuplicateCandidateRead = true; },
     setClock: (ms: number) => fs.writeFileSync(clockFile, String(ms)),
+    setMessages: (id: string, list: OcHarnessMessage[]) => { messages.set(id, list); },
+    setRevert: (id: string, messageId: string | null) => {
+      if (messageId) revertBySession.set(id, messageId);
+      else revertBySession.delete(id);
+    },
   };
 }
 
@@ -1279,7 +1513,693 @@ const roundApproval = (ocSessionId: string, id: string) => ({
   type: 'permission.asked', properties: { sessionID: ocSessionId, id, permission: 'bash', patterns: ['git status'] },
 });
 
+describe('整会话 fork/delete（真实 sidecar IO）', () => {
+  it('fork-thread 无 revert 时发空 body，完整复制当前历史', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      const source: OcHarnessMessage[] = [
+        { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [{ id: 'p-u1', type: 'text', text: '第一问', messageID: 'u1', sessionID: oldSession }] },
+        { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [{ id: 'p-a1', type: 'text', text: '第一答', messageID: 'a1', sessionID: oldSession }] },
+        { info: { id: 'u2', role: 'user', sessionID: oldSession }, parts: [{ id: 'p-u2', type: 'text', text: '第二问', messageID: 'u2', sessionID: oldSession }] },
+      ];
+      h.setMessages(oldSession, source);
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-thread-all', sessionId: 'front-fork-all',
+        localThreadId: 'thread-all', ocSessionId: oldSession,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-thread-all', '无 revert 整会话 fork ack');
+      expect(ack).toMatchObject({ ok: true, userMessageCount: 2, newOcSessionId: expect.any(String) });
+      expect(h.state.forks).toEqual([{
+        path: `/session/${oldSession}/fork`, body: {}, newOcSessionId: ack.newOcSessionId,
+      }]);
+      const copied = h.state.messages.get(ack.newOcSessionId!)!;
+      expect(copied.map((m) => m.info.role)).toEqual(['user', 'assistant', 'user']);
+      expect(copied.every((m) => !source.some((old) => old.info.id === m.info.id))).toBe(true);
+      expect(h.state.messages.get(oldSession)).toEqual(source);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork-thread 回执丢失时从真实新会话找回 id，不重复 fork', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] },
+        { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [] },
+      ]);
+      h.dropNextForkResponse();
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-lost-ack', sessionId: 'front-fork-lost-ack',
+        localThreadId: 'thread-fork-lost-ack', ocSessionId: oldSession,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-lost-ack', 'fork 丢回执恢复 ack');
+      expect(ack).toMatchObject({ ok: true, userMessageCount: 1, newOcSessionId: expect.any(String) });
+      expect(h.state.forks).toHaveLength(1);
+      expect(h.state.messages.get(ack.newOcSessionId!)).toHaveLength(2);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork-thread 显式 HTTP 500 不进入丢回执恢复，也不重复 fork', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] },
+        { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [] },
+      ]);
+      const listsBefore = h.state.requests.filter((r) => r.method === 'GET' && r.path === '/session').length;
+      h.failNextFork();
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-500', sessionId: 'front-fork-500',
+        localThreadId: 'thread-fork-500', ocSessionId: oldSession,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-500', 'fork 500 ack');
+      expect(ack.ok).toBe(false);
+      expect(String(ack.message)).toContain('HTTP 500');
+      expect(String(ack.message)).not.toContain('回执丢失');
+      expect(ack.newOcSessionId).toBeUndefined();
+      expect(h.state.forks).toHaveLength(0);
+      expect(h.state.requests.filter((r) => r.method === 'GET' && r.path === '/session')).toHaveLength(listsBefore + 1);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  for (const title of ['', 'vv-desktop (fork #0)', 'vv-desktop (fork #1) extra']) {
+    it(`fork-thread 丢回执时拒绝不合规标题 ${JSON.stringify(title)}`, async () => {
+      const h = await startSidecarHarness();
+      try {
+        const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+        h.setMessages(oldSession, [
+          { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] },
+          { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [] },
+        ]);
+        h.setNextForkTitle(title);
+        h.dropNextForkResponse();
+        h.send({
+          cmd: 'fork-thread', requestId: 'fork-bad-title', sessionId: 'front-fork-bad-title',
+          localThreadId: 'thread-fork-bad-title', ocSessionId: oldSession,
+        });
+        const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-bad-title', 'fork 坏标题 ack');
+        expect(ack.ok).toBe(false);
+        expect(ack.newOcSessionId).toBeUndefined();
+        expect(String(ack.message)).toContain('未找到唯一匹配');
+        expect(h.state.forks).toHaveLength(1);
+      } finally {
+        await h.cleanup();
+      }
+    });
+  }
+
+  it('fork-thread 丢回执时遇到多颗同形候选就拒绝猜 id', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] },
+        { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [] },
+      ]);
+      h.duplicateNextForkCandidate();
+      h.dropNextForkResponse();
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-ambiguous', sessionId: 'front-fork-ambiguous',
+        localThreadId: 'thread-fork-ambiguous', ocSessionId: oldSession,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-ambiguous', 'fork 多候选 ack');
+      expect(ack.ok).toBe(false);
+      expect(ack.newOcSessionId).toBeUndefined();
+      expect(String(ack.message)).toContain('多颗同形');
+      expect(h.state.forks).toHaveLength(1);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork-thread 丢回执时候选历史读取失败不得跳过并误选另一颗', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] },
+        { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [] },
+      ]);
+      h.duplicateNextForkCandidate();
+      h.failNextDuplicateCandidateRead();
+      h.dropNextForkResponse();
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-candidate-read-failed', sessionId: 'front-fork-candidate-read-failed',
+        localThreadId: 'thread-fork-candidate-read-failed', ocSessionId: oldSession,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-candidate-read-failed', 'fork 候选读取失败 ack');
+      expect(ack.ok).toBe(false);
+      expect(ack.newOcSessionId).toBeUndefined();
+      expect(String(ack.message)).toContain('候选会话历史读取失败 HTTP 500');
+      expect(h.state.forks).toHaveLength(1);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork-thread 恢复阶段越过绝对期限后不再发会话列表 HTTP', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] },
+        { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [] },
+      ]);
+      const listsBefore = h.state.requests.filter((r) => r.method === 'GET' && r.path === '/session').length;
+      h.dropNextForkResponse(true);
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-recovery-expired', sessionId: 'front-fork-recovery-expired',
+        localThreadId: 'thread-fork-recovery-expired', ocSessionId: oldSession,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-recovery-expired', 'fork 恢复过期 ack');
+      expect(ack.ok).toBe(false);
+      expect(ack.newOcSessionId).toBeUndefined();
+      expect(String(ack.message)).toContain('过期');
+      expect(h.state.forks).toHaveLength(1);
+      expect(h.state.requests.filter((r) => r.method === 'GET' && r.path === '/session')).toHaveLength(listsBefore + 1);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork-thread 只复制当前活跃历史、清 revert，且不恢复文件', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      const sentinel = path.join(h.cwd, 'fork-must-not-restore.txt');
+      fs.writeFileSync(sentinel, 'fork 后的工作树现文');
+      const source: OcHarnessMessage[] = [
+        { info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [{ id: 'p-u1', type: 'text', text: '第一问', messageID: 'u1', sessionID: oldSession }] },
+        { info: { id: 'a1', role: 'assistant', sessionID: oldSession }, parts: [{ id: 'p-a1', type: 'text', text: '第一答', messageID: 'a1', sessionID: oldSession }] },
+        { info: { id: 'u2', role: 'user', sessionID: oldSession }, parts: [{ id: 'p-u2', type: 'text', text: '已被 revert 的第二问', messageID: 'u2', sessionID: oldSession }] },
+        { info: { id: 'a2', role: 'assistant', sessionID: oldSession }, parts: [{ id: 'p-a2', type: 'text', text: '已被 revert 的第二答', messageID: 'a2', sessionID: oldSession }] },
+        { info: { id: 'u3', role: 'user', sessionID: oldSession }, parts: [{ id: 'p-u3', type: 'text', text: 'revert 后的第三问', messageID: 'u3', sessionID: oldSession }] },
+      ];
+      const before = JSON.parse(JSON.stringify(source)) as OcHarnessMessage[];
+      h.setMessages(oldSession, source);
+      h.setRevert(oldSession, 'u2');
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-thread-full', sessionId: 'front-fork-full',
+        localThreadId: 'thread-full', ocSessionId: oldSession,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-thread-full', '整会话 fork ack');
+      expect(ack).toMatchObject({
+        type: 'thread-fork-ack', requestId: 'fork-thread-full', sessionId: 'front-fork-full',
+        localThreadId: 'thread-full', ocSessionId: oldSession, newOcSessionId: expect.any(String),
+        ok: true, userMessageCount: 1,
+      });
+      expect(ack.message).toBeUndefined();
+      const newSession = ack.newOcSessionId!;
+      expect(newSession).not.toBe(oldSession);
+      expect(h.state.forks).toEqual([{
+        path: `/session/${oldSession}/fork`, body: { messageID: 'u2' }, newOcSessionId: newSession,
+      }]);
+
+      const activeSource = source.slice(0, 2);
+      const copied = h.state.messages.get(newSession)!;
+      expect(copied).toHaveLength(activeSource.length);
+      expect(new Set(copied.map((m) => m.info.id)).size).toBe(activeSource.length);
+      for (let i = 0; i < activeSource.length; i++) {
+        const original = activeSource[i]!;
+        const clone = copied[i]!;
+        expect(clone.info.role).toBe(original.info.role);
+        expect(clone.info.id).not.toBe(original.info.id);
+        expect(clone.info.sessionID).toBe(newSession);
+        expect(clone.parts).toHaveLength(original.parts?.length ?? 0);
+        for (let p = 0; p < (original.parts?.length ?? 0); p++) {
+          const oldPart = original.parts![p]!;
+          const newPart = clone.parts![p]!;
+          expect(newPart).toEqual({
+            ...oldPart, id: expect.any(String), messageID: clone.info.id, sessionID: newSession,
+          });
+          expect(newPart.id).not.toBe(oldPart.id);
+        }
+      }
+      const partIds = copied.flatMap((m) => (m.parts ?? []).map((p) => String(p.id)));
+      expect(new Set(partIds).size).toBe(partIds.length);
+      expect(h.state.messages.get(oldSession)).toEqual(before);
+
+      const forkedState = await fetch(`${h.baseUrl}/session/${newSession}`).then(async (r) => {
+        expect(r.status).toBe(200);
+        return r.json() as Promise<{ revert: unknown }>;
+      });
+      expect(forkedState.revert).toBeNull();
+      const ready = await prepareReady(h, 'front-fork-full-resume', 'resume', newSession, 'thread-full');
+      expect(ready).toMatchObject({ ocSessionId: newSession, resumed: true, userMessageCount: 1 });
+      expect(h.state.reverts).toHaveLength(0);
+      expect(h.state.requests.some((r) => /revert|restore/i.test(r.path))).toBe(false);
+      expect(fs.readFileSync(sentinel, 'utf8')).toBe('fork 后的工作树现文');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('delete-thread 成功回 ok:true，并确实删除会话与消息', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const ocSessionId = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.send({
+        cmd: 'delete-thread', requestId: 'delete-ok', sessionId: 'front-delete-ok',
+        localThreadId: 'thread-delete', ocSessionId,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-delete-ack' && ev.requestId === 'delete-ok', 'delete 成功 ack');
+      expect(ack).toMatchObject({
+        type: 'thread-delete-ack', requestId: 'delete-ok', sessionId: 'front-delete-ok',
+        localThreadId: 'thread-delete', ocSessionId, ok: true,
+      });
+      expect(ack.alreadyMissing).toBeUndefined();
+      expect(ack.message).toBeUndefined();
+      expect(h.state.requests).toContainEqual({ method: 'DELETE', path: `/session/${ocSessionId}`, body: undefined });
+      expect(h.state.sessions.some((s) => s.id === ocSessionId)).toBe(false);
+      expect(h.state.messages.has(ocSessionId)).toBe(false);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('delete-thread 回执丢失时复核 404 并落成功，不重复删本地', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const ocSessionId = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.dropNextDeleteResponse();
+      h.send({
+        cmd: 'delete-thread', requestId: 'delete-lost-ack', sessionId: 'front-delete-lost-ack',
+        localThreadId: 'thread-delete-lost-ack', ocSessionId,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-delete-ack' && ev.requestId === 'delete-lost-ack', 'delete 丢回执复核 ack');
+      expect(ack.ok).toBe(true);
+      expect(ack.alreadyMissing).toBeUndefined();
+      expect(h.state.sessions.some((s) => s.id === ocSessionId)).toBe(false);
+      expect(h.state.requests.filter((r) => r.method === 'DELETE' && r.path === `/session/${ocSessionId}`)).toHaveLength(1);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('delete-thread 恢复阶段越过绝对期限后不再发复核 HTTP', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const ocSessionId = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.dropNextDeleteResponse(true);
+      h.send({
+        cmd: 'delete-thread', requestId: 'delete-recovery-expired', sessionId: 'front-delete-recovery-expired',
+        localThreadId: 'thread-delete-recovery-expired', ocSessionId,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-delete-ack' && ev.requestId === 'delete-recovery-expired', 'delete 恢复过期 ack');
+      expect(ack.ok).toBe(false);
+      expect(String(ack.message)).toContain('过期');
+      expect(h.state.requests.filter((r) => r.method === 'GET' && r.path === `/session/${ocSessionId}`)).toHaveLength(1);
+      expect(h.state.requests.filter((r) => r.method === 'DELETE' && r.path === `/session/${ocSessionId}`)).toHaveLength(1);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('delete-thread 对缺失/重复删除回 ok:true＋alreadyMissing:true', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const ocSessionId = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      for (const requestId of ['delete-first', 'delete-again']) {
+        h.send({
+          cmd: 'delete-thread', requestId, sessionId: `front-${requestId}`,
+          localThreadId: 'thread-delete-again', ocSessionId,
+        });
+        await h.waitEvent((ev) => ev.type === 'thread-delete-ack' && ev.requestId === requestId, `${requestId} ack`);
+      }
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-delete-ack' && ev.requestId === 'delete-again', '重复 delete ack');
+      expect(ack).toMatchObject({
+        type: 'thread-delete-ack', requestId: 'delete-again', sessionId: 'front-delete-again',
+        localThreadId: 'thread-delete-again', ocSessionId, ok: true, alreadyMissing: true,
+      });
+      expect(ack.message).toBeUndefined();
+      expect(h.state.requests.filter((r) => r.method === 'DELETE' && r.path === `/session/${ocSessionId}`)).toHaveLength(1);
+      expect(h.state.requests.filter((r) => r.method === 'GET' && r.path === `/session/${ocSessionId}`)).toHaveLength(2);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('delete-thread 注入 500 时回 ok:false，绝不伪报成功且不删本地会话状态', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const ocSessionId = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      const before = h.state.messages.get(ocSessionId);
+      h.failNextDelete();
+      h.send({
+        cmd: 'delete-thread', requestId: 'delete-500', sessionId: 'front-delete-500',
+        localThreadId: 'thread-delete-500', ocSessionId,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-delete-ack' && ev.requestId === 'delete-500', 'delete 500 ack');
+      expect(ack).toMatchObject({
+        type: 'thread-delete-ack', requestId: 'delete-500', sessionId: 'front-delete-500',
+        localThreadId: 'thread-delete-500', ocSessionId,
+      });
+      expect(ack.ok).toBe(false);
+      expect(String(ack.message)).toContain('HTTP 500');
+      expect(String(ack.message)).toContain('injected delete failure');
+      expect(ack.alreadyMissing).toBeUndefined();
+      expect(h.state.sessions.some((s) => s.id === ocSessionId)).toBe(true);
+      expect(h.state.messages.get(ocSessionId)).toEqual(before);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('busy 时 fork-thread/delete-thread 都在被闸住的 prompt 前回 ok:false，且不发 HTTP', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const prepared = await prepareReady(h, 'front-thread-busy', 'new');
+      h.holdNextPrompt();
+      h.prompt('front-thread-busy', prepared.ocSessionId, '占住串行 HTTP 队列');
+      await h.waitHeldPrompt();
+      const forksBefore = h.state.forks.length;
+      const deletesBefore = h.state.requests.filter((r) => r.method === 'DELETE').length;
+      for (const cmd of ['fork-thread', 'delete-thread'] as const) {
+        const requestId = `${cmd}-busy`;
+        h.send({
+          cmd, requestId, sessionId: `front-${requestId}`,
+          localThreadId: `thread-${requestId}`, ocSessionId: prepared.ocSessionId,
+        });
+        const ack = await h.waitEvent((ev) => ev.type === (cmd === 'fork-thread' ? 'thread-fork-ack' : 'thread-delete-ack') && ev.requestId === requestId, `${cmd} busy ack`);
+        expect(ack).toMatchObject({
+          requestId, sessionId: `front-${requestId}`, localThreadId: `thread-${requestId}`,
+          ocSessionId: prepared.ocSessionId,
+        });
+        expect(ack.ok).toBe(false);
+        expect(String(ack.message)).toContain('上一轮还没结束');
+        expect(ack.newOcSessionId).toBeUndefined();
+        expect(ack.alreadyMissing).toBeUndefined();
+      }
+      expect(h.state.forks).toHaveLength(forksBefore);
+      expect(h.state.requests.filter((r) => r.method === 'DELETE')).toHaveLength(deletesBefore);
+    } finally {
+      h.releasePrompt();
+      await h.cleanup();
+    }
+  });
+
+  for (const cmd of ['fork-thread', 'delete-thread'] as const) {
+    it(`${cmd} 拒绝跨工程会话，fork/delete HTTP 一颗都不发`, async () => {
+      const h = await startSidecarHarness();
+      try {
+        const other = h.state.sessions.find((s) => s.directory !== h.cwd)!;
+        const requestId = `${cmd}-cross-root`;
+        h.send({
+          cmd, requestId, sessionId: `front-${requestId}`,
+          localThreadId: `thread-${requestId}`, ocSessionId: other.id,
+        });
+        const ack = await h.waitEvent((ev) => ev.type === (cmd === 'fork-thread' ? 'thread-fork-ack' : 'thread-delete-ack') && ev.requestId === requestId, `${cmd} 跨根 ack`);
+        expect(ack.ok).toBe(false);
+        expect(String(ack.message)).toContain('目录');
+        expect(h.state.forks).toHaveLength(0);
+        expect(h.state.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
+        expect(h.state.sessions.some((s) => s.id === other.id)).toBe(true);
+      } finally {
+        await h.cleanup();
+      }
+    });
+  }
+
+  for (const cmd of ['fork-thread', 'delete-thread'] as const) {
+    it(`${cmd} 排队超过绝对期限后拒绝迟到执行`, async () => {
+      const h = await startSidecarHarness();
+      try {
+        const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+        h.setMessages(oldSession, [{ info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] }]);
+        h.holdNextFork();
+        h.send({
+          cmd: 'fork', sessionId: 'front-queue-boundary', localThreadId: 'thread-queue-boundary',
+          ocSessionId: oldSession, userOrdinal: 1,
+        });
+        await h.waitHeldFork();
+        const requestId = `${cmd}-queued-expired`;
+        h.send({
+          cmd, requestId, sessionId: `front-${requestId}`,
+          localThreadId: `thread-${requestId}`, ocSessionId: oldSession,
+        });
+        h.setClock(25_000);
+        h.releaseFork();
+        await h.waitEvent((ev) => ev.type === 'branched' && ev.sessionId === 'front-queue-boundary', '前一颗边界 fork 落定');
+        const ack = await h.waitEvent((ev) => ev.type === (cmd === 'fork-thread' ? 'thread-fork-ack' : 'thread-delete-ack') && ev.requestId === requestId, `${cmd} 过期 ack`);
+        expect(ack.ok).toBe(false);
+        expect(String(ack.message)).toMatch(/超时|过期/);
+        expect(h.state.forks).toHaveLength(1);
+        expect(h.state.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
+      } finally {
+        h.releaseFork();
+        await h.cleanup();
+      }
+    });
+  }
+
+  it('mutation 在途时新 prepare/prompt 当场拒绝，不排到 mutation 后面', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [{ info: { id: 'u1', role: 'user', sessionID: oldSession }, parts: [] }]);
+      h.holdNextFork();
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-in-flight', sessionId: 'front-fork-in-flight',
+        localThreadId: 'thread-fork-in-flight', ocSessionId: oldSession,
+      });
+      await h.waitHeldFork();
+      const createsBefore = h.state.requests.filter((r) => r.method === 'POST' && r.path === '/session').length;
+      h.prepare('front-blocked', 'new');
+      h.prompt('front-blocked', 'oc-blocked', '不应排队');
+      await delay(100);
+      const blocked = h.events.filter((ev) => ev.type === 'error' && ev.sessionId === 'front-blocked');
+      expect(blocked).toHaveLength(2);
+      expect(blocked.every((ev) => String(ev.message).includes('上一轮还没结束'))).toBe(true);
+      expect(h.state.requests.filter((r) => r.method === 'POST' && r.path === '/session')).toHaveLength(createsBefore);
+      h.releaseFork();
+      await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-in-flight', '在途 fork ack');
+    } finally {
+      h.releaseFork();
+      await h.cleanup();
+    }
+  });
+
+  it('mutation 缺少绝对期限时拒绝且不发 HTTP', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.send({
+        cmd: 'fork-thread', requestId: 'fork-no-deadline', sessionId: 'front-fork-no-deadline',
+        localThreadId: 'thread-fork-no-deadline', ocSessionId: oldSession, deadlineAt: 0,
+      });
+      const ack = await h.waitEvent((ev) => ev.type === 'thread-fork-ack' && ev.requestId === 'fork-no-deadline', '缺期限 fork ack');
+      expect(ack.ok).toBe(false);
+      expect(String(ack.message)).toContain('deadlineAt');
+      expect(h.state.forks).toHaveLength(0);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  for (const cmd of ['fork-thread', 'delete-thread'] as const) {
+    it(`${cmd} 缺少 requestId/sessionId/localThreadId/ocSessionId 时逐项拒绝且不发 HTTP`, async () => {
+      const h = await startSidecarHarness();
+      try {
+        const ocSessionId = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+        const ackType = cmd === 'fork-thread' ? 'thread-fork-ack' : 'thread-delete-ack';
+        const fields = ['requestId', 'sessionId', 'localThreadId', 'ocSessionId'] as const;
+        const acks: SidecarIoEvent[] = [];
+        for (const field of fields) {
+          const marker = `${cmd}-missing-${field}`;
+          const identity: Record<string, string> = {
+            requestId: marker, sessionId: `front-${marker}`,
+            localThreadId: `thread-${marker}`, ocSessionId,
+          };
+          delete identity[field];
+          h.send({ cmd, ...identity });
+          const ack = await h.waitEvent((ev) => ev.type === ackType && (
+            (identity.sessionId !== undefined && ev.sessionId === identity.sessionId)
+            || (identity.localThreadId !== undefined && ev.localThreadId === identity.localThreadId)
+          ), `${marker} 被拒`);
+          expect(ack).toMatchObject({
+            type: ackType,
+            ...Object.fromEntries(fields.map((key) => [key, identity[key] ?? ''])),
+          });
+          expect(ack.ok).toBe(false);
+          expect(ack.newOcSessionId).toBeUndefined();
+          expect(ack.alreadyMissing).toBeUndefined();
+          acks.push(ack);
+        }
+        expect(acks.map((ack) => ack.message)).toEqual(fields.map((field) => expect.stringContaining(field)));
+        expect(h.state.forks).toHaveLength(0);
+        expect(h.state.requests.filter((r) => r.method === 'DELETE')).toHaveLength(0);
+      } finally {
+        await h.cleanup();
+      }
+    });
+  }
+});
+
 describe('按轮模型会话隔离（真实 sidecar IO）', () => {
+  it('resume 时按 session.revert 边界计数，撤销消息不抬高下一颗检查点序号', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const startup = h.events.find((ev) => ev.type === 'ready')!;
+      h.setMessages(startup.ocSession!, [
+        { info: { id: 'msg-u1', role: 'user' }, parts: [] },
+        { info: { id: 'msg-a1', role: 'assistant' }, parts: [] },
+        { info: { id: 'msg-u2', role: 'user' }, parts: [] },
+        { info: { id: 'msg-a2', role: 'assistant' }, parts: [] },
+      ]);
+      h.setRevert(startup.ocSession!, 'msg-u2');
+      const ready = await prepareReady(h, 'front-after-revert', 'resume', startup.ocSession);
+      expect(ready).toMatchObject({ ocSessionId: startup.ocSession, resumed: true, userMessageCount: 1 });
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork 严格排除目标用户消息，身份字段完整，resume 新会话从 ordinal-1 计数', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user' }, parts: [] },
+        { info: { id: 'a1', role: 'assistant' }, parts: [] },
+        { info: { id: 'u2', role: 'user' }, parts: [] },
+        { info: { id: 'a2', role: 'assistant' }, parts: [] },
+        { info: { id: 'u3', role: 'user' }, parts: [] },
+      ]);
+      h.send({
+        cmd: 'fork', sessionId: 'branch-request-1', localThreadId: 'thread-source',
+        ocSessionId: oldSession, userOrdinal: 2,
+      });
+      const branched = await h.waitEvent((ev) => ev.type === 'branched' && ev.sessionId === 'branch-request-1', 'fork branched');
+      expect(branched.newOcSessionId).toBeTruthy();
+      const newSession = branched.newOcSessionId!;
+      expect(newSession).not.toBe(oldSession);
+      expect(branched).toEqual({
+        type: 'branched', sessionId: 'branch-request-1', localThreadId: 'thread-source',
+        ocSessionId: oldSession, newOcSessionId: newSession, userOrdinal: 2,
+      });
+      expect(h.state.forks).toEqual([{
+        path: `/session/${oldSession}/fork`, body: { messageID: 'u2' }, newOcSessionId: newSession,
+      }]);
+      const copied = h.state.messages.get(newSession)! as Array<{ info: { id: string; role: string } }>;
+      expect(copied.map((m) => m.info.role)).toEqual(['user', 'assistant']);
+      expect(copied.every((m) => m.info.id.startsWith(`msg-${newSession}-`))).toBe(true);
+      expect(copied.some((m) => m.info.id === 'u2')).toBe(false);
+      expect(h.state.reverts).toHaveLength(0);
+
+      const ready = await prepareReady(h, 'branch-resume', 'resume', newSession, 'thread-source');
+      expect(ready).toMatchObject({ ocSessionId: newSession, resumed: true, userMessageCount: 1 });
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork 只从 revert 边界之前取活跃历史；边界后的第 N 条用户消息不能被选中', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user' }, parts: [] },
+        { info: { id: 'a1', role: 'assistant' }, parts: [] },
+        { info: { id: 'u2', role: 'user' }, parts: [] },
+        { info: { id: 'a2', role: 'assistant' }, parts: [] },
+        { info: { id: 'u3', role: 'user' }, parts: [] },
+      ]);
+      h.setRevert(oldSession, 'u2');
+      h.send({
+        cmd: 'fork', sessionId: 'branch-revert-missing', localThreadId: 'thread-source',
+        ocSessionId: oldSession, userOrdinal: 2,
+      });
+      const missing = await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'branch-revert-missing', '撤销后的目标被拒');
+      expect(missing).toMatchObject({ context: 'branch', localThreadId: 'thread-source', ocSessionId: oldSession, userOrdinal: 2 });
+      expect(String(missing.message)).toContain('第 2 条活跃用户消息');
+      expect(h.state.forks).toHaveLength(0);
+
+      h.send({
+        cmd: 'fork', sessionId: 'branch-revert-ok', localThreadId: 'thread-source',
+        ocSessionId: oldSession, userOrdinal: 1,
+      });
+      const branched = await h.waitEvent((ev) => ev.type === 'branched' && ev.sessionId === 'branch-revert-ok', '边界前 fork');
+      expect(h.state.forks[0]?.body).toEqual({ messageID: 'u1' });
+      expect(h.state.messages.get(branched.newOcSessionId!)).toEqual([]);
+      const ready = await prepareReady(h, 'branch-revert-resume', 'resume', branched.newOcSessionId);
+      expect(ready.userMessageCount).toBe(0);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('fork 拒绝非法序号、缺失身份与读不到的历史，错误仍带完整身份字段', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const oldSession = h.events.find((ev) => ev.type === 'ready')!.ocSession!;
+      h.setMessages(oldSession, [
+        { info: { id: 'u1', role: 'user' }, parts: [] },
+        { info: { id: 'u2', role: 'user' }, parts: [] },
+      ]);
+      for (const ordinal of [0, 3]) {
+        h.send({
+          cmd: 'fork', sessionId: `branch-bad-${ordinal}`, localThreadId: 'thread-source',
+          ocSessionId: oldSession, userOrdinal: ordinal,
+        });
+        const error = await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === `branch-bad-${ordinal}`, '非法序号被拒');
+        expect(error).toMatchObject({
+          context: 'branch', sessionId: `branch-bad-${ordinal}`, localThreadId: 'thread-source',
+          ocSessionId: oldSession, userOrdinal: ordinal,
+        });
+      }
+      h.send({ cmd: 'fork', sessionId: 'branch-no-thread', ocSessionId: oldSession, userOrdinal: 1 });
+      const noThread = await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'branch-no-thread', '缺失 localThreadId 被拒');
+      expect(noThread).toMatchObject({ context: 'branch', localThreadId: '', ocSessionId: oldSession, userOrdinal: 1 });
+      expect(String(noThread.message)).toContain('localThreadId');
+
+      h.send({
+        cmd: 'fork', sessionId: 'branch-no-history', localThreadId: 'thread-source',
+        ocSessionId: 'oc-missing', userOrdinal: 1,
+      });
+      const noHistory = await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'branch-no-history', '历史不可用被拒');
+      expect(noHistory).toMatchObject({
+        context: 'branch', localThreadId: 'thread-source', ocSessionId: 'oc-missing', userOrdinal: 1,
+      });
+      expect(String(noHistory.message)).toContain('读会话状态失败 HTTP 404');
+      expect(h.state.forks).toHaveLength(0);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('run busy 时 fork 当场拒绝，不切历史、不 revert、不排队', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const prepared = await prepareReady(h, 'front-running', 'new');
+      h.setMessages(prepared.ocSessionId, [
+        { info: { id: 'u1', role: 'user' }, parts: [] },
+        { info: { id: 'u2', role: 'user' }, parts: [] },
+      ]);
+      h.send({
+        cmd: 'fork', sessionId: 'branch-busy', localThreadId: 'thread-source',
+        ocSessionId: prepared.ocSessionId, userOrdinal: 1,
+      });
+      const error = await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'branch-busy', 'busy fork 被拒');
+      expect(error).toMatchObject({
+        context: 'branch', sessionId: 'branch-busy', localThreadId: 'thread-source',
+        ocSessionId: prepared.ocSessionId, userOrdinal: 1,
+      });
+      expect(String(error.message)).toContain('上一轮还没结束');
+      expect(h.state.forks).toHaveLength(0);
+      expect(h.state.reverts).toHaveLength(0);
+    } finally {
+      await h.cleanup();
+    }
+  });
+
   it('new/resume/latest 与 A/B/A 各走各会话；prompt 必须先匹配 prepare', async () => {
     const h = await startSidecarHarness();
     try {
@@ -1588,6 +2508,39 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       await prepareReady(h, 'front-b', 'new');
     } finally {
       h.releasePrompt();
+      await h.cleanup();
+    }
+  });
+
+  /// R577／真机闭环压测实锤：模型调要点头的工具时，审批卡挂着等人手＝server 一发事件都不发。
+  /// 旧形在这 120s 到点先把在途请求 abort，再 `rejectPendingPermissions` **替用户把那张卡拒了**
+  /// ——现场真形：GLM 请求 fs.writeTextFile 写 p101-soak/bitmix.v，卡浮着没人来得及点，看门狗
+  /// 判死→拒卡→文件没落盘，用户随后点的「允许」是一颗已收尸的卡。整条 HITL 闭环断在这颗上。
+  /// 钉三件：① 挂起审批期间⛔ 判死⛔ abort（两倍窗也不）；② 用户真答之后静默判死这一维必须回来
+  /// （豁免≠无界挂死）；③ 卡照旧上屏（⛔ 靠吞卡"解决"）。
+  it('R577：挂起审批＝等人手，⛔ 算看门狗的「没有进展」；答完判死照旧恢复', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-hitl', 'new');
+      h.prompt('front-hitl', a.ocSessionId!, '要审批的一轮');
+      await waitFor(() => h.state.prompts.length === 1, 'prompt 到达 server');
+
+      h.inject(roundApproval(a.ocSessionId!, 'perm-hitl'));
+      await h.waitEvent((ev) => ev.type === 'approval' && ev.approvalId === 'perm-hitl', '审批卡上屏');
+
+      h.setClock(120_000);
+      await delay(60);
+      h.setClock(240_000);
+      await delay(60);
+      expect(h.events.filter((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展')), '等人手期间⛔ 判死').toHaveLength(0);
+      expect(h.state.aborts, '等人手期间⛔ abort 在途请求').toEqual([]);
+
+      await h.send({ cmd: 'permission', permissionId: 'perm-hitl', response: 'once', ocSessionId: a.ocSessionId });
+      await waitFor(() => h.state.permissionReplies.some((r) => r.path.includes('perm-hitl')), '用户点头落到 server');
+      h.setClock(360_000);
+      await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-hitl' && String(ev.message).includes('120 秒没有进展'), '答完之后静默判死恢复');
+      await waitFor(() => h.state.aborts.includes(`/session/${a.ocSessionId}/abort`), '恢复后真的去 abort');
+    } finally {
       await h.cleanup();
     }
   });
