@@ -1154,7 +1154,10 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           placeholder={noHost ? t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。') : t('问点什么，或让它改代码…')}
           style={{ flex: '1 1 140px', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />
+        {/* R582：补一颗 data 钩子——真窗实测 20 颗可见钮里**只有这颗没有**（`停止` 有 `data-workbench-ai-stop`），
+            于是台架与测试只能按中文文本「发送」认它＝换 en 壳（`t('发送')`）必失效。纯钩子，⛔ 动形状与文案。 */}
         <ComposerPrimitive.Send
+          data-workbench-ai-send=""
           disabled={noHost || !canSend}
           style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)' }}
         >

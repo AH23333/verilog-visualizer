@@ -354,6 +354,11 @@
       "file": "src-tauri/src/protocol.rs",
       "anchor": "celltype 允 0/1 颗",
       "reason": "同 toolsDomain 那颗：H3 闸条件＋「在册」＝用法分类（两壳同句）"
+    },
+    {
+      "file": "src/app/AIPanel.tsx",
+      "anchor": "真窗实测 20 颗可见钮里**只有这颗没有**",
+      "reason": "R582 真窗现场读数（`tests/p101-ai-closure-real-gate.cjs eval`：AI 面板 20 颗可见钮里唯一没挂 data 钩子的＝发送那颗）——历史现场陈述、⛔ 主人现算值（面板钮颗数随会话状态浮动，没有可直算的主人）；本批已随句补 `data-workbench-ai-send`，同批复验读数＝面板内无钩子钮 0 颗。改这句注释要连着改名册（那颗死条目守卫会咬）。"
     }
   ]
 }
