@@ -50,6 +50,10 @@ describe('menuKeys ②：ContextMenu 接线钉', () => {
     expect(cm).toContain('e.preventDefault();');
   });
   it('关＝焦点还给打开前的元素（还在才还——已卸载＝算了）', () => {
-    expect(cm).toContain('if (prev && document.contains(prev)) prev.focus();');
+    // R587 随动改口：还焦点带 preventScroll＝⛔ 关菜单那一拍顺手把宿主（树/画布）滚一段。
+    // ⚠ 同文件那颗 ↑↓ 走项臂（`btns[next].focus()`）**照旧不加**——菜单本体 overflowY:auto，
+    //   加了就选不见长菜单下面的项（这条取舍由 tests/unit/floatPlacement.test.ts ③ 钉住）。
+    expect(cm).toContain('if (prev && document.contains(prev)) prev.focus({ preventScroll: true });');
+    expect(cm, '↑↓ 走项那臂必须保留自滚能力').toContain('btns[next].focus();');
   });
 });

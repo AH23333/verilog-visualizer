@@ -1171,9 +1171,13 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(seg, 'abort 支找不到了（adapter 结构变了要同步本闸）').toBeTruthy();
     expect(seg, 'abort 支没结算在途卡＝僵尸「运行中…」（vv-interrupt ①② 实锤的那颗）').toContain('p.result === undefined');
     expect(seg, '结算必须**就地**（显式可变视图——换新元素＝已交付的旧对象照挂）').toContain('const w = p as { result?: unknown; isPreliminary?: boolean };');
-    // 与收口防御同一句话（⛔ 第二份文案）：两处各一次，全档恰两颗
-    const n = panel.split("'这一轮在结果回来前就结束了。'").length - 1;
-    expect(n, '结算句该恰好两颗（abort 支＋收口防御）——第三处＝文案分家').toBe(2);
+    // 三条收场路各一份同句：abort 的普通在途卡、真杀成的未答审批卡、正常收口防御。
+    const sentence = "'这一轮在结果回来前就结束了。'";
+    const n = panel.split(sentence).length - 1;
+    expect(n, '结算句该恰好三颗（abort 在途卡＋真杀审批卡＋正常收口防御）').toBe(3);
+    expect(seg.split(sentence).length - 1, 'abort 支恰两颗：普通在途卡与真杀后的未答审批卡').toBe(2);
+    const settledSeg = panel.split('await done;')[1]?.split("if (parts.length === 0)")[0] ?? '';
+    expect(settledSeg.split(sentence).length - 1, '正常收口恰一颗：没等到结果的在途卡').toBe(1);
     // 死亡旗（同日②实锤）：settled/abort 后迟发事件不收——垂死进程/管道缓冲的迟发 tool_use 落进共享
     // parts＝没人再折＝新僵尸卡。钉：onEvent 进门先问旗、两条死路都立旗（abort 支＋run 的 then）。
     expect(panel, 'onEvent 没查死亡旗（迟发事件照收＝新僵尸卡的产线）').toContain('if (dead) return;');
@@ -2737,12 +2741,23 @@ describe('R466：交互四修（⑨注释拖动关编辑・⑩菜单定位/翻�
     expect(cm, '包含块原点 y').toContain('const cbDy = r.top - y;');
     expect(cm, '布局尺寸量法（offsetWidth ⛔ 受 transform 污染的 rect）').toContain('el.offsetWidth');
     // 翻转：右溢出→翻到光标左侧；下溢出→翻到光标上方；翻完夹回视口。
-    expect(cm, '右溢出翻转（VS Code 同款）').toContain('const vx = (x + w <= W - 8) ? x : Math.max(8, Math.min(x, W - w - 8));');
-    expect(cm, '下溢出翻转').toContain('const vy = (y + h <= H - 8) ? y : Math.max(8, Math.min(y, H - h - 8));');
+    // R587 随动改口：翻转/夹紧本体搬进 `floatPlacement`（边界＝**包含块 ∩ 视口**）。那颗「按视口独判」的算式
+    // 是本案真缺陷——桌面壳里包含块（`.ide-panel-host`，contain:layout）比视口窄一整列侧栏＋一整列坞格，
+    // 视口判「装得下」而盒右缘 1600 已越 ⇒ 出界 190px＝面板凭空可滚（画布被卷走）＋被隔壁坞格盖住。
+    expect(cm, '翻转/夹紧交给 floatPlacement（同一事实⛔ 两份账）').toContain('placeFloating(');
+    expect(cm, '边界主人＝实测出来的那颗包含块').toContain('containingBlockSizeOf(');
+    expect(cm.includes('const vy = (y + h <= H - 8)'), '「按视口独判」的旧算式必须退役（R587 立案证据）').toBe(false);
     // 落位换算：视口期望位 − 包含块原点（无 contain 祖先＝0＝普通 fixed 照旧）。
-    expect(cm, '视口系→包含块系换算').toContain('left: vx - cbDx, top: vy - cbDy');
+    expect(cm, '视口系→包含块系换算（原点仍吃实测 cbDx/cbDy，⛔ 换第二套坐标）').toContain('left: placed.left - cbDx, top: placed.top - cbDy');
     // 入场动画的 transform 会污染测量——量完放行。
     expect(cm, '测量期压掉入场动画').toContain("el.style.animation = 'none';");
+    // 定位后的自动聚焦可能把菜单滚回内容原点；先把焦点移进已定位菜单，再带 preventScroll 放行。
+    const geometry = cm.slice(cm.indexOf('useLayoutEffect(() => {'), cm.indexOf('}, [x, y]);') + '}, [x, y]);'.length);
+    const focusGuard = geometry.indexOf('focused && el.contains(focused)');
+    const preventScrollFocus = geometry.indexOf("?.focus({ preventScroll: true });");
+    expect(focusGuard, '定位后先把焦点移进菜单（layout effect 内先聚焦再测量）').toBeGreaterThan(-1);
+    expect(preventScrollFocus, '聚焦禁止滚动（⛔ 把已换算的 left 卷回面板内容原点）').toBeGreaterThan(focusGuard);
+    expect(cm, '原自动聚焦/焦点还原链仍在（R587：这两臂一律带 preventScroll＝⛔ 让聚焦顺手把宿主滚一段）').toContain("(root.querySelector('input') ?? root.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });");
     // 键盘面（a11yKeyboard 钉过的接线）随定位重写仍在。
     expect(cm, '菜单键盘链仍在（menuKeys 同吃）').toContain("document.addEventListener('keydown', onNav);");
   });
