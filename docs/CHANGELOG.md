@@ -9,6 +9,22 @@
 
 ---
 
+## [R605] — 2026-11-29
+
+**#45 线程弹层族矮坞成色普查＋帽改吃坞现高（AI 面板段）・五发幕形・真红一刀**
+
+- **立案**：读全 AiThreadSwitcher 源——四颗弹层（menu/mutation/rename/search）全吃**固定** `maxHeight: 280`＋`top: 30`；R594 后矮坞档坞高仅 207＝帽比坞还高＝理论越界，R591 当时只量了「菜单两颗项」的静息形＝护栏形没吃过矮坞考卷。
+- **一发**（`r605-pop.out.log`）：1440×300 四颗同量＝menu 66/mutation 95/rename 101/search 75 **全 reach=true**（固有高＜坞余量＝帽根本没吃）；480×300 档 **dock:null**＝坞自己不在（#33 待拍段的现场字据，⛔ 本批越界修）。真红藏在「会话多到列表撑满 280」的形——本窗只有默认一颗。
+- **二发作废**（幕学家法入账）：SEED 想直接灌 localStorage＝**方向错**——threadStore 的 `rootOf()` 拿 bridgeStatus 的 live root 对账（伪造 key `vv-ai-thread::<工程>` 根本读不进），且真键形是 `vv-ai-thread[:id]`＋`vv-ai-threads`（v2 索引）；幕面读到 `no-index`＝腿败，如实作废。改走 **UI 造线程**（createThread 逐颗带 settle＝落真 root＋索引自排）。
+- **三发**（`r605-cap3.out.log`）：造满 12 颗→1920×300 开 search＝**真红坐实**：`box=[1622,104,280,280]`、`pastBottom=+106`、结果层滚到底 `stAfter=106・lastBottom=378 ＞ dockBottom=278・reach=false`。这颗与 R604「帽内滚可达＝非红」**不同形**：滚动容器本体下半截住在 `.ide-ai-dock{overflow:hidden}` 的裁区里＝内滚救不回被裁的像素。
+- **修法**（`b3304d8`）：`aiPanelFit.ts` 新增 `AI_PANEL_POP_MAX 280 / AI_PANEL_POP_INSET 35 / AI_PANEL_POP_FLOOR 120`＋`popMaxHeight = max(FLOOR, min(MAX, dockH − INSET))`（高窗算下来＝280 **同值**・量不到＝null 吃兜底）；AIPanel var map 下发 `--ai-pop-max`；四颗帽字面并轨 `'var(--ai-pop-max, 280)'`＝一个主人一条链（接 R594 的 dockH ResizeObserver）。R591 注释同步改脸（⛔ 留「280 护栏」的过期陈述）。
+- **post 首跑空幕入账**：三发原幕复跑读数**逐字同修前**＝忘 `vite build`——真窗吃 dist 快照，⛔ 拿旧 bundle 的 post 当验过。补 build 后重跑（`r605-cap3-post2.out.log`）：`box 高 280→172・pastBottom +106→−2・lastBottom 270≤278・reach=true` ✅。
+- **零回归档**（`r605-tall2.out.log`）：1920×1152 同幕＝`popVar:'280px'・box=[1628,109,280,280]・reach=true`＝与修前逐字同值 ✅。
+- **钉**（`d2cc71a`）：`tests/unit/r605PopCap.test.ts` 新档九案（A 纯函数表：207→172・高窗同值・null 兜底・地板封底・触发线两侧连续；B 接线：四颗切片各认脸吃 var・var map 字面・反向钉 `maxHeight: 280,` 行内⛔ 残留）＋`narrowWindowFit.test.ts` 的 R591 帽字面随动（两颗同为我的档）。
+- **四件套**：vitest 全量 **317 档／3836 案＝唯一红 i18n F3**（known 满载假红：超时 5000ms・单跑复看 **27 案 2.64s 全绿**＝⛔ 改别人文件、如实入账）；`cargo test --bin verilog-visualizer` **566/0f/1i**；根 `tsc --noEmit` rc=0；`vite build` rc=0（post 幕吃新 dist）；extension tsc＋esbuild 双 rc=0（回归门照跑・⛔ 动扩展面）。
+- **仍开着**：① 480×300 档 dock:null（窄窗坞自身）＝#33 待拍段，字据已挂；② R604 账①（notice 1440 档 transient 真形）照旧欠（本批 AI 段未碰）；③ R603 账①（助手真回代码块的现场形）照旧欠；④ i18n F3 的 30s 预算欠账＝#29（qoder 归属）照旧。
+
+
 ## [R604] — 2026-11-29
 
 **#44 R597 顶底两条矮窗竖向普查（R603 账④）・三发幕形・零修码＝正确裁决**
