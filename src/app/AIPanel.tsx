@@ -822,9 +822,15 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
   );
 }
 
+/** R603／#43（真窗 r603-flow3 案·240 档）：这颗原来⛔ 带 overflowWrap——用户打一行 270 字
+ *  连续长 token（`inline code` 落 white-space:pre・行不可折），整条越气泡右缘被 Viewport
+ *  裁没＝肉眼不可达（抄得到但看不见）。overflow-wrap 是继承属性：落这颗＝内部 code/span
+ *  全吃到，长串在气泡内任意点折行。助手侧不吃这刀（markdownContainerProps 自有
+ *  overflowWrap:anywhere・代码块走 pre overflowX:auto 横滚＝R599 豁免家法形⛔ 动）。 */
 const userRowStyle: React.CSSProperties = {
   margin: '10px 0 2px', alignSelf: 'flex-end', maxWidth: '88%',
   background: 'var(--ide-list-inactive-sel)', borderRadius: '4px 10px 10px 10px', padding: '5px 11px', fontSize: 12.5,
+  overflowWrap: 'anywhere',
 };
 const assistantRowStyle: React.CSSProperties = { margin: '2px 0 10px', alignSelf: 'flex-start', maxWidth: '100%' };
 const runningHintStyle: React.CSSProperties = { color: 'var(--ide-chrome-muted)', fontSize: 12.5 };
