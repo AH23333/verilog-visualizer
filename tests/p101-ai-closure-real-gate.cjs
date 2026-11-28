@@ -69,7 +69,7 @@ const http = require('node:http');
 const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
-const { clickSelector } = require('./_liveUi.cjs');
+const { clickSelector, clickText, rightClickSelector } = require('./_liveUi.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
@@ -732,6 +732,27 @@ async function runScript(argv) {
         fs.writeFileSync(path.resolve(ROOT, step.shot), Buffer.from(image.data, 'base64'));
         browser.ws.close();
         results.push({ label: step.label, kind: 'shot', file: step.shot, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.clickText) {
+        // R587：真点浮层菜单项（按文本，⛔ nth-of-type 赌位置／⛔ 合成 click）——落不下去就抛错。
+        const got = await clickText(browser, step.clickText, step.within || 'body');
+        await sleep(step.settle || 500);
+        const after = step.read ? await browser.evalExpr(step.read) : null;
+        browser.ws.close();
+        results.push({ label: step.label, kind: 'clickText', text: got.text, rect: got.rect, at: [Math.round(got.x), Math.round(got.y)], after, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.rclick) {
+        // R587：真右键一发（按下与抬起**同点**）——沙盒画布那颗右键身兼两职（右拖＝平移、原位＝弹菜单），
+        // 旧台架只有左键＝这一维量不到。anchor='right'＋dx＝贴右缘内缩 dx 像素（用户报的正是画布**右侧**）。
+        const box = await rightClickSelector(browser, step.rclick, { dx: Number(step.dx || 0), dy: Number(step.dy || 0), anchor: step.anchor || 'center' });
+        await sleep(step.settle || 600);
+        const after = step.read ? await browser.evalExpr(step.read) : null;
+        browser.ws.close();
+        results.push({ label: step.label, kind: 'rclick', selector: step.rclick, at: box, after, elapsedMs: Date.now() - t0 });
         console.log(JSON.stringify(sanitizeValue(results.at(-1))));
         continue;
       }
