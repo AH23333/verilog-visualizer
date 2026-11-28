@@ -9,6 +9,31 @@
 
 ---
 
+## [R600] — 2026-11-29 沙盒横幅堆矮窗越宿主（#40：R595 仍开着③ 翻案＋真身另立＋maxHeight 帽）
+
+- **R595「仍开着③」翻案**：那颗登记的「cycle 480 档容器高 215 超 277 高宿主下缘」＝**量错宿主**——
+  239×277 是 canvas-notice 的父（CanvasApp 的），banner-stack 真 offsetParent 现幕读得
+  `[277,203,203,927]`（`.tmpbuild/r600-stack2.out.log`）＝480 档堆底 426 ≪ 宿主底 1130 **不越界**；
+  「⛔ 照登记名想当然」家法回照自身批（R594 模型名翻案同款）。
+- **真身另立＝矮窗档**：1440×300 现场（`.tmpbuild/r600-stack3.out.log`）宿主被压到 612×96，堆
+  `[637,190,514,92]` 底越宿主下缘＋宿主 `overflow:hidden`＝「写全配置」条底被切＝真红在册。
+  修＝堆容器补 `maxHeight:'calc(100% - 12px)'+overflowY:'auto'`（R597 家法·吃宿主比例⛔ 固定 px）：
+  post 1440×300 堆高 84＝帽顶生效、条宽 514→508＝滚动条让位、底 274≤宿主 278＝全条滚达；
+  post 480×1152 与 1920 档读数与修前**逐字相同**＝装得下时帽⛔ 干预（零回归，
+  `.tmpbuild/r600-stack2-post/r600-stack3-post.out.log`）。图 `r600-480.png`（base）・post 覆写。
+- 码＝`src/components/SandboxCanvas.tsx` 堆行两拍＋注释（整档 add 前 `git status` 复看＝干净）。
+- 钉＝`tests/unit/r600BannerStackScrollCap.test.ts` 四案（取段锚吃 JSX 属性形 `data-sb-banner-stack
+  style={{`＝R595 撞注释教训沿用；v4 反向钉 R595 换代钉不被本批吃掉＋旧错位字面清场仍在）。
+- 验证（四件套串行）：vitest 全量 **313 档／3815 案／0 红**（`.tmpbuild/r600-vitest-full.out.log`
+  35.20s·基线＋1 档＋4 案）；cargo **566 passed／0 failed／1 ignored**（41.01s·PATH 带 Git\bin＝
+  R597 假红口径照用）；根 `tsc --noEmit` rc=0；`vite build` rc=0（post 幕即吃新 dist）；
+  extension tsc＋esbuild 双 rc=0（回归门，⛔ 因此动扩展码）；随动闸：同族三档单跑 30 案全绿＋
+  selfClaims 新行扫描 hits=0。
+- 仍开着（⛔ 谎称收口）：① #37 宿主解析语义待拍；② #33 开坞三选一待拍；③ doc-empty-guide 条
+  ⛔ 进堆（在册独立颗）＝其矮窗形状⛔ 本幕量过（cycle 幕里它不在场）；④ 三兄弟同场（红+蓝+橙）
+  极端组合的堆内滚动只量了双条在场档。
+
+
 ## [R599] — 2026-11-29 AI 坞窄档「竖排/自裁/钮胀」真行盒普查（#39）：零修码·字据入账
 
 - 本批＝R598 判据盲区的补普查（R598 只量「元素越出坞界」＝元素老实待在坞内但被压成
