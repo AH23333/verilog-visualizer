@@ -9,6 +9,22 @@
 
 ---
 
+## [R596] — 2026-11-29 任务板 #34：沙盒工具条窄段竖排＋顶爆画布（wrap＋固有宽＋高度帽三件）
+
+- **起手与归属**：HEAD `8e6ff1a`（R595 ③），未 push 66。本批三笔＝码 `82455fe`・钉 ``efb7f48``・台账 `（本笔）`。⛔ push；qoder 未提交集⛔ 碰（本批动的 `SandboxToolbar.tsx`／`r596ToolbarFit.test.ts` 复看过干净）。01:41 裁决照旧有效＝⛔ 扩展面、待拍颗⛔ 代拍（#33/#36/#37/#27/#28/R592 侧栏、deadline 12:00）。
+- **立案（读全源码＋三发真窗定现场）**：登记名「239 宿主里六颗钮一字一行」——逐发复核：**R595 D 系列的 480 档是关坞现场**（顶栏 wrap 正常换行、钮 h23＝没红），**R594 那句真凶现场＝480＋AI 坞手动开**：host 被挤到 100px（dock 240 吃进），topbar 长出 **h665 六行**把画布整个顶出宿主，六颗钮压到 min-content＝「自定义门」竖排三行（h54/h65 字据 `.tmpbuild/r596-runGeo/r596-runDock.out.log`）。登记名与现场的差＝坞开关态，两形都量齐才动刀。
+- **v1 修形被真窗否掉（如实入账）**：照 CanvasToolbar 家法改「单行＋横向滚动」——postDock 实测 480+坞开＝dbg（固有宽 445）独占可视把六颗钮全推进滚动深处（x830 起），1920+坞开＝尾部「部件绑定/运行 DRC」也进滚动＝**高档⛔ 逐字回归**。v1 当场作废，不硬保。
+- **v2＝本批落刀（wrap 留着＋三件防红）**：① 钮样式 `sm`（dis 从它展开）加 `whiteSpace:'nowrap'＋flexShrink:0`＝钮保固有宽⛔ 挤竖排；② `data-sandbox-topbar` 加 `maxHeight:132＋overflowY:'auto'＋overflowX:'auto'`＝行数失控帽住（665→132）、超宽交滚动（可达性优先，横向⛔ hidden＝64px 现场切 91px 钮）；③ debug-bar 保固有宽（`flexShrink:0＋whiteSpace:'nowrap'`——v2 中途试过内部 wrap 形，真窗 dock2 实测 dbg 被压 w42⇒滑条切掉、内部长 h174 顶爆帽＝反面字据，回退）；gate 名输入框 `width:110` 加 `flexShrink:0`。1920 两行全显的形⛔ 变＝高档零回归。
+- **钉（新档 `tests/unit/r596ToolbarFit.test.ts` 6 案）**：topbar wrap 在册＋帽＋双向 auto（v1 单行形回潮＝红）；sm nowrap+shrink:0；dbg 固有宽（内部 wrap 回潮＝红）；输入框 shrink:0；六颗受治钮 data-* 锚名逐字在册（gateAnchors 同源防漂）。随动六档（gateAnchors/r500/r502/selfClaims/i18n/offset）单跑绿。
+- **真窗账（新 dist·v2-final 两幕，`.tmpbuild/r596-postDock3/r596-postGeo3.out.log`）**：
+  - dock 幕 1920：bar `[588,71,1012,82]`・六钮 box 与修前**逐字相同**＝高档零回归；dbg `[596,77,445,40]` 不变。
+  - dock 幕 480（真凶档）：bar `[254,71,64,132]`＝帽生效（修前 665）；dbg `[262,77,445,40]` 固有宽在场；六钮全 **h23**・ws nowrap（修前 h32–65 竖排归零）；钮落 x262 y210–457＝滚动区可达。
+  - geo 幕（关坞 480）：bar `[277,71,203,132]`・六钮全 h23・save-file `[403,123]` 与修前同位＝该档本⛔ 红，帽与钮形照旧成立。
+  - 两幕 iw-check 全 1920×1152 ✓。图 `r596-dock-480.png`（v2-final·坞开真凶档）。
+- **验证（四件套，串行）**：vitest 全量 **311 档／3807 案／0 红**（.tmpbuild/r596-vitest-full3.out.log，34.34s；R595 基线＋1 档＋6 案）；cargo **566 passed／0 failed／1 ignored**（41.01s）；根 	sc --noEmit rc=0；ite build 三度 rc=0（v1→v2→v2-final 每换代重建）；extension 	sc＋sbuild 双 rc=0（回归门照跑⛔ 动扩展码）。首发定向复看 6 档 58 案绿。
+- **仍开着的事实（⛔ 谎称收口）**：① 64px 现场钮要横向滚两步才够到「运行 DRC」＝**根因在 #33**（iw<697 开坞三选一谁跌破），本批只兑现「⛔ 顶爆⛔ 竖排⛔ 切掉」，档位分配⛔ 代拍；② 顶栏帽 132＝6 行收 3 行的经验值，更长的钮文案（i18n 英化）行数会变——帽随钮字号行高走、无独立常量尺（与 R591 `--ai-thread-min` 同族的欠账）；③ #36/#37 未动；④ qoder 49 项未提交集⛔ 碰；⑤ `.tmpbuild` 本批 scratch（剧本三发・日志七发（含 v1/v2 作废发＝如实留证）・生成器三颗・插入器一颗）一律未删；⑥ 满载抢核口径照旧，R595 立的「vitest 通道 PATH 必带 System32」本批全程照用。
+
+
 ## [R595] — 2026-11-29 剧本夹具族（#35）：七颗横幅逐颗真窗取像素＋抓到堆叠真红（沙盒三兄弟进纵排容器）
 
 - **起手与归属**：HEAD `58fc8ed`（R594 ③），未 push 63。本批四笔＝码 ``4221b29``・换代钉 ``03cae5b``・台账 `（本笔）`。qoder 未提交集照旧⛔ 碰（`git status` 复看过：本批动的 `SandboxCanvas.tsx`／`offsetCenterBanners.test.ts` 当时都干净，新档两颗都长在干净地界）。⛔ push。
