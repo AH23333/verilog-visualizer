@@ -55,6 +55,9 @@ import pkg from '../../package.json';
 import { clearTreeOpenBooks } from './treeOpenMemory';
 // B82：工作台开合态记忆（侧栏/底面板/节——纯逻辑住 chromeMemory.ts，⛔ 壳里再写档判据）。
 import { readChromeMemory, writeChromeMemory } from './chromeMemory';
+// R592／#30：窄窗下一行里各列的落位（外层侧栏按「宿主保底」封顶）——算式拆成纯函数住 sideColumnFit.ts
+// （R587／R591 同纪律：先拆纯函数才钉得住表测；⛔ 把判据散在壳里）。
+import { fitSideColumn, SIDE_ACTIVITYBAR_W } from './sideColumnFit';
 // B77：设置族（editor.*/files.* 顶层键）——名册/读写/运行档/纯算子住 editorSettings.ts（⛔ 壳里再写判据）。
 import { editorSettingsCurrent, setEditorSettingsCurrent, subscribeEditorSettings, readEditorSettings, guessIndentation, trailingWhitespaceLines } from './editorSettings';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
@@ -1712,6 +1715,40 @@ export default function IdeShell() {
     const ev = api.onDidLayoutChange(() => setAuxTick((n) => n + 1));
     return () => ev.dispose();
   }, [api]);
+  // R592／#30：**一行里四列各拿多少**——真窗量到侧栏那颗 300 从 1920 到 400 纹丝不让（`--ide-side` 只吃
+  //   用户的档＋`clampSide`，全仓⛔ 任何一处看过窗口宽），于是画布宿主＝1252／652／472／292／212／132／**100**、
+  //   画布那格只剩 1012／412／232／256／176／~96／**64**，400 那档编辑区撞到自己 ~100px 下限后右缘 448
+  //   **越出视口 48px**（整块切掉）。这颗治外层；R591 那颗（`sandboxSidebarFit`）治的是沙盒内部侧栏，
+  //   两算式由 `EDITOR_HOST_MIN`＝200＋36＋3＝239 接成一条链（三颗常量正本都住内层那颗档＝单一主人）。
+  // ⚠ 三量都**现读**（⛔ 拿常量猜）：AI 坞在 1920＝320、1440/1100＝被 R560 下限压到 240、<1080＝R392 沿判定
+  //   整颗收掉＝0——一颗常数罩不住这三张脸。封顶只发生在**下发 CSS var 那一拍**：`sideWidth`（用户的档・
+  //   落盘的那颗）一字不动（B11 禅模式同纪律＝渲染层覆盖，⛔ 动 state），窗变宽自动原样回来。
+  const [rowMeasure, setRowMeasure] = useState({ iw: 0, abW: SIDE_ACTIVITYBAR_W, aiW: 0 });
+  const measureRow = useCallback(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const ab = document.querySelector('[data-workbench-activitybar]');
+    const ai = document.querySelector('[data-workbench-ai-panel]');
+    const next = {
+      iw: window.innerWidth,
+      abW: ab ? ab.getBoundingClientRect().width : SIDE_ACTIVITYBAR_W,
+      aiW: ai ? ai.getBoundingClientRect().width : 0,
+    };
+    // 同值不回写（resize 每拍都来＝⛔ 把整壳拖进无谓重渲染）。
+    setRowMeasure((p) => (p.iw === next.iw && p.abW === next.abW && p.aiW === next.aiW ? p : next));
+  }, []);
+  useEffect(() => {
+    measureRow();
+    // 首帧布局还没落定（dockview 补开/AI 坞挂载都在之后）＝再问一拍；⛔ 上定时器轮询。
+    const raf = requestAnimationFrame(measureRow);
+    window.addEventListener('resize', measureRow);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', measureRow); };
+  }, [measureRow]);
+  // 坞增删（auxTick）、侧栏开合与视图档位换了、底面板开合都可能改到实宽＝随手重量一次。
+  useEffect(() => { measureRow(); }, [measureRow, auxTick, sideOpen, sideView]);
+  const sideFit = useMemo(
+    () => fitSideColumn({ iw: rowMeasure.iw, abW: rowMeasure.abW, aiW: rowMeasure.aiW, userSide: sideWidth, sideMin: SIDE_MIN }),
+    [rowMeasure, sideWidth],
+  );
   // 块⑤：工作台焦点台账——活动格变化记进 workbenchFocus（AIPanel 上下文注入的「当前文件」
   // 真源；⛔ React state 第二颗——台账模块现读现问）。起手先记一颗（onReady 后活动格已在）。
   useEffect(() => {
@@ -2106,7 +2143,9 @@ export default function IdeShell() {
       }
     } catch { /* localStorage 不可用＝不最大化 */ }
   }, []);
-  useEffect(() => { rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`); }, [sideWidth]);
+  // R592／#30：下发的是**落位后**那颗（`sideFit.width`），⛔ 用户的档——旧钉「宽度经 CSS var 下发」判据
+  // 不变，随本批改地换代（同 R466⑪ 那条先例）。宽窗 ceiling 远大于 300 ⇒ 值与旧形逐档相同（真窗已核）。
+  useEffect(() => { rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideFit.width)}px`); }, [sideFit.width]);
   useEffect(() => { rootRef.current?.style.setProperty('--ide-panel-h', `${Math.round(panelHeight)}px`); }, [panelHeight]);
   // 拖宽（pointer capture——拖出侧栏外也跟手；实时夹紧）。
   const dragging = useRef(false);
