@@ -1,0 +1,77 @@
+/**
+ * R594／#15①：**矮窗里 AI 坞的竖向账**（纯函数・单一主人）。
+ *
+ * 立案读数（真窗 `--root .tmpbuild/vv-p101-proj`，开 `r587.djs`，逐档覆写视口；正本
+ * `.tmpbuild/r594-probe5.log`＝逐块高、`.tmpbuild/r594-probe4.log`＝越界名册，两步 error 全空）：
+ *   `1440×300` ⇒ 坞 `[71,207,278]`，面板根直接子块：
+ *     `[data-workbench-ai-header]` 45・`[data-workbench-ai-status]` **86**・`[data-aui-thread-root]` **31**・
+ *     `[data-workbench-open-canvas]` 34；composer（FORM）135＝输入行 60＋控制行 52＋内距 16，**FORM 底 340**。
+ *   固定链 45＋86＋135＋34＝**300 ＞ 坞 207**，而这四块全是 `flex:'0 0 auto'`（⛔ 一颗肯让）⇒
+ *     thread root 被压到 31 后 composer 照要 135 ⇒ 越出坞底 **62px**、越出视口 **40px**，
+ *     `.ide-ai-dock{overflow:hidden}` 直接把它切掉＝**发送钮／模型选择／添加文件全不可达**
+ *     （probe4 1440×300 那发数到 19 颗 `belowVp`，且 `docSH==innerHeight`＝连页面滚动都没有）。
+ *   `1280×420`（坞 327）实测 `out=[]`＝不越界 ⇒ 触发线取 **300**（真窗两档之间，宁可早收一拍，⛔ 卡实测边界）。
+ *
+ * 判据与纪律（⛔ 另发明一套、⛔ 顺手删入口）：
+ *   - 只做**让位**，不做**移除**：四块各自压内距／给状态行内滚帽／坞根兜底可滚；`[data-workbench-open-canvas]`
+ *     （去画布那张脸的入口）与 composer 全部钩子在高宽两档都⛔ 一颗不少——那条被 R582/R589 的入口账钉着。
+ *   - 高窗⛔ 回归：`dockH > AI_PANEL_COMPACT_H` 交回的每个数都**等于**改前源码里的字面（头注链回原行），
+ *     真窗复量要求逐块高与修前逐字相同。
+ *   - 兜底那颗 `rootScroll`＝连压缩后的固定链都装不下时才启用（⛔ 把控件切掉，改成可滚可达）；
+ *     链长 `AI_PANEL_COMPACT_CHAIN` 由本档**同一批数**加总，⛔ 在调用处再抄一遍。
+ *   - 首帧量不到（0／负）＝按高窗原样交回（R591 表测真咬过的同款顺序教训：⛔ 拿「没量到」当「已矮」闪一帧窄态）。
+ */
+
+/** 触发线（真窗两档之间取数，见头注）。 */
+export const AI_PANEL_COMPACT_H = 300;
+
+/** compact 档的各块尺寸（改前正本＝AIPanel.tsx 里那几行 inline 字面）。 */
+const FULL = {
+  headerPadding: '8px 12px 6px',   // AIPanel.tsx:1753
+  statusMaxHeight: 0,              // 0＝⛔ 帽（改前状态行无高界）
+  composerPadding: '8px',          // AIPanel.tsx:1211
+  auxPadding: '7px 12px',          // ide.css:308（那颗钮的 CSS 字面，本批压它走 inline 覆盖）
+  auxMarginTop: 12,                // ide.css:309
+} as const;
+const COMPACT = {
+  headerPadding: '3px 12px 2px',
+  statusMaxHeight: 44,             // 86 → 44（多出的读数在行内自己滚，⛔ 把下面整块顶出坞）
+  composerPadding: '4px 8px',
+  auxPadding: '3px 12px',
+  auxMarginTop: 6,
+} as const;
+
+/** thread root 的地板＝composer 的固有高（真窗 1440×300：FORM 135＝输入行 60＋控制行 52＋内距 16＋边框…；
+ *  compact 内距 4 后实测 127，地板取 132＝留一条边框／取整余量，真窗复量 thread=[151,132,283]）。
+ *  ⚠ 为什么单独立这颗：thread root 是 composer 的**父**，父被 flex 压到 31 而子照画 135 ⇒ 子越出父盒、
+ *  再被 `.ide-ai-dock{overflow:hidden}` 切掉＝本批真红正形。给父一颗「至少装得下子」的地板，
+ *  溢出退回坞根那条可滚的缝（⛔ 靠 clip 藏控件）。 */
+export const AI_PANEL_THREAD_MIN = 132;
+
+/** compact 后固定链的预算高——四块全取**修后真窗读数**（`.tmpbuild/r594-verify.log` 1440×300：
+ *  header 36・status 44（帽住）・thread 132・去画布钮 25）；只用来判「压完仍装不下」那一段要不要
+ *  给坞根上兜底滚动。⛔ 在调用处再抄一遍（这颗数只有一个主人）。 */
+export const AI_PANEL_COMPACT_CHAIN = 36 + 44 + AI_PANEL_THREAD_MIN + 25;
+
+export interface AiPanelVerticalFit {
+  compact: boolean;
+  /** 坞根是否接管竖向滚动（压完仍装不下＝让控件改成**可滚可达**，⛔ 切掉）。 */
+  rootScroll: boolean;
+  headerPadding: string;
+  /** 状态行的内滚高帽（0＝不设帽＝改前行为）。 */
+  statusMaxHeight: number;
+  /** thread root 的地板（0＝不设＝改前行为）。 */
+  threadMinHeight: number;
+  composerPadding: string;
+  auxPadding: string;
+  auxMarginTop: number;
+}
+
+/** 按坞现高交回这一档的竖向尺寸。⛔ 任何一处看过宽（横向那颗「窄窗开坞谁让步」＝无解段，另登待拍）。 */
+export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
+  // ① 量不到＝按高窗原样（排在判据之前：首帧 0 ⛔ 当成「矮」——R591 表测真咬过的同款顺序教训）。
+  if (!(dockH > 0)) return { compact: false, rootScroll: false, threadMinHeight: 0, ...FULL };
+  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: false, threadMinHeight: 0, ...FULL };
+  // ② 压完还装不下（链长＞坞高）＝补一根可滚的坞根；装得下就⛔ 上滚动条。
+  return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, ...COMPACT };
+}

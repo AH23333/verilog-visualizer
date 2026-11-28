@@ -78,6 +78,7 @@ import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
 import { AgentComposerControls } from './AgentComposerControls';
+import { fitAiPanelVertical } from './aiPanelFit';              // R594：矮窗竖向账（纯函数）
 import { AgentConnectionConfig } from './AgentConnectionConfig';
 import { useAgentConnection } from './useAgentConnection';
 import { readAgentContextAttachment, useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
@@ -559,7 +560,11 @@ function useAgentPanelState() {
 }
 
 const statusRowStyle: React.CSSProperties = {
+  // R594：状态行是固定链里最肥的一块（真窗 1440×300 量到 86px・读数型内容）——矮窗吃一颗
+  // `--ai-status-cap`（正本 aiPanelFit.ts・高窗＝none＝改前一字不动），超出部分行内自滚，
+  // ⛔ 让它把 composer 顶出坞底（那颗就是本批真红：FORM 底 340 ＞ 坞底 278）。
   flex: 'none', padding: '6px 12px', fontSize: 11, lineHeight: 1.5,
+  maxHeight: 'var(--ai-status-cap, none)', overflowY: 'auto',
   color: 'var(--ide-chrome-muted)', borderBottom: '1px solid var(--ide-border)',
 };
 
@@ -1208,7 +1213,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
   return (
     <ComposerPrimitive.Root
       onSubmit={(e) => { if (!canSend) e.preventDefault(); }}
-      style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 8, borderTop: '1px solid var(--ide-border)', minWidth: 0, boxSizing: 'border-box' }}
+      style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 'var(--ai-composer-pad, 8px)', borderTop: '1px solid var(--ide-border)', minWidth: 0, boxSizing: 'border-box' }}
     >
       <ComposerPrimitive.Quote
         data-workbench-ai-composer-quote=""
@@ -1746,11 +1751,47 @@ export default function AIPanel() {
   const { note: persistNote, flashNote: flashPersistNote } = useTransientNote();
   useEffect(() => subscribeAiThreadPersistWarn((reason) => { flashPersistNote(reason); }), [flashPersistNote]);
   const composerModel = agent?.model ?? (agent?.backend === 'opencode' ? roster.defaultModel || null : null);
+  // R594／#15①：竖向账——坞根的**现读高**（⛔ 拿 innerHeight 猜：壳条／tab／底栏各吃多少会变，
+  // 真窗 1440×300 量到坞只有 207）。链式同 R592：纯函数算尺寸，这里只负责量与下发（CSS var 走继承，
+  // ⛔ 给三颗子组件各塞一颗 prop＝同一判据散成三处）。⚠ 同值不回写＋观察只在高度真变时醒
+  // （根高由父盒定，改子块样式⛔ 回头动根高＝⛔ 自激循环）。
+  const panelBoxRef = useRef<HTMLDivElement | null>(null);
+  const [dockH, setDockH] = useState(0);
+  useEffect(() => {
+    const el = panelBoxRef.current;
+    if (!el) return;
+    const read = (): void => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      setDockH((v) => (Math.abs(v - h) > 1 ? h : v));
+    };
+    read();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', read);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', read); };
+  }, []);
+  const vfit = fitAiPanelVertical(dockH);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <div data-workbench-ai-panel onPointerDownCapture={() => claimApprovalSurface('aipanel')} onFocusCapture={() => claimApprovalSurface('aipanel')} style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div
+        ref={panelBoxRef}
+        data-workbench-ai-panel
+        data-workbench-ai-compact={vfit.compact ? '1' : '0'}
+        onPointerDownCapture={() => claimApprovalSurface('aipanel')}
+        onFocusCapture={() => claimApprovalSurface('aipanel')}
+        style={{
+          flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column',
+          // R594 兜底：压完固定链仍装不下＝让坞根可滚（⛔ 把 composer 切在屏外不可达）。
+          overflowY: vfit.rootScroll ? 'auto' : 'visible', overscrollBehavior: 'contain',
+          ['--ai-status-cap' as string]: vfit.statusMaxHeight ? `${vfit.statusMaxHeight}px` : 'none',
+          ['--ai-thread-min' as string]: vfit.threadMinHeight ? `${vfit.threadMinHeight}px` : '0px',
+          ['--ai-composer-pad' as string]: vfit.composerPadding,
+          ['--ai-aux-pad' as string]: vfit.auxPadding,
+          ['--ai-aux-mt' as string]: `${vfit.auxMarginTop}px`,
+        } as React.CSSProperties}
+      >
         {/* 用户反馈⑥：面板头——VS Code 面板标题脸（sparkle＋标题），原裸摆无题头退役。 */}
-        <div data-workbench-ai-header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px 6px' }}>
+        <div data-workbench-ai-header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: vfit.headerPadding }}>
           <span className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} />
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
           <AiThreadSwitcher
@@ -1783,7 +1824,9 @@ export default function AIPanel() {
         )}
         <MessageQuoteContext.Provider value={setMessageQuote}>
           <MessageBranchContext.Provider value={messageBranch}>
-          <ThreadPrimitive.Root style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          {/* R594：地板＝composer 的固有高（高窗 var 落回 0＝改前一字不动）；父⛔ 比子矮＝
+              溢出交给坞根那条可滚的缝，⛔ 靠 `.ide-ai-dock{overflow:hidden}` 把发送钮切在屏外。 */}
+          <ThreadPrimitive.Root style={{ flex: '1 1 auto', minHeight: 'var(--ai-thread-min, 0)', display: 'flex', flexDirection: 'column' }}>
           <ThreadPrimitive.Viewport autoScroll style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
             <ThreadPrimitive.Empty>
               {/* 用户反馈⑥：空态从一行小字升级成 Copilot Chat 问候脸（居中 sparkle＋引导句立式排）。 */}
@@ -1827,6 +1870,7 @@ export default function AIPanel() {
             焊在钮上——agent 没连上（后端没找到／API 没配）时它照样念「在线」＝屏幕说谎。
             修法＝钮只说它确定的事（去画布），通道含义挪进 title（⛔ 猜状态、⛔ 第二份连接读数）。 */}
         <button className="ide-aux-btn" data-workbench-open-canvas
+          style={{ padding: 'var(--ai-aux-pad, 7px 12px)', marginTop: 'var(--ai-aux-mt, 12px)' }}
           title={t('画布上那张对话面与本面板走同一条 agent 通道')}
           onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>
           <span className="codicon codicon-link" />{t('打开空白画布')}
