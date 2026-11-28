@@ -1,5 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
+import { useLocale } from '../i18n/useLocale';   // R584：坞格内容挂在 dockview 自己的 React 树里＝吃不到入口根换档重渲染，谁翻新谁订阅
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
 import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';
 import { dockviewMessages } from './dockviewMessages';   // R583：第三方 dockview 内置文案的覆盖口（关闭钮 aria-label＋开关/最大化播报）
@@ -1521,8 +1522,25 @@ function SourcePanel(props: IDockviewPanelProps) {
   );
 }
 
+/** R584：坞格标题的**翻新臂**。标题字串在 `addPanel`／布局回放那一刻算一次（`:1598/:2262/:2341/:2913/:2923`），
+ *  而 t() 只在调用期读档 ⇒ 换语言后已挂的 tab 脸停在旧档（真窗实测：切 en 后菜单栏已 `File/View/Terminal/Help`，
+ *  AI 坞 tab 照念「AI 面板」）——违 R245／#172「即时换语言、⛔ 重载、面板开合全保留」。
+ *  两处同一把锁：① 标题字串只算一次；② 上游 tab 组件把 `messages` 存在 `init`（`dockview-react.js:12390`），
+ *  只在 `init` 与 `onDidTitleChange` 时 `render()` 写 aria-label（`:12401/:12408`）⇒ 换档⛔ 重画。
+ *  修＝换档一拍 setTitle：标题翻新顺带把第三方 aria-label 一起翻新（⛔ 自己摸 DOM 写属性＝第二份实现）。
+ *  ⚠ **必须自己订阅换档**：坞格内容由 dockview 用 portal 挂在网格自己的 React 树里，⛔ 吃入口根
+ *  `LocaleLive` 那次整树重渲染（第一版只有 `useEffect` 无订阅，真窗复验＝切 en 后 tab 脸照旧，实测证伪后补）。
+ *  纪律＝标题主人只有格自己这颗臂（同 `:625`「⛔ 两处各写一遍 setTitle」）；每拍比一次、变了才写。 */
+function useDockTitle(api: IDockviewPanelProps['api'] | undefined, title: string): void {
+  useLocale();   // 换档⇒这颗坞格重渲染⇒下面的 title 是新档算出来的
+  useEffect(() => {
+    if (api && api.title !== title) api.setTitle(title);
+  });
+}
+
 /** 欢迎格：Home 整颗复用（hero「打开工程文件夹…」等全在——欢迎页的锚一颗不少）。 */
-function WelcomePanel() {
+function WelcomePanel(props: IDockviewPanelProps) {
+  useDockTitle(props.api, t('欢迎'));
   return <div className="vv-welcome"><Home /></div>;
 }
 
@@ -1581,6 +1599,7 @@ function DocPanel(props: IDockviewPanelProps) {
  *  ⛔ 只钉 addAuxPanel 那一处＝拖窄窗口的用户走的正是恢复那条路，下限照旧不存在。 */
 function AIPanelDock(props: IDockviewPanelProps) {
   useEffect(() => { props.api.group.api.setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH }); }, [props.api]);
+  useDockTitle(props.api, t('AI 面板'));   // R584：换档翻新（tab 脸＋第三方关闭钮 aria-label）
   return (
     <div className="ide-ai-dock" data-workbench-ai>
       <AIPanel />
@@ -1599,7 +1618,13 @@ const addAuxPanel = (dock: DockviewApi): void => {
     .api.group.api.setSize({ width: AI_PANEL_WIDTH });
 };
 
-const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock, keybindings: KeybindingsView };
+/** R584：快捷键页的坞格壳——本体照交 `KeybindingsView`（它⛔ 吃 dockview props），壳只补那颗标题翻新臂。 */
+function KeybindingsDock(props: IDockviewPanelProps) {
+  useDockTitle(props.api, t('键盘快捷键'));
+  return <KeybindingsView />;
+}
+
+const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock, keybindings: KeybindingsDock };
 
 /** R422：画布命令派发＋没人接时明确反馈——requestCanvasCmd 同步回"有没有监听者"（CustomEvent
  *  派发是同步的，onCanvasCmd 收货当场 ack）。⛔ 无声失败，⛔ 自动开画布的黑魔法：先说清，开画布是用户自己的事。 */
@@ -3170,8 +3195,10 @@ export default function IdeShell() {
             {/* R497 P0-8（wb34）：挂载等根到（statusKnown）——onReady 回放读 layoutKeyFor(根) 分档键；
                 根未到就挂＝回放全局/none 档＝回放别工程的格（读盘失败横幅）。api 未挂期引导层照旧
                 不闪（editorEmpty 的 !!api 守卫——B5b 既有行为）。 */}
-            {/* R583：messages＝上游官方覆盖口（resolveMessages 部分合并）。⛔ 用 useMemo 冻住——换档靠
-                LocaleLive 让整树重渲染，冻在首帧＝切英文后仍念中文播报（⛔ 第二份语言真源）。 */}
+            {/* R583：messages＝上游官方覆盖口（`resolveMessages` 部分合并）。表里每颗都在**调用期**跑 t()
+                ⇒ 语言跟档走（⛔ 在表里缓存字串＝那才是第二份语言真源，useMemo 与否不影响这件事——
+                R583 交账时我写成「冻在首帧＝仍念中文」＝未证实的推断，R584 实测后改口）。
+                已挂载 tab 的 aria-label 由 `useDockTitle` 那一拍翻新（R584）。 */}
             {statusKnown && <DockviewReact className="dockview-theme-vs" components={components} messages={dockviewMessages()} onReady={onReady} />}
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
