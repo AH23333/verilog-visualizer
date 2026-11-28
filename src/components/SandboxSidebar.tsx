@@ -73,7 +73,9 @@ function SandboxSidebar({
           display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0,
           background: 'var(--sidebar-bg)', paddingTop: 8,
         }}>
-          <button onClick={onToggleSidebar} title={t('展开{what}', { what: t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '侧栏') })}
+          <button onClick={onToggleSidebar} data-sandbox-sidebar-expand=""
+            aria-label={t('展开{what}', { what: t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '侧栏') })}
+            title={t('展开{what}', { what: t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '侧栏') })}
             style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)',
               cursor: 'pointer', padding: 4, lineHeight: 1, display: 'inline-flex' }}>
             <ChevronRight size={14} />
@@ -81,6 +83,9 @@ function SandboxSidebar({
         </div>
       ) : (
       <div data-sandbox-sidebar style={{
+        // R591／#26：`sidebarW` 到这里时**已由 `sandboxSidebarFit` 按宿主现宽封过顶**
+        // （收起态＝那根 36 竖条，见上面 `sidebarCollapsed` 支）。⛔ 在这里再补一套宽度判断：
+        // 那是第二套探测（宿主宽只有调用方量得到），且正是这颗格今天越界 30px 的同族病形。
         width: sidebarW, borderRight: '1px solid var(--border)',
         display: 'flex', flexDirection: 'column', flexShrink: 0,
         // zIndex:2 —— 把整个侧栏（含右缘 3px 拖拽手柄）抬到画布 wrapper 之上，
@@ -161,14 +166,18 @@ function SandboxSidebar({
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <RefreshCw size={13} />
             </button>
-            <button onClick={onToggleSidebar} title={t('收起侧栏')}
+            </>)}
+            {/* R591／#26：收起那颗从 `!docMode` 那组里**挪出来**——真窗量到部件面板（palette）与
+                文档模式下整组按钮不渲染 ⇒ 栏头⛔ 有收起钮（宽窄两态都量到 `collapseBtn:null`）。
+                自动收起后用户显式展开，这里若还没出口＝回不去的死路（比修前更坏）；
+                「收起／展开」与文件管理那组语义无关，故⛔ 跟着那组的条件走。 */}
+            <button onClick={onToggleSidebar} data-sandbox-sidebar-collapse="" aria-label={t('收起侧栏')} title={t('收起侧栏')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <PanelLeftClose size={14} />
             </button>
-            </>)}
           </div>
         </div>
 

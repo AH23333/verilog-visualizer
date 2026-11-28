@@ -9,6 +9,7 @@ import { flipCell, applyMirror } from '../lib/cellMirror';
 import { RebindDialog } from './RebindDialog';
 import BusWidthDialog from './BusWidthDialog';
 import SandboxSidebar from './SandboxSidebar';
+import { fitSandboxSidebar } from './sandboxSidebarFit';
 import SandboxToolbar from './SandboxToolbar';
 import { buildInnerGraph } from '../lib/subcircuit';
 import { circuitJsonToCells } from '../lib/subcircuitView';
@@ -666,6 +667,33 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
     document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
   }, []);
+  // R591／#26：宿主**现宽**（ResizeObserver 读 `[data-sandbox-pane-root]` 的 clientWidth）——
+  // 沙盒侧栏宽度封顶的唯一依据（⛔ 拿视口常量猜：真窗量到 560 视口下宿主只有 212，
+  // 而侧栏写死 240＋`flexShrink:0` ⇒ `canScroll:30`、画布那格被挤到 0＝R589 那句"整格不见"的成因）。
+  const [hostW, setHostW] = useState(0);
+  // 窄格里用户**显式**点过展开＝临时意图（会话态，⛔ 持久化）：它盖过自动收起，否则那颗钮按下去没反应。
+  const [sidebarForcedOpen, setSidebarForcedOpen] = useState(false);
+  // ⚠ 本批真读出的一颗既存假钮：`sidebarCollapsed`／`onToggleSidebar` 全仓**无人传**（唯一的
+  //   `<SandboxSidebar>` 调用点就是这里，prop 走默认值 ⇒ 栏头那颗「收起侧栏」点了没反应）。
+  //   落位算式要收起态得有个主人，故这里自己拿：prop 仍是外部权威（它翻脸我们跟随），缺席时吃本地态。
+  const [sidebarCollapsedLocal, setSidebarCollapsedLocal] = useState(sidebarCollapsed);
+  useEffect(() => { setSidebarCollapsedLocal(sidebarCollapsed); }, [sidebarCollapsed]);
+  useEffect(() => {
+    const el = paneRootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const read = () => setHostW(el.clientWidth);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const sidebarFit = useMemo(
+    () => fitSandboxSidebar(hostW, sidebarW, sidebarCollapsed || sidebarCollapsedLocal, sidebarForcedOpen),
+    [hostW, sidebarW, sidebarCollapsed, sidebarCollapsedLocal, sidebarForcedOpen],
+  );
+  // 宿主宽到不再需要封顶 ⇒ 撤掉那次显式展开的临时意图（下次再变窄重新走自动策略）
+  useEffect(() => { if (sidebarForcedOpen && !sidebarFit.capped) setSidebarForcedOpen(false); }, [sidebarForcedOpen, sidebarFit.capped]);
+
   // palette 分组折叠（问题 4）：默认全部收起，点组头展开——部件太多时不再无限滚动
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(['逻辑门']));
   const toggleGroup = useCallback((name: string) => {
@@ -3643,10 +3671,15 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         }
       `}</style>
       <SandboxSidebar
-        sidebarCollapsed={sidebarCollapsed}
-        onToggleSidebar={onToggleSidebar}
+        // R591／#26：这两颗吃**落位算式**（`sandboxSidebarFit`）交回的值——⛔ 再把用户拖出来的
+        // `sidebarW` 原样递给盒子（宿主窄于「侧栏＋画布最小」时那正是画布被挤没＋凭空可滚的成因）。
+        sidebarCollapsed={sidebarFit.collapsed}
+        onToggleSidebar={() => {
+          if (sidebarFit.autoCollapsed) { setSidebarForcedOpen(true); return; }   // 窄格里那颗＝展开（⛔ 假钮）
+          if (onToggleSidebar) onToggleSidebar(); else setSidebarCollapsedLocal((v) => !v);
+        }}
         panel={panel}
-        sidebarW={sidebarW}
+        sidebarW={sidebarFit.width}
         onSidebarWDragStart={onSidebarWDragStart}
         docMode={docMode}
         onExitSandbox={onExitSandbox}
@@ -3693,7 +3726,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           画布上——浮层会挡住画布左上角的框选起点（r17 实测：框选只选中 1 颗，期望 ≥6；
           pointer-events 穿透也不够，按钮本体仍压住起点）。样式与右侧调试条同一套令牌；
           title 与 data-* 锚点全部保留（gate 靠它们定位）。 */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {activeFile && (
           <SandboxToolbar
             activeFile={activeFile}
