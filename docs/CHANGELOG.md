@@ -9,6 +9,20 @@
 
 ---
 
+## [R608] — 2026-11-29
+
+**#47 壳层弹层普查：命令面板 viewport 帽真修＋TabMenu 三档字据（登记名翻案）・三发幕形**
+
+- **立案翻案**：交接登记名「sticky 导出条」⛔ 存在于桌面 AI 坞——全 app 搜 `position:'sticky'` 唯一命中＝快捷键表头（`ide.css:1043`・弹层内表格非欠账颗）＝**R594 同款教训第二次应用**（⛔ 照登记名想当然）。改立真身普查＝命令面板（`data-workbench-palette`・cmdk Dialog）＋tab 右键菜单（`TabMenu→ContextMenu` z2300），三档（1920×1152/1440×300/480×900）。
+- **一发**（`r608-shell.out.log`）：palette＝**真红**——1440×300 档 `box=[420,36,600,377]・pastB=+113`（固定 420 帽比视口还高）且 `sh==ch=375`＝底部项被裁连内滚都起不来；tall/narrow 在界。ctx 腿＝合成 contextmenu 没开菜单（⛔ 拿「没报错」当「量到了」＝腿败，改走 gate `rclick` 真右键）。
+- **修法**（`e9a0c99`）：`ide.css` 两顶帽并轨 viewport——根 `max-height: min(420px, calc(88vh - 12px))`、`[cmdk-list] min(340px, calc(88vh - 70px))`＝高窗 min 取同值（逐字零回归由二发实测背书）、矮视口让位＋列表内滚。`vite build` 后跑 post（R605 家法：真窗吃 dist 快照）。
+- **二发**（`r608-shell2.out.log`）：low 档 `box=[420,36,600,231]・pastB=-33・list sh=2121 ch=194`（内滚真起效）；tall 档 `[660,138,600,377]・list ch=340` **与修前逐字相同**＝零回归 ✅。同发 measc 三档 `menu:false`＝**探针自坑**：`fixed` 元素 `offsetParent` 恒 null＝把开着的菜单滤没了＝「反向验探针」家法再一字据。
+- **三发**（`r608-ctx3.out.log`・判据改 `width>0`）：TabMenu 三档全在界＝tall/low `box=[408,52,280,206]`（low pastB=-42）・narrow `[192,52,280,206]`（pastR=-8＝clamp 修正逻辑在位）＝**⛔ 红**，随带 ESC 腿两形都关不掉 cmdk（合成 keydown 不被认）＝记台架事实⛔ 产品账。
+- **钉**（`68422e6`）：`tests/unit/r608PaletteVhCap.test.ts` 四案——两帽字面、裸 `max-height: 420px;`/`340px;` 反向钉、`top:12%＋overflow:hidden` 骨架前提钉（首跑第 4 案红＝切片 300 没吃全规则体＝加宽 520 复跑绿）。
+- **四件套**：vitest 全量 **318 档／3840 案／0 红**（`r608-vitest-full.out.log` 70.78s＝R605 那发吃过的 i18n F3 满载假红本轮未复现）；`cargo test --bin verilog-visualizer` **566/0f/1i**（105.97s）；根 `tsc --noEmit` rc=0；`vite build` rc=0（post 幕吃新 dist）；extension tsc＋esbuild 双 rc=0（回归门照跑・⛔ 动扩展面）。
+- **仍开着**：① cmdk 弹层「合成 Escape 关不掉」＝台架腿事实（真用户键盘 ESC 走 trusted 事件⛔ 受影响），后续幕要连开多弹层须分 run；② KeybindingsView 的 sticky 表头在矮弹窗档的成色未量（本批登记名翻案顺带发现的新候选面）；③ 待拍颗照旧（#33/#37/#27/#28/#29）。
+
+
 ## [R607] — 2026-11-29
 
 **#47（新）R603 账①定性：助手「真回代码块」现场形＝当前引擎拿不到・两发幕零修码**
