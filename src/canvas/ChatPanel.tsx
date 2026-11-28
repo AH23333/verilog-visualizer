@@ -1,4 +1,4 @@
-import { type ComponentProps, type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type CSSProperties, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import '@vscode/codicons/dist/codicon.css';
 import { getAgentHost, type AgentBackend, type AgentConfig, type AgentEvent } from '../lib/host/agentHost';
 import { bridgeStatus, desktopInvoke, type AgentReadout } from '../lib/host/desktop';
@@ -11,6 +11,8 @@ import { AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED, useAge
 import { claimApprovalSurface, onApprovalSettled, type ApprovalSettledInfo } from '../lib/host/approvalClient';
 import { AgentApprovalInbox } from '../app/AgentApprovalInbox';
 import { AgentToolCard, type AgentToolResult } from '../app/AgentToolCard';
+import { subscribeWriteReview, writeReviewVersion } from '../app/writeReviewLedger';   // R590／#19：门面写审阅面的账（两张脸同一份账）
+import { chatReviewFace } from './chatReviewFace';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；差闸 v4 盯上屏直出
 
 export interface Msg {
@@ -149,6 +151,10 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const permissionMode = agent?.permissionMode ?? 'default';
   const scrollRef = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState(true);
+  // R590（#19）：门面写的逐块审阅面吃的是**账的变化**（推送常晚于卡到位那一族），故整面板订阅一次
+  // 版本号＝每一行重问一遍认领（认领臂见 chatReviewFace.tsx；⛔ 在 .map 里逐颗挂钩子＝违反 hooks 规则）。
+  // 这颗数同时落在 data-vv-chat-review-epoch 上＝真窗/测试可验「账一变这张脸真的重渲染」。
+  const reviewEpoch = useSyncExternalStore(subscribeWriteReview, writeReviewVersion, writeReviewVersion);
   const runCtlRef = useRef<AbortController | null>(null);   // F21：在飞轮的停止柄
   const offApprovalSettledRef = useRef<(() => void) | null>(null);
   const agentStop = useAgentStop();
@@ -354,6 +360,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div
         ref={scrollRef}
+        data-vv-chat-review-epoch={reviewEpoch}
         onScroll={() => {
           const el = scrollRef.current;
           if (el) setFollowing(el.scrollHeight - el.scrollTop - el.clientHeight < 48);
@@ -373,6 +380,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             result={m.result}
             isPreliminary={m.pending}
             isError={m.isError}
+            diffReview={chatReviewFace(m, i)}   // R590／#19：门面写那张卡补上逐块审阅面（与工作台 AI 面板同形状同本体）
           />
         ) : (
           <div key={i} style={{ margin: m.role === 'user' ? '10px 0 8px' : '4px 0 8px', whiteSpace: 'pre-wrap' }}>
