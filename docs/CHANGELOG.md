@@ -9,6 +9,30 @@
 
 ---
 
+## [R601] — 2026-11-29 doc-empty-guide 矮窗越宿主（#41：R600 账「仍开着③」清账・在册独立颗自有一账）
+
+- 立案腿＝R600 账仍开着③：那颗胶囊⛔ 进 banner-stack（z25 独立锚），其矮窗形状从没量过——
+  本批清账。真窗 r601 幕（旧 dist）：`480×300` 胶囊 `[289,213,179,98]` 底越宿主
+  `[277,203,203,75]` 下缘 33px＋宿主 `overflow:hidden`＝「知道了」钮切在盒外＝真红；
+  `1440×300` 单行 31 装得下（对照档留字据⛔ 顺手"修"）。
+- 修＝`src/components/SandboxCanvas.tsx` 胶囊行补 `maxHeight:'calc(100% - 16px)'+
+  overflowY:'auto'`（R600 同款家法・吃宿主比例）。post（新 dist）：480×300 胶囊高 98→59＝帽顶、
+  底 272≤宿主 278、文字段 82×101 越盒＝胶囊内自滚钮滚达；1440×300 `[780,163,468,31]` 与修前
+  **逐字相同**＝装得下帽⛔ 干预。日志 `r601-guide.out.log`（base）／`r601-guide-post.out.log`；
+  图 `r601-guide.png`（post 覆写）。
+- 钉＝`tests/unit/r601GuideShortCap.test.ts` 四案（v4 反向钉 R593 宽账逐项在场＋偏移法旧字面
+  清场仍在；取段锚吃 JSX 属性形＝R595 教训沿用）。
+- 验证（四件套串行）：vitest 全量 **314 档／3819 案／0 红**（`.tmpbuild/r601-vitest-full.out.log`）；
+  cargo **566 passed／0 failed／1 ignored**（41.55s）；根 `tsc --noEmit` rc=0；`vite build` rc=0
+  （post 幕吃新 dist）；extension 门沿用 R600 双 rc=0（本批⛔ 碰扩展码）；随动闸：本档 new-line
+  CLAIM_RE×ASSURE_RE 扫描 hits=0。
+- 归属：`SandboxCanvas.tsx` 本批开批前 `git status` 干净（R600 三笔已提交），改后 diff 仅本批两拍＋
+  注释＝整档 add 合规。
+- 仍开着（⛔ 谎称收口）：① 三兄弟同场（红+蓝+橙）极端组合堆内滚动仍只量双条在场档（R600 账④续）；
+  ② doc 模式宿主被拖 splitter 压到更矮（<75）时堆与胶囊同屏共存形状⛔ 量过；③ #33/#37/#27/#28/#29
+  与 R592 侧栏待拍照旧。
+
+
 ## [R600] — 2026-11-29 沙盒横幅堆矮窗越宿主（#40：R595 仍开着③ 翻案＋真身另立＋maxHeight 帽）
 
 - **R595「仍开着③」翻案**：那颗登记的「cycle 480 档容器高 215 超 277 高宿主下缘」＝**量错宿主**——
