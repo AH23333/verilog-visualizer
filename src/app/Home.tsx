@@ -7,7 +7,7 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
 import { rootFirst } from './homeOrder';   // P2 定案：根层优先呈现（大工程里宿主字典序把根层文件埋到清单帽外）
 // 批次⑭／§6-B：开工程的"在哪扇窗"决策臂（最近项目/打开文件夹/重开当前根共用，⛔ 各写一套）。
-import { openProjectWindow, type OpenProjectOutcome } from './openWindowDecision';
+import { openProjectWindow, openOutcomeText, type OpenProjectOutcome } from './openWindowDecision';
 // W3／R411·MAP#8：示例目录的**唯一主人**＝shared/examples.ts（扩展壳那颗 QuickPick 读同一份）——
 // 桌面侧⛔ 再抄一份清单，也⛔ 让 Rust 再抄一份（同名两义/改一边忘另一边那族）。
 import { VERILOG_EXAMPLES } from '../../shared/examples';
@@ -116,8 +116,8 @@ export default function Home() {
   // 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成；null＝没话要说）。
   const [openLine, setOpenLine] = useState<string | null>(null);
   const reportOpen = (r: OpenProjectOutcome): void => {
-    const bits = [r.honest, r.openError, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
-    setOpenLine(bits.length ? bits.join('；') : null);
+    // R589（C）：与桌面壳共用那颗成句函数（每路一行）；全空＝null（⛔ 画一条空 note）。
+    setOpenLine(openOutcomeText(r) || null);
   };
   // G13（22 号档）：决策臂整条 rejects（桥读档/选框那头炸）＝⛔ unhandled rejection 静默——照实上屏。
   const reportOpenFailure = (e: unknown): void => {
@@ -272,8 +272,9 @@ export default function Home() {
                   <span className="codicon codicon-link" />{t('在新窗口打开当前工程')}
                 </button>
               )}
-              {/* 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成）。 */}
-              {openLine && <div className="recent-path" data-home-open-note style={{ marginTop: 6 }}>{openLine}</div>}
+              {/* 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成）。R589（C）：那句现在分段——
+                  `whiteSpace:'pre-line'` 才吃得到换行（与桌面 notice 那张脸同尺，`notice.ts:78`）。 */}
+              {openLine && <div className="recent-path" data-home-open-note style={{ marginTop: 6, whiteSpace: 'pre-line' }}>{openLine}</div>}
               {/* W3／R409·#31：「初始化 .vv 骨架」。noProjectChosen 档下 rootPath＝exe 安装目录——
                   照常放行＝把 .vv 建进安装目录；那档收起按钮、说实话（⛔ 一颗按了就写错地方的假入口）。 */}
               {rootSource === 'noProjectChosen' ? (

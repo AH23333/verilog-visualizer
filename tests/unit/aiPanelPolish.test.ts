@@ -118,3 +118,33 @@ describe('消息编辑与重新生成：先 fork 后截本地历史（#90）', (
     expect(aiCode).toContain('<MessageBranchContext.Provider value={messageBranch}>');
   });
 });
+
+/**
+ * R589（B）钉：轮在途 composer 输入框不再被挤窄。
+ * 真窗读数（`.tmpbuild/r589-base.log` 的 read 步／页内采样器 `arm589.js`，120ms×264 采样）：
+ * textarea 宽在 31.7s 里跳 4 次 `231 → 160 → 231 → 160 → 231`——差值 71px 正是那颗由 `AuiIf`
+ * **条件挂载**的「停止」（同排 gap 6 ＋钮身）从可缩的 `flex:'1 1 140px'` 输入框身上抢走的宽度。
+ * 修＝输入框自己占一行（`1 1 100%` ＋容器照旧 wrap ⇒ 钮天然落第二行）＋钮行右对齐保住原脸。
+ */
+describe('R589（B）：「停止」出现⛔ 再挤窄输入框', () => {
+  const ai = stripComments(read('src/app/AIPanel.tsx'));
+
+  it('输入框占满整行（⛔ 留一条会被兄弟钮抢宽的 flex-basis）', () => {
+    expect(ai, '输入框没改成独占一行').toContain("style={{ flex: '1 1 100%', minWidth: 0, resize: 'none'");
+    expect(ai, '旧的 140px basis 还在＝轮态一变就抖').not.toContain("flex: '1 1 140px'");
+  });
+
+  it('钮行右对齐（⛔ 把发送/停止甩到左边＝换了张脸）', () => {
+    expect(ai, 'composer 那行没定住钮的边').toContain("alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0");
+  });
+
+  it('「停止」仍由轮态条件挂载（⛔ 用常驻占位/visibility 换宽度稳定——那会多出一颗可聚焦的死钮，R582 刚清过）', () => {
+    const open = ai.indexOf('<AuiIf condition=');
+    const cancel = ai.indexOf('<ComposerPrimitive.Cancel');
+    expect(open, 'AuiIf 不在了').toBeGreaterThan(-1);
+    expect(cancel, '停止钮不在了').toBeGreaterThan(open);   // 跨度⛔ 用定长正则咬（那两行间有真判据）
+    expect(ai, '挂载条件不再是「有助手消息在 running」＝停止的语义漂了')
+      .toContain("msgs.some((m) => m.role === 'assistant' && m.status?.type === 'running')");
+    expect(ai, '⛔ 常驻占位把停止藏起来＝Tab 序里多一颗假的').not.toMatch(/data-workbench-ai-stop[\s\S]{0,400}visibility: 'hidden'/);
+  });
+});

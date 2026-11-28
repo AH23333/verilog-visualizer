@@ -87,8 +87,12 @@ import {
 } from './useAgentStop';
 
 /** 消息块形状＝ChatModelRunResult 的 content 元素（从出口类型折出来——⛔ 再抄一份形状）。 */
-type ChatPart = NonNullable<ChatModelRunResult['content']>[number];
-type ChatToolPart = Extract<ChatPart, { type: 'tool-call' }>;
+type AssistantPart = NonNullable<ChatModelRunResult['content']>[number];
+type ChatToolPart = Extract<AssistantPart, { type: 'tool-call' }> & {
+  isAwaitingApproval?: boolean;
+  approvalId?: string;
+};
+type ChatPart = Exclude<AssistantPart, { type: 'tool-call' }> | ChatToolPart;
 type PanelRuntime = ReturnType<typeof useLocalRuntime>;
 
 /**
@@ -114,6 +118,18 @@ function pendingToolIndex(parts: readonly ChatPart[], e: AgentEvent): number {
     if (p.type !== 'tool-call' || p.result !== undefined) continue;
     if (e.toolCallId) { if (p.toolCallId === e.toolCallId) return i; }
     else if ((p.args as { command?: unknown } | undefined)?.command === (e.command ?? '')) return i;
+  }
+  return -1;
+}
+
+function approvalToolIndex(parts: readonly ChatPart[], e: AgentEvent): number {
+  const tool = e.tool ?? '';
+  if (!tool) return -1;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    if (p.type !== 'tool-call' || p.approvalId) continue;
+    const command = (p.args as { command?: unknown } | undefined)?.command;
+    if (p.toolName === tool || command === tool || (typeof command === 'string' && command.startsWith(`${tool} →`))) return i;
   }
   return -1;
 }
@@ -193,6 +209,12 @@ function applyAgentEvent(parts: ChatPart[], e: AgentEvent): void {
       break;
     }
     case 'approval': {
+      const approvalId = e.approvalId ? 'oc-' + e.approvalId : '';
+      const idx = approvalToolIndex(parts, e);
+      if (idx >= 0) {
+        const p = parts[idx];
+        if (p.type === 'tool-call') parts[idx] = { ...p, isAwaitingApproval: true, approvalId };
+      }
       // opencode 权限问询在流内留一行说明，操作卡由 AgentApprovalInbox 原位呈现。
       // 尾换行＝后续 text 增量自然另起一行。
       // F22：句子主人＝agentEventLines（两脸共用件——ChatPanel 行面同句）。
@@ -313,17 +335,51 @@ export async function* agentAdapterRun(
     // 指路线在 parts 里的落位＋标题。结算广播（会话内卡 settle.ok——应答落地那一刻）一到＝原位翻成
     // 已应答脸（旧形应答后无人回收，重开窗满屏过期指路）。结算即销账（Map.delete）——停止按拒
     // 翻转只碰真没答过的那批。
-    const approvalLines = new Map<string, { index: number; title: string }>();
+    const approvalLines = new Map<string, { index: number; title: string; approvalId: string }>();
+    const existingInlineApprovals = new Set(getInlineApprovalSnapshot().map((record) => record.opts.id));
+    const pairedInlineApprovals = new Set<string>();
+    const pairInlineApprovals = (): void => {
+      let changed = false;
+      for (const record of getInlineApprovalSnapshot()) {
+        const approvalId = record.opts.id;
+        if (existingInlineApprovals.has(approvalId) || pairedInlineApprovals.has(approvalId) || approvalId.startsWith('oc-')
+          || (record.phase !== 'pending' && record.phase !== 'replying')) continue;
+        const idx = approvalToolIndex(parts, {
+          sessionId: agentSessionId(abortSignal) ?? '', type: 'approval', tool: record.opts.tool,
+        });
+        if (idx < 0) continue;
+        const p = parts[idx];
+        if (p.type !== 'tool-call') continue;
+        parts[idx] = { ...p, isAwaitingApproval: true, approvalId };
+        pairedInlineApprovals.add(approvalId);
+        changed = true;
+      }
+      if (changed) { dirty = true; wake?.(); }
+    };
     const offApprovalSettled = onApprovalSettled((info) => {
+      let changed = false;
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        if (p.type === 'tool-call' && p.approvalId === info.approvalId) {
+          parts[i] = { ...p, isAwaitingApproval: false };
+          changed = true;
+        }
+      }
       const rec = approvalLines.get(info.approvalId);
-      if (!rec) return;
-      approvalLines.delete(info.approvalId);
-      const p = parts[rec.index];
-      if (!p || p.type !== 'text') return;
-      parts[rec.index] = { type: 'text', text: `✓ ${t('审批已应答：{title}（{response}）。', { title: rec.title, response: info.response })}\n` };
+      if (rec) {
+        approvalLines.delete(info.approvalId);
+        const p = parts[rec.index];
+        if (p?.type === 'text') {
+          parts[rec.index] = { type: 'text', text: `✓ ${t('审批已应答：{title}（{response}）。', { title: rec.title, response: info.response })}\n` };
+          changed = true;
+        }
+      }
+      if (!changed) return;
       dirty = true;
       wake?.();
     });
+    const offInlineApprovals = subscribeInlineApprovals(pairInlineApprovals);
+    pairInlineApprovals();
     const done = host
       .run(prompt, {
         onEvent: (e: AgentEvent) => {
@@ -335,10 +391,12 @@ export async function* agentAdapterRun(
             return;
           }
           applyAgentEvent(parts, e);
+          pairInlineApprovals();
           // F9：带 approvalId 的审批问询＝流内刚推的那行指路线入账（落位＝parts 尾——applyAgentEvent
           // approval 臂只推这一块）。没 id（旧臂）＝内联卡都没有、也无结算可等，不入账。
           if (e.type === 'approval' && e.approvalId) {
-            approvalLines.set('oc-' + e.approvalId, { index: parts.length - 1, title: e.title ?? e.tool ?? '' });
+            const approvalId = 'oc-' + e.approvalId;
+            approvalLines.set(approvalId, { index: parts.length - 1, title: e.title ?? e.tool ?? '', approvalId });
           }
           dirty = true;
           wake?.();
@@ -372,7 +430,7 @@ export async function* agentAdapterRun(
         // 整树重渲染（StoppedBadge 同拍）照得见；⛔ 换新元素＝已交付的仍是旧对象＝僵尸「运行中…」
         // 永远挂在屏上（而轮次其实已停——屏上撒谎那族）。句子与收口防御同一句（⛔ 第二份文案）。
         for (const p of parts) {
-          if (p.type === 'tool-call' && p.result === undefined) {
+          if (p.type === 'tool-call' && p.result === undefined && !p.isAwaitingApproval) {
             // 内容类型是 readonly（交付后不该改）——这一支恰恰是**交付前那拍**的就地结算，破例走显式可变视图
             const w = p as { result?: unknown; isPreliminary?: boolean };
             w.result = { why: t('这一轮在结果回来前就结束了。') };
@@ -385,6 +443,15 @@ export async function* agentAdapterRun(
         // 的元素对象与 parts 同源，翻写照得见）。没杀成（no-channel/timeout）＝审批还在桥侧等超时
         // 自拒——指路线的「等待审批」仍是真话，⛔ 谎称已按拒结算。
         if (outcome === 'killed') {
+          for (const tool of parts) {
+            if (tool.type !== 'tool-call' || !tool.isAwaitingApproval) continue;
+            const w = tool as { isAwaitingApproval?: boolean; result?: unknown; isPreliminary?: boolean };
+            w.isAwaitingApproval = false;
+            if (w.result === undefined) {
+              w.result = { why: t('这一轮在结果回来前就结束了。') };
+              w.isPreliminary = false;
+            }
+          }
           for (const rec of approvalLines.values()) {
             const p = parts[rec.index];
             if (p && p.type === 'text') {
@@ -394,6 +461,7 @@ export async function* agentAdapterRun(
           }
         }
         offApprovalSettled();
+        offInlineApprovals();
         controller.release(abortSignal);
         return;
       }
@@ -403,12 +471,13 @@ export async function* agentAdapterRun(
     // 收口防御：没等到结果的在途工具卡就地折成真话——⛔ 留 requires-action 僵尸挂在线程里
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
-      if (p.type === 'tool-call' && p.result === undefined) {
+      if (p.type === 'tool-call' && p.result === undefined && !p.isAwaitingApproval) {
         parts[i] = { ...p, result: { why: t('这一轮在结果回来前就结束了。') }, isPreliminary: false };
       }
     }
     if (parts.length === 0) parts.push({ type: 'text', text: t('（这轮没有输出。）') });
     offApprovalSettled();   // F9：轮次收口＝结算订阅退订（迟到结算不翻已存档的指路线——residual 在档）
+    offInlineApprovals();
     controller.release(abortSignal);
     yield { content: [...parts], status: { type: 'complete', reason: 'stop' } };
 }
@@ -732,9 +801,11 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
   // 认领长在**这张已存在**的卡上（`diffReview` 槽），⛔ 为它另起一张卡（file_edit 那条纪律同款）。
   const facade = useFacadeReview(res, String((props as { toolCallId?: unknown }).toolCallId ?? ''));
   const reviewPath = path || facade?.rel || '';
+  const isAwaitingApproval = (props as ToolCallMessagePartProps & { isAwaitingApproval?: boolean }).isAwaitingApproval === true;
   return (
     <SharedAgentToolCard
       {...props}
+      isAwaitingApproval={isAwaitingApproval}
       diffReview={hasDiff
         ? <DiffReviewCard path={path} oldText={res?.old ?? ''} content={res?.content ?? ''} />
         : facade
@@ -1157,7 +1228,13 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           <span className="codicon codicon-close" style={{ fontSize: 13 }} aria-hidden="true" />
         </ComposerPrimitive.QuoteDismiss>
       </ComposerPrimitive.Quote>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', minWidth: 0 }}>
+      {/* R589（B）：这一行原本把「输入框＋发送＋（在途才挂的）停止」挤在同一 flex 行——真窗量到轮在途
+          textarea 宽 231→160 来回跳 4 次（`.tmpbuild/r589-base.log` 的 taWidthSeq），因为那颗「停止」是
+          AuiIf 条件挂载，它一出现就从可缩的输入框身上拿走 71px。改法＝输入框自己占一行（`1 1 100%`＋
+          容器照旧 wrap ⇒ 钮天然落到第二行），钮行右对齐保住原来「发送/停止贴右下」的脸。
+          效果＝宽度不再随轮态变（输入框还比先前宽 73px）；代价＝composer 高一行（约 +32px），
+          而 composer 是 `flex:none` 坐在面板底，多出的高度由消息区让——⛔ 让输入框替轮次状态买单。 */}
+      <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
         <ComposerPrimitive.Input
           autoFocus
           minRows={1}
@@ -1165,7 +1242,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           disabled={noHost}
           readOnly={!canSend}
           placeholder={noHost ? t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。') : t('问点什么，或让它改代码…')}
-          style={{ flex: '1 1 140px', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          style={{ flex: '1 1 100%', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />
         {/* R582：补一颗 data 钩子——真窗实测 20 颗可见钮里**只有这颗没有**（`停止` 有 `data-workbench-ai-stop`），
             于是台架与测试只能按中文文本「发送」认它＝换 en 壳（`t('发送')`）必失效。纯钩子，⛔ 动形状与文案。 */}

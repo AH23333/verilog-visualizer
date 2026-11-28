@@ -48,6 +48,23 @@ export interface OpenProjectOutcome {
   swapWarning?: string;
 }
 
+/**
+ * R589（C）：开窗决策那几路事实的成句——**每路一行**（⛔ 用「；」拼成一段墙）。
+ * 两处调用点（桌面壳 notice／首页那条 note）共用这颗（⛔ 各写一遍＝两壳会漂，同「同名两义」那族）。
+ * 为什么换行落地得动：notice 那张脸是 `white-space:pre-line`（`src/app/notice.ts:78`），
+ * 首页那颗由本轮补上同一尺（`src/app/Home.tsx` 的 `data-home-open-note`）。
+ * 全空＝返回 `''`（调用方据此闭嘴，⛔ 画一条空 note）。
+ */
+export function openOutcomeText(r: OpenProjectOutcome): string {
+  return [
+    r.honest,
+    r.openError,
+    r.swapError,
+    r.swapWarning,
+    r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : '',
+  ].filter(Boolean).join('\n');
+}
+
 /** 把档位写回 settings.json 顶层（保形编辑；档不在＝新建一颗）。
  *  两个读者：询问框勾「记住」＝`modeForRememberedChoice` 折出来的档；设置页＝用户直接挑的档。 */
 export async function writeWindowMode(kind: OpenKind, mode: OpenWindowMode): Promise<string | undefined> {

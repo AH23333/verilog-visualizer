@@ -19,8 +19,9 @@ import type { useLocalRuntime } from '@assistant-ui/react';
 import { bridgeStatus, desktopInvoke } from '../lib/host/desktop';
 import { onAgentEvent } from '../lib/host/agentHost';
 import { checkpointEventBelongsToConversation, truncateAtUserOrdinal, type TruncateOut } from './checkpointRewind';
-import { aiThreadStorage, type AiThreadSessionBinding } from './threadStore';
+import { aiThreadStorage, subscribeAiThreadReset, type AiThreadSessionBinding } from './threadStore';
 import { CheckpointInbox, type CheckpointView } from './CheckpointInbox';
+import { checkpointFace } from './checkpointFace';
 import { useTransientNote } from '../hooks/useTransientNote';
 import { t } from '../i18n';
 
@@ -70,6 +71,22 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
     setList(null);
     setErr(null);
     void pull();
+  }, [pull]);
+
+  // R589（A）：`list` 此前**只在点开坞那一刻**拉（上面那颗 openDialog）——于是触发器永远无从报「这一档
+  // 有几颗／最新是哪颗」，真窗量到它就剩两个字：`text="回滚"`、`aria-label=null`、高 19px（同面板钮高
+  // 22/21/25/26＝全场唯一低于 21 的一颗，`.tmpbuild/r589-base.log` 的 base/heightHist）。
+  // 补三条**现成**事件面让名册在静置期也在场：挂载一次＋换档（`subscribeAiThreadReset`，那颗本坞此前没用）
+  // ＋一轮收尾（`onAgentEvent` 的 done/error，与下面那颗 rewound 同一个 Set 扇出册）。
+  // ⛔ 轮询（同 AIPanel:545 那句纪律：事件驱动）；⛔ 新通道（全走既有 invoke/订阅面）。
+  // 语义口径：本轮新记的那颗在 run 前就落盘，故 done/error 收尾一拉＝数与屏同步；轮在途报上一拍的真数
+  // （那一刻回滚本就被 `blocked` 拦住，⛔ 拿假数填空）。拉失败＝`list` 留 null＝触发器不报数、
+  // title 照实说「名册还没拿到」（⛔ 把「没问到」说成「0 颗」）。
+  useEffect(() => {
+    void pull();
+    const offReset = subscribeAiThreadReset(() => { void pull(); });
+    const offAgent = onAgentEvent((e) => { if (e.type === 'done' || e.type === 'error') void pull(); });
+    return () => { offReset(); offAgent(); };
   }, [pull]);
 
   /** 事件收口：rewound（落定）与 error(context=revert)（失败）——都只在在途枪名下记账。 */
@@ -192,23 +209,31 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
     }
   }, [runtime, flashNote, holdNote, pull, bindingNow, onBusyChange, blocked]);
 
+  // 那张脸该说什么，住在 `checkpointFace.ts`（纯函数＋单测真判，同 `checkpointRewind.ts` 的分工）；
+  // 这里只负责把它画上去＋盯住那颗 19px 的矮（真窗：同排钮高 22/21/25/26，只有它低于 21）。
+  const face = checkpointFace(list, err, blocked);
+
   return (
     <>
       <button
         type="button"
         data-workbench-ai-checkpoints
         aria-expanded={open}
+        aria-label={face.aria}
         disabled={blocked}
         onClick={openDialog}
-        title={blocked ? t('回滚或分支处理中，请等当前操作落定。') : t('检查点回滚：每条消息前自动记一颗（代码 git 影子＋会话上下文），三档回退')}
+        title={face.title}
         style={{
+          // R589（A）：`minHeight:21`＋`boxSizing:'border-box'`＝补齐那一颗 19px 的矮——⛔ 顺手改字号，
+          // 只把可点高度抬到同排尺（改前真窗 h=19，整块面板唯一低于 21 的可见钮）。
           flex: 'none', alignSelf: 'flex-end', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px',
+          minHeight: 21, boxSizing: 'border-box',
           fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)',
           border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.45 : 1, fontFamily: 'inherit',
         }}
       >
         <span className="codicon codicon-history" style={{ fontSize: 12 }} />
-        {t('回滚')}
+        {face.text}
       </button>
       {open && (
         <CheckpointInbox

@@ -359,6 +359,11 @@
       "file": "src/app/AIPanel.tsx",
       "anchor": "真窗实测 20 颗可见钮里**只有这颗没有**",
       "reason": "R582 真窗现场读数（`tests/p101-ai-closure-real-gate.cjs eval`：AI 面板 20 颗可见钮里唯一没挂 data 钩子的＝发送那颗）——历史现场陈述、⛔ 主人现算值（面板钮颗数随会话状态浮动，没有可直算的主人）；本批已随句补 `data-workbench-ai-send`，同批复验读数＝面板内无钩子钮 0 颗。改这句注释要连着改名册（那颗死条目守卫会咬）。"
+    },
+    {
+      "file": "tests/unit/checkpointFold.test.ts",
+      "anchor": "钮排实测 y=716/848/981/1113（行距 132px）",
+      "reason": "R589 ①/D 真窗现场读数（`.tmpbuild/r589-base.log` 的 `cp-rows` 步：坞体内滚盒 `maxHeight:360`＋行距 132px ⇒ 只装得下 2.7 行，第 3 颗起在框外且零提示）——像素坐标没有可直算的主人（随主题字号与坞宽浮动），故走豁免而⛔ 走 claims；当场证据已改由本档 10 案钉住（`rowsBelowFold`/`foldHintCount` 的边界），复验读数＝盒高 440／scrollH 4489／提示「还有 32 颗」＝35−3。改这句注释要连着改名册（那颗死条目守卫会咬）。"
     }
   ]
 }

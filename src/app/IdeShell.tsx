@@ -23,7 +23,7 @@ import { integrityDirHit, SCAN_DEPTH } from '../../shared/projectScan';   // 深
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
-import { openProjectWindow, registerRootSwapHooks, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策；批次⑮：换根挂钩注册在本壳
+import { openProjectWindow, openOutcomeText, registerRootSwapHooks, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策；批次⑮：换根挂钩注册在本壳
 // UI 拉齐批 B45：「打开最近的工程…」快选组装与 verbatim 剥离（⛔ 壳里再拼 basename——Home 同颗）。
 import { recentPickItems, plainPath } from './openRecent';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
@@ -2446,8 +2446,9 @@ export default function IdeShell() {
   // 批次⑭／§6-B：开窗决策那句上屏（诚实回退／记住没写成；取消＝⛔ 说话）。
   const reportOpenWindow = (r: OpenProjectOutcome): void => {
     if (r.canceled) return;
-    const bits = [r.honest, r.openError, r.swapError, r.swapWarning, r.rememberWhy ? t('记住的选择没写成（{e}）', { e: r.rememberWhy }) : ''].filter(Boolean);
-    if (bits.length) showNotice(bits.join('；'), { severity: r.swapError || r.openError ? 'error' : 'warn' });
+    // R589（C）：成句交共用那颗（每路一行，⛔ 在这里再列一遍 bits——两处各写一遍＝会漂）。
+    const text = openOutcomeText(r);
+    if (text) showNotice(text, { severity: r.swapError || r.openError ? 'error' : 'warn' });
   };
   // G13（22 号档）：决策臂整条 rejects＝⛔ unhandled rejection 静默——照实 toast。
   const reportOpenFailure = (e: unknown): void => {

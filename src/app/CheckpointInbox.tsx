@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../i18n';
+import { rowsBelowFold, foldHintCount } from './checkpointFold';
 
 export interface CheckpointView {
   id: number;
@@ -42,9 +43,26 @@ const buttonStyle: CSSProperties = {
 
 export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // R589（D）：名册盒是内滚的（`maxHeight`＋`overflow:auto`），而行距真窗实测 132px ⇒ 框外必然还有颗。
+  // 旧脸不说「还有几颗、能滚」＝用户看见的是一张两颗的册子。这里现量每行下缘对可见折线（⛔ 假设行距）。
+  const rowsRef = useRef<HTMLDivElement | null>(null);
+  const [below, setBelow] = useState(0);
+  const rows = list ?? [];
+  const measureFold = useCallback(() => {
+    const el = rowsRef.current;
+    if (!el) { setBelow(0); return; }
+    const fold = el.getBoundingClientRect().bottom;
+    setBelow(rowsBelowFold([...el.querySelectorAll('[data-vv-cp-row]')].map((r) => r.getBoundingClientRect().bottom), fold));
+  }, []);
+  useEffect(() => {
+    measureFold();   // 册子变长变短、首次挂载都要重认（⛔ 轮询；滚动与颗数变化＝两条现成事件）
+    const el = rowsRef.current;
+    if (!el) return;
+    el.addEventListener('scroll', measureFold, { passive: true });
+    return () => { el.removeEventListener('scroll', measureFold); };
+  }, [measureFold, rows.length]);
   const titleId = `checkpoint-title-${useId().replace(/:/g, '')}`;
   useEffect(() => { rootRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, []);
-  const rows = list ?? [];
   return (
     <div
       ref={rootRef}
@@ -78,7 +96,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
       )}
 
       {rows.length > 0 && (
-        <div data-vv-cp-rows="" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 360, overflow: 'auto' }}>
+        <div ref={rowsRef} data-vv-cp-rows="" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 440, overflow: 'auto' }}>
           {rows.map((c) => {
             const canSession = c.userOrdinal >= 1 && (c.sidecarUp === false ? true : c.sessionAlive);
             const canCode = c.codeAvailable;
@@ -116,6 +134,14 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
             );
           })}
         </div>
+      )}
+
+      {/* R589（D）：框外还剩几颗必须当场说得出（旧脸＝一张只有两颗的册子，剩下的靠猜）。
+          现量每行下缘对折线 ⇒ 滚到底自清；名册没到场／空册 ⇒ ⛔ 提示（没数可报）。 */}
+      {foldHintCount(rows.length, below) > 0 && (
+        <p data-vv-cp-more="" role="status" aria-live="polite" style={{ margin: '6px 0 0', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
+          {t('还有 {n} 颗在下面——这一格能滚', { n: foldHintCount(rows.length, below) })}
+        </p>
       )}
 
       {note && <p data-vv-cp-note="" role="status" aria-live="polite" style={{ margin: '10px 0 0', overflowWrap: 'anywhere', color: note.startsWith('⚠') ? 'var(--danger)' : 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>{note}</p>}

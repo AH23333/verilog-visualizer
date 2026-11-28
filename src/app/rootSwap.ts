@@ -42,9 +42,19 @@ export function swapHintFor(code: RootSwapCode | ''): string {
 /**
  * 失败文案（旧根此刻**原样可用**——Rust 回滚保证，这句要当面讲清，⛔ 让用户猜有没有坏）。
  * 宿主原句剥掉小码前缀后带上（那是真因，⛔ 被我们的话术盖掉），再接可操作提示。
+ *
+ * R589（C）：三段各占一行（⛔ 挤成一句长串）。真窗账＝那张 notice 脸是 `max-width:420px` ＋
+ * `white-space:pre-line`（`src/app/notice.ts:78`），而旧形把「原因＋下一步＋安全声明」用句号串成
+ * 一整段 90～130 字的中文墙（`root-empty` 那颗的 hint 自己就 55 字）⇒ 12px/1.5 下 7～9 行连续灰字，
+ * 最要紧的「下一步做什么」埋在中间。换行符在这张脸上真落地（`pre-line`），Home 那张也补了同一尺。
+ * ⛔ 把 `\n` 写进词条键（表里带裸换行＝易漂且 i18n 闸按字面比），分段在运行时拼。
  */
 export function swapFailureMessage(whyRaw: string): string {
   const code = ROOT_SWAP_CODES.find((c) => whyRaw.startsWith(`${c}:`)) ?? '';
   const host = code ? whyRaw.slice(code.length + 1).trim() : whyRaw.trim();
-  return t('换根失败：{why}。{hint}（旧根原样保留，一切照常。）', { why: host || code, hint: swapHintFor(code) });
+  return [
+    t('换根失败：{why}', { why: host || code }),
+    swapHintFor(code),
+    t('（旧根原样保留，一切照常。）'),
+  ].join('\n');
 }

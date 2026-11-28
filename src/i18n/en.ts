@@ -769,6 +769,7 @@ export const EN: Record<string, string> = {
   '读取文件': 'Read file',
   '已完成': 'Completed',
   '失败': 'Failed',
+  '待审批': 'Awaiting approval',
   '{n} 字输出': '{n} chars of output',
   '回到底部': 'Jump to latest',
   '这一轮在结果回来前就结束了。': 'This turn ended before its result came back.',
@@ -1128,6 +1129,7 @@ export const EN: Record<string, string> = {
   '收起明细行': 'Hide detail lines',
   '这块已经拼不回去了（序号越界）——请刷新后再试。': 'This hunk can no longer be reverted (index out of range) — refresh and try again.',
   '写回失败：{msg}': 'Failed to write back: {msg}',
+  '这一版基于旧内容，没有覆盖磁盘上的新修改；画布已回到当前文件。': 'This edit was based on older content, so it did not overwrite newer changes on disk; the canvas has been restored to the current file.',
   '删档失败：{msg}': 'Failed to delete the file: {msg}',
   '这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。': 'This file was changed again after the AI wrote it ({a} bytes on disk ⇄ {b} bytes from the AI write) — hunk discard is disabled; check the current state first (we will NOT overwrite newer changes with stale content).',
 
@@ -1714,7 +1716,10 @@ export const EN: Record<string, string> = {
   '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” swaps the project root atomically in the same process (on failure the old root is kept).',
 
   // ===== 批次⑮／§6-B：同窗换根接真（swap_project_root；失败文案映射住 rootSwap.ts） =====
-  '换根失败：{why}。{hint}（旧根原样保留，一切照常。）': 'Root swap failed: {why}. {hint} (The old root is kept exactly as it was — everything still works.)',
+  // R589（C）：那句拆成三段（原因／下一步／安全声明），换行由 `openOutcomeText` 运行时拼
+  //（⛔ 把裸换行写进词条键——表里多行字面量易漂，且 i18n 闸按字面比）。旧那串一整句的键已退役。
+  '换根失败：{why}': 'Root swap failed: {why}',
+  '（旧根原样保留，一切照常。）': '(The old root is kept exactly as it was — everything still works.)',
   '看看那颗目录还在不在、当前用户有没有读权限。': 'Check whether that folder exists and whether the current user can read it.',
   '工程根得是一颗文件夹而不是文件——重新挑一颗目录。': 'The project root must be a folder, not a file — pick a directory instead.',
   '那颗目录里还没有工程文件（.vv/.vscode/.v/.djs 一颗都没有）——先放文件进去，或改走新窗口打开再初始化 .vv 骨架。': 'That folder has no project files yet (no .vv/.vscode/.v/.djs) — put some in first, or open it in a new window and initialize the .vv skeleton.',
@@ -1732,6 +1737,17 @@ export const EN: Record<string, string> = {
   '「仅会话」只退上下文、代码不动；「仅代码」只退文件、聊天不动；「两者」一起退。': '"Session only" rewinds context without touching code; "code only" restores files without touching the chat; "both" rewinds both.',
   '没能问出检查点名册：': 'Could not read the checkpoint list: ',
   '正在问宿主名册…': 'Asking the host for the checkpoint list…',
+  // R589（A）：触发器从此在静置期就报名册——「几颗／最新是哪颗／退到哪」必须说人话（旧脸只有两个字＋19px）。
+  '名册还没拿到——点开重试。': 'The checkpoint list has not come back yet — open it to retry.',
+  '这一档还没记到检查点。': 'No checkpoint recorded for this conversation yet.',
+  '共 {n} 颗 · 最新＝第 {id} 号（第 {m} 条消息前）· 点开选退到哪一颗。': '{n} checkpoints · newest = #{id} (before message {m}) · open to pick where to rewind.',
+  '回滚（共 {n} 颗检查点）': 'Rewind ({n} checkpoints)',
+  // R589（D）：内滚盒框外的颗数必须说得出（真窗量到行距 132px，旧盒高 360 只装得下 2.7 行）。
+  '还有 {n} 颗在下面——这一格能滚': '{n} more below — this list scrolls',
+  // R589（H）：只翻自家 `verilogViz.language` 那三项的**脸**（写回仍是原码）；宿主命名空间那几颗照旧念原词。
+  '自动（跟随宿主）': 'Auto (follow the host)',
+  '简体中文 (zh-CN)': 'Simplified Chinese (zh-CN)',
+  'English (en)': 'English (en)',
   '还没有检查点——opencode 后端下每发一条消息自动记一颗（其他后端不记；sidecar 没起时名册也读不出）。': 'No checkpoints yet — with the opencode backend one is recorded per message sent (other backends do not record; the list is also unreadable while the sidecar is down).',
   '第 {n} 号': '#{n}',
   '第 {n} 条消息前': 'before message {n}',

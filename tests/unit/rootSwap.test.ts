@@ -43,3 +43,59 @@ describe('批次⑮：换根失败文案映射（swapFailureMessage）', () => {
     }
   });
 });
+
+/**
+ * R589（C）：错误那句必须**分行**——真窗账＝那张 notice 是 `max-width:420px` ＋ `white-space:pre-line`
+ * （`src/app/notice.ts:78`），而旧形把「原因＋下一步＋安全声明」用句号串成一整段（`root-empty` 那颗
+ * 的 hint 自己就 55 字）⇒ 12px/1.5 下 7~9 行连续灰字，最要紧的「下一步」埋在中间。
+ */
+describe('R589（C）：换根失败那句分三段', () => {
+  it('三段各占一行，且顺序＝原因 → 下一步 → 旧根安全声明', () => {
+    const msg = swapFailureMessage('root-not-directory: 宿主那句真因');
+    const lines = msg.split('\n');
+    expect(lines.length, '⛔ 挤成一行＝下一步埋在长段里').toBe(3);
+    expect(lines[0]).toContain('宿主那句真因');
+    expect(lines[1], '第二行必须是那颗码的可操作提示').toBe(swapHintFor('root-not-directory'));
+    expect(lines[2]).toContain('旧根原样保留');
+  });
+
+  it('整句里⛔ 出现裸换行字符进词条（分段在运行时拼，表里不留多行字面量）', () => {
+    const src = readFileSync('src/app/rootSwap.ts', 'utf8').replace(/\r\n/g, '\n');
+    expect(src).toContain("].join('\\n');");
+    const en = readFileSync('src/i18n/en.ts', 'utf8');
+    expect(en, '旧那一整句键没退役＝i18n 双向闸会当孤儿').not.toContain("'换根失败：{why}。{hint}");
+    expect(en).toContain("'换根失败：{why}'");
+    expect(en).toContain("'（旧根原样保留，一切照常。）'");
+  });
+});
+
+/**
+ * R589（C）：开窗决策那几路事实的成句——共用一颗、分段、两壳接线。
+ */
+describe('R589（C）：openOutcomeText（每路一行，⛔ 两处各写一遍）', () => {
+  it('每路各占一行；空路不进（⛔ 攒出空行墙）；全空＝空串', async () => {
+    const { openOutcomeText } = await import('../../src/app/openWindowDecision');
+    const text = openOutcomeText({
+      canceled: false,
+      honest: '这扇窗没接换根',
+      swapError: '换根失败：宿主那句真因',
+      rememberWhy: '盘没写动',
+    } as never);
+    const lines = text.split('\n');
+    expect(lines.length, '三路在场＝三行（⛔ 用「；」拼成一段墙）').toBe(3);   // swapWarning 缺席不进
+    expect(lines[0]).toBe('这扇窗没接换根');
+    expect(lines[1]).toBe('换根失败：宿主那句真因');
+    expect(lines[2]).toContain('记住的选择没写成');
+    expect(openOutcomeText({ canceled: true } as never)).toBe('');
+  });
+
+  it('两处调用点都交共用那颗（⛔ 各自再列 bits 名册；那张脸的换行尺也得在场）', () => {
+    const ide = readFileSync('src/app/IdeShell.tsx', 'utf8');
+    const home = readFileSync('src/app/Home.tsx', 'utf8');
+    expect(ide).toContain('const text = openOutcomeText(r);');
+    expect(ide, '旧形还在＝桌面 toast 仍是一坨墙').not.toMatch(/bits\.join\('；'\)/);
+    expect(home).toContain('setOpenLine(openOutcomeText(r) || null)');
+    expect(home).not.toMatch(/bits\.join\('；'\)/);
+    expect(home, '首页那条 note 不吃换行＝分了段也白分').toContain("data-home-open-note style={{ marginTop: 6, whiteSpace: 'pre-line' }}");
+  });
+});

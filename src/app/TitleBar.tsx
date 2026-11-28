@@ -204,6 +204,9 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   const menu = (id: MenuId, title: string, entries: MenuEntry[]) => (
     <div className="tb-menu" key={id}>
       <button className={'tb-menu-title' + (open === id ? ' tb-menu-open' : '')}
+        data-titlebar-menu-btn={id}   // R589（F）：四颗根钮此前**没有任何 data 钩子**（真窗 tabwalk 链 11–14：
+                                       // `hook/ds` 与 `aria` 全空）＝台架与测试只能按中文文本「文件(F)」认它，
+                                       // 换 en 壳必失效——同 R582 那颗「发送」钮的形状。纯钩子，⛔ 动文案/助记。
         ref={(el) => { titleRefs.current[id] = el; }}
         aria-haspopup="menu" aria-expanded={open === id}
         onClick={(e) => { e.stopPropagation(); setOpen(open === id ? null : id); }}

@@ -7,6 +7,7 @@ import { VV_WRITEABLE, writableLanding, type VVWritableSpec } from '../../shared
 // 批次⑭／§6-B：开窗模式那一族（`window.*` 命名空间，⛔ 归 verilogViz 折叠表）——桌面壳读写走
 // `readAnyText`/`writeTextFile` 直改 `.vscode/settings.json` 顶层（与询问框勾「记住」同一颗写主人）。
 import { VV_WINDOW_OPEN_MODE } from '../../shared/hostConfig';
+import { enumFace } from './settingFace';
 import type { OpenKind, OpenWindowMode } from '../../shared/windowOpenMode';
 import { loadWindowOpenModes } from '../app/windowOpenModeReader';
 import { writeWindowMode } from '../app/openWindowDecision';
@@ -146,7 +147,9 @@ function DraftField({ spec, v, busy, commit }: {
   );
 }
 
-/** 一颗键的控件：布尔＝开关、enum（数字或字符串）＝下拉、数字＝带上下限的输入框、blankMeansUnset＝文本框。 */
+/** 一颗键的控件：布尔＝开关、enum（数字或字符串）＝下拉、数字＝带上下限的输入框、blankMeansUnset＝文本框。
+ *  R589（H）：下拉那三项的**脸**由 `settingFace.enumFace` 现算（⛔ 把名册原码直接当文案），
+ *  `value` 照旧＝原码（写回链与 `validateVVWrite` 只认它）。 */
 function Control({ spec, v, busy, commit }: {
   spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void;
 }) {
@@ -161,7 +164,7 @@ function Control({ spec, v, busy, commit }: {
       <select data-testid={tid} value={cur} disabled={busy}
         style={{ background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 2px' }}
         onChange={(e) => commit(spec.type === 'number' ? Number(e.target.value) : e.target.value)}>
-        {spec.enumOf.map((o) => <option key={String(o)} value={String(o)}>{String(o)}</option>)}
+        {spec.enumOf.map((o) => <option key={String(o)} value={String(o)}>{enumFace(spec.key, String(o))}</option>)}
       </select>
     );
   }

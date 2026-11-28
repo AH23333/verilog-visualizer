@@ -264,7 +264,12 @@ describe('G13：新窗臂 await＋catch 折 openError（行为案——回执半
     const home = noLineComments(read('../../src/app/Home.tsx'));
     expect((home.match(/\.then\(reportOpen\)\.catch\(reportOpenFailure\)/g) ?? []).length,
       'Home 三口各带 catch（打开文件夹/重开当前根/最近工程行）').toBe(3);
-    expect(home).toContain('r.openError');
+    // R589 ③：Home 那句 `bits.join('；')` 搬进共用 `openOutcomeText`（C 面＝换根失败卡片要分段），
+    // 字面 `r.openError` 随之从 Home.tsx 消失。⛔ 摘判定：语义改由「共用算式仍吃 openError」钉住，
+    // 并补一条反向钉＝⛔ Home 再各写一遍拼接（搬家只为消重复，不是为了丢语义）。
+    expect(home, 'Home 三口都走共用回执算式').toContain('openOutcomeText(r)');
+    expect(dec, 'openError 不许从共用算式里蒸发').toMatch(/r\.openError/);
+    expect(home, '⛔ 退回 Home 自己拼 bits.join').not.toMatch(/bits\.join/);
     const ide = noLineComments(read('../../src/app/IdeShell.tsx'));
     expect((ide.match(/\.then\(reportOpenWindow\)\.catch\(reportOpenFailure\)/g) ?? []).length,
       'IdeShell 命令两口各带 catch（openProject/reopenProject）').toBe(2);

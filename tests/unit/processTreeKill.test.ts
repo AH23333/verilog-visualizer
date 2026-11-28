@@ -47,5 +47,9 @@ describe('X6 超时整树收尸（execFileTreeP，真进程）', () => {
     expect(typeof e.stdout, '部分输出要保留（超时≠把已收的字节藏起来）').toBe('string');
     // 整树收尸的正身：cmd.exe 死了，它拉起的 ping.exe 也得死——旧形（Node 自带 timeout）这里查得到活口
     expect(pingProcsAlive(), 'PING.EXE 成孤儿＝整树收尸没兑现（X6 正身）').toBe(false);
-  }, 15_000);
+  }, 40_000);
+  // ↑ R589 现场：本批全量第一跑这颗红在「Test timed out in 15000ms」，而单跑两遍＝2029ms／1857ms（远够）。
+  //   差值来自调度而非逻辑：全量 303 个 worker 并发时，本臂要串起 cmd.exe 起跑＋400ms 掐＋两颗 tasklist
+  //   （每颗自带 10_000 预算），15s 帽在满载机上不够走完全程。⛔ 摘断言也⛔ 判「环境噪音重跑即绿」——
+  //   抬的是**时间预算**，三颗判定逐字未动；单跑耗时已在此钉住，真慢下来仍会红。
 });
