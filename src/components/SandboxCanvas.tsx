@@ -3842,50 +3842,54 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             {t('点击 + 新建沙盒文件')}
           </div>
         )}
-        {/* R593／#31 同族：`left:'50%'`＋`translateX(-50%)`＝居中靠移、**可用宽只交到父盒右缘的一半**
-            （窄画布里横幅被挤成一字一行，那颗 `maxWidth:'84%'` 帽根本吃不到）。同族正本＝本档
-            `data-sb-doc-empty-guide` 那颗引导（同一处另有 `data-sb-bind-hard`／`data-sb-bind-audit`）。 */}
-        {cycleWarn && (
-          <div data-sb-cycle-warn style={{ position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto',
-            background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
-            /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
-             * light 同色 1.00:1 字不可见。 */
-            color: 'var(--vv-fg-on-warning-banner, #ffffff)', padding: '6px 12px', borderRadius: 6,
-            fontSize: 'var(--fs-xs)', zIndex: 29, maxWidth: '84%', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
-            {t('部件循环依赖：{chain} —— 回边层已按空壳⟲渲染，请进部件定义删除嵌套实例', { chain: cycleWarn.join(' → ') })}
-          </div>
-        )}
-        {/* R146/R150 绑定完整性提示条（doc 模式）：⚠ 未录入绑定配置的子部件实例（不管解析过没解析过，
-            实时按当前电路+绑定表审计）——「写全配置」交真相给宿主落 .verilogviz.json，写全后条自动消失。
-            U2/F11 两桶分条：auto＝同名兜底未录（蓝条＋写全钮）／hard＝连部件都没找到（红条・⛔ 写全钮——
-            没部件可写，指路＝造部件或改实例类型；w11 截图实锤旧形对 hard 全沉默）。 */}
+        {/* R593／#31 同族（正本见本档 `data-sb-doc-empty-guide`）。R595／#35 换代（真窗 480 档量得）：
+            三颗堆叠条原来各带**固定 top 错位**（`top:8`／`cycleWarn?44:8`／`+(hardHits?34:0)`），
+            那是按「每条一行高」写的常量——窄格里上一条换行到 58／89px，下一条的起点没跟涨，
+            蓝条首行整段压进红条盒子底下（z30 盖 z29＝字被吞）。修法＝R523·G14 那张错误脸栈同款：
+            `data-sb-banner-stack` 一张纵排流容器（fit-content＋margin auto＋gap），条在流里各占
+            自己的高度，⛔ 再对位。颗数、锚名、配色、84% 帽、z 段（30＝三颗原值最高）一字未动。 */}
         {(() => {
           const hits = getBindingAudit((paperRef.current?.model.getCells() ?? []).map((c: any) => ({ type: c.get('type'), celltype: c.get('celltype') })), doc?.initialBindings ?? undefined).map((h) => ({ ctx: h.ctx, name: h.name, file: h.file }));
           const autoHits = hits.filter((h) => h.file !== '');
           const hardHits = hits.filter((h) => h.file === '');
-          if (!hardHits.length && !autoHits.length) return null;
+          // R146/R150 绑定完整性提示条（doc 模式）：⛔ 未录入绑定配置的子部件实例（不管解析过没解析过，
+          // 实时按当前电路+绑定表审计）——「写全配置」交真相给宿主落 .verilogviz.json，写全后条自动消失。
+          // U2/F11 两桶分条：auto＝同名兜底未录（蓝条＋写全钮）／hard＝连部件都没找到（红条・⛔ 写全钮——
+          // 没部件可写，指路＝造部件或改实例类型；w11 截图实锤旧形对 hard 全沉默）。
+          if (!cycleWarn && !hardHits.length && !(doc?.onFixBindings && autoHits.length > 0)) return null;
           return (
-            <>
-            {hardHits.length > 0 && (
-              <div data-sb-bind-hard style={{ position: 'absolute', top: cycleWarn ? 44 : 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto',
-                background: 'var(--vscode-inputValidation-errorBackground, rgba(140,30,45,0.94))',
-                color: 'var(--vscode-editorError-foreground, #f1f1f1)', padding: '6px 12px', borderRadius: 6,
-                fontSize: 'var(--fs-xs)', zIndex: 30, maxWidth: '84%', display: 'flex', gap: 10, alignItems: 'center',
-                boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
-                <span>⛔ {t('{count} 个子部件实例找不到对应部件：', { count: hardHits.length })}{hardHits.slice(0, 4).map((h) => h.name).join(t('、'))}{hardHits.length > 4 ? t(' …（共 {count}）', { count: hardHits.length }) : ''}——{t('请先造部件档或改正实例类型。')}</span>
-              </div>
-            )}
-            {doc?.onFixBindings && autoHits.length > 0 && (
-              <div data-sb-bind-audit style={{ position: 'absolute', top: (cycleWarn ? 44 : 8) + (hardHits.length ? 34 : 0), left: 0, right: 0, width: 'fit-content', margin: '0 auto',
-                background: 'var(--vscode-editorInfo-background, rgba(14,99,156,0.92))',
-                color: 'var(--vscode-editorInfo-foreground, #fff)', padding: '6px 12px', borderRadius: 6,
-                fontSize: 'var(--fs-xs)', zIndex: 29, maxWidth: '84%', display: 'flex', gap: 10, alignItems: 'center',
-                boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
-                <span>⚠ {t('{count} 个子部件实例靠', { count: autoHits.length })}<b>{t('同名兜底')}</b>{t('解析、未录入绑定配置：')}{autoHits.slice(0, 4).map((h) => h.name).join(t('、'))}{autoHits.length > 4 ? t(' …（共 {count}）', { count: autoHits.length }) : ''}</span>
-                <button data-doc-fix-all onClick={() => doc.onFixBindings!(autoHits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit', flexShrink: 0 }}>{t('写全配置')}</button>
-              </div>
-            )}
-            </>
+            <div data-sb-banner-stack style={{ position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto',
+              zIndex: 30, maxWidth: '84%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+              {cycleWarn && (
+                <div data-sb-cycle-warn style={{
+                  background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
+                  /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
+                   * light 同色 1.00:1 字不可见。 */
+                  color: 'var(--vv-fg-on-warning-banner, #ffffff)', padding: '6px 12px', borderRadius: 6,
+                  fontSize: 'var(--fs-xs)', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
+                  {t('部件循环依赖：{chain} —— 回边层已按空壳⟲渲染，请进部件定义删除嵌套实例', { chain: cycleWarn.join(' → ') })}
+                </div>
+              )}
+              {hardHits.length > 0 && (
+                <div data-sb-bind-hard style={{
+                  background: 'var(--vscode-inputValidation-errorBackground, rgba(140,30,45,0.94))',
+                  color: 'var(--vscode-editorError-foreground, #f1f1f1)', padding: '6px 12px', borderRadius: 6,
+                  fontSize: 'var(--fs-xs)', display: 'flex', gap: 10, alignItems: 'center',
+                  boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
+                  <span>⛔ {t('{count} 个子部件实例找不到对应部件：', { count: hardHits.length })}{hardHits.slice(0, 4).map((h) => h.name).join(t('、'))}{hardHits.length > 4 ? t(' …（共 {count}）', { count: hardHits.length }) : ''}——{t('请先造部件档或改正实例类型。')}</span>
+                </div>
+              )}
+              {doc?.onFixBindings && autoHits.length > 0 && (
+                <div data-sb-bind-audit style={{
+                  background: 'var(--vscode-editorInfo-background, rgba(14,99,156,0.92))',
+                  color: 'var(--vscode-editorInfo-foreground, #fff)', padding: '6px 12px', borderRadius: 6,
+                  fontSize: 'var(--fs-xs)', display: 'flex', gap: 10, alignItems: 'center',
+                  boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
+                  <span>⚠ {t('{count} 个子部件实例靠', { count: autoHits.length })}<b>{t('同名兜底')}</b>{t('解析、未录入绑定配置：')}{autoHits.slice(0, 4).map((h) => h.name).join(t('、'))}{autoHits.length > 4 ? t(' …（共 {count}）', { count: autoHits.length }) : ''}</span>
+                  <button data-doc-fix-all onClick={() => doc.onFixBindings!(autoHits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit', flexShrink: 0 }}>{t('写全配置')}</button>
+                </div>
+              )}
+            </div>
           );
         })()}
         {innerCell && (
