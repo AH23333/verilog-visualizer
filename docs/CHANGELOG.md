@@ -9,6 +9,45 @@
 
 ---
 
+## [R592] — 2026-11-29 任务板 #30：窄窗里外层侧栏⛔ 让位（R591 留下的真余）＋骨架列轨被内容顶宽
+
+- **起手与授权**：接 R591 交账（`75c191a`/`0132e9a`/`12a219a`/`c319e42`）。看门狗触发本轮，按用户 01:41 裁决「当前先不做扩展面」＝只跑「AI 面板」与「其他 UI/UX」两段：⛔ 动 `extension/**`、⛔ 碰扩展壳形态、⛔ 代拍 #27；extension 侧 `tsc`＋`esbuild` 仍照跑作回归门。
+
+- **立案（⛔ 照登记名想当然）**：登记名写「窄窗坞格列宽比例（左列占 348／宿主只剩 212）」。读全名册后才定病灶分层：`SIDE_MIN=170`／`SIDE_MAX=480`（`tests/unit/ideShell.test.ts:313` 钉，正本＝VS Code `sidebarPart.ts:48`）、`sideWidth` 默认 300（`:315`，唯一消费点＝下发 CSS var 那一行）、`clampSide` 单主人（`:314`）、`AI_PANEL_WIDTH=320`／`AI_PANEL_MIN_WIDTH=240`（R560）、既有窄窗规矩＝<1080 沿判定收拢 AI 坞（R392＋R516·U4，被 `:1846/:1847` 钉）、B11 禅模式纪律＝渲染层覆盖⛔ 动用户 state。**全仓⛔ 任何一处按窗口宽问过侧栏**——那颗 300 就是外层真凶。
+
+- **真窗基线（`r592-diag2.log`，先开 `r587.djs` 再逐档覆写；第一发 `r592-diag.log` ⛔ 开画布 ⇒ `.ide-panel-host` 全程 null＝欢迎页，那半没量到）**：活动栏恒 48、**侧栏恒 300 从 1920 到 400 七档纹丝不让**；宿主 1252／652／472／292／212／132／**100**、画布那格 1012／412／232／256／176／~96／**64**；AI 坞 1920＝320、1440/1100＝240、≤1000＝null（沿判定正常）。⚠ 多量出一颗真红：**400 档宿主右缘 448＝越出视口 48px**（编辑区撞到自己下限后把整壳顶宽）。
+
+- **修①（封顶算式）**：新档 `src/app/sideColumnFit.ts` — `EDITOR_HOST_MIN = SANDBOX_CANVAS_MIN(200) + SANDBOX_SIDEBAR_RAIL(36) + SANDBOX_HANDLE_OVERHANG(3) = 239`（**由 R591 三颗既有常量推导＝两算式接成一条链，⛔ 抄第四个孤数**：外层保证宿主 ≥239 ⇒ 内层必然还能还出一颗 ≥200 的画布）。`fitSideColumn({iw,userSide,aiW,abW?,sideMin,hostMin?}) → {width,capped,starved,ceiling}`，规则顺序＝① `iw<=0`（还没量到）原样交回（⛔ 首帧闪一帧窄态＝R591 表测真咬过的顺序教训同款）② `ceiling = round(iw − abW − aiW − hostMin)` ③ `userSide<=ceiling` 原样 ④ `ceiling<sideMin` ⇒ 封到 `sideMin` 并**如实报 `starved`**（⛔ 为救画布去破那颗被钉的 170，也⛔ 擅自收起整条侧栏）⑤ 否则封到 `ceiling`。
+
+- **修②（接线＝`src/app/IdeShell.tsx`）**：`rowMeasure`/`measureRow` 三量**全部现读**（`[data-workbench-activitybar]`＋`[data-workbench-ai-panel]` 的 rect＋`innerWidth`；⛔ 拿常量猜 AI 坞那三张脸），同值不回写；拍子＝挂载＋一个 `requestAnimationFrame`（⛔ 定时器轮询）＋`resize` 侦听（带摘）＋`[auxTick, sideOpen, sideView]` 随动；`sideFit` memo **只喂给下发 CSS var 那一拍**。**用户的档 `sideWidth`（落盘那颗）一字不动** ⇒ 读档/拖拽/落盘三钉（`:318`/`:323`/`:324`/`:325`）与 `vvh.wb.sideWidth` 键全部原样守住；只有旧钉「宽度经 CSS var 下发」的字面按 R466⑪ 先例原地换代，并补一颗**反向钉**（CSS var 直吃 `sideWidth`＝封顶被绕开 ⇒ 红）。
+
+- **修③（骨架列轨＝计划外，被那颗越界逼出来的真凶）**：`src/app/ide.css` `.ide-shell` 只写了 `grid-template-rows`，列轨是 `auto` ⇒ 窄窗下轨宽按内容 min-content 算成 **447.781px**（视口只有 400）＝整壳凭空可滚，与 R591「凭空可滚范围」同族病根。补 `grid-template-columns: minmax(0, 1fr)`。A/B 实测在真窗里做过（`r592-ab.log`）：列轨回到 400、`.ide-body` 448→400；⚠ 中途一发 `host` 仍 230 是「打完补丁没让 dockview 重新排」＝**最后一发（`r592-verify2.log`）实测宿主 182／右缘 400＝越界消失**，我把注释里那句「残余仍越界 48px」按真读数改掉了。
+
+- **真窗修后读数（`r592-verify2.log`，rc=0 且逐步 `error` 全空）**：
+  | 视口 | 修前 侧栏／宿主／画布 | 修后 侧栏／宿主／画布 |
+  | --- | --- | --- |
+  | 1920（AI 320） | 300／1252／1012 | **300／1252／1012**（⛔ 变＝宽窗零回归） |
+  | 1000 | 300／652／412 | **300／652／412**（⛔ 变） |
+  | 560 | 300／212／176 | **273／239／203** |
+  | 480 | 300／132／~96 | **193／239／203** |
+  | 400 | 300／100（右缘 448 越界）／64 | **170／182（右缘 400＝越界消）／146** |
+  | 回 1920 | — | **300／1572／1332**（宿主含 AI 坞那 320＝沿判定收掉后⛔ 自动补开，R392 原语义） |
+  `canScroll` 六档全 0、`docOverflow` 全 0、`localStorage['vvh.wb.sideWidth']` 全程空＝封顶⛔ 落盘。像素四张：`r592-after-560.png`／`-480.png`／`-400.png`／`-after-wide.png`（560/480 画布那格回来、侧栏树名仍读得；400 已⛔ 切右缘）。
+
+- **测试**：新档 `tests/unit/sideColumnFit.test.ts` **16 案**＝A 表 10（界都对着上表逐颗复算：587 装得下／586 起封顶、560→273、480→193、400→170＋`starved`、AI 坞 240／320 差值恰 80、单调性、`capped` 语义、`abW` 现读吃进算式、iw≤0 原样）＋B 接线钉 5（三量现读、落位只在 CSS var 那一拍＋落盘行⛔ 引用 `sideFit`、四颗拍子齐、`sideMin: SIDE_MIN` 交正本＋算式旁⛔ `setSideOpen`、两算式接缝 443/383/382 逐颗）＋C 骨架轨 1（`minmax(0, 1fr)` 字面＋注释里要留着真余）。换代 `ideShell.test.ts:326` 那颗旧钉。定向三档 176 案绿。
+
+- **四件套**：`vitest run` **307 文件／3761 案／0 红**（`r592-vitest-full.out.log`，104.37s；基线 306／3745 ⇒ ＋1 档＋16 案对得上）；`cargo test --bin verilog-visualizer` **566 passed／0 failed／1 ignored**（`r592-cargo.out.log`，66.75s）；`tsc --noEmit` rc=0（三发）；`vite build` rc=0（34.87s／33.74s 两发）；extension `tsc --noEmit` rc=0＋`node esbuild.js` rc=0（⛔ 在仓根跑）。
+
+- **本批踩的坑（都是我自己发的命令自伤，记死）**：① 测试锚想当然——钉 `const rowMeasure` 而正本写的是 `const [rowMeasure, setRowMeasure]` ⇒ 「锚不在册」红一颗；教训＝**负钉/区域钉的锚必须先从源码 grep 出来再落字面**。② 取行用 `indexOf(');')` 会在同一行内 `measureRow();` 处截断 ⇒ 依赖数组读成半行；改成 `lineOf(src, needle, span)` 按 `\n` 取。③ 探针里把元素当选择器传进 `g()`（`r592-diag2.log` 的 `h480`）＝`querySelector(element)`；本批改用一个 `window.__g592()` 助函数＋元素判空，七档共用一条算式。④ 注释里的读数会过期——A/B 那发的中间态（宿主仍 230）被我写进 CSS 注释当「残余」，最后一发实测消掉了；口径＝**注释与台账的读数只认最后一发全绿日志**。⑤ 一颗真红的定位链：`448` 越界⛔ 是「侧栏太宽」也⛔ 是 dockview 的面板最小宽，而是 **grid 列轨 `auto` 按内容 min-content 定了轨宽**；一次定点探针（12 个祖先的 rect＋computed `min-width`/`flex`/`overflow`）就够，⛔ 穷举试改。
+
+- **仍开着（真余项，⛔ 说成收口）**：
+  ① **400 档画布只剩 146**，低于 `SANDBOX_CANVAS_MIN`＝200 那颗可用下界；`fitSideColumn` 已如实报 `starved`，但**这颗生产侧⛔ 消费**（只为表测与交接留字据）＝⛔ 假钩子当已修。再往下只有「窄窗整条资源管理器自动收起」一条路＝**待拍**（产品形状，看门狗⛔ 代拍；`ideShell.test.ts` 里已钉住「算式旁⛔ `setSideOpen`」防我自作主张）。
+  ② 新立 **任务板 #31**：修后像素抓到计划外真红——空画布那颗引导（`SandboxCanvas.tsx:3775`「建议先放输入、输出…」＋「知道了」）在窄格里被挤成**一字一行的竖排长条**（560 档画布 203px 而提示盒只 ~55px，⛔ 用满可用宽），⛔ 混进本批，下一批单独立案。
+  ③ #15 伞任务其余面板段未动；#27／#28 仍待拍（#27 另被「当前先不做扩展面」双重挂起）；#29 随动欠账两颗文件仍在 qoder 未提交集里。
+  ④ 工作区常驻 qoder 那 45 项未提交改动⛔ 归我判；本批六颗文件（`sideColumnFit.ts`／`sideColumnFit.test.ts` 新档，`IdeShell.tsx`／`ide.css`／`ideShell.test.ts`／`CHANGELOG.md`）逐 hunk 核对＝只有我的字面，逐文件显式 `git add`。
+  ⑤ 防复发护栏 `tests/vv-io-guard.cjs` 仍不存在；`redhat.java provider FAILED`／`ECONNREFUSED 127.0.0.1:36510` 未复看；R589–R592 交账用户验收均未给。
+
+
 ## [R591] — 2026-11-29 任务板 #26 两案一次落账：窄窗里把画布挤没的真凶**⛔ 是登记名说的 dockview minSize，⛔ 别怪错人：就是沙盒侧栏那颗 `width:240px ＋ flexShrink:0`**（真窗自顶向下走宿主后代量出来的），修法＝照 R587 precedent 把「宿主宽 → 侧栏该多宽」拆成纯函数再钉；「会话操作」弹层补上同族高度帽；顺带真咬出**两颗既存假钮/死路**（栏头「收起侧栏」全仓无人传 prop＝按不动；那颗钮又被关在 `!docMode` 组里＝部件面板下根本⛔ 出口）
 
 - **起手与归属**：接 R590 交账（`e59b943`/`16a38c6`/`77015b8`/`7d46271`），起点⛔ push 实数 **48**（`7ffd798..HEAD` 实测），本批四笔 ⇒ 落账后 **52**。⚠ 本批在用户 01:41「**当前先不做扩展面**」之后跑⇒ 射程＝桌面 UI/UX，`extension/**` 源码／剧本／测试一律⛔ 动、扩展壳形态⛔ 碰、#27⛔ 代拍；extension 侧只跑回归门（`tsc --noEmit` rc=0＋`node esbuild.js` rc=0）**照旧**，那属于「消费扩展面事实」而非「做扩展面」。本批五颗（`src/components/sandboxSidebarFit.ts` 新 68 行、`src/components/SandboxCanvas.tsx` ＋37/−4、`src/components/SandboxSidebar.tsx` ＋12/−3、`src/app/AIPanel.tsx` ＋8/−3、`tests/unit/narrowWindowFit.test.ts` 新 192 行／15 案）与 qoder 那 49 项未提交集**交集为零**（`git status --porcelain` 逐颗复核）⇒ 四颗均整文件 `git add`，本批⛔ 需要 R590 那把归属刀。
