@@ -66,6 +66,7 @@ import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type 
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
+import { useFacadeReview } from './writeReviewLedger';          // R585（A 方案）：门面写认领审阅面（宿主写前算好、成功后推）
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
 import { branchAppendMessage, branchEventBelongsToRequest, regenerationTarget, truncateAtUserOrdinal, userOrdinalForMessage, type BranchRequestIdentity } from './checkpointRewind';
 import { AgentApprovalInbox } from './AgentApprovalInbox';
@@ -724,11 +725,22 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
   const hasDiff = props.toolName === 'file_edit'
     && typeof res?.old === 'string' && res.old.length > 0
     && typeof res.content === 'string' && res.old.length + res.content.length <= 200000;
+  // R585（A 方案）：门面写（MCP 那三颗 fs.writeTextFile／fs.appendTextFile／host.restoreSnapshot）
+  // 的逐块审阅面——认领宿主**写前**算好、成功后经 `op:'writeReview'` 递来的那一份（主人＝
+  // writeReviewLedger）。判据⛔ 是工具名：opencode 把这颗叫 `verilog-visualizer_tools_call`，
+  // 门面颗名只在 stdout 的落点串里——配对真源＝那颗落点串与回包同形（卡面 stdout 念的就是回包）。
+  // 认领长在**这张已存在**的卡上（`diffReview` 槽），⛔ 为它另起一张卡（file_edit 那条纪律同款）。
+  const facade = useFacadeReview(res, String((props as { toolCallId?: unknown }).toolCallId ?? ''));
+  const reviewPath = path || facade?.rel || '';
   return (
     <SharedAgentToolCard
       {...props}
-      diffReview={hasDiff ? <DiffReviewCard path={path} oldText={res?.old ?? ''} content={res?.content ?? ''} /> : undefined}
-      onOpenSource={isVerilogPath(path) ? (target) => requestIdeOpen({ kind: 'src', path: target }) : undefined}
+      diffReview={hasDiff
+        ? <DiffReviewCard path={path} oldText={res?.old ?? ''} content={res?.content ?? ''} />
+        : facade
+          ? <DiffReviewCard path={facade.rel} oldText={facade.old} content={facade.new} />
+          : undefined}
+      onOpenSource={isVerilogPath(reviewPath) ? (target) => requestIdeOpen({ kind: 'src', path: target }) : undefined}
     />
   );
 }

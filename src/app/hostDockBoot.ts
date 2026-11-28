@@ -20,6 +20,7 @@ import { installApprovalDock, installOcApprovalDock } from '../lib/host/approval
 import { installStatusDock } from '../lib/host/statusDock';
 import { installNoticeIngress } from './notice';
 import { installIdeOpenIngress } from './ideOpenDock';
+import { installWriteReviewLedger } from './writeReviewLedger';
 
 export function installHostDocks(): void {
   // 桥与 opencode 问询装同一个会话内审批收件箱；卡片由当前 Agent 会话面渲染。
@@ -32,4 +33,8 @@ export function installHostDocks(): void {
   installNoticeIngress();
   // §2.3 第二梯队 13/13：compile.compileAndShow 的 ideOpen 推送同装（桥臂 emit → 这里 → ideBus 换格）。
   installIdeOpenIngress();
+  // R585（A 方案）：门面写的逐块审阅面认领账同装（宿主写前算 diff、成功后 emit `op:'writeReview'`
+  // → 这里入账 → 面板那张已存在的工具卡认领）。装在 boot 而⛔ 装在 AIPanel 里＝面板开合会漏账
+  //（轮在途中关面板、回来时那份 diff 已无人认领——与审批收件箱同一条装载纪律）。
+  installWriteReviewLedger();
 }

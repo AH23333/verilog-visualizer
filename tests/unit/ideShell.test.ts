@@ -1237,7 +1237,12 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(card, '长输出在详情区内滚动').toContain('maxHeight: 360');
     expect(card, '⛔ 旧的 600 字半展开预览回潮').not.toContain('detail.slice(0, 600)');
     expect(card, '200KB 诚实渲染帽').toContain('const EXPAND_RENDER_CAP = 200000;');
-    expect(panel, '域界主人判（isVerilogPath）').toContain('isVerilogPath(path)');
+    expect(panel, '域界主人判（isVerilogPath）').toContain('isVerilogPath(reviewPath)');
+    // R585 随动改钉（真信号，⛔ 摘断言）：这颗判据的实参从 `path` 换成 `reviewPath`——门面写
+    // （MCP 那三颗）的卡面没有 `file_edit` 那颗 path，落点只在认领到的审阅面 `rel` 里；
+    // 原形 `isVerilogPath(path)` 会让门面写永远拿不到「在源码格打开」。真源仍＝卡面那颗路径。
+    expect(panel, 'R585：reviewPath 真源＝卡面 path ⇄ 门面写认领到的 rel（⛔ 另猜一颗路径）')
+      .toMatch(/const reviewPath = path \|\| facade\?\.rel \|\| '';/);
     expect(panel, 'ideBus src 档真发').toMatch(/requestIdeOpen\(\{\s*kind:\s*'src',\s*path:\s*target\s*\}\)/);
     expect(card, '开格钮锚').toContain('data-workbench-ai-open-src');
     expect(panel.includes('改前'), '⛔ 伪造改前/改后对照').toBe(false);
