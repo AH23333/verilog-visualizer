@@ -728,6 +728,10 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         <div data-canvas-notice style={{
           position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 25,
           maxWidth: '70%', padding: '6px 12px', borderRadius: 6,
+          // R597／#36：480＋画布宿主 130 高现场——本条长到 89px 与底锚 legacy 条（152px）
+          // 竖叠 89px（R595 C 幕字据）。两臂各吃宿主 38% 帽＋内滚＝顶底各占其位⛔ 互叠；
+          // 高档（1920：本条 27・legacy 45）远在帽内＝逐字零回归。
+          maxHeight: '38%', overflowY: 'auto',
           background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
           /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
            * light 同色 1.00:1 字不可见。 */
@@ -743,6 +747,11 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         <div data-legacy-bar style={{
           position: 'absolute', bottom: 12, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 30,
           display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderRadius: 8, maxWidth: 'calc(100% - 24px)',
+          // R597／#36：fit-content 条被宿主挤扁时单行硬排＝「不再提示」右缘 547 出宿主 480
+          //（C2 幕字据）＋文案压成 min-content 竖排。wrap＝文案一行、钮一行，钮永远在场。
+          flexWrap: 'wrap',
+          // R597／#36：同款帽（见 data-canvas-notice 注）——修前 480 档本条长 152 顶出宿主上缘 34px。
+          maxHeight: '38%', overflowY: 'auto',
           background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
           fontSize: 'var(--fs-sm)', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
         }}>
