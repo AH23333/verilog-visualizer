@@ -3768,10 +3768,15 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
               改成 `left:0/right:0` ＋ `width:'fit-content'` ＋ `margin:'0 auto'`＝可用宽交回整条父宽，
               `maxWidth` 那颗帽才真吃得到；图标与「知道了」钮再钉 `flexShrink:0`（⛔ 被挤成一列）。
               宽窗逐颗不变（max-content 468 仍小于可用宽＝盒 468、文字 377、钮 36，真窗已核）。 */}
+          {/* R601／#41（真窗 r601-guide 案）：这颗在册独立颗⛔ 进 R600 那条堆，矮窗自有账——
+              480×300 胶囊 [289,213,179,98] 底越宿主 [277,203,203,75] 下缘 33px・⛔ maxH＝「知道了」
+              切在盒外；补 maxHeight＋overflowY:auto（R600 同款家法），高宿主⛔ 干预（1440×300 单行
+              31 与 480×1152 均帽外）。宽账＝R593 fit-content 居中修不变。 */}
           {docMode && activeFileRef.current?.name === doc?.name && docEmptyGuideHiddenFor !== doc?.name
             && paperRef.current && paperRef.current.model.getCells().length === 0 && (
             <div data-sb-doc-empty-guide role="status" style={{
               position: 'absolute', top: 10, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 25,
+              maxHeight: 'calc(100% - 16px)', overflowY: 'auto',
               display: 'flex', alignItems: 'center', gap: 8, maxWidth: 'calc(100% - 24px)', boxSizing: 'border-box',
               padding: '6px 10px', borderRadius: 6, background: 'var(--bg-elevated, var(--surface))',
               border: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)',
