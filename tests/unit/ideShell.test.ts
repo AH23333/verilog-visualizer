@@ -323,7 +323,11 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(shell, '拖拽实时夹紧（换手随位：左位减活动栏/右位贴窗缘）').toContain('clampSide(sideRight ? window.innerWidth - e.clientX : e.clientX - 48)');
     expect(shell, '落盘最新值（回调版拿拖完的真值，⛔ 渲染快照）').toContain('setSideWidth((w) => {');
     expect(shell).toContain('localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(w)));');
-    expect(shell, '宽度经 CSS var 下发').toContain("rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideWidth)}px`);");
+    // R592／#30 改判（同上面 R466⑪ 那条先例：判据不变，字面随形换代）：下发的值换成**落位后**那颗——
+    // 窄窗下外层侧栏按「宿主保底 239」封顶（`sideColumnFit`），而**用户的档⛔ 动**（`sideWidth` 仍是落盘正本，
+    // 上面「读档夹紧／拖拽实时夹紧／落盘最新值」三钉原样守着）。旧字面（吃 sideWidth）在此退役＝⛔ 回潮。
+    expect(shell, '宽度经 CSS var 下发（R592：吃 sideFit.width＝落位值）').toContain("rootRef.current?.style.setProperty('--ide-side', `${Math.round(sideFit.width)}px`);");
+    expect(shell, '旧形回潮：CSS var 直吃用户的档＝窄窗封顶被绕开').not.toContain("setProperty('--ide-side', `${Math.round(sideWidth)}px`)");
     // 折叠节（VS Code 侧栏 section 形）＋头部动作区（刷新/折叠全部＝真功能；⛔「更多…」假菜单）。
     // R387 改判：两节→**三节**（'u'＝资源管理器全量懒树、缺省展开＝仿装扩展后缺省视图）——
     // secOpen 四键（B6a 起加 'ol' 大纲节），其余判据（节头 toggle/chevron 形）不随形变。
