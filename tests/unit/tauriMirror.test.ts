@@ -912,6 +912,73 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     }
   });
 
+  // ②-b（R590／#19 欠的那半颗 parity 钉）：门面写**审阅面**这颗 op 双端同形。
+  // 由来＝R585 交账时立的任务口径「双端 parity 钉：tauriMirror.test.ts 与 shared 形状表要同位加这颗
+  // op（⛔ 单边加＝同一事实两份账长两个样，#211 教训）」。桌面那半长在 `mcpserver.rs`（写前
+  // `write_diff_preview` → `write_review_event` → `emit("vvh-message", …)`），扩展那半长在
+  // `toolRegistry.ts:484-503`（同一份 shared 守卫）+ `dispatch.ts:126-129`（postMessage）。
+  // 这颗尺问四件比"字面在场"更硬的事：信封三件套同名、事件体**键集逐颗同序**、尺寸帽同数、
+  // 「不出卡」判据同一条（old 空／old==new）——任一端偷偷多一颗键或换一颗帽，前端那份认领账
+  // 就只认得半张脸（表现为「写了却没审阅面」，正是要灭的那族静默分岔）。
+  it('②-b 门面写审阅面 op 双端同形：同一条 push 信封＋同一份六键事件＋同一颗尺寸帽＋同一条不出卡判据', () => {
+    const rs = read('src-tauri/src/mcpserver.rs');
+    const disp = read('extension/src/dispatch.ts');
+    const reg = read('extension/src/toolRegistry.ts');
+    const shared = read('shared/writeReview.ts');
+    const ledger = read('src/app/writeReviewLedger.ts');
+    const KEYS = ['traceId', 'tool', 'rel', 'uri', 'old', 'new'];
+
+    // 信封三件套（`vvh`/`op`/`event`）两颗名字面在场——⛔ 一端改成 `data`/`review`＝装载腿静默收不到
+    expect(rs, '桌面 emit 的 push 信封不是 {vvh,push,op:writeReview,event} 这一形').toContain(
+      '"vvh": "push", "op": "writeReview", "event": event');
+    expect(disp, '扩展 postMessage 的 push 信封与桌面不同形').toContain(
+      "{ vvh: 'push', op: 'writeReview', event: review }");
+
+    // 事件体键集**逐颗同序**（Rust 的 json! 字面 ⇄ shared 的 interface）——切片只取 `write_review_event`
+    // 那颗函数体（全文件第一发 `Some(json!({...}))` 是别的臂，抓错＝拿空气对账）
+    const evStart = rs.indexOf('fn write_review_event');
+    expect(evStart, 'Rust 半边没有 write_review_event（那颗构造器被搬走＝本闸要么随行要么恢复）').toBeGreaterThan(-1);
+    const evBody = rs.slice(evStart, rs.indexOf('\n}', evStart));
+    const rustEvent = evBody.match(/Some\(json!\(\{([^}]*)\}\)\)/)?.[1] ?? '';
+    expect([...rustEvent.matchAll(/"(\w+)":/g)].map((m) => m[1]), 'Rust 事件体键集/键序与形状表分岔')
+      .toEqual(KEYS);
+    const ifStart = shared.indexOf('export interface WriteReview');
+    const iface = shared.slice(ifStart, shared.indexOf('}', ifStart));
+    expect([...iface.matchAll(/(\w+):\s/g)].map((m) => m[1]), 'shared 形状表改了序（Rust 半边没跟）')
+      .toEqual(KEYS);
+
+    // 尺寸帽同数（200KB）——一端抬帽＝另一端把该挡的大档当审阅面递进账（账帽 64 也压不住字节）
+    expect(rs, '桌面 WRITE_DIFF_CAP 不再是 200 * 1024（shared 那半没跟着动）').toContain('const WRITE_DIFF_CAP: usize = 200 * 1024;');
+    expect(shared, 'shared WRITE_REVIEW_SIZE_CAP 不再是 200 * 1024').toContain('WRITE_REVIEW_SIZE_CAP = 200 * 1024');
+
+    // 「不出卡」判据同一条：新建档（old 空）与零变化（old==new）两态两端都不交
+    expect(rs, 'Rust 半边松了 old 空/同文那道闸＝扩展壳会收到一份没法审阅的审阅').toContain('if old.is_empty() || old == new { return None; }');
+    expect(shared, 'shared 半边松了同一道闸').toContain("if (e.old === '' || e.old === e.new) return null;");
+
+    // 扩展那半确实走 shared 守卫（⛔ 自己另写一份对质条件）
+    expect(reg).toContain("import { writeReviewOf, type WriteReview } from '../../shared/writeReview';");
+    expect(reg).toContain('review = writeReviewOf({');
+    // 装载腿只此一处（认领账），两壳共用——⛔ 第二份消费端
+    expect(ledger).toContain("d.op !== 'writeReview'");
+  });
+
+  // ②-c（R590／#19 的动手侧事实）：扩展壳 rpc 名册里没有 `readAnyText`／`deletePath`，只有
+  // `readSource`＋`writeTextFile`——这正是 `src/app/reviewIo.ts` 要按 PROVIDER_CAPS 分岔的原因。
+  // 名册动了这格就红（加进名册＝审阅面的对质腿/删档腿在扩展壳该跟着放开；摘掉＝反过来说清）。
+  it('②-c 审阅面动手腿的射程：扩展壳名册在册 readSource/writeTextFile，readAnyText/deletePath 不在（deskLocal）', () => {
+    const disp = read('extension/src/dispatch.ts');
+    const at = disp.indexOf('export const RPC_METHODS');
+    expect(at, 'dispatch.ts 找不到名册声明（搬走了要同批改本闸）').toBeGreaterThan(-1);
+    const roster = disp.slice(at, disp.indexOf('] as const', at));
+    const names = [...roster.matchAll(/'([A-Za-z][A-Za-z0-9]*)'/g)].map((m) => m[1]);
+    expect(names.length, '名册抽出来是空的＝切片抓错地方（拿空气对账）').toBeGreaterThan(10);
+    expect(names).toEqual(expect.arrayContaining(['readSource', 'writeTextFile']));
+    for (const deskOnly of ['readAnyText', 'deletePath', 'childrenOf', 'createFile', 'renamePath', 'copyPath', 'readSources']) {
+      expect(names, `扩展壳名册长出 deskLocal 那颗 ${deskOnly}＝PROVIDER_CAPS 与 reviewIo 要同批随行`)
+        .not.toContain(deskOnly);
+    }
+  });
+
   // ③ agent 后端集等式（R344：TS 执行面摘除后＝SPA 类型面 = Rust 执行面两向）
   it('AgentBackend 两向同源：SPA 类型面 = Rust 执行面，mock/aider/claude/opencode 一颗不多不少', () => {
     const spa = [...(agentHost.match(/export type AgentBackend = ([^;]+);/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort();
