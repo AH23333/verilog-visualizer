@@ -62,6 +62,23 @@
 //      ⚠ 选择器正字：审阅面钩子族＝`data-vv-diff-review`（根）／`data-vv-review-hunk`／`-discard`／
 //        `-discard-all`／`-discard-file`／`-expand`／`-all-done`／`-note`／`-discarded`；⛔ 拼成
 //        `data-vv-diff-review-hunk`（本批取证脚本就这么写错过一次 hunk/btn 计数）。
+//   9) **R587 补（两种新步形）**：`rclick`＝**真右键**（`tests/_liveUi.cjs: rightClickSelector`）——按下与
+//      抬起**同点**（沙盒画布那颗右键身兼两职：右拖＝`paper.translate`、原位＝弹菜单，挪一像素量的就是
+//      平移臂不是菜单）；`anchor:'right'`＋`dx`＝贴元素**右缘内缩** dx（用户报的正是「画布右侧」，旧台架
+//      只有左键 `clickSelector` ⇒ 这一维永远量不到）；中心命中别人＝**抛错**。`clickText`＝按**文本**真点
+//      浮层菜单项（菜单项无稳定 CSS：分隔线也是 DIV、第 N 颗随 i18n 与 disabled 漂移）——无命中／多颗
+//      命中／disabled／中心交给别人 四种一律**抛错**，⛔ 合成 `el.click()`（那证不了指针真打得到）。
+//      两形都吃 `read`（点完立刻现读一段表达式）。
+//  10) **R587 补（真迷惑过一次）**：`solo --keep` 之后 host/exe 留着，而它**继承**了 `Start-Process
+//      -RedirectStandardOutput` 的句柄 ⇒ `-Wait`（以及工具的前台等待）**永远等不到尾**——看着像卡死，
+//      其实剧本早跑完。判卡⛔ 猜，先看 log 的 `LastWriteTime` 与尾行（`"solo": true`／`"keep": true`），
+//      或直接不带 `--keep`／`-PassThru`＋`WaitForExit(ms)` 有界等。另：本机 `pwsh` 只有 shim 无 exe ⇒
+//      `Start-Process pwsh` 静默不起，长跑链改用工具的 `run_in_background`。
+//  11) **R587 补（探针两处真自伤）**：① ⛔ 把探针 JS 塞进剧本 JSON 字面量——一处括号错＝**整层探针静默
+//      缺席**，那发的 `transformCount:0` 属「没装探针」而非「没发生」（差点据此定罪 digitaljs）；正解＝
+//      源码单独落档＋每颗 eval 过 `new Function`／`node --check` 语法门再由拼装器拼剧本。② 包裹 setter
+//      在计数满帽后**必须仍转发真写入**，否则探针自己把被测者改坏。③ 跑 `cargo test` 前先回头读**第 7 条**
+//      那段 PATH（`…\WindowsPowerShell\v1.0` 漏掉就有颗 `powershell 起不了` 的台架红，⛔ 记成产品红）。
 
 const fs = require('node:fs');
 const path = require('node:path');
