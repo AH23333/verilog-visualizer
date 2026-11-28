@@ -84,7 +84,10 @@ describe('B9 ④：接线源码钉', () => {
   });
   it('dockview 格注册＋单例开格主人＋齿轮菜单项', () => {
     const shell = readFile('src/app/IdeShell.tsx');
-    expect(shell, '组件注册').toContain('keybindings: KeybindingsView');
+    // R584：注册面换成壳 `KeybindingsDock`——坞格内容住在 dockview 自己的 React 树里，吃不到入口根
+    // 换档重渲染，标题翻新得格自己订阅（`useDockTitle`）；壳里交的还是同一颗本体（⛔ 换实现、⛔ 换文案）。
+    expect(shell, '组件注册（R584 起＝壳 KeybindingsDock）').toContain('keybindings: KeybindingsDock');
+    expect(shell, '壳内仍交同一颗面板本体').toContain('return <KeybindingsView />;');
     expect(shell, '单例格 id').toContain("api.getPanel('workbench:keybindings')");
     expect(shell, 'ctx 接线').toContain('openKeybindings: () => openKeybindingsRef.current(),');
     expect(shell, '齿轮菜单项').toContain("id: 'gear-keybindings'");
