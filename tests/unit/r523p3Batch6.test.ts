@@ -284,8 +284,13 @@ describe('G14：三张错误脸纵排容器（源码钉——同位 fixed 互遮
     const src = noLineComments(read('../../src/doc/DocApp.tsx'));
     expect(src, '纵排容器在场').toContain('data-doc-error-stack');
     expect(src, '容器纵向排（flexDirection: column）').toMatch(/flexDirection: 'column'/);
-    expect((src.match(/position: 'fixed', top: 8, left: '50%', transform: 'translateX\(-50%\)'/g) ?? []).length,
+    // R593／#31 换代（R466⑪ 同先例：判据一字未动＝**fixed top:8 那道几何仍只此一处（容器）**，
+    // 字面随形走——容器那颗偏移法居中 `left:'50%'`+`translateX(-50%)` 会把 shrink-to-fit 的可用宽
+    // 吃成半条父宽（窄窗里三张错误脸一字一行），改成 `left:0/right:0`+`width:'fit-content'`+`margin:'0 auto'`）。
+    expect((src.match(/position: 'fixed', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto'/g) ?? []).length,
       'fixed top:8 几何只此一处（容器）——三脸各自 fixed 互遮的旧形 ⛔ 复辟').toBe(1);
+    expect((src.match(/position: 'fixed', top: 8, left: '50%'/g) ?? []).length,
+      '旧偏移法居中回潮＝那一族的病根（可用宽只剩半条父宽）').toBe(0);
     expect((src.match(/zIndex: 92/g) ?? []).length, 'zIndex 只剩容器一颗').toBe(1);
     expect(src).not.toMatch(/zIndex: 9[01]\b/);
     for (const anchor of ['data-doc-save-error', 'data-doc-refused', 'data-doc-bindfail', 'data-doc-bindfail-dismiss', 'data-doc-bindsaved']) {

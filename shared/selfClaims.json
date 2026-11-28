@@ -111,6 +111,11 @@
   ],
   "exempts": [
     {
+      "file": "src/components/SandboxCanvas.tsx",
+      "anchor": "真窗实测：480 档父 203 ⇒ 盒只有 102、文字列 35px",
+      "reason": "R593／#31 那颗 `data-sb-doc-empty-guide` 的**修前**真窗读数（`.tmpbuild/r593-probe.log`：盒 102×300、文字列 35×286＝一字一行、「知道了」钮 12×50）＝历史证据，⛔ 本仓现值陈述；现值（盒 179×98、文字列 88×84、钮 36×17）由 `tests/unit/offsetCenterBanners.test.ts` 的字面钉与 R593 台账管"
+    },
+    {
       "file": "tests/unit/writeRoster.test.ts",
       "anchor": "`VV_SPECS` 16 颗",
       "reason": "档头「现读到本批之前」那句＝R236 时点的历史读数（改数毁证据）；VV_SPECS 现值 17 由 shared/hostConfig.ts 那几颗 claim 钉"
