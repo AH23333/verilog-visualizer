@@ -9,6 +9,39 @@
 
 ---
 
+## [R597] — 2026-11-29 画布顶底两条窄档互叠（#36：38% 帽＋内滚＋wrap，附 flash 时间学）
+
+- 立案（``e4fe99a`` 码＋``82e3470`` 钉）：#36 自 R595 C 幕记账转入。本批先在**旧 dist** 复现共存现场才动刀——
+  本轮第一轮基线（`.tmpbuild/r597-runC-base.out.log`）抄 R595 时间线「1920 先编→切 480 量」，结果
+  meas-480 `nt present:false`：notice 是 **6s transient flash**，切档到达时早已过期＝那条时间线根本量不到
+  共存。**时间学定案：剧本必须 m480 先切档、当场编坏源、flash 在场窗口内即量**（`.tmpbuild/r597-probe-c2.json`）。
+- 修前三红（C2 幕旧 dist 字据，`.tmpbuild/r597-runC2-base.out.log`）：宿主 [241,71,239,130] 里
+  notice[277,79,167,89] 与 legacy[253,37,215,152] 竖向互叠 89px（y79–168）；legacy 顶 y37 穿出宿主上缘 34px；
+  同幕顺手第三红＝legacy 单行硬排（fit-content 条被挤扁）把「不再提示」右缘推到 547（宿主右缘 480）＝钮不可达。
+- 修（`src/canvas/CanvasApp.tsx` 两处，9 增行全我）：两条各吃宿主 **38% max-height 帽＋overflowY auto**
+  （38+38＋顶锚 8/底锚 12 开销⛔ 超宿主＝两臂帽满也遇不上）；legacy 另加 **flexWrap wrap**＝文案一行、
+  钮一行，钮永远在场。R593 偏移法家法形状（left/right 归零＋fit-content＋margin auto）原样保留。
+- 修后字据（C2 post，`.tmpbuild/r597-runC2-post.out.log`）：nt[277,79,167,50]・lg[253,140,215,50]
+  间隙 11px⛔ 互叠；lg 完整进宿主（修前顶出 34px）；btns[268,227]・[375,226] 右缘 446<480 进宿主，
+  y 在帽下＝条内 overflowY auto 滚动可达（R596 教训同款判：钮没被帽推出**横向**宿主）。
+- 高档零回归（`.tmpbuild/r597-runHi-post.out.log`）：1920 现场两条共存幕与修前基线 meas-1920
+  **逐字相同**（nt[718,79,512,27]・lg[579,677,790,45]・btns 两颗）＝帽⛔ 干预高档。
+- 新尺 `tests/unit/r597CanvasOverlayCap.test.ts`（4 案）：两条帽＋wrap＋钮 shrink 字面钉、R593 家法
+  ⛔ 回潮、两帽和现解析＋锚位开销。尺自身教训入账：裸锚名 `data-canvas-notice` 在源文件多处出现
+  （注释同名）＝v1 取段取到注释、五案全红假象——取段必须用 JSX 属性形 ` style={{` 才唯一。
+- 四件套：vitest 全量 **312 档／3811 案／0 红**（`.tmpbuild/r597-vitest-full.out.log`，34.97s）；
+  `cargo test --bin verilog-visualizer` 565+1f1i——红那颗 `probe_rollback_..._git_cannot_answer` 自报
+  「这台机器⛔ 有 git⇒量不到」＝我 cargo 通道 PATH 漏 `C:\Program Files\Git\bin` 的**环境假红**，
+  带全 PATH 单跑复看 1 passed 0.27s（口径：假红如实入账⛔ 由此改码）；根 `tsc --noEmit` rc=0；
+  `vite build` rc=0；extension `tsc --noEmit`＋`node esbuild.js` rc=0（只作回归门⛔ 动扩展侧）。
+  随动闸：本批新增行过 CLAIM_RE×ASSURE_RE 扫描 0 命中。
+- 仍开着（真余项）：① 132（R596 topbar 帽）与 38%（本批两条帽）都是现场定标量，⛔ 独立尺之外语义化
+  裁决，动它需用户口径；② #33 窄窗 iw<697 开坞三选一仍待拍（本批 C2 幕 legacy 条钮 547>480 的**根因**
+  正是那 64px 分配，修的是「钮可达」不是「坞宽分配」）；③ #37 两档环回边指 active＝真宿主解不开，本批
+  ⛔ 碰；④ notice flash 只有 6s＝自动化剧本凡碰 transient 都必须档先行，此条已进尺头注与本段，后续横幅
+  批次照办；⑤ #29 随动欠账仍卡 qoder 归属（本轮 i18n 全量绿＝未复核单跑，状态沿用旧账）。
+
+
 ## [R596] — 2026-11-29 任务板 #34：沙盒工具条窄段竖排＋顶爆画布（wrap＋固有宽＋高度帽三件）
 
 - **起手与归属**：HEAD `8e6ff1a`（R595 ③），未 push 66。本批三笔＝码 `82455fe`・钉 ``efb7f48``・台账 `（本笔）`。⛔ push；qoder 未提交集⛔ 碰（本批动的 `SandboxToolbar.tsx`／`r596ToolbarFit.test.ts` 复看过干净）。01:41 裁决照旧有效＝⛔ 扩展面、待拍颗⛔ 代拍（#33/#36/#37/#27/#28/R592 侧栏、deadline 12:00）。
