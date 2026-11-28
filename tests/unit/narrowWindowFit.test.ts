@@ -178,15 +178,15 @@ describe('R591 B) 接线源码钉（⛔ DOM，只问落字）', () => {
       expect(sAt - at, `${label}：锚点到 style 跨了 ${sAt - at} 字符＝抓到的可能是隔壁那颗的 style（假绿）`).toBeLessThan(400);
       const style = ai.slice(sAt, ai.indexOf('\n', sAt));       // 样式整行（同一颗元素的开标签内）
       expect(style.length, `${label}：style 抽出为空（⛔ 拿空气对账）`).toBeGreaterThan(20);
-      expect(style, `${label} 缺高度帽`).toContain("maxHeight: 280");
+      expect(style, `${label} 缺高度帽（R605 起帽吃坞现高 var・兜底仍 280）`).toContain("maxHeight: 'var(--ai-pop-max, 280)'");
       expect(style, `${label} 缺内滚`).toContain("overflowY: 'auto'");
       expect(style).toContain("maxWidth: 'calc(100vw - 24px)'");
     };
     capped('data-workbench-ai-thread-menu=""', '会话操作菜单');
     capped('data-workbench-ai-thread-mutation-panel=""', '分叉/删除面板');
     capped('data-workbench-ai-thread-rename-panel=""', '重命名面板');
-    // 同族第四颗（搜索面板）本就有帽——钉住它没被我顺手改坏
+    // 同族第四颗（搜索面板）本就有帽——R605 起同吃 var（真窗 cap3 幕＝这顶固定帽越坞底裁死内滚）。
     const s = ai.slice(ai.indexOf('data-workbench-ai-thread-search-panel=""'));
-    expect(s.slice(0, 400)).toContain('maxHeight: 280');
+    expect(s.slice(0, 400)).toContain("maxHeight: 'var(--ai-pop-max, 280)'");
   });
 });
