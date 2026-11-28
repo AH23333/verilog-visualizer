@@ -9,6 +9,18 @@
 
 ---
 
+## [R603] — 2026-11-29
+
+**#43 两档环现场取证（#37・待拍料齐）＋AI 坞消息流 240 面普查抓到用户气泡长串裁没＝真修**
+
+- **A 幕（取证・⛔ 动语义）**：新剧本 `r603_ab.djs↔r603_b.djs` 两档互嵌（回边裸键指 active 档自身）真窗现场（`.tmpbuild/r603-ab.out.log`·bad=0）：堆 N=2＝蓝条**谎称字面**「⛔ 1 个子部件实例找不到对应部件：r603_ab——请先造部件档或改正实例类型。」（该文件真实存在）・橙条点名 r603_b 兜底・**⛔ cycle-warn**；画布 1 cell 正常渲染、ping-alive 4709ms 未冻＝哑火形＝「谎称查无」不是「无反应」。图 `r603-ab.png`。要不要对 active 兜底/措辞＝#37 原裁围⛔ 代拍，字据已齐挂待拍。
+- **B 幕三版幕瑕（如实入账）**：v1 探针根猜 `[data-ai-thread]`/`class*=thread` 全打不中＝thread:false 把「没量到」当绿过（家法该算 bad）；v2 根＝ActionBar（`data-workbench-ai-message-actions`）最近 overflowY 祖先才真命中 Viewport，SEND 幂等化；v3 真发 270 字连续 token 现场＝**真红**：用户气泡长串整条越泡右缘被 Viewport 裁没（图 `r603-flow240.png` 肉眼可见切断）。另 post 首版忘带 send 腿＝新 run 空线程 user:0（读数如实但⛔ 验到修形）＝「被验对象有触发腿的，幕必带腿」。
+- **修（一笔 `9784314`）**：`userRowStyle` 补 `overflowWrap:'anywhere'`（继承属性・泡内 code/span 全吃到）。post（`r603-post2.out.log`＋`r603-post240.png`）：240 档 clipU -12・vpScroll 0・泡高 398→440＝长串泡内 9 行全折完整可见；320 档与还原档 clipU -12 逐字同形＝零回归。助手侧⛔ 动（markdown 容器自有 anywhere・代码块 pre 横滚＝R599 豁免家法形）。
+- **钉（一笔 `7a9acee`）**：`tests/unit/r603UserBubbleWrap.test.ts` 四案（v1 anywhere 在册・v2 nowrap/hidden/textOverflow 裁没人形清场・v3 助手容器独立 anywhere 反向钉・v4 pre overflowX auto 豁免在册）。
+- **四件套**：vitest **316 档／3827 案／0 红**（33.72s）・cargo **566/0f/1i**（42.44s）・根 tsc rc=0・vite build rc=0（22.11s・post 幕吃新 dist）・extension tsc＋esbuild 双 rc=0（回归门照跑⛔ 碰扩展码）・随动闸随全量绿。
+- **仍开着**：① 助手真回代码块的现场形没量到（本会话模型只回状态行，pre/code 普查＝字面尺 v4 兜着・真窗账欠）；② #37 待拍（A 幕字据已齐）；③ vstack 尺对 ≥4 字 CJK 正常折行有假红面（16 字状态行报 lines=5）＝下面幕加「lines/tlength 比值」收紧，别拿它定红；④ R597 顶底两条的**矮窗**形（300 档）仍未量＝同族候选。
+
+
 ## [R602] — 2026-11-29
 
 **#42 三横幅同场极端组合＋胶囊共存幕（R601 账「仍开着①②」双清・兼 #37 取证）・⛔ 产品源改动＝普查批**
