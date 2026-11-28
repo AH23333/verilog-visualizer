@@ -2,6 +2,7 @@
 import { t } from '../i18n';
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
 import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';
+import { dockviewMessages } from './dockviewMessages';   // R583：第三方 dockview 内置文案的覆盖口（关闭钮 aria-label＋开关/最大化播报）
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
@@ -3169,7 +3170,9 @@ export default function IdeShell() {
             {/* R497 P0-8（wb34）：挂载等根到（statusKnown）——onReady 回放读 layoutKeyFor(根) 分档键；
                 根未到就挂＝回放全局/none 档＝回放别工程的格（读盘失败横幅）。api 未挂期引导层照旧
                 不闪（editorEmpty 的 !!api 守卫——B5b 既有行为）。 */}
-            {statusKnown && <DockviewReact className="dockview-theme-vs" components={components} onReady={onReady} />}
+            {/* R583：messages＝上游官方覆盖口（resolveMessages 部分合并）。⛔ 用 useMemo 冻住——换档靠
+                LocaleLive 让整树重渲染，冻在首帧＝切英文后仍念中文播报（⛔ 第二份语言真源）。 */}
+            {statusKnown && <DockviewReact className="dockview-theme-vs" components={components} messages={dockviewMessages()} onReady={onReady} />}
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
                 ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
                 带它走——⛔ 第二颗 state）。 */}
