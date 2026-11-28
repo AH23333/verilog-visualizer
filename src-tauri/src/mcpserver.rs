@@ -1959,6 +1959,11 @@ pub trait BridgeHost {
     /// 默认空＝台架宿主不背窗；生产宿主（TauriHost）覆写＝emit vvh-message。只做加法：不认识这两颗型的
     /// 老前端照 default 分支静默忽略。
     fn note_tool_event(&mut self, _event: Value) {}
+    /// R585（A 方案·用户拍板）：门面写（`fs.writeTextFile`／`fs.appendTextFile`／`host.restoreSnapshot`）
+    /// 落成功后把**写前**算好的 diff 递给窗口（`vvh-message` 的 `op:'writeReview'`）——面板里那张
+    /// 已存在的工具卡据此长出逐块审阅面（⛔ 另起一张卡）。默认空＝台架宿主不背窗（同 `note_tool_event`
+    /// 那颗口径）；生产 TauriHost 覆写＝emit。只做加法：不认识这颗 op 的老前端照旧静默忽略。
+    fn push_write_review(&mut self, _event: Value) {}
     /// 本机信任域②：这颗连接对面的调用方脸（管道客户端 pid＋进程名）——审批卡 `caller` 键的正本。
     /// 台架默认 None＝卡上⛔ 编一行（⛔ 给台架枪编身份）。审计 note 尾那半仍欠（#211：两壳 noteBits
     /// 要同位同串，单边加＝同一颗事实在两份账里长两个样）。
@@ -2052,6 +2057,32 @@ fn write_diff_preview(root: &Path, tool: &str, args: &Value) -> Option<Value> {
     Some(json!({ "old": old, "new": new, "created": created }))
 }
 
+/// R585（A 方案）：门面写的**逐块审阅面**载荷构造——只交「确实带旧文、且旧≠新」那一态（Some），
+/// 其余一律 None＝⛔ 往窗口递一份审阅不了的审阅（新建档＝old 空，面板与 `file_edit` 同口径不出卡；
+/// 超帽／读不出／路径解析失败三态＝没有 diff，⛔ 拿假 diff 冒充）。
+///
+/// 配对真源两颗都给（前端在名册里按它们**认领**，⛔ 只靠一颗字符串定案）：
+///  · `uri`＝写面回包那颗 `uri` 的**逐字节同形**（`uri_form` 的绝对正斜杠串）——面板上那张工具卡的
+///    stdout 里念的就是它（真窗实锤 R585：`{ "bytes":46, …, "uri":"D:/…/r585.v" }`）；
+///    `host.restoreSnapshot` 回包没这颗 ⇒ 由 `uri_form(root, {path:rel})` 现算同一形。
+///  · `rel`＝根相对正斜杠（＝审阅面写回要喂给桥的那颗路径，也是 restoreSnapshot 回包的 `path` 形）。
+///  ⛔ 用模型实参原形当键：那是第三份形（`target` 可写 `./x`／`\`／绝对），与回包不同形＝配不上。
+fn write_review_event(trace: &str, tool: &str, root: &Path, args: &Value, preview: Option<&Value>, result: &Value) -> Option<Value> {
+    let d = preview?;
+    let old = d.get("old").and_then(|v| v.as_str())?;
+    let new = d.get("new").and_then(|v| v.as_str())?;
+    if old.is_empty() || old == new { return None; }
+    let raw = if tool == "host.restoreSnapshot" {
+        args.get("path").and_then(|v| v.as_str()).unwrap_or("")
+    } else {
+        args.get("uri").and_then(|v| v.as_str()).unwrap_or("")
+    };
+    let rel = root_rel_of(root, raw, tool).ok()?;
+    let uri = result.get("uri").and_then(|v| v.as_str()).map(str::to_string)
+        .or_else(|| uri_form(root, json!({ "path": rel })).get("uri").and_then(|v| v.as_str()).map(str::to_string))?;
+    Some(json!({ "traceId": trace, "tool": tool, "rel": rel, "uri": uri, "old": old, "new": new }))
+}
+
 /// R456 · 挂账销账②：`fs.appendTextFile` 桌面臂（扩展壳 `appendSourceText` 的同形实现）。
 /// 「读旧→拼接→整段覆写」三步在**同一把进程内锁**下串行——并发两枪互踩会丢字节
 /// （扩展壳用 per-rel Promise 链，桌面用全局 Mutex：粒度更粗但语义一致＝零丢失）。
@@ -2117,6 +2148,12 @@ fn set_instance_pipe(&mut self, instance: bool) {
     }
     fn note_tool_event(&mut self, event: Value) {
         let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": event }));
+    }
+    /// R585（A 方案）：门面写审阅面——与审批卡同一条 `vvh-message` 通道、另一颗 op
+    /// （`app.html`/`index.html` 那颗垫片把整包原样转 window message，⛔ 新加第二份 IPC）。
+    /// 广播＝全部窗都收（同审批那颗口径：⛔ 赌"发起窗是哪颗"＝第三份状态）。
+    fn push_write_review(&mut self, event: Value) {
+        let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "writeReview", "event": event }));
     }
     fn approval(&mut self, tool: &str, facts: &Value, diff: Option<&Value>) -> bool {
         crate::approval::request(&self.app, tool, facts, diff, self.caller_face())
@@ -4972,11 +5009,17 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
             return json!({ "id": id, "ok": false, "code": "ALLOW_CLOSED", "message": msg, "traceId": trace,
                 "hint": crate::gates::hint_for("ALLOW_CLOSED") }).to_string();
         }
+        // R585（A 方案）：门面写的 diff **写前**算一次，HITL 与自动放行两路共用这一份。
+        // ⚠ 必须在落笔之前——写后盘上已是新文，旧文就此消失（审阅面要的是「盖掉了什么」）。
+        // ⚠ 也⛔ 在两路各算一遍：两次之间盘被别处改动＝卡面与审阅面会念出两套旧文（R17 收的
+        //   是同一颗时间维，这里是它的前半）。非写颗＝write_diff_preview 自己交 None（刀面只三颗）。
+        let review = write_diff_preview(root, &tool, &args);
         if needs_approval && !approval_bypassed {
         let facts = crate::approval::facts_for(&tool, &args);
         // R491 §8.4-3：写前 diff 预览（fs.writeTextFile）——四态载荷由 write_diff_preview 供，
         // 走事件体独立键 `diff` 上卡（⛔ facts），非写颗 None（键整颗消失）。
-        let diff = write_diff_preview(root, &tool, &args);
+        // R585：这份不再另算——吃的就是上面那颗 review（同一颗算式，⛔ 第二份时序）。
+        let diff = review.clone();
         if !host.approval(&tool, &facts, diff.as_ref()) {
             let secs = crate::approval::APPROVAL_TIMEOUT_SECS;   // R227／#118：帽的秒数⛔ 抄进文案（正本＝approval.rs）
             let msg = format!("[API_NOT_APPROVED] {tool}：用户未批准（摇头，或 {secs}s 内没人看见——浮卡超时按拒算）");
@@ -5111,6 +5154,14 @@ if approval_bypassed {
             match &exec_digest {
                 Some(d) => audit::log_digest(root, &tool, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, d, note.as_deref(), "agent", "mcp"),
                 None => audit::log(root, &tool, verdict_ok, t0.elapsed().as_micros(), &trace, &args, note.as_deref(), "agent", "mcp"),
+            }
+            // R585（A 方案）：门面写落成一笔 ⇒ 往窗口递审阅面载荷，由面板上那张**已存在**的工具卡认领
+            // （⛔ 为它另起一张卡）。位置＝成功账之后、回包之前：账上先有这一笔，屏上才有这一张
+            // （反序＝sys.readAudit 追不到这枪，两半对不上）。失败那一支不送＝没写成⇒没得审。
+            // ⚠ 完全访问（approval_bypassed）这一路照送：审阅面是**写后**裁决面（丢弃这块／整份回退），
+            //   不是审批的替身——没弹卡不等于不该让人看见改了些什么。
+            if let Some(ev) = write_review_event(&trace, &tool, root, &args, review.as_ref(), &result) {
+                host.push_write_review(ev);
             }
             json!({ "id": id, "ok": true, "result": result }).to_string()
         }

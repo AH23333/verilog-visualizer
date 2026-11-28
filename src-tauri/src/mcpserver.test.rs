@@ -264,6 +264,30 @@
         }
     }
 
+    /// R585（A 方案）台架：FacesHost 再包一层，专收**门面写审阅面**推送（`push_write_review`）。
+    /// 实体照走 FacesHost 的生产臂（fs.writeTextFile／host.restoreSnapshot 都真落盘）——
+    /// 审阅面那条链只有「真的写成了一笔」才量得到，⛔ 在桩上造第二套写面。
+    /// `full_access`＝翻转本窗完全访问同意，用来同时量 HITL 与自动放行两路（R581 那颗 P1 的正身）。
+    struct ReviewHost {
+        inner: FacesHost,
+        reviews: Vec<Value>,
+        full_access: bool,
+    }
+    impl BridgeHost for ReviewHost {
+        fn approval(&mut self, t: &str, f: &Value, d: Option<&Value>) -> bool { self.inner.approval(t, f, d) }
+        fn write_tool(&mut self, t: &str, a: &Value) -> Result<(Value, bool), String> { self.inner.write_tool(t, a) }
+        fn current_doc(&self) -> Option<String> { self.inner.current_doc() }
+        fn agent_full_access(&self) -> bool { self.full_access }
+        fn push_write_review(&mut self, event: Value) { self.reviews.push(event); }
+    }
+    fn review_host(root: &Path, allow: bool, full_access: bool) -> ReviewHost {
+        ReviewHost {
+            inner: FacesHost { allow, root: root.to_path_buf(), seen: Vec::new(), writes: Vec::new(), outside_choice: None },
+            reviews: Vec::new(),
+            full_access,
+        }
+    }
+
     /* ── 双壳差分台·桌面翼（台账 §十一移交＝差分基线）：同一语料（shared/differentialCorpus.json）
      * 逐案打 `handle_line`，行式 {id,tool,ok,code,keys,msgFamily,hintFamily,writes,events} 落
      * shared/differentialDesktop.jsonl——tests/unit/differentialRig.test.ts 格六在场即比。
@@ -4481,6 +4505,74 @@
         assert_eq!(h5.diffs[0], Some(json!({ "unavailable": true })), "⑤ 路径解析失败＝unavailable 旗");
         // ⑥ 预览是写前读：①那枪点头后 old.v 还是旧文（写盘归 write_tool——FakeHost 不落盘）
         assert_eq!(std::fs::read_to_string(root.join("old.v")).unwrap(), "module old;\nendmodule\n", "预览⛔ 落笔");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// R585（A 方案·用户拍板）：门面写＝面板逐块审阅面的第二条来路。旧形只有写前**审批卡**算 diff
+    /// （`needs_approval && !approval_bypassed` 那一格），完全访问／自动放行那一路根本没算 ⇒
+    /// 面板里只剩一张「已完成」（R581 量到的那颗 P1）。修＝写前算一次（两路共用同一份，⛔ 两路
+    /// 各算＝卡面与审阅面念两套旧文），成功后往窗口递 `push_write_review`，由那张**已存在**的
+    /// 工具卡认领（配对键逐字节钉死＝⛔ 拿路径字符串单独定案）。
+    /// ① HITL 成功一笔：一颗审阅面、uri 与回包那颗**逐字节同形**、old＝写前盘上原文、traceId 在场
+    /// ② 自动放行（完全访问）：⛔ 弹卡也照上审阅面（写后裁决面≠审批替身）——这一路是那颗 P1 本体
+    /// ③ 新建档（old 空）：⛔ 递一份审阅不了的审阅（与面板 file_edit 的 hasDiff 同口径）
+    /// ④ 旧文与新文一字不差：无事发生＝⛔ 产一张空 diff 卡
+    /// ⑤ 写失败（越帽/坏路径…）：⛔ 送审阅面（没写成⇒没得审）
+    /// ⑥ 非写颗成功（sys.ping）：⛔ 送（刀面只那三颗）
+    /// ⑦ restoreSnapshot：回包只有根相对 `path`（没 `uri`）⇒ rel 那颗仍是真形（前端配对的另一半）
+    #[test]
+    fn facade_write_pushes_the_review_surface() {
+        let root = std::env::temp_dir().join(format!("vv-write-review-{}", audit::trace_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("a.v"), "module a;\nendmodule\n").unwrap();
+        // ① HITL（要点头＋人点头）——配对不变量：事件 uri ⇄ 回包 uri 逐字节相等
+        let mut h1 = review_host(&root, true, false);
+        let out1 = handle_line(&root, r#"{"id":1,"tool":"fs.writeTextFile","args":{"uri":"a.v","content":"module a(input clk);\nendmodule\n"}}"#, &mut h1);
+        let v1: Value = serde_json::from_str(&out1).unwrap();
+        assert_eq!(v1["ok"], json!(true), "① 点头后该写成: {out1}");
+        assert_eq!(h1.inner.seen.len(), 1, "① 这一路该弹审批卡");
+        assert_eq!(h1.reviews.len(), 1, "① 写成一笔＝递一份审阅面");
+        assert_eq!(h1.reviews[0]["uri"], v1["result"]["uri"], "① 配对键⛔ 与回包分形（面板卡 stdout 念的是回包那颗）");
+        assert_eq!(h1.reviews[0]["old"], json!("module a;\nendmodule\n"), "① old＝写前盘上原文（⛔ 写后读＝旧文已没了）");
+        assert_eq!(h1.reviews[0]["new"], json!("module a(input clk);\nendmodule\n"), "① new＝实参新文");
+        assert_eq!(h1.reviews[0]["rel"], json!("a.v"), "① rel＝根相对正斜杠（审阅面写回喂桥的那颗）");
+        assert_eq!(h1.reviews[0]["tool"], json!("fs.writeTextFile"));
+        assert!(h1.reviews[0]["traceId"].as_str().map(|s| !s.is_empty()).unwrap_or(false), "① traceId 在场＝与审计行同枪号");
+        // ② 自动放行（本窗完全访问）＝那颗 P1 的本体：⛔ 弹卡，审阅面照上
+        let mut h2 = review_host(&root, false, true);
+        let out2 = handle_line(&root, r#"{"id":2,"tool":"fs.writeTextFile","args":{"uri":"a.v","content":"module a(output q);\nendmodule\n"}}"#, &mut h2);
+        let v2: Value = serde_json::from_str(&out2).unwrap();
+        assert_eq!(v2["ok"], json!(true), "② 完全访问该直接写成: {out2}");
+        assert_eq!(h2.inner.seen.len(), 0, "② 这一路⛔ 弹审批卡（弹了就不是自动放行）");
+        assert_eq!(h2.reviews.len(), 1, "② 没弹卡也照上审阅面——写后裁决面≠审批替身");
+        assert_eq!(h2.reviews[0]["old"], json!("module a(input clk);\nendmodule\n"), "② old＝① 写完那一版（现读盘，⛔ 拿①的实参凑）");
+        // ③ 新建档：old 空＝⛔ 递审阅面（面板 hasDiff 同口径——没旧文就没什么可逐块丢）
+        let mut h3 = review_host(&root, true, false);
+        let _ = handle_line(&root, r#"{"id":3,"tool":"fs.writeTextFile","args":{"uri":"fresh.v","content":"module f;\nendmodule\n"}}"#, &mut h3);
+        assert_eq!(h3.reviews.len(), 0, "③ 新建档⛔ 产一张假 diff 卡");
+        // ④ 旧文＝新文（模型原地重写一遍）：无事发生
+        let mut h4 = review_host(&root, true, false);
+        let _ = handle_line(&root, r#"{"id":4,"tool":"fs.writeTextFile","args":{"uri":"a.v","content":"module a(output q);\nendmodule\n"}}"#, &mut h4);
+        assert_eq!(h4.reviews.len(), 0, "④ 没改动⇒没审阅面（⛔ 空 diff 卡冒充看过）");
+        // ⑤ 写失败（坏路径→root_rel_of 拒，实体臂也拒）：⛔ 送
+        let mut h5 = review_host(&root, true, false);
+        let out5 = handle_line(&root, r#"{"id":5,"tool":"fs.writeTextFile","args":{"uri":"../escape.v","content":"x"}}"#, &mut h5);
+        let v5: Value = serde_json::from_str(&out5).unwrap();
+        assert_eq!(v5["ok"], json!(false), "⑤ 坏路径该拒单: {out5}");
+        assert_eq!(h5.reviews.len(), 0, "⑤ 没写成⇒没得审");
+        // ⑥ 非写颗成功：⛔ 送（write_diff_preview 只对那三颗交 Some）
+        let mut h6 = review_host(&root, true, false);
+        let _ = handle_line(&root, r#"{"id":6,"tool":"sys.ping","args":{}}"#, &mut h6);
+        assert_eq!(h6.reviews.len(), 0, "⑥ 非门面写颗不带审阅面");
+        // ⑦ 回退面：回包只有根相对 path（没 uri）⇒ rel 仍是真形，uri 由 uri_form 现算同一形
+        let mut h7 = review_host(&root, true, false);
+        let out7 = handle_line(&root, r#"{"id":7,"tool":"host.restoreSnapshot","args":{"path":"a.v","seq":1}}"#, &mut h7);
+        let v7: Value = serde_json::from_str(&out7).unwrap();
+        assert_eq!(v7["ok"], json!(true), "⑦ 回退该写成（快照网在前几枪已铺好）: {out7}");
+        if let Some(r) = h7.reviews.first() {
+            assert_eq!(r["rel"], json!("a.v"), "⑦ rel＝回包 path 那颗形（面板 stdout 念的是 path）");
+            assert_eq!(r["uri"].as_str().map(|s| s.ends_with("/a.v")), Some(true), "⑦ uri 现算＝绝对正斜杠同一形: {r}");
+        }
         std::fs::remove_dir_all(&root).ok();
     }
 
