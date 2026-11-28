@@ -3762,18 +3762,24 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         )}
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           <div ref={wrapperRef} data-sandbox-wrapper style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
+          {/* R593／#31：这颗胶囊原来写 `left:'50%'`＋`transform:translateX(-50%)`——**居中靠移、宽度却按
+              「从 50% 起算到父盒右缘」 shrink-to-fit**（真窗实测：480 档父 203 ⇒ 盒只有 102、文字列 35px
+              一字一行、连「知道了」钮自己竖成 12×50；1920 档父 1012 ⇒ 半宽 506 > 内容 468 才看不出来）。
+              改成 `left:0/right:0` ＋ `width:'fit-content'` ＋ `margin:'0 auto'`＝可用宽交回整条父宽，
+              `maxWidth` 那颗帽才真吃得到；图标与「知道了」钮再钉 `flexShrink:0`（⛔ 被挤成一列）。
+              宽窗逐颗不变（max-content 468 仍小于可用宽＝盒 468、文字 377、钮 36，真窗已核）。 */}
           {docMode && activeFileRef.current?.name === doc?.name && docEmptyGuideHiddenFor !== doc?.name
             && paperRef.current && paperRef.current.model.getCells().length === 0 && (
             <div data-sb-doc-empty-guide role="status" style={{
-              position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 25,
+              position: 'absolute', top: 10, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 25,
               display: 'flex', alignItems: 'center', gap: 8, maxWidth: 'calc(100% - 24px)', boxSizing: 'border-box',
               padding: '6px 10px', borderRadius: 6, background: 'var(--bg-elevated, var(--surface))',
               border: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)',
               boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
             }}>
-              <span className="codicon codicon-info" aria-hidden="true" />
+              <span className="codicon codicon-info" aria-hidden="true" style={{ flexShrink: 0 }} />
               <span>{t('建议先放输入、输出，再从左侧选择逻辑门；点击部件即可放到画布。')}</span>
-              <button type="button" className="plain" data-sb-doc-empty-guide-dismiss
+              <button type="button" className="plain" data-sb-doc-empty-guide-dismiss style={{ flexShrink: 0 }}
                 onClick={() => setDocEmptyGuideHiddenFor(doc?.name ?? null)}>{t('知道了')}</button>
             </div>
           )}
@@ -3836,8 +3842,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             {t('点击 + 新建沙盒文件')}
           </div>
         )}
+        {/* R593／#31 同族：`left:'50%'`＋`translateX(-50%)`＝居中靠移、**可用宽只交到父盒右缘的一半**
+            （窄画布里横幅被挤成一字一行，那颗 `maxWidth:'84%'` 帽根本吃不到）。同族正本＝本档
+            `data-sb-doc-empty-guide` 那颗引导（同一处另有 `data-sb-bind-hard`／`data-sb-bind-audit`）。 */}
         {cycleWarn && (
-          <div data-sb-cycle-warn style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)',
+          <div data-sb-cycle-warn style={{ position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto',
             background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
             /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
              * light 同色 1.00:1 字不可见。 */
@@ -3858,7 +3867,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           return (
             <>
             {hardHits.length > 0 && (
-              <div data-sb-bind-hard style={{ position: 'absolute', top: cycleWarn ? 44 : 8, left: '50%', transform: 'translateX(-50%)',
+              <div data-sb-bind-hard style={{ position: 'absolute', top: cycleWarn ? 44 : 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto',
                 background: 'var(--vscode-inputValidation-errorBackground, rgba(140,30,45,0.94))',
                 color: 'var(--vscode-editorError-foreground, #f1f1f1)', padding: '6px 12px', borderRadius: 6,
                 fontSize: 'var(--fs-xs)', zIndex: 30, maxWidth: '84%', display: 'flex', gap: 10, alignItems: 'center',
@@ -3867,13 +3876,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
               </div>
             )}
             {doc?.onFixBindings && autoHits.length > 0 && (
-              <div data-sb-bind-audit style={{ position: 'absolute', top: (cycleWarn ? 44 : 8) + (hardHits.length ? 34 : 0), left: '50%', transform: 'translateX(-50%)',
+              <div data-sb-bind-audit style={{ position: 'absolute', top: (cycleWarn ? 44 : 8) + (hardHits.length ? 34 : 0), left: 0, right: 0, width: 'fit-content', margin: '0 auto',
                 background: 'var(--vscode-editorInfo-background, rgba(14,99,156,0.92))',
                 color: 'var(--vscode-editorInfo-foreground, #fff)', padding: '6px 12px', borderRadius: 6,
                 fontSize: 'var(--fs-xs)', zIndex: 29, maxWidth: '84%', display: 'flex', gap: 10, alignItems: 'center',
                 boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
                 <span>⚠ {t('{count} 个子部件实例靠', { count: autoHits.length })}<b>{t('同名兜底')}</b>{t('解析、未录入绑定配置：')}{autoHits.slice(0, 4).map((h) => h.name).join(t('、'))}{autoHits.length > 4 ? t(' …（共 {count}）', { count: autoHits.length }) : ''}</span>
-                <button data-doc-fix-all onClick={() => doc.onFixBindings!(autoHits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit' }}>{t('写全配置')}</button>
+                <button data-doc-fix-all onClick={() => doc.onFixBindings!(autoHits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit', flexShrink: 0 }}>{t('写全配置')}</button>
               </div>
             )}
             </>

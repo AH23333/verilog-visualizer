@@ -677,7 +677,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const buildBanner = document.createElement('div');
     buildBanner.setAttribute('data-vv-build-banner', '');
     buildBanner.textContent = t('正在构建电路（{n} 颗器件）…', { n: devCount });
-    buildBanner.style.cssText = 'position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:40;'
+    // R593／#31 同族：`left:50%`＋`translateX(-50%)` 让这块构建横幅的可用宽只剩「父宽的一半」
+    //（窄格里同样一字一行）＝改 left/right 归零＋fit-content＋margin auto 居中（正本见
+    // `SandboxCanvas.tsx` 的 `data-sb-doc-empty-guide`）。
+    buildBanner.style.cssText = 'position:absolute;top:8px;left:0;right:0;width:fit-content;margin:0 auto;z-index:40;'
       + 'padding:6px 14px;border-radius:8px;font:500 var(--fs-sm)/1.4 ui-sans-serif,system-ui;'
       + 'background:var(--menu-bg);color:var(--text);border:1px solid var(--border);box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none';
     el.appendChild(buildBanner);

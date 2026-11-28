@@ -721,9 +721,12 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       {/* 轻量提示条（引擎被坏线停了 / 复制落盘反馈）；G15（R523）：transient 臂＝
           useTransientNote 的注行；导出成功那条 sticky＋「打开所在目录」已迁壳级 noticeService
           （右上角栈，点击即关）——两臂分家后 flash 换条⛔ 再互吞 sticky 条的按钮。 */}
+      {/* R593／#31 同族（正本见 `SandboxCanvas.tsx` 的 `data-sb-doc-empty-guide`）：`left:'50%'`＋
+          `translateX(-50%)` 让 shrink-to-fit 只按「父宽的一半」算可用宽 ⇒ 窄格里横幅一字一行、
+          `maxWidth:'70%'` 那帽吃不到。改 left/right 归零＋`width:'fit-content'`＋`margin:'0 auto'`。 */}
       {noticeLine !== null && (
         <div data-canvas-notice style={{
-          position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 25,
+          position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 25,
           maxWidth: '70%', padding: '6px 12px', borderRadius: 6,
           background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
           /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
@@ -738,19 +741,19 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       {/* B1：旧版 localStorage 档的一次性迁移条（不迁完一直挂着，⛔ 自动消失） */}
       {legacyItems.length > 0 && (
         <div data-legacy-bar style={{
-          position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 30,
-          display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderRadius: 8,
+          position: 'absolute', bottom: 12, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 30,
+          display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderRadius: 8, maxWidth: 'calc(100% - 24px)',
           background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
           fontSize: 'var(--fs-sm)', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
         }}>
           <span>{t('检测到 {count} 个旧版本地文件（存于浏览器 localStorage）。迁移后它们会成为工作区里的真文件（.v / .djs）。', { count: legacyItems.length })}</span>
           <button onClick={handleMigrateLegacy} style={{
-            padding: '4px 12px', border: 'none', borderRadius: 6, cursor: 'pointer',
+            padding: '4px 12px', border: 'none', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
             background: 'var(--vscode-button-background, var(--accent))',
             color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600, fontSize: 'var(--fs-sm)',
           }}>{t('迁移到工作区')}</button>
           <button onClick={() => { dismissLegacyMigration(); setLegacyItems([]); }} style={{
-            padding: '4px 10px', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer',
+            padding: '4px 10px', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
             background: 'var(--vscode-button-secondaryBackground, transparent)',
             color: 'var(--vscode-button-secondaryForeground, var(--text-secondary))', fontSize: 'var(--fs-sm)',
           }}>{t('不再提示')}</button>
