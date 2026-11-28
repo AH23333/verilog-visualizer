@@ -31,7 +31,8 @@
 //                                       剧本步：file|text（发一轮）/click/approve/sleep/eval/shot/watch
 //                                       （watch＝时间轴取样 exe 与页面目标；inspect＝待批卡**点前**先量）
 //
-// ⚠ 四条口径（前三条＝R580/R581 用一颗**误立案的 P0**换来的；第四条＝R583 一次假「出屏 9 颗」换来的，⛔ 再犯）：
+// ⚠ 八条口径（前三条＝R580/R581 用一颗**误立案的 P0**换来的；第四条＝R583 一次假「出屏 9 颗」换来的；
+//    第五～八条＝R585 一次「审阅面 0 张」的真缺陷里换来的三条自伤＋一把新尺，⛔ 再犯）：
 //   1) 外层调用者（shell／agent 工具）的命令帽必须 **> --timeout + 90s**：到点收进程树会把
 //      gate 拉起的活窗 exe 一起带走，读起来就像「产品自己死了」。
 //   2) ⛔ 把「turn 在途时另开 eval/clk 抢 CDP」当死因——那条腿只让命令卡住（由本文件总闸兜），
@@ -42,6 +43,25 @@
 //   4) **R583 补**：`eval` 求值的几何判定四边必须同一把容差——本窗 activity bar 钮实测 `r.left = -0.5`
 //      （dpr 1 下的半像素边），拿 `r.left >= 0` 判「出屏」＝**假阳性 9 颗**。同一条里：表达式**顶层
 //      交数组**（`(() => [...].map(…))()`）回读是 `{}`，⛔ 据此判「页上没东西」——读数一律裹进对象再交。
+//   5) **R585 补**：`solo` **自己起窗**，且 1920×1152 起窗时 **AI 面板默认已开**——剧本里再补一发
+//      `click [aria-label="AI 面板"]` 是把它**关掉**（本批第一发就这么自伤，量到 `panel:false`）。
+//      同理：`solo` 的 stdout 经 `… | Select-Object -Last N` 会被**全程缓冲**（看不见进度＝误判卡死），
+//      长跑一律 `Start-Process -RedirectStandardOutput` 落 log 再轮询（或 run_in_background＋Tee-Object）。
+//   6) **R585 补**：`app-stdio.log` 被活进程**锁住**（要 `[System.IO.File]::Open(path,'Open','Read','ReadWrite')`
+//      共享读，⛔ `Get-Content -Tail`——1.19MB 那档会卡死）；且它**不含** sidecar 的工具 NDJSON 事件
+//      （搜 `writeTextFile`/`tool_use` 命中 0）⇒ 事件形状只能从面板 DOM 读，⛔ 据此判「没发过事件」。
+//   7) **R585 补**：`cargo` 不在 PATH（`& "$env:USERPROFILE\.cargo\bin\cargo.exe"`），且**全量 `cargo test`
+//      必须带 PATH 前缀**（`C:\Windows\System32\WindowsPowerShell\v1.0;…;C:\Program Files\Git\bin`）——
+//      两颗会 shell 出去找 powershell/git 的测试在裸 PATH 下必红＝**台架自伤而非产品红**。本 crate ⛔ lib
+//      target：`cargo test --lib` 直接报 no library targets，要 `--bin verilog-visualizer`。
+//   8) **R585 补（新尺）**：DOM 读数说「没有」而逻辑说「该有」时，用**页内 React fiber 只读探针**问第三层——
+//      `el[Object.keys(el).find(k=>k.startsWith('__reactFiber$'))]` 沿 `.return` 走 10-40 级读
+//      `memoizedProps`＝**这张卡真实收到的 props**（本批靠它把「推送到页✓／配对键✓／claim 成功」三件事
+//      与「DOM 0 张」并排钉死，真因＝`{diffReview}` 住在 `expanded` 块里＝裁决面被埋进日志面）。
+//      ⛔ 为此改产品码加永久调试出口；要临时 diag 就自带帽（≤80 条）并在交账前核残留命中 0。
+//      ⚠ 选择器正字：审阅面钩子族＝`data-vv-diff-review`（根）／`data-vv-review-hunk`／`-discard`／
+//        `-discard-all`／`-discard-file`／`-expand`／`-all-done`／`-note`／`-discarded`；⛔ 拼成
+//        `data-vv-diff-review-hunk`（本批取证脚本就这么写错过一次 hunk/btn 计数）。
 
 const fs = require('node:fs');
 const path = require('node:path');
