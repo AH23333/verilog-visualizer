@@ -9,6 +9,28 @@
 
 ---
 
+## [R599] — 2026-11-29 AI 坞窄档「竖排/自裁/钮胀」真行盒普查（#39）：零修码·字据入账
+
+- 本批＝R598 判据盲区的补普查（R598 只量「元素越出坞界」＝元素老实待在坞内但被压成
+  一字一行（#31 族）或被 overflow:hidden 裁字那两族抓不到），⛔ 谎称修复批：
+  **结论＝三面零真红⇒本批⛔ 修码⛔ 新尺**（jsdom⛔ 排版、Range 行盒尺⛔ 进单测，幕形留台架面
+  `.tmpbuild/build-r599-scan2.cjs` 作后续批次复用正本）。
+- 真窗二幕读数（`.tmpbuild/r599-scan2.out.log` 为唯一认账日志）：1920 自然面（dock 320）
+  leaf 17・ell 1・n=0；现场压宽 240 面 leaf 17・ell 1・n=0；线程弹层（分叉/删除两颗钮）
+  leaf 2・n=0；还原后 back 面 n=0。ell=1＝`AgentComposerControls.tsx:362` 设计好的
+  ellipsis＋title 兜全名（R594 已裁⛔ 顺手"修"）＝豁免非红。
+- 首幕假红定案（`.tmpbuild/r599-scan.out.log` 字据留档）：判据 `lines=round(rectH/lineHeight)`
+  把「钮脸 padding 使高≈1.7 行」的 6 颗全报成换行（添加文件/添加路径/默认/管理/模型钮/
+  打开空白画布，高全在 24/28/34）——真行盒判据（Range.getClientRects 数 distinct top，
+  容差 3px）下同一现场 n=0＝**探针判据自身要反向验证**的又一字据（继 R594 符号写反族）。
+- 幕学两教训入账：① dataset 驼峰键落 DOM 属性是 kebab（`dataset.r599prevW`→
+  `[data-r599prev-w]`），首幕 RESTORE 打不中＝restored:0 残形（真窗自销毁⛔ 污染盘上），
+  二幕修正后 restored:1；② 压宽 cand 从坞根起步（w≥240 窗）＝压 `[data-workbench-ai-panel]`
+  本体最贴「坞 240 面」语义，钮 rect 320→240 变化实证压生效。
+- 随动：本批⛔ 碰产品源文件；四件套⛔ 重跑（零码改，R597 读数沿用＝如实：312 档/3811 案/0 红
+  ·cargo 566 含那颗 PATH 假红单跑复看绿·tsc/vite/extension rc=0）。
+
+
 ## [R598] — 2026-11-29 AI 面板窄档横向普查（#38）：零修码·字据入账
 
 - 本批＝普查立案批（⛔ 谎称修复批）：AI 坞在窄档的横向形状真窗四幕普查
