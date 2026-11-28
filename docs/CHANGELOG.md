@@ -9,6 +9,20 @@
 
 ---
 
+## [R584] — 2026-11-28 换语言只翻新了一半：坞格 tab 脸与第三方关闭钮停在旧档——一颗 `useDockTitle` 订阅臂把两处一起翻新（第一版无订阅，真窗复验当场证伪）
+
+- **起手与归属**：接 R583（`b3186c2` 等五笔）。R583 交账时留了一颗「en 壳只由 unit 钉住、未在真窗复读过」——本批就是去把那句话量实。⛔ push（R573–R584 一律未 push）。
+- **量法**：真窗活档路径（⛔ 注入内部口）——`管理` → `设置` → 那颗「界面语言（auto＝跟随宿主）」`select` 置 `en`＋`change`，等 5s 复读；再置回 `auto` 复读（来回双向，⛔ 留档在 en）。探针 `.dv-tab` 文本＋`.dv-default-tab-action` 的 aria＋菜单栏＋坞内 textarea placeholder＋坞内八颗钮文本。
+- **真缺陷（已修＋真窗复验）**：切 `en` 后菜单栏立刻翻成 `File/View/Terminal/Help`、`<html lang>` 落 `en`，但**坞格 tab 脸照念「欢迎」／「AI 面板」，关闭钮 aria 照念「关闭 AI 面板」**——违 R245／#172 自家口径「即时换语言、⛔ 重载、面板开合全保留」。两把锁：① 标题字串只在 `addPanel`／布局回放那一刻算一次（`IdeShell.tsx:1598/2262/2341/2913/2923`）；② 上游 `dockview-react.js:12390` 把 `messages` 存在 tab `init`，只在 `init` 与 `onDidTitleChange` 时 `render()` 写 aria-label（`:12401/:12408`）⇒ 换档⛔ 重画。⇒ **坞内内容子树自己会翻新**（实测：切 en 后 placeholder 变 `Ask something — or let it edit the code…`、八颗钮变 `Search convers…/Send/Rewind`），**停在旧档的只有 dockview 用命令式 DOM 写的那两处**（标题＋aria）。
+- **修（一颗臂，两处翻新）**：`useDockTitle(api, title)`——`useLocale()` 订阅＋每拍比一次、变了才 `api.setTitle(title)`；接线＝`AIPanelDock`／`WelcomePanel`（改为吃 props）／新壳 `KeybindingsDock`（注册面由裸 `KeybindingsView` 换成壳，本体照交同一颗）。`setTitle` 触发 `onDidTitleChange`→上游 `render()`⇒**第三方 aria-label 同拍跟档**（⛔ 自己去摸 DOM 写属性＝第二份实现；⛔ 动 `.dv-tab` 形状）。纪律＝标题主人只有格自己这颗臂（同 `:625`「⛔ 两处各写一遍 setTitle」），且臂与 `addPanel` 用**同一颗 i18n 键**（⛔ 第二份文案）。
+- **第一版被真窗证伪（⛔ 蒙过去）**：我先写的臂只有 `useEffect`（无依赖数组）**不订阅换档**——`vite build` 后同一条腿复验＝切 en 后 tab 脸照旧「AI 面板」（菜单已翻，说明换档本身生效）⇒ 说明**坞格壳组件不在入口根那次重渲染里**（dockview 的元素引用稳定＝bail out），光挂 effect 永不重跑。补 `useLocale()` 后双向复验＝`欢迎/AI 面板 ⇄ Welcome/AI panel` 且 aria `关闭 AI 面板 → Close AI panel`，置回 `auto` 一切回中文、零残留。同批**收回 R583 那句注释**「⛔ useMemo 冻住，否则切英文后仍念中文播报」＝我未证实的推断（表里每颗都在调用期跑 t()，冻不冻与语言无关），改成实话并把那颗「⛔ useMemo」断言从测试里摘掉。
+- **测试随动**：新增 `tests/unit/dockTitleRefresh.test.ts` **8 案**（① 臂在册、只走 `api.setTitle`、⛔ `querySelector`/`setAttribute`、⛔ deps 冻住、**必须 `useLocale()`** ② 三颗固定标题坞格全接线且与 `addPanel` 同键 ③ 注册面是壳且本体未换 ④ `Source/Canvas/DocPanel` ⛔ 吃这颗臂——它们的标题主人是基名＋`●` 脏前缀链）。随动改口：`tests/unit/keybindingsPage.test.ts` B9④ 那条『组件注册』钉原写 `keybindings: KeybindingsView`，注册面换成壳后按真值改钉 `keybindings: KeybindingsDock` ＋新断言「壳内仍交 `<KeybindingsView />`」（这颗红是真信号⛔ 掩盖）。
+- **顺带结掉的两颗旧账**：R583「仍开着②＝en 壳未在真窗复读过」——本批双向读过（含 R583 那颗关闭钮：en 档交 `Close {title}`，与上游同话）；R583「仍开着③＝announcer 要不要单独验」——开/关档播报实测吃我们的表（`AI 面板 已打开`／`欢迎 已关闭`），⛔ 另设开关。
+- **验证**：`tsc --noEmit` 净（rc=0）；`vite build` 30.91s（`app-BvxO3YnN.js`）；全量 Vitest **298 文件／3616 案／0 红**（R583 基线 3608＋本批 8 颗；⛔ 与 build 并跑）；定向＝`dockTitleRefresh`+`dockviewMessages`+`i18n` **43／0 红**；真窗＝双向复读三拍（zh→en→auto）；本批⛔ 动 Rust／⛔ 动 extension ⇒ `cargo test` 与 extension 双检照 R579 交账数（558／0 红／1 ignored）。活窗留在线（`up --root .tmpbuild/vv-p101-proj`、cdp 13048），语言档已回 `auto`。
+- **仍开着的事实（⛔ 谎称收口）**：① R581 那颗 **P1**（DiffReviewCard 在主运行时 0 次上屏）仍等拍板；② 换语言后**已挂载源码格**的 tab 脸（＝文件基名，用户数据）⛔ 该翻新也⛔ 需翻新，但脏前缀 `●` 与基名链未吃过任何换档臂——若将来标题链再加译文（如 `● ` 换成别的形状）需同批补臂；③「界面语言」`select` 的选项文本念 `auto/zh-CN/en` 三颗裸码（⛔ 人话），与本批同屏量到、未立案改动；④ 设置面板那颗换语言 `select` 走 `change` 事件即生效（口径正确），但换档后**坞内播报**仍留着上一档的旧文本（`.dv-live-region` 里是历史串，非缺陷：aria-live 只在写新内容时念）；⑤ 菜单栏/状态栏/底面板/资源管理器其余 UI/UX 面未扫；⑥ R582/R583 记下的面板摆形、检查点坞信息缺失、textarea 挤动等未改；⑦ R578 遗留与台架遗留照旧；⑧ 扩展面未开始；⑨ R573–R584 ⛔ push。
+
+---
+
 ## [R583] — 2026-11-28 全站静态审计抓到一颗**第三方在中文壳上屏**的真缺陷：dockview 关闭钮念 `Close 欢迎`、开/关档播报念英文 ⇒ 15 键覆盖表全接管，真窗复验泄漏 0
 
 - **起手与归属**：接 R582（`c9e4497`）。开「其他 UI/UX」第二段＝先把**整壳**（⛔ 只盯面板）扫一遍：真窗一条 `eval` 全站量控件，再顺泄漏挖。⛔ push（R573–R583 一律未 push）。
