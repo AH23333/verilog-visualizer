@@ -3,21 +3,26 @@
  *
  * 数据：事件的 old（改前文）/content（改后文）由 sidecar 的 diff 合成供给；jsdiff 分块
  * （hunksOf 归并）渲染，每块一颗「丢弃这块」，卡头「全部丢弃」。写回一律先**现读盘**
- * （bridgeReadAnyText）与基准 content 对质——AI 写入之后盘上又被改过 ⇒ 整组停用并说清
+ * （R590：读腿交 `reviewIo`——桌面＝`readAnyText`、扩展壳＝`readSource`，分岔判据住在
+ * `src/lib/fileService` 的 `PROVIDER_CAPS`，⛔ 在这颗组件里再判一次壳＝第二套探测）与基准 content
+ * 对质——AI 写入之后盘上又被改过 ⇒ 整组停用并说清
  * （⛔ 拿旧 content 盖掉更新的改动）。丢弃成功＝丢弃集合累加；合成永远从**原始事件**
  * (oldText, content) 一次算出（R497 G-1：旧路「合成结果当新基准再 diff」连点第二块＝
- * 序号越界/丢错块）；基准（baselineRef）只服务现文对质。写回走 writeTextFile
+ * 序号越界/丢错块）；基准（baselineRef）只服务现文对质。写回走 `writeText`
  * （**写前快照网罩住回退本身**——退错了经「上一版」再退）。
- * 全新文件（old=''）＝「丢弃这份新文件」走 deletePath（回收站可退——与资源管理器删除同款）。
+ * 全新文件（old=''）＝「丢弃这份新文件」走 `del` 腿（回收站可退——与资源管理器删除同款）；
+ * **这颗壳没有 `del` 腿＝整张脸不出**（R590：扩展壳 `PROVIDER_CAPS.vscode` 不含 `crud`。这一态今天
+ * 两臂都进不来——`writeReviewOf` 挡 `old===''`、AIPanel 的 file_edit 臂要 `old` 非空——留这条判据只为
+ * 「将来有臂交来 old=''」那一发不演一颗按不动的假钮）。
  *
  * 诚实边界（照 AgentToolCard 的调性）：
  *  · old 不在场（diff 对不上）＝本卡不渲染（AIPanel 的内容卡分支照旧——⛔ 伪造 diff）；
  *  · 「采纳」**不是一个动作**（改动已在盘上）——默认即保留；本卡只提供「丢弃」面；
- *  · 撤销丢弃不在本批（保险＝writeTextFile 的快照网＋deletePath 的回收站）。
+ *  · 撤销丢弃不在本批（保险＝`writeText` 的快照网＋`del` 腿的回收站）。
  */
 import { useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { bridgeReadAnyText, bridgeWriteTextFile, bridgeDeletePath } from '../lib/host/desktop';
+import { reviewIo, type ReviewIo } from './reviewIo';
 import { hunksOf, revertHunks, revertAll, assertLiveMatches, reviewShape, type ReviewHunk } from './diffReview';
 
 const hunkHeadStyle: React.CSSProperties = {
@@ -63,9 +68,14 @@ function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: Review
 }
 
 /** 卡本体：分块渲染＋整卡动作行（全部丢弃／全新文件删档）＋卡内错误行（⛔ 静默吞失败）。 */
-export default function DiffReviewCard({ path, oldText, content }: { path: string; oldText: string; content: string }) {
+export default function DiffReviewCard({ path, oldText, content, io }: { path: string; oldText: string; content: string; io?: ReviewIo }) {
   const shape = reviewShape(oldText, content);
   const hunks = useMemo(() => hunksOf(oldText, content), [oldText, content]);
+  // R590：动手三条腿走 `reviewIo`（判据＝fileService 的 PROVIDER_CAPS，每次现算、⛔ 记档——
+  // host.ts 形状 1 同款纪律）。注入仅供测试与未来第三颗壳，生产调用点一律省略这颗参数。
+  const ioRef = useRef<ReviewIo | null>(null);
+  if (!ioRef.current) ioRef.current = io ?? reviewIo();
+  const legs = ioRef.current;
   // 现文基准＝**ref**（⛔ useState 闭包）：盘文经 RPC 先落、React 重渲染后到——连点「丢弃」时
   // 旧闭包会拿上一轮的 baseline 对质新盘文＝误判「又被改过」拒动（r424 [3] 真机实锤）。
   // R497 G-1：baseline 只服务现文对质（assertLiveMatches），**不参与合成**——合成永远从
@@ -78,16 +88,19 @@ export default function DiffReviewCard({ path, oldText, content }: { path: strin
   // 明细行折页（R391 的 diffExpanded 精神继承——操作面（丢弃钮）不被埋，默认折的是明细行）
   const [expanded, setExpanded] = useState(false);
 
-  if (shape === 'none') return null;
+  // 无删档腿的壳（扩展壳⛔ `crud`）遇上「全新文件」这一态＝整张脸不出：宁可不给手，
+  // ⛔ 摆一颗点了只会打空（运行期宿主拒单）的钮。今天两臂都进不来（writeReviewOf 挡 old===''、
+  // file_edit 臂要 old 非空），这条是「将来有臂交来 old=''」那一发的保险。
+  if (shape === 'none' || (shape === 'full' && !legs.del)) return null;
 
   /** 现文对质→合成→写回（任何一步失败＝卡内错误行，⛔ 静默）。 */
   const applyWrite = async (next: string, after: () => void): Promise<void> => {
     setBusy(true);
     try {
-      const live = await bridgeReadAnyText(path);
-      const chk = assertLiveMatches(live.content, baselineRef.current);
+      const live = await legs.read(path);
+      const chk = assertLiveMatches(live, baselineRef.current);
       if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
-      await bridgeWriteTextFile(path, next, true);
+      await legs.write(path, next);
       baselineRef.current = next;
       setNote('');
       after();
@@ -113,12 +126,14 @@ export default function DiffReviewCard({ path, oldText, content }: { path: strin
   };
 
   const discardNewFile = async (): Promise<void> => {
+    // 上面那道渲染闸已保证这颗壳有删档腿；这里再守一次类型（⛔  undefined 也照点＝静默什么都不做）。
+    if (!legs.del) return;
     setBusy(true);
     try {
-      const live = await bridgeReadAnyText(path);
-      const chk = assertLiveMatches(live.content, baselineRef.current);
+      const live = await legs.read(path);
+      const chk = assertLiveMatches(live, baselineRef.current);
       if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
-      await bridgeDeletePath(path);
+      await legs.del(path);
       setNote('');
       setDiscarded(new Set(hunks.map((h) => h.index)));
     } catch (err) {

@@ -27,8 +27,12 @@
  *   createFolder ← bridgeCreateFolder  （createFolder  · deskLocal 桌面独有）
  *   deletePath   ← bridgeDeletePath    （deletePath    · deskLocal 桌面独有）
  *
- * 首个消费方＝src/app/renameCrossFile.ts（采集读链 walkQuickOpenFiles＋逐颗 readText 走 resolve()；
- * 执行/撤销腿照旧桥直用——R365 只切读链，行为零变化）。
+ * 消费方名单（本层在册的第二颗）：
+ *   ① src/app/renameCrossFile.ts——采集读链 walkQuickOpenFiles＋逐颗 readText 走 resolve()；
+ *      执行/撤销腿照旧桥直用（R365 只切读链，行为零变化）。
+ *   ② src/app/reviewIo.ts（R590／#19）——逐块审阅面 `DiffReviewCard` 的三条动手腿按能力分岔：
+ *      `anyText` 决定读腿（桌面 readAnyText ⇄ 扩展 readSource）、`write` 两壳同腿、`crud` 决定
+ *      删档腿有无（扩展壳交 `undefined`＝那张脸不出）。消费方只认 provider 身份，⛔ 在组件里再判一次壳。
  */
 export type {
   FileProviderId,
