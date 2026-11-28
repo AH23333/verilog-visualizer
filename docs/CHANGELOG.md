@@ -9,6 +9,38 @@
 
 ---
 
+## [R593] — 2026-11-29 任务板 #31：一族「偏移法居中」的横幅在窄格里把句子排成竖条
+
+- **起手与授权**：接 R592 交账（`64eb3fa`/`6d4cca2`/`77f76fa`/`7d4c73a`，未 push 56）。仍按 01:41「当前先不做扩展面」＝只跑 AI 面板与「其他 UI/UX」两段，⛔ 动 `extension/**`、⛔ 碰扩展壳形态、⛔ 代拍 #27；extension 侧 `tsc`＋`esbuild` 照跑作回归门。这颗是 R592 修后**像素**里抓到的计划外真红（⛔ 登记名想当然：登记只写「提示一字一行」）。
+
+- **立案（一次定点探针，`r593-probe.log`）**：先读全 `SandboxCanvas.tsx` 那段正本——盒写的是 `display:flex`＋`maxWidth:'calc(100% - 24px)'`＝帽本来在，⛔ 「宽度写死」那类病。真凶＝**`left:'50%'` ＋ `transform:'translateX(-50%)'`**：绝对定位盒的 shrink-to-fit 可用宽＝「从 `left` 那道线到包含块右缘」＝**父宽的一半**，而 `maxWidth` 只是帽、⛔ 地板 ⇒ 内容被挤到 min-content（CJK 逐字可断＝一字一行），帽根本吃不到。实测两档对照（同一颗 `data-sb-doc-empty-guide`）：1920 ⇒ 父 1012、盒 468×31、文字列 377×17、钮 36×17（半宽 506 > max-content 468＝看不出来）；**480 ⇒ 父 203、盒 102×300、文字列 35×286（21 行）、连「知道了」钮自己竖成 12×50**。
+
+- **全仓扫同族（⛔ 只修被我量到的那颗）**：病形＝活码里 `left:50%`＋`translateX(-50%)` 且⛔ 定宽。命中**八颗**：`SandboxCanvas.tsx` 四颗（`data-sb-doc-empty-guide`／`data-sb-cycle-warn`／`data-sb-bind-hard`／`data-sb-bind-audit`）、`CanvasApp.tsx` 两颗（`data-canvas-notice`／`data-legacy-bar`）、`Canvas.tsx` 一颗（构建横幅的 `cssText`，`data-vv-build-banner`）、`DocApp.tsx` 一颗（`data-doc-error-stack`＝R523·G14 那张纵排容器）。合法豁免一颗＝`ide.css` 的 `.vv-palette`（同条规则写了 `width:600px`＋`max-width:90vw`＝⛔ 走 shrink-to-fit）。R591 曾排除的 `ide.css:426 .tb-dropdown{min-width:240px}` 仍⛔ 在场（顶栏下拉，⛔ 这族的祖先链里）。
+
+- **修**：八颗统一改「盒宽交给内容、居中靠 margin」＝`left:0; right:0; width:'fit-content'; margin:'0 auto'`（可用宽回到整条父宽，原帽重新吃得到）；与文字争位的四颗钮补 `flexShrink:0`（引导「知道了」、`data-doc-fix-all` 写全配置、迁移条两颗钮）；`data-legacy-bar` 原本⛔ 有帽，顺手补 `maxWidth:'calc(100% - 24px)'` 把它关进父宽以内（那颗原来靠 `left:50%` 无右界，窄格里可直接越出面板）。⛔ 动任何形状语义：`zIndex`（R523 互遮账靠它）、纵排 `flexDirection:'column'`、八颗 `data-` 锚、各帽的百分数（70%／84%／86%）一字未动。
+
+- **真窗复量（`r593-verify.log`，rc=0 且逐步 `error` 全空）**：
+  | 档 | 修前 盒／文字列／钮 | 修后 盒／文字列／钮 |
+  | --- | --- | --- |
+  | 1920（起手） | 468×31 ／ 377×17 ／ 36×17 | **468×31 ／ 377×17 ／ 36×17**（逐字相同＝宽窗⛔ 视觉回归） |
+  | 480 | **102×300** ／ 35×286（一字一行）／ 12×50（钮竖排） | **179×98**（吃到 `calc(100%−24px)` 帽）／ **88×84**（5 行可读）／ **36×17**（回到一行） |
+  | 收窄后回 1920 | — | 468×31 ／ 377×17（父 1332＝AI 坞被沿判定收掉那发） |
+  像素：`r593-guide-480.png`（修后现场，5 行＋钮一行）与 `r593-guide-1920.png`（宽窗原样）。
+
+- **测试**：新档 `tests/unit/offsetCenterBanners.test.ts` **14 案**＝A 回潮闸 3（四档活码零病形・CSS 侧只剩 `.vv-palette` 且必须带定宽・**闸自身反向验证**：喂病形必被抓／喂定宽必豁免——⛔ 把「查不到」当「修好了」）＋B 站点钉 8＋钮不缩 1＋C 形状不变量 2（帽与 `zIndex`/纵排/锚名一字未动）。随动两颗：**换代** `r523p3Batch6.test.ts:287` 那颗 fixed 几何钉（判据「几何只此一处（容器）」⛔ 变，字面随形走＋补「旧偏移法居中回潮」反向钉，R466⑪ 先例）；`shared/selfClaims.json` **登记一颗 exempt**（我注释里写的 480 档修前读数被清扫闸当场抓到，reason 里指明现值由 `offsetCenterBanners` 与本段台账管）。
+
+- **四件套**：`vitest run` **308 文件／3775 案／0 红**（`r593-vitest-full2.out.log`，89.48s；首发 `r593-vitest-full.out.log` 2 红＝上面那颗随动欠账，⛔ 环境假红，是真红真修）；`cargo test --bin verilog-visualizer` **566 passed／0 failed／1 ignored**（`r593-cargo.out.log`，42.15s）；`tsc --noEmit` rc=0；`vite build` rc=0（22.70s＋复跑一发）；extension `tsc --noEmit` rc=0＋`node esbuild.js` rc=0。
+
+- **本批踩的坑（记死）**：① **JSX 注释位置自伤**：把 `{/* … */}` 塞进 `{cond && (` 之后＝非法（`(` 里只能跟一个表达式），`tsc` 一次报出 12 条 TS1005/1382/1381，全是这一颗引发；正解＝注释放在**条件行之前**（父元素的 children 列表里）。② **断言的字面形与读取形分家**：拿归一化后的串（`flexDirection:column`）去比原文（`flexDirection: 'column'`）＝假红，我这条尺自己先红了一颗；口径＝**norm 只用于形状比对，逐字面断言⛔ 混用**。③ **改产品文件必踩两处随动**（house 纪律「同批随动」第二次真咬我，#29 记的是同一族）：既有钉的字面（G14 那颗）＋自指名册 `shared/selfClaims.json`（历史读数要 exempt）。下一批改源文件前先跑这两颗闸，⛔ 等全量来抓。
+
+- **仍开着（真余项，⛔ 说成收口）**：
+  ① 八颗里只有 `data-sb-doc-empty-guide` 拿到**真窗像素**；其余七颗（循环依赖／未录入绑定／坏线停了／旧档迁移／大构建／写盘失败三脸）触发条件各自苛刻，本批只有字面钉＝⛔ 声称量过。下一批该为这颗立「剧本夹具族」（在 `.tmpbuild/vv-p101-proj` 里造得出这些现场），否则这族只能靠读码。
+  ② 回潮闸只扫这一族的五档家；⛔ 铺到 `src/**`——那要先立「名册闸」（哪些档允许出现哪种自指数），与 #29 那颗欠账同家。
+  ③ 480 档文字列仍只 88px（一句 5 行）＝受限于画布那格 203；再要宽就得回 R592 那颗待拍（窄窗整条侧栏自动收起 vs 只封顶）。
+  ④ R592 的 400 档 `starved`（生产侧⛔ 消费）；#15 其余面板段；#27／#28／#29 待拍与归属；防复发护栏 `tests/vv-io-guard.cjs` 仍不存在；`redhat.java provider FAILED`／`ECONNREFUSED 127.0.0.1:36510` 未复看；R589–R593 交账的用户验收均未给。
+  ⑤ `DocApp.tsx` 与 qoder 同档＝本批那颗提交用归属刀（`git show HEAD:`＋单行定点替换＋命中数≠1 当场抛＋`hash-object -w`/`update-index`），提交后做双向核对。
+
+
 ## [R592] — 2026-11-29 任务板 #30：窄窗里外层侧栏⛔ 让位（R591 留下的真余）＋骨架列轨被内容顶宽
 
 - **起手与授权**：接 R591 交账（`75c191a`/`0132e9a`/`12a219a`/`c319e42`）。看门狗触发本轮，按用户 01:41 裁决「当前先不做扩展面」＝只跑「AI 面板」与「其他 UI/UX」两段：⛔ 动 `extension/**`、⛔ 碰扩展壳形态、⛔ 代拍 #27；extension 侧 `tsc`＋`esbuild` 仍照跑作回归门。
