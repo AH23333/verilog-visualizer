@@ -12,6 +12,11 @@
  * 修法＝盒宽交给内容、居中改 `left:0;right:0;width:'fit-content';margin:'0 auto'`（可用宽＝整条父宽，
  * `maxWidth` 帽重新吃得到），行内与文字争位的钮钉 `flexShrink:0`。
  *
+ * R595／#35 换代（`.tmpbuild/r595-runA.out.log` 的 480 档：`r595_audit.djs` 现场 hard 换行长到
+ * 171×58，audit 仍按 `top:(cycle?44:8)+(hard?34:0)` 排下去 ⇒ 蓝条首行压进红条盒子底＝互遮）：
+ * 这一族里的沙盒堆叠三兄弟（cycle/hard/audit）搬进 `data-sb-banner-stack` 纵排流容器——
+ * 居中与帽的钉由 B 段认容器，条自身形状与旧错位回潮由 D 段看管。
+ *
  * ⚠ 全仓闸只扫这五档＝这一族的家（⛔ 把范围铺到整个 `src`：那会因别人未提交的改动红在我头上，
  *   归「名册闸」那颗欠账一起立，见本批台账「仍开着」）。
  * ⛔ 写成 `.tsx`（`vitest.config.ts:20` 的 include 只列 `*.test.ts`/`*.test.mjs`）。
@@ -31,12 +36,11 @@ const FILES = {
 };
 const src = (key: keyof typeof FILES) => readFileSync(resolve(ROOT, FILES[key]), 'utf8');
 
-/** 八颗站点＝这一族的家（三处说明：名字、锚、住哪档）。 */
+/** 七颗站点＝这一族的家（三处说明：名字、锚、住哪档）。R595／#35：cycle/hard/audit 三条搬进
+ *  `data-sb-banner-stack` 纵排流容器——居中帽形的钉改认容器那颗，条自身的形状归 D 段管。 */
 const sites: Array<[keyof typeof FILES, string, string]> = [
-  ['sandbox', 'data-sb-doc-empty-guide', '空画布引导（＝本批真窗量到的那颗）'],
-  ['sandbox', 'data-sb-cycle-warn', '部件循环依赖横幅'],
-  ['sandbox', 'data-sb-bind-hard', '找不到部件的红条'],
-  ['sandbox', 'data-sb-bind-audit', '同名兜底未录入的蓝条'],
+  ['sandbox', 'data-sb-doc-empty-guide', '空画布引导（＝R593 真窗量到的那颗）'],
+  ['sandbox', 'data-sb-banner-stack', '三张堆叠横幅的纵排容器（cycle-warn／bind-hard／bind-audit 同住）'],
   ['canvasApp', 'data-canvas-notice', '画布轻量提示条'],
   ['canvasApp', 'data-legacy-bar', '旧档迁移条'],
   ['doc', 'data-doc-error-stack', '文档模式三张错误脸的纵排容器'],
@@ -136,7 +140,7 @@ describe('R593 C) 形状不变量（⛔ 借修病形顺手改产品形状）', (
     const block = guide.slice(guide.indexOf('data-sb-doc-empty-guide'), guide.indexOf('data-sb-doc-empty-guide') + 900);
     expect(block).toContain("maxWidth: 'calc(100% - 24px)'");
     expect(block, 'zIndex 那颗⛔ 被我顺手挪（R523 的互遮账就靠它）').toContain('zIndex: 25');
-    expect(src('sandbox'), '循环依赖横幅的 84% 帽⛔ 动').toContain("maxWidth: '84%'");
+    expect(src('sandbox'), '横幅堆叠容器的 84% 帽⛔ 动').toContain("maxWidth: '84%'");
     expect(decomment(src('canvasApp')), '画布提示条的 70% 帽⛔ 动').toContain("maxWidth: '70%'");
     expect(src('doc').slice(src('doc').indexOf('data-doc-error-stack'), src('doc').indexOf('data-doc-error-stack') + 320), '错误脸栈的 86% 帽⛔ 动').toContain("maxWidth: '86%'");
   });
@@ -145,7 +149,39 @@ describe('R593 C) 形状不变量（⛔ 借修病形顺手改产品形状）', (
     for (const [key, anchor] of sites) {
       expect(src(key), `${anchor} 被改名＝⛔ 后续批次与活闸认不到`).toContain(anchor);
     }
+    for (const a of ['data-sb-cycle-warn', 'data-sb-bind-hard', 'data-sb-bind-audit']) {
+      expect(src('sandbox'), `${a} 被改名＝⛔ 后续批次与活闸认不到`).toContain(a);
+    }
     const doc = src('doc');
     expect(doc.slice(doc.indexOf('data-doc-error-stack'), doc.indexOf('data-doc-error-stack') + 320), '纵排容器⛔ 被换成横排').toContain("flexDirection: 'column'");
+  });
+});
+
+describe('R595／#35 D) 堆叠换代：三条横幅⛔ 再靠固定 top 错位对位（真窗窄档上一条换行＝下条压进上条盒子）', () => {
+  const live = norm(decomment(src('sandbox')));
+
+  it('旧病形字面全档清场（`top:cycleWarn?44:8` 与 `+(hardHits.length?34:0)` 就是凶手）', () => {
+    expect(live, '44 固定错位回潮').not.toContain('top:cycleWarn?44:8');
+    expect(live, '34 累加错位回潮').not.toContain('+(hardHits.length?34:0)');
+  });
+
+  it('容器＝正主形：absolute＋fit-content 居中＋纵排 flex＋gap＋84% 帽（＝doc-error-stack 同款家法）', () => {
+    const at = live.indexOf(norm('data-sb-banner-stack'));
+    expect(at, '容器锚不在册').toBeGreaterThan(-1);
+    const block = live.slice(at, at + 300);
+    for (const need of ['position:absolute', 'top:8', 'left:0', 'right:0', 'width:fit-content', 'margin:0auto', 'flexDirection:column', 'gap:6', 'maxWidth:84%']) {
+      expect(block, `容器该带 ${need}`).toContain(need);
+    }
+  });
+
+  it('三颗条锚名全部保留且各自⛔ 再自带 absolute/top（定位与帽已上移容器，条只管脸面）', () => {
+    const cAt = live.indexOf(norm('data-sb-banner-stack'));
+    for (const a of ['data-sb-cycle-warn', 'data-sb-bind-hard', 'data-sb-bind-audit']) {
+      const at = live.indexOf(norm(a));
+      expect(at, `${a} 不在册`).toBeGreaterThan(cAt);
+      const win = live.slice(at, at + 200);
+      expect(win, `${a} 不该再带 position:absolute`).not.toContain('position:absolute');
+      expect(win, `${a} 不该再带 top`).not.toContain('top:');
+    }
   });
 });
