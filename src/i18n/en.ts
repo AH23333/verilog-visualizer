@@ -1924,4 +1924,31 @@ export const EN: Record<string, string> = {
   "本机还没找到 {bin}。可先保存配置，或设置 {env} 后重试。": "{bin} is not installed. You can save the configuration now, or set {env} and retry.",
   "provider/model（留空＝默认）": "provider/model (blank = default)",
 
+  // R583 dockviewMessages：第三方 dockview 内置文案的覆盖口（tab 关闭钮 aria-label ＋开关/最大化等 aria-live 播报）。
+  // 译文照上游 DEFAULT_MESSAGES 的英文措辞，保证 en 壳与第三方默认面同话。
+  '{title} 已打开': '{title} opened',
+  '{title} 已关闭': '{title} closed',
+  '{title} 已最大化': '{title} maximized',
+  '{title} 已还原': '{title} restored',
+  '{title} 已浮动': '{title} floated',
+  '{title} 已停靠': '{title} docked',
+  '{title} 已在新窗口打开': '{title} opened in a new window',
+  '关闭 {title}': 'Close {title}',
+  '左侧': 'left',
+  '右侧': 'right',
+  '上侧': 'top',
+  '下侧': 'bottom',
+  '中央': 'center',
+  '正在移动 {source}，目标 {target}，第 {current} 个、共 {total} 个。回车选位置，Esc 取消。':
+    'Moving {source}. Target {target}, {current} of {total}. Enter to choose where, Escape to cancel.',
+  '移入 {target}。方向键改位置，回车确认，Esc 返回。':
+    'Tab into {target}. Arrows to change, Enter to confirm, Escape to go back.',
+  '向{position}分裂出 {target}。方向键改位置，回车确认，Esc 返回。':
+    'Split {position} of {target}. Arrows to change, Enter to confirm, Escape to go back.',
+  '{source} 已移入 {target}。': '{source} docked into {target}.',
+  '{source} 已向{position}分裂出 {target}。': '{source} split {position} of {target}.',
+  '已取消移动。': 'Move cancelled.',
+  '这一步不允许。': 'That move is not allowed.',
+  '{source} 已浮动。': '{source} floated.',
+
 };
