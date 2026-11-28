@@ -1433,12 +1433,17 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
       >
         <span className="codicon codicon-add" style={{ fontSize: 14 }} aria-hidden="true" />
       </button>
+      {/* R591／#26：这族线程弹层（会话操作菜单／分叉删除面板／重命名面板）统一吃
+          `maxHeight: 280 ＋ overflowY: auto`——与同区那颗搜索面板（`data-workbench-ai-thread-search-panel`）
+          同一把尺。真窗量到菜单今天只有 2 项（`[1728,109,180,66]`、`clientH 64 == scrollH 64`）＝
+          今日⛔ 出界，但 R589 把"无高度帽"记成了事实：项数一多（分叉/删除/归档…）或窗口一矮，
+          它会顶穿坞格。补帽是**零视觉变化**的护栏（64 < 280），⛔ 等它真溢出再改。 */}
       {panel === 'menu' && (
         <div
           data-workbench-ai-thread-menu=""
           role="menu"
           aria-label={t('会话操作')}
-          style={{ position: 'absolute', top: 30, right: 0, width: 180, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', padding: 4, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+          style={{ position: 'absolute', top: 30, right: 0, width: 180, maxWidth: 'calc(100vw - 24px)', maxHeight: 280, overflowY: 'auto', boxSizing: 'border-box', padding: 4, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
         >
           <button
             type="button"
@@ -1470,7 +1475,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-operation={mutationPanel}
           role="region"
           aria-label={mutationPanel === 'fork' ? t('分叉会话') : t('删除会话')}
-          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 81 }}
+          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 280, overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 81 }}
         >
           <strong style={{ fontSize: 12, color: 'var(--ide-chrome-fg)' }}>{activeMeta?.title || (activeMeta?.id === 'default' ? t('默认会话') : t('新会话'))}</strong>
           <span style={{ fontSize: 11.5, lineHeight: 1.45, color: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>
@@ -1540,7 +1545,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-workbench-ai-thread-rename-panel=""
           aria-label={t('重命名会话')}
           onSubmit={(e) => { e.preventDefault(); void submitRename(); }}
-          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 7, padding: 9, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 280, overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 7, padding: 9, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
         >
           <label style={{ color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('名称')}</label>
           <input
