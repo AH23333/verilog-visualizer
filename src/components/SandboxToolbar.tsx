@@ -45,21 +45,32 @@ function SandboxToolbar({
   setGateName, handleSaveGate, setSavingGate, setGateError, setExprGenOpen, handleExportSvg,
   handleExportNetlist, handleExportDjs, setFileBindingId, setIoOpen, ioOpen, onRunDrc,
 }: Props) {
+  // R596／#34：窄段（真窗 480+坞开＝宿主 100 档）里 topbar 曾 wrap 成 665 高、钮被挤到
+  // min-content＝「自定义门」竖排一字一行——改与 CanvasToolbar 同款家法：单行＋横向滚动，
+  // 钮保固有宽（⛔ 挤瘪⛔ 藏功能，够不到＝滚得到）。sm 一颗兜住所有文本钮（dis 展开自 sm）。
   const sm: CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: 4, pointerEvents: 'auto',
     padding: '4px 8px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
     background: 'var(--surface)', color: 'var(--text)',
     fontSize: 'var(--fs-xs)', cursor: 'pointer', lineHeight: 1,
+    whiteSpace: 'nowrap', flexShrink: 0,
   };
   const dis: CSSProperties = { ...sm, opacity: 0.45, cursor: 'not-allowed' };
   return (
     <div data-sandbox-topbar style={{
+      // R596 v2（v1 单行滚动形被 480+坞开 真窗否掉：dbg 独占可视把六钮推进滚动深处，
+      // 且 1920+坞开 尾部两颗进滚动＝高档⛔ 逐字回归）。真形＝wrap 留着（1920 两行全显＝
+      // 修前同款），钮⛔ 被挤竖排（sm 的 nowrap+shrink:0），debug-bar 内部自包（窄段不溢出），
+      // 行数失控由 max-height 帽＋纵向滚兜住（480+坞开 实测 6 行 212→帽内可达）。
       display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flexShrink: 0,
+      maxHeight: 132, overflowY: 'auto', overflowX: 'auto',
       padding: '6px 8px', background: 'var(--surface)',
       borderBottom: '1px solid var(--border)',
     }}>
       <div data-sandbox-debug-bar style={{
-        display: 'inline-flex', alignItems: 'center', gap: 8,
+        // R596 v2：dbg 保固有宽（dock2 实测 shrink 形被 64px 现场压到 w42⇒滑条 90px 切掉、
+        // 内部 wrap 出 h174 顶爆帽）——超宽部分交给 topbar 的横向滚动（可达性优先）。
+        display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0, whiteSpace: 'nowrap',
         padding: '4px 10px', background: 'var(--surface)',
         border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
       }}>
@@ -139,7 +150,7 @@ function SandboxToolbar({
             onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') handleSaveGate(); if (e.key === 'Escape') { setSavingGate(false); setGateName(''); setGateError(null); } }}
             placeholder={t('自定义门名称')}
             data-testid="gate-name-input"
-            style={{ width: 110, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
+            style={{ width: 110, flexShrink: 0, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
               color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 3 }} />
           <button onClick={handleSaveGate} data-testid="confirm-save-gate" title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>
           <button onClick={() => { setSavingGate(false); setGateName(''); setGateError(null); }} title={t('取消')} style={sm}>×</button>
