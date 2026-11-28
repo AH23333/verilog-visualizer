@@ -9,6 +9,43 @@
 
 ---
 
+## [R594] — 2026-11-29 任务板 #32（AI 面板段）：矮窗把 AI 坞的 composer 切在屏外（发送钮/模型/附件不可达）
+
+- **起手与授权**：接 R593 交账（`989c07f`/`a0c0365`/`99f9d51`/`903da67`，未 push 60）。仍按 01:41「当前先不做扩展面」＝只跑 AI 面板与「其他 UI/UX」两段，⛔ 动 `extension/**`、⛔ 碰扩展壳形态、⛔ 代拍 #27；extension 侧 `tsc`＋`esbuild` 照跑作回归门（本批也确为 rc=0）。登记名说「模型名硬截＋收拢后 rail 面」——**读全源码后两半都翻了案**：那颗是设计好的省略号，「rail」那半压根不存在（AI 坞是 dockview 面板，收拢＝不在场）。
+
+- **立案（三发真窗，逐步 `error` 全空；正本 `.tmpbuild/r594-scan.log`→`r594-probe3.log`→`r594-probe4/5.log`）**：
+  ① 1920 档横向扫出的唯一命中＝composer 模型名 SPAN（`w:78`／`scrollW+34`，txt `vv-custom/glm-4.5-air`）——**判为假红**：`AgentComposerControls.tsx:362` 本就写了 `overflow:'hidden'`＋`textOverflow:'ellipsis'`＋`whiteSpace:'nowrap'`，`:354/:356` 另有 `aria-label` 与 `title` 兜全名＝省略号是设计而非病灶，⛔ 顺手"修"掉（那会把它改成越界）。
+  ② 560/480/400 三档 `[data-workbench-ai-panel]`＝`no-panel`＝R392／R516·U4 的 `<1080` 沿判定收拢（设计如此，⛔ 当病灶）。
+  ③ 定出两颗真红——一颗已修（竖向），一颗只登记（横向无解段）：
+    **横向（新登 #33＝待拍，⛔ 本批代拍）**：窄窗里手动重开 AI 坞，480 档坞体 `[318,240,558]`＝**右缘越出视口 78px**、400 档越出 **158px**，坞内 18 颗 `pastVp`（会话选择／四颗钮／后端 select／「现场」／composer 提示）；根因＝`48`(活动栏)＋`SIDE_MIN 170`＋`AI_PANEL_MIN_WIDTH 240`＋`EDITOR_HOST_MIN 239`＝**697**，`iw<697` 必然三选一。而 R516·U4 已裁「⛔ 抢用户在窄窗里手动重开那一次」⇒ **让步归谁＝待拍**，⛔ 借「全部批准」擅自改形状。
+    **竖向（本批真修）**：`1440×300` ⇒ 坞 `[71,207,278]`，面板根直接子块 header 45／`data-workbench-ai-status` **86**／`[data-aui-thread-root]` **31**／去画布钮 34，composer（FORM）135・**底 340**；固定链 45＋86＋135＋34＝**300 ＞ 坞 207**，而这四块全是 `flex:'0 0 auto'`（⛔ 一颗肯让）⇒ thread root 被压到 31 后 composer 照画 135＝越出坞底 **62px**、越出视口 **40px**，`.ide-ai-dock{overflow:hidden}` 直接把它切掉（`r594-probe4.log` 数到 **19 颗 belowVp**，且 `docSH==innerHeight`＝连页面滚动都没有）＝**发送钮／模型选择／添加文件不可达**。
+
+- **修（新档 `src/app/aiPanelFit.ts` 纯函数＋`AIPanel.tsx` 接线）**：触发线取 **300**（真窗两档之间——`1280×420`（坞 327）实测 `out=[]`＝不越界，宁可早收一拍，⛔ 卡实测边界）；compact 档四块一起让位＝header 内距 `8/6→3/2`、状态行吃 `--ai-status-cap:44`（超出**行内自滚**，它是读数型内容）、composer 内距 `8→4px 8px`、去画布钮 `7px 12px/12→3px 12px/6`；再加一颗 **`--ai-thread-min:132`＝composer 的固有高**（父子关系是真凶：父被压到 31 而子照画 135）；压完仍装不下（链长 `AI_PANEL_COMPACT_CHAIN=36+44+132+25=237` ＞ 坞高）才给坞根上**兜底竖向滚动**（`overflowY:auto`＋`overscroll-behavior:contain`）——让位、可滚，⛔ 删除任何入口。接线纪律同 R592：坞高**现读**（`ResizeObserver`＋`resize` 带摘＋同值不回写 `Math.abs(v-h)>1`），⛔ 拿 `innerHeight` 猜（壳条／tab／底栏各吃多少会变，实测 `vh 300 → 坞 207`）；判据只住纯函数，五档尺寸经 **CSS var 继承**下发（⛔ 给三颗子组件各塞 prop＝同一判据散成三处）；高窗那一路 var 的 fallback＝改前字面逐字（`8px 12px 6px`／`8px`／`7px 12px`／`12px`／`0`）⇒ **⛔ !important**、⛔ 新第二套窄窗策略（R392 沿判定与 B11「渲染层覆盖⛔ 动 state」照旧）。档位上屏留钩子 `[data-workbench-ai-compact]`（⛔ 下一位只能靠注释猜这拍走了哪档）。
+
+- **真窗复量（`r594-verify.log`，rc=0 且逐步 `error` 全空）**：
+  | 档 | 修前 | 修后 |
+  | --- | --- | --- |
+  | 1440×300（坞 207） | header 45／status 86／thread 31／FORM 135・底 **340**＝越坞底 62・**19 颗 belowVp**・不可达 | compact=**1**：header 36／status 44（帽住自滚）／thread `[151,132,283]`／FORM 127・底 283，坞根 `ov=auto`（`sh 243` vs `ch 207`）；**滚到底后** send `[159,185]`／model `[219,243]`／去画布钮 `[253,278]` 全落坞底 278 以内＝**可达** |
+  | 1440×260（坞 167） | —（同族更狠的一档） | compact=1・`ov=auto`（`sh 243` vs `ch 167`）；滚到底 send `[119,145]`／model `[179,203]`／钮 `[213,238]` ≤ 坞底 238＝可达 |
+  | 1440×420（坞 327） | header 45／status 86／thread 151／FORM 135・底 353 | **逐字相同**（compact=0・`ov=visible`・`sh==ch==327`＝⛔ 白上滚动条）＝高窗⛔ 视觉回归 |
+  | 1920×1152 | — | compact=0・`ov=visible`・`sh==ch==1059` ✓ |
+  像素：`r594-300.png`／`r594-260.png`／`r594-420.png`／`r594-1920.png`，另 `r594-open-560/480/400.png`＝横向那颗待拍的现场。
+
+- **测试**：新档 `tests/unit/aiPanelFit.test.ts` **15 案**＝A 表 7（量不到按高窗原样／高窗逐字＝改前字面／触发线两侧各一颗／compact 四块一起让位／兜底滚动链两侧各一颗／`132` 只有一颗主人／⛔ 掺横向判据）＋B 接线 5（现读三件套＋同值不回写／五颗 var 全被消费＝⛔ 算完不用／fallback＝改前字面／档位钩子上屏／⛔ `!important`）＋C 反向 3（入口与锚两档全在册＝⛔ 借压高度删脸／`vfit.compact` ⛔ 参与「画不画」只改尺寸／真修落点在源码里）。**随动两颗零红**：R593 立的纪律这次照做（改产品文件前先单跑 `selfClaims`＋既有钉家族），全量首发即 3790/0。
+
+- **四件套**：`vitest run` **309 文件／3790 案／0 红**（`r594-vitest-full.out.log`，39.70s；R593 基线 308／3775 ＋本批 1 档 15 案）；`cargo test --bin verilog-visualizer` **566 passed／0 failed／1 ignored**（`r594-cargo.out.log`，44.48s）；`tsc --noEmit` rc=0；`vite build` rc=0（22.26s＋复跑一发）；extension `tsc --noEmit` rc=0＋`node esbuild.js` rc=0。
+
+- **本批踩的坑（记死）**：① **探针符号写反**＝越界判据写成 `pr.right − r.right > 1`（正解 `r.right − pr.right`）⇒ 把「老老实实待在面板里」的 16 颗全报成越界；探针本身也要反向验证（同 R593 那颗「闸自身反向验证」）。② **`toggleAux` 开/合同一颗**＝窄段盲点一下正好把坞关掉，第一发 `probe2` 因此全程 `no-panel`；正解＝幂等 `ensure-open`（缺席才点）。③ **台架 eval 的读数在 `value` 字段**（⛔ 取 `result`，取了就是 `null`，差点当"没量到"重跑）。④ **`metrics:'0'` 还原不可信**：两发里还原后 `innerWidth` 仍停在末档 ⇒ 收尾那档必须显式量。⑤ **`selfClaims` ③ 清扫闸又抓一次**（测试标题 `B4 档位` 里 `4 档` 命中 `CLAIM_RE`）＝写自指句子时数字⛔ 紧贴量词。⑥ 探针脚本先过 `new Function` 语法闸再跑真窗（`build-r594-probe5.cjs` 已内置；上一版引号写坏白跑一趟）。
+
+- **仍开着（真余项，⛔ 说成收口）**：
+  ① **新登 #33＝待拍**：窄窗（`iw<697`）手动开坞时「侧栏／编辑区／坞」三者在 `SIDE_MIN 170`＋`AI_PANEL_MIN_WIDTH 240`＋`EDITOR_HOST_MIN 239` 之下无解，本批⛔ 选边（只把已测数字钉进台账与尺），要用户拍「自动收起整条侧栏 vs 允许编辑区跌破 239 vs 允许坞跌破 240」。
+  ② 竖向那颗的「可达」＝**滚到底可达**，⛔ 声称"矮窗下一屏全见"（207 高的坞装 237 的链，物理装不下）。
+  ③ 修后 `AI_PANEL_COMPACT_H 300`／`AI_PANEL_THREAD_MIN 132` 是**真窗取数**，⛔ 跨主题/跨字号普适（字号若进设置面，这两颗要重量）。
+  ④ 横向那三档只有几何尺＋像素，⛔ 有独立回归尺（那颗要等 #33 拍完才立，否则立的是我猜的形状）。
+  ⑤ R593 遗留：八颗横幅只 `data-sb-doc-empty-guide` 拿到真窗像素（"剧本夹具族"仍欠）；回潮闸⛔ 铺全仓。
+  ⑥ #15 其余面板段；#27／#28／#29 待拍与归属；防复发护栏 `tests/vv-io-guard.cjs` 仍不存在；`redhat.java provider FAILED`／`ECONNREFUSED 127.0.0.1:36510` 未复看；R589–R594 交账的用户验收均未给。
+
+
 ## [R593] — 2026-11-29 任务板 #31：一族「偏移法居中」的横幅在窄格里把句子排成竖条
 
 - **起手与授权**：接 R592 交账（`64eb3fa`/`6d4cca2`/`77f76fa`/`7d4c73a`，未 push 56）。仍按 01:41「当前先不做扩展面」＝只跑 AI 面板与「其他 UI/UX」两段，⛔ 动 `extension/**`、⛔ 碰扩展壳形态、⛔ 代拍 #27；extension 侧 `tsc`＋`esbuild` 照跑作回归门。这颗是 R592 修后**像素**里抓到的计划外真红（⛔ 登记名想当然：登记只写「提示一字一行」）。
