@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { nextMenuIndex } from './menuKeys';
 import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';
+import { placeFloating, containingBlockSizeOf, type FloatBox } from './floatPlacement';
 
 export interface ContextMenuItem {
   /** 菜单项文字；'---' 表示分隔线 */
@@ -89,7 +90,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     const prev = document.activeElement as HTMLElement | null;
     const ae = document.activeElement as HTMLElement | null;
     if (!ae || !root.contains(ae)) {
-      (root.querySelector('input') ?? root.querySelector('button:not([disabled])'))?.focus();
+      (root.querySelector('input') ?? root.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });   // R587：⛔ 让聚焦把宿主面板卷走（↑↓ 走菜单内部那臂照旧不加）
     }
     const onNav = (e: KeyboardEvent): void => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
@@ -104,7 +105,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     document.addEventListener('keydown', onNav);
     return () => {
       document.removeEventListener('keydown', onNav);
-      if (prev && document.contains(prev)) prev.focus();   // 元素还在才把焦点还它（已卸载＝算了）
+      if (prev && document.contains(prev)) prev.focus({ preventScroll: true });   // 元素还在才把焦点还它（已卸载＝算了）；R587：还焦点⛔ 顺手把宿主滚一段
     };
   }, []);
 
@@ -143,12 +144,27 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     const cbDy = r.top - y;
     const w = el.offsetWidth;  // 布局尺寸（offsetWidth/Height 不受 transform 影响）
     const h = el.offsetHeight;
-    // ② 翻转＋夹紧：目标视口位（vx, vy）
-    const vx = (x + w <= W - 8) ? x : Math.max(8, Math.min(x, W - w - 8));
-    const vy = (y + h <= H - 8) ? y : Math.max(8, Math.min(y, H - h - 8));
+    // ② 翻转＋夹紧（R587 改口）：边界＝**菜单真正的包含块**，⛔ 拿视口当边界。
+    //   桌面壳里 `.ide-panel-host` 带 contain:layout ⇒ fixed 的包含块是那颗面板盒（比视口窄一整列
+    //   侧栏＋一整列坞格）。旧形按视口判「装得下」：实测 x=1510、w=280、视口 1920 ⇒ 不翻转，可面板盒
+    //   右缘在 1600 ⇒ 菜单 190px 出界 ⇒ ① 面板盒 scrollWidth 1252→1442（凭空可滚，聚焦一滚＝画布被
+    //   卷走、右缘露底色）② 出界那截被隔壁 AI 面板坞格盖住（菜单困在包含块自己的层叠上下文里，
+    //   z-index 翻不过去）＝用户报的「画布左移＋黑布遮菜单」。原点吃上面实测的 cbDx/cbDy，
+    //   尺寸取带 contain 的那颗祖先的 padding box（＝left/top 计量的那一圈）；无此类祖先＝视口（旧行为）。
+    const size = containingBlockSizeOf(el);
+    const box: FloatBox = size
+      ? { left: cbDx, top: cbDy, right: cbDx + size.w, bottom: cbDy + size.h }
+      : { left: 0, top: 0, right: W, bottom: H };
+    const placed = placeFloating(x, y, w, h, box, { w: W, h: H });
     el.style.animation = prevAnim;
     // ① 换算进包含块坐标系后再交给 React 渲染（layout effect 先于上屏，无跳闪）
-    setPos({ left: vx - cbDx, top: vy - cbDy, maxHeight: Math.max(140, H - 16) });
+    setPos({ left: placed.left - cbDx, top: placed.top - cbDy, maxHeight: placed.maxHeight });
+    // 焦点滚动会卷回面板内容原点；定位完成后再无滚动聚焦。
+    const focused = document.activeElement as HTMLElement | null;
+    const focusTarget = focused && el.contains(focused)
+      ? focused
+      : el.querySelector<HTMLElement>('input') ?? el.querySelector<HTMLElement>('button:not([disabled])');
+    focusTarget?.focus({ preventScroll: true });
   }, [x, y]);
 
   return (
