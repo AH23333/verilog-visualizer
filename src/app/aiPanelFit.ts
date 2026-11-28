@@ -53,6 +53,20 @@ export const AI_PANEL_THREAD_MIN = 132;
  *  给坞根上兜底滚动。⛔ 在调用处再抄一遍（这颗数只有一个主人）。 */
 export const AI_PANEL_COMPACT_CHAIN = 36 + 44 + AI_PANEL_THREAD_MIN + 25;
 
+/** R605／#15①：线程弹层族（menu／mutation／rename／search）的竖向帽。
+ *  真窗 `.tmpbuild/r605-cap3.out.log`（12 颗会话灌满搜索结果＋1920×300 坞 207）：
+ *  面板 `box=[1622,104,280,280]` 吃满固定帽 280 ⇒ **越坞底 106px**，而弹层住在
+ *  `.ide-ai-dock{overflow:hidden}` 里＝容器下半被裁死——结果层自己滚到底
+ *  `stAfter=106、lastBottom=378 ＞ dockBottom=278、reach=false`。这颗与 R604
+ *  「帽内滚可达」不同形：**滚动容器本体在裁掉的部分里**，⛔ 靠内滚救。
+ *  帽改吃坞现高：`dockH − AI_PANEL_POP_INSET`，地板 `AI_PANEL_POP_FLOOR`
+ *  （再矮也留得下搜索输入行＋两颗钮，配合 R594 的坞根兜底缝滚到底可达）。
+ *  高窗＝min(280, 大数)＝280＝与改前字面**同值**＝零回归。坞顶到弹层顶的实测距
+ *  ＝104−71＝33（真窗 dock.y 与 panel.box.y 之差），inset 取 35＝＋2 取整余量。 */
+export const AI_PANEL_POP_MAX = 280;
+export const AI_PANEL_POP_INSET = 35;
+export const AI_PANEL_POP_FLOOR = 120;
+
 export interface AiPanelVerticalFit {
   compact: boolean;
   /** 坞根是否接管竖向滚动（压完仍装不下＝让控件改成**可滚可达**，⛔ 切掉）。 */
@@ -65,13 +79,17 @@ export interface AiPanelVerticalFit {
   composerPadding: string;
   auxPadding: string;
   auxMarginTop: number;
+  /** 弹层族共用的竖向帽（px）。⛔ 量不到坞高＝null（调用处吃 280 字面兜底＝改前行为）。 */
+  popMaxHeight: number | null;
 }
 
 /** 按坞现高交回这一档的竖向尺寸。⛔ 任何一处看过宽（横向那颗「窄窗开坞谁让步」＝无解段，另登待拍）。 */
 export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
+  // R605：弹层帽＝坞现高让位（高窗算下来还是 280＝与改前字面同值；量不到＝null 吃兜底）。
+  const popMax = dockH > 0 ? Math.max(AI_PANEL_POP_FLOOR, Math.min(AI_PANEL_POP_MAX, dockH - AI_PANEL_POP_INSET)) : null;
   // ① 量不到＝按高窗原样（排在判据之前：首帧 0 ⛔ 当成「矮」——R591 表测真咬过的同款顺序教训）。
-  if (!(dockH > 0)) return { compact: false, rootScroll: false, threadMinHeight: 0, ...FULL };
-  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: false, threadMinHeight: 0, ...FULL };
+  if (!(dockH > 0)) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: null, ...FULL };
+  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: popMax, ...FULL };
   // ② 压完还装不下（链长＞坞高）＝补一根可滚的坞根；装得下就⛔ 上滚动条。
-  return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, ...COMPACT };
+  return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, popMaxHeight: popMax, ...COMPACT };
 }
