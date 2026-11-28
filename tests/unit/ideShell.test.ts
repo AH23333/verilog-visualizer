@@ -1245,6 +1245,22 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
       .toMatch(/const reviewPath = path \|\| facade\?\.rel \|\| '';/);
     expect(panel, 'ideBus src 档真发').toMatch(/requestIdeOpen\(\{\s*kind:\s*'src',\s*path:\s*target\s*\}\)/);
     expect(card, '开格钮锚').toContain('data-workbench-ai-open-src');
+    // R585（真窗实锤的第二颗真因，⛔ 记成「认领没成功」）：审阅面原先住在 `expanded` 那块里＝
+    // 用户必须先点「展开全文」（那动作的语义是读原始输出）才看得见「丢弃这块」——裁决面被埋进日志面。
+    // 修＝摆到**卡面常显**（file_edit 那颗同受益：R581 那句「主运行时 0 次上屏」有两条腿，这是第二条）。
+    {
+      const face = card.indexOf('{diffReview}');
+      const detail = card.indexOf('{expanded && (');
+      expect(face, 'R585：{diffReview} 在册').toBeGreaterThan(-1);
+      expect(detail, '展开全文区在册').toBeGreaterThan(-1);
+      expect(face < detail, 'R585：审阅面⛔ 被展开全文埋（必须排在 expanded 块之前）').toBe(true);
+      expect((card.match(/\{diffReview\}/g) || []).length, 'R585：⛔ 两份呈现（卡面一处就够）').toBe(1);
+    }
+    expect(card, 'R585：落点第二真源＝调用方递进来的 openSourcePath（门面写卡面 args.path/result.path 缺席）')
+      .toContain("openSourcePath || ''");
+    expect(card, 'R585：开格钮判据＝路径＋回调在场（域界由调用方 isVerilogPath 把守，⛔ 这张卡再判一遍档名）')
+      .toMatch(/\{\s*path\s*&&\s*onOpenSource\s*&&/);
+    expect(panel, 'R585：wrapper 真递 openSourcePath＝reviewPath').toContain('openSourcePath={reviewPath || undefined}');
     expect(panel.includes('改前'), '⛔ 伪造改前/改后对照').toBe(false);
     for (const k of ['切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);

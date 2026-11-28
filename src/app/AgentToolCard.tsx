@@ -17,8 +17,12 @@ export interface AgentToolCardProps {
   result?: unknown;
   isPreliminary?: boolean;
   isError?: boolean;
+  /** 逐块审阅面（由调用方决定内容与配对；本卡只负责**摆在卡面**——见下面那条 placement 纪律）。 */
   diffReview?: ReactNode;
   onOpenSource?: (path: string) => void;
+  /** R585：落点路径的第二真源——门面写（MCP 那三颗）的卡面 `args.path`/`result.path` 都不在场，
+   *  路径住在认领到的审阅面里；由 AIPanel 那颗 wrapper 递进来（⛔ 在这张卡里再猜一颗路径）。 */
+  openSourcePath?: string;
 }
 
 const EXPAND_RENDER_CAP = 200000;
@@ -54,14 +58,15 @@ function resultDetail(result: unknown, isEdit: boolean): string {
 }
 
 export function AgentToolCard({
-  toolName, args, result, isPreliminary, isError, diffReview, onOpenSource,
+  toolName, args, result, isPreliminary, isError, diffReview, onOpenSource, openSourcePath,
 }: AgentToolCardProps) {
   const [expanded, setExpanded] = useState(false);
   const detailId = `agent-tool-${useId().replace(/:/g, '')}`;
   // R579：工具面「在干什么」这句话的唯一主人在 sidecar 的 summarizeToolInput（MCP 门面那颗在那里
   // 已换成内层真名＋关键实参）——卡面⛔ 再解释一遍 `tools_call` 的套娃形，否则两处口径迟早分家。
   const command = stringField(args, 'command');
-  const path = stringField(args, 'path') || stringField(result, 'path');
+  // R585：落点路径＝卡面那颗，缺席时吃调用方递进来的审阅面路径（门面写＝stdout 里那颗 uri 的根相对形）。
+  const path = stringField(args, 'path') || stringField(result, 'path') || openSourcePath || '';
   const detail = resultDetail(result, toolName === 'file_edit');
   const pending = isPreliminary === true || result === undefined;
   const exitCode = result && typeof result === 'object' ? (result as { exitCode?: unknown }).exitCode : undefined;
@@ -109,6 +114,11 @@ export function AgentToolCard({
         <span className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`} style={{ fontSize: 12, flex: 'none' }} />
         <span style={{ flex: 'none', fontSize: 11 }}>{expanded ? t('收起全文') : t('展开全文')}</span>
       </button>
+      {/* R585（真窗实锤）：逐块审阅面**摆在卡面**——它原先住在 `expanded` 那块里＝用户必须先点
+          「展开全文」（那动作的语义是读原始输出）才看得见「丢弃这块」，等于把裁决面埋进日志面。
+          file_edit 那颗同样受益（此前它也在里面＝R581 量到「审阅面 0 次上屏」的第二个真因）。
+          ⛔ 挪回详情区：详情区整块是「输出正文」语义（`data-workbench-ai-tool-detail` 有钉）。 */}
+      {diffReview}
       {expanded && (
         <div id={detailId} data-workbench-ai-tool-detail style={{ borderTop: '1px solid var(--ide-border)' }}>
           {(command || path) && (
@@ -116,7 +126,7 @@ export function AgentToolCard({
               <span style={{ flex: '1 1 auto', minWidth: 0, fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                 {command ? `$ ${command}` : path}
               </span>
-              {isEdit && path && onOpenSource && (
+              {path && onOpenSource && (
                 <button type="button" data-workbench-ai-open-src onClick={() => onOpenSource(path)} title={t('在源码格打开')} style={controlStyle}>
                   <span className="codicon codicon-go-to-file" style={{ fontSize: 12 }} />
                   {t('在源码格打开')}
@@ -129,7 +139,6 @@ export function AgentToolCard({
               {shown}
             </pre>
           )}
-          {diffReview}
         </div>
       )}
     </div>

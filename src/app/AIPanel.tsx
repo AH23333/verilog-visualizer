@@ -741,6 +741,7 @@ function AgentToolCard(props: ToolCallMessagePartProps) {
           ? <DiffReviewCard path={facade.rel} oldText={facade.old} content={facade.new} />
           : undefined}
       onOpenSource={isVerilogPath(reviewPath) ? (target) => requestIdeOpen({ kind: 'src', path: target }) : undefined}
+      openSourcePath={reviewPath || undefined}
     />
   );
 }
