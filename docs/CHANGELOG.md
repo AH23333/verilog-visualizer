@@ -9,6 +9,17 @@
 
 ---
 
+## [R609] — 2026-11-29
+
+**#48 KeybindingsView 设置壳三档普查（R608 账②收口）・⛔ 修码＝字据批**
+
+- **立案**：接 R608「仍开着」②。开格真通道⛔ palette（一发：`pick-kb` 无文本命中＋二发诊断：输入「键」后 86 颗 item 原样不动＝命令不在面板过滤集）＝**齿轮「管理」菜单**：`[data-workbench-open-gear] → [data-vv-item="gear-keybindings"] → openSettings('keybindings')`（`IdeShell.tsx:3070/3127/3335`・`KeybindingsView` 以 `keybindingsFace` 嵌设置壳 `:3316`）。
+- **三发三档**（`r609-gear.out.log`・1920×1152／1440×300／480×900・逐档 `iw` 回读比数）：视图 89 颗 row 全量在场；**sticky 表头三档都真在位**（`pos:sticky・topAtBody:true`＝滚到底首行藏于表头下＝设计语义）；纵滚 reach（low 档 body ch=175・stV=2549）；横滚 reach（narrow 档 sw=497＞cw=308・`hReach:true`＝行宽溢出但可达）；view `pastB`＝tall −233／low −8／nar −84 ＝**三档全在界・⛔ 红**。尾档回 1920×1152 复量＝与首发逐字段合（⛔ 拿 `metrics:'0'` 还原）。
+- **随带新形**（记实不立项）：low 档设置壳把视图压到 217 高（body 175＋头 40）＝可用但紧；R597 家法＝既有 sticky 设计自洽（表头帽与滚动容器同主），⛔ 顺手加帽。
+- **四件套**：⛔ 改产品源 ⇒ 全量四件套本轮不重跑（上一轮 R608 基线在账：vitest 318 档／3840 案／0 红・cargo 566/0f/1i・tsc/vite/ext 全 rc=0）；本批只跑 `selfClaims` 随动闸（账字面）。⛔ 新钉（零修码无新契约）。
+- **仍开着**：#15 余账＝审阅弹层族（qoder 归属・只能像素普查）、CheckpointDock 窄档、SearchView；待拍颗照旧⛔ 代拍（#33/#37/#27/#28/#29）。
+
+
 ## [R608] — 2026-11-29
 
 **#47 壳层弹层普查：命令面板 viewport 帽真修＋TabMenu 三档字据（登记名翻案）・三发幕形**
