@@ -9,6 +9,21 @@
 
 ---
 
+## [R583] — 2026-11-28 全站静态审计抓到一颗**第三方在中文壳上屏**的真缺陷：dockview 关闭钮念 `Close 欢迎`、开/关档播报念英文 ⇒ 15 键覆盖表全接管，真窗复验泄漏 0
+
+- **起手与归属**：接 R582（`c9e4497`）。开「其他 UI/UX」第二段＝先把**整壳**（⛔ 只盯面板）扫一遍：真窗一条 `eval` 全站量控件，再顺泄漏挖。⛔ push（R573–R583 一律未 push）。
+- **审计口径与读数（起手那一发）**：选择器集 `button,a[role=button],[role=button],input,select,[role=combobox],[role=treeitem]`，只算有尺寸的可见节点＝**61 颗**；四组计数＝`noName 0 / noHook 13 / clipped 0 / offscreen 0`（`noName`＝读屏根本念不出这颗是什么，最狠的一维，**零**）。英文泄漏另开两条通道＝`[title],[aria-label]` 属性面 **命中 2**、可见文本面 **命中 0**。⇒ 壳面本身干净，两处命中**同族**＝`.dv-default-tab-action`。
+- **真缺陷（已修＋真窗复验）**：中文壳里量到 `aria-label="Close 欢迎"`／`"Close AI 面板"`——**第三方 dockview 的内置文案直接上屏**。主人＝`node_modules/dockview-react/dist/dockview-react.js:3164 DEFAULT_MESSAGES`（15 键），两处消费点＝`:12408`（tab 关闭钮的 aria-label）与 `:13984 _defaultMessage()`（**aria-live 播报**，开档/关页/最大化/落位每样都念给用户）。**为什么完备性闸从没咬过**：i18n 那套只扫我们源码里的 `t(字面量)`，⛔ 看得见第三方的默认串；W19 反向闸治的是「裸中文」，治不到「裸英文」——这类洞不会自己红，只能靠真窗读 DOM。
+- **修（官方覆盖口，⛔ 自造轮子）**：① 新建 `src/app/dockviewMessages.ts`＝`whereText(position)` ＋ `dockviewMessages()`（15 键**全覆盖、留半张都不行**；接口 `VvDockviewMessages` 签名逐颗照上游 `DEFAULT_MESSAGES`，每颗都过 `t()`）；② `src/i18n/en.ts` 尾追加 **21 组中英键**（7 播报＋`关闭 {title}`＋4 方位词＋中央＋5 移动句；`closeTabPlain` 复用已在册的 `'关闭': 'Close'`（`en.ts:485`）），en 值照上游英文措辞＝**覆盖⛔ 把英文壳改成中文**；③ 接线＝`src/app/IdeShell.tsx:3172` 那颗 `<DockviewReact … messages={dockviewMessages()} />`（上游 `resolveMessages(overrides)`＝部分覆盖＋回落，官方扩展点）。三处口径：⛔ 自造 tab 组件改文案（`.dv-tab` 形状是 F6 落点与一堆钉的主人＝#139 第二份真相）；⛔ `useMemo` 冻在首帧（换档走 `LocaleLive` 整树重渲染，冻住＝切英文后仍念中文）；方位词⛔ 交上游裸英文 `left/right/top/bottom`——`左/右/上/下` 不在册，改立 `左侧/右侧/上侧/下侧/中央` 五颗再拼句。
+- **真窗复验（新 dist 活窗，`up --root .tmpbuild/vv-p101-proj`、cdp 8355）**：关闭钮现读 `aria-label`＝**`关闭 欢迎`／`关闭 AI 面板`**（19×19，`title` 与可见文本仍空＝形状未动）；`.dv-live-region` 起手念 **`AI 面板 已打开`**（修前＝英文 `… opened` 一类）；真点第一颗关闭钮 ⇒ tabs 2→1 且播报落 **`欢迎 已关闭`**＝**播报族也吃我们的表**（那颗「announcer 要不要单独验」的待办当场结掉）；同一条全站 attr 复扫＝`attrLeak 0`，`dvLabels` 去重后全中文（`AI 面板/关闭 AI 面板/切换会话/搜索会话/重命名会话/会话操作/新会话/换后端/当前权限 · 默认/当前模型 · vv-custom/glm-4.5-air/模型管理`）。
+- **测试随动**：新增 `tests/unit/dockviewMessages.test.ts` **8 案**（① 键面与上游同集——dockview 升版加键当场红＝提醒补覆盖 ② 双语各跑一遍读数 ③ **双向混语言都要死**：zh 档 15 颗⛔ 残留上游英文、en 档 15 颗⛔ 混进中文（W19 只治了单边）④ IdeShell 真接线且⛔ useMemo 冻 ⑤ 表内⛔ 裸返回字面量——每颗必须过 `t()` ⑥ 五向方位键齐）。⚠ 第一版我把「en 档⛔ 混中文」拿去查**中文标题**的插值结果＝探针自伤（tab 名是用户数据，不是我们的字典），9 颗假红；改成按档喂标题（zh 喂「欢迎」／en 喂 `Welcome`）——与 R582「点引用没反应」同一类错，⛔ 第三次犯。i18n 完备性闸带 21 颗新键照绿。
+- **台架第四条口径（`gate` 头注落档）**：`eval` 的几何判定**四边必须同一把容差**——本窗 activity bar 钮实测 `r.left = -0.5`（dpr 1 的半像素边），我拿 `r.left >= 0` 判「出屏」一度误报 **offscreen 9 颗**，当场撤回（起手那发读的是 0）；同一注里补：表达式**顶层交数组**（`(() => [].map(…))()`）回读是 `{}`＝⛔ 据此判「页上没东西」，读数一律裹进对象再交。
+- **已量未改（13 颗无钩子钮的构成，照实定性）**：四颗菜单栏钮（`.tb-menu-title`：`文件(F)/查看(V)/终端(T)/帮助(H)`）＋六颗树行（`[role=treeitem]`：`.git/.vv/p101-soak/bitmix.v/probe.v` 一类，颗数随工程变）＋一颗侧栏分区折叠钮（`.ide-sec-head-toggle`「资源管理器」带计数）＋两颗 dockview 关闭钮（本批已接管文案；它是第三方 DOM，主人⛔ 不在我们手上，补钩子要动 tab 组件＝⛔）。前十一颗判**⛔ 动**＝台架与测试按 `role`/`aria-label`/文本已寻得通路，为凑 `noHook` 数字往语义节点上撒 `data-*`＝造第二份身份（#139 同款教训）。
+- **验证**：`tsc --noEmit` 净（rc=0）；`vite build` **39.49s** 过（`app-*.js` hash 换代，活窗吃新 dist 复验）；全量 Vitest **297 文件／3608 案／0 红**（R582 基线 3600＋本批 8 颗新钉；照 R582 口径**⛔ 与 build 并跑**）；定向＝`dockviewMessages`+`i18n` **35 案／0 红**；本批⛔ 动 Rust／⛔ 动 extension ⇒ `cargo test` 与 extension 双检照 R579 交账数（558／0 红／1 ignored）；改过的 gate `node --check` rc=0。
+- **仍开着的事实（⛔ 谎称收口）**：① R581 那颗 **P1**（DiffReviewCard 在主运行时 0 次上屏）仍等拍板，未动码；② 本批只在**中文壳**真窗复验，en 壳的 dockview 文案由 unit 钉住、⛔ 换档后真窗复读过；③ 播报**该不该念这么密**（每次开档/关页都念）＝产品口径，`options.announcements/announcer` 没动（默认开），待拍；④ 菜单栏四颗／状态栏那颗「问题 0 0」等 chrome 的 Tab 序与摆形未扫；⑤ 面板未量面照旧（错误卡 hint 换行、多颗检查点在场时的坞内钮排、线程切换器长列表摆形）；⑥ R582 记下的三处未改（检查点坞不报「几颗/回滚到哪」＋19px 尺度、轮在途 textarea 230→160 抖动、面板摆形定形）；⑦ R578 遗留三颗与台架遗留照旧；⑧ 扩展面（`extension/` 工具镜像与文案 parity）未开始；⑨ R573–R583 ⛔ push。
+
+---
+
 ## [R582] — 2026-11-28 面板键盘面第一次量测：三颗真缺陷（窗控钮在 Tab 序里／AI 辅助栏不在 F6 环／F6 落点与自家文档不符）＋发送钮补钩，四颗都真窗复验
 
 - **起手与归属**：接 R581（`618cb63`／`286dcd2`）。闸修好后第一次能做到「同一条会话里跨命令长跑活窗」⇒ 本批把面板段一直没碰过的一维——**键盘面**——扫掉，并顺带开「其他 UI/UX」第一段（标题栏）。手段＝真窗 `p101 gate` 新增的 `key/focus/tabwalk/type` 真按键，⛔ 程序化 `el.click()` 冒充。⛔ push（R573–R582 一律未 push）。
