@@ -79,6 +79,18 @@
 //      源码单独落档＋每颗 eval 过 `new Function`／`node --check` 语法门再由拼装器拼剧本。② 包裹 setter
 //      在计数满帽后**必须仍转发真写入**，否则探针自己把被测者改坏。③ 跑 `cargo test` 前先回头读**第 7 条**
 //      那段 PATH（`…\WindowsPowerShell\v1.0` 漏掉就有颗 `powershell 起不了` 的台架红，⛔ 记成产品红）。
+//  12) **R589 补（视口尺与键名册）**：`metrics:'<W>x<H>'`＝CDP `Emulation.setDeviceMetricsOverride` 改**视口**
+//      尺（`metrics:0`＝`clearDeviceMetricsOverride` 还原）。立案＝R587 那批读数只有一形（1920×1152），
+//      窄盒（1180×760）与矮盒（1280×620）两形一直欠量——而真窗只起 1920×1152 一形（窗尺来自窗口状态存档，
+//      台架⛔ 拖窗：坐标不可控）。改视口后 `innerWidth/Height`、布局、`.ide-panel-host` 的
+//      `scrollWidth/clientWidth` 全跟着变 ⇒ 量的仍是**真渲染树**（同 R587 那批读数的可信度）；
+//      该步自带 `settle`（缺省 700ms）并在回包附上视口与画布盒读数。⚠ 它模拟的是视口不是整机窗框
+//      （标题栏/窗影不参与），据此判「装得下」仅限布局层。另：`KEY_CODES` 补 `Comma`（`Mod+,`＝设置面
+//      真入口三路之一；⛔ 为了量设置面去点「API 配置」那颗——R589 基线第一发就这么量错门，`selectCount:0`
+//      是**假阴性**而非「没有裸码」）。
+//      ⚠ 两条 R589 现场教训：① `solo` 的 **click/rclick 步出错不中断**（那步记 `error` 继续跑，整发仍 rc=0）
+//        ⇒ 判绿⛔ 只看 rc，必须逐步读 `error`（本批 `open-threads` 就这么被放过一次）；② `metrics` 的形状
+//        分派⛔ 靠 `Number(step.metrics)`（'1180x760'＝NaN＝反走 clear 分支，量到 1920 还全绿），按字面比。
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -364,6 +376,7 @@ const KEY_CODES = {
   Tab: ['Tab', 9], Enter: ['Enter', 13], Escape: ['Escape', 27], Backspace: ['Backspace', 8],
   ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
   Space: [' ', 32], F6: ['F6', 117],
+  Comma: [',', 188],   // R589：设置面真入口 `Mod+,`（VK_OEM_COMMA＝188）——⛔ 拿「API 配置」那颗当设置门
 };
 async function pressNamed(browser, name, modifiers = 0) {
   const hit = KEY_CODES[name];
@@ -720,6 +733,59 @@ async function runScript(argv) {
         const firstLoss = rows.findIndex((r, i) => i > 0 && r.pages < rows[i - 1].pages);
         results.push({ label: step.label, kind: 'watch', samples: rows.length, targetLostAtMs: firstLoss >= 0 ? rows[firstLoss].dt : null, exeDiedAtMs: rows.at(-1) && !rows.at(-1).exe ? rows.at(-1).dt : null, tail: rows.slice(-4) });
         console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.metrics !== undefined) {
+        // R589（头注 12）：视口尺——窄盒／矮盒两形此前从没量过（真窗只起 1920×1152 一形）。
+        const VIEW_EXPR = `(() => { const cb = document.querySelector('.ide-panel-host');
+          return { iw: innerWidth, ih: innerHeight, dpr: Math.round(devicePixelRatio * 100) / 100,
+            cb: cb ? [Math.round(cb.getBoundingClientRect().x), Math.round(cb.getBoundingClientRect().y), Math.round(cb.getBoundingClientRect().width), Math.round(cb.getBoundingClientRect().height)] : null,
+            canScroll: cb ? cb.scrollWidth - cb.clientWidth : -1 }; })()`;
+        let merr = null;
+        let tried = [];
+        const before = await browser.evalExpr(`({ iw: innerWidth, ih: innerHeight })`);
+        const want = String(step.metrics).trim();
+        // ⚠ 条件⛔ 写成 `!Number(step.metrics)`——'1180x760' 转 NaN 为假 ⇒ 反走 clear 分支，R589 第一发
+        // 就是这么"量到了 1920×1199"还全绿（`via:[]` 现场）。按字面分形状，不靠 Number 猜。
+        try {
+          if (want === '0' || want === 'clear') await browser.send('Emulation.clearDeviceMetricsOverride', {});
+          else {
+            const [mw, mh] = want.split('x').map((n) => Number(n));
+            if (!mw || !mh) throw new Error(`metrics 形状应为 '<W>x<H>' 或 0，收到 ${step.metrics}`);
+            // 第一腿：视口覆写。⚠ WebView2 实测**吃了调用不改 innerWidth**（R589 第一发：请求 1180×760，
+            // 回包 iw 仍 1920）——所以必须回读比数，⛔ 拿「没报错」当「量到了」。
+            await browser.send('Emulation.setDeviceMetricsOverride', { width: mw, height: mh, deviceScaleFactor: 1, mobile: false });
+            tried.push('Emulation.setDeviceMetricsOverride');
+            await sleep(500);
+            const mid = await browser.evalExpr(`({ iw: innerWidth, ih: innerHeight })`);
+            if (Math.abs(mid.iw - mw) > 8) {
+              // 第二腿：真改窗框（Browser 域，page session 上可转）。窗框含边框 ⇒ 目标＝客户区，
+              // 边框差按 before 的实测差补（⛔ 猜一个固定值）。
+              const wt = await browser.send('Browser.getWindowForTarget', {});
+              const dw = mw - mid.iw;
+              const dh = mh - mid.ih;
+              await browser.send('Browser.setWindowBounds', {
+                windowId: wt.windowId,
+                bounds: { left: wt.bounds.left, top: wt.bounds.top, width: Math.max(640, wt.bounds.width + dw), height: Math.max(480, wt.bounds.height + dh) },
+              });
+              tried.push('Browser.setWindowBounds');
+              await sleep(900);
+            }
+            step.__want = [mw, mh];
+          }
+        } catch (e) { merr = String(e && e.message || e); }
+        await sleep(step.settle || 700);
+        const view = merr ? null : await browser.evalExpr(VIEW_EXPR);
+        results.push({ label: step.label, kind: 'metrics', metrics: step.metrics, error: merr, via: tried, before, view });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        if (merr) throw new Error(`视口尺没落地（${step.label}）：${merr}——⛔ 拿没量的形当量过`);
+        if (step.__want && view) {
+          const [mw, mh] = step.__want;
+          if (Math.abs(view.iw - mw) > 12) {
+            throw new Error(`视口尺未生效（${step.label}）：要 ${mw}×${mh}，实测 iw=${view.iw} ih=${view.ih}（走过 ${tried.join('→') || '无'}）`
+              + '——窄盒/矮盒那一形**仍未量到**，⛔ 把这条读数当成量过了');
+          }
+        }
         continue;
       }
       if (step.key) {
