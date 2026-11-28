@@ -270,7 +270,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           跨面板的 fixed 逃逸归那张大账）。各脸 data- 锚与「知道了」收条原样保留（活闸按锚认脸）。 */}
       {(saveErr || saveRefused || bindFail || (bindNote && !bindFail)) && (
         <div data-doc-error-stack style={{
-          position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 92,
+          position: 'fixed', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 92,
           display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6, maxWidth: '86%',
         }}>
       {saveErr && (
