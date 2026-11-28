@@ -3847,7 +3847,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             那是按「每条一行高」写的常量——窄格里上一条换行到 58／89px，下一条的起点没跟涨，
             蓝条首行整段压进红条盒子底下（z30 盖 z29＝字被吞）。修法＝R523·G14 那张错误脸栈同款：
             `data-sb-banner-stack` 一张纵排流容器（fit-content＋margin auto＋gap），条在流里各占
-            自己的高度，⛔ 再对位。颗数、锚名、配色、84% 帽、z 段（30＝三颗原值最高）一字未动。 */}
+            自己的高度，⛔ 再对位。颗数、锚名、配色、84% 帽、z 段（30＝三颗原值最高）一字未动。
+            R600／#40：1440×300 矮窗真窗量得——宿主被压矮时横幅总高越过宿主下缘，而宿主
+            `overflow:hidden` 把「写全配置」那颗条底切掉。补 maxHeight＋overflowY:auto 帽：
+            装得下时帽⛔ 干预（480／1920 读数与加帽前逐字相同），装不下时条栈内自滚＝全条可达。 */}
         {(() => {
           const hits = getBindingAudit((paperRef.current?.model.getCells() ?? []).map((c: any) => ({ type: c.get('type'), celltype: c.get('celltype') })), doc?.initialBindings ?? undefined).map((h) => ({ ctx: h.ctx, name: h.name, file: h.file }));
           const autoHits = hits.filter((h) => h.file !== '');
@@ -3859,7 +3862,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           if (!cycleWarn && !hardHits.length && !(doc?.onFixBindings && autoHits.length > 0)) return null;
           return (
             <div data-sb-banner-stack style={{ position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto',
-              zIndex: 30, maxWidth: '84%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+              zIndex: 30, maxWidth: '84%', maxHeight: 'calc(100% - 12px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               {cycleWarn && (
                 <div data-sb-cycle-warn style={{
                   background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
