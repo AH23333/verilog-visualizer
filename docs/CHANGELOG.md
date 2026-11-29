@@ -9,6 +9,17 @@
 
 ---
 
+## [R620] — 2026-11-29
+
+R620／#15 扫幕批（AI 坞全控件三面扫・deadline 前最后一批）：
+
+- **扫幕**：真窗三档（1440×900／480×900／1440×300）＋退宽 1920 扫 `[data-workbench-ai-panel]` 内 22 颗控件，判据＝横越坞界／竖越坞界（可滚区内豁免＝R594「滚得到⛔ 报红」口径）・CJK 一字一行（宽＜单字行高）・截字（scrollWidth＞clientWidth 且 overflow visible）。正本 `.tmpbuild/r620-sweep.out.log`（一发＝WRAP 高判据四红全部命中 R594 设计档字面＝135/52/86＝探针误报实锤）・`.tmpbuild/r620-sweep2.out.log`（二发定案＝真宽扫）。
+- **真红一颗**：480 档坞 193 里 `[data-workbench-ai-thread-select]`（`AIPanel.tsx:1393` flex '1 1 90px'／minWidth 0）被挤到 **17px**＝不可点形（r620-sweep2 VRTL 字据）；1920 档坞 240 同颗 CLIP sw164/cw156＝截断读数。**立 #57**。
+- **死路已证**：`minWidth 0→64` 案上过屏（r620-sweep3 三发＝旧 dist 未 build 故读形不变＝教训照录；改 build 后 r620-sweep4 四发定案）：非但 17px 档没救回，header 尾部「会话操作」「新会话」两颗反被顶出坞（H@10／H@35）＋两颗新增 CLIP＝**header 固有链（select 基 90＋4×22 钮＋gap）本身超 193 预算**，minWidth 硬顶只会把红搬家。源已回滚＝`git status` 净。
+- **尺**：`aiPanelFit.test.ts` 尾段 S1/S2 翻成死路字据钉（S1 钉源现形 `minWidth: 0`・S2 钉挤瘪红归 #57・⛔ minWidth 硬顶），27 案绿。
+- **四件套**：vitest **321 档／3876 案／0 红**（`.tmpbuild/r620-vitest-final.out.log` 61.59s）・tsc rc=0・vite build rc=0（回滚后重建）・extension tsc＋esbuild 双 rc=0（回归门，⛔ 未动扩展侧）・cargo 沿 R616 566/0f/1i 照录（⛔ 动 Rust）。
+- **仍开着**：#57（select 挤瘪・修向＝header 行让位方案需逐颗量钮族）・#15 余面板段・R619「窄→宽坞比例锁」观察・#27（用户 01:41 挂起）。deadline 2026-11-29 12:00 用户拍⛔延长＝本批为今夜收官批。
+
 ## [R619] — 2026-11-29（窄窗坞宽三段钳制＝#33 二段落地）
 
 - 裁决：浮层案作废（R617 实验死路＝社区版 dockview ⛔ floating group API＋CSS 脱流释放不了分宽）；用户亲裁「所有开着的部分你可以自己决策」⇒ #33 三选一改批裁＝**钳制**而非抢宽（⛔ 自动关坞・⛔ 坞越界・极端情形宿主跌破 239 与 VS Code 最小窗同形）。
