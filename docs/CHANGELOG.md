@@ -9,6 +9,17 @@
 
 ---
 
+## [R612] — 2026-11-29
+
+**#52 SearchView 条件面三腿真现场＝全绿字据批（cap 夹具根新产・⛔ 修码）**
+
+- **立案**：R611 账「条件面未及」三面＝truncated 四行／stale 横幅／busy+放弃。真四帽读自 `src-tauri/src/search.rs`（match 1000・file 200・scan 20000・bytes 128MB）。**新夹具根 `.tmpbuild/vv-p101-caproot`**＝201 颗各含 `zzfile` 一档（咬 file 帽）＋一颗 1001 行含 `zzmatch` 档（咬 match 帽）＋plain 对照颗——独立根⛔ 灌主工程＝后续批次扫描⛔ 被拖慢。
+- **一发读数**（`r612-a` bad=0・三档全量）：**file 帽行真形**「含命中的文件太多——这次只回前 200 份（文件帽）」（DOM hitsN=200・filesN=200）；**match 帽行真形**「命中太多——这次只回前 1000 处（命中帽）」（hitsN=1000）；**stale 横幅**经合成 `window.postMessage({vvh:'push',op:'fsChanged'})` 触发（消费端腿＝真路・watcher→push 引擎链字据沿 E12 账）＝「工程文件已变动——结果可能过期。」＋重新搜索钮在场；**busy+放弃钮意外抢到**（201 档扫 >1.6s＝enter 后 160ms 腿 ab=[106,175,22,22] inView✓）。三档几何：tall/low/nar 全部 `v_trunc/v_stale/v_sref/v_sum` true；nar 列 trunc h39≈两行、stale h57≈三行（CJK wrap＝可读背书 r612-nar 幕图）＝读感随 #50 家族拍，⛔ 硬红。
+- **引擎观察入账（非尺缺口）**：204 档小工程一发搜索回包 **>1.8s**（enter-1 后 1960ms 腿仍 busy・enter-2 后 2600ms 仍 busy・再切档腿才齐）＝主工程 22 处 <2s 同形＝首拉慢 R610① 同族。⚠ src-tauri/src/*.rs 在 qoder 未提交集＝⛔ 动⛔ 追＝登记等归属判完再说。
+- **未造两面照实记**：scan 帽（20000 档＝造档 IO 与 inode 成本・收益＝第 3 行横幅字面，与已量两行同族同 CSS）与 bytes 帽（128MB 盘夹具・C 盘现余 3.38GB⛔ 塞）＝照实挂「成本>收益」⛔ 装查过。
+- **账**：字据批⛔ 改产品源⇒四件套沿 R610 基线不重跑，照跑 selfClaims 闸＋落账一笔。#52 completed；#15 余账审阅弹层族＝⛔ 造出现场（工具卡腿需真模型 turn・挂 R607「sidecar 不吃 prompt」环境事实＝真模型接入再量，⛔ 伪造幕＝本触发判明挂起）。
+
+
 ## [R611] — 2026-11-29
 
 **#51 SearchView 三档普查＝全绿字据批（R609 家法・⛔ 修码・⛔ 四件套重跑）**
