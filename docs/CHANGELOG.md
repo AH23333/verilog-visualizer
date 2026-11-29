@@ -9,6 +9,17 @@
 
 ---
 
+## [R613] — 2026-11-29
+
+**#53 SearchView 键盘面真窗实证＝全绿字据批（R531·U12 断言首次真键盘路・⛔ 修码）**
+
+- **立案**：R531·U12 的 listbox 化（↑↓/Enter/Space/F4＋roving tabindex）⛔ 真键盘路量过——jsdom 钉挡不住「真 Tab 走到哪」。台架补一颗在册键 F4（VK 115＝`tests/p101-ai-closure-real-gate.cjs` 台架面・diff 逐行复看只有我这一行）。
+- **一发读数（步进族全✓）**：`module` 回包 22 颗后——ArrowDown：`aria-activedescendant`/`aria-selected`/roving `t05` **三点同步** opt-0→opt-1，真行盒 y 217→238（单步＝一颗 option 高 21px）；ArrowUp 回 opt-0；**F4**＝ad 前进 opt-1 **且带跳行**（幕图 r613-open＝编辑区已开 bitmix.v・标题幕学）；Enter 开命中✓。⚠ 照实记一族形：F4 后 `activeElement` 留旧 opt（实现只 setHitCursor+onOpenHit⛔ 搬焦点＝roving 形⛔ VS Code 逐字对齐——非红，读感随键盘家族挂账）。
+- **二发读数（停靠点断言实证）**：tabwalk 从输入框真键 30 步链——三开关钮→include/exclude→**option 族全程恰一颗**（链 #6 bitmix.v:1:1）→11 颗组头折叠钮→出侧栏进欢迎页环。R531「命中帽 200 时 200+ Tab 停靠→恒一颗」＝真键盘路字据首次落账（组头 fold 一族＝与 VS Code explorer 同形非红）。
+- **幕学一道**：一发 liststate-pre 与二发 liststate-wait 均 false 而链里 option 在场＝**回包落点比 settle 慢半拍**（22 处 module 实测 >4s＝R612 caproot >1.8s 同族放大・本机 remotion 抢核＝口径＝清单腿 settle 预算 ≥5s 或 until-probe⛔ 拿「没报错」当「量到了」）。
+- **账**：字据批⛔ 改产品源⇒四件套沿 R610 基线不重跑；台架那颗 F4＝`.cjs`⛔ 进 vitest 面，照跑 selfClaims 闸。#53 completed＝#15「其他 UI/UX」段本轮实活收口（余＝待拍颗与 qoder 归属阻塞面）。
+
+
 ## [R612] — 2026-11-29
 
 **#52 SearchView 条件面三腿真现场＝全绿字据批（cap 夹具根新产・⛔ 修码）**
