@@ -9,6 +9,18 @@
 
 ---
 
+## [R619] — 2026-11-29（窄窗坞宽三段钳制＝#33 二段落地）
+
+- 裁决：浮层案作废（R617 实验死路＝社区版 dockview ⛔ floating group API＋CSS 脱流释放不了分宽）；用户亲裁「所有开着的部分你可以自己决策」⇒ #33 三选一改批裁＝**钳制**而非抢宽（⛔ 自动关坞・⛔ 坞越界・极端情形宿主跌破 239 与 VS Code 最小窗同形）。
+- floor=170 字据（`.tmpbuild/r619-floor.out.log` bad=0）：160 是唯一红＝panel min-content 168 溢出＋composer 挤压变高；180/200/240 全净（composer 134・inputRow 60 两行设计形・send 68）⇒ floor＝168＋边框取整。
+- 算式（`src/app/aiPanelFit.ts` 尾段 `fitAiDockWidth`）：budget＝iw−abW−sideW−hostMin(239)；budget≥userW＝零动作；floor≤budget＜userW＝坞压到 budget 守宿主；budget＜floor＝坞守 170 宿主吃跌破。接线（`IdeShell.tsx`）：sideW 吃 `sideFit.width` 渲染现值（starved 收起拍先让位・⛔ 环＝setSize 只影响下拍 aiW 现读）；userW 正本＝`aiUserWRef` 钳前现读；咬中把拖拽下限放到 170，退咬交回 240。
+- **X4 反钉证伪（本批最大教训）**：首发注释写「dockview 布局⛔ 落盘（toJSON 零调用）」＝grep 带 head_limit 截断显示后误判「不存在」；真码 `:3046` 有 `localStorage.setItem(layoutKeyFor(...), JSON.stringify(api.toJSON()))`＋`:2280/:2420` fromJSON 回放＝钳值会被防抖写进工程分档键→下次宽屏焊死。补守卫（R532·U8 rootSwapGuard 同族）＝钳中 `aiClampGuardRef` 短路写腿・退咬 setSize 交回原宽后 `layoutWriteRef.current?.()` 补写真形。X4 钉翻成守卫四字画形。**入档：grep 有截断显示时判「不存在」前必数总命中。**
+- 真窗两发定拍漏族（首发 `.tmpbuild/r619-clamp.out.log` → 二发 `.tmpbuild/r619-clamp2.out.log` bad=0）：首发暴露＝auxTick 同步 measure 在 dockview 提交布局**之前**（560 重开坞 aiW 停 0→钳拍永不触发・坞赖 322・host 189 越界）；补拍＝`:1748` 重量拍加 rAF 再量（挂载腿 `:1743` 同款两拍口径，⛔ 定时器轮询）。二发读数：560 坞 273・host 238＝钳生效；480 坞 170・host 261；440 坞 170・host 221＝极端档宿主吃跌破（裁决形）；**inView 全 true・pastVp＝0・send 68 颗颗在坞内・composer 170/170 ⛔ 红**＝#33 原红（480 越出 78px・400 越 158px・坞内 18 颗 pastVp）解。
+- 残余（仍开着・如实登记）：退宽 unclamp 后坞＝291/240 ≠ 用户档 320＝与 R615①「窄→宽坞半屏比例锁」观察同形（钳中写腿已短路＝⛔ 本批钳值落盘所为；dockview group 恢复行为，两发读数各不同＝漂移性）；今夜不追，立观察不立修。
+- 尺面：`tests/unit/aiPanelFit.test.ts` 加 W1-W6（三段算式逐臂）＋X1-X4（接线字面+守卫形）＝+10 案；`sideColumnFit.test.ts` B 系「量的拍子齐」钉翻新（单行形→rAF 两拍形＝随动非放宽）。A7 翻竖横分治（竖向段⛔ 掺横向判据，锚＝R619 头注切点）。
+- 四件套：vitest **321 档／3874 案／0 红**（55.40s，`.tmpbuild/r619-vitest-full.out.log`）・`tsc --noEmit` rc=0・`vite build` rc=0・extension `tsc`＋`esbuild` 双 rc=0（回归门照跑，⛔ 动扩展侧）・cargo 沿 R616 566/0f/1i 照录（⛔ 动 Rust；registry 已删＝本批⛔ 联网重拉）。
+- 任务板：#33→completed（残余＝比例锁观察随下批看）。
+
 ## [R618] — 2026-11-29
 
 **#37 裁决落地批：部件源补 active（cycle-warn 哑火修好＋hard 谎称消灭）＋失效开项核销＋C 盘急救＋#33 浮层案作废**
