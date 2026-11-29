@@ -9,6 +9,18 @@
 
 ---
 
+## [R617] — 2026-11-29
+
+**#37 取证账（⛔ 动产品码）：单变量判别钉死「回边指 active＝cycle-warn 哑火」归部件源拼法・真窗两幕互为镜像**
+
+- **根因三层字据（盘上实读，⛔ 照登记名想当然）**：① 宿主 `src-tauri/src/protocol.rs` 的 siblings_of `if name == rel … continue`（头注「工程内**其余** .djs」＝活动档不在源里的设计字面）；② `src/doc/DocApp.tsx` 各挂载臂＝makePartSource(siblings)，siblings 是部件解析唯一真源（该档头注在册）；③ `src/lib/docPartSource.ts` 拼法＝bound + siblings + sandbox parts——**没有 active 位**。后果：两档环 ab↔b 里回边指 active ⇒ resolvePartRef byBase 查无 ⇒ findPartCycle 断链＝cycle-warn 不出；同层 audit 的同名 scoreHit 也查无 ⇒ 落红桶 file:'' ⇒ hard 横幅谎称「找不到对应部件」。纯沙盒模式（sandboxStore.list() 含 active）与编译画布（partSourceMount 拉全部 .djs）都无此洞＝洞仅 doc/工作台模式。
+- **单元单变量判别尺** `tests/unit/r617ActiveEdgeBlind.test.ts` 六案：v1 同一入料、源不含 active ⇒ findPartCycle＝null（真宿主哑火复现）；v2 只把源换成含 active ⇒ 全环链解得＝**哑火归拼法⛔ 归环检测本身**；v3/v4 红桶两列 [ctx・名・file] 的双向镜像，与 R603 幕／本批 A 幕真窗读数逐字对榫；v5 归因钉＝makePartSource 输出永远⛔ 含活动档名（日后「对 active 兜底」若拍板落地，这颗会先红＝合法翻转）；v6 对照组＝环不指 active 时 doc 形态照样出全链（warn 在场形与哑火形分界清楚）。r603 对同时归进夹具正本 `tests/_bannerScene.cjs`（盘上旧档从此由 writeScene 统一落）；随动复看＝r595bannerScene/canvasPartSource 零涟漪。
+- **真窗两幕（一幕一开・各 bad=0）**：A 幕（`.tmpbuild/r617-ab2.out.log`＋`r617-ab2.png`）开 `r603_b.djs` ⇒ 堆两横幅＝hard 谎称「找不到对应部件：**r603_b**」（红条点名当前打开档自身）＋audit 点名 r603_ab，⛔ cycle-warn，画布一格未冻（ping 4430ms）；B 幕（`.tmpbuild/r617-cyc.out.log`＋`r617-cyc.png`）开 `r595_cyc_a.djs` ⇒ cycle-warn **在场**（链 x→y→x＋「回边层已按空壳⟲渲染」字面）＋audit 逐层点名三实例，svg 文本抽样 `['-','r595_cyc_x']`＝画布本体的空壳脸——**R602 账「仍开着②」（深互嵌环画布本体真窗实测）就此收口**。两幕互为镜像＝谎称与哑火同根，⛔ 文件特性。
+- **⛔ 裁决代拍**：「要不要给部件源补 active 位／要不要改 hard 措辞」＝R603 登记的原裁围；本批材料备齐（真窗镜像两幕＋单元单变量判别），看门狗⛔ 代拍。protocol.rs 又在 qoder 归属集＝双理由不动宿主。
+- **四件套**：vitest 全量 **321 档／3861 案／0 红**（74.35s・`.tmpbuild/r617-vitest-full2.out.log`＝R616 基线 3855＋本颗新尺 6）；tsc rc=0。⚠ 首发全量有四案红（processTreeKill 三案＋extensionHost sys.exec 一案・`spawn cmd.exe ENOENT`）＝**调用通道 PATH 缺 System32** 的环境假红，补 PATH 后单跑与重跑全量皆绿——非本批红，⛔ 因此动那两颗文件（后者还在 qoder 归属集）。本批⛔ 动产品源／Rust／扩展侧 ⇒ cargo／vite build／extension 沿用 R616 批读数（566/0f/1i・rc=0・双 rc=0）照录；selfClaims ③ 清扫＋既有钉字面闸随全量绿覆盖。本账段单独一笔。
+- **仍开着**：① #37 的兜底／措辞**裁决**（上一条）；② #33 二段浮层＝一整批体量，本触发已证伪两条捷径（dockview 社区版⛔ 有 floating group API＋CSS 脱流释放不了 inline 算的分宽），整套 JS 腿要素全录登记在任务板；③ #15 伞任务余面板段；④ #29 随动欠账（qoder 归属未决）；⑤ #23 C 盘余量。
+
+
 ## [R616] — 2026-11-29
 
 **#50(a) composer 两行合一：首发被自家 diag 幕证伪→换正形落地（`4df8aeb`・viewport 实测 6→37）**
