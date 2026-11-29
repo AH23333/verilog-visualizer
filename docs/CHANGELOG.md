@@ -9,6 +9,18 @@
 
 ---
 
+## [R611] — 2026-11-29
+
+**#51 SearchView 三档普查＝全绿字据批（R609 家法・⛔ 修码・⛔ 四件套重跑）**
+
+- **立案**：#15 余账＝侧栏搜索视图未普查面。读全源码三档＝`SearchView.tsx`（452 行・B69 替换侧＋R531 listbox 化＋E12 stale 旗全在）、`ide.css` 953–1002（`.ide-search` 自滚＋box 横排）、`IdeShell.tsx:3130–3162`（真通道＝`[data-workbench-toggle-search]`・开合同一颗＝ensure 幂等律照用；SearchView＝aside 直挂子非 section 包）。会话状态主人住 IdeShell（折叠重挂不丢＝纪律字据）。
+- **两发读数**（一发 `r611-a`・二发 `r611-b` 全绿 bad=0）：搜 `module`＝**22 处命中 · 11 份文件**真回包；hit-click 功能腿✓（点首命中触发 onOpenHit 跳编辑区）；replace 区开后＝搜索框 28＋替换框 28＋globs 两行 28+28＋读数行＋预览条全在场。**三档 16 颗顶部控件 top 腿 `v_*` 全 true・清单尾 bot 腿 `hitLIn` 全 true**（tall/low1440×300/nar480×900）；`sc` 直读 `.ide-search` 本体＝⛔ 重犯「for 找 scrollVp 不 break」坑；窄列钮族（rt+三开关+eb 每行一颗）横排＝幕图 r611-nar 背书⛔ 一字一行。
+- **幕学两道**（同族家法第 3、4 例）：① 一发 `inView` 八颗 false＝**探针 scrollTop 残留假阴**（上腿滚到底没归零）⇒二发改「每档先 scrollTop=0 量 top、再滚到底量 bot」两步制；② 二发 bot-low `ro1In:false`＝**判据错**（replace-one 一行一颗，首颗在滚到底时出界＝应取末命中同步行，非产品病）⇒读数只认 top/bot 双腿＋hitLIn。
+- **照实不碰的读感两条**（登记随 #50 家族一并拍）：① replace 预览条 240 窄列 wrap 成 h53≈三行（同 R610②钮族 wrap 读感）；② 矮窗 208 视口里头部固定块（box+替换+globs）占 136＝65%，scrollTop=0 清单只剩 14px 见边——**全可滚达＝非硬红**，sticky 头部＝形状裁决⛔ 代拍。
+- **条件面未及照实记**（⛔ 装「全面查过」）：busy+放弃钮（本夹具 <2s 出结果造不出）、stale 横幅（要 fs-changed 拍）、truncated 四行（要灌到命中/文件/扫描/字节帽）＝三面留「帽夹具批次」再量。
+- **账**：字据批⛔ 改产品源⇒四件套沿 R610 基线不重跑，照跑 selfClaims 闸＋落账一笔。#51 completed；#15 余账下一发＝审阅弹层族像素普查（qoder 归属⛔ 改码只量）。
+
+
 ## [R610] — 2026-11-29
 
 **#49 检查点坞普查→名册格 440 帽矮坞并轨（修码批）・根因 6px 视口缝另立 #50 待拍**
