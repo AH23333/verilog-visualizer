@@ -3132,7 +3132,9 @@ export default function IdeShell() {
         </nav>
         )}
         {sideOpen && !zen && (   /* B11：zen 时侧栏同收（布局态 sideOpen ⛔ 动——退出原样回来） */
-          <aside className="ide-sidebar" data-workbench-sidebar aria-label={t('侧栏')}>
+          // R615／#33·R592 裁决：starved 档侧栏在渲染层收起（width=0）——收起态必须 `inert`：
+          // width:0＋overflow:hidden 只管看不见，⛔ 管不住焦点，钮与树照旧进 Tab 环＝隐形键盘陷阱。
+          <aside className="ide-sidebar" data-workbench-sidebar aria-label={t('侧栏')} inert={sideFit.width === 0}>
             {/* 头部动作区（VS Code 视图头形）——刷新清单/折叠全部是 explorer 档的真功能；
                 搜索档头只换名（⛔ 把「刷新清单」挂到搜索头上＝假动作）。 */}
             <div className="ide-side-title">

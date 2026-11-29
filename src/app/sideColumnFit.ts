@@ -12,7 +12,8 @@
  * 判据来源（⛔ 我拍一颗数）：`EDITOR_HOST_MIN` ＝ `SANDBOX_CANVAS_MIN(200) ＋ SANDBOX_SIDEBAR_RAIL(36) ＋ SANDBOX_HANDLE_OVERHANG(3)`
  * ＝ **239**，即「画布保住最小可用（200）所需的最小宿主」——三颗常量正本都住在 `sandboxSidebarFit.ts`（**单一主人**，
  * 内层那颗规则⑤／⑥正是拿这个界在缩宽与收起之间判），外层保证宿主 ≥ 239 ⇒ 内层必然还得起一颗 ≥200 的画布，
- * 两算式接成一条链而⛔ 各抄一份数。下界仍交 `SIDE_MIN(170)`（那颗被 VS Code `sidebarPart.ts:48` 钉着，⛔ 为救画布破它）。
+ * 两算式接成一条链而⛔ 各抄一份数。拖拽下界仍交 `SIDE_MIN(170)`（那颗被 VS Code `sidebarPart.ts:48` 钉着）；
+ * R615 起「连下界都装不下」的那一段走**渲染层收起**（width 归零＝与用户自己按关钮同形・⛔ 破拖拽下界那颗数）。
  *
  * 与既有规矩的关系（⛔ 另发明一套窄窗策略）：
  *   - R392／R516·U4 已在「宽→窄跨越那一刻」收拢 **AI 坞**（`<1080`）＝先让右坞；那颗照旧，本算式只处理
@@ -54,14 +55,17 @@ export interface SideFitResult {
   width: number;
   /** 封顶是否**咬到了用户的档**（width < userSide）。 */
   capped: boolean;
-  /** 真余：即便封到 `sideMin` 也保不住 `hostMin`（窄到⛔ 无解的那一段，如实报，⛔ 假装已修）。 */
+  /** 真余：连 `sideMin` 都装不下（窄到无解的那一段）——此时本算式**收起**侧栏并如实报 `starved`。
+   *  ⛔ 把它当「已修好」：收起后宿主仍够不着 `hostMin` 的那一段（坞在场）＝真余，归 #33 二段浮层案。 */
   starved: boolean;
   /** 此刻侧栏能拿的上界（＝iw − 活动栏 − AI 坞 − hostMin；可为负＝连下界都不够）。 */
   ceiling: number;
 }
 
 /** 外层侧栏落位：先认量没量到，再按「宿主保底」算上界；上界够得着用户的数＝原样，够不着＝封顶，
- *  连 `sideMin` 都跌破＝封到 `sideMin` 并报 `starved`（⛔ 为救画布去破那颗被钉的下界，也⛔ 自动收起整条侧栏）。 */
+ *  连 `sideMin` 都跌破＝**整条收起**（R615／#33·R592 用户拍「按你推荐的」＝侧栏让位：开合钮永远在
+ *  活动栏，收起不丢入口；坞与编辑区的地板都不破）。`starved` 照旧报实——收起后若宿主仍够不着
+ *  `hostMin`（坞在场那一段），真余归「坞浮层」二段案，⛔ 在本算式里假装消掉。 */
 export function fitSideColumn(input: SideFitInput): SideFitResult {
   const { iw, userSide, aiW, sideMin } = input;
   const abW = input.abW && input.abW > 0 ? input.abW : SIDE_ACTIVITYBAR_W;
@@ -75,8 +79,10 @@ export function fitSideColumn(input: SideFitInput): SideFitResult {
     return { width: userSide, capped: false, starved: false, ceiling };
   }
   if (ceiling < sideMin) {
-    // 窄到无解：封到下界为止，并报实（这一段画布确实保不住 200——剩下的余量归「整条侧栏自动收起」那颗待拍，⛔ 本批擅改）。
-    return { width: sideMin, capped: true, starved: true, ceiling };
+    // 窄到连拖拽下界都装不下＝收起（渲染层宽度归零；用户的 `sideWidth` 那颗数照旧一字不动，
+    // 窗回宽＝原样回来，同 B11 禅模式纪律）。`starved` 仍报实：无坞时收起后宿主即达标，这只是
+    // 「封到下界都不够」的如实历史；有坞时它标记的正是 #33 二段（浮层）的触发段。
+    return { width: 0, capped: true, starved: true, ceiling };
   }
   return { width: ceiling, capped: true, starved: false, ceiling };
 }

@@ -92,18 +92,24 @@ describe('R592 A) 外层侧栏落位表（纯函数逐颗复算，界都对着�
     expect(560 - SIDE_ACTIVITYBAR_W - U).toBe(212);
   });
 
-  it('480 封到 193 仍保住宿主；400 连下界都不够 ⇒ 封到 170 并**如实报 starved**', () => {
+  it('480 封到 193 仍保住宿主；400 连下界都不够 ⇒ 整条收起（R615 拍板）并**如实报 starved**', () => {
     const a = wide(480);
     expect(a.width).toBe(193);
     expect(a.capped).toBe(true);
     expect(a.starved).toBe(false);
     const b = wide(400);
     expect(b.ceiling).toBe(400 - SIDE_ACTIVITYBAR_W - EDITOR_HOST_MIN);   // 113 < 170
-    expect(b.width).toBe(MIN);          // ⛔ 为救画布去破那颗被钉的 VS Code 下界
+    expect(b.width, 'starved 段＝渲染层收起（与用户自己按关钮同形・用户的档一字不动）').toBe(0);
     expect(b.capped).toBe(true);
-    expect(b.starved, '窄到无解要报实（⛔ 假装修好，也⛔ 顺手发明「整条侧栏自动收起」）').toBe(true);
-    // 旧形 400 那档：宿主 100、右缘 448＝越界视口 48px（真窗读数）；新形给到 182＝编辑区⛔ 再溢出。
-    expect(400 - SIDE_ACTIVITYBAR_W - MIN).toBe(182);
+    expect(b.starved, '收起后仍报实：有坞那段的真余归 #33 二段浮层案，⛔ 在本算式里假装消掉').toBe(true);
+    // 旧形 400 那档：宿主 100、右缘 448＝越界视口 48px（真窗读数）；只封顶形给 182；收起形＝352 ⇒ 画布链达标。
+    expect(400 - SIDE_ACTIVITYBAR_W - b.width).toBe(352);
+    // R615 坞在场档（#33 一段）：480−48−240−239＝−47 ⇒ 收起＋报实；宿主 192＝真余登记（二段⛔ 本批）。
+    const c = wide(480, 240);
+    expect(c.ceiling).toBe(-47);
+    expect(c.width).toBe(0);
+    expect(c.starved).toBe(true);
+    expect(480 - SIDE_ACTIVITYBAR_W - 240).toBe(192);
   });
 
   it('AI 坞在场要**扣它的实宽**（一颗常数罩不住 320／240／收拢三张脸）', () => {
@@ -115,16 +121,16 @@ describe('R592 A) 外层侧栏落位表（纯函数逐颗复算，界都对着�
     expect(minAi.width - fullAi.width).toBe(80);                                       // 差值恰＝两颗实宽之差（⛔ 写死比例）
   });
 
-  it('单调性：窗越窄交回的侧栏⛔ 反弹（线性走 ceiling，触底后钉在 sideMin，⛔ 越出用户的档）', () => {
+  it('单调性：窗越窄交回的侧栏⛔ 反弹（线性走 ceiling，触到下界后归零收起钉在 0，⛔ 越出用户的档）', () => {
     let prev = Number.POSITIVE_INFINITY;
     for (let iw = 1920; iw >= 320; iw -= 40) {
       const r = wide(iw);
       expect(r.width, `iw=${iw} 单调`).toBeLessThanOrEqual(prev);
-      expect(r.width, `iw=${iw} ⛔ 跌破下界`).toBeGreaterThanOrEqual(MIN);
+      expect(r.width, `iw=${iw} 非收起档⛔ 跌破拖拽下界（170 那颗归 clampSide，收起是另一档）`).toSatisfy((w: number) => w === 0 || w >= MIN);
       expect(r.width, `iw=${iw} ⛔ 比用户的档还宽`).toBeLessThanOrEqual(U);
       prev = r.width;
     }
-    expect(prev).toBe(MIN);
+    expect(prev, '320 档早已进收起段').toBe(0);
   });
 
   it('capped 只在真咬到用户的档时才真（宽窗报封顶＝台账说谎的形状）', () => {
@@ -171,13 +177,15 @@ describe('R592 B) 接线源码钉（⛔ DOM，只问落字）', () => {
     expect(shell, '同值也回写＝每拍拖整壳重渲染').toContain('p.iw === next.iw');
   });
 
-  it('下界交正本，且封顶这条路上⛔ 收起整条侧栏（那是另一颗待拍，⛔ 本批擅改产品形状）', () => {
+  it('下界交正本；R615 拍板的收起⛔ 走 state（算式旁 setSideOpen＝把窄窗博弈固化进用户的档），收起态必带 inert', () => {
     const call = lineOf(shell, 'fitSideColumn({');
     expect(call, '⛔ 把 170 抄成第二份').toContain('sideMin: SIDE_MIN');
     expect(call).toContain('userSide: sideWidth');
     expect(call).toContain('aiW: rowMeasure.aiW');
     const region = lineOf(shell, 'const [rowMeasure, setRowMeasure]', 25);
-    expect(region, '落位算式旁就 setSideOpen＝未经拍板收起整条侧栏').not.toContain('setSideOpen');
+    expect(region, '收起只发生在下发 var 那一拍＝用户的 sideOpen/sideWidth 照旧一字不动').not.toContain('setSideOpen');
+    // R615／#33·R592：width=0 收起态的侧栏照旧挂载（sideOpen 还是真）——⛔ inert＝看不见钮树进 Tab 环＝隐形键盘陷阱。
+    expect(shell, '收起态⛔ 补 inert（隐形可聚焦＝键盘陷阱那族）').toContain('inert={sideFit.width === 0}');
   });
 
   it('两算式接成一条链：外层给的宿主 239，内层必然还能还出一颗 ≥200 的画布', () => {
@@ -209,9 +217,10 @@ describe('R592 C) 骨架列轨（真窗 400×700 实测的凭空可滚＝同 R59
     expect(block, '列轨仍吃 auto＝窄窗被内容顶宽').toContain('grid-template-columns: minmax(0, 1fr);');
     expect(block, '行轨那颗是本颗的先例（35px｜minmax(0,1fr)｜22px）').toContain('grid-template-rows: 35px minmax(0, 1fr) 22px;');
     expect(block).toContain('overflow: hidden;');
-    // 真余诚实：400 这档画布只剩 146 < `SANDBOX_CANVAS_MIN`(200)＝「整条侧栏自动收起」那颗待拍，⛔ 写成一刀修完。
+    // 真余诚实：注释必念「R615 收起一段已拍板＋坞在场所余 192 归 #33 二段浮层案」——⛔ 写成一片已修。
     const note = css.slice(at, at + 1600);
     expect(note, '残余⛔ 写进注释＝台账无从判断还剩多少').toContain('SANDBOX_CANVAS_MIN');
     expect(note, '越界那颗已实测消掉（宿主 182／右缘 400）＝注释⛔ 还留着旧读数').toContain('182');
+    expect(note, 'R615 裁决与 #33 二段案⛔ 进注释＝形状账断了线').toContain('R615');
   });
 });
