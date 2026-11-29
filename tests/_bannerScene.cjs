@@ -60,6 +60,11 @@ const FILES = {
   'r595_cyc_a.djs': doc([sub('r595c-ax', 'r595_cyc_x', 80, 80)]),
   'r595_cyc_x.djs': doc([sub('r595c-xy', 'r595_cyc_y', 80, 80)]),
   'r595_cyc_y.djs': doc([sub('r595c-yx', 'r595_cyc_x', 80, 80)]),
+  // R617／#37 两档互嵌对（回边指 active 档自身）——R603 现场取证后归进正本，盘上旧档从此由
+  // writeScene 统一落（内容等价，缩进随 doc()）。行为账钉在 tests/unit/r617ActiveEdgeBlind.test.ts：
+  // 真宿主 siblings_of 排除活动档 ⇒ 开任一颗都解不开回边 ⇒ cycle-warn 哑火＋hard 谎称「查无部件」。
+  'r603_ab.djs': doc([sub('r603-ib', 'r603_b', 80, 80)]),
+  'r603_b.djs': doc([sub('r603-ia', 'r603_ab', 80, 80)]),
   // 编译必败的源码（语法错）⇒ canvas-notice 的 flash 臂。
   'r595_bad.v': 'module r595_bad(input logic a, output logic y);\n  assign y = a & ;\nendmodule\n',
   'r595_big.v': bigV(),
