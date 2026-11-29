@@ -9,6 +9,18 @@
 
 ---
 
+## [R616] — 2026-11-29
+
+**#50(a) composer 两行合一：首发被自家 diag 幕证伪→换正形落地（`4df8aeb`・viewport 实测 6→37）**
+
+- **首发走岔照录（⛔ 删证据・病在算式误读）**：立案时把 R594 台账「composer 实高 135＝输入行 60」读成 **textarea 高 60**，落刀＝帽 `textarea max-height:30`＋注释押「viewport 6→~36」。真窗 a 发：`taMax:30px・taH:28・compH:127・vpCH:4`＝**零收益**；diag 发块谱打脸——60 那一拍长在钮行（textarea 28＋gap 6＋Send 26＝R589 两行制的设计形），textarea 空形**本就 28**，帽它全系 no-op；「~36」是推测句、被自家读数证伪，提交前已按家法改成定案口径（注释只认最后一发全绿真窗）。⛔ 再按「textarea 高 60」开刀。
+- **正形修码（R589 对峙的解法）**：真目标「两行合一」若把 Send 并回 textarea 同一 flex 行＝R589 真病回潮（「停止」AuiIf 条件挂载从可缩输入框抢 71px・231→160 跳 4 次・`aiPanelPolish:133` 钉着 `flex:'1 1 100%'` 字面）。落刀改**绝对脱流**：compact 档钮行 `position:relative`＋Send/Stop `absolute bottom:0`（Send 贴右、Stop 让 74）＋textarea `padding-right:126` 占位＝钮压不到字、宽度恒 100%＝抖源没了；行 60→28 省 32。钩子＝钮行 div 补 `data-workbench-ai-input-row`（CSS 锚・⛔ 拿结构猜）；R589 两路字面⛔ 动（尺反证钉着）。高窗不吃这条（R594 家法）。
+- **真窗二发（bad=0・`.tmpbuild/r616-a2.out.log`）**：1440×300 `compH:95`（127→95）・`vpCH:37`（改前基线 6＝R610 字据）・`sendIn:true`・`dockScroll:[0,243,207]`・root 可滚 36；420 档 `compH:137・vpCH:14・send` 回第二行＝逐字零回归；1920 `vpCH:753＝vpSH`（消息流不满不滚＝正常）。幕 r616-300/420 背书。
+- **尺**：`r616ComposerOneLine` 6 案（CSS 五路计数・死形 `max-height:30px`/`[data-workbench-ai-composer] textarea` 反钉・input-row 钩子＋root 探针锚在册・R589 字面反证・地板 132 单主）；定向 4 档 40 案绿（aiPanelPolish/selfClaims/aiPanelFit 随动未破）。⚠ 提交时 ide.css 注释里那条「viewport 该涨到 ~36」的旧推测句已随重写成定案文——家法正条第三次用上（R614 幕图假阴／R615 三发／本颗首发）。
+- **四件套**：tsc rc=0・vite build rc=0（真窗吃新 dist）・vitest 全量 **320 档／3855 案／0 红**（＝R615 基线 3849＋本颗新尺 6）・cargo **566/0f/1i**（45.34s）・extension tsc＋esbuild 双 rc=0（⛔ 动扩展侧）。selfClaims 闸随全量绿。
+- **仍开着**：① controls 那两行 52 没动——再扩 viewport 的下一拍候选（`AgentComposerControls.tsx` 不在 qoder 归属名单，动前照例 `git status --porcelain` 复看）；② #33 二段浮层（iw<527 有坞 host 192<239）；③ 窄→宽坞半屏比例锁；④ #37 取证续；⑤ #29 qoder 归属、#27 双重挂起。#50 一颗：用户拍 (a) 已闭环。
+
+
 ## [R615] — 2026-11-29
 
 **拍板批＋双修码：用户裁「按你自己推荐的拍板」⇒ #28 两臂同名（`82b93e6`）＋ #33·R592 一段 starved 收起（`9f4ae2f`）＋裁决全录**
