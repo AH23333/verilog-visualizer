@@ -117,15 +117,15 @@ export function reviewKeysOfStdout(stdout: unknown): string[] {
 
 /**
  * 认领一份审阅面（幂等＋FIFO）。`keys`＝那张卡自己 stdout 里的落点串；`claimId`＝那颗卡的
- * toolCallId（同一张卡反复渲染＝同一份，⛔ 二次认领抢走别人那一份）。
+ * toolCallId（同一张卡反复渲染＝同一份，⛔ 二次认领抢走别人那一份；空串＝匿名，同样幂等——R615）。
  */
 export function claimWriteReview(keys: readonly string[], claimId: string, now: number = Date.now()): WriteReview | null {
   if (!keys.length) return null;
-  const mine = slots.find((s) => claimId && s.claimedBy === claimId && hits(s, keys));
+  const mine = slots.find((s) => s.claimedBy === (claimId || ANON_CLAIM) && hits(s, keys));
   if (mine) return mine.review;
   const open = slots.find((s) => !s.claimedBy && now - s.at <= WRITE_REVIEW_TTL_MS && hits(s, keys));
   if (!open) return null;
-  open.claimedBy = claimId || 'anonymous';
+  open.claimedBy = claimId || ANON_CLAIM;
   return open.review;
 }
 

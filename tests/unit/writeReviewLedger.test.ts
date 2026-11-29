@@ -98,6 +98,21 @@ describe('R585 ② 认领：FIFO＋幂等（同档两笔不串台）', () => {
     expect(facadeReview(r, 'tc-1')?.traceId, '二次渲染⛔ 换一份').toBe('tr-1');
     expect(facadeReview(r, 'tc-2')?.traceId).toBe('tr-2');
   });
+  it('R615／#28 空 claimId＝匿名认领：重渲染幂等，⛔ 丢审阅面', () => {
+    pushWriteReview(reviewOf({ traceId: 'tr-1', old: 'a\n', new: 'b\n' }), T0);
+    const r = { stdout: JSON.stringify({ uri: `${ROOT}/top.v` }) };
+    expect(facadeReview(r, '')?.traceId, '空串首认也该拿到那份').toBe('tr-1');
+    // 老形真红：mine 臂被 `claimId &&` 短路 ⇒ 找回失败；open 臂见槽已被自己认领 ⇒ null＝审阅面丢。
+    expect(facadeReview(r, '')?.traceId, '重渲染⛔ 丢面（两臂不同名那族）').toBe('tr-1');
+  });
+  it('R615／#28 一名一空并存＝各归各；空认领⛔ 抢走有名分那一份', () => {
+    pushWriteReview(reviewOf({ traceId: 'tr-1', old: 'a\n', new: 'b\n' }), T0);
+    pushWriteReview(reviewOf({ traceId: 'tr-2', old: 'b\n', new: 'c\n' }), T0 + 1000);
+    const r = { stdout: JSON.stringify({ uri: `${ROOT}/top.v` }) };
+    expect(facadeReview(r, 'tc-1')?.traceId).toBe('tr-1');
+    expect(facadeReview(r, '')?.traceId, '空认领该拿剩下的那笔').toBe('tr-2');
+    expect(facadeReview(r, '')?.traceId, '重渲染⛔ 换到有名分那笔').toBe('tr-2');
+  });
   it('没入账的卡⛔ 认领到东西（⛔ 拿别颗档的 diff 冒充）', () => {
     pushWriteReview(reviewOf(), T0);
     expect(claimWriteReview([`${ROOT}/other.v`], 'tc-x')).toBeNull();
