@@ -1793,6 +1793,9 @@ export default function AIPanel() {
       // R605：线程弹层族（menu/mutation/rename/search）共用的竖向帽——正本 aiPanelFit.ts，
       // 高窗算下来＝280 同值（⛔ 视觉变），矮坞吃 dockH−35、地板 120（真窗 cap3 幕 reach=false 的修法）。
       ['--ai-pop-max' as string]: vfit.popMaxHeight ? `${vfit.popMaxHeight}px` : '280px',
+      // R610：检查点名册格（CheckpointInbox 的 rows）竖向帽——compact 档吃 dockH−117、地板 90；
+      // 高窗＝440 同值（⛔ 视觉变）。量不到＝兜 440 字面＝改前行为。
+      ['--ai-inbox-rows-max' as string]: vfit.inboxRowsMaxHeight ? `${vfit.inboxRowsMaxHeight}px` : '440px',
           ['--ai-thread-min' as string]: vfit.threadMinHeight ? `${vfit.threadMinHeight}px` : '0px',
           ['--ai-composer-pad' as string]: vfit.composerPadding,
           ['--ai-aux-pad' as string]: vfit.auxPadding,

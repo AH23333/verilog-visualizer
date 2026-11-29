@@ -67,6 +67,19 @@ export const AI_PANEL_POP_MAX = 280;
 export const AI_PANEL_POP_INSET = 35;
 export const AI_PANEL_POP_FLOOR = 120;
 
+/** R610／#49：检查点名册格（`CheckpointInbox` 的 `[data-vv-cp-rows]`）的竖向帽。
+ *  真窗 `.tmpbuild/r610-f.out.log`（1440×300・坞矮档・名册全量在场）：消息流可视窗实测
+ *  `win=[71,161]`＝**90px**（dock 顶到 composer 顶），而名册格固定帽 440 ⇒ 格子上半常驻
+ *  `.ide-ai-dock{overflow:hidden}` 裁区——三档读数位 `scrollIntoView` 后钮全在窗外
+ *  （`lastBtnsIn` 有 false・`close.inVp:false`）＝册子与「收起」头**不可达**，
+ *  与 R605「滚动容器本体在裁掉的部分里」同形。帽改吃 compact 坞现高：`dockH − 117`
+ *  （117＝207−90 实测直落＝header＋status＋composer＋画布入口那串占位），地板 90
+ *  （再矮也保一整行钮族，配合 `rootScroll` 兜底缝滚可达）。⛔ 动高窗：非 compact 交回
+ *  440＝与改前字面**同值**（R594 家法：只在有字据的档位让位）。 */
+export const AI_PANEL_INBOX_ROWS_MAX = 440;
+export const AI_PANEL_INBOX_ROWS_INSET = 117;
+export const AI_PANEL_INBOX_ROWS_FLOOR = 90;
+
 export interface AiPanelVerticalFit {
   compact: boolean;
   /** 坞根是否接管竖向滚动（压完仍装不下＝让控件改成**可滚可达**，⛔ 切掉）。 */
@@ -81,15 +94,19 @@ export interface AiPanelVerticalFit {
   auxMarginTop: number;
   /** 弹层族共用的竖向帽（px）。⛔ 量不到坞高＝null（调用处吃 280 字面兜底＝改前行为）。 */
   popMaxHeight: number | null;
+  /** R610：名册格帽（px）。非 compact＝440 同值；量不到＝null（调用处吃 440 字面兜底）。 */
+  inboxRowsMaxHeight: number | null;
 }
 
 /** 按坞现高交回这一档的竖向尺寸。⛔ 任何一处看过宽（横向那颗「窄窗开坞谁让步」＝无解段，另登待拍）。 */
 export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
   // R605：弹层帽＝坞现高让位（高窗算下来还是 280＝与改前字面同值；量不到＝null 吃兜底）。
   const popMax = dockH > 0 ? Math.max(AI_PANEL_POP_FLOOR, Math.min(AI_PANEL_POP_MAX, dockH - AI_PANEL_POP_INSET)) : null;
+  // R610：名册格帽只在 compact（有字据的档位）让位；非 compact＝440 同值＝改前行为。
+  const inboxMax = dockH > 0 ? (dockH > AI_PANEL_COMPACT_H ? AI_PANEL_INBOX_ROWS_MAX : Math.max(AI_PANEL_INBOX_ROWS_FLOOR, dockH - AI_PANEL_INBOX_ROWS_INSET)) : null;
   // ① 量不到＝按高窗原样（排在判据之前：首帧 0 ⛔ 当成「矮」——R591 表测真咬过的同款顺序教训）。
-  if (!(dockH > 0)) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: null, ...FULL };
-  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: popMax, ...FULL };
+  if (!(dockH > 0)) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: null, inboxRowsMaxHeight: null, ...FULL };
+  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...FULL };
   // ② 压完还装不下（链长＞坞高）＝补一根可滚的坞根；装得下就⛔ 上滚动条。
-  return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, popMaxHeight: popMax, ...COMPACT };
+  return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...COMPACT };
 }
