@@ -9,6 +9,19 @@
 
 ---
 
+## [R610] — 2026-11-29
+
+**#49 检查点坞普查→名册格 440 帽矮坞并轨（修码批）・根因 6px 视口缝另立 #50 待拍**
+
+- **立案**：#15 余账＝CheckpointDock/Inbox 未普查面。真通道＝AI 坞状态行钮（`data-workbench-ai-checkpoints`・名册经 `agent_oc_checkpoints` 读 `.vv/agent-checkpoints.json`——⛔ 伪造盘档，现场名册本就全量在场）。一发扫出「仅会话/仅代码/两者」钮族三判据形，二发起转精确可达尺。
+- **幕学四道字据**（一发～六发＋diag1/2c）：① 名册 invoke 首拉慢（`load_checkpoints`＋git 影子）＝settle 1.6s 只够 loading 脸（state1 `load:true`）⇒ 家法＝**开册腿须三态探针**（rows/err/loading/empty 各有钩子）＋幂等点击重试；② 「钮 lines:2」＝round(h/lh) 把 padding 算进行数＝假 vstack（图证 r610-nar＝横排一行）⇒ **钮族判据以幕图为准**；③ scrollIntoView 三读数位逐字相同＝外层没真滚（for 循环不 break 抓到最内层＝假 outer；`fixed offsetParent` 家法再验）；④ diag2 中文变量 `const谱` 贴脸非法＝语法闸只吃 new Function 拦得住模板拼接没拦的——已改 ASCII。
+- **真红与修法**（`b78048e`）：1440×300 坞 207＝消息流可视窗实测 `win=[71,161]`＝90px（顶到 composer），而 `[data-vv-cp-rows]` 固定帽 440 ⇒ 格子上半常驻 `.ide-ai-dock{overflow:hidden}` 裁区＝册子钮与「收起」头不可达＝**R605 同形第二次**。修＝`aiPanelFit.ts` 新增 `AI_PANEL_INBOX_ROWS_MAX/INSET/FLOOR = 440/117/90`（117＝207−90 实测直落）＋`inboxRowsMaxHeight`（⛔ 动高窗：非 compact 交回 440 同值）＋AIPanel var map `--ai-inbox-rows-max`＋帽字面 `var(--ai-inbox-rows-max, 440)`。post（r610-post）＝tall 档三钮 inWin・440 逐字同值＝零回归；low 档 var 现场 `rowsMaxH=90px`（diag1）✓。
+- **根因另案（#50 待拍⛔ 代拍）**：diag2c 块谱字据——compact 坞 207＝header 36＋status 44＋root 132＋canvas 入口 26＝238＞207（rootScroll 兜底在位），而 **root 132 缝里 composer 吃 126 ⇒ 消息流 viewport 缝＝ch 6**（`[151,6,sh488]`）＝格子帽 90 也只是「在 6px 缝里滚 90 步」。这是 R594「四块全 flex 0 0 auto」竖向无解段的深处：谁再让位（composer 两行合一／root 地板抬高挤 canvas／坞高地板 207 上移）＝形状裁决＝**待用户拍**，与 #33（横向）同族。
+- **钉**（`2c09cf3`）：`tests/unit/r610InboxRowsCap.test.ts` 七案（常量真值/高窗同值/207→90・300→183/地板/null/两颗 var 字面）＋旧钉 `checkpointFold.test.ts`「可见预算 440」随动改 var 契约（两颗都是我的档）。随动闸：selfClaims 首跑红＝头注「名册 37 颗」量词⛔ 登记⇒改写（R593 家法）复跑绿。
+- **四件套**：tsc rc=0・vite build rc=0・vitest 全量 **319 档／3847 案＝2 红皆满载假红**（i18n F3 单跑 27/27・opencodeBridge 单跑 119/119 全绿＝环境假红如实入账⛔ 改别人文件）、`cargo test --bin verilog-visualizer` **566/0f/1i**（96.51s）、extension tsc＋esbuild 双 rc=0（回归门照跑⛔ 动扩展面）。
+- **仍开着**：① #50（6px 缝让位＝待拍）；② 名册「钮族三行 wrap 在 240 坞」＝可用（幕图 r610-nar 背书）但读感差，随 #50 一并拍；③ 待拍颗照旧⛔ 代拍（#33/#37/#27/#28/#29）。
+
+
 ## [R609] — 2026-11-29
 
 **#48 KeybindingsView 设置壳三档普查（R608 账②收口）・⛔ 修码＝字据批**
