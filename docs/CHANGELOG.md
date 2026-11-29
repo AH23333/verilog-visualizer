@@ -9,6 +9,19 @@
 
 ---
 
+## [R618] — 2026-11-29
+
+**#37 裁决落地批：部件源补 active（cycle-warn 哑火修好＋hard 谎称消灭）＋失效开项核销＋C 盘急救＋#33 浮层案作废**
+
+- **授权变更立案**：用户裁「所有开着的部分你可以自己决策，有些已失效」（2026-11-29 上午）⇒ R603/R617 一路标注「⛔ 代拍」的 #37 原裁围本批开闸；全量开项逐颗实读盘上现状核销，⛔ 照登记名想当然。
+- **#37 落地（改前端拼法腿，⛔ 动 protocol.rs——它在 qoder 归属集，且宿主语义「工程内 其余 .djs」是设计字面）**：`src/lib/docPartSource.ts` 的 makePartSource 添第三参 `active?`——同名时 active 版覆盖（眼前正文＝画布正在渲染的真值）、条目排数组尾；`src/doc/DocApp.tsx` 挂载各臂统一喂 `activeRef`（init/revert 臂落值，siblings push 臂与 bindingsChanged 臂消费）。DocApp 在 qoder 未提交集 ⇒ 归属刀五处定点替换（HEAD 基底・命中数≠1 当场抛・双向核对），盘上 qoder hunk 零裹挟。修后形态：回边指 active ⇒ findPartCycle 链齐（cycle-warn 亮）＋audit 两桶全解名（「找不到对应部件」谎称没了）。
+- **尺翻新**：`r617ActiveEdgeBlind.test.ts` 头注随裁决翻新；v5 语义收窄＝仍钉「二参旧喂法输出永不含活动档名」（防回归：⛔ 喂＝旧缺口原样）；新增 v7（补喂 ⇒ active 入源尾・v1 的哑火料变在场料・全链解得）、v8（同名覆盖只留一份 ⛔ 双份打架）、v9（修后 A 幕 audit 两桶全解名＝hard 谎称消失的单元镜像）；定向三档 23 案绿，r595bannerScene/canvasPartSource 零涟漪。
+- **真窗两幕（一幕一开・各 bad=0）**：修后 A 幕（`.tmpbuild/r618-ab2.out.log`＋`r618-ab2.png`）开 `r603_b.djs` ⇒ 堆两横幅＝cycle-warn **在场**（链 r603_ab → r603_b → r603_ab・「回边层已按空壳⟲渲染」字面）＋audit 蓝条点名两实例，**hard 谎称条消失**——与 R617-A 幕同料互为前后对照（修前「谎称＋哑火」→修后「全链＋解名」）；ping 4207ms 未冻。B 幕（`.tmpbuild/r618-cyc.out.log`＋`r618-cyc.png`）开 `r595_cyc_a.djs` 回归 ⇒ 与 R617-B 幕读数**逐字相同**（chain・audit 三实例点名・txts 空壳脸・wrap 形）＝在场形零回归字据。
+- **#33 裁决（浮层案作废・余项换代）**：两条捷径已证伪（dockview 社区版⛔ floating group API；CSS 运行时脱流释放不了 gridview 的 inline 分宽＝R617 实验两幕字据），整套 JS 浮层腿＝一整批体量；而 R615 一段收起后 480/400 档**坞本体已可达**（坞右缘贴界＝「越界 78px」那颗主红当时已消）⇒ 真余收窄为 iw<527 有坞档 host 跌破 239 的成色题。本批裁：**⛔ 再做浮层**，余项换代为「窄档坞宽三段钳制」（iw≥527 原样；总宽不够 ⇒ 坞压向自身地板——地板值取 composer 固有可用宽的现场读数，⛔ 我手拍孤数；极端档连地板都装不下＝接受挤压，与 VS Code 最小窗同形）＝R619 独立批实施，⛔ 把 AIPanel/IdeShell 接线链的半颗塞进本批。
+- **失效核销（用户：「有些已失效」）**：**#29 关闭**——登记对象 #28 早已 R615 完成、#27 用户 01:41 直令挂起（授权⛔ 盖直令），i18n F3 预算 R617/R618 两回全量皆绿＝风险未现形，两颗文件仍在 qoder 未提交集；余账归 qoder 线，⛔ 看门狗长挂。**#23 完成**——C 盘 0.99GB → **3.82GB**（删 cargo registry・gradle caches、temp 超 24h 未访问项、qoder-updater 失败尝试残留与顶层 installer 死重；回收站 0.59GB 逐颗列过＝全是 D 盘素材（用户视频与题稿）**⛔ 清空无益且⛔ 碰**；ZCode pending＝活更新⛔ 碰；JetBrains/Doubao/Programs＝用户工具链⛔ 碰）。
+- **四件套**：vitest 全量 **321 档／3864 案／0 红**（48.75s・`.tmpbuild/r618-vitest-full.out.log`＝R617 基线 3861＋本批新案 3）；tsc rc=0；vite build rc=0（47.61s＝真窗吃新 dist 那颗）；extension tsc＋esbuild 双 rc=0（回归门照跑・本批实测，⛔ 因此动扩展侧代码）；⛔ 动 Rust ⇒ cargo 沿 R616 读数照录（566/0f/1i）。selfClaims ③ 清扫＋既有钉字面闸随全量绿。
+- **仍开着**：① #33 三段钳制实施（R619・触发线与地板本账已裁，量数开批现读）；② #15 伞任务余面板段；③ #27 扩展壳 agent 脸（用户 01:41 直令挂起，本批授权⛔ 盖）；④ R585 口径①③ 随 qoder 线（相关文件全在其未提交集）；⑤ activeRef 吃的是 init/revert 当下正文，画布未保存的编辑随宿主重推晚一拍进源（R169 同族滞后・本场景不受影响＝台架盘上料・照录⛔ 追）；⑥ C 盘回到基线线上但本机常驻多任务，读数随下批复看。
+
 ## [R617] — 2026-11-29
 
 **#37 取证账（⛔ 动产品码）：单变量判别钉死「回边指 active＝cycle-warn 哑火」归部件源拼法・真窗两幕互为镜像**
