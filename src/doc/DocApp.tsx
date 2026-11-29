@@ -67,6 +67,9 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
   const bindMapRef = useRef<Map<string, string>>(new Map());
   // R137：bindingsChanged 重灌时需要部件源的另一半——siblings 也留一份镜像
   const siblingsRef = useRef<Sibling[]>([]);
+  // R618／#37（2026-11-29 用户拍板）：活动档正文镜像——宿主 siblings_of 排除本档（protocol.rs:804），
+  // 回边指 active 时它是活动档名的唯一内容来源；拼法腿见 docPartSource.ts。init/revert 落值，push 支只消费。
+  const activeRef = useRef<Sibling | null>(null);
   // R160（问题S）：部件源换代计数——宿主推 siblings 后踢 SandboxCanvas 重取 gates 清单
   const [gatesEpoch, setGatesEpoch] = useState(0);
   const handleBind = useCallback((celltype: string, partName: string) => {
@@ -158,7 +161,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         if (d.op === 'siblings') {
           const siblings = Array.isArray(d.siblings) ? d.siblings : [];
           siblingsRef.current = siblings;
-          setPartFileSource(makePartSource(siblings, bindMapRef.current));
+          setPartFileSource(makePartSource(siblings, bindMapRef.current, activeRef.current));
           setGatesEpoch((n) => n + 1);
           return;
         }
@@ -186,7 +189,8 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           // 部件解析源必须在画布装载前挂好（loadCells 解析实例时就要能查到定义）
           const siblings = Array.isArray(d.siblings) ? d.siblings : [];
           siblingsRef.current = siblings;
-          setPartFileSource(makePartSource(siblings, bindMapRef.current));
+          activeRef.current = { name: d.docName || 'circuit.djs', content: d.content ?? '' };
+          setPartFileSource(makePartSource(siblings, bindMapRef.current, activeRef.current));
           const docName = d.docName || 'circuit.djs';
           docNameRef.current = docName;
           // revert 时另换一颗计数：`content` 常常与状态里那颗逐字相等（commit⛔ 回写状态），
@@ -205,7 +209,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
             getHost().then((h) => h.getAllBindings(docName)).then((saved) => {
               bindMapRef.current.clear();
               for (const [k, v] of Object.entries(saved || {})) bindMapRef.current.set(k, v);
-              setPartFileSource(makePartSource(siblings, bindMapRef.current));   // 表变了，重挂部件源
+              setPartFileSource(makePartSource(siblings, bindMapRef.current, activeRef.current));   // 表变了，重挂部件源
               setDoc((cur) => (cur && cur.name === docName ? { ...cur, initialBindings: { ...saved } } : cur));
             }).catch((e) => console.warn('Failed to load doc bindings', e));
           }
@@ -219,7 +223,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         getHost().then((h) => h.getAllBindings(docName)).then((saved) => {
           bindMapRef.current.clear();
           for (const [k, v] of Object.entries(saved || {})) bindMapRef.current.set(k, v);
-          setPartFileSource(makePartSource(siblingsRef.current, bindMapRef.current));
+          setPartFileSource(makePartSource(siblingsRef.current, bindMapRef.current, activeRef.current));
           setGatesEpoch((n) => n + 1);   // R160：circuits 名单变了＝role 可能翻面，gates 清单跟着重取
           // M6 收敛：伪 activeFile.partBindings（＝gateSystem.activePartBindings 供给源，
           // SandboxCanvas effect 消费）必须与链同步——此前只刷 map/源，手编后

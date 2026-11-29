@@ -22,19 +22,27 @@ export type Sibling = { name: string; content: string; role?: 'part' | 'circuit'
  *  命中的文件排在整个源列表**最前**——resolvePartRef 对同分候选按数组序稳定排序，
  *  排头即最高优先。绑定关系的落盘持久化留给宿主侧后续（需要宿主把绑定写进文档
  *  附属状态/工作区），这里先保证本会话内解析自洽。 */
-export function makePartSource(siblings: Sibling[], binds: Map<string, string>) {
+export function makePartSource(siblings: Sibling[], binds: Map<string, string>, active?: Sibling | null) {
   const pseudo = (s: Sibling): SandboxFile =>
     ({ id: s.name, name: s.name, graphJson: s.content, updatedAt: 0, role: s.role === 'circuit' ? 'circuit' as const : 'part' as const });
+  // R618／#37 落地（2026-11-29 用户拍板授权）：活动档自身入源。宿主 `siblings_of` 把本档
+  // continue 掉（`protocol.rs:804`），回边指 active 时源里查无此名 ⇒ findPartCycle 首跳断链
+  // （cycle-warn 哑火）＋ audit 落 hard 桶谎称「找不到对应部件」（r617 两幕真窗字据）。
+  // 拼法＝同名时 active 版覆盖 siblings 版（眼前正文＝画布正在渲染的真值），条目排在数组尾；
+  // 宿主侧 ⛔ 动（protocol.rs 在他人归属集，且语义上是前端拼法缺口）。
+  const sibs: Sibling[] = active
+    ? [...siblings.filter((s) => s.name !== active.name), active]
+    : siblings;
   return () => {
     const bound: SandboxFile[] = [];
     for (const [, partName] of binds) {
-      const sib = siblings.find((s) => s.name === partName);
+      const sib = sibs.find((s) => s.name === partName);
       if (sib) { bound.push(pseudo(sib)); continue; }
       const sp = sandboxStore.list().find((f) => f.role === 'part' && f.name === partName);
       if (sp) bound.push(sp);
     }
     const rest = [
-      ...siblings.map(pseudo),
+      ...sibs.map(pseudo),
       ...sandboxStore.list().filter((f) => f.role === 'part'),
     ].filter((f) => !bound.some((b) => b.id === f.id));
     return [...bound, ...rest];
