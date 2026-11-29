@@ -223,3 +223,14 @@ describe('R619 X・IdeShell 接线钉（现读供料・持久态不脏）', () =
     expect(shell).toContain('layoutWriteRef.current?.();');
   });
 });
+
+describe('R620/#57 扫幕死路字据钉：thread-select 的 minWidth 地板案被真窗否掉', () => {
+  it('S1 死路字据（真窗 r620-sweep4＝64 案上屏那发）：非但没救回挤瘪档，还把 header 尾部两颗钮顶出坞 ⇒ 源回滚留 minWidth: 0 现形', () => {
+    expect(panel).toContain("style={{ flex: '1 1 90px', minWidth: 0, maxWidth: 118, height: 24,");
+  });
+  it('S2 挤瘪红仍开着（r620-sweep2 字据＝坞窄档 select 不可用形）⇒ 修向归 header 固有链让位（#57 立案），⛔ 拿 minWidth 硬顶', () => {
+    expect(panel).toContain("'1 1 90px'");
+    expect(panel).toContain('maxWidth: 118');
+  });
+});
+
