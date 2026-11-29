@@ -57,7 +57,8 @@ import { clearTreeOpenBooks } from './treeOpenMemory';
 import { readChromeMemory, writeChromeMemory } from './chromeMemory';
 // R592／#30：窄窗下一行里各列的落位（外层侧栏按「宿主保底」封顶）——算式拆成纯函数住 sideColumnFit.ts
 // （R587／R591 同纪律：先拆纯函数才钉得住表测；⛔ 把判据散在壳里）。
-import { fitSideColumn, SIDE_ACTIVITYBAR_W } from './sideColumnFit';
+import { fitSideColumn, SIDE_ACTIVITYBAR_W, EDITOR_HOST_MIN } from './sideColumnFit';
+import { fitAiDockWidth, AI_DOCK_FLOOR_W } from './aiPanelFit';
 // B77：设置族（editor.*/files.* 顶层键）——名册/读写/运行档/纯算子住 editorSettings.ts（⛔ 壳里再写判据）。
 import { editorSettingsCurrent, setEditorSettingsCurrent, subscribeEditorSettings, readEditorSettings, guessIndentation, trailingWhitespaceLines } from './editorSettings';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
@@ -1744,11 +1745,41 @@ export default function IdeShell() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', measureRow); };
   }, [measureRow]);
   // 坞增删（auxTick）、侧栏开合与视图档位换了、底面板开合都可能改到实宽＝随手重量一次。
-  useEffect(() => { measureRow(); }, [measureRow, auxTick, sideOpen, sideView]);
+  // R619：补一拍 rAF——auxTick 同步量在 dockview 提交布局**之前**（真窗 560 幕字据：重开后 aiW 停 0
+  // ⇒ 钳拍永不触发・坞赖在 320）；挂载腿同款两拍口径（:1743），⛔ 定时器轮询。
+  useEffect(() => {
+    measureRow();
+    const raf = requestAnimationFrame(measureRow);
+    return () => { cancelAnimationFrame(raf); };
+  }, [measureRow, auxTick, sideOpen, sideView]);
   const sideFit = useMemo(
     () => fitSideColumn({ iw: rowMeasure.iw, abW: rowMeasure.abW, aiW: rowMeasure.aiW, userSide: sideWidth, sideMin: SIDE_MIN }),
     [rowMeasure, sideWidth],
   );
+  // R619／#33 二段（2026-11-29 用户授权批裁：浮层案作废→坞宽三段钳制）：窄窗里坞让宽、宿主守 239。
+  // sideW 吃 sideFit 的**渲染后**现值（starved 收起拍先在这里让出来，坞再据此定数——⛔ 环：setSize
+  // 只影响下一拍 rowMeasure 的 aiW 现读，单向流）。userW 正本＝aiUserWRef：未钳每现存刷现读
+  // （用户拖档照记），钳中⛔ 刷（别把钳值当用户意图），退窄回宽＝setSize 交回那颗。
+  // dockview 布局**有**落盘腿（`:3046` 段 `api.toJSON()`＝X4 反钉亲抓，首发「零调用」误判已翻新）
+  // ⇒ 咬中把守写腿（钳值⛔ 进分档键＝下次宽屏焊死），退咬交回原宽后补写真形（R532·U8 rootSwapGuard 同族）。
+  // 同值⛔ 回写（否则 onDidLayoutChange→auxTick→measureRow 无休止对拍）。
+  const aiUserWRef = useRef(0);
+  const aiClampGuardRef = useRef(false);
+  const layoutWriteRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const panel = api?.getPanel(AI_PANEL_ID);
+    if (!panel) return;
+    const aiW = rowMeasure.aiW;
+    const userW = aiUserWRef.current || aiW;
+    const fit = fitAiDockWidth({ iw: rowMeasure.iw, abW: rowMeasure.abW, sideW: sideFit.width, userW, hostMin: EDITOR_HOST_MIN });
+    if (!fit.clamped && aiW > 0) aiUserWRef.current = aiW;
+    if (Math.abs(aiW - fit.width) <= 1) return;
+    // 咬中＝把拖拽下限放到 floor（160 档＝min-content 168 出红字据，见 aiPanelFit 头注）；退咬交回 240。
+    panel.api.group.api.setConstraints({ minimumWidth: fit.clamped ? AI_DOCK_FLOOR_W : AI_PANEL_MIN_WIDTH });
+    panel.api.group.api.setSize({ width: fit.width });
+    if (fit.clamped) { aiClampGuardRef.current = true; return; }
+    if (aiClampGuardRef.current) { aiClampGuardRef.current = false; layoutWriteRef.current?.(); }
+  }, [api, rowMeasure, sideFit.width, auxTick]);
   // 块⑤：工作台焦点台账——活动格变化记进 workbenchFocus（AIPanel 上下文注入的「当前文件」
   // 真源；⛔ React state 第二颗——台账模块现读现问）。起手先记一颗（onReady 后活动格已在）。
   useEffect(() => {
@@ -3023,8 +3054,12 @@ export default function IdeShell() {
     const write = (): void => {
       // R532·U8：换根窗守卫——旧键已同步保写，窗内任何写＝「只欢迎格」的脸盖进分档键。
       if (rootSwapGuard.current) return;
+      // R619／#33：坞钳咬中的布局⛔ 落盘——窄档钳值写进分档键＝下次宽屏 fromJSON 焊死（用户没拖过它）；
+      // 退咬腿（clamp effect）交回原宽后补写真形，钳中别的布局变更由那一笔一并带上。
+      if (aiClampGuardRef.current) return;
       try { localStorage.setItem(layoutKeyFor(status?.projectRoot), JSON.stringify(api.toJSON())); } catch { /* 写不进＝内存里还留着 */ }
     };
+    layoutWriteRef.current = write;
     const flush = (): void => {
       if (timer) { clearTimeout(timer); timer = null; write(); }
     };

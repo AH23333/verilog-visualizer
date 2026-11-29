@@ -170,10 +170,13 @@ describe('R592 B) 接线源码钉（⛔ DOM，只问落字）', () => {
     expect(shell).toContain("window.addEventListener('resize', measureRow)");
     expect(shell, '侦听要摘（⛔ 卸载后还往已死的组件回写）').toContain("window.removeEventListener('resize', measureRow)");
     expect(shell, '首帧布局未落定＝再问一拍（⛔ 定时器轮询）').toContain('requestAnimationFrame(measureRow)');
-    const beat = lineOf(shell, 'useEffect(() => { measureRow(); }, [');
+    const beat = lineOf(shell, '[measureRow, auxTick, sideOpen, sideView]');
     for (const dep of ['auxTick', 'sideOpen', 'sideView']) {
       expect(beat, `重量拍少了 ${dep}`).toContain(dep);
     }
+    // R619／560 幕字据：auxTick 同步量在 dockview 提交布局之前（重开坞 aiW 停 0＝钳拍漏触发）
+    // ⇒ 该拍补了 rAF 第二问（挂载腿 :1743 同款口径）。单行旧形翻新＝多行两拍形。
+    expect(shell, 'auxTick 拍⛔ 缺 rAF 补量（真窗重开坞实测漏钳）').toMatch(/return \(\) => \{ cancelAnimationFrame\(raf\); \};\s*\},\s*\[measureRow, auxTick, sideOpen, sideView\]/);
     expect(shell, '同值也回写＝每拍拖整壳重渲染').toContain('p.iw === next.iw');
   });
 

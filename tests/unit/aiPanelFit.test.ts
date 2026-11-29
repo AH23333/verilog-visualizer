@@ -7,7 +7,8 @@
  *     并被 `.ide-ai-dock{overflow:hidden}` 切掉（`docSH==innerHeight`＝连页面滚动都没有）。
  *   `1280×420`（坞 327）实测 out=[]＝不越界 ⇒ 触发线 300 落在两档实测之间。
  * B＝接线钉：⛔ DOM（jsdom 量不出 dockview 的真实分账，那归台架）。
- * C＝反向钉：⛔ 借「压高度」偷偷删入口、⛔ 用 !important 硬压 inline、⛔ 横向那颗（无解段＝待拍）在这里代拍。
+ * C＝反向钉：⛔ 借「压高度」偷偷删入口、⛔ 用 !important 硬压 inline。横向那颗 R619 已拍已落
+ *   （`fitAiDockWidth` 三段钳制＝本档 W/X 系，用户 2026-11-29 授权批）。
  *
  * ⛔ 写成 `.tsx`：`vitest.config.ts:20` 的 include 只列 `*.test.ts` / `*.test.mjs`（R590 踩过）。
  */
@@ -19,7 +20,9 @@ import {
   AI_PANEL_COMPACT_CHAIN,
   AI_PANEL_COMPACT_H,
   AI_PANEL_THREAD_MIN,
+  AI_DOCK_FLOOR_W,
   fitAiPanelVertical,
+  fitAiDockWidth,
 } from '../../src/app/aiPanelFit';
 
 const ROOT = resolve(__dirname, '../..');
@@ -94,9 +97,11 @@ describe('R594 A・fitAiPanelVertical 表（对着真窗逐颗复算）', () => 
     expect(hits.length, `132 的行数=${hits.length}：${hits.join(' | ')}`).toBe(1);
   });
 
-  it('A7 竖向专用：⛔ 掺进横向判据（那颗无解段＝待拍，⛔ 本批代拍）', () => {
+  it('A7 竖向专用：fitAiPanelVertical 段⛔ 掺横向判据（横向那颗＝R619 已拍另立 fitAiDockWidth，两账⛔ 互染）', () => {
     expect(fitAiPanelVertical.length).toBe(1);
-    expect(fitSrc).not.toMatch(/innerWidth|viewportW|\biw\b|sideWidth/);
+    const verticalOnly = fitSrc.slice(0, fitSrc.indexOf('R619／#33 二段'));
+    expect(verticalOnly).not.toBe(fitSrc);
+    expect(verticalOnly).not.toMatch(/innerWidth|viewportW|\biw\b|sideWidth/);
   });
 });
 
@@ -164,5 +169,57 @@ describe('R594 C・反向（入口不减・锚名不动）', () => {
     expect(panel).toMatch(/import \{ fitAiPanelVertical \} from '\.\/aiPanelFit';/);
     expect(fitSrc).toContain('export function fitAiPanelVertical');
     expect(fitSrc).toContain('export const AI_PANEL_COMPACT_H');
+  });
+});
+
+describe('R619 W・fitAiDockWidth 横向三段钳（floor＝现场 min-content 读数）', () => {
+  const HOST = 239;   // ＝EDITOR_HOST_MIN（正本在 sideColumnFit，这里按链取值写档）
+  it('W1 宽窗零动作：budget 装得下 userW＝原样交回', () => {
+    expect(fitAiDockWidth({ iw: 1440, abW: 48, sideW: 300, userW: 320, hostMin: HOST })).toEqual({ width: 320, clamped: false });
+  });
+  it('W2 钳制段：500 档侧栏收起后 budget 213＝坞让宽（真窗 480 溢出族的主修靶）', () => {
+    expect(fitAiDockWidth({ iw: 500, abW: 48, sideW: 0, userW: 240, hostMin: HOST })).toEqual({ width: 213, clamped: true });
+  });
+  it('W3 极端段：440 档 budget 153＜floor 170＝坞守地板、宿主吃跌破 239（⛔ 坞越界⛔ 自动关坞）', () => {
+    expect(fitAiDockWidth({ iw: 440, abW: 48, sideW: 0, userW: 240, hostMin: HOST })).toEqual({ width: AI_DOCK_FLOOR_W, clamped: true });
+    expect(AI_DOCK_FLOOR_W).toBe(170);   // 地板字据＝r619-floor 探针 160 档 min-content 168 出红・180 档全净
+  });
+  it('W4 首帧量不到＝原样交回（R591 顺序家法：⛔ 拿没量到当已窄）', () => {
+    expect(fitAiDockWidth({ iw: 0, abW: 48, sideW: 0, userW: 240, hostMin: HOST })).toEqual({ width: 240, clamped: false });
+    expect(fitAiDockWidth({ iw: 500, abW: 48, sideW: 0, userW: 0, hostMin: HOST })).toEqual({ width: 0, clamped: false });
+  });
+  it('W5 让界恰形：budget==userW 那颗边界不钳（⛔ 抖一档）', () => {
+    expect(fitAiDockWidth({ iw: 48 + 0 + HOST + 240, abW: 48, sideW: 0, userW: 240, hostMin: HOST })).toEqual({ width: 240, clamped: false });
+  });
+  it('W6 单调性：窗逐颗变窄 width 非增且恒 ≥ floor', () => {
+    let prev = Number.POSITIVE_INFINITY;
+    for (let iw = 700; iw >= 380; iw -= 20) {
+      const r = fitAiDockWidth({ iw, abW: 48, sideW: 0, userW: 240, hostMin: HOST });
+      expect(r.width).toBeLessThanOrEqual(prev);
+      expect(r.width).toBeGreaterThanOrEqual(AI_DOCK_FLOOR_W);
+      prev = r.width;
+    }
+  });
+});
+
+describe('R619 X・IdeShell 接线钉（现读供料・持久态不脏）', () => {
+  const shell = readFileSync(resolve(ROOT, 'src/app/IdeShell.tsx'), 'utf8');
+  it('X1 clamp 效果接 rowMeasure＋sideFit 现值（⛔ 拿常量猜）', () => {
+    expect(shell).toContain("fitAiDockWidth({ iw: rowMeasure.iw, abW: rowMeasure.abW, sideW: sideFit.width, userW, hostMin: EDITOR_HOST_MIN })");
+  });
+  it('X2 userW 正本＝ref 记钳前现读：未钳刷、钳中⛔ 刷、同值⛔ 回写', () => {
+    expect(shell).toContain('const aiUserWRef = useRef(0);');
+    expect(shell).toContain('if (!fit.clamped && aiW > 0) aiUserWRef.current = aiW;');
+    expect(shell).toContain('if (Math.abs(aiW - fit.width) <= 1) return;');
+  });
+  it('X3 约束两态：咬中放 floor、退咬交回 240', () => {
+    expect(shell).toContain('setConstraints({ minimumWidth: fit.clamped ? AI_DOCK_FLOOR_W : AI_PANEL_MIN_WIDTH })');
+  });
+  it('X4 布局确有落盘腿（首发反钉抓正形）⇒ 咬中短路写・退咬补写（钳值⛔ 进分档键）', () => {
+    expect(shell).toMatch(/localStorage\.setItem\(layoutKeyFor\(status\?\.projectRoot\), JSON\.stringify\(api\.toJSON\(\)\)\)/);
+    expect(shell).toContain('if (aiClampGuardRef.current) return;');
+    expect(shell).toContain('layoutWriteRef.current = write;');
+    expect(shell).toContain('aiClampGuardRef.current = false;');
+    expect(shell).toContain('layoutWriteRef.current?.();');
   });
 });

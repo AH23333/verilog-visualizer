@@ -98,7 +98,7 @@ export interface AiPanelVerticalFit {
   inboxRowsMaxHeight: number | null;
 }
 
-/** 按坞现高交回这一档的竖向尺寸。⛔ 任何一处看过宽（横向那颗「窄窗开坞谁让步」＝无解段，另登待拍）。 */
+/** 按坞现高交回这一档的竖向尺寸。（竖向颗⛔ 看宽；横向的账住 `fitAiDockWidth`＝R619 另立。） */
 export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
   // R605：弹层帽＝坞现高让位（高窗算下来还是 280＝与改前字面同值；量不到＝null 吃兜底）。
   const popMax = dockH > 0 ? Math.max(AI_PANEL_POP_FLOOR, Math.min(AI_PANEL_POP_MAX, dockH - AI_PANEL_POP_INSET)) : null;
@@ -109,4 +109,54 @@ export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
   if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...FULL };
   // ② 压完还装不下（链长＞坞高）＝补一根可滚的坞根；装得下就⛔ 上滚动条。
   return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...COMPACT };
+}
+
+/** R619／#33 二段（2026-11-29 用户授权批裁：浮层案作废→坞宽三段钳制）：**窄窗里坞的横向账**。
+ *
+ * floor 现场读数（真窗 1920・探针 `.tmpbuild/r619-floor.out.log`：group 临时压 240/200/180/160
+ * 逐档读 composer 族 [clientWidth, scrollWidth, scrollHeight]）：160 是**唯一坏档**——
+ * panel `sw 168 > cw 160`（min-content 168 溢出盒）＋composer 134→162 挤压变高；
+ * 180/200/240 全净（send 68・inputRow 60 两行设计形・status 93/85）⇒ floor 取 **170**＝min-content
+ * 读数向上取整＋2 边框，⛔ 手拍孤数（正本＝本段字据）。
+ *
+ * 三段（`budget ＝ iw − abW − sideW − hostMin`，sideW 吃 `fitSideColumn` 的**渲染后**现值＝无环）：
+ *   ① budget ≥ userW ⇒ 零动作（宽窗原样，坞吃用户的档）；
+ *   ② floor ≤ budget < userW ⇒ 坞压到 budget＝给宿主让出 `EDITOR_HOST_MIN`（239＝画布最小可用链）；
+ *   ③ budget < floor ⇒ 坞守 floor，宿主接受跌破 239（极端档＝与 VS Code 最小窗同形：⛔ 坞越界出屏、
+ *      ⛔ 把用户开着的坞自动关掉〔R516·U4 那口「⛔ 抢手」的泉源〕）。
+ * 纪律（R615/R592 同族）：`userW` 正本＝调用方 ref 记**钳前现读**（未钳时每拍刷），退窄回宽＝setSize
+ * 交回那颗；dockview 布局⛔ 落盘（`toJSON` 全仓无调用＝实测确认）⇒ setSize 不污染任何持久态；
+ * 首帧量不到（iw≤0／userW≤0）＝原样交回（R591 顺序教训）；同值⛔ 回写（调用处守）。 */
+export const AI_DOCK_FLOOR_W = 170;
+
+export interface AiDockWidthInput {
+  /** 窗口现宽（`innerWidth`）。 */
+  iw: number;
+  /** 活动栏现宽（现读）。 */
+  abW: number;
+  /** 侧栏**渲染后**现宽（＝`fitSideColumn` 输出的那颗，收起档＝0）。 */
+  sideW: number;
+  /** 坞的应有宽（未钳现读／ref 记的钳前档）。 */
+  userW: number;
+  /** 宿主地板（正本＝`EDITOR_HOST_MIN`＝239，单一主人在 sideColumnFit）。 */
+  hostMin: number;
+  /** 横向地板（缺省＝`AI_DOCK_FLOOR_W`＝现场 min-content 读数）。 */
+  floor?: number;
+}
+export interface AiDockWidthResult {
+  /** 交回 setSize 的坞宽。 */
+  width: number;
+  /** 钳制是否在咬（咬中＝约束 min 同步放到 floor，退咬＝交回 `AI_PANEL_MIN_WIDTH`）。 */
+  clamped: boolean;
+}
+
+export function fitAiDockWidth(input: AiDockWidthInput): AiDockWidthResult {
+  const { iw, abW, sideW, userW, hostMin } = input;
+  const floor = input.floor ?? AI_DOCK_FLOOR_W;
+  // ① 量不到＝原样（排在判据之前——R591 表测家法：⛔ 拿「没量到」当「已窄」闪一帧钳态）。
+  if (!(iw > 0) || !(userW > 0)) return { width: userW, clamped: false };
+  const budget = Math.round(iw - abW - sideW - hostMin);
+  if (budget >= userW) return { width: userW, clamped: false };
+  if (budget < floor) return { width: floor, clamped: true };
+  return { width: budget, clamped: true };
 }
