@@ -297,6 +297,19 @@
   background: var(--ide-chrome);
   overflow: hidden;
 }
+/* R615／#50 用户裁 (a)・R616 落：compact 档 composer「两行合一」——Send/Stop 脱流转绝对，落进
+   输入框行右缘垫区，行高 60→28（省的一拍正是 R610 现场消息流 viewport 缝欠的那一拍）。
+   ⚠ 为什么⛔ 并回同一 flex 行：R589 的真病＝「停止」AuiIf 条件挂载从可缩输入框抢 71px 宽
+   （真窗 231→160 跳 4 次・r589-base.log），「输入框独占一行」是那颗的修法、aiPanelPolish:133 钉着字面。
+   绝对脱流＝宽度恒 100%＝抖的来源没了（两钮占 textarea 右垫 126px 的位：Send 贴右、Stop 让 74）。
+   首发帽 textarea max-height 的死形⛔ 留着：diag 幕 real 正形＝60 那拍长在钮行不是 textarea
+   （r616-diag.out.log：kids[0] h60 行・taH 恒 28）。高窗不吃这条＝与改前逐字相同（R594 家法）。
+   thread 地板 `AI_PANEL_THREAD_MIN` ⛔ 动——viewport＝thread−composer 实高，真窗 post 幕定案。 */
+[data-workbench-ai-compact="1"] [data-workbench-ai-input-row] { position: relative; }
+[data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > textarea { padding-right: 126px; }
+[data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > button { position: absolute; bottom: 0; }
+[data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > [data-workbench-ai-send] { right: 0; }
+[data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > [data-workbench-ai-stop] { right: 74px; }
 /* R363：AI 栏真入口钮（去画布那头的活通道——死占位句下面一颗按钮都没有＝假面板）。 */
 .ide-aux-btn {
   display: flex;

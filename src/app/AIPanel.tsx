@@ -1218,6 +1218,7 @@ function AssistantMessage() {
 function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; canSend: boolean; controls: ReactNode; error: string | null }) {
   return (
     <ComposerPrimitive.Root
+      data-workbench-ai-composer=""
       onSubmit={(e) => { if (!canSend) e.preventDefault(); }}
       style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, padding: 'var(--ai-composer-pad, 8px)', borderTop: '1px solid var(--ide-border)', minWidth: 0, boxSizing: 'border-box' }}
     >
@@ -1245,7 +1246,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           容器照旧 wrap ⇒ 钮天然落到第二行），钮行右对齐保住原来「发送/停止贴右下」的脸。
           效果＝宽度不再随轮态变（输入框还比先前宽 73px）；代价＝composer 高一行（约 +32px），
           而 composer 是 `flex:none` 坐在面板底，多出的高度由消息区让——⛔ 让输入框替轮次状态买单。 */}
-      <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
+      <div data-workbench-ai-input-row style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
         <ComposerPrimitive.Input
           autoFocus
           minRows={1}
