@@ -376,6 +376,7 @@ const KEY_CODES = {
   Tab: ['Tab', 9], Enter: ['Enter', 13], Escape: ['Escape', 27], Backspace: ['Backspace', 8],
   ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
   Space: [' ', 32], F6: ['F6', 117],
+  F4: ['F4', 115],   // R613：SearchView 命中步进键（onListKey 认 F4/Shift+F4——16 号档 P3 在册导航）
   Comma: [',', 188],   // R589：设置面真入口 `Mod+,`（VK_OEM_COMMA＝188）——⛔ 拿「API 配置」那颗当设置门
 };
 async function pressNamed(browser, name, modifiers = 0) {
