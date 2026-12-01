@@ -494,6 +494,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   /** 面板行名：有 net/label 用它，否则给「类型#序号」——别把 uuid 甩给用户看 */
   const sbRowLabel = (el: any, t: string, seq: number): string =>
     el.get('label') || el.get('net') || `${t}#${seq}`;
+  /** R650：盘上 bits 的唯一归一尺——`Number(x ?? 1)` 只防 null：手编档 bits:"abc"＝NaN 走
+   *  `repeat(NaN)`＝静默空串、bits:-3＝RangeError 炸交互臂、bits:1e9＝RangeError（V8 帽）。
+   *  截 int＋底 1＋顶 4096（远够真电路，病理值钳进合法域——⛔ 让档面毒值决定 UI 死活）。 */
+  const sbBitsInt = (raw: unknown, dflt: number): number => {
+    const n = Math.trunc(Number(raw));
+    return Number.isFinite(n) ? Math.min(4096, Math.max(1, n)) : dflt;
+  };
   /** 归一化向量值字符串：去掉 "Vector3vl " 前缀、补齐位宽、x→0（面板显示与位编辑用） */
   const sbBitStr = (v: any, bits: number): string =>
     String(v ?? '').replace(/^Vector3vl\s+/, '').replace(/[^01]/g, '0').padStart(bits, '0').slice(-bits);
@@ -522,7 +529,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       const v = sigs.out ?? Object.values(sigs)[0];
       const V = (v as any)?.constructor;
       if (!V) throw new Error('input has no output signal');
-      const bits = Number((v as any)?.bits ?? c.get('bits') ?? 1);
+      const bits = sbBitsInt((v as any)?.bits ?? c.get('bits'), 1);
       const bitStr = value.length === 1 ? value.repeat(bits) : sbBitStr(value, bits);
       const nv = sbMakeVec(V, bits, bitStr);
       if (!nv) throw new Error('input vector cannot be written');
@@ -594,7 +601,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         const v = sigs.out ?? Object.values(sigs)[0];
         const V = (v as any)?.constructor;
         if (!V) return;
-        const bits = Number((v as any)?.bits ?? c.get('bits') ?? 1);
+        const bits = sbBitsInt((v as any)?.bits ?? c.get('bits'), 1);
         // 全 1 → 全 0，否则 → 全 1（R102：老实现 `String(v)==='1'` 对多位永远不成立 ⇒ 只能开不能关）
         const cur = sbBitStr(v, bits);
         const nextStr = cur === '1'.repeat(bits) ? '0'.repeat(bits) : '1'.repeat(bits);
@@ -627,7 +634,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         const v = sigs.out ?? Object.values(sigs)[0];
         const V = (v as any)?.constructor;
         if (!V) return;
-        const bits = Number((v as any)?.bits ?? c.get('bits') ?? 1);
+        const bits = sbBitsInt((v as any)?.bits ?? c.get('bits'), 1);
         const pos = bitIndex;                       // R102：位序左＝高位，bitIndex 从左数
         if (pos < 0 || pos >= bits) return;
         const chars = sbBitStr(v, bits).split('');

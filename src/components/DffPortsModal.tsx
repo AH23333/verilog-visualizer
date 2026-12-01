@@ -64,7 +64,8 @@ const isHigh = (pol: Record<string, any>, k: string) => (hasKey(pol, k) ? !!pol[
 
 export function DffPortsModal({ cell, onApply, onClose }: Props) {
   const pol0: Record<string, any> = cell.get('polarity') || {};
-  const [bits, setBits] = useState(Math.max(1, Math.min(32, Number(cell.get('bits')) || 1)));
+  // R650：截 int 封小数（1.5 直落引擎构造参 bits＝断链向量的静默病源——与 repeat/BigInt 同尺）
+  const [bits, setBits] = useState(Math.max(1, Math.min(32, Math.trunc(Number(cell.get('bits')) || 1))));
   const [initial, setInitial] = useState(String(cell.get('initial') ?? 'x'));
   const [on, setOn] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(CONTROLS.map((c) => [c.key, hasKey(pol0, c.key)])));
@@ -141,7 +142,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
           fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-secondary, #666)',
           borderBottom: '1px solid var(--border-subtle, #eee)' }}>
           <span>{t('位宽')} <input data-dffports-f="bits" value={String(bits)} style={{ ...boxStyle, width: 44 }}
-            onChange={(e) => setBits(Number(e.target.value) || 0)} /></span>
+            onChange={(e) => setBits(Math.trunc(Number(e.target.value) || 0))} /></span>
           <span>{t('输出初值')} <input data-dffports-f="initial" value={initial} placeholder="0 / x"
             style={{ ...boxStyle, width: 70, fontFamily: 'ui-monospace, monospace' }}
             onChange={(e) => setInitial(e.target.value.trim())} /></span>

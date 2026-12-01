@@ -19,8 +19,11 @@ interface Props {
 }
 
 export function MemoryViewModal({ cell, onClose }: Props) {
-  const bits = Number(cell.get('bits')) || 1;
-  const abits = Number(cell.get('abits')) || 2;
+  // R650：`Number(...)||1` 防 NaN 不防小数与负数——手编档 bits:8.5 直落 `BigInt(bits)`（非整
+  // RangeError＝commit 当场炸）、bits:-3 落 `'x'.repeat(-3)`（Invalid count 炸）与 `1n<<-3n`
+  // （负移 RangeError）。源头一尺：截 int＋帽底 1（JSON 值域⛔ Infinity/NaN＝三患种封死）。
+  const bits = Math.max(1, Math.trunc(Number(cell.get('bits')) || 1));
+  const abits = Math.max(1, Math.trunc(Number(cell.get('abits')) || 2));
   const capped = Math.min(abits, 8); // 最多展示 256 字，防止巨表卡死
   const words = 1 << capped;
   const mem: any = (cell as any).memdata ?? null;

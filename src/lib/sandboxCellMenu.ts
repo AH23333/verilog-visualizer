@@ -283,7 +283,9 @@ export function buildCellMenuItems(ctx: CellMenuCtx): ContextMenuItem[] {
       try {
         const v0 = mem.get(0);
         const Ctor = v0.constructor;
-        const nBits = Number(cell.get('bits')) || 1;
+        // R650：负 bits＝repeat RangeError 被 catch 吞成「填充失败」（诚实但整颗功能死）；
+        // 小数＝静默错位串——与下方 abitsN 同尺补截 int＋底 1（数据位宽真值域 ≤64，帽从宽）。
+        const nBits = Math.max(1, Math.min(4096, Math.trunc(Number(cell.get('bits')) || 1)));
         const vec = bit === '1' ? Ctor.fromBin('1'.repeat(nBits), nBits) : Ctor.zeros(nBits);
         // G9（22 号档）：地址位宽输入面帽 1–12（上文「地址位宽」输入口）⇒ 4096 字内
         // 「全部」是真全部——旧帽 256 让 abits≥9 的「内存全部置 1」只动 1/16 还谎报全量。

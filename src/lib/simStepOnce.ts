@@ -29,7 +29,8 @@ export const simSetOutBit = (cell: any, one: boolean): boolean => {
     const sig = o.out ?? Object.values(o)[0];
     const C = sig && sig.constructor;
     if (!C || typeof C.fromBin !== 'function') return false;
-    const bits = Number(cell.get('bits')) || 1;
+    // R650：负 bits 让 repeat 抛 RangeError 被本 try 吞＝写电平静默失败（仿真假死）——源头钳 int
+    const bits = Math.max(1, Math.min(4096, Math.trunc(Number(cell.get('bits')) || 1)));
     const vec = C.fromBin(one ? '1'.repeat(bits) : '0'.repeat(bits), bits);
     cell.set('outputSignals', { ...o, out: vec });
     return true;

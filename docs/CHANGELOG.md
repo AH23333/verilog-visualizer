@@ -9,6 +9,15 @@
 
 ---
 
+## [R650] — 2026-12-01
+
+- **起手与选题**：HEAD `f0518e9`（R649 交账）・令「继续深度审查」→ NaN/非有限数传播面（R639 位宽族同血统的**取数尺**补漏——R639 修算术不修入参域）。
+- **字据定形**（node 实测 `.tmpbuild` 直跑）：`'x'.repeat(NaN)`='' **静默**（非炸）、`repeat(-3)`/`repeat(1e9)`=RangeError、`BigInt(8.7)`=RangeError、`new Array(2.5)`=RangeError、`padStart(8.5)`=静默 8——`Number(x)||d` 形只防 NaN 不防**负数与小数**；`Number(x ?? 1)` 形连 NaN 都不防（`??` 只兜 null）。
+- **定罪八颗（五文件）**：①②MemoryViewModal bits/abits（小数→`BigInt(bits)` commit 当场炸・负→`repeat(-3)` 炸＝R639 修后新栈面）；③④⑤SandboxCanvas 三臂 `Number((v)?.bits ?? c.get('bits') ?? 1)`（毒串→`fromBin('',NaN)` 引擎静默异・负→repeat 炸・L632 `pos>=NaN` 恒 false 放行越界位操作）——新主人 `sbBitsInt`（isFinite 闸＋底 1 顶 4096）三臂同尺；⑥⑦DffPortsModal 初始+onChange（小数 1.5 过 `bits<1||bits>32` 判直落**引擎构造参**＝断链向量病源）；⑧simStepOnce simSetOutBit（负 bits 的 RangeError 被本 try 吞＝写电平静默失败仿真假死）。
+- **豁免自证**：Canvas L473/L562/L707（padStart/repeat 缺席纯显示・NaN 走 `||1` ✓）；FsmTableModal L66-69（max/min 钳全+number input step 闸）；sandboxSimObservation L145（trunc+max 双守在册）；sandboxCellMenu L291 abitsN（floor+钳已有，只补同臂裸 bits L286 一颗——计入⑧旁注）；MemPortsModal width（String 显示+onApply 走 patch 校验臂）。
+- **新册 r650**：6 格（五文件源钉＋sbBitsInt 语义复刻四患种现算）。首跑 6/6 绿。
+- **验证**：tsc 0・vitest **335 册 4020/4020**・`vite build` 52s・cargo ⛔ 涉（纯 JS 改动）。
+
 ## [R649] — 2026-12-01
 
 - **起手与选题**：HEAD `6668e12`（R648 交账）・令「继续深度审查」→ 日期/时区面：跨日错账与 ts 串序两患种。
