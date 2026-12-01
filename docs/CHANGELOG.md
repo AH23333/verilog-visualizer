@@ -9,6 +9,16 @@
 
 ---
 
+## [R632] — 2026-12-01
+
+- **起手与选题**：HEAD `d9b52f6`（R631 交账）・用户令「继续」→ MCP sim.* 双画布回执语义收口——R630 副案的根：sim.* 缺省广播两画布、双回执**先到者赢**（R530 X24 真广播设计），当年沙盒空炮正是被编译画布那一发 ack 掩盖——调用方拿到回执却不知是**谁家**的步。
+- **收口方案（盖章不改道）**：广播语义与先到者赢**保留**（那是 X24 实证过的正确投递面），补的是**来源自证**：`canvasPushReply` 加第 4 参 `canvas`，回执 payload 落 `payload.canvas`（章子以盖章方为准・不盖章＝老形状零漂移）。注入点＝两画布四发（CanvasApp 三处 compile・SandboxCanvas 一处 sandbox——**两壳共用同一 React 组件，注入一次两壳同得**）；Rust/扩展壳宿主 payload 透传零动。
+- **文面三处同批**：Rust sim.toggle/step 描述＋schema_sim_canvas/reset/speed 的 canvas desc・扩展壳 toolsDomain 六颗 schema desc＋toggle/step 描述＋simPushTool 注释・i18n.en 四键随动（缺键被完备性闸当场咬红——补后绿）・`API_REFERENCE.md` 由 api:doc 尺再生（漂移即再生＋首跑红的既有纪律）。
+- **围栏**：新 `tests/unit/r632-ack-canvas-tag.test.ts` 五格（盖章形／不盖老形零漂移／章压 payload 同名键／源码钉两画布四发调用点全带章／两壳文面同词钉）5/5；canvasCommands 存量 22 格原样过。
+- **验证**：两壳 tsc 0・cargo **571/0/1**（首跑两红＝spawn git/powershell 假红——PATH 缺 `WindowsPowerShell\v1.0` 与 Git bin；补全 PATH 单跑双绿后全量收账）・vitest 全量见提交注（i18n 单格红→补键→复跑全绿）・`vite build` 1m04s。**未跑真窗幕**：盖章只在 ack payload 增键，无存量消费者读它＝零行为面改动，功能格直打产品函数＋源码钉已覆盖（幕预算留给有行为面的批）。
+- **死路账新增**：㉜ cargo test 的 PATH 必带 `C:\Windows\System32\WindowsPowerShell\v1.0`（short_name_alias 案 spawn powershell 学 8.3 别名）＋Git bin（probe_rollback 案）——缺了就是 0.00s 真红假案。
+- **账形**：无新立案（名册在册开放＝0 保持）・提交＝修码批（6 文件）＋账批（CHANGELOG）。⛔ push。
+
 ## [R631] — 2026-12-01
 
 - **起手与选题**：HEAD `b2ebe41`（R630 交账）・用户令「继续」→ R630 驱动臂换代（simSettle＋stepOnceOn）后把 R629 家族矩阵回炉——mux/寄存器/封装三档回归幕（cmp 族 R630 `.tmpbuild/r630t4.out.log` 已验；总线族＝mux 4-bit y 读数＋cmp 幕 BusSlice N1~N9 全净覆盖）。
