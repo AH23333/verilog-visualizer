@@ -79,7 +79,7 @@ import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
 import { AgentComposerControls } from './AgentComposerControls';
-import { fitAiPanelVertical } from './aiPanelFit';              // R594：矮窗竖向账（纯函数）
+import { fitAiPanelCompactW, fitAiPanelVertical } from './aiPanelFit';   // R594：矮窗竖向账（纯函数）・R626：窄坞横向账
 import { AgentConnectionConfig } from './AgentConnectionConfig';
 import { useAgentConnection } from './useAgentConnection';
 import { readAgentContextAttachment, useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
@@ -1158,10 +1158,12 @@ function renderMessageContextAttachment({ attachment }: { attachment: Attachment
     <span
       data-workbench-ai-message-attachment={ref.path}
       title={ref.path}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', margin: '3px 4px 0 0', padding: '1px 5px', border: '1px solid var(--ide-border)', borderRadius: 3, color: 'var(--ide-chrome-muted)', fontSize: 11, overflowWrap: 'anywhere' }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0, margin: '3px 4px 0 0', padding: '1px 5px', border: '1px solid var(--ide-border)', borderRadius: 3, color: 'var(--ide-chrome-muted)', fontSize: 11, overflow: 'hidden' }}
     >
       <span className={`codicon codicon-${ref.kind === 'dir' ? 'folder' : 'file'}`} style={{ fontSize: 11, flex: 'none' }} aria-hidden="true" />
-      {ref.path}
+      {/* R626／#15：路径 chip 文字改 ellipsis 截尾（正本＝AgentComposerControls 未发送 chip 同款家法）——
+          真窗字据 r626-squash：坞宽 193 时 `overflowWrap:anywhere` 把路径压成 14px 一字一列竖排。 */}
+      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ref.path}</span>
     </span>
   );
 }
@@ -1863,12 +1865,17 @@ export default function AIPanel() {
   // （根高由父盒定，改子块样式⛔ 回头动根高＝⛔ 自激循环）。
   const panelBoxRef = useRef<HTMLDivElement | null>(null);
   const [dockH, setDockH] = useState(0);
+  // R626／#15：横向 compact——同一根 RO 顺带量宽（⛔ 另开观察器＝两份抖动）。
+  const [dockW, setDockW] = useState(0);
   useEffect(() => {
     const el = panelBoxRef.current;
     if (!el) return;
     const read = (): void => {
-      const h = Math.round(el.getBoundingClientRect().height);
+      const r = el.getBoundingClientRect();
+      const h = Math.round(r.height);
+      const w = Math.round(r.width);
       setDockH((v) => (Math.abs(v - h) > 1 ? h : v));
+      setDockW((v) => (Math.abs(v - w) > 1 ? w : v));
     };
     read();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
@@ -1877,12 +1884,14 @@ export default function AIPanel() {
     return () => { ro?.disconnect(); window.removeEventListener('resize', read); };
   }, []);
   const vfit = fitAiPanelVertical(dockH);
+  const wcompact = fitAiPanelCompactW(dockW);
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <div
         ref={panelBoxRef}
         data-workbench-ai-panel
         data-workbench-ai-compact={vfit.compact ? '1' : '0'}
+        data-workbench-ai-compact-w={wcompact ? '1' : '0'}
         role="region"
         aria-label={t('AI 助手')}
         onPointerDownCapture={() => claimApprovalSurface('aipanel')}

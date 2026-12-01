@@ -161,3 +161,14 @@ export function fitAiDockWidth(input: AiDockWidthInput): AiDockWidthResult {
   if (budget < floor) return { width: floor, clamped: true };
   return { width: budget, clamped: true };
 }
+
+/** R626／#15：坞**内**控件的横向 compact（⛔ 与 `fitAiDockWidth` 混——那钳坞本身的宽，这判坞内让位）。
+ *  真窗字据 `.tmpbuild/r626-squash.out.log`：坞宽 193（480 档）composer 权限／模型 trigger 文字列
+ *  挤瘪 14px（sw 22）＋消息附件路径 chip 14px（sw 112）＝R619 floor 只保 min-content 不越盒、
+ *  ⛔ 保不了文字可读；坞宽 240（800 档）trigger 108px 正常 ⇒ 阈值取 **220**（240 是下缘⛔ 触发、
+ *  193 是上缘必触发）。量不到＝不触发（R591 顺序教训同款）。 */
+export const AI_PANEL_COMPACT_W = 220;
+
+export function fitAiPanelCompactW(dockW: number): boolean {
+  return dockW > 0 && dockW < AI_PANEL_COMPACT_W;
+}

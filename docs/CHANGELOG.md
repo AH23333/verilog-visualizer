@@ -9,6 +9,17 @@
 
 ---
 
+## [R626] — 2026-12-01
+
+**#15 剩余面收口：坞内横向 compact（composer 模式行让位＋消息路径 chip 截尾）＋800 路径一致性结案**
+
+- **立案取证（真窗四幕）**：`r626-squash` 定罪两颗＝坞宽 193（480 档）composer 权限/模型 trigger 文字列挤瘪 **w14（sw22）一字竖排**＋消息附件路径 chip **w14（sw112）`overflowWrap:anywhere` 折成竖列**；R619 floor 170 只保 min-content 不越盒⛔ 保不了文字可读。`r626-chain` 七级宽链证外层正常（坞 193→Root 149＝88%✓）＝账在**坞内控件**⛔ 在坞宽。
+- **修码（横向 compact＝竖向 R594 同族）**：`aiPanelFit.ts` 立 `AI_PANEL_COMPACT_W=220`（字据夹逼：193 必触・240/800 档 108px 正常⛔ 触）＋`fitAiPanelCompactW` 纯函数（量不到＝不触＝R591 顺序家法）；`AIPanel.tsx` 同一根 ResizeObserver 顺带量宽（⛔ 第二观察器）→ `data-workbench-ai-compact-w` 属性下发（⛔ prop 散子组件＝竖向账家法）；`ide.css` 一条规则收 trigger 文字（icon+chevron 独活・title/aria 全义在・先例＝R624 状态栏 @media 让位族）；消息 chip 改 composer 未发送 chip 同款 ellipsis 截尾（宽坞长路径同治）。
+- **真窗终验**：`r626-squash2` 480 档 bad **2→0**・shot 正形（模式行两枚纯图标钮）；`r626-cw` 四段＝1920 attr0/block・800 attr0/block・480 attr1/none・回 1920 attr0/block（⛔ 粘连误收）。
+- **800 路径一致性结案（登记⛔ 立案）**：经 480 的 1920→480→800 坞＝**240**＝窄档 userW 记忆 193 被 panel `min-width:240` 托底；直跳 1920→800（坞不关）＝**320**＝R625 绝对锁保形。两值皆合法（钳链＋CSS 地板自洽）＝⛔ 再追。
+- **验证**：vitest 全量＝`323 档/3944 案/0`；composer 门＝`复跑 PASS 49 / FAIL 0・rc=0`（首跑 [4] 后端切换 UIA「native option not found」FATAL＝**复跑 49/0 即绿＝flake 观察登记**：native select 弹层时序族・⛔ 归因本批（本批未碰 backend select））；tsc rc=0・vite build rc=0；**Y 系四新钉**（表 6 发・接线三字面・CSS+双锚计数・chip ellipsis 反向钉）＋C3 import 随动＝aiPanelFit.test 33/33。
+- **换代教训（两红现案现治）**：①r616 域计数钉拿裸子串 `data-workbench-ai-compact` split＝被 R626 `-w` 新钩**子串误爆**（5→6）→钉改精确字面 `compact="1"]`/`compact-w="1"]` 分列双计数＝⛔ 未来同族再误爆（教训＝与 R625 X2「裸 setSize( 吃注释」同形：**钉吃字面必须带闭合形**）。
+
 ## [R625] — 2026-12-01
 
 **比例锁漂移主案收口（用户拍「待拍事项按推荐方案进行」）＋待拍复核全录**

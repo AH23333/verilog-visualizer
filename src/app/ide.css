@@ -321,6 +321,10 @@
 [data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > button { position: absolute; bottom: 0; }
 [data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > [data-workbench-ai-send] { right: 0; }
 [data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > [data-workbench-ai-stop] { right: 74px; }
+/* R626/#15：窄坞横向让位（判据＝aiPanelFit fitAiPanelCompactW・坞宽<220）。
+   真窗字据 .tmpbuild/r626-squash.out.log：坞宽 193（480 档）composer 权限/模型 trigger
+   文字列挤瘪 14px（一字竖排观感）。收＝只留图标+chevron（aria-label/title 全义在）。 */
+[data-workbench-ai-compact-w="1"] [data-vv-trigger-label] { display: none; }
 /* R363：AI 栏真入口钮（去画布那头的活通道——死占位句下面一颗按钮都没有＝假面板）。 */
 .ide-aux-btn {
   display: flex;

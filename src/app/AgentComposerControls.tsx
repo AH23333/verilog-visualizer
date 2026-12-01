@@ -334,7 +334,7 @@ export function AgentComposerControls({
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canChangePermission ? 0.65 : 1, cursor: disabled || !canChangePermission ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-shield" style={{ fontSize: 12, flex: 'none' }} />
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {canChangePermission ? currentPermissionLabel : backend === 'aider' ? t('固定自动同意') : t('权限不适用')}
             </span>
             {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} />}
@@ -366,7 +366,7 @@ export function AgentComposerControls({
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canSwitchModel ? 0.65 : 1, cursor: disabled || !canSwitchModel ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} />
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelLabel}</span>
+            <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelLabel}</span>
             {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} />}
           </button>
           {openMenu === 'model' && (

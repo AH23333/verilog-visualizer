@@ -19,8 +19,10 @@ import { resolve } from 'node:path';
 import {
   AI_PANEL_COMPACT_CHAIN,
   AI_PANEL_COMPACT_H,
+  AI_PANEL_COMPACT_W,
   AI_PANEL_THREAD_MIN,
   AI_DOCK_FLOOR_W,
+  fitAiPanelCompactW,
   fitAiPanelVertical,
   fitAiDockWidth,
 } from '../../src/app/aiPanelFit';
@@ -166,7 +168,7 @@ describe('R594 C・反向（入口不减・锚名不动）', () => {
   });
 
   it('C3 真修的落点在源码里（⛔ 只在台账里宣布已修）', () => {
-    expect(panel).toMatch(/import \{ fitAiPanelVertical \} from '\.\/aiPanelFit';/);
+    expect(panel).toMatch(/import \{ fitAiPanelCompactW, fitAiPanelVertical \} from '\.\/aiPanelFit';/);
     expect(fitSrc).toContain('export function fitAiPanelVertical');
     expect(fitSrc).toContain('export const AI_PANEL_COMPACT_H');
   });
@@ -266,6 +268,36 @@ describe('R620/#57 扫幕死路字据钉：thread-select 的 minWidth 地板案�
   it('S2 挤瘪红仍开着（r620-sweep2 字据＝坞窄档 select 不可用形）⇒ 修向归 header 固有链让位（#57 立案），⛔ 拿 minWidth 硬顶', () => {
     expect(panel).toContain("'1 1 90px'");
     expect(panel).toContain('maxWidth: 118');
+  });
+});
+
+describe('R626 Y・坞内横向 compact（fitAiPanelCompactW＝220 阈值・composer/消息 chip 让位）', () => {
+  const root = resolve(__dirname, '../..');
+  const composer = readFileSync(resolve(root, 'src/app/AgentComposerControls.tsx'), 'utf8');
+  const css = readFileSync(resolve(root, 'src/app/ide.css'), 'utf8');
+  it('Y1 表（阈值字据＝真窗 r626-squash：坞 193 挤瘪必触发・240 正常⛔ 触发・量不到⛔ 闪一帧窄态）', () => {
+    expect(AI_PANEL_COMPACT_W).toBe(220);
+    expect(fitAiPanelCompactW(193)).toBe(true);
+    expect(fitAiPanelCompactW(219)).toBe(true);
+    expect(fitAiPanelCompactW(220)).toBe(false);
+    expect(fitAiPanelCompactW(240)).toBe(false);
+    expect(fitAiPanelCompactW(0)).toBe(false);
+    expect(fitAiPanelCompactW(-1)).toBe(false);
+  });
+  it('Y2 接线：同一根 RO 顺带量宽（⛔ 第二观察器）＋data 属性下发（⛔ prop 散进子组件＝竖向账同族家法）', () => {
+    expect(panel).toContain('const [dockW, setDockW] = useState(0);');
+    expect(panel).toContain('setDockW((v) => (Math.abs(v - w) > 1 ? w : v));');
+    expect(panel).toContain('data-workbench-ai-compact-w={wcompact ? \'1\' : \'0\'}');
+  });
+  it('Y3 让位形＝CSS 收文字（icon+chevron 独活・title 全义）・两 trigger 有锚', () => {
+    expect(css).toContain('[data-workbench-ai-compact-w="1"] [data-vv-trigger-label] { display: none; }');
+    expect((composer.match(/data-vv-trigger-label=""/g) ?? []).length).toBe(2);
+  });
+  it('Y4 消息路径 chip＝ellipsis 截尾形（正本＝composer 未发送 chip 同款・⛔ 留 anywhere 竖排残形）', () => {
+    const seg = panel.slice(panel.indexOf('data-workbench-ai-message-attachment'));
+    expect(seg.slice(0, 900)).toContain("textOverflow: 'ellipsis'");
+    expect(seg.slice(0, 900)).toContain("whiteSpace: 'nowrap'");
+    expect(seg.slice(0, 900)).not.toContain("overflowWrap: 'anywhere'");
   });
 });
 

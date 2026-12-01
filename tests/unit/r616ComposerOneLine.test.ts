@@ -35,8 +35,9 @@ describe('R616 A) CSS 让位腿（绝对脱流域五路）', () => {
     expect(css, 'max-height 帽 textarea 那发死形回来了').not.toContain('max-height: 30px');
     expect(css).not.toContain('[data-workbench-ai-composer] textarea');
   });
-  it('高窗不吃这条（compact 钩子只在 CSS 这一域消费＝R594 家法：只在有字据的档让位）', () => {
-    expect(css.split('data-workbench-ai-compact').length - 1).toBe(5);
+  it('高窗不吃这条（compact 钩子只在 CSS 这一域消费＝R594 家法：只在有字据的档让位。R626 注：横向 `-w` 新域单列计数——⛔ 拿裸子串混账＝本钉原 split 会被 `-w` 误爆）', () => {
+    expect(css.split('data-workbench-ai-compact="1"]').length - 1).toBe(5);
+    expect(css.split('data-workbench-ai-compact-w="1"]').length - 1).toBe(1);
   });
 });
 
