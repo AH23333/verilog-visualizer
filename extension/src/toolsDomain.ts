@@ -271,11 +271,13 @@ export function setCompileRunner(fn: (ctx: vscode.ExtensionContext, uri?: vscode
  *  等回执：ok:true 回 `{ok:true, payload}`；ok:false＝UNSUPPORTED（画布诚实拒，reason 透传，
  *  ⛔ 编一颗"不支持"了事）；没活画布＝NOT_FOUND；到帽没人回＝TOOL_TIMEOUT（⛔ 永久挂骗调用方）。 */
 async function simPushTool(tool: string, cmd: string, a: Record<string, unknown>): Promise<{ ok: boolean; payload: Record<string, unknown> }> {
-  // ① canvas 点名枚举（缺省＝两画布广播；类型闸只判 string——枚举在这里收口，与桌面同芯）。
+  // ① canvas 点名枚举（reset 缺省＝只投沙盒；其余五颗缺省＝两画布广播；类型闸只判 string——枚举在这里收口）。
   if (a.canvas !== undefined && a.canvas !== 'compile' && a.canvas !== 'sandbox') {
     throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${tool} 只认 compile/sandbox：${JSON.stringify(a.canvas)}`,
       '', 'canvas 要么不给（两画布广播——谁开着自己执行），要么 compile/sandbox 二选一');
   }
+  const effective = { ...a };
+  if (tool === 'sim.reset' && !Object.prototype.hasOwnProperty.call(a, 'canvas')) effective.canvas = 'sandbox';
   // ② sim.speed 的 ms 范围（必填/类型由通用闸把门——这里只收范围，与桌面同芯）。
   if (tool === 'sim.speed') {
     const ms = a.ms;
@@ -293,7 +295,7 @@ async function simPushTool(tool: string, cmd: string, a: Record<string, unknown>
   // X24：真广播（桌面 app.emit 同形）——全部注册画布各投一份，宿主零过滤（panel 侧 CanvasApp
   // 只吃 args.canvas==='sandbox'，doc 侧 SandboxCanvas 只吃 'compile'——前端自滤两壳同形）。
   // 回执单发即销账＝双画布双回执**先到者赢**（桌面同）；没活画布＝false→NOT_FOUND（ack.catch 已防僵尸等待者）。
-  const pushed = await pushToAllCanvases({ vvh: 'push', op: 'canvasCmd', cmd, id, args: { ...a } });
+  const pushed = await pushToAllCanvases({ vvh: 'push', op: 'canvasCmd', cmd, id, args: effective });
   if (!pushed) {
     ackP.catch(() => undefined);   // 这枪走 NOT_FOUND；等待者留给帽自清（⛔ 未处理拒绝噪声）
     throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${tool}：没有活画布可推（先开编译画布或 .djs 文档）`,
@@ -796,7 +798,7 @@ export function registerDomainTools(): void {
       try { raw = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...rel.split('/'))); }
       catch { return graphVerdictBranch(rel, 'NOT_FOUND', `读不到「${rel}」——路径按根相对给；res.listSandbox 可列真名`); }
       try {
-        return graphReadReply(rel, raw.byteLength, new TextDecoder().decode(raw), { expand: a.expand, include: a.include });
+        return graphReadReply(rel, raw.byteLength, new TextDecoder().decode(raw), { expand: a.expand, include: a.include, sha256: createHash('sha256').update(raw).digest('hex') });
       } catch (e) {
         if (e instanceof GraphTooLarge) throw new ToolError('TOO_LARGE', e.message, '', '图太大：用 dir 分批或先精简；帽值＝设计稿 §3.0（cells 20000／links 40000）');
         if (e instanceof GraphBadArgs) throw new ToolError('BAD_ARGS', e.message, '', 'expand/include 词表见 sys.describeTool graph.read 的卡');
@@ -1636,8 +1638,8 @@ registerTool({
 
   registerTool({
     id: 'sim.reset', title: '复位仿真',
-    description: '把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——不点名打给编译画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    description: '把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——显式 canvas=compile＝ok:false 诚实拒（UNSUPPORTED）。缺省只投沙盒；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT' } } },
     handler: async (_ctx, a) => simPushTool('sim.reset', 'simReset', a),
   });
 

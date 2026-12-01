@@ -15,6 +15,7 @@ import { diffLanguageOf } from './toolsFs';   // R503：回退卡 diff 预览的
 import { integrityDirHit, SCAN_CAP } from '../../shared/projectScan';
 import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
 import { KEEP_SNAPSHOTS, SNAP_DIR_SEGMENTS, SNAPSHOT_INDEX_NAME } from '../../shared/rollbackFacts';
+import { isFileAbsent } from '../../shared/fsReadState';
 
 export interface SnapshotVersion {
   seq: number; at: number; oldBytes: number; newBytes: number;
@@ -162,7 +163,10 @@ export async function restoreDiffPreview(root: vscode.Uri, rawRel: string, seq: 
   try { slotBytes = await vscode.workspace.fs.readFile(slot); } catch { return undefined; }
   let old: Uint8Array | null = null;
   const target = vscode.Uri.joinPath(root, ...rel.split('/').filter(Boolean));
-  try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+  try { old = await vscode.workspace.fs.readFile(target); } catch (e) {
+    if (!isFileAbsent(e)) return undefined;
+    old = null;
+  }
   const decoder = new TextDecoder('utf-8', { fatal: true });
   try {
     decoder.decode(slotBytes);

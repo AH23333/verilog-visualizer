@@ -82,6 +82,47 @@ async function toolError(p: Promise<unknown>): Promise<InstanceType<ToolErrorCla
   return e as InstanceType<ToolErrorClass>;
 }
 
+describe('sim.reset omitted-canvas routing', () => {
+  it('targets only sandbox when reset omits canvas, while unnamed step still broadcasts', async () => {
+    const { messages } = fakeCanvas(async () => ({ ok: true, payload: {} }));
+    expect(await executeTool(ctx, MCP_CALLER, 'sim.reset', {})).toEqual({ ok: true, payload: {} });
+    expect(messages[0]).toMatchObject({ cmd: 'simReset', args: { canvas: 'sandbox' } });
+    expect(await executeTool(ctx, MCP_CALLER, 'sim.step', {})).toEqual({ ok: true, payload: {} });
+    expect(messages[1]).toMatchObject({ cmd: 'simStep', args: {} });
+  });
+
+  it('keeps explicit compile refusal and rejects explicit null before delivery', async () => {
+    const { messages } = fakeCanvas(async () => ({
+      ok: false, payload: { reason: 'unsupported on compile canvas' },
+    }));
+    const e1 = await toolError(executeTool(ctx, MCP_CALLER, 'sim.reset', { canvas: 'compile' }));
+    expect(e1.code).toBe('UNSUPPORTED');
+    expect(messages[0]).toMatchObject({ cmd: 'simReset', args: { canvas: 'compile' } });
+    const e2 = await toolError(executeTool(ctx, MCP_CALLER, 'sim.reset', { canvas: null }));
+    expect(e2.code).toBe('BAD_ARGS');
+    expect(messages).toHaveLength(1);
+  });
+
+  it('returns NOT_FOUND when sandbox-only reset has no live canvas', async () => {
+    vi.useFakeTimers();
+    const e = await toolError(executeTool(ctx, MCP_CALLER, 'sim.reset', {}));
+    expect(e.code).toBe('NOT_FOUND');
+    vi.advanceTimersByTime(5000);
+    vi.useRealTimers();
+  });
+
+  it('publishes reset-specific default semantics without changing the shared canvas schema', async () => {
+    const { getTool } = await import('../../extension/src/toolRegistry');
+    const reset = getTool('sim.reset')!;
+    const step = getTool('sim.step')!;
+    const resetCanvas = reset.schema.properties.canvas as { description?: string };
+    const stepCanvas = step.schema.properties.canvas as { description?: string };
+    expect(reset.description).toContain('缺省只投沙盒');
+    expect(resetCanvas.description).toContain('缺省＝只投沙盒');
+    expect(stepCanvas.description).toContain('缺省＝两画布广播');
+  });
+});
+
 describe('p98 host.copyToSandbox MCP compile-canvas mode', () => {
   it('keeps one tool ledger and the existing write contract, with matching shell usage docs', async () => {
     const { getTool, listTools } = await import('../../extension/src/toolRegistry');

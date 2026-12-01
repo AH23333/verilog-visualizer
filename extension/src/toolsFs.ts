@@ -18,6 +18,7 @@ import { createVerilogFile, createSandboxFile, createFolder, refuseExcludedDirsR
 import { sanitizeNameInput } from './naming';
 import { detectLinkEscape, escapeWhy } from './linkEscape';   // R456 P0-①：真路径父链逃逸闸（对齐桌面 refuse_link_escape）
 import { t } from './i18n';   // approvalWhen 那句「目标在工程外」过翻译表（两档宿主同口径）
+import { isFileAbsent } from '../../shared/fsReadState';
 
 /** 在场与形态闸（桌面 fs 写族存在判镜像，2026-11-07 行为差扫查真修）：不在盘上＝NOT_FOUND 如实说。
  *  旧形三族下落全是谎——rename/move 折 BAD_REQUEST 念「目标占用/自环」（真因是不在盘上）、
@@ -388,7 +389,10 @@ export function registerFilesystemTools(): void {
       const root = projectRoot(ctx);
       const target = argUri(a.uri, root);
       let old: Uint8Array | null = null;
-      try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+      try { old = await vscode.workspace.fs.readFile(target); } catch (e) {
+        if (!isFileAbsent(e)) return undefined;
+        old = null;
+      }
       if (old !== null) {
         try { new TextDecoder('utf-8', { fatal: true }).decode(old); } catch { return undefined; }
       }
@@ -430,7 +434,10 @@ export function registerFilesystemTools(): void {
       const root = projectRoot(ctx);
       const target = argUri(a.uri, root);
       let old: Uint8Array | null = null;
-      try { old = await vscode.workspace.fs.readFile(target); } catch { old = null; }
+      try { old = await vscode.workspace.fs.readFile(target); } catch (e) {
+        if (!isFileAbsent(e)) return undefined;
+        old = null;
+      }
       if (old !== null) {
         try { new TextDecoder('utf-8', { fatal: true }).decode(old); } catch { return undefined; }
       }

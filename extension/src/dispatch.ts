@@ -19,6 +19,7 @@ import { uniqueName } from './naming';
 import { refuseExcludedDirsRel } from './examples';   // R515 M1：免卡导出臂的完整性目录闸（与 fs 写族同一颗主人）
 import { detectLinkEscape, escapeWhy } from './linkEscape';   // R515 M1：免卡导出臂的 junction 闸（写面判据，⇔ 桌面 save_export_at 的 refuse_link_escape）
 import { rootRel, isBindingTargetValue, SOURCE_READ_CAP_BYTES, walkProjectRels } from './verilogDomain';
+import type { WriteReview } from '../../shared/writeReview';
 import { VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
 import { capInfo } from '../../shared/projectScan';
 import { foldVVSettings, validateVVWrite, VV_SPECS, VV_WRITEABLE } from '../../shared/hostConfig';
@@ -120,6 +121,12 @@ export function broadcastConfigChanged(): void {
 /** `.verilogviz.json` 变了（手编/watcher 或 setBinding 写盘）→ 活画布重读绑定（R137 手改即生效）。 */
 export function broadcastBindingsChanged(): void {
   for (const w of sinks) void w.postMessage({ vvh: 'push', op: 'bindingsChanged' });
+}
+/** 写后审阅面只递事实；某扇画布关闭／投递失败不能改写已成功的工具结果，也不能挡住其余画布。 */
+export async function broadcastWriteReview(review: WriteReview): Promise<void> {
+  await Promise.all([...sinks].map(async (w) => {
+    try { await w.postMessage({ vvh: 'push', op: 'writeReview', event: review }); } catch { /* 单画布投递失败 */ }
+  }));
 }
 
 /* R344（用户硬尺②）：`broadcastAgentEvent`（agent 子进程流事件 → 画布）随扩展侧 agent 运行时整颗摘除——

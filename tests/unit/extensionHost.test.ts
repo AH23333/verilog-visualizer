@@ -3831,7 +3831,10 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(vscode.state.openedContents.slice(-2)).toEqual(['module top; endmodule\n', 'module top2; endmodule\n']);
     // 第二拍点头＝真落盘（回退网照留版，那是 handler 的事——这里只证「看了不拦点头」）
     expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe('module top2; endmodule\n');
-    // 惰性反钉：不点「查看改动」的那枪（直接允许）——diff 一次不算、档一颗不摊（⛔ 每枪先白读盘）
+    const reviewPushes = vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview');
+    expect(reviewPushes).toHaveLength(1);
+    expect(reviewPushes[0].event).toMatchObject({ tool: 'fs.writeTextFile', rel: 'top.v', old: 'module top; endmodule\n', new: 'module top2; endmodule\n' });
+    // 惰性反钉：不点「查看改动」的那枪（直接允许）——原生 diff 一次不算、档一颗不摊；写后审阅面另走静默广播。
     const before = { diffs: vscode.state.diffCalls.length, opened: vscode.state.openedContents.length };
     vscode.state.modalChoice = '允许';
     await executeTool(ctx(PROD) as never, agent, 'fs.writeTextFile', { uri: 'fresh.v', content: 'module f; endmodule\n' });
@@ -3854,6 +3857,159 @@ describe('统一调用层（toolRegistry 批次一）：单执行器 + 闸序 + 
     expect(vscode.state.openedContents.slice(-2)).toEqual(['module top; endmodule\n', 'module top; endmodule\n// tail\n']);
     // 第二拍点头＝真追加（既有内容一字不动、追加段接尾）
     expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe('module top; endmodule\n// tail\n');
+  });
+
+  it('R586 扩展写后审阅面：UI 覆写经既有工具事件广播，卡面键用真实回包 uri', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const out: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'top.v', content: 'module top2; endmodule\n' });
+    const pushes = vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview');
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0].event).toEqual({
+      traceId: expect.stringMatching(/^[0-9a-f]{8}$/), tool: 'fs.writeTextFile', rel: 'top.v', uri: out.uri,
+      old: 'module top; endmodule\n', new: 'module top2; endmodule\n',
+    });
+    expect(vscode.state.warnItems).toEqual([]);
+    expect(vscode.state.diffCalls).toEqual([]);
+  });
+
+  it('R586 扩展写后审阅面：append 的 new 是完整合并文，不是追加片段', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'module top; endmodule\n' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.appendTextFile', { uri: 'top.v', content: '// tail\n' });
+    const pushes = vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview');
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0].event).toMatchObject({
+      tool: 'fs.appendTextFile', rel: 'top.v', uri: 'D:/p/top.v',
+      old: 'module top; endmodule\n', new: 'module top; endmodule\n// tail\n',
+    });
+  });
+
+  it('R586 扩展写后审阅面：restoreSnapshot 用回包 path 与槽内容，旧文取当前盘', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.djs': 'B0' } });
+    const { writeWithSnapshotFs } = await import('../../extension/src/snapshots');
+    await writeWithSnapshotFs(vscode.Uri.file('D:/p/top.djs'), new TextEncoder().encode('B1'));
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    vscode.state.modalChoice = '允许';
+    const out: any = await executeTool(ctx(PROD) as never, { surface: 'rpc', subject: 'ui', interactive: true }, 'host.restoreSnapshot', { path: 'top.djs', seq: 1 });
+    const pushes = vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview');
+    expect(out.path).toBe('top.djs');
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0].event).toMatchObject({
+      tool: 'host.restoreSnapshot', rel: out.path, uri: 'D:/p/top.djs', old: 'B1', new: 'B0',
+    });
+    expect(vscode.state.warnItems).toHaveLength(1);
+    expect(vscode.state.diffCalls).toEqual([]);
+  });
+
+  it('R586 扩展写后审阅面：审批等待期间发生的真改动必须进旧文（批准后重算）', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'before\n' } });
+    const { executeTool } = await import('../../extension/src/toolRegistry');
+    const original = vscode.window.showWarningMessage;
+    (vscode.window as any).showWarningMessage = () => {
+      vscode.state.files.set(vscode.Uri.file('D:/p/top.v').path.toLowerCase(), new TextEncoder().encode('changed while waiting\n'));
+      return Promise.resolve('允许');
+    };
+    try {
+      await executeTool(ctx(PROD) as never, { surface: 'ui', subject: 'agent', interactive: false }, 'fs.writeTextFile', { uri: 'top.v', content: 'after\n' });
+    } finally {
+      (vscode.window as any).showWarningMessage = original;
+    }
+    const pushes = vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview');
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0].event).toMatchObject({ old: 'changed while waiting\n', new: 'after\n' });
+  });
+
+  it('R586 扩展写后审阅面：拒绝、新建与原地重写不产卡；预览异常不改写已批准写入', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'same\n' } });
+    const { executeTool, CALLER_UI, getTool } = await import('../../extension/src/toolRegistry');
+    const panel = vscode.state.panels[0];
+    const pushes = () => panel.messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview');
+    vscode.state.modalChoice = undefined;
+    await expect(executeTool(ctx(PROD) as never, { surface: 'ui', subject: 'agent', interactive: false }, 'fs.writeTextFile', { uri: 'top.v', content: 'denied\n' }))
+      .rejects.toThrow(/\[API_NOT_APPROVED\]/);
+    expect(pushes()).toHaveLength(0);
+    expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe('same\n');
+
+    await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'new.v', content: 'created\n' });
+    await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'top.v', content: 'same\n' });
+    expect(pushes()).toHaveLength(0);
+
+    const def = getTool('fs.writeTextFile')!;
+    const preview = def.diffPreview;
+    def.diffPreview = async () => { throw new Error('preview unavailable'); };
+    try {
+      const out: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'top.v', content: 'still written\n' });
+      expect(out.uri).toBe('D:/p/top.v');
+    } finally {
+      def.diffPreview = preview;
+    }
+    expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe('still written\n');
+    expect(pushes()).toHaveLength(0);
+  });
+
+  it('R586 扩展写后审阅面：预览后目标被删并重建＝真实写入成功但不发旧文审阅卡', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'before\n' } });
+    const { executeTool, CALLER_UI, getTool } = await import('../../extension/src/toolRegistry');
+    const def = getTool('fs.writeTextFile')!;
+    const preview = def.diffPreview!;
+    def.diffPreview = async (context: any, args: any) => {
+      const value = await preview(context, args);
+      vscode.state.files.delete(vscode.Uri.file('D:/p/top.v').path.toLowerCase());
+      return value;
+    };
+    try {
+      const out: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'top.v', content: 'recreated\n' });
+      expect(out.created).toBe(true);
+    } finally {
+      def.diffPreview = preview;
+    }
+    expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe('recreated\n');
+    expect(vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview')).toHaveLength(0);
+  });
+
+  it('R586 扩展写后审阅面：单侧超 UTF-8 字节帽不广播，但真实写入仍成功', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'old\n' } });
+    const { executeTool, CALLER_UI } = await import('../../extension/src/toolRegistry');
+    const { WRITE_REVIEW_SIZE_CAP } = await import('../../shared/writeReview');
+    const content = 'x'.repeat(WRITE_REVIEW_SIZE_CAP + 1);
+    const out: any = await executeTool(ctx(PROD) as never, CALLER_UI, 'fs.writeTextFile', { uri: 'top.v', content });
+    expect(out.bytes).toBe(WRITE_REVIEW_SIZE_CAP + 1);
+    expect(new TextDecoder().decode(vscode.state.files.get(vscode.Uri.file('D:/p/top.v').path.toLowerCase())!)).toBe(content);
+    expect(vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview')).toHaveLength(0);
+  });
+
+  it('R586 扩展写后审阅面：读不动与非 UTF-8 都造不出诚实旧文', async () => {
+    await boot({ folders: ['D:/p'], seed: { 'D:/p/top.v': 'old\n' } });
+    const { getTool } = await import('../../extension/src/toolRegistry');
+    const preview = getTool('fs.writeTextFile')!.diffPreview!;
+    vscode.state.failReads = ['top.v'];
+    expect(await preview(ctx(PROD) as never, { uri: 'top.v', content: 'new\n' })).toBeUndefined();
+    vscode.state.failReads = [];
+    vscode.state.files.set(vscode.Uri.file('D:/p/top.v').path.toLowerCase(), new Uint8Array([0xff, 0xfe]));
+    expect(await preview(ctx(PROD) as never, { uri: 'top.v', content: 'new\n' })).toBeUndefined();
+  });
+
+  it('R586 扩展写后审阅面：多画布广播不被同步抛错或异步拒绝挡住', async () => {
+    await boot({ folders: ['D:/p'] });
+    const { broadcastWriteReview, registerWebviewSink, unregisterWebviewSink } = await import('../../extension/src/dispatch');
+    const seen: any[] = [];
+    const badReject = { postMessage: () => Promise.reject(new Error('closed')) } as any;
+    const badThrow = { postMessage: () => { throw new Error('closed'); } } as any;
+    const good = { postMessage: (m: any) => { seen.push(m); return Promise.resolve(true); } } as any;
+    registerWebviewSink(badReject);
+    registerWebviewSink(badThrow);
+    registerWebviewSink(good);
+    const review = { traceId: 'tr-1', tool: 'fs.writeTextFile', rel: 'top.v', uri: 'D:/p/top.v', old: 'a\n', new: 'b\n' };
+    try {
+      await expect(broadcastWriteReview(review)).resolves.toBeUndefined();
+    } finally {
+      unregisterWebviewSink(badReject);
+      unregisterWebviewSink(badThrow);
+      unregisterWebviewSink(good);
+    }
+    expect(seen).toEqual([{ vvh: 'push', op: 'writeReview', event: review }]);
+    expect(vscode.state.panels[0].messageLog.filter((m: any) => m.vvh === 'push' && m.op === 'writeReview')).toHaveLength(1);
   });
 
   it('自检·HITL 防伪造：自报 interactive:true 的非 ui 身份⛔ 绕过审批（豁免=三条件齐验）', async () => {

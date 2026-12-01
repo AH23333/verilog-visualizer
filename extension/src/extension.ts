@@ -10,7 +10,7 @@
  */
 import * as vscode from 'vscode';
 import { writeWithSnapshotFs } from './snapshots';   // R280／#179
-import { broadcastConfigChanged, broadcastBindingsChanged, dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, vscodeFs } from './dispatch';
+import { broadcastConfigChanged, broadcastBindingsChanged, broadcastWriteReview, dispatchAndReply, projectRoot, registerWebviewSink, unregisterWebviewSink, vscodeFs } from './dispatch';
 import { clearActiveCanvas, pushToActiveCanvas, setActiveCanvas } from './activeCanvas';
 import { deliverCanvasAck } from './canvasAck';   // R502 A1：画布回执（sim.* 六颗回程路）的 panel 线递送口
 import { loadWebviewHtml, webviewRoots } from './webviewAssets';
@@ -427,8 +427,9 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   // 统一调用层联动：任何 fs.* 工具成功执行 ⇒ 有副作用的刷六树（命令层⛔ 再各自刷；广播在 handler 内）
-  context.subscriptions.push(onToolExecuted(({ toolId }) => {
+  context.subscriptions.push(onToolExecuted(({ toolId, review }) => {
     if ((loadApiContract().tools[toolId]?.sideEffects ?? 'none') !== 'none') refreshAllTrees();
+    if (review) void broadcastWriteReview(review);
   }));
 
   // 树的刷新时机（trees.ts 头注释承诺的那三条）：

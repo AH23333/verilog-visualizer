@@ -32,6 +32,7 @@ import { projectRoot } from './projectRootDomain';   // R434：同一颗根（�
 import * as os from 'os';   // argUriScoped 的灾难黑名单：主目录根现算
 import * as nodeFs from 'node:fs';   // argUriScopeOf 的 junction 半步：realpathSync（vscode.workspace.fs 无 realpath API）
 import { t } from './i18n';
+import { writeReviewOf, type WriteReview } from '../../shared/writeReview';
 
 export type ToolSurface = 'ui' | 'rpc' | 'mcp' | 'cli';
 
@@ -165,8 +166,8 @@ export function toolFailToast(what: string, e: unknown): void {
   void vscode.window.showErrorMessage(t('{what}失败：{err}', { what, err: toolErrText(e) }));
 }
 
-/** 工具成功执行后的宿主联动（extension.ts 订阅：sideEffects≠none ⇒ refreshAllTrees） */
-const toolExecuted = new vscode.EventEmitter<{ toolId: string; caller: ToolCaller; ms: number }>();
+/** 工具成功执行后的宿主联动（extension.ts 订阅：刷树＋把写后审阅面广播给已有工具卡）。 */
+const toolExecuted = new vscode.EventEmitter<{ toolId: string; caller: ToolCaller; ms: number; review?: WriteReview }>();
 export const onToolExecuted = toolExecuted.event;
 
 /** 一次调用一个号，且**只有这一处发**（R304／#197：桥那侧连信封都读不懂时也要留号——
@@ -434,6 +435,12 @@ export async function executeTool(
     }
     if (deny) return fail(deny.code, deny.msg, deny.note, deny.hint);
   }
+  // 写后审阅面的旧文必须在批准后、落笔前重取：人可以在审批等待期间改盘，不能拿点「查看改动」时的旧快照冒充。
+  // 预览失败只降级为无审阅面；它不属于工具执行失败，绝不能把一次成功写入改成错误回包。
+  let reviewPreview: ApprovalDiffPreview | undefined;
+  if (def.diffPreview) {
+    try { reviewPreview = await def.diffPreview(context, args); } catch { /* 无诚实预览＝无审阅面 */ }
+  }
   // C7（红队 2026-11-07 穿透⑦）扩展壳这半：sys.exec **先落账后执行**——本壳账走内存缓冲（30 行/5s），
   // 执行体死在半途（如已批 taskkill 掉宿主自己）时缓冲随进程一起没＝这一枪永远无账。预落一行并当场 flush，
   // ref=sys.exec.dispatch／ms=0（还没跑）；跑完那行照落，同 traceId 并读（⇔ 桌面 mcpserver.rs 预落/成功/失败三颗同形）。
@@ -474,10 +481,30 @@ export async function executeTool(
     const noteBits = [rollbackNoteOf(out), targetNoteOf(out, projectRoot(context).fsPath), userSha ? `sha256:${userSha.slice(0, 12)}` : '', typeof outsidePath === 'string' ? t('工程外：{path}', { path: outsidePath }) : '']
       .filter((b) => !!b);
     audit(approved ? 'approved' : 'auto', noteBits.length ? noteBits.join('；') : undefined);
+    let review: WriteReview | undefined;
+    if (reviewPreview && !reviewPreview.created) {
+      try {
+        const landed = out && typeof out === 'object' ? out as Record<string, unknown> : {};
+        const rel = id === 'host.restoreSnapshot' ? landed.path : undefined;
+        const landedUri = id === 'host.restoreSnapshot'
+          ? (typeof rel === 'string' && rel
+            ? vscode.Uri.joinPath(projectRoot(context), ...rel.split('/')).fsPath.replace(/\\/g, '/')
+            : undefined)
+          : landed.uri;
+        if (landed.created !== true && (typeof rel === 'string' || typeof landedUri === 'string')) {
+          const uri = String(landedUri);
+          review = writeReviewOf({
+            traceId, tool: id,
+            rel: typeof rel === 'string' ? rel : rootRel(projectRoot(context), argUri(uri)),
+            uri, old: reviewPreview.oldText, new: reviewPreview.newText,
+          }) ?? undefined;
+        }
+      } catch { /* 回包键／路径异常只让审阅面缺席，写入已成功 */ }
+    }
     if (typeof outsidePath === 'string') {
       void vscode.window.showInformationMessage(t('API 工具「{id}」已在工程外执行：{path}', { id, path: outsidePath }));
     }
-    toolExecuted.fire({ toolId: id, caller, ms: Date.now() - t0 });
+    toolExecuted.fire({ toolId: id, caller, ms: Date.now() - t0, review });
     return out;
   } catch (e) {
     audit('error', String(e instanceof Error ? e.message : e).slice(0, 200));
