@@ -547,9 +547,16 @@
     },
     {
       "id": "#236",
-      "state": "open",
+      "state": "closed",
       "title": "AI×部件家族端到端幕＋自主封装子件幕待跑（家族矩阵闸 7/7 已把引擎地基钉死＝Subcircuit/subcircuits 实锤；卡点＝模型额度：opencode vv-custom/glm-4.5-air 余额尽，APIError 重试五连）",
-      "owner": "额度恢复即跑 .tmpbuild/r629-comp-matrix.json（p101 solo・t0-t5 六幕：mux/寄存器/总线/封装压轴/比较）；幕败则按家族定修"
+      "owner": "额度恢复即跑 .tmpbuild/r629-comp-matrix.json（p101 solo・t0-t5 六幕：mux/寄存器/总线/封装压轴/比较）；幕败则按家族定修",
+      "closedIn": "R629"
+    },
+    {
+      "id": "#237",
+      "state": "open",
+      "title": "幕 H t5 定罪：eq=(a==4'd9) 编译产物里 1-bit 输出 sim.snapshot 两拍均回 \"1001\"（镜像 a 的值，⛔ 理论 1/0）——疑似 Eq/BusSlice 降门阵路输出 net 绑定错位或读数形混值；复现档＝.tmpbuild/vv-p101-proj/vv_r629_cmp/vv_r629_cmp_sandbox.djs",
+      "owner": "先离线复现（仿 r629-family-matrix-gate 造 cmp 夹具读 circuitJson devices 的 eq 位宽与 net），分辨引擎产图账 vs 仿真读数账再定修"
     }
   ]
 }

@@ -54,6 +54,7 @@ const EXEMPT: Record<string, string> = {
   'p101-ai-closure-real-gate': '真机活闸（P101 AI 头号闭环·真实模型驱动逐段取证：`编译成图 → 复制到沙盒 → 二次编辑 → graph.drc → sim.setInputs/step/readWave → 结果回 AI 对话`；真 exe＋真 opencode＋真模型＋真鼠标键盘，run 步骤带真点审批浮卡与独立 CDP 连接收割环，另有 provider 替身臂只作结构证明 ⛔ 冒充真实模型）：⛔ 跑批⛔ 真打模型（花钱且依赖供应商网关在不在），档头逐字写明「不进 run-all GATES」',
   'p110-doc-read-failure-real-gate': '真机活闸（R621·#110 文档读盘失败桌面腿：坏 UTF-8/缺席档⛔ 折成合法空图——docReadFailed 显式回执上屏＋假宿主演失败态＋DocApp 有人接；自含起屏幂等，跑批由人工/专项触发）',
   'r-ux-faces-live-gate': '真机活闸（R558 扫台三面真机起屏点验：真 Ctrl+, 开壳→真点键盘快捷键分类钮上屏＋判据读数／真右键统一树行弹 [data-context-menu]＋判据读数／真点 AI 坞钮一次＝状态翻面往返＋开态判据读数＋截图落 .tmpbuild/shots/live-*.png）：真 exe＋真 WebView2＋CDP 口＋幂等清建 uxfaces-proj——headless/CI 形⛔ 跑；档头逐字写明「不进 run-all GATES」',
+  'r629-family-matrix-gate': '真机活闸（R629 部件家族矩阵·⛔ 模型离线闸：vite dev(1629)＋Edge headless 页内直调 verilog.ts::compileVerilog 七判据〔门族/Mux/Dff/总线/算术/Eq/层级封装 subcircuits〕＝AI 幕断言词表的母本——要 vite dev＋Edge CDP 起在跑批外面；run-all 无此环境；档头逐字写明「不进 run-all GATES」',
 };
 
 describe('R292·跑批名册差集（-gate 形状的活闸要么在册、要么点名豁免）', () => {
