@@ -15,6 +15,7 @@
 - **定罪三连（皆＝快路假跳面，正确性级）**：① **meta 行恒 null**——接线把 `.verilogviz.json` 目录链喂 `bridgeReadSources`，但宿主规则核 `read_source_one` 的射程（`is_bridge_readable`：只认编译域源/部件/.djs，test 字据「notes.txt 射程外同尺」）根本不认 json ⇒ 落账与比对两侧恒 null＝**绑定表改动 digest 恒等＝假跳**（恰违背 R633 自己注释的初衷）。② **目录级链覆盖漏**——改走 `getAllBindings` 后只问入口一条链，而闭包 `bindingsFor` 是**每文件按自身目录链**取表（bindCache 逐目录）⇒ 深层目录层级表改动仍不可见。③ **账名小写化毁读盘清单**——`closureDigestPaths` 曾 `toLowerCase()` 行名，而该名单同时被当 digestDisk 的**读盘 paths**：大小写敏感 fs 上整批读崩＝两侧恒 null＝快路整体假跳（比①更狠）。
 - **修案**：接线改「源文件行 bridgeReadSources ＋ 闭包行目录去重逐颗 `getAllBindings(dir/_)` 快照伪行（名=bindings@dir，读不成=null）」——与全量路径吃**同一颗宿主 RPC 同一链语义**＝口径等价、假跳面清零；`closureDigestPaths` 保原始大小写（按小写键定序去重），大小写折叠归 `contentDigest` 的键；三处注释随账（shared/autoRecompile/接线）。审查另两问自证**非洞**：落账 promise 晚到覆盖＝最坏多跑一轮全量（保守向）；sig 未变支不落账＝读失败偶发时退化旧形多跑（保守向）。
 - **围栏**：r633 册账名格换代（大小写保形断言）＋新格**源码钉**（旧 meta 链接线形必须消失・逐目录 getAllBindings 必须在）9/9・autoRecompile 旧册 9 格原样过。
+- **定罪④（审查续刀＝落账竞态）**：全量后 `void digestDisk(lastPaths)` 异步落账——若下一拍的全量先落地、上一拍的旧回包**晚到覆盖**（旧 digest 配新账名＝账体错位），下拍快路必差＝白跑全量（保守向但可修）：加 `ledgerSeq` 轮次牌，回包只对最新轮有效。新格以「有牌＝拍3 命中零重算／无牌＝白跑第 3 枪」构成判别力（首版断言拍数写反，红一次后按逐拍精算修正——㉟ 教训自证）。
 - **验证**：两壳 tsc 0・vitest 全量见提交注・`vite build` ✓。真窗幕未跑（同 R633 纪律：digest 语义单测真跑＋源码钉；绑定改动→自动重编译的端到端一屏留行为批）。
 - **死路账新增**：㊱ **给快路加"隐藏输入行"前先查宿主射程**——readSources 只认源码/部件/.djs 三族，meta/配置类文件恒读不到（恒 null 的账行比没账更坏：它假装在保护）。
 

@@ -134,6 +134,31 @@ describe('autoRecompile 快路闸（R633）', () => {
     h.dispose();
   });
 
+  it('R635 轮次牌：晚到的旧落账回包⛔ 污染新账（旧 digest 配新账名＝白跑一拍）', async () => {
+    let releaseStale!: (d: string) => void;
+    const stale = new Promise<string>((r) => { releaseStale = r; });
+    let n = 0;
+    const deps = {
+      isOn: async () => true,
+      isCompiling: () => false,
+      recompute: vi.fn(async () => mkJob(`c${++n}`)),          // 每拍内容都变＝每拍都落账
+      push: vi.fn(),
+      digestDisk: vi.fn<(p: string[]) => Promise<string | null>>().mockReturnValueOnce(stale).mockResolvedValue('FRESH'),
+    };
+    const h = createAutoRecompile(deps);
+    h.tick();
+    await vi.advanceTimersByTimeAsync(300);                     // 拍1：全量＋落账 A 悬空
+    h.tick();
+    await vi.advanceTimersByTimeAsync(300);                     // 拍2：账没立成→全量＋落账 B＝FRESH 落地
+    releaseStale('STALE');                                     // 拍1 的旧回包现在才到
+    await vi.advanceTimersByTimeAsync(0);
+    h.tick();
+    await vi.advanceTimersByTimeAsync(300);                     // 拍3：快路比对 FRESH vs 账 FRESH＝命中零重算
+    expect(deps.recompute).toHaveBeenCalledTimes(2);            // 有牌＝账体保 FRESH，拍3 命中；无牌＝STALE 覆盖，拍3 变白跑第 3 枪
+    expect(deps.push).toHaveBeenCalledTimes(2);
+    h.dispose();
+  });
+
   it('快路在闸后：isCompiling 为真时 digest 再稳也不跑快路；开关关着＝digestDisk 零调用', async () => {
     const deps = {
       isOn: async () => true,

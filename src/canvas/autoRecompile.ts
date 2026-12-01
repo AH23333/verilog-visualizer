@@ -54,6 +54,7 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
   let lastSig: string | null = null;
   let lastPaths: string[] | null = null;   // R633：快路账名（上张闭包 files∪refs∪entry）
   let lastDigest: string | null = null;    // 同名册的上回盘快照 digest（null＝没账，首拍必全量）
+  let ledgerSeq = 0;                       // R635：落账轮次牌（异步回包只对最新轮有效）
   let disposed = false;
 
   const run = async (): Promise<void> => {
@@ -90,8 +91,9 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
       // 两口径恒差）。异步补账不堵 push；读不成＝null＝下拍保守走全量。
       if (deps.digestDisk) {
         lastPaths = closureDigestPaths(job);
+        const seq = ++ledgerSeq;   // R635 轮次牌：晚到的旧落账作废——旧 digest 配新账名＝账体错位
         void deps.digestDisk(lastPaths).then(
-          (d) => { if (!disposed) lastDigest = d; },
+          (d) => { if (!disposed && seq === ledgerSeq) lastDigest = d; },
           () => { /* 落账炸＝留旧账：内容真变了下拍快路必差走全量；没变少跑一轮无害 */ },
         );
       }
