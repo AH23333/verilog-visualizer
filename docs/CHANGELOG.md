@@ -9,6 +9,14 @@
 
 ---
 
+## [R647] — 2026-12-01
+
+- **起手与选题**：HEAD `cc334b9`（R646 交账）・令「继续深度审查」→ timer 泄漏面：src 全仓 setInterval 13 颗＋setTimeout 48 颗逐个配对清点。
+- **setInterval 13/13 全配对**：Canvas valueLabelTimer 入 valueTimers.current 数组（displayOn 可多次跑＝cleanup L972 循环保清）✓ FsmTableModal/IOPanel/WaveformPanel/heartbeat 各 effect return 清 ✓ Home/IdeShell/TitleBar poll 双闸（自清＋kill 帽＋unmount 三手）✓。
+- **setTimeout 48 颗逐颗**：39 颗有 handle 配对（journalTimerRef/autoSaveTimerRef/vsTimer/decoTimer/markTimer/keyTimer/drcTimer/errTimer/openSaveTimer/kill/buildTimer/p 记账族⋯⋰ IdeShell L1290 unmount 大清扫行逐把手在列）✓；**无 handle 散弹逐颗自证**——IdeShell nudge 四拍（rAF×2＋500/1500/3000 resize 补拍）＝卸载后残拍只多放一圈空 resize（监听者已随卸载摘净・aiNudgeRef 随组件重建归零）⛔ 无假稳态通道；SandboxCanvas 菜单回调零延时/zoomToFit 微拍＝DOM 随弃 no-op；**revokeObjectURL×2 的 1000ms＝回收拍本体**（⛔ 不清＝blob 才是真泄漏）✓；settleFit 链＝disposed 闸＋fitsLeft 有限递减双保险 ✓；AIPanel 双 timer＝L908-946 五臂清全 ✓。
+- **定罪零**：本面全绿入账（与 R641 事件监听批同形——差异逐颗自证，⛔ 制造改动）。
+- **验证**：零改动免全量链（基线 334 册 4014/4014・cargo 571/0/1 在账）。
+
 ## [R646] — 2026-12-01
 
 - **起手与选题**：HEAD `7fa1131`（R645 交账）・令「继续深度审查」→ 换两新面：ReDoS 残余（R543 批后现状）＋原型污染面。
