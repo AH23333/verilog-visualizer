@@ -97,7 +97,7 @@ async function writeBinding(data: BindingData, name: string, value: string | nul
   try { text = (await bridgeReadAnyText(data.metaPath)).content; } catch { /* 表不在＝从空对象起 */ }
   let obj: Record<string, unknown>;
   // R643：BOM 剥除（jsonc.ts:85 正本纪律）——记事本存过的绑定表被谎报「不是合法 JSON」⛔（表在且合法）。
-  try { obj = JSON.parse(text.replace(/^﻿/, '')) as Record<string, unknown>; } catch { throw new Error(t('绑定配置不是合法 JSON，先修好再改：{path}', { path: data.metaPath })); }
+  try { obj = JSON.parse(text.replace(/^\uFEFF/, '')) as Record<string, unknown>; } catch { throw new Error(t('绑定配置不是合法 JSON，先修好再改：{path}', { path: data.metaPath })); }
   const bindings = (obj.bindings && typeof obj.bindings === 'object' ? obj.bindings : {}) as Record<string, unknown>;
   delete bindings[`${data.docRel}::${name}`];
   delete bindings[name];
