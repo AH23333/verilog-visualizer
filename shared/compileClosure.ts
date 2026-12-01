@@ -259,3 +259,30 @@ export function closureSignature(job: CompileJob): string {
   for (const a of job.bindingAnchors ?? []) { feed('\u0005'); feed(`${a.file}:${a.line ?? ''}`); }
   return `${job.files.length}:${h >>> 0}`;
 }
+
+/** R633／快路账名：digest 覆盖的名册（files∪refs∪entry，小写定序——Set 生成序不稳＝假差）。 */
+export function closureDigestPaths(job: CompileJob): string[] {
+  const set = new Set<string>();
+  for (const f of job.files) set.add(f.name.toLowerCase());
+  for (const r of job.bindingRefs ?? []) set.add(r.toLowerCase());
+  set.add(job.entryName.toLowerCase());
+  return [...set].sort();
+}
+
+/**
+ * 快路指纹（R633）：对「名→盘上正文」快照滚定长码——桌面壳 autoRecompile 拿它判
+ * 「盘没动」（不相干保存＝零重算：materialize／bindings 链／parse 全跳过）。
+ * 口径＝内容（⛔ mtime：touch/时钟漂移/平台差全绕开）；读不到（删了/移了/没这条 meta）
+ * ＝ null 进账——null↔有值的翻转本身带版本信息，⛔ 把"读不到"折成"没变"。
+ * ⚠ 它是**优化闸不是正确性闸**：全量的出口仍由 closureSignature 指纹把门；快路只在
+ * digest 覆盖字节全同时跳过——这些字节正是决定 sig 的输入，误跳不可能。
+ */
+export function contentDigest(entries: Array<{ name: string; content: string | null }>): string {
+  let h = 5381;
+  const feed = (s: string): void => {
+    for (let i = 0; i < s.length; i++) h = (((h << 5) + h) ^ s.charCodeAt(i)) | 0;
+  };
+  const sorted = [...entries].sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0));
+  for (const e of sorted) { feed(e.name.toLowerCase()); feed('\u0000'); feed(e.content ?? '\u0007missing'); feed('\u0001'); }
+  return `${sorted.length}:${h >>> 0}`;
+}

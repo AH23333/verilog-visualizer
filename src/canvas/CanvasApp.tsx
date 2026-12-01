@@ -25,6 +25,7 @@ import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二�
 import { onCanvasCmd } from '../app/ideBus';   // R401／I4：命令面板业务颗的接收缝
 import { onFsTick } from '../app/externalChange';   // ⑧-2：watch 拍广播（fsChanged 单腿的 webview 内总线）
 import { createAutoRecompile, type AutoRecompileHandle } from './autoRecompile';   // ⑧-2：保存→自动重编译的闸
+import { contentDigest } from '../../shared/compileClosure';   // R633：快路指纹（digestDisk 接线用）
 import { useHostCompile, type CompileJob } from './useHostCompile';
 import { settingsStore } from '../store/settingsStore';
 import { buildViewJson } from '../lib/verilog';
@@ -200,6 +201,23 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         return compileSourceViaBridge(selfSrc, cfg).catch(() => null);
       },
       push: (job) => runCompileJob(job, selfSrc),
+      // R633 快路：闭包账名＋**目录祖先链的 .verilogviz.json**（绑定表是闭包的隐藏输入——
+      // 桌面 fsChanged 广播不带路径，meta 改动只能进 digest 才不会被误跳）一枪批量读滚内容
+      // digest；读不到＝null 进账（出现/消失本身就是差）。整批炸＝回 null＝下拍走全量。
+      digestDisk: async (paths) => {
+        const want = new Set(paths);
+        for (const p of paths) {
+          let dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+          for (;;) {
+            want.add(dir ? `${dir}/.verilogviz.json` : '.verilogviz.json');
+            if (!dir) break;
+            dir = dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : '';
+          }
+        }
+        const got = await bridgeReadSources([...want]).catch(() => null);
+        if (!got) return null;
+        return contentDigest([...want].map((name) => ({ name, content: got.get(name) ?? null })));
+      },
     });
     autoRecompileRef.current = handle;
     const off = onFsTick(() => handle.tick());

@@ -8,10 +8,12 @@
 //   3. 开关关闭时零触发 —— 每拍**现读** autoRecompile（R242/#174 口径：⛔ 拿旧快照当真值）。
 // 第四道＝指纹闸：fsChanged 推送不带路径（externalChange.ts 注释在案），无法像扩展壳那样问
 // 「保存的文件 ∈ 闭包∪refs」——唯一诚实的替身是**重算闭包比内容**：没变 ⇒ 不相干保存，⛔ 起编译。
+// R633 在其前加**内容 digest 快路**（digestDisk 注入）：账名行盘快照与上轮全同时连重算都省——
+// 判据仍是内容字节（⛔ mtime），失灵自动落回上面的重算替身，正确性面零增减。
 //
 // 纯逻辑抽在这颗（依赖全注入）＝三闸可单测真跑（tests/unit/autoRecompile.test.ts），⛔ 靠真机碰运气。
 import type { CompileJob } from '../../shared/compileClosure';
-import { closureSignature } from '../../shared/compileClosure';   // X17（20 号档）：指纹主人搬进 shared（两壳共主）——这里经原路 re-export，既有 import 面（tests/unit/autoRecompile.test.ts 那格）零动
+import { closureSignature, closureDigestPaths } from '../../shared/compileClosure';   // X17（20 号档）：指纹主人搬进 shared（两壳共主）——这里经原路 re-export，既有 import 面（tests/unit/autoRecompile.test.ts 那格）零动
 
 export { closureSignature };   // 台架/桌面侧既有 import 路径不变（主人在 shared/compileClosure.ts）
 
@@ -26,6 +28,12 @@ export interface AutoRecompileDeps {
   push: (job: CompileJob) => void;
   /** 节流窗：与 IdeShell 清单那腿同拍 300ms（宿主 watcher 那头还有 400ms 合并窗） */
   delayMs?: number;
+  /**
+   * R633 快路：按点名行读盘滚内容 digest（行＝上张闭包 files∪refs∪entry＋接线侧自补的
+   * 绑定表链——这颗闸只管比对）。整批不成回 null＝快路失灵回全量（⛔ 假跳）。
+   * 缺席＝旧形逐拍照全量（存量调用面/测试零漂移）。
+   */
+  digestDisk?: (paths: string[]) => Promise<string | null>;
 }
 
 export interface AutoRecompileHandle {
@@ -43,6 +51,8 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
   let pending = false;          // in-flight 期间又来的拍：run 落沿并跑
   let waitingCompile = false;   // 闸2 攒着：编译中 bail 的那一拍，交 onCompileEnd 接手（⛔ 自食——finally 再 run 会转圈）
   let lastSig: string | null = null;
+  let lastPaths: string[] | null = null;   // R633：快路账名（上张闭包 files∪refs∪entry）
+  let lastDigest: string | null = null;    // 同名册的上回盘快照 digest（null＝没账，首拍必全量）
   let disposed = false;
 
   const run = async (): Promise<void> => {
@@ -55,6 +65,15 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
       if (disposed) return;
       if (deps.isCompiling()) { waitingCompile = true; return; }   // 闸2：不叠加，攒给落沿
       waitingCompile = false;
+      // R633 快路（桌面腿补平扩展壳的路径射程闸）：上张账名的盘快照与 digest 逐字节全同
+      // ＝不相干保存——materialize／bindings 链／闭包 parse 整段零跑。误跳不可能：
+      // digest 覆盖的正是决定闭包内容的全部字节（含绑定表链，接线侧补进行里）。
+      // 快路自身失灵（digestDisk 缺席／账没立／回 null）＝落回全量旧形，⛔ 当"没变"用。
+      if (deps.digestDisk && lastPaths && lastDigest !== null) {
+        const d = await deps.digestDisk(lastPaths);
+        if (disposed) return;
+        if (d !== null && d === lastDigest) return;   // 命中＝零重算零 push（⛔ 动 lastSig）
+      }
       const job = await deps.recompute();
       if (disposed || !job) return;
       const sig = closureSignature(job);
@@ -65,6 +84,16 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
       // （重算幂等、指纹未消费 ⇒ 这一拍的保存不丢，只是等编译落沿再走）。
       if (deps.isCompiling()) { waitingCompile = true; return; }
       lastSig = sig;
+      // R633 落账：账名＝这张闭包 files∪refs∪entry，digest＝**走 digestDisk 同一读路**现读
+      // 盘快照（快路比对与落账比对必须同函数同行集——⛔ 拿 job 正文滚另份 digest，meta 链会
+      // 两口径恒差）。异步补账不堵 push；读不成＝null＝下拍保守走全量。
+      if (deps.digestDisk) {
+        lastPaths = closureDigestPaths(job);
+        void deps.digestDisk(lastPaths).then(
+          (d) => { if (!disposed) lastDigest = d; },
+          () => { /* 落账炸＝留旧账：内容真变了下拍快路必差走全量；没变少跑一轮无害 */ },
+        );
+      }
       deps.push(job);
     } finally {
       running = false;
