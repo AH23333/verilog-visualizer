@@ -9,6 +9,14 @@
 
 ---
 
+## [R651] — 2026-12-01
+
+- **起手与选题**：HEAD `769fc44`（R650 交账）・令「继续自主运行」→ 两小面合并审查批：RegExp 注入面＋代理对截断面。
+- **RegExp 注入面（43 hit→0 定罪）**：生产臂逐颗过——gotoDefinition L74（`\$&` 全尺转义＋空词早退）✓ renameCrossFile escRe ✓ signatureHelp escapeRe ✓ trees L66 转义 ✓ windowOpenMode/editorSettings esc(key) ✓ searchGlobs 自拼 glob 翻译器 ✓ verilogParseLite 常规模板形 ✓ searchReplace L25＝**用户明示正则模式**功能（try 接 SyntaxError 诚实降级在册）✓ toolsDomain L2251 同款（R543 帽 512＋逐行已在册）。tests 32 颗＝测试台自喂⛔ 病位。
+- **代理对截断面（81 hit→0 定罪）**：身份消费臂逐颗定源——sandboxVerilog L108 `c.id.slice(0,4)` 进 .v 网表名＝Joint uuid（hex ASCII）⛔ 非 BMP 可能 ✓；L132 celltype.slice(0,12) 进注释 ✓；余 78 颗＝错误消息帽（`String(e).slice(0,160)` 系——dangling surrogate 最坏＝一个 \uFFFD 显示角标・⛔ 回流比较/落盘通道）＋数组计数截（`.slice(0,3)` 与字符边界无关）＋会话 rename L1763 帽＝提示文案截（真 title 走 onRename 原值 L1453⛔ 吃截形）✓。
+- **账面结论**：两面零定罪，产品码 ⛔ 改动。
+- **验证**：零改动免全量链（基线 335 册 4020/4020・cargo 571/0/1 在账）。
+
 ## [R650] — 2026-12-01
 
 - **起手与选题**：HEAD `f0518e9`（R649 交账）・令「继续深度审查」→ NaN/非有限数传播面（R639 位宽族同血统的**取数尺**补漏——R639 修算术不修入参域）。
