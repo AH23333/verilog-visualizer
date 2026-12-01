@@ -9,6 +9,11 @@
       "expect": { "present": false, "narrowed": false, "rejectCount": 0, "defaultsIntact": true }
     },
     {
+      "name": "R644：带 BOM 的合法空档＝与空档同判（记事本存的 api.json⛔ 折成「解析失败」——双壳 from_str 剥 BOM 对账正件）",
+      "overlayText": "﻿{}",
+      "expect": { "present": true, "narrowed": false, "rejectCount": 0, "defaultsIntact": true }
+    },
+    {
       "name": "空档 `{}`＝在场但⛔ 改任何生效字段（#122 那颗正件：旧写法在这里报 narrowed=true）",
       "overlayText": "{}",
       "expect": { "present": true, "narrowed": false, "rejectCount": 0, "defaultsIntact": true }

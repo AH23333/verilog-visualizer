@@ -150,7 +150,9 @@ pub fn canon_contract(c: &Value) -> String {
 /// 把一份工程覆盖档折进默认账。`raw`＝文件原文；`None`＝那份档⛔ 在场（静默常态）。
 pub fn fold_api_overlay(raw: Option<&str>) -> Fold {
     let d = defaults();
-    let Some(text) = raw else { return Fold::untouched(&d, Vec::new(), false) };
+    // R644：BOM 剥除＝本档 fold_api_grants L754 正例同形＋JS shared/apiOverlay.ts（R643）双壳
+    // 对齐——带 BOM 的 api.json 旧形桌面闸「沿用默认账」而扩展壳已能折入＝两壳权限集分岔。
+    let Some(text) = raw.map(|t| t.strip_prefix('\u{feff}').unwrap_or(t)) else { return Fold::untouched(&d, Vec::new(), false) };
     let Ok(proj) = serde_json::from_str::<Value>(text) else {
         return Fold::untouched(&d, vec!["api.json 解析失败：沿用默认账".to_string()], true);
     };

@@ -9,6 +9,15 @@
 
 ---
 
+## [R644] — 2026-12-01
+
+- **起手与选题**：HEAD `5be674f`（R643 交账）・令「继续找 bug 修复」→ R643 镜像对账：Rust 侧盘读 from_str 裸形清点（protocol.rs 2421/2445/2490＋gates.rs 154/756/1135）。
+- **定罪（双壳分岔・两文件）**：①`gates.rs::fold_api_overlay` L154 裸 from_str——**本档 fold_api_grants L754 正例早已 `strip_prefix('\u{feff}')`**，同档两函数两张嘴＝带 BOM 的 api.json 桌面闸「沿用默认账」（权限集退到默认）而扩展壳（R643 已修）成功折入＝**同一份档两壳各说各话**（契约分岔，R540 双壳同语义红线病形）；②`protocol.rs::check_config_text_at` 四臂（api/grants/meta/project）吃带 BOM 正文——2421 ineffective 判、2445 层表「坏 JSON」红、2490 声明档红＝运行期已剥而红线臂不剥＝**同一份档编辑器与运行期两张嘴**（编辑器对用户说谎）。grants 臂经 fold_api_grants 本就正形，入口统一剥后同尺无损。
+- **修形**：gates.rs overlay 臂＝L754 正例同形；protocol.rs 臂入口剥一次（本档 2005/5315/5649/5927 同族形）。
+- **夹具对账正件**：`shared/apiOverlayFixtures.json` 加「带 BOM 合法空档＝与空档同判」一案（两壳吃同一张表＝改一边不改另一边各红一头——TS apiOverlay 12/12・cargo api_overlay 1/1 先绿，全量后双壳入账）。
+- **豁免自证**：include_str!/FIXTURES 常量面 8 处＝编译期档内正文（无 BOM 源）⛔ 病位。
+- **验证**：tsc 0・vitest **334 册 4014/4014**・`vite build` 1m7s・**cargo 571/0/1**（基线逐字吻合）。
+
 ## [R643] — 2026-12-01
 
 - **起手与选题**：HEAD `baac9e2`（R642 交账）・令「继续找 bug 修复」→ R642 顺藤回扫全仓 **62 颗不剥 BOM 的 JSON.parse**（localStorage/自产串面逐个豁免后，盘读面剩七颗）。

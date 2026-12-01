@@ -2409,6 +2409,10 @@ pub(crate) fn reveal_in_os_mcp(root: &Path, rel: &str) -> Result<Value, String> 
 pub(crate) fn check_config_text_at(root: &Path, args: &Value) -> Result<Value, String> {
     let rel = api_rel(arg_str(args, "path", "checkConfigText")?)?;
     let text = arg_str(args, "text", "checkConfigText")?;
+    // R644：入口剥一次 BOM（本仓 2005/5315/5649/5927 同形）——四臂的 from_str／fold 判据
+    // 与运行期读盘（fold_api_overlay 已剥＋apiGrants 正例）同尺；编辑器红线⛔ 对带 BOM 的
+    // 合法档报「坏 JSON」而运行期其实已折入＝同一份档两张嘴。
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     // 域界交回唯一主人 `config_doc_kind`（R415 自我纠正：首版在这两处各写一遍"末段匹配"，
     // 于是 `sub/.vv/api.json` 也算配置档——可运行期只 join 工程根那一份，对它折一次＝报的是
     // 另一颗档的话，红线本身是假告警）。
