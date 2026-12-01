@@ -9,6 +9,14 @@
 
 ---
 
+## [R654] — 2026-12-01
+
+- **起手与选题**：HEAD `9001691`（R653 交账）・续「自主运行」令 → 合成钉名面：djsVerilog 的 `ident()` 是多对一映射（「进位」「借位」同归 `__`・"a-b"≡"a_b"），审其碰撞后果。
+- **定罪（重）**：两颗不同 root 落同名 → wireDecls `declared.has(nm)` 跳第二颗声明 → body 双 assign 同名＝**合成网表静默短路假拓扑**（⛔ 编译期也不报）。中文线名＝本画布常态，射程实。
+- **修**：`uniqName` 唯一化名册主人（碰撞追加 `_2/_3`・**无碰撞逐字不变＝金母零回归**）接进 nameGroup/links/fallback 三臂；中途误写的二道闸 `nameSeen` pass 主动删（单主人不留半截）。跨档 celltype 同 ident＝compile 真跑报错＝诚实脸豁免在册未动。
+- **册**：r638 册 +3 格（无碰撞金母・进位/借位双 wire 不同名＋双 assign 不同名・线名恰撞兜底 `net_1` 让位 `net_1_2`）。**过程字据（册设计锅两次）**：首跑 3 红＝非修错，探针 `.tmpbuild/r654-probe.ts` 打真形：①ANSI 头＝`input  clk,` 逗号结尾（断言尺错）；②IO 钉名先占吃同 root 线名＝Constant→Output 直连形打不到 wire 病灶，须挂独立 root（Constant→And 输入形）。
+- **验证**：两壳 tsc 0・vitest **335 册 4023/4023**（净+3）・`vite build` 77s✓（Rust ⛔ 涉＝R638 镜像裁决 JS 单壳在案）。
+
 ## [R653] — 2026-12-01
 
 - **起手与选题**：HEAD `29584f1`（R652 交账）・令「自主运行到 20:45」→ postMessage 信任边界：src 8 颗 `addEventListener('message')` 逐颗判形。

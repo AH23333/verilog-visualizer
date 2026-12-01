@@ -162,6 +162,17 @@ export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): 
     const r = u.find(k);
     rootBits.set(r, Math.max(rootBits.get(r) || 1, b));
   }
+  // R654：ident 是**多对一**映射（「进位」「借位」同归 "__"、"a-b"≡"a_b"）——两颗不同 root
+  // 落同名后 decl 腿（declared 跳）只声明一次，body 却对同名双驱动＝合成网表**静默短路**
+  // （假拓扑・⛔ 编译期也不报——比谎报错更毒）。钉名唯一化名册：碰撞追加 _2/_3（无碰撞
+  // 逐字不变＝金母零回归；中文线名是本画布常态，这颗不是边角）。
+  const usedNames = new Set<string>();
+  const uniqName = (base: string): string => {
+    let s = base;
+    for (let k = 2; usedNames.has(s); k++) s = `${base}_${k}`;
+    usedNames.add(s);
+    return s;
+  };
   const sortedIO = (arr: DjsCell[]) => [...arr].sort((a, b) =>
     ((Number(a.order) || 0) - (Number(b.order) || 0)) ||
     ((a.position?.y || 0) - (b.position?.y || 0)) ||
@@ -173,16 +184,16 @@ export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): 
   const nameGroup = (c: DjsCell, port: string, nm: string) => {
     if (!c.id) return;
     const r = u.find(keyOf(String(c.id), port));
-    if (!rootName.has(r)) rootName.set(r, ident(nm));
+    if (!rootName.has(r)) rootName.set(r, uniqName(ident(nm)));
   };
   for (const c of orderedInputs) nameGroup(c, 'out', pinName(c, `in${++autoIn}`));
   for (const c of orderedOutputs) nameGroup(c, 'in', pinName(c, `out${++autoOut}`));
   for (const lk of links) {
     if (!lk.netname || !lk.source?.id || !lk.source.port) continue;
     const r = u.find(keyOf(lk.source.id, lk.source.port));
-    if (!rootName.has(r)) rootName.set(r, ident(String(lk.netname)));
+    if (!rootName.has(r)) rootName.set(r, uniqName(ident(String(lk.netname))));
   }
-  for (const r of rootBits.keys()) if (!rootName.has(r)) rootName.set(r, `net_${++autoNet}`);
+  for (const r of rootBits.keys()) if (!rootName.has(r)) rootName.set(r, uniqName(`net_${++autoNet}`));
 
   const netNameOfPort = (id: string | undefined, port: string): string | null => {
     if (!id) return null;

@@ -57,4 +57,48 @@ describe('djsToVerilog R638 修复面', () => {
     ] as never, 'top');
     expect(r.errors.length + r.verilog.length).toBeGreaterThan(0);   // 诚实错误脸，⛔ TypeError
   });
+
+  // ===== R654：ident 多对一碰撞＝合成静默短路（钉名唯一化面） =====
+  it('R654 无碰撞＝逐字不变（金母零回归形・探针真形对账）', () => {
+    const r = djsToVerilog([
+      { id: 'i1', type: 'Input', net: 'clk' },
+      { id: 'L', isLink: true, source: { id: 'i1', port: 'out' }, target: { id: 'o1', port: 'in' }, netname: 'q', bits: 4 },
+      { id: 'o1', type: 'Output', net: 'o' },
+    ], 'top');
+    // Input 的 net 先钉名（IO 臂），线组同 root＝一个口名；Output 独立口另钉
+    expect(r.verilog).toMatch(/input  clk,/);
+    expect(r.verilog).toMatch(/output clk/);
+    expect(r.verilog).not.toMatch(/_2/);
+  });
+
+  it('R654 中文同长线名「进位」「借位」同归 "__"＝第二颗后缀（⛔ 同名双驱动短路）', () => {
+    const r = djsToVerilog([
+      { id: 'c1', type: 'Constant', constant: '1' },
+      { id: 'c2', type: 'Constant', constant: '0' },
+      { id: 'g1', type: 'And' },
+      { id: 'g2', type: 'And' },
+      { id: 'L1', isLink: true, source: { id: 'c1', port: 'out' }, target: { id: 'g1', port: 'in1' }, netname: '进位' },
+      { id: 'L2', isLink: true, source: { id: 'c2', port: 'out' }, target: { id: 'g2', port: 'in1' }, netname: '借位' },
+    ], 'top');
+    expect(r.errors).toEqual([]);
+    const wires = (r.verilog.match(/^\s*wire .*;$/gm) || []).map((w) => w.trim());
+    expect(wires.length).toBe(2);                                    // 旧形第二颗被 declared 跳＝只剩一条
+    expect(wires).toContain('wire __;');
+    expect(wires).toContain('wire ___2;');                           // "__"＋下划线分隔＋2
+    const drivers = (r.verilog.match(/assign (\S+) =/g) || []).map((x) => x.slice(7, -2));
+    expect(new Set(drivers).size).toBe(2);                           // 两颗 Constant 落不同线＝零短路
+  });
+
+  it('R654 线名恰撞兜底名 net_1＝唯一化照管（用户钉名先行占坑）', () => {
+    const r = djsToVerilog([
+      { id: 'c1', type: 'Constant', constant: '1' },
+      { id: 'g1', type: 'And' },
+      { id: 'g2', type: 'And' },
+      { id: 'L1', isLink: true, source: { id: 'c1', port: 'out' }, target: { id: 'g1', port: 'in1' }, netname: 'net_1' },
+      { id: 'L2', isLink: true, source: { id: 'g1', port: 'out' }, target: { id: 'g2', port: 'in1' } },
+    ], 'top');
+    expect(r.errors).toEqual([]);
+    expect(r.verilog).toMatch(/wire net_1;/);
+    expect(r.verilog).toMatch(/wire net_1_2;/);                      // 兜底 net_1 让位后缀
+  });
 });
