@@ -9,6 +9,14 @@
 
 ---
 
+## [R640] — 2026-12-01
+
+- **起手与选题**：HEAD `fdeffa5`（R639 交账）・令「继续找 bug 修复」→ 三族零定罪自证（`1 << 变量` 余 hit 皆带帽/守卫：sandboxSimObservation ≥31 帽、cellMenu 1–5/1–12 输入校验、MemPorts/serialize min16、exprToCircuit MAX_BIT=32 帽＋int32 消费自洽；WaveformPanel v[0]＝bits===1 单比特道正形；无 radix parseInt 零命中）→ 转 **memdataInit 回写面**（R639 顺藤）。
+- **定罪①（restoreMemoryData 混合字塌 x）**：旧形 `/x/i.test(bin)` 判整字——电路把含 x 总线写进内存后 serialize 摘的全宽位串（'10x01'）回写时被 `xes(nBits)` **丢全部 definite 位**＝快照往返数据丢失。引擎字据（`.tmpbuild/r640-probe.cjs`→`r640-probe.out`・㊲ 尺形）：`fromString` 文法 `/b[01x]*/`＝位串含 x 合法＋fromBin 逐位双补码解析器 w＝x 位原生保形。修＝仅**无 01** 的纯 x/z 字走 xes，含 01 一律 `fromBin(bin, nBits)`（x 位由三态编码原样保）。
+- **定罪②（MemoryViewModal x 串独苗）**：commit 输入面 `'x'` 单字符独木——显示行形本就是全宽位串（'00x0'），等长 'xxxx' 却走 else 静默拒＝输入面与显示面自相矛盾。修＝`/^x+$/i` 放行归一全宽。
+- **镜像**：两文件皆 JS 单壳（UI/引擎接面，Rust 无 memdata 回写镜像）✓。
+- **验证**：新册 r640-mem-restore.test.ts 4 格（3 真打 restoreMemoryData——mock Ctor.xes/fromBin 记账 mixed/pure-x/pure-01 三形＋1 源钉㊳收紧尺）。tsc 0・vitest **332 册 4000/4000**・`vite build` 57s 绿。
+
 ## [R639] — 2026-12-01
 
 - **起手与选题**：HEAD `2861b29`（R638 交账）・令「继续找 bug 修复」→ 位宽同族面全仓扫荡：`|| 1` 兜底 3 hit 皆正形（defaultBits 设置/max 已算/中继透传）；`1'b${` 残留＝R637 已修注释。**`parseInt(bin, 2)` 残留两处**→摸到 MemoryViewModal（存储器查看弹窗——真打面）。

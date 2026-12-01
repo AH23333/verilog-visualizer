@@ -58,7 +58,9 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   const commit = (addr: number, input: string) => {
     const s = input.trim().toLowerCase();
     let bin: string;
-    if (s === '' || s === 'x') {
+    // R640：'x' 单字符旧独苗——显示行形是**全宽位串**（如 '00x0'），等长 'xxxx' 位串却走
+    // else 静默拒＝输入面与显示面自相矛盾。放行 x 串（归一为全宽）。
+    if (s === '' || /^x+$/i.test(s)) {
       bin = 'x'.repeat(bits);
     } else if (/^[01]+$/.test(s) && s.length === bits) {
       bin = s; // 直接按二进制输入

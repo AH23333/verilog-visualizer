@@ -344,7 +344,11 @@ export function restoreMemoryData(getPaper: () => any, attempt = 0) {
       init.forEach((bin: string, addr: number) => {
         if (typeof bin !== 'string') return;
         try {
-          if (/x/i.test(bin)) {
+          // R640：旧形 `/x/i.test(bin)` 把**混合字**（'10x01'——电路把含 x 总线写进内存后
+          // serialize 摘的 toBin 全位串）也判成整字 x → xes(nBits) **丢 definite 位**＝快照
+          // 回写数据丢失。引擎字据（.tmpbuild/r640-probe.out）：fromString 文法 `b[01x]*`＋
+          // fromBin 逐位双补码解析＝含 01 的串直接 fromBin，x 位原样保；纯 x/z 才走 xes。
+          if (!/[01]/.test(bin)) {
             if (typeof Ctor.xes === 'function') mem.set(addr, Ctor.xes(nBits));
             return;
           }
