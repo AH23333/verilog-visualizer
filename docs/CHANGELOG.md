@@ -9,6 +9,14 @@
 
 ---
 
+## [R657] — 2026-12-01
+
+- **起手与选题**：HEAD `bbd93e0`（R656 交账）・令「再挖一轮」→ 驻留缓存面（R647 查了 timer 没查内存）：JS＋Rust 两壳模块级 Map/Set/Vec 驻留表逐颗对账退形。
+- **JS 壳（定罪零）**：模块级词表七颗＝键空间定死✓；监听者 Set 族＝R641 账面⛔ 重查；四颗数据表逐臂——`autoHits`（gateSystem L202 set/203 delete/77 clear 换代主人）✓・`settledAt`（**SETTLED_IDS_CAP 逐旧退**＋盘尾 slice 同尺）✓・bindingWatch `status/dirFiles`（prefix 摘＋换根 clear＋inFlight **finally 删臂**）✓・`inlineApprovals`（reply/dismiss/过期三路 delete）✓；sandboxStore/filesCache 族＝单槽失效形・WeakMap 二颗随 GC ✓。
+- **Rust 壳（定罪零）**：term `sessions`＝**TERM_SESSION_CAP 闸**＋exit remove＋shutdown clear✓・audit `LIVE`＝换根让柄（R499 在册）✓・agent `CURRENT`/`LAST_CLAUDE_SESSION`＝retain 按根让位✓・**OC_ACTIVE_RUNS＝RAII 形**（thread 起处 insert→`AbortRunGuard` Drop 必 remove・armed 只在 finish 后解除＝结构性不残）✓・ACKS 三表挂 finish 伴臂✓・`REGISTRY`＝工具名小空间＋remove✓。
+- **补充面**：对象键 Map（cell→meta 族）全仓零命中＝不存在；函数局部 Map 随栈回收不入账。
+- **验证**：零产品码改动免全量链（基线 335 册 4023/4023 在账）。
+
 ## [R656] — 2026-12-01
 
 - **起手与选题**：HEAD `34c092c`（R655 交账）・续令「再挖」→ R654 遗留未决项清算：跨档同 module 名的「compile 报错＝诚实脸」豁免当时是**判断**，本批实证升格。
