@@ -161,10 +161,11 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 
 ### 3.5 文档通道（`vvh:'doc'`，与 RPC 同一根管子、**不同信封**）
 - webview → 宿主（入向三颗）：`{vvh:'doc', op:'ready'}`（挂载完握手）／`{vvh:'doc', op:'edit', content:<全量序列化串>}`（SandboxCanvas commit，300ms debounce）／`{vvh:'doc', op:'completeBindings', docName, hits:[{ctx,name,file}]}`（提示条「写全配置」，R169 起两壳都认）。
-- 宿主 → webview（出向名册＝尺⑮逐颗双向对账的那张表；颗数⛔ 由本文手抄，要念就问那把尺）：`{vvh:'doc', op:'init', docName, content, siblings}`／`{vvh:'doc', op:'revert', content, reason?, why?}`／`{vvh:'doc', op:'siblings', docName, siblings}`／`{vvh:'doc', op:'bindingsWritten', docName, written}`／`{vvh:'doc', op:'editRefused', refused, reason, why}`（束15／#140＝策略拒・画布⛔ 动）／`{vvh:'doc', op:'bindingsWriteFailed', docName, reason, why}`（R273／#188＝绑定表落盘失败・画布⛔ 动也⛔ 自灭那条提示条）。
+- 宿主 → webview（**两壳公共出向六颗**，由尺⑮逐颗双向对账；颗数⛔ 由本文手抄，要念就问那把尺）：`{vvh:'doc', op:'init', docName, content, siblings}`／`{vvh:'doc', op:'revert', content, reason?, why?}`／`{vvh:'doc', op:'siblings', docName, siblings}`／`{vvh:'doc', op:'bindingsWritten', docName, written}`／`{vvh:'doc', op:'editRefused', refused, reason, why}`（束15／#140＝策略拒・画布⛔ 动）／`{vvh:'doc', op:'bindingsWriteFailed', docName, reason, why}`（R273／#188＝绑定表落盘失败・画布⛔ 动也⛔ 自灭那条提示条）。
   - `revert` 的 `reason:'writeFailed'`＋`why`＝宿主**写盘失败**才带（R169）：画布据此上屏一句「这一版没能写进文件…」，⛔ 让用户看着自己改的东西消失。用户自己点 Revert 那句不带 reason＝⛔ 谎称没存进去。
   - `reason:'missingContent'`＝信封**没带正文**（`content` 缺或类型不合）时，两壳都在**动盘之前**拒这一枪（R200·#134）：交回磁盘真值，画布上屏的是**前端自己那句**（⛔ 念宿主交回的硬中文＝#143 那一族），桌面另落一行 `doc:edit` 账（verdict 吃 `gates::verdict_for("BAD_ARGS")`，⛔ 手写 `"error"`）。⚠ 与"合法的清空"分得很死：`content:''` 照写——两形由 `DocAct::Edit(Option<&str>)` 分开，旧那颗 `unwrap_or("")` 就是折笔本身（一颗坏信封能把用户的 `.djs` 清空而账上记 `auto` 成功）。
   - `siblings`＝部件清单换代推送（R160 那条活路）。桌面壳单文档（`open_doc` 一颗槽），当前档自己不在 siblings 里 ⇒ **编辑当前档不推**，只有改动 `.djs` 集合的写面推（`copyToSandbox`/`importLegacyData`/另存成 `.djs`）。
+  - **桌面专属** `{vvh:'doc', op:'docReadFailed', docName, reason:'readFailed', why, trace?}`（#110）：文件缺席、不可读或不是 UTF-8 时只交失败回执，⛔ 伪造空正文、⛔ 推进 revision/hash、⛔ 冒充 `revert`。初次开档失败保留旧文档状态；已开文档刷新或保存前读取失败时保留当前画布，前端用非破坏性黄条报错。合法空文档仍以 `init/revert` 的正常正文路径装载；这颗 op ⛔ 并入上面的双壳公共六颗，假宿主与 Rust 出向名册各自覆盖它。
 - ⚠ **信封必须按 `vvh` 字段分道**。R161 的 Rust 端只解 RPC，于是 `edit` 落进「未知方法」黑洞：
   桌面壳里编辑全部丢掉、回包 `id=""` 没人认领 ⇒ **屏幕上连一个错都不报**。R162 修好并加了漂移闸⑥（专锁这一层，
   名册等式①拦不住它——两颗 RPC 都"在账"，坏的是分道）。

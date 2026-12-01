@@ -68,7 +68,7 @@
 | `host.newDoc` | Create and open a .djs document (desktop-shell file bridge) | file-write | file-write | rpc | — | `newDoc` | 0.5.1 |
 | `host.openDoc` | Open a .djs document (desktop-shell file bridge) | read | none | rpc/mcp | — | `openDoc` | 0.5.0 |
 | `host.publishProblems` | Publish Problems | read | none | rpc | — | `publishProblems` | 0.1.0 |
-| `host.readSource` | Read a source body (desktop compile path) | read | none | rpc | — | `readSource` | 0.5.1 |
+| `host.readSource` | Read a source body (desktop compile path) | read | none | rpc/mcp | — | `readSource` | 0.5.1 |
 | `host.restoreSnapshot` | Restore a version (the restore itself is snapshotted) | file-write | file-write | rpc/mcp | **HITL** | `restoreSnapshot` | 0.5.3 |
 | `host.revealLastExport` | Reveal the last export landing | read | none | rpc | — | `revealLastExport` | 0.5.2 |
 | `host.saveExportFile` | Host save-as | file-write | file-write | rpc/mcp | — | `saveExportFile` | 0.1.0 |
@@ -1289,7 +1289,7 @@ Read a .djs sandbox circuit as a structured graph: cells (with derived ports) / 
 成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
 
 ```ts
-ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
+ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string,sha256:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
 ```
 
 ### `graph.timingShape` — Timing shape approximation (NOT timing sign-off)
@@ -2223,7 +2223,7 @@ channels:array, sample:object
 
 ### `sim.reset` — Reset simulation
 
-Resets the live canvas simulation to its initial state (idempotent: repeated resets = the same initial state). ⚠ Capability matrix: only the sandbox canvas accepts it (the compile canvas is a read-only render with no reset) — firing it unnamed at the compile canvas = an honest ok:false refusal (UNSUPPORTED). Default broadcasts; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+Resets the live canvas simulation to its initial state (idempotent: repeated resets = the same initial state). ⚠ Capability matrix: only the sandbox canvas accepts it (the compile canvas is a read-only render with no reset) — explicit canvas=compile returns an honest ok:false refusal (UNSUPPORTED). Defaults to sandbox only; naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
 
 ```json
 {
@@ -2235,7 +2235,7 @@ Resets the live canvas simulation to its initial state (idempotent: repeated res
         "compile",
         "sandbox"
       ],
-      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+      "description": "Reset is sandbox-only; omitted canvas targets sandbox (so the compile canvas cannot win with UNSUPPORTED); explicit compile is honestly refused; naming a kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT"
     }
   }
 }

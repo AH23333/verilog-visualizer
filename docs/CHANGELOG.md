@@ -9,6 +9,58 @@
 
 ---
 
+## [R624] — 2026-12-01
+
+**看门狗中断接手批：坞宽假稳态真凶改判・补拍刀落地・composer 门全绿**
+
+- **接手现场（盘上实读）**：HEAD＝`f959fba` 之上 **98 项未提交**＝qoder R621/R622/R623 三批混态（R621 账已写进 CHANGELOG 顶部段）。
+- **定罪换代（三幕连发・正本日志在 `.tmpbuild/`）**：复刻幕（`r624-seq`）527 卡死 [308,170]＝序依赖；二分幕（`r624-bisect`）注 `.home{min-width:0}` 翻绿→**一度误判 CSS min-content**；**判别幕（`r624-disc`・定案）**：新 dist 仍卡死，⛔ 改规则只补一拍 resize＝翻 [238,240]→真凶＝**dockview 的 settle 重排吃旧容器宽盖回钳拍 setSize**，CSS 清白。
+- **修码**：`IdeShell` 钳拍补拍腿 `nudge()`＝帧拍＋500/1500/3000ms 四拍・单发闸 `aiNudgeRef`（双 rAF 单拍被 settle 盖回＝`r624-seq3` 亲证无效）；CSS 两颗（`.dv-content-container`/`.home` min-width:0）降级防波层保留（注释按判别幕改写・⛔ 假归因留档）。
+- **状态栏窄档（门 [UX4-240]/[UX4-193] 双红・台架幕 `r624-status` 定罪）**：右簇 flex:none 全载越条右缘（problems 钮 104px 只剩 35px・中心在屏外＝红线读数不可点）＋左簇整行 ellipsis 把钮一起顶出。修＝左簇 flex 化（长路径 ellipsis 只吃自己）＋让位序 @media 五档（900/780/700/640/560 收 encoding/eol/tabsize/language/cursor・560 收问题钮图标；⛔ 铃与问题计数永不收）；`_sweepOracle.cjs` C 面 ellipsis 截尾豁免（与 B 面 hidden 对称・⛔ 裸 clip 仍报）；三颗新尺钉入 `statusbarEncoding.test.ts`。
+- **harness 停闸垫（qoder R622 遗留半截）**：`agentAdapterRun` 顶部新增 stop 闸读 `window.__TAURI__` 判 supported——node 六档行为测试（doneFace/errorSingleChannel/misc/attachments/toolPairing）没垫＝34 红＝**真红非满载假红**；按 chatReviewFace 先例垫窗（⛔ 为测试便利改产品判据）；misc 一颗尺随动（setPanel(null)→closePanel() 换代）。
+- **门本体（vite dev 活源）**：`r-ai-composer-gate: PASS 49 / FAIL 0`・rc=0（跑法注 PATH 带 WindowsPowerShell v1.0——缺它＝spawn powershell.exe ENOENT 新死路）。
+- **四件套全量**：vitest 323 档/3939 案/0（基线 321/3876→qoder 新档＋2 新尺＋63 案全收）・tsc rc=0・build rc=0・extension `tsc -p ./ --noEmit`＋`node esbuild.js` 双 rc=0・cargo **571/0f/1i**（R616 566→+5＝#110 批新测；本接手段⛔ 动 Rust）。
+- **分批提交**：批①＝`61ababf`（Rust 七档＋sidecar＋shared 契约＋p110 闸＋parity 尺・30 档）・批②＝`2fe9fc5`（composer/fit/状态栏/harness/门・50 档）・批③＝`fe04321`（extension 随集・10 档）·批④＝本账段＋API_REFERENCE/PRODUCT_FORM。?? 六项（counter/.verilogviz/演示/新文件夹/.workbuddy）＝运行残留判⛔ 入库⛔ 删。
+- **仍开着**：800 档开坞膨胀 [163,396]（R619 比例锁观察项同族・⛔ 本批扩刀）；#33/#57/#58 收；#27/#28 维持挂起。
+
+## [R623] — 2026-11-30
+
+**窄档 fit 振荡修复＋坞头/状态栏让位铺垫（qoder・R624 接手追认）**
+
+- `sideFit` 换代：aiW 吃 `max(现读, aiUserWRef 记忆)`＝用户拖宽留位（320→240→205 振荡自述在案）；clamp 守卫次序前移；`inert={settingsOpen}` 上 body/statusbar（模态开窗时 chrome 不吃焦点）。
+- 坞头 `@container vv-ai`（279/259 两档）让位两颗＝#57（480 档 thread-select 挤瘪 17px）的正解方向（R620 挂的案）。
+- 门 `r-ai-composer-gate.cjs` +294 行：草稿恢复/引用/焦点族＋**240/193 窄档新步**（[10-240]/[10-193]/UX4-240/UX4-193）。
+- **断点**：本批门从未跑绿——[11]「AI 栏随视口落到 240px 超时」FATAL（qoder 死在自家修复上・真凶见 R624）。
+
+## [R622] — 2026-11-30
+
+**composer 草稿持久化批（qoder・R624 接手追认）**
+
+- 新档 `useAgentComposerDraft.ts`：输入框草稿按**工程根**分键住 localStorage（version 1・文本/引用/附件三相・附件顶帽 20 颗）——刷新/重开丢半句话的账收口；`AgentComposerControls`/`AIPanel` 接线（发送即清草稿・恢复走准入复核⛔ 凭据与越界 refs 因持久化绕闸）。
+- 尺：`useAgentComposerDraft.test.ts` 新档＋composer 门加草稿恢复/引用/焦点族步。
+- 随动：`useAgentStop.ts` 停闸族（`AGENT_STOP_CHECKING`「正在确认后台状态…」/`RECOVER`「检查并解除锁」/`INACTIVE」）＋`useAgentConnection.ts` apiKey 保留判据（provider/baseUrl 未动才保）。
+
+## [R621] — 2026-11-30
+
+**P117 真机核心闭环收口：真实 Bailu / OpenCode / Tauri 原生窗口，最终同跑证据全绿**
+
+- **终验 r131**：隔离工程根上跑通 `host.readSource → compile.compileAndShow → host.copyToSandbox → host.openDoc → graph.read → circuits.patchCell → graph.drc → sim.reset → sim.setInputs → sim.step → sim.readWave` 严格 11 颗序列；真实鼠标完成审批与 11 张工具卡展开／收起。原生读回 `backend=opencode`、`modelText=vv-custom/bailu-auto`，全程 `fakeHost=false`。
+- **写面与仿真**：`graph.read` 原始 SHA-256 为 `4068a22e400b83a1bbe1941b5a1622cf097075f24bba7c744b8f4d7159bbdc91`，`circuits.patchCell.expectedSha256` 与它逐字相等；`dev3` 只改 `label: y → y_mixed`，`cellsBefore=cellsAfter=66`、`wiresRemoved=0`；DRC `total=0`；`sim.readWave.sample.values.y="0001"`；助手最后一行逐字为 `RESULT y=1 devices=25`。
+- **屏幕与稳定性**：沙盒画布 25 颗器件、41 条连线，标签 `y_mixed` 与输出 1 可见；活动页 `bitmix_sandbox.djs`；11 张工具卡全部 `done` 且展开后有非空真实输出；两次终态样本间隔 811ms 完全一致，停止钮消失、无运行中工具卡。
+- **证据与清理**：r131 同跑证据 **22/22** SHA-256 校验通过；OpenCode 原始会话导出证明完整 11 颗调用、恰好一次桥内 `sys.listTools` 元数据读取、`circuits.patchCell` 审批 verdict 为 `approved`，无模型可见发现工具、`invalid` 或 codebase-memory 调用。wrapper `rc=0`、`downOk=true`，清理回执 `down=true/exeAlive=false`；实际 PID 12316 独立复查已死，测试凭据删除成功，隔离工程目录已移除。
+- **验收器修复**：补同跑 run 文件／截图隔离与新鲜度校验、OpenCode 原始会话导出、SHA 实参等值、补丁范围与失败回包严判、工具卡可见输出、稳定空闲双采样、权威清理回执和凭据删除失败即红；直接 PID 存活探测取代 `tasklist` 轮询。26 项验收器自检通过。
+- **历史轮次归责**：
+  - r3／r4／r5：分别用 `bailu-2.7-free`／`bailu-auto`／`bailu-2.8`，均长时间超时且残留运行态；伴随模型可见发现工具或额外坏调用，不能作为终验。
+  - r6：`bailu-apex-2.7` 已空闲并走完产品链，但末行 `devices=24`、SHA 实参未证，且仍有发现／`invalid` 调用，未通过严格验收。
+  - r122／r123：故障注入夹具分别因原生下拉超时、验收器未识别 `Home` 键而回落 mock，不是真实 AI 核心闭环证据。
+  - r124：P0 配置已切到 OpenCode，但 wrapper 清理未收完整，未进入核心闭环。
+  - r125：重试耗尽行为成立，恢复时序与清理探针判定不合格；r126 重试耗尽与 `RECOVERED` 恢复成立，但清理探针假红。
+  - r127：链走到 `sim.step` 后供应商在 `sim.readWave` 前失败，且出现发现工具与 codebase-memory 调用；证据与真实清理有效，产品验收不成立。
+  - r128：首颗 `host.readSource` 被 MCP surface 拒绝；桥内一次 `sys.listTools` 属允许元数据读取，空闲、证据、凭据删除和真实清理有效，wrapper 清理探针假红。
+  - r129：完整真实产品链与严格账本成立、22/22 证据哈希通过、凭据删除与真实进程死亡成立，但 wrapper `downOk=false`，且当时尚未证明原始 SHA 实参等值。
+  - r130：完整真实产品链、严格账本、原始 SHA 等值与 24/24 同跑证据哈希成立；wrapper 历史 `rc=1` 仅由 `priorRunFiles` 作用域与清理状态布尔反转两处验收器缺陷造成，两处均已修复并补自检。
+  - r131：修复后的干净同跑全绿，P117 以此轮结案；历史轮次不与本轮证据混用。
+
 ## [R620] — 2026-11-29
 
 R620／#15 扫幕批（AI 坞全控件三面扫・deadline 前最后一批）：
