@@ -9,6 +9,13 @@
 
 ---
 
+## [R658] — 2026-12-01
+
+- **起手与选题**：HEAD `82db7df`（R657 交账）・令「继续」→ 共享 /g 正则 lastIndex 有状态面（驻留正则被 test/exec 反复调＝游标残留跳匹配＝经典真雷形）。
+- **逐臂自证（定罪零）**：模块级 g 旗标仅三颗——`LINK_RE`（outputLinks，消费形＝**matchAll＝克隆游标不碰**）✓・`REF_STRIP`（gotoDefinition，.replace＝无游标语义）✓・其余 g 正则（verilogParse 六颗/configMarks/outline）全部**函数局部**＝每调用新对象＝病不构成✓。/y 旗标全仓零命中。test/exec 变量宿主 20 名逐颗回声明线：READONLY_DOC/DEFINE 族/TOP_MODULE_IDENT/IDENT 族/KEY_RE/CFG_TEST＝**全部无 g 旗标锚形**✓・BIN/BIN_RE 无 g✓・re/dirRe/pattern 族＝局部✓。Rust 壳 Regex::find/is_match＝无游标 API 结构性豁免。
+- **账面结论**：零产品码改动；本面与 R646（ReDoS 同一颗正则战场两维）合流＝正则面两维闭合。
+- **验证**：零改动免全量链（基线 335 册 4023/4023 在账）。
+
 ## [R657] — 2026-12-01
 
 - **起手与选题**：HEAD `bbd93e0`（R656 交账）・令「再挖一轮」→ 驻留缓存面（R647 查了 timer 没查内存）：JS＋Rust 两壳模块级 Map/Set/Vec 驻留表逐颗对账退形。
