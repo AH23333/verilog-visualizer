@@ -3786,7 +3786,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             }}>
               <span className="codicon codicon-info" aria-hidden="true" style={{ flexShrink: 0 }} />
               <span>{t('建议先放输入、输出，再从左侧选择逻辑门；点击部件即可放到画布。')}</span>
-              <button type="button" className="plain" data-sb-doc-empty-guide-dismiss style={{ flexShrink: 0 }}
+              <button type="button" className="plain" data-sb-doc-empty-guide-dismiss style={{ flexShrink: 0, minHeight: 24, padding: '1px 8px', boxSizing: 'border-box' }}
                 onClick={() => setDocEmptyGuideHiddenFor(doc?.name ?? null)}>{t('知道了')}</button>
             </div>
           )}

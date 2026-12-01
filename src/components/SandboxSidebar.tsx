@@ -118,7 +118,7 @@ function SandboxSidebar({
             {onExitSandbox && (
               <button onClick={onExitSandbox} data-sandbox-exit title={t('退出沙盒，返回电路 / 代码视图')}
                 style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
-                  cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
+                  cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
                 <Undo2 size={14} />
@@ -131,7 +131,7 @@ function SandboxSidebar({
                 它点完就期望文件已建好，所以这颗**不走弹窗**（弹窗版在右键菜单里）。 */}
             <button onClick={() => importInputRef.current?.click()} title={t('导入文件')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
-                cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
+                cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <Plus size={14} />
@@ -144,7 +144,7 @@ function SandboxSidebar({
               if (v) handleNew(v);
             }} data-testid="new-file" title={t('新建文件')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
-                cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
+                cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <FileText size={14} />
@@ -154,14 +154,14 @@ function SandboxSidebar({
               if (v) handleCreateCommit({ kind: 'folder', folder: '' }, v);
             }} title={t('新建文件夹')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
-                cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
+                cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <FolderPlus size={14} />
             </button>
             <button onClick={() => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); }} title={t('刷新')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
-                cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
+                cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <RefreshCw size={13} />
@@ -173,7 +173,7 @@ function SandboxSidebar({
                 「收起／展开」与文件管理那组语义无关，故⛔ 跟着那组的条件走。 */}
             <button onClick={onToggleSidebar} data-sandbox-sidebar-collapse="" aria-label={t('收起侧栏')} title={t('收起侧栏')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
-                cursor: 'pointer', padding: '2px 4px', lineHeight: 1, display: 'inline-flex', borderRadius: 4 }}
+                cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <PanelLeftClose size={14} />
@@ -257,7 +257,7 @@ function SandboxSidebar({
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {c.get('label') || c.get('celltype') || t(grp.label)}
                           </span>
-                          <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: '0.5625rem' }}>
+                          <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: '0.625rem' }}>
                             {bitsSuffix(c)}
                           </span>
                         </div>
@@ -312,7 +312,7 @@ function SandboxSidebar({
                     gap: 4, padding: '3px 6px', marginBottom: 1, fontSize: 'var(--fs-xs)', background: 'transparent',
                     border: '1px solid var(--border-subtle)', borderRadius: 3, cursor: 'pointer', color: 'var(--text)' }}>
                   <span>{it.label ? t(it.label) : (CN_NAME[it.type] ? t(CN_NAME[it.type]) : it.type)}</span>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.5625rem' }}>{it.type}</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.625rem' }}>{it.type}</span>
                 </button>
               ))}
             </div>
@@ -327,7 +327,7 @@ function SandboxSidebar({
                 style={{ flex: 1, textAlign: 'left', padding: '3px 6px', background: 'transparent',
                   border: '1px solid var(--border-subtle)', borderRadius: 3, cursor: 'pointer', color: 'var(--text)' }}>
                 {g.name}
-                {g.folder ? <span style={{ color: 'var(--text-muted)', marginLeft: 4, fontSize: '0.5625rem' }}>{g.folder}/</span> : null}
+                {g.folder ? <span style={{ color: 'var(--text-muted)', marginLeft: 4, fontSize: '0.625rem' }}>{g.folder}/</span> : null}
               </button>
               <span onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} data-testid="part-delete" title={t('删除部件')}
                 style={{ cursor: 'pointer', marginLeft: 4,

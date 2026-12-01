@@ -71,7 +71,7 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
             style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               width: 15, height: 15, marginLeft: 2, borderRadius: 2, cursor: 'pointer',
-              fontSize: '0.5625rem', fontWeight: 700, lineHeight: 1,
+              fontSize: '0.625rem', fontWeight: 700, lineHeight: 1,
               background: b === '1' ? 'var(--accent)' : 'var(--surface)',
               color: b === '1' ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)',
               border: '1px solid var(--border)',

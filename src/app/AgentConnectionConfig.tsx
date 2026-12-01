@@ -74,7 +74,7 @@ const labelStyle: CSSProperties = {
 };
 
 const controlStyle: CSSProperties = {
-  flex: '1 1 150px', minWidth: 0, maxWidth: '100%', height: 23,
+  flex: '1 1 150px', minWidth: 0, maxWidth: '100%', height: 24,   /* R628：23→24＝全窗点击目标地板 */
   padding: '1px 6px', border: '1px solid var(--ide-border-strong, var(--vscode-input-border, #555))',
   borderRadius: 3, background: 'var(--ide-input, var(--vscode-input-background, #3c3c3c))',
   color: 'var(--ide-editor-fg, var(--vscode-input-foreground, #ddd))',

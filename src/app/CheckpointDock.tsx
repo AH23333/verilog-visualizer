@@ -224,10 +224,10 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         onClick={openDialog}
         title={face.title}
         style={{
-          // R589（A）：`minHeight:21`＋`boxSizing:'border-box'`＝补齐那一颗 19px 的矮——⛔ 顺手改字号，
-          // 只把可点高度抬到同排尺（改前真窗 h=19，整块面板唯一低于 21 的可见钮）。
+          // R589（A）：`minHeight`＋`boxSizing:'border-box'`＝补齐那一颗 19px 的矮——⛔ 顺手改字号，
+          // 只把可点高度抬到同排尺（改前真窗 h=19）。R628：21→24＝全窗点击目标地板换代（幕 r628-sweep）。
           flex: 'none', alignSelf: 'flex-end', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px',
-          minHeight: 21, boxSizing: 'border-box',
+          minHeight: 24, boxSizing: 'border-box',
           fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)',
           border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.45 : 1, fontFamily: 'inherit',
         }}

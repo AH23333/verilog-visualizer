@@ -390,11 +390,12 @@ expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠�
     expect(ideCss, '框架度量（标题栏 35px・主体・状态栏 22px——VS Code 真值）').toContain('grid-template-rows: 35px minmax(0, 1fr) 22px;');
     expect(ideCss, '侧栏宽度列（可拖・默认 300px＝VS Code layout.ts:2879）').toContain('width: var(--ide-side, 300px);');
     // R366 CSS 校准刀（VS Code 源码实测值——docs/VSCODE_SOURCE_STUDY.md 抄表 1-4 项）：
-    // pane 节头 22px 高/行高・11px bold・大写（paneview.css:25-43；KEEP IN SYNC paneview.ts:40）。
+    // pane 节头高/行高・11px bold・大写（paneview.css:25-43；KEEP IN SYNC paneview.ts:40）。
+    // R628：22→24＝全窗点击目标地板（幕 r628-sweep A 族），行高随动。
     const secHeadPin = ideCss.match(/\.ide-sec-head \{[^}]*\}/s)?.[0] ?? '';
     expect(secHeadPin, '.ide-sec-head 块在场').not.toBe('');
-    expect(secHeadPin, 'pane 节头 22px 高（VS Code --pane-header-size）').toContain('height: 22px;');
-    expect(secHeadPin, 'pane 节头 22px 行高').toContain('line-height: 22px;');
+    expect(secHeadPin, 'pane 节头 24px 高（R628 点击目标地板・原 VS Code --pane-header-size 22）').toContain('height: 24px;');
+    expect(secHeadPin, 'pane 节头 24px 行高').toContain('line-height: 24px;');
     expect(secHeadPin, 'pane 节头 11px（⚠ longhand——`font: 700 11px inherit` 那族 shorthand 混 inherit＝整条被浏览器丢弃，字号/字重静默回退，R366 探针实测抓到）').toContain('font-size: 11px;');
     expect(secHeadPin, 'pane 节头 bold').toContain('font-weight: 700;');
     expect(secHeadPin, 'pane 节头标题大写').toContain('text-transform: uppercase;');

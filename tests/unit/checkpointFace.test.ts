@@ -86,8 +86,8 @@ describe('R589（A）：名册在静置期就得在场（接线锚）', () => {
     expect(src).toMatch(/return \(\) => \{ offReset\(\); offAgent\(\); \}/);
   });
 
-  it('那颗 19px 的矮抬到同排尺＝minHeight 21＋border-box（⛔ 顺手改字号/文案）', () => {
-    expect(src, '没补可点高度').toMatch(/minHeight: 21, boxSizing: 'border-box'/);
+  it('那颗 19px 的矮抬到同排尺＝minHeight 24＋border-box（R628 地板换代・⛔ 顺手改字号/文案）', () => {
+    expect(src, '没补可点高度').toMatch(/minHeight: 24, boxSizing: 'border-box'/);
     expect(src, '字号被顺手改了').toMatch(/fontSize: 11, background: 'transparent'/);
   });
 

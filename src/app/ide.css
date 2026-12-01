@@ -145,8 +145,8 @@
   font-weight: 700;
   letter-spacing: 0.3px;
   text-transform: uppercase;
-  height: 22px;
-  line-height: 22px;
+  height: 24px;   /* R628：节头行 22→24＝行内动作钮的点击目标地板（幕 r628-sweep「资源管理器 226x22」） */
+  line-height: 24px;
   overflow: hidden;
   box-sizing: border-box;
   padding: 0;
@@ -176,7 +176,10 @@
 .ide-sec-act {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex: none;
+  width: 24px;
+  height: 24px;   /* R628：16px 图标＋4px padding 自然 24——幕读数 20x20 一族（新建/新建夹/刷新）抬到点击目标地板 */
   background: none;
   border: none;
   color: var(--ide-chrome-muted);
@@ -562,6 +565,17 @@
    ⚠ dockview-theme-vs 自带一族 (0,5,0) 顶线规则（拿「激活 tab 底色」画 2px 线＝视觉隐形）＋2px 行底线——
    低特异性覆写全被它压住（R363 实测：computed 顶线＝底色而非强调色）；这里按它的选择器原样对位、
    加 .ide-shell 前缀抬到 (0,7,0) 压回去（ide.css 后载＝同特异性也赢）。 */
+/* R628：tab 关闭 ×〔幕读数 19x19・dockview 内建钮〕抬到 24 点击目标地板；内建钮只扩命中框，
+   svg 图标尺寸维持。group actions 区的同名内建钮（.dv-default-action）同权同抬。 */
+.ide-shell .dockview-theme-vs .dv-default-tab-action,
+.ide-shell .dockview-theme-vs .dv-default-action {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
 .ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container { border-bottom: 1px solid var(--ide-border); }
 .ide-shell .dockview-theme-vs .dv-groupview.dv-inactive-group > .dv-tabs-and-actions-container { border-bottom: 1px solid var(--ide-border); }
 .ide-shell .dockview-theme-vs .dv-groupview.dv-active-group > .dv-tabs-and-actions-container .dv-tab.dv-active-tab { border-top: 1px solid var(--ide-tab-active-top); }
@@ -859,6 +873,10 @@
 .vv-bp-actions { margin-left: auto; display: flex; align-items: center; padding-right: 6px; }
 .vv-bp-act {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;   /* R628：面板头 ×〔幕读数 19x19〕抬到点击目标地板 */
   background: none;
   border: none;
   color: var(--ide-chrome-muted);
@@ -866,6 +884,7 @@
   padding: 4px;
   font-size: 16px;
   border-radius: 5px;
+  box-sizing: border-box;
 }
 .vv-bp-act:hover { color: var(--ide-chrome-fg); background: var(--ide-list-hover); }
 .vv-bp-body {

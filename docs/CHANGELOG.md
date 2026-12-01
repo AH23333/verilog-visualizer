@@ -9,6 +9,15 @@
 
 ---
 
+## [R628] — 2026-12-01
+
+- **起手与选题**：HEAD `37ade7e`（R627）・用户令「继续，注重UI/UX」→ 自主开全窗可点性审计面。写四尺幕（OF＝越视口／HIT＝点击目标＜24px／TINY＝正文＜10px／TRUNC＝截断无 ellipsis・scroll 容器豁免）三档扫（1920/1280/1280-dock）＝OF/TRUNC 零、红＝HIT 21 颗＋TINY 9 颗（`.tmpbuild/r628-sweep.out.log`）。
+- **A/B 族裁决**：A 族 12 项＝点击目标地板违规，全抬 ≥24；B 族 2 项＝状态栏问题/通知（行高 22 行内）＝VS Code 一致形（状态栏本尊即 22），**维持入账本**、⛔ 为凑尺硬抬。
+- **换代落点**（16 处）：`ide.css`（.ide-sec-head 22→24・.ide-sec-act +24x24・.vv-bp-act +24x24・dockview `.dv-default-tab-action/.dv-default-action` 内建 × 命中框 19→24・仅扩框不动 svg）＋`SandboxSidebar.tsx`（栏头六钮含「收起侧栏」同形 padding 2px4px→5px6px＋三处 0.5625rem→0.625rem）＋`IOPanel.tsx`（0.5625→0.625rem）＋`CheckpointDock.tsx`（minHeight 21→24・R589 注释随动）＋`AgentConnectionConfig.tsx`（controlStyle height 23→24）＋`AIPanel.tsx`（现场 padding→3px6px・换后端 select +height24）＋`SnapshotEntry.tsx`（上一版 +minHeight24）＋`SandboxCanvas.tsx`（空态「知道了」+minHeight24）。
+- **9px 微字族**：TINY 定罪源＝0.5625rem 三处（部件英文下标/文件夹次级路径/组计数）＋IOPanel 一处→0.625rem（10px・最小增量：位宽预算按 9px 排过、11px 会炸二行）；bell badge 9px＝VS Code 角标一致形（pointer-events none・不在 TINY 名单）维持。
+- **验证**：修后同幕复跑＝三档 n=2（仅 B 族在册两颗）・HIT 21→2・TINY 9→0・OF/TRUNC 0（`.tmpbuild/r628-sweep-post.out.log`）；`tsc --noEmit` rc=0・`vite build` rc=0・composer 门 PASS 49/FAIL 0・vitest 全量见提交注。
+- **PATH 教训（两批全量差一颗的真相）**：vitest 全量首跑挂 System32 缺席＝`processTreeKill`（ping.exe）与 `extensionHost` 共 4 红；补 `C:\Windows\System32` 后全绿＝环境假象非本批红（死路册添一条：跑全量 PATH 必须带 System32 根目录）。随动钉两颗＝checkpointFace `minHeight 21→24`・ideShell `height/line-height 22→24`（后者首轮把断言插进 `const secHeadPin` 之前＝TDZ ReferenceError・归位绿）。
+- **仍开着的事实**：B 族两颗（问题 104x22/通知 48x22）与 bell badge 9px 为有意维持——若未来 VS Code 基线改尺再随动。
 ## [R627] — 2026-12-01
 
 **「清空所有待办，全部按你推荐方案来」执行批＝名册在册开放两颗常设纪律票 #161／#181 结案（翻牌 closedIn=R449 清账・R627 落地）＋§4#27 文件树跳过规则裁决落地＋任务板清零**

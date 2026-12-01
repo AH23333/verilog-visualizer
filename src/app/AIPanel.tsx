@@ -508,7 +508,7 @@ function ContextToggle() {
         ? t('现场随行·开：发话时把当前文件/选区/工程树清单一并进 prompt（流里念得出随行了什么）。点我关掉。')
         : t('现场随行·关：发话只带你的话。点我打开。')}
       style={{
-        flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px',
+        flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '3px 6px',
         fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', opacity: on ? 1 : 0.55,
         border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
       }}
@@ -654,7 +654,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           disabled={!agent || busy}
           onChange={(e) => void switchBackend(e.target.value)}
           title={t('切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。')}
-          style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
