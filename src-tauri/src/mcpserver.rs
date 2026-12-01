@@ -712,18 +712,18 @@ fn schema_user_uninstall() -> Value {
 // sim.reset 单独用 sandbox 缺省语义，⛔ 改这把共享尺（其余五颗仍缺省广播）。
 fn schema_sim_canvas() -> Value {
     json!({ "type": "object", "properties": {
-        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
     } })
 }
 
 fn schema_sim_reset_canvas() -> Value {
     json!({ "type": "object", "properties": {
-        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT" },
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT" },
     } })
 }
 fn schema_sim_speed() -> Value {
     json!({ "type": "object", "properties": {
-        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
         "ms": { "type": "number", "description": "仿真节拍毫秒（1..2000，含端点；越界＝BAD_ARGS）" },
     } })
 }
@@ -1697,7 +1697,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 缺的那格回 ok:false 诚实拒（UNSUPPORTED，reason 透传）。
         id: "sim.toggle",
         title: "切换仿真运行/暂停",
-        description: "把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",
@@ -1707,7 +1707,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.step",
         title: "仿真单步",
-        description: "活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",

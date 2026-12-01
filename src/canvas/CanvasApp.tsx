@@ -387,7 +387,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         if (p.cmd === COMPILE_COPY_TO_SANDBOX) {
           if (p.args.canvas !== 'compile') {
             if (p.id !== undefined) {
-              postCanvasAck(canvasPushReply(p, false, { reason: 'compile-canvas-required' }));
+              postCanvasAck(canvasPushReply(p, false, { reason: 'compile-canvas-required' }, 'compile'));
             }
             return;
           }
@@ -416,13 +416,13 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             if (p.id === undefined) return;
             postCanvasAck(canvasPushReply(p, result.ok, result.ok
               ? { written: result.written }
-              : { reason: result.reason, message: result.message }));
+              : { reason: result.reason, message: result.message }, 'compile'));
           })();
           return;
         }
         const ok = runCanvasPush(p);
         if (p.id !== undefined) {
-          postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on compile canvas' }));
+          postCanvasAck(canvasPushReply(p, ok, ok ? {} : { reason: 'unsupported on compile canvas' }, 'compile'));
         }
         return;
       }

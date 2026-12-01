@@ -221,11 +221,16 @@ export function parseCanvasPush(d: unknown): ParsedCanvasPush | null {
 /**
  * 生成一发回执。`d` 取解析结果（或任意带 `id?` 的对象）里的 id 原样带回，
  * 宿主据此把回执配回原始 push。`payload` 浅拷贝，避免调用方后续改对象污染回执。
+ * R632：`canvas` 来源章——回执 payload 里落 `payload.canvas`，让「这发是谁执行的」
+ * 随回执自证。收口的根：sim.* 缺省广播两画布时双回执**先到者赢**（R530 X24 设计），
+ * R630 沙盒臂空炮案里调用方拿到的那发正是对家画布的——payload 无来源则无从分辨。
+ * 章子以盖章方为准（覆盖 payload 同名键——执行者身份不容 payload 顶）。
  */
 export function canvasPushReply(
   d: ParsedCanvasPush | { id?: string } | null | undefined,
   ok: boolean,
   payload: Record<string, unknown> = {},
+  canvas?: 'compile' | 'sandbox',
 ): CanvasAck {
   const raw = isRecord(d) ? d.id : undefined;
   const id = typeof raw === 'string' && raw.length > 0 ? raw : undefined;
@@ -234,6 +239,6 @@ export function canvasPushReply(
     op: 'canvasAck',
     ...(id !== undefined ? { id } : {}),
     ok,
-    payload: { ...payload },
+    payload: { ...payload, ...(canvas ? { canvas } : {}) },
   };
 }

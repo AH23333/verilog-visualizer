@@ -3242,7 +3242,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         ? (ok ? {} : { reason: 'unsupported on sandbox canvas' })
         : result.payload;
       if (p.id !== undefined) {
-        postCanvasAck(canvasPushReply(p, ok, payload));
+        postCanvasAck(canvasPushReply(p, ok, payload, 'sandbox'));
       }
     };
     window.addEventListener('message', onMessage);

@@ -294,7 +294,9 @@ async function simPushTool(tool: string, cmd: string, a: Record<string, unknown>
   const ackP = waitForCanvasAck(id).catch((e: unknown): CanvasAckBody => { throw e; });
   // X24：真广播（桌面 app.emit 同形）——全部注册画布各投一份，宿主零过滤（panel 侧 CanvasApp
   // 只吃 args.canvas==='sandbox'，doc 侧 SandboxCanvas 只吃 'compile'——前端自滤两壳同形）。
-  // 回执单发即销账＝双画布双回执**先到者赢**（桌面同）；没活画布＝false→NOT_FOUND（ack.catch 已防僵尸等待者）。
+  // 回执单发即销账＝双画布双回执**先到者赢**（桌面同）；R632 起 payload.canvas 具名执行画布
+  // （执行侧 canvasPushReply 盖章），调用方凭它分得清抢回的是哪家的步——不再盲吃来源。
+  // 没活画布＝false→NOT_FOUND（ack.catch 已防僵尸等待者）。
   const pushed = await pushToAllCanvases({ vvh: 'push', op: 'canvasCmd', cmd, id, args: effective });
   if (!pushed) {
     ackP.catch(() => undefined);   // 这枪走 NOT_FOUND；等待者留给帽自清（⛔ 未处理拒绝噪声）
@@ -1624,22 +1626,22 @@ registerTool({
 
   registerTool({
     id: 'sim.toggle', title: '切换仿真运行/暂停',
-    description: '把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    description: '把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.toggle', 'simToggle', a),
   });
 
   registerTool({
     id: 'sim.step', title: '仿真单步',
-    description: '活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    description: '活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.step', 'simStep', a),
   });
 
   registerTool({
     id: 'sim.reset', title: '复位仿真',
     description: '把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——显式 canvas=compile＝ok:false 诚实拒（UNSUPPORTED）。缺省只投沙盒；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT' } } },
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT' } } },
     handler: async (_ctx, a) => simPushTool('sim.reset', 'simReset', a),
   });
 
@@ -1649,7 +1651,7 @@ registerTool({
     schema: {
       type: 'object',
       properties: {
-        canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' },
+        canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' },
         ms: { type: 'number', description: '仿真节拍毫秒（1..2000，含端点；越界＝BAD_ARGS）' },
       },
       required: ['ms'],
@@ -1660,14 +1662,14 @@ registerTool({
   registerTool({
     id: 'sim.wave', title: '切换波形面板',
     description: '把活画布的波形面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.wave', 'simWave', a),
   });
 
   registerTool({
     id: 'sim.inputs', title: '切换输入面板',
     description: '把活画布的输入面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。⚠ 这是界面开关，不返回输入清单；要读当前沙盒输入（id/label/value）请用 sim.snapshot。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.inputs', 'simInputs', a),
   });
 
