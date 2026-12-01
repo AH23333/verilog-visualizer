@@ -387,8 +387,16 @@ process.stdin.on('data', async (chunk) => {
             replyErr(id, -32602, 'tools.list 不接受实参');
             continue;
           }
-          const tools = (await fetchToolMeta()).map((t) => ({ name: t.name, title: t.title, description: t.description }));
-          reply(id, { tools });
+          // R629 幕实锤（bailu 端到端第一枪定罪）：全册面名 once-per-契约全文回包＝百颗×每颗数千字
+          // ＝几十万字进模型上下文，provider 截断后 agent 只看得见名册头几页，回执「mcp 面一颗都找不着」
+          // ——不是发现性坏，是**名册面自己太重**。list 的职责＝点名与定位，⛔ 端全册正文：
+          // 每颗只回 name/title/blurb（描述截 ≤80 字），全貌（schema/闸/审批）走 tools.describe 现读。
+          const tools = (await fetchToolMeta()).map((t) => ({
+            name: t.name,
+            title: t.title,
+            blurb: String(t.description || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+          }));
+          reply(id, { total: tools.length, tools, hint: '名册是全量（total 为证）；要某颗的 schema/闸，用 tools.describe 逐颗现读。' });
           continue;
         }
         if (typeof args.tool !== 'string' || !args.tool.trim()) {
