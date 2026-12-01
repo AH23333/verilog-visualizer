@@ -9,6 +9,16 @@
 
 ---
 
+## [R637] — 2026-12-01
+
+- **起手与选题**：HEAD `b76410c`（R636 交账）・令「继续找 bug 修复」→ R636 顺藤摸到**网表导出路**（sandboxVerilog.generateVerilog）——与波形桥同源的 `Number(l.get('bits')) || 1` 疑病，且 Dff initial 一眼可疑。
+- **引擎字据**（`.tmpbuild/r637-probe.cjs`→`.tmpbuild/r637-probe.out`・㊲ 通道＝字面抠类体）：Dff 类 `_resetPortValue → Vector3vl.fromBin(this.get("initial"), t.bits)`＝**initial 是位串**（多位口可存 '1010'/'xxxx'）；`_gateParams` 带 bits/initial/arst_value……＝口位宽真相在**格上声明**。
+- **定罪①（多位 Dff＝语法垃圾）**：旧形 `1'b${init}`——initial='1010' 出 `1'b1010`（非法字面量），且 'xxxx'≠'x' 全 x 位串被当有初值写出。新形：`/[01]/.test(init)` 才落 initial 且**按串长**前缀 `N'b…`；纯 x/z 省（引擎默认即 x）。（首修版曾误用 labeled-block 写法＝always 行双发，推翻重写成简洁形——自审自纠在提交前。）
+- **定罪②（net 位宽塌 1）**：`driveNet`/`netOfPort` 只吃 link 的 bits 属性，线属性缺/旧＝塌 1-bit，把 8 位 Input 的网写成 `input n`（位宽残损网表）。改 `max(线属性, 格上 bits)`（cellBits 查表・格无声明＝0 不参与）——与 R636 波形自愈同一判据：**声明缺失时位宽真相只有引擎口定义**。
+- **围栏**：新册 `tests/unit/r637-verilog-export.test.ts` 5 格**真打整函数**（paper 全 mock・非薄 UI）：多位 initial 正形・全 x 省・单字符旧档兼容・max 取大双向・两缺 1-bit 零漂移（mock 首版漏 type 进 attrs 红一次＝册的锅，修 mock 非修产品）。
+- **验证**：tsc 桌面壳 0・vitest **329 册 3986/3986 全绿**（前值 3981＋5）・无 src/components 面改动故 dist 沿 R636 形（sandboxVerilog 消费点在 SandboxCanvas 钮后＝已含于既有 build 行为面，⛔ 语义漂移）。真窗未跑（纯函数真打覆盖）。
+- **挂账**：`docs/ARCHITECTURE_DEEP_DIVE.html`・`docs/demo/README.md` 两删案用户认删，**保持工作区原样不代提交**。
+
 ## [R636] — 2026-12-01
 
 - **起手与选题**：HEAD `bc75f71`（R635 补刀）・用户令「是我删的（两 docs 案原样挂账），继续找 bug 修复」→ 波形读数面回炉：R634 修了**导出路**的位宽口径，本批查**屏上路**是否同病。

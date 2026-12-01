@@ -13,6 +13,10 @@ const GATE_MAP: Record<string, string> = {
 export function generateVerilog(paper: any, moduleName = 'sandbox_circuit'): string {
   const cells: any[] = paper.model.getCells();
   const gates = cells.filter((c) => !(typeof c.isLink === 'function' && c.isLink()));
+  // R637②：格上声明位宽（Input/Dff/Mux 等 self 带 bits，引擎口定义才是真相——Dff 引擎 reset
+  // 字据 `Vector3vl.fromBin(initial, port.bits)`）；link 属性缺/旧时⛔ 塌 1-bit 把总线出口写残。
+  const cellBits = new Map<string, number>();
+  for (const c of gates) { const b = Number(c.get('bits')) || 0; if (b > 0) cellBits.set(String(c.id), b); }
   const links = paper.model.getLinks().map((l: any) => ({
     source: l.get('source') || {},
     target: l.get('target') || {},
@@ -25,7 +29,10 @@ export function generateVerilog(paper: any, moduleName = 'sandbox_circuit'): str
   for (const lk of links) {
     if (!lk.source.id) continue;
     const key = `${lk.source.id}:${lk.source.port}`;
-    if (!driveNet.has(key)) driveNet.set(key, { name: lk.netname || `net_${driveNet.size + 1}`, bits: lk.bits });
+    if (!driveNet.has(key)) {
+      const declared = cellBits.get(String(lk.source.id)) ?? 0;   // 源格位宽与线位宽取大（⛔ 单看 link）
+      driveNet.set(key, { name: lk.netname || `net_${driveNet.size + 1}`, bits: Math.max(lk.bits, declared) });
+    }
   }
   // 端口 → net 名（驱动端口直接取；负载端口沿其连线找到源 net）
   const netOfPort = (id: string, port: string): { name: string; bits: number } | null => {
@@ -34,7 +41,8 @@ export function generateVerilog(paper: any, moduleName = 'sandbox_circuit'): str
     const lk = links.find((l: any) => l.target && l.target.id === id && l.target.port === port);
     if (lk && lk.source.id) {
       const sk = `${lk.source.id}:${lk.source.port}`;
-      return driveNet.get(sk) ?? { name: lk.netname || 'unnamed', bits: lk.bits };
+      const declared = cellBits.get(String(lk.source.id)) ?? 0;
+      return driveNet.get(sk) ?? { name: lk.netname || 'unnamed', bits: Math.max(lk.bits, declared) };
     }
     return null;
   };
@@ -101,7 +109,11 @@ export function generateVerilog(paper: any, moduleName = 'sandbox_circuit'): str
     };
     const d = f('in'), q = f('out'), clk = f('clk');
     const init = String(c.get('initial') ?? 'x');
-    const initRe = init === 'x' ? '' : `  initial ${q} = 1'b${init};\n`;
+    // R637①：引擎字据 `_resetPortValue → Vector3vl.fromBin(initial, port.bits)`＝initial 是**位串**
+    // （多位 Dff 可存 '1010'/'xxxx'），旧形 `1'b${init}` 遇多位＝`1'b1010` 语法垃圾、全 x 位串
+    // （'xxxx'≠'x'）还被当有初值写出去。新形：含 0/1  definite 位才落 initial，**按实际位宽**前缀；
+    // 纯 x/z＝省 initial（引擎默认本就是 x，写出反而多一条误导性的 assign 语义）。
+    const initRe = /[01]/.test(init) ? `  initial ${q} = ${init.length}'b${init.toLowerCase()};\n` : '';
     body.push(`${initRe}  always @(posedge ${clk}) ${q} <= ${d};`);
   }
   // 时钟
