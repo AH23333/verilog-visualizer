@@ -9,6 +9,15 @@
 
 ---
 
+## [R629] — 2026-12-01
+
+- **起手与选题**：HEAD `0fd0a86`（R628）・用户令追加「确认所有类型部件是否都经 AI 测试；AI 要会自主构建封装子部件；⛔ 重复测过的」。
+- **覆盖审计（定罪＝用户判断成立）**：AI **端到端**史册只有 `And/Not/Button/ShiftLeft`（p96 幕 prompt・p101 幕＝And/Not＋'inst' 系 instanceof 误命中）；其余 ~35 型只有引擎/编译层闸（qc-*/audit-*/verify-* 直构 .djs 或 digitaljs 直放）＝**部件家族×AI 从未测过**；封装子件（Subcircuit）AI 端到端**零记录**。
+- **两条架构实锤（本批新钉死）**：① `circuits.editGraph` 的 addCell 闭名单＝`['Input','Output','Constant','Clock']`（shared/circuitsEdit.ts:23・设计纪律＝⛔ 工具面手造门阵，组合/时序件走 .v 编译链）⇒ **AI 放件正解只有一条路＝写 .v→编译→copyToSandbox**；② **层级封装地基在场**：yosys2digitaljs 产物 `subcircuits[名]`＋画布 `Subcircuit` 器件行（gateSystem.ts L6/L17 名=档名去扩展名）——新闸 `tests/r629-family-matrix-gate.cjs` 7/7 实证（[6]＝halfadd+top 实例化 → subs=[halfadd]・types 含 Subcircuit×2）。
+- **家族矩阵闸（⛔ 模型・离线可跑）**：六夹具（门族/mux+cmp/arith/dff/bus/封装）页内直调 `verilog.ts::compileVerilog(noFlatten,noOpt)`。真形在册：门族/ Mux / Dff / BusGroup・BusSlice / Subcircuit 高层件在场；**Eq 与 4 位算术默认流落门阵**（Addition/Multiplication 高层件＝EXPERIMENTAL_FLOW 专属・r116 在册）——幕断言据此定形＝功能 sim 断言为主、types 断言⛔ 咬门阵件。
+- **AI 幕 v2 已备**：`.tmpbuild/r629-comp-matrix.json`＝t0 配置（noFlatten）→ t1 mux/总线→ t2 寄存器时序→ t3 拼接切片→ **t4 封装压轴（两颗 module・父实例化子→hierarchy+Subcircuit+sim 半加器验证）**→ t5 比较功能；走 p101 solo 通道。首两发射：一发＝审批 pick 词形错（'once'⛔ 存＝正词 autoApprove 收割环・教训入账）；二发＝**模型额度红**（opencode vv-custom/glm-4.5-air「余额不足或无可用资源包」重试五连・每轮 71s 均速＝零工具调用的重试形）⇒ 幕挂账 #236 候额度/换端点。
+- **名册**：新开放一颗 **#236**（AI 家族幕＋封装幕候模型资源）——队列联动尺三处同批（名册⇄CHANGELOG 标题⇄PRODUCT_FORM 队列行）。
+- **验证**：家族闸 PASS 7/0・vitest（含 openItems 联动尺）见提交注・tsc rc=0（本批零产品码＝纯测试资产＋台账）。
 ## [R628] — 2026-12-01
 
 - **起手与选题**：HEAD `37ade7e`（R627）・用户令「继续，注重UI/UX」→ 自主开全窗可点性审计面。写四尺幕（OF＝越视口／HIT＝点击目标＜24px／TINY＝正文＜10px／TRUNC＝截断无 ellipsis・scroll 容器豁免）三档扫（1920/1280/1280-dock）＝OF/TRUNC 零、红＝HIT 21 颗＋TINY 9 颗（`.tmpbuild/r628-sweep.out.log`）。
