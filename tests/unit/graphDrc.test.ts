@@ -144,7 +144,7 @@ describe('graph.drc 内核（P1-1a 七条连线层）——夹具对拍＋语义
       'severity 只许 error/warn 两词（词表外＝本格红）').toBe(true);
   });
 
-  it('⑤ 词表外豁免钉：Subcircuit 推不出端口（无嵌图）⇒它的端点不吃 missing-port（「推不出」⛔ 报成「你错了」）', () => {
+  it('⑤ 词表外豁免钉：Subcircuit 推不出端口（无嵌图）⇒它的端点不吃 missing-port（「推不出」不能报成「你错了」）', () => {
     const doc = JSON.stringify({ cells: [
       { id: 's1', type: 'Subcircuit', celltype: 'Ghost', bits: 1, position: { x: 50, y: 50 } },
       { id: 'in_a', type: 'Input', bits: 1, net: 'a', order: 0, position: { x: 10, y: 10 } },

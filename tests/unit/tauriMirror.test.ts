@@ -1046,7 +1046,7 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(rs.length, '生产域读空＝切法漂了（分隔串换了要先改这里）').toBeGreaterThan(2000);
     const ts = read('extension/src/dispatch.ts');
     const PHRASES = [
-      '（数组；这批一颗都没有就显式交 []，⛔ 凭空缺着）',   // 载荷整颗没说
+      '（数组；这批一颗都没有就显式交 []，不凭空缺着）',   // 载荷整颗没说
       '真要一串空的就显式交',                             // 「没说」与「说了是空的」分家那半句
       '要字符串，交来',                                   // 逐颗正文／名字的类型闸
     ];
@@ -1594,10 +1594,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(proto, 'Rust 侧又手打那颗数').not.toContain('15 颗名册');
     expect(dispatch, 'TS 侧又手打那颗数').not.toContain('15 颗名册');
     // R331：自检 assert 引用同文＝替本体答到——剥掉自检区再钉。
-    expect(protoProd, 'Rust 那句⛔ 接名册＝名册加了颗而句子还报旧数').toContain('名册（现 {} 颗）外的名字⛔ 写');
-    expect(dispatch, 'TS 那句⛔ 接名册').toContain('名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写');
+    expect(protoProd, 'Rust 那句⛔ 接名册＝名册加了颗而句子还报旧数').toContain('名册（现 {} 颗）外的名字不能写');
+    expect(dispatch, 'TS 那句⛔ 接名册').toContain('名册（现 ${VV_WRITEABLE.length} 颗）外的名字不能写');
     // 两壳共用的那半句逐字同文（⛔ 两种说法＝把用户支去改本来没错的那一维）
-    const shared = '颗）外的名字⛔ 写';
+    const shared = '颗）外的名字不能写';
     expect(proto).toContain(shared);
     expect(dispatch).toContain(shared);
     // 只写不折那颗在两壳都管得到：⛔ 一侧收了而另一侧 NOT_FOUND（#155 那一族"同一份工程两种真值"）

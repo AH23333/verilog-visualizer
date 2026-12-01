@@ -1,5 +1,5 @@
 /**
- * 5b92277 同尺（绑定完整性④·扩展壳半）尺：绑定表坏成 null 时**写面如实拒 ⛔ 静默重建**——
+ * 5b92277 同尺（绑定完整性④·扩展壳半）尺：绑定表坏成 null 时**写面如实拒 不会静默重建**——
  *  ① readMetaForWrite 三案真跑（缺席建一张〔合法支照旧〕／在场读不动拒＋盘字节原样〔⛔ 盖写〕
  *    ／JSON 坏拒／非对象拒）；
  *  ② 好表照旧（在用的绑定一颗不丢——静默抹的反义案）；
@@ -52,8 +52,8 @@ describe('5b92277 同尺 ①：readMetaForWrite 三案真跑（写面公开臂�
       (e: unknown) => e as { code?: string; message?: string; hint?: string },
     );
     expect(err?.code, '坏表拒码').toBe('HANDLER_ERROR');
-    expect(err?.message, '点名表与「⛔ 静默重建」').toContain('.verilogviz.json');
-    expect(err?.message).toContain('⛔ 静默重建');
+    expect(err?.message, '点名表与「不会静默重建」').toContain('.verilogviz.json');
+    expect(err?.message).toContain('不会静默重建');
     expect(err?.hint, '修法（修好或删掉重建）').toContain('删掉它');
     expect(await readDisk('.verilogviz.json'), '坏表字节原样（没被盖写——数据没二次损坏）').toBe(bad);
   });
@@ -79,7 +79,7 @@ describe('5b92277 同尺 ④：读面口径不动（⛔ 拒成 Err 是另一颗�
   });
 });
 
-describe('5b92277 同尺 ③：写面三处换臂接线钉（⛔ 静默重建回潮）', () => {
+describe('5b92277 同尺 ③：写面三处换臂接线钉（不会静默重建回潮）', () => {
   const sf = read('extension/src/sandboxFiles.ts');
   it('三处写面＋根表 readMeta 全走 readMetaForWrite；读面 readMetaAt 原样', () => {
     const arm = "await readMetaForWrite(context, dir);";
@@ -118,7 +118,7 @@ describe('编译配置保形补齐（ensureDirMeta）', () => {
     });
   });
 
-  it('坏表＝拒绝且盘字节原样，⛔ 静默重建', async () => {
+  it('坏表＝拒绝且盘字节原样，不会静默重建', async () => {
     const bad = '{broken';
     await stub.seedText(`${ROOT}/.verilogviz.json`, bad);
     const { ensureDirMeta } = await import('../../extension/src/sandboxFiles');

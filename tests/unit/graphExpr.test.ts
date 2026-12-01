@@ -124,7 +124,7 @@ describe('graph.expr 内核（R488·第五种投影）——夹具对拍＋语�
   });
 });
 
-// ── R488：envelopeCap 模型层选项＋expr 输出拒单帽（⛔ 截断冒充全表达式——§3.3） ──────
+// ── R488：envelopeCap 模型层选项＋expr 输出拒单帽（不会拿截断冒充全表达式——§3.3） ──────
 describe('R488 · 模型层 envelopeCap（内部选项）＋expr 拒单帽', () => {
   const bigChain = (n: number) => {
     const cells: Array<Record<string, unknown>> = [{ id: 'in_a', type: 'Input', bits: 1, net: 'a', order: 0 }];
@@ -156,7 +156,7 @@ describe('R488 · 模型层 envelopeCap（内部选项）＋expr 拒单帽', () 
     expect(full.cells.length, '免截后模型颗数一颗不少').toBe(802);
   });
 
-  it('③ expr 输出超 64KB＝GraphTooLarge 拒单带实测字节数（⛔ 截断冒充全表达式——§3.3 正身）', () => {
+  it('③ expr 输出超 64KB＝GraphTooLarge 拒单带实测字节数（不会拿截断冒充全表达式——§3.3 正身）', () => {
     const text = bigChain(800);
     expect(() => exprReply('big.djs', Buffer.byteLength(text, 'utf8'), text, {}))
       .toThrowError(GraphTooLarge);

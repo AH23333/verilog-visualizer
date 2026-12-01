@@ -229,7 +229,7 @@ describe('编译入口自动生成目录配置', () => {
     });
   });
 
-  it('坏表＝拒绝编译且盘字节原样，⛔ 静默重建', async () => {
+  it('坏表＝拒绝编译且盘字节原样，不会静默重建', async () => {
     vscode.seedText(`${ROOT}/top.v`, 'module top(); endmodule\n');
     const bad = '{broken';
     vscode.seedText(`${ROOT}/.verilogviz.json`, bad);

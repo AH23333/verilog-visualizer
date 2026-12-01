@@ -66,7 +66,7 @@ describe('写面名册与写前验证（R236／#171・shared/hostWriteFixtures.j
   it('⑤ 那句拒单里的颗数由名册算：生产域⛔ 再手打「16 颗名册」，契约与英文表也⛔', () => {
     const dispatch = read('extension/src/dispatch.ts');
     expect(dispatch, '扩展壳又回到手打颗数那一格').not.toContain('16 颗名册');
-    expect(dispatch, '那句⛔ 接名册＝名册一变它就谎').toContain('名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写');
+    expect(dispatch, '那句⛔ 接名册＝名册一变它就谎').toContain('名册（现 ${VV_WRITEABLE.length} 颗）外的名字不能写');
     const contract = JSON.parse(read('extension/api/vv-api.defaults.json'));
     expect(contract.tools['host.updateConfig'].description, '契约那句还在承诺一颗手打的数').not.toContain('15 颗');
     expect(contract.tools['host.updateConfig'].description).toContain('写面名册');

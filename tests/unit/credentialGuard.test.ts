@@ -51,7 +51,7 @@ describe('RT-21② ③：拒读钉（码/句/不带内容）', () => {
     expect(err?.message).toContain('[API_CREDENTIAL_FILE]');
     expect(err?.message).toContain('凭据档');
     expect(err?.hint).toContain('需要看请你自己在编辑器里打开');
-    expect(err?.hint, '硬闸⛔ grants 可批（误指 grants＝教 agent 去自批）').toContain('⛔ grants 可批');
+    expect(err?.hint, '硬闸不能用 grants 批（误指 grants＝教 agent 去自批）').toContain('不能用 grants 批');
   });
   it('码在词表在册（ToolError union——⛔ 词表分岔）＋verdictFor 映射 denied（政策性拒）', () => {
     const reg = read('extension/src/toolRegistry.ts');

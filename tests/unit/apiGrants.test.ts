@@ -129,7 +129,7 @@ describe('④ 坏档那句告警＝一颗句子＋一句生效时机（R240／#1
 
   it('尾巴要说清两件事：现在设不设防（fail-open 的落点）＋什么时候生效（⛔ 只说"当作未设置"）', () => {
     expect(GRANTS_FAIL_OPEN_TAIL).toContain('当作未设置');
-    expect(GRANTS_FAIL_OPEN_TAIL).toContain('闸①②④照旧');     // 说清"这道闸没了"⛔ 等于"全没了"
+    expect(GRANTS_FAIL_OPEN_TAIL).toContain('其余安全闸照旧');     // 说清"这道闸没了"⛔ 等于"全没了"
     expect(GRANTS_FAIL_OPEN_TAIL).toContain('改好即生效');
   });
   // ⚠ 跨语言那颗**逐字相等**归桌面一侧那把尺量（`gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim`

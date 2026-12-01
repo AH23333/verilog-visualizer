@@ -1,15 +1,15 @@
 # API_REFERENCE（生成物 · 统一调用层）
 
-> ⛔ **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
+> not **手改无效**：本文件由 `pnpm api:doc` 从 registry（`toolsFs.ts`／`toolsDomain.ts`／`dispatch.ts` 三处 `register*Tools()` 的并集）+ 契约（extension/api/vv-api.defaults.json，工程层 `.vv/api.json` 只许收窄）**生成**；漂移会被台架钉住。
 > apiVersion `0.1.0` · 生成工具数 **93** · 调用面 ui=开 / rpc=开 / mcp=开 / cli=关 / doc=开
 >
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
-> **审计**：每次过闸一行 JSONL 落 `.vv/audit/trace-YYYY-MM-DD.jsonl`（那颗日期串由 `Date.toISOString().slice(0,10)` 出，带连字符——正本 `apiAudit.ts`，⛔ 信上一版文档的口头描述）。每行两颗身份槽：`subject`＝调用方**身份**（闸③ grants 按它放行），`channel`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict 7 值：auto/approved/denied/error/surface-denied/not-registered/not-granted；args 只记形状摘要（⛔ 值）。
+> **审计**：每次过闸一行 JSONL 落 `.vv/audit/trace-YYYY-MM-DD.jsonl`（那颗日期串由 `Date.toISOString().slice(0,10)` 出，带连字符——正本 `apiAudit.ts`，不信上一版文档的口头描述）。每行两颗身份槽：`subject`＝调用方**身份**（闸③ grants 按它放行），`channel`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict 7 值：auto/approved/denied/error/surface-denied/not-registered/not-granted；args 只记形状摘要（不值）。
 > **错误标签**（共 18 颗・名单＝`shared/apiVerdicts.ts` 的 `CODE_VERDICTS` 键，R219／#124 起由主人渲染——旧版这里手打几颗就漏几颗）：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]` / `[API_BAD_REQUEST]` / `[API_NOT_FOUND]` / `[API_VALUE_REJECTED]` / `[API_TOO_LARGE]` / `[API_IO_ERROR]` / `[API_ALLOW_CLOSED]` / `[API_HANDLER_ERROR]` / `[API_HOST_PANIC]` / `[API_TOO_MANY]` / `[API_UNSUPPORTED]` / `[API_CREDENTIAL_FILE]` / `[API_TOOL_TIMEOUT]` / `[API_STALE_APPROVAL]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
-> **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，⛔ 靠猜是哪一行。
-> **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，⛔ 执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。
-> **回值那一栏（R173②）**：每颗详情里的 `returns` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它⛔ 是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败⛔ 在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。
+> **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，不靠猜是哪一行。
+> **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，不执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。
+> **回值那一栏（R173②）**：每颗详情里的 `returns` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它不是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败不在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。
 
 ## 工具总表
 
@@ -130,7 +130,7 @@ Lists a document's subpart instances that are not recorded in the table and curr
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number
@@ -154,7 +154,7 @@ audit + one-click complete: writes auto-matched unrecorded instances into the do
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 written:string[], hits:number
@@ -184,7 +184,7 @@ L4 main gun: why this instance resolves to that file (or why it does not). The l
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 doc:string, instance:string, verdict:'resolved'|'DOC_UNREADABLE'|'NO_SUCH_INSTANCE'|'BINDING_MISSING'|'BINDING_UNRESOLVED_RECORD'|'UNRESOLVED_REF'|'SCHEMA_INVALID', +hint:string, +instances:string[], +defines:string[], +hit:{layer:string,key:string,keyKind:'prefix'|'bare',raw:string,folded:string}, +tried:{layer:string,key:string,keyKind:string,hit:boolean,foldedKey?:string}[], +via:'recorded', +file:string, +cells:number, +role:'circuit'|'part', +warn:string
@@ -206,7 +206,7 @@ For doc (root-relative .djs/.v path) = the merged effective bindings along that 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 bindings:Record<string,string>
@@ -230,7 +230,7 @@ Writes unrecorded-but-auto-same-name-matched resolutions into the document direc
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 done:string[]
@@ -266,7 +266,7 @@ Directly writes one binding into a directory layer's `.verilogviz.json` (part=nu
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, dir:string, file:string
@@ -300,7 +300,7 @@ Structural surgery batch over a .djs top-level cells: ops land in order (addCell
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, action:'edit', ops:{op:string,...}[], counts:{cellsBefore:number,cellsAfter:number,cellsAdded:number,cellsRemoved:number,wiresAdded:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, batchId:number, snapshot:number, bindingsAudit:{unrecorded:number,truncated:boolean} | path:string, verdict:'PARSE_ERROR', hint:string
@@ -317,7 +317,7 @@ The root table's explicit circuits list (the un-parts list); .djs files outside 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 circuits:string[]
@@ -359,7 +359,7 @@ Patches one cell row: set:{type?,constant?,label?,net?} (values all string, only
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, id:string, action:'patch'|'delete', +changed:Record<string,{from:string,to:string}>, +removedWires:string[], counts:{cellsBefore:number,cellsAfter:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, unchanged:boolean, snapshot:number|null, bindingsAudit:{unrecorded:number,truncated:boolean} | path:string, verdict:'PARSE_ERROR', hint:string
@@ -383,7 +383,7 @@ In the list = currently a circuit → flip back to part; not in it → mark as c
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 isCircuit:boolean
@@ -408,7 +408,7 @@ Restores surgery batch #batchId from circuits.editGraph: reads the .vv/undo-edit
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, batchId:number, restored:number, snapshot:number
@@ -433,7 +433,7 @@ Read: list instances across the document’s layers that resolve via same-name f
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 doc:string, count:number, hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number
@@ -458,7 +458,7 @@ Compile dependency closure of a .v entry (topological file list + top module). R
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 topModule:string, files:string[], bindingErrors:string[]
@@ -483,7 +483,7 @@ L6: compile one compile-domain source (root-relative .v/.sv/.vh) and push the ci
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 via:'path'
@@ -512,7 +512,7 @@ L6: same kernel as the banner’s "complete the table" (collectInstanceHits scan
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 doc:string, scanned:number, written:number, truncated:boolean, unexpanded:number
@@ -541,7 +541,7 @@ L4 (P3): entry (root-relative .v) as root, fully expanded into a flat table with
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 entry:string, root:string, depthCap:number, total:number, truncated:boolean, nodes:{chain:string,instance:string,module:string,defFile:string|null,line:number|null,depth:number}[], +note:string | entry:string, verdict:'BAD_EXT'|'NOT_FOUND', hint:string
@@ -571,7 +571,7 @@ Append a UTF-8 segment to the END of a Verilog source or note file (never overwr
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 uri:string, bytes:number, appended:number, created:boolean, snapshot:number|null
@@ -595,7 +595,7 @@ Absolute path to the clipboard (idempotent, no side effects).
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 path:string
@@ -632,7 +632,7 @@ kind=verilog: minimal compilable template; kind=sandbox: empty canvas `{"cells":
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 uri:string
@@ -660,7 +660,7 @@ Segment-level sanitization (.. escapes die) + recursive folder creation (may inc
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 uri:string
@@ -685,7 +685,7 @@ Delete a file/folder (goes to the recycle bin); bindings and circuit names point
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, snapshot:number|null, snapshotDegraded?:string
@@ -709,7 +709,7 @@ Copies within the same folder with (n) numbering; the duplicate's role does not 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, uri:string
@@ -733,7 +733,7 @@ Recursively copies `x` → `x 副本 (n)`; when the copy contains .djs a binding
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, uri:string
@@ -773,7 +773,7 @@ Copies the given external files into the target folder: domain filter (exts) + (
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 written:string[], skipped:number
@@ -803,7 +803,7 @@ Moves a file/folder into the target folder; (n) dedup, self-loop rejected, in-pl
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 uri:string
@@ -833,7 +833,7 @@ Renames a file or folder; binding values / host:: prefixed keys / root circuits 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, uri:string
@@ -857,7 +857,7 @@ Calls the workbench revealFileInOS to locate the file/folder (idempotent).
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true
@@ -891,7 +891,7 @@ Write a whole UTF-8 text into any text file inside the project (overwrite-style,
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 uri:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null
@@ -916,7 +916,7 @@ Reads a .djs and finds cross-clock-domain candidate edges: domain labeling (the 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, domains:{name:string,root:{cell:string,port:string}|null,seqCells:number}[], crossings:{from:{cell:string,port:string,domain:string},to:{cell:string,port:string,domain:string},verdict:'unsynchronized'|'likely-synced',severity:'info',syncChainLen?:number}[], truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -979,7 +979,7 @@ Compute the signal cone from one port: fanout = what it drives, fanin = what dri
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, from:{cell:string,port:string}, direction:'fanin'|'fanout', cone:{cells:{cell:string,portsReached:string[],depthMin:number}[],nets:string[],boundary:{reached:{cell:string,port:string,why:'sequential'|'io'|'depth'|'budget'}[]}}, total:number, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1025,7 +1025,7 @@ Runs DRC on the .djs: seven wire-layer rules (dangling-wire/dead-link/missing-po
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, issues:{rule:string,severity:'error'|'warn',where:{link:string,cell?:string,port?:string},msg:string}[], counts:Record<string,number>, total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1066,7 +1066,7 @@ Reads a .djs into the assign-chain triplet: exprLines (one expression line per d
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, basis:{path:string,bytes:number,parser:string}, expand:'none'|'shallow'|'full', +outputs:string[], +cone:{roots:string[],kept:number,dropped:number}, exprLines:string[], cellMap:{c:string,id:string,type:string,celltype:string|null,label:string|null}[], omissions:{dangling:number,multiDriver:number,undriven:number,unknownPorts:number,unconnectedOut:number}, counts:{cells:number,nets:number,lines:number}, truncated:boolean, caveats:string[] | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1099,7 +1099,7 @@ Expands the .djs Subcircuit recursion tree into a flat table: {chain (parent/ins
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, entry:string, depthCap:number, flat:{chain:string,instance:string,celltype:string,defSource:'inline'|'binding',depth:number,cellsInside:number}[], instanceCount:Record<string,number>, total:number, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +shadowNets:{name:string,scopes:string[],note:string}[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1144,7 +1144,7 @@ ok:true, entry:string, depthCap:number, flat:{chain:string,instance:string,cellt
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, target:{cell:string,port?:string}|{net:string}, direct:{nets:string[],cells:string[]}, downstream:{seqCellsReached:string[],ioReached:string[],subcircuitPortsExited:{cell:string,port:string}[]}, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +targetCelltype:string, +affectedFiles:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1173,7 +1173,7 @@ Detects electrical combinational loops (signals circling without registers — t
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, loops:{sccId:number,cells:string[],netNames:string[],size:number}[], total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1240,7 +1240,7 @@ Port-level paths from→to: shortest = one BFS shortest path (length = edge coun
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, from:{cell:string,port:string}, to:{cell:string,port:string}, mode:'shortest'|'all', paths:{hops:{cell:string,port:string,via:'wire'|'cell'|null}[],length:number}[], total:number, unreachable:boolean, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1286,7 +1286,7 @@ Read a .djs sandbox circuit as a structured graph: cells (with derived ports) / 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string,sha256:string}, +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1324,7 +1324,7 @@ Reads a .djs and reports the timing shape: inputToReg/regToReg combinational lev
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, path:string, combinationalLoopPresent:boolean, inputToReg:{maxLevels:number|null,worst:{from:{cell:string,port:string},to:{cell:string,port:string},levels:number}[],histogram:{levels:number,count:number}[]}, regToReg:{maxLevels:number|null,worst:[],pairs:number|null}, clockTree:{nets:{net:string,fanout:number,reaches:{dff:number,memory:number,fsm:number}}[]}, resetTree:{nets:[]}, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string | path:string, verdict:'NOT_FOUND'|'BAD_EXT'|'PARSE_ERROR', hint:string
@@ -1357,7 +1357,7 @@ R163-C 18th method · approval receipt: a human verdict on the desktop approval 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 resolved:boolean
@@ -1379,7 +1379,7 @@ webview to output-panel log line (a relay with no side effects)
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 null
@@ -1396,7 +1396,7 @@ R202 20th method · compile-log archive exit: the desktop arm reads .vv/logs/com
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 log:string, problems:array, archivedAt:number|null, note?:string
@@ -1431,7 +1431,7 @@ Compile graph to sandbox .djs on disk (each sub-part bound explicitly, M5)
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 string[]
@@ -1453,7 +1453,7 @@ Read binding chain
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 Record<string,string>
@@ -1470,7 +1470,7 @@ Read host config
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null
@@ -1519,7 +1519,7 @@ One-time migration of legacy localStorage entries (idempotent because existing f
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 string[]
@@ -1536,7 +1536,7 @@ Idempotently creates the two .vv project-skeleton files: the project file (the p
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 created:string[], kept:string[]
@@ -1565,7 +1565,7 @@ Canvas double-click on a cell → jump back to the source line (the read arm of 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 null
@@ -1582,7 +1582,7 @@ L4 desktop file bridge: list project .djs documents (the home card data source).
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 docs:string[], total:number, truncated:boolean
@@ -1607,7 +1607,7 @@ R289/#191 rollback-net consumer - version list: reads this file’s rows from <p
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 path:string, versions:{seq:number,at:number,oldBytes:number,newBytes:number,present:boolean}[], total:number, truncated:boolean, indexPresent:boolean, unreadableRows:number, keep:number
@@ -1624,7 +1624,7 @@ L4 desktop file bridge: list project compile-domain sources (.v/.sv/.vh, domain 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 sources:string[], total:number, truncated:boolean
@@ -1649,7 +1649,7 @@ L4 desktop file bridge: create a new .djs in the project root (empty canvas seed
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 opened:string
@@ -1674,7 +1674,7 @@ L4 desktop file bridge: open a .djs by root-relative path (Rust registers the cu
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 opened:string
@@ -1722,7 +1722,7 @@ Publish Problems
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 null
@@ -1747,7 +1747,7 @@ L4 desktop file bridge: read one source/part body (the readText interface of the
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 name:string, content:string
@@ -1777,7 +1777,7 @@ R289/#191 rollback-net consumer - restore one version: writes that slot’s byte
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 path:string, bytes:number, restoredFrom:number, snapshot:number|null, created:boolean
@@ -1794,7 +1794,7 @@ R212 · closing #2 of §4 (reveal-the-landing): highlights the most recent human
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true
@@ -1828,7 +1828,7 @@ Two outcomes branch by caller (R167d): an interactive caller (canvas = a person 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 savedAs:string|null, cancelled:boolean, snapshot:number|null
@@ -1862,7 +1862,7 @@ R505 (#193, cut A6 settings write) — the agent-side settings write channel: sa
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null
@@ -1888,7 +1888,7 @@ Writes the binding chain plus name-collision/rename migration; the watcher broad
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 string
@@ -1905,7 +1905,7 @@ R195 19th method · posture readout: which shell, are the gates and the ledger i
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,boundSubjects:string[],notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,lost:number,lastError:string|null}, agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:{id:string,label:string,bin:string,envKey:string,available:boolean,why:string}[]}
@@ -1939,7 +1939,7 @@ R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter ha
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null
@@ -1973,7 +1973,7 @@ L4 desktop file bridge: write a whole text body into a file inside the project (
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 path:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null
@@ -2003,7 +2003,7 @@ L5: one shot answering how broken this project is, where, and which tool fixes e
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 files:{scanned:number,parseErrors:{path:string,msg:string,line:number|null}[]}, bindings:{hosts:{doc:string,missing:string[],unresolved:{key:string,value:string,why:string}[]}[],truncated:boolean}, tables:{malformed:{path:string,why:string}[]}, closure:{entry:string|null,ok:boolean,bindingErrors:string[]}|null, probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}|null, verdicts:{id:string,sev:'error'|'warn'|'info',what:string,where:string,nextTool:string,nextArgs:string}[], infoSuppressed:number, total:number, +truncated:true, +note:string
@@ -2020,7 +2020,7 @@ Project tree (compile-domain .v/.sv/.vh + all folders, skipping node_modules and
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 files:{name:string,kb:number}[], folders:string[]
@@ -2037,7 +2037,7 @@ The sandbox half of the project tree (.djs). Idempotent read-only.
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 files:{name:string,kb:number}[], folders:string[]
@@ -2062,7 +2062,7 @@ L4 (P5): the same file bytes fed to two parsers — main column = the main-repo 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 path:string, kind:'verilog', bytes:number, parsers:{main:{modules:{name:string,ports:{name:string,direction:string,width:number,isSigned:boolean}[],instances:{name:string,module:string,line:number,connections:{port:string,expr:string}[]}[]}[],lite:{modules:string[],instances:string[],instancesWithLines:{name:string,line:number}[]}}}, divergence:{modules:{onlyMain:string[],onlyLite:string[]},instances:{onlyMain:string[],onlyLite:string[]},mainSelfDiff:string[]}, primitivesIgnored:{onlyInstancesTable:string[],onlyInstantiationsTable:string[],liteVsMainInstances:{onlyLite:string[],onlyMain:string[]},note:string}, +truncated:true, +capBytes:number | path:string, kind:'djs', bytes:number, parseError:string|null, cells:number, subcircuits:string[], inputs:string[], outputs:string[], +truncated:true, +capBytes:number | path:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string
@@ -2088,7 +2088,7 @@ L3: for doc (or dir) = the verbatim content of every `.verilogviz.json` layer fr
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 chain:{dir:string,path:string,exists:boolean,circuits?:string[],bindings?:Record<string,unknown>,bindingsTotal?:number,bindingsIncluded?:number,bindingsBytes?:number,capHit?:string,extraKeys?:string[]}[], truncated:boolean, droppedKeys:number
@@ -2113,7 +2113,7 @@ Reads a text file under the project root (sanitizeRel rejects ../ and absolute t
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 path:string, size:number, content:string
@@ -2164,7 +2164,7 @@ Search all project text by literal or regex (caseSensitive/regex/wholeWord flags
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textTruncated:boolean}]}], matchCount:number, truncated:boolean, truncatedReason:'match'|'file'|'scan'|'bytes'|null, scannedFiles:number
@@ -2190,7 +2190,7 @@ Toggle the active canvas input panel; twice restores it. Works on compile and sa
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, payload:object
@@ -2215,7 +2215,7 @@ Reads the current sandbox circuit waveform channels and latest sample (channels/
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 channels:array, sample:object
@@ -2241,7 +2241,7 @@ Resets the live canvas simulation to its initial state (idempotent: repeated res
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, payload:object
@@ -2271,7 +2271,7 @@ Validate and set sandbox inputs as one batch. Prefer snapshot input ids; unique 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 updated:array, inputs:array
@@ -2296,7 +2296,7 @@ Read the current sandbox simulation snapshot without advancing the clock. Inputs
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 running:bool, paused:bool, speedMs:number, inputs:array, outputs:array, nets:array
@@ -2329,7 +2329,7 @@ Sets the live canvas simulation clock rate (milliseconds per tick, 1..2000 inclu
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, payload:object
@@ -2355,7 +2355,7 @@ Advances the live canvas simulation by one step (watch propagation tick by tick 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, payload:object
@@ -2381,7 +2381,7 @@ Toggles the live canvas simulation between running and paused (both the compile 
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, payload:object
@@ -2407,7 +2407,7 @@ Toggles the live canvas waveform panel between open and closed (flips, twice = b
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, payload:object
@@ -2424,7 +2424,7 @@ L2 what is on stage: active editor / last text uri / sandbox sticky file / compi
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 activeEditor:{path:string|null,languageId:string}|null, lastTextUri:string|null, activeSandboxDoc:{name:string,role:'circuit'|'part'}|null, compilePanel:{open:boolean,lastJob:{entry:string,files:number,refs:number}|null}, openDocs:{name:string,dirty:boolean}[], visibleTabs:{label:string,kind:string,active:boolean}[]
@@ -2467,7 +2467,7 @@ Depth D1: a tool's entire truth = registry card (title/description/parameter sch
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:string,surfaceFallback:boolean}, caller:{subject:string,surface:string,interactive:boolean}, card:{id:string,title:string,description:string,schema:object}|null, contract:{perm:string,sideEffects:string,surfaces:string[],ref:string,requiresApproval:boolean,idempotent:boolean,since:string|null,returns:string}|null, gates:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],badTypes:string[],blockers:string[],verdict:'ready'|'blocked'}, recent:{ts:string,verdict:string,subject:string,channel:string,ms:number,note:string|null,traceId:string}[], auditDate:string, auditExists:boolean
@@ -2475,7 +2475,7 @@ tool:string, ref:string, asked:{surface:string,subject:string,askedSurface:strin
 
 ### `sys.exec` — 跑一条命令（逃生舱）
 
-T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB；每一枪落账前先记回退点 rollback head/dirty＝只记位置、⛔ 自动还原）。
+T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；不常驻进程，超时帽 120s，输出回交尾 8KB；每一枪落账前先记回退点 rollback head/dirty＝只记位置、不自动还原）。
 
 ```json
 {
@@ -2489,7 +2489,7 @@ T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 {exitCode,timedOut,exitMs,stdout,truncated,tail,rollback:{head:string|null,dirty:boolean|null,why:string|null}}
@@ -2506,7 +2506,7 @@ Contract version/surfaces/tool ledger size/project root + three live gauges (act
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 apiVersion:string, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, projectRoot:string, activation:object, bridge:object, openDocs:{name:string,dirty:boolean}[], lastCompile:{entry:string,files:number,refs:number}|null
@@ -2523,7 +2523,7 @@ discoverTools: every registered tool's id/title/description/parameter schema/con
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,dynamicApproval?:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array} | apiVersion:string, surfacesGlobal:object, tools:array, total:number, scope:string
@@ -2540,7 +2540,7 @@ L0 sub-millisecond probe: is the extension alive, how far did activate get (chec
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 alive:true, activation:{done:boolean,failedAfter:string|null,checkpoints:{stage:string,atMs:number,err?:string}[],uptimeMs:number}, bridge:{listening:boolean,pipe:string|null,conns:number,skipped:string|null}
@@ -2566,7 +2566,7 @@ readLogs: reads the last N lines of `.vv/audit/trace-YYYY-MM-DD.jsonl` (hyphenat
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 exists:boolean, date:string, total:number, lines:object[], file:string, integrity:object
@@ -2583,7 +2583,7 @@ exists:boolean, date:string, total:number, lines:object[], file:string, integrit
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 {restarting:boolean}
@@ -2591,7 +2591,7 @@ exists:boolean, date:string, total:number, lines:object[], file:string, integrit
 
 ### `sys.runTests` — 跑测试套件（窄门）
 
-跑本仓测试套件：suite=vitest→pnpm test（工程根）、suite=cargo→cargo test（src-tauri）。可选 filter 过滤（vitest＝档名子串、cargo＝测试名子串）。⛔ 自由命令——要 shell 找 sys.exec；无 allowShell 开关，窄门即替代。每枪一张 HITL 卡；超时帽 300s；输出回交头 4KB＋尾 4KB。
+跑本仓测试套件：suite=vitest→pnpm test（工程根）、suite=cargo→cargo test（src-tauri）。可选 filter 过滤（vitest＝档名子串、cargo＝测试名子串）。不自由命令——要 shell 找 sys.exec；无 allowShell 开关，窄门即替代。每枪一张 HITL 卡；超时帽 300s；输出回交头 4KB＋尾 4KB。
 
 ```json
 {
@@ -2607,7 +2607,7 @@ exists:boolean, date:string, total:number, lines:object[], file:string, integrit
     },
     "filter": {
       "type": "string",
-      "description": "可选过滤串（vitest＝档名子串；cargo＝测试名子串）。⛔ 以 - 开头（防旗注入），字符集限定字母/数字/_-:./ 与空格"
+      "description": "可选过滤串（vitest＝档名子串；cargo＝测试名子串）。不以 - 开头（防旗注入），字符集限定字母/数字/_-:./ 与空格"
     }
   },
   "required": [
@@ -2616,7 +2616,7 @@ exists:boolean, date:string, total:number, lines:object[], file:string, integrit
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 {exitCode,timedOut,exitMs,stdout,truncated,tail}
@@ -2663,7 +2663,7 @@ Depth D2: one shot answering whether this API is usable right now, which gate is
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, contractTools:number, registeredTools:number, drift:{registeredOffContract:string[],pendingHandlers:string[]}, override:{present:boolean,rejects:string[],narrowed:boolean,closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,bound:Record<string,string[]>,notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,date:string,exists:boolean,total:number,byVerdict:Record<string,number>,denials:{ts:string,ref:string,verdict:string,subject:string,channel:string,note?:string|null,traceId:string}[],lost:number,lastError:string|null}, caller:{subject:string,surface:string,interactive:boolean}, verdict:'ready'|'attention', findings:string[], +probe:{id:string,surface:string,subject:string,surfaceOpen:boolean,surfaceGlobalOpen:boolean,surfaceInTool:boolean,granted:boolean,needsApproval:boolean,requiresApproval:boolean,missingArgs:string[],blockers:string[],verdict:'ready'|'blocked'}
@@ -2701,7 +2701,7 @@ Installs a user.* analysis tool (ephemeral:true = session-only, gone when the wi
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, installed:string, version:string, sha256:string, ephemeral:boolean
@@ -2718,7 +2718,7 @@ Lists the user.* self-built tools currently on the roster: name/title/version/ve
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, tools:{name:string,title:string,version:string,versions:string[],installedAt:string,source:string,scriptSha256:string,origin:string}[], scope:string
@@ -2748,7 +2748,7 @@ Moves the current pointer of user.<name> back to version `to` (must be in the ve
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, tool:string, version:string
@@ -2781,7 +2781,7 @@ Runs an installed user.* tool: {tool:"user.<name>", params?, graphPath?}. params
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, tool:string, version:string, result:unknown, basis:{graphPath:string|null,graphSha256:string|null,scriptSha256:string} | ok:true, tool:string, verdict:'NOT_FOUND'|'BAD_EXT', hint:string
@@ -2806,7 +2806,7 @@ Removes user.<name>: project level = deletes the whole .vv/tools/<name>/ directo
 }
 ```
 
-成功回值（`returns`·失败一律抛 `ToolError`，⛔ 在这一栏表达）：
+成功回值（`returns`·失败一律抛 `ToolError`，不在这一栏表达）：
 
 ```ts
 ok:true, removed:string
@@ -2815,8 +2815,8 @@ ok:true, removed:string
 ## 尚未收编（第二批挂账）
 
 - webview RPC：待迁 **0** 颗（契约 rpc 面在册 22 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
-- 桌面独有 **2** 颗（agentConfig / agentRun）——契约行留着喂桌面 `gate_rpc`，扩展壳有意⛔ 设 handler（R344 用户硬尺②：扩展壳⛔ 自带 AI 面；分岔登记＝`tauriMirror` 那颗 deskOnly）。
-- 契约上账、非 rpc 面且⛔ registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
-- 反向（registry 有 handler 而契约⛔ 上账）：**0** 颗（（无））。
+- 桌面独有 **2** 颗（agentConfig / agentRun）——契约行留着喂桌面 `gate_rpc`，扩展壳有意不设 handler（R344 用户硬尺②：扩展壳不自带 AI 面；分岔登记＝`tauriMirror` 那颗 deskOnly）。
+- 契约上账、非 rpc 面且不registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
+- 反向（registry 有 handler 而契约不上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。
 

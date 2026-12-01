@@ -57,7 +57,7 @@ describe('graph.cdc 内核（P2-2·时钟域候选——启发式）——夹具
     expect(r.crossings).toEqual([]);
     const r2 = run('reg_chain.djs');
     expect(r2.domains).toEqual([]);
-    expect(r2.note, 'clk 悬空⇒如实点名（⛔ 猜一颗域）').toContain('d1');
+    expect(r2.note, 'clk 悬空⇒如实点名（不会猜一颗域）').toContain('d1');
     expect(r2.note).toContain('d2');
   });
 

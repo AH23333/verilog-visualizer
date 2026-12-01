@@ -9,6 +9,24 @@
 
 ---
 
+## [R661] — 2026-12-01
+
+- **通道**：用户指路本地 vrp 项目（`..\vibe-restruct-pipe`・Python 标准库静态分析管道）做独立代码分析对账。vrp run（S0→S1→S1.5→xcheck）首跑炸 WinError 2＝后台 spawn PATH 无 git（㊸ 死路新记账）；补 PATH 后全通：CBM 索引 49.9s・ETL 25048 符号・**3410 findings 落 facts.db**。
+- **S2 六引擎**（exclude public/docs/test_files/演示/examples）：ast-grep 2235・security 14 sink・dead-code high 972・jscpd 2147。
+- **对账结论**：①security-candidate 17 颗**全落 `bin/**`（历史 bench/patch 开发脚本）＋tests/r58 诊断 cjs**＝产品代码面零新 sink＝豁免在册（假阳判据＝非产品面）；②similar_to 1815 头部＝`public/digitaljs.js` 三方捆包自相似＝噪音面；③dead-code 972＝静态符号面看不见 vitest 动态 import/册钉消费＝低信号（在册 R657-659 动态消费面审查已过）。**净新罪＝零**——与 R655~R659 五批审查账面交叉印证一致（独立通道佐证）。
+- **验证**：findings JSON 台账＝`.tmpbuild/vrp-findings.json`・s2 读数＝`.tmpbuild/vrp-s2.txt`。
+
+## [R660b] — 2026-12-01
+
+- **主体**：三壳「MCP 回包/工具面消息串」开发账腔剥除（⛔→不/不能/别・第一期→暂不支持・R\d+/卷N 台账句剥落屏形）——六刀初始手术（20 文件 58 行＋tests/Fixtures 24 文件＋Rust 60＋extension 壳全量 16 文件 226 行）＋**七至廿二刀共十六把收口刀**：断句修复（五刀泛规则 `['⛔ ','not ']` 误伤中文语境＝㊸ 死路定罪实证・「产品侧开关」破句回炉）・测试钉全仓同步（apiGrants 三臂「闸①②④照旧」→「其余安全闸」・r529/r530 源码钉・tauriMirror「⛔ 凭空缺着」两壳同改）・**契约档 `extension/api/vv-api.defaults.json`＝runtime desc 真身**（10 行・五刀判据漏网正主）・en.ts 键侧十七/十八刀（长键按锚切整行 rekey＝dice 相似度盲配破防后转 runtime 真形直抄）・廿一刀 fixture 基准对齐（parity 5 颗＋占位符回炉：`{matches.length}`→`{}`/双花括号复原＝TS→Rust 模板转换红线）・廿二刀 mcpserver.rs 六缝＋agent.rs 姿态行两缝（posture 断言同步）。
+- **两壳同句红线重演两处**（R643 教训在册）：circuits edit/patch「第一期 ⛔ 直改/直动」Rust 改 TS 未改→反向；posture 行产品串改断言未改→红一轮。判据固化：**改消息串必同轮全仓 rg 该句子面（实现∕断言∕fixture∕en.ts 四张脸）**。
+- **差分台双翼重录**：`VV_DIFF_UPDATE=1` extension 翼（174 格）＋桌面翼（Rust 侧同旗）＝文案族软比对零真差。
+- **api:doc 闸**：docs/API_REFERENCE.md 再生落盘（registry desc 改后零漂移）。
+- **i18n 闸**：extension 注册表元数据键＝运行时真身全对齐（27 格绿）。
+- **假阳在册**：注释行/块注释 ⛔ 台账腔＝工程文化照旧保留（gates.rs 134/agent.rs 168 等计数＝注释面为主）；产品消息行终盘复扫＝三壳干净。
+- **验证**：两壳 tsc 0・vitest **335 册 4023/4023**・cargo **571/0/1**・build 63s✓・差分台双翼绿・死路账＋3（㊸泛化符号表红线・㊹spawn PATH・㊺消息串三件套）。
+
+
 ## [R660a] — 2026-12-01
 
 - **起手与选题**：HEAD `d1a59b5`（R659 交账）・**用户新令「无限制深挖＋清理开发说明性文字（非常影响 UI）」**→ 全仓串面摸形：字符串字面量带账记号（R\d+/卷N/〔/⛔/TODO）886 颗 → 假阳剥两层（CSS 色 `#hex` 25 颗、JSON 台架数据账＝⛔ 屏面不动）＝**代码面真形 59 颗**，分两层：**t() 屏显层（本批）＋ MCP 回包层（660b 另批）**。

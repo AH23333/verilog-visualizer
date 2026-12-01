@@ -47,7 +47,7 @@ describe('P5-7 ①：termSession 纯逻辑', () => {
     expect(asTermDataPush({ vvh: 'push', op: 'term-data', id: '3', seq: 42 }), 'guard 照旧只验 id/seq').toBeNull();
     expect(asTermDataPush(null)).toBeNull();
     expect(asTermExitPush({ vvh: 'push', op: 'term-exit', id: 3, exitCode: 1 })).toEqual({ op: 'term-exit', id: 3, exitCode: 1 });
-    expect(asTermExitPush({ vvh: 'push', op: 'term-exit', id: 3 })).toEqual({ op: 'term-exit', id: 3, exitCode: -1 });   // 缺码＝-1 照实⛔ 编 0
+    expect(asTermExitPush({ vvh: 'push', op: 'term-exit', id: 3 })).toEqual({ op: 'term-exit', id: 3, exitCode: -1 });   // 缺码＝-1 照实不会编 0
     expect(asTermExitPush({ vvh: 'push', op: 'term-data', id: 3, seq: 1 })).toBeNull();
   });
   it('lost 背压提示行（照实说破⛔ 装没丢）', () => {

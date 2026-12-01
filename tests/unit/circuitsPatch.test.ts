@@ -86,21 +86,21 @@ describe('circuits.patchCell 内核（R489·属性级回写）——夹具对拍
   it('③ 文案闸：拒单/verdict 文案逐字（两壳手抄镜像的锚——漂了＝一头在撒谎）', () => {
     const r1 = runGolden('half_adder.djs', { id: 'xor1', set: { type: 'Wire' } });
     expect(r1).toMatchObject({ kind: 'reject', code: 'BAD_ARGS' });
-    expect(r1.kind === 'reject' && r1.message).toBe('set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）');
+    expect(r1.kind === 'reject' && r1.message).toBe('set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术，暂不支持');
     // R541·C12（18 号档）：set.type 借 EDIT_CELL_TYPES 词表——词表外类型拒单
     // （旧形 'Bff' 落盘，画布 loadCells 静默跳行 ⇒ 器件消失而 agent 视角正常）。
     const r1b = runGolden('half_adder.djs', { id: 'xor1', set: { type: 'Bff' } });
     expect(r1b).toMatchObject({ kind: 'reject', code: 'BAD_ARGS' });
-    expect(r1b.kind === 'reject' && r1b.message).toBe('set.type 词表外类型「Bff」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）');
+    expect(r1b.kind === 'reject' && r1b.message).toBe('set.type 词表外类型「Bff」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 暂不支持）');
     const r1c = runGolden('half_adder.djs', { id: 'xor1', set: { type: 'Or' } });
     expect(r1c).toMatchObject({ kind: 'reject', code: 'BAD_ARGS' });
-    expect(r1c.kind === 'reject' && r1c.message).toBe('set.type 词表外类型「Or」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）');
+    expect(r1c.kind === 'reject' && r1c.message).toBe('set.type 词表外类型「Or」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 暂不支持）');
     const r2 = runGolden('half_adder.djs', { id: 'ghost', set: { label: 'x' } });
     expect(r2).toMatchObject({ kind: 'reject', code: 'NOT_FOUND' });
-    expect(r2.kind === 'reject' && r2.message).toBe('顶层 cells 里查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改');
+    expect(r2.kind === 'reject' && r2.message).toBe('顶层 cells 里查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持直接修改');
     const r3 = runGolden('half_adder.djs', { id: 'w1', set: { label: 'x' } });
     expect(r3).toMatchObject({ kind: 'reject', code: 'BAD_REQUEST' });
-    expect(r3.kind === 'reject' && r3.message).toBe('id「w1」是连线行（isLink）——连线是结构元素，属性 patch 与删行第一期都 ⛔；改连线走画布重连');
+    expect(r3.kind === 'reject' && r3.message).toBe('id「w1」是连线行（isLink）——连线是结构元素，属性 patch 与删行都暂不支持；改连线走画布重连');
     const r4 = run('bad.djs', 'not-json', { id: 'a', set: { label: 'x' } });
     expect(r4.kind).toBe('verdict');
     if (r4.kind === 'verdict') {

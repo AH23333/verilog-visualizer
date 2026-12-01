@@ -634,7 +634,7 @@ describe('RPC 九颗（片 5 收面后 Panel 侧的真通道形状；颗数由�
     // 反臂二：名册外那颗——句子里的颗数由名册算（⛔ 手打「15 颗」：名册一变那句就谎）
     const ghost = await rpc(panel, 'updateConfig', { key: 'langauge', value: 'en' });
     expect(ghost.ok).toBe(false);
-    expect(String(ghost.error)).toContain(`名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写`);
+    expect(String(ghost.error)).toContain(`名册（现 ${VV_WRITEABLE.length} 颗）外的名字不能写`);
   });
 
   it('copyToSandbox：主电路+子部件一批落成 folder/*.djs，重名自动 (n)（B2，沙盒树靠 watcher 自刷）', async () => {
@@ -1784,7 +1784,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
 
   // H2（账本卷七十九）：doc:completeBindings 的 hits **逐颗**形状闸。旧形三张脸：数字 ctx 折进
   // completePlan 炸 TypeError ⇒ bindingsWriteFailed（error 账——错归因到「写失败」）；name 含 `::`
-  // ⇒ 三段键真落表；绝对 file 照收。新形：坏一颗＝整枪 editRefused badHits（⛔ 静默跳过、⛔ 报成
+  // ⇒ 三段键真落表；绝对 file 照收。新形：坏一颗＝整枪 editRefused badHits（⛔ 静默跳过、不能报成
   // 写失败），why 与桌面 doc 通道逐字同串。合法 hit 照写。
   it('H2：hits 逐颗形状闸——数字 ctx／name 含::／绝对 file＝editRefused badHits（⛔ bindingsWriteFailed、⛔ 落表），合法 hit 照写', async () => {
     const { panel } = await openDoc('D:/p/画布甲.djs', { 'D:/p/.vv/api.json': '{"surfacesGlobal":{"doc":true}}' });
@@ -1798,7 +1798,7 @@ describe('`.djs` custom editor（片 5-A2：沙盒真源从 localStorage 迁到�
     const refused = panel.messageLog.filter((m: any) => m.vvh === 'doc' && m.op === 'editRefused' && m.refused === 'completeBindings');
     expect(refused.map((m: any) => m.reason), '三发坏 hit 各有一张 badHits 拒单脸').toEqual(['badHits', 'badHits', 'badHits']);
     expect(panel.messageLog.some((m: any) => m.op === 'bindingsWritten'), '⛔ 成功回执＝把坏 hit 记成「写成了零行」').toBe(false);
-    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWriteFailed'), '⛔ 报成写失败（旧形数字 ctx 炸 TypeError 的错归因）').toBe(false);
+    expect(panel.messageLog.some((m: any) => m.op === 'bindingsWriteFailed'), '不能报成写失败（旧形数字 ctx 炸 TypeError 的错归因）').toBe(false);
     expect(rootBindings(), '三发坏 hit 一颗键都没落').toEqual([]);
 
     // 三发各有一行账：verdict＝error（BAD_REQUEST）、channel＝doc、note 与桌面逐字同串。

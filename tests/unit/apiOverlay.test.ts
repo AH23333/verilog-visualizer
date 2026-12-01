@@ -55,7 +55,7 @@ describe('R200／#116：`.vv/api.json` 折叠主人（shared/apiOverlay）——
 
   it('② 夹具自己的形状：narrowed=true 与"固有属性越权"两族都⛔ 许空（空表＝尺瞎）', () => {
     const narrow = FIXTURES.cases.filter((c) => c.expect?.narrowed === true);
-    // ⚑ 按 `kind` 数，⛔ 按报错子串数——"忽略（⛔ 整份拒绝）"那句野字段告警里也含"整份拒绝"四字，
+    // ⚑ 按 `kind` 数，⛔ 按报错子串数——"忽略（不会整份拒绝）"那句野字段告警里也含"整份拒绝"四字，
     //   拿它当谓词会把三族野字段格一起算成越权⇒那颗数会说谎（名册 422/486 那一族：判红谓词要按"那一行指的是谁"写）。
     const refused = FIXTURES.cases.filter((c) => c.kind === 'intrinsicRefusal');
     expect(narrow.length, '没有一格正件说"收窄真的起效了"＝narrowed 这半⛔ 被测过').toBeGreaterThanOrEqual(3);

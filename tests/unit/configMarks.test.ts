@@ -63,7 +63,7 @@ describe('② 一句告警挂到哪一行：拿句里点名的那颗去正文里
   });
   it('反向那一格：同一句名字而⛔ 正文里有（改完行删掉了／那是默认账的名字）＝挂第 1 行而⛔ 编一个像模像样的行号', () => {
     const text = '{\n  "surfacesGlobal": { "rpc": true }\n}';
-    expect(noteToLine(text, '忽略（⛔ 整份拒绝）：顶层字段「disappearedKey」本层⛔ 认得'), '找不到就交第 1 行＝假精确比"挂在头上"更误导人').toBe(1);
+    expect(noteToLine(text, '忽略（不会整份拒绝）：顶层字段「disappearedKey」本层不认识'), '找不到就交第 1 行＝假精确比"挂在头上"更误导人').toBe(1);
     // 这句压根没点名（固有属性那一族整份拒的句子只列一颗工具 id 时也常不带「」）
     expect(noteToLine(text, 'api.json 解析失败：沿用默认账')).toBe(1);
   });
@@ -89,7 +89,7 @@ describe('② 一句告警挂到哪一行：拿句里点名的那颗去正文里
 describe('③ 严重度＝宿主回执每句自带的（R416 起 per-note；#153 那一族：按上屏文案认形状＝改一句人就瞎）', () => {
   it('逐字相同的两句，各自那颗 `error` 翻一下＝颜色跟着翻；⛔ 是句子决定颜色', () => {
     const text = '{\n  "broken": 1\n}\n';
-    const notes = [N('忽略：顶层字段「broken」本层⛔ 认得', false), N('api.json 解析失败：沿用默认账', true)];
+    const notes = [N('忽略：顶层字段「broken」本层不认识', false), N('api.json 解析失败：沿用默认账', true)];
     const marks = notesToMarks(text, notes);
     expect(marks[0].error, '那句 error=false ⇒ 告警级').toBe(false);
     expect(marks[1].error, '那句 error=true ⇒ 不会生效，⛔ 用黄色糊过去').toBe(true);

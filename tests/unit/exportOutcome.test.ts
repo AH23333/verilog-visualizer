@@ -50,7 +50,7 @@ describe('saveExport：宿主交回的形状折成"哪一种下落"', () => {
     expect(await p).toEqual({ savedAs: 'top_circuit.svg', snapshot: null });
   });
 
-  it('宿主回 cancelled＝用户在对话框里按了取消（⛔ 报成"画布上没有电路"，也⛔ 与"没落点"混成一谈）', async () => {
+  it('宿主回 cancelled＝用户在对话框里按了取消（不能报成"画布上没有电路"，也⛔ 与"没落点"混成一谈）', async () => {
     const { saveExport } = await loadExportUtils();
     const p = saveExport(new TextEncoder().encode('{}'), 'top_circuit.json', 'application/json');
     await waitSent();

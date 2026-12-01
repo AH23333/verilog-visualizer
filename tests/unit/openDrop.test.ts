@@ -57,7 +57,7 @@ describe('B72 ①：externalDrop 纯逻辑', () => {
   });
 });
 
-describe('R448／MAP #25：拖入落笔分流——.djs→writeTextFile（同名当面拒・⛔ 静默顶掉）', () => {
+describe('R448／MAP #25：拖入落笔分流——.djs→writeTextFile（同名当面拒・不会静默顶掉）', () => {
   it('非 .djs 走 createFile（旧路不变）；.djs 无同名走 writeTextFile；返回回包原样交', async () => {
     const calls: Array<[string, string, string]> = [];
     const w = makeDropWriter(
@@ -95,7 +95,7 @@ describe('R448／MAP #25：拖入落笔分流——.djs→writeTextFile（同名
         : { files: [], dirs: [], truncated: true }),
     );
     await expect(w('d1/z.djs', '{}')).rejects.toThrow('已在盘上');
-    await expect(w('big/w.djs', '{}'), '探测不出缺席＝拒落笔（⛔ 静默顶掉）').rejects.toThrow('探测不出缺席');
+    await expect(w('big/w.djs', '{}'), '探测不出缺席＝拒落笔（不会静默顶掉）').rejects.toThrow('探测不出缺席');
     expect(calls, '两颗拒单两臂都没动').toEqual([]);
   });
 });

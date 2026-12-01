@@ -48,7 +48,7 @@ describe('createFile：两颗契约，⛔ 当成分叉去「统一」', () => {
     const i = rs.indexOf('fn create_file_at(');
     expect(i, 'RPC 实现体不在').toBeGreaterThan(0);
     const body = rs.slice(i, i + 3000);
-    expect(body, '同名要拒（⛔ 静默顶掉）').toContain('已在盘上');
+    expect(body, '同名要拒（不会静默顶掉）').toContain('已在盘上');
     expect(body, '父目录不在要拒（⛔ 隐式建夹）').toContain('父目录不在');
     expect(body, '.djs 归 newDoc').toContain('.djs 是画布文档域');
   });

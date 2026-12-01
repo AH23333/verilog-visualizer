@@ -119,7 +119,7 @@ describe('circuits.editGraph／circuits.undoEdit 内核（R507·整图编辑）�
     expect(r3.kind === 'reject' && r3.message).toBe('circuits.editGraph 的 ops[0].addWire 的 source 口「in1」不是 xor1（Xor）的 out 口——口名/方向先 graph.read 核（staticPorts/subcircuitPorts 名表）');
     const dup = '{"cells":[{"id":"a","type":"Input","bits":1,"net":"x","position":{"x":0,"y":0}},{"id":"b","type":"Output","bits":1,"net":"y","position":{"x":99,"y":0}},{"id":"w1","type":"Wire","isLink":true,"source":{"id":"a","port":"out"},"target":{"id":"b","port":"in"},"netname":"x"},{"id":"w2","type":"Wire","isLink":true,"source":{"id":"a","port":"out"},"target":{"id":"b","port":"in"},"netname":"x"}]}';
     const r4 = run('dupwire.djs', dup, { ops: [{ op: 'removeWire', source: { id: 'a', port: 'out' }, target: { id: 'b', port: 'in' } }] });
-    expect(r4.kind === 'reject' && r4.message).toBe('circuits.editGraph 的 ops[0].removeWire 这对口有 2 条线——病档（歧义删 ⛔）；逐条删先修档');
+    expect(r4.kind === 'reject' && r4.message).toBe('circuits.editGraph 的 ops[0].removeWire 这对口有 2 条线——病档（有歧义，拒删）；逐条删先修档');
     const r5 = run('bad.djs', 'not-json', { ops: [{ op: 'removeCell', id: 'a' }] });
     expect(r5.kind).toBe('verdict');
     if (r5.kind === 'verdict') {

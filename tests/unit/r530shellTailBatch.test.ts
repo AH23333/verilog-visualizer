@@ -255,7 +255,7 @@ describe('X23：整读字节帽补挂 13 读点（stat 过帽即拒——⛔ 先
     const td = noLineComments(srcOf('../../extension/src/toolsDomain.ts'));
     expect(td, '判官本体：stat 过帽即拒 TOO_LARGE 同句（桌面 N13 镜像）')
       .toContain('if (st.size > SOURCE_READ_CAP_BYTES)');
-    expect(td, '拒语与 res.readProjectFile:1758 同句').toContain('`[API_TOO_LARGE] 文件过大（${st.size}B > 2MB）：⛔ 整读`');
+    expect(td, '拒语与 res.readProjectFile:1758 同句').toContain('`[API_TOO_LARGE] 文件过大（${st.size}B > 2MB）：不整读`');
     const n = (td.match(/await assertReadCap\(/g) || []).length;
     expect(n, '挂点恰 13：res.parseFile＋graph.read/cone/loops/paths/drc/hierarchy/impact(×2)/timingShape/cdc/expr＋user.runTool graphPath（摘一颗＝少一颗）').toBe(13);
   });

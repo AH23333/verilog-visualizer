@@ -71,7 +71,7 @@ describe('graph.hierarchy 内核（P1-2a·.djs 侧层次树）——夹具对拍
     expect(r.shadowNets[0].note).toContain('同名≠相连');
   });
 
-  it('⑤ binding 档 hier_binding：defSource:binding＋cellsInside=-1 如实缺（读不到绑定表⛔ 编 0），⛔ 抛错', () => {
+  it('⑤ binding 档 hier_binding：defSource:binding＋cellsInside=-1 如实缺（读不到绑定表不会编 0），⛔ 抛错', () => {
     const r = run('hier_binding.djs', {});
     expect(r.flat).toEqual([{ chain: 's9', instance: 's9', celltype: 'Ghost', defSource: 'binding', depth: 1, cellsInside: -1 }]);
     expect(r.instanceCount).toEqual({ Ghost: 1 });

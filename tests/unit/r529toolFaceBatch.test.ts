@@ -97,7 +97,7 @@ describe('X7：toolsShell 裸抛灭绝（归责正向）', () => {
     expect(src, '裸 Error 复辟＝执行器把它折成 HANDLER_ERROR（「工具内部炸了」顶了「实参问题」的缸）')
       .not.toContain('throw new Error(');
     // 五张脸逐张点名（消息原样——既有行为格的 /API_BAD_ARGS|API_BAD_REQUEST/ 消息钉不破）
-    expect(src).toContain("throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.exec：command⛔ 空");
+    expect(src).toContain("throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.exec：command 不能为空");
     expect(src).toContain("throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：suite 只认");
     expect(src).toContain("throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：filter 只认");
     expect(src).toContain("throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] sys.runTests：filter 碰");
