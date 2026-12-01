@@ -9,6 +9,15 @@
 
 ---
 
+## [0.2.0] — 2026-12-01 · 首个正式发布（桌面壳）
+
+- **本版本**：桌面壳首个正式 release。三端版本号（根 package.json／src-tauri/Cargo.toml／src-tauri/tauri.conf.json）由 0.1.0 同升至 0.2.0（version:bump 一笔）；扩展壳版本线独立（现读 0.0.2，本批不动）。
+- **账目口径**：本档全部 `[未发布 Unreleased]` 段＝首发前的开发账，随本节一并收编——逐段原文保留（批次号／卷号仍为主键），不再单独追改段头；0.2.0 起新账在发布线走本节之上的版本段。
+- **随包发布物**：Windows 桌面安装包（MSI＋NSIS，`pnpm app:build`）；Agent/MCP 三颗脚本随 bundle.resources（RELEASE.md §1 审计在册）。
+- **升级语义**：NSIS 覆盖装＝升级（当前用户、免 UAC 推荐）；MSI perMachine 需管理员（1925 实证在册）；用户数据（工程 .vv／APPDATA 窗口态）跨升级保留（RELEASE.md §7 实测）。
+- **缺口挂账**：应用内自动更新（R-1）＝本版本不含，下一版落；安装包代码签名（R-2）＝证书未购，SmartScreen 警告属预期。
+
+---
 ## [R662] — 2026-12-01
 
 - **靶面**：屏显串批次号账腔（R\d+／§N／卷N／#\d+ 开发自指）终盘清理——R660a/b 剥的是消息串说明腔，本批吃最后残面：注册表 description、契约档 xtension/api/vv-api.defaults.json（runtime desc 真身）、en.ts 键值双侧、Rust mcpserver/protocol 面、i18n 表、selfClaims 名册 anchor。
