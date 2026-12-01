@@ -108,18 +108,43 @@ describe('MCP dynamic facade', () => {
     expect(rig.downstream).toEqual([]);
   });
 
-  it('lists live tool summaries from sys.listTools and omits full schemas', async () => {
+  it('lists live tool rosters (name/title/blurb) without full descriptions or schemas', async () => {
     const rig = await startRig('list');
     rig.send(call(1, 'tools.list'));
     await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'dynamic list');
-    const listed = rig.replies[0].result as { tools: Record<string, unknown>[] };
+    const listed = rig.replies[0].result as { total: number; tools: Record<string, unknown>[]; hint?: string };
+    expect(listed.total).toBe(1);
     expect(listed.tools).toEqual([{
       name: 'x.tool',
       title: 'Test tool',
-      description: 'Run a test operation.（perm=read；sideEffects=none；回值=未声明）',
+      blurb: 'Run a test operation.（perm=read；sideEffects=none；回值=未声明）'.slice(0, 80),
     }]);
     expect(listed.tools[0]).not.toHaveProperty('inputSchema');
+    expect(listed.tools[0]).not.toHaveProperty('description');
+    expect(listed.hint).toContain('tools.describe');
     expect(rig.downstream.map((request) => request.tool)).toEqual(['sys.listTools']);
+  });
+
+  it('R629: keeps the roster reply light even with a fat full contract', async () => {
+    const fat = Array.from({ length: 150 }, (_, i) => ({
+      id: `fam.tool${i}`,
+      title: `Tool ${i}`,
+      description: `第 ${i} 颗的契约正文。` + '长描述灌水。'.repeat(120),
+      perm: 'read',
+      sideEffects: 'none',
+      surfaces: ['mcp'],
+      schema: { type: 'object' },
+    }));
+    const rig = await startRig('fatlist', { tools: fat });
+    rig.send(call(1, 'tools.list'));
+    await waitFor(() => rig.replies.some((reply) => reply.id === 1), 'fat roster reply');
+    const listed = rig.replies[0].result as { total: number; tools: Record<string, unknown>[] };
+    expect(listed.total).toBe(150);
+    const bytes = Buffer.byteLength(JSON.stringify(rig.replies[0]));
+    expect(bytes).toBeLessThan(60_000);   // 定罪线：全文形同规模 ≈ 1MB＋；轻名册形必须 <60KB
+    for (const tool of listed.tools) {
+      expect(String(tool.blurb).length).toBeLessThanOrEqual(80);
+    }
   });
 
   it('describes through the authoritative preflight without inventing caller identity', async () => {
