@@ -9,6 +9,15 @@
 
 ---
 
+## [R633] — 2026-12-01
+
+- **起手与清场**：用户令「继续清空所有任务队列，我全部允许」→ 任务板 #64~68 全删・看门狗定时任务（enabled 0／disabled 1，deadline 2026-11-29 已过）经明令删除——cron 现 0/0；随后开打候选③＝task #69「.v 增量重编译」。
+- **侦察定靶（先量再修）**：bench（`.tmpbuild/r633-bench.test.ts`→拷 tests/unit 临时册跑完删・死路㉝口径）实测 300 文件档闭包 **FULL＝7.8ms・readText×1・批量枪×1**＝性能批①的批量预取已把闭包 IO/parse 压成白菜——**增量真靶不在 buildClosure 本体，在桌面壳 autoRecompile 的「不相干保存全套重算」**（每拍 fsChanged＝materialize RPC＋全 parse＋bindings 链 RPC，而扩展壳 compilePanel.recompileOnSave 早有「保存文件 ∈ 闭包∪refs∪meta∪入口」的路径射程闸——桌面 watcher 广播不带路径（⑧-2 头注），当年只能用指纹闸「重算比内容」替身）。
+- **修码＝内容摘要快路闸（两壳语义拉平）**：shared/compileClosure.ts 尾追 `closureDigestPaths`（账名＝files∪refs∪entry 小写定序）＋`contentDigest`（djb2 同滚法・name 定序・读不到＝null 进账——meta 出现/消失的翻转自带版本・⛔ mtime 口径）；autoRecompile.ts 闸2 之后插快路——账名行盘 digest 与上轮全同＝**零重算早退**（materialize/bindings/parse 整段不跑），全量出口照旧落账（走 digestDisk 同一读路，⛔ 两份口径恒差）；CanvasApp 接线 `digestDisk`＝batchRead(闭包行∪各目录及祖先链 `.verilogviz.json`)→contentDigest——**绑定表进覆盖行集**＝meta 改动不会被快路吞。扩展壳路径闸既有面**零动**。
+- **诚实边界**：yosys 级「只重编改动模块」的引擎真增量**不做**——wasm 单例全图合成是秒级整枪，拆粒度＝引擎级手术，风险大收益差（且 7.8ms 闭包面前已非瓶颈）；本批收的是**重复 IO/RPC 面**，快路误放零害（出口仍有 closureSignature 把门）、误跳不可能（digest 覆盖的正是决定闭包的字节）。
+- **验证**：两壳 tsc 0・vitest 全量首跑 1 红＝opencodeBridge「fork-thread 绝对期限」格（全量窗 70s 拖时限的既有假红形，本批未碰 sidecar 路）复跑 **326 册 3968/3968 全绿**（新册 `tests/unit/r633-incremental-digest.test.ts` 8 格：digest 三径敏感／missing 翻转／账名并集／快路命中零重算／失灵回全量／账随新闭包换名册／快路在闸后）・`vite build` 1m28s ✓。真窗幕未跑（快路是 IO 省跑面，非新行为面——功能语义单测真跑已覆盖；真机不相干保存＝watcher 时序碰运气，账在案）。
+- **死路账新增**：㉟ Edit 的 old_string 必须逐字取自当轮 Read（本批首颗凭记忆写 `let a` 失配——幸文件未伤，重读补刀即中；与"侦察读全"纪律同源）。
+
 ## [R632] — 2026-12-01
 
 - **起手与选题**：HEAD `d9b52f6`（R631 交账）・用户令「继续」→ MCP sim.* 双画布回执语义收口——R630 副案的根：sim.* 缺省广播两画布、双回执**先到者赢**（R530 X24 真广播设计），当年沙盒空炮正是被编译画布那一发 ack 掩盖——调用方拿到回执却不知是**谁家**的步。
