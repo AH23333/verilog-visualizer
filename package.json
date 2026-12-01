@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "app": "tauri dev",
-    "app:build": "pnpm test && cargo test --manifest-path src-tauri/Cargo.toml && tauri build",
+    "app:build": "pnpm ext:build && pnpm test && cargo test --manifest-path src-tauri/Cargo.toml && tauri build",
     "app:vscode": "pnpm build && pnpm -C extension build && if defined VV_STUDIO_HOME ( \"%VV_STUDIO_HOME%\\vscode\\scripts\\code.bat\" \"--extensionDevelopmentPath=%CD%\\extension\" \"--user-data-dir=%VV_STUDIO_HOME%\\profile\" ) else ( D:\\vv-studio\\vscode\\scripts\\code.bat \"--extensionDevelopmentPath=%CD%\\extension\" \"--user-data-dir=D:\\vv-studio\\profile\" )",
     "tauri": "tauri",
     "build": "tsc && vite build",

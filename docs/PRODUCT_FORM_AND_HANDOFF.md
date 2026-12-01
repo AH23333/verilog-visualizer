@@ -119,7 +119,7 @@ dsh 是 DeepSeek 开源的 agent 框架（Cordis 插件系统，"一切皆插件
 | `pnpm dev` | 仅起 Vite dev server（浏览器，无宿主能力） |
 | `pnpm build` | `tsc && vite build` → 产出 `dist/`（**两个壳都消费它**） |
 | `pnpm app` | **`tauri dev`**：先跑 Vite，再把 `dist/` 装进桌面窗口 |
-| `pnpm app:build` | **发版**：`pnpm test` → `cargo test --manifest-path src-tauri/Cargo.toml` → `tauri build`（R232／#165 起两条测试腿排在打包之前；bundle 那一腿仍 UNVERIFIED） |
+| `pnpm app:build` | **发版**：`pnpm ext:build` → `pnpm test` → `cargo test --manifest-path src-tauri/Cargo.toml` → `tauri build`（R232／#165 起测试腿排在打包之前；R663c 起宿主产物腿前置＝测试装载前提；bundle 那一腿仍 UNVERIFIED） |
 | `pnpm app:vscode` | 原 VS Code 启动（保留，走 `code.bat` + 扩展开发宿主） |
 | `pnpm ext:check` / `ext:build` / `ext:package` | 扩展侧类型检查 / 构建 / **发版**打包 `.vsix`（`ext:package` 现＝typecheck ＋ `pnpm test` ＋ 构建 ＋ 同步 ＋ vsce） |
 

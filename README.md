@@ -75,7 +75,7 @@ pnpm -C extension check   # 扩展壳 tsc + esbuild
 
 新能力必须配新闸门，闸门要过变异检查才算数。详见 [DEVELOPMENT.md](./docs/DEVELOPMENT.md)。
 
-**发版**：桌面安装包＝`pnpm app:build`（先 `pnpm test` ＋ `cargo test`，再官方 tauri build）；出安装包 `pnpm app:build`（R232／#165 起这条先跑 `pnpm test` ＋ `cargo test` 再 `tauri build`；这条现在自带 `pnpm test` ＋ `cargo test` 两腿）；扩展壳安装物＝`pnpm ext:package` 出 .vsix（同样先 typecheck ＋ 测试）。⛔ 再用基座那条 gulp 打包线（已废止的 fork 路线）。
+**发版**：桌面安装包＝`pnpm app:build`（先 `pnpm ext:build` ＋ `pnpm test` ＋ `cargo test`，再官方 tauri build）；出安装包 `pnpm app:build`（R232／#165 起这条先跑测试腿再 `tauri build`；这条现在自带 `pnpm ext:build` ＋ `pnpm test` ＋ `cargo test` 三腿——宿主产物是测试装载前提，R663c 起明写）；扩展壳安装物＝`pnpm ext:package` 出 .vsix（同样先 typecheck ＋ 测试）。⛔ 再用基座那条 gulp 打包线（已废止的 fork 路线）。
 
 ## 技术栈
 

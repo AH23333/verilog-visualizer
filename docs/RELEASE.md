@@ -9,7 +9,7 @@
 
 | 发布物 | 命令 | 产物 | 实测体积 | 版本号源 |
 |---|---|---|---|---|
-| 桌面壳安装包（Windows） | `pnpm app:build` | MSI＋NSIS 双包（`src-tauri/target/release/bundle/`） | MSI 9.84 MiB／NSIS 8.77 MiB（R375 实测） | 根 `package.json`＝`Cargo.toml [package]`＝`tauri.conf.json` 三处同值（现读 0.1.0） |
+| 桌面壳安装包（Windows） | `pnpm app:build` | MSI＋NSIS 双包（`src-tauri/target/release/bundle/`） | MSI 9.84 MiB／NSIS 8.77 MiB（R375 实测） | 根 `package.json`＝`Cargo.toml [package]`＝`Cargo.lock 本包条`＝`tauri.conf.json` 四处同值（现读 0.2.0） |
 | 扩展壳安装包 | `pnpm ext:package` | `extension/verilog-visualizer-vscode-<ver>.vsix` | 7.03 MB（0.0.1 实测） | `extension/package.json`（独立版本线，现读 0.0.2） |
 
 两条命令自带测试腿（R232／#165），红就⛔ 出货；要临时跳测试直接跑内层官方命令

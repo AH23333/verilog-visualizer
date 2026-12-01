@@ -213,7 +213,7 @@ export async function buildClosure(entryRel: string, deps: ClosureDeps): Promise
           if (ptext === null) throw new Error('读不到');
           // R643：BOM 剥除（jsonc.ts:85 正本纪律）——带 BOM 的部件档旧形在此炸进 catch＝
           // UNRESOLVED_REF 谎报「文件不存在或不是合法电路 json」（文件在且合法）。
-          cells = (JSON.parse(ptext.replace(/^﻿/, '')) || {}).cells;
+          cells = (JSON.parse(ptext.replace(/^\uFEFF/, '')) || {}).cells;
         } catch {
           bindingErrors.push(t('[UNRESOLVED_REF] 模块「{inst}」按记录取部件「{ov}」，但文件不存在或不是合法电路 json（recorded → {ov}）', { inst, ov }));
           anchors.push(anchorOf(inst));

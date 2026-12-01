@@ -1,0 +1,13 @@
+# R663c：CI 首跑定罪——无此档时 windows-latest checkout 把文本转 CRLF，
+# 与本机盘上（工具链写 LF）不同形：对拍夹具 basis.bytes 全体 +1（9 格）、
+# r520docChain 源钉 regex 断（1 格）。纪律＝全仓文本 LF，checkout⛔ 转换。
+* text=auto eol=lf
+# 二进制族显式不碰（text=auto 已探，这里钉死防误伤）
+*.png binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.vsix binary
+*.zip binary
+*.woff binary
+*.woff2 binary

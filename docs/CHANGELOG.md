@@ -9,6 +9,19 @@
 
 ---
 
+## [R663c] — 2026-12-02
+
+- **CI 二跑红面开卷（日志通道打通后 17 败全数定罪，四族）**：重推 tag 后 rust-gate **绿**✓（lock 腿生效）；CI 剩 lint 步（pnpm 11 不吃 `--` 转发＝改 `pnpm exec eslint src` 直调）＋Release 的 vitest 腿 17 败。首跑只定罪到 studioBrand，本次拿到全 log（PAT 有 actions:read，此前"拿不到"系未鉴权通道）——**17 败拆四族**：
+  1. **CRLF 族 ×10**（对拍 9＋r520 源钉 1）：仓无 `.gitattributes`，windows-latest checkout 把文本转 CRLF＝夹具 `basis.bytes` 全体 +1、源钉 regex 断。本机盘上恒 LF＝本地永远绿——**跨环境对拍的第一课**。钉 `* text=auto eol=lf`＋binary 例外清单。
+  2. **dist 前提族 ×3**（extensionHost）：manifest/资产格吃 `extension/dist/extension.cjs`（gitignored 产物）。本机残档假绿，CI 冷 checkout 必红。根治＝`app:build` 前置 `pnpm ext:build` 一笔＋ci.yml 同款 prep 步。
+  3. **环境前提族 ×2**：docPointers ③ 六颗悬空全＝运行产物/用户侧配置（`.verilogviz.json` 工程账×3／`.vv/` 台账／`src-tauri/.vscode/`）——本机在盘绿、CI⛔ 在场红，名册点名豁免 5 颗带 why（⑦ 死豁免反造在册）；studioBrand invented 检查吃 `D:/vv-studio` 基座 checkout（本机路径，CI 必无）＝样本冒充基座——**显式 skipIf**（基座不在场＝判据没法问，⛔ 假装问过）。
+  4. **本批自欠 ×1**：r643-bom 源钉七颗还咬字面 BOM 旧形——R663b 改 `\uFEFF` 转义没同轮跟钉（红线违例现形）。shared 四颗源同步转义（纪律一致）＋七颗针重写正形，9/9 绿。
+- **漂移锁三处同步改口**（`app:build` 加了宿主产物腿＝活叙述必须点名每条腿，R232 锁自己抓的）：README 三处发版叙述＋PRODUCT_FORM 表行＋DEVELOPMENT 真串逐字行补 `pnpm ext:build` 前置；releaseProse 三颗锚串＋ALIAS 一颗随改；RELEASE 表「三处同值（现读 0.1.0）」订正为「四处同值（含 Cargo.lock，现读 0.2.0）」。
+- **CI lint 步形状**：`pnpm lint -- --max-warnings=644` 的 `--` 在 pnpm 11 转发失真（本机 12.25.1 exit 0・CI 红）——改 `pnpm exec eslint src --max-warnings=644` 直调⛔ 过 layer。
+- **验证**：七册点验 466/467（唯一红＝opencodeBridge 期限族单格互变红＝在册 flaky 族，单格独跑绿）・两壳 tsc 0・cargo 复跑收・r643 9/9。
+
+---
+
 ## [R663b] — 2026-12-02
 
 - **CI 首跑三红治理**（v0.2.0 首推后远端实况定罪，三线全红＝两条假红＋一条真债）：

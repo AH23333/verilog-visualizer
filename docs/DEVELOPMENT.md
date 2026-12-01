@@ -16,7 +16,7 @@ pnpm app:vscode     # ← 扩展壳：pnpm build + 编扩展 + 基座官方 code
                     #   两条都是 npm script（npm 官方组合机制），⛔ 自写 .mjs 包装；基座那次性的 npm ci/electron/compile 由 code.bat 的 preLaunch 自理
                     #   基座放在别处就设一颗 VV_STUDIO_HOME（指到装着 vscode\scripts\code.bat 的那颗目录；没设＝默认 D:\vv-studio）——⛔ 要改仓库里的文件（R260／#92）
 pnpm app:build      # 桌面壳安装包。R232／#165 起这条自己先踩测试再打包：
-                    #   pnpm test && cargo test --manifest-path src-tauri/Cargo.toml && tauri build
+                    #   pnpm ext:build && pnpm test && cargo test --manifest-path src-tauri/Cargo.toml && tauri build
                     #   （R375 起整条真跑通＝MSI 9.84 MiB＋NSIS 8.77 MiB 双包产出；冷编译 release 是十几分钟量级，测试腿另加两三分钟）
 pnpm dev            # Vite dev server → http://localhost:1420（浏览器预览，⛔ 宿主能力）
 pnpm build          # tsc && vite build（base:'./'）—— 提交前必过；两颗壳与跑 dist 的闸门都读它

@@ -48,7 +48,14 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Lint (warn ratchet <= 644)
-        run: pnpm lint -- --max-warnings=644
+        # R663b 首撞：`pnpm lint -- --max-warnings=644` 的 `--` 转发在 pnpm 11 下把
+        # --max-warnings 漏给 eslint 成 glob（No files matching＝红）；exec 直调⛔ 过 layer。
+        run: pnpm exec eslint src --max-warnings=644
+
+      - name: Build extension host (esbuild 产物在测试射程内)
+        # R663c：extensionHost 的 manifest/资产格吃 extension/dist/extension.cjs（gitignored）——
+        # 冷 checkout 无产物＝红（CI 首跑定罪）。本机残档一直在＝假绿，此处补 prep 腿。
+        run: pnpm ext:build
 
       - name: Unit tests (vitest)
         run: pnpm test

@@ -10,13 +10,13 @@ const src = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
 
 describe('R643 BOM 七修面（源钉）', () => {
   const sites: Array<[string, string, RegExp]> = [
-    ['src/lib/sandboxLoad.ts', '开档主通道＝.djs 裸 parse 炸', /JSON\.parse\(json\.replace\(\/\^﻿\/, ''\)\)/],
-    ['shared/apiOverlay.ts', 'api.json 静默退默认账', /JSON\.parse\(text\.replace\(\/\^﻿\/, ''\)\)/],
-    ['shared/compileClosure.ts', '部件档谎报 UNRESOLVED_REF', /JSON\.parse\(ptext\.replace\(\/\^﻿\/, ''\)\)/],
-    ['shared/circuitsEdit.ts', '.circuits 假 PARSE_ERROR（edit）', /JSON\.parse\(text\.replace\(\/\^﻿\/, ''\)\)/],
-    ['shared/circuitsPatch.ts', '.circuits 假 PARSE_ERROR（patch）', /JSON\.parse\(text\.replace\(\/\^﻿\/, ''\)\)/],
-    ['src/app/bindingMenu.ts', '绑定表谎报非法 JSON', /JSON\.parse\(text\.replace\(\/\^﻿\/, ''\)\)/],
-    ['src/app/bindingRows.ts', '.djs 实例 tally 静默清零', /JSON\.parse\(jsonText\.replace\(\/\^﻿\/, ''\)\)/],
+    ['src/lib/sandboxLoad.ts', '开档主通道＝.djs 裸 parse 炸', /JSON\.parse\(json\.replace\(\/\^\\uFEFF\/, ''\)\)/],
+    ['shared/apiOverlay.ts', 'api.json 静默退默认账', /JSON\.parse\(text\.replace\(\/\^\\uFEFF\/, ''\)\)/],
+    ['shared/compileClosure.ts', '部件档谎报 UNRESOLVED_REF', /JSON\.parse\(ptext\.replace\(\/\^\\uFEFF\/, ''\)\)/],
+    ['shared/circuitsEdit.ts', '.circuits 假 PARSE_ERROR（edit）', /JSON\.parse\(text\.replace\(\/\^\\uFEFF\/, ''\)\)/],
+    ['shared/circuitsPatch.ts', '.circuits 假 PARSE_ERROR（patch）', /JSON\.parse\(text\.replace\(\/\^\\uFEFF\/, ''\)\)/],
+    ['src/app/bindingMenu.ts', '绑定表谎报非法 JSON', /JSON\.parse\(text\.replace\(\/\^\\uFEFF\/, ''\)\)/],
+    ['src/app/bindingRows.ts', '.djs 实例 tally 静默清零', /JSON\.parse\(jsonText\.replace\(\/\^\\uFEFF\/, ''\)\)/],
   ];
   for (const [file, face, re] of sites) {
     it(`${file}——${face}`, () => {

@@ -31,83 +31,202 @@
     "archive"
   ],
   "exemptNames": [
-    { "name": "src/store/fileStore.ts", "why": "旧 React UI 那颗 `.v` 库，随 UI 整颗退役。活档提它⛔ 说它还在，说的正是「它没了」（GATE_LAYERS ①③④节＋vscodeShell 那格的动机句）。" },
-    { "name": "store/fileStore.ts", "why": "同一颗退役档的简写形状（GATE_LAYERS 那句「文中提到 `store/fileStore.ts` 的＝23 颗」在数旧闸门源码）。" },
-    { "name": ".vscode/mcp.json", "why": "用户侧 MCP 注册那颗＝CONFIG_PROTOCOL 自己标的「域 D，本仓⛔ 拥有它」——读它是提醒未注册，⛔ 入库。" },
-    { "name": "workspace/user.json", "why": "v0.2 裁定「不提前 create」的那颗示例路径；那句正在说它⛔ 该存在。" },
-    { "name": "src/lib/host/dshHost.ts", "why": "路径 A 当时**拟**新增的翻译层，选型记录留在 PRODUCT_FORM；从未落盘。" },
-    { "name": "report.json", "why": "台架读数产物名：GBK 控制台打不了中文，读数一律写进 `.tmpbuild` 下的 UTF-8 档，刻意⛔ 入库。" },
-    { "name": "rNN-mutate.cjs", "why": "名里的 NN＝**占位模式**，指「任何一颗 rNN-mutate.cjs」，⛔ 一颗具体档（DEVELOPMENT 那条写法说明）。" },
-    { "name": ".workbuddy/memory/2026-10-10.md", "why": "外部工具的目录：PRODUCT_FORM 那行自己就写着「`.workbuddy/` 外部工具目录不管」。" },
-    { "name": "src/App.tsx", "why": "旧 SPA 那颗入口，早已拆成 app／canvas／doc 三入口。PRODUCT_FORM 那三句说的正是「它没了」（r46 碎架的成因与修锚记录）。" },
-    { "name": ".vv/env.json", "why": "CONFIG_PROTOCOL §… 那张「计划中的工程侧档」表里的一行，❌ 列＝本版⛔ 落盘；本仓⛔ 拥有它。" },
-    { "name": ".vv/runtime.json", "why": "同上那一族：会话状态出现时才建，本版⛔ 该存在。" },
-    { "name": "app_config_dir/last-project.json", "why": "那颗前缀＝宿主配置目录的**占位写法**（Rust 侧由 `app_config_dir()` 现算），⛔ 一颗仓库目录。" },
-    { "name": "src-tauri/src/project.rs", "why": "R328 指针纠偏的靶子：名册 #157 owner 曾把主人写成这颗档——它**从不存在**（真身＝`src-tauri/src/main.rs` 的 `resolve_startup_root`）。§8GE 那句引述的正是这条登记谎的原文，说的就是「它从不在场」。" },
-    { "name": "extension/src/agentRuntime.ts", "why": "R344（用户硬尺②）整颗摘除的扩展侧 agent 运行时：活档（PRODUCT_FORM／GATE_LAYERS）那些句子是 R161–R309 当时审阅与闸层叙述的现场记录，⛔ 追改历史句；代码侧引用已随本批改写成今日真相，桌面壳同臂的真身＝`src-tauri/src/agent.rs`。" },
-    { "name": "tests/unit/agentRuntime.test.ts", "why": "同一批摘除的对应单测档：GATE_LAYERS／PRODUCT_FORM 那几句在数当时的闸层账（历史叙述，说的正是它曾经在场）。" },
-    { "name": "agentMcp.test.ts", "why": "同批摘除的跨壳对账单测：PRODUCT_FORM §13 那行 R188 证人的现场记录（历史叙述，⛔ 追改）。" },
-    { "name": "sub/.vv/api.json", "why": "R415 反例夹具：子层里同名的那颗配置档——运行期 fold 只 join 工程根那一份（gates::effective／gates::grants_effective），给它画红线＝对不参与的档假告警；configMarks／protocol 那几处注释与测试念它说的正是「⛔ 该认它」，本仓刻意⛔ 拥有这颗档（口径④的形状刻意⛔ 含它：带目录前缀的非点开头相对名，按口径⑤同批登记）。" }
+    {
+      "name": "src/store/fileStore.ts",
+      "why": "旧 React UI 那颗 `.v` 库，随 UI 整颗退役。活档提它⛔ 说它还在，说的正是「它没了」（GATE_LAYERS ①③④节＋vscodeShell 那格的动机句）。"
+    },
+    {
+      "name": "store/fileStore.ts",
+      "why": "同一颗退役档的简写形状（GATE_LAYERS 那句「文中提到 `store/fileStore.ts` 的＝23 颗」在数旧闸门源码）。"
+    },
+    {
+      "name": ".vscode/mcp.json",
+      "why": "用户侧 MCP 注册那颗＝CONFIG_PROTOCOL 自己标的「域 D，本仓⛔ 拥有它」——读它是提醒未注册，⛔ 入库。"
+    },
+    {
+      "name": "workspace/user.json",
+      "why": "v0.2 裁定「不提前 create」的那颗示例路径；那句正在说它⛔ 该存在。"
+    },
+    {
+      "name": "src/lib/host/dshHost.ts",
+      "why": "路径 A 当时**拟**新增的翻译层，选型记录留在 PRODUCT_FORM；从未落盘。"
+    },
+    {
+      "name": "report.json",
+      "why": "台架读数产物名：GBK 控制台打不了中文，读数一律写进 `.tmpbuild` 下的 UTF-8 档，刻意⛔ 入库。"
+    },
+    {
+      "name": "rNN-mutate.cjs",
+      "why": "名里的 NN＝**占位模式**，指「任何一颗 rNN-mutate.cjs」，⛔ 一颗具体档（DEVELOPMENT 那条写法说明）。"
+    },
+    {
+      "name": ".workbuddy/memory/2026-10-10.md",
+      "why": "外部工具的目录：PRODUCT_FORM 那行自己就写着「`.workbuddy/` 外部工具目录不管」。"
+    },
+    {
+      "name": "src/App.tsx",
+      "why": "旧 SPA 那颗入口，早已拆成 app／canvas／doc 三入口。PRODUCT_FORM 那三句说的正是「它没了」（r46 碎架的成因与修锚记录）。"
+    },
+    {
+      "name": ".vv/env.json",
+      "why": "CONFIG_PROTOCOL §… 那张「计划中的工程侧档」表里的一行，❌ 列＝本版⛔ 落盘；本仓⛔ 拥有它。"
+    },
+    {
+      "name": ".vv/runtime.json",
+      "why": "同上那一族：会话状态出现时才建，本版⛔ 该存在。"
+    },
+    {
+      "name": "app_config_dir/last-project.json",
+      "why": "那颗前缀＝宿主配置目录的**占位写法**（Rust 侧由 `app_config_dir()` 现算），⛔ 一颗仓库目录。"
+    },
+    {
+      "name": "src-tauri/src/project.rs",
+      "why": "R328 指针纠偏的靶子：名册 #157 owner 曾把主人写成这颗档——它**从不存在**（真身＝`src-tauri/src/main.rs` 的 `resolve_startup_root`）。§8GE 那句引述的正是这条登记谎的原文，说的就是「它从不在场」。"
+    },
+    {
+      "name": "extension/src/agentRuntime.ts",
+      "why": "R344（用户硬尺②）整颗摘除的扩展侧 agent 运行时：活档（PRODUCT_FORM／GATE_LAYERS）那些句子是 R161–R309 当时审阅与闸层叙述的现场记录，⛔ 追改历史句；代码侧引用已随本批改写成今日真相，桌面壳同臂的真身＝`src-tauri/src/agent.rs`。"
+    },
+    {
+      "name": "tests/unit/agentRuntime.test.ts",
+      "why": "同一批摘除的对应单测档：GATE_LAYERS／PRODUCT_FORM 那几句在数当时的闸层账（历史叙述，说的正是它曾经在场）。"
+    },
+    {
+      "name": "agentMcp.test.ts",
+      "why": "同批摘除的跨壳对账单测：PRODUCT_FORM §13 那行 R188 证人的现场记录（历史叙述，⛔ 追改）。"
+    },
+    {
+      "name": "sub/.vv/api.json",
+      "why": "R415 反例夹具：子层里同名的那颗配置档——运行期 fold 只 join 工程根那一份（gates::effective／gates::grants_effective），给它画红线＝对不参与的档假告警；configMarks／protocol 那几处注释与测试念它说的正是「⛔ 该认它」，本仓刻意⛔ 拥有这颗档（口径④的形状刻意⛔ 含它：带目录前缀的非点开头相对名，按口径⑤同批登记）。"
+    },
+    {
+      "name": "test_files/alu_top/.verilogviz.json",
+      "why": "宿主跑夹具时生成的工程账（.verilogviz.json 族）＝运行产物⛔ 入库；源码念它说的是盘上行为形状，不是仓库文件（CI 首跑定罪：本地在盘假绿、checkout 即悬空）。"
+    },
+    {
+      "name": "test_files/examples/.verilogviz.json",
+      "why": "同族——examples 工程跑出来的那本工程账。"
+    },
+    {
+      "name": "sub/.verilogviz.json",
+      "why": "host.ts 那颗行为钉里的嵌套工程账样例——讲「子目录各自记账」的机制，那颗档是运行时才存在的。"
+    }
   ],
   "exemptPrefixes": [
-    { "prefix": ".tmpbuild/", "why": "批内探针／台架产物：刻意为 gitignored，那句记的是「当时跑过什么」，⛔ 承诺今天还在盘上。" },
-    { "prefix": "build/", "why": "基座（Qoder／VS Code）那颗库的构建目录，本仓索引里没有它才对。" },
-    { "prefix": "packages/", "why": "基座的多包布局（AGENTS.md 那颗在人家仓里）。" },
-  {
-   "prefix": "cells/",
-   "why": "依赖 digitaljs 里的器件目录（`cells/FSM.mjs` 这类指针说的是 node_modules 那颗）。"
-  },
-  {
-   "prefix": "docs/archive/",
-   "why": "归档区那一族（skipDirs 已把 archive 摘出索引）：2026-11-23 docs 整理批把 25 颗日期化一次性记录移进 archive 后，活档（PRODUCT_FORM_AND_HANDOFF／HANDOFF_2026-11-09／DEVELOPMENT）的历史指针随迁指过去——档真在盘上（git mv 留痕），只是住在尺的索引外；存在性由整理批的三链完整性扫描另管。"
-  }
+    {
+      "prefix": ".tmpbuild/",
+      "why": "批内探针／台架产物：刻意为 gitignored，那句记的是「当时跑过什么」，⛔ 承诺今天还在盘上。"
+    },
+    {
+      "prefix": "build/",
+      "why": "基座（Qoder／VS Code）那颗库的构建目录，本仓索引里没有它才对。"
+    },
+    {
+      "prefix": "packages/",
+      "why": "基座的多包布局（AGENTS.md 那颗在人家仓里）。"
+    },
+    {
+      "prefix": "cells/",
+      "why": "依赖 digitaljs 里的器件目录（`cells/FSM.mjs` 这类指针说的是 node_modules 那颗）。"
+    },
+    {
+      "prefix": "docs/archive/",
+      "why": "归档区那一族（skipDirs 已把 archive 摘出索引）：2026-11-23 docs 整理批把 25 颗日期化一次性记录移进 archive 后，活档（PRODUCT_FORM_AND_HANDOFF／HANDOFF_2026-11-09／DEVELOPMENT）的历史指针随迁指过去——档真在盘上（git mv 留痕），只是住在尺的索引外；存在性由整理批的三链完整性扫描另管。"
+    },
+    {
+      "prefix": ".vv/",
+      "why": "工程状态目录（logs/problems 台账等）＝运行产物族，同 .verilogviz.json 一条口径：⛔ 入库，源码/活档念它＝描述行为。"
+    },
+    {
+      "prefix": "src-tauri/.vscode/",
+      "why": "用户侧编辑器配置（同 .vscode/mcp.json 那颗的既有裁定：域 D，本仓⛔ 拥有它）。"
+    }
   ],
   "outsideRefs": [
     {
       "label": "digitaljs 上游源仓",
-      "names": ["core.ts", "base.mjs", "dff.mjs", "cells/dff.mjs", "cells/FSM.mjs", "cells/memory.mjs", "FSM.mjs", "fsm.mjs", "arith.mjs", "io.mjs", "circuit.mjs", "index.mjs", "display7.mjs", "mux.mjs", "gates.mjs", "bus.mjs", "memory.mjs"],
+      "names": [
+        "core.ts",
+        "base.mjs",
+        "dff.mjs",
+        "cells/dff.mjs",
+        "cells/FSM.mjs",
+        "cells/memory.mjs",
+        "FSM.mjs",
+        "fsm.mjs",
+        "arith.mjs",
+        "io.mjs",
+        "circuit.mjs",
+        "index.mjs",
+        "display7.mjs",
+        "mux.mjs",
+        "gates.mjs",
+        "bus.mjs",
+        "memory.mjs"
+      ],
       "where": "画布引擎 digitaljs 的**上游源仓**文件（本机 `node_modules/digitaljs/dist` 现读只有打包后的 `main.js`／`.map`，那些源文件名⛔ 在装机产物里）。",
       "why": "注释引它是在说「上游那一版怎么实现的」，行号只对得上上游当时那一版 ⇒ 本仓⛔ 现读那颗行号（越档尾那一维由 ⑧ 管，管⛔ 到它们是刻意的，本行就是那句「它们是谁家的」）。"
     },
     {
       "label": "joint-js 类型定义",
-      "names": ["joint.d.ts"],
+      "names": [
+        "joint.d.ts"
+      ],
       "where": "digitaljs 依赖的 joint-js 的类型声明（上游仓／装机产物里都⛔ 是本仓那份）。",
       "why": "那颗指针引的是第三方画布库的类型面，说的是「它声明了什么」而⛔ 「我们仓里有没有」。"
     },
     {
       "label": "VS Code 基座源码",
-      "names": ["treeView.ts", "src/vs/platform/environment/common/environmentService.ts"],
+      "names": [
+        "treeView.ts",
+        "src/vs/platform/environment/common/environmentService.ts"
+      ],
       "where": "扩展基座（VS Code / Qoder 那颗）自己的源码仓，本仓⛔ 带它。",
       "why": "那两处引的是基座的真键名与 `isExtensionDevelopment` 的判据——写代码时按当时的基座源码现读过，行号归人家仓。"
     },
     {
       "label": "tauri-plugin-dialog 依赖源码",
-      "names": ["src/desktop.rs"],
+      "names": [
+        "src/desktop.rs"
+      ],
       "where": "cargo 依赖 `tauri-plugin-dialog` 那颗 crate 自己的源（版本按 `Cargo.lock` 现读，另一面镜像里还躺着一颗旧版本）。",
       "why": "那颗指针说的是插件里 `pick_folder` 走的那条路，属于依赖内部实现，本仓索引⛔ 有它。"
     },
     {
       "label": "tauri crate 源码（带版本的 registry 目录）",
-      "names": ["2.10.2/config.rs"],
+      "names": [
+        "2.10.2/config.rs"
+      ],
       "where": "cargo registry 缓存里 `tauri` 那颗 crate 的源（目录名就是版本号 ⇒ 天然⛔ 在本仓索引里）。",
       "why": "说的是那份配置结构的字段落点；版本一漂那颗行号就归另一份镜像，所以它只可能被点名、⛔ 可能被现读。"
     },
     {
       "label": "R344 摘除的扩展侧 agent 运行时（历史行号指针）",
-      "names": ["extension/src/agentRuntime.ts"],
+      "names": [
+        "extension/src/agentRuntime.ts"
+      ],
       "where": "曾住本仓 extension/src/，R344（用户硬尺②）整颗摘除——盘上已无这颗档，行号只对得上当时那一版。",
       "why": "PRODUCT_FORM §13 那颗 `:77` 行号指针是 R162／R188 当时审阅的现场记录，⛔ 追改历史句；档摘除后解析⛔ 到＝按库外口径点名归档（两壳同臂的真身＝`src-tauri/src/agent.rs`）。"
     },
     {
       "label": "microsoft/vscode 上游源码（R366 校准刀引用的出处行号）",
-      "names": ["sidebarPart.ts", "layout.ts", "paneview.ts", "editorTabsControl.ts"],
+      "names": [
+        "sidebarPart.ts",
+        "layout.ts",
+        "paneview.ts",
+        "editorTabsControl.ts"
+      ],
       "where": "microsoft/vscode main@0d958c41dd9dbfb1da6cff3469d5990b46fa2212 的上游文件（本地 sparse 快照在 %TEMP%\\deveco\\vscode-src；研读正本＝docs/VSCODE_SOURCE_STUDY.md）。",
       "why": "R366 照 VS Code 源码实测值校准 IDE 壳（侧栏 min 170/默认 300・pane 节头 22px・tab 高 35），src/ 与 tests/ 注释里引的行号归上游仓当时那一版，本仓⛔ 拥有那几颗上游档。"
     },
     {
       "label": "dockview-core 依赖包的类型定义（UI 拉齐批 B3/B4/B5c/TabMenu 引用的 API 面行号）",
-      "names": ["component.api.d.ts", "dockviewPanelApi.d.ts", "dockviewGroupPanel.d.ts", "dockviewPanel.d.ts"],
+      "names": [
+        "component.api.d.ts",
+        "dockviewPanelApi.d.ts",
+        "dockviewGroupPanel.d.ts",
+        "dockviewPanel.d.ts"
+      ],
       "where": "依赖 `dockview-core@8.8.0` 自带的 .d.ts（本机 `node_modules/.pnpm/dockview-core@8.8.0/.../dist/cjs` 现读——版本按 package.json 钉在 8.8.0）。",
       "why": "那几颗指针说的是 dockview 8.8 的 API 面（addPanel direction／adjacentGroupInDirection／moveTo／onDidTitleChange／onDidRemovePanel／isPinned）——属依赖类型面而非本仓档，行号归人家包，版本一漂归另一份镜像。"
     }

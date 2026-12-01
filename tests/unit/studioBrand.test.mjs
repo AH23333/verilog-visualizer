@@ -58,11 +58,14 @@ describe('product.json 覆盖层合并', () => {
     expect('_comment' in merged).toBe(false);
   });
 
-  it('覆盖层里⛔ 出现基座读不到的键：每颗都要么基座本来有，要么是构建脚本确认读过的', () => {
+  // R663c：CI 无基座 checkout（DEFAULT_FORK 是本机路径）——invented 判据吃小样本＝把十个
+  // 合法键误报"我发明的字段"（首跑实录）。基座不在场＝这颗没法问，显式跳（⛔ 让样本冒充）。
+  (baseSource.startsWith('基座') ? it : it.skip)(
+    `覆盖层里⛔ 出现基座读不到的键：每颗都要么基座本来有，要么是构建脚本确认读过的${baseSource.startsWith('基座') ? '' : '（小样本在场＝跳，判据无意义）'}`, () => {
     const buildReads = ['extensionsGallery', 'desktopName'];   // 现读：build/lib/builtInExtensions.ts·build/hygiene.ts·build/gulpfile.vscode.ts
     const invented = Object.keys(overrides).filter((k) => k !== '_comment' && !(k in base) && !buildReads.includes(k));
     expect(invented).toEqual([]);
-  });
+    });
 
   it('自检真能红：把某颗关心键从覆盖层里拿掉，verifyProduct 要报出来（⛔ 只看退出码 0 就当合上了）', () => {
     const weak = { ...overrides, nameShort: 'NOT MERGED' };
