@@ -9,6 +9,17 @@
 
 ---
 
+## [R630] — 2026-12-01
+
+- **起手与选题**：HEAD `4b9dcdf`（R629 交账）・用户令「继续」→ 打名册唯一在册开放颗 **#237 根因批**（cmp 族 eq 1-bit 输出两拍回 "1001" 镜像值）。
+- **离线探针三连（假设排除）**：`.tmpbuild/r630-eq-probe1~4.cjs`——① 产图账正确（eq connector=AUTO_4.out→dev1.in・18 devices・位宽 1）；② circuitJson 直接驱动链正确（a=1001→Lamp.in="1"・a=1000→"0"）；③ 复现 djs 产品形装载也正确——⛔ 引擎产图/装载/降门阵假设；④ 附带实锤：`updateGatesNext` 引擎未热首发 throw（`reading 'size'`）。djs 线拓扑逐枪验正确（eq 线 AUTO_6→dev1 bits=1）。
+- **真窗定罪（主案 #237）**：r630t1 幕＝逐字贴回包真窗复现——三次 snapshot eq 全 "1001"・**N1/N2/N3/N6 等 1-bit 线同染 "1001"**・step 回包空壳；r630t3 幕定案＝setInputs 后 t2-identity 行 **eq 线与 N2 线 signal 对 NumEntry 输出向量 `sameRefAsA:true`（vbits=4）**（字据 `.tmpbuild/r630t3.out.log`）。真凶＝`setSandboxSimulationInputs` 尾部 `circuit.updateGates()` **整图强刷**把源头 Vector3vl 按引用灌进 1-bit 线——非产图层、非模型误读、非装载。
+- **副案（sim.step 空炮）**：旧沙盒 `handleStep` 直调 `circuit.updateGatesNext?.()`——引擎首发即 throw 被 `catch {}` 全吞＝「单步」按钮与 sim.step 对沙盒是空炮；mcpserver sim.step 广播两画布，编译画布 ack 先到掩盖之（r630t1 step 回包空壳字据）。教训入死路㉙：纯 eval 幕重启不自动开档（需 t0-open 模型步）。
+- **修码（正芯统一）**：新建 `src/lib/simStepOnce.ts`——outSig/simSetOutBit/simReadOutBit/simSettle 从 Canvas 抽出＋`stepOnceOn(circuit, elements)` 正芯（停表→无 Clock 沉降一帧／有 Clock 拉低→沉降→拉高→沉降）；`Canvas.tsx` 换吃 lib・stepOnce 一行化；`SandboxCanvas.tsx` handleStep 同芯 stepOnceOn；`sandboxSimObservation.ts` setInputs 驱动臂 `updateGates()`→`simSettle(circuit, 24)`（delta 沉降・⛔ 整图改写）＋闸语改判 updateGatesNext 存在性（_engine 或顶层两腿）。死路㉗定格：updateGates() 当驱动臂＝#237 真凶・永久⛔。
+- **围栏**：p99-sandbox-observation 三格断言换代（**updateGatesNext 恰 1 发＋updateGates not called**＝#237 回归围栏）12/12；新 `tests/unit/r630-sim-step-once.test.ts` 六格（纯组合一帧沉降／Clock 沿序 0→1／首发 throw 吞掉／circuit 缺席 no-op／多位整位宽 fromBin／空队列一发即止）6/6。
+- **验证**：`tsc --noEmit` 0・`vite build` 1m02s・真窗复验 `.tmpbuild/r630t4.out.log`——**t1 a=1001→eq="1"・N1="1"・N2="0"・N6="0"；t2-identity eq 线 sameRefAsA:false・vbits:1・N1~N9 全净（仅 a 网同源自洽）；t3 a=1000→eq="0" 且随值（修前冻结镜像）；t5 reg 档真按钮 step changed:true（空炮破除）**。vitest 全量复跑见提交注。extensionHost sys.exec sha 格单跑绿＝高负载假红（R486 先例）。
+- **账形**：名册 #237 closedIn=R630→**在册开放＝0（清账）**・items=77・PF 队列行追 R630 清账行（三处同批）。⛔ push。
+
 ## [R629] — 2026-12-01
 
 - **起手与选题**：HEAD `0fd0a86`（R628）・用户令追加「确认所有类型部件是否都经 AI 测试；AI 要会自主构建封装子部件；⛔ 重复测过的」。

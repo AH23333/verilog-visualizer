@@ -554,9 +554,10 @@
     },
     {
       "id": "#237",
-      "state": "open",
+      "state": "closed",
       "title": "幕 H t5 定罪：eq=(a==4'd9) 编译产物里 1-bit 输出 sim.snapshot 两拍均回 \"1001\"（镜像 a 的值，⛔ 理论 1/0）——疑似 Eq/BusSlice 降门阵路输出 net 绑定错位或读数形混值；复现档＝.tmpbuild/vv-p101-proj/vv_r629_cmp/vv_r629_cmp_sandbox.djs",
-      "owner": "先离线复现（仿 r629-family-matrix-gate 造 cmp 夹具读 circuitJson devices 的 eq 位宽与 net），分辨引擎产图账 vs 仿真读数账再定修"
+      "owner": "先离线复现（仿 r629-family-matrix-gate 造 cmp 夹具读 circuitJson devices 的 eq 位宽与 net），分辨引擎产图账 vs 仿真读数账再定修",
+      "closedIn": "R630"
     }
   ]
 }
