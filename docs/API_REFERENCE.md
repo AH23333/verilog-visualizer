@@ -2184,7 +2184,7 @@ Toggle the active canvas input panel; twice restores it. Works on compile and sa
         "compile",
         "sandbox"
       ],
-      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; the ack payload.canvas names the canvas that actually executed, R632; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
     }
   }
 }
@@ -2235,7 +2235,7 @@ Resets the live canvas simulation to its initial state (idempotent: repeated res
         "compile",
         "sandbox"
       ],
-      "description": "Reset is sandbox-only; omitted canvas targets sandbox (so the compile canvas cannot win with UNSUPPORTED); explicit compile is honestly refused; naming a kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT"
+      "description": "Reset is sandbox-only; omitted canvas targets sandbox (so the compile canvas cannot win with UNSUPPORTED); explicit compile is honestly refused; the ack payload.canvas names the canvas that actually executed, R632; naming a kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT"
     }
   }
 }
@@ -2316,7 +2316,7 @@ Sets the live canvas simulation clock rate (milliseconds per tick, 1..2000 inclu
         "compile",
         "sandbox"
       ],
-      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; the ack payload.canvas names the canvas that actually executed, R632; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
     },
     "ms": {
       "type": "number",
@@ -2337,7 +2337,7 @@ ok:true, payload:object
 
 ### `sim.step` — Step the simulation once
 
-Advances the live canvas simulation by one step (watch propagation tick by tick while paused; both the compile and sandbox canvases accept it). Default broadcasts to both canvas kinds — if both are open both execute (the first receipt wins); naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+Advances the live canvas simulation by one step (watch propagation tick by tick while paused; both the compile and sandbox canvases accept it). Default broadcasts to both canvas kinds — if both are open both execute (the first receipt wins; the ack payload.canvas names the canvas that executed, R632); naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
 
 ```json
 {
@@ -2349,7 +2349,7 @@ Advances the live canvas simulation by one step (watch propagation tick by tick 
         "compile",
         "sandbox"
       ],
-      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; the ack payload.canvas names the canvas that actually executed, R632; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
     }
   }
 }
@@ -2363,7 +2363,7 @@ ok:true, payload:object
 
 ### `sim.toggle` — Toggle simulation run/pause
 
-Toggles the live canvas simulation between running and paused (both the compile and sandbox canvases accept it; idempotency: the state flips, twice = back to the original). Default broadcasts to both canvas kinds — if both are open both execute (the first receipt wins); naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
+Toggles the live canvas simulation between running and paused (both the compile and sandbox canvases accept it; idempotency: the state flips, twice = back to the original). Default broadcasts to both canvas kinds — if both are open both execute (the first receipt wins; the ack payload.canvas names the canvas that executed, R632); naming a canvas kind with none on screen = 5000ms without a receipt, TOOL_TIMEOUT.
 
 ```json
 {
@@ -2375,7 +2375,7 @@ Toggles the live canvas simulation between running and paused (both the compile 
         "compile",
         "sandbox"
       ],
-      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; the ack payload.canvas names the canvas that actually executed, R632; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
     }
   }
 }
@@ -2401,7 +2401,7 @@ Toggles the live canvas waveform panel between open and closed (flips, twice = b
         "compile",
         "sandbox"
       ],
-      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
+      "description": "Which canvas kind executes this (default = broadcast to both — whichever is open executes itself; the ack payload.canvas names the canvas that actually executed, R632; naming a kind with no such canvas on screen = 5000ms without a receipt, TOOL_TIMEOUT)"
     }
   }
 }
