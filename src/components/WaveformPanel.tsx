@@ -1,6 +1,7 @@
 ﻿// Live waveform viewer — samples named nets from the running digitaljs engine
 import { X } from 'lucide-react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { waveTransitionsToCsv, downloadWaveText, downloadWavePng } from '../lib/waveExport';   // R634：导出形（CSV/PNG）
 // (poll link.get('signal') + circuit.tick) and renders a scrolling digital
 // waveform. Self-drawn canvas; no joint/MonitorView coupling (per feasibility doc).
 
@@ -152,9 +153,21 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
           style={{ color: 'var(--text-muted)' }}>
           {channels.length === 0 ? `${t('波形')} — ${t('没有命名连线')}` : t('波形')}
         </span>
-        <button onClick={onClose} data-testid="wave-close" title={t('关闭波形图')}
-          className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-md)]"
-          style={{ background: 'transparent', color: 'var(--text-muted)' }}><X size={14} /></button>
+        <span className="flex items-center gap-1">
+          {/* R634：导出形——CSV＝迁移历史全量（值＝引擎原始位串，多位总线口前导零/x z 零丢失）；
+              PNG＝面板画布现屏（含 dpr 分辨率）。空历史＝点了也只出表头，⛔ 藏按钮装没这功能。 */}
+          <button onClick={() => downloadWaveText('waveform.csv', waveTransitionsToCsv(channels, histRef.current))}
+            data-testid="wave-export-csv" title={t('导出波形 CSV（跳变序列・多位值保形）')}
+            className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-sm)]"
+            style={{ background: 'transparent', color: 'var(--text-muted)' }}>{t('CSV')}</button>
+          <button onClick={() => { const c = canvasRef.current; if (c) downloadWavePng('waveform.png', c); }}
+            data-testid="wave-export-png" title={t('导出波形图像（PNG・现屏）')}
+            className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-sm)]"
+            style={{ background: 'transparent', color: 'var(--text-muted)' }}>{t('PNG')}</button>
+          <button onClick={onClose} data-testid="wave-close" title={t('关闭波形图')}
+            className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-md)]"
+            style={{ background: 'transparent', color: 'var(--text-muted)' }}><X size={14} /></button>
+        </span>
       </div>
       <div ref={wrapRef} style={{ overflowY: 'auto', padding: '2px 0' }}>
         <canvas ref={canvasRef} />
