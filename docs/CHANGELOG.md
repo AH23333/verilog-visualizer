@@ -9,6 +9,13 @@
 
 ---
 
+## [R645] — 2026-12-01
+
+- **起手与选题**：HEAD `5f65794`（R644 交账）・令「继续找 bug 修复」→ BOM 战线第三壳闭环：extension/src 全扫得 31 颗不剥 BOM 的 parse 现场，逐颗定源。
+- **定罪零・豁免逐颗入账**：①`new TextDecoder().decode(fs.readFile)` 九颗（apiAudit/sandboxFiles/toolsDomain/userTools/bindingPanel）＝**TextDecoder 规范默认 ignoreBOM:false＝解码自剥文首 BOM** ✓非病位；②readText 主人（trees L95-96）＝同款 ✓；③JSONL 行拆面（auditMac/mcpBridge/rollback/账行）＝自产审计行与 stdio 协议行，无盘读 BOM 源 ✓；④realSuite＝测试台 Node utf8（不入产品路径）✓；⑤customEditors document.content＝VS Code TextDocument 解码契约剥 BOM ✓。
+- **账面结论**：三壳（桌面 JS 主仓/扩展壳/Rust）BOM 面自此**全线闭合**——R642 主闸双壳＋R643 JS 七修＋R644 Rust 四臂＋R645 扩展壳豁免清点。零产品码改动（审查批形）。
+- **验证**：零改动免全量链（HEAD 5f65794 基线 334 册 4014/4014・cargo 571/0/1 在账）。
+
 ## [R644] — 2026-12-01
 
 - **起手与选题**：HEAD `5be674f`（R643 交账）・令「继续找 bug 修复」→ R643 镜像对账：Rust 侧盘读 from_str 裸形清点（protocol.rs 2421/2445/2490＋gates.rs 154/756/1135）。
