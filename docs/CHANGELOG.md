@@ -9,6 +9,15 @@
 
 ---
 
+## [R652] — 2026-12-01
+
+- **起手与选题**：HEAD `dfe8abb`（R651 交账）・令「自主运行到 20:45」→ 三面合并小批：数值 sort 字典序・科学计数法渗写・toFixed 舍入写面。
+- **数值 sort 面（15 hit→0 定罪）**：src 1 颗（loadFolders 字符串名单）＋shared 14 颗（cell id/net name/key 名/subject/scope/scc 成员）＝**全数 string 数组**——字典序＝canonical 稳定输出本意⛔ 患种；无 number 数组 `.sort()`（比较器形 `.sort((a,b)=>a-b)` 族不在病域）。
+- **科学计数法渗写面（0 定罪）**：模板串数字插值生产臂扫荡——graphExpr L293 唯一 hit 已有 `isFinite＋floor＋'?'` 三守形✓；waveExport（R634 在册）时间值＝整数 tick 计数⛔ 1e21 级域；djsVerilog 落盘数字＝`init.length`/`bits` 整数形✓。
+- **toFixed 面（0 hit）**：产品写侧无 `toFixed` 数值串（十进制读数走 BigInt/整串正主——R636/R639 收口）。
+- **账面结论**：三面零定罪，产品码 ⛔ 改动；本窗七审查面（ReDoS・timer・递归・日期・RegExp・代理对・数值书写）全闭合。
+- **验证**：零改动免全量链（基线 335 册 4020/4020・cargo 571/0/1 在账）。
+
 ## [R651] — 2026-12-01
 
 - **起手与选题**：HEAD `769fc44`（R650 交账）・令「继续自主运行」→ 两小面合并审查批：RegExp 注入面＋代理对截断面。
