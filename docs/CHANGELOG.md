@@ -9,6 +9,13 @@
 
 ---
 
+## [R649] — 2026-12-01
+
+- **起手与选题**：HEAD `6668e12`（R648 交账）・令「继续深度审查」→ 日期/时区面：跨日错账与 ts 串序两患种。
+- **本地日钉（正主面・零定罪）**：扩展壳 `auditDay`（getFullYear/getMonth/getDate 本地日）＝R374 唯一主人（extensionHost 册钉「测试与写端同一颗」）；Rust `audit::today`＝`chrono::Local::date_naive` 同尺✓；`verify_day` 的 `day > today()`/`day < sealed_date`＝同形 `YYYY-MM-DD` 字典序＝时间序 ✓ 合法。
+- **ts 串形分岔清点（在册 cosmetic・无消费方）**：桌面 `now_iso`＝手写 `...Z` 形 vs user_tools/protocol `chrono::to_rfc3339`＝`...+00:00` 形 vs 扩展壳 `toISOString`＝`...Z`——三种串混落同账本。定罪判据＝**读侧有无 ts 字典序消费**：两壳 readAudit/verify_day/panic 读腿全部按行序呈现（写序＝时序），ts ⛔ 参与 sort/filter/比较（逐臂 grep 坐实）⇒ 无假序通道，零定罪；串形差＝账上已知项（⛔ 为零收益统一改动翻两壳夹具面）。
+- **验证**：零改动免全量链（基线 334 册 4014/4014・cargo 571/0/1 在账）。
+
 ## [R648] — 2026-12-01
 
 - **起手与选题**：HEAD `49f1bcb`（R647 交账）・令「继续深度审查」→ 递归环守卫面：手编 .djs 的 A↔B 互含与嵌图深链是否炸栈/死循环，两壳递归臂逐颗清点。
