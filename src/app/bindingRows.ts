@@ -59,7 +59,9 @@ export function djsInstanceTally(jsonText: string): Map<string, number> {
   const out = new Map<string, number>();
   let cells: unknown[] = [];
   try {
-    const j = JSON.parse(jsonText) as { cells?: unknown };
+    // R643：BOM 剥除（jsonc.ts:85 正本纪律）——带 BOM 的 .djs 旧形在此静默空 tally＝
+    // 绑定账里该档部件实例全消失（无吼丢账形）。
+    const j = JSON.parse(jsonText.replace(/^﻿/, '')) as { cells?: unknown };
     if (Array.isArray(j.cells)) cells = j.cells;
   } catch { return out; }
   for (const c of cells) {

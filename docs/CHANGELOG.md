@@ -9,6 +9,14 @@
 
 ---
 
+## [R643] — 2026-12-01
+
+- **起手与选题**：HEAD `baac9e2`（R642 交账）・令「继续找 bug 修复」→ R642 顺藤回扫全仓 **62 颗不剥 BOM 的 JSON.parse**（localStorage/自产串面逐个豁免后，盘读面剩七颗）。
+- **定罪七颗（同病三形）**：病灶共同形＝宿主解交回的正文 **BOM 幸存为文首字符**（fileEncoding.ts 在册；Windows 记事本/PowerShell 5.1 存档必带）。①sandboxLoad L94＝**开档主通道炸**（.djs 带 BOM→loadCells SyntaxError）；②apiOverlay L125＝**静默退默认账**（带 BOM 的 api.json→「解析失败：沿用默认账」＝工程契约整份清零无吼，同族先例 shared/apiGrants.ts:78 早剥）；③compileClosure L214＝**谎报 UNRESOLVED_REF**（部件档在且合法）；④⑤circuitsEdit L75/circuitsPatch L142＝verdict 支假 PARSE_ERROR（graph 族同病）；⑥bindingMenu L99＝绑定表谎报非法 JSON；⑦bindingRows L62＝.djs 实例 tally 静默清零（绑定账丢档无吼）。豁免自证：writeReviewLedger（子串提取兜底 BOM 无害）、jsonc.ts 正本（L85 多颗全剥 ✓ 尺源）、其余 localStorage/graphJson 自产串 ✓。
+- **修形**：七处 parse 一律 `.replace(/^﻿/, '')`（drc/hierarchy 先例字面同尺）。
+- **死路㊴**：账上/注释里引用**同名多颗档**的行号指针必带目录前缀（docPointers⑪ 闸点名——apiGrants.ts 两颗〔extension/src+shared〕，裸写 `apiGrants.ts:78` 首跑全量红一颗）。
+- **验证**：新册 r643-bom-surfaces.test.ts 9 格（7 源钉＋算术语义自证〔BOM 首剥/无 BOM 零伤/正文中 BOM 仍非法〕＋正本尺源对账）。tsc 0・vitest **334 册 4014/4014**・`vite build` 1m2s 绿。
+
 ## [R642] — 2026-12-01
 
 - **起手与选题**：HEAD `299b19e`（R641 交账）・令「继续找 bug 修复」→ 两面零定罪自证（`g` 标志具名正则 10 处＝皆函数局部 new/`matchAll`/replace 消费＋exec 跑满，⛔ lastIndex 携带形；simClock setInterval＝注释字面，真码零命中）→ JSON.parse 无 try 面摸到 **graph 主闸**。

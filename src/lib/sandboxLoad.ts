@@ -91,7 +91,9 @@ export function loadCells(
   wireCountRef: { current: number },
   opts: LoadCellsOptions = {},
 ) {
-  const saved = JSON.parse(json);
+  // R643：BOM 剥除（纪律＝jsonc.ts:85 正本＋graph 主闸 R642 同批）——宿主解交回的正文
+  // BOM 幸存（fileEncoding.ts 在册），记事本存过的 .djs 在此裸 parse＝开档主通道炸。
+  const saved = JSON.parse(json.replace(/^﻿/, ''));
   const Graph = (paper.model as any).constructor;
   const { idMap, dx = 0, dy = 0, scope = '', faithful = false } = opts;
   const mapId = (id: any) => (idMap && id != null && idMap.has(String(id))) ? idMap.get(String(id)) : id;

@@ -72,7 +72,8 @@ export function editGraphCore(
 
   // ── ② 解析（verdict 支——graph 族 ok:true 读数形三键） ──
   let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch (e) {
+  // R643：BOM 剥除（jsonc.ts:85 正本＋graph 主闸 R642 同批）——带 BOM 的 .circuits 档⛔ 假 PARSE_ERROR。
+  try { parsed = JSON.parse(text.replace(/^﻿/, '')); } catch (e) {
     return { kind: 'verdict', receipt: { path, verdict: 'PARSE_ERROR', hint: `JSON 解析失败：${String((e as Error)?.message || e).slice(0, 160)}` } };
   }
   const cells = isPlainObject(parsed) ? parsed.cells : undefined;

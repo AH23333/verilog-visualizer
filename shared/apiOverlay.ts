@@ -122,7 +122,9 @@ export function foldApiOverlay(defaults: VVApiContract, raw: string | null | und
   const text = String(raw);
   let proj: Partial<VVApiContract> & Record<string, unknown>;
   try {
-    proj = JSON.parse(text);
+    // R643：BOM 剥除＝shared/apiGrants.ts:78 同族先例——带 BOM 的 api.json 旧形静默「沿用默认账」
+    // ＝用户工程契约整份清零无吼（三态最阴形）。
+    proj = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
     return { ...base, rejects: ['api.json 解析失败：沿用默认账'] };
   }
