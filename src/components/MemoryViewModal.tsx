@@ -51,8 +51,8 @@ export function MemoryViewModal({ cell, onClose }: Props) {
 
   const decOf = (bin: string): string => {
     if (/x/i.test(bin)) return 'x';
-    const n = parseInt(bin, 2);
-    return Number.isNaN(n) ? 'x' : String(n);
+    // R639：旧形 parseInt(bin,2)＝Number 精度墙（>53 位数据字十进制读数错，同 R636 hexVal 族）。
+    try { return String(BigInt(`0b${bin}`)); } catch { return 'x'; }
   };
 
   const commit = (addr: number, input: string) => {
@@ -63,8 +63,11 @@ export function MemoryViewModal({ cell, onClose }: Props) {
     } else if (/^[01]+$/.test(s) && s.length === bits) {
       bin = s; // 直接按二进制输入
     } else if (/^\d+$/.test(s)) {
-      const n = parseInt(s, 10);
-      if (n >= (1 << bits)) { setEditing(null); setDraft(''); return; }
+      // R639：`1 << bits` 是 int32 环绕——bits=31 → 1<<31＝-2147483648＝任何非负数都被拒；
+      // bits=32 → mod32 环绕＝1＝连 1 都拒；且 parseInt 长十进制串（>2^53）本身失精。
+      // 全换 BigInt：范围判定与位串生成同尺（64 位数据字正解）。
+      const n = BigInt(s);
+      if (n >= (1n << BigInt(bits))) { setEditing(null); setDraft(''); return; }
       bin = n.toString(2).padStart(bits, '0');
     } else {
       setEditing(null); setDraft('');
@@ -109,7 +112,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           padding: '8px 12px', borderBottom: '1px solid var(--border-subtle, #ddd)' }}>
           <span style={{ fontSize: 'var(--fs-sm, 13px)', fontWeight: 600 }}>
-            {t('存储器内容 · {bits} 位 × {words} 字', { bits, words: 1 << abits })}{capped < abits ? t('（仅显示前 256 字）') : ''}
+            {t('存储器内容 · {bits} 位 × {words} 字', { bits, words: 1 << capped })}{capped < abits ? t('（仅显示前 256 字）') : ''}
           </span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <button data-mem-fill="0" onClick={() => fillAll('0')} title={t('全部写 0')}
@@ -124,7 +127,8 @@ export function MemoryViewModal({ cell, onClose }: Props) {
         </div>
         <div style={{ padding: '4px 12px', fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-muted, #888)',
           borderBottom: '1px solid var(--border-subtle, #ddd)' }}>
-          {t('点击数值编辑：输入十进制（0–{max}）、等长二进制（如 {hint}）或 x。', { max: (1 << bits) - 1, hint: bits === 4 ? '0101' : '1' })}
+          {/* R639：`1 << bits` 提示位宽 ≥31 环绕＝上界文案乱数（与 commit 判定脱钩）——BigInt 同尺 */}
+          {t('点击数值编辑：输入十进制（0–{max}）、等长二进制（如 {hint}）或 x。', { max: String((1n << BigInt(bits)) - 1n), hint: bits === 4 ? '0101' : '1' })}
           {mem ? t('修改立即写入运行中的电路。') : t('（引擎未运行，仅展示）')}
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>

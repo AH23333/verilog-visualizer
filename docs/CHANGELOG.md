@@ -9,6 +9,14 @@
 
 ---
 
+## [R639] — 2026-12-01
+
+- **起手与选题**：HEAD `2861b29`（R638 交账）・令「继续找 bug 修复」→ 位宽同族面全仓扫荡：`|| 1` 兜底 3 hit 皆正形（defaultBits 设置/max 已算/中继透传）；`1'b${` 残留＝R637 已修注释。**`parseInt(bin, 2)` 残留两处**→摸到 MemoryViewModal（存储器查看弹窗——真打面）。
+- **定罪四格（皆＝int32 环绕/精度墙，同 R636 一堵墙）**：①commit 范围判定 `n >= (1 << bits)`——bits=31→负（任何非负值全被拒・静默丢编辑）、bits=32→mod32 环绕＝1（连 1 都拒）；②decOf `parseInt(bin,2)`——>53 位数据字十进制读数失精；③标题 `words: 1 << abits` 无帽——abits≥31 显示乱数且与实展行数（capped≤256 字）脱钩；④提示文案 `(1 << bits) - 1` 上界乱数。修＝BigInt 同尺（`1n << BigInt(bits)`）＋标题改 `1 << capped`（口径＝实展）。
+- **自证非洞**：SandboxCanvas L503 `parseInt(bitStr,2)`＝sbMakeVec 的 `fromBin` 缺席兜底臂（引擎恒有 fromBin＝死路保护形）不改；L98 `1 << min(abits,12)` 有防御帽✓。
+- **死路㊳**：源钉册的 `not.toMatch` 正则遇修复注释里复盘旧形的字面文本会自撞红（r639 首跑 1 红＝注释 "旧形 parseInt(bin,2)" 触发 `\s*` 宽松尺）——源钉尺必按代码原文形（含空格）收紧，⛔ 宽松空白。
+- **验证**：新册 r639-mem-view.test.ts 5 格（4 源钉＋1 算术语义复算钉）。两壳 tsc 0・vitest **331 册 3996/3996**・`vite build` 1m11s 绿。MemoryViewModal 为 UI 单壳（Rust 无镜像面）。
+
 ## [R638] — 2026-12-01
 
 - **起手与选题**：HEAD `576ccca`（R637 交账）・令「继续找 bug 修复」→ R637 顺藤摸到 **djsVerilog 合成通道**（shared/djsVerilog.ts——.djs 部件→Verilog 正身，yosys 口粮）——同族病 `Number(bits)||1` 与 R637 Dff initial 一眼可疑。
