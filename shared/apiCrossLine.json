@@ -51,6 +51,14 @@
       "rpcRequired": ["file"],
       "mcpRequired": ["file"],
       "_note": "R504：同批；line 两线都是选参（缺省 0），⛔ 进必填名册——必填只收缺了必然失败的颗。"
+    },
+    {
+      "primitive": "读一份源码正文（桌面壳文件桥）",
+      "rpc": "readSource",
+      "mcp": "host.readSource",
+      "rpcRequired": ["path"],
+      "mcpRequired": ["path"],
+      "_note": "#124：两线同名同串（path）；MCP 升面复用画布 readSource RPC 同一实现体。"
     }
   ]
 }

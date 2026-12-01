@@ -116,6 +116,10 @@ async function installFakeHost(page, seed) {
     const sendDoc = (op) => {
       const fs = readFs();
       window.__vvHost.files = fs;
+      if (op === 'init' && s.failRead) {
+        emit({ vvh: 'doc', op: 'docReadFailed', docName: s.docName, reason: 'readFailed', why: String(s.failRead) });
+        return;
+      }
       emit({ vvh: 'doc', op, docName: s.docName, content: fs[s.docName] ?? '', siblings: siblings(fs, s.docName) });
     };
     // 出向名册与真宿主对齐（R169 名册尺⑮：假⇔真两颗方向都判）。

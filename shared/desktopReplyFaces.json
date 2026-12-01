@@ -1929,6 +1929,30 @@
       "note": "R504（#193 A4 导航批）：host.openDoc 上桌面 mcp 名册——校验半直调 protocol::open_doc_rel_of（拆自 open_doc_at，与 RPC 桥同一颗判据），效应半走 BridgeHost::open_doc（生产 TauriHost＝protocol::open_doc_effect：set_current_doc＋send_init 一颗实体，生产 fx 同吃它——⛔ 两份效应；台架 FacesHost 默认 no-op＝正常枪只证校验半）。效应本体（init 信封推送）归真机点验③"
     },
     {
+      "id": "host.readSource",
+      "how": "bridge",
+      "args": {
+        "path": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; endmodule\n"
+        }
+      ],
+      "extPair": true,
+      "mcpEnvelope": [
+        "id",
+        "ok",
+        "result"
+      ],
+      "mcpKeys": [
+        "content",
+        "name"
+      ],
+      "note": "#124：host.readSource 升桌面 mcp 名册——正常读支两壳同种子同回 {name,content}；校验半直调 protocol::read_source_one（与画布 RPC 同一实现体），只读零副作用免审批"
+    },
+    {
       "id": "host.jumpToSource",
       "how": "excluded",
       "why": "R504（#193 A4 导航批）升 mcp：成功支＝真起系统默认程序（explorer/编辑器窗，宿主全局态，cargo 每跑一遍弹一扇＝打不得，fs.revealInOS 同款）；类型/缺参两拒单支仍被 deep_sweep ②③真打（gate 拒＝不碰效应）",

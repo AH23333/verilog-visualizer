@@ -5,6 +5,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { graphReadReply, staticPorts, GRAPH_PORT_ROWS_CAP } from '../../shared/graphModel';
 import type { DjsCellLike } from '../../shared/graphModel';
@@ -14,15 +15,26 @@ const GOLDEN = join(ROOT, 'tests', 'golden', 'graph-read');
 const fx = JSON.parse(readFileSync(join(ROOT, 'shared', 'graphReadFixtures.json'), 'utf8')) as {
   why: string; cases: Array<{ name: string; file: string; args: Record<string, unknown>; expect: Record<string, unknown> }>;
 };
+const shaOf = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
 describe('graphModel 成对判据（cargo 那臂吃同一份 shared/graphReadFixtures.json＋tests/golden/graph-read/*.djs）', () => {
   it('夹具逐案：黄金档 × args → 回包逐字节等值（7 案缺一＝那格空跑）', () => {
     expect(fx.cases.length, '夹具一颗都没有＝下面那格空跑').toBeGreaterThanOrEqual(7);
     for (const c of fx.cases) {
       const text = readFileSync(join(GOLDEN, c.file), 'utf8');
-      const got = graphReadReply(c.file, Buffer.byteLength(text, 'utf8'), text, c.args);
+      const got = graphReadReply(c.file, Buffer.byteLength(text, 'utf8'), text, { ...c.args, sha256: shaOf(text) });
       expect(got, c.name).toEqual(c.expect);
     }
+  });
+
+  it('basis.sha256 跟源文件字节走：同一图只改空白也会换指纹', () => {
+    const text = readFileSync(join(GOLDEN, 'half_adder.djs'), 'utf8');
+    const changed = `${text}\n`;
+    const before = graphReadReply('half_adder.djs', Buffer.byteLength(text, 'utf8'), text, { sha256: shaOf(text) });
+    const after = graphReadReply('half_adder.djs', Buffer.byteLength(changed, 'utf8'), changed, { sha256: shaOf(changed) });
+    expect((before.basis as { sha256: string }).sha256).toBe(shaOf(text));
+    expect((after.basis as { sha256: string }).sha256).toBe(shaOf(changed));
+    expect((after.basis as { sha256: string }).sha256).not.toBe((before.basis as { sha256: string }).sha256);
   });
 });
 

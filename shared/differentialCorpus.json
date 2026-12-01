@@ -1678,6 +1678,23 @@
       "note": "R503：槽不在（索引也没第 99 版）的完整性案——审批闸先于实体闸，恒拒一族照旧锚 NOT_APPROVED；NOT_FOUND 两说支由 rollback 行为格钉"
     },
     {
+      "id": "host.readSource.normal",
+      "tool": "host.readSource",
+      "args": {
+        "path": "top.v"
+      },
+      "seed": [
+        {
+          "rel": "top.v",
+          "text": "module top; endmodule\n"
+        }
+      ],
+      "expect": {
+        "ok": true
+      },
+      "note": "#124：host.readSource 升 mcp 的正常读支——两壳同种子同回 {name,content}，复用画布 RPC 同一实现体"
+    },
+    {
       "id": "host.openDoc.missing",
       "tool": "host.openDoc",
       "args": {},

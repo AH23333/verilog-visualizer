@@ -41,7 +41,8 @@ describe('X18：DocApp commit 即推（debounce 摘除，源码钉）', () => {
     // 立即形：handleCommit 那颗回调里直接推 edit（⛔ setTimeout 包一层）
     const m = src.match(/const handleCommit = useCallback\(([\s\S]{0,600}?)\}, \[bridge\]\)/);
     expect(m, 'handleCommit 那颗 useCallback 要在（改名＝钉失效，跟着改钉）').toBeTruthy();
-    expect(String(m?.[1]), 'commit 到推之间⛔ 还有异步窗').toMatch(/postMessage\(\{ vvh: 'doc', op: 'edit', content: json \}\)/);
+    expect(String(m?.[1]), 'commit 到推之间⛔ 还有异步窗').toMatch(/postMessage\(\{ vvh: 'doc', op: 'edit', docName: docNameRef\.current, baseRevision: docRevisionRef\.current, content: json \}\)/);
+    expect(String(m?.[1]), '旧画布的迟到保存必须能宿主拒绝（只带正文＝外部编辑后被旧正文覆盖）').toContain('baseRevision: docRevisionRef.current');
     expect(String(m?.[1]), 'commit 即推的回路上⛔ setTimeout').not.toMatch(/setTimeout/);
     expect(src, 'debounceRef 复辟＝丢笔画三脸全部回归').not.toMatch(/debounceRef/);
     expect(src, '300ms 窗复开（改回 debounce）').not.toMatch(/, 300\)/);
@@ -51,6 +52,25 @@ describe('X18：DocApp commit 即推（debounce 摘除，源码钉）', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../src/doc/DocApp.tsx'), 'utf8');
     expect(src, '线协议头注（X18 收口）').toMatch(/SandboxCanvas commit 一到\*\*立即\*\*推/);
     expect(src, '旧话「300ms 自动落盘」残留（会误导后来者把 debounce 加回去）').not.toMatch(/300ms/);
+  });
+});
+
+describe('#100：外部正文重载只认当前文档，且保留部件源', () => {
+  it('revert 带 docName 时先过滤异档；省略 siblings 时沿用当前清单；externalEdit 不冒充写失败', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '../../src/doc/DocApp.tsx'), 'utf8').replace(/\r\n/g, '\n');
+    const body = src.match(/if \(d\.op === 'init' \|\| d\.op === 'revert'\) \{([\s\S]*?)\n        \}\n        return;/)?.[1] ?? '';
+    expect(body, 'init/revert 那颗块要在（改形状＝本钉跟着改）').not.toBe('');
+    expect(body, '异档 revert 会盖掉当前画布（docName 是宿主定向重载的身份键）')
+      .toContain("d.op === 'revert' && d.docName && d.docName !== docNameRef.current");
+    expect(body, '定向正文重载省略 siblings＝保留当前部件源，⛔ 清成空表')
+      .toContain("Array.isArray(d.siblings) ? d.siblings : d.op === 'revert' ? siblingsRef.current : []");
+    expect(body, '宿主版本号必须先从消息读出（下一发 baseRevision 的真源）')
+      .toContain("const revision = typeof d.revision === 'number' ? d.revision : 0;");
+    expect(body, '读出的宿主版本号必须写进 DocPayload')
+      .toMatch(/name: docName, content: d\.content \?\? '', revision,/);
+    expect(body.match(/setSaveErr\(/g) ?? [], '只有写失败/坏信封两类能说「没保住」').toHaveLength(2);
+    expect(body, 'AI 正常外部编辑不是写失败（externalEdit 不该触发红色丢失脸）')
+      .not.toMatch(/setSaveErr\([^\n]*externalEdit/);
   });
 });
 

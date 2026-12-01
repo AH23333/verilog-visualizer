@@ -1290,6 +1290,56 @@ fn write_running(line: &str) -> Result<(), String> {
     write_locked(&mut guard, line)
 }
 
+#[derive(Debug)]
+pub(crate) struct HostApprovalWait {
+    session_id: String,
+    wait_id: String,
+}
+
+fn host_approval_wait_line(session_id: &str, wait_id: &str, active: bool) -> String {
+    serde_json::json!({
+        "cmd": "host-approval-wait",
+        "sessionId": session_id,
+        "waitId": wait_id,
+        "active": active,
+    })
+    .to_string()
+        + "\n"
+}
+
+fn sidecar_running_session() -> Result<Option<String>, String> {
+    let session_id = {
+        let guard = OC.lock().unwrap_or_else(|p| p.into_inner());
+        let Some(sidecar) = guard.as_ref() else { return Ok(None) };
+        let session_id = sidecar
+            .last_sid
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
+        session_id
+    };
+    if session_id.is_empty() {
+        return Ok(None);
+    }
+    let runs = OC_ACTIVE_RUNS
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let running = runs
+        .get(&session_id)
+        .is_some_and(|run| *run.phase.lock().unwrap_or_else(|p| p.into_inner()) == OcRunPhase::Running);
+    Ok(running.then_some(session_id))
+}
+
+pub(crate) fn begin_host_approval_wait(wait_id: &str) -> Result<Option<HostApprovalWait>, String> {
+    let Some(session_id) = sidecar_running_session()? else { return Ok(None) };
+    write_running(&host_approval_wait_line(&session_id, wait_id, true))?;
+    Ok(Some(HostApprovalWait { session_id, wait_id: wait_id.to_string() }))
+}
+
+pub(crate) fn end_host_approval_wait(wait: &HostApprovalWait) -> Result<(), String> {
+    write_running(&host_approval_wait_line(&wait.session_id, &wait.wait_id, false))
+}
+
 /// 块⑤：context 注「最近改动」段（纯函数）：stat 空/缺席＝原样交回（段缺席＝诚实，⛔ 编「无改动」）。
 pub fn with_recent_changes(mut ctx: Value, stat: Option<&str>) -> Value {
     if let Some(s) = stat {
@@ -1705,6 +1755,20 @@ pub fn agent_oc_abort(_app: AppHandle, session_id: String) -> Result<bool, Strin
         return Ok(true);
     }
     abort_oc_session(&session_id)
+}
+
+#[tauri::command]
+pub fn agent_oc_run_state(session_id: Option<String>) -> Result<&'static str, String> {
+    let wanted = session_id.as_deref().map(str::trim).filter(|id| !id.is_empty());
+    if crate::agent::has_active_run(wanted) {
+        return Ok("active");
+    }
+    let runs = OC_ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner());
+    let active = runs.iter().any(|(id, run)| {
+        wanted.map_or(true, |wanted| wanted == id)
+            && *run.phase.lock().unwrap_or_else(|p| p.into_inner()) != OcRunPhase::Finished
+    });
+    Ok(if active { "active" } else { "clear" })
 }
 
 fn abort_oc_session(session_id: &str) -> Result<bool, String> {
@@ -3071,6 +3135,16 @@ mod tests {
     }
 
     #[test]
+    fn run_state_tracks_only_the_target_unfinished_run() {
+        let session = format!("run-state-{}", crate::audit::trace_id());
+        assert_eq!(agent_oc_run_state(Some(session.clone())).unwrap(), "clear");
+        let _run = oc_run_insert(&session);
+        assert_eq!(agent_oc_run_state(Some(session.clone())).unwrap(), "active");
+        oc_run_finish(&session);
+        assert_eq!(agent_oc_run_state(Some(session)).unwrap(), "clear");
+    }
+
+    #[test]
     fn abort_command_names_only_the_target_session() {
         let line: Value = serde_json::from_str(abort_line("s-target").trim()).unwrap();
         assert_eq!(line["cmd"], "abort");
@@ -3586,6 +3660,18 @@ mod tests {
             let _ = s.child.wait();
         }
         assert!(kept, "同根 sidecar 不作废（A→B→A 中途没发话的会话还作数）");
+    }
+
+    #[test]
+    fn host_approval_wait_line_carries_run_identity_and_explicit_state() {
+        let start: Value = serde_json::from_str(host_approval_wait_line("front-1", "wait-1", true).trim_end()).unwrap();
+        assert_eq!(start, serde_json::json!({
+            "cmd": "host-approval-wait", "sessionId": "front-1", "waitId": "wait-1", "active": true,
+        }));
+        let end: Value = serde_json::from_str(host_approval_wait_line("front-1", "wait-1", false).trim_end()).unwrap();
+        assert_eq!(end, serde_json::json!({
+            "cmd": "host-approval-wait", "sessionId": "front-1", "waitId": "wait-1", "active": false,
+        }));
     }
 
     /// R11（15 号档·竞态）功能尺：ordinal 预占的纯步——**读数＋进一＋last_sid 认领一次

@@ -1058,6 +1058,22 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(PHRASES.length, '句子名册空了＝这颗对账⛔ 问任何东西').toBeGreaterThanOrEqual(3);
   });
 
+  it('#110：文档读盘失败不许折成空图，且桌面失败回执有人接', () => {
+    const docApp = read('src/doc/DocApp.tsx');
+    const fake = read('tests/_dochost.cjs');
+    expect(protoProd, '读盘回落臂又造了一份空图（坏 UTF-8／缺席会被当成合法空文档）')
+      .not.toContain('unwrap_or_else(|_| r#"{"cells":[]}"#.to_string())');
+    expect(protoProd, '桌面读盘失败必须显式回执，⛔ 静默／⛔ 冒充 revert').toContain('"op": "docReadFailed"');
+    expect(docApp, 'DocApp 没接桌面读盘失败回执').toContain("d.op === 'docReadFailed'");
+    expect(fake, '假宿主没演读盘失败＝屏幕失败态没有证人').toContain("op: 'docReadFailed'");
+    expect(docApp, '合法空正文与缺正文必须继续分开（#134 的坏信封闸不许被拆）')
+      .toContain('activeRef.current = { name: d.docName || \'circuit.djs\', content: d.content ?? \'\' };');
+    expect(protoProd, '合法空正文与缺正文必须继续分开').toContain('"edit" => DocAct::Edit(msg.get("content").and_then(|v| v.as_str()))');
+    expect(protoProd, '开档效应读失败必须回 HANDLER_ERROR，⛔ 假报 opened').toContain('(fx.open_doc)(&rel).map_err(|e| errf("HANDLER_ERROR", e))?');
+    const mcp = read('src-tauri/src/mcpserver.rs');
+    expect(mcp, 'MCP openDoc 没接开档效应的失败').toMatch(/host\.open_doc\(&rel\)[\s\S]{0,180}?map_err/);
+  });
+
   // ⑥ R162 文档通道双壳同源。这颗闸的由来＝R161 的实坏：Rust 的 `vvh_request` 只按 RPC 解信封，
   //    DocApp 每 300ms debounce 发的 `{vvh:'doc',op:'edit'}` 因此落到 `未知方法: ` ⇒
   //    **桌面壳里编辑全部丢掉、且回包 id="" 没人认领 ⇒ 屏上一个错都不报**。
@@ -1065,9 +1081,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   it('文档通道双壳同源：入向三颗（ready/edit/completeBindings）＋出向六颗（init/revert/siblings/bindingsWritten/editRefused/bindingsWriteFailed）', () => {
     const custom = read('extension/src/customEditors.ts');
     const docApp = read('src/doc/DocApp.tsx');
-    // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 三条入向 op + 五条出向 op
+    // Rust：分道（route 把 doc 交出去，⛔ 进 RPC 方法表）+ 三条入向 op + 六条双壳出向 op
     // （`editRefused`＝R200／#140 新加的那颗：策略拒⛔ 能复用 `revert`——那一支的语义是"盖回磁盘真值"，
     //  而策略拒时盘上⛔ 动过、用户画布上那份还在；混用＝替用户把工作删了。）
+    // #110 的 `docReadFailed` 是桌面专属回执，归上一格与假/真宿主出向名册，⛔ 塞进双壳六颗。
     expect(proto).toContain('"doc" => Route::Doc');
     expect(proto).toContain('Route::Doc => doc_channel');
     expect(proto).toContain('"ready" => DocAct::Ready');
@@ -1127,9 +1144,9 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
   // ⑦ `newDoc` 是两份实现（TS 走 workspace.fs，Rust 走 std::fs）——种子正文与补扩展名这两条口径
   //    必须逐字相同，否则"桌面新建的文档在 vscode 壳里打不开"这类分岔只能靠人肉发现。
   it('newDoc 双壳同种子（空画布正文逐字相同＋缺扩展名补 .djs 的口径相同）', () => {
-    // 种子钉要圈进 newDoc 本体：protocol.rs 里 `r#"{"cells":[]}"#` 另有 4 处产地（read 回落臂×3＋pair 测试种子），
-    // 全文件 toContain 在本体漂移时照绿＝无牙钉（R326 深测变异 C 实测抓到）。按 `fn new_doc_at` 唯一定义锚
-    // 切到下一个顶层 `fn `，切片内逐字钉——本体怎么改都逃不出这颗。
+    // 种子钉要圈进 newDoc 本体：同串还出现在测试种子与夹具里，全文件 toContain 在本体漂移时照绿
+    // ＝无牙钉（R326 深测变异 C 实测抓到）。按 `fn new_doc_at` 唯一定义锚切到下一个顶层 `fn `，
+    // 切片内逐字钉——本体怎么改都逃不出这颗。
     const ndStart = proto.indexOf('fn new_doc_at');
     const nd = proto.slice(ndStart, proto.indexOf('\nfn ', ndStart + 1));
     expect(nd, '种子要落在 newDoc 本体里（本体外的同串产地救不了这颗钉）').toContain('r#"{"cells":[]}"#');

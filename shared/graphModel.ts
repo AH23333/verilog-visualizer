@@ -377,7 +377,7 @@ function flatten(cells: DjsCellLike[], expand: (typeof EXPANDS)[number]): Flatte
  *  与 Rust 侧层拆同构（protocol.rs 的 graph_model_json＝完整模型层无帽，帽只在 graph_read_reply
  *  回信层）；graph.expr 内核传 false 拿完整模型（它自己另有 expr 输出帽拒单，⛔ 截断冒充全表达式）。
  *  ⛔ 对外工具面不暴露该选项（arm 层不透传）。 */
-export function graphReadReply(path: string, bytes: number, text: string, opts: { expand?: unknown; include?: unknown; envelopeCap?: boolean }): Record<string, unknown> {
+export function graphReadReply(path: string, bytes: number, text: string, opts: { expand?: unknown; include?: unknown; envelopeCap?: boolean; sha256?: string }): Record<string, unknown> {
   const expand = (opts.expand === undefined ? 'shallow' : opts.expand) as (typeof EXPANDS)[number];
   if (!EXPANDS.includes(expand)) {
     throw new GraphBadArgs(`graph.read 的 expand 词表外：${JSON.stringify(opts.expand)}（只认 none/shallow/full，缺省 shallow）`);
@@ -519,7 +519,7 @@ export function graphReadReply(path: string, bytes: number, text: string, opts: 
   }));
 
   const counts = { cells: cellsOut.length, nets: nets.length, subcircuits: flat.subs.length };
-  const basis = { path, bytes, parser: 'graphModel/1' };
+  const basis = { path, bytes, parser: 'graphModel/1', ...(opts.sha256 === undefined ? {} : { sha256: opts.sha256 }) };
   const out: Record<string, unknown> = { ok: true, path, bytes, basis };
   const withCells = !include || include.has('cells');
   const withPorts = !include || include.has('ports');

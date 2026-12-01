@@ -22,7 +22,7 @@ use crate::audit::{log, trace_id};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::marker::PhantomData;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::{atomic::Ordering, Mutex, MutexGuard, OnceLock};
 use crate::AppState;
 
 /// 命令名＝`vvh_request`：前端垫片 `tauri.core.invoke('vvh_request', { msg: JSON.stringify(envelope) })`。
@@ -93,6 +93,9 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
             // （与溶解前同一颗 tauri-plugin-dialog、同一颗 explorer、同一颗 agent::run、同一颗 emit），
             // 成对尺里＝记录器/预置答案。真窗/spawn 本体仍归真机点验（③）。
             let root = project_root(&state);
+            let method = parsed.get("method").and_then(|v| v.as_str()).unwrap_or("");
+            let doc_write = matches!(method, "writeTextFile" | "restoreSnapshot" | "replaceInProject" | "undoReplaceBatch" | "copyPath")
+                .then(|| state.doc_write.lock().unwrap());
             let fx = SpawnFx {
                 // 人面另存框（§4#2 下半颗）：blocking_save_file ⛔ 主线程 ⇒ 本命令 async（顶上那颗标记）。
                 pick_export: &|safe: &str| {
@@ -127,6 +130,11 @@ pub fn vvh_request(app: AppHandle, state: State<AppState>, msg: String) {
                 open_doc: &|rel: &str| open_doc_effect(&app, &state, rel),
             };
             let envelope = rpc_reply(&root, &parsed, &|op| push_desktop_op(&app, &state, op), &fx);
+            if doc_write.is_some() {
+                refresh_current_doc_if_changed_locked(&app, &state);
+            } else {
+                refresh_current_doc_if_changed(&app, &state);
+            }
             let _ = app.emit("vvh-message", envelope);
         }
         // 认不出的信封 kinds 要留痕（静默丢弃＝下一族"改了没反应"从这里长出来）
@@ -188,6 +196,24 @@ pub fn doc_act(msg: &Value) -> DocAct<'_> {
         "completeBindings" => DocAct::CompleteBindings,
         other => DocAct::Other(other),
     }
+}
+
+pub(crate) fn doc_edit_revision_error(msg: &Value, current_doc: &str, current_revision: u64) -> Option<(&'static str, String)> {
+    let doc_name = match msg.get("docName").and_then(|v| v.as_str()) {
+        Some(name) if !name.is_empty() => name,
+        _ => return Some(("badDocName", "doc:edit 信封没带有效的 docName（不知道这份正文属于哪颗文档）".to_string())),
+    };
+    if doc_name != current_doc {
+        return Some(("wrongDoc", format!("doc:edit 指向 {doc_name}，当前画布是 {current_doc}（旧画布的迟到保存不能覆盖当前文档）")));
+    }
+    let base_revision = match msg.get("baseRevision").and_then(|v| v.as_u64()) {
+        Some(revision) => revision,
+        None => return Some(("badRevision", "doc:edit 信封没带有效的 baseRevision（无法确认这份正文是否基于当前版本）".to_string())),
+    };
+    if base_revision != current_revision {
+        return Some(("staleEdit", format!("doc:edit 基于第 {base_revision} 版，当前文件已是第 {current_revision} 版（旧正文没有覆盖新内容）")));
+    }
+    None
 }
 
 /// R323／#201：`completeBindings` 信封的两支形状闸（纯函数——判据收在这儿，`doc_channel` 那臂只管
@@ -269,14 +295,34 @@ fn doc_line_closed(app: &AppHandle, state: &State<AppState>, trace: &str, refuse
     true
 }
 
+fn emit_doc_revert(app: &AppHandle, rel: &str, content: &str, reason: &str, why: &str, revision: u64, trace: &str) {
+    let _ = app.emit("vvh-message", json!({
+        "vvh": "doc", "op": "revert", "docName": rel, "content": content,
+        "reason": reason, "why": why, "revision": revision, "trace": trace
+    }));
+}
+
+fn emit_doc_read_failed(app: &AppHandle, rel: &str, why: &str, trace: &str) {
+    let _ = app.emit("vvh-message", json!({
+        "vvh": "doc", "op": "docReadFailed", "docName": rel,
+        "reason": "readFailed", "why": why, "trace": trace
+    }));
+}
+
+fn read_doc_disk(root: &Path, rel: &str) -> Result<String, String> {
+    fs::read_to_string(root.join(rel)).map_err(|error| format!("{rel} 读不出：{error}"))
+}
+
 fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
     match doc_act(msg) {
         DocAct::Ready => {
+            let _write = state.doc_write.lock().unwrap();
             if let Some(rel) = current_doc(state) {
-                send_init(app, state, &rel);
+                let _ = send_init(app, state, &rel, false);
             }
         }
         DocAct::Edit(content) => {
+            let _write = state.doc_write.lock().unwrap();
             let t0 = std::time::Instant::now();
             let trace = trace_id();
             let rel = match current_doc(state) {
@@ -286,6 +332,47 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                     return;
                 }
             };
+            match take_current_doc_disk_change(state) {
+                Ok(Some((back, disk_revision))) => {
+                    let why = format!("doc:edit 到来前盘上正文已变化（当前第 {disk_revision} 版），旧画布正文没有覆盖它");
+                    eprintln!("[vv-host] 拒写 {rel}: {why}");
+                    emit_doc_revert(app, &rel, &back, "staleEdit", &why, disk_revision, &trace);
+                    log(&project_root(state), "doc:edit", crate::gates::verdict_for("BAD_REQUEST"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "externalEdit" }), Some(&why), "desktop", "doc");
+                    return;
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    let why = format!("doc:edit 到来前无法读取当前文档，未覆盖文件：{error}");
+                    eprintln!("[vv-host] 拒写 {rel}: {why}");
+                    emit_doc_read_failed(app, &rel, &why, &trace);
+                    log(&project_root(state), "doc:edit", crate::gates::verdict_for("HANDLER_ERROR"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "readFailed" }), Some(&why), "desktop", "doc");
+                    return;
+                }
+            }
+            let revision = state.doc_revision.load(Ordering::SeqCst);
+            if let Some((reason, why)) = doc_edit_revision_error(msg, &rel, revision) {
+                if reason == "staleEdit" {
+                    let back = match read_doc_disk(&project_root(state), &rel) {
+                        Ok(back) => back,
+                        Err(error) => {
+                            let why = format!("{why}；且磁盘真值也读不出：{error}");
+                            eprintln!("[vv-host] 拒写 {rel}: {why}");
+                            emit_doc_read_failed(app, &rel, &why, &trace);
+                            log(&project_root(state), "doc:edit", crate::gates::verdict_for("HANDLER_ERROR"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "readFailed" }), Some(&why), "desktop", "doc");
+                            return;
+                        }
+                    };
+                    emit_doc_revert(app, &rel, &back, reason, &why, revision, &trace);
+                } else {
+                    let _ = app.emit("vvh-message", json!({
+                        "vvh": "doc", "op": "editRefused", "refused": "edit", "reason": reason,
+                        "why": why, "trace": trace
+                    }));
+                }
+                let verdict = if reason == "staleEdit" { crate::gates::verdict_for("BAD_REQUEST") } else { crate::gates::verdict_for("BAD_ARGS") };
+                log(&project_root(state), "doc:edit", verdict, t0.elapsed().as_micros(), &trace, &json!({ "reason": reason }), Some(&why), "desktop", "doc");
+                return;
+            }
             // 闸②前半问在**动盘之前**（#140：旧版这条线⛔ 过任何闸，工程关掉端点后画布照写）。
             if doc_line_closed(app, state, &trace, "edit", t0.elapsed().as_micros(), &json!({ "reason": "surfaceDenied" })) {
                 return;
@@ -295,9 +382,19 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                 // #134：信封没带正文＝坏信封，⛔ 读成"用户把画布清空了"。旧形状把它折成空串继续写 ⇒
                 // 那份 .djs 被清空、账上却记 `auto` 成功。拒这一枪并把磁盘真值交回，画布与账都说得出为什么。
                 let why = "doc:edit 信封没带正文（content 缺或不是字符串），已保留盘上那份";
-                let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
+                let back = match read_doc_disk(&project_root(state), &rel) {
+                    Ok(back) => back,
+                    Err(error) => {
+                        let why = format!("{why}；但磁盘真值也读不出：{error}");
+                        eprintln!("[vv-host] 拒写 {rel}: {why}");
+                        emit_doc_read_failed(app, &rel, &why, &trace);
+                        log(&project_root(state), "doc:edit", crate::gates::verdict_for("HANDLER_ERROR"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "readFailed" }), Some(&why), "desktop", "doc");
+                        return;
+                    }
+                };
+                remember_doc_disk(state, &rel, &back);
                 eprintln!("[vv-host] 拒写 {rel}: {why}");
-                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "missingContent", "why": why, "trace": trace }));
+                emit_doc_revert(app, &rel, &back, "missingContent", why, revision, &trace);
                 log(&project_root(state), "doc:edit", crate::gates::verdict_for("BAD_ARGS"), t0.elapsed().as_micros(), &trace, &json!({ "reason": "missingContent" }), Some(why), "desktop", "doc");
                 return;
             };
@@ -338,10 +435,21 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                 // 回一份磁盘真值：画布据此重铺，用户看到的⛔ 是自己那份"其实没存进去"的假象。
                 // `reason` 带"为什么回退"——画布据此把这句话上屏（不带＝用户视角是"我改的东西自己消失了"）。
                 eprintln!("[vv-host] 文档写入失败 {rel}: {e}");
-                let back = fs::read_to_string(&path).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
-                let _ = app.emit("vvh-message", json!({ "vvh": "doc", "op": "revert", "content": back, "reason": "writeFailed", "why": e.to_string(), "trace": trace }));
-                log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&e.to_string()), "desktop", "doc");
+                let back = match read_doc_disk(&project_root(state), &rel) {
+                    Ok(back) => back,
+                    Err(error) => {
+                        let why = format!("文档写入失败：{e}；磁盘真值也读不出：{error}");
+                        emit_doc_read_failed(app, &rel, &why, &trace);
+                        log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&why), "desktop", "doc");
+                        return;
+                    }
+                };
+                remember_doc_disk(state, &rel, &back);
+                let why = e.to_string();
+                emit_doc_revert(app, &rel, &back, "writeFailed", &why, revision, &trace);
+                log(&project_root(state), "doc:edit", "error", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), Some(&why), "desktop", "doc");
             } else {
+                remember_doc_disk(state, &rel, content);
                 log(&project_root(state), "doc:edit", "auto", t0.elapsed().as_micros(), &trace, &json!({ "bytes": content.len() }), None, "desktop", "doc");
             }
         }
@@ -586,7 +694,7 @@ fn read_source_one(root: &Path, raw: &str) -> Result<Value, String> {
     Ok(json!({ "name": rel, "content": content }))
 }
 
-fn read_source(root: &Path, args: Value) -> Result<Value, String> {
+pub(crate) fn read_source(root: &Path, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     read_source_one(root, raw)
 }
@@ -633,7 +741,7 @@ fn read_sources(root: &Path, args: Value) -> Result<Value, String> {
 /// 判据（⛔ 第二份折法），效应那半（rpc 线）仍走 `fx.open_doc`。
 fn open_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
     let rel = open_doc_rel_of(root, args)?;
-    (fx.open_doc)(&rel);
+    (fx.open_doc)(&rel).map_err(|e| errf("HANDLER_ERROR", e))?;
     Ok(json!({ "opened": rel }))
 }
 
@@ -658,7 +766,7 @@ pub(crate) fn open_doc_rel_of(root: &Path, args: Value) -> Result<String, String
 /// newDoc（R162 产品闭环）：工程里一颗 `.djs` 都没有时，桌面用户也必须能起一份**真文件**并当场编辑——
 /// 上一版只能把用户推向 localStorage「独立模式」，那份草稿⛔ 进不了工程目录，agent 与版本管理都看不见它。
 /// 名字消毒 + 补 `.djs` + 重名 `(n)` 递增（与 `copyToSandbox` 同一条 `unique_name`），正文＝空画布种子。
-/// R325／#193①：最后一颗 AppHandle 臂溶解——root 直调、开档那半交 `fx.open_doc`（生产＝`set_current_doc`
+/// R325／#193①：最后一颗 AppHandle 臂溶解——root 直调、开档那半交 `fx.open_doc`（生产＝`open_doc_effect`
 /// ＋`send_init`，与 openDoc 同一颗效应缝；成对尺里＝记录器），`desktop`（DesktopCall）回调随之整颗拆除。
 /// 空串 name＝与缺省同落 `circuit`（扩展壳 `|| 'circuit'` 同款；旧形会把 `""` 补成 `".djs"` 在工程根造点缀档）。
 fn new_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
@@ -676,18 +784,60 @@ fn new_doc_at(root: &Path, args: Value, fx: &SpawnFx) -> Result<Value, String> {
     // 与 write_text_at 等六处同款闸，落笔前点名。
     refuse_link_escape(root, &path, "newDoc", "建", true)?;
     crate::snapshots::write_with_snapshot(root, &path, r#"{"cells":[]}"#.as_bytes()).map_err(|e| errf("HANDLER_ERROR", format!("建文档失败 {final_name}: {e}")))?;
-    (fx.open_doc)(&final_name);
+    (fx.open_doc)(&final_name).map_err(|e| errf("HANDLER_ERROR", e))?;
     Ok(json!({ "opened": final_name }))
-}
-
-/// 把"此刻在编辑哪颗文档"交给状态（`doc edit` 靠它落盘；换文档/换窗口 reload 都走这条）。
-fn set_current_doc(state: &State<AppState>, rel: &str) {
-    *state.open_doc.lock().unwrap() = Some(rel.to_string());
 }
 
 /// 当前在编辑的那颗文档（根相对名）；`None`＝桌面壳里⛔ 开档。
 fn current_doc(state: &State<AppState>) -> Option<String> {
     state.open_doc.lock().unwrap().clone()
+}
+
+fn doc_disk_fingerprint(rel: &str, content: &str) -> (String, String) {
+    (rel.to_string(), crate::user_tools::sha256_hex_bytes(content.as_bytes()))
+}
+
+fn remember_doc_disk(state: &AppState, rel: &str, content: &str) {
+    *state.doc_disk_hash.lock().unwrap() = Some(doc_disk_fingerprint(rel, content));
+}
+
+/// 调用方持 `doc_write`。只在当前文档的盘上正文确实变化时前进版本，避免重复刷新。
+/// 读失败＝显式 Err，⛔ 折成空图、⛔ 前进 revision/hash。
+pub(crate) fn take_current_doc_disk_change(state: &AppState) -> Result<Option<(String, u64)>, String> {
+    let Some(rel) = state.open_doc.lock().unwrap().clone() else {
+        return Ok(None);
+    };
+    let root = state.project_dir.lock().unwrap().clone();
+    let content = read_doc_disk(&root, &rel)?;
+    let fingerprint = doc_disk_fingerprint(&rel, &content);
+    if state.doc_disk_hash.lock().unwrap().as_ref() == Some(&fingerprint) {
+        return Ok(None);
+    }
+    let revision = state.doc_revision.fetch_add(1, Ordering::SeqCst) + 1;
+    *state.doc_disk_hash.lock().unwrap() = Some(fingerprint);
+    Ok(Some((content, revision)))
+}
+
+pub(crate) fn refresh_current_doc_if_changed(app: &AppHandle, state: &State<AppState>) {
+    let _write = state.doc_write.lock().unwrap();
+    refresh_current_doc_if_changed_locked(app, state);
+}
+
+fn refresh_current_doc_if_changed_locked(app: &AppHandle, state: &State<AppState>) {
+    match take_current_doc_disk_change(state) {
+        Ok(Some((content, revision))) => {
+            if let Some(rel) = current_doc(state) {
+                emit_doc_revert(app, &rel, &content, "externalEdit", "", revision, "");
+            }
+        }
+        Ok(None) => {}
+        Err(why) => {
+            eprintln!("[vv-host] 当前文档读盘失败，保留画布：{why}");
+            if let Some(rel) = current_doc(state) {
+                emit_doc_read_failed(app, &rel, &why, "");
+            }
+        }
+    }
 }
 
 /// 部件源帽（防失控：一颗工程的 .djs 全灌进 webview 会把画布冻住）。
@@ -775,22 +925,47 @@ pub(crate) fn push_desktop_op(app: &AppHandle, state: &State<AppState>, op: &str
     }
 }
 
+// 调用方持 doc_write：正文落盘、版本前进与定向 revert 是同一笔，换档插不进中间。
+fn push_desktop_doc_op(app: &AppHandle, state: &State<AppState>, op: &str, rel: &str) {
+    match op {
+        "docRevert" => {
+            if current_doc(state).as_deref() == Some(rel) {
+                refresh_current_doc_if_changed_locked(app, state);
+            }
+        }
+        "bindingsChanged" => { let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "bindingsChanged" })); }
+        other => eprintln!("[vv-host] 未知文档推送 op：{other}"),
+    }
+}
+
 /// 读盘并以 `{vvh:'doc',op:'init'}` 交回编辑器。siblings＝同仓其余 .djs 全文（部件解析真源）。
-fn send_init(app: &AppHandle, state: &State<AppState>, rel: &str) {
+/// register＝true 时先读成功才登记当前文档并前进版本；失败只交回执，旧文档与版本原样保留。
+fn send_init(app: &AppHandle, state: &State<AppState>, rel: &str, register: bool) -> Result<(), String> {
     let root = project_root(state);
-    let content = fs::read_to_string(root.join(rel)).unwrap_or_else(|_| r#"{"cells":[]}"#.to_string());
+    let content = read_doc_disk(&root, rel).map_err(|why| {
+        eprintln!("[vv-host] 文档读盘失败：{why}");
+        emit_doc_read_failed(app, rel, &why, "");
+        why
+    })?;
+    if register {
+        *state.open_doc.lock().unwrap() = Some(rel.to_string());
+        state.doc_revision.fetch_add(1, Ordering::SeqCst);
+    }
+    remember_doc_disk(state, rel, &content);
+    let revision = state.doc_revision.load(Ordering::SeqCst);
     let _ = app.emit(
         "vvh-message",
-        json!({ "vvh": "doc", "op": "init", "docName": rel, "content": content, "siblings": siblings_of(&root, rel) }),
+        json!({ "vvh": "doc", "op": "init", "docName": rel, "content": content, "siblings": siblings_of(&root, rel), "revision": revision }),
     );
+    Ok(())
 }
 
 /// R504（#193 A4 导航批）：开档效应那半＝登记当前文档＋读盘推 init，一颗实体——生产 fx
 /// （`SpawnFx.open_doc`）与 mcp 面 `TauriHost::open_doc` 都吃它（`open_path_in_explorer`
 /// 那颗先例的同款形状），⛔ 任何一侧再各写一份效应。
-pub(crate) fn open_doc_effect(app: &AppHandle, state: &State<AppState>, rel: &str) {
-    set_current_doc(state, rel);
-    send_init(app, state, rel);
+pub(crate) fn open_doc_effect(app: &AppHandle, state: &State<AppState>, rel: &str) -> Result<(), String> {
+    let _write = state.doc_write.lock().unwrap();
+    send_init(app, state, rel, true)
 }
 
 /// 相对名消毒：⛔ `..`/绝对路径逃逸/Windows 非法字符，返回 `/` 分隔的干净相对名（与扩展壳 `sanitizeRelName` 同口径）。
@@ -4499,7 +4674,7 @@ pub(crate) fn graph_model_json(path: &str, bytes: usize, text: &str, expand_v: O
 /// `graph.read` 的回信形状：**完整模型**（`graph_model_json`）→ include 收键 → 回包帽 64KB
 /// （截最长顶层数组折半留头，`truncated:true`＋note 报截前颗数）。模型不完整的情形不存在于这一层
 /// ——硬帽在模型层就 TOO_LARGE 拒了；这里的截断只裁回信大小，模型本体完整。
-pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: Option<&Value>, include_v: Option<&Value>) -> Result<Value, GraphFail> {
+pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: Option<&Value>, include_v: Option<&Value>, sha256: &str) -> Result<Value, GraphFail> {
     const REPLY_CAP: usize = 65536;
     let include: Option<Vec<String>> = match include_v {
         None => None,
@@ -4513,6 +4688,9 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
         }
     };
     let mut out = graph_model_json(path, bytes, text, expand_v)?;
+    if let Some(basis) = out.get_mut("basis").and_then(Value::as_object_mut) {
+        basis.insert("sha256".into(), json!(sha256));
+    }
     if out.get("cells").and_then(|c| c.as_array()).is_none() {
         return Ok(out);   // verdict 支透传（BAD_EXT/PARSE_ERROR 那族——没有 cells 可收）
     }
@@ -9358,6 +9536,7 @@ pub(crate) fn circuits_patch_cell_at(root: &Path, push: &dyn Fn(&str), args: Val
 
 /// R489 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
 pub(crate) fn circuits_patch_cell(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
+    let _write = state.doc_write.lock().unwrap();
     circuits_patch_cell_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
 }
 
@@ -9740,7 +9919,7 @@ fn js_num_to_json(f: f64) -> Value {
 /// 定号、新枪顶旧枪）再 `write_text_at` 落笔（包写不成 ⇒ 盘没动，整单照崩——半截包＝撤销
 /// 读到截断的「改前」正文，⛔）；verdict 支原样透传、Fail 四码折 errf 信封。
 /// bindingsChanged 推送＝结构动了绑定可能 stale，⛔ 静默留脏表（patchCell 同款纪律）。
-pub(crate) fn circuits_edit_graph_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+pub(crate) fn circuits_edit_graph_at(root: &Path, push: &dyn Fn(&str, &str), args: Value) -> Result<Value, String> {
     let rel = api_rel(arg_str(&args, "path", "circuits.editGraph")?)?;
     if ext_of(&rel) != "djs" {
         return Err(errf("BAD_REQUEST", format!(
@@ -9775,13 +9954,15 @@ pub(crate) fn circuits_edit_graph_at(root: &Path, push: &dyn Fn(&str), args: Val
     let w = write_text_at(root, &rel, &next_text, true, "circuits.editGraph")?;
     receipt["snapshot"] = w.get("snapshot").cloned().unwrap_or(json!(null));
     receipt["batchId"] = json!(batch_id);
-    push("bindingsChanged");
+    push("docRevert", &rel);
+    push("bindingsChanged", "");
     Ok(receipt)
 }
 
-/// R507 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
+/// R507 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_doc_op`，实体在 `_at`。
 pub(crate) fn circuits_edit_graph(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    circuits_edit_graph_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+    let _write = state.doc_write.lock().unwrap();
+    circuits_edit_graph_at(&project_root(state), &|op, rel| push_desktop_doc_op(app, state, op, rel), args)
 }
 
 /// `circuits.undoEdit`（R507·撤销，契约第 92 颗）：按号盖回（`.vv/undo-edit/<batchId>/<rel>`
@@ -9819,7 +10000,7 @@ pub(crate) fn circuits_undo_edit_core(args: &Value, bundle_rel: Option<&str>) ->
 
 /// R507 臂层（撤销）：探包→内核校验（在场性/实参/文案）→ 盖回落盘（`write_text_at`——快照
 /// 网兜着「撤销错了再退」，⛔ 第二条撤销通道）→ 消费即清；失败保留台账＝可重试。
-pub(crate) fn circuits_undo_edit_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
+pub(crate) fn circuits_undo_edit_at(root: &Path, push: &dyn Fn(&str, &str), args: Value) -> Result<Value, String> {
     // 先探包（在场性）再进内核：batchId 的实参校验/文案在内核（两翼同形）；非正整数号
     // 这里 ⛔ 抢话——探包跳过，内核文案管。
     let probe: Option<(String, Vec<u8>)> = match args.get("batchId") {
@@ -9849,13 +10030,15 @@ pub(crate) fn circuits_undo_edit_at(root: &Path, push: &dyn Fn(&str), args: Valu
     let w = write_text_at(root, &rel, &text, true, "circuits.undoEdit")?;
     crate::snapshots::consume_undo_edit(root);
     receipt["snapshot"] = w.get("snapshot").cloned().unwrap_or(json!(null));
-    push("bindingsChanged");
+    push("docRevert", &rel);
+    push("bindingsChanged", "");
     Ok(receipt)
 }
 
-/// R507 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_op`，实体在 `_at`。
+/// R507 同形薄壳：生产侧（AppHandle）那跳——推送接 `push_desktop_doc_op`，实体在 `_at`。
 pub(crate) fn circuits_undo_edit(app: &AppHandle, state: &State<AppState>, args: Value) -> Result<Value, String> {
-    circuits_undo_edit_at(&project_root(state), &|op| push_desktop_op(app, state, op), args)
+    let _write = state.doc_write.lock().unwrap();
+    circuits_undo_edit_at(&project_root(state), &|op, rel| push_desktop_doc_op(app, state, op, rel), args)
 }
 
 /// `listSnapshots`（#191 消费端）：这一档留过哪几版。回包把"列出来的颗数"与"帽前那颗数"分开口说，
@@ -9909,8 +10092,8 @@ pub(crate) struct SpawnFx<'a> {
     pub(crate) open_path: &'a dyn Fn(&str) -> Result<(), String>,
     /// 起 agent（R163-B 桥先起＋R163-C 带 app；不阻塞 RPC）。
     pub(crate) run_agent: &'a dyn Fn(&Path, Value),
-    /// 开档为「当前文档」并推 init（`open_doc_at` 的那半宿主效应）。
-    pub(crate) open_doc: &'a dyn Fn(&str),
+    /// 开档为「当前文档」并推 init（`open_doc_at` 的那半宿主效应）。Err＝读盘失败，调用方回 HANDLER_ERROR。
+    pub(crate) open_doc: &'a dyn Fn(&str) -> Result<(), String>,
 }
 
 // ── panic 兜底（两层）：全局 hook 落日志 ＋ dispatch 入口 catch_unwind 回信封 ──────────────
@@ -10244,6 +10427,27 @@ mod envelope_tests {
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit" })), DocAct::Edit(None)), "缺正文该读成「没说正文」，⛔ 空文档");
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit", "content": 42 })), DocAct::Edit(None)), "类型不合同属坏信封");
         assert!(matches!(doc_act(&json!({ "vvh": "doc", "op": "edit", "content": "" })), DocAct::Edit(Some(""))), "显式空串是合法的清空，⛔ 被拒");
+    }
+
+    #[test]
+    fn doc_edit_requires_the_current_document_and_revision() {
+        let ok = json!({ "vvh": "doc", "op": "edit", "docName": "counter/counter.djs", "baseRevision": 7, "content": "{}" });
+        assert!(doc_edit_revision_error(&ok, "counter/counter.djs", 7).is_none());
+        assert_eq!(doc_edit_revision_error(&json!({ "op": "edit", "content": "{}" }), "counter/counter.djs", 7).unwrap().0, "badDocName");
+        assert_eq!(doc_edit_revision_error(&json!({ "op": "edit", "docName": "other.djs", "baseRevision": 7, "content": "{}" }), "counter/counter.djs", 7).unwrap().0, "wrongDoc");
+        assert_eq!(doc_edit_revision_error(&json!({ "op": "edit", "docName": "counter/counter.djs", "content": "{}" }), "counter/counter.djs", 7).unwrap().0, "badRevision");
+        assert_eq!(doc_edit_revision_error(&json!({ "op": "edit", "docName": "counter/counter.djs", "baseRevision": "7", "content": "{}" }), "counter/counter.djs", 7).unwrap().0, "badRevision");
+        let (reason, why) = doc_edit_revision_error(&json!({ "op": "edit", "docName": "counter/counter.djs", "baseRevision": 6, "content": "{}" }), "counter/counter.djs", 7).unwrap();
+        assert_eq!(reason, "staleEdit");
+        assert!(why.contains('6') && why.contains('7'), "过期保存要说清来版与当前版：{why}");
+    }
+
+    #[test]
+    fn doc_disk_fingerprint_tracks_both_identity_and_bytes() {
+        let first = doc_disk_fingerprint("a.djs", "{\"cells\":[]}");
+        assert_eq!(first, doc_disk_fingerprint("a.djs", "{\"cells\":[]}"));
+        assert_ne!(first, doc_disk_fingerprint("b.djs", "{\"cells\":[]}"), "换档不能沿用旧档指纹");
+        assert_ne!(first, doc_disk_fingerprint("a.djs", "{\"cells\":[{}]}"), "同路径改字节必须被看见");
     }
 
     #[test]
@@ -11229,7 +11433,7 @@ mod write_tests {
     fn dead_last() -> Option<PathBuf> { panic!("拒单案⛔ 摸到落点读取") }
     fn dead_open(_: &str) -> Result<(), String> { panic!("拒单案⛔ 摸到 explorer") }
     fn dead_agent(_: &Path, _: Value) { panic!("拒单案⛔ 摸到 agent") }
-    fn dead_opendoc(_: &str) { panic!("拒单案⛔ 摸到开档") }
+    fn dead_opendoc(_: &str) -> Result<(), String> { panic!("拒单案⛔ 摸到开档") }
     fn dead_fx() -> SpawnFx<'static> {
         SpawnFx {
             pick_export: &dead_pick,
@@ -11764,7 +11968,7 @@ mod write_tests {
                 last_export: &dead_last,
                 open_path: &dead_open,
                 run_agent: &dead_agent,
-                open_doc: &|rel: &str| opened.borrow_mut().push(rel.to_string()),
+                open_doc: &|rel: &str| { opened.borrow_mut().push(rel.to_string()); Ok(()) },
             };
             let out = open_doc_at(&root, json!({ "path": "a.djs" }), &fx).unwrap();
             assert_eq!(out["opened"], json!("a.djs"));
@@ -11805,7 +12009,7 @@ mod write_tests {
                 last_export: &dead_last,
                 open_path: &dead_open,
                 run_agent: &dead_agent,
-                open_doc: &|rel: &str| opened.borrow_mut().push(rel.to_string()),
+                open_doc: &|rel: &str| { opened.borrow_mut().push(rel.to_string()); Ok(()) },
             };
             let out = new_doc_at(&root, json!({ "name": "born" }), &fx).unwrap();
             assert_eq!(out["opened"], json!("born.djs"), "缺 .djs 后缀要补上");
@@ -11819,6 +12023,25 @@ mod write_tests {
             assert!(root.join("circuit.djs").is_file());
             assert_eq!(opened.borrow().len(), 3, "每一发建成都要当场开档");
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn open_doc_effect_failure_is_not_reported_as_opened() {
+        let root = std::env::temp_dir().join(format!("vv-open-fail-{}-{}", std::process::id(), trace_id()));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("a.djs"), r#"{"cells":[]}"#).unwrap();
+        let fx = SpawnFx {
+            pick_export: &dead_pick,
+            record_landing: &dead_landing,
+            last_export: &dead_last,
+            open_path: &dead_open,
+            run_agent: &dead_agent,
+            open_doc: &|_: &str| Err("stream did not contain valid UTF-8".to_string()),
+        };
+        let error = open_doc_at(&root, json!({ "path": "a.djs" }), &fx).unwrap_err();
+        assert!(error.starts_with("[API_HANDLER_ERROR]"), "开档效应失败必须回错误码：{error}");
+        assert!(error.contains("stream did not contain valid UTF-8"), "宿主原文要能上屏：{error}");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -12083,7 +12306,7 @@ mod write_tests {
                 last_export: &|| landed.borrow().clone(),
                 open_path: &|arg: &str| { opens.borrow_mut().push(arg.to_string()); Ok(()) },
                 run_agent: &|cwd: &Path, a: Value| runs.borrow_mut().push((cwd.to_path_buf(), a)),
-                open_doc: &|rel: &str| opened.borrow_mut().push(rel.to_string()),
+                open_doc: &|rel: &str| { opened.borrow_mut().push(rel.to_string()); Ok(()) },
             };
             let set_pick = |v: Option<&Value>| {
                 *pick_answer.borrow_mut() = match v.and_then(|x| x.as_str()) {
@@ -14384,7 +14607,8 @@ mod materialize_tests {
             let raw = fs::read(base.join("tests/golden/graph-read").join(file))
                 .unwrap_or_else(|_| panic!("黄金档 {file} 读不到 · {name}"));
             let text = String::from_utf8_lossy(&raw);
-            let got = graph_read_reply(file, raw.len(), &text, c["args"].get("expand"), c["args"].get("include"))
+            let sha256 = crate::user_tools::sha256_hex_bytes(&raw);
+            let got = graph_read_reply(file, raw.len(), &text, c["args"].get("expand"), c["args"].get("include"), &sha256)
                 .unwrap_or_else(|e| panic!("{name}：内核抛拒单（夹具案不该有）: {e:?}"));
             assert_eq!(got, c["expect"], "回包逐格对拍 · {name}（语义漂了＝改一边没改另一边）");
         }
@@ -14844,8 +15068,8 @@ mod materialize_tests {
         // ④ 臂层写链＋撤销回路
         let root = temp_root("circuits-edit");
         fs::write(root.join("mini.djs"), r#"{"cells":[{"id":"a","type":"Not","label":"a"},{"id":"b","type":"Output","bits":1,"net":"y","label":"y","position":{"x":9,"y":0}}]}"#).unwrap();
-        let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
-        let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
+        let pushes: std::cell::RefCell<Vec<(String, String)>> = std::cell::RefCell::new(Vec::new());
+        let sink = |op: &str, rel: &str| pushes.borrow_mut().push((op.to_string(), rel.to_string()));
         // 第一枪：加 Input 并接线——batchId 1、台账落盘、盘上真改、快照 seq 进回执
         let out = circuits_edit_graph_at(&root, &sink, json!({ "path": "mini.djs", "ops": [
             { "op": "addCell", "id": "in_x", "type": "Input", "net": "x", "position": { "x": 0, "y": 0 } },
@@ -14856,7 +15080,8 @@ mod materialize_tests {
         assert!(out["snapshot"].as_u64().is_some(), "ok 支写盘要留快照 seq: {out}");
         assert!(fs::read_to_string(root.join("mini.djs")).unwrap().contains("in_x"), "盘上真是 edit 后正文");
         assert!(crate::snapshots::undo_edit_root(&root).join("1").join("mini.djs").is_file(), "撤销包在盘");
-        assert!(pushes.borrow().iter().any(|p| p == "bindingsChanged"), "结构动了要推 bindingsChanged: {:?}", pushes.borrow());
+        assert!(pushes.borrow().iter().any(|(p, _)| p == "bindingsChanged"), "结构动了要推 bindingsChanged: {:?}", pushes.borrow());
+        assert!(pushes.borrow().iter().any(|(p, rel)| p == "docRevert" && rel == "mini.djs"), "编辑成功要把新正文交回当前文档: {:?}", pushes.borrow());
         // 第二枪：号随枪长（2）、旧包被顶掉（单槽）
         let out2 = circuits_edit_graph_at(&root, &sink, json!({ "path": "mini.djs", "ops": [
             { "op": "addCell", "id": "in_z", "type": "Input", "net": "z", "position": { "x": 0, "y": 60 } },
@@ -14867,11 +15092,13 @@ mod materialize_tests {
         let stale = circuits_undo_edit_at(&root, &sink, json!({ "batchId": 1 })).unwrap_err();
         assert!(stale.contains("NOT_FOUND") && stale.contains("撤销包不在"), "{stale}");
         // 撤销第二枪：盖回＋消费即清＋盘上回到改前
+        pushes.borrow_mut().clear();
         let undo = circuits_undo_edit_at(&root, &sink, json!({ "batchId": 2 })).unwrap();
         assert_eq!(undo["path"], "mini.djs");
         assert_eq!(undo["restored"], json!(1));
         assert_eq!(undo["batchId"], json!(2));
         assert!(undo["snapshot"].as_u64().is_some(), "盖回也走快照网: {undo}");
+        assert!(pushes.borrow().iter().any(|(p, rel)| p == "docRevert" && rel == "mini.djs"), "撤销成功也要把恢复正文交回当前文档: {:?}", pushes.borrow());
         assert!(!crate::snapshots::undo_edit_root(&root).exists(), "消费即清（整棵台账收走）");
         let restored = fs::read_to_string(root.join("mini.djs")).unwrap();
         assert!(!restored.contains("in_z"), "盘上回到第二枪前正文");

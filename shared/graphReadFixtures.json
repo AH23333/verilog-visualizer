@@ -12,7 +12,8 @@
         "basis": {
           "path": "half_adder.djs",
           "bytes": 1396,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
         },
         "cells": [
           {
@@ -233,7 +234,8 @@
         "basis": {
           "path": "full_adder.djs",
           "bytes": 12356,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "e8b47f7a6a1f3cc52b02d33fd270088307bd2ea03e7749be50a85c95c972c283"
         },
         "cells": [
           {
@@ -634,7 +636,8 @@
         "basis": {
           "path": "two_level.djs",
           "bytes": 2372,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "4761c34012c0f14c76bf1c78c7bc8954fd4a0ccda03bd56f9efdcf1dc464c8ae"
         },
         "cells": [
           {
@@ -804,7 +807,8 @@
         "basis": {
           "path": "two_level.djs",
           "bytes": 2372,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "4761c34012c0f14c76bf1c78c7bc8954fd4a0ccda03bd56f9efdcf1dc464c8ae"
         },
         "cells": [
           {
@@ -1005,7 +1009,8 @@
         "basis": {
           "path": "two_level.djs",
           "bytes": 2372,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "4761c34012c0f14c76bf1c78c7bc8954fd4a0ccda03bd56f9efdcf1dc464c8ae"
         },
         "cells": [
           {
@@ -1374,7 +1379,8 @@
         "basis": {
           "path": "half_adder.djs",
           "bytes": 1396,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
         },
         "nets": [
           {
@@ -1487,7 +1493,8 @@
         "basis": {
           "path": "half_adder.djs",
           "bytes": 1396,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "e2a033599954d86bf9f75b042478869397facc58aaf024b833e9df1460868347"
         },
         "cells": [
           {
@@ -1566,7 +1573,8 @@
         "basis": {
           "path": "lexicon_full.djs",
           "bytes": 22723,
-          "parser": "graphModel/1"
+          "parser": "graphModel/1",
+          "sha256": "f6637c7f767afa851f4f02314e697a80574d4dcec75fbf19c4ab1dcd3d37f0df"
         },
         "cells": [
           {

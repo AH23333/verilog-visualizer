@@ -595,6 +595,16 @@ pub fn agent_posture(backend: &AgentBackend, cfg: &AgentConfig) -> Posture {
     }
 }
 
+fn same_base_url(previous: Option<&str>, next: Option<&str>) -> bool {
+    fn canonical(value: Option<&str>) -> Option<&str> {
+        value
+            .map(str::trim)
+            .map(|value| value.trim_end_matches('/'))
+            .filter(|value| !value.is_empty())
+    }
+    canonical(previous) == canonical(next)
+}
+
 /// 前端 `agentConfig`：选后端 + 填配置（model / apiKey / permissionMode 覆盖）。
 /// ⛔ 收 `command`（R200／#139）：那颗能把任意字符串送进 `Command::new`，拒单要说清替代路（环境变量），
 /// ⛔ 静默收下又⛔ 用它——那等于对调用方说"配好了"而实际什么都没改（#121／#136 那一族"写了没人吃"的反面：写了会出事）。
@@ -639,8 +649,17 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
         }
     };
     let model = inherit("model", |c| c.model.clone());
-    let api_key = inherit("apiKey", |c| c.api_key.clone());
     let base_url = inherit("baseUrl", |c| c.base_url.clone());
+    if cfg.get("baseUrl").is_some()
+        && !same_base_url(prev.as_ref().and_then(|c| c.base_url.as_deref()), base_url.as_deref())
+        && cfg.get("apiKey").is_none()
+    {
+        return Err(crate::protocol::errf(
+            "BAD_ARGS",
+            "host.agentConfig：接口地址已变化；为防止把旧密钥发往新端点，请同时提供新的 apiKey，或显式传 apiKey:null 清除。",
+        ));
+    }
+    let api_key = inherit("apiKey", |c| c.api_key.clone());
     let permission_mode = inherit("permissionMode", |c| c.permission_mode.clone());
     let key_change = match cfg.get("apiKey") {
         None => crate::agent_config::KeyChange::Keep,
@@ -1062,6 +1081,14 @@ fn active_run_insert(session_id: &str) -> Arc<ActiveRun> {
     });
     ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner()).insert(session_id.to_string(), run.clone());
     run
+}
+
+pub fn has_active_run(session_id: Option<&str>) -> bool {
+    let runs = ACTIVE_RUNS.lock().unwrap_or_else(|p| p.into_inner());
+    runs.iter().any(|(id, run)| {
+        session_id.map_or(true, |wanted| wanted == id)
+            && !run.completed.load(Ordering::SeqCst)
+    })
 }
 
 pub fn abort_run(session_id: &str) -> bool {
@@ -1658,15 +1685,21 @@ fn parse_connection_input_with_stored(
         "model",
         512,
     )?;
-    let api_key = connection_field_with_stored( connection_config_string(config, "apiKey", 8192)?,
-        saved.and_then(|c| c.api_key.as_deref()),
+    let draft_base_url = connection_config_string(config, "baseUrl", 4096)?;
+    let base_url = connection_field_with_stored(
+        draft_base_url.clone(),
+        saved.and_then(|c| c.base_url.as_deref()),
+        "baseUrl",
+        4096,
+    )?;
+    let may_inherit_key = draft_base_url.is_empty()
+        || same_base_url(saved.and_then(|c| c.base_url.as_deref()), Some(&base_url));
+    let api_key = connection_field_with_stored(
+        connection_config_string(config, "apiKey", 8192)?,
+        if may_inherit_key { saved.and_then(|c| c.api_key.as_deref()) } else { None },
         "apiKey",
         8192,
     )?;
-    let base_url = connection_field_with_stored( connection_config_string(config, "baseUrl", 4096)?,
-        saved.and_then(|c| c.base_url.as_deref()),
-        "baseUrl",
-        4096,)?;
     if backend == "claude" && api_key.is_empty() { return Err("api_key_required"); }
     if backend == "opencode" && base_url.is_empty() { return Err("base_url_required"); }
     Ok(ConnectionInput { backend: backend.to_string(), model, api_key, base_url })
@@ -2482,7 +2515,7 @@ fn configuration_falls_back_per_backend() {
     let root = std::env::temp_dir().join(format!("vv-bk-{}-{}", std::process::id(), crate::audit::trace_id()));
     CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
     assert!(set_config(&root, serde_json::json!({ "backend": "claude", "config": { "model": "opus", "apiKey": "sk-claude" } })).is_ok());
-    assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": { "baseUrl": "https://ds.test/v1" } })).is_ok());
+    assert!(set_config(&root, serde_json::json!({ "backend": "opencode", "config": { "baseUrl": "https://ds.test/v1", "apiKey": null } })).is_ok());
     // 切回 claude 只动权限档：model/key 该从 claude 自己的旧槽回退（⛔ 被 opencode 的轮次抹掉）。
     assert!(set_config(&root, serde_json::json!({ "backend": "claude", "config": { "permissionMode": "plan" } })).is_ok());
     let c = picked_at(&root).expect("槽要在");
@@ -2518,6 +2551,39 @@ fn configuration_falls_back_per_backend() {
         assert_eq!(c.api_key, None, "显式 null＝清");
         assert_eq!(c.base_url, None, "显式 null＝清");
         assert_eq!(c.model.as_deref(), Some("opus"), "没点的字段照旧继承");
+        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+    }
+
+    #[test]
+    fn endpoint_change_cannot_preserve_stored_key_implicitly() {
+        let root = std::env::temp_dir().join(format!("vv-key-boundary-{}-{}", std::process::id(), crate::audit::trace_id()));
+        CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
+        assert!(set_config(&root, json!({
+            "backend": "opencode",
+            "config": { "baseUrl": "https://old.example/v1", "apiKey": "old-key" }
+        })).is_ok());
+        assert!(set_config(&root, json!({
+            "backend": "opencode",
+            "config": { "baseUrl": "https://old.example/v1/", "model": "same-endpoint" }
+        })).is_ok(), "同端点只改模型仍继承旧 key");
+        assert_eq!(picked_at(&root).unwrap().api_key.as_deref(), Some("old-key"));
+
+        let refused = set_config(&root, json!({
+            "backend": "opencode",
+            "config": { "baseUrl": "https://new.example/v1" }
+        }));
+        assert!(refused.is_err(), "换端点却不交新 key＝拒单，不能把旧 key 带去新地址");
+        let unchanged = picked_at(&root).expect("拒单后旧槽要在");
+        assert_eq!(unchanged.base_url.as_deref(), Some("https://old.example/v1/"));
+        assert_eq!(unchanged.api_key.as_deref(), Some("old-key"));
+
+        assert!(set_config(&root, json!({
+            "backend": "opencode",
+            "config": { "baseUrl": "https://new.example/v1", "apiKey": null }
+        })).is_ok(), "显式清 key 后允许保存新端点");
+        let cleared = picked_at(&root).expect("显式清 key 的新槽要在");
+        assert_eq!(cleared.base_url.as_deref(), Some("https://new.example/v1"));
+        assert_eq!(cleared.api_key, None);
         CURRENT.lock().unwrap_or_else(|p| p.into_inner()).retain(|(r, _)| r != &root);
     }
 
@@ -2977,6 +3043,24 @@ assert_eq!(
         assert_eq!(inherited.api_key, "saved-key");
         assert_eq!(inherited.base_url, "http://localhost:11434/v1");
         assert_eq!(inherited.model, "saved-model");
+        let changed_endpoint = parse_connection_input_with_stored(
+            "claude",
+            &json!({ "apiKey": null, "baseUrl": "https://other.example/v1", "model": null }),
+            &saved,
+        )
+        .err()
+        .expect("Claude 换端点却不交新 key＝拒单，不能继承旧 key");
+        assert_eq!(changed_endpoint, "api_key_required");
+        let mut saved_opencode = saved.clone();
+        saved_opencode[0].backend = AgentBackend::Opencode;
+        let changed_opencode = parse_connection_input_with_stored(
+            "opencode",
+            &json!({ "apiKey": null, "baseUrl": "https://other.example/v1", "model": null }),
+            &saved_opencode,
+        )
+        .expect("OpenCode 换端点仍可无凭据测试");
+        assert!(changed_opencode.api_key.is_empty(), "换端点⛔ 继承旧 key");
+        assert_eq!(changed_opencode.base_url, "https://other.example/v1");
         let overridden = parse_connection_input_with_stored(
             "claude", &json!({ "apiKey": "draft-key", "baseUrl": "https://draft.example", "model": "draft-model" }), &saved,
         ).expect("非空 draft 要赢");

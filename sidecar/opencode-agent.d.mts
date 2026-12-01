@@ -55,6 +55,8 @@ export interface Translator {
   translate(ev: unknown): SidecarAgentEvent[];
   flushPending(): SidecarAgentEvent[];
   resetRound(): void;
+  pollRetryDeadline(): SidecarAgentEvent[];
+  retryActive(): boolean;
 }
 
 /** makeTranslator 的旋钮：now/retryStallMs＝retry 封顶闸（块三 8951b20）的测试注口（⛔ 真等 5 分钟）。 */

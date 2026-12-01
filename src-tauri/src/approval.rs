@@ -159,7 +159,7 @@ pub fn facts_for(tool: &str, args: &Value) -> Value {
 /// 生产传"emit 到全窗"的闭包，测试传记录/触发回执的闭包。超时＝false（拒）。
 /// `diff`＝写前 diff 预览载荷（R491 §8.4-3，fs.writeTextFile 的四态；其余颗 None）。
 pub fn request_blocking(tool: &str, facts: &Value, diff: Option<&Value>, timeout: Duration, notify: &dyn Fn(&Value)) -> bool {
-    request_verdict_blocking(tool, facts, None, None, None, None, diff, timeout, notify) == "allow"
+    request_verdict_blocking(tool, facts, None, None, None, None, diff, timeout, notify, &|_| {}) == "allow"
 }
 
 /// verdict 域的完全形（§2.3 第二梯队）：`outside`＝工程外目标显示串（纯路径标点，句子归卡的 t()）；
@@ -185,8 +185,15 @@ fn reemit_delay_after(beats: u32) -> Duration {
     if beats < REEMIT_FAST_BEATS { REEMIT_EVERY } else { REEMIT_SLOW }
 }
 
-fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, caller: Option<&str>, diff: Option<&Value>, timeout: Duration, notify: &dyn Fn(&Value)) -> String {
+fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, warn: Option<&str>, choices: Option<&[&str]>, caller: Option<&str>, diff: Option<&Value>, timeout: Duration, notify: &dyn Fn(&Value), notify_settled: &dyn Fn(&Value)) -> String {
     let id = audit::trace_id();
+    let host_wait = match crate::agent_oc::begin_host_approval_wait(&id) {
+        Ok(wait) => wait,
+        Err(e) => {
+            eprintln!("宿主审批等待信号写入失败，按拒收口：{e}");
+            return "deny".to_string();
+        }
+    };
     let (tx, rx): (Sender<String>, Receiver<String>) = std::sync::mpsc::channel();
     // N6（02-host-rust）：毒锁⛔ 静默跳过——`if let Ok` 把中毒那一拍吞掉＝这颗审批永远等满 540s
     // 超时拒，而账上无一句原因（resolve 那头摘不到 tx 也只回 NOT_FOUND，两头都看不出为什么）。
@@ -223,9 +230,15 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
             Err(RecvTimeoutError::Disconnected) => break "deny".to_string(), // 断流＝没人结算这颗
         }
     };
+    if let Some(wait) = host_wait {
+        if let Err(e) = crate::agent_oc::end_host_approval_wait(&wait) {
+            eprintln!("宿主审批等待恢复信号写入失败：{e}");
+        }
+    }
     // 人答过＝resolve 已摘；超时/断流＝这里收尸，防 PENDING 攒僵尸（迟到的回执会吃 NOT_FOUND，正确）。
     // N6：收尸同口径——毒锁静默跳过＝这颗 id 永远洗不掉（表攒僵尸）。
     PENDING.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+    notify_settled(&json!({ "approvalId": id, "response": decision }));
     decision
 }
 
@@ -236,6 +249,8 @@ fn request_verdict_blocking(tool: &str, facts: &Value, outside: Option<&str>, wa
 pub fn request(app: &tauri::AppHandle, tool: &str, facts: &Value, diff: Option<&Value>, caller: Option<&str>) -> bool {
     use tauri::Emitter;
     request_verdict_blocking(tool, facts, None, None, None, caller, diff, APPROVAL_TIMEOUT, &|event| {
+        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
+    }, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     }) == "allow"
 }
@@ -250,6 +265,8 @@ pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outsid
     let choices: Option<&[&str]> = if three_choice { Some(&["session", "permanent", "deny"]) } else { None };
     request_verdict_blocking(tool, facts, Some(outside), None, choices, caller, None, APPROVAL_TIMEOUT, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
+    }, &|event| {
+        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     })
 }
 
@@ -258,6 +275,8 @@ pub fn request_outside(app: &tauri::AppHandle, tool: &str, facts: &Value, outsid
 pub fn request_warn(app: &tauri::AppHandle, tool: &str, facts: &Value, warn: &str, caller: Option<&str>) -> bool {
     use tauri::Emitter;
     request_verdict_blocking(tool, facts, None, Some(warn), None, caller, None, APPROVAL_TIMEOUT, &|event| {
+        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
+    }, &|event| {
         let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "approval", "event": event }));
     }) == "allow"
 }
@@ -359,6 +378,45 @@ mod tests {
         let quiet = request_blocking("fs.writeTextFile", &facts_for("fs.writeTextFile", &json!({})), None, Duration::from_millis(150), &|_| {});
         assert!(!quiet, "超时必须读成拒，⛔ 读成默认放行");
         assert!(t0.elapsed() >= Duration::from_millis(150));
+    }
+
+    #[test]
+    fn settlement_broadcast_covers_allow_deny_timeout_and_abort() {
+        let _g = TEST_COORD.lock().unwrap();
+        for action in ["allow", "deny", "timeout", "abort"] {
+            let requests = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
+            let settlements = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
+            let req_seen = requests.clone();
+            let settled_seen = settlements.clone();
+            let (idtx, idrx) = std::sync::mpsc::channel::<String>();
+            let timeout = if action == "timeout" { Duration::from_millis(60) } else { Duration::from_secs(5) };
+            let h = thread::spawn(move || request_verdict_blocking(
+                "fs.delete", &json!({ "kind": "delete", "target": "x.v" }), None, None, None, None, None,
+                timeout, &move |ev| {
+                    req_seen.lock().unwrap().push(ev.clone());
+                    let _ = idtx.send(ev["approvalId"].as_str().unwrap().to_string());
+                }, &move |ev| { settled_seen.lock().unwrap().push(ev.clone()); },
+            ));
+            let id = idrx.recv_timeout(Duration::from_secs(5)).expect("审批请求没上屏");
+            match action {
+                "allow" => assert!(resolve(&id, true)),
+                "deny" => assert!(resolve(&id, false)),
+                "abort" => assert_eq!(deny_all_pending(), 1, "abort 该收掉这一颗在途"),
+                _ => {}
+            }
+            let expected = if action == "allow" { "allow" } else { "deny" };
+            assert_eq!(h.join().unwrap(), expected, "{action} 的结论");
+            let requests = requests.lock().unwrap();
+            assert!(!requests.is_empty(), "请求流⛔ 空");
+            assert!(requests.iter().all(|ev| ev["approvalId"] == json!(id) && ev.get("response").is_none()),
+                "结算不得污染请求流：{requests:?}");
+            drop(requests);
+            let settlements = settlements.lock().unwrap();
+            assert_eq!(settlements.len(), 1, "{action} 只能广播一次结算");
+            assert_eq!(settlements[0], json!({ "approvalId": id, "response": expected }),
+                "{action} 的结算必须同 id、同结论");
+            assert!(!PENDING.lock().unwrap_or_else(|p| p.into_inner()).contains_key(&id), "结算后不得留尸");
+        }
     }
 
     /// REDTEAM 横切观察①（首张卡丢失竞态）：boot 后 approvalClient 监听未挂时 emit 已发＝首张卡整颗丢。
@@ -517,7 +575,7 @@ mod tests {
                 // （R434 那一跑的全量里真炸到过；同一形状⛔ 当"产品坏了"，也⛔ 当"运气好"）。
                 s.lock().unwrap().push(ev.clone());
                 idtx.send(ev["approvalId"].as_str().unwrap().to_string()).unwrap();
-            }));
+            }, &|_| {}));
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没把事件交出来");
         let ev = &seen.lock().unwrap()[0];
         assert_eq!(ev["choices"], json!(["session", "permanent", "deny"]), "三选一卡的词表: {ev}");
@@ -528,13 +586,13 @@ mod tests {
         // 二值旧形照走：resolve(id,bool) 映射进同一域
         let (idtx2, idrx2) = std::sync::mpsc::channel::<String>();
         let h2 = thread::spawn(move || request_verdict_blocking("fs.delete", &json!({}), Some("D:/x"), None, None, None, None,
-            Duration::from_secs(5), &move |ev| { let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string()); }));
+            Duration::from_secs(5), &move |ev| { let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string()); }, &|_| {}));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(resolve(&id2, true), "二值旧形（RPC #18 不变）");
         assert_eq!(h2.join().unwrap(), "allow");
         // 超时＝deny（fail-closed，三选一同一颗帽）
         let quiet = request_verdict_blocking("fs.move", &json!({}), Some("D:/y"), None, Some(&["session", "permanent", "deny"]), None, None,
-            Duration::from_millis(150), &|_| {});
+            Duration::from_millis(150), &|_| {}, &|_| {});
         assert_eq!(quiet, "deny", "超时必须读成拒，⛔ 读成默认放行");
     }
 
@@ -548,7 +606,7 @@ mod tests {
         for face in [Some("node.exe(pid 4321)"), None] {
             let s = seen.clone();
             let v = request_verdict_blocking("fs.writeTextFile", &json!({ "kind": "none" }), None, None, None, face, None,
-                Duration::from_millis(150), &move |ev| { s.lock().unwrap().push(ev.clone()); });
+                Duration::from_millis(150), &move |ev| { s.lock().unwrap().push(ev.clone()); }, &|_| {});
             assert_eq!(v, "deny", "没人点头＝超时按拒（本格量的是事件体，⛔ 量放行）");
             let ev = seen.lock().unwrap().pop().expect("notify 没把事件交出来");
             match face {
@@ -568,7 +626,7 @@ mod tests {
         for diff in [Some(json!({ "old": "a\n", "new": "b\n", "created": false })), None] {
             let s = seen.clone();
             let v = request_verdict_blocking("fs.writeTextFile", &json!({ "kind": "writeTextFile" }), None, None, None, None, diff.as_ref(),
-                Duration::from_millis(150), &move |ev| { s.lock().unwrap().push(ev.clone()); });
+                Duration::from_millis(150), &move |ev| { s.lock().unwrap().push(ev.clone()); }, &|_| {});
             assert_eq!(v, "deny", "没人点头＝超时按拒（本格量事件体，⛔ 量放行）");
             let ev = seen.lock().unwrap().pop().expect("notify 没把事件交出来");
             match &diff {
@@ -642,7 +700,7 @@ mod tests {
         let h2 = thread::spawn(move || request_verdict_blocking("fs.move", &json!({ "kind": "none" }), Some("D:/scratch/y.v"), None,
             Some(&["session", "permanent", "deny"]), None, None, Duration::from_secs(30), &move |ev| {
                 let _ = idtx2.send(ev["approvalId"].as_str().unwrap().to_string());
-            }));
+            }, &|_| {}));
         let id2 = idrx2.recv_timeout(Duration::from_secs(5)).expect("三选一卡没上屏");
 
         assert_eq!(deny_all_pending(), 2, "两颗在途都该被收尸结算");

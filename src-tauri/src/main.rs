@@ -70,6 +70,12 @@ struct AppState {
     /// `openDoc`/`newDoc` 写它，`{vvh:'doc',op:'edit'}` 靠它才知道该落到哪颗文件——
     /// ⛔ 让"编辑"这条线没有主人（R161 的坏形状：doc 信封被当成未知 RPC 丢掉，改完即丢）。
     open_doc: Mutex<Option<String>>,
+    /// 当前正文版本：开档/外部编辑时前进，普通自动保存不前进（同版 commit 仍可连续落盘）。
+    doc_revision: AtomicU64,
+    /// 开档、自动保存与 agent 编辑/撤销共用一把写锁，版本校验与落盘之间没有换档窗口。
+    doc_write: Mutex<()>,
+    /// 当前文档最近一次交给画布/落盘的正文指纹；旁路改写盘上字节时据此刷新并废掉旧版本。
+    doc_disk_hash: Mutex<Option<(String, String)>>,
     /// R212·§4#2 收尾（一键开目录）：最近一次**人面**导出的落点（绝对路径，写盘成功那一刻记）。
     /// 只有 `save_export_ui_at` 这张人面写它；`reveal_last_export_at` 读它——桥上⛔ 收路径，
     /// 那道「只许开工程根以内」的闸因此收成更强的一颗：根本没有路径可收（工程外挑的落点也认，
@@ -150,7 +156,12 @@ fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) {
 /// R359／#202：自绘标题栏的窗口控制通道（decorations off 后系统框摘了，最小化/最大化/关闭
 /// 三颗得有主人）。⚠ command 面（同 `vvh_open_project` 那颗判）⛔ 进 vvh_request 的 RPC 名册。
 #[tauri::command]
-fn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), String> {
+fn vvh_window_control(
+    window: tauri::WebviewWindow,
+    op: String,
+    width: Option<f64>,
+    height: Option<f64>,
+) -> Result<(), String> {
     match op.as_str() {
         "minimize" => window.minimize().map_err(|e| e.to_string()),
         "maximize" => {
@@ -161,6 +172,16 @@ fn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), St
             }
         }
         "close" => window.close().map_err(|e| e.to_string()),
+        // Browser.setWindowBounds 在 WebView2 只改视口，真窗尺寸必须走原生窗主人。
+        "resize" => {
+            let (Some(width), Some(height)) = (width, height) else {
+                return Err("resize 需要 width 与 height".to_string());
+            };
+            if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+                return Err("resize 尺寸必须是正数".to_string());
+            }
+            window.set_size(tauri::LogicalSize::new(width, height)).map_err(|e| e.to_string())
+        }
         // P5-6（前端线点单）：真全屏——Zen 布局那侧此前是「隐藏界面元素」的假全屏。toggle 与 maximize 同形；
         // 校验面＝前端线的 ideShell 钉（command 面⛔ 进 RPC 名册的纪律不变；这臂与既有三臂同构）。
         "fullscreen" => {
@@ -779,6 +800,9 @@ fn main() {
             project_generation: AtomicU64::new(0),
             project_watcher: Mutex::new(None),
             open_doc: Mutex::new(None),
+            doc_revision: AtomicU64::new(0),
+            doc_write: Mutex::new(()),
+            doc_disk_hash: Mutex::new(None),
             last_export: Mutex::new(None),
         })
         .setup(move |app| {
@@ -831,7 +855,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_branch, agent_oc::agent_oc_fork_thread, agent_oc::agent_oc_delete_thread, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_run_state, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_branch, agent_oc::agent_oc_fork_thread, agent_oc::agent_oc_delete_thread, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
@@ -1267,8 +1291,75 @@ mod root_swap_tests {
             project_generation: AtomicU64::new(0),
             project_watcher: Mutex::new(None),
             open_doc: Mutex::new(None),
+            doc_revision: AtomicU64::new(0),
+            doc_write: Mutex::new(()),
+            doc_disk_hash: Mutex::new(None),
             last_export: Mutex::new(None),
         }
+    }
+
+    #[test]
+    fn current_doc_disk_fingerprint_only_advances_on_real_change() {
+        let (base, root, _) = temp_pair("doc-fingerprint");
+        std::fs::write(root.join("a.djs"), "{\"cells\":[]}").unwrap();
+        std::fs::write(root.join("b.djs"), "{\"cells\":[{}]}").unwrap();
+        let state = state_with_root(&root);
+        *state.open_doc.lock().unwrap() = Some("a.djs".to_string());
+
+        let (content, first_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        assert_eq!(content, "{\"cells\":[]}");
+        assert_eq!(first_revision, 1);
+        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "盘上没变不能重复刷新");
+
+        std::fs::write(root.join("a.djs"), "{\"cells\":[{}]}").unwrap();
+        let (content, second_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        assert_eq!(content, "{\"cells\":[{}]}");
+        assert_eq!(second_revision, first_revision + 1, "旁路改写必须废掉旧画布版本");
+        let late_save = serde_json::json!({ "docName": "a.djs", "baseRevision": first_revision, "content": "旧画布正文" });
+        let (reason, _) = crate::protocol::doc_edit_revision_error(&late_save, "a.djs", second_revision).unwrap();
+        assert_eq!(reason, "staleEdit", "外部改写后的迟到自动保存必须被拒");
+        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "同一份新正文只前进一次");
+
+        *state.open_doc.lock().unwrap() = Some("b.djs".to_string());
+        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_some(), "换档要重新认指纹");
+        std::fs::write(root.join("a.djs"), "{\"cells\":[]}").unwrap();
+        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "非当前文档改写不能扰动活画布");
+        drop(state);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn unreadable_current_doc_never_becomes_an_empty_graph() {
+        let (base, root, _) = temp_pair("doc-unreadable");
+        let original = "{\"cells\":[{\"id\":\"base\"}]}";
+        let changed = "{\"cells\":[{\"id\":\"next\"}]}";
+        std::fs::write(root.join("a.djs"), original).unwrap();
+        let state = state_with_root(&root);
+        *state.open_doc.lock().unwrap() = Some("a.djs".to_string());
+
+        let (content, first_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        assert_eq!(content, original);
+        let first_hash = state.doc_disk_hash.lock().unwrap().clone();
+        std::fs::write(root.join("a.djs"), [0xff, 0xfe]).unwrap();
+        let invalid = crate::protocol::take_current_doc_disk_change(&state);
+        assert_eq!(state.doc_revision.load(Ordering::SeqCst), first_revision, "坏 UTF-8 不许前进版本");
+        assert_eq!(*state.doc_disk_hash.lock().unwrap(), first_hash, "坏 UTF-8 不许记住一份假指纹");
+        assert!(invalid.unwrap_err().contains("读不出"), "坏 UTF-8 不许折成空图变化");
+
+        std::fs::write(root.join("a.djs"), original).unwrap();
+        assert!(crate::protocol::take_current_doc_disk_change(&state).unwrap().is_none(), "恢复成上一份真值不许多刷新");
+        std::fs::remove_file(root.join("a.djs")).unwrap();
+        let missing = crate::protocol::take_current_doc_disk_change(&state);
+        assert_eq!(state.doc_revision.load(Ordering::SeqCst), first_revision, "文件缺席不许前进版本");
+        assert_eq!(*state.doc_disk_hash.lock().unwrap(), first_hash, "文件缺席不许记住空图指纹");
+        assert!(missing.unwrap_err().contains("读不出"), "文件缺席不许折成空图变化");
+
+        std::fs::write(root.join("a.djs"), changed).unwrap();
+        let (content, second_revision) = crate::protocol::take_current_doc_disk_change(&state).unwrap().unwrap();
+        assert_eq!(content, changed);
+        assert_eq!(second_revision, first_revision + 1, "失败后第一次真读成功只前进一次");
+        drop(state);
+        let _ = std::fs::remove_dir_all(base);
     }
 
     fn temp_pair(tag: &str) -> (PathBuf, PathBuf, PathBuf) {

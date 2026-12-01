@@ -356,6 +356,11 @@ fn schema_open_doc() -> Value {
         "path": { "type": "string", "description": "根相对 .djs 路径（工程内；不在盘上＝NOT_FOUND）" }
     } })
 }
+fn schema_read_source() -> Value {
+    json!({ "type": "object", "properties": {
+        "path": { "type": "string", "description": "根相对源码/部件路径；射程＝编译域 .v/.sv/.vh ∪ .djs/.gate" }
+    } })
+}
 /// R504：host.jumpToSource 的 schema——file 必填归名册、line 选参（缺省 0）。
 fn schema_jump_source() -> Value {
     json!({ "type": "object", "properties": {
@@ -704,9 +709,16 @@ fn schema_user_uninstall() -> Value {
 // 类型闸两壳都⛔ 判枚举，合法性在臂层 sim_push_tool／扩展壳 handler 同芯校验：
 // 拿 'bogus' 点名＝BAD_ARGS「只认 compile/sandbox」）。required 归名册
 // （apiRequired.json 的 mcp 段：五颗 []、sim.speed ["ms"]；观察三颗 path/inputs 另见下方），这里⛔ 手写第二份。
+// sim.reset 单独用 sandbox 缺省语义，⛔ 改这把共享尺（其余五颗仍缺省广播）。
 fn schema_sim_canvas() -> Value {
     json!({ "type": "object", "properties": {
         "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
+    } })
+}
+
+fn schema_sim_reset_canvas() -> Value {
+    json!({ "type": "object", "properties": {
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT" },
     } })
 }
 fn schema_sim_speed() -> Value {
@@ -975,6 +987,16 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         schema: schema_open_doc,
     },
     DesktopTool {
+        id: "host.readSource",
+        title: "读一份源码正文（桌面壳文件桥）",
+        description: "按根相对路径读编译域 .v/.sv/.vh 或部件 .djs/.gate 正文。越界 BAD_ARGS、缺档 NOT_FOUND、非普通文件 BAD_REQUEST、超 2 MiB TOO_LARGE；只读零副作用免审批，与画布 readSource RPC 共用同一实现体。",
+        returns: "name:string, content:string",
+        perm: "read",
+        side_effects: "none",
+        requires_approval: false,
+        schema: schema_read_source,
+    },
+    DesktopTool {
         // R504：host.jumpToSource 上 mcp 面——反向导航的读臂。实体＝protocol::jump_to_source_mcp
         //（reveal_in_os_mcp 同款 panic 针 SpawnFx＋真 explorer；成功支真起窗＝台架打不得，
         // 深扫条目按 fs.revealInOS 先例走 excluded，拒单支仍被 deep_sweep ②③真打）。
@@ -1214,7 +1236,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         id: "graph.read",
         title: "读电路图（结构化网表）",
         description: "把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，⛔ 猜）。expand＝none/shallow(缺省)/full（full 把嵌图内层以前缀 id 内联进平图＋实例端口搭桥）；include 收窄 sections（cells/nets/ports）。帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（⛔ 截断冒充全图）；回包 64KB 二分截＋truncated/total/note。内核＝shared/graphModel.ts 与桌面 Rust 镜像同一份语义（黄金样例对拍在 tests/golden/graph-read/）。幂等只读。⚠ 拒单两族在册：BAD_EXT/NOT_FOUND/PARSE_ERROR＝ok:true 的 verdict 支（读面家族先例）；TOO_LARGE/穿越 BAD_ARGS＝错误信封（词表内码）。",
-        returns: "ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string}, +note:string",
+        returns: "ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string,sha256:string}, +note:string",
         perm: "read",
         side_effects: "none",
         requires_approval: false,
@@ -1695,12 +1717,12 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.reset",
         title: "复位仿真",
-        description: "把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——不点名打给编译画布＝ok:false 诚实拒（UNSUPPORTED）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——显式 canvas=compile＝ok:false 诚实拒（UNSUPPORTED）。缺省只投沙盒；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",
         requires_approval: false,
-        schema: schema_sim_canvas,
+        schema: schema_sim_reset_canvas,
     },
     DesktopTool {
         id: "sim.speed",
@@ -1787,9 +1809,15 @@ fn sim_canvas_cmd(tool: &str) -> &'static str {
 /// **之前**——回执比注册先到＝永远等不到）→ push → `CanvasWait::wait` 吃
 /// `CANVAS_ACK_TIMEOUT_MS` 帽：ok:true 回 `{ok:true, payload}`；ok:false＝UNSUPPORTED
 /// （画布诚实拒，reason 透传）；到帽没等到＝TOOL_TIMEOUT（⛔ 永久挂骗调用方）。
-fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str)) -> Result<(Value, bool), String> {
-    // ① canvas 点名枚举（缺省＝两画布广播；类型闸只判 string——枚举在这里收口）。
-    if let Some(c) = args.get("canvas") {
+fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -> Result<(Value, bool), String> {
+    let mut effective = args.clone();
+    if tool == "sim.reset" && args.get("canvas").is_none() {
+        if let Some(obj) = effective.as_object_mut() {
+            obj.insert("canvas".to_string(), json!("sandbox"));
+        }
+    }
+    // ① canvas 点名枚举（reset 缺省＝只投沙盒；其余五颗缺省＝两画布广播；类型闸只判 string——枚举在这里收口）。
+    if let Some(c) = effective.get("canvas") {
         if !matches!(c.as_str(), Some("compile") | Some("sandbox")) {
             return Err(errf("BAD_ARGS", format!("{tool} 只认 compile/sandbox：{c}")));
         }
@@ -1805,7 +1833,7 @@ fn sim_push_tool(tool: &str, args: &Value, push: &dyn Fn(&str)) -> Result<(Value
     // ③ 投递＋等回执（id＝审计那一行的 traceId——回执配不上时 agent 还能去账上对）。
     let id = crate::audit::trace_id();
     let wait = crate::canvas_ack::register(&id);
-    push(&id);
+    push(&id, &effective);
     match wait.wait() {
         Some(ack) if ack.get("ok") == Some(&json!(true)) => {
             let payload = ack.get("payload").cloned().unwrap_or(json!({}));
@@ -1836,7 +1864,7 @@ fn sim_observation_tool(tool: &str, args: &Value, push: &dyn Fn(&str, &Value)) -
         obj.insert("path".to_string(), json!(path));
         obj.insert("canvas".to_string(), json!("sandbox"));
     }
-    let (v, outside) = sim_push_tool(tool, &forced, &|id| push(id, &forced))?;
+    let (v, outside) = sim_push_tool(tool, &forced, &|id, a| push(id, a))?;
     let payload = v.get("payload").cloned().unwrap_or(Value::Null);
     if !payload.is_object() {
         return Err(errf("HANDLER_ERROR", format!("{tool}：沙盒画布没交回观察结果")));
@@ -1872,6 +1900,42 @@ mod sim_observation_tests {
         let a = seen.borrow().clone().unwrap();
         assert_eq!(a.get("canvas").and_then(|x| x.as_str()), Some("sandbox"));
         assert_eq!(a.get("path").and_then(|x| x.as_str()), Some("demo/mini.djs"));
+    }
+
+    #[test]
+    fn reset_defaults_to_sandbox_while_other_controls_keep_broadcast() {
+        for (tool, expected) in [("sim.reset", Some("sandbox")), ("sim.step", None)] {
+            let seen = std::cell::RefCell::new(None);
+            let push = |id: &str, a: &Value| {
+                *seen.borrow_mut() = Some(a.clone());
+                ack(id, true, json!({}));
+            };
+            sim_push_tool(tool, &json!({}), &push).unwrap();
+            let sent = seen.borrow().clone().unwrap();
+            assert_eq!(sent.get("canvas").and_then(|x| x.as_str()), expected, "{tool} 的缺省投递靶");
+        }
+    }
+
+    #[test]
+    fn reset_preserves_explicit_compile_sandbox_and_null_semantics() {
+        let seen = std::cell::RefCell::new(None);
+        let push = |id: &str, a: &Value| {
+            *seen.borrow_mut() = Some(a.clone());
+            ack(id, false, json!({ "reason": "unsupported on compile canvas" }));
+        };
+        let err = sim_push_tool("sim.reset", &json!({ "canvas": "compile" }), &push).unwrap_err();
+        assert!(err.contains("UNSUPPORTED"), "{err}");
+        assert_eq!(seen.borrow().as_ref().unwrap()["canvas"], json!("compile"));
+
+        let sandbox = |id: &str, _: &Value| ack(id, true, json!({}));
+        sim_push_tool("sim.reset", &json!({ "canvas": "sandbox" }), &sandbox).unwrap();
+
+        for canvas in [Value::Null, json!("bogus")] {
+            *seen.borrow_mut() = None;
+            let err = sim_push_tool("sim.reset", &json!({ "canvas": canvas }), &push).unwrap_err();
+            assert!(err.contains("BAD_ARGS"), "{err}");
+            assert!(seen.borrow().is_none(), "显式 null/词表外值必须在投递前拒绝");
+        }
     }
 
     #[test]
@@ -1977,9 +2041,9 @@ pub trait BridgeHost {
     /// 接客前标出私有实例管；默认 no-op＝测试宿主可按需显式开启。
     fn set_instance_pipe(&mut self, _instance: bool) {}
     /// R504（#193·A4 导航批）：`host.openDoc` 的效应半（登记当前文档＋读盘推 init）。
-    /// 生产 TauriHost 覆写＝`protocol::open_doc_effect`（emit 走真窗）；默认 no-op＝台架宿主
+    /// 生产 TauriHost 覆写＝`protocol::open_doc_effect`（emit 走真窗）；默认 Ok＝台架宿主
     /// 不背窗，校验半（open_doc_rel_of）的拒单形状照真打，效应归真机点验。
-    fn open_doc(&mut self, _rel: &str) {}
+    fn open_doc(&mut self, _rel: &str) -> Result<(), String> { Ok(()) }
 }
 
 /// `fs.writeTextFile` 的写面臂（R305／#197 从 TauriHost 抽成自由函数——失败面尺的台架宿主
@@ -2142,9 +2206,9 @@ fn set_instance_pipe(&mut self, instance: bool) {
     }
     /// R504（#193·A4 导航批）：openDoc 的效应半——protocol::open_doc_effect 一颗实体
     ///（生产 fx 那条 SpawnFx.open_doc 缝与这条臂同一颗，⛔ 两份效应）。
-    fn open_doc(&mut self, rel: &str) {
+    fn open_doc(&mut self, rel: &str) -> Result<(), String> {
         let state: State<'_, crate::AppState> = self.app.state();
-        crate::protocol::open_doc_effect(&self.app, &state, rel);
+        crate::protocol::open_doc_effect(&self.app, &state, rel)
     }
     fn note_tool_event(&mut self, event: Value) {
         let _ = self.app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": event }));
@@ -2163,6 +2227,8 @@ fn set_instance_pipe(&mut self, instance: bool) {
         // 本机信任域②：这一枪的调用方脸只取一次（serve_conn 接客时现读现塞）——下面每颗审批臂
         //  递同一颗值，⛔ 各臂自己再读一遍（那会让"卡上说的"与"账上记的"有机会分家）。
         let caller = self.caller_face();
+        let direct_doc_write = matches!(tool, "fs.writeTextFile" | "fs.appendTextFile" | "host.restoreSnapshot")
+            .then(|| state.doc_write.lock().unwrap());
         let out = match tool {
             "fs.writeTextFile" => write_text_tool(&self.root, args).map(|v| (v, false)),
             "fs.appendTextFile" => append_text_tool(&self.root, args).map(|v| (v, false)),
@@ -2274,8 +2340,8 @@ fn set_instance_pipe(&mut self, instance: bool) {
                 use tauri::Emitter;
                 let cmd = sim_canvas_cmd(tool);
                 let app = &self.app;
-                sim_push_tool(tool, args, &|id| {
-                    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "canvasCmd", "cmd": cmd, "id": id, "args": args }));
+                sim_push_tool(tool, args, &|id, a| {
+                    let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "canvasCmd", "cmd": cmd, "id": id, "args": a }));
                 })
             }
             "sim.snapshot" | "sim.setInputs" | "sim.readWave" => {
@@ -2288,6 +2354,8 @@ fn set_instance_pipe(&mut self, instance: bool) {
             }
             other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
         };
+        drop(direct_doc_write);
+        crate::protocol::refresh_current_doc_if_changed(&self.app, &state);
         // §2.3 第二梯队·权限对齐：工程外写成功＝三方同见（用户拍板：⛔ 只写日志不提示）——
         // 臂把产物路径标进回包 `outsideProject` 键 ⇒ 这里全窗发一条**非阻塞** info（notice 通道；
         // 句子归 notice.ts 的 t()，宿主只递 tool/path 两颗数据）。审计 note 那半在 handle_line 的 Ok 臂。
@@ -4093,7 +4161,8 @@ fn graph_read_json(root: &Path, args: &Value) -> Result<Value, (String, String)>
         }
     };
     let text = String::from_utf8_lossy(&raw);
-    crate::protocol::graph_read_reply(&rel, raw.len(), &text, args.get("expand"), args.get("include"))
+    let sha256 = crate::user_tools::sha256_hex_bytes(&raw);
+    crate::protocol::graph_read_reply(&rel, raw.len(), &text, args.get("expand"), args.get("include"), &sha256)
         .map_err(|e| match e {
             crate::protocol::GraphFail::TooLarge(m) => ("TOO_LARGE".to_string(), crate::protocol::errf("TOO_LARGE", m)),
             crate::protocol::GraphFail::BadArgs(m) => ("BAD_ARGS".to_string(), crate::protocol::errf("BAD_ARGS", m)),
@@ -5083,6 +5152,8 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         "graph.loops" => graph_loops_json(root, &args),
         "graph.paths" => graph_paths_json(root, &args),
         "host.getConfig" => Ok(crate::protocol::get_config(root)),
+        "host.readSource" => crate::protocol::read_source(root, args.clone())
+            .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
         // R503（#193）：回退网消费端·读面——直调 protocol 实体（与 RPC 桥同一实现体；只读 ⛔ 过宿主 write_tool）。
         "host.listSnapshots" => crate::protocol::list_snapshots_at(root, args.clone())
             .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
@@ -5091,7 +5162,9 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         // jumpToSource 直调 jump_to_source_mcp（reveal_in_os_mcp 同款真 explorer 臂）。
         "host.openDoc" => {
             match crate::protocol::open_doc_rel_of(root, args.clone()) {
-                Ok(rel) => { host.open_doc(&rel); Ok(json!({ "opened": rel })) }
+                Ok(rel) => host.open_doc(&rel)
+                    .map(|_| json!({ "opened": rel }))
+                    .map_err(|e| (err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
                 Err(e) => Err((err_code(&e).unwrap_or("HANDLER_ERROR").to_string(), e)),
             }
         }

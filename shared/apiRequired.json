@@ -235,6 +235,9 @@
       "content"
     ],
     "host.copyToSandbox": [],
+    "host.readSource": [
+      "path"
+    ],
     "host.setDocBindings": [],
     "host.saveExportFile": [
       "base64",
@@ -539,6 +542,9 @@
       "seq": "number"
     },
     "host.openDoc": {
+      "path": "string"
+    },
+    "host.readSource": {
       "path": "string"
     },
     "host.jumpToSource": {

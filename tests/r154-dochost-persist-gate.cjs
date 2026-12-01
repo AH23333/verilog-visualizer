@@ -20,6 +20,7 @@
 //        与通道面（点「写全配置」⇒宿主回 `bindingsWriteFailed`）各自上屏＋收条＋正件（两形都关掉时表真落）
 //  [19]～[20] 放下一颗门后**立刻**点「退回这一版」（两拍塞进同一次 evaluate）⇒ 回退前那一发 edit 真发生过，
 //        回退后盘上仍是快照原文；[20] 是对照臂（同动作⛔ 点退回＝那一发照旧落盘）。两格缺一不可。
+//  [21]～[23] #110：读盘失败显式上屏；已开画布保留当前器件与版本语义，初次失败后可读到合法空文档并恢复。
 const { spawn } = require('child_process');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -40,12 +41,16 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
 
 (async () => {
   let server, browser, fatal = false;
+  const perr = [], vlog = [];
   try {
     server = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(PORT), '--strictPort'], { windowsHide: true, cwd: ROOT, stdio: 'pipe' });
-    const dl = Date.now() + 40000; while (Date.now() < dl) { try { const r = await fetch(URL); if (r.ok) break; } catch { } await sleep(500); }
+    server.stdout.on('data', (d) => vlog.push(String(d)));
+    server.stderr.on('data', (d) => vlog.push(String(d)));
+    const dl = Date.now() + 40000; let ready = false;
+    while (Date.now() < dl) { try { const r = await fetch(URL); if (r.ok) { ready = true; break; } } catch { } await sleep(500); }
+    if (!ready) throw new Error(`Vite 没在 40s 内就绪：${vlog.join('').slice(-2000)}`);
     browser = await PW.chromium.launch({ executablePath: EDGE, headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    const perr = [];
     page.on('pageerror', (e) => perr.push(String(e).slice(0, 180)));
     page.on('console', (m) => { if (m.type() === 'error') perr.push('[console] ' + (m.text() || '').slice(0, 140)); });
 
@@ -55,6 +60,7 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
     const mounted = await page.evaluate(() => ({
       paper: !!window.__sandboxPaper,
       sidebar: !!document.querySelector('[data-sandbox-sidebar]'),
+      wrapper: !!document.querySelector('[data-sandbox-wrapper]'),
       cells: window.__sandboxPaper ? window.__sandboxPaper.model.getCells().length : -1,
       gates: document.querySelectorAll('button[data-gate]').length,
     }));
@@ -444,10 +450,71 @@ const bad = (n, d) => { fail++; console.log(`  FAIL  ${n}${d ? ' — ' + d : ''}
         : bad('[20] 对照臂摆不出＝那颗动作没有真落盘，[19] 量不到正常保存', JSON.stringify({ edits: `${before8.edits}→${ro9.edits}`, lastEditHead: String(ro9.lastEdit || '').slice(0, 50) }));
     }
 
+    // ── [21]～[23] #110：读盘失败是“没读到”，不是“读到一张空图” ──
+    const READ_WHY = 'stream did not contain valid UTF-8';
+    const page9 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page9.on('pageerror', (e) => perr.push('[p9] ' + String(e).slice(0, 180)));
+    page9.on('console', (m) => { if (m.type() === 'error') perr.push('[p9 console] ' + (m.text() || '').slice(0, 140)); });
+    await DH.installFakeHost(page9, { seedId: 'r110loaded' + Date.now(), docName: DOC, files: { [DOC]: EMPTY, [PART]: PART_JSON } });
+    await DH.bootDoc(page9, PORT);
+    await UI.clickGate(page9, 'And');
+    await sleep(900);
+    const beforeReadFail = await page9.evaluate(() => window.__sandboxPaper.model.getElements().length);
+    await page9.evaluate((why) => {
+      window.__vvState.failRead = why;
+      window.acquireVsCodeApi().postMessage({ vvh: 'doc', op: 'ready' });
+    }, READ_WHY);
+    await sleep(400);
+    const readFailFace = await page9.evaluate(() => ({
+      cells: window.__sandboxPaper ? window.__sandboxPaper.model.getElements().length : -1,
+      refused: (document.querySelector('[data-doc-refused]') || {}).textContent || '',
+      saveErr: document.querySelectorAll('[data-doc-save-error]').length,
+      paper: !!window.__sandboxPaper,
+    }));
+    (readFailFace.paper && readFailFace.cells === beforeReadFail && readFailFace.cells > 0
+      && readFailFace.refused.includes(READ_WHY) && readFailFace.saveErr === 0)
+      ? ok('[21] 已开文档读盘失败：原句上屏＋当前画布原样保留，⛔ 冒充“已回退、改动丢失”', JSON.stringify({ cells: readFailFace.cells, refused: readFailFace.refused }))
+      : bad('[21] 读盘失败后画布被清／没显式报错／或误报改动丢失', JSON.stringify({ beforeReadFail, readFailFace }));
+
+    const page10 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page10.on('pageerror', (e) => perr.push('[p10] ' + String(e).slice(0, 180)));
+    page10.on('console', (m) => { if (m.type() === 'error') perr.push('[p10 console] ' + (m.text() || '').slice(0, 140)); });
+    await DH.installFakeHost(page10, { seedId: 'r110initial' + Date.now(), docName: DOC, files: { [DOC]: EMPTY }, failRead: READ_WHY });
+    await page10.goto(URL, { waitUntil: 'domcontentloaded' });
+    await page10.waitForSelector('[data-doc-open-error]', { timeout: 15000 });
+    const initialReadFail = await page10.evaluate(() => ({
+      text: (document.querySelector('[data-doc-open-error]') || {}).textContent || '',
+      paper: !!window.__sandboxPaper,
+      saveErr: document.querySelectorAll('[data-doc-save-error]').length,
+    }));
+    (initialReadFail.text.includes(READ_WHY) && !initialReadFail.paper && initialReadFail.saveErr === 0)
+      ? ok('[22] 初次开档读盘失败：明确报错，⛔ 伪造空图冒充打开成功', JSON.stringify(initialReadFail))
+      : bad('[22] 初次读盘失败没报错／还是挂出了画布', JSON.stringify(initialReadFail));
+
+    await page10.evaluate(() => {
+      window.__vvState.failRead = '';
+      window.acquireVsCodeApi().postMessage({ vvh: 'doc', op: 'ready' });
+    });
+    await page10.waitForFunction(() => !!window.__sandboxPaper, null, { timeout: 30000 });
+    await sleep(400);
+    const recovered = await page10.evaluate(() => ({
+      cells: window.__sandboxPaper.model.getElements().length,
+      openErr: document.querySelectorAll('[data-doc-open-error]').length,
+      refused: document.querySelectorAll('[data-doc-refused]').length,
+    }));
+    (recovered.cells === 0 && recovered.openErr === 0 && recovered.refused === 0)
+      ? ok('[23] 失败后读到合法空文档：正常恢复且清掉旧错误（空档没有被误判成坏档）', JSON.stringify(recovered))
+      : bad('[23] 合法空文档没恢复／旧错误条还在', JSON.stringify(recovered));
+
     perr.length === 0
       ? ok('[7] 全程无页面异常（每颗页都算）')
       : bad('[7] 存在页面异常', JSON.stringify(perr.slice(0, 4)));
-  } catch (e) { console.log('FATAL', e); fatal = true; } finally {
+  } catch (e) {
+    console.log('FATAL', e);
+    if (perr.length) console.log('PAGE_ERRORS', JSON.stringify(perr.slice(0, 8)));
+    if (vlog.length) console.log('VITE_LOG', vlog.join('').slice(-4000));
+    fatal = true;
+  } finally {
     try { browser && await browser.close(); } catch { }
     try { server && server.kill(); } catch { }
     try { UI.reapViteByPort(PORT); } catch { }

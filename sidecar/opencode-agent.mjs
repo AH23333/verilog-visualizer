@@ -89,10 +89,7 @@ export function makeTranslator(opts = {}) {
   const diffs = new Map();                  // file → {before, after}（session.diff 缓存）
   const roles = new Map();                  // messageID → role（**user 的 part 要吞**——否则用户的话被当 assistant 输出回放一遍）
   const rootDir = typeof opts.rootDir === 'string' ? opts.rootDir : '';
-  // 2026-11-07 块三（zen 429「余额不足」实锤）：retry 鬼影的封顶——server 进 status.retry 后**长跑静默**
-  // （无 error 无 idle 只有心跳），turn 永不收尾＝屏上永转圈。retry 非终态照旧不判死（⚠ 行照念），
-  // 但**连续 retry 超帽且期间零进展**（没有任何产出/工具/权限/diff/非 retry 状态事件）⇒ 判死一颗
-  // （诚实 error——「按死处理、不是还在跑」；server 真缓过来时用户重发）。时钟/帽注入＝测试口（生产缺省）。
+  // retry 长跑静默会永不收尾；只有可见产出、工具/权限/diff 等真实进展能清段，元数据不能续命。
   const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
   const RETRY_STALL_MS = typeof opts.retryStallMs === 'number' && opts.retryStallMs > 0 ? opts.retryStallMs : 300_000;
   let retrySince = 0;        // 首次连续 retry 的时刻（0＝不在 retry 段）
@@ -120,23 +117,11 @@ export function makeTranslator(opts = {}) {
   function flushEvent(e) { return e ? [e] : []; }
 
   /** 主入口：一颗 opencode SSE 事件 → 0..n 颗 AgentEvent（贴 sessionId 后）。 */
-  function translate(ev) {
+  function translateEvent(ev) {
     const out = [];
     const type = ev && ev.type;
     const p = ev && ev.properties;
     if (!type || !p || typeof p !== 'object') return out;
-
-    // 块三 retry 封顶闸（闸序＝每事件先问）：噪声事件不算进展；retry 之外的任何真事件都算进展。
-    const isRetryStatus = type === 'session.status' && p.status && typeof p.status === 'object' && p.status.type === 'retry';
-    const isNoise = type === 'server.heartbeat' || type === 'server.connected' || type === 'plugin.added'
-      || type === 'catalog.updated' || type === 'reference.updated' || type === 'integration.updated'
-      || type === 'session.updated' || type === 'session.created';
-    if (!isNoise && !isRetryStatus) { retrySince = 0; retryStalled = false; }
-    if (retrySince && !retryStalled && now() - retrySince > RETRY_STALL_MS) {
-      retryStalled = true;
-      out.push({ type: 'error', message: `provider 重试超过 ${Math.round(RETRY_STALL_MS / 60000)} 分钟没成——配额/余额类问题大概率要人去处理（这一轮按死处理，不是还在跑；缓过来后请重发）` });
-      return out;
-    }
 
     if (type === 'message.updated') {
       const info = p.info;
@@ -322,6 +307,34 @@ export function makeTranslator(opts = {}) {
     return out; // 其余 32 型里的旁观者（session.status/todo/lsp/tui/pty…）第一批一律吞
   }
 
+  function retryDeadline(out) {
+    if (retrySince && !retryStalled && now() - retrySince > RETRY_STALL_MS) {
+      retryStalled = true;
+      return [{ type: 'error', message: `provider 重试超过 ${Math.round(RETRY_STALL_MS / 60000)} 分钟没成——配额/余额类问题大概率要人去处理（这一轮按死处理，不是还在跑；缓过来后请重发）` }];
+    }
+    return out;
+  }
+
+  function translate(ev) {
+    const out = translateEvent(ev);
+    const type = ev && ev.type;
+    const p = ev && ev.properties;
+    const status = p && p.status && typeof p.status === 'object' ? p.status : {};
+    const retryNotice = type === 'session.status' && status.type === 'retry';
+    const progress = type === 'session.diff' || type === 'todo.updated' || type === 'session.compacted'
+      || (!retryNotice && out.length > 0);
+    if (progress) { retrySince = 0; retryStalled = false; }
+    return retryDeadline(out);
+  }
+
+  function pollRetryDeadline() {
+    return retryDeadline([]);
+  }
+
+  function retryActive() {
+    return Boolean(retrySince && !retryStalled);
+  }
+
   /** diff 窗口超时兜底：挂账的 file_edit 直发（old='' 诚实内容卡——R391 既有降级分支）。 */
   function flushPending() {
     const out = [...pendingEdits.values()];
@@ -339,7 +352,7 @@ export function makeTranslator(opts = {}) {
     retrySince = 0; retryStalled = false;   // stopping 的终态不过翻译器，新模型会话不得继承旧 retry 段
   }
 
-  return { ctx, translate, flushPending, resetRound };
+  return { ctx, translate, flushPending, resetRound, pollRetryDeadline, retryActive };
 }
 
 /** 把 AgentEvent 贴上前端 sessionId（⛔ 在这里造 id——id 归 prompt 命令）。 */
@@ -517,7 +530,7 @@ export function normalizeOpencodePermissionMode(value) {
  */
 const MCP_REQUEST_TIMEOUT_MS = 660000;
 
-const COMPACT_AGENT_PROMPT = 'You are Verilog Visualizer Agent. Use the connected editor tools to inspect Verilog projects, compile diagrams, edit sandboxes, simulate, and debug. Discover ids with verilog-visualizer_tools_list; inspect schemas and gate preflight with verilog-visualizer_tools_describe; execute with verilog-visualizer_tools_call ({tool,args}). Never invent tool names. Use project-relative paths, inspect every result, preserve user work, and report failures without claiming success.';
+const COMPACT_AGENT_PROMPT = 'You are Verilog Visualizer Agent. Use the connected editor tools to inspect Verilog projects, compile diagrams, edit sandboxes, simulate, and debug. When exact tool ids and argument contracts are already supplied, call them directly. Only when they are absent, discover ids with verilog-visualizer_tools_list and inspect schemas and gate preflight with verilog-visualizer_tools_describe; execute with verilog-visualizer_tools_call ({tool,args}). Never invent tool names. Use project-relative paths, inspect every result, preserve user work, and report failures without claiming success.';
 
 /** spawn 用的 opencode 配置（注入 OPENCODE_CONFIG_CONTENT；形状纪律见计划 §1.5）。 */
 export function buildOpencodeConfig({ cwd, nodeBin, mcpBridge, mcpPipe, allowShell, permissionMode = 'default', model = '', apiKey = '', baseUrl = '' }) {
@@ -680,9 +693,8 @@ async function* readSse(body) {
  *  都不算轮的进展（retry 长跑静默的「收得了」靠它抓——§12.2 修了「看得见」，这里修「收得了」）。 */
 export function isProgressEvent(type) {
   const t = String(type ?? '');
-  return t.startsWith('message.') || t.startsWith('permission.') || t.startsWith('todo.')
-    || t === 'session.diff' || t === 'session.idle' || t === 'session.error'
-    || t === 'session.compacted' || t === 'session.created' || t === 'session.updated' || t === 'session.deleted';
+  return t === 'message.part.updated' || t.startsWith('permission.') || t.startsWith('todo.')
+    || t === 'session.diff' || t === 'session.idle' || t === 'session.error' || t === 'session.compacted';
 }
 
 function parseArgs(argv) {
@@ -1175,6 +1187,7 @@ async function main() {
   const finishRun = (run) => {
     if (!run || activeRun !== run || run.phase === 'done') return;
     run.phase = 'done';
+    run.hostApprovalWaits.clear();
     activeRun = null;
     busy = false;
     if (run.stopTimer) { clearInterval(run.stopTimer); run.stopTimer = null; }
@@ -1207,7 +1220,15 @@ async function main() {
         if (run.phase === 'preparing' || run.phase === 'prepared') continue;
         if (run.phase === 'stopping') {
           // 中止后只认本轮 server 终态；迟到 text/tool/permission 一律不转，避免贴到下一轮。
-          if (ev && (ev.type === 'session.idle' || ev.type === 'session.error')) finishRun(run);
+          if (ev && (ev.type === 'session.idle' || ev.type === 'session.error')) {
+            const terminal = tr.translate(ev).find((out) => out.type === 'done' || out.type === 'error');
+            if (terminal) emit(tagSession({
+              ...terminal,
+              ...(run.ocSessionId ? { ocSessionId: run.ocSessionId } : {}),
+              ...(run.localThreadId ? { localThreadId: run.localThreadId } : {}),
+            }, run.sessionId));
+            finishRun(run);
+          }
           continue;
         }
         if (isProgressEvent(ev && ev.type)) lastProgressAt = Date.now();   // 看门狗拨表（心跳/状态帧不拨）
@@ -1251,27 +1272,47 @@ async function main() {
     // 拒绝并上屏）＋桥 mcp-server.cjs::APPROVAL_WINDOW_MS（600s）＋本档刚抬的 opencode 帽（660s）
     // ——三颗都比这颗看门狗宽，正是为了让人有点数的时间。所以这颗只管拨表：卡一结算
     // （permission-settled）名册空出来，静默判死照旧恢复，⛔ 无声 hang。
-    if (run.pendingPermissions && run.pendingPermissions.size > 0) { lastProgressAt = Date.now(); return; }
+    if ((run.pendingPermissions && run.pendingPermissions.size > 0)
+      || (run.hostApprovalWaits && run.hostApprovalWaits.size > 0)) {
+      lastProgressAt = Date.now();
+      return;
+    }
+    const retryTerminal = tr.pollRetryDeadline();
+    if (retryTerminal.length > 0) {
+      for (const out of retryTerminal) {
+        emit(tagSession({
+          ...out,
+          ...(run.ocSessionId ? { ocSessionId: run.ocSessionId } : {}),
+          ...(run.localThreadId ? { localThreadId: run.localThreadId } : {}),
+        }, run.sessionId));
+        finishRun(run);
+      }
+      lastProgressAt = Date.now();
+      void post(ocSessionUrl(run.ocSessionId, '/abort')).catch(() => {});
+      return;
+    }
+    // retry 段已有独立 5 分钟截止，不能被 120 秒通用看门狗抢先 stopping。
+    if (tr.retryActive()) return;
     if (Date.now() - lastProgressAt >= STALL_MS) {
       if (!beginRunStop(run)) return;
       lastProgressAt = Date.now();
       emit(tagSession({
-        type: 'error',
-        message: `这轮 ${Math.round(STALL_MS / 1000)} 秒没有进展（最后在：重试/忙等族——上面若有 ⚠ 行就是它；已请求中止，待 server 收尾后可再发话、可换模型、可停止）`,
+        type: 'text',
+        text: `这轮 ${Math.round(STALL_MS / 1000)} 秒没有进展（最后在：重试/忙等族——上面若有 ⚠ 行就是它；已请求中止，待 server 收尾后可再发话、可换模型、可停止）`,
       }, run.sessionId));
       void (async () => {
         try {
           await post(ocSessionUrl(run.ocSessionId, '/abort'));
         } catch (e) {
           if (activeRun === run && run.phase === 'stopping') {
-            emit(tagSession({ type: 'error', message: redact(`watchdog 中止失败：${e.message ?? e}（server 尚未收尾，暂不能发下一轮）`) }, run.sessionId));
+            emit(tagSession({ type: 'text', text: redact(`watchdog 中止失败：${e.message ?? e}（server 尚未收尾，暂不能发下一轮）`) }, run.sessionId));
           }
         }
         try {
           await rejectPendingPermissions({ post, baseUrl, sessionId: run.ocSessionId, pending: run.pendingPermissions });
         } catch (e) {
           if (activeRun === run && run.phase === 'stopping') {
-            emit(tagSession({ type: 'error', message: redact(`watchdog 权限收尸失败：${e.message ?? e}`) }, run.sessionId));
+            emit(tagSession({ type: 'text', text: redact(`watchdog 权限收尸失败：${e.message ?? e}`) }, run.sessionId));
           }
         }
       })();
@@ -1301,6 +1342,16 @@ async function main() {
 
     let abortRun = null;
     let abortTerminal = null;
+    if (cmd.cmd === 'host-approval-wait') {
+      const run = activeRun;
+      const sessionId = String(cmd.sessionId ?? '').trim();
+      const waitId = String(cmd.waitId ?? '').trim();
+      if (!run || run.phase !== 'running' || run.sessionId !== sessionId
+        || !waitId || typeof cmd.active !== 'boolean') return;
+      if (cmd.active) run.hostApprovalWaits.add(waitId);
+      else run.hostApprovalWaits.delete(waitId);
+      return;
+    }
     if (cmd.cmd === 'abort') {
       const target = String(cmd.sessionId ?? '');
       const run = activeRun;
@@ -1368,7 +1419,8 @@ async function main() {
           const run = {
             sessionId, localThreadId, controller: new AbortController(), phase: 'preparing',
             ocSessionId: '', userMessageCount: 0, resumed: false, historyNote: '',
-            pendingPermissions: new Set(), stopRequested: false, promptStarted: false,
+            pendingPermissions: new Set(), hostApprovalWaits: new Set(),
+            stopRequested: false, promptStarted: false,
             stopWaiters: new Set(), stopTimer: null,
           };
           prepareRun = run;

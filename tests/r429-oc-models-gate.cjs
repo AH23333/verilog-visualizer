@@ -7,18 +7,18 @@
 // 纯逻辑（parseProviderRoster/isModelErrorName/session.error 打标）已由 vitest
 // opencodeBridge.test.ts 钉死，本闸量「名册/错误到屏到点」。
 //
-//  [1] 名册空起手（sidecarUp:false）⇒ datalist **0 颗**（反向臂：硬编码六颗在这格当场红）
-//      ⇒ pushAgentModels 推 3 颗 ⇒ datalist 3 颗，顺序照推来（已接/默认靠前），
-//      未接的标「未接」、server 默认标「server 默认」＋补握 invoke agent_oc_models 落账
-//  [2] 再推 modelsError ⇒ datalist 清空（新推送整份替换）＋名册失败行上屏（含原句，⛔ 静默空）
+//  [1] 名册空起手（sidecarUp:false）⇒ 模型菜单 **0 项**（反向臂：硬编码六颗在这格当场红）
+//      ⇒ pushAgentModels 推 3 颗 ⇒ 菜单 3 项，顺序照推来（已接/默认靠前），
+//      未接的标「未接」并禁用、server 默认标「默认」＋补握 invoke agent_oc_models 落账
+//  [2] 再推 modelsError ⇒ 菜单清空（新推送整份替换）＋菜单内失败行上屏（含原句，⛔ 静默空）
 //  [3] 推 error(context:'model') ⇒ 出路行上屏（原句＋「换回默认」钮带 defaultModel）
-//      ⇒ 点钮 ⇒ agentConfig 末位 {backend:'opencode', config:{}}（清回＝解析序落默认）
+//      ⇒ 点钮 ⇒ agentConfig 末位 {backend:'opencode', config:{model:null}}（显式清空＝落内嵌默认）
 //      ＋出路行消失＋回执笔记上屏
 //  [4] 推无 context 的 error ⇒ 出路行**不**出现（⛔ 乱亮钮——反向臂之二）
 //  [5] 全程无 pageerror、无 4xx/5xx（favicon 豁免随 _ui 口径）
 //
 // 反向自证杠杆（摘掉必须红）：
-//  · 摘掉 AIPanel datalist 的 roster.models map ⇒ [1] 红（推了也没选项）；
+//  · 摘掉 AIPanel 模型菜单的 roster.models map ⇒ [1] 红（推了也没选项）；
 //  · 摘掉 AIPanel 的 op:'agentModels' 订阅 ⇒ [1]/[2] 红（推送不进 state）；
 //  · 摘掉 AIPanel 的 modelErr 订阅 ⇒ [3] 红（出路行不亮）；
 //  · 摘掉假宿主的 agent_oc_models 桩 ⇒ [1] 红（补握没落账——hist 断言抓）；
@@ -73,32 +73,35 @@ const ROSTER = [
       },
     });
     await UI.boot(page, APP_URL, { marker: 'a.card' });
-    await page.waitForSelector('[data-workbench-ai-panel] [data-workbench-ai-model]', { timeout: 15000 });
+    await page.waitForSelector('[data-workbench-ai-panel] [data-workbench-ai-model-picker]', { timeout: 15000 });
 
     // ── [1] 空起手（反向臂）⇒ 推送后 3 颗照序上屏＋标记照念＋补握落账 ─────────
     await page.waitForFunction(() => window.__vvHost.hist.invokes.some((i) => i.cmd === 'agent_oc_models'), { timeout: 6000 }).catch(() => { });
-    const empty0 = await page.evaluate(() => document.querySelectorAll('datalist#vv-oc-models option').length);
+    const empty0 = await page.evaluate(() => document.querySelectorAll('[data-vv-agent-menu] [role="option"]').length);
     await page.evaluate((roster) => window.__vvHost.pushAgentModels({ models: roster, defaultModel: 'opencode/deepseek-v4.1-flash-free', modelsError: '' }), ROSTER);
-    await page.waitForFunction(() => document.querySelectorAll('datalist#vv-oc-models option').length === 3, { timeout: 6000 }).catch(() => { });
+    await page.click('[data-workbench-ai-model-picker]');
+    await page.waitForFunction(() => document.querySelectorAll('[data-vv-agent-menu] [role="option"]').length === 3, { timeout: 6000 }).catch(() => { });
     const s1 = await page.evaluate(() => ({
-      opts: [...document.querySelectorAll('datalist#vv-oc-models option')].map((o) => ({ v: o.value, t: o.textContent || '' })),
+      opts: [...document.querySelectorAll('[data-vv-agent-menu] [role="option"]')].map((o) => ({ t: o.textContent || '', disabled: o.getAttribute('aria-disabled') === 'true' })),
       shook: window.__vvHost.hist.invokes.some((i) => i.cmd === 'agent_oc_models'),
     }));
-    const orderOk = s1.opts.map((o) => o.v).join(',') === ROSTER.map((m) => m.id).join(',');
-    const marksOk = /未接|not connected/.test(s1.opts[2]?.t || '') && /server 默认|server default/.test(s1.opts[0]?.t || '') && !/未接|not connected/.test(s1.opts[1]?.t || '');
+    const orderOk = ROSTER.every((m, i) => s1.opts[i]?.t.startsWith(m.label));
+    const marksOk = s1.opts[2]?.disabled && /未接|not connected/.test(s1.opts[2]?.t || '') && /默认|default/.test(s1.opts[0]?.t || '') && !s1.opts[1]?.disabled && !/未接|not connected/.test(s1.opts[1]?.t || '');
     if (empty0 === 0 && s1.opts.length === 3 && orderOk && marksOk && s1.shook) {
       ok('[1] 空起手（无硬编码）⇒ 推送 3 颗照序上屏＋未接/默认标记＋补握落账');
     } else bad('[1] 名册现读上屏', JSON.stringify({ empty0, ...s1 }).slice(0, 300));
 
     // ── [2] modelsError：整份替换＋失败原句上屏（⛔ 静默空名册） ──────────────
     await page.evaluate(() => window.__vvHost.pushAgentModels({ models: [], defaultModel: 'opencode/deepseek-v4.1-flash-free', modelsError: 'GET /provider 失败：boom' }));
-    await page.waitForFunction(() => !!document.querySelector('[data-workbench-ai-model-roster-error]'), { timeout: 6000 }).catch(() => { });
+    await page.waitForFunction(() => document.querySelectorAll('[data-vv-agent-menu] [role="option"]').length === 0, { timeout: 6000 });
+    if (!await page.$('[data-vv-agent-menu]')) await page.click('[data-workbench-ai-model-picker]');
+    await page.waitForFunction(() => document.querySelectorAll('[data-vv-agent-menu] [role="option"]').length === 0 && (document.querySelector('[data-workbench-ai-composer-controls] [role="alert"]')?.textContent || '').includes('boom'), { timeout: 6000 }).catch(() => { });
     const s2 = await page.evaluate(() => ({
-      n: document.querySelectorAll('datalist#vv-oc-models option').length,
-      err: document.querySelector('[data-workbench-ai-model-roster-error]')?.textContent || '',
+      n: document.querySelectorAll('[data-vv-agent-menu] [role="option"]').length,
+      err: document.querySelector('[data-workbench-ai-composer-controls] [role="alert"]')?.textContent || '',
     }));
     if (s2.n === 0 && s2.err.includes('boom')) {
-      ok('[2] 名册失败⇒datalist 清空＋原句上屏', s2.err.slice(0, 60));
+      ok('[2] 名册失败⇒菜单清空＋原句上屏', s2.err.slice(0, 60));
     } else bad('[2] 名册失败面', JSON.stringify(s2).slice(0, 240));
 
     // ── [3] 模型族错误：出路行＋一键换回默认（configure 清回＝解析序落默认） ─────
@@ -110,15 +113,15 @@ const ROSTER = [
     }));
     const btnOk = /换回默认|Switch back/.test(s3a.btn) && s3a.btn.includes('opencode/deepseek-v4.1-flash-free');
     if (s3a.row.includes('ProviderAuthError') && btnOk) {
-      // 点下去：configure 清回空（下一轮 sidecar 解析序落内嵌默认）＋行消失＋回执笔记
+      // 点下去：configure 显式 model:null（下一轮 sidecar 解析序落内嵌默认）＋行消失＋回执笔记
       await page.click('[data-workbench-ai-model-revert]');
       await page.waitForFunction(() => !document.querySelector('[data-workbench-ai-model-revert]'), { timeout: 6000 }).catch(() => { });
       const s3b = await page.evaluate(() => ({
         last: (window.__vvHost.hist.agentConfigs || []).slice(-1)[0] || null,
         rowGone: !document.querySelector('[data-workbench-ai-model-revert]'),
       }));
-      if (s3b.last && s3b.last.backend === 'opencode' && s3b.last.config && Object.keys(s3b.last.config).length === 0 && s3b.rowGone) {
-        ok('[3] 模型族错误⇒出路行（原句＋默认模型钮）⇒一键清回 configure＋行消失');
+      if (s3b.last && s3b.last.backend === 'opencode' && s3b.last.config && s3b.last.config.model === null && s3b.rowGone) {
+        ok('[3] 模型族错误⇒出路行（原句＋默认模型钮）⇒一键显式清回 configure＋行消失');
       } else bad('[3] 一键换回默认的调用面', JSON.stringify(s3b).slice(0, 240));
     } else bad('[3] 出路行', JSON.stringify(s3a).slice(0, 240));
 

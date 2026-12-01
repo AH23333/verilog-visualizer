@@ -450,12 +450,24 @@ describe('opencode sidecar 翻译层（Agent 地基线·批①）', () => {
     expect(Number.isInteger(approvalWindowMs) && approvalWindowMs > 0).toBe(true);
     expect((withBridge.mcp as any)['verilog-visualizer'].timeout).toBeGreaterThan(approvalWindowMs);
     expect(withBridge.agent).toBeDefined();
+    expect(withBridge.agent!.build.prompt).toContain('When exact tool ids and argument contracts are already supplied, call them directly.');
+    expect(withBridge.agent!.build.prompt).toContain('Only when they are absent');
+    expect(withBridge.agent!.build.prompt).not.toContain('Discover ids with');
     expect(withBridge.agent!.build.prompt).toContain('verilog-visualizer_tools_list');
     expect(withBridge.agent!.build.prompt.length).toBeLessThan(1000);
     expect(Object.values(withBridge.agent!.build.tools)).toEqual(Array(11).fill(false));
     const bare = buildOpencodeConfig({ cwd: 'D:/proj', nodeBin: 'node', mcpBridge: '' });
     expect('mcp' in bare).toBe(false); // 桥缺席＝配置里不挂（⛔ 挂个死路径＝server 启动报错还找不到北）
     expect('agent' in bare).toBe(false); // 没动态桥时保留原生工具，⛔ 把唯一操作面也关掉
+  });
+
+  it('P101 真机闸隔离 OpenCode 用户级配置，外部 MCP 不得混入验收', () => {
+    const gate = fs.readFileSync(path.resolve(__dirname, '..', '..', 'tests', 'p101-ai-closure-real-gate.cjs'), 'utf8');
+    for (const key of ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'OPENCODE_TEST_HOME', 'OPENCODE_TEST_MANAGED_CONFIG_DIR', 'OPENCODE_DISABLE_PROJECT_CONFIG']) {
+      expect(gate).toContain(key);
+    }
+    expect(gate).toMatch(/for \(const dbg of \['VV_OC_DEBUG', 'VV_OPENCODE_MODEL'\]\)/);
+    expect(gate).not.toMatch(/for \(const dbg of \[[^\]]*OPENCODE_TEST_HOME/);
   });
 
   it('buildOpencodeConfig：完全访问只放开工程内 edit/write，shell 与外部权限不连带放宽', () => {
@@ -872,11 +884,17 @@ describe('resetRound 清 diff 缓存（审查线 P2-4：跨轮⛔ 张冠李戴�
 });
 
 describe('isProgressEvent（审查线 P2-5②：busy 看门狗的进展判定）', () => {
-  it('心跳/session.status 不拨表（只证明连接活着）；消息/工具/diff/终态族拨表', () => {
-    for (const t of ['server.heartbeat', 'session.status', 'server.connected', 'plugin.added', 'catalog.updated', 'integration.updated']) {
+  it('心跳/状态/消息元数据不拨表；消息 part/工具/diff/终态族拨表', () => {
+    for (const t of [
+      'server.heartbeat', 'session.status', 'server.connected', 'plugin.added', 'catalog.updated',
+      'integration.updated', 'message.updated', 'message.removed', 'session.created', 'session.updated', 'session.deleted',
+    ]) {
       expect(isProgressEvent(t), t).toBe(false);
     }
-    for (const t of ['session.diff', 'session.idle', 'session.error', 'session.compacted', 'session.updated', 'permission.updated', 'permission.replied', 'todo.updated']) {
+    for (const t of [
+      'message.part.updated', 'session.diff', 'session.idle', 'session.error', 'session.compacted',
+      'permission.updated', 'permission.asked', 'permission.replied', 'todo.updated',
+    ]) {
       expect(isProgressEvent(t), t).toBe(true);
     }
   });
@@ -910,36 +928,75 @@ describe('session.status 翻译（深度实测补：retry 照实念，⛔ 静默
       .toBe('text');
   });
 
-  it('块三 retry 封顶闸（2026-11-07 zen 429「余额不足」实锤）：连续 retry 超帽且零进展 ⇒ 判死一颗（⛔ 鬼影永转圈）', () => {
+  it('块三 retry 封顶闸：连续 retry 超帽且零真实进展 ⇒ 判死一颗；元数据与 busy 不续命', () => {
     let clock = 1000;
     const tr = makeTranslator({ now: () => clock, retryStallMs: 300_000 });
     const retry = (att: number) => tr.translate({ type: 'session.status', properties: { status: { type: 'retry', attempt: att, message: '余额不足' } } });
     const beat = () => tr.translate({ type: 'server.heartbeat', properties: {} });
-    // retry 起点立表；帽内的心跳不判死（retry 非终态照旧）
     expect(retry(1)[0].type).toBe('text');
     clock += 299_000;
     expect(beat()).toEqual([]);
-    // 超帽 ⇒ 判死一颗（人话：按死处理、不是还在跑）
     clock += 2_000;
     const dead = beat();
     expect(dead.length).toBe(1);
     expect(dead[0].type).toBe('error');
     expect(dead[0].message).toContain('按死处理，不是还在跑');
-    // 判死只发一颗（⛔ 每心跳一颗＝刷屏）
     expect(beat()).toEqual([]);
-    // 进展（真文本 delta）清段：retry 再来＝新段重新计
+
+    tr.resetRound();
+    expect(retry(1)[0].type).toBe('text');
     clock += 100_000;
     tr.translate({ type: 'message.updated', properties: { info: { id: 'm1', role: 'assistant' } } });
-    tr.translate({ type: 'message.part.updated', properties: { part: { id: 'p1', messageID: 'm1', type: 'text', text: '缓过来了' }, delta: '缓' } });
-    clock += 100_000;
-    expect(retry(2)[0].type).toBe('text');   // 新 retry 段起点（⛔ 拿旧段超帽判）
-    clock += 100_000;
-    expect(beat()).toEqual([]);              // 新段帽内不判死
-    // busy（真状态，非噪声）也是进展：retry 段里 busy 一拍＝段清
-    expect(retry(3)[0].type).toBe('text');
+    tr.translate({ type: 'message.removed', properties: { messageID: 'm-old' } });
+    tr.translate({ type: 'session.updated', properties: { info: { id: 'oc-1' } } });
     tr.translate({ type: 'session.status', properties: { status: { type: 'busy' } } });
-    clock += 400_000;
-    expect(beat()).toEqual([]);              // busy 清过段 ⇒ 超帽也不判死
+    tr.translate({ type: 'message.part.updated', properties: { part: { id: 'r1', messageID: 'm1', type: 'reasoning', text: '不可见推理' } } });
+    clock += 200_001;
+    expect(beat().some((ev) => ev.type === 'error'), '元数据/忙碌状态/不可见 part 都不能清 retry 段').toBe(true);
+
+    tr.resetRound();
+    expect(retry(1)[0].type).toBe('text');
+    clock += 100_000;
+    tr.translate({ type: 'message.updated', properties: { info: { id: 'm2', role: 'assistant' } } });
+    tr.translate({ type: 'message.part.updated', properties: { part: { id: 'p2', messageID: 'm2', type: 'text', text: '缓过来了' }, delta: '缓' } });
+    clock += 100_000;
+    expect(retry(2)[0].type).toBe('text');
+    clock += 100_000;
+    expect(beat()).toEqual([]);
+  });
+
+  it('retry 截止由时钟驱动：后续完全没有 SSE 也能只收一次终态 error', () => {
+    let clock = 1000;
+    const tr = makeTranslator({ now: () => clock, retryStallMs: 300_000 });
+    tr.translate({ type: 'session.status', properties: { status: { type: 'retry', attempt: 3, message: 'Provider is overloaded' } } });
+    clock += 300_001;
+    const dead = tr.pollRetryDeadline();
+    expect(dead).toHaveLength(1);
+    expect(dead[0].type).toBe('error');
+    expect(dead[0].message).toContain('按死处理，不是还在跑');
+    expect(tr.pollRetryDeadline()).toEqual([]);
+  });
+
+  it('真实工具进展清 retry 段；pending 输入与重复 running 不冒充新进展', () => {
+    let clock = 1000;
+    const tr = makeTranslator({ now: () => clock, retryStallMs: 300_000 });
+    const retry = () => tr.translate({ type: 'session.status', properties: { status: { type: 'retry', attempt: 1, message: 'overloaded' } } });
+    const part = (status: string) => tr.translate({
+      type: 'message.part.updated',
+      properties: { part: { id: 'tool-1', type: 'tool', callID: 'call-1', tool: 'bash', state: { status, input: { command: 'pwd' } } } },
+    });
+    retry();
+    clock += 200_000;
+    expect(part('pending')).toEqual([]);
+    expect(part('running')[0].type).toBe('tool_use');
+    expect(part('running')).toEqual([]);
+    clock += 100_001;
+    expect(tr.pollRetryDeadline(), 'running 已清过段；后续 pending/重复 running 不另立旧段').toEqual([]);
+    retry();
+    clock += 200_000;
+    expect(part('completed')[0]).toMatchObject({ type: 'shell', exitCode: 0 });
+    clock += 100_001;
+    expect(tr.pollRetryDeadline()).toEqual([]);
   });
 });
 
@@ -2442,12 +2499,16 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       await delay(40);
       expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true),
         'server idle 前不得把“已请求停止”误报成“已停止”').toBe(false);
+      expect(h.events.some((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a'),
+        'server idle 前不得提前发终态').toBe(false);
 
       h.inject(roundText(a.ocSessionId!, 'late-before-idle', 'late-before'));
       h.prepare('front-b', 'new');
       await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-b' && String(ev.message).includes('上一轮还没结束'), 'server 收尾前不解锁');
       h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-a', 'idle 后的真实终态');
       await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'idle 后 abort-ack');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a')).toHaveLength(1);
 
       const b = await prepareReady(h, 'front-b', 'new');
       h.prompt('front-b', b.ocSessionId!, 'B');
@@ -2480,7 +2541,9 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       await delay(40);
       expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toBe(false);
       h.inject(roundError(a.ocSessionId!, 'aborted by server'));
+      await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-a' && String(ev.message).includes('aborted by server'), 'error 后的真实终态');
       await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'error 后 abort-ack');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a')).toHaveLength(1);
       await prepareReady(h, 'front-b', 'new');
     } finally {
       await h.cleanup();
@@ -2507,7 +2570,9 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       await delay(40);
       expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toBe(false);
       h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-a', '重试等 idle 后的真实终态');
       await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, '重试等 idle 后 abort-ack');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a')).toHaveLength(1);
       expect(h.events.filter((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toHaveLength(1);
       await prepareReady(h, 'front-b', 'new');
     } finally {
@@ -2527,7 +2592,9 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.setClock(ABORT_TERMINAL_TIMEOUT_MS);
       await h.waitEvent((ev) => ev.type === 'abort-failed' && ev.sessionId === 'front-a', 'abort-failed');
       h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-a', '超时后迟到 idle 的真实终态');
       await delay(60);
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a')).toHaveLength(1);
       expect(h.events.some((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true)).toBe(false);
       await prepareReady(h, 'front-b', 'new');
     } finally {
@@ -2548,10 +2615,88 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prepare('front-b', 'new');
       await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-b' && String(ev.message).includes('上一轮还没结束'), 'server 收尾前不解锁');
       h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-a', 'idle 后在途 prompt 的真实终态');
       await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-a' && ev.stopped === true, 'idle 后在途 prompt abort-ack');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a')).toHaveLength(1);
       await prepareReady(h, 'front-b', 'new');
     } finally {
       h.releasePrompt();
+      await h.cleanup();
+    }
+  });
+
+  it('宿主审批等待按会话与 waitId 豁免看门狗，结束一颗不解锁另一颗', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-hitl', 'new');
+      h.prompt('front-hitl', a.ocSessionId!, '要宿主审批的一轮');
+      await waitFor(() => h.state.prompts.length === 1, 'prompt 到达 server');
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-hitl', waitId: 'wait-a', active: true });
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-hitl', waitId: 'wait-b', active: true });
+      h.send({ cmd: 'host-approval-wait', sessionId: 'other-run', waitId: 'wait-wrong', active: true });
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-hitl', waitId: '', active: true });
+      await delay(60);
+
+      h.setClock(120_000);
+      await delay(60);
+      h.setClock(240_000);
+      await delay(60);
+      expect(h.state.aborts, '宿主审批等人手期间⛔ abort').toEqual([]);
+      expect(h.events.some((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展')), '宿主审批等人手期间⛔ 判死').toBe(false);
+
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-hitl', waitId: 'wait-a', active: false });
+      await delay(60);
+      h.setClock(360_000);
+      await delay(60);
+      h.send({ cmd: 'host-approval-wait', sessionId: 'other-run', waitId: 'wait-b', active: false });
+      h.setClock(480_000);
+      await delay(60);
+      expect(h.state.aborts, '另一颗宿主审批仍在等时⛔ abort').toEqual([]);
+
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-hitl', waitId: 'wait-b', active: false });
+      h.setClock(600_000);
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-hitl' && String(ev.text).includes('120 秒没有进展'), '宿主审批全部结束后的静默判死');
+      await waitFor(() => h.state.aborts.includes(`/session/${a.ocSessionId}/abort`), '宿主审批全部结束后恢复 abort');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('已结束旧轮的宿主审批信号不能豁免新一轮看门狗', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const old = await prepareReady(h, 'front-old', 'new');
+      h.prompt('front-old', old.ocSessionId!, '旧轮');
+      await waitFor(() => h.state.prompts.length === 1, '旧轮 prompt 到达');
+      h.inject(roundIdle(old.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-old', '旧轮真实终态');
+
+      const next = await prepareReady(h, 'front-next', 'new');
+      h.prompt('front-next', next.ocSessionId!, '新一轮');
+      await waitFor(() => h.state.prompts.length === 2, '新一轮 prompt 到达');
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-old', waitId: 'late-old', active: true });
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-next', waitId: '', active: true });
+      h.setClock(120_000);
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-next' && String(ev.text).includes('120 秒没有进展'), '旧轮迟到信号⛔ 豁免新一轮');
+      await waitFor(() => h.state.aborts.includes(`/session/${next.ocSessionId}/abort`), '新一轮看门狗照旧 abort');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('人工 Stop 不被宿主审批等待豁免', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-stop', 'new');
+      h.prompt('front-stop', a.ocSessionId!, '等待中人工停止');
+      await waitFor(() => h.state.prompts.length === 1, 'prompt 到达');
+      h.send({ cmd: 'host-approval-wait', sessionId: 'front-stop', waitId: 'wait-stop', active: true });
+      await delay(60);
+      h.send({ cmd: 'abort', sessionId: 'front-stop' });
+      await waitFor(() => h.state.aborts.includes(`/session/${a.ocSessionId}/abort`), '人工 Stop 照旧 abort');
+      h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-stop' && ev.stopped === true, '人工 Stop 真实终态后收口');
+    } finally {
       await h.cleanup();
     }
   });
@@ -2576,13 +2721,13 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       await delay(60);
       h.setClock(240_000);
       await delay(60);
-      expect(h.events.filter((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展')), '等人手期间⛔ 判死').toHaveLength(0);
+      expect(h.events.filter((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展')), '等人手期间⛔ 判死').toHaveLength(0);
       expect(h.state.aborts, '等人手期间⛔ abort 在途请求').toEqual([]);
 
       await h.send({ cmd: 'permission', permissionId: 'perm-hitl', response: 'once', ocSessionId: a.ocSessionId });
       await waitFor(() => h.state.permissionReplies.some((r) => r.path.includes('perm-hitl')), '用户点头落到 server');
       h.setClock(360_000);
-      await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-hitl' && String(ev.message).includes('120 秒没有进展'), '答完之后静默判死恢复');
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-hitl' && String(ev.text).includes('120 秒没有进展'), '答完之后静默判死提示');
       await waitFor(() => h.state.aborts.includes(`/session/${a.ocSessionId}/abort`), '恢复后真的去 abort');
     } finally {
       await h.cleanup();
@@ -2596,11 +2741,87 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prompt('front-a', a.ocSessionId!, 'A');
       await waitFor(() => h.state.prompts.length === 1, 'A prompt 到达');
       h.setClock(120_000);
-      await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-a' && String(ev.message).includes('120 秒没有进展'), 'watchdog error');
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-a' && String(ev.text).includes('120 秒没有进展'), 'watchdog 提示');
       await waitFor(() => h.state.aborts.includes(`/session/${a.ocSessionId}/abort`), 'watchdog abort 路径');
+      expect(h.events.some((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a'), 'watchdog 提示不是终态').toBe(false);
       h.inject(roundIdle(a.ocSessionId!));
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-a', 'watchdog 后的 server 终态');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-a')).toHaveLength(1);
       await delay(40);
       await prepareReady(h, 'front-b', 'new');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('供应商持续重试即使夹带元数据与 busy，也会按时钟收束一次并放行下一轮', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-retry', 'new');
+      h.prompt('front-retry', a.ocSessionId!, '持续重试的一轮');
+      await waitFor(() => h.state.prompts.length === 1, 'prompt 到达');
+      h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'retry', attempt: 1, message: 'Provider is overloaded' } } });
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-retry' && String(ev.text).includes('provider 重试中'), 'retry 上屏');
+      h.setClock(119_000);
+      h.inject({ type: 'message.updated', properties: { sessionID: a.ocSessionId, info: { id: 'm-retry', role: 'assistant' } } });
+      h.inject({ type: 'session.updated', properties: { sessionID: a.ocSessionId, info: { id: a.ocSessionId } } });
+      h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'busy' } } });
+      h.inject({ type: 'message.part.updated', properties: { sessionID: a.ocSessionId, part: { id: 'r-retry', messageID: 'm-retry', type: 'reasoning', text: '不可见' } } });
+      await delay(40);
+      h.setClock(300_001);
+      const dead = await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-retry' && String(ev.message).includes('provider 重试超过'), '静默 retry 截止终态');
+      expect(String(dead.message)).toContain('按死处理，不是还在跑');
+      await delay(60);
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-retry')).toHaveLength(1);
+      await prepareReady(h, 'front-after-retry', 'new');
+      await waitFor(() => h.state.requests.filter((r) => r.method === 'POST' && r.path === '/session').length >= 2, '终态后下一轮可创建');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('retry 纯静默先越过 120 秒通用看门狗，再由 retry 截止收束', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-retry-silent', 'new');
+      h.prompt('front-retry-silent', a.ocSessionId!, '完全静默的重试');
+      await waitFor(() => h.state.prompts.length === 1, 'prompt 到达');
+      h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'retry', attempt: 1, message: 'Provider is overloaded' } } });
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-retry-silent' && String(ev.text).includes('provider 重试中'), 'retry 上屏');
+      h.setClock(120_001);
+      await delay(60);
+      expect(h.events.some((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展')), '活跃 retry 不能被通用看门狗抢先 stopping').toBe(false);
+      expect(h.state.aborts, '通用看门狗不得抢先 abort 活跃 retry').toEqual([]);
+      h.setClock(300_001);
+      const dead = await h.waitEvent((ev) => ev.type === 'error' && ev.sessionId === 'front-retry-silent' && String(ev.message).includes('provider 重试超过'), '纯静默 retry 截止终态');
+      expect(String(dead.message)).toContain('按死处理，不是还在跑');
+      await waitFor(() => h.state.aborts.includes(`/session/${a.ocSessionId}/abort`), 'retry 截止后 best-effort abort');
+      await prepareReady(h, 'front-after-silent-retry', 'new');
+    } finally {
+      await h.cleanup();
+    }
+  });
+
+  it('retry 截止轮询不越过挂起审批；人工答完后重新计段', async () => {
+    const h = await startSidecarHarness();
+    try {
+      const a = await prepareReady(h, 'front-retry-approval', 'new');
+      h.prompt('front-retry-approval', a.ocSessionId!, '重试后要审批');
+      await waitFor(() => h.state.prompts.length === 1, 'prompt 到达');
+      h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'retry', attempt: 1, message: 'overloaded' } } });
+      await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('provider 重试中'), 'retry 上屏');
+      h.inject(roundApproval(a.ocSessionId!, 'perm-retry'));
+      await h.waitEvent((ev) => ev.type === 'approval' && ev.approvalId === 'perm-retry', '审批卡上屏');
+      h.setClock(600_000);
+      await delay(60);
+      expect(h.events.some((ev) => ev.type === 'error' && String(ev.message).includes('provider 重试超过')), '等人手期间⛔ retry 判死').toBe(false);
+      expect(h.state.aborts).toEqual([]);
+      await h.send({ cmd: 'permission', permissionId: 'perm-retry', response: 'once', ocSessionId: a.ocSessionId });
+      await waitFor(() => h.state.permissionReplies.some((r) => r.path.includes('perm-retry')), '人工答落到 server');
+      h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'retry', attempt: 2, message: 'still overloaded' } } });
+      await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('第 2 次'), '答完后新 retry 段');
+      h.setClock(900_001);
+      await h.waitEvent((ev) => ev.type === 'error' && String(ev.message).includes('provider 重试超过'), '答完后 retry 重新计时');
     } finally {
       await h.cleanup();
     }
