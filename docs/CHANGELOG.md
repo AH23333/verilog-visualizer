@@ -9,6 +9,13 @@
 
 ---
 
+## [R656] — 2026-12-01
+
+- **起手与选题**：HEAD `34c092c`（R655 交账）・续令「再挖」→ R654 遗留未决项清算：跨档同 module 名的「compile 报错＝诚实脸」豁免当时是**判断**，本批实证升格。
+- **论证链（定罪零・豁免成立）**：①`files` Map 键＝**档路径维**（L126 set(name.toLowerCase)），合成品名带 `.{inst}.v` 后缀＝档级不可能撞✓；②前闸 verilog.ts L246 `declared` Set 吞名维＝**静默放行**（真闸在下游）；③下游＝yosys2digitaljs core L1196 纯 `read_verilog` **⛔ 旗标**→ yosys 官方文档（0.39 help 原文）钉默认语义＝**existing 非 blackbox 重定义＝ERROR**（blackbox 才被覆写＝良性方向・本仓合成产物与用户 .v 皆带内容＝全落 ERROR 臂）＝设计炸＝fullLog 上屏＝诚实脸✓；④Rust 壳 grep 零 read_verilog 臂＝桌面编译仍走渲染侧 WASM（r164 在册）＝单壳无需双修。
+- **通道字据（在册⛔ 复用）**：npm `yosys` 包 node 壳 `callMain` 被 startup `FS.mkdir('/hostcwd')` EEXIST 炸（INIT_OK/WRITE_OK/⛔ callMain・探针 `.tmpbuild/r656-probe{,2,3}.mjs`）＝node 直证通道瘸，本批以官方文档＋包源码双口对账收口。
+- **验证**：零产品码改动免全量链（基线 335 册 4023/4023 在账）。
+
 ## [R655] — 2026-12-01
 
 - **起手与选题**：HEAD `bc3cd73`（R654 交账）・窗口续令 → JSON.parse 异常面：src+shared 生产臂 71 颗逐源定级（外文本盘读/localStorage 自产/进程回读/ stringify 回灌四族）。
