@@ -99,7 +99,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
     try {
       const live = await legs.read(path);
       const chk = assertLiveMatches(live, baselineRef.current);
-      if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
+      if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（不会拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
       await legs.write(path, next);
       baselineRef.current = next;
       setNote('');
@@ -132,7 +132,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
     try {
       const live = await legs.read(path);
       const chk = assertLiveMatches(live, baselineRef.current);
-      if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
+      if (!chk.ok) { setNote(t('这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（不会拿旧内容盖掉更新的改动）。', { a: chk.a, b: chk.b })); return; }
       await legs.del(path);
       setNote('');
       setDiscarded(new Set(hunks.map((h) => h.index)));

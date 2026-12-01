@@ -3,7 +3,7 @@
 export const EN: Record<string, string> = {
   // ===== 画布工具条（CanvasToolbar） =====
   '继续运行': 'Resume',
-  '暂停仿真（定格当前波形，R103）': 'Pause simulation (freeze the current waveform)',
+  '暂停仿真（定格当前波形）': 'Pause simulation (freeze the current waveform)',
   '切换命名信号的实时波形': 'Toggle live waveform of named signals',
   '切换输入开关面板': 'Toggle input switch panel',
   '把当前电路落成工作区里的一颗新 .djs，进行自由二次编辑': 'Save the current circuit as a new .djs in the workspace for free editing',
@@ -661,7 +661,7 @@ export const EN: Record<string, string> = {
   '绑定表没写成：这一版绑定记录没能落盘——你画的还在画布上，那条提示条也不会自己消失。': 'The binding table could not be written: this set of binding records never reached the disk — your canvas is untouched, and that notice bar will not dismiss itself.',
   '这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。': 'This binding could not be written: the canvas is still using it, but it never reached the disk — reopen this document and it will be gone.',
   // R299／#192：绑定那张表的落点从此上屏（宿主交回的路径此前被整颗丢掉）・"这份文档还没落到盘上"那一支也不再哑巴
-  '这条绑定只在眼前这一回有效：这份文档还没落到盘上，⛔ 有表可写——重开就会丢。': 'This binding only lasts for this session: the document is not on disk yet, so there is no table to write to — reopen it and the binding is gone.',
+  '这条绑定只在眼前这一回有效：这份文档还没落到盘上，没有绑定表可写——重开就会丢。': 'This binding only lasts for this session: the document is not on disk yet, so there is no table to write to — reopen it and the binding is gone.',
   '这条绑定写进了：{table}': 'This binding was written to: {table}',
   '知道了': 'Got it',
   '建议先放输入、输出，再从左侧选择逻辑门；点击部件即可放到画布。': 'Start with input and output ports, then pick logic gates from the parts panel. Click a part to place it on the canvas.',
@@ -1143,7 +1143,7 @@ export const EN: Record<string, string> = {
   '写回失败：{msg}': 'Failed to write back: {msg}',
   '这一版基于旧内容，没有覆盖磁盘上的新修改；画布已回到当前文件。': 'This edit was based on older content, so it did not overwrite newer changes on disk; the canvas has been restored to the current file.',
   '删档失败：{msg}': 'Failed to delete the file: {msg}',
-  '这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（⛔ 拿旧内容盖掉更新的改动）。': 'This file was changed again after the AI wrote it ({a} bytes on disk ⇄ {b} bytes from the AI write) — hunk discard is disabled; check the current state first (we will NOT overwrite newer changes with stale content).',
+  '这份文件在 AI 写入之后又被改过了（盘上 {a} 字节 ⇄ AI 写后 {b} 字节）——逐块丢弃已停用，请先确认现状再动手（不会拿旧内容盖掉更新的改动）。': 'This file was changed again after the AI wrote it ({a} bytes on disk ⇄ {b} bytes from the AI write) — hunk discard is disabled; check the current state first (stale content will never overwrite newer changes).',
 
   // ===== 回退网消费端（SnapshotDialog／DocApp「上一版」，R289／#191） =====
   '上一版': 'Previous version',
@@ -1871,7 +1871,7 @@ export const EN: Record<string, string> = {
   '测试进程没答话': 'The test process did not answer',
   '密钥': 'Key',
   '已设（留空提交＝不动；清空请点右侧「清除」）': 'Set (submitting blank keeps it; use “Clear” on the right to remove)',
-  'sk-…（保存到系统安全凭据存储，⛔ 写工程）': 'sk-… (saved to the system credential store, never to the project)',
+  'sk-…（保存到系统安全凭据，不写入工程）': 'sk-… (saved to the system credential store, never written into the project)',
   '清除': 'Clear',
   '授权档案读不出（按默认策略运行）': 'grants file unreadable (default policy in effect)',
   '授权档案在场': 'grants file present',

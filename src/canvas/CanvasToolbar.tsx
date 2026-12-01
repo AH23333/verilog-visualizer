@@ -99,7 +99,7 @@ export default function CanvasToolbar({
       <button
         onClick={onTogglePause}
         data-testid="sim-pause-toggle"
-        title={simPaused ? t('继续运行') : t('暂停仿真（定格当前波形，R103）')}
+        title={simPaused ? t('继续运行') : t('暂停仿真（定格当前波形）')}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 5,
           padding: '4px 10px', border: '1px solid var(--border)',
