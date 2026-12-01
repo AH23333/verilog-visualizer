@@ -1,4 +1,4 @@
-﻿// 前端英文表（中文原文即键；缺项由 tests/unit/i18n.test.ts 的完备性闸当场红）。
+// 前端英文表（中文原文即键；缺项由 tests/unit/i18n.test.ts 的完备性闸当场红）。
 // 用词口径（I18N_DESIGN §五）：VS Code 官方用词优先；电路术语用业界通名；⛔ 拼音。
 export const EN: Record<string, string> = {
   // ===== 画布工具条（CanvasToolbar） =====
@@ -1935,6 +1935,12 @@ export const EN: Record<string, string> = {
   '使用指南': 'Getting Started',
   '打开 README': 'Open README',
   '关于': 'About',
+  '检查更新': 'Check for Updates',
+  '正在检查更新…': 'Checking for updates…',
+  '发现新版本 {v}——已在浏览器打开下载页。': 'A new version {v} is available — the download page is open in your browser.',
+  '发现新版本 {v}——下载页：{u}': 'A new version {v} is available — download page: {u}',
+  '已是最新版本（{v}）。': 'You are on the latest version ({v}).',
+  '更新通道没接通（离线或 GitHub 不可达）——当前版本 {v}。': 'The update channel is unreachable (offline or GitHub down) — you are on {v}.',
   '全部': 'All',
   'Verilog Visualizer {v} —— Verilog 学习与电路可视化工作台（桌面壳）。': 'Verilog Visualizer {v} — the Verilog learning & circuit visualization workbench (desktop shell).',
   '电路过大（{n} 颗器件）——构建需数十秒以上，已拦。请折叠子电路或减小设计规模。': 'Circuit too large ({n} devices) — building it would freeze the window for tens of seconds, so it was blocked. Collapse subcircuits or reduce the design size.',

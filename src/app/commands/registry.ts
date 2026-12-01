@@ -176,6 +176,7 @@ export interface CommandContext {
   openGettingStarted?(): void;
   openReadme?(): void;
   showAbout?(): void;
+  checkUpdate?(): void;
 }
 
 /** TitleBar 菜单归属（R466／用户验收⑤：文件/查看之外扩「终端」「帮助」两颗——项全由名册派生）。 */

@@ -73,8 +73,7 @@ Agent/MCP 三颗脚本（mock-agent.mjs／mcp-server.cjs／opencode-agent.mjs）
 Node.js/对应 CLI**——mock 也要 `node`（`VV_NODE` 环境变量可指定绝对路径，缺省找 PATH）；
 面板里「可用性」行会如实显示哪颗后端跑得动，缺依赖不会静默坏。
 
-**升**：当前**无应用内自动更新**（见 §5 R-1）——用户升级＝到 Release 页下载新包覆盖安装
-（NSIS/MSI 都认旧版，设置与工程数据保留）。版本号可在「设置→关于」或安装包文件名读。
+**升**：**帮助 ▸ 检查更新**（v0.2.0 后批上线）＝应用内对账 GitHub Releases：有新料上屏一句并开下载页，已是最新/没接通两臂分说。自动静默升级当前仍无（见 §5 R-1）——装新版＝到 Release 页下载新包覆盖安装（NSIS/MSI 都认旧版，设置与工程数据保留）。版本号可在「设置→关于」或「检查更新」回执或安装包文件名读。
 
 ## 5. 已知缺口与交接清单
 
@@ -82,7 +81,7 @@ Node.js/对应 CLI**——mock 也要 `node`（`VV_NODE` 环境变量可指定�
 
 | # | 缺口 | 影响 | 该改哪（交接给 Rust/前端线） |
 |---|---|---|---|
-| R-1 | **无自动更新** | 用户只能手工下载覆盖安装；发新版触达率低 | `src-tauri/Cargo.toml` 加 `tauri-plugin-updater`；`main.rs`/`lib.rs` 注册插件；`capabilities/` 加 `updater:default`；`tauri.conf.json` 配 `plugins.updater.endpoints`（GitHub Release 的 latest.json）＋`pubkey`；release.yml 加 `TAURI_SIGNING_PRIVATE_KEY`/`_PASSWORD` secrets 并上传 latest.json；前端加「检查更新」入口。Tauri v2 官方文档 §Updater 全链可走通。 |
+| R-1 | **无自动升级（指路已落）** | 「帮助 ▸ 检查更新」已上线（v0.2.0 后·R664）：应用内对账 GitHub Releases，有新料开下载页——但安装仍需用户手动下包覆盖装 | 版本检＋指路＝`src/lib/updateCheck.ts`＋`IdeShell.checkUpdate`（纯函数五格单测在册）。**自动静默升级**仍缺：`src-tauri/Cargo.toml` 加 `tauri-plugin-updater`；`main.rs`/`lib.rs` 注册插件；`capabilities/` 加 `updater:default`；`tauri.conf.json` 配 `plugins.updater.endpoints`（GitHub Release 的 latest.json）＋`pubkey`；release.yml 加 `TAURI_SIGNING_PRIVATE_KEY`/`_PASSWORD` secrets 并上传 latest.json。前置＝发布密钥与 CI secrets 落地。Tauri v2 官方文档 §Updater 全链可走通。 |
 | R-2 | **安装包无代码签名** | SmartScreen「未知发布者」警告，企业策略严格的机器装不上 | 需购 OV/EV 证书；打包侧在 `bundle.windows` 配 `signCommand`（signtool 调用）；CI 走 secrets。⛔ 自签证书（与用户自制的假安全无差）。 |
 | R-3 | **Agent 后端依赖系统 Node.js** | 无 Node 的机器上 Agent 面板全不可用（UI 如实显示，非静默坏） | **已裁决（2026-11-08 发布线）：不随包。** 读数：node.exe x64 单文件 ~80 MiB，NSIS 压缩后安装包 +25~30 MiB（现包 8.77 MiB＝×3.5~4 倍）；换来的只是 **mock 演示后端**开箱可用——真后端（claude/aider/opencode）各有自己的 CLI 依赖（node/python/独立二进制），随包 node 救不了它们。代价侧还有随包运行时的安全补丁责任。维持现状：面板可用性行如实亮「哪颗跑得动」，前置依赖写在本档 §4。若要推翻裁决，重新打开的理由只有一个：mock 被升级成「离线演示模式」产品卖点。 |
 | R-4 | **docs/CHANGELOG.md 全挂 Unreleased** | 首发版前无版本段可读 | 首次发版执行 §2 第②步时归并即可，非缺陷。 |

@@ -407,6 +407,13 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'help', order: 20, separatorBefore: true },
     run: (ctx) => ctx.showAbout?.(),
   },
+  {
+    id: 'help.checkUpdate',
+    title: () => t('检查更新'),
+    category: () => t('帮助'),
+    menu: { group: 'help', order: 21 },
+    run: (ctx) => ctx.checkUpdate?.(),
+  },
   // ── 工作台内部件（palette 不列自身；键位真绑走全局处理器）──
   {
     id: 'workbench.paletteCommands',

@@ -9,6 +9,7 @@ import { useDragDropManager, useDrop } from 'react-dnd';
 import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
+import { checkForUpdates } from '../lib/updateCheck';
 import CanvasApp from '../canvas/CanvasApp';
 import CommandPalette, { type PaletteItem, type PaletteMode } from './CommandPalette';
 import { requestCanvasCmd, type CanvasCmd } from './ideBus';   // R401／I4   // R381：命令面板＋文件快开（cmdk）
@@ -519,7 +520,7 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
       });
       const hit = lookupDefinition(idx, ctx.module)[0];
       if (!hit) return null;
-      let ports: readonly string[] | null = null;
+      let ports: readonly string[] | null;
       try {
         ports = portsOfModuleDecl((await bridgeReadSource(hit.path)).content, ctx.module);
       } catch { return null; }   // 读不出＝诚实不显示（⛔ 拿旧快照装新）
@@ -2650,6 +2651,22 @@ export default function IdeShell() {
     openGettingStarted: () => requestIdeOpen({ kind: 'src', path: 'docs/GETTING_STARTED.md' }),
     openReadme: () => requestIdeOpen({ kind: 'src', path: 'README.md' }),
     showAbout: () => showNotice(t('Verilog Visualizer {v} —— Verilog 学习与电路可视化工作台（桌面壳）。', { v: APP_VERSION }), { severity: 'info' }),
+    // 检查更新：GitHub Releases 通道版本对账——新料上屏＋浏览器开下载页；离线/不可达走 error 臂说真话
+    //（⛔ 把「没接通」报成「已是最新」）。升级动作本体仍是下载新包覆盖装（安装器无静默自替换）。
+    checkUpdate: async () => {
+      showNotice(t('正在检查更新…'), { severity: 'info' });
+      const res = await checkForUpdates(APP_VERSION);
+      if (res.state === 'newer') {
+        const win = window.open(res.url, '_blank', 'noopener');
+        showNotice(win
+          ? t('发现新版本 {v}——已在浏览器打开下载页。', { v: res.latest })
+          : t('发现新版本 {v}——下载页：{u}', { v: res.latest, u: res.url }), { severity: 'info' });
+      } else if (res.state === 'latest') {
+        showNotice(t('已是最新版本（{v}）。', { v: APP_VERSION }), { severity: 'info' });
+      } else {
+        showNotice(t('更新通道没接通（离线或 GitHub 不可达）——当前版本 {v}。', { v: APP_VERSION }), { severity: 'warn' });
+      }
+    },
     // 批次 C1：搜索视图两路（view.search 走 toggle＝收起/切档；search.focus 走 open＝开＋聚焦）。
     toggleSearchView,
     openSearchView,
