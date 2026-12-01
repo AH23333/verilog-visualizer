@@ -217,7 +217,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         let guard = 0;
         for (;;) {
           drainRef.dirty = false;
-          let hasData = false;
+          let hasData: boolean;
           try {
             const r = await bridgeTermRead(id, seqRef.current, termTokenGet(id) ?? '');
             // R458 / zcode-found 01-P1-1：切 tab 后 attach() 已把 seqRef 归零、

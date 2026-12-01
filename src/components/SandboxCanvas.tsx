@@ -535,7 +535,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (!nv) throw new Error('input vector cannot be written');
       c.set('outputSignals', { ...sigs, out: nv });
     } catch (e) {
-      throw new Error(`Unable to set sandbox input "${id}": ${String((e as Error)?.message || e)}`);
+      throw new Error(`Unable to set sandbox input "${id}": ${String((e as Error)?.message || e)}`, { cause: e });
     }
   };
   const ioHost = useMemo<SandboxIOHost>(() => ({
@@ -670,7 +670,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const onMove = (ev: MouseEvent) => {
       const w = Math.min(500, Math.max(180, startW + (ev.clientX - startX)));
       setSidebarW(w);
-      try { localStorage.setItem('verilog-viz-sandbox-w', String(w)); } catch {}
+      try { localStorage.setItem('verilog-viz-sandbox-w', String(w)); } catch { /* best-effort：失败不阻断主流程 */ }
     };
     const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
     document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
@@ -1025,7 +1025,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const digitaljs = (window as any).digitaljs;
     setSelectionRef.current([]);
     try {
-      [...paper.model.getCells()].forEach((c: any) => { try { c.remove(); } catch {} });
+      [...paper.model.getCells()].forEach((c: any) => { try { c.remove(); } catch { /* best-effort：失败不阻断主流程 */ } });
       // R468（r18[8]）：undo/redo 的 rebuild 必须 faithful——快照逐字节还原（内部 id 不漂，
       // commit 快照比对才认得出"没变"），开档路径（loadCells 其他消费方）不受影响。
       // F9（loomy-found 卷三）：高频路径 ⛔ toast（undo/redo 一步一弹＝刷屏）——丢属性进控制台。
@@ -1067,7 +1067,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       const paper = paperRef.current;
       const same = paper ? paper.model.getCells().filter((x: any) => x.get('type') === type).length : 1;
       const prefix = type === 'Input' ? 'in' : 'out';
-      try { cell.set('net', `${prefix}${same}`); } catch {}
+      try { cell.set('net', `${prefix}${same}`); } catch { /* best-effort：失败不阻断主流程 */ }
     }
     if (cell) {
       setSelectionRef.current([cell.id]);
@@ -1097,7 +1097,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (PORT_TYPES.includes(type)) {
       const same = paper.model.getCells().filter((x: any) => x.get('type') === type).length;
       const prefix = type === 'Input' ? 'in' : 'out';
-      try { cell.set('net', `${prefix}${same}`); } catch {}
+      try { cell.set('net', `${prefix}${same}`); } catch { /* best-effort：失败不阻断主流程 */ }
     }
     setSelectionRef.current([cell.id]);
     commitRef.current();
@@ -1112,7 +1112,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (!ids.length) return;
     for (const id of ids) {
       const c = paper.model.getCell(id);
-      if (c) { try { c.remove(); } catch {} }
+      if (c) { try { c.remove(); } catch { /* best-effort：失败不阻断主流程 */ } }
     }
     setSelectionRef.current([]);
     scheduleDrcRef.current();
@@ -1140,7 +1140,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const newIds: string[] = [];
     for (const c of clip.cells) {
       const pos = c.position || { x: 50, y: 50 };
-      let cell: any = null;
+      let cell: any;
       if (c.type === 'Subcircuit') {
         const Graph = (paper.model as any).constructor;
         const inner = buildInnerGraph(digitaljs, Graph, c.subcircuitGraph, paper.model._display3vl);
@@ -1153,7 +1153,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         try {
           const ports = cell.get('ports');
           if (ports) cell.set('ports', { ...ports });
-        } catch {}
+        } catch { /* best-effort：失败不阻断主流程 */ }
       } else {
         // R11.1：构造期参数必须在构造时给（事后 set 会被 digitaljs 的
         // _unsupportedPropChanges 回滚）——clipCellExtra 折 ctorParams 整套
@@ -1164,12 +1164,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (!cell) continue;
       // R11.1：构造期参数已在上面 spawnCell 的 extra 里整套传入（事后 set 会被 digitaljs
       // 的 _unsupportedPropChanges 回滚）；这里只恢复运行时可 set 的字段＋镜像重挂。
-      try { if (c.bits != null) cell.set('bits', c.bits); } catch {}
-      try { if (c.net != null) cell.set('net', c.net); } catch {}
-      try { if (c.label != null) cell.set('label', c.label); } catch {}
-      try { if (c.propagation != null) cell.set('propagation', c.propagation); } catch {}
-      try { if (c.order != null) cell.set('order', c.order); } catch {}
-      try { if (c.angle) cell.set('angle', c.angle); } catch {}
+      try { if (c.bits != null) cell.set('bits', c.bits); } catch { /* best-effort：失败不阻断主流程 */ }
+      try { if (c.net != null) cell.set('net', c.net); } catch { /* best-effort：失败不阻断主流程 */ }
+      try { if (c.label != null) cell.set('label', c.label); } catch { /* best-effort：失败不阻断主流程 */ }
+      try { if (c.propagation != null) cell.set('propagation', c.propagation); } catch { /* best-effort：失败不阻断主流程 */ }
+      try { if (c.order != null) cell.set('order', c.order); } catch { /* best-effort：失败不阻断主流程 */ }
+      try { if (c.angle) cell.set('angle', c.angle); } catch { /* best-effort：失败不阻断主流程 */ }
       // 镜像态恢复：mirror 是器件本地轴语义（R113），粘贴后必须重挂 applyMirror
       // （loadCells 同款路径——函数不序列化，载入/重建后必须重挂）。
       if (c.mirror && (c.mirror.h || c.mirror.v)) {
@@ -1331,7 +1331,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       else if (mode === 'top') ny = p.y + (minY - b.y);
       else if (mode === 'bottom') ny = p.y + (maxY - (b.y + b.height));
       else if (mode === 'vcenter') ny = p.y + (cy - (b.y + b.height / 2));
-      try { c.set('position', { x: snapVal(nx), y: snapVal(ny) }); } catch {}
+      try { c.set('position', { x: snapVal(nx), y: snapVal(ny) }); } catch { /* best-effort：失败不阻断主流程 */ }
     });
     commitRef.current();
   }, [snapVal]);
@@ -1371,7 +1371,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       const c = paper.model.getCell(id);
       if (!c || c.isLink()) continue;
       const p = c.position();
-      try { c.set('position', { x: snapVal(p.x + dx), y: snapVal(p.y + dy) }); } catch {}
+      try { c.set('position', { x: snapVal(p.x + dx), y: snapVal(p.y + dy) }); } catch { /* best-effort：失败不阻断主流程 */ }
     }
   }, [snapVal]);
 
@@ -1392,7 +1392,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const zoomToFit = useCallback(() => {
     const paper = paperRef.current;
     if (!paper) return;
-    try { paper.scaleContentToFit({ padding: 40, maxScale: 1.5, minScale: 0.3 }); } catch {}
+    try { paper.scaleContentToFit({ padding: 40, maxScale: 1.5, minScale: 0.3 }); } catch { /* best-effort：失败不阻断主流程 */ }
   }, []);
 
   const bringToFront = useCallback((front: boolean) => {
@@ -1401,7 +1401,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     for (const id of selectionRef.current) {
       const c = paper.model.getCell(id);
       if (!c) continue;
-      try { front ? c.toFront() : c.toBack(); } catch {}
+      try { front ? c.toFront() : c.toBack(); } catch { /* best-effort：失败不阻断主流程 */ }
     }
     // R541·C7（18 号档）：z 序是序列化面（serialize 带 z）——旧形改完不 commit ⇒
     // 层序变更不入撤销栈也不落盘，重开/undo 层序回潮。commit 按快照比对去重，
@@ -1414,7 +1414,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (!paper) return;
     const cell = paper.model.getCell(id);
     if (!cell) return;
-    try { cell.set(prop, value); } catch {}
+    try { cell.set(prop, value); } catch { /* best-effort：失败不阻断主流程 */ }
     scheduleDrcRef.current();
     commitRef.current();
   }, []);
@@ -1459,8 +1459,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       size: old.get('size'), mirror: old.get('mirror'),
     };
     // 先摘掉连线再删器件：Wire.remove() 会把目标端口清成 x，避免残留电平
-    try { paper.model.getConnectedLinks(old).forEach((l: any) => l.remove()); } catch {}
-    try { old.remove(); } catch {}
+    try { paper.model.getConnectedLinks(old).forEach((l: any) => l.remove()); } catch { /* best-effort：失败不阻断主流程 */ }
+    try { old.remove(); } catch { /* best-effort：失败不阻断主流程 */ }
     const cell = spawnCell(type, pos.x, pos.y, String(snapshot.id), merged);
     if (!cell) {
       // R521（G6·失败回灌）：重建炸在 spawn（构造参数被 spawnCell 拒/类型不在注册表）——
@@ -1470,7 +1470,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       try { paper.model.addCell(old); } catch { /* ignore */ }
       for (const spec of linkSpecs) {
         if (!spec.otherId || !spec.port) continue;
-        let ok = true;
+        let ok: boolean;
         try { ok = !!old.getPort?.(spec.port); } catch { ok = false; }
         if (!ok) continue;
         try {
@@ -1497,7 +1497,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     for (const spec of linkSpecs) {
       if (!spec.otherId || !spec.port) continue;
       // 新器件上不存在该端口（例如组数变少）→ 丢弃这条线
-      let ok = true;
+      let ok: boolean;
       try { ok = !!cell.getPort?.(spec.port); } catch { ok = false; }
       if (!ok) continue;
       try {
@@ -1827,7 +1827,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       .forEach(el => el.remove());
 
     if (circuitRef.current) {
-      try { circuitRef.current.stop(); } catch {}
+      try { circuitRef.current.stop(); } catch { /* best-effort：失败不阻断主流程 */ }
       paperRef.current?.remove();
     }
 
@@ -2715,7 +2715,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
           sandboxStore.save(activeFile.id, JSON.stringify(serializePaper(paper)));
         }
       } catch { /* ignore */ }
-      try { circuit.stop(); } catch {}
+      try { circuit.stop(); } catch { /* best-effort：失败不阻断主流程 */ }
       partSourceRef.current = null;   // ⑫：本格自管源同源清空（identity 纪律同 unregister）
       // R541·C10（18 号档）：window 级调试钩随画布卸载置空——旧形卸载后仍指向已
       // remove() 的 paper ＝QC 探针假读数（01 号档 #20 __vvTermProbe 同族，这次补上清理）。
@@ -2797,7 +2797,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const handleReset = () => {
     const live = paperRef.current ? serializePaper(paperRef.current) : null;
     pendingResetJsonRef.current = live ? JSON.stringify(live) : (activeFile?.graphJson ?? null);
-    try { circuitRef.current?.stop(); } catch {}
+    try { circuitRef.current?.stop(); } catch { /* best-effort：失败不阻断主流程 */ }
     setResetNonce(n => n + 1);
   };
 
@@ -2808,7 +2808,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     simManualToggleRef.current = true;      // X25：从这一刻起这张画布的运行态归用户，晚到的配置⛔ 再插手
     runningRef.current = next;
     setRunning(next);
-    try { if (next) c.start(); else c.stop(); } catch {}
+    try { if (next) c.start(); else c.stop(); } catch { /* best-effort：失败不阻断主流程 */ }
   };
 
   const clearSelectionForExport = useCallback(() => setSelectionRef.current([]), []);
@@ -3004,7 +3004,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       try {
         const ports = sub.get('ports');
         if (ports) sub.set('ports', { ...ports });
-      } catch {}
+      } catch { /* best-effort：失败不阻断主流程 */ }
       setSelectionRef.current([sub.id]);
       commitRef.current();
       // M4：用部件即自动写绑定配置（本次解析当场显式化）

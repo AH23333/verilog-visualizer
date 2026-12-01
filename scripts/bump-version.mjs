@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * 版本号同步（发布线）：桌面壳三处（根 package.json / src-tauri/Cargo.toml / src-tauri/tauri.conf.json）
- * 必须同升同降——三处此前各自手改，漂移没有任何拦网（versionSync.test.ts 是那把尺，本脚本是那支笔）。
+ * 版本号同步（发布线）：桌面壳四处（根 package.json / src-tauri/Cargo.toml / src-tauri/Cargo.lock /
+ * src-tauri/tauri.conf.json）必须同升同降——三处此前各自手改，漂移没有任何拦网（versionSync.test.ts
+ * 是那把尺，本脚本是那支笔）。lock 腿是 R663 首跑红补上的：rust-gate `cargo check --locked`
+ * 拿 Cargo.lock 对账，bump 不写 lock＝必红（首撞实录见 docs/CHANGELOG.md [0.2.0]）。
  *
  * 用法：
  *   node scripts/bump-version.mjs <桌面版本>            # 例：node scripts/bump-version.mjs 0.2.0
@@ -49,6 +51,20 @@ function bumpCargo(next) {
   return { rel, prev, next, changed: true };
 }
 
+/** Cargo.lock：只认 `name = "verilog-visualizer"` 包条目内紧随的 version 行（依赖树的 lock 行⛔ 碰——
+ *  第三方包的 version 由 cargo 解析生成，bump 只改本包一颗）。缺条目＝文件形状变了，报错交人。 */
+function bumpLock(next) {
+  const rel = 'src-tauri/Cargo.lock';
+  const abs = join(REPO, rel);
+  const src = readFileSync(abs, 'utf8');
+  const m = src.match(/\[\[package\]\]\r?\nname = "verilog-visualizer"\r?\nversion = "([^"]+)"/);
+  if (!m) throw new Error(`${rel} 里没有 verilog-visualizer 包条目——文件形状变了，先跑 cargo 再生成`);
+  const prev = m[1];
+  if (prev === next) return { rel, prev, next, changed: false };
+  writeFileSync(abs, src.replace(m[0], m[0].replace(prev, next)));
+  return { rel, prev, next, changed: true };
+}
+
 const args = process.argv.slice(2);
 const extIdx = args.indexOf('--ext');
 const extVersion = extIdx >= 0 ? args[extIdx + 1] : null;
@@ -67,6 +83,7 @@ const results = [];
 if (desktopVersion) {
   results.push(bumpFile('package.json', /"version":\s*"([^"]+)"/, desktopVersion, '根 package.json'));
   results.push(bumpCargo(desktopVersion));
+  results.push(bumpLock(desktopVersion));
   results.push(bumpFile('src-tauri/tauri.conf.json', /"version":\s*"([^"]+)"/, desktopVersion, 'tauri.conf.json'));
 }
 if (extVersion) {

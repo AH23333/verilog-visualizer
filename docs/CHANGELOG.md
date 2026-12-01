@@ -9,6 +9,22 @@
 
 ---
 
+## [R663b] — 2026-12-02
+
+- **CI 首跑三红治理**（v0.2.0 首推后远端实况定罪，三线全红＝两条假红＋一条真债）：
+  1. **release.yml 插值炸点**：版本对账步写的是 `${{ github.ref_name }}`——手滑漏花括号成单括号时 Actions 按字面传给 pwsh，`$github` 是未定义变量＝tag 永远对不上账。补全双括号，本地对形验证通过。
+  2. **Cargo.lock 漂移**（rust-gate `cargo check --locked` 真红）：bump-version.mjs 只写三腿（package.json／Cargo.toml／tauri.conf.json），**lock 腿不存在**——Cargo.toml 0.2.0 vs lock 0.1.0＝--locked 必炸。本批定点改 lock 一颗＋**脚本根治**：bumpLock 第四腿入册（只认 `name = "verilog-visualizer"` 包条目，第三方 lock 行⛔ 碰；四腿现值自检 no-op 通过）。
+  3. **Lint 棘轮现形**（685 warnings > 644 线）：CI 停摆期（11-03 定线以来）的漂移，⛔ 抬线违纪。**机械治理 57 颗回线下**：no-useless-assignment 17（初值全路径必被覆盖＝删初值，definite assignment 由 tsc 0 错背书）、no-empty 34（空 catch 补「best-effort：失败不阻断主流程」意图注释，⛔ 不吞语义）、prefer-const 5（含 subcircuitView 声明即并块）、no-unused-vars 1。另修 errors 7 颗（棘轮只管 warn，但这些是真形）：BOM 正则改 `\uFEFF` 转义 3、throw 补 `{ cause }` 3、控制符护栏 disable-with-reason 1。复数＝**628 ≤ 644・0 errors**（棘轮线不动）。exhaustive-deps 21＋no-explicit-any 604 属历史容忍面，前者挂账专批（⛔ 盲改 deps＝行为变更）。
+- **验证**：串行 vitest **4028/4028・336 文件**（权威轮 r664-vitest5.out）・两壳 tsc 0・lint CI 闸真跑 exit=0。
+
+---
+
+## [R664] — 2026-12-01
+
+- **应用内检查更新**：帮助 ▸ 检查更新——GitHub Releases 通道版本对账（api.github.com 读 tag ⇔ 内置版本号）。有新料：上屏一句＋系统浏览器打开下载页；已是最新与没接通分两臂说实话（离线⛔ 报成没新版）；预发布档 tag 不当新料。纯前端零新依赖（开外链走 webview 系统浏览器行为），版本对账为可注入 fetch 的纯函数（五格单测在册）。
+- **升级语义不变**：本功能＝发现与指路；安装仍是下载新包覆盖装（自动静默升级需 updater 签名链——发布密钥与 CI secrets 未落，挂账不变）。
+
+---
 ## [0.2.0] — 2026-12-01 · 首个正式发布（桌面壳）
 
 - **本版本**：桌面壳首个正式 release。三端版本号（根 package.json／src-tauri/Cargo.toml／src-tauri/tauri.conf.json）由 0.1.0 同升至 0.2.0（version:bump 一笔）；扩展壳版本线独立（现读 0.0.2，本批不动）。

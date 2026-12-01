@@ -58,9 +58,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $tag = "${github.ref_name}".TrimStart('v')
+          $tag = "${{ github.ref_name }}".TrimStart('v')
           $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($tag -ne $conf) { Write-Error "tag ${github.ref_name} 与 tauri.conf.json 版本 $conf 对不上——先 pnpm version:bump 再打 tag"; exit 1 }
+          if ($tag -ne $conf) { Write-Error "tag ${{ github.ref_name }} 与 tauri.conf.json 版本 $conf 对不上——先 pnpm version:bump 再打 tag"; exit 1 }
 
       # 发版命令自带测试腿（pnpm test＋cargo test 红＝⛔ 出货，R232/#165），CI 原样吃那一条
       - name: Build installer (pnpm app:build)

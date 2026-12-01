@@ -395,14 +395,11 @@ export function renderCircuitView(
   try { renameAutoCells(json as any); } catch { /* optional */ }
   mark('postprocess');
   if (opts.autoLayout) stripPositions(json);
-  let circuit: any;
-  let skippedWires = 0;
-  let skippedDevices = 0;
   mark('ctor-begin');
   const built = constructCircuit(digitaljs, foldArithConstants(digitaljs, json));
-  circuit = built.circuit;
-  skippedWires = built.skippedWires;
-  skippedDevices = built.skippedDevices;
+  const circuit = built.circuit;
+  const skippedWires = built.skippedWires;
+  const skippedDevices = built.skippedDevices;
   mark('ctor-done');
   const paper = circuit.displayOn(mount);
   mark('displayOn-done');

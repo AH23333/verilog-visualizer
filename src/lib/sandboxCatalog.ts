@@ -295,7 +295,7 @@ export const SANDBOX_EXAMPLES: { name: string; cells: any[] }[] = [
 // （不是自造的 memdataInit），否则 Mem3vl 全 x 初始化、组合读恒 x。BusGroup 引擎调度
 // 经 headless 双场景验证无罪（r28-headless.cjs）。诊断史见 memory 2026-10-02 第 19 轮。
 // 插入示例的批号计数器（id 后缀：exA_1、exA_2…）
-export let EXAMPLE_SEQ = 0;
+export const EXAMPLE_SEQ = 0;
 
 export interface DrcIssue { linkId: string; msg: string }
 

@@ -368,7 +368,7 @@ async function compileVerilogOnMainThread(
     FS.unlink(scriptFile);
     FS.unlink(jsonFile);
     FS.unlink(netlistFile);
-  } catch {}
+  } catch { /* best-effort：失败不阻断主流程 */ }
 
   return shapeCompileOutputs({ jsonStr, netlistVerilog, fullLog, srcFileMap, synOptsRejected: inputs.synOptsRejected });
 }

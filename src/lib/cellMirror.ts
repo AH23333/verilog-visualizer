@@ -192,7 +192,7 @@ function ensureBase(c: any, paper: any): MirrorBase | null {
   const existing = pget(c, BASE_KEY);
   if (existing && typeof existing === 'object' && existing.groups) return existing as MirrorBase;
 
-  let groups: Record<string, GroupBase> = {};
+  const groups: Record<string, GroupBase> = {};
   try {
     const raw = c.prop('ports/groups') || {};
     for (const g of Object.keys(raw)) {

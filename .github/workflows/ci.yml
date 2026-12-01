@@ -11,6 +11,10 @@
 #
 # warn 棘轮基线：2026-11-03 实测 `pnpm lint`＝644 warnings / 0 errors（tests/ 与 *.cjs 不在 eslint 射程）。
 # --max-warnings=644 只挡"新增 warn"，存量治理每降一档就把数字往下改一格（⛔ 往上抬）。
+# R663b（2026-12-02）：CI 停摆期漂移现形（实测 685>644 首跑红）——机械治理 57 颗（useless-assignment
+# 17／no-empty 34／prefer-const 5／unused-vars 1，零行为改动，definite-assignment 由 tsc 背书）回到
+# 628 ≤ 644，棘轮线不动。残余 604＝@typescript-eslint/no-explicit-any 既定容忍＋exhaustive-deps 21
+# （挂账专批，⛔ 盲改 deps）。
 name: CI
 
 on:

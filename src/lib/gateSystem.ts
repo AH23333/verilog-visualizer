@@ -451,7 +451,7 @@ async function waitLayoutSettled(graph: any, maxMs = 5000): Promise<void> {
   const t0 = performance.now();
   while (performance.now() - t0 < maxMs) {
     await new Promise((r) => setTimeout(r, 100));
-    let cur = '';
+    let cur: string;
     try { cur = snap(); } catch { return; }
     if (cur && cur === prev) return;
     prev = cur;
@@ -516,10 +516,10 @@ async function layoutModuleCells(mod: any, pool: Map<string, any>, name = ''): P
       try { circuit.shutdown?.(); } catch { /* ignore */ }
     }
   };
-  let snap: any = null;
+  let snap: any;
   try {
     snap = await run(flatTable());
-  } catch (e1) {
+  } catch {
     // 退一步：连子模块体都不给（实例按空壳参与布局），至少坐标是算出来的
     try { snap = await run({}); }
     catch (e2) {

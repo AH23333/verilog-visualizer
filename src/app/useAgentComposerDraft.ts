@@ -109,7 +109,7 @@ export async function restoreComposerDraft(
 ): Promise<boolean> {
   const key = composerDraftKey(projectRoot);
   if (!key || !isCurrent() || !isEmpty(currentDraft(composer))) return false;
-  let raw: string | null = null;
+  let raw: string | null;
   try { raw = sessionStorage.getItem(key); } catch { return false; }
   const draft = parseComposerDraft(raw);
   if (!draft || isEmpty(draft) || !isCurrent()) return false;

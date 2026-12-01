@@ -95,6 +95,7 @@ export function normalizeAgentContextRefs(input: unknown): AgentContextRef[] {
     if (typeof rawPath !== 'string' || (kind !== 'file' && kind !== 'dir')) continue;
     const path = rawPath.trim().replace(/\\/g, '/');
     // 根相对＝不打头斜杠（UNC 也在此拒）、无盘符、无父目录段；点段可归一掉。
+    // eslint-disable-next-line no-control-regex -- 判据就是控制字符本身（注入护栏），字符类刻意含 \x00-\x1f
     if (!path || path.startsWith('/') || /^[A-Za-z]:/.test(path) || /[\u0000-\u001f\u007f\u2028\u2029]/.test(path)) continue;
     const segments = path.split('/').filter((segment) => segment !== '' && segment !== '.');
     if (segments.length === 0 || segments.some((segment) => segment === '..')) continue;

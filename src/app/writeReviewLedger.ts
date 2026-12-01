@@ -83,7 +83,7 @@ export function pushWriteReview(raw: unknown, now: number = Date.now()): boolean
 export function reviewKeysOfStdout(stdout: unknown): string[] {
   if (typeof stdout !== 'string' || !stdout.trim()) return [];
   const text = stdout.trim();
-  let parsed: unknown = null;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {

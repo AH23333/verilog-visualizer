@@ -20,7 +20,7 @@ import { HostUnsupported, type HostConfig, type ProjectHost } from './host';
 const nope = (method: string): Promise<never> => Promise.reject(new HostUnsupported(method, 'browser'));
 
 /** 浏览器档的默认配置（R203 起可被 updateConfig 原地改——dev 预览要能演束2 那张设置脸） */
-let browserCfg: HostConfig = {
+const browserCfg: HostConfig = {
   compile: { noFlatten: false, noOpt: false, autoRecompile: true, timeoutMs: 120000 },
   sandbox: {
     gridSize: 16, showGrid: true, snapToGrid: true, wireStyle: 'metro',

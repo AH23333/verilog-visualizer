@@ -282,7 +282,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
   let anonIdx = 0;
   for (const st of stmts) {
     const eqAt = st.findIndex((t) => t.t === '=');
-    let outName = '';
+    let outName: string;
     let exprToks = st;
     if (eqAt >= 0) {
       if (eqAt !== 1 || st[0].t !== 'var') return { error: '赋值左侧必须是单个变量名（如 y = a&b）' };
@@ -476,7 +476,7 @@ export function evalExpr(src: string, env: Record<string, number>): Record<strin
   let anon = 0;
   for (const st of stmts) {
     const eqAt = st.findIndex((t) => t.t === '=');
-    let name = '';
+    let name: string;
     let exprToks = st;
     if (eqAt >= 0) { name = (st[0] as any).name; exprToks = st.slice(2); } else name = `Y${++anon}`;
     const t = parseCore(exprToks, 0, 0);

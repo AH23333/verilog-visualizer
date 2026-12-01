@@ -93,7 +93,7 @@ export function loadCells(
 ) {
   // R643：BOM 剥除（纪律＝jsonc.ts:85 正本＋graph 主闸 R642 同批）——宿主解交回的正文
   // BOM 幸存（fileEncoding.ts 在册），记事本存过的 .djs 在此裸 parse＝开档主通道炸。
-  const saved = JSON.parse(json.replace(/^﻿/, ''));
+  const saved = JSON.parse(json.replace(/^\uFEFF/, ''));
   const Graph = (paper.model as any).constructor;
   const { idMap, dx = 0, dy = 0, scope = '', faithful = false } = opts;
   const mapId = (id: any) => (idMap && id != null && idMap.has(String(id))) ? idMap.get(String(id)) : id;
@@ -130,7 +130,7 @@ export function loadCells(
       const defCells = c.celltype ? resolveDefCells(String(c.celltype), scope) : null;
       // R468：faithful（undo/redo）＝快照真相优先（内部 id 不漂移——见 options 注释）；
       // 开档路径照旧定义优先（R39/R100 改绑即生效语义不动）。
-      let innerSrc = faithful
+      const innerSrc = faithful
         ? (c.subcircuitGraph || c.graph || (defCells?.cells?.length ? defCells : null))
         : ((defCells?.cells?.length ? defCells : null) || c.subcircuitGraph || c.graph);
       const GraphCtor2 = Graph;

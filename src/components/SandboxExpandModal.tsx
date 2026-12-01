@@ -98,7 +98,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
     if (name && resolveDefCells(name, scope)) { setStack(s => [...s, { kind: 'def', name }]); return; }
     const g = subCell.get?.('graph');
     if (g?.getCells?.()?.length) {
-      try { setStack(s => [...s, { kind: 'inline', cells: serializeGraphCells(g) }]); return; } catch {}
+      try { setStack(s => [...s, { kind: 'inline', cells: serializeGraphCells(g) }]); return; } catch { /* best-effort：失败不阻断主流程 */ }
     }
     // 既无绑定定义也无内嵌子图 —— 该子部件是空壳
     setFailMsg(t('该子部件没有可渲染的内部电路（定义已删除或内嵌快照缺失）'));

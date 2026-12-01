@@ -112,7 +112,7 @@ export async function openPeekAtCursor(
   const model = ed.getModel();
   const pos = ed.getPosition();
   if (!model || !pos) return;
-  let lineText = '';
+  let lineText: string;
   try { lineText = model.getLineContent(pos.lineNumber); } catch { return; }
   const w = wordAt(lineText, pos.column);
   if (!w) return;   // 光标处没词＝静默（VS Code 同款——合法位置没东西不是失败）

@@ -522,8 +522,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     if (!el || !circuitJson || !engineReady) return;   // R401：引擎没到＝等，到了本 effect 重跑
 
     if (circuitRef.current) {
-      try { circuitRef.current.stop?.(); } catch {}
-      try { circuitRef.current.shutdown?.(); } catch {}
+      try { circuitRef.current.stop?.(); } catch { /* best-effort：失败不阻断主流程 */ }
+      try { circuitRef.current.shutdown?.(); } catch { /* best-effort：失败不阻断主流程 */ }
       circuitRef.current = null;
       paperRef.current = null;
     }
@@ -556,7 +556,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const id = holder?.getAttribute('model-id');
       const model = id ? paper.model?.getCell?.(id) : null;
       if (!model) { tip.style.display = 'none'; return; }
-      let text = '';
+      let text: string;
       if (typeof (model as any).isLink === 'function' && (model as any).isLink()) {
         const net = model.get('netname');
         const bits = model.get('bits');
@@ -645,8 +645,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           if (el.isLink()) continue;
           const type = el.get('type');
           if (!IO_TYPES.has(type)) {
-            try { el.attr('interactive', false); } catch {}
-            try { el.set('draggable', false); } catch {}
+            try { el.attr('interactive', false); } catch { /* best-effort：失败不阻断主流程 */ }
+            try { el.set('draggable', false); } catch { /* best-effort：失败不阻断主流程 */ }
           }
         }
       } catch { /* cosmetic */ }
@@ -675,7 +675,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
               }
             }
             lk.set('vertices', merged);
-          } catch {}
+          } catch { /* best-effort：失败不阻断主流程 */ }
         }
       } catch { /* cosmetic */ }
 
@@ -972,12 +972,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       for (const t of valueTimers.current) clearInterval(t);
       valueTimers.current = [];
       if (circuitRef.current) {
-        try { circuitRef.current.stop?.(); } catch {}
-        try { circuitRef.current.shutdown?.(); } catch {}
+        try { circuitRef.current.stop?.(); } catch { /* best-effort：失败不阻断主流程 */ }
+        try { circuitRef.current.shutdown?.(); } catch { /* best-effort：失败不阻断主流程 */ }
         circuitRef.current = null;
       }
       if (paperRef.current) {
-        try { paperRef.current.remove?.(); } catch {}
+        try { paperRef.current.remove?.(); } catch { /* best-effort：失败不阻断主流程 */ }
         paperRef.current = null;
       }
     };

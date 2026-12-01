@@ -103,7 +103,7 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
         apiKey: value.apiKey ?? '',
       }, undefined, value.apiKey === null ? { emptyApiKey: 'preserve' } : undefined);
     } catch (error) {
-      throw new Error(validationMessage(error));
+      throw new Error(validationMessage(error), { cause: error });
     }
   }, [agent]);
 
@@ -125,7 +125,7 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
         apiKey: value.apiKey ?? '',
       }, undefined, value.apiKey === null ? { emptyApiKey: 'preserve' } : value.apiKey === '' ? { emptyApiKey: 'clear' } : undefined);
     } catch (error) {
-      throw new Error(validationMessage(error));
+      throw new Error(validationMessage(error), { cause: error });
     }
     await (await getAgentHost()).configure(resolved.backend, resolved.config);
     await refresh();
