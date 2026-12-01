@@ -1,4 +1,5 @@
 import type { IOHost, IOItem } from '../components/IOPanel';
+import { simSettle } from '../lib/simStepOnce';   // R630／#237：驱动走 delta 沉降，⛔ updateGates 整图强刷
 
 export type SandboxBit = 0 | 1;
 /**
@@ -160,14 +161,23 @@ export function setSandboxSimulationInputs(
   if (updated.length === 0) return { updated, inputs: available };
 
   const circuit = requireCircuit(host);
-  if (typeof circuit.updateGates !== 'function') {
+  // R630：驱动换了正芯，闸语改判「能沉降」——_engine.updateGatesNext 或顶层 updateGatesNext
+  //（simSettle 的两条腿），⛔ 再拿 updateGates 当存在性判据（它已不在驱动路上）。
+  const eng: any = (circuit as any)?._engine || circuit;
+  if (typeof eng.updateGatesNext !== 'function' && typeof (circuit as any).updateGatesNext !== 'function') {
     throw observationError('Sandbox simulation cannot update gates');
   }
   for (const change of updated) {
     if (change.value === 0 || change.value === 1) host.ioHost.setInput(change.pin, change.value);
     else host.ioHost.setInputVector(change.pin, change.value);   // R578：多位端口整条写
   }
-  circuit.updateGates();
+  // R630／#237 正案：驱动从 `circuit.updateGates()` 换成 simSettle（delta 沉降）。
+  // 实锤（.tmpbuild/r630t3.out.log t2-identity）：updateGates() 全量强刷会把源头
+  // 向量对象**按引用**灌进下游 1-bit 线（cmp 图 eq 线 sig 与 NumEntry 输出
+  // sameRefAsA:true＝bits 声明 4）⇒ 1-bit 口读出 4 位镜像值、单步/再灌值后
+  // 读数冻结。updateGatesNext 队列只消费事件增量，⛔ 整图改写——与波形面板、
+  // stepOnceOn 同一族驱动。
+  simSettle(circuit, 24);
   host.afterInputsChanged?.();
   return { updated, inputs: host.ioHost.listInputs() };
 }

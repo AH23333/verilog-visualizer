@@ -68,6 +68,7 @@ import {
 import { type DrcIssue, runCanvasDrc, validateConnectionEnds } from '../lib/sandboxDrc';
 import { buildCellMenuItems } from '../lib/sandboxCellMenu';
 import { getWaveChannels, getWaveSample } from '../lib/sandboxWaveBridge';
+import { stepOnceOn } from '../lib/simStepOnce';   // R630：与编译画布同一颗单步正芯
 import {
   snapshotSandboxSimulation, setSandboxSimulationInputs, readSandboxSimulationWave,
   type SandboxIOHost, type SandboxSimObservation, type SandboxSimObservationHost,
@@ -2779,7 +2780,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const handleStep = () => {
     const circuit = circuitRef.current;
     if (!circuit) return;
-    try { circuit.updateGatesNext?.(); } catch {}
+    // R630／#237 副案：旧臂 `circuit.updateGatesNext?.()` 实测**首发即 throw**（引擎
+    // 队列未热）被 `catch {}` 全吞＝「单步」按钮与 sim.step 对沙盒是空炮（幕字据
+    // .tmpbuild/r630t1.out.log：step 后 nets 原样）。换与编译画布同一颗 stepOnceOn：
+    // 无 Clock＝沉降一帧；有 Clock＝拉低→沉降→拉高→沉降（一个上升沿）。
+    stepOnceOn(circuit, paperRef.current?.model.getElements() ?? []);
   };
 
   const handleReset = () => {

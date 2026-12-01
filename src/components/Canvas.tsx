@@ -13,63 +13,9 @@ import { getWaveChannels, getWaveSample } from '../lib/sandboxWaveBridge';
 import { probeSubcircuitAt } from '../lib/canvasProbe';
 import { ensureDigitalJS } from '../lib/globals';
 import { t } from '../i18n';   // R401：引擎失败句过 i18n（完备闸孤儿键当场补使用点）   // R401／I1：文档链过引擎缝（app.html 不带 digitaljs，裸 new 必崩）
-/**
- * 取器件的输出信号向量。digitaljs 把 `outputSignals` 存在 **attributes** 上，
- * 直接读 `cell.outputSignals` 恒为 undefined —— 于是「单步」拨不动时钟、
- * 输入面板的切换按钮点下去 `if (!sig?._bvec) return` 直接返回（表现为「按了没反应」），
- * 面板列出的输入值也永远取不到。这里统一走属性访问器。
- */
-const outSig = (cell: any) => {
-  const o = (cell && (cell.get?.('outputSignals') || cell.outputSignals)) || {};
-  return o.out ?? Object.values(o)[0];
-};
-
-/**
- * 写器件的输出电平。⚠ 不能手写 `_bvec[0]=0; _avec={}`：digitaljs 的 Vector3vl
- * 把 `_avec` 当**「已定义」掩码**用，`_avec={}` 表示 **x（未定）**而不是 0。
- * 实测后果两条：①「单步」把时钟拉成 x，触发器判不到 0→1 上升沿，时序电路
- * 按多少次单步都不走（表现为「按钮没反应」）；②这种半初始化向量连 `String()`
- * 都会抛（digitaljs 内部 toBin 读 undefined）。所以一律用现成向量的构造器
- * `fromBin` 造合法值（与 MemoryViewModal 同一取 ctor 的办法）。
- */
-const setOutBit = (cell: any, one: boolean): boolean => {
-  try {
-    const o = (cell && (cell.get?.('outputSignals') || cell.outputSignals)) || {};
-    const sig = o.out ?? Object.values(o)[0];
-    const C = sig && sig.constructor;
-    if (!C || typeof C.fromBin !== 'function') return false;
-    const bits = Number(cell.get('bits')) || 1;
-    const vec = C.fromBin(one ? '1'.repeat(bits) : '0'.repeat(bits), bits);
-    cell.set('outputSignals', { ...o, out: vec });
-    return true;
-  } catch { return false; }
-};
-
-/** 读器件输出电平（'0' / '1' / 其它＝未定）；向量坏了也不炸。 */
-const readOutBit = (cell: any): string => {
-  try {
-    const s = outSig(cell);
-    return s == null ? 'x' : String(s).replace(/^Vector3vl\s+/, '');
-  } catch { return 'x'; }
-};
-
-/**
- * 沉降：反复推进引擎队列直到当前时间片排空。
- * 一次 updateGatesNext() 只消费一个片，深层组合逻辑（乘法器/加法器树）一轮排不干净，
- * 表现为「走了一个时钟沿但输出一动不动」；这里与 SandboxCanvas 的 flushStaleQueue 同源，
- * 加上片数上限防止死循环。
- */
-const settle = (circuit: any, maxSteps = 24) => {
-  const eng = circuit?._engine || circuit;
-  for (let i = 0; i < maxSteps; i++) {
-    try {
-      if (typeof eng.updateGatesNext !== 'function') { if (i === 0) circuit.updateGatesNext?.(); break; }
-      const peek = eng._pq?.peek?.();
-      if (peek != null && eng._tick != null && peek >= eng._tick) { if (i === 0) eng.updateGatesNext(); break; }
-      eng.updateGatesNext();
-    } catch { break; }
-  }
-};
+// R630：四件 step 正芯（outSig/setOutBit/readOutBit/settle）抽出到 lib/simStepOnce.ts
+// 与沙盒画布共用——本地只留同名别名，⛔ 第二份实现。
+import { simSetOutBit as setOutBit, simReadOutBit as readOutBit, simSettle as settle, stepOnceOn } from '../lib/simStepOnce';
 
 export interface CanvasHandle {
   resetZoom: () => void;
@@ -428,32 +374,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     },
     stepOnce: () => {
       const paper = paperRef.current;
-      const circuit = circuitRef.current as any;
+      const circuit = circuitRef.current;
       if (!paper || !circuit) return;
-      try {
-        // Ensure engine is paused (no auto-running between steps)
-        try { circuit.stop(); } catch {}
-
-        // Find every Clock cell (auto-created by io_ui for clk/clock inputs).
-        const clocks: any[] = [];
-        for (const el of paper.model.getElements()) {
-          if (el.get('type') === 'Clock') clocks.push(el);
-        }
-
-        if (clocks.length === 0) {
-          // Pure combinational: settle one delta-cycle burst.
-          settle(circuit, 24);
-          return;
-        }
-
-        // Sequential: toggle clock, then advance one delta tick.
-        // First, pull clock low and let it settle.
-        for (const clk of clocks) setOutBit(clk, false);
-        settle(circuit, 24);
-        // Then, rising edge — clock goes high.
-        for (const clk of clocks) setOutBit(clk, true);
-        settle(circuit, 24);
-      } catch { /* step is cosmetic */ }
+      // R630：本体住 lib/simStepOnce（与沙盒 simStep 臂同一颗）——停表、Clock 沿、沉降全在同源
+      stepOnceOn(circuit, paper.model.getElements());
     },
     listInputs: () => {
       const paper = paperRef.current;

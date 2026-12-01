@@ -11,6 +11,10 @@ import {
 function makeHost() {
   const inputValues = new Map<string, string>([['a', '0'], ['b', '1']]);
   const updateGates = vi.fn();
+  // R630／#237：驱动换代——sim.setInputs 走 delta 沉降（updateGatesNext 一帧），
+  // ⛔ 整图强刷 updateGates（幕字据 r630t3：它把源头向量按引用灌进 1-bit 线）。
+  // _pq.peek>=_tick＝队列已空＝simSettle 一发射完即 break（断言颗数干净）。
+  const updateGatesNext = vi.fn();
   const afterInputsChanged = vi.fn();
   const host: SandboxSimObservationHost = {
     ioHost: {
@@ -34,7 +38,7 @@ function makeHost() {
       }),
     },
     runningRef: { current: true },
-    circuitRef: { current: { updateGates } },
+    circuitRef: { current: { updateGates, updateGatesNext, _pq: { peek: () => 999 }, _tick: 0 } as any },
     getSpeedMs: vi.fn(() => 40),
     waveGetChannels: vi.fn(() => [
       { name: 'clk', bits: 1 },
@@ -44,13 +48,14 @@ function makeHost() {
     waveGetSample: vi.fn(() => ({ tick: 12, values: { clk: '0', q: '1' } })),
     afterInputsChanged,
   };
-  return { host, updateGates, afterInputsChanged };
+  return { host, updateGates, updateGatesNext, afterInputsChanged };
 }
 
 /** R578 夹具：真机实锤的形状——4 位 NumEntry 端口 `a` ＋ 1 位 `sel`（bitmix.v 那一发）。 */
 function makeWideHost() {
   const inputValues = new Map<string, string>([['a', 'xxxx'], ['sel', '0']]);
   const updateGates = vi.fn();
+  const updateGatesNext = vi.fn();
   const host: SandboxSimObservationHost = {
     ioHost: {
       listInputs: vi.fn(() => [
@@ -64,24 +69,27 @@ function makeWideHost() {
       setInputVector: vi.fn((id: string, vector: string) => { inputValues.set(id, vector); }),
     },
     runningRef: { current: true },
-    circuitRef: { current: { updateGates } },
+    circuitRef: { current: { updateGates, updateGatesNext, _pq: { peek: () => 999 }, _tick: 0 } as any },
     getSpeedMs: vi.fn(() => 40),
     waveGetChannels: vi.fn(() => [{ name: 'a', bits: 4 }, { name: 'y', bits: 4 }]),
     waveGetValues: vi.fn(() => ({ a: '0101', y: '0001' })),
     waveGetSample: vi.fn(() => ({ tick: 1, values: { a: '0101', y: '0001' } })),
   };
-  return { host, updateGates, inputValues };
+  return { host, updateGates, updateGatesNext, inputValues };
 }
 
 describe('sandbox sim observation adapter', () => {
-  it('setInputs writes both 0 and 1, then drives the existing circuit once', () => {
-    const { host, updateGates, afterInputsChanged } = makeHost();
+  it('setInputs writes both 0 and 1, then settles the existing circuit (R630：delta 一帧・⛔ 整图强刷)', () => {
+    const { host, updateGates, updateGatesNext, afterInputsChanged } = makeHost();
 
     const result = setSandboxSimulationInputs(host, { a: 1, b: 0 });
 
     expect(host.ioHost.setInput).toHaveBeenNthCalledWith(1, 'a', 1);
     expect(host.ioHost.setInput).toHaveBeenNthCalledWith(2, 'b', 0);
-    expect(updateGates).toHaveBeenCalledTimes(1);
+    expect(updateGatesNext).toHaveBeenCalledTimes(1);
+    // #237 回归围栏：updateGates（全量强刷）把源头向量按引用灌进下游 1-bit 线——
+    // 修后 setInputs 路上它一颗都不许响。
+    expect(updateGates).not.toHaveBeenCalled();
     expect(afterInputsChanged).toHaveBeenCalledTimes(1);
     expect(result.updated).toEqual([
       { pin: 'a', value: 1 },
@@ -91,13 +99,14 @@ describe('sandbox sim observation adapter', () => {
   });
 
   it('resolves unique labels to stable input ids', () => {
-    const { host, updateGates, afterInputsChanged } = makeHost();
+    const { host, updateGates, updateGatesNext, afterInputsChanged } = makeHost();
 
     const result = setSandboxSimulationInputs(host, { A: 1, B: 0 });
 
     expect(host.ioHost.setInput).toHaveBeenNthCalledWith(1, 'a', 1);
     expect(host.ioHost.setInput).toHaveBeenNthCalledWith(2, 'b', 0);
-    expect(updateGates).toHaveBeenCalledTimes(1);
+    expect(updateGatesNext).toHaveBeenCalledTimes(1);
+    expect(updateGates).not.toHaveBeenCalled();
     expect(afterInputsChanged).toHaveBeenCalledTimes(1);
     expect(result.updated).toEqual([
       { pin: 'a', value: 1 },
@@ -150,14 +159,15 @@ describe('sandbox sim observation adapter', () => {
   // R578／真机实锤：GLM 在真窗里发 `sim.setInputs {a:5,b:3,sel:0}` 打 4 位按位混合器，被旧闸一句
   // `Input "a" must be 0 or 1; received 5` 拒死——用户在面板里敲得进的数，agent⛔ 敲不进（仿真段断点）。
   it('R578：多位端口（bits>1）收范围内整数＝按位宽展开写向量', () => {
-    const { host, updateGates, inputValues } = makeWideHost();
+    const { host, updateGates, updateGatesNext, inputValues } = makeWideHost();
 
     const result = setSandboxSimulationInputs(host, { a: 5, sel: 0 });
 
     expect(host.ioHost.setInputVector).toHaveBeenCalledTimes(1);
     expect(host.ioHost.setInputVector).toHaveBeenCalledWith('a', '0101');
     expect(host.ioHost.setInput).toHaveBeenCalledWith('sel', 0);   // 单位端口老语义原样
-    expect(updateGates).toHaveBeenCalledTimes(1);
+    expect(updateGatesNext).toHaveBeenCalledTimes(1);
+    expect(updateGates).not.toHaveBeenCalled();
     expect(result.updated).toEqual([{ pin: 'a', value: '0101' }, { pin: 'sel', value: 0 }]);
     expect(inputValues.get('a')).toBe('0101');
   });
