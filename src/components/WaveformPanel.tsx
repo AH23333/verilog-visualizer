@@ -29,8 +29,9 @@ interface Transition { t: number; v: string }
 
 function hexVal(bin: string): string {
   if (!bin || /[xz]/i.test(bin)) return 'x';
-  const n = parseInt(bin, 2);
-  return isNaN(n) ? 'x' : n.toString(16);
+  // R636：BigInt——parseInt 在 >53 位总线静默失真（Number 精度墙），且与 waveExport 导出列
+  // （radixLabel 同 BigInt）两套口径＝同一条总线屏上读数≠CSV 读数。屏上与导出必须同码。
+  try { return BigInt('0b' + bin).toString(16); } catch { return 'x'; }
 }
 
 export default function WaveformPanel({ getChannels, getSample, resetKey, onClose, running = true }: WaveformPanelProps) {
@@ -132,6 +133,17 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
           histRef.current.set(name, hist);
           const bits = Math.max(1, String(v).length);
           setChannels(prev => prev.some(c => c.name === name) ? prev : [...prev, { name, bits }].slice(-24));
+        }
+        // R636 定罪②：首观测可能吃到桥的兜底 'x'（坏值/未挂线单字符）⇒ 总线被立成 1-bit 行，
+        // 之后多位跳变全被 v[0] 折成 MSB——按观测宽度**单向自愈** bits（只升不降：位宽声明
+        // 缺失时的唯一真相就是引擎吐出的位串长）。同引用返回＝零空转重渲染。
+        const vLen = Math.max(1, String(v).length);
+        if (vLen > 1) {
+          setChannels(prev => {
+            const c = prev.find((x) => x.name === name);
+            if (!c || c.bits >= vLen) return prev;
+            return prev.map((x) => (x === c ? { ...x, bits: vLen } : x));
+          });
         }
         const last = lastRef.current.get(name);
         if (last === undefined) { hist.push({ t: s.tick, v }); lastRef.current.set(name, v); }

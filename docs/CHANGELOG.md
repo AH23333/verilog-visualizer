@@ -9,6 +9,16 @@
 
 ---
 
+## [R636] — 2026-12-01
+
+- **起手与选题**：HEAD `bc75f71`（R635 补刀）・用户令「是我删的（两 docs 案原样挂账），继续找 bug 修复」→ 波形读数面回炉：R634 修了**导出路**的位宽口径，本批查**屏上路**是否同病。
+- **引擎定形（侦察尺三刀）**：`node -e` 直 require minified＝publicPath 炸（死路㊲）→ 字面抠类体（`.tmpbuild/r636-probe3.cjs`・字据 `.tmpbuild/r636-probe3.out`）：`toString(){return "Vector3vl "+this.toBin()}`・`toBin`（函数 p）＝**每位一字符永不塌缩**（全 x 4 位＝'xxxx' 非 'x'——排除"塌字符猜位宽"假说）；`toHex`（函数 g）才是每字符折 4 位。定罪随转两处真洞。
+- **定罪①（屏上≠导出・>53 位失真）**：`WaveformPanel.hexVal` 仍 `parseInt(bin,2).toString(16)`——Number 精度墙吃 53 位以上的总线（64 位全 1 总线屏上标错数），且与 R634 `radixLabel`（BigInt）两套口径＝同一条总线**屏上读数≠CSV 读数**。改 BigInt 同码（⛔ 引擎 toHex 通道——它按字压缩非逐位，含 x 判定还得自己滚；BigInt 一行干净）。
+- **定罪②（bits 首观测钉死）**：自动补入通道 `bits = max(1, v.length)` **只看首拍**——而桥的坏值兜底吐单字符 'x'（sandboxWaveBridge L38/39：sig==null/抛＝'x' 非全位串）⇒ 总线被立成 1-bit 行后**永不修正**，多位跳变全被 `v[0]` 折成 MSB。加观测宽度**单向自愈**（只升不降——位宽声明缺失时唯一真相＝引擎位串长；同引用早退＝零空转重渲染）。
+- **围栏**：新册 `tests/unit/r636-wave-readout.test.ts` 三格源码钉（BigInt 口径・自愈两形・PNG 口在）＋r634 册 8 格原样过・引擎字据 `.tmpbuild/r636-probe3.out` 在案。
+- **验证**：两壳 tsc 0・vitest **328 册 3981/3981 全绿**（前值 3978＋新册 3 格・一红＝全量窗拖时限假红形复跑绿）・`vite build` 43.5s。真窗幕未跑（屏上 hex 标＝薄渲染面，源码钉＋口径直查覆盖）。
+- **死路账新增**：㊲ node 直 require minified digitaljs＝「Automatic publicPath is not supported」炸——引擎形状侦察走**字面抠类体**或浏览器幕，⛔ node 加载。
+
 ## [R635] — 2026-12-01
 
 - **起手与选题**：HEAD `f2435e4`（R634 交账）・用户令「继续修复、优化、深度审查」→ 回炉审查刚落地的 R633 快路接线（新代码最先烂的通常是上一批的隐藏假设）。
