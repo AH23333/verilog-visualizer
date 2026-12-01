@@ -9,6 +9,13 @@
 
 ---
 
+## [R641] — 2026-12-01
+
+- **起手与选题**：HEAD `6c02fd7`（R640 交账）・令「继续找 bug 修复」→ 换面：**事件监听泄漏全仓配平**（add>rem 差异文件 12 个逐罪名单个定罪）。
+- **六处差异逐个自证＝零定罪批**：①Canvas.tsx（add=4 rem=2）——dblclick/click 挂 `circuit.displayOn` **每次新建的 paper.el**，effect 头部既有 `shutdown + el.innerHTML=''`（L524-531）＝旧元素连同监听整块换代 ✓；②AIPanel（7/6）——差 1＝L323 `abort` `{once:true}` 挂每次 run 短命 signal（随 controller 弃）✓；③annotationCell（4/2）——mousedown 有 `el.__annBound` 防重标（挂视图 el 随灭），drag mv/up 在 up 内自摘 ✓；④subcircuitView wheel——mount 每次 effect `createElement` 新建＋弹窗关闭随宿主弃 ✓；⑤approvalClient/statusDock/vscodeHost——`installed` 幂等闸＋window 级一次性（statusDock 另 DEV-only＋mount host 闸＋DOMContentLoaded once）✓；⑥agentHost abort 订阅——once:true＋finish 当场摘（P0-6 正形）✓。
+- **账面结论**：监听器面**无泄漏无叠加**——本轮零产品码改动（审查批同 R635 两问自证形，⛔ 为凑数改码）。
+- **验证**：零改动免全量链（HEAD 6c02fd7 基线 332 册 4000/4000 在账）。
+
 ## [R640] — 2026-12-01
 
 - **起手与选题**：HEAD `fdeffa5`（R639 交账）・令「继续找 bug 修复」→ 三族零定罪自证（`1 << 变量` 余 hit 皆带帽/守卫：sandboxSimObservation ≥31 帽、cellMenu 1–5/1–12 输入校验、MemPorts/serialize min16、exprToCircuit MAX_BIT=32 帽＋int32 消费自洽；WaveformPanel v[0]＝bits===1 单比特道正形；无 radix parseInt 零命中）→ 转 **memdataInit 回写面**（R639 顺藤）。
