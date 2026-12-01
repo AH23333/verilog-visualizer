@@ -9,6 +9,16 @@
 
 ---
 
+## [R662] — 2026-12-01
+
+- **靶面**：屏显串批次号账腔（R\d+／§N／卷N／#\d+ 开发自指）终盘清理——R660a/b 剥的是消息串说明腔，本批吃最后残面：注册表 description、契约档 xtension/api/vv-api.defaults.json（runtime desc 真身）、en.ts 键值双侧、Rust mcpserver/protocol 面、i18n 表、selfClaims 名册 anchor。
+- **取数**：.tmpbuild/r662-scan.cjs（四壳 walk 屏显面 34 颗）＋662-api-scan.cjs（契约档 JSON 走串 12 颗）。
+- **刀序（廿三~廿九）**：廿三＝14 颗个案 exact map・廿四＝高辨识泛则 RX 吃四壳 24 文件 103 行・廿五＝补形（R163-C／——R211 起／（R167d）／。R152）＋L495 键侧对 runtime 真形・廿六＝行内 // 遮蔽线（廿四刀切段漏网）dispatch/en 整行剥・廿七＝契约档 parse→剥→stringify(2) 29 处＋raw 面 5 处・廿八＝9 颗 en 键按 runtime 真身 rekey（一回合 4＋defaults.json 回合 5）＋selfClaims 9 anchor 改名・廿九＝三颗手工对形＋listDocs desc 键补插＋删锚撞坏行 L332。
+- **教训固化**：泛则切段会被行内 // 遮蔽（注释符后账腔漏网）＝屏显行必须整行 exact；en 表 rekey 锚用前 8 字＝同头串撞车（「L4 桌面壳文件桥：」家族四颗互撞）＝锚须 ≥12 字且带冒号；改键必同轮查 dup（TS1117 同对象重复键）。
+- **验证**：vitest 全量 4023/4023・两壳 tsc 0・契约档复扫 total=0・resid=1（realSuite 测试日志 dev 面保留在册）・api:doc 再生＋差分台 VV_DIFF_UPDATE=1 重录・cargo 终轮见下方追加。
+
+---
+
 ## [R661] — 2026-12-01
 
 - **通道**：用户指路本地 vrp 项目（`..\vibe-restruct-pipe`・Python 标准库静态分析管道）做独立代码分析对账。vrp run（S0→S1→S1.5→xcheck）首跑炸 WinError 2＝后台 spawn PATH 无 git（㊸ 死路新记账）；补 PATH 后全通：CBM 索引 49.9s・ETL 25048 符号・**3410 findings 落 facts.db**。

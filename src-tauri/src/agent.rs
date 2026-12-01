@@ -392,7 +392,7 @@ pub(crate) fn cap_prompt_arg(prompt: &str, cap: usize) -> (String, bool) {
 /// 与 PATH 无关，指错路＝用户照着 PATH 折腾半天而病根在别处。
 pub(crate) fn spawn_failure_hint(e: &std::io::Error) -> String {
     if e.kind() == std::io::ErrorKind::NotFound {
-        "没找到可执行文件——请确认 PATH 里有 node/aider/claude；装在别处就在启动壳的环境里设 VV_NODE／VV_AIDER_BIN／VV_CLAUDE_BIN 指到绝对路径（R200／#139 起：可执行文件⛔ 能从 RPC 实参给）".to_string()
+        "没找到可执行文件——请确认 PATH 里有 node/aider/claude；装在别处就在启动壳的环境里设 VV_NODE／VV_AIDER_BIN／VV_CLAUDE_BIN 指到绝对路径（：可执行文件⛔ 能从 RPC 实参给）".to_string()
     } else if e.raw_os_error() == Some(206) {
         "命令行超 Windows 32K 上限（os error 206）——prompt 字帽没兜住的那族（引号转义膨胀），把长文写进文件让 agent 自己读".to_string()
     } else {
@@ -613,7 +613,7 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
         if cfg.get("command").is_some() {
             return Err(crate::protocol::errf(
                 "BAD_ARGS",
-                "host.agentConfig：实参里那颗 `command` ⛔ 收——可执行文件不从线上来（R200／#139）。要换路径请在启动壳的环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（mock 用的是 VV_NODE）。",
+                "host.agentConfig：实参里那颗 `command` ⛔ 收——可执行文件不从线上来（）。要换路径请在启动壳的环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（mock 用的是 VV_NODE）。",
             ));
         }
     }
@@ -1137,7 +1137,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     // 要真用：在本窗口的面板里亲手选一次那颗后端——那一下＝在场同意，之后每轮照旧直跑（⛔ 每轮追问）。
     if ungated_without_consent(&window_picked, &cfg) {
         let why = format!(
-            "⛔ 本轮没起：后端「{}」由**这份工程自己的配置**点名，而它的姿态是放开的（{}）——原生改动不过闸、不进账。桌面壳⛔ 工作区信任那颗概念（R200／#139 定的口径），所以这一发要你先在**本窗口的 AI 助手面板里亲手选一次这颗后端**（那一下＝你本人在场同意），之后照旧直跑。",
+            "⛔ 本轮没起：后端「{}」由**这份工程自己的配置**点名，而它的姿态是放开的（{}）——原生改动不过闸、不进账。桌面壳⛔ 工作区信任那颗概念（ 定的口径），所以这一发要你先在**本窗口的 AI 助手面板里亲手选一次这颗后端**（那一下＝你本人在场同意），之后照旧直跑。",
             cfg.backend.id(),
             posture.mode
         );

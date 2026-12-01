@@ -25,7 +25,7 @@ export function refuseExcludedDirsRel(rel: string, toolId: string, verb: string,
   const bad = integrityDirHit(norm, withTail);
   if (bad) throw new ToolError('BAD_REQUEST',
     `[API_BAD_REQUEST] ${toolId} 没${verb}：「${bad}/」是完整性目录（仓库内部与审计账不归本工具改写）`, '',
-    '工程源码树内动手（node_modules/dist/.vscode 等自 R474 起开放；.git/.vv 归仓库与回退网）');
+    '工程源码树内动手（node_modules/dist/.vscode 等已开放；.git/.vv 归仓库与回退网）');
 }
 
 /** create 族入口：dirUri 折 rel（工程外＝无此闸，桌面 !dir_outside 同臂）后交 `refuseExcludedDirsRel`。

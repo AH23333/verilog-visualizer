@@ -962,7 +962,7 @@ mod tests {
         let before = channel_state(&blocker)["lost"].as_u64().unwrap();
         log(&blocker, "fs.readSource", "denied", 10, "cafe0000", &json!({}), Some("t"), "desktop", "ui");
         let st = channel_state(&blocker);
-        assert_eq!(st["lost"].as_u64().unwrap() - before, 1, "写失败被吞掉＝R199·#117 那颗老病（桌面一侧整格缺席）");
+        assert_eq!(st["lost"].as_u64().unwrap() - before, 1, "写失败被吞掉＝老账·#117 那颗老病（桌面一侧整格缺席）");
         assert_eq!(st["ready"], json!(false), "目录压根没建出来而通道报在场");
         assert!(st["lastError"].as_str().unwrap().contains("账目录建不出来"), "只报颗数不说哪条路＝读者接着猜");
 

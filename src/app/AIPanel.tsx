@@ -1161,7 +1161,7 @@ function renderMessageContextAttachment({ attachment }: { attachment: Attachment
       style={{ display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0, margin: '3px 4px 0 0', padding: '1px 5px', border: '1px solid var(--ide-border)', borderRadius: 3, color: 'var(--ide-chrome-muted)', fontSize: 11, overflow: 'hidden' }}
     >
       <span className={`codicon codicon-${ref.kind === 'dir' ? 'folder' : 'file'}`} style={{ fontSize: 11, flex: 'none' }} aria-hidden="true" />
-      {/* R626／#15：路径 chip 文字改 ellipsis 截尾（正本＝AgentComposerControls 未发送 chip 同款家法）——
+      {/* ：路径 chip 文字改 ellipsis 截尾（正本＝AgentComposerControls 未发送 chip 同款家法）——
           真窗字据 r626-squash：坞宽 193 时 `overflowWrap:anywhere` 把路径压成 14px 一字一列竖排。 */}
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ref.path}</span>
     </span>
@@ -1536,7 +1536,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-workbench-ai-thread-popover=""
           style={{ position: 'fixed', left: popoverPos.left, top: popoverPos.top, width: panel === 'menu' ? 180 : 280, maxWidth: 'calc(100vw - 16px)', zIndex: 2300, ['--ai-pop-max' as string]: popoverPos.popMax } as React.CSSProperties}
         >
-      {/* R591／#26：这族线程弹层（会话操作菜单／分叉删除面板／重命名面板）统一吃高度帽——
+      {/* ：这族线程弹层（会话操作菜单／分叉删除面板／重命名面板）统一吃高度帽——
           R605 起帽走 `var(--ai-pop-max, 280)`＋`overflowY: auto`（正本 aiPanelFit.ts：高窗＝280 同值，
           矮坞吃 dockH−35・地板 120）。R605 真窗字据＝12 条会话灌满搜索列时 280 固定帽在坞 207 档
           越坞底被 `.ide-ai-dock{overflow:hidden}` 裁掉容器下半＝内滚也救不回（reach=false），

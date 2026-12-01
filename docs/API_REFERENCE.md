@@ -6,10 +6,10 @@
 > **调用方式（三方同门）**：`executeTool(context, caller, toolId, args)`（extension/src/toolRegistry.ts）。
 > **闸序（硬）**：① 登记（registry∧契约双查）→ ② surfaces（全局开关∧工具面）→ ③ 档案 `.vv/api.grants.json` → ②′ 实参（必填在场 ∧ 声明类型对得上——两壳同尺 #135；范围/枚举仍⛔ 判）→ ④ `requiresApproval` 且调用方非交互 ⇒ HITL 弹窗。
 > **审计**：每次过闸一行 JSONL 落 `.vv/audit/trace-YYYY-MM-DD.jsonl`（那颗日期串由 `Date.toISOString().slice(0,10)` 出，带连字符——正本 `apiAudit.ts`，不信上一版文档的口头描述）。每行两颗身份槽：`subject`＝调用方**身份**（闸③ grants 按它放行），`channel`＝**端点**（闸② surfaces 按它放行；rpc/ui/mcp/cli）。verdict 7 值：auto/approved/denied/error/surface-denied/not-registered/not-granted；args 只记形状摘要（不值）。
-> **错误标签**（共 18 颗・名单＝`shared/apiVerdicts.ts` 的 `CODE_VERDICTS` 键，R219／#124 起由主人渲染——旧版这里手打几颗就漏几颗）：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]` / `[API_BAD_REQUEST]` / `[API_NOT_FOUND]` / `[API_VALUE_REJECTED]` / `[API_TOO_LARGE]` / `[API_IO_ERROR]` / `[API_ALLOW_CLOSED]` / `[API_HANDLER_ERROR]` / `[API_HOST_PANIC]` / `[API_TOO_MANY]` / `[API_UNSUPPORTED]` / `[API_CREDENTIAL_FILE]` / `[API_TOOL_TIMEOUT]` / `[API_STALE_APPROVAL]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
+> **错误标签**（共 18 颗・名单＝`shared/apiVerdicts.ts` 的 `CODE_VERDICTS` 键，由主人渲染——旧版手打会漏）：`[API_NOT_REGISTERED]` / `[API_SURFACE_DENIED]` / `[API_NOT_GRANTED]` / `[API_NOT_APPROVED]` / `[API_BAD_ARGS]` / `[API_BAD_REQUEST]` / `[API_NOT_FOUND]` / `[API_VALUE_REJECTED]` / `[API_TOO_LARGE]` / `[API_IO_ERROR]` / `[API_ALLOW_CLOSED]` / `[API_HANDLER_ERROR]` / `[API_HOST_PANIC]` / `[API_TOO_MANY]` / `[API_UNSUPPORTED]` / `[API_CREDENTIAL_FILE]` / `[API_TOOL_TIMEOUT]` / `[API_STALE_APPROVAL]`（机读 code = 去掉 `[API_]` 壳；拒单那行 `note` 必带这颗码）。
 > **调用号**：每次调用一颗 `traceId`——拒单时它同时在 `ToolError.traceId`、RPC 回包的 `trace` 与账本那一行上（同一串）。拿着"被拒"来查，不靠猜是哪一行。
 > **怎么取数（深度四档 D0–D3）**：`sys.listTools`（全表浅档）→ `sys.describeTool`（单颗深档＋闸前预演，不执行）→ `sys.selfCheck`（整套调用层现在能不能用、哪道闸在拦）→ `sys.readAudit`（账本原文）。轴与规程见 [CONFIG_PROTOCOL.md §9.7](./CONFIG_PROTOCOL.md)。
-> **回值那一栏（R173②）**：每颗详情里的 `returns` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它不是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败不在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。
+> **回值那一栏**：每颗详情里的 `returns` ＝契约那份**成功回值形状**（语法正本 `shared/returnsShape.ts`；` | ` 分互斥下落、`?` 可缺席、行首 `+` 是条件键）。它不是手抄：`tests/unit/contractReturns.test.ts` 在假宿主里真打只读那几十颗，拿真回包的顶层键名对着它比——形状漂了当场红。失败不在这一栏表达（一律抛 `ToolError`，见上面那颗错误标签与每颗的 `hint`）。
 
 ## 工具总表
 
@@ -491,7 +491,7 @@ via:'path'
 
 ### `compile.completeBindings` — Bulk-write bindings (complete the table)
 
-L6: same kernel as the banner’s "complete the table" (collectInstanceHits scans unrecorded instances per layer → completeFromHits writes current resolutions into each layer’s table; recorded entries untouched, values layer-relative). Optionally pass hits (replay of compile.auditBindings output for precise control). Returns {doc, scanned, written, truncated, unexpanded} (truncated = the scan ran out of budget, so only half got written — the reply doesn’t lie; R196/#101. unexpanded = how many hosts were left unscanned). Broadcasts bindingsChanged so live canvases clear their banners.
+L6: same kernel as the banner’s "complete the table" (collectInstanceHits scans unrecorded instances per layer → completeFromHits writes current resolutions into each layer’s table; recorded entries untouched, values layer-relative). Optionally pass hits (replay of compile.auditBindings output for precise control). Returns {doc, scanned, written, truncated, unexpanded} (truncated = the scan ran out of budget, so only half got written — the reply doesn’t lie; . unexpanded = how many hosts were left unscanned). Broadcasts bindingsChanged so live canvases clear their banners.
 
 ```json
 {
@@ -1332,7 +1332,7 @@ ok:true, path:string, combinationalLoopPresent:boolean, inputToReg:{maxLevels:nu
 
 ### `host.agentApproval` — Approval receipt (desktop card)
 
-R163-C 18th method · approval receipt: a human verdict on the desktop approval card goes back to the bridge thread (finding the in-flight item = settle it; missing it = NOT_FOUND truth — already timed out / already answered / wrong id). The same-named arm on the vscode side always answers NOT_FOUND: over there HITL is the native VS Code modal, nothing is in flight on this line (the semantic leg of the two-shell roster equation)
+ 18th method · approval receipt: a human verdict on the desktop approval card goes back to the bridge thread (finding the in-flight item = settle it; missing it = NOT_FOUND truth — already timed out / already answered / wrong id). The same-named arm on the vscode side always answers NOT_FOUND: over there HITL is the native VS Code modal, nothing is in flight on this line (the semantic leg of the two-shell roster equation)
 
 ```json
 {
@@ -1387,7 +1387,7 @@ null
 
 ### `host.compileLogSnapshot` — Read the compile-log archive (desktop host side)
 
-R202 20th method · compile-log archive exit: the desktop arm reads .vv/logs/compile.log (appended verbatim, 256KB cap trims the head with a marker) and problems.json (latest snapshot overwrites) into {log, problems, archivedAt}; both files missing = empty snapshot with archivedAt null (never archived vs archived-empty stay distinguishable). Bundle 2 lets CanvasApp restore from it at boot; the vscode shell answers an empty snapshot with a truthful note (its logs live in the live Output panel). Idempotent read
+Method 20 · compile-log archive exit: the desktop arm reads .vv/logs/compile.log (appended verbatim, 256KB cap trims the head with a marker) and problems.json (latest snapshot overwrites) into {log, problems, archivedAt}; both files missing = empty snapshot with archivedAt null (never archived vs archived-empty stay distinguishable). Bundle 2 lets CanvasApp restore from it at boot; the vscode shell answers an empty snapshot with a truthful note (its logs live in the live Output panel). Idempotent read
 
 ```json
 {
@@ -1544,7 +1544,7 @@ created:string[], kept:string[]
 
 ### `host.jumpToSource` — Jump to source line
 
-Canvas double-click on a cell → jump back to the source line (the read arm of reverse navigation). file = the root-relative source the caller names (same refusing owner as openDoc: absolute, drive-letter or `..` = BAD_ARGS on the spot), not on disk = NOT_FOUND; line = the line to scroll to (default 0). Each shell takes its own navigation arm: the vscode shell opens a text editor scrolled to that line, the desktop shell launches the system default program. Since R504 (#193, cut A4 navigation batch) the mcp surface is open: the agent’s exit for guiding the user to the code, read-only with no side effects and no approval
+Canvas double-click on a cell → jump back to the source line (the read arm of reverse navigation). file = the root-relative source the caller names (same refusing owner as openDoc: absolute, drive-letter or `..` = BAD_ARGS on the spot), not on disk = NOT_FOUND; line = the line to scroll to (default 0). Each shell takes its own navigation arm: the vscode shell opens a text editor scrolled to that line, the desktop shell launches the system default program. Also, (#193, cut A4 navigation batch) the mcp surface is open: the agent’s exit for guiding the user to the code, read-only with no side effects and no approval
 
 ```json
 {
@@ -1573,7 +1573,7 @@ null
 
 ### `host.listDocs` — List project .djs documents
 
-L4 desktop file bridge: list project .djs documents (the home card data source). The reply carries three things: {docs,total,truncated} — total is the count before the cap and truncated says whether the cap bit; the home line "how many in total / how many listed" reads those two keys and never counts its own cards. The listing rule has one owner for both shells in shared/projectScan — skips node_modules/dist/target/dot-directories, depth 9, UTF-8 byte order, list capped at 200, and only the first workspace folder is scanned
+L4 desktop-shell file bridge: list the project .djs documents (the home card data source). The reply carries three fields = {docs,total,truncated}: total is the pre-cap count, truncated says whether the cap bit — the home line "N docs / only N listed" reads those two fields, never counted from the card length. The scan rules share one owner across both shells: shared/projectScan — skip node_modules/dist/target/dot-dirs, depth 9, UTF-8 byte order, list capped at 200, only the first workspace root
 
 ```json
 {
@@ -1590,7 +1590,7 @@ docs:string[], total:number, truncated:boolean
 
 ### `host.listSnapshots` — List the versions this file kept (rollback-net consumer)
 
-R289/#191 rollback-net consumer - version list: reads this file’s rows from <project root>/.vv/snapshots/index.jsonl and returns them newest-first. The three numbers answer three different things (versions = what fits under the list cap, total = matches before the cap, truncated = whether the cap bit); every row carries present = the slot still exists on disk, indexPresent keeps “never snapshotted” apart from “unreadable”, and unreadableRows counts index lines that could not be parsed instead of swallowing them. Read-only, idempotent. Since R503 (#193) the mcp surface is open: the agent has to see the rollback options before rollback is even a topic (first half of cut A7, full reversal — this one is read-only with no side effects; the R327 (#192) seal was aimed at the restore power, the old “no mcp surface” line sealed both at once and is unsealed here for the record; the restore tool opens in the same cut, with approval).
+ rollback-net consumer - version list: reads this file’s rows from <project root>/.vv/snapshots/index.jsonl and returns them newest-first. The three numbers answer three different things (versions = what fits under the list cap, total = matches before the cap, truncated = whether the cap bit); every row carries present = the slot still exists on disk, indexPresent keeps “never snapshotted” apart from “unreadable”, and unreadableRows counts index lines that could not be parsed instead of swallowing them. Read-only, idempotent. Also, (#193) the mcp surface is open: the agent has to see the rollback options before rollback is even a topic (first half of cut A7, full reversal — this one is read-only with no side effects; the R327 (#192) seal was aimed at the restore power, the old “no mcp surface” line sealed both at once and is unsealed here for the record; the restore tool opens in the same cut, with approval).
 
 ```json
 {
@@ -1657,7 +1657,7 @@ opened:string
 
 ### `host.openDoc` — Open a .djs document (desktop-shell file bridge)
 
-L4 desktop file bridge: open a .djs by root-relative path (Rust registers the current document and pushes init, vscode routes to the custom editor command — one semantic in both shells). Missing path or escaping = BAD_ARGS, not on disk = NOT_FOUND, and the reply’s opened = the root-relative name actually opened. Since R504 (#193, cut A4 navigation batch) the mcp surface is open: the agent’s exit for putting a circuit in front of the user’s eyes, read-only with no side effects and no approval
+L4 desktop file bridge: open a .djs by root-relative path (Rust registers the current document and pushes init, vscode routes to the custom editor command — one semantic in both shells). Missing path or escaping = BAD_ARGS, not on disk = NOT_FOUND, and the reply’s opened = the root-relative name actually opened. Also, (#193, cut A4 navigation batch) the mcp surface is open: the agent’s exit for putting a circuit in front of the user’s eyes, read-only with no side effects and no approval
 
 ```json
 {
@@ -1755,7 +1755,7 @@ name:string, content:string
 
 ### `host.restoreSnapshot` — Restore a version (the restore itself is snapshotted)
 
-R289/#191 rollback-net consumer - restore one version: writes that slot’s bytes back verbatim (overwrite; no silent path rewriting). The restore itself goes through the net, so the current version is kept as a new snapshot and a wrong pick can be undone the same way (the snapshot key means the same thing as in fs.writeTextFile). requiresApproval = true: on the mcp surface every shot goes through a HITL approval card — the same fact shape and diff preview as fs.writeTextFile, so the card shows what gets overwritten and what it becomes; the extension’s rpc line gates the same way (the canvas rides dispatch as caller surface `rpc`, and the own-UI exemption only recognizes callers with surface `ui`, so the person at the canvas confirms on the card too); the desktop rpc line stays direct (whoever sits at the canvas is the one clicking). R503 (#193) reversal record: R327 (#192) had sealed the mcp surface — granting the agent rollback power would let it silently overwrite hand edits made after its last write, turning the safety net against its user, and reopening would be its own project with the same fact shape plus approval — this cut is that project, the escape hatch engaged as written (the write safety net stays: every agent write is already snapshotted, one click restores). Missing slot = NOT_FOUND, saying whether the index never had that version or the slot was already pruned to the keep cap; over the read cap = TOO_LARGE; skipped directory, `..` traversal or absolute path = BAD_ARGS.
+rollback-net consumer - restore one version: writes that slot’s bytes back verbatim (overwrite; no silent path rewriting). The restore itself goes through the net, so the current version is kept as a new snapshot and a wrong pick can be undone the same way (the snapshot key means the same thing as in fs.writeTextFile). requiresApproval = true: on the mcp surface every shot goes through a HITL approval card — the same fact shape and diff preview as fs.writeTextFile, so the card shows what gets overwritten and what it becomes; the extension’s rpc line gates the same way (the canvas rides dispatch as caller surface `rpc`, and the own-UI exemption only recognizes callers with surface `ui`, so the person at the canvas confirms on the card too); the desktop rpc line stays direct (whoever sits at the canvas is the one clicking). R503 (#193) reversal record: R327 (#192) had sealed the mcp surface — granting the agent rollback power would let it silently overwrite hand edits made after its last write, turning the safety net against its user, and reopening would be its own project with the same fact shape plus approval — this cut is that project, the escape hatch engaged as written (the write safety net stays: every agent write is already snapshotted, one click restores). Missing slot = NOT_FOUND, saying whether the index never had that version or the slot was already pruned to the keep cap; over the read cap = TOO_LARGE; skipped directory, `..` traversal or absolute path = BAD_ARGS.
 
 ```json
 {
@@ -1785,7 +1785,7 @@ path:string, bytes:number, restoredFrom:number, snapshot:number|null, created:bo
 
 ### `host.revealLastExport` — Reveal the last export landing
 
-R212 · closing #2 of §4 (reveal-the-landing): highlights the most recent human-face export landing in the system file manager (extension shell routes through the workbench revealFileInOS, the desktop arm spawns `explorer /select,<landing>` — only the spawn matters, the explorer exit code is not trustworthy). No arguments = the gate: no path ever crosses the bridge (the old "only inside the project root" gate tightens into a stronger one — there is no path to accept at all); the landing lives only in the host, recorded the moment the write succeeds, and a landing outside the project counts too (since R211 the spot is the user's own choice). Nothing exported yet this session = NOT_FOUND. Not on the mcp surface: an agent popping explorer windows is the R170 ruler in reverse
+Reveal-the-landing (reveal-the-landing): highlights the most recent human-face export landing in the system file manager (extension shell routes through the workbench revealFileInOS, the desktop arm spawns `explorer /select,<landing>` — only the spawn matters, the explorer exit code is not trustworthy). No arguments = the gate: no path ever crosses the bridge (the old "only inside the project root" gate tightens into a stronger one — there is no path to accept at all); the landing lives only in the host, recorded the moment the write succeeds, and a landing outside the project counts too . Nothing exported yet this session = NOT_FOUND. Not on the mcp surface: an agent popping explorer windows is the R170 ruler in reverse
 
 ```json
 {
@@ -1802,7 +1802,7 @@ ok:true
 
 ### `host.saveExportFile` — Host save-as
 
-Two outcomes branch by caller (R167d): an interactive caller (canvas = a person in front of the screen) gets the native save dialog; a non-interactive caller (mcp/cli = agent) gets no dialog — the name is sanitized, lands in the project root, yields to duplicates with (n), the same outcome as the desktop shell. Since R299 / #192 the receipt is three keys each saying one thing: savedAs = the landing spot (root-relative inside the project, absolute outside it; null when cancelled), cancelled = the user walked away on purpose (only the human face can ever be true), snapshot = which version the pre-write snapshot net kept the overwritten file as (null when nothing was overwritten). The old shape was string|false, and that false was read both as "the user pressed cancel" and as "the landing spot is falsy" — callers could not tell the user action from the programs own failure
+Two outcomes branch by caller an interactive caller (canvas = a person in front of the screen) gets the native save dialog; a non-interactive caller (mcp/cli = agent) gets no dialog — the name is sanitized, lands in the project root, yields to duplicates with (n), the same outcome as the desktop shell. Also, / #192 the receipt is three keys each saying one thing: savedAs = the landing spot (root-relative inside the project, absolute outside it; null when cancelled), cancelled = the user walked away on purpose (only the human face can ever be true), snapshot = which version the pre-write snapshot net kept the overwritten file as (null when nothing was overwritten). The old shape was string|false, and that false was read both as "the user pressed cancel" and as "the landing spot is falsy" — callers could not tell the user action from the programs own failure
 
 ```json
 {
@@ -1896,7 +1896,7 @@ string
 
 ### `host.status` — Read the shell's posture
 
-R195 19th method · posture readout: which shell, are the gates and the ledger in place, is the bridge listening, how many approvals are in flight — the data source behind the desktop corner badge line (the square #15 said was missing). The same-named arm on the vscode side answers the vscode shape; do not poll it (every shot is booked) — refresh on events: once at boot, when an approval card appears or clears, and when an agent round ends. Since R200/#117 it also carries an `audit` block = audit-channel health (lines lost, and the last reason a write failed); note that the `ready`/`pending` pair is same-named but not synonymous across shells — the desktop writes one line per call with no buffer, so `pending` is always 0 and `ready` only says whether the ledger directory exists on disk. Since R200/#115 it also carries an `agent` block = which backend is answering right now plus which roster entries this machine can actually run (single source of the roster = `shared/agentBackends.json`, consumed by the panel header and its backend picker; `apiKeyPresent` only says whether one was filled in — the key value itself never reaches the screen nor the ledger)
+posture readout: which shell, are the gates and the ledger in place, is the bridge listening, how many approvals are in flight — the data source behind the desktop corner badge line (the square #15 said was missing). The same-named arm on the vscode side answers the vscode shape; do not poll it (every shot is booked) — refresh on events: once at boot, when an approval card appears or clears, and when an agent round ends. Since  it also carries an `audit` block = audit-channel health (lines lost, and the last reason a write failed); note that the `ready`/`pending` pair is same-named but not synonymous across shells — the desktop writes one line per call with no buffer, so `pending` is always 0 and `ready` only says whether the ledger directory exists on disk. Since  it also carries an `agent` block = which backend is answering right now plus which roster entries this machine can actually run (single source of the roster = `shared/agentBackends.json`, consumed by the panel header and its backend picker; `apiKeyPresent` only says whether one was filled in — the key value itself never reaches the screen nor the ledger)
 
 ```json
 {
@@ -1913,7 +1913,7 @@ shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean,
 
 ### `host.updateConfig` — Update host config
 
-R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter half). Args: key (a relative name inside the **write-side roster**, e.g. sandbox.gridSize or language; outside the roster = NOT_FOUND, and the count in that sentence is computed from the roster) plus value (checked key by key against the roster before writing: type/enum/range mismatch = VALUE_REJECTED refusal with why — never "write first, let ignored tell later". Before R236/#171 this tool asked the **folding rules** instead, and folding only knows the on-screen keys: validating a write-only key like language through it left ignored empty, i.e. any value passed). Both shells write the same store: the project's .vscode/settings.json (the extension shell uses the Workspace target; the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, an unparseable file is refused rather than overwritten, and the key lands exactly where the reader will look, else nothing is written). Live canvases get a configChanged push afterwards; the reply is a fresh getConfig of the same shape (one round trip brings the refresh along). ⚠ The language row changes the wording of the **current** screen in place — the live canvas re-renders without reload or remount, so an unsaved canvas survives. Idempotent write surface, exposed on the rpc endpoint — the human face calls it directly (SettingsPanel / the settings page, no approval card); the agent side gets its own host.setConfig instead (mcp surface, requiresApproval with a HITL card every shot, R505/#193 A6)
+R203, the 21st tool: update one verilogViz setting in place (#155/#120 latter half). Args: key (a relative name inside the **write-side roster**, e.g. sandbox.gridSize or language; outside the roster = NOT_FOUND, and the count in that sentence is computed from the roster) plus value (checked key by key against the roster before writing: type/enum/range mismatch = VALUE_REJECTED refusal with why — never "write first, let ignored tell later". Before  this tool asked the **folding rules** instead, and folding only knows the on-screen keys: validating a write-only key like language through it left ignored empty, i.e. any value passed). Both shells write the same store: the project's .vscode/settings.json (the extension shell uses the Workspace target; the desktop arm edits JSONC in place preserving shape — comments/trailing commas/BOM are never mangled, an unparseable file is refused rather than overwritten, and the key lands exactly where the reader will look, else nothing is written). Live canvases get a configChanged push afterwards; the reply is a fresh getConfig of the same shape (one round trip brings the refresh along). ⚠ The language row changes the wording of the **current** screen in place — the live canvas re-renders without reload or remount, so an unsaved canvas survives. Idempotent write surface, exposed on the rpc endpoint — the human face calls it directly (SettingsPanel / the settings page, no approval card); the agent side gets its own host.setConfig instead (mcp surface, requiresApproval with a HITL card every shot,  A6)
 
 ```json
 {
@@ -2815,7 +2815,7 @@ ok:true, removed:string
 ## 尚未收编（第二批挂账）
 
 - webview RPC：待迁 **0** 颗（契约 rpc 面在册 22 颗已全部走 `executeTool`；名册正本＝`dispatch.ts` 那颗 `RPC_METHODS`，对账锁拿它与契约 rpc 投影双向钉）。
-- 桌面独有 **2** 颗（agentConfig / agentRun）——契约行留着喂桌面 `gate_rpc`，扩展壳有意不设 handler（R344 用户硬尺②：扩展壳不自带 AI 面；分岔登记＝`tauriMirror` 那颗 deskOnly）。
+- 桌面独有 **2** 颗（agentConfig / agentRun）——契约行留着喂桌面 `gate_rpc`，扩展壳有意不设 handler（用户硬尺：扩展壳不自带 AI 面；分岔登记＝`tauriMirror` 那颗 deskOnly）。
 - 契约上账、非 rpc 面且不registry handler：**0** 颗（（无））——这几颗现在由命令面板直调 Extension Host 里的实现，绕开 executeTool。
 - 反向（registry 有 handler 而契约不上账）：**0** 颗（（无））。
 - OS 拖入的字节流写盘（拖拽 writeDropped 内联中）。

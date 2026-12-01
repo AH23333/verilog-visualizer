@@ -3776,16 +3776,16 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         )}
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           <div ref={wrapperRef} data-sandbox-wrapper style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
-          {/* R593／#31：这颗胶囊原来写 `left:'50%'`＋`transform:translateX(-50%)`——**居中靠移、宽度却按
+          {/* ：这颗胶囊原来写 `left:'50%'`＋`transform:translateX(-50%)`——**居中靠移、宽度却按
               「从 50% 起算到父盒右缘」 shrink-to-fit**（真窗实测：480 档父 203 ⇒ 盒只有 102、文字列 35px
               一字一行、连「知道了」钮自己竖成 12×50；1920 档父 1012 ⇒ 半宽 506 > 内容 468 才看不出来）。
               改成 `left:0/right:0` ＋ `width:'fit-content'` ＋ `margin:'0 auto'`＝可用宽交回整条父宽，
               `maxWidth` 那颗帽才真吃得到；图标与「知道了」钮再钉 `flexShrink:0`（⛔ 被挤成一列）。
               宽窗逐颗不变（max-content 468 仍小于可用宽＝盒 468、文字 377、钮 36，真窗已核）。 */}
-          {/* R601／#41（真窗 r601-guide 案）：这颗在册独立颗⛔ 进 R600 那条堆，矮窗自有账——
+          {/* （真窗 r601-guide 案）：这颗在册独立颗⛔ 进 R600 那条堆，矮窗自有账——
               480×300 胶囊 [289,213,179,98] 底越宿主 [277,203,203,75] 下缘 33px・⛔ maxH＝「知道了」
-              切在盒外；补 maxHeight＋overflowY:auto（R600 同款家法），高宿主⛔ 干预（1440×300 单行
-              31 与 480×1152 均帽外）。宽账＝R593 fit-content 居中修不变。 */}
+              切在盒外；补 maxHeight＋overflowY:auto（同款家法），高宿主⛔ 干预（1440×300 单行
+              31 与 480×1152 均帽外）。宽账＝老账 fit-content 居中修不变。 */}
           {docMode && activeFileRef.current?.name === doc?.name && docEmptyGuideHiddenFor !== doc?.name
             && paperRef.current && paperRef.current.model.getCells().length === 0 && (
             <div data-sb-doc-empty-guide role="status" style={{
@@ -3861,13 +3861,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             {t('点击 + 新建沙盒文件')}
           </div>
         )}
-        {/* R593／#31 同族（正本见本档 `data-sb-doc-empty-guide`）。R595／#35 换代（真窗 480 档量得）：
+        {/*  同族（正本见本档 `data-sb-doc-empty-guide`）。 换代（真窗 480 档量得）：
             三颗堆叠条原来各带**固定 top 错位**（`top:8`／`cycleWarn?44:8`／`+(hardHits?34:0)`），
             那是按「每条一行高」写的常量——窄格里上一条换行到 58／89px，下一条的起点没跟涨，
-            蓝条首行整段压进红条盒子底下（z30 盖 z29＝字被吞）。修法＝R523·G14 那张错误脸栈同款：
+            蓝条首行整段压进红条盒子底下（z30 盖 z29＝字被吞）。修法＝老账·G14 那张错误脸栈同款：
             `data-sb-banner-stack` 一张纵排流容器（fit-content＋margin auto＋gap），条在流里各占
             自己的高度，⛔ 再对位。颗数、锚名、配色、84% 帽、z 段（30＝三颗原值最高）一字未动。
-            R600／#40：1440×300 矮窗真窗量得——宿主被压矮时横幅总高越过宿主下缘，而宿主
+            ：1440×300 矮窗真窗量得——宿主被压矮时横幅总高越过宿主下缘，而宿主
             `overflow:hidden` 把「写全配置」那颗条底切掉。补 maxHeight＋overflowY:auto 帽：
             装得下时帽⛔ 干预（480／1920 读数与加帽前逐字相同），装不下时条栈内自滚＝全条可达。 */}
         {(() => {

@@ -242,7 +242,7 @@ export default function Home() {
   };
   return (
     <div className="home">
-      {/* R358／#202：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
+      {/* ：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
           退役旧的居中卡片流。锚一颗不少：data-home-* 全保留（活闸族/tauriMirror 咬着）。 */}
       <header className="welcome-head">
         <h1>Verilog Visualizer</h1>
@@ -251,7 +251,7 @@ export default function Home() {
       <div className="welcome-cols" data-home-cols>
         {/* 左栏（VS Code 欢迎页的 Start/Recent 列） */}
         <div className="welcome-left" data-home-col-start>
-          {/* R355／#202：桌面壳主入口（用户点名痛点②）——「打开工程文件夹」此前只有菜单那一条暗道
+          {/* ：桌面壳主入口（用户点名痛点②）——「打开工程文件夹」此前只有菜单那一条暗道
               （工程 → 在新窗口打开工程…），首页没有任何一颗按钮。hero 只画给桌面壳（isDesktopShell）：
               VS Code webview 误载本页时⛔ 出现点了没反应的按钮。
               R358：照 VS Code「开始」——链接行列表（图标＋文字），退役渐变大按钮。 */}
@@ -313,7 +313,7 @@ export default function Home() {
             {exampleErr && <p className="d" data-home-examples-note>{t('失败：')}{exampleErr}</p>}
           </section>
           )}
-          {/* R357／#202：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
+          {/* ：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
               每颗走那颗共用开窗决策臂（openProjectWindow 带 root；在哪扇窗＝window.openFoldersInNewWindow 说了算）。
               R358：照 VS Code「最近」——主行工程名（baseName）＋次行整串路径（muted）。 */}
           {recent && recent.length > 0 && (
@@ -384,9 +384,9 @@ export default function Home() {
           </div>
         </div>
       </div>
-      {/* R199／#116：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
+      {/* ：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
       {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
-      {/* R200／#157：哪颗目录・怎么被选中的（`data-home-root` 给假宿主活验档用）。 */}
+      {/* ：哪颗目录・怎么被选中的（`data-home-root` 给假宿主活验档用）。 */}
       {rootLine && <p className="d" data-home-root>{rootLine}</p>}
       <footer>{t('文档与源码都来自工程目录；独立模式的草稿不写工程文件。')}</footer>
     </div>

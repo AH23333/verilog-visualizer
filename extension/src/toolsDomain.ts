@@ -605,7 +605,7 @@ export function registerDomainTools(): void {
       const docDir = doc.includes('/') ? doc.slice(0, doc.lastIndexOf('/')) : '';
       if (!hit) {
         return { doc, instance: inst, verdict: 'BINDING_MISSING', tried,
-          hint: `未录入绑定。写一颗：bindings.set { dir:"${docDir}", celltype:"${doc.includes('/') ? inst : `${doc.split('/').pop()}::${inst}`}", part:"<定义文件根相对>" }（R152：不同名兜底，必须显式）` };
+          hint: `未录入绑定。写一颗：bindings.set { dir:"${docDir}", celltype:"${doc.includes('/') ? inst : `${doc.split('/').pop()}::${inst}`}", part:"<定义文件根相对>" }（不走同名兜底，必须显式）` };
       }
       // ③ 终点检查（与 closureOf 同款分岔）
       const v = hit.folded;
@@ -1586,7 +1586,7 @@ export function registerDomainTools(): void {
 
 registerTool({
     id: 'compile.completeBindings', title: '批量落绑定（写全配置）',
-    description: 'L6：与画布提示条「写全配置」同一颗内核（collectInstanceHits 现扫该文档各层未录入实例 → completeFromHits 把现解析按层目录落表；已录条目一颗不碰、值按层相对）。可带 hits（compile.auditBindings 的产出原样回喂＝精控重放）。返回 {doc, scanned, written, truncated, unexpanded}（truncated＝预算耗尽只写了一半，回包不说谎——R196/#101；unexpanded＝还剩几颗宿主没展开）。广播 bindingsChanged 让活画布即时销账。',
+    description: 'L6：与画布提示条「写全配置」同一颗内核（collectInstanceHits 现扫该文档各层未录入实例 → completeFromHits 把现解析按层目录落表；已录条目一颗不碰、值按层相对）。可带 hits（compile.auditBindings 的产出原样回喂＝精控重放）。返回 {doc, scanned, written, truncated, unexpanded}（truncated＝预算耗尽只写了一半，回包不说谎；unexpanded＝还剩几颗宿主没展开）。广播 bindingsChanged 让活画布即时销账。',
     schema: { type: 'object', properties: {
       doc: { type: 'string', description: '根相对文档路径（.v/.sv/.vh/.djs）' },
       hits: { type: 'array', description: '可选：预取命中对 [{ctx,name,file}]（一般省略＝宿主现扫）' },
@@ -1626,22 +1626,22 @@ registerTool({
 
   registerTool({
     id: 'sim.toggle', title: '切换仿真运行/暂停',
-    description: '把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    description: '把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.toggle', 'simToggle', a),
   });
 
   registerTool({
     id: 'sim.step', title: '仿真单步',
-    description: '活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    description: '活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.step', 'simStep', a),
   });
 
   registerTool({
     id: 'sim.reset', title: '复位仿真',
     description: '把活画布的仿真复位到初始态（幂等：重复复位＝同一初始态）。⚠ 能力矩阵：只有沙盒画布接（编译画布只读渲染无复位）——显式 canvas=compile＝ok:false 诚实拒（UNSUPPORTED）。缺省只投沙盒；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT' } } },
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT' } } },
     handler: async (_ctx, a) => simPushTool('sim.reset', 'simReset', a),
   });
 
@@ -1651,7 +1651,7 @@ registerTool({
     schema: {
       type: 'object',
       properties: {
-        canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' },
+        canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' },
         ms: { type: 'number', description: '仿真节拍毫秒（1..2000，含端点；越界＝BAD_ARGS）' },
       },
       required: ['ms'],
@@ -1662,14 +1662,14 @@ registerTool({
   registerTool({
     id: 'sim.wave', title: '切换波形面板',
     description: '把活画布的波形面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.wave', 'simWave', a),
   });
 
   registerTool({
     id: 'sim.inputs', title: '切换输入面板',
     description: '把活画布的输入面板在开/关之间切换（翻转，两次＝回原态；编译/沙盒两种画布都接）。⚠ 这是界面开关，不返回输入清单；要读当前沙盒输入（id/label/value）请用 sim.snapshot。缺省广播；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。',
-    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
+    schema: { type: 'object', properties: { canvas: { type: 'string', enum: ['compile', 'sandbox'], description: '点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）' } } },
     handler: async (_ctx, a) => simPushTool('sim.inputs', 'simInputs', a),
   });
 
@@ -1832,7 +1832,7 @@ registerTool({
       }
       for (const h of hostsOut) {
         if ((h.missing as unknown[]).length) {
-          verdicts.push({ id: 'B1', sev: 'error', what: `${(h.missing as unknown[]).length} 个子部件实例未录入绑定（R152 编译会拦）`, where: String(h.doc),
+          verdicts.push({ id: 'B1', sev: 'error', what: `${(h.missing as unknown[]).length} 个子部件实例未录入绑定（编译会拦）`, where: String(h.doc),
             nextTool: 'bindings.complete', nextArgs: { doc: String(h.doc) } });
         }
         for (const u of (h.unresolved as Array<Record<string, unknown>>)) {
@@ -1986,7 +1986,7 @@ registerTool({
   /* ============ compile 族（只读分析；compileAndShow 的 UI 面仍在命令层） ============ */
 
   registerTool({
-    id: 'compile.closure', title: '依赖闭包', description: '.v 入口的编译依赖闭包（拓扑文件名单+顶层模块）。R152 绑定权威：未显式绑定的实例进 bindingErrors（配套 bindings.set 补录）。幂等只读；不文件内容（大）。',
+    id: 'compile.closure', title: '依赖闭包', description: '.v 入口的编译依赖闭包（拓扑文件名单+顶层模块）。绑定权威：未显式绑定的实例进 bindingErrors（配套 bindings.set 补录）。幂等只读；不文件内容（大）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '入口 .v（根相对或 fsPath）' } }, required: ['uri'] },
     handler: async (ctx, a) => {
       const uri = argUri(a.uri, projectRoot(ctx));

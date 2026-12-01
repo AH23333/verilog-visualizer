@@ -161,7 +161,7 @@ export async function bindingsForFile(context: vscode.ExtensionContext, docRel: 
   let safe = docRel;
   try { sanitizeRel(docRel); } catch (e) {
     safe = '';
-    appendHostLog(`[bindings] 折叠文档路径不合法（${String((e as Error)?.message ?? e).slice(0, 120)}）——按工程根折账（R192 同支：不改写）`);
+    appendHostLog(`[bindings] 折叠文档路径不合法（${String((e as Error)?.message ?? e).slice(0, 120)}）——按工程根折账（不改写）`);
   }
   const chain = dirChain(safe);
   let merged: Record<string, string> = {};

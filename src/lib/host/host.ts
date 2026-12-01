@@ -118,7 +118,7 @@ export interface ProjectHost {
   revealLastExport(): Promise<void>;
 
   /* R289／#191 回退网的消费端（两壳同名臂）：这一档留过哪几版・把某一版写回去。
-     ⚠ 界面那句「共几版／只列出几版」只许读 total/truncated，⛔ 由 versions 长度自己算（R172 同一口径）。
+     ⚠ 界面那句「共几版／只列出几版」只许读 total/truncated，⛔ 由 versions 长度自己算（同一口径）。
      每颗版本带 present＝那颗槽此刻还在不在盘上：⛔ 摆一颗按下去才知道是空的退路。 */
   listSnapshots(path: string): Promise<SnapshotList>;
   restoreSnapshot(path: string, seq: number): Promise<SnapshotRestore>;

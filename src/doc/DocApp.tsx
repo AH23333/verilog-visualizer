@@ -307,7 +307,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           <button className="plain" onClick={() => setSaveErr(null)}>{t('知道了')}</button>
         </div>
       )}
-      {/* R200／#140：策略拒的那张脸（黄＝"这条线关着"，⛔ 红＝"东西丢了"）。⛔ 自动消失，给一颗就地确认。 */}
+      {/* ：策略拒的那张脸（黄＝"这条线关着"，⛔ 红＝"东西丢了"）。⛔ 自动消失，给一颗就地确认。 */}
       {saveRefused && (
         <div data-doc-refused style={{
           display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px',
@@ -318,7 +318,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           <button className="plain" onClick={() => setSaveRefused(null)}>{t('知道了')}</button>
         </div>
       )}
-      {/* R273／#188：绑定表落盘失败那张脸（红＝有东西没写成，但画布⛔ 动、用户改的还在）。
+      {/* ：绑定表落盘失败那张脸（红＝有东西没写成，但画布⛔ 动、用户改的还在）。
           ⛔ 自动消失，给一颗就地确认——与那颗"盘盖回"的红条分开：那句会谎称"你刚才改的没保住"。 */}
       {bindFail && (
         <div data-doc-bindfail style={{
@@ -330,7 +330,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           <button className="plain" data-doc-bindfail-dismiss onClick={() => setBindFail(null)}>{t('知道了')}</button>
         </div>
       )}
-      {/* R299／#192：那条绑定写进了哪颗档（中性・自己退）。⛔ 与红条同一时刻摆两张：
+      {/* ：那条绑定写进了哪颗档（中性・自己退）。⛔ 与红条同一时刻摆两张：
           红条记的是损失（要留住），这条记的是落点（看过就该让位）——同时出现时留红的那句。
           G14（R523）：搬进纵排容器——⛔ 与错误脸同位 fixed 互遮。 */}
       {bindNote && !bindFail && (
@@ -344,8 +344,8 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       )}
       </div>
       )}
-      {/* R289／#191：入口常驻在画布角上——网罩了而⛔ 长出按钮＝用户还是只能对着日志猜（这条线欠的就是这一格）。
-          R297／#195：那颗钮与那张单子搬进 `SnapshotEntry`（编译画布挂同一颗：坐标／选择器⛔ 两处各写一遍＝#153 那一族）。 */}
+      {/* ：入口常驻在画布角上——网罩了而⛔ 长出按钮＝用户还是只能对着日志猜（这条线欠的就是这一格）。
+          ：那颗钮与那张单子搬进 `SnapshotEntry`（编译画布挂同一颗：坐标／选择器⛔ 两处各写一遍＝#153 那一族）。 */}
       <SnapshotEntry docName={docNameRef.current} dock={snap} />
       <SandboxCanvas
       theme={theme}

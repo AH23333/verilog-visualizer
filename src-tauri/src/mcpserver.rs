@@ -712,18 +712,18 @@ fn schema_user_uninstall() -> Value {
 // sim.reset 单独用 sandbox 缺省语义，⛔ 改这把共享尺（其余五颗仍缺省广播）。
 fn schema_sim_canvas() -> Value {
     json!({ "type": "object", "properties": {
-        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
     } })
 }
 
 fn schema_sim_reset_canvas() -> Value {
     json!({ "type": "object", "properties": {
-        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT" },
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "复位仅沙盒画布支持；缺省＝只投沙盒（避免编译画布先回 UNSUPPORTED）；显式 compile＝诚实拒；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT" },
     } })
 }
 fn schema_sim_speed() -> Value {
     json!({ "type": "object", "properties": {
-        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际执行那位的具名 R632；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
+        "canvas": { "type": "string", "enum": ["compile", "sandbox"], "description": "点名哪类画布执行（缺省＝两画布广播——谁开着自己执行；回执 ack payload.canvas＝实际具名；点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT）" },
         "ms": { "type": "number", "description": "仿真节拍毫秒（1..2000，含端点；越界＝BAD_ARGS）" },
     } })
 }
@@ -810,7 +810,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sys.selfCheck",
         title: "调用层自检（agent 进门第一枪）",
-        description: "深度 D2（R201/#156）：一枪答「这套 API 现在能不能用、哪道闸在拦」——契约内嵌版本·桌面注册表⇔契约 mcp 面双向漂移（桌面天然是子集：差值只报数不报警）·工程 .vv/api.json 收窄结果·授权档案在不在跑·当日账 byVerdict＋最近拒单。可选 probe 顺带预演一颗（与 sys.describeTool 同一把尺）。⛔ 任何写操作。",
+        description: "深度 D2（）：一枪答「这套 API 现在能不能用、哪道闸在拦」——契约内嵌版本·桌面注册表⇔契约 mcp 面双向漂移（桌面天然是子集：差值只报数不报警）·工程 .vv/api.json 收窄结果·授权档案在不在跑·当日账 byVerdict＋最近拒单。可选 probe 顺带预演一颗（与 sys.describeTool 同一把尺）。⛔ 任何写操作。",
         returns: "shell:string, apiVersion:string, schemaVersion:string|null, surfacesGlobal:Record<string,boolean>, drift:{registeredOffContract:string[],contractMcpOffDesktop:number}, override:object, grants:object, audit:{date:string,exists:boolean,total:number,byVerdict:object,denials:object[],lost:number,lastError:string|null}, verdict:string, findings:string[]",
         perm: "read",
         side_effects: "none",
@@ -1527,7 +1527,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 三档真空在册：doc 内缩工程根（扩展壳也没挂 approvalWhen）。
         id: "compile.completeBindings",
         title: "批量落绑定（写全配置）",
-        description: "L6：与画布提示条「写全配置」同一颗内核（collectInstanceHits 现扫该文档各层未录入实例 → completeFromHits 把现解析按层目录落表；已录条目一颗不碰、值按层相对）。可带 hits（compile.auditBindings 的产出原样回喂＝精控重放；空数组＝照扫）。返回 {doc, scanned, written, truncated, unexpanded}（truncated＝预算耗尽只写了一半，回包不说谎——R196/#101；unexpanded＝还剩几颗宿主没展开）。广播 bindingsChanged 让活画布即时销账。⚠ 桌面口径在册：doc 焊死工程内（这颗没有工程外面，三档⛔ 消费）。",
+        description: "L6：与画布提示条「写全配置」同一颗内核（collectInstanceHits 现扫该文档各层未录入实例 → completeFromHits 把现解析按层目录落表；已录条目一颗不碰、值按层相对）。可带 hits（compile.auditBindings 的产出原样回喂＝精控重放；空数组＝照扫）。返回 {doc, scanned, written, truncated, unexpanded}（truncated＝预算耗尽只写了一半，回包不说谎——；unexpanded＝还剩几颗宿主没展开）。广播 bindingsChanged 让活画布即时销账。⚠ 桌面口径在册：doc 焊死工程内（这颗没有工程外面，三档⛔ 消费）。",
         returns: "doc:string, scanned:number, written:number, truncated:boolean, unexpanded:number",
         perm: "config-write",
         side_effects: "config-write",
@@ -1697,7 +1697,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 缺的那格回 ok:false 诚实拒（UNSUPPORTED，reason 透传）。
         id: "sim.toggle",
         title: "切换仿真运行/暂停",
-        description: "把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "把活画布的仿真在运行/暂停之间切换（编译与沙盒两画布都接；幂等性：状态翻转，两次＝回原态）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝具名）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",
@@ -1707,7 +1707,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sim.step",
         title: "仿真单步",
-        description: "活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝执行那位的具名 R632）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
+        description: "活画布的仿真推进一步（暂停时逐拍看传播；编译与沙盒两画布都接）。缺省广播两类画布——都开着就都执行（第一发回执先到者为准・回执 payload.canvas＝具名）；canvas 点名后没那类画布在屏＝5000ms 无回执 TOOL_TIMEOUT。",
         returns: "ok:true, payload:object",
         perm: "process",
         side_effects: "process",
@@ -3630,7 +3630,7 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
         let doc_dir = crate::protocol::dir_rel_of(&doc);
         let cell = if doc.contains('/') { inst.clone() } else { format!("{}::{}", doc.rsplit('/').next().unwrap_or(&doc), inst) };
         return Ok(json!({ "doc": doc, "instance": inst, "verdict": "BINDING_MISSING", "tried": tried,
-            "hint": format!("未录入绑定。写一颗：bindings.set {{ dir:\"{doc_dir}\", celltype:\"{cell}\", part:\"<定义文件根相对>\" }}（R152：不走同名兜底，必须显式）") }));
+            "hint": format!("未录入绑定。写一颗：bindings.set {{ dir:\"{doc_dir}\", celltype:\"{cell}\", part:\"<定义文件根相对>\" }}（不走同名兜底，必须显式）") }));
     }
     // ④ 终点检查（与 closureOf 同款分岔）
     let v = hit_folded.clone();
@@ -3958,7 +3958,7 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
         let doc = h["doc"].as_str().unwrap_or("");
         let missing_len = h["missing"].as_array().map(|a| a.len()).unwrap_or(0);
         if missing_len > 0 {
-            verdicts.push(json!({ "id": "B1", "sev": "error", "what": format!("{missing_len} 个子部件实例未录入绑定（R152 编译会拦）"), "where": doc,
+            verdicts.push(json!({ "id": "B1", "sev": "error", "what": format!("{missing_len} 个子部件实例未录入绑定（编译会拦）"), "where": doc,
                 "nextTool": "bindings.complete", "nextArgs": { "doc": doc } }));
         }
         for u in h["unresolved"].as_array().cloned().unwrap_or_default() {

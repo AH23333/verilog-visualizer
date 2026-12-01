@@ -124,7 +124,7 @@ export async function restoreSnapshot(root: vscode.Uri, rawRel: string, seq: num
   const badDir = integrityDirHit(rel, false);
   if (badDir) {
     throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] restoreSnapshot 没退：「${badDir}/」是完整性目录`, '',
-      '.git/.vv 归仓库与回退网；其余目录自 R474 起可回退');
+      '.git/.vv 归仓库与回退网；其余目录可回退');
   }
   if (!Number.isInteger(seq) || seq < 1) {
     throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] restoreSnapshot 的 seq 不是版本号：${String(seq)}`, '', '可退的号问 listSnapshots');

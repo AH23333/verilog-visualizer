@@ -132,47 +132,47 @@
     },
     {
       "file": "extension/api/vv-api.defaults.json",
-      "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
+      "anchor": "编译留档出口：桌面臂现读 .vv/logs",
       "reason": "「第 20 颗」＝引入时的序号（历史），句里的「现读」是**动词**（读那份档），⛔ 自指颗数"
     },
     {
       "file": "extension/src/i18n.en.ts",
-      "anchor": "R202 第 20 颗·编译留档出口：桌面臂现读 .vv/logs",
+      "anchor": "编译留档出口：桌面臂现读 .vv/logs",
       "reason": "同一句的英文表键（那颗键是查表字面串）"
     },
     {
       "file": "extension/src/i18n.en.ts",
-      "anchor": "R195 第 19 颗·姿态读数",
+      "anchor": "姿态读数：壳身份＋闸账在场",
       "reason": "序号＝历史"
     },
     {
       "file": "extension/src/i18n.en.ts",
-      "anchor": "R163-C 第 18 颗·审批回执",
+      "anchor": "审批回执：桌面浮卡上人按允许",
       "reason": "序号＝历史"
     },
     {
       "file": "extension/src/i18n.en.ts",
-      "anchor": "R203 第 21 颗·就地改一颗 verilogViz 设置",
+      "anchor": "就地改一颗 verilogViz 设置：实参 key",
       "reason": "序号＝历史（R236 已把这句里的手打颗数摘掉）"
     },
     {
       "file": "extension/src/i18n.en.ts",
-      "anchor": "第 22 颗：把最近一次",
+      "anchor": "一键开目录：把最近一次",
       "reason": "序号＝历史"
     },
     {
       "file": "extension/src/dispatch.ts",
-      "anchor": "R163-C 第 18 颗·审批回执",
+      "anchor": "审批回执",
       "reason": "序号＝历史"
     },
     {
       "file": "extension/src/dispatch.ts",
-      "anchor": "R195 第 19 颗·姿态读数",
+      "anchor": "姿态读数",
       "reason": "序号＝历史"
     },
     {
       "file": "extension/src/dispatch.ts",
-      "anchor": "R202 第 20 颗·编译留档出口",
+      "anchor": "编译留档出口",
       "reason": "序号＝历史"
     },
     {

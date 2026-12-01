@@ -147,7 +147,7 @@ export function AgentToolCard({
       </button>
       {/* R585（真窗实锤）：逐块审阅面**摆在卡面**——它原先住在 `expanded` 那块里＝用户必须先点
           「展开全文」（那动作的语义是读原始输出）才看得见「丢弃这块」，等于把裁决面埋进日志面。
-          file_edit 那颗同样受益（此前它也在里面＝R581 量到「审阅面 0 次上屏」的第二个真因）。
+          file_edit 那颗同样受益（此前它也在里面＝老账 量到「审阅面 0 次上屏」的第二个真因）。
           ⛔ 挪回详情区：详情区整块是「输出正文」语义（`data-workbench-ai-tool-detail` 有钉）。 */}
       {diffReview}
       {expanded && (

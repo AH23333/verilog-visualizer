@@ -404,7 +404,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
-        {/* R200／#115：抬头念的是真在答的那颗，⛔ 恒定写"AI 助手"（名册里那颗 label 是数据，⛔ 再 t() 一遍） */}
+        {/* ：抬头念的是真在答的那颗，⛔ 恒定写"AI 助手"（名册里那颗 label 是数据，⛔ 再 t() 一遍） */}
         <span style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>{t('助手')} · {speaker}</span>
         <select
           aria-label={t('换后端')}

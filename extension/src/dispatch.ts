@@ -420,7 +420,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       const snap = await writeWithSnapshotFs(target, bytes);   // R280/#179 另存框落点（根外＝网内①支直写）
       // R212·§4#2 收尾（一键开目录）：人面导出落点由宿主自己记（绝对路径）——
       // `revealLastExport` 只认这一颗，桥上⛔ 传路径（那道"只许开工程根以内"的闸收成更强的一颗：
-      // 根本没有路径可收，工程外挑的落点也认——R211 起下落是用户自己选的）。
+      // 根本没有路径可收，工程外挑的落点也认——下落由用户自己选）。
       lastExportLanding = target.fsPath;
       return { savedAs: rootRel(projectRoot(context), target), cancelled: false, snapshot: snap };
     }
@@ -724,14 +724,14 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       return restored;
     }
 
-    // R163-C 第 18 颗·审批回执：扩展壳的 HITL 是 VS Code 原生 modal（executeTool 第④闸），
+    // 审批回执：扩展壳的 HITL 是 VS Code 原生 modal（executeTool 第④闸），
     // 这条线上**没有在途审批**——回执打过来必是拿错壳/迟到的点击，喊真话⛔ 假装结算成功。
     case 'agentApproval':
       throw new ToolError('NOT_FOUND',
         '[API_NOT_FOUND] 本壳没有在途审批（扩展壳的 agent 审批走 VS Code 原生弹窗，不经在屏浮卡）', '',
-        '浮卡回执是桌面壳那一侧的通道（R163-C）；这里摘不到东西是正确行为');
+        '浮卡回执是桌面壳那一侧的通道；这里摘不到东西是正确行为');
 
-    // R195 第 19 颗·姿态读数：角标那句"在哪颗壳、闸账在不在场"的数据源（§4#15 收口）。
+    // 姿态读数：角标那句"在哪颗壳、闸账在不在场"的数据源（§4#15 收口）。
     // 动态 import 拿桥活体读数——mcpBridge→dispatch 已有一条边，这里⛔ 再加静态边成环。
     case 'status': {
       const { bridgeSnapshot } = await import('./mcpBridge');
@@ -750,10 +750,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         projectRoot: projectRoot(context).fsPath, projectRootSource: 'workspaceFolder' };
     }
 
-    // R202 第 20 颗·编译留档出口：桌面臂读 .vv/logs 两份留档；扩展壳的日志住 Output 面板实时——
+    // 编译留档出口：桌面臂读 .vv/logs 两份留档；扩展壳的日志住 Output 面板实时——
     // 本壳无宿主留档，交空快照带真话（名册双壳等式的语义腿；形状与桌面逐键同）。
     case 'compileLogSnapshot':
-      return { log: '', problems: [], archivedAt: null, note: '本壳日志住 Output 面板实时，无宿主留档（留档是桌面壳的形态，R202/#159）' };
+      return { log: '', problems: [], archivedAt: null, note: '本壳日志住 Output 面板实时，无宿主留档（留档是桌面壳的形态，）' };
 
     // 画布双击器件 → 跳回源码行（旧 UI 的"点画布找代码"反向通道）
     case 'jumpToSource': {
@@ -1014,7 +1014,7 @@ export function registerRpcTools(): void {
     registerTool({
       id: 'host.setConfig',
       title: '改宿主配置（agent 面）',
-      description: 'R505（#193·A6 设置写）agent 侧的设置写通道：实参与 host.updateConfig 同形（key＝写面名册内的相对名＋value），写前同一颗名册验——名册外＝NOT_FOUND、类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why、key 空串＝BAD_ARGS；写靶同一家＝工程 .vscode/settings.json（桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM 不被抹，坏档拒写不会覆盖），写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）。⚠ 为什么不直接给 host.updateConfig 翻 mcp 面：这颗的 rpc 线是 SettingsPanel／设置页的人面通道，而扩展壳 rpc 线与 mcp 线同过审批闸（requiresApproval 翻上去＝人被自己的设置页拦住）——所以 agent 侧单开这颗：requiresApproval＝true，每枪过 HITL 审批卡（事实形＝改哪颗键成什么值，审批事实第 12 颗），点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。',
+      description: 'agent 侧的设置写通道：实参与 host.updateConfig 同形（key＝写面名册内的相对名＋value），写前同一颗名册验——名册外＝NOT_FOUND、类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why、key 空串＝BAD_ARGS；写靶同一家＝工程 .vscode/settings.json（桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM 不被抹，坏档拒写不会覆盖），写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）。⚠ 为什么不直接给 host.updateConfig 翻 mcp 面：这颗的 rpc 线是 SettingsPanel／设置页的人面通道，而扩展壳 rpc 线与 mcp 线同过审批闸（requiresApproval 翻上去＝人被自己的设置页拦住）——所以 agent 侧单开这颗：requiresApproval＝true，每枪过 HITL 审批卡（事实形＝改哪颗键成什么值，审批事实第 12 颗），点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。',
       schema: {
         type: 'object',
         properties: {

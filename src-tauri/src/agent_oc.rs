@@ -3580,7 +3580,7 @@ mod tests {
         let region = body
             .split("pub fn retire_sidecar_if_root_differs")
             .nth(1)
-            .expect("换根让位口没了（R499 第二颗持柄者——sidecar 整树押着旧根，杀树 A/B 实证）");
+            .expect("换根让位口没了（第二颗持柄者——sidecar 整树押着旧根，杀树 A/B 实证）");
         assert!(
             region.contains("s.root == new_root"),
             "同根放回：A→B→A 中途没发话的会话不作废"

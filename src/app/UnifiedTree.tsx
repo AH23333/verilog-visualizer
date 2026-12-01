@@ -586,7 +586,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
   };
   return (
     <section className="ide-side-section" data-workbench-section={sectionId ?? 'u'}>
-      {/* 节头（R369 pane actions 形同款）：标题区＝折叠钮（主人 secOpen.u 在 IdeShell——「折叠全部」
+      {/* 节头（pane actions 形同款）：标题区＝折叠钮（主人 secOpen.u 在 IdeShell——「折叠全部」
           三节同收放），右侧动作钮＝新建×2（direct 枪）＋刷新（清缓存重取根——懒树的刷新钮）；
           头右键＝空白/节根菜单（新建×2/粘贴/刷新）。 */}
       <div className="ide-sec-head" onContextMenu={blankContext}>
@@ -642,7 +642,7 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
       {/* 本节的文件操作组装器（kind 'u'：右键/空白菜单、新建/重命名/删除/复制剪切粘贴/部件角色——
           组装/发枪/错误脸都住 ExplorerOps，本组件只递触发信封与失效链——R369「主人持触发」分工）。
           onChanged 递目录提示（undefined＝无需失效——role 切换不动盘面清单）。
-          R452／#221（中③/低④）：section 按 sectionId 下钻（src/doc 之外的节＝缺席）——新建缺省名
+          （中③/低④）：section 按 sectionId 下钻（src/doc 之外的节＝缺席）——新建缺省名
           口径与 doc 节「新建文档」分流吃它（rels/truncated 死 props 已随 ExplorerOps 低③ 清账停传）。 */}
       <ExplorerOps kind="u" req={opReq} onRequestDone={() => setOpReq(null)} onChanged={(dirs) => { if (dirs) onFsChanged?.(); invalidateDirs(dirs ?? []); }}
         projectRoot={projectRoot} section={sectionId === 'src' || sectionId === 'doc' ? sectionId : undefined} onSourceRenamed={onSourceRenamed} />

@@ -986,7 +986,7 @@
         }
         let rt = run_tests(&root, &json!({ "suite": "vitest", "filter": ".vv/audit" })).expect_err("RT-08 浅防线照搬要拒");
         assert!(rt.starts_with("[API_BAD_REQUEST]") && rt.contains(".vv/audit"), "⛔ 被「无测试面」同码误配——拒单要带 .vv 那串: {rt}");
-        let rt_api = run_tests(&root, &json!({ "suite": "vitest", "filter": ".vv/api" })).expect_err("RT-08 第三处（.vv/api）同款要拒（R515 M3）");
+        let rt_api = run_tests(&root, &json!({ "suite": "vitest", "filter": ".vv/api" })).expect_err("RT-08 第三处（.vv/api）同款要拒（M3）");
         assert!(rt_api.starts_with("[API_BAD_REQUEST]") && rt_api.contains(".vv/api"), "⛔ 被「无测试面」同码误配——拒单要带 .vv 那串: {rt_api}");
         for suite in ["vitest", "cargo"] {
             let e = run_tests(&root, &json!({ "suite": suite })).expect_err("temp 根无测试面要拒");
@@ -1100,7 +1100,7 @@
         // `sys.describeTool`、R201 加 `sys.selfCheck`）＝**同段两个数互相矛盾**，读者要靠猜哪颗真（849 族）。
         // 审批颗名单⛔ 在此手抄第二份（那正是 R197 抓出的 fail-open 的成因）——
         // 档位对账由下面那颗 `registry_authorization_matches_the_contract` 逐颗对契约跑。
-        assert_eq!(tools.len(), 80, "注册表颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）；#13 P3-e 第 50-54 颗 user.installTool/runTool/listTools/rollbackTool/uninstallTool（USER_TOOLS §11 梯队收口——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂＝shared/userToolsFixtures.json 成对夹具）；R488 第 57 颗 graph.expr（§3 第五种投影：assign 链三件套——两壳同臂＝graphExprFixtures 成对夹具）；R489 第 58 颗 circuits.patchCell（§5 属性级回写：set 四键/删行/乐观锁/绑定联动摘要——两壳同臂＝circuitsPatchFixtures 成对夹具）；R492 第 59 颗 sys.reloadHost（§8.4-1 宿主重启——两壳同臂：restartExtensionHost×app.restart，每枪一张 HITL 卡，回包先走重启垫后）；R493 第 60 颗 sys.runTests（§8.4-2 测试窄门——两壳同臂：白名单只放 pnpm test/cargo test，帽 300s，每枪一张 HITL 卡）；R496 第 61-62 颗 fs.copyPath/fs.revealInOS（ui→mcp 升面批：剪贴板写＋explorer 亮颗——两壳同臂）；R502 A1 第 63-68 颗 sim.toggle/step/reset/speed/wave/inputs（画布仿真控制族——同芯校验 sim_push_tool＋回执等待表 canvas_ack：宿主广播 push、画布执行后回 canvasAck，5000ms 帽 TOOL_TIMEOUT；两壳同臂）；R503（#193 A7 前半刀·全刀翻案）＝再进两颗：host.listSnapshots（回退网消费端·读面——list_snapshots_at 直调，只读幂等）＋host.restoreSnapshot（回退面——restore_snapshot_at 直调，R327 逃生门启用：每枪一张 HITL 卡（facts 形＋diff 预览），与扩展壳同臂）；R504（#193 A4 导航批）＝再进两颗：host.openDoc（L4 文件桥导航颗——open_doc_rel_of 校验半＋BridgeHost::open_doc 效应半（生产＝open_doc_effect），只读零副作用免审批）＋host.jumpToSource（反向导航读臂——jump_to_source_mcp 直调（reveal_in_os_mcp 同款 panic 针＋真 explorer），只读零副作用免审批）；R505（#193 A6 设置写）＝第 73 颗 host.setConfig（agent 侧设置写通道——update_config_at 直调（与 RPC 桥 updateConfig 同一颗本体、同一套拒单），每枪一张 HITL 卡（facts 形＝改哪颗键成什么值），mcp 面单开、rpc 人面照旧走 host.updateConfig 免卡）；R506（#193·A8）＝第 74 颗 host.initProject（工程初始化——init_project_at 直调（与桌面 rpc 桥同一实现体），幂等建 .vv 骨架两件（工程档案＋.gitignore 模板），零参免审批（fs.createFile 先例：建协议自己的两颗常量、无覆盖面——已存在即 kept），回 {{created, kept}}（根相对名））；R507（33 号档 §2 A3）＝第 75-76 颗 circuits.editGraph/circuits.undoEdit（两壳同臂：editGraphCore×circuits_edit_core——.djs 顶层 cells 手术批＋.vv/undo-edit/<batchId> 单槽台账撤销，对拍＝circuitsEditFixtures 34 案）；R568（#48 AI 编译图→沙盒往返・二次分析）＝第 77-79 颗 sim.snapshot/setInputs/readWave（沙盒仿真观察三颗——两壳同臂 sim_observation_tool：强制 canvas:sandbox＋api_rel 路径校验，回包走 canvas_ack 等待表 5000ms 帽 TOOL_TIMEOUT；snapshot 交运行态＋IO＋网表值、setInputs 整批校验引脚→0/1 映射、readWave 交波形通道＋采样；process 档免审批，只作用沙盒活动文档）；#124＝第 80 颗 host.readSource（Agent 经 MCP 读夹具源码/部件正文，复用画布 RPC 同一实现体）");
+        assert_eq!(tools.len(), 80, "注册表颗数漂了（posture 那句上屏话跟着这颗走）——R201 第 10 颗 sys.selfCheck；R250 第 11 颗 sys.exec/#176 逃生舱；R407 第 12 颗 bindings.materialize（W3 整链刀）；2026-11-04 §2.3 第一梯队 13-22 颗 circuits.list/res.*/compile.*/bindings.explain+audit/project.doctor；第 23-25 颗 sys.ping/getStatus/ctxSnapshot；第 26 颗 res.parseFile；第 27 颗 graph.read（契约第 65 颗＝两壳同臂）；§2.3 第二梯队 1/13 第 28 颗 circuits.toggle（写面首颗）；2/13 第 29 颗 bindings.set；3/13 第 30 颗 bindings.complete；4/13 第 31 颗 compile.completeBindings；5/13 第 32 颗 fs.rename（三档首颗真消费）；6/13 第 33 颗 fs.move；7/13 第 34 颗 fs.delete；8/13 第 35 颗 fs.duplicateFile；9/13 第 36 颗 fs.duplicateFolder；10/13 第 37 颗 fs.createFile；11/13 第 38 颗 fs.createFolder；12/13 第 39 颗 fs.import；13/13 第 40 颗 compile.compileAndShow；2026-11-06 P0-2 块A 第 41 颗 graph.cone（设计稿 §3.1 扇入/扇出锥——两壳同臂）；块C 第 42 颗 graph.loops（§3.2 组合环检测——两壳同臂）；块B 第 43 颗 graph.paths（§3.1 两点间路径——两壳同臂）；P0-3a 第 44 颗 host.getConfig（§2.2「已实现＝默认暴露」收口——RPC 臂既有，mcp 面薄壳）；P1-1a 第 45 颗 graph.drc（§3.2 文件域 DRC 连线层七规则——两壳同臂）；P1-2a 第 46 颗 graph.hierarchy（§3.3 .djs 侧层次树——两壳同臂）；P1-2b 第 47 颗 graph.impact（§3.6 变更影响面——两壳同臂）；P1-3 第 48 颗 graph.timingShape（§3.4 时序结构近似 ⛔ 签核——两壳同臂）；P2-2 第 49 颗 graph.cdc（§3.5 时钟域 CDC 候选——两壳同臂）；#13 P3-e 第 50-54 颗 user.installTool/runTool/listTools/rollbackTool/uninstallTool（USER_TOOLS §11 梯队收口——rquickjs 沙箱＋.vv/tools 落盘，两壳同臂＝shared/userToolsFixtures.json 成对夹具）；R488 第 57 颗 graph.expr（§3 第五种投影：assign 链三件套——两壳同臂＝graphExprFixtures 成对夹具）；R489 第 58 颗 circuits.patchCell（§5 属性级回写：set 四键/删行/乐观锁/绑定联动摘要——两壳同臂＝circuitsPatchFixtures 成对夹具）；R492 第 59 颗 sys.reloadHost（§8.4-1 宿主重启——两壳同臂：restartExtensionHost×app.restart，每枪一张 HITL 卡，回包先走重启垫后）；R493 第 60 颗 sys.runTests（§8.4-2 测试窄门——两壳同臂：白名单只放 pnpm test/cargo test，帽 300s，每枪一张 HITL 卡）；R496 第 61-62 颗 fs.copyPath/fs.revealInOS（ui→mcp 升面批：剪贴板写＋explorer 亮颗——两壳同臂）；R502 A1 第 63-68 颗 sim.toggle/step/reset/speed/wave/inputs（画布仿真控制族——同芯校验 sim_push_tool＋回执等待表 canvas_ack：宿主广播 push、画布执行后回 canvasAck，5000ms 帽 TOOL_TIMEOUT；两壳同臂）；＝再进两颗：host.listSnapshots（回退网消费端·读面——list_snapshots_at 直调，只读幂等）＋host.restoreSnapshot（回退面——restore_snapshot_at 直调，R327 逃生门启用：每枪一张 HITL 卡（facts 形＋diff 预览），与扩展壳同臂）；＝再进两颗：host.openDoc（L4 文件桥导航颗——open_doc_rel_of 校验半＋BridgeHost::open_doc 效应半（生产＝open_doc_effect），只读零副作用免审批）＋host.jumpToSource（反向导航读臂——jump_to_source_mcp 直调（reveal_in_os_mcp 同款 panic 针＋真 explorer），只读零副作用免审批）；＝第 73 颗 host.setConfig（agent 侧设置写通道——update_config_at 直调（与 RPC 桥 updateConfig 同一颗本体、同一套拒单），每枪一张 HITL 卡（facts 形＝改哪颗键成什么值），mcp 面单开、rpc 人面照旧走 host.updateConfig 免卡）；＝第 74 颗 host.initProject（工程初始化——init_project_at 直调（与桌面 rpc 桥同一实现体），幂等建 .vv 骨架两件（工程档案＋.gitignore 模板），零参免审批（fs.createFile 先例：建协议自己的两颗常量、无覆盖面——已存在即 kept），回 {{created, kept}}（根相对名））；R507（33 号档 §2 A3）＝第 75-76 颗 circuits.editGraph/circuits.undoEdit（两壳同臂：editGraphCore×circuits_edit_core——.djs 顶层 cells 手术批＋.vv/undo-edit/<batchId> 单槽台账撤销，对拍＝circuitsEditFixtures 34 案）；＝第 77-79 颗 sim.snapshot/setInputs/readWave（沙盒仿真观察三颗——两壳同臂 sim_observation_tool：强制 canvas:sandbox＋api_rel 路径校验，回包走 canvas_ack 等待表 5000ms 帽 TOOL_TIMEOUT；snapshot 交运行态＋IO＋网表值、setInputs 整批校验引脚→0/1 映射、readWave 交波形通道＋采样；process 档免审批，只作用沙盒活动文档）；#124＝第 80 颗 host.readSource（Agent 经 MCP 读夹具源码/部件正文，复用画布 RPC 同一实现体）");
     }
 
     /// 2026-11-07 块一（真机 vv-perm-tiers 实锤）：`dynamicApproval` 标的生产与消费两头钉。
@@ -1120,7 +1120,7 @@
         assert_eq!(got, want, "dynamicApproval 标族＝outside_gate 名册，一颗不差（标少＝桥超时剪人；标多＝真挂死快断被拖慢）");
         assert!(marked.len() >= 8, "八颗 fs.* 是底线（名册缩了先改这句的读数）：{marked:?}");
         assert!(tools.iter().all(|t| !(t["id"] == json!("sys.ping")) || t.get("dynamicApproval").is_none()),
-            "纯读颗⛔ 带动态标（行上零噪音＝R208 同款纪律）");
+            "纯读颗⛔ 带动态标（行上零噪音＝老账 同款纪律）");
         // 消费那半：桥的 approvalSet 过滤必须真含这颗标（串扫描＝approval.rs 那颗窗钉的同款手法）
         let shim = include_str!("../../mcp/mcp-server.cjs");
         assert!(shim.contains("t.requiresApproval || t.dynamicApproval"),
@@ -1240,7 +1240,7 @@
         let esc = fire(json!({ "dir": "../x", "celltype": "a" }), 10);
         assert_eq!(esc["code"], json!("BAD_ARGS"), "dir 穿越: {esc}");
         let excl = fire(json!({ "dir": ".git", "celltype": "a" }), 11);
-        assert_eq!(excl["code"], json!("BAD_REQUEST"), "往完整性目录造配置档该当场拒（R474：.git/.vv 照拒，依赖目录开放）: {excl}");
+        assert_eq!(excl["code"], json!("BAD_REQUEST"), "往完整性目录造配置档该当场拒（.git/.vv 照拒，依赖目录开放）: {excl}");
         let missing = fire(json!({}), 12);
         assert_eq!(missing["code"], json!("BAD_ARGS"), "缺必填 celltype: {missing}");
         let badty = fire(json!({ "celltype": "a", "part": 42 }), 13);
@@ -1281,7 +1281,7 @@
         let z: Value = serde_json::from_str(&handle_line(&fresh,
             r#"{"id":3,"tool":"bindings.complete","args":{"doc":"plain.v"}}"#, &mut host)).unwrap();
         assert_eq!(z["result"], json!({ "written": [], "hits": 0 }));
-        assert!(!fresh.join(".verilogviz.json").exists(), "零写支造了颗空表档＝R323/#201 那颗病回来了");
+        assert!(!fresh.join(".verilogviz.json").exists(), "零写支造了颗空表档＝ 那颗病回来了");
         // 档四：.djs 支——Subcircuit 同名部件命中 ⇒ 精控键落表
         std::fs::write(root.join("c.djs"), r#"{"cells":[{"id":"s1","type":"Subcircuit","celltype":"p1"}]}"#).unwrap();
         std::fs::write(root.join("p1.djs"), r#"{"cells":[]}"#).unwrap();
@@ -2447,7 +2447,7 @@
         }
         let _ = std::fs::remove_dir_all(&base);
         // 非空正件（名册 341 族：恒真的判据要问"什么输入让它响"）
-        assert_eq!(fired_normal, 60, "正常枪＝名册 bridge 颗数（74 tools − excluded 18 ＋ sys.exec 特例真跑）；#13 P3-e 收尾：＋user.* 五颗全 bridge（install 真装过闸④／runTool·rollback·uninstall 靠 seedUserTools＋种子档自立）；R488：bridge 50→51（＋graph.expr——expr.djs 种子真打通过）；R489：bridge 51→52（＋circuits.patchCell——patch.djs 种子真打通过，审批案 FacesHost.allow:true 点头）；R502：bridge 仍 52——sim.* 六颗全 excluded（活画布回执面，台架摆不出翼），fired 不动；R503（#193 A7 前半刀·全刀翻案）：52→54——＋host.listSnapshots/host.restoreSnapshot（索引＋槽种子自立；回退面过审批闸 FacesHost 点头）；R504（#193 A4 导航批）：54→55——＋host.openDoc（open.djs 种子自立；效应半台架 open_doc no-op，校验半真打）；host.jumpToSource＝excluded（成功支真起 explorer，fs.revealInOS 先例），fired 不动；R505（#193 A6 设置写）：55→56——＋host.setConfig（FacesHost 复刻生产臂；审批闸 FacesHost 点头，写靶 .vscode/settings.json 由实现体自立）；R506（#193·A8）：56→57——＋host.initProject（工程初始化——零参免审批，FacesHost/DiffHost 复刻生产臂 init_project_at 直调，净根上 .vv 两件自立）；R507（33 号档 §2 A3）：57→59——＋circuits.editGraph（edit.djs 种子真打通过，审批案 FacesHost.allow:true 点头）＋circuits.undoEdit（.vv/undo-edit/1/edit.djs 槽种子自立，盖回过同一颗审批闸）；#124：59→60——＋host.readSource（top.v 种子真读，两壳同回 {{name,content}}）");
+        assert_eq!(fired_normal, 60, "正常枪＝名册 bridge 颗数（74 tools − excluded 18 ＋ sys.exec 特例真跑）；#13 P3-e 收尾：＋user.* 五颗全 bridge（install 真装过闸④／runTool·rollback·uninstall 靠 seedUserTools＋种子档自立）；R488：bridge 50→51（＋graph.expr——expr.djs 种子真打通过）；R489：bridge 51→52（＋circuits.patchCell——patch.djs 种子真打通过，审批案 FacesHost.allow:true 点头）；R502：bridge 仍 52——sim.* 六颗全 excluded（活画布回执面，台架摆不出翼），fired 不动；：52→54——＋host.listSnapshots/host.restoreSnapshot（索引＋槽种子自立；回退面过审批闸 FacesHost 点头）；：54→55——＋host.openDoc（open.djs 种子自立；效应半台架 open_doc no-op，校验半真打）；host.jumpToSource＝excluded（成功支真起 explorer，fs.revealInOS 先例），fired 不动；：55→56——＋host.setConfig（FacesHost 复刻生产臂；审批闸 FacesHost 点头，写靶 .vscode/settings.json 由实现体自立）；：56→57——＋host.initProject（工程初始化——零参免审批，FacesHost/DiffHost 复刻生产臂 init_project_at 直调，净根上 .vv 两件自立）；R507（33 号档 §2 A3）：57→59——＋circuits.editGraph（edit.djs 种子真打通过，审批案 FacesHost.allow:true 点头）＋circuits.undoEdit（.vv/undo-edit/1/edit.djs 槽种子自立，盖回过同一颗审批闸）；#124：59→60——＋host.readSource（top.v 种子真读，两壳同回 {{name,content}}）");
         assert!(fired_badtype >= 30, "类型枪覆盖率塌了: {fired_badtype}");
         assert!(fired_missing >= 15, "必填枪覆盖率塌了: {fired_missing}");
         assert_eq!(fired_outside, 8, "工程外枪＝outside_targets_of 在册颗数（rename/move/delete/import/duplicateFile/duplicateFolder/createFile/createFolder）");
@@ -3099,7 +3099,7 @@
         let ids: Vec<&str> = vs.iter().map(|v| v["id"].as_str().unwrap()).collect();
         assert_eq!(ids, vec!["B2", "B2", "B2", "B3", "B1", "B4", "B4", "B4"], "排序与压栈序: {ids:?}");
         assert_eq!(r["total"], json!(8));
-        assert_eq!(vs[4]["what"], json!("1 个子部件实例未录入绑定（R152 编译会拦）"));
+        assert_eq!(vs[4]["what"], json!("1 个子部件实例未录入绑定（编译会拦）"));
         assert_eq!(vs[4]["nextTool"], json!("bindings.complete"));
         assert_eq!(vs[4]["nextArgs"], json!({ "doc": "top.v" }));
         let b4_top = vs.iter().find(|v| v["id"] == json!("B4") && v["nextArgs"]["doc"] == json!("top.v")).unwrap();
@@ -3543,7 +3543,7 @@
         let read = DESKTOP_TOOLS.iter().filter(|t| t.perm == "read").count();
         let write = DESKTOP_TOOLS.len() - read;
         assert_eq!(read, 39, "读面颗数漂了——`agent.rs` 那句『桥已就位』的上屏话与 §3.2 那份清单都跟着这颗走；改这颗要先写清新加的那颗是谁、给谁用（2026-11-04 §2.3 第一梯队：5＋circuits.list＋res 六颗＋compile.closure/hierarchy＋bindings.explain/audit＋project.doctor＋sys.ping/getStatus/ctxSnapshot＋graph.read；2026-11-06 P0-2 块A：＋graph.cone——扇入/扇出锥，agent 答『改这颗影响谁』的读面首颗；块C：＋graph.loops——组合环检测，仿真震荡/multiple sources 的头号嫌犯直查；块B：＋graph.paths——两点间路径，『按键到数码管中间过了哪些门』的直答颗；P0-3a：＋host.getConfig——agent 现读生效配置（RPC 臂既有，§2.2 默认暴露收口）；P1-1a：＋graph.drc——文件域 DRC 连线层七规则，『这图连线有没有硬伤』的直答颗；P1-2a：＋graph.hierarchy——.djs 侧层次树＋同名对账，『这颗实例里装了什么/内外同名是不是同一根』的直答颗；P1-2b：＋graph.impact——变更影响面（锥＋穿透＋绑定反查）；P1-3：＋graph.timingShape——时序结构近似（⛔ 签核）；P2-2：＋graph.cdc——时钟域 CDC 候选（启发式 info 级）；#13 P3-e：＋user.runTool＋user.listTools——自建工具机制的读面两颗（跑沙箱＋列名册）；R488：＋graph.expr——『这电路算什么』的 assign 链直答颗；R496：＋fs.copyPath＋fs.revealInOS——ui→mcp 升面批读面两颗（剪贴板写＋explorer 亮颗）；R503：＋host.listSnapshots——回退网消费端·读面（#193 A7 前半刀·全刀翻案，R327 封条摘除，两壳同臂）；R504：＋host.openDoc＋host.jumpToSource——A4 导航批读面两颗（开 .djs 文档桥＋跳源码行反向导航，#193，两壳同臂）；#124：＋host.readSource——Agent 经 MCP 读夹具源码/部件正文，复用画布 RPC 同一实现体）");
-        assert_eq!(write, 41, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（R250/#176：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow；#13 P3-e：＋user.installTool/rollbackTool/uninstallTool——自建工具机制的写面三颗；R489：＋circuits.patchCell——§5 属性级回写（写面第二颗 circuits.*，file-write 档）；R492：＋sys.reloadHost——§8.4-1 宿主重启（process 档，回包先交重启垫后）；R493：＋sys.runTests——§8.4-2 测试窄门（process 档，白名单只放 pnpm test/cargo test）；R502：＋sim.toggle/step/reset/speed/wave/inputs——A1 画布仿真控制族（process 档，mcp 面直发，回执走 canvas_ack 等待表）；R503：＋host.restoreSnapshot——回退面（#193 A7 前半刀·全刀翻案，R327 逃生门启用：mcp 面每枪一张 HITL 卡，与扩展壳同臂）；R505：＋host.setConfig——agent 侧设置写通道（#193 A6，config-write 档：mcp 面单开、每枪一张 HITL 卡，rpc 人面照旧走 host.updateConfig 免卡）；R506：＋host.initProject——工程初始化（#193 A8，file-write 档：幂等建 .vv 骨架两件（工程档案＋.gitignore），零参免审批——fs.createFile 先例））；R507：＋circuits.editGraph/circuits.undoEdit——整图编辑＋撤销（33 号档 §2 A3，file-write 档：手术批任一拒＝整批拒；撤销＝.vv/undo-edit 单槽台账，每枪一张 HITL 卡））；R568：＋sim.snapshot/setInputs/readWave——沙盒仿真观察三颗（#48 AI 编译图→沙盒往返・二次分析，process 档：sim_observation_tool 强制 canvas:sandbox＋api_rel 路径校验，回包走 canvas_ack 等待表 5000ms 帽，只作用沙盒活动文档，免审批））");
+        assert_eq!(write, 41, "写面颗数漂了——放开哪几颗归契约档位（`registry_authorization_matches_the_contract` 逐颗对），这颗只数切分（：5＋sys.exec；R407/W3：＋bindings.materialize；2026-11-04 §2.3 第二梯队 1-6/13：＋circuits.toggle＋bindings.set＋bindings.complete＋compile.completeBindings＋fs.rename＋fs.move＋fs.delete＋fs.duplicateFile；9/13：＋fs.duplicateFolder；10/13：＋fs.createFile；11/13：＋fs.createFolder；12/13：＋fs.import；13/13：＋compile.compileAndShow；#13 P3-e：＋user.installTool/rollbackTool/uninstallTool——自建工具机制的写面三颗；R489：＋circuits.patchCell——§5 属性级回写（写面第二颗 circuits.*，file-write 档）；R492：＋sys.reloadHost——§8.4-1 宿主重启（process 档，回包先交重启垫后）；R493：＋sys.runTests——§8.4-2 测试窄门（process 档，白名单只放 pnpm test/cargo test）；R502：＋sim.toggle/step/reset/speed/wave/inputs——A1 画布仿真控制族（process 档，mcp 面直发，回执走 canvas_ack 等待表）；R503：＋host.restoreSnapshot——回退面（#193 A7 前半刀·全刀翻案，R327 逃生门启用：mcp 面每枪一张 HITL 卡，与扩展壳同臂）；R505：＋host.setConfig——agent 侧设置写通道（#193 A6，config-write 档：mcp 面单开、每枪一张 HITL 卡，rpc 人面照旧走 host.updateConfig 免卡）；R506：＋host.initProject——工程初始化（#193 A8，file-write 档：幂等建 .vv 骨架两件（工程档案＋.gitignore），零参免审批——fs.createFile 先例））；R507：＋circuits.editGraph/circuits.undoEdit——整图编辑＋撤销（33 号档 §2 A3，file-write 档：手术批任一拒＝整批拒；撤销＝.vv/undo-edit 单槽台账，每枪一张 HITL 卡））；R568：＋sim.snapshot/setInputs/readWave——沙盒仿真观察三颗（#48 AI 编译图→沙盒往返・二次分析，process 档：sim_observation_tool 强制 canvas:sandbox＋api_rel 路径校验，回包走 canvas_ack 等待表 5000ms 帽，只作用沙盒活动文档，免审批））");
         // 反件（⛔ 两颗尺咬同一维）：这颗只保证 `perm` 词表本身没被改写，档位对账⛔ 在这里做。
         // R250/#176：`process` 进桌面词表——契约枚举本有此档（compileAndShow/agentRun 同档），逃生舱 sys.exec 落它。
         assert!(DESKTOP_TOOLS.iter().all(|t| t.perm == "read" || t.perm == "file-write" || t.perm == "config-write" || t.perm == "process"),
@@ -4161,7 +4161,7 @@
         assert_eq!(cut["code"], json!("NOT_GRANTED"), "硬序：档案先于必填，实际交回＝{cut}");
         assert!(cut["message"].as_str().unwrap_or("").contains("[API_NOT_GRANTED]"), "两壳同形：带 [API_* 前缀");
         assert!(cut["message"].as_str().unwrap_or("").contains("agent"), "要说得出是哪颗调用方身份被裁：{cut}");
-        assert!(cut["hint"].is_string(), "拒单必带下一步（R165 那条纪律）");
+        assert!(cut["hint"].is_string(), "拒单必带下一步（那条纪律）");
         let day = audit::today();
         let text = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).unwrap_or_default();
         assert!(text.contains(r#""verdict":"not-granted""#), "档案闸那一挡要落账：{text}");
@@ -4241,7 +4241,7 @@
         assert!(got["card"].is_object(), "深档要带本壳那颗卡（title/schema），agent 才⛔ 猜参数");
         assert!(
             got["contract"]["idempotent"].is_boolean(),
-            "R200／#136：`idempotent` 要交得出去——契约里带这颗键的那批都写它（名单由 `contractSchemas` 那档尺数）、schema 可写、两份文档说它是「可重放标志」，而深档以前⛔ 带＝那颗标志一个读者都没有：{got}"
+            "：`idempotent` 要交得出去——契约里带这颗键的那批都写它（名单由 `contractSchemas` 那档尺数）、schema 可写、两份文档说它是「可重放标志」，而深档以前⛔ 带＝那颗标志一个读者都没有：{got}"
         );
         assert_eq!(got["asked"]["surface"], json!("mcp"));
         assert_eq!(got["caller"]["subject"], json!("agent"), "调用方身份⛔ 从线上来（#139 那颗纪律）");
@@ -4693,7 +4693,7 @@
                 "{}：有事实形而静态/动态卡都不走它＝走不到的死文案", t.id);
             if t.requires_approval { approving += 1; }
         }
-        assert_eq!(approving, 13, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗（现读＝fs.writeTextFile＋host.importLegacyData＋sys.exec＋user.installTool＋user.uninstallTool——#13 P3-e 两颗：装/卸沙箱脚本各一张卡；circuits.patchCell——R489 设计稿 §5 属性级回写每枪一张卡，approvalFacts 名册同批扩；sys.reloadHost——R492 §8.4-1 宿主重启每枪一张卡；sys.runTests——R493 §8.4-2 测试窄门每枪一张卡；host.restoreSnapshot——R503（#193 A7 前半刀·全刀翻案）回退面：R327 逃生门启用，mcp 面〔agent〕每枪过浮卡，approvalFacts 名册同批进第十一位；host.setConfig——R505（#193 A6 设置写）agent 面就地改一颗 verilogViz 设置：requiresApproval true，approvalFacts 名册同批进第十二位（键值对本身就是那张卡的「看改动」）；circuits.editGraph/circuits.undoEdit——R507（33 号档 §2 A3）整图编辑＋撤销：手术批改盘/盖回各每枪一张 HITL 卡，approvalFacts 名册同批进第十三/十四位）");
+        assert_eq!(approving, 13, "要点头的在册颗数变了＝名册与 facts_for 同批扩，先把两处补齐再改这颗（现读＝fs.writeTextFile＋host.importLegacyData＋sys.exec＋user.installTool＋user.uninstallTool——#13 P3-e 两颗：装/卸沙箱脚本各一张卡；circuits.patchCell——R489 设计稿 §5 属性级回写每枪一张卡，approvalFacts 名册同批扩；sys.reloadHost——R492 §8.4-1 宿主重启每枪一张卡；sys.runTests——R493 §8.4-2 测试窄门每枪一张卡；host.restoreSnapshot——回退面：R327 逃生门启用，mcp 面〔agent〕每枪过浮卡，approvalFacts 名册同批进第十一位；host.setConfig——agent 面就地改一颗 verilogViz 设置：requiresApproval true，approvalFacts 名册同批进第十二位（键值对本身就是那张卡的「看改动」）；circuits.editGraph/circuits.undoEdit——R507（33 号档 §2 A3）整图编辑＋撤销：手术批改盘/盖回各每枪一张 HITL 卡，approvalFacts 名册同批进第十三/十四位）");
     }
 
     /// P1（审查线 D1 的防再发尺）：**发布出去的 schema 声明的每一条类型路径 ⇔ `mcpArgTypes` 册**。
@@ -5151,7 +5151,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         let day = audit::today();
         let ledger = std::fs::read_to_string(root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"))).expect("打过枪账本没开＝log 没接上");
         assert!(ledger.contains(r#""tool":"sys.readAudit""#), "账里没这枪");
-        assert!(ledger.contains(r#""subject":"agent""#) && ledger.contains(r#""channel":"mcp""#), "身份两颗分家（R154 定案）");
+        assert!(ledger.contains(r#""subject":"agent""#) && ledger.contains(r#""channel":"mcp""#), "身份两颗分家（定案）");
         std::fs::remove_dir_all(&root).ok();
     }
 
@@ -5535,7 +5535,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
         // 形状那一向自带的正件＋反件（⛔ 让"按 `{` 开头判对象"这种一眼对的写法混过去：`tools:{…}[]` 就是它的第一颗假红）
         assert!(declared_type_ok(&json!([]), "{id:string}[]"), "对象数组被判成⛔ 是数组＝每颗带 `[]` 的声明都会假红");
         assert!(declared_type_ok(&json!(null), "number|null"), "类型联合的另一支没吃到＝合法 null 被报成谎");
-        assert!(!declared_type_ok(&json!(null), "{id:string}"), "声明是张卡而交 null＝这把尺必须红（R303 量到的那颗正是它）");
+        assert!(!declared_type_ok(&json!(null), "{id:string}"), "声明是张卡而交 null＝这把尺必须红（量到的那颗正是它）");
         assert!(!declared_type_ok(&json!("x"), "'ready'|'attention'"), "字符串枚举必须属于声明成员");
         assert!(declared_type_ok(&json!("a|b"), "'a|b'|'c'"));
         assert!(!declared_type_ok(&json!(null), "'a|b'|'c'"));
@@ -5693,7 +5693,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
             let card = DESKTOP_TOOLS.iter().find(|t| t.id == *id).unwrap_or_else(|| panic!("{label}：桌面在册却查无此颗"));
             let card_bluffs: Vec<String> = required_return_keys(card.returns).iter()
                 .filter(|k| !actual.iter().any(|a| a == *k)).cloned().collect();
-            assert!(card_bluffs.is_empty(), "{label}：桌面牌吹了回包没有的键 {card_bluffs:?}（R198 只把牌改细、回包⛔ 跟着改＝名册 413 那一族）");
+            assert!(card_bluffs.is_empty(), "{label}：桌面牌吹了回包没有的键 {card_bluffs:?}（只把牌改细、回包⛔ 跟着改＝名册 413 那一族）");
 
             // —— R301 那颗口径钉（从 direct 臂迁来，跟着写面那一发走）：wire 交 `uri`＝绝对落点斜杠形
             //    （扩展壳同面交 fsPath 斜杠形）；rpc 面那颗 `path` ⛔ 留在 mcp 面回包里＝两面同名两义没拆开。

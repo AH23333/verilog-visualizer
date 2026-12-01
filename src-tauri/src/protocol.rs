@@ -11393,7 +11393,7 @@ mod write_tests {
             "生产效应缝里另存框本体失踪＝桌面用户导出仍静默落工程根（§4#2 下半颗复发）");
         let mcp = include_str!("mcpserver.rs");
         assert!(mcp.contains(r#""host.saveExportFile" => crate::protocol::save_export("#),
-            "agent 面也弹框＝agent 一发在用户脸上弹模态、超时的是 agent（R170 复发）");
+            "agent 面也弹框＝agent 一发在用户脸上弹模态、超时的是 agent（复发）");
     }
 
     // ── §4#2 收尾（R212·一键开目录）：reveal 的接线臂 ⛔ 起窗就能证 ──────────
@@ -11410,7 +11410,7 @@ mod write_tests {
         // `/select,` 整体加引号 ⇒ explorer 开关解析失效 ⇒ 静默开一扇 Documents 回退窗。
         assert!(explorer_select_arg(Path::new(r"D:\a b\out.svg")).starts_with(r#"/select,"D:\a b"#)
             && explorer_select_arg(Path::new(r"D:\a b\out.svg")).ends_with('"'),
-            "带空格路径必须落在自裹引号里（R420 真机抓到的 Documents 回退窗那一族）");
+            "带空格路径必须落在自裹引号里（真机抓到的 Documents 回退窗那一族）");
     }
 
     #[test]
@@ -11511,7 +11511,7 @@ mod write_tests {
         };
         let out = reveal_path_at(&root, &json!({ "path": "examples/and.v" }), &fx).unwrap();
         assert_eq!(out["ok"], json!(true));
-        assert_eq!(out["path"], json!("examples/and.v"), "回包要说得出亮的是哪颗（R166 落点口径）");
+        assert_eq!(out["path"], json!("examples/and.v"), "回包要说得出亮的是哪颗（落点口径）");
         let dir = reveal_path_at(&root, &json!({ "path": "examples" }), &fx).unwrap();
         assert_eq!(dir["path"], json!("examples"));
         let opened = opens.borrow();
@@ -11521,7 +11521,7 @@ mod write_tests {
             let sel = sel.trim_matches('"');
             assert!(arg.starts_with("/select,\"") && arg.ends_with('"'),
                 "R420：路径要自裹引号——缺了＝带空格路径被生产缝整体加引号＝explorer 开关失效（Documents 回退窗）：{arg}");
-            assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（R212 踩过）：{sel}");
+            assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（踩过）：{sel}");
             assert!(sel.starts_with(&root.to_string_lossy().replace('/', "\\")), "选中的必须是工程根以内那颗：{sel}");
         }
         // ③ 起不动＝HANDLER_ERROR 原话，⛔ 折成成功
@@ -11575,11 +11575,11 @@ mod write_tests {
         };
         let out = reveal_project_dir_at(&root, &fx).unwrap();
         assert_eq!(out["ok"], json!(true));
-        assert_eq!(out["path"], json!(root.to_string_lossy()), "回包要说得出开的是哪一层（R166 口径）");
+        assert_eq!(out["path"], json!(root.to_string_lossy()), "回包要说得出开的是哪一层（口径）");
         let opened = opens.borrow();
         assert_eq!(opened.len(), 1, "要真起一次文件管理器");
         assert!(!opened[0].starts_with("/select,"), "这颗开的是那一层**本身**＝裸路径；`/select,` 那形是树里那颗（revealPath）");
-        assert!(!opened[0].contains('/'), "explorer 吃反斜杠（R212 踩过）：{}", opened[0]);
+        assert!(!opened[0].contains('/'), "explorer 吃反斜杠（踩过）：{}", opened[0]);
         let boom = SpawnFx {
             pick_export: &dead_pick,
             record_landing: &dead_landing,
@@ -11706,7 +11706,7 @@ mod write_tests {
         // 那时要重读这颗闸的必要性，⛔ 顺手把闸删了——句子里的错归因那一半照旧成立。
         assert!(root.join("   ").exists(), "前提变了：`root.join(\"   \")` 不再折回工程根（这颗闸的射程要重读，⛔ 顺手删闸）");
         let dot = delete_path_at(&root, &push, json!({ "path": "." })).unwrap_err();
-        assert!(dot.starts_with("[API_BAD_REQUEST]") && dot.contains("工程根本身"), "读数①（R474：显式根闸）: {dot}");
+        assert!(dot.starts_with("[API_BAD_REQUEST]") && dot.contains("工程根本身"), "读数①（显式根闸）: {dot}");
         let ws = delete_path_at(&root, &push, json!({ "path": "   " })).unwrap_err();
         assert!(ws.starts_with("[API_BAD_ARGS]") && ws.contains("空白"),
             "读数②修后：整串空白＝BAD_ARGS（⛔ 走进删树机械、⛔ 错报成内部炸）：{ws}");
@@ -11737,7 +11737,7 @@ mod write_tests {
         // ③ 坏 json＝一句真话＋整份红（运行期沿用默认账＝用户改的一句没落地）
         let broken = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": r#"{"tools":"# })).unwrap();
         assert!(broken["notes"].as_array().unwrap().iter().any(|n| n["message"].as_str().unwrap().contains("解析失败")), "{}", broken["notes"]);
-        assert!(broken["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(true)), "坏 json＝每句都是红的（R415 的 ineffective 折进每句：改了没落地这件事⛔ 用黄色糊过去）");
+        assert!(broken["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(true)), "坏 json＝每句都是红的（的 ineffective 折进每句：改了没落地这件事⛔ 用黄色糊过去）");
         // ④ grants 形状不对＝整份红（在场却没生效＝闸③ 对所有人都不存在＝R181 的形状）
         let g = check_config_text_at(&root, &json!({ "path": ".vv/api.grants.json", "text": r#"{"nope":1}"# })).unwrap();
         assert_eq!(g["kind"], json!("grants"));
@@ -11838,7 +11838,7 @@ mod write_tests {
         let arm = &own[own.find("fn jump_to_source_at").unwrap()..own.find("fn dialog_filter").unwrap()];
         assert!(arm.contains(".is_file()"), "在场判断不见了＝拒单/成功两路分岔坏");
         assert!(arm.contains("(fx.open_path)"), "真身没接 explorer 效应＝按了没反应（哑巴臂只换了张脸）");
-        assert!(!arm.contains(".wait("), "⛔ wait：explorer 退出码不可信（R212 同款）");
+        assert!(!arm.contains(".wait("), "⛔ wait：explorer 退出码不可信（同款）");
         assert!(own.contains(r#""jumpToSource" => jump_to_source_at(root, args, fx)"#),
             "dispatch 没把那一发路由到真身（名册有、臂还是哑巴＝桌面壳静默失灵）");
         // 反钉的针⛔ 写成整段字面量——本测试自己也进 include_str!（R172 注释尺吃过自己，同族第四次）。
@@ -11877,7 +11877,7 @@ mod write_tests {
                 &|op| pushes.borrow_mut().push(op.to_string())).unwrap();
             assert_eq!(out["savedAs"], json!("out.djs"), "根以内＝根相对名（export_display_name 那颗主人）");
             assert_eq!(out["cancelled"], json!(false));
-            assert!(out["snapshot"].is_null(), "没盖过谁＝null（R293 真话格，⛔ 装饰键恒 null）");
+            assert!(out["snapshot"].is_null(), "没盖过谁＝null（真话格，⛔ 装饰键恒 null）");
             assert_eq!(fs::read(root.join("out.djs")).unwrap(), payload.as_bytes(), "成功支要真写盘（⛔ 记录器糊一张假 Ok）");
             assert_eq!(*landed.borrow(), vec![root.join("out.djs")], "落点要在写盘成功那一刻记进效应缝");
             assert_eq!(*pushes.borrow(), vec!["siblings".to_string()], "另存成部件＝活画布部件清单要刷（R167b）");
@@ -11924,7 +11924,7 @@ mod write_tests {
             let sel = sel.trim_matches('"');
             assert!(opens[0].starts_with("/select,\"") && opens[0].ends_with('"'),
                 "R420：路径要自裹引号——缺了＝带空格路径被生产缝整体加引号＝explorer 开关失效（Documents 回退窗）");
-            assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（R212 踩过）");
+            assert!(!sel.contains('/'), "explorer 把正斜杠当开关符（踩过）");
             assert!(sel.contains("out.djs"), "选中的要是那次导出的落点");
         }
 
@@ -11960,7 +11960,7 @@ mod write_tests {
             assert!(out.is_null(), "回包与扩展壳同形（null）");
             let opens = opens.borrow();
             assert_eq!(opens.len(), 1, "真身要真起一次系统默认程序");
-            assert!(!opens[0].contains('/'), "explorer 实参里正斜杠会被当开关符（R212 同款）");
+            assert!(!opens[0].contains('/'), "explorer 实参里正斜杠会被当开关符（同款）");
             assert!(opens[0].contains("top.v"), "打开的要是点名的那份源文件");
         }
 
@@ -13461,7 +13461,7 @@ assert!(create_file_at(&root, json!({ "path": ".git/config" })).unwrap_err().con
         let root = tmp("ex");
         let src = "module example_and; endmodule\n";
         let ok = open_examples_at(&root, &json!({ "fileName": "example_and.v", "source": src })).expect("正常一发示例应过");
-        assert_eq!(ok["path"], json!("examples/example_and.v"), "写面要说得出落点（R166／#167 口径）");
+        assert_eq!(ok["path"], json!("examples/example_and.v"), "写面要说得出落点（ 口径）");
         assert_eq!(ok["created"], json!(true), "首跑＝新建（`write_text_at` 那颗主人交的形状）");
         assert_eq!(ok["bytes"], json!(src.len()), "字节数由写手算，这里⛔ 另数一遍");
         assert_eq!(fs::read_to_string(root.join("examples/example_and.v")).unwrap(), src);
@@ -13937,7 +13937,7 @@ mod copy_path_tests {
         fs::create_dir_all(root.join("cfg")).unwrap();
         let ok = copy_path_at(&root, &push_panic, json!({ "from": "config.json", "to": "cfg/config.copy.json" })).expect(".json 要能拷");
         assert_eq!(fs::read_to_string(root.join("cfg/config.copy.json")).unwrap(), "{\"a\":1}");
-        assert_eq!(ok["path"], json!("cfg/config.copy.json"), "落点也要说（R387 并行契约的键）");
+        assert_eq!(ok["path"], json!("cfg/config.copy.json"), "落点也要说（并行契约的键）");
         assert_eq!(ok["created"], json!(true));
         assert_eq!(ok["snapshot"], Value::Null, "新建＝网②支，没有上一版可留");
         let bin = copy_path_at(&root, &push_panic, json!({ "from": "pic.png", "to": "cfg/pic2.png" })).expect("二进制要能拷");

@@ -720,7 +720,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       {/* AI 对话入口（最小闭环）：画布右上的浮动按钮 + 右侧面板。
           R344（用户硬尺②）：这颗脸**只长在桌面壳**——`isDesktopShell()` 认 `window.__TAURI__`，
           VS Code 扩展的 webview 里永不渲染（扩展禁止自带 AI 交流框，走外部 MCP）；
-          桌面壳要自己的 AI 交互面（R345 按 TAURI_PORT_PLAN 挂）。
+          桌面壳要自己的 AI 交互面（按 TAURI_PORT_PLAN 挂）。
           R466（用户验收①）：**壳内面板再摘一层**（embedded）——工作台里 AI 走壳 AI 面板
           （活动栏/「查看」菜单/命令面板三路），画布格上不再漂浮球；独立画布页照旧。 */}
       {isDesktopShell() && !embedded && !chatOpen && (
@@ -738,12 +738,12 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       )}
       {isDesktopShell() && !embedded && chatOpen && <ChatPanel onClose={() => setChatOpen(false)} />}
 
-      {/* R297／#195：这颗画布的「上一版」（右上第一行，坐标与 .djs 页同一颗 `SnapshotEntry`）。
+      {/* ：这颗画布的「上一版」（右上第一行，坐标与 .djs 页同一颗 `SnapshotEntry`）。
           ⛔ 在没有 ?src= 的那一扇挂：VS Code 壳里那份 .v 由编辑器自己管，画布连根相对名都拿不到——
-          指过去就是让用户找一颗不存在的东西（R164 那句"桌面壳⛔ 那颗按钮"的同一条纪律反过来用）。 */}
+          指过去就是让用户找一颗不存在的东西（那句"桌面壳⛔ 那颗按钮"的同一条纪律反过来用）。 */}
       {selfSrc && <SnapshotEntry docName={selfSrc} dock={snap} />}
 
-      {/* R200／#120 前半：画布右上的「设置」入口（只读那块）。入口与面板收成一颗 `SettingsDock`——
+      {/*  前半：画布右上的「设置」入口（只读那块）。入口与面板收成一颗 `SettingsDock`——
           文档画布（`doc.html`）挂同一颗，⛔ 两处各写一遍坐标与文案（#153 那一族的漂移面）。
           R466（用户验收⑥）：壳内面板摘除（embedded）——设置走顶部菜单（文件▸设置）与活动栏
           齿轮菜单；独立画布页照旧（活闸 boot marker settings-entry 仍有着落）。 */}
@@ -763,7 +763,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       {/* 轻量提示条（引擎被坏线停了 / 复制落盘反馈）；G15（R523）：transient 臂＝
           useTransientNote 的注行；导出成功那条 sticky＋「打开所在目录」已迁壳级 noticeService
           （右上角栈，点击即关）——两臂分家后 flash 换条⛔ 再互吞 sticky 条的按钮。 */}
-      {/* R593／#31 同族（正本见 `SandboxCanvas.tsx` 的 `data-sb-doc-empty-guide`）：`left:'50%'`＋
+      {/*  同族（正本见 `SandboxCanvas.tsx` 的 `data-sb-doc-empty-guide`）：`left:'50%'`＋
           `translateX(-50%)` 让 shrink-to-fit 只按「父宽的一半」算可用宽 ⇒ 窄格里横幅一字一行、
           `maxWidth:'70%'` 那帽吃不到。改 left/right 归零＋`width:'fit-content'`＋`margin:'0 auto'`。 */}
       {noticeLine !== null && (

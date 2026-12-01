@@ -1583,6 +1583,6 @@ mod root_swap_tests {
     fn swap_ok_arm_retires_old_root_sidecar() {
         let src = include_str!("main.rs");
         let body = src.split("mod project_tests").next().unwrap_or("");
-        assert!(body.contains("agent_oc::retire_sidecar_if_root_differs(&done.new_root)"), "换根 Ok 臂要收旧根 sidecar（R499 第二颗持柄者）");
+        assert!(body.contains("agent_oc::retire_sidecar_if_root_differs(&done.new_root)"), "换根 Ok 臂要收旧根 sidecar（第二颗持柄者）");
     }
 }

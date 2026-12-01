@@ -367,7 +367,7 @@ export function registerFilesystemTools(): void {
   // `bindings.set`／`bindings.complete`、`.vv/*` 归配置层），从这颗工具写下去就是绕开那些主人的纪律 ⇒ 拒。
   registerTool({
     id: 'fs.writeTextFile', title: '写正文',
-    description: '把整段 UTF-8 正文写进工程内任意文本文件（覆写式，帽 2MB）；覆写已有文件不再额外确认（覆写前自动留版可回退）；.djs／绑定表（结构化产物有自己的主人）一律拒；工程外写正文仍走 R190 射程纪律（⛔）。',
+    description: '把整段 UTF-8 正文写进工程内任意文本文件（覆写式，帽 2MB）；覆写已有文件不再额外确认（覆写前自动留版可回退）；.djs／绑定表（结构化产物有自己的主人）一律拒；工程外写正文仍守射程纪律（不走这里）。',
     schema: {
       type: 'object',
       properties: {
@@ -490,7 +490,7 @@ function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string):
       if (badDir) {
         throw new ToolError('BAD_REQUEST',
           `[API_BAD_REQUEST] ${toolId} 没写：「${badDir}/」是完整性目录（仓库内部与审计账不归本工具改写）`, '',
-          '工程源码树内动手（node_modules/dist/.vscode 等自 R474 起开放；.git/.vv 归仓库与回退网）');
+          '工程源码树内动手（node_modules/dist/.vscode 等已开放；.git/.vv 归仓库与回退网）');
       }
       // 结构化产物黑名单（防破坏＝⛔ 绕过主人）：.djs 归编辑器保存、.verilogviz.json 归 bindings.set/complete
       const baseLower = segs[segs.length - 1].toLowerCase();
