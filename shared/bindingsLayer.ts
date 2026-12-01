@@ -136,7 +136,7 @@ export function shapeHit(raw: unknown): { ok: true; hit: BindingHit } | { ok: fa
     return { ok: false, reject: { field: 'name', face: 'blank', why: '的 name 空串/全空白——实例名是绑定键的另一半（收空键＝往表里塞惰性垃圾）' } };
   }
   if (name.includes(PREFIX_SEP)) {
-    return { ok: false, reject: { field: 'name', face: 'sep', why: '的 name 含 `::`——前缀键由表内部拼、⛔ 从 hit 带进来（读侧只剥最后一颗 ⇒ 宿主段永错）' } };
+    return { ok: false, reject: { field: 'name', face: 'sep', why: '的 name 含 `::`——前缀键由表内部拼、不会从命中的键带进来（读侧只剥最后一层 ⇒ 宿主段会一直错）' } };
   }
   return { ok: true, hit: { ctx: vals[0], name, file: vals[2] } };
 }

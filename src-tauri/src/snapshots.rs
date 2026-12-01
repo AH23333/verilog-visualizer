@@ -560,7 +560,7 @@ mod tests {
         assert_eq!(write_with_snapshot(&root, &root.join("top.djs"), br#"{"cells":[2]}"#).unwrap(), Some(1));
         let snap = root.join(".vv/snapshots/1/top.djs");
         assert!(snap.is_file(), "覆盖写之前那一份必须在快照里");
-        assert_eq!(fs::read(&snap).unwrap(), br#"{"cells":[1]}"#.to_vec(), "快照必须是被换掉的那份原文，⛔ 是新文");
+        assert_eq!(fs::read(&snap).unwrap(), br#"{"cells":[1]}"#.to_vec(), "快照必须是被换掉的那份原文，不是新文");
         assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), r#"{"cells":[2]}"#);
         let index = fs::read_to_string(root.join(".vv/snapshots/index.jsonl")).unwrap();
         assert_eq!(index.lines().count(), 1, "index 要记下这一版");
@@ -590,7 +590,7 @@ mod tests {
         fs::write(root.join("top.djs"), "OLD").unwrap();
         let err = write_with_snapshot(&root, &root.join("top.djs"), b"NEW".as_slice()).unwrap_err();
         assert!(!err.to_string().is_empty(), "报错要说得出为什么");
-        assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), "OLD", "写不成快照就⛔ 动用户那份");
+        assert_eq!(fs::read_to_string(root.join("top.djs")).unwrap(), "OLD", "写不成快照就不能动用户那份");
         let _ = fs::remove_dir_all(&root);
     }
 

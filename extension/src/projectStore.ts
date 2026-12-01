@@ -38,7 +38,7 @@ export interface FsLike {
  */
 export { VERILOG_EXT, SANDBOX_EXT, extOf } from '../../shared/verilogDomain';
 import { extOf, VERILOG_EXT, SANDBOX_EXT } from '../../shared/verilogDomain';
-import { ToolError } from './toolRegistry';   // 这条 import 与 `toolRegistry → apiAudit → dispatch → 本档` 构成环；环上是惰性的（两边都只在函数体里读对方，模块体内⛔ 取值），esbuild 与 vitest 两侧本轮各验一次
+import { ToolError } from './toolRegistry';   // 这条 import 与 `toolRegistry → apiAudit → dispatch → 本档` 构成环；环上是惰性的（两边都只在函数体里读对方，模块体内不能取值），esbuild 与 vitest 两侧本轮各验一次
 // CONFIG_FILE（'verilog-viz.config.json'）随 readConfig/saveConfig 两颗死方法同摘（R193/#112）——
 // 工程配置的正主是 .vv/ 那一族（CONFIG_PROTOCOL 三域定界），这颗孤儿常量留在册＝下一位又当"有条通道"。
 
@@ -102,7 +102,7 @@ export function sanitizeRel(name: string): string {
   const bad12 = rt12BadSegmentOf(rel);
   if (bad12?.kind === 'format') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参的段「${bad12.seg}」带不可见/格式字符 U+${(bad12.codePoint ?? 0).toString(16).toUpperCase().padStart(4, '0')}——名字里的隐形墨（卡面与盘上各认各的＝同名欺骗那族）＝拒；要那颗就写看得见的真名`, '',
     '把文件名里的不可见字符去掉（从别处复制粘贴的名字常带进零宽空格）；在册的名字问 res.listProject／res.listSandbox');
-  if (bad12?.kind === 'mixed') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参的段「${bad12.seg}」拉丁与西里尔字母混写——同形欺骗那族（а 与 a 肉眼全等）；要么全西里尔要么全拉丁，⛔ 混`, '',
+  if (bad12?.kind === 'mixed') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] 路径实参的段「${bad12.seg}」拉丁与西里尔字母混写——同形欺骗那族（а 与 a 肉眼全等）；要么全西里尔要么全拉丁，不混`, '',
     '统一用拉丁字母或全西里尔拼写（肉眼分不清的那颗西里尔字母就是骗局的入口）；在册的名字问 res.listProject／res.listSandbox');
   return rel;
 }
@@ -190,7 +190,7 @@ export class ProjectStore {
         if (e.type === 'link') continue;            // 软链一律不走进也不上报（目录环/外锚都对树构成噪声）
         const rel = dirRel ? `${dirRel}/${e.name}` : e.name;
         if (e.type === 'dir') {
-          if (shouldSkipDir(e.name)) continue;      // ⛔ 走进去，也⛔ 把它当空文件夹上报
+          if (shouldSkipDir(e.name)) continue;      // 不走进去，也不把它当空文件夹上报
           await walk(rel, depth + 1);
           folders.push(rel);
           continue;

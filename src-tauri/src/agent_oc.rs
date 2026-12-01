@@ -3205,7 +3205,7 @@ mod tests {
         assert_eq!(
             (oks, errs),
             (1, 1),
-            "两枪并发认领＝恰一成一拒（占位原子，九分钟人答窗内第二枪⛔ 再进）"
+            "两枪并发认领＝恰一成一拒（占位原子，九分钟人答窗内第二枪不再进）"
         );
         // 认领在握：第三枪串行再发＝拒（人答窗内并发脸的串行版）
         assert!(
@@ -3376,7 +3376,7 @@ mod tests {
         );
         assert!(
             !sess.contains("「仅代码」回滚"),
-            "session 档没有名册保全可指（⛔ 编一条不存在的退路）: {sess}"
+            "session 档没有名册保全可指（不会编一条不存在的退路）: {sess}"
         );
     }
 
@@ -3921,7 +3921,7 @@ mod tests {
         let old = roster_from_ready(&serde_json::json!({ "type": "ready", "ocSession": "ses_1" }));
         assert!(
             old.models.is_empty() && old.default_model.is_empty() && old.models_error.is_empty(),
-            "缺席段＝默认空（老 sidecar 兼容——⛔ 当错误喊）"
+            "缺席段＝默认空（老 sidecar 兼容——别当错误喊）"
         );
         // 好形状照穿
         let ok = roster_from_ready(&serde_json::json!({

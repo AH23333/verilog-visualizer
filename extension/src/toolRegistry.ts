@@ -27,8 +27,8 @@ import { verdictFor } from '../../shared/apiVerdicts';
 import { approvalFacts, renderApprovalFacts, type ApprovalPre } from '../../shared/approvalFacts';   // R224／#162：审批那行的事实主人（两壳同吃）
 import { lookupUserTool } from './userTools';   // #13 P3-d：uninstall 卡的在册版/指纹（查无＝空串，名册闸先响）
 import { rollbackNoteOf, targetNoteOf } from '../../shared/rollbackFacts';   // #178 第一件：回退点那句的唯一主人；2026-11-05 面④收口：受力路径那句同册
-import { rootRel } from './verilogDomain';   // argUriScoped 的工程内/外判据主人（⛔ 第二份 path.relative）
-import { projectRoot } from './projectRootDomain';   // R434：同一颗根（⛔ 从 `./dispatch` 拉静态边＝成环，主人搬进这颗叶子档）
+import { rootRel } from './verilogDomain';   // argUriScoped 的工程内/外判据主人（不能第二份 path.relative）
+import { projectRoot } from './projectRootDomain';   // R434：同一颗根（不从 `./dispatch` 拉静态边＝成环，主人搬进这颗叶子档）
 import * as os from 'os';   // argUriScoped 的灾难黑名单：主目录根现算
 import * as nodeFs from 'node:fs';   // argUriScopeOf 的 junction 半步：realpathSync（vscode.workspace.fs 无 realpath API）
 import { t } from './i18n';
@@ -265,11 +265,11 @@ export async function executeTool(
   // 先判调用资格再校验实参，确保两壳交回相同的首拒码。
   if (!canSurface(id, caller.surface)) {
     return fail('SURFACE_DENIED', `[API_SURFACE_DENIED] ${id}：端点未对 ${caller.surface} 开放（契约工具账）`, undefined,
-      `这颗在 ${caller.surface} 面没开是契约裁的——sys.describeTool {"tool":"${id}","surface":"${caller.surface}"} 看账面；开面＝人类侧契约/覆盖文件改动，⛔ 绕面硬打`);
+      `这颗在 ${caller.surface} 面没开是契约裁的——sys.describeTool {"tool":"${id}","surface":"${caller.surface}"} 看账面；开面＝人类侧契约/覆盖文件改动，不绕面硬打`);
   }
   if (!grantAllows(grants, caller.subject, id)) {
     return fail('NOT_GRANTED', `[API_NOT_GRANTED] ${id}：调用方档案（${caller.subject}）未获授权（改 .vv/api.grants.json）`, undefined,
-      `授权档案归人类管理——sys.selfCheck 看 ${caller.subject} 档案在场与告警；⛔ agent 自批`);
+      `授权档案归人类管理——sys.selfCheck 看 ${caller.subject} 档案在场与告警；not agent 自批`);
   }
   // §15 设计纪律「每接口 schema+校验」的最小实现：required 实参在场校验（完整 JSON Schema 校验挂账批次三）。
   const missing = (def.schema.required ?? []).filter((k) => args?.[k] === undefined);
@@ -300,7 +300,7 @@ export async function executeTool(
   // 每一枪现读（R242/#174 口径）；桌面同位同码在 mcpserver.rs。
   if (id === 'sys.exec' && vscode.workspace.getConfiguration('verilogViz').get<boolean>('agent.allowShell') !== true) {
     return fail('ALLOW_CLOSED', `[API_ALLOW_CLOSED] ${id}：T3 开关 verilogViz.agent.allowShell 没开（默认关＝逃生舱锁着，这是有意）`, undefined,
-      '开关归人：改 .vscode/settings.json 的 verilogViz.agent.allowShell 为 true，下一枪现读生效；⛔ 由调用方自行解锁。⚠ 程序⛔ 能自动回退（#178：每一枪只落账一行 rollback head/dirty＝这一枪之前的仓库位置，改坏了要你自己按它回溯）——没有回退网时别放开这颗开关');
+      '开关归人：改 .vscode/settings.json 的 verilogViz.agent.allowShell 为 true，下一枪现读生效；不由调用方自行解锁。⚠ 程序不能自动回退（#178：每一枪只落账一行 rollback head/dirty＝这一枪之前的仓库位置，改坏了要你自己按它回溯）——没有回退网时别放开这颗开关');
   }
   // 动态审批（逃生舱三件套之三）：approvalWhen 折出一句警示＝这一枪也要人点头——
   // 与静态 requiresApproval 同一颗 modal、同一条审计、同一颗 NOT_APPROVED（⛔ 第三套）。
@@ -350,7 +350,7 @@ export async function executeTool(
       code: 'NOT_APPROVED',
       msg: `[API_NOT_APPROVED] ${id}：用户未批准（摇头，或 ${Math.round(APPROVAL_TIMEOUT_MS / 1000)}s 内没人看见——弹窗超时按拒算）`,
       note: '审批超时',
-      hint: `人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit 回看这行（traceId=${traceId}），人工明示后再打` });
+      hint: `人没点头＝这次意图已尽，不循环重试；sys.readAudit 回看这行（traceId=${traceId}），人工明示后再打` });
     pendingApprovals++;
     try {
       if (ask?.outside) {
@@ -384,7 +384,7 @@ export async function executeTool(
         const allow = t('允许');
         const viewScript = t('查看脚本全文');
         const viewDiff = t('查看改动');
-        const diffHook = def.diffPreview;   // R491 §8.4-3：惰性——钮常在，内容点了才算（⛔ 每枪先白读盘）
+        const diffHook = def.diffPreview;   // R491 §8.4-3：惰性——钮常在，内容点了才算（不能每枪先白读盘）
         // #13 P3-d（C1）：装沙箱脚本那张卡带「查看脚本全文」——人看的就是要跑的那份（⛔ 摘要代替）；
         //   点了它＝只读无标题档摊开原文，回来再答（直到 允许/关掉 才有结论）。
         for (;;) {
@@ -420,7 +420,7 @@ export async function executeTool(
           }
           if (pick !== allow) {
             deny = { code: 'NOT_APPROVED', msg: `[API_NOT_APPROVED] ${id}：用户未批准`, note: 'HITL 拒',
-              hint: '人没点头＝这次意图已尽，⛔ 循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打' };
+              hint: '人没点头＝这次意图已尽，不循环重试；sys.readAudit {"limit":20} 回看这行（traceId=' + traceId + '），人工明示后再打' };
           } else {
             approved = true;
           }
@@ -517,7 +517,7 @@ export async function executeTool(
     throw new ToolError('HANDLER_ERROR',
       `[API_HANDLER_ERROR] ${id} handler 内部抛错：${String(e instanceof Error ? e.message : e).slice(0, 300)}`,
       traceId,
-      '这颗工具内部炸了（不是你的实参问题）——sys.readAudit 按 traceId 回看这行；sys.describeTool {"tool":"…"} 看卡预演；反复重现＝报人类的工具缺陷，⛔ 换着实参硬试掩盖它');
+      '这颗工具内部炸了（不是你的实参问题）——sys.readAudit 按 traceId 回看这行；sys.describeTool {"tool":"…"} 看卡预演；反复重现＝报人类的工具缺陷，不换着实参硬试掩盖它');
   }
 }
 
@@ -635,7 +635,7 @@ export function assertNotDisaster(scope: ScopedUri, toolId: string, argName = 'u
   if (!scope.disaster || outsidePermNow() === 'full') return;
   throw new ToolError('BAD_ARGS',
     `[API_BAD_ARGS] ${toolId} 没动：${argName} 指着灾难级目标 ${scope.disaster}（${scope.rel}）——逃生舱不开到这里`, '',
-    '桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent；（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）');
+    '桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，不经过 agent；（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）');
 }
 
 /** argUri ＋工程外三档执行面（ask/auto/full 判定见上方 `outsidePermNow` 头注）。 */

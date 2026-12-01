@@ -126,7 +126,7 @@ export function cdcReply(path: string, bytes: number, text: string, args: Record
   });
 
   const note = dffs.some((d) => domOf(d) === null)
-    ? `有 Dff 的 clk 端口没接进任何 net（${dffs.filter((d) => domOf(d) === null).join('、')}）⇒它们不参与跨域判定（域标签缺席＝如实漏报，⛔ 猜一颗域）`
+    ? `有 Dff 的 clk 端口没接进任何 net（${dffs.filter((d) => domOf(d) === null).join('、')}）⇒它们不参与跨域判定（域标签缺席＝如实漏报，不会猜一颗域）`
     : undefined;
   const caveats = [...CDC_CAVEATS];
   // §7-8 收口：多驱动时钟网的 root 只点名第一个 driver（⛔ 改形状）——caveat 点名网清单，冲突判定由 graph.drc 管
@@ -138,7 +138,7 @@ export function cdcReply(path: string, bytes: number, text: string, args: Record
   };
   if (note) out.note = note;
   if (truncated) {
-    out.note = `${note ? note + '；' : ''}逐源 BFS 预算撞帽（${GRAPH_ANALYSIS_BUDGET}）——crossings 可能不全（⛔ 把截断当全量）`;
+    out.note = `${note ? note + '；' : ''}逐源 BFS 预算撞帽（${GRAPH_ANALYSIS_BUDGET}）——crossings 可能不全（别把截断当全量）`;
   }
   return out;
 }

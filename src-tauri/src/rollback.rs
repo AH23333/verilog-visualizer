@@ -196,7 +196,7 @@ mod tests {
         let kept = fs::read_to_string(&idx).unwrap();
         fs::write(&idx, format!("这不是 JSON\n{}\n", kept.lines().next().unwrap())).unwrap();
         let out = list_versions(&root, "top.djs", 50);
-        assert_eq!(out.unreadable_rows, 1, "读不懂的行要报颗数，⛔ 静默跳过＝少报了还剩几版");
+        assert_eq!(out.unreadable_rows, 1, "读不懂的行要报颗数，不会静默跳过＝少报了还剩几版");
         assert_eq!(out.total, 1);
         let _ = fs::remove_dir_all(&root);
     }

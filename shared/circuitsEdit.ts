@@ -175,7 +175,7 @@ export function editGraphCore(
         }
         const idx = rows.findIndex((c) => isPlainObject(c) && c.id === id);
         if (idx < 0) {
-          return reject('NOT_FOUND', `circuits.editGraph 的 ${at}.removeCell 顶层 cells 查无 id「${id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直动`);
+          return reject('NOT_FOUND', `circuits.editGraph 的 ${at}.removeCell 顶层 cells 查无 id「${id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持直接操作`);
         }
         if (isWireRow(rows[idx])) {
           return reject('BAD_REQUEST', `circuits.editGraph 的 ${at}.removeCell 的 id「${id}」是连线行（isLink）——删连线走 removeWire`);
@@ -217,7 +217,7 @@ export function editGraphCore(
               : `circuits.editGraph 的 ${at}.addWire 的 target 查无 id「${target.id}」——graph.read 的 cells[].id 是真名表`);
         }
         if (source.id === target.id && source.port === target.port) {
-          return reject('BAD_REQUEST', `circuits.editGraph 的 ${at}.addWire 的 source 与 target 同口（同器件同口自连环 ⛔）`);
+          return reject('BAD_REQUEST', `circuits.editGraph 的 ${at}.addWire 的 source 与 target 同口（同器件同口自连环不收）`);
         }
         // 口名/方向判据：staticPorts（含 Constant/Clock 等闭名单件）→ Subcircuit 走 subcircuitPorts
         // （嵌图 IO 名表）；未建模类型（ports null）只要求口名非空——画布装载自会跳坏线（honest 弃权）。
@@ -234,7 +234,7 @@ export function editGraphCore(
           && c.source.id === source.id && c.source.port === source.port
           && c.target.id === target.id && c.target.port === target.port);
         if (dup) {
-          return reject('BAD_REQUEST', `circuits.editGraph 的 ${at}.addWire 这条线已在（${source.id}.${source.port}→${target.id}.${target.port}）——同源同靶同口重复连线 ⛔；改道先 removeWire`);
+          return reject('BAD_REQUEST', `circuits.editGraph 的 ${at}.addWire 这条线已在（${source.id}.${source.port}→${target.id}.${target.port}）——同源同靶同口重复连线不收；改道先 removeWire`);
         }
         const netname = op.netname;
         if (netname !== undefined && (typeof netname !== 'string' || netname === '')) {
@@ -271,7 +271,7 @@ export function editGraphCore(
           return reject('NOT_FOUND', `circuits.editGraph 的 ${at}.removeWire 这条线不在（${source.id}.${source.port}→${target.id}.${target.port}）——先 graph.read 核对（线按口对找，wire 行不进 cells[].id 名表）`);
         }
         if (hits.length > 1) {
-          return reject('BAD_REQUEST', `circuits.editGraph 的 ${at}.removeWire 这对口有 ${hits.length} 条线——病档（歧义删 ⛔）；逐条删先修档`);
+          return reject('BAD_REQUEST', `circuits.editGraph 的 ${at}.removeWire 这对口有 ${hits.length} 条线——病档（有歧义，拒删）；逐条删先修档`);
         }
         rows.splice(rows.indexOf(hits[0]), 1);
         wiresRemoved += 1;
@@ -286,7 +286,7 @@ export function editGraphCore(
   // ── ④ 落笔（stringify 整档＝保留其他顶层键；帽同 patchCell——⛔ 截断冒充写盘） ──
   const nextText = JSON.stringify(parsed);
   if (utf8Bytes(nextText) > CIRCUITS_EDIT_WRITE_CAP) {
-    return reject('TOO_LARGE', `circuits.editGraph 没写：edit 后文本 ${utf8Bytes(nextText)} 字节超帽 ${CIRCUITS_EDIT_WRITE_CAP}——⛔ 截断冒充写盘；先精简图`);
+    return reject('TOO_LARGE', `circuits.editGraph 没写：edit 后文本 ${utf8Bytes(nextText)} 字节超帽 ${CIRCUITS_EDIT_WRITE_CAP}——不会截断后冒充写盘；先精简图`);
   }
   return {
     kind: 'ok',

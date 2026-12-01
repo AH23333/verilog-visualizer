@@ -36,5 +36,5 @@ export function isCredentialPath(rel: string): boolean {
 export function throwCredentialRefused(rel: string, seg: string): never {
   throw new ToolError('CREDENTIAL_FILE',
     `[API_CREDENTIAL_FILE]「${rel}」是凭据档（「${seg}」命中凭据名单）——内容不进 API 面`, '',
-    '需要看请你自己在编辑器里打开（这颗是凭据档硬闸——⛔ grants 可批；名单＝shared/credentialFiles.json 两壳同一张表）');
+    '需要看请你自己在编辑器里打开（这颗是凭据档硬闸——不能用 grants 批；名单＝shared/credentialFiles.json 两壳同一张表）');
 }

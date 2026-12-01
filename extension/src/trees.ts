@@ -125,13 +125,13 @@ export class ModuleTree implements vscode.TreeDataProvider<Node> {
         }));
       } catch { return []; }
     }
-    const files = await findVerilogUris();          // 域界由 verilogDomain 给（⛔ 在这里写死 *.v）
+    const files = await findVerilogUris();          // 域界由 verilogDomain 给（不在这里写死 *.v）
     const root = vscode.workspace.workspaceFolders?.[0]?.uri;
     const out: Node[] = [];
     for (const uri of files) {
       try {
         const mods = parseVerilogModules(await readText(uri));
-        if (!mods.length) continue;                        // ⛔ 空文件也占一行——模块树只收真定义了模块的
+        if (!mods.length) continue;                        // 不能空文件也占一行——模块树只收真定义了模块的
         const relDir = root ? path.relative(root.fsPath, path.dirname(uri.fsPath)) : '';
         out.push({
           label: path.basename(uri.fsPath), desc: relDir === '' ? '' : relDir,

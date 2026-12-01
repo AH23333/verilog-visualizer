@@ -84,7 +84,7 @@ async function prune(snapRoot: vscode.Uri): Promise<void> {
       const kept = lines.filter((ln) => { const mm = ln.match(/"seq":(\d+)/); return !!mm && alive.has(Number(mm[1])); });
       if (kept.length !== lines.length) await vscode.workspace.fs.writeFile(idxF, enc.encode(kept.length ? kept.join('\n') + '\n' : ''));
     } catch { /* 没有索引档＝没得剪 */ }  } catch (e) {
-    console.error('[vv-snap] 快照剪枝没跑成（盘上多留了几版，⛔ 谎报失败）:', String(e));
+    console.error('[vv-snap] 快照剪枝没跑成（盘上多留了几版，不谎报失败）:', String(e));
   }
 }
 
@@ -142,7 +142,7 @@ export async function snapshotBeforeDelete(target: vscode.Uri, precollected?: De
   const root = rootFor(target);
   if (!root) return { seq: null, degraded: null };   // 无工作区＝透传（同写侧①）
   const rel = relOf(root, target);
-  if (!rel) return { seq: null, degraded: null };    // 根外＝那颗⛔ 是这颗工程的账（同①）
+  if (!rel) return { seq: null, degraded: null };    // 根外＝那颗不是这颗工程的账（同①）
   const { items, degraded } = precollected ?? await collectDeleteSnapshot(target, rel);
   if (degraded) return { seq: null, degraded };
   const snapRoot = vscode.Uri.joinPath(root, ...SNAP_DIR_SEGMENTS);

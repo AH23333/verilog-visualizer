@@ -1437,7 +1437,7 @@ mod tests {
         let day = today();
         let path = root.join(".vv").join("audit").join(format!("trace-{day}.jsonl"));
         let raw = fs::read_to_string(&path).expect("账行没落盘");
-        assert!(raw.contains("\"mac\":"), "钥匙在场的机器上账行要签名（⛔ 静默降级）");
+        assert!(raw.contains("\"mac\":"), "钥匙在场的机器上账行要签名（不会静默降级）");
         let (served, integ) = verify_day(&root, &raw, &day);
         assert_eq!(integ["verified"], json!(2), "两行真签全过：{integ}");
         assert_eq!(served.len(), 2);
@@ -1453,7 +1453,7 @@ mod tests {
         let (served3, integ3) = verify_day(&root, &forged, &day);
         assert_eq!(integ3["verified"], json!(2), "真签的照过：{integ3}");
         assert_eq!(integ3["bad"], json!(1), "伪造签名行要现形：{integ3}");
-        assert!(served3.iter().all(|l| l.get("note").and_then(|n| n.as_str()) != Some("forged")), "伪件⛔ 上桌");
+        assert!(served3.iter().all(|l| l.get("note").and_then(|n| n.as_str()) != Some("forged")), "伪件不上桌");
         // 倒填日期档＝整档 bad（不管行长什么样）
         let (_s4, integ4) = verify_day(&root, &raw, "2099-01-01");
         assert_eq!(integ4["futureDated"], json!(true));
@@ -1658,7 +1658,7 @@ mod tests {
         let blocked = fs::remove_dir_all(&root);
         drop(held);
         let freed = fs::remove_dir_all(&root);
-        assert!(blocked.is_err(), "柄活着时目录删不掉（DELETE ⛔ 让）");
+        assert!(blocked.is_err(), "柄活着时目录删不掉（DELETE 不让）");
         assert!(freed.is_ok() && !root.exists(), "柄 drop 后目录要删得掉");
     }
 

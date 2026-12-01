@@ -45,7 +45,7 @@ export const SUBJECT_VOCAB_HINT = SUBJECTS.join(' / ');
  * 而"何时生效"那句是**产品承诺**（逐枪现读），桌面 `gates::GRANTS_FAIL_OPEN_TAIL` 与它逐字同串，
  * 由 `gates.rs::grants_fail_open_sentence_is_the_ts_owner_verbatim` 钉 byte 相等。
  */
-export const GRANTS_FAIL_OPEN_TAIL = '这道自设的闸当作未设置（白名单⛔ 生效，闸①②④照旧）——每一枪现读这份档，改好即生效';
+export const GRANTS_FAIL_OPEN_TAIL = '这道自设的闸当作未设置（白名单不会生效，其余安全闸照旧）——每次调用现读这份档，改好即生效';
 
 export interface VVGrantsFold {
   /** `.vv/api.grants.json` 在盘上读到了（读到但解析失败也算在场）。 */
@@ -92,7 +92,7 @@ export function foldApiGrants(contractToolIds: readonly string[], rawText: strin
   const ghostReported = new Set<string>();
   for (const [subject, profile] of Object.entries(parsed.subjects as Record<string, unknown>)) {
     if (!isKnownSubject(subject)) {
-      notes.push(`subjects 里的「${subject}」⛔ 在调用方身份词表（＝${SUBJECT_VOCAB_HINT}）里＝不像任何端点身份：这条档案谁都不会取到，那道自设的闸其实⛔ 生效`);
+      notes.push(`subjects 里的「${subject}」不在调用方身份词表（＝${SUBJECT_VOCAB_HINT}）里＝不像任何端点身份：这条档案谁都不会取到，那道自设的闸其实不会生效`);
     }
     if (typeof profile !== 'string' || !profile) {
       notes.push(`subjects["${subject}"] 绑定值不是 profile 名：该档案条目忽略`);

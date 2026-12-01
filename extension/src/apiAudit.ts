@@ -116,7 +116,7 @@ export function digestOf(args: unknown): string {
       if (typeof v === 'bigint') return `bigint(${v.toString().length}d)`;
       if (typeof v === 'boolean') return 'boolean';
       if (typeof v === 'symbol') return 'symbol';
-      return `${typeof v}(?)`;   // 新出现的类型：交回类型名，⛔ 把值带进账
+      return `${typeof v}(?)`;   // 新出现的类型：交回类型名，不把值带进账
     };
     const o = args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>) : null;
     const shape = o
@@ -287,13 +287,13 @@ async function sealNow(root: vscode.Uri, key: Buffer): Promise<void> {
       out.push(canonicalAudit(v));
     }
     if (out.length) {
-      try { await then(vscode.workspace.fs.writeFile(file, new TextEncoder().encode(out.join('\n') + '\n'))); sealedFiles += 1; } catch { /* 迁移写失败＝跳过（⛔ 挡主业） */ }
+      try { await then(vscode.workspace.fs.writeFile(file, new TextEncoder().encode(out.join('\n') + '\n'))); sealedFiles += 1; } catch { /* 迁移写失败＝跳过（不挡主业） */ }
     }
   }
   const marker = { v: 1, at: new Date().toISOString(), files: sealedFiles, mac: sealMarkerMac(key) };
   try {
     await then(vscode.workspace.fs.writeFile(vscode.Uri.joinPath(root, SEAL_MARKER_REL), new TextEncoder().encode(canonicalAudit(marker) + '\n')));
-  } catch { /* ⛔ 挡主业 */ }
+  } catch { /* 不挡主业 */ }
   if (sealedFiles > 0) {
     // ⇔ 桌面 log_ref 递归当场落：seal 行**队首**入＋**await**（⛔ fire-and-forget——enqueue 的
     //  `await vvReady` 是 microtask，不等它＝doFlush 取 batch 时 seal 行还没进 pending＝慢一批
@@ -344,7 +344,7 @@ export async function readAuditDayVerified(context: vscode.ExtensionContext, dat
 /** 落盘（全根分组整写；context 形参留壳＝调用面不换——flush 恒按**全根**分组〔台账 §四十〕）。 */
 export async function flushAudit(_context?: vscode.ExtensionContext): Promise<number> {
   const next = writing.then(() => doFlush(), () => doFlush());
-  writing = next.catch(() => 0);                        // 链上⛔ 留 rejected promise（否则下一次催落盘挂在一个没人接的 rejection 上）
+  writing = next.catch(() => 0);                        // 链上不能留 rejected promise（否则下一次催落盘挂在一个没人接的 rejection 上）
   return next;
 }
 async function doFlush(): Promise<number> {
@@ -355,7 +355,7 @@ async function doFlush(): Promise<number> {
   //  那一刻当前根是谁就写进谁＝A 的账错档进 B）。
   for (const rootKey of [...pendingByRoot.keys()]) {
     const root = vscode.Uri.file(rootKey);
-    if (!await vvReadyRoot(root)) continue;                       // .vv 没了＝账留缓冲等下拍（⛔ 错档他根/⛔ 复活被删目录）
+    if (!await vvReadyRoot(root)) continue;                       // .vv 没了＝账留缓冲等下拍（不能错档他根/不能复活被删目录）
     // RT-08⑤：迁移先行（**取 batch 之前**——seal 账行进 pending 与首枪同批落〔③ 钉抓的顺序病〕；
     //  幂等——标记验得过＝零事；§39③ 未开户＝静默已在闸内）。
     await ensureSealedFor(root);
@@ -367,7 +367,7 @@ async function doFlush(): Promise<number> {
     // （`auditChannelState.lastError`）。⛔ 计 lost（行没丢）、⛔ 无锁裸写、⛔ 静默降级。
     if (!macKey) {
       pendingByRoot.set(rootKey, batch);
-      lastError = '审计签名钥匙不可用：这批账行暂存缓冲未落盘（⛔ 静默落无签行）';
+      lastError = '审计签名钥匙不可用：这批账行暂存缓冲未落盘（不会静默落无签行）';
       continue;
     }
     const file = vscode.Uri.joinPath(root, '.vv', 'audit', `trace-${auditDay()}.jsonl`);
@@ -401,11 +401,11 @@ async function doFlush(): Promise<number> {
         // chainFrom＝**被切段的末行 mac**（滚动切断点的链指针——读侧 `audit.roll` 特判把 prev 重置
         //  成它＝保留段链续〔⛔ 连锁 bad；⛔ 整档重签＝篡改〕；macKey 缺＝不带〔unsigned 面〕）。
         const chainFrom = macKey ? lastSignedMacOfText(cap.slice(0, dropped).join('\n')) : '';
-        cap = cap.slice(cap.length - keep);              // ⚠ 留"最后 keep 行"＝从**头部**切，⛔ 写成 slice(dropped)（那会只留 dropped 行，而标记里那句"丢弃最旧 N 行"当场变成第二颗谎——本批证人抓到的就是这一格）
+        cap = cap.slice(cap.length - keep);              // ⚠ 留"最后 keep 行"＝从**头部**切，不能写成 slice(dropped)（那会只留 dropped 行，而标记里那句"丢弃最旧 N 行"当场变成第二颗谎——本批证人抓到的就是这一格）
         const roll: AuditLine & { chainFrom?: string } = {
           ts: new Date().toISOString(), traceId: '', tool: null, ref: AUDIT_ROLL_REF, subject: 'audit', channel: 'audit',
           verdict: 'auto', ms: 0, argsDigest: '', configHash: configHash(),
-          note: `日档帽 500：本次丢弃最旧 ${dropped} 行（累计 lost=${lost + dropped}）。本行＝滚动标记，⛔ 一次调用`,
+          note: `日档帽 500：本次丢弃最旧 ${dropped} 行（累计 lost=${lost + dropped}）。本行＝滚动标记，不一次调用`,
           ...(chainFrom ? { chainFrom } : {}),
         };
         // RT-08⑤：滚动标记行按 **prev=''** 签＝链重起声明（验签从 '' 起算自洽；链从 chainFrom 续——

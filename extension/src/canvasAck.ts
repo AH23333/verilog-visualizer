@@ -55,7 +55,7 @@ export function deliverCanvasAck(msg: unknown): boolean {
   if (id === null) return false;   // 未点名的自报 ack：配不了对，静默丢
   const w = waiters.get(id);
   if (!w) return false;
-  waiters.delete(id);   // 一次性：递送即销账（⛔ 回执双花）
+  waiters.delete(id);   // 一次性：递送即销账（不能回执双花）
   clearTimeout(w.timer);
   w.resolve({ ok: msg.ok === true, payload: isRecord(msg.payload) ? msg.payload : {} });
   return true;

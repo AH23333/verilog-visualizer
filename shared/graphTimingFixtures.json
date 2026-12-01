@@ -159,7 +159,7 @@
         "resetTree": {
           "nets": []
         },
-        "note": "组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常",
+        "note": "组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（不会在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常",
         "truncated": false,
         "basis": {
           "path": "loop_and.djs",
@@ -320,7 +320,7 @@
             }
           ]
         },
-        "note": "组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常",
+        "note": "组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（不会在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常",
         "truncated": false,
         "basis": {
           "path": "lexicon_seq.djs",

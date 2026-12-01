@@ -62,7 +62,7 @@ export function activate(context: vscode.ExtensionContext) {
   registerFilesystemTools();   // 统一调用层批次一：文件系统十工具上账（幂等）
   registerDomainTools();
   registerShellTools();              // R250／#176：shell.exec（契约说 mcp-only，闸②信契约）       // 批次二：bindings/circuits/res/compile/sys 四族十四工具（§15 范式）
-  registerRpcTools();          // 阶段三第一刀：RPC 面那批也上同一张执行器（闸与账⛔ 有两套；在册名单由 vscodeShell 三向对账锁钉）
+  registerRpcTools();          // 阶段三第一刀：RPC 面那批也上同一张执行器（闸与账没有两套；在册名单由 vscodeShell 三向对账锁钉）
   markActivated('tools');
   // #13 P3-c：装回工程级 user.*（.vv/tools/）——后台跑不拦 activate；坏行逐颗落 OutputChannel（⛔ 静默吞）。
   void loadUserToolsAtStartup(projectRoot(context).fsPath, appendHostLog).catch((e) => appendHostLog(`[user.*] 启动装载整批失败：${String((e as Error)?.message ?? e)}\n`));
@@ -161,7 +161,7 @@ export function activate(context: vscode.ExtensionContext) {
     let lastErr = '';
     for (const src of srcs) {
       try { await executeTool(context, CALLER_UI, 'fs.move', { src: src.fsPath, destDir: destDir.fsPath }); moved++; }
-      catch (e) { failed++; lastErr = toolErrText(e); }   // X12（20 号档）：拒单计数＋留因——⛔ 再静默吞（全败＝屏幕零反应）
+      catch (e) { failed++; lastErr = toolErrText(e); }   // X12（20 号档）：拒单计数＋留因——不再静默吞（全败＝屏幕零反应）
     }
     // X12：全败也要有脸（参照 doImport 对零写入的专句）；部分败把颗数与原因附在句尾。
     const failNote = failed ? t('；{count} 项移动失败：{err}', { count: failed, err: lastErr }) : '';
@@ -319,7 +319,7 @@ export function activate(context: vscode.ExtensionContext) {
       const docRel = rel(projectRoot(context), uri);
       const r = await executeTool(context, CALLER_UI, 'bindings.materialize', { doc: docRel })
         .catch((e) => { toolFailToast(t('固化自动绑定'), e); return undefined; }) as { done: string[] } | undefined;
-      if (!r) return;   // 拒单/炸单已上脸——⛔ 再落进「没有需要固化」的谎脸（R524·W11）
+      if (!r) return;   // 拒单/炸单已上脸——不再落进「没有需要固化」的谎脸（R524·W11）
       void vscode.window.showInformationMessage(r.done.length
         ? t('已固化 {count} 条自动绑定进该目录的 {file}：{list}', { count: r.done.length, file: META_FILE, list: r.done.slice(0, 3).join('、') }) + (r.done.length > 3 ? '…' : '')
         : t('没有需要固化的自动绑定（未录入的要么已按记录走，要么无同名可解）。'));
@@ -337,7 +337,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (!hits.length) { void vscode.window.showInformationMessage(t('「{name}」的绑定配置是完整的：全部子部件实例都有记录（或本就无实例）。', { name: docRel })); return; }
       const sample = hits.slice(0, 4).map((h) => `${h.ctx === docRel ? '' : `${h.ctx}::`}${h.name}→${h.file}`).join('、');
       const act = await vscode.window.showWarningMessage(
-        t('「{name}」有 {count} 个子部件实例⛔ 录入绑定配置，正靠同名兜底解析：{sample}{more}', { name: docRel, count: hits.length, sample, more: hits.length > 4 ? ' …' : '' }),
+        t('「{name}」有 {count} 个子部件实例未录入绑定配置，正靠同名兜底解析：{sample}{more}', { name: docRel, count: hits.length, sample, more: hits.length > 4 ? ' …' : '' }),
         t('写全配置'), t('打开绑定配置'));
       if (act === t('写全配置')) {
         const { written } = await executeTool(context, CALLER_UI, 'bindings.complete', { doc: docRel }) as { written: string[] };
@@ -534,7 +534,7 @@ export function activate(context: vscode.ExtensionContext) {
       // 换工程＝同进程换根（⛔ 重启 host）：工程级 user.* 只认旧根的盘——清场后按新根重装，
       // ⛔ 让新工程的 agent 调到旧工程的工具（P1-① 同族；会话级留册＝生命周期是窗口不是工程）。
       resetProjectTools();
-      resetCompilePanelForRootSwitch();   // 同族第四颗：旧根的「最近编译单」元数据⛔ 漏到新工程的查询臂
+      resetCompilePanelForRootSwitch();   // 同族第四颗：旧根的「最近编译单」元数据不能漏到新工程的查询臂
       // 同族第五颗（2026-11-08 换根口径对账）：MCP 桥换根重 ensure——旧根管退役＋新根三闸重判
       // （⇔ 桌面 claim_bridge；旧形 activate 一起定终身＝移除/重排第一颗文件夹后老管替新根回话）。
       void restartMcpBridgeForRootSwitch(context);
@@ -638,7 +638,7 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
 
   (async () => {
     const html = await loadWebviewHtml(context, webview, 'index.html');
-    if (panelDisposed) return;   // W13：面板已关——⛔ 再写 html/登记画布（沉 sink 的僵尸登记）
+    if (panelDisposed) return;   // W13：面板已关——不再写 html/登记画布（沉 sink 的僵尸登记）
     webview.html = html ?? `<!DOCTYPE html><html lang="zh-CN"><body style="font-family:var(--vscode-font-family);padding:2em">
       找不到前端构建产物。<br><br>
       先跑 <code>pnpm build</code>（产出 <code>dist/index.html</code> 与 <code>dist/doc.html</code>），开发态即可直接打开；
@@ -647,7 +647,7 @@ function wirePanel(context: vscode.ExtensionContext, panel: vscode.WebviewPanel)
     setActiveCanvas(webview, 'panel');
     registerWebviewSink(webview);
   })().catch((e) => {
-    if (panelDisposed) return;   // 面板已关＝这次装载没人等（⛔ 拿"打不开"吓活人）
+    if (panelDisposed) return;   // 面板已关＝这次装载没人等（不拿"打不开"吓活人）
     void vscode.window.showErrorMessage(t('打不开 Verilog 可视化窗口：{err}', { err: String(e instanceof Error ? e.message : e) }));
   });
 

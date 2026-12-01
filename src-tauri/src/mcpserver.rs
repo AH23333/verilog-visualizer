@@ -1,4 +1,4 @@
-﻿//! 桌面壳的 MCP 桥服务端（R163-B 第二刀＝§4#14 通道本体）。
+//! 桌面壳的 MCP 桥服务端（R163-B 第二刀＝§4#14 通道本体）。
 //!
 //! 形状逐字对齐扩展壳 `extension/src/mcpBridge.ts`：Windows 命名管道上的 NDJSON，
 //! 一枪一回 `{"id","tool","args"}` → `{"id","ok":true,"result"}` | `{"id","ok":false,"code","message","traceId","hint"?}`；
@@ -277,7 +277,7 @@ fn schema_read_audit() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "date": { "type": "string", "description": "YYYY-MM-DD（缺省今天）。与扩展壳同形：也收 8 位纯数字并归一；不合形状当场 BAD_ARGS（⛔ 拿 exists:true/false 探任意 .jsonl 的在场）" },
+            "date": { "type": "string", "description": "YYYY-MM-DD（缺省今天）。与扩展壳同形：也收 8 位纯数字并归一；不合形状当场 BAD_ARGS（不拿 exists:true/false 探任意 .jsonl 的在场）" },
             "limit": { "type": "number", "description": "尾 N 行（缺省 50，帽 200＝与契约/扩展壳那颗 AUDIT_CAP 同值）" }
         }
     })
@@ -754,7 +754,7 @@ fn schema_describe_tool() -> Value {
             "surface": {
                 "type": "string",
                 "enum": crate::gates::TOOL_SURFACE_NAMES.iter().map(|s| (*s).to_string()).collect::<Vec<String>>(),
-                "description": "按哪条端点判闸②（缺省＝调用方自己那条＝mcp）。这颗诊断工具挂在多条线上，所以从 agent 线问「画布那条线通不通」是正当问题；词表外的值⛔ 静默采纳——回落并如实交回 `asked.surfaceFallback:true`。⚠ `doc` ⛔ 在这张表里：那条文档通道⛔ 代表任何一颗工具（#140 口径①），拿它问工具＝问错对象"
+                "description": "按哪条端点判闸②（缺省＝调用方自己那条＝mcp）。这颗诊断工具挂在多条线上，所以从 agent 线问「画布那条线通不通」是正当问题；词表外的值不会静默采纳——回落并如实交回 `asked.surfaceFallback:true`。⚠ `doc` 不在这张表里：那条文档通道⛔ 代表任何一颗工具（#140 口径①），拿它问工具＝问错对象"
             },
             "subject": { "type": "string", "description": "按哪个身份判闸③（缺省＝agent）。⛔ 绕闸通道：只回一份判断，⛔ 执行" }
         }
@@ -780,7 +780,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sys.listTools",
         title: "列桌面注册表",
-        description: "现读本桌面壳 MCP 桥活着的工具清单（在册名单与颗数一律由这颗回包现报＝`total`＋`scope`＋`tools`，⛔ 在文案里抄第二遍）。每张卡的 `surfaces` 与 `requiresApproval` 同取**生效契约**（工程 `.vv/api.json` 折过的那份产品工具账），所以这个端点被关掉的那颗、以及被工程加严成「要人点头」的那颗，在这里都说得出；`apiVersion`／`surfacesGlobal` 同批交回。写面按契约的 `requiresApproval` 放行：true 的颗经在屏浮卡，false 的按档位直接写。",
+        description: "现读本桌面壳 MCP 桥活着的工具清单（在册名单与颗数一律由这颗回包现报＝`total`＋`scope`＋`tools`，不在文案里抄第二遍）。每张卡的 `surfaces` 与 `requiresApproval` 同取**生效契约**（工程 `.vv/api.json` 折过的那份产品工具账），所以这个端点被关掉的那颗、以及被工程加严成「要人点头」的那颗，在这里都说得出；`apiVersion`／`surfacesGlobal` 同批交回。写面按契约的 `requiresApproval` 放行：true 的颗经在屏浮卡，false 的按档位直接写。",
         returns: "apiVersion:string, surfacesGlobal:Record<string,boolean>, tools:{id:string,title:string,description:string,schema:object,perm?:string,sideEffects?:string,surfaces?:string[],requiresApproval:boolean,dynamicApproval?:boolean,ref?:string,since?:string,returns?:string,timeoutMs?:number,maxConcurrent?:number}[], total:number, scope:string, userRegistry:{scope:string,tools:array}",   // #13 P3-e 收尾：userRegistry 段上桌 ⇒ 桌面回包＝契约**第一支**（旧宣第二支＝豁免期形状，user_tools.rs 上桌那天豁免期结束）
         perm: "read",
         side_effects: "none",
@@ -790,7 +790,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "sys.readAudit",
         title: "读调用审计",
-        description: "读 .vv/audit/trace-<指名那一天>.jsonl 的尾部（缺省今天，帽 200 行）——agent 自查刚才那几枪的 verdict/traceId。回值形状逐字等于契约那颗（`file` 是本档根相对名，`total`＝整档行数：⛔ 把送来的尾 N 行读成\"这一天只有 N 笔\"）。",
+        description: "读 .vv/audit/trace-<指名那一天>.jsonl 的尾部（缺省今天，帽 200 行）——agent 自查刚才那几枪的 verdict/traceId。回值形状逐字等于契约那颗（`file` 是本档根相对名，`total`＝整档行数：不把送来的尾 N 行读成\"这一天只有 N 笔\"）。",
         returns: "exists:boolean, date:string, total:number, lines:object[], file:string, integrity:object",
         perm: "read",
         side_effects: "none",
@@ -851,7 +851,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 也 ⛔ 编它）。三面形状镜像扩展壳 toolsDomain（两壳同键同语义）。
         id: "sys.ctxSnapshot",
         title: "宿主隐式态快照（如实转述）",
-        description: "L2「现场是什么」：活动编辑器/最后文本 uri/沙盒粘滞档/编译 Panel 与最近编译单/活画布清单/可见页签。专治 P3（隐式上下文劫持族）：agent ⛔ 猜\"现在是谁\"——一切写操作的目标仍须显式实参，这颗只供**看见**。全字段可 null，null 也是真话。⚠ 桌面读法在册：activeEditor/lastTextUri/visibleTabs＝reportWorkbenchContext 通道上行真值（工作台在场随事件推、推入根相对折绝对斜杠形；缺席〔boot 窗/重载窗/台架〕＝null/[] 照实）；compilePanel 恒 {open:false,lastJob:null}（桌面无那颗 VS Code 面板）；activeSandboxDoc/openDocs＝当前画布档（单文档壳）。",
+        description: "L2「现场是什么」：活动编辑器/最后文本 uri/沙盒粘滞档/编译 Panel 与最近编译单/活画布清单/可见页签。专治 P3（隐式上下文劫持族）：agent 不会猜\"现在是谁\"——一切写操作的目标仍须显式实参，这颗只供**看见**。全字段可 null，null 也是真话。⚠ 桌面读法在册：activeEditor/lastTextUri/visibleTabs＝reportWorkbenchContext 通道上行真值（工作台在场随事件推、推入根相对折绝对斜杠形；缺席〔boot 窗/重载窗/台架〕＝null/[] 照实）；compilePanel 恒 {open:false,lastJob:null}（桌面无那颗 VS Code 面板）；activeSandboxDoc/openDocs＝当前画布档（单文档壳）。",
         returns: "activeEditor:{path:string|null,languageId:string}|null, lastTextUri:string|null, activeSandboxDoc:{name:string,role:'circuit'|'part'}|null, compilePanel:{open:boolean,lastJob:{entry:string,files:number,refs:number}|null}, openDocs:{name:string,dirty:boolean}[], visibleTabs:{label:string,kind:string,active:boolean}[]",
         perm: "read",
         side_effects: "none",
@@ -880,7 +880,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // append_text_tool（复用 protocol::write_text_at 同一套快照/帽/射程/链接逃逸）。
         id: "fs.appendTextFile",
         title: "追加正文",
-        description: "把一段 UTF-8 正文追加到工程内目标文件末尾（⛔ 覆盖既有内容；目标不在＝新建但父目录必须在；追加后总长帽 2MB；非 UTF-8 旧档拒＝⛔ 造混编码档）。读-拼-写三步在锁内串行＝并发两枪零丢失。非幂等⛔ 盲重放（重放＝同一段再追一遍）。被跳过目录/链接逃逸与 fs.writeTextFile 同一套闸。",
+        description: "把一段 UTF-8 正文追加到工程内目标文件末尾（不会覆盖既有内容；目标不在＝新建但父目录必须在；追加后总长帽 2MB；非 UTF-8 旧档拒＝⛔ 造混编码档）。读-拼-写三步在锁内串行＝并发两枪零丢失。非幂等⛔ 盲重放（重放＝同一段再追一遍）。被跳过目录/链接逃逸与 fs.writeTextFile 同一套闸。",
         returns: "uri:string, bytes:number, appended:number, created:boolean, snapshot:number|null",
         perm: "file-write",
         side_effects: "file-write",
@@ -917,7 +917,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // （`registry_authorization_matches_the_contract`＋tauriMirror ①-e 两把尺逐颗对）。
         id: "bindings.materialize",
         title: "固化自动绑定",
-        description: "把「未录入且能自动同名命中」的解析写进文档目录表（.djs=同目录/根同名打分，.v=依赖闭包）；已记录⛔ 动。返回固化条目。",
+        description: "把「未录入且能自动同名命中」的解析写进文档目录表（.djs=同目录/根同名打分，.v=依赖闭包）；已记录不能动。返回固化条目。",
         returns: "done:string[]",
         perm: "config-write",
         side_effects: "config-write",
@@ -1018,7 +1018,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 同一套拒单：key 空 BAD_ARGS／名册外 NOT_FOUND／类型不合 VALUE_REJECTED）。
         id: "host.setConfig",
         title: "改宿主配置（agent 面）",
-        description: "就地改一颗 verilogViz 设置（agent 通道）：key＝写面名册内的相对名（空串＝BAD_ARGS，名册外＝NOT_FOUND）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why）。写靶＝工程 .vscode/settings.json（JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖）；写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形。每枪过 HITL 审批卡，点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。",
+        description: "就地改一颗 verilogViz 设置（agent 通道）：key＝写面名册内的相对名（空串＝BAD_ARGS，名册外＝NOT_FOUND）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why）。写靶＝工程 .vscode/settings.json（JSONC 保形就地编辑——注释/尾逗号/BOM 不被抹，坏档拒写不会覆盖）；写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形。每枪过 HITL 审批卡，点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。",
         returns: "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
         perm: "config-write",
         side_effects: "config-write",
@@ -1135,7 +1135,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // .djs 支 BFS＋打分名册；.v 支＝closure_job（同一颗引擎）＋scan_defs）。穿越闸＝api_rel。
         id: "bindings.audit",
         title: "审计绑定完整性",
-        description: "枚举文档子部件实例中「表里没录、正靠同名兜底」的条目（盘上内容模拟画布解析链，BFS 带预算 300；耗尽＝truncated:true＋unexpanded 说还剩几颗宿主没展开，⛔ 把半份当全份）。幂等只读。",
+        description: "枚举文档子部件实例中「表里没录、正靠同名兜底」的条目（盘上内容模拟画布解析链，BFS 带预算 300；耗尽＝truncated:true＋unexpanded 说还剩几颗宿主没展开，不把半份当全份）。幂等只读。",
         returns: "hits:{ctx:string,name:string,file:string}[], truncated:boolean, unexpanded:number",
         perm: "read",
         side_effects: "none",
@@ -1222,7 +1222,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 缺的只是 MCP 注册表这颗牌。此前挂在 DESKTOP_MCP_EXEMPT 里当「桌面未实现」，实为漏挂。
         id: "res.searchProject",
         title: "工程内全文搜索",
-        description: "按 query 扫工程根内文件，回命中行（file/line/col/len/text）与 matchCount；regex/caseSensitive/wholeWord 三开关，include/exclude glob 收窄。四种截断（match/file/scan/bytes）各自点名 truncatedReason，⛔ 把没搜完折成一颗布尔。实体＝search.rs::search_at（与桌面 RPC searchInProject 同一颗），幂等只读。⚠ 空串/超长/非字符串 query＝BAD_ARGS；模式编译失败＝BAD_REQUEST。",
+        description: "按 query 扫工程根内文件，回命中行（file/line/col/len/text）与 matchCount；regex/caseSensitive/wholeWord 三开关，include/exclude glob 收窄。四种截断（match/file/scan/bytes）各自点名 truncatedReason，不把没搜完折成一颗布尔。实体＝search.rs::search_at（与桌面 RPC searchInProject 同一颗），幂等只读。⚠ 空串/超长/非字符串 query＝BAD_ARGS；模式编译失败＝BAD_REQUEST。",
         returns: "results:[{file:string,hits:[{line:number,col:number,len:number,text:string,textTruncated:boolean}]}], matchCount:number, truncated:boolean, truncatedReason:'match'|'file'|'scan'|'bytes'|null, scannedFiles:number",
         perm: "read",
         side_effects: "none",
@@ -1235,7 +1235,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // cargo graph_read_fixture_parity × vitest graphModel.test.ts 同一份 graphReadFixtures.json）。
         id: "graph.read",
         title: "读电路图（结构化网表）",
-        description: "把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，⛔ 猜）。expand＝none/shallow(缺省)/full（full 把嵌图内层以前缀 id 内联进平图＋实例端口搭桥）；include 收窄 sections（cells/nets/ports）。帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（⛔ 截断冒充全图）；回包 64KB 二分截＋truncated/total/note。内核＝shared/graphModel.ts 与桌面 Rust 镜像同一份语义（黄金样例对拍在 tests/golden/graph-read/）。幂等只读。⚠ 拒单两族在册：BAD_EXT/NOT_FOUND/PARSE_ERROR＝ok:true 的 verdict 支（读面家族先例）；TOO_LARGE/穿越 BAD_ARGS＝错误信封（词表内码）。",
+        description: "把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，不会猜）。expand＝none/shallow(缺省)/full（full 把嵌图内层以前缀 id 内联进平图＋实例端口搭桥）；include 收窄 sections（cells/nets/ports）。帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（不会截断冒充全图）；回包 64KB 二分截＋truncated/total/note。内核＝shared/graphModel.ts 与桌面 Rust 镜像同一份语义（黄金样例对拍在 tests/golden/graph-read/）。幂等只读。⚠ 拒单两族在册：BAD_EXT/NOT_FOUND/PARSE_ERROR＝ok:true 的 verdict 支（读面家族先例）；TOO_LARGE/穿越 BAD_ARGS＝错误信封（词表内码）。",
         returns: "ok:true, path:string, bytes:number, +cells:{id:string,type:string,celltype:string|null,bits:number,net:string|null,label:string|null,ports:{name:string,dir:'in'|'out',bits:number}[]}[], +nets:{name:string,bits:number,members:{cell:string,port:string}[],drivers:{cell:string,port:string}[]}[], subcircuits:{instance:string,celltype:string,chain:string}[], unknownPorts:string[], truncated:boolean, total:number, basis:{path:string,bytes:number,parser:string,sha256:string}, +note:string",
         perm: "read",
         side_effects: "none",
@@ -1249,7 +1249,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // graphAnalysis.test.ts 同一份 graphAnalysisFixtures.json（reg_chain.djs＝时序断边的正主样例）。
         id: "graph.cone",
         title: "扇入/扇出锥（影响面）",
-        description: "从一颗端口出发算信号锥：fanout＝它推得到谁，fanin＝谁推得到它。端口级 BFS（net 边＋cell 穿越边），boundary 如实记断点（sequential/io/depth/budget——⛔ 静默截断冒充完整锥）。缺省 sequential（时序原语全族 Dff/Memory/FSM 的穿越边断＝边界停）；crossHierarchy 缺省 false。幂等只读。拒单：幻影端口/词表外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        description: "从一颗端口出发算信号锥：fanout＝它推得到谁，fanin＝谁推得到它。端口级 BFS（net 边＋cell 穿越边），boundary 如实记断点（sequential/io/depth/budget——不会静默截断冒充完整锥）。缺省 sequential（时序原语全族 Dff/Memory/FSM 的穿越边断＝边界停）；crossHierarchy 缺省 false。幂等只读。拒单：幻影端口/词表外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
         returns: "ok:true, path:string, from:{cell:string,port:string}, direction:'fanin'|'fanout', cone:{cells:{cell:string,portsReached:string[],depthMin:number}[],nets:string[],boundary:{reached:{cell:string,port:string,why:'sequential'|'io'|'depth'|'budget'}[]}}, total:number, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[]",
         perm: "read",
         side_effects: "none",
@@ -1276,7 +1276,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 对拍同一份 graphAnalysisFixtures.json（two_paths 双径／loop_and 环 note／reg_chain unreachable 钉）。
         id: "graph.paths",
         title: "两点间路径",
-        description: "from→to 的端口级路径：shortest＝BFS 一条最短（length＝边数，hops 含起点、起点 via:null），all＝限深简单路径全枚举（maxDepth≤64／maxPaths≤32，撞帽 truncated:true——⛔ 静默截断冒充全枚举）。跑在与 graph.loops 同一颗组合子图上：时序断边恒断（Dff 是端点不是通道——『到寄存器 D 有几级组合』的问法正主；要穿 Dff 的时序路径属 P1）；固定浅展开不穿透 Subcircuit。all 档先跑环检测：有环＝note 列环（路径枚举只在断环后有效）。幂等只读。拒单：幻影端点/词表外 mode/帽外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        description: "from→to 的端口级路径：shortest＝BFS 一条最短（length＝边数，hops 含起点、起点 via:null），all＝限深简单路径全枚举（maxDepth≤64／maxPaths≤32，撞帽 truncated:true——不会静默截断冒充全枚举）。跑在与 graph.loops 同一颗组合子图上：时序断边恒断（Dff 是端点不是通道——『到寄存器 D 有几级组合』的问法正主；要穿 Dff 的时序路径属 P1）；固定浅展开不穿透 Subcircuit。all 档先跑环检测：有环＝note 列环（路径枚举只在断环后有效）。幂等只读。拒单：幻影端点/词表外 mode/帽外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
         returns: "ok:true, path:string, from:{cell:string,port:string}, to:{cell:string,port:string}, mode:'shortest'|'all', paths:{hops:{cell:string,port:string,via:'wire'|'cell'|null}[],length:number}[], total:number, unreachable:boolean, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string",
         perm: "read",
         side_effects: "none",
@@ -1305,7 +1305,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // （drc_seven.djs 七病齐＋好件反例）。net 层五规则归 P1-1b。
         id: "graph.drc",
         title: "文件域 DRC（连线层七规则）",
-        description: "吃 .djs 跑 DRC：连线层七规则（dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-driver）＋文件域五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）。rules 可收窄子集（词表外名 BAD_ARGS）。词表外 cell（unknownPorts 在册）的端点不做端口族判定（「推不出」⛔ 报成「你错了」）。severity：连线层与 param-sanity＝error，net 层四条＝warn（故意悬空/不读/切片重叠有合法读法）。幂等只读。拒单：词表外 rules＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        description: "吃 .djs 跑 DRC：连线层七规则（dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-driver）＋文件域五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）。rules 可收窄子集（词表外名 BAD_ARGS）。词表外 cell（unknownPorts 在册）的端点不做端口族判定（「推不出」不能报成「你错了」）。severity：连线层与 param-sanity＝error，net 层四条＝warn（故意悬空/不读/切片重叠有合法读法）。幂等只读。拒单：词表外 rules＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
         returns: "ok:true, path:string, issues:{rule:string,severity:'error'|'warn',where:{link:string,cell?:string,port?:string},msg:string}[], counts:Record<string,number>, total:number, basis:{path:string,bytes:number,parser:string}, caveats:string[]",
         perm: "read",
         side_effects: "none",
@@ -1320,7 +1320,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // （hier_two 两层／hier_shadow 同名对账／hier_binding 外引缺失 cellsInside=-1）。
         id: "graph.hierarchy",
         title: ".djs 层次树（Subcircuit 递归）",
-        description: "吃 .djs 展开 Subcircuit 递归树成平表：{chain（父/实例，与 compile.hierarchy 同形）、instance、celltype、defSource:inline|binding、depth、cellsInside}；instanceCount 按 celltype 逐颗累计（重复实例逐颗展开）。reportShadowNets:true＝跨层同名 IO 标签对账（同名但不同并查集组＝同名≠相连——netname 是局部标签）。defSource:binding＝绑定表不在内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）。深度帽 8；cells/links 帽与 graph.read 共用；回包 64KB 二分截。幂等只读。拒单：depth 帽外或 reportShadowNets 非 boolean＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        description: "吃 .djs 展开 Subcircuit 递归树成平表：{chain（父/实例，与 compile.hierarchy 同形）、instance、celltype、defSource:inline|binding、depth、cellsInside}；instanceCount 按 celltype 逐颗累计（重复实例逐颗展开）。reportShadowNets:true＝跨层同名 IO 标签对账（同名但不同并查集组＝同名≠相连——netname 是局部标签）。defSource:binding＝绑定表不在内核射程⇒cellsInside 记 -1 如实缺（不会编 0）。深度帽 8；cells/links 帽与 graph.read 共用；回包 64KB 二分截。幂等只读。拒单：depth 帽外或 reportShadowNets 非 boolean＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
         returns: "ok:true, entry:string, depthCap:number, flat:{chain:string,instance:string,celltype:string,defSource:'inline'|'binding',depth:number,cellsInside:number}[], instanceCount:Record<string,number>, total:number, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +shadowNets:{name:string,scopes:string[],note:string}[], +note:string",
         perm: "read",
         side_effects: "none",
@@ -1349,7 +1349,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // （timing_pipeline 三级流水线 2/4/1 级＋clk 扇出 3／loop_and 环案／half_adder 无 reg 零级）。
         id: "graph.timingShape",
         title: "时序结构近似（⛔ 时序签核）",
-        description: "吃 .djs 出时序结构形状：inputToReg/regToReg 的组合级数（DAG 最长路：词表内组合单元各计 1 级——含门/选择器/算术/比较/归约与布线件，连线计 0，Subcircuit 黑盒计 1；worst 前 3 条＋直方图；regToReg 带 pairs＝连通源汇对数，源汇只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族）＋clockTree/resetTree（net 级：扇出与 reaches{dff,memory,fsm} 三族分布；时钟口＝Dff/FSM.clk 与 Memory 的 rdNclk/wrNclk，复位树只认 arst 族口——srst 不进树）。**levels 不含延迟/线阻/工艺——结构形状不是时序签核，真实时序请走 STA 工具**（caveats 每枪必带这句）。组合环在场⇒maxLevels 如实 null＋note（⛔ 在环上编数；环清单走 graph.loops）；clockTree/resetTree 不依赖 DAG 照常。固定浅展开（Subcircuit 黑盒计 1 级）。include 可收窄四分量子集（词表外名 BAD_ARGS）。幂等只读。拒单：词表外 include＝BAD_ARGS 信封；读面三支＝ok:true verdict 支透传。",
+        description: "吃 .djs 出时序结构形状：inputToReg/regToReg 的组合级数（DAG 最长路：词表内组合单元各计 1 级——含门/选择器/算术/比较/归约与布线件，连线计 0，Subcircuit 黑盒计 1；worst 前 3 条＋直方图；regToReg 带 pairs＝连通源汇对数，源汇只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族）＋clockTree/resetTree（net 级：扇出与 reaches{dff,memory,fsm} 三族分布；时钟口＝Dff/FSM.clk 与 Memory 的 rdNclk/wrNclk，复位树只认 arst 族口——srst 不进树）。**levels 不含延迟/线阻/工艺——结构形状不是时序签核，真实时序请走 STA 工具**（caveats 每枪必带这句）。组合环在场⇒maxLevels 如实 null＋note（不在环上编数；环清单走 graph.loops）；clockTree/resetTree 不依赖 DAG 照常。固定浅展开（Subcircuit 黑盒计 1 级）。include 可收窄四分量子集（词表外名 BAD_ARGS）。幂等只读。拒单：词表外 include＝BAD_ARGS 信封；读面三支＝ok:true verdict 支透传。",
         returns: "ok:true, path:string, combinationalLoopPresent:boolean, inputToReg:{maxLevels:number|null,worst:{from:{cell:string,port:string},to:{cell:string,port:string},levels:number}[],histogram:{levels:number,count:number}[]}, regToReg:{maxLevels:number|null,worst:[],pairs:number|null}, clockTree:{nets:{net:string,fanout:number,reaches:{dff:number,memory:number,fsm:number}}[]}, resetTree:{nets:[]}, truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string",
         perm: "read",
         side_effects: "none",
@@ -1363,7 +1363,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 同一份 graphCdcFixtures.json（cdc_two 两域 likely-synced＋unsynchronized／单域空报／clk 悬空 note／无 Dff 双空）。
         id: "graph.cdc",
         title: "时钟域 CDC 候选（启发式）",
-        description: "吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，扩域属后续刀））。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报⛔ 猜域）。幂等只读。拒单：读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        description: "吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，扩域属后续刀））。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报不会猜域）。幂等只读。拒单：读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
         returns: "ok:true, path:string, domains:{name:string,root:{cell:string,port:string}|null,seqCells:number}[], crossings:{from:{cell:string,port:string,domain:string},to:{cell:string,port:string,domain:string},verdict:'unsynchronized'|'likely-synced',severity:'info',syncChainLen?:number}[], truncated:boolean, basis:{path:string,bytes:number,parser:string}, caveats:string[], +note:string",
         perm: "read",
         side_effects: "none",
@@ -1378,7 +1378,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // hier_shadow expand 三档／drc_net5 omissions＋裸 MEM／锥案 outputs 收窄／反向自证锚三颗）。
         id: "graph.expr",
         title: "表达式投影（assign 链三件套）",
-        description: "吃 .djs 出 assign 链三件套：exprLines（每颗被驱动的 net 一行表达式——`n5 = n1 & n2` 款，行旁注 `  // cN:Type`；黑盒族内联短编号：DFF[cN](clk, d; extras 按端口表序)／无 clk＝DLATCH[cN](d)、FSM[cN](in, clk, arst) 三口恒全、Memory＝MEMRD[cN:rd0](addr; …)＋MEMWR[cN:wr0](data=…, addr=…; …) 无 LHS＋配置注 words/abits/bits、MUX[cN:selw](sel, rows)（selw=1 走三目 `sel ? in1 : in0`）、SEXT[cN: in>out]、SUB[cN: ct]、UNKNOWN[cN: Type]）＋cellMap（cN ↔ 真实 cell id/type/celltype/label——锥收窄下只收被引颗，cN 恒全模型序）＋omissions（dangling/multiDriver/undriven/unknownPorts/unconnectedOut 五计数，判据与 graph.drc 同源，全模型口径——outputs 收窄下仍报全局）。粒度＝整线向量（总线上逐位差异不分辨，逐位病走 graph.drc）；Memory 只报端口行与配置注（存储内容⛔ 吐，看内容走画布 MemoryView）；Subcircuit 内联走 expand:full。**expr 是 .djs 的第五种投影，回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用**（caveats 每枪必带）。expand 三档（none/shallow/full，缺省 shallow）；outputs 按输出锥收窄（定点迭代：行 driven∈锥 kept、deps 并入，副作用行随同 cell 保）；表达式回包超 64KB＝TOO_LARGE 拒单带实测字节数（⛔ 截断冒充全表达式）——出路是 outputs 收窄。幂等只读。内核＝shared/graphExpr.ts（桌面镜像＝protocol::graph_expr_reply）。黄金样例 lexicon_seq.djs（12 行）／lexicon_full.djs（43 行）。拒单：expand/outputs 词表外＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
+        description: "吃 .djs 出 assign 链三件套：exprLines（每颗被驱动的 net 一行表达式——`n5 = n1 & n2` 款，行旁注 `  // cN:Type`；黑盒族内联短编号：DFF[cN](clk, d; extras 按端口表序)／无 clk＝DLATCH[cN](d)、FSM[cN](in, clk, arst) 三口恒全、Memory＝MEMRD[cN:rd0](addr; …)＋MEMWR[cN:wr0](data=…, addr=…; …) 无 LHS＋配置注 words/abits/bits、MUX[cN:selw](sel, rows)（selw=1 走三目 `sel ? in1 : in0`）、SEXT[cN: in>out]、SUB[cN: ct]、UNKNOWN[cN: Type]）＋cellMap（cN ↔ 真实 cell id/type/celltype/label——锥收窄下只收被引颗，cN 恒全模型序）＋omissions（dangling/multiDriver/undriven/unknownPorts/unconnectedOut 五计数，判据与 graph.drc 同源，全模型口径——outputs 收窄下仍报全局）。粒度＝整线向量（总线上逐位差异不分辨，逐位病走 graph.drc）；Memory 只报端口行与配置注（存储内容不吐出，看内容走画布 MemoryView）；Subcircuit 内联走 expand:full。**expr 是 .djs 的第五种投影，回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），别当全图读数用**（caveats 每枪必带）。expand 三档（none/shallow/full，缺省 shallow）；outputs 按输出锥收窄（定点迭代：行 driven∈锥 kept、deps 并入，副作用行随同 cell 保）；表达式回包超 64KB＝TOO_LARGE 拒单带实测字节数（⛔ 截断冒充全表达式）——出路是 outputs 收窄。幂等只读。内核＝shared/graphExpr.ts（桌面镜像＝protocol::graph_expr_reply）。黄金样例 lexicon_seq.djs（12 行）／lexicon_full.djs（43 行）。拒单：expand/outputs 词表外＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。",
         returns: "ok:true, path:string, basis:{path:string,bytes:number,parser:string}, expand:'none'|'shallow'|'full', +outputs:string[], +cone:{roots:string[],kept:number,dropped:number}, exprLines:string[], cellMap:{c:string,id:string,type:string,celltype:string|null,label:string|null}[], omissions:{dangling:number,multiDriver:number,undriven:number,unknownPorts:number,unconnectedOut:number}, counts:{cells:number,nets:number,lines:number}, truncated:boolean, caveats:string[]",
         perm: "read",
         side_effects: "none",
@@ -1392,7 +1392,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // × vitest circuitsPatch.test.ts 同一份 circuitsPatchFixtures.json（26 案成对判据）。
         id: "circuits.patchCell",
         title: "画布属性级回写",
-        description: "改单颗器件行：set:{type?,constant?,label?,net?}（值全 string、只改现有字段 ⛔ 造新字段、type 禁 Wire、与 delete 互斥、空串规则 type/constant/net 非空·label 允许清空）或删行 delete:true（连带清 source/target 引用它的连线行——removedWires 如实报）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值——改前先读拿指纹）；patch 后文本帽 2MB 超帽 TOO_LARGE（⛔ 截断冒充写盘）。写盘＝write_text_at 同一颗（快照网可回退＋UTF-8 往返闸＋被跳目录拒）；unchanged（set 全键 from==to）＝跳写盘 snapshot:null（防 stringify 重排动盘）。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit——改 celltype/删绑定宿主可能 stale 表，⛔ 静默留脏表）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支（graph 族读数形）；id 重复/现值非 string/连线行（isLink）＝BAD_REQUEST；查无 id＝NOT_FOUND；嵌图内层行第一期 ⛔ 直改。每枪发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。",
+        description: "改单颗器件行：set:{type?,constant?,label?,net?}（值全 string、只改现有字段 ⛔ 造新字段、type 禁 Wire、与 delete 互斥、空串规则 type/constant/net 非空·label 允许清空）或删行 delete:true（连带清 source/target 引用它的连线行——removedWires 如实报）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值——改前先读拿指纹）；patch 后文本帽 2MB 超帽 TOO_LARGE（不会截断冒充写盘）。写盘＝write_text_at 同一颗（快照网可回退＋UTF-8 往返闸＋被跳目录拒）；unchanged（set 全键 from==to）＝跳写盘 snapshot:null（防 stringify 重排动盘）。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit——改 celltype/删绑定宿主可能 stale 表，不会静默留脏表）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支（graph 族读数形）；id 重复/现值非 string/连线行（isLink）＝BAD_REQUEST；查无 id＝NOT_FOUND；嵌图内层行暂不支持 直改。每枪发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。",
         returns: "ok:true, path:string, id:string, action:'patch'|'delete', +changed:Record<string,{from:string,to:string}>, +removedWires:string[], counts:{cellsBefore:number,cellsAfter:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, unchanged:boolean, snapshot:number|null, bindingsAudit:{unrecorded:number,truncated:boolean}",
         perm: "file-write",
         side_effects: "file-write",
@@ -1407,7 +1407,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // circuitsEditFixtures.json（34 案成对判据，⛔ 拍 nextText——引擎差在案）。
         id: "circuits.editGraph",
         title: "画布整图编辑",
-        description: ".djs 顶层 cells 的结构手术批：ops 顺次落刀（addCell 只认 Input/Output/Constant/Clock 四类——组合逻辑门/时序件走 .v 编译链再 copyToSandbox）、removeCell 连带清引用它的连线行（removedWires 如实报）、addWire 口名/方向过 staticPorts/subcircuitPorts 名表（同口重复/自连环拒）、removeWire 按源靶口对找线（歧义多线＝病档拒）。任一 op 拒＝整批拒（⛔ 半截手术——receipt 不出、盘不动）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值）；edit 后文本帽 2MB 超帽 TOO_LARGE。写盘＝write_text_at 同一颗（快照网可回退）；改前正文存 .vv/undo-edit/<batchId>/<rel>（单槽台账——新枪顶旧枪），batchId 进回包（circuits.undoEdit 按号盖回）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支；嵌图内层行第一期 ⛔ 直动。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit）。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。",
+        description: ".djs 顶层 cells 的结构手术批：ops 顺次落刀（addCell 只认 Input/Output/Constant/Clock 四类——组合逻辑门/时序件走 .v 编译链再 copyToSandbox）、removeCell 连带清引用它的连线行（removedWires 如实报）、addWire 口名/方向过 staticPorts/subcircuitPorts 名表（同口重复/自连环拒）、removeWire 按源靶口对找线（歧义多线＝病档拒）。任一 op 拒＝整批拒（⛔ 半截手术——receipt 不出、盘不动）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值）；edit 后文本帽 2MB 超帽 TOO_LARGE。写盘＝write_text_at 同一颗（快照网可回退）；改前正文存 .vv/undo-edit/<batchId>/<rel>（单槽台账——新枪顶旧枪），batchId 进回包（circuits.undoEdit 按号盖回）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支；嵌图内层行暂不支持 直动。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit）。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。",
         returns: "ok:true, path:string, action:'edit', ops:{op:string,...}[], counts:{cellsBefore:number,cellsAfter:number,cellsAdded:number,cellsRemoved:number,wiresAdded:number,wiresRemoved:number}, basis:{path:string,bytes:number,parser:string,sha256:string}, batchId:number, snapshot:number, bindingsAudit:{unrecorded:number,truncated:boolean}",
         perm: "file-write",
         side_effects: "file-write",
@@ -1463,7 +1463,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
     DesktopTool {
         id: "user.rollbackTool",
         title: "回滚自建分析工具（指针动作）",
-        description: "把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——⛔ 静默落到随便哪版）。免审批：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。工程级＝改写盘上 current 并把目标版换装进册（跑的即回滚版）；会话级只留当前版⇒to＝当前版＝幂等 ok、其余一律 NOT_FOUND。",
+        description: "把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——不会静默落到随便哪版）。免审批：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。工程级＝改写盘上 current 并把目标版换装进册（跑的即回滚版）；会话级只留当前版⇒to＝当前版＝幂等 ok、其余一律 NOT_FOUND。",
         returns: "ok:true, tool:string, version:string",
         perm: "config-write",
         side_effects: "config-write",
@@ -1514,7 +1514,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 零张＝零写、交回串根相对形状）。三档真空在册：doc 内缩工程根（扩展壳也没挂 approvalWhen）。
         id: "bindings.complete",
         title: "写全绑定",
-        description: "audit+一键写全：把自动命中且未录入的实例按「顶层同源=裸键/深层=前缀」策略落文档目录表；已录入⛔ 覆写。⚠ 桌面口径在册：扫描与 bindings.audit 同一把尺（instance_hits_full），doc 焊死工程内（这颗没有工程外面，三档⛔ 消费）。",
+        description: "audit+一键写全：把自动命中且未录入的实例按「顶层同源=裸键/深层=前缀」策略落文档目录表；已录入的不会被覆写。⚠ 桌面口径在册：扫描与 bindings.audit 同一把尺（instance_hits_full），doc 焊死工程内（这颗没有工程外面，三档⛔ 消费）。",
         returns: "written:string[], hits:number",
         perm: "config-write",
         side_effects: "config-write",
@@ -1542,7 +1542,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 扩展壳那支也只盖得住根表 '../' 形引用窄面）；回包工程外带 outsideProject（审计 note＋全窗 info 同枪）。
         id: "fs.rename",
         title: "重命名",
-        description: "重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（⛔ 静默 ok:false）。⚠ 桌面口径在册：工程外目标走权限三档（ask/auto/full＋灾难级黑名单）；工程外不跑绑定随迁（层表是工程内的账）。",
+        description: "重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（不会静默 ok:false）。⚠ 桌面口径在册：工程外目标走权限三档（ask/auto/full＋灾难级黑名单）；工程外不跑绑定随迁（层表是工程内的账）。",
         returns: "ok:true, uri:string",
         perm: "file-write",
         side_effects: "file-write",
@@ -1594,7 +1594,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // ⚠ 在册分岔：层表是工程内的账——工程外副本⛔ 落表（扩展壳那支工程外建表窄面⛔ 跟）；roles 不跟拷。
         id: "fs.duplicateFolder",
         title: "复制文件夹",
-        description: "递归复制 `x`→`x 副本 (n)`；副本含 .djs 时自动配绑定表（缺席才建，⛔ 覆盖）。⚠ 桌面口径在册：工程外目标走权限三档（这颗非破坏＝auto 档直做）；工程外副本不落层表（工程内的账⛔ 落在工程外）；副本角色不随。",
+        description: "递归复制 `x`→`x 副本 (n)`；副本含 .djs 时自动配绑定表（缺席才建，不会覆盖）。⚠ 桌面口径在册：工程外目标走权限三档（这颗非破坏＝auto 档直做）；工程外副本不落层表（工程内的账⛔ 落在工程外）；副本角色不随。",
         returns: "ok:true, uri:string",
         perm: "file-write",
         side_effects: "file-write",
@@ -1664,7 +1664,7 @@ static DESKTOP_TOOLS: &[DesktopTool] = &[
         // 工程外 uri＝BAD_ARGS（同上）；回包剥 path 回显只交 {ok:true}（契约 returns／两壳同形）。
         id: "fs.revealInOS",
         title: "在磁盘显示",
-        description: "在系统文件管理器里把工程内这一颗亮出来（选中高亮；幂等）。⚠ 桌面口径在册：uri 必须落在工程根以内；查无＝NOT_FOUND 真话（⛔ 拿旧账顶上去）。",
+        description: "在系统文件管理器里把工程内这一颗亮出来（选中高亮；幂等）。⚠ 桌面口径在册：uri 必须落在工程根以内；查无＝NOT_FOUND 真话（不拿旧账顶上去）。",
         returns: "ok:true",
         perm: "read",
         side_effects: "none",
@@ -2052,7 +2052,7 @@ pub trait BridgeHost {
 fn write_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
     let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
     let rel = root_rel_of(root, raw, "fs.writeTextFile")?;
-    let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content ⛔ 不是字符串"))?;
+    let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "fs.writeTextFile 的 content 不是字符串"))?;
     // R301／#193：`write_text_at` 是 rpc 面 `host.writeTextFile` 那颗本体，交回的是根相对的 `path`；
     // 而 mcp 面这张牌与契约都写着 `uri`（扩展壳同面交 `uriOut`＝fsPath 斜杠形）。
     // 旧形状把 rpc 面的名字与口径原样递给 agent ⇒ 同一颗 mcp 工具在两壳两种落点话（牌⛔ 说、尺⛔ 量）。
@@ -2156,7 +2156,7 @@ fn append_text_tool(root: &Path, args: &Value) -> Result<Value, String> {
     let raw = args.get("uri").and_then(|v| v.as_str()).unwrap_or("");
     let rel = root_rel_of(root, raw, "fs.appendTextFile")?;
     let add = args.get("content").and_then(|v| v.as_str())
-        .ok_or_else(|| errf("BAD_ARGS", "fs.appendTextFile 的 content ⛔ 不是字符串"))?;
+        .ok_or_else(|| errf("BAD_ARGS", "fs.appendTextFile 的 content 不是字符串"))?;
     let _gate = APPEND_GATE.lock().unwrap_or_else(|e| e.into_inner());
     let path = root.join(&rel);
     let (old, created): (String, bool) = match std::fs::read(&path) {
@@ -2352,7 +2352,7 @@ fn set_instance_pipe(&mut self, instance: bool) {
                     let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "canvasCmd", "cmd": cmd, "id": id, "args": a }));
                 })
             }
-            other => Err(errf("NOT_REGISTERED", format!("{other}：在册而⛔ 写面分发臂（注册表与 match 分家）"))),
+            other => Err(errf("NOT_REGISTERED", format!("{other}：在册而不能写面分发臂（注册表与 match 分家）"))),
         };
         drop(direct_doc_write);
         crate::protocol::refresh_current_doc_if_changed(&self.app, &state);
@@ -2677,7 +2677,7 @@ fn outside_gate(root: &Path, tool: &str, args: &Value, ask: &dyn Fn(&Value, &str
             if let Some(d) = &scope.disaster {
                 if outside_perm_now(root) != OutsidePerm::Full {
                     return Err(errf("BAD_ARGS", format!(
-                        "[API_BAD_ARGS] {tool} 没动：{arg} 指着灾难级目标 {d}（{}）——逃生舱不开到这里；桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，⛔ 经过 agent（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）", scope.rel)));
+                        "[API_BAD_ARGS] {tool} 没动：{arg} 指着灾难级目标 {d}（{}）——逃生舱不开到这里；桌面/文档/下载等常用目录照常放行；要动系统目录请用操作系统自己的工具，不经过 agent（或设置页选「完全访问」full 档＝连黑名单也不拦，风险自担）", scope.rel)));
                 }
             }
             scopes.push((arg.to_string(), scope));
@@ -2761,12 +2761,12 @@ fn fs_rename_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
     }
     let is_dir = src_abs.is_dir();
     if clean.is_empty() || clean == name {
-        return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在——换一个名字（⛔ 覆盖已存在的文件）"));
+        return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在——换一个名字（不会覆盖已存在的文件）"));
     }
     let new_abs = format!("{}/{clean}", scope.abs.rsplit_once('/').map(|(d, _)| d).unwrap_or(""));
     let dst_abs = std::path::PathBuf::from(&new_abs);
     if dst_abs.exists() {
-        return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在——换一个名字（⛔ 覆盖已存在的文件）"));
+        return Err(errf("BAD_REQUEST", "[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在——换一个名字（不会覆盖已存在的文件）"));
     }
     let mut reply = json!({});
     std::fs::rename(&src_abs, &dst_abs).map_err(|e| errf("HANDLER_ERROR", format!("[API_HANDLER_ERROR] fs.rename 没改成：{} → {clean}（{e}）", scope.rel)))?;
@@ -3233,7 +3233,7 @@ fn fs_delete_tool(root: &Path, args: &Value, push: &dyn Fn(&str), ask: &dyn Fn(&
         if ask(&facts, why, AskKind::WarnBinary) == "allow" {
             carded2 = true;
         } else {
-            return Err(errf("NOT_APPROVED", "[API_NOT_APPROVED] fs.delete：用户未批准——快照不可用还想删，得人明着点头；⛔ 循环重试"));
+            return Err(errf("NOT_APPROVED", "[API_NOT_APPROVED] fs.delete：用户未批准——快照不可用还想删，得人明着点头；不要循环重试"));
         }
     }
     // 删（留版三支：工程内未降级＝留版删；降级＝卡批后**无网**删（降级那句「没有回退网兜底」必须是真的——
@@ -3433,7 +3433,7 @@ fn res_read_project_file(root: &Path, args: &Value) -> Result<Value, (String, St
     }
     if meta.len() > crate::protocol::SOURCE_READ_CAP_BYTES {
         return Err(("TOO_LARGE".into(), crate::protocol::errf("TOO_LARGE",
-            format!("文件过大（{}B > 2MB）：⛔ 整读", meta.len()))));
+            format!("文件过大（{}B > 2MB）：不整读", meta.len()))));
     }
     let bytes = std::fs::read(&path)
         .map_err(|e| ("HANDLER_ERROR".to_string(), crate::protocol::errf("HANDLER_ERROR", format!("读 {rel} 失败：{e}"))))?;
@@ -3630,7 +3630,7 @@ fn bindings_explain_json(root: &Path, args: &Value) -> Result<Value, (String, St
         let doc_dir = crate::protocol::dir_rel_of(&doc);
         let cell = if doc.contains('/') { inst.clone() } else { format!("{}::{}", doc.rsplit('/').next().unwrap_or(&doc), inst) };
         return Ok(json!({ "doc": doc, "instance": inst, "verdict": "BINDING_MISSING", "tried": tried,
-            "hint": format!("未录入绑定。写一颗：bindings.set {{ dir:\"{doc_dir}\", celltype:\"{cell}\", part:\"<定义文件根相对>\" }}（R152：⛔ 同名兜底，必须显式）") }));
+            "hint": format!("未录入绑定。写一颗：bindings.set {{ dir:\"{doc_dir}\", celltype:\"{cell}\", part:\"<定义文件根相对>\" }}（R152：不走同名兜底，必须显式）") }));
     }
     // ④ 终点检查（与 closureOf 同款分岔）
     let v = hit_folded.clone();
@@ -4002,7 +4002,7 @@ fn project_doctor_json(root: &Path, args: &Value) -> Result<Value, (String, Stri
             let n = verdict_slice.len();
             o.as_object_mut().unwrap().insert("truncated".into(), json!(true));
             o.as_object_mut().unwrap().insert("note".into(), json!(format!(
-                "verdicts 按 128KB 帽截到 {n} 条（全量 {total} 条——⛔ 当全貌；deep 与 dir 分批收敛）")));
+                "verdicts 按 128KB 帽截到 {n} 条（全量 {total} 条——别当全貌；deep 与 dir 分批收敛）")));
         }
         o
     };
@@ -4044,7 +4044,7 @@ fn res_parse_file(root: &Path, args: &Value) -> Result<Value, (String, String)> 
     if let Ok(meta) = std::fs::metadata(&path) {
         if meta.len() > crate::protocol::SOURCE_READ_CAP_BYTES {
             return Err(("TOO_LARGE".into(), crate::protocol::errf("TOO_LARGE",
-                format!("文件过大（{}B > 2MB）：⛔ 整读", meta.len()))));
+                format!("文件过大（{}B > 2MB）：不整读", meta.len()))));
         }
     }
     let raw = match std::fs::read(&path) {
@@ -4628,7 +4628,7 @@ fn compile_hierarchy_json(root: &Path, args: &Value) -> Result<Value, (String, S
         json!({
             "entry": rel, "root": rel, "depthCap": cap_d, "total": total, "truncated": true,
             "nodes": out["nodes"].as_array().unwrap().iter().take(n).cloned().collect::<Vec<Value>>(),
-            "note": format!("nodes 已按 64KB 帽截到 {n} 颗（total＝全量 {total}——⛔ 把截断当全貌）"),
+            "note": format!("nodes 已按 64KB 帽截到 {n} 颗（total＝全量 {total}——不把截断当全貌）"),
         })
     };
     if json_bytes(&shaped(total)) > 65536 {
@@ -4764,7 +4764,7 @@ pub(crate) fn workbench_ctx() -> Option<Value> {
 ///  · `activeEditor`：null 或 {path:根相对, languageId:string}（api_rel 那把闸——绝对/越根当场拒）；
 ///  · `lastTextUri`：null 或根相对（同闸）；
 ///  · `visibleTabs`：[{label,kind,active}] 逐键 typed；
-/// 三键缺一即拒（推送方三面俱全——缺键＝形状漂移，⛔ 默认补）。`args`＝Value::Null ⇒ 清槽
+/// 三键缺一即拒（推送方三面俱全——缺键＝形状漂移，不做默认补）。`args`＝Value::Null ⇒ 清槽
 /// （工作台离场——boot 窗/重载窗/关最后一格；回包照 Null）。拒单⛔ 冲掉已入库好值（校验全过才落槽）。
 pub(crate) fn report_workbench_context_at(args: Value) -> Result<Value, String> {
     if args.is_null() {
@@ -4774,7 +4774,7 @@ pub(crate) fn report_workbench_context_at(args: Value) -> Result<Value, String> 
     let obj = args.as_object().ok_or_else(|| errf("BAD_ARGS", "reportWorkbenchContext：实参须是三面对象（activeEditor/lastTextUri/visibleTabs）或 null（离场清槽）"))?;
     for k in ["activeEditor", "lastTextUri", "visibleTabs"] {
         if !obj.contains_key(k) {
-            return Err(errf("BAD_ARGS", format!("reportWorkbenchContext 缺三面键之一：{k}（推送方三面俱全——缺键＝形状漂移，⛔ 默认补）")));
+            return Err(errf("BAD_ARGS", format!("reportWorkbenchContext 缺三面键之一：{k}（推送方三面俱全——缺键＝形状漂移，不做默认补）")));
         }
     }
     let active_editor = match obj.get("activeEditor") {
@@ -5103,7 +5103,7 @@ fn handle_line_inner(root: &Path, line: &str, host: &mut dyn BridgeHost) -> Stri
         // 等于原样 ⇒ 放行；重算与落笔之间的毫秒级残窗由写前快照网兜底（本刀收的是等答那扇长窗）。
         if let Some(shown) = &diff {
             if write_diff_preview(root, &tool, &args).as_ref() != Some(shown) {
-                let msg = format!("[API_STALE_APPROVAL] {tool}：人已点头但等答期间盘上旧文已变（批的是卡时刻的 diff 预览）——这票对不上现盘，⛔ 落笔");
+                let msg = format!("[API_STALE_APPROVAL] {tool}：人已点头但等答期间盘上旧文已变（批的是卡时刻的 diff 预览）——这票对不上现盘，不落笔");
                 audit::log(root, &tool, crate::gates::verdict_for("STALE_APPROVAL"), t0.elapsed().as_micros(), &trace, &args, Some(&msg), "agent", "mcp");
                 return json!({ "id": id, "ok": false, "code": "STALE_APPROVAL", "message": msg, "traceId": trace,
                     "hint": "重发同一颗工具＝新卡按现盘重算 diff，人看过新预览点头后这枪才落（人没摇头——是这张票过期了）" }).to_string();
@@ -5412,10 +5412,10 @@ fn self_check(root: &Path, args: &Value) -> Value {
     // R434／#204：那份档**在场而读不动**是第三种下落——⛔ 让它只活在 `override.readError` 那一格里等有人点开。
     // 这一句进 findings 与 verdict＝agent 问自检时拿得到"你以为的收窄这轮没生效"，而不是一句"没那份档"。
     if let Some(re) = &fold.read_error {
-        findings.push(format!("工程 .vv/api.json 读不出来（{re}）＝这一枪按默认账走：工程写下的收窄⛔ 生效"));
+        findings.push(format!("工程 .vv/api.json 读不出来（{re}）＝这一枪按默认账走：工程写下的收窄不会生效"));
     }
     if let Some(re) = &grants.read_error {
-        findings.push(format!("授权档案 .vv/api.grants.json 读不出来（{re}）＝这一枪当作没有档案闸：工程写下的授权⛔ 生效"));
+        findings.push(format!("授权档案 .vv/api.grants.json 读不出来（{re}）＝这一枪当作没有档案闸：工程写下的授权不会生效"));
     }
     if !exists {
         findings.push("审计通道未开户（工程 .vv/audit/ 无当日档）＝调用不留账，事后无从查证".to_string());
@@ -5426,7 +5426,7 @@ fn self_check(root: &Path, args: &Value) -> Value {
     let lost = ch["lost"].as_u64().unwrap_or(0);
     let last_error = ch["lastError"].clone();
     if lost > 0 {
-        findings.push(format!("审计丢账 {lost} 行（最近一次：{}）＝账上少了⛔ 等于没发生过",
+        findings.push(format!("审计丢账 {lost} 行（最近一次：{}）＝账上少了不等于没发生过",
             last_error.as_str().unwrap_or("（原因串也没留下）")));
     }
     let verdict = if !registered_off_contract.is_empty() || !fold.rejects.is_empty() || !grants.notes.is_empty()
@@ -6174,7 +6174,7 @@ fn run_tests(root: &Path, args: &Value) -> Result<Value, String> {
     use std::io::Read;
     let suite = args.get("suite").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     if suite != "vitest" && suite != "cargo" {
-        return Err(errf("BAD_ARGS", "sys.runTests：suite 只认 vitest／cargo（枚举两支，⛔ 自由命令——要 shell 找 sys.exec）"));
+        return Err(errf("BAD_ARGS", "sys.runTests：suite 只认 vitest／cargo（枚举两支，不自由命令——要 shell 找 sys.exec）"));
     }
     let filter = args.get("filter").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
     if !filter.is_empty() {

@@ -109,7 +109,7 @@ function sectionOf(adj: Adj, sources: string[], sinkKeys: string[]):
   const histo = new Map<number, number>();
   for (const h of [...sinkKeys].sort()) {
     const d = dist.get(h);
-    if (d === undefined) continue;   // 不可达的汇没有级数（⛔ 编 0——「没有路」与「0 级」两回事）
+    if (d === undefined) continue;   // 不可达的汇没有级数（不会编 0——「没有路」与「0 级」两回事）
     rows.push({ from: splitKey(srcOf.get(h) ?? h), to: splitKey(h), levels: d });
     histo.set(d, (histo.get(d) ?? 0) + 1);
   }
@@ -227,15 +227,15 @@ export function timingShapeReply(path: string, bytes: number, text: string, args
   if (wanted.has('resetTree')) out.resetTree = treeFor('arst');
 
   if (loopPresent) {
-    out.note = '组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常';
+    out.note = '组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（不会在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常';
   }
   if (upstreamTruncated) {
     // 上游回包截断＝真可达的低报源：模型少了一半，级数自然可能低报，⛔ 静默。
-    out.note = [out.note, 'graph.read 64KB 回包帽已截断模型⇒本工具拿到的 cells/nets 不完整，maxLevels/worst 可能低报（truncated:true，⛔ 当全量时序用）；缩小设计或 include 分块再查'].filter(Boolean).join('；');
+    out.note = [out.note, 'graph.read 64KB 回包帽已截断模型⇒本工具拿到的 cells/nets 不完整，maxLevels/worst 可能低报（truncated:true，别当全量时序用）；缩小设计或 include 分块再查'].filter(Boolean).join('；');
   }
   if (dagTruncated) {
     // DAG 自己撞帽的成因点名，⛔ 让读者把「null」误读成环案。
-    out.note = [out.note, 'DAG 最长路撞 GRAPH_ANALYSIS_BUDGET⇒截断段 maxLevels 如实 null（⛔ 拿不完整 DP 低报）；truncated:true，缩小设计或分块再查'].filter(Boolean).join('；');
+    out.note = [out.note, 'DAG 最长路撞 GRAPH_ANALYSIS_BUDGET⇒截断段 maxLevels 如实 null（不会拿不完整的 DP 低报）；truncated:true，缩小设计或分块再查'].filter(Boolean).join('；');
   }
   out.truncated = truncated;
   out.basis = { path, bytes, parser: 'graph.read+timing/1' };

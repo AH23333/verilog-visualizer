@@ -36,6 +36,6 @@ export function gateChainSentence(): string {
 /** 审计那句里的一支：`闸③ grants 按它放行`。名册查不到那颗键＝抛（⛔ 静默漏一句给 agent 的话）。 */
 export function auditGatePhrase(key: string): string {
   const row = GATE_ORDER.find((r) => r.key === key);
-  if (!row || !row.auditShort) throw new Error(`gateOrder·名册里查无「${key}」那颗 auditShort（审计那句⛔ 靠猜）`);
+  if (!row || !row.auditShort) throw new Error(`gateOrder·名册里查无「${key}」那颗 auditShort（审计那句不能靠猜）`);
   return `闸${row.no} ${row.auditShort} 按它放行`;
 }

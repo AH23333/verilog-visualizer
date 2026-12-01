@@ -352,7 +352,7 @@ export function drcReply(path: string, bytes: number, text: string, args: { rule
     basis: { path, bytes, parser: 'graph.read+drc/2' },
     caveats: [
       '七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）',
-      '词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」',
+      '词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」不能报成「你错了」',
       'undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）',
     ],
   };

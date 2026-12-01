@@ -1049,7 +1049,7 @@ mod tests {
         assert_eq!(failed.len(), 1, "坏档恰一颗进 failed: {u}");
         assert_eq!(failed[0]["file"], json!("esc/hijack.v"), "{u}");
         assert!(failed[0]["reason"].as_str().unwrap_or("").contains("链接"), "reason 点名链接逃逸: {u}");
-        assert_eq!(fs::read(out_dir.join("hijack.v")).unwrap(), b"SENTINEL\n", "根外一字节 ⛔ 动（junction 那枪被拒）");
+        assert_eq!(fs::read(out_dir.join("hijack.v")).unwrap(), b"SENTINEL\n", "根外一字节 不能动（junction 那枪被拒）");
         let _ = fs::remove_dir_all(&root);   // junction 本体 remove_dir_all 只摘链接 ⛔ 跟进去
         let _ = fs::remove_dir_all(&out_dir);
     }
@@ -1149,7 +1149,7 @@ mod tests {
         let e2 = search_at(&root, &q(&long, json!({}))).unwrap_err();
         assert!(e2.starts_with("[API_BAD_ARGS]"), "超长度帽＝BAD_ARGS，实到 {e2}");
         let e3 = search_at(&root, &search_at_missing_query()).unwrap_err();
-        assert!(e3.starts_with("[API_BAD_ARGS]"), "缺 query＝BAD_ARGS（⛔ 凭空缺着），实到 {e3}");
+        assert!(e3.starts_with("[API_BAD_ARGS]"), "缺 query＝BAD_ARGS（不凭空缺着），实到 {e3}");
         let e4 = search_at(&root, &q("x", json!({ "caseSensitive": "yes" }))).unwrap_err();
         assert!(e4.starts_with("[API_BAD_ARGS]"), "坏布尔类型当场拒，实到 {e4}");
         let _ = fs::remove_dir_all(&root);

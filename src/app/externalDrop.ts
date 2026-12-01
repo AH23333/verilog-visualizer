@@ -52,8 +52,8 @@ export function makeDropWriter(
     const list = await childrenOf(dir);
     const lower = name.toLowerCase();
     const clash = [...list.files, ...list.dirs].some((e) => e.name.toLowerCase() === lower);
-    if (clash) throw new Error(`${rel} 已在盘上——拖入 ⛔ 静默顶掉（要盖它请先打开它再存）`);
-    if (list.truncated) throw new Error(`${rel} 的目标目录超清单帽——探测不出缺席，拒落笔（⛔ 静默顶掉）`);
+    if (clash) throw new Error(`${rel} 已在盘上——拖入 不会静默顶掉（要盖它请先打开它再存）`);
+    if (list.truncated) throw new Error(`${rel} 的目标目录超清单帽——探测不出缺席，拒落笔（不会静默顶掉）`);
     return writeTextFile(rel, content);
   };
 }

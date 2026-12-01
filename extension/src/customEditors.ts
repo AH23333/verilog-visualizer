@@ -19,9 +19,9 @@ import { deliverCanvasAck } from './canvasAck';   // R502 A1：画布回执（si
 import { ensureDirsMeta, getCircuitsSet, completeFromHits } from './sandboxFiles';
 import { setActiveSandboxDoc, subcircuitsOf } from './trees';
 import { ProjectStore } from './projectStore';
-import { channelOpen, refreshApiContract } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道⛔ 是任何一颗 tool，⛔ 问 canSurface；R242／#174：这条线⛔ 走 `executeTool`，所以自己刷一发生效账
-import { auditToolCall, type AuditVerdict } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳⛔ 写这一行）
-import { verdictFor } from '../../shared/apiVerdicts';   // R316／#137：这颗拒单的 verdict 也吃那颗主人（⛔ 在调用点手打第二份表）
+import { channelOpen, refreshApiContract } from './apiSurface';   // R200／#140：闸②前半（那条线开没开）——文档通道不是任何一颗 tool，不能问 canSurface；R242／#174：这条线不走 `executeTool`，所以自己刷一发生效账
+import { auditToolCall, type AuditVerdict } from './apiAudit';   // 同批：这条线的写面从此与桌面同款进账（旧版扩展壳不能写这一行）
+import { verdictFor } from '../../shared/apiVerdicts';   // R316／#137：这颗拒单的 verdict 也吃那颗主人（不在调用点手打第二份表）
 import { hitsShapeError } from '../../shared/bindingsLayer';   // H2（卷七十九）：doc:completeBindings 的 hits 逐颗闸（⇔ 桌面 complete_bindings_hits_error）
 import { sanitizeRel } from './projectStore';   // H2：非空 ctx/file 的路径形状过这颗抛式主人（try/catch 折布尔）
 import { rootRel } from './verilogDomain';

@@ -137,7 +137,7 @@
       "ref": "saveExportFile",
       "returns": "savedAs:string|null, cancelled:boolean, snapshot:number|null",
       "since": "0.1.0",
-      "description": "两条下落按调用方分岔（R167d）：交互调用方（画布＝人坐在屏幕前）走原生保存对话框；非交互调用方（mcp/cli＝agent）⛔ 弹窗——消毒后落工程根、重名 (n) 让位，与桌面壳同一条下落。R299／#192 起回包＝三颗各说一件事：savedAs＝落点（工程根以内相对名／工程外绝对路径；取消＝null）、cancelled＝用户主动放弃（只有人面会真）、snapshot＝这次盖掉的旧文被写前快照网留在第几版（没盖过谁＝null）。旧形状是 string|false：那颗 false 同时被读成「用户按了取消」与「落点是个假值」，调用方分不开用户的动作和程序的失职。"
+      "description": "两条下落按调用方分岔（R167d）：交互调用方（画布＝人坐在屏幕前）走原生保存对话框；非交互调用方（mcp/cli＝agent）不弹窗——消毒后落工程根、重名 (n) 让位，与桌面壳同一条下落。R299／#192 起回包＝三颗各说一件事：savedAs＝落点（工程根以内相对名／工程外绝对路径；取消＝null）、cancelled＝用户主动放弃（只有人面会真）、snapshot＝这次盖掉的旧文被写前快照网留在第几版（没盖过谁＝null）。旧形状是 string|false：那颗 false 同时被读成「用户按了取消」与「落点是个假值」，调用方分不开用户的动作和程序的失职。"
     },
     "host.setDocBindings": {
       "perm": "config-write",
@@ -149,7 +149,7 @@
       "ref": "setDocBindings",
       "returns": "string",
       "since": "0.1.0",
-      "description": "绑定链写+撞名/改名随迁；watcher 广播回灌＝同权即时生效；回值＝那张表的根相对路径（无名文档⛔ 写表＝空串）"
+      "description": "绑定链写+撞名/改名随迁；watcher 广播回灌＝同权即时生效；回值＝那张表的根相对路径（无名文档不能写表＝空串）"
     },
     "compile.auditBindings": {
       "perm": "read",
@@ -636,7 +636,7 @@
       "ref": "agentRun",
       "returns": "accepted:true",
       "since": "0.5.0",
-      "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）。闸的等价物按壳各一颗：扩展壳＝工作区信任闸（未信任 ⇒ NOT_APPROVED），桌面壳⛔ 信任概念＝两道就地挡：①「可执行文件⛔ 从线上来」（R200／#139）②**工程自带的配置点名的放开姿态要先在本窗口亲手选一次**（R309：`.vscode/settings.json` 把后端写成 aider／`permissionMode:\"bypassPermissions\"` 而本窗口⛔ 有人按过 ⇒ 不起进程，上屏一句 error 并落一行 NOT_APPROVED 的账——从下载来的工程里读出的「放开」等于没人在场点头；面板选过之后照旧直跑，⛔ 每轮追问）。仅面板与原生 RPC，⛔ mcp 面"
+      "description": "跑一轮 agent（宿主后端 spawn 子进程、NDJSON 流式回传）。闸的等价物按壳各一颗：扩展壳＝工作区信任闸（未信任 ⇒ NOT_APPROVED），桌面壳⛔ 信任概念＝两道就地挡：①「可执行文件不从线上来」（R200／#139）②**工程自带的配置点名的放开姿态要先在本窗口亲手选一次**（R309：`.vscode/settings.json` 把后端写成 aider／`permissionMode:\"bypassPermissions\"` 而本窗口没有人按过 ⇒ 不起进程，上屏一句 error 并落一行 NOT_APPROVED 的账——从下载来的工程里读出的「放开」等于没人在场点头；面板选过之后照旧直跑，⛔ 每轮追问）。仅面板与原生 RPC，不开 mcp 面"
     },
     "host.compileLogSnapshot": {
       "perm": "read",
@@ -660,7 +660,7 @@
       "returns": "compile:{topModule?:string,yosysOptions?:string,noFlatten:boolean,noOpt:boolean,autoRecompile:boolean,timeoutMs:number}, sandbox:{gridSize:number,showGrid:boolean,snapToGrid:boolean,wireStyle:string,defaultBits:number,autoStartSim:boolean,simSpeedMs:number,foldConstants:boolean}, bindings:{policy:string}, agent:{backend:string,allowShell:boolean}, editorFontSize?:number, sourceKind:string, sourcePath:string|null, sourceError:string|null, ignored:{key:string,why:string}[], languageRaw:string|null",
       "idempotent": true,
       "since": "0.5.2",
-      "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（**写面名册**内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND，那句里的颗数由名册现算）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，⛔ 写进去再靠 ignored 念。R236/#171 前这一颗问的是**折叠规则**，而折叠只认得上屏那批键——拿它验一颗「只写不折」的键＝ignored 恒空＝什么值都放行）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖；写进去的位置＝读的那条路会读到的位置，回读对不上就⛔ 落盘）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）；⚠ language 那一档改的是**当屏**的措辞（活画布原地重渲染——⛔ 重载／⛔ remount，没保存的画布保留）。幂等写面，只落在 rpc 端点——人面直调（SettingsPanel／设置页走它，免审批卡）；agent 侧另开 host.setConfig（mcp 面·requiresApproval 每枪 HITL，R505/#193 A6）"
+      "description": "R203 第 21 颗·就地改一颗 verilogViz 设置（#155/#120 后半）：实参 key（**写面名册**内的相对名，如 sandbox.gridSize／language；名册外＝NOT_FOUND，那句里的颗数由名册现算）＋value（写前按名册逐颗验：类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why，不能写进去再靠 ignored 念。R236/#171 前这一颗问的是**折叠规则**，而折叠只认得上屏那批键——拿它验一颗「只写不折」的键＝ignored 恒空＝什么值都放行）。写靶两壳同一份店＝工程 .vscode/settings.json（扩展壳走 Workspace 靶；桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM 不被抹，坏档拒写不会覆盖；写进去的位置＝读的那条路会读到的位置，回读对不上就不落盘）。写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）；⚠ language 那一档改的是**当屏**的措辞（活画布原地重渲染——不重载／不 remount，没保存的画布保留）。幂等写面，只落在 rpc 端点——人面直调（SettingsPanel／设置页走它，免审批卡）；agent 侧另开 host.setConfig（mcp 面·requiresApproval 每枪 HITL，R505/#193 A6）"
     },
     "host.status": {
       "perm": "read",
@@ -672,7 +672,7 @@
       "returns": "shell:string, projectRoot:string, projectRootSource:string,gatesPresent:boolean, bridgeListening:boolean, pendingApprovals:number, override:{present:boolean,narrowed:boolean,rejects:string[],closedSurfaces:string[],readError:string|null}, grants:{present:boolean,active:boolean,boundSubjects:string[],notes:string[],readError:string|null}, audit:{ready:boolean,pending:number,lost:number,lastError:string|null}, agent:{backend:string,model:string|null,apiKeyPresent:boolean,rows:{id:string,label:string,bin:string,envKey:string,available:boolean,why:string}[]}",
       "idempotent": true,
       "since": "0.5.2",
-      "description": "R195 第 19 颗·姿态读数：壳身份＋闸账在场＋桥听没听＋在途审批颗数——桌面角标那句 `桌面壳 · 闸账在场 · …` 的数据源（§4#15 的“把话说出来的那一格”）。扩展壳同名臂报 vscode 档；⛔ 轮询消费（每读必进账）——刷新走事件触发：起手一次＋审批卡上下＋agent 一轮结束。R200／#117 起还带一段 `audit`＝审计通道现状（丢了几行、最近一次为何写不进去）；⚠ 两壳那颗 `ready`/`pending` 同名⛔ 同义：桌面一枪一行直写、⛔ 缓冲⇒`pending` 恒 0，`ready` 只说账目录在不在盘上。R200／#115 起再带一段 `agent`＝现在哪颗后端在答＋这台机器跑得动名册里哪几颗（名册唯一真源＝`shared/agentBackends.json`，面板抬头那句与那颗下拉都吃它；`apiKeyPresent` 只说填没填——密钥原值⛔ 上屏也⛔ 进账）"
+      "description": "R195 第 19 颗·姿态读数：壳身份＋闸账在场＋桥听没听＋在途审批颗数——桌面角标那句 `桌面壳 · 闸账在场 · …` 的数据源（§4#15 的“把话说出来的那一格”）。扩展壳同名臂报 vscode 档；不能轮询消费（每读必进账）——刷新走事件触发：起手一次＋审批卡上下＋agent 一轮结束。R200／#117 起还带一段 `audit`＝审计通道现状（丢了几行、最近一次为何写不进去）；⚠ 两壳那颗 `ready`/`pending` 同名不同义：桌面一枪一行直写、无缓冲⇒`pending` 恒 0，`ready` 只说账目录在不在盘上。R200／#115 起再带一段 `agent`＝现在哪颗后端在答＋这台机器跑得动名册里哪几颗（名册唯一真源＝`shared/agentBackends.json`，面板抬头那句与那颗下拉都吃它；`apiKeyPresent` 只说填没填——密钥原值不上屏也不进账）"
     },
     "host.agentApproval": {
       "perm": "read",
@@ -697,7 +697,7 @@
       "returns": "path:string, bytes:number, created:boolean, replacedBytes:number|null, snapshot:number|null",
       "idempotent": false,
       "since": "0.5.2",
-      "description": "L4 桌面壳文件桥：把整段正文写进工程内一档（vscode 端调 `toolsFs.writeSourceText`——与 agent 面那颗同一实现体，六道拒单只长在一处；桌面端 Rust 镜像＝protocol.rs write_text_at，tauriMirror 三颗钉同值）。射程＝.v/.sv/.vh/.svh/.md/.txt；.djs/绑定表/.vv 有各自的保存路⛔ 从这里写。requiresApproval＝false：画布按保存＝人手动，再弹＝二次确认；agent 面（写正文走 fs.writeTextFile）的 HITL 在那颗上（真拒单证人＝extHost 3766 五连枪）。回包第五颗 `snapshot`＝这一盖在回退网里留的第几版（新建＝null）：网本就为这颗写而留版，两张脸（桌面 Rust／本壳 dispatch）交同一组键＝R294／#193"
+      "description": "L4 桌面壳文件桥：把整段正文写进工程内一档（vscode 端调 `toolsFs.writeSourceText`——与 agent 面那颗同一实现体，六道拒单只长在一处；桌面端 Rust 镜像＝protocol.rs write_text_at，tauriMirror 三颗钉同值）。射程＝.v/.sv/.vh/.svh/.md/.txt；.djs/绑定表/.vv 有各自的保存路不从这里写。requiresApproval＝false：画布按保存＝人手动，再弹＝二次确认；agent 面（写正文走 fs.writeTextFile）的 HITL 在那颗上（真拒单证人＝extHost 3766 五连枪）。回包第五颗 `snapshot`＝这一盖在回退网里留的第几版（新建＝null）：网本就为这颗写而留版，两张脸（桌面 Rust／本壳 dispatch）交同一组键＝R294／#193"
     },
     "host.listDocs": {
       "perm": "read",
@@ -709,7 +709,7 @@
       "returns": "docs:string[], total:number, truncated:boolean",
       "idempotent": true,
       "since": "0.5.0",
-      "description": "L4 桌面壳文件桥：列工程 .djs 文档（home 卡片数据源）。回包三颗＝{docs,total,truncated}：total 是帽前那颗数，truncated 说帽有没有咬下去（首页那句「共几份／只列出几份」只读这两颗，⛔ 由卡片数自己算）。清单规则两壳同一颗主人 shared/projectScan：跳 node_modules/dist/target/点开头目录，深度 9，UTF-8 字节序，列表截 200，只看第一颗工作区根"
+      "description": "L4 桌面壳文件桥：列工程 .djs 文档（home 卡片数据源）。回包三颗＝{docs,total,truncated}：total 是帽前那颗数，truncated 说帽有没有咬下去（首页那句「共几份／只列出几份」只读这两颗，不由卡片数自己算）。清单规则两壳同一颗主人 shared/projectScan：跳 node_modules/dist/target/点开头目录，深度 9，UTF-8 字节序，列表截 200，只看第一颗工作区根"
     },
     "host.openDoc": {
       "perm": "read",
@@ -771,7 +771,7 @@
       "returns": "ok:true",
       "idempotent": true,
       "since": "0.5.2",
-      "description": "R212·§4#2 收尾（一键开目录）第 22 颗：把最近一次**人面**导出的落点在系统文件管理器里亮出来（扩展壳走 workbench revealFileInOS，桌面臂 `explorer /select,<落点>`——只看 spawn 成不成，explorer 的退出码不可信）。无实参＝闸：桥上⛔ 传路径（「只许开工程根以内」那道闸收成更强的一颗——根本没有路径可收），落点只在宿主手里（写盘成功那一刻记，工程外挑的也认——R211 起下落是用户自己选的）；会话里还没导出过＝NOT_FOUND。⛔ mcp 面：agent 弹资源管理器窗＝R170 反尺"
+      "description": "R212·§4#2 收尾（一键开目录）第 22 颗：把最近一次**人面**导出的落点在系统文件管理器里亮出来（扩展壳走 workbench revealFileInOS，桌面臂 `explorer /select,<落点>`——只看 spawn 成不成，explorer 的退出码不可信）。无实参＝闸：桥上不能传路径（「只许开工程根以内」那道闸收成更强的一颗——根本没有路径可收），落点只在宿主手里（写盘成功那一刻记，工程外挑的也认——R211 起下落是用户自己选的）；会话里还没导出过＝NOT_FOUND。不开 mcp 面：agent 弹资源管理器窗＝R170 反尺"
     },
     "host.listSnapshots": {
       "perm": "read",
@@ -784,7 +784,7 @@
       "returns": "path:string, versions:{seq:number,at:number,oldBytes:number,newBytes:number,present:boolean}[], total:number, truncated:boolean, indexPresent:boolean, unreadableRows:number, keep:number",
       "idempotent": true,
       "since": "0.5.3",
-      "description": "R289／#191 回退网消费端·版本清单：读 <工程根>/.vv/snapshots/index.jsonl 里属于这一档的行，按 seq 从新到旧交回。⚠ 三颗数各答一件事：versions＝这次列得出几颗（受清单帽 SCAN_CAP）、total＝帽前匹配到的颗数、truncated＝帽有没有咬下去（界面那句「共几版／只列出几版」只读后两颗，⛔ 由列表长度自己算＝R172 那一族）。每颗 version 带 present＝那颗槽此刻还在不在盘上（索引里的幽灵行⛔ 摆成一颗按得动的退路）。indexPresent 把「从没留过」与「读不到」分开；unreadableRows 报索引里读不懂／缺关键字段的行数（⛔ catch{continue} 把它吞掉＝#167 那一族）。只读、幂等。R503（#193）起开 mcp 面：agent 列得清退路才谈得上回退（A7 前半刀·全刀翻案——这颗只读零副作用；R327（#192）那颗封条勒的本是回退权那颗，当时的「⛔ mcp 面」句两颗一起封，此处摘封留痕；回退那颗同刀带审批开）"
+      "description": "R289／#191 回退网消费端·版本清单：读 <工程根>/.vv/snapshots/index.jsonl 里属于这一档的行，按 seq 从新到旧交回。⚠ 三颗数各答一件事：versions＝这次列得出几颗（受清单帽 SCAN_CAP）、total＝帽前匹配到的颗数、truncated＝帽有没有咬下去（界面那句「共几版／只列出几版」只读后两颗，不由列表长度自己算＝R172 那一族）。每颗 version 带 present＝那颗槽此刻还在不在盘上（索引里的幽灵行不能摆成一颗按得动的退路）。indexPresent 把「从没留过」与「读不到」分开；unreadableRows 报索引里读不懂／缺关键字段的行数（不能 catch{continue} 把它吞掉＝#167 那一族）。只读、幂等。R503（#193）起开 mcp 面：agent 列得清退路才谈得上回退（A7 前半刀·全刀翻案——这颗只读零副作用；R327（#192）那颗封条勒的本是回退权那颗，当时的「不开 mcp 面」句两颗一起封，此处摘封留痕；回退那颗同刀带审批开）"
     },
     "host.restoreSnapshot": {
       "perm": "file-write",
@@ -798,7 +798,7 @@
       "returns": "path:string, bytes:number, restoredFrom:number, snapshot:number|null, created:boolean",
       "idempotent": false,
       "since": "0.5.3",
-      "description": "R289／#191 回退网消费端·退回一版：把 .vv/snapshots/<seq>/<原相对名> 那颗槽的字节**原样**写回目标（覆写式，⛔ 静默改写路径）。⚠ 这一枪自己也走网＝当前版先留成新的一版，所以「退错了」再点一次就回得来，撤销不需要第二条通道（回包那颗 snapshot 就是新版号，与 fs.writeTextFile 同键同义）。requiresApproval＝true：mcp 面（agent）每枪过 HITL 审批卡——与 fs.writeTextFile 同一套事实形＋diff 预览，卡上看得见这次要盖掉什么、盖回成什么；扩展壳 rpc 线同过这道闸（画布经 dispatch 的 caller 面是 `rpc`，审批豁免只认 surface 为 ui 的调用 ⇒ 坐在画布前的人也在卡上点头）；桌面壳 rpc 线直通（按这颗的人就是坐在画布前自己点头的那位）。R503（#193）翻案留痕：R327（#192）曾封 mcp 面——「给 agent 回退权＝它能把用户在它最后一枪之后的手写进度静默盖回旧版＝把安全网倒过来用；真要开＝单独立项＋同一套事实形＋审批」，本刀＝那次单独立项，逃生门按原文启用（误写兜底不松：agent 的每一枪写盘本就自动留版，用户一键回）。槽不在＝NOT_FOUND 并说清是「索引也没这一版」还是「索引留着而槽已随保留帽剪掉」；超读帽＝TOO_LARGE；被跳过的目录／`..` 穿越／绝对路径＝BAD_ARGS。"
+      "description": "R289／#191 回退网消费端·退回一版：把 .vv/snapshots/<seq>/<原相对名> 那颗槽的字节**原样**写回目标（覆写式，不会静默改写路径）。⚠ 这一枪自己也走网＝当前版先留成新的一版，所以「退错了」再点一次就回得来，撤销不需要第二条通道（回包那颗 snapshot 就是新版号，与 fs.writeTextFile 同键同义）。requiresApproval＝true：mcp 面（agent）每枪过 HITL 审批卡——与 fs.writeTextFile 同一套事实形＋diff 预览，卡上看得见这次要盖掉什么、盖回成什么；扩展壳 rpc 线同过这道闸（画布经 dispatch 的 caller 面是 `rpc`，审批豁免只认 surface 为 ui 的调用 ⇒ 坐在画布前的人也在卡上点头）；桌面壳 rpc 线直通（按这颗的人就是坐在画布前自己点头的那位）。R503（#193）翻案留痕：R327（#192）曾封 mcp 面——「给 agent 回退权＝它能把用户在它最后一枪之后的手写进度静默盖回旧版＝把安全网倒过来用；真要开＝单独立项＋同一套事实形＋审批」，本刀＝那次单独立项，逃生门按原文启用（误写兜底不松：agent 的每一枪写盘本就自动留版，用户一键回）。槽不在＝NOT_FOUND 并说清是「索引也没这一版」还是「索引留着而槽已随保留帽剪掉」；超读帽＝TOO_LARGE；被跳过的目录／`..` 穿越／绝对路径＝BAD_ARGS。"
     },
     "host.setConfig": {
       "perm": "config-write",

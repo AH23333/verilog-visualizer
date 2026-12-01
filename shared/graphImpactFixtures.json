@@ -343,7 +343,7 @@
       },
       "expect": {
         "__error": "GraphBadArgs",
-        "__msg": "graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 {\"cell\":\"s1\",\"net\":\"a\"}——两键都在/都不在都⛔）"
+        "__msg": "graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 {\"cell\":\"s1\",\"net\":\"a\"}——两键都在或都不在都拒收）"
       }
     },
     {

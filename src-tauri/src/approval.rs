@@ -359,7 +359,7 @@ mod tests {
         // 桥上送的是**事实**而⛔ 句子（句子归前端 t()＝#143 那半颗的病根）
         assert_eq!(ev["facts"]["kind"], json!("writeTextFile"), "事件体交的是 facts.kind");
         assert_eq!(ev["facts"]["target"], json!("top.v"));
-        assert!(ev.get("detail").is_none(), "⛔ 再在桥上拼人话（detail 那族已摘）");
+        assert!(ev.get("detail").is_none(), "不再在桥上拼人话（detail 那族已摘）");
     }
 
     #[test]

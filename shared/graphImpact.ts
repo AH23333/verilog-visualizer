@@ -37,7 +37,7 @@ function readTarget(x: unknown): { kind: 'cell'; cell: string; port?: string } |
   const hasCell = typeof o.cell === 'string' && o.cell.length > 0;
   const hasNet = typeof o.net === 'string' && o.net.length > 0;
   if (hasCell === hasNet) {
-    throw new GraphBadArgs(`graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 ${JSON.stringify(x)}——两键都在/都不在都⛔）`);
+    throw new GraphBadArgs(`graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 ${JSON.stringify(x)}——两键都在或都不在都拒收）`);
   }
   if (hasCell) {
     if (o.port !== undefined && (typeof o.port !== 'string' || !o.port)) {

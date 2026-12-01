@@ -701,7 +701,7 @@
       "file": "half_adder.djs"
     },
     {
-      "name": "removeCell 查无 id（嵌图内层第一期 ⛔）",
+      "name": "removeCell 查无 id（嵌图内层暂不支持）",
       "path": "half_adder.djs",
       "args": {
         "ops": [
@@ -714,7 +714,7 @@
       "expect": {
         "kind": "reject",
         "code": "NOT_FOUND",
-        "message": "circuits.editGraph 的 ops[0].removeCell 顶层 cells 查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直动"
+        "message": "circuits.editGraph 的 ops[0].removeCell 顶层 cells 查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持直接操作"
       },
       "file": "half_adder.djs"
     },
@@ -807,7 +807,7 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_REQUEST",
-        "message": "circuits.editGraph 的 ops[0].addWire 这条线已在（in_a.out→xor1.in1）——同源同靶同口重复连线 ⛔；改道先 removeWire"
+        "message": "circuits.editGraph 的 ops[0].addWire 这条线已在（in_a.out→xor1.in1）——同源同靶同口重复连线不收；改道先 removeWire"
       },
       "file": "half_adder.djs"
     },
@@ -832,7 +832,7 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_REQUEST",
-        "message": "circuits.editGraph 的 ops[0].addWire 的 source 与 target 同口（同器件同口自连环 ⛔）"
+        "message": "circuits.editGraph 的 ops[0].addWire 的 source 与 target 同口（同器件同口自连环不收）"
       },
       "file": "half_adder.djs"
     },
@@ -882,7 +882,7 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_REQUEST",
-        "message": "circuits.editGraph 的 ops[0].removeWire 这对口有 2 条线——病档（歧义删 ⛔）；逐条删先修档"
+        "message": "circuits.editGraph 的 ops[0].removeWire 这对口有 2 条线——病档（有歧义，拒删）；逐条删先修档"
       },
       "text": "{\"cells\":[{\"id\":\"a\",\"type\":\"Input\",\"bits\":1,\"net\":\"x\",\"position\":{\"x\":0,\"y\":0}},{\"id\":\"b\",\"type\":\"Output\",\"bits\":1,\"net\":\"y\",\"position\":{\"x\":99,\"y\":0}},{\"id\":\"w1\",\"type\":\"Wire\",\"isLink\":true,\"source\":{\"id\":\"a\",\"port\":\"out\"},\"target\":{\"id\":\"b\",\"port\":\"in\"},\"netname\":\"x\"},{\"id\":\"w2\",\"type\":\"Wire\",\"isLink\":true,\"source\":{\"id\":\"a\",\"port\":\"out\"},\"target\":{\"id\":\"b\",\"port\":\"in\"},\"netname\":\"x\"}]}"
     },

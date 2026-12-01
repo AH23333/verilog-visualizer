@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 import { writeWithSnapshotFs } from './snapshots';   // R280/#179
 import { projectRoot, appendHostLog } from './dispatch';
 import { sanitizeRel } from './projectStore';
-import { ToolError } from './toolRegistry';   // 5b92277 同尺：写面拒单（环上惰性——函数体内 new，模块体⛔ 取值〔projectStore 同环先例〕）
+import { ToolError } from './toolRegistry';   // 5b92277 同尺：写面拒单（环上惰性——函数体内 new，模块体不能取值〔projectStore 同环先例〕）
 import { t } from './i18n';   // S2-7：文件操作通知＝用户可见面
 import { uniqueName, uniqueFolderName, sanitizeNameInput } from './naming';
 import { findSandboxUris, isSandboxPath, rootRel } from './verilogDomain';
@@ -80,17 +80,17 @@ async function readMetaObjectForWrite(context: vscode.ExtensionContext, dirRel: 
     const code = String((e as { code?: string })?.code ?? '');
     const msg = String((e as Error)?.message || e);
     if (code === 'FileNotFound' || /ENOENT|no such file/i.test(msg)) return null;   // 缺席＝建一张
-    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」在场而读不动（${msg.slice(0, 120)}）——⛔ 静默重建（会把在用的表抹成空再盖写）`, '',
-      '先修读不动的根因（权限/被占用）；要重建＝你自己删掉这颗表（数据损坏 ⛔ 工具代劳静默抹）');
+    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」在场而读不动（${msg.slice(0, 120)}）——不会静默重建（会把在用的表抹成空再盖写）`, '',
+      '先修读不动的根因（权限/被占用）；要重建＝你自己删掉这颗表（数据损坏不工具代劳静默抹）');
   }
   let meta: unknown;
   try { meta = JSON.parse(new TextDecoder().decode(raw)); }
   catch {
-    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」读不懂（JSON 损坏）——⛔ 静默重建（会把在用的表抹成空再盖写）`, '',
-      '修好这颗 JSON，或删掉它让下次写重建（⛔ 工具代劳静默抹——在用的绑定会无声消失）');
+    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」读不懂（JSON 损坏）——不会静默重建（会把在用的表抹成空再盖写）`, '',
+      '修好这颗 JSON，或删掉它让下次写重建（不工具代劳静默抹——在用的绑定会无声消失）');
   }
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
-    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」不是对象（形状坏）——⛔ 静默重建`, '',
+    throw new ToolError('HANDLER_ERROR', `[API_HANDLER_ERROR] 绑定表「${metaPathOf(dirRel)}」不是对象（形状坏）——不会静默重建`, '',
       '修成对象形（{"circuits":[],"bindings":{}}），或删掉它重建');
   }
   return meta as Record<string, unknown>;
@@ -161,7 +161,7 @@ export async function bindingsForFile(context: vscode.ExtensionContext, docRel: 
   let safe = docRel;
   try { sanitizeRel(docRel); } catch (e) {
     safe = '';
-    appendHostLog(`[bindings] 折叠文档路径⛔ 合法（${String((e as Error)?.message ?? e).slice(0, 120)}）——按工程根折账（R192 同支：⛔ 改写）`);
+    appendHostLog(`[bindings] 折叠文档路径不合法（${String((e as Error)?.message ?? e).slice(0, 120)}）——按工程根折账（R192 同支：不改写）`);
   }
   const chain = dirChain(safe);
   let merged: Record<string, string> = {};
@@ -226,7 +226,7 @@ export async function setBinding(context: vscode.ExtensionContext, celltype: str
 /** 直写某目录层表的绑定（固化/materialize 用；dirRel=''＝根表）。见 setBinding 头注的语义。 */
 export async function setBindingInDir(context: vscode.ExtensionContext, dirRel: string, celltype: string, partName: string | null): Promise<void> {
   const dir = dirRel.split('/').filter(Boolean).join('/');
-  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
+  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（不会静默抹空盖写）
   const before = { ...(meta.bindings || {}) };         // C1（卷八十）：撞键对照的写入前快照
   if (partName) {
     const full = normalizePartName(partName);
@@ -246,9 +246,9 @@ async function auditCaseClashes(context: vscode.ExtensionContext, dir: string, b
   if (!clashes.length) return;
   const note = clashes.map(([o, n]) => (o ? `「${o}」⇔「${n}」` : `旧表双形⇐新「${n}」`)).join('、');
   try {
-    const { auditToolCall } = await import('./apiAudit');   // 环上惰性（同 ToolError 那颗的口径：模块体⛔ 顶取值）
+    const { auditToolCall } = await import('./apiAudit');   // 环上惰性（同 ToolError 那颗的口径：模块体不能顶取值）
     await auditToolCall(context, { tool: 'bindings.put', ref: 'bindings.caseclash', subject: 'ui', verdict: 'auto', ms: 0, args: { dir, count: clashes.length, alert: true }, note });
-  } catch { /* 账臂打歪⛔ 顶住写身——表已落真，警示是附加题 */ }
+  } catch { /* 账臂打歪不顶住写身——表已落真，警示是附加题 */ }
 }
 
 /** 画布 RPC（兼容旧形状）：**只覆写本文档的条目**（R158/协议 §5 v0.4——⛔ 整表替换）。
@@ -258,9 +258,9 @@ async function auditCaseClashes(context: vscode.ExtensionContext, dir: string, b
 export async function setDocBindings(context: vscode.ExtensionContext, docName: string, bindings: Record<string, string>): Promise<string> {
   const root = projectRoot(context);
   const docRel = docName ? (pathRel(root, vscode.Uri.joinPath(root, docName)) || docName) : '';
-  if (!docRel) return '';                            // ⛔ 无名文档＝没资格写表（旧形状里这颗静默建根表是事故）
+  if (!docRel) return '';                            // 不能无名文档＝没资格写表（旧形状里这颗静默建根表是事故）
   const dir = docRel.includes('/') ? docRel.slice(0, docRel.lastIndexOf('/')) : '';
-  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
+  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（不会静默抹空盖写）
   // 判据住 `shared/bindingsLayer.docLayerWrite`（R167b）：桌面壳那份 Rust 写的是**同一颗函数**的镜像，
   // 两边由 `shared/bindingsFixtures.json` 成对判（⛔ 在这里再抄一份规则＝第四把尺）。
   const before = { ...(meta.bindings || {}) };         // C1（卷八十）：撞键对照的写入前快照
@@ -308,7 +308,7 @@ export async function openBindingConfig(context: vscode.ExtensionContext, docUri
         const docRel = pathRel(root, docUri);
         const hits = await collectInstanceHits(context, docRel);
         await completeFromHits(context, docRel, hits);                        // 有实例可写 ⇒ setBindingInDir 已建表
-      } catch { /* 模拟失败退空壳——⛔ 让"打开配置"整颗命令挂掉 */ }
+      } catch { /* 模拟失败退空壳——不让"打开配置"整颗命令挂掉 */ }
     }
     try { await then(vscode.workspace.fs.stat(uri)); }
     catch { await writeMeta(context, { circuits: [], bindings: {} }, dirRel); }
@@ -556,7 +556,7 @@ export async function materializeBindings(
   const recorded = await bindingsForFile(context, docRel);
   const done: string[] = [];
   for (const name of instances) {
-    if (recorded[name] || recorded[`${docRel}::${name}`]) continue;   // 已录入（裸或本层前缀精控）⇒ ⛔ 覆写
+    if (recorded[name] || recorded[`${docRel}::${name}`]) continue;   // 已录入（裸或本层前缀精控）⇒ 不能覆写
     const hit = await resolver(name);
     if (!hit) continue;                                      // 自动也解不到＝没什么可固化
     // R158（协议 §5 v0.4）：固化产**前缀键**（宿主段相对本层）——裸键＝全局规则，⛔ 机器发明
@@ -577,7 +577,7 @@ export type { BindingHit } from '../../shared/bindingsLayer';
  *  一次「写全配置」能把部件清单刷 N 遍；中途崩还留半张表。 */
 async function putBindingsInDir(context: vscode.ExtensionContext, dirRel: string, entries: Array<{ key: string; value: string }>): Promise<void> {
   const dir = dirRel.split('/').filter(Boolean).join('/');
-  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（⛔ 静默抹空盖写）
+  const meta = await readMetaForWrite(context, dir);   // 5b92277 同尺：缺席建一张／坏表如实拒（不会静默抹空盖写）
   for (const e of entries) meta.bindings[e.key] = e.value;
   await writeMeta(context, meta, dir);
 }
@@ -688,7 +688,7 @@ export async function collectInstanceHitsFull(
       const recorded = await bindingsOf(doc);
       for (const inst of await readCells(doc)) {
         const rec = recorded[`${doc}::${inst}`] ?? recorded[inst];            // 已录入（本层精控优先，回落裸键）
-        if (rec && !all) continue;                                            // 审计/写全口径：表说了算，⛔ 进 hits
+        if (rec && !all) continue;                                            // 审计/写全口径：表说了算，不进 hits
         const f = rec || resolve(dirOf(doc), inst);                           // all：已录的直接报表值，未录走兜底真相
         if (f) {
           hits.push({ ctx: doc, name: inst, file: f });
@@ -705,7 +705,7 @@ export async function collectInstanceHitsFull(
       for (const inst of [...new Set(parseVerilogInstances(f.content))]) {
         if (inst === job.topModule) continue;
         const rec = recorded[`${f.name}::${inst}`] ?? recorded[inst];           // 该层已精控/全局已录
-        if (rec && !all) continue;                                              // 审计口径：⛔ 不算未配置
+        if (rec && !all) continue;                                              // 审计口径：不能不算未配置
         const def = rec || (defs.get(inst) ? pathRel(root, defs.get(inst)!) : undefined);
         if (def) hits.push({ ctx: f.name, name: inst, file: def });
       }

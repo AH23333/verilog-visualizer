@@ -328,7 +328,7 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
             let rel = match current_doc(state) {
                 Some(r) => r,
                 None => {
-                    eprintln!("[vv-host] doc edit 到来时⛔ 打开的文档（不该发生：没有 init 就没有画布）");
+                    eprintln!("[vv-host] doc edit 到来时没有打开的文档（不该发生：没有 init 就没有画布）");
                     return;
                 }
             };
@@ -483,7 +483,7 @@ fn doc_channel(app: &AppHandle, state: &State<AppState>, msg: &Value) {
                 }
             }
         }
-        DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到⛔ 认识的 op: {op}"),
+        DocAct::Other(op) => eprintln!("[vv-host] doc 通道收到不认识的 op: {op}"),
     }
 }
 
@@ -1001,7 +1001,7 @@ pub fn api_rel(raw: &str) -> Result<String, String> {
         return Err(errf("BAD_ARGS", format!("路径实参是绝对路径或带盘符：{rel}；按工程根相对给（如 top.v、tb/counter.v）")));
     }
     if rel.split('/').any(|s| s == "..") {
-        return Err(errf("BAD_ARGS", format!("路径实参含 `..` 穿越段：{rel}；去掉 `..` 从工程根写完整相对路径（两壳同规则，桌面壳⛔ 悄悄改写）")));
+        return Err(errf("BAD_ARGS", format!("路径实参含 `..` 穿越段：{rel}；去掉 `..` 从工程根写完整相对路径（两壳同规则，桌面壳不会悄悄改写）")));
     }
     // R414（现读补的闸）：整串空白那颗⛔ 当"合法相对名"放过。Windows 把路尾空格当规范化丢掉，
     // `root.join("   ")` 的 `exists()` 交回 **true＝工程根本身**（cargo 现读，见那颗根命名案），
@@ -1068,7 +1068,7 @@ fn credential_roster() -> &'static (Vec<String>, Vec<String>, Vec<String>) {
     static ROSTER: OnceLock<(Vec<String>, Vec<String>, Vec<String>)> = OnceLock::new();
     ROSTER.get_or_init(|| {
         let v: Value = serde_json::from_str(include_str!("../../shared/credentialFiles.json"))
-            .expect("shared/credentialFiles.json ⛔ 是合法 json（凭据档闸当场失明）");
+            .expect("shared/credentialFiles.json 未必是合法 json（凭据档闸当场失明）");
         let col = |k: &str| -> Vec<String> {
             v.get(k)
                 .and_then(|x| x.as_array())
@@ -1090,7 +1090,7 @@ pub(crate) fn is_credential_path(rel: &str) -> bool {
 
 /// RT-21 拒单句的唯一主人（mcp 读面与 RPC 读面同一句话）。
 pub(crate) fn credential_refusal(rel: &str) -> String {
-    format!("「{rel}」是凭据档（密钥/令牌/口令类）——内容⛔ 经工具面交出；要看请你自己在编辑器里打开它")
+    format!("「{rel}」是凭据档（密钥/令牌/口令类）——内容不会经工具面交出；要看请你自己在编辑器里打开它")
 }
 
 /// Unicode **Cf（格式）类**判官——隐形墨那族（ZWSP／RLO／BOM／软连字符…）。Cf 区间表照 Unicode 名录抄
@@ -1190,7 +1190,7 @@ pub(crate) fn shape_hit(h: &Value) -> Result<(String, String, String), HitShapeR
     }
     if vals[1].contains(KEY_SEP) {
         return Err(HitShapeRejection { field: "name", face: "sep",
-            why: "的 name 含 `::`——前缀键由表内部拼、⛔ 从 hit 带进来（读侧只剥最后一颗 ⇒ 宿主段永错）".to_string() });
+            why: "的 name 含 `::`——前缀键由表内部拼、不会从命中的键带进来（读侧只剥最后一层 ⇒ 宿主段会一直错）".to_string() });
     }
     Ok((vals[0].clone(), vals[1].clone(), vals[2].clone()))
 }
@@ -1373,9 +1373,9 @@ fn read_table_for_write(path: &Path, label: &str) -> Result<Value, String> {
     }
     let mut s = String::new();
     fs::File::open(path).and_then(|mut f| f.read_to_string(&mut s))
-        .map_err(|e| errf("HANDLER_ERROR", format!("{label}：{} 读不出（{e}）——⛔ 静默重建（那是把一张在用的表悄悄抹成空）；先修好它，或删掉让它重建（删＝你明着不要了）", path.display())))?;
+        .map_err(|e| errf("HANDLER_ERROR", format!("{label}：{} 读不出（{e}）——不会静默重建（那是把一张在用的表悄悄抹成空）；先修好它，或删掉让它重建（删＝你明着不要了）", path.display())))?;
     serde_json::from_str::<Value>(&s).ok().filter(|v| v.is_object())
-        .ok_or_else(|| errf("HANDLER_ERROR", format!("{label}：{} 不是一张合法的 JSON 对象表——⛔ 静默重建（那是把一张在用的表悄悄抹成空）；先修好它，或删掉让它重建", path.display())))
+        .ok_or_else(|| errf("HANDLER_ERROR", format!("{label}：{} 不是一张合法的 JSON 对象表——不会静默重建（那是把一张在用的表悄悄抹成空）；先修好它，或删掉让它重建", path.display())))
 }
 
 /// 把一张 JSON 表落盘（绑定表总管）。⚠ R272：旧形是 `let _ = fs::write(...)`＝**盘上写不成这件事从来没到调用方手上**
@@ -1858,7 +1858,7 @@ pub(crate) fn get_config(root: &Path) -> Value {
 fn validate_setting(key: &str, value: &Value) -> Result<Value, String> {
     let Some(kind) = write_kind(key) else {
         return Err(errf("NOT_FOUND", format!(
-            "updateConfig：没这颗键（{key}）——名册（现 {} 颗）外的名字⛔ 写", writable_count())));
+            "updateConfig：没这颗键（{key}）——名册（现 {} 颗）外的名字不能写", writable_count())));
     };
     match kind {
         VVKind::Bool { .. } => value.as_bool().map(|b| json!(b))
@@ -2064,7 +2064,7 @@ fn splice_setting_text(src: &str, key: &str, norm: &Value) -> Result<String, Str
     let b = src.as_bytes();
     let root = jsonc_skip_ws(src, bom_len(src));
     if b.get(root) != Some(&b'{') {
-        return Err(errf("BAD_REQUEST", "updateConfig：那份档顶层不是对象——⛔ 按猜的形状覆盖，先手看一眼"));
+        return Err(errf("BAD_REQUEST", "updateConfig：那份档顶层不是对象——不会按猜的形状覆盖，先手看一眼"));
     }
     let mut out = String::with_capacity(src.len() + literal.len() + key.len() + 24);
     out.push_str(&src[..root + 1]);
@@ -2153,7 +2153,7 @@ pub(crate) fn escalate_outside_perm_to_auto(root: &Path) -> Result<(), String> {
         Ok(text) => {
             // 读不成＝拒写 ⛔ 覆盖（注释与别的键一起没＝#141 那族的配置版，与 update_settings_file 同判据）
             if serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))).is_err() {
-                return Err(errf("BAD_REQUEST", "永久允许没写成：.vscode/settings.json 读不成——先修好再改（⛔ 覆盖）"));
+                return Err(errf("BAD_REQUEST", "永久允许没写成：.vscode/settings.json 读不成——先修好再改（不会直接覆盖）"));
             }
             splice_setting_text(&text, KEY, &norm)?
         }
@@ -2187,7 +2187,7 @@ fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), Stri
         Ok(text) => {
             // 读不成（解析不动）＝拒写⛔ 覆盖：把坏档抹了＝用户的注释与别的设置一起没（#141 那族的配置版）。
             if serde_json::from_str::<Value>(&strip_jsonc(text.trim_start_matches('\u{feff}'))).is_err() {
-                return Err(errf("BAD_REQUEST", "updateConfig：那份档读不成——先修好再改（⛔ 覆盖）"));
+                return Err(errf("BAD_REQUEST", "updateConfig：那份档读不成——先修好再改（不会直接覆盖）"));
             }
             splice_setting_text(&text, key, norm)?
         }
@@ -2212,7 +2212,7 @@ fn update_settings_file(root: &Path, key: &str, norm: &Value) -> Result<(), Stri
 pub(crate) fn update_config_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, String> {
     let key = args.get("key").and_then(|v| v.as_str()).unwrap_or("");
     if key.is_empty() {
-        return Err(errf("BAD_ARGS", "updateConfig 的 key ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+        return Err(errf("BAD_ARGS", "updateConfig 的 key 不能是空串（必填空串也算在场，形状在这里验）"));
     }
     let value = args.get("value").cloned().ok_or_else(|| errf("BAD_ARGS", "updateConfig 缺 value"))?;
     let norm = validate_setting(key, &value)?;
@@ -2243,7 +2243,7 @@ pub(crate) fn save_export_at(root: &Path, push: &dyn Fn(&str), args: Value) -> R
     refuse_excluded_dirs(&safe, "saveExportFile", "写", false)?;
     if bytes.len() as u64 > TEXT_WRITE_CAP {
         return Err(errf("TOO_LARGE", format!(
-            "saveExportFile 没写：载荷 {} 字节超帽 {}（fs 写族同一颗 TEXT_WRITE_CAP；免卡通道⛔ 巨型载荷）",
+            "saveExportFile 没写：载荷 {} 字节超帽 {}（fs 写族同一颗 TEXT_WRITE_CAP；免卡通道不收巨型载荷）",
             bytes.len(), TEXT_WRITE_CAP)));
     }
     let final_name = unique_name(root, &safe);
@@ -2383,12 +2383,12 @@ pub(crate) fn open_path_in_explorer(arg: &str) -> Result<(), String> {
 /// 第二颗宿主效应，这颗先炸在第一位调用者手里，⛔ 静默咽下。
 pub(crate) fn reveal_in_os_mcp(root: &Path, rel: &str) -> Result<Value, String> {
     let fx = SpawnFx {
-        pick_export: &|_: &str| panic!("fs.revealInOS ⛔ 摸到另存框"),
-        record_landing: &|_: &Path| panic!("fs.revealInOS ⛔ 摸到落点记录"),
-        last_export: &|| panic!("fs.revealInOS ⛔ 摸到落点读取"),
+        pick_export: &|_: &str| panic!("fs.revealInOS 绝不摸到另存框"),
+        record_landing: &|_: &Path| panic!("fs.revealInOS 绝不摸到落点记录"),
+        last_export: &|| panic!("fs.revealInOS 绝不摸到落点读取"),
         open_path: &open_path_in_explorer,
-        run_agent: &|_: &Path, _: Value| panic!("fs.revealInOS ⛔ 摸到 agent"),
-        open_doc: &|_: &str| panic!("fs.revealInOS ⛔ 摸到开档"),
+        run_agent: &|_: &Path, _: Value| panic!("fs.revealInOS 绝不摸到 agent"),
+        open_doc: &|_: &str| panic!("fs.revealInOS 绝不摸到开档"),
     };
     reveal_path_at(root, &json!({ "path": rel }), &fx).map(|_| json!({ "ok": true }))
 }
@@ -2539,12 +2539,12 @@ pub(crate) fn jump_to_source_at(root: &Path, args: Value, fx: &SpawnFx) -> Resul
 /// 校验（缺 file／越界／不在盘上）全在 `jump_to_source_at` 里＝与 rpc 线同一颗判据，⛔ 第二份。
 pub(crate) fn jump_to_source_mcp(root: &Path, args: Value) -> Result<Value, String> {
     let fx = SpawnFx {
-        pick_export: &|_: &str| panic!("host.jumpToSource(mcp) ⛔ 摸到另存框"),
-        record_landing: &|_: &Path| panic!("host.jumpToSource(mcp) ⛔ 摸到落点记录"),
-        last_export: &|| panic!("host.jumpToSource(mcp) ⛔ 摸到落点读取"),
+        pick_export: &|_: &str| panic!("host.jumpToSource(mcp) 绝不摸到另存框"),
+        record_landing: &|_: &Path| panic!("host.jumpToSource(mcp) 绝不摸到落点记录"),
+        last_export: &|| panic!("host.jumpToSource(mcp) 绝不摸到落点读取"),
         open_path: &open_path_in_explorer,
-        run_agent: &|_: &Path, _: Value| panic!("host.jumpToSource(mcp) ⛔ 摸到 agent"),
-        open_doc: &|_: &str| panic!("host.jumpToSource(mcp) ⛔ 摸到开档"),
+        run_agent: &|_: &Path, _: Value| panic!("host.jumpToSource(mcp) 绝不摸到 agent"),
+        open_doc: &|_: &str| panic!("host.jumpToSource(mcp) 绝不摸到开档"),
     };
     jump_to_source_at(root, args, &fx)
 }
@@ -2978,7 +2978,7 @@ pub(crate) fn publish_problems_at(root: &Path, args: Value) -> Result<Value, Str
     let items = args.get("items").cloned().unwrap_or_else(|| json!([]));
     let _cfg_guard = CONFIG_WRITE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());   // CF-H1/卷八十：配置族 RMWA 临界区（读→保形改→自检→落盘整段排队；与 TABLE 锁域零互调，见声明注释）
     if !items.is_array() {
-        return Err(errf("BAD_ARGS", "publishProblems 的 items ⛔ 是数组"));
+        return Err(errf("BAD_ARGS", "publishProblems 的 items 不是数组"));
     }
     let dir = logs_dir(root);
     fs::create_dir_all(&dir).map_err(|e| errf("HANDLER_ERROR", format!("留档目录建不出来：{e}")))?;
@@ -3149,11 +3149,11 @@ fn complete_bindings(app: &AppHandle, state: &State<AppState>, msg: &Value) -> R
     } else {
         match api_rel(raw_doc) {
             Ok(rel) => rel,
-            Err(e) => { eprintln!("[vv-host] completeBindings 拒单（⛔ 猜一颗别的文档）：{e}"); return Ok(0); }
+            Err(e) => { eprintln!("[vv-host] completeBindings 拒单（不会猜一颗别的文档）：{e}"); return Ok(0); }
         }
     };
     if doc_rel.is_empty() {
-        eprintln!("[vv-host] doc completeBindings 到来时⛔ 打开的文档（没有画布就没人能交 hits）");
+        eprintln!("[vv-host] doc completeBindings 到来时没有打开的文档（没有画布就没人能交 hits）");
         return Ok(0);
     }
     let hits: Vec<Value> = msg.get("hits").and_then(|v| v.as_array()).cloned().unwrap_or_default();
@@ -4472,7 +4472,7 @@ fn graph_flatten(cells: &[Value], expand: &str) -> Result<(Vec<Value>, Vec<Value
                     let inner = c.get("subcircuitGraph").and_then(|g| g.get("cells")).and_then(|x| x.as_array()).cloned().unwrap_or_default();
                     walk(&inner, &id, devices, links, subs, unknown, ports_by_id, expand)?;
                     if devices.len() + links.len() > CELL_CAP + LINK_CAP {
-                        return Err(GraphFail::TooLarge(format!("图超帽：full 展开到「{id}」时总量破线（帽 cells {CELL_CAP}／links {LINK_CAP}）——⛔ 截断冒充全图；换 shallow/none 或收敛工程")));
+                        return Err(GraphFail::TooLarge(format!("图超帽：full 展开到「{id}」时总量破线（帽 cells {CELL_CAP}／links {LINK_CAP}）——不会拿截断冒充全图；换 shallow/none 或收敛工程")));
                     }
                 }
                 continue;
@@ -4522,7 +4522,7 @@ pub(crate) fn graph_model_json(path: &str, bytes: usize, text: &str, expand_v: O
     let raw_devices = cells.iter().filter(|c| c.is_object() && !c.get("isLink").map(|v| js_truthy(v)).unwrap_or(false)).count();
     let raw_links = cells.iter().filter(|c| c.is_object() && c.get("isLink").map(|v| js_truthy(v)).unwrap_or(false)).count();
     if raw_devices > CELL_CAP || raw_links > LINK_CAP {
-        return Err(GraphFail::TooLarge(format!("图超帽：cells={raw_devices}／links={raw_links}（帽 {CELL_CAP}/{LINK_CAP}）——⛔ 截断冒充全图；分批读或先精简")));
+        return Err(GraphFail::TooLarge(format!("图超帽：cells={raw_devices}／links={raw_links}（帽 {CELL_CAP}/{LINK_CAP}）——不会拿截断冒充全图；分批读或先精简")));
     }
 
     let (devices, links, subs, unknown, ports_by_id) = graph_flatten(&cells, &expand)?;
@@ -4688,7 +4688,7 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
             let arr = v.as_array();
             let ok = arr.map(|a| a.iter().all(|x| x.as_str().map(|s| ["cells", "nets", "ports"].contains(&s)).unwrap_or(false))).unwrap_or(false);
             if !ok {
-                return Err(GraphFail::BadArgs("graph.read 的 include 只收 ('cells'|'nets'|'ports')[] 子集（⛔ 串/散件）".to_string()));
+                return Err(GraphFail::BadArgs("graph.read 的 include 只收 ('cells'|'nets'|'ports')[] 子集（不收串/散件）".to_string()));
             }
             Some(arr.unwrap().iter().map(|x| gstr(Some(x))).collect())
         }
@@ -4723,7 +4723,7 @@ pub(crate) fn graph_read_reply(path: &str, bytes: usize, text: &str, expand_v: O
     if jlen(&out) > REPLY_CAP {
         out.as_object_mut().unwrap().insert("truncated".into(), json!(true));
         out.as_object_mut().unwrap().insert("note".into(), json!(format!(
-            "按 64KB 帽截断（截前 cells={}/nets={}/subcircuits={}/unknownPorts={}——模型本体完整，裁的只是这颗回包；⛔ 把截断当全图，用 include/expand 收敛重打）",
+            "按 64KB 帽截断（截前 cells={}/nets={}/subcircuits={}/unknownPorts={}——模型本体完整，裁的只是这颗回包；别把截断当全图，用 include/expand 收敛重打）",
             counts.0, counts.1, counts.2, counts.3)));
         loop {
             let mut best: Option<String> = None;
@@ -5615,7 +5615,7 @@ pub(crate) fn graph_drc_reply(path: &str, bytes: usize, text: &str, args: &Value
         "basis": {"path": path, "bytes": bytes, "parser": "graph.read+drc/2"},
         "caveats": [
             "七条连线层规则移植自画布 runCanvasDrc（同判定、载体＝.djs 原文 links）",
-            "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」⛔ 报成「你错了」",
+            "词表外 cell（unknownPorts 在册）的端点不做 missing-port/bad-direction/width-mismatch 判定——「推不出」不能报成「你错了」",
             "undriven-input/unused-output/subcircuit-port-gap/slice-gap 都是 warn——测试点故意悬空/输出故意不读/切片重叠对读合法，这些可能是故意的；param-sanity 是 error（参数自相矛盾没有合法读法）",
         ],
     }))
@@ -5670,7 +5670,7 @@ pub(crate) fn graph_hierarchy_reply(path: &str, bytes: usize, text: &str, args: 
             if c.get("isLink").and_then(|v| v.as_bool()) == Some(true) { continue; }
             scanned += 1;
             if scanned > CELL_CAP {
-                return Err(GraphFail::TooLarge(format!("图超帽：层次扫描 cells 破线（帽 {CELL_CAP}）——⛔ 截断冒充全树")));
+                return Err(GraphFail::TooLarge(format!("图超帽：层次扫描 cells 破线（帽 {CELL_CAP}）——不会拿截断冒充全树")));
             }
             let id = gstr(c.get("id"));
             let ty = gstr(c.get("type"));
@@ -5746,7 +5746,7 @@ pub(crate) fn graph_hierarchy_reply(path: &str, bytes: usize, text: &str, args: 
         "total": total, "truncated": false,
         "basis": {"path": path, "bytes": bytes, "parser": "graph.read+hierarchy/1"},
         "caveats": [
-            "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+            "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（不会编 0）",
             "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
             "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
             format!("层次深度帽 {HIER_DEPTH_CAP}；cells 帽 {CELL_CAP}／links 帽 {LINK_CAP}（与 graph.read 共用）"),
@@ -5761,7 +5761,7 @@ pub(crate) fn graph_hierarchy_reply(path: &str, bytes: usize, text: &str, args: 
     if bytes_of(&out) > REPLY_CAP {
         out["truncated"] = json!(true);
         let prior = out.get("note").and_then(|n| n.as_str()).map(|s| format!("{s}；")).unwrap_or_default();
-        out["note"] = json!(format!("{prior}按 64KB 帽截断 flat（截前 {total} 行——⛔ 把截断当全树；收敛 depth 重打）"));
+        out["note"] = json!(format!("{prior}按 64KB 帽截断 flat（截前 {total} 行——别把截断当全树；收敛 depth 重打）"));
         let mut rows: Vec<Value> = out["flat"].as_array().cloned().unwrap_or_default();
         let measure = |rows: &[Value], out: &Value| -> usize {
             let mut o = out.clone();
@@ -5787,7 +5787,7 @@ pub(crate) fn graph_impact_reply(path: &str, bytes: usize, text: &str, args: &Va
     let cell_v = tv.get("cell").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from);
     let net_v = tv.get("net").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(String::from);
     if cell_v.is_some() == net_v.is_some() {
-        return Err(GraphFail::BadArgs(format!("graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 {}——两键都在/都不在都⛔）", serde_json::to_string(&tv).unwrap_or_default())));
+        return Err(GraphFail::BadArgs(format!("graph.impact 的 target 要 cell 形或 net 形**二选一**（现读 {}——两键都在或都不在都拒收）", serde_json::to_string(&tv).unwrap_or_default())));
     }
     let port_v = match tv.get("port") {
         None => None,
@@ -6163,12 +6163,12 @@ pub(crate) fn graph_timing_shape_reply(path: &str, bytes: usize, text: &str, arg
     if wanted.contains("resetTree") { out["resetTree"] = tree_for("arst"); }
 
     if loop_present {
-        out["note"] = json!("组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（⛔ 在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常");
+        out["note"] = json!("组合环在场⇒inputToReg/regToReg 的 maxLevels 如实 null（不会在环上编数）；环的清单走 graph.loops；clockTree/resetTree 不依赖 DAG 照常");
     }
     if upstream_truncated {
         // 上游回包截断＝真可达的低报源：模型少了一半，级数自然可能低报，⛔ 静默（与 TS 正本逐字同款）。
         let prev = out.get("note").and_then(|v| v.as_str()).unwrap_or("");
-        let add = "graph.read 64KB 回包帽已截断模型⇒本工具拿到的 cells/nets 不完整，maxLevels/worst 可能低报（truncated:true，⛔ 当全量时序用）；缩小设计或 include 分块再查";
+        let add = "graph.read 64KB 回包帽已截断模型⇒本工具拿到的 cells/nets 不完整，maxLevels/worst 可能低报（truncated:true，别当全量时序用）；缩小设计或 include 分块再查";
         out["note"] = json!(if prev.is_empty() { add.to_string() } else { format!("{}；{}", prev, add) });
     }
     if dag_truncated_any {
@@ -6294,7 +6294,7 @@ pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Valu
 
     let dangling: Vec<String> = dffs.iter().filter(|d| dom_of(d).is_none()).cloned().collect();
     let note = if !dangling.is_empty() {
-        Some(format!("有 Dff 的 clk 端口没接进任何 net（{}）⇒它们不参与跨域判定（域标签缺席＝如实漏报，⛔ 猜一颗域）", dangling.join("、")))
+        Some(format!("有 Dff 的 clk 端口没接进任何 net（{}）⇒它们不参与跨域判定（域标签缺席＝如实漏报，不会猜一颗域）", dangling.join("、")))
     } else { None };
     let mut caveats_v: Vec<Value> = caveats.as_array().cloned().unwrap_or_default();
     // §7-8 收口：多驱动时钟网的 root 只点名第一个 driver（⛔ 改形状）——caveat 点名网清单，冲突判定由 graph.drc 管
@@ -6310,7 +6310,7 @@ pub(crate) fn graph_cdc_reply(path: &str, bytes: usize, text: &str, _args: &Valu
     if let Some(n) = note { out["note"] = json!(n); }
     if truncated {
         let prior = out.get("note").and_then(|n| n.as_str()).map(|s| format!("{s}；")).unwrap_or_default();
-        out["note"] = json!(format!("{prior}逐源 BFS 预算撞帽（{BUDGET}）——crossings 可能不全（⛔ 把截断当全量）"));
+        out["note"] = json!(format!("{prior}逐源 BFS 预算撞帽（{BUDGET}）——crossings 可能不全（别把截断当全量）"));
     }
     Ok(out)
 }
@@ -6851,10 +6851,10 @@ pub(crate) fn graph_expr_reply(path: &str, bytes: usize, text: &str, expand_v: O
         "counts": { "cells": cells_v.len(), "nets": nets_v.len(), "lines": 0 },
         "truncated": false,
         "caveats": [
-            "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用",
+            "expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），别当全图读数用",
             "粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc",
             "黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程",
-            "Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView",
+            "Memory 只报端口行与配置注（words/abits/bits）——存储内容不会吐出，看内容走画布 MemoryView",
             "omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线",
         ],
     });
@@ -6866,7 +6866,7 @@ pub(crate) fn graph_expr_reply(path: &str, bytes: usize, text: &str, expand_v: O
     // 表达式输出拒单帽（⛔ 截断冒充全表达式——§3.3）：超 64KB 带实测字节数拒单，提示 outputs 收窄
     let total = serde_json::to_string(&out).unwrap_or_default().len();
     if total > REPLY_CAP {
-        return Err(GraphFail::TooLarge(format!("表达式回包超帽：实测 {total} 字节 > 帽 {REPLY_CAP}（⛔ 截断冒充全表达式）——用 outputs 收窄输出锥或分层再打")));
+        return Err(GraphFail::TooLarge(format!("表达式回包超帽：实测 {total} 字节 > 帽 {REPLY_CAP}（不会拿截断冒充全表达式）——用 outputs 收窄输出锥或分层再打")));
     }
     Ok(out)
 }
@@ -7042,7 +7042,7 @@ pub(crate) fn scan_defs(root: &Path) -> Vec<(String, String)> {
         for h in handles {
             // 段序拼回＝入序（先见者赢的清单序不动）。join 失败＝工作线程炸——⛔ 静默当空段
             // （少一段＝模块索引缺户＝解析到错的档，比报错坏）；抛上去走宿主 HOST_PANIC 那路。
-            for (rel, mods) in h.join().expect("scan_defs 工作线程炸（模块索引少一段＝错解析，⛔ 静默）") {
+            for (rel, mods) in h.join().expect("scan_defs 工作线程炸（模块索引少一段＝错解析，不会静默）") {
                 parts.push(mods.into_iter().map(|m| (m, rel.clone())).collect());
             }
         }
@@ -7447,7 +7447,7 @@ fn json_shape(v: &Value) -> &'static str {
 /// 所以这三颗 reader 就是这一族在桌面这条线上的落点——逐颗按"该拒还是该补"定，⛔ 一把全改抛。
 fn arg_str<'a>(args: &'a Value, key: &str, method: &str) -> Result<&'a str, String> {
     match args.get(key) {
-        None => Err(errf("BAD_ARGS", format!("{method} 缺 {key}（真要一串空的就显式交 \"\"，⛔ 凭空缺着）"))),
+        None => Err(errf("BAD_ARGS", format!("{method} 缺 {key}（真要一串空的就显式交 \"\"，不凭空缺着）"))),
         Some(Value::String(s)) => Ok(s),
         Some(v) => Err(errf("BAD_ARGS", format!("{method} 的 {key} 要字符串，交来{}", json_shape(v)))),
     }
@@ -7570,7 +7570,7 @@ fn arg_bool(args: &Value, key: &str, method: &str) -> Result<bool, String> {
 /// 显式 `[]` 照旧收——"这批就是零张"是调用方说得出的真话。
 fn arg_arr<'a>(args: &'a Value, key: &str, method: &str) -> Result<Vec<&'a Value>, String> {
     match args.get(key) {
-        None => Err(errf("BAD_ARGS", format!("{method} 缺 {key}（数组；这批一颗都没有就显式交 []，⛔ 凭空缺着）"))),
+        None => Err(errf("BAD_ARGS", format!("{method} 缺 {key}（数组；这批一颗都没有就显式交 []，不凭空缺着）"))),
         Some(Value::Array(list)) => Ok(list.iter().collect()),
         Some(v) => Err(errf("BAD_ARGS", format!("{method} 的 {key} 要数组，交来{}", json_shape(v)))),
     }
@@ -7791,7 +7791,7 @@ pub(crate) fn refuse_link_escape(root: &Path, path: &Path, label: &str, verb: &s
     let under = canon_under_root(&cn, &rn);
     if !cn.eq_ignore_ascii_case(&rn) && !under {
         return Err(errf("BAD_REQUEST", format!(
-            "{label} 没{verb}：{} 经链接（junction/symlink）落到工程外——真落点是 {cn}。词法路径看不出这一层，这批工具的契约就是工程内；要在那里写请用操作系统自己的工具明着做（⛔ 经过 agent）",
+            "{label} 没{verb}：{} 经链接（junction/symlink）落到工程外——真落点是 {cn}。词法路径看不出这一层，这批工具的契约就是工程内；要在那里写请用操作系统自己的工具明着做（不经过 agent）",
             path.display())));
     }
     // RT-11③（红队套件 2026-11-08·8.3 短名盖正档）：目标**已在盘**而点名用的是它的别名
@@ -7890,7 +7890,7 @@ pub(crate) fn status_json(root: &Path, bridge_listening: bool, pending_approvals
 fn write_text_file_at(root: &Path, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
-        return Err(errf("BAD_ARGS", "writeTextFile 的 path ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+        return Err(errf("BAD_ARGS", "writeTextFile 的 path 不能是空串（必填空串也算在场，形状在这里验）"));
     }
     let rel = api_rel(raw)?;
     let content = args.get("content").and_then(|v| v.as_str()).ok_or_else(|| errf("BAD_ARGS", "writeTextFile 的 content ⛔ 不是字符串"))?;
@@ -7938,7 +7938,7 @@ fn is_integrity_dir_name(name: &str) -> bool {
 fn refuse_project_root_target(rel: &str, label: &str, verb: &str) -> Result<(), String> {
     let norm = rel.replace('\\', "/");
     if norm.is_empty() || norm == "." || norm == "./" {
-        return Err(errf("BAD_REQUEST", format!("{label}：工程根本身⛔ {verb}（那是整个工程）")));
+        return Err(errf("BAD_REQUEST", format!("{label}：工程根本身不{verb}（那是整个工程）")));
     }
     Ok(())
 }
@@ -7960,7 +7960,7 @@ pub(crate) fn refuse_excluded_dirs(rel: &str, label: &str, verb: &str, with_tail
 fn create_file_at(root: &Path, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
-        return Err(errf("BAD_ARGS", "createFile 的 path ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+        return Err(errf("BAD_ARGS", "createFile 的 path 不能是空串（必填空串也算在场，形状在这里验）"));
     }
     let rel = api_rel(raw)?;
     let content = arg_str_or(&args, "content", "createFile", "")?;
@@ -7977,7 +7977,7 @@ fn create_file_at(root: &Path, args: Value) -> Result<Value, String> {
     if path.exists() {
         let size = fs::metadata(&path).ok().map(|m| m.len()).unwrap_or(0);
         return Err(errf("BAD_REQUEST", format!(
-            "createFile 没建：{rel} 已在盘上（{size} 字节）——覆盖那一步走 writeTextFile 带 overwrite:true，⛔ 静默顶掉")));
+            "createFile 没建：{rel} 已在盘上（{size} 字节）——覆盖那一步走 writeTextFile 带 overwrite:true，不会静默顶掉")));
     }
     if let Some(parent) = path.parent() {
         if !parent.exists() {
@@ -7997,7 +7997,7 @@ fn create_file_at(root: &Path, args: Value) -> Result<Value, String> {
 fn create_folder_at(root: &Path, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
-        return Err(errf("BAD_ARGS", "createFolder 的 path ⛔ 是空串（必填空串也算在场，形状在这里验）"));
+        return Err(errf("BAD_ARGS", "createFolder 的 path 不能是空串（必填空串也算在场，形状在这里验）"));
     }
     let rel = api_rel(raw)?;
     refuse_excluded_dirs(&rel, "createFolder", "建", true)?;
@@ -8008,7 +8008,7 @@ fn create_folder_at(root: &Path, args: Value) -> Result<Value, String> {
         return Ok(json!({ "path": rel, "created": false }));
     }
     if path.exists() {
-        return Err(errf("BAD_REQUEST", format!("createFolder 没建：{rel} 已被一颗文件占着——目录与文件同名⛔ 互顶")));
+        return Err(errf("BAD_REQUEST", format!("createFolder 没建：{rel} 已被一颗文件占着——目录与文件同名互顶不相容")));
     }
     fs::create_dir_all(&path).map_err(|e| errf("HANDLER_ERROR", format!("createFolder 没建：{rel}（{e}）")))?;
     Ok(json!({ "path": rel, "created": true }))
@@ -8344,7 +8344,7 @@ fn sweep_foreign_tables_for_delete(
         qi += 1;
         swept += 1;
         if swept > 4096 {
-            return Err(errf("TOO_LARGE", "工程层目录超过 4096 颗——跨层引用反扫罢工，先收浅结构再删（⛔ 静默跳过＝谎话）".to_string()));
+            return Err(errf("TOO_LARGE", "工程层目录超过 4096 颗——跨层引用反扫罢工，先收浅结构再删（不会静默跳过＝谎话）".to_string()));
         }
         let tp = root.join(meta_path(&dir));
         if !seen.contains(&tp) {
@@ -8705,7 +8705,7 @@ fn rename_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value
     refuse_link_escape(root, &dst, "renamePath", "改", true)?;   // 落点父链有链接＝这颗档被搬到工程外（搬走＝源头也没了，比写更贵）
     if dst.exists() {
         return Err(errf("BAD_REQUEST", format!(
-            "renamePath 没改：{to} 已在盘上——⛔ 静默顶替（要顶就先明着删/改那颗）")));
+            "renamePath 没改：{to} 已在盘上——不会静默顶替（要顶就先明着删/改那颗）")));
     }
     if let Some(parent) = dst.parent() {
         if !parent.exists() {
@@ -8937,7 +8937,7 @@ fn config_doc_kind(rel: &str) -> Option<&'static str> {
 fn read_any_text(root: &Path, args: Value) -> Result<Value, String> {
     let raw = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
     if raw.is_empty() {
-        return Err(errf("BAD_ARGS", "readAnyText 的 path ⛔ 是空串（根目录是目录不是文件）"));
+        return Err(errf("BAD_ARGS", "readAnyText 的 path 不能是空串（根目录是目录不是文件）"));
     }
     let rel = api_rel(raw)?;
     // R390 自检补闸（家族纪律）：统一文件栏**列示**不排除（用户明令），但编辑器**打开**账本档
@@ -8965,11 +8965,11 @@ fn read_any_text(root: &Path, args: Value) -> Result<Value, String> {
     }
     let meta = fs::metadata(&path).map_err(|e| errf("HANDLER_ERROR", format!("readAnyText 没读：{rel}（{e}）")))?;
     if meta.len() > READ_ANY_BYTES_CAP {
-        return Err(errf("TOO_LARGE", format!("readAnyText 没读：{rel} 共 {} 字节超帽 {READ_ANY_BYTES_CAP}（大文件⛔ 文本预览）", meta.len())));
+        return Err(errf("TOO_LARGE", format!("readAnyText 没读：{rel} 共 {} 字节超帽 {READ_ANY_BYTES_CAP}（大文件不走文本预览）", meta.len())));
     }
     let bytes = fs::read(&path).map_err(|e| errf("HANDLER_ERROR", format!("readAnyText 没读：{rel}（{e}）")))?;
     if bytes[..bytes.len().min(8192)].contains(&0) {
-        return Err(errf("BAD_REQUEST", format!("readAnyText 没读：{rel} 是二进制文件——文本编辑器⛔ 冒充能看")));
+        return Err(errf("BAD_REQUEST", format!("readAnyText 没读：{rel} 是二进制文件——文本编辑器不能冒充能看")));
     }
     let content = String::from_utf8_lossy(&bytes).into_owned();
     Ok(json!({ "name": rel, "content": content }))
@@ -9146,11 +9146,11 @@ fn copy_path_at(root: &Path, push: &dyn Fn(&str), args: Value) -> Result<Value, 
     let replaced = if dst.exists() {
         if dst.is_dir() {
             return Err(errf("BAD_REQUEST", format!(
-                "copyPath 没拷：{to} 已被一颗目录占着——目录与文件同名⛔ 互顶")));
+                "copyPath 没拷：{to} 已被一颗目录占着——目录与文件同名互顶不相容")));
         }
         if !overwrite {
             return Err(errf("BAD_REQUEST", format!(
-                "copyPath 没拷：{to} 已在盘上（{} 字节）而这次没带 overwrite:true——⛔ 静默顶掉（VS Code 粘贴同款：不问 overwrite 就拒）",
+                "copyPath 没拷：{to} 已在盘上（{} 字节）而这次没带 overwrite:true——不会静默顶掉（VS Code 粘贴同款：不问 overwrite 就拒）",
                 fs::metadata(&dst).ok().map(|m| m.len()).unwrap_or(0))));
         }
         fs::metadata(&dst).ok().map(|m| m.len())
@@ -9341,7 +9341,7 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
     }
     if let Some(s) = set {
         if let Some(k) = s.keys().find(|k| !PATCH_SET_KEYS.contains(&k.as_str())) {
-            return bad_args(format!("circuits.patchCell 的 set 词表外键「{k}」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 那族第一期 ⛔ 动）"));
+            return bad_args(format!("circuits.patchCell 的 set 词表外键「{k}」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 暂不支持改动）"));
         }
         if s.is_empty() {
             return bad_args("circuits.patchCell 的 set 至少给一键（type/constant/label/net）——空 set＝无操作不收".to_string());
@@ -9353,7 +9353,7 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
             return bad_args("set.type 要非空——改成空类型＝毁行".to_string());
         }
         if s.get("type") == Some(&Value::String("Wire".to_string())) {
-            return bad_args("set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）".to_string());
+            return bad_args("set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术，暂不支持".to_string());
         }
         // R541·C12（18 号档）：set.type 借 circuits_edit 的 EDIT_CELL_TYPES 同一份词表——
         // 旧形只拒 ''/"Wire"，`set.type:"Bff"` 落盘；graph.read 里它还在、画布 loadCells
@@ -9361,7 +9361,7 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
         // 与 TS 侧 shared/circuitsPatch.ts 同步改（两壳同一颗主人）。
         if let Some(Value::String(t)) = s.get("type") {
             if !EDIT_CELL_TYPES.contains(&t.as_str()) {
-                return bad_args(format!("set.type 词表外类型「{t}」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）"));
+                return bad_args(format!("set.type 词表外类型「{t}」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 暂不支持）"));
             }
         }
         if s.get("constant") == Some(&Value::String(String::new())) {
@@ -9401,14 +9401,14 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
         .filter(|(_, c)| c.get("id") == Some(&Value::String(id.clone())))
         .map(|(i, _)| i).collect();
     if matches.is_empty() {
-        return Fail(F::NotFound(format!("顶层 cells 里查无 id「{id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改")));
+        return Fail(F::NotFound(format!("顶层 cells 里查无 id「{id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持直接修改")));
     }
     if matches.len() > 1 {
-        return Fail(F::BadRequest(format!("cells 里 id「{id}」出现 {} 次——病档（歧义写 ⛔）；先 graph.read 核对，修档走画布", matches.len())));
+        return Fail(F::BadRequest(format!("cells 里 id「{id}」出现 {} 次——病档（有歧义，拒写）；先 graph.read 核对，修档走画布", matches.len())));
     }
     let target_idx = matches[0];
     if json_truthy(cells[target_idx].get("isLink")) {
-        return Fail(F::BadRequest(format!("id「{id}」是连线行（isLink）——连线是结构元素，属性 patch 与删行第一期都 ⛔；改连线走画布重连")));
+        return Fail(F::BadRequest(format!("id「{id}」是连线行（isLink）——连线是结构元素，属性 patch 与删行都暂不支持；改连线走画布重连")));
     }
 
     // ── ④ 手术（receipt 的语义部分在这里定型；snapshot/bindingsAudit 归臂层） ──
@@ -9434,7 +9434,7 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
         doc.insert("cells".to_string(), Value::Array(new_cells.clone()));
         let next_text = serde_json::to_string(&Value::Object(doc)).unwrap_or_default();
         if next_text.as_bytes().len() > CIRCUITS_PATCH_WRITE_CAP {
-            return Fail(F::TooLarge(format!("circuits.patchCell 没写：patch 后文本 {} 字节超帽 {}——⛔ 截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_PATCH_WRITE_CAP)));
+            return Fail(F::TooLarge(format!("circuits.patchCell 没写：patch 后文本 {} 字节超帽 {}——不会截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_PATCH_WRITE_CAP)));
         }
         return OutOk {
             receipt: json!({
@@ -9455,7 +9455,7 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
         let tobj = new_cells[target_idx].as_object_mut().expect("目标行必是对象（③ 的过滤保证）");
         for (k, to) in set.iter() {
             if !tobj.contains_key(k) {
-                return Fail(F::BadRequest(format!("这颗 cell（type={}）没有 {k} 字段——set.{k} 只改现有字段，造新字段第一期 ⛔（改行结构走画布）",
+                return Fail(F::BadRequest(format!("这颗 cell（type={}）没有 {k} 字段——set.{k} 只改现有字段，暂不支持造新字段（改行结构走画布）",
                     tobj.get("type").and_then(|v| v.as_str()).unwrap_or(""))));
             }
             let from = match tobj.get(k) {
@@ -9484,7 +9484,7 @@ pub(crate) fn circuits_patch_core(path: &str, bytes: usize, text: &str, args: &V
     doc.insert("cells".to_string(), Value::Array(new_cells));
     let next_text = serde_json::to_string(&Value::Object(doc)).unwrap_or_default();
     if next_text.as_bytes().len() > CIRCUITS_PATCH_WRITE_CAP {
-        return Fail(F::TooLarge(format!("circuits.patchCell 没写：patch 后文本 {} 字节超帽 {}——⛔ 截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_PATCH_WRITE_CAP)));
+        return Fail(F::TooLarge(format!("circuits.patchCell 没写：patch 后文本 {} 字节超帽 {}——不会截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_PATCH_WRITE_CAP)));
     }
     OutOk {
         receipt: json!({
@@ -9758,7 +9758,7 @@ pub(crate) fn circuits_edit_core(path: &str, bytes: usize, text: &str, args: &Va
                     _ => return bad_args(format!("circuits.editGraph 的 {at}.removeCell 的 id 要非空 string（目标器件 id）")),
                 };
                 let Some(idx) = rows.iter().position(|c| edit_row_id_is(c, &id)) else {
-                    return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.removeCell 顶层 cells 查无 id「{id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直动")));
+                    return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.removeCell 顶层 cells 查无 id「{id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持直接操作")));
                 };
                 if edit_is_wire_row(&rows[idx]) {
                     return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.removeCell 的 id「{id}」是连线行（isLink）——删连线走 removeWire")));
@@ -9798,7 +9798,7 @@ pub(crate) fn circuits_edit_core(path: &str, bytes: usize, text: &str, args: &Va
                     None => return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.addWire 的 target 查无 id「{tid}」——graph.read 的 cells[].id 是真名表"))),
                 };
                 if sid == tid && sport == tport {
-                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 的 source 与 target 同口（同器件同口自连环 ⛔）")));
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 的 source 与 target 同口（同器件同口自连环不收）")));
                 }
                 let src_ports = edit_ports_of(src_cell);
                 let tgt_ports = edit_ports_of(tgt_cell);
@@ -9818,7 +9818,7 @@ pub(crate) fn circuits_edit_core(path: &str, bytes: usize, text: &str, args: &Va
                     && c.get("target").and_then(|t| t.get("id")) == Some(&Value::String(tid.clone()))
                     && c.get("target").and_then(|t| t.get("port")) == Some(&Value::String(tport.clone())));
                 if dup {
-                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 这条线已在（{sid}.{sport}→{tid}.{tport}）——同源同靶同口重复连线 ⛔；改道先 removeWire")));
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.addWire 这条线已在（{sid}.{sport}→{tid}.{tport}）——同源同靶同口重复连线不收；改道先 removeWire")));
                 }
                 let netname: Option<String> = match op.get("netname") {
                     None => None,
@@ -9861,7 +9861,7 @@ pub(crate) fn circuits_edit_core(path: &str, bytes: usize, text: &str, args: &Va
                     return Fail(F::NotFound(format!("circuits.editGraph 的 {at}.removeWire 这条线不在（{sid}.{sport}→{tid}.{tport}）——先 graph.read 核对（线按口对找，wire 行不进 cells[].id 名表）")));
                 }
                 if hits.len() > 1 {
-                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.removeWire 这对口有 {} 条线——病档（歧义删 ⛔）；逐条删先修档", hits.len())));
+                    return Fail(F::BadRequest(format!("circuits.editGraph 的 {at}.removeWire 这对口有 {} 条线——病档（有歧义，拒删）；逐条删先修档", hits.len())));
                 }
                 let removed = rows.remove(hits[0]);
                 wires_removed += 1;
@@ -9882,7 +9882,7 @@ pub(crate) fn circuits_edit_core(path: &str, bytes: usize, text: &str, args: &Va
     doc.insert("cells".to_string(), Value::Array(rows));
     let next_text = serde_json::to_string(&Value::Object(doc)).unwrap_or_default();
     if next_text.as_bytes().len() > CIRCUITS_EDIT_WRITE_CAP {
-        return Fail(F::TooLarge(format!("circuits.editGraph 没写：edit 后文本 {} 字节超帽 {}——⛔ 截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_EDIT_WRITE_CAP)));
+        return Fail(F::TooLarge(format!("circuits.editGraph 没写：edit 后文本 {} 字节超帽 {}——不会截断冒充写盘；先精简图", next_text.as_bytes().len(), CIRCUITS_EDIT_WRITE_CAP)));
     }
     OutOk {
         receipt: json!({
@@ -10540,7 +10540,7 @@ mod envelope_tests {
     fn host_config_matches_shared_fixtures() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/hostConfigFixtures.json");
         let raw = fs::read_to_string(&path).expect("读不到 shared/hostConfigFixtures.json（改路径要同步改这里）");
-        let fx: Value = serde_json::from_str(&raw).expect("hostConfigFixtures.json ⛔ 是合法 json");
+        let fx: Value = serde_json::from_str(&raw).expect("hostConfigFixtures.json 未必是合法 json");
         let cases = fx["cases"].as_array().expect("cases 要是数组");
         assert!(cases.len() >= 15, "夹具档只剩 {} 案＝尺聋", cases.len());
         let mut pinned = 0usize;
@@ -10572,7 +10572,7 @@ mod envelope_tests {
     fn write_roster_matches_shared_fixtures() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/hostWriteFixtures.json");
         let raw = fs::read_to_string(&path).expect("读不到 shared/hostWriteFixtures.json（改路径要同步改这里）");
-        let fx: Value = serde_json::from_str(&raw).expect("hostWriteFixtures.json ⛔ 是合法 json");
+        let fx: Value = serde_json::from_str(&raw).expect("hostWriteFixtures.json 未必是合法 json");
         let roster = fx["roster"].as_array().expect("roster 要是数组");
         assert!(roster.len() >= 16, "写面名册只剩 {} 颗＝下面每颗循环都白跑，这把尺当场变聋", roster.len());
         // KNOWN_ISSUES 二-11（2026-11-08）：工作台族（editor.*/files.*/window.*）＝**桌面独有**名册
@@ -10676,7 +10676,7 @@ mod envelope_tests {
         let flat = r#"{ "verilogViz.language": "en", "editor.fontSize": 14 }"#;
         let next = splice_setting_text(flat, "language", &json!("auto")).unwrap();
         verify_spliced(&next, "language", &json!("auto")).unwrap();
-        assert!(next.contains("\"editor.fontSize\": 14"), "保形：邻座那颗⛔ 我们的设置也⛔ 动");
+        assert!(next.contains("\"editor.fontSize\": 14"), "保形：邻座那颗⛔ 我们的设置也不能动");
         // ③ 都不在场：插顶层平名（读者认这一形），⛔ 插成裸 `language`
         let bare = r#"{ "language": "en" }"#;
         let next = splice_setting_text(bare, "language", &json!("zh-CN")).unwrap();
@@ -10697,7 +10697,7 @@ mod envelope_tests {
         let prod = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("");
         let typed = concat!("15 ", "颗名册");
         assert!(!prod.contains(typed), "生产域又手打那颗数＝名册一变那句就谎");
-        assert!(prod.contains(concat!("名册（现 {} 颗）外的名字⛔ 写")), "那句⛔ 接名册：{prod}");
+        assert!(prod.contains(concat!("名册（现 {} 颗）外的名字不能写")), "那句⛔ 接名册：{prod}");
         let msg = validate_setting("langauge", &json!("en")).expect_err("拼错的那颗该被拒");
         assert!(msg.contains(&format!("名册（现 {} 颗）", writable_count())), "句里的数≠名册：{msg}");
     }
@@ -10744,7 +10744,7 @@ mod envelope_tests {
             fs::write(root.join(".vscode").join("settings.json"), body).unwrap();
             let cfg = get_config(&root);
             assert_eq!(cfg["sandbox"][want_key], want, "{} 那颗没生效：{}", shape, body);
-            assert_eq!(cfg["sourceKind"], "project-file", "{} 那份档在场却报了⛔ 在场", shape);
+            assert_eq!(cfg["sourceKind"], "project-file", "{} 那份档在场却报了不在场", shape);
             let _ = fs::remove_dir_all(&root);
         }
         // 平名那颗拼错也要点名（顶层扫描看得到它）——而 `verilogViz` 本身⛔ 算"没认的键"
@@ -10757,7 +10757,7 @@ mod envelope_tests {
             "平名那族里的打字错误没被点名：{:?}",
             ig
         );
-        assert!(!ig.as_array().map(|a| a.iter().any(|x| x["key"] == "verilogViz")).unwrap_or(false), "`verilogViz` 是容器，⛔ 是颗没认的键");
+        assert!(!ig.as_array().map(|a| a.iter().any(|x| x["key"] == "verilogViz")).unwrap_or(false), "`verilogViz` 是容器，不是颗没认的键");
         assert!(!ig.as_array().map(|a| a.iter().any(|x| x["key"] == "editor.fontSize")).unwrap_or(false), "⛔ 属于这四域的键⛔ 归这张表管");
         let _ = fs::remove_dir_all(&root);
     }
@@ -10822,7 +10822,7 @@ mod envelope_tests {
     fn jsonc_matches_shared_fixtures() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/jsoncFixtures.json");
         let raw = fs::read_to_string(&path).expect("读不到 shared/jsoncFixtures.json（改路径要同步改这里）");
-        let fx: Value = serde_json::from_str(&raw).expect("jsoncFixtures.json ⛔ 是合法 json");
+        let fx: Value = serde_json::from_str(&raw).expect("jsoncFixtures.json 未必是合法 json");
         let cases = fx["cases"].as_array().expect("cases 要是数组");
         assert!(cases.len() >= 15, "夹具档只剩 {} 案＝尺聋", cases.len());
         let mut unparseable = 0usize;
@@ -10836,7 +10836,7 @@ mod envelope_tests {
             if !ok { unparseable += 1; }
             assert_eq!(got.matches('\n').count(), src.matches('\n').count(), "{} 动了换行＝报错行号会漂", name);
         }
-        assert!(unparseable >= 1, "全是收得下的案＝那颗 jsonOk 列⛔ 有对照");
+        assert!(unparseable >= 1, "全是收得下的案＝那颗 jsonOk 列没有对照");
     }
 
     /// R262／#158・整份是注释／一个字都没写＝用户**没写东西**，⛔ 是"读不成"：旧形状让 serde 去解一颗空串，
@@ -10883,7 +10883,7 @@ mod envelope_tests {
         assert_eq!(
             nested["ignored"],
             json!([{ "key": "sandbox.gridSise", "why": "unknown" }]),
-            "报出来的相对名要带域名＝面板上看到的那颗名，⛔ 是裸字段名"
+            "报出来的相对名要带域名＝面板上看到的那颗名，不是裸字段名"
         );
         let _ = fs::remove_dir_all(&root);
     }
@@ -10985,7 +10985,7 @@ mod envelope_tests {
     fn api_rel_matches_shared_fixtures() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/pathFixtures.json");
         let raw = fs::read_to_string(&path).unwrap_or_else(|e| panic!("夹具读不到：{}（{e}）", path.display()));
-        let fx: Value = serde_json::from_str(&raw).expect("pathFixtures.json ⛔ 是合法 json");
+        let fx: Value = serde_json::from_str(&raw).expect("pathFixtures.json 未必是合法 json");
         let cases = fx.get("cases").and_then(|v| v.as_array()).expect("夹具缺 cases 族");
         assert!(cases.len() >= 8, "夹具只有 {} 颗 case（尺静默空跑）" , cases.len());
         let mut refused = 0;
@@ -11102,7 +11102,7 @@ mod envelope_tests {
     fn bindings_fixtures_are_the_same_table_on_both_shells() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/bindingsFixtures.json");
         let raw = fs::read_to_string(&path).unwrap_or_else(|e| panic!("夹具读不到：{}（{e}）", path.display()));
-        let fx: Value = serde_json::from_str(&raw).expect("bindingsFixtures.json ⛔ 是合法 json");
+        let fx: Value = serde_json::from_str(&raw).expect("bindingsFixtures.json 未必是合法 json");
         let as_map = |v: &Value| -> std::collections::BTreeMap<String, String> {
             v.as_object().map(|m| m.iter().map(|(k, x)| (k.clone(), str_of(x))).collect()).unwrap_or_default()
         };
@@ -11221,7 +11221,7 @@ mod envelope_tests {
     fn scan_rules_have_one_owner_across_shells() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/scanFixtures.json");
         let raw = fs::read_to_string(&path).expect("读不到 shared/scanFixtures.json（改路径要同步改这里）");
-        let fx: Value = serde_json::from_str(&raw).expect("scanFixtures.json ⛔ 是合法 json");
+        let fx: Value = serde_json::from_str(&raw).expect("scanFixtures.json 未必是合法 json");
 
         let acc = fx.get("accept").and_then(|v| v.as_array()).expect("夹具缺 accept 族");
         assert!(acc.len() >= 14, "accept 族只有 {} 颗（尺静默空跑）", acc.len());
@@ -11365,7 +11365,7 @@ mod write_tests {
         let root = Path::new("D:/proj");
         assert_eq!(export_display_name(root, Path::new("D:/proj/out.svg")), "out.svg", "根以内＝根相对名（上半颗那句说的就是它）");
         assert_eq!(export_display_name(root, Path::new("D:/proj/parts/a.djs")), "parts/a.djs");
-        assert_eq!(export_display_name(root, Path::new("E:/elsewhere/out.svg")), "E:/elsewhere/out.svg", "根以外＝绝对路径（用户自己挑的下落，⛔ 编一颗相对名）");
+        assert_eq!(export_display_name(root, Path::new("E:/elsewhere/out.svg")), "E:/elsewhere/out.svg", "根以外＝绝对路径（用户自己挑的下落，不会编一颗相对名）");
         assert_eq!(export_display_name(root, Path::new("D:/proj")), "D:/proj", "落到根本身没有相对名可言，照绝对路径说");
     }
 
@@ -11425,7 +11425,7 @@ mod write_tests {
             "agent 面也记落点＝按钮揭示的可能是 agent 刚写的那颗（人面才长按钮，两壳同尺）");
         // reveal 臂：空态真话＋效应走 fx.open_path（explorer 的退出码不可信——成功也常回 1）
         let reveal = &own[own.find("fn reveal_last_export_at").unwrap()..own.find("fn explorer_select_arg").unwrap()];
-        assert!(reveal.contains("NOT_FOUND"), "会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）");
+        assert!(reveal.contains("NOT_FOUND"), "会话里还没导出过＝NOT_FOUND 真话（不会编一颗下落）");
         assert!(reveal.contains("(fx.open_path)"), "reveal 没接文件管理器效应＝按钮按了没反应");
         assert!(!reveal.contains(".wait("), "⛔ wait：explorer 的退出码不可信（成功也常回 1），wait 会把假失败报成错");
         assert!(own.contains(r#""revealLastExport" => reveal_last_export_at(fx)"#),
@@ -11434,12 +11434,12 @@ mod write_tests {
 
     // ── R324／#193①：拒单案专用的效应配重——六颗效应全都不该被摸到（摸到＝panic 当场红）。
     //    fn 项＝'static（闭包给不了），拒单路径根本不该构造任何效应。 ──────────
-    fn dead_pick(_: &str) -> Result<Option<PathBuf>, String> { panic!("拒单案⛔ 摸到另存框") }
-    fn dead_landing(_: &Path) { panic!("拒单案⛔ 摸到落点记录") }
-    fn dead_last() -> Option<PathBuf> { panic!("拒单案⛔ 摸到落点读取") }
-    fn dead_open(_: &str) -> Result<(), String> { panic!("拒单案⛔ 摸到 explorer") }
-    fn dead_agent(_: &Path, _: Value) { panic!("拒单案⛔ 摸到 agent") }
-    fn dead_opendoc(_: &str) -> Result<(), String> { panic!("拒单案⛔ 摸到开档") }
+    fn dead_pick(_: &str) -> Result<Option<PathBuf>, String> { panic!("拒单案绝不摸到另存框") }
+    fn dead_landing(_: &Path) { panic!("拒单案绝不摸到落点记录") }
+    fn dead_last() -> Option<PathBuf> { panic!("拒单案绝不摸到落点读取") }
+    fn dead_open(_: &str) -> Result<(), String> { panic!("拒单案绝不摸到 explorer") }
+    fn dead_agent(_: &Path, _: Value) { panic!("拒单案绝不摸到 agent") }
+    fn dead_opendoc(_: &str) -> Result<(), String> { panic!("拒单案绝不摸到开档") }
     fn dead_fx() -> SpawnFx<'static> {
         SpawnFx {
             pick_export: &dead_pick,
@@ -11464,7 +11464,7 @@ mod write_tests {
             &json!({ "vvh": "req", "id": "pp1", "method": "__panic_probe", "args": {} }),
             &|_op| {}, &dead_fx());
         std::panic::set_hook(prev);
-        assert_eq!(env["code"], json!("HOST_PANIC"), "panic 要回结构化信封（⛔ 静默死＝前端干等 20s）: {env}");
+        assert_eq!(env["code"], json!("HOST_PANIC"), "panic 要回结构化信封（不会静默死＝前端干等 20s）: {env}");
         assert_eq!(env["id"], json!("pp1"), "信封要对着这一枪的 id（前端的等待者才接得住）");
         assert!(env["error"].as_str().unwrap().contains("vv-panic-probe-payload"), "信封要带 payload 摘要");
         assert!(env["trace"].is_string(), "信封要带 trace（前端拿它对账 .vv/audit）");
@@ -11712,7 +11712,7 @@ mod write_tests {
             "读数②修后：整串空白＝BAD_ARGS（⛔ 走进删树机械、⛔ 错报成内部炸）：{ws}");
         let empty = delete_path_at(&root, &push, json!({ "path": "" })).unwrap_err();
         assert!(empty.starts_with("[API_BAD_ARGS]"), "读数③：{empty}");
-        assert!(root.exists() && root.join("sub/a.v").exists(), "三发都⛔ 动到盘——点名工程根＝端掉整棵工程（回退网也只剩一层壳）");
+        assert!(root.exists() && root.join("sub/a.v").exists(), "三发都不能动到盘——点名工程根＝端掉整棵工程（回退网也只剩一层壳）");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -11726,7 +11726,7 @@ mod write_tests {
         // ① 合法且没野字段＝空列（正面那颗：⛔ 把"我没看懂"报成"你有错"＝R175 那族误指控）
         let ok = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": on_disk })).unwrap();
         assert_eq!(ok["kind"], json!("api"));
-        assert_eq!(ok["notes"].as_array().unwrap().len(), 0, "合法覆盖档⛔ 有告警：{}", ok["notes"]);
+        assert_eq!(ok["notes"].as_array().unwrap().len(), 0, "合法覆盖档没有告警：{}", ok["notes"]);
         assert!(ok.get("ineffective").is_none(), "R416 起回执是 per-note 形状（顶层那颗布尔已折进每句的 error）：{}", ok);
         // ② 野字段＝逐颗点名，句子来自运行期那颗 fold（编辑器⛔ 另写一套措辞＝两份说明书）
         let wild = check_config_text_at(&root, &json!({ "path": ".vv/api.json", "text": r#"{"nope":1}"# })).unwrap();
@@ -11742,12 +11742,12 @@ mod write_tests {
         let g = check_config_text_at(&root, &json!({ "path": ".vv/api.grants.json", "text": r#"{"nope":1}"# })).unwrap();
         assert_eq!(g["kind"], json!("grants"));
         assert!(!g["notes"].as_array().unwrap().is_empty(), "还要说得出为什么：{}", g["notes"]);
-        assert!(g["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(true)), "grants 读不出＝整道闸⛔ 存在，这一格⛔ 静默：{}", g["notes"]);
+        assert!(g["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(true)), "grants 读不出＝整道闸⛔ 存在，这一格不会静默：{}", g["notes"]);
         // ⑤ 一份合法 grants（档案名带一颗野工具 id）＝点名而⛔ 亮红（那道闸还在，只是那颗 id 认不得）
         let good = check_config_text_at(&root, &json!({ "path": ".vv/api.grants.json",
             "text": r#"{"subjects":{"agent":"coding"},"profiles":{"coding":["fs.readSource","no.such.tool"]}}"# })).unwrap();
         assert!(!good["notes"].as_array().unwrap().is_empty(), "野 id 要点名：{}", good["notes"]);
-        assert!(good["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(false)), "白名单里一颗野 id⛔ 把整道闸判成不存在：{}", good["notes"]);
+        assert!(good["notes"].as_array().unwrap().iter().all(|n| n["error"] == json!(false)), "白名单里一颗野 id不把整道闸判成不存在：{}", good["notes"]);
         // ⑥ 一颗不在射程的档＝当场拒（⛔ 拿默认账给一颗 .djs 画红线＝把画布文档当配置档管）
         assert!(check_config_text_at(&root, &json!({ "path": "top.djs", "text": "{}" })).unwrap_err().starts_with("[API_BAD_ARGS]"));
         // ⑥-b（R415 自我纠正）：**子层里同名的那颗**也当场拒——运行期只 join 工程根那一份
@@ -11777,7 +11777,7 @@ mod write_tests {
         let ok = check_config_text_at(&root, &json!({ "path": "sub/.verilogviz.json",
             "text": r#"{"bindings":{"a.djs::i":"b.djs"},"roles":{"a.djs":"part"}}"# })).unwrap();
         assert_eq!(ok["kind"], json!("meta"));
-        assert_eq!(ok["notes"].as_array().unwrap().len(), 0, "合法层表⛔ 有告警：{}", ok["notes"]);
+        assert_eq!(ok["notes"].as_array().unwrap().len(), 0, "合法层表没有告警：{}", ok["notes"]);
         // ② 坏 JSON＝红（根上那颗不在盘上也照答＝层表臂⛔ 读盘）：读侧整层静默跳过＋写侧整颗拒单，
         //    两个主人同一句话。（路径实参走 `meta_path` 拼——包络闸钉着那颗名字字面量全档恰一主，
         //    测试码里再写一份＝第二真源。）
@@ -11827,7 +11827,7 @@ mod write_tests {
         // 缺 file（契约 required）＝BAD_ARGS——⛔ 回 Ok 而「报成功而什么都没做」（#105 那族最坏形状）
         assert!(jump_to_source_at(&root, json!({}), &dead_fx()).unwrap_err().starts_with("[API_BAD_ARGS]"));
         assert!(jump_to_source_at(&root, json!({ "file": "" }), &dead_fx()).unwrap_err().starts_with("[API_BAD_ARGS]"),
-            "空串 file 照 BAD_ARGS——⛔ 当「工程根」打开");
+            "空串 file 照 BAD_ARGS——别当「工程根」打开");
         // 工程里找不到＝NOT_FOUND 真话（拒单要说出是哪颗文件）
         let e = jump_to_source_at(&root, json!({ "file": "nope.v" }), &dead_fx()).unwrap_err();
         assert!(e.starts_with("[API_NOT_FOUND]"), "找不到文件要拒单：{e}");
@@ -11940,7 +11940,7 @@ mod write_tests {
                 open_doc: &dead_opendoc,
             };
             let e = reveal_last_export_at(&fx).unwrap_err();
-            assert!(e.starts_with("[API_NOT_FOUND]"), "会话里还没导出过＝NOT_FOUND 真话（⛔ 编一颗下落）：{e}");
+            assert!(e.starts_with("[API_NOT_FOUND]"), "会话里还没导出过＝NOT_FOUND 真话（不会编一颗下落）：{e}");
             assert!(opens.borrow().is_empty(), "空态也起 explorer＝亮的是上一颗会话的旧账");
         }
 
@@ -11980,8 +11980,8 @@ mod write_tests {
             assert_eq!(out["opened"], json!("a.djs"));
             assert_eq!(*opened.borrow(), vec!["a.djs".to_string()], "成功支要真摸到开档效应（登记当前档＋推 init）");
             let e = open_doc_at(&root, json!({ "path": "nope.djs" }), &fx).unwrap_err();
-            assert!(e.starts_with("[API_NOT_FOUND]"), "文档缺失＝明确报错（⛔ 静默开空白页）：{e}");
-            assert_eq!(opened.borrow().len(), 1, "拒单那支⛔ 摸到开档");
+            assert!(e.starts_with("[API_NOT_FOUND]"), "文档缺失＝明确报错（不会静默开空白页）：{e}");
+            assert_eq!(opened.borrow().len(), 1, "拒单那支绝不摸到开档");
         }
 
         // ⑦ agentRun 经 dispatch：效应缝收 (root,args)、回 {accepted:true}——R325 后 desktop 参数整颗
@@ -11997,7 +11997,7 @@ mod write_tests {
                 open_doc: &dead_opendoc,
             };
             let out = dispatch(&root, "agentRun", json!({ "sessionId": "s1", "prompt": "hi" }),
-                &|_op| panic!("agentRun ⛔ 写盘推送"), &fx).unwrap();
+                &|_op| panic!("agentRun 不能写盘推送"), &fx).unwrap();
             assert_eq!(out, json!({ "accepted": true }));
             let runs = runs.borrow();
             assert_eq!(runs.len(), 1, "不阻塞 RPC＝同步起一轮（真 spawn 归真机③）");
@@ -12063,7 +12063,7 @@ mod write_tests {
         assert_eq!(v["pendingApprovals"], json!(0));
         // R200／#157：那颗目录与"它是怎么被选中的"从这一跑起在姿态回包里（首页那行字的数据源）。
         assert_eq!(v["projectRoot"], json!(root.to_string_lossy()), "回包说的那颗根⛔ 等于问的那颗");
-        assert_eq!(v["projectRootSource"], json!("unknown"), "cargo 侧没跑过 setup＝照实说不知道，⛔ 编一颗下落");
+        assert_eq!(v["projectRootSource"], json!("unknown"), "cargo 侧没跑过 setup＝照实说不知道，不会编一颗下落");
         assert_eq!(v["override"]["present"], json!(false), "没那份档时 present 要说在场＝说谎");
         assert_eq!(v["override"]["narrowed"], json!(false));
         assert_eq!(v["grants"]["present"], json!(false), "束2：档案闸③也要在姿态里说得出自己");
@@ -12106,8 +12106,8 @@ mod write_tests {
             assert!(au.get(k).is_some(), "审计现状缺 {k}＝丢账只在 stderr 说话（角标与 agent 都问不到）");
         }
         assert_eq!(au["ready"], json!(false), "这颗根下还没落过一行账而通道报在场");
-        assert_eq!(au["pending"], json!(0), "桌面⛔ 缓冲：这颗是「同形恒 0」，⛔ 是漏填");
-        assert!(au["lost"].is_number(), "lost ⛔ 是颗数（null／字符串都让角标那句没得拼）");
+        assert_eq!(au["pending"], json!(0), "桌面⛔ 缓冲：这颗是「同形恒 0」，不是漏填");
+        assert!(au["lost"].is_number(), "lost 不是颗数（null／字符串都让角标那句没得拼）");
         // R200／#117 那把链之后，同一颗 `status` 还得多带一段 `agent`：面板抬头那句"谁在答"没有它就只能猜
         // （猜出来的就是此前那三批"AI 助手"——而两壳其实只能跑 mock）。四颗键名与扩展壳同套。
         let ag = &v6["agent"];
@@ -12116,7 +12116,7 @@ mod write_tests {
         }
         assert!(!ag["backend"].as_str().unwrap_or("").is_empty(), "backend 交空串＝面板念不出谁在答，与⛔ 交它是同一种坏");
         assert_eq!(ag["apiKeyPresent"].is_boolean(), true, "那颗只该交布尔（原值⛔ 上屏）");
-        assert_eq!(ag["rows"].as_array().map(|r| r.len()), Some(4), "rows ⛔ 是名册那四颗＝面板那颗下拉没东西可列（Agent 地基线批①名册加员 opencode 同步）");
+        assert_eq!(ag["rows"].as_array().map(|r| r.len()), Some(4), "rows 不是名册那四颗＝面板那颗下拉没东西可列（Agent 地基线批①名册加员 opencode 同步）");
         crate::audit::log(&root, "status", "auto", 100, "beef0000", &json!({}), None, "desktop", "ui");
         assert_eq!(status_json(&root, false, 0)["audit"]["ready"], json!(true), "落过一行账而通道还说没目录＝那颗尺聋了");
         let _ = std::fs::remove_dir_all(&root);
@@ -12214,7 +12214,7 @@ mod write_tests {
             assert_eq!(snap["problems"].as_array().unwrap().len(), 1);
             publish_problems_at(&root, json!({ "items": [] })).unwrap();
             let snap2 = compile_log_snapshot_at(&root);
-            assert_eq!(snap2["problems"].as_array().unwrap().len(), 0, "清空后⛔ 让旧问题诈尸");
+            assert_eq!(snap2["problems"].as_array().unwrap().len(), 0, "清空后不让旧问题诈尸");
             assert!(publish_problems_at(&root, json!({ "items": "不是数组" })).is_err(), "形状错要当场拒");
         }
         fs::remove_dir_all(&root).ok();
@@ -12348,7 +12348,7 @@ mod write_tests {
             if got_push != want_push {
                 fails.push(format!("{label}｜写完必推分岔：桌面推了 {:?} 而名册要 {:?}", got_push, want_push));
             }
-            if env["vvh"] != json!("res") { fails.push(format!("{label}：信封⛔ 是 vvh=res：{env}")); }
+            if env["vvh"] != json!("res") { fails.push(format!("{label}：信封不是 vvh=res：{env}")); }
             if env["id"] != json!(req_id.as_str()) { fails.push(format!("{label}：回包没照实带请求那颗 id")); }
             let trace = env.get("trace").and_then(|v| v.as_str()).unwrap_or("");
             if trace.len() != 8 || !trace.chars().all(|ch| ch.is_ascii_hexdigit()) {
@@ -12748,7 +12748,7 @@ mod write_tests {
         let resp = copy_path_at(&root, &no_push, json!({ "from": "sub", "to": "subcopy", "overwrite": false }))
             .expect("树里有链接＝照拷其余，⛔ 整单拒");
         let links = resp.get("links").and_then(|l| l.as_array())
-            .expect("链接条目要回包点名（⛔ 静默丢——用户以为拷全了）");
+            .expect("链接条目要回包点名（不会静默丢——用户以为拷全了）");
         assert_eq!(links, &vec![json!("sub/jlink")], "点名那颗 junction: {resp}");
         assert!(root.join("subcopy").join("plain.v").is_file(), "普通档照拷");
         assert!(!root.join("subcopy").join("jlink").exists(), "链接⛔ 跟拷（环/外锚纪律照旧）");
@@ -12849,7 +12849,7 @@ mod write_tests {
         assert_eq!((name.as_str(), bytes.as_slice()), ("a.svg", &[b'h', b'i'][..]));
         // 正件：这颗 reader⛔ 是把合法下落也杀了——显式空串＝用户就是要一颗空的，收。
         let (_, empty) = export_args(&json!({ "defaultName": "x.bin", "base64": "" })).expect("显式空正文是正当下落");
-        assert!(empty.is_empty(), "显式空＝零字节，但那是调用方说出来的，⛔ 是我折出来的：{empty:?}");
+        assert!(empty.is_empty(), "显式空＝零字节，但那是调用方说出来的，不是我折出来的：{empty:?}");
 
         // ② copyToSandbox：载荷缺键／类型不合＝拒；显式 []＝照旧收（"这批零张"是真话）
         let e = sandbox_files(&json!({})).unwrap_err();
@@ -12857,7 +12857,7 @@ mod write_tests {
         assert!(sandbox_files(&json!({ "files": "abc" })).unwrap_err().contains("files 要数组，交来字符串"));
         assert!(sandbox_files(&json!({ "files": [] })).expect("显式空数组").is_empty());
         let e = sandbox_files(&json!({ "files": [{ "name": "top" }] })).unwrap_err();
-        assert!(e.contains("缺 content"), "没正文＝一张也没落，⛔ 写空画布冒充成功：{e}");
+        assert!(e.contains("缺 content"), "没正文＝一张也没落，不能写空画布冒充成功：{e}");
         assert!(sandbox_files(&json!({ "files": [{ "name": "top", "content": 1 }] })).unwrap_err().contains("content 要字符串，交来数字"));
         assert_eq!(
             sandbox_files(&json!({ "files": [{ "content": "" }] })).unwrap(),
@@ -12913,7 +12913,7 @@ mod write_tests {
         let nog = crate::gates::fold_api_grants(&crate::gates::tool_ids_of(&plain.contract), None);
         assert!(
             gate_rpc("agentApproval", &json!({ "approvalId": "x", "choice": "session" }), &plain.contract, &nog).is_ok(),
-            "三选一卡的回执形⛔ 再被必填/形状闸吃掉（名册病的原位）"
+            "三选一卡的回执形不再被必填/形状闸吃掉（名册病的原位）"
         );
         assert!(
             gate_rpc("agentApproval", &json!({ "approvalId": "x", "approved": true }), &plain.contract, &nog).is_ok(),
@@ -12969,9 +12969,9 @@ mod write_tests {
         // 名字打错＝一颗死条目（闸永远管不到真方法）⇒ 每条方法名必须在 `methods` 名册里
         let v: Value = serde_json::from_str(API_REQUIRED_FIXTURE).expect("apiRequired.json 合法 json");
         let methods: Vec<&str> = v["methods"].as_array().expect("methods 名册是数组").iter().filter_map(|m| m.as_str()).collect();
-        assert!(methods.len() >= 20, "methods 名册读到 {} 颗＝这颗守卫⛔ 再是空的", methods.len());
+        assert!(methods.len() >= 20, "methods 名册读到 {} 颗＝这颗守卫不再是空的", methods.len());
         for name in table.keys() {
-            assert!(methods.contains(&name.as_str()), "argTypes 里那颗 {name} ⛔ 在 methods 名册＝死条目，闸管不到它");
+            assert!(methods.contains(&name.as_str()), "argTypes 里那颗 {name} 不在 methods 名册＝死条目，闸管不到它");
         }
         // 在场且错形状＝当场拒，句子与两壳执行器同一句
         let e = check_arg_types("saveExportFile", &json!({ "base64": 123, "defaultName": "a.svg" })).unwrap_err();
@@ -12992,7 +12992,7 @@ mod write_tests {
         assert!(check_arg_types("importLegacyData", &json!({ "items": [{ "name": "a.v" }] })).is_ok(), "合法形状的数组元⛔ 被误杀");
         let nested_bad = check_arg_types("agentConfig", &json!({ "config": 42 })).unwrap_err();
         assert!(nested_bad.contains("实参类型不合：config（"), "config 自己型不合就该报它这一层，交回的是：{nested_bad}");
-        assert!(!nested_bad.contains("config.model"), "一颗自己已经型不合＝⛔ 再往里钻（一次只说真正坏的那一层，两壳同一句话）");
+        assert!(!nested_bad.contains("config.model"), "一颗自己已经型不合＝不再往里钻（一次只说真正坏的那一层，两壳同一句话）");
         let nullable_agent = json!({
             "backend": "opencode",
             "config": { "model": null, "apiKey": null, "baseUrl": null, "permissionMode": null }
@@ -13013,7 +13013,7 @@ mod write_tests {
         // 接线：闸必须长在 gate_rpc 上（判据写了⛔ 有人调＝名册 814／793 那一族）。扫描域⛔ 含测试模块。
         let production = include_str!("protocol.rs").split("\n#[cfg(test)]").next().unwrap_or("").to_string();
         let code: String = production.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
-        assert!(code.contains("check_arg_types(method, args)"), "形状闸没接进 gate_rpc＝写了个⛔ 有人调的判据");
+        assert!(code.contains("check_arg_types(method, args)"), "形状闸没接进 gate_rpc＝写了个没有人调的判据");
         assert!(production.len() > 2000, "扫描域读空＝切法漂了");
     }
 
@@ -13032,16 +13032,16 @@ mod write_tests {
         let no_push = |_: &str| {};
         // ① 设值支
         let e1 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": "parts/x.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect_err("坏表设值要拒");
-        assert!(e1.starts_with("[API_HANDLER_ERROR]") && e1.contains("⛔ 静默重建"), "{e1}");
+        assert!(e1.starts_with("[API_HANDLER_ERROR]") && e1.contains("不会静默重建"), "{e1}");
         // ② 删键支
         let e2 = bindings_set_at(&root, &no_push, json!({ "dir": "sub", "celltype": "x", "part": Value::Null }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect_err("坏表删键要拒");
-        assert!(e2.contains("⛔ 静默重建"), "{e2}");
+        assert!(e2.contains("不会静默重建"), "{e2}");
         // ③ setDocBindings 整表支
         let e3 = set_doc_bindings_at(&root, &no_push, json!({ "docName": "sub/a.djs", "bindings": { "x": "parts/x.djs" } }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect_err("坏表整表支要拒");
-        assert!(e3.contains("⛔ 静默重建"), "{e3}");
+        assert!(e3.contains("不会静默重建"), "{e3}");
         // ④ 批量支（complete/materialize 的内核）
         let e4 = put_bindings_in_dir(&root, "sub", &[("k".to_string(), "v".to_string())]).expect_err("坏表批量支要拒");
-        assert!(e4.contains("⛔ 静默重建"), "{e4}");
+        assert!(e4.contains("不会静默重建"), "{e4}");
         assert_eq!(std::fs::read_to_string(&table).unwrap(), junk, "四支拒完，盘上坏表一颗字节没动");
         // 对照①：表缺席＝建一张（合法支照旧）
         let ok = bindings_set_at(&root, &no_push, json!({ "celltype": "x", "part": "parts/x.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).expect("缺席建表照旧");
@@ -13166,7 +13166,7 @@ mod write_tests {
         let root = std::env::temp_dir().join(format!("vv-m2-{}", crate::audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         let merged = bindings_chain(&root, "../escape/ghost.djs");
-        assert!(merged.is_empty(), "退根折且无表＝空视图，⛔  panic 也⛔ 猜路径");
+        assert!(merged.is_empty(), "退根折且无表＝空视图，⛔  panic 也不会猜路径");
         let dir = root.join(".vv").join("audit");
         let hit = std::fs::read_dir(&dir)
             .map(|rd| rd.flatten().any(|e| std::fs::read_to_string(e.path()).unwrap_or_default().contains("chain.fold-defaulted-root")))
@@ -13197,7 +13197,7 @@ mod write_tests {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::create_dir_all(root.join(meta_path("sub"))).unwrap();      // 表位被一颗目录占住
         let e = put_bindings_in_dir(&root, "sub", &[("a".to_string(), "p.djs".to_string())])
-            .expect_err("落盘失败必须交回 Err（⛔ 再吞进 `let _ =`）");
+            .expect_err("落盘失败必须交回 Err（不再吞进 `let _ =`）");
         assert!(e.starts_with("[API_HANDLER_ERROR]"), "失败⛔ 带机读码：{e}");
         assert!(root.join(meta_path("sub")).is_dir(), "报错了还顺手把那颗档位顶掉＝指控我替程序做了写");
         let _ = std::fs::remove_dir_all(&root);
@@ -13288,7 +13288,7 @@ mod file_op_tests {
         assert_eq!(raw_vv_setting_of(bare.as_object().unwrap(), key), Some(json!("auto")), "① 裸点分（桌面容忍形）读不到");
         // null 与缺席同义（与折叠同口径）；坏档/缺档＝None（闸侧读成 ask＝缺省每次询问）
         let nul = serde_json::from_str::<Value>(r#"{"verilogViz.mcp.allowOutsideProject":null}"#).unwrap();
-        assert_eq!(raw_vv_setting_of(nul.as_object().unwrap(), key), None, "null 该读成「没说」（⛔ 当一档）");
+        assert_eq!(raw_vv_setting_of(nul.as_object().unwrap(), key), None, "null 该读成「没说」（别当一档）");
         let root = tmp("rawvv");
         assert_eq!(raw_vv_setting(&root, key), None, "缺档＝None");
         fs::create_dir_all(root.join(".vscode")).unwrap();
@@ -13316,7 +13316,7 @@ mod file_op_tests {
         let broken = tmp("esc3");
         fs::create_dir_all(broken.join(".vscode")).unwrap();
         fs::write(broken.join(".vscode").join("settings.json"), "{ nope").unwrap();
-        let e = escalate_outside_perm_to_auto(&broken).expect_err("坏档必须拒（⛔ 覆盖用户的注释）");
+        let e = escalate_outside_perm_to_auto(&broken).expect_err("坏档必须拒（不会覆盖用户的注释）");
         assert!(e.starts_with("[API_BAD_REQUEST]"), "坏档拒的码: {e}");
         assert_eq!(fs::read_to_string(broken.join(".vscode").join("settings.json")).unwrap(), "{ nope", "拒写后原档一字不动");
     }
@@ -13422,7 +13422,7 @@ assert!(create_file_at(&root, json!({ "path": ".git/config" })).unwrap_err().con
         assert_eq!(pj["resolution"]["maxDepth"], json!(8));
         assert_eq!(pj["resolution"]["searchOrder"], json!(["sameFolder", "root", "global"]));
         assert_eq!(pj["paths"]["cacheDir"], json!(".vv/cache"));
-        assert!(pj.get("bindings").is_none(), "2026-10-25 迁移后新档 ⛔ 再写 bindings.*");
+        assert!(pj.get("bindings").is_none(), "2026-10-25 迁移后新档 不再写 bindings.*");
         assert!(raw.find("\"schemaVersion\"").unwrap() < raw.find("\"paths\"").unwrap(), "头在前（写序契约）");
         // .gitignore：§12.5 规则表逐行在场。
         let gi = fs::read_to_string(root.join(".vv/.gitignore")).unwrap();
@@ -14020,7 +14020,7 @@ assert!(copy_path_at(&root, &push_sink, json!({ "from": "a.txt", "to": ".git/con
         assert_eq!(doc_role_of(&root, "copy.djs", &mut HashMap::new()), "part", "角色⛔ 随拷");
         assert_eq!(doc_role_of(&root, "src.djs", &mut HashMap::new()), "circuit", "源档自己的角色原封不动");
         let table = read_json(&root.join(META_FILE)).unwrap();
-        assert!(table["roles"].get("copy.djs").is_none(), "副本⛔ 在表里留身份条目");
+        assert!(table["roles"].get("copy.djs").is_none(), "副本不在表里留身份条目");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -14075,7 +14075,7 @@ mod relax_role_tests {
     fn roles_layer_mirror_eats_shared_fixtures() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/rolesLayerFixtures.json");
         let raw = fs::read_to_string(&path).unwrap_or_else(|e| panic!("夹具读不到：{}（{e}）", path.display()));
-        let fx: Value = serde_json::from_str(&raw).expect("rolesLayerFixtures.json ⛔ 是合法 json");
+        let fx: Value = serde_json::from_str(&raw).expect("rolesLayerFixtures.json 未必是合法 json");
         let cases = fx["cases"].as_array().expect("夹具该有 cases 数组");
         assert!(cases.len() >= 8, "夹具⛔ 空转：{}", cases.len());
         for c in cases {
@@ -14276,8 +14276,8 @@ mod materialize_tests {
     fn parse_lite_fixture_parity() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/parseLiteFixtures.json");
         let raw = fs::read_to_string(&path).expect("读不到 shared/parseLiteFixtures.json（改路径要同步改这里）");
-        let fx: Value = serde_json::from_str(&raw).expect("parseLiteFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        let fx: Value = serde_json::from_str(&raw).expect("parseLiteFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 14, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14296,8 +14296,8 @@ mod materialize_tests {
     fn instance_rows_fixture_parity() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/verilogInstanceRowsFixtures.json");
         let raw = fs::read_to_string(&path).expect("读不到 shared/verilogInstanceRowsFixtures.json（改路径要同步改这里）");
-        let fx: Value = serde_json::from_str(&raw).expect("verilogInstanceRowsFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        let fx: Value = serde_json::from_str(&raw).expect("verilogInstanceRowsFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 5, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["case"].as_str().unwrap_or("?");
@@ -14554,8 +14554,8 @@ mod materialize_tests {
     fn parse_main_fixture_parity() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shared/verilogParseMainFixtures.json");
         let raw = fs::read_to_string(&path).expect("读不到 shared/verilogParseMainFixtures.json（改路径要同步改这里）");
-        let fx: Value = serde_json::from_str(&raw).expect("verilogParseMainFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+        let fx: Value = serde_json::from_str(&raw).expect("verilogParseMainFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 12, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14604,8 +14604,8 @@ mod materialize_tests {
     fn graph_read_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphReadFixtures.json"))
-            .expect("读不到 shared/graphReadFixtures.json（改路径要同步改这里）")).expect("graphReadFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphReadFixtures.json（改路径要同步改这里）")).expect("graphReadFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 7, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14626,8 +14626,8 @@ mod materialize_tests {
     fn graph_analysis_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphAnalysisFixtures.json"))
-            .expect("读不到 shared/graphAnalysisFixtures.json（改路径要同步改这里）")).expect("graphAnalysisFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphAnalysisFixtures.json（改路径要同步改这里）")).expect("graphAnalysisFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 8, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14661,8 +14661,8 @@ mod materialize_tests {
     fn graph_drc_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphDrcFixtures.json"))
-            .expect("读不到 shared/graphDrcFixtures.json（改路径要同步改这里）")).expect("graphDrcFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphDrcFixtures.json（改路径要同步改这里）")).expect("graphDrcFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 4, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14692,8 +14692,8 @@ mod materialize_tests {
     fn graph_hierarchy_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphHierarchyFixtures.json"))
-            .expect("读不到 shared/graphHierarchyFixtures.json（改路径要同步改这里）")).expect("graphHierarchyFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphHierarchyFixtures.json（改路径要同步改这里）")).expect("graphHierarchyFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 5, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14723,8 +14723,8 @@ mod materialize_tests {
     fn graph_impact_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphImpactFixtures.json"))
-            .expect("读不到 shared/graphImpactFixtures.json（改路径要同步改这里）")).expect("graphImpactFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphImpactFixtures.json（改路径要同步改这里）")).expect("graphImpactFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 6, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14754,8 +14754,8 @@ mod materialize_tests {
     fn graph_timing_shape_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphTimingFixtures.json"))
-            .expect("读不到 shared/graphTimingFixtures.json（改路径要同步改这里）")).expect("graphTimingFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphTimingFixtures.json（改路径要同步改这里）")).expect("graphTimingFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 5, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14785,8 +14785,8 @@ mod materialize_tests {
     fn graph_cdc_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphCdcFixtures.json"))
-            .expect("读不到 shared/graphCdcFixtures.json（改路径要同步改这里）")).expect("graphCdcFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphCdcFixtures.json（改路径要同步改这里）")).expect("graphCdcFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 4, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14850,8 +14850,8 @@ mod materialize_tests {
     fn graph_expr_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/graphExprFixtures.json"))
-            .expect("读不到 shared/graphExprFixtures.json（改路径要同步改这里）")).expect("graphExprFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/graphExprFixtures.json（改路径要同步改这里）")).expect("graphExprFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 14, "夹具一颗都没有＝这臂空跑");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14882,8 +14882,8 @@ mod materialize_tests {
     fn circuits_patch_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/circuitsPatchFixtures.json"))
-            .expect("读不到 shared/circuitsPatchFixtures.json（改路径要同步改这里）")).expect("circuitsPatchFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/circuitsPatchFixtures.json（改路径要同步改这里）")).expect("circuitsPatchFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 20, "夹具颗数（⛔ 空册＝尺聋）");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -14942,7 +14942,7 @@ mod materialize_tests {
         let big_text = format!("{{\"cells\":[{{\"id\":\"big\",\"type\":\"Constant\",\"constant\":\"{}\"}},{{\"id\":\"a\",\"type\":\"Not\",\"label\":\"a\"}}]}}",
             "x".repeat(CIRCUITS_PATCH_WRITE_CAP));
         match circuits_patch_core("big.djs", big_text.len(), &big_text, &args, &sha_stub) {
-            CircuitsPatchOut::Fail(CircuitsPatchFail::TooLarge(m)) => assert!(m.contains("超帽") && m.contains("⛔ 截断冒充写盘"), "{m}"),
+            CircuitsPatchOut::Fail(CircuitsPatchFail::TooLarge(m)) => assert!(m.contains("超帽") && m.contains("不会截断冒充写盘"), "{m}"),
             _ => panic!("超帽该拒 TOO_LARGE"),
         }
         // ③ 臂层写链：ok 支真写盘（快照 seq 进回执）＋unchanged 支跳写盘（snapshot:null、盘文原样）
@@ -14963,7 +14963,7 @@ mod materialize_tests {
         assert_eq!(out2["unchanged"], true);
         assert_eq!(out2["snapshot"], Value::Null, "语义没变＝跳写盘（snapshot:null）");
         let after_meta = fs::metadata(root.join("mini.djs")).unwrap();
-        assert_eq!(after_meta.modified().unwrap(), before_meta.modified().unwrap(), "unchanged 支⛔ 动盘");
+        assert_eq!(after_meta.modified().unwrap(), before_meta.modified().unwrap(), "unchanged 支不能动盘");
         assert_eq!(pushes.borrow().len(), 1, "跳写盘＝无新推送");
         // delete 支连带清线：删 b（无引用）＋删 a（也无引用——两行间没连线）→ removedWires:[]
         let out3 = circuits_patch_cell_at(&root, &sink, json!({ "path": "mini.djs", "id": "b", "delete": true })).unwrap();
@@ -14979,8 +14979,8 @@ mod materialize_tests {
     fn circuits_edit_fixture_parity() {
         let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let fx: Value = serde_json::from_str(&fs::read_to_string(base.join("shared/circuitsEditFixtures.json"))
-            .expect("读不到 shared/circuitsEditFixtures.json（改路径要同步改这里）")).expect("circuitsEditFixtures.json ⛔ 是合法 json");
-        let cases = fx["cases"].as_array().expect("cases ⛔ 是数组");
+            .expect("读不到 shared/circuitsEditFixtures.json（改路径要同步改这里）")).expect("circuitsEditFixtures.json 未必是合法 json");
+        let cases = fx["cases"].as_array().expect("cases 不是数组");
         assert!(cases.len() >= 30, "夹具颗数（⛔ 空册＝尺聋）");
         for c in cases {
             let name = c["name"].as_str().unwrap_or("?");
@@ -15060,7 +15060,7 @@ mod materialize_tests {
             "x".repeat(CIRCUITS_EDIT_WRITE_CAP));
         match circuits_edit_core("big.djs", big_text.len(), &big_text,
             &json!({ "ops": [{ "op": "addCell", "id": "b", "type": "Clock", "position": { "x": 0, "y": 0 } }] }), &sha_stub) {
-            CircuitsEditOut::Fail(CircuitsEditFail::TooLarge(m)) => assert!(m.contains("超帽") && m.contains("⛔ 截断冒充写盘"), "{m}"),
+            CircuitsEditOut::Fail(CircuitsEditFail::TooLarge(m)) => assert!(m.contains("超帽") && m.contains("不会截断冒充写盘"), "{m}"),
             _ => panic!("超帽该拒 TOO_LARGE"),
         }
         // ③ ops 超帽：65 颗（帽 64——实参形状闸在解析前）
@@ -15138,7 +15138,7 @@ mod materialize_tests {
         let pushes: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
         let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
         let out = materialize_bindings_at(&root, &sink, json!({ "doc": "a/canvas.djs" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
-        assert_eq!(out["done"], json!(["Alpha → Alpha.djs"]), "同目录命中落表；Beta 已录入⛔ 动、Gamm 无件⛔ 落");
+        assert_eq!(out["done"], json!(["Alpha → Alpha.djs"]), "同目录命中落表；Beta 已录入不能动、Gamm 无件⛔ 落");
         let table: Value = serde_json::from_str(&fs::read_to_string(root.join("a").join(META_FILE)).unwrap()).unwrap();
         assert_eq!(table["bindings"]["canvas.djs::Alpha"], json!("Alpha.djs"), "前缀键（宿主段相对本层）＋值按本层相对");
         assert_eq!(table["bindings"].as_object().unwrap().len(), 1, "只落这一条");
@@ -15193,7 +15193,7 @@ mod materialize_tests {
         let sink = |op: &str| pushes.borrow_mut().push(op.to_string());
         let out = materialize_bindings_at(&root, &sink, json!({ "doc": "top.v" }), (crate::gates::SUBJECT_DESKTOP, "ui")).unwrap();
         assert_eq!(out["done"], json!(["Sub2 → Sub2.v", "Inner → Inner.v"]),
-            "Sub1 已录入⛔ 动；Inner 是闭包经 lib/sub1.v 收来的（BFS 序：Sub2 先、Inner 后）");
+            "Sub1 已录入不能动；Inner 是闭包经 lib/sub1.v 收来的（BFS 序：Sub2 先、Inner 后）");
         let table: Value = serde_json::from_str(&fs::read_to_string(root.join(META_FILE)).unwrap()).unwrap();
         assert_eq!(table["bindings"]["top.v::Sub1"], json!("lib/sub1.v"), "已录入那条一颗字节没动");
         assert_eq!(table["bindings"]["top.v::Sub2"], json!("Sub2.v"));

@@ -52,7 +52,7 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_ARGS",
-        "message": "set.type 词表外类型「Or」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）"
+        "message": "set.type 词表外类型「Or」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 暂不支持）"
       }
     },
     {
@@ -355,7 +355,7 @@
       }
     },
     {
-      "name": "BAD_ARGS：set 词表外键 bits（结构字段第一期 ⛔ 动）",
+      "name": "BAD_ARGS：set 词表外键 bits（结构字段暂不支持 动）",
       "file": "half_adder.djs",
       "path": "half_adder.djs",
       "args": {
@@ -367,7 +367,7 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_ARGS",
-        "message": "circuits.patchCell 的 set 词表外键「bits」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 那族第一期 ⛔ 动）"
+        "message": "circuits.patchCell 的 set 词表外键「bits」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 暂不支持改动）"
       }
     },
     {
@@ -415,7 +415,7 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_ARGS",
-        "message": "set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）"
+        "message": "set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术，暂不支持"
       }
     },
     {
@@ -513,7 +513,7 @@
       }
     },
     {
-      "name": "NOT_FOUND：顶层查无 id（嵌图内层行第一期 ⛔ 直改）",
+      "name": "NOT_FOUND：顶层查无 id（嵌图内层行暂不支持直接修改）",
       "file": "half_adder.djs",
       "path": "half_adder.djs",
       "args": {
@@ -525,7 +525,7 @@
       "expect": {
         "kind": "reject",
         "code": "NOT_FOUND",
-        "message": "顶层 cells 里查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改"
+        "message": "顶层 cells 里查无 id「ghost」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持直接修改"
       }
     },
     {
@@ -541,11 +541,11 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_REQUEST",
-        "message": "id「w1」是连线行（isLink）——连线是结构元素，属性 patch 与删行第一期都 ⛔；改连线走画布重连"
+        "message": "id「w1」是连线行（isLink）——连线是结构元素，属性 patch 与删行都暂不支持；改连线走画布重连"
       }
     },
     {
-      "name": "BAD_REQUEST：set.constant 但该 cell 无 constant 字段（只改现有字段，⛔ 造新）",
+      "name": "BAD_REQUEST：set.constant 但该 cell 无 constant 字段（只改现有字段，不凭空造新）",
       "file": "half_adder.djs",
       "path": "half_adder.djs",
       "args": {
@@ -557,11 +557,11 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_REQUEST",
-        "message": "这颗 cell（type=Xor）没有 constant 字段——set.constant 只改现有字段，造新字段第一期 ⛔（改行结构走画布）"
+        "message": "这颗 cell（type=Xor）没有 constant 字段——set.constant 只改现有字段，暂不支持造新字段（改行结构走画布）"
       }
     },
     {
-      "name": "BAD_REQUEST：重复 id 病档（歧义写 ⛔）",
+      "name": "BAD_REQUEST：重复 id 病档（有歧义，拒写）",
       "text": "{\"cells\":[{\"id\":\"a\",\"type\":\"Not\"},{\"id\":\"a\",\"type\":\"And\"}]}",
       "path": "dupe.djs",
       "args": {
@@ -573,7 +573,7 @@
       "expect": {
         "kind": "reject",
         "code": "BAD_REQUEST",
-        "message": "cells 里 id「a」出现 2 次——病档（歧义写 ⛔）；先 graph.read 核对，修档走画布"
+        "message": "cells 里 id「a」出现 2 次——病档（有歧义，拒写）；先 graph.read 核对，修档走画布"
       }
     },
     {

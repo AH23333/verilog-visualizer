@@ -13,7 +13,7 @@
 // 挂账（底座未建，⛔ 装样子）：undo/redo、snapshotState/restoreState（快照栈）、checkPermission
 //   （策略引擎）、subscribe（hook 埋点）、readMemory/writeMemory（记忆存储）、长操作 getStatus 句柄。
 // ============================================================================
-import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，⛔ 再散 slice(0,10)
+import { auditDay } from './apiAudit';  // R374：档名日期唯一主人（本地日）——读侧与写端同一颗，不再散 slice(0,10)
 import * as vscode from 'vscode';
 import { createHash } from 'node:crypto';   // #13 P3-b：user.runTool 的 basis.graphSha256（盘上 .djs 实算）
 import { registerTool, argUri, getTool, listTools, ToolError, argUriScopeOf, outsidePermNow, newTraceId, type ScopedUri, type ToolCaller, type ToolSurface, type ToolSchema } from './toolRegistry';
@@ -23,7 +23,7 @@ const djb2 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length
 
 /** #13 P3-c：userTools 工程级落盘的 vscode fs 适配（唯一适配点——userTools.ts 本体 host-free，台架吃内存假 fs）。 */
 export const vscodeUserToolsFs: UserToolsFs = {
-  readFile: async (p) => await vscode.workspace.fs.readFile(vscode.Uri.file(p)),   // Thenable≠Promise——必须 await 解包（⛔ as 糊过去）
+  readFile: async (p) => await vscode.workspace.fs.readFile(vscode.Uri.file(p)),   // Thenable≠Promise——必须 await 解包（不能as 糊过去）
   writeFile: async (p, c) => { await vscode.workspace.fs.writeFile(vscode.Uri.file(p), c); },
   createDirectory: async (p) => { await vscode.workspace.fs.createDirectory(vscode.Uri.file(p)); },
   readDirectory: async (p) => await vscode.workspace.fs.readDirectory(vscode.Uri.file(p)) as Array<[string, number]>,
@@ -81,13 +81,13 @@ import { bridgeSnapshot } from './mcpBridge';
 import { openDocsSnapshot } from './customEditors';
 import { getActiveSandboxDocUri, buildHierDefIndex, hierInstancesOf } from './trees';
 import { hostState } from './hostState';
-import { jsonUtf8Bytes } from '../../shared/utf8Len';   // R238／#170：帽与 `bytes` 那颗数的单位主人（⛔ 在本档再数一遍 UTF-16 位）
+import { jsonUtf8Bytes } from '../../shared/utf8Len';   // R238／#170：帽与 `bytes` 那颗数的单位主人（不在本档再数一遍 UTF-16 位）
 import { hitsShapeError } from '../../shared/bindingsLayer';   // H2（卷七十九）：compile.completeBindings 的 hits 逐颗闸（⇔ 桌面 protocol::hits_shape_error）
 
 let registered = false;
 
 const AUDIT_LIMIT_DEFAULT = 50;   // readAudit 缺省送几行（桌面 `mcpserver.rs` 的同名常数由 tauriMirror ①-e 钉相等）。
-const AUDIT_CAP = 200;   // readAudit 送进上下文那一档的行数上限（⛔ 整账倒给 agent）——
+const AUDIT_CAP = 200;   // readAudit 送进上下文那一档的行数上限（不能整账倒给 agent）——
                          // 它⛔ 顺手管到"当日统计"：自检走 readAuditFile 读整档（旧版共用这颗帽 ⇒ `byVerdict`
                          // 只数最后 200 行而同一份回包的 `total` 是全量，两颗数永远对不上——R184 那颗证人逼出来的）。
 
@@ -299,7 +299,7 @@ async function simPushTool(tool: string, cmd: string, a: Record<string, unknown>
   // 没活画布＝false→NOT_FOUND（ack.catch 已防僵尸等待者）。
   const pushed = await pushToAllCanvases({ vvh: 'push', op: 'canvasCmd', cmd, id, args: effective });
   if (!pushed) {
-    ackP.catch(() => undefined);   // 这枪走 NOT_FOUND；等待者留给帽自清（⛔ 未处理拒绝噪声）
+    ackP.catch(() => undefined);   // 这枪走 NOT_FOUND；等待者留给帽自清（不能未处理拒绝噪声）
     throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${tool}：没有活画布可推（先开编译画布或 .djs 文档）`,
       '', 'compile.compileAndShow 开编译画布，或打开一颗 .djs 文档');
   }
@@ -437,7 +437,7 @@ export function registerDomainTools(): void {
       // 塞惰性垃圾键「""」，永不命中解析只污表；契约「null/空＝删」说的是 **part**，⛔ 张冠到 celltype）。
       const celltype = String(a.celltype ?? '');
       if (!celltype.trim()) {
-        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] bindings.set 没动：celltype 空串/全空白——绑定键是那颗件的名字（要删一颗＝celltype 给名、part 缺席/空，⛔ 拿空键塞垃圾）', '', 'celltype 给实例/键名；要删一颗＝celltype 给名＋part 不给（或给空串）');
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] bindings.set 没动：celltype 空串/全空白——绑定键是那颗件的名字（要删一颗＝celltype 给名、part 缺席/空，不拿空键塞垃圾）', '', 'celltype 给实例/键名；要删一颗＝celltype 给名＋part 不给（或给空串）');
       }
       // H3（账本卷七十九）：celltype 允 0/1 颗 `::`（裸名／host::inst——前缀键是在册合法用法）；
       // ≥2 颗＝键面分不清宿主/实例（读侧 splitBindingKey 只剥最后一颗 ⇒ 宿主段解析永错）＝BAD_ARGS
@@ -463,7 +463,7 @@ export function registerDomainTools(): void {
   });
 
   registerTool({
-    id: 'bindings.complete', title: '写全绑定', description: 'audit+一键写全：把自动命中且未录入的实例按「顶层同源=裸键/深层=前缀」策略落文档目录表；已录入⛔ 覆写。',
+    id: 'bindings.complete', title: '写全绑定', description: 'audit+一键写全：把自动命中且未录入的实例按「顶层同源=裸键/深层=前缀」策略落文档目录表；已录入的不会被覆写。',
     schema: { type: 'object', properties: { doc: { type: 'string' } }, required: ['doc'] },
     handler: async (ctx, a) => {
       const doc = relOrBadArgs(String(a.doc));   // 2026-11-08 bindings 族根闸：⇔ 桌面 api_rel（旧形读/写根外）
@@ -475,7 +475,7 @@ export function registerDomainTools(): void {
   });
 
   registerTool({
-    id: 'bindings.materialize', title: '固化自动绑定', description: '把「未录入且能自动同名命中」的解析写进文档目录表（.djs=同目录/根同名打分，.v=依赖闭包）；已记录⛔ 动。返回固化条目。',
+    id: 'bindings.materialize', title: '固化自动绑定', description: '把「未录入且能自动同名命中」的解析写进文档目录表（.djs=同目录/根同名打分，.v=依赖闭包）；已记录的不会动。返回固化条目。',
     schema: { type: 'object', properties: { doc: { type: 'string' } }, required: ['doc'] },
     handler: async (ctx, a) => {
       const root = projectRoot(ctx);
@@ -505,7 +505,7 @@ export function registerDomainTools(): void {
           const def = defs.get(n);
           if (!def) return null;
           const hit = pathRel(projectRoot(ctx), def);
-          return hit === docRel ? null : hit;                              // ⛔ 把自己录成部件
+          return hit === docRel ? null : hit;                              // 不把自己录成部件
         }));
       }
       if (done.length) broadcastBindingsChanged();
@@ -517,7 +517,7 @@ export function registerDomainTools(): void {
 
   registerTool({
     id: 'res.readBindingTables', title: '逐层绑定表原文',
-    description: 'L3：给 doc（或 dir）＝从根到该目录链上每一层 `.verilogviz.json` 的**原文**（bindings.get 只给合并结果；这里看得见每层 circuits/bindings/协议外键）。单表帽 32KB／200 键：被截那一层如实交 `bindingsTotal`／`bindingsIncluded`／`bindingsBytes`／`capHit`（哪一顶帽真的绑住了它），顶层再给 `truncated` ＋ `droppedKeys`（整条链一共少报几颗）——⛔ 一个布尔冒充"我已经给你全份了"。幂等只读。',
+    description: 'L3：给 doc（或 dir）＝从根到该目录链上每一层 `.verilogviz.json` 的**原文**（bindings.get 只给合并结果；这里看得见每层 circuits/bindings/协议外键）。单表帽 32KB／200 键：被截那一层如实交 `bindingsTotal`／`bindingsIncluded`／`bindingsBytes`／`capHit`（哪一顶帽真的绑住了它），顶层再给 `truncated` ＋ `droppedKeys`（整条链一共少报几颗）——不一个布尔冒充"我已经给你全份了"。幂等只读。',
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对文档路径' }, dir: { type: 'string', description: '或只给目录（该目录到根的链）' } } },
     handler: async (ctx, a) => {
       // 2026-11-08 bindings 族根闸（⇔ 桌面 res_read_binding_tables：api_rel——doc/dir 焊死工程内；
@@ -547,7 +547,7 @@ export function registerDomainTools(): void {
   registerTool({
     id: 'bindings.explain', title: '单实例解析轨迹',
     description: 'L4 主枪：这颗实例**为什么**解析成这个文件（或为什么没解析成）。逐层轨迹＝与闭包同一把尺的镜像：'
-      + '前缀键先于裸键、近层压远层、键值都按层折叠（bindingsForFile 的 outKey 算法，⛔ 第二套判据）；'
+      + '前缀键先于裸键、近层压远层、键值都按层折叠（bindingsForFile 的 outKey 算法，不是第二套判据）；'
       + '终点检查（文件在否/含不含该模块/djs 可不可解析/在不在 circuits 名单）；verdict＋hint（下一步打哪颗带什么实参）。幂等只读。',
     schema: { type: 'object', properties: { doc: { type: 'string', description: '根相对宿主文档' }, instance: { type: 'string', description: '实例名/celltype' } }, required: ['doc', 'instance'] },
     handler: async (ctx, a) => {
@@ -577,7 +577,7 @@ export function registerDomainTools(): void {
       const mergedKey = `${doc}::${inst}`;
       const tried: Array<{ layer: string; key: string; keyKind: 'prefix' | 'bare'; hit: boolean; foldedKey?: string }> = [];
       let hit: { layer: string; key: string; keyKind: 'prefix' | 'bare'; raw: string; folded: string } | null = null;
-      for (const dir of chain) {                                   // 一趟过每层：前缀键按折叠名对账（⛔ 只猜表层写法）
+      for (const dir of chain) {                                   // 一趟过每层：前缀键按折叠名对账（不能只猜表层写法）
         const m = await readMetaAt(ctx, dir);
         if (!m) { tried.push({ layer: dir || '/', key: mergedKey, keyKind: 'prefix', hit: false }); tried.push({ layer: dir || '/', key: inst, keyKind: 'bare', hit: false }); continue; }
         for (const k of Object.keys(m.bindings)) {
@@ -605,7 +605,7 @@ export function registerDomainTools(): void {
       const docDir = doc.includes('/') ? doc.slice(0, doc.lastIndexOf('/')) : '';
       if (!hit) {
         return { doc, instance: inst, verdict: 'BINDING_MISSING', tried,
-          hint: `未录入绑定。写一颗：bindings.set { dir:"${docDir}", celltype:"${doc.includes('/') ? inst : `${doc.split('/').pop()}::${inst}`}", part:"<定义文件根相对>" }（R152：⛔ 同名兜底，必须显式）` };
+          hint: `未录入绑定。写一颗：bindings.set { dir:"${docDir}", celltype:"${doc.includes('/') ? inst : `${doc.split('/').pop()}::${inst}`}", part:"<定义文件根相对>" }（R152：不同名兜底，必须显式）` };
       }
       // ③ 终点检查（与 closureOf 同款分岔）
       const v = hit.folded;
@@ -648,7 +648,7 @@ export function registerDomainTools(): void {
      const esc = detectLinkEscape(root.fsPath, vscode.Uri.joinPath(root, ...rel.split('/')).fsPath);
      if (esc.escaped) {
        throw new ToolError('BAD_REQUEST', escapeWhyRead(toolId, esc), '',
-         '目标经链接出工程＝⛔ 读；改用工程内真路径，或先把链接从工程里移除');
+         '目标经链接出工程＝不读；改用工程内真路径，或先把链接从工程里移除');
      }
    };
 
@@ -664,7 +664,7 @@ export function registerDomainTools(): void {
        const st = await vscode.workspace.fs.stat(vscode.Uri.joinPath(root, ...rel.split('/')));
        if (st.size > SOURCE_READ_CAP_BYTES) {
          throw new ToolError('TOO_LARGE',
-           `[API_TOO_LARGE] 文件过大（${st.size}B > 2MB）：⛔ 整读`, '',
+           `[API_TOO_LARGE] 文件过大（${st.size}B > 2MB）：不整读`, '',
            '按段/专用工具读：.v/.djs 语义看 res.parseFile（自带 256KB 帽截标），其余 res.listProject 定位后换小目标');
        }
      } catch (e) {
@@ -709,7 +709,7 @@ export function registerDomainTools(): void {
     id: 'res.parseFile', title: '解析器原样输出摊开（双栏并呈）',
     description: 'L4（P5）：同一份文件字节喂**两颗解析器**——main 栏＝主仓 shared/verilogParse（模块端口 parseModulePorts、例化端口连接 parseInstantiations，编译校验血统）；'
       + 'lite 栏＝扩展侧 verilogParseLite（树/编译面板血统）。divergence 报两套输出差集、primitivesIgnored 报三张原语跳表的差——'
-      + '分岔（dff 族一颗表跳一颗不跳＝r80 案底）**如实并呈**⛔ 掩盖，收敛＝独立战役（裁决 §八.1）。'
+      + '分岔（dff 族一颗表跳一颗不跳＝r80 案底）**如实并呈**不掩盖，收敛＝独立战役（裁决 §八.1）。'
       + '.djs 单栏（cells/subcircuits/inputs/outputs＝审计族同词表）。帽 256KB（截数组标 truncated）。幂等只读。',
     schema: { type: 'object', properties: { path: { type: 'string', description: '根相对 .v/.sv/.vh 或 .djs' } }, required: ['path'] },
     handler: async (ctx, a) => {
@@ -777,15 +777,15 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-04 §2.3 第一梯队 15/15：graph.read（设计稿 §3.0 的地基颗） ============ */
   registerTool({
     id: 'graph.read', title: '读电路图（结构化网表）',
-    description: '把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，⛔ 猜）。'
+    description: '把一颗 .djs 沙盒电路读成结构化图：cells（含推导端口）/nets（并查集分组＋drivers）/subcircuits（层次索引）/unknownPorts（词表外如实报，不会猜）。'
       + 'expand＝none/shallow(缺省)/full（full 把嵌图内层以前缀 id 内联进平图＋实例端口搭桥）；include 收窄 sections（cells/nets/ports）。'
-      + '帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（⛔ 截断冒充全图）；回包 64KB 二分截＋truncated/total/note。'
+      + '帽：cells≤20000/links≤40000 超帽 TOO_LARGE 带实测数（不截断冒充全图）；回包 64KB 二分截＋truncated/total/note。'
       + '内核＝shared/graphModel.ts（与桌面 Rust 镜像同一份语义；黄金样例对拍在 tests/golden/graph-read/）。幂等只读。',
     schema: {
       type: 'object',
       properties: {
         path: { type: 'string', description: '根相对 .djs' },
-        expand: { type: 'string', enum: ['none', 'shallow', 'full'], description: "缺省 shallow：Subcircuit 由嵌图推端口但⛔ 内联；none＝不透明（进 unknownPorts）；full＝递归内联" },
+        expand: { type: 'string', enum: ['none', 'shallow', 'full'], description: "缺省 shallow：Subcircuit 由嵌图推端口但不内联；none＝不透明（进 unknownPorts）；full＝递归内联" },
         include: { type: 'array', items: { type: 'string', enum: ['cells', 'nets', 'ports'] }, description: '收窄回包段（缺省全交）；ports 管 cells 里的端口表' },
       },
       required: ['path'],
@@ -812,7 +812,7 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P0-2 块A：graph.cone（设计稿 §3.1 扇入/扇出锥） ============ */
   registerTool({
     id: 'graph.cone', title: '扇入/扇出锥（影响面）',
-    description: '从一颗端口出发算信号锥：fanout＝它推得到谁，fanin＝谁推得到它。端口级 BFS（net 边＋cell 穿越边），boundary 如实记断点（sequential/io/depth/budget——⛔ 静默截断冒充完整锥）。'
+    description: '从一颗端口出发算信号锥：fanout＝它推得到谁，fanin＝谁推得到它。端口级 BFS（net 边＋cell 穿越边），boundary 如实记断点（sequential/io/depth/budget——不会静默截断冒充完整锥）。'
       + '缺省 sequential（时序原语全族 Dff/Memory/FSM 的穿越边断＝边界停）；crossHierarchy 缺省 false。幂等只读。'
       + '内核＝shared/graphAnalysis.ts（与桌面 Rust 镜像 graph_cone_reply 同一份语义；黄金样例对拍在 tests/golden/graph-analysis/）。'
       + '拒单：幻影端口/词表外实参＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
@@ -881,7 +881,7 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P0-2 块B：graph.paths（设计稿 §3.1 两点间路径） ============ */
   registerTool({
     id: 'graph.paths', title: '两点间路径',
-    description: 'from→to 的端口级路径：shortest＝BFS 一条最短（length＝边数，hops 含起点、起点 via:null），all＝限深简单路径全枚举（maxDepth≤64／maxPaths≤32，撞帽 truncated:true——⛔ 静默截断冒充全枚举）。'
+    description: 'from→to 的端口级路径：shortest＝BFS 一条最短（length＝边数，hops 含起点、起点 via:null），all＝限深简单路径全枚举（maxDepth≤64／maxPaths≤32，撞帽 truncated:true——不会静默截断冒充全枚举）。'
       + '跑在与 graph.loops 同一颗组合子图上：时序断边恒断（Dff 是端点不是通道——「到寄存器 D 有几级组合」的问法正主；要穿 Dff 的时序路径属 P1）；固定浅展开不穿透 Subcircuit。'
       + 'all 档先跑环检测：有环＝note 列环（路径枚举只在断环后有效）。幂等只读。'
       + '内核＝shared/graphAnalysis.ts::pathsReply（与桌面 Rust 镜像 graph_paths_reply 同一份语义；黄金样例：two_paths 双径／loop_and 环 note／reg_chain unreachable 钉）。'
@@ -920,7 +920,7 @@ export function registerDomainTools(): void {
   registerTool({
     id: 'graph.drc', title: '文件域 DRC（连线层七规则）',
     description: '吃 .djs 跑 DRC：连线层七规则（dangling-wire/dead-link/missing-port/self-loop/bad-direction/width-mismatch/multi-driver）＋文件域五规则（undriven-input/unused-output/subcircuit-port-gap/slice-gap/param-sanity）。rules 可收窄子集（词表外名 BAD_ARGS）。'
-      + 'devices/端口表/nets 吃 graph.read 图支（解析语义一份主人），links 与器件参数直读原文（图支把 Wire 并进 nets、参数不交回——悬空/死链/自环与 slice/extend/groups 的料只在原文里）；词表外 cell 的端点不做端口族判定（「推不出」⛔ 报成「你错了」）。severity：连线层与 param-sanity＝error，net 层四条＝warn。幂等只读。'
+      + 'devices/端口表/nets 吃 graph.read 图支（解析语义一份主人），links 与器件参数直读原文（图支把 Wire 并进 nets、参数不交回——悬空/死链/自环与 slice/extend/groups 的料只在原文里）；词表外 cell 的端点不做端口族判定（「推不出」不能报成「你错了」）。severity：连线层与 param-sanity＝error，net 层四条＝warn。幂等只读。'
       + '内核＝shared/graphDrc.ts（与桌面 Rust 镜像 graph_drc_reply 同一份语义；黄金样例 drc_seven.djs 七病＋drc_net5.djs 五病）。'
       + '拒单：词表外 rules＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
@@ -986,8 +986,8 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P1-2b：graph.impact（设计稿 §3.6·变更影响面） ============ */
   registerTool({
     id: 'graph.impact', title: '变更影响面（fanout 锥＋层次穿透＋绑定反查）',
-    description: '「改这里谁会吃到变化」：target（{cell,port?}＝该 cell 的输出面，port 缺省＝全部 out 端口｜{net}＝该 net 的 drivers）出发的 fanout 锥（graph.cone 同一颗内核逐起点跑，stopAt:sequential）。回包 direct:{nets,cells}（锥触及的组合域）＋downstream:{seqCellsReached（吃到的寄存器）, ioReached（推到的 IO）, subcircuitPortsExited（穿透/触边的实例端口）}。crossHierarchy 缺省 **true**（影响面不给穿透等于没做——与 graph.cone 缺省 false 相反）。target 是 Subcircuit 实例⇒affectedFiles＝工程内引用了这颗 celltype 的 .djs 名单（判定件 shared/graphImpact.ts::affectedFilesOf 两壳共享）。幻影 cell/port/net＝BAD_ARGS（⛔ 拿幻影起点跑出空锥冒充「无影响」）；undriven net⇒空锥＋note 如实。幂等只读。'
-      + '内核＝shared/graphImpact.ts（锥逐起点复用 coneReply——⛔ 第二份 BFS；桌面镜像＝protocol::graph_impact_reply）。黄金样例 impact-hier.djs（改底层部件输出⇒顶层寄存器吃到）。'
+    description: '「改这里谁会吃到变化」：target（{cell,port?}＝该 cell 的输出面，port 缺省＝全部 out 端口｜{net}＝该 net 的 drivers）出发的 fanout 锥（graph.cone 同一颗内核逐起点跑，stopAt:sequential）。回包 direct:{nets,cells}（锥触及的组合域）＋downstream:{seqCellsReached（吃到的寄存器）, ioReached（推到的 IO）, subcircuitPortsExited（穿透/触边的实例端口）}。crossHierarchy 缺省 **true**（影响面不给穿透等于没做——与 graph.cone 缺省 false 相反）。target 是 Subcircuit 实例⇒affectedFiles＝工程内引用了这颗 celltype 的 .djs 名单（判定件 shared/graphImpact.ts::affectedFilesOf 两壳共享）。幻影 cell/port/net＝BAD_ARGS（不拿幻影起点跑出空锥冒充「无影响」）；undriven net⇒空锥＋note 如实。幂等只读。'
+      + '内核＝shared/graphImpact.ts（锥逐起点复用 coneReply——不第二份 BFS；桌面镜像＝protocol::graph_impact_reply）。黄金样例 impact-hier.djs（改底层部件输出⇒顶层寄存器吃到）。'
       + '拒单：target 两形互斥/幻影点名＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
       type: 'object',
@@ -1018,7 +1018,7 @@ export function registerDomainTools(): void {
             refuseLinkRead(root, f.name, 'graph.impact');   // X22：批扫逐颗同闸（sandbox 树收 Directory 型 junction——单点闸只保主档）
             await assertReadCap(root, f.name);   // X23：2MB 整读帽（批读同闸——超帽巨物进 files[] 同样吃内存；读不动的档照跳）
             try { files.push({ path: f.name, text: new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...f.name.split('/')))) }); }
-            catch { /* 读不动的档跳过（它坏它的，⛔ 挡别人对账） */ }
+            catch { /* 读不动的档跳过（它坏它的，不挡别人对账） */ }
           }
           out.affectedFiles = affectedFilesOf(ct, files);
         }
@@ -1033,8 +1033,8 @@ export function registerDomainTools(): void {
 
   /* ============ 2026-11-06 P1-3：graph.timingShape（设计稿 §3.4·时序结构近似 ⛔ 签核） ============ */
   registerTool({
-    id: 'graph.timingShape', title: '时序结构近似（⛔ 时序签核）',
-    description: '吃 .djs 出时序结构形状：inputToReg/regToReg 的组合级数（DAG 最长路：词表内组合单元各计 1 级——含门/选择器/算术/比较/归约与布线件，连线计 0，Subcircuit 黑盒计 1；worst 前 3 条＋直方图；regToReg 带 pairs＝连通源汇对数，源汇只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族）＋clockTree/resetTree（net 级：扇出与 reaches{dff,memory,fsm} 三族分布；时钟口＝Dff/FSM.clk 与 Memory 的 rdNclk/wrNclk，复位树只认 arst 族口——srst 不进树）。**levels 不含延迟/线阻/工艺——结构形状不是时序签核，真实时序请走 STA 工具**（caveats 每枪必带这句）。组合环在场⇒maxLevels 如实 null＋note（⛔ 在环上编数；环清单走 graph.loops）；clockTree/resetTree 不依赖 DAG 照常。固定浅展开（Subcircuit 黑盒计 1 级）。include 可收窄四分量子集（词表外名 BAD_ARGS）。幂等只读。'
+    id: 'graph.timingShape', title: '时序结构近似（不时序签核）',
+    description: '吃 .djs 出时序结构形状：inputToReg/regToReg 的组合级数（DAG 最长路：词表内组合单元各计 1 级——含门/选择器/算术/比较/归约与布线件，连线计 0，Subcircuit 黑盒计 1；worst 前 3 条＋直方图；regToReg 带 pairs＝连通源汇对数，源汇只认 Dff/FSM 的 in/out 口——Memory 的寄存器语义在 rdN/wrN 口族）＋clockTree/resetTree（net 级：扇出与 reaches{dff,memory,fsm} 三族分布；时钟口＝Dff/FSM.clk 与 Memory 的 rdNclk/wrNclk，复位树只认 arst 族口——srst 不进树）。**levels 不含延迟/线阻/工艺——结构形状不是时序签核，真实时序请走 STA 工具**（caveats 每枪必带这句）。组合环在场⇒maxLevels 如实 null＋note（不在环上编数；环清单走 graph.loops）；clockTree/resetTree 不依赖 DAG 照常。固定浅展开（Subcircuit 黑盒计 1 级）。include 可收窄四分量子集（词表外名 BAD_ARGS）。幂等只读。'
       + '内核＝shared/graphTiming.ts（图＝graph.loops 同一颗 buildCombGraph；桌面镜像＝protocol::graph_timing_shape_reply）。黄金样例 timing_pipeline.djs（3 级流水线 2/4/1 级）。'
       + '拒单：词表外 include＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
@@ -1067,7 +1067,7 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-06 P2-2：graph.cdc（设计稿 §3.5·时钟域候选——启发式，明确标注） ============ */
   registerTool({
     id: 'graph.cdc', title: '时钟域 CDC 候选（启发式）',
-    description: '吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，扩域属后续刀））。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报⛔ 猜域）。幂等只读。'
+    description: '吃 .djs 找跨时钟域候选边：域标定（Dff.clk 端口落点 net＝时钟域，域名＝net 名、域根＝该 net 驱动）→ 跨域边（组合子图上 Dff.out→Dff.in 连通且两端域不同）→ 同步器图案（to 侧起 ≥2 级同 net 直挂同域 Dff 链＝likely-synced 带 syncChainLen，否则 unsynchronized）。**severity 一律 info——「请人去这里看一眼」不是「这里坏了」**。误报/漏报如实进 caveats（同名时钟不同端口判两域＝误报；分频器当新域；门控/时钟 mux 不识别；只认 DFF 直挂链一种同步图案——握手/FIFO 全漏；域锚集只认 Dff.clk（FSM.clk/Memory 的 rdNclk/wrNclk 不参与域标定，扩域属后续刀））。clk 悬空的 Dff 域标签缺席⇒不参与判定＋note 点名（如实漏报不会猜域）。幂等只读。'
       + '内核＝shared/graphCdc.ts（组合子图与 graph.loops 同一颗 buildCombGraph；桌面镜像＝protocol::graph_cdc_reply）。黄金样例 cdc_two.djs（两域：likely-synced＋unsynchronized 各一条）。'
       + '拒单：读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
@@ -1099,8 +1099,8 @@ export function registerDomainTools(): void {
   /* ============ 2026-11-15 R488：graph.expr（设计稿 §3·第五种投影：assign 链三件套） ============ */
   registerTool({
     id: 'graph.expr', title: '表达式投影（assign 链三件套）',
-    description: '吃 .djs 出 assign 链三件套：exprLines（每颗被驱动的 net 一行表达式——`n5 = n1 & n2` 款，行旁注 `  // cN:Type`；黑盒族内联短编号：DFF[cN](clk, d; extras 按端口表序)／无 clk＝DLATCH[cN](d)、FSM[cN](in, clk, arst) 三口恒全、Memory＝MEMRD[cN:rd0](addr; …)＋MEMWR[cN:wr0](data=…, addr=…; …) 无 LHS＋配置注 words/abits/bits、MUX[cN:selw](sel, rows)（selw=1 走三目 `sel ? in1 : in0`）、SEXT[cN: in>out]、SUB[cN: ct]、UNKNOWN[cN: Type]）＋cellMap（cN ↔ 真实 cell id/type/celltype/label——锥收窄下只收被引颗，cN 恒全模型序）＋omissions（dangling/multiDriver/undriven/unknownPorts/unconnectedOut 五计数，判据与 graph.drc 同源，全模型口径——outputs 收窄下仍报全局）。粒度＝整线向量（总线上逐位差异不分辨，逐位病走 graph.drc）；Memory 只报端口行与配置注（存储内容⛔ 吐，看内容走画布 MemoryView）；Subcircuit 内联走 expand:full。**expr 是 .djs 的第五种投影，回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用**（caveats 每枪必带）。'
-      + 'expand 三档（none/shallow/full，缺省 shallow）；outputs 按输出锥收窄（定点迭代：行 driven∈锥 kept、deps 并入，副作用行随同 cell 保）；表达式回包超 64KB＝TOO_LARGE 拒单带实测字节数（⛔ 截断冒充全表达式）——出路是 outputs 收窄。幂等只读。'
+    description: '吃 .djs 出 assign 链三件套：exprLines（每颗被驱动的 net 一行表达式——`n5 = n1 & n2` 款，行旁注 `  // cN:Type`；黑盒族内联短编号：DFF[cN](clk, d; extras 按端口表序)／无 clk＝DLATCH[cN](d)、FSM[cN](in, clk, arst) 三口恒全、Memory＝MEMRD[cN:rd0](addr; …)＋MEMWR[cN:wr0](data=…, addr=…; …) 无 LHS＋配置注 words/abits/bits、MUX[cN:selw](sel, rows)（selw=1 走三目 `sel ? in1 : in0`）、SEXT[cN: in>out]、SUB[cN: ct]、UNKNOWN[cN: Type]）＋cellMap（cN ↔ 真实 cell id/type/celltype/label——锥收窄下只收被引颗，cN 恒全模型序）＋omissions（dangling/multiDriver/undriven/unknownPorts/unconnectedOut 五计数，判据与 graph.drc 同源，全模型口径——outputs 收窄下仍报全局）。粒度＝整线向量（总线上逐位差异不分辨，逐位病走 graph.drc）；Memory 只报端口行与配置注（存储内容不吐出，看内容走画布 MemoryView）；Subcircuit 内联走 expand:full。**expr 是 .djs 的第五种投影，回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），别当全图读数用**（caveats 每枪必带）。'
+      + 'expand 三档（none/shallow/full，缺省 shallow）；outputs 按输出锥收窄（定点迭代：行 driven∈锥 kept、deps 并入，副作用行随同 cell 保）；表达式回包超 64KB＝TOO_LARGE 拒单带实测字节数（不截断冒充全表达式）——出路是 outputs 收窄。幂等只读。'
       + '内核＝shared/graphExpr.ts（模型层＝graph.read 同一颗 graphReadReply；桌面镜像＝protocol::graph_expr_reply）。黄金样例 lexicon_seq.djs（12 行）／lexicon_full.djs（43 行）。'
       + '拒单：expand/outputs 词表外＝BAD_ARGS 信封；读面三支（BAD_EXT/NOT_FOUND/PARSE_ERROR）＝ok:true verdict 支透传。',
     schema: {
@@ -1139,7 +1139,7 @@ export function registerDomainTools(): void {
   const patchCellChains = new Map<string, Promise<unknown>>();
   registerTool({
     id: 'circuits.patchCell', title: '画布属性级回写',
-    description: '改单颗器件行：set:{type?,constant?,label?,net?}（值全 string、只改现有字段 ⛔ 造新字段、type 禁 Wire、与 delete 互斥、空串规则 type/constant/net 非空·label 允许清空）或删行 delete:true（连带清 source/target 引用它的连线行——removedWires 如实报）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值——改前先读拿指纹）；patch 后文本帽 2MB 超帽 TOO_LARGE（⛔ 截断冒充写盘）。写盘走快照网可回退；unchanged（set 全键 from==to）＝跳写盘 snapshot:null。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支（graph 族读数形）；id 重复/现值非 string/连线行（isLink）＝BAD_REQUEST；查无 id＝NOT_FOUND；嵌图内层行第一期 ⛔ 直改。每枪一张 HITL 卡（审批拒＝盘原样）。'
+    description: '改单颗器件行：set:{type?,constant?,label?,net?}（值全 string、只改现有字段不造新字段、type 禁 Wire、与 delete 互斥、空串规则 type/constant/net 非空·label 允许清空）或删行 delete:true（连带清 source/target 引用它的连线行——removedWires 如实报）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值——改前先读拿指纹）；patch 后文本帽 2MB 超帽 TOO_LARGE（不截断冒充写盘）。写盘走快照网可回退；unchanged（set 全键 from==to）＝跳写盘 snapshot:null。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支（graph 族读数形）；id 重复/现值非 string/连线行（isLink）＝BAD_REQUEST；查无 id＝NOT_FOUND；嵌图内层行暂不支持 直改。每枪一张 HITL 卡（审批拒＝盘原样）。'
       + '内核＝shared/circuitsPatch.ts（桌面镜像＝protocol::circuits_patch_core）。'
       + '拒单：BAD_ARGS/NOT_FOUND/BAD_REQUEST/TOO_LARGE 信封；PARSE_ERROR＝ok:true verdict 支透传。',
     schema: {
@@ -1147,7 +1147,7 @@ export function registerDomainTools(): void {
       properties: {
         path: { type: 'string', description: '目标画布文档（根相对 .djs）' },
         id: { type: 'string', description: '目标 cell 的 id（graph.read 的 cells[].id 是真名表）' },
-        set: { type: 'object', description: '属性改写：{type?,constant?,label?,net?} 子集，值全 string；只改现有字段（⛔ 造新字段）；type 禁 Wire' },
+        set: { type: 'object', description: '属性改写：{type?,constant?,label?,net?} 子集，值全 string；只改现有字段（不造新字段）；type 禁 Wire' },
         delete: { type: 'boolean', description: 'true＝删这颗器件行（连带清 source/target 引用它的连线行，removedWires 如实报）' },
         expectedSha256: { type: 'string', description: '乐观锁：改前档的 sha256 hexdigest（失准＝BAD_ARGS 带实测值；改前先读拿指纹）' },
       },
@@ -1163,7 +1163,7 @@ export function registerDomainTools(): void {
       try {
         return await next;
       } finally {
-        if (patchCellChains.get(rel) === next) patchCellChains.delete(rel);   // 链尾才摘（⛔ 把别人的下一棒摘掉）
+        if (patchCellChains.get(rel) === next) patchCellChains.delete(rel);   // 链尾才摘（不把别人的下一棒摘掉）
       }
     },
   });
@@ -1184,9 +1184,9 @@ export function registerDomainTools(): void {
         return out.receipt;
       case 'reject':
         if (out.code === 'BAD_ARGS') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${out.message}`, '', 'id/set/delete/expectedSha256 的形状与词表见 sys.describeTool circuits.patchCell 的卡');
-        if (out.code === 'NOT_FOUND') throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${out.message}`, '', 'graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改');
+        if (out.code === 'NOT_FOUND') throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${out.message}`, '', 'graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持 直改');
         if (out.code === 'BAD_REQUEST') throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] ${out.message}`, '', '病档——先 graph.read 核对，修档走画布');
-        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${out.message}`, '', '先精简图（拆 Subcircuit 分层）；⛔ 截断冒充写盘');
+        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${out.message}`, '', '先精简图（拆 Subcircuit 分层）；不截断冒充写盘');
       case 'ok': {
         let snapshot: number | null = null;
         if (!out.receipt.unchanged) {
@@ -1270,7 +1270,7 @@ export function registerDomainTools(): void {
   };
   registerTool({
     id: 'circuits.editGraph', title: '画布整图编辑',
-    description: '.djs 顶层 cells 的结构手术批：ops 顺次落刀（addCell 只认 Input/Output/Constant/Clock 四类——组合逻辑门/时序件走 .v 编译链再 copyToSandbox）、removeCell 连带清引用它的连线行（removedWires 如实报）、addWire 口名/方向过 staticPorts/subcircuitPorts 名表（同口重复/自连环拒）、removeWire 按源靶口对找线（歧义多线＝病档拒）。任一 op 拒＝整批拒（⛔ 半截手术——receipt 不出、盘不动）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值）；edit 后文本帽 2MB 超帽 TOO_LARGE。写盘＝writeWithSnapshotFs 同一颗（快照网可回退）；改前正文存 .vv/undo-edit/<batchId>/<rel>（单槽台账——新枪顶旧枪），batchId 进回包（circuits.undoEdit 按号盖回）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支；嵌图内层行第一期 ⛔ 直动。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit）。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。'
+    description: '.djs 顶层 cells 的结构手术批：ops 顺次落刀（addCell 只认 Input/Output/Constant/Clock 四类——组合逻辑门/时序件走 .v 编译链再 copyToSandbox）、removeCell 连带清引用它的连线行（removedWires 如实报）、addWire 口名/方向过 staticPorts/subcircuitPorts 名表（同口重复/自连环拒）、removeWire 按源靶口对找线（歧义多线＝病档拒）。任一 op 拒＝整批拒（不半截手术——receipt 不出、盘不动）。乐观锁 expectedSha256（失准＝BAD_ARGS 带实测值）；edit 后文本帽 2MB 超帽 TOO_LARGE。写盘＝writeWithSnapshotFs 同一颗（快照网可回退）；改前正文存 .vv/undo-edit/<batchId>/<rel>（单槽台账——新枪顶旧枪），batchId 进回包（circuits.undoEdit 按号盖回）。病档拒单：坏 JSON/顶层无 cells 数组＝ok:true verdict 支；嵌图内层行暂不支持 直动。成功后臂层自动跑 bindings.audit 把未录/悬空计数随回执交（bindingsAudit）。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘原样）。'
       + '内核＝shared/circuitsEdit.ts（桌面镜像＝protocol::circuits_edit_core）。'
       + '拒单：BAD_ARGS/NOT_FOUND/BAD_REQUEST/TOO_LARGE 信封；PARSE_ERROR＝ok:true verdict 支透传。',
     schema: {
@@ -1315,9 +1315,9 @@ export function registerDomainTools(): void {
         return out.receipt;
       case 'reject':
         if (out.code === 'BAD_ARGS') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${out.message}`, '', 'ops 词表/乐观锁/口名表见 sys.describeTool circuits.editGraph 的卡');
-        if (out.code === 'NOT_FOUND') throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${out.message}`, '', 'graph.read 的 cells[].id 是真名表；嵌图内层行第一期 ⛔ 直改');
+        if (out.code === 'NOT_FOUND') throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${out.message}`, '', 'graph.read 的 cells[].id 是真名表；嵌图内层行暂不支持 直改');
         if (out.code === 'BAD_REQUEST') throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] ${out.message}`, '', '病档——先 graph.read 核对，修档走画布');
-        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${out.message}`, '', '先精简图（拆 Subcircuit 分层）；⛔ 截断冒充写盘');
+        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${out.message}`, '', '先精简图（拆 Subcircuit 分层）；不截断冒充写盘');
       case 'ok': {
         // 撤销台账先行：定号（盘上扫描 max+1，空则 1）→ 新枪顶旧枪（清树）→ 改前原字节进包 →
         // 正文落笔。包写不成＝盘没动整单照崩——半截包＝撤销读到截断的「改前」正文 ⛔
@@ -1389,7 +1389,7 @@ export function registerDomainTools(): void {
     schema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: '裸名（⛔ 带 user. 前缀——注册处拼）；与 manifest.name 一致' },
+        name: { type: 'string', description: '裸名（不带 user. 前缀——注册处拼）；与 manifest.name 一致' },
         script: { type: 'string', description: '脚本全文：export function run(input, api) 一颗入口（同步语义）' },
         manifest: { type: 'object', description: 'tool.json 内容（六必填：name/title/version/inputSchema/returns/selfTest）' },
         ephemeral: { type: 'boolean', description: 'true＝只活本会话；缺省＝落盘 .vv/tools/（工程级）' },
@@ -1411,7 +1411,7 @@ export function registerDomainTools(): void {
 
   registerTool({
     id: 'user.runTool', title: '跑自建分析工具',
-    description: '跑一颗已装的 user.* 工具：{tool:"user.<name>", params?, graphPath?}。params 过 manifest.inputSchema（缺必填/类型不合＝BAD_ARGS 带键名）；graphPath＝要分析的 .djs（臂层预读＋graph.read 折成图注入 input.graph——⛔ 隐式上下文，要图就显式给）。沙箱同步跑（5s/64KB 帽）。回包 {ok, tool, version, result, basis:{graphPath, graphSha256, scriptSha256}}（graphSha256＝盘上 .djs 实算，不带 graphPath＝null）。幂等只读（perm=read 永久——自建工具没有写面）。'
+    description: '跑一颗已装的 user.* 工具：{tool:"user.<name>", params?, graphPath?}。params 过 manifest.inputSchema（缺必填/类型不合＝BAD_ARGS 带键名）；graphPath＝要分析的 .djs（臂层预读＋graph.read 折成图注入 input.graph——不隐式上下文，要图就显式给）。沙箱同步跑（5s/64KB 帽）。回包 {ok, tool, version, result, basis:{graphPath, graphSha256, scriptSha256}}（graphSha256＝盘上 .djs 实算，不带 graphPath＝null）。幂等只读（perm=read 永久——自建工具没有写面）。'
       + '拒单：未装/已卸载＝NOT_REGISTERED（hint 指 user.installTool）；params 不合＝BAD_ARGS；沙箱故障族＝USER_TOOL_FAULT/TOOL_TIMEOUT/TOO_LARGE。',
     schema: {
       type: 'object',
@@ -1455,7 +1455,7 @@ export function registerDomainTools(): void {
 
   registerTool({
     id: 'user.listTools', title: '列自建分析工具',
-    description: '列当前在册的 user.* 自建工具：name/title/version/versions（会话级只留当前版，§8.4）/installedAt/source/scriptSha256，逐颗带 origin:\'user\'，回包 scope:\'user-registry\'（与 sys.listTools 的 userRegistry 段同一颗源——⛔ 混进内置面的 tools/total，smoke 名册钉的是内置面原位）。幂等只读。'
+    description: '列当前在册的 user.* 自建工具：name/title/version/versions（会话级只留当前版，§8.4）/installedAt/source/scriptSha256，逐颗带 origin:\'user\'，回包 scope:\'user-registry\'（与 sys.listTools 的 userRegistry 段同一颗源——不混进内置面的 tools/total，smoke 名册钉的是内置面原位）。幂等只读。'
       + '拒单：无（空册＝空数组如实交）。',
     schema: { type: 'object', properties: {} },
     handler: async () => ({ ok: true, tools: listUserTools(), scope: 'user-registry' }),
@@ -1463,7 +1463,7 @@ export function registerDomainTools(): void {
 
   registerTool({
     id: 'user.rollbackTool', title: '回滚自建分析工具（指针动作）',
-    description: '把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——⛔ 静默落到随便哪版）。**免审批**：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。工程级＝改写盘上 current 并把目标版换装进册（跑的即回滚版）；会话级只留当前版（§8.4）⇒ to＝当前版＝幂等 ok、其余一律 NOT_FOUND。'
+    description: '把 user.<name> 的 current 指针拨回 to 版（必须在 versions 表内，否则 NOT_FOUND 带在册版本表——不会静默落到随便哪版）。**免审批**：回到的是人已在安装卡看过的那份（scriptSha256 账上有，USER_TOOLS §4.4）。指针动作零文件改动、幂等。工程级＝改写盘上 current 并把目标版换装进册（跑的即回滚版）；会话级只留当前版（§8.4）⇒ to＝当前版＝幂等 ok、其余一律 NOT_FOUND。'
       + '拒单：未装＝NOT_REGISTERED（hint 指 user.listTools）；to 不在表＝NOT_FOUND。',
     schema: {
       type: 'object',
@@ -1543,7 +1543,7 @@ export function registerDomainTools(): void {
       let out: Record<string, unknown> = { entry: rel, root: rel, depthCap: capD, total: nodes.length, truncated, nodes };
       // R238／#170：那顶"64KB"帽按**标签的单位**量（旧形 `JSON.stringify().length`＝UTF-16 位，中文链名实际放过 ~192KB）；
       // 二分找到的那颗形状＝**带 note／truncated 交回的那一份**（旧形量的是不带 note 的＝交回的比帽大一点）。
-      const noteFor = (n: number): string => `nodes 已按 64KB 帽截到 ${n} 颗（total＝全量 ${nodes.length}——⛔ 把截断当全貌）`;
+      const noteFor = (n: number): string => `nodes 已按 64KB 帽截到 ${n} 颗（total＝全量 ${nodes.length}——不把截断当全貌）`;
       const shaped = (n: number): Record<string, unknown> => ({ ...out, nodes: nodes.slice(0, n), truncated: true, note: noteFor(n) });
       if (jsonUtf8Bytes(shaped(nodes.length)) > 65536) {
         let lo = 0; let hi = nodes.length;
@@ -1726,15 +1726,15 @@ registerTool({
 
   registerTool({
     id: 'project.doctor', title: '工程语义体检（内核聚合）',
-    description: 'L5：一枪回答"这份工程现在几处坏、各坏在哪、分别打哪颗修"——聚合层⛔ 第三把尺：'
+    description: 'L5：一枪回答"这份工程现在几处坏、各坏在哪、分别打哪颗修"——聚合层不第三把尺：'
       + 'missing＝collectInstanceHits 原样；unresolved＝各层表值经 readMetaAt+resolveLayerValue 折叠后现场核实（与 explain 终点同判据）；'
-      + 'tables＝盘上 .verilogviz.json 逐份 parse/形状判；closure＝closureOf（缺省吃最近编译单 entry）；probe＝D1 闸前预演（⛔ 执行）。'
+      + 'tables＝盘上 .verilogviz.json 逐份 parse/形状判；closure＝closureOf（缺省吃最近编译单 entry）；probe＝D1 闸前预演（不执行）。'
       + 'verdicts 按 error→warn→info 排序；**info 级默认收拢，deep:true 显式展**（裁决 §8.3）。宿主预算 60、帽 128KB（truncated+total）。幂等只读。',
     schema: {
       type: 'object',
       properties: {
         dir: { type: 'string', description: '只体检这个目录子树（根相对；缺省全工程）' },
-        probe: { type: 'string', description: '顺带预演一颗工具的闸（名字=sys.listTools；⛔ 执行＝零副作用）' },
+        probe: { type: 'string', description: '顺带预演一颗工具的闸（名字=sys.listTools；不执行＝零副作用）' },
         deep: { type: 'boolean', description: 'true＝展开 info 级读数（默认只 error/warn）' },
       },
     },
@@ -1754,7 +1754,7 @@ registerTool({
       let djsScanned = 0;
       for (const name of dfiles) {
         if (djsScanned++ >= 300) break;
-        refuseLinkRead(root, name, 'project.doctor');   // X22：批扫读面（try 外——⛔ 让闸拒折成一条 parseError）
+        refuseLinkRead(root, name, 'project.doctor');   // X22：批扫读面（try 外——不让闸拒折成一条 parseError）
         try {
           const pj = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(root, ...name.split('/')))));
           if (!Array.isArray(pj?.cells)) parseErrors.push({ path: name, msg: '顶层没有 cells 数组', line: null });
@@ -1788,7 +1788,7 @@ registerTool({
         const unresolved: Array<{ key: string; value: string; why: string }> = [];
         for (const [k, v] of Object.entries(rec)) {                       // 生效值现场核实（文件在否/含不含该模块——explain 终点同款检查）
           const inst = k.includes('::') ? k.slice(k.lastIndexOf('::') + 2) : k;
-          refuseLinkRead(root, String(v), 'project.doctor');   // X22：绑定值现核读面（try 外——⛔ 折成「指向的文件不存在」）
+          refuseLinkRead(root, String(v), 'project.doctor');   // X22：绑定值现核读面（try 外——不能折成「指向的文件不存在」）
           try {
             const vu = vscode.Uri.joinPath(root, ...String(v).split('/'));
             const t = new TextDecoder().decode(await vscode.workspace.fs.readFile(vu));
@@ -1866,7 +1866,7 @@ registerTool({
       // note／truncated **先进形状再量**：量的就是交回的那一份（旧形量完不带 note 的才补＝交回的比帽大）。
       const shaped = (n: number): Record<string, any> => ({
         ...out, verdicts: allVerdicts.slice(0, n), truncated: true,
-        note: `verdicts 按 128KB 帽截到 ${n} 条（全量 ${out.total} 条——⛔ 当全貌；deep 与 dir 分批收敛）`,
+        note: `verdicts 按 128KB 帽截到 ${n} 条（全量 ${out.total} 条——别当全貌；deep 与 dir 分批收敛）`,
       });
       if (jsonUtf8Bytes(shaped(allVerdicts.length)) > 131072) {
         let lo = 0; let hi = allVerdicts.length;
@@ -1935,7 +1935,7 @@ registerTool({
       //   执行器折成 HANDLER_ERROR，把"你塞了颗 5MB 的"读成"工具内部故障"，归责反向）。
       if (st.size > SOURCE_READ_CAP_BYTES) {   // 2026-11-07 反向自证扫查收获：旧形这里是一颗**字面抄本**（主人一改它静默漂）
         throw new ToolError('TOO_LARGE',
-          `[API_TOO_LARGE] 文件过大（${st.size}B > 2MB）：⛔ 整读`, '',
+          `[API_TOO_LARGE] 文件过大（${st.size}B > 2MB）：不整读`, '',
           '按段/专用工具读：.v/.djs 语义看 res.parseFile（自带 256KB 帽截标），其余 res.listProject 定位后换小目标');
       }
       return { path: rel, size: st.size, content: new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)) };
@@ -1969,7 +1969,7 @@ registerTool({
     schema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: '查询串（字面量或 regex 开的正则；⛔ 空串）' },
+        query: { type: 'string', description: '查询串（字面量或 regex 开的正则；不空串）' },
         caseSensitive: { type: 'boolean', description: '大小写敏感（缺省 false）' },
         regex: { type: 'boolean', description: '按正则解（缺省 false＝字面量）' },
         wholeWord: { type: 'boolean', description: '全词匹配 \\b 包裹（缺省 false）' },
@@ -1986,7 +1986,7 @@ registerTool({
   /* ============ compile 族（只读分析；compileAndShow 的 UI 面仍在命令层） ============ */
 
   registerTool({
-    id: 'compile.closure', title: '依赖闭包', description: '.v 入口的编译依赖闭包（拓扑文件名单+顶层模块）。R152 绑定权威：未显式绑定的实例进 bindingErrors（配套 bindings.set 补录）。幂等只读；⛔ 文件内容（大）。',
+    id: 'compile.closure', title: '依赖闭包', description: '.v 入口的编译依赖闭包（拓扑文件名单+顶层模块）。R152 绑定权威：未显式绑定的实例进 bindingErrors（配套 bindings.set 补录）。幂等只读；不文件内容（大）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '入口 .v（根相对或 fsPath）' } }, required: ['uri'] },
     handler: async (ctx, a) => {
       const uri = argUri(a.uri, projectRoot(ctx));
@@ -1999,7 +1999,7 @@ registerTool({
         throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] compile.closure：入口在工程外（这颗只服务工程内源码——桌面 arg_uri_rel 同码同域）', '',
           '给工程内入口（res.listProject 列真名；fsPath 也须在工程内）；要分析工程外源码＝把它纳入工作区');
       }
-      refuseLinkRead(projectRoot(ctx), rel, 'compile.closure');   // X22：入口读面（S1 词法半边之后的 junction 半边）；闭包内层读链＝共享 choke point（两壳人面编译同无闸，⛔ 在工具面拦人的编译流）
+      refuseLinkRead(projectRoot(ctx), rel, 'compile.closure');   // X22：入口读面（S1 词法半边之后的 junction 半边）；闭包内层读链＝共享 choke point（两壳人面编译同无闸，不在工具面拦人的编译流）
       const job = await closureOf(ctx, uri);
       return { topModule: job.topModule, files: job.files.map((f) => f.name), bindingErrors: job.bindingErrors ?? [] };
     },
@@ -2008,7 +2008,7 @@ registerTool({
   /* ============ sys 族：discoverTools / readLogs / getStatus ============ */
 
   registerTool({
-    id: 'sys.listTools', title: '工具发现', description: '§15 discoverTools：全部上账工具的 id/标题/描述/参数 schema/契约属性。agent 必须以它为准，⛔ 靠经验猜签名。',
+    id: 'sys.listTools', title: '工具发现', description: '§15 discoverTools：全部上账工具的 id/标题/描述/参数 schema/契约属性。agent 必须以它为准，不能靠经验猜签名。',
     schema: { type: 'object', properties: {} },
     handler: async () => {
       const c = loadApiContract();
@@ -2017,8 +2017,8 @@ registerTool({
         return {
           id: tool.id, title: t(tool.title), description: t(tool.description), schema: publishedToolSchema(tool.id, tool.schema),   // i18n：元数据渲染层翻译（数据存中文）
           perm: ct?.perm, sideEffects: ct?.sideEffects, surfaces: ct?.surfaces,
-          requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since, returns: ct?.returns,   // R173②：回值形状给到 agent（⛔ 只长在文档里＝没人念的账）
-          timeoutMs: ct?.timeoutMs, maxConcurrent: ct?.maxConcurrent,   // R208（#121）：折后旋钮交给 agent——桥那侧超时分档/并发帽吃这颗（⛔ 只做 describeTool 弱暴露）
+          requiresApproval: !!ct?.requiresApproval, ref: ct?.ref, since: ct?.since, returns: ct?.returns,   // R173②：回值形状给到 agent（不能只长在文档里＝没人念的账）
+          timeoutMs: ct?.timeoutMs, maxConcurrent: ct?.maxConcurrent,   // R208（#121）：折后旋钮交给 agent——桥那侧超时分档/并发帽吃这颗（不能只做 describeTool 弱暴露）
           // 2026-11-07 块一：approvalWhen 在场＝本枪可能动态等人（工程外三档/降级警示卡）——桥的 30s
           // 默认窗盖不住人读卡的时间，标出来让 mcp-server.cjs 按审批窗等（桌面 tools_list_json 同标）。
           ...(tool.approvalWhen ? { dynamicApproval: true } : {}),
@@ -2069,7 +2069,7 @@ registerTool({
   registerTool({
     id: 'sys.ctxSnapshot', title: '宿主隐式态快照（如实转述）',
     description: 'L2「现场是什么」：活动编辑器/最后文本 uri/沙盒粘滞档/编译 Panel 与最近编译单/活画布清单/可见页签。'
-      + '专治 P3（隐式上下文劫持族）：agent ⛔ 猜"现在是谁"——一切写操作的目标仍须显式实参，这颗只供**看见**。全字段可 null，null 也是真话。',
+      + '专治 P3（隐式上下文劫持族）：agent 不会猜"现在是谁"——一切写操作的目标仍须显式实参，这颗只供**看见**。全字段可 null，null 也是真话。',
     schema: { type: 'object', properties: {} },
     handler: async (ctx) => {
       const ed = vscode.window.activeTextEditor;
@@ -2101,21 +2101,21 @@ registerTool({
     id: 'sys.readAudit', title: '读调用审计', description: '§14/§15 readLogs：读 `.vv/audit/trace-YYYY-MM-DD.jsonl`（带连字符，与 apiAudit 落盘那颗串逐字一致）最近 N 行（缺省 50，帽 200）；未开户=空账。幂等只读。',
     schema: {
       type: 'object',
-      properties: { date: { type: 'string', description: 'YYYY-MM-DD（缺省今天）。落盘名就是这颗串直接拼出来的，⛔ 另一种分隔——为免调用方猜，8 位纯数字（YYYYMMDD）也归一接受' }, limit: { type: 'number', description: '行数（缺省 50）' } },
+      properties: { date: { type: 'string', description: 'YYYY-MM-DD（缺省今天）。落盘名就是这颗串直接拼出来的，不另一种分隔——为免调用方猜，8 位纯数字（YYYYMMDD）也归一接受' }, limit: { type: 'number', description: '行数（缺省 50）' } },
     },
     handler: async (ctx, a) => readAuditDay(ctx, a.date, a.limit),
   });
 
   registerTool({
     id: 'sys.describeTool', title: '单颗工具深档（含闸门预演）',
-    description: '深度 D1：一颗工具的**全部真相**＝registry 卡（标题/描述/参数 schema）+ 契约卡（perm/sideEffects/surfaces/ref/审批/since）+ 闸前预演（这一枪会不会被①②③④哪道拦、缺哪颗必填、哪颗实参类型不合）+ 该工具最近的审计行（带 traceId）。⛔ 执行 handler＝零副作用。agent ⛔ 靠真打一枪来试签名。',
+    description: '深度 D1：一颗工具的**全部真相**＝registry 卡（标题/描述/参数 schema）+ 契约卡（perm/sideEffects/surfaces/ref/审批/since）+ 闸前预演（这一枪会不会被①②③④哪道拦、缺哪颗必填、哪颗实参类型不合）+ 该工具最近的审计行（带 traceId）。不执行 handler＝零副作用。agent 不靠真打一枪来试签名。',
     schema: {
       type: 'object',
       properties: {
-        tool: { type: 'string', description: '工具 id 逐字（`fs.rename`／`host.getConfig`…）；rpc 的 method 名⛔ 裸写，要带 `host.` 前缀' },
-        args: { type: 'object', description: '打算交的实参（只用于验必填在场与声明类型——#135 起与执行闸同尺；⛔ 落盘⛔ 执行）' },
+        tool: { type: 'string', description: '工具 id 逐字（`fs.rename`／`host.getConfig`…）；rpc 的 method 名不裸写，要带 `host.` 前缀' },
+        args: { type: 'object', description: '打算交的实参（只用于验必填在场与声明类型——#135 起与执行闸同尺；不落盘不执行）' },
         surface: { type: 'string', enum: ['ui', 'rpc', 'mcp', 'cli'], description: '按哪条端点判闸②（缺省＝调用方自己那条）。诊断工具挂在所有端点上，所以从 agent 线问"画布那条线通不通"是正当问题' },
-        subject: { type: 'string', description: '按哪个身份判闸③（缺省＝调用方自己）。⛔ 绕闸通道：只回一份判断，⛔ 执行' },
+        subject: { type: 'string', description: '按哪个身份判闸③（缺省＝调用方自己）。不绕闸通道：只回一份判断，不执行' },
       },
       required: ['tool'],
     },
@@ -2146,7 +2146,7 @@ registerTool({
 
   registerTool({
     id: 'sys.selfCheck', title: '调用层自检（agent 进门第一枪）',
-    description: '深度 D2：一枪回答"这套 API 现在能不能用、哪道闸在拦、拦了去哪查"——生效契约规模与调用面开关、registry∧契约**双向**漂移、工程覆盖 `.vv/api.json` 载入结果与被拒原因、授权档案在不在跑及其告警、审计通道三张脸（未开户/仍在缓冲/日文件为空）＋当日 verdict 统计与最近拒单（含 traceId）。可选 `probe` 顺带预演一颗工具。⛔ 任何写操作。',
+    description: '深度 D2：一枪回答"这套 API 现在能不能用、哪道闸在拦、拦了去哪查"——生效契约规模与调用面开关、registry∧契约**双向**漂移、工程覆盖 `.vv/api.json` 载入结果与被拒原因、授权档案在不在跑及其告警、审计通道三张脸（未开户/仍在缓冲/日文件为空）＋当日 verdict 统计与最近拒单（含 traceId）。可选 `probe` 顺带预演一颗工具。不任何写操作。',
     schema: {
       type: 'object',
       properties: {
@@ -2180,7 +2180,7 @@ registerTool({
       const override = apiOverrideSnapshot();
       const grants = grantsSnapshot();
       const ch = await auditChannelState(ctx);
-      const day = await readAuditFile(ctx, auditDay());   // 统计吃整档（⛔ 走 agent 那颗 200 行帽）
+      const day = await readAuditFile(ctx, auditDay());   // 统计吃整档（不走 agent 那颗 200 行帽）
       const byVerdict: Record<string, number> = {};
       // R184：日档里那颗 `audit.roll` 是**记账行**（滚动标记），⛔ 混进"这次调用结果"的统计，
       // 也⛔ 出现在"最近拒单"里——它既⛔ 一次调用，也不属于 verdict 那七值。
@@ -2189,18 +2189,18 @@ registerTool({
       const denials = calls.filter((l) => l && l.verdict && l.verdict !== 'auto' && l.verdict !== 'approved').slice(-5)
         .map((l) => ({ ts: l.ts, ref: l.ref, verdict: l.verdict, subject: l.subject, channel: l.channel, note: l.note, traceId: l.traceId }));
       const findings = [
-        ...drift.registeredOffContract.map((i) => `registry 有 handler 而契约⛔ 上账：${i}（闸①会以 not-registered 拒这颗）`),
+        ...drift.registeredOffContract.map((i) => `registry 有 handler 而契约不上账：${i}（闸①会以 not-registered 拒这颗）`),
         ...override.rejects.map((r) => `工程 .vv/api.json：${r}`),
         ...grants.notes.map((n) => `授权档案 .vv/api.grants.json：${n}`),
         // R434／#204：在场而读不动＝第三种下落，⛔ 再折成"没那份档"。自检必须替用户喊出"这轮你写的⛔ 生效"。
-        ...(override.readError ? [`工程 .vv/api.json 读不出来（${override.readError}）＝这一枪按默认账走：工程写下的收窄⛔ 生效`] : []),
-        ...(grants.readError ? [`授权档案 .vv/api.grants.json 读不出来（${grants.readError}）＝这一枪当作没有档案闸：工程写下的授权⛔ 生效`] : []),
-        ...(!ch.ready ? ['审计通道未开户（工程⛔ `.vv/`）＝调用不留账，事后无从查证'] : []),
+        ...(override.readError ? [`工程 .vv/api.json 读不出来（${override.readError}）＝这一枪按默认账走：工程写下的收窄不会生效`] : []),
+        ...(grants.readError ? [`授权档案 .vv/api.grants.json 读不出来（${grants.readError}）＝这一枪当作没有档案闸：工程写下的授权不会生效`] : []),
+        ...(!ch.ready ? ['审计通道未开户（工程不`.vv/`）＝调用不留账，事后无从查证'] : []),
         // Workspace Trust（2026-11-08 hunt）：D2 自检是 agent 的「哪道闸在拦」第一枪——受限模式下写面/
         // 执行面被拦这件事必须在这里先说（⛔ 真打一枪撞 BAD_REQUEST 才知道）；桌面无此概念＝扩展壳特有维（在册）。
         ...(!vscode.workspace.isTrusted ? ['工作区未受信任（受限模式）＝写面与执行面拦下（只读面照常；信任此工作区后重试，或先打 sys.describeTool 预演）'] : []),
         ...(ch.pending ? [`审计缓冲中 ${ch.pending} 行未落盘（催一下：verilogViz.auditFlush）`] : []),
-        ...(ch.lost ? [`审计丢账 ${ch.lost} 行（最近一次：${ch.lastError ?? '日档滚动超帽，最旧的一些行已被裁掉'}）＝账上少了⛔ 等于没发生过`] : []),
+        ...(ch.lost ? [`审计丢账 ${ch.lost} 行（最近一次：${ch.lastError ?? '日档滚动超帽，最旧的一些行已被裁掉'}）＝账上少了不等于没发生过`] : []),
       ];
       const probe = a.probe && typeof a.probe === 'object' ? a.probe as { tool?: string; args?: Record<string, unknown>; surface?: string; subject?: string } : undefined;
       return {

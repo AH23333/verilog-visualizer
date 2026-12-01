@@ -17,7 +17,7 @@
 import * as vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { validateManifest, scanForbidden, shapeMatch, UserToolReject } from '../../shared/userTools';
-import { utf8Bytes } from '../../shared/utf8Len';   // 量长只许这一颗主人（byteUnits ②：⛔ 第二份 Buffer.byteLength 抄本）
+import { utf8Bytes } from '../../shared/utf8Len';   // 量长只许这一颗主人（byteUnits ②：不能第二份 Buffer.byteLength 抄本）
 
 /** 会话级注册表（窗口关即无——工程级那批由 loadProjectTools 启动时装回）。 */
 export interface UserToolEntry {
@@ -39,7 +39,7 @@ const REGISTRY = new Map<string, UserToolEntry>();
 /** 名册变动通知点（树视图刷新挂这——装/卸/回滚/装载后各发一发；刷新炸⛔ 掀翻安装本体）。 */
 let onRegistryChange: (() => void) | null = null;
 export function setUserToolsChangeListener(fn: (() => void) | null): void { onRegistryChange = fn; }
-const notify = () => { try { onRegistryChange?.(); } catch { /* 视图另条线——刷新失败⛔ 落进安装路径 */ } };
+const notify = () => { try { onRegistryChange?.(); } catch { /* 视图另条线——刷新失败不落进安装路径 */ } };
 
 /** 输出帽（§3：>64KB＝TOO_LARGE）。 */
 export const USER_TOOL_OUT_CAP = 65536;
@@ -152,7 +152,7 @@ export function sandboxRun(script: string, input: unknown, api: unknown): unknow
   try { text = JSON.stringify(out); } catch (e) {
     throw new UserToolFault('USER_TOOL_FAULT', `输出不可 JSON 化（环/函数/BigInt）：${String((e as Error)?.message ?? e).slice(0, 160)}`);
   }
-  if (text === undefined) return null;   // run 没返回⇒null（如实——⛔ 编一颗 {})
+  if (text === undefined) return null;   // run 没返回⇒null（如实——不会编一颗 {})
   if (utf8Bytes(text) > USER_TOOL_OUT_CAP) {
     throw new UserToolFault('TOO_LARGE', `输出 ${utf8Bytes(text)}B 超 64KB 帽——收窄再交`);
   }
@@ -189,7 +189,7 @@ function runSelfTest(script: string, manifest: ReturnType<typeof validateManifes
 function alreadyExists(name: string, version: string, sameSha: boolean): UserToolFault {
   return sameSha
     ? new UserToolFault('ALREADY_EXISTS', `user.${name}@${version} 已在册（同一颗脚本——幂等拒；要换内容请 bump 版本号）`)
-    : new UserToolFault('ALREADY_EXISTS', `user.${name}@${version} 已在册而**脚本内容不同**（sha256 分家）——内容变必 bump 版本号（⛔ 同名同号两份内容；要先摘就 user.uninstallTool）`);
+    : new UserToolFault('ALREADY_EXISTS', `user.${name}@${version} 已在册而**脚本内容不同**（sha256 分家）——内容变必 bump 版本号（不同名同号两份内容；要先摘就 user.uninstallTool）`);
 }
 
 /** args 闸序前半（§4.1）：manifest 校验 → args.name 一致 → 禁词扫描。撞版校验与 selfTest 归两条后路。 */

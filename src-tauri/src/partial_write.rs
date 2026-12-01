@@ -116,7 +116,7 @@ mod tests {
         assert_eq!(
             with_sentence("导入失败: permission denied".into(), 4, &[]),
             "导入失败: permission denied",
-            "compose 那支空事实时⛔ 在句首挂个孤零零的分隔号"
+            "compose 那支空事实时不在句首挂个孤零零的分隔号"
         );
         let s = sentence(1, &vec!["x.djs".to_string(), "y.djs".to_string()]);
         assert!(s.starts_with("已落成 2/2 颗"), "⛔ 交出「2/1 颗」：{}", s);

@@ -130,7 +130,7 @@ export async function broadcastWriteReview(review: WriteReview): Promise<void> {
 }
 
 /* R344（用户硬尺②）：`broadcastAgentEvent`（agent 子进程流事件 → 画布）随扩展侧 agent 运行时整颗摘除——
-   扩展壳⛔ 自带 AI 交流框，agent 事件流只在桌面壳有主人（`agent.rs` 自己推 op:'agent'）。 */
+   扩展壳不自带 AI 交流框，agent 事件流只在桌面壳有主人（`agent.rs` 自己推 op:'agent'）。 */
 
 /* ============ 六颗能力 ============ */
 
@@ -185,7 +185,7 @@ const shapeOf = (v: unknown): string =>
 function needArray(args: Record<string, unknown>, key: string, method: string): unknown[] {
   const v = args[key];
   if (v === undefined) {
-    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 缺 ${key}（数组；这批一颗都没有就显式交 []，⛔ 凭空缺着）`, '', `${method} 是写面：⛔ 回 ok 而一张也没落`);
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 缺 ${key}（数组；这批一颗都没有就显式交 []，不凭空缺着）`, '', `${method} 是写面：不回 ok 而一张也没落`);
   }
   if (!Array.isArray(v)) {
     throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要数组，交来${shapeOf(v)}`, '', '载荷＝一批对象，逐颗带 name 与 content');
@@ -197,10 +197,10 @@ function needArray(args: Record<string, unknown>, key: string, method: string): 
 function needStr(o: Record<string, unknown>, key: string, method: string): string {
   const v = o[key];
   if (v === undefined) {
-    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 缺 ${key}（真要一串空的就显式交 ""，⛔ 凭空缺着）`, '', '缺正文＝这一张⛔ 落，⛔ 写空档冒充成功');
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 缺 ${key}（真要一串空的就显式交 ""，不凭空缺着）`, '', '缺正文＝这一张不落，不能写空档冒充成功');
   }
   if (typeof v !== 'string') {
-    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要字符串，交来${shapeOf(v)}`, '', '正文与名字都⛔ 是数字或对象');
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要字符串，交来${shapeOf(v)}`, '', '正文与名字都不是数字或对象');
   }
   return v;
 }
@@ -210,7 +210,7 @@ function optStr(o: Record<string, unknown>, key: string, method: string, def: st
   const v = o[key];
   if (v === undefined) return def;
   if (typeof v !== 'string') {
-    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要字符串，交来${shapeOf(v)}`, '', '正文与名字都⛔ 是数字或对象');
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${method} 的 ${key} 要字符串，交来${shapeOf(v)}`, '', '正文与名字都不是数字或对象');
   }
   return v;
 }
@@ -271,7 +271,7 @@ async function projectSettingsTable(context: vscode.ExtensionContext): Promise<{
   const uri = vscode.Uri.joinPath(projectRoot(context), '.vscode', 'settings.json');
   let text: string;
   try { text = new TextDecoder().decode(await then(vscode.workspace.fs.readFile(uri))); }
-  catch { return { table: {}, error: null }; }                       // 没那份档＝用户真的一个字没写，⛔ 欠一句"读不成"
+  catch { return { table: {}, error: null }; }                       // 没那份档＝用户真的一个字没写，不能欠一句"读不成"
   const got = parseJsonc(text);
   if (!got.ok) return { table: {}, error: got.why === 'syntax' ? got.message : null };
   const v = got.value;
@@ -296,14 +296,14 @@ async function updateConfigBody(context: vscode.ExtensionContext, args: any, cal
   // 这格形状在臂里验（桌面 `update_config_at` 同一句）；旧形这里漏验 ⇒ 空串溜进名册查询回 NOT_FOUND
   // ＝两壳同一发两种拒（ BAD_ARGS ⇄ NOT_FOUND ），码就分家了。
   if (!key) {
-    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${face}：key ⛔ 是空串（必填空串也算在场，形状在这里验）`, '',
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${face}：key 不是空串（必填空串也算在场，形状在这里验）`, '',
       'key 要名册内那颗键的真名（getConfig 交回的那批）——空串既不是键名也不是恢复默认的手势');
   }
   const verdict = validateVVWrite(key, args.value);
   if (!verdict.ok) {
     if (verdict.why === 'unknown') {
-      throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${face}：没这颗键（${key}）——名册（现 ${VV_WRITEABLE.length} 颗）外的名字⛔ 写`, '',
-        '名册外的名字⛔ 写：getConfig 交回的键名照抄一颗；这一发没写任何东西');
+      throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] ${face}：没这颗键（${key}）——名册（现 ${VV_WRITEABLE.length} 颗）外的名字不能写`, '',
+        '名册外的名字不能写：getConfig 交回的键名照抄一颗；这一发没写任何东西');
     }
     throw new ToolError('VALUE_REJECTED', `[API_VALUE_REJECTED] ${face}：${key} 没写成（${verdict.why}）`, '',
       '按错误消息里那档（类型／上下限／名单）改值再写——值没落盘');
@@ -369,11 +369,11 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       // 在分脸之前）：缺键/非字符串＝BAD_ARGS；在场就必须是**标准 padded 形**（字母数字+/、长度 4 的
       // 倍数、尾部 = 补齐；空串合法＝显式交 "" 写 0 字节档，桌面同牙）。
       if (typeof args.base64 !== 'string') {
-        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] saveExportFile 缺 base64（真要写一份空档就显式交 ""，⛔ 凭空缺着）', '',
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] saveExportFile 缺 base64（真要写一份空档就显式交 ""，不凭空缺着）', '',
           '载荷＝标准 padded base64（桌面 export_args 同判）');
       }
       if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(args.base64)) {
-        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] saveExportFile：base64 不是合法的 padded standard 形（非法字符/截断/缺 padding）——桌面壳 STANDARD 解码同牙拒；⛔ 旧形跳过非法字符把坏载荷静默折成半截档还报成功', '',
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] saveExportFile：base64 不是合法的 padded standard 形（非法字符/截断/缺 padding）——桌面壳 STANDARD 解码同牙拒；不旧形跳过非法字符把坏载荷静默折成半截档还报成功', '',
           '载荷＝标准 base64：字母数字+/ 与尾部 =，长度 4 的倍数（桌面 export_args 同判）');
       }
       const bytes = Uint8Array.from(Buffer.from(args.base64, 'base64'));
@@ -393,12 +393,12 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         refuseExcludedDirsRel(safe, 'saveExportFile', '写', false);
         if (bytes.byteLength > TEXT_WRITE_CAP) {
           throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] saveExportFile：载荷 ${bytes.byteLength}B 超 2MB 写帽（fs 写族同一颗 TEXT_WRITE_CAP）`, '',
-            '分片导出或先精简；免卡通道⛔ 巨型载荷');
+            '分片导出或先精简；免卡通道不巨型载荷');
         }
         const esc = detectLinkEscape(root.fsPath, vscode.Uri.joinPath(root, ...safe.split('/')).fsPath);
         if (esc.escaped) {
           throw new ToolError('BAD_REQUEST', escapeWhy('saveExportFile', esc), '',
-            '落点经链接出工程＝⛔ 写；改用工程内真目录，或先把链接从工程里移除');
+            '落点经链接出工程＝不能写；改用工程内真目录，或先把链接从工程里移除');
         }
         const finalName = await uniqueName(root, safe);
         const segs = finalName.split('/');
@@ -580,10 +580,10 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
         for (const [celltype, boundKey] of Object.entries(it.bindings || {})) {
           if ((celltype.match(/::/g) ?? []).length > 1) {
             malformed.push(`${mine} 的「${celltype}」`);
-            continue;                                                             // ⛔ 落一颗读侧永远解不开的多段键
+            continue;                                                             // 不能落一颗读侧永远解不开的多段键
           }
           const target = keyToWritten.get(String(boundKey));
-          if (!target) { dangling.push(`${mine} 的「${celltype}」`); continue; }   // ⛔ 落一条永远解不开的悬空绑定
+          if (!target) { dangling.push(`${mine} 的「${celltype}」`); continue; }   // 不能落一条永远解不开的悬空绑定
           // R158（协议 §5 v0.4）：旧档的 partBindings 是**那颗文档**的绑定——产前缀键（宿主段相对本层），
           // ⛔ 裸键＝把单文档的旧关系升成目录链全局规则（两域同名串味的写侧族）。部件身份那条（上）留裸：它本就是全局实现身份。
           const base = mine.split('/').pop()!;
@@ -689,7 +689,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
       catch { throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] 源码不存在: ${rel}`, '', '文件可能在上一轮请求后被改名或删掉；重新选一次源'); }
       // 帽：正文当 JSON 字符串进 webview，一顶大档会冻住画布而画布报不出原因（数字与 Rust 同一颗，闸⑩钉）
       if (size > SOURCE_READ_CAP_BYTES) {
-        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${rel} 有 ${size} 字节，超过宿主文件桥上限 ${SOURCE_READ_CAP_BYTES} 字节`, '', '这颗大概⛔ 是电路源码；确认是不是指错了文件');
+        throw new ToolError('TOO_LARGE', `[API_TOO_LARGE] ${rel} 有 ${size} 字节，超过宿主文件桥上限 ${SOURCE_READ_CAP_BYTES} 字节`, '', '这颗大概不是电路源码；确认是不是指错了文件');
       }
       const bytes = await then(vscode.workspace.fs.readFile(uri));
       return { name: rel, content: new TextDecoder().decode(bytes) };
@@ -780,7 +780,7 @@ async function dispatchCore(context: vscode.ExtensionContext, method: string, ar
 
     default:
       // 走到这里＝名册上有这颗而 switch 漏了一体（迁移时的真 bug 形状）。喊得响过"静默返回 undefined"。
-      throw new Error(`[API_NOT_REGISTERED] ${method} 在 RPC_METHODS 名册上而 dispatchCore ⛔ 这一体（名册与实现漂移）`);
+      throw new Error(`[API_NOT_REGISTERED] ${method} 在 RPC_METHODS 名册上而 dispatchCore 不这一体（名册与实现漂移）`);
   }
 }
 
@@ -809,7 +809,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
     schema: {
       type: 'object',
       properties: {
-        base64: { type: 'string', description: '要写出去的字节（base64；消息过 JSON 通道 ⇒ ⛔ 直接交 Uint8Array）' },
+        base64: { type: 'string', description: '要写出去的字节（base64；消息过 JSON 通道 ⇒ 不直接交 Uint8Array）' },
         defaultName: { type: 'string', description: '默认文件名（决定另存对话框的扩展名过滤器）' },
         mime: { type: 'string', description: '调用方语义标注（当前仅用于日志/文档）' },
       },
@@ -823,7 +823,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
       properties: {
         items: {
           type: 'array',
-          description: '一条 = 一行 Problems；line=null 表示给不出行（⛔ 冒充第 1 行）',
+          description: '一条 = 一行 Problems；line=null 表示给不出行（不冒充第 1 行）',
           items: {
             type: 'object',
             properties: {
@@ -850,7 +850,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
           description: '第 0 颗 = 主电路；其余为子部件（逐颗落 `<name>.djs` 并写所在目录绑定表）',
           items: {
             type: 'object',
-            properties: { name: { type: 'string', description: '`folder/name`，⛔ 带 .djs 后缀（宿主统一补）' }, content: { type: 'string', description: '画布序列化串 {cells:[…]}' } },
+            properties: { name: { type: 'string', description: '`folder/name`，不带 .djs 后缀（宿主统一补）' }, content: { type: 'string', description: '画布序列化串 {cells:[…]}' } },
           },
         },
       },
@@ -871,7 +871,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
               content: { type: 'string' },
               key: { type: 'string', description: '旧档批内 id——只当这批的连接键用' },
               role: { type: 'string', enum: ['part'], description: '这颗是可编辑部件' },
-              bindings: { type: 'object', description: 'celltype → 同批里那颗部件的旧 id（⛔ 名字：重名/消毒会连错档）' },
+              bindings: { type: 'object', description: 'celltype → 同批里那颗部件的旧 id（不名字：重名/消毒会连错档）' },
             },
           },
         },
@@ -888,7 +888,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
       type: 'object',
       properties: {
         docName: { type: 'string', description: '根相对文档路径；表落在它的目录层' },
-        bindings: { type: 'object', description: '只覆写**本文档**的条目（v0.4：别档前缀键⛔ 落本表、手编条目一颗不碰；本档一律产前缀键）' },
+        bindings: { type: 'object', description: '只覆写**本文档**的条目（v0.4：别档前缀键不落本表、手编条目一颗不碰；本档一律产前缀键）' },
       },
     },
   },
@@ -929,8 +929,8 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
     schema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: '根相对目标名（工程内；.djs/.verilogviz.json/.vv/⛔ 射程——画布与绑定表有各自的保存路）' },
-        content: { type: 'string', description: '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）' },
+        path: { type: 'string', description: '根相对目标名（工程内；.djs/.verilogviz.json/.vv/不射程——画布与绑定表有各自的保存路）' },
+        content: { type: 'string', description: '整段新正文（覆写式；这颗工具不diff／补丁语义）' },
         overwrite: { type: 'boolean', description: '（2026-11-04 松绑后已无闸）覆写自动留版可回退；传不传都行' },
       },
       required: ['path', 'content'],
@@ -942,7 +942,7 @@ export const RPC_SCHEMAS: Record<RpcMethod, { title: string; schema: ToolSchema 
     title: '列这一档留过的版本（回退网消费端）',
     schema: {
       type: 'object',
-      properties: { path: { type: 'string', description: '根相对档名（工程内；⛔ 绝对／盘符／`..`）' } },
+      properties: { path: { type: 'string', description: '根相对档名（工程内；不绝对／盘符／`..`）' } },
       required: ['path'],
     },
   },
@@ -1014,7 +1014,7 @@ export function registerRpcTools(): void {
     registerTool({
       id: 'host.setConfig',
       title: '改宿主配置（agent 面）',
-      description: 'R505（#193·A6 设置写）agent 侧的设置写通道：实参与 host.updateConfig 同形（key＝写面名册内的相对名＋value），写前同一颗名册验——名册外＝NOT_FOUND、类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why、key 空串＝BAD_ARGS；写靶同一家＝工程 .vscode/settings.json（桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM ⛔ 被抹，坏档拒写⛔ 覆盖），写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）。⚠ 为什么不直接给 host.updateConfig 翻 mcp 面：这颗的 rpc 线是 SettingsPanel／设置页的人面通道，而扩展壳 rpc 线与 mcp 线同过审批闸（requiresApproval 翻上去＝人被自己的设置页拦住）——所以 agent 侧单开这颗：requiresApproval＝true，每枪过 HITL 审批卡（事实形＝改哪颗键成什么值，审批事实第 12 颗），点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。',
+      description: 'R505（#193·A6 设置写）agent 侧的设置写通道：实参与 host.updateConfig 同形（key＝写面名册内的相对名＋value），写前同一颗名册验——名册外＝NOT_FOUND、类型/名单/上下限不合＝VALUE_REJECTED 拒单带 why、key 空串＝BAD_ARGS；写靶同一家＝工程 .vscode/settings.json（桌面臂 JSONC 保形就地编辑——注释/尾逗号/BOM 不被抹，坏档拒写不会覆盖），写完活画布收 configChanged 推送，回包＝新鲜 getConfig 同形（一次往返连刷新都带上）。⚠ 为什么不直接给 host.updateConfig 翻 mcp 面：这颗的 rpc 线是 SettingsPanel／设置页的人面通道，而扩展壳 rpc 线与 mcp 线同过审批闸（requiresApproval 翻上去＝人被自己的设置页拦住）——所以 agent 侧单开这颗：requiresApproval＝true，每枪过 HITL 审批卡（事实形＝改哪颗键成什么值，审批事实第 12 颗），点头才落盘。幂等写面，只落 mcp 端点（rpc 面的人面走 host.updateConfig，免卡）。',
       schema: {
         type: 'object',
         properties: {

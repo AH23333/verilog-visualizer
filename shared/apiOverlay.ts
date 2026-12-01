@@ -132,7 +132,7 @@ export function foldApiOverlay(defaults: VVApiContract, raw: string | null | und
   const rejects: string[] = [];
   for (const k of Object.keys(proj ?? {})) {
     if (!OVERLAY_TOP_KEYS.includes(k)) {
-      rejects.push(`忽略（⛔ 整份拒绝）：顶层字段「${k}」本层⛔ 认得，可写的只有 ${OVERLAY_TOP_KEYS.join('/')}`);
+      rejects.push(`忽略（不会整份拒绝）：顶层字段「${k}」本层不认识，可写的只有 ${OVERLAY_TOP_KEYS.join('/')}`);
     }
   }
   // R200／#144：工程**声称**的契约版本比内置那棵新 ⇒ 点名一句，而档**照折**（工程显式关掉的端点⛔ 因此复活）。
@@ -140,7 +140,7 @@ export function foldApiOverlay(defaults: VVApiContract, raw: string | null | und
   const claimedVersion = typeof proj.apiVersion === 'string' ? proj.apiVersion : '';
   const baselineVersion = typeof defaults.apiVersion === 'string' ? defaults.apiVersion : '';
   if (claimedVersion && isVersionNewer(claimedVersion, baselineVersion)) {
-    rejects.push(`契约版本比本程序新（工程 ${claimedVersion} > 内置 ${baselineVersion}）：这轮照它的收窄走，但本程序⛔ 认得它声称的新能力`);
+    rejects.push(`契约版本比本程序新（工程 ${claimedVersion} > 内置 ${baselineVersion}）：这轮照它的收窄走，但本程序不认识它声称的新能力`);
   }
 
   const projTools = (proj.tools ?? {}) as Record<string, Partial<VVApiToolDef> & Record<string, unknown>>;
@@ -159,7 +159,7 @@ export function foldApiOverlay(defaults: VVApiContract, raw: string | null | und
     }
     const unknown = Object.keys(t).filter((k) => !OVERLAY_ENTRY_KEYS.includes(k));
     if (unknown.length) {
-      rejects.push(`忽略（⛔ 整份拒绝）：${id} 的字段 ${unknown.join(', ')} 本层⛔ 认得，可写的只有 ${OVERLAY_ENTRY_KEYS.join('/')}`);
+      rejects.push(`忽略（不会整份拒绝）：${id} 的字段 ${unknown.join(', ')} 本层不认识，可写的只有 ${OVERLAY_ENTRY_KEYS.join('/')}`);
     }
   }
 

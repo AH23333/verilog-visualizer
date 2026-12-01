@@ -35,7 +35,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { executeTool, getTool, newTraceId, ToolError, type ToolCaller } from './toolRegistry';
 import { auditToolCall, type AuditVerdict } from './apiAudit';
-import { verdictFor } from '../../shared/apiVerdicts';   // R304／#197：桥自己那两支拒单也走那颗 verdict 主人（⛔ 第二份表）
+import { verdictFor } from '../../shared/apiVerdicts';   // R304／#197：桥自己那两支拒单也走那颗 verdict 主人（不能第二份表）
 import { loadApiContract, refreshApiContract } from './apiSurface';
 import { projectRoot } from './dispatch';
 import { utf8Bytes } from '../../shared/utf8Len';   // R238／#170：那句"单行超 NB 帽"按标签的单位量
@@ -192,7 +192,7 @@ export function makeMcpConnHandler(context: vscode.ExtensionContext, write: (s: 
       return;
     }
     const lines = frameLines(state, chunk);
-    if (lines === null) { state.overflow = true; state.pending = Buffer.alloc(0); return; }   // 进丢弃模（⛔ 掐线＝客挂等回包）
+    if (lines === null) { state.overflow = true; state.pending = Buffer.alloc(0); return; }   // 进丢弃模（不能掐线＝客挂等回包）
     for (const line of lines) dispatch(line);
   };
 }
@@ -230,7 +230,7 @@ export async function startMcpBridge(context: vscode.ExtensionContext): Promise<
   const server = net.createServer((sock) => {
     // X21：并发连接帽（桌面 R456 同款）——到帽拒这一发（⛔ 无界涨 socket；计数由 close 的 delete 归还）。
     if (conns.size >= MAX_LIVE_CONNS) {
-      process.stderr.write(`[vv-mcp] 并发连接达帽 ${MAX_LIVE_CONNS} ⇒ 拒这一发（⛔ 无界涨连接）\n`);
+      process.stderr.write(`[vv-mcp] 并发连接达帽 ${MAX_LIVE_CONNS} ⇒ 拒这一发（不无界涨连接）\n`);
       sock.destroy();
       return;
     }

@@ -10,7 +10,7 @@
 import * as vscode from 'vscode';
 import { ToolError, type ApprovalDiffPreview } from './toolRegistry';
 import { writeWithSnapshotFs } from './snapshots';
-import { rt12BadSegmentOf } from './projectStore';   // RT-12：判官一颗主人（⛔ 第四颗抄本再漂）
+import { rt12BadSegmentOf } from './projectStore';   // RT-12：判官一颗主人（不能第四颗抄本再漂）
 import { diffLanguageOf } from './toolsFs';   // R503：回退卡 diff 预览的高亮语言（toolsFs 那颗主人）
 import { integrityDirHit, SCAN_CAP } from '../../shared/projectScan';
 import { SOURCE_READ_CAP_BYTES } from '../../shared/verilogDomain';
@@ -57,7 +57,7 @@ export function relOrBadArgs(raw: string, who: string): string {
   const rel = raw.replace(/\\/g, '/');
   if (!rel) throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 缺 path`, '', 'args.path＝工程根相对档名，如 "sub/top.djs"');
   if (rel.startsWith('/') || /^[a-zA-Z]:/.test(rel) || rel.split('/').includes('..')) {
-    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到 ${rel}：⛔ 绝对路径、盘符或 \`..\` 穿越`, '', '按工程根相对给（两壳同规则，桌面 api_rel 同判）');
+    throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到 ${rel}：不绝对路径、盘符或 \`..\` 穿越`, '', '按工程根相对给（两壳同规则，桌面 api_rel 同判）');
   }
   // R414（2026-11-07 补——此前漏＝同一枪 `'   '` 桌面 BAD_ARGS、扩展壳漏到下游换码）：
   // 整串空白⛔ 当合法相对名——Windows 把路尾空格当规范化丢掉，`join(root,'   ')` 指回工程根本身＝一句空白点名整棵工程。
@@ -74,7 +74,7 @@ export function relOrBadArgs(raw: string, who: string): string {
   const bad12 = rt12BadSegmentOf(rel);
   if (bad12?.kind === 'format') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到的段「${bad12.seg}」带不可见/格式字符 U+${(bad12.codePoint ?? 0).toString(16).toUpperCase().padStart(4, '0')}——隐形墨（卡面与盘上各认各的）＝拒`, '',
     '把文件名里的不可见字符去掉（复制粘贴常带进零宽空格）');
-  if (bad12?.kind === 'mixed') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到的段「${bad12.seg}」拉丁与西里尔字母混写——同形欺骗那族；要么全西里尔要么全拉丁，⛔ 混`, '',
+  if (bad12?.kind === 'mixed') throw new ToolError('BAD_ARGS', `[API_BAD_ARGS] ${who} 收到的段「${bad12.seg}」拉丁与西里尔字母混写——同形欺骗那族；要么全西里尔要么全拉丁，不混`, '',
     '统一用拉丁字母或全西里尔拼写');
   return rel;
 }

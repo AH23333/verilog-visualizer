@@ -20,11 +20,11 @@ import { integrityDirHit } from '../../shared/projectScan';
 export function refuseExcludedDirsRel(rel: string, toolId: string, verb: string, withTail = true): void {
   const norm = rel.replace(/\\/g, '/');
   if (norm === '' || norm === '.' || norm === './') throw new ToolError('BAD_REQUEST',
-    `[API_BAD_REQUEST] ${toolId}：工程根本身⛔ ${verb}（那是整个工程）`, '',
+    `[API_BAD_REQUEST] ${toolId}：工程根本身不${verb}（那是整个工程）`, '',
     '对具体文件或子目录动手');
   const bad = integrityDirHit(norm, withTail);
   if (bad) throw new ToolError('BAD_REQUEST',
-    `[API_BAD_REQUEST] ${toolId} 没${verb}：「${bad}/」是完整性目录（仓库内部与审计账⛔ 归本工具改写）`, '',
+    `[API_BAD_REQUEST] ${toolId} 没${verb}：「${bad}/」是完整性目录（仓库内部与审计账不归本工具改写）`, '',
     '工程源码树内动手（node_modules/dist/.vscode 等自 R474 起开放；.git/.vv 归仓库与回退网）');
 }
 
@@ -70,7 +70,7 @@ export async function createSandboxFile(context: vscode.ExtensionContext, dirUri
   //   反复重现＝报人类的工具缺陷"（toolRegistry.ts:192-195），而真因是调用方给的名字消毒后为空——
   //   那句话会把 agent 推向"查工具内部/原样重试"这两件错事。同族 R168 已把 fs.rename／fs.move 改成 BAD_REQUEST，这三颗是漏的那一头。
   if (!cleaned) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFile(kind=sandbox) 没执行：电路名消毒后为空（只剩空格、标点或 `../`）', '',
-    '换一个含有效段的名字（后缀⛔ 用带，本工具自动补 `.djs`；(n) 去重由它负责）');
+    '换一个含有效段的名字（后缀不用带，本工具自动补 `.djs`；(n) 去重由它负责）');
   const name = /\.djs$/i.test(cleaned) ? cleaned : `${cleaned}.djs`;
   assertNotExcludedDirs(dirUri, context, name, 'fs.createFile');   // 跳目录闸在落笔前面（同族纪律）
   const root = projectRoot(context);
@@ -85,7 +85,7 @@ export async function createSandboxFile(context: vscode.ExtensionContext, dirUri
 export async function createVerilogFile(context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
   const cleaned = sanitizeNameInput(rawName);
   if (!cleaned) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFile(kind=verilog) 没执行：文件名消毒后为空（只剩空格、标点或 `../`）', '',
-    '换一个含有效段的名字（后缀⛔ 用带，本工具自动补 `.v`；子目录会一并 createDirectory）');
+    '换一个含有效段的名字（后缀不用带，本工具自动补 `.v`；子目录会一并 createDirectory）');
   const name = /\.v$/i.test(cleaned) ? cleaned : `${cleaned}.v`;
   assertNotExcludedDirs(dirUri, context, name, 'fs.createFile');   // 跳目录闸在子目录创建与落笔前面（桌面同臂顺序）
   const stem = name.replace(/\.v$/i, '').replace(/[\\/:*?"<>|]/g, '_');
@@ -102,10 +102,10 @@ export async function createVerilogFile(context: vscode.ExtensionContext, dirUri
 /** fs.createFolder 的 headless 机械体：消毒（可含子路径）+递归建目录。返回终目录 uri。 */
 export async function createFolder(context: vscode.ExtensionContext, dirUri: vscode.Uri, rawName: string): Promise<vscode.Uri> {
   const parts = String(rawName ?? '').replace(/\\/g, '/').split('/').map((p) => p.trim())
-    .filter((p) => p && p !== '.' && p !== '..')        // ⛔ 目录逃逸；段内非法字符消毒（与 dispatch 同款口径）
+    .filter((p) => p && p !== '.' && p !== '..')        // 不能目录逃逸；段内非法字符消毒（与 dispatch 同款口径）
     .map((p) => p.replace(/[*?"<>|:]/g, '_'));
   if (!parts.length) throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.createFolder 没执行：文件夹名消毒后为空（每段都是空格、点或非法字符）', '',
-    '给至少一段有效名字（多段用 / 分隔；`..` 段会被丢掉＝⛔ 借目录名逃出工程根）');
+    '给至少一段有效名字（多段用 / 分隔；`..` 段会被丢掉＝不借目录名逃出工程根）');
   assertNotExcludedDirs(dirUri, context, parts.join('/'), 'fs.createFolder');   // 跳目录闸在落笔前面（with_tail＝建的就是目录）
   const uri = vscode.Uri.joinPath(dirUri, ...parts);
   await then(vscode.workspace.fs.createDirectory(uri));
@@ -123,7 +123,7 @@ export async function newSandboxFile(context: vscode.ExtensionContext, openDoc: 
     value: t('电路.djs'),
     placeHolder: 'adder.djs',
   });
-  if (!raw) return undefined;                           // 取消＝正常下落（⛔ 报错）
+  if (!raw) return undefined;                           // 取消＝正常下落（不能报错）
   // R524（21 号档 W15）：拒单/炸单上脸——消毒后为空这族 BAD_REQUEST 旧形被吞成"点完没反应"。
   const r = await executeTool(context, CALLER_UI, 'fs.createFile', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw, kind: 'sandbox' })
     .catch((e) => { toolFailToast(t('新建沙盒电路'), e); return undefined; }) as { uri: string } | undefined;
@@ -156,7 +156,7 @@ export async function newVerilogFile(context: vscode.ExtensionContext, dirUri?: 
     value: 'top.v',
     placeHolder: 'top.v',
   });
-  if (!raw) return undefined;                           // 取消＝正常下落（⛔ 报错）
+  if (!raw) return undefined;                           // 取消＝正常下落（不能报错）
   // R524（21 号档 W15）：拒单/炸单上脸（同 newSandboxFile 那条）。
   const r = await executeTool(context, CALLER_UI, 'fs.createFile', { dir: (dirUri ?? projectRoot(context)).fsPath, name: raw, kind: 'verilog' })
     .catch((e) => { toolFailToast(t('新建 Verilog 文件'), e); return undefined; }) as { uri: string } | undefined;

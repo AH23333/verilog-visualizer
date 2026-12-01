@@ -72,7 +72,7 @@ async function closureForCompile(context: vscode.ExtensionContext, entry: vscode
   const root = projectRoot(context);
   let entryRel: string;
   try { entryRel = sanitizeRel(toRel(root, entry)); }
-  catch { return closureOf(context, entry); }                 // 根外/非法实参 ⛔ 自动写盘，仍交严格闭包如实报错
+  catch { return closureOf(context, entry); }                 // 根外/非法实参 不能自动写盘，仍交严格闭包如实报错
   const dir = entryRel.includes('/') ? entryRel.slice(0, entryRel.lastIndexOf('/')) : '';
   await ensureDirMeta(context, dir);
   let job = await closureOf(context, entry);
@@ -91,7 +91,7 @@ async function closureForCompile(context: vscode.ExtensionContext, entry: vscode
         let file: string;
         try { file = sanitizeRel(pathRel(root, def)); }
         catch { continue; }
-        if (file === entryRel) continue;                      // 与既有 materialize 同判：⛔ 把入口自己录成部件
+        if (file === entryRel) continue;                      // 与既有 materialize 同判：不把入口自己录成部件
         hits.push({ ctx: f.name, name: inst, file });
       }
     }
@@ -169,7 +169,7 @@ function enqueueCompile(context: vscode.ExtensionContext, entry: vscode.Uri, qui
   }
   return new Promise((resolve, reject) => {
     pumpQueue.push({ key, entry, quiet, done: resolve, fail: reject });
-    void runCompilePump(context, ensurePanel);   // 不变式：runCompilePump 全臂自兜，⛔ reject（顶注）
+    void runCompilePump(context, ensurePanel);   // 不变式：runCompilePump 全臂自兜，不能reject（顶注）
   });
 }
 
@@ -209,7 +209,7 @@ export function resetCompilePanelForRootSwitch(): void {
   lastJob = undefined;
   lastTextUri = undefined;
   lastErrSig = '';
-  lastPushedSig = null;        // X17：指纹随根清（新根第一张必推——⛔ 让旧根指纹把新根首单当"没变"吞了）
+  lastPushedSig = null;        // X17：指纹随根清（新根第一张必推——不让旧根指纹把新根首单当"没变"吞了）
   lastPushedPanel = undefined;
   for (const req of pumpQueue.splice(0)) req.done();
 }

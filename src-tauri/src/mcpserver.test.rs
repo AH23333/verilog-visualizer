@@ -3152,7 +3152,7 @@
         let n = r["verdicts"].as_array().unwrap().len();
         assert_eq!(n, 0, "bindings 段（同源 20 条≈164KB）已超帽 ⇒ 二分落 0: {}", r["verdicts"]);
         let note = r["note"].as_str().unwrap();
-        assert!(note.starts_with("verdicts 按 128KB 帽截到 0 条（全量 20 条——⛔ 当全貌；deep 与 dir 分批收敛）"), "{note}");
+        assert!(note.starts_with("verdicts 按 128KB 帽截到 0 条（全量 20 条——别当全貌；deep 与 dir 分批收敛）"), "{note}");
         // 反向钉：帽不咬时这两颗键⛔ 在场（小fixture 主格已钉键集，这里再看一眼同fixture 的 deep 支也不该有）
         let _ = std::fs::remove_dir_all(&root);
     }

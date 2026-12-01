@@ -138,12 +138,12 @@ export function gateProbe(
   const badTypes = badTypePaths({ properties: shell.properties ?? undefined }, input.args);
   const isOwnUi = caller.surface === 'ui' && caller.subject === 'ui' && caller.interactive === true;
   const blockers: string[] = [
-    ...(!shell.registered ? [`未登记：registry ⛔ 这颗 id（闸①两半之一）`] : []),
-    ...(!contractTool ? ['契约缺账：vv-api.defaults.json ⛔ 这颗 id（闸①两半的另一半）'] : []),
+    ...(!shell.registered ? [`未登记：registry 里没有这颗 id（闸①两半之一）`] : []),
+    ...(!contractTool ? ['契约缺账：vv-api.defaults.json 里没有这颗 id（闸①两半的另一半）'] : []),
     ...(!surfaceOpen
       ? [`端点未开放：闸②按 surface=${caller.surface} 拒（${surfaceGlobalOpen(surfacesGlobal, caller.surface)
         ? `契约里这颗的 surfaces 没带 ${caller.surface}`
-        : '契约总闸 surfacesGlobal 关着——这是放开这条线的产品开关，⛔ 改工程 api.json，它只许关'}）`]
+        : '契约总闸 surfacesGlobal 关着——改工程 api.json 没有用——这是产品开关，它只许关'}）`]
       : []),
     ...(!granted ? [`档案未授权：闸③按 subject=${caller.subject} 拒（改 .vv/api.grants.json）`] : []),
     ...(missingArgs.length ? [`缺必填实参：${missingArgs.join(', ')}`] : []),

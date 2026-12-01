@@ -35,10 +35,10 @@ const EXPANDS = ['none', 'shallow', 'full'] as const;
 
 /** caveats 固定文案（文案闸：vitest 断言逐字在场——删一字即红）。 */
 export const EXPR_CAVEATS: string[] = [
-  'expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），⛔ 当全图读数用',
+  'expr 是 .djs 的第五种投影（assign 链三件套：表达式体＋cellMap＋omissions），回答「这电路算什么」——结构/锥/病/时序各有正主（graph.read/cone/drc/timingShape），别当全图读数用',
   '粒度＝整线向量（一驱动口一行，不逐位展开）——总线上逐位驱动差异（splitter 位宽方案/slice-gap 病族）不分辨，逐位病走 graph.drc',
   '黑盒族（DFF/DLATCH/FSM/MEMRD/MEMWR/MUX 多行/SEXT/SUB/UNKNOWN）是割点不是展开——Subcircuit 内联走 expand:full，其余黑盒的内部语义不在本工具射程',
-  'Memory 只报端口行与配置注（words/abits/bits）——存储内容⛔ 吐，看内容走画布 MemoryView',
+  'Memory 只报端口行与配置注（words/abits/bits）——存储内容不会吐出，看内容走画布 MemoryView',
   'omissions 是全模型口径计数（outputs 锥收窄下仍报全局），判据与 graph.drc 同源：dangling＝连线端点缺失、multiDriver＝同一目标口多线、undriven＝有负载无驱动；unknownPorts＝词表外如实、unconnectedOut＝端口表在册口未接线',
 ];
 
@@ -469,7 +469,7 @@ export function exprReply(path: string, bytes: number, text: string, args: { exp
   // 表达式输出拒单帽（⛔ 截断冒充全表达式——§3.3）：超 64KB 带实测字节数拒单，提示 outputs 收窄
   const total = jsonUtf8Bytes(out);
   if (total > GRAPH_REPLY_CAP) {
-    throw new GraphTooLarge(`表达式回包超帽：实测 ${total} 字节 > 帽 ${GRAPH_REPLY_CAP}（⛔ 截断冒充全表达式）——用 outputs 收窄输出锥或分层再打`);
+    throw new GraphTooLarge(`表达式回包超帽：实测 ${total} 字节 > 帽 ${GRAPH_REPLY_CAP}（不会拿截断冒充全表达式）——用 outputs 收窄输出锥或分层再打`);
   }
   return out;
 }

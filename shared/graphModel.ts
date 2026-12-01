@@ -359,7 +359,7 @@ function flatten(cells: DjsCellLike[], expand: (typeof EXPANDS)[number]): Flatte
           const inner = (c.subcircuitGraph as { cells: DjsCellLike[] }).cells;
           walk(inner, id, depthGuard + 1);
           if (devices.length + links.length > GRAPH_CELL_CAP + GRAPH_LINK_CAP) {
-            throw new GraphTooLarge(`图超帽：full 展开到「${id}」时总量破线（帽 cells ${GRAPH_CELL_CAP}／links ${GRAPH_LINK_CAP}）——⛔ 截断冒充全图；换 shallow/none 或收敛工程`);
+            throw new GraphTooLarge(`图超帽：full 展开到「${id}」时总量破线（帽 cells ${GRAPH_CELL_CAP}／links ${GRAPH_LINK_CAP}）——不会拿截断冒充全图；换 shallow/none 或收敛工程`);
           }
         }
         continue;
@@ -385,7 +385,7 @@ export function graphReadReply(path: string, bytes: number, text: string, opts: 
   let include: Set<string> | null = null;
   if (opts.include !== undefined) {
     if (!Array.isArray(opts.include) || opts.include.some((x) => !INCLUDES.includes(x as never))) {
-      throw new GraphBadArgs(`graph.read 的 include 只收 ('cells'|'nets'|'ports')[] 子集（⛔ 串/散件）`);
+      throw new GraphBadArgs(`graph.read 的 include 只收 ('cells'|'nets'|'ports')[] 子集（不收串/散件）`);
     }
     include = new Set(opts.include.map(String));
   }
@@ -404,7 +404,7 @@ export function graphReadReply(path: string, bytes: number, text: string, opts: 
   const rawDevices = (cells as DjsCellLike[]).filter((c) => c && typeof c === 'object' && !c.isLink);
   const rawLinks = (cells as DjsCellLike[]).filter((c) => c && typeof c === 'object' && c.isLink);
   if (rawDevices.length > GRAPH_CELL_CAP || rawLinks.length > GRAPH_LINK_CAP) {
-    throw new GraphTooLarge(`图超帽：cells=${rawDevices.length}／links=${rawLinks.length}（帽 ${GRAPH_CELL_CAP}/${GRAPH_LINK_CAP}）——⛔ 截断冒充全图；分批读或先精简`);
+    throw new GraphTooLarge(`图超帽：cells=${rawDevices.length}／links=${rawLinks.length}（帽 ${GRAPH_CELL_CAP}/${GRAPH_LINK_CAP}）——不会拿截断冒充全图；分批读或先精简`);
   }
 
   const flat = flatten(cells as DjsCellLike[], expand);
@@ -540,7 +540,7 @@ export function graphReadReply(path: string, bytes: number, text: string, opts: 
   // （envelopeCap:false＝模型层免截——见函数头注）
   if (opts.envelopeCap !== false && jsonBytes(out) > GRAPH_REPLY_CAP) {
     out.truncated = true;
-    out.note = `按 64KB 帽截断（截前 cells=${counts.cells}/nets=${counts.nets}/subcircuits=${counts.subcircuits}/unknownPorts=${flat.unknown.length}——⛔ 把截断当全图；用 include/expand 收敛重打）`;
+    out.note = `按 64KB 帽截断（截前 cells=${counts.cells}/nets=${counts.nets}/subcircuits=${counts.subcircuits}/unknownPorts=${flat.unknown.length}——别把截断当全图；用 include/expand 收敛重打）`;
     for (;;) {
       const cand = ['cells', 'nets', 'subcircuits', 'unknownPorts']
         .map((k) => ({ k, a: out[k] as unknown[] | undefined }))

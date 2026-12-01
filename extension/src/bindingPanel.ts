@@ -113,7 +113,7 @@ export async function bindingDataFor(context: vscode.ExtensionContext, uri: vsco
       // recorded 值的合法性问一颗主人（原来这里把同一串正则写了两遍，而名单与编译侧已经分岔）
       const rec = recRaw && isBindingTargetValue(recRaw) ? recRaw : null;
       let auto: string | null = defRel.get(name) ?? null;
-      if (auto === docRel) auto = null;                     // ⛔ 把自己录成部件
+      if (auto === docRel) auto = null;                     // 不把自己录成部件
       return { name, count, auto, recorded: recRaw && !auto && !rec ? recRaw : (rec || null), recordedScope: recorded[recKey1] ? 'local' : recorded[name] ? 'global' : undefined, key: recKey1 };
     });
     return {

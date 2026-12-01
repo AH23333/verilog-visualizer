@@ -177,8 +177,8 @@ export async function probeRollback(cwd: string): Promise<VVRollbackFacts> {
   const out: VVRollbackFacts = { head: h.sha || null, dirty: d.dirty, why: null };
   const whys: string[] = [];
   if (h.err) whys.push(h.err);
-  else if (!h.sha) whys.push('rev-parse: 空输出');              // 空串⛔ 进账（读成"仓库没有 commit"）
-  if (d.err) whys.push(d.err);                                  // dirty 保持 null＝未知，⛔ 折成 false
+  else if (!h.sha) whys.push('rev-parse: 空输出');              // 空串不进账（读成"仓库没有 commit"）
+  if (d.err) whys.push(d.err);                                  // dirty 保持 null＝未知，不能折成 false
   out.why = whys.length ? whys.join(' | ') : null;
   return out;
 }
@@ -188,7 +188,7 @@ export function registerShellTools(): void {
   registered = true;
   registerTool({
     id: 'sys.exec', title: '跑一条命令（逃生舱）',
-    description: 'T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；⛔ 常驻进程，超时帽 120s，输出回交尾 8KB；每一枪落账前先记回退点 rollback head/dirty＝只记位置、⛔ 自动还原）。',
+    description: 'T3 逃生舱：工程根起一条命令（先开 verilogViz.agent.allowShell 开关，再每枪 HITL 点头；不常驻进程，超时帽 120s，输出回交尾 8KB；每一枪落账前先记回退点 rollback head/dirty＝只记位置、不自动还原）。',
     schema: {
       type: 'object',
       properties: {
@@ -197,7 +197,7 @@ export function registerShellTools(): void {
     },
     handler: async (context, args) => {
       const command = String(args.command ?? '').trim();
-      if (!command) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.exec：command⛔ 空（空串不跑，跑＝骗票）', '',
+      if (!command) throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.exec：command 不能为空（空串不跑，跑＝骗票）', '',
         '给一条完整命令整句（Windows＝cmd /C 语义）；长句拆短——审批卡只念头 160 字');
       // RT-08 浅防线（17 号档 M2·两壳对齐）：`.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册、
       // 接口面——审批通道的地基，⛔ 从 shell 逃生舱绕过各自的审批面直接动。正反斜杠归一小写判；
@@ -205,8 +205,8 @@ export function registerShellTools(): void {
       const normCmd = command.replace(/\\/g, '/').toLowerCase();
       if (normCmd.includes('.vv/audit') || normCmd.includes('.vv/tools') || normCmd.includes('.vv/api')) {
         throw new ToolError('BAD_REQUEST',
-          '[API_BAD_REQUEST] sys.exec：命令碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 从 shell 碰', '',
-          '改审计账/装工具/改接口面＝各自审批面的正规工具；shell 逃生舱⛔ 碰这三处');
+          '[API_BAD_REQUEST] sys.exec：命令碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），不从 shell 碰', '',
+          '改审计账/装工具/改接口面＝各自审批面的正规工具；shell 逃生舱不碰这三处');
       }
       // R252／#177：走到这儿＝开关已开（闸在 toolRegistry，⛔ 弹票前拦）且人已点头（审批在执行器）。
       const root = projectRoot(context);
@@ -252,19 +252,19 @@ export function registerShellTools(): void {
   // filter 三闸与桌面壳同判：字符集白名单＋分词级拒 `-` 开头（防旗注入）＋RT-08 浅防线（.vv 三处）。
   registerTool({
     id: 'sys.runTests', title: '跑测试套件（窄门）',
-    description: '跑本仓测试套件：suite=vitest→pnpm test（工程根）、suite=cargo→cargo test（src-tauri）。可选 filter 过滤（vitest＝档名子串、cargo＝测试名子串）。⛔ 自由命令——要 shell 找 sys.exec；无 allowShell 开关，窄门即替代。每枪一张 HITL 卡；超时帽 300s；输出回交头 4KB＋尾 4KB。',
+    description: '跑本仓测试套件：suite=vitest→pnpm test（工程根）、suite=cargo→cargo test（src-tauri）。可选 filter 过滤（vitest＝档名子串、cargo＝测试名子串）。不自由命令——要 shell 找 sys.exec；无 allowShell 开关，窄门即替代。每枪一张 HITL 卡；超时帽 300s；输出回交头 4KB＋尾 4KB。',
     schema: {
       type: 'object',
       properties: {
         suite: { type: 'string', enum: ['vitest', 'cargo'], description: '跑哪套测试：vitest＝pnpm test（工程根）、cargo＝cargo test（src-tauri）' },
-        filter: { type: 'string', description: '可选过滤串（vitest＝档名子串；cargo＝测试名子串）。⛔ 以 - 开头（防旗注入），字符集限定字母/数字/_-:./ 与空格' },
+        filter: { type: 'string', description: '可选过滤串（vitest＝档名子串；cargo＝测试名子串）。不以 - 开头（防旗注入），字符集限定字母/数字/_-:./ 与空格' },
       },
       required: ['suite'],
     },
     handler: async (context, args) => {
       const suite = String(args.suite ?? '').trim();
       if (suite !== 'vitest' && suite !== 'cargo') {
-        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：suite 只认 vitest／cargo（枚举两支，⛔ 自由命令——要 shell 找 sys.exec）', '',
+        throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：suite 只认 vitest／cargo（枚举两支，不自由命令——要 shell 找 sys.exec）', '',
           'suite=vitest（pnpm test，工程根）或 suite=cargo（cargo test，src-tauri）；自由命令走 sys.exec（先开 allowShell 开关）');
       }
       const filter = String(args.filter ?? '').trim();
@@ -272,13 +272,13 @@ export function registerShellTools(): void {
         const charsetOk = /^[A-Za-z0-9_\-:./ ]+$/.test(filter);
         const dashOk = !filter.startsWith('-') && !filter.split(' ').some((t) => t.startsWith('-'));
         if (!charsetOk || !dashOk) {
-          throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都⛔ 以 - 开头（防旗注入）', '',
-            'filter 收字母/数字/_-:./ 与空格，分词⛔ 以 - 开头；要传旗＝这不是那颗门，走 sys.exec');
+          throw new ToolError('BAD_ARGS', '[API_BAD_ARGS] sys.runTests：filter 只认字母/数字/_-:./ 与空格，且任何分词都不以 - 开头（防旗注入）', '',
+            'filter 收字母/数字/_-:./ 与空格，分词不以 - 开头；要传旗＝这不是那颗门，走 sys.exec');
         }
         const norm = filter.replace(/\\/g, '/').toLowerCase();
         if (norm.includes('.vv/audit') || norm.includes('.vv/tools') || norm.includes('.vv/api')) {
-          throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），⛔ 碰这三处', '',
-            '账/工具册/接口面各有各自审批面的正规工具，窄门⛔ 碰这三处');
+          throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] sys.runTests：filter 碰 `.vv/audit`／`.vv/tools`／`.vv/api`＝账、工具册与接口面是审批通道的地基（RT-08 同款浅防线），不碰这三处', '',
+            '账/工具册/接口面各有各自审批面的正规工具，窄门不碰这三处');
         }
       }
       const root = projectRoot(context);

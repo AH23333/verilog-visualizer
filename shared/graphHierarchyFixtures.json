@@ -56,7 +56,7 @@
           "parser": "graph.read+hierarchy/1"
         },
         "caveats": [
-          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（不会编 0）",
           "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
           "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
           "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
@@ -112,7 +112,7 @@
           "parser": "graph.read+hierarchy/1"
         },
         "caveats": [
-          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（不会编 0）",
           "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
           "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
           "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
@@ -152,7 +152,7 @@
           "parser": "graph.read+hierarchy/1"
         },
         "caveats": [
-          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（不会编 0）",
           "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
           "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
           "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
@@ -199,7 +199,7 @@
           "parser": "graph.read+hierarchy/1"
         },
         "caveats": [
-          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（不会编 0）",
           "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
           "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
           "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"
@@ -225,7 +225,7 @@
           "parser": "graph.read+hierarchy/1"
         },
         "caveats": [
-          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）",
+          "层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（不会编 0）",
           "shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报",
           "重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风",
           "层次深度帽 8；cells 帽 20000／links 帽 40000（与 graph.read 共用）"

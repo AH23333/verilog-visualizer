@@ -9,7 +9,7 @@
 // ＋ 模块级生效账"。
 // ============================================================================
 import * as vscode from 'vscode';
-import { projectRoot } from './projectRootDomain';   // R434：闸②读 `.vv/api.json` 用的根＝工具写盘用的**那颗**根（旧形在这里另起一份回落，两颗回落⛔ 同义）
+import { projectRoot } from './projectRootDomain';   // R434：闸②读 `.vv/api.json` 用的根＝工具写盘用的**那颗**根（旧形在这里另起一份回落，两颗回落不能同义）
 import defaults from '../api/vv-api.defaults.json';
 import {
   foldApiOverlay, overlayUnreadable, surfaceOpen, channelOpen as sharedChannelOpen,
@@ -93,7 +93,7 @@ export async function refreshApiContract(context: vscode.ExtensionContext): Prom
     fold = foldApiOverlay(DEFAULTS, new TextDecoder().decode(await then(vscode.workspace.fs.readFile(uri))));
   } catch (e) {
     if (isFileAbsent(e)) return [];                   // 查无那份档＝静默（阶段一常态）
-    fold = overlayUnreadable(DEFAULTS, readFailFact(e, uri.path));   // 在场而读不动＝第三态，⛔ 折成"没那份档"
+    fold = overlayUnreadable(DEFAULTS, readFailFact(e, uri.path));   // 在场而读不动＝第三态，不能折成"没那份档"
   }
   merged = fold.contract;
   lastOverride = { present: fold.present, rejects: fold.rejects, readError: fold.readError ?? null };

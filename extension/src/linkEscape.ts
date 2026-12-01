@@ -42,10 +42,10 @@ function isUnder(candidate: string, rootReal: string): boolean {
  */
 export function detectLinkEscape(rootFs: string, targetFs: string): EscapeVerdict {
   const rootReal = realOf(rootFs);
-  if (!rootReal) return { escaped: false };   // 根都读不到＝宿主 fs 会在落笔时说话，⛔ 在这里编一颗
+  if (!rootReal) return { escaped: false };   // 根都读不到＝宿主 fs 会在落笔时说话，不在这里编一颗
   const rel = path.relative(rootFs, targetFs);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    return { escaped: false };               // 根外形状归词法闸（assertSourceWriteTarget 第一段），两把尺⛔ 混
+    return { escaped: false };               // 根外形状归词法闸（assertSourceWriteTarget 第一段），两把尺不能混
   }
   const parts = rel.split(path.sep).filter((s) => s && s !== '.');
   let cur = rootFs;

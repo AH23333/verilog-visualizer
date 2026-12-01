@@ -67,7 +67,7 @@ impl Fold {
 }
 
 pub fn defaults() -> Value {
-    serde_json::from_str(DEFAULTS_JSON).expect("vv-api.defaults.json ⛔ 是合法 json（桌面闸当场失明）")
+    serde_json::from_str(DEFAULTS_JSON).expect("vv-api.defaults.json 未必是合法 json（桌面闸当场失明）")
 }
 
 fn objects<'a>(v: &'a Value, key: &str) -> Option<&'a Map<String, Value>> {
@@ -163,7 +163,7 @@ pub fn fold_api_overlay(raw: Option<&str>) -> Fold {
     for k in top.keys() {
         if !OVERLAY_TOP_KEYS.contains(&k.as_str()) {
             rejects.push(format!(
-                "忽略（⛔ 整份拒绝）：顶层字段「{k}」本层⛔ 认得，可写的只有 {}",
+                "忽略（⛔ 整份拒绝）：顶层字段「{k}」本层不认识，可写的只有 {}",
                 OVERLAY_TOP_KEYS.join("/")
             ));
         }
@@ -196,7 +196,7 @@ pub fn fold_api_overlay(raw: Option<&str>) -> Fold {
             .collect();
         if !unknown.is_empty() {
             rejects.push(format!(
-                "忽略（⛔ 整份拒绝）：{id} 的字段 {} 本层⛔ 认得，可写的只有 {}",
+                "忽略（⛔ 整份拒绝）：{id} 的字段 {} 本层不认识，可写的只有 {}",
                 unknown.join(", "),
                 OVERLAY_ENTRY_KEYS.join("/")
             ));
@@ -277,7 +277,7 @@ pub fn fold_api_overlay(raw: Option<&str>) -> Fold {
     let claimed = top.get("apiVersion").and_then(|v| v.as_str()).unwrap_or("");
     if !claimed.is_empty() && version_newer(claimed, baseline) {
         rejects.push(format!(
-            "契约版本比本程序新（工程 {claimed} > 内置 {baseline}）：这轮照它的收窄走，但本程序⛔ 认得它声称的新能力"
+            "契约版本比本程序新（工程 {claimed} > 内置 {baseline}）：这轮照它的收窄走，但本程序不认识它声称的新能力"
         ));
     }
     Fold { contract, rejects, present: true, narrowed, closed, read_error: None }
@@ -509,7 +509,7 @@ pub fn probe(
         let why = if global_open {
             format!("契约里这颗的 surfaces 没带 {caller_surface}")
         } else {
-            "契约总闸 surfacesGlobal 关着——这是放开这条线的产品开关，⛔ 改工程 api.json，它只许关".to_string()
+            "契约总闸 surfacesGlobal 关着——改工程 api.json 没有用——这是产品开关，它只许关".to_string()
         };
         blockers.push(format!("端点未开放：闸②按 surface={caller_surface} 拒（{why}）"));
     }
@@ -600,7 +600,7 @@ fn mcp_table() -> &'static std::collections::HashMap<String, Vec<String>> {
     static TABLE: OnceLock<std::collections::HashMap<String, Vec<String>>> = OnceLock::new();
     TABLE.get_or_init(|| {
         let v: serde_json::Value = serde_json::from_str(include_str!("../../shared/apiRequired.json"))
-            .expect("shared/apiRequired.json ⛔ 是合法 json（MCP 线的必填闸当场失明）");
+            .expect("shared/apiRequired.json 未必是合法 json（MCP 线的必填闸当场失明）");
         v.get("mcp")
             .and_then(|m| m.as_object())
             .map(|o| {
@@ -664,7 +664,7 @@ pub fn mcp_arg_types_roster() -> Vec<(String, Vec<(String, String)>)> {
     TABLE
         .get_or_init(|| {
             let v: serde_json::Value = serde_json::from_str(include_str!("../../shared/apiRequired.json"))
-                .expect("shared/apiRequired.json ⛔ 是合法 json（mcpArgTypes 对账尺失明）");
+                .expect("shared/apiRequired.json 未必是合法 json（mcpArgTypes 对账尺失明）");
             let mut out: Vec<(String, Vec<(String, String)>)> = v
                 .get("mcpArgTypes")
                 .and_then(|m| m.as_object())
@@ -713,7 +713,7 @@ pub fn hint_for(code: &str) -> String {
     static TABLE: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
         let v: serde_json::Value = serde_json::from_str(include_str!("../../shared/hintTable.json"))
-            .expect("shared/hintTable.json ⛔ 是合法 json（拒单兜底句当场失明）");
+            .expect("shared/hintTable.json 未必是合法 json（拒单兜底句当场失明）");
         v.as_object()
             .map(|o| {
                 o.iter()
@@ -747,7 +747,7 @@ impl Grants {
 /// 同一份坏档在两壳念出两句不同的话，而这两句都在回答"现在这道闸设不设防"）。
 /// ⚠ 这里⛔ 许出现"请重启窗口"（R240／#116 余下半）：桌面每一枪都现读这份档（`grants_effective`），
 ///   扩展壳自本批起也是——改好文件＝下一枪即生效；叫用户重启正是卷首那条禁项（"请重启"算缺陷）。
-pub const GRANTS_FAIL_OPEN_TAIL: &str = "这道自设的闸当作未设置（白名单⛔ 生效，闸①②④照旧）——每一枪现读这份档，改好即生效";
+pub const GRANTS_FAIL_OPEN_TAIL: &str = "这道自设的闸当作未设置（白名单不会生效，其余安全闸照旧）——每次调用现读这份档，改好即生效";
 
 /// 折一份 `.vv/api.grants.json`。`tool_ids`＝**生效契约**的工具 id 全集（白名单里的名字对着它查，R181）。
 pub fn fold_api_grants(tool_ids: &[String], raw: Option<&str>) -> Grants {
@@ -777,7 +777,7 @@ pub fn fold_api_grants(tool_ids: &[String], raw: Option<&str>) -> Grants {
     for (subject, profile) in subjects {
         if !is_known_subject(&subject) {
             out.notes.push(format!(
-                "subjects 里的「{}」⛔ 在调用方身份词表（＝{}）里＝不像任何端点身份：这条档案谁都不会取到，那道自设的闸其实⛔ 生效",
+                "subjects 里的「{}」不在调用方身份词表（＝{}）里＝不像任何端点身份：这条档案谁都不会取到，那道自设的闸其实⛔ 生效",
                 subject,
                 SUBJECTS.join(" / ")
             ));
@@ -924,7 +924,7 @@ mod tests {
     /// 改一边不改另一边＝各红一头（名册里那批"两壳同一问法"的纪律）。
     #[test]
     fn api_overlay_matches_shared_fixtures() {
-        let f: Value = serde_json::from_str(FIXTURES).expect("apiOverlayFixtures.json ⛔ 是合法 json（桌面闸当场失明）");
+        let f: Value = serde_json::from_str(FIXTURES).expect("apiOverlayFixtures.json 未必是合法 json（桌面闸当场失明）");
         let cases = f["cases"].as_array().cloned().unwrap_or_default();
         assert!(cases.len() >= 15, "夹具瘦到 15 案以下＝这半刀退化成三言两语（现读 {} 案）", cases.len());
         let d = defaults();
@@ -979,7 +979,7 @@ mod tests {
                 assert_eq!(got.contract["apiVersion"].as_str(), Some(v), "{who}·apiVersion 只记账");
             }
             if e.get("defaultsIntact").and_then(|x| x.as_bool()) == Some(true) {
-                assert_eq!(got.contract["tools"], d["tools"], "{who}·那份要求整份拒绝＝工具表一颗⛔ 动");
+                assert_eq!(got.contract["tools"], d["tools"], "{who}·那份要求整份拒绝＝工具表一颗不能动");
             }
             if let Some(want) = e.get("closedSurfaces").and_then(|x| x.as_array()) {
                 let mut w: Vec<String> = want.iter().filter_map(|x| x.as_str().map(String::from)).collect();
@@ -999,7 +999,7 @@ mod tests {
         let d = defaults();
         let tools = d["tools"].as_object().cloned().unwrap_or_default();
         assert_eq!(tools.len(), 95, "产品账颗数变了＝夹具的点名词要一起过一遍（R203＝58：57＋updateConfig；R212＝59：58＋revealLastExport；R250＝60：59＋sys.exec/#176 逃生舱；R289＝62：60＋listSnapshots/restoreSnapshot＝#191 消费端；N4＝63：62＋fs.appendTextFile；N2＝64：63＋res.searchProject——两颗均**扩展壳独有**，桌面 MCP 注册表无臂（与 fs.delete 同款先例：⛔ 为凑数造半颗），两壳差异由 vitest tauriMirror 的『契约档位∩桌面名册』那格兜着；2026-11-04 §2.3 第一梯队 15/15＝65：64＋graph.read——**两壳同臂**（共享 graphModel 内核＋桌面 Rust 镜像）；2026-11-06 P0-2 块A＝66：65＋graph.cone（两壳同臂：graphAnalysis 内核＋graph_cone_reply 镜像，对拍＝graphAnalysisFixtures）；块C＝67：66＋graph.loops（同臂：loopsReply×graph_loops_reply——断边词表＋迭代 Tarjan）；块B＝68：67＋graph.paths（同臂：pathsReply×graph_paths_reply——BFS 最短＋限深 DFS 全枚举）；P1-1a＝69：68＋graph.drc（同臂：drcReply×graph_drc_reply——连线层七规则，对拍＝graphDrcFixtures）；P1-2a＝70：69＋graph.hierarchy（同臂：hierarchyReply×graph_hierarchy_reply——.djs 侧层次树＋同名对账，对拍＝graphHierarchyFixtures）；P1-2b＝71：70＋graph.impact（同臂：impactReply×graph_impact_reply——fanout 锥影响面，对拍＝graphImpactFixtures）；P1-3＝72：71＋graph.timingShape（同臂：timingShapeReply×graph_timing_shape_reply——时序结构近似 ⛔ 签核，对拍＝graphTimingFixtures）；P2-2＝73：72＋graph.cdc（同臂：cdcReply×graph_cdc_reply——时钟域 CDC 候选（启发式 info 级），对拍＝graphCdcFixtures）；#13 P3-a＝75：73＋user.installTool/user.runTool（**扩展壳先落，mcp 面直发**（发布闸 H1 已过：F1/F2 已收，与 graph 族同风）；桌面壳跟进归梯队（沙箱要 QuickJS——⛔ 新 crate 纪律，那一批改））；#13 P3-b＝78：75＋user.listTools/rollbackTool/uninstallTool（管理面三颗同风 mcp 面直发——rollback 免审批〔§4.4：回到人已在安装卡看过的那份〕、uninstall 每发一张 HITL 卡；桌面无臂同归 QuickJS 梯队）；R488＝79：78＋graph.expr（同臂：exprReply×graph_expr_reply——.djs 折 assign 链三件套，对拍＝graphExprFixtures）；R489＝80：79＋circuits.patchCell（同臂：patchCellCore×circuits_patch_core——.djs 属性级回写（set 四键/删行连带清线/乐观锁/绑定联动摘要），对拍＝circuitsPatchFixtures）；R492＝81：80＋sys.reloadHost（§8.4-1 宿主重启——两壳同臂：restartExtensionHost×app.restart，每枪一张 HITL 卡，回包先走重启垫后）；R493＝82：81＋sys.runTests（§8.4-2 测试窄门——两壳同臂：白名单只放 pnpm test/cargo test 族，帽＋审计照 sys.exec 纪律，每枪一张 HITL 卡）；R502＝83-88：sim.toggle/step/reset/speed/wave/inputs（A1 画布仿真控制族——mcp 面 process 档，perm/sideEffects 均 process、requiresApproval false；两壳同臂：宿主广播 push＋canvas_ack 回执等待表（5000ms 帽 TOOL_TIMEOUT）×扩展 pushToActiveCanvas＋canvasAck.ts）；R503（#193 A7 前半刀·全刀翻案）：颗数不变——host.listSnapshots/host.restoreSnapshot 两颗 R289 已入册（当时只开 rpc 面），本刀只翻面（surfaces→rpc+mcp）与 restore 的 requiresApproval（false→true，R327 逃生门启用：mcp 面〔agent〕每枪一张 HITL 卡——facts 形＋diff 预览，与 fs.writeTextFile 同一套））；R505（#193 A6 设置写）＝89：88＋host.setConfig（agent 侧设置写通道——mcp 面单开、requiresApproval true 每枪一张 HITL 卡（approvalFacts 第 12 颗），写靶与 updateConfig 同一家＝工程 .vscode/settings.json，两壳同一颗写路径本体））；R506（#193·A8 工程初始化）＝90：89＋host.initProject（幂等建 .vv 骨架两件（工程档案＋.gitignore 模板）——init_project_at 与扩展壳 vvProject.ts 同一颗语义主人（命令 verilogViz.initProject），零参、file-write 档、免审批（fs.createFile 先例：建协议自己的两颗常量、无覆盖面——已存在即 kept），mcp 面单开））；R507（33 号档 §2 A3 整图编辑）＝91-92：90＋circuits.editGraph/circuits.undoEdit（两壳同臂：editGraphCore×circuits_edit_core——.djs 顶层 cells 手术批（addCell 四类闭名单/removeCell 级联清线/addWire 口名表判据/removeWire 口对找线；任一拒＝整批拒），撤销＝.vv/undo-edit/<batchId> 单槽台账（新枪顶旧枪、消费即清），对拍＝circuitsEditFixtures（34 案，⛔ 拍 nextText——引擎差在册）））；R568（#48 AI 编译图→沙盒往返・二次分析）＝93-95：92＋sim.snapshot/sim.setInputs/sim.readWave（沙盒仿真观察三颗——两壳同臂 sim_observation_tool：强制 canvas:sandbox＋api_rel 路径校验，回包走 canvas_ack 等待表 5000ms 帽 TOOL_TIMEOUT；snapshot 交运行态＋IO＋网表值、setInputs 整批校验引脚→0/1 映射、readWave 交波形通道＋采样；process 档免审批，只作用沙盒活动文档）");
-        assert_eq!(d["surfacesGlobal"]["cli"], json!(false), "cli 那颗总开关⛔ 是关着的（#124 那批判过·不成立的那颗正件）");
+        assert_eq!(d["surfacesGlobal"]["cli"], json!(false), "cli 那颗总开关不是关着的（#124 那批判过·不成立的那颗正件）");
         let appr: Vec<String> = tools.iter()
             .filter(|(_, t)| t["requiresApproval"].as_bool() == Some(true))
             .map(|(k, _)| k.clone()).collect();
@@ -1060,7 +1060,7 @@ mod tests {
         let dir = vv.join("api.json");
         fs::create_dir(&dir).unwrap();
         let unread = effective(&root);
-        assert!(unread.present, "在场而读不动⛔ 是缺席——那一折把用户写下的收窄抹了");
+        assert!(unread.present, "在场而读不动不是缺席——那一折把用户写下的收窄抹了");
         let fact = unread.read_error.clone().unwrap_or_default();
         assert!(fact.contains("api.json") && fact.contains('：'), "第三态要交出「哪颗档：哪一发错」：{fact}");
         assert!(!unread.narrowed && unread.rejects.is_empty(), "读不动＝这份收窄⛔ 生效，也⛔ 混进『没认的字段』那一数：{:?}", unread.rejects);
@@ -1096,7 +1096,7 @@ mod tests {
         let unread = grants_effective(&root, &contract);
         assert!(unread.present && !unread.active, "在场而读不动＝档案在、这道自设的闸当作未设置（与解析失败同一档下落）");
         assert!(unread.read_error.clone().unwrap_or_default().contains("api.grants.json"), "要指得出是哪颗档：{:?}", unread.read_error);
-        assert!(grant_allows(&unread, "agent", "host.getConfig"), "读不动⛔ 能把闸悄悄加严——那句由自检与屏幕说，⛔ 在这里猜");
+        assert!(grant_allows(&unread, "agent", "host.getConfig"), "读不动⛔ 能把闸悄悄加严——那句由自检与屏幕说，不在这里猜");
         assert!(grants_summary(&unread)["readError"].is_string());
 
         fs::remove_dir(&dir).unwrap();
@@ -1139,7 +1139,7 @@ mod tests {
                 for k in top.keys() {
                     let known = OVERLAY_TOP_KEYS.contains(&k.as_str());
                     let deliberate = text.contains("ioSchema") || text.contains("headless");
-                    assert!(known || deliberate, "夹具种了颗既⛔ 在册又⛔ 故意的顶层字段「{k}」——先看代码那张表漂了没");
+                    assert!(known || deliberate, "夹具种了颗既不在册又⛔ 故意的顶层字段「{k}」——先看代码那张表漂了没");
                 }
             }
             if let Some(tools) = v.get("tools").and_then(|t| t.as_object()) {
@@ -1147,7 +1147,7 @@ mod tests {
                     if let Some(entry) = t.as_object() {
                         for k in entry.keys() {
                             let known = OVERLAY_ENTRY_KEYS.contains(&k.as_str()) || INTRINSIC_KEYS.contains(&k.as_str());
-                            assert!(known || k == "surface" || k == "timeouts", "夹具种了颗既⛔ 在册又⛔ 故意的条目字段「{k}」");
+                            assert!(known || k == "surface" || k == "timeouts", "夹具种了颗既不在册又⛔ 故意的条目字段「{k}」");
                         }
                     }
                 }
@@ -1201,7 +1201,7 @@ mod tests {
         use serde_json::json;
         const PROBE_FIXTURES: &str = include_str!("../../shared/apiProbeFixtures.json");
         let t: Value =
-            serde_json::from_str(PROBE_FIXTURES).expect("apiProbeFixtures.json ⛔ 是合法 json（桌面预演当场失明）");
+            serde_json::from_str(PROBE_FIXTURES).expect("apiProbeFixtures.json 未必是合法 json（桌面预演当场失明）");
         let cases = t.get("cases").and_then(|c| c.as_array()).expect("夹具里没有 cases 数组");
         assert!(cases.len() >= 8, "预演案只读到 {} 案＝切片坏了也⛔ 报全绿", cases.len());
         for c in cases {
@@ -1284,7 +1284,7 @@ mod tests {
         }
         assert!(
             owner_pairs.len() >= 11,
-            "⛔ 从主人表抽到 11 行（现抽 {} 行）＝表形状变了，本条⛔ 等于没跑",
+            "不从主人表抽到 11 行（现抽 {} 行）＝表形状变了，本条⛔ 等于没跑",
             owner_pairs.len()
         );
         // fail 现场每颗码：主人表里有、且这张表与主人同答。
@@ -1300,14 +1300,14 @@ mod tests {
         }
         assert!(
             !fail_codes.is_empty(),
-            "⛔ 从 toolRegistry.ts 取到任何 fail('CODE' 现场＝那颗尺的形状变了，本条⛔ 等于没跑"
+            "不从 toolRegistry.ts 取到任何 fail('CODE' 现场＝那颗尺的形状变了，本条⛔ 等于没跑"
         );
         for code in &fail_codes {
             let owner_v = owner_pairs
                 .iter()
                 .find(|(k, _)| k == code)
                 .map(|(_, v)| v.as_str())
-                .unwrap_or_else(|| panic!("fail 现场的 {code} ⛔ 在主人表里（新码＝同批进表＋夹具）"));
+                .unwrap_or_else(|| panic!("fail 现场的 {code} 不在主人表里（新码＝同批进表＋夹具）"));
             assert_eq!(
                 verdict_for(code),
                 owner_v,
@@ -1325,10 +1325,10 @@ mod tests {
             .nth(1)
             .and_then(|s| s.split(']').next())
             .unwrap_or("");
-        assert!(!list.is_empty(), "⛔ 从 apiAudit.ts 读到 AUDIT_VERDICTS 那颗名册");
+        assert!(!list.is_empty(), "不从 apiAudit.ts 读到 AUDIT_VERDICTS 那颗名册");
         for c in ["NOT_REGISTERED", "SURFACE_DENIED", "NOT_GRANTED", "NOT_APPROVED", "BAD_ARGS"] {
             let v = verdict_for(c);
-            assert!(list.contains(&format!("'{v}'")), "桌面为 {c} 交的「{v}」⛔ 在扩展壳那七值名册里");
+            assert!(list.contains(&format!("'{v}'")), "桌面为 {c} 交的「{v}」不在扩展壳那七值名册里");
         }
         // 一颗反面哨兵：`denied` 的词义在扩展壳专指"人摇头"，⛔ 再当万用词（#137 那次坏就坏在这）
         assert_eq!(verdict_for("NOT_APPROVED"), "denied");
@@ -1390,9 +1390,9 @@ mod tests {
     fn grants_match_shared_fixtures() {
         let f: Value = serde_json::from_str(GRANT_FIXTURES).unwrap();
         let cases = f["cases"].as_array().unwrap();
-        assert!(!cases.is_empty(), "夹具空了＝这张成对判⛔ 在跑，两壳语义没人钉");
+        assert!(!cases.is_empty(), "夹具空了＝这张成对判不在跑，两壳语义没人钉");
         let real = tool_ids_of(&defaults());
-        assert!(!real.is_empty(), "⛔ 从默认账读出任何工具 id——useRealContract 那一案就⛔ 等于没跑");
+        assert!(!real.is_empty(), "不从默认账读出任何工具 id——useRealContract 那一案就⛔ 等于没跑");
         for (i, cs) in cases.iter().enumerate() {
             let name = cs["name"].as_str().unwrap_or("?");
             let tag = format!("[{i}] {name}");
@@ -1452,10 +1452,10 @@ mod tests {
         let mut ts: Vec<String> = Vec::new();
         for name in ["SUBJECT_UI", "SUBJECT_AGENT", "SUBJECT_DESKTOP"] {
             let v = quoted_after(&format!("export const {name} = "))
-                .unwrap_or_else(|| panic!("⛔ 从 shared/apiGrants.ts 取到 {name}＝身份词表没了主人可钉（本条⛔ 等于没跑）"));
+                .unwrap_or_else(|| panic!("不从 shared/apiGrants.ts 取到 {name}＝身份词表没了主人可钉（本条⛔ 等于没跑）"));
             ts.push(v);
         }
-        assert_eq!(SUBJECTS.to_vec(), ts, "桌面 SUBJECTS 与 TS 主人不同名册（两壳闸③查的身份⛔ 是同一批）");
+        assert_eq!(SUBJECTS.to_vec(), ts, "桌面 SUBJECTS 与 TS 主人不同名册（两壳闸③查的身份不是同一批）");
         let arr_body = TS_GRANT_OWNER
             .split("SUBJECTS")
             .nth(1)
@@ -1480,7 +1480,7 @@ mod tests {
         vocab.sort();
         let mut mine: Vec<String> = SUBJECTS.iter().map(|s| s.to_string()).collect();
         mine.sort();
-        assert!(!vocab.is_empty(), "⛔ 从 vv-grants.schema.json 取出任何身份词表＝本条⛔ 等于没跑：{pattern}");
+        assert!(!vocab.is_empty(), "不从 vv-grants.schema.json 取出任何身份词表＝本条⛔ 等于没跑：{pattern}");
         assert_eq!(vocab, mine, "vv-grants.schema.json 的身份词表与代码那张不同：{pattern}");
         // ③ 运行期真交回的那颗身份⛔ 许落在词表外，也⛔ 许把旧形状（`mcp:<serverId>`／`cli:<proc>`）请回来：
         //   全仓无生产者＝那条自设的闸静静 fail-open，正是 #130 的坏。
@@ -1491,7 +1491,7 @@ mod tests {
         }
         let sites = bridge.matches("audit::log(").count() + bridge.matches("audit::log_ref(").count() + bridge.matches("audit::log_digest(").count();   // log_ref＝带 ref 列、log_digest＝digest 调用方算好的同族入口（C7 预落行／C8 指纹那两发），同一把尺
         let tagged = bridge.matches(r#""agent", "mcp")"#).count();
-        assert!(sites > 0, "⛔ 从 mcpserver.rs 取到任何 audit::log 现场＝那颗尺⛔ 等于没跑");
+        assert!(sites > 0, "不从 mcpserver.rs 取到任何 audit::log 现场＝那颗尺⛔ 等于没跑");
         assert_eq!(sites, tagged, "桌面桥有 {sites} 发上账、只有 {tagged} 发写着词表里的身份（漏写＝账上多出一格没人认得）");
         assert!(rpc.contains(r#""desktop", "ui")"#), "桌面用户面那发上账的身份必须是 `desktop`（词表内那颗），闸③才查得到它");
     }
@@ -1501,7 +1501,7 @@ mod tests {
     /// ① 桌面 `GRANTS_FAIL_OPEN_TAIL` 与 TS 主人那颗**逐字同串**（同一份坏档在两壳念出两句不同的话＝#179 那一族；
     ///    这里⛔ 用"两边各写一遍再对片段"糊过去，整串 byte 相等才钉得住"同一个出处"）。
     /// ② 两种坏法（整份⛔ 是 JSON／JSON 对但两张表缺一个）共用这颗尾巴（同一道闸的两种坏，下落⛔ 一种说清一种没说）。
-    /// ③ 那句要说清两件事：现在设不设防（fail-open 落点＋闸①②④照旧）、什么时候生效（改好即生效）。
+    /// ③ 那句要说清两件事：现在设不设防（fail-open 落点＋其余安全闸照旧）、什么时候生效（改好即生效）。
     ///    "请重启窗口"那类字⛔ 许再出现：桌面每一枪现读这份档（`grants_effective` 在 dispatch 头上），
     ///    扩展壳自 R240 起也逐枪现读（`executeTool` 头上的 `freshGrants`）——叫用户重启既⛔ 必要，
     ///    也正好是本仓卷首那条禁项（"请重启／降权限／手动确认"都算缺陷）。
@@ -1515,9 +1515,9 @@ mod tests {
             let g = fold_api_grants(&ids, Some(raw));
             assert_eq!(g.notes.len(), 1, "{tag}：告警颗数漂了，实际＝{:?}", g.notes);
             assert!(g.notes[0].ends_with(GRANTS_FAIL_OPEN_TAIL), "{tag}：那句⛔ 用共用尾巴 → {}", g.notes[0]);
-            assert!(!g.active, "{tag}：坏档要当作这道闸⛔ 在跑（fail-open 是刻意的，见主人文件头）");
+            assert!(!g.active, "{tag}：坏档要当作这道闸不在跑（fail-open 是刻意的，见主人文件头）");
         }
-        for frag in ["当作未设置", "闸①②④照旧", "改好即生效"] {
+        for frag in ["当作未设置", "其余安全闸照旧", "改好即生效"] {
             assert!(GRANTS_FAIL_OPEN_TAIL.contains(frag), "尾巴那句缺了「{frag}」＝读者问得出而那句答不出：{GRANTS_FAIL_OPEN_TAIL}");
         }
         let lower = GRANTS_FAIL_OPEN_TAIL.to_lowercase();

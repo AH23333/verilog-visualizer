@@ -7,7 +7,7 @@
 //
 // 语义要点（改一边不改另一边＝两头各红一头）：
 //  · .djs＝顶层 {cells:[...]} 的 JSON：器件与连线都是 cell 行（连线 isLink:true）；
-//    patch 只动顶层 cells——嵌图 subcircuitGraph 内层行第一期 ⛔ 直改（重开画布改）。
+//    patch 只动顶层 cells——嵌图 subcircuitGraph 内层行暂不支持直接修改（重开画布改）。
 //  · set 只改现有字段（type/constant/label/net 四键），⛔ 造新字段——造字段＝改行结构，
 //    第一期 ⛔；set.type 禁 Wire（把器件改成连线＝结构手术）；与 delete:true 互斥。
 //  · 连线行（isLink）本身 ⛔ 属性 patch 也 ⛔ 删（连线是结构元素——重连线属结构手术
@@ -97,7 +97,7 @@ export function patchCellCore(
   if (hasSet) {
     for (const k of Object.keys(set)) {
       if (!PATCH_SET_KEYS.includes(k)) {
-        return reject('BAD_ARGS', `circuits.patchCell 的 set 词表外键「${k}」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 那族第一期 ⛔ 动）`);
+        return reject('BAD_ARGS', `circuits.patchCell 的 set 词表外键「${k}」——只认 type/constant/label/net 四键（结构字段 bits/order/position/inputs/source/target 暂不支持改动）`);
       }
     }
     if (Object.keys(set).length === 0) {
@@ -112,14 +112,14 @@ export function patchCellCore(
       return reject('BAD_ARGS', 'set.type 要非空——改成空类型＝毁行');
     }
     if (set.type === 'Wire') {
-      return reject('BAD_ARGS', 'set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术（第一期 ⛔）');
+      return reject('BAD_ARGS', 'set.type 禁 Wire——连线是 isLink:true 的结构行，把器件改成连线＝结构手术，暂不支持');
     }
     // R541·C12（18 号档）：set.type 借 circuits.edit 的 EDIT_CELL_TYPES 同一份词表——
     // 旧形只拒 ''/'Wire'，`set.type:'Bff'` 落盘；graph.read 里它还在、画布 loadCells
     // 对未知类型静默跳行 ⇒ 器件消失而 agent 视角一切正常（graph 与画布两脸分裂）。
     // 正当用例（IO 翻转/Constant↔Clock）恰被这份词表覆盖；改门类型走 circuits.edit。
     if (set.type !== undefined && !EDIT_CELL_TYPES.includes(String(set.type))) {
-      return reject('BAD_ARGS', `set.type 词表外类型「${set.type}」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 第一期 ⛔）`);
+      return reject('BAD_ARGS', `set.type 词表外类型「${set.type}」——只认 Input/Output/Constant/Clock 四类（改门类型走 circuits.edit，patchCell 暂不支持）`);
     }
     if (set.constant === '') {
       return reject('BAD_ARGS', 'set.constant 要非空——Constant 清成空串无意义；整行不要走 delete');
@@ -151,14 +151,14 @@ export function patchCellCore(
   // ── ③ 目标查找（顶层匹配，嵌图不递归） ──
   const matches = (cells as Record<string, unknown>[]).filter((c) => isPlainObject(c) && c.id === id);
   if (matches.length === 0) {
-    return reject('NOT_FOUND', `顶层 cells 里查无 id「${id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行第一期 ⛔ 直改`);
+    return reject('NOT_FOUND', `顶层 cells 里查无 id「${id}」——graph.read 的 cells[].id 是真名表；嵌图（subcircuitGraph）内层行暂不支持直接修改`);
   }
   if (matches.length > 1) {
-    return reject('BAD_REQUEST', `cells 里 id「${id}」出现 ${matches.length} 次——病档（歧义写 ⛔）；先 graph.read 核对，修档走画布`);
+    return reject('BAD_REQUEST', `cells 里 id「${id}」出现 ${matches.length} 次——病档（有歧义，拒写）；先 graph.read 核对，修档走画布`);
   }
   const target = matches[0];
   if (target.isLink) {
-    return reject('BAD_REQUEST', `id「${id}」是连线行（isLink）——连线是结构元素，属性 patch 与删行第一期都 ⛔；改连线走画布重连`);
+    return reject('BAD_REQUEST', `id「${id}」是连线行（isLink）——连线是结构元素，属性 patch 与删行都暂不支持；改连线走画布重连`);
   }
 
   // ── ④ 手术（receipt 的语义部分在这里定型；snapshot/bindingsAudit 归臂层） ──
@@ -178,7 +178,7 @@ export function patchCellCore(
     });
     const nextText = JSON.stringify({ ...(parsed as Record<string, unknown>), cells: newCells });
     if (utf8Bytes(nextText) > CIRCUITS_PATCH_WRITE_CAP) {
-      return reject('TOO_LARGE', `circuits.patchCell 没写：patch 后文本 ${utf8Bytes(nextText)} 字节超帽 ${CIRCUITS_PATCH_WRITE_CAP}——⛔ 截断冒充写盘；先精简图`);
+      return reject('TOO_LARGE', `circuits.patchCell 没写：patch 后文本 ${utf8Bytes(nextText)} 字节超帽 ${CIRCUITS_PATCH_WRITE_CAP}——不会截断后冒充写盘；先精简图`);
     }
     return {
       kind: 'ok',
@@ -197,7 +197,7 @@ export function patchCellCore(
   const changed: Record<string, CircuitsPatchChanged> = {};
   for (const k of Object.keys(set)) {
     if (!Object.prototype.hasOwnProperty.call(target, k)) {
-      return reject('BAD_REQUEST', `这颗 cell（type=${String(target.type ?? '')}）没有 ${k} 字段——set.${k} 只改现有字段，造新字段第一期 ⛔（改行结构走画布）`);
+      return reject('BAD_REQUEST', `这颗 cell（type=${String(target.type ?? '')}）没有 ${k} 字段——set.${k} 只改现有字段，暂不支持造新字段（改行结构走画布）`);
     }
     const from = target[k];
     if (typeof from !== 'string') {
@@ -220,7 +220,7 @@ export function patchCellCore(
   // target 是 parsed.cells 内元素的引用（手术已生效）——stringify 整档＝保留其他顶层键。
   const nextText = JSON.stringify(parsed);
   if (utf8Bytes(nextText) > CIRCUITS_PATCH_WRITE_CAP) {
-    return reject('TOO_LARGE', `circuits.patchCell 没写：patch 后文本 ${utf8Bytes(nextText)} 字节超帽 ${CIRCUITS_PATCH_WRITE_CAP}——⛔ 截断冒充写盘；先精简图`);
+    return reject('TOO_LARGE', `circuits.patchCell 没写：patch 后文本 ${utf8Bytes(nextText)} 字节超帽 ${CIRCUITS_PATCH_WRITE_CAP}——不会截断后冒充写盘；先精简图`);
   }
   return {
     kind: 'ok',

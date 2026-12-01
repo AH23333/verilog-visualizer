@@ -66,13 +66,13 @@ export function registerFilesystemTools(): void {
   registered = true;
 
   registerTool({
-    id: 'fs.rename', title: '重命名', description: '重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（⛔ 静默 ok:false）。',
+    id: 'fs.rename', title: '重命名', description: '重命名文件或目录；绑定值/`宿主::`前缀键/根表 circuits 随迁（G1）。输入经单段消毒（`../` 无法逃出工作区）。名字无效/与现名相同/目标被占用 ⇒ 报错（不会静默 ok:false）。',
     schema: { type: 'object', properties: { uri: { type: 'string', description: '目标文件/目录（根相对或 fsPath/file: uri）' }, newName: { type: 'string', description: '新名字（单段）' } }, required: ['uri', 'newName'] },
     // 逃生舱三档（2026-11-04 用户拍板）：工程内/full 档不问；ask 档未授权＝三选一授权弹窗；
     // auto 档工程外 rename＝破坏性，逐枪要人点头（工程内照旧免弹）
     approvalWhen: (ctx, a) => {
       const s = argUriScopeOf(a.uri, projectRoot(ctx));
-      assertNotDisaster(s, 'fs.rename');   // 灾难目标当场 BAD_ARGS——⛔ 进三选一弹窗（允许票开不到灾难级）
+      assertNotDisaster(s, 'fs.rename');   // 灾难目标当场 BAD_ARGS——不进三选一弹窗（允许票开不到灾难级）
       if (!s.outside) return undefined;
       const perm = outsidePermNow(projectRoot(ctx).fsPath);
       if (perm === 'full') return undefined;
@@ -94,7 +94,7 @@ export function registerFilesystemTools(): void {
       //   那句话会把 agent 推向"查工具内部/原样重试"，而真因是目标名被占用（R168）。
       if (!target) {
         throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.rename 没执行：新名消毒后为空、与现名相同，或目标已存在', '',
-          '换一个名字（或先 fs.delete 那颗占用的——fs.rename ⛔ 覆盖已存在的文件）');
+          '换一个名字（或先 fs.delete 那颗占用的——fs.rename 不会覆盖已存在的文件）');
       }
       broadcastBindingsChanged();
       return { ok: true, ...uriOut(target), ...outsideMark(scope, target) };
@@ -126,7 +126,7 @@ export function registerFilesystemTools(): void {
       // 在场判（桌面 L2056/2060 同臂）：源不在＝NOT_FOUND；目标目录不在（或不是目录）＝NOT_FOUND 指路建夹
       await statOrNotFound(srcScope.uri, srcScope.rel, 'fs.move', '移');
       let dstStat: { type?: number } | null = null;
-      try { dstStat = await vscode.workspace.fs.stat(destScope.uri) as { type?: number }; } catch { dstStat = null; }   // ⛔ .catch()：Thenable 只保 .then（E20③ 现形）
+      try { dstStat = await vscode.workspace.fs.stat(destScope.uri) as { type?: number }; } catch { dstStat = null; }   // 不能.catch()：Thenable 只保 .then（E20③ 现形）
       if (!dstStat || dstStat.type !== 2) {
         throw new ToolError('NOT_FOUND', `[API_NOT_FOUND] fs.move 没移：目标目录 ${destScope.rel} 不在盘上（建夹是 fs.createFolder 的活）`, '',
           '先 fs.createFolder 建那一层目录');
@@ -134,7 +134,7 @@ export function registerFilesystemTools(): void {
       const target = await moveToFile(ctx, srcScope.uri, destScope.uri);
       if (!target) {
         throw new ToolError('BAD_REQUEST', '[API_BAD_REQUEST] fs.move 没执行：目标已占用、目录移进自己子树，或原地移动', '',
-          '换个目标目录，或先看 fs.delete／重名让位（(n) 由本工具自动加，⛔ 覆盖别人的文件）');
+          '换个目标目录，或先看 fs.delete／重名让位（(n) 由本工具自动加，不会覆盖别人的文件）');
       }
       broadcastBindingsChanged();
       return { ...uriOut(target), ...(srcScope.outside ? outsideMark(srcScope, target) : outsideMark(destScope, target)) };
@@ -312,7 +312,7 @@ export function registerFilesystemTools(): void {
       // （与 fs.move 的目标目录臂同句同码同判）——旧形落笔撞 FileNotFound 折 HANDLER_ERROR＝R187 那族顶缸。
       if (scope) {
         let dirStat: { type?: number } | null = null;
-        try { dirStat = await vscode.workspace.fs.stat(scope.uri) as { type?: number }; } catch { dirStat = null; }   // ⛔ .catch()：Thenable 只保 .then（E20③ 现形）
+        try { dirStat = await vscode.workspace.fs.stat(scope.uri) as { type?: number }; } catch { dirStat = null; }   // 不能.catch()：Thenable 只保 .then（E20③ 现形）
         // 2026-11-08（⇔ 桌面 1c05b03 小修②同码同句）：「不在盘上」与「在盘上是文件」分脸——同名不同病，
         // 叠成一颗 NOT_FOUND＝用户照着建夹指引跑一圈还是撞墙。
         if (!dirStat) {
@@ -331,7 +331,7 @@ export function registerFilesystemTools(): void {
       for (let i = 0; i < nameSegs.length - 1; i++) {
         cur = vscode.Uri.joinPath(cur, nameSegs[i]);
         let st: { type?: number } | null = null;
-        try { st = await vscode.workspace.fs.stat(cur) as { type?: number }; } catch { st = null; }   // ⛔ .catch()：同上
+        try { st = await vscode.workspace.fs.stat(cur) as { type?: number }; } catch { st = null; }   // 不能.catch()：同上
         if (st && st.type !== 2) {
           throw new ToolError('BAD_REQUEST', `[API_BAD_REQUEST] fs.createFile 没建：路径第 ${i + 1} 段「${nameSegs[i]}」在盘上是文件不是目录（撞段那颗＝${cur.fsPath.replace(/\\/g, '/')}）——换名或先挪走它`, '', '换名，或先把撞段的那颗文件挪走/删掉');
         }
@@ -372,10 +372,10 @@ export function registerFilesystemTools(): void {
       type: 'object',
       properties: {
         uri: { type: 'string', description: '目标文件（根相对或 fsPath/file: uri，且必须在当前工程内）' },
-        content: { type: 'string', description: '整段新正文（覆写式；这颗工具⛔ diff／补丁语义）' },
+        content: { type: 'string', description: '整段新正文（覆写式；这颗工具不diff／补丁语义）' },
         // P1（审查线 D1）：这颗键此前**只长在桌面 schema 上**——执行闸 badTypePaths 看不见它，
         // overwrite:"yes" 被静默折 false 还真落档（桌面 BAD_ARGS＝两壳两张脸）。补声明＝既有闸当场生效，⛔ 新机制。
-        overwrite: { type: 'boolean', description: '覆写确认位（本壳覆写前自动留版可回退、⛔ 额外确认——这颗只作类型闸判据）' },
+        overwrite: { type: 'boolean', description: '覆写确认位（本壳覆写前自动留版可回退、不额外确认——这颗只作类型闸判据）' },
       },
       required: ['uri', 'content'],
     },
@@ -417,7 +417,7 @@ export function registerFilesystemTools(): void {
   // 契约 idempotent ⛔ 给；超时/打断后想确认落没落，sys.readAudit 按 traceId 查账再定。
   registerTool({
     id: 'fs.appendTextFile', title: '追加正文',
-    description: '把一段 UTF-8 正文追加到 Verilog 源码或说明文本**末尾**（⛔ 覆盖既有内容；目标不在＝新建，父目录不在＝拒；追加后总长帽 2MB；.djs／绑定表／.vv/* 一律拒，与 fs.writeTextFile 同一套射程纪律；非幂等⛔ 盲重放）。',
+    description: '把一段 UTF-8 正文追加到 Verilog 源码或说明文本**末尾**（不会覆盖既有内容；目标不在＝新建，父目录不在＝拒；追加后总长帽 2MB；.djs／绑定表／.vv/* 一律拒，与 fs.writeTextFile 同一套射程纪律；非幂等不盲重放）。',
     schema: {
       type: 'object',
       properties: {
@@ -489,7 +489,7 @@ function assertSourceWriteTarget(root: vscode.Uri, rel: string, toolId: string):
       const badDir = integrityDirHit(rel, false);
       if (badDir) {
         throw new ToolError('BAD_REQUEST',
-          `[API_BAD_REQUEST] ${toolId} 没写：「${badDir}/」是完整性目录（仓库内部与审计账⛔ 归本工具改写）`, '',
+          `[API_BAD_REQUEST] ${toolId} 没写：「${badDir}/」是完整性目录（仓库内部与审计账不归本工具改写）`, '',
           '工程源码树内动手（node_modules/dist/.vscode 等自 R474 起开放；.git/.vv 归仓库与回退网）');
       }
       // 结构化产物黑名单（防破坏＝⛔ 绕过主人）：.djs 归编辑器保存、.verilogviz.json 归 bindings.set/complete
@@ -537,7 +537,7 @@ export async function writeSourceText(root: vscode.Uri, rel: string, content: st
   try {
     return await next;
   } finally {
-    if (writeChains.get(rel) === next) writeChains.delete(rel);   // 链尾才摘（⛔ 把别人的下一棒摘掉）
+    if (writeChains.get(rel) === next) writeChains.delete(rel);   // 链尾才摘（不把别人的下一棒摘掉）
   }
 }
 async function writeSourceTextLocked(root: vscode.Uri, rel: string, content: string): Promise<{ bytes: number; created: boolean; replacedBytes: number | null; snapshot: number | null }> {
@@ -577,7 +577,7 @@ export async function appendSourceText(root: vscode.Uri, rel: string, content: s
   try {
     return await next;
   } finally {
-    if (appendChains.get(rel) === next) appendChains.delete(rel);   // 链尾才摘（⛔ 把别人的下一棒摘掉）
+    if (appendChains.get(rel) === next) appendChains.delete(rel);   // 链尾才摘（不把别人的下一棒摘掉）
   }
 }
 async function appendSourceTextLocked(root: vscode.Uri, rel: string, content: string): Promise<{ bytes: number; appended: number; created: boolean; snapshot: number | null }> {

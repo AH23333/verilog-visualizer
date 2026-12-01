@@ -396,7 +396,7 @@ pub(crate) fn spawn_failure_hint(e: &std::io::Error) -> String {
     } else if e.raw_os_error() == Some(206) {
         "命令行超 Windows 32K 上限（os error 206）——prompt 字帽没兜住的那族（引号转义膨胀），把长文写进文件让 agent 自己读".to_string()
     } else {
-        format!("失败类别＝{}（os error {}）——⛔ 想当然指路 PATH；prompt 很长时先疑命令行超 Windows 32K 上限", e.kind(), e.raw_os_error().unwrap_or(0))
+        format!("失败类别＝{}（os error {}）——别想当然指路 PATH；prompt 很长时先疑命令行超 Windows 32K 上限", e.kind(), e.raw_os_error().unwrap_or(0))
     }
 }
 
@@ -613,7 +613,7 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
         if cfg.get("command").is_some() {
             return Err(crate::protocol::errf(
                 "BAD_ARGS",
-                "host.agentConfig：实参里那颗 `command` ⛔ 收——可执行文件⛔ 从线上来（R200／#139）。要换路径请在启动壳的环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（mock 用的是 VV_NODE）。",
+                "host.agentConfig：实参里那颗 `command` ⛔ 收——可执行文件不从线上来（R200／#139）。要换路径请在启动壳的环境里设 VV_AIDER_BIN／VV_CLAUDE_BIN（mock 用的是 VV_NODE）。",
             ));
         }
     }
@@ -626,7 +626,7 @@ pub fn set_config(root: &std::path::Path, args: Value) -> Result<(), String> {
             format!(
                 // R433（在册名字⛔ 手打）：这句旧版写死「那三颗 id（mock／aider／claude）」，而名册早已添第四颗
                 // （opencode，Agent 地基线批①）＝说明书替用户把名单讲旧了一格。名单交回唯一主人现念。
-                "host.agentConfig：`backend` 交回的 {} 不在后端名册里（在册＝{}；名单主人＝shared/agentBackends.json，⛔ 在这里再抄一份名单，也⛔ 为它发明一个新名字）。",
+                "host.agentConfig：`backend` 交回的 {} 不在后端名册里（在册＝{}；名单主人＝shared/agentBackends.json，不在这里再抄一份名单，也⛔ 为它发明一个新名字）。",
                 match args.get("backend").and_then(|v| v.as_str()) {
                     Some(s) => s,
                     None => "〈缺席〉",
@@ -755,7 +755,7 @@ pub fn effective_with(picked: Option<AgentConfig>, root: &std::path::Path) -> Ag
 fn posture_note(backend_id: &str, p: &Posture, native_tools: bool) -> String {
     let mut s = format!("backend={} mode={} gated={} nativeTools={}", backend_id, p.mode, p.gated, native_tools);
     if p.unknown {
-        s.push_str(&format!(" permissionMode⛔ 认识({})", p.requested));
+        s.push_str(&format!(" permissionMode 不认识({})", p.requested));
     }
     s
 }
@@ -1298,7 +1298,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
     } else if posture.gated {
         Some(if posture.unknown {
             format!(
-                "⚠ permissionMode「{}」⛔ 在 Claude Code 认得的档位名单里（现读：{}）；本轮按 {} 起。已收窄原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：agent 经桌面桥读写这个工程（注册表现读 {} 颗，见 sys.listTools；写面要在屏审批卡上有人点头）。",
+                "⚠ permissionMode「{}」不在 Claude Code 认得的档位名单里（现读：{}）；本轮按 {} 起。已收窄原生写面（Edit／Write／NotebookEdit／Bash 一律拒绝）：agent 经桌面桥读写这个工程（注册表现读 {} 颗，见 sys.listTools；写面要在屏审批卡上有人点头）。",
                 posture.requested,
                 PERMISSION_MODES.join(" / "),
                 posture.mode,
@@ -2005,7 +2005,7 @@ mod tests {
         assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":"sess-abc"})), Some("sess-abc".to_string()));
         assert_eq!(session_id_of_frame(&json!({"type":"result","is_error":false,"session_id":"sess-xyz"})), Some("sess-xyz".to_string()));
         assert_eq!(session_id_of_frame(&json!({"type":"assistant","message":{"content":[]}})), None, "assistant 帧没有 sid 可捕");
-        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init"})), None, "sid 缺席⇒None（⛔ 编一颗）");
+        assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init"})), None, "sid 缺席⇒None（不会编一颗）");
         assert_eq!(session_id_of_frame(&json!({"type":"system","subtype":"init","session_id":""})), None, "空串＝没捕到");
         // 装配：存着才带；首轮/空串⇒不带
         assert_eq!(resume_args(Some("sess-abc")), vec!["--resume".to_string(), "sess-abc".to_string()]);
@@ -2103,7 +2103,7 @@ mod tests {
         assert_eq!(tr0["stdout"], "ok", "正文直取：{tr0}");
         assert_eq!(tr0["toolCallId"], "tu_1", "配对真源：{tr0}");
         assert_eq!(tr0["exitCode"], 0, "成功态：{tr0}");
-        assert_eq!(translate_stream_line(r#"{"type":"text","text":"mock 直出"}"#), vec![json!({ "type": "text", "text": "mock 直出" })], "六型直出透传（现用语义⛔ 动）");
+        assert_eq!(translate_stream_line(r#"{"type":"text","text":"mock 直出"}"#), vec![json!({ "type": "text", "text": "mock 直出" })], "六型直出透传（现用语义不能动）");
     }
 
     /// F1 反向自证（设计稿 §4.1 点名）：assistant 事件在**旧路径**（serde parse 原样透传）下产不出
@@ -2145,16 +2145,16 @@ mod tests {
         assert_eq!(out[0]["type"], json!("done"));
         assert_eq!(out[0]["exitCode"], json!(1));
         assert_eq!(out[0]["subtype"], json!("error_during_execution"), "subtype 透传＝哪一种失败说得清（max_turns/执行中失败）");
-        assert_eq!(out[0]["message"], json!("API Error: Your credit balance is too low. Add funds to continue."), "错误文案原话进 message（⛔ 编一句冒充后端）");
+        assert_eq!(out[0]["message"], json!("API Error: Your credit balance is too low. Add funds to continue."), "错误文案原话进 message（不会编一句冒充后端）");
         assert_eq!(out[0]["usage"]["input_tokens"], json!(5), "usage 照带（纯加法零回归）");
         // 成功轮：subtype 照带；文案⛔ 再带一遍（assistant text 块已流过＝双渲染）
         let ok = translate_stream_line(r#"{"type":"result","subtype":"success","is_error":false,"result":"没问题"}"#);
         assert_eq!(ok[0]["subtype"], json!("success"));
-        assert!(ok[0].get("message").is_none(), "成功轮的 result 文案⛔ 再带（assistant 块已流过＝双渲染）");
+        assert!(ok[0].get("message").is_none(), "成功轮的 result 文案不再带（assistant 块已流过＝双渲染）");
         // 错误轮零文案（防线）：不编一句冒充（前端只渲染真带来的话）
         let bare = translate_stream_line(r#"{"type":"result","is_error":true}"#);
         assert_eq!(bare[0]["exitCode"], json!(1));
-        assert!(bare[0].get("message").is_none(), "文案缺席＝不带（⛔ 编「未知错误」冒充后端原话）");
+        assert!(bare[0].get("message").is_none(), "文案缺席＝不带（不会编「未知错误」冒充后端原话）");
     }
 
     /// R2/R23（15 号档乙）：claude 装配旗标——`--verbose`（print 模式 stream-json 官方成套旗）
@@ -2178,7 +2178,7 @@ mod tests {
     #[test]
     fn agent_settings_precedence_roster_ids_round_trip_and_reject_everything_else() {
         let rows = backends_table();
-        assert!(!rows.is_empty(), "名册读不出＝那颗 JSON 出口坏了（⛔ 让这颗尺空手通过）");
+        assert!(!rows.is_empty(), "名册读不出＝那颗 JSON 出口坏了（不让这颗尺空手通过）");
         for r in &rows {
             let id = r.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let back = AgentBackend::from_id(id).unwrap_or_else(|| panic!("名册里那颗 {} 造不出枚举＝枚举臂没跟上", id));
@@ -2192,7 +2192,7 @@ mod tests {
         let two = serde_json::json!([{"id": "mock"}, {"id": "aider"}]);
         let rows = two.as_array().unwrap();
         assert!(AgentBackend::from_id_in("aider", rows).is_some(), "名册里有的那颗被拒了");
-        assert_eq!(AgentBackend::from_id_in("claude", rows).map(|b| b.id()), None, "名册⛔ 是闸门：裁掉 claude 之后它照样进得来");
+        assert_eq!(AgentBackend::from_id_in("claude", rows).map(|b| b.id()), None, "名册不是闸门：裁掉 claude 之后它照样进得来");
     }
 
     /// #139：可执行文件只由"后端表＋环境变量"决定（桌面壳⛔ 工作区信任那颗概念，等价物＝把线上传可执行文件这条路**关掉**）。
@@ -2281,7 +2281,7 @@ mod tests {
         assert_eq!(note(AgentBackend::Opencode, None), "backend=opencode mode=opencode-managed gated=true nativeTools=false");
         // 拼错的档位：回落 default（有闸），但用户写的**原文**照实说出来——只报"用了 default"＝那道闸看着像⛔ 存在。
         assert_eq!(note(AgentBackend::Claude, Some("yolo")),
-            "backend=claude mode=default gated=true nativeTools=true permissionMode⛔ 认识(yolo)");
+            "backend=claude mode=default gated=true nativeTools=true permissionMode 不认识(yolo)");
 
         let root = std::env::temp_dir().join(format!("vv-posture-{}", crate::audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
@@ -2309,7 +2309,7 @@ mod tests {
     /// 而那颗对账正是要防"名册与判据分家"，别让对账自己变成一份新的分家）。
     #[test]
     fn backend_availability_matches_the_shared_owner() {
-        let table: Value = serde_json::from_str(AGENT_BACKENDS_JSON).expect("shared/agentBackends.json ⛔ 是合法 json");
+        let table: Value = serde_json::from_str(AGENT_BACKENDS_JSON).expect("shared/agentBackends.json 未必是合法 json");
         let cases = table.get("availabilityCases").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         assert!(cases.len() >= 4, "夹具案数掉到 4 以下＝这把尺在静默空跑（拿到 0 个案也算绿）");
         // 名册颗数也钉一下：四颗是两壳那张可执行表的下界（`executable_for` 少一颗就 spawn 不起来）。
@@ -2354,7 +2354,7 @@ mod tests {
         assert_eq!(r["model"], json!("sonnet"));
         assert_eq!(r["apiKeyPresent"], json!(true));
         assert!(!r.to_string().contains("sk-secret"), "⛔ 把密钥值交进 status（与 argsDigest 同一条底线：形状可记，原值⛔）");
-        assert!(r["rows"].as_array().map(|a| a.len() == 4).unwrap_or(false), "rows ⛔ 是名册那四颗＝面板没东西可列");
+        assert!(r["rows"].as_array().map(|a| a.len() == 4).unwrap_or(false), "rows 不是名册那四颗＝面板没东西可列");
         assert_eq!(readout_of(None)["backend"], json!("mock"), "⛔ 人配置过的壳要报默认那颗，⛔ 交 null／空串让面板自己猜");
     }
 

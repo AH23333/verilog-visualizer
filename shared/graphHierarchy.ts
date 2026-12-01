@@ -78,7 +78,7 @@ export function hierarchyReply(path: string, bytes: number, text: string, args: 
       if (!c || typeof c !== 'object') continue;
       if (c.isLink) continue;
       if (++scanned > GRAPH_CELL_CAP) {
-        throw new GraphTooLarge(`图超帽：层次扫描 cells 破线（帽 ${GRAPH_CELL_CAP}）——⛔ 截断冒充全树`);
+        throw new GraphTooLarge(`图超帽：层次扫描 cells 破线（帽 ${GRAPH_CELL_CAP}）——不会拿截断冒充全树`);
       }
       const id = String(c.id ?? '');
       if (c.type === 'Input' || c.type === 'Output') {
@@ -137,7 +137,7 @@ export function hierarchyReply(path: string, bytes: number, text: string, args: 
 
   const basis = { path, bytes, parser: 'graph.read+hierarchy/1' };
   const caveats = [
-    '层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（⛔ 编 0）',
+    '层次树吃 .djs 原文的 Subcircuit 嵌图；defSource:binding（档内无嵌图的外引部件）＝绑定表不在本内核射程⇒cellsInside 记 -1 如实缺（不会编 0）',
     'shadowNets 判定＝graph.read full 展开的并查集同组：同名 IO 标签落不同组才报；真相连的同名（经实例端口接上）不报',
     '重复实例逐颗展开（cellsInside 各自如实），instanceCount 逐颗累计——与 compile.hierarchy 平表同风',
     `层次深度帽 ${HIER_DEPTH_CAP}；cells 帽 ${GRAPH_CELL_CAP}／links 帽 ${GRAPH_LINK_CAP}（与 graph.read 共用）`,
@@ -154,7 +154,7 @@ export function hierarchyReply(path: string, bytes: number, text: string, args: 
   const bytesOf = jsonUtf8Bytes;
   if (bytesOf(out) > GRAPH_REPLY_CAP) {
     out.truncated = true;
-    out.note = `${out.note ? out.note + '；' : ''}按 64KB 帽截断 flat（截前 ${total} 行——⛔ 把截断当全树；收敛 depth 重打）`;
+    out.note = `${out.note ? out.note + '；' : ''}按 64KB 帽截断 flat（截前 ${total} 行——别把截断当全树；收敛 depth 重打）`;
     let rows = flat;
     while (rows.length > 1 && bytesOf({ ...out, flat: rows }) > GRAPH_REPLY_CAP) rows = rows.slice(0, Math.ceil(rows.length / 2));
     while (bytesOf({ ...out, flat: rows }) > GRAPH_REPLY_CAP && rows.length) rows = rows.slice(0, rows.length - 1);

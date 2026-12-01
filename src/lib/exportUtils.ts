@@ -31,7 +31,7 @@ export async function saveExport(
     if (r.cancelled) return { notSaved: 'cancelled' };
     // R299／#192：旧形状 `string|false` 分不开的两件事，从此由两颗字段各自说话。这一支＝宿主说"没取消"
     // 却说不出落点＝程序自己的失职，⛔ 折成「导出已取消」（那会把用户的动作当遮羞布，正是这颗档头注释登记的旧病）。
-    if (!r.savedAs) return { notSaved: 'failed', why: '宿主回了"没取消"却没交出落点（这一发没写成，⛔ 算用户取消）' };
+    if (!r.savedAs) return { notSaved: 'failed', why: '宿主回了"没取消"却没交出落点（这一发没写成，不算用户取消）' };
     return { savedAs: r.savedAs, snapshot: r.snapshot ?? null };
   } catch (e) {
     // 宿主那句带机读前缀的失败串（R165）交给用户，而不是当"没电路"糊过去

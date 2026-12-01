@@ -9,7 +9,7 @@
 // ============================================================================
 import * as vscode from 'vscode';
 import { projectRoot } from './projectRootDomain';   // R434：这颗文件本来 import 的是 './dispatch'——dispatch⇄apiGrants 是颗静态环（与当年 dispatch⇄toolRegistry 同一族病，那颗已归 projectRootDomain）
-import { loadApiContract } from './apiSurface';   // R181：白名单里的名字要对着**生效契约**查（这颗文件⛔ 认得工具账）
+import { loadApiContract } from './apiSurface';   // R181：白名单里的名字要对着**生效契约**查（这颗文件不认识工具账）
 import { foldApiGrants, grantsUnreadable, grantsSummary, VVGrantsFold } from '../../shared/apiGrants';
 import { isFileAbsent, readFailFact } from '../../shared/fsReadState';   // R434／#204：什么算"查无那份档案"＝一份主人
 

@@ -172,7 +172,7 @@ pub fn rewind_touch_list(root: &Path, cp_sha: &str) -> Result<Vec<String>, Strin
 /// ⇒ 点名是谁挡的＋说清哪张网还在兜＋给出能做的下一步；其它失败照原样把 git 的话交回（⛔ 折成一句"检查点没记上"）。
 fn explain_add_failure(raw: &str) -> String {
     if raw.contains("ignored by one of your .gitignore") {
-        format!("{raw}——影子检查点捕不到这棵工作树：这颗工程所在的目录被上层 git 仓库的 ignore 规则整颗挡住（git ⛔ 把它纳入索引）。工程内写面照旧由快照网（`.vv/snapshots`）兜，退版走 listSnapshots／restoreSnapshot；要把 agent 改动的影子链也拿上＝把工程移出被忽略的那颗目录（或改上层 `.gitignore`）再重开。")
+        format!("{raw}——影子检查点捕不到这棵工作树：这颗工程所在的目录被上层 git 仓库的 ignore 规则整颗挡住（git 不把它纳入索引）。工程内写面照旧由快照网（`.vv/snapshots`）兜，退版走 listSnapshots／restoreSnapshot；要把 agent 改动的影子链也拿上＝把工程移出被忽略的那颗目录（或改上层 `.gitignore`）再重开。")
     } else {
         raw.to_string()
     }
@@ -845,7 +845,7 @@ mod tests {
         assert!(load_checkpoints(&root).is_empty());
         let moved = fs::read_dir(root.join(".vv")).unwrap()
             .flatten().any(|e| e.file_name().to_string_lossy().starts_with("agent-checkpoints.corrupt-"));
-        assert!(moved, "坏名册要挪 .corrupt 留证，⛔ 静默当空");
+        assert!(moved, "坏名册要挪 .corrupt 留证，不会静默当空");
         let _ = fs::remove_dir_all(&root);
     }
 

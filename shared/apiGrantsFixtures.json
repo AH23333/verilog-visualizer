@@ -13,7 +13,7 @@
       "name": "只给 subjects 不给 profiles＝形状不对（当作未设置，⛔ 砖死调用方）",
       "grantsText": "{\"subjects\":{\"ui\":\"reviewer\"}}",
       "toolIds": ["host.getConfig"],
-      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["形状不对", "当作未设置", "闸①②④照旧", "改好即生效"] }
+      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["形状不对", "当作未设置", "其余安全闸照旧", "改好即生效"] }
     },
     {
       "name": "正件：ui 绑 builder＝在册那颗放行、档案外那颗拒",
@@ -33,7 +33,7 @@
       "grantsText": "{\"subjects\":{\"mcp:agent\":\"reviewer\"},\"profiles\":{\"reviewer\":[\"host.getConfig\"]}}",
       "toolIds": ["host.getConfig", "host.copyToSandbox"],
       "expect": {
-        "present": true, "active": true, "bound": { "mcp:agent": ["host.getConfig"] }, "noteCount": 1, "noteHas": ["⛔ 在调用方身份词表"],
+        "present": true, "active": true, "bound": { "mcp:agent": ["host.getConfig"] }, "noteCount": 1, "noteHas": ["不在调用方身份词表"],
         "verdicts": [{ "subject": "agent", "tool": "host.copyToSandbox", "allowed": true }]
       }
     },
@@ -103,7 +103,7 @@
       "name": "解析失败＝当作未设置（收窄器自身坏了⛔ 砖死全 UI；闸①②照办）",
       "grantsText": "{ not-json",
       "toolIds": ["host.getConfig"],
-      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["解析失败", "当作未设置", "闸①②④照旧", "改好即生效"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
+      "expect": { "present": true, "active": false, "bound": {}, "noteCount": 1, "noteHas": ["解析失败", "当作未设置", "其余安全闸照旧", "改好即生效"], "verdicts": [{ "subject": "ui", "tool": "host.getConfig", "allowed": true }] }
     },
     {
       "name": "真实规模：三颗 subject 各绑一档、白名单里既有在册名也有野名（一次跑齐 fail-closed／点名／放行三种下落）",

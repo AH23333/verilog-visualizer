@@ -415,10 +415,10 @@ fn enable_terminal(root: &Path, args: &Value) -> Result<Value, String> {
     };
     let parsed = parse_terminal_settings(&current)?;
     let table = parsed.as_object()
-        .ok_or_else(|| errf("VALUE_REJECTED", "工程 .vscode/settings.json 顶层要对象——⛔ 覆盖"))?;
+        .ok_or_else(|| errf("VALUE_REJECTED", "工程 .vscode/settings.json 顶层要对象——不会覆盖"))?;
     for value in terminal_setting_values(table).into_iter().flatten() {
         if value.as_bool().is_none() {
-            return Err(errf("VALUE_REJECTED", "工程 .vscode/settings.json 的 terminal.enabled 要布尔——⛔ 覆盖"));
+            return Err(errf("VALUE_REJECTED", "工程 .vscode/settings.json 的 terminal.enabled 要布尔——不会覆盖"));
         }
     }
     let next = crate::protocol::splice_setting_text(&current, TERMINAL_SETTING, &json!(true))?;
@@ -913,7 +913,7 @@ mod tests {
         std::fs::create_dir_all(root.join(".vscode")).unwrap();
         std::fs::write(root.join(".vscode/settings.json"), "{ broken").unwrap();
         let e2 = term_control(&root, &json!({ "op": "open" })).unwrap_err();
-        assert!(e2.contains("ALLOW_CLOSED"), "坏档⛔ 当开：{e2}");
+        assert!(e2.contains("ALLOW_CLOSED"), "坏档别当开：{e2}");
         let _ = std::fs::remove_dir_all(&root);
     }
 
