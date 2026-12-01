@@ -138,6 +138,22 @@ export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): 
     };
     bump(s?.id, s?.port); bump(t?.id, t?.port);
   }
+  // R638：位宽真相在**口定义**——部件内部 Input/Output 的 bits 此前完全不参与外层 net 记账，
+  // 外层线窄于部件口时 net 声明偏窄＝yosys 位宽错配（截断/告警）。只 bump 已连线的口键
+  // （未连口保持旧形悬空＝不多造本地线）；Array 守卫随 R540/E3 同尺（毒子图⛔ 炸）。
+  for (const c of devices) {
+    if (String(c.type) !== 'Subcircuit') continue;
+    const innerCells = (c as { subcircuitGraph?: { cells?: unknown } }).subcircuitGraph?.cells;
+    if (!Array.isArray(innerCells)) continue;
+    for (const n of innerCells as Array<null | { type?: string; net?: string; bits?: number }>) {
+      if (!n || (n.type !== 'Input' && n.type !== 'Output')) continue;
+      const pn = String(n.net ?? '').trim();
+      if (!pn || !c.id) continue;
+      const k = keyOf(String(c.id), pn);
+      if (!netBitsByKey.has(k)) continue;                 // 未连口＝悬空旧形，⛔ 新建键
+      netBitsByKey.set(k, Math.max(netBitsByKey.get(k)!, Number(n.bits) > 0 ? Number(n.bits) : 1));
+    }
+  }
 
   // 组名：IO 输入/输出优先钉名；连线 netname 次之；兜底 net_N
   const rootName = new Map<string, string>();
@@ -253,7 +269,11 @@ export function djsToVerilog(cells: DjsCell[] | undefined, moduleName: string): 
       const d = netNameOfPort(id, 'in') || "1'bx";
       const clk = netNameOfPort(id, 'clk') || "1'bx";
       const init = String(c.initial ?? 'x');
-      if (/^[01]$/.test(init)) body.push(`  initial ${out} = 1'b${init};`);
+      // R638：引擎字据（同 R637 `_resetPortValue→Vector3vl.fromBin(initial, port.bits)`）＝initial
+      // 是**位串**——多位 Dff 存 '1010' 时旧形 `/^[01]$/` 不匹配 ⇒ initial 整条**静默丢**，
+      // 仿真有初值、合成网表没有＝仿≠综分叉。新形：位串里含 definite 位才写（纯 x/z 省＝默认），
+      // 前缀按**串长**；单字符 '0'/'1' 走同一路径＝旧形兼容。
+      if (/[01]/.test(init) && /^[01xXzZ]+$/.test(init)) body.push(`  initial ${out} = ${init.length}'b${init.toLowerCase()};`);
       body.push(`  always @(posedge ${clk}) ${out} <= ${d};`);
       continue;
     }

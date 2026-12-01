@@ -9,6 +9,15 @@
 
 ---
 
+## [R638] — 2026-12-01
+
+- **起手与选题**：HEAD `576ccca`（R637 交账）・令「继续找 bug 修复」→ R637 顺藤摸到 **djsVerilog 合成通道**（shared/djsVerilog.ts——.djs 部件→Verilog 正身，yosys 口粮）——同族病 `Number(bits)||1` 与 R637 Dff initial 一眼可疑。
+- **镜像裁决**：grep src-tauri initial/Dff 46 hit＝全为 MCP 工具 desc/词表/端口形状（protocol.rs L4215 Dff 臂＝端口抽取），**无 .djs→Verilog 体生成镜像**＝JS 单壳修；差分册（dualCorpusGate）回归零红＝双引擎对账无破坏坐实。
+- **定罪①（L256 Dff initial）**：旧形 `/^[01]$/` 只认单字符——多位位串 '1010'（引擎字据同 R637：`fromBin(initial, port.bits)`）**静默丢值**＝仿有初值、综无初值分叉（形＝丢，与 R637 的形＝垃圾同病两态）。修＝`/[01]/` 且 `/^[01xXzZ]+$/` 才落 `${init.length}'b${init.toLowerCase()}`；纯 x/z 省；单字符旧形兼容。
+- **定罪②（Subcircuit 件内 IO 位宽零参与）**：L261-279 只用 innerIO 提端口名，件内 Input/Output 的 bits 全程不进 netBitsByKey——8 位件口挂 1 位线＝wire 声明偏窄截断。修＝links 后按件内口 bits bump **已连线**的口键（未连口保持悬空旧形⛔ 新建键造本地线）；Array 守卫随 R540/E3 同尺。
+- **半项裁决（定罪③不成）**：IO 声明 `range(bitsOf(c))` 不吃 union＝端口声明以件自身为界（boundary 语义，组名 nameGroup 钉 IO 名先于线名）——非洞，账面声明。
+- **验证**：新册 r638-djs-verilog.test.ts 5 格真打 djsToVerilog（首版两红＝册的线组命名被 IO 名钉走，册设计锅非产品锅，重构中间独立线形绿）。两壳 tsc 0・vitest **330 册 3991/3991**・`vite build` 26s 绿。
+
 ## [R637] — 2026-12-01
 
 - **起手与选题**：HEAD `b76410c`（R636 交账）・令「继续找 bug 修复」→ R636 顺藤摸到**网表导出路**（sandboxVerilog.generateVerilog）——与波形桥同源的 `Number(l.get('bits')) || 1` 疑病，且 Dff initial 一眼可疑。
