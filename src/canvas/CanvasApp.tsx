@@ -397,7 +397,10 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             const wait = await waitCompiledCircuit({
               hasCircuit: () => Boolean(circuitJsonRef.current),
               isCompiling: () => compilingRef.current,
-              hasJob: () => Boolean(lastJobRef.current),
+              // R629 二修（幕 F 实锤）：桌面壳 compileAndShow＝只换格（open rel），出图靠画布
+              // **自取源编译**（selfSrc 路・⛔ 经 lastJobRef）——判据只吃 lastJobRef＝自编译路
+              // 永远误判 no-job（回归由幕 F 抓到：mux/reg 走旧码侥幸，encap 编译慢当场撞脸）。
+              hasJob: () => Boolean(lastJobRef.current || selfSrc),
             });
             const result = wait === 'ready'
               ? await copyCompileToSandbox()
