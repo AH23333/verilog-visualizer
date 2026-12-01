@@ -9,6 +9,14 @@
 
 ---
 
+## [R646] — 2026-12-01
+
+- **起手与选题**：HEAD `7fa1131`（R645 交账）・令「继续深度审查」→ 换两新面：ReDoS 残余（R543 批后现状）＋原型污染面。
+- **ReDoS 面（8 候选→0 定罪・探针实证）**：JS 侧嵌套量词形态全扫命中 8 处——dispatch base64（定长 `{4}` 组内互斥字符类＝线性）、outline 类型清单（迭代必带词锚＝近线性）、configMarks（`\.` 锚分隔＝线性）、i18n/docPointers＝测试台自喂⛔ 病位；**三颗定罪嫌疑**（signatureHelp stripStrings `"[^"\n]*(?:\\.[^"\n]*)*"?`＝反斜杠双重解释形・stripComments `/\*[\s\S]*?\*/`＝未闭合平方嫌疑・gotoDefinition/outline 同族）探针 `.tmpbuild/r646-probe.{cjs,out}` 实测：10 万字符病理输入（`"\x`×100k、`/*`×100k、星号海）全线性（≤22ms・V8 首路径即中＝歧义枚举无触发条件）⛔ 定罪。**Rust 侧镜像**：regex crate＝RE2 非回溯引擎天然免疫＝JS 单壳成立。
+- **原型污染面（3 fold 主人→0 定罪・推演自证）**：apiGrants/apiOverlay/bindingsLayer 折叠主人清点——`bound[subject]` 写臂＝一次性本地对象（⛔ 全局 Object.prototype 通道）；`profiles["__proto__"]` 读臂＝继承 Object.prototype→非数组臂 fail-closed；JSON.parse 的 `__proto__` 键＝own property 语义（不触发 setter）；grantAllows 读端 subject 词表封闭（isKnownSubject）＝`__proto__` 永不被读。浅 spread 族（`{ ...merged }`）无递归写 ✓ 无面。
+- **账面结论**：两面零定罪，产品码 ⛔ 改动；ReDoS 战线（R543+R646）与折叠安全面闭合。
+- **验证**：探针字据在案（四档规模×五形态线性读数）；零改动免全量链（基线 334 册 4014/4014・cargo 571/0/1 在账）。
+
 ## [R645] — 2026-12-01
 
 - **起手与选题**：HEAD `5f65794`（R644 交账）・令「继续找 bug 修复」→ BOM 战线第三壳闭环：extension/src 全扫得 31 颗不剥 BOM 的 parse 现场，逐颗定源。
