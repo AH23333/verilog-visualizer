@@ -391,7 +391,11 @@ export function graphReadReply(path: string, bytes: number, text: string, opts: 
   }
 
   let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch (e) {
+  // R642：BOM 剥除＝本仓五先例（apiGrants/graphDrc/graphHierarchy/graphImpact/verilogParse.normalize）
+  // 与 Rust 侧同病位群（protocol.rs 5315/5649/5927 trim_start '\u{feff}'）的纪律；主闸漏剥＝
+  // Windows 记事本存出的 .djs（UTF-8 带 BOM）被假 PARSE_ERROR 拦死＝graph 全族（read/drc/cone/
+  // paths/loops/hierarchy/impact/expr/timing/cdc 皆吃本闸）集体阵亡。
+  try { parsed = JSON.parse(text.replace(/^﻿/, '')); } catch (e) {
     return verdictBranch(path, 'PARSE_ERROR', `JSON 解析失败：${String((e as Error)?.message || e).slice(0, 160)}`);
   }
   const cells = (parsed as { cells?: unknown })?.cells;

@@ -9,6 +9,13 @@
 
 ---
 
+## [R642] — 2026-12-01
+
+- **起手与选题**：HEAD `299b19e`（R641 交账）・令「继续找 bug 修复」→ 两面零定罪自证（`g` 标志具名正则 10 处＝皆函数局部 new/`matchAll`/replace 消费＋exec 跑满，⛔ lastIndex 携带形；simClock setInterval＝注释字面，真码零命中）→ JSON.parse 无 try 面摸到 **graph 主闸**。
+- **定罪（BOM 假 PARSE_ERROR・双壳同病）**：`graphReadReply` 主闸 `JSON.parse(text)` **不吃 BOM**——本仓剥 BOM 先例五处（apiGrants/graphDrc/graphHierarchy/graphImpact/verilogParse.normalize）＋Rust 侧同病位群三处已修形（protocol.rs 5315/5649/5927 `trim_start_matches('\u{feff}')`），唯 **graph 读主闸漏网**（JS L394＋Rust L4507 同对）。Windows 记事本/PowerShell 5.1 存出的 .djs 带 UTF-8 BOM＝graph 全族（read/drc/cone/paths/loops/hierarchy/impact/expr/timing/cdc 皆吃本闸）集体假 PARSE_ERROR 阵亡。修＝两壳主闸剥 BOM（Rust 形与本文件同族三处逐字同尺）。
+- **过程事故（未出仓）**：Rust Edit old_string 覆盖过宽吃掉 match Ok/Err 臂——当轮回读自捕补回，cargo check 亲验语法复原（㉔ 再犯：Edit 段必回读）。
+- **验证**：新册 r642-bom-gate.test.ts 5 格（BOM 档三内核过闸＋真坏 JSON 仍诚实 PARSE_ERROR＋无 BOM 零回归）。JS tsc 0・vitest **333 册 4005/4005**・`vite build` 1m3s・**cargo 571/0/1**（graph 对拍 13/13 先行）＝基线逐字吻合。
+
 ## [R641] — 2026-12-01
 
 - **起手与选题**：HEAD `6c02fd7`（R640 交账）・令「继续找 bug 修复」→ 换面：**事件监听泄漏全仓配平**（add>rem 差异文件 12 个逐罪名单个定罪）。

@@ -4504,7 +4504,9 @@ pub(crate) fn graph_model_json(path: &str, bytes: usize, text: &str, expand_v: O
         }
     };
 
-    let parsed: Value = match serde_json::from_str::<Value>(text) {
+    // R642：主闸 BOM 剥除——与本文件 5315/5649/5927 同形（trim_start '\u{feff}'）＋
+    // JS 主闸 shared/graphModel.ts 同批修（双壳镜像）；带 BOM 的 .djs⛔ 假 PARSE_ERROR。
+    let parsed: Value = match serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
         Ok(p) => p,
         Err(e) => return Ok(json!({ "path": path, "verdict": "PARSE_ERROR",
             "hint": format!("JSON 解析失败：{}", e.to_string().chars().take(160).collect::<String>()) })),
