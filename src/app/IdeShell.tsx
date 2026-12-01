@@ -1771,6 +1771,37 @@ export default function IdeShell() {
   // ⛔ 再按这颗记忆下发 setSize——那会把 320 与挂载约束的 240 互相当成用户意图，来回对拍。
   const aiClampGuardRef = useRef(false);
   const aiNudgeRef = useRef(false);
+  // R625 拖拽窗（真窗字据 .tmpbuild/r625-sash.out.log：sash＝.dv-sash 可钉・合成拖 320→680 有效）：
+  // dockview 的 window resize 是**比例再分配**（r625-inflate2 字据 320→396→1113→513→1411 单调放大＝
+  // R619 观察项「比例锁」主案）——坞宽必须绝对保。只有 sash 拖（pointer 或键盘 arrow）中的现读才是
+  // 用户意图；窗外任何偏差＝setSize(userW) 拉回。
+  const aiDragWindowRef = useRef(false);
+  useEffect(() => {
+    const inSash = (e: Event) => !!(e.target as Element | null)?.closest?.('.dv-sash');
+    let keyTimer: ReturnType<typeof setTimeout> | null = null;
+    const down = (e: PointerEvent) => { if (inSash(e)) aiDragWindowRef.current = true; };
+    // 键盘 arrow 调宽＝连按（keyup 即放窗会掐断下一发）：每发续 400ms 延时窗，静默超时才收。
+    const key = (e: KeyboardEvent) => {
+      if (!inSash(e) || !e.key.startsWith('Arrow')) return;
+      aiDragWindowRef.current = true;
+      if (keyTimer) clearTimeout(keyTimer);
+      keyTimer = setTimeout(() => { aiDragWindowRef.current = false; }, 400);
+    };
+    // 松手⛔ 即放窗：rowMeasure 是节流拍，快拖（down→up 短于拍距）时终值还没进 memory 窗就关了
+    // ＝合法拖拽被拉回腿吃掉（真窗幕 r625-sash2 合成瞬拖实锤 680→320）——延 300ms 收窗。
+    const up = () => { setTimeout(() => { aiDragWindowRef.current = false; }, 300); };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      if (keyTimer) clearTimeout(keyTimer);
+    };
+  }, []);
   const layoutWriteRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     const panel = api?.getPanel(AI_PANEL_ID);
@@ -1807,6 +1838,14 @@ export default function IdeShell() {
       panel.api.group.api.setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH });
       panel.api.group.api.setSize({ width: userW });
       layoutWriteRef.current?.();
+      nudge();
+      return;
+    }
+    // R625 三态收官：拖窗内＝现读即用户意图（照记 memory）；窗外＝比例锁漂移当场拉回
+    // （setSize(userW)＋nudge 同 R624 补拍腿——⛔ 只写不拉＝396 焊进 memory 留到下档）。
+    if (aiDragWindowRef.current) { if (aiW > 0) aiUserWRef.current = aiW; return; }
+    if (aiW > 0 && Math.abs(aiW - userW) > 1) {
+      panel.api.group.api.setSize({ width: userW });
       nudge();
       return;
     }
