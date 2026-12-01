@@ -9,6 +9,13 @@
 
 ---
 
+## [R655] — 2026-12-01
+
+- **起手与选题**：HEAD `bc3cd73`（R654 交账）・窗口续令 → JSON.parse 异常面：src+shared 生产臂 71 颗逐源定级（外文本盘读/localStorage 自产/进程回读/ stringify 回灌四族）。
+- **逐族自证（定罪零）**：外文本族（SandboxCanvas file.text→parse L3405・3128 walk・partSourceMount 元表・verilog.ts yosys JSON・AgentToolCard receipt.stdout）＝臂臂 try 包＋诚实降级（losses 聚合/坏档跳过注释在册）✓ localStorage/sessionStorage 族 20+ 颗＝house style 全裹 try（crashRecovery/chromeMemory/editorPrefs/threadStore/IdeShell 双臂…）✓ 门面板迁移族 gateSystem 十臂＝try+catch 就地 ✓。**唯一裸点＝sandboxLoad.ts:96**（R643 修形本体）＝消费方三臂对账全兜：rebuildFromJson L1027 try・L1639 自产 stringify 不可能毒・L2135 try ✓＝炸面归零。
+- **账面结论**：零产品码改动；parse 毒面＝外源进 house style 已闭合。
+- **验证**：零改动免全量链（基线 335 册 4023/4023・build 1m17s✓ 在账）。
+
 ## [R654] — 2026-12-01
 
 - **起手与选题**：HEAD `9001691`（R653 交账）・续「自主运行」令 → 合成钉名面：djsVerilog 的 `ident()` 是多对一映射（「进位」「借位」同归 `__`・"a-b"≡"a_b"），审其碰撞后果。
