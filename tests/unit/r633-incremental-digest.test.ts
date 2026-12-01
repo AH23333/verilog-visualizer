@@ -2,9 +2,13 @@
 // 语义＝digest 命中的那拍 materialize/bindings/parse 整段零跑；快路失灵＝落回全量旧形（⛔ 假跳）。
 // 旧册 autoRecompile.test.ts 九格＝digestDisk 缺席的老形（可选 deps 零漂移），两册并跑互为对照。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createAutoRecompile } from '../../src/canvas/autoRecompile';
 import { contentDigest, closureDigestPaths } from '../../shared/compileClosure';
 import type { CompileJob } from '../../shared/compileClosure';
+
+const REPO = join(__dirname, '..', '..');
 
 describe('contentDigest（R633 快路指纹）', () => {
   it('定序稳定：同快照乱序喂＝同码', () => {
@@ -31,14 +35,20 @@ describe('contentDigest（R633 快路指纹）', () => {
 });
 
 describe('closureDigestPaths（R633 快路账名）', () => {
-  it('files∪bindingRefs∪entry 全进账，小写定序去重', () => {
+  it('files∪bindingRefs∪entry 全进账，小写键定序去重（行名保原始大小写——R635 定罪③：账名当读盘清单用）', () => {
     const j: CompileJob = {
       files: [{ name: 'Top.v', content: 'm' }, { name: 'sub/a.v', content: 'n' }],
       topModule: 'top',
       entryName: 'TOP.V',
       bindingRefs: ['sub/A.v', 'ghost.v'],
     };
-    expect(closureDigestPaths(j)).toEqual(['ghost.v', 'sub/a.v', 'top.v']);
+    expect(closureDigestPaths(j)).toEqual(['ghost.v', 'sub/a.v', 'Top.v']);
+  });
+
+  it('源码钉（R635）：CanvasApp 接线⛔ 读 .verilogviz.json（射程外恒 null＝假跳源）、绑定维逐目录 getAllBindings', () => {
+    const src = readFileSync(join(REPO, 'src', 'canvas', 'CanvasApp.tsx'), 'utf8');
+    expect(src).not.toMatch(/want\.add\(.*\.verilogviz\.json/);            // 定罪①的旧接线形必须消失
+    expect(src).toContain('h.getAllBindings(d ? `${d}/_` : \'_\')');      // 定罪②：逐目录链快照（与 bindCache 同数量）
   });
 });
 

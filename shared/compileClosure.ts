@@ -260,20 +260,24 @@ export function closureSignature(job: CompileJob): string {
   return `${job.files.length}:${h >>> 0}`;
 }
 
-/** R633／快路账名：digest 覆盖的名册（files∪refs∪entry，小写定序——Set 生成序不稳＝假差）。 */
+/** R633／快路账名：digest 覆盖的名册（files∪bindingRefs∪entry，按小写键定序去重——Set 生成序不稳＝假差）。
+ *  ⚠ **行名保原始大小写**：这份名单会被接线侧当读盘清单（digestDisk）——小写名在大小写敏感
+ *  的 fs 上整批读崩＝两侧恒 null＝快路整体假跳（R635 定罪③）。大小写折叠归 contentDigest 的键。 */
 export function closureDigestPaths(job: CompileJob): string[] {
-  const set = new Set<string>();
-  for (const f of job.files) set.add(f.name.toLowerCase());
-  for (const r of job.bindingRefs ?? []) set.add(r.toLowerCase());
-  set.add(job.entryName.toLowerCase());
-  return [...set].sort();
+  const byKey = new Map<string, string>();
+  const keep = (n: string): void => { const k = n.toLowerCase(); if (!byKey.has(k)) byKey.set(k, n); };
+  for (const f of job.files) keep(f.name);
+  for (const r of job.bindingRefs ?? []) keep(r);
+  keep(job.entryName);
+  return [...byKey.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, n]) => n);
 }
 
 /**
  * 快路指纹（R633）：对「名→盘上正文」快照滚定长码——桌面壳 autoRecompile 拿它判
  * 「盘没动」（不相干保存＝零重算：materialize／bindings 链／parse 全跳过）。
- * 口径＝内容（⛔ mtime：touch/时钟漂移/平台差全绕开）；读不到（删了/移了/没这条 meta）
- * ＝ null 进账——null↔有值的翻转本身带版本信息，⛔ 把"读不到"折成"没变"。
+ * 口径＝内容（⛔ mtime：touch/时钟漂移/平台差全绕开）；读不到（删了/移了）＝ null 进账——
+ * null↔有值的翻转本身带版本信息，⛔ 把"读不到"折成"没变"。绑定表不在 readSources 射程
+ * （meta 非源码档，R635 定罪），由接线侧以 getAllBindings 快照作虚拟行进同一份 digest。
  * ⚠ 它是**优化闸不是正确性闸**：全量的出口仍由 closureSignature 指纹把门；快路只在
  * digest 覆盖字节全同时跳过——这些字节正是决定 sig 的输入，误跳不可能。
  */

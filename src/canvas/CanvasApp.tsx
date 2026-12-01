@@ -201,22 +201,23 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         return compileSourceViaBridge(selfSrc, cfg).catch(() => null);
       },
       push: (job) => runCompileJob(job, selfSrc),
-      // R633 快路：闭包账名＋**目录祖先链的 .verilogviz.json**（绑定表是闭包的隐藏输入——
-      // 桌面 fsChanged 广播不带路径，meta 改动只能进 digest 才不会被误跳）一枪批量读滚内容
-      // digest；读不到＝null 进账（出现/消失本身就是差）。整批炸＝回 null＝下拍走全量。
+      // R633 快路／R635 修接线：源文件行走 bridgeReadSources；**绑定维走 getAllBindings 快照**——
+      // .verilogviz.json 不在 readSources 射程（protocol.rs is_bridge_readable 只认编译域源/部件/.djs，
+      // 定罪①：meta 行恒 null＝绑定改动 digest 恒等＝快路假跳）。定罪②：闭包 bindingsFor 是
+      // **每文件按自身目录链**取表（compileClosure bindCache 逐目录），单问入口一条链盖不住深层
+      // 层级表——按闭包行的目录去重逐颗快照（与全量同数量的链 RPC＝口径等价）。
       digestDisk: async (paths) => {
-        const want = new Set(paths);
-        for (const p of paths) {
-          let dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
-          for (;;) {
-            want.add(dir ? `${dir}/.verilogviz.json` : '.verilogviz.json');
-            if (!dir) break;
-            dir = dir.includes('/') ? dir.slice(0, dir.lastIndexOf('/')) : '';
-          }
-        }
-        const got = await bridgeReadSources([...want]).catch(() => null);
+        const got = await bridgeReadSources(paths).catch(() => null);
         if (!got) return null;
-        return contentDigest([...want].map((name) => ({ name, content: got.get(name) ?? null })));
+        const entries = paths.map((name) => ({ name, content: got.get(name) ?? null }));
+        const dirs = [...new Set(paths.map((p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')))];
+        const h = await getHost().catch(() => null);
+        if (!h) return null;
+        for (const d of dirs) {
+          const tbl = await h.getAllBindings(d ? `${d}/_` : '_').catch(() => null);
+          entries.push({ name: `bindings@${d || '.'}`, content: tbl === null ? null : JSON.stringify(tbl) });
+        }
+        return contentDigest(entries);
       },
     });
     autoRecompileRef.current = handle;

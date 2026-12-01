@@ -9,6 +9,15 @@
 
 ---
 
+## [R635] — 2026-12-01
+
+- **起手与选题**：HEAD `f2435e4`（R634 交账）・用户令「继续修复、优化、深度审查」→ 回炉审查刚落地的 R633 快路接线（新代码最先烂的通常是上一批的隐藏假设）。
+- **定罪三连（皆＝快路假跳面，正确性级）**：① **meta 行恒 null**——接线把 `.verilogviz.json` 目录链喂 `bridgeReadSources`，但宿主规则核 `read_source_one` 的射程（`is_bridge_readable`：只认编译域源/部件/.djs，test 字据「notes.txt 射程外同尺」）根本不认 json ⇒ 落账与比对两侧恒 null＝**绑定表改动 digest 恒等＝假跳**（恰违背 R633 自己注释的初衷）。② **目录级链覆盖漏**——改走 `getAllBindings` 后只问入口一条链，而闭包 `bindingsFor` 是**每文件按自身目录链**取表（bindCache 逐目录）⇒ 深层目录层级表改动仍不可见。③ **账名小写化毁读盘清单**——`closureDigestPaths` 曾 `toLowerCase()` 行名，而该名单同时被当 digestDisk 的**读盘 paths**：大小写敏感 fs 上整批读崩＝两侧恒 null＝快路整体假跳（比①更狠）。
+- **修案**：接线改「源文件行 bridgeReadSources ＋ 闭包行目录去重逐颗 `getAllBindings(dir/_)` 快照伪行（名=bindings@dir，读不成=null）」——与全量路径吃**同一颗宿主 RPC 同一链语义**＝口径等价、假跳面清零；`closureDigestPaths` 保原始大小写（按小写键定序去重），大小写折叠归 `contentDigest` 的键；三处注释随账（shared/autoRecompile/接线）。审查另两问自证**非洞**：落账 promise 晚到覆盖＝最坏多跑一轮全量（保守向）；sig 未变支不落账＝读失败偶发时退化旧形多跑（保守向）。
+- **围栏**：r633 册账名格换代（大小写保形断言）＋新格**源码钉**（旧 meta 链接线形必须消失・逐目录 getAllBindings 必须在）9/9・autoRecompile 旧册 9 格原样过。
+- **验证**：两壳 tsc 0・vitest 全量见提交注・`vite build` ✓。真窗幕未跑（同 R633 纪律：digest 语义单测真跑＋源码钉；绑定改动→自动重编译的端到端一屏留行为批）。
+- **死路账新增**：㊱ **给快路加"隐藏输入行"前先查宿主射程**——readSources 只认源码/部件/.djs 三族，meta/配置类文件恒读不到（恒 null 的账行比没账更坏：它假装在保护）。
+
 ## [R634] — 2026-12-01
 
 - **起手与选题**：HEAD `8b291af`（R633 交账）・队列清空令的最后一刀＝task #70「波形导出形体检补洞」。侦察定罪：WaveformPanel **整块没有导出口**（全仓 csv/vcd 零命中・面板纯 canvas 目视）——用户/AI 想让波形出墙只有截图一条路；而屏上形对多位总线口本就有两处**读数折损**（hexVal 把 '10x1' 折成 'x' 只为短标签设计・`parseInt(bin,2)` 在 >53 位总线静默失真）——这些折法一旦照抄进导出就是数据谎言。

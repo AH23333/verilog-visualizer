@@ -29,8 +29,9 @@ export interface AutoRecompileDeps {
   /** 节流窗：与 IdeShell 清单那腿同拍 300ms（宿主 watcher 那头还有 400ms 合并窗） */
   delayMs?: number;
   /**
-   * R633 快路：按点名行读盘滚内容 digest（行＝上张闭包 files∪refs∪entry＋接线侧自补的
-   * 绑定表链——这颗闸只管比对）。整批不成回 null＝快路失灵回全量（⛔ 假跳）。
+   * R633 快路：按点名行读盘滚内容 digest＋接线侧自带的绑定维（R635：meta 非 readSources
+   * 射程，绑定表以 getAllBindings 快照进账——这颗闸只管比对，覆盖行集由接线侧定义）。
+   * 整批不成回 null＝快路失灵回全量（⛔ 假跳）。
    * 缺席＝旧形逐拍照全量（存量调用面/测试零漂移）。
    */
   digestDisk?: (paths: string[]) => Promise<string | null>;
@@ -67,7 +68,7 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
       waitingCompile = false;
       // R633 快路（桌面腿补平扩展壳的路径射程闸）：上张账名的盘快照与 digest 逐字节全同
       // ＝不相干保存——materialize／bindings 链／闭包 parse 整段零跑。误跳不可能：
-      // digest 覆盖的正是决定闭包内容的全部字节（含绑定表链，接线侧补进行里）。
+      // digest 覆盖的正是决定闭包内容的全部字节（源文件＋绑定表快照，接线侧补进行里——R635）。
       // 快路自身失灵（digestDisk 缺席／账没立／回 null）＝落回全量旧形，⛔ 当"没变"用。
       if (deps.digestDisk && lastPaths && lastDigest !== null) {
         const d = await deps.digestDisk(lastPaths);
@@ -85,7 +86,7 @@ export function createAutoRecompile(deps: AutoRecompileDeps): AutoRecompileHandl
       if (deps.isCompiling()) { waitingCompile = true; return; }
       lastSig = sig;
       // R633 落账：账名＝这张闭包 files∪refs∪entry，digest＝**走 digestDisk 同一读路**现读
-      // 盘快照（快路比对与落账比对必须同函数同行集——⛔ 拿 job 正文滚另份 digest，meta 链会
+      // 盘快照（快路比对与落账比对必须同函数同行集——⛔ 拿 job 正文滚另份 digest，绑定快照会
       // 两口径恒差）。异步补账不堵 push；读不成＝null＝下拍保守走全量。
       if (deps.digestDisk) {
         lastPaths = closureDigestPaths(job);
