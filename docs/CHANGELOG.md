@@ -9,6 +9,13 @@
 
 ---
 
+## [R648] — 2026-12-01
+
+- **起手与选题**：HEAD `49f1bcb`（R647 交账）・令「继续深度审查」→ 递归环守卫面：手编 .djs 的 A↔B 互含与嵌图深链是否炸栈/死循环，两壳递归臂逐颗清点。
+- **逐臂自证（定罪零）**：①shared/graphHierarchy BFS＝depth 帽 8＋blocked 帽外点名（词表外 BAD_ARGS 拒）✓；②mcp L4 层次展开＝帽 4＋chain 环尺在册（desktopReplyFaces note 账）✓；③extension/trees._Layers＝`chain.split('/')` seen 集（同型再现即剪＝环有限）✓；④compileClosure＝visited 集✓；⑤shared/graphModel walk＝depthGuard 形✓；⑥**Rust protocol.rs 两颗 walk**（L4421 flatten full／L6381 timing 腿）无自帽——但递归源＝serde_json 已解析文档，**serde_json 默认 128 层递归限**＝parse 不过闸先拒、进栈深度 ≤128 结构有限✓（full 臂另有 CELL/LINK 总量帽破线 Err 双保险）；⑦djsVerilog Subcircuit＝只吃第一层 inner cells（非递归）✓；⑧V8 JSON.parse 深纳＝RangeError＝graph 主闸 try 支接住（R642 在册）✓。组合环另案＝Tarjan SCC drc 臂在册（P0-2 块C）。
+- **账面结论**：环/深两患种在两壳全部有闸（显式帽或 parse 限）；零产品码改动（审查批形）。
+- **验证**：零改动免全量链（基线 334 册 4014/4014・cargo 571/0/1 在账）。
+
 ## [R647] — 2026-12-01
 
 - **起手与选题**：HEAD `cc334b9`（R646 交账）・令「继续深度审查」→ timer 泄漏面：src 全仓 setInterval 13 颗＋setTimeout 48 颗逐个配对清点。
