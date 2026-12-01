@@ -1,7 +1,7 @@
 // 宿主 push → 画布指令 协议层的纯判据单测（不 import 任何 React 组件 / DOM）。
 import { describe, expect, it } from 'vitest';
 import {
-  parseCanvasPush, canvasPushReply,
+  parseCanvasPush, canvasPushReply, waitCompiledCircuit,
   CANVAS_COMMANDS, CANVAS_PUSH_OPS, EXPORT_FORMATS,
   SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS,
 } from '../../src/canvas/canvasCommands';
@@ -137,5 +137,32 @@ describe('枚举稳定性', () => {
       const args = cmd === 'simSpeed' ? { ms: 10 } : {};
       expect(parseCanvasPush(push({ cmd, args }))?.cmd).toBe(cmd);
     }
+  });
+});
+
+describe('waitCompiledCircuit — R629 等出图闸（火忘编译×copy 竞态治本）', () => {
+  it('没编译任务＝当场 no-job（⛔ 白等预算）', async () => {
+    const r = await waitCompiledCircuit({ hasCircuit: () => false, isCompiling: () => false, hasJob: () => false }, 5000, 50, 100);
+    expect(r).toBe('no-job');
+  });
+  it('编译进行中→第 3 拍出图＝ready', async () => {
+    let calls = 0;
+    const r = await waitCompiledCircuit({
+      hasCircuit: () => ++calls >= 3,
+      isCompiling: () => true,
+      hasJob: () => true,
+    }, 5000, 20, 100000);
+    expect(r).toBe('ready');
+    expect(calls).toBeGreaterThanOrEqual(3);
+  });
+  it('编译终局失败（不在跑且过出闸窗）＝compile-failed 立断，⛔ 陪跑到预算', async () => {
+    const started = Date.now();
+    const r = await waitCompiledCircuit({ hasCircuit: () => false, isCompiling: () => false, hasJob: () => true }, 8000, 40, 300);
+    expect(r).toBe('compile-failed');
+    expect(Date.now() - started).toBeLessThan(2500);
+  });
+  it('一直在编但预算吃满＝wait-budget（画布活着可重试形）', async () => {
+    const r = await waitCompiledCircuit({ hasCircuit: () => false, isCompiling: () => true, hasJob: () => true }, 500, 40, 10);
+    expect(r).toBe('wait-budget');
   });
 });

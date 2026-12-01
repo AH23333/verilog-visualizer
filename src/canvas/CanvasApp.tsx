@@ -33,7 +33,7 @@ import { srcParam, isDesktopShell, bridgeListDocs, bridgeReadSources, bridgeRead
 import { compileSourceViaBridge } from '../lib/bridgeCompile';
 import { notifyReady, getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import {
-  COMPILE_COPY_TO_SANDBOX, copyCompileCanvasToSandbox,
+  COMPILE_COPY_TO_SANDBOX, copyCompileCanvasToSandbox, waitCompiledCircuit,
   parseCanvasPush, canvasPushReply, type ParsedCanvasPush, type CanvasAck,
 } from './canvasCommands';
 import { exportSVG, exportCircuitJSON, exportNetlistVerilog, type ExportOutcome } from '../lib/exportUtils';
@@ -308,16 +308,19 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
 
   // ---- 复制到沙盒（B2）：主电路 + 全部子部件递归固化成 `folder/*.djs` 一批落工作区，
   //      子模块实例按 celltype 名绑定（同文件夹解析）——用户按钮与 MCP 共用同一颗 ----
+  // R629：circuitJson 改吃 ref 镜像——MCP copy 指令在「等出图」窗口结束后才收集，
+  // 若还按 useCallback 闭包旧值，等待白等（闭包定格的仍是 null）。
+  const circuitJsonRef = useRef(circuitJson);
+  useEffect(() => { circuitJsonRef.current = circuitJson; }, [circuitJson]);
   const copyCompileToSandbox = useCallback(() => {
-    const currentCircuit = circuitJson;
     return copyCompileCanvasToSandbox(entryBase, `${entryBase}_sandbox`, {
       getGraphJson: () => canvasRef.current?.getGraphJson(),
-      hasCompiledCircuit: () => Boolean(currentCircuit),
-      collectParts: () => collectToFiles(currentCircuit, entryBase),   // elk 坐标固化（0.4-0.8s/个）
+      hasCompiledCircuit: () => Boolean(circuitJsonRef.current),
+      collectParts: () => collectToFiles(circuitJsonRef.current, entryBase),   // elk 坐标固化（0.4-0.8s/个）
       stripInlineJson: (graphJson) => stripBoundInlineJson(graphJson, entryBase), // 内嵌快照剥离（单一真源）
       writeFiles: async (files) => (await getHost()).copyToSandbox(files),
     });
-  }, [circuitJson, entryBase]);
+  }, [entryBase]);
 
   const handleCopyToSandbox = useCallback(async () => {
     const result = await copyCompileToSandbox();
@@ -388,13 +391,30 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             }
             return;
           }
-          // 异步收集/落盘完成后才回执；payload 带宿主真实返回的落盘路径数组。
-          void copyCompileToSandbox().then((result) => {
+          // R629：compile.compileAndShow 火忘＋wasm 秒级出图——agent 两枪连发必撞「没电路」。
+          // 画布先 bounded 等出图（ready 才收集；compile-failed/no-job 如实拒且带可行动文案）。
+          void (async () => {
+            const wait = await waitCompiledCircuit({
+              hasCircuit: () => Boolean(circuitJsonRef.current),
+              isCompiling: () => compilingRef.current,
+              hasJob: () => Boolean(lastJobRef.current),
+            });
+            const result = wait === 'ready'
+              ? await copyCompileToSandbox()
+              : {
+                  ok: false as const,
+                  reason: wait === 'compile-failed' ? 'copy-failed' as const : 'no-compiled-circuit' as const,
+                  message: wait === 'compile-failed'
+                    ? '编译已结束但没出电路——看 Problems/编译日志（host.compileLogSnapshot）修源码后重编。'
+                    : wait === 'wait-budget'
+                      ? '等了 25s 电路还没出（大工程编译慢或画布在后台）——稍后重发 host.copyToSandbox 即可。'
+                      : '还没有编译任务——先 compile.compileAndShow(path) 再复制。',
+                };
             if (p.id === undefined) return;
             postCanvasAck(canvasPushReply(p, result.ok, result.ok
               ? { written: result.written }
               : { reason: result.reason, message: result.message }));
-          });
+          })();
           return;
         }
         const ok = runCanvasPush(p);

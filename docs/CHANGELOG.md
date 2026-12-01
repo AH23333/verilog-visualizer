@@ -20,6 +20,7 @@
   ① bailu-auto 幻觉「setConfig 被闸拒」实为⛔ call（契约 `surfaces:["mcp"]` 在册・换 bailu-apex-2.7＋「立即真调」纪律后 tools_call 真通・HITL 收割环真点允许・`compile.noFlatten=true` 落 .vscode/settings.json＝AI 设置写通道端到端首次实证）；
   ② **tools.list 名册超重**——facade 回包带全册契约正文（百颗×长描述＝MB 级）＝模型侧截断后 agent 回执「mcp 面一颗都找不着」（t1 卡死定罪・非发现性坏是名册自己重）。
   修＝list 收轻名册（name/title/blurb≤80＋total＋hint 指 describe），mcpServerFacade 尺随改＋新颗「fat roster <60KB」超重保护 9/9 绿・target/debug 副本同步（exe 运行时读此档）。
+- **幕 C/D 竞态定罪＋修（copyToSandbox 等出图）**：幕 C 现场＝agent 五步链全走对（write→compileAndShow→copy），copyToSandbox 连报「No compiled circuit is available」达数分钟——compile.compileAndShow 契约自认「仅发 push、⛔ 含编译结果」（5ms 回包），而 yosys wasm 出图要秒级：人面无感（眼等手），agent 两枪连发必撞空窗；幕 D（bailu-2.8）再实锤＝compile.hierarchy/closure/bindings.set(celltype=halfadd) 全 done ✓（封装层级与部件绑定在位）唯独 copy 依旧空窗＝非模型问题。**修**＝`waitCompiledCircuit` 纯函数（ready/no-job/compile-failed/wait-budget 四态・settle 闸 1.2s・预算 25s）接进 CanvasApp 的 copyToSandbox 指令臂（有任务先 bounded 等出图再收集；终局失败立断带 Problems 指引）；copy 闭包改吃 circuitJsonRef 镜像（等待后读到的是新图，⛔ 定格旧值）。canvasCommands 尺 +4 颗 22/22・tsc rc=0・vite build rc=0。
 - **名册**：新开放一颗 **#236**（AI 家族幕＋封装幕候模型资源）——队列联动尺三处同批（名册⇄CHANGELOG 标题⇄PRODUCT_FORM 队列行）。
 - **验证**：家族闸 PASS 7/0・vitest（含 openItems 联动尺）见提交注・tsc rc=0（本批零产品码＝纯测试资产＋台账）。
 ## [R628] — 2026-12-01

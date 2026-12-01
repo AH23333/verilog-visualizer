@@ -148,6 +148,33 @@ export async function copyCompileCanvasToSandbox(
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/**
+ * R629（AI 幕三发实锤）：compile.compileAndShow 是「只发 push、⛔ 含编译结果」的火忘面，
+ * 而 copyToSandbox 收集模式吃「现成电路」——agent 顺序执行两枪时 wasm 还在跑（秒级），
+ * 拿到的永远是 no-compiled-circuit，重试烧穿轮预算。人面没这病（人眼看画布出来才点）。
+ * 修＝把等待搬进画布：收到 copy 指令后先 bounded 等出图，再走原收集流水线。
+ * 纯函数（vitest 直测）；判定三口由调用方注入，本函数不吃 React。
+ */
+export type CircuitWait = 'ready' | 'no-job' | 'compile-failed' | 'wait-budget';
+
+export async function waitCompiledCircuit(
+  probes: { hasCircuit: () => boolean; isCompiling: () => boolean; hasJob: () => boolean },
+  budgetMs = 25000,
+  tickMs = 200,
+  settleMs = 1200,
+): Promise<CircuitWait> {
+  if (!probes.hasJob()) return 'no-job';
+  const started = Date.now();
+  for (;;) {
+    if (probes.hasCircuit()) return 'ready';
+    const dt = Date.now() - started;
+    // 出图闸过完仍既没电路也没在编译＝这一编已终局失败（ Problems 有账），⛔ 陪跑到预算。
+    if (!probes.isCompiling() && dt > settleMs) return 'compile-failed';
+    if (dt >= budgetMs) return 'wait-budget';
+    await new Promise((resolve) => setTimeout(resolve, tickMs));
+  }
+}
+
 const isFiniteNumber = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v);
 
