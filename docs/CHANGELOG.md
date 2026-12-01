@@ -9,6 +9,13 @@
 
 ---
 
+## [R653] — 2026-12-01
+
+- **起手与选题**：HEAD `29584f1`（R652 交账）・令「自主运行到 20:45」→ postMessage 信任边界：src 8 颗 `addEventListener('message')` 逐颗判形。
+- **逐臂自证（定罪零）**：AIPanel L550（`d.vvh!=='push'` 即弃・四 op 全为 UI 刷新态）✓ ChatPanel L233（vvh+op 双闸）✓ TitleBar onSwap/IdeShell onFsChanged（vvh 键腿）✓ DocApp/CanvasApp/SandboxCanvas（`parseCanvasPush` 协议层＝cmd 词表＋画布点名闸 R502 A1 在册，不认即 null 弃包）✓ TerminalPanel 同款。**⛔ event.origin/source 校验＝有意不装**：威胁模型钉——能对本 renderer 发 postMessage 的只有同页宿主/自身脚本（Tauri 单进程 webview，⛔ 跨 origin 第三方帧面），注入 JS 到任一帧＝已握满页 DOM＝消息伪造⛔ 构成提权；vvh 协议键的本职＝区分宿主内部协议与页面杂散消息（joint/dockview 库广播），已足。
+- **账面结论**：零产品码改动；本窗审查面累计九个（ReDoS・污染・timer・递归・日期・RegExp・代理对・数值书写・消息边界）全闭合。
+- **验证**：零改动免全量链（基线 335 册 4020/4020・cargo 571/0/1 在账）。
+
 ## [R652] — 2026-12-01
 
 - **起手与选题**：HEAD `dfe8abb`（R651 交账）・令「自主运行到 20:45」→ 三面合并小批：数值 sort 字典序・科学计数法渗写・toFixed 舍入写面。
