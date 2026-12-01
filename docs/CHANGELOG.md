@@ -9,6 +9,13 @@
 
 ---
 
+## [R659] — 2026-12-01
+
+- **起手与选题**：HEAD `c9dd9ba`（R658 交账）・续令 → 原型污染合并面（BOM/ReDoS/lastIndex 之后正则·JSON 战场最后一维：外部 JSON 的 `__proto__` 键经递归合并/Object.assign 进宿主对象）。
+- **逐臂自证（定罪零）**：①**全仓无 deepMerge 族**（0 命中）＝无递归写面＝污染主通道不存在；②JSON.parse 语义钉＝`__proto__` 键落 **own property**（DefineOwnProperty ⛔ 触发 setter）＝parse 本体不毒；③spread `{...ext}` 同 CreateDataProperty 形安全；④Object.assign 四臂逐宿主：agentProviders×4（键＝本文件类构造错误表）/SandboxCanvas:913（字面 extra）/quickInput:199（promise＋字面）＝**源键全非外部控制**✓；⑤`subcircuit.ts:118 constructor.prototype`＝读臂（引擎 joint 类 markup 形・⛔ 写）✓；⑥终极扫（assign→window/globalThis 动态键写/prototype[ 写）零命中；⑦Rust 壳 serde_json＝无原型概念结构性免疫；⑧扩展壳 userTools FORBIDDEN_RE 已把 `__proto__`/`.constructor` 列黑名单（R 系列在册＋夹具对账）＝沙盒脚本通道同闭合。
+- **账面结论**：零产品码改动。
+- **验证**：零改动免全量链（基线 335 册 4023/4023 在账）。
+
 ## [R658] — 2026-12-01
 
 - **起手与选题**：HEAD `82db7df`（R657 交账）・令「继续」→ 共享 /g 正则 lastIndex 有状态面（驻留正则被 test/exec 反复调＝游标残留跳匹配＝经典真雷形）。
