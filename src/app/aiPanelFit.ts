@@ -125,8 +125,9 @@ export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
  *   ③ budget < floor ⇒ 坞守 floor，宿主接受跌破 239（极端档＝与 VS Code 最小窗同形：⛔ 坞越界出屏、
  *      ⛔ 把用户开着的坞自动关掉〔R516·U4 那口「⛔ 抢手」的泉源〕）。
  * 纪律（R615/R592 同族）：`userW` 正本＝调用方 ref 记**钳前现读**（未钳时每拍刷），退窄回宽＝setSize
- * 交回那颗；dockview 布局⛔ 落盘（`toJSON` 全仓无调用＝实测确认）⇒ setSize 不污染任何持久态；
- * 首帧量不到（iw≤0／userW≤0）＝原样交回（R591 顺序教训）；同值⛔ 回写（调用处守）。 */
+ * 交回那颗；dockview 布局**有**落盘腿（`IdeShell` 的 `api.toJSON()`）⇒ 钳值不得写进分档键，
+ * setSize 不得污染任何持久态；首帧量不到（iw≤0／userW≤0）＝原样交回（R591 顺序教训）；
+ * 同值⛔ 回写（调用处守）。 */
 export const AI_DOCK_FLOOR_W = 170;
 
 export interface AiDockWidthInput {

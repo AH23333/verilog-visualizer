@@ -64,8 +64,14 @@ describe('R585 ① 形状守卫：只收「确实带旧文且旧≠新」那一�
   it('旧==新（原地重写一遍）⛔ 入账', () => {
     expect(reviewOfEvent(reviewOf({ new: 'module top;\nendmodule\n' }))).toBeNull();
   });
-  it('超帽＝⛔ 入账（与 DiffReviewCard 的 200KB 守卫同数，⛔ 卡面滚不完）', () => {
-    expect(reviewOfEvent(reviewOf({ new: 'x'.repeat(WRITE_REVIEW_SIZE_CAP) }))).toBeNull();
+  it('单侧恰好 200KiB＝收；任一侧超帽＝⛔ 入账（按 UTF-8 字节，不按 JS 字符数）', () => {
+    expect(reviewOfEvent(reviewOf({ new: 'x'.repeat(WRITE_REVIEW_SIZE_CAP) }))).not.toBeNull();
+    expect(reviewOfEvent(reviewOf({ old: 'x'.repeat(WRITE_REVIEW_SIZE_CAP) }))).not.toBeNull();
+    expect(reviewOfEvent(reviewOf({ new: 'x'.repeat(WRITE_REVIEW_SIZE_CAP + 1) }))).toBeNull();
+    expect(reviewOfEvent(reviewOf({ old: 'x'.repeat(WRITE_REVIEW_SIZE_CAP + 1) }))).toBeNull();
+    const exact = '汉'.repeat(WRITE_REVIEW_SIZE_CAP / 3);
+    expect(reviewOfEvent(reviewOf({ new: exact }))).not.toBeNull();
+    expect(reviewOfEvent(reviewOf({ new: exact + '汉' }))).toBeNull();
   });
   it('缺键／错型／裸 null ⛔ 入账（认不出形状＝没有，⛔ 假 diff）', () => {
     for (const bad of [undefined, null, 42, 'str', {}, { ...reviewOf(), old: 7 }, { ...reviewOf(), uri: null }]) {

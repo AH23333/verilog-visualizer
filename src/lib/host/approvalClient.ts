@@ -4,7 +4,7 @@ import { renderApprovalFacts, type ApprovalFacts } from '../../../shared/approva
 import { bridgeAgentApproval, bridgeAgentApprovalChoice, desktopInvoke } from './desktop';
 import { isSettled, markSettled } from './approvalSettledLedger';   // F17：结算账持久段（重载/逐出后桥侧重投⛔ 鬼卡）
 
-interface ApprovalEvent { approvalId: string, tool: string, facts?: unknown, outside?: string, choices?: string[], warn?: string, caller?: string, diff?: unknown }
+interface ApprovalEvent { approvalId: string, tool?: string, response?: string, facts?: unknown, outside?: string, choices?: string[], warn?: string, caller?: string, diff?: unknown }
 
 /** 宿主递来的事实＝系统边界外的东西：认形状，认不出来一律折成 `none`（卡照出，⛔ 一句假事实）。 */
 export function factsOf(ev: ApprovalEvent): ApprovalFacts {
@@ -146,6 +146,7 @@ export interface ApprovalReplySettle {
 
 export interface ApprovalCardOpts {
   id: string;
+  tool: string;
   title: string;
   detail: string;
   buttons: ApprovalCardButton[];
@@ -241,6 +242,13 @@ export function installApprovalDock(): void {
     if (!d || d.vvh !== 'push' || d.op !== 'approval' || !d.event) return;
     const e = d.event;
     if (typeof e.approvalId !== 'string' || !e.approvalId) return;
+    if (typeof e.response === 'string') {
+      markSettled(e.approvalId);
+      notifyApprovalSettled({ approvalId: e.approvalId, response: e.response });
+      inlineApprovals.delete(e.approvalId);
+      emitInlineApprovals();
+      return;
+    }
     if (inlineApprovals.has(e.approvalId)) return; // 重复事件⛔ 叠两张
     if (isSettled(e.approvalId)) return; // 已结算的案重发⛔ 鬼卡（R497 P0-2／wb34 P1#5：答完还能再答；F17：账持久——重载/逐出后也拦得住）
     // §2.3 第二梯队（工程外三档）：choices 在场＝ask 档三选一授权卡（本会话允许/永久允许/拒绝）；
@@ -269,7 +277,8 @@ export function installApprovalDock(): void {
     const diffNoteLine = diff && diff.kind !== 'diff' ? diffNoteOf(diff) : '';
     presentApprovalCard({
       id: e.approvalId,
-      title: t('⚠ agent 请求执行：{tool}', { tool: e.tool }),
+      tool: e.tool ?? '',
+      title: t('⚠ agent 请求执行：{tool}', { tool: e.tool ?? '' }),
       // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
       // 切语言也不翻译，也正是 #143 剩下的那半颗。顺序＝人点头前要读到的四件事：谁在请求（本机信任域②）
       // → 为什么这一枪要人点头（工程外行）→ 降级警示 → 它要对什么动手（事实行）→ 没给 diff 预览的诚实注。
@@ -326,6 +335,7 @@ export function installOcApprovalDock(): void {
     const rendered = renderApprovalFacts(facts, t);
     presentApprovalCard({
       id: cardId,
+      tool: e.tool ?? 'tool',
       title: t('⚠ agent 请求执行：{tool}', { tool: e.tool ?? 'tool' }),
       // edit/write 折得出事实（目标/字节/盖档）⇒ 事实句；bash 折成 exec 命令句；折不出＝「没交代细节」
       // 那句归位＋title 原句（opencode 给的人话）——⛔ 拿占位句冒充详情（facts 折形纪律：没有就是没有）。

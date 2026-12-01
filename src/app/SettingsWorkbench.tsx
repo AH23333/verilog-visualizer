@@ -68,18 +68,46 @@ export default function SettingsWorkbench({ children, onClose }: {
   children: ReactNode;
   onClose: () => void;
 }) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
   const [active, setActive] = useState('all');
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   // R466A 补笔：Esc 关设置编辑器（onClose 的真实消费——VS Code Settings 编辑器同款键盘出口；
   // ⛔ 收下 prop 不用＝TS6133 假挂件）。window 级＝编辑器内焦点也在场照关。
   // R531·U13（16 号档 P3）：Esc 在场报到＋守卫（台账住 keyboardGuards——最后报到者＝最顶层；
   // 更上层消费者后开＝让路，⛔ 一颗 Esc 连坐关掉人家底下的设置页）。
   useEffect(() => {
     claimEsc('ide-settings');
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && escBelongsTo('ide-settings')) onClose(); };
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && escBelongsTo('ide-settings')) onCloseRef.current(); };
     window.addEventListener('keydown', onKey);
     return () => { releaseEsc('ide-settings'); window.removeEventListener('keydown', onKey); };
-  }, [onClose]);
+  }, []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!root) return;
+    root.focus();
+    let disposed = false;
+    const focusContent = (): void => {
+      if (disposed || document.activeElement !== root) return;
+      const search = root.querySelector<HTMLInputElement>('[data-testid="settings-search"]');
+      const keybindings = root.querySelector<HTMLElement>('[data-workbench-settings-keybindings]');
+      const target = search ?? keybindings?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!target) return;
+      target.focus();
+      if (search) search.select();
+    };
+    const observer = new MutationObserver(focusContent);
+    observer.observe(root, { childList: true, subtree: true });
+    focusContent();
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      if (previous?.isConnected) previous.focus();
+    };
+  }, []);
 
   /** 点导航＝面板体内滚到该族组标题（锚缺席＝no-op——⛔ 编造假滚）。 */
   const jump = useCallback((id: string, anchor: string) => {
@@ -116,7 +144,15 @@ export default function SettingsWorkbench({ children, onClose }: {
   const stop = (e: RMouseEvent) => { e.stopPropagation(); };
 
   return (
-    <div className="ide-settings-shell" data-workbench-settings-shell onClick={stop}>
+    <div
+      ref={rootRef}
+      className="ide-settings-shell"
+      data-workbench-settings-shell
+      role="dialog"
+      aria-label={t('设置')}
+      tabIndex={-1}
+      onClick={stop}
+    >
       {/* 左栏：分类导航（VS Code Settings TOC 形——族名＋图标，当前族亮底）。
           ⚠ 面板本体自带左栏分类（R466⑥）时这栏由 ide.css 的 :has() 整栏让位——两范式⛔ 同屏。 */}
       <nav className="ide-settings-toc" aria-label={t('设置分类')}>

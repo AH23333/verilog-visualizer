@@ -207,13 +207,22 @@ describe('R619 X・IdeShell 接线钉（现读供料・持久态不脏）', () =
   it('X1 clamp 效果接 rowMeasure＋sideFit 现值（⛔ 拿常量猜）', () => {
     expect(shell).toContain("fitAiDockWidth({ iw: rowMeasure.iw, abW: rowMeasure.abW, sideW: sideFit.width, userW, hostMin: EDITOR_HOST_MIN })");
   });
-  it('X2 userW 正本＝ref 记钳前现读：未钳刷、钳中⛔ 刷、同值⛔ 回写', () => {
-    expect(shell).toContain('const aiUserWRef = useRef(0);');
-    expect(shell).toContain('if (!fit.clamped && aiW > 0) aiUserWRef.current = aiW;');
-    expect(shell).toContain('if (Math.abs(aiW - fit.width) <= 1) return;');
+  it('X2 普通宽窗只记用户宽度；钳中先挡落盘，退钳才恢复（⛔ 240↔320 互相对拍）', () => {
+    const start = shell.indexOf('const aiUserWRef = useRef(AI_PANEL_WIDTH);');
+    const end = shell.indexOf('// 块⑤：工作台焦点台账', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const effect = shell.slice(start, end);
+    expect(effect).toContain('if (aiW > 0) aiUserWRef.current = aiW;');
+    expect(effect).not.toContain('if (!fit.clamped && aiW > 0) aiUserWRef.current = aiW;');
+    expect(effect.match(/setSize\(/g)).toHaveLength(2);
+    expect(effect.indexOf('aiClampGuardRef.current = true')).toBeLessThan(effect.indexOf('setConstraints({ minimumWidth: AI_DOCK_FLOOR_W })'));
+    expect(effect.indexOf('aiClampGuardRef.current = false')).toBeLessThan(effect.indexOf('setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH })'));
+    expect(effect).toContain('panel.api.group.api.setSize({ width: userW });');
   });
   it('X3 约束两态：咬中放 floor、退咬交回 240', () => {
-    expect(shell).toContain('setConstraints({ minimumWidth: fit.clamped ? AI_DOCK_FLOOR_W : AI_PANEL_MIN_WIDTH })');
+    expect(shell).toContain('setConstraints({ minimumWidth: AI_DOCK_FLOOR_W })');
+    expect(shell).toContain('setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH })');
   });
   it('X4 布局确有落盘腿（首发反钉抓正形）⇒ 咬中短路写・退咬补写（钳值⛔ 进分档键）', () => {
     expect(shell).toMatch(/localStorage\.setItem\(layoutKeyFor\(status\?\.projectRoot\), JSON\.stringify\(api\.toJSON\(\)\)\)/);
@@ -221,6 +230,20 @@ describe('R619 X・IdeShell 接线钉（现读供料・持久态不脏）', () =
     expect(shell).toContain('layoutWriteRef.current = write;');
     expect(shell).toContain('aiClampGuardRef.current = false;');
     expect(shell).toContain('layoutWriteRef.current?.();');
+  });
+  it('X5 R624 补拍腿（真窗判别字据 r624-disc・noop 档：⛔ 改规则只补一拍 resize 即收假稳态・双 rAF 单拍被 settle 重排盖回 r624-seq3）⇒ 两拍 setSize 后各补 nudge()・单发闸・帧拍+500/1500/3000ms', () => {
+    const start = shell.indexOf('const aiUserWRef = useRef(AI_PANEL_WIDTH);');
+    const end = shell.indexOf('// 块⑤：工作台焦点台账', start);
+    const effect = shell.slice(start, end);
+    expect(effect.match(/panel\.api\.group\.api\.setSize\(/g)).toHaveLength(2);
+    expect(effect.match(/nudge\(\);/g)).toHaveLength(2);
+    expect(effect).toContain('const aiNudgeRef = useRef(false);');
+    expect(effect).toContain('if (aiNudgeRef.current) return;');
+    expect(effect).toContain("const beat = () => window.dispatchEvent(new Event('resize'));");
+    expect(effect).toContain('setTimeout(beat, 500);');
+    expect(effect).toContain('setTimeout(beat, 1500);');
+    expect(effect).toContain('setTimeout(beat, 3000);');
+    expect(effect).toContain("setTimeout(() => { aiNudgeRef.current = false; }, 3100);");
   });
 });
 

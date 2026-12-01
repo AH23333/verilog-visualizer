@@ -34,6 +34,26 @@ describe('R500：AI 面板两颗打磨（错误行尾换行／modelErr 改草稿
   });
 });
 
+describe('模型错误横幅：成功换模型才撤旧判词', () => {
+  const aiCode = stripComments(read('src/app/AIPanel.tsx'));
+  it('composer 换模型在 configure 成功后、refresh 前清 modelErr；失败臂不许清', () => {
+    expect(aiCode, 'panel 未接回 setModelErr').toMatch(/const \{[^}]*\bsetModelErr\b[^}]*\} = agentState;/);
+    const at = aiCode.indexOf('const changeModel = useCallback');
+    const end = aiCode.indexOf('const changePermission = useCallback', at);
+    expect(at, 'changeModel 在册').toBeGreaterThan(-1);
+    expect(end, 'changePermission 边界在册').toBeGreaterThan(at);
+    const block = aiCode.slice(at, end);
+    const catchAt = block.indexOf('} catch');
+    expect(catchAt, '失败臂在册').toBeGreaterThan(-1);
+    const success = block.slice(0, catchAt);
+    const clearAt = success.indexOf("setModelErr('');");
+    expect(clearAt, '成功臂未撤旧模型判词').toBeGreaterThan(-1);
+    expect(clearAt, 'configure 未落定就清＝假成功').toBeGreaterThan(success.indexOf('configure('));
+    expect(clearAt, '清判词应发生在刷新状态前').toBeLessThan(success.indexOf('await refresh();'));
+    expect(block.slice(catchAt), '失败臂清判词＝吞错').not.toContain("setModelErr('');");
+  });
+});
+
 describe('R514·F23：markdown 渲染恒定身份（components/containerProps 提模块级）', () => {
   const ai = read('src/app/AIPanel.tsx');
   const aiCode = stripComments(ai);
@@ -58,6 +78,8 @@ describe('消息复制与引用：公开 primitive＋稳定锚', () => {
     expect(aiCode).toContain('<ActionBarPrimitive.Copy');
     expect(aiCode).toContain('data-workbench-ai-message-copy=""');
     expect(aiCode).toContain('data-workbench-ai-message-quote=""');
+    expect(aiCode).toContain('width: 24, height: 24, padding: 0');
+    expect(aiCode).not.toContain('width: 22, height: 22');
     expect(aiCode).toContain('aria-label={copyLabel}');
   });
   it('引用写入 composer 真状态；预览与移除按钮只用公开 primitive', () => {
@@ -126,6 +148,38 @@ describe('消息编辑与重新生成：先 fork 后截本地历史（#90）', (
  * **条件挂载**的「停止」（同排 gap 6 ＋钮身）从可缩的 `flex:'1 1 140px'` 输入框身上抢走的宽度。
  * 修＝输入框自己占一行（`1 1 100%` ＋容器照旧 wrap ⇒ 钮天然落第二行）＋钮行右对齐保住原脸。
  */
+describe('R622：会话弹层焦点与极窄栏头', () => {
+  const ai = stripComments(read('src/app/AIPanel.tsx'));
+  const at = ai.indexOf('function AiThreadSwitcher');
+  const end = ai.indexOf('export default function AIPanel', at);
+  const switcher = ai.slice(at, end);
+  it('弹层打开时把焦点交给内部首项，关闭时归还原触发器', () => {
+    expect(at).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(at);
+    expect(switcher).toContain('const returnFocusRef = useRef<HTMLButtonElement | null>(null);');
+    expect(switcher).toContain('if (restoreFocus) returnFocusRef.current?.focus();');
+    expect(switcher).toContain('returnFocusRef.current = trigger;');
+    expect(switcher).toContain("if (event.key !== 'Escape' || busy) return;");
+    expect(switcher).toContain('closePanel();');
+    expect(switcher).toContain('autoFocus={bound}');
+    expect(switcher).toContain('autoFocus={!bound}');
+    expect(switcher).toContain('data-workbench-ai-thread-mutation-cancel="" autoFocus');
+    expect(switcher).toContain('onClick={() => { onSelect(meta.id); closePanel(); }}');
+    expect(switcher).toContain('data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => closePanel()}');
+  });
+  it('193px 档只收冗余栏头，不收起任何会话动作', () => {
+    const css = read('src/app/ide.css');
+    expect(css).toContain('container-name: vv-ai;');
+    expect(css).toContain('@container vv-ai (max-width: 279px)');
+    expect(css).toContain('.ide-ai-header [data-workbench-ai-header-mark=""] { display: none; }');
+    expect(css).toContain('@container vv-ai (max-width: 259px)');
+    expect(css).toContain('.ide-ai-header [data-workbench-ai-header-title=""] { display: none; }');
+    expect(css).not.toMatch(/@container vv-ai[^{}]*\{[^}]*data-workbench-ai-thread-(?:search|rename|more|new)[^}]*display:\s*none/s);
+    expect(ai).toContain('data-workbench-ai-header-mark=""');
+    expect(ai).toContain('data-workbench-ai-header-title=""');
+  });
+});
+
 describe('R589（B）：「停止」出现⛔ 再挤窄输入框', () => {
   const ai = stripComments(read('src/app/AIPanel.tsx'));
 

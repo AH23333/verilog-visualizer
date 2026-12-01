@@ -9,6 +9,8 @@ export interface AgentToolResult {
   path?: string;
   why?: string;
   old?: string;
+  via?: string;
+  incomplete?: boolean;
 }
 
 export interface AgentToolCardProps {
@@ -17,6 +19,7 @@ export interface AgentToolCardProps {
   result?: unknown;
   isPreliminary?: boolean;
   isError?: boolean;
+  isAwaitingApproval?: boolean;
   /** 逐块审阅面（由调用方决定内容与配对；本卡只负责**摆在卡面**——见下面那条 placement 纪律）。 */
   diffReview?: ReactNode;
   onOpenSource?: (path: string) => void;
@@ -48,39 +51,67 @@ function toolLabel(toolName: string): string {
   return toolName;
 }
 
+function facadeToolCallDisplay(toolName: string, rawSummary: string): { label: string; summary: string } | null {
+  if (!/(^|_)tools_call$/.test(toolName)) return null;
+  const arrow = rawSummary.indexOf('→');
+  const inner = (arrow < 0 ? rawSummary : rawSummary.slice(0, arrow)).trim();
+  if (!/^[A-Za-z0-9_.:/-]+$/.test(inner)) return null;
+  return { label: toolLabel(inner), summary: arrow < 0 ? '' : rawSummary.slice(arrow + 1).trim() };
+}
+
+function openedCompileCanvas(toolName: string, result: unknown): boolean {
+  if (toolName === 'compile.compileAndShow') return true;
+  if (!result || typeof result !== 'object') return false;
+  const receipt = result as { via?: unknown; stdout?: unknown };
+  if (receipt.via === 'path') return true;
+  if (typeof receipt.stdout !== 'string' || !receipt.stdout) return false;
+  try {
+    return (JSON.parse(receipt.stdout) as { via?: unknown } | null)?.via === 'path';
+  } catch {
+    return false;
+  }
+}
+
 function resultDetail(result: unknown, isEdit: boolean): string {
   if (typeof result === 'string') return result;
   if (!result || typeof result !== 'object') return '';
-  if (isEdit) return stringField(result, 'content');
+  if (isEdit) return stringField(result, 'content') || stringField(result, 'why');
   return [stringField(result, 'stdout'), stringField(result, 'stderr')].filter(Boolean).join('\n')
     || stringField(result, 'why')
     || stringField(result, 'content');
 }
 
 export function AgentToolCard({
-  toolName, args, result, isPreliminary, isError, diffReview, onOpenSource, openSourcePath,
+  toolName, args, result, isPreliminary, isError, isAwaitingApproval, diffReview, onOpenSource, openSourcePath,
 }: AgentToolCardProps) {
   const [expanded, setExpanded] = useState(false);
   const detailId = `agent-tool-${useId().replace(/:/g, '')}`;
-  // R579：工具面「在干什么」这句话的唯一主人在 sidecar 的 summarizeToolInput（MCP 门面那颗在那里
-  // 已换成内层真名＋关键实参）——卡面⛔ 再解释一遍 `tools_call` 的套娃形，否则两处口径迟早分家。
+  // sidecar 仍负责把 MCP 门面调用概括成「内层真名 → 关键实参」；卡面只在折叠标题消费这层展示，
+  // 原始门面名继续由 data-workbench-ai-tool 保留，展开区也仍读原始 command。
   const command = stringField(args, 'command');
   // R585：落点路径＝卡面那颗，缺席时吃调用方递进来的审阅面路径（门面写＝stdout 里那颗 uri 的根相对形）。
   const path = stringField(args, 'path') || stringField(result, 'path') || openSourcePath || '';
   const detail = resultDetail(result, toolName === 'file_edit');
   const pending = isPreliminary === true || result === undefined;
+  const awaitingApproval = isAwaitingApproval === true;
   const exitCode = result && typeof result === 'object' ? (result as { exitCode?: unknown }).exitCode : undefined;
   const failed = isError === true || (typeof exitCode === 'number' && exitCode !== 0);
+  const incomplete = result && typeof result === 'object'
+    ? (result as { incomplete?: unknown }).incomplete === true
+    : false;
+  const state = awaitingApproval ? 'waiting-approval' : pending ? 'running' : failed ? 'error' : incomplete ? 'incomplete' : 'done';
+  const compileOpened = openedCompileCanvas(toolName, result);
   const isEdit = toolName === 'file_edit';
   // R579（真窗实锤）：`退出码` 是进程概念，而事件面上那颗 0/1 是翻译层的**成败标志**——MCP 那颗
   // （`…_tools_call`／`…_tools_list`）与编辑颗根本不是进程，卡面却念「已完成 退出码 0」，
   // 用户会以为面板里跑过一条命令。只有 shell 族那两颗念码，其余颗由状态 chip 说结果。
   const isShell = toolName === 'shell' || toolName === 'bash';
   const icon = isEdit ? 'codicon-file-code' : toolName === 'shell' || toolName === 'bash' ? 'codicon-terminal' : 'codicon-tools';
-  const label = toolLabel(toolName);
   // MCP 工具的 command 往往就是工具名本身，会与左侧标签重复成「name name」；同名时只留标签那一份。
   const rawSummary = command || path || (detail ? t('{n} 字输出', { n: detail.length }) : '');
-  const summary = rawSummary === label ? '' : rawSummary;
+  const facadeDisplay = facadeToolCallDisplay(toolName, rawSummary);
+  const label = facadeDisplay?.label ?? toolLabel(toolName);
+  const summary = facadeDisplay?.summary ?? (rawSummary === label ? '' : rawSummary);
   const overCap = expanded && detail.length > EXPAND_RENDER_CAP;
   const shown = overCap
     ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`
@@ -88,8 +119,8 @@ export function AgentToolCard({
   return (
     <div
       data-workbench-ai-tool={toolName}
-      data-workbench-ai-tool-state={pending ? 'running' : failed ? 'error' : 'done'}
-      style={{ border: '1px solid var(--ide-border-strong)', borderRadius: 6, margin: '4px 0', fontSize: 12, overflow: 'hidden', background: 'var(--ide-input)' }}
+      data-workbench-ai-tool-state={state}
+      style={{ border: `1px solid ${awaitingApproval ? 'var(--vscode-editorWarning-foreground, #cca700)' : 'var(--ide-border-strong)'}`, borderRadius: 6, margin: '4px 0', fontSize: 12, overflow: 'hidden', background: 'var(--ide-input)' }}
     >
       <button
         type="button"
@@ -107,8 +138,8 @@ export function AgentToolCard({
         <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: "Consolas, 'Cascadia Mono', monospace", color: 'var(--ide-chrome-muted)' }} title={summary}>
           {summary}
         </span>
-        <span role="status" style={{ flex: 'none', color: failed ? 'var(--ide-error)' : 'var(--ide-chrome-muted)', fontSize: 11 }}>
-          {pending ? t('运行中…') : failed ? t('失败') : isEdit ? t('已修改') : t('已完成')}
+        <span role="status" style={{ flex: 'none', color: awaitingApproval ? 'var(--vv-fg-ai-approval)' : failed ? 'var(--ide-error)' : 'var(--ide-chrome-muted)', fontSize: 11 }}>
+          {awaitingApproval ? t('待审批') : pending ? t('运行中…') : failed ? t('失败') : incomplete ? t('未完成') : compileOpened ? t('已打开编译画布') : isEdit ? t('已修改') : t('已完成')}
         </span>
         {isShell && typeof exitCode === 'number' && <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('退出码 {n}', { n: exitCode })}</span>}
         <span className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`} style={{ fontSize: 12, flex: 'none' }} />

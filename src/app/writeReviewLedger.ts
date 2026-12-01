@@ -28,16 +28,9 @@
  * 与 file_edit 同口径不出卡；超帽/非 UTF-8/路径解析失败三态宿主本就不交（见 write_review_event）。
  */
 import { useSyncExternalStore } from 'react';
+import { writeReviewOf, type WriteReview } from '../../shared/writeReview';
 
-/** 宿主推来的一份审阅面（形制正本＝`mcpserver.rs::write_review_event`）。 */
-export interface WriteReview {
-  traceId: string;
-  tool: string;
-  rel: string;
-  uri: string;
-  old: string;
-  new: string;
-}
+export { WRITE_REVIEW_SIZE_CAP, type WriteReview } from '../../shared/writeReview';
 
 interface ReviewSlot {
   review: WriteReview;
@@ -51,9 +44,6 @@ interface ReviewSlot {
 export const WRITE_REVIEW_CAP = 64;
 /** 认领时限（毫秒）：过点＝这份审阅面已经不属于"刚看见的那一枪"，逐出。 */
 export const WRITE_REVIEW_TTL_MS = 5 * 60 * 1000;
-/** 单侧尺寸帽——与 DiffReviewCard/AIPanel 的 `hasDiff` 同数（超了不折卡，⛔ 卡面滚不完）。 */
-export const WRITE_REVIEW_SIZE_CAP = 200 * 1024;
-
 let slots: ReviewSlot[] = [];
 let version = 0;
 const subs = new Set<() => void>();
@@ -74,15 +64,7 @@ export function writeReviewVersion(): number { return version; }
 
 /** 推送事件的形状守卫（`diffOf` 同款纪律：认形状，认不出＝ null，⛔ 假预览）。 */
 export function reviewOfEvent(raw: unknown): WriteReview | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const e = raw as Partial<WriteReview>;
-  if (typeof e.traceId !== 'string' || typeof e.tool !== 'string') return null;
-  if (typeof e.rel !== 'string' || typeof e.uri !== 'string') return null;
-  if (typeof e.old !== 'string' || typeof e.new !== 'string') return null;
-  // 空旧文＝没东西可逐块丢（新建档）；旧==新＝无事发生——两态都⛔ 入账（⛔ 产一张空卡冒充看过）。
-  if (e.old === '' || e.old === e.new) return null;
-  if (e.old.length + e.new.length > WRITE_REVIEW_SIZE_CAP) return null;
-  return { traceId: e.traceId, tool: e.tool, rel: e.rel, uri: e.uri, old: e.old, new: e.new };
+  return writeReviewOf(raw);
 }
 
 /** 入账（幂等：同一 traceId 重投⛔ 叠两份——桥侧偶发重连/双窗都会重发同一颗事件）。 */
@@ -114,6 +96,13 @@ export function reviewKeysOfStdout(stdout: unknown): string[] {
   const o = parsed as Record<string, unknown>;
   return [o.uri, o.path, o.rel].filter((v): v is string => typeof v === 'string' && v !== '');
 }
+
+/** 匿名认领记名（R615／#28）：`claimId` 空串时账上以此名落记。⚠ 两臂必须**同名**——老形「已是我的」
+ *  那臂写的是 `claimId && …`，空串被短路成「永不是我的」，而登记臂照旧写 `'anonymous'` ⇒ 同一张空
+ *  claimId 的卡重渲染时先找回失败、再找 open 失败（槽已被自己认领）＝**第二次就领不到＝审阅面丢**。
+ *  已知取舍：两张都空 claimId 且同档同键 ⇒ 同拿一份（账上无名分可分家＝⛔ 猜身份；桌面真形里
+ *  toolCallId 常态在册，缺它的是异常侧，行键退化的正本形见 chatReviewFace 头注）。 */
+const ANON_CLAIM = 'anonymous';
 
 /**
  * 认领一份审阅面（幂等＋FIFO）。`keys`＝那张卡自己 stdout 里的落点串；`claimId`＝那颗卡的

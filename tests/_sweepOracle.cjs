@@ -90,11 +90,14 @@ module.exports = function vvSweepOracle(opts) {
   out.byDesign = byDesign;
 
   // ── C 面・截半/横向溢出
+  // R624（UX4 幕证）：ellipsis 截断＝有意的设计截尾（⛔ 冒充「隐形文字」——那归 invisible/covered 面管），
+  // 与 B 面 inFold 的 hidden 豁免对称化：祖先 overflowX:hidden 且 text-overflow:ellipsis ⇒ 放行。
+  // ⛔ 裸 hidden clip（无 ellipsis）仍报——那种是内容被无声切掉（状态栏右簇溢出案的真形）。
   var se = document.scrollingElement || document.documentElement;
   if (se.scrollWidth > se.clientWidth + 2) out.overflow.push({ kind: '整页横向溢出', sw: se.scrollWidth, cw: se.clientWidth, arm: '' });
   texts.forEach(function (o) {
     var r = o.r;
-    if (r.right > innerWidth + 1) { var n = o.el.parentElement, scroll = false; while (n) { var c = getComputedStyle(n); if (/auto|scroll/.test(c.overflowX + ' ' + c.overflow)) { scroll = true; break; } n = n.parentElement; } if (!scroll) out.overflow.push({ txt: o.el.textContent.trim().slice(0, 34), right: Math.round(r.right), vw: innerWidth, sel: String(o.el.className || '').slice(0, 50), arm: (o.el.getAttribute && o.el.getAttribute('data-vv-arm')) || '' }); }
+    if (r.right > innerWidth + 1) { var n = o.el.parentElement, scroll = false; while (n) { var c = getComputedStyle(n); if (/auto|scroll/.test(c.overflowX + ' ' + c.overflow)) { scroll = true; break; } if (c.textOverflow.indexOf('ellipsis') >= 0 && /hidden|clip/.test(c.overflowX + ' ' + c.overflow)) { scroll = true; break; } n = n.parentElement; } if (!scroll) out.overflow.push({ txt: o.el.textContent.trim().slice(0, 34), right: Math.round(r.right), vw: innerWidth, sel: String(o.el.className || '').slice(0, 50), arm: (o.el.getAttribute && o.el.getAttribute('data-vv-arm')) || '' }); }
   });
   out.folded = out.counts.fold;
   return out;

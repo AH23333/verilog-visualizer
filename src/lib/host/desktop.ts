@@ -551,6 +551,19 @@ export async function desktopAgentTestConnection(
  * ⛔ 把前端脱订阅当成整颗后端的停止回执。`__TAURI__` 只许这颗主人摸（R166 同款纪律；desktopSetZoom
  * 先例：专用桌面操作收口成具名函数，⛔ 调用点各自摸桥）。
  */
+export type AgentRunState = 'active' | 'clear' | 'unknown';
+
+export async function desktopAgentRunState(sessionId?: string): Promise<AgentRunState> {
+  try {
+    const invoke = (window as any).__TAURI__?.core?.invoke;
+    if (typeof invoke !== 'function') return 'unknown';
+    const state = await invoke('agent_oc_run_state', { sessionId: sessionId?.trim() || null });
+    return state === 'active' || state === 'clear' ? state : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 export async function desktopAgentAbort(sessionId?: string): Promise<boolean> {
   if (!sessionId) return false;
   try {

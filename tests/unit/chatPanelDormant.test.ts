@@ -110,6 +110,7 @@ describe('R513：ChatPanel 工具消息流（默认紧凑卡＋配对收口）',
     const settled = settlePendingChatTools(pending);
     expect(settled[0].pending).toBe(false);
     expect(settled[0].result?.why).toContain('这一轮在结果回来前就结束了');
+    expect(settled[0].result?.incomplete).toBe(true);
     expect(pending[0].pending).toBe(true);
   });
 });

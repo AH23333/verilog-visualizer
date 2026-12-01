@@ -7,8 +7,8 @@ import { AgentComposerControls } from '../app/AgentComposerControls';
 import { AgentConnectionConfig } from '../app/AgentConnectionConfig';
 import { useAgentAttachments } from '../app/useAgentAttachments';
 import { useAgentConnection } from '../app/useAgentConnection';
-import { AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED, useAgentStop } from '../app/useAgentStop';
-import { claimApprovalSurface, onApprovalSettled, type ApprovalSettledInfo } from '../lib/host/approvalClient';
+import { AGENT_STOP_CHECKING, AGENT_STOP_CONFIRMING, AGENT_STOP_INACTIVE, AGENT_STOP_RECOVER, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED, useAgentStop } from '../app/useAgentStop';
+import { claimApprovalSurface, getInlineApprovalSnapshot, onApprovalSettled, subscribeInlineApprovals, type ApprovalSettledInfo } from '../lib/host/approvalClient';
 import { AgentApprovalInbox } from '../app/AgentApprovalInbox';
 import { AgentToolCard, type AgentToolResult } from '../app/AgentToolCard';
 import { subscribeWriteReview, writeReviewVersion } from '../app/writeReviewLedger';   // R590／#19：门面写审阅面的账（两张脸同一份账）
@@ -26,6 +26,7 @@ export interface Msg {
   result?: AgentToolResult;
   pending?: boolean;
   isError?: boolean;
+  isAwaitingApproval?: boolean;
   approvalId?: string;
   approvalTitle?: string;
 }
@@ -45,10 +46,16 @@ type ChatAgentConfig = AgentConfig & { permissionMode?: PermissionMode };
 
 /** 审批结算只翻匹配 id 的指路线；消费后摘掉 id，重复广播＝原样返回（不追加、不改写）。 */
 export function settleApprovalMessage(log: Msg[], info: ApprovalSettledInfo): Msg[] {
-  const index = log.findIndex((m) => m.approvalId === info.approvalId);
-  if (index < 0) return log;
-  const msg = log[index];
-  const next = log.slice();
+  const index = log.findIndex((m) => m.kind !== 'tool' && m.approvalId === info.approvalId);
+  const waitingTool = log.some((msg) => msg.kind === 'tool' && msg.isAwaitingApproval && msg.approvalId === info.approvalId);
+  if (index < 0 && !waitingTool) return log;
+  const next = waitingTool
+    ? log.map((msg) => msg.kind === 'tool' && msg.isAwaitingApproval && msg.approvalId === info.approvalId
+      ? { ...msg, isAwaitingApproval: false }
+      : msg)
+    : log.slice();
+  if (index < 0) return next;
+  const msg = next[index];
   next[index] = {
     ...msg,
     text: `✓ ${t('审批已应答：{title}（{response}）。', { title: msg.approvalTitle ?? '', response: info.response })}\n`,
@@ -88,14 +95,38 @@ export function applyChatToolEvent(log: Msg[], e: AgentEvent): Msg[] {
   };
   if (index < 0) return [...log, completed];
   const next = log.slice();
-  next[index] = { ...next[index], ...completed };
+  next[index] = {
+    ...next[index], ...completed,
+    isAwaitingApproval: next[index].isAwaitingApproval,
+    approvalId: next[index].approvalId,
+  };
   return next;
+}
+
+export function applyChatApproval(log: Msg[], e: AgentEvent, approvalId = e.approvalId ? 'oc-' + e.approvalId : undefined): Msg[] {
+  if (e.type !== 'approval') return log;
+  const tool = e.tool ?? '';
+  if (!tool) return log;
+  let index = -1;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const msg = log[i];
+    if (msg.kind !== 'tool' || msg.approvalId) continue;
+    if (msg.toolName === tool || msg.command === tool || msg.command?.startsWith(`${tool} →`)) { index = i; break; }
+  }
+  if (index < 0) return log;
+  const next = log.slice();
+  next[index] = { ...next[index], isAwaitingApproval: true, approvalId };
+  return next;
+}
+
+export function applyChatInlineApproval(log: Msg[], approvalId: string, tool: string): Msg[] {
+  return applyChatApproval(log, { sessionId: '', type: 'approval', tool }, approvalId);
 }
 
 /** 轮终没有结果的在途卡就地收口，避免永远显示“运行中…”。 */
 export function settlePendingChatTools(log: Msg[]): Msg[] {
-  return log.map((msg) => msg.kind === 'tool' && msg.pending
-    ? { ...msg, pending: false, result: { why: t('这一轮在结果回来前就结束了。') } }
+  return log.map((msg) => msg.kind === 'tool' && msg.pending && !msg.isAwaitingApproval
+    ? { ...msg, pending: false, result: { why: t('这一轮在结果回来前就结束了。'), incomplete: true } }
     : msg);
 }
 
@@ -142,6 +173,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [log, setLog] = useState<Msg[]>([]);
   const [stream, setStream] = useState('');
   const [agent, setAgent] = useState<ChatAgentReadout | null>(null);
+  const [projectRoot, setProjectRoot] = useState('');
   const [models, setModels] = useState<AgentModel[]>([]);
   const [modelsError, setModelsError] = useState('');
   const [configOpen, setConfigOpen] = useState(false);
@@ -178,9 +210,16 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
 
   // 起手问一次，切换后再问一次（⛔ 轮询：`status` 每读必进账 §9.5，与角标同一口径）
   const refreshAgent = useCallback(async (): Promise<void> => {
-    try { setAgent((await bridgeStatus()).agent ?? null); } catch { setAgent(null); }
+    try {
+      const status = await bridgeStatus();
+      setAgent(status.agent ?? null);
+      setProjectRoot(status.projectRoot ?? '');
+    } catch { setAgent(null); setProjectRoot(''); }
   }, []);
   useEffect(() => { void refreshAgent(); }, [refreshAgent]);
+  useEffect(() => {
+    agentStop.controller.setScope(projectRoot);
+  }, [agentStop.controller, projectRoot, agentStop.state.phase]);
 
   // 模型名册两条到达路：sidecar ready 推送＋面板后开时补握缓存；非桌面壳没有这条 invoke。
   const refreshModels = useCallback(async (): Promise<void> => {
@@ -216,6 +255,11 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     const outcome = await agentStop.controller.stop();
     if (outcome === 'killed') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}` }]);
     else console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
+  }
+
+  async function recoverStop(): Promise<void> {
+    const state = await agentStop.controller.recover();
+    if (state === 'clear') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t(AGENT_STOP_INACTIVE)}` }]);
   }
 
   async function switchBackend(id: string): Promise<void> {
@@ -276,7 +320,26 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       const offApprovalSettled = onApprovalSettled((info) => {
         setLog((l) => settleApprovalMessage(l, info));
       });
-      offApprovalSettledRef.current = offApprovalSettled;
+      const existingInlineApprovals = new Set(getInlineApprovalSnapshot().map((record) => record.opts.id));
+      const pairInlineApprovals = (): void => {
+        setLog((current) => {
+          let next = current;
+          for (const record of getInlineApprovalSnapshot()) {
+            const approvalId = record.opts.id;
+            if (existingInlineApprovals.has(approvalId) || approvalId.startsWith('oc-')
+              || (record.phase !== 'pending' && record.phase !== 'replying')
+              || next.some((msg) => msg.kind === 'tool' && msg.approvalId === approvalId)) continue;
+            next = applyChatInlineApproval(next, approvalId, record.opts.tool);
+          }
+          return next;
+        });
+      };
+      const offInlineApprovals = subscribeInlineApprovals(pairInlineApprovals);
+      pairInlineApprovals();
+      offApprovalSettledRef.current = () => {
+        offApprovalSettled();
+        offInlineApprovals();
+      };
       const running = host.run(text, {
         onEvent: (e: AgentEvent) => {
           // F22：七型对表 AIPanel 的 applyAgentEvent（句子主人＝agentEventLines 共用件）；rewound
@@ -290,7 +353,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             setLog((l) => [...l, { role: 'agent', text: errorLine(e) }]);
           } else if (e.type === 'approval') {
             flush();
-            setLog((l) => [...l, {
+            setLog((l) => [...applyChatApproval(l, e), {
               role: 'agent', text: approvalPointerLine(e),
               approvalId: 'oc-' + e.approvalId, approvalTitle: e.title ?? e.tool ?? '',
             }]);
@@ -299,6 +362,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             const line = doneFailureLine(e);
             if (line) setLog((l) => [...l, { role: 'agent', text: line }]);
           }
+          pairInlineApprovals();
         },
       }, context, ctl.signal);   // F21：abortSignal 进场——停止/卸载当场摘订阅＋resolve（⛔ 悬挂到轮终）
       agentStop.controller.updateSession(ctl.signal);
@@ -306,7 +370,10 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       if (buf) { setLog((l) => [...l, { role: 'agent', text: buf }]); setStream(''); }
       if (ctl.signal.aborted) {
         const outcome = await agentStop.controller.result();
-        if (outcome === 'killed') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}` }]);
+        if (outcome === 'killed') setLog((l) => [
+          ...l.map((m) => m.kind === 'tool' && m.isAwaitingApproval ? { ...m, isAwaitingApproval: false } : m),
+          { role: 'agent', text: `⏹ ${t('已停止')}` },
+        ]);
         else console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
       }
     } catch (err) {
@@ -380,6 +447,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             result={m.result}
             isPreliminary={m.pending}
             isError={m.isError}
+            isAwaitingApproval={m.isAwaitingApproval}
             diffReview={chatReviewFace(m, i)}   // R590／#19：门面写那张卡补上逐块审阅面（与工作台 AI 面板同形状同本体）
           />
         ) : (
@@ -401,12 +469,19 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         {agentStop.state.phase === 'confirming' && (
           <div role="status" data-workbench-ai-stop-confirming style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{t(AGENT_STOP_CONFIRMING)}</div>
         )}
+        {agentStop.state.phase === 'checking' && (
+          <div role="status" data-workbench-ai-stop-checking style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{t(AGENT_STOP_CHECKING)}</div>
+        )}
         {agentStop.state.phase === 'unconfirmed' && (
-          <div role="alert" data-workbench-ai-stop-unconfirmed style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--vscode-errorForeground, #f44)' }}>
-            <span style={{ flex: 1 }}>{t(AGENT_STOP_UNCONFIRMED)}</span>
+          <div role="alert" data-workbench-ai-stop-unconfirmed style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--vscode-errorForeground, #f44)' }}>
+            <span style={{ flex: '1 1 180px' }}>{t(AGENT_STOP_UNCONFIRMED)}</span>
             <button type="button" data-workbench-ai-stop-retry onClick={() => { void retryStop(); }}
               style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
               {t(AGENT_STOP_RETRY)}
+            </button>
+            <button type="button" data-workbench-ai-stop-recover onClick={() => { void recoverStop(); }}
+              style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+              {t(AGENT_STOP_RECOVER)}
             </button>
           </div>
         )}

@@ -406,7 +406,7 @@ describe('R206／#143＋R224 下半：会话内审批卡的可见文案全过 t(
     // 旧锚（`mk(t('拒绝'), false, false)` 那两颗字面）随实现退役，⛔ 保留＝旧断言假绿。
     // §2.3 第二梯队迁移：choices 在场＝工程外三选一卡（session/permanent/deny 三钮）＋工程外行（两颗 t() 键）——
     // 同一颗 op 同一张卡的 verdict 域扩展（⛔ 第三套审批），尺的本意照钉。
-    expect(src).toContain("t('⚠ agent 请求执行：{tool}', { tool: e.tool })");
+    expect(src).toContain("t('⚠ agent 请求执行：{tool}', { tool: e.tool ?? '' })");
     expect(src).toContain("facts.kind === 'none' ? '' : renderApprovalFacts(facts, t)");
     expect(src).toContain("{ value: 'deny', label: t('拒绝') }");
     expect(src).toContain("{ value: 'allow', label: t('允许'), primary: true }");

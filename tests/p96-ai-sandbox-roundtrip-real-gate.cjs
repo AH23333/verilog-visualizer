@@ -26,6 +26,7 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 const { clickSelector: liveClickSelector } = require('./_liveUi.cjs');
+const { waitForNativeWebViewGeometry, restoreNormalWindow, setNormalWindowBounds } = require('./_nativeWindow.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
@@ -296,15 +297,13 @@ async function connectCdp() {
   await b.send('Page.enable');
   await b.send('Runtime.enable');
   await b.send('Page.bringToFront');
-  try {
-    const { windowId } = await b.send('Browser.getWindowForTarget', { targetId: target.targetId });
-    must(windowId, 'Browser.getWindowForTarget 未返回 windowId');
-    await b.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal', left: 0, top: 0, width: 1440, height: 960 } });
-    check('独立原生窗口设为 1440×960', true);
-  } catch (error) {
-    check('独立原生窗口设为 1440×960', false, error.message);
-  }
   await waitFor('真实 Tauri 桥', () => evalExpr('!!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.event)'), 60000, 500);
+  const nativeWindow = { send: (method, params) => b.send(method, params), evalExpr, waitFor, sleep };
+  const startup = await waitForNativeWebViewGeometry(nativeWindow, 'P96 启动原生/WebView 几何同步');
+  check('P96 启动原生/WebView 几何同步', startup.delta.ok, JSON.stringify({ expected: startup.delta.expected, actual: startup.delta.actual }));
+  await restoreNormalWindow(nativeWindow, 'P96 真窗');
+  const framed = await setNormalWindowBounds(nativeWindow, { width: 1440, height: 960 }, 'P96 1440×960');
+  check('独立原生窗口设为 1440×960 且几何同步', framed.delta.ok, JSON.stringify({ expected: framed.delta.expected, actual: framed.delta.actual }));
   await waitFor('欢迎页产品入口', () => evalExpr(`!!document.querySelector(${JSON.stringify(SEL.sourceCard)}) && !!document.querySelector('[data-home-new-doc]')`), 60000, 400);
 }
 

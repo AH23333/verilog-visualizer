@@ -93,7 +93,8 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
       const option = options[active];
       if (option && !option.disabled) onPick(option.id);
     } else if (e.key === 'Tab') {
-      onClose(false);
+      e.preventDefault();
+      onClose(true);
     }
   };
 
@@ -138,18 +139,19 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
       {confirmation && (
         <div
           data-workbench-ai-permission-confirm=""
-          role="group"
+          role="alertdialog"
+          aria-modal="false"
           aria-label={confirmation.message}
           style={{ borderTop: '1px solid var(--ide-border-strong)', marginTop: 3, padding: '6px 3px 3px', display: 'flex', flexDirection: 'column', gap: 6 }}
         >
           <div style={{ color: 'var(--ide-chrome-fg)', fontSize: 11, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{confirmation.message}</div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 4 }}>
             <button ref={cancelRef} type="button" data-workbench-ai-permission-confirm-cancel=""
-              onClick={() => { confirmation.cancel(); listRef.current?.focus(); }} style={{ ...actionStyle, height: 22, padding: '0 7px', fontSize: 11 }}>
+              onClick={() => { confirmation.cancel(); listRef.current?.focus(); }} style={{ ...actionStyle, height: 24, padding: '0 7px', fontSize: 11 }}>
               {t('取消')}
             </button>
             <button type="button" data-workbench-ai-permission-confirm-accept=""
-              onClick={confirmation.accept} style={{ ...actionStyle, height: 22, padding: '0 8px', fontSize: 11, borderColor: 'var(--ide-accent)' }}>
+              onClick={confirmation.accept} style={{ ...actionStyle, height: 24, padding: '0 8px', fontSize: 11, borderColor: 'var(--ide-accent)' }}>
               {t('确定')}
             </button>
           </div>
@@ -271,10 +273,13 @@ export function AgentComposerControls({
       style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}
     >
       <style>{`
-        [data-workbench-ai-composer-controls] button:focus-visible,
+        [data-workbench-ai-composer-controls] button:focus-visible {
+          outline: 2px solid var(--ide-accent) !important;
+          outline-offset: 2px;
+        }
         [data-workbench-ai-composer-controls] [role="listbox"]:focus-visible {
-          outline: 1px solid var(--ide-accent) !important;
-          outline-offset: -1px;
+          outline: 2px solid var(--ide-accent) !important;
+          outline-offset: -2px;
         }
         [data-workbench-ai-composer-controls] button:not(:disabled):hover {
           background: var(--ide-list-hover);
@@ -294,7 +299,7 @@ export function AgentComposerControls({
             title={`${attachment.kind === 'dir' ? t('目录') : t('文件')} · ${attachment.path}`}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0,
-              height: 22, padding: '0 2px 0 6px', boxSizing: 'border-box', borderRadius: 4,
+              height: 24, padding: '0 2px 0 6px', boxSizing: 'border-box', borderRadius: 4,
               border: '1px solid var(--ide-border-strong)', background: 'var(--ide-list-inactive-sel)',
               color: 'var(--ide-chrome-fg)', fontSize: 11,
             }}>
@@ -302,7 +307,7 @@ export function AgentComposerControls({
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.path}</span>
             <button type="button" data-workbench-ai-attachment-remove="" disabled={disabled}
               aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => onRemove(attachment.path)}
-              style={{ flex: 'none', width: 18, height: 18, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
+              style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
               <span className="codicon codicon-close" style={{ fontSize: 11 }} />
             </button>
           </span>
@@ -315,6 +320,7 @@ export function AgentComposerControls({
             type="button"
             data-workbench-ai-permission=""
             aria-haspopup={canChangePermission ? 'listbox' : undefined}
+            aria-controls={openMenu === 'permission' ? `${menuId}-permission` : undefined}
             aria-expanded={canChangePermission ? openMenu === 'permission' : undefined}
             aria-label={`${t('当前权限')} · ${currentPermissionLabel}`}
             disabled={disabled || !canChangePermission}
@@ -350,6 +356,7 @@ export function AgentComposerControls({
             type="button"
             data-workbench-ai-model-picker=""
             aria-haspopup={canSwitchModel ? 'listbox' : undefined}
+            aria-controls={openMenu === 'model' ? `${menuId}-model` : undefined}
             aria-expanded={canSwitchModel ? openMenu === 'model' : undefined}
             aria-label={`${t('当前模型')} · ${modelLabel}`}
             disabled={disabled || !canSwitchModel}

@@ -28,6 +28,8 @@ import {
   SANDBOX_SIDEBAR_MIN,
   SANDBOX_SIDEBAR_RAIL,
 } from '../../src/components/sandboxSidebarFit';
+import { fitSideColumn, EDITOR_HOST_MIN, SIDE_ACTIVITYBAR_W } from '../../src/app/sideColumnFit';
+import { fitAiDockWidth } from '../../src/app/aiPanelFit';
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -188,5 +190,53 @@ describe('R591 B) 接线源码钉（⛔ DOM，只问落字）', () => {
     // 同族第四颗（搜索面板）本就有帽——R605 起同吃 var（真窗 cap3 幕＝这顶固定帽越坞底裁死内滚）。
     const s = ai.slice(ai.indexOf('data-workbench-ai-thread-search-panel=""'));
     expect(s.slice(0, 400)).toContain("maxHeight: 'var(--ai-pop-max, 280)'");
+  });
+
+  it('窄坞线程弹层 portal 到 body，四颗在固定包装内相对定位', () => {
+    const at = ai.indexOf('function AiThreadSwitcher');
+    const end = ai.indexOf('export default function AIPanel', at);
+    expect(at, '线程切换器在册').toBeGreaterThan(-1);
+    expect(end, 'AIPanel 边界在册').toBeGreaterThan(at);
+    const switcher = ai.slice(at, end);
+    expect(switcher, '弹层未出 Dockview 裁切宿主').toContain('createPortal(');
+    expect(switcher, 'portal 容器不是 body').toContain('document.body,');
+    expect(switcher, '固定定位包装缺锚').toContain('data-workbench-ai-thread-popover=""');
+    expect(switcher, '坞高帽没有递进 portal').toContain("['--ai-pop-max' as string]: popoverPos.popMax");
+    expect(switcher, 'portal 内点击被当成点外面').toContain('popoverRef.current?.contains(event.target as Node)');
+    for (const [anchor, label] of [
+      ['data-workbench-ai-thread-menu=""', '会话操作菜单'],
+      ['data-workbench-ai-thread-mutation-panel=""', '分叉/删除面板'],
+      ['data-workbench-ai-thread-rename-panel=""', '重命名面板'],
+      ['data-workbench-ai-thread-search-panel=""', '搜索面板'],
+    ] as const) {
+      const anchorAt = switcher.indexOf(anchor);
+      expect(anchorAt, `${label} 锚点在册`).toBeGreaterThan(-1);
+      const styleAt = switcher.indexOf('style={{', anchorAt);
+      expect(styleAt, `${label} 缺 style`).toBeGreaterThan(anchorAt);
+      const style = switcher.slice(styleAt, switcher.indexOf('\n', styleAt));
+      expect(style, `${label} 仍绝对定位回裁切宿主`).toContain("position: 'relative'");
+      expect(style, `${label} 仍吃切换器内 top/right 锚`).not.toContain('top: 30');
+    }
+  });
+});
+
+describe('R623：侧栏预留用户坞宽，⛔ 钳值反推形成 205px 稳态', () => {
+  it('527／480px 视口都先收侧栏，再落 240／193px 坞宽', () => {
+    for (const [iw, expected] of [[527, 240], [480, 193]] as const) {
+      const side = fitSideColumn({
+        iw, abW: SIDE_ACTIVITYBAR_W, aiW: 320, userSide: 300, sideMin: 170, hostMin: EDITOR_HOST_MIN,
+      });
+      const dock = fitAiDockWidth({
+        iw, abW: SIDE_ACTIVITYBAR_W, sideW: side.width, userW: 320, hostMin: EDITOR_HOST_MIN,
+      });
+      expect(side.width, `iw=${iw} 侧栏应整条让位`).toBe(0);
+      expect(dock.width, `iw=${iw} 坞宽应一次落位`).toBe(expected);
+    }
+  });
+
+  it('IdeShell 侧栏算式拿用户原宽与现宽的较大者，⛔ 把已钳现值当预留', () => {
+    const shell = stripComments(read('src/app/IdeShell.tsx'));
+    expect(shell).toContain('aiW: rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0');
+    expect(shell).not.toContain('aiW: rowMeasure.aiW, userSide: sideWidth');
   });
 });

@@ -1752,8 +1752,13 @@ export default function IdeShell() {
     const raf = requestAnimationFrame(measureRow);
     return () => { cancelAnimationFrame(raf); };
   }, [measureRow, auxTick, sideOpen, sideView]);
+  const aiUserWRef = useRef(AI_PANEL_WIDTH);
   const sideFit = useMemo(
-    () => fitSideColumn({ iw: rowMeasure.iw, abW: rowMeasure.abW, aiW: rowMeasure.aiW, userSide: sideWidth, sideMin: SIDE_MIN }),
+    // R623：侧栏按用户原本的坞宽留位；拿钳后的现宽反推会让坞每缩一档、侧栏又张开一档（527px 真窗：
+    // 320→240→205 稳态）。坞不在场时不预留＝侧栏照常吃满可用宽。（R624 注：那颗 205 的真凶后经判别幕
+    // 改判 dockview 渲染步吃旧容器宽＝修码住下面 clamp 效果的 nudge 腿・r624-disc.out.log——本颗留位
+    // 算式仍是要的：⛔ 拿钳值反推用户档这条不变。写成单行＝sideColumnFit.test.ts 的字面钉口径。）
+    () => fitSideColumn({ iw: rowMeasure.iw, abW: rowMeasure.abW, aiW: rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0, userSide: sideWidth, sideMin: SIDE_MIN }),
     [rowMeasure, sideWidth],
   );
   // R619／#33 二段（2026-11-29 用户授权批裁：浮层案作废→坞宽三段钳制）：窄窗里坞让宽、宿主守 239。
@@ -1762,9 +1767,10 @@ export default function IdeShell() {
   // （用户拖档照记），钳中⛔ 刷（别把钳值当用户意图），退窄回宽＝setSize 交回那颗。
   // dockview 布局**有**落盘腿（`:3046` 段 `api.toJSON()`＝X4 反钉亲抓，首发「零调用」误判已翻新）
   // ⇒ 咬中把守写腿（钳值⛔ 进分档键＝下次宽屏焊死），退咬交回原宽后补写真形（R532·U8 rootSwapGuard 同族）。
-  // 同值⛔ 回写（否则 onDidLayoutChange→auxTick→measureRow 无休止对拍）。
-  const aiUserWRef = useRef(0);
+  // 同值⛔ 回写（否则 onDidLayoutChange→auxTick→measureRow 无休止对拍）。普通宽窗只记用户现读，
+  // ⛔ 再按这颗记忆下发 setSize——那会把 320 与挂载约束的 240 互相当成用户意图，来回对拍。
   const aiClampGuardRef = useRef(false);
+  const aiNudgeRef = useRef(false);
   const layoutWriteRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     const panel = api?.getPanel(AI_PANEL_ID);
@@ -1772,13 +1778,39 @@ export default function IdeShell() {
     const aiW = rowMeasure.aiW;
     const userW = aiUserWRef.current || aiW;
     const fit = fitAiDockWidth({ iw: rowMeasure.iw, abW: rowMeasure.abW, sideW: sideFit.width, userW, hostMin: EDITOR_HOST_MIN });
-    if (!fit.clamped && aiW > 0) aiUserWRef.current = aiW;
-    if (Math.abs(aiW - fit.width) <= 1) return;
-    // 咬中＝把拖拽下限放到 floor（160 档＝min-content 168 出红字据，见 aiPanelFit 头注）；退咬交回 240。
-    panel.api.group.api.setConstraints({ minimumWidth: fit.clamped ? AI_DOCK_FLOOR_W : AI_PANEL_MIN_WIDTH });
-    panel.api.group.api.setSize({ width: fit.width });
-    if (fit.clamped) { aiClampGuardRef.current = true; return; }
-    if (aiClampGuardRef.current) { aiClampGuardRef.current = false; layoutWriteRef.current?.(); }
+    // R624 补拍腿（真窗判别字据正本＝.tmpbuild/r624-disc.out.log・noop 档：⛔ 改任何规则、只再发
+    // 一拍 resize 就把 [308,170] 假稳态收回 240/238）——dockview 吃 resize 那一拍按**旧容器宽**做
+    // 渲染步：setSize 进了 desired 却可能被后续拍落成「邻组旧 min＋坞地板」的假稳态。首发 nudge 只
+    // 配双 rAF＝被 dockview 自己的迟到的 settle 重排盖回（r624-seq3 亲证：+32ms 拍无效・+4.3s 拍有效）
+    // ⇒ 拍距覆盖整个 settle 窗（帧拍＋500/1500/3000ms）；态正常时后拍全空转（同值钳拍早退・⛔ 泵）。
+    const nudge = () => {
+      if (aiNudgeRef.current) return;
+      aiNudgeRef.current = true;
+      const beat = () => window.dispatchEvent(new Event('resize'));
+      requestAnimationFrame(() => requestAnimationFrame(beat));
+      setTimeout(beat, 500);
+      setTimeout(beat, 1500);
+      setTimeout(beat, 3000);
+      setTimeout(() => { aiNudgeRef.current = false; }, 3100);
+    };
+    if (fit.clamped) {
+      // 守卫必须先于 constraints/size：两者都会发 Dockview 事件，钳值不能抢在守卫前落盘。
+      aiClampGuardRef.current = true;
+      if (Math.abs(aiW - fit.width) <= 1) return;
+      panel.api.group.api.setConstraints({ minimumWidth: AI_DOCK_FLOOR_W });
+      panel.api.group.api.setSize({ width: fit.width });
+      nudge();
+      return;
+    }
+    if (aiClampGuardRef.current) {
+      aiClampGuardRef.current = false;
+      panel.api.group.api.setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH });
+      panel.api.group.api.setSize({ width: userW });
+      layoutWriteRef.current?.();
+      nudge();
+      return;
+    }
+    if (aiW > 0) aiUserWRef.current = aiW;
   }, [api, rowMeasure, sideFit.width, auxTick]);
   // 块⑤：工作台焦点台账——活动格变化记进 workbenchFocus（AIPanel 上下文注入的「当前文件」
   // 真源；⛔ React state 第二颗——台账模块现读现问）。起手先记一颗（onReady 后活动格已在）。
@@ -3120,7 +3152,7 @@ export default function IdeShell() {
           B11：禅模式＝四区 chrome（活动栏/侧栏/底面板/状态栏）渲染层覆盖——标题栏**保留**
           （窗口控制全住那行，隐了没法关窗；真全屏＋隐标题栏＝停手报区）。 */}
       <TitleBar ctx={ctx} activeTitle={activeTitle} activeDirty={activeDirty} />
-      <div className={sideRight ? 'ide-body ide-body-right' : 'ide-body'} data-workbench-body data-side-location={sideRight ? 'right' : 'left'}>
+      <div className={sideRight ? 'ide-body ide-body-right' : 'ide-body'} data-workbench-body data-side-location={sideRight ? 'right' : 'left'} inert={settingsOpen}>
         {/* 活动栏（48px・真功能钮）：资源管理器 toggle／AI 面板 toggle／栏底主题切换——⛔ 假装饰图标。
             B11：zen 时⛔ 渲染（⛔ 改 sideOpen 那套 state——退出 Zen 用户布局态要原样回来）。 */}
         {!zen && (
@@ -3315,7 +3347,7 @@ export default function IdeShell() {
       </div>      {/* 状态栏左右分区（VS Code 形）——左＝工程目录那句；右＝真颗数读数（宿主清单桥，⛔ 编静态数字）。
           B11：zen 时状态栏同收（第四区 chrome）。 */}
       {!zen && (
-      <footer className="ide-statusbar" data-workbench-statusbar aria-label={t('状态栏')}>
+      <footer className="ide-statusbar" data-workbench-statusbar aria-label={t('状态栏')} inert={settingsOpen}>
         <div className="ide-status-left">
           <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
           {/* B2a：问题计数读数（点击＝开面板问题 tab，VS Code 左簇 X/Y）——件簇住 StatusBar.tsx。 */}

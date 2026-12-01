@@ -43,7 +43,8 @@
  * 写 `react ^18 || ^19`（本仓 React 19.1）＝官方兼容档，pnpm 装**未用 --force**（peer 零冲突）。
  * 样式：ide.css 在白名单外——本面板样式内联（引用 --ide-* 令牌，双主题自动跟随；ChatPanel 同族做法）。
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ActionBarPrimitive,
   AssistantRuntimeProvider,
@@ -82,8 +83,9 @@ import { fitAiPanelVertical } from './aiPanelFit';              // R594：矮窗
 import { AgentConnectionConfig } from './AgentConnectionConfig';
 import { useAgentConnection } from './useAgentConnection';
 import { readAgentContextAttachment, useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
+import { useAgentComposerDraft } from './useAgentComposerDraft';
 import {
-  AGENT_STOP_CONFIRMING, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED,
+  AGENT_STOP_CHECKING, AGENT_STOP_CONFIRMING, AGENT_STOP_INACTIVE, AGENT_STOP_RECOVER, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED,
   createAgentStopController, useAgentStop, type AgentStopController, type AgentStopState,
 } from './useAgentStop';
 
@@ -434,7 +436,7 @@ export async function* agentAdapterRun(
           if (p.type === 'tool-call' && p.result === undefined && !p.isAwaitingApproval) {
             // 内容类型是 readonly（交付后不该改）——这一支恰恰是**交付前那拍**的就地结算，破例走显式可变视图
             const w = p as { result?: unknown; isPreliminary?: boolean };
-            w.result = { why: t('这一轮在结果回来前就结束了。') };
+            w.result = { why: t('这一轮在结果回来前就结束了。'), incomplete: true };
             w.isPreliminary = false;
           }
         }
@@ -449,7 +451,7 @@ export async function* agentAdapterRun(
             const w = tool as { isAwaitingApproval?: boolean; result?: unknown; isPreliminary?: boolean };
             w.isAwaitingApproval = false;
             if (w.result === undefined) {
-              w.result = { why: t('这一轮在结果回来前就结束了。') };
+              w.result = { why: t('这一轮在结果回来前就结束了。'), incomplete: true };
               w.isPreliminary = false;
             }
           }
@@ -473,7 +475,7 @@ export async function* agentAdapterRun(
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i];
       if (p.type === 'tool-call' && p.result === undefined && !p.isAwaitingApproval) {
-        parts[i] = { ...p, result: { why: t('这一轮在结果回来前就结束了。') }, isPreliminary: false };
+        parts[i] = { ...p, result: { why: t('这一轮在结果回来前就结束了。'), incomplete: true }, isPreliminary: false };
       }
     }
     if (parts.length === 0) parts.push({ type: 'text', text: t('（这轮没有输出。）') });
@@ -836,7 +838,7 @@ const assistantRowStyle: React.CSSProperties = { margin: '2px 0 10px', alignSelf
 const runningHintStyle: React.CSSProperties = { color: 'var(--ide-chrome-muted)', fontSize: 12.5 };
 const messageActionStyle: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
-  width: 24, height: 22, padding: 0, border: '1px solid var(--ide-border)', borderRadius: 4,
+  width: 24, height: 24, padding: 0, border: '1px solid var(--ide-border)', borderRadius: 4,
   background: 'transparent', color: 'var(--ide-chrome-fg)', cursor: 'pointer', fontFamily: 'inherit',
 };
 
@@ -857,7 +859,8 @@ const MessageBranchContext = createContext<MessageBranchValue | null>(null);
 type BranchBinding = AiThreadSessionBinding & { ocSessionId: string };
 interface PendingBranch extends BranchRequestIdentity {
   settled: boolean;
-  timer: ReturnType<typeof setTimeout>;
+  warningTimer: ReturnType<typeof setTimeout>;
+  timeoutTimer: ReturnType<typeof setTimeout>;
   binding: BranchBinding;
   root: string;
   messageId: string;
@@ -878,6 +881,7 @@ function useMessageBranch(
   blockedReason?: string,
 ): MessageBranchValue & { busy: boolean } {
   const pendingRef = useRef<PendingBranch | null>(null);
+  const branchTimersRef = useRef<{ warning: ReturnType<typeof setTimeout>; timeout: ReturnType<typeof setTimeout> } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const finishBranch = useCallback(async (request: PendingBranch, newOcSessionId: string) => {
@@ -901,12 +905,14 @@ function useMessageBranch(
       await aiThreadStorage.saveNow(out.repo);
       runtime.thread.append(appendMessage);
       pendingRef.current = null;
-      clearTimeout(request.timer);
+      clearTimeout(request.warningTimer);
+      clearTimeout(request.timeoutTimer);
       setBusy(false);
       flashNote(t('已从第 {n} 条消息前新建分支，正在重新生成。', { n: request.userOrdinal }));
     } catch (e) {
       if (pendingRef.current === request) pendingRef.current = null;
-      clearTimeout(request.timer);
+      clearTimeout(request.warningTimer);
+      clearTimeout(request.timeoutTimer);
       setBusy(false);
       holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: String((e as Error)?.message || e).slice(0, 200) })}`);
     }
@@ -922,14 +928,23 @@ function useMessageBranch(
     } else if (branchEventBelongsToRequest(e, request, 'error')) {
       request.settled = true;
       pendingRef.current = null;
-      clearTimeout(request.timer);
+      clearTimeout(request.warningTimer);
+      clearTimeout(request.timeoutTimer);
       setBusy(false);
       holdNote(`⚠ ${e.message ?? t('编辑/重新生成失败')}`);
     }
   }), [finishBranch, holdNote]);
 
   useEffect(() => () => {
-    if (pendingRef.current) clearTimeout(pendingRef.current.timer);
+    if (branchTimersRef.current) {
+      clearTimeout(branchTimersRef.current.warning);
+      clearTimeout(branchTimersRef.current.timeout);
+    }
+    if (pendingRef.current) {
+      pendingRef.current.settled = true;
+      clearTimeout(pendingRef.current.warningTimer);
+      clearTimeout(pendingRef.current.timeoutTimer);
+    }
     pendingRef.current = null;
   }, []);
 
@@ -956,24 +971,40 @@ function useMessageBranch(
     }
     if (replacement !== undefined && text === source?.content.map((part) => part.type === 'text' ? part.text : '').join('\n')) return false;
     setBusy(true);
+    let request: PendingBranch | null = null;
+    let timedOut = false;
+    const warningTimer = setTimeout(() => {
+      if (request && pendingRef.current === request) holdNote(`⚠ ${t('会话分支 15 秒还没落定——仍在等待，当前历史不会提前截断。')}`);
+    }, 15000);
+    const timeoutTimer = setTimeout(() => {
+      if (request?.settled) return;
+      timedOut = true;
+      if (request) {
+        request.settled = true;
+        clearTimeout(request.warningTimer);
+        if (pendingRef.current === request) pendingRef.current = null;
+      }
+      clearTimeout(warningTimer);
+      setBusy(false);
+      holdNote(`⚠ ${t('会话分支 30 秒还没落定——已停止等待，可重试；当前历史未截断。')}`);
+    }, 30000);
+    branchTimersRef.current = { warning: warningTimer, timeout: timeoutTimer };
     void (async () => {
-      let request: PendingBranch | null = null;
       try {
         const localThreadId = aiThreadStorage.scopeId;
         const binding = await aiThreadStorage.getSessionBinding(localThreadId);
+        if (timedOut) return;
         if (!binding?.ocSessionId || binding.localThreadId !== localThreadId) {
           throw new Error(t('当前会话还没有绑定可编辑的 OpenCode 历史。'));
         }
         const st = await bridgeStatus();
+        if (timedOut) return;
         if (aiThreadStorage.scopeId !== localThreadId || runtime.thread.getState().isRunning) {
           throw new Error(t('会话已变化或已有任务在跑，未截断当前历史。'));
         }
-        const timer = setTimeout(() => {
-          if (pendingRef.current === request) holdNote(`⚠ ${t('会话分支 15 秒还没落定——仍在等待，当前历史不会提前截断。')}`);
-        }, 15000);
         request = {
           sessionId: branchRequestId(), localThreadId, ocSessionId: binding.ocSessionId,
-          userOrdinal: target.ordinal, timer, settled: false,
+          userOrdinal: target.ordinal, warningTimer, timeoutTimer, settled: false,
           binding: { ...binding, ocSessionId: binding.ocSessionId },
           root: st?.projectRoot ?? '', messageId: target.messageId, text,
         };
@@ -986,8 +1017,10 @@ function useMessageBranch(
           userOrdinal: request.userOrdinal,
         });
       } catch (e) {
-        if (request?.settled) return;
-        if (request) clearTimeout(request.timer);
+        if (timedOut || request?.settled) return;
+        clearTimeout(warningTimer);
+        clearTimeout(timeoutTimer);
+        if (request) request.settled = true;
         if (pendingRef.current === request) pendingRef.current = null;
         setBusy(false);
         holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: String((e as Error)?.message || e).slice(0, 200) })}`);
@@ -1151,27 +1184,38 @@ function StoppedBadge({ stop }: { stop: AgentStopState }) {
       data-workbench-ai-stopped
       style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-chrome-muted)' }}
     >
-      ⏹ {t('已停止')}
+      ⏹ {stop.outcome === 'inactive' ? t(AGENT_STOP_INACTIVE) : t('已停止')}
     </div>
   ) : null;
 }
 
 /** 停止回执未到/未确认必须独立于 runtime 的 running 态上屏；重试仍打同一共享 controller。 */
-function AgentStopNotice({ stop, retry }: { stop: AgentStopState; retry: () => void }) {
+function AgentStopNotice({ stop, retry, recover }: { stop: AgentStopState; retry: () => void; recover: () => void }) {
   if (stop.phase === 'confirming') {
     return <div role="status" data-workbench-ai-stop-confirming style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t(AGENT_STOP_CONFIRMING)}</div>;
   }
+  if (stop.phase === 'checking') {
+    return <div role="status" data-workbench-ai-stop-checking style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t(AGENT_STOP_CHECKING)}</div>;
+  }
   if (stop.phase !== 'unconfirmed') return null;
   return (
-    <div role="alert" data-workbench-ai-stop-unconfirmed style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-error)' }}>
-      {t(AGENT_STOP_UNCONFIRMED)}
+    <div role="alert" data-workbench-ai-stop-unconfirmed style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-error)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+      <span>{t(AGENT_STOP_UNCONFIRMED)}</span>
       <button
         type="button"
         data-workbench-ai-stop-retry
         onClick={retry}
-        style={{ marginLeft: 6, padding: '1px 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+        style={{ padding: '1px 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
       >
         {t(AGENT_STOP_RETRY)}
+      </button>
+      <button
+        type="button"
+        data-workbench-ai-stop-recover
+        onClick={recover}
+        style={{ padding: '1px 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+      >
+        {t(AGENT_STOP_RECOVER)}
       </button>
     </div>
   );
@@ -1235,7 +1279,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           data-workbench-ai-composer-quote-dismiss=""
           aria-label={t('移除引用')}
           title={t('移除引用')}
-          style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none' }}
+          style={messageActionStyle}
         >
           <span className="codicon codicon-close" style={{ fontSize: 13 }} aria-hidden="true" />
         </ComposerPrimitive.QuoteDismiss>
@@ -1253,6 +1297,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           maxRows={6}
           disabled={noHost}
           readOnly={!canSend}
+          aria-label={t('消息')}
           placeholder={noHost ? t('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。') : t('问点什么，或让它改代码…')}
           style={{ flex: '1 1 100%', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />
@@ -1319,18 +1364,56 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const [renaming, setRenaming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
+  const [popoverPos, setPopoverPos] = useState<{ left: number; top: number; popMax: string } | null>(null);
   const searchSeq = useRef(0);
   const activeMeta = list.threads.find((meta) => meta.id === list.activeId);
+  const closePanel = (restoreFocus = true): void => {
+    setPanel(null);
+    if (restoreFocus) returnFocusRef.current?.focus();
+  };
+  const openPanel = (next: NonNullable<typeof panel>, trigger: HTMLButtonElement): void => {
+    returnFocusRef.current = trigger;
+    setPanel(next);
+  };
+  // Dockview 有多层 overflow 裁切，弹层坐标必须在 body 里按切换器现读。
+  useLayoutEffect(() => {
+    if (!panel) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const place = () => {
+      const rect = root.getBoundingClientRect();
+      const width = Math.min(panel === 'menu' ? 180 : 280, Math.max(1, window.innerWidth - 16));
+      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+      const top = Math.max(8, rect.top + 30);
+      const popMax = getComputedStyle(root).getPropertyValue('--ai-pop-max').trim() || '280px';
+      setPopoverPos((prev) => prev && prev.left === left && prev.top === top && prev.popMax === popMax
+        ? prev
+        : { left, top, popMax });
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(root);
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', place, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', place, true);
+    };
+  }, [panel]);
   useEffect(() => {
     if (!panel) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!busy && !rootRef.current?.contains(event.target as Node)) setPanel(null);
+      const inside = rootRef.current?.contains(event.target as Node) || popoverRef.current?.contains(event.target as Node);
+      if (!busy && !inside) setPanel(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || busy) return;
       event.preventDefault();
       event.stopPropagation();
-      setPanel(null);
+      closePanel();
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -1348,24 +1431,24 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
     setResults(found.threads);
     setSearching(false);
   };
-  const openSearch = () => {
-    if (panel === 'search') { setPanel(null); return; }
+  const openSearch = (trigger: HTMLButtonElement) => {
+    if (panel === 'search') { closePanel(); return; }
     searchSeq.current += 1;
     setQuery('');
     setResults(list.threads);
     setSearching(false);
-    setPanel('search');
+    openPanel('search', trigger);
   };
-  const openRename = () => {
-    if (panel === 'rename') { setPanel(null); return; }
+  const openRename = (trigger: HTMLButtonElement) => {
+    if (panel === 'rename') { closePanel(); return; }
     setDraft(activeMeta?.title ?? '');
-    setPanel('rename');
+    openPanel('rename', trigger);
   };
   const submitRename = async () => {
     if (!activeMeta || renaming) return;
     setRenaming(true);
     try {
-      if (await onRename(activeMeta.id, draft)) setPanel(null);
+      if (await onRename(activeMeta.id, draft)) closePanel();
     } finally {
       setRenaming(false);
     }
@@ -1375,14 +1458,14 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
     setSubmitting(true);
     try {
       const ok = operation === 'fork' ? await onFork() : await onDelete();
-      if (ok) setPanel(null);
+      if (ok) closePanel();
     } finally {
       setSubmitting(false);
     }
   };
   const mutationPanel = panel === 'fork' || panel === 'delete' ? panel : null;
   return (
-    <div ref={rootRef} data-workbench-ai-thread-switcher style={{ position: 'relative', marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
+    <div ref={rootRef} data-workbench-ai-thread-switcher style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
       <select
         data-workbench-ai-thread-select
         aria-label={t('切换会话')}
@@ -1404,8 +1487,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         title={t('搜索会话')}
         aria-expanded={panel === 'search'}
         disabled={list.threads.length === 0}
-        onClick={openSearch}
-        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none', opacity: list.threads.length ? 1 : 0.45 }}
+        onClick={(event) => openSearch(event.currentTarget)}
+        style={{ ...messageActionStyle, flex: 'none', opacity: list.threads.length ? 1 : 0.45 }}
       >
         <span className="codicon codicon-search" style={{ fontSize: 13 }} aria-hidden="true" />
       </button>
@@ -1416,8 +1499,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         title={t('重命名会话')}
         aria-expanded={panel === 'rename'}
         disabled={!activeMeta}
-        onClick={openRename}
-        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none', opacity: activeMeta ? 1 : 0.45 }}
+        onClick={(event) => openRename(event.currentTarget)}
+        style={{ ...messageActionStyle, flex: 'none', opacity: activeMeta ? 1 : 0.45 }}
       >
         <span className="codicon codicon-edit" style={{ fontSize: 13 }} aria-hidden="true" />
       </button>
@@ -1429,8 +1512,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         aria-haspopup="menu"
         aria-expanded={panel === 'menu' || mutationPanel !== null}
         disabled={blocked}
-        onClick={() => setPanel(panel === 'menu' ? null : 'menu')}
-        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none' }}
+        onClick={(event) => panel === 'menu' ? closePanel() : openPanel('menu', event.currentTarget)}
+        style={{ ...messageActionStyle, flex: 'none' }}
       >
         <span className="codicon codicon-ellipsis" style={{ fontSize: 14 }} aria-hidden="true" />
       </button>
@@ -1441,10 +1524,16 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         title={reason || t('新会话')}
         disabled={blocked}
         onClick={onNew}
-        style={{ ...messageActionStyle, width: 22, height: 22, flex: 'none' }}
+        style={{ ...messageActionStyle, flex: 'none' }}
       >
         <span className="codicon codicon-add" style={{ fontSize: 14 }} aria-hidden="true" />
       </button>
+      {panel && popoverPos && createPortal(
+        <div
+          ref={popoverRef}
+          data-workbench-ai-thread-popover=""
+          style={{ position: 'fixed', left: popoverPos.left, top: popoverPos.top, width: panel === 'menu' ? 180 : 280, maxWidth: 'calc(100vw - 16px)', zIndex: 2300, ['--ai-pop-max' as string]: popoverPos.popMax } as React.CSSProperties}
+        >
       {/* R591／#26：这族线程弹层（会话操作菜单／分叉删除面板／重命名面板）统一吃高度帽——
           R605 起帽走 `var(--ai-pop-max, 280)`＋`overflowY: auto`（正本 aiPanelFit.ts：高窗＝280 同值，
           矮坞吃 dockH−35・地板 120）。R605 真窗字据＝12 条会话灌满搜索列时 280 固定帽在坞 207 档
@@ -1455,12 +1544,13 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-workbench-ai-thread-menu=""
           role="menu"
           aria-label={t('会话操作')}
-          style={{ position: 'absolute', top: 30, right: 0, width: 180, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', padding: 4, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+          style={{ position: 'relative', width: 180, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', padding: 4, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
         >
           <button
             type="button"
             role="menuitem"
             data-workbench-ai-thread-fork=""
+            autoFocus={bound}
             disabled={!bound}
             title={bound ? t('分叉会话') : t('当前会话还没有绑定 OpenCode 历史。')}
             onClick={() => setPanel('fork')}
@@ -1473,6 +1563,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             type="button"
             role="menuitem"
             data-workbench-ai-thread-delete=""
+            autoFocus={!bound}
             onClick={() => setPanel('delete')}
             style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', gap: 7, padding: '0 7px', fontSize: 11.5, color: 'var(--ide-error)' }}
           >
@@ -1487,7 +1578,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-operation={mutationPanel}
           role="region"
           aria-label={mutationPanel === 'fork' ? t('分叉会话') : t('删除会话')}
-          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 81 }}
+          style={{ position: 'relative', width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 81 }}
         >
           <strong style={{ fontSize: 12, color: 'var(--ide-chrome-fg)' }}>{activeMeta?.title || (activeMeta?.id === 'default' ? t('默认会话') : t('新会话'))}</strong>
           <span style={{ fontSize: 11.5, lineHeight: 1.45, color: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>
@@ -1498,7 +1589,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
                 : t('删除当前线程及其后端会话；此操作不可撤销。')}
           </span>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-thread-mutation-cancel="" disabled={submitting || busy} onClick={() => setPanel(null)} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-thread-mutation-cancel="" autoFocus disabled={submitting || busy} onClick={() => closePanel()} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
             <button
               type="button"
               data-workbench-ai-thread-mutation-confirm=""
@@ -1518,7 +1609,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-workbench-ai-thread-search-panel=""
           role="region"
           aria-label={t('搜索会话')}
-          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+          style={{ position: 'relative', width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
         >
           <div style={{ flex: 'none', padding: 7 }}>
             <input
@@ -1540,7 +1631,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
                 data-thread-id={meta.id}
                 disabled={blocked}
                 title={blocked ? reason : undefined}
-                onClick={() => { onSelect(meta.id); setPanel(null); }}
+                onClick={() => { onSelect(meta.id); closePanel(); }}
                 style={{ display: 'block', width: '100%', minWidth: 0, boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left', padding: '6px 7px', border: 'none', borderRadius: 3, background: meta.id === list.activeId ? 'var(--ide-list-active)' : 'transparent', color: 'var(--ide-menu-fg, var(--ide-chrome-fg))', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.55 : 1 }}
               >
                 {meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话'))}
@@ -1557,7 +1648,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-workbench-ai-thread-rename-panel=""
           aria-label={t('重命名会话')}
           onSubmit={(e) => { e.preventDefault(); void submitRename(); }}
-          style={{ position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 7, padding: 9, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
+          style={{ position: 'relative', width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 7, padding: 9, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
         >
           <label style={{ color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('名称')}</label>
           <input
@@ -1572,10 +1663,13 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => setPanel(null)} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => closePanel()} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
             <button type="submit" data-workbench-ai-thread-rename-save="" disabled={renaming || !draft.trim()} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)' }}>{t('保存')}</button>
           </div>
         </form>
+      )}
+        </div>,
+        document.body,
       )}
     </div>
   );
@@ -1596,7 +1690,11 @@ export default function AIPanel() {
   const setMessageQuote = useCallback((quote: MessageQuote) => runtime.thread.composer.setQuote(quote), [runtime]);
   agentStop.setLocalCancel(() => runtime.thread.cancelRun());
   const agentState = useAgentPanelState();
-  const { status, roster, refresh, flashNote, holdNote } = agentState;
+  const { status, roster, setModelErr, refresh, flashNote, holdNote } = agentState;
+  useAgentComposerDraft(runtime.thread.composer, status?.projectRoot ?? '');
+  useEffect(() => {
+    agentStop.controller.setScope(status?.projectRoot ?? '');
+  }, [agentStop.controller, status?.projectRoot, agentStop.state.phase]);
   const [threadList, setThreadList] = useState<AiThreadList>({ activeId: 'default', threads: [] });
   const [threadBusy, setThreadBusy] = useState(false);
   const [threadAction, setThreadAction] = useState<'fork' | 'delete' | null>(null);
@@ -1725,12 +1823,13 @@ export default function AIPanel() {
     if (!agent || !id) return;
     try {
       await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: id });
+      setModelErr('');
       await refresh();
       flashNote(t('模型记为 {m}（下一轮生效）', { m: id }));
     } catch (err) {
       holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
-  }, [agent, refresh, flashNote, holdNote]);
+  }, [agent, setModelErr, refresh, flashNote, holdNote]);
   const changePermission = useCallback(async (mode: string): Promise<void> => {
     if (!agent || agent.backend !== 'claude') return;
     try {
@@ -1784,6 +1883,8 @@ export default function AIPanel() {
         ref={panelBoxRef}
         data-workbench-ai-panel
         data-workbench-ai-compact={vfit.compact ? '1' : '0'}
+        role="region"
+        aria-label={t('AI 助手')}
         onPointerDownCapture={() => claimApprovalSurface('aipanel')}
         onFocusCapture={() => claimApprovalSurface('aipanel')}
         style={{
@@ -1804,9 +1905,9 @@ export default function AIPanel() {
         } as React.CSSProperties}
       >
         {/* 用户反馈⑥：面板头——VS Code 面板标题脸（sparkle＋标题），原裸摆无题头退役。 */}
-        <div data-workbench-ai-header style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: vfit.headerPadding }}>
-          <span className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} />
-          <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
+        <div data-workbench-ai-header className="ide-ai-header" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: vfit.headerPadding }}>
+          <span data-workbench-ai-header-mark="" className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} />
+          <span data-workbench-ai-header-title="" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
           <AiThreadSwitcher
             list={threadList}
             busy={mutationBusy}
@@ -1856,7 +1957,7 @@ export default function AIPanel() {
             </div>
             {/* 块⑥：killed 才画已停止；确认中/未确认由共享回执独立上屏。 */}
             <StoppedBadge stop={agentStop.state} />
-            <AgentStopNotice stop={agentStop.state} retry={() => { void agentStop.controller.stop(); }} />
+            <AgentStopNotice stop={agentStop.state} retry={() => { void agentStop.controller.stop(); }} recover={() => { void agentStop.controller.recover(); }} />
           </ThreadPrimitive.Viewport>
           <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend() && !mutationBusy} error={attachmentError} controls={
             <AgentComposerControls

@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentSessionId } from '../lib/host/agentHost';
-import { desktopAgentAbort } from '../lib/host/desktop';
+import { desktopAgentAbort, desktopAgentRunState, type AgentRunState } from '../lib/host/desktop';
 
 export const AGENT_STOP_TIMEOUT_MS = 2000;
 export const AGENT_STOP_CONFIRMING = '停止确认中…';
+export const AGENT_STOP_CHECKING = '正在确认后台状态…';
 export const AGENT_STOP_UNCONFIRMED = '停止请求未确认，后台可能仍在运行';
 export const AGENT_STOP_RETRY = '重试停止';
+export const AGENT_STOP_RECOVER = '检查并解除锁';
+export const AGENT_STOP_INACTIVE = '后台已结束，可以继续输入';
 
-export type AgentStopOutcome = 'killed' | 'no-channel' | 'timeout';
+export type AgentStopOutcome = 'killed' | 'inactive' | 'no-channel' | 'timeout';
 export type AgentStopState =
   | { phase: 'idle' }
   | { phase: 'confirming'; sessionId?: string }
-  | { phase: 'stopped'; sessionId?: string }
+  | { phase: 'checking'; sessionId?: string }
+  | { phase: 'stopped'; sessionId?: string; outcome?: 'killed' | 'inactive' }
   | { phase: 'unconfirmed'; sessionId?: string; reason: 'no-channel' | 'timeout' };
 
 export interface AgentStopController {
   getState(): AgentStopState;
   subscribe(listener: () => void): () => void;
+  setScope(projectRoot: string): void;
   canSend(): boolean;
   track(signal: AbortSignal, abortRequest?: (sessionId: string) => Promise<boolean>): boolean;
   updateSession(signal: AbortSignal): void;
@@ -24,6 +29,7 @@ export interface AgentStopController {
   result(): Promise<AgentStopOutcome>;
   reset(): void;
   stop(): Promise<AgentStopOutcome>;
+  recover(): Promise<AgentRunState>;
   /** 面板卸载：先取消本地流，再确保同一 session 的停止请求已发出。 */
   dispose(cancel?: () => void): void;
 }
@@ -31,36 +37,106 @@ export interface AgentStopController {
 interface StopOptions {
   timeoutMs?: number;
   abort?: (sessionId: string) => Promise<boolean>;
+  probe?: (sessionId: string) => Promise<AgentRunState>;
+  scope?: string;
+  supported?: boolean;
 }
 
-/**
- * 两张脸共用的停止状态机。abort 与 killed 是两条独立事实：
- *  · track 在 host.run 前监听 signal，abort 同步收本地流；sessionId 在 host 建档后补齐。
- *  · 只有 desktopAgentAbort 的 literal true 能进入 stopped；false/2s timeout 保留 sessionId。
- *  · confirming/unconfirmed 禁止新轮次；重试不换 session，也不把本地 cancelled 当进程死亡。
- */
+type UnconfirmedStop = Extract<AgentStopState, { phase: 'unconfirmed' }>;
+const retainedStops = new Map<string, UnconfirmedStop>();
+const retainedListeners = new Map<string, Set<() => void>>();
+
+function normalizeScope(projectRoot: string): string {
+  return projectRoot.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
+function publishRetained(scope: string, state: UnconfirmedStop | null): void {
+  if (!scope) return;
+  if (state) retainedStops.set(scope, state);
+  else retainedStops.delete(scope);
+  for (const listener of retainedListeners.get(scope) ?? []) listener();
+}
+
+/** 两张脸共用的停止状态机；未确认锁按工程保留，关面板不能绕过后台运行。 */
 export function createAgentStopController(options: StopOptions = {}): AgentStopController {
   const timeoutMs = options.timeoutMs ?? AGENT_STOP_TIMEOUT_MS;
   const abort = options.abort ?? desktopAgentAbort;
+  const probe = options.probe ?? desktopAgentRunState;
+  const supported = options.supported
+    ?? (!!options.abort || !!options.probe
+      || (typeof window !== 'undefined' && typeof (window as any).__TAURI__?.core?.invoke === 'function'));
   const listeners = new Set<() => void>();
   let state: AgentStopState = { phase: 'idle' };
   let active: { signal: AbortSignal; sessionId?: string; onAbort: () => void; abortRequest?: (sessionId: string) => Promise<boolean> } | null = null;
   let pending: Promise<AgentStopOutcome> | null = null;
   let lastOutcome: AgentStopOutcome | null = null;
   let attempt = 0;
+  let scopeKey = '';
+  let requestedScopeKey = '';
+  let unsubscribeRetained: (() => void) | null = null;
+  let disposed = false;
 
   const emit = (): void => { for (const listener of listeners) listener(); };
-  const canSend = (): boolean => state.phase === 'idle' || state.phase === 'stopped';
+  const canSend = (): boolean => (state.phase === 'idle' || state.phase === 'stopped')
+    && !(scopeKey && retainedStops.has(scopeKey));
+  const retain = (value: UnconfirmedStop, scope = scopeKey): void => { publishRetained(scope, value); };
+  const clearRetained = (scope = scopeKey): void => { publishRetained(scope, null); };
+
+  const applyScope = (next: string): void => {
+    if (next === scopeKey) return;
+    if (scopeKey && state.phase === 'unconfirmed') retain(state);
+    unsubscribeRetained?.();
+    unsubscribeRetained = null;
+    scopeKey = next;
+    if (scopeKey) {
+      const subscribers = retainedListeners.get(scopeKey) ?? new Set<() => void>();
+      const subscribedScope = scopeKey;
+      const onChange = (): void => {
+        if (active || pending || state.phase === 'confirming' || state.phase === 'checking') return;
+        const retained = retainedStops.get(subscribedScope);
+        if (retained) state = { ...retained };
+        else if (state.phase === 'unconfirmed') state = { phase: 'idle' };
+        emit();
+      };
+      subscribers.add(onChange);
+      retainedListeners.set(scopeKey, subscribers);
+      unsubscribeRetained = () => {
+        subscribers.delete(onChange);
+        if (subscribers.size === 0) retainedListeners.delete(subscribedScope);
+      };
+      const retained = retainedStops.get(scopeKey);
+      state = retained ? { ...retained } : { phase: 'idle' };
+    } else {
+      state = { phase: 'idle' };
+    }
+    lastOutcome = null;
+    emit();
+  };
+
+  const reconcileScope = (): void => {
+    if (disposed || requestedScopeKey === scopeKey || active || pending
+      || state.phase === 'confirming' || state.phase === 'checking') return;
+    applyScope(requestedScopeKey);
+  };
+
+  const setScope = (projectRoot: string): void => {
+    requestedScopeKey = normalizeScope(projectRoot);
+    reconcileScope();
+  };
 
   const request = (): Promise<AgentStopOutcome> => {
+    if (!supported) return Promise.resolve('no-channel');
     if (state.phase === 'confirming' && pending) return pending;
+    if (state.phase === 'checking') return Promise.resolve(lastOutcome ?? 'no-channel');
     if (state.phase === 'stopped') return Promise.resolve('killed');
+    const requestScope = scopeKey;
     const sessionId = active?.sessionId
       ?? (active ? agentSessionId(active.signal) : undefined)
       ?? (state.phase === 'unconfirmed' ? state.sessionId : undefined);
     if (!sessionId) {
       lastOutcome = 'no-channel';
       state = { phase: 'unconfirmed', reason: 'no-channel' };
+      retain(state, requestScope);
       emit();
       return Promise.resolve('no-channel');
     }
@@ -77,20 +153,62 @@ export function createAgentStopController(options: StopOptions = {}): AgentStopC
       new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), timeoutMs); }),
     ]).then((outcome) => {
       if (timer !== undefined) clearTimeout(timer);
-      // 超时后的旧请求不能覆盖用户已经发起的重试结果。
       if (currentAttempt === attempt) {
         lastOutcome = outcome;
         state = outcome === 'killed'
-          ? { phase: 'stopped', sessionId }
+          ? { phase: 'stopped', sessionId, outcome: 'killed' }
           : { phase: 'unconfirmed', sessionId, reason: outcome };
+        if (outcome === 'killed') clearRetained(requestScope);
+        else retain({ phase: 'unconfirmed', sessionId, reason: outcome }, requestScope);
         emit();
       }
       return outcome;
     });
+    void backend.then((killed) => {
+      if (!killed || currentAttempt !== attempt) return;
+      clearRetained(requestScope);
+      if (scopeKey === requestScope && state.phase === 'unconfirmed' && state.sessionId === sessionId) {
+        lastOutcome = 'killed';
+        state = { phase: 'stopped', sessionId, outcome: 'killed' };
+        emit();
+      }
+    }).catch(() => undefined);
     pending = requestPromise;
-    void requestPromise.then(() => { if (pending === requestPromise) pending = null; });
+    retain({ phase: 'unconfirmed', sessionId, reason: 'timeout' }, requestScope);
+    void requestPromise.then(() => {
+      if (pending === requestPromise) pending = null;
+      reconcileScope();
+    });
     return requestPromise;
   };
+
+  const recover = async (): Promise<AgentRunState> => {
+    if (!supported || (state.phase !== 'unconfirmed' && state.phase !== 'checking')) return 'unknown';
+    const recoveryScope = scopeKey;
+    const sessionId = state.sessionId;
+    const currentAttempt = ++attempt;
+    const previous = state.phase === 'unconfirmed' ? state : { phase: 'unconfirmed' as const, sessionId, reason: 'timeout' as const };
+    pending = null;
+    state = { phase: 'checking', sessionId };
+    emit();
+    let result: AgentRunState;
+    try { result = await probe(sessionId ?? ''); }
+    catch { result = 'unknown'; }
+    if (currentAttempt !== attempt) return result;
+    if (result === 'clear') {
+      lastOutcome = 'inactive';
+      state = { phase: 'stopped', sessionId, outcome: 'inactive' };
+      clearRetained(recoveryScope);
+    } else {
+      state = previous;
+      retain(previous, recoveryScope);
+    }
+    emit();
+    reconcileScope();
+    return result;
+  };
+
+  if (options.scope) setScope(options.scope);
 
   return {
     getState: () => state,
@@ -98,9 +216,10 @@ export function createAgentStopController(options: StopOptions = {}): AgentStopC
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
+    setScope,
     canSend,
     track(signal, abortRequest) {
-      if (!canSend()) return false;
+      if (!supported || !canSend()) return false;
       if (active) signalRelease(active);
       attempt += 1;
       pending = null;
@@ -124,6 +243,7 @@ export function createAgentStopController(options: StopOptions = {}): AgentStopC
       if (active?.signal !== signal) return;
       signalRelease(active);
       active = null;
+      reconcileScope();
     },
     result: () => pending ?? Promise.resolve(lastOutcome ?? 'no-channel'),
     reset() {
@@ -133,7 +253,11 @@ export function createAgentStopController(options: StopOptions = {}): AgentStopC
       emit();
     },
     stop: request,
+    recover,
     dispose(cancel) {
+      disposed = true;
+      unsubscribeRetained?.();
+      unsubscribeRetained = null;
       if (active && !active.signal.aborted) cancel?.();
       if (!active && (state.phase === 'idle' || state.phase === 'stopped')) return;
       void request();

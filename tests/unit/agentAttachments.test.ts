@@ -30,12 +30,18 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeStatus: vi.fn(async () => ({ agent: { rows: [] } })),
   desktopInvoke: vi.fn(async () => undefined),
   desktopAgentAbort: vi.fn(async () => false),
+  desktopAgentRunState: vi.fn(async () => 'unknown'),
 }));
 vi.mock('../../src/lib/host/agentHost', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/lib/host/agentHost')>()),
   getAgentHost: vi.fn(async () => ({ id: 'test', configure: mocks.hostConfigure, run: mocks.hostRun })),
 }));
-vi.mock('../../src/lib/host/approvalClient', () => ({ onApprovalSettled: () => () => {} }));
+vi.mock('../../src/lib/host/approvalClient', () => ({
+  claimApprovalSurface: () => {},
+  getInlineApprovalSnapshot: () => [],
+  onApprovalSettled: () => () => {},
+  subscribeInlineApprovals: () => () => {},
+}));
 vi.mock('../../src/app/agentContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/app/agentContext')>()),
   collectAgentContext: mocks.collect,
@@ -528,7 +534,10 @@ beforeEach(() => {
   mocks.confirm.mockReset().mockReturnValue(true);
   document = new FakeDocument();
   vi.stubGlobal('document', document);
-  vi.stubGlobal('window', { confirm: mocks.confirm });
+  // R622 停闸（useAgentStop.track→supported）读 window.__TAURI__ 判壳内核可用——缺这颗＝
+  // agentAdapterRun 整轮在 track 处静默收场（同 chatReviewFace 垫窗先例・EventTarget 形
+  // 供 onAgentEvent 的 message 订阅落点）。
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { confirm: mocks.confirm, __TAURI__: { core: { invoke: () => Promise.resolve(undefined) } } }));
 });
 
 afterEach(() => {
@@ -892,7 +901,7 @@ describe('AgentComposerControls：共享控件行为', () => {
     expect(elements(composer.tree).some((element) => element.props.role === 'listbox')).toBe(false);
   });
 
-  it('菜单键盘全流程：↓/↑ 跳禁用项并回卷、Home/End、Space/Enter、Tab 不抢焦点', () => {
+  it('菜单键盘全流程：↓/↑ 跳禁用项并回卷、Home/End、Space/Enter、Tab 归还焦点', () => {
     const composer = mountComposer();
     const trigger = triggerRef(composer, 'data-workbench-ai-model-picker');
     const open = keyDown(composer, byData(composer, 'data-workbench-ai-model-picker'), 'ArrowDown');
@@ -918,9 +927,10 @@ describe('AgentComposerControls：共享控件行为', () => {
 
     click(composer, byData(composer, 'data-workbench-ai-model-picker'));
     trigger.current.focus.mockClear();
-    keyDown(composer, byRole(composer, 'listbox'), 'Tab');
+    const tab = keyDown(composer, byRole(composer, 'listbox'), 'Tab');
     expect(elements(composer.tree).some((element) => element.props.role === 'listbox')).toBe(false);
-    expect(trigger.current.focus).not.toHaveBeenCalled();
+    expect(tab.preventDefault).toHaveBeenCalledTimes(1);
+    expect(trigger.current.focus).toHaveBeenCalledTimes(1);
 
     click(composer, byData(composer, 'data-workbench-ai-model-picker'));
     keyDown(composer, byRole(composer, 'listbox'), 'ArrowDown');

@@ -1,9 +1,9 @@
 // .djs 电路文档编辑器（doc.html 入口，custom editor 宿主）。
 //
 // 线协议（extension/src/customEditors.ts）：
-//  · 宿主 → webview：`{vvh:'doc', op:'init', docName, content, siblings}` 开局一次，
-//    `{vvh:'doc', op:'revert', content, siblings?}` 磁盘内容被外部改写时重推；
-//  · webview → 宿主：`{vvh:'doc', op:'edit', content}`——content 是**全量序列化串**，
+//  · 宿主 → webview：`{vvh:'doc', op:'init', docName, content, siblings, revision}` 开局一次，
+//    `{vvh:'doc', op:'revert', docName?, content, siblings?, revision}` 磁盘内容被外部改写时重推；
+//  · webview → 宿主：`{vvh:'doc', op:'edit', docName, baseRevision, content}`——content 是**全量序列化串**，
 //    SandboxCanvas commit 一到**立即**推（X18·20 号档：debounce 已摘——见 handleCommit 注）。
 // siblings = 工作区里同目录（全仓）其它 .djs 文档，是部件解析的唯一真源
 // （gateSystem.setPartFileSource 顶替 localStorage 里的 sandboxStore 旧档）。
@@ -25,7 +25,7 @@ import { settingsStore } from '../store/settingsStore';
 // 与 ⑯ 单测要吃**同一颗**映射——组件文件携 SandboxCanvas/jointjs 全家 import 不动，⛔ 两处各抄一份）。
 import { makePartSource, type Sibling } from '../lib/docPartSource';
 
-interface DocPayload { name: string; content: string; initialBindings?: Record<string, string>; revertAt?: number }
+interface DocPayload { name: string; content: string; initialBindings?: Record<string, string>; revertAt?: number; revision: number }
 
 /**
  * R466（用户验收⑥）：embedded＝壳内面板挂载（IdeShell DocPanel 递）——DocApp 自带的设置浮钮
@@ -102,6 +102,8 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
   }, [flashNote]);
   // doc 名字的镜像（handleBind 落盘要用；⛔ 进 useCallback 依赖）
   const docNameRef = useRef<string>('');
+  // 宿主正文版本同步先于 setDoc：同一拍到来的 commit 必须拿到新版本，⛔ 等 React 重渲染。
+  const docRevisionRef = useRef<number>(0);
 
   // acquireVsCodeApi 一个会话只准调一次：全画布**唯一出口**在 vscodeHost（真宿主实锤：第二次 acquire
   //   抛 "already been acquired"，修前这里与 host 层各拿各的＝doc 协议消息全哑火）——⛔ 再 window.acquireVsCodeApi()。
@@ -134,7 +136,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
   //   （custom-editor-sample）＝commit 即推；推送是 postMessage 消息级开销，
   //   粒度本就是撤销栈变更级（⛔ mousemove 级），debounce 的省不抵丢笔的险。
   const handleCommit = useCallback((json: string) => {
-    try { bridge()?.postMessage({ vvh: 'doc', op: 'edit', content: json }); }
+    try { bridge()?.postMessage({ vvh: 'doc', op: 'edit', docName: docNameRef.current, baseRevision: docRevisionRef.current, content: json }); }
     catch (e) { console.warn('doc edit 推送失败', e); }
   }, [bridge]);
 
@@ -153,7 +155,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
     const onMessage = (ev: MessageEvent) => {
       const d = ev.data as {
         vvh?: string; op?: string; docName?: string; content?: string; siblings?: Sibling[];
-        reason?: string; why?: string;
+        reason?: string; why?: string; revision?: number;
       } | undefined;
       if (!d) return;
       if (d.vvh === 'doc') {
@@ -185,18 +187,32 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         // ⛔ remount 重载画布（会吞未保存的在编辑）——只清 auto 命中账：写进去的记录与画布现用
         // 解析同源（写前实解＝写后记录），⛔ 需要重画；提示条数据源即 autoHits，清账即隐。
         if (d.op === 'bindingsWritten') { clearAutoHits(); return; }
+        if (d.op === 'docReadFailed') {
+          const why = String(d.why || d.reason || '文件不存在、不可读或不是 UTF-8 文本。');
+          if (docNameRef.current) {
+            setSaveRefused(t('文档没能读取，画布保留当前内容：') + why);
+          } else {
+            setOpenErr(why);
+          }
+          return;
+        }
         if (d.op === 'init' || d.op === 'revert') {
+          // 定向 revert 只属于宿主当前文档；异档正文晚到一拍也不能盖掉眼前画布。
+          if (d.op === 'revert' && d.docName && d.docName !== docNameRef.current) return;
           // 部件解析源必须在画布装载前挂好（loadCells 解析实例时就要能查到定义）
-          const siblings = Array.isArray(d.siblings) ? d.siblings : [];
+          const siblings = Array.isArray(d.siblings) ? d.siblings : d.op === 'revert' ? siblingsRef.current : [];
           siblingsRef.current = siblings;
           activeRef.current = { name: d.docName || 'circuit.djs', content: d.content ?? '' };
           setPartFileSource(makePartSource(siblings, bindMapRef.current, activeRef.current));
           const docName = d.docName || 'circuit.djs';
+          const revision = typeof d.revision === 'number' ? d.revision : 0;
           docNameRef.current = docName;
+          docRevisionRef.current = revision;
+          if (d.op === 'init') { setOpenErr(null); setSaveRefused(null); }
           // revert 时另换一颗计数：`content` 常常与状态里那颗逐字相等（commit⛔ 回写状态），
           // 只改 content 拉不动 SandboxCanvas 的重载 ⇒ 屏幕留着没存进去的那版（R169／r154 [6b]）。
           setDoc((cur) => ({
-            name: docName, content: d.content ?? '',
+            name: docName, content: d.content ?? '', revision,
             revertAt: d.op === 'revert' ? (cur?.revertAt ?? 0) + 1 : undefined,
           }));
           // ⚠ 只有"宿主写盘失败后拿磁盘真值盖回来"这一形才说话；用户自己点 Revert 那句不带 reason＝⛔ 报"没存进去"
@@ -204,6 +220,9 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           // #134：宿主拒写一颗没带正文的坏信封，同样会盖回磁盘真值——这一句由前端说
           // （念宿主那半句中文＝#143 那一族：切了语言它也不翻译）。
           if (d.op === 'revert' && d.reason === 'missingContent') setSaveErr(t('这次保存被拒：信封没带正文，盘上那份原样保留。'));
+          if (d.op === 'revert' && d.reason === 'staleEdit') {
+            setSaveRefused(t('这一版基于旧内容，没有覆盖磁盘上的新修改；画布已回到当前文件。'));
+          }
           // R137：落盘的绑定关系**按本文档的目录链**载入会话表（⛔ await——init 的其余状态先走）
           if (d.op === 'init') {
             getHost().then((h) => h.getAllBindings(docName)).then((saved) => {
@@ -255,7 +274,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         {openErr
           ? <div style={{ maxWidth: 460, textAlign: 'center', lineHeight: 1.7 }} data-doc-open-error>
               <div>{t('这份文档没能打开：')}{openErr}</div>
-              <div style={{ marginTop: 8 }}>{t('它可能刚被改名或删掉——回首页挑一份还在的。')}</div>
+              <div style={{ marginTop: 8 }}>{t('请确认文件存在、可读，并且是 UTF-8 文本；也可以回首页挑一份。')}</div>
             </div>
           : t('正在载入电路文档…')}
         {/* 载入失败那一支也要出得去：桌面壳只有一扇窗，⛔ 留用户对着"正在载入"重新加载 */}

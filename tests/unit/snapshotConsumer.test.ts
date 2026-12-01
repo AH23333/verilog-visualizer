@@ -221,7 +221,7 @@ describe('R289／#191 B 组·名册同张（两处只改一处必红）', () => 
     const hc = doc.indexOf('const handleCommit');
     expect(hc, '找不到 handleCommit＝X18 的锚要跟着改').toBeGreaterThan(-1);
     const hcBody = doc.slice(hc, hc + 500);
-    expect(hcBody, 'commit 即推（edit 那发当场出发）').toMatch(/postMessage\(\{ vvh: 'doc', op: 'edit', content: json \}\)/);
+    expect(hcBody, 'commit 即推（edit 那发当场出发）').toMatch(/postMessage\(\{ vvh: 'doc', op: 'edit', docName: docNameRef\.current, baseRevision: docRevisionRef\.current, content: json \}\)/);
     expect(hcBody, 'commit 到推之间⛔ 再开异步窗').not.toMatch(/setTimeout/);
   });
 });

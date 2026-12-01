@@ -113,8 +113,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(rsProd, '不在盘上的目录当面拒（⛔ 静默无操作）').toContain('if !path.is_dir()');
     // vvh_recent_projects 与 vvh_window_control 两颗 command 本体。
     expect(rsProd, '最近工程 command 本体').toContain('#[tauri::command]\nfn vvh_recent_projects(app: tauri::AppHandle) -> Vec<String>');
-    expect(rsProd, '窗口控制 command 本体（三颗操作各答各的错）').toContain('#[tauri::command]\nfn vvh_window_control(window: tauri::WebviewWindow, op: String) -> Result<(), String> {');
+    expect(rsProd, '窗口控制 command 本体（原生尺寸与三颗操作各答各的错）').toContain('#[tauri::command]\nfn vvh_window_control(\n    window: tauri::WebviewWindow,\n    op: String,\n    width: Option<f64>,\n    height: Option<f64>,\n) -> Result<(), String> {');
     expect(rsProd, '三颗操作的分发（minimize/maximize[含还原]）').toContain('"minimize" => window.minimize()');
+    expect(rsProd, '原生 resize 走窗口主人而不是 Chromium Browser 域').toContain('"resize" =>');
     expect(rsProd).toContain('"close" => window.close()');
     // 挂进 handler 名册那颗⛔ 再钉名单字面（R413 给 DESK_LOCAL_RPC 去化石是同一课，这次轮到自己：
     // Agent 地基线批②添了 checkpoints/rewind/models 三颗，七颗字面尾巴当场变红——而尺本来要问的是
@@ -1159,6 +1160,8 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
       '{n} 项待你审批——请在当前会话内处理。',
       '退出码 {n}',
       '这一轮在结果回来前就结束了。',
+      '未完成',
+      '已打开编译画布',
       '（这轮没有输出。）',
       '停止',
     ]) {
@@ -2764,6 +2767,26 @@ describe('R466：交互四修（⑨注释拖动关编辑・⑩菜单定位/翻�
     expect(cm, '原自动聚焦/焦点还原链仍在（R587：这两臂一律带 preventScroll＝⛔ 让聚焦顺手把宿主滚一段）').toContain("(root.querySelector('input') ?? root.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });");
     // 键盘面（a11yKeyboard 钉过的接线）随定位重写仍在。
     expect(cm, '菜单键盘链仍在（menuKeys 同吃）').toContain("document.addEventListener('keydown', onNav);");
+  });
+
+  it('⑬ 右键链路：非左键早退＋根捕获收右键＋菜单 portal 出滚动宿主＋焦点还回开前元素', () => {
+    const linkDown = sb.slice(sb.indexOf("paper.on('link:pointerdown'"), sb.indexOf('let lastClickId'));
+    const cellDown = sb.slice(sb.indexOf("paper.on('cell:pointerdown'"), sb.indexOf('const onGraphChange'));
+    const leftGuard = 'if (evt.button !== 0) return;';
+    expect(linkDown, '连线非左键不抢选择').toContain(leftGuard);
+    expect(cellDown.indexOf(leftGuard), '器件非左键在起线/放大镜/选择之前早退').toBeGreaterThan(-1);
+    expect(cellDown.indexOf(leftGuard), '早退必须先于端口磁吸').toBeLessThan(cellDown.indexOf('const magnet'));
+    expect(cellDown.indexOf(leftGuard), '早退必须先于子模块展开').toBeLessThan(cellDown.indexOf('setInnerCell(cellView.model)'));
+    expect(sb, '右键按下走根捕获（digitaljs btnface/tooltip stopprop 吞不掉）').toContain("root.addEventListener('mousedown', onPanDown, true);");
+    expect(sb, '卸载按同一捕获相位摘监听').toContain("root.removeEventListener('mousedown', onPanDown, true);");
+    const panDown = sb.slice(sb.indexOf('const onPanDown ='), sb.indexOf('const onPanMove ='));
+    expect(panDown.indexOf('if (e.button !== 2) return;'), '根捕获只接右键').toBeLessThan(panDown.indexOf('panning = true'));
+    expect(cm, '共享菜单从 react-dom 引入 portal').toContain("import { createPortal } from 'react-dom';");
+    expect(cm, '菜单 portal 到 body（⛔ 留在 contain/overflow 宿主里被聚焦卷走）').toContain('return createPortal(');
+    expect(cm, 'portal 容器是 document.body').toMatch(/document\.body\s*,/);
+    expect(cm, '开前焦点在渲染拍先记账（autoFocus 之前）').toContain('const restoreFocusRef = useRef<HTMLElement | null>(');
+    expect(cm, '焦点还原读开前快照').toContain('const prev = restoreFocusRef.current;');
+    expect(cm, '旧形⛔ 在 layout 聚焦之后才读 activeElement').not.toContain('const prev = document.activeElement as HTMLElement | null;');
   });
 
   it('⑪ 侧栏换位：SIDE_LOC_KEY 档＋ide-body-right 翻转＋拖拽换手随位＋命令在册＋css 规则在场', () => {

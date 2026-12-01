@@ -5,6 +5,7 @@ import type { AgentReadout } from '../../src/lib/host/desktop';
 const mocks = vi.hoisted(() => ({
   setDraft: vi.fn(),
   configure: vi.fn(async () => {}),
+  testConnection: vi.fn(async () => ({ ok: true, message: '连接可用' })),
   refresh: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock('react', async (importOriginal) => ({
 vi.mock('../../src/lib/host/agentHost', () => ({
   getAgentHost: () => ({
     configure: mocks.configure,
+    testConnection: mocks.testConnection,
     read: mocks.refresh,
   }),
 }));
@@ -58,6 +60,57 @@ describe('useAgentConnection 保存边界', () => {
     expect(mocks.setDraft).toHaveBeenCalledWith(expect.any(Function));
     const reset = mocks.setDraft.mock.calls[0][0] as (draft: unknown) => { apiKey: string | null };
     expect(reset({ apiKey: 'unit-secret' })).toEqual({ apiKey: null });
+  });
+
+  it('同端点保留空密钥占位，仍由宿主继承已存密钥', async () => {
+    const connection = useAgentConnection({
+      agent: { ...agent, apiKeyPresent: true },
+      refresh: mocks.refresh,
+    });
+
+    await connection.save({
+      providerId: 'custom',
+      baseUrl: agent.baseUrl ?? '',
+      model: 'unit-model',
+      apiKey: null,
+    });
+
+    expect(mocks.configure).toHaveBeenCalledWith('opencode', {
+      model: 'vv-custom/unit-model',
+      baseUrl: 'https://api.example.invalid/v1',
+    });
+  });
+
+  it('自定义端点变更后，保存⛔ 把旧密钥保留占位递给宿主', async () => {
+    const connection = useAgentConnection({
+      agent: { ...agent, apiKeyPresent: true },
+      refresh: mocks.refresh,
+    });
+
+    await expect(connection.save({
+      providerId: 'custom',
+      baseUrl: 'https://other.example.invalid/v1',
+      model: 'unit-model',
+      apiKey: null,
+    })).rejects.toThrow('请先填写 API key');
+
+    expect(mocks.configure).not.toHaveBeenCalled();
+  });
+
+  it('自定义端点变更后，连接测试⛔ 把旧密钥保留占位递给宿主', async () => {
+    const connection = useAgentConnection({
+      agent: { ...agent, apiKeyPresent: true },
+      refresh: mocks.refresh,
+    });
+
+    await expect(connection.test({
+      providerId: 'custom',
+      baseUrl: 'https://other.example.invalid/v1',
+      model: 'unit-model',
+      apiKey: null,
+    })).rejects.toThrow('请先填写 API key');
+
+    expect(mocks.testConnection).not.toHaveBeenCalled();
   });
 
   it('保存失败时不改写密钥草稿，方便用户就地重试', async () => {

@@ -22,6 +22,8 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeChildrenOf: vi.fn(async () => []),
   desktopInvoke: vi.fn(async () => undefined),
   desktopAgentAbort: vi.fn(async () => false),
+  desktopAgentRunState: vi.fn(async () => 'unknown'),
+  bridgeAgentApproval: vi.fn(async () => ({ resolved: true })),
 }));
 vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
@@ -43,10 +45,14 @@ vi.mock('../../src/app/agentContext', () => ({
 // node 环境没有 window：手装一颗（getAgentHost 问 acquireVsCodeApi 在不在）。
 class FakeWindow extends EventTarget {
   acquireVsCodeApi(): unknown { return {}; }
+  // R622 停闸（useAgentStop.track→supported）读 __TAURI__ 判壳内核可用——缺这颗＝整轮在
+  // track 处静默收场（同 chatReviewFace 垫窗先例・R624 全量红实锤）。
+  __TAURI__ = { core: { invoke: () => Promise.resolve(undefined) } };
 }
 (globalThis as { window?: unknown }).window = new FakeWindow();
 
 import { agentAdapterRun } from '../../src/app/AIPanel';
+import { installApprovalDock, installOcApprovalDock, replyInlineApproval } from '../../src/lib/host/approvalClient';
 import { rpc } from '../../src/lib/host/vscodeHost';
 import type { AgentEvent } from '../../src/lib/host/agentHost';
 import type { ChatModelRunResult, ThreadUserMessage } from '@assistant-ui/react';
@@ -90,10 +96,10 @@ function startRun(): AsyncGenerator<ChatModelRunResult, void> {
 }
 
 /** 帧里挑出工具卡（窄化一步到位；配对断言只看这几格）。 */
-function toolCards(f: ChatModelRunResult): Array<{ toolCallId: string; toolName: string; result?: unknown; isPreliminary?: boolean }> {
+function toolCards(f: ChatModelRunResult): Array<{ toolCallId: string; toolName: string; result?: unknown; isPreliminary?: boolean; isAwaitingApproval?: boolean; approvalId?: string }> {
   return (f.content ?? []).filter((p) => p.type === 'tool-call')
-    .map((p) => p as { type: 'tool-call'; toolCallId: string; toolName: string; result?: unknown; isPreliminary?: boolean })
-    .map(({ toolCallId, toolName, result, isPreliminary }) => ({ toolCallId, toolName, result, isPreliminary }));
+    .map((p) => p as { type: 'tool-call'; toolCallId: string; toolName: string; result?: unknown; isPreliminary?: boolean; isAwaitingApproval?: boolean; approvalId?: string })
+    .map(({ toolCallId, toolName, result, isPreliminary, isAwaitingApproval, approvalId }) => ({ toolCallId, toolName, result, isPreliminary, isAwaitingApproval, approvalId }));
 }
 
 beforeEach(() => {
@@ -156,6 +162,57 @@ describe('agentAdapterRun：F2/F4 工具卡配对（15 号档乙——file_edit 
     expect((cards[0] as { result?: { stdout?: string } }).result?.stdout, '结果照旧灌进同 command 的在途卡').toBe('a.v');
   });
 
+  it('⑤ 审批只标对应工具；已有结果仍待审批，成功应答后解除且结果不丢', async () => {
+    installOcApprovalDock();
+    const gen = startRun();
+    await nextFrame(gen);
+    const sid = sidOf(0);
+    pushAgentEvent({ sessionId: sid, type: 'tool_use', tool: 'graph.read', command: 'graph.read', toolCallId: 'read' });
+    await nextFrame(gen);
+    pushAgentEvent({ sessionId: sid, type: 'shell', command: 'graph.read', stdout: 'ok', stderr: '', exitCode: 0, toolCallId: 'read' });
+    pushAgentEvent({ sessionId: sid, type: 'tool_use', tool: 'verilog-visualizer_tools_call', command: 'circuits.editGraph → counter4/counter4_sandbox.djs', toolCallId: 'edit' });
+    await nextFrame(gen);
+    pushAgentEvent({ sessionId: sid, type: 'shell', command: 'circuits.editGraph → counter4/counter4_sandbox.djs', stdout: 'approval requested', stderr: '', exitCode: 1, toolCallId: 'edit' });
+    await nextFrame(gen);
+    pushAgentEvent({ sessionId: sid, type: 'approval', approvalId: 'approval-target', tool: 'circuits.editGraph', title: '修改电路图' });
+    const waiting = toolCards(await nextFrame(gen));
+    expect(waiting).toHaveLength(2);
+    expect(waiting[0]?.isAwaitingApproval, '无关的已完成卡不能被全局误标').not.toBe(true);
+    expect(waiting[1]).toMatchObject({ toolCallId: 'edit', isAwaitingApproval: true, approvalId: 'oc-approval-target', result: { stdout: 'approval requested' } });
+    replyInlineApproval('oc-approval-target', 'once');
+    await Promise.resolve();
+    await Promise.resolve();
+    pushAgentEvent({ sessionId: sid, type: 'done', exitCode: 0 });
+    const fin = await drainComplete(gen);
+    expect(toolCards(fin)[1]).toMatchObject({ toolCallId: 'edit', isAwaitingApproval: false, result: { stdout: 'approval requested' } });
+  });
+
+  it('⑥ MCP op:approval 也标对应门面卡；宿主审批 id 原样结算，历史同名卡不误标', async () => {
+    installApprovalDock();
+    const gen = startRun();
+    await nextFrame(gen);
+    const sid = sidOf(0);
+    pushAgentEvent({ sessionId: sid, type: 'tool_use', tool: 'verilog-visualizer_tools_call', command: 'circuits.editGraph → old.djs', toolCallId: 'old' });
+    pushAgentEvent({ sessionId: sid, type: 'shell', command: 'circuits.editGraph → old.djs', stdout: 'old done', exitCode: 0, toolCallId: 'old' });
+    await nextFrame(gen);
+    pushAgentEvent({ sessionId: sid, type: 'tool_use', tool: 'verilog-visualizer_tools_call', command: 'circuits.undoEdit → counter4/counter4_sandbox.djs', toolCallId: 'undo' });
+    pushAgentEvent({ sessionId: sid, type: 'shell', command: 'circuits.undoEdit → counter4/counter4_sandbox.djs', stdout: 'approval requested', exitCode: 1, toolCallId: 'undo' });
+    await nextFrame(gen);
+    (globalThis as { window: EventTarget }).window.dispatchEvent(new MessageEvent('message', { data: {
+      vvh: 'push', op: 'approval', event: { approvalId: 'mcp-undo', tool: 'circuits.undoEdit' },
+    } }));
+    const waiting = toolCards(await nextFrame(gen));
+    expect(waiting[0]?.isAwaitingApproval, '历史同名工具卡不能全局误标').not.toBe(true);
+    expect(waiting[1]).toMatchObject({ toolCallId: 'undo', isAwaitingApproval: true, approvalId: 'mcp-undo', result: { stdout: 'approval requested' } });
+    replyInlineApproval('mcp-undo', 'allow');
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    pushAgentEvent({ sessionId: sid, type: 'done', exitCode: 0 });
+    const fin = await drainComplete(gen);
+    expect(toolCards(fin)[1]).toMatchObject({ toolCallId: 'undo', isAwaitingApproval: false, approvalId: 'mcp-undo', result: { stdout: 'approval requested' } });
+  });
+
   it('④ file_edit 无 id＝自成新卡（⛔ 回填别人的在途卡——mock 路径旧形状；没人认领的在途卡归收口防御）', async () => {
     const gen = startRun();
     await nextFrame(gen);
@@ -167,7 +224,7 @@ describe('agentAdapterRun：F2/F4 工具卡配对（15 号档乙——file_edit 
     const fin = await drainComplete(gen);
     const cards = toolCards(fin);
     expect(cards.length, 'file_edit 无 id＝新卡（⛔ 并进 bash 在途卡＝张冠李戴）').toBe(2);
-    expect((cards[0] as { result?: { why?: string } }).result, '在途 bash 卡由收口防御折叠（不是被 file_edit 冒名收口）').toMatchObject({ why: '这一轮在结果回来前就结束了。' });
+    expect((cards[0] as { result?: { why?: string } }).result, '在途 bash 卡由收口防御折叠（不是被 file_edit 冒名收口）').toMatchObject({ why: '这一轮在结果回来前就结束了。', incomplete: true });
     expect(cards[1]?.toolName).toBe('file_edit');
     expect(cards[1]?.result).toEqual({ path: 'b.v', content: 'new', old: 'old' });
   });

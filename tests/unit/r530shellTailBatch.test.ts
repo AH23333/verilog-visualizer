@@ -289,7 +289,7 @@ describe('X24：sim.* 宿主投递真广播（桌面 app.emit 同形）', () => 
       .toContain('Promise.all([...registry.keys()].map((w) => w.postMessage(msg)');
     const td = noLineComments(srcOf('../../extension/src/toolsDomain.ts'));
     expect(td, 'simPushTool 消费＝pushToAllCanvases（修前 pushToActiveCanvas 单发）')
-      .toContain("await pushToAllCanvases({ vvh: 'push', op: 'canvasCmd', cmd, id, args: { ...a } })");
+      .toContain("await pushToAllCanvases({ vvh: 'push', op: 'canvasCmd', cmd, id, args: effective })");
     const ext = noLineComments(srcOf('../../extension/src/extension.ts'));
     expect(ext, '标题栏三命令照旧单发（pushToActiveCanvas ⛔ 跟着改——广播会把命令发给后台画布）')
       .toContain("registerCommand('verilogViz.exportSvg', () => void pushToActiveCanvas(");

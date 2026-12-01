@@ -296,6 +296,17 @@
   flex-direction: column;
   background: var(--ide-chrome);
   overflow: hidden;
+  container-type: inline-size;
+  container-name: vv-ai;
+}
+.ide-ai-header [data-workbench-ai-thread-switcher] { margin-left: auto; }
+@container vv-ai (max-width: 279px) {
+  .ide-ai-header [data-workbench-ai-header-mark=""] { display: none; }
+  .ide-ai-header [data-workbench-ai-header-title=""] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@container vv-ai (max-width: 259px) {
+  .ide-ai-header [data-workbench-ai-header-title=""] { display: none; }
+  .ide-ai-header [data-workbench-ai-thread-switcher] { margin-left: 0; width: 100%; }
 }
 /* R615／#50 用户裁 (a)・R616 落：compact 档 composer「两行合一」——Send/Stop 脱流转绝对，落进
    输入框行右缘垫区，行高 60→28（省的一拍正是 R610 现场消息流 viewport 缝欠的那一拍）。
@@ -343,7 +354,12 @@
   white-space: nowrap;
 }
 /* 首末贴角：条本体零 padding（statusbarpart.css:87-95——首/末可见项 label margin 归 0、padding 出 8px）。 */
-.ide-status-left { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ide-status-left { min-width: 0; display: flex; align-items: center; overflow: hidden; }
+/* R624（UX4 幕证 r624-status）：本簇原为整行 nowrap ellipsis——长路径把问题计数钮顶出 clip 缘
+   （527 档钮 104px 只剩 35px・中心在屏外＝红线件窄档不可点）。换代：簇体改 flex，收缩与省略号
+   只归路径 span 自己（:360 span 规则），问题钮 flex:none 永驻可见。 */
+.ide-status-left > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ide-status-left > .ide-status-item { flex: none; }
 .ide-status-right { margin-left: auto; display: flex; align-items: center; flex: none; }
 .ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px; }
 /* B1：状态栏可点读数钮（Ln/Col——VS Code statusbarItem hover 形：inherit 字色＋hover 亮底）。
@@ -354,6 +370,15 @@
   font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit;
 }
 .ide-status-item:hover { background: var(--ide-status-hover, rgba(255, 255, 255, 0.12)); }
+/* R624（UX4 幕证 r624-status・527 档）：右簇 flex:none・全载＝越条右缘被裁（problems 计数钮
+   104px 只剩 35px・中心点在屏外＝红线读数窄档不可点）。换代＝让位序（同 R623 坞头让位族）：
+   低优先读数逐档收起，⛔ 通知铃与问题计数永不收（信息红线）。 */
+@media (max-width: 900px) { .ide-status-item[data-workbench-status-encoding] { display: none; } }
+@media (max-width: 780px) { .ide-status-item[data-workbench-status-eol] { display: none; } }
+@media (max-width: 700px) { .ide-status-item[data-workbench-status-tabsize] { display: none; } }
+@media (max-width: 640px) { .ide-status-item[data-workbench-status-language] { display: none; } }
+@media (max-width: 560px) { .ide-status-item[data-workbench-status-cursor] { display: none; } }
+@media (max-width: 560px) { .ide-status-item[data-workbench-status-problems] .codicon { display: none; } }
 
 /* ── B7a：通知中心（铃铛＋上开面板） ── */
 .ide-status-bell-wrap { position: relative; display: inline-flex; }
@@ -485,7 +510,7 @@
   max-width: 38vw;
   color: var(--ide-chrome-muted);
   font-size: 12px;
-  cursor: default;
+  cursor: pointer;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -543,10 +568,20 @@
    120px/min fit-content（:211-215）；高度 35px 由 theme-vs 的 --dv-tabs-and-actions-container-height 出。
    sizing-shrink（min 80px）一族 dockview 无此形态（溢出走 tabs 容器滚动），不抄。 */
 .ide-shell .dockview-theme-vs .dv-tab { padding-left: 10px; width: 120px; min-width: fit-content; }
+/* R624（真窗定罪正本＝.tmpbuild/r624-disc.out.log・判别幕 noop）：这两颗 min-width:0 是**防波层**
+   不是真凶——「注同款规则翻绿」曾被误读成 CSS 定罪，判别幕证明⛔ 改任何规则、只再发一拍 resize
+   就回 240/238＝真凶住 dockview 渲染步（修码在 IdeShell 钳拍的补拍腿）。留防波的理由：welcome 的
+   min-content（308）与沙盒链都不⛔ 顶分栏 JS 宽（R592 `.ide-shell` grid auto 轨同族教训）。 */
+.ide-shell .dv-content-container { min-width: 0; }
 
 /* ── 欢迎页（Home 在 dockview 欢迎格里滚）＋ 源码只读格 ──────────────────────────────── */
 .vv-welcome { height: 100%; overflow: auto; background: var(--ide-editor); color: var(--ide-editor-fg); }
-.vv-welcome .home { width: 100%; max-width: 1080px; padding: 28px 36px 48px; container-type: inline-size; container-name: vv-home; }
+/* R624（定罪换代字据＝.tmpbuild/r624-disc.out.log）：本颗与 dv-content-container 那颗同为**防波层**
+   ——二分幕曾指它＝真凶（事后注它翻 240/238），判别幕证伪：载入态已有同款规则・卡死态原样・
+   ⛔ 改规则只补发一拍 resize 即归位＝真凶在 dockview 渲染步吃旧容器宽（修码＝IdeShell 钳拍补拍）。
+   min-width:0 的留义＝welcome 内容宽（min-content 308）永不⛔ 经 flex auto 顶进分栏；
+   溢出归 `.vv-welcome{overflow:auto}` 自滚；⛔ 动 grid 列宽（U7/U7b 三段让位算式照旧）。 */
+.vv-welcome .home { min-width: 0; width: 100%; max-width: 1080px; padding: 28px 36px 48px; container-type: inline-size; container-name: vv-home; }
 .vv-welcome .welcome-head { text-align: left; }
 .vv-welcome h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: 0.3px; color: var(--ide-editor-fg); }
 .vv-welcome .sub { color: var(--ide-editor-muted); margin-bottom: 28px; }

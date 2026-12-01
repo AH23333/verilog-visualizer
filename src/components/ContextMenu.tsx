@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { nextMenuIndex } from './menuKeys';
 import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';
 import { placeFloating, containingBlockSizeOf, type FloatBox } from './floatPlacement';
@@ -40,6 +41,7 @@ interface ContextMenuProps {
 
 export default function ContextMenu({ x, y, items, title, menuId, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(document.activeElement as HTMLElement | null);
   // R531·U13（16 号档 P3）：Esc 台账报到键——每颗开着的菜单一颗 useId（多菜单并存各报各的，
   // 谁在最顶〔最后报到〕谁收这颗 Esc；⛔ 共用一颗常量 id＝先开的菜单被后开的顶账）。
   const escId = useId();
@@ -87,7 +89,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
   useEffect(() => {
     const root = menuRef.current;
     if (!root) return;
-    const prev = document.activeElement as HTMLElement | null;
+    const prev = restoreFocusRef.current;
     const ae = document.activeElement as HTMLElement | null;
     if (!ae || !root.contains(ae)) {
       (root.querySelector('input') ?? root.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });   // R587：⛔ 让聚焦把宿主面板卷走（↑↓ 走菜单内部那臂照旧不加）
@@ -167,7 +169,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     focusTarget?.focus({ preventScroll: true });
   }, [x, y]);
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       data-context-menu=""
@@ -274,7 +276,8 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
           </button>
         );
       })}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

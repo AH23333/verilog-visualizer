@@ -24,6 +24,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeChildrenOf: vi.fn(async () => []),
   desktopInvoke: vi.fn(async () => undefined),
   desktopAgentAbort: vi.fn(async () => false),
+  desktopAgentRunState: vi.fn(async () => 'unknown'),
 }));
 vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
@@ -85,7 +86,7 @@ function userMsg(text: string): ThreadUserMessage {
 function startRun(
   text: string,
   signal: AbortSignal,
-  stop = createAgentStopController(),
+  stop = createAgentStopController({ supported: true }),
 ): AsyncGenerator<ChatModelRunResult, void> {
   const msg = userMsg(text);
   return agentAdapterRun({ messages: [msg], runConfig: {}, abortSignal: signal, context: {}, unstable_getMessage: () => msg }, stop);
@@ -165,7 +166,7 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
   it('⑤ 真运行中取消＝把当前 host.run 的 sessionId 原样交给停止桥；killed 才进入 stopped', async () => {
     collectMock.mockResolvedValue(undefined);
     ocAbortMock.mockResolvedValueOnce(true);
-    const stop = createAgentStopController();
+    const stop = createAgentStopController({ supported: true });
     const ctrl = new AbortController();
     const gen = startRun('stop me', ctrl.signal, stop);
     await nextFrame(gen);
@@ -181,7 +182,7 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
   it('⑥ false＝no-channel 未确认，不能把本地 cancelled 画成「已停止」', async () => {
     collectMock.mockResolvedValue(undefined);
     ocAbortMock.mockResolvedValueOnce(false);
-    const stop = createAgentStopController();
+    const stop = createAgentStopController({ supported: true });
     const ctrl = new AbortController();
     const gen = startRun('stop me', ctrl.signal, stop);
     await nextFrame(gen);
@@ -195,7 +196,7 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     vi.useFakeTimers();
     collectMock.mockResolvedValue(undefined);
     ocAbortMock.mockReturnValueOnce(new Promise<boolean>(() => {}));
-    const stop = createAgentStopController();
+    const stop = createAgentStopController({ supported: true });
     const ctrl = new AbortController();
     const gen = startRun('stop me', ctrl.signal, stop);
     await nextFrame(gen);
@@ -209,6 +210,27 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     await stop.stop();
     expect(ocAbortMock.mock.calls.map(([id]) => id)).toEqual([sid, sid]);
     expect(stop.getState().phase).toBe('stopped');
+  });
+
+  it('⑨ 确认停止时，已交付的待审批工具卡同对象收口，不留下“运行中…”僵尸', async () => {
+    collectMock.mockResolvedValue(undefined);
+    ocAbortMock.mockResolvedValueOnce(true);
+    const stop = createAgentStopController({ supported: true });
+    const ctrl = new AbortController();
+    const gen = startRun('stop approval', ctrl.signal, stop);
+    await nextFrame(gen);
+    const sid = sidOf(0);
+    pushAgentEvent({ sessionId: sid, type: 'tool_use', tool: 'circuits.editGraph', command: 'circuits.editGraph → sandbox.djs', toolCallId: 'edit' });
+    await nextFrame(gen);
+    pushAgentEvent({ sessionId: sid, type: 'approval', approvalId: 'abort-approval', tool: 'circuits.editGraph' });
+    const waiting = await nextFrame(gen);
+    const delivered = (waiting.content ?? []).find((p) => p.type === 'tool-call') as { isAwaitingApproval?: boolean; result?: unknown; isPreliminary?: boolean };
+    expect(delivered.isAwaitingApproval).toBe(true);
+    ctrl.abort();
+    expect((await gen.next()).done).toBe(true);
+    expect(delivered.isAwaitingApproval, 'killed 回执后审批等待状态解除').toBe(false);
+    expect(delivered.result, '无结果工具同对象补终态，已交付帧不再显示运行中').toEqual({ why: '这一轮在结果回来前就结束了。', incomplete: true });
+    expect(delivered.isPreliminary).toBe(false);
   });
 
   it('④ 不 abort 的正常轮：事件进块＋complete 收口（F1 前置检查只拦 aborted，⛔ 伤正常路）', async () => {
@@ -227,6 +249,25 @@ describe('agentAdapterRun：F1 取消竞态（15 号档甲·F1——采集窗内
     expect(fin.status?.type).toBe('complete');
     expect(fin.content).toEqual([{ type: 'text', text: 'hello' }]);
     expect(ocAbortMock, '正常轮不碰 agent_oc_abort').not.toHaveBeenCalled();
+  });
+
+  it('④b watchdog 提示按 text 契约并入助手正文，message-only 不冒充可见提示', async () => {
+    collectMock.mockResolvedValue(undefined);
+    const ctrl = new AbortController();
+    const gen = startRun('watchdog text contract', ctrl.signal);
+    await nextFrame(gen);
+    const sid = sidOf(0);
+    pushAgentEvent({ sessionId: sid, type: 'text', text: '这轮 120 秒没有进展（已请求中止）' });
+    const visible = await nextFrame(gen);
+    expect(visible.content, 'watchdog 文本事件必须进助手正文').toEqual([
+      { type: 'text', text: '这轮 120 秒没有进展（已请求中止）' },
+    ]);
+    pushAgentEvent({ sessionId: sid, type: 'text', message: 'R102_MESSAGE_ONLY' } as AgentEvent);
+    const unchanged = await nextFrame(gen);
+    expect(unchanged.content, 'message-only 不是 text 事件的正文契约').toEqual(visible.content);
+    pushAgentEvent({ sessionId: sid, type: 'done' });
+    const fin = await drainComplete(gen);
+    expect(fin.content).toEqual(visible.content);
   });
 
   it('⑧ 停止脸由共享回执状态驱动：cancelled 本身不再冒充已停止，未确认可重试', () => {

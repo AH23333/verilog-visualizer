@@ -40,6 +40,20 @@ function currentProvider(agent: AgentReadout | null): AgentProvider | undefined 
   return matched ?? getAgentProvider('custom');
 }
 
+function canPreserveApiKey(agent: AgentReadout | null, draft: AgentConnectionDraft): boolean {
+  if (!agent?.apiKeyPresent) return false;
+  const selectedProvider = getAgentProvider(draft.providerId);
+  if (!selectedProvider) return false;
+  const activeProvider = currentProvider(agent);
+  if (agent.backend !== selectedProvider.defaultBackend || activeProvider?.id !== selectedProvider.id) return false;
+  try {
+    return normalizeBaseUrl(agent.baseUrl ?? '', selectedProvider.id)
+      === normalizeBaseUrl(draft.baseUrl, selectedProvider.id);
+  } catch {
+    return false;
+  }
+}
+
 function draftFromAgent(agent: AgentReadout | null): AgentConnectionDraft {
   const provider = currentProvider(agent);
   const custom = agent?.backend === 'opencode' && !!agent.baseUrl && !provider;
@@ -73,15 +87,13 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
     void Promise.resolve().then(refresh).catch(() => {});
   }), [refresh]);
 
-  const selectedProvider = getAgentProvider(draft.providerId);
-  const apiKeyPresent = useMemo(() => {
-    if (!agent?.apiKeyPresent || !selectedProvider) return false;
-    const activeProvider = currentProvider(agent);
-    return agent.backend === selectedProvider.defaultBackend && activeProvider?.id === selectedProvider.id;
-  }, [agent?.apiKeyPresent, agent?.backend, agent?.baseUrl, selectedProvider]);
+  const apiKeyPresent = useMemo(
+    () => canPreserveApiKey(agent, draft),
+    [agent?.apiKeyPresent, agent?.backend, agent?.baseUrl, draft.providerId, draft.baseUrl],
+  );
 
   const resolveDraft = useCallback((value: AgentConnectionDraft) => {
-    if (value.apiKey === null && !apiKeyPresent) throw new Error(t('请先填写 API key'));
+    if (value.apiKey === null && !canPreserveApiKey(agent, value)) throw new Error(t('请先填写 API key'));
     if (value.apiKey === '') throw new Error(t('请先填写 API key'));
     try {
       return resolveAgentProviderConfig({
@@ -93,7 +105,7 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
     } catch (error) {
       throw new Error(validationMessage(error));
     }
-  }, [apiKeyPresent]);
+  }, [agent]);
 
   const test = useCallback(async (value: AgentConnectionDraft): Promise<string> => {
     const resolved = resolveDraft(value);
@@ -104,7 +116,7 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
 
   const save = useCallback(async (value: AgentConnectionDraft): Promise<string> => {
     let resolved: ReturnType<typeof resolveAgentProviderConfig>;
-    if (value.apiKey === null && !apiKeyPresent) throw new Error(t('请先填写 API key'));
+    if (value.apiKey === null && !canPreserveApiKey(agent, value)) throw new Error(t('请先填写 API key'));
     try {
       resolved = resolveAgentProviderConfig({
         providerId: value.providerId,
@@ -119,7 +131,7 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
     await refresh();
     setDraft((current) => ({ ...current, apiKey: null }));
     return t('已保存并启用（下一轮生效）');
-  }, [apiKeyPresent, refresh]);
+  }, [agent, refresh]);
 
   return { draft, setDraft, apiKeyPresent, providers: CONNECTION_PROVIDERS, test, save };
 }

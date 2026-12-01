@@ -13,7 +13,7 @@ vi.mock('../../src/lib/host/approvalClient', () => ({
 }));
 
 import { AgentToolCard } from '../../src/app/AgentToolCard';
-import { applyChatToolEvent, settlePendingChatTools, type Msg } from '../../src/canvas/ChatPanel';
+import { applyChatApproval, applyChatInlineApproval, applyChatToolEvent, settleApprovalMessage, settlePendingChatTools, type Msg } from '../../src/canvas/ChatPanel';
 import type { AgentEvent } from '../../src/lib/host/agentHost';
 
 const event = (value: Partial<AgentEvent> & Pick<AgentEvent, 'type'>): AgentEvent => ({ sessionId: 's', ...value });
@@ -31,6 +31,133 @@ describe('Agent 消息流：工具卡默认紧凑', () => {
     expect(html).toContain('已完成');
     expect(html).not.toContain('FULL-OUTPUT-MUST-NOT-RENDER');
     expect(html).not.toContain('data-workbench-ai-tool-detail');
+  });
+});
+
+describe('Agent 工具卡：MCP 门面折叠标题显示真实子工具（#121）', () => {
+  it.each(['tools_call', 'verilog-visualizer_tools_call'])('%s 用内层工具名作标题、只把实参留在摘要，data 属性保留门面名', (toolName) => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName,
+      args: { command: 'graph.drc →   --json  ' },
+      result: { stdout: 'graph-ok', exitCode: 0 },
+    }));
+    expect(html).toContain(`data-workbench-ai-tool="${toolName}"`);
+    expect(html).toContain('title="graph.drc">graph.drc</span>');
+    expect(html).toContain('title="--json">--json</span>');
+    expect(html).not.toContain(`title="${toolName}"`);
+    expect(html).not.toContain('graph.drc →');
+  });
+
+  it('内层工具名沿用 toolLabel 本地化', () => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'verilog-visualizer_tools_call',
+      args: { command: 'read → top.v' },
+      result: { stdout: 'ok', exitCode: 0 },
+    }));
+    expect(html).toContain('title="读取文件">读取文件</span>');
+    expect(html).toContain('title="top.v">top.v</span>');
+    expect(html).not.toContain('title="read"');
+  });
+
+  it.each(['host.copyToSandbox', 'sys.listTools', 'sim.reset'])('%s 无关键实参时仍用内层工具名作标题', (command) => {
+    const toolName = 'verilog-visualizer_tools_call';
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName,
+      args: { command },
+      result: { stdout: 'ok', exitCode: 0 },
+    }));
+    expect(html).toContain(`data-workbench-ai-tool="${toolName}"`);
+    expect(html).toContain(`title="${command}">${command}</span>`);
+    expect(html).not.toContain(`title="${toolName}"`);
+  });
+
+  it.each([
+    ['内层工具名为空', '   → --json'],
+    ['不是工具名形状', 'not a tool name'],
+  ])('%s 时保持原门面标题与摘要', (_case, command) => {
+    const toolName = 'verilog-visualizer_tools_call';
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName,
+      args: { command },
+      result: { stdout: 'ok', exitCode: 0 },
+    }));
+    expect(html).toContain(`title="${toolName}">${toolName}</span>`);
+    expect(html).toContain(`title="${command}">${command}</span>`);
+  });
+
+  it('非 tools_call 门面不拆解命令摘要', () => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'compile.compileAndShow',
+      args: { command: 'graph.drc → --json' },
+      result: { via: 'path' },
+    }));
+    expect(html).toContain('title="compile.compileAndShow">compile.compileAndShow</span>');
+    expect(html).toContain('title="graph.drc → --json">graph.drc → --json</span>');
+  });
+});
+
+describe('Agent 工具卡：审批中的真状态', () => {
+  it('已有结果但审批未应答时显示待审批，不谎称已完成或失败', () => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'circuits.editGraph',
+      args: { path: 'counter4/counter4_sandbox.djs' },
+      result: { stdout: 'approval requested', exitCode: 1 },
+      isAwaitingApproval: true,
+    }));
+    expect(html).toContain('data-workbench-ai-tool-state="waiting-approval"');
+    expect(html).toContain('待审批');
+    expect(html).not.toContain('已完成');
+    expect(html).not.toContain('失败');
+  });
+});
+
+describe('Agent 工具卡：只开画布不谎称编译完成', () => {
+  it('compile.compileAndShow 的成功回包显示已打开编译画布，不显示笼统已完成', () => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'compile.compileAndShow',
+      args: { command: 'compile.compileAndShow → p117-soak/bitmix.v' },
+      result: { via: 'path' },
+    }));
+    expect(html).toContain('data-workbench-ai-tool-state="done"');
+    expect(html).toContain('已打开编译画布');
+    expect(html).not.toContain('已完成');
+  });
+
+  it('MCP 门面卡按 via:path 回包语义显示已打开编译画布', () => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'verilog-visualizer_tools_call',
+      args: { command: 'compile.compileAndShow → p117-soak/bitmix.v' },
+      result: { stdout: '{"via":"path"}', stderr: '', exitCode: 0 },
+    }));
+    expect(html).toContain('已打开编译画布');
+    expect(html).not.toContain('已完成');
+  });
+
+  it.each([
+    ['运行中', { isPreliminary: true }, '运行中…'],
+    ['失败', { result: { via: 'path', exitCode: 1 } }, '失败'],
+    ['待审批', { result: { via: 'path', exitCode: 0 }, isAwaitingApproval: true }, '待审批'],
+  ])('%s 状态优先于已打开编译画布', (_name, extra, expected) => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'compile.compileAndShow',
+      args: { command: 'compile.compileAndShow → top.v' },
+      ...extra,
+    }));
+    expect(html).toContain(expected);
+    expect(html).not.toContain('已打开编译画布');
+  });
+});
+
+describe('Agent 工具卡：轮终未回结果不谎称已完成', () => {
+  it('incomplete 结果渲染未完成状态', () => {
+    const html = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'shell',
+      args: { command: 'make' },
+      result: { why: '这一轮在结果回来前就结束了。', incomplete: true },
+    }));
+    expect(html).toContain('data-workbench-ai-tool-state="incomplete"');
+    expect(html).toContain('未完成');
+    expect(html).not.toContain('已完成');
   });
 });
 
@@ -89,11 +216,30 @@ describe('Agent 消息流：ChatPanel 工具事件配对', () => {
     expect(done[0]).toMatchObject({ toolName: 'file_edit', path: 'top.v', pending: false, result: { old: 'old', content: 'new' } });
   });
 
+  it('审批只挂到本轮对应工具；结算后解除，且不会被轮终收口吞成已完成', () => {
+    let log = applyChatToolEvent([], event({ type: 'tool_use', tool: 'verilog-visualizer_tools_call', command: 'circuits.editGraph → counter4/counter4_sandbox.djs', toolCallId: 'c1' }));
+    log = applyChatToolEvent(log, event({ type: 'shell', command: 'circuits.editGraph → counter4/counter4_sandbox.djs', stdout: 'approval requested', exitCode: 1, toolCallId: 'c1' }));
+    log = applyChatApproval(log, event({ type: 'approval', approvalId: 'a1', tool: 'circuits.editGraph' }));
+    expect(log[0]).toMatchObject({ toolCallId: 'c1', isAwaitingApproval: true, approvalId: 'oc-a1', pending: false });
+    expect(settlePendingChatTools(log)[0]?.isAwaitingApproval, '审批还在等时不能折成完成卡').toBe(true);
+    const settled = settleApprovalMessage(log, { approvalId: 'oc-a1', response: 'once' });
+    expect(settled[0]).toMatchObject({ toolCallId: 'c1', isAwaitingApproval: false, approvalId: 'oc-a1' });
+  });
+
+  it('MCP 宿主审批用原始 id 配对，不套 OpenCode 的 oc- 前缀', () => {
+    let log = applyChatToolEvent([], event({ type: 'tool_use', tool: 'verilog-visualizer_tools_call', command: 'circuits.undoEdit → counter4/counter4_sandbox.djs', toolCallId: 'u1' }));
+    log = applyChatToolEvent(log, event({ type: 'shell', command: 'circuits.undoEdit → counter4/counter4_sandbox.djs', stdout: 'approval requested', exitCode: 1, toolCallId: 'u1' }));
+    log = applyChatInlineApproval(log, 'mcp-undo', 'circuits.undoEdit');
+    expect(log[0]).toMatchObject({ toolCallId: 'u1', isAwaitingApproval: true, approvalId: 'mcp-undo' });
+    expect(settleApprovalMessage(log, { approvalId: 'mcp-undo', response: 'allow' })[0]?.isAwaitingApproval).toBe(false);
+  });
+
   it('轮终无结果的在途卡就地收口，不再永远运行中', () => {
     const log: Msg[] = [{ role: 'agent', kind: 'tool', text: '', toolName: 'bash', pending: true }];
     const done = settlePendingChatTools(log);
     expect(done[0].pending).toBe(false);
     expect(done[0].result?.why).toBe('这一轮在结果回来前就结束了。');
+    expect(done[0].result?.incomplete).toBe(true);
     expect(log[0].pending).toBe(true);
   });
 });
@@ -101,9 +247,9 @@ describe('Agent 消息流：ChatPanel 工具事件配对', () => {
 /**
  * R579 口径备忘（真窗量工具卡面实锤）：MCP 桥把桌面工具面收成三颗门面工具，流里那颗工具的
  * toolName 恒是 `verilog-visualizer_tools_call`，而同一轮审批卡念的是 `fs.writeTextFile`——
- * 这件事的**唯一主人是 sidecar 的 summarizeToolInput**（事件的 `command` 字段在那里换成
- * 「内层真名 → 关键实参」；钉在 tests/unit/opencodeBridge.test.ts）。卡面⛔ 再解一遍套娃：
- * 两处各解一次＝早晚分家（#139 两份名册同款教训）。卡面只保证窄栏里念得出、裁不掉（见上面两颗去重钉）。
+ * 事件的 `command` 字段由 sidecar 的 summarizeToolInput 换成「内层真名 → 关键实参」（钉在
+ * tests/unit/opencodeBridge.test.ts）。卡面只消费这层展示：折叠标题用 toolLabel(inner)，摘要留实参；
+ * data 属性与展开区仍保留原始门面名／command（#121）。
  */
 
 /**

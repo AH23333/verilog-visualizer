@@ -21,7 +21,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
 
 import {
   claimApprovalSurface, dismissInlineApproval, getApprovalSurfaceSnapshot, getInlineApprovalSnapshot,
-  onApprovalSettled, presentApprovalCard, replyInlineApproval, type ApprovalReplySettle,
+  installApprovalDock, onApprovalSettled, presentApprovalCard, replyInlineApproval, type ApprovalReplySettle,
 } from '../../src/lib/host/approvalClient';
 
 const read = (p: string): string => {
@@ -31,7 +31,7 @@ const read = (p: string): string => {
 };
 
 const card = (id: string, onReply: (value: string, settle: ApprovalReplySettle) => void = () => {}) => ({
-  id, title: '测试审批', detail: '测试正文', buttons: [{ value: 'allow', label: '允许', primary: true }], onReply,
+  id, tool: 'test.tool', title: '测试审批', detail: '测试正文', buttons: [{ value: 'allow', label: '允许', primary: true }], onReply,
 });
 
 const idsOf = (prefix: string): string[] => getInlineApprovalSnapshot()
@@ -87,6 +87,38 @@ describe('① 会话内审批 store：去重、防重点、结算与失败脸', 
     replyInlineApproval(ids[1], 'allow');
     expect(idsOf('inline-many-')).toEqual([ids[0], ids[2]]);
     for (const id of ids) dismissInlineApproval(id);
+  });
+});
+
+describe('①b 宿主超时/abort 结算广播：摘卡、广播、重投不复活', () => {
+  it('同 id 结算先于去重闸；pending 与失败脸都被摘掉，重投不复活', () => {
+    class FakeWindow extends EventTarget {}
+    (globalThis as { window?: unknown }).window = new FakeWindow();
+    installApprovalDock();
+    const push = (event: Record<string, unknown>): void => {
+      (globalThis as { window: EventTarget }).window.dispatchEvent(new MessageEvent('message', {
+        data: { vvh: 'push', op: 'approval', event },
+      }));
+    };
+    const settled: { approvalId: string; response: string }[] = [];
+    const off = onApprovalSettled((info) => { settled.push(info); });
+    const id = 'host-timeout-card';
+    push({ approvalId: id, tool: 'fs.delete', facts: { kind: 'delete', target: 'x.v' } });
+    expect(idsOf(id)).toEqual([id]);
+    push({ approvalId: id, response: 'deny' });
+    expect(idsOf(id)).toEqual([]);
+    expect(settled).toEqual([{ approvalId: id, response: 'deny' }]);
+    push({ approvalId: id, tool: 'fs.delete', facts: { kind: 'delete', target: 'x.v' } });
+    expect(idsOf(id)).toEqual([]);
+
+    const failedId = 'host-settle-error-card';
+    presentApprovalCard(card(failedId, (_value, settle) => settle.fail(Object.assign(new Error('桥死'), { code: 'HANDLER_ERROR' }))));
+    replyInlineApproval(failedId, 'allow');
+    expect(getInlineApprovalSnapshot().find((record) => record.opts.id === failedId)?.phase).toBe('error');
+    push({ approvalId: failedId, response: 'allow' });
+    expect(idsOf(failedId)).toEqual([]);
+    expect(settled.at(-1)).toEqual({ approvalId: failedId, response: 'allow' });
+    off();
   });
 });
 

@@ -87,6 +87,33 @@ describe('B73 ③：接线源码钉', () => {
   });
 });
 
+// R624（UX4-240/193 双红・台架幕 r624-status 定罪）：状态栏窄档让位序＋左簇 flex 化。
+// 罪证：527 档右簇全载越条右缘（problems 钮 104px 只剩 35px・中心在屏外＝红线读数不可点）；
+// 左簇整行 nowrap ellipsis 把 problems 钮一起顶出 clip。修码＝@media 逐档收低优先件
+// （⛔ 铃与问题计数永不收）＋左簇 span 单独可缩。本钉＝让位序字面（改档先改真窗幕再动钉）。
+describe('R624 状态栏窄档让位', () => {
+  const css = readFile('src/app/ide.css').replace(/\r\n/g, '\n');
+  it('左簇 flex 化：长路径 ellipsis 只吃自己，problems 钮 flex:none 永驻', () => {
+    expect(css).toContain('.ide-status-left { min-width: 0; display: flex; align-items: center; overflow: hidden; }');
+    expect(css).toContain('.ide-status-left > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }');
+    expect(css).toContain('.ide-status-left > .ide-status-item { flex: none; }');
+  });
+  it('让位序在册（900/780/700/640/560 五档・⛔ 铃与问题计数出现在收起名单）', () => {
+    for (const [w, attr] of [[900, 'encoding'], [780, 'eol'], [700, 'tabsize'], [640, 'language'], [560, 'cursor']] as const) {
+      expect(css, `${w}px 档收 ${attr}`).toContain(`@media (max-width: ${w}px) { .ide-status-item[data-workbench-status-${attr}] { display: none; } }`);
+    }
+    expect(css, '560 档问题钮图标让位（计数文本留守）').toContain('.ide-status-item[data-workbench-status-problems] .codicon { display: none; }');
+    for (const never of ['bell', 'problems']) {
+      expect(css, `${never}＝信息红线⛔ 被 media 收起`).not.toMatch(new RegExp(`max-width[^)]*\\) \\{[^}]*status-${never}\\] \\{ display: none`));
+    }
+  });
+  it('oracle C 面＝ellipsis 截尾豁免・裸 hidden clip 仍报（⛔ 放水回潮）', () => {
+    const oracle = readFile('tests/_sweepOracle.cjs');
+    expect(oracle).toContain("c.textOverflow.indexOf('ellipsis')");
+    expect(oracle).toMatch(/if \(\/auto\|scroll\/\.test\(c\.overflowX \+ ' ' \+ c\.overflow\)\) \{ scroll = true; break; \} if \(c\.textOverflow/);
+  });
+});
+
 function readFile(p: string): string {
   const f = join(__dirname, '..', '..', p);
   expect(existsSync(f), `文件缺席：${p}`).toBe(true);

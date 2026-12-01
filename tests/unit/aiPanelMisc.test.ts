@@ -23,6 +23,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeChildrenOf: vi.fn(async () => []),
   desktopInvoke: vi.fn(async () => undefined),
   desktopAgentAbort: vi.fn(async () => false),
+  desktopAgentRunState: vi.fn(async () => 'unknown'),
 }));
 vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
@@ -68,6 +69,9 @@ vi.mock('../../src/app/agentContext', () => ({
 // node 环境没有 window：手装一颗（getAgentHost 问 acquireVsCodeApi 在不在）。
 class FakeWindow extends EventTarget {
   acquireVsCodeApi(): unknown { return {}; }
+  // R622 停闸（useAgentStop.track→supported）读 __TAURI__ 判壳内核可用——本族演壳内宿主，
+  // 垫上（同 chatReviewFace 先例：⛔ 为测试便利改产品判据）。缺这颗＝整轮提前静默收场。
+  __TAURI__ = { core: { invoke: () => Promise.resolve(undefined) } };
 }
 (globalThis as { window?: unknown }).window = new FakeWindow();
 
@@ -441,7 +445,8 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
 
   it('F9⑦ AIPanel 接线：订阅＋指路线按 oc- 命名空间入账＋两处退订（abort 支与收口支各一）', () => {
     expect(aiCode).toContain('const offApprovalSettled = onApprovalSettled(');
-    expect(aiCode).toContain("approvalLines.set('oc-' + e.approvalId,");
+    expect(aiCode).toContain("const approvalId = 'oc-' + e.approvalId;");
+    expect(aiCode).toContain('approvalLines.set(approvalId, { index: parts.length - 1, title: e.title ?? e.tool ?? \'\', approvalId });');
     expect((aiCode.match(/offApprovalSettled\(\);/g) ?? []).length, '退订两处＝每条收场路都摘订阅').toBe(2);
   });
 
@@ -469,7 +474,7 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     expect(aiCode).toContain('const blocked = running || !canSend || approvals.length > 0 || busy || list.threads.length === 0;');
   });
 
-  it('会话改名与搜索：标题/正文结果可选中，改名表单用 Enter/Escape，320px 弹层锚在切换器内', () => {
+  it('会话改名与搜索：标题/正文结果可选中，改名表单用 Enter/Escape，弹层在 portal 包装内定位', () => {
     expect(aiCode).toContain('aiThreadStorage.renameThread(id, title)');
     expect(aiCode).toContain('aiThreadStorage.searchThreads(query)');
     expect(aiCode).toContain('data-workbench-ai-thread-search=""');
@@ -482,8 +487,9 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     expect(aiCode).toContain("t('重命名会话')");
     expect(aiCode).toContain("onSubmit={(e) => { e.preventDefault(); void submitRename(); }}");
     expect(aiCode).toContain("if (event.key !== 'Escape' || busy) return;");
-    expect(aiCode).toContain("onClick={() => { onSelect(meta.id); setPanel(null); }}");
-    expect(aiCode).toContain("position: 'absolute', top: 30, right: 0, width: 280, maxWidth: 'calc(100vw - 24px)'");
+    // R622 随动：setPanel(null) 换代 closePanel()（收口统一封装＝面板关＋表单复位一颗不落）。
+    expect(aiCode).toContain("onClick={() => { onSelect(meta.id); closePanel(); }}");
+    expect(aiCode).toContain("position: 'relative', width: 280, maxWidth: 'calc(100vw - 24px)'");
     for (const key of ['搜索会话', '搜索会话标题或消息', '没有匹配的会话', '重命名会话', '会话重命名失败：工程根尚未就绪。', '会话已重命名为 {title}。']) {
       expect(en.includes(`'${key}':`), `en.ts 在册：${key}`).toBe(true);
     }

@@ -69,9 +69,9 @@
 //      浮层菜单项（菜单项无稳定 CSS：分隔线也是 DIV、第 N 颗随 i18n 与 disabled 漂移）——无命中／多颗
 //      命中／disabled／中心交给别人 四种一律**抛错**，⛔ 合成 `el.click()`（那证不了指针真打得到）。
 //      两形都吃 `read`（点完立刻现读一段表达式）。
-//  10) **R587 补（真迷惑过一次）**：`solo --keep` 之后 host/exe 留着，而它**继承**了 `Start-Process
-//      -RedirectStandardOutput` 的句柄 ⇒ `-Wait`（以及工具的前台等待）**永远等不到尾**——看着像卡死，
-//      其实剧本早跑完。判卡⛔ 猜，先看 log 的 `LastWriteTime` 与尾行（`"solo": true`／`"keep": true`），
+//  10) **R587 补（真迷惑过一次）**：`solo --keep` 曾因 owned host 的进程句柄与继承输出句柄让
+//      `-Wait` 一直等不到尾；现在剧本结束后对 owned host `unref()`，命令正常退出、窗口留给
+//      外层取证。判卡⛔ 猜，先看 log 的 `LastWriteTime` 与尾行（`"solo": true`／`"keep": true`），
 //      或直接不带 `--keep`／`-PassThru`＋`WaitForExit(ms)` 有界等。另：本机 `pwsh` 只有 shim 无 exe ⇒
 //      `Start-Process pwsh` 静默不起，长跑链改用工具的 `run_in_background`。
 //  11) **R587 补（探针两处真自伤）**：① ⛔ 把探针 JS 塞进剧本 JSON 字面量——一处括号错＝**整层探针静默
@@ -99,6 +99,7 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 const { clickSelector, clickText, rightClickSelector } = require('./_liveUi.cjs');
+const { waitForNativeWebViewGeometry, restoreNormalWindow, setNormalWindowBounds } = require('./_nativeWindow.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXE = path.join(ROOT, 'src-tauri', 'target', 'debug', 'verilog-visualizer.exe');
@@ -115,7 +116,7 @@ const SEL = {
   panel: '[data-workbench-ai-panel]',
   backend: '[data-workbench-ai-backend]',
   permission: '[data-workbench-ai-permission]',
-  model: '[data-workbench-ai-model]',
+  model: '[data-workbench-ai-model-picker], [data-workbench-ai-model]',
   status: '[data-workbench-ai-status]',
   input: '[data-workbench-ai-panel] textarea',
   send: '[data-workbench-ai-panel] button:has(.codicon-send)',
@@ -142,7 +143,7 @@ const SENSITIVE_KEY = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|s
 function redactLog(value) {
   return String(value ?? '')
     .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[redacted]')
-    .replace(/\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|github_pat_[A-Za-z0-9_]{8,}|AKIA[0-9A-Z]{12,})\b/g, '[redacted]')
+    .replace(/\b(?:sk-[A-Za-z0-9._~+/=-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|github_pat_[A-Za-z0-9_]{8,}|AKIA[0-9A-Z]{12,})\b/g, '[redacted]')
     .replace(/\b(https?:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1[redacted]@')
     .replace(/"((?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|credential|authorization))"\s*:\s*"[^"]*"/gi, '"$1":"[redacted]"')
     .replace(/\b((?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|credential|authorization)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1[redacted]');
@@ -373,7 +374,7 @@ async function pressKey(browser, key, code, vk, modifiers = 0) {
 // 而模型菜单那颗项**不是 button**（`menu.querySelectorAll('button')` 交空），只能靠真按键判。
 // 在册键名（⛔ 加一整张键盘表，只放本轮要用的这几颗）：
 const KEY_CODES = {
-  Tab: ['Tab', 9], Enter: ['Enter', 13], Escape: ['Escape', 27], Backspace: ['Backspace', 8],
+  Tab: ['Tab', 9], Enter: ['Enter', 13], Escape: ['Escape', 27], Backspace: ['Backspace', 8], Home: ['Home', 36],
   ArrowDown: ['ArrowDown', 40], ArrowUp: ['ArrowUp', 38], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
   Space: [' ', 32], F6: ['F6', 117],
   F4: ['F4', 115],   // R613：SearchView 命中步进键（onListKey 认 F4/Shift+F4——16 号档 P3 在册导航）
@@ -402,10 +403,17 @@ async function tabWalk(browser, times) {
   return chain;
 }
 
-async function waitIdle(browser, timeout = 240000) {
+async function waitIdle(browser, timeout = 240000, minAssistant = 0) {
+  let previous = '';
   return waitFor('本轮收尾', async () => {
     const state = await browser.evalExpr(READ_EXPR);
-    return !state.busy && (state.stopped || state.composer.present) ? state : null;
+    const running = (state.tools || []).some((tool) => tool.state === 'running');
+    const ok = !state.busy && !running && state.messages.assistant >= minAssistant && (state.stopped || state.composer.present);
+    if (!ok) { previous = ''; return null; }
+    const signature = JSON.stringify({ busy: state.busy, stopped: state.stopped, assistant: state.messages.assistant, tools: state.tools.map((t) => [t.name, t.state]) });
+    if (signature === previous) return state;
+    previous = signature;
+    return null;
   }, timeout, 700);
 }
 
@@ -434,15 +442,27 @@ async function hostMode(argv) {
   for (const key of ['SystemRoot', 'SYSTEMROOT', 'WINDIR', 'PATH', 'PATHEXT', 'ComSpec', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP']) {
     if (process.env[key] !== undefined) env[key] = process.env[key];
   }
+  const opencodeHome = path.join(work, 'opencode-home');
+  const tempHome = path.join(work, 'tmp');
+  fs.mkdirSync(tempHome, { recursive: true });
   Object.assign(env, {
     WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${cdpPort} --proxy-server=127.0.0.1:${proxyPort} --proxy-bypass-list=<-loopback>`,
     VV_OPENCODE_BIN: OC_BIN,
     VV_NODE: process.execPath,
     VV_MCP_NONCE: runId.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40),
+    TEMP: tempHome,
+    TMP: tempHome,
+    XDG_CONFIG_HOME: path.join(opencodeHome, 'config'),
+    XDG_DATA_HOME: path.join(opencodeHome, 'data'),
+    XDG_CACHE_HOME: path.join(opencodeHome, 'cache'),
+    XDG_STATE_HOME: path.join(opencodeHome, 'state'),
+    OPENCODE_TEST_HOME: opencodeHome,
+    OPENCODE_TEST_MANAGED_CONFIG_DIR: path.join(opencodeHome, 'managed'),
+    OPENCODE_DISABLE_PROJECT_CONFIG: '1',
   });
   // 排障通道：VV_OC_DEBUG 由调用方显式带上（sidecar 原始事件与坏帧进 stderr＝进 app-stdio.log）。
-  for (const dbg of ['VV_OC_DEBUG', 'VV_OPENCODE_MODEL', 'OPENCODE_TEST_HOME']) {
+  for (const dbg of ['VV_OC_DEBUG', 'VV_OPENCODE_MODEL']) {
     if (process.env[dbg]) env[dbg] = process.env[dbg];
   }
   const proc = spawn(EXE, [], { cwd: projectRoot, env, stdio: ['ignore', appOut, appOut], windowsHide: false });
@@ -488,6 +508,7 @@ async function hostMode(argv) {
       } catch { /* 记录器不打断主链 */ }
     });
     await waitFor('工作台活动栏', () => browser.evalExpr('!!document.querySelector("[data-workbench-toggle-search]")'), 120000, 800);
+    await waitForNativeWebViewGeometry({ send: (method, params) => browser.send(method, params), evalExpr: (expression) => browser.evalExpr(expression), waitFor, sleep }, 'P101 启动原生/WebView 几何同步');
     if (!await browser.evalExpr(`!!document.querySelector(${JSON.stringify(SEL.panel)})`)) {
       await realClick(browser, SEL.aux, 40000).catch(() => {});
     }
@@ -576,7 +597,7 @@ async function up(argv, { owned = false } = {}) {
         const state = await browser.evalExpr(READ_EXPR);
         out({ up: true, hostPid, cdpPort: live.cdpPort, work: live.work, status, ui: { backend: state.backend, modelText: state.modelText, busy: state.busy, panelVisible: state.panelVisible, tools: state.tools.length, canvases: state.canvases.map((c) => ({ elements: c.elements, links: c.links })) } });
         browser.ws.close();
-        return;
+        return child;
       }
     }
     await sleep(1000);
@@ -602,14 +623,16 @@ async function solo(argv) {
   if (!fs.existsSync(file)) throw new Error(`solo 缺剧本：${file}`);
   const rest = argv.filter((a, i) => a !== '--script' && argv[i - 1] !== '--script');
   const t0 = Date.now();
-  await up(rest, { owned: true });
+  const hostChild = await up(rest, { owned: true });
   try {
     await runScript([script]);
   } finally {
     out({ solo: true, script: file, elapsedMs: Date.now() - t0 });
     // R581：--keep＝收尾不 down（down 会连工作目录一起删＝日志现场二次归零），留给下一发读档。
-    if (argv.includes('--keep')) out({ keep: true, note: '工作目录与 host/exe 保留，读完记得 down' });
-    else await down();
+    if (argv.includes('--keep')) {
+      hostChild.unref();
+      out({ keep: true, hostPid: hostChild.pid, note: '工作目录与 host/exe 保留，读完记得 down' });
+    } else await down();
   }
 }
 
@@ -669,7 +692,7 @@ async function turn(argv) {
     const s = await browser.evalExpr(READ_EXPR);
     return s.busy || s.tools.length > before.tools.length || s.approvals.length > 0 ? s : null;
   }, 90000, 400).catch(() => null);
-  const finished = started ? await waitIdle(browser, timeout).catch((error) => ({ timeout: clip(error.message, 200) })) : null;
+  const finished = started ? await waitIdle(browser, timeout, before.messages.assistant + 1).catch((error) => ({ timeout: clip(error.message, 200) })) : null;
   const final = finished && !finished.timeout ? finished : await browser.evalExpr(READ_EXPR);
   out({
     sentAt: new Date(sentAt).toISOString(), elapsedMs: Date.now() - sentAt,
@@ -693,10 +716,11 @@ async function runScript(argv) {
     else args.push(step.text);
     if (step.timeout) args.push('--timeout', String(step.timeout));
     const t0 = Date.now();
+    let browser = null;
     try {
       // 复用 turn 的连线：直接读文本再走同一套真输入。
       const text = step.file ? fs.readFileSync(path.resolve(ROOT, step.file), 'utf8').trim() : step.text;
-      const { browser } = await connect();
+      ({ browser } = await connect());
       // R577 剧本步三形：click＝真点一颗选择器；approve＝等浮现的审批浮卡再真点它那颗钮；
       // 其余＝发消息走一轮。审批这一支是闭环压测的必需段（⛔ 调内部放行入口，那量的不是用户路径）。
       if (step.sleep) {
@@ -744,13 +768,18 @@ async function runScript(argv) {
             canScroll: cb ? cb.scrollWidth - cb.clientWidth : -1 }; })()`;
         let merr = null;
         let tried = [];
+        let nativeSurface = null;
         const before = await browser.evalExpr(`({ iw: innerWidth, ih: innerHeight })`);
         const want = String(step.metrics).trim();
         // ⚠ 条件⛔ 写成 `!Number(step.metrics)`——'1180x760' 转 NaN 为假 ⇒ 反走 clear 分支，R589 第一发
         // 就是这么"量到了 1920×1199"还全绿（`via:[]` 现场）。按字面分形状，不靠 Number 猜。
         try {
-          if (want === '0' || want === 'clear') await browser.send('Emulation.clearDeviceMetricsOverride', {});
-          else {
+          if (want === '0' || want === 'clear') {
+            await browser.send('Emulation.clearDeviceMetricsOverride', {});
+            tried.push('Emulation.clearDeviceMetricsOverride');
+            await sleep(500);
+            nativeSurface = (await waitForNativeWebViewGeometry({ send: (method, params) => browser.send(method, params), evalExpr: (expression) => browser.evalExpr(expression), waitFor, sleep }, `${step.label} 还原原生/WebView 几何`)).surface;
+          } else {
             const [mw, mh] = want.split('x').map((n) => Number(n));
             if (!mw || !mh) throw new Error(`metrics 形状应为 '<W>x<H>' 或 0，收到 ${step.metrics}`);
             // 第一腿：视口覆写。⚠ WebView2 实测**吃了调用不改 innerWidth**（R589 第一发：请求 1180×760，
@@ -760,24 +789,26 @@ async function runScript(argv) {
             await sleep(500);
             const mid = await browser.evalExpr(`({ iw: innerWidth, ih: innerHeight })`);
             if (Math.abs(mid.iw - mw) > 8) {
-              // 第二腿：真改窗框（Browser 域，page session 上可转）。窗框含边框 ⇒ 目标＝客户区，
-              // 边框差按 before 的实测差补（⛔ 猜一个固定值）。
-              const wt = await browser.send('Browser.getWindowForTarget', {});
-              const dw = mw - mid.iw;
-              const dh = mh - mid.ih;
-              await browser.send('Browser.setWindowBounds', {
-                windowId: wt.windowId,
-                bounds: { left: wt.bounds.left, top: wt.bounds.top, width: Math.max(640, wt.bounds.width + dw), height: Math.max(480, wt.bounds.height + dh) },
-              });
-              tried.push('Browser.setWindowBounds');
-              await sleep(900);
+              // 第二腿：先清视口模拟、用 Tauri 命令退出全屏/最大化，再动普通窗框。
+              // ⛔ 直接在最大化窗上 setWindowBounds：那会把原生窗留在全屏而 WebView 缩成左上角。
+              await browser.send('Emulation.clearDeviceMetricsOverride', {});
+              tried.push('Emulation.clearDeviceMetricsOverride');
+              await sleep(300);
+              const nativeWindow = { send: (method, params) => browser.send(method, params), evalExpr: (expression) => browser.evalExpr(expression), waitFor, sleep };
+              await restoreNormalWindow(nativeWindow, `${step.label} 真窗`);
+              const framed = await setNormalWindowBounds(nativeWindow, {
+                width: Math.max(640, mw), height: Math.max(480, mh),
+              }, `${step.label} ${mw}×${mh}`);
+              nativeSurface = framed.surface;
+              tried.push('_nativeWindow.setNormalWindowBounds');
+              await sleep(500);
             }
             step.__want = [mw, mh];
           }
         } catch (e) { merr = String(e && e.message || e); }
         await sleep(step.settle || 700);
         const view = merr ? null : await browser.evalExpr(VIEW_EXPR);
-        results.push({ label: step.label, kind: 'metrics', metrics: step.metrics, error: merr, via: tried, before, view });
+        results.push({ label: step.label, kind: 'metrics', metrics: step.metrics, error: merr, via: tried, before, view, nativeSurface });
         console.log(JSON.stringify(sanitizeValue(results.at(-1))));
         if (merr) throw new Error(`视口尺没落地（${step.label}）：${merr}——⛔ 拿没量的形当量过`);
         if (step.__want && view) {
@@ -801,6 +832,53 @@ async function runScript(argv) {
         const chain = await tabWalk(browser, Number(step.tabwalk));
         browser.ws.close();
         results.push({ label: step.label, kind: 'tabwalk', chain, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.config) {
+        browser.ws.close();
+        const args = [];
+        for (const [field, flag] of [['provider', '--provider'], ['baseUrl', '--base-url'], ['model', '--model'], ['keyFromEnv', '--key-from-env']]) {
+          if (step.config[field]) args.push(flag, String(step.config[field]));
+        }
+        await setconfig(args);
+        results.push({ label: step.label, kind: 'config', provider: step.config.provider || '', baseUrl: step.config.baseUrl || '', model: step.config.model || '', keyFromEnv: step.config.keyFromEnv || '', elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.state) {
+        const value = await browser.evalExpr(READ_EXPR);
+        browser.ws.close();
+        results.push({ label: step.label, kind: 'state', value, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.errors) {
+        browser.ws.close();
+        const live = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+        const lines = fs.existsSync(live.errLog) ? fs.readFileSync(live.errLog, 'utf8').split(/\r?\n/).filter(Boolean).slice(-Number(step.errors === true ? 40 : step.errors) || 40) : [];
+        results.push({ label: step.label, kind: 'errors', count: lines.length, lines: lines.map((line) => { try { return JSON.parse(line); } catch { return { raw: line.slice(-4000) }; } }), elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.audit) {
+        browser.ws.close();
+        const live = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+        const dir = path.join(live.projectRoot, '.vv', 'audit');
+        const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => /^trace-.*\.jsonl$/.test(name)).sort() : [];
+        const lines = files.flatMap((name) => fs.readFileSync(path.join(dir, name), 'utf8').split(/\r?\n/).filter(Boolean).slice(-500).map((line) => {
+          try { return { file: name, ...JSON.parse(line) }; } catch { return { file: name, raw: line.slice(-4000) }; }
+        }));
+        results.push({ label: step.label, kind: 'audit', files, count: lines.length, lines, elapsedMs: Date.now() - t0 });
+        console.log(JSON.stringify(sanitizeValue(results.at(-1))));
+        continue;
+      }
+      if (step.logs) {
+        browser.ws.close();
+        const live = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+        const tail = Number(step.logs === true ? 40 : step.logs) || 40;
+        const lines = fs.existsSync(live.appLog) ? fs.readFileSync(live.appLog, 'utf8').split(/\r?\n/).filter(Boolean).slice(-tail).map((line) => line.slice(-4000)) : [];
+        results.push({ label: step.label, kind: 'logs', count: lines.length, lines, elapsedMs: Date.now() - t0 });
         console.log(JSON.stringify(sanitizeValue(results.at(-1))));
         continue;
       }
@@ -881,7 +959,7 @@ async function runScript(argv) {
         })();
         mower = { stop: async () => { alive = false; const r = await loop; try { m.browser.ws.close(); } catch { /* 已关 */ } return r; } };
       }
-      const finished = await waitIdle(browser, step.timeout || 420000).catch((error) => ({ timeout: clip(error.message, 200) }));
+      const finished = await waitIdle(browser, step.timeout || 420000, before.messages.assistant + 1).catch((error) => ({ timeout: clip(error.message, 200) }));
       const mowed = mower ? await mower.stop() : [];
       const final = finished && !finished.timeout ? finished : await browser.evalExpr(READ_EXPR);
       results.push({ label: step.label, elapsedMs: Date.now() - t0, timedOut: !!finished?.timeout, busy: final.busy,
@@ -892,6 +970,7 @@ async function runScript(argv) {
       browser.ws.close();
     } catch (error) {
       results.push({ label: step.label, error: clip(error.message || error, 400) });
+      try { browser?.ws.close(); } catch { /* 已关 */ }
     }
     console.log(JSON.stringify(sanitizeValue(results.at(-1))));
   }
@@ -933,24 +1012,20 @@ async function waitAndClickApproval(browser, pick, timeoutMs, inspectExpr) {
 
 // 现场换真模型连接：真键盘填 API 配置对话（provider 保持 custom）。
 // 密钥来源＝本进程 env 名（⛔ 命令行传原文、⛔ 打印、⛔ 落盘）；留空＝不动已存的 key。
-// 原生下拉：真点开后由 Windows UIAutomation 在**本台架 exe 进程树**里选真实列表项（承 p97 形状）。
-// ⛔ selectOption／合成 change——那是 DOM 层的假动作，量不到用户真点时发生了什么。
+// 原生 select 用真点击聚焦、真方向键导航；WebView2 弹出项不保证进入 UIA ListItem 树，
+// 全桌面 UIA 扫描既慢又漏，方向键则始终走原生控件的键盘路径。
 async function pickNative(browser, selectSelector, optionText) {
-  const live = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+  const position = await browser.evalExpr(`(() => {
+    const s = document.querySelector(${JSON.stringify(selectSelector)});
+    if (!s) return null;
+    const target = [...s.options].findIndex((o) => String(o.text || '').includes(${JSON.stringify(optionText)}));
+    return target < 0 ? null : { current: s.selectedIndex, target };
+  })()`);
+  if (!position) throw new Error(`原生下拉没有选项 ${optionText}`);
   await realClick(browser, selectSelector, 20000);
-  await sleep(400);
-  const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName UIAutomationClient; $gatePid=${live.exePid}; $target='${String(optionText).replace(/'/g, "''")}'; $all=@(Get-CimInstance Win32_Process); $ids=@($gatePid); for($i=0;$i -lt 16;$i++){ $parents=@($ids); $children=@($all | Where-Object { $parents -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | Select-Object -ExpandProperty ProcessId); if($children.Count -eq 0){ break }; $ids += $children }; $root=[System.Windows.Automation.AutomationElement]::RootElement; $cond=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty,$gatePid); $window=@($root.FindAll([System.Windows.Automation.TreeScope]::Children,$cond) | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Window' -and $_.Current.BoundingRectangle.Width -gt 0 } | Sort-Object { $_.Current.BoundingRectangle.Width*$_.Current.BoundingRectangle.Height } -Descending)[0]; if(-not $window){ throw 'window not found' }; $w=$window.Current.BoundingRectangle; $elements=$root.FindAll([System.Windows.Automation.TreeScope]::Subtree,[System.Windows.Automation.Condition]::TrueCondition); $match=@($elements | Where-Object { $ids -contains $_.Current.ProcessId -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.ListItem' -and $_.Current.Name -like "*$target*" -and $_.Current.BoundingRectangle.Width -gt 0 -and $_.Current.BoundingRectangle.Top -ge $w.Top-4 -and $_.Current.BoundingRectangle.Bottom -le $w.Bottom+260 })[0]; if(-not $match){ throw 'native option not found in exe process tree' }; $pattern=$match.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); $pattern.Select();`;
-  await new Promise((resolve, reject) => {
-    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-    let stderr = '';
-    const timer = setTimeout(() => { try { child.kill(); } catch { /* 已退 */ } reject(new Error('原生下拉选择超时')); }, 20000);
-    child.stderr.on('data', (c) => { stderr = (stderr + c.toString()).slice(-500); });
-    child.once('error', (error) => { clearTimeout(timer); reject(error); });
-    child.once('exit', (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve(); else reject(new Error(`原生下拉选择失败 ${code}: ${clip(stderr, 200)}`));
-    });
-  });
+  await pressNamed(browser, 'Home');
+  for (let i = 0; i < position.target; i++) await pressNamed(browser, 'ArrowDown');
+  await pressNamed(browser, 'Tab');
 }
 
 async function setconfig(argv) {
@@ -961,7 +1036,8 @@ async function setconfig(argv) {
   const secret = keyEnv ? String(process.env[keyEnv] ?? '').trim() : '';
   if (keyEnv && !secret) throw new Error(`env ${keyEnv} 里没有密钥值`);
   const { browser } = await connect();
-  if (!await browser.evalExpr(`!!document.querySelector('[data-workbench-ai-connection-model]')`)) {
+  try {
+    if (!await browser.evalExpr(`!!document.querySelector('[data-workbench-ai-connection-model]')`)) {
     await realClick(browser, '[data-workbench-ai-config-toggle]', 20000);
     await waitFor('API 配置对话', () => browser.evalExpr(`!!document.querySelector('[data-workbench-ai-connection-model]')`), 15000, 200);
   }
@@ -999,7 +1075,9 @@ async function setconfig(argv) {
     return okModel && okUrl && okKey ? s.data : null;
   }, 30000, 300);
   out({ saved: true, keyLengthUsed: secret.length, agent: after.agent, projectRoot: after.projectRoot });
-  browser.ws.close();
+  } finally {
+    browser.ws.close();
+  }
 }
 
 async function main() {

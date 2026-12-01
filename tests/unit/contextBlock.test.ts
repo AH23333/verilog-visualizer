@@ -382,9 +382,12 @@ describe('sidecar watchdog 请求生命周期', () => {
       await waitFor(() => h.state.prompts.length === 1, '首轮 prompt 到达 server');
 
       h.setClock(120_000);
-      await h.waitEvent((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展'), 'watchdog 超时 error');
+      const notice = await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展'), 'watchdog 超时提示');
+      expect(notice, 'watchdog 提示走 text 正文契约，⛔ 发进无人读取的 message').not.toHaveProperty('message');
       await waitFor(() => h.state.promptAborted && h.state.abortCalls >= 1, '在途 prompt 与 server run 都被 abort');
-      expect(h.events.filter((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展'))).toHaveLength(1);
+      expect(h.events.filter((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展'))).toHaveLength(1);
+      expect(h.events.some((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-s1'),
+        'watchdog 提示不是终态：server 收尾前不得提前解锁').toBe(false);
       expect(h.events.some((ev) => ev.type === 'error' && String(ev.message).includes('命令 prompt 失败'))).toBe(false);
     } finally {
       await h.cleanup();
@@ -402,7 +405,8 @@ describe('sidecar watchdog 请求生命周期', () => {
       await h.round('front-old', '旧轮');
       await waitFor(() => h.state.prompts.length === 1, '旧轮 prompt 到达 server');
       h.setClock(120_000);
-      await h.waitEvent((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展'), 'watchdog 超时 error');
+      await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展'), 'watchdog 超时提示');
+      expect(h.events.some((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-old')).toBe(false);
 
       h.prepare('front-new');
       const rejected = await h.waitEvent(
@@ -420,6 +424,8 @@ describe('sidecar watchdog 请求生命周期', () => {
       expect(h.state.prompts).toHaveLength(1);
 
       h.inject(idleSse());
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-old', '旧轮 server 终态上行');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-old')).toHaveLength(1);
       await delay(60);
       await h.round('front-new', '新轮重试');
       await waitFor(() => h.state.prompts.length === 2, '旧轮终态后接受新轮');
@@ -440,13 +446,16 @@ describe('sidecar watchdog 请求生命周期', () => {
       await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('仍在生成的文本'), '消息进展上行');
       h.setClock(120_000);
       await delay(60);
-      expect(h.events.some((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展'))).toBe(false);
+      expect(h.events.some((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展'))).toBe(false);
       expect(h.state.abortCalls).toBe(0);
 
       h.setClock(239_000);
-      await h.waitEvent((ev) => ev.type === 'error' && String(ev.message).includes('120 秒没有进展'), '进展后 120 秒超时');
+      await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展'), '进展后 120 秒超时提示');
       await waitFor(() => h.state.abortCalls >= 1, 'watchdog POST server abort');
+      expect(h.events.some((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-progress')).toBe(false);
       h.inject(idleSse());
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-progress', 'watchdog 后的 server 终态上行');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-progress')).toHaveLength(1);
       await delay(60);
 
       await h.round('front-next', '完成后的下一轮');
@@ -487,7 +496,9 @@ describe('sidecar watchdog 请求生命周期', () => {
       h.send({ cmd: 'abort', sessionId: 'front-stop' });
       await waitFor(() => h.state.abortCalls >= 1, '显式停止 POST server abort');
       h.inject(idleSse());
+      await h.waitEvent((ev) => ev.type === 'done' && ev.sessionId === 'front-stop', '显式停止后的 server 终态上行');
       await h.waitEvent((ev) => ev.type === 'abort-ack' && ev.sessionId === 'front-stop' && ev.stopped === true, '显式停止 ack');
+      expect(h.events.filter((ev) => (ev.type === 'done' || ev.type === 'error') && ev.sessionId === 'front-stop')).toHaveLength(1);
       expect(h.state.abortCalls).toBeGreaterThanOrEqual(1);
 
       await h.round('front-after-stop', '停止后的下一轮');

@@ -139,3 +139,31 @@ describe('批次③ a11y 源码钉：IdeShell 活动栏 + BottomPanel + notice +
     expect(sv).toContain("aria-label={t('全词匹配')} aria-pressed={session.opts.wholeWord}");
   });
 });
+
+describe('批次③ a11y 源码钉：设置层与 AI 面板', () => {
+  const sw = stripComments(read('src/app/SettingsWorkbench.tsx'));
+  const shell = stripComments(read('src/app/IdeShell.tsx'));
+  const ai = stripComments(read('src/app/AIPanel.tsx'));
+
+  it('设置层有 dialog 语义与可聚焦根，打开后背景工作台退出 Tab 序', () => {
+    expect(sw).toContain('role="dialog"');
+    expect(sw).toContain("aria-label={t('设置')}");
+    expect(sw).toContain('tabIndex={-1}');
+    expect(shell).toContain("data-workbench-body data-side-location={sideRight ? 'right' : 'left'} inert={settingsOpen}");
+    expect(shell).toContain("data-workbench-statusbar aria-label={t('状态栏')} inert={settingsOpen}");
+  });
+
+  it('设置层先把焦点收进来，搜索就绪后进入搜索框，关闭后归还原焦点', () => {
+    expect(sw).toContain('root.focus()');
+    expect(sw).toContain("root.querySelector<HTMLInputElement>('[data-testid=\"settings-search\"]')");
+    expect(sw).toContain('if (search) search.select()');
+    expect(sw).toContain('if (previous?.isConnected) previous.focus()');
+    expect(sw).toContain('onCloseRef.current()');
+  });
+
+  it('AI 面板有区域名，composer 有稳定输入名', () => {
+    expect(ai).toContain('role="region"');
+    expect(ai).toContain("aria-label={t('AI 助手')}");
+    expect(ai).toContain("aria-label={t('消息')}");
+  });
+});

@@ -2296,6 +2296,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     });
 
     paper.on('link:pointerdown', (linkView: any, evt: any) => {
+      if (evt.button !== 0) return;
       evt.stopPropagation();
       const id = linkView.model.id;
       const additive = evt.shiftKey || evt.ctrlKey || evt.metaKey;
@@ -2428,6 +2429,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     };
     wireDragStarterRef.current = startWireDrag;
     paper.on('cell:pointerdown', (cellView: any, evt: any) => {
+      if (evt.button !== 0) return;
       if (typeof cellView.model.isLink === 'function' && cellView.model.isLink()) return;
       const magnet = evt.target?.closest?.('[magnet]');
       const magnetVal = magnet?.getAttribute('magnet');
@@ -2667,7 +2669,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       else if (cell) openCellMenu(x, y, id as string);
       else openBlankMenu(x, y);
     };
-    root.addEventListener('mousedown', onPanDown);
+    root.addEventListener('mousedown', onPanDown, true);
     document.addEventListener('mousemove', onPanMove);
     document.addEventListener('mouseup', onPanUp);
 
@@ -2688,7 +2690,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       document.removeEventListener('pointerdown', onPaneProbe, true);
       document.removeEventListener('focusin', onPaneProbe, true);
       root.removeEventListener('wheel', onWheel);
-      root.removeEventListener('mousedown', onPanDown);
+      root.removeEventListener('mousedown', onPanDown, true);
       root.removeEventListener('contextmenu', onContextMenu);
     document.removeEventListener('mousemove', onPanMove);
     document.removeEventListener('mouseup', onPanUp);

@@ -23,7 +23,7 @@ function rootLineFor(s: ShellStatus): string {
   const how = ({
     launchedWith: t('启动时带的这颗目录'),
     lastProject: t('上次挑的那颗'),
-    noProjectChosen: t('还没选过工程——用菜单「工程 → 在新窗口打开工程…」挑一颗'),
+    noProjectChosen: t('还没选过工程——用欢迎页的「打开工程文件夹…」按钮挑一颗'),
     workspaceFolder: t('编辑器打开的那颗工作区文件夹'),
   } as Record<string, string>)[s.projectRootSource ?? ''] ?? (s.projectRootSource || t('说不清来源'));
   return t('工程目录：{root}（{how}）', { root, how });
@@ -377,7 +377,7 @@ export default function Home() {
           <h2 className="sec">{t('工作台')}</h2>
           <div className="grid">
             {/* R367：空白画布也改发应用内打开事件（src:null＝不带源码进场），壳主换格。 */}
-            {card('index.html', t('空白编译画布'), t('不带源码进场：电路视图是空的，AI agent 与另存通道在线'), { kind: 'canvas', src: null })}
+            {card('index.html', t('空白编译画布'), t('不带源码进场：空白电路画布，可使用另存通道'), { kind: 'canvas', src: null })}
             {/* R367：这颗⛔ 传 open——独立模式本就要离开壳走 localStorage（草稿只存应用本地、
                 不写工程目录，宿主桥与版本管理都看不到），跳去独立页 doc.html#sb 是它的本意＝保持纯锚点。 */}
             {card('doc.html#sb', t('本地草稿（独立模式）'), t('不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它'))}

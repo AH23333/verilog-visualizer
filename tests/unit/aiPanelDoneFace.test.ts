@@ -19,6 +19,7 @@ vi.mock('../../src/lib/host/desktop', () => ({
   bridgeChildrenOf: vi.fn(async () => []),
   desktopInvoke: vi.fn(async () => undefined),
   desktopAgentAbort: vi.fn(async () => false),
+  desktopAgentRunState: vi.fn(async () => 'unknown'),
 }));
 vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
@@ -44,6 +45,9 @@ vi.mock('../../src/app/agentContext', () => ({
 // node 环境没有 window：手装一颗（getAgentHost 问 acquireVsCodeApi 在不在）。
 class FakeWindow extends EventTarget {
   acquireVsCodeApi(): unknown { return {}; }
+  // R622 停闸（useAgentStop.track→supported）读 __TAURI__ 判壳内核可用——本族演壳内宿主，
+  // 垫上（同 chatReviewFace 先例：⛔ 为测试便利改产品判据）。缺这颗＝整轮提前静默收场。
+  __TAURI__ = { core: { invoke: () => Promise.resolve(undefined) } };
 }
 (globalThis as { window?: unknown }).window = new FakeWindow();
 
