@@ -2583,6 +2583,9 @@ export default function IdeShell() {
   // 旧数据源（listSources/listDocs 编译域两份清单）退役：帽咬 200 颗在面板脸上不吭声、域外文件快开查无此件。
   const paletteRef = useRef(palette);
   paletteRef.current = palette;
+  // R667d（c26）：开单前的焦点主人——Esc/点外掀走时还给它（VS Code 快开同款）。
+  //  原主已卸载（如上一格编辑器被换掉）⇒ 兜底交还活动编辑器；⛔ 任其落到 body 让键盘打空。
+  const paletteReturnFocus = useRef<HTMLElement | null>(null);
   const quickRef = useRef<{ files: string[]; scan: QuickOpenScan | null }>({ files: [], scan: null });
   const quickRunId = useRef(0);
   const [quickTick, setQuickTick] = useState(0);   // 缓存版本号（onBatch 节流＋走树收口拨）
@@ -2633,7 +2636,19 @@ export default function IdeShell() {
   const openPalette = (mode: PaletteMode): void => {
     // 脏（fsChanged 来过）才重走——增量化刷新（⛔ 每次开面板都重走全树）。
     if (mode === 'files' && isDesktopShell() && status?.projectRoot && quickDirty.current) runQuickWalk();
+    const a = document.activeElement;
+    paletteReturnFocus.current = a instanceof HTMLElement ? a : null;
     setPalette({ open: true, mode });
+  };
+  // R667d（c26）：Esc／点外掀走——把焦点还给开单前的主（卸载了⇒活动编辑器）。
+  //  setTimeout(0) 排在 Radix 关闭补焦（原主没了→body）之后，补的就是那条缺口。
+  const dismissPalette = (): void => {
+    setPalette((v) => ({ ...v, open: false }));
+    window.setTimeout(() => {
+      const prev = paletteReturnFocus.current;
+      if (prev && prev.isConnected && prev !== document.body && prev !== document.documentElement) { prev.focus(); return; }
+      focusActiveEditor();
+    }, 0);
   };
   canvasOpenFilesRef.current = () => openPalette('files');
   // 批次 A2：设置面开合（settings.open 命令〔Mod+,〕／「文件」菜单／B8c 齿轮菜单里的「设置」项——三路同一颗）。
@@ -3016,6 +3031,7 @@ export default function IdeShell() {
       group: isDoc ? t('文档') : t('文件'),
       title: rel,
       weight: mruWeight(id, mruList),
+      focusEditorAfter: true,   // R667d（c26）：快开开档＝焦点进编辑器（VS Code 同款；⛔ 停在 tab 条）
       run: () => { recordMru(id); requestIdeOpen(isDoc ? { kind: 'doc', path: rel, name: rel } : { kind: 'src', path: rel, name: rel }); },
     };
   }),
@@ -3557,7 +3573,7 @@ export default function IdeShell() {
         </div>
       )}
       {/* R381：命令面板/文件快开（cmdk Dialog——Esc 关、上下导航自带） */}
-      <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} notice={quickNotice} onClose={() => setPalette((v) => ({ ...v, open: false }))}
+      <CommandPalette open={palette.open} mode={palette.mode} commands={paletteCommands} files={paletteFiles} notice={quickNotice} onClose={() => setPalette((v) => ({ ...v, open: false }))} onDismiss={dismissPalette}
         // B39：「名:行」手势落锤——MRU 记账＋jumpToHit 同一颗（openSource＋整包 params〔path,line,column〕
         //  两语义下都成立，C1 搜索跳同源）；.djs 文档格无行概念＝只开不落（诚实分流）。
         onOpenFileLine={(rel, line, column) => {

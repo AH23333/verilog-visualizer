@@ -7,6 +7,23 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667d] — 2026-12-02
+
+- **c26 快速打开（Ctrl+P）局部深挖：焦点归位＋整屏翻页＋悬停反馈（四罪四修）**：
+  - **定罪 ①（Esc 掀走焦点落 body）**：桌面 CDP 实拍＝开单前焦点在编辑器 textarea，Esc 后 `document.activeElement` 落 `BODY`——键盘/方向键从此打空，须手点编辑器才回。根因：Radix 关闭补焦在「原主已卸载」时落 body，壳侧无接管。
+  - **定罪 ②（选中开档焦点不进编辑器）**：Enter/鼠标点行开档后焦点停在 dockview 标签（`role=treeitem`）或 body——实测敲字一字不进（`dirty=0`）。冷启首次开档：tab 抢焦 324ms→编辑器落定 910ms（Monaco 首挂慢）。
+  - **定罪 ③（悬停零反馈）**：只有键盘选中态上色（`data-selected`），鼠标扫过行底色透明——cmdk 不把 hover 写进 aria-selected。
+  - **定罪 ④（PageDown/PageUp 零反应）**：cmdk 只认 ↑↓/Home/End；且受控换选中后它不滚视口（实测选中跑出屏外 `scrollTop` 不动）。
+  - **修形 ①**：`IdeShell.openPalette` 记开单前焦点主人；Esc／点外走 `onDismiss`＝`dismissPalette()`（新臂，与选择路径 `onClose` 分开）——原主在世归还，卸载⇒`focusActiveEditor()`；`setTimeout(0)` 排在 Radix 补焦之后。
+  - **修形 ②**：`PaletteItem.focusEditorAfter` 只挂「导航进编辑器」五项（行跳/文件行/当前文件符号 ×2/工程符号；快开文件项壳侧另挂），选中后走 `repairFocusAfterNav()`：**≤2s、50ms 一拍的补位窗，只补「丢了」的态**（body/documentElement/dockview tab；⛔ 用户已点进 AI 输入框/搜索框时不动）。命令项⛔ 抢焦。
+  - **修形 ③**：`[cmdk-item]:hover` 吃 `--ide-list-hover`；`aria-disabled=true` 降色且⛔ 吃 hover。
+  - **修形 ④**：`quickOpen.pagedIndex()`（纯函数，首尾夹紧⛔ 绕回）＋输入框 PageUp/PageDown 接线，行数＝清单可视高÷首行实高（⛔ 写死 22px）；换颗后 `scrollIntoView({block:'nearest'})`（cmdk 受控换值不滚）。
+- 验证（定向，⛔ 全量）：新册 `quickOpenFocusR667d` 5/5＋快开/壳域共 **8 册 239/239** 绿，`tsc --noEmit` 0。桌面幕验（CDP 活壳）：Esc→焦点回 Monaco `native-edit-context`；Enter 开 `counter.v`→焦点进 Monaco；鼠标点行开 `gates.rs`→同；点外掀走→同；**AI 输入框发话位开单→Esc→焦点回 AI `textarea`（还原本人，非一律编辑器）**；hover 底色 `rgb(42,45,46)`；PageDown 选中 `example_counter4.v→src/agent.rs→src/rollback.rs`、`scrollTop 0→41→370` 且选中可见，PageUp 回 `src/agent.rs`（`scrollTop 358`）；`@` 选中→焦点进格、`:10`→状态栏「行 10，列 1」。
+- 账外（在册待令，本批⛔ 动）：Ctrl+P 空查询仍按 B78 三类混排（文件/命令/当前文件符号）——与 VS Code 基线（默认只列文件，符号走 `@`、命令走 `>`）有差；空清单 139 行里含大纲行（`top:15195` 类），观感吵。改判需产品拍板。
+- 字据：`.tmpbuild/{r667d-1-open,r667d-2-filter,r667d-3-empty,r667d-6-hover,r667d-8-open-focus,r667d-9-page-scroll}.png`、`.tmpbuild/c26-progress.md`。
+
+---
+
 ## [R667c] — 2026-12-02
 
 - **c25 VS Code 菜单对照补位（三颗在册无门命令补鼠标门）**：

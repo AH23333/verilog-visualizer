@@ -804,6 +804,11 @@
   font-size: 13px; color: inherit; user-select: none;
 }
 .vv-palette [cmdk-item][data-selected=true] { background: var(--ide-list-hover); }
+/* R667d（c26）：鼠标悬停同款高亮——此前只有键盘选中态上色，鼠标扫过零反馈（cmdk 不把 hover 写进 aria-selected）。
+   状态行（disabled）⛔ 吃 hover 亮，色降一档＝明示不可落锤。 */
+.vv-palette [cmdk-item]:hover { background: var(--ide-list-hover); }
+.vv-palette [cmdk-item][aria-disabled='true'] { color: var(--ide-chrome-muted); cursor: default; }
+.vv-palette [cmdk-item][aria-disabled='true']:hover { background: transparent; }
 .vv-palette .vv-palette-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vv-palette .vv-palette-kb { flex: none; font-size: 11px; color: var(--ide-chrome-muted); }
 .vv-palette [cmdk-empty] { padding: 12px; font-size: 13px; color: var(--ide-chrome-muted); }

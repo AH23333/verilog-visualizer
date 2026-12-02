@@ -202,6 +202,15 @@ export function rankQuickOpenItems<T extends Rankable>(items: readonly T[], quer
   return rankQuickOpenItemsDetailed(items, query, limit).items;
 }
 
+/** R667d（c26）：快速打开整屏翻页落点——首/尾夹紧（VS Code 翻页⛔ 绕回；↑↓ 才绕）。
+ *  activeIndex 不在册（None/-1/越界）＝从首行起算；count 0 ⇒ -1（⛔ 让落点抓到空气）。 */
+export function pagedIndex(activeIndex: number, count: number, pageRows: number, dir: 1 | -1): number {
+  if (count <= 0) return -1;
+  const rows = Math.max(1, Math.floor(pageRows));
+  const cur = activeIndex >= 0 && activeIndex < count ? activeIndex : 0;
+  return dir === 1 ? Math.min(count - 1, cur + rows) : Math.max(0, cur - rows);
+}
+
 // ── B39：「:行号」手势（VS Code Ctrl+P 的 Go to Line 面）──────────────────────────────
 
 /** ':42' → 当前文件跳行；'foo.v:42' → 文件快开落行。列段（:行:列）两形都收。 */

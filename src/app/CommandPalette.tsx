@@ -20,11 +20,11 @@
  * isChecked 上脸（勾态＝codicon-check，TitleBar 菜单同款手法——⛔ toggle 命令在面板里哑装不知道）。
  */
 import { Command } from 'cmdk';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { t } from '../i18n';
-import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItemsDetailed, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery } from './quickOpen';
+import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItemsDetailed, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery, pagedIndex } from './quickOpen';
 // B39：「:行号」手势的两条落锤链（跳行＝B1 台账臂；文件落行＝壳经 prop 下行——⛔ 面板自己开格）。
-import { revealInFocus, currentFocusDocument } from './workbenchFocus';
+import { revealInFocus, currentFocusDocument, focusActiveEditor } from './workbenchFocus';
 // B53：「@符号」手势的清单源（版本键 memo——⛔ 面板里再写正则）。
 import { outlineRowsMemo } from './outline';
 // B54：「#工程符号」手势的索引行形（构建/台账住 projectSymbols——⛔ 面板里扫盘）。
@@ -32,6 +32,26 @@ import type { ProjectSymbol } from './projectSymbols';
 import { showNotice } from './notice';
 import { claimEsc, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（palette 开期报到）
 
+/** R667d（c26）：落锤后的焦点补位窗——「导航进编辑器」项的焦点交还。
+ *
+ * 现场（CDP 实拍）：快开开新档时，Radix 关单补焦落在 body、dockview 随后把焦点发给新 tab
+ * （role=treeitem），Monaco 的输入格从没拿到焦点——用户接着敲字一字不进。
+ * 单拍补焦赢不了：新格要等 Monaco 挂载注册后才存在，且 tab 抢焦可能晚于 100ms。
+ * 形＝**有界补位**（≤2s，50ms 一拍，只补「丢了」的态：body/documentElement/dockview tab），
+ * 冷启首档实拍：tab 抢焦 324ms→编辑器落定 910ms（Monaco 首挂慢）＝窗口须盖住这段；
+ * ⛔ 无条件抢焦——用户已点进别的输入框（AI 面板/搜索框）＝不在补位判据内，一律不动。 */
+function repairFocusAfterNav(): void {
+  const end = performance.now() + 2000;
+  const tick = (): void => {
+    const a = document.activeElement as HTMLElement | null;
+    const lost = !a || a === document.body || a === document.documentElement
+      || a.getAttribute('role') === 'treeitem' || a.getAttribute('role') === 'tab'
+      || a.classList.contains('dv-tab');
+    if (lost) focusActiveEditor();
+    if (performance.now() < end) window.setTimeout(tick, 50);
+  };
+  window.setTimeout(tick, 0);
+}
 /** 一颗可执行项：run 必须接既有真通道（⛔ 假动作）；keybinding 只作展示（真拦截在 IdeShell 全局键表）。 */
 export interface PaletteItem {
   id: string;
@@ -44,6 +64,9 @@ export interface PaletteItem {
   disabled?: boolean;
   /** MRU 权重（数据源侧烘好；rank 与 fuzzyScore 同池——见 quickOpen.ts）。 */
   weight?: number;
+  /** R667d（c26）：落锤后把焦点交还活动编辑器（VS Code 快开开档同款）。
+   *  只给「导航进编辑器」的项挂——命令项的焦点归各自的执行臂（⛔ 一律抢焦）。 */
+  focusEditorAfter?: boolean;
   run: () => void;
 }
 
@@ -91,7 +114,11 @@ export default function CommandPalette(props: {
   /** B54：「#工程符号」手势的索引臂（IdeShell 下行——B25 ensureSymbolIndex 链同一颗；
    *  缺席＝手势关闭〔退回常轨，B39 同款纪律〕）。 */
   loadWorkspaceSymbols?: () => Promise<readonly ProjectSymbol[]>;
+  /** 选中落锤的收口（⛔ 焦点归还——执行臂自己管焦点）。 */
   onClose: () => void;
+  /** R667d（c26）：**掀走**（Esc／点外）收口——壳侧在此把焦点还给开单前的主人
+   *  （Radix 关闭自动补焦在「原主已卸载」时落到 body＝键盘从此打空；本臂是那条缺口的正门）。 */
+  onDismiss?: () => void;
 }) {
   // 受控查询＋防抖落定值：敲键只动 query，rank 吃 settled（每 120ms 才真重排一次）。
   const [query, setQuery] = useState('');
@@ -128,6 +155,7 @@ export default function CommandPalette(props: {
           title: lineQuery.column !== undefined
             ? t('转到第 {line} 行第 {column} 列', { line: lineQuery.line, column: lineQuery.column })
             : t('转到第 {line} 行', { line: lineQuery.line }),
+          focusEditorAfter: true,
           run: () => {
             // 落锤＝B1 台账臂（⛔ 第二套跳行）；无活动源码格＝照实说（gotoLine 同族措辞键）。
             if (!revealInFocus(lineQuery.line, lineQuery.column)) {
@@ -139,6 +167,7 @@ export default function CommandPalette(props: {
         ? lineRankD.items.map((it) => ({
             ...it,
             title: `${it.title}:${lineQuery.line}`,   // 脸上说破落点（⛔ 静默落行用户没数）
+            focusEditorAfter: true,
             run: () => { props.onOpenFileLine!(it.title, lineQuery.line, lineQuery.column); },
           }))
         : null;
@@ -154,6 +183,7 @@ export default function CommandPalette(props: {
       id: `goto-symbol:${s.line}:${s.name}`,
       group: t('当前文件符号'),
       title: `${s.name}:${s.line}`,
+      focusEditorAfter: true,
       run: () => {
         // 落锤＝B1 台账臂同一颗（⛔ 第二套跳行）；臂不在＝照实说（B39 同款措辞键）。
         if (!revealInFocus(s.line)) {
@@ -185,6 +215,7 @@ export default function CommandPalette(props: {
           id: `goto-wsymbol:${s.path}:${s.line}:${s.name}`,
           group: t('工程符号'),
           title: `${s.name} — ${s.path}:${s.line}`,   // 名＋出处＝多份同名自己分得清（B34 同款说破）
+          focusEditorAfter: true,
           run: () => { props.onOpenFileLine!(s.path, s.line); },
         })), wsQuery.query, QUICKOPEN_RENDER_CAP);
   const wsItems: PaletteItem[] | null = !wsQuery ? null
@@ -210,6 +241,7 @@ export default function CommandPalette(props: {
       id: `goto-symbol:${s.line}:${s.name}`,
       group: t('当前文件符号'),
       title: `${s.name}:${s.line}`,
+      focusEditorAfter: true,
       run: () => { if (!revealInFocus(s.line)) showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' }); },
     }));
     return rankQuickOpenItemsDetailed(all, settled, QUICKOPEN_RENDER_CAP);
@@ -236,6 +268,28 @@ export default function CommandPalette(props: {
     if (next !== active) setActive(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deps 吃 open＋visibleKey（＝"清单换了没"的真源）；带上 active 会把 ↓ 选中的那颗当场拽回首行
   }, [props.open, visibleKey]);
+  // R667d（c26）：PageUp/PageDown 整屏翻页（VS Code 快开同款）。cmdk 只认 ↑↓/Home/End；
+  //  翻页落点住 quickOpen.pagedIndex（首尾夹紧⛔ 绕回）；行数＝清单可视高÷首行实高（⛔ 写死 22px 与 CSS 各说各话）。
+  const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key !== 'PageDown' && e.key !== 'PageUp') return;
+    if (selectableIds.length === 0) return;
+    e.preventDefault();
+    const list = e.currentTarget.closest('.vv-palette')?.querySelector('[cmdk-list]');
+    const rowEl = list?.querySelector('[cmdk-item]');
+    const rowH = rowEl ? rowEl.getBoundingClientRect().height : 22;
+    const rows = Math.max(1, Math.floor((list?.clientHeight ?? 340) / Math.max(1, rowH)));
+    const cur = active ? selectableIds.indexOf(active) : -1;
+    const next = pagedIndex(cur, selectableIds.length, rows, e.key === 'PageDown' ? 1 : -1);
+    if (next < 0) return;
+    const nextId = selectableIds[next];
+    setActive(nextId);
+    // cmdk 只在自家 ↑↓ 路径滚选中——受控 value 换颗它不滚（实测 scrollTop 不动＝选中跑到屏外）。
+    window.requestAnimationFrame(() => {
+      const el = [...document.querySelectorAll('[data-workbench-palette-item]')]
+        .find((x) => x.getAttribute('data-workbench-palette-item') === nextId);
+      el?.scrollIntoView({ block: 'nearest' });
+    });
+  };
   // C3：当前展示路的截断真数 → 诚实注（与 groups 同一颗 ?? 链选路——⛔ 两张嘴）。
   const truncNote = wsItems
     ? truncationNote(wsIdx === null ? [] : [{ label: t('工程符号'), shown: wsItems.length, total: wsRankD!.total }])
@@ -255,7 +309,7 @@ export default function CommandPalette(props: {
   return (
     <Command.Dialog
       open={props.open}
-      onOpenChange={(open) => { if (!open) props.onClose(); }}
+      onOpenChange={(open) => { if (!open) (props.onDismiss ?? props.onClose)(); }}
       label={props.mode === 'files' ? t('转到文件') : t('命令面板')}
       className="vv-palette"
       data-workbench-palette={props.mode}
@@ -265,7 +319,7 @@ export default function CommandPalette(props: {
       loop
     >
       {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
-      <Command.Input value={query} onValueChange={setQuery} placeholder={props.mode === 'files' ? t('按名称转到文件…（> 命令 · @ 符号 · # 工程符号 · :行号）') : t('键入命令名…')} autoFocus />
+      <Command.Input value={query} onValueChange={setQuery} onKeyDown={onInputKeyDown} placeholder={props.mode === 'files' ? t('按名称转到文件…（> 命令 · @ 符号 · # 工程符号 · :行号）') : t('键入命令名…')} autoFocus />
       <Command.List>
         <Command.Empty>{t('没有匹配的项')}</Command.Empty>
         {groups.map((g) => (
@@ -275,7 +329,11 @@ export default function CommandPalette(props: {
                 key={item.id}
                 value={item.id}
                 disabled={item.disabled}
-                onSelect={() => { props.onClose(); item.run(); }}
+                onSelect={() => {
+                  props.onClose(); item.run();
+                  // R667d（c26）：导航进编辑器的项——关单后补交焦点（有界窗口，见 repairFocusAfterNav）。
+                  if (item.focusEditorAfter) repairFocusAfterNav();
+                }}
                 data-workbench-palette-item={item.id}
                 {...(item.checked ? { 'data-workbench-palette-checked': 'true' } : {})}
               >
