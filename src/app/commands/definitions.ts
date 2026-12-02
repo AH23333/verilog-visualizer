@@ -303,6 +303,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('放大'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+=' },
+    menu: { group: 'view', order: 70, separatorBefore: true },   // R666l（c9）：外观缩放族入 View 根（VS Code View>Appearance Zoom——键在册菜单失踪）
     run: (ctx) => ctx.windowZoomIn(),
   },
   {
@@ -310,6 +311,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('缩小'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+-' },
+    menu: { group: 'view', order: 71 },
     run: (ctx) => ctx.windowZoomOut(),
   },
   {
@@ -317,6 +319,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('重置缩放'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+0' },
+    menu: { group: 'view', order: 72 },
     run: (ctx) => ctx.windowZoomReset(),
   },
   // ── B24：重新加载窗口（VS Code Developer: Reload Window——⛔ 默认键〔VS Code 也没给〕；
@@ -678,12 +681,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('向右拆分编辑器'),
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+\\' },
+    menu: { group: 'view', order: 60, separatorBefore: true },   // R666l（c9）：编辑器布局族入 View 根（VS Code View>Editor Layout——键在册菜单失踪）
     run: (ctx) => ctx.splitEditor('right'),
   },
   {
     id: 'editor.splitDown',
     title: () => t('向下拆分编辑器'),
     category: () => t('编辑器'),
+    menu: { group: 'view', order: 61 },
     run: (ctx) => ctx.splitEditor('down'),
   },
   {
@@ -691,6 +696,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('聚焦第 1 编辑器组'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+1' },
+    menu: { group: 'view', order: 62 },
     run: (ctx) => ctx.focusGroup(1),
   },
   {
@@ -698,6 +704,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('聚焦第 2 编辑器组'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+2' },
+    menu: { group: 'view', order: 63 },
     run: (ctx) => ctx.focusGroup(2),
   },
   {
@@ -705,6 +712,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('聚焦第 3 编辑器组'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+3' },
+    menu: { group: 'view', order: 64 },
     run: (ctx) => ctx.focusGroup(3),
   },
   {
@@ -712,6 +720,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('把编辑器移到下一组'),
     category: () => t('视图'),
     keybinding: { base: 'Ctrl+Alt+ArrowRight' },
+    menu: { group: 'view', order: 65 },
     run: (ctx) => ctx.moveActivePanel('right'),
   },
   {
@@ -719,6 +728,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('把编辑器移到上一组'),
     category: () => t('视图'),
     keybinding: { base: 'Ctrl+Alt+ArrowLeft' },
+    menu: { group: 'view', order: 66 },
     run: (ctx) => ctx.moveActivePanel('left'),
   },
   // ── B4：重开已关编辑器＋前进/后退（两本台账各住 closedPanels.ts／navHistory.ts）──

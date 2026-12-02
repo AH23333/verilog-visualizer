@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666l] — 2026-12-02
+
+- **View 根补位（c9・c7 同族病第三轮对照）**：菜单栏 View 根在册十三颗，但**外观缩放三颗**（window.zoomIn/zoomOut/zoomReset・Mod+=/−/0）与**编辑器布局七颗**（splitRight・Mod+\ / splitDown / focusGroup1-3・Mod+1/2/3 / moveToNext・PreviousGroup）——十颗键全在册却菜单面失踪。VS Code 基线＝View 根有「编辑器布局」「外观缩放」两段；课件场景学生不懂 Mod+\ 就永远不知道能分栏。
+- **修形（纯位账）**：definitions 十颗落 menu 位（view 60-66 布局组・60 带分节线；view 70-72 缩放组・70 带分节线）；执行臂零改动＝全引现成 ctx 方法（⛔ 假菜单项）；「放大/缩小」与画布右键菜单撞词＝不同处所按现状记账（钉⑥留字面账，改名渗 palette 在册钉⛔ 本批动）。
+- 钉：`viewLayoutR666l.test.ts` 六钉（两组落位/臂真通道/键位随位不漂/**全名册 view 组 order 零重号闸**〔23 颗现数〕/词面撞账）。
+- 验证：四册定向 192/192・全量 340 册 **3944/3944**・tsc 0・gates 100 格・**无头幕验 6/6**（View 廿三颗实况/分节线/布局族缩放族在幕/放大真效 html.style.zoom 1→1.1/Mod+0 复位清属性/⛔ 页面异常——幕尺教训：zoom 住 **documentElement** 不住 body，⛔ 拿 getComputedStyle(body) 猜尺）。
+
+---
+
 ## [R666k] — 2026-12-02
 
 - **F1 命令面板传统键（c8・R666c 批在册观察兑现）**：VS Code 命令面板双键 F1⇔Ctrl+Shift+P，本产品只认后者——学生肌肉记忆来自 F1，全仓键位表⛔ F1＝第一公民键缺席（c4 批定罪「需一键多形改造」，本批落刀）。
