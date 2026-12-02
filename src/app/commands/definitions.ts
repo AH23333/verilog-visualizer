@@ -664,6 +664,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     keybinding: { base: 'F8' },
     scope: 'local',
+    menu: { group: 'go', order: 50, separatorBefore: true },   // R666v（c19）：VS Code Go▸Problems 族（菜单直呼不吃全局键路＝c10 editor.save 同案）
     run: (ctx) => ctx.runEditorAction('editor.action.marker.nextInFiles'),
   },
   {
@@ -672,6 +673,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     keybinding: { base: 'Shift+F8' },
     scope: 'local',
+    menu: { group: 'go', order: 51 },   // R666v（c19）：Go▸Problems 族
     run: (ctx) => ctx.runEditorAction('editor.action.marker.prevInFiles'),
   },
   // ── B2b：更改语言模式（VS Code「Change Language Mode」同款；状态栏语言读数点击同一颗主人）──
@@ -800,12 +802,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('切换自动换行'),
     category: () => t('编辑器'),
     keybinding: { base: 'Alt+Z' },
+    menu: { group: 'view', order: 52 },   // R666v（c19）：VS Code View▸Appearance 族入列（键在册菜单失踪・普查定罪）
     run: (ctx) => ctx.toggleWordWrap(),
   },
   {
     id: 'editor.toggleMinimap',
     title: () => t('切换缩略图（Minimap）'),
     category: () => t('视图'),
+    menu: { group: 'view', order: 53 },   // R666v（c19）：Appearance 族
     run: (ctx) => ctx.toggleMinimap(),
   },
   // ── B13：内核手感两颗（全局视觉档——流程住 editorActions.ts；VS Code 原命令无默认键位，同形不挂）──
@@ -813,12 +817,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'editor.toggleIndentGuides',
     title: () => t('切换缩进参考线'),
     category: () => t('视图'),
+    menu: { group: 'view', order: 54 },   // R666v（c19）：Appearance 族
     run: (ctx) => ctx.toggleIndentGuides(),
   },
   {
     id: 'editor.toggleStickyScroll',
     title: () => t('切换黏着滚动'),
     category: () => t('视图'),
+    menu: { group: 'view', order: 55 },   // R666v（c19）：Appearance 族
     run: (ctx) => ctx.toggleStickyScroll(),
   },
   // ── B47：显示空白字符（VS Code editor.renderWhitespace——⛔ 默认键〔VS Code 也没给〕）──
@@ -826,6 +832,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'editor.toggleRenderWhitespace',
     title: () => t('切换显示空白字符'),
     category: () => t('视图'),
+    menu: { group: 'view', order: 56 },   // R666v（c19）：Appearance 族尾（checked 态读数臂不在册＝⛔ 假勾，照实无形）
     run: (ctx) => ctx.toggleRenderWhitespace(),
   },
   {

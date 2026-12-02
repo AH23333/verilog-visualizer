@@ -65,7 +65,7 @@ describe('R666l（c9）：View 根十颗补位钉', () => {
     const orders = IDE_COMMANDS
       .filter((c) => c.menu?.group === 'view')
       .map((c) => c.menu?.order ?? -1);
-    expect(orders.length, '⑤ view 组颗数（13 旧＋10 新）').toBe(23);
+    expect(orders.length, '⑤ view 组颗数（13 旧＋10 新＋R666v 外观五颗）').toBe(28);
     const dup = orders.filter((v, i) => orders.indexOf(v) !== i);
     expect(dup, `⑤ 重号：${dup.join(',')}`).toEqual([]);
   });

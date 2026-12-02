@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666v] — 2026-12-02
+
+- **普查定罪批（c19）：View▸Appearance 五颗＋Go▸Problems 两颗入菜单**。手法换形——不再逐根摸，九十七颗名册×菜单位覆盖全扫：**33 无位颗逐颗判＝26 颗无罪**（hidden 内件/domain 私判/window 控件走系统/折叠族 VS Code 本就不入菜单/tab 菜单已载/状态栏入口已载），**7 颗定罪**（VS Code 标配菜单面失踪）。
+- 七刀：toggleWordWrap（Alt+Z）/toggleMinimap/toggleIndentGuides/toggleStickyScroll/toggleRenderWhitespace→view52-56（紧跟主题组，Appearance 族）；nextProblem（F8）/prevProblem（Shift+F8）→go50sep/51（Go▸Problems）。
+- 纪律：外观族 checked 态＝⛔ 假勾（toggle 一次性翻 monaco 态，state-reader 读数臂不在册——菜单行照实无形，带勾态入菜单＝另批补臂后再议）；Problems 两颗 scope:'local' 直呼入菜单＝c10 editor.save 同案（菜单不吃全局键路）。
+- 连坐：viewLayoutR666l ⑤ 计数钉 23→28（合法换形）。
+- 验证：新册 viewAppearanceR666v 四颗・定向 17/17・全量 347 册 **3978/3978**・tsc 0・gates 100・无头幕验 **7/7**（五颗连续 idx13-17・廿八颗实数・Alt+Z 键窗上屏・点击不炸・F8/Shift+F8 带窗直呼不炸・⛔ 页面异常）。
+
+---
+
 ## [R666u] — 2026-12-02
 
 - **标题栏菜单下拉视口闸（c18・矮屏账）**：`.tb-dropdown` 无 max-height/overflow——View 根廿三颗实测 737px，600 高视口底段（缩放三颗＝c9 刚落位的正主）被截死够不着。ContextMenu 早有视口夹紧（utility 皮另一套），此面独漏。
