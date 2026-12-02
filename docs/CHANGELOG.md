@@ -17,6 +17,7 @@
 - **扩展面开发**：宿主命令 `verilogViz.checkUpdateExtension`（「Verilog Visualizer: 检查扩展更新」）——吃 extension/package.json 现值对账 ext-v 线，新料按钮直开 release 页（env.openExternal・vsix 侧载语义），unreachable/http/无档 error 三臂说真话；contributes 四处齐（commands＋nls 双语＋ext 英文表完备性闸）。共用 webview 那颗在扩展壳改口指本命令（IdeShell 现读 getVsCodeApiOrNull 分臂）。
 - **发版正文格式补课（用户账：旧版有中文摘要＋安装说明，v0.2.0 只有自动 Full Changelog＝不负责）**：v0.2.0 已 PATCH 旧格式（功能摘要/NSIS·MSI 安装语义/升级语义/扩展线说明）；ext-v0.0.3 上架后同制。
 - **发版**：bump-version --ext 0.0.3（第四腿在册）＋extension/CHANGELOG.md 市场要点段；tag `ext-v0.0.3` 走 release.yml extension-vsix 腿（tag⇔package.json 对账＋ext:package 自带 typecheck 腿）。
+- **ext 腿首跑翻案（同族二课当场收）**：tag 推后 extension-vsix 腿红＝`ext:package` 内嵌 `pnpm test` 在 **ubuntu** 吃 192 假红（首族判词 `ENOENT /D:/p/.vv/audit/…`＝`D:` 夹具在 linux 被拆成路径段——四跑 ci.yml vitest 22 红同课，R663e 只迁了 ci 闸，ext 腿「平台中性」判作废：发版命令自带测试腿＝腿性跟册走）。改判 `runs-on: windows-latest`＋头注定罪；本机 Windows 全链（ext:package 原形 4035/4035＋试包 0.0.3.vsix）已证同册绿。
 
 ---
 

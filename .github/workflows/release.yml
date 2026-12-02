@@ -86,7 +86,10 @@ jobs:
 
   extension-vsix:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/ext-v')
-    runs-on: ubuntu-latest
+    # R665 定罪改判：`ext:package` 内嵌 `pnpm test`＝满册 vitest 是 Windows 语义（`D:` 夹具在
+    # linux 被拆成路径段 ENOENT／cmd 树杀／named pipe）——首跑 ext 腿 ubuntu 192 假红即此族
+    # （ext-v0.0.3 实况，桌面四跑 vitest 22 红同课・ci.yml 已迁・本腿漏网）。平台中性判作废。
+    runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
