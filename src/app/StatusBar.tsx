@@ -194,6 +194,16 @@ export function StatusBell() {
     //  关掉人家底下的通知中心）。台账住 keyboardGuards（存在性账），与 overlayStack 的
     //  路由账语义不同，⛔ 混用。
     claimEsc('ide-status-bell');
+    // R667h：中心在＝吐司栈让到中心上沿（CSS 读 --vv-notice-center-h；ResizeObserver
+    // 跟行数/矮窗变化重写）——两面同屏但⛔ 互相盖。矮窗由 CSS 媒体查询直接收吐司。
+    document.body.setAttribute('data-vv-notice-center-open', '');
+    const syncStackGap = (): void => {
+      const h = panelRef.current?.offsetHeight ?? 0;
+      document.body.style.setProperty('--vv-notice-center-h', `${h}px`);
+    };
+    syncStackGap();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncStackGap) : null;
+    if (ro && panelRef.current) ro.observe(panelRef.current);
     // R667g：开口焦点进面板——有历史行＝「全部清除」；空面＝面板自身（tabIndex=-1）。
     // 旧形留在铃铛上：第一次 Tab 才进面板，第二次就穿到 BODY（面板照悬）——键盘用户被
     // 丢在对话框外。
@@ -207,14 +217,26 @@ export function StatusBell() {
       }
     };
     const onClick = (e: MouseEvent): void => {
+      const target = e.target as HTMLElement | null;
+      // R667h：吐司是中心之外的另一面——点它只该关它自己（notice.ts 的 click 已收），
+      // ⛔ 连坐关中心。焦点若因点击掉到 BODY 再还给面板；动作自己抢了焦点＝不抢。
+      if (target?.closest?.('[data-vv-notice]')) {
+        window.setTimeout(() => {
+          if (document.activeElement === document.body) panelRef.current?.focus();
+        }, 0);
+        return;
+      }
       // R667g：清除钮按完即卸（rows=0）——此刻 target 已脱离面板树，closest 走不到 center；
       // 不豁免它＝窗口这拍把面板一起关掉（桌面实拍）。closest 含自身，detached 也认得出。
-      if (!((e.target as HTMLElement | null)?.closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center], [data-workbench-notice-clear]'))) setOpen(false);
+      if (!(target?.closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center], [data-workbench-notice-clear]'))) setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('click', onClick);
     return () => {
       window.clearTimeout(focusTimer);
+      ro?.disconnect();
+      document.body.removeAttribute('data-vv-notice-center-open');
+      document.body.style.removeProperty('--vv-notice-center-h');
       releaseEsc('ide-status-bell');
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('click', onClick);

@@ -398,7 +398,8 @@
 .ide-notice-center {
   /* 用户反馈①：fixed 停靠 body 层（VS Code 本尊右下角）——⛔ absolute 锚回铃铛 wrap：
      .ide-statusbar 的 overflow:hidden 会把上开面板整颗裁掉（点击开了但看不见）。 */
-  position: fixed; right: 0; bottom: 26px; z-index: 950; width: 340px; max-height: 320px;
+  position: fixed; right: 0; bottom: 26px; z-index: 950; width: 340px;
+  max-height: min(320px, calc(100vh - 60px));   /* R667h：矮窗留头（旧形 320 死在 -130px，标题/清除钮全在屏外） */
   display: flex; flex-direction: column;
   background: var(--ide-chrome, #12151c); border: 1px solid var(--ide-border, #2c313c);
   border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); overflow: hidden;
@@ -418,6 +419,15 @@
 .ide-notice-text { flex: 1; min-width: 0; white-space: pre-line; word-break: break-word; }
 .ide-notice-time { flex: none; color: var(--ide-chrome-muted); font-size: 11px; }
 .ide-notice-empty { padding: 12px; margin: 0; color: var(--ide-chrome-muted); font-size: 12px; text-align: center; }
+/* R667h：中心在＝吐司让到中心上沿（高度由 StatusBell 的 ResizeObserver 写进 --vv-notice-center-h），
+   右缘对齐；矮窗（<560px）放不下两面＝收吐司——中心列表是同一本账，⛔ 叠着互相盖。 */
+body[data-vv-notice-center-open] [data-vv-notice-stack] {
+  right: 0 !important;
+  bottom: calc(26px + var(--vv-notice-center-h, 0px) + 8px) !important;
+}
+@media (max-height: 560px) {
+  body[data-vv-notice-center-open] [data-vv-notice-stack] { display: none !important; }
+}
 
 /* ── B5b：空编辑区引导层（VS Code watermark 形——居中・dim・键帽 chip） ── */
 .ide-editor-empty {
