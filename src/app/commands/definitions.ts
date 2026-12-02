@@ -151,6 +151,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('转到工程符号…'),
     category: () => t('搜索'),
     keybinding: { base: 'Mod+T' },
+    menu: { group: 'go', order: 21 },
     run: (ctx) => ctx.gotoSymbolInWorkspace(),
   },
   {
@@ -363,12 +364,14 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('编译并展示'),
     category: () => t('电路'),
     keybinding: { base: 'Mod+F5' },
+    menu: { group: 'run', order: 10 },
     run: (ctx) => ctx.canvasCmd('compile'),
   },
   {
     id: 'canvas.simToggle',
     title: () => t('仿真：暂停/继续'),
     category: () => t('电路'),
+    menu: { group: 'run', order: 20, separatorBefore: true },
     run: (ctx) => ctx.canvasCmd('simToggle'),
   },
   {
@@ -376,6 +379,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('仿真：步进一拍'),
     category: () => t('电路'),
     keybinding: { base: 'F7' },
+    menu: { group: 'run', order: 21 },
     run: (ctx) => ctx.canvasCmd('simStep'),
   },
   {
@@ -526,7 +530,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'editor.selectAll',
     title: () => t('全选'),
     category: () => t('编辑器'),
-    menu: { group: 'edit', order: 23 },
+    menu: { group: 'selection', order: 10 },
     run: (ctx) => ctx.runEditorAction('editor.action.selectAll'),
   },
   // ── R531·U10（16 号档 P3）：查找/替换（VS Code Mod+F／Mod+H〔mac 替换＝Mod+Alt+F〕同款）。
@@ -557,6 +561,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('转到行…'),
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+G' },
+    menu: { group: 'go', order: 22 },
     run: (ctx) => ctx.gotoLine(),
   },
   // ── B18：转到符号（VS Code Ctrl+Shift+O 同款）——scope:'local'：真拦截在 Monaco 内建
@@ -568,6 +573,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+Shift+O' },
     scope: 'local',
+    menu: { group: 'go', order: 20, separatorBefore: true },
     run: (ctx) => ctx.gotoSymbol(),
   },
   // ── B38：Monaco 内建动作三颗（执行臂＝workbenchFocus 台账 runAction——⛔ 壳里再摸 editor）。
@@ -579,6 +585,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+Shift+\\' },
     scope: 'local',
+    menu: { group: 'go', order: 30, separatorBefore: true },
     run: (ctx) => ctx.runEditorAction('editor.action.jumpToBracket'),
   },
   // ── B52：选择到括号（VS Code「Select to Bracket」）——同族 scope:'local'（bracketMatching.js
@@ -589,6 +596,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     keybinding: { base: 'Shift+Alt+\\' },
     scope: 'local',
+    menu: { group: 'selection', order: 30 },
     run: (ctx) => ctx.runEditorAction('editor.action.selectToBracket'),
   },
   {
@@ -627,6 +635,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'editor.toggleColumnSelection',
     title: () => t('切换列选择模式'),
     category: () => t('编辑器'),
+    menu: { group: 'selection', order: 20 },
     run: (ctx) => ctx.toggleColumnSelection(),
   },
   // ── B44：转到下一个/上一个问题（VS Code F8/Shift+F8 同款）——scope:'local'：Monaco 已内建绑定
@@ -734,6 +743,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('下一个编辑器'),
     category: () => t('视图'),
     keybinding: { base: 'Ctrl+PageDown' },
+    menu: { group: 'go', order: 41 },
     run: (ctx) => ctx.nextEditor(),
   },
   {
@@ -741,6 +751,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('上一个编辑器'),
     category: () => t('视图'),
     keybinding: { base: 'Ctrl+PageUp' },
+    menu: { group: 'go', order: 40, separatorBefore: true },
     run: (ctx) => ctx.previousEditor(),
   },
   {
@@ -748,6 +759,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('后退'),
     category: () => t('视图'),
     keybinding: { base: 'Alt+ArrowLeft' },
+    menu: { group: 'go', order: 10 },
     run: (ctx) => ctx.navigateBack(),
   },
   {
@@ -755,6 +767,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('前进'),
     category: () => t('视图'),
     keybinding: { base: 'Alt+ArrowRight' },
+    menu: { group: 'go', order: 11 },
     run: (ctx) => ctx.navigateForward(),
   },
   // ── B7b：编辑器命令族（流程住 editorActions.ts——读当前→算下一档→写回→记档）──

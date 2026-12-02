@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666j] — 2026-12-02
+
+- **菜单环对照定罪（c7・IDE 基线第三问）**：五根（file/edit/view/terminal/help）对 VS Code 八根缺 **Selection/Go/Run** 三根——全选/列选择/括号选中、后退前进/转到符号·工程符号·行·括号/上下一格、重编译/仿真启停·单步，**十四颗命令全在册**（键位/palette 可达）却菜单面整族失踪＝c4「Edit 族⛔」同病复发面。用户「谁让你停下了」后改 headless 推进（⛔ 占前台屏）。
+- **修形（纯位账・零新行为）**：`MenuId`/`MenuGroup` 双型五值→八值；`MENU_ORDER` 八环（`file edit selection view go run terminal help`＝VS Code 位序）；`menuAccessKey` +Alt+S/G/R（全键位表零冲突清点过）；`titleRefs` 八槽；三投影三渲染（`{menu('selection', t('选择(S)'), …)}` 等）；definitions 十四颗落 menu 位（selection 10/20/30・go 10/11/20sep/21/22/30sep/40sep/41・run 10/20sep/21）；**selectAll 从 edit 组 order 23 迁 selection 10**（VS Code＝Edit 无全选，Selection 第一颗——合法漂移，连坐钉换形）；en.ts 三词条（Selection/Go/Run）。执行臂零改动＝全引现成 ctx 方法（⛔ 假菜单项）；菜单行仍只画 label（⛔ 键面列——键位真相住名册）。
+- 钉：`menuRingR666j.test.ts` 七钉（八环型账/访问键三方对账/三组落位/旧 edit23 退役反钉/十四臂真通道/键面形制不涨）＋连坐换形四处（editMenuR666c ①②⑤・ideShell 环与组型两颗——旧五值串＝本批合法漂移）。
+- 验证：五册定向 196/196・全量见提交注・tsc 0・gates 100 格・**无头幕验 11/11**（headless Edge×1420 web 核——八根位序/三下拉颗数与分节线/Edit⛔ 全选残留/Alt+S・G 接线/环跳来回/真臂有反应（空态 B38 照实说）/⛔ 页面异常；字据 .tmpbuild/r666j-*.png——⛔ 桌面屏，用户禁令合规）。**未完项照账**：c6 幕上复拍（画布态另存真弹）仍待桌面壳一次性授权；F1 一键多形/终端域薄＝在册观察不动刀。
+
 ---
 
 ## [R666i] — 2026-12-02

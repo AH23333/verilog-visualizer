@@ -185,8 +185,11 @@ export interface CommandContext {
   checkUpdate?(): void;
 }
 
-/** TitleBar 菜单归属（R466／用户验收⑤：文件/查看之外扩「终端」「帮助」两颗——项全由名册派生）。 */
-export type MenuGroup = 'file' | 'edit' | 'view' | 'terminal' | 'help';
+/** TitleBar 菜单归属（R466／用户验收⑤：文件/查看之外扩「终端」「帮助」两颗——项全由名册派生）。
+ *  R666j(c7・VS Code 环对照)：八根环——Selection（全选/列选择/选择到括号在册没位）・
+ *  Go（后退/前进/转到符号·行·括号/切格在册没位）・Run（重编译·仿真启停在册没位，
+ *  本产品的「运行」＝画布域）三根入列。 */
+export type MenuGroup = 'file' | 'edit' | 'selection' | 'view' | 'go' | 'run' | 'terminal' | 'help';
 
 /** 菜单位置（group＝TitleBar 菜单归属；order＝组内排序；separatorBefore＝项前分节线）。 */
 export interface MenuPlacement { group: MenuGroup; order?: number; separatorBefore?: boolean }

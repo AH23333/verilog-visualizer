@@ -25,12 +25,12 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 describe('R666c（c4）：Edit 菜单族五钉', () => {
   it('① Edit 根入列（渲染/双型/Alt+E）', () => {
     const tb = read('src/app/TitleBar.tsx');
-    expect(tb, "MenuId 五值").toContain("export type MenuId = 'file' | 'edit' | 'view' | 'terminal' | 'help';");
+    expect(tb, "MenuId 型在册（R666j 扩八值后 edit 仍居二）").toMatch(/export type MenuId = 'file' \| 'edit' \| 'selection' \| 'view' \| 'go' \| 'run' \| 'terminal' \| 'help';/);
     expect(tb, '菜单根渲染在场（文件之后查看之前＝VS Code 位序）').toContain("{menu('edit', t('编辑(E)'), editMenu)}");
     expect(tb, '投影吃名册（⛔ 本文件列菜单真相）').toContain("const editMenu: MenuEntry[] = toMenuEntries('edit', ctx);");
     expect(tb, 'Alt+E 访问键').toContain("if (e.key === 'e' || e.key === 'E') return 'edit';");
-    expect(tb, 'titleRefs 补 edit 槽（焦点归还的型账）').toContain('{ file: null, edit: null, view: null, terminal: null, help: null }');
-    expect(read('src/app/commands/registry.ts'), 'MenuGroup 五组').toContain("export type MenuGroup = 'file' | 'edit' | 'view' | 'terminal' | 'help';");
+    expect(tb, 'titleRefs 槽全根在册（R666j 八槽——焦点归还的型账）').toMatch(/\{ file: null, edit: null, selection: null, view: null, go: null, run: null, terminal: null, help: null \}/);
+    expect(read('src/app/commands/registry.ts'), 'MenuGroup 八组').toMatch(/export type MenuGroup = 'file' \| 'edit' \| 'selection' \| 'view' \| 'go' \| 'run' \| 'terminal' \| 'help';/);
   });
 
   it('② 八颗落 edit 组・执行全走现成真通道', () => {
@@ -38,13 +38,17 @@ describe('R666c（c4）：Edit 菜单族五钉', () => {
     for (const [id, action] of [
       ['editor.undo', "'undo'"], ['editor.redo', "'redo'"],
       ['editor.cut', "'editor.action.clipboardCutAction'"], ['editor.copy', "'editor.action.clipboardCopyAction'"],
-      ['editor.paste', "'editor.action.clipboardPasteAction'"], ['editor.selectAll', "'editor.action.selectAll'"],
+      ['editor.paste', "'editor.action.clipboardPasteAction'"],
     ]) {
       const blk = d.slice(d.indexOf(`id: '${id}'`));
       expect(blk.length > 100, `② ${id} 入册`).toBe(true);
       expect(blk.slice(0, 320), `② ${id} 菜单落 edit 组`).toContain("menu: { group: 'edit'");
       expect(blk.slice(0, 320), `② ${id} 执行臂＝runEditorAction(${action})`).toContain(`ctx.runEditorAction(${action})`);
     }
+    // R666j（c7）：selectAll 迁 Selection 根（VS Code 位序——Edit 没有全选，Selection 第一颗）。
+    const sa = d.slice(d.indexOf("id: 'editor.selectAll'"));
+    expect(sa.slice(0, 320), '② editor.selectAll 迁 selection 组').toContain("menu: { group: 'selection', order: 10 }");
+    expect(sa.slice(0, 320), '② selectAll 执行臂不动').toContain("ctx.runEditorAction('editor.action.selectAll')");
     for (const id of ['editor.find', 'editor.replace']) {
       const blk = d.slice(d.indexOf(`id: '${id}'`));
       expect(blk.slice(0, 320), `② ${id} 补落 edit 菜单（键已在 R531 在册）`).toContain("menu: { group: 'edit'");
@@ -70,9 +74,9 @@ describe('R666c（c4）：Edit 菜单族五钉', () => {
     expect(clip).toContain("id: 'editor.action.clipboardPasteAction',");
   });
 
-  it('⑤ ←→ 五根环（旧 file⇄view/terminal⇄help 两对形退役）', () => {
+  it('⑤ ←→ 根环（R666j 八根照 VS Code 位序；旧两对补丁形退役）', () => {
     const tb = read('src/app/TitleBar.tsx');
-    expect(tb, '环序主人').toContain("export const MENU_ORDER: readonly MenuId[] = ['file', 'edit', 'view', 'terminal', 'help'];");
+    expect(tb, '环序主人').toContain("export const MENU_ORDER: readonly MenuId[] = ['file', 'edit', 'selection', 'view', 'go', 'run', 'terminal', 'help'];");
     expect(tb, '右邻/左邻同一条环').toContain("MENU_ORDER[(i + (e.key === 'ArrowRight' ? 1 : MENU_ORDER.length - 1)) % MENU_ORDER.length]");
     expect(tb, '旧两对补丁形⛔ 回潮').not.toContain("open === 'file' ? 'view'");
     expect(tb, 'terminal⇄help 特判⛔ 回潮').not.toContain("open === 'terminal' ? 'help'");

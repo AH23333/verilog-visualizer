@@ -1,0 +1,123 @@
+/**
+ * R666j（c7・IDE 基线）：VS Code 菜单环对照——Selection/Go/Run 三根入列。
+ *
+ * 定罪（c4 同族第二轮）：菜单栏只有 文件/编辑/查看/终端/帮助 五根——全选/列选择/括号选中、
+ * 后退前进/转到符号·工程符号·行·括号/上一格下一格、重编译/仿真启停·单步 十四颗命令全在册
+ * （键位/palette 可达），菜单面却整族失踪。VS Code 基线＝File/Edit/Selection/View/Go/Run/
+ * Terminal/Help 八根；课件用户不懂键位时这批功能在菜单上等于不存在。
+ *
+ * 七钉：
+ *  ① 八环型账（MenuId/MenuGroup 双型 + MENU_ORDER + titleRefs 八槽 + 三根渲染位序）；
+ *  ② Alt+S/G/R 访问键（menuAccessKey 三行 ⇔ 渲染括注 ⇔ en 词条三方对账）；
+ *  ③ Selection 三颗落位・selectAll 从 edit 迁出（旧 group:'edit',order:23 退役）；
+ *  ④ Go 八颗落位・三个分节组（转到族/括号/切格）；
+ *  ⑤ Run 三颗落位・仿真族分节（本产品 Run＝画布编译/仿真域）；
+ *  ⑥ ⛔ 假菜单项——十四颗执行臂全引现成 ctx 方法（与键位/palette 同一条通道）；
+ *  ⑦ 菜单行不带键面（c4 形照旧——键位真相住 keybinding 名册，⛔ 菜单列发明第二套呈现）。
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const ROOT = join(__dirname, '..', '..');
+const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
+
+describe('R666j（c7）：Selection/Go/Run 三根八环钉', () => {
+  it('① 八环型账——双型/环序/titleRefs/渲染位序全对上 VS Code 序', () => {
+    const tb = read('src/app/TitleBar.tsx');
+    expect(tb, 'MenuId 八值').toContain("export type MenuId = 'file' | 'edit' | 'selection' | 'view' | 'go' | 'run' | 'terminal' | 'help';");
+    expect(tb, 'MENU_ORDER 八环').toContain("export const MENU_ORDER: readonly MenuId[] = ['file', 'edit', 'selection', 'view', 'go', 'run', 'terminal', 'help'];");
+    expect(read('src/app/commands/registry.ts'), 'MenuGroup 八组').toContain("export type MenuGroup = 'file' | 'edit' | 'selection' | 'view' | 'go' | 'run' | 'terminal' | 'help';");
+    expect(tb, 'titleRefs 八槽（Esc 焦点归还的型账——漏槽＝ts 红，此钉防改型偷工）').toContain('{ file: null, edit: null, selection: null, view: null, go: null, run: null, terminal: null, help: null }');
+    // 渲染位序＝VS Code 基线：Selection 居 edit 后 view 前；Go 居 view 后 run 前；Run 居 run 后 terminal 前。
+    for (const [id, label, proj] of [
+      ['selection', '选择(S)', 'selectionMenu'],
+      ['go', '转到(G)', 'goMenu'],
+      ['run', '运行(R)', 'runMenu'],
+    ]) {
+      expect(tb, `① ${id} 根渲染`).toContain(`{menu('${id}', t('${label}'), ${proj})}`);
+      expect(tb, `① ${id} 投影吃名册`).toContain(`const ${proj}: MenuEntry[] = toMenuEntries('${id}', ctx);`);
+    }
+    const order = ['edit', 'selection', 'view', 'go', 'run', 'terminal'].map((id) => tb.indexOf(`{menu('${id}',`));
+    expect(order.every((i) => i >= 0), '六根在场').toBe(true);
+    expect(order.every((v, i) => i === 0 || v > order[i - 1]), '渲染次序＝环序切片').toBe(true);
+  });
+
+  it('② Alt+S/G/R 访问键⇔括注⇔en 词条三方对账', () => {
+    const tb = read('src/app/TitleBar.tsx');
+    for (const [k, id] of [['s', 'selection'], ['g', 'go'], ['r', 'run']]) {
+      expect(tb, `menuAccessKey Alt+${k.toUpperCase()}`).toContain(`if (e.key === '${k}' || e.key === '${k.toUpperCase()}') return '${id}';`);
+    }
+    const en = read('src/i18n/en.ts');
+    for (const [zh, kw] of [['选择(S)', 'Selection'], ['转到(G)', 'Go'], ['运行(R)', 'Run']]) {
+      expect(en, `en 词条「${zh}」`).toContain(`'${zh}': '${kw}',`);
+    }
+  });
+
+  it('③ Selection 三颗落位・selectAll 迁出 edit（旧位退役）', () => {
+    const d = read('src/app/commands/definitions.ts');
+    expect(d, '旧账 group edit order23 ⛔ 回潮').not.toContain("menu: { group: 'edit', order: 23 }");
+    const at = (id: string) => d.slice(d.indexOf(`id: '${id}'`));
+    expect(at('editor.selectAll').slice(0, 320), '③ selectAll→selection10').toContain("menu: { group: 'selection', order: 10 }");
+    expect(at('editor.toggleColumnSelection').slice(0, 320), '③ 列选择→selection20').toContain("menu: { group: 'selection', order: 20 }");
+    expect(at('editor.selectToBracket').slice(0, 320), '③ 括号选中→selection30').toContain("menu: { group: 'selection', order: 30 }");
+  });
+
+  it('④ Go 八颗落位・三个分节组（VS Code：后退前进｜转到族｜括号｜切格）', () => {
+    const d = read('src/app/commands/definitions.ts');
+    const at = (id: string) => d.slice(d.indexOf(`id: '${id}'`));
+    const expectMenu = (id: string, frag: string) => expect(at(id).slice(0, 360), `④ ${id}`).toContain(`menu: { group: 'go', ${frag} }`);
+    expectMenu('workbench.navigateBack', 'order: 10');
+    expectMenu('workbench.navigateForward', 'order: 11');
+    expectMenu('editor.gotoSymbol', "order: 20, separatorBefore: true");
+    expectMenu('workbench.gotoSymbolInWorkspace', 'order: 21');
+    expectMenu('editor.gotoLine', 'order: 22');
+    expectMenu('editor.jumpToBracket', "order: 30, separatorBefore: true");
+    expectMenu('workbench.previousEditor', "order: 40, separatorBefore: true");
+    expectMenu('workbench.nextEditor', 'order: 41');
+  });
+
+  it('⑤ Run 三颗落位・仿真族分节（画布编译/仿真＝本产品 Run 域）', () => {
+    const d = read('src/app/commands/definitions.ts');
+    const at = (id: string) => d.slice(d.indexOf(`id: '${id}'`));
+    expect(at('canvas.compile').slice(0, 360), '⑤ compile→run10').toContain("menu: { group: 'run', order: 10 }");
+    expect(at('canvas.simToggle').slice(0, 360), '⑤ simToggle→run20 分节').toContain("menu: { group: 'run', order: 20, separatorBefore: true }");
+    expect(at('canvas.simStep').slice(0, 360), '⑤ simStep→run21').toContain("menu: { group: 'run', order: 21 }");
+    expect(d, '⑤ compile 键位在册未动（Mod+F5）').toContain("keybinding: { base: 'Mod+F5' }");
+  });
+
+  it('⑥ ⛔ 假菜单项——十四颗执行臂＝现成 ctx 方法（与键位/palette 同通道）', () => {
+    const d = read('src/app/commands/definitions.ts');
+    const arm = (id: string) => d.slice(d.indexOf(`id: '${id}'`)).match(/run: \(ctx\) => ctx\.(?:[A-Za-z.]+|'[^']+'|[^,]+?),\r?\n/);
+    const truth: Record<string, string> = {
+      'editor.selectAll': "ctx.runEditorAction('editor.action.selectAll')",
+      'editor.toggleColumnSelection': 'ctx.toggleColumnSelection()',
+      'editor.selectToBracket': "ctx.runEditorAction('editor.action.selectToBracket')",
+      'workbench.navigateBack': 'ctx.navigateBack()',
+      'workbench.navigateForward': 'ctx.navigateForward()',
+      'editor.gotoSymbol': 'ctx.gotoSymbol()',
+      'workbench.gotoSymbolInWorkspace': 'ctx.gotoSymbolInWorkspace()',
+      'editor.gotoLine': 'ctx.gotoLine()',
+      'editor.jumpToBracket': "ctx.runEditorAction('editor.action.jumpToBracket')",
+      'workbench.previousEditor': 'ctx.previousEditor()',
+      'workbench.nextEditor': 'ctx.nextEditor()',
+      'canvas.compile': "ctx.canvasCmd('compile')",
+      'canvas.simToggle': "ctx.canvasCmd('simToggle')",
+      'canvas.simStep': "ctx.canvasCmd('simStep')",
+    };
+    for (const [id, call] of Object.entries(truth)) {
+      expect(d, `⑥ ${id} 臂＝${call}`).toContain(call);
+      expect(arm(id), `⑥ ${id} 菜单位块内 run 在场`).not.toBeNull();
+    }
+  });
+
+  it('⑦ 菜单行不带键面（c4 形照旧——渲染只画 label，键位真相住名册）', () => {
+    const tb = read('src/app/TitleBar.tsx');
+    expect(tb.replace(/\r\n/g, '\n'), '行渲染＝label 单一呈现（⛔ 本批给新根发明 accelerator 列）').toContain('{entry.label}\n              </button>');
+    const d = read('src/app/commands/definitions.ts');
+    for (const id of ['editor.undo', 'editor.redo', 'editor.selectAll']) {
+      const blk = d.slice(d.indexOf(`id: '${id}'`), d.indexOf(`id: '${id}'`) + 360);
+      expect(blk, `⑦ ${id} 仍⛔ 全局键（键位住 monaco 原生）`).not.toContain('keybinding');
+    }
+  });
+});

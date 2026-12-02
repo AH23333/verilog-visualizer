@@ -70,15 +70,20 @@ export function formatWindowTitle(activeTitle: string | null, activeDirty: boole
 // R666c（c4・IDE 基线）：edit 组入列——此前菜单栏只有 文件/查看/终端/帮助 四颗，
 // 撤销/重做/剪贴板/全选/查找/替换全数菜单不可达（审计在册轻罪「Edit 菜单族⛔」；
 // VS Code 基线＝五根，Edit 是第二根）。访问键 Alt+E（menuAccessKey 同族）。
-export type MenuId = 'file' | 'edit' | 'view' | 'terminal' | 'help';
+// R666j（c7・VS Code 环对照）：补 Selection(S)/Go(G)/Run(R) 三根——全选/列选择/后退前进/
+// 转到符号·行·括号/切格/重编译·仿真启停全在册却只键/palette 可达＝菜单面整族失踪（同 c4 病）。
+export type MenuId = 'file' | 'edit' | 'selection' | 'view' | 'go' | 'run' | 'terminal' | 'help';
 /** ←→ 环形邻接序（菜单栏左→右实况；旧形 file⇄view/terminal⇄help 两对＝三颗对开缝的补丁形，
- *  五根入列后统一走数组环——跨「查看↔终端」也连得上）。 */
-export const MENU_ORDER: readonly MenuId[] = ['file', 'edit', 'view', 'terminal', 'help'];
+ *  五根入列后统一走数组环——跨「查看↔终端」也连得上；八根照 VS Code 位序环）。 */
+export const MENU_ORDER: readonly MenuId[] = ['file', 'edit', 'selection', 'view', 'go', 'run', 'terminal', 'help'];
 export function menuAccessKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; key: string }): MenuId | null {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
   if (e.key === 'f' || e.key === 'F') return 'file';
   if (e.key === 'e' || e.key === 'E') return 'edit';
+  if (e.key === 's' || e.key === 'S') return 'selection';
   if (e.key === 'v' || e.key === 'V') return 'view';
+  if (e.key === 'g' || e.key === 'G') return 'go';
+  if (e.key === 'r' || e.key === 'R') return 'run';
   if (e.key === 't' || e.key === 'T') return 'terminal';
   if (e.key === 'h' || e.key === 'H') return 'help';
   return null;
@@ -167,14 +172,17 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   // R466（用户验收⑤）：「文件/查看」之外补「终端(T)」「帮助(H)」两颗（项全由名册派生——真通道见 definitions.ts）。
   const fileMenu: MenuEntry[] = toMenuEntries('file', ctx);
   const editMenu: MenuEntry[] = toMenuEntries('edit', ctx);   // R666c（c4）：Edit 族投影（名册派生——⛔ 本文件列真相）
+  const selectionMenu: MenuEntry[] = toMenuEntries('selection', ctx);   // R666j（c7）
   const viewMenu: MenuEntry[] = toMenuEntries('view', ctx);
+  const goMenu: MenuEntry[] = toMenuEntries('go', ctx);                  // R666j（c7）
+  const runMenu: MenuEntry[] = toMenuEntries('run', ctx);                // R666j（c7）
   const terminalMenu: MenuEntry[] = toMenuEntries('terminal', ctx);
   const helpMenu: MenuEntry[] = toMenuEntries('help', ctx);
   // R381：中框点击＝开命令面板（VS Code 同款；Ctrl+Shift+P 经注册表走同一颗 workbench.paletteCommands）。
   const onOpenPalette = (): void => ctx.openPalette('commands');
   // 批次③ a11y：菜单键盘链（VS Code 行为——标题钮 ↓/Enter 开且焦点进首行；行内 ↑↓/Home/End 环绕、
   // ←→ 跳相邻菜单并开之、Esc 关且焦点**归还标题钮**；⛔ 发明新交互）。
-  const titleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({ file: null, edit: null, view: null, terminal: null, help: null });
+  const titleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({ file: null, edit: null, selection: null, view: null, go: null, run: null, terminal: null, help: null });
   const dropRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -262,7 +270,10 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       <div className="tb-left">
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('edit', t('编辑(E)'), editMenu)}   {/* R666c（c4）：Edit 根（Alt+E・项全由名册派生） */}
+        {menu('selection', t('选择(S)'), selectionMenu)}   {/* R666j（c7）：Selection 根（VS Code 位三） */}
         {menu('view', t('查看(V)'), viewMenu)}
+        {menu('go', t('转到(G)'), goMenu)}   {/* R666j（c7）：Go 根（导航/转到族——键全在册，补菜单面） */}
+        {menu('run', t('运行(R)'), runMenu)}   {/* R666j（c7）：Run 根（本产品＝画布编译/仿真域） */}
         {/* R466（用户验收⑤）：菜单栏扩展——终端/帮助两颗（括注字母＝Alt+T/Alt+H 访问键，menuAccessKey 同族）。 */}
         {menu('terminal', t('终端(T)'), terminalMenu)}
         {menu('help', t('帮助(H)'), helpMenu)}
