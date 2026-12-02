@@ -17,6 +17,7 @@
   - **判据订正（尺）**：kill 断口 [5] 原判 `tabs===0` 未把「残会话/复用合法在场」算进去 → 换「ping 标题出 tab 条」（c21 同型尺教训复现）。
   - **现场账**：`src-tauri/{counter.v,counter/,examples/,.verilogviz.json}`＝真 app／用户落盘⛔ 动⛔ 入库；cargo 闸实读＝`src-tauri` 自成 workspace（根 `Cargo.lock` 零 `verilog_visualizer` 条目）＝这些件不触根构建。信任闸档 `src-tauri/.vscode/settings.json` 写 `terminal.enabled:true`（原件备份 `.tmpbuild/settings-c24-backup.json`＝c6 期 probe 垃圾串・git ignored）。
 - 验证：CDP 桌面复拍 **7/7**；本批 src 零改动（不做 tsc/全量——按用户令改定向）。字据：`.tmpbuild/{c24-saveas-native,c24-pty-live,c24-kill-confirm,c24-kill-done,c24-live1}.png`、`.tmpbuild/c24-progress.md`。
+- **追加（同批⑤结清）**：在册「Appearance checked 无编辑器时勾态未拍」＝桌面复验 6/6 绿——无编辑器态五颗全有定值且＝VS Code 缺省形 `ww=false・mm=true・ig=true・st=true・ws=false`；开 `counter.v` 后再读**逐颗同值**（现读函数形不随活动格漂）；自开档已收、现场还原。字据 `.tmpbuild/{c24-appearance-no-editor,c24-appearance-with-editor}.png`。**通道账补**：`playwright connectOverCDP` 撞 `shared_worker` 目标会崩（v1.63）→ 已落 `.tmpbuild/cdpkit.cjs`（Node 22 内置 WebSocket 直连 page target，Runtime.evaluate＋Input.dispatchMouseEvent＋captureScreenshot 三件），标题栏菜单只吃真鼠标序（mousedown→mouseup→click），JS 合成三连可开。
 
 ---
 
