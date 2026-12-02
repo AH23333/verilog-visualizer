@@ -111,9 +111,11 @@ describe('R666j（c7）：Selection/Go/Run 三根八环钉', () => {
     }
   });
 
-  it('⑦ 菜单行不带键面（c4 形照旧——渲染只画 label，键位真相住名册）', () => {
+  it('⑦ 菜单行键面纪律（c13 反转订正：accelerator 列合法——键位腿住 menuProjections 单颗主人；⛔ TitleBar 手写键串回潮）', () => {
     const tb = read('src/app/TitleBar.tsx');
-    expect(tb.replace(/\r\n/g, '\n'), '行渲染＝label 单一呈现（⛔ 本批给新根发明 accelerator 列）').toContain('{entry.label}\n              </button>');
+    expect(tb, '行渲染＝label 主文＋投影派生键窗（⛔ 发明第二份键面）').toContain('{entry.label}');
+    expect(tb.replace(/\r\n/g, '\n'), '键窗只吃 entry.accelerator（投影字段，⛔ 本地拼串）').toContain('{entry.accelerator}');
+    expect(tb, '⛔ TitleBar 硬编码键串').not.toMatch(/'Ctrl\+|⌘/);
     const d = read('src/app/commands/definitions.ts');
     for (const id of ['editor.undo', 'editor.redo', 'editor.selectAll']) {
       const blk = d.slice(d.indexOf(`id: '${id}'`), d.indexOf(`id: '${id}'`) + 360);

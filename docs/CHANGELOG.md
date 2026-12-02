@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666p] — 2026-12-02
+
+- **菜单面 accelerator 键位列补齐（c13・c12 幕验在册观察转正批）**：VS Code 每条菜单行右对齐带键位窗（File▸Save `Ctrl+S`），本产品 MenuProjection 无字段・TitleBar 不渲染＝键位学习面（用户靠菜单记键）为零。c7 旧钉「⛔ 本批发明 accelerator 列」反的是「无键位腿主人时手写键面」——本批主人腿补齐后合法落地。
+- 四刀：① registry MenuProjection `accelerator?: string`・menuProjections 加 platform 参（缺省 win32 保旧调用形）；② 键位腿＝与 palette/resolveKeybinding **同一颗主人**（readUserKeymap 覆盖单串赢・formatAccelerator 平台形・also 次键⛔ 渗——r532 纪律同尺，⛔ 第二份格式化链）；③ index toMenuEntries 透 currentPlatform()；④ TitleBar 渲染 `<span className="tb-menu-accel">`・ide.css 右对齐弱化列（12px/opacity .65/nowrap）。
+- 连坐：menuRingR666j ⑦ 反转订正（旧「label 单一呈现」钉 → 新纪律：键窗只吃投影字段・⛔ TitleBar 硬编码键串反钉加严 `/Ctrl\+|⌘/`）。
+- 钉：新册 menuAccelR666p 六颗（型账・File▸保存＝Ctrl+S・mac ⌘S 符号形・命令面板主键一幅面孔・无键行零窗⛔ 空串假列・单颗主人源码钉）。
+- 验证：定向五册 198/198・全量 342 册 **3956/3956**・tsc 0・gates 100・无头幕验 **5/5**（保存＝Ctrl+S・另存为＝Ctrl+Shift+S・重新加载零窗・命令面板＝Ctrl+Shift+P⛔F1 渗・⛔ 页面异常）。
+
+---
+
 ## [R666o] — 2026-12-02
 
 - **Help 根补「命令面板」行（c12・VS Code Help▸Show All Commands 同位）**：paletteCommands 只有键路（Ctrl+Shift+P/F1）没有菜单路——鼠标党（尤其 F1/组合键失忆场景）在八根菜单里摸不到「有哪些命令」的正门。VS Code Help 根常备此行走的是同一逻辑（面板自身＝命令目录，Help 是它的菜单面入口）。

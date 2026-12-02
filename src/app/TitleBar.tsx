@@ -35,7 +35,7 @@ const hasWindowApi = (): boolean => {
  */
 
 /** 四颗菜单（文件/查看/终端/帮助）的项——每颗都是真功能（⛔ 假菜单项）；checked＝toggle 的勾态。 */
-interface MenuEntry { label: string, action?: () => void, separator?: boolean, checked?: boolean }
+interface MenuEntry { label: string, action?: () => void, separator?: boolean, checked?: boolean, accelerator?: string }
 
 /* R371：正主已修（main.rs strip_verbatim），代擦留作防御。R421 测试面：两颗纯 helper 提到模块级
    （行为逐字不变）——`plain` 擦 `\\?\` verbatim 前缀、`projectBasename` 念工程名（command center 那格）。 */
@@ -243,6 +243,9 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
                 onClick={() => { setOpen(null); entry.action?.(); }}>
                 <span className={'tb-menu-check' + (entry.checked ? ' codicon codicon-check' : '')} />
                 {entry.label}
+                {/* R666p（c13）：右对齐键位窗（VS Code 菜单行同款）——键位腿在 menuProjections
+                    与 palette 同一颗主人（覆盖单串赢・主键一幅面孔・also 次键⛔ 渗）。 */}
+                {entry.accelerator ? <span className="tb-menu-accel">{entry.accelerator}</span> : null}
               </button>
             ))}
         </div>

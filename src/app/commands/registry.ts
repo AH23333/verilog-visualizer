@@ -28,7 +28,7 @@ import { readUserKeymap } from '../userKeymap';
 import { bumpCmdMru } from '../paletteMru';
 import {
   type KeyBindingSpec, type KeyEventLike, type Platform,
-  effectiveAccelerators, parseAccelerator, matchesKeyEvent,
+  effectiveAccelerators, parseAccelerator, matchesKeyEvent, formatAccelerator,
 } from './keybindings';
 
 /** 命令执行上下文（每渲染由宿主重建——ctxRef 持最新；run/menu/when 都只经这一颗摸壳态，注册表本体⛔ import 壳）。 */
@@ -334,7 +334,7 @@ export function runCommand(id: string, ctx: CommandContext): boolean {
 }
 
 /** 菜单投影项（TitleBar 的 MenuEntry 形状——label 已翻译，action 闭包含 ctx；separator 项无 action）。 */
-export interface MenuProjection { label: string; action?: () => void; separator?: boolean; checked?: boolean }
+export interface MenuProjection { label: string; action?: () => void; separator?: boolean; checked?: boolean; accelerator?: string }
 
 /** 某颗菜单（file/view/terminal/help）的项：when 过滤＋order 升序（同 order 保注册序）＋separatorBefore 透传。 */
 export function menuDefs(group: MenuGroup, ctx: CommandContext): CommandDef[] {
@@ -343,19 +343,24 @@ export function menuDefs(group: MenuGroup, ctx: CommandContext): CommandDef[] {
     .sort((a, b) => (a.menu?.order ?? 0) - (b.menu?.order ?? 0));
 }
 
-export function menuProjections(group: MenuGroup, ctx: CommandContext): MenuProjection[] {
+export function menuProjections(group: MenuGroup, ctx: CommandContext, platform: Platform = 'win32'): MenuProjection[] {
   const out: MenuProjection[] = [];
+  const overrides = readUserKeymap();   // R666p（c13）：菜单键位窗吃用户覆盖——与 palette 键位腿/resolveKeybinding 同一颗主人（⛔ 第二份格式化链）
   for (const d of menuDefs(group, ctx)) {
     // 分节线＝独立投影项（TitleBar 的 menu() 把 separator 项画成 .tb-sep——⛔ 挂在命令项自身）。
     // 首项的 separatorBefore 跳过（顶部分节线是悬空线）；连续两条折叠（when 滤空中间项后的毛边）。
     if (d.menu?.separatorBefore && out.length > 0 && !out[out.length - 1].separator) {
       out.push({ label: '', separator: true });
     }
+    // R666p（c13）：accelerator 列（VS Code 菜单行右对齐键位窗）——覆盖单串赢不变，
+    // 展示＝主键一幅面孔（also 次键⛔ 渗，r532 纪律与 palette 同尺）。
+    const spec: KeyBindingSpec | null = overrides[d.id] !== undefined ? { base: overrides[d.id] } : (d.keybinding ?? null);
     out.push({
       label: d.title(),
       // 审查修：收敛 runCommand——run 抛异常统一 catch＋error notice（⛔ 直调 d.run 裸奔）。
       action: () => runCommand(d.id, ctx),
       ...(d.isChecked ? { checked: d.isChecked(ctx) } : {}),
+      ...(spec ? { accelerator: formatAccelerator(spec, platform) } : {}),
     });
   }
   // 尾分节线摘除（when 滤掉了线后的项＝悬空线）。

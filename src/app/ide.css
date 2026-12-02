@@ -505,6 +505,8 @@
 .tb-menu-item:hover { background: var(--ide-menu-selected); color: var(--ide-menu-selected-fg); }
 .tb-menu-item .codicon { font-size: 16px; flex: none; }
 .tb-menu-item .tb-menu-check { width: 16px; flex: none; }
+/* R666p（c13）：菜单行键位窗＝右对齐弱化列（VS Code accelerator 同款观感——⛔ 抢题面视觉权重）。 */
+.tb-menu-item .tb-menu-accel { margin-left: auto; padding-left: 24px; font-size: 12px; opacity: 0.65; white-space: nowrap; }
 .tb-sep { height: 1px; margin: 5px 8px; background: var(--ide-menu-border); }
 .tb-command-center {
   display: flex;

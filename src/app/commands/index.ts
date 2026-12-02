@@ -60,8 +60,8 @@ export function commandAcceleratorLabel(id: string, platform: Platform = current
 }
 
 /** TitleBar 菜单投影（file/view/terminal/help 四颗——R466 用户验收⑤扩；勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */
-export function toMenuEntries(group: MenuGroup, ctx: CommandContext): MenuProjection[] {
-  return menuProjections(group, ctx);
+export function toMenuEntries(group: MenuGroup, ctx: CommandContext, platform: Platform = currentPlatform()): MenuProjection[] {
+  return menuProjections(group, ctx, platform);
 }
 
 export { currentPlatform, formatAccelerator };
