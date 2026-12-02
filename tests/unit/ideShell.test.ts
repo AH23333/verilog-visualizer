@@ -107,9 +107,10 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     // （进程活、RPC 照跑、用户看不见）。修＝主仓配置回可见（缺省 true）；红队零窗照旧走
     // worktree 本地补丁，纪律不破。
     expect(conf.app.windows[0].visible, '主仓窗口配置 visible:false＝产品窗永隐（R453 报障根因）——红队零窗纪律走 worktree 本地补丁 ⛔ 进主仓配置').not.toBe(false);
-    // vvh_open_project：root 缺席＝挑目录框；在场＝直开那颗。
+    // vvh_open_project：root 缺席＝挑目录框；在场＝直开那颗。R666f（D-h）：带根臂的错走 Err 回执（⛔ 原生框＋静默 void）。
     expect(rsProd, 'command 本体（#[tauri::command] 直接压在 fn 上）').toContain('#[tauri::command]\nfn vvh_open_project');
-    expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return; };');
+    expect(rsProd, 'root=None 分支委托给菜单同款 open_project').toContain('let Some(dir) = root else { open_project(window); return Ok(()); };');
+    expect(rsProd, 'root 在场臂的错误走回执（决策主人 catch 折 openError；⛔ dialog 双脸）').toContain('fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) -> Result<(), String>');
     expect(rsProd, '不在盘上的目录当面拒（⛔ 静默无操作）').toContain('if !path.is_dir()');
     // vvh_recent_projects 与 vvh_window_control 两颗 command 本体。
     expect(rsProd, '最近工程 command 本体').toContain('#[tauri::command]\nfn vvh_recent_projects(app: tauri::AppHandle) -> Vec<String>');

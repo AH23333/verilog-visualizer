@@ -80,6 +80,51 @@ describe('window.openFoldersInNewWindow/openFilesInNewWindow 决策主人（批�
   });
 });
 
+describe('R666f：开窗决策簇深修（取消脸／错路回执／记住后置结算／用户层档）', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '..', '..', p), 'utf8');
+
+  it('⑩ D-m 读侧认 VS Code 的 "default"＝prompt（同档；⛔ 白吃用户在别家编辑器写的值）', () => {
+    expect(parseOpenWindowMode('default')).toBe('prompt');
+    expect(decideOpenWindow(parseOpenWindowMode('default'))).toBe('ask');
+    expect(readWindowOpenMode({ 'window.openFoldersInNewWindow': 'default' }, 'folder')).toBe('prompt');
+  });
+
+  it('⑪ D-e 无 { 的档⛔ 覆写：原文之后附完整 JSON 档（纯注释形落地还是合法 JSONC）', () => {
+    const src = '// 用户的注释，一颗键都还没有';
+    const got = setTopLevelJsonString(src, 'window.openFoldersInNewWindow', 'on');
+    expect(got, '原文逐字在前（⛔ 重建吞档）').toBe(src + '\n{\n  "window.openFoldersInNewWindow": "on"\n}\n');
+    const r = parseJsonc(got);
+    expect(r.ok, '注释+档＝读得回').toBe(true);
+    expect(r.ok && readWindowOpenMode(r.value, 'folder')).toBe('on');
+  });
+
+  it('⑫ D-b 选框取消（null）＝这件事没发生；命令不在场（undefined）才走回退脸（源码钉）', () => {
+    const dec = read('src/app/openWindowDecision.ts');
+    expect(dec, '取消臂收兵＝canceled，⛔ 再进 honestFallback 开第二颗框').toContain('if (picked === null) return { canceled: true };');
+    expect(dec, '旧构建腿照走回退脸').toContain("if (picked === undefined) return honestFallback(t('没能拿到所选目录（选框命令不在场的旧构建），已在新窗口打开。'));");
+    expect(dec, '旧那颗把取消与缺席糊成一句的形退役').not.toContain('if (!picked) return honestFallback');
+    // D-o：记住挪到结算之后（⛔ 先写档后开枪——取消/失败也钉档＝没兑现的选择记了账）。
+    expect(dec).toContain('const settle = async (r: OpenProjectOutcome)');
+    expect(dec, '结算口径：取消与两类失败⛔ 记账').toContain('if (remember && !r.canceled && !r.swapError && !r.openError)');
+    expect(dec, '旧形「先写后开」的那一行退役').not.toContain("if (remember) out.rememberWhy = await rememberWindowMode('folder', decision as 'newWindow' | 'currentWindow');");
+    // D-g：写侧住用户层（localStorage・⛔ 再把档写进每颗工程的 .vscode/settings.json）。
+    expect(dec, '写家走 localStorage 用户层').toContain('localStorage.setItem(userWindowModeKey(kind), mode)');
+    expect(dec, 'updateConfig 写腿退役').not.toContain('bridgeUpdateConfig');
+    // D-g 读侧：工程显式值 > 用户层 > prompt（与 VS Code workspace>user 同构）。
+    const reader = read('src/app/windowOpenModeReader.ts');
+    expect(reader).toContain("project.folder ?? userMode('folder') ?? 'prompt'");
+    expect(reader, '键名与写家共用一颗拼法（⛔ 两处各写字面串）').toContain('userWindowModeKey(kind)');
+    expect(dec, 'Rust 错路改回执后 TS 这头才有真话可念（catch 面在案＝G13 那半环）').toContain("await desktopInvoke('vvh_open_project', root ? { root } : {})");
+  });
+
+  it('⑬ D-h Rust 带根臂错走 Err 回执（源码钉·与 ideShell 那对互证）', () => {
+    const mn = read('src-tauri/src/main.rs');
+    const arm = mn.slice(mn.indexOf('fn vvh_open_project'), mn.indexOf('fn vvh_window_control'));
+    expect(arm, '错路不再弹原生框（dialog 双脸＝TS 那头照念「已在新窗口打开」）').not.toContain('dialog()');
+    expect(arm, 'spawn 的错折进回执').toContain('.map_err(|error| format!("工程未能打开，原窗口不受影响。');
+  });
+});
+
 describe('批次⑮：同窗换根接真（swap_project_root 臂与重置序列）', () => {
   const read = (p: string) => readFileSync(join(__dirname, '..', '..', p), 'utf8');
 

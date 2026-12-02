@@ -127,30 +127,20 @@ fn spawn_project(window: &tauri::WebviewWindow, opened: PathBuf, launch: Project
 /// 「以文件夹打开项目」理念在首页的入口）。⚠ 这颗是 Tauri command 而⛔ 第 23 颗 RPC：
 /// 名册（vvh_request 的 method 表）是两壳镜像的对账锁，桌面壳本地窗操作走 command 面
 /// ⛔ 进那张名册（同 `vvh_request` 本身：command 面 vs RPC 面）。
-/// N9 裁量注：这颗保持同步 command——主线程驻留仅毫秒级（current_exe＋CreateProcess 立回＋
-/// 1-2 份小配置档写盘；错误路的 message 框是回调式，插件内部 run_on_main_thread 派发即回，
-/// 插件源 src/desktop.rs:148 那把尺）；重活（child.wait、挑目录回调）全在旁线程。与 N9 点名的两颗重炮
-/// （选框挂着不动／换根带 1s probe）不一个量级，async 化零收益白改通道。
+/// N9 裁量注（R666f 更新）：这颗仍保持同步 command——主线程驻留仅毫秒级（current_exe＋CreateProcess 立回＋
+/// 1-2 份小配置档写盘；重活（child.wait、挑目录回调）全在旁线程）。R666f（开窗簇 D-h）改了错路面：
+/// `root` 在场那一臂的原生错误框撤了，错走 Err 回执——调用正主（openWindowDecision.spawnNewWindow）
+/// 本就 await＋catch 折 openError 上屏，旧形框弹完还静默回 void＝那头照常念「已在新窗口打开」＝双脸谎报。
+/// `root` 缺席那一臂（菜单/旧构建回退）仍委托 open_project 的原生框——那条腿 TS 拿不到具体目录，框就是它的回执。
 #[tauri::command]
-fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) {
-    let Some(dir) = root else { open_project(window); return; };
+fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) -> Result<(), String> {
+    let Some(dir) = root else { open_project(window); return Ok(()); };
     let path = PathBuf::from(&dir);
     if !path.is_dir() {
-        window.dialog().message(format!("那颗目录不在盘上，没法开：\n{dir}"))
-            .parent(&window)
-            .title("打开工程失败")
-            .kind(MessageDialogKind::Error)
-            .show(|_| {});
-        return;
+        return Err(format!("那颗目录不在盘上，没法开：\n{dir}"));
     }
     let launch = ProjectLaunch::new(window.app_handle().clone());
-    if let Err(error) = spawn_project(&window, path, launch) {
-        window.dialog().message(format!("工程未能打开，原窗口不受影响。\n{error}"))
-            .parent(&window)
-            .title("打开工程失败")
-            .kind(MessageDialogKind::Error)
-            .show(|_| {});
-    }
+    spawn_project(&window, path, launch).map_err(|error| format!("工程未能打开，原窗口不受影响。\n{error}"))
 }
 
 /// R359／#202：自绘标题栏的窗口控制通道（decorations off 后系统框摘了，最小化/最大化/关闭

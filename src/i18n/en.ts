@@ -1721,11 +1721,11 @@ export const EN: Record<string, string> = {
   '打开工程文件夹': 'Open Project Folder',
   '打开工程': 'Open Project',
   '记住我的选择，不再询问': 'Remember my choice and don’t ask again',
-  '本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。': 'Open in current window is not yet supported (in-window root swap awaits the host side); opened in a new window instead.',
+  '本窗口打开暂未支持（同窗换根命令不在场的旧壳），已在新窗口打开。': 'Open in current window is not supported here (this older shell has no in-window root-swap command); opened in a new window instead.',
   '打开工程没成：{e}': 'Failed to open the project: {e}',
   '记住的选择没写成（{e}）': 'Failed to save the remembered choice ({e})',
   '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。': 'Which window to open in: on = new window, off = current window, prompt = ask each time.',
-  '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” swaps the project root atomically in the same process (on failure the old root is kept).',
+  '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。存在本机用户设置，跨工程恒效；工程的 settings.json 手写了这颗时以工程值为准。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” swaps the project root atomically in the same process (on failure the old root is kept). Stored in your user settings on this machine (applies to every project); a hand-written value in the project’s settings.json wins for that project.',
 
   // ===== 批次⑮／§6-B：同窗换根接真（swap_project_root；失败文案映射住 rootSwap.ts） =====
   // R589（C）：那句拆成三段（原因／下一步／安全声明），换行由 `openOutcomeText` 运行时拼
@@ -1736,7 +1736,7 @@ export const EN: Record<string, string> = {
   '工程根得是一颗文件夹而不是文件——重新挑一颗目录。': 'The project root must be a folder, not a file — pick a directory instead.',
   '新根的自动刷新没起来——可以再试一次，或改走新窗口打开。': 'Auto-refresh for the new root did not start — try again, or open it in a new window instead.',
   '宿主没点名原因——可以再试一次，或改走新窗口打开。': 'The host did not name the reason — try again, or open it in a new window instead.',
-  '没能拿到所选目录（宿主选框被取消、或选框命令不在场的旧构建），已在新窗口打开。': 'The folder picker was canceled, or this build has no picker command — opened in a new window instead.',
+  '没能拿到所选目录（选框命令不在场的旧构建），已在新窗口打开。': 'This build has no folder-picker command — opened in a new window instead.',
   // ===== 命令注册表（审查修：runCommand 异常上报） =====
   '命令 {id} 执行出错：{msg}': 'Command {id} failed: {msg}',
 

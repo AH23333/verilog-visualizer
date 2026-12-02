@@ -10,18 +10,18 @@
  * ⚠ 诚实回退（用户红线，⛔ 摘）：桥/命令不在场（旧壳构建、浏览器预览）＝照批次⑭ 那句「暂未支持」明示
  * 再走新窗——⛔ 崩、⛔ 静默变新窗、⛔ 假装换根成功。R455：「打开工程文件夹…」的选框改走
  * `pick_project_folder` 命令（挑完把路径带回 TS＝backlog §6-B 那颗「需要回路径的选框 RPC」已接）；
- * 该命令不在场（旧构建）或用户取消＝回退脸照实说。
+ * R666f（D-b）把两脸拆开：**用户取消（null）＝这件事没发生**（⛔ 再弹第二颗框——旧形取消后照走
+ * honestFallback→无根 vvh_open_project→宿主又开框＝取消一次被问两次）；**命令不在场（旧构建）＝回退脸照实说**。
  *
  * ⚠ 文件那一颗键（`window.openFilesInNewWindow`）：桌面壳的"从外部开一扇文件窗"归 Rust spawn 路
  * （双击 .djs／命令行带参），TS 侧查无消费臂＝⛔ 在这里假接线；决策函数照管 kind='file'（单测在案），
  * 扩展壳那颗由 VS Code 宿主自家兑现。挂账见 backlog §6-B。
  */
 import { t } from '../i18n';
-import { bridgeUpdateConfig, desktopInvoke } from '../lib/host/desktop';
+import { desktopInvoke } from '../lib/host/desktop';
 import { showPickWithRemember, type QuickPickItem } from './quickInput/quickInputService';
 import { loadWindowOpenModes } from './windowOpenModeReader';
-import { decideOpenWindow, modeForRememberedChoice, type OpenKind, type OpenWindowMode } from '../../shared/windowOpenMode';
-import { findWindowOpenSpec } from '../../shared/hostConfig';
+import { decideOpenWindow, modeForRememberedChoice, userWindowModeKey, type OpenKind, type OpenWindowMode } from '../../shared/windowOpenMode';
 import { isSwapRejection, swapFailureMessage, type RootSwapOk } from './rootSwap';
 
 /** 同窗换根的壳侧挂钩（IdeShell 挂载即注、卸载摘——⛔ 本文件直摸 dockview，布局主人留在壳侧）。 */
@@ -65,15 +65,13 @@ export function openOutcomeText(r: OpenProjectOutcome): string {
   ].filter(Boolean).join('\n');
 }
 
-/** 把档位写回 settings.json 顶层（保形编辑；档不在＝新建一颗）。
- *  两个读者：询问框勾「记住」＝`modeForRememberedChoice` 折出来的档；设置页＝用户直接挑的档。 */
+/** 把档位写进**用户层**（R666f D-g：localStorage・跨工程恒效）。
+ *  旧形走 updateConfig 写本工程的 `.vscode/settings.json`＝把全局选项写成工程态——
+ *  换个没这颗档的目录又被问一遍（「记住我的选择」名不副实）。settings.json 降级为**读侧兼容**
+ *  （手写值按 工程>用户 压过本档，主人＝windowOpenModeReader）；写侧⛔ 再产 'prompt' 进 VS Code 值域档（D-m）。 */
 export async function writeWindowMode(kind: OpenKind, mode: OpenWindowMode): Promise<string | undefined> {
-  const spec = findWindowOpenSpec(kind);
   try {
-    // R456／KNOWN_ISSUES 窗口区「改不动」剩余前端接线收口：旧形走通用 writeTextFile 写
-    // `.vscode/settings.json`＝被写面闸点前缀排除一律拒；两颗 window.* 已在 updateConfig
-    // 名册（9b42b71 宿主通道），改调那颗。档位值本就是 'on'|'off'|'prompt' 字符串＝Leaf 校验认。
-    await bridgeUpdateConfig(spec.key, mode);
+    localStorage.setItem(userWindowModeKey(kind), mode);
     return undefined;
   } catch (e) {
     return String((e as Error)?.message ?? e).slice(0, 120);
@@ -105,19 +103,22 @@ async function swapInCurrentWindow(root: string | undefined, out: OpenProjectOut
   const honestFallback = async (why?: string): Promise<OpenProjectOutcome> => {
     await spawnNewWindow(root, out);
     // 新窗那枪拒了＝⛔ 谎称「已在新窗口打开」（openError 自己会说）。
-    out.honest = why ?? (out.openError ? undefined : t('本窗口打开暂未支持（同窗换根待宿主侧落地），已在新窗口打开。'));
+    out.honest = why ?? (out.openError ? undefined : t('本窗口打开暂未支持（同窗换根命令不在场的旧壳），已在新窗口打开。'));
     return out;
   };
   if (!root) {
-    // R455／backlog §6-B 收口：向宿主「挑目录带路径回」那颗命令问一次（旧构建没这颗＝catch＝照回退）。
+    // R455／backlog §6-B 收口：向宿主「挑目录带路径回」那颗命令问一次。R666f（D-b）拆两脸——
+    // 取消（回 null）＝这件事没发生，照实收兵（旧形把它折进回退腿→无根 vvh_open_project→
+    // 宿主再开第二颗框＝取消一次被问两次）；命令不在场（旧构建拒单）＝回退脸照实说再走新窗。
     let picked: string | null | undefined;
     try { picked = await desktopInvoke<string | null>('pick_project_folder', {}); } catch { picked = undefined; }
-    if (!picked) return honestFallback(t('没能拿到所选目录（宿主选框被取消、或选框命令不在场的旧构建），已在新窗口打开。'));
+    if (picked === null) return { canceled: true };
+    if (picked === undefined) return honestFallback(t('没能拿到所选目录（选框命令不在场的旧构建），已在新窗口打开。'));
     root = picked;
   }
   if (!swapHooks) return honestFallback();
-  // 先脏守卫再开枪：取消＝这件事没发生（⛔ 换根、⛔ 开新窗）；勾了「记住」那句不丢。
-  if (!(await swapHooks.guardDirtyClose())) return { canceled: true, rememberWhy: out.rememberWhy };
+  // 先脏守卫再开枪：取消＝这件事没发生（⛔ 换根、⛔ 开新窗）。「记住」此刻还没落盘（R666f D-o），不必带那句。
+  if (!(await swapHooks.guardDirtyClose())) return { canceled: true };
   try {
     const res = await desktopInvoke<RootSwapOk>('swap_project_root', { newRoot: root });
     if (res === undefined) return honestFallback();               // 桥没亮（旧壳/浏览器预览）
@@ -154,8 +155,14 @@ export async function openProjectWindow(root?: string): Promise<OpenProjectOutco
     remember = res.remember;
   }
   const out: OpenProjectOutcome = { canceled: false };
-  if (remember) out.rememberWhy = await rememberWindowMode('folder', decision as 'newWindow' | 'currentWindow');
-  if (decision === 'currentWindow') return swapInCurrentWindow(root, out);
+  // R666f（D-o）：「记住」挪到动作**结算之后**再落——旧形先写档后开枪，取消／换根被拒／spawn 失败
+  // 都照样把档钉死＝下一颗目录不问直接静默走那条没走通/没执行的路（用户的选择从未被兑现却记了账）。
+  // 结算口径：取消与两类失败⛔ 记账；诚实回退记账（窗真开了，只是换了条腿——那条事实由 honest 那句自己说）。
+  const settle = async (r: OpenProjectOutcome): Promise<OpenProjectOutcome> => {
+    if (remember && !r.canceled && !r.swapError && !r.openError) r.rememberWhy = await rememberWindowMode('folder', decision as 'newWindow' | 'currentWindow');
+    return r;
+  };
+  if (decision === 'currentWindow') return settle(await swapInCurrentWindow(root, out));
   await spawnNewWindow(root, out);
-  return out;
+  return settle(out);
 }

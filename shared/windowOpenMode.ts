@@ -7,9 +7,9 @@
  * 档位名单/缺省住在 `shared/hostConfig.ts::VV_WINDOW_OPEN_MODE`（名册），取舍/决策/保形改写住这里，
  * ⛔ 在调用点各写一套（#138 那族"没主人"的设置版）。
  *
- * ⚠ 「本窗口打开」在桌面壳是**诚实回退**：同窗换根需 Rust 侧根交换机制（`main.rs:466` 现注
- * project_dir 进程内不变），⛔ 静默退化成新开标签、也⛔ 假装"已在本窗口打开"——选中本窗口时
- * 调用方必须明示"暂未支持，已在新窗口打开"（backlog §6-B 挂账：待根交换落地后接真）。
+ * ⚠ 「本窗口打开」＝真换根（批次⑮：`swap_project_root` 已落地——原子切换、失败回滚保旧根，
+ * 拒单码文案主人＝`src/app/rootSwap.ts`）。诚实回退只剩**旧壳/桥不在场**一条腿（openWindowDecision.ts），
+ * 同窗换根机制本身⛔ 再挂"待落地"名分。
  */
 import { findWindowOpenSpec } from './hostConfig';
 
@@ -19,9 +19,19 @@ export type OpenKind = 'folder' | 'file';
 export type WindowDecision = 'newWindow' | 'currentWindow' | 'ask';
 
 /** 原始值→档位。认不出（缺省／类型不合／名单外）一律 `prompt`——缺省即询问＝VS Code 口径，
- *  ⛔ 静默折成 on/off（把"没挑过"演成"挑过了"＝#116 那颗假权威的开法）。 */
+ *  ⛔ 静默折成 on/off（把"没挑过"演成"挑过了"＝#116 那颗假权威的开法）。
+ *  R666f（D-m）：VS Code 自家名单里"询问"那一档的字面是 `'default'`（它没有 'prompt' 这颗）——
+ *  读侧认它＝与我们的 'prompt' 同档（用户在别的编辑器里写过的值不白吃）；写侧的 'prompt' 已不
+ *  进 settings.json（档住用户层，见 openWindowDecision.writeWindowMode），⛔ 往 VS Code 值域里产字面。 */
 export function parseOpenWindowMode(raw: unknown): OpenWindowMode {
+  if (raw === 'default') return 'prompt';
   return raw === 'on' || raw === 'off' || raw === 'prompt' ? raw : 'prompt';
+}
+
+/** 用户层档位（localStorage）那颗键的名字——写家（openWindowDecision.writeWindowMode）与
+ *  读家（windowOpenModeReader）共用这一颗拼法（⛔ 两处各写字符串＝迟早漂成两颗键，#138 那族）。 */
+export function userWindowModeKey(kind: OpenKind): string {
+  return `vvh.windowOpenMode.${kind}`;
 }
 
 /** 从一份 `.vscode/settings.json` 折出来的 JSON 里取那颗（顶层平名，VS Code 自家形状；⛔ 在 `verilogViz` 子对象里找）。 */
@@ -48,7 +58,9 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * 规矩照 `protocol.rs` 的 settings 改写腿（R200／#147 那一族）：注释／尾逗号／BOM／换行风格⛔ 动——
  * 那颗档的格式主人是编辑器，拿 `JSON.parse` 整份重灌＝把用户的注释吃掉（#147 吃过的那次）。
  * - 已在（顶层平名 + 字符串值）＝只替换值那一颗；
- * - 不在＝插到第一个 `{` 之后（`{}`／空档／无 `{`＝插一颗⛔ 带尾逗号，合法 JSON 落地）。
+ * - 不在＝插到第一个 `{` 之后（`{}`／空档＝插一颗⛔ 带尾逗号，合法 JSON 落地）；
+ * - 档里没有 `{`（纯注释/非 JSON 的怪档）＝**原文之后**附一份完整 JSON 档（R666f D-e）——
+ *   旧形直接重建整份＝把用户原文吞了；纯注释那形，「注释 + 档」恰好还是合法 JSONC，原样能读回。
  * ⚠ 只认顶层平名那一形（`"window.openFoldersInNewWindow": "…"`）：真嵌套写法（`{"window":{…}}`）
  * 本仓读写两头都不产（VS Code 自家写的是平名），命中不了＝插平名那颗，读侧按平名取。
  */
@@ -57,7 +69,7 @@ export function setTopLevelJsonString(text: string, key: string, value: string):
   if (hit) return text.slice(0, hit.index) + hit[1] + JSON.stringify(value) + text.slice(hit.index + hit[0].length);
   const open = text.indexOf('{');
   const json = JSON.stringify(key) + ': ' + JSON.stringify(value);
-  if (open < 0) return '{\n  ' + json + '\n}\n';
+  if (open < 0) return (/\S/.test(text) ? text.replace(/\s+$/, '') + '\n' : '') + '{\n  ' + json + '\n}\n';
   const rest = text.slice(open + 1);
   if (/^\s*\}/.test(rest)) return text.slice(0, open + 1) + '\n  ' + json + '\n' + rest;   // 空档＝插一颗⛔ 带尾逗号
   return text.slice(0, open + 1) + '\n  ' + json + ',' + rest;

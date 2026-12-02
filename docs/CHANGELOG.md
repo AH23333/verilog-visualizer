@@ -9,6 +9,21 @@
 
 ---
 
+## [R666f] — 2026-12-02
+
+- **定罪（IDE 基线审计第三轮・开窗决策簇九罪中的实伤七颗）**：
+  - **D-b（硬）**：`openWindowDecision.swapInCurrentWindow` 把 `pick_project_folder` 的**取消**（回 `null`）与**命令不在场**（旧构建拒单）糊成一颗 `!picked`→照样走回退腿→无根 `vvh_open_project`→宿主**再开第二颗选框**＝取消一次被问两次（VS Code 基线：取消＝这件事没发生）。
+  - **D-h（硬）**：`vvh_open_project` 带根臂回 `void`＋原生错误框——调用正主 await＋catch 的**回执永远填不上**，spawn 失败上屏照念「已在新窗口打开」＝谎报（框与通知双脸）。
+  - **D-o**：勾「记住」的写档在动作**之前**——取消／换根被拒／spawn 失败都照样钉档＝从未兑现的选择记了账，下一颗目录不问直接静默走那条路。
+  - **D-g**：档位写进**当前工程**的 `.vscode/settings.json`＝把全局选项写成工程态——换个没这颗档的目录又被问一遍，「记住我的选择」名不副实。
+  - **D-e**：`setTopLevelJsonString` 无 `{` 分支**重建整份**＝纯注释/怪档的原文被吞。
+  - **D-m**：读侧不认 VS Code 值域里"询问"那颗的字面 `'default'`（白吃用户在别家编辑器写的值）。
+  - **D-d**：`shared/windowOpenMode.ts` 头注「本窗口＝诚实回退・待根交换落地」自批次⑮ 起就是陈旧话（换根已落地，回退只剩旧壳一条腿）。
+- **改动**：Rust `vvh_open_project` 带根臂改 `Result<(), String>` 回执（错走 `spawnNewWindow` 的 catch→`openError` 上屏；无根臂照委托菜单 `open_project`）；TS 取消/缺席两脸拆开（取消＝`canceled:true` 收兵）；「记住」挪到动作结算后落（取消与两类失败⛔ 记账），档位改住**用户层** localStorage（读侧优先级 工程 settings.json 显式值＞用户层＞`prompt`，与 VS Code workspace＞user 同构；写侧⛔ 再往 settings.json 产 `'prompt'`）；无 `{` 档＝原文之后附完整 JSON 档；`'default'`→`prompt` 读侧认领；头注与设置页窗口行文案同步改口，三条 i18n 词条对账。
+- **验证**：vitest 全量 **4039/4039**（336 册・新钉 ⑩⑪⑫⑬：default 认档／无 `{` 附档 round-trip／取消两脸＋记住后置＋用户层写读源码钉／Rust 回执臂）；cargo 全量 **571/0/1**；双壳 tsc 0；gates:count 100 格。⚠ 本批验证一度报五红——逐一定罪为 pwsh 新进程 PATH 缺 System32/Git/WindowsPowerShell（`spawn cmd.exe ENOENT`／`powershell 起不了`），补齐后全绿＝环境账非刀面账。
+
+---
+
 ## [R666a] — 2026-12-02
 
 - **定罪（用户 2026-12-02 两问之问②・IDE 基线全表审 D1/D-j/D-k）**：同窗换根的 `root-empty` 闸不合 IDE 语义——VS Code/IDEA 打开任意目录（含空）是无条件主线流（「建空目录→打开→初始化」是工作流第一公民），且闸只认**顶层** `.v/.djs/.vv/.vscode`，与产品自己的文件模型正本（`shared/projectScan` exts=`v/sv/vh`＋子目录布局）分家：只有 `.sv` 的工程、`.v` 全在 `src/` 的标准课设布局、只有 `.git` 的仓全被误杀；同目录「新窗口打开」路（`spawn_project`）从未吃这道闸＝一拒一通双标，错误文案自认矛盾（「改走新窗口打开再初始化」）。

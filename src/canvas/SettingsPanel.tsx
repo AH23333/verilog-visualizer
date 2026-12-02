@@ -173,8 +173,9 @@ function Control({ spec, v, busy, commit }: {
 
 /**
  * 批次⑭／§6-B：开窗模式那一族（`window.openFoldersInNewWindow` / `openFilesInNewWindow`）。
- * ⚠ 只画桌面壳：这两颗住 VS Code 自家 `window.` 命名空间（⛔ 归 verilogViz 折叠表），桌面读写走
- * `readAnyText`/`writeTextFile` 直改 `.vscode/settings.json` 顶层（与询问框勾「记住」同一颗写主人）；
+ * ⚠ 只画桌面壳：这两颗住 VS Code 自家 `window.` 命名空间（⛔ 归 verilogViz 折叠表）。R666f（D-g）起
+ * 写侧落**用户层**（localStorage・与询问框勾「记住」同一颗写主人・跨工程恒效）；工程
+ * `.vscode/settings.json` 里的顶层平名＝**读侧兼容档**（手写值按 工程>用户 压过，本面板⛔ 再自动写它）。
  * 扩展壳里那颗由 VS Code 宿主自家兑现＝⛔ 在这张面板摆第二张脸（同名两义那族）。
  * p91：吃同一颗搜索判官（eset 区同批抓的「不吃搜索串」同族病——本区仅两行也照滤，⛔ 半残）。
  */
@@ -213,7 +214,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
         </div>
         );
       })}
-      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。')}</div>
+      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。存在本机用户设置，跨工程恒效；工程的 settings.json 手写了这颗时以工程值为准。')}</div>
       {why ? <div data-testid="set-window-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
