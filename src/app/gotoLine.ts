@@ -10,7 +10,7 @@
 import { t } from '../i18n';
 import { showInput } from './quickInput/quickInputService';
 import { showNotice } from './noticeService';
-import { currentFocus, focusLineCount, revealInFocus } from './workbenchFocus';
+import { currentFocusCursor, focusLineCount, revealInFocus } from './workbenchFocus';
 
 /** 解析结果：成功＝行列（column 可缺）；失败＝shape（形不对）／range（超出行数）。 */
 export type GotoLineParse = { line: number; column?: number } | { error: 'shape' | 'range' };
@@ -29,7 +29,8 @@ export function parseGotoLine(raw: string, maxLine: number): GotoLineParse {
 
 /** 交互主人（命令／状态栏共用一颗）：无源码格＝诚实拒；输入校验红字拦在框内；确定＝跳。 */
 export async function gotoLineInteractive(): Promise<void> {
-  if (!currentFocus()) {
+  const cur = currentFocusCursor();
+  if (!cur) {
     showNotice(t('没有可跳转的活动源码格。'), { severity: 'warn' });
     return;
   }
@@ -37,6 +38,8 @@ export async function gotoLineInteractive(): Promise<void> {
   const value = await showInput({
     prompt: max > 0 ? t('转到行（1 至 {max}）——「行:列」也行。', { max }) : t('转到行——「行:列」也行。'),
     placeHolder: t('行号[:列号]'),
+    // R667k：VS Code Ctrl+G 同款——进框预填当前行并整段选中，键入即替换；空框要用户从零打。
+    value: String(cur.line),
     validate: (v) => {
       const r = parseGotoLine(v, max);
       if (!('error' in r)) return null;

@@ -36,7 +36,9 @@ html, body, #root {
   /* Core surfaces */
   --bg: var(--vscode-editor-background, #09090b);
   --bg-elevated: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, #111115));
-  --bg-overlay: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, #16161b));
+  /* R667k：遮罩＝压暗层，⛔ 拿 editorWidget-background（不透明）——旧形一开 QuickInput
+     整个工作台被 #1f1f1f 吞掉（实测 1476×922 全屏不透明，框后无编辑器/树/状态栏）。 */
+  --bg-overlay: rgba(0, 0, 0, 0.45);
   --surface: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, #1a1a21));
   --surface-hover: var(--vscode-list-hoverBackground, var(--vscode-editorWidget-background, #22222b));
   /* Borders */

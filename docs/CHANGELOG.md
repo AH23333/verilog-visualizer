@@ -7,6 +7,20 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667k] — 2026-12-02
+
+- **c33 转到行入口三罪三修（预填／还焦／遮罩）**：
+  - **定罪 ①（进框空值）**：状态栏 Ln/Col 或 Ctrl+G 打开转到行，输入框是空的；VS Code 预填当前行并整段选中，键入即替换。
+  - **定罪 ②（Esc 还焦状态栏钮）**：鼠标点 Ln/Col 后焦点落在状态栏钮上；quick-input 关掉按「还触发元素」把焦点还回钮，不回编辑器——用户要再点一次编辑器。
+  - **定罪 ③（遮罩吞工作台）**：`--bg-overlay` 取 `editorWidget-background` 不透明底（实测 `rgb(31,31,31)` 覆盖 1476×922）；转到行一开，编辑器/树/状态栏全被盖掉，只剩一颗弹框。
+  - **修形 ①**：`gotoLineInteractive` 改用 `currentFocusCursor()`，`showInput` 带 `value: String(cur.line)`；缺省 `selectBasename` 让数字整段选中，键入即替换。
+  - **修形 ②**：状态栏 Ln/Col 按钮 `onMouseDown preventDefault`——鼠标点不抢焦，quick-input 的还焦主人仍是编辑器；键盘 Enter 激活时焦点本就在钮上，还钮。
+  - **修形 ③**：`--bg-overlay` 改为 `rgba(0, 0, 0, 0.45)` 压暗层（QuickInput／ExprGenDialog 同受益）。
+- 验证（定向，⛔ 全量）：新册 `gotoLinePrefillR667k` 4/4＋转到行/状态栏/壳三册共 **4 册 168/168** 绿，`tsc --noEmit` 0。桌面真臂：光标行 13 点 Ln/Col＝输入 `13`、选区 `[0,2]`、焦点 INPUT；Esc 后焦点回 `native-edit-context`；再开框键入 `3`＝值 `3`（替换非拼接）、回车真跳到行 3；Ctrl+G＝预填 `3`、选区 `[0,1]`、Esc 回编辑器；遮罩计算样式 `rgba(0,0,0,0.45)`，框后编辑器/树/状态栏可见。收场关测试档回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667k-0-empty,r667k-1-prefill,r667k-2-typed,r667k-3-esc-editor,r667k-4-jump,r667k-5-overlay-opaque,r667k-6-overlay-dim}.png`、`.tmpbuild/c33-progress.md`。
+
+---
+
 ## [R667j] — 2026-12-02
 
 - **c32 状态栏问题计数 → 问题面板焦点闭环（四罪四修）**：
