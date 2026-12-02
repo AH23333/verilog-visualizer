@@ -338,13 +338,20 @@
     {
       "file": "src-tauri/src/main.rs",
       "n": 1,
+      "at": "std::fs::write(window_state_file(config_dir, key), body)",
+      "what": "窗几何按工程档（R666c／D-n：替全局 window-state 插件——配置目录、⛔ 工程作品）",
+      "class": "姿态与临时"
+    },
+    {
+      "file": "src-tauri/src/main.rs",
+      "n": 2,
       "at": "std::fs::write(last_project_file(config_dir), body)",
       "what": "上次工程指针（配置目录）",
       "class": "姿态与临时"
     },
     {
       "file": "src-tauri/src/main.rs",
-      "n": 2,
+      "n": 3,
       "at": "std::fs::write(recent_projects_file(config_dir), body)",
       "what": "最近工程清单（R357／#202：环形 10 颗，首页「最近工程」的真读数源；配置目录、⛔ 工程作品）",
       "class": "姿态与临时"

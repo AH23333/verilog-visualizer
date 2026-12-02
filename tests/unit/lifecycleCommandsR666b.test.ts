@@ -97,4 +97,16 @@ describe('R666b2 开机面（D5 空根・D4 出处随换根走）', () => {
     expect(home, 'swappedIn 档上脸表').toContain("swappedIn: t('本会话里换进来的那颗'),");
     expect(read('src/i18n/en.ts'), '新键入册').toContain("'本会话里换进来的那颗'");
   });
+
+  it('④ R666c（D-n）：窗几何 per-project 账——插件全局单档摘干净・自家四件套接线・R666b 净窗连坐', () => {
+    const m = main();
+    expect(m, '全局单档插件注册退役（真码形⛔ 注释误伤）').not.toContain('tauri_plugin_window_state::');
+    expect(read('src-tauri/Cargo.toml'), '依赖摘账（行形）').not.toMatch(/tauri-plugin-window-state\s*=/);
+    expect(m, '分档主人＝生效根・没根 none').toContain('fn window_state_key(root: Option<&Path>) -> String');
+    expect(m, '关窗落账缝在场').toContain('if let tauri::WindowEvent::CloseRequested { .. } = event');
+    expect(m, '落账按当前生效根（换根关窗落新根）').toContain('save_window_state(&dir, &window_state_key(root.as_deref()), window)');
+    expect(m, 'setup 尾恢复缝（含 ⛔ visible 还原＝R453 纪律自带）').toContain('restore_window_geometry(&window, dir, &key);');
+    expect(m, '离屏守卫（副屏拔掉窗永隐的实测族）').toContain('if on_screen {');
+    expect(m, 'R666b D3 连坐：净窗不迎面摆选框（双击开机照旧摆——既有裁量分档）').toContain('if source == RootSource::NoProjectChosen && !blank {');
+  });
 });

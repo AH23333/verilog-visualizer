@@ -27,7 +27,7 @@ mod user_tools;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{atomic::{AtomicU64, AtomicUsize, Ordering}, Mutex, OnceLock};
+use std::sync::{atomic::{AtomicU64, AtomicUsize, Ordering}, Mutex};
 // R371／#202：watch 事件链（notify 7——Cargo.toml 有选型 why；EventKind/RecursiveMode 进
 // 过滤 helper 与 watch 装点，Watcher trait 是 .watch 方法的家）。
 use notify::{EventKind, RecursiveMode, Watcher};
@@ -245,8 +245,73 @@ fn last_project_file(config_dir: &Path) -> PathBuf {
     config_dir.join("last-project.json")
 }
 
-fn save_last_project(config_dir: &Path, root: &Path) -> Result<(), String> {
+// ── R666c（D-n）：窗几何 per-project 账（替 tauri-plugin-window-state 的全局单档）──
+//
+// 分档主人＝生效工程根（换根后关窗＝落**新根**档——账随工程走，同前端 layoutKeyFor 的分档纪律）；
+// 没选工程（noProjectChosen・D5 谱）＝ `'none'` 档。键走 FNV-1a 十六进制（⛔ 路径字符直进档名——
+// 非法字符/大小写漂移/超长都咬人）。物理像素记账（⛔ scale_factor 换算账混进盘上）。
+// 恢复两道守卫：① maximized/fullscreen 在 size/pos **之后**补旗（先摆正形再上旗）；
+// ② 落点不在任何在连显示器内＝只丢位置保尺寸（副屏/投影拔掉后窗永隐＝够不着的痛，实测族常客）。
+// 已知让位（照实记）：maximized 态下 OS 报的是撑满后的几何——un-maximize 的还原尺寸交回窗口管理器，
+// 比 VS Code 的 restored-bounds 账低一档；轻罪面先咬合主案（跨工程串尺寸），细账挂观察。
+
+fn window_state_key(root: Option<&Path>) -> String {
+    let Some(p) = root else { return "none".to_string() };
+    let s = p.to_string_lossy().to_lowercase();
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.as_bytes() {
+        h = (h ^ (*b as u64)).wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+fn window_state_file(config_dir: &Path, key: &str) -> PathBuf {
+    config_dir.join(format!("window-state-{key}.json"))
+}
+
+/// 关窗落账（形状同 `save_last_project`：建目录失败/写失败都回 Err——调用方 eprintln，⛔ 拦关窗）。
+fn save_window_state(config_dir: &Path, key: &str, window: &tauri::Window) -> Result<(), String> {
     std::fs::create_dir_all(config_dir).map_err(|e| format!("建配置目录失败：{e}"))?;
+    let (Ok(pos), Ok(size)) = (window.outer_position(), window.inner_size()) else {
+        return Err("窗几何读数没拿到".to_string());
+    };
+    let body = serde_json::json!({
+        "x": pos.x, "y": pos.y, "width": size.width, "height": size.height,
+        "maximized": window.is_maximized().unwrap_or(false),
+        "fullscreen": window.is_fullscreen().unwrap_or(false),
+    })
+    .to_string();
+    std::fs::write(window_state_file(config_dir, key), body).map_err(|e| format!("写窗账档失败：{e}"))
+}
+
+/// 开机铺账：档不在/读崩/缺键＝不摆（初始形归 tauri.conf）。全程 best-effort（⛔ 拦启动）。
+fn restore_window_geometry(window: &tauri::WebviewWindow, config_dir: &Path, key: &str) {
+    let Ok(raw) = std::fs::read_to_string(window_state_file(config_dir, key)) else { return };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else { return };
+    let (Some(x), Some(y)) = (v["x"].as_i64(), v["y"].as_i64()) else { return };
+    let (Some(w), Some(h)) = (v["width"].as_u64(), v["height"].as_u64()) else { return };
+    let _ = window.set_size(tauri::PhysicalSize::new(w as u32, h as u32));
+    // 守卫②：账上落点要落得进某块在连屏（留 40px 头缘带可抓——全负也认＝贴边）。
+    let on_screen = window.available_monitors().map(|ms| {
+        ms.iter().any(|m| {
+            let (mx, my) = (i64::from(m.position().x), i64::from(m.position().y));
+            let (mw, mh) = (i64::from(m.size().width), i64::from(m.size().height));
+            x >= mx - 40 && x <= mx + mw - 40 && y >= my - 40 && y <= my + mh - 40
+        })
+    }).unwrap_or(false);
+    if on_screen {
+        let _ = window.set_position(tauri::PhysicalPosition::new(x as i32, y as i32));
+    }
+    if v["fullscreen"].as_bool().unwrap_or(false) {
+        let _ = window.set_fullscreen(true);
+    }
+    if v["maximized"].as_bool().unwrap_or(false) {
+        // tauri 2.12 API 正形＝maximize()（官方 window-state 插件同款——set_maximized 不在场）。
+        let _ = window.maximize();
+    }
+}
+
+fn save_last_project(config_dir: &Path, root: &Path) -> Result<(), String> {    std::fs::create_dir_all(config_dir).map_err(|e| format!("建配置目录失败：{e}"))?;
     let body = serde_json::json!({ "projectDir": root.to_string_lossy() }).to_string();
     std::fs::write(last_project_file(config_dir), body).map_err(|e| format!("写那颗配置档失败：{e}"))
 }
@@ -798,9 +863,10 @@ fn main() {
         // 上次关窗存的状态 ⛔ 反写本拍可见性。红队零窗＝worktree 本地补丁 visible:false
         // （SECURITY_ATTACK_SUITE §二-B/§三-9 在案）⛔ 进主仓配置——R453 教训：主仓
         // 配置 visible:false＋全仓无人调 show() ⇒ 产品窗建了永隐（pnpm app 零弹窗报障）。
-        .plugin(tauri_plugin_window_state::Builder::default()
-            .with_state_flags(tauri_plugin_window_state::StateFlags::all() & !tauri_plugin_window_state::StateFlags::VISIBLE)
-            .build())
+        // R666c（D-n）：tauri-plugin-window_state 摘除——它的账是**全局一颗档**：A 工程调好的
+        // 窗尺寸/位置带进 B 工程（VS Code 基线＝窗几何 per-workspace 记忆）。自家账本补位
+        // （window_state_key/restore/capture——按生效根分档，与前端 layoutKeyFor 同根同源），
+        // 读写缝在 setup 尾（恢复）与 run 回调 CloseRequested（落盘）。
         .manage(AppState {
             project_dir: Mutex::new(started_at.clone()),
             project_generation: AtomicU64::new(0),
@@ -858,11 +924,32 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 window.set_title(&format!("{} — Verilog Visualizer", root.display()))?;
                 // 什么都没记住那一档：直接把选目录的框摆到用户面前——⛔ 要求他先发现菜单栏里那颗。
-                if source == RootSource::NoProjectChosen {
+                // R666c（D3 连坐）：`window.new` 的净窗**不摆**——那是用户特意开的空窗（要看欢迎/
+                // 想拖旧档），迎面一颗模态框＝劫持；双击开机没账那一档才自动摆（既有裁量原样）。
+                if source == RootSource::NoProjectChosen && !blank {
                     open_project(window.clone());
+                }
+                // R666c（D-n）：按工程档恢复窗几何（A 工程尺寸不串 B 工程；净窗＝'none' 档）。
+                if let Some(dir) = config_dir.as_deref() {
+                    let key = window_state_key(if source == RootSource::NoProjectChosen { None } else { Some(&root) });
+                    restore_window_geometry(&window, dir, &key);
                 }
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // R666c（D-n）：关窗把几何落**按工程**档（替已退役的 window-state 插件；⛔ 写不成拦关窗）。
+            // 分档＝换根后的生效根（换根关窗落新根档——VS Code per-workspace 同款）；
+            // 开机即净态且没换过根 ⇒ 'none' 档（同 setup 恢复那颗键的主人）。
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                let Some(dir) = window.app_handle().path().app_config_dir().ok() else { return };
+                let blank = matches!(*STARTUP_ROOT_SOURCE.lock().unwrap(), Some(RootSource::NoProjectChosen));
+                let swapped = matches!(*STARTUP_ROOT_SOURCE.lock().unwrap(), Some(RootSource::SwappedIn));
+                let root = if blank && !swapped { None } else { Some(window.state::<AppState>().project_dir.lock().unwrap().clone()) };
+                if let Err(e) = save_window_state(&dir, &window_state_key(root.as_deref()), window) {
+                    eprintln!("[vv-host] 窗几何落账没写成: {e}");
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_new_window, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_run_state, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_branch, agent_oc::agent_oc_fork_thread, agent_oc::agent_oc_delete_thread, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
         .build(tauri::generate_context!())
@@ -920,6 +1007,31 @@ mod project_tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// R666c（D-n）：窗账分档——同根同档・没根 'none'・大小写归一（Windows 盘符漂）。
+    #[test]
+    fn window_state_keys_bucket_by_effective_root() {
+        assert_eq!(window_state_key(None), "none");
+        let a = window_state_key(Some(Path::new(r"D:\proj\alpha")));
+        assert_eq!(a, window_state_key(Some(Path::new(r"d:\proj\ALPHA"))), "大小写漂移⛔ 串档");
+        assert_ne!(a, window_state_key(Some(Path::new(r"D:\proj\beta"))), "两工程同档＝D-n 原罪");
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()) && a.len() == 16, "档名走哈希（⛔ 路径字符直进档名）");
+    }
+
+    /// R666c：账本落盘-读回闭环（形状＝restore 吃的四键＋两旗）。
+    #[test]
+    fn window_state_file_roundtrips_the_shape_restorer_reads() {
+        let dir = std::env::temp_dir().join(format!("vv-winst-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let f = window_state_file(&dir, "deadbeefdeadbeef");
+        std::fs::write(&f, serde_json::json!({"x": 10, "y": 20, "width": 1280, "height": 800, "maximized": false, "fullscreen": true}).to_string()).unwrap();
+        let raw = std::fs::read_to_string(&f).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!((v["x"].as_i64(), v["y"].as_i64(), v["width"].as_u64(), v["height"].as_u64()), (Some(10), Some(20), Some(1280), Some(800)));
+        assert_eq!(v["fullscreen"].as_bool(), Some(true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 另存腿防注入：不经 shell・不吃 argv 继承・cwd＝工程根（既有测试头随 R666c 插刀复位）。
     #[test]
     fn project_command_does_not_use_a_shell_or_inherit_arguments() {
         let executable = std::env::current_exe().unwrap();

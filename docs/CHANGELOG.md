@@ -9,6 +9,18 @@
 
 ---
 
+## [R666c] — 2026-12-02（进行中・已落两刀）
+
+- **D-n 定罪（第二轮轻罪在册・本批落刀）**：`tauri-plugin-window-state` 的账是**全局一颗档**——A 工程调好的窗尺寸/位置带进 B 工程（VS Code 基线＝窗几何 per-workspace 记忆）。
+- **D-n 修**：插件摘除（Cargo.toml＋注册臂），自家四件套补位（`window_state_key`/`window_state_file`/`save_window_state`/`restore_window_geometry`）——按**生效根**分档（换根关窗落新根档）、净窗/无根＝`none` 档；键走 FNV-1a（⛔ 路径字符直进档名——非法字符/盘符大小写漂）；物理像素记账（⛔ scale 换算上盘）；恢复守卫两道（size/pos 先摆、`maximize()` 后上旗——tauri 2.12 正形・官方插件同款；账上落点不在任何在连屏＝只丢位置保尺寸——副屏拔掉窗永隐实测族）。R453 纪律自带：⛔ 存⛔ 还原 visible（只记四键＋两旗）。
+- **D3 连坐（R666b 净窗谱）**：`NoProjectChosen` 开机自动摆选框那一臂（R200 既有裁量）加 `&& !blank`——特意开的净窗⛔ 被模态框迎面劫持；双击开机没账照旧摆。
+- **git 取舍入档（README 新章「故意不做什么」）**：不内置 git——版本面＝自研写前快照网（配套 R666g F4 恢复入口），git 对课件定位是负担，要完整版本管理用 VS Code/Git 客户端同目录不冲突；检查更新＝发现与指路⛔ 静默升级（R664 裁量随章落字）。
+- **写点名册随账**：`shared/writeSites.json` main.rs 三颗重号（窗账档＝姿态与临时类・⛔ 工程作品）。
+- **在册未完（本批后续刀）**：另存为（桌面零腿 vs 扩展壳 showSaveDialog＝双壳漂移・现成 `saveExportFile` 另存框腿可复用）、Edit 菜单族、`sanitize_rel` `..` 滤段口径观察。
+- **验证**：cargo 见提交注・vitest（writeSites 12/12・lifecycleCommandsR666b 9/9・全量见注）・app tsc 0・gates 100 格。
+
+---
+
 ## [R666b] — 2026-12-02
 
 - **定罪（IDE 基线审计第二轮在册余账・生命周期层 D2/D3/D4/D5——R666a 撤闸只落了 D1，本批清剩下四颗）**：
