@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666t] — 2026-12-02
+
+- **右键闸输入域豁免（c17・c16 自连坐账收口）**：c16 一刀切把输入域（改名框/搜索框/命令中心）的 Chromium 原生「剪切/复制/粘贴」菜单一并拦死＝高频日常链断（c16 在册观察当场转批）。
+- 修形：contextGuard 加 **isEditableTarget 豁免**——target closest `input, textarea, [contenteditable]:not([contenteditable="false"])` 命中＝放行原生（VS Code 输入位右击同样有剪贴链，我们吃原生＝最小刀）；非输入域/无 target 兜底照拦（⛔ 漏放）。
+- 钉：contextGuardR666s ⑥ 五断言（input/textarea/contenteditable 放行・非输入照拦・null 照拦——假 host fire 升级吃 target）。
+- 验证：新钉 6/6・全量 345 册 **3971/3971**・tsc 0・无头幕验 **4/4**（三域照拦不回归・**临时 input 右击 defaultPrevented=false・撤后 body=true**＝豁免实弹・⛔ 页面异常）。
+
+---
+
 ## [R666s] — 2026-12-02
 
 - **缺省右键菜单闸（c16・VS Code/Electron 同款防线）**：app.html 侧此前零 document 级 contextmenu 拦（画布有域级形：CanvasApp:579/Sandbox 各家自拦），工作台空处——标题栏/命令中心/状态栏/侧栏空白——右击直出 WebView2 原生「刷新/后退/打印/检查」菜单＝生产界面渗浏览器操作面＋devtools 入口（学生误点刷新＝丢未保存编辑的面板态）。

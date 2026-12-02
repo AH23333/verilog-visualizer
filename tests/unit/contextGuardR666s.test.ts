@@ -20,7 +20,7 @@ function fakeHost() {
   return {
     addEventListener: (type: string, fn: EventListenerOrEventListenerObject) => { if (type === 'contextmenu') ls.add(fn as (e: Event) => void); },
     removeEventListener: (type: string, fn: EventListenerOrEventListenerObject) => { if (type === 'contextmenu') ls.delete(fn as (e: Event) => void); },
-    fire: () => { const e = { prevented: false, preventDefault() { this.prevented = true; } }; ls.forEach((f) => f(e as unknown as Event)); return e.prevented; },
+    fire: (target?: unknown) => { const e = { prevented: false, target: target ?? null, preventDefault() { this.prevented = true; } }; ls.forEach((f) => f(e as unknown as Event)); return e.prevented; },
   };
 }
 
@@ -53,5 +53,17 @@ describe('R666s（c16）：右键菜单闸五钉', () => {
     expect(read('src/app/TerminalPanel.tsx'), '⑤ 终端菜单').toContain("addEventListener('contextmenu'");
     expect(read('src/components/SandboxFileTree.tsx'), '⑤ 文件树菜单').toContain('onContextMenu');
     expect(read('src/app/UnifiedTree.tsx'), '⑤ 统一树菜单').toContain('onContextMenu');
+  });
+
+  it('⑥ 输入域豁免（R666t・c16 自连坐账收口）——input/textarea/contenteditable 右击放原生剪贴链', () => {
+    const host = fakeHost();
+    const off = installContextMenuGuard(host);
+    const editable = (sel: string) => ({ closest: (q: string) => (q.includes('input') && sel === 'input') || (q.includes('textarea') && sel === 'textarea') || (q.includes('contenteditable') && sel === 'ce') ? {} : null });
+    expect(host.fire(editable('input') as never), '⑥ input 放行（粘贴链⛔ 断）').toBe(false);
+    expect(host.fire(editable('textarea') as never), '⑥ textarea 放行').toBe(false);
+    expect(host.fire(editable('ce') as never), '⑥ contenteditable 放行').toBe(false);
+    expect(host.fire({ closest: () => null } as never), '⑥ 非输入域照拦').toBe(true);
+    expect(host.fire(null), '⑥ 无 target 兜底照拦（⛔ 漏放）').toBe(true);
+    off();
   });
 });
