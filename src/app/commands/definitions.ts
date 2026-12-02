@@ -143,6 +143,9 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('在工程中搜索'),
     category: () => t('搜索'),
     keybinding: { base: 'Mod+Shift+F' },
+    // R667c(c25)：VS Code 编辑(Edit) 根**倒数第二颗**是「在文件中查找」——本颗 Ctrl+Shift+F 在册却无门
+    // （键位党可打、鼠标党摸不到）。edit32＝替换(31)之后、收尾线前；⛔ 挂 go 根（go 是导航不是搜索）。
+    menu: { group: 'edit', order: 32 },
     run: (ctx) => ctx.openSearchView(),
   },
   // ── B25：转到工程符号（VS Code Ctrl+T 同款——跨文件模块索引；global 作用域：Monaco 不绑这颗键）──
@@ -483,7 +486,10 @@ export const IDE_COMMANDS: CommandDef[] = [
     hidden: true,   // palette ⛔ 列自身（:339 钉）；菜单面照列——menuDefs 只吃 when⛔ 吃 hidden
     // R666o（c12）：VS Code Help▸「显示所有命令」常备行在册失踪——鼠标党（尤其学生 F1 失忆时）
     // 菜单面摸不到命令面板入口。落 help15（使用指南/README 之后、关于 sep 组之前）。
+    // R667c(c25)：VS Code 查看(View) 根**首行**就是「命令面板…」——补第二根位（view5，⛔ 从 help 挪走：
+    // c12 的鼠标可达性是在册承诺）。
     menu: { group: 'help', order: 15 },
+    menuAlso: [{ group: 'view', order: 5 }],
     run: (ctx) => ctx.openPalette('commands'),
   },
   {
@@ -492,6 +498,9 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('视图'),
     keybinding: { base: 'Mod+P' },
     hidden: true,
+    // R667c(c25)：VS Code 转到(Go) 根在 后退/前进 之后列「转到文件…」（Ctrl+P）——本颗在册无门，
+    // 补 go19（10 后退/11 前进 之后、20 转到符号 之前；⛔ 挤现有 10~51 排位）。
+    menu: { group: 'go', order: 19 },
     run: (ctx) => ctx.openPalette('files'),
   },
   // ── R423：手动重载（palette-only⛔ 键位——给「重新加载」配键位撞谁都不值当；路由走 ack 总线，

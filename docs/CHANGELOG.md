@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667c] — 2026-12-02
+
+- **c25 VS Code 菜单对照补位（三颗在册无门命令补鼠标门）**：
+  - **定罪（100 颗名册/77 挂点全量实抽对账）**：VS Code 三个常驻行位置本产品空缺——① 查看(View) 根首行「命令面板…」（本产品只有 Help▸命令面板＝c12 补的那颗）；② 编辑(Edit) 根「在文件中查找」(Ctrl+Shift+F)（`search.focus` 在册有键位、菜单整族无门）；③ 转到(Go) 根「转到文件…」(Ctrl+P)（`workbench.paletteFiles` 在册有键位、无门）。不记键位的用户（学生/课件场景）在菜单面摸不到这三个入口。
+  - **机制＝`menuAlso` 多点挂载（`menu` 原为单点）**：命令面板要同时在 查看 与 帮助，⛔ 复制定义（id 是键位/palette/冲突裁决主键，复制＝一命令两真源）。新增 `CommandDef.menuAlso?: readonly MenuPlacement[]`＋`menuPlacementOf(d, group)`（主位 menu 优先、再查 menuAlso）；`menuDefs` 过滤与排序、`menuProjections` 分节线全改走**本根那份位**（order/separatorBefore 各吃各的）。
+  - **落位**：`workbench.paletteCommands` 补 `menuAlso [{ group:'view', order:5 }]`（查看首行，10 资源管理器之前；Help15 原样保留）；`search.focus` 补 `menu: { group:'edit', order:32 }`（替换 31 之后、尾线前）；`workbench.paletteFiles` 补 `menu: { group:'go', order:19 }`（10 后退/11 前进之后、20 转到符号之前）。
+  - **账**：八根 rows×seps 订为 `file 16/3・edit 8/2・selection 3/0・view 29/3・go 11/4・run 6/2・terminal 2/1・help 5/1`（77→80 挂点）；⑧钉 truth 同批订。
+- 验证（按用户令**定向**，⛔ 全量）：新册 `menuParityR667c` 6/6＋menuRingR666j 9/9＋commandRegistry 33/33＝48/48 绿；`tsc --noEmit` 0。桌面幕验（CDP 直连活壳）：三根真开单读数＝查看 29 行（首行「命令面板 Ctrl+Shift+P」）・编辑 8 行（尾行「在工程中搜索 Ctrl+Shift+F」）・转到 11 行（「转到文件 Ctrl+P」在 前进 之后、转到符号 之前）；三颗**真臂**点验＝命令面板开（ph「键入命令名…」）・搜索视图开（ph「在工程中搜索」）・文件 palette 开（ph「按名称转到文件…」）；自开面已收、侧栏还原资源管理器。字据：`.tmpbuild/{r667c-view,r667c-edit,r667c-go,r667c-view-palette,r667c-edit-search,r667c-go-files}.png`、`.tmpbuild/r667c-menu.json`。
+- 账外：`search.focus` 标题仍为本产品旧文案「在工程中搜索」（VS Code 作「在文件中查找」）——改名牵动 i18n 词条与既有测试串，本批⛔ 动（在册待令）。
+
+---
+
 ## [R667a] — 2026-12-02
 
 - **c24 屏控窗口期桌面复拍挂账清剿（零源码改动·纯复拍与账对齐）**：

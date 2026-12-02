@@ -235,6 +235,11 @@ export interface CommandDef {
   isChecked?: (ctx: CommandContext) => boolean;
   /** TitleBar 菜单位置（缺省＝不进菜单）。 */
   menu?: MenuPlacement;
+  /** R667c(c25)：**同一颗命令的第二/第 N 根菜单位**（VS Code 一台命令多处挂的现实：命令面板
+   *  同时在 查看 与 帮助、转到文件 同时在 文件? 与 转到）。⛔ 复制一份 id 造第二主人——id 是键位/
+   *  palette/冲突裁决的主键，复制＝同键两条真源（R666k 复数键账的反面）。每根菜单各自吃自己的
+   *  order/separatorBefore（投影按 group 取对位那份，⛔ 一律用 menu 那份）。 */
+  menuAlso?: readonly MenuPlacement[];
   run: (ctx: CommandContext) => void;
 }
 
@@ -351,11 +356,17 @@ export function runCommand(id: string, ctx: CommandContext): boolean {
 /** 菜单投影项（TitleBar 的 MenuEntry 形状——label 已翻译，action 闭包含 ctx；separator 项无 action）。 */
 export interface MenuProjection { label: string; action?: () => void; separator?: boolean; checked?: boolean; accelerator?: string }
 
+/** R667c(c25)：这颗命令在某根菜单里的位（menu 主位优先，再查 menuAlso）。无位＝undefined。 */
+export function menuPlacementOf(d: CommandDef, group: MenuGroup): MenuPlacement | undefined {
+  if (d.menu?.group === group) return d.menu;
+  return d.menuAlso?.find((p) => p.group === group);
+}
+
 /** 某根菜单（八根全族——见 MenuGroup）的项：when 过滤＋order 升序（同 order 保注册序）＋separatorBefore 透传。 */
 export function menuDefs(group: MenuGroup, ctx: CommandContext): CommandDef[] {
   return allCommands()
-    .filter((d) => d.menu?.group === group && isEnabled(d, ctx))
-    .sort((a, b) => (a.menu?.order ?? 0) - (b.menu?.order ?? 0));
+    .filter((d) => menuPlacementOf(d, group) !== undefined && isEnabled(d, ctx))
+    .sort((a, b) => (menuPlacementOf(a, group)?.order ?? 0) - (menuPlacementOf(b, group)?.order ?? 0));
 }
 
 export function menuProjections(group: MenuGroup, ctx: CommandContext, platform: Platform = 'win32'): MenuProjection[] {
@@ -364,7 +375,8 @@ export function menuProjections(group: MenuGroup, ctx: CommandContext, platform:
   for (const d of menuDefs(group, ctx)) {
     // 分节线＝独立投影项（TitleBar 的 menu() 把 separator 项画成 .tb-sep——⛔ 挂在命令项自身）。
     // 首项的 separatorBefore 跳过（顶部分节线是悬空线）；连续两条折叠（when 滤空中间项后的毛边）。
-    if (d.menu?.separatorBefore && out.length > 0 && !out[out.length - 1].separator) {
+    // R667c(c25)：分节线吃**本根那份位**（menuAlso 的第二根各带自己的 separatorBefore）。
+    if (menuPlacementOf(d, group)?.separatorBefore && out.length > 0 && !out[out.length - 1].separator) {
       out.push({ label: '', separator: true });
     }
     // R666p（c13）：accelerator 列（VS Code 菜单行右对齐键位窗）——覆盖单串赢不变，

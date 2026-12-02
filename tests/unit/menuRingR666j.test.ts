@@ -125,12 +125,12 @@ describe('R666j（c7）：Selection/Go/Run 三根八环钉', () => {
     }
   });
 
-  it('⑧ 八根今形总账（rows×seps＝c23 实读现值——加颗批漏订幕验尺时此钉先红＝幕验账在册化）', () => {
+  it('⑧ 八根今形总账（rows×seps＝c25 实读现值——加颗批漏订幕验尺时此钉先红＝幕验账在册化）', () => {
     registerCommands(IDE_COMMANDS);
     const ctx = { projectRoot: '/x', sideOpen: false, auxOpen: false, panelOpen: false, sideView: 'explorer', zenMode: false, breadcrumbsOn: () => true } as CommandContext;
     const truth: Record<string, [number, number]> = {
-      file: [16, 3], edit: [7, 2], selection: [3, 0], view: [28, 3],
-      go: [10, 4], run: [6, 2], terminal: [2, 1], help: [5, 1],
+      file: [16, 3], edit: [8, 2], selection: [3, 0], view: [29, 3],
+      go: [11, 4], run: [6, 2], terminal: [2, 1], help: [5, 1],
     };
     for (const [g, [rows, seps]] of Object.entries(truth)) {
       const items = menuProjections(g as never, ctx);
