@@ -849,7 +849,8 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+S' },
     scope: 'local',   // 键路照旧走格内局部监听（closeGuard 合成 Ctrl+S 依赖）——⛔ 全局派发双触发
-    hidden: true,
+    // R666n（c11）：unhide——旧 hidden 是「palette 行 no-op 假臂」时代的遮羞布；直呼臂真了
+    //（saveInFocus），VS Code palette 就有 File: Save 这行（F1 搜「保存」摸得到＝肌肉记忆出口）。
     menu: { group: 'file', order: 28 },   // R666m（c10）：VS Code File>Save 第一公民位入菜单（此前 Save 菜单面失踪）
     run: (ctx) => ctx.saveActiveSource(),   // R666m（c10）：菜单/palette 直呼臂＝台账摸格（saveInFocus 主人），⛔ 假菜单 no-op
   },

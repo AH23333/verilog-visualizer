@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666n] — 2026-12-02
+
+- **editor.save unhide（c11・c10 连带的旧遮羞布摘除）**：那颗的 `hidden:true` 是「palette 行＝no-op 假臂」时代的产物（R359 纪律：⛔ 假菜单项/假 palette 行）；c10 直呼臂真了（saveInFocus→saveDirtyNow 同一颗主人），VS Code palette 本就有「File: Save」这行——继续藏＝F1 搜「保存」摸不到＝肌肉记忆出口没门。
+- 修形：definitions 删一行 `hidden: true`（**scope:'local' 保留**——unhide≠入全局键路，双触发防线一字不动）。
+- 钉：saveMenuR666m 加①b（palette 列这颗・题面・键位窗＝Ctrl+S 同尺・hidden⛔ 回潮反钉・local 保留）。
+- 验证：定向六册 236/236・全量 341 册 **3950/3950**・gates 100・无头幕验 3/3（F1 搜「保存」出这颗带 Ctrl+S 键位窗・⛔ 页面异常）。
+
+---
+
 ## [R666m] — 2026-12-02
 
 - **File 根保存族补全（c10・R666c 批在册观察「editor.save 菜单位」兑现）**：VS Code File＝Save→Save As→Save All→Revert 四连；本产品另存为/全部保存在列，**「保存当前文件」菜单面失踪**——那颗 `scope:'local'`・`run:()=>undefined`・`hidden`，此前按「与 closeGuard 合成 Ctrl+S 纠缠」搁置。**拆纠缠真相**：纠缠只在**键路**（全局处理器⛔ 派发 local＝双触发），菜单/palette 直呼不吃全局 keydown＝给真 run 臂零双触发。

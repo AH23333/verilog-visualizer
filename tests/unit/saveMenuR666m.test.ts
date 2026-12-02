@@ -19,6 +19,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, saveInFocus } from '../../src/app/workbenchFocus';
+import { registerCommands, resetCommandsForTest } from '../../src/app/commands/registry';
+import { IDE_COMMANDS } from '../../src/app/commands/definitions';
+import { toPaletteItems } from '../../src/app/commands';
 
 const ROOT = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -34,6 +37,20 @@ describe('R666m（c10）：保存族菜单直呼五钉', () => {
     expect(blk, '① 落 file28（saveAs29 之前＝VS Code Save 居首）').toContain("menu: { group: 'file', order: 28 }");
     expect(blk, '① scope:local 保留（键路住格内监听＝⛔ 全局双触发）').toContain("scope: 'local'");
     expect(blk, '① Mod+S 键声明不漂').toContain("keybinding: { base: 'Mod+S' }");
+  });
+
+  it('①b unhide（c11）——palette 列这颗・键位照主键格式化（⛔ 假臂时代遮羞布回潮）', () => {
+    resetCommandsForTest();
+    registerCommands(IDE_COMMANDS);
+    const save = toPaletteItems({} as never, 'win32').find((i) => i.id === 'editor.save');
+    expect(save, '①b palette 有 File: Save 同位行').toBeTruthy();
+    expect(save?.title, '①b 题面').toBe('保存当前文件');
+    expect(save?.keybinding, '①b 键位窗＝主键同尺（win32 Mod→Ctrl）').toBe('Ctrl+S');
+    const d = read('src/app/commands/definitions.ts');
+    const blk = d.slice(d.indexOf("id: 'editor.save'"), d.indexOf("id: 'editor.save'") + 560);
+    expect(blk, '①b hidden ⛔ 回潮').not.toContain('hidden: true');
+    expect(blk, '①b scope local 保留（unhide≠入全局键路）').toContain("scope: 'local'");
+    resetCommandsForTest();
   });
 
   it('② editor.reload 落 file31（Revert 同位）', () => {
