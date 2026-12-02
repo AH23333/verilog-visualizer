@@ -2467,7 +2467,7 @@ fn root_session_key(root: &Path) -> String {
 /// 「本会话允许」记旗（唯一写入点＝outside_gate 的 session 臂）。集形：各根各记各的（生产单根＝退化成单旗，
 /// 语义不变；并行台架多根互⛔ 踩——clear 也只摘调用方自己那颗根）。
 fn outside_session_mark(root: &Path) {
-    let mut g = OUTSIDE_SESSION.lock().unwrap();
+    let mut g = OUTSIDE_SESSION.lock().unwrap_or_else(|p| p.into_inner());
     let k = root_session_key(root);
     if !g.contains(&k) {
         g.push(k);
@@ -2476,11 +2476,11 @@ fn outside_session_mark(root: &Path) {
 /// 测试清场——只摘**这颗根**的旗（⛔ 生产路径不调；全局清零在并行台架里＝摘别人刚记下的旗）。
 #[cfg(test)]
 fn outside_session_clear_for(root: &Path) {
-    OUTSIDE_SESSION.lock().unwrap().retain(|k| k != &root_session_key(root));
+    OUTSIDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()).retain(|k| k != &root_session_key(root));
 }
 /// 判旗先比根：这颗根有没有点过「本会话允许」。
 fn outside_session_for(root: &Path) -> bool {
-    OUTSIDE_SESSION.lock().unwrap().contains(&root_session_key(root))
+    OUTSIDE_SESSION.lock().unwrap_or_else(|p| p.into_inner()).contains(&root_session_key(root))
 }
 
 /// 判定唯一入口（扩展壳 `outsidePermNow` 镜像）：设置 OR 会话旗，⛔ 各处自拼第二份。
@@ -2598,6 +2598,17 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
             }
         };
         if let Some(anc) = ancestor {
+            // R663e：比较基准两侧必须同处 canonical 域——Windows canonicalize 会把 8.3 短名
+            //（profile 目录 RUNNERA~1、旧式 PROGRA~1 等）展开成长名。旧形拿 raw rootn 比 canonical
+            // true_target＝同一颗目录因短/长形分家⇒工程内写面被误判工程外（CI windows runner
+            // %TEMP%=\Users\RUNNERA~1\... 撞·本机纯数字用户名无短名＝恒绿假象）。root 也走同一条
+            // canonicalize 折出 root_canon 作基准；无短名时 root_canon==rootn（行为不变）。
+            let root_canon = std::fs::canonicalize(root)
+                .map(|p| {
+                    let s = p.to_string_lossy().replace('\\', "/");
+                    s.strip_prefix("//?/").unwrap_or(&s).trim_end_matches('/').to_string()
+                })
+                .unwrap_or_else(|_| rootn.clone());
             if let Ok(canon) = std::fs::canonicalize(&anc) {
                 let canon_s = canon.to_string_lossy().replace('\\', "/");
                 let canon_s = canon_s.strip_prefix("//?/").unwrap_or(&canon_s).to_string();
@@ -2606,8 +2617,8 @@ fn arg_uri_scope(root: &Path, raw: &str) -> Scope {
                 } else {
                     format!("{}/{}", canon_s.trim_end_matches('/'), tail.iter().rev().cloned().collect::<Vec<_>>().join("/"))
                 };
-                let under_root = true_target.len() > rootn.len() && true_target[..rootn.len()].eq_ignore_ascii_case(&rootn) && true_target.as_bytes()[rootn.len()] == b'/';
-                if !true_target.eq_ignore_ascii_case(&rootn) && !under_root {
+                let under_root = true_target.len() > root_canon.len() && true_target[..root_canon.len()].eq_ignore_ascii_case(&root_canon) && true_target.as_bytes()[root_canon.len()] == b'/';
+                if !true_target.eq_ignore_ascii_case(&root_canon) && !under_root {
                     scope.outside = true;
                     scope.disaster = disaster_dir_of(&true_target);
                     scope.rel = true_target;

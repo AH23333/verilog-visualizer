@@ -9,6 +9,16 @@
 
 ---
 
+## [R663e] — 2026-12-02
+
+- **Release 四跑 cargo 19 败定罪＝产品潜伏缺陷（非测试债）**：对账步绿（双括号修效）后死挪 `app:build` 内嵌 cargo test——552/19 判词=工程内写面全数误判「工程外」（点过头仍 NOT_APPROVED・outside deny 变 NOT_FOUND）。本机默认/四线程连跑全绿⛔ 复现——换通道：查 Windows canonicalize 与路径字形——**根因＝`arg_uri_scope` 的 junction 逃逸重判拿 canonicalize 展开形比 raw 根串**：Windows `canonicalize` 把 8.3 短名（`runneradmin`→`RUNNERA~1` 类）展开/改形，两侧不同域＝同目录分家→工程内误判工程外。CI runner `%TEMP%` 恰带短名段、本机用户名纯数字无短名＝**本机恒绿的假象**（同 R663c CRLF 族一课）。定罪通道＝伪造短名 TEMP（`VVREPR~1` 别名件）本机三根雷当场复现・判词与 CI 逐字同。
+- **修＝比较基准两侧同折 canonical 域**（`root_canon` 与 `true_target` 同路数）：无别名时逐字等价（行为不变）・有别名/verbatim/大小写异形时不再分家。真机产品价值＝任何项目在 8.3 别名路径下（老式用户名/profile 短名）⛔ 再被误弹工程外审批。
+- **连坐防御**：`TEST_COORD/TERM_TEST_COORD/OUTSIDE_SESSION/PENDING` 等协调/会话静态锁裸 `.unwrap()` 收敛为 `unwrap_or_else(|p| p.into_inner())` 毒免疫（同仓 `BRIDGE_TEST_COORD/AUDIT_LOST_TEST_COORD` 已用此形＝一致性非新发明）——未来单颗 flaky 不再级联成十六红・生产面一颗 handler panic 也⛔ 打死整条桥。共 33 颗。
+- **ci.yml 前端闸 ubuntu→windows-latest（类别错误订正）**：vitest 满册是 Windows 语义（processTreeKill 吃 cmd.exe・对拍吃 `D:` 夹具・双壳吃 named pipe）＝四跑 ubuntu 首吃 22 文件假红（判词明写）。Release 腿同册在 windows 已绿＝对齐跑。同轮跟针：tauriSurfaceGate `runs-on` 针＋`run:` 行⛔ 带 cargo 新尺、rust-gate 头注①（成本论换形不换理）、ci.yml 头注②。release.yml 的 extension-vsix 腿留 ubuntu（扩展面平台中性・0.0.2 版本线不动＝发版令在册）。
+- **验证**：短名 TEMP 全量 cargo＝570/1（唯一红＝在册 flaky `short_name_alias`・powershell PATH 形）・修前三颗独跑全红→修后全绿・正常 TEMP 全量＝**571/0/1** 基线恢复・两壳 tsc 0・eslint 棘轮不动。
+
+---
+
 ## [R663c] — 2026-12-02
 
 - **CI 二跑红面开卷（日志通道打通后 17 败全数定罪，四族）**：重推 tag 后 rust-gate **绿**✓（lock 腿生效）；CI 剩 lint 步（pnpm 11 不吃 `--` 转发＝改 `pnpm exec eslint src` 直调）＋Release 的 vitest 腿 17 败。首跑只定罪到 studioBrand，本次拿到全 log（PAT 有 actions:read，此前"拿不到"系未鉴权通道）——**17 败拆四族**：

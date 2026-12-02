@@ -5,6 +5,8 @@
 #      （约数百 crate + webkit2gtk-4.1/gtk/soup 系统包），首编成本分钟级起步，与"轻量门禁"定位冲突；
 #   ② 仓内 Rust 工具链实况是 Windows 朝向（app:vscode 脚本 cmd 形、r336 win32 helper、
 #      活闸按真机点验），Linux runner 上编不过≠代码有问题——假红比没 CI 更伤信任；
+#      （R663e：本闸已迁 windows-latest，理由见下方 frontend-gate 头注——②对 vitest 满册
+#      的盘符/cmd.exe/named pipe 语义正是同一件事，cargo 面仍⛔ 进本闸，归 rust-gate+Release。）
 #   ③ 现状：Rust 面 211 测试由每轮会话本地 `cargo test --manifest-path src-tauri/Cargo.toml` 收口
 #      （CHANGELOG 各刀"cargo NNN/NNN"落账即此链）。后续若上 windows-latest + VS Build Tools
 #      专用 job，再单独立项——本文件⛔ 背这个成本。
@@ -24,7 +26,14 @@ on:
 
 jobs:
   frontend-gate:
-    runs-on: ubuntu-latest
+    # R663e（2026-12-02）：ubuntu-latest → windows-latest。定性＝**类别错误**，非测试真红——
+    # vitest 满册是 Windows 原生语义（processTreeKill 吃 cmd.exe/taskkill、差分对拍吃 `D:/`
+    # 盘符夹具、双壳对拍吃 named pipe + 桌面壳产物），CI 四跑 ubuntu 首吃此册＝22 文件假红
+    # （判词明写 cmd.exe/ENOENT/`D:/` 断言）。Release 腿 vitest 同册在 windows 已绿（R663c
+    # CRLF/dist/skipIf 治理后），故本闸与 Release 对齐跑 windows：环境一致＝红=真红。
+    # 头注 R421「Linux runner⛔ cargo」的成本论依旧成立（cargo test 归 Release/cargo 门），
+    # 本 job 仍不跑 cargo，只把 vitest 挪回它声称的平台。
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - name: Checkout

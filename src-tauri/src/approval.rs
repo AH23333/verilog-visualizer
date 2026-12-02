@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn resolve_unblocks_the_request_with_yes() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         // 人答"允许"：request_blocking 该拿到 true，事件体三键在场（SPA 卡吃它们）。
         // id 经 notify 闭包交回主线程——⛔ 扫共享 PENDING 表（cargo 并行测试会互抢对家的颗）。
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn denial_and_timeout_are_both_refusals() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("host.importLegacyData", &json!({ "items": [{ "name": "a.v" }, { "name": "b.v" }] }));
         let h = thread::spawn(move || request_blocking("host.importLegacyData", &facts, None, Duration::from_secs(5), &move |ev| {
@@ -382,7 +382,7 @@ mod tests {
 
     #[test]
     fn settlement_broadcast_covers_allow_deny_timeout_and_abort() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         for action in ["allow", "deny", "timeout", "abort"] {
             let requests = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
             let settlements = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
@@ -424,7 +424,7 @@ mod tests {
     /// 反向自证：摘掉重投臂 ⇒ 第二发等不到（本格红）。
     #[test]
     fn unanswered_card_is_reemitted_until_the_listener_mounts() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let emits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let n = emits.clone();
@@ -503,7 +503,7 @@ mod tests {
     /// ⇒ 不结算（false）且判决不翻——迟到的票改不了已经落下的拒。
     #[test]
     fn late_resolve_after_timeout_changes_nothing() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.rename", &json!({ "uri": "a.v", "newName": "b.v" }));
         let h = thread::spawn(move || request_blocking("fs.rename", &facts, None, Duration::from_millis(60), &move |ev| {
@@ -512,14 +512,14 @@ mod tests {
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
         assert!(!h.join().unwrap(), "没人答＝超时拒（fail-closed）");
         assert!(!resolve(&id, true), "迟到的允许票⛔ 结算（PENDING 已收尸）");
-        assert!(PENDING.lock().unwrap().get(&id).is_none(), "这颗的尸收干净（全局计数在并行台架下含别家在途，⛔ 拿它当判据）");
+        assert!(PENDING.lock().unwrap_or_else(|p| p.into_inner()).get(&id).is_none(), "这颗的尸收干净（全局计数在并行台架下含别家在途，⛔ 拿它当判据）");
     }
 
     /// 深度测试·面③格二（取消截胡）：发起方/桥断＝传输层把 tx 丢掉（生产等价形＝管道断开没人结算这颗）——
     /// recv 当场 Disconnected＝**立即**拒（⛔ 等满超时）；事后补答也不冒头。
     #[test]
     fn cancelled_channel_settles_as_refusal_immediately() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.delete", &json!({ "uri": "x.v" }));
         let h = thread::spawn(move || request_blocking("fs.delete", &facts, None, Duration::from_secs(30), &move |ev| {
@@ -528,7 +528,7 @@ mod tests {
         let id = idrx.recv_timeout(Duration::from_secs(5)).expect("notify 没交事件");
         let t0 = std::time::Instant::now();
         // 取消的传输层等价：发起方消失＝没人再会结算这颗（把 tx 从 PENDING 摘掉＝通道对端消失）
-        PENDING.lock().unwrap().remove(&id);
+        PENDING.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
         assert!(!h.join().unwrap(), "取消/断流必须读成拒");
         assert!(t0.elapsed() < Duration::from_secs(5), "断流要当场拒，⛔ 等满 30s 超时（agent 被晾在线上）");
         assert!(!resolve(&id, true), "取消后再答不冒头");
@@ -537,7 +537,7 @@ mod tests {
     /// 深度测试·面③格三（连发多枪不串行卡死）：两颗请求同时在途，逆序结算各回各家、互不吃错。
     #[test]
     fn concurrent_requests_settle_independently() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let mk = |tool: &'static str| {
             let (tx, rx) = std::sync::mpsc::channel::<String>();
             let facts = facts_for(tool, &json!({}));
@@ -555,7 +555,7 @@ mod tests {
         assert!(!h2.join().unwrap(), "枪二＝拒");
         assert!(resolve(&id1, true), "枪一后放");
         assert!(h1.join().unwrap(), "枪一＝放（互⛔ 吃错答案）");
-        let g = PENDING.lock().unwrap();
+        let g = PENDING.lock().unwrap_or_else(|p| p.into_inner());
         assert!(g.get(&id1).is_none() && g.get(&id2).is_none(), "两枪的尸都收干净（全局计数含别家在途，⛔ 拿它当判据）");
     }
 
@@ -563,7 +563,7 @@ mod tests {
     /// 三颗词各归各的答案；词表外的串⛔ 结算（挂在屏上超时按拒）；同一颗 RPC 的二值旧形照走。
     #[test]
     fn outside_three_choice_carries_choices_and_settles_per_word() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         let s = seen.clone();
@@ -601,7 +601,7 @@ mod tests {
     /// 守卫认的就是这个形状；递 null 会让卡面多念一行空话）。两臂各跑一发＝⛔ 只钉"在场"那支。
     #[test]
     fn caller_face_rides_the_event_and_absence_invents_nothing() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         for face in [Some("node.exe(pid 4321)"), None] {
             let s = seen.clone();
@@ -621,7 +621,7 @@ mod tests {
     /// `write_diff_preview` 供（那翼的台架在 mcpserver.test.rs），这里钉事件体这半。
     #[test]
     fn diff_preview_rides_the_event_and_absence_invents_nothing() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let seen = std::sync::Arc::new(Mutex::new(Vec::<Value>::new()));
         for diff in [Some(json!({ "old": "a\n", "new": "b\n", "created": false })), None] {
             let s = seen.clone();
@@ -661,7 +661,7 @@ mod tests {
     /// install 案的 sha256Head12＝本侧对脚本实算（与夹具里 pre.scriptSha256 的头 12 位同值＝现算互证）。
     #[test]
     fn user_tool_facts_match_shared_fixtures() {
-        let _coord = crate::user_tools::TEST_COORD.lock().unwrap();   // 喂册/清册跨案多句⇒协调锁（user_tools.rs 那颗）
+        let _coord = crate::user_tools::TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());   // 喂册/清册跨案多句⇒协调锁（user_tools.rs 那颗）
         let fx: Value = serde_json::from_str(include_str!("../../shared/userToolFactsFixtures.json"))
             .expect("shared/userToolFactsFixtures.json 读不进（JSON 坏了？）");
         let cases = fx["cases"].as_array().expect("夹具该有 cases 数组");
@@ -688,7 +688,7 @@ mod tests {
     /// 尸卡事后补答「允许」不冒头（NOT_FOUND）、表收干净；空表＝零开销；收尸后新请求照常结算。
     #[test]
     fn deny_all_pending_settles_corpses_and_late_clicks_are_not_found() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         // 两族各挂一颗：二值卡（fs.writeTextFile）与三选一卡（工程外 ask 档）——同一机制罩全家。
         let (idtx1, idrx1) = std::sync::mpsc::channel::<String>();
         let f1 = facts_for("fs.writeTextFile", &json!({ "uri": "a.v", "content": "x" }));
@@ -729,7 +729,7 @@ mod tests {
     /// 把 PENDING 毒实，然后回执面照常结算在途卡。反向自证：任一处退回 `Err(_) => …` 硬败＝本格红。
     #[test]
     fn poisoned_lock_still_settles_the_reply_side() {
-        let _g = TEST_COORD.lock().unwrap();
+        let _g = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         // 在途一颗（30s 帽——本格内人答）
         let (idtx, idrx) = std::sync::mpsc::channel::<String>();
         let facts = facts_for("fs.writeTextFile", &json!({ "uri": "p.v", "content": "x" }));
@@ -742,7 +742,7 @@ mod tests {
         let prev_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _guard = PENDING.lock().unwrap();
+            let _guard = PENDING.lock().unwrap_or_else(|p| p.into_inner());
             panic!("poison source");
         }));
         std::panic::set_hook(prev_hook);

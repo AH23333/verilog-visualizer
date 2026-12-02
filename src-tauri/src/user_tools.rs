@@ -607,7 +607,7 @@ mod tests {
     /// 反向自证：摘掉对账那段＝换绑后的 B 照载照跑（v:2 出来）＝本格红。
     #[test]
     fn reload_refuses_swapped_tool_bits_and_names_the_drift() {
-        let _coord = TEST_COORD.lock().unwrap();
+        let _coord = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = std::env::temp_dir().join(format!("vv-rt16-{}", crate::audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         let script_a = "export function run(){ return { v: 1 }; }";
@@ -640,7 +640,7 @@ mod tests {
     /// 工程级全流：装两版（A1 目录约定＋current 指最新）→ 回滚 v1（跑的是 v1）→ 清册装回（F4）→ 卸载（§8.3）。
     #[test]
     fn project_level_flow_end_to_end() {
-        let _coord = TEST_COORD.lock().unwrap();   // 跨多句依赖册内容⇒进格先取协调锁（清册/装回/回滚全在这格里）
+        let _coord = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());   // 跨多句依赖册内容⇒进格先取协调锁（清册/装回/回滚全在这格里）
         let root = std::env::temp_dir().join(format!("vv-utools-{}", crate::audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         let v1 = "export function run(){ return { v: 1 }; }";
@@ -690,7 +690,7 @@ mod tests {
     /// F1 盘上两档：同版同 sha＝幂等拒；同号不同 sha＝冲突拒且不盖盘。
     #[test]
     fn install_project_tool_version_discipline() {
-        let _coord = TEST_COORD.lock().unwrap();   // 与 flow 同名 verdemo⇒并跑必互踩（全量真炸过）＝同取协调锁
+        let _coord = TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());   // 与 flow 同名 verdemo⇒并跑必互踩（全量真炸过）＝同取协调锁
         let root = std::env::temp_dir().join(format!("vv-utools-f1-{}", crate::audit::trace_id()));
         std::fs::create_dir_all(&root).unwrap();
         let v1 = "export function run(){ return { v: 1 }; }";

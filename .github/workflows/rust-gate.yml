@@ -1,8 +1,9 @@
 # R457 审查 P1-2：给 Rust 面补一道自动化编译门。
 #
 # 为什么是独立 workflow 而不是往 ci.yml 加一步（ci.yml 文件头三条理由仍成立）：
-#   ① ci.yml 跑在 ubuntu-latest，而本仓 Rust 是 Windows 朝向（win32 命名管道 FFI、
-#      MoveFileExW、explorer raw_arg），Linux runner 编不过是假红；
+#   ① 前端闸定位＝轻：装依赖+tsc+lint+vitest 已十分钟级，cargo 全栈编译（wry/tauri+MSVC）
+#      再叠上去＝每笔前端提交都付 Rust 成本；R663e 后 ci.yml 虽已迁 windows-latest
+#      （vitest 满册是 Windows 语义），cargo 编译成本论不变——Rust 面快闸归本 job；
 #   ② 用 `on.push.paths` 只在本 workflow 上过滤，前端门禁不受影响（workflow 级 paths
 #      不会连累 ci.yml 的 push/PR 触发）；
 #   ③ 只跑 `cargo check` 而非 `cargo test`：先挡住编译错误与 `include_str!` 名册的

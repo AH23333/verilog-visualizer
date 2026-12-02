@@ -2921,7 +2921,7 @@ for (mode, expected, unknown) in [
 
     #[test]
     fn active_run_abort_waits_for_worker_completion() {
-        let _coord = crate::approval::TEST_COORD.lock().unwrap();
+        let _coord = crate::approval::TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let sid = format!("abort-direct-{}", crate::audit::trace_id());
         let run = active_run_insert(&sid);
         let worker = {

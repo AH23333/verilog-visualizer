@@ -46,8 +46,11 @@ describe('P1-2 · Rust 有自动化编译门（09 §4）', () => {
     expect(gate, '共享名册变更也要触发（include_str! 编译期吃进去）').toContain("'shared/**'");
     // ci.yml 仍是前端三件套，⛔ 被改成 Rust job
     const ci = read('.github/workflows/ci.yml');
-    expect(ci).toContain('runs-on: ubuntu-latest');
+    // R663e：满册 vitest 是 Windows 语义（cmd.exe 树杀/`D:` 夹具/named pipe/双壳对拍），
+    // ubuntu 闸＝类别错误（四跑 22 假红定罪）——三件套改跑 windows-latest，cargo 面⛔ 混进来。
+    expect(ci).toContain('runs-on: windows-latest');
     expect(ci).toContain('pnpm test');
+    expect(ci, '前端闸⛔ 顺路背 cargo 编译成本（Rust 面归 rust-gate/Release）').not.toMatch(/^\s*run:.*cargo/m);
     expect(existsSync(join(ROOT, '.github/workflows/release.yml')), '发版链不能被摘').toBe(true);
   });
 });

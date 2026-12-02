@@ -782,7 +782,7 @@ mod tests {
     #[cfg(windows)]   // 起真 cmd＝Windows-only（非 Windows 的 open 如实拒 UNSUPPORTED＝这格在那边恒红）
     #[test]
     fn term_echo_roundtrip_real_cmd() {
-        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = fresh_root("echo");
         gate_on(&root);
         let (id, tok) = open(&root);
@@ -803,7 +803,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn term_chinese_input_echo_roundtrip_gbk_console() {
-        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = fresh_root("cjk");
         gate_on(&root);
         let (id, tok) = open(&root);
@@ -832,7 +832,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn term_dead_session_write_and_interrupt_say_not_found() {
-        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = fresh_root("dead");
         gate_on(&root);
         let (id, tok) = open(&root);
@@ -857,7 +857,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn term_close_all_kills_the_tree() {
-        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = fresh_root("kill");
         gate_on(&root);
         let (id, _tok) = open(&root);
@@ -882,7 +882,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn term_open_close_fifty_times_no_leak() {
-        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = fresh_root("churn");
         gate_on(&root);
         let handle_count = || unsafe {
@@ -933,7 +933,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn term_enable_then_open_uses_the_new_gate() {
-        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = fresh_root("enable-open");
         term_control(&root, &json!({ "op": "enable" })).unwrap();
         let (id, tok) = open(&root);
@@ -1039,7 +1039,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn term_sessions_require_their_ownership_token() {
-        let _coord = TERM_TEST_COORD.lock().unwrap();
+        let _coord = TERM_TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());
         let root = fresh_root("own");
         gate_on(&root);
         let (id, tok) = open(&root);

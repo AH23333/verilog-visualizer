@@ -2337,7 +2337,7 @@
     /// 反向自证：摘掉②的类型闸＝全册 40 颗的 BAD_ARGS 行全变 ok＝本格红（与 mcpArgTypes 尺同族）。
     #[test]
     fn deep_sweep_boundary_trio_all_tools() {
-        let _coord = crate::user_tools::TEST_COORD.lock().unwrap();   // 同上：user.* 五颗的种子/真装动全进程册
+        let _coord = crate::user_tools::TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());   // 同上：user.* 五颗的种子/真装动全进程册
         use std::time::Instant;
         struct SweepHost { inner: FacesHost }
         impl BridgeHost for SweepHost {
@@ -5521,7 +5521,7 @@ setTimeout(()=>{console.log('NODE-CLIENT-TIMEOUT');process.exit(2);},8000);
     /// ② 写面 fs.writeTextFile 从 `direct` 升 `bridge`（FacesHost 接生产 write_text_tool＝两翼同层，direct 臂删）。
     #[test]
     fn desktop_replies_carry_the_keys_their_cards_declare() {
-        let _coord = crate::user_tools::TEST_COORD.lock().unwrap();   // seedUserTools/真装都动全进程册⇒协调锁（user_tools.rs 那颗）
+        let _coord = crate::user_tools::TEST_COORD.lock().unwrap_or_else(|p| p.into_inner());   // seedUserTools/真装都动全进程册⇒协调锁（user_tools.rs 那颗）
         // —— 拆分器自己的正件（⛔ 让这把尺静默停止匹配＝名册 485）
         assert_eq!(top_return_keys("a:b, c:d"), vec!["a".to_string(), "c".to_string()], "拆分器连普通两颗都切不开＝下面每格恒真");
         assert_eq!(top_return_keys("bindings:Record<string,string>"), vec!["bindings".to_string()], "尖括号里的逗号被当分颗＝键集假多数");
