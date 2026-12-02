@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666u] — 2026-12-02
+
+- **标题栏菜单下拉视口闸（c18・矮屏账）**：`.tb-dropdown` 无 max-height/overflow——View 根廿三颗实测 737px，600 高视口底段（缩放三颗＝c9 刚落位的正主）被截死够不着。ContextMenu 早有视口夹紧（utility 皮另一套），此面独漏。
+- 修形：max-height calc(100vh - 44px)（顶栏 31＋margin 5＋下缘 8 账）＋overflow-y auto——超高中段自滚（VS Code 菜单滚动同款语义）。
+- 幕验自纠两课：①「放大」行⛔ 按 nth 口算认（nth(1)＝转到搜索——hasText 认行才是正尺）；②菜单点击即散——滚动断言须排在点行之前（BOOM 形＝关闭后还 evaluate 下拉容器）。终 6/6（sh737/ch554 短屏自滚・scrollTop 推进・尾段「放大」滚到点中 zoom=1.1 真效・900 屏 sh==ch 零滚不回归・⛔ 页面异常）。
+- 钉：新册 dropdownScrollR666u 三颗（max-height/overflow 在册・闸独享计数＝1・44px 账注释在场）。②首跑红＝拿 .vv-ctx 认 ContextMenu 皮（实为 tailwind utility 类，无 ide.css 件）——换「44px 计数」正尺。
+- 验证：新册 3/3・全量 346 册 **3974/3974**・tsc 0。
+
+---
+
 ## [R666t] — 2026-12-02
 
 - **右键闸输入域豁免（c17・c16 自连坐账收口）**：c16 一刀切把输入域（改名框/搜索框/命令中心）的 Chromium 原生「剪切/复制/粘贴」菜单一并拦死＝高频日常链断（c16 在册观察当场转批）。

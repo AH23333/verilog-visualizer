@@ -485,6 +485,11 @@
   border-radius: 6px;
   padding: 5px;
   box-shadow: var(--ide-shadow);
+  /* R666u（c18）：视口闸——View 根廿三颗≈700px，矮屏（笔记本 768）底段被截死够不着。
+     顶栏高≈31＋margin 5＋下缘留 8＝calc(100vh - 44px)；超高中段自滚（VS Code 同款语义，
+     ContextMenu 视口夹紧先例同治）。 */
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
 }
 .tb-menu-item {
   display: flex;
