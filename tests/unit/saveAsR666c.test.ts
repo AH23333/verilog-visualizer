@@ -64,11 +64,31 @@ describe('R666c（c3）：workbench.saveAs——另存为命令面五钉', () =>
   it('④ 台账接线：entry 可选臂＋saveAsInFocus＋壳侧无格照实说（B38 纪律）', () => {
     const w = read('src/app/workbenchFocus.ts');
     expect(w, 'entry 臂在册').toContain('saveAs?: () => Promise<void>;');
-    expect(w, '直呼台账（⛔ 合成键轮询——原生框不在 getActiveRequest 账内）').toContain('export function saveAsInFocus(): boolean');
+    expect(w, '直呼台账（⛔ 合成键轮询——原生框不在 getActiveRequest 账内）').toContain('export function saveAsInFocus(fallbackPath?: string): boolean');
     const shell = read('src/app/IdeShell.tsx');
     expect(shell, '格注册带上臂').toContain('saveAs: () => saveAsNow(),');
-    expect(shell, 'handler 无格＝同一句照实说（⇔ findReplace 那族）').toContain("if (!saveAsInFocus()) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });");
+    expect(shell, 'handler 无格＝同一句照实说（⇔ findReplace 那族）').toContain("if (!saveAsInFocus(activeDocPathForFallback())) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });");
     expect(read('src/app/commands/registry.ts'), 'ctx 声明可选臂').toContain('saveAsActiveEditor?(): void;');
+  });
+
+  it('⑦ R666i（c6・画布先占幕）：取格主人＝activeId 命中老账，缺席按活动文档 path 兜底（真核幕验定罪）', () => {
+    const w = read('src/app/workbenchFocus.ts').replace(/\r\n/g, '\n');
+    expect(w, 'pickFocusEntry 主人本体在场').toContain('function pickFocusEntry(fallbackPath?: string): SourceEditorEntry | undefined');
+    expect(w, 'activeId 命中＝老账一字不动（sticky 语义⛔ 改判）').toContain('const byId = activeId ? editors.get(activeId) : undefined;');
+    expect(w, '缺席＝按 path 现查台账（⛔ 猜格：查无＝undefined 照旧走 B38 照实说）').toContain('if (ed.path() === fallbackPath) return ed;');
+    // 四颗焦点族函数全吃主人——⛔ 留一份 old-style 单点押 activeId（同族病＝改一处漏一处）。
+    for (const fn of ['saveAsInFocus', 'runActionInFocus', 'quickOutlineInFocus', 'focusActiveEditor']) {
+      const body = w.slice(w.indexOf(`export function ${fn}(`), w.indexOf('\n}', w.indexOf(`export function ${fn}(`)));
+      expect(body, `${fn} 吃 pickFocusEntry`).toContain('pickFocusEntry(fallbackPath)');
+      expect(body, `${fn}⛔ 再直呼 activeId`).not.toContain('editors.get(activeId)');
+    }
+    const s = read('src/app/IdeShell.tsx');
+    expect(s, 'helper：活动面板是 src 格＝不递（老账自会命中）').toContain("if (!p || p.id.startsWith('src:')) return undefined;");
+    expect(s, 'helper 吃画布那颗 params.src（⇔ tab tooltip :2248 同一把两键尺）').toContain("const params = p.params as { path?: string; src?: string | null } | undefined;");
+    expect(s, '幕上红的另存场景兜底（画布展示 counter.v・activeId 缺席＝照样摸到 src 格）').toContain('saveAsInFocus(activeDocPathForFallback())');
+    expect(s, '同族 undo/fold 面同兜（⛔ 只治 saveAs 留三颗半吊子）').toContain('runActionInFocus(actionId, activeDocPathForFallback())');
+    expect(s, 'find/replace 面同兜').toContain('const fb = activeDocPathForFallback();');
+    expect(s, 'gotoSymbol 面同兜').toContain('quickOutlineInFocus(activeDocPathForFallback())');
   });
 
   it('⑤ 修剪一颗主人：微臂化（保存/另存同吃・⛔ 两处抄行为）', () => {

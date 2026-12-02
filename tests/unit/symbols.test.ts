@@ -63,7 +63,7 @@ describe('B18 ③：臂与命令钉', () => {
   it('SourcePanel 臂真身（回焦＋trigger 内建命令）＋命令 scope:local 登记', () => {
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell).toContain("ed.trigger('keyboard', 'editor.action.quickOutline', null);");
-    expect(shell).toContain("gotoSymbol: () => { if (!quickOutlineInFocus()) showNotice(t('没有可用的活动源码格。')");
+    expect(shell).toContain("gotoSymbol: () => { if (!quickOutlineInFocus(activeDocPathForFallback())) showNotice(t('没有可用的活动源码格。')");
     const defs = readFile('src/app/commands/definitions.ts');
     expect(defs).toContain("id: 'editor.gotoSymbol'");
     expect(defs).toContain("keybinding: { base: 'Mod+Shift+O' },");

@@ -2648,6 +2648,19 @@ export default function IdeShell() {
   const reportOpenFailure = (e: unknown): void => {
     showNotice(t('打开工程没成：{e}', { e: String((e as Error)?.message ?? e).slice(0, 200) }), { severity: 'error' });
   };
+  // R666i（c6・画布先占幕形・真核幕验定罪）：开 .v＝src＋画布联建，画布（params.src）或 doc
+  //（params.path）抢激活＝activeId 缺席，可展示的文件明明在场——幕上 Ctrl+Shift+S/Ctrl+Z 吐
+  // 「没有活动源码编辑器」＝假话（VS Code 的 active editor＝活动文件语义，⛔ 押 DOM 焦点时序）。
+  // 这颗 helper 把「当前展示面板所属文件」递给 workbenchFocus 的 pickFocusEntry 兜底（查无＝
+  // undefined 照旧走 B38 照实说，⛔ 猜格）。
+  const activeDocPathForFallback = (): string | undefined => {
+    const p = api?.activePanel;
+    if (!p || p.id.startsWith('src:')) return undefined;
+    const params = p.params as { path?: string; src?: string | null } | undefined;
+    if (typeof params?.path === 'string' && params.path) return params.path;
+    if (typeof params?.src === 'string' && params.src) return params.src;
+    return undefined;
+  };
   // 批次 A1：命令上下文——每渲染重建（壳态真源仍在本组件，注册表⛔ 反向 import 壳），ctxRef 持最新：
   // 全局 keydown 只挂一次，经 ctxRef 现读（⛔ 把 api/status 焊进闭包＝旧值漂移）。
   const ctx: CommandContext = {
@@ -2757,7 +2770,7 @@ export default function IdeShell() {
     // B1：editor.gotoLine〔Ctrl+G〕——转到行流程与状态栏点击同一颗主人。
     gotoLine: () => { void gotoLineInteractive(); },
     // B18：editor.gotoSymbol——quickOutline 执行臂（无臂＝诚实拒⛔ 静默；keybinding 真拦截在 Monaco〔scope local〕）。
-    gotoSymbol: () => { if (!quickOutlineInFocus()) showNotice(t('没有可用的活动源码格。'), { severity: 'warn' }); },
+    gotoSymbol: () => { if (!quickOutlineInFocus(activeDocPathForFallback())) showNotice(t('没有可用的活动源码格。'), { severity: 'warn' }); },
     // B2b：editor.changeLanguageMode——语言模式快选与状态栏点击同一颗主人。
     changeLanguageMode: () => { void pickLanguageInteractive(); },
     // B21：editor.changeIndentKind——缩进单位快选（流程住 editorPrefs.ts）。
@@ -2908,22 +2921,23 @@ export default function IdeShell() {
     // R666c（c3）：workbench.saveAs——活动源码格的另存臂（台账直呼——⛔ 合成键轮询：原生另存框
     // 不在 getActiveRequest 账内，polling 会把「用户还在挑」误判成失败）。无格＝B38 同族照实说。
     saveAsActiveEditor: () => {
-      if (!saveAsInFocus()) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });
+      if (!saveAsInFocus(activeDocPathForFallback())) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });
     },
     // B65：撤销上次跨文件改名（台账/盖回编排住 renameCrossFile 同一颗——⛔ 壳里再摸桥）。
     undoCrossFileRename: () => { void undoLastCrossFileRename(); },
     // B38：Monaco 内建动作（foldAll/jumpToBracket 族）——台账臂执行；无活动源码格＝照实说
     //  （palette 来路常见：焦点在 palette 输入框，「没接住的命令」⛔ 无声失败同族纪律）。
     runEditorAction: (actionId) => {
-      if (!runActionInFocus(actionId)) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });
+      if (!runActionInFocus(actionId, activeDocPathForFallback())) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });
     },
     // R531·U10（16 号档 P3）：editor.find/editor.replace〔Mod+F／Mod+H·mac Mod+Alt+F〕——
     //  先 focusActiveEditor 拉回活动格再开 Monaco 内建查找/替换框（动作 id 实读 findModel.js:49/57：
     //  actions.find／editor.action.startFindReplaceAction）；无活动格＝B38 同族纪律照实说，⛔ 无声失败。
     findReplace: (mode) => {
       const noEditor = t('没有活动源码编辑器。');
-      if (!focusActiveEditor()) { showNotice(noEditor, { severity: 'warn' }); return; }
-      if (!runActionInFocus(mode === 'find' ? 'actions.find' : 'editor.action.startFindReplaceAction')) {
+      const fb = activeDocPathForFallback();
+      if (!focusActiveEditor(fb)) { showNotice(noEditor, { severity: 'warn' }); return; }
+      if (!runActionInFocus(mode === 'find' ? 'actions.find' : 'editor.action.startFindReplaceAction', fb)) {
         showNotice(noEditor, { severity: 'warn' });
       }
     },

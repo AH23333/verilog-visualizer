@@ -62,13 +62,13 @@ describe('B38 ③：接线钉', () => {
   it('SourcePanel runAction 臂＝getAction().run()（⛔ 壳里再摸 editor）', () => {
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell).toContain('runAction: (actionId) => { const a = ed?.getAction(actionId); if (a) void a.run(); },');
-    expect(shell).toContain('runActionInFocus(actionId)');
+    expect(shell).toContain('runActionInFocus(actionId, activeDocPathForFallback())');
     expect(shell).toContain("showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });");
   });
   it('workbenchFocus 接口臂＋台账函数在场', () => {
     const focus = readFile('src/app/workbenchFocus.ts');
     expect(focus).toContain('runAction?: (actionId: string) => void;');
-    expect(focus).toContain('export function runActionInFocus(actionId: string): boolean {');
+    expect(focus).toContain('export function runActionInFocus(actionId: string, fallbackPath?: string): boolean {');
   });
   it('en 键在场（全部折叠/展开全部复用树节现键——⛔ 重复登记）', () => {
     const en = readFile('src/i18n/en.ts');

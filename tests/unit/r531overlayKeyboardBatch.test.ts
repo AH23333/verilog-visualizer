@@ -162,8 +162,8 @@ describe('R531·U10：名册钉（editor.find/editor.replace——B80 旧负钉�
     const shell = stripComments(read('src/app/IdeShell.tsx'));
     expect(shell, 'ctx 臂在册').toContain('findReplace: (mode) => {');
     const block = shell.slice(shell.indexOf('findReplace: (mode) => {'), shell.indexOf('findReplace: (mode) => {') + 500);
-    expect(block.indexOf('focusActiveEditor()'), '先回焦').toBeGreaterThanOrEqual(0);
-    expect(block.indexOf('focusActiveEditor()'), '回焦在 runAction 之前（⛔ 开进「上次焦点」的错格）')
+    expect(block.indexOf('focusActiveEditor(fb)'), '先回焦（R666i・fb＝画布先占幕的活动文档兜底料）').toBeGreaterThanOrEqual(0);
+    expect(block.indexOf('focusActiveEditor(fb)'), '回焦在 runAction 之前（⛔ 开进「上次焦点」的错格）')
       .toBeLessThan(block.indexOf('runActionInFocus('));
     expect(block, 'find 动作 id 实读（findModel.js:49）').toContain("mode === 'find' ? 'actions.find'");
     expect(block, 'replace 动作 id 实读（findModel.js:57）').toContain("'editor.action.startFindReplaceAction'");

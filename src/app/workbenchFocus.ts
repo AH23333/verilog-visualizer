@@ -258,8 +258,8 @@ export function setFocusEncoding(enc: FileEncoding): boolean {
 }
 
 /** B18：活动源码格触发转到符号（有臂才动并回 true——⛔ 无声失败，调用方给明确反馈）。 */
-export function quickOutlineInFocus(): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function quickOutlineInFocus(fallbackPath?: string): boolean {
+  const ed = pickFocusEntry(fallbackPath);
   if (!ed?.quickOutline) return false;
   ed.quickOutline();
   return true;
@@ -267,8 +267,8 @@ export function quickOutlineInFocus(): boolean {
 
 /** B38：在活动源码格执行 Monaco 内建动作（foldAll/unfoldAll/jumpToBracket 族）——
  *  无活动格/格无臂＝false（命令侧照实说「没有活动源码编辑器」，⛔ 无声失败）。 */
-export function runActionInFocus(actionId: string): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function runActionInFocus(actionId: string, fallbackPath?: string): boolean {
+  const ed = pickFocusEntry(fallbackPath);
   if (!ed?.runAction) return false;
   ed.runAction(actionId);
   return true;
@@ -276,17 +276,33 @@ export function runActionInFocus(actionId: string): boolean {
 
 /** R666c（c3）：在活动源码格起「另存为」（无活动格/格无臂＝false——命令侧照实说「没有活动
  *  源码编辑器」，⛔ 无声失败同 B38 纪律）。回执/失败句子住格内臂（它才有 flashNote/基线账）。 */
-export function saveAsInFocus(): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function saveAsInFocus(fallbackPath?: string): boolean {
+  const ed = pickFocusEntry(fallbackPath);
   if (!ed?.saveAs) return false;
   void ed.saveAs();
   return true;
 }
 
+/** R666i（c6・画布先占幕形・真核幕验定罪）：开 .v＝src＋doc 双面板联建，doc/canvas 抢激活
+ *  （或关 tab 的 panel-undefined 拍清账）＝activeId 缺席，**可活动文件明明在场**——幕上
+ *  Ctrl+Shift+S／Ctrl+Z 对 counter.v 吐「没有活动源码编辑器」＝假话（VS Code 的 active
+ *  editor 语义＝活动文件，⛔ 押 DOM 焦点时序）。取格主人：activeId 命中＝老账（sticky 语义
+ *  一字不动）；缺席＝按调用方递来的「当前展示文档 path」现查台账（同 path 的 src 格＝那颗
+ *  文件的编辑面）。⛔ 猜格：查无＝undefined 照旧走各命令的 B38 照实说分支。 */
+function pickFocusEntry(fallbackPath?: string): SourceEditorEntry | undefined {
+  const byId = activeId ? editors.get(activeId) : undefined;
+  if (byId) return byId;
+  if (!fallbackPath) return undefined;
+  for (const ed of editors.values()) {
+    if (ed.path() === fallbackPath) return ed;
+  }
+  return undefined;
+}
+
 /** R531·U10：夺回活动源码格焦点（ed.focus()——editor.find/replace 的先决步：
  *  有 focus 臂才动并回 true；无活动格/无臂＝false（命令侧照实说，⛔ 无声失败）。 */
-export function focusActiveEditor(): boolean {
-  const ed = activeId ? editors.get(activeId) : undefined;
+export function focusActiveEditor(fallbackPath?: string): boolean {
+  const ed = pickFocusEntry(fallbackPath);
   if (!ed?.focus) return false;
   ed.focus();
   return true;
