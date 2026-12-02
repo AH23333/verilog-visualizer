@@ -8,13 +8,14 @@
  * 目录帽咬着＝placeHolder 说破（⛔ 静默截断冒充完整——searchLogic 同族纪律）。
  * 连击只发一枪（busy 闸——⛔ 叠两张快选）。
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { showPick, type QuickPickItem } from './quickInput/quickInputService';
 import { bridgeChildrenOf } from '../lib/host/desktop';
 import { showNotice } from './notice';
 import { requestIdeOpen } from './ideBus';
 import { isDocRel } from './dragOpen';
+import { focusActiveEditor } from './workbenchFocus';
 // B19：符号段的行形（⛔ 反向 import outline 全量——消费面只要行形）。
 import type { OutlineRow } from './outline';
 
@@ -23,6 +24,17 @@ const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 
 
 /** 路径分段（'a/b/c.v' → ['a','b','c.v']——空段滤掉）。 */
 export const segmentsOf = (path: string): string[] => path.split('/').filter(Boolean);
+
+/** R667i：面包屑 Roving tabindex 的落点（-1＝这颗键不归我）。
+ *  整条面包屑只占一个 Tab 停靠点；←/→ 首尾成环，Home/End 直取两端。 */
+export function crumbStep(count: number, current: number, key: string): number {
+  if (count <= 0) return -1;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  if (key === 'ArrowLeft') return (current - 1 + count) % count;
+  if (key === 'ArrowRight') return (current + 1) % count;
+  return -1;
+}
 
 export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol }: {
   path: string;
@@ -36,6 +48,28 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
 }) {
   const segs = segmentsOf(path);
   const [busy, setBusy] = useState(false);
+  // R667i：整条面包屑只占一个 Tab 停靠点（目录段＋符号段一条 Roving 链；叶段不可点＝不在链上）。
+  const dirStops = Math.max(0, segs.length - 1);
+  const hasSymbol = Boolean(activeSymbol && symbols && symbols.length > 0 && onPickSymbol);
+  const stopCount = dirStops + (hasSymbol ? 1 : 0);
+  const [tabStop, setTabStop] = useState(0);
+  const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  useEffect(() => {
+    setTabStop((prev) => (prev >= stopCount ? Math.max(0, stopCount - 1) : prev));
+  }, [stopCount]);
+
+  /** R667i：←/→/Home/End 在段间走；↓ 开当前段；Esc 把焦点还给编辑器（VS Code 同款退路）。 */
+  const onCrumbKey = (e: ReactKeyboardEvent<HTMLButtonElement>, idx: number): void => {
+    const next = crumbStep(stopCount, idx, e.key);
+    if (next >= 0) {
+      e.preventDefault();
+      setTabStop(next);
+      btnRefs.current[next]?.focus();
+      return;
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.click(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); focusActiveEditor(); }
+  };
 
   /** B19：点符号段＝快选全清单跳行（VS Code 面包屑符号段的「同层符号」面）。 */
   const openSymbols = async (): Promise<void> => {
@@ -101,6 +135,10 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
               ? <span className="vv-crumbs-leaf" data-workbench-crumb-leaf>{s}</span>
               : (
                 <button type="button" className="vv-crumbs-btn" data-workbench-crumb
+                  ref={(el) => { btnRefs.current[i] = el; }}
+                  tabIndex={i === tabStop ? 0 : -1}
+                  onFocus={() => setTabStop(i)}
+                  onKeyDown={(e) => onCrumbKey(e, i)}
                   disabled={busy}
                   title={t('打开 {seg} 的同层兄弟', { seg: s })}
                   onClick={() => { void openSiblings(i); }}>
@@ -116,6 +154,10 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
         <span className="vv-crumbs-seg vv-crumbs-seg-symbol">
           <span className="codicon codicon-chevron-right vv-crumbs-sep" aria-hidden="true" />
           <button type="button" className="vv-crumbs-btn vv-crumbs-symbol" data-workbench-crumb-symbol
+            ref={(el) => { btnRefs.current[dirStops] = el; }}
+            tabIndex={tabStop === dirStops ? 0 : -1}
+            onFocus={() => setTabStop(dirStops)}
+            onKeyDown={(e) => onCrumbKey(e, dirStops)}
             title={t('选择符号')}
             onClick={() => { void openSymbols(); }}>
             {/* B48：段图标按族（光标落在 function/task 里不再顶 module 脸——段内自查 ⛔ 改 props 面）。 */}

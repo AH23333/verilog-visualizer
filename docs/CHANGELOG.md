@@ -7,6 +7,23 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667i] — 2026-12-02
+
+- **c31 面包屑键盘 Roving tabindex（四罪四修）**：
+  - **定罪 ①（每段都是 Tab 停靠点）**：深路径下每个目录段＋符号段都默认 `tabIndex=0`，Tab 要按 N 次才穿得过面包屑；VS Code 整条面包屑只占一个停靠点。
+  - **定罪 ②（方向键不认）**：段间没有 ←/→ 导航，只能反复 Tab/Shift+Tab，越过叶段还会多按一次。
+  - **定罪 ③（Esc 不认）**：焦点钉在段上，按 Esc 回不到编辑器；键盘用户只能一路 Tab 出去。
+  - **定罪 ④（焦点无皮）**：深色底上只有浏览器默认框（或无皮），认不出焦点落在哪一段。
+  - **修形 ①**：目录段＋符号段串成一条 Roving 链（`dirStops`＋`hasSymbol`），整条链恒只有一个 `tabIndex=0`；叶段不可点＝不在链上。
+  - **修形 ②**：`crumbStep(count, current, key)` 判落点——←/→ 首尾成环、Home/End 直取两端、单停点回自己；焦点进段＝`tabStop` 跟上（Tab 回来停原段）。
+  - **修形 ③**：↓ 开当前段（目录＝同层快选、符号＝符号快选）；Esc＝`focusActiveEditor()` 把焦点还给编辑器。
+  - **修形 ④**：`.vv-crumbs-btn:focus-visible` 上 `--ide-accent` 描边＋`--ide-list-hover` 底。
+  - 路径变短＝`tabStop` 夹回链内（⛔ 停在已消失的段上）。
+- 验证（定向，⛔ 全量）：新册 `breadcrumbsKeyboardR667i` 9/9＋面包屑三册共 **4 册 28/28** 绿，`tsc --noEmit` 0。桌面幕验（`examples/example_counter4.v`，2 停靠点）：`zeros=1`（examples=0、symbol=-1）；→＝symbol 拿焦且 `zeros=1`；再 →＝回到 examples（环）；End＝symbol、Home＝examples；Tab 出链后焦点不在任何段上；Esc 后 `native-edit-context` 拿焦；焦点皮可见（截图 `r667i-1-focus.png`）。现场已收：关测试柜回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667i-1-focus,r667i-2-home,r667i-3-esc,r667i-4-restored}.png`、`.tmpbuild/c31-progress.md`。
+
+---
+
 ## [R667h] — 2026-12-02
 
 - **c30 通知中心叠层避让＋视口闸（三罪三修）**：
