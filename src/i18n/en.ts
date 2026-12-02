@@ -1734,7 +1734,6 @@ export const EN: Record<string, string> = {
   '（旧根原样保留，一切照常。）': '(The old root is kept exactly as it was — everything still works.)',
   '看看那颗目录还在不在、当前用户有没有读权限。': 'Check whether that folder exists and whether the current user can read it.',
   '工程根得是一颗文件夹而不是文件——重新挑一颗目录。': 'The project root must be a folder, not a file — pick a directory instead.',
-  '那颗目录里还没有工程文件（.vv/.vscode/.v/.djs 一颗都没有）——先放文件进去，或改走新窗口打开再初始化 .vv 骨架。': 'That folder has no project files yet (no .vv/.vscode/.v/.djs) — put some in first, or open it in a new window and initialize the .vv skeleton.',
   '新根的自动刷新没起来——可以再试一次，或改走新窗口打开。': 'Auto-refresh for the new root did not start — try again, or open it in a new window instead.',
   '宿主没点名原因——可以再试一次，或改走新窗口打开。': 'The host did not name the reason — try again, or open it in a new window instead.',
   '没能拿到所选目录（宿主选框被取消、或选框命令不在场的旧构建），已在新窗口打开。': 'The folder picker was canceled, or this build has no picker command — opened in a new window instead.',

@@ -1,16 +1,19 @@
 /**
- * 批次⑮／§6-B：同窗换根的失败文案映射（纯逻辑真跑）＋ 四颗拒单码与 Rust 侧对账（源码钉）。
+ * 批次⑮／§6-B：同窗换根的失败文案映射（纯逻辑真跑）＋ 拒单码与 Rust 侧对账（源码钉）。
  * 用户红线：换根失败⛔「一句了事」——每颗码要说出下一步做什么；且⛔ 让用户猜旧根有没有坏（那句"旧根原样保留"必须在场）。
  * 码名册对账：改一边忘另一边（Rust 打头的小码 ↔ TS ROOT_SWAP_CODES）＝假文案，这里钉死。
+ * R666a：`root-empty` 撤闸退役（IDE 语义——打开任意目录含空合法）——本钉同时是「不许回闸」的证人：
+ * 名册里多出一颗 root-empty＝Rust 侧没有 `root-empty: ` 信封，⑤ 的逐颗对账当场红。
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ROOT_SWAP_CODES, isSwapRejection, swapFailureMessage, swapHintFor } from '../../src/app/rootSwap';
 
 describe('批次⑮：换根失败文案映射（swapFailureMessage）', () => {
-  it('① 四颗码都出可操作提示，且各不同（⛔ 一句通用话糊四档）', () => {
+  it('① 每颗码都出可操作提示，且各不同（⛔ 一句通用话糊多档）', () => {
     const hints = ROOT_SWAP_CODES.map((c) => swapHintFor(c));
-    expect(new Set(hints).size).toBe(4);
+    expect(ROOT_SWAP_CODES, 'R666a 撤闸后名册三颗').toEqual(['root-not-readable', 'root-not-directory', 'watcher-failed']);
+    expect(new Set(hints).size).toBe(ROOT_SWAP_CODES.length);
     for (const h of hints) expect(h.length).toBeGreaterThan(4);
   });
 
@@ -45,9 +48,9 @@ describe('批次⑮：换根失败文案映射（swapFailureMessage）', () => {
 });
 
 /**
- * R589（C）：错误那句必须**分行**——真窗账＝那张 notice 是 `max-width:420px` ＋ `white-space:pre-line`
- * （`src/app/notice.ts:78`），而旧形把「原因＋下一步＋安全声明」用句号串成一整段（`root-empty` 那颗
- * 的 hint 自己就 55 字）⇒ 12px/1.5 下 7~9 行连续灰字，最要紧的「下一步」埋在中间。
+ * UI 拉齐批 B76：错误那句必须**分行**——真窗账＝那张 notice 是 `max-width:420px` ＋ `white-space:pre-line`
+ * （`src/app/notice.ts:78`），而旧形把「原因＋下一步＋安全声明」用句号串成一整段（当年某颗
+ * 55 字 hint・R666a 已退役）⇒ 12px/1.5 下 7~9 行连续灰字，最要紧的「下一步」埋在中间。
  */
 describe('R589（C）：换根失败那句分三段', () => {
   it('三段各占一行，且顺序＝原因 → 下一步 → 旧根安全声明', () => {

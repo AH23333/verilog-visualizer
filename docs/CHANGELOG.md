@@ -9,6 +9,14 @@
 
 ---
 
+## [R666a] — 2026-12-02
+
+- **定罪（用户 2026-12-02 两问之问②・IDE 基线全表审 D1/D-j/D-k）**：同窗换根的 `root-empty` 闸不合 IDE 语义——VS Code/IDEA 打开任意目录（含空）是无条件主线流（「建空目录→打开→初始化」是工作流第一公民），且闸只认**顶层** `.v/.djs/.vv/.vscode`，与产品自己的文件模型正本（`shared/projectScan` exts=`v/sv/vh`＋子目录布局）分家：只有 `.sv` 的工程、`.v` 全在 `src/` 的标准课设布局、只有 `.git` 的仓全被误杀；同目录「新窗口打开」路（`spawn_project`）从未吃这道闸＝一拒一通双标，错误文案自认矛盾（「改走新窗口打开再初始化」）。
+- **改动**：`validate_new_root` 撤内容判、只留「在盘・是目录・可列」三判（权限腿保留）；`rootSwap.ts` 拒单码名册四→三、`root-empty` 分支与其 i18n 长句退役；§6-B 注释指 `docs/` 旧路径的账漂移同刀收（真身 `docs/archive/`）。空根换入后的空态引导由既有换根重置序列的 welcome 格 Home 兜（初始化 .vv 骨架／新建文件），⛔ 另造第二入口。
+- **验证**：Rust `root_swap_tests` 族 13/13（`validate_new_root_accepts_any_readable_directory`＝空/纯 readme/只有 .sv/嵌套布局四颗转绿＋不在盘/非目录两颗仍红；`swap_allows_empty_root`＝③ 反转成不许回闸的回归钉）；vitest 全量 4035/4035（`rootSwap.test.ts` 名册钉 9/9・改一边忘另一边当场红的对账面照活）；双壳 tsc 0；gates:count 正常。
+
+---
+
 ## [R665] — 2026-12-02
 
 - **定罪（发版线设计缺陷·发版前自抓）**：R664 检查更新吃 `releases/latest`——该端点是「最近发布」非「本线最新」：桌面 v0.2.0 上架后 ext-v0.0.3 一发，桌面检查更新将拿 ext tag parse 失败＝error 恒红＝更新通道被自家双线制噎死；且两壳共用 webview 的「帮助 ▸ 检查更新」在扩展壳拿桌面版本线对账＝扩展用户看错货。

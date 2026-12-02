@@ -579,8 +579,9 @@ fn spawn_project_watcher(root: PathBuf, on_change: impl Fn() + Send + 'static, o
 }
 
 // ── §6-B：同进程内换根（「在本窗口打开」的真能力）────────────────────────────────
-// 设计：docs/RUST_ROOT_SWAP_DESIGN_2026-11-04.md。原子性＝**要么整体成功，要么旧根原样**
-// （⛔ 半切换：新根已设但 watcher/缓存还指旧根）。失败三档全走「代数再 +1＋保留旧根」。
+// 设计：docs/archive/RUST_ROOT_SWAP_DESIGN_2026-11-04.md（R666a 起 §2 的「非空校验」已撤——
+// 理由见 validate_new_root 头注；本行注释曾指 docs/ 旧路径＝账漂移，一并收）。原子性＝**要么整体成功，要么旧根原样**
+// （⛔ 半切换：新根已设但 watcher/缓存还指旧根）。失败全走「代数再 +1＋保留旧根」。
 
 /// 换根成功那一枪的交回件（command 壳据此推 root-swapped／换标题／回包）。
 #[derive(Debug)]
@@ -592,7 +593,16 @@ struct RootSwapOutcome {
     warning: Option<String>,
 }
 
-/// 新根校验（设计 §2）：可读、是目录、非空（至少一颗 `.vv`／`.vscode` 或任一颗 `.v`/`.djs` 可列）。
+/// 新根校验（R666a 改 §2 原文）：**在盘、是目录、可列**三判封顶——原第三闸「非空」（要顶层
+/// 至少一颗 .vv/.vscode/.v/.djs）**整颗撤销**。撤的账（用户 2026-12-02 问责「新建空目录被拒，
+/// 你先去了解一下什么是 IDE」·IDE 基线全表审 R666 定罪 D1/D-j/D-k）：
+///  ① IDE 语义＝文件夹即容器，打开任意目录（含空）是无条件主线流——「建空目录→打开→初始化/
+///     新建」是工作流第一公民，拿「先有工程内容」当开门前提＝容器与内容本末倒置；
+///  ② 双标：同目录「新窗口打开」路（spawn_project）从未吃这道闸，只有同窗换根拦——一拒一通；
+///  ③ 名册分家：闸只认顶层 `.v/.djs`，产品自己的文件模型正本（shared/projectScan exts=v/sv/vh
+///     ＋子目录布局）里，只有 .sv 的工程、.v 全在 src/ 下的标准课设布局都会被误判 root-empty。
+/// 空根换入＝合法，空态引导由壳侧兜（换根重置序列补的 welcome 格 Home：初始化 .vv 骨架/新建文件）。
+/// 可读探针保留（root-not-readable 的权限腿）：列不了盘的根换过去是死根，该拦还是拦。
 /// 拒单小码打头＋可读文案（诚实信封：前端拿小码分支，⛔ 只给一串字——Lingxi 同款）。
 fn validate_new_root(root: &Path) -> Result<(), String> {
     if !root.exists() {
@@ -601,25 +611,8 @@ fn validate_new_root(root: &Path) -> Result<(), String> {
     if !root.is_dir() {
         return Err(format!("root-not-directory: 那不是一颗目录：{}", root.display()));
     }
-    let entries = std::fs::read_dir(root)
+    std::fs::read_dir(root)
         .map_err(|e| format!("root-not-readable: 目录读不开（权限不足？）：{e}"))?;
-    let has_project_file = entries.filter_map(|e| e.ok()).any(|e| {
-        let name = e.file_name().to_string_lossy().to_ascii_lowercase();
-        if name == ".vv" || name == ".vscode" {
-            return true;
-        }
-        e.path()
-            .extension()
-            .and_then(|x| x.to_str())
-            .map(|x| matches!(x.to_ascii_lowercase().as_str(), "v" | "djs"))
-            .unwrap_or(false)
-    });
-    if !has_project_file {
-        return Err(format!(
-            "root-empty: 目录里没有工程文件（.vv/.vscode/.v/.djs 一颗都没有）：{}",
-            root.display()
-        ));
-    }
     Ok(())
 }
 
@@ -1372,9 +1365,11 @@ mod root_swap_tests {
     }
 
     #[test]
-    fn validate_new_root_recognizes_project_markers() {
+    fn validate_new_root_accepts_any_readable_directory() {
+        // R666a 撤闸回归钉：校验只剩「在盘・是目录・可列」三判——**空目录与纯 readme 目录从红转绿**
+        // （旧闸把 IDE 主线的「新建空目录→打开→初始化」拦死，且只认顶层 .v/.djs 与文件模型
+        // projectScan(v/sv/vh) 分家——只有 .sv 的工程、src/ 布局课设都被误杀）。
         let base = std::env::temp_dir().join(format!("vv-swap-validate-{}", audit::trace_id()));
-        // 绿灯四颗：.v / .djs / .vv / .vscode 各算工程内容（设计 §2）。
         for (name, marker) in [("has-v", "top.v"), ("has-djs", "ui.djs")] {
             let dir = base.join(name);
             std::fs::create_dir_all(&dir).unwrap();
@@ -1387,17 +1382,26 @@ mod root_swap_tests {
             std::fs::create_dir_all(dir.join(name)).unwrap();
             assert!(validate_new_root(&dir).is_ok(), "{name}/ 该开绿灯");
         }
-        // 红灯四档：不在盘上／不是目录／空目录／只有非工程文件。
+        // 撤闸后的绿灯族（一颗都不许回红）：全空・纯 readme・只有 .sv・只有嵌套工程档。
+        let empty = base.join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        assert!(validate_new_root(&empty).is_ok(), "空目录＝合法新根（R666a 撤闸本体）");
+        std::fs::write(empty.join("readme.txt"), "x").unwrap();
+        assert!(validate_new_root(&empty).is_ok(), "纯 readme 也该开——有没有工程内容是**进来之后**的事");
+        let sv_only = base.join("sv-only");
+        std::fs::create_dir_all(&sv_only).unwrap();
+        std::fs::write(sv_only.join("design.sv"), "module m; endmodule").unwrap();
+        assert!(validate_new_root(&sv_only).is_ok(), "只有 .sv 的工程⛔ 再被旧名册误杀");
+        let nested = base.join("nested");
+        std::fs::create_dir_all(nested.join("src")).unwrap();
+        std::fs::write(nested.join("src/top.v"), "module m; endmodule").unwrap();
+        assert!(validate_new_root(&nested).is_ok(), "顶层只有 src/ 的课设布局＝合法（旧闸只看顶层）");
+        // 红灯只剩真安全两档：不在盘上／不是目录（＋可列探针见 ④ 权限钉）。
         let ghost = base.join("ghost");
         assert!(validate_new_root(&ghost).unwrap_err().starts_with("root-not-readable"));
         let a_file = base.join("a-file");
         std::fs::write(&a_file, "x").unwrap();
         assert!(validate_new_root(&a_file).unwrap_err().starts_with("root-not-directory"));
-        let empty = base.join("empty");
-        std::fs::create_dir_all(&empty).unwrap();
-        assert!(validate_new_root(&empty).unwrap_err().starts_with("root-empty"));
-        std::fs::write(empty.join("readme.txt"), "x").unwrap();
-        assert!(validate_new_root(&empty).unwrap_err().starts_with("root-empty"), "纯 readme ⛔ 算工程内容");
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1450,17 +1454,29 @@ mod root_swap_tests {
         std::fs::remove_dir_all(&base).ok();
     }
 
-    /// ③ 新根为空：root-empty・其余同 ②。
+    /// ③ 新根为空＝**合法换入**（R666a 撤闸反转钉，旧语义是 root-empty 拒＋零副作用）：
+    /// 根写新值・新 watcher 起・「上次工程」照记・代数 +1——空态引导归壳侧 welcome 格。
     #[test]
-    fn swap_denies_empty_root_and_keeps_old_root() {
-        let (base, old_root, new_root) = temp_pair("empty");
+    fn swap_allows_empty_root() {
+        let (base, old_root, new_root) = temp_pair("empty-ok");
         let state = state_with_root(&old_root);
         *state.project_watcher.lock().unwrap() = Some(spawn_project_watcher(old_root.clone(), || {}, || {}).unwrap());
-        let why = swap_root_core(&state, &new_root, &|_| panic!("不该动 watcher"), &|_| panic!("不该记档")).unwrap_err();
-        assert!(why.starts_with("root-empty"), "{why}");
-        assert_eq!(*state.project_dir.lock().unwrap(), old_root);
-        assert_eq!(state.project_generation.load(Ordering::SeqCst), 2);
-        assert!(state.project_watcher.lock().unwrap().as_ref().unwrap().is_alive());
+        let saved: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+        let done = swap_root_core(
+            &state,
+            &new_root,
+            &|r| spawn_project_watcher(r.to_path_buf(), || {}, || {}),
+            &|r| {
+                saved.lock().unwrap().push(r.to_path_buf());
+                Ok(())
+            },
+        )
+        .expect("R666a：空目录换根应成功（IDE 主线流）");
+        assert_eq!(done.old_root, old_root);
+        assert_eq!(done.new_root, new_root);
+        assert_eq!(*state.project_dir.lock().unwrap(), new_root, "根应写成空目录");
+        assert_eq!(state.project_generation.load(Ordering::SeqCst), 1);
+        assert_eq!(*saved.lock().unwrap(), vec![new_root.clone()], "空根也记「上次工程」");
         std::fs::remove_dir_all(&base).ok();
     }
 
