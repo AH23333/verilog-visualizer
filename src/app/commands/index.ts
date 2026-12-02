@@ -59,7 +59,8 @@ export function commandAcceleratorLabel(id: string, platform: Platform = current
   return acc !== null ? formatAccelerator(acc, platform) : null;
 }
 
-/** TitleBar 菜单投影（file/view/terminal/help 四颗——R466 用户验收⑤扩；勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */
+/** TitleBar 菜单投影（八根——R466 四颗・R666j（c7）扩满 file/edit/selection/view/go/run/terminal/help；
+ *  勾态/分节线/when 过滤都在 registry 那颗纯函数里）。 */
 export function toMenuEntries(group: MenuGroup, ctx: CommandContext, platform: Platform = currentPlatform()): MenuProjection[] {
   return menuProjections(group, ctx, platform);
 }

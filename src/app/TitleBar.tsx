@@ -34,7 +34,8 @@ const hasWindowApi = (): boolean => {
  * ⚠ `window.__TAURI__` 只经 desktop.ts 的 desktopInvoke 摸（R166 纪律）；图标＝@vscode/codicons（⛔ lucide）。
  */
 
-/** 四颗菜单（文件/查看/终端/帮助）的项——每颗都是真功能（⛔ 假菜单项）；checked＝toggle 的勾态。 */
+/** 八根菜单（文件/编辑/选择/查看/转到/运行/终端/帮助——c7 扩形后账；⚠ ide.css:941 那句「四颗」＝设置遮罩批旧账未随）
+ *  的项——每颗都是真功能（⛔ 假菜单项）；checked＝toggle 的勾态（R666y c22＝开单那刻现读形）。 */
 interface MenuEntry { label: string, action?: () => void, separator?: boolean, checked?: boolean, accelerator?: string }
 
 /* R371：正主已修（main.rs strip_verbatim），代擦留作防御。R421 测试面：两颗纯 helper 提到模块级

@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666z] — 2026-12-02
+
+- **c23 账注对齐＋八根今形总账钉**：
+  - **账面现形实读**（幕验尺在册化）：menuRingR666j 加⑧——八根 rows×seps 全数＝`file 16/3・edit 7/2・selection 3/0・view 28/3・go 10/4・run 6/2・terminal 2/1・help 5/1`（c10–c20 九批加颗后今形一次钉死——以后加颗批漏订幕验尺＝⑧先红，账不再两头漂移）。**纠账**：Edit 根账载「八颗」＝c4 旧账，c7 迁 selectAll 后实为七颗（口头账在册，本批钉现形）。
+  - **注释账清扫**（⑨钉守形）：src 内「四颗菜单/file/view/terminal/help 四值旧枚举」字样四件全订（TitleBar 头注・index/registry 投影注・ide.css R556 遮罩注＝c7 八环扩形后四件未随）。
+- 验证：menuRing 册 9/9・全量 **349 册 3992/3992**・tsc 0・gates 100（前跑）。产品行为⛔ 一字动（纯注释＋钉）。
+
+---
+
 ## [R666y] — 2026-12-02
 
 - **c22 Appearance 五颗 checked 勾态＝开单那刻现读（c19「state-reader 另批」转正）**：editorActions 五 state 函数（wordWrap/minimap/indentGuides/stickyScroll/renderWhitespace＝真源序 活动格 resolved→localStorage 档→VS Code 缺省档）——toggleX 改吃 stateX（⛔ 两条判据线）；registry CommandContext 五读数臂＋definitions 五颗挂 isChecked。

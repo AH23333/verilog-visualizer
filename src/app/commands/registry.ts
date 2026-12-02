@@ -351,7 +351,7 @@ export function runCommand(id: string, ctx: CommandContext): boolean {
 /** 菜单投影项（TitleBar 的 MenuEntry 形状——label 已翻译，action 闭包含 ctx；separator 项无 action）。 */
 export interface MenuProjection { label: string; action?: () => void; separator?: boolean; checked?: boolean; accelerator?: string }
 
-/** 某颗菜单（file/view/terminal/help）的项：when 过滤＋order 升序（同 order 保注册序）＋separatorBefore 透传。 */
+/** 某根菜单（八根全族——见 MenuGroup）的项：when 过滤＋order 升序（同 order 保注册序）＋separatorBefore 透传。 */
 export function menuDefs(group: MenuGroup, ctx: CommandContext): CommandDef[] {
   return allCommands()
     .filter((d) => d.menu?.group === group && isEnabled(d, ctx))

@@ -18,6 +18,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { registerCommands, resetCommandsForTest, menuProjections, type CommandContext } from '../../src/app/commands/registry';
+import { IDE_COMMANDS } from '../../src/app/commands/definitions';
 
 const ROOT = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -120,6 +122,28 @@ describe('R666j（c7）：Selection/Go/Run 三根八环钉', () => {
     for (const id of ['editor.undo', 'editor.redo', 'editor.selectAll']) {
       const blk = d.slice(d.indexOf(`id: '${id}'`), d.indexOf(`id: '${id}'`) + 360);
       expect(blk, `⑦ ${id} 仍⛔ 全局键（键位住 monaco 原生）`).not.toContain('keybinding');
+    }
+  });
+
+  it('⑧ 八根今形总账（rows×seps＝c23 实读现值——加颗批漏订幕验尺时此钉先红＝幕验账在册化）', () => {
+    registerCommands(IDE_COMMANDS);
+    const ctx = { projectRoot: '/x', sideOpen: false, auxOpen: false, panelOpen: false, sideView: 'explorer', zenMode: false, breadcrumbsOn: () => true } as CommandContext;
+    const truth: Record<string, [number, number]> = {
+      file: [16, 3], edit: [7, 2], selection: [3, 0], view: [28, 3],
+      go: [10, 4], run: [6, 2], terminal: [2, 1], help: [5, 1],
+    };
+    for (const [g, [rows, seps]] of Object.entries(truth)) {
+      const items = menuProjections(g as never, ctx);
+      expect(items.filter((x) => !x.separator).length, `⑧ ${g} rows`).toBe(rows);
+      expect(items.filter((x) => x.separator).length, `⑧ ${g} seps`).toBe(seps);
+    }
+    resetCommandsForTest();
+  });
+
+  it('⑨ 账注对齐（c23）：八环扩形后 src ⛔「四颗菜单」旧字样（账面一致纪律）', () => {
+    for (const f of ['src/app/TitleBar.tsx', 'src/app/ide.css', 'src/app/commands/index.ts', 'src/app/commands/registry.ts']) {
+      expect(read(f), `⑨ ${f}`).not.toContain('四颗菜单');
+      expect(read(f), `⑨ ${f} ⛔ 四值枚举旧注`).not.toContain('file/view/terminal/help');
     }
   });
 });
