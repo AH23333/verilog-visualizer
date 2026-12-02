@@ -9,7 +9,7 @@
  * IdeShell 活动格切换、关格注销三路 notifyFocus）。
  * 隐现照 VS Code：没有聚焦过的源码格＝整颗缺席（不是灰着——栏上不留死件）。
  */
-import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
@@ -31,6 +31,10 @@ import {
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell why 同款主人——裁长度⛔ 把栏撑破）。 */
 const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
 
+/** R667k/R667l：状态栏读数钮鼠标按下不抢焦——焦点留编辑器；quick input 关掉/选完还焦编辑器。
+ *  只挡焦点不挡 click；键盘 Enter 激活时焦点本就在钮上，照旧还钮。 */
+const keepEditorFocus = (e: ReactMouseEvent<HTMLButtonElement>): void => { e.preventDefault(); };
+
 /** Ln/Col 读数钮（点击＝gotoLineInteractive——与 Ctrl+G 同一颗主人）。
  *  B17：有选区时跟「（选中 N）」尾（VS Code「(N selected)」位——读数与隐现同源：选中字符数现问）。 */
 export function StatusCursor() {
@@ -44,7 +48,7 @@ export function StatusCursor() {
       title={t('转到行（Ctrl+G）')} aria-label={t('转到行（Ctrl+G）')}
       /* R667k：鼠标点不抢焦——聚焦留编辑器，弹框关掉时 quick-input 的还焦主人＝编辑器（VS Code 同款）；
          ⛔ preventDefault 只挡焦点不挡 click（输入框照开）。键盘 Enter 激活时焦点本就在钮上，还钮。 */
-      onMouseDown={(e) => { e.preventDefault(); }}
+      onMouseDown={keepEditorFocus}
       onClick={() => { void gotoLineInteractive(); }}>
       {selLen > 0
         ? t('行 {line}，列 {column}（选中 {n}）', { line: cur.line, column: cur.column, n: selLen })
@@ -99,6 +103,7 @@ export function StatusLanguage() {
   return (
     <button type="button" className="ide-status-item" data-workbench-status-language
       title={t('选择语言模式')} aria-label={t('选择语言模式')}
+      onMouseDown={keepEditorFocus}
       onClick={() => { void pickLanguageInteractive(); }}>
       {langLabel(lang)}
     </button>
@@ -116,6 +121,7 @@ export function StatusTabSize() {
   return (
     <button type="button" className="ide-status-item" data-workbench-status-tabsize
       title={t('选择缩进宽度')} aria-label={t('选择缩进宽度')}
+      onMouseDown={keepEditorFocus}
       onClick={() => { void pickTabSizeInteractive(); }}>
       {spaces === false ? t('制表符：{n}', { n: size }) : t('空格：{n}', { n: size })}
     </button>
@@ -132,6 +138,7 @@ export function StatusEol() {
   return (
     <button type="button" className="ide-status-item" data-workbench-status-eol
       title={t('选择行尾序列')} aria-label={t('选择行尾序列')}
+      onMouseDown={keepEditorFocus}
       onClick={() => { void pickEolInteractive(); }}>
       {eol}
     </button>
@@ -148,6 +155,7 @@ export function StatusEncoding() {
   return (
     <button type="button" className="ide-status-item" data-workbench-status-encoding
       title={t('选择文件编码')} aria-label={t('选择文件编码')}
+      onMouseDown={keepEditorFocus}
       onClick={() => { void pickEncodingInteractive(); }}>
       {encodingLabel(enc)}
     </button>

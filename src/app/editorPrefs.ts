@@ -77,7 +77,7 @@ export async function pickLanguageInteractive(): Promise<void> {
     label: langLabel(id),
     description: id === cur ? t('（当前）') : undefined,
   }));
-  const sel = await showPick({ title: t('选择语言模式'), placeHolder: t('语言模式'), items });
+  const sel = await showPick({ title: t('选择语言模式'), placeHolder: t('语言模式'), items, activeId: cur ?? undefined });
   if (!sel) return;   // Esc＝取消（⛔ 说话）
   if (sel.id === cur) return;   // 选回原档＝no-op（⛔ 白写一份覆盖）
   if (!setFocusLanguage(sel.id)) {
@@ -118,7 +118,7 @@ export async function pickTabSizeInteractive(): Promise<void> {
     label: t('{n} 个空格', { n }),
     description: n === cur ? t('（当前）') : undefined,
   }));
-  const sel = await showPick({ title: t('选择缩进宽度'), placeHolder: t('缩进宽度（空格数）'), items });
+  const sel = await showPick({ title: t('选择缩进宽度'), placeHolder: t('缩进宽度（空格数）'), items, activeId: cur === null ? undefined : String(cur) });
   if (!sel) return;
   const n = Number(sel.id);
   if (n === cur) return;
@@ -147,7 +147,7 @@ export async function pickEolInteractive(): Promise<void> {
     label: id,
     description: id === cur ? t('（当前）') : undefined,
   }));
-  const sel = await showPick({ title: t('选择行尾序列'), placeHolder: t('行尾序列'), items });
+  const sel = await showPick({ title: t('选择行尾序列'), placeHolder: t('行尾序列'), items, activeId: cur ?? undefined });
   if (!sel) return;
   if (sel.id === cur) return;
   const ok = await showConfirm({
@@ -178,7 +178,7 @@ export async function pickEncodingInteractive(): Promise<void> {
     label: encodingLabel(id),
     description: id === cur ? t('（当前）') : undefined,
   }));
-  const sel = await showPick({ title: t('选择文件编码'), placeHolder: t('文件编码（保存时生效）'), items });
+  const sel = await showPick({ title: t('选择文件编码'), placeHolder: t('文件编码（保存时生效）'), items, activeId: cur ?? undefined });
   if (!sel) return;
   if (sel.id === cur) return;
   const ok = await showConfirm({

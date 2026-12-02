@@ -54,7 +54,8 @@ describe('R667k ②：状态栏 Ln/Col 鼠标点不抢焦', () => {
   const cursorBlock = bar.slice(bar.indexOf('export function StatusCursor'), bar.indexOf('export function StatusProblems'));
 
   it('onMouseDown preventDefault：焦点留编辑器，弹框关掉还焦编辑器', () => {
-    expect(cursorBlock).toContain('onMouseDown={(e) => { e.preventDefault(); }}');
+    expect(cursorBlock).toContain('onMouseDown={keepEditorFocus}');
+    expect(bar).toContain('const keepEditorFocus = (e: ReactMouseEvent<HTMLButtonElement>): void => { e.preventDefault(); };');
     expect(cursorBlock, 'click 照开（⛔ 把按钮点死）').toContain('onClick={() => { void gotoLineInteractive(); }}');
   });
 });

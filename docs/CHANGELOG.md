@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667l] — 2026-12-02
+
+- **c34 状态栏四颗选择器两罪两修（当前值预选／还焦）**：
+  - **定罪 ①（当前值不预选）**：语言／缩进／行尾／编码选择器只用 `description` 标「（当前）」，高亮恒在列表第一项。实测当前 `空格：4`，打开缩进选择器高亮 `2 个空格`；直接回车会把整份文件改成 2 空格——查看当前值也可能误改文件。
+  - **定罪 ②（Esc 还焦状态栏钮）**：四颗按钮均无 `onMouseDown`，鼠标点后焦点落状态栏钮；quick pick 关掉按「还触发元素」还回钮，不回编辑器——与 c33 转到行同族。
+  - **修形 ①**：`PickBoxOptions` 增 `activeId`，`PickView` 初始高亮走 `initialPickIndex`；活动行随 `index` `scrollIntoView({ block: 'nearest' })`（长清单当前值在屏外也可见）。语言／缩进／行尾／编码四臂各传当前值；回车选回当前＝调用方 `no-op`，⛔ 误改。
+  - **修形 ②**：状态栏五颗读数钮（Ln/Col＋四颗选择器）共用 `keepEditorFocus`（`onMouseDown preventDefault`，只挡焦点不挡 click）；鼠标点开、Esc／选完后焦点回编辑器。
+- 验证（定向，⛔ 全量）：新册 `statusPickersCurrentR667l` 6/6＋editorPrefs/quickInput/statusBar/gotoLinePrefill/ideShell 五册共 **6 册 183/183** 绿，`tsc --noEmit` 0。桌面真臂：当前 `空格：4` 打开缩进选择器＝`aria-selected` 落 `4`（旧形落 `2`）；回车后选择器关闭、读数仍 `空格：4`、焦点回 `DIV.native-edit-context`（no-op 不误改）；再开按 Esc＝焦点同样回编辑器。收场关测试档回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667l-0-wrong-current,r667l-1-current-selected,r667l-2-enter-noop-editor,r667l-3-esc-editor,r667l-4-restored}.png`、`.tmpbuild/c34-progress.md`。
+
+---
+
 ## [R667k] — 2026-12-02
 
 - **c33 转到行入口三罪三修（预填／还焦／遮罩）**：

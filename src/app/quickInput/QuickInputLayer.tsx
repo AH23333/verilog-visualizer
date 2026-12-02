@@ -13,7 +13,7 @@ import { TriangleAlert } from 'lucide-react';
 import { t } from '../../i18n';
 import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../keyboardGuards';
 import {
-  finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter,
+  finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter, initialPickIndex,
   type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem, type PickRememberResult,
 } from './quickInputService';
 
@@ -163,14 +163,17 @@ function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean)
 
 function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>; onDone: (v: T | PickRememberResult<T> | undefined) => void }) {
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => initialPickIndex(o.items, o.activeId));
   const [remember, setRemember] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const items = useMemo(() => fuzzyFilter(o.items, query, o.matchOn ?? 'label'), [o.items, query, o.matchOn]);
 
   useEffect(() => { const timer = setTimeout(() => inputRef.current?.focus(), 0); return () => clearTimeout(timer); }, []);
   useEffect(() => { setIndex((i) => Math.min(Math.max(0, i), Math.max(0, items.length - 1))); }, [items.length]);
+  // R667l：当前值在长清单尾部时也要在首屏看见——活动行随 index 滚进最近视口（⛔ 盲高亮屏外行）。
+  useEffect(() => { (listRef.current?.children[index] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }); }, [index]);
 
   // 批次⑭：`rememberLabel` 设了＝结算交 `{item, remember}`；⛔ 设了而裸项回（调用方拿不到勾没勾）。
   // Esc/遮罩取消＝undefined（⛔ 折成任何默认项——询问框的取消＝这件事没发生，同 VS Code）。
@@ -207,7 +210,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
             aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
             onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKey} />
         </div>
-        <div id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 340 }}>
+        <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 340 }}>
           {items.length === 0
             ? <div className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (

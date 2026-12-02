@@ -62,10 +62,19 @@ export interface PickBoxOptions<T extends QuickPickItem> {
   items: T[];
   /** 过滤匹配范围：只 label（缺省）／label+description。 */
   matchOn?: 'label' | 'labelDescription';
+  /** R667l：当前值那颗的 id——开框即高亮它（VS Code 同款：回车选回当前＝no-op，⛔ 默认第一项）。 */
+  activeId?: string;
   anchor?: string;
   /** 批次⑭：列表脚下一颗「记住我的选择」复选框（文案＝这一行）。设了它＝结算交回的是
    *  `PickRememberResult`（勾没勾随结果走）；⛔ 设了它而拿 `showPick` 收（那颗只认裸项）。 */
   rememberLabel?: string;
+}
+
+/** R667l：选择清单的初始高亮行——activeId 命中项优先，缺席/未设＝第一项。 */
+export function initialPickIndex(items: readonly { id: string }[], activeId?: string): number {
+  if (!activeId) return 0;
+  const at = items.findIndex((it) => it.id === activeId);
+  return at < 0 ? 0 : at;
 }
 
 /** 带复选框那一族的结算形状：`item`＝选中的那颗，`remember`＝「记住我的选择」勾没勾。 */
