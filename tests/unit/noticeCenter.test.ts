@@ -85,17 +85,18 @@ describe('B7a ④：接线源码钉', () => {
     expect(sb, '开盖＝全部已读').toContain('if (next) markNoticesSeen();');
     expect(sb).toContain('data-workbench-notice-center');
     expect(sb).toContain('data-workbench-notice-clear');
-    expect(sb, '清除＝三件套一把清').toContain('onClick={() => clearAllNotices()}');
+    expect(sb, 'R667g：空列表⛔ 留死「全部清除」钮').toContain('rows.length > 0 && (');
+    expect(sb, '清除＝三件套一把清').toContain('clearAllNotices()');
     expect(sb).toContain('data-workbench-notice-empty');
     expect(sb).toContain('data-workbench-notice-row');
     // 用户反馈①（2026-11-16）：面板曾挂在铃铛 wrap 里被 .ide-statusbar 的 overflow:hidden 整颗裁掉
     // （点击其实开了、只是看不见）——修法＝portal 到 document.body＋fixed 右下角（VS Code 本尊停靠位）。
     expect(sb, '面板走 portal——statusbar overflow:hidden 裁不掉').toContain('createPortal(');
     expect(sb, 'portal 落点是 body').toContain('document.body');
-    expect(sb, '点外关（wrap/portal 面板外点击）').toContain("closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center]')");
+    expect(sb, '点外关（wrap/portal 面板外点击；R667g：清除钮卸树后也要豁免）').toContain("closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center], [data-workbench-notice-clear]')");
     // R531·U13（16 号档 P3）改口：Esc 关带 escBelongsTo 守卫（keyboardGuards 在场台账——
     // 更上层消费者后开＝让路，⛔ 一颗 Esc 连坐关掉人家底下的通知中心）。
-    expect(sb, 'Esc 关（带台账守卫）').toContain("if (e.key === 'Escape' && escBelongsTo('ide-status-bell')) setOpen(false);");
+    expect(sb, 'Esc 关（带台账守卫）').toContain("if (e.key === 'Escape' && escBelongsTo('ide-status-bell'))");
     expect(sb, '报到/销账两拍（开面板＝claimEsc；卸载＝releaseEsc）').toContain("claimEsc('ide-status-bell')");
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '铃铛挂右簇末颗').toContain('<StatusBell />');

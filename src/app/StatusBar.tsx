@@ -9,7 +9,7 @@
  * IdeShell 活动格切换、关格注销三路 notifyFocus）。
  * 隐现照 VS Code：没有聚焦过的源码格＝整颗缺席（不是灰着——栏上不留死件）。
  */
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
@@ -158,6 +158,15 @@ export function formatClock(at: number): string {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
+/** R667g：通知中心 Tab 环的落点（-1＝面板里没有可停点，焦点归面板自身）。
+ *  纯函数上提给单测——真臂只做 focus()，环怎么绕由这颗判。 */
+export function noticeTabTarget(count: number, current: number, shift: boolean): number {
+  if (count <= 0) return -1;
+  if (current < 0) return shift ? count - 1 : 0;
+  if (shift) return current === 0 ? count - 1 : current - 1;
+  return current === count - 1 ? 0 : current + 1;
+}
+
 /** B7a：通知中心铃铛（VS Code 状态栏末颗）——徽章＝未读颗数；开盖＝全部已读（markNoticesSeen）。
  *  面板＝历史面（noticeService 历史快照——visible 队列自退/被挤不影响它，「错过什么了」的查账处）；
  *  全部清除＝clearAllNotices（可见＋历史＋水位一把清）；点外/Esc 关（TitleBar 菜单同款纪律）。
@@ -167,7 +176,17 @@ export function formatClock(at: number): string {
 export function StatusBell() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [open, setOpen] = useState(false);
+  const bellRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const clearRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => subscribeNoticeHistory(bump), []);
+
+  /** R667g：Esc 收单＝先还焦再卸面板（⛔ 卸载后焦点掉 BODY——桌面实拍旧形即如此）。 */
+  const closeWithFocus = (): void => {
+    bellRef.current?.focus();
+    setOpen(false);
+  };
+
   useEffect(() => {
     if (!open) return;
     // R531·U13（16 号档 P3）：Esc 在场报到（面板开着＝台账上有我；卸载/关闭即销账）＋守卫
@@ -175,30 +194,65 @@ export function StatusBell() {
     //  关掉人家底下的通知中心）。台账住 keyboardGuards（存在性账），与 overlayStack 的
     //  路由账语义不同，⛔ 混用。
     claimEsc('ide-status-bell');
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && escBelongsTo('ide-status-bell')) setOpen(false); };
+    // R667g：开口焦点进面板——有历史行＝「全部清除」；空面＝面板自身（tabIndex=-1）。
+    // 旧形留在铃铛上：第一次 Tab 才进面板，第二次就穿到 BODY（面板照悬）——键盘用户被
+    // 丢在对话框外。
+    const focusTimer = window.setTimeout(() => {
+      (clearRef.current ?? panelRef.current)?.focus();
+    }, 0);
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && escBelongsTo('ide-status-bell')) {
+        e.preventDefault();
+        closeWithFocus();
+      }
+    };
     const onClick = (e: MouseEvent): void => {
-      if (!((e.target as HTMLElement | null)?.closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center]'))) setOpen(false);
+      // R667g：清除钮按完即卸（rows=0）——此刻 target 已脱离面板树，closest 走不到 center；
+      // 不豁免它＝窗口这拍把面板一起关掉（桌面实拍）。closest 含自身，detached 也认得出。
+      if (!((e.target as HTMLElement | null)?.closest?.('[data-workbench-notice-wrap], [data-workbench-notice-center], [data-workbench-notice-clear]'))) setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     window.addEventListener('click', onClick);
-    return () => { releaseEsc('ide-status-bell'); window.removeEventListener('keydown', onKey); window.removeEventListener('click', onClick); };
+    return () => {
+      window.clearTimeout(focusTimer);
+      releaseEsc('ide-status-bell');
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('click', onClick);
+      // 兜底：非 Esc 路径关面板时焦点还在面板里＝还铃铛，⛔ 掉 BODY。
+      if (panelRef.current?.contains(document.activeElement)) bellRef.current?.focus();
+    };
   }, [open]);
   const unseen = unseenNoticeCount();
   const rows = getNoticeHistory();
   return (
     <span className="ide-status-bell-wrap" data-workbench-notice-wrap>
-      <button type="button" className="ide-status-item ide-status-bell" data-workbench-status-bell
+      <button ref={bellRef} type="button" className="ide-status-item ide-status-bell" data-workbench-status-bell
         title={t('通知')} aria-label={t('通知')} aria-expanded={open}
         onClick={() => { const next = !open; if (next) markNoticesSeen(); setOpen(next); }}>
         <span className="codicon codicon-bell" />
         {unseen > 0 && <span className="ide-status-bell-badge" data-workbench-status-bell-badge>{unseen}</span>}
       </button>
       {open && createPortal((
-        <div className="ide-notice-center" data-workbench-notice-center role="dialog" aria-label={t('通知')}>
+        <div ref={panelRef} className="ide-notice-center" data-workbench-notice-center role="dialog" aria-label={t('通知')}
+          tabIndex={-1}
+          onKeyDown={(e: ReactKeyboardEvent<HTMLDivElement>) => {
+            if (e.key !== 'Tab') return;
+            const root = panelRef.current;
+            if (!root) return;
+            e.preventDefault();   // 面板在＝Tab 只在面板里绕（⛔ 穿到标题栏/状态栏背后）
+            const stops = Array.from(root.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ));
+            const idx = stops.indexOf(document.activeElement as HTMLElement);
+            const next = noticeTabTarget(stops.length, idx, e.shiftKey);
+            if (next < 0) root.focus(); else stops[next]?.focus();
+          }}>
           <div className="ide-notice-center-head">
             <span>{t('通知')}</span>
-            <button type="button" className="ide-notice-clear" data-workbench-notice-clear
-              onClick={() => clearAllNotices()}>{t('全部清除')}</button>
+            {rows.length > 0 && (
+              <button ref={clearRef} type="button" className="ide-notice-clear" data-workbench-notice-clear
+                onClick={() => { clearAllNotices(); panelRef.current?.focus(); }}>{t('全部清除')}</button>
+            )}
           </div>
           {rows.length === 0
             ? <p className="ide-notice-empty" data-workbench-notice-empty>{t('没有通知。')}</p>

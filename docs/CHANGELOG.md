@@ -7,6 +7,25 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667g] — 2026-12-02
+
+- **c29 通知中心（StatusBell）键盘焦点治理（四罪四修＋清空补洞）**：
+  - **定罪 ①（开盖焦点不进面板）**：点铃铛后面板开了、焦点仍留在铃铛上；第一次 Tab 才到「全部清除」，第二次就穿到 BODY 而面板照悬——键盘用户被丢在对话框外。
+  - **定罪 ②（Tab 无环）**：面板内连按 Tab 可一路走到背后的标题栏/状态栏，浮层不关、焦点已逃。
+  - **定罪 ③（Esc 收单焦点掉 BODY）**：Esc 只 `setOpen(false)`，焦点不还铃铛；再按回车无处可去。
+  - **定罪 ④（空列表死钮）**：没有通知时仍长「全部清除」，按下无反应。
+  - **补洞 ⑤（清空即卸钮⇒焦点掉 BODY／点外关连坐）**：清空后「全部清除」随 `rows=0` 卸载，焦点掉 BODY、Tab 环断；且窗口点外关那拍 target 已脱离面板树，`closest(center)` 判不到＝把面板一起关掉（桌面实拍）。
+  - **修形 ①**：开口 0ms 后把焦点送进面板——有历史行＝「全部清除」，空面＝面板自身（`tabIndex={-1}`）。
+  - **修形 ②**：面板 `onKeyDown` 拦 Tab，落点走纯函数 `noticeTabTarget(count, current, shift)`（首尾成环；无停点＝焦点归面板），`preventDefault` 保证焦点不出面板。
+  - **修形 ③**：`closeWithFocus()`＝先还焦铃铛再卸面板；卸载清理兜底（焦点还在面板里也还铃铛）。
+  - **修形 ④**：`rows.length > 0` 才渲染「全部清除」；清空点击后 `panelRef.focus()` 接住焦点。
+  - **修形 ⑤**：窗口点外关的豁免名单补 `[data-workbench-notice-clear]`（closest 含自身，钮已卸树也认得出）。
+- 验证（定向，⛔ 全量）：新册 `statusBellFocusR667g` 8/8＋`noticeCenter`/`r531overlayKeyboardBatch` 共 **3 册 51/51** 绿，`tsc --noEmit` 0。桌面幕验：空面开盖＝焦点落面板 DIV（Tab/Shift+Tab 都不出、Esc 后 `activeElement` 就是铃铛钮，回车可重开）；有行开盖＝焦点落「全部清除」、Tab 原地环；点「全部清除」＝面板不关、焦点归面板、Tab 仍环、Esc 还铃铛。
+- 字据：`.tmpbuild/{r667g-1-empty-focus,r667g-2-row-focus-clean,r667g-4-cleared-focus}.png`、`.tmpbuild/c29-progress.md`。
+- 观察在册（未动）：通知吐司栈 `z-index:41000` 常驻在通知中心（`950`）之上——新通知到达时吐司会盖住中心行（`r667g-2-row-focus.png` 即拍到这个重叠），候选 c30。
+
+---
+
 ## [R667f] — 2026-12-02
 
 - **c28 右键菜单（ContextMenu 共享件）指针-键盘合流（四罪四修）**：
