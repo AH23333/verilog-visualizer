@@ -48,7 +48,8 @@ export function projectKeybindings(platform: Platform, overrides: Readonly<Recor
       title: d.title(),
       category: d.category(),
       keys: o !== undefined ? formatAccelerator({ base: o }, platform)
-        : d.keybinding ? formatAccelerator(d.keybinding, platform) : '',
+        : d.keybinding ? [formatAccelerator(d.keybinding, platform),
+          ...(d.keybinding.also ? [formatAccelerator({ base: d.keybinding.also }, platform)] : [])].join(' / ') : '',   // R666k（c8）次键照列（本页＝键位权威表）
       when: d.whenKey ?? '',
       overridden: o !== undefined,
       hasDefault: d.keybinding !== undefined,

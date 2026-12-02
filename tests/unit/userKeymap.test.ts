@@ -172,6 +172,8 @@ describe('B63 ⑤：页投影钉', () => {
     expect(view).toContain('setKeybindingOverride(captureFor, acc);');
     expect(view).toContain("window.addEventListener('keydown', onKey, true);");
     const reg = readFile('src/app/commands/registry.ts');
-    expect(reg).toContain('const acc = overrides[d.id] ?? (d.keybinding ? effectiveAccelerator(d.keybinding, platform) : null);');
+    // R666k（c8）形：覆盖单串赢全场；无覆盖＝主＋次双串全试（override 语义不漂）。
+    expect(reg).toContain("const accs = overrides[d.id] !== undefined ? [overrides[d.id]]");
+    expect(reg).toContain('effectiveAccelerators(d.keybinding, platform)');
   });
 });

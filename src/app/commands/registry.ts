@@ -28,7 +28,7 @@ import { readUserKeymap } from '../userKeymap';
 import { bumpCmdMru } from '../paletteMru';
 import {
   type KeyBindingSpec, type KeyEventLike, type Platform,
-  effectiveAccelerator, parseAccelerator, matchesKeyEvent,
+  effectiveAccelerators, parseAccelerator, matchesKeyEvent,
 } from './keybindings';
 
 /** 命令执行上下文（每渲染由宿主重建——ctxRef 持最新；run/menu/when 都只经这一颗摸壳态，注册表本体⛔ import 壳）。 */
@@ -223,11 +223,13 @@ export interface CommandDef {
 /** 注册表本体（Map 保插入序——palette 分组首现序与菜单 order 排序都从这出发）。 */
 let store = new Map<string, CommandDef>();
 
-/** 一颗键位串的冲突分组键（平台解析后的全等指纹）。 */
-const bindingKey = (def: CommandDef, platform: Platform): string => {
-  if (!def.keybinding) return '';
-  const b = parseAccelerator(effectiveAccelerator(def.keybinding, platform), platform);
-  return `${b.ctrl ? 'C' : ''}${b.meta ? 'M' : ''}${b.alt ? 'A' : ''}${b.shift ? 'S' : ''}:${b.key}`;
+/** 一颗键位串的冲突分组键（平台解析后的全等指纹；R666k（c8）复数形——主键＋次键全进账，⛔ 次键漏网＝假无冲突）。 */
+const bindingKeys = (def: CommandDef, platform: Platform): string[] => {
+  if (!def.keybinding) return [];
+  return effectiveAccelerators(def.keybinding, platform).map((acc) => {
+    const b = parseAccelerator(acc, platform);
+    return `${b.ctrl ? 'C' : ''}${b.meta ? 'M' : ''}${b.alt ? 'A' : ''}${b.shift ? 'S' : ''}:${b.key}`;
+  });
 };
 
 /** 纯函数冲突扫描（注册时跑一遍，单测也直跑这颗）：同键＋同 whenKey 且 top-2 优先级不分离＝冲突。 */
@@ -235,9 +237,11 @@ export function detectConflicts(defs: readonly CommandDef[], platform: Platform)
   const groups = new Map<string, CommandDef[]>();
   for (const d of defs) {
     if (!d.keybinding) continue;
-    const k = `${bindingKey(d, platform)}|${d.whenKey ?? ''}`;
-    const arr = groups.get(k);
-    if (arr) arr.push(d); else groups.set(k, [d]);
+    for (const bk of bindingKeys(d, platform)) {
+      const k = `${bk}|${d.whenKey ?? ''}`;
+      const arr = groups.get(k);
+      if (arr) arr.push(d); else groups.set(k, [d]);
+    }
   }
   const out: Array<{ key: string; ids: string[] }> = [];
   for (const [k, arr] of groups) {
@@ -290,11 +294,16 @@ export function resolveKeybinding(e: KeyEventLike, ctx: CommandContext, platform
   const hits: CommandDef[] = [];
   for (const d of store.values()) {
     if (d.scope === 'local') continue;
-    const acc = overrides[d.id] ?? (d.keybinding ? effectiveAccelerator(d.keybinding, platform) : null);
-    if (acc === null) continue;
-    let parsed: ReturnType<typeof parseAccelerator>;
-    try { parsed = parseAccelerator(acc, platform); } catch { continue; }   // 覆盖串坏了＝那颗当没绑（档可手工清）
-    if (!matchesKeyEvent(parsed, e)) continue;
+    const accs = overrides[d.id] !== undefined ? [overrides[d.id]]
+      : (d.keybinding ? effectiveAccelerators(d.keybinding, platform) : []);
+    if (accs.length === 0) continue;
+    let hit = false;
+    for (const acc of accs) {
+      let parsed: ReturnType<typeof parseAccelerator>;
+      try { parsed = parseAccelerator(acc, platform); } catch { continue; }   // 覆盖串坏了＝那颗当没绑（档可手工清）
+      if (matchesKeyEvent(parsed, e)) { hit = true; break; }
+    }
+    if (!hit) continue;
     if (!isEnabled(d, ctx)) continue;
     hits.push(d);
   }

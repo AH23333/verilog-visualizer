@@ -63,7 +63,8 @@ describe('B9 ③：真名册投影', () => {
     expect(rows.length).toBe(IDE_COMMANDS.length);
     const byId = new Map(rows.map((r) => [r.id, r]));
     // hidden 的工作台内部件也在列（键位页的价值＝查「这颗键干什么」）
-    expect(byId.get('workbench.paletteCommands')?.keys).toBe('Ctrl+Shift+P');
+    // R667（c8）：F1 次键照列——本页＝键位权威表，主/次两键全显示。
+    expect(byId.get('workbench.paletteCommands')?.keys).toBe('Ctrl+Shift+P / F1');
     // Mod 按 win32 展开成 Ctrl（⛔ 页上写出 Mod+ 这种声明串）
     expect(byId.get('editor.gotoLine')?.keys).toBe('Ctrl+G');
     expect(byId.get('view.explorer')?.keys).toBe('Ctrl+B');

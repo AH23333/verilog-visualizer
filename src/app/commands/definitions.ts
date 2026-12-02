@@ -463,7 +463,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'workbench.paletteCommands',
     title: () => t('命令面板'),
     category: () => t('视图'),
-    keybinding: { base: 'Mod+Shift+P' },
+    keybinding: { base: 'Mod+Shift+P', also: 'F1' },   // R666k（c8）：F1＝VS Code 命令面板传统键（次键同拦，主键照旧展示）
     hidden: true,
     run: (ctx) => ctx.openPalette('commands'),
   },

@@ -13,8 +13,9 @@
 /** 平台档（与 parse/format 的显式参数同一颗——测试注入⛔ 摸 navigator）。 */
 export type Platform = 'win32' | 'darwin' | 'linux';
 
-/** 一条键位声明：base＝win/linux 缺省；mac＝可选整串覆盖（修饰键组合 mac 语义不同才用它，如 Ctrl 系绑定）。 */
-export interface KeyBindingSpec { base: string; mac?: string }
+/** 一条键位声明：base＝win/linux 缺省；mac＝可选整串覆盖（修饰键组合 mac 语义不同才用它，如 Ctrl 系绑定）；
+ *  R666k（c8）also＝**次键**（VS Code 一键多形——命令面板 F1⇔Ctrl+Shift+P 同命，主键展示、次键同拦）。 */
+export interface KeyBindingSpec { base: string; mac?: string; also?: string }
 
 /** 解析结果：四修饰键布尔＋归一小写键。 */
 export interface ParsedBinding { ctrl: boolean; meta: boolean; alt: boolean; shift: boolean; key: string }
@@ -58,6 +59,14 @@ export function parseAccelerator(acc: string, platform: Platform): ParsedBinding
 /** 取本平台的生效串（mac 覆盖优先）。 */
 export function effectiveAccelerator(spec: KeyBindingSpec, platform: Platform): string {
   return platform === 'darwin' && spec.mac ? spec.mac : spec.base;
+}
+
+/** R666k（c8）：生效串全集（主键＋次键）——匹配与冲突账的主人（⛔ 各消费面自己拼 also，迟早漂）。
+ *  mac 档暂不区分次键覆盖（also 走 base 语义展开；mac 真需要时另加 alsoMac 不迟）。 */
+export function effectiveAccelerators(spec: KeyBindingSpec, platform: Platform): string[] {
+  const out = [effectiveAccelerator(spec, platform)];
+  if (spec.also && !out.includes(spec.also)) out.push(spec.also);
+  return out;
 }
 
 /** 键事件是否命中一条解析后的绑定（四修饰键全等＋键归一小写全等；F 键与字母同路——e.key 'F7'/'b' 都归小写）。 */
