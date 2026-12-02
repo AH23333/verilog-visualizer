@@ -176,6 +176,10 @@ export interface CommandContext {
    *  已在终端 tab＝派 vv-term-new 让 TerminalPanel 再开一颗——bridgeTermOpen 既有通道）。
    *  可选＝commandRegistry 单测的假 ctx 不必逐颗补（该测不跑这条命令，不进它的账）。 */
   newTerminal?(): void;
+  /** R666q（c14）：terminal.killCurrent——「终端(T)▸杀死当前终端」执行臂（派 vv-term-kill
+   *  让 TerminalPanel 收——closeSession 同一颗主人〔活会话必确认〕，⛔ 第二套关终端路）。
+   *  可选＝假 ctx 不炸（同 newTerminal 理由）。 */
+  killTerminal?(): void;
   /** R466（用户验收③）：explorer.newFile/newFolder——「文件▸新建文件/新建文件夹」执行臂
    *  （侧栏开到 explorer 档＋信封递 UnifiedTree，树内 ExplorerOps openNamePrompt 同一颗主人）。可选理由同上。 */
   explorerNewFile?(): void;

@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666q] — 2026-12-02
+
+- **终端根补「杀死当前终端」（c14・VS Code Kill Terminal 标准行）**：菜单面终端根此前只有新建孤颗——关会话唯一入口＝tab 内小 x（看不见摸不着），而面板内 closeSession（活必确认/已退静默/墓碑摘）主人早已在册＝真臂只在缺桥。
+- 四刀＝c10 同形模式：① definitions terminal.killCurrent（menu terminal20sep・⛔ 缺省键〔不给 kill 抢键，面板 x 钮照旧〕）；② registry ctx `killTerminal?()`（可选＝假 ctx 不炸，同 newTerminal 理由）；③ IdeShell killTerminalPanel 两拍形（面板在场＝派 vv-term-kill；不在场＝先把终端开到幕上——⛔ 无人在场静默「杀」＝说谎，newTerminalPanel 判例同款）；④ TerminalPanel 监听收口＝closeSession 同一颗主人（⛔ 第二套关终端路）。
+- split/clear＝面板⛔ 无真力 → ⛔ 假菜单列（R359 纪律，待面板改造另批）。
+- 钉：新册 terminalKillR666q 五颗（名册落位・型账・桥单主人・终端组仅两颗⛔ 假列・词条 Kill Terminal）。连坐＝i18n 完备性闸吃新词条（绿）。
+- 在册观察（c15 候选）：**幕验 [1] 露键名丑串**——新建终端键位窗＝`Ctrl+Shift+backquote`（displayKey⛔ 归一 Backquote；VS Code 同款＝`Ctrl+Shift+`` `）。c13 键位列上线后菜单面也开始渗＝displayKey 一颗 map 全修（palette/键帽/菜单同主人）。
+- 验证：新册 5/5・全量 343 册 **3961/3961**・tsc 0・无头幕验 **5/5**（两颗序・sep・两拍第一拍开面板・第二拍如实〔web 核无 pty＝tabs 0 no-op，桌面端弹确认复拍＝待授权〕・⛔ 页面异常）。
+
+---
+
 ## [R666p] — 2026-12-02
 
 - **菜单面 accelerator 键位列补齐（c13・c12 幕验在册观察转正批）**：VS Code 每条菜单行右对齐带键位窗（File▸Save `Ctrl+S`），本产品 MenuProjection 无字段・TitleBar 不渲染＝键位学习面（用户靠菜单记键）为零。c7 旧钉「⛔ 本批发明 accelerator 列」反的是「无键位腿主人时手写键面」——本批主人腿补齐后合法落地。

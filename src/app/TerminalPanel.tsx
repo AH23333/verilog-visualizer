@@ -399,6 +399,17 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     return () => window.removeEventListener('vv-term-new', onNew);
   }, []);
 
+  // R666q（c14）：顶部菜单「终端(T)▸杀死当前终端」的收口——closeSession 同一颗主人
+  //（活会话必确认弹〔下面那颗〕、已退＝静默收、墓碑＝摘——⛔ 本臂另开第二套关终端路）。
+  // 无活动会话＝静默 no-op（boot「面板开＝有终端」语义在场，tabs 真空手＝没东西可杀不说谎）。
+  const killRef = useRef<() => void>(() => undefined);
+  killRef.current = () => { if (activeId !== null) void closeSession(activeId); };
+  useEffect(() => {
+    const onKill = (): void => { killRef.current(); };
+    window.addEventListener('vv-term-kill', onKill);
+    return () => window.removeEventListener('vv-term-kill', onKill);
+  }, []);
+
   /** 关一颗：活＝必确认（宿主没「有前台进程」RPC——宁可多确认一次）；已退出＝静默收。 */
   const closeSession = async (id: number): Promise<void> => {
     const m = tabs.find((x) => x.id === id);

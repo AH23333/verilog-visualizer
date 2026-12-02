@@ -2081,6 +2081,14 @@ export default function IdeShell() {
     setPanelOpen(true);
     setPanelTab('terminal');
   };
+  // R666q（c14）：「终端(T)▸杀死当前终端」——两拍同款（面板在场＝派 vv-term-kill 收活动会话；
+  // 不在场＝先把终端开到幕上，⛔ 无人在场时静默「杀」＝说谎）。收口主人＝TerminalPanel
+  // closeSession（活会话必确认〔宿主无「有前台进程」RPC——宁可多问一次〕，⛔ 第二套关终端路）。
+  const killTerminalPanel = () => {
+    if (panelOpen && panelTab === 'terminal' && !zen) { window.dispatchEvent(new CustomEvent('vv-term-kill')); return; }
+    setPanelOpen(true);
+    setPanelTab('terminal');
+  };
   // 用户反馈⑤（2026-11-16）：源码格「运行」钮的底面板伴开——编译输出进 Output tab（编译直播
   // 通道：useHostCompile 发布→BottomPanel compile 臂流式；档案让位规则也在那侧）。开合主人
   // 同一颗（panelOpen/panelTab 受控态——⛔ 面板内第二颗真源）。
@@ -2724,6 +2732,7 @@ export default function IdeShell() {
     toggleTerminal: toggleTerminalPanel,
     // R466（用户验收③⑤）：terminal.new——「终端(T)▸新建终端」执行臂（见 newTerminalPanel 注）。
     newTerminal: newTerminalPanel,
+    killTerminal: killTerminalPanel,   // R666q（c14）：vv-term-kill 同通道两拍形
     // R466（用户验收③）：explorer.newFile/newFolder——「文件▸新建文件/新建文件夹」执行臂
     // （侧栏开到 explorer 档＋信封递 tree-u——树内 ExplorerOps openNamePrompt 同一颗主人）。
     explorerNewFile: () => openExplorerOp('new-file'),

@@ -1360,6 +1360,7 @@ export const EN: Record<string, string> = {
   '摘掉这条墓碑': 'Dismiss this tombstone',
   '关闭会话': 'Close session',
   '新建终端': 'New terminal',
+  '杀死当前终端': 'Kill Terminal',   // R666q（c14）：终端根菜单行（VS Code 官方用词口径）
   '没有会话了——点 ＋ 新建一颗。': 'No sessions — click + to start one.',
   '这颗会话的进程已退出（输出留屏——× 收掉它或开新会话）。': 'This session\'s process has exited (output kept on screen — × to dismiss or start a new session).',
   '合并推送 {n} 条（数据没丢）': '{n} output pushes merged (no data lost)',

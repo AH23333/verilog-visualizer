@@ -204,6 +204,16 @@ export const IDE_COMMANDS: CommandDef[] = [
     menu: { group: 'terminal', order: 10 },
     run: (ctx) => ctx.newTerminal?.(),
   },
+  // R666q（c14）：VS Code 终端根标准行 Kill Terminal——此前菜单面只有新建孤颗，
+  // 关会话唯一入口＝tab 内小 x（看不见摸不着）。无缺省键（⛔ 抢键——面板 x 钮照旧）。
+  // split/clear＝面板无真力 ⛔ 假菜单列（在册观察待面板改造，同 R359 纪律）。
+  {
+    id: 'terminal.killCurrent',
+    title: () => t('杀死当前终端'),
+    category: () => t('终端'),
+    menu: { group: 'terminal', order: 20, separatorBefore: true },
+    run: (ctx) => ctx.killTerminal?.(),
+  },
   {
     id: 'editor.close',
     title: () => t('关闭当前编辑器'),
