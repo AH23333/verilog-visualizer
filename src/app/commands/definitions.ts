@@ -484,6 +484,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'editor.reload',
     title: () => t('重新加载当前文件'),
     category: () => t('编辑器'),
+    menu: { group: 'file', order: 31 },   // R666m（c10）：VS Code File>Revert File 同位（此前只 palette 可达）
     run: (ctx) => ctx.reloadActiveSource(),
   },
   // ── R666c（c4・IDE 基线）：Edit 菜单族六颗——审计在册轻罪「Edit 菜单族⛔」兑现（此前撤销/重做/
@@ -847,8 +848,9 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('保存当前文件'),
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+S' },
-    scope: 'local',
+    scope: 'local',   // 键路照旧走格内局部监听（closeGuard 合成 Ctrl+S 依赖）——⛔ 全局派发双触发
     hidden: true,
-    run: () => undefined,   // 全局处理器按 scope 永不派发到这；执行住局部监听
+    menu: { group: 'file', order: 28 },   // R666m（c10）：VS Code File>Save 第一公民位入菜单（此前 Save 菜单面失踪）
+    run: (ctx) => ctx.saveActiveSource(),   // R666m（c10）：菜单/palette 直呼臂＝台账摸格（saveInFocus 主人），⛔ 假菜单 no-op
   },
 ];

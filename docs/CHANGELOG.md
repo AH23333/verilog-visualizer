@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666m] — 2026-12-02
+
+- **File 根保存族补全（c10・R666c 批在册观察「editor.save 菜单位」兑现）**：VS Code File＝Save→Save As→Save All→Revert 四连；本产品另存为/全部保存在列，**「保存当前文件」菜单面失踪**——那颗 `scope:'local'`・`run:()=>undefined`・`hidden`，此前按「与 closeGuard 合成 Ctrl+S 纠缠」搁置。**拆纠缠真相**：纠缠只在**键路**（全局处理器⛔ 派发 local＝双触发），菜单/palette 直呼不吃全局 keydown＝给真 run 臂零双触发。
+- **修形（两入口一主人）**：workbenchFocus 新增 `saveInFocus(fallbackPath?)`（pickFocusEntry 主人＝c6 画布先占兜底同一把尺；无格/无臂＝false 照实说）＋台账 entry 加 `save` 腿；IdeShell 注册 `save: () => saveDirtyNow()`（**Ctrl+S 同一颗主人**——干净 no-op・脏＝对账落盘・回执上屏全住格内，⛔ 抄第二份落盘链）＋ctx 臂 `saveActiveSource`（无格 B38 toast）；definitions：`editor.save` run 换直呼臂＋menu file28、`editor.reload`（=VS Code Revert）menu file31；scope local/键声明一字不动。
+- 钉：`saveMenuR666m.test.ts` 五钉（真形含旧 no-op 退役反钉・Revert 落位・主人接线三点・行为真调派到/兜底命中/查无与无臂不水化）；CommandContext 加 required 臂放血一处（mkCtx 补行）。
+- 验证：tsc 0・定向六册 67/67（零连坐）・全量见提交注・gates 100・**无头幕验 4/4**（File 根保存族四连序＝VS Code 基线・Save/Revert 入列・空态保存 B38 照实说・⛔ 页面异常；⛔ 桌面屏合规）。
+
+---
+
 ## [R666l] — 2026-12-02
 
 - **View 根补位（c9・c7 同族病第三轮对照）**：菜单栏 View 根在册十三颗，但**外观缩放三颗**（window.zoomIn/zoomOut/zoomReset・Mod+=/−/0）与**编辑器布局七颗**（splitRight・Mod+\ / splitDown / focusGroup1-3・Mod+1/2/3 / moveToNext・PreviousGroup）——十颗键全在册却菜单面失踪。VS Code 基线＝View 根有「编辑器布局」「外观缩放」两段；课件场景学生不懂 Mod+\ 就永远不知道能分栏。

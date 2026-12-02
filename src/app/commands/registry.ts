@@ -81,6 +81,9 @@ export interface CommandContext {
   closeActivePanel(): void;
   /** R423：editor.reload——请求活动源码格重读盘上（ack 总线；没人接＝调用方给明确反馈）。 */
   reloadActiveSource(): void;
+  /** R666m（c10）：editor.save 的菜单/palette 直呼臂——活动格存盘（与 Ctrl+S 局部监听同一颗主人
+   *  saveDirtyNow；键路仍走 local⛔ 双触发，此臂只给「没聚焦在格内」的入口用）。 */
+  saveActiveSource(): void;
   /** B1：editor.gotoLine〔Ctrl+G〕——转到行（状态栏 Ln/Col 点击同一颗主人）。 */
   gotoLine(): void;
   /** B18：editor.gotoSymbol〔Ctrl+Shift+O⧗local〕——转到符号（quickOutline 执行臂住 workbenchFocus）。 */

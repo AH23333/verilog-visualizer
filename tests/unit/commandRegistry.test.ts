@@ -46,6 +46,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     toggleTheme: rec('toggleTheme'), pickColorTheme: rec('pickColorTheme'),   // B74：workbench.colorTheme
     openBlankCanvas: rec('openBlankCanvas'), closeActivePanel: rec('closeActivePanel'),
     reloadActiveSource: rec('reloadActiveSource'),   // R423：editor.reload
+    saveActiveSource: rec('saveActiveSource'),       // R666m（c10）：editor.save 菜单直呼臂
     gotoLine: rec('gotoLine'),                       // B1：editor.gotoLine〔Ctrl+G〕
     gotoSymbol: rec('gotoSymbol'),                   // B18：editor.gotoSymbol〔Ctrl+Shift+O⧗local〕
     gotoSymbolInWorkspace: rec('gotoSymbolInWorkspace'),   // B25：workbench.gotoSymbolInWorkspace〔Mod+T〕

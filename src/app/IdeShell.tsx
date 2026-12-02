@@ -35,7 +35,7 @@ import { showPick, showConfirm, getActiveRequest, type QuickPickItem } from './q
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, focusActiveEditor, saveAsInFocus, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, focusActiveEditor, saveAsInFocus, saveInFocus, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
 // R441／#205：工作台上下文上行（「现场是什么」三面随 dockview 事件防抖推宿主——sys.ctxSnapshot
 // 的 activeEditor/lastTextUri/visibleTabs 数据源；collect 现问⛔ 快照，reporter/防抖住 workbenchContextReport.ts）。
 import { createWorkbenchReporter } from './workbenchContextReport';
@@ -1185,6 +1185,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         //  动作不在（Monaco 版本差异）＝静默 no-op，「格有没有臂」由台账层分说）。
         runAction: (actionId) => { const a = ed?.getAction(actionId); if (a) void a.run(); },
         saveAs: () => saveAsNow(),   // R666c（c3）：workbench.saveAs 的落点（壳经 saveAsInFocus 摸这格）
+        save: () => saveDirtyNow(),   // R666m（c10）：editor.save 菜单/palette 直呼臂＝Ctrl+S 同一颗主人（⛔ 抄第二份落盘链）
         // R531·U10（16 号档 P3）：夺回焦点臂——editor.find/replace 全局路的先决步（焦点在
         //  Monaco 内时 standalone 键位命中即 stopPropagation〔实读〕，命令表收到 Mod+F ＝
         //  焦点必在外〔侧栏/终端/树〕；不回焦＝查找框开进「上次焦点」而不是这颗格）。
@@ -2767,6 +2768,9 @@ export default function IdeShell() {
     closeActivePanel: () => { const ap = api?.activePanel; if (ap) void closePanelsGuarded([ap]); },   // R422：脏格走 closeGuard 确认链
     // R423：editor.reload——ack 总线形（没接住＝明确反馈，⛔ 无声失败）。
     reloadActiveSource: () => { if (!requestSourceReload()) showNotice(t('没有可重载的活动源码格。'), { severity: 'warn' }); },
+    // R666m（c10）：菜单/palette 的「保存当前文件」直呼臂——台账摸格（画布先占幕形吃 c6 兜底同一把尺）；
+    // 无格＝照实说（B38）；执行住格内主人 saveDirtyNow（干净 no-op・脏＝对账落盘・回执上屏全在那头）。
+    saveActiveSource: () => { if (!saveInFocus(activeDocPathForFallback())) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' }); },
     // B1：editor.gotoLine〔Ctrl+G〕——转到行流程与状态栏点击同一颗主人。
     gotoLine: () => { void gotoLineInteractive(); },
     // B18：editor.gotoSymbol——quickOutline 执行臂（无臂＝诚实拒⛔ 静默；keybinding 真拦截在 Monaco〔scope local〕）。

@@ -78,6 +78,9 @@ export interface SourceEditorEntry {
    *  不挪格——落点与账全在这颗里收，⛔ 壳侧合成键轮询〔原生框不在 getActiveRequest 账内＝
    *  取消会被 polling 判成失败〕）。回执/失败句由臂自己上脸。 */
   saveAs?: () => Promise<void>;
+  /** R666m（c10）：editor.save 的菜单/palette 直呼臂＝格内存盘主人（saveDirtyNow 同一颗——
+   *  Ctrl+S 键路仍走局部监听⛔ 双触发，此臂只给没聚焦在格内的入口）。 */
+  save?: () => Promise<unknown>;
   /** R531·U10（16 号档 P3）：夺回焦点（ed.focus()——editor.find/replace 的先决臂：
    *  全局键只在焦点不在 Monaco 内时收到〔Monaco standalone 键位命中即
    *  preventDefault＋stopPropagation——node_modules 实读〕，runAction 前不回焦＝
@@ -280,6 +283,16 @@ export function saveAsInFocus(fallbackPath?: string): boolean {
   const ed = pickFocusEntry(fallbackPath);
   if (!ed?.saveAs) return false;
   void ed.saveAs();
+  return true;
+}
+
+/** R666m（c10）：在活动源码格「保存」（VS Code File>Save 的菜单面）。主人＝格内 saveDirtyNow
+ *  （干净 no-op・脏＝对账后落盘・回执句子全住格内——这里只搬运不重写）。无格/格无臂＝false
+ *  命令侧照实说（B38 纪律，saveAsInFocus 同形）。 */
+export function saveInFocus(fallbackPath?: string): boolean {
+  const ed = pickFocusEntry(fallbackPath);
+  if (!ed?.save) return false;
+  void ed.save();
   return true;
 }
 
