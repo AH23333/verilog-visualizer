@@ -2,7 +2,7 @@
   "name": "verilog-visualizer-vscode",
   "displayName": "Verilog Visualizer",
   "description": "%vv.description%",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "AH233",
   "license": "MIT",
   "icon": "./media/icon.png",
@@ -207,6 +207,11 @@
       {
         "command": "verilogViz.openExamples",
         "title": "%vv.cmd.verilogViz.openExamples%",
+        "category": "Verilog Visualizer"
+      },
+      {
+        "command": "verilogViz.checkUpdateExtension",
+        "title": "%vv.cmd.verilogViz.checkUpdateExtension%",
         "category": "Verilog Visualizer"
       },
       {

@@ -44,6 +44,7 @@ import { registerRpcTools, appendHostLog } from './dispatch';   // appendHostLog
 // agent 运行时整颗摘除——扩展⛔ 自带 AI 交流框；名单主人 `shared/agentBackends.json` 与折叠主人
 // `shared/hostConfig.ts` 照旧（桌面壳消费）。
 import { startMcpBridge, restartMcpBridgeForRootSwitch } from './mcpBridge';
+import { registerUpdateCheckCommand } from './updateCheckExt';   // R665：ext-v 线检查更新命令
 import { markActivationStart, markActivated } from './activationTrail';
 import { hostState } from './hostState';
 import { ProjectStore } from './projectStore';
@@ -557,6 +558,8 @@ export function activate(context: vscode.ExtensionContext) {
       });
     }),
   );
+  // R665：扩展壳检查更新（ext-v 线·宿主命令）——与桌面 v* 线分账，纯判据吃 shared/updateLines。
+  registerUpdateCheckCommand(context);
   markActivated('commands-watchers');
   // R344（用户硬尺②）：启动时从设置吃后端那一拍随扩展侧 agent 运行时摘除——
   // 扩展壳已无 agent 运行期；`verilogViz.agent.backend` 的运行期消费者只剩桌面壳（`agent.rs::effective_with`）。

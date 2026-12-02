@@ -87,7 +87,7 @@ describe('开局面板：判据真的接在 activate 上（⛔ 只是"纯函数�
     expect(vscode.state.panels.length).toBe(0);
     expect([...vscode.state.commands.keys()].sort()).toEqual([
       'verilogVisualizer.refreshTrees', 'verilogVisualizer.revealProjectDir',
-      'verilogViz.auditBindings', 'verilogViz.auditFlush', 'verilogViz.bindParts', 'verilogViz.compileAndShow',
+      'verilogViz.auditBindings', 'verilogViz.auditFlush', 'verilogViz.bindParts', 'verilogViz.checkUpdateExtension', 'verilogViz.compileAndShow',
       'verilogViz.completeBindings', 'verilogViz.copyPath', 'verilogViz.deleteFile',
       'verilogViz.duplicateFile', 'verilogViz.duplicateFolder', 'verilogViz.exportSvg',
       'verilogViz.importFiles', 'verilogViz.importSandboxFiles', 'verilogViz.importVerilogFiles',

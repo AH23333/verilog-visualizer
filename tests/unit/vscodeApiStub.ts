@@ -82,6 +82,8 @@ const foldRel = (p: string): string => {
 export class Uri {
   private constructor(readonly scheme: string, readonly path: string) { }
   static file(fsPath: string): Uri { return new Uri('file', normPath(fsPath)); }
+  // R665：外链臂吃 parse（只拆 scheme，测试腿⛔ 走真开）
+  static parse(v: string): Uri { const m = /^([a-zA-Z][a-zA-Z0-9+.-]*):(.*)$/.exec(String(v)); return m ? new Uri(m[1], m[2]) : new Uri('https', String(v)); }
   static joinPath(base: Uri, ...segs: string[]): Uri {
     const raw = [base.path.replace(/\/+$/, ''), ...segs.map((s) => s.replace(/^\/+/, ''))].join('/');
     // **规范化折叠 `..`**（真 Uri.joinPath 的语义）。上一版只做字符串拼接，害得
@@ -315,6 +317,8 @@ export interface ExtensionContext {
   extensionPath: string;
   globalStorageUri: Uri;
   extensionMode: number;
+  // R665：宿主命令读自身版本（updateCheckExt 吃 packageJSON.version 现值）
+  extension?: { packageJSON?: { version?: string } };
 }
 export interface WebviewPanel {
   readonly webview: {
@@ -957,6 +961,8 @@ export const env = {
     writeText: (t: string) => { state.clipboard = t; return Promise.resolve(); },
     readText: () => Promise.resolve(state.clipboard),
   },
+  // R665：检查更新新料臂走 openExternal（台架⛔ 真开外链，收下即真）
+  openExternal: (_u: Uri) => Promise.resolve(true),
 };
 
 export const Disposable = { from: (..._d: any[]) => ({ dispose() { } }) };

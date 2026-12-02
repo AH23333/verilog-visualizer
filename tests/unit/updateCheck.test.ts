@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RELEASES_LATEST_URL, checkForUpdates, compareSemver, parseTag } from '../../src/lib/updateCheck';
+import { RELEASES_LIST_URL, checkForUpdates, compareSemver, parseTag, pickLineRelease } from '../../src/lib/updateCheck';
+import { checkExtensionUpdate } from '../../extension/src/updateCheckExt';
 
 /** 假通道回包（⛔ 真联网——测试腿吃注入 fetch）。 */
 const fakeResp = (init: { ok: boolean; status?: number; json?: unknown; throwJson?: boolean }) =>
@@ -35,21 +36,76 @@ describe('updateCheck：版本对账纯函数面', () => {
     expect(compareSemver('junk', 'junk')).toBe(0);
   });
 
-  it('通道有新料＝newer＋下载页 URL（tag 带 v 前缀也认）', async () => {
-    const res = await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: { tag_name: 'v1.0.0' } })));
-    expect(res).toEqual({ state: 'newer', latest: 'v1.0.0', url: RELEASES_LATEST_URL });
+  it('pickLineRelease：双线混排各挑各的（ext 新料⛔ 串桌面的账，桌面 0.2.0 不当扩展的新版）', () => {
+    const items = [
+      { tag_name: 'ext-v0.0.3', prerelease: false, draft: false },
+      { tag_name: 'v0.2.0', prerelease: false, draft: false },
+      { tag_name: 'v0.1.0', prerelease: false, draft: false },
+    ];
+    const desk = pickLineRelease(items, 'desktop');
+    expect(desk?.version).toBe('0.2.0');
+    expect(desk?.url).toContain('/releases/tag/v0.2.0');
+    const ext = pickLineRelease(items, 'extension');
+    expect(ext?.version).toBe('0.0.3');
+  });
+
+  it('pickLineRelease：draft/prerelease/垃圾版号/别线全跳；空册＝null（⛔ 拿别线冒充）', () => {
+    expect(pickLineRelease([{ tag_name: 'v0.9.9', draft: true }, { tag_name: 'v1.0.0', prerelease: true }], 'desktop')).toBeNull();
+    expect(pickLineRelease([{ tag_name: 'ext-v0.0.3' }], 'desktop')).toBeNull();
+    expect(pickLineRelease([{ tag_name: 'v0.3.0-rc.1' }, { tag_name: 'changelog' }], 'desktop')).toBeNull();
+    expect(pickLineRelease('not-an-array', 'desktop')).toBeNull();
+    expect(pickLineRelease([], 'extension')).toBeNull();
+  });
+
+  it('通道有新料＝newer＋该 release 页 URL（tag 带 v 前缀也认）', async () => {
+    const res = await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: [{ tag_name: 'v1.0.0' }] })));
+    expect(res).toEqual({ state: 'newer', latest: 'v1.0.0', url: `https://github.com/AH23333/verilog-visualizer/releases/tag/v1.0.0` });
   });
 
   it('持平与落后都报 latest（远端旧于本机＝不是新料）', async () => {
-    expect((await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: { tag_name: '0.2.0' } })))).state).toBe('latest');
-    expect((await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: { tag_name: '0.1.0' } })))).state).toBe('latest');
+    expect((await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: [{ tag_name: 'v0.2.0' }] })))).state).toBe('latest');
+    expect((await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: [{ tag_name: 'v0.1.0' }] })))).state).toBe('latest');
   });
 
-  it('离线/非 200/坏 json/缺 tag/预发布档各走 error 臂——没接通⛔ 报成已是最新', async () => {
+  it('R665 定罪回归：ext 线发得再新，桌面臂也不噎（旧形吃 releases/latest＝拿 ext tag 报 prerelease）', async () => {
+    const res = await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: [{ tag_name: 'ext-v9.9.9' }, { tag_name: 'v0.2.0' }] })));
+    expect(res).toEqual({ state: 'latest', latest: 'v0.2.0' });
+  });
+
+  it('离线/非 200/坏 json/本线无正式档各走 error 臂——没接通⛔ 报成已是最新', async () => {
     expect(await checkForUpdates('0.2.0', fetchWith(() => { throw new Error('net down'); }))).toEqual({ state: 'error', why: 'unreachable' });
     expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: false, status: 403 })))).toEqual({ state: 'error', why: 'http 403' });
     expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, throwJson: true })))).toEqual({ state: 'error', why: 'bad json' });
-    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: { name: 'oops' } })))).toEqual({ state: 'error', why: 'no tag' });
-    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: { tag_name: 'v0.3.0-rc.1' } })))).toEqual({ state: 'error', why: 'prerelease tag' });
+    expect(await checkForUpdates('0.2.0', fetchWith(fakeResp({ ok: true, json: [] })))).toEqual({ state: 'error', why: 'no stable release on line' });
+  });
+
+  it('列表通道 URL 在账（改道后 fetch 吃的是 releases 列表端点）', () => {
+    expect(RELEASES_LIST_URL).toContain('/releases?');
+  });
+});
+
+describe('updateCheckExt：扩展线宿主纯臂（R665）', () => {
+  it('ext-v 线新料：挑本线最新正式档（桌面 v9.9.9 再新也不串扩展的账）', async () => {
+    const res = await checkExtensionUpdate('0.0.2', async () => ({
+      ok: true, status: 200,
+      json: async () => [{ tag_name: 'ext-v0.0.3' }, { tag_name: 'v9.9.9' }, { tag_name: 'ext-v0.0.2' }],
+    }));
+    expect(res).toEqual({ state: 'newer', version: '0.0.3', url: 'https://github.com/AH23333/verilog-visualizer/releases/tag/ext-v0.0.3' });
+  });
+
+  it('持平＝latest；落后＝latest（远端旧于本机不是新料）', async () => {
+    const r1 = await checkExtensionUpdate('0.0.3', async () => ({ ok: true, status: 200, json: async () => [{ tag_name: 'ext-v0.0.3' }, { tag_name: 'v1.0.0' }] }));
+    expect(r1.state).toBe('latest');
+    const r2 = await checkExtensionUpdate('9.9.9', async () => ({ ok: true, status: 200, json: async () => [{ tag_name: 'ext-v0.0.3' }] }));
+    expect(r2.state).toBe('latest');
+  });
+
+  it('非 200/整颗抛/本线无正式档＝error 三臂（没接通⛔ 报成已是最新）', async () => {
+    const a = await checkExtensionUpdate('0.0.3', async () => ({ ok: false, status: 403, json: async () => [] }));
+    expect(a.state === 'error' && a.why).toBe('http 403');
+    const b = await checkExtensionUpdate('0.0.3', async () => { throw new Error('net'); });
+    expect(b.state === 'error' && b.why).toBe('unreachable');
+    const c = await checkExtensionUpdate('0.0.3', async () => ({ ok: true, status: 200, json: async () => [{ tag_name: 'v0.2.0' }] }));
+    expect(c.state === 'error' && c.why).toBe('no stable release on line');
   });
 });

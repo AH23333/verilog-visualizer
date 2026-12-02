@@ -2654,6 +2654,11 @@ export default function IdeShell() {
     // 检查更新：GitHub Releases 通道版本对账——新料上屏＋浏览器开下载页；离线/不可达走 error 臂说真话
     //（⛔ 把「没接通」报成「已是最新」）。升级动作本体仍是下载新包覆盖装（安装器无静默自替换）。
     checkUpdate: async () => {
+      // R665：扩展壳 webview⛔ 报桌面账（版本线与安装包都不是用户手里的东西）——指回宿主那颗命令。
+      if (getVsCodeApiOrNull()) {
+        showNotice(t('这里是扩展壳：请用命令面板「Verilog Visualizer: 检查扩展更新」对账扩展版本线。'), { severity: 'info' });
+        return;
+      }
       showNotice(t('正在检查更新…'), { severity: 'info' });
       const res = await checkForUpdates(APP_VERSION);
       if (res.state === 'newer') {

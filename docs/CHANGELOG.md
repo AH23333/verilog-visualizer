@@ -9,6 +9,17 @@
 
 ---
 
+## [R665] — 2026-12-02
+
+- **定罪（发版线设计缺陷·发版前自抓）**：R664 检查更新吃 `releases/latest`——该端点是「最近发布」非「本线最新」：桌面 v0.2.0 上架后 ext-v0.0.3 一发，桌面检查更新将拿 ext tag parse 失败＝error 恒红＝更新通道被自家双线制噎死；且两壳共用 webview 的「帮助 ▸ 检查更新」在扩展壳拿桌面版本线对账＝扩展用户看错货。
+- **修＝线感知纯函数正本 `shared/updateLines.ts`**（两壳一颗主人）：stripLine/parseTag/compareSemver/pickLineRelease（draft/prerelease/别线/垃圾版号全跳・本线无档＝null⛔ 别线冒充）。updateCheck.ts 的 parseTag/compareSemver 搬正本再 re-export 兼容旧口。
+- **桌面臂改列表对账**：checkForUpdates 吃 `releases?per_page=30`＋v 线过滤，newer 下载页＝该 release 页 URL（⛔ 混线 latest 重定向）。测试册加双线混排臂（ext-v9.9.9⛔ 串桌面账）。
+- **扩展面开发**：宿主命令 `verilogViz.checkUpdateExtension`（「Verilog Visualizer: 检查扩展更新」）——吃 extension/package.json 现值对账 ext-v 线，新料按钮直开 release 页（env.openExternal・vsix 侧载语义），unreachable/http/无档 error 三臂说真话；contributes 四处齐（commands＋nls 双语＋ext 英文表完备性闸）。共用 webview 那颗在扩展壳改口指本命令（IdeShell 现读 getVsCodeApiOrNull 分臂）。
+- **发版正文格式补课（用户账：旧版有中文摘要＋安装说明，v0.2.0 只有自动 Full Changelog＝不负责）**：v0.2.0 已 PATCH 旧格式（功能摘要/NSIS·MSI 安装语义/升级语义/扩展线说明）；ext-v0.0.3 上架后同制。
+- **发版**：bump-version --ext 0.0.3（第四腿在册）＋extension/CHANGELOG.md 市场要点段；tag `ext-v0.0.3` 走 release.yml extension-vsix 腿（tag⇔package.json 对账＋ext:package 自带 typecheck 腿）。
+
+---
+
 ## [R663e] — 2026-12-02
 
 - **Release 四跑 cargo 19 败定罪＝产品潜伏缺陷（非测试债）**：对账步绿（双括号修效）后死挪 `app:build` 内嵌 cargo test——552/19 判词=工程内写面全数误判「工程外」（点过头仍 NOT_APPROVED・outside deny 变 NOT_FOUND）。本机默认/四线程连跑全绿⛔ 复现——换通道：查 Windows canonicalize 与路径字形——**根因＝`arg_uri_scope` 的 junction 逃逸重判拿 canonicalize 展开形比 raw 根串**：Windows `canonicalize` 把 8.3 短名（`runneradmin`→`RUNNERA~1` 类）展开/改形，两侧不同域＝同目录分家→工程内误判工程外。CI runner `%TEMP%` 恰带短名段、本机用户名纯数字无短名＝**本机恒绿的假象**（同 R663c CRLF 族一课）。定罪通道＝伪造短名 TEMP（`VVREPR~1` 别名件）本机三根雷当场复现・判词与 CI 逐字同。

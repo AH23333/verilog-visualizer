@@ -1,6 +1,11 @@
 // 扩展侧英文表（中文原文即键；缺项由 tests/unit/i18n.test.ts 的完备性闸当场红）。
 // 用词口径（I18N_DESIGN §五）：VS Code 官方用词优先；⛔ 拼音。
 export const EN: Record<string, string> = {
+  // ===== R665 检查扩展更新（updateCheckExt.ts） =====
+  '打开发布页': 'Open Release Page',
+  '发现扩展新版本 {v}——下载新 .vsix 侧载升级（扩展与桌面发布线分开计）。': 'Extension update {v} available — install the new .vsix to upgrade (extension and desktop release lines are tracked separately).',
+  '扩展已是最新版本（{v}）。': 'Extension is already up to date ({v}).',
+  '扩展更新通道没接通（{why}）——当前版本 {v}。': 'The extension update channel is unreachable ({why}) — current version {v}.',
   // ===== 通知 / 对话框（extension.ts 等，S1 随迁移逐域补） =====
   // ===== extension.ts（通知/对话框/QuickPick） =====
   '导入': 'Import',

@@ -20,6 +20,7 @@
   "vv.cmd.verilogViz.newSandboxFile": "New Sandbox Circuit",
   "vv.cmd.verilogViz.newSandboxFolder": "New Folder",
   "vv.cmd.verilogViz.openExamples": "Open Example Circuits",
+  "vv.cmd.verilogViz.checkUpdateExtension": "Check Extension Updates",
   "vv.cmd.verilogVisualizer.refreshTrees": "Refresh",
   "vv.cmd.verilogVisualizer.revealProjectDir": "Open Containing Folder (to verify on disk)",
   "vv.cmd.verilogViz.openDoc": "Open Circuit Canvas",

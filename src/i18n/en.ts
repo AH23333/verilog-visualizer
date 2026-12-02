@@ -1937,6 +1937,7 @@ export const EN: Record<string, string> = {
   '关于': 'About',
   '检查更新': 'Check for Updates',
   '正在检查更新…': 'Checking for updates…',
+  '这里是扩展壳：请用命令面板「Verilog Visualizer: 检查扩展更新」对账扩展版本线。': 'This is the extension shell: run "Verilog Visualizer: Check Extension Updates" from the Command Palette to check the extension version line.',
   '发现新版本 {v}——已在浏览器打开下载页。': 'A new version {v} is available — the download page is open in your browser.',
   '发现新版本 {v}——下载页：{u}': 'A new version {v} is available — download page: {u}',
   '已是最新版本（{v}）。': 'You are on the latest version ({v}).',

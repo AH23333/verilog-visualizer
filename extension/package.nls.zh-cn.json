@@ -20,6 +20,7 @@
   "vv.cmd.verilogViz.newSandboxFile": "新建沙盒电路",
   "vv.cmd.verilogViz.newSandboxFolder": "新建文件夹",
   "vv.cmd.verilogViz.openExamples": "打开示例电路",
+  "vv.cmd.verilogViz.checkUpdateExtension": "检查扩展更新",
   "vv.cmd.verilogVisualizer.refreshTrees": "刷新",
   "vv.cmd.verilogVisualizer.revealProjectDir": "打开项目文件所在文件夹（落盘核对用）",
   "vv.cmd.verilogViz.openDoc": "打开电路画布",

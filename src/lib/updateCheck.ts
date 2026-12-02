@@ -1,43 +1,27 @@
-// 应用内检查更新（纯函数面）：GitHub Releases 通道版本对账。
-// 纪律：版本号唯一主人＝根 package.json（versionSync 尺同源，本模块⛔ 手抄）；
-// 失败与「已是最新」分两臂说（网络没通⛔ 报成没新版）；预发布档 tag（-rc/-beta）不当新料。
-export const REPO = 'AH23333/verilog-visualizer';
-/** 人去的下载页（重定向到最新正式 release）。 */
-export const RELEASES_LATEST_URL = `https://github.com/${REPO}/releases/latest`;
-/** 机器读的账：GitHub Releases API（未登录限流 60 次/时·手动点检档够用）。 */
-export const RELEASES_API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+// 应用内检查更新（桌面壳消费半颗）：纯函数正本在 shared/updateLines.ts（两壳共享一颗主人）。
+// R665 改道定罪：旧形吃 `releases/latest`——该端点返回「最近一次发布」而非「本线（v*）最新」，
+// ext-v 线一发版，桌面臂就拿扩展 tag 报「prerelease tag」＝通道自噎；且 newer 的下载页兜底也指错。
+// 现形：列表 API ＋ pickLineRelease('desktop')，newer.url＝该 release 的页面（html_url 优先）。
+import { RELEASES_LIST_URL, compareSemver, pickLineRelease, type ReleaseLine } from '../../shared/updateLines';
+
+export { REPO, RELEASES_LATEST_URL, RELEASES_LIST_URL, compareSemver, parseTag, pickLineRelease, stripLine } from '../../shared/updateLines';
+export type { ReleaseLine } from '../../shared/updateLines';
 
 export type UpdateCheck =
   | { state: 'newer'; latest: string; url: string }
   | { state: 'latest'; latest: string }
   | { state: 'error'; why: string };
 
-/** tag → [major, minor, patch]；前导 v 容忍，-pre 后缀＝非正式档（判 null⛔ 当新料推给用户）。 */
-export function parseTag(raw: string): [number, number, number] | null {
-  const m = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(raw.trim());
-  if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
-}
-
-/** a<b＝-1；a>b＝1；相等或任一边读不懂＝0（读不懂当持平⛔ 瞎跳「有新版」）。 */
-export function compareSemver(a: string, b: string): number {
-  const pa = parseTag(a), pb = parseTag(b);
-  if (!pa || !pb) return 0;
-  for (let i = 0; i < 3; i++) {
-    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
-  }
-  return 0;
-}
-
-/** 现值 ⇔ 通道最新 release 对账。fetchImpl 可注入（测试腿⛔ 真联网）。 */
+/** 现值 ⇔ 本线最新正式 release 对账。fetchImpl 可注入（测试腿⛔ 真联网）。 */
 export async function checkForUpdates(
   current: string,
   fetchImpl: typeof fetch = globalThis.fetch,
+  line: ReleaseLine = 'desktop',
 ): Promise<UpdateCheck> {
   let resp: Response;
   try {
-    resp = await fetchImpl(RELEASES_API_URL, {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': REPO },
+    resp = await fetchImpl(RELEASES_LIST_URL, {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'verilog-visualizer' },
     });
   } catch {
     return { state: 'error', why: 'unreachable' };
@@ -49,10 +33,9 @@ export async function checkForUpdates(
   } catch {
     return { state: 'error', why: 'bad json' };
   }
-  const tag = body && typeof body === 'object' && 'tag_name' in body ? (body as { tag_name: unknown }).tag_name : '';
-  if (typeof tag !== 'string' || !tag) return { state: 'error', why: 'no tag' };
-  if (!parseTag(tag)) return { state: 'error', why: 'prerelease tag' };
-  return compareSemver(tag, current) > 0
-    ? { state: 'newer', latest: tag, url: RELEASES_LATEST_URL }
-    : { state: 'latest', latest: tag };
+  const best = pickLineRelease(body, line);
+  if (!best) return { state: 'error', why: 'no stable release on line' };
+  return compareSemver(best.version, current) > 0
+    ? { state: 'newer', latest: best.tag, url: best.url }
+    : { state: 'latest', latest: best.tag };
 }
