@@ -143,6 +143,23 @@ fn vvh_open_project(window: tauri::WebviewWindow, root: Option<String>) -> Resul
     spawn_project(&window, path, launch).map_err(|error| format!("工程未能打开，原窗口不受影响。\n{error}"))
 }
 
+/// R666b（D3・IDE 基线轻罪「无新窗口命令」的正主腿）：VS Code `New Window`＝**净态**空窗——
+/// 不是双击开机（那会恢复上次工程），也不是带当前工程（那是 `project.reopen`）。旗形＝
+/// `VV_STARTUP_BLANK` 环境变量（⛔ argv——`project_command` 的在案纪律是⛔ 透传参数面，env
+/// 是既有通道同款）；新进程 setup 见旗即跳过 LastProject 恢复，落 `NoProjectChosen` 净态脸。
+/// cwd 钉在 exe_dir＝「双击等价」（⛔ 继承本进程 cwd——那会被 `resolve_startup_root` 误判成
+/// LaunchedWith，把**本窗工程**的目录当显式根塞给新窗＝带工程的假净窗）。⛔ 记 last/recent：
+/// 新窗还没选任何工程，动账＝谎记账本。
+#[tauri::command]
+fn vvh_new_window() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let home = exe.parent().ok_or("exe 没有父目录，起不了新窗")?;
+    let mut command = project_command(&exe, home);
+    let _ = command.env("VV_STARTUP_BLANK", "1");
+    command.spawn().map_err(|e| format!("新窗口起不来：{e}"))?;
+    Ok(())
+}
+
 /// R359／#202：自绘标题栏的窗口控制通道（decorations off 后系统框摘了，最小化/最大化/关闭
 /// 三颗得有主人）。⚠ command 面（同 `vvh_open_project` 那颗判）⛔ 进 vvh_request 的 RPC 名册。
 #[tauri::command]
@@ -295,7 +312,7 @@ fn vvh_recent_projects(app: tauri::AppHandle) -> Vec<String> {
 /// 启动根是哪一种下落——界面要跟着说人话，⛔ 让用户自己猜"为什么我看到的是安装目录"。
 /// 这颗 once 由 `setup` 在窗口起来之前钉死，`protocol::status_json` 读它（⛔ 再开一颗 RPC 面：
 /// 同一颗姿态回包多带两键就够，两壳同键＝§4 老纪律）。
-pub(crate) static STARTUP_ROOT_SOURCE: OnceLock<RootSource> = OnceLock::new();
+pub(crate) static STARTUP_ROOT_SOURCE: std::sync::Mutex<Option<RootSource>> = std::sync::Mutex::new(None);
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum RootSource {
@@ -305,6 +322,9 @@ pub enum RootSource {
     LastProject,
     /// 双击 `.exe` 且什么都没记住：仍是 exe 那颗目录，界面要说"还没选工程"。
     NoProjectChosen,
+    /// R666b（D4 随动）：本会话内换根换进来的那颗——**开机判据⛔ 能永久代表现根**：
+    /// 旧形 OnceLock 只写开机一次，换根后 status 还在念 lastProject／noProjectChosen＝出处谎。
+    SwappedIn,
 }
 
 /// 纯函数（两颗路径**由调用方归一化后**交进来，这颗⛔ 碰盘）。
@@ -710,6 +730,9 @@ fn swap_project_root(window: tauri::WebviewWindow, app: tauri::AppHandle, new_ro
             });
             // panic 留痕落点根跟工程走（设计 §3 未列此项：.vv/logs 旧档不动，新 panic 记新根）。
             protocol::note_panic_root(&done.new_root);
+            // R666b（D4 随动）：出处账跟换根走——旧形开机判据焊死（OnceLock），换根后 status 照念
+            // lastProject／noProjectChosen＝出处谎（正主修：本颗根明明是「本会话换进来的」）。
+            *STARTUP_ROOT_SOURCE.lock().unwrap() = Some(RootSource::SwappedIn);
             // R499／R498-B：换根＝审计活柄让位——旧根名下 LIVE 柄整颗摘掉（File drop＝OS 放柄），
             // 旧根 .vv/audit 目录从此删得掉（真机证人目录被活柄锁死＝r498 探针五跑实证）；
             // 换回时现开新柄＋链尾现认，链不断。
@@ -793,9 +816,12 @@ fn main() {
             // 双击 `.exe` 时 cwd 就是 exe 那颗目录，里面⛔ 用户的工程——用上次挑过的那颗顶上。
             let config_dir = app.path().app_config_dir().ok();
             agent_config::init(config_dir.clone());
-            let saved = config_dir.as_deref().and_then(load_last_project);
+            // R666b（D3 消费臂）：`vvh_new_window` 起的净窗见旗即**不**恢复上次工程——VS Code
+            // New Window 语义＝空窗（恢复了＝假净窗，且会把上次工程的 dev 账再裸奔一遍）。
+            let blank = std::env::var_os("VV_STARTUP_BLANK").is_some();
+            let saved = if blank { None } else { config_dir.as_deref().and_then(load_last_project) };
             let (root, source) = resolve_startup_root(&norm(&started_at), &norm(&exe_dir_of_this_process()), saved.as_deref());
-            let _ = STARTUP_ROOT_SOURCE.set(source);
+            *STARTUP_ROOT_SOURCE.lock().unwrap() = Some(source);
             *app.state::<AppState>().project_dir.lock().unwrap() = root.clone();
             // panic 兜底·留痕层的落点根（§6-B 起 project_dir 进程内可变——换根成功那一枪随之更新，
             // 见 swap_project_root）。
@@ -838,7 +864,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_run_state, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_branch, agent_oc::agent_oc_fork_thread, agent_oc::agent_oc_delete_thread, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
+        .invoke_handler(tauri::generate_handler![protocol::vvh_request, vvh_open_project, vvh_new_window, vvh_recent_projects, vvh_window_control, swap_project_root, pick_project_folder, agent_oc::agent_oc_reply, agent_oc::agent_oc_abort, agent_oc::agent_oc_run_state, agent_oc::agent_oc_checkpoints, agent_oc::agent_oc_rewind, agent_oc::agent_oc_branch, agent_oc::agent_oc_fork_thread, agent_oc::agent_oc_delete_thread, agent_oc::agent_oc_models, agent_oc::agent_oc_test_connection, agent::agent_test_connection])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

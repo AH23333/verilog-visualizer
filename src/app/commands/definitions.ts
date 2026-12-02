@@ -17,12 +17,34 @@ import type { CommandDef } from './registry';
 /** 名册（注册序＝palette 分组首现序；菜单序走 menu.order）。 */
 export const IDE_COMMANDS: CommandDef[] = [
   // ── 工程 ──
+  // R666b（D3・IDE 基线）：新窗口入册——VS Code File>New Window 同位同键（Mod+Shift+N 原属空位；
+  // ⛔ 复用 Mod+N＝那是 explorer.newFile）。净态语义住 Rust 腿（VV_STARTUP_BLANK・⛔ 恢复上次工程）。
+  {
+    id: 'window.new',
+    title: () => t('新建窗口'),
+    category: () => t('工程'),
+    keybinding: { base: 'Mod+Shift+N' },
+    menu: { group: 'file', order: 5 },
+    run: (ctx) => ctx.newWindow?.(),
+  },
   {
     id: 'project.open',
     title: () => t('打开工程文件夹…'),
     category: () => t('工程'),
     menu: { group: 'file', order: 10 },
     run: (ctx) => ctx.openProject(),
+  },
+  // R666b（D2・IDE 基线）：初始化工程入册——「建空目录→打开→初始化」第一公民流的命令面
+  //（此前 initProject 只藏 Home 按钮・palette/菜单不可达）。执行臂＝Home 同一颗 RPC 主人
+  //（⛔ 第二套初始化流程）；无工程时 when 滤掉（同 explorer.newFile 判据——没根初始化个寂寞）。
+  {
+    id: 'project.init',
+    title: () => t('初始化 .vv 工程骨架…'),
+    category: () => t('工程'),
+    when: (ctx) => !!ctx.projectRoot,
+    whenKey: 'projectRoot',
+    menu: { group: 'file', order: 12 },
+    run: (ctx) => ctx.initProject?.(),
   },
   {
     id: 'project.reopen',

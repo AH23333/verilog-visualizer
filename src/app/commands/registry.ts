@@ -54,6 +54,10 @@ export interface CommandContext {
   sideRight?: boolean;
   openProject(): void;
   reopenProject(): void;
+  /** R666b（D3）：window.new——净态新窗（vvh_new_window・⛔ 恢复上次工程）。可选理由同 sideRight。 */
+  newWindow?(): void;
+  /** R666b（D2）：project.init——在当前根落 .vv 骨架（initProject RPC 的命令面——此前只藏 Home 按钮）。 */
+  initProject?(): void;
   newDoc(): void;
   toggleSide(): void;
   /** ⑪（R466）：侧栏位置切换（活动栏/命令面板 view.sidePanelLocation 同一颗主人）。可选理由同上。 */

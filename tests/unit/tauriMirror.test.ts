@@ -785,7 +785,10 @@ describe('双壳漂移闸：Tauri(Rust/垫片) ↔ 扩展壳(TS) 同一张线协
     expect(boot, '挑过的目录没落盘＝下次双击还是回到 exe 那颗目录（#157 的本体）').toContain('save_last_project(&dir, &opened)');
     expect(boot, '记住失败⛔ 悄悄吞（发版形态下 stderr 没读者）').toContain('但下次启动不会记得这颗目录');
     expect(boot, '什么都没记住时⛔ 自动摆一次选目录框＝把"请去找菜单栏"这道额外步骤留给用户（缺陷）').toContain('if source == RootSource::NoProjectChosen');
-    expect(proto, '姿态回包缺那颗目录＝这句话至今只活在窗口标题里（#172 那一族）').toContain('"projectRoot": root.to_string_lossy()');
+    // R666b（D5）：桌面那颗键改条件臂——`noProjectChosen` 档报 null（⛔ 装目录冒充工作区），其余档报真根；
+    // 键名在场纪律不变（这句仍不许只活在窗口标题里）。
+    expect(proto, '姿态回包缺那颗目录＝这句话至今只活在窗口标题里（#172 那一族）').toContain('"projectRoot": if matches!');
+    expect(proto, '非空档照报真根（D5 只收 null 档）').toContain('json!(root.to_string_lossy())');
     // R331：全档文本里 cargo 测试那一处替生产键答到——剥掉自检区，生产键被摘当场红。
     expect(protoProd, '下落（启动带的／上次挑的／还没选）要说得出，⛔ 让界面猜').toContain('"projectRootSource"');
     expect(tsdisp, '扩展壳同名臂⛔ 带这两键＝两壳键集分家（§4 老纪律）').toContain('projectRoot: projectRoot(context).fsPath, projectRootSource: ');

@@ -102,9 +102,10 @@ export interface AgentRowReadout { id: string; label: string; bin: string; envKe
 export interface AgentReadout { backend: string; model: string | null; apiKeyPresent: boolean; baseUrl?: string | null; permissionMode?: string | null; rows: AgentRowReadout[] }
 
 export interface ShellStatus { shell: string, gatesPresent: boolean, bridgeListening: boolean, pendingApprovals: number, override?: OverlayReadout, grants?: GrantsReadout, audit?: AuditReadout, agent?: AgentReadout,
-  /** R200／#157：现在开的**哪颗目录**（桌面＝生效工程根・扩展壳＝工作区文件夹），两壳同键各报自己的真值。 */
-  projectRoot?: string,
-  /** 那颗目录是怎么被选中的：`launchedWith`／`lastProject`／`noProjectChosen`（桌面）或 `workspaceFolder`（扩展壳）；认不到的值界面照原文念出来。 */
+  /** R200／#157：现在开的**哪颗目录**（桌面＝生效工程根・扩展壳＝工作区文件夹），两壳同键各报自己的真值。
+   *  R666b（D5）：桌面 `noProjectChosen` 档报 `null`——首启没选工程时⛔ 拿 exe 安装目录冒充工作区。 */
+  projectRoot?: string | null,
+  /** 那颗目录是怎么被选中的：`launchedWith`／`lastProject`／`noProjectChosen`／`swappedIn`（桌面）或 `workspaceFolder`（扩展壳）；认不到的值界面照原文念出来。 */
   projectRootSource?: string }
 /**
  * R199／#116：`getConfig` 回包里"这批值从哪来、哪几颗没认"那四颗（桌面首页要说这句）。

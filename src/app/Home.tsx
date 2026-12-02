@@ -19,10 +19,15 @@ function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
  */
 function rootLineFor(s: ShellStatus): string {
   const root = s.projectRoot || '';
-  if (!root) return t('没能问到工程目录（宿主那头没答）。');
+  // R666b（D5）：`noProjectChosen` 的空根是**正当形**（宿主明说「还没选」），⛔ 与「没答」同一脸。
+  if (!root) return s.projectRootSource === 'noProjectChosen'
+    ? t('还没选过工程——用欢迎页的「打开工程文件夹…」按钮挑一颗')
+    : t('没能问到工程目录（宿主那头没答）。');
   const how = ({
     launchedWith: t('启动时带的这颗目录'),
     lastProject: t('上次挑的那颗'),
+    // R666b（D4 随动）：本会话换进来的根报 swappedIn——开机判据⛔ 再顶名（旧形换根后照念 lastProject＝出处谎）。
+    swappedIn: t('本会话里换进来的那颗'),
     noProjectChosen: t('还没选过工程——用欢迎页的「打开工程文件夹…」按钮挑一颗'),
     workspaceFolder: t('编辑器打开的那颗工作区文件夹'),
   } as Record<string, string>)[s.projectRootSource ?? ''] ?? (s.projectRootSource || t('说不清来源'));

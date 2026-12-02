@@ -6,7 +6,7 @@ import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';
 import { dockviewMessages } from './dockviewMessages';   // R583：第三方 dockview 内置文案的覆盖口（关闭钮 aria-label＋开关/最大化播报）
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, bridgeInitProject, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { checkForUpdates } from '../lib/updateCheck';
@@ -2637,6 +2637,22 @@ export default function IdeShell() {
         const r = await openProjectWindow(plainPath(sel.id));
         reportOpenWindow(r);
       })();
+    },
+    newWindow: () => {
+      // R666b（D3）：净态新窗（VS Code File>New Window）——语义与错面都住 Rust 腿（vvh_new_window）。
+      void desktopInvoke('vvh_new_window').catch((e) => {
+        showNotice(t('新窗口起不来：') + String((e as Error)?.message ?? e).slice(0, 200), { severity: 'error' });
+      });
+    },
+    initProject: () => {
+      // R666b（D2）：initProject 从 Home 私藏按钮升格为正式命令——执行臂吃**同一颗** RPC 主人
+      //（⛔ 第二套初始化流程・成功句与 Home 同文）；落完骨架 reload 刷新树面（.vv 新档要现身）。
+      void bridgeInitProject().then((r) => {
+        showNotice(t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件', { c: r.created.length, k: r.kept.length }), { severity: 'info' });
+        reload();
+      }).catch((e) => {
+        showNotice(t('初始化没成：') + String((e as Error)?.message ?? e).slice(0, 200), { severity: 'error' });
+      });
     },
     newDoc: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); },
     toggleSide: () => setSideOpen((v) => !v),

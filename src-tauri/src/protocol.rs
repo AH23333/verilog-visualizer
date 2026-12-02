@@ -7865,11 +7865,19 @@ pub(crate) fn status_json(root: &Path, bridge_listening: bool, pending_approvals
         // R200／#157：这句话此前**只活在窗口标题里**——首页与画布都答不出"现在开的到底是哪颗目录"，
         // 而双击 `.exe` 那一档它其实是 exe 那颗目录（#172 那一族的最后一颗：看得见东西却说不出出处）。
         // `projectRootSource` 说清它是怎么被选中的；扩展壳同名臂报 `workspaceFolder`（两壳同键、各报各的真值）。
-        "projectRoot": root.to_string_lossy(),
-        "projectRootSource": match crate::STARTUP_ROOT_SOURCE.get() {
+        // R666b（D5）：`noProjectChosen` 档**不报根**——exe 目录不是用户的工程，报出去＝树/布局键/
+        //   quick walk 全体拿 Program Files 冒充工作区（首启＝真空窗脸才诚实；欢迎页自会说"还没选工程"）。
+        // R666b（D4）：source 换根随动（SwappedIn）——开机判据⛔ 永久代表现根。
+        "projectRoot": if matches!(*crate::STARTUP_ROOT_SOURCE.lock().unwrap(), Some(crate::RootSource::NoProjectChosen)) {
+            Value::Null
+        } else {
+            json!(root.to_string_lossy())
+        },
+        "projectRootSource": match *crate::STARTUP_ROOT_SOURCE.lock().unwrap() {
             Some(crate::RootSource::LaunchedWith) => "launchedWith",
             Some(crate::RootSource::LastProject) => "lastProject",
             Some(crate::RootSource::NoProjectChosen) => "noProjectChosen",
+            Some(crate::RootSource::SwappedIn) => "swappedIn",
             None => "unknown",
         }.to_string(),
         // R200／#116：这份工程自己写的收窄在桌面上⛔ 是"没人读"了——那颗读数要说得出动了没动、

@@ -9,6 +9,23 @@
 
 ---
 
+## [R666b] — 2026-12-02
+
+- **定罪（IDE 基线审计第二轮在册余账・生命周期层 D2/D3/D4/D5——R666a 撤闸只落了 D1，本批清剩下四颗）**：
+  - **D2**：`initProject` 能力只藏 Home 一颗按钮——命令册/菜单/面板不可达，「建空目录→打开→初始化」第一公民流在命令面上不存在（R666a 撤闸让流程走得通了，「初始化」那颗还够不着）。
+  - **D3**：全命令册无 `window.new`（⛔ Ctrl+Shift+N）——想离开当前工程只剩换根一条路；且新窗语义得是**净态**（恢复上次工程＝假净窗）。
+  - **D4**：开机「恢复上次工程」的出处账焊死在开机一刻（OnceLock）——同窗换根成功后 status 照念 `lastProject`／`noProjectChosen`＝出处谎（标题跟换根走、出处不跟＝半截透明）。
+  - **D5**：`NoProjectChosen` 档 status 仍把 **exe 安装目录**当工程根报出去——发版形态首启全体界面（树/布局分档键/quick walk）拿 Program Files 冒充工作区；首页认得这一档（按钮收真假脸）但 workbench 面不认。
+- **修**：
+  - **D2**：`project.init` 入命令册（File 菜单 order 12・`when: !!projectRoot` ⛔ 无根摆死项）——执行臂吃 **Home 同一颗** `bridgeInitProject` 主人（⛔ 第二套初始化流程），成功句同文＋`reload()` 刷新树面，失败脸单立一句（⛔ 借「打开工程没成」＝错归因）。
+  - **D3**：`window.new` 入册（Mod+Shift+N・File 头位 order 5）＋Rust `vvh_new_window` 命令：旗走 `VV_STARTUP_BLANK` **env**（⛔ argv——`project_command` 不透传参数面在案）、cwd 钉 exe 家（⛔ 继承本进程 cwd＝假 `LaunchedWith` 把本窗工程带进新窗）、⛔ 写 last/recent（没选工程就记账＝谎）；setup 见旗跳 LastProject 恢复落 `NoProjectChosen` 谱。
+  - **D4**：`STARTUP_ROOT_SOURCE` OnceLock→`Mutex<Option<RootSource>>`＋新档 `SwappedIn`——`swap_project_root` Ok 臂落账；status 报 `swappedIn`；Home 脸表加「本会话里换进来的那颗」句。
+  - **D5**：`status_json` 的 `projectRoot` 改条件臂——`noProjectChosen` 档报 `null`（键名在场两壳对账不破・其余档照报真根）；TS `ShellStatus.projectRoot` 类型同步 `string | null`（tsc 0＝消费面本就 `?? ''`/`?? null`/`|| 'none'` 全 null-safe，布局键并进 'none' 档）；Home `rootLineFor` 空根两脸分说（「还没选工程」正当脸 vs「宿主没答」失败脸——⛔ 一档糊两义）。
+- **测试**：新册 `lifecycleCommandsR666b.test.ts` 八钉（命令形/装配形/Rust 腿形/键位防撞/空根臂/出处随动/两脸分说）；tauriMirror 漂移闸 projectRoot 钉随新形（键在场纪律不变）。
+- **验证**：vitest 4051/4051（338 册）・cargo 见提交注・双 tsc 0・gates 100 格。
+
+---
+
 ## [R666g] — 2026-12-02
 
 - **定罪（IDE 基线审计第三轮・ExplorerOps 簇四罪——用户令「先把之前所有问题修复，然后继续自行挖掘并同时修复」解冻后续刀）**：
