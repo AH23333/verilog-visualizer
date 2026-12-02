@@ -276,7 +276,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'view.toggleBreadcrumbs',
     title: () => t('切换面包屑'),
     category: () => t('视图'),
-    isChecked: (ctx) => ctx.breadcrumbsOn,
+    isChecked: (ctx) => ctx.breadcrumbsOn?.(),   // R666y（c22）：现读函数形（⛔ 快照停旧账・缺席＝无 checkbox 形干净）
     menu: { group: 'view', order: 42 },
     run: (ctx) => ctx.toggleBreadcrumbs(),
   },
@@ -806,6 +806,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     keybinding: { base: 'Alt+Z' },
     menu: { group: 'view', order: 52 },   // R666v（c19）：VS Code View▸Appearance 族入列（键在册菜单失踪・普查定罪）
+    isChecked: (ctx) => ctx.wordWrapOn?.() === true,   // R666y（c22）：c19「state-reader 另批」转正——开单那刻现读（⛔ 缺席假勾按 false）
     run: (ctx) => ctx.toggleWordWrap(),
   },
   {
@@ -813,6 +814,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('切换缩略图（Minimap）'),
     category: () => t('视图'),
     menu: { group: 'view', order: 53 },   // R666v（c19）：Appearance 族
+    isChecked: (ctx) => ctx.minimapOn?.() === true,   // R666y（c22）：开单那刻现读
     run: (ctx) => ctx.toggleMinimap(),
   },
   // ── B13：内核手感两颗（全局视觉档——流程住 editorActions.ts；VS Code 原命令无默认键位，同形不挂）──
@@ -821,6 +823,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('切换缩进参考线'),
     category: () => t('视图'),
     menu: { group: 'view', order: 54 },   // R666v（c19）：Appearance 族
+    isChecked: (ctx) => ctx.indentGuidesOn?.() === true,   // R666y（c22）
     run: (ctx) => ctx.toggleIndentGuides(),
   },
   {
@@ -828,6 +831,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('切换黏着滚动'),
     category: () => t('视图'),
     menu: { group: 'view', order: 55 },   // R666v（c19）：Appearance 族
+    isChecked: (ctx) => ctx.stickyScrollOn?.() === true,   // R666y（c22）
     run: (ctx) => ctx.toggleStickyScroll(),
   },
   // ── B47：显示空白字符（VS Code editor.renderWhitespace——⛔ 默认键〔VS Code 也没给〕）──
@@ -835,7 +839,8 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'editor.toggleRenderWhitespace',
     title: () => t('切换显示空白字符'),
     category: () => t('视图'),
-    menu: { group: 'view', order: 56 },   // R666v（c19）：Appearance 族尾（checked 态读数臂不在册＝⛔ 假勾，照实无形）
+    menu: { group: 'view', order: 56 },   // R666v（c19）：Appearance 族尾（checked 态——c22 已转正，见下）
+    isChecked: (ctx) => ctx.renderWhitespaceOn?.() === true,   // R666y（c22）：c19「读数臂不在册⛔ 假勾」照预告反转
     run: (ctx) => ctx.toggleRenderWhitespace(),
   },
   {

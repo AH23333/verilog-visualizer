@@ -42,8 +42,9 @@ export interface CommandContext {
   sideView: 'explorer' | 'search' | 'src' | 'doc' | 'outline';
   /** B11：禅模式开合（view.zenMode 的勾态判据）。 */
   zenMode: boolean;
-  /** B28：面包屑显隐读数（view.toggleBreadcrumbs 的勾态判据——渲染期现读档）。 */
-  breadcrumbsOn: boolean;
+  /** B28：面包屑显隐读数（view.toggleBreadcrumbs 勾态判据——R666y（c22）换现读函数形：
+   *  旧 boolean＝壳渲染期快照・toggle 无壳拍＝停旧账，同案转正）。 */
+  breadcrumbsOn: () => boolean;
   /** R497 P0-7（wb34）：模态层占线读数（palette/设置页开＝true）——全局 keydown 首行按它拦截：
    *  模态层自己管键盘，⛔ 后台命令键（Ctrl+B/P/J…）翻面板叠到对话框上。quickInput 队列 notify
    *  只催 Layer 重渲染、宿主 ctx 不跟着重算，那一路由 onKey 现读 getActiveRequest 补——这颗只装
@@ -120,6 +121,16 @@ export interface CommandContext {
   toggleIndentGuides(): void;
   /** B13：editor.toggleStickyScroll——黏着滚动开关（全局视觉档）。 */
   toggleStickyScroll(): void;
+  /** R666y（c22）：Appearance 族勾态读数＝**现读函数形**（menuDefs 投影开单那刻吃——⛔ boolean 快照：
+   *  IdeShell 主件不订 focus 广播〔589 bumpCursor 住 SourcePanel·光标每敲一枪＝全壳重渲染炸弹〕，
+   *  快照形＝toggle 后壳不渲染＝勾态停旧账〔同案连坐＝breadcrumbsOn 换形〕。真源＝editorActions
+   *  五 state 函数＝toggle 同一颗主人；⛔ 假勾＝读数缺席按 false）。可选＝commandRegistry
+   *  单测假 ctx 不必逐颗补（同 sideRight 理由）。 */
+  wordWrapOn?: () => boolean;
+  minimapOn?: () => boolean;
+  indentGuidesOn?: () => boolean;
+  stickyScrollOn?: () => boolean;
+  renderWhitespaceOn?: () => boolean;
   /** B7b：editor.fontZoomIn——编辑器字体放大（全局视觉档）。 */
   fontZoomIn(): void;
   /** B7b：editor.fontZoomOut——编辑器字体缩小（全局视觉档）。 */

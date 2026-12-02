@@ -104,6 +104,26 @@ export function writeFontZoom(z: number): void {
   try { localStorage.setItem(FONT_ZOOM_KEY, String(z)); } catch { /* 写不进＝内存里还留着 */ }
 }
 
+/** R666y（c22）：五颗态读数＝菜单 checked 勾态与 toggle 的**同一颗主人**（⛔ 两条判据线——
+ *  toggle 算下一档吃的就是这颗现读；真源序＝活动格 resolved options → localStorage 档 → 缺省档）。
+ *  缺省口径照 VS Code：minimap/缩进线/黏着滚动缺省开、空白字符缺省关（'selection'）、
+ *  自动换行按编辑器（没有活动源码格＝false 如实——那颗 toggle 本来也拒）。 */
+export function wordWrapState(): boolean {
+  return currentFocusOptions()?.wordWrap === 'on';
+}
+export function minimapState(): boolean {
+  return currentFocusOptions()?.minimap ?? readMinimapPref() ?? true;
+}
+export function indentGuidesState(): boolean {
+  return currentFocusOptions()?.indentGuides ?? readIndentGuidesPref() ?? true;
+}
+export function stickyScrollState(): boolean {
+  return currentFocusOptions()?.stickyScroll ?? readStickyScrollPref() ?? true;
+}
+export function renderWhitespaceState(): boolean {
+  return currentFocusOptions()?.renderWhitespace ?? readRenderWhitespacePref() ?? false;
+}
+
 /** 自动换行开关（Alt+Z——按编辑器；没有活动源码格＝诚实拒⛔ 静默失败）。 */
 export function toggleWordWrap(): void {
   const cur = currentFocusOptions();
@@ -112,25 +132,30 @@ export function toggleWordWrap(): void {
   }
 }
 
-/** 缩略图开关（全局视觉档——所有注册格同改＋记档给未来格；当前值现读活动格，缺席读档，再缺省 true）。 */
+/** 缩略图开关（全局视觉档——所有注册格同改＋记档给未来格；当前值走 minimapState 单主人）。
+ *  R666y（c22）：写档后 notifyFocus 广播——菜单 checked 勾态跟拍（B28 toggleBreadcrumbs 同形，
+ *  无此拍＝壳 ctx 读旧档＝「点了不更新」二真源形）。 */
 export function toggleMinimap(): void {
-  const next = !(currentFocusOptions()?.minimap ?? readMinimapPref() ?? true);
+  const next = !minimapState();
   updateAllEditorOptions({ minimap: next });
   writeMinimapPref(next);
+  notifyFocus();
 }
 
 /** B13：缩进参考线开关（全局视觉档——toggleMinimap 同形）。 */
 export function toggleIndentGuides(): void {
-  const next = !(currentFocusOptions()?.indentGuides ?? readIndentGuidesPref() ?? true);
+  const next = !indentGuidesState();
   updateAllEditorOptions({ indentGuides: next });
   writeIndentGuidesPref(next);
+  notifyFocus();
 }
 
 /** B13：黏着滚动开关（全局视觉档——toggleMinimap 同形）。 */
 export function toggleStickyScroll(): void {
-  const next = !(currentFocusOptions()?.stickyScroll ?? readStickyScrollPref() ?? true);
+  const next = !stickyScrollState();
   updateAllEditorOptions({ stickyScroll: next });
   writeStickyScrollPref(next);
+  notifyFocus();
 }
 
 /** B47：显示空白字符档读（缺档＝null——建格 fallback false〔'selection'＝VS Code/Monaco 缺省〕）。 */
@@ -145,9 +170,10 @@ export function writeRenderWhitespacePref(on: boolean): void {
 
 /** B47：显示空白字符开关（全局视觉档——toggleMinimap 同形；缺省 false＝'selection'）。 */
 export function toggleRenderWhitespace(): void {
-  const next = !(currentFocusOptions()?.renderWhitespace ?? readRenderWhitespacePref() ?? false);
+  const next = !renderWhitespaceState();
   updateAllEditorOptions({ renderWhitespace: next });
   writeRenderWhitespacePref(next);
+  notifyFocus();   // R666y（c22）：同形补拍
 }
 
 /** B71：列选择模式档读（缺档＝null——建格 fallback false〔VS Code 缺省关〕）。 */

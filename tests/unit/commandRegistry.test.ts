@@ -37,7 +37,7 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
   return {
     projectRoot: null, sideOpen: false, auxOpen: false, panelOpen: false, sideView: 'explorer' as const,
     zenMode: false,                                  // B11：view.zenMode 勾态读数
-    breadcrumbsOn: true,                             // B28：view.toggleBreadcrumbs 勾态读数
+    breadcrumbsOn: () => true,                         // B28：view.toggleBreadcrumbs 勾态读数（R666y（c22）现读函数形）
     openProject: rec('openProject'), reopenProject: rec('reopenProject'), newDoc: rec('newDoc'),
     toggleSide: rec('toggleSide'), toggleAux: rec('toggleAux'), togglePanel: rec('togglePanel'),
     toggleTerminal: rec('toggleTerminal'),           // P5-7：workbench.toggleTerminal

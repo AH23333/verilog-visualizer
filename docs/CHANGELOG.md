@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666y] — 2026-12-02
+
+- **c22 Appearance 五颗 checked 勾态＝开单那刻现读（c19「state-reader 另批」转正）**：editorActions 五 state 函数（wordWrap/minimap/indentGuides/stickyScroll/renderWhitespace＝真源序 活动格 resolved→localStorage 档→VS Code 缺省档）——toggleX 改吃 stateX（⛔ 两条判据线）；registry CommandContext 五读数臂＋definitions 五颗挂 isChecked。
+- **本批最大猎物＝boolean 快照案（幕验实弹逼出）**：初版按 breadcrumbsOn 先例挂**渲染期现读 boolean**——幕验 [2] 红：档已写 `0` 而重开勾态停 `true`。探针链六枪钉死根因：**589 那颗 subscribeFocus(bumpCursor) 住 SourcePanel⛔ IdeShell 主件**（B19 格内本地 tick 设计＝⛔ 光标每敲一枪炸全壳重渲染）＝壳根本没有广播拍＝boolean 永远是壳上次 render 的旧账。breadcrumbsOn 同案（B28 旧快照・菜单勾态本就停旧账）＝连坐定罪。
+- **换形＝现读函数形（VS Code menu model 同款）**：ctx 读数臂五＋一（breadcrumbsOn）全改 `() => boolean`——menuDefs 投影在开单那刻吃（TitleBar 每开单必重投影＝天然新鲜）・⛔ 加任何渲染拍⛔ 轮询。definitions `?.() === true`（假 ctx 缺席＝false 干净不假勾）。
+- 连坐：breadcrumbsToggle 册三钉换形・commandRegistry 册 mkCtx・viewAppearanceR666v 册④（在册预告位反转・Problems 两颗照零形）・四全局 toggle 补 notifyFocus 拍（格内订阅者同拍受益・⛔ 壳依赖它）。
+- 验证：新册 appearanceCheckedR666y 八颗（缺省档/优先序/单主人/投影现读/接线钉）・全系列幕验 **13/13 册 64 断口全绿**（r666y 4/4 含点击跟翻・可逆・初档）・全量 **349 册 3990/3990**・tsc 0・gates 100・探针三处全摘净（git diff ⛔ __c22 残留）。
+
+---
+
 ## [R666x] — 2026-12-02
 
 - **c21 幕验全系列复核（尺订批⛔ 产品零动）**：c7–c20 十四个在册幕验脚本全链复跑——三处红全部定罪为**历史尺过期**（产品实况正确、账自相矛盾）：

@@ -78,7 +78,7 @@ import { navRecord, navBack, navForward, clearNav } from './navHistory';
 // UI 拉齐批 B7b：编辑器命令族（自动换行/缩略图/字体缩放）——流程住 editorActions.ts；
 // 建格铺全局视觉档（字体缩放差＋缩略图档）也从那读（⛔ 壳里再写第二份档真源）。
 // B13：族扩两颗（缩进参考线/黏着滚动）——同颗主人的档与 toggle。
-import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, toggleRenderWhitespace, toggleColumnSelection, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref, readRenderWhitespacePref, readColumnSelectionPref } from './editorActions';
+import { toggleWordWrap, toggleMinimap, toggleIndentGuides, toggleStickyScroll, toggleBreadcrumbs, toggleRenderWhitespace, toggleColumnSelection, fontZoom, BASE_FONT_SIZE, readFontZoom, readMinimapPref, readIndentGuidesPref, readStickyScrollPref, readBreadcrumbsPref, readRenderWhitespacePref, readColumnSelectionPref, wordWrapState, minimapState, indentGuidesState, stickyScrollState, renderWhitespaceState } from './editorActions';   // R666y（c22）：五 state 读数臂随行
 // UI 拉齐批 B8a：F6 焦点环——环序与执行住 focusRing.ts（⛔ 壳里手写选择器第二遍）。
 import { focusNextPart } from './focusRing';
 // UI 拉齐批 B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形）——菜单皮复用 ContextMenu（四处先例）。
@@ -2682,7 +2682,16 @@ export default function IdeShell() {
     // B11：禅模式读数（view.zenMode 勾态判据）。
     zenMode: zen,
     // B28：面包屑显隐读数（渲染期现读档——toggle 广播拍带它换；⛔ 存 state＝第二颗真源）。
-    breadcrumbsOn: readBreadcrumbsPref() ?? true,
+    // R666y（c22）：Appearance 族勾态读数＝**函数形**（菜单开的那刻现读真源——VS Code menu model 同款。
+    //  ⛔ boolean 快照：IdeShell 主件没订 focus 广播（589 那颗 bumpCursor 住 SourcePanel＝光标每敲一枪
+    //  必炸全壳重渲染＝格内本地 tick 的设计初衷），快照形＝toggle 后壳不重渲染＝勾态停旧账。
+    //  breadcrumbsOn 同案转正（B28 旧快照＝本批连坐换形）。）
+    breadcrumbsOn: () => readBreadcrumbsPref() ?? true,
+    wordWrapOn: wordWrapState,
+    minimapOn: minimapState,
+    indentGuidesOn: indentGuidesState,
+    stickyScrollOn: stickyScrollState,
+    renderWhitespaceOn: renderWhitespaceState,
     // R497 P0-7（wb34）：模态层占线读数——palette/设置页两颗宿主 state 投影；quickInput 队列
     //  由 onKey 现读 getActiveRequest（notify 只催 Layer 重渲染，壳的 ctx 不跟着重算，⛔ 读旧账）。
     modalOpen: palette.open || settingsOpen,

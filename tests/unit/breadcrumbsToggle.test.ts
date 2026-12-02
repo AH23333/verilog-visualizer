@@ -48,19 +48,19 @@ describe('B28 ②：接线钉', () => {
   it('命令带勾态（⛔ 键位——VS Code breadcrumbs.enabled 也无默认键）', () => {
     const defs = readFile('src/app/commands/definitions.ts');
     expect(defs).toContain("id: 'view.toggleBreadcrumbs'");
-    expect(defs).toContain('isChecked: (ctx) => ctx.breadcrumbsOn,');
+    expect(defs).toContain('isChecked: (ctx) => ctx.breadcrumbsOn?.(),');   // R666y（c22）：现读函数形（⛔ 快照停旧账）
     expect(defs).toContain('run: (ctx) => ctx.toggleBreadcrumbs(),');
     const seg = defs.slice(defs.indexOf("id: 'view.toggleBreadcrumbs'"), defs.indexOf('run: (ctx) => ctx.toggleBreadcrumbs(),'));
     expect(seg).not.toContain('keybinding');
     const reg = readFile('src/app/commands/registry.ts');
-    expect(reg).toContain('breadcrumbsOn: boolean;');
+    expect(reg).toContain('breadcrumbsOn: () => boolean;');
     expect(reg).toContain('toggleBreadcrumbs(): void;');
   });
   it('SourcePanel 显隐渲染期读档＋广播拍订阅', () => {
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '显隐读档').toContain('{(readBreadcrumbsPref() ?? true) && (');
     expect(shell, '广播拍').toContain('useEffect(() => subscribeFocus(bumpCursor), []);');
-    expect(shell, 'ctx 读数').toContain('breadcrumbsOn: readBreadcrumbsPref() ?? true,');
+    expect(shell, 'ctx 读数').toContain('breadcrumbsOn: () => readBreadcrumbsPref() ?? true,');
     expect(shell, 'ctx 臂').toContain('toggleBreadcrumbs: () => toggleBreadcrumbs(),');
   });
   it('i18n 键在册', () => {

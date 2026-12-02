@@ -47,9 +47,12 @@ describe('R666v（c19）：外观五颗＋问题两颗四钉', () => {
     }
   });
 
-  it('④ ⛔ 假勾——七颗无 isChecked 态读数臂则不入 checked 形', () => {
-    registerCommands(IDE_COMMANDS);
-    for (const id of ['editor.toggleWordWrap', 'editor.toggleMinimap', 'editor.toggleIndentGuides', 'editor.toggleStickyScroll', 'editor.toggleRenderWhitespace', 'editor.nextProblem', 'editor.prevProblem']) {
+  it('④ ⛔ 假勾（c22 订正：外观五颗 checked 按在册预告转正挂臂，Problems 两颗照旧零形）', () => {
+    for (const id of ['editor.toggleWordWrap', 'editor.toggleMinimap', 'editor.toggleIndentGuides', 'editor.toggleStickyScroll', 'editor.toggleRenderWhitespace']) {
+      const def = IDE_COMMANDS.find((x) => x.id === id);
+      expect(def?.isChecked, `④ ${id} checked 臂在册`).toBeTypeOf('function');
+    }
+    for (const id of ['editor.nextProblem', 'editor.prevProblem']) {
       const def = IDE_COMMANDS.find((x) => x.id === id);
       expect(def?.isChecked, `④ ${id} ⛔ 无读数臂的假勾`).toBeUndefined();
     }
