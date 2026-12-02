@@ -120,6 +120,11 @@ jobs:
             exit 1
           fi
 
+      # R665c 连坐：`ext:package` 内嵌 `pnpm test`，而 extensionHost 两颗 manifest 钉吃 gitignored 的
+      # `extension/dist/extension.cjs`（ci.yml 同款 R663c 漏网第二例）——冷 checkout 先出产物再进链。
+      - name: Prep dist for manifest pins (pnpm ext:build)
+        run: pnpm ext:build
+
       # 发版命令自带 typecheck＋测试腿（R232/#165），vsix 内容门槛＝extension/.vscodeignore（releasePath 闸⑤在钉）
       - name: Package extension (pnpm ext:package)
         run: pnpm ext:package
