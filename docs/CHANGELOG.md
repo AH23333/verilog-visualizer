@@ -7,6 +7,19 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667a] — 2026-12-02
+
+- **c24 屏控窗口期桌面复拍挂账清剿（零源码改动·纯复拍与账对齐）**：
+  - **c6 画布另存＝结清**：桌面壳原生「另存为」真窗亲验（工作目录 `src-tauri`・名字预填 `example_counter4.v`・`Verilog (*.v)` 过滤器）→ 保存真落盘 `src-tauri/example_counter4.v`（真 Verilog 源文，非空壳非报错）→ 保存后资源树 17→18 颗新节点高亮・tab 无脏标・问题 0 错 0 警＝静默正形。
+  - **kill 桌面确认弹＝结清（7/7 绿）**：活 pty（`cmd.exe - ping -t 127.0.0.1`）→ 终端(T)▸杀死当前终端 → 桌面 alertdialog 弹文亲引活进程名（「关闭终端会话／终端「…cmd.exe - ping -t 127.0.0.1」的进程还在跑——关掉会杀掉它」）→ 取消＝静默且 pty 存活 → 再杀确认＝ping 会话出 tab 条。
+  - **新通道入册（桌面复拍从此零抢屏）**：起壳带 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`，`playwright-core` `connectOverCDP('http://127.0.0.1:9222')` 直连活桌面 webview 跑全链（尺＝`.tmpbuild/r667a-cdp.cjs`，账外不入库）。CU 屏控降为「OS 原生框拍屏」专用。**死路在册**：devtools 控制台被输入法＋防粘贴锁双绞（手输 `allow pasting` 不生效）＝JS 探针⛔ 走控制台这条道。
+  - **R667b 疑罪归档**：老壳「启用终端」钮三连击零反应（CU 校准点中＋零 console 错＋零错误横幅）＝**现场孤例**；新壳同一份 settings 直接 `gated=0` 进 ready＝钮/弹/桥链路无病。教训在册：闸钮类哑火先换壳复跑再立案，⛔ 对着单只活壳穷举。
+  - **判据订正（尺）**：kill 断口 [5] 原判 `tabs===0` 未把「残会话/复用合法在场」算进去 → 换「ping 标题出 tab 条」（c21 同型尺教训复现）。
+  - **现场账**：`src-tauri/{counter.v,counter/,examples/,.verilogviz.json}`＝真 app／用户落盘⛔ 动⛔ 入库；cargo 闸实读＝`src-tauri` 自成 workspace（根 `Cargo.lock` 零 `verilog_visualizer` 条目）＝这些件不触根构建。信任闸档 `src-tauri/.vscode/settings.json` 写 `terminal.enabled:true`（原件备份 `.tmpbuild/settings-c24-backup.json`＝c6 期 probe 垃圾串・git ignored）。
+- 验证：CDP 桌面复拍 **7/7**；本批 src 零改动（不做 tsc/全量——按用户令改定向）。字据：`.tmpbuild/{c24-saveas-native,c24-pty-live,c24-kill-confirm,c24-kill-done,c24-live1}.png`、`.tmpbuild/c24-progress.md`。
+
+---
+
 ## [R666z] — 2026-12-02
 
 - **c23 账注对齐＋八根今形总账钉**：
