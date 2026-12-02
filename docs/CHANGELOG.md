@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667m] — 2026-12-02
+
+- **c35 语言选择器名册对齐 `langOf`（JSON／TOML/INI／Markdown 缺档）**：
+  - **定罪**：`LANGUAGE_CHOICES` 只有 `verilog/systemverilog/plaintext`，但 `langOf` 会把 `.json/.toml/.md` 建成 `json/ini/markdown`。打开 `tauri.conf.json` 时状态栏念 `JSON`，语言选择器只列三档且高亮 `Verilog`；切走后无法切回 JSON——同档位校验也会拒收 `json/ini/markdown` 覆盖，属**单向语言切换**。
+  - **修形**：`LANGUAGE_CHOICES` 补齐六档 `verilog/systemverilog/plaintext/markdown/json/ini`；标签沿用既有 `langLabel`；覆盖校验与选择器共用同一名册。c34 的 `activeId` 让 JSON 档开框即高亮 `JSON（当前）`，回车 no-op。
+- 验证（定向，⛔ 全量）：新册 `languageRosterR667m` 3/3＋editorPrefs/statusPickersCurrentR667l/quickInput/ideShell 四册共 **5 册 174/174** 绿，`tsc --noEmit` 0。桌面真臂：打开 `tauri.conf.json`（状态栏 `JSON`）点语言选择器＝六项全列、`aria-selected` 落 `json`；回车后选择器关闭、状态栏仍 `JSON`、焦点回 `DIV.native-edit-context`；收场关档回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667m-0-lang-missing-json,r667m-1-json-listed,r667m-2-json-enter,r667m-3-restored}.png`、`.tmpbuild/c35-progress.md`。
+
+---
+
 ## [R667l] — 2026-12-02
 
 - **c34 状态栏四颗选择器两罪两修（当前值预选／还焦）**：

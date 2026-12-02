@@ -27,7 +27,7 @@ import { encodingLabel, type FileEncoding } from './fileEncoding';
 // ── 语言模式 ────────────────────────────────────────────────────────────────
 
 /** 可选语言（id＝Monaco language id；显示名走 langLabel，⛔ 两处各译一遍）。 */
-export const LANGUAGE_CHOICES = ['verilog', 'systemverilog', 'plaintext'] as const;
+export const LANGUAGE_CHOICES = ['verilog', 'systemverilog', 'plaintext', 'markdown', 'json', 'ini'] as const;
 export type LanguageId = (typeof LANGUAGE_CHOICES)[number];
 
 /** 语言 id → 状态栏/快选显示名（未知 id＝原样念出——诚实过手，⛔ 编中文名）。 */
