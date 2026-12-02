@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666r] — 2026-12-02
+
+- **键名展示归一（c15・c14 幕验在册观察转批）**：菜单键位窗实弹露丑串——新建终端＝`Ctrl+Shift+backquote` 原样小写上屏（VS Code 同款＝`Ctrl+Shift+`` `）。根＝displayKey 只归 F 键与单字符，长名键（backquote/space/escape/方向…）无 map。
+- 修形：displayKey 加 **KEY_LABELS 单颗主人**（backquote→` ・escape→Esc・space→Space・arrow*→↑↓←→・pageup/pagedown→PageUp/PageDown・home/end/backspace/delete/insert 全名；其余长名首字母大写兜底）——palette 右栏/键帽/菜单键位窗三展示面同吃这颗，一处全修（⛔ 各面自拼 map）。
+- 钉：新册 keyLabelR666r 四颗（backquote 正形・长名口径・F 键/字母⛔ 回归・源文件⛔ 第二份 map〔TitleBar/CommandPalette 零 backquote 字面反钉〕）。
+- 验证：新册 4/4・全量 344 册 **3965/3965**・tsc 0・r666q 幕验 [1] 复跑正形（「新建终端Ctrl+Shift+`」实弹）・⛔ 页面异常。
+
+---
+
 ## [R666q] — 2026-12-02
 
 - **终端根补「杀死当前终端」（c14・VS Code Kill Terminal 标准行）**：菜单面终端根此前只有新建孤颗——关会话唯一入口＝tab 内小 x（看不见摸不着），而面板内 closeSession（活必确认/已退静默/墓碑摘）主人早已在册＝真臂只在缺桥。

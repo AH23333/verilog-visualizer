@@ -86,5 +86,16 @@ export function formatAccelerator(spec: KeyBindingSpec, platform: Platform): str
   return [...mods, displayKey(b.key)].join('+');
 }
 
-/** 键名展示归一（'f7'→'F7'、','→','、单字母大写——VS Code 同款观感）。 */
-const displayKey = (k: string): string => (/^f\d{1,2}$/.test(k) ? k.toUpperCase() : k.length === 1 ? k.toUpperCase() : k);
+/** 键名展示归一（'f7'→'F7'、'backquote'→'`'、单字母大写——VS Code 同款观感）。
+ *  R666r（c15）定罪转批：长名键原样小写上屏——键位列上线后菜单面渗
+ *  「Ctrl+Shift+backquote」丑串（VS Code＝Ctrl+Shift+`）。⛔ 各展示面自己 map
+ * （palette/键帽/菜单键位窗同吃这颗主人，一处全修）。 */
+const KEY_LABELS: Record<string, string> = {
+  backquote: '`', space: 'Space', escape: 'Esc', enter: 'Enter', tab: 'Tab',
+  backspace: 'Backspace', delete: 'Delete', insert: 'Insert',
+  home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown',
+  arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→',
+};
+const displayKey = (k: string): string =>
+  KEY_LABELS[k.toLowerCase()]
+  ?? (/^f\d{1,2}$/.test(k) ? k.toUpperCase() : k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1));
