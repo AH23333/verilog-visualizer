@@ -7,6 +7,22 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667j] — 2026-12-02
+
+- **c32 状态栏问题计数 → 问题面板焦点闭环（四罪四修）**：
+  - **定罪 ①（开面板不送焦）**：点状态栏 X/Y 只 `setPanelOpen(true); setPanelTab('problems')`，焦点仍留在状态栏钮上；键盘用户要再 Tab 穿整个工作台才够得着问题行。
+  - **定罪 ②（已在问题 tab 时再点＝死路）**：面板开着、焦点在编辑器/AI 面板时再点 X/Y，面板不换、焦点也不动——同一颗入口第二次按等于没按。
+  - **定罪 ③（无问题面板没有落点）**：空问题面板只有「没有问题」文本，过滤框在面板头；旧形开面板后没有任何可继续键盘操作的焦点。
+  - **定罪 ④（组头兜底无焦点皮）**：全折叠时落点退到组头 `<button>`，但只有 `:hover` 皮；程序化 focus 在鼠标模态下不触发默认 `:focus-visible` 圈——焦点到了、屏上却看不见。
+  - **修形 ①**：`openProblemsPanel` 追加 `setPanelFocusRequest((n) => n + 1)`；`BottomPanel` 新增 `focusRequest`/`onFocusRequestHandled`，effect 在请求到达且 `tab==='problems'` 时把焦点送进面板。
+  - **修形 ②**：落点按现场挑——首条问题行 → 全折叠时的组头 → 过滤框（无问题）→ 问题 tab（最后兜底）；只在 `rootRef` 面板树内查，⛔ 全文档乱抓。
+  - **修形 ③**：消费即回调归零——从活动栏/Ctrl+J 等别处开面板时 `focusRequest=0`，⛔ 被上一次请求再抢一次焦点。
+  - **修形 ④**：`.vv-bp-row:focus` / `.vv-bp-group-head:focus` 统一 `--ide-accent` 描边＋`--ide-list-hover` 底（用 `:focus` 而非只 `:focus-visible`，程序化 focus 也亮）。
+- 验证（定向，⛔ 全量）：新册 `problemsPanelFocusR667j` 6/6＋状态栏/壳/问题面板/问题视图四册共 **5 册 178/178** 绿，`tsc --noEmit` 0。桌面真臂：空面板点 X/Y＝焦点落 `INPUT.vv-bp-filter-input`；注入 1 条配置告警后（状态栏 `1 0`）把焦点移到 AI 面板再点 X/Y＝焦点落 `LI.vv-bp-row`，回车真开 `example_counter4.v`；关面板后从状态栏重开＝mount 那拍焦点仍落首条问题行；全折叠后再点 X/Y＝焦点落 `BUTTON.vv-bp-group-head`，行/组头计算样式同为 `outline 1px solid rgb(0,120,212)`＋`background rgb(42,45,46)`；关面板后 Ctrl+J 开＝焦点留 `native-edit-context`（请求已归零，不抢焦）。收场清测试告警、关测试档，现场回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667j-1-empty-focus,r667j-2-row-focus,r667j-3-enter,r667j-4-mount-row-focus,r667j-5-ctrlj-no-steal,r667j-6-restored,r667j-7-collapsed-head-focus,r667j-8-row-focus-skin,r667j-9-head-focus-skin}.png`、`.tmpbuild/c32-progress.md`。
+
+---
+
 ## [R667i] — 2026-12-02
 
 - **c31 面包屑键盘 Roving tabindex（四罪四修）**：

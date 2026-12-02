@@ -79,7 +79,7 @@ export const narrowProblems = (raw: unknown[]): PanelProblem[] => {
 
 export type BottomPanelTab = 'problems' | 'output' | 'terminal';
 
-export default function BottomPanel({ tab, onTabChange, maximized = false, onMaximize, onClose }: {
+export default function BottomPanel({ tab, onTabChange, maximized = false, onMaximize, onClose, focusRequest = 0, onFocusRequestHandled }: {
   /** B2a：tab 受控上提 IdeShell（状态栏问题计数点击＝开面板切问题 tab——tab 态存壳本地＝
    *  外面叫它切它够不着；只提态不改 DOM，a11y 三件套原样）。 */
   tab: BottomPanelTab;
@@ -90,6 +90,10 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   onMaximize?: () => void;
   /** B8b：关闭钮（父件给才画——VS Code 面板头 ×）。 */
   onClose?: () => void;
+  /** R667j：外部（状态栏问题计数）点开面板＝请求把焦点送进问题体；每 +1 消费一次。 */
+  focusRequest?: number;
+  /** R667j：这次请求已消费（壳把请求归零——⛔ 下次从别处开面板又抢一次焦点）。 */
+  onFocusRequestHandled?: () => void;
 }) {
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
   /** R466③：最近一次读档的 archivedAt（编译完成枪的补读判据——档时间戳前进了＝读到了新档）。 */
@@ -100,6 +104,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   // 批次③ a11y：tab 间 ←→ 切换并移焦（VS Code 面板 tab 同款——三颗钮环序环绕）。
   const TAB_ORDER = ['problems', 'output', 'terminal'] as const;   // P5-7：终端第三 tab
   const tabRefs = useRef<Record<BottomPanelTab, HTMLButtonElement | null>>({ problems: null, output: null, terminal: null });
+  // R667j：面板根（焦点请求落点查询用——只在本面板树里找，⛔ 全文档乱抓）。
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const onTabKey = (e: RKeyboardEvent): void => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
@@ -183,6 +189,20 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   const counts = countBySeverity(allRows);                       // 过滤前总数（severity 钮念的数）
   const filtered = filterRows(allRows, view.query, view.showErrors, view.showWarnings);
   const groups = groupRows(filtered, view.groupMode);            // B41：模态分流（⛔ 组件里再写 if）
+  // R667j：状态栏问题计数点开＝焦点进问题体（VS Code 同款）。旧形只开面板、焦点留状态栏钮上——
+  // 键盘用户得再 Tab 穿整个工作台才够得着。落点优先级：首条问题 → 首个组头（全折叠）→ 过滤框
+  // （没有问题时）→ 问题 tab（最后兜底）。消费即回调归零（⛔ 下次从别处开面板又抢一次）。
+  useEffect(() => {
+    if (!focusRequest || tab !== 'problems') return;
+    const root = rootRef.current;
+    if (!root) return;
+    const target = root.querySelector<HTMLElement>('[data-workbench-panel-row]')
+      ?? root.querySelector<HTMLElement>('[data-workbench-panel-group-head]')
+      ?? root.querySelector<HTMLElement>('[data-workbench-problems-filter-input]')
+      ?? root.querySelector<HTMLElement>('[data-workbench-panel-tab="problems"]');
+    target?.focus();
+    onFocusRequestHandled?.();
+  }, [focusRequest, tab, onFocusRequestHandled]);
   // B23：输出查找派生（渲染期现算——⛔ 第二颗 state 存 hits；咬帽＝计数说破）。
   const outLog = snap?.log ?? '';
   // B62：输出多通道（VS Code Output 的 channel 选择器——三路全真：编译＝直播/快照双源／agent＝
@@ -224,7 +244,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
     return next < 0 ? 0 : next;
   });
   return (
-    <div className="vv-bp" data-workbench-panel-root>
+    <div ref={rootRef} className="vv-bp" data-workbench-panel-root>
       {/* tab 条照 VS Code 面板横排（问题/输出）＋右上动作槽（刷新——② 号触发）。 */}
       <div className="vv-bp-head">
         <div className="vv-bp-tabs" role="tablist" aria-label={t('面板')}>

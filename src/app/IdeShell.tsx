@@ -2064,8 +2064,10 @@ export default function IdeShell() {
   const [panelHeight, setPanelHeight] = useState(260);
   // B2a：底面板 tab 受控上提（状态栏问题计数点击＝开面板切问题 tab；BottomPanel 只收 props）。
   const [panelTab, setPanelTab] = useState<BottomPanelTab>('problems');
-  /** B2a：状态栏问题计数点击——开底面板＋切问题 tab（VS Code 点 X/Y 同款）。 */
-  const openProblemsPanel = () => { setPanelOpen(true); setPanelTab('problems'); };
+  // R667j：状态栏问题计数的「焦点进面板」请求（+1 一次；BottomPanel 消费后归零）。
+  const [panelFocusRequest, setPanelFocusRequest] = useState(0);
+  /** B2a：状态栏问题计数点击——开底面板＋切问题 tab（VS Code 点 X/Y 同款）＋焦点进问题体。 */
+  const openProblemsPanel = () => { setPanelOpen(true); setPanelTab('problems'); setPanelFocusRequest((n) => n + 1); };
   /** P5-7：Ctrl+` 开底面板＋切终端 tab（VS Code toggleTerminal 同款——已是终端 tab＝面板翻面〔VS Code 同款 toggle〕）。 */
   const toggleTerminalPanel = () => {
     if (panelOpen && panelTab === 'terminal') { setPanelOpen(false); return; }
@@ -3521,6 +3523,7 @@ export default function IdeShell() {
             <section className="ide-bottom-panel" data-workbench-panel-area aria-label={t('面板')}>
               {/* B8b：最大化/关闭两钮进面板头（props 下行——壳保持主人）。 */}
               <BottomPanel tab={panelTab} onTabChange={setPanelTab}
+                focusRequest={panelFocusRequest} onFocusRequestHandled={() => setPanelFocusRequest(0)}
                 maximized={panelMaximized} onMaximize={togglePanelMaximize}
                 onClose={() => setPanelOpen(false)} />
               <div className="ide-panel-resizer" data-workbench-panel-resizer
