@@ -18,9 +18,10 @@
  *  ⑤ 修剪一颗主人：B77 行为从 saveDirtyNow 里抽出成 applyTrimTrailingWhitespace，
  *     保存/另存共用（⛔ 抄两份＝改一处漏一处两张脸——本仓登记过的那族病）。
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, saveAsInFocus, runActionInFocus } from '../../src/app/workbenchFocus';
 
 const ROOT = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -108,5 +109,37 @@ describe('R666c（c3）：workbench.saveAs——另存为命令面五钉', () =>
     expect(en, '菜单标题').toContain("'另存为…': 'Save As…',");
     expect(en, '成功回执').toContain("'已另存为：{path}'");
     expect(en, '根外回执（不洗白那句）').toContain('this window is still editing the original');
+  });
+});
+
+describe('R666i ⑧ 行为钉：pickFocusEntry——画布先占幕形对在场文件⛔ 假话', () => {
+  const hits: string[] = [];
+  afterEach(() => { unregisterSourceEditor('src:c6.v'); unregisterSourceEditor('src:z.v'); setActiveSourcePanel(''); hits.length = 0; });
+  const fake = (p: string) => ({ path: () => p, selection: () => null, saveAs: async () => { hits.push(p); }, runAction: (id: string) => { hits.push(id); } });
+
+  it('台账被 panel-undefined 拍清空（幕上复刻形）＝fallbackPath 按 path 现查命中', () => {
+    registerSourceEditor('src:c6.v', fake('c6.v'));
+    setActiveSourcePanel('');                       // 关 tab 的 e.panel=undefined 那拍清账
+    expect(saveAsInFocus(), '⛔ 料＝照旧走 B38 照实说（⛔ 猜格）').toBe(false);
+    expect(hits).toEqual([]);
+    expect(saveAsInFocus('c6.v'), '画布展示 c6.v＝摸到同 path 的 src 格').toBe(true);
+    expect(hits).toEqual(['c6.v']);                 // 真派到臂，不是空转回 true
+    expect(runActionInFocus('editor.undo', 'c6.v'), 'undo 族同兜').toBe(true);
+    expect(hits).toEqual(['c6.v', 'editor.undo']);
+  });
+
+  it('activeId 命中＝老账优先（sticky 语义⛔ 被兜底劫持）', () => {
+    registerSourceEditor('src:c6.v', fake('c6.v'));
+    registerSourceEditor('src:z.v', fake('z.v'));
+    setActiveSourcePanel('src:z.v');                // 焦点在 z（画布抢位没发生）
+    expect(saveAsInFocus('c6.v')).toBe(true);
+    expect(hits, '兜底料不许翻掉焦点格').toEqual(['z.v']);
+  });
+
+  it('兜底查无此 path＝false（文件没在台账＝照实说判据不被水化）', () => {
+    registerSourceEditor('src:c6.v', fake('c6.v'));
+    setActiveSourcePanel('');
+    expect(saveAsInFocus('ghost.v')).toBe(false);
+    expect(hits).toEqual([]);
   });
 });

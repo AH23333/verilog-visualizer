@@ -14,7 +14,7 @@
 - **画布先占幕形治理（c6・真核幕验抓到的产品级洞）**：应用户「确定达到 IDE 标准？」拷问，起 `pnpm tauri dev` 真核拍幕——Edit 五颗幕形/双分节线/File 组另存为＋关闭族全活✓，但**开 counter.v（产品主场景）按 Ctrl+Shift+S 吐「没有活动源码编辑器」＝假话**：开 .v＝src＋画布联建，画布（或关 tab 的 panel-undefined 拍）抢走激活＝`activeId` 缺席，台账一票「按焦点」的命令面（saveAs/内建动作族/find·replace/gotoSymbol）对**在场的活动文件**集体误报。VS Code 的 active editor＝活动文件语义，⛔ 押 DOM 焦点时序。
 - **修形（一刀主人＋四臂递料）**：workbenchFocus 新增 `pickFocusEntry(fallbackPath?)`——activeId 命中＝老账一字不动（sticky 语义不改判），缺席＝按调用方递来的「当前展示文档 path」现查台账（同 path 的 src 格），查无＝undefined 照旧走 B38 照实说（⛔ 猜格）；`saveAsInFocus/runActionInFocus/quickOutlineInFocus/focusActiveEditor` 四颗全吃主人（可选参数向后兼容）。IdeShell 新增 `activeDocPathForFallback()`（非 src 面板的 `params.path ?? params.src`——画布料住 src 键＝tab tooltip :2248 同一把两键尺）递入五点位。
 - **幕验战果在册**：原生另存框真弹（另存为・初名・类型・取消臂静默⛔ 脏点）＝c3 幕上活；Edit(E)/Alt+E/树面八颗＝c4 幕上活；File 组另存为…/关闭当前·所有编辑器/分节线＝c3/c5 幕上活。**未完项**：c6 修后的幕上复拍（画布态另存真弹）＝待用户点头后一次跑完（⛔ 断轮占屏——用户明令）。
-- 钉：saveAsR666c ⑦ 新幕形钉（主人本体・四函数全吃⛔ old-style 残留反钉・五点位递料）＋④ 换新形串。
+- 钉：saveAsR666c ⑦ 新幕形钉（主人本体・四函数全吃⛔ old-style 残留反钉・五点位递料）＋④ 换新形串；**⑧ 行为钉三颗**（真调台账）＝panel-undefined 清账形 fallback 命中派到真臂／activeId 命中老账优先⛔ 被兜底劫持／查无此 path＝false 照实说——判据未被水化。
 
 ## [R666c] — 2026-12-02
 
