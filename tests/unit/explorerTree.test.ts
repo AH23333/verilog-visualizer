@@ -98,7 +98,7 @@ describe('hunt-多选批量：M3 剪切留板 / M4 目录台账按颗摘 / M12 �
 
   it('M3：剪切清板只在全成时（failures/blocked 任一非空＝板留着＋保留句并进同一条 flash）', () => {
     const seg = segOf('ExplorerOps.tsx', 'const pasteInto', 2600);
-    expect(seg, '清板条件（全成才清——旧形恒清＝没移走的没法重试）').toContain("clip === c && failures.length === 0 && blocked.length === 0) clip = null;");
+    expect(seg, '清板条件（全成才清——旧形恒清＝没移走的没法重试・R666g F1 板迁 explorerClipboard 后仍同源）').toContain("clipRef.current === c && failures.length === 0 && blocked.length === 0) clipRef.current = null;");
     expect(seg, '保留句并进失败那句（⛔ 另发一颗 flash 盖掉清单——单 toast 后盖前）').toContain("+ keepNote);");
     expect(seg, 'keepNote 在 cut＋有未成就时非空').toContain("c.mode === 'cut' && (failures.length > 0 || blocked.length > 0) ? t('（剪贴板保留着——没移走的可再粘一次）') : '';");
     const en = readFileSync(join(REPO, 'src', 'i18n', 'en.ts'), 'utf8');

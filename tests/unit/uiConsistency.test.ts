@@ -171,8 +171,9 @@ describe('低④：doc 节「新建」分流「新建文档」（bridgeNewDoc—
   });
   it('统一树菜单 doc 节长「新建文档」（label＋new-doc 通道；其余节照旧「新建文件」）', () => {
     expect(ops).toContain("t('新建文档')");
-    expect(ops, 'new-doc 恒落工程根＝R369 在案局限（bridgeNewDoc 无落点参数）——通道照旧')
-      .toContain('bridgeNewDoc(v)');
+    // R666g（F2）：「恒落工程根」旧局限退役——dir 折进 name（两壳 sanitize 保段），落点随菜单现场。
+    expect(ops, 'new-doc 落点随 dir（带目录 name 直通宿主）').toContain('const rel = d.dir ? `${d.dir}/${v}` : v;');
+    expect(ops, '枪吃带段名').toContain("run(bridgeNewDoc(rel), undefined, [d.dir ?? '']);");
   });
 });
 

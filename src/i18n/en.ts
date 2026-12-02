@@ -1184,7 +1184,18 @@ export const EN: Record<string, string> = {
   '没能读出剪贴板：': 'Could not read the clipboard: ',
   '永久删除 {name}？': 'Permanently delete {name}?',
   '此操作无法撤销。': 'This cannot be undone.',
-  '删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+  '删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
+  '从快照恢复…': 'Restore from snapshot…',
+  '从快照恢复——哪一颗文件？': 'Restore from snapshot — which file?',
+  '列出版本': 'List versions',
+  '这颗文件没留过快照。': 'This file has no snapshots kept.',
+  '这台工程还没留过快照账。': 'This project has not kept any snapshot ledger yet.',
+  '退回哪一版（{rel}{trunc}）': 'Restore which version ({rel}{trunc})',
+  '・清单帽咬着': ', listing cap bites',
+  '第 {seq} 版・{when}': 'Version {seq} · {when}',
+  '旧文 {n} 字节': 'old text {n} bytes',
+  '旧文没能落盘（档记着字节数 {n}）': 'old text never landed on disk (ledger records {n} bytes)',
+  '已退回 {rel} 的第 {seq} 版。': 'Restored {rel} to version {seq}.',
   '这是个空文件夹——整夹删除，没有可留档的内容。': 'This folder is empty — deleting it removes the folder alone; there is no content to snapshot.',
 
   // ===== R370／#202：源码写链（源码格可编辑・脏标记・Ctrl+S 存盘・先存后编・改名联动） =====
@@ -1670,9 +1681,9 @@ export const EN: Record<string, string> = {
   '有 {n} 颗没能粘贴：': '{n} item(s) could not be pasted: ',
   '有 {n} 颗没能删除：': '{n} item(s) could not be deleted: ',
   '永久删除选中的 {n} 项？': 'Permanently delete the {n} selected item(s)?',
-  '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with the {n} entries inside (direct listing). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
-  '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted together with at least {n} entries inside (the folder-listing cap bites, so the count is incomplete). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
-  '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。': 'The folder is deleted whole (its listing could not be read, so the count inside is unknown). The host keeps a snapshot version before deleting, but this UI has no restore entry yet.',
+  '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The folder is deleted together with the {n} entries inside (direct listing). The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
+  '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The folder is deleted together with at least {n} entries inside (the folder-listing cap bites, so the count is incomplete). The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
+  '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The folder is deleted whole (its listing could not be read, so the count inside is unknown). The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
 
   // ===== R421／批次⑫-A：资源管理器拖拽（Ctrl 复制/同名询问——「重命名/取消/副本」复用现键） =====
   '覆盖': 'Overwrite',

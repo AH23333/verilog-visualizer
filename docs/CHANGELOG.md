@@ -9,6 +9,24 @@
 
 ---
 
+## [R666g] — 2026-12-02
+
+- **定罪（IDE 基线审计第三轮・ExplorerOps 簇四罪——用户令「先把之前所有问题修复，然后继续自行挖掘并同时修复」解冻后续刀）**：
+  - **F1（危害最大）**：explorer 剪贴板住模块级单例・账是**根相对**路径——同窗换根（`applyRootSwap`）清尽 closed/nav/MRU 等七本账，独漏这一本：旧根剪一颗 `counter.v`，换根后对同名 rel 一记粘贴＝把**新工程**那颗真档搬走（跨工程误删级）。
+  - **F2**：目录行右键「新建文档」恒落**工程根**（`bridgeNewDoc(v)` 无落点参——菜单长在目录行上却把档扔到根＝落点谎）。实证两壳都吃带目录名（Rust `sanitize_rel` 保段＋`unique_name` 候选含目录段＋parent 自动建；扩展 dispatch `segs.pop` 同口径）＝纯 TS 一行可修，无需动宿主。
+  - **F3**：统一树行键盘哑——VS Code 基线 F2＝重命名/Delete＝删除/Mod+C·X·V＝复制剪切粘贴，旧形只认 Shift+F10/ContextMenu 开菜单；三节全量树零行键。
+  - **F4**：快照账死路——宿主 `listSnapshots`/`restoreSnapshot` 两腿在册，全产品消费者只有 DocApp/CanvasApp（开着的文档脸）；explorer 删除路照实念「删除前宿主会留一版快照档，但当前界面还没有恢复入口」＝网罩住人按不到（快照能力对 explorer 用户等于没有）。
+- **修**：
+  - **F1**：板账本体拆居新档 `src/app/explorerClipboard.ts`（清板家归账本——⑨a 薄壳纪律钉着 IdeShell ⛔ 直持 ExplorerOps，两全之法）；`resetExplorerClipboard()` 进 `applyRootSwap` 重置序列（与 closed/nav/MRU 同列第八本账）。
+  - **F2**：`commit` 新-doc 臂 `rel = d.dir ? \`${d.dir}/${v}\` : v` 直送（两壳 sanitize 正名）；失效链同改 `[d.dir ?? '']`（R532·U11 根层兜底语义随落点走）。
+  - **F3**：`UnifiedTree` 行 `onKeyDown` 接真——F2/Delete/Mod+C·X·V 经扩形 `direct` 信封（`ExplorerOpRequest.direct` 增至六态）回 `ExplorerOps.runDirect` **同一族函数**（⛔ 树那头另写一套账；Alt/Shift 组合让位窗键与 Shift+F10；多选⛔改名与菜单 disabled 同判据）。
+  - **F4**：空白＋行菜单两颗「从快照恢复…」（showInput 预填最近删颗→`listSnapshots` 空列分「这颗没留过/工程没账」两脸→showPick 挑版→`restoreSnapshot`→父目录失效＋flash 回执＝两腿首颗消费者，零新宿主能力）；删除确认四串改口「…事后可以从空白右键『从快照恢复…』逐颗拿回」（措辞跟着事实走）；行面多选⛔（逐颗挑没意义）；删成才记预填账（多选只记成颗・目录颗不记）。
+- **测试**：新册 `explorerOpsR666g.test.ts` 四钉（板账独立档＋换根点名・落点拼接・键盘回同族函数・恢复入口两处＋两脸分说）；旧钉换口五颗（ideShell ⑨a 薄壳在场⑱d 板形／a11yKeyboard ⑤ 键块窗扩 2000／uiConsistency 低④ new-doc 形／r532 U11 失效链／explorerTree M3 清板形）＋删除措辞钉三处换新话。
+- **验证**：vitest 4043/4043（337 册）・cargo 见下・双 tsc 0・gates 100 格。
+- **口径记档（未定罪）**：Rust `sanitize_rel` 对 `..` 是**滤段静默钳**非拒单——F2 带目录名后此口径上到主路，观察项在册。
+
+---
+
 ## [R666f] — 2026-12-02
 
 - **定罪（IDE 基线审计第三轮・开窗决策簇九罪中的实伤七颗）**：

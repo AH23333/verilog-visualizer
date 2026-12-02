@@ -722,7 +722,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
 
   it('⑨c 删除＝确认框＋诚实措辞（快照真话・目录颗数「至少」口径・空夹真话）＋错误脸 6s 自退', () => {
     expect(opsCode, '确认框标题（永久删除 X？）').toContain("t('永久删除 {name}？'");
-    expect(opsCode, '快照真话（⛔ 夸大可恢复性——恢复入口不存在就说没有）').toContain('删除前宿主会留一版快照档，但当前界面还没有恢复入口。');
+    expect(opsCode, '快照真话（R666g F4：恢复入口已接「从快照恢复…」——措辞跟着事实走）').toContain('删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。');
     expect(opsCode, '目录项数讲清（childrenOf 直读清单——R452／低③ 起所有节同一口径）').toContain('文件夹会连里面的 {n} 项一起删掉（直读清单）。');
     expect(opsCode, '帽下项数＝「至少」口径（⛔ 把下界念成全数）').toContain('文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）');
     expect(opsCode, '空夹真话（宿主 snapshotWhy 同款——没有可留档的内容）').toContain('这是个空文件夹——整夹删除，没有可留档的内容。');
@@ -741,9 +741,9 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
       '没能问到工程目录，复制不了绝对路径。',
       '没能写进剪贴板：',
       '永久删除 {name}？',
-      '删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
-      '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
-      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
+      '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
+      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
       '这是个空文件夹——整夹删除，没有可留档的内容。',
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
@@ -1707,8 +1707,10 @@ describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽�
 
   it('⑱d 粘贴语义：模块级剪贴板＋cut=renamePath/copy=copyPath＋让位命名「副本 (n)」＋多文件失败收集＋role 菜单＋en 新键', () => {
     // 剪贴板＝模块级单例（三节一颗——实例 state 互不可见＝跨节断粮；⛔ 进宿主：跨窗＝后续刀）。
-    expect(opsCode, '剪贴板形状（copy/cut＋路径集）').toContain("let clip: { mode: 'copy' | 'cut'; paths: string[] } | null = null;");
-    expect(opsCode, '粘贴可用态＝开菜单那一刻的剪贴板快照（⛔ 恒可用）').toContain('disabled: !clip');
+    // R666g（F1）：账本本体迁 explorerClipboard.ts（清板家要能被薄壳点名——⑨a 纪律⛔ 直持 ExplorerOps）。
+    const board9d = read('src/app/explorerClipboard.ts').replace(/\r\n/g, '\n');
+    expect(board9d, '剪贴板形状（copy/cut＋路径集・模块级）').toContain("current: { mode: 'copy' | 'cut'; paths: string[] } | null } = { current: null };");
+    expect(opsCode, '粘贴可用态＝开菜单那一刻的剪贴板快照（⛔ 恒可用）').toContain('disabled: !clipRef.current');
     // 粘贴语义：cut＝renamePath 保持原名；copy＝copyPath＋让位命名。
     expect(opsCode, 'cut＝renamePath（移动保持原名——撞名＝拒单进收集，⛔ 原名让位）').toContain('go: () => bridgeRenamePath(p, to)');
     expect(opsCode, 'copy＝copyPath').toContain('go: () => bridgeCopyPath(p, to)');
@@ -1718,7 +1720,7 @@ describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽�
     expect(opsCode, '落点同层实名对表（childrenOf 直读——让位命名要对表现场）').toContain('bridgeChildrenOf(dir)');
     // 多文件逐颗走、失败收集（⛔ 一颗失败全停）；cut 粘后清剪贴板（VS Code 同款）。
     expect(opsCode, '粘贴失败脸（点名＋余数）').toContain("t('有 {n} 颗没能粘贴：'");
-    expect(opsCode, 'cut 粘后清剪贴板').toContain("clip = null;");
+    expect(opsCode, 'cut 粘后清剪贴板').toContain("clipRef.current = null;");
     // 空白/节头菜单（nodeId=null）：新建×2／粘贴／刷新（['']＝全清重取根）。
     expect(opsCode, '空白/节根分流（nodeId null）').toContain('if (nodeId === null)');
     expect(opsCode, '空白菜单刷新（全清语义）').toContain("action: () => onChanged([''])");
@@ -1748,9 +1750,9 @@ describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽�
       '有 {n} 颗没能粘贴：',
       '有 {n} 颗没能删除：',
       '永久删除选中的 {n} 项？',
-      '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
-      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
-      '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，但当前界面还没有恢复入口。',
+      '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
+      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
+      '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }

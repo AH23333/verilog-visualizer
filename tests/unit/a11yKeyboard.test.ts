@@ -111,7 +111,8 @@ describe('4-③ ⑤：树行键盘开右键菜单（Shift+F10／ContextMenu 键�
     // 4-① 后三节同吃 UnifiedTree——钉跟着真身走（旧 IdeShell 两节行渲染族退役）。
     const ut = read('src/app/UnifiedTree.tsx');
     expect(ut, '键判在场（ContextMenu 键＋Shift+F10 两族）').toContain("e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')");
-    const kb = ut.slice(ut.indexOf('onKeyDown={(e) => {'), ut.indexOf('onKeyDown={(e) => {') + 700);
+    // 窗宽 R666g（F3 行键族插进本块）后扩到 2000——覆盖整个 onKeyDown 到菜单 setOpReq（判据本体没动）。
+    const kb = ut.slice(ut.indexOf('onKeyDown={(e) => {'), ut.indexOf('onKeyDown={(e) => {') + 2000);
     expect(kb, '拦下 ⛔ 冒泡（浏览器自带菜单/树导航 ⛔ 抢——限在本键块内量，⛔ 全仓捞的钝钉）').toContain('e.stopPropagation();');
     expect(kb, 'preventDefault 同拍').toContain('e.preventDefault();');
     expect(kb, '开的是同一张 opReq 菜单（nodeId＝焦点行＋多选集快照）').toContain('setOpReq({ kind: \'u\', nodeId: n.data.id, x: r.left + 24, y: r.top + Math.min(r.height / 2, 12), selection:');

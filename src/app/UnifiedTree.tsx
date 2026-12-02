@@ -535,6 +535,24 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           // 4-③ 第二批：键盘开右键菜单（Shift+F10／ContextMenu 键——同一张菜单，坐标取行内中点；
           // 与 IdeShell 旧两节的判据同族）。注伪行照旧没操作。
           if (n.data.note) return;
+          // R666g（F3 键盘哑）：行动作键接真——F2＝重命名、Delete＝删除、Mod+C/X/V＝复制/剪切/粘贴
+          //（VS Code 行语义）。动作本体一律回 ExplorerOps.runDirect（与右键菜单同一族函数——⛔ 在树这头
+          // 另写一套账，两册必漂）；Alt/Shift 组合让位（Shift+F10 归开菜单、Alt 系归窗键）。
+          const mod = e.ctrlKey || e.metaKey;
+          const rowOp: '' | 'rename' | 'delete' | 'copy' | 'cut' | 'paste' =
+            e.key === 'F2' && !mod && !e.altKey && !e.shiftKey ? 'rename'
+              : e.key === 'Delete' && !mod && !e.altKey && !e.shiftKey ? 'delete'
+                : mod && !e.altKey && !e.shiftKey && (e.key === 'c' || e.key === 'C') ? 'copy'
+                  : mod && !e.altKey && !e.shiftKey && (e.key === 'x' || e.key === 'X') ? 'cut'
+                    : mod && !e.altKey && !e.shiftKey && (e.key === 'v' || e.key === 'V') ? 'paste'
+                      : '';
+          if (rowOp) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!n.isSelected) treeApi.current?.select(n.id);
+            setOpReq({ kind: 'u', nodeId: n.data.id, direct: rowOp, selection: [...(treeApi.current?.selectedIds ?? [n.data.id])] });
+            return;
+          }
           if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
           e.preventDefault();
           e.stopPropagation();

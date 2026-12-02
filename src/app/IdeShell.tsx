@@ -138,6 +138,7 @@ import { copyOsFilesIntoProject, copyOutcomeLine, makeDropWriter } from './exter
 // R387／#202：三栏①「资源管理器」本体（全量懒加载文件树——childrenOf 逐层取＋arborist 内建多选/拖拽；
 // 缓存/失效链/右键信封都自含在那颗文件里，本壳只递开格分流与节开合主人）。
 import UnifiedTree from './UnifiedTree';
+import { resetExplorerClipboard } from './explorerClipboard';   // R666g（F1）：换根清 explorer 剪贴板（板账是根相对的——账本独立档，⑨a 薄壳纪律⛔ 直持 ExplorerOps）
 // 批次 C1：侧栏「搜索」视图本体（输入框/三开关/分组结果/截断话都住 SearchView.tsx，
 // 本壳只递会话态与跳转分流——ExplorerOps/UnifiedTree 同款「主人持触发」分工）。
 import SearchView, { EMPTY_SEARCH_SESSION, type SearchSession } from './SearchView';
@@ -2422,6 +2423,9 @@ export default function IdeShell() {
       mruClear();   // B10：MRU 栈同清（旧根格全是死链——clearNav 同点纪律）
       setMruTick(-1);   // B10：换根时悬挂的循环会话也收（cancelCycle 已含在 mruClear）
       invalidateSymbolIndex();   // B25：换根＝索引整本失效（旧根模块全是死链）
+      // R666g（F1）：explorer 剪贴板同清——板里的账是**根相对**路径，旧形七本账独漏这一本：
+      // 换根后对同名 rel 一记 cut 粘贴＝把新工程那颗真档搬走（跨工程误删级危害，⛔ 只在新窗进程天然隔离）。
+      resetExplorerClipboard();
       // B78：model 台账同清——旧根 model（uri＝path 命名）在新根全是死内容，留着还会被同 rel 的
       //  新格命中复用（拿旧根 buffer 当新根文件＝比 undo 丢失更坏的假脸）。格已随 suspendClosed
       //  全关（owns=false ⛔ 连带销——这里点名清）。
