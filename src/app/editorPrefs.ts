@@ -106,22 +106,41 @@ export function writeTabSizePref(n: number): void {
   try { localStorage.setItem(TAB_SIZE_KEY, String(n)); } catch { /* 写不进＝内存里还留着 */ }
 }
 
-/** 缩进宽度快选（状态栏点击同一颗主人）。 */
+/** R667n：缩进快选（状态栏点击同一颗主人）——单位两档＋宽度三档同列；
+ *  Tab 档宽度念「列宽（制表符）」，⛔ 把制表宽度谎成空格数。 */
 export async function pickTabSizeInteractive(): Promise<void> {
   if (!currentFocus()) {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
     return;
   }
   const cur = currentFocusTabSize();
-  const items: QuickPickItem[] = TAB_SIZE_CHOICES.map((n) => ({
-    id: String(n),
-    label: t('{n} 个空格', { n }),
-    description: n === cur ? t('（当前）') : undefined,
-  }));
-  const sel = await showPick({ title: t('选择缩进宽度'), placeHolder: t('缩进宽度（空格数）'), items, activeId: cur === null ? undefined : String(cur) });
+  const spaces = currentFocusInsertSpaces();
+  const tabbed = spaces === false;
+  const curUnit = spaces === true ? 'spaces' : spaces === false ? 'tabs' : undefined;
+  const items: QuickPickItem[] = [
+    { id: 'spaces', label: t('使用空格缩进'), description: spaces === true ? t('（当前）') : undefined },
+    { id: 'tabs', label: t('使用制表符缩进'), description: spaces === false ? t('（当前）') : undefined },
+    ...TAB_SIZE_CHOICES.map((n) => ({
+      id: String(n),
+      label: tabbed ? t('{n} 列宽（制表符）', { n }) : t('{n} 个空格', { n }),
+      description: n === cur ? t('（当前）') : undefined,
+    })),
+  ];
+  const activeId = cur === null ? curUnit : String(cur);
+  const sel = await showPick({ title: t('选择缩进'), placeHolder: t('缩进单位与宽度'), items, activeId });
   if (!sel) return;
+  if (sel.id === 'spaces' || sel.id === 'tabs') {
+    const on = sel.id === 'spaces';
+    if (on === spaces) return;
+    if (!setFocusInsertSpaces(on)) {
+      showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
+      return;
+    }
+    writeInsertSpacesPref(on);
+    return;
+  }
   const n = Number(sel.id);
-  if (n === cur) return;
+  if (!Number.isFinite(n) || n === cur) return;
   if (!setFocusTabSize(n)) {
     showNotice(t('没有可切换的活动源码格。'), { severity: 'warn' });
     return;
@@ -229,6 +248,7 @@ export async function pickIndentKindInteractive(): Promise<void> {
     title: t('选择缩进单位（影响新输入，不转写存量）'),
     placeHolder: t('缩进单位'),
     items,
+    activeId: cur === true ? 'spaces' : cur === false ? 'tabs' : undefined,
   });
   if (!sel) return;
   const on = sel.id === 'spaces';

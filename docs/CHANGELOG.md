@@ -7,6 +7,18 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667n] — 2026-12-02
+
+- **c36 状态栏缩进钮：单位与宽度同列（Tab 档不说谎）**：
+  - **定罪 ①（单位不可达）**：状态栏缩进读数只开「2/4/8 个空格」宽度清单；切空格/制表符得去命令面板找「更改缩进单位…」——VS Code 状态栏同一点击两半都在。
+  - **定罪 ②（Tab 档谎报空格）**：`insertSpaces=false` 时读数念「制表符：4」，点开候选项仍写「4 个空格（当前）」——把制表宽度当成空格数。
+  - **修形**：`pickTabSizeInteractive` 改为一张清单——前两档「使用空格缩进／使用制表符缩进」（当前项带标记），随后三档宽度；Tab 档宽度念「{n} 列宽（制表符）」，空格档照念「{n} 个空格」。选中单位＝`setFocusInsertSpaces`＋记全局缺省；选中宽度＝`setFocusTabSize`＋记缺省；选回当前＝no-op。`activeId` 仍落当前宽度，开框即高亮。
+  - **顺带**：命令面板「更改缩进单位…」的快选也补 `activeId`（c34 同款当前值预选）。
+- 验证（定向，⛔ 全量）：新册 `indentUnitPickerR667n` 3/3＋editorPrefs/statusPickersCurrentR667l/statusBar/ideShell 四册共 **5 册 173/173** 绿，`tsc --noEmit` 0。桌面真臂（`tauri.conf.json`，检测为空格 2）：点缩进＝清单五项、`aria-selected` 落 `2`；选「使用制表符缩进」＝状态栏 `制表符：2`、焦点回编辑器；再点＝宽度项变「2 列宽（制表符）（当前）」；选回「使用空格缩进」＝恢复 `空格：2`。收场关档回「欢迎＋AI 面板」，并还原 `vvh.wb.insertSpaces` 原值。
+- 字据：`.tmpbuild/{r667n-0-units,r667n-1-tab-status,r667n-2-tab-width-label,r667n-3-restored}.png`、`.tmpbuild/c36-progress.md`。
+
+---
+
 ## [R667m] — 2026-12-02
 
 - **c35 语言选择器名册对齐 `langOf`（JSON／TOML/INI／Markdown 缺档）**：

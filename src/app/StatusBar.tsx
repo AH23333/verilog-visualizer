@@ -110,7 +110,7 @@ export function StatusLanguage() {
   );
 }
 
-/** B2c：缩进宽度读数（VS Code「Spaces: 4」位）——点击＝pickTabSizeInteractive。
+/** B2c：缩进宽度读数（VS Code「Spaces: 4」位）——点击＝pickTabSizeInteractive（R667n 单位＋宽度同列）。
  *  B17：单位分流（insertSpaces 现读——制表符档念「制表符：{n}」⛔ 一律念空格＝对 Tab 档用户撒谎）。 */
 export function StatusTabSize() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -120,7 +120,7 @@ export function StatusTabSize() {
   const spaces = currentFocusInsertSpaces();
   return (
     <button type="button" className="ide-status-item" data-workbench-status-tabsize
-      title={t('选择缩进宽度')} aria-label={t('选择缩进宽度')}
+      title={t('选择缩进')} aria-label={t('选择缩进（单位与宽度）')}
       onMouseDown={keepEditorFocus}
       onClick={() => { void pickTabSizeInteractive(); }}>
       {spaces === false ? t('制表符：{n}', { n: size }) : t('空格：{n}', { n: size })}

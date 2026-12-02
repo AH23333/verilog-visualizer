@@ -42,9 +42,10 @@ describe('R667l ①：选择清单预选当前值（⛔ 默认第一项）', () 
 
   it('四颗选择器都把当前值当 activeId 交给 showPick', () => {
     const prefs = read('src/app/editorPrefs.ts');
-    expect(prefs).toContain("items, activeId: cur ?? undefined });");
-    expect(prefs).toContain("items, activeId: cur === null ? undefined : String(cur) });");
-    expect(prefs.match(/activeId:/g)?.length).toBe(4);
+    expect(prefs.match(/activeId: cur \?\? undefined/g)?.length).toBe(3);   // 语言/行尾/编码
+    expect(prefs).toContain('const activeId = cur === null ? curUnit : String(cur);');   // 缩进（R667n 单位＋宽度）
+    expect(prefs).toContain('items, activeId });');
+    expect(prefs).toContain("activeId: cur === true ? 'spaces' : cur === false ? 'tabs' : undefined,");
   });
 
   it('运行档：语言／缩进／行尾／编码各开框一次，activeId＝当前值', async () => {

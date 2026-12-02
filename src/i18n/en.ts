@@ -1257,6 +1257,12 @@ export const EN: Record<string, string> = {
   '缩进宽度（空格数）': 'Indentation (spaces)',
   '{n} 个空格': '{n} spaces',
   '空格：{n}': 'Spaces: {n}',
+  '选择缩进': 'Select Indentation',
+  '选择缩进（单位与宽度）': 'Select indentation (unit and size)',
+  '缩进单位与宽度': 'Indentation unit and size',
+  '使用空格缩进': 'Indent Using Spaces',
+  '使用制表符缩进': 'Indent Using Tabs',
+  '{n} 列宽（制表符）': '{n} columns (tabs)',
 
   // ===== UI 拉齐批 B3：编辑器组分栏与组间移动 =====
   '向右拆分编辑器': 'Split Editor Right',
