@@ -74,7 +74,8 @@ function onMessage(ev: MessageEvent) {
 }
 if (typeof window !== 'undefined') window.addEventListener('message', onMessage);
 
-const bytesToBase64 = (bytes: Uint8Array): string => {
+// R666c（c3）：export＝桌面 bridgeSaveAsText 共用这颗主人（⛔ 第二份分块 base64 手搓）。
+export const bytesToBase64 = (bytes: Uint8Array): string => {
   let bin = '';
   const CH = 0x8000;                       // 分块：String.fromCharCode(...大数组) 会栈溢出
   for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + CH)));

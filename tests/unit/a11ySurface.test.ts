@@ -89,7 +89,8 @@ describe('批次③ a11y 源码钉：TitleBar 菜单键盘链', () => {
   it('键盘链：开＝焦点进首行；Esc＝关且归还标题钮；←→＝开对面菜单；↑↓/Home/End＝menuNavIndex 移焦', () => {
     expect(tb).toContain(`dropRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()`);
     expect(tb).toContain('titleRefs.current[k]?.focus()');
-    expect(tb).toContain("setOpen(open === 'file' ? 'view' : 'file')");
+    // R666c（c4）：两对对开形退役——五根（含 edit）后 ←→ 走 MENU_ORDER 环（左→右邻接循环＝VS Code 实况）。
+    expect(tb, '←→＝MENU_ORDER 环').toContain("setOpen(MENU_ORDER[(i + (e.key === 'ArrowRight' ? 1 : MENU_ORDER.length - 1)) % MENU_ORDER.length])");
     expect(tb).toContain('menuNavIndex(e.key, rows.indexOf(document.activeElement as HTMLButtonElement), rows.length)');
   });
   it('图标钮可读名：command center + 窗控三颗 aria-label', () => {

@@ -3008,9 +3008,10 @@ describe('R466 A：UI chrome 三件套（①AI 球摘除・⑥设置入口重定
     expect(tbA, 'helpMenu 投影').toContain("toMenuEntries('help', ctx)");
     expect(tbA, '访问键 Alt+T（括注兑现）').toMatch(/e\.key === 't' \|\| e\.key === 'T'/);
     expect(tbA, '访问键 Alt+H').toMatch(/e\.key === 'h' \|\| e\.key === 'H'/);
-    expect(tbA, '←→ 对开扩到 terminal⇄help').toContain("setOpen(open === 'terminal' ? 'help' : 'terminal')");
-    // 注册表：菜单组型扩四颗（TitleBar 菜单＝名册投影，⛔ 第二份菜单真相）。
-    expect(regA, 'MenuGroup 四组').toContain("export type MenuGroup = 'file' | 'view' | 'terminal' | 'help'");
+    // R666c（c4）：对开形退役——五根（edit 入列）后 ←→＝MENU_ORDER 环。
+    expect(tbA, '←→＝MENU_ORDER 环（含 edit 五根）').toContain('export const MENU_ORDER: readonly MenuId[] = [\'file\', \'edit\', \'view\', \'terminal\', \'help\']');
+    // 注册表：菜单组型扩五颗（TitleBar 菜单＝名册投影，⛔ 第二份菜单真相）。
+    expect(regA, 'MenuGroup 五组').toContain("export type MenuGroup = 'file' | 'edit' | 'view' | 'terminal' | 'help'");
     expect(regA, 'menuDefs 收四组').toContain('export function menuDefs(group: MenuGroup');
     expect(idxA, 'toMenuEntries 收四组').toContain('export function toMenuEntries(group: MenuGroup');
     // 命令在册＋组位（palette 同吃同一张名册）。

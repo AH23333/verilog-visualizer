@@ -67,10 +67,17 @@ export function formatWindowTitle(activeTitle: string | null, activeDirty: boole
  *  帮助(H)」括注的兑现腿；键位表 Alt 系只有 Alt+←/→/Z，纯 Alt+t/h 无冲突）。纯函数上提给单测直跑
  *  （menuNavIndex 同款测试面）；接线在组件内的 window keydown（标题钮没焦点也要应）。
  *  带 ctrl/meta/shift＝null（⛔ 抢注册表组合键）；其余键＝null（⛔ 拦截不认识的键）。 */
-export type MenuId = 'file' | 'view' | 'terminal' | 'help';
+// R666c（c4・IDE 基线）：edit 组入列——此前菜单栏只有 文件/查看/终端/帮助 四颗，
+// 撤销/重做/剪贴板/全选/查找/替换全数菜单不可达（审计在册轻罪「Edit 菜单族⛔」；
+// VS Code 基线＝五根，Edit 是第二根）。访问键 Alt+E（menuAccessKey 同族）。
+export type MenuId = 'file' | 'edit' | 'view' | 'terminal' | 'help';
+/** ←→ 环形邻接序（菜单栏左→右实况；旧形 file⇄view/terminal⇄help 两对＝三颗对开缝的补丁形，
+ *  五根入列后统一走数组环——跨「查看↔终端」也连得上）。 */
+export const MENU_ORDER: readonly MenuId[] = ['file', 'edit', 'view', 'terminal', 'help'];
 export function menuAccessKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; key: string }): MenuId | null {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
   if (e.key === 'f' || e.key === 'F') return 'file';
+  if (e.key === 'e' || e.key === 'E') return 'edit';
   if (e.key === 'v' || e.key === 'V') return 'view';
   if (e.key === 't' || e.key === 'T') return 'terminal';
   if (e.key === 'h' || e.key === 'H') return 'help';
@@ -159,6 +166,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   // 勾态〔isChecked〕、分节线〔separatorBefore〕都在名册那颗纯函数里——本文件⛔ 再列一遍菜单真相）。
   // R466（用户验收⑤）：「文件/查看」之外补「终端(T)」「帮助(H)」两颗（项全由名册派生——真通道见 definitions.ts）。
   const fileMenu: MenuEntry[] = toMenuEntries('file', ctx);
+  const editMenu: MenuEntry[] = toMenuEntries('edit', ctx);   // R666c（c4）：Edit 族投影（名册派生——⛔ 本文件列真相）
   const viewMenu: MenuEntry[] = toMenuEntries('view', ctx);
   const terminalMenu: MenuEntry[] = toMenuEntries('terminal', ctx);
   const helpMenu: MenuEntry[] = toMenuEntries('help', ctx);
@@ -166,7 +174,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   const onOpenPalette = (): void => ctx.openPalette('commands');
   // 批次③ a11y：菜单键盘链（VS Code 行为——标题钮 ↓/Enter 开且焦点进首行；行内 ↑↓/Home/End 环绕、
   // ←→ 跳相邻菜单并开之、Esc 关且焦点**归还标题钮**；⛔ 发明新交互）。
-  const titleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({ file: null, view: null, terminal: null, help: null });
+  const titleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({ file: null, edit: null, view: null, terminal: null, help: null });
   const dropRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -193,8 +201,11 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       // R466（用户验收⑤）菜单扩四颗：←→ 仍按对开（file⇄view／terminal⇄help 两对）——
       // 换菜单＝开对面那颗，effect 把焦点送进首行（VS Code 同款）。
-      if (open === 'terminal' || open === 'help') setOpen(open === 'terminal' ? 'help' : 'terminal');
-      else setOpen(open === 'file' ? 'view' : 'file');
+      // R666c（c4）：edit 入列后两对补丁形换 MENU_ORDER 环（五根左→右邻接循环＝VS Code 实况）。
+      if (!open) return;
+      const i = MENU_ORDER.indexOf(open);
+      if (i < 0) return;
+      setOpen(MENU_ORDER[(i + (e.key === 'ArrowRight' ? 1 : MENU_ORDER.length - 1)) % MENU_ORDER.length]);
       return;
     }
     const rows = focusableRows();
@@ -250,6 +261,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     <div className="ide-titlebar" data-titlebar-root role="banner" aria-label={t('标题栏')} onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
       <div className="tb-left">
         {menu('file', t('文件(F)'), fileMenu)}
+        {menu('edit', t('编辑(E)'), editMenu)}   {/* R666c（c4）：Edit 根（Alt+E・项全由名册派生） */}
         {menu('view', t('查看(V)'), viewMenu)}
         {/* R466（用户验收⑤）：菜单栏扩展——终端/帮助两颗（括注字母＝Alt+T/Alt+H 访问键，menuAccessKey 同族）。 */}
         {menu('terminal', t('终端(T)'), terminalMenu)}

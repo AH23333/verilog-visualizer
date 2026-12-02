@@ -2,7 +2,7 @@
  * 桌面壳文件桥调用点（R161）：方法名集中此文件——vscodeShell 的「前端调用表」读本文件为第三源，
  * Home/DocApp ⛔ 自行拼字符串调这颗方法（调用面漂移＝桌面壳静默 404）。
  */
-import { rpc } from './vscodeHost';
+import { rpc, bytesToBase64 } from './vscodeHost';
 import type { AgentBackend, AgentConfig, AgentTestConnectionResult } from './agentHost';
 // 解耦刀2：五颗 dock/ingress 装配归位 src/app/hostDockBoot.ts（桥层反向 import 消费层＝depgraph 实测 2 环病根；「模块加载即装」纪律由 boot 聚合器承接，防漏装面改由三窗接线钉＋反钉看住）。
 
@@ -171,6 +171,16 @@ export function bridgeAgentApprovalChoice(approvalId: string, choice: string): P
 /** 把整段正文写进工程内一档（桌面桥）：六道拒单与扩展壳 fs.writeTextFile 同一实现体（R163-A）。 */
 export function bridgeWriteTextFile(path: string, content: string, overwrite?: boolean): Promise<WriteReceipt> {
   return rpc<WriteReceipt>('writeTextFile', { path, content, ...(overwrite === undefined ? {} : { overwrite }) });
+}
+
+/** R666c（c3・另存为）：把一段正文交**宿主原生另存框**落盘——复用画布导出那颗在册方法
+ *  （桌面 dispatch `saveExportFile` ⇒ `save_export_ui_at`：pick_export + write_with_snapshot +
+ *  record_landing，两壳同形・⛔ 新命令名〔调用表/契约零漂移〕）。5 分钟超时＝等用户点框
+ *  （vscodeHost.saveExportFile 同款口径）；回包 savedAs＝落点显示名（根内相对名/根外绝对路径——
+ *  export_display_name 那颗主人），cancelled＝正常下落⛔ 报成错。 */
+export interface SaveAsReceipt { savedAs: string | null, cancelled: boolean, snapshot: number | null }
+export function bridgeSaveAsText(defaultName: string, content: string): Promise<SaveAsReceipt> {
+  return rpc<SaveAsReceipt>('saveExportFile', { base64: bytesToBase64(new TextEncoder().encode(content)), defaultName, mime: 'text/plain' }, 300000);
 }
 
 /* ── R368（审查 P0-4）：文件操作族四颗（deskLocal——只长在桌面 vvh_request 臂上）──────────

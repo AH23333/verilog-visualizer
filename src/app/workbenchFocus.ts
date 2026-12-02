@@ -74,6 +74,10 @@ export interface SourceEditorEntry {
   /** B38：在格内执行 Monaco 内建动作（ed.getAction(id).run()——foldAll/jumpToBracket 那族；
    *  动作缺席＝静默 no-op（壳侧反馈由 runActionInFocus 的 false 分说）。 */
   runAction?: (actionId: string) => void;
+  /** R666c（c3）：另存为臂（格内本体：修剪同保存链 → 宿主原生另存框 → 根内 retarget／根外回执
+   *  不挪格——落点与账全在这颗里收，⛔ 壳侧合成键轮询〔原生框不在 getActiveRequest 账内＝
+   *  取消会被 polling 判成失败〕）。回执/失败句由臂自己上脸。 */
+  saveAs?: () => Promise<void>;
   /** R531·U10（16 号档 P3）：夺回焦点（ed.focus()——editor.find/replace 的先决臂：
    *  全局键只在焦点不在 Monaco 内时收到〔Monaco standalone 键位命中即
    *  preventDefault＋stopPropagation——node_modules 实读〕，runAction 前不回焦＝
@@ -267,6 +271,15 @@ export function runActionInFocus(actionId: string): boolean {
   const ed = activeId ? editors.get(activeId) : undefined;
   if (!ed?.runAction) return false;
   ed.runAction(actionId);
+  return true;
+}
+
+/** R666c（c3）：在活动源码格起「另存为」（无活动格/格无臂＝false——命令侧照实说「没有活动
+ *  源码编辑器」，⛔ 无声失败同 B38 纪律）。回执/失败句子住格内臂（它才有 flashNote/基线账）。 */
+export function saveAsInFocus(): boolean {
+  const ed = activeId ? editors.get(activeId) : undefined;
+  if (!ed?.saveAs) return false;
+  void ed.saveAs();
   return true;
 }
 

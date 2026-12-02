@@ -6,7 +6,7 @@ import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';
 import { dockviewMessages } from './dockviewMessages';   // R583：第三方 dockview 内置文案的覆盖口（关闭钮 aria-label＋开关/最大化播报）
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
-import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, bridgeInitProject, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
+import { bridgeListDocs, bridgeListSources, bridgeReadSource, bridgeReadAnyText, bridgeWriteTextFile, bridgeCreateFile, bridgeOpenDoc, bridgeNewDoc, bridgeStatus, bridgeCheckConfigText, bridgeChildrenOf, bridgeClipboardReadText, bridgeInitProject, bridgeSaveAsText, desktopInvoke, desktopSetZoom, isDesktopShell, setSrcOverride, type DocsList, type ShellStatus, type SourcesList } from '../lib/host/desktop';
 import { isReadonlyConfigDoc, isCheckableConfigDoc, notesToMarks } from '../lib/configMarks';   // R415→R416：四颗配置档的红线（判据在宿主，这里只管落点）
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { checkForUpdates } from '../lib/updateCheck';
@@ -35,7 +35,7 @@ import { showPick, showConfirm, getActiveRequest, type QuickPickItem } from './q
 import { fingerprint, decideExternalAction, shouldRunCheck, resolveConflictChoice, conflictPickOptions, notifyFsTick, onFsTick, requestSourceReload, onSourceReload, classifyDiskError, diskGoneMessage, type ConflictChoice, type DiskErrorKind } from './externalChange';
 // 块⑤：工作台焦点台账（AIPanel 上下文注入的「当前文件/选区」真源——SourcePanel 建格注册、
 // 活动格订阅记 id；台账本体住 workbenchFocus.ts，⛔ React state 第二颗）。
-import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, focusActiveEditor, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
+import { registerSourceEditor, unregisterSourceEditor, setActiveSourcePanel, clipSelectionText, notifyFocus, quickOutlineInFocus, runActionInFocus, focusActiveEditor, saveAsInFocus, subscribeFocus, currentFocusDocument, updateAllEditorOptions, updateAllModelOptions, type EditorOptions } from './workbenchFocus';
 // R441／#205：工作台上下文上行（「现场是什么」三面随 dockview 事件防抖推宿主——sys.ctxSnapshot
 // 的 activeEditor/lastTextUri/visibleTabs 数据源；collect 现问⛔ 快照，reporter/防抖住 workbenchContextReport.ts）。
 import { createWorkbenchReporter } from './workbenchContextReport';
@@ -559,6 +559,20 @@ const loadMonaco = (): Promise<MonacoNs> => (monacoOnce ??= (async () => {
  *  行号／Verilog 真语法高亮／minimap／搜索全由真件出；本文件 ⛔ 手搓词表切词）。
  *  R370／#202：写链接通（只读格＝R367 的诚实中间态，退役）——可编辑＋脏标记（tab 标题 `● `
  *  前缀）＋Ctrl+S 存盘（bridgeWriteTextFile 覆盖写）＋「编译并查看电路」先存后编。 */
+/** R666c（c3）：B77 修剪微臂——files.trimTrailingWhitespace 那颗行为**一颗主人**（保存链与另存为
+ *  共用；⛔ 两处各抄一遍＝改一处漏一处的两张脸）。修剪是**模型编辑**〔可撤销、光标保、版本号真涨〕，
+ *  从 model 上修⛔ 只改落盘串。 */
+function applyTrimTrailingWhitespace(model: NonNullable<ReturnType<MonacoEditorInstance['getModel']>>): void {
+  if (editorSettingsCurrent().trimTrailingWhitespace !== true) return;
+  const lines = trailingWhitespaceLines(model.getValue());
+  if (lines.length === 0) return;
+  model.pushEditOperations([], lines.map((ln) => {
+    const body = model.getLineContent(ln).replace(/\r$/, '');
+    const trimmed = body.replace(/[ \t]+$/, '');
+    return { range: { startLineNumber: ln, startColumn: trimmed.length + 1, endLineNumber: ln, endColumn: body.length + 1 }, text: '' };
+  }), () => null);
+}
+
 function SourcePanel(props: IDockviewPanelProps) {
   const [body, setBody] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -790,18 +804,8 @@ function SourcePanel(props: IDockviewPanelProps) {
     if (!ed || !model) return true;
     if (model.getVersionId() === savedVersionIdRef.current) return true;
     setSaveErr(null);
-    // B77：files.trimTrailingWhitespace——保存时修剪行尾空白（先修再取版本号/正文——修剪是**模型编辑**
-    //  〔可撤销、光标保、版本号真涨〕，⛔ 只改落盘串＝编辑器与磁盘两张脸）。
-    if (editorSettingsCurrent().trimTrailingWhitespace === true) {
-      const lines = trailingWhitespaceLines(model.getValue());
-      if (lines.length > 0) {
-        model.pushEditOperations([], lines.map((ln) => {
-          const body = model.getLineContent(ln).replace(/\r$/, '');
-          const trimmed = body.replace(/[ \t]+$/, '');
-          return { range: { startLineNumber: ln, startColumn: trimmed.length + 1, endLineNumber: ln, endColumn: body.length + 1 }, text: '' };
-        }), () => null);
-      }
-    }
+    // B77：files.trimTrailingWhitespace——保存时修剪行尾空白（R666c：微臂化＝与另存为同一颗主人）。
+    applyTrimTrailingWhitespace(model);
     const content = ed.getValue();
     const versionAtSave = model.getVersionId();
     // R423：落盘前对账——盘上指纹≠基线＝外部改过，**先问再盖**（⛔ 静默覆盖）。
@@ -841,6 +845,49 @@ function SourcePanel(props: IDockviewPanelProps) {
       return false;
     }
   }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk, reportDiskGone]);
+  // R666c（c3・另存为）：workbench.saveAs 的执行臂（菜单/键位单路从这里走，格内⛔ 再挂 keydown）。
+  //  正文＝修剪后现值（与保存链同一颗微臂主人＝两张脸不成立）；落点＝宿主原生另存框
+  //  （saveExportFile 那颗在册腿——两壳同形・写前快照网照罩・取消是正常下落）。
+  //  根内落点＝retarget 到那颗新档（改名同一条 updateParameters 通道——编辑器不重挂、改动与光标都保；
+  //  刚写盘＝存后处理整串照 saveDirtyNow 的收尾〔基线/日记/自动保存计时/标题/装饰〕）；
+  //  根外落点＝**不洗白**：本窗编辑的还是原来那份，那颗的账一颗都不许动（动了＝下次 Ctrl+S
+  //  自认"已存"跳过 no-op＝用户的原档从此存不上——谎比没做更坏），只交回执。
+  const saveAsNow = useCallback(async (): Promise<void> => {
+    const ed = editorRef.current;
+    const model = ed?.getModel();
+    if (!ed || !model) return;
+    applyTrimTrailingWhitespace(model);
+    const content = ed.getValue();
+    const from = pathRef.current;
+    let r;
+    try {
+      r = await bridgeSaveAsText(baseOf(from), content);
+    } catch (e) {
+      showNotice(t('另存为没写成：') + why(e), { severity: 'error' });
+      return;
+    }
+    if (r.cancelled) return;   // 取消＝用户自己的正常下落（CanvasApp 导出同一把尺），⛔ 报错⛔ 留痕
+    const savedAs = r.savedAs ?? '';
+    if (!savedAs) { showNotice(t('另存为没写成：') + '宿主回了"没取消"却没交出落点（这一发没写成，不算用户取消）', { severity: 'error' }); return; }   // 落点缺席＝程序失职句（⇔ exportUtils.saveExport 同一颗裸串主人，⛔ 第二把词条）
+    // 根内外判据＝export_display_name 那颗主人（protocol.rs）：根内＝'/' 分隔相对名，根外＝绝对路径
+    // （盘符 `C:` 或 UNC `//server` 打头）。
+    const outside = /^[a-zA-Z]:/.test(savedAs) || savedAs.startsWith('/');
+    if (outside) {
+      showNotice(t('已另存为：{path}——那颗在工程外，本窗编辑的还是原来那份。', { path: savedAs }));
+      return;
+    }
+    if (savedAs !== from) {
+      props.api.updateParameters?.({ ...(props.params as Record<string, unknown>), path: savedAs });
+    }
+    savedVersionIdRef.current = model.getVersionId();
+    baselineFpRef.current = fingerprint(content);
+    if (journalTimerRef.current) { clearTimeout(journalTimerRef.current); journalTimerRef.current = null; }
+    { const jr = journalRootOf(); if (jr) clearJournalEntry(jr, from); }
+    if (autoSaveTimerRef.current) { clearTimeout(autoSaveTimerRef.current); autoSaveTimerRef.current = null; }
+    dirtyDecoRefreshRef.current?.();   // 标题由 retarget 那拍 [path] effect 重算（⛔ 此处抢写）
+    flashNote(t('已另存为：{path}', { path: savedAs })
+      + (r.snapshot !== null ? t('（覆盖了那份档，旧文留在第 {n} 版）', { n: r.snapshot }) : ''));
+  }, [flashNote, props.api, props.params]);
   // B77：files.autoSave＝afterDelay——内容动后 1s 静止即存（VS Code 同档节拍；脏不脏 saveDirtyNow
   //  自己判〔干净＝no-op〕；写前冲突对账走既有链 ⛔ 自动保存绕过）。
   const scheduleAutoSave = useCallback(() => {
@@ -1137,6 +1184,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         // B38：内建动作执行臂（foldAll/unfoldAll/jumpToBracket 族——getAction().run() 官方缝；
         //  动作不在（Monaco 版本差异）＝静默 no-op，「格有没有臂」由台账层分说）。
         runAction: (actionId) => { const a = ed?.getAction(actionId); if (a) void a.run(); },
+        saveAs: () => saveAsNow(),   // R666c（c3）：workbench.saveAs 的落点（壳经 saveAsInFocus 摸这格）
         // R531·U10（16 号档 P3）：夺回焦点臂——editor.find/replace 全局路的先决步（焦点在
         //  Monaco 内时 standalone 键位命中即 stopPropagation〔实读〕，命令表收到 Mod+F ＝
         //  焦点必在外〔侧栏/终端/树〕；不回焦＝查找框开进「上次焦点」而不是这颗格）。
@@ -2856,6 +2904,11 @@ export default function IdeShell() {
     saveAllEditors: () => {
       if (!api) return;
       void saveAllDirty(api.panels.filter(isDirtyPanel));
+    },
+    // R666c（c3）：workbench.saveAs——活动源码格的另存臂（台账直呼——⛔ 合成键轮询：原生另存框
+    // 不在 getActiveRequest 账内，polling 会把「用户还在挑」误判成失败）。无格＝B38 同族照实说。
+    saveAsActiveEditor: () => {
+      if (!saveAsInFocus()) showNotice(t('没有活动源码编辑器。'), { severity: 'warn' });
     },
     // B65：撤销上次跨文件改名（台账/盖回编排住 renameCrossFile 同一颗——⛔ 壳里再摸桥）。
     undoCrossFileRename: () => { void undoLastCrossFileRename(); },

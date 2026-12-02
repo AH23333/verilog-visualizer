@@ -208,6 +208,9 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('关闭当前编辑器'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+W' },
+    // R666c（c5・IDE 基线）：close 族此前只 palette 可达——VS Code File 菜单有 Close Editor
+    //（脏格关闭确认＝closeGuard 同一颗守卫，菜单来路与键位来路同闸⛔ 两套）。
+    menu: { group: 'file', order: 50, separatorBefore: true },
     run: (ctx) => ctx.closeActivePanel(),
   },
   // ── B16：关闭命令族（活动格为锚；与 TabMenu 右键项同一颗主人 closePanels.ts——⛔ 两份实现。
@@ -228,6 +231,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'workbench.closeAllEditors',
     title: () => t('关闭所有编辑器'),
     category: () => t('视图'),
+    menu: { group: 'file', order: 51 },   // R666c（c5）：同上——VS Code File>Close All Editors 位
     run: (ctx) => ctx.closeAllEditors(),
   },
   {
@@ -321,6 +325,20 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('重新加载窗口'),
     category: () => t('窗口'),
     run: (ctx) => ctx.reloadWindow(),
+  },
+  // ── R666c（c3・IDE 基线）：另存为——VS Code File>Save As… 同位同键（Mod+Shift+S 正是格内
+  //    Ctrl+S 硬编码让出的那颗位〔R516 注「另存为位——与注册表对齐 ⛔ 吃」〕。执行臂走
+  //    workbenchFocus 台账（无活动源码格＝照实说，B38 纪律）；落点＝宿主原生另存框
+  //    （⇔ 画布导出同一颗 saveExportFile 腿——两壳同形・写前快照网照罩）。
+  //    ⛔ 学 editor.save 的 scope:'local'：那颗的局部监听养着 closeGuard 合成 Ctrl+S，这颗没这依赖
+  //    ＝菜单/键/palette 单路一处真相）。──
+  {
+    id: 'workbench.saveAs',
+    title: () => t('另存为…'),
+    category: () => t('工程'),
+    keybinding: { base: 'Mod+Shift+S' },
+    menu: { group: 'file', order: 29 },
+    run: (ctx) => ctx.saveAsActiveEditor?.(),
   },
   // ── B37：全部保存（VS Code File: Save All——原键 Ctrl+K S 是 chord＝解析器不支持，
   //    诚实不挂；「文件」菜单＋palette 两路进。批量算子住 closeGuard 同一颗保存臂）──
@@ -461,16 +479,68 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.reloadActiveSource(),
   },
+  // ── R666c（c4・IDE 基线）：Edit 菜单族六颗——审计在册轻罪「Edit 菜单族⛔」兑现（此前撤销/重做/
+  //    剪贴板/全选只在编辑器内键位可达，菜单栏无 Edit 根）。执行全走 runEditorAction（台账臂——
+  //    无活动源码格＝照实说，B38 纪律）。action id 实读 node_modules：undo/redo/selectAll＝
+  //    editorExtensions.js:412/437/464，clipboard 三颗＝clipboard/browser/clipboard.js:32 同族。
+  //    ⛔ 给这六颗挂全局键＝新病：焦点在树/搜索面时 Alt 无关的 Ctrl+Z 会把「活动格」撤销了——
+  //    VS Code 里 explorer 焦点按 Ctrl+Z 无 undo 上下文＝不动；本壳键位真相住 monaco 原生（编辑器
+  //    内直接按即可），菜单行不带键面＝诚实（⛔「面板写着却没人拦」R422 病根反向）。find/replace
+  //    两颗键（Mod+F/H）另有 R531 裁量：monaco 内 standalone 命中即吞＝零双触发，在外拉回格开框。──
+  {
+    id: 'editor.undo',
+    title: () => t('撤销'),
+    category: () => t('编辑器'),
+    menu: { group: 'edit', order: 10 },
+    run: (ctx) => ctx.runEditorAction('undo'),
+  },
+  {
+    id: 'editor.redo',
+    title: () => t('重做'),
+    category: () => t('编辑器'),
+    menu: { group: 'edit', order: 11 },
+    run: (ctx) => ctx.runEditorAction('redo'),
+  },
+  {
+    id: 'editor.cut',
+    title: () => t('剪切'),
+    category: () => t('编辑器'),
+    menu: { group: 'edit', order: 20, separatorBefore: true },
+    run: (ctx) => ctx.runEditorAction('editor.action.clipboardCutAction'),
+  },
+  {
+    id: 'editor.copy',
+    title: () => t('复制'),
+    category: () => t('编辑器'),
+    menu: { group: 'edit', order: 21 },
+    run: (ctx) => ctx.runEditorAction('editor.action.clipboardCopyAction'),
+  },
+  {
+    id: 'editor.paste',
+    title: () => t('粘贴'),
+    category: () => t('编辑器'),
+    menu: { group: 'edit', order: 22 },
+    run: (ctx) => ctx.runEditorAction('editor.action.clipboardPasteAction'),
+  },
+  {
+    id: 'editor.selectAll',
+    title: () => t('全选'),
+    category: () => t('编辑器'),
+    menu: { group: 'edit', order: 23 },
+    run: (ctx) => ctx.runEditorAction('editor.action.selectAll'),
+  },
   // ── R531·U10（16 号档 P3）：查找/替换（VS Code Mod+F／Mod+H〔mac 替换＝Mod+Alt+F〕同款）。
   //    全局形：焦点在 Monaco 内时 standalone 键位命中即 preventDefault＋stopPropagation
   //    （standaloneServices.js 实读）＝本表收不到、零双触发；焦点在外（侧栏/终端/树/搜索面）＝
   //    这条先 focusActiveEditor 拉回活动格再 runAction 开框。动作 id 实读（findModel.js:49/57）：
-  //    actions.find／editor.action.startFindReplaceAction。──
+  //    actions.find／editor.action.startFindReplaceAction。
+  //    R666c（c4）：两颗补落 edit 菜单（此前只有 palette/键可达——Edit 根入列它们该在场）。──
   {
     id: 'editor.find',
     title: () => t('查找'),
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+F' },
+    menu: { group: 'edit', order: 30, separatorBefore: true },
     run: (ctx) => ctx.findReplace?.('find'),
   },
   {
@@ -478,6 +548,7 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('替换'),
     category: () => t('编辑器'),
     keybinding: { base: 'Mod+H', mac: 'Mod+Alt+F' },
+    menu: { group: 'edit', order: 31 },
     run: (ctx) => ctx.findReplace?.('replace'),
   },
   // ── B1：转到行（VS Code Ctrl+G 同款；流程住 gotoLine.ts——状态栏 Ln/Col 点击同一颗主人）──

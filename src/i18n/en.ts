@@ -940,6 +940,7 @@ export const EN: Record<string, string> = {
   '最近工程': 'Recent projects',
   '开始': 'Start',
   '文件(F)': 'File',
+  '编辑(E)': 'Edit',
   '查看(V)': 'View',
   '关闭窗口': 'Close window',
   '资源管理器': 'Explorer',
@@ -1583,6 +1584,10 @@ export const EN: Record<string, string> = {
   '跟随光标：关（点击开启）': 'Follow Cursor: Off (click to turn on)',
 
   // ===== UI 拉齐批 B37：全部保存 =====
+  '另存为…': 'Save As…',
+  '已另存为：{path}': 'Saved as: {path}',
+  '已另存为：{path}——那颗在工程外，本窗编辑的还是原来那份。': 'Saved as: {path} — that file is outside the project; this window is still editing the original.',
+  '另存为没写成：': 'Save As did not write: ',
   '全部保存': 'Save All',
   '没能保存「{name}」——其余的没动。': 'Could not save "{name}" — the rest were left untouched.',
 

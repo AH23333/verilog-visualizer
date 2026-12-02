@@ -9,15 +9,20 @@
 
 ---
 
-## [R666c] — 2026-12-02（进行中・已落两刀）
+## [R666c] — 2026-12-02
 
 - **D-n 定罪（第二轮轻罪在册・本批落刀）**：`tauri-plugin-window-state` 的账是**全局一颗档**——A 工程调好的窗尺寸/位置带进 B 工程（VS Code 基线＝窗几何 per-workspace 记忆）。
 - **D-n 修**：插件摘除（Cargo.toml＋注册臂），自家四件套补位（`window_state_key`/`window_state_file`/`save_window_state`/`restore_window_geometry`）——按**生效根**分档（换根关窗落新根档）、净窗/无根＝`none` 档；键走 FNV-1a（⛔ 路径字符直进档名——非法字符/盘符大小写漂）；物理像素记账（⛔ scale 换算上盘）；恢复守卫两道（size/pos 先摆、`maximize()` 后上旗——tauri 2.12 正形・官方插件同款；账上落点不在任何在连屏＝只丢位置保尺寸——副屏拔掉窗永隐实测族）。R453 纪律自带：⛔ 存⛔ 还原 visible（只记四键＋两旗）。
 - **D3 连坐（R666b 净窗谱）**：`NoProjectChosen` 开机自动摆选框那一臂（R200 既有裁量）加 `&& !blank`——特意开的净窗⛔ 被模态框迎面劫持；双击开机没账照旧摆。
 - **git 取舍入档（README 新章「故意不做什么」）**：不内置 git——版本面＝自研写前快照网（配套 R666g F4 恢复入口），git 对课件定位是负担，要完整版本管理用 VS Code/Git 客户端同目录不冲突；检查更新＝发现与指路⛔ 静默升级（R664 裁量随章落字）。
+- **另存为（c3・第二轮轻罪「另存为⛔」兑现）**：`workbench.saveAs` 入册（Mod+Shift+S——正是格内 Ctrl+S 硬编码注释让出的那颗位・File 菜单 order 29）；执行臂住 SourcePanel（`saveAsNow`）：修剪吃**同一颗微臂主人**（`applyTrimTrailingWhitespace` 从保存链抽出——⛔ 抄两份两张脸）、落点走宿主原生另存框（复用画布导出那颗在册腿 `saveExportFile`⇒`save_export_ui_at`——两壳同形・写前快照网照罩・调用表零新行）、取消＝正常下落静默（CanvasApp 同一把尺）；根内落点＝retarget（改名同一条 `updateParameters` 通道——编辑器不重挂）＋存后处理整串；**根外落点不洗白**——savedVersionId/基线一颗都不动（动了＝下次 Ctrl+S 自认已存跳过＝原档从此存不上・谎比没做更坏），只交回执。**⛔ 合成键轮询形**（closeGuard savePanelViaCtrlS 那族）：原生框不在 getActiveRequest 账内＝polling 把「用户还在挑」判成失败——另存走台账直呼（`entry.saveAs`→`saveAsInFocus`・无格照实说=B38 纪律）。
+- **Edit 菜单族（c4・第二轮轻罪「Edit 菜单族⛔」兑现）**：菜单栏四根→五根——`MenuId`/`MenuGroup` 双型＋「编辑(E)」根（Alt+E 访问键）＋八颗落 edit 组（撤销/重做/剪切/复制/粘贴/全选六新颗＋查找/替换两颗 R531 已有键补落菜单位）；执行全走现成真通道（`runEditorAction`/`findReplace`——⛔ 假菜单项）。六新颗**⛔ 挂全局键**：焦点在树/搜索面时 Ctrl+Z 翻活动格＝surprising 新病（VS Code explorer 按 Ctrl+Z 无 undo 上下文＝不动；键位真相住 monaco 原生，菜单行不带假键面＝R422 病根反向不犯）。monaco action id 全有 node_modules 证人（editorExtensions.js:412/437/464・clipboard/browser/clipboard.js）。←→ 菜单跳换两对补丁形→`MENU_ORDER` 五根环。
+- **close 族补位（c5・挖新发现）**：「关闭当前编辑器」（Mod+W）与「关闭所有编辑器」此前只 palette 可达——VS Code File 菜单有此两位，补 file 组 order 50/51（50 带分节线）；执行沿用现成臂（⛔ 假菜单项・脏格守卫住 closeGuard 同一颗）。
+- **挖而记账不动刀（第三轮新发现两笔）**：①F1＝命令面板传统键全仓缺席——`KeyBindingSpec` 单键形，补 F1 需一键多形改造（改冲突账/渲染/keybindingsPage 三消费面）＝后续批；②终端菜单仅一颗（terminal.new）——本壳终端域本身薄（无 split/kill 面），按设计记账不硬造。
 - **写点名册随账**：`shared/writeSites.json` main.rs 三颗重号（窗账档＝姿态与临时类・⛔ 工程作品）。
-- **在册未完（本批后续刀）**：另存为（桌面零腿 vs 扩展壳 showSaveDialog＝双壳漂移・现成 `saveExportFile` 另存框腿可复用）、Edit 菜单族、`sanitize_rel` `..` 滤段口径观察。
-- **验证**：cargo 见提交注・vitest（writeSites 12/12・lifecycleCommandsR666b 9/9・全量见注）・app tsc 0・gates 100 格。
+- **在册未完**：`sanitize_rel` `..` 滤段口径观察；editor.save 菜单位（scope:'local' 的菜单执行问题＝与 closeGuard 合成 Ctrl+S 纠缠・另批）。
+- **环境记账**：C 盘余 ~0.5GB——全量 vitest 并发下真 IO 测试群（applyBrandMain/contextBlock/opencodeBridge）成片假红（`no space on device` 实锤＋单跑全绿归因）；本批验证 TEMP 重定向 D 盘＋串行跑。**用户侧待办**：清 C 盘（pagefile 17GB／Doubao 数据 5.9GB／Edge 1.4GB 为最大三项）。
+- **验证**：cargo 见提交注・vitest（writeSites 12/12・lifecycleCommandsR666b 9/9・saveAsR666c 6/6・editMenuR666c 5/5・TitleBar 连坐九册 261/261・全量见注）・app tsc 0・gates 100 格。
 
 ---
 

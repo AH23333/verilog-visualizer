@@ -145,6 +145,8 @@ export interface CommandContext {
   reloadWindow(): void;
   /** B37：workbench.saveAll——全部保存（批量算子住 closeGuard.ts 同一颗保存臂）。 */
   saveAllEditors(): void;
+  /** R666c（c3）：workbench.saveAs——另存为（臂住 workbenchFocus 台账——活动源码格的 saveAs）。 */
+  saveAsActiveEditor?(): void;
   /** B65：workbench.undoCrossFileRename——撤销上次跨文件改名（台账住 renameCrossFile.ts）。 */
   undoCrossFileRename(): void;
   /** B45：project.openRecent——打开最近的工程…（快选＋openProjectWindow 决策同一颗）。 */
@@ -184,7 +186,7 @@ export interface CommandContext {
 }
 
 /** TitleBar 菜单归属（R466／用户验收⑤：文件/查看之外扩「终端」「帮助」两颗——项全由名册派生）。 */
-export type MenuGroup = 'file' | 'view' | 'terminal' | 'help';
+export type MenuGroup = 'file' | 'edit' | 'view' | 'terminal' | 'help';
 
 /** 菜单位置（group＝TitleBar 菜单归属；order＝组内排序；separatorBefore＝项前分节线）。 */
 export interface MenuPlacement { group: MenuGroup; order?: number; separatorBefore?: boolean }
