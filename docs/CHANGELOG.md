@@ -7,6 +7,22 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667f] — 2026-12-02
+
+- **c28 右键菜单（ContextMenu 共享件）指针-键盘合流（四罪四修）**：
+  - **定罪 ①（悬停不移焦⇒回车跑错项）**：桌面右键 tab 单，悬停「关闭其他」——行上色，`activeElement` 仍是首行「关闭」；回车会跑「关闭」而非用户指的那条。
+  - **定罪 ②（选中行无皮／hover 皮零对比）**：键盘焦点行只有浏览器蓝框、底色透明；hover 皮写 `var(--surface)`＝菜单底 `--menu-bg` 同为 `#1f1f1f`——选中行视觉上不存在。
+  - **定罪 ③（Tab 把焦点走出浮层、菜单照悬）**：菜单里连按 Tab，焦点可一路走到标题栏「编辑(E)」，菜单仍开着；此后回车会误触焦点落点。
+  - **定罪 ④（内联输入行 Tab 被吞）**：输入行的 `onKeyDown` 先 `stopPropagation` 再只认 Enter/Esc——Tab 既不提交也不收单，焦点钉死在输入框（当前无调用点，防下一把）。
+  - **修形 ①**：启用项 `onMouseEnter`＝`currentTarget.focus()`（指针＝键盘游标）；disabled 项⛔ 抢焦。
+  - **修形 ②**：`paintItem()` 统一 hover/focus 选中皮——底色 `--ide-list-hover`（`#2a2d2e` vs 菜单 `#1f1f1f`，幕验实读）、danger/disabled 色阶照旧；`onFocus/onBlur` 上/下皮；鼠标离开但焦点仍在行＝⛔ 抹黑。
+  - **修形 ③**：`onNav` 先拦 Tab/Shift+Tab＝`preventDefault+stopPropagation`＋收单（卸载清理把焦点还开单前主人）。
+  - **修形 ④**：输入行 Tab＝提交并收单（`onCommit`＋`onClose`；Esc 仍取消）。
+- 验证（定向，⛔ 全量）：新册 `contextMenuPointerR667f` 6/6＋右键/菜单域共 **8 册 87/87** 绿，`tsc --noEmit` 0。桌面幕验：右键 main.rs tab 单悬停「关闭其他」＝focusIndex 1＝hoverIndex 1、底色 `rgb(42,45,46)`（菜单底 `rgb(31,31,31)`）；鼠标移出菜单＝焦点与底色都留在该行；悬停「复制相对路径」回车＝菜单关、main.rs tab 仍在（证明跑的是复制而非首行关闭）、焦点回编辑器；再开单按 Tab＝菜单关、焦点回编辑器；键盘 ↓＝下一可用项上灰皮（跳过 disabled）。
+- 字据：`.tmpbuild/{r667f-1-hover-focus,r667f-3-run,r667f-4-tab,r667f-5-keynav}.png`、`.tmpbuild/c28-progress.md`。
+
+---
+
 ## [R667e] — 2026-12-02
 
 - **c27 标题栏菜单指针-键盘合流（四罪四修）**：

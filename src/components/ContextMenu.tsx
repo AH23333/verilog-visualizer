@@ -95,6 +95,15 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       (root.querySelector('input') ?? root.querySelector('button:not([disabled])'))?.focus({ preventScroll: true });   // R587：⛔ 让聚焦把宿主面板卷走（↑↓ 走菜单内部那臂照旧不加）
     }
     const onNav = (e: KeyboardEvent): void => {
+      // R667f（c28）：Tab/Shift+Tab＝收单（原生菜单同款）——旧形焦点可在钮间一路 Tab 出浮层，
+      //  菜单照悬；更坏的是「悬停某行→Tab→回车」会跑相邻项（如「关闭其他」）。收单后由
+      //  卸载清理把焦点还给开单前主人（见下方 prev.focus）。
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeRef.current();
+        return;
+      }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
       const cur = document.activeElement as HTMLElement | null;
       if (cur && root.contains(cur) && cur.tagName === 'INPUT') return;   // 输入行里↑↓＝文本光标（⛔ 抢键）
@@ -169,6 +178,15 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     focusTarget?.focus({ preventScroll: true });
   }, [x, y]);
 
+  // R667f（c28）：行选中皮＝「指针悬停／键盘焦点」同一套（旧形只 hover 上色、焦点透明——
+  //  键盘用户看不出选的是哪行；悬停也不移焦，回车跑首行）。底色取 --ide-list-hover：
+  //  旧形 var(--surface) 与菜单底 --menu-bg 同为 #1f1f1f＝选中行零对比（幕验实读）。
+  const paintItem = (el: HTMLElement, item: ContextMenuItem, on: boolean): void => {
+    el.style.background = on ? (item.danger ? 'var(--danger-muted)' : 'var(--ide-list-hover)') : 'transparent';
+    el.style.color = on
+      ? (item.danger ? 'var(--danger-hover)' : 'var(--text)')
+      : item.danger ? 'var(--danger)' : item.disabled ? 'var(--text-muted)' : 'var(--text-secondary)';
+  };
   return createPortal(
     <div
       ref={menuRef}
@@ -218,6 +236,12 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
                   if (e.key === 'Enter') {
                     item.input!.onCommit((e.target as HTMLInputElement).value);
                     onClose();
+                  } else if (e.key === 'Tab') {
+                    // R667f（c28）：Tab/Shift+Tab 在内联输入行＝提交并收单（失焦即提交的原生语义；
+                    //  Esc 仍是取消）——旧形 stopPropagation 把 Tab 吞了，焦点钉在输入框里出不去。
+                    e.preventDefault();
+                    item.input!.onCommit((e.target as HTMLInputElement).value);
+                    onClose();
                   } else if (e.key === 'Escape') {
                     onClose();
                   }
@@ -254,20 +278,17 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
             }}
             onMouseEnter={(e) => {
               if (!item.disabled) {
-                (e.currentTarget as HTMLElement).style.background = item.danger
-                  ? 'var(--danger-muted)'
-                  : 'var(--surface)';
-                (e.currentTarget as HTMLElement).style.color = item.danger
-                  ? 'var(--danger-hover)'
-                  : 'var(--text)';
+                // R667f：指针扫过＝焦点跟到该行（原生菜单同款）——回车才会跑用户指着的那条。
+                e.currentTarget.focus();
+                paintItem(e.currentTarget, item, true);
               }
             }}
             onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.background = 'transparent';
-              (e.currentTarget as HTMLElement).style.color = item.danger
-                ? 'var(--danger)'
-                : item.disabled ? 'var(--text-muted)' : 'var(--text-secondary)';
+              // 焦点还在该行（悬停移焦后鼠标离开）＝保持选中皮，⛔ 把键盘焦点行抹黑。
+              if (document.activeElement !== e.currentTarget) paintItem(e.currentTarget, item, false);
             }}
+            onFocus={(e) => paintItem(e.currentTarget, item, true)}
+            onBlur={(e) => paintItem(e.currentTarget, item, false)}
           >
             <span>{item.label}</span>
             {item.hint && (
