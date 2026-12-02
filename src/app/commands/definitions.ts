@@ -399,18 +399,21 @@ export const IDE_COMMANDS: CommandDef[] = [
     id: 'canvas.exportSvg',
     title: () => t('导出 SVG'),
     category: () => t('电路'),
+    menu: { group: 'run', order: 30, separatorBefore: true },   // R666w（c20）：VS Code 无此根＝本壳画布域住 Run——导出族尾段入列（此前仅右键/工具条可达，菜单栏失踪）
     run: (ctx) => ctx.canvasCmd('exportSvg'),
   },
   {
     id: 'canvas.exportJson',
     title: () => t('导出电路 JSON'),
     category: () => t('电路'),
+    menu: { group: 'run', order: 31 },   // R666w（c20）：导出族
     run: (ctx) => ctx.canvasCmd('exportJson'),
   },
   {
     id: 'canvas.exportNetlist',
     title: () => t('导出网表 Verilog'),
     category: () => t('电路'),
+    menu: { group: 'run', order: 32 },   // R666w（c20）：导出族尾
     run: (ctx) => ctx.canvasCmd('exportNetlist'),
   },
   // backlog §2 尾巴：部件绑定按需审计（doc/沙盒画布接收臂——0 颗＝正面确认、N 颗＝warn sticky＋doc 模式带「写全配置」；
