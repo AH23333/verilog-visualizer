@@ -3,6 +3,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window';   // R380：真拖拽
 
 import { t } from '../i18n';
 import { bridgeStatus, desktopInvoke, isDesktopShell, type ShellStatus } from '../lib/host/desktop';
+// R667e（c27）：菜单项执行完的还焦兜底——活动源码格有主时回格（⛔ 落 body）。
+import { focusActiveEditor } from './workbenchFocus';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // 批次 A1：两级菜单不再手写两份数组——「文件/查看」项由命令注册表派生（勾态/when/分节线都在名册声明）。
 import { toMenuEntries, type CommandContext } from './commands';
@@ -133,6 +135,27 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
   }, [open]);
+  // R667e（c27）：开单前的焦点主人——菜单项执行完若焦点丢了（菜单钮卸载⇒body），按它还焦；
+  //  ⛔ 记标题栏自己的钮（鼠标开单时 activeElement 已是钮，不是用户以为的编辑器）。
+  //  点击路径在 onPointerDown 先记（浏览器把焦点挪到钮之前），Alt 访问键路径在 setOpen 前记。
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const rememberReturnFocus = (): void => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el !== document.body && el !== document.documentElement && !el.closest('.ide-titlebar')) {
+      returnFocusRef.current = el;
+    }
+  };
+  /** 菜单项 action 跑完后：动作自己接了焦点（palette/dialog/输入框）＝不动；仍是 body/根＝
+   *  还开单前主人，主人已卸载⇒活动源码格，再不成⇒触发钮（⛔ 键盘悬空在 body）。 */
+  const restoreFocusAfterMenuAction = (trigger: HTMLButtonElement | null): void => {
+    window.setTimeout(() => {
+      const now = document.activeElement;
+      if (now && now !== document.body && now !== document.documentElement) return;
+      const back = returnFocusRef.current;
+      if (back?.isConnected) { back.focus(); return; }
+      if (!focusActiveEditor() && trigger?.isConnected) trigger.focus();
+    }, 0);
+  };
   // R561（真机起屏现读 C2 那一拍）：开着设置面真点「文件」开下拉，再按一颗 Esc——下拉与**整面设置页**
   // 一起没了（下拉缺席 Esc 在场台账，底下那层的守卫照判"最顶报到者＝我"，把归下拉那一颗也吃了）。
   // ⇒ 下拉开＝报到、关＝销账，与 palette/quickInput/右键菜单同族：在场账管的是 zen 的 window capture
@@ -150,6 +173,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       const m = menuAccessKey(e);
       if (!m) return;
       e.preventDefault();
+      rememberReturnFocus();   // R667e：Alt 开单前那口焦点（通常是编辑器/AI 输入框）
       setOpen(m);
     };
     window.addEventListener('keydown', onKey);
@@ -207,6 +231,16 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       if (k) titleRefs.current[k]?.focus();   // 焦点归还触发件（硬指标——⛔ 关完掉回 body）
       return;
     }
+    if (e.key === 'Tab') {
+      // R667e（c27）：Tab/Shift+Tab＝收单回触发钮（VS Code 菜单⛔ 把焦点留在浮层里）。
+      //  旧形：Tab 在行间移焦、菜单照开——焦点可一路走出下拉，浮层却悬在屏上。
+      e.preventDefault();
+      e.stopPropagation();
+      const k = open;
+      setOpen(null);
+      if (k) titleRefs.current[k]?.focus();
+      return;
+    }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       // R466（用户验收⑤）菜单扩四颗：←→ 仍按对开（file⇄view／terminal⇄help 两对）——
       // 换菜单＝开对面那颗，effect 把焦点送进首行（VS Code 同款）。
@@ -229,7 +263,9 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
                                        // 换 en 壳必失效——同 R582 那颗「发送」钮的形状。纯钩子，⛔ 动文案/助记。
         ref={(el) => { titleRefs.current[id] = el; }}
         aria-haspopup="menu" aria-expanded={open === id}
-        onClick={(e) => { e.stopPropagation(); setOpen(open === id ? null : id); }}
+        onPointerDown={rememberReturnFocus}
+        onMouseEnter={() => { if (open && open !== id) setOpen(id); }}   // R667e：开着单扫过邻根＝换单（VS Code 同款）
+        onClick={(e) => { e.stopPropagation(); rememberReturnFocus(); setOpen(open === id ? null : id); }}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(id); } }}>
         {title}
       </button>
@@ -241,7 +277,15 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
               <button className="tb-menu-item" key={entry.label}
                 role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
                 aria-checked={entry.checked}
-                onClick={() => { setOpen(null); entry.action?.(); }}>
+                // R667e（c27）：指针扫过＝焦点跟到该行（原生菜单同款）——旧形 hover 只上色、
+                //  焦点仍钉首行，Enter 会跑错命令（悬停「保存当前文件」却执行「新建窗口」）。
+                onMouseEnter={(e) => { e.currentTarget.focus(); }}
+                onClick={() => {
+                  const trigger = titleRefs.current[id];
+                  setOpen(null);
+                  entry.action?.();
+                  restoreFocusAfterMenuAction(trigger);
+                }}>
                 <span className={'tb-menu-check' + (entry.checked ? ' codicon codicon-check' : '')} />
                 {entry.label}
                 {/* R666p（c13）：右对齐键位窗（VS Code 菜单行同款）——键位腿在 menuProjections

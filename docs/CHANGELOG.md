@@ -7,6 +7,23 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667e] — 2026-12-02
+
+- **c27 标题栏菜单指针-键盘合流（四罪四修）**：
+  - **定罪 ①（悬停只上色、焦点钉首行⇒Enter 跑错命令）**：桌面实测 File 单悬停「保存当前文件」＝行变蓝，`document.activeElement` 仍是首行「新建窗口」——回车执行的是前者。
+  - **定罪 ②（开着单扫过邻根不换单）**：File 开着把鼠标移到「编辑(E)」——下拉仍是 File（VS Code/原生菜单＝扫过即换）。
+  - **定罪 ③（Tab 把焦点走出下拉、浮层照悬）**：File 单里按 Tab＝焦点到第二行、菜单不关；继续 Tab 可一路走出浮层，菜单悬在屏上。
+  - **定罪 ④（菜单项执行完焦点落 body）**：编辑器里开单点「切换资源管理器」——侧栏真关，`activeElement` 落 `BODY`；接着敲字一字不进（与 c26 快开同族）。
+  - **修形 ①**：菜单行 `onMouseEnter`＝`currentTarget.focus()`（指针扫过即焦点），Enter/Space 跑的就是用户指的那条；↑↓/Home/End 仍从该行续走。
+  - **修形 ②**：根钮 `onMouseEnter`——已有单且不是自己⇒`setOpen(id)`（无单悬停⛔ 凭空开）。
+  - **修形 ③**：`onMenuKeys` 增 Tab/Shift+Tab 分支＝`preventDefault+stopPropagation`＋关单＋焦点还触发钮（与 Esc 同出口，⛔ 焦点悬空）。
+  - **修形 ④**：开单前记焦点主人（点击路径在 `onPointerDown` 抢在浏览器移焦之前记、Alt 路径在 `setOpen` 前记；⛔ 记标题栏自己的钮）；项 action 后 `setTimeout(0)` 检查——动作自己接了焦点（palette/对话框）⇒不动；仍 body⇒原主在世归还→活动源码格→触发钮三级兜底。
+- 验证（定向，⛔ 全量）：新册 `titleBarMenuPointerR667e` 7/7＋标题栏/菜单面共 **10 册 113/113** 绿，`tsc --noEmit` 0。桌面幕验：悬停「切换面包屑」＝focusIndex 11＝hoverIndex 11（底色 `rgb(0,120,212)`）；Enter 真跑该行（面包屑开⇒关），菜单关且焦点回 `native-edit-context`；再开再跑＝面包屑回、焦点仍回编辑器；File 开着扫「编辑(E)」＝下拉换 Edit、焦点「撤销」；Tab＝菜单关、焦点落 `data-titlebar-menu-btn="edit"`；回归：View▸命令面板＝palette 输入框拿焦（⛔ 被还焦抢走），Esc 后焦点回编辑器。
+- 账外（在册待令）：Alt+访问键再按同键＝不 toggle（仍显示原单）；菜单项无下划线助记符（字母直呼未实现）。
+- 字据：`.tmpbuild/{r667e-1-hover-focus,r667e-2-action-focus,r667e-3-root-switch,r667e-4-tab-close,r667e-5-menu-palette}.png`、`.tmpbuild/c27-progress.md`。
+
+---
+
 ## [R667d] — 2026-12-02
 
 - **c26 快速打开（Ctrl+P）局部深挖：焦点归位＋整屏翻页＋悬停反馈（四罪四修）**：
