@@ -467,7 +467,10 @@ export const IDE_COMMANDS: CommandDef[] = [
     title: () => t('命令面板'),
     category: () => t('视图'),
     keybinding: { base: 'Mod+Shift+P', also: 'F1' },   // R666k（c8）：F1＝VS Code 命令面板传统键（次键同拦，主键照旧展示）
-    hidden: true,
+    hidden: true,   // palette ⛔ 列自身（:339 钉）；菜单面照列——menuDefs 只吃 when⛔ 吃 hidden
+    // R666o（c12）：VS Code Help▸「显示所有命令」常备行在册失踪——鼠标党（尤其学生 F1 失忆时）
+    // 菜单面摸不到命令面板入口。落 help15（使用指南/README 之后、关于 sep 组之前）。
+    menu: { group: 'help', order: 15 },
     run: (ctx) => ctx.openPalette('commands'),
   },
   {

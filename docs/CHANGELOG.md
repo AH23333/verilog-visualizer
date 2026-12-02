@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666o] — 2026-12-02
+
+- **Help 根补「命令面板」行（c12・VS Code Help▸Show All Commands 同位）**：paletteCommands 只有键路（Ctrl+Shift+P/F1）没有菜单路——鼠标党（尤其 F1/组合键失忆场景）在八根菜单里摸不到「有哪些命令」的正门。VS Code Help 根常备此行走的是同一逻辑（面板自身＝命令目录，Help 是它的菜单面入口）。
+- 修形：definitions 给这颗加 `menu: { group: 'help', order: 15 }`（使用指南/README 之后、关于 sep 组之前）。**`hidden: true` 保留**——menuDefs 只吃 when⛔ 吃 hidden（registry:340-343 实读），palette⛔ 列自身的既有纪律（:339 钉）与菜单面现身互不连坐；键帽照 r532 主键一幅面孔（⛔ F1 次键渗显）。
+- 钉：f1KeyR666k ⑤ 订正扩容（⑤′ help 根投影有这颗・落位第三行），既证菜单面可达又守住 palette 面不裂变。
+- 在册观察（未修⛔ 假装解决）：**菜单行⛔ accelerator 列**——MenuProjection 无键位字段・TitleBar 不渲染右对齐键帽（VS Code 每行带 Ctrl+S 类键位窗）。此为全菜单面既有形态非本批罪，补它＝型账+投影+CSS+幕验尺连坐的中刀＝待令 c13 候选（.tmpbuild/r666o-headless.cjs [2] 已钉「键位窗＝零」如实形，若补列该钉须反转）。
+- 验证：定向四册 192/192・全量 341 册 **3950/3950**・tsc 0・applyBrandMain 单跑 4/4・gates 100・无头幕验 **5/5**（Help 根出「命令面板」行・落位第三・点击真开 palette＝活臂・⛔ 页面异常）。
+
+---
+
 ## [R666n] — 2026-12-02
 
 - **editor.save unhide（c11・c10 连带的旧遮羞布摘除）**：那颗的 `hidden:true` 是「palette 行＝no-op 假臂」时代的产物（R359 纪律：⛔ 假菜单项/假 palette 行）；c10 直呼臂真了（saveInFocus→saveDirtyNow 同一颗主人），VS Code palette 本就有「File: Save」这行——继续藏＝F1 搜「保存」摸不到＝肌肉记忆出口没门。

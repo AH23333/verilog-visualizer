@@ -17,7 +17,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { effectiveAccelerators, type KeyBindingSpec, type KeyEventLike } from '../../src/app/commands/keybindings';
-import { registerCommands, resetCommandsForTest, resolveKeybinding, detectConflicts, type CommandDef, type CommandContext } from '../../src/app/commands/registry';
+import { registerCommands, resetCommandsForTest, resolveKeybinding, detectConflicts, menuDefs, type CommandDef, type CommandContext } from '../../src/app/commands/registry';
 import { IDE_COMMANDS } from '../../src/app/commands/definitions';
 import { commandAcceleratorLabel, toPaletteItems } from '../../src/app/commands';
 
@@ -61,14 +61,18 @@ describe('R666k（c8）：F1 一键多形六钉', () => {
     expect(detectConflicts([mk('a.pal', { base: 'Mod+Shift+P', also: 'F1' }), mk('b.other', { base: 'Mod+K' })], 'win32'), '④ 不相干键不误报').toEqual([]);
   });
 
-  it('⑤ 展示面不涨——palette 行与键帽＝主键一幅面孔', () => {
+  it('⑤ 展示面纪律——palette 行与键帽＝主键一幅面孔（R666o 订正：菜单面 help15 合法现身・次键⛔ 渗）', () => {
     registerCommands(IDE_COMMANDS);
     expect(commandAcceleratorLabel('workbench.paletteCommands', 'win32'), '⑤ 键帽⛔ 渗次键').toBe('Ctrl+Shift+P');
     const item = toPaletteItems(noCtx, 'win32').find((i) => i.id === 'workbench.paletteCommands');
     // hidden 命令不进 palette 投影（338 册既有钉）；换一颗可见双键命令核 display 纪律：
     const dual = IDE_COMMANDS.find((d) => d.keybinding?.also && !d.hidden);
-    expect(dual, '⑤ 名册里双键命令只有 palette（hidden）一颗——展示渗出面为零').toBeFalsy();
-    expect(item, '⑤ hidden 不列（既有纪律）').toBeUndefined();
+    expect(dual, '⑤ 双键可见命令＝零（只有 palette 一颗且 hidden）').toBeFalsy();
+    expect(item, '⑤ hidden 不列 palette（既有纪律）').toBeUndefined();
+    // R666o 订正：菜单面≠palette 面——menuDefs 只吃 when，这颗在 help 根投影里合法列行。
+    const helpRows = menuDefs('help', noCtx);
+    expect(helpRows.some((d) => d.id === 'workbench.paletteCommands'), '⑤′ help 根有「命令面板」行').toBe(true);
+    expect(helpRows.map((d) => d.id).indexOf('workbench.paletteCommands'), '⑤′ 落位＝readme 后（11→15）').toBe(2);
   });
 
   it('⑥ 全名册三平台零冲突（F1 入册后账仍干净）', () => {
