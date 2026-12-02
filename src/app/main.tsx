@@ -12,6 +12,7 @@ import { LocaleLive } from '../i18n/useLocale';
 import { bootLocale } from '../lib/host/locale';
 import { installThemeTokens } from './themeTokens';
 import { installExternalDropGuard } from './dragOpen';
+import { installContextMenuGuard } from './contextGuard';   // R666s（c16）：缺省右键菜单闸
 import '../index.css';
 import './ide.css';
 import '../lib/host/desktop';
@@ -23,6 +24,9 @@ installHostDocks();   // 解耦刀2：dock/ingress 装配从桥层尾自启改 b
 // 审查 C1：外部 OS 文件拖入的窗级兜底（dragDropEnabled:false ⇒ WebView2 缺省＝导航卸载整窗）——
 // 拦 dragover/drop＋一句告知；页内拖拽（types 无 Files）原样放行。实现与判据见 dragOpen.ts。
 installExternalDropGuard(window);
+// R666s（c16）：全窗右击闸——画布域级形（CanvasApp）在本壳无对应物，
+// 空处右击直出 WebView2「刷新/打印/检查」原生菜单。bubble 相⛔ capture（组件自绘菜单先行无伤）。
+installContextMenuGuard(document);
 // R200／束22／#158：渲染前**有界地**问一次宿主那颗语言设置（桌面壳 ≤400ms・问不到照旧 zh-CN）。
 // R245／#172：画上之后也要会翻——LocaleLive 订阅换档（⛔ 重载/⛔ remount）。
 

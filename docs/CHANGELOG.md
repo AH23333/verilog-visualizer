@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R666s] — 2026-12-02
+
+- **缺省右键菜单闸（c16・VS Code/Electron 同款防线）**：app.html 侧此前零 document 级 contextmenu 拦（画布有域级形：CanvasApp:579/Sandbox 各家自拦），工作台空处——标题栏/命令中心/状态栏/侧栏空白——右击直出 WebView2 原生「刷新/后退/打印/检查」菜单＝生产界面渗浏览器操作面＋devtools 入口（学生误点刷新＝丢未保存编辑的面板态）。
+- 修形：新件 `src/app/contextGuard.ts`（installExternalDropGuard 同款形：返回拆卸闭包）——**document bubble 相** preventDefault（⛔ capture：capture 抢在组件前＝绞杀页内自绘菜单；tab/终端/统一树/QuickInput 各家先处理，事件到闸时菜单已弹，本闸只吃缺省面）。main.tsx boot 接线。
+- 测试环境账：**jsdom ⛔ 不在册**（node env 直报 document is not defined・装依赖连坐 lockfile/CI 不值）＝假 host DI 形（contextGuard 的 host 参数正身）跑行为两钉。
+- 连坐自纠（在册钉咬新形的活例）：ideShell ⑥「⛔ 'workbench' 字样回流 main.tsx」反钉吃中本批注释字面——闸在册钉判据是 hash 双态路由时代的敏感词账，注释改用「全窗/本壳」绕开（钉不动・形自修＝钉是对的）。
+- 钉：新册 contextGuardR666s 五颗（装闸拦・拆卸真拆・main.tsx 接线在册・⛔ capture 回潮・四家自绘菜单链在场形证）。
+- 验证：新册 5/5・连坐两册复跑 151/151・全量 345 册 **3970/3970**・tsc 0・gates 100・无头幕验 **3/3**（titlebar/body/status 三域派发 defaultPrevented 实弹全 true・tab 域不炸・⛔ 页面异常）。
+
+---
+
 ## [R666r] — 2026-12-02
 
 - **键名展示归一（c15・c14 幕验在册观察转批）**：菜单键位窗实弹露丑串——新建终端＝`Ctrl+Shift+backquote` 原样小写上屏（VS Code 同款＝`Ctrl+Shift+`` `）。根＝displayKey 只归 F 键与单字符，长名键（backquote/space/escape/方向…）无 map。
