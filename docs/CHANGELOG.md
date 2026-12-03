@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667it] — 2026-12-03
+
+- **diff 卡图标隐藏与明细展开态**：diff 卡里块类型/丢弃/删档/收起明细五颗装饰 codicon 未标 aria-hidden，屏读可能念私用区字符；明细开合钮也没有状态。图标统一 aria-hidden，展开钮补 aria-expanded。新增 diffReviewIconsR667it。
+
+---
+
 ## [R667is] — 2026-12-03
 
 - **diff 审阅失败可播报**：逐块丢弃/整份丢弃的失败句（写回失败/文件又被改过/删档失败）只是卡内红字，屏读不读；在途也没有忙碌声明。卡片补 aria-busy，错误行补 role=alert。新增 diffReviewAlertR667is。

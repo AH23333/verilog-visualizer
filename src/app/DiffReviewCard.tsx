@@ -51,14 +51,14 @@ function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: Review
   return (
     <div data-vv-review-hunk={hunk.index} style={{ opacity: discarded ? 0.55 : 1 }}>
       <div style={hunkHeadStyle}>
-        <span className={'codicon ' + (hunk.kind === 'add' ? 'codicon-add' : hunk.kind === 'del' ? 'codicon-remove' : 'codicon-edit')} style={{ fontSize: 12, flex: 'none' }} />
+        <span aria-hidden="true" className={'codicon ' + (hunk.kind === 'add' ? 'codicon-add' : hunk.kind === 'del' ? 'codicon-remove' : 'codicon-edit')} style={{ fontSize: 12, flex: 'none' }} />
         <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {hunk.headLine || t('（空行块）')}
         </span>
         {discarded
           ? <span data-vv-review-discarded style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已丢弃')}</span>
           : <button data-vv-review-discard={hunk.index} disabled={busy} onClick={onDiscard} title={t('把这块改回原样（其余块不动）')} style={hunkBtnStyle}>
-              <span className="codicon codicon-discard" style={{ fontSize: 12 }} />
+              <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('丢弃这块')}
             </button>}
       </div>
@@ -155,15 +155,15 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
         </span>
         {shape === 'full'
           ? <button data-vv-review-discard-file disabled={busy || allDone} onClick={() => void discardNewFile()} title={t('把这份 AI 新建的文件删掉（进回收站——删错了从回收站捞回）')} style={hunkBtnStyle}>
-              <span className="codicon codicon-trash" style={{ fontSize: 12 }} />
+              <span className="codicon codicon-trash" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('丢弃这份新文件')}
             </button>
           : <button data-vv-review-discard-all disabled={busy || allDone} onClick={discardAll} title={t('整份回退到 AI 改之前（全部块丢弃的等价）')} style={hunkBtnStyle}>
-              <span className="codicon codicon-discard" style={{ fontSize: 12 }} />
+              <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('全部丢弃')}
             </button>}
-        <button data-vv-review-expand onClick={() => setExpanded((v) => !v)} style={{ ...hunkBtnStyle, color: 'var(--ide-chrome-fg)' }} title={expanded ? t('收起明细行') : t('展开明细行（红绿两色）')}>
-          <span className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
+        <button data-vv-review-expand aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} style={{ ...hunkBtnStyle, color: 'var(--ide-chrome-fg)' }} title={expanded ? t('收起明细行') : t('展开明细行（红绿两色）')}>
+          <span aria-hidden="true" className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
           {expanded ? t('收起明细') : t('展开明细')}
         </button>
         {allDone && <span data-vv-review-all-done style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已全部丢弃')}</span>}
