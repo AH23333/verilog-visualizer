@@ -543,6 +543,7 @@ export const EN: Record<string, string> = {
   ' · 共享 ': ' · shared: ',
   ' 门': ' gate(s)',
   '布尔表达式生成电路': 'Generate a circuit from a Boolean expression',
+  '布尔表达式': 'Boolean expression',
   '如：a & b | !c': 'e.g. a & b | !c',
   '多输出语句自带名字：y = a&b; z = a|b': 'Multi-output statements carry their names: y = a&b; z = a|b',
   '（成为 Output 端口名，导出 Verilog 同名）': '(become Output port names, exported verbatim in Verilog)',

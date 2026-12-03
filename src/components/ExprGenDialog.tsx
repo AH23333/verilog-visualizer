@@ -60,6 +60,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
         <div className="px-5 pb-4 flex flex-col gap-2">
           <input
             ref={inputRef}
+            aria-label={t('布尔表达式')}
             value={expr}
             placeholder={t('如：a & b | !c')}
             style={box}
