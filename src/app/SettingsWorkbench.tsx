@@ -131,9 +131,14 @@ export default function SettingsWorkbench({ children, onClose }: {
     if (anchor === '') {
       const root = pane.querySelector<HTMLElement>('[data-testid="settings-panel"]');
       if (root) scrollerOf(root, pane).scrollTo({ top: 0 });
+      root?.querySelector<HTMLElement>('[data-testid="settings-search"]')?.focus({ preventScroll: true });
       return;
     }
-    pane.querySelector<HTMLElement>(`[data-testid="${anchor}"]`)?.scrollIntoView({ block: 'start' });
+    const target = pane.querySelector<HTMLElement>(`[data-testid="${anchor}"]`);
+    if (!target) return;
+    target.scrollIntoView({ block: 'start' });
+    target.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
+      ?.focus({ preventScroll: true });
   }, []);
 
   /** 滚动跟拍：面板体内最靠上的组标题＝当前族（onScrollCapture 收面板体内那颗 overflow:auto 的滚）。 */
