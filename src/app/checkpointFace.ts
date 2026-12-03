@@ -51,8 +51,8 @@ export function checkpointFace(list: readonly CheckpointView[] | null, err: stri
   const n = newestCheckpoint(list);
   return {
     text: `${t('回滚')} · ${list.length}`,
-    aria: t('回滚（共 {n} 颗检查点）', { n: list.length }),
-    title: `${baseTip()}｜${t('共 {n} 颗 · 最新＝第 {id} 号（第 {m} 条消息前）· 点开选退到哪一颗。', { n: list.length, id: n?.id ?? 0, m: n?.userOrdinal ?? 0 })}`,
+    aria: t('回滚（共 {n} 个检查点）', { n: list.length }),
+    title: `${baseTip()}｜${t('共 {n} 个 · 最新＝第 {id} 号（第 {m} 条消息前）· 点开选退到哪一颗。', { n: list.length, id: n?.id ?? 0, m: n?.userOrdinal ?? 0 })}`,
     counted: true,
   };
 }

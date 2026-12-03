@@ -63,10 +63,11 @@ describe('R589（D）：接线与预算', () => {
   it('可见预算 440（R610 起走 var 帽・兜底字面仍是 440＝高窗同值；框外提示那颗在场', () => {
     // R610：440 固定帽在 compact 矮坞让格子上半常驻裁区（真窗 r610-diag・rowsMaxH 现场 90px）
     // ⇒ 帽并轨 `--ai-inbox-rows-max`。旧契约的「高窗可见预算＝440」由兜底字面继承，⛔ 裸数字回退。
-    expect(src, '盒高没动').toContain("maxHeight: 'var(--ai-inbox-rows-max, 440)', overflow: 'auto'");
+    expect(src, '盒高没动').toContain("maxHeight: rowsMax === null ? 'var(--ai-inbox-rows-max, 440)' : `${rowsMax}px`");
+    expect(src, '兜底 440 仍在').toContain('var(--ai-inbox-rows-max, 440)');
     expect(src).toContain('data-vv-cp-more=""');
     expect(src).toContain("foldHintCount(rows.length, below) > 0");
-    expect(src).toContain("t('还有 {n} 颗在下面——这一格能滚', { n: foldHintCount(rows.length, below) })");
+    expect(src).toContain("t('下面还有 {n} 个检查点，可滚动查看。', { n: foldHintCount(rows.length, below) })");
   });
 
   it('提示挂 role=status（滚一下屏读跟得上，⛔ 静默变脸）', () => {
@@ -74,6 +75,6 @@ describe('R589（D）：接线与预算', () => {
   });
 
   it('词条进表', () => {
-    expect(read('src/i18n/en.ts')).toContain("'还有 {n} 颗在下面——这一格能滚'");
+    expect(read('src/i18n/en.ts')).toContain("'下面还有 {n} 个检查点，可滚动查看。'");
   });
 });

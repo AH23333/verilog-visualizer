@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bl] — 2026-12-03
+
+- **c86 检查点册子打开先看到头**：真窗册子高 600，父会话视口只有 381；`scrollIntoView({block:'nearest'})` 把册子顶到 top −57px，标题/收起/说明全被顶出窗外，首帧只剩第 16 行往下，且册子 440 内滚与坞根形成双滚动。
+- 新增 `checkpointFit.ts` 纯函数：按 `hostH − chrome − 16` 现算名册盒帽，地板 90，并与 `--ai-inbox-rows-max`（compact 坞）取小；量不到＝null 回落原 CSS 帽。`CheckpointInbox` 用 `ResizeObserver` 跟会话视口重算，帽一变再 `scrollIntoView` 对齐。
+- 同批把「颗」统一成「个」：触发器 aria `回滚（共 17 个检查点）`、title `共 17 个`、框外提示 `下面还有 14 个检查点，可滚动查看。`
+- 验证（定向，⛔ 全量）：`checkpointFitR667bl` 4/4、`checkpointFold` 10/10、`checkpointFace` 11/11、`checkpointCopyR667bk` 3/3 绿，`tsc --noEmit` 0。桌面：册子 364 高（原 600），top 179 ＞ 宿主顶 174、bottom 543 ＜ 宿主底 555；名册盒 204px，标题 top 195 在窗内；提示与 aria 均念「个」。
+- 字据：`.tmpbuild/r667bl-1-checkpoint-fit.png`、`.tmpbuild/c86-progress.md`。
+
+---
+
 ## [R667bk] — 2026-12-03
 
 - **c85 检查点回滚面板说人话**：说明原念「git 影子罩住代码面（agent 改的、bash 跑出来的都在网里），opencode 会话记住上下文」；行内状态是「无影子」「会话✓」「代码✓」；加载/空态/失败还夹「宿主名册」。改为「每条消息前自动留一个还原点：代码和会话上下文都能回退。」，状态「有代码/无快照/有会话/会话断」，加载「正在读取检查点…」，空态「还没有检查点。发一条消息后会自动留一个；换用其他后端或后台没起来时，这里不会记录。」，失败「检查点读取失败：」；触发器 title 同步去掉 git/三档。

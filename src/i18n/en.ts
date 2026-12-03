@@ -1795,10 +1795,10 @@ export const EN: Record<string, string> = {
   // R589（A）：触发器从此在静置期就报名册——「几颗／最新是哪颗／退到哪」必须说人话（旧脸只有两个字＋19px）。
   '检查点暂时读不到——点开重试。': 'Checkpoints are temporarily unavailable — open to retry.',
   '这一档还没记到检查点。': 'No checkpoint recorded for this conversation yet.',
-  '共 {n} 颗 · 最新＝第 {id} 号（第 {m} 条消息前）· 点开选退到哪一颗。': '{n} checkpoints · newest = #{id} (before message {m}) · open to pick where to rewind.',
-  '回滚（共 {n} 颗检查点）': 'Rewind ({n} checkpoints)',
+  '共 {n} 个 · 最新＝第 {id} 号（第 {m} 条消息前）· 点开选退到哪一颗。': '{n} checkpoints · newest = #{id} (before message {m}) · open to pick where to rewind.',
+  '回滚（共 {n} 个检查点）': 'Rewind ({n} checkpoints)',
   // R589（D）：内滚盒框外的颗数必须说得出（真窗量到行距 132px，旧盒高 360 只装得下 2.7 行）。
-  '还有 {n} 颗在下面——这一格能滚': '{n} more below — this list scrolls',
+  '下面还有 {n} 个检查点，可滚动查看。': '{n} more checkpoints below — scroll to view.',
   // R589（H）：只翻自家 `verilogViz.language` 那三项的**脸**（写回仍是原码）；宿主命名空间那几颗照旧念原词。
   '自动（跟随宿主）': 'Auto (follow the host)',
   '简体中文 (zh-CN)': 'Simplified Chinese (zh-CN)',

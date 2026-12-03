@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../i18n';
 import { rowsBelowFold, foldHintCount } from './checkpointFold';
+import { fitCheckpointRows } from './checkpointFit';
 
 export interface CheckpointView {
   id: number;
@@ -47,6 +48,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
   // 旧脸不说「还有几颗、能滚」＝用户看见的是一张两颗的册子。这里现量每行下缘对可见折线（⛔ 假设行距）。
   const rowsRef = useRef<HTMLDivElement | null>(null);
   const [below, setBelow] = useState(0);
+  const [rowsMax, setRowsMax] = useState<number | null>(null);
   const rows = list ?? [];
   const measureFold = useCallback(() => {
     const el = rowsRef.current;
@@ -62,6 +64,38 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
     return () => { el.removeEventListener('scroll', measureFold); };
   }, [measureFold, rows.length]);
   const titleId = `checkpoint-title-${useId().replace(/:/g, '')}`;
+  const scrollHost = useCallback((): HTMLElement | null => {
+    let host = rootRef.current?.parentElement ?? null;
+    while (host && host !== document.body) {
+      if (/(auto|scroll)/.test(getComputedStyle(host).overflowY)) return host;
+      host = host.parentElement;
+    }
+    return null;
+  }, []);
+  const measureFit = useCallback(() => {
+    const root = rootRef.current;
+    const rowsEl = rowsRef.current;
+    const host = scrollHost();
+    if (!root || !rowsEl || !host) return;
+    const chrome = root.getBoundingClientRect().height - rowsEl.getBoundingClientRect().height;
+    const varMax = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ai-inbox-rows-max'));
+    const next = fitCheckpointRows(host.clientHeight, chrome, Number.isFinite(varMax) ? varMax : null);
+    if (next !== null) setRowsMax((prev) => (prev === next ? prev : next));
+  }, [scrollHost]);
+  useLayoutEffect(() => {
+    if (!list || rows.length === 0) return;
+    measureFit();
+    const host = scrollHost();
+    if (!host || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measureFit());
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [list, rows.length, measureFit, scrollHost]);
+  useLayoutEffect(() => {
+    if (rowsMax === null) return;
+    const id = requestAnimationFrame(() => rootRef.current?.scrollIntoView?.({ block: 'nearest' }));
+    return () => cancelAnimationFrame(id);
+  }, [rowsMax]);
   useEffect(() => { rootRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, []);
   return (
     <div
@@ -99,7 +133,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
         // R610：帽走 `var(--ai-inbox-rows-max, 440)`（正本 aiPanelFit.ts・高窗＝440 同值＝改前一字
         // 不动；compact 矮坞＝dockH−117・地板 90）——真窗 r610-f：440 固定帽在坞 207 档让格子上半
         // 350px 常驻 `.ide-ai-dock{overflow:hidden}` 裁区＝册子钮与「收起」头不可达（R605 同形）。
-        <div ref={rowsRef} data-vv-cp-rows="" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 'var(--ai-inbox-rows-max, 440)', overflow: 'auto' }}>
+        <div ref={rowsRef} data-vv-cp-rows="" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: rowsMax === null ? 'var(--ai-inbox-rows-max, 440)' : `${rowsMax}px`, overflow: 'auto' }}>
           {rows.map((c) => {
             const canSession = c.userOrdinal >= 1 && (c.sidecarUp === false ? true : c.sessionAlive);
             const canCode = c.codeAvailable;
@@ -143,7 +177,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
           现量每行下缘对折线 ⇒ 滚到底自清；名册没到场／空册 ⇒ ⛔ 提示（没数可报）。 */}
       {foldHintCount(rows.length, below) > 0 && (
         <p data-vv-cp-more="" role="status" aria-live="polite" style={{ margin: '6px 0 0', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
-          {t('还有 {n} 颗在下面——这一格能滚', { n: foldHintCount(rows.length, below) })}
+          {t('下面还有 {n} 个检查点，可滚动查看。', { n: foldHintCount(rows.length, below) })}
         </p>
       )}
 
