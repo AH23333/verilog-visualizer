@@ -3,6 +3,7 @@
 // 「复制到沙盒」、「导出」下拉（SVG / 电路 JSON / 网表，落盘走 host.saveExportFile）。
 // 样式照旧全部走 CSS 变量（与旧 TabBar leftSlot 同一套令牌）。
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
 import { Play, Pause, StepForward, AudioWaveform, SlidersHorizontal, Copy, Download, ChevronDown, RefreshCw } from 'lucide-react';
@@ -37,6 +38,11 @@ export default function CanvasToolbar({
   const [exportOpen, setExportOpen] = useState(false);
   const exportBoxRef = useRef<HTMLDivElement>(null);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+  // R667fx（真窗抓到的裁切）：菜单原来挂在工具条盒里，工具条 overflowY:hidden 只为窄窗横滚；
+  //  结果是下拉只剩第一项可见（DOM 三项都在、键盘也走得到，肉眼却被工具栏裁掉）。改挂 body 的
+  //  fixed 浮层——横滚/缩放时按按钮实测矩形重新落位，不靠 overflow 放行。
+  const [exportPos, setExportPos] = useState<{ left: number; top: number } | null>(null);
   // R667w：工具条按钮不许换行/被挤扁；窄窗由容器横向滚动兜底。
   const FIT = { whiteSpace: 'nowrap', flexShrink: 0 } as const;
 
@@ -44,7 +50,8 @@ export default function CanvasToolbar({
   useEffect(() => {
     if (!exportOpen) return;
     const onDown = (e: MouseEvent) => {
-      if (!exportBoxRef.current?.contains(e.target as Node)) setExportOpen(false);
+      const node = e.target as Node;
+      if (!exportBoxRef.current?.contains(node) && !exportMenuRef.current?.contains(node)) setExportOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { setExportOpen(false); exportButtonRef.current?.focus(); }
@@ -58,9 +65,30 @@ export default function CanvasToolbar({
   }, [exportOpen]);
 
   useEffect(() => {
+    if (!exportOpen) { setExportPos(null); return; }
+    const place = () => {
+      const r = exportButtonRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const width = 176;   // 菜单 minWidth 160 ＋ 左右内边距/边框余量
+      const height = 100;
+      setExportPos({
+        left: Math.max(8, Math.min(r.left, window.innerWidth - width)),
+        top: Math.max(8, Math.min(r.bottom + 4, window.innerHeight - height)),
+      });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [exportOpen]);
+
+  useEffect(() => {
     if (!exportOpen) return;
     const id = requestAnimationFrame(() => {
-      exportBoxRef.current?.querySelector<HTMLButtonElement>('.canvas-export-item')?.focus();
+      exportMenuRef.current?.querySelector<HTMLButtonElement>('.canvas-export-item')?.focus();
     });
     return () => cancelAnimationFrame(id);
   }, [exportOpen]);
@@ -217,10 +245,10 @@ export default function CanvasToolbar({
             background: 'var(--surface)', color: 'var(--text)',
           }}
         ><Download size={13} /> {t('导出')} <ChevronDown size={12} /></button>
-        {exportOpen && (
-          <div id="vv-canvas-export-menu" role="menu" aria-label={t('导出当前电路')}
+        {exportOpen && exportPos && createPortal(
+          <div ref={exportMenuRef} id="vv-canvas-export-menu" role="menu" aria-label={t('导出当前电路')}
             onKeyDown={(e) => {
-              const items = Array.from(exportBoxRef.current?.querySelectorAll<HTMLButtonElement>('.canvas-export-item') ?? []);
+              const items = Array.from(exportMenuRef.current?.querySelectorAll<HTMLButtonElement>('.canvas-export-item') ?? []);
               const idx = items.indexOf(document.activeElement as HTMLButtonElement);
               if (e.key === 'ArrowDown') { e.preventDefault(); items[(idx + 1) % items.length]?.focus(); }
               else if (e.key === 'ArrowUp') { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus(); }
@@ -228,10 +256,10 @@ export default function CanvasToolbar({
               else if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); }
             }}
             style={{
-            position: 'absolute', top: 'calc(100% + 4px)', left: 0, zIndex: 30,
-            minWidth: 160, background: 'var(--surface)', border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-md)', padding: 4, boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
-          }}>
+              position: 'fixed', top: exportPos.top, left: exportPos.left, zIndex: 1000,
+              minWidth: 160, background: 'var(--surface)', border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-md)', padding: 4, boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
+            }}>
             {[
               { label: t('SVG 图片'), action: onExportSvg },
               { label: t('电路 JSON（.json）'), action: onExportJson, title: t('导出电路数据快照（.json）——与沙盒工具栏的「JSON」导出（电路文档 .djs，含引用的部件定义）是两种产物') },
@@ -248,7 +276,8 @@ export default function CanvasToolbar({
                 }}
               >{it.label}</button>
             ))}
-          </div>
+          </div>,
+          document.body,
         )}
       </div>
     </div>
