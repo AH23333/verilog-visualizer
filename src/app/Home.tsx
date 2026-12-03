@@ -265,17 +265,17 @@ export default function Home() {
             <section className="wsec" data-home-hero>
               <h2 className="wsec-title">{t('开始')}</h2>
               <button className="wrow wrow-primary" data-home-open-folder onClick={() => void openProjectWindow().then(reportOpen).catch(reportOpenFailure)}>
-                <span className="codicon codicon-folder-opened" />{t('打开工程文件夹…')}
+                <span className="codicon codicon-folder-opened" aria-hidden="true" />{t('打开工程文件夹…')}
               </button>
               {/* B72：欢迎页四件套之「新建」（VS Code 欢迎页「新建文件」位——流程与右栏文档节同枪）。 */}
               <button className="wrow" data-home-new-doc onClick={createDoc} disabled={busy}>
-                <span className="codicon codicon-new-file" />{t('新建电路文档')}
+                <span className="codicon codicon-new-file" aria-hidden="true" />{t('新建电路文档')}
               </button>
               {err && <p className="d" data-home-new-doc-note>{t('新建文档失败：{msg}', { msg: err })}</p>}
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
                   onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen).catch(reportOpenFailure)}>
-                  <span className="codicon codicon-link" />{t('在新窗口打开当前工程')}
+                  <span className="codicon codicon-link" aria-hidden="true" />{t('在新窗口打开当前工程')}
                 </button>
               )}
               {/* 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成）。R589（C）：那句现在分段——
@@ -287,7 +287,7 @@ export default function Home() {
                 <p className="d" data-home-init-none>{t('还没挑工程目录——先「打开工程文件夹…」')}</p>
               ) : rootSource !== null && (
                 <button className="wrow" data-home-init onClick={initProject} disabled={initBusy}>
-                  <span className="codicon codicon-json" />{t('初始化 .vv 骨架')}
+                  <span className="codicon codicon-json" aria-hidden="true" />{t('初始化 .vv 骨架')}
                 </button>
               )}
               {initLine && <p className="d" data-home-init-note>{initLine}</p>}
@@ -295,7 +295,7 @@ export default function Home() {
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
                 <button className="wrow" data-home-reveal-dir onClick={revealProjectDir} disabled={revealDirBusy}>
-                  <span className="codicon codicon-folder-opened" />{t('在文件管理器里打开工程文件夹')}
+                  <span className="codicon codicon-folder-opened" aria-hidden="true" />{t('在文件管理器里打开工程文件夹')}
                 </button>
               )}
               {revealDirErr && <p className="d" data-home-reveal-note>{t('打开文件夹失败：{msg}', { msg: revealDirErr })}</p>}
@@ -328,7 +328,7 @@ export default function Home() {
               {recent.slice(0, 5).map((r) => (
                 <button key={r} className="recent-row" data-home-recent-item
                   onClick={() => void openProjectWindow(plainPath(r)).then(reportOpen).catch(reportOpenFailure)}>
-                  <span className="codicon codicon-folder" />
+                  <span className="codicon codicon-folder" aria-hidden="true" />
                   <span className="recent-name">{baseName(r)}</span>
                   <span className="recent-path" title={r}>{r}</span>
                 </button>
