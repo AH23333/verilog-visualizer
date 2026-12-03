@@ -1758,6 +1758,8 @@ export const EN: Record<string, string> = {
 
   // ===== Agent 地基线·批②第二块：检查点三档回滚（CheckpointDock/CheckpointInbox） =====
   '回滚': 'Rewind',
+  '回滚…': 'Rewind…',
+  '正在读取检查点': 'Loading checkpoints',
   '检查点回滚': 'Rewind to checkpoint',
   '检查点回滚：每条消息前自动留一个还原点（代码和会话），三种退法': 'Checkpoint rewind: a restore point is kept before every message (code and conversation); three restore modes',
   '每条消息前自动留一个还原点：代码和会话上下文都能回退。': 'A restore point is kept before every message: both code and conversation context can be rewound.',

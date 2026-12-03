@@ -43,7 +43,14 @@ export function checkpointFace(list: readonly CheckpointView[] | null, err: stri
     };
   }
   if (list === null) {
-    return { text: t('回滚'), aria: t('回滚'), title: `${baseTip()}｜${err ? t('检查点暂时读不到——点开重试。') : t('正在读取检查点…')}`, counted: false };
+    // R667cm：名册还没回来时旧脸只有「回滚」两个字，和空闲态长得一模一样；加省略号＋屏读句，
+    // 让「正在读」与「读失败」都能从脸上分出来（失败态另有 title 指路，点开重试）。
+    return {
+      text: err ? t('回滚') : t('回滚…'),
+      aria: err ? t('回滚') : t('正在读取检查点'),
+      title: `${baseTip()}｜${err ? t('检查点暂时读不到——点开重试。') : t('正在读取检查点…')}`,
+      counted: false,
+    };
   }
   if (list.length === 0) {
     return { text: `${t('回滚')} · 0`, aria: t('回滚'), title: `${baseTip()}｜${t('这一档还没记到检查点。')}`, counted: true };

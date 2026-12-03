@@ -27,15 +27,17 @@ describe('R589（A）：触发器报数（checkpointFace 真跑）', () => {
   it('名册没到场＝⛔ 报数，更⛔ 报 0（「没问到」与「一颗没有」是两回事）', () => {
     const f = checkpointFace(null, null, false);
     expect(f.counted).toBe(false);
-    expect(f.text).toBe('回滚');
+    expect(f.text).toBe('回滚…');
     expect(f.text).not.toMatch(/\d/);
-    expect(f.aria).toBe('回滚');
+    expect(f.aria).toBe('正在读取检查点');
     expect(f.title).toContain('正在读取检查点…');
   });
 
-  it('拉失败＝title 说「检查点暂时读不到」，⛔ 把它当成 0 颗', () => {
+  it('拉失败＝脸退「回滚」（点开可重试），title 说「检查点暂时读不到」，⛔ 把它当成 0 颗', () => {
     const f = checkpointFace(null, 'no-channel', false);
     expect(f.counted).toBe(false);
+    expect(f.text).toBe('回滚');
+    expect(f.aria).toBe('回滚');
     expect(f.title).toContain('检查点暂时读不到');
     expect(f.title).not.toMatch(/· 0/);
   });
