@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kk] — 2026-12-03
+
+- **设置折叠表控件具名**：设置折叠表每行控件（开关/下拉/输入）没有可读名，行首人话描述与 key 都只是旁边文本。给 Control/DraftField 传描述名（空则 key），三类控件统一 aria-label。新增 settingsControlNamesR667kk。
+
+---
+
 ## [R667kj] — 2026-12-03
 
 - **快速选择组合框具名与空态**：快速选择输入只有 placeholder，命令面板等无标题场景读屏无名字；无匹配项也不播报。combobox 补 title/placeholder/「快速选择」兜底名，空态补 status，并补英文词条。新增 quickInputNameR667kj。

@@ -109,8 +109,8 @@ const SPEC_ROWS: readonly VVWritableSpec[] = VV_WRITEABLE;
 
 /** 数字/文本那两种要一颗**本地草稿**的控件：输入途中⛔ 逐键发 RPC（一串半截数字＝一串拒单噪声），
  *  失焦或回车才交一颗。回包换值后草稿跟着宿主的折法走（⛔ 拿本地猜的当真值）。 */
-function DraftField({ spec, v, busy, commit }: {
-  spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void;
+function DraftField({ spec, v, busy, commit, label }: {
+  spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void; label: string;
 }) {
   const shown = v === undefined || v === null ? '' : String(v);
   const [draft, setDraft] = useState(shown);
@@ -135,6 +135,7 @@ function DraftField({ spec, v, busy, commit }: {
     <input
       type={spec.type === 'number' ? 'number' : 'text'}
       data-testid={`set-${spec.key}`}
+      aria-label={label}
       style={w}
       value={draft}
       disabled={busy}
@@ -151,25 +152,25 @@ function DraftField({ spec, v, busy, commit }: {
 /** 一颗键的控件：布尔＝开关、enum（数字或字符串）＝下拉、数字＝带上下限的输入框、blankMeansUnset＝文本框。
  *  R589（H）：下拉那三项的**脸**由 `settingFace.enumFace` 现算（⛔ 把名册原码直接当文案），
  *  `value` 照旧＝原码（写回链与 `validateVVWrite` 只认它）。 */
-function Control({ spec, v, busy, commit }: {
-  spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void;
+function Control({ spec, v, busy, commit, label }: {
+  spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void; label: string;
 }) {
   const tid = `set-${spec.key}`;
   if (spec.type === 'boolean') {
-    return <input type="checkbox" data-testid={tid} checked={v === true} disabled={busy}
+    return <input type="checkbox" data-testid={tid} aria-label={label} checked={v === true} disabled={busy}
       onChange={(e) => commit(e.target.checked)} style={{ accentColor: 'var(--vscode-button-background, #0e639c)' }} />;
   }
   if (spec.enumOf) {
     const cur = v === undefined || v === null ? String(spec.def) : String(v);
     return (
-      <select data-testid={tid} value={cur} disabled={busy}
+      <select data-testid={tid} aria-label={label} value={cur} disabled={busy}
         style={{ background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 2px' }}
         onChange={(e) => commit(spec.type === 'number' ? Number(e.target.value) : e.target.value)}>
         {spec.enumOf.map((o) => <option key={String(o)} value={String(o)}>{enumFace(spec.key, String(o))}</option>)}
       </select>
     );
   }
-  return <DraftField spec={spec} v={v} busy={busy} commit={commit} />;
+  return <DraftField spec={spec} v={v} busy={busy} commit={commit} label={label} />;
 }
 
 /**
@@ -576,7 +577,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                       </div>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         {spec.type === 'boolean' && <span>{val(v)}</span>}
-                        <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} />
+                        <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} label={desc || k} />
                         {busy[k] ? <span style={{ opacity: 0.7 }}>{t('写入中…')}</span> : null}
                         {/* B15：恢复默认（改动行才画——走既有 per-key commit 主人，⛔ 另开写链）。 */}
                         {modified && (
