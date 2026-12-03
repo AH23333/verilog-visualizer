@@ -72,8 +72,8 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             }}
           />
           <div className="flex items-center gap-2">
-            <label style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', flexShrink: 0 }}>{t('输出名')}</label>
-            <input value={outName} onChange={(e) => setOutName(e.target.value)} data-expr-outname
+            <label htmlFor="expr-outname" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', flexShrink: 0 }}>{t('输出名')}</label>
+            <input id="expr-outname" value={outName} onChange={(e) => setOutName(e.target.value)} data-expr-outname
               style={{ ...box, width: 72, padding: '3px 8px' }} disabled={ok && (preview as ExprGenResult).outputs.length > 1}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
             <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
