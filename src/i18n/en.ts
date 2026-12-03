@@ -817,7 +817,7 @@ export const EN: Record<string, string> = {
   '停止': 'Stop',
   // ===== R513（15 号档甲 F21/F22）：ChatPanel 休眠脸族 =====
   '调用工具 {tool}…': 'Calling tool {tool}…',
-  '暂无模型名册': 'No model roster yet',
+  '暂无可用模型': 'No models available',
   '默认': 'Default',
   '按 Claude 默认方式询问': 'Ask before actions, using Claude defaults',
   '接受编辑': 'Accept edits',
@@ -853,7 +853,7 @@ export const EN: Record<string, string> = {
   '演示模式没有模型切换': 'Demo mode has no model switching',
   '选择模型': 'Select model',
   '模型管理': 'Manage models',
-  '演示模式只返回预设内容，不能回答你的工程问题。选择真实的 AI 服务；可复用 CLI 登录，或按需配置 API。': 'Demo mode only returns preset responses and cannot answer questions about your project. Choose a real AI service; reuse its CLI sign-in or configure an API when needed.',
+  '演示模式只返回预设内容，不能回答你的工程问题。选择真实的 AI 服务；可复用命令行工具已有的登录状态，或按需配置 API。': 'Demo mode only returns preset responses and cannot answer questions about your project. Choose a real AI service; reuse the existing sign-in from its command-line tool or configure an API when needed.',
   '权限记为 {mode}（下一轮生效）': 'Permission set to {mode} (takes effect next turn)',
   '换权限失败：{msg}': 'Could not change permission: {msg}',
   '路径不能为空。': 'The path cannot be empty.',
