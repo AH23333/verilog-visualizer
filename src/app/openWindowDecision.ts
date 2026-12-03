@@ -23,6 +23,7 @@ import { showPickWithRemember, type QuickPickItem } from './quickInput/quickInpu
 import { loadWindowOpenModes } from './windowOpenModeReader';
 import { decideOpenWindow, modeForRememberedChoice, userWindowModeKey, type OpenKind, type OpenWindowMode } from '../../shared/windowOpenMode';
 import { isSwapRejection, swapFailureMessage, type RootSwapOk } from './rootSwap';
+import { errorText } from './errorText';
 
 /** 同窗换根的壳侧挂钩（IdeShell 挂载即注、卸载摘——⛔ 本文件直摸 dockview，布局主人留在壳侧）。 */
 export interface RootSwapHooks {
@@ -74,7 +75,7 @@ export async function writeWindowMode(kind: OpenKind, mode: OpenWindowMode): Pro
     localStorage.setItem(userWindowModeKey(kind), mode);
     return undefined;
   } catch (e) {
-    return String((e as Error)?.message ?? e).slice(0, 120);
+    return errorText(e, 120);
   }
 }
 
@@ -89,7 +90,7 @@ async function spawnNewWindow(root: string | undefined, out: OpenProjectOutcome)
   try {
     await desktopInvoke('vvh_open_project', root ? { root } : {});
   } catch (e) {
-    out.openError = String((e as { message?: string })?.message ?? e).slice(0, 200);
+    out.openError = errorText(e, 200);
   }
 }
 
@@ -125,7 +126,7 @@ async function swapInCurrentWindow(root: string | undefined, out: OpenProjectOut
     out.swapWarning = res.warning ?? undefined;                   // 成功：重置序列＝root-swapped 事件腿（设计 §5），这里⛔ 摆布局
     return out;
   } catch (e) {
-    const msg = String((e as { message?: string })?.message ?? e);
+    const msg = errorText(e, 400);
     if (!isSwapRejection(msg)) return honestFallback();           // 命令没注册（旧构建）等——⛔ 冒充换根失败
     out.swapError = swapFailureMessage(msg);                      // 已知码：Rust 已回滚保旧根，界面照常可用
     return out;

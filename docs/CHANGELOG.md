@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fk] — 2026-12-03
+
+- **开窗决策三处失败收口 errorText**：writeWindowMode/spawnNewWindow/swap 拒单三处仍裸 String(message).slice；统一 errorText（120/200/400），换根码识别用同一串仍按前缀判。新增 openWindowErrorTextR667fk。
+
+---
+
 ## [R667fj] — 2026-12-03
 
 - **命令执行失败提示收口 errorText**：runCommand 的 catch 把 Error 念成「Error: …」且不截断；改走 errorText(err, 200)，命令 id 与句式不动。新增 commandErrorTextR667fj。
