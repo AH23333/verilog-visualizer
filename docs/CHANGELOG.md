@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bu] — 2026-12-03
+
+- **c95 AI 工具卡内部工具名说人话**：真实面板的工具卡直接把 `verilog-visualizer_tools_list`、`verilog-visualizer_tools_call`、`write_file`、`fs.writeTextFile` 等内部 id 念给用户。`AgentToolCard.toolLabel` 补齐人话映射：`sys.exec`→执行命令、`write_file`/`fs.writeTextFile`→写入文件、`fs.appendTextFile`→追加内容、`fs.createFile`→新建文件、`fs.createFolder`→新建文件夹、`fs.delete`→删除、`fs.rename`/`fs.move`→移动或重命名、`verilog-visualizer_tools_list`/`tools_list`→查看可用工具、`verilog-visualizer_tools_call`/`tools_call`→调用工具；`file_edit`/`edit`/`write` 仍为编辑文件，`en.ts` 同步 5 个英文键。
+- 摘要同步去重：当原始摘要就是门面工具 id（如 `tools_list` 卡把 `verilog-visualizer_tools_list` 当 command）时不再回显第二遍；折叠标题与摘要都不再把内部 id 露给用户。旧两条「内层工具名为空/不是工具名形状」断言从原门面名改为「调用工具」，并新增「门面名与写工具不再把内部 id 念给用户」案。
+- 验证（定向，⛔ 全量）：`agentMessageFlow` 30/30＋`i18n` 27/27＝57 tests 全绿，`tsc --noEmit` 0。真窗重载后 11 张工具卡：`verilog-visualizer_tools_list`/`tools_call` 作摘要的重复 0，列表卡显示「查看可用工具」，写入卡显示「写入文件」，`data-workbench-ai-tool` 仍保留原始门面名。
+- 字据：`.tmpbuild/r667bu-tool-labels.png`、`.tmpbuild/c95-progress.md`。
+
+---
+
 ## [R667bt] — 2026-12-03
 
 - **c94 旧 AI 会话开发自述：显示与搜索一起收口**：c93 只改了写入端，旧会话的 localStorage 里仍按原样躺着每轮那段 `opencode 引擎驱动：…MCP 桥…sidecar…` 加 `⚙ 本轮模型：vv-custom/…（或设 VV_OPENCODE_MODEL）` 与 `⚙ 现场随行：工程树 44 颗`；打开旧线程仍满屏重复，搜索还能用 `VV_OPENCODE_MODEL` 命中已看不见的字。

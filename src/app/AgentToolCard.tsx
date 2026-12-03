@@ -41,10 +41,18 @@ function stringField(value: unknown, key: string): string {
   return typeof field === 'string' ? field : '';
 }
 
-function toolLabel(toolName: string): string {
-  if (toolName === 'shell' || toolName === 'bash') return t('执行命令');
+export function toolLabel(toolName: string): string {
+  if (toolName === 'shell' || toolName === 'bash' || toolName === 'sys.exec') return t('执行命令');
   if (toolName === 'file_edit' || toolName === 'edit' || toolName === 'write') return t('编辑文件');
+  if (toolName === 'write_file' || toolName === 'fs.writeTextFile') return t('写入文件');
+  if (toolName === 'fs.appendTextFile') return t('追加内容');
   if (toolName === 'read' || toolName === 'read_file') return t('读取文件');
+  if (toolName === 'fs.createFile') return t('新建文件');
+  if (toolName === 'fs.createFolder') return t('新建文件夹');
+  if (toolName === 'fs.delete') return t('删除');
+  if (toolName === 'fs.rename' || toolName === 'fs.move') return t('移动或重命名');
+  if (toolName === 'verilog-visualizer_tools_list' || toolName === 'tools_list') return t('查看可用工具');
+  if (toolName === 'verilog-visualizer_tools_call' || toolName === 'tools_call') return t('调用工具');
   // R579（真窗实锤）：opencode 把「模型点了颗不存在的工具」那颗叫 `invalid`——那是上游的字段名，
   // 直接上屏＝黑话（用户看见一张写着 invalid 的卡，不知道谁 invalid 了什么）。
   if (toolName === 'invalid') return t('调用了不存在的工具');
@@ -111,7 +119,7 @@ export function AgentToolCard({
   const rawSummary = command || path || (detail ? t('{n} 字输出', { n: detail.length }) : '');
   const facadeDisplay = facadeToolCallDisplay(toolName, rawSummary);
   const label = facadeDisplay?.label ?? toolLabel(toolName);
-  const summary = facadeDisplay?.summary ?? (rawSummary === label ? '' : rawSummary);
+  const summary = facadeDisplay?.summary ?? (rawSummary === toolName || rawSummary === label ? '' : rawSummary);
   const overCap = expanded && detail.length > EXPAND_RENDER_CAP;
   const shown = overCap
     ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`

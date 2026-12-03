@@ -35,6 +35,31 @@ describe('Agent 消息流：工具卡默认紧凑', () => {
 });
 
 describe('Agent 工具卡：MCP 门面折叠标题显示真实子工具（#121）', () => {
+  it('门面名与写工具不再把内部 id 念给用户', () => {
+    const list = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'verilog-visualizer_tools_list',
+      args: { command: 'verilog-visualizer_tools_list' },
+      result: { stdout: '[]', exitCode: 0 },
+    }));
+    expect(list).toContain('title="查看可用工具">查看可用工具</span>');
+    expect(list).not.toContain('verilog-visualizer_tools_list</span>');
+
+    const write = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'verilog-visualizer_tools_call',
+      args: { command: 'fs.writeTextFile → counter.v' },
+      result: { stdout: 'ok', exitCode: 0 },
+    }));
+    expect(write).toContain('title="写入文件">写入文件</span>');
+    expect(write).not.toContain('fs.writeTextFile</span>');
+
+    const direct = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'write_file',
+      args: { path: 'counter.v' },
+      result: { stdout: 'ok', exitCode: 0 },
+    }));
+    expect(direct).toContain('title="写入文件">写入文件</span>');
+  });
+
   it.each(['tools_call', 'verilog-visualizer_tools_call'])('%s 用内层工具名作标题、只把实参留在摘要，data 属性保留门面名', (toolName) => {
     const html = renderToStaticMarkup(createElement(AgentToolCard, {
       toolName,
@@ -74,14 +99,14 @@ describe('Agent 工具卡：MCP 门面折叠标题显示真实子工具（#121�
   it.each([
     ['内层工具名为空', '   → --json'],
     ['不是工具名形状', 'not a tool name'],
-  ])('%s 时保持原门面标题与摘要', (_case, command) => {
+  ])('%s 时 MCP 门面念人话标题、摘要保留原实参', (_case, command) => {
     const toolName = 'verilog-visualizer_tools_call';
     const html = renderToStaticMarkup(createElement(AgentToolCard, {
       toolName,
       args: { command },
       result: { stdout: 'ok', exitCode: 0 },
     }));
-    expect(html).toContain(`title="${toolName}">${toolName}</span>`);
+    expect(html).toContain('title="调用工具">调用工具</span>');
     expect(html).toContain(`title="${command}">${command}</span>`);
   });
 
