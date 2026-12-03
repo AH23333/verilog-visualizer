@@ -181,6 +181,7 @@ export default function SandboxFileTree({
         aria-current={isActive ? 'true' : undefined}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
+          if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); return; }
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(f); }
         }}
         onDragStart={(e) => onDragStart(e, selectedIds.has(f.id) ? Array.from(selectedIds) : [f.id], 'files')}
@@ -252,6 +253,7 @@ export default function SandboxFileTree({
             aria-label={isCollapsed ? t('展开文件夹「{name}」', { name: child.name }) : t('收起文件夹「{name}」', { name: child.name })}
             onKeyDown={(e) => {
               if (e.target !== e.currentTarget) return;
+              if (e.key === 'F2') { e.preventDefault(); if (!isRenaming) setLocalRename({ key: child.path, value: child.name }); return; }
               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!isRenaming) toggleFolder(child.path); }
             }}
             onDragStart={(e) => onDragStart(e, [], 'folder', child.path)}
