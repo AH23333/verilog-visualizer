@@ -150,7 +150,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
         <span>{failed ? t('⚠ 审批结果发送失败') : record.opts.title.replace(/^⚠\s*/u, '')}</span>
       </div>
       {failed ? (
-        <div data-vv-approval-error style={detailStyle}>
+        <div data-vv-approval-error role="alert" style={detailStyle}>
           <div style={{ marginBottom: 6, color: 'var(--text)' }}>{record.opts.title.replace(/^⚠\s*/u, '')}</div>
           <div>{t('审批应答没有送达审批服务——超时后会自动拒绝。')}</div>
           <div style={{ marginTop: 4, color: 'var(--danger)' }}>{errorText(record.error)}</div>
