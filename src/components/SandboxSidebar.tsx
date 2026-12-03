@@ -116,7 +116,7 @@ function SandboxSidebar({
           <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             {!docMode && (<>
             {onExitSandbox && (
-              <button onClick={onExitSandbox} data-sandbox-exit title={t('退出沙盒，返回电路 / 代码视图')}
+              <button onClick={onExitSandbox} data-sandbox-exit aria-label={t('退出沙盒，返回电路 / 代码视图')} title={t('退出沙盒，返回电路 / 代码视图')}
                 style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                   cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -129,7 +129,7 @@ function SandboxSidebar({
                 // i18n-exempt: JSX 注释内引用测试夹具锚点原词，非上屏文案
                 ⚠ `button[title="新建文件"]` 是 `tests/_ui.cjs#newSandboxFile` 的夹具锚点：
                 它点完就期望文件已建好，所以这颗**不走弹窗**（弹窗版在右键菜单里）。 */}
-            <button onClick={() => importInputRef.current?.click()} title={t('导入文件')}
+            <button onClick={() => importInputRef.current?.click()} aria-label={t('导入文件')} title={t('导入文件')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -142,7 +142,7 @@ function SandboxSidebar({
             <button onClick={async () => {
               const v = await askFs({ title: t('新建文件'), label: t('文件名'), defaultValue: 'new_circuit', confirmLabel: t('创建'), validate: V_SB_NAME });
               if (v) handleNew(v);
-            }} data-testid="new-file" title={t('新建文件')}
+            }} data-testid="new-file" aria-label={t('新建文件')} title={t('新建文件')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -152,14 +152,14 @@ function SandboxSidebar({
             <button onClick={async () => {
               const v = await askFs({ title: t('新建文件夹'), label: t('文件夹名称'), defaultValue: 'my_folder', confirmLabel: t('创建'), validate: V_SB_NAME });
               if (v) handleCreateCommit({ kind: 'folder', folder: '' }, v);
-            }} title={t('新建文件夹')}
+            }} aria-label={t('新建文件夹')} title={t('新建文件夹')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <FolderPlus size={14} />
             </button>
-            <button onClick={() => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); }} title={t('刷新')}
+            <button onClick={() => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); }} aria-label={t('刷新')} title={t('刷新')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
