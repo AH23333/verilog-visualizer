@@ -177,7 +177,7 @@ export function AgentComposerControls({
   const canChangePermission = backend === 'claude' || backend === 'opencode';
 
   const permissionOptions: MenuOption[] = backend === 'opencode' ? [
-    { id: 'default', label: t('默认'), description: t('保留 opencode 与工程配置的权限规则') },
+    { id: 'default', label: t('默认'), description: t('沿用内置 AI 与工程配置的权限规则') },
     { id: 'bypassPermissions', label: t('完全访问'), description: t('自动允许本工程内的编辑，其他保护不变') },
   ] : [
     { id: 'default', label: t('默认'), description: t('按 Claude 默认方式询问') },
@@ -244,7 +244,7 @@ export function AgentComposerControls({
   useEffect(() => { if (disabled) setOpenMenu(null); }, [disabled]);
 
   const permissionQuestion = backend === 'opencode'
-    ? t('完全访问（工程内）会自动允许本工程内的文件编辑；不会开启 shell 或放宽工程外访问，MCP 删除、导入和系统操作仍会询问。确定继续吗？')
+    ? t('完全访问（工程内）会自动允许修改本工程内的文件；不会自动执行终端命令，也不会放宽工程外访问。通过 MCP 删除、导入和系统操作仍会询问。确定继续吗？')
     : t('跳过权限会关闭 Claude 的权限确认，工具可直接执行。确定继续吗？');
 
   const applyPermission = async (mode: string): Promise<void> => {
