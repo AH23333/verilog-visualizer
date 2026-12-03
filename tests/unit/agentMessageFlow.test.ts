@@ -319,4 +319,15 @@ describe('Agent 工具卡：⛔ 把非进程的颗念成跑过命令（R579）',
     expect(card('sys.exec', { stdout: 'x', stderr: '', exitCode: 0 })).toContain('退出码');
     expect(card('sys.exec', { stdout: 'x', stderr: '', exitCode: 0 })).toContain('codicon-terminal');
   });
+
+  it('写文件／读文件族 ⇒ 文件图标，⛔ 挂工具扳手（与「写入文件」人话对齐）', () => {
+    for (const name of [
+      'write_file', 'fs.writeTextFile', 'fs.appendTextFile', 'fs.createFile', 'fs.createFolder',
+      'fs.delete', 'fs.rename', 'fs.move', 'read', 'read_file',
+    ]) {
+      const html = card(name, { path: 'a.v', content: 'module a; endmodule' });
+      expect(html, `${name} 应是文件族`).toContain('codicon-file-code');
+      expect(html, `${name} 不该再挂工具扳手`).not.toContain('codicon-tools');
+    }
+  });
 });

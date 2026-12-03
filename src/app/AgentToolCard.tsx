@@ -110,11 +110,19 @@ export function AgentToolCard({
   const state = awaitingApproval ? 'waiting-approval' : pending ? 'running' : failed ? 'error' : incomplete ? 'incomplete' : 'done';
   const compileOpened = openedCompileCanvas(toolName, result);
   const isEdit = toolName === 'file_edit';
+  // R667cd：c95 已把 write_file／fs.* 念成「写入文件」等人话，但图标判据仍只认 file_edit——
+  // 写文件卡挂着扳手图标，和「执行命令」的终端图标不是同一族。文件族统一走文件图标；
+  // isEdit 仍只留给真正的 diff 编辑语义，⛔ 连带改 resultDetail 的取值口径。
+  const isFileTool = isEdit
+    || toolName === 'write_file' || toolName === 'fs.writeTextFile' || toolName === 'fs.appendTextFile'
+    || toolName === 'fs.createFile' || toolName === 'fs.createFolder' || toolName === 'fs.delete'
+    || toolName === 'fs.rename' || toolName === 'fs.move'
+    || toolName === 'read' || toolName === 'read_file';
   // R579（真窗实锤）：`退出码` 是进程概念，而事件面上那颗 0/1 是翻译层的**成败标志**——MCP 那颗
   // （`…_tools_call`／`…_tools_list`）与编辑颗根本不是进程，卡面却念「已完成 退出码 0」，
   // 用户会以为面板里跑过一条命令。只有 shell 族那两颗念码，其余颗由状态 chip 说结果。
   const isShell = toolName === 'shell' || toolName === 'bash' || toolName === 'sys.exec';
-  const icon = isEdit ? 'codicon-file-code' : isShell ? 'codicon-terminal' : 'codicon-tools';
+  const icon = isFileTool ? 'codicon-file-code' : isShell ? 'codicon-terminal' : 'codicon-tools';
   // MCP 工具的 command 往往就是工具名本身，会与左侧标签重复成「name name」；同名时只留标签那一份。
   const rawSummary = command || path || (detail ? t('{n} 字输出', { n: detail.length }) : '');
   const facadeDisplay = facadeToolCallDisplay(toolName, rawSummary);
