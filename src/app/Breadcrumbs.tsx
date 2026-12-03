@@ -45,6 +45,13 @@ export function activeSymbolLine(
   return symbols.find((s) => s.name === activeSymbol)?.line ?? null;
 }
 
+/** R667q：目录段快选的当前子目录 id（当前段本身；根层/无子目录＝undefined）。 */
+export function siblingActiveId(segs: readonly string[], i: number): string | undefined {
+  if (i < 0 || i >= segs.length - 1) return undefined;
+  const child = segs.slice(0, i + 1).join('/');
+  return child ? `dir:${child}` : undefined;
+}
+
 export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol }: {
   path: string;
   /** B19：符号段三 props（SourcePanel **本格**现算下行——⛔ 全局台账：那是活动格读数，非活动格会错位）；
@@ -104,7 +111,9 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
     if (busy) return;
     setBusy(true);
     try {
-      let dir = segs.slice(0, i).join('/');
+      const startDir = segs.slice(0, i).join('/');
+      const curId = siblingActiveId(segs, i);
+      let dir = startDir;
       // 下钻循环：选目录＝再列一层；选文件＝开格收口；Esc＝撤。
       for (;;) {
         const kids = await bridgeChildrenOf(dir);
@@ -122,6 +131,7 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
             ? t('这层还有更多（宿主清单帽咬着）——输入可过滤')
             : t('选择要打开的项'),
           items,
+          activeId: dir === startDir ? curId : undefined,
         });
         if (!sel) return;
         if (sel.id.startsWith('dir:')) { dir = sel.id.slice(4); continue; }

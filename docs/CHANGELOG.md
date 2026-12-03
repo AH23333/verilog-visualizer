@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667q] — 2026-12-03
+
+- **c39 面包屑目录段快选预选当前子目录**：
+  - **定罪**：`openSiblings` 不传 `activeId`。当前路径 `examples/example_counter4.v`，点 `examples` 段，根层清单第一项 `.cargo` 被选中；直接回车会钻错目录。
+  - **修形**：新增纯函数 `siblingActiveId(segs, i)`（当前目录段自身的 `dir:` id；叶段/根层 undefined）；`openSiblings` 首层以它作 `activeId`，下钻换目录后不再沿用旧 id（⛔ 旧路径 id 误配新层）。
+- 验证（定向，⛔ 全量）：新册 `breadcrumbSiblingCurrentR667q` 2/2＋`breadcrumbSymbolCurrentR667p`/`breadcrumbsKeyboardR667i` 共 **3 册 14/14** 绿，`tsc --noEmit` 0。桌面真臂：打开 `examples/example_counter4.v`→点 `examples` 段＝根层清单仍从 `.cargo` 起，但 `aria-selected` 落 `dir:examples`（修前落 `.cargo`）；Esc 后焦点回 `DIV.native-edit-context`；关档回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667q-0-before,r667q-2-current,r667q-3-restored}.png`、`.tmpbuild/c39-progress.md`。
+
+---
+
 ## [R667p] — 2026-12-03
 
 - **c38 面包屑符号快选预选光标所在符号**：
