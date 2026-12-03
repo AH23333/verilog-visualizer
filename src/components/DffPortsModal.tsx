@@ -138,9 +138,9 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '6px 12px',
           fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-secondary, #666)',
           borderBottom: '1px solid var(--border-subtle, #eee)' }}>
-          <span>{t('位宽')} <input data-dffports-f="bits" value={String(bits)} style={{ ...boxStyle, width: 44 }}
+          <span>{t('位宽')} <input data-dffports-f="bits" aria-label={t('位宽')} value={String(bits)} style={{ ...boxStyle, width: 44 }}
             onChange={(e) => setBits(Math.trunc(Number(e.target.value) || 0))} /></span>
-          <span>{t('输出初值')} <input data-dffports-f="initial" value={initial} placeholder="0 / x"
+          <span>{t('输出初值')} <input data-dffports-f="initial" aria-label={t('输出初值')} value={initial} placeholder="0 / x"
             style={{ ...boxStyle, width: 70, fontFamily: 'ui-monospace, monospace' }}
             onChange={(e) => setInitial(e.target.value.trim())} /></span>
         </div>
