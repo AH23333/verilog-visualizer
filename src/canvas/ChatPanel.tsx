@@ -378,7 +378,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         else console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
       }
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${(err as Error).message}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('AI 助手遇到错误：{msg}', { msg: errorText(err) })}` }]);
     } finally {
       offApprovalSettledRef.current?.();
       offApprovalSettledRef.current = null;

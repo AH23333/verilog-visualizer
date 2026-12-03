@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dp] — 2026-12-03
+
+- **c142 画布对话发送失败仍裸取 `err.message`**：c138 只收了 configure 三处，`send()` 主 catch 仍旧——空错误显示「⚠ undefined」，非 Error 漏英文，长错误整段进聊天记录。
+- 改走共享 `errorText`，句式与 AI 面板一致：「AI 助手遇到错误：{原因}」。
+- 验证（定向）：`chatPanelDormant` 21/21、`i18n` 27/27＝48 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667do] — 2026-12-03
 
 - **c141 AI 回合异常仍可能显示「⚠ undefined」**：`AIPanel` 的 adapter `.catch` 直接取 `err.message`；空错误/非 Error 会漏英文或 `undefined`，长错误整段进流。
