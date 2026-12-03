@@ -337,7 +337,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         </p>
       )}
       {session.error && (
-        <p className="ide-op-error" data-workbench-search-error>{t('搜索没能跑起来：')}{session.error}</p>
+        <p className="ide-op-error" data-workbench-search-error>{t('搜索没能跑起来：{msg}', { msg: session.error })}</p>
       )}
       {/* E12（19 号档·fs 事件链批）：外部改盘后旧回包是旧盘面的照片——点击跳陈旧行号/死档
           还挂清单。⛔ 偷偷清结果（用户的工作上下文照留）：抬旗照实说＋一键重搜（VS Code

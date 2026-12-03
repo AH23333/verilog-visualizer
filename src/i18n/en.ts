@@ -1319,9 +1319,9 @@ export const EN: Record<string, string> = {
   '终端默认关闭。启用后，shell 可执行任意进程；请只在信任当前工程时开启。': 'The terminal is off by default. Once enabled, the shell can run any process; enable it only if you trust this project.',
   '启用终端会在工程 .vscode/settings.json 中写入 verilogViz.terminal.enabled: true。终端中的 shell 可执行任意进程，可能修改或删除文件。确认启用吗？': 'Enabling the terminal writes verilogViz.terminal.enabled: true to the project .vscode/settings.json. The terminal shell can run any process and may modify or delete files. Enable it?',
   '正在启用…': 'Enabling…',
-  '启用终端失败：': 'Failed to enable the terminal: ',
+  '启用终端失败：{msg}': 'Failed to enable the terminal: {msg}',
   '宿主没有确认终端已启用': 'The host did not confirm that the terminal is enabled',
-  '终端起不来：': 'The terminal failed to start: ',
+  '终端起不来：{msg}': 'The terminal failed to start: {msg}',
   '[进程已退出（退出码 {code}）]': '[Process exited (exit code {code})]',
 
   // ===== UI 拉齐批 B61：重命名 =====
@@ -1739,7 +1739,7 @@ export const EN: Record<string, string> = {
   '正则表达式': 'Use regular expression',
   '全词匹配': 'Match whole word',
   '搜索中…': 'Searching…',
-  '搜索没能跑起来：': 'Search could not run: ',
+  '搜索没能跑起来：{msg}': 'Search could not run: {msg}',
   // ===== R539 · 19 号档 E12：外部改盘后搜索结果陈旧旗（fsChanged 扇出第五腿） =====
   '工程文件已变动——结果可能过期。': 'Project files changed — these results may be out of date.',
   '重新搜索': 'Search again',

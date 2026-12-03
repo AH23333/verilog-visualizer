@@ -549,7 +549,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           <span className="codicon codicon-lock" />
           <p>{t('终端默认关闭。启用后，shell 可执行任意进程；请只在信任当前工程时开启。')}</p>
           {enableErr !== null && (
-            <p role="alert" data-workbench-terminal-enable-error>{t('启用终端失败：')}{enableErr}</p>
+            <p role="alert" data-workbench-terminal-enable-error>{t('启用终端失败：{msg}', { msg: enableErr })}</p>
           )}
           <div className="vv-term-gate-actions">
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-enable
@@ -568,7 +568,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       {phase === 'dead' && err !== null && (
         <div className="vv-term-gate" data-workbench-terminal-error>
           <span className="codicon codicon-error" />
-          <p>{t('终端起不来：')}{err}</p>
+          <p>{t('终端起不来：{msg}', { msg: err })}</p>
         </div>
       )}
     </div>
