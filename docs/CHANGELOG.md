@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667hr] — 2026-12-03
+
+- **内部电路布局中可播报**：大图 elk 同步布局要等数秒，期间只有视觉转圈。加载层补 role=status + aria-live=polite，转圈 span 标 aria-hidden。新增 expandLoadingStatusR667hr。
+
+---
+
 ## [R667hq] — 2026-12-03
 
 - **内部电路失败对屏读报警**：内部电路弹窗渲染失败时只换静态文本，屏读不主动读。expand-fail 补 role=alert。新增 expandFailAlertR667hq。

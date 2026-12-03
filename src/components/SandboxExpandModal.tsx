@@ -321,10 +321,10 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
         <div style={{ flex: 1, minHeight: 0, padding: 8, position: 'relative' }}>
           <div ref={hostRef} data-inner-host="" style={{ width: '100%', height: '100%', position: 'relative' }} />
           {rendering && !failMsg && (
-            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+            <div role="status" aria-live="polite" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
               justifyContent: 'center', gap: 8, pointerEvents: 'none',
               fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
-              <span style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid var(--border)',
+              <span aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid var(--border)',
                 borderTopColor: 'var(--text-secondary)', display: 'inline-block',
                 animation: 'spin 0.8s linear infinite' }} />
               {t('正在布局…')}
