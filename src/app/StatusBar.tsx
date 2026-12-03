@@ -262,7 +262,7 @@ export function StatusBell() {
       <button ref={bellRef} type="button" className="ide-status-item ide-status-bell" data-workbench-status-bell
         title={t('通知')} aria-label={t('通知')} aria-expanded={open}
         onClick={() => { const next = !open; if (next) markNoticesSeen(); setOpen(next); }}>
-        <span className="codicon codicon-bell" />
+        <span className="codicon codicon-bell" aria-hidden="true" />
         {unseen > 0 && <span className="ide-status-bell-badge" data-workbench-status-bell-badge>{unseen}</span>}
       </button>
       {open && createPortal((

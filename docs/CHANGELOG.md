@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667in] — 2026-12-03
+
+- **通知铃铛图标对屏读隐藏**：状态栏铃铛内的 codicon 是装饰字体，未标 aria-hidden 时可能被读成私用区字符。补 aria-hidden=true，未读数徽章仍在。新增 statusBellIconR667in。
+
+---
+
 ## [R667im] — 2026-12-03
 
 - **检查点入口图标对屏读隐藏**：检查点钮里的历史图标是装饰字体，未标 aria-hidden 时可能被读成空白/乱码字符。补 aria-hidden=true，按钮可读名仍取 face.aria。新增 checkpointIconHiddenR667im。
