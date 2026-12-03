@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ek] — 2026-12-03
+
+- **沙盒文件绑定弹窗补 Escape 与表单可读名**：遮罩此前只有点外取消，键盘用户无出路；本次按 r84/r87 纪律把 onCancel 塞 ref、依赖表 [] 接 Escape，并给面板 role=dialog/aria-modal/按文件名报名，每颗绑定下拉补「为 {name} 选择部件文件」可读名。新增 sandboxBindingDialogR667ek 钉住。
+
+---
+
 ## [R667ej] — 2026-12-03
 
 - **位宽/部件搜索/换绑弹窗补屏读语义**：三颗已有 Escape 出路的弹窗补 role=dialog、aria-modal 与具名 aria-label；部件搜索关闭钮从 title 扩到 aria-label，屏读不再只念「按钮」。新增 dialogSemanticsR667ej 钉三处语义与 Esc 不丢。

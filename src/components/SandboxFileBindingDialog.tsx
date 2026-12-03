@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { baseName, dirOf, type SandboxFile } from '../store/sandboxStore';
 import { t } from '../i18n';   // S2-7：可见面文案过 t()（弹窗标题区两处直出被质检揪出）
@@ -43,6 +43,14 @@ interface Props {
 export default function SandboxFileBindingDialog({
   fileName, isPart, celltypes, parts, partSource, autoMap, initial, onConfirm, onCancel,
 }: Props) {
+  // Esc 与点遮罩同一条出路：回调塞 ref、依赖表 []（父组件每次渲染新建箭头函数）。
+  const closeRef = useRef(onCancel);
+  closeRef.current = onCancel;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   // 候选部件 = partSource（doc 模式宿主源，排前）+ parts（普通沙盒模式唯一来源），
   // 按 id 去重。文件名显示与 refreshGates 同一规则：去扩展名 + 所在文件夹。
   const allParts: FileBindingPart[] = (() => {
@@ -98,6 +106,9 @@ export default function SandboxFileBindingDialog({
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('部件绑定：{name}', { name: fileName })}
         style={{
           background: 'var(--bg-elevated)',
           border: '1px solid var(--border)',
@@ -188,6 +199,7 @@ export default function SandboxFileBindingDialog({
                     </span>
                     <span style={{ color: 'var(--text-muted)', display: 'inline-flex' }}><ArrowRight size={14} /></span>
                     <select
+                      aria-label={t('为 {name} 选择部件文件', { name: ct.name })}
                       value={boundFileId || ''}
                       onChange={(e) => handleSelect(ct.name, e.target.value)}
                       style={{
