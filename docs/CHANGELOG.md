@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jk] — 2026-12-03
+
+- **资源树节头展开态**：资源树节头折叠钮只有视觉 chevron，不报「展开/收起」。补 aria-expanded={open}。新增 treeSectionExpandedR667jk。
+
+---
+
 ## [R667jj] — 2026-12-03
 
 - **资源树图标与节头动作钮具名**：统一资源树 10 颗 codicon（注释信息、文件族、两层 chevron、文件夹、绑定告警、节头 chevron、新建文件/文件夹/刷新/全折叠）全未隐藏；节头四颗动作钮只有 title 没有 aria-label。图标逐颗 aria-hidden，四钮补同名 aria-label。新增 unifiedTreeIconsR667jj。

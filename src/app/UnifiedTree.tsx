@@ -610,7 +610,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           三节同收放），右侧动作钮＝新建×2（direct 枪）＋刷新（清缓存重取根——懒树的刷新钮）；
           头右键＝空白/节根菜单（新建×2/粘贴/刷新）。 */}
       <div className="ide-sec-head" onContextMenu={blankContext}>
-        <button className="ide-sec-head-toggle" onClick={onToggleOpen}>
+        <button className="ide-sec-head-toggle" onClick={onToggleOpen} aria-expanded={open}>
           <span className={'ide-chevron' + (open ? ' ide-chevron-open' : '')} aria-hidden="true"><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
           <span className="ide-sec-name">{sectionName ?? t('资源管理器')}</span>
           {/* 计数＝根层列出数（懒树无全仓 total——真话说的是「根层此刻列出的」，截断由 note 行说破）。 */}
