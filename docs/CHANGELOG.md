@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bh] — 2026-12-03
+
+- **c82 删除会话确认面板收拾干净**：确认面板沿用消息动作的 24px 正方形按钮样式，仅覆写 padding/height；「取消」「确认删除」被挤成 24px 宽，文字竖折、右缘裁字。两颗按钮改 `width:auto; min-width:60`（宽 60/66），文字完整。
+- 同批统一话术：删除/分叉面板不再混用「线程」——「删除当前会话及其后端记录」「不能删除最后一个会话」「复制为一条新会话」；分叉不可用的原因不再点名 OpenCode，改为「这个会话还没有可用于分叉的历史。」；后端最后会话错误同词。
+- 验证（定向，⛔ 全量）：`sessionCopyR667bh` 2/2、`sessionMutationFitR667bh` 1/1、`threadMutations` 11/11 绿，`tsc --noEmit` 0。桌面：面板 280px，取消 60×24、确认删除 66×24，`scrollWidth` 均未超 `clientWidth`；标题两行、提示一行。
+- 字据：`.tmpbuild/r667bh-1-delete-fit.png`、`.tmpbuild/c82-progress.md`。
+
+---
+
 ## [R667bg] — 2026-12-03
 
 - **c81 会话操作菜单左对齐**：「分叉会话」「删除会话」两颗菜单项因继承 `messageActionStyle` 的居中布局，图标+文字浮在菜单正中，与全站菜单左对齐的读法不一致。两颗显式 `justify-content: flex-start`；图标距菜单左缘 8px。

@@ -1564,7 +1564,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             data-workbench-ai-thread-fork=""
             autoFocus={bound}
             disabled={!bound}
-            title={bound ? t('分叉会话') : t('当前会话还没有绑定 OpenCode 历史。')}
+            title={bound ? t('分叉会话') : t('这个会话还没有可用于分叉的历史。')}
             onClick={() => setPanel('fork')}
             style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', justifyContent: 'flex-start', gap: 7, padding: '0 7px', fontSize: 11.5, opacity: bound ? 1 : 0.45 }}
           >
@@ -1595,19 +1595,19 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           <strong style={{ fontSize: 12, color: 'var(--ide-chrome-fg)' }}>{activeMeta?.title || (activeMeta?.id === 'default' ? t('默认会话') : t('新会话'))}</strong>
           <span style={{ fontSize: 11.5, lineHeight: 1.45, color: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>
             {mutationPanel === 'fork'
-              ? t('将当前会话的活跃历史复制为一条新线程；源会话保留，工作树文件不会恢复。')
+              ? t('将当前会话的活跃历史复制为一条新会话；原会话保留，工作树文件不会恢复。')
               : list.threads.length <= 1
-                ? t('禁止删除最后一颗线程。请先新建会话。')
-                : t('删除当前线程及其后端会话；此操作不可撤销。')}
+                ? t('不能删除最后一个会话。请先新建会话。')
+                : t('删除当前会话及其后端记录；此操作不可撤销。')}
           </span>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-thread-mutation-cancel="" autoFocus disabled={submitting || busy} onClick={() => closePanel()} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-thread-mutation-cancel="" autoFocus disabled={submitting || busy} onClick={() => closePanel()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
             <button
               type="button"
               data-workbench-ai-thread-mutation-confirm=""
               disabled={submitting || busy || (mutationPanel === 'fork' && !bound) || (mutationPanel === 'delete' && list.threads.length <= 1)}
               onClick={() => { void submitMutation(mutationPanel); }}
-              style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5, background: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)' }}
+              style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)' }}
             >
               {mutationPanel === 'fork'
                 ? submitting ? t('正在分叉会话…') : t('确认分叉')

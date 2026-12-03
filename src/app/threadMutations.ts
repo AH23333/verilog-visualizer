@@ -22,7 +22,7 @@ function requestId(operation: string): string {
 
 function localFailure(reason: AiThreadMutationFailure): string {
   switch (reason) {
-    case 'last': return t('禁止删除最后一颗线程。');
+    case 'last': return t('禁止删除最后一个会话。');
     case 'unbound': return t('当前会话还没有绑定可分叉的 OpenCode 历史。');
     case 'stale': return t('会话绑定已变化，本次操作未落定。');
     case 'persist': return t('本地会话名单写入失败。');
