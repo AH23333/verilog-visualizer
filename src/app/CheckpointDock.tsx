@@ -120,15 +120,15 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
           }
         }
         if (e.codeError) {
-          holdNote(`⚠ ${t('会话已回退，但代码面没盖回来：{msg}', { msg: e.codeError.slice(0, 200) })}`);
+          holdNote(`⚠ ${t('会话已回退，但代码文件没恢复：{msg}', { msg: e.codeError.slice(0, 200) })}`);
         } else if (!screenCut) {
-          holdNote(`⚠ ${t('服务端会话已回退，但当前屏幕线程找不到第 {n} 条用户消息，未截枝；代码面按回执处理。', { n: e.userOrdinal ?? 0 })}`);
+          holdNote(`⚠ ${t('服务端会话已回退，但本地会话找不到第 {n} 条用户消息，历史未截断；代码文件已按回执处理。', { n: e.userOrdinal ?? 0 })}`);
         } else if (e.code) {
           flashNote(t('已回滚到第 {id} 号检查点：会话退到第 {n} 条消息前；代码盖回 {r} 颗档、摘掉 {m} 颗新建档。', {
             id: p.id, n: e.userOrdinal ?? 0, r: e.code.restored, m: e.code.removed,
           }));
         } else {
-          flashNote(t('已回滚到第 {id} 号检查点：会话退到第 {n} 条消息前（代码面没动）。', { id: p.id, n: e.userOrdinal ?? 0 }));
+          flashNote(t('已回滚到第 {id} 号检查点：会话退到第 {n} 条消息前（代码文件没动）。', { id: p.id, n: e.userOrdinal ?? 0 }));
         }
         void pull();
       } else if (e.type === 'error' && e.context === 'revert') {

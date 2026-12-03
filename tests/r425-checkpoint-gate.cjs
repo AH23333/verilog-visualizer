@@ -156,7 +156,7 @@ async function runRound(page, text) {
     const truncated = s3.userTexts.length === 1 && s3.userTexts[0].includes('第一轮问题');
     if (switchLocked.select && switchLocked.create) ok('[3a] 回滚落定前禁用会话切换与新建');
     else bad('[3a] 回滚在途切换闸', JSON.stringify(switchLocked));
-    if (userCount0 === 2 && truncated && s3.note.includes('代码面没动') && s3.busyGone && s3.switchReleased) {
+    if (userCount0 === 2 && truncated && s3.note.includes('代码文件没动') && s3.busyGone && s3.switchReleased) {
       ok('[3] 仅会话＋落定⇒线程真截到第 1 轮＋读数上屏＋busy/切换闸收口');
     } else bad('[3] 仅会话截枝', JSON.stringify({ userCount0, ...s3 }).slice(0, 300));
 
@@ -191,14 +191,14 @@ async function runRound(page, text) {
     await page.click('[data-vv-cp-rewind="3:session"]');
     await page.waitForFunction(() => window.__vvHost.hist.invokes.filter((i) => i.cmd === 'agent_oc_rewind').length >= 5, { timeout: 6000 }).catch(() => { });
     await page.evaluate(() => window.__vvHost.pushAgentEvent({ sessionId: '', type: 'rewound', cpId: 3, userOrdinal: 3 }));
-    await page.waitForFunction(() => (document.querySelector('[data-vv-cp-note]')?.textContent || '').includes('未截枝'), { timeout: 6000 }).catch(() => { });
+    await page.waitForFunction(() => (document.querySelector('[data-vv-cp-note]')?.textContent || '').includes('历史未截断'), { timeout: 6000 }).catch(() => { });
     const s5b = await page.evaluate(() => ({
       note: document.querySelector('[data-vv-cp-note]')?.textContent || '',
       busyGone: document.querySelector('[data-vv-cp-rewind="3:session"]')?.disabled === false,
       stillKept: [...document.querySelectorAll('[data-workbench-ai-user-message]')].some((x) => (x.textContent || '').includes('第一轮问题')),
     }));
-    if (s5b.note.startsWith('⚠') && s5b.note.includes('未截枝') && s5b.busyGone && s5b.stillKept) {
-      ok('[5b] 屏幕序号对不上⇒⚠ 明说未截枝（不伪造成功）');
+    if (s5b.note.startsWith('⚠') && s5b.note.includes('历史未截断') && s5b.busyGone && s5b.stillKept) {
+      ok('[5b] 屏幕序号对不上⇒⚠ 明说历史未截断（不伪造成功）');
     } else bad('[5b] 序号漂移假成功面', JSON.stringify(s5b).slice(0, 240));
 
     // ── [6] 卫生格 ─────────────────────────────────────────────────────────

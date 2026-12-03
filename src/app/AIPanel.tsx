@@ -918,7 +918,7 @@ function useMessageBranch(
       const out = truncateAtUserOrdinal(repo, request.userOrdinal);
       const source = repo.messages.find((it) => it.message.id === request.messageId)?.message;
       if (!out.cut || !source || source.role !== 'user') {
-        throw new Error(t('当前线程已找不到目标用户消息，未截断历史。'));
+        throw new Error(t('当前会话已找不到目标用户消息，未截断历史。'));
       }
       const appendMessage = branchAppendMessage(source, request.text, out.repo.headId ?? null);
       // 截枝后的仓与新绑定同笔落盘；避免中途崩溃留下「短历史＋旧模型会话」。
@@ -985,7 +985,7 @@ function useMessageBranch(
       ? regenerationTarget(repo, messageId)
       : editOrdinal === null ? null : { messageId, ordinal: editOrdinal };
     if (!target) {
-      holdNote(`⚠ ${replacement === undefined ? t('当前没有可重新生成的用户消息。') : t('当前线程已找不到要编辑的用户消息。')}`);
+      holdNote(`⚠ ${replacement === undefined ? t('当前没有可重新生成的用户消息。') : t('当前会话已找不到要编辑的用户消息。')}`);
       return false;
     }
     const source = repo.messages.find((it) => it.message.id === target.messageId)?.message;
