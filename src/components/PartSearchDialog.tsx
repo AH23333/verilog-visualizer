@@ -66,7 +66,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
         display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '12vh',
       }}
     >
-      <div style={{
+      <div role="dialog" aria-modal="true" aria-label={t('搜索部件')} style={{
         width: 480, maxWidth: 'calc(100vw - 40px)', maxHeight: '60vh',
         background: 'var(--bg-elevated)', border: '1px solid var(--border)',
         borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column',
@@ -91,7 +91,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
               color: 'var(--text)', fontSize: 'var(--fs-md)',
             }}
           />
-          <button onClick={onClose} title={t('关闭')} style={{
+          <button onClick={onClose} title={t('关闭')} aria-label={t('关闭')} style={{
             background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
             display: 'flex', alignItems: 'center', padding: 2,
           }}>

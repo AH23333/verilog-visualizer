@@ -43,7 +43,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
         backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000,
       }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div role="dialog" aria-modal="true" aria-label={t('绑定子电路实例')} onClick={(e) => e.stopPropagation()}
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-xl)', padding: '24px 28px',

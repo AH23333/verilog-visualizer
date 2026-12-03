@@ -739,6 +739,7 @@ export const EN: Record<string, string> = {
   '新会话创建失败：{msg}': 'Could not create a new conversation: {msg}',
   '新会话未能创建：工程根尚未就绪。': 'Could not create a conversation: the project root is not ready.',
   '搜索会话': 'Search conversations',
+  '搜索部件': 'Search parts',
   '搜索会话标题或消息': 'Search titles or messages',
   '没有匹配的会话': 'No matching conversations',
   '正在搜索会话…': 'Searching conversations…',
