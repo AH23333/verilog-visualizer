@@ -355,6 +355,7 @@ export const EN: Record<string, string> = {
   '删除 {count} 个文件': 'Delete {count} files',
   '打开': 'Open',
   '重命名': 'Rename',
+  '打开文件「{name}」': 'Open file "{name}"',
   '重命名文件': 'Rename file',
   '文件名': 'File name',
   '已创建副本 {name}': 'Duplicated {name}',

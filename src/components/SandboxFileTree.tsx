@@ -175,6 +175,14 @@ export default function SandboxFileTree({
     const isRenaming = localRename?.key === f.id;
     return (
       <div key={f.id} data-sbfile={f.name} draggable={!isRenaming}
+        role="button"
+        tabIndex={0}
+        aria-label={t('打开文件「{name}」', { name: f.name })}
+        aria-current={isActive ? 'true' : undefined}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(f); }
+        }}
         onDragStart={(e) => onDragStart(e, selectedIds.has(f.id) ? Array.from(selectedIds) : [f.id], 'files')}
         onDragEnd={onDragEnd}
         onClick={(e) => { if (e.ctrlKey || e.metaKey) onSelectToggle(f.id, e); else onOpen(f); }}
