@@ -682,7 +682,7 @@ export const EN: Record<string, string> = {
   '示例电路加载失败：{msg}': 'Could not load the example circuit: {msg}',
   '新建文档失败：{msg}': 'Could not create the document: {msg}',
   '初始化工程失败：{msg}': 'Could not initialize the project: {msg}',
-  '工程文档清单没能读出来：': 'Could not read the document list: ',
+  '工程文档清单没能读出来：{msg}': 'Could not read the document list: {msg}',
   // R172：首页那两句"共几份/只读出几份"＋一颗展开按钮（颗数由宿主的 total/truncated 决定，⛔ 由卡片数算）
   '展开其余 {n} 份': 'Show the other {n}',
   '共 {total} 份，这里列出 {shown} 份': '{total} in total; {shown} listed here',
@@ -1196,7 +1196,7 @@ export const EN: Record<string, string> = {
   // W3／R415：那两颗配置档在桌面壳只读那一句（写侧跳目录闸的 why＋已有那颗 reveal 的路径，⛔ 新机制）。
   '这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。':
     'This file is read-only in the desktop shell: the write-side skip-directory guard protects the audit ledger and the grants file in the same tree. The in-editor checks still appear; to edit it, right-click this file → “Reveal in File Explorer”.',
-  '操作没能做成：': 'Operation failed: ',
+  '操作没能做成：{msg}': 'Operation failed: {msg}',
   '没能问到工程目录，复制不了绝对路径。': 'Could not read the project folder — the absolute path cannot be copied.',
   '没能写进剪贴板：{msg}': 'Could not write to the clipboard: {msg}',
   '没能读出剪贴板：': 'Could not read the clipboard: ',

@@ -362,7 +362,7 @@ export default function Home() {
               {docs.length === 0 ? (
                 <p className="d">
                   {docsErr
-                    ? <span data-home-list-error>{t('工程文档清单没能读出来：')}{docsErr}</span>
+                    ? <span data-home-list-error>{t('工程文档清单没能读出来：{msg}', { msg: docsErr })}</span>
                     : t('工程目录里还没有电路文档。')}
                   <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
                   {/* B72：失败回执单显——左栏「开始」的 data-home-new-doc-note 是主人（⛔ 两处各挂一份）。 */}
