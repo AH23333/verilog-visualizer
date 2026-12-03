@@ -115,8 +115,8 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             {t('支持 &(与) |(或) ^(异或) !(非)，括号；切片 a[3:0]；拼接 {a, b}（左高右低）；常量 0/1；多输出用分号，后续语句可引用前面的输出名')}
           </div>
           {ok
-            ? <div data-expr-preview style={{ fontSize: 'var(--fs-sm)', color: 'var(--success, #22c55e)' }}>✓ {summary}</div>
-            : <div data-expr-error style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{preview.error}</div>}
+            ? <div data-expr-preview role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--success, #22c55e)' }}>✓ {summary}</div>
+            : <div data-expr-error role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{preview.error}</div>}
           {!gateNameOk && <div data-expr-gate-err style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{t('部件名需以字母/下划线/中文开头，仅含字母数字下划线中划线')}</div>}
           <div className="flex justify-end gap-2 mt-2">
             <button onClick={onCancel}
