@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ai] — 2026-12-03
+
+- **c57 设置保存说明收口**：页脚原念「每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。」，编辑器设置段又有一句「改动即刻生效；写进工程…（顶层平名——VS Code 自家形状）」；拒绝原因本就贴在被拒行下。收成「改动即时保存到 .vscode/settings.json。」，删掉重复段与英文旧键。
+- 验证（定向，⛔ 全量）：`settingsFooterCopyR667ai` 3/3＋`settingsAuditCopyR667ad` 2/2＝**2 册 5/5** 绿，`tsc --noEmit` 0。桌面：设置搜索「审计」后页脚只此一句，旧两串全屏各 0 处。
+- 字据：`.tmpbuild/r667ai-1-settings-footer-filtered.png`、`.tmpbuild/c57-progress.md`。
+
+---
+
 ## [R667ah] — 2026-12-03
 
 - **c56 搜索过滤框占位收短**：include/exclude 输入框原把「（glob，逗号分隔）」写进占位，320px 侧栏下挤占输入区。占位收成「包含的文件／排除的文件」，语法说明移到 `title`，`aria-label` 仍保留完整语法。

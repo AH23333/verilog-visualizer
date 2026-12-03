@@ -291,7 +291,6 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
         </div>
         );
       })}
-      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('改动即刻生效；写进工程的 .vscode/settings.json（顶层平名——VS Code 自家形状）。')}</div>
       {why ? <div data-testid="eset-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
@@ -656,7 +655,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         {!st && cfg && focus === 'all' && <div style={sec}>{t('运行状态还没读到')}</div>}
         {focus !== 'keybindings' && (
           <div style={{ ...sec, opacity: 0.8 }}>
-            {t('每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。')}
+            {t('改动即时保存到 .vscode/settings.json。')}
           </div>
         )}
         </div>{/* 右列（行面滚动列）收 */}

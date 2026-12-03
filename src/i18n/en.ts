@@ -1513,7 +1513,6 @@ export const EN: Record<string, string> = {
   '显示空白字符': 'Render Whitespace',
   '自动换行': 'Word Wrap',
   '小地图': 'Minimap',
-  '改动即刻生效；写进工程的 .vscode/settings.json（顶层平名——VS Code 自家形状）。': 'Changes apply immediately and are written to .vscode/settings.json in this project (top-level flat keys, the VS Code shape).',
 
   // ===== UI 拉齐批 B76：崩溃恢复 =====
   '恢复未保存的编辑': 'Recover Unsaved Changes',
@@ -1933,7 +1932,7 @@ export const EN: Record<string, string> = {
   '配置有 {n} 项不识别': 'config has {n} unrecognized entries',
   '已按工程配置关闭：{list}': 'closed per project config: {list}',
   '运行状态还没读到': 'runtime status not read yet',
-  '每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。': 'Each change saves immediately to the project .vscode/settings.json (the same file manual edits touch); rejected rows carry the reason.',
+  '改动即时保存到 .vscode/settings.json。': 'Changes save to .vscode/settings.json immediately.',
   '{n} 项待你审批——请在当前会话内处理。': '{n} item(s) await your approval — respond in the current conversation.',
   '状态读不出（读取失败）': 'Status unavailable (read failed)',
   '正在识别运行环境…': 'Detecting the runtime environment…',
