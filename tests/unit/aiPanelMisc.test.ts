@@ -467,6 +467,10 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     expect(aiCode).toContain('aiThreadStorage.createThread()');
     expect(aiCode).toContain('aiThreadStorage.activateThread(id)');
     expect(aiCode).toContain('agentStop.controller.reset()');
+    expect(aiCode).toContain("t('会话切换失败：{msg}'");
+    expect(aiCode).toContain("t('新会话创建失败：{msg}'");
+    expect(en).toContain("'会话切换失败：{msg}':");
+    expect(en).toContain("'新会话创建失败：{msg}':");
     expect(aiCode).toContain('data-workbench-ai-thread-switcher');
     expect(aiCode).toContain('data-workbench-ai-thread-select');
     expect(aiCode).toContain('data-workbench-ai-thread-new');

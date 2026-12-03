@@ -720,6 +720,8 @@ export const EN: Record<string, string> = {
   '回滚或分支处理中，请等当前操作完成。': 'A rewind or branch operation is in progress. Wait for it to finish.',
   '请先处理当前会话内的审批': 'Respond to the approval in the current conversation first',
   '会话切换失败：工程根尚未就绪。': 'Could not switch conversations: the project root is not ready.',
+  '会话切换失败：{msg}': 'Could not switch conversations: {msg}',
+  '新会话创建失败：{msg}': 'Could not create a new conversation: {msg}',
   '新会话未能创建：工程根尚未就绪。': 'Could not create a conversation: the project root is not ready.',
   '搜索会话': 'Search conversations',
   '搜索会话标题或消息': 'Search titles or messages',

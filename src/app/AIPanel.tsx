@@ -1803,6 +1803,8 @@ export default function AIPanel() {
       await clear();
       agentStop.controller.reset();
       await refreshThreads();
+    } catch (error) {
+      holdNote(`⚠ ${t('会话切换失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) })}`);
     } finally {
       setThreadBusy(false);
     }
@@ -1819,6 +1821,8 @@ export default function AIPanel() {
       await clear();
       agentStop.controller.reset();
       await refreshThreads();
+    } catch (error) {
+      holdNote(`⚠ ${t('新会话创建失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) })}`);
     } finally {
       setThreadBusy(false);
     }
