@@ -370,9 +370,6 @@ export default function Home() {
                       P2 定案：根层优先呈现（与源码节同一颗 rootFirst）。 */}
                   <div className="grid">{(allDocs ? rootFirst(docs) : rootFirst(docs).slice(0, CARDS_MAX)).map((d) => card(q(d), d, { kind: 'doc', path: d, name: d }))}</div>
                   {foot(docs, docsInfo, allDocs, setAllDocs)}
-                  <p className="d">
-                    <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
-                  </p>
                 </>
               )}
             </>
