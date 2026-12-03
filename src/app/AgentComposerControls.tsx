@@ -132,7 +132,7 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
               <span style={{ flex: '1 1 auto', minWidth: 0 }}>{option.label}</span>
-              {option.selected && <span className="codicon codicon-check" style={{ fontSize: 12, flex: 'none' }} />}
+              {option.selected && <span className="codicon codicon-check" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />}
             </div>
             {option.description && <div style={{ color: 'var(--ide-chrome-muted)', fontSize: 10.5 }}>{option.description}</div>}
           </div>
@@ -296,11 +296,11 @@ export function AgentComposerControls({
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
         <button type="button" data-workbench-ai-add-file="" aria-haspopup="dialog" disabled={disabled}
           onClick={onAddFile} style={actionStyle}>
-          <span className="codicon codicon-add" style={{ fontSize: 12 }} />{t('添加文件')}
+          <span className="codicon codicon-add" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加文件')}
         </button>
         <button type="button" data-workbench-ai-add-path="" aria-haspopup="dialog" disabled={disabled}
           onClick={onAddPath} style={actionStyle}>
-          <span className="codicon codicon-folder" style={{ fontSize: 12 }} />{t('添加路径')}
+          <span className="codicon codicon-folder" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加路径')}
         </button>
         {attachments.map((attachment) => (
           <span key={attachment.path} data-workbench-ai-attachment={attachment.path} data-workbench-ai-context-chip=""
@@ -311,12 +311,12 @@ export function AgentComposerControls({
               border: '1px solid var(--ide-border-strong)', background: 'var(--ide-list-inactive-sel)',
               color: 'var(--ide-chrome-fg)', fontSize: 11,
             }}>
-            <span className={`codicon ${attachment.kind === 'dir' ? 'codicon-folder' : 'codicon-file'}`} style={{ fontSize: 12, flex: 'none' }} />
+            <span className={`codicon ${attachment.kind === 'dir' ? 'codicon-folder' : 'codicon-file'}`} style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.path}</span>
             <button type="button" data-workbench-ai-attachment-remove="" disabled={disabled}
               aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => onRemove(attachment.path)}
               style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
-              <span className="codicon codicon-close" style={{ fontSize: 11 }} />
+              <span className="codicon codicon-close" style={{ fontSize: 11 }} aria-hidden="true" />
             </button>
           </span>
         ))}
@@ -341,11 +341,11 @@ export function AgentComposerControls({
             onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setPermissionError(''); setPermissionConfirm(false); setOpenMenu('permission'); } }}
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canChangePermission ? 0.65 : 1, cursor: disabled || !canChangePermission ? 'default' : 'pointer' }}
           >
-            <span className="codicon codicon-shield" style={{ fontSize: 12, flex: 'none' }} />
+            <span className="codicon codicon-shield" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
             <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {canChangePermission ? currentPermissionLabel : backend === 'aider' ? t('固定自动同意') : t('权限不适用')}
             </span>
-            {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} />}
+            {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
           </button>
           {openMenu === 'permission' && (
             <OptionMenu id={`${menuId}-permission`} label={t('当前权限')}
@@ -373,9 +373,9 @@ export function AgentComposerControls({
             onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpenMenu('model'); } }}
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canSwitchModel ? 0.65 : 1, cursor: disabled || !canSwitchModel ? 'default' : 'pointer' }}
           >
-            <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} />
+            <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
             <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelFace(modelLabel)}</span>
-            {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} />}
+            {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
           </button>
           {openMenu === 'model' && (
             <OptionMenu id={`${menuId}-model`} label={t('选择模型')} align="right" options={modelOptions}
@@ -385,7 +385,7 @@ export function AgentComposerControls({
         <button type="button" data-workbench-ai-manage-models="" disabled={disabled}
           aria-label={t('模型管理')} title={t('模型管理')} onClick={onManageModels}
           style={{ ...actionStyle, flex: '0 0 auto', padding: '1px 6px' }}>
-          <span className="codicon codicon-settings" style={{ fontSize: 12 }} />{t('模型管理')}
+          <span className="codicon codicon-settings" style={{ fontSize: 12 }} aria-hidden="true" />{t('模型管理')}
         </button>
       </div>
       {openMenu === 'permission' && permissionError && (
