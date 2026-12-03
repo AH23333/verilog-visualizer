@@ -23,6 +23,7 @@
  */
 import type { ExportedMessageRepository, ExportedMessageRepositoryItem, ThreadHistoryAdapter } from '@assistant-ui/react';
 import { bridgeStatus } from '../lib/host/desktop';
+import { searchableTextOfParts } from './aiLegacyText';
 
 const KEY = 'vv-ai-thread';
 const INDEX_KEY = 'vv-ai-threads';
@@ -148,7 +149,7 @@ const newThreadId = (): string => {
 };
 const messageText = (message: ExportedMessageRepositoryItem['message']): string => {
   const content = message.content as ReadonlyArray<{ type?: string; text?: unknown }>;
-  return content.map((part) => part.type === 'text' && typeof part.text === 'string' ? part.text : '').join(' ').replace(/\s+/g, ' ').trim();
+  return searchableTextOfParts(content);
 };
 const threadTitle = (repo: ExportedMessageRepository): string => {
   const firstUser = repo.messages.find(({ message }) => message.role === 'user');

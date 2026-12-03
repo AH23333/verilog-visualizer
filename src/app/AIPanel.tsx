@@ -67,6 +67,7 @@ import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type 
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import { threadFaceTitle } from './aiThreadFace';
+import { stripLegacyAssistantPreamble } from './aiLegacyText';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { useFacadeReview } from './writeReviewLedger';          // R585（A 方案）：门面写认领审阅面（宿主写前算好、成功后推）
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
@@ -793,6 +794,7 @@ function MarkdownText() {
   return (
     <MarkdownTextPrimitive
       smooth={false}
+      preprocess={stripLegacyAssistantPreamble}
       containerProps={markdownContainerProps}
       components={markdownComponents}
     />

@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bt] — 2026-12-03
+
+- **c94 旧 AI 会话开发自述：显示与搜索一起收口**：c93 只改了写入端，旧会话的 localStorage 里仍按原样躺着每轮那段 `opencode 引擎驱动：…MCP 桥…sidecar…` 加 `⚙ 本轮模型：vv-custom/…（或设 VV_OPENCODE_MODEL）` 与 `⚙ 现场随行：工程树 44 颗`；打开旧线程仍满屏重复，搜索还能用 `VV_OPENCODE_MODEL` 命中已看不见的字。
+- 新增 `src/app/aiLegacyText.ts`：只在文本同时以旧开场白开头且含旧环境变量名时剥掉旧开场白、旧模型读数行、旧现场随行行；干净消息、用户原话、回答里提到旧串都不碰。`AIPanel` 的 markdown 入口接 `preprocess`，旧线程重开即按干净文本渲染，不改写历史存档；`threadStore.messageText` 改走同一层清洗后的搜索取文，索引与屏幕同口径。
+- 验证（定向，⛔ 全量）：`aiLegacyText` 7/7 绿，`tsc --noEmit` 0。真窗重载 `只回复 OK` 旧线程：`引擎驱动` / `VV_OPENCODE_MODEL` 均 false，只剩 `OK` 等回答；会话搜索 `VV_OPENCODE_MODEL` →「没有匹配的会话」，`OK` 仍正常命中。
+- 字据：`.tmpbuild/r667bt-legacy-cleaned.png`、`.tmpbuild/c94-progress.md`。
+
+---
+
 ## [R667bs] — 2026-12-03
 
 - **c93 AI 面板首批：每轮开发自述收口**：AI 面板每条 assistant 消息都重复「opencode 引擎驱动…MCP 桥…sidecar 若重启…」整段，再刷 `⚙ 本轮模型：vv-custom/…（或设 VV_OPENCODE_MODEL）` 与 `⚙ 现场随行：工程树 44 颗` 两行；11 对消息里同一段自述出现 11 次。改为：Rust 不再每轮发自述；sidecar 只在新后端会话第一轮发一次人话开场白；模型名去掉 `vv-custom/` 前缀，与工作上下文合并成一行 `⚙ 本轮模型：bailu-2.7-free · 工作上下文：工程树 44 个文件`；`颗`→`个文件`、`行`→`处`，prompt 截断句改说「消息太长」。
