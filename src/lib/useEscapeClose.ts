@@ -11,10 +11,15 @@ import { useEffect, useRef } from 'react';
 export function useEscapeClose(onClose: () => void): void {
   const latest = useRef(onClose);
   latest.current = onClose;
-  useEffect(() => {
-    const prev = typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement
+  // R667fy（真窗抓到的还位落空）：原形在 effect 里记 activeElement；但同帧 useDialogFocus 的
+  // effect 先跑、已把焦点移进面板，于是「原焦点」被记成面板自己，卸载时面板已断开＝还回 body。
+  // 改为渲染期同步记——此时 DOM 还没进 effect，焦点仍在开框前那颗元素上。
+  const prevFocus = useRef<HTMLElement | null>(
+    typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement
       ? document.activeElement
-      : null;
+      : null,
+  );
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
@@ -23,7 +28,7 @@ export function useEscapeClose(onClose: () => void): void {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (prev?.isConnected) prev.focus();
+      if (prevFocus.current?.isConnected) prevFocus.current.focus();
     };
   }, []);
 }
