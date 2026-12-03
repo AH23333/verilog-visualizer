@@ -532,7 +532,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           <>
             <div style={{ padding: '6px 10px' }}>
               <div>{t('出处')}：{t(SOURCE[cfg.sourceKind ?? 'defaults'] ?? String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
-              {cfg.sourceError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('配置文件读取失败：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
+              {cfg.sourceError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('配置文件读取失败：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
             </div>
             {/* R466（用户验收⑥）：折叠表那组行的「当前值」区——聚焦窗口/编辑器两族时整段让位
                 （那两族的行面住独立节，折叠表里没有它们的行——空壳标题⛔ 摆着冒充）。 */}
@@ -635,7 +635,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
             <div>{st.grants.readError ? t('授权档案读不出（按默认策略运行）') : st.grants.present ? t('授权档案在场') : t('还没有授权档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
-            {st.grants.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
+            {st.grants.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
             {st.grants.boundSubjects.length ? <div>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
             {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8 }}>{n}</div>)}
           </div>
@@ -651,7 +651,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('工程工具范围')}</div>
             <div>{st.override.readError ? t('工程配置文件读不出（按默认运行）') : st.override.present ? t('工程配置文件在场') : t('还没有工程配置文件')} · {st.override.narrowed ? t('调整过工具范围') : t('没有调整过工具范围')}</div>
-            {st.override.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的设置未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
+            {st.override.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的设置未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
             {st.override.closedSurfaces.length ? <div>{t('已按工程配置关闭：{list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
             {st.override.rejects.length ? <div>{t('有 {n} 项设置无法识别', { n: st.override.rejects.length })}</div> : null}
           </div>

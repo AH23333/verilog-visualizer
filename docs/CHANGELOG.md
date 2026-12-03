@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ka] — 2026-12-03
+
+- **设置读取失败即时播报**：配置档读取失败、授权档案读失败、工程工具范围读失败三处只有红字，读屏静默。统一补 role=alert，加载失败当屏可听。新增 settingsReadAlertsR667ka。
+
+---
+
 ## [R667jz] — 2026-12-03
 
 - **问题行 Space 同 Enter**：问题面板 role=button 行只认 Enter，Space 会滚页面而不跳转。补 Space 激活，与 WAI-ARIA button 行为对齐。新增 problemRowSpaceR667jz。
