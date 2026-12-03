@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jb] — 2026-12-03
+
+- **状态栏问题计数图标隐藏**：状态栏问题按钮里错误/警告两颗 codicon 未被隐藏，按钮 aria-label 已给出「N 错误 N 警告」，图标只是装饰。补 aria-hidden=true。新增 statusProblemsIconsR667jb。
+
+---
+
 ## [R667ja] — 2026-12-03
 
 - **标题栏图标全隐藏**：标题栏菜单勾位（未勾时也是空 span）、命令中心搜索图标、三颗窗钮图标都随可见文字/aria-label，补 aria-hidden=true 避免私用区字符入读屏。新增 titleBarIconsR667ja。

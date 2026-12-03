@@ -87,8 +87,8 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
       title={readErr ? t('编译留档读不出：{e}', { e: readErr }) : t('问题（点击打开问题面板）')}
       aria-label={readErr ? t('编译留档读不出') : t('问题：{e} 错误，{w} 警告', { e: counts.errors, w: counts.warnings })}
       onClick={onOpen}>
-      <span className="codicon codicon-error" /> {readErr ? '—' : counts.errors}{' '}
-      <span className="codicon codicon-warning" /> {readErr ? '—' : counts.warnings}
+      <span className="codicon codicon-error" aria-hidden="true" /> {readErr ? '—' : counts.errors}{' '}
+      <span className="codicon codicon-warning" aria-hidden="true" /> {readErr ? '—' : counts.warnings}
     </button>
   );
 }
