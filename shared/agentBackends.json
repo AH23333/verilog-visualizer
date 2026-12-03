@@ -28,7 +28,7 @@
     },
     {
       "id": "opencode",
-      "label": "opencode（Agent 主运行时）",
+      "label": "opencode",
       "envKey": "VV_OPENCODE_BIN",
       "bin": "opencode",
       "always": false,

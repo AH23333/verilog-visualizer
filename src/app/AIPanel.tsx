@@ -584,17 +584,23 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
 }) {
   const { status, failed, roster, modelErr, setModelErr, refresh, note, flashNote, holdNote } = state;
   const agent = status?.agent ?? null;
-  const speaker = agent?.backend === 'mock' ? t('演示模式（不会调用真实 AI）') : agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
+  const statusNote = failed
+    ? t('agent 读数：问不出（status 读取失败）。')
+    : status && !status.agent
+      ? t('模型信息暂时读不到。')
+      : null;
   const currentBackend = agent?.rows.find((r) => r.id === agent.backend);
+  // R667am：旧 Rust 名册仍可能把「（Agent 主运行时）」塞进 label——上屏只认后端名，
+  // 主运行时事实留在 option 的 title/why 里；新名册本身已收成 opencode。
+  const backendLabel = (id: string, label: string) => id === 'opencode' ? 'opencode' : label;
   const pending = status?.pendingApprovals ?? 0;
   const connection = useAgentConnection({ agent, refresh });
   // R377：换后端＝ChatPanel 同款既有通道 `configure(id, {})`（RPC agentConfig——真语义见头注：
   // 桌面 Rust 侧每轮 spawn 现读，切换对下一轮生效）。成功后**再读一次 status**（ChatPanel 的
   // 「切换后再问一次」同款——「谁在答」由真值刷新，⛔ 本地先改 state 假装切成了）。
   const switchBackend = async (id: string): Promise<void> => {
-    const name = agent?.rows.find((r) => r.id === id)?.label ?? id;
-    try {
-      // 换后端＝按 backend 回退：交 `{}`＝缺席继承那颗后端自己的旧配置——切走再切回，模型/密钥/
+    const name = backendLabel(id, agent?.rows.find((r) => r.id === id)?.label ?? id);
+    try {      // 换后端＝按 backend 回退：交 `{}`＝缺席继承那颗后端自己的旧配置——切走再切回，模型/密钥/
     // 端点照旧回来；没配过的新后端＝全默认。权限同意只继承当前窗口，不跨重启恢复。
       await (await getAgentHost()).configure(id as AgentBackend, {});
       await refresh();
@@ -639,14 +645,12 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           span 被按钮组挤到窄列——中文逐字换行竖成一列（用户看着像渲染坏了）。
           修法＝文本整颗不折行（挤了截省略号，VS Code 状态栏同形）＋行允许 wrap（下拉/钮落第二行）。 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {failed
-            ? t('agent 读数：问不出（status 读取失败）。')
-            : status && !status.agent
-              ? t('模型信息暂时读不到。')
-              : <>{speaker}</>}
-        </span>
-        {/* 后端名册不可用的项仍可选，先把配置存好；title 与选中后的警示说明缺什么。 */}
+        {statusNote && (
+          <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {statusNote}
+          </span>
+        )}
+        {/* 后端名只由下拉念一次（R667am：旧形文本与下拉各念一遍同一身份）。 */}
         <select
           data-workbench-ai-backend
           aria-label={t('换后端')}
@@ -659,7 +663,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
             <option key={r.id} value={r.id} title={r.available ? r.why : `${r.why}｜${t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}`}>
-              {r.label}{r.available ? '' : ` · ${t('本机没找到')}`}
+              {backendLabel(r.id, r.label)}{r.available ? '' : ` · ${t('本机没找到')}`}
             </option>
           ))}
         </select>

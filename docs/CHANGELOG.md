@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-## [R667al] — 2026-12-03
+## [R667am] — 2026-12-03
+
+- **c61 AI 后端名只念一次**：AI 面板状态行原把 `opencode（Agent 主运行时）` 念两遍（状态文本＋下拉同一串），且「Agent 主运行时」是开发口径。删掉状态行的后端复述，只留失败/无 agent 时的 `statusNote`；共享名册与扩展 `label3` 收成 `opencode`，主运行时事实留在 `why`；旧 Rust 名册若仍送长 label，上屏前由 `backendLabel` 收短。
+- 验证（定向，⛔ 全量）：`aiBackendLabelOnceR667am` 3/3＋`aiBackendRowNoAssistantPrefixR667af` 1/1＋`agentBackends` 4/4＝**3 册 8/8** 绿，`tsc --noEmit` 0。桌面：状态行 `opencode` 1 次、`Agent 主运行时` 0 处、下拉选中 `opencode`。
+- 字据：`.tmpbuild/r667am-0-ai-backend-once.png`、`.tmpbuild/c61-progress.md`。
+
+---
 
 - **c60 首页示例行单行**：示例电路原把「（行为级，带时钟）」等括注一起塞进 236px 行，标题折 2–3 行，实测行高 29/48/67 三种。展示名去末尾括注、档名右侧让位，标题与档名各自省略；完整标题与说明进 `title`。实测五行行高统一 29，标题全为 1 行。
 - 验证（定向，⛔ 全量）：`homeExampleRowsR667al` 2/2＋`homeOrder` 8/8＋`ideShell` 146/146＝**3 册 156/156** 绿，`tsc --noEmit` 0。桌面：`与门/半加器/二选一多路选择器/4 位计数器/全加器` 均单行，行高全 29。
