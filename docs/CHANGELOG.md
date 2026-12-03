@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667hz] — 2026-12-03
+
+- **上一版入口声明弹窗**：「上一版」钮点开对话框，但屏读不知道它会开窗、也不知道当前是否已展开。补 aria-haspopup=dialog 与 aria-expanded。新增 snapshotEntryPopupR667hz。
+
+---
+
 ## [R667hy] — 2026-12-03
 
 - **崩窗后焦点落到重试**：崩窗替换整棵树后焦点落在 body，键盘用户要 Tab 半程。重试钮补 autoFocus，落地即回车可复位。新增 errorBoundaryFocusR667hy。
