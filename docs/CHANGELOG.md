@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jj] — 2026-12-03
+
+- **资源树图标与节头动作钮具名**：统一资源树 10 颗 codicon（注释信息、文件族、两层 chevron、文件夹、绑定告警、节头 chevron、新建文件/文件夹/刷新/全折叠）全未隐藏；节头四颗动作钮只有 title 没有 aria-label。图标逐颗 aria-hidden，四钮补同名 aria-label。新增 unifiedTreeIconsR667jj。
+
+---
+
 ## [R667ji] — 2026-12-03
 
 - **搜索视图装饰图标全部隐藏**：搜索视图九颗 codicon（替换区开合两处 chevron、清空、大小写、正则、全词、全替换、文件类型、单条替换）都已有 aria-label 或可见路径文字，图标补 aria-hidden=true。新增 searchIconsR667ji。

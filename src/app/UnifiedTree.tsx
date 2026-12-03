@@ -569,17 +569,17 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           <span key={i} className="ide-indent-guide" style={{ left: 16 * i + 8 }} aria-hidden="true" />
         ))}
         {n.data.note
-          ? <span className="codicon codicon-info" />
+          ? <span className="codicon codicon-info" aria-hidden="true" />
           : n.isLeaf
             ? <>
               {/* R466⑦：叶行折角列**占位**（隐藏 chevron——VS Code 同款：文件行的折角列空着但占位，
                   文件图标才与文件夹图标同列；旧形叶行不占位＝文件图标顶进父行折角位置＝层级歪）。 */}
               <span className="ide-chevron ide-chevron-leaf" aria-hidden="true" />
-              <span className={'codicon ' + iconOf(n.id.slice(2))} />
+              <span className={'codicon ' + iconOf(n.id.slice(2))} aria-hidden="true" />
             </>
             : <>
-              <span className={'ide-chevron' + (n.isOpen ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
-              <span className="codicon codicon-folder" />
+              <span className={'ide-chevron' + (n.isOpen ? ' ide-chevron-open' : '')} aria-hidden="true"><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
+              <span className="codicon codicon-folder" aria-hidden="true" />
             </>}
         <span className="ide-node-name">
           {n.data.note ? t('此目录的清单被截断——只列出前 {n} 项。', { n: n.data.noteCount ?? 0 }) : n.data.name}
@@ -597,7 +597,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
               title={st.hard
                 ? t('{n} 个实例未绑定部件——右键「部件绑定…」补齐', { n: st.hard })
                 : t('{n} 个实例靠同名兜底、未录入配置——右键「写全绑定配置」可一次落齐', { n: st.auto })}>
-              <span className="codicon codicon-warning" />
+              <span className="codicon codicon-warning" aria-hidden="true" />
             </span>
           );
         })()}
@@ -611,20 +611,21 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           头右键＝空白/节根菜单（新建×2/粘贴/刷新）。 */}
       <div className="ide-sec-head" onContextMenu={blankContext}>
         <button className="ide-sec-head-toggle" onClick={onToggleOpen}>
-          <span className={'ide-chevron' + (open ? ' ide-chevron-open' : '')}><span className="codicon codicon-chevron-right" /></span>
+          <span className={'ide-chevron' + (open ? ' ide-chevron-open' : '')} aria-hidden="true"><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
           <span className="ide-sec-name">{sectionName ?? t('资源管理器')}</span>
           {/* 计数＝根层列出数（懒树无全仓 total——真话说的是「根层此刻列出的」，截断由 note 行说破）。 */}
           <span className="ide-sec-count">{rootCount}</span>
         </button>
         <button className="ide-sec-act" data-workbench-op-new-file title={sectionId === 'doc' ? t('新建文档') : t('新建文件')}
-          onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-file' })}><span className="codicon codicon-new-file" /></button>
-        <button className="ide-sec-act" data-workbench-op-new-folder title={t('新建文件夹')}
-          onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-folder' })}><span className="codicon codicon-new-folder" /></button>
-        <button className="ide-sec-act" data-workbench-u-refresh title={t('刷新')}
-          onClick={() => setRefreshTick((n) => n + 1)}><span className="codicon codicon-refresh" /></button>
+          aria-label={sectionId === 'doc' ? t('新建文档') : t('新建文件')}
+          onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-file' })}><span className="codicon codicon-new-file" aria-hidden="true" /></button>
+        <button className="ide-sec-act" data-workbench-op-new-folder title={t('新建文件夹')} aria-label={t('新建文件夹')}
+          onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-folder' })}><span className="codicon codicon-new-folder" aria-hidden="true" /></button>
+        <button className="ide-sec-act" data-workbench-u-refresh title={t('刷新')} aria-label={t('刷新')}
+          onClick={() => setRefreshTick((n) => n + 1)}><span className="codicon codicon-refresh" aria-hidden="true" /></button>
         {onCollapseAll && (
-          <button className="ide-sec-act" data-workbench-collapse-all title={t('全部折叠')}
-            onClick={onCollapseAll}><span className="codicon codicon-collapse-all" /></button>
+          <button className="ide-sec-act" data-workbench-collapse-all title={t('全部折叠')} aria-label={t('全部折叠')}
+            onClick={onCollapseAll}><span className="codicon codicon-collapse-all" aria-hidden="true" /></button>
         )}
       </div>
       {open && (
