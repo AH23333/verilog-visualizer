@@ -37,6 +37,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
       return (
         <div
+          role="alert"
           style={{
             width: '100vw',
             height: '100vh',
