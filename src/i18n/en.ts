@@ -488,6 +488,8 @@ export const EN: Record<string, string> = {
   '关闭': 'Close',
   '渲染失败': 'render failed',
   '内部电路渲染失败：{msg}': 'Inner circuit render failed: {msg}',
+  '电路渲染失败：{msg}': 'Circuit render failed: {msg}',
+  '仿真控制失败：{msg}': 'Simulation control failed: {msg}',
   '⚠ {count} 条连线无法还原（端口不匹配已跳过） · ': '⚠ {count} wires could not be restored (port mismatches skipped) · ',
   '⚠ {count} 个器件无法识别已跳过 · ': '⚠ {count} cells could not be recognized and were skipped · ',
   '完整还原 · ': 'Fully restored · ',

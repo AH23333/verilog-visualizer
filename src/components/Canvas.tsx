@@ -13,6 +13,7 @@ import { getWaveChannels, getWaveSample } from '../lib/sandboxWaveBridge';
 import { probeSubcircuitAt } from '../lib/canvasProbe';
 import { ensureDigitalJS } from '../lib/globals';
 import { t } from '../i18n';   // R401：引擎失败句过 i18n（完备闸孤儿键当场补使用点）   // R401／I1：文档链过引擎缝（app.html 不带 digitaljs，裸 new 必崩）
+import { errorText } from '../app/errorText';
 // R630：四件 step 正芯（outSig/setOutBit/readOutBit/settle）抽出到 lib/simStepOnce.ts
 // 与沙盒画布共用——本地只留同名别名，⛔ 第二份实现。
 import { simSetOutBit as setOutBit, simReadOutBit as readOutBit, simSettle as settle, stepOnceOn } from '../lib/simStepOnce';
@@ -497,7 +498,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           setSimInterval(c, speedRef.current, true, devCountRef.current);
         }
       } catch (err: any) {
-        onError(`Sim control failed: ${err?.message || err}`);
+        onError(t('仿真控制失败：{msg}', { msg: errorText(err) }));
       }
     },
     setSpeed: (ms: number) => {
@@ -954,7 +955,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         });
       });
     } catch (err: any) {
-      onError(err.message || 'Failed to render circuit');
+      onError(t('电路渲染失败：{msg}', { msg: errorText(err) }));
       try { buildBanner.remove(); } catch { /* 已随重建摘除 */ }
     }
     };
