@@ -389,8 +389,8 @@ export default function Home() {
       </div>
       {/* ：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
       {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
-      {/* ：当前工程目录（路径真值；出处注解按 R667t 收起，仍留 data 锚给活闸）。 */}
-      {rootLine && <p className="d" data-home-root>{rootLine}</p>}
+      {/* ：当前工程目录（路径真值；桌面壳状态栏已有同一颗，首页不再重复——R667v）。 */}
+      {rootLine && !isDesktopShell() && <p className="d" data-home-root>{rootLine}</p>}
     </div>
   );
 }
