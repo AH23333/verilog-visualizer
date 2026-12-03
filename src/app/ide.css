@@ -659,6 +659,10 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .vv-welcome .wrow:hover { background: var(--ide-list-hover); }
 .vv-welcome .wrow .codicon { font-size: 16px; flex: none; }
+/* R667al：示例行＝单行标题＋右侧档名；窄栏时标题/档名各自省略，⛔ 折成 2–3 行把行高撑乱。 */
+.vv-welcome .wrow-example { gap: 6px; }
+.vv-welcome .wrow-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vv-welcome .wrow-example .d { flex: 0 1 auto; min-width: 0; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; }
 .vv-welcome .wrow-primary { font-weight: 600; }
 .vv-welcome .recent-row {
   display: flex;

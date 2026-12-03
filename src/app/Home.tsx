@@ -155,6 +155,9 @@ export default function Home() {
   // 没人听时仍是原来的真页面）。无 open ＝ 原锚点行为，一颗不动。
   // R667t：卡片只留标题／文件名——同一句源码动作说明此前在每张卡下重复，首页最吵的一层。
   // 动作语义靠点击＋标题即可，⛔ 再给每颗卡配一行解释。
+  // R667al：示例行只显示短名（去掉末尾的「（行为级…）」括注），完整标题进 title。
+  // 解析留给数据主人 shared/examples.ts，这里只做展示裁形。
+  const shortExampleTitle = (title: string) => title.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim();
   const card = (href: string, title: string, open?: IdeOpenDetail) => {
     const go = open; // 局部 const＝窄化跟进闭包（参数窄化老 TS 不保证）。
     const onOpen = go
@@ -307,9 +310,9 @@ export default function Home() {
           <section className="wsec" data-home-examples>
             <h2 className="wsec-title">{t('示例电路')}</h2>
             {VERILOG_EXAMPLES.map((e) => (
-              <button key={e.fileName} className="wrow" data-home-example={e.fileName} title={e.description}
+              <button key={e.fileName} className="wrow wrow-example" data-home-example={e.fileName} title={`${e.title} · ${e.description}`}
                 disabled={exampleBusy !== null} onClick={() => void openExample(e.fileName, e.source)}>
-                {e.title}<span className="d">{exampleBusy === e.fileName ? t('写入中…') : e.fileName}</span>
+                <span className="wrow-label">{shortExampleTitle(e.title)}</span><span className="d">{exampleBusy === e.fileName ? t('写入中…') : e.fileName}</span>
               </button>
             ))}
             {exampleLine && <p className="d" data-home-examples-note>{exampleLine}</p>}
