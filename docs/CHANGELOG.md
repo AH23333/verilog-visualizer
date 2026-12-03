@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bg] — 2026-12-03
+
+- **c81 会话操作菜单左对齐**：「分叉会话」「删除会话」两颗菜单项因继承 `messageActionStyle` 的居中布局，图标+文字浮在菜单正中，与全站菜单左对齐的读法不一致。两颗显式 `justify-content: flex-start`；图标距菜单左缘 8px。
+- 验证（定向，⛔ 全量）：`threadMenuAlignR667bg` 1/1 绿，`tsc --noEmit` 0。桌面：两项 computed `justify-content=flex-start`，菜单宽 170、图标左距 8px。
+- 字据：`.tmpbuild/r667bg-0-thread-menu-left.png`、`.tmpbuild/c81-progress.md`。
+
+---
+
 ## [R667bf] — 2026-12-03
 
 - **c80 问题零计数不谎报「已按下」**：c71 把零计数钮做灰、禁用，但 `aria-pressed` 仍跟随旧筛选状态为 `true`；读屏会念「已按下」一颗根本点不动的钮。改为只在计数 > 0 且筛选开启时才报按下；零计数三面一致（灰、禁用、未按下）。

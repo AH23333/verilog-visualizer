@@ -1566,7 +1566,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             disabled={!bound}
             title={bound ? t('分叉会话') : t('当前会话还没有绑定 OpenCode 历史。')}
             onClick={() => setPanel('fork')}
-            style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', gap: 7, padding: '0 7px', fontSize: 11.5, opacity: bound ? 1 : 0.45 }}
+            style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', justifyContent: 'flex-start', gap: 7, padding: '0 7px', fontSize: 11.5, opacity: bound ? 1 : 0.45 }}
           >
             <span className="codicon codicon-split-horizontal" style={{ fontSize: 13 }} aria-hidden="true" />
             {t('分叉会话')}
@@ -1577,7 +1577,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             data-workbench-ai-thread-delete=""
             autoFocus={!bound}
             onClick={() => setPanel('delete')}
-            style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', gap: 7, padding: '0 7px', fontSize: 11.5, color: 'var(--ide-error)' }}
+            style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', justifyContent: 'flex-start', gap: 7, padding: '0 7px', fontSize: 11.5, color: 'var(--ide-error)' }}
           >
             <span className="codicon codicon-trash" style={{ fontSize: 13 }} aria-hidden="true" />
             {t('删除会话')}
