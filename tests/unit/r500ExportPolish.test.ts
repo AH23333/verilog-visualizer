@@ -34,6 +34,17 @@ describe('R500 P2-13：导出下拉 Esc＋hover 出 CSS 类', () => {
   });
 });
 
+describe('R667du：工具条开关态与速度读数可读', () => {
+  const ct = readFile('src/canvas/CanvasToolbar.tsx');
+  it('波形/输入是开关钮，带 aria-pressed', () => {
+    expect(ct).toContain('aria-pressed={waveOpen}');
+    expect(ct).toContain('aria-pressed={inputsOpen}');
+  });
+  it('速度滑条给真实毫秒读数，不读裸步值', () => {
+    expect(ct).toContain('aria-valuetext={`${speedMs} ms`}');
+  });
+});
+
 describe('R500 P2-15：双画布导出互指说破（.json ≠ .djs）', () => {
   const ct = readFile('src/canvas/CanvasToolbar.tsx');
   const st = readFile('src/components/SandboxToolbar.tsx');

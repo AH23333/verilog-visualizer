@@ -143,6 +143,7 @@ export default function CanvasToolbar({
         <input
           type="range" min={SIM_SPEED_MIN_MS} max={SIM_SPEED_MAX_MS} step={SIM_SPEED_STEP_MS}
           value={SIM_SPEED_FLIP_MS - speedMs}
+          aria-valuetext={`${speedMs} ms`}
           onChange={(e) => {
             onSpeedChange(SIM_SPEED_FLIP_MS - Number(e.target.value));
           }}
@@ -153,6 +154,7 @@ export default function CanvasToolbar({
       <button
         onClick={onToggleWave}
         data-testid="wave-toggle"
+        aria-pressed={waveOpen}
         title={t('切换命名信号的实时波形')}
         style={{
           ...FIT,
@@ -166,6 +168,7 @@ export default function CanvasToolbar({
       <button
         onClick={onToggleInputs}
         data-testid="io-panel-toggle"
+        aria-pressed={inputsOpen}
         title={t('切换输入开关面板')}
         style={{
           ...FIT,
