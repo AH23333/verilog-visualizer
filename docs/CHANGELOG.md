@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ay] — 2026-12-03
+
+- **c73 大纲空态指路**：没开任何源码格时，大纲只念「暂无模块」——读者以为工程里真没有模块。改为「打开 .v 文件后，这里列出模块与端口。」，一句话说清空态与下一步；有文件但无 module、非 Verilog 文件两张脸原样保留。
+- 验证（定向，⛔ 全量）：`outlineEmptyHintR667ay` 1/1 绿，`tsc --noEmit` 0。桌面：提示单行 260×17px，0 折行；en 词条同步。
+- 字据：`.tmpbuild/r667ay-1-outline-hint.png`、`.tmpbuild/c73-progress.md`。
+
+---
+
 ## [R667ax] — 2026-12-03
 
 - **c72 终端 tab 念短名**：ConPTY 把 `C:\WINDOWS\system32\cmd.exe` 整串当 OSC 标题推下来，tab 被撑到 30 字符还只剩半截路径；根还没问到那拍开的第二个会话又名 `shell #2`。新增 `termTabFace`：可执行路径收成程序名（`cmd`/`pwsh`），无名 shell 按工程目录名念（`src-tauri #2`），完整原名留在 hover。

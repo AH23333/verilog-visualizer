@@ -1291,7 +1291,7 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B6a：侧栏「大纲」节（Verilog 模块清单） =====
   '大纲': 'Outline',
   '打开一颗源码文件后，这里列出它的模块。': 'Open a source file to list its modules here.',
-  '暂无模块': 'No symbols',
+  '打开 .v 文件后，这里列出模块与端口。': 'Open a .v file to list its modules and ports here.',
   '大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。': 'Outline serves Verilog sources (.v/.sv/.vh) — this file is outside that domain.',
   '这份文件里没有 module 声明。': 'No module declarations in this file.',
   '第 {line} 行': 'Line {line}',
