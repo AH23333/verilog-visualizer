@@ -83,6 +83,7 @@ export default function RenameReview() {
           <label key={`${h.path}:${h.line}:${h.column}`} data-workbench-rename-hit
             style={{ display: 'flex', gap: 8, padding: '5px 12px', alignItems: 'flex-start', cursor: busy || s.phase === 'done' ? 'default' : 'pointer' }}>
             <input type="checkbox" data-workbench-rename-check checked={s.checked.has(i)}
+              aria-label={t('选中 {path} 第 {line} 行', { path: h.path, line: h.line })}
               disabled={busy || s.phase === 'done'}
               onChange={(e) => setHitChecked(i, e.target.checked)}
               style={{ marginTop: 2, accentColor: 'var(--vscode-button-background, #0e639c)' }} />

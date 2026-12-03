@@ -492,6 +492,7 @@ export const EN: Record<string, string> = {
   '内嵌子电路': 'Embedded subcircuit',
   '上下文菜单': 'Context menu',
   '跨文件改名确认': 'Cross-file rename confirmation',
+  '选中 {path} 第 {line} 行': 'Select {path} line {line}',
   '回退第 {n} 号检查点的会话': 'Rewind session to checkpoint {n}',
   '回退第 {n} 号检查点的代码': 'Rewind code to checkpoint {n}',
   '回退第 {n} 号检查点的会话和代码': 'Rewind session and code to checkpoint {n}',
