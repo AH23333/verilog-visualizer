@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fm] — 2026-12-03
+
+- **模态框关闭后焦点还位**：useEscapeClose 旧形按 [onClose] 重挂监听，且关框后焦点落回 body；改为回调 ref + 空依赖，挂载记原焦点、卸载 isConnected 时还回去。六个已接钩子的模态框同享。新增 modalFocusRestoreR667fm。
+
+---
+
 ## [R667fl] — 2026-12-03
 
 - **沙盒侧栏五颗纯图标钮补可读名**：退出沙盒/导入/新建文件/新建文件夹/刷新只有 title，屏读拿不到稳定名字；补同文 aria-label，title 原样保留。新增 sandboxSidebarLabelsR667fl。
