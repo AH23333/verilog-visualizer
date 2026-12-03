@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-## [R667an] — 2026-12-03
+## [R667ao] — 2026-12-03
+
+- **c63 设置窗口段说明收短**：窗口节页脚原是一句 100+ 字的实现说明（`on/off/prompt` 释义＋「本窗＝同进程原子换根」＋本机/工程优先级）。选项本就念 VS Code 原码，释义重复；收成「本机设置跨工程生效；工程 settings.json 写了同一颗时以工程值为准。」，搜索词「新窗/本窗/每次问」挪进 `describe` 保留可搜。
+- 验证（定向，⛔ 全量）：`settingsWindowCopyR667ao` 2/2 绿，`tsc --noEmit` 0。桌面搜索「窗口」：旧长句 0 处、`同进程原子换根` 0 处、新句 1 处，两个下拉仍为 `prompt`。
+- 字据：`.tmpbuild/r667ao-0-settings-window-copy.png`、`.tmpbuild/c63-progress.md`。
+
+---
 
 - **c62 首页工程卡文件名单行**：右栏工程卡把相对路径整串塞进 296px 卡，`examples/example_counter4 (2).v` 折 2 行，卡片高度不齐（56/77）。改为卡面只念文件名、完整相对路径进 `title`，标题单行省略；实测 9 张卡全 56px，标题全 1 行、0 溢出。
 - 验证（定向，⛔ 全量）：`homeCardSingleLineR667an` 1/1 绿，`tsc --noEmit` 0。桌面：`example_counter4 (2)/(3)/(4).v`、`counter_sandbox.djs` 各自可辨，卡高统一 56。

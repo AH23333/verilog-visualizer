@@ -195,7 +195,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
   const hits = searchSpecRows(
     VV_WINDOW_OPEN_MODE.map((spec) => ({ spec, v: modes[spec.kind] })),
     query,
-    { onlyModified, describe: () => t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。') },
+    { onlyModified, describe: () => t('窗口打开方式：新窗、本窗、每次问') },
   );
   if (query.trim() !== '' && hits.length === 0) return null;   // 滤空＝整节让位（eset 区同款）
   return (
@@ -214,7 +214,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
         </div>
         );
       })}
-      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。存在本机用户设置，跨工程恒效；工程的 settings.json 手写了这颗时以工程值为准。')}</div>
+      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('本机设置跨工程生效；工程 settings.json 写了同一颗时以工程值为准。')}</div>
       {why ? <div data-testid="set-window-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
