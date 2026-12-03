@@ -195,7 +195,8 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
-          <span style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
+          <span role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
+            style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
             {err || t('端口按这里的配置重建；改位宽或增删口后，原有连线只在该端口仍存在时才接回。')}
           </span>
           <button data-memports-cancel="" onClick={onClose}
