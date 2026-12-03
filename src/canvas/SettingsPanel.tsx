@@ -208,6 +208,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
         <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
           <code><Marked text={s.key} ranges={keyRanges} /></code>
           <select value={modes[s.kind]} disabled={busy === s.kind}
+            aria-label={t('{key} 打开方式', { key: s.key })}
             style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160 }}
             onChange={(e) => void pick(s.kind, e.target.value as OpenWindowMode)}>
             {s.enumOf.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -216,7 +217,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
         );
       })}
       <div style={{ opacity: 0.8, marginTop: 4 }}>{t('本机设置对所有工程生效；工程设置里写了同一项时，以工程设置为准。')}</div>
-      {why ? <div data-testid="set-window-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
+      {why ? <div data-testid="set-window-why" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
 }
@@ -292,7 +293,7 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
         </div>
         );
       })}
-      {why ? <div data-testid="eset-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
+      {why ? <div data-testid="eset-why" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
 }
@@ -592,9 +593,9 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                         )}
                       </span>
                     </div>
-                    {rs ? <div data-testid={`set-err-${k}`} style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
+                    {rs ? <div data-testid={`set-err-${k}`} role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* ：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
-                    {k === 'language' && langApplied ? <div data-testid="set-lang-applied" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
+                    {k === 'language' && langApplied ? <div data-testid="set-lang-applied" role="status" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
                     {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
                   </div>
                   </Fragment>

@@ -1413,6 +1413,7 @@ export const EN: Record<string, string> = {
   '会话 {title}': 'Session {title}',
   '正在连接终端…': 'Connecting to terminal…',
   '{name} 极性': '{name} polarity',
+  '{key} 打开方式': 'Open mode for {key}',
   '摘掉这条墓碑': 'Dismiss this tombstone',
   '关闭会话': 'Close session',
   '新建终端': 'New terminal',
