@@ -1167,7 +1167,7 @@ export const EN: Record<string, string> = {
   '上一版': 'Previous version',
   '上一版（写前快照）': 'Previous versions (pre-write snapshots)',
   '退回＝把那一版的正文原样写回这份文档。这一步自己也会留版，退错了还能再退回来。': 'Restoring writes that exact version back into this document. The restore itself is snapshotted too, so a wrong pick can be undone the same way.',
-  '没能问出版本清单：': 'Could not read the version list:',
+  '没能问出版本清单：{msg}': 'Could not read the version list: {msg}',
   '正在问宿主这一档留过哪几版…': 'Asking the host which versions this file kept…',
   '这份工程还没有快照索引（.vv/snapshots/index.jsonl）＝这些档从没被程序覆盖过。': 'This project has no snapshot index yet (.vv/snapshots/index.jsonl) — nothing has been overwritten by the program so far.',
   '这一档还没留过上一版（从没被覆盖过，或旧版已按保留上限清理）。': 'This file has no previous version (never overwritten, or older versions were pruned at the retention limit).',

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667el] — 2026-12-03
+
+- **快照对话框补屏读语义与错误句收口**：快照面板此前只有视觉遮罩与 Esc，没有 dialog 语义；补 role=dialog/aria-modal/按标题报名。版本清单读失败从「前缀+原因」两块拼接改为「没能问出版本清单：{msg}」单句，en 旧键同步，新增 snapshotDialogR667el 钉住语义与句形。
+
+---
+
 ## [R667ek] — 2026-12-03
 
 - **沙盒文件绑定弹窗补 Escape 与表单可读名**：遮罩此前只有点外取消，键盘用户无出路；本次按 r84/r87 纪律把 onCancel 塞 ref、依赖表 [] 接 Escape，并给面板 role=dialog/aria-modal/按文件名报名，每颗绑定下拉补「为 {name} 选择部件文件」可读名。新增 sandboxBindingDialogR667ek 钉住。
