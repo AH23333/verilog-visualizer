@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridgeWriteTextFile, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
-import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, type SearchHitDto } from './searchLogic';
+import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, searchFileFace, type SearchHitDto } from './searchLogic';
 import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, isBoundaryEngineMiss } from './searchReplace';
 import { imeComposing } from './keyboardGuards';
 
@@ -413,7 +413,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                     <span className={'codicon ' + (fileCollapsed ? 'codicon-chevron-right' : 'codicon-chevron-down')} />
                   </button>
                   <span className="codicon codicon-file-code" />
-                  <span className="ide-search-file-name">{g.file}</span>
+                  <span className="ide-search-file-name" title={g.file}>{searchFileFace(g.file)}</span>
                   <span className="ide-search-file-count">{t('{n} 处 · {m} 行', { n: g.hits.length, m: g.lineCount })}</span>
                 </div>
                 {!fileCollapsed && g.hits.map((h, i) => {

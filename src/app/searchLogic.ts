@@ -22,6 +22,14 @@ export interface SearchReceiptDto {
   scannedFiles: number;
 }
 
+/** 搜索组头的文件短脸（R667az）：`examples/example_counter4 (2).v` 与四份同前缀文件
+ *  在 260px 侧栏里都会被截成同一个 `examples/example_counter...`，读者分不出点哪份。
+ *  只念基名，完整相对路径留 title/aria。 */
+export function searchFileFace(path: string): string {
+  const parts = path.split(/[\\/]/).filter((s) => s !== '');
+  return parts.length === 0 ? path : parts[parts.length - 1];
+}
+
 /** 高亮段：text 内 0 起的 [start,end)。越界钳进可见文本（宿主折帽后的短行里，命中可能整段或
  *  半段落在可见窗外——⛔ 把 slice 的负数/越界语义当钳位用）。 */
 export function clampRange(col: number, len: number, textLen: number): [number, number] {

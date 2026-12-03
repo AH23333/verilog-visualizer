@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667az] — 2026-12-03
+
+- **c74 搜索结果文件短脸**：四份 `examples/example_counter4 (2..4).v` 的组头都被截成同一个 `examples/example_counter...`，读者分不出点哪份。改为只念基名（`example_counter4 (2).v`），完整相对路径进 `title`；侧栏 260px 下全部单行、0 溢出。
+- 验证（定向，⛔ 全量）：`searchFileFaceR667az` 1/1 绿，`tsc --noEmit` 0。桌面：四份基名各自可辨，`scrollWidth = clientWidth = 159`。
+- 字据：`.tmpbuild/r667az-0-search-file-face.png`、`.tmpbuild/c74-progress.md`。
+
+---
+
 ## [R667ay] — 2026-12-03
 
 - **c73 大纲空态指路**：没开任何源码格时，大纲只念「暂无模块」——读者以为工程里真没有模块。改为「打开 .v 文件后，这里列出模块与端口。」，一句话说清空态与下一步；有文件但无 module、非 Verilog 文件两张脸原样保留。
