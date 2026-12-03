@@ -216,7 +216,7 @@ export default function SandboxFileBindingDialog({
                       </option>
                       {allParts.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name}{p.folder ? `（${p.folder}/）` : ''}
+                          {p.folder ? t('{name}（{folder}/）', { name: p.name, folder: p.folder }) : p.name}
                         </option>
                       ))}
                     </select>

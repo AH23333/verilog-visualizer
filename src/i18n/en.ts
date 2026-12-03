@@ -1898,6 +1898,7 @@ export const EN: Record<string, string> = {
   '自动：{name}': 'Auto: {name}',
   '-- 选择部件文件 --': '-- Select a part file --',
   '已绑定': 'Bound',
+  '{name}（{folder}/）': '{name} ({folder}/)',
   '这张电路没有子电路实例，无需绑定。': 'This circuit has no subcircuit instances; no binding needed.',
   '发现 {count} 个绑定名（{n} 个实例）。为每个绑定名选择部件定义文件。': 'Found {count} binding name(s) ({n} instance(s)). Choose a part definition file for each binding name.',
   '选实例改绑定；Esc＝完成': 'Pick an instance to rebind; Esc = done',
