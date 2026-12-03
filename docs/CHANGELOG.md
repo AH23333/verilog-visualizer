@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dl] — 2026-12-03
+
+- **c138 画布对话错误行可能显示「undefined」或整段堆栈**：`ChatPanel` 三处 catch 直接 `(err as Error).message`——空错误上屏 `⚠ 切换 AI 服务失败：undefined`，长错误把整段原始信息塞进聊天记录；且「换模型/换权限」与面板正式说法不一致。
+- 新增 `chatErrorText(error)`：只取字符串 message，压成一行、去首尾、截 160 字；空错误落「未知原因」。
+- 三处接线改用该函数；「换模型失败/换权限失败」改「切换模型失败/切换权限失败」。
+- `chatPanelDormant` 补行为钉：空错误、换行压缩、160 字帽。验证（定向）：`i18n` 27/27、`chatPanelDormant` 21/21、`ideShell` 146/146、`aiPanelMisc` 28/28＝222 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dk] — 2026-12-03
 
 - **c137 会话列表读取失败仍静默**：`refreshThreads` 没有 `catch`。初次挂载、线程事件推送或切换后读列表失败时，`threadList` 保持旧值，界面没有任何错误；`void refreshThreads()` 还会留下未处理 Promise。

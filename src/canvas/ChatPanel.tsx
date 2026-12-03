@@ -15,6 +15,13 @@ import { subscribeWriteReview, writeReviewVersion } from '../app/writeReviewLedg
 import { chatReviewFace } from './chatReviewFace';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；差闸 v4 盯上屏直出
 
+/** 把宿主错误压成一行：空错误说「未知原因」，长错误截 160 字，避免日志被原始堆栈刷屏。 */
+export function chatErrorText(error: unknown): string {
+  const message = (error as { message?: unknown } | null | undefined)?.message;
+  const raw = typeof message === 'string' ? message : typeof error === 'string' ? error : '';
+  return raw.replace(/\s+/g, ' ').trim().slice(0, 160) || t('未知原因');
+}
+
 export interface Msg {
   role: 'user' | 'agent';
   text: string;
@@ -269,7 +276,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       await refreshAgent();
       setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: agent?.rows.find((r) => r.id === id)?.label ?? id }) }]);
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换 AI 服务失败：{msg}', { msg: (err as Error).message })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换 AI 服务失败：{msg}', { msg: chatErrorText(err) })}` }]);
     }
   }
 
@@ -281,7 +288,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       await refreshAgent();
       setLog((l) => [...l, { role: 'agent', text: model ? t('模型记为 {m}（下一轮生效）', { m: model }) : t('模型已恢复默认（下一轮生效）') }]);
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('换模型失败：{msg}', { msg: (err as Error).message })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换模型失败：{msg}', { msg: chatErrorText(err) })}` }]);
     }
   }
 
@@ -292,7 +299,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       await (await getAgentHost()).configure(agent.backend as AgentBackend, config);
       await refreshAgent();
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('换权限失败：{msg}', { msg: (err as Error).message })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换权限失败：{msg}', { msg: chatErrorText(err) })}` }]);
     }
   }
 
