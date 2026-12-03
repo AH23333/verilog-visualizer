@@ -34,4 +34,11 @@ describe('R667cw 会话搜索结果：当前会话不再只靠底色', () => {
     expect(panel).toContain('setSearchError(true);');
     expect(panel).toContain('if (seq === searchSeq.current) setSearching(false);');
   });
+
+  it('连续输入合并成一次读（150ms 防抖，关闭/卸载清钟）', () => {
+    expect(panel).toContain('const searchTimer = useRef');
+    expect(panel).toContain('searchTimer.current = setTimeout(() =>');
+    expect(panel).toContain('}, 150);');
+    expect(panel).toContain('clearTimeout(searchTimer.current)');
+  });
 });

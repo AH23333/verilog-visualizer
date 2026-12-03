@@ -1388,6 +1388,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const [results, setResults] = useState<AiThreadList['threads']>(list.threads);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [draft, setDraft] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1396,6 +1397,9 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const returnFocusRef = useRef<HTMLButtonElement | null>(null);
   const [popoverPos, setPopoverPos] = useState<{ left: number; top: number; popMax: string } | null>(null);
   const searchSeq = useRef(0);
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
   const activeMeta = list.threads.find((meta) => meta.id === list.activeId);
   const metaTitle = (meta: AiThreadList['threads'][number]): string =>
     meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话'));
@@ -1453,26 +1457,33 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [panel, busy]);
-  const runSearch = async (value: string) => {
+  const runSearch = (value: string): void => {
     const seq = ++searchSeq.current;
     setQuery(value);
     setSearching(true);
     setSearchError(false);
-    try {
-      const found = await onSearch(value);
-      if (seq !== searchSeq.current) return;
-      setResults(found.threads);
-    } catch {
-      if (seq !== searchSeq.current) return;
-      setResults([]);
-      setSearchError(true);
-    } finally {
-      if (seq === searchSeq.current) setSearching(false);
-    }
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      searchTimer.current = null;
+      void (async () => {
+        try {
+          const found = await onSearch(value);
+          if (seq !== searchSeq.current) return;
+          setResults(found.threads);
+        } catch {
+          if (seq !== searchSeq.current) return;
+          setResults([]);
+          setSearchError(true);
+        } finally {
+          if (seq === searchSeq.current) setSearching(false);
+        }
+      })();
+    }, 150);
   };
   const openSearch = (trigger: HTMLButtonElement) => {
     if (panel === 'search') { closePanel(); return; }
     searchSeq.current += 1;
+    if (searchTimer.current) { clearTimeout(searchTimer.current); searchTimer.current = null; }
     setQuery('');
     setResults(list.threads);
     setSearching(false);
