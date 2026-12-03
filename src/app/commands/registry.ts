@@ -21,6 +21,7 @@ import type { PaletteMode } from '../CommandPalette';
 // F12／U11：设置壳族名＝名册那颗主人的 id 型（⛔ 在这里手写字符串＝两份族名）。
 import type { SettingsGroupId } from '../../canvas/settingsGroups';
 import { t } from '../../i18n';
+import { errorText } from '../errorText';
 import { showNotice } from '../noticeService';
 // B63：用户键位覆盖层台账（⛔ 环——userKeymap 只引 keybindings 纯件，不回头）。
 import { readUserKeymap } from '../userKeymap';
@@ -348,7 +349,7 @@ export function runCommand(id: string, ctx: CommandContext): boolean {
     def.run(ctx);
     return true;
   } catch (err) {
-    showNotice(t('命令 {id} 执行出错：{msg}', { id, msg: err instanceof Error ? err.message : String(err) }), { severity: 'error' });
+    showNotice(t('命令 {id} 执行出错：{msg}', { id, msg: errorText(err, 200) }), { severity: 'error' });
     return false;
   }
 }

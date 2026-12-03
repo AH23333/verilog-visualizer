@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fj] — 2026-12-03
+
+- **命令执行失败提示收口 errorText**：runCommand 的 catch 把 Error 念成「Error: …」且不截断；改走 errorText(err, 200)，命令 id 与句式不动。新增 commandErrorTextR667fj。
+
+---
+
 ## [R667fi] — 2026-12-03
 
 - **上下文附件失败收口 errorText**：useAgentAttachments 添加/移除/清空三条 catch 把 Error 念成「Error: …」，文件清单失败还手写 180 截断；统一 errorText(err, 200)／errorText(err, 180)。新增 agentAttachmentErrorTextR667fi。
