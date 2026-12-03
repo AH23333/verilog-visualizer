@@ -413,8 +413,8 @@ export async function* agentAdapterRun(
       // reject＝「停了」不是「失败了」（cancelled 徽章由 runtime 画，⛔ ⚠ 失败行冒充）。
       .then(() => { dead = true; settled = true; wake?.(); })
       .catch((err: unknown) => {
-        // 失败原句进流（ChatPanel 同款 ⚠ 前缀）——⛔ 静默吞（失败装没发生＝编谎的另一半）
-        parts.push({ type: 'text', text: `⚠ ${err instanceof Error ? err.message : String(err)}` });
+        // 失败原句进流（ChatPanel 同款 ⚠ 前缀）——空原因落「未知原因」，长原因截 160。
+        parts.push({ type: 'text', text: `⚠ ${t('AI 助手遇到错误：{msg}', { msg: errorText(err) })}` });
         dead = true;
         settled = true;
         wake?.();

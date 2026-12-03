@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667do] — 2026-12-03
+
+- **c141 AI 回合异常仍可能显示「⚠ undefined」**：`AIPanel` 的 adapter `.catch` 直接取 `err.message`；空错误/非 Error 会漏英文或 `undefined`，长错误整段进流。
+- 改用共享 `errorText`，句式为「AI 助手遇到错误：{原因}」，空原因落「未知原因」、长原因截 160。
+- 验证（定向）：`i18n` 27/27、`aiPanelMisc` 28/28＝55 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dn] — 2026-12-03
 
 - **c140 审批失败卡把原始错误整段摊在卡面**：`AgentApprovalInbox` 直接渲染 `{record.error}`——宿主错误多长就占多长，空值时卡面留白；与 c139 的 `errorText` 收口不一致。
