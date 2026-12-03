@@ -504,9 +504,29 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
             const face = termTabFace(m.title, cwdBase);
             return (
               <div key={m.id} className={'vv-term-tab' + (m.id === activeId ? ' vv-term-tab-on' : '') + (m.exited ? ' vv-term-tab-dead' : '') + (m.ghost ? ' vv-term-tab-ghost' : '')}
-                role="tab" aria-selected={m.id === activeId}
+                role="tab" aria-selected={m.id === activeId} tabIndex={m.id === activeId ? 0 : -1}
+                aria-controls="vv-term-host"
                 data-workbench-term-tab={m.id}
                 onClick={() => { if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id); }}
+                onKeyDown={(e) => {
+                  const idx = tabs.findIndex((t) => t.id === m.id);
+                  let next = -1;
+                  if (e.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+                  else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+                  else if (e.key === 'Home') next = 0;
+                  else if (e.key === 'End') next = tabs.length - 1;
+                  else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id);
+                    return;
+                  }
+                  if (next < 0) return;
+                  e.preventDefault();
+                  const nodes = e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[data-workbench-term-tab]');
+                  nodes?.[next]?.focus();
+                  const target = tabs[next];
+                  if (target.ghost) void respawnGhost(target.id); else void switchTo(target.id);
+                }}
                 title={m.ghost ? t('上次的会话（点击重开新 shell）') : m.exited ? t('{title}（已退出）', { title: face }) : (face !== m.title ? `${face}｜${m.title}` : face)}>
                 {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" aria-hidden="true" />}
                 <span className="vv-term-tab-title">{face}</span>
@@ -533,7 +553,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           </span>
         )}
       </div>
-      <div className="vv-term-host" ref={hostRef} data-workbench-terminal-host />
+      <div className="vv-term-host" ref={hostRef} data-workbench-terminal-host id="vv-term-host" role="tabpanel" aria-label={t('终端')} />
       {tabs.length === 0 && phase === 'ready' && (
         <div className="vv-term-gate" data-workbench-terminal-empty>
           <p>{t('没有会话了——点 ＋ 新建一颗。')}</p>

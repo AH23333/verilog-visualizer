@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jl] — 2026-12-03
+
+- **终端会话 tab 键盘走位**：终端会话条只有鼠标点击；tab 全部不可聚焦、无左右/Home/End，回车也不切换。活动 tab 给 tabIndex=0（其余 -1），补 ArrowLeft/Right/Home/End 循环走位并激活、Enter/Space 重开或切换；host 补 tabpanel 与 aria-controls 对应。新增 terminalTabKeyboardR667jl。
+
+---
+
 ## [R667jk] — 2026-12-03
 
 - **资源树节头展开态**：资源树节头折叠钮只有视觉 chevron，不报「展开/收起」。补 aria-expanded={open}。新增 treeSectionExpandedR667jk。
