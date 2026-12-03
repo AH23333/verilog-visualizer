@@ -254,6 +254,8 @@ export default function SandboxFileTree({
             onKeyDown={(e) => {
               if (e.target !== e.currentTarget) return;
               if (e.key === 'F2') { e.preventDefault(); if (!isRenaming) setLocalRename({ key: child.path, value: child.name }); return; }
+              if (e.key === 'ArrowRight' && isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
+              if (e.key === 'ArrowLeft' && !isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!isRenaming) toggleFolder(child.path); }
             }}
             onDragStart={(e) => onDragStart(e, [], 'folder', child.path)}
