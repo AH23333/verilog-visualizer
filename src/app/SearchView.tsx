@@ -297,7 +297,8 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           className="ide-search-input"
           data-workbench-search-include
           aria-label={t('包含的文件（glob，逗号分隔）')}
-          placeholder={t('包含的文件（glob，逗号分隔）')}
+          title={t('包含的文件（glob，逗号分隔）')}
+          placeholder={t('包含的文件')}
           value={session.include}
           onChange={(e) => onPatch({ include: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent) && session.query.trim() && session.receipt) run(session.query, session.opts); }}
@@ -306,7 +307,8 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           className="ide-search-input"
           data-workbench-search-exclude
           aria-label={t('排除的文件（glob，逗号分隔）')}
-          placeholder={t('排除的文件（glob，逗号分隔）')}
+          title={t('排除的文件（glob，逗号分隔）')}
+          placeholder={t('排除的文件')}
           value={session.exclude}
           onChange={(e) => onPatch({ exclude: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent) && session.query.trim() && session.receipt) run(session.query, session.opts); }}

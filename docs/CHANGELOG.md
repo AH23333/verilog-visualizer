@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ah] — 2026-12-03
+
+- **c56 搜索过滤框占位收短**：include/exclude 输入框原把「（glob，逗号分隔）」写进占位，320px 侧栏下挤占输入区。占位收成「包含的文件／排除的文件」，语法说明移到 `title`，`aria-label` 仍保留完整语法。
+- 验证（定向，⛔ 全量）：`searchGlobPlaceholderR667ah` 3/3＋`searchFindCopyR667aa` 2/2＝**2 册 5/5** 绿，`tsc --noEmit` 0。桌面：两个过滤框占位分别为「包含的文件」「排除的文件」，`title` 与 `aria-label` 仍是带语法全串。
+- 字据：`.tmpbuild/r667ah-0-glob-placeholder.png`、`.tmpbuild/c56-progress.md`。
+
+---
+
 ## [R667ag] — 2026-12-03
 
 - **c55 状态栏工程路径收短**：左侧原把整串 `D:\…\verilog-visualizer\src-tauri` 铺开（约 73 字），占掉近半行；收成末两段 `verilog-visualizer\src-tauri`（33 字），完整路径进 `title` 悬停。读数的用途是认当前工程，不铺盘符；其余状态栏段不动。

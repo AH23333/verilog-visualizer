@@ -1736,6 +1736,8 @@ export const EN: Record<string, string> = {
   '搜索': 'Search',
   '切换搜索视图': 'Toggle Search View',
   '在文件中查找': 'Find in Files',
+  '包含的文件': 'files to include',
+  '排除的文件': 'files to exclude',
   '区分大小写': 'Match case',
   '正则表达式': 'Use regular expression',
   '全词匹配': 'Match whole word',
