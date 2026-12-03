@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useEscapeClose } from '../lib/useEscapeClose';
 import { Search, X } from 'lucide-react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import type { PartSearchSource } from '../lib/partSearch';
@@ -23,13 +24,8 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
   const [entered, setEntered] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('keydown', k);
-    return () => document.removeEventListener('keydown', k);
-  }, []);
+  // Esc 与关窗后的焦点还位走共享钩子（⛔ 再手挂一份 keydown）
+  useEscapeClose(onClose);
 
   // 每次打开都清空上轮输入、聚焦到输入框
   useEffect(() => {
