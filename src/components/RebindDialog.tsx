@@ -30,6 +30,8 @@ interface Props {
 export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { panelRef.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     document.addEventListener('keydown', onKey);
@@ -43,7 +45,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
         backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000,
       }}>
-      <div role="dialog" aria-modal="true" aria-label={t('绑定子电路实例')} onClick={(e) => e.stopPropagation()}
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('绑定子电路实例')} onClick={(e) => e.stopPropagation()}
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-xl)', padding: '24px 28px',

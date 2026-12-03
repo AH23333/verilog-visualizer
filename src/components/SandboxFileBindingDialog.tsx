@@ -46,6 +46,8 @@ export default function SandboxFileBindingDialog({
   // Esc 与点遮罩同一条出路：回调塞 ref、依赖表 []（父组件每次渲染新建箭头函数）。
   const closeRef = useRef(onCancel);
   closeRef.current = onCancel;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { panelRef.current?.focus(); }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
     document.addEventListener('keydown', onKey);
@@ -106,6 +108,8 @@ export default function SandboxFileBindingDialog({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={t('部件绑定：{name}', { name: fileName })}
