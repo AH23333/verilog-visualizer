@@ -153,7 +153,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           <span data-fsm-cur="" style={{ fontWeight: 600, color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)' }}>
             {cur == null ? t('当前状态 —') : t('当前状态 {state}', { state: cur })}
           </span>
-          <button data-fsm-close="" onClick={onClose}
+          <button data-fsm-close="" onClick={onClose} aria-label={t('关闭')}
             style={{ padding: '1px 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>

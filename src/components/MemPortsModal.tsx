@@ -116,7 +116,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
           <span>{t('存储器端口配置 — {name}', { name: String(cell.get('label') || cell.get('net') || cell.id).slice(0, 24) })}</span>
           <span style={{ flex: 1 }} />
-          <button data-memports-close="" onClick={onClose}
+          <button data-memports-close="" onClick={onClose} aria-label={t('关闭')}
             style={{ padding: '1px 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>
