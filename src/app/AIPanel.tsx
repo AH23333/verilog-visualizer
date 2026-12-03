@@ -737,6 +737,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
         <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('模型')}</span>
         <input
           data-workbench-ai-model
+          aria-label={t('Aider 模型名或本地服务地址')}
           value={modelDraft}
           disabled={!agent}
           placeholder={t('Aider 模型名或本地服务地址（留空＝使用 Aider 默认）')}
@@ -759,7 +760,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       )}
       {/* 模型族错误的出路钮：错误原句在流里，这里给「怎么爬出来」的一键。 */}
       {modelErr && agent?.backend === 'opencode' && (
-        <div data-workbench-ai-model-error style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div data-workbench-ai-model-error role="alert" style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
             {t('模型不可达：{msg}', { msg: modelErr })}
           </span>
