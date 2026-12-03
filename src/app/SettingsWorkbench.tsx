@@ -163,7 +163,7 @@ export default function SettingsWorkbench({ children, onClose }: {
           data-workbench-settings-toc="all"
           aria-current={active === 'all' ? 'true' : undefined}
           onClick={() => jump('all', '')}>
-          <span className="codicon codicon-list-unordered" />
+          <span className="codicon codicon-list-unordered" aria-hidden="true" />
           <span className="ide-settings-toc-label">{t('全部设置')}</span>
         </button>
         {SETTINGS_GROUPS.map((g) => {
@@ -177,7 +177,7 @@ export default function SettingsWorkbench({ children, onClose }: {
               data-workbench-settings-toc={g.id}
               aria-current={active === g.id ? 'true' : undefined}
               onClick={() => jump(g.id, anchor)}>
-              <span className={'codicon ' + GROUP_ICON[g.id]} />
+              <span className={'codicon ' + GROUP_ICON[g.id]} aria-hidden="true" />
               <span className="ide-settings-toc-label">{t(g.label)}</span>
             </button>
           );
