@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bn] — 2026-12-03
+
+- **c88 设置行当前值只画一次**：每颗设置行左侧原本无条件画 `<span>{val(v)}</span>`，右侧控件又画一遍——数字行念「16 16」「120000 120000」，枚举行念「metro metro」「1 1」，空文本行还先挂一个「—」再给空输入框。
+- `SettingsPanel.tsx` 改为只在布尔行保留文字值（「开/关」＋勾选框仍可读）；数字/枚举/文本交给控件自己显示，不再重复。
+- 验证（定向，⛔ 全量）：`settingsValueOnceR667bn` 2/2 绿，`tsc --noEmit` 0。桌面：`sandbox.gridSize` 行文本只剩描述＋键名，值 16 只出现一次；`compile.timeoutMs` 只 120000 一次；`sandbox.wireStyle` 下拉 16px 宽正常；`sandbox.showGrid` 仍念「开」。
+- 字据：`.tmpbuild/r667bn-0-settings-value-once.png`、`.tmpbuild/c88-progress.md`。
+
+---
+
 ## [R667bm] — 2026-12-03
 
 - **c87 检查点按钮 title 不再倒 git stderr**：不可退的「仅代码」title 原样拼 `c.why`，悬停就念 `git add -A…（exit code: 1）The following paths are ignored…src-tauri/.vv hint: Use -f…`；会话档还夹 sidecar/「一根汗毛」。
