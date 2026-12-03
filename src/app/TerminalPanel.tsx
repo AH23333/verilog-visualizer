@@ -568,7 +568,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       {phase === 'dead' && err !== null && (
         <div className="vv-term-gate" data-workbench-terminal-error>
           <span className="codicon codicon-error" aria-hidden="true" />
-          <p>{t('终端起不来：{msg}', { msg: err })}</p>
+          <p role="alert">{t('终端起不来：{msg}', { msg: err })}</p>
         </div>
       )}
     </div>
