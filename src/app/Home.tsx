@@ -5,6 +5,7 @@ import { localeSeed } from '../lib/host/locale';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // R367／#202：应用内打开事件总线（B 刀主人，本文件只消费）——卡片导航/新建文档改发事件，⛔ 整页跳转。
 import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
+import { errorText } from './errorText';
 import { rootFirst } from './homeOrder';   // P2 定案：根层优先呈现（大工程里宿主字典序把根层文件埋到清单帽外）
 // 批次⑭／§6-B：开工程的"在哪扇窗"决策臂（最近项目/打开文件夹/重开当前根共用，⛔ 各写一套）。
 import { openProjectWindow, openOutcomeText, type OpenProjectOutcome } from './openWindowDecision';
@@ -32,7 +33,6 @@ function rootLineFor(s: ShellStatus): string {
     : t('工程目录：{root}', { root });
 }
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁一下长度：首页那一行⛔ 把布局撑破）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel); }
 /** R355：`\\?\` 前缀（Windows canonicalize 的 verbatim 形态）剥掉再传——spawn 那头收普通路径。
  *  R371：正主已在 main.rs strip_verbatim 修掉——这颗代擦降级为防御，后续刀可摘。
@@ -134,9 +134,9 @@ export default function Home() {
       bridgeListDocs().then((r: DocsList) => { if (live) { setDocs(r.docs); setDocsInfo({ total: r.total, truncated: r.truncated }); } })
         // R167a：列目录失败⛔ 念成"工程里没有 .djs"（那两句是**不同的事实**，用户看完会去找文件，
         // 而真因是桥/盘那一头拒了）。宿主那句带 `[API_*]` 的话原样上屏。
-        .catch((e) => { if (live) { setDocs([]); setDocsInfo(null); setDocsErr(why(e)); } });
+        .catch((e) => { if (live) { setDocs([]); setDocsInfo(null); setDocsErr(errorText(e)); } });
       bridgeListSources().then((r: SourcesList) => { if (live) { setSources(r.sources); setSrcInfo({ total: r.total, truncated: r.truncated }); } })
-        .catch((e) => { if (live) { setSources([]); setSrcInfo(null); setSrcErr(why(e)); } });
+        .catch((e) => { if (live) { setSources([]); setSrcInfo(null); setSrcErr(errorText(e)); } });
       // R199／#116：这批设置从哪来、哪几颗没认——读不到这句也⛔ 拦下首页其余部分（尽力而为）。
       bridgeConfigProvenance().then((c: ConfigProvenance) => { if (live) setCfgLine(provenanceLine(c)); })
         .catch(() => { if (live) setCfgLine(t('没能问到设置的出处（宿主那头没答）。')); });
@@ -197,7 +197,7 @@ export default function Home() {
     // 不重挂 ⇒ 三颗「新建电路文档」按钮永久 disabled。与同文件 initProject/
     // openExample 同款，统一在 finally 复位。
     try { const r = await bridgeNewDoc('circuit'); requestIdeOpen({ kind: 'doc', path: r.opened }); }
-    catch (e) { setErr(why(e)); }
+    catch (e) { setErr(errorText(e)); }
     finally { setBusy(false); }
   };
   // W3／R409·#31：初始化 .vv 骨架（宿主幂等——已存在一颗不覆只补缺；回话＝created/kept 报告，
@@ -208,25 +208,25 @@ export default function Home() {
     try {
       const r = await bridgeInitProject();
       setInitLine(t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件', { c: r.created.length, k: r.kept.length }));
-    } catch (e) { setInitErr(why(e)); }
+    } catch (e) { setInitErr(errorText(e)); }
     setInitBusy(false);
   };
   // R413／MAP#10 后半颗：打开**当前工程根**那一层（宿主那颗无实参臂＝root 归宿主拿，桥⛔ 传路径）。
   // 与「初始化 .vv 骨架」共用同一道 `noProjectChosen` 闸：那一档的 rootPath＝exe 安装目录，
   // 给它一颗"打开工程目录"＝把安装目录当用户的工程亮出去＝⛔ 假入口（R409 同款裁量）。
-  // 成功＝屏幕上真多出一扇文件管理器（⛔ 一条"已打开"横幅＝看不见的那一侧⛔ 有证人）；失败＝宿主原句走现成那颗 `why()`。
+  // 成功＝屏幕上真多出一扇文件管理器（⛔ 一条"已打开"横幅＝看不见的那一侧⛔ 有证人）；失败＝宿主原句走现成那颗 `errorText()`。
   const [revealDirBusy, setRevealDirBusy] = useState(false);
   const [revealDirErr, setRevealDirErr] = useState<string | null>(null);
   const revealProjectDir = async () => {
     if (revealDirBusy) return;
     setRevealDirBusy(true); setRevealDirErr(null);
-    try { await bridgeRevealProjectDir(); } catch (e) { setRevealDirErr(why(e)); }
+    try { await bridgeRevealProjectDir(); } catch (e) { setRevealDirErr(errorText(e)); }
     setRevealDirBusy(false);
   };
   // W3／R411·MAP#8：示例画廊——点一颗 → 交宿主落 `examples/`（**重名让位由宿主回包说**，前端⛔ 自算 `(n)`：
   // 那颗主人＝protocol.rs::unique_name，与 createFile／另存同一条）→ 再走两档**现成**进路：
   // 源码格（⇔ 扩展壳 showTextDocument）与编译画布（⇔ compileAndShow，CanvasApp 的 key={src} 首帧自动编译）。
-  // 失败＝宿主原句上屏（⛔ 静默、⛔ "按了没反应"＝#153/#166 那一族）；裁剪走现成那颗 `why()`，
+  // 失败＝宿主原句上屏（⛔ 静默、⛔ "按了没反应"＝#153/#166 那一族）；裁剪走现成那颗 `errorText()`，
   // 首页这三张脸（新建/骨架/示例）共用同一位主人＝同一长度上限，⛔ 各裁各的。
   const openExample = async (fileName: string, source: string) => {
     if (exampleBusy !== null) return;
@@ -242,8 +242,8 @@ export default function Home() {
       // 刷新失败**保旧清单**（⛔ 空数组覆盖：旧值仍真只是过时，抹掉＝把有过的事实
       // 销了），但要说出来（现成那颗 srcErr 失败脸——⛔ 静默吞，F9 判例）。
       bridgeListSources().then((r2: SourcesList) => { setSources(r2.sources); setSrcInfo({ total: r2.total, truncated: r2.truncated }); })
-        .catch((e2) => { setSrcErr(why(e2)); });
-    } catch (e) { setExampleErr(why(e)); }
+        .catch((e2) => { setSrcErr(errorText(e2)); });
+    } catch (e) { setExampleErr(errorText(e)); }
     setExampleBusy(null);
   };
   return (
@@ -271,7 +271,7 @@ export default function Home() {
               <button className="wrow" data-home-new-doc onClick={createDoc} disabled={busy}>
                 <span className="codicon codicon-new-file" />{t('新建电路文档')}
               </button>
-              {err && <p className="d" data-home-new-doc-note>{t('失败：')}{err}</p>}
+              {err && <p className="d" data-home-new-doc-note>{t('新建文档失败：{msg}', { msg: err })}</p>}
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
                   onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen).catch(reportOpenFailure)}>
@@ -291,14 +291,14 @@ export default function Home() {
                 </button>
               )}
               {initLine && <p className="d" data-home-init-note>{initLine}</p>}
-              {initErr && <p className="d" data-home-init-note>{t('失败：')}{initErr}</p>}
+              {initErr && <p className="d" data-home-init-note>{t('初始化工程失败：{msg}', { msg: initErr })}</p>}
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
                 <button className="wrow" data-home-reveal-dir onClick={revealProjectDir} disabled={revealDirBusy}>
                   <span className="codicon codicon-folder-opened" />{t('在文件管理器里打开工程文件夹')}
                 </button>
               )}
-              {revealDirErr && <p className="d" data-home-reveal-note>{t('失败：')}{revealDirErr}</p>}
+              {revealDirErr && <p className="d" data-home-reveal-note>{t('打开文件夹失败：{msg}', { msg: revealDirErr })}</p>}
             </section>
           )}
           {/* W3／R411·MAP#8：示例画廊（桌面此前查无进路）。清单主人＝`shared/examples.ts`——
@@ -316,7 +316,7 @@ export default function Home() {
               </button>
             ))}
             {exampleLine && <p className="d" data-home-examples-note>{exampleLine}</p>}
-            {exampleErr && <p className="d" data-home-examples-note>{t('失败：')}{exampleErr}</p>}
+            {exampleErr && <p className="d" data-home-examples-note>{t('示例电路加载失败：{msg}', { msg: exampleErr })}</p>}
           </section>
           )}
           {/* ：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
@@ -342,7 +342,7 @@ export default function Home() {
             <>
               <h2 className="sec">{t('Verilog 工程')}</h2>
               {srcErr ? (
-                <p className="d" data-home-list-error>{t('Verilog 清单没能读出来：')}{srcErr}</p>
+                <p className="d" data-home-list-error>{t('Verilog 清单没能读出来：{msg}', { msg: srcErr })}</p>
               ) : sources.length === 0 ? (
                 <p className="d">{t('工程目录里还没有 Verilog 源码。')}</p>
               ) : (

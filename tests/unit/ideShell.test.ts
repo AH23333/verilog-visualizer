@@ -739,7 +739,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
       '复制路径',
       '操作没能做成：',
       '没能问到工程目录，复制不了绝对路径。',
-      '没能写进剪贴板：',
+      '没能写进剪贴板：{msg}',
       '永久删除 {name}？',
       '删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
       '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
@@ -1448,7 +1448,7 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     expect(bpCode, '③窗口事件监听（useHostCompile 收口派发的 vv-compile-done）').toContain("window.addEventListener('vv-compile-done', onDone)");
     expect(bpCode, '卸载摘监听（⛔ 泄漏监听）').toContain("window.removeEventListener('vv-compile-done', onDone)");
     // 失败真话：snap 一并清空＋错误脸（⛔ 拿上一次的旧档装作新读）＋卸载守卫（alive 同族）。
-    expect(bpCode, '失败＝snap 一并清空').toContain('setSnap(null); setErr(why(e));');
+    expect(bpCode, '失败＝snap 一并清空').toContain('setSnap(null); setErr(errorText(e));');
     expect(bp, '卸载守卫 effect 体里复位（IdeShell alive 同款——StrictMode 模拟卸载后重挂回来还能活）')
       .toContain('useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);');
     // ⛔ 假动作/第二套通道反钉：面板只读留档桥——⛔ 自跑编译、⛔ 碰 hostFire 活通道、⛔ ideBus 开格
@@ -1576,7 +1576,7 @@ describe('R385／#202：⑰ 编辑器 tab 交互（中键关闭＋tab 右键菜�
     expect(tabMenuL, '绝对路径＝absPath 拼接').toContain('copyText(absPath(projectRoot, rel))');
     expect(tabMenuL, '相对路径＝rel 本体').toContain('copyText(rel)');
     expect(tabMenuL, '工程根缺席＝照实说（⛔ 编）').toContain("t('没能问到工程目录，复制不了绝对路径。')");
-    expect(tabMenuL, '写板失败＝toast 照实说（⛔ 静默装成功）').toContain("t('没能写进剪贴板：')");
+    expect(tabMenuL, '写板失败＝toast 照实说（⛔ 静默装成功）').toContain("t('没能写进剪贴板：{msg}'");
     expect(shellL, '工程根 prop 递入（status 桥读数）').toContain('projectRoot={status?.projectRoot ?? null}');
     // panelRelPath 纯函数真跑（路径分流：src:/doc＝params.path、canvas＝params.src、他格＝null）
     expect(panelRelPath({ id: 'src:a/b.v', params: { path: 'a/b.v' } })).toBe('a/b.v');
@@ -2007,7 +2007,7 @@ describe('W3／R413：工程根那一层（MAP#10 那行的名字本身——无
     expect(proto413, 'cargo 行为案在场').toContain('fn reveal_project_dir_opens_the_root_itself_and_speaks_truth_when_absent()');
     expect(read('src/lib/host/desktop.ts'), '桥（无实参那颗）').toContain('export function bridgeRevealProjectDir(): Promise<RevealReceipt> {');
     expect(home413, 'Home 那颗的锚').toContain('data-home-reveal-dir');
-    expect(home413, '失败那句走现成的裁剪主人').toContain('setRevealDirErr(why(e))');
+    expect(home413, '失败那句走现成的裁剪主人').toContain('setRevealDirErr(errorText(e))');
     // 同一道闸：noProjectChosen 那档 rootPath＝exe 安装目录——两颗（骨架/开目录）都得收起（⛔ 假入口）。
     expect((home413.match(/noProjectChosen/g) || []).length, '两颗脸共用同一道诚实闸（≥2 处判定）').toBeGreaterThanOrEqual(2);
     expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约').not.toContain('revealProjectDir');

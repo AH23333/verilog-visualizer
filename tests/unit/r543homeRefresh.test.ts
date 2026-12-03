@@ -55,7 +55,7 @@ describe('R543·loomy F1：openExample 成功腿共盘表刷新拍', () => {
 
   it('刷新失败保旧清单且要说出来：⛔ setSources([]) 覆盖＋⛔ 静默吞（F9 判例）', () => {
     const body = openExampleBody();
-    expect(body, '刷新失败要进现成 srcErr 失败脸（⛔ 静默）').toContain(".catch((e2) => { setSrcErr(why(e2)); });");
+    expect(body, '刷新失败要进现成 srcErr 失败脸（⛔ 静默）').toContain(".catch((e2) => { setSrcErr(errorText(e2)); });");
     expect(body, '刷新失败保旧清单（旧值仍真只是过时，⛔ 空数组抹掉有过的事实）').not.toContain('setSources([])');
   });
 
@@ -63,7 +63,7 @@ describe('R543·loomy F1：openExample 成功腿共盘表刷新拍', () => {
     const body = openExampleBody();
     const atLine = body.indexOf("setExampleLine(t('示例已写入");
     const atRefresh = body.indexOf('bridgeListSources().then');
-    const atCatch = body.indexOf('} catch (e) { setExampleErr(why(e)); }');
+    const atCatch = body.indexOf('} catch (e) { setExampleErr(errorText(e)); }');
     expect(atLine, '注行锚在（示例已写入那句）').toBeGreaterThan(-1);
     expect(atRefresh, '刷新锚在').toBeGreaterThan(-1);
     expect(atCatch, '主失败腿锚在').toBeGreaterThan(-1);
@@ -74,7 +74,7 @@ describe('R543·loomy F1：openExample 成功腿共盘表刷新拍', () => {
   it('挂载拍原样双存：useEffect 那颗 bridgeListSources 臂不被本刀动（初次拉取照旧）', () => {
     const eff = mountEffectBody();
     expect(eff, '挂载拍初次拉取臂在场').toContain('bridgeListSources().then((r: SourcesList) =>');
-    expect(eff, '挂载拍失败脸照旧（读不到≠没有文件，那句原话上屏）').toContain('setSrcErr(why(e));');
+    expect(eff, '挂载拍失败脸照旧（读不到≠没有文件，那句原话上屏）').toContain('setSrcErr(errorText(e));');
   });
 
   it('F8 对答案：两壳「打开示例」双开同构（src 格⇔showTextDocument＋canvas 格⇔compileAndShow）', () => {
@@ -84,5 +84,17 @@ describe('R543·loomy F1：openExample 成功腿共盘表刷新拍', () => {
     const ex = read('extension/src/examples.ts');
     expect(ex, '扩展壳双开前半：showTextDocument 开文本编辑器（loomy 卷二 F8 登记说「只开画布」与盘上代码不符——此行在场即证）').toContain('showTextDocument(await vscode.workspace.openTextDocument(uri))');
     expect(ex, '扩展壳双开后半：compileAndShow 开画布面板').toContain('await compileAndShow(uri);');
+  });
+
+  it('c161 首页五张失败脸：共享 errorText 裁一行＋结构化句式（⛔ 本地 why 副本、⛔ 空泛「失败：」前缀）', () => {
+    const body = read('src/app/Home.tsx');
+    expect(body, '共享错误文本已入列').toContain("import { errorText } from './errorText';");
+    expect(body, '本地 why helper 退役').not.toContain('const why =');
+    expect(body, '新文档失败说清动作').toContain("t('新建文档失败：{msg}', { msg: err })");
+    expect(body, '初始化工程失败说清动作').toContain("t('初始化工程失败：{msg}', { msg: initErr })");
+    expect(body, '打开文件夹失败说清动作').toContain("t('打开文件夹失败：{msg}', { msg: revealDirErr })");
+    expect(body, '示例加载失败说清动作').toContain("t('示例电路加载失败：{msg}', { msg: exampleErr })");
+    expect(body, 'Verilog 清单读失败说清对象').toContain("t('Verilog 清单没能读出来：{msg}', { msg: srcErr })");
+    expect(body, '空泛失败前缀不再上屏').not.toContain("t('失败：')");
   });
 });
