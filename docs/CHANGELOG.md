@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667w] — 2026-12-03
+
+- **c45 编译画布工具条单行化**：旧形 7 颗按钮没有 `nowrap`，被 flex 挤到一行只剩半个词，全部竖排（43px 高）。新增 `FIT`＝`nowrap + flexShrink:0`，间距 8→6px、左右内边距 10→8px；当前 1600 窗口下 7 颗全单行、全部落在条内，不出现横向滚动。
+- 验证（定向，⛔ 全量）：`canvasToolbarFitR667w` 2/2＋`gateAnchors` 6/6＝**2 册 8/8** 绿，`tsc --noEmit` 0。桌面：按钮高 25–26px（旧 43px），`scrollW=clientW=806`，`allInside=true`；`counter.v` 编译仍「错误 0 · 警告 0」，关格回欢迎 9 卡。
+- 字据：`.tmpbuild/r667w-0-before.png`（旧竖排）、`.tmpbuild/r667w-0-after.png`（新单行）、`.tmpbuild/r667w-1-restored.png`、`.tmpbuild/c45-progress.md`。
+
+---
+
 ## [R667v] — 2026-12-03
 
 - **c44 首页工程目录去重**：桌面壳状态栏已常驻「工程目录：…」，首页尾部不再重复同一颗；扩展 webview 没有这条状态栏，仍保留首页目录行。

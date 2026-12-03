@@ -36,6 +36,8 @@ export default function CanvasToolbar({
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const exportBoxRef = useRef<HTMLDivElement>(null);
+  // R667w：工具条按钮不许换行/被挤扁；窄窗由容器横向滚动兜底。
+  const FIT = { whiteSpace: 'nowrap', flexShrink: 0 } as const;
 
   // 点外部收起导出下拉；Esc 同收（R500，44 号档 P2-13——旧形只有点外部一条收路）
   useEffect(() => {
@@ -58,7 +60,7 @@ export default function CanvasToolbar({
     <div
       style={{
         position: 'absolute', top: 8, left: 8, right: 8, zIndex: 20,
-        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flexShrink: 0,
+        display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flexShrink: 0,
         padding: '4px 10px', background: 'var(--surface)',
         border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
         boxShadow: '0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,0.18))',
@@ -74,8 +76,9 @@ export default function CanvasToolbar({
             data-testid="source-recompile"
             title={t('重新读取并编译这份源码（在别的编辑器里改完就按这颗）')}
             style={{
+              ...FIT,
               display: 'inline-flex', alignItems: 'center', gap: 5,
-              padding: '4px 10px', border: '1px solid var(--accent)',
+              padding: '4px 8px', border: '1px solid var(--accent)',
               borderRadius: 'var(--radius-sm)', cursor: 'pointer',
               background: 'var(--vscode-button-background, var(--accent))',
               color: 'var(--vscode-button-foreground, #fff)',
@@ -87,6 +90,7 @@ export default function CanvasToolbar({
               data-testid="source-name"
               title={sourceName}
               style={{
+                ...FIT,
                 maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)',
               }}
@@ -101,8 +105,9 @@ export default function CanvasToolbar({
         data-testid="sim-pause-toggle"
         title={simPaused ? t('继续运行') : t('暂停仿真（定格当前波形）')}
         style={{
+          ...FIT,
           display: 'inline-flex', alignItems: 'center', gap: 5,
-          padding: '4px 10px', border: '1px solid var(--border)',
+          padding: '4px 8px', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-sm)', cursor: 'pointer',
           background: simPaused ? 'var(--success)' : 'var(--vscode-button-secondaryBackground, var(--surface-hover))',
           color: simPaused ? 'var(--vscode-button-foreground, #fff)' : 'var(--vscode-button-secondaryForeground, var(--text))',
@@ -115,8 +120,9 @@ export default function CanvasToolbar({
         data-testid="sim-step"
         title={simPaused ? t('单步执行一个增量周期（F7）') : t('先暂停才能单步')}
         style={{
+          ...FIT,
           display: 'inline-flex', alignItems: 'center', gap: 4,
-          padding: '4px 10px', border: '1px solid var(--accent)',
+          padding: '4px 8px', border: '1px solid var(--accent)',
           borderRadius: 'var(--radius-sm)', cursor: simPaused ? 'pointer' : 'not-allowed',
           background: simPaused ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
           color: simPaused ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)',
@@ -129,7 +135,7 @@ export default function CanvasToolbar({
           tick={debugTick}
         </span>
       )}
-      <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)' }}>
+      <label style={{ ...FIT, display: 'flex', alignItems: 'center', gap: 5, fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)' }}>
         {t('速度')}
         {/* R502-C：5–200ms／5ms 量化＝沙盒同一张表（simClock 共享量纲，翻转域右滑更快）；
             旧形 0.01 步快度归一产出任意整数 ms＝同一设置两套精度（35§2） */}
@@ -148,8 +154,9 @@ export default function CanvasToolbar({
         data-testid="wave-toggle"
         title={t('切换命名信号的实时波形')}
         style={{
+          ...FIT,
           display: 'inline-flex', alignItems: 'center', gap: 5,
-          padding: '4px 10px', border: '1px solid var(--border)',
+          padding: '4px 8px', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 600,
           background: waveOpen ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
           color: waveOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
@@ -160,8 +167,9 @@ export default function CanvasToolbar({
         data-testid="io-panel-toggle"
         title={t('切换输入开关面板')}
         style={{
+          ...FIT,
           display: 'inline-flex', alignItems: 'center', gap: 5,
-          padding: '4px 10px', border: '1px solid var(--border)',
+          padding: '4px 8px', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 600,
           background: inputsOpen ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
           color: inputsOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
@@ -173,8 +181,9 @@ export default function CanvasToolbar({
         data-testid="copy-sandbox"
         title={t('把当前电路落成工作区里的一颗新 .djs，进行自由二次编辑')}
         style={{
+          ...FIT,
           display: 'inline-flex', alignItems: 'center', gap: 6,
-          padding: '4px 10px', border: '1px solid var(--border)',
+          padding: '4px 8px', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)',
           background: 'var(--surface)', color: 'var(--text)',
         }}
@@ -185,8 +194,9 @@ export default function CanvasToolbar({
           data-tool="export"
           title={t('导出当前电路')}
           style={{
+            ...FIT,
             display: 'inline-flex', alignItems: 'center', gap: 4,
-            padding: '4px 10px', border: '1px solid var(--border)',
+            padding: '4px 8px', border: '1px solid var(--border)',
             borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)',
             background: 'var(--surface)', color: 'var(--text)',
           }}
