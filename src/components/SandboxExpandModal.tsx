@@ -33,6 +33,7 @@ import {
 import { resolveDefCells } from '../lib/gateSystem';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { serializeGraphCells } from '../lib/sandboxSerialize';
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 type StackEntry =
   | { kind: 'def'; name: string }
@@ -45,6 +46,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
   initialCircuit?: any; initialName?: string;
   onClose: () => void;
 }) {
+  useEscapeClose(onClose);
   const hostRef = useRef<HTMLDivElement>(null);
   const styleElRef = useRef<HTMLStyleElement | null>(null);
   /** 当前渲染出来的 paper：放大/缩小/适应按钮直接操作它（与 ctrl+滚轮同一套变换） */

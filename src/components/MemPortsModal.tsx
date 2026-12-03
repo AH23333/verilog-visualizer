@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 /**
  * 存储器（RAM/ROM）端口配置窗。
@@ -36,6 +37,7 @@ function setSel(p: Record<string, any>, key: string, v: string) {
 const BIN = /^[01x]+$/i;
 
 export function MemPortsModal({ cell, onApply, onClose }: Props) {
+  useEscapeClose(onClose);
   const [bits, setBits] = useState(Math.max(1, Math.min(32, Number(cell.get('bits')) || 1)));
   const [abits, setAbits] = useState(Math.max(1, Math.min(16, Number(cell.get('abits')) || 2)));
   const [wordsStr, setWordsStr] = useState(cell.get('words') == null ? '' : String(cell.get('words')));

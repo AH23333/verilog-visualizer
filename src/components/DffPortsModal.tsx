@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；CONTROLS 的 name/desc 动态键在 SHARED_VOCAB
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 /**
  * 寄存器（D 触发器）端口／极性配置窗。
@@ -63,6 +64,7 @@ const hasKey = (pol: Record<string, any>, k: string) => k in (pol || {});
 const isHigh = (pol: Record<string, any>, k: string) => (hasKey(pol, k) ? !!pol[k] : true);
 
 export function DffPortsModal({ cell, onApply, onClose }: Props) {
+  useEscapeClose(onClose);
   const pol0: Record<string, any> = cell.get('polarity') || {};
   // R650：截 int 封小数（1.5 直落引擎构造参 bits＝断链向量的静默病源——与 repeat/BigInt 同尺）
   const [bits, setBits] = useState(Math.max(1, Math.min(32, Math.trunc(Number(cell.get('bits')) || 1))));

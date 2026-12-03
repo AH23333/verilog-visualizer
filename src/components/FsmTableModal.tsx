@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 /**
  * 状态机（digitaljs 的 FSM 器件）转移表编辑器。
@@ -62,6 +63,7 @@ function StateSelect({ dataKey, value, states, onChange }: {
 }
 
 export function FsmTableModal({ cell, onApply, onClose }: Props) {
+  useEscapeClose(onClose);
   const b = cell.get('bits') || { in: 1, out: 1 };
   const [states, setStates] = useState(Math.max(1, Math.min(64, Number(cell.get('states')) || 1)));
   const [init, setInit] = useState(Math.max(0, Number(cell.get('init_state')) || 0));

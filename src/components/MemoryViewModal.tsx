@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 /**
  * 存储器（RAM）内容查看 / 编辑器。
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function MemoryViewModal({ cell, onClose }: Props) {
+  useEscapeClose(onClose);
   // R650：`Number(...)||1` 防 NaN 不防小数与负数——手编档 bits:8.5 直落 `BigInt(bits)`（非整
   // RangeError＝commit 当场炸）、bits:-3 落 `'x'.repeat(-3)`（Invalid count 炸）与 `1n<<-3n`
   // （负移 RangeError）。源头一尺：截 int＋帽底 1（JSON 值域⛔ Infinity/NaN＝三患种封死）。
