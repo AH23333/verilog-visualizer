@@ -1617,7 +1617,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               ? t('将当前会话的活跃历史复制为一条新会话；原会话保留，工作树文件不会恢复。')
               : list.threads.length <= 1
                 ? t('不能删除最后一个会话。请先新建会话。')
-                : t('删除当前会话及其后端记录；此操作不可撤销。')}
+                : t('删除当前会话及其 AI 服务记录；此操作不可撤销。')}
           </span>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
             <button type="button" data-workbench-ai-thread-mutation-cancel="" autoFocus disabled={submitting || busy} onClick={() => closePanel()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>

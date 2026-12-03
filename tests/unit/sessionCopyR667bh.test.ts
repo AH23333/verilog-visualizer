@@ -15,7 +15,7 @@ describe('R667bh 会话弹层统一叫会话', () => {
     expect(block).not.toContain('OpenCode 历史');
     expect(block).toContain('这个会话还没有可用于分叉的历史。');
     expect(block).toContain('不能删除最后一个会话。请先新建会话。');
-    expect(block).toContain('删除当前会话及其后端记录；此操作不可撤销。');
+    expect(block).toContain('删除当前会话及其 AI 服务记录；此操作不可撤销。');
   });
 
   it('最后一个会话的失败话术与界面同词', () => {

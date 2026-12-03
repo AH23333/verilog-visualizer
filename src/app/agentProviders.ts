@@ -87,12 +87,12 @@ export interface AgentConnectionTestRequest {
 
 const ERRORS = {
   provider: '请选择有效的供应商',
-  baseUrl: '接口地址必须是完整的 HTTP(S) base URL，且不能带账号、查询参数或片段',
-  model: '请输入有效的模型 ID',
-  apiKey: '请输入有效的 API key',
+  baseUrl: '接口地址必须是完整的 HTTP(S) 地址，且不能带账号、查询参数或片段',
+  model: '请输入有效的模型名称',
+  apiKey: '请输入有效的 API 密钥',
   claudeProtocol: '仅 Anthropic 预设支持 Claude Code 原生协议',
   opencodeProtocol: 'Anthropic 预设需使用 Claude Code 原生协议',
-  backend: '供应商配置只支持 claude 或 opencode 后端',
+  backend: '供应商配置只支持 claude 或 opencode 两种 AI 服务',
 } as const;
 
 /** 错误文案只含字段名/固定提示，绝不回显 URL、模型名或 key。 */

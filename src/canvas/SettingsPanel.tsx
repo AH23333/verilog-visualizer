@@ -79,8 +79,8 @@ export const SETTINGS_DESC: Record<string, string> = {
   'sandbox.simSpeedMs': '仿真步进的时间间隔（毫秒）',
   'sandbox.foldConstants': '编译期折叠常量表达式',
   'bindings.policy': '绑定策略（auto＝同名兜底；strict＝未录入不兜底）',
-  'agent.backend': '回答你的助手后端',
-  'agent.allowShell': '允许助手执行 shell 命令（穿透开关——默认关）',
+  'agent.backend': '回答你的 AI 服务',
+  'agent.allowShell': '允许 AI 执行终端命令（默认关闭）',
   language: '界面语言（auto＝跟随宿主）',
 };
 
@@ -616,7 +616,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         )}
         {focus === 'all' && st?.agent && (
           <div style={sec} data-testid="set-agent-backends">
-            <div style={{ fontWeight: 600 }}>{t('助手后端')}</div>
+            <div style={{ fontWeight: 600 }}>{t('AI 服务')}</div>
             {st.agent.rows.map((r) => (
               <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <span>

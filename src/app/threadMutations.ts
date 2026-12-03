@@ -107,7 +107,7 @@ export async function deleteCurrentThread(root: string): Promise<ThreadMutationO
   const local = await aiThreadStorage.deleteThread(localThreadId, binding);
   if (!local.ok) {
     const retry = backendDeleted && local.reason === 'persist'
-      ? ` ${t('后端会话已删除；再次确认删除即可重试本地收尾。')}`
+      ? ` ${t('AI 服务里的会话已删除；再次确认删除即可重试本地收尾。')}`
       : '';
     return { ok: false, message: `${localFailure(local.reason)}${retry}` };
   }
