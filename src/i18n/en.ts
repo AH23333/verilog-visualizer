@@ -1826,7 +1826,7 @@ export const EN: Record<string, string> = {
   // ===== R491 §8.4-3：写前审批 diff 预览（fs.writeTextFile 审批卡） =====
   '改动预览（{add} 行新增、{del} 行删除）': 'Change preview ({add} lines added, {del} lines removed)',
   '…另有 {n} 行未显示——展开查看': '… {n} more lines hidden — expand to view',
-  '改动超过预览上限（单侧 200KB），未内嵌 diff——点头前自己开档核对': 'Change exceeds the preview limit (200KB per side); diff not embedded — open the file and verify before approving',
+  '改动超过预览上限（单侧 200KB），未内嵌改动预览——点头前请打开文件核对': 'Change exceeds the preview limit (200KB per side), so no inline preview is shown — open the file and verify before approving',
   '盘上现文读不出，未内嵌改动预览——点头前自己开档核对': 'On-disk content could not be read; change preview not embedded — open the file and verify before approving',
   '目标路径解析失败，未内嵌改动预览——点头前自己开档核对': 'Target path could not be resolved; change preview not embedded — open the file and verify before approving',
   // ===== R497 P0-2（wb34）：审批回执失败脸＋堆叠排队（settledIds/堆叠帽同轮） =====

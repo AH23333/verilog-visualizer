@@ -83,7 +83,7 @@ export function diffOf(ev: ApprovalEvent): DiffPreview | null {
 
 /** 三态旗的诚实注（句子归这颗 t()——宿主⛔ 拼人话，R224／#143 同纪律）。 */
 function diffNoteOf(diff: DiffPreview): string {
-  if (diff.kind === 'capped') return t('改动超过预览上限（单侧 200KB），未内嵌 diff——点头前自己开档核对');
+  if (diff.kind === 'capped') return t('改动超过预览上限（单侧 200KB），未内嵌改动预览——点头前请打开文件核对');
   if (diff.kind === 'unreadable') return t('盘上现文读不出，未内嵌改动预览——点头前自己开档核对');
   if (diff.kind === 'unavailable') return t('目标路径解析失败，未内嵌改动预览——点头前自己开档核对');
   return '';
