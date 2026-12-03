@@ -1195,6 +1195,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .vv-bp-filter-sev .codicon { font-size: 13px; }
 .vv-bp-filter-sev:hover { background: var(--ide-list-hover); }
 .vv-bp-filter-sev-on { color: var(--ide-chrome-fg); background: var(--ide-list-active); }
+.vv-bp-filter-sev:disabled, .vv-bp-filter-sev-zero { opacity: 0.45; cursor: default; background: transparent; }
+.vv-bp-filter-sev:disabled:hover, .vv-bp-filter-sev-zero:hover { background: transparent; }
 .vv-bp-group { list-style: none; }
 .vv-bp-group-head {
   display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; padding: 0 4px;
