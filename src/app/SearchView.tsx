@@ -329,7 +329,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         <p className="ide-search-note" data-workbench-search-hint>{t('输入关键词后回车，在工程里搜。')}</p>
       )}
       {session.busy && (
-        <p className="ide-search-note">
+        <p className="ide-search-note" role="status" aria-live="polite">
           {t('搜索中…')}
           <button type="button" data-workbench-search-abandon className="ide-search-toggle" style={{ marginLeft: 8 }}
             title={t('放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）')} aria-label={t('放弃搜索')}
@@ -337,7 +337,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         </p>
       )}
       {session.error && (
-        <p className="ide-op-error" data-workbench-search-error>{t('搜索没能跑起来：{msg}', { msg: session.error })}</p>
+        <p className="ide-op-error" data-workbench-search-error role="alert">{t('搜索没能跑起来：{msg}', { msg: session.error })}</p>
       )}
       {/* E12（19 号档·fs 事件链批）：外部改盘后旧回包是旧盘面的照片——点击跳陈旧行号/死档
           还挂清单。⛔ 偷偷清结果（用户的工作上下文照留）：抬旗照实说＋一键重搜（VS Code
@@ -353,11 +353,11 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         </p>
       )}
       {session.replaceNote && (
-        <p className="ide-search-note" data-workbench-replace-note>{session.replaceNote}</p>
+        <p className="ide-search-note" data-workbench-replace-note role="status" aria-live="polite">{session.replaceNote}</p>
       )}
       {!session.busy && !session.error && session.receipt && (
         <>
-          <p className="ide-search-note" data-workbench-search-summary>
+          <p className="ide-search-note" data-workbench-search-summary role="status" aria-live="polite">
             {session.receipt.matchCount === 0
               ? t('工程里没有命中。')
               : t('{n} 处命中 · {m} 个文件', { n: session.receipt.matchCount, m: session.receipt.results.length })}
