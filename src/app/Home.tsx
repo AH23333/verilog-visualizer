@@ -271,7 +271,7 @@ export default function Home() {
               <button className="wrow" data-home-new-doc onClick={createDoc} disabled={busy}>
                 <span className="codicon codicon-new-file" aria-hidden="true" />{t('新建电路文档')}
               </button>
-              {err && <p className="d" data-home-new-doc-note>{t('新建文档失败：{msg}', { msg: err })}</p>}
+              {err && <p className="d" data-home-new-doc-note role="alert">{t('新建文档失败：{msg}', { msg: err })}</p>}
               {rootPath && (
                 <button className="wrow" data-home-reopen-root
                   onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen).catch(reportOpenFailure)}>
@@ -291,14 +291,14 @@ export default function Home() {
                 </button>
               )}
               {initLine && <p className="d" data-home-init-note>{initLine}</p>}
-              {initErr && <p className="d" data-home-init-note>{t('初始化工程失败：{msg}', { msg: initErr })}</p>}
+              {initErr && <p className="d" data-home-init-note role="alert">{t('初始化工程失败：{msg}', { msg: initErr })}</p>}
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
                 <button className="wrow" data-home-reveal-dir onClick={revealProjectDir} disabled={revealDirBusy}>
                   <span className="codicon codicon-folder-opened" aria-hidden="true" />{t('在文件管理器里打开工程文件夹')}
                 </button>
               )}
-              {revealDirErr && <p className="d" data-home-reveal-note>{t('打开文件夹失败：{msg}', { msg: revealDirErr })}</p>}
+              {revealDirErr && <p className="d" data-home-reveal-note role="alert">{t('打开文件夹失败：{msg}', { msg: revealDirErr })}</p>}
             </section>
           )}
           {/* W3／R411·MAP#8：示例画廊（桌面此前查无进路）。清单主人＝`shared/examples.ts`——
@@ -316,7 +316,7 @@ export default function Home() {
               </button>
             ))}
             {exampleLine && <p className="d" data-home-examples-note>{exampleLine}</p>}
-            {exampleErr && <p className="d" data-home-examples-note>{t('示例电路加载失败：{msg}', { msg: exampleErr })}</p>}
+            {exampleErr && <p className="d" data-home-examples-note role="alert">{t('示例电路加载失败：{msg}', { msg: exampleErr })}</p>}
           </section>
           )}
           {/* ：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
