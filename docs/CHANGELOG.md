@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ff] — 2026-12-03
+
+- **settingsSearch 空滤键跟上「当前值里」**：面板空滤句早已改成「当前值里没有匹配…」，settingsSearch 的键在册断言还钉旧键，单跑即红。改到现行键，17 tests 复绿。
+
+---
+
 ## [R667fe] — 2026-12-03
 
 - **设置面板读/写错误收口 errorText**：SettingsPanel 读 provenance 失败与逐键写回被拒仍裸 String(message)；改走 errorText(e, 200)，两处现有「设置读不成：{msg}」「被拒：{msg}」句式不动。新增 settingsPanelErrorTextR667fe。
