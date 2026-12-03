@@ -1930,6 +1930,18 @@ export default function IdeShell() {
       pushClosed({ id: p.id, params: p.params as Record<string, unknown> | undefined, title: p.title ?? undefined });
       mruRemove(p.id);   // B10：死链⛔ 留 MRU 栈
       clearPreview(p.id);   // B32：预览格被关（中键/右键/换档）＝旗标随格走，⛔ 死旗留台账
+      // R667s：鼠标关活动源码格后焦点落 body（关格链只记账不回焦）——下一拍把焦还给
+      // 剩余活动源码格；⛔ 抢用户刚移走的焦点（只收 body/断链）。
+      window.setTimeout(() => {
+        const ae = document.activeElement;
+        const lost = !ae || ae === document.body || ae === document.documentElement || !ae.isConnected;
+        if (!lost) return;
+        const active = api.activePanel;
+        if (!active || !active.id.startsWith('src:')) return;
+        setActiveSourcePanel(active.id);
+        const path = (active.params as { path?: string } | undefined)?.path;
+        focusActiveEditor(path);
+      }, 0);
     });
     return () => ev.dispose();
   }, [api]);

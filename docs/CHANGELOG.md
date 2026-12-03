@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667s] — 2026-12-03
+
+- **c41 关活动源码格后焦点回位**：
+  - **定罪**：`onDidRemovePanel` 只做已关格栈/MRU/预览旗三账；鼠标点活动 tab 关闭钮后 `activeElement=BODY`，即便还剩另一颗源码格——键盘输入无处可去。VS Code 关活动编辑器后焦点落剩余活动编辑器。
+  - **修形**：关格下一拍检查焦点是否落 body/断链；是则取 `api.activePanel` 的 src 格，`setActiveSourcePanel` 后按 path `focusActiveEditor`。⛔ 抢用户刚移走的焦点（只收 body/断链）。
+- 验证（定向，⛔ 全量）：新册 `closeTabFocusR667s` 1/1＋`editorHistory`/`ideShell` 共 **3 册 157/157** 绿，`tsc --noEmit` 0。桌面真臂：`counter.v`＋`examples/example_counter4.v` 双源码格，关活动 `example_counter4.v` 后 `counter.v` 转活动、`activeElement=DIV.native-edit-context`、光标行 10（修前 BODY）；再关 `counter.v` 回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667s-1-after-close,r667s-2-after-close-fixed,r667s-3-restored}.png`、`.tmpbuild/c41-progress.md`。
+
+---
+
 ## [R667r] — 2026-12-03
 
 - **c40 大纲行 Roving tabindex：一张清单只占一个 Tab 停靠点**：
