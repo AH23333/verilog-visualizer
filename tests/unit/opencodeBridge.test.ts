@@ -16,7 +16,7 @@ import type { AddressInfo } from 'node:net';
 import {
   makeTranslator, summarizeToolInput, parseListening, resolveOpencodeBin, buildOpencodeConfig, tagSession,
   parseModelId, resolveModel, pickRevertUserMessage, pickResumeSession, activeOcMessages, countUserMessages,
-  parseProviderRoster, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
+  parseProviderRoster, rosterFetchErrorText, isModelErrorName, isModelErrorShape, formatContextBlock, CONTEXT_BLOCK_CAP, isProgressEvent,
   rejectPendingPermissions, redactSecrets, shouldForward, abortTargetsActiveRun, ABORT_TERMINAL_TIMEOUT_MS,
   pickPrepareSession, normalizeOcDirectory, ocSessionMatchesDirectory,
   ocEventSessionId, ocEventBelongsToSession, promptMatchesPreparedRun,
@@ -783,6 +783,20 @@ describe('parseProviderRoster（块④：模型名册现读）', () => {
       default: {}, connected: [],
     });
     expect(r.models).toEqual([{ id: 'p1/m1', label: 'P1 / m1', connected: false, isDefault: false }]);
+  });
+});
+
+describe('rosterFetchErrorText（R667ck：名册现读失败去黑话）', () => {
+  it('传输层常见故障给一句人话；HTTP 保留状态码给排查', () => {
+    expect(rosterFetchErrorText(new Error('fetch failed'))).toBe('AI 服务没有响应');
+    expect(rosterFetchErrorText(new Error('connect ECONNREFUSED 127.0.0.1:4096'))).toBe('AI 服务没有响应');
+    expect(rosterFetchErrorText(new Error('The operation was aborted due to timeout'))).toBe('AI 服务没有响应');
+    expect(rosterFetchErrorText(new Error('HTTP 503: gateway down'))).toBe('AI 服务返回错误（HTTP 503）');
+  });
+
+  it('认不出的原句保留；空错误兜底「未知原因」', () => {
+    expect(rosterFetchErrorText(new Error('something odd'))).toBe('something odd');
+    expect(rosterFetchErrorText('')).toBe('未知原因');
   });
 });
 

@@ -118,6 +118,7 @@ export const DEFAULT_MODEL: string;
 export function parseModelId(s: string): { providerID: string; modelID: string } | null;
 export function resolveModel(opts?: { env?: NodeJS.ProcessEnv; argvModel?: string; cmdModel?: string }): { providerID: string; modelID: string } | null;
 /** 模型名册解析（块④）：GET /provider 回包 → 平铺名册（已接/server默认靠前、id 字典序稳定）；形状不认＝error。 */
+export function rosterFetchErrorText(e: unknown): string;
 export function parseProviderRoster(json: unknown): { models: OcModelOption[]; error: string | null };
 /** 模型族错误判定（块④）：session.error 的 name 属 Provider/Model 族 ⇒ 前端出「一键换回默认」出路钮。 */
 export function isModelErrorName(name: string): boolean;

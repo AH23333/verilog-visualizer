@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ck] — 2026-12-03
+
+- **c111 名册现读失败把 `GET /provider 失败：fetch failed` 端给用户**：模型菜单/配置页的「名册现读失败：{msg}」会带出传输层黑话。sidecar 新增 `rosterFetchErrorText`：连接拒绝/超时/断连→「AI 服务没有响应」；HTTP 错误→「AI 服务返回错误（HTTP N）」；认不出的原句保留，空错误→「未知原因」。`GET /provider 失败` 前缀退役。
+- 验证（定向）：`opencodeBridge` 131/131（含新增 2 条名册错误文案），`tsc --noEmit` 0。
+
+---
+
 ## [R667cj] — 2026-12-03
 
 - **c110 无消息错误帧端英文 `agent error`**：流内 error 帧缺 `message` 时，两脸共用兜底句直接落 `⚠ agent error`。改为「⚠ AI 助手遇到错误，请重试。」，英文表同步；`chatPanelDormant` 兜底钉反转。

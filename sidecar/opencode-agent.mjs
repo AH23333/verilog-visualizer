@@ -736,6 +736,18 @@ export function resolveModel({ env = process.env, argvModel = '', cmdModel = '' 
   return parseModelId(String(cmdModel).trim() || String(env.VV_OPENCODE_MODEL ?? '').trim() || String(argvModel).trim() || DEFAULT_MODEL);
 }
 
+/** 名册现读失败的上屏句：`GET /provider`／`fetch failed` 是传输层黑话，⛔ 直接塞进「名册现读失败」。
+ *  认得出的故障给一句人话，认不出的保留原句（还能查）。 */
+export function rosterFetchErrorText(e) {
+  const msg = String((e && e.message) || e || '');
+  const http = /HTTP\s+(\d{3})/.exec(msg);
+  if (http) return `AI 服务返回错误（HTTP ${http[1]}）`;
+  if (/fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|timed out|timeout|aborted/i.test(msg)) {
+    return 'AI 服务没有响应';
+  }
+  return msg || '未知原因';
+}
+
 /**
  * 模型名册解析（纯函数，块④）：GET /provider 的回包 → 面板 datalist 的平铺名册。
  * 为什么是 server 现读而不是仓里钉一份：zen 免费档名册会漂移，硬编码名册＝今天的名册明天的谎
@@ -1765,7 +1777,7 @@ async function main() {
     if (!pr.ok) throw new Error(`HTTP ${pr.status}: ${(await pr.text()).slice(0, 200)}`);
     roster = parseProviderRoster(await pr.json());
   } catch (e) {
-    roster = { models: [], error: redact(`GET /provider 失败：${e.message ?? e}`) };
+    roster = { models: [], error: redact(rosterFetchErrorText(e)) };
   }
 
   emit(tagSession({
