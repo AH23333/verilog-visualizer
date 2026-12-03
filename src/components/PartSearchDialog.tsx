@@ -72,6 +72,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
           <input
             ref={inputRef}
             data-part-search-input
+            aria-label={t('搜索部件')}
             value={query}
             onChange={(e) => { setQuery(e.target.value); setEntered((n) => n + 1); }}
             onKeyDown={(e) => {
