@@ -287,7 +287,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 className={'vv-bp-filter-sev' + (view.showErrors && counts.errors > 0 ? ' vv-bp-filter-sev-on' : '') + (counts.errors === 0 ? ' vv-bp-filter-sev-zero' : '')}
                 data-workbench-problems-filter-errors
                 title={counts.errors === 0 ? t('错误：0') : t('错误：{n}（点击切换显隐）', { n: counts.errors })}
-                aria-pressed={view.showErrors}
+                aria-pressed={counts.errors > 0 && view.showErrors}
                 disabled={counts.errors === 0}
                 onClick={() => toggleProblemsSeverity('error')}>
                 <span className="codicon codicon-error" />{counts.errors}
@@ -296,7 +296,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 className={'vv-bp-filter-sev' + (view.showWarnings && counts.warnings > 0 ? ' vv-bp-filter-sev-on' : '') + (counts.warnings === 0 ? ' vv-bp-filter-sev-zero' : '')}
                 data-workbench-problems-filter-warnings
                 title={counts.warnings === 0 ? t('警告：0') : t('警告：{n}（点击切换显隐）', { n: counts.warnings })}
-                aria-pressed={view.showWarnings}
+                aria-pressed={counts.warnings > 0 && view.showWarnings}
                 disabled={counts.warnings === 0}
                 onClick={() => toggleProblemsSeverity('warning')}>
                 <span className="codicon codicon-warning" />{counts.warnings}

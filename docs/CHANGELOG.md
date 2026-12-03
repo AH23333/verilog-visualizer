@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bf] — 2026-12-03
+
+- **c80 问题零计数不谎报「已按下」**：c71 把零计数钮做灰、禁用，但 `aria-pressed` 仍跟随旧筛选状态为 `true`；读屏会念「已按下」一颗根本点不动的钮。改为只在计数 > 0 且筛选开启时才报按下；零计数三面一致（灰、禁用、未按下）。
+- 验证（定向，⛔ 全量）：`problemsZeroBadgeR667aw` 1/1、`problemsZeroAriaR667bf` 1/1 绿，`tsc --noEmit` 0。桌面：错误/警告两钮 `aria-pressed=false`、`disabled=true`、title 仍为「错误：0」「警告：0」。
+- 字据：`.tmpbuild/r667bf-0-zero-aria.png`、`.tmpbuild/c80-progress.md`。
+
+---
+
 ## [R667be] — 2026-12-03
 
 - **c79 快速打开可读可循**：候选清单的无障碍名由 cmdk 默认英文 `Suggestions` 改为「候选结果」；弹层底部补一行键位提示「↑↓ 选择 · Enter 打开 · Esc 关闭」，首次使用不用猜键盘怎么走。英文词条同步。
