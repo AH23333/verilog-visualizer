@@ -334,7 +334,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
               alignItems: 'center', justifyContent: 'center', gap: 6,
               fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', textAlign: 'center', padding: 20 }}>
-              <span data-testid="expand-fail">{failMsg.includes(t('渲染失败')) ? failMsg : t('内部电路渲染失败：{msg}', { msg: failMsg })}</span>
+              <span data-testid="expand-fail" role="alert">{failMsg.includes(t('渲染失败')) ? failMsg : t('内部电路渲染失败：{msg}', { msg: failMsg })}</span>
               <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
                 {t('电路数据可能已损坏；可尝试重新放置该部件。')}
               </span>
