@@ -410,7 +410,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
       {tab === 'problems' ? (
         <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-problems">
           {err && (
-            <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：{msg}', { msg: err })}</p>
+            <p className="vv-bp-error" data-workbench-panel-error role="alert">{t('诊断留档读不出：{msg}', { msg: err })}</p>
           )}
           {allRows.length === 0 ? (
             err ? null : (
@@ -479,7 +479,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           hidden={tab !== 'output'}
           onScroll={(e) => { followTailRef.current = isAtTail(e.currentTarget); }}>
           {err && outChannel === 'compile' ? (
-            <p className="vv-bp-error" data-workbench-panel-error>{t('诊断留档读不出：{msg}', { msg: err })}</p>
+            <p className="vv-bp-error" data-workbench-panel-error role="alert">{t('诊断留档读不出：{msg}', { msg: err })}</p>
           ) : (outChannel === 'compile' ? !!snap?.log : outLogShown !== '') ? (
             /* B23：查找切片渲染（hit 段挂 mark＋活动命中锚——滚动定位 effect 认锚；⛔ innerHTML——日志
                 是外来文本，切片成 React 元素＝注入面零）。B62：pre 三路共用（outLogShown 已分路）。 */
