@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lg] — 2026-12-03
+
+- **通知铃铛补管辖域**：状态栏铃铛只有 aria-expanded，开出的通知中心对话框无 id、铃铛也无 aria-controls，辅助技术只知「展开了」不知展开的是哪块。面板补稳定 id，铃铛开盖时 aria-controls 指向它（关盖不指向）。新增 noticeBellControlsR667lg。
+
+---
+
 ## [R667lf] — 2026-12-03
 
 - **沙盒文件行把多选进可访问树**：Ctrl 点选只把底色改灰，屏幕阅读器仍只报「打开文件」，多选不可知。文件行补 aria-pressed 跟 selectedIds，选中态与激活态（aria-current）分读。新增 sandboxTreeSelectedR667lf。
