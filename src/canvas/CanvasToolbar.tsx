@@ -121,7 +121,7 @@ export default function CanvasToolbar({
               color: 'var(--vscode-button-foreground, #fff)',
               fontSize: 'var(--fs-sm)', fontWeight: 600,
             }}
-          ><RefreshCw size={13} /> {t('重新编译')}</button>
+          ><RefreshCw aria-hidden="true" size={13} /> {t('重新编译')}</button>
           {sourceName && (
             <span
               data-testid="source-name"
@@ -150,7 +150,7 @@ export default function CanvasToolbar({
           color: simPaused ? 'var(--vscode-button-foreground, #fff)' : 'var(--vscode-button-secondaryForeground, var(--text))',
           fontWeight: 600, fontSize: 'var(--fs-sm)',
         }}
-      >{simPaused ? <><Play size={13} /> {t('运行')}</> : <><Pause size={13} /> {t('暂停')}</>}</button>
+      >{simPaused ? <><Play aria-hidden="true" size={13} /> {t('运行')}</> : <><Pause aria-hidden="true" size={13} /> {t('暂停')}</>}</button>
       <button
         onClick={onStepOnce}
         disabled={!simPaused}
@@ -166,7 +166,7 @@ export default function CanvasToolbar({
           fontSize: 'var(--fs-xs)', fontWeight: 600,
           opacity: simPaused ? 1 : 0.4,
         }}
-      ><StepForward size={13} /> {t('单步')}</button>
+      ><StepForward aria-hidden="true" size={13} /> {t('单步')}</button>
       {simPaused && debugTick > 0 && (
         <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--accent)', fontWeight: 600, padding: '0 4px' }}>
           tick={debugTick}
@@ -200,7 +200,7 @@ export default function CanvasToolbar({
           background: waveOpen ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
           color: waveOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
         }}
-      ><AudioWaveform size={13} /> {t('波形')}</button>
+      ><AudioWaveform aria-hidden="true" size={13} /> {t('波形')}</button>
       <button
         onClick={onToggleInputs}
         data-testid="io-panel-toggle"
@@ -214,7 +214,7 @@ export default function CanvasToolbar({
           background: inputsOpen ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
           color: inputsOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
         }}
-      ><SlidersHorizontal size={13} /> {t('输入')}</button>
+      ><SlidersHorizontal aria-hidden="true" size={13} /> {t('输入')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       <button
         onClick={onCopyToSandbox}
@@ -227,7 +227,7 @@ export default function CanvasToolbar({
           borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)',
           background: 'var(--surface)', color: 'var(--text)',
         }}
-      ><Copy size={13} /> {t('复制到沙盒')}</button>
+      ><Copy aria-hidden="true" size={13} /> {t('复制到沙盒')}</button>
       <div ref={exportBoxRef} style={{ position: 'relative' }}>
         <button
           ref={exportButtonRef}
@@ -244,7 +244,7 @@ export default function CanvasToolbar({
             borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)',
             background: 'var(--surface)', color: 'var(--text)',
           }}
-        ><Download size={13} /> {t('导出')} <ChevronDown size={12} /></button>
+        ><Download aria-hidden="true" size={13} /> {t('导出')} <ChevronDown aria-hidden="true" size={12} /></button>
         {exportOpen && exportPos && createPortal(
           <div ref={exportMenuRef} id="vv-canvas-export-menu" role="menu" aria-label={t('导出当前电路')}
             onKeyDown={(e) => {

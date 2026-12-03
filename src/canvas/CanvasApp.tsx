@@ -602,10 +602,10 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             style={{ color: 'var(--text-secondary)', background: 'var(--canvas-bg)' }}>
             <div style={{ opacity: 0.15, display: 'flex' }}>
               {compiling
-                ? <Cpu size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />
+                ? <Cpu aria-hidden="true" size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />
                 : errorCount
-                  ? <TriangleAlert size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />
-                  : <Files size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
+                  ? <TriangleAlert aria-hidden="true" size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />
+                  : <Files aria-hidden="true" size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
             </div>
             <div className="text-base font-medium" style={{ color: 'var(--text)' }}>
               {compiling ? t('正在编译…（暂显上一份电路）') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
@@ -671,7 +671,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             className="border-0 cursor-pointer p-0.5 rounded hover:opacity-80"
             style={{ background: 'transparent', color: 'var(--accent)', display: 'inline-flex' }}
             title={t('返回顶层模块')}
-          ><ArrowLeft size={14} /></button>
+          ><ArrowLeft aria-hidden="true" size={14} /></button>
           <button
             onClick={() => setViewPath([])}
             className="border-0 cursor-pointer px-1 py-0.5 rounded hover:opacity-80"
