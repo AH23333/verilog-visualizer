@@ -204,7 +204,8 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
 
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
-          <span style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
+          <span role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
+            style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
             {err || t('条件串按 {inBits} / {outBits} 位对齐；同一源状态里输入条件相同的两条转移只有一条会生效', { inBits, outBits })}
           </span>
           <button data-fsm-cancel="" onClick={onClose}
