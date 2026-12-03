@@ -1026,7 +1026,7 @@ export const EN: Record<string, string> = {
   // R200／#116：工程 `.vv/api.json` 在桌面也真被读了，角标要说得出它动没动（三档下落⛔ 糊成一句）。
   // R434／#204：三态的第三态＝那份档在盘上而读不动（权限／占用／它是颗目录）。角标⛔ 把它念成"没那份档"
   // 也⛔ 念成"没改动生效字段"——两种都在替用户把他写给 agent 的防线抹掉；事实串（哪颗档＋哪一发错）由回包交，句子在这张表里。
-  '工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）': 'failed to read the tool-range file — running on the default range (project narrowing NOT in effect)',
+  '工具范围读取失败：本次按默认范围运行（工程里的设置未生效）': 'failed to read the tool-range file — running on the default range (project settings NOT in effect)',
   '授权设置读取失败：本次按默认策略运行（工程里的授权未生效）': 'failed to read the grants file — running on the default policy (project grants NOT in effect)',
   // R200／#117：账本写不进去的那颗数上屏（原因住在 status.audit.lastError，角标只报数——一行小字⛔ 塞得下一句话）。
   // R200／#115：面板抬头与每行前缀改吃宿主真值——那颗"AI 助手"此前恒定，而两壳只能跑 mock 罐头。
@@ -1056,7 +1056,7 @@ export const EN: Record<string, string> = {
   '类型不对': 'wrong type',
   '超出可用范围': 'outside the available range',
   '不在名单里': 'not in the allowed list',
-  '没这颗键（拼错？）': 'no such key (typo?)',
+  '当前版本没有这个设置项': 'this version has no such setting',
   '工程那份文件': "the project's file",
   'VS Code 设置（含用户级）': 'VS Code settings (including user-level)',
   '还没有工程配置文件，当前都是默认值': 'no project config file yet — everything is at its default',
@@ -1071,7 +1071,7 @@ export const EN: Record<string, string> = {
   '白名单在生效': 'allowlist is in effect',
   '白名单没在生效': 'allowlist not in effect',
   '绑了这些调用方': 'bound callers',
-  '工程收窄': 'Project narrowing',
+  '工程工具范围': 'Project tool scope',
   // R200／#140：文档通道被工程关掉那张脸（策略拒⛔ 同"写失败"——画布上那份还在，⛔ 被盖回磁盘真值）
   '这份工程关掉了文档通道（`.vv/api.json` 里的 `surfacesGlobal.doc`）——这一版没能写进文件，你画的还在画布上。': 'This project closed the document channel (`surfacesGlobal.doc` in `.vv/api.json`) — this version was not written to the file, and your drawing is still on the canvas.',
   '这次保存被宿主拒了：': 'The host refused this save: ',
@@ -1920,19 +1920,20 @@ export const EN: Record<string, string> = {
   '授权档案在场': 'grants file present',
   '还没有授权档案': 'no grants file yet',
 
-  '这颗改过默认值——⤺ 可恢复': 'This value differs from the default — ⤺ restores it',  '有 {n} 项配置未生效': '{n} config entrie(s) not in effect',
-  '没有未生效的配置项': 'no ineffective config entries',
+  '这颗改过默认值——⤺ 可恢复': 'This value differs from the default — ⤺ restores it',
+  '本机设置对所有工程生效；工程设置里写了同一项时，以工程设置为准。': 'Your local settings apply to every project; when the project settings define the same item, the project value wins.',  '有 {n} 项设置未生效': '{n} setting(s) not in effect',
+  '没有未生效的设置': 'no settings are being ignored',
   '「{v}」这个语言暂不支持：本屏仍按原语言显示': '"{v}" is not supported yet — this screen keeps the previous language',
   '审计日志目录就绪': 'audit log directory ready',
   '审计日志目录不存在': 'audit log directory missing',
   '审计日志丢失 {n} 行': 'audit log lost {n} lines',
   '待写入 {n} 条': '{n} pending write',
-  '配置文件读不出（按默认运行）': 'config file unreadable (running on defaults)',
-  '配置文件在场': 'config file present',
-  '还没有配置文件': 'no config file yet',
-  '改过受控字段': 'controlled fields changed',
-  '没改过受控字段': 'controlled fields untouched',
-  '配置有 {n} 项不识别': 'config has {n} unrecognized entries',
+  '工程配置文件读不出（按默认运行）': 'project config file unreadable (running on defaults)',
+  '工程配置文件在场': 'project config file present',
+  '还没有工程配置文件': 'no project config file yet',
+  '调整过工具范围': 'tool scope adjusted',
+  '没有调整过工具范围': 'tool scope untouched',
+  '有 {n} 项设置无法识别': 'has {n} unrecognized setting(s)',
   '已按工程配置关闭：{list}': 'closed per project config: {list}',
   '运行状态还没读到': 'runtime status not read yet',
   '改动即时保存到 .vscode/settings.json。': 'Changes save to .vscode/settings.json immediately.',

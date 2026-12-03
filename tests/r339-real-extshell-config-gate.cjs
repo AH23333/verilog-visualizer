@@ -16,7 +16,7 @@
  *       vscode-webview 外壳 iframe 出现（面板 autoOpen＝AH233.verilog-visualizer-vscode 真激活）
  *   [2] SPA 在场：外壳上下文里探到 button[data-testid="settings-entry"]（#root 在・title「Verilog Visualizer」）
  *   [3] 点 ⚙ → [data-testid="settings-panel"] 开 → 「出处：VS Code 设置（含用户级）」上屏（sourceKind host-settings）
- *   [4] 主证：「有 1 颗没认」＋「sandbox.gridSise」＋「没这颗键（拼错？）」（why=unknown 上屏）＋
+ *   [4] 主证：「有 1 颗没认」＋「sandbox.gridSise」＋「当前版本没有这个设置项」（why=unknown 上屏）＋
  *       gridSize 行值 16（⛔ 8——拼错那颗⛔ 折进去）＋languagezh-CN（VV_WRITEABLE 免检、⛔ 进没认）
  *   [5] 净场收尾：面板截图存证人目录（PNG 魔数当场验）＋证人 .vscode/settings.json 逐字节未动＋
  *       杀树后盘上零 Verilog Visualizer 残留
@@ -255,16 +255,16 @@ async function main() {
       ok3 ? `面板 ${panelTxt.length} 字・出处行在场`
         : `panelTxt=${panelTxt ? panelTxt.length + ' 字但缺那两截' : '（没开）'}——${panelTxt ? JSON.stringify(panelTxt.slice(0, 160)) : ''}`);
 
-    // ── [4] 主证：拼错的键带 unknown 上屏（有 1 颗没认・sandbox.gridSise・没这颗键（拼错？）・gridSize 行 16 ⛔8・language 免检）
+    // ── [4] 主证：拼错的键带 unknown 上屏（有 1 颗没认・sandbox.gridSise・当前版本没有这个设置项・gridSize 行 16 ⛔8・language 免检）
     const ok4 = !!(ok3
       && panelTxt.includes('有 1 颗没认')
       && panelTxt.includes('sandbox.gridSise')
-      && panelTxt.includes('没这颗键（拼错？）')
+      && panelTxt.includes('当前版本没有这个设置项')
       && panelTxt.includes('sandbox.gridSize16')
       && panelTxt.includes('languagezh-CN'));
-    step(4, ok4, '主证：「有 1 颗没认」＋「sandbox.gridSise」＋「没这颗键（拼错？）」上屏・gridSize 行值 16（⛔ 8）・language zh-CN（VV_WRITEABLE 免检、⛔ 进没认）',
+    step(4, ok4, '主证：「有 1 颗没认」＋「sandbox.gridSise」＋「当前版本没有这个设置项」上屏・gridSize 行值 16（⛔ 8）・language zh-CN（VV_WRITEABLE 免检、⛔ 进没认）',
       ok4 ? `拼错键带 why=unknown 上屏・折值行 sandbox.gridSize=16＝默认回落（证人档里那颗 8 ⛔ 折进去）`
-        : `缺的截：有1颗=${panelTxt.includes('有 1 颗没认')}・gridSise=${panelTxt.includes('sandbox.gridSise')}・why=${panelTxt.includes('没这颗键（拼错？）')}・gridSize16=${panelTxt.includes('sandbox.gridSize16')}・lang=${panelTxt.includes('languagezh-CN')}——面板前 240 字：${JSON.stringify(panelTxt.slice(0, 240))}`);
+        : `缺的截：有1颗=${panelTxt.includes('有 1 颗没认')}・gridSise=${panelTxt.includes('sandbox.gridSise')}・why=${panelTxt.includes('当前版本没有这个设置项')}・gridSize16=${panelTxt.includes('sandbox.gridSize16')}・lang=${panelTxt.includes('languagezh-CN')}——面板前 240 字：${JSON.stringify(panelTxt.slice(0, 240))}`);
 
     // ── [5] 净场收尾：切到面板页截图存证＋settings.json 逐字节未动＋杀树后零残留
     let shotBytes = 0;

@@ -7,6 +7,17 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bo] — 2026-12-03
+
+- **c89 设置底部术语说人话**：底部原本念「工程收窄」「改过受控字段 / 没改过受控字段」「有 N 项配置未生效」「没这颗键（拼错？）」「配置有 N 项不识别」「本机设置跨工程生效；工程 settings.json 写了同一颗时以工程值为准」，全是内部策略词与开发者口径。
+- `SettingsPanel.tsx` 统一：未知键→「当前版本没有这个设置项」；忽略标题→「有 {n} 项设置未生效 / 没有未生效的设置」；底部→「本机设置对所有工程生效；工程设置里写了同一项时，以工程设置为准。」；覆盖段→「工程工具范围 / 工程配置文件… / 调整过、没有调整过工具范围 / 工程里的设置未生效 / 有 {n} 项设置无法识别」。
+- `statusDock.ts`、`i18n/index.ts`、`i18n/en.ts` 同步词条（含底部整句英文）；测试新增 `settingsBottomCopyR667bo` 3/3，同步 `settingsWindowCopyR667ao` 与两道真机闸。
+- 验证（定向，⛔ 全量）：`settingsBottomCopyR667bo` 3/3、`settingsWindowCopyR667ao` 2/2、`settingsValueOnceR667bn` 2/2 绿，`tsc --noEmit` 0。桌面：底部实际显示「有 1 项设置未生效 / terminal.enabled / 当前版本没有这个设置项」「工程工具范围 / 还没有工程配置文件 · 没有调整过工具范围」；旧词 `oldNarrow / oldUnknown / oldConfig` 均 false。
+- 欠账：`tests/unit/i18n.test.ts` 仍 1 红，为 12 条历史缺英文项（完全访问、上下文、后端、错误：0、警告：0 等），本批只同步 statusDock 改名键，未新增。
+- 字据：`.tmpbuild/r667bo-0-settings-bottom.png`、`.tmpbuild/c89-progress.md`。
+
+---
+
 ## [R667bn] — 2026-12-03
 
 - **c88 设置行当前值只画一次**：每颗设置行左侧原本无条件画 `<span>{val(v)}</span>`，右侧控件又画一遍——数字行念「16 16」「120000 120000」，枚举行念「metro metro」「1 1」，空文本行还先挂一个「—」再给空输入框。

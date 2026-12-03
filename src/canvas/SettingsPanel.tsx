@@ -50,7 +50,7 @@ export const WHY: Record<string, string> = {
   type: '类型不对',
   range: '超出可用范围',
   enum: '不在名单里',
-  unknown: '没这颗键（拼错？）',
+  unknown: '当前版本没有这个设置项',
 };
 
 export const SOURCE: Record<string, string> = {
@@ -214,7 +214,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
         </div>
         );
       })}
-      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('本机设置跨工程生效；工程 settings.json 写了同一颗时以工程值为准。')}</div>
+      <div style={{ opacity: 0.8, marginTop: 4 }}>{t('本机设置对所有工程生效；工程设置里写了同一项时，以工程设置为准。')}</div>
       {why ? <div data-testid="set-window-why" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
@@ -602,7 +602,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             </div>
             {/* ignored／姿态区＝问题清单/读数（⛔ 藏问题）——只在「全部」档摆；聚焦分类＝用户点名看那组。 */}
             <div style={sec} hidden={focus !== 'all'}>
-              <div style={{ fontWeight: 600 }}>{ignored.length ? t('有 {n} 项配置未生效', { n: ignored.length }) : t('没有未生效的配置项')}</div>
+              <div style={{ fontWeight: 600 }}>{ignored.length ? t('有 {n} 项设置未生效', { n: ignored.length }) : t('没有未生效的设置')}</div>
               {ignored.map((i) => (
                 <div key={i.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <code>{i.key}</code><span>{t(WHY[i.why] ?? i.why)}</span>
@@ -647,11 +647,11 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         )}
         {focus === 'all' && st?.override && (
           <div style={sec}>
-            <div style={{ fontWeight: 600 }}>{t('工程收窄')}</div>
-            <div>{st.override.readError ? t('配置文件读不出（按默认运行）') : st.override.present ? t('配置文件在场') : t('还没有配置文件')} · {st.override.narrowed ? t('改过受控字段') : t('没改过受控字段')}</div>
-            {st.override.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的收窄未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
+            <div style={{ fontWeight: 600 }}>{t('工程工具范围')}</div>
+            <div>{st.override.readError ? t('工程配置文件读不出（按默认运行）') : st.override.present ? t('工程配置文件在场') : t('还没有工程配置文件')} · {st.override.narrowed ? t('调整过工具范围') : t('没有调整过工具范围')}</div>
+            {st.override.readError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的设置未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
             {st.override.closedSurfaces.length ? <div>{t('已按工程配置关闭：{list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
-            {st.override.rejects.length ? <div>{t('配置有 {n} 项不识别', { n: st.override.rejects.length })}</div> : null}
+            {st.override.rejects.length ? <div>{t('有 {n} 项设置无法识别', { n: st.override.rejects.length })}</div> : null}
           </div>
         )}
         {!st && cfg && focus === 'all' && <div style={sec}>{t('运行状态还没读到')}</div>}

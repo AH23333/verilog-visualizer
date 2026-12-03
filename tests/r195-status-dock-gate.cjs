@@ -270,7 +270,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await openPanel(page8);
     const s1 = await panelText(page8);
     const need1 = ['工程那份文件', '.vscode/settings.json', 'agent.backend', 'aider', 'sandbox.gridSize', '20',
-      '有 2 项配置未生效', 'sandbox.simSpeedMs', '超出可用范围', 'sandbox.defaultBits', '不在名单里',
+      '有 2 项设置未生效', 'sandbox.simSpeedMs', '超出可用范围', 'sandbox.defaultBits', '不在名单里',
       '现在答你的是', 'Aider', '本机没找到 claude', '密钥：没填', '审计日志丢失 2 行', '已按工程配置关闭：mcp', '每改一项立即保存'];
     const miss1 = need1.filter((w) => !(s1 || '').includes(w));
     if (s1 && miss1.length === 0) ok('[11] 面板念得出出处＋当前值＋哪颗没认＋为什么', `屏幕 ${s1.length} 字`);
@@ -292,7 +292,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     await UI.boot(page9, CANVAS_URL, { marker: 'button[data-testid="settings-entry"]' });
     await openPanel(page9);
     const s2 = await panelText(page9);
-    if (s2 && s2.includes('还没有工程配置文件') && s2.includes('没有未生效的配置项') && !/有 \d+ 项配置未生效/.test(s2) && s2.includes('（空＝没说）'))
+    if (s2 && s2.includes('还没有工程配置文件') && s2.includes('没有未生效的设置') && !/有 \d+ 项设置未生效/.test(s2) && s2.includes('（空＝没说）'))
       ok('[12] 全默认那档＝说"还没有工程配置文件"＋"0 颗没认"，空串念成"没说"而⛔ 编成 12', JSON.stringify(s2.slice(0, 160)));
     else bad('[12] 默认档被念歪（喊了没认的键／或把空串与默认值冒充成用户的配置）', JSON.stringify((s2 || '').slice(0, 320)));
     await page9.close();

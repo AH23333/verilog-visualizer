@@ -42,7 +42,7 @@ function line(s: ShellStatus | null, failed: boolean): string {
   const parts: string[] = [shell, bridge];
   // R434／#204：第三态单列一颗臂——⛔ 让它落进下面那句"没改动生效字段"（那份档明明写了收窄，
   // 只是这一枪读不动；把它说成"没改动"＝替用户把他的防线抹了）。
-  if (ov?.readError) parts.push(t('配置文件读不出（按默认运行）'));
+  if (ov?.readError) parts.push(t('工程配置文件读不出（按默认运行）'));
   else if (ov?.present) {
     if (ov.narrowed) {
       parts.push(ov.closedSurfaces.length
@@ -51,7 +51,7 @@ function line(s: ShellStatus | null, failed: boolean): string {
     } else {
       parts.push(t('工程配置未改动默认范围'));
     }
-    if (ov.rejects.length) parts.push(t('配置有 {n} 项不识别', { n: ov.rejects.length }));
+    if (ov.rejects.length) parts.push(t('有 {n} 项设置无法识别', { n: ov.rejects.length }));
   }
   // R200／#117：账本写不进去曾经只往 stderr 说话，而发版形态下那颗 stderr⛔ 读者——这里给它一张脸。
   // ⚠ 只在 `lost > 0` 时开口：桌面的 `ready` 在首行账落盘前本就是 false（一枪一行直写、⛔ 缓冲），
