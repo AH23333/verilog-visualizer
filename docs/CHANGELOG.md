@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dk] — 2026-12-03
+
+- **c137 会话列表读取失败仍静默**：`refreshThreads` 没有 `catch`。初次挂载、线程事件推送或切换后读列表失败时，`threadList` 保持旧值，界面没有任何错误；`void refreshThreads()` 还会留下未处理 Promise。
+- `refreshThreads` 包 `try/catch`，失败报「读取会话列表失败：{原因}」，原因截 160 字；`holdNote` 为稳定回调，订阅不会因此重连。
+- 验证（定向）：`i18n` 27/27、`aiPanelMisc` 28/28＝55 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dj] — 2026-12-03
 
 - **c136 切换/新建会话失败时静默吞异常**：`selectThread` 与 `createThread` 只有 `try/finally`，没有 `catch`。`activateThread`、`clear` 或 `refreshThreads` 任一抛错，`threadBusy` 会收，但面板不报任何错，用户只看到「点了没反应」；同时在控制台留下未处理 Promise。

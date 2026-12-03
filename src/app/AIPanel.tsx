@@ -1782,11 +1782,15 @@ export default function AIPanel() {
   const branchBusy = messageBranch.busy;
   const mutationBusy = threadBusy || checkpointBusy || branchBusy;
   const refreshThreads = useCallback(async () => {
-    const next = await aiThreadStorage.listThreads();
-    setThreadList(next);
-    const binding = await aiThreadStorage.getSessionBinding(next.activeId);
-    if (aiThreadStorage.scopeId === next.activeId) setThreadBound(!!binding?.ocSessionId);
-  }, []);
+    try {
+      const next = await aiThreadStorage.listThreads();
+      setThreadList(next);
+      const binding = await aiThreadStorage.getSessionBinding(next.activeId);
+      if (aiThreadStorage.scopeId === next.activeId) setThreadBound(!!binding?.ocSessionId);
+    } catch (error) {
+      holdNote(`⚠ ${t('读取会话列表失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) })}`);
+    }
+  }, [holdNote]);
   useEffect(() => {
     void refreshThreads();
     return subscribeAiThreads(() => { void refreshThreads(); });
