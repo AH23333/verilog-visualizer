@@ -494,7 +494,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             {t('已修改')}
           </button>
           {(query.trim() !== '' || onlyModified || focus !== 'all') && (
-            <span data-testid="settings-search-count" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
+            <span data-testid="settings-search-count" role="status" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
               {t('{n}/{m} 颗', { n: hits.length, m: rows.length })}
             </span>
           )}
