@@ -14,6 +14,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { getHost } from '../lib/host/host';
 import type { SnapshotList } from '../lib/host/host';
+import { errorText } from '../app/errorText';
 
 export interface SnapshotDock {
   open: boolean;
@@ -47,7 +48,7 @@ export function useSnapshots(path: () => string | undefined, opts: SnapshotDockO
   cfg.current = opts;
 
   const pull = useCallback((name: string) => {
-    return getHost().then((h) => h.listSnapshots(name)).then(setData).catch((e) => setErr(String(e)));
+    return getHost().then((h) => h.listSnapshots(name)).then(setData).catch((e) => setErr(errorText(e, 200)));
   }, []);
 
   const openDialog = useCallback(() => {
@@ -66,7 +67,7 @@ export function useSnapshots(path: () => string | undefined, opts: SnapshotDockO
     getHost().then((h) => h.restoreSnapshot(name, seq))
       .then(() => cfg.current.onRestored())
       .then(() => pull(name))
-      .catch((e) => setErr(String(e)))
+      .catch((e) => setErr(errorText(e, 200)))
       .finally(() => setBusySeq(null));
   }, [path, pull]);
 

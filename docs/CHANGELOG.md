@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fh] — 2026-12-03
+
+- **快照坞列版/退回失败收口 errorText**：useSnapshots 两处 setErr(String(e)) 直接把 Error 对象念成「Error: …」；改走 errorText(e, 200)，空错误落「未知原因」。新增 snapshotDockErrorTextR667fh。
+
+---
+
 ## [R667fg] — 2026-12-03
 
 - **沙盒层次树与 DRC 条目键盘可达**：层次树每颗电路行原只有 onClick；补 role=button、tabIndex=0、按名可读名，Enter/空格定位，子电路行带 aria-expanded 且左右箭头展开/收起（展开箭头改装饰性，避免嵌套可聚焦）。DRC 连线条目同样可 Tab 定位。新增 sandboxSidebarKeyboardR667fg。
