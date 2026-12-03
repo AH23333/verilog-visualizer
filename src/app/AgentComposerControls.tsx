@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { t } from '../i18n';
+import { shortForWidth } from './displayFace';
 import type { AgentAttachment } from './useAgentAttachments';
 import { configureOpencodePermission } from './useAgentConnection';
 
@@ -177,7 +178,7 @@ export function AgentComposerControls({
 
   const permissionOptions: MenuOption[] = backend === 'opencode' ? [
     { id: 'default', label: t('默认'), description: t('保留 opencode 与工程配置的权限规则') },
-    { id: 'bypassPermissions', label: t('完全访问（工程内）'), description: t('自动允许本工程内的编辑，其他保护不变') },
+    { id: 'bypassPermissions', label: t('完全访问'), description: t('自动允许本工程内的编辑，其他保护不变') },
   ] : [
     { id: 'default', label: t('默认'), description: t('按 Claude 默认方式询问') },
     { id: 'acceptEdits', label: t('接受编辑'), description: t('自动接受文件编辑') },
@@ -196,6 +197,12 @@ export function AgentComposerControls({
   const modelLabel = backend === 'mock'
     ? t('模型不适用')
     : currentModel?.label ?? (model || (defaultModel ? t('默认 · {model}', { model: defaultModel.label }) : t('默认模型')));
+  // R667at：模型 id 常带 provider 前缀，按钮只有一截宽——上屏只念最后一段并按宽折字，
+  // 完整名仍进 aria/title 与展开后的菜单。
+  const modelFace = (label: string): string => {
+    const tail = label.includes('/') ? label.slice(label.lastIndexOf('/') + 1) : label;
+    return shortForWidth(tail, 12);
+  };
   const modelOptions: MenuOption[] = models.map((m) => ({
     id: m.id,
     label: m.label,
@@ -366,7 +373,7 @@ export function AgentComposerControls({
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canSwitchModel ? 0.65 : 1, cursor: disabled || !canSwitchModel ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} />
-            <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelLabel}</span>
+            <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelFace(modelLabel)}</span>
             {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} />}
           </button>
           {openMenu === 'model' && (
@@ -377,7 +384,7 @@ export function AgentComposerControls({
         <button type="button" data-workbench-ai-manage-models="" disabled={disabled}
           aria-label={t('模型管理')} title={t('模型管理')} onClick={onManageModels}
           style={{ ...actionStyle, flex: '0 0 auto', padding: '1px 6px' }}>
-          <span className="codicon codicon-settings" style={{ fontSize: 12 }} />{t('管理')}
+          <span className="codicon codicon-settings" style={{ fontSize: 12 }} />{t('模型管理')}
         </button>
       </div>
       {openMenu === 'permission' && permissionError && (

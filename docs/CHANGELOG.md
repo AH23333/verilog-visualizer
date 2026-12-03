@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-## [R667as] — 2026-12-03
+## [R667at] — 2026-12-03
+
+- **c68 AI 输入区控制面去长 id**：模型按钮原念 `vv-custom/bailu-2.7-free`，在 111px 里被截成 `vv-custom/ba...`——provider 前缀吃掉全部宽度、模型名看不见。改为只念末段并按宽折字（`bailu-2.7-fr…`），完整名进 `title`/菜单；权限档 `完全访问（工程内）` 收成 `完全访问`（范围留在说明）；「管理」钮改「模型管理」。实测两个触发器 0 溢出，行内三颗全放下。
+- 验证（定向，⛔ 全量）：`aiComposerLabelsR667at` 2/2＋`aiThreadFaceR667ar` 2/2＝**2 册 4/4** 绿，`tsc --noEmit` 0。桌面：`perm=默认`、`model=bailu-2.7-fr…`、`manage=模型管理`，`trigger overflow=[false,false]`。
+- 字据：`.tmpbuild/r667at-0-composer-labels.png`、`.tmpbuild/c68-progress.md`。
+
+---
 
 - **c67 AI 上下文开关人话化**：状态行按钮原念「现场」/「现场·关」，title 又是「现场随行·开」——用户不知道「现场」是什么。按钮改为「上下文」，title 直说「已带上工作上下文：发话时附当前文件/选区/工程树清单。点我关掉。」/「不带工作上下文：发话只送你的话。」
 - 验证（定向，⛔ 全量）：`aiContextToggleCopyR667as` 1/1 绿，`tsc --noEmit` 0。桌面：按钮文本 `上下文`、`aria-pressed=true`、宽 62px；title 为新句。
