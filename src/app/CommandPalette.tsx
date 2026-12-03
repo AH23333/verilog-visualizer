@@ -348,8 +348,8 @@ export default function CommandPalette(props: {
       </Command.List>
       <div className="vv-palette-hint" data-workbench-palette-hint>{t('↑↓ 选择 · Enter 打开 · Esc 关闭')}</div>
       {/* C3：渲染帽截断注（自家「⛔ 静默截断冒充完整」纪律——与走树帽 notice 同尺两行各报各的） */}
-      {truncNote && <div className="vv-palette-notice" data-workbench-palette-truncated>{truncNote}</div>}
-      {props.notice && <div className="vv-palette-notice" data-workbench-quickopen-notice>{props.notice}</div>}
+      {truncNote && <div className="vv-palette-notice" data-workbench-palette-truncated role="status" aria-live="polite">{truncNote}</div>}
+      {props.notice && <div className="vv-palette-notice" data-workbench-quickopen-notice role="status" aria-live="polite">{props.notice}</div>}
     </Command.Dialog>
   );
 }
