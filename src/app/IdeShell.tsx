@@ -24,6 +24,7 @@ import { integrityDirHit, SCAN_DEPTH } from '../../shared/projectScan';   // 深
 import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
+import { errorText } from './errorText';
 import { openProjectWindow, openOutcomeText, registerRootSwapHooks, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策；批次⑮：换根挂钩注册在本壳
 // UI 拉齐批 B45：「打开最近的工程…」快选组装与 verbatim 剥离（⛔ 壳里再拼 basename——Home 同颗）。
 import { recentPickItems, plainPath } from './openRecent';
@@ -1511,7 +1512,7 @@ function SourcePanel(props: IDockviewPanelProps) {
                 note: flashNote,
                 openFile: (p: string) => requestIdeOpen({ kind: 'src', path: p }),
                 onChanged: () => { /* 表改动＝宿主 fsChanged→壳 reload 主人；树缓存不在这层 */ },
-              }).catch((e) => { flashNote(e instanceof Error ? e.message : String(e)); });
+              }).catch((e) => { flashNote(`⚠ ${t('打开部件绑定失败：{msg}', { msg: errorText(e) })}`); });
             }}>
             <span className="codicon codicon-link" />{t('部件绑定')}
           </button>

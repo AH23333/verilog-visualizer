@@ -59,6 +59,7 @@ export const EN: Record<string, string> = {
   '综合网表': 'Netlist',
   '部件绑定': 'Part binding',
   '查看部件绑定': 'View part bindings',
+  '打开部件绑定失败：{msg}': 'Failed to open part bindings: {msg}',
   '输入 / 输出': 'I/O',
 
   // ===== 编译画布（CanvasApp） =====
@@ -819,7 +820,6 @@ export const EN: Record<string, string> = {
   '消息内容不能为空。': 'The message cannot be empty.',
   '当前会话还没有可编辑的 AI 历史。': 'This conversation has no AI history that can be edited yet.',
   '会话分支 15 秒还没完成——仍在等待，当前历史不会提前改动。': 'The conversation branch has not completed after 15 seconds. Still waiting; current history will not change early.',
-  '编辑/重新生成失败': 'Could not edit or regenerate',
   // ===== R512（15 号档甲 F5-F9）：AIPanel 杂项族 =====
   '审批已应答：{title}（{response}）。': 'Approval answered: {title} ({response}).',
   '审批未应答——停止时按拒绝处理（{title}）。': 'Approval unanswered — treated as denied on stop ({title}).',
