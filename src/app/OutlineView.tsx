@@ -88,7 +88,7 @@ export default function OutlineView() {
           aria-label={sortMode === 'name' ? t('排序：名称（点击切回按位置）') : t('排序：位置（点击切到按名称）')}
           aria-pressed={sortMode === 'name'}
           onClick={toggleSort}>
-          <span className="codicon codicon-sort-precedence" />
+          <span className="codicon codicon-sort-precedence" aria-hidden="true" />
           <span>{sortMode === 'name' ? t('名称') : t('位置')}</span>
         </button>
         {/* B50：跟随光标开关（VS Code Outline「Follow Cursor」最小面——开＝高亮跟踪＋自动滚入）。 */}
@@ -98,7 +98,7 @@ export default function OutlineView() {
           aria-label={follow ? t('跟随光标：开（点击关闭）') : t('跟随光标：关（点击开启）')}
           aria-pressed={follow}
           onClick={toggleFollow}>
-          <span className={'codicon ' + (follow ? 'codicon-eye' : 'codicon-eye-closed')} />
+          <span className={'codicon ' + (follow ? 'codicon-eye' : 'codicon-eye-closed')} aria-hidden="true" />
         </button>
       </div>
       <ol className="ide-outline" data-workbench-outline ref={listRef}>
@@ -113,7 +113,7 @@ export default function OutlineView() {
               title={t('第 {line} 行', { line: r.line })}
               onClick={() => { revealInFocus(r.line); }}>
               {/* B48：族图标（function/task 扩族后不再全员 module 脸）。 */}
-              <span className={'codicon ' + (r.kind === 'function' ? 'codicon-symbol-function' : r.kind === 'task' ? 'codicon-symbol-method' : 'codicon-symbol-module')} />
+              <span className={'codicon ' + (r.kind === 'function' ? 'codicon-symbol-function' : r.kind === 'task' ? 'codicon-symbol-method' : 'codicon-symbol-module')} aria-hidden="true" />
               <span className="ide-outline-name">{r.name}</span>
               <span className="ide-outline-line">{r.line}</span>
             </button>

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jc] — 2026-12-03
+
+- **大纲三颗装饰图标隐藏**：大纲视图排序图标、跟随光标眼睛图标、每行族图标都已有可见文字或 aria-label，图标本身不应入读屏。逐颗补 aria-hidden=true。新增 outlineIconsR667jc。
+
+---
+
 ## [R667jb] — 2026-12-03
 
 - **状态栏问题计数图标隐藏**：状态栏问题按钮里错误/警告两颗 codicon 未被隐藏，按钮 aria-label 已给出「N 错误 N 警告」，图标只是装饰。补 aria-hidden=true。新增 statusProblemsIconsR667jb。
