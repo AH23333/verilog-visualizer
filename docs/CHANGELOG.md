@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667gd] — 2026-12-03
+
+- **部件删除键补键盘与部件名**：部件列表尾部 × 是 span onClick，键盘用户删不了，屏读只报「×」。改真按钮，补「删除部件「名称」」可读名，二次确认问号态与配色不动。新增 partDeleteButtonR667gd。
+
+---
+
 ## [R667gc] — 2026-12-03
 
 - **部件分组折叠头补键盘展开**：门电路/触发器分组头只认鼠标，Tab 跳过、键盘展不开。补 role=button、tabIndex、aria-expanded，Enter/空格调 toggleGroup，可读名用现有「展开分组／收起分组」加组名。新增 sandboxGroupToggleR667gc。

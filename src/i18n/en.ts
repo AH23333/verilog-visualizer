@@ -629,6 +629,7 @@ export const EN: Record<string, string> = {
   '部件（可编辑电路）': 'Parts (editable circuits)',
   '放置部件“{name}”（点击也可在文件面板打开编辑）': 'Place part "{name}" (clicking the row also opens it for editing in the Files panel)',
   '删除部件': 'Delete part',
+  '删除部件「{name}」': 'Delete part "{name}"',
   '把当前电路保存为部件后可复用；「复制到沙盒」的子部件也在此列出，均可打开编辑': 'Save the current circuit as a part to reuse it; sub-parts brought in by "Copy to sandbox" are listed here too, all openable for editing',
   '⚠ {count} 处非法连接': '⚠ {count} illegal connection(s)',
   '点击定位该连线': 'Click to locate this wire',

@@ -355,12 +355,13 @@ function SandboxSidebar({
                 {g.name}
                 {g.folder ? <span style={{ color: 'var(--text-muted)', marginLeft: 4, fontSize: '0.625rem' }}>{g.folder}/</span> : null}
               </button>
-              <span onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} data-testid="part-delete" title={t('删除部件')}
-                style={{ cursor: 'pointer', marginLeft: 4,
+              <button type="button" onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} data-testid="part-delete" title={t('删除部件')}
+                aria-label={t('删除部件「{name}」', { name: g.name })}
+                style={{ cursor: 'pointer', marginLeft: 4, background: 'transparent', border: 'none', padding: 0,
                   color: deleteGateId === g.id ? 'var(--error, #ef4444)' : 'var(--text-muted)',
                   fontWeight: deleteGateId === g.id ? 700 : 400 }}>
                 {deleteGateId === g.id ? '?' : '×'}
-              </span>
+              </button>
             </div>
           ))}
           {gates.length === 0 && (
