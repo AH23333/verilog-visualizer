@@ -996,7 +996,7 @@ export const EN: Record<string, string> = {
   '没有编译问题。': 'No compile issues.',
   '编译日志': 'Compile log',
   // R202·#159 束2：起手还原的留档在诊断区两处的诚实标注（summary＋log details）
-  '上次会话的编译留档（非本轮编译）': 'Compile log archived from the previous session (not from this compile)',
+  '上次编译留档': 'Previous compile log',
   '查看下方诊断，修改源码或绑定后重新编译。': 'Check the diagnostics below, fix the source or bindings, then recompile.',
   // ⑧-1：yosysOptions 白名单外 token 被丢弃的上屏句（⛔ 静默吞）
   '[yosysOptions] 只接受 -D 名[=值] 定义，已忽略：{list}': '[yosysOptions] only -D name[=value] defines are accepted; ignored: {list}',

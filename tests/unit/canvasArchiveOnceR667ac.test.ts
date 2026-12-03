@@ -14,11 +14,11 @@ describe('R667ac 编译留档句去重', () => {
   const canvas = read('src/canvas/CanvasApp.tsx');
 
   it('整份画布只保留一处留档说明', () => {
-    expect((canvas.match(/上次会话的编译留档（非本轮编译）/g) ?? []).length).toBe(1);
+    expect((canvas.match(/上次编译留档/g) ?? []).length).toBe(1);
   });
 
   it('编译日志段不再挂说明段落', () => {
     expect(canvas).toMatch(/<details data-compile-log>[\s\S]{0,260}<pre[\s\S]{0,120}>/);
-    expect(canvas).not.toMatch(/<details data-compile-log>[\s\S]{0,200}上次会话的编译留档/);
+    expect(canvas).not.toMatch(/<details data-compile-log>[\s\S]{0,200}上次编译留档/);
   });
 });

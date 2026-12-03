@@ -837,7 +837,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             </button>
           )}
           {restored && (
-            <span className="block pl-4" style={{ color: 'var(--text-secondary)' }}>{t('上次会话的编译留档（非本轮编译）')}</span>
+            <span className="block pl-4" style={{ color: 'var(--text-secondary)' }}>{t('上次编译留档')}</span>
           )}
           {problems[0] && (
             <span className="block truncate pl-4" style={{ color: 'var(--text-secondary)' }}>
