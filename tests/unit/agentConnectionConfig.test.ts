@@ -83,7 +83,8 @@ describe('AgentConnectionConfig 纯 helper', () => {
     expect(connectionErrorMessage(new Error('request rejected: super-secret'), 'super-secret'))
       .toBe('request rejected: ***');
     expect(connectionErrorMessage('offline', null)).toBe('offline');
-    expect(connectionErrorMessage(new Error(''), '')).toBe('');
+    expect(connectionErrorMessage(new Error(''), '')).toBe('未知原因');
+    expect(connectionErrorMessage(new Error('x'.repeat(200)), null).length).toBe(160);
   });
 });
 

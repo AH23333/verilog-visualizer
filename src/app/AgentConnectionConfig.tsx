@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type JSX } from 'react';
 import { t } from '../i18n';
+import { errorText } from './errorText';
 
 export interface AgentConnectionModel {
   id: string;
@@ -139,10 +140,11 @@ export function collectConnectionModels(
   return result;
 }
 
-/** 错误照实展示，但若回调误把密钥拼进错误句，先遮掉再上屏。 */
+/** 错误照实展示，但若回调误把密钥拼进错误句，先遮掉再上屏；空错误落「未知原因」。 */
 export function connectionErrorMessage(error: unknown, apiKey: string | null | undefined): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return apiKey ? message.split(apiKey).join('***') : message;
+  const raw = error instanceof Error ? error.message : String(error);
+  const masked = apiKey ? raw.split(apiKey).join('***') : raw;
+  return errorText(new Error(masked));
 }
 
 /** 共享连接配置：受控草稿、VS Code 紧凑控件面、320px 窄栏可换行。 */

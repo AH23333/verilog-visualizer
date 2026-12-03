@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dq] — 2026-12-03
+
+- **c143 API 连接测试失败时可能只显示一个「✗」**：`connectionErrorMessage` 对空 Error 返回空串，反馈行只剩符号；长错误也不截断。
+- 先按 API key 遮敏，再交给 `errorText`：空错误落「未知原因」，长错误截 160；遮敏仍作用于完整原文。
+- 验证（定向）：`agentConnectionConfig` 10/10、`i18n` 27/27＝37 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dp] — 2026-12-03
 
 - **c142 画布对话发送失败仍裸取 `err.message`**：c138 只收了 configure 三处，`send()` 主 catch 仍旧——空错误显示「⚠ undefined」，非 Error 漏英文，长错误整段进聊天记录。
