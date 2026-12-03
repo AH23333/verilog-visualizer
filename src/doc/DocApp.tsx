@@ -273,7 +273,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       }}>
         {openErr
           ? <div style={{ maxWidth: 460, textAlign: 'center', lineHeight: 1.7 }} data-doc-open-error>
-              <div>{t('这份文档没能打开：')}{openErr}</div>
+              <div>{t('这份文档没能打开：{msg}', { msg: openErr })}</div>
               <div style={{ marginTop: 8 }}>{t('请确认文件存在、可读，并且是 UTF-8 文本；也可以回首页挑一份。')}</div>
             </div>
           : t('正在载入电路文档…')}

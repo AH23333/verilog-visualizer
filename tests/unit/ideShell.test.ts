@@ -1470,7 +1470,7 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
       .toContain('if (wasCompiling.current && !compiling)');
     expect(compile, '⛔ 跨窗注在场（同窗口两格共享——跨窗走 hostFire/宿主推送那族通道）').toContain('⛔ 跨窗');
     // en 新键（本刀点名——完备性闸双向咬着之外这里再钉在场）。
-    for (const k of ['面板', '切换问题面板', '问题', '诊断留档读不出：', '还没有编译日志——编译一次就会留档到这里。']) {
+    for (const k of ['面板', '切换问题面板', '问题', '诊断留档读不出：{msg}', '还没有编译日志——编译一次就会留档到这里。']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
   });

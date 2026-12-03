@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667en] — 2026-12-03
+
+- **底面板/检查点/文档三张读失败脸收成单句**：三处仍是「中文前缀块 + 原因块」拼接，屏读与断句都别扭；改为 {msg} 单句，en 三键同步。新增 errorFacesR667en 钉三处句形，同步 checkpointCopy/ideShell 旧字面量。
+
+---
+
 ## [R667em] — 2026-12-03
 
 - **换绑行补键盘可达**：部件换绑弹窗每行此前是 div onClick：鼠标能点、Tab 到不了。补 role=button、tabIndex=0、当前/目标绑定可读名，Enter 与空格都触发换绑并 preventDefault 防空格滚页。新增 rebindKeyboardR667em 钉住。

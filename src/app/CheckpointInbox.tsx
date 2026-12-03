@@ -117,7 +117,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
         {t('「仅会话」只退上下文、代码不动；「仅代码」只退文件、聊天不动；「两者」一起退。')}
       </p>
 
-      {err && <p data-vv-cp-error="" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>{t('检查点读取失败：')}{err}</p>}
+      {err && <p data-vv-cp-error="" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>{t('检查点读取失败：{msg}', { msg: err })}</p>}
       {!err && !list && (
         <p data-vv-cp-loading="" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
           <span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" />{t('正在读取检查点…')}
