@@ -1194,6 +1194,7 @@ export const EN: Record<string, string> = {
   '操作没能做成：': 'Operation failed: ',
   '没能问到工程目录，复制不了绝对路径。': 'Could not read the project folder — the absolute path cannot be copied.',
   '没能写进剪贴板：': 'Could not write to the clipboard: ',
+  '没能写进剪贴板：{msg}': 'Could not write to the clipboard: {msg}',
   '没能读出剪贴板：': 'Could not read the clipboard: ',
   '永久删除 {name}？': 'Permanently delete {name}?',
   '此操作无法撤销。': 'This cannot be undone.',

@@ -47,15 +47,13 @@ import { findHits, splitByHits, clampActiveHit, stepActiveHit } from './outputSe
 // B40：问题行复制——写板复用 ExplorerOps 同一颗（B5a/B30 先例，⛔ 第二份写法）。
 import { copyText } from './ExplorerOps';
 import { showNotice } from './notice';
+import { errorText } from './errorText';
 // B31：输出自动跟尾（钉尾判据住 outputFollow.ts——⛔ tsx 里手写几何）。
 import { isAtTail, shouldFollowOnUpdate } from './outputFollow';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { t } from '../i18n';
 import { imeComposing } from './keyboardGuards';
-
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell why 同款主人——裁长度防把面板撑破）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 
 /** 留档 problems 的窄化形（与 useHostCompile 起手还原同族判据——宿主档案是外来数据，
  *  缺字段/型不对＝跳过那颗；severity 非 'warning' 一律按 error 收，别让脏值炸渲染）。
@@ -136,7 +134,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
         archivedRef.current = s.archivedAt ?? null;
         if (advanced && !compileLiveRunning()) clearCompileLive();
       })
-      .catch((e) => { if (alive.current && g === refreshSeq.current) { setSnap(null); setErr(why(e)); } });
+      .catch((e) => { if (alive.current && g === refreshSeq.current) { setSnap(null); setErr(errorText(e)); } });
   }, []);
 
   // ① 面板打开＝挂载读一遍（IdeShell panelOpen 控制 mount——开面板即见最新留档）。
@@ -461,7 +459,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                               title={t('复制这条问题')} aria-label={t('复制这条问题')}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                void copyText(rowClipboardText(r)).catch((err) => showNotice(t('没能写进剪贴板：') + why(err), { severity: 'error' }));
+                                void copyText(rowClipboardText(r)).catch((err) => showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(err) }), { severity: 'error' }));
                               }}>
                               <span className="codicon codicon-copy" />
                             </button>
