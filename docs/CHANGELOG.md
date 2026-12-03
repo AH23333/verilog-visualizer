@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667hw] — 2026-12-03
+
+- **菜单内联输入框具名**：右键菜单的重命名/改位宽输入行只有左侧灰字，输入框本身无名。两处（内联项与 ContextMenuInputRow）都用所在项标签补 aria-label。新增 contextMenuInputNameR667hw。
+
+---
+
 ## [R667hv] — 2026-12-03
 
 - **右键菜单补 menu 语义**：右键菜单浮层没有 menu 角色，条目只是裸 button，屏读报不出「菜单/菜单项」。浮层补 role=menu 与 aria-label（有标题用标题，否则「上下文菜单」），条目补 role=menuitem。新增 contextMenuRoleR667hv。
