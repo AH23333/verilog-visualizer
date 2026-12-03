@@ -54,7 +54,7 @@ describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', 
     expect(sbCode, '留档窄化复用 BottomPanel 同一颗（⛔ 第二份判据）').toContain('narrowProblems(snap?.problems ?? [])');
   });
   it('降级诚实：留档读不出＝「—」＋title 说破（⛔ 半源合计冒充全量／⛔ 拿旧档装新读）', () => {
-    expect(sbCode, '读不出＝snap 清空').toContain('setSnap(null); setReadErr(why(e));');
+    expect(sbCode, '读不出＝snap 清空').toContain('setSnap(null); setReadErr(errorText(e));');
     expect(sbCode.match(/readErr \? '—' : counts\./g)?.length, '错误/警告两格都降级「—」').toBe(2);
     expect(sbCode, 'title 说破哪条腿').toContain("t('编译留档读不出：{e}', { e: readErr })");
     expect(sbCode, '降级期正常 title ⛔ 冒名').toContain("t('问题（点击打开问题面板）')");

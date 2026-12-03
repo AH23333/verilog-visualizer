@@ -38,12 +38,12 @@ import {
   type TermTabMeta, type TermPersistShape,
 } from './termSessions';
 import { requestIdeOpen } from './ideBus';
+import { errorText } from './errorText';
 import { showConfirm } from './quickInput/quickInputService';
 // B74：xterm 主题与壳同源（xterm 不吃 CSS 变量——建端喂值＋dataset 观察重喂；themeTokens 单一真源）。
 import { xtermThemeFor, themeIdForDataset } from './themeTokens';
 
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（ExplorerOps why 同款主人——裁 160）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+/** 宿主那句带 `[API_*]` 的失败串原样上屏（共享 errorText 统一裁 160）。 */
 
 /** cwd 基名兜底（工程根末段——⛔ 编进程名〔pid 在册但前端没有读名的 RPC〕）。 */
 const baseOf = (p: string): string => p.split(/[\\/]/).filter((s) => s !== '').pop() ?? 'shell';
@@ -302,7 +302,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         }
       } catch (e) {
         if (disposed) return;
-        const msg = why(e);
+        const msg = errorText(e);
         if (msg.includes('ALLOW_CLOSED')) {
           showTerminalGate(async () => {
             setPhase('boot');
@@ -381,7 +381,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       await attach(term, o.id);
       void bridgeTermResize(o.id, term.cols, term.rows, o.token).catch(() => { /* 同上 */ });
     } catch (e) {
-      const msg = why(e);
+      const msg = errorText(e);
       if (msg.includes('ALLOW_CLOSED')) showTerminalGate(newSession);
       else { setErr(msg); setPhase('dead'); }
     }
@@ -447,7 +447,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       setTabs((ts) => ts.map((m) => (m.id === ghostId ? { ...m, id: o.id, exited: false, ghost: false } : m)));
       await attach(term, o.id);
     } catch (e) {
-      const msg = why(e);
+      const msg = errorText(e);
       if (msg.includes('ALLOW_CLOSED')) showTerminalGate(async () => respawnGhost(ghostId));
       else { setErr(msg); setPhase('dead'); }
     }
@@ -476,7 +476,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       setPhase('ready');
       if (retry) await retry();
     } catch (e) {
-      setEnableErr(why(e));
+      setEnableErr(errorText(e));
     } finally {
       enablingRef.current = false;
       setEnabling(false);

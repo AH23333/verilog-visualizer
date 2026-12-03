@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667es] — 2026-12-03
+
+- **状态栏与终端面板的本地 why 退役**：StatusBar 与 TerminalPanel 各自复制了一份「String(message).slice(160)」；统一改走共享 errorText，两份私有 helper 删除。statusBar/staleReplyGuards/terminalPanel 三处旧字面量跟随，新增 sharedErrorTextR667es。
+
+---
+
 ## [R667er] — 2026-12-03
 
 - **资源管理器错误文本统一走共享 errorText**：ExplorerOps 本地 why 副本退役，新建/重命名/粘贴/定位/快照等九个失败臂统一走共享 errorText；粘贴目标目录读失败改 {msg} 单句，en 同步。新增 explorerOpsErrorTextR667er，ideShell 旧字面量跟随。

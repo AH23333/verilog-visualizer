@@ -137,7 +137,7 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
     expect(block).toContain('if (receipt.enabled !== true) throw new Error');
     expect(block).toContain('const retry = retryRef.current;');
     expect(block).toContain('if (retry) await retry();');
-    expect(block).toContain('setEnableErr(why(e));');
+    expect(block).toContain('setEnableErr(errorText(e));');
     expect(tp).toContain('data-workbench-terminal-enable');
     expect(tp).toContain('data-workbench-terminal-enable-error');
     expect(tp).toContain('disabled={enabling}');

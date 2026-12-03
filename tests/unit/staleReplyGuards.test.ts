@@ -33,7 +33,7 @@ describe('R500：异步乱序守卫（慢回包 ⛔ 盖新回包——seq/runId 
     expect(code, 'effect 内序号（两枪共用一颗）').toContain('let seq = 0;');
     expect(code, '发枪记序号').toContain('const g = ++seq;');
     expect(code, '成功臂双守卫（live＋序号）').toContain('if (live && g === seq) { setSnap(s); setReadErr(null); }');
-    expect(code, '失败臂双守卫（⛔ 旧档的失败盖掉新档的成功）').toContain('if (live && g === seq) { setSnap(null); setReadErr(why(e)); }');
+    expect(code, '失败臂双守卫（⛔ 旧档的失败盖掉新档的成功）').toContain('if (live && g === seq) { setSnap(null); setReadErr(errorText(e)); }');
   });
   it('③ BottomPanel refresh：三触发共用一颗——慢回包的旧留档 ⛔ 盖新读（R466③ 的对账拍同守）', () => {
     const code = stripComments(read('src/app/BottomPanel.tsx'));
@@ -41,7 +41,7 @@ describe('R500：异步乱序守卫（慢回包 ⛔ 盖新回包——seq/runId 
     expect(code, '发枪记序号').toContain('const g = ++refreshSeq.current;');
     expect(code, '成功臂双守卫（alive＋序号——archivedRef 对账只随最新回包走）')
       .toContain('if (!alive.current || g !== refreshSeq.current) return;');
-    expect(code, '失败臂双守卫').toContain('if (alive.current && g === refreshSeq.current) { setSnap(null); setErr(why(e)); }');
+    expect(code, '失败臂双守卫').toContain('if (alive.current && g === refreshSeq.current) { setSnap(null); setErr(errorText(e)); }');
   });
   it('④ IdeShell reload／reloadCounts：清单读数两入口共一颗序号——后发补读作废先发在途回包', () => {
     const code = stripComments(read('src/app/IdeShell.tsx'));

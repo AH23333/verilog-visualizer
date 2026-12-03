@@ -12,6 +12,7 @@
 import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
+import { errorText } from './errorText';
 import { bridgeCompileLogSnapshot, type CompileLogSnapshot } from '../lib/host/desktop';
 import { currentFocusCursor, currentFocusLanguage, currentFocusTabSize, currentFocusInsertSpaces, currentFocusEol, currentFocusEncoding, currentFocusSelectionLength, subscribeFocus } from './workbenchFocus';
 import { gotoLineInteractive } from './gotoLine';
@@ -28,8 +29,7 @@ import {
   markNoticesSeen, clearAllNotices,
 } from './noticeService';
 
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell why 同款主人——裁长度⛔ 把栏撑破）。 */
-const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
+/** 宿主那句带 `[API_*]` 的失败串原样上屏（共享 errorText 统一裁长度——⛔ 把栏撑破）。 */
 
 /** R667k/R667l：状态栏读数钮鼠标按下不抢焦——焦点留编辑器；quick input 关掉/选完还焦编辑器。
  *  只挡焦点不挡 click；键盘 Enter 激活时焦点本就在钮上，照旧还钮。 */
@@ -75,7 +75,7 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
       const g = ++seq;
       bridgeCompileLogSnapshot()
         .then((s) => { if (live && g === seq) { setSnap(s); setReadErr(null); } })
-        .catch((e) => { if (live && g === seq) { setSnap(null); setReadErr(why(e)); } });   // ⛔ 拿上一次旧档装新读
+        .catch((e) => { if (live && g === seq) { setSnap(null); setReadErr(errorText(e)); } });   // ⛔ 拿上一次旧档装新读
     };
     refresh();
     window.addEventListener('vv-compile-done', refresh);
