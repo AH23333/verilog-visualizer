@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jz] — 2026-12-03
+
+- **问题行 Space 同 Enter**：问题面板 role=button 行只认 Enter，Space 会滚页面而不跳转。补 Space 激活，与 WAI-ARIA button 行为对齐。新增 problemRowSpaceR667jz。
+
+---
+
 ## [R667jy] — 2026-12-03
 
 - **沙盒侧栏子电路展开可键盘操作**：子电路行声明 aria-expanded 却只有鼠标箭头能切换；Enter/Space 只定位不展开。改为 Enter/Space 同步切换展开并补 aria-controls/子树 id。新增 sandboxSubtreeKeyboardR667jy。

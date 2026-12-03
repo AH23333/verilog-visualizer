@@ -451,7 +451,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                             style={{ cursor: r.line === null && r.source !== 'bind' ? 'default' : 'pointer' }}
                             onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path, preview: true }); }}
                             onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path }); }}
-                            onKeyDown={(e) => { if (e.key === 'Enter' && (r.line !== null || r.source === 'bind')) { e.preventDefault(); if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else requestIdeOpen({ kind: 'src', path: r.path, preview: true }); } }}>
+                            onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && (r.line !== null || r.source === 'bind')) { e.preventDefault(); if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else requestIdeOpen({ kind: 'src', path: r.path, preview: true }); } }}>
                             <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />
                             <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
                             <span className="vv-bp-msg">{r.message}</span>
