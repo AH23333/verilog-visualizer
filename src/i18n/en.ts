@@ -669,7 +669,7 @@ export const EN: Record<string, string> = {
   '正在载入电路文档…': 'Loading circuit document…',
   '这一版没能写进文件，画布已回到磁盘上的那一份——你刚才改的没保住。': 'This version could not be written to the file; the canvas fell back to what is on disk — your edits were lost.',
   '绑定表没写成：这一版绑定记录没能落盘——你画的还在画布上，那条提示条也不会自己消失。': 'The binding table could not be written: this set of binding records never reached the disk — your canvas is untouched, and that notice bar will not dismiss itself.',
-  '这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。': 'This binding could not be written: the canvas is still using it, but it never reached the disk — reopen this document and it will be gone.',
+  '这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。原因：{msg}': 'This binding could not be written: the canvas is still using it, but it never reached the disk — reopen this document and it will be gone. Reason: {msg}',
   // R299／#192：绑定那张表的落点从此上屏（宿主交回的路径此前被整颗丢掉）・"这份文档还没落到盘上"那一支也不再哑巴
   '这条绑定只在眼前这一回有效：这份文档还没落到盘上，没有绑定表可写——重开就会丢。': 'This binding only lasts for this session: the document is not on disk yet, so there is no table to write to — reopen it and the binding is gone.',
   '这条绑定写进了：{table}': 'This binding was written to: {table}',

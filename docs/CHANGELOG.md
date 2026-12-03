@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fc] — 2026-12-03
+
+- **文档绑定写盘失败收成 {msg} 单句**：DocApp 绑定回包失败仍在拼裸 err.message；改走 errorText(err, 200) 并把原因收进同一句 {msg}，en 键替换。新增 docBindErrorTextR667fc。
+
+---
+
 ## [R667fb] — 2026-12-03
 
 - **新窗口/初始化失败收成 errorText 单句**：IdeShell 新窗口起不来与初始化没成两处仍手写 String(message).slice(200)；统一 errorText(e, 200) 与 {msg} 单句，en 两键替换，lifecycleCommandsR666b 断言跟随。新增 lifecycleErrorTextR667fb。

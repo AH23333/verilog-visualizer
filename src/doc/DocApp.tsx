@@ -98,7 +98,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       })
       .catch((err) => {
         console.warn('Failed to save doc bindings', err);
-        setBindFail(t('这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。') + ` ${String((err as { message?: string } | undefined)?.message ?? err)}`);
+        setBindFail(t('这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。原因：{msg}', { msg: errorText(err, 200) }));
       });
   }, [flashNote]);
   // doc 名字的镜像（handleBind 落盘要用；⛔ 进 useCallback 依赖）
