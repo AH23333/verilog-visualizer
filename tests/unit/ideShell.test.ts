@@ -1142,6 +1142,8 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
   it('⑫f 诚实边界：问不出照说・宿主没报照说・browser 无 runtime 直说＋失败 ⚠ 进流（⛔ 假流式・假输入框）', () => {
     const panel = stripComments(readPanel());
     expect(panel, 'status 读失败的脸（问不出本身上屏——statusDock 同款）').toContain('暂时读不到 AI 服务状态，请稍后重试。');
+    expect(panel, 'status 读失败有真重试钮（⛔ 只叫用户稍后重试）').toContain('data-workbench-ai-status-retry');
+    expect(panel, '重试钮走同一颗 refresh').toContain('onClick={() => void refresh()}');
     expect(panel, '宿主没报 agent 段的脸（⛔ 折回编一句「已就绪」）').toContain('模型信息暂时读不到。');
     expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。');
     expect(panel, '无 runtime＝输入面真停用（disabled 传到 Composer.Input）').toContain('disabled={noHost}');

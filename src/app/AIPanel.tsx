@@ -653,9 +653,21 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           修法＝文本整颗不折行（挤了截省略号，VS Code 状态栏同形）＋行允许 wrap（下拉/钮落第二行）。 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         {statusNote && (
-          <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {statusNote}
-          </span>
+          <>
+            <span role="status" style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {statusNote}
+            </span>
+            {/* R667cg：状态读失败时文案让用户「稍后重试」，但面板没有重试入口——只能切栏/重载。
+                这里补一颗真刷新钮，与状态行同一颗 refresh 主人。 */}
+            <button
+              type="button"
+              data-workbench-ai-status-retry
+              onClick={() => void refresh()}
+              style={{ flex: 'none', padding: '1px 7px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+            >
+              {t('重试')}
+            </button>
+          </>
         )}
         {/* 后端名只由下拉念一次（R667am：旧形文本与下拉各念一遍同一身份）。 */}
         <span style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('后端')}</span>
