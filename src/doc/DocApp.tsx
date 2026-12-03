@@ -335,7 +335,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           红条记的是损失（要留住），这条记的是落点（看过就该让位）——同时出现时留红的那句。
           G14（R523）：搬进纵排容器——⛔ 与错误脸同位 fixed 互遮。 */}
       {bindNote && !bindFail && (
-        <div data-doc-bindsaved style={{
+        <div data-doc-bindsaved role="status" aria-live="polite" style={{
           maxWidth: '86%', padding: '6px 12px', borderRadius: 6,
           background: 'var(--bg-elevated)', border: '1px solid var(--border)',
           color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
