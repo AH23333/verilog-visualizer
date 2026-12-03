@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667em] — 2026-12-03
+
+- **换绑行补键盘可达**：部件换绑弹窗每行此前是 div onClick：鼠标能点、Tab 到不了。补 role=button、tabIndex=0、当前/目标绑定可读名，Enter 与空格都触发换绑并 preventDefault 防空格滚页。新增 rebindKeyboardR667em 钉住。
+
+---
+
 ## [R667el] — 2026-12-03
 
 - **快照对话框补屏读语义与错误句收口**：快照面板此前只有视觉遮罩与 Esc，没有 dialog 语义；补 role=dialog/aria-modal/按标题报名。版本清单读失败从「前缀+原因」两块拼接改为「没能问出版本清单：{msg}」单句，en 旧键同步，新增 snapshotDialogR667el 钉住语义与句形。

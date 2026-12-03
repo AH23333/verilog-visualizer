@@ -74,7 +74,13 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
             return (
               <div key={p.name}
                 data-rebind-row={p.name}
+                role="button"
+                tabIndex={0}
+                aria-label={isCur ? t('当前绑定：{name}', { name: p.name }) : t('绑定到 {name}', { name: p.name })}
                 onClick={() => onPick(p.name)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(p.name); }
+                }}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 12, padding: '6px 8px',
                   marginBottom: 4, borderRadius: 4, cursor: 'pointer',
