@@ -137,6 +137,21 @@ export interface ApprovalCardButton {
   primary?: boolean;
 }
 
+/** R667ci：审批结算句里的 response 是上游原子（allow/deny/once/…），⛔ 直接端给用户。
+ *  这里只做「原子→用户语言」的单一映射；未知原子原样返回，不编词。 */
+export function approvalResponseLabel(value: string): string {
+  switch (value) {
+    case 'allow':
+    case 'once': return t('允许');
+    case 'session': return t('本会话允许');
+    case 'permanent': return t('永久允许');
+    case 'always': return t('本会话不再问');
+    case 'deny':
+    case 'reject': return t('拒绝');
+    default: return value;
+  }
+}
+
 /** R497 P0-2（wb34）：应答回调的结算句柄——ok()＝回执落地（或 NOT_FOUND 已被结算）收卡；
  *  fail(err)＝其余失败，原卡位转失败脸（⛔ 静默：人点了「允许」而桥侧干等 540s 才自拒）。 */
 export interface ApprovalReplySettle {

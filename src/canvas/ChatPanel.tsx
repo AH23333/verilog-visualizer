@@ -8,7 +8,7 @@ import { AgentConnectionConfig } from '../app/AgentConnectionConfig';
 import { useAgentAttachments } from '../app/useAgentAttachments';
 import { useAgentConnection } from '../app/useAgentConnection';
 import { AGENT_STOP_CHECKING, AGENT_STOP_CONFIRMING, AGENT_STOP_INACTIVE, AGENT_STOP_RECOVER, AGENT_STOP_RETRY, AGENT_STOP_UNCONFIRMED, useAgentStop } from '../app/useAgentStop';
-import { claimApprovalSurface, getInlineApprovalSnapshot, onApprovalSettled, subscribeInlineApprovals, type ApprovalSettledInfo } from '../lib/host/approvalClient';
+import { approvalResponseLabel, claimApprovalSurface, getInlineApprovalSnapshot, onApprovalSettled, subscribeInlineApprovals, type ApprovalSettledInfo } from '../lib/host/approvalClient';
 import { AgentApprovalInbox } from '../app/AgentApprovalInbox';
 import { AgentToolCard, type AgentToolResult } from '../app/AgentToolCard';
 import { subscribeWriteReview, writeReviewVersion } from '../app/writeReviewLedger';   // R590／#19：门面写审阅面的账（两张脸同一份账）
@@ -58,7 +58,7 @@ export function settleApprovalMessage(log: Msg[], info: ApprovalSettledInfo): Ms
   const msg = next[index];
   next[index] = {
     ...msg,
-    text: `✓ ${t('审批已应答：{title}（{response}）。', { title: msg.approvalTitle ?? '', response: info.response })}\n`,
+    text: `✓ ${t('审批已应答：{title}（{response}）。', { title: msg.approvalTitle ?? '', response: approvalResponseLabel(info.response) })}\n`,
     approvalId: undefined,
     approvalTitle: undefined,
   };

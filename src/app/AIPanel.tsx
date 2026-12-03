@@ -76,7 +76,7 @@ import { AgentApprovalInbox } from './AgentApprovalInbox';
 import { AgentToolCard as SharedAgentToolCard, type AgentToolResult } from './AgentToolCard';
 import { aiThreadStorage, subscribeAiThreadReset, subscribeAiThreadPersistWarn, subscribeAiThreads, type AiThreadList, type AiThreadSessionBinding } from './threadStore';
 import { deleteCurrentThread, forkCurrentThread } from './threadMutations';
-import { claimApprovalSurface, getInlineApprovalSnapshot, onApprovalSettled, subscribeInlineApprovals } from '../lib/host/approvalClient';
+import { approvalResponseLabel, claimApprovalSurface, getInlineApprovalSnapshot, onApprovalSettled, subscribeInlineApprovals } from '../lib/host/approvalClient';
 import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
@@ -375,7 +375,7 @@ export async function* agentAdapterRun(
         approvalLines.delete(info.approvalId);
         const p = parts[rec.index];
         if (p?.type === 'text') {
-          parts[rec.index] = { type: 'text', text: `✓ ${t('审批已应答：{title}（{response}）。', { title: rec.title, response: info.response })}\n` };
+          parts[rec.index] = { type: 'text', text: `✓ ${t('审批已应答：{title}（{response}）。', { title: rec.title, response: approvalResponseLabel(info.response) })}\n` };
           changed = true;
         }
       }
