@@ -57,9 +57,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
   const boxStyle = { padding: '1px 4px', fontSize: 'var(--fs-xs, 11px)',
     border: '1px solid var(--border, #ccc)', borderRadius: 3, background: 'var(--surface, #fff)', color: 'var(--text, #222)' };
 
-  const sel = (opts: Sel[], value: string, set: (v: string) => void, title: string) => (
+  const sel = (opts: Sel[], value: string, set: (v: string) => void, title: string, port: string) => (
     <label style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--text-secondary, #666)' }} title={title}>
-      <select value={value} onChange={(e) => set(e.target.value)} style={boxStyle}>
+      <select aria-label={`${title} ${port}`} value={value} onChange={(e) => set(e.target.value)} style={boxStyle}>
         {opts.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)},// 动态键：选项值在 SHARED_VOCAB
       </select>
     </label>
@@ -141,10 +141,10 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
           {rd.map((p, i) => (
             <div key={`rd${i}`} data-memports-rd={i} style={rowStyle}>
               <span style={{ width: 42, color: 'var(--text-muted, #888)' }}>rd{i}</span>
-              {sel(CLK_OPTS, getSel(p, 'clock_polarity'), (v) => patchRd(i, (n) => setSel(n, 'clock_polarity', v)), t('时钟'))}
-              {sel(EN_OPTS, getSel(p, 'enable_polarity'), (v) => patchRd(i, (n) => setSel(n, 'enable_polarity', v)), t('使能'))}
-              {sel(RST_OPTS, getSel(p, 'srst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'srst_polarity', v)), t('同步复位'))}
-              {sel(RST_OPTS, getSel(p, 'arst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'arst_polarity', v)), t('异步复位'))}
+              {sel(CLK_OPTS, getSel(p, 'clock_polarity'), (v) => patchRd(i, (n) => setSel(n, 'clock_polarity', v)), t('时钟'), `rd${i}`)}
+              {sel(EN_OPTS, getSel(p, 'enable_polarity'), (v) => patchRd(i, (n) => setSel(n, 'enable_polarity', v)), t('使能'), `rd${i}`)}
+              {sel(RST_OPTS, getSel(p, 'srst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'srst_polarity', v)), t('同步复位'), `rd${i}`)}
+              {sel(RST_OPTS, getSel(p, 'arst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'arst_polarity', v)), t('异步复位'), `rd${i}`)}
               {binField(p.init_value, (v) => patchRd(i, (n) => { if (v == null) delete n.init_value; else n.init_value = v; }), bits, t('初值'))}
               <span style={{ flex: 1 }} />
               <label style={{ display: 'flex', alignItems: 'center', gap: 3 }} title={t('同址读写')}>
@@ -175,8 +175,8 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
           {wr.map((p, i) => (
             <div key={`wr${i}`} data-memports-wr={i} style={rowStyle}>
               <span style={{ width: 42, color: 'var(--text-muted, #888)' }}>wr{i}</span>
-              {sel(CLK_OPTS, getSel(p, 'clock_polarity'), (v) => patchWr(i, (n) => setSel(n, 'clock_polarity', v)), t('时钟'))}
-              {sel(EN_OPTS, getSel(p, 'enable_polarity'), (v) => patchWr(i, (n) => setSel(n, 'enable_polarity', v)), t('使能'))}
+              {sel(CLK_OPTS, getSel(p, 'clock_polarity'), (v) => patchWr(i, (n) => setSel(n, 'clock_polarity', v)), t('时钟'), `wr${i}`)}
+              {sel(EN_OPTS, getSel(p, 'enable_polarity'), (v) => patchWr(i, (n) => setSel(n, 'enable_polarity', v)), t('使能'), `wr${i}`)}
               <label title={t('写使能粒度')}>
                 <select data-memports-bitenable={i} style={boxStyle}
                   value={p.no_bit_enable ? 'byte' : 'bit'}
