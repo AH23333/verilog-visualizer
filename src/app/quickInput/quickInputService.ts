@@ -77,6 +77,11 @@ export function initialPickIndex(items: readonly { id: string }[], activeId?: st
   return at < 0 ? 0 : at;
 }
 
+/** R667o：过滤串变化后的高亮行——清空＝回 activeId 当前项；有查询＝第一颗命中。 */
+export function pickIndexAfterQuery(query: string, items: readonly { id: string }[], activeId?: string): number {
+  return query === '' ? initialPickIndex(items, activeId) : 0;
+}
+
 /** 带复选框那一族的结算形状：`item`＝选中的那颗，`remember`＝「记住我的选择」勾没勾。 */
 export interface PickRememberResult<T> { item: T; remember: boolean }
 

@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667o] — 2026-12-02
+
+- **c37 选择清单清空过滤后回当前项**：
+  - **定罪**：`PickView` 的 `onChange` 恒 `setIndex(0)`。打开 JSON 语言档→敲查询→清空，高亮回第一项 `Verilog`；此时直接回车会把当前 JSON 切成 Verilog——c34 的 `activeId` 只在开框首拍生效。
+  - **修形**：新增纯函数 `pickIndexAfterQuery(query, items, activeId)`：空串＝`initialPickIndex`（回当前项），有查询＝第一颗命中；`PickView` 的 `onChange` 改走它，⛔ 第二套下标算法。
+- 验证（定向，⛔ 全量）：新册 `pickQueryResetR667o` 4/4＋quickInput/statusPickersCurrentR667l/languageRosterR667m/ideShell 四册共 **5 册 168/168** 绿，`tsc --noEmit` 0。桌面真臂：`tauri.conf.json` 打开语言选择器（当前 JSON）→敲 `zz` 空态→Ctrl+A/Backspace 清空＝`aria-selected` 回 `json`；回车后选择器关闭、状态栏仍 `JSON`、焦点回 `DIV.native-edit-context`，档不脏；收场关档回「欢迎＋AI 面板」。
+- 字据：`.tmpbuild/{r667o-0-query-empty,r667o-1-enter-noop,r667o-2-restored}.png`、`.tmpbuild/c37-progress.md`。
+
+---
+
 ## [R667n] — 2026-12-02
 
 - **c36 状态栏缩进钮：单位与宽度同列（Tab 档不说谎）**：

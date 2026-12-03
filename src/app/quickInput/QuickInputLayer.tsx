@@ -13,7 +13,7 @@ import { TriangleAlert } from 'lucide-react';
 import { t } from '../../i18n';
 import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../keyboardGuards';
 import {
-  finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter, initialPickIndex,
+  finishRequest, getActiveRequest, subscribeQuickInput, fuzzyFilter, initialPickIndex, pickIndexAfterQuery,
   type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem, type PickRememberResult,
 } from './quickInputService';
 
@@ -208,7 +208,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
           <input ref={inputRef} value={query} placeholder={o.placeHolder} style={inputStyle}
             role="combobox" aria-expanded="true" aria-controls="qi-list" aria-autocomplete="list"
             aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
-            onChange={(e) => { setQuery(e.target.value); setIndex(0); }} onKeyDown={onKey} />
+            onChange={(e) => { const q = e.target.value; setQuery(q); setIndex(pickIndexAfterQuery(q, o.items, o.activeId)); }} onKeyDown={onKey} />
         </div>
         <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 340 }}>
           {items.length === 0
