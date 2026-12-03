@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667cl] — 2026-12-03
+
+- **c112 「名册现读失败…仍可手输 provider/model」仍是内部术语**：模型配置页把「名册」「provider/model」端给用户。改为「读取模型列表失败：{msg}（仍可手动填写模型）」，英文表同步；`agentConnectionConfig` 钉同步。
+- 验证（定向）：`agentConnectionConfig` 10/10＋`i18n` 27/27＝37 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667ck] — 2026-12-03
 
 - **c111 名册现读失败把 `GET /provider 失败：fetch failed` 端给用户**：模型菜单/配置页的「名册现读失败：{msg}」会带出传输层黑话。sidecar 新增 `rosterFetchErrorText`：连接拒绝/超时/断连→「AI 服务没有响应」；HTTP 错误→「AI 服务返回错误（HTTP N）」；认不出的原句保留，空错误→「未知原因」。`GET /provider 失败` 前缀退役。

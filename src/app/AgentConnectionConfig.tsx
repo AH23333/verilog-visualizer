@@ -350,7 +350,7 @@ export function AgentConnectionConfig({
 
       {modelsError && (
         <div data-workbench-ai-connection-models-error="" role="alert" style={{ ...feedbackStyle, color: 'var(--ide-error, var(--vscode-errorForeground, #f44))' }}>
-          {t('名册现读失败：{msg}（仍可手输 provider/model）', { msg: modelsError })}
+          {t('读取模型列表失败：{msg}（仍可手动填写模型）', { msg: modelsError })}
         </div>
       )}
 

@@ -1107,7 +1107,7 @@ export const EN: Record<string, string> = {
   '换模型失败：{msg}': 'Failed to set model: {msg}',
   // 块④：名册现读＋模型族错误出路钮
   '未接': 'not connected',
-  '名册现读失败：{msg}（仍可手输 provider/model）': 'Failed to fetch the model roster: {msg} (you can still type provider/model manually)',
+  '读取模型列表失败：{msg}（仍可手动填写模型）': 'Failed to load the model list: {msg} (you can still enter a model manually)',
   '模型不可达：{msg}': 'Model unreachable: {msg}',
   '换回默认（{m}）': 'Switch back to default ({m})',
   '换回内置默认模型': 'Switch back to the built-in default model',

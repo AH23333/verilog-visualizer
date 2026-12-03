@@ -148,6 +148,6 @@ describe('AgentConnectionConfig SSR 结构', () => {
     expect(markup).toContain('data-workbench-ai-connection-models-error');
     expect(markup).toContain('role="alert"');
     expect(markup).toContain('directory offline');
-    expect(markup).toContain('仍可手输 provider/model');
+    expect(markup).toContain('仍可手动填写模型');
   });
 });
