@@ -143,6 +143,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
       data-vv-approval-state={record.phase}
       role="group"
       aria-labelledby={titleId}
+      aria-busy={busy}
       style={{ ...cardStyle, borderLeftColor: failed ? 'var(--danger)' : 'var(--warning)' }}
     >
       <div id={titleId} style={headingStyle}>
@@ -167,7 +168,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
             )}
           </div>
           {record.opts.diff && <ApprovalDiff diff={record.opts.diff} />}
-          {busy && <div aria-live="polite" style={{ ...detailStyle, display: 'flex', alignItems: 'center', gap: 6 }}><span className="codicon codicon-loading codicon-modifier-spin" />{t('正在发送审批结果…')}</div>}
+          {busy && <div role="status" aria-live="polite" style={{ ...detailStyle, display: 'flex', alignItems: 'center', gap: 6 }}><span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" />{t('正在发送审批结果…')}</div>}
         </>
       )}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
