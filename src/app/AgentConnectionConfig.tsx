@@ -202,7 +202,7 @@ export function AgentConnectionConfig({
       setTestFeedback({ phase: 'ok', draftKey: key, message: message || t('连接可用') });
     } catch (error) {
       if (request !== requestRef.current) return;
-      const message = connectionErrorMessage(error, snapshot.apiKey) || t('测试进程没答话');
+      const message = connectionErrorMessage(error, snapshot.apiKey) || t('连接测试没有响应，请检查服务是否已启动。');
       setTestFeedback({
         phase: 'error', draftKey: draftKey(draftRef.current),
         message: t('连接测试失败：{err}', { err: message }),
@@ -262,11 +262,11 @@ export function AgentConnectionConfig({
           data-workbench-ai-connection-provider=""
           value={draft.providerId}
           disabled={controlsDisabled}
-          title={t('选常见供应商＝自动填端点与候选模型；「自定义端点…」填任意 OpenAI 兼容地址。仍可手改下方三框。')}
+          title={t('选择常见供应商会自动填入接口地址和候选模型；选「自定义端点…」可填写任意 OpenAI 兼容地址。下方字段仍可手动修改。')}
           onChange={(event) => chooseProvider(event.target.value)}
           style={controlStyle}
         >
-          {!providers.some((item) => item.id === '') && <option value="">{t('（未选——用下方手填）')}</option>}
+          {!providers.some((item) => item.id === '') && <option value="">{t('（未选择——请在下方手动填写）')}</option>}
           {providers.map((item) => (
             <option key={item.id} value={item.id} title={item.description}>{item.label}</option>
           ))}
@@ -331,7 +331,7 @@ export function AgentConnectionConfig({
           placeholder={apiKeyPresent
             ? t('已设 · 留空不改')
             : t('sk-…（保存到系统安全凭据，不写入工程）')}
-          title={t('所选服务的 API key——仅保存到系统安全凭据存储，不写入工程、日志或状态。')}
+          title={t('所选服务的 API 密钥——仅保存到系统安全凭据存储，不写入工程、日志或状态。')}
           onChange={(event) => updateDraft({ ...draft, apiKey: event.target.value })}
           style={controlStyle}
         />
