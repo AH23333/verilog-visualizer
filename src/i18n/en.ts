@@ -918,7 +918,7 @@ export const EN: Record<string, string> = {
   '文档': 'Documents',
   '读取中…': 'Loading…',
   '文件打开失败：': 'Could not open this file: ',
-  '清单没能读出来：': 'Could not read the file list: ',
+  '清单没能读出来：{msg}': 'Could not read the file list: {msg}',
   '编译并查看电路': 'Compile & view circuit',
   '应用遇到了意外错误': 'Something went wrong',
   '这可能是 Verilog 语法无效或渲染问题导致的。详情见下方错误信息。': 'The application encountered an unexpected error. This may be caused by invalid Verilog syntax or a rendering issue. See the error below for details.',
@@ -954,7 +954,7 @@ export const EN: Record<string, string> = {
   '还没有编译日志——编译一次就会留档到这里。': 'No compile log yet — run one compile and it will be archived here.',
   '打开空白画布': 'Open Blank Canvas',
   '命令面板（Ctrl+Shift+P）': 'Command Palette (Ctrl+Shift+P)',
-  '文档没能打开：': 'Could not open this document: ',
+  '文档没能打开：{msg}': 'Could not open this document: {msg}',
   '电路画布': 'Circuit canvas',
   '最近工程': 'Recent projects',
   '开始': 'Start',
@@ -1192,7 +1192,7 @@ export const EN: Record<string, string> = {
   // R413／MAP#10 后半颗：Home 那行工程目录的出口（无实参那颗——root 归宿主拿）
   '在文件管理器里打开工程文件夹': 'Open Project Folder in Explorer',
   // R415／W4 前半：读数腿炸了那一格（红线画不出来≠你没有错）
-  '红线读不到：': 'Cannot read the in-editor checks:',
+  '红线读不到：{msg}': 'Cannot read the in-editor checks: {msg}',
   // W3／R415：那两颗配置档在桌面壳只读那一句（写侧跳目录闸的 why＋已有那颗 reveal 的路径，⛔ 新机制）。
   '这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。':
     'This file is read-only in the desktop shell: the write-side skip-directory guard protects the audit ledger and the grants file in the same tree. The in-editor checks still appear; to edit it, right-click this file → “Reveal in File Explorer”.',
@@ -1219,7 +1219,7 @@ export const EN: Record<string, string> = {
   // ===== R370／#202：源码写链（源码格可编辑・脏标记・Ctrl+S 存盘・先存后编・改名联动） =====
   '已保存。': 'Saved.',
   '已保存（留档第 {n} 版）。': 'Saved (snapshot version {n} kept).',
-  '没能保存（编辑器里这份还没落盘）：': 'Could not save (this editor copy is not on disk yet): ',
+  '没能保存（编辑器里这份还没落盘）：{msg}': 'Could not save (this editor copy is not on disk yet): {msg}',
   // R423／#202 后半：外部改动冲突检测（三选一摆框・重载回执・读腿诚实脸・editor.reload）。
   '{name} 在盘上已被外部修改': '{name} was modified on disk by something outside the editor',
   '保留我的版本': 'Keep my version',

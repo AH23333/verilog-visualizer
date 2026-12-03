@@ -871,7 +871,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
       expect(stripComments(read(p)), `${p} 手搓 transient 回潮`).not.toMatch(/setTimeout\(\(\) => set\w+\(null\), 6000\)/);
     }
     expect(spBody, '失败错误脸锚（data-workbench-source-save-error）').toContain('data-workbench-source-save-error');
-    expect(spBody, '失败诚实话（编辑器里这份还在——DocApp saveErr 同款）').toContain('没能保存（编辑器里这份还没落盘）：');
+    expect(spBody, '失败诚实话（编辑器里这份还在——DocApp saveErr 同款）').toContain('没能保存（编辑器里这份还没落盘）：{msg}');
     // 失败路径⛔ 碰基线/洗标题（保存失败把 tab 标题洗白＝编谎）：catch 块切片只许 setSaveErr＋return false。
     // R423 改锚：saveDirtyNow 之前多了「落盘前对账」的 catch（读腿炸＝明说一句再照旧写）——
     // 切片锚从**写盘调用之后**找第一个 catch（那才是存盘失败脸），⛔ 拿全文件第一个 catch 当它。
@@ -912,7 +912,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
   });
 
   it('⑩f R423 外部改动冲突检测接线＋en.ts 新键（留话「本刀⛔ 做冲突检测」退役——断言搬到真链上）', () => {
-    for (const k of ['已保存。', '已保存（留档第 {n} 版）。', '没能保存（编辑器里这份还没落盘）：',
+    for (const k of ['已保存。', '已保存（留档第 {n} 版）。', '没能保存（编辑器里这份还没落盘）：{msg}',
       '{name} 在盘上已被外部修改', '保留我的版本', '丢弃我的改动并重新加载', '重新加载当前文件']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
@@ -2099,7 +2099,7 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     expect(deskRoster('checkConfigText'), '两份 DESK_LOCAL_RPC 逐字相同・这颗在两份里').toBe(true);
     expect(deskHostRoster('checkConfigText'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
     expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约（agent 面有这颗＝R170 反尺）').not.toContain('checkConfigText');
-    expect(read('src/i18n/en.ts'), '那句失败脸前缀有英文项').toContain("'红线读不到：': 'Cannot read the in-editor checks:'");
+    expect(read('src/i18n/en.ts'), '那句失败脸前缀有英文项').toContain("'红线读不到：{msg}': 'Cannot read the in-editor checks: {msg}'");
   });
 
   it('R415b 生命周期三件・域界只走那颗主人・严重度只看那颗布尔（⛔ 匹配上屏文案＝#153 那一族）', () => {
