@@ -506,8 +506,8 @@ function ContextToggle() {
       aria-pressed={on}
       onClick={() => { const v = !isContextInjectEnabled(); setContextInjectEnabled(v); setOn(v); }}
       title={on
-        ? t('现场随行·开：发话时把当前文件/选区/工程树清单一并进 prompt（流里念得出随行了什么）。点我关掉。')
-        : t('现场随行·关：发话只带你的话。点我打开。')}
+        ? t('已带上工作上下文：发话时附当前文件/选区/工程树清单。点我关掉。')
+        : t('不带工作上下文：发话只送你的话。点我打开。')}
       style={{
         flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '3px 6px',
         fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', opacity: on ? 1 : 0.55,
@@ -515,7 +515,7 @@ function ContextToggle() {
       }}
     >
       <span className="codicon codicon-pulse" style={{ fontSize: 12 }} />
-      {on ? t('现场') : t('现场·关')}
+      {t('上下文')}
     </button>
   );
 }
