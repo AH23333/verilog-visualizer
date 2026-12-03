@@ -254,7 +254,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           title={session.replaceOpen ? t('收起替换') : t('展开替换')} aria-label={session.replaceOpen ? t('收起替换') : t('展开替换')}
           aria-expanded={session.replaceOpen}
           onClick={() => onPatch({ replaceOpen: !session.replaceOpen })}>
-          <span className={'codicon ' + (session.replaceOpen ? 'codicon-chevron-down' : 'codicon-chevron-right')} />
+          <span className={'codicon ' + (session.replaceOpen ? 'codicon-chevron-down' : 'codicon-chevron-right')} aria-hidden="true" />
         </button>
         <input
           ref={inputRef}
@@ -269,18 +269,18 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         {session.query !== '' && (
           <button type="button" className="ide-search-toggle" data-workbench-search-clear
             title={t('清空搜索')} aria-label={t('清空搜索')} onClick={clearQuery}>
-            <span className="codicon codicon-close" /></button>
+            <span className="codicon codicon-close" aria-hidden="true" /></button>
         )}
         <div className="ide-search-toggles">
           <button type="button" className={'ide-search-toggle' + (session.opts.caseSensitive ? ' ide-search-toggle-on' : '')}
             title={t('区分大小写')} aria-label={t('区分大小写')} aria-pressed={session.opts.caseSensitive} data-workbench-search-case onClick={() => toggle('caseSensitive')}>
-            <span className="codicon codicon-case-sensitive" /></button>
+            <span className="codicon codicon-case-sensitive" aria-hidden="true" /></button>
           <button type="button" className={'ide-search-toggle' + (session.opts.regex ? ' ide-search-toggle-on' : '')}
             title={t('正则表达式')} aria-label={t('正则表达式')} aria-pressed={session.opts.regex} data-workbench-search-regex onClick={() => toggle('regex')}>
-            <span className="codicon codicon-regex" /></button>
+            <span className="codicon codicon-regex" aria-hidden="true" /></button>
           <button type="button" className={'ide-search-toggle' + (session.opts.wholeWord ? ' ide-search-toggle-on' : '')}
             title={t('全词匹配')} aria-label={t('全词匹配')} aria-pressed={session.opts.wholeWord} data-workbench-search-word onClick={() => toggle('wholeWord')}>
-            <span className="codicon codicon-whole-word" /></button>
+            <span className="codicon codicon-whole-word" aria-hidden="true" /></button>
         </div>
       </div>
       {session.replaceOpen && (
@@ -298,7 +298,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
               title={t('全部替换')} aria-label={t('全部替换')}
               disabled={!ready || session.replaceBusy || preview === null || preview.spots === 0}
               onClick={() => void replaceAll()}>
-              <span className="codicon codicon-replace-all" /></button>
+              <span className="codicon codicon-replace-all" aria-hidden="true" /></button>
           </div>
         </div>
       )}
@@ -421,9 +421,9 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                   <button type="button" className="ide-search-file-fold" data-workbench-search-fold
                     aria-expanded={!fileCollapsed} aria-label={fileCollapsed ? t('展开 {file}', { file: g.file }) : t('折叠 {file}', { file: g.file })}
                     onClick={() => toggleFile(g.file)}>
-                    <span className={'codicon ' + (fileCollapsed ? 'codicon-chevron-right' : 'codicon-chevron-down')} />
+                    <span className={'codicon ' + (fileCollapsed ? 'codicon-chevron-right' : 'codicon-chevron-down')} aria-hidden="true" />
                   </button>
-                  <span className="codicon codicon-file-code" />
+                  <span className="codicon codicon-file-code" aria-hidden="true" />
                   <span className="ide-search-file-name" title={g.file}>{searchFileFace(g.file)}</span>
                   <span className="ide-search-file-count">{t('{n} 处 · {m} 行', { n: g.hits.length, m: g.lineCount })}</span>
                 </div>
@@ -452,7 +452,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                         title={t('替换这一处')} aria-label={t('替换这一处')}
                         disabled={session.replaceBusy}
                         onClick={() => void replaceOneHit(g.file, h)}>
-                        <span className="codicon codicon-replace" /></button>
+                        <span className="codicon codicon-replace" aria-hidden="true" /></button>
                     )}
                   </div>
                   );
