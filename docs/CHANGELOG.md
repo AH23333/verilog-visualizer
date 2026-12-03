@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ey] — 2026-12-03
+
+- **放大预览渲染失败走共享 errorText**：SandboxExpandModal 的 failMsg 此前直接 String(message)，换行与空错都原样透传；改走 errorText，屏上「内部电路渲染失败：{msg}」拿到干净一行。新增 sandboxExpandErrorTextR667ey。
+
+---
+
 ## [R667ex] — 2026-12-03
 
 - **diff 审阅卡写回/删档失败统一 errorText**：DiffReviewCard 两处失败仍手写 String(message).slice(200)；改走共享 errorText(err, 200)，压行、空错兜底与截断一处主人。新增 diffReviewErrorTextR667ex。

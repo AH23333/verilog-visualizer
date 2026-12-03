@@ -34,6 +34,7 @@ import { resolveDefCells } from '../lib/gateSystem';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { serializeGraphCells } from '../lib/sandboxSerialize';
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { errorText } from '../app/errorText';
 
 type StackEntry =
   | { kind: 'def'; name: string }
@@ -229,7 +230,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
         handle.paper.on('render:done', () => { if (fitCount++ < 5) requestAnimationFrame(settleFit); });
       } catch (e) {
         console.warn('[内部电路] 渲染失败:', e);
-        setFailMsg(String((e as Error)?.message || e));
+        setFailMsg(errorText(e));
       }
       (window as any).__innerPaper = handle?.paper;
       setRendering(false);
