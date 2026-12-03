@@ -172,7 +172,7 @@ function connect(target) {
       }));
       const text = panel.textContent || '';
       return {
-        modelLine: /本轮模型：\\S+\\/\\S+/.test(text),   // 2026-11-05 迁：⛔ 锁死 opencode/ 前缀（zen 时代化石——GLM 备选线起来后那颗读数是 zhipu/…）；语义不变＝模型读数行在场。⚠ 本档在模板字符串里＝反斜杠要双写（单写会被折成提前闭合，Invalid flags 实锤）
+        modelLine: /本轮模型：\\S+/.test(text),   // R667bs：上屏只念模型名（⛔ `vv-custom/` provider 前缀）；语义不变＝模型读数行在场。⚠ 本档在模板字符串里＝反斜杠要双写（单写会被折成提前闭合，Invalid flags 实锤）
         tools,
         hasAnswer: /entr|file|director|个|条/.test(text),
         done: !panel.querySelector('[data-workbench-ai-tool]') || ![...panel.querySelectorAll('[data-workbench-ai-tool]')].some((el) => /运行中/.test(el.textContent || '')),

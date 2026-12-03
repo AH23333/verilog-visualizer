@@ -146,8 +146,23 @@ pub fn shadow_commit(root: &Path, message: &str) -> Result<String, String> {
 /// 先捕 T0，revert 落定后再把工作树盖回 T0。
 pub fn capture_tree(root: &Path) -> Result<String, String> {
     fs::create_dir_all(root.join(".vv")).map_err(|e| format!(".vv 目录建不成：{e}"))?;
-    // 排除两道的第一道：pathspec 排除 .vv（⛔ 快照网/审计/名册进影子＝盘洞＋自己咬尾巴）
-    git(root, &["add", "-A", "--", ".", ":(exclude).vv"], true).map_err(|e| explain_add_failure(&e))?;
+    // 固定索引会带上一枪的 cache-tree；每次捕树都从空索引起（索引是缓存，树/commit 才是账），
+    // 并清掉可能残留的 lock。
+    let _ = fs::remove_file(root.join(".vv").join(TEMP_INDEX_NAME));
+    let _ = fs::remove_file(root.join(".vv").join(format!("{TEMP_INDEX_NAME}.lock")));
+    // `.vv/` 已在 .gitignore 里时，**不能**再带 `:(exclude).vv` 路径spec——
+    // Git 会把「被 ignore 的 .vv」和 exclude 撞成 exit 1；此时不带 pathspec，git 自己会跳过 ignore 档。
+    // `.vv/` 没被 ignore 时才用 exclude，保证内部账不进影子。
+    // 但整颗工程被上层 ignore 挡住时（`.` 本身被 ignore），base add 会静默交空树；
+    // 这一脸仍走 exclude，让 git 照实报错，交给 explain_add_failure 说人话。
+    let project_ignored = git(root, &["check-ignore", "-q", "."], false).is_ok();
+    let vv_ignored = git(root, &["check-ignore", "-q", ".vv"], false).is_ok();
+    let add_args: &[&str] = if vv_ignored && !project_ignored {
+        &["add", "-A", "--", "."]
+    } else {
+        &["add", "-A", "--", ".", ":(exclude).vv"]
+    };
+    git(root, add_args, true).map_err(|e| explain_add_failure(&e))?;
     let tree = git(root, &["write-tree"], true)?;
     if tree.is_empty() {
         return Err("git write-tree 交回空树 sha".to_string());
@@ -896,7 +911,7 @@ mod tests {
         fs::create_dir_all(root.join(".vv/snapshots/1")).unwrap();
         fs::write(root.join(".vv/snapshots/1/a.v"), "网里的版本").unwrap();
         fs::write(root.join("ignored.bin"), "IGN").unwrap();
-        fs::write(root.join(".gitignore"), "ignored.bin\n").unwrap();
+        fs::write(root.join(".gitignore"), "ignored.bin\n.vv/\n").unwrap();
 
         let head_before = git_ok(&root, &["rev-parse", "HEAD"]);
         let sha1 = shadow_commit(&root, "cp1").expect("首颗影子 commit");

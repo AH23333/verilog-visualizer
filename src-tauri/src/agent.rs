@@ -489,7 +489,7 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
             } else { String::new() };
             lines.push(format!("工程文件 {} 颗{}：", files.len(), note));
             lines.extend(files.iter().cloned());
-            summary.push(format!("工程树 {} 颗", files.len()));
+            summary.push(format!("工程树 {} 个文件", files.len()));
         }
     }
 
@@ -497,7 +497,7 @@ pub(crate) fn format_context_block(ctx: &Value) -> Option<(String, String)> {
     if !rc.is_empty() {
         lines.push("最近改动（上一轮到这轮之间的净账）：".to_string());
         lines.push(rc.clone());
-        summary.push(format!("最近改动 {} 行", rc.split('\n').count()));
+        summary.push(format!("最近改动 {} 处", rc.split('\n').count()));
     }
 
     if lines.is_empty() { return None; }
@@ -846,14 +846,18 @@ fn mock_script(app: &AppHandle) -> PathBuf {
     if let Ok(dir) = app.path().resource_dir() {
         let p = dir.join("scripts").join("mock-agent.mjs");
         if p.exists() {
-            return p;
+            // Windows 的 resource_dir 交回 verbatim（`\\?\D:\…`）——node 的 CJS loader 不认这颗
+            // 前缀，会把脚本名截成 `D:` 并当场 `EISDIR: lstat 'D:'`。出门前剥（与 mcp_server_path 同一颗主人）。
+            return crate::strip_verbatim(p);
         }
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("extension")
-        .join("scripts")
-        .join("mock-agent.mjs")
+    crate::strip_verbatim(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("extension")
+            .join("scripts")
+            .join("mock-agent.mjs"),
+    )
 }
 
 /// node 解析：打包壳的 PATH 不可赌（扩展侧 mock 用 process.execPath 天然免疫，rust 侧没有等价物）——
@@ -1157,17 +1161,9 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
         "desktop", "ui");
 
     // Agent 地基线（批①）：opencode 臂⛔ 走「每轮一进程」那套（会话活在长驻 server 里）——
-    // 管理面独立成 agent_oc.rs；上屏一句真话（闸与工具的主人是 opencode 引擎）后转调。
-    // 账照上面那行落（posture 四键两壳同形），⛔ 为这颗臂另开账格式。
+    // 管理面独立成 agent_oc.rs；首轮开场白归 sidecar（按 `resumed` 只念一次，R667bs），
+    // 这里⛔ 每轮再塞一遍引擎自述。账照上面那行落（posture 四键两壳同形），⛔ 为这颗臂另开账格式。
     if matches!(cfg.backend, AgentBackend::Opencode) {
-        let sid = session_id.clone();
-        // R579（AI 面板实测实锤）：这句是**上屏给用户读**的（真窗实测：它整串进消息气泡），
-        // 原来括号里写着「Agent 地基线」＝我们内部批次代号，用户读到的是黑话——摘掉，事实不减。
-        // 钉子＝tests/unit/agentBackends.test.ts 的「上屏文案⛔ 夹带内部批次代号」（同尺扫 Rust 这支串）。
-        let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
-            "sessionId": sid, "type": "text",
-            "text": "opencode 引擎驱动：工具回路与权限由 opencode 管理——项目内读写默认允许、项目外改动弹审批浮卡（仅这次/本会话/拒绝）；verilog 工具面经 MCP 桥常开挂载。会话长驻（sidecar 若重启＝上下文丢失，那会如实上屏）。",
-        }}));
         // 模型链：面板模型框（configure 的 config.model）→ 每轮 prompt 的 model 字段
         // （sidecar 解析序 cmd＞env＞argv＞内嵌默认——UI 现改现用，⛔ 靠环境变量）。
         let mut oc_args = args.clone();
@@ -1337,7 +1333,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id.clone(),
                 "type": "text",
-                "text": format!("⚙ 现场随行：{summary}\n"),
+                "text": format!("⚙ 工作上下文：{summary}\n"),
             }}));
         }
         // R6：截断说破（⛔ 悄悄丢正文）
@@ -1345,7 +1341,7 @@ pub fn run(app: AppHandle, cwd: PathBuf, args: Value) {
             let _ = app.emit("vvh-message", json!({ "vvh": "push", "op": "agent", "event": {
                 "sessionId": session_id.clone(),
                 "type": "text",
-                "text": "✂ prompt 超字帽已截断（Windows 命令行 32K 上限护栏）——被截的长文请写进文件让 agent 自己读。\n",
+                "text": "✂ 消息太长，已截断（Windows 命令行 32K 上限）——长文请写进文件让助手读取。\n",
             }}));
         }
         // F3：↻ 续上轮念出来（⛔ 悄悄换会话语境；sid 只露前 8 位＝可核对不泄密面）
@@ -2030,18 +2026,18 @@ mod tests {
         })).expect("全件样例必出块");
         let want_a = "[工作现场·随行]\n当前文件：top.v\n选中 3–5 行：\n```\nassign x=1;\n```\n工程文件 2 颗：\na.v\nb.djs\n最近改动（上一轮到这轮之间的净账）：\nM a.v";
         assert_eq!(a.0, want_a, "块逐字（与 JS 正本同文——分家＝两壳两副排版）");
-        assert_eq!(a.1, "当前文件 top.v・选区 3–5 行・工程树 2 颗・最近改动 1 行");
+        assert_eq!(a.1, "当前文件 top.v・选区 3–5 行・工程树 2 个文件・最近改动 1 处");
         // 样例B（树截断注）
         let b = format_context_block(&json!({"tree":{"files":["x.v"],"truncated":true,"truncatedBy":"files"}})).expect("树样例必出块");
         assert_eq!(b.0, "[工作现场·随行]\n工程文件 1 颗（截断——文件超 200 颗帽，只列前 1 颗）：\nx.v");
-        assert_eq!(b.1, "工程树 1 颗");
+        assert_eq!(b.1, "工程树 1 个文件");
         // 样例C（空⇒None——没采到现场⛔ 编一块）；null 同 None
         assert_eq!(format_context_block(&json!({})), None);
         assert_eq!(format_context_block(&Value::Null), None);
         // 在场钉：折进 prompt 尾部＋⚙ 回执上屏（同切测试段——⛔ 把自己数进去）
         let src = include_str!("agent.rs").split("mod tests").next().unwrap_or("");
         assert!(src.contains("prompt = format!(\"{prompt}\\n\\n{block}\")"), "现场块没拼进 prompt 尾部");
-        assert!(src.contains("⚙ 现场随行："), "⚙ 回执句失踪（随行要念出来——⛔ 悄悄带数据出屏）");
+        assert!(src.contains("⚙ 工作上下文："), "⚙ 回执句失踪（随行要念出来——⛔ 悄悄带数据出屏）");
     }
 
     #[test]
@@ -2061,7 +2057,7 @@ mod tests {
             "tree": {"files":["a.v"],"truncated":false,"truncatedBy":null}
         })).expect("合法显式引用要出块");
         assert_eq!(out.0, "[工作现场·随行]\n当前文件：top.v\n用户指定上下文：文件 src/top.v / 目录 src/rtl\n工程文件 1 颗：\na.v");
-        assert_eq!(out.1, "当前文件 top.v・用户指定 2 项・工程树 1 颗");
+        assert_eq!(out.1, "当前文件 top.v・用户指定 2 项・工程树 1 个文件");
         assert_eq!(format_context_block(&json!({"refs":[{"path":"../secret","kind":"file"}]})), None);
     }
 

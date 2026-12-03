@@ -894,14 +894,14 @@ export function formatContextBlock(ctx) {
       : '';
     lines.push(`工程文件 ${files.length} 颗${note}：`);
     lines.push(...files);
-    summary.push(`工程树 ${files.length} 颗`);
+    summary.push(`工程树 ${files.length} 个文件`);
   }
 
   const rc = typeof ctx.recentChanges === 'string' ? ctx.recentChanges.trim() : '';
   if (rc) {
     lines.push('最近改动（上一轮到这轮之间的净账）：');
     lines.push(rc);
-    summary.push(`最近改动 ${rc.split('\n').length} 行`);
+    summary.push(`最近改动 ${rc.split('\n').length} 处`);
   }
 
   if (lines.length === 0) return null;
@@ -910,6 +910,27 @@ export function formatContextBlock(ctx) {
     block = `${block.slice(0, CONTEXT_BLOCK_CAP)}\n…（现场块截断：超 ${CONTEXT_BLOCK_CAP} 字帽）`;
   }
   return { block, summary: summary.join('・') };
+}
+
+/** 上屏只念用户认得的模型名：`vv-custom/` 是面板内部 provider 前缀，⛔ 端给用户看。 */
+export function displayModelName(model) {
+  const provider = String(model?.providerID ?? '').trim();
+  const id = String(model?.modelID ?? '').trim();
+  if (!id) return '';
+  if (provider === 'vv-custom' || provider === 'opencode') return id;
+  return provider ? `${provider}/${id}` : id;
+}
+
+/** 首轮开场白：只在新后端会话的第一轮念一次（R667bs；⛔ 每轮重复整段引擎自述）。 */
+export const OC_INTRO_TEXT = 'opencode 已连接。项目内文件可直接读写，项目外改动会先弹审批（仅这次 / 本会话 / 拒绝）；Verilog 工具已就绪。会话上下文会保留；后台重启会丢失，界面上会如实提示。';
+
+/** 一轮的 ⚙ 读数：模型与工作上下文合并成一行，⛔ 每轮刷两行开发参数。 */
+export function runMetaLine(model, ctxBlock) {
+  const parts = [];
+  const name = displayModelName(model);
+  if (name) parts.push(`本轮模型：${name}`);
+  if (ctxBlock?.summary) parts.push(`工作上下文：${ctxBlock.summary}`);
+  return parts.length > 0 ? `⚙ ${parts.join(' · ')}\n\n` : '';
 }
 
 /** 进程树收口（审查线 P1-1）：server 挂模块级＝所有出口都能带着它走——fail／shutdown／
@@ -1472,18 +1493,18 @@ async function main() {
           tr.resetRound();
           tr.ctx.sessionId = run.sessionId;
           // 模型显式（默认模型赌出图像模型的教训——见 DEFAULT_MODEL 注）；每轮解析＝UI 现改现用
-          // （cmd.model＝AIPanel 模型框写入的那颗），读数上屏（claude 臂 posture_line 同款调性）。
+          // （cmd.model＝AIPanel 模型框写入的那颗）。R667bs：模型名与工作上下文合并成一行读数，
+          // ⛔ 每轮刷两行 provider/环境变量黑话；首轮开场白只在 resumed=false 时念一次。
           const model = resolveModel({ argvModel: args.model, cmdModel: String(cmd.model ?? '') });
-          if (model) {
-            emit(tagSession({ type: 'text', text: `⚙ 本轮模型：${model.providerID}/${model.modelID}（换：面板模型框直接改，或设 VV_OPENCODE_MODEL）\n` }, run.sessionId));
-          }
           // 块⑤：工作现场随行——context 在场 ⇒ 排版拼进 prompt 尾部（用户的话在前：检查点名册
           // 记 prompt 前 80 字不被现场块冲掉）；⚙ 回执行念出随行了什么（⛔ 悄悄带数据出屏）。
           const ctxBlock = formatContextBlock(cmd.context);
-          const userText = String(cmd.text ?? '');
-          if (ctxBlock) {
-            emit(tagSession({ type: 'text', text: `⚙ 现场随行：${ctxBlock.summary}\n` }, run.sessionId));
+          if (!run.resumed) {
+            emit(tagSession({ type: 'text', text: `${OC_INTRO_TEXT}\n\n` }, run.sessionId));
           }
+          const meta = runMetaLine(model, ctxBlock);
+          if (meta) emit(tagSession({ type: 'text', text: meta }, run.sessionId));
+          const userText = String(cmd.text ?? '');
           await post(ocSessionUrl(run.ocSessionId, '/prompt_async'), {
             ...(model ? { model } : {}),
             parts: [{ type: 'text', text: ctxBlock ? `${userText}\n\n${ctxBlock.block}` : userText }],

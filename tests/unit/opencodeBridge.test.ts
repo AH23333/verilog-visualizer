@@ -20,6 +20,7 @@ import {
   rejectPendingPermissions, redactSecrets, shouldForward, abortTargetsActiveRun, ABORT_TERMINAL_TIMEOUT_MS,
   pickPrepareSession, normalizeOcDirectory, ocSessionMatchesDirectory,
   ocEventSessionId, ocEventBelongsToSession, promptMatchesPreparedRun,
+  displayModelName, OC_INTRO_TEXT, runMetaLine,
 } from '../../sidecar/opencode-agent.mjs';
 
 const textPart = (text: string, delta?: string) => ({
@@ -1024,7 +1025,7 @@ describe('formatContextBlock（块⑤：工作现场排版）', () => {
     expect(b).toContain('always @(posedge clk)');
     expect(b).toContain('src/rtl/sub.v');
     expect(b).toContain('1 file changed');
-    expect(out!.summary).toBe('当前文件 src/top.v・选区 3–7 行・工程树 2 颗・最近改动 2 行');
+    expect(out!.summary).toBe('当前文件 src/top.v・选区 3–7 行・工程树 2 个文件・最近改动 2 处');
   });
 
   it('空对象/非对象/全段缺席 ⇒ null（prompt 原文照发，⛔ 挂空头衔）', () => {
@@ -1055,7 +1056,7 @@ describe('formatContextBlock（块⑤：工作现场排版）', () => {
     expect(byDepth!.block).toContain('有深过 9 层的目录没进');
     const rc = formatContextBlock({ recentChanges: ' a.v | 2 +-' });
     expect(rc!.block).toContain('最近改动');
-    expect(rc!.summary).toBe('最近改动 1 行');
+    expect(rc!.summary).toBe('最近改动 1 处');
   });
 
   it('总帽 12000：超帽截断＋尾注在场；形状不认的字段静默落过（⛔ 抛炸）', () => {
@@ -2825,5 +2826,41 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
     } finally {
       await h.cleanup();
     }
+  });
+});
+
+describe('R667bs 面板读数说人话', () => {
+  it('模型名去掉 vv-custom 内部前缀；外 provider 保留可核对身份', () => {
+    expect(displayModelName({ providerID: 'vv-custom', modelID: 'bailu-2.7-free' })).toBe('bailu-2.7-free');
+    expect(displayModelName({ providerID: 'opencode', modelID: 'deepseek-v4' })).toBe('deepseek-v4');
+    expect(displayModelName({ providerID: 'zhipu', modelID: 'glm-4.5-air' })).toBe('zhipu/glm-4.5-air');
+    expect(displayModelName(null)).toBe('');
+  });
+
+  it('首轮开场白只讲人话：不端 MCP / sidecar / 环境变量 / 浮卡', () => {
+    expect(OC_INTRO_TEXT).toContain('opencode 已连接');
+    for (const jargon of ['MCP', 'sidecar', 'VV_OPENCODE_MODEL', '浮卡', '引擎驱动']) {
+      expect(OC_INTRO_TEXT).not.toContain(jargon);
+    }
+  });
+
+  it('模型与工作上下文合并成一行，不刷两行开发参数', () => {
+    const line = runMetaLine(
+      { providerID: 'vv-custom', modelID: 'bailu-2.7-free' },
+      { summary: '当前文件 top.v・工程树 44 个文件' },
+    );
+    expect(line).toBe('⚙ 本轮模型：bailu-2.7-free · 工作上下文：当前文件 top.v・工程树 44 个文件\n\n');
+    expect(line.split('\n').filter(Boolean)).toHaveLength(1);
+    expect(line).not.toContain('VV_OPENCODE_MODEL');
+    expect(runMetaLine(null, null)).toBe('');
+  });
+
+  it('开场白按 resumed 只念一次；旧引擎自述与旧 ⚙ 现场随行已撤', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'sidecar/opencode-agent.mjs'), 'utf8');
+    expect(src).toContain('if (!run.resumed) {');
+    expect(src).toContain('OC_INTRO_TEXT');
+    expect(src).not.toContain('opencode 引擎驱动');
+    expect(src).not.toContain('⚙ 现场随行：');
+    expect(src).not.toContain('VV_OPENCODE_MODEL）');
   });
 });

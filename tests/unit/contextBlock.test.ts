@@ -272,14 +272,14 @@ describe('F4 对拍：sidecar formatContextBlock（JS 正本）逐字钉——�
     })!;
     expect(a, '样例A 采到现场＝⛔ null（null 会让下面两句读空）').not.toBeNull();
     expect(a.block, '块逐字（与 Rust 镜像同文——分家＝两壳两副排版）').toBe('[工作现场·随行]\n当前文件：top.v\n选中 3–5 行：\n```\nassign x=1;\n```\n工程文件 2 颗：\na.v\nb.djs\n最近改动（上一轮到这轮之间的净账）：\nM a.v');
-    expect(a.summary).toBe('当前文件 top.v・选区 3–5 行・工程树 2 颗・最近改动 1 行');
+    expect(a.summary).toBe('当前文件 top.v・选区 3–5 行・工程树 2 个文件・最近改动 1 处');
   });
 
   it('样例B（树截断注）', () => {
     const b = formatContextBlock({ tree: { files: ['x.v'], truncated: true, truncatedBy: 'files' } })!;
     expect(b, '样例B 采到现场＝⛔ null').not.toBeNull();
     expect(b.block).toBe('[工作现场·随行]\n工程文件 1 颗（截断——文件超 200 颗帽，只列前 1 颗）：\nx.v');
-    expect(b.summary).toBe('工程树 1 颗');
+    expect(b.summary).toBe('工程树 1 个文件');
   });
 
   it('样例C（空⇒null——没采到现场⛔ 编一块）', () => {
@@ -319,7 +319,7 @@ describe('F4 对拍：sidecar formatContextBlock（JS 正本）逐字钉——�
       refs: [{ path: 'src/top.v', kind: 'file' }, { path: 'src/rtl', kind: 'dir' }],
     })!;
     expect(all.block).toBe('[工作现场·随行]\n当前文件：top.v\n选中 3–5 行：\n```\nassign x=1;\n```\n用户指定上下文：文件 src/top.v / 目录 src/rtl\n工程文件 2 颗：\na.v\nb.djs\n最近改动（上一轮到这轮之间的净账）：\nM a.v');
-    expect(all.summary).toBe('当前文件 top.v・选区 3–5 行・用户指定 2 项・工程树 2 颗・最近改动 1 行');
+    expect(all.summary).toBe('当前文件 top.v・选区 3–5 行・用户指定 2 项・工程树 2 个文件・最近改动 1 处');
   });
 
   it('refs：原始 JSON 也做归一——非法跳过、path+kind 去重、20 颗帽', () => {

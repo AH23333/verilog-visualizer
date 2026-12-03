@@ -134,6 +134,15 @@ export function rejectPendingPermissions(opts: {
 export const CONTEXT_BLOCK_CAP: number;
 /** 工作现场排版（块⑤）：context 对象 → { block, summary } | null（全段缺席 ⇒ null＝prompt 原文照发）。 */
 export function formatContextBlock(ctx: unknown): { block: string; summary: string } | null;
+/** 上屏模型名：去掉 `vv-custom/` 内部前缀；外 provider 保留可核对身份。 */
+export function displayModelName(model: { providerID?: string; modelID?: string } | null): string;
+/** 首轮开场白（R667bs：只在新后端会话第一轮念一次）。 */
+export const OC_INTRO_TEXT: string;
+/** 一轮 ⚙ 读数：模型与工作上下文合并成一行；两段都空＝空串。 */
+export function runMetaLine(
+  model: { providerID?: string; modelID?: string } | null,
+  ctxBlock: { summary?: string } | null,
+): string;
 /** 看门狗「进展」判定（P2-5②）：true＝这轮在动；心跳/session.status＝false（只证明连接活着）。 */
 export function isProgressEvent(type: string): boolean;
 export function redactSecrets(text: unknown, secrets: readonly unknown[]): string;

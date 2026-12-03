@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bs] — 2026-12-03
+
+- **c93 AI 面板首批：每轮开发自述收口**：AI 面板每条 assistant 消息都重复「opencode 引擎驱动…MCP 桥…sidecar 若重启…」整段，再刷 `⚙ 本轮模型：vv-custom/…（或设 VV_OPENCODE_MODEL）` 与 `⚙ 现场随行：工程树 44 颗` 两行；11 对消息里同一段自述出现 11 次。改为：Rust 不再每轮发自述；sidecar 只在新后端会话第一轮发一次人话开场白；模型名去掉 `vv-custom/` 前缀，与工作上下文合并成一行 `⚙ 本轮模型：bailu-2.7-free · 工作上下文：工程树 44 个文件`；`颗`→`个文件`、`行`→`处`，prompt 截断句改说「消息太长」。
+- 同批收掉 AI 面板实测的两处硬故障：① mock 后端 Windows `resource_dir()` 的 verbatim `\\?\D:\…` 让 node 报 `EISDIR: lstat 'D:'`，`mock_script` 两条返回都过 `strip_verbatim`；② 工程 `.gitignore` 已忽略 `.vv/` 时 `git add -A -- . :(exclude).vv` 整条 exit 1，`capture_tree` 改为先 `git check-ignore` 再选 pathspec，并每次清固定索引与 lock。
+- 验证（定向，⛔ 全量）：`opencodeBridge` 129＋`contextBlock` 14＝143 tests 全绿；`agentBackends` 4＋`aiPanelMisc` 28＝32 tests 全绿；`tsc --noEmit` 0；cargo `f4_context_block_mirrors_the_sidecar` 与 `shadow_commit_and_restore_roundtrip` 各 1 passed。真窗新线程 `PANEL4`：开场白 1 次、模型/上下文 1 行、回答另起一段；同线程续发 `PANEL2/3` intro 仍 1 次，旧串 `VV_OPENCODE_MODEL/sidecar/MCP 桥/引擎驱动/浮卡` 均 0。
+- 字据：`.tmpbuild/r667bs-new-thread-done.png`、`.tmpbuild/r667bs-third-done.png`、`.tmpbuild/c93-progress.md`。
+
+---
+
 ## [R667br] — 2026-12-03
 
 - **c92 屏显「帽」术语收口**：首页、资源管理器、快开、快照、AI 工具卡与审批卡仍把实现层的「清单帽 / 目录帽 / 文件帽 / 深度帽 / 渲染帽 / 预览帽 / 保留帽」直接念给用户。统一改成「上限 / 达到读取上限 / 超过上限 / 已按保留上限清理」，保留真实数字与「至少」下界，不把截断冒充全量。
