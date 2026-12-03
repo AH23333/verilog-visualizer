@@ -1199,7 +1199,7 @@ export const EN: Record<string, string> = {
   '操作没能做成：{msg}': 'Operation failed: {msg}',
   '没能问到工程目录，复制不了绝对路径。': 'Could not read the project folder — the absolute path cannot be copied.',
   '没能写进剪贴板：{msg}': 'Could not write to the clipboard: {msg}',
-  '没能读出剪贴板：': 'Could not read the clipboard: ',
+  '没能读出剪贴板：{msg}': 'Could not read the clipboard: {msg}',
   '永久删除 {name}？': 'Permanently delete {name}?',
   '此操作无法撤销。': 'This cannot be undone.',
   '删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
@@ -1603,7 +1603,8 @@ export const EN: Record<string, string> = {
   '另存为…': 'Save As…',
   '已另存为：{path}': 'Saved as: {path}',
   '已另存为：{path}——那颗在工程外，本窗编辑的还是原来那份。': 'Saved as: {path} — that file is outside the project; this window is still editing the original.',
-  '另存为没写成：': 'Save As did not write: ',
+  '另存为没写成：{msg}': 'Save As did not write: {msg}',
+  '宿主回了"没取消"却没交出落点（这一发没写成，不算用户取消）': 'The host reported "not cancelled" but returned no destination (nothing was written; this is not a user cancellation)',
   '全部保存': 'Save All',
   '没能保存「{name}」——其余的没动。': 'Could not save "{name}" — the rest were left untouched.',
 

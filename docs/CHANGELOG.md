@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667eu] — 2026-12-03
+
+- **编辑器壳本地 why 退役，剪贴板/另存为句收口**：IdeShell 私有 why 删除，磁盘三态、打开文档、配置读取、侧栏清单等七个失败臂改走共享 errorText；剪贴板读取与另存为失败改为 {msg} 单句；另存为落点缺席那句裸拼中文补 t() 与英文项。新增 ideShellErrorTextR667eu，旧三处字面量跟随。
+
+---
+
 ## [R667et] — 2026-12-03
 
 - **工程树错误文本统一走共享 errorText**：UnifiedTree 里「⛔ import 回环，就地复制」的 why 副本退役，目录读失败、批量移动半边脸/全败脸统一走 errorText；目录读失败改 {msg} 单句，en 同步。新增 unifiedTreeErrorTextR667et，ideShell 旧字面量跟随。

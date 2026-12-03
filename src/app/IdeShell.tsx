@@ -220,7 +220,6 @@ import { monacoThemeData, monacoThemeForDataset, type ThemeId } from './themeTok
  *   新命令 editor.reload（palette-only⛔ 键位；ack 总线，没人接＝showNotice⛔ 无声失败）。
  */
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁长度：侧栏⛔ 把布局撑破）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 /** 批次④：初读炸的脸——三态（删/目录/二进制）给「编辑器里那份还在＋保存会怎样」的实话，
  *  判不出（unknown/tooLarge）沿用旧句＋原始报错（⛔ 拿本地化 OS 串糊用户，⛔ 裁掉诚实腿）。 */
 const openErrMsg = (raw: string): string => {
@@ -668,7 +667,7 @@ function SourcePanel(props: IDockviewPanelProps) {
   const [diskGone, setDiskGone] = useState<{ kind: DiskErrorKind; msg: string } | null>(null);
   const diskGoneLatchedRef = useRef<DiskErrorKind | null>(null);
   const reportDiskGone = useCallback((e: unknown): void => {
-    const w = why(e);
+    const w = errorText(e);
     const kind = classifyDiskError(w);
     const msg = diskGoneMessage(kind, w);
     setDiskGone({ kind, msg });
@@ -776,7 +775,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         if (rst !== null) restoreMarkRef.current = true;
         setBody(rst ?? content);
       })
-      .catch((e) => { if (live) setErr(why(e)); });
+      .catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
   }, [path, readDisk]);
   // R370：路径变化（唯一通道＝改名 retarget；初次开格编辑器未建，正文到手才走创建 effect）——
@@ -842,7 +841,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       return true;
     } catch (e) {
       // 失败：why 原文上屏；基线与 tab 前缀都不碰（洗白＝编谎）。
-      setSaveErr(why(e));
+      setSaveErr(errorText(e));
       return false;
     }
   }, [path, flashNote, syncDirtyTitle, readDisk, doReloadFromDisk, reportDiskGone]);
@@ -864,12 +863,12 @@ function SourcePanel(props: IDockviewPanelProps) {
     try {
       r = await bridgeSaveAsText(baseOf(from), content);
     } catch (e) {
-      showNotice(t('另存为没写成：') + why(e), { severity: 'error' });
+      showNotice(t('另存为没写成：{msg}', { msg: errorText(e) }), { severity: 'error' });
       return;
     }
     if (r.cancelled) return;   // 取消＝用户自己的正常下落（CanvasApp 导出同一把尺），⛔ 报错⛔ 留痕
     const savedAs = r.savedAs ?? '';
-    if (!savedAs) { showNotice(t('另存为没写成：') + '宿主回了"没取消"却没交出落点（这一发没写成，不算用户取消）', { severity: 'error' }); return; }   // 落点缺席＝程序失职句（⇔ exportUtils.saveExport 同一颗裸串主人，⛔ 第二把词条）
+    if (!savedAs) { showNotice(t('另存为没写成：{msg}', { msg: t('宿主回了"没取消"却没交出落点（这一发没写成，不算用户取消）') }), { severity: 'error' }); return; }   // 落点缺席＝程序失职句（⇔ exportUtils.saveExport 同一颗裸串主人，⛔ 第二把词条）
     // 根内外判据＝export_display_name 那颗主人（protocol.rs）：根内＝'/' 分隔相对名，根外＝绝对路径
     // （盘符 `C:` 或 UNC `//server` 打头）。
     const outside = /^[a-zA-Z]:/.test(savedAs) || savedAs.startsWith('/');
@@ -1076,7 +1075,7 @@ function SourcePanel(props: IDockviewPanelProps) {
               if (!sel) return;
               edCreated.executeEdits('vvh-paste', [{ range: sel, text: r.text, forceMoveMarkers: true }]);
               edCreated.pushUndoStop();
-            } catch (err) { showNotice(t('没能读出剪贴板：') + why(err), { severity: 'error' }); }
+            } catch (err) { showNotice(t('没能读出剪贴板：{msg}', { msg: errorText(err) }), { severity: 'error' }); }
           })();
         };
         host.addEventListener('keydown', onPasteKey, true);
@@ -1323,7 +1322,7 @@ function SourcePanel(props: IDockviewPanelProps) {
               })));
               setCfgErr(null);
             })
-            .catch((e) => { if (live && myId === chkSeq) setCfgErr(why(e)); });   // 失败脸同样只报**最新那一拍**的（旧拍的错顶掉新的红线＝假脸）
+            .catch((e) => { if (live && myId === chkSeq) setCfgErr(errorText(e)); });   // 失败脸同样只报**最新那一拍**的（旧拍的错顶掉新的红线＝假脸）
         };
         runCheck();
         markSub = ed.onDidChangeModelContent(() => {
@@ -1636,7 +1635,7 @@ function DocPanel(props: IDockviewPanelProps) {
     if (!path || !getVsCodeApiOrNull()) return;
     let live = true;
     setErr(null);
-    bridgeOpenDoc(path).catch((e) => { if (live) setErr(why(e)); });
+    bridgeOpenDoc(path).catch((e) => { if (live) setErr(errorText(e)); });
     return () => { live = false; };
   }, [path]);
   return (
@@ -2452,9 +2451,9 @@ export default function IdeShell() {
     const g = ++listSeq.current;
     const myStatus = ++statusReadSeq.current;   // R532·U8：status 腿序号——换根窗内更早发出的旧根读数回包 ⛔ 竞写新根回放（listSeq 同款纪律）
     bridgeListSources().then((r: SourcesList) => { if (alive.current && g === listSeq.current) setSources(r); })
-      .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setSources(EMPTY_SOURCES); setSideErr(why(e)); } });
+      .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setSources(EMPTY_SOURCES); setSideErr(errorText(e)); } });
     bridgeListDocs().then((r: DocsList) => { if (alive.current && g === listSeq.current) setDocs(r); })
-      .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setDocs(EMPTY_DOCS); setSideErr(why(e)); } });
+      .catch((e: { message?: string } | null) => { if (alive.current && g === listSeq.current) { setDocs(EMPTY_DOCS); setSideErr(errorText(e)); } });
     bridgeStatus().then((s: ShellStatus) => {
       // R532·U8：序号守卫＋新根到手＝换根回放臂当场揭守卫回放（回放先于写效应重订——同一回包内同步完成）。
       if (alive.current && statusReadSeq.current === myStatus) { setStatus(s); setStatusKnown(true); replayRootSwapLayout(s.projectRoot); }

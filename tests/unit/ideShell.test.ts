@@ -2115,7 +2115,7 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     expect(shell415, '清理行带上三颗（B1 起 cursorSub 同收；B80 起 scrollSub 插座同收——序列改判在案）').toContain('markSub?.dispose(); cursorSub?.dispose(); scrollSub?.dispose(); if (vsTimer) { clearTimeout(vsTimer); vsTimer = null; } if (markTimer) clearTimeout(markTimer);');
     // ③ 晚到的应答整颗丢掉：按旧正文算出的行号画到新正文上＝把上一拍的话指给用户看。
     expect(shell415, '逐枪编号＋旧读数丢弃').toContain('if (!live || !mm || myId !== chkSeq) return;');
-    expect(shell415, '失败脸同样只报最新那一拍').toContain('if (live && myId === chkSeq) setCfgErr(why(e));');
+    expect(shell415, '失败脸同样只报最新那一拍').toContain('if (live && myId === chkSeq) setCfgErr(errorText(e));');
     // ④ 域界只在 SPA 问那颗主人（R416 起两副）：只读脸那两处走 isReadonlyConfigDoc、那一枪走
     //    isCheckableConfigDoc（含可编辑的层表）——⛔ 任何一处自己写匹配串（口径开始漂＝假告警那族）。
     expect(shell415, '只读那颗也走域界主人').toContain('readOnly: isReadonlyConfigDoc(path),');
@@ -2530,8 +2530,8 @@ describe('UI 拉齐批 B79：编辑器粘贴接管（wv2 readText 悬挂 ⇒ 桌
     expect(shell, 'undo 一站（⛔ 逐字符碎站）').toContain('edCreated.pushUndoStop();');
   });
   it('拒单诚实脸＋en 键', () => {
-    expect(shell).toContain("showNotice(t('没能读出剪贴板：') + why(err), { severity: 'error' })");
-    expect(read('src/i18n/en.ts')).toContain("'没能读出剪贴板：'");
+    expect(shell).toContain("showNotice(t('没能读出剪贴板：{msg}', { msg: errorText(err) }), { severity: 'error' })");
+    expect(read('src/i18n/en.ts')).toContain("'没能读出剪贴板：{msg}'");
   });
 });
 
