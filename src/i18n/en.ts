@@ -520,6 +520,8 @@ export const EN: Record<string, string> = {
   '（引擎未运行，仅展示）': '(engine not running — display only)',
   '翻转第 {index} 位': 'Toggle bit {index}',
   '点击切换时钟电平（0/1）': 'Click to toggle the clock level (0/1)',
+  '{label}：{value}，回车切换': '{label}: {value}. Press Enter to toggle.',
+  '{label}：{value}（只读）': '{label}: {value} (read-only)',
   '点击切换该输入的状态': 'Click to toggle this input',
   '输出值只读（由电路计算得出）': 'Output values are read-only (computed by the circuit)',
   'No inputs. 放一个输入引脚/时钟即可在此切换。': 'No inputs yet. Place an input pin / clock to toggle here.',

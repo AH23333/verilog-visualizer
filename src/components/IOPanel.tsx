@@ -63,29 +63,39 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
       ? String(it.value).split('').map((b, k) => {
         const bitIndex = k;
         return (
-          <span
+          <button
+            type="button"
             key={k}
             data-io-bit={`${it.id}:${bitIndex}`}
             onClick={(e) => { e.stopPropagation(); (host.toggleInputBit || host.toggleInput)(it.id, bitIndex); }}
+            aria-label={t('翻转第 {index} 位', { index: bitIndex })}
+            aria-pressed={b === '1'}
             title={t('翻转第 {index} 位', { index: bitIndex })}
             style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-              width: 15, height: 15, marginLeft: 2, borderRadius: 2, cursor: 'pointer',
+              width: 15, height: 15, marginLeft: 2, padding: 0, borderRadius: 2, cursor: 'pointer',
               fontSize: '0.625rem', fontWeight: 700, lineHeight: 1,
               background: b === '1' ? 'var(--accent)' : 'var(--surface)',
               color: b === '1' ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)',
               border: '1px solid var(--border)',
             }}
-          >{b === '1' ? '1' : '0'}</span>
+          >{b === '1' ? '1' : '0'}</button>
         );
       })
       : null;
     return (
-    <button
+    <div
       key={it.id}
       data-io-row={it.id}
       data-io-kind={interactive ? 'input' : 'output'}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={interactive ? t('{label}：{value}，回车切换', { label: it.label, value: it.value }) : t('{label}：{value}（只读）', { label: it.label, value: it.value })}
       onClick={() => { if (interactive) host.toggleInput(it.id); }}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || !interactive) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); host.toggleInput(it.id); }
+      }}
       title={interactive ? (it.type === 'Clock' ? t('点击切换时钟电平（0/1）') : t('点击切换该输入的状态')) : t('输出值只读（由电路计算得出）')}
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 6,
@@ -111,7 +121,7 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
           color: it.value === '1' ? (interactive ? 'var(--danger)' : 'var(--success)') : 'var(--text-muted)',
         }}>{it.value}</span>
       )}
-    </button>
+    </div>
     );
   };
 

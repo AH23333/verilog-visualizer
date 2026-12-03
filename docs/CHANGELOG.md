@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ga] — 2026-12-03
+
+- **输入面板逐位开关补齐键盘可达**：输入行的每个位格原来是 span onClick，鼠标能点、Tab 到不了；外层又是 button，直接补 button 会变成 button 嵌 button。外层改具名 role=button 的 div（Enter/空格切整条、子格按键不冒泡），每个位格改真 button、报 aria-pressed 当前位。新增 ioPanelKeyboardR667ga。
+
+---
+
 ## [R667fz] — 2026-12-03
 
 - **Peek 结果补列表语义**：Peek 浮层原来是一排可点 div：键盘靠 window capture 能走，但屏读只听到一串文本，不知道这是「定义/引用结果列表」、也不知道哪条选中。结果区补 listbox 具名，命中行补 option、aria-selected 与「路径 第几行 第几列」可读名；en 补译。新增 peekOverlaySemanticsR667fz。
