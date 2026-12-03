@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ca] — 2026-12-03
+
+- **c101 模型重试行：provider／gateway_unavailable 黑话收口**：真窗出现「⚠ provider 重试中（第 1 次）：Service Unavailable: gateway_unavailable」——「provider」和上游 slug 都直接端给用户。改为「⚠ 模型服务暂时不可用（服务暂时没有响应），正在第 1 次重试…」；`gateway_unavailable`／`service unavailable` 折成「服务暂时没有响应」，其它上游原句留在括号里供排查，不丢信息。
+- 同步 `opencodeBridge` 的 retry 字钉与三处真实 sidecar IO 等待条件；新增 gateway slug 的直译案。
+- 验证（定向，⛔ 全量）：`opencodeBridge` 129/129，`tsc --noEmit` 0。真窗旧句已实拍；新句需 sidecar 重启后下一次真实重试才上屏，未强行制造限流。
+- 字据：`.tmpbuild/c101-progress.md`。
+
+---
+
 ## [R667bz] — 2026-12-03
 
 - **c100 审批失败卡：桥侧／fail-closed 术语收口**：审批应答回执失败时，会话内红字仍念「应答没有送达桥侧——桥侧会在超时后自动拒绝（fail-closed）。」——「桥侧」「fail-closed」都是实现词，用户不知道谁在等、为什么自动拒。改为「审批应答没有送达审批服务——超时后会自动拒绝。」，英文表同步替换；标题「⚠ 审批回执失败」、错误码与「知道了」不变。

@@ -901,13 +901,17 @@ describe('isProgressEvent（审查线 P2-5②：busy 看门狗的进展判定）
   });
 });
 
-describe('session.status 翻译（深度实测补：retry 照实念，⛔ 静默鬼影）', () => {
-  it('retry ⇒ ⚠ 文本行（attempt＋message 原句）；busy/idle 等常态噪声照吞', () => {
+describe('session.status 翻译（深度实测补：retry 人话上屏，⛔ 静默鬼影）', () => {
+  it('retry ⇒ 人话文本行（attempt＋必要原句）；busy/idle 等常态噪声照吞', () => {
     const tr = makeTranslator();
     expect(tr.translate({
       type: 'session.status',
       properties: { status: { type: 'retry', attempt: 1, message: 'Free usage exceeded, retrying' } },
-    })).toEqual([{ type: 'text', text: '⚠ provider 重试中（第 1 次）：Free usage exceeded, retrying\n' }]);
+    })).toEqual([{ type: 'text', text: '⚠ 模型服务暂时不可用（Free usage exceeded, retrying），正在第 1 次重试…\n' }]);
+    expect(tr.translate({
+      type: 'session.status',
+      properties: { status: { type: 'retry', attempt: 1, message: 'Service Unavailable: gateway_unavailable' } },
+    })).toEqual([{ type: 'text', text: '⚠ 模型服务暂时不可用（服务暂时没有响应），正在第 1 次重试…\n' }]);
     // busy 是每轮常态噪声——⛔ 上屏（每轮一行「忙」＝刷屏）
     expect(tr.translate({ type: 'session.status', properties: { status: { type: 'busy' } } })).toEqual([]);
     expect(tr.translate({ type: 'session.status', properties: { status: { type: 'idle' } } })).toEqual([]);
@@ -915,7 +919,7 @@ describe('session.status 翻译（深度实测补：retry 照实念，⛔ 静默
     expect(tr.translate({ type: 'session.status', properties: {} })).toEqual([]);
     expect(tr.translate({
       type: 'session.status', properties: { status: { type: 'retry' } },
-    })).toEqual([{ type: 'text', text: '⚠ provider 重试中（第 0 次）：\n' }]);
+    })).toEqual([{ type: 'text', text: '⚠ 模型服务暂时不可用，正在第 0 次重试…\n' }]);
   });
 
   it('resetRound 清旧模型会话的 retry 段，新轮心跳不继承判死时钟', () => {
@@ -2762,7 +2766,7 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prompt('front-retry', a.ocSessionId!, '持续重试的一轮');
       await waitFor(() => h.state.prompts.length === 1, 'prompt 到达');
       h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'retry', attempt: 1, message: 'Provider is overloaded' } } });
-      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-retry' && String(ev.text).includes('provider 重试中'), 'retry 上屏');
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-retry' && String(ev.text).includes('模型服务暂时不可用'), 'retry 上屏');
       h.setClock(119_000);
       h.inject({ type: 'message.updated', properties: { sessionID: a.ocSessionId, info: { id: 'm-retry', role: 'assistant' } } });
       h.inject({ type: 'session.updated', properties: { sessionID: a.ocSessionId, info: { id: a.ocSessionId } } });
@@ -2788,7 +2792,7 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prompt('front-retry-silent', a.ocSessionId!, '完全静默的重试');
       await waitFor(() => h.state.prompts.length === 1, 'prompt 到达');
       h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'retry', attempt: 1, message: 'Provider is overloaded' } } });
-      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-retry-silent' && String(ev.text).includes('provider 重试中'), 'retry 上屏');
+      await h.waitEvent((ev) => ev.type === 'text' && ev.sessionId === 'front-retry-silent' && String(ev.text).includes('模型服务暂时不可用'), 'retry 上屏');
       h.setClock(120_001);
       await delay(60);
       expect(h.events.some((ev) => ev.type === 'text' && String(ev.text).includes('120 秒没有进展')), '活跃 retry 不能被通用看门狗抢先 stopping').toBe(false);
@@ -2810,7 +2814,7 @@ describe('按轮模型会话隔离（真实 sidecar IO）', () => {
       h.prompt('front-retry-approval', a.ocSessionId!, '重试后要审批');
       await waitFor(() => h.state.prompts.length === 1, 'prompt 到达');
       h.inject({ type: 'session.status', properties: { sessionID: a.ocSessionId, status: { type: 'retry', attempt: 1, message: 'overloaded' } } });
-      await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('provider 重试中'), 'retry 上屏');
+      await h.waitEvent((ev) => ev.type === 'text' && String(ev.text).includes('模型服务暂时不可用'), 'retry 上屏');
       h.inject(roundApproval(a.ocSessionId!, 'perm-retry'));
       await h.waitEvent((ev) => ev.type === 'approval' && ev.approvalId === 'perm-retry', '审批卡上屏');
       h.setClock(600_000);

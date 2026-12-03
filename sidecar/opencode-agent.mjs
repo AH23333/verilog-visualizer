@@ -288,7 +288,12 @@ export function makeTranslator(opts = {}) {
         if (!retrySince) retrySince = now();   // 连续 retry 段的起点（封顶闸的表）
         const att = Number(st.attempt) || 0;
         const msg = String(st.message ?? '').slice(0, 300);
-        out.push({ type: 'text', text: `⚠ provider 重试中（第 ${att} 次）：${msg}\n` });
+        // R667ca：provider/gateway_unavailable 是上游字段名——直接念给用户＝黑话。服务不可用的
+        // 常见英文 slug 收成人话；其它原句留在括号里，供排查时不丢信息。
+        const detail = /gateway_unavailable|service unavailable/i.test(msg)
+          ? '服务暂时没有响应'
+          : msg.trim();
+        out.push({ type: 'text', text: `⚠ 模型服务暂时不可用${detail ? `（${detail}）` : ''}，正在第 ${att} 次重试…\n` });
       }
       return out;
     }
