@@ -1141,7 +1141,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
 
   it('⑫f 诚实边界：问不出照说・宿主没报照说・browser 无 runtime 直说＋失败 ⚠ 进流（⛔ 假流式・假输入框）', () => {
     const panel = stripComments(readPanel());
-    expect(panel, 'status 读失败的脸（问不出本身上屏——statusDock 同款）').toContain('agent 读数：问不出（status 读取失败）。');
+    expect(panel, 'status 读失败的脸（问不出本身上屏——statusDock 同款）').toContain('暂时读不到 AI 服务状态，请稍后重试。');
     expect(panel, '宿主没报 agent 段的脸（⛔ 折回编一句「已就绪」）').toContain('模型信息暂时读不到。');
     expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。');
     expect(panel, '无 runtime＝输入面真停用（disabled 传到 Composer.Input）').toContain('disabled={noHost}');
@@ -1157,7 +1157,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panelRaw, '两张脸注（同一 agent 通道两张脸——ChatPanel 原样保留的 why）').toContain('同一 agent 通道的两张脸');
     const en = read('src/i18n/en.ts');
     for (const k of [
-      'agent 读数：问不出（status 读取失败）。',
+      '暂时读不到 AI 服务状态，请稍后重试。',
       '模型信息暂时读不到。',
       '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。',
       '{n} 项待你审批——请在当前会话内处理。',
@@ -1243,7 +1243,8 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panel, 'file_edit 全文进 result＋old 透传').toContain("const result = { path, content: e.content ?? '', old: e.old ?? '' };");
     expect(card, '默认整卡收起').toContain('const [expanded, setExpanded] = useState(false);');
     expect(card, '完整展开回路').toContain('{expanded && (');
-    expect(card, '展开态报屏').toContain('aria-expanded={expanded}');
+    expect(card, '展开态报屏（无内容时不谎报可展开——R667bv 收紧）').toContain('aria-expanded={canExpand ? expanded : undefined}');
+    expect(card, '展开区 id 只在可展开时挂').toContain('aria-controls={canExpand ? detailId : undefined}');
     expect(card, '展开 toggle 锚').toContain('data-workbench-ai-expand');
     expect(card, '展开文案').toContain("t('展开全文')");
     expect(card, '收起文案').toContain("t('收起全文')");

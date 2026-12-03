@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667cb] — 2026-12-03
+
+- **c102 AI 状态读失败：agent／status 黑话收口**：状态 RPC 失败时，状态行仍念「agent 读数：问不出（status 读取失败）。」——两个英文实现词夹中文。改为「暂时读不到 AI 服务状态，请稍后重试。」，英文表同步。
+- 顺手修 c96 留下的陈旧单测：`ideShell` ⑫i 仍钉 `aria-expanded={expanded}`，而 c96 已收紧为 `canExpand ? expanded : undefined`——补第二颗 `aria-controls` 钉，测试与产品语义重新对齐。
+- 验证（定向，⛔ 全量）：`ideShell` 146/146、`i18n` 27/27＝173 tests 全绿，`tsc --noEmit` 0。当前无 status 读失败态，未真窗复拍。
+- 字据：`.tmpbuild/c102-progress.md`。
+
+---
+
 ## [R667ca] — 2026-12-03
 
 - **c101 模型重试行：provider／gateway_unavailable 黑话收口**：真窗出现「⚠ provider 重试中（第 1 次）：Service Unavailable: gateway_unavailable」——「provider」和上游 slug 都直接端给用户。改为「⚠ 模型服务暂时不可用（服务暂时没有响应），正在第 1 次重试…」；`gateway_unavailable`／`service unavailable` 折成「服务暂时没有响应」，其它上游原句留在括号里供排查，不丢信息。

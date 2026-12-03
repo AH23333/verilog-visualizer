@@ -592,7 +592,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
   const { status, failed, roster, modelErr, setModelErr, refresh, note, flashNote, holdNote } = state;
   const agent = status?.agent ?? null;
   const statusNote = failed
-    ? t('agent 读数：问不出（status 读取失败）。')
+    ? t('暂时读不到 AI 服务状态，请稍后重试。')
     : status && !status.agent
       ? t('模型信息暂时读不到。')
       : null;

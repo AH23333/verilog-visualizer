@@ -761,7 +761,7 @@ export const EN: Record<string, string> = {
   // 键一并随葬（孤儿键同款教训），通道含义改由 title 那颗新键说。
   '画布上那张对话面与本面板走同一条 agent 通道': 'The chat panel on the canvas shares this panel’s agent channel',
   // ===== R376／#202 AI 面板（AIPanel——assistant-ui 全套） =====
-  'agent 读数：问不出（status 读取失败）。': 'Agent readout: unavailable (status read failed).',
+  '暂时读不到 AI 服务状态，请稍后重试。': 'AI service status is unavailable right now. Please try again shortly.',
   '模型信息暂时读不到。': 'Model info is unavailable right now.',
   '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。': 'This window has no agent runtime (browser preview) — run agents from the desktop shell or the VS Code shell.',
   '退出码 {n}': 'exit code {n}',
