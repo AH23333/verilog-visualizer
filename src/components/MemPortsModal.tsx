@@ -160,7 +160,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
                   <option value="X">{t('同址写：冲突（输出 x）')}</option>
                 </select>
               </label>
-              <button data-memports-del-rd={i} onClick={() => setRd((l) => l.filter((_, k) => k !== i))}
+              <button data-memports-del-rd={i} aria-label={t('删除读口 {port}', { port: `rd${i}` })} onClick={() => setRd((l) => l.filter((_, k) => k !== i))}
                 style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
@@ -186,7 +186,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
                 </select>
               </label>
               <span style={{ flex: 1 }} />
-              <button data-memports-del-wr={i} onClick={() => setWr((l) => l.filter((_, k) => k !== i))}
+              <button data-memports-del-wr={i} aria-label={t('删除写口 {port}', { port: `wr${i}` })} onClick={() => setWr((l) => l.filter((_, k) => k !== i))}
                 style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
