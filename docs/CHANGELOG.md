@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667la] — 2026-12-03
+
+- **权限确认层 Tab 自囚、Esc 只退一层**：权限确认 alertdialog 只有两颗钮，但 Tab 可把焦点漏回背后输入区、菜单仍悬着；Esc 又被外层 document 捕获相连坐关整张菜单。确认层补 Tab/Shift+Tab 两钮成环，Esc 只退确认层并还焦清单，外层捕获相在该层内让路。新增 permissionConfirmTrapR667la。
+
+---
+
 ## [R667kz] — 2026-12-03
 
 - **Peek 列表持焦并播报选中项**：Peek 浮层的 listbox 从不可聚焦、无 aria-activedescendant：↑↓ 只改视觉选中，读屏完全无感且焦点仍留在 Monaco。开层把焦点交给 listbox，option 补稳定 id 与 aria-activedescendant，关层还位原焦点。新增 peekListActiveDescendantR667kz。

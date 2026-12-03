@@ -67,6 +67,7 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
 }): React.JSX.Element {
   const listRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const acceptRef = useRef<HTMLButtonElement>(null);
   const hasConfirmation = confirmation !== undefined;
   const firstEnabled = options.findIndex((o) => !o.disabled);
   const selectedEnabled = options.findIndex((o) => o.selected && !o.disabled);
@@ -144,6 +145,22 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
           role="alertdialog"
           aria-modal="false"
           aria-label={confirmation.message}
+          onKeyDown={(e) => {
+            // R667la：确认层只两颗钮——Tab/Shift+Tab 在层内成环，⛔ 把焦点漏回背后输入区；
+            // Esc 只退这一层（document 捕获相见下面 inConfirm 让路），菜单本体继续开着。
+            if (e.key === 'Tab') {
+              e.preventDefault();
+              const target = e.shiftKey
+                ? (document.activeElement === cancelRef.current ? acceptRef.current : cancelRef.current)
+                : (document.activeElement === acceptRef.current ? cancelRef.current : acceptRef.current);
+              target?.focus();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              confirmation.cancel();
+              requestAnimationFrame(() => listRef.current?.focus());
+            }
+          }}
           style={{ borderTop: '1px solid var(--ide-border-strong)', marginTop: 3, padding: '6px 3px 3px', display: 'flex', flexDirection: 'column', gap: 6 }}
         >
           <div style={{ color: 'var(--ide-chrome-fg)', fontSize: 11, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{confirmation.message}</div>
@@ -152,7 +169,7 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
               onClick={() => { confirmation.cancel(); listRef.current?.focus(); }} style={{ ...actionStyle, height: 24, padding: '0 7px', fontSize: 11 }}>
               {t('取消')}
             </button>
-            <button type="button" data-workbench-ai-permission-confirm-accept=""
+            <button ref={acceptRef} type="button" data-workbench-ai-permission-confirm-accept=""
               onClick={confirmation.accept} style={{ ...actionStyle, height: 24, padding: '0 8px', fontSize: 11, borderColor: 'var(--ide-accent)' }}>
               {t('确定')}
             </button>
@@ -230,6 +247,8 @@ export function AgentComposerControls({
     };
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
+      // 确认层自己收 Esc（只退这一层，菜单继续开）——捕获相 ⛔ 抢先连坐关整张菜单。
+      if ((e.target as HTMLElement | null)?.closest?.('[data-workbench-ai-permission-confirm]')) return;
       e.preventDefault();
       e.stopPropagation();
       closeMenu(true);
