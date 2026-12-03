@@ -20,8 +20,11 @@ describe('R500 P2-13：导出下拉 Esc＋hover 出 CSS 类', () => {
   const css = readFile('src/index.css');
   it('Esc 收起：exportOpen 时挂 window keydown（Escape 关下拉——旧形只有点外部一条收路）', () => {
     expect(ct, 'keydown 监听在场').toContain("window.addEventListener('keydown'");
-    expect(ct, 'Escape 分支').toContain("if (e.key === 'Escape') setExportOpen(false)");
+    expect(ct, 'Escape 分支').toContain("if (e.key === 'Escape') { setExportOpen(false); exportButtonRef.current?.focus(); }");
     expect(ct, '卸载摘监听').toContain("window.removeEventListener('keydown'");
+    expect(ct, '菜单触发关系').toContain('aria-haspopup="menu"');
+    expect(ct, '菜单语义').toContain('role="menu"');
+    expect(ct, '菜单项语义').toContain('role="menuitem"');
   });
   it('hover 出 CSS 类：下拉项 className＋index.css 的 :hover 规则（⛔ JS 手摇 style.background）', () => {
     expect(ct, '⛔ onMouseEnter 直改样式还在').not.toContain('onMouseEnter');

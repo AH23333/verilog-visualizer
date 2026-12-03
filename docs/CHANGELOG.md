@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dt] — 2026-12-03
+
+- **画布导出下拉：语义与键盘焦点收口**：导出触发钮补 aria-haspopup/aria-expanded/aria-controls，下拉容器与菜单项补 menu/menuitem 语义；Esc 关闭后把焦点还给触发钮，不再丢到 body。同步 r500 闸的 Escape 字面量与菜单语义断言。
+
+---
+
 ## [R667ds] — 2026-12-03
 
 - **c145 权限确认态点外不散，重开菜单幽灵弹确认**：打开权限菜单、点「完全访问」出现确认框后点页面外：旧形只 `setOpenMenu(null)`，`permissionConfirm` 仍是 true；再次打开权限菜单会直接弹确认框，用户没再选「完全访问」。点外改走 `closeMenu(false)`，禁用时一并清确认态。验证（定向）：`aiComposerLabelsR667at` 3/3、`i18n` 27/27＝30 全绿，`tsc --noEmit` 0。

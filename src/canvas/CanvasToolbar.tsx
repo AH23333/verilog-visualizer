@@ -36,6 +36,7 @@ export default function CanvasToolbar({
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const exportBoxRef = useRef<HTMLDivElement>(null);
+  const exportButtonRef = useRef<HTMLButtonElement>(null);
   // R667w：工具条按钮不许换行/被挤扁；窄窗由容器横向滚动兜底。
   const FIT = { whiteSpace: 'nowrap', flexShrink: 0 } as const;
 
@@ -46,7 +47,7 @@ export default function CanvasToolbar({
       if (!exportBoxRef.current?.contains(e.target as Node)) setExportOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setExportOpen(false);
+      if (e.key === 'Escape') { setExportOpen(false); exportButtonRef.current?.focus(); }
     };
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
@@ -190,8 +191,12 @@ export default function CanvasToolbar({
       ><Copy size={13} /> {t('复制到沙盒')}</button>
       <div ref={exportBoxRef} style={{ position: 'relative' }}>
         <button
+          ref={exportButtonRef}
           onClick={() => setExportOpen((v) => !v)}
           data-tool="export"
+          aria-haspopup="menu"
+          aria-expanded={exportOpen}
+          aria-controls={exportOpen ? 'vv-canvas-export-menu' : undefined}
           title={t('导出当前电路')}
           style={{
             ...FIT,
@@ -202,7 +207,7 @@ export default function CanvasToolbar({
           }}
         ><Download size={13} /> {t('导出')} <ChevronDown size={12} /></button>
         {exportOpen && (
-          <div style={{
+          <div id="vv-canvas-export-menu" role="menu" aria-label={t('导出当前电路')} style={{
             position: 'absolute', top: 'calc(100% + 4px)', left: 0, zIndex: 30,
             minWidth: 160, background: 'var(--surface)', border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)', padding: 4, boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
@@ -212,7 +217,7 @@ export default function CanvasToolbar({
               { label: t('电路 JSON（.json）'), action: onExportJson, title: t('导出电路数据快照（.json）——与沙盒工具栏的「JSON」导出（电路文档 .djs，含引用的部件定义）是两种产物') },
               { label: t('综合网表（.v）'), action: onExportNetlist },
             ].map((it) => (
-              <button key={it.label} onClick={() => { setExportOpen(false); it.action(); }}
+              <button key={it.label} type="button" role="menuitem" onClick={() => { setExportOpen(false); it.action(); }}
                 title={it.title}
                 className="canvas-export-item"
                 style={{
