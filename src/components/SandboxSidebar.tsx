@@ -78,7 +78,7 @@ function SandboxSidebar({
             title={t('展开{what}', { what: t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '侧栏') })}
             style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)',
               cursor: 'pointer', padding: 4, lineHeight: 1, display: 'inline-flex' }}>
-            <ChevronRight size={14} />
+            <ChevronRight aria-hidden="true" size={14} />
           </button>
         </div>
       ) : (
@@ -121,7 +121,7 @@ function SandboxSidebar({
                   cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
-                <Undo2 size={14} />
+                <Undo2 aria-hidden="true" size={14} />
               </button>
             )}
             {/* R101：标题栏按钮组**照抄编译模式 Sidebar**——导入文件 / 新建文件 /
@@ -134,7 +134,7 @@ function SandboxSidebar({
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
-              <Plus size={14} />
+              <Plus aria-hidden="true" size={14} />
             </button>
             {/* R102：新建文件改为**弹窗命名**（与编译模式一致）——早前是点了直接自动命名，
                 用户点的是"新建"却没机会起名。⚠ 测试夹具 `_ui.cjs#newSandboxFile` 已同步
@@ -147,7 +147,7 @@ function SandboxSidebar({
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
-              <FileText size={14} />
+              <FileText aria-hidden="true" size={14} />
             </button>
             <button onClick={async () => {
               const v = await askFs({ title: t('新建文件夹'), label: t('文件夹名称'), defaultValue: 'my_folder', confirmLabel: t('创建'), validate: V_SB_NAME });
@@ -157,14 +157,14 @@ function SandboxSidebar({
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
-              <FolderPlus size={14} />
+              <FolderPlus aria-hidden="true" size={14} />
             </button>
             <button onClick={() => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); }} aria-label={t('刷新')} title={t('刷新')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
-              <RefreshCw size={13} />
+              <RefreshCw aria-hidden="true" size={13} />
             </button>
             </>)}
             {/* ：收起那颗从 `!docMode` 那组里**挪出来**——真窗量到部件面板（palette）与
@@ -176,7 +176,7 @@ function SandboxSidebar({
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
-              <PanelLeftClose size={14} />
+              <PanelLeftClose aria-hidden="true" size={14} />
             </button>
           </div>
         </div>

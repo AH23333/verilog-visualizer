@@ -198,7 +198,7 @@ export default function SandboxFileTree({
         {/* 状态圆点：与编译模式行节奏一致（激活＝accent，其余＝muted） */}
         <div style={{ width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
           background: isActive ? 'var(--accent)' : 'var(--text-muted)' }} />
-        <span style={{ flexShrink: 0, display: 'inline-flex', color: 'var(--text-muted)' }}><FileText size={14} /></span>
+        <span style={{ flexShrink: 0, display: 'inline-flex', color: 'var(--text-muted)' }}><FileText aria-hidden="true" size={14} /></span>
         {isRenaming ? (
           <input
             autoFocus
@@ -227,7 +227,7 @@ export default function SandboxFileTree({
             aria-label={t('重命名「{name}」', { name: f.name })}
             className="sb-rename-btn"
             style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 2px', opacity: 0.5, flexShrink: 0, display: 'inline-flex' }}>
-            <Pencil size={12} />
+            <Pencil aria-hidden="true" size={12} />
           </button>
         )}
       </div>
@@ -269,10 +269,10 @@ export default function SandboxFileTree({
               outlineOffset: -1,
             }}>
             <span style={{ width: 14, marginRight: 4, display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
-              {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+              {isCollapsed ? <ChevronRight aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
             </span>
             <span style={{ marginRight: 4, display: 'inline-flex', alignItems: 'center', color: 'var(--text-muted)', flexShrink: 0 }}>
-              {isCollapsed ? <Folder size={14} /> : <FolderOpen size={14} />}
+              {isCollapsed ? <Folder aria-hidden="true" size={14} /> : <FolderOpen aria-hidden="true" size={14} />}
             </span>
             {isRenaming ? (
               <input
@@ -289,7 +289,7 @@ export default function SandboxFileTree({
             ) : (
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{child.name}</span>
             )}
-            {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check size={12} /></span>}
+            {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check aria-hidden="true" size={12} /></span>}
           </div>
           {!isCollapsed && (
             <>

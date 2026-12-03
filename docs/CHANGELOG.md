@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ks] — 2026-12-03
+
+- **沙盒侧栏与文件树图标全隐藏**：沙盒侧栏 7 颗、文件树 8 颗 lucide 图标未标 aria-hidden。全部补 aria-hidden 并新增 sandboxTreeIconsR667ks 双文件钉。
+
+---
+
 ## [R667kr] — 2026-12-03
 
 - **沙盒工具栏图标全隐藏**：沙盒工具栏 16 颗 lucide 图标未标 aria-hidden，读屏会把装饰图标当无名图像念。全量补齐并新增 sandboxToolbarIconsR667kr 钉死本文件。
