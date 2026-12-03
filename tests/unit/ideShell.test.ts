@@ -1219,11 +1219,11 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     // 切换成功后再读一次 status（「谁在答」由真值刷新——ChatPanel「切换后再问一次」同款；
     // 轮询反钉 ⑫e 已咬全面板，这里不再放第二颗 setInterval 钉）。
     expect(panel, '切换成功后再读 status（⛔ 本地改 state 假装切成）').toMatch(/await refresh\(\);[\s\S]{0,80}flashNote\(t\('已切到/);   // R424 批次①：回执上屏搬 useTransientNote
-    expect(panel, '换后端失败脸（⛔ 吞声）').toContain("t('换后端失败：{msg}'");
+    expect(panel, '切换 AI 服务失败脸（⛔ 吞声）').toContain("t('切换 AI 服务失败：{msg}'");
     // 切换真语义注（agent.rs 实读：每轮 spawn 现读 CURRENT＝下一轮生效，正在跑的那轮照旧——
     // ⛔ 谎称热切）——头注咬原文＋select title 上屏说真话。
     expect(readPanel(), '切换真语义注在场（每轮 spawn 现读——头注 why）').toContain('每轮 spawn 时现读');
-    expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('后端：切换从下一轮生效（正在跑的那轮照旧跑完）。')");
+    expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('AI 服务：切换从下一轮生效（正在跑的那轮照旧跑完）。')");
   });
 
   it('⑫h2 permissionMode 状态契约：配置可空、status.agent 回同名档位、清除不靠前端映射', () => {
@@ -1279,7 +1279,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
       .toMatch(/\{\s*path\s*&&\s*onOpenSource\s*&&/);
     expect(panel, 'R585：wrapper 真递 openSourcePath＝reviewPath').toContain('openSourcePath={reviewPath || undefined}');
     expect(panel.includes('改前'), '⛔ 伪造改前/改后对照').toBe(false);
-    for (const k of ['后端：切换从下一轮生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
+    for (const k of ['AI 服务：切换从下一轮生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
   });

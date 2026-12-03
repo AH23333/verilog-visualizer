@@ -242,7 +242,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => { setModelDraft(agent?.model ?? ''); }, [agent?.model]);
 
   /** 抬头与每行前缀用那颗真值；读不到（老宿主/没那段读数）时说"不知道"，⛔ 退回写"AI"。 */
-  const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知后端');
+  const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知 AI 服务');
 
   /** F21：点击停止只负责同步取消本地流；后端回执/重试/卸载停止全部归共享状态机。 */
   function stopRun(): void {
@@ -269,7 +269,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       await refreshAgent();
       setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: agent?.rows.find((r) => r.id === id)?.label ?? id }) }]);
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('换后端失败：{msg}', { msg: (err as Error).message })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换 AI 服务失败：{msg}', { msg: (err as Error).message })}` }]);
     }
   }
 
@@ -407,7 +407,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         {/* ：抬头念的是真在答的那颗，⛔ 恒定写"AI 助手"（名册里那颗 label 是数据，⛔ 再 t() 一遍） */}
         <span style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>{t('助手')} · {speaker}</span>
         <select
-          aria-label={t('换后端')}
+          aria-label={t('切换 AI 服务')}
           value={agent?.backend ?? ''}
           disabled={!agent || busy || !agentStop.controller.canSend()}
           onChange={(e) => void switchBackend(e.target.value)}

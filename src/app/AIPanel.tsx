@@ -613,7 +613,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       await refresh();
       flashNote(t('已切到 {name}（设置已保存）', { name }));
     } catch (err) {
-      holdNote(`⚠ ${t('换后端失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('切换 AI 服务失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
   };
   // Agent 地基线：模型框（⛔ 靠环境变量）——写进 configure 的 config.model（Rust CURRENT 每轮
@@ -670,14 +670,14 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           </>
         )}
         {/* 后端名只由下拉念一次（R667am：旧形文本与下拉各念一遍同一身份）。 */}
-        <span style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('后端')}</span>
+        <span style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('AI 服务')}</span>
         <select
           data-workbench-ai-backend
-          aria-label={t('换后端')}
+          aria-label={t('切换 AI 服务')}
           value={agent?.backend ?? ''}
           disabled={!agent || busy}
           onChange={(e) => void switchBackend(e.target.value)}
-          title={t('后端：切换从下一轮生效（正在跑的那轮照旧跑完）。')}
+          title={t('AI 服务：切换从下一轮生效（正在跑的那轮照旧跑完）。')}
           style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
@@ -709,7 +709,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       </div>
       {agent?.backend === 'mock' && (
         <div data-workbench-ai-demo-warning style={{ marginTop: 4, padding: '5px 7px', color: 'var(--ide-chrome-muted)', background: 'var(--ide-list-inactive-sel)', borderRadius: 4 }}>
-          {t('演示模式只返回预设内容，不能回答你的工程问题。选择真实后端；可复用 CLI 登录，或按需配置 API。')}
+          {t('演示模式只返回预设内容，不能回答你的工程问题。选择真实的 AI 服务；可复用 CLI 登录，或按需配置 API。')}
         </div>
       )}
       {currentBackend && !currentBackend.available && agent?.backend !== 'mock' && (
