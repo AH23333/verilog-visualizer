@@ -504,6 +504,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
             const face = termTabFace(m.title, cwdBase);
             return (
               <div key={m.id} className={'vv-term-tab' + (m.id === activeId ? ' vv-term-tab-on' : '') + (m.exited ? ' vv-term-tab-dead' : '') + (m.ghost ? ' vv-term-tab-ghost' : '')}
+                id={`vv-term-tab-${m.id}`}
                 role="tab" aria-selected={m.id === activeId} tabIndex={m.id === activeId ? 0 : -1}
                 aria-controls="vv-term-host"
                 aria-label={m.ghost ? t('上次的会话 {title}（点击重开新 shell）', { title: face }) : m.exited ? t('{title}（已退出）', { title: face }) : t('会话 {title}', { title: face })}
@@ -557,7 +558,9 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           </span>
         )}
       </div>
-      <div className="vv-term-host" ref={hostRef} data-workbench-terminal-host id="vv-term-host" role="tabpanel" aria-label={t('终端')} />
+      <div className="vv-term-host" ref={hostRef} data-workbench-terminal-host id="vv-term-host" role="tabpanel"
+        aria-labelledby={activeId ? `vv-term-tab-${activeId}` : undefined}
+        aria-label={activeId ? undefined : t('终端')} />
       {phase === 'boot' && tabs.length === 0 && (
         <div className="vv-term-exit-note" data-workbench-terminal-booting role="status" aria-live="polite">
           {t('正在连接终端…')}

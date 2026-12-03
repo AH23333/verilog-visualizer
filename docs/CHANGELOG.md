@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lc] — 2026-12-03
+
+- **终端面板按活动会话报名字**：终端会话 tab 没有 id，唯一 tabpanel 用恒定 aria-label「终端」：切会话后读屏仍只念「终端」，分不出当前是哪条。每颗 tab 补稳定 id，tabpanel 改为 aria-labelledby 活动 tab（无会话时退回「终端」）。新增 terminalPanelLabelledR667lc。
+
+---
+
 ## [R667lb] — 2026-12-03
 
 - **搜索命中方向键真的搬焦点**：搜索结果 listbox 的 ↑/↓ 只更新 hitCur，roving tabIndex 随之把旧行变 -1，但 DOM 焦点仍留在旧行；读屏的 aria-activedescendant 也不在持焦元素上。方向键更新后把焦点送到新命中行。新增 searchArrowFocusR667lb。
