@@ -28,14 +28,15 @@ const stripComments = (src: string): string => src.replace(/\/\*[\s\S]*?\*\//g, 
 
 import { errorLine, approvalPointerLine, doneFailureLine } from '../../src/app/agentEventLines';
 import { t } from '../../src/i18n';
-import { applyChatToolEvent, settleApprovalMessage, settlePendingChatTools, chatErrorText, type Msg } from '../../src/canvas/ChatPanel';
+import { applyChatToolEvent, settleApprovalMessage, settlePendingChatTools, type Msg } from '../../src/canvas/ChatPanel';
+import { errorText } from '../../src/app/errorText';
 
-describe('ChatPanel 错误行文本（R667dl）', () => {
+describe('errorText（R667dl/c139）', () => {
   it('空错误＝未知原因；长错误收成一行并截 160 字', () => {
-    expect(chatErrorText(undefined)).toBe('未知原因');
-    expect(chatErrorText(new Error(''))).toBe('未知原因');
-    expect(chatErrorText({ message: 'a\nb' })).toBe('a b');
-    expect(chatErrorText({ message: 'x'.repeat(200) }).length).toBe(160);
+    expect(errorText(undefined)).toBe('未知原因');
+    expect(errorText(new Error(''))).toBe('未知原因');
+    expect(errorText({ message: 'a\nb' })).toBe('a b');
+    expect(errorText({ message: 'x'.repeat(200) }).length).toBe(160);
   });
 });
 

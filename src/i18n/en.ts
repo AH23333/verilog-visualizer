@@ -861,7 +861,6 @@ export const EN: Record<string, string> = {
   '切换模型失败：{msg}': 'Could not switch models: {msg}',
   '切换权限失败：{msg}': 'Could not switch permissions: {msg}',
   '未知原因': 'unknown reason',
-  '换权限失败：{msg}': 'Could not change permission: {msg}',
   '路径不能为空。': 'The path cannot be empty.',
   '路径包含无效字符。': 'The path contains invalid characters.',
   '只能添加工程内的相对路径，不能使用绝对路径、盘符或 URL。': 'Add only project-relative paths; absolute paths, drive letters, and URLs are not allowed.',
@@ -1113,14 +1112,13 @@ export const EN: Record<string, string> = {
   '模型': 'Model',
   '模型记为 {m}（下一轮生效）': 'Model set to {m} (takes effect next round)',
   '模型已恢复默认（下一轮生效）': 'Model restored to default (takes effect next round)',
-  '换模型失败：{msg}': 'Failed to set model: {msg}',
   // 块④：名册现读＋模型族错误出路钮
   '未接': 'not connected',
   '读取模型列表失败：{msg}（仍可手动填写模型）': 'Failed to load the model list: {msg} (you can still enter a model manually)',
   '模型不可达：{msg}': 'Model unreachable: {msg}',
-  '换回默认（{m}）': 'Switch back to default ({m})',
-  '换回内置默认模型': 'Switch back to the built-in default model',
-  '已换回内置默认模型（下一轮生效）': 'Switched back to the built-in default model (takes effect next round)',
+  '恢复默认（{m}）': 'Restore default ({m})',
+  '恢复内置默认模型': 'Restore the built-in default model',
+  '已恢复内置默认模型（下一轮生效）': 'Restored the built-in default model (takes effect next round)',
   '清空模型设置＝使用内置默认模型': 'Clearing the model setting uses the built-in default model',
 
   // ===== Agent 地基线·批②块⑤：上下文注入（工作现场随行） =====

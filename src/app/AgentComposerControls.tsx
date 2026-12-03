@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { t } from '../i18n';
+import { errorText } from './errorText';
 import { shortForWidth } from './displayFace';
 import type { AgentAttachment } from './useAgentAttachments';
 import { configureOpencodePermission } from './useAgentConnection';
@@ -256,7 +257,7 @@ export function AgentComposerControls({
         await configureOpencodePermission(mode);
         closeMenu(true);
       } catch (error) {
-        setPermissionError(t('换权限失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) }));
+        setPermissionError(t('切换权限失败：{msg}', { msg: errorText(error) }));
       }
       return;
     }

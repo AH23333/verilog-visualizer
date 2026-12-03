@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dm] — 2026-12-03
+
+- **c139 错误文本逻辑两脸各抄一份，且空错误仍可能上屏「undefined」**：工作台 AI 面板与画布对话各写 `String((err as Error)?.message || err).slice(...)`，空错误得到 `undefined`；模型/权限动作还混用「换」「切换」「换回」「恢复」四种说法。
+- 抽出 `app/errorText.ts`：字符串 message→压成一行→去首尾→按 `maxLength`（默认 160）截断；空错误落「未知原因」。画布对话删本地副本，AI 面板六处、`AgentComposerControls` 一处、分叉/删除两处统一接这颗。
+- 可见动作词统一：「换模型失败/换权限失败」→「切换模型失败/切换权限失败」，「已换回/换回默认/换回内置」→「已恢复/恢复默认/恢复内置」。
+- `aiModelErrorCopyR667by` 钉同步新句；`chatPanelDormant` 的 `errorText` 行为钉保留。
+- 验证（定向）：`i18n` 27/27、`chatPanelDormant` 21/21、`aiModelErrorCopyR667by` 1/1、`aiComposerLabelsR667at` 2/2、`aiPanelMisc` 28/28＝79 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dl] — 2026-12-03
 
 - **c138 画布对话错误行可能显示「undefined」或整段堆栈**：`ChatPanel` 三处 catch 直接 `(err as Error).message`——空错误上屏 `⚠ 切换 AI 服务失败：undefined`，长错误把整段原始信息塞进聊天记录；且「换模型/换权限」与面板正式说法不一致。

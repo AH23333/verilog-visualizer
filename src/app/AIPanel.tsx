@@ -63,6 +63,7 @@ import {
 import { MarkdownTextPrimitive, memoizeMarkdownComponents } from '@assistant-ui/react-markdown';
 import { agentSessionId, getAgentHost, onAgentEvent, type AgentBackend, type AgentEvent } from '../lib/host/agentHost';
 import { errorLine, approvalPointerLine, doneFailureLine } from './agentEventLines';   // F22：两脸共用翻译件
+import { errorText } from './errorText';
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
@@ -613,7 +614,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       await refresh();
       flashNote(t('已切到 {name}（设置已保存）', { name }));
     } catch (err) {
-      holdNote(`⚠ ${t('切换 AI 服务失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('切换 AI 服务失败：{msg}', { msg: errorText(err) })}`);
     }
   };
   // Agent 地基线：模型框（⛔ 靠环境变量）——写进 configure 的 config.model（Rust CURRENT 每轮
@@ -629,7 +630,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       await refresh();
       flashNote(v ? t('模型记为 {m}（下一轮生效）', { m: v }) : t('模型已恢复默认（下一轮生效）'));
     } catch (err) {
-      holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('切换模型失败：{msg}', { msg: errorText(err) })}`);
     }
   };
   // 块④：模型族错误的出路钮——清回空配置＝sidecar 解析序落回内嵌默认（DEFAULT_MODEL，ready 的
@@ -641,9 +642,9 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: null });
       await refresh();
       setModelErr('');
-      flashNote(t('已换回内置默认模型（下一轮生效）'));
+      flashNote(t('已恢复内置默认模型（下一轮生效）'));
     } catch (err) {
-      holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('切换模型失败：{msg}', { msg: errorText(err) })}`);
     }
   };
   return (
@@ -768,7 +769,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
             title={t('清空模型设置＝使用内置默认模型')}
             style={{ flex: 'none', padding: '1px 8px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
           >
-            {roster.defaultModel ? t('换回默认（{m}）', { m: roster.defaultModel }) : t('换回内置默认模型')}
+            {roster.defaultModel ? t('恢复默认（{m}）', { m: roster.defaultModel }) : t('恢复内置默认模型')}
           </button>
         </div>
       )}
@@ -1788,7 +1789,7 @@ export default function AIPanel() {
       const binding = await aiThreadStorage.getSessionBinding(next.activeId);
       if (aiThreadStorage.scopeId === next.activeId) setThreadBound(!!binding?.ocSessionId);
     } catch (error) {
-      holdNote(`⚠ ${t('读取会话列表失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('读取会话列表失败：{msg}', { msg: errorText(error) })}`);
     }
   }, [holdNote]);
   useEffect(() => {
@@ -1808,7 +1809,7 @@ export default function AIPanel() {
       agentStop.controller.reset();
       await refreshThreads();
     } catch (error) {
-      holdNote(`⚠ ${t('会话切换失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('会话切换失败：{msg}', { msg: errorText(error) })}`);
     } finally {
       setThreadBusy(false);
     }
@@ -1826,7 +1827,7 @@ export default function AIPanel() {
       agentStop.controller.reset();
       await refreshThreads();
     } catch (error) {
-      holdNote(`⚠ ${t('新会话创建失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('新会话创建失败：{msg}', { msg: errorText(error) })}`);
     } finally {
       setThreadBusy(false);
     }
@@ -1860,7 +1861,7 @@ export default function AIPanel() {
       flashNote(t('已分叉当前会话。'));
       return true;
     } catch (error) {
-      holdNote(`⚠ ${t('会话分叉失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 300) })}`);
+      holdNote(`⚠ ${t('会话分叉失败：{msg}', { msg: errorText(error, 300) })}`);
       return false;
     } finally {
       setThreadBusy(false);
@@ -1889,7 +1890,7 @@ export default function AIPanel() {
       else flashNote(t('已删除会话。'));
       return true;
     } catch (error) {
-      holdNote(`⚠ ${t('会话删除失败：{msg}', { msg: String((error as Error)?.message || error).slice(0, 300) })}`);
+      holdNote(`⚠ ${t('会话删除失败：{msg}', { msg: errorText(error, 300) })}`);
       return false;
     } finally {
       setThreadBusy(false);
@@ -1908,7 +1909,7 @@ export default function AIPanel() {
       await refresh();
       flashNote(t('模型记为 {m}（下一轮生效）', { m: id }));
     } catch (err) {
-      holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('切换模型失败：{msg}', { msg: errorText(err) })}`);
     }
   }, [agent, setModelErr, refresh, flashNote, holdNote]);
   const changePermission = useCallback(async (mode: string): Promise<void> => {
@@ -1918,7 +1919,7 @@ export default function AIPanel() {
       await refresh();
       flashNote(t('权限记为 {mode}（下一轮生效）', { mode }));
     } catch (err) {
-      holdNote(`⚠ ${t('换权限失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
+      holdNote(`⚠ ${t('切换权限失败：{msg}', { msg: errorText(err) })}`);
     }
   }, [agent, refresh, flashNote, holdNote]);
   // 浏览器预览窗＝browser 档（getAgentHost 收口的主人说了算——⛔ 自己摸 __TAURI__/acquireVsCodeApi）
