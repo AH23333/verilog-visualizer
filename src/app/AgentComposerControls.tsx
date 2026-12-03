@@ -226,7 +226,7 @@ export function AgentComposerControls({
   useEffect(() => {
     if (!openMenu) return;
     const onPointerDown = (e: PointerEvent): void => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpenMenu(null);
+      if (!rootRef.current?.contains(e.target as Node)) closeMenu(false);
     };
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
@@ -242,7 +242,7 @@ export function AgentComposerControls({
     };
   }, [openMenu, closeMenu]);
 
-  useEffect(() => { if (disabled) setOpenMenu(null); }, [disabled]);
+  useEffect(() => { if (disabled) { setOpenMenu(null); setPermissionConfirm(false); } }, [disabled]);
 
   const permissionQuestion = backend === 'opencode'
     ? t('完全访问（工程内）会自动允许修改本工程内的文件；不会自动执行终端命令，也不会放宽工程外访问。通过 MCP 删除、导入和系统操作仍会询问。确定继续吗？')

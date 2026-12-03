@@ -19,4 +19,10 @@ describe('R667at AI 模型按钮短脸', () => {
     expect(c).toContain("{t('模型管理')}");
     expect(c).not.toContain("{t('管理')}");
   });
+
+  it('点外/禁用都清掉权限确认态，重开菜单不幽灵弹确认', () => {
+    const c = read('src/app/AgentComposerControls.tsx');
+    expect(c).toContain('if (!rootRef.current?.contains(e.target as Node)) closeMenu(false);');
+    expect(c).toContain('if (disabled) { setOpenMenu(null); setPermissionConfirm(false); }');
+  });
 });

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ds] — 2026-12-03
+
+- **c145 权限确认态点外不散，重开菜单幽灵弹确认**：打开权限菜单、点「完全访问」出现确认框后点页面外：旧形只 `setOpenMenu(null)`，`permissionConfirm` 仍是 true；再次打开权限菜单会直接弹确认框，用户没再选「完全访问」。点外改走 `closeMenu(false)`，禁用时一并清确认态。验证（定向）：`aiComposerLabelsR667at` 3/3、`i18n` 27/27＝30 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dr] — 2026-12-03
 
 - **c144 检查点错误文本仍裸取 message**：设置错误、revert 事件、回滚 catch 三处各自 `String((e as Error)?.message || e)` / `e.message ?? ...`；空错误留白、长错误整段上屏。三处统一 `errorText`（空→未知原因，长截 160），revert 事件保留「会话回滚失败」兜底。验证（定向）：`checkpointFace` 11/11、`checkpointEscRoute` 12/12、`i18n` 27/27＝50 全绿，`tsc --noEmit` 0。
