@@ -121,13 +121,13 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '6px 12px',
           fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-secondary, #666)',
           borderBottom: '1px solid var(--border-subtle, #eee)' }}>
-          <span>{t('数据位宽')} <input data-memports-f="bits" value={String(bits)} style={{ ...boxStyle, width: 44 }}
+          <span>{t('数据位宽')} <input data-memports-f="bits" aria-label={t('数据位宽')} value={String(bits)} style={{ ...boxStyle, width: 44 }}
             onChange={(e) => setBits(Number(e.target.value) || 0)} /></span>
-          <span>{t('地址位宽')} <input data-memports-f="abits" value={String(abits)} style={{ ...boxStyle, width: 44 }}
+          <span>{t('地址位宽')} <input data-memports-f="abits" aria-label={t('地址位宽')} value={String(abits)} style={{ ...boxStyle, width: 44 }}
             onChange={(e) => setAbits(Number(e.target.value) || 0)} /></span>
-          <span>{t('字数')} <input data-memports-f="words" value={wordsStr} placeholder={t('默认 {count}', { count: 1 << Math.min(abits, 16) })}
+          <span>{t('字数')} <input data-memports-f="words" aria-label={t('字数')} value={wordsStr} placeholder={t('默认 {count}', { count: 1 << Math.min(abits, 16) })}
             style={{ ...boxStyle, width: 70 }} onChange={(e) => setWordsStr(e.target.value)} /></span>
-          <span>{t('地址偏移')} <input data-memports-f="offset" value={offsetStr} placeholder="0"
+          <span>{t('地址偏移')} <input data-memports-f="offset" aria-label={t('地址偏移')} value={offsetStr} placeholder="0"
             style={{ ...boxStyle, width: 56 }} onChange={(e) => setOffsetStr(e.target.value)} /></span>
         </div>
 
