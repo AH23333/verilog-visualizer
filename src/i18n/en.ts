@@ -1828,7 +1828,7 @@ export const EN: Record<string, string> = {
   '目标路径解析失败，未内嵌改动预览——点头前自己开档核对': 'Target path could not be resolved; change preview not embedded — open the file and verify before approving',
   // ===== R497 P0-2（wb34）：审批回执失败脸＋堆叠排队（settledIds/堆叠帽同轮） =====
   '⚠ 审批回执失败': '⚠ Approval reply failed',
-  '应答没有送达桥侧——桥侧会在超时后自动拒绝（fail-closed）。': 'Your decision did not reach the bridge — it will be rejected automatically after the timeout (fail-closed).',
+  '审批应答没有送达审批服务——超时后会自动拒绝。': 'The approval response did not reach the approval service; it will be rejected automatically after timeout.',
   '错误码：{code}': 'Error code: {code}',
   '（无错误详情）': '(no error details)',
   '显示编译源码视图': 'Show Compiled Sources View',
