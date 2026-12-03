@@ -102,9 +102,23 @@ export default function SettingsWorkbench({ children, onClose }: {
     const observer = new MutationObserver(focusContent);
     observer.observe(root, { childList: true, subtree: true });
     focusContent();
+    const onTab = (e: KeyboardEvent): void => {
+      if (e.key !== 'Tab') return;
+      const stops = Array.from(root.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ));
+      if (stops.length === 0) { e.preventDefault(); root.focus(); return; }
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === root)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+    };
+    root.addEventListener('keydown', onTab);
     return () => {
       disposed = true;
       observer.disconnect();
+      root.removeEventListener('keydown', onTab);
       if (previous?.isConnected) previous.focus();
     };
   }, []);
@@ -149,6 +163,7 @@ export default function SettingsWorkbench({ children, onClose }: {
       className="ide-settings-shell"
       data-workbench-settings-shell
       role="dialog"
+      aria-modal="true"
       aria-label={t('设置')}
       tabIndex={-1}
       onClick={stop}

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jv] — 2026-12-03
+
+- **设置编辑器模态收口**：设置壳声明 role=dialog 却没有 aria-modal，Tab 也能穿到背后的工作台。补 aria-modal=true；在既有焦点 effect 里挂 root keydown 的 Tab 环，首尾回绕、无停靠点留壳。新增 settingsModalFocusR667jv。
+
+---
+
 ## [R667ju] — 2026-12-03
 
 - **全仓 codicon 装饰性收口与回归钉**：面包屑符号图标的 aria-hidden 原本落在三元表达式尾行，阅读与扫荡都易漏；提前到开标签首行。新增全仓扫荡测试：src 下所有含 codicon 的 span 开标签必须带 aria-hidden，防后续新增图标再漏。新增 codiconSweepR667ju。
