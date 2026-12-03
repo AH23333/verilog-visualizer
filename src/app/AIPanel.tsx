@@ -1952,11 +1952,10 @@ export default function AIPanel() {
           <ThreadPrimitive.Root style={{ flex: '1 1 auto', minHeight: 'var(--ai-thread-min, 0)', display: 'flex', flexDirection: 'column' }}>
           <ThreadPrimitive.Viewport autoScroll style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
             <ThreadPrimitive.Empty>
-              {/* 用户反馈⑥：空态从一行小字升级成 Copilot Chat 问候脸（居中 sparkle＋引导句立式排）。 */}
+              {/* R667x：抬头已有「AI 助手」，输入框已有「问点什么…」；空态只留 sparkle，
+                  不再在面板中心重复标题与占位句。 */}
               <div data-workbench-ai-empty style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '24px 16px', textAlign: 'center' }}>
                 <span className="codicon codicon-sparkle" style={{ fontSize: 22, color: 'var(--ide-accent)' }} />
-                <span style={{ fontSize: 12.5, color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
-                <span style={runningHintStyle}>{t('问点什么，或让它改代码…')}</span>
               </div>
             </ThreadPrimitive.Empty>
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />

@@ -3197,11 +3197,14 @@ describe('用户反馈⑥：AI 面板美化（VS Code Copilot Chat 拉齐）', (
     expect(en, 'en.ts 新键：AI 助手').toContain("'AI 助手': 'AI Assistant'");
   });
 
-  it('⑥② 空态欢迎面：居中 sparkle＋引导句（⛔ 一行小字裸摆）', () => {
+  it('⑥② 空态只留 sparkle（标题/引导由面板头与输入占位承担）', () => {
     // sparkle 两处在场（面板头＋空态欢迎——两颗都是美化本体）。
     expect((panelCode.match(/codicon-sparkle/g) ?? []).length, 'sparkle 恰两处（面板头＋空态）').toBe(2);
     expect(panelCode, '空态立式居中排（Copilot 问候脸）').toMatch(/ThreadPrimitive\.Empty>[\s\S]{0,600}?justifyContent: 'center'/);
-    expect(panelCode, '空态引导句还在（既有键复用——i18n 零新增）').toContain("t('问点什么，或让它改代码…')");
+    const at = panelCode.indexOf('data-workbench-ai-empty');
+    const empty = panelCode.slice(at, panelCode.indexOf('</ThreadPrimitive.Empty>', at));
+    expect(empty, '空态不再重复面板头标题').not.toContain("t('AI 助手')");
+    expect(empty, '空态不再重复输入框占位句').not.toContain("t('问点什么，或让它改代码…')");
   });
 
   it('⑥③ 输入面：发送钮带 send 图标（圆角拉齐 Copilot 同族）', () => {

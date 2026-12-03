@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667x] — 2026-12-03
+
+- **c46 AI 面板空态去重**：空态中心原来重复「AI 助手」标题和「问点什么，或让它改代码…」引导句——前者抬头已有，后者输入框占位已有。删掉这两行，只留居中 sparkle 图标；抬头、输入占位、aria-label 各留一份。
+- 验证（定向，⛔ 全量）：`aiEmptyCleanupR667x` 2/2＋`ideShell -t 用户反馈⑥` 4/4＝**2 册 6/6** 绿，`tsc --noEmit` 0。桌面：`[data-workbench-ai-empty]` 仍有，`innerText=''`、内部 1 颗 span；全屏「AI 助手」只 1 处，正文「问点什么」0 处，输入框 placeholder 仍 1 处。
+- 字据：`.tmpbuild/r667x-0-after.png`、`.tmpbuild/c46-progress.md`。
+
+---
+
 ## [R667w] — 2026-12-03
 
 - **c45 编译画布工具条单行化**：旧形 7 颗按钮没有 `nowrap`，被 flex 挤到一行只剩半个词，全部竖排（43px 高）。新增 `FIT`＝`nowrap + flexShrink:0`，间距 8→6px、左右内边距 10→8px；当前 1600 窗口下 7 颗全单行、全部落在条内，不出现横向滚动。
