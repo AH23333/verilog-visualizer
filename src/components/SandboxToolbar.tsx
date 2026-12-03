@@ -152,6 +152,7 @@ function SandboxToolbar({
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
             onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') handleSaveGate(); if (e.key === 'Escape') { setSavingGate(false); setGateName(''); setGateError(null); } }}
             placeholder={t('自定义门名称')}
+            aria-label={t('自定义门名称')}
             data-testid="gate-name-input"
             style={{ width: 110, flexShrink: 0, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
               color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 3 }} />
