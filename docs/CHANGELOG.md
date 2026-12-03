@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fv] — 2026-12-03
+
+- **层次结构刷新钮补可读名**：沙盒侧栏层次结构面板那颗纯图标刷新钮只有 title；补同文 aria-label，屏读与键盘用户能说出它在刷什么。新增 sidebarHierarchyRefreshLabelR667fv。
+
+---
+
 ## [R667fu] — 2026-12-03
 
 - **agent 错误行压成一行**：errorLine 把 error 事件原 message 直上屏，多行栈/超长 provider 报错顶破 AIPanel 卡面与 ChatPanel 行面；改走 errorText(240)，缺席兜底句不变。新增 agentErrorLineR667fu。

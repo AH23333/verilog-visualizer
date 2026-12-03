@@ -225,7 +225,7 @@ function SandboxSidebar({
                 <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
                   {t('当前电路（{cells} 器件 / {links} 连线）', { cells: hierarchyTree.groups.reduce((n, g) => n + g.list.length, 0), links: hierarchyTree.links })}
                 </span>
-                <button onClick={() => forceUpdate(n => n + 1)} title={t('刷新层次结构')}
+                <button onClick={() => forceUpdate(n => n + 1)} aria-label={t('刷新层次结构')} title={t('刷新层次结构')}
                   style={{ background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 3,
                     color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '0 4px' }}>⟳</button>
               </div>
