@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fz] — 2026-12-03
+
+- **Peek 结果补列表语义**：Peek 浮层原来是一排可点 div：键盘靠 window capture 能走，但屏读只听到一串文本，不知道这是「定义/引用结果列表」、也不知道哪条选中。结果区补 listbox 具名，命中行补 option、aria-selected 与「路径 第几行 第几列」可读名；en 补译。新增 peekOverlaySemanticsR667fz。
+
+---
+
 ## [R667fy] — 2026-12-03
 
 - **模态框关闭后焦点真能回原位**：真窗复拍：上一版对话框 Esc 关闭后焦点落回 body。根因＝useEscapeClose 在 effect 里记原焦点，同帧 useDialogFocus 的 effect 先跑、已把焦点移进面板，记到的「原焦点」其实是面板自己，卸载时面板已断开＝还位落空。改为渲染期同步记 activeElement（DOM 尚未进 effect，焦点仍在触发钮），卸载 isConnected 才还。真窗复验：触发钮→开框→Esc 后焦点回「上一版」按钮；Tab 焦点在框内两钮成环。

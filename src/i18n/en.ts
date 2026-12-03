@@ -1422,6 +1422,7 @@ export const EN: Record<string, string> = {
   '清空输出': 'Clear Output',
   '打开 {path} 第 {line} 行': 'Open {path} at line {line}',
   '打开 {path} 第 {line} 行第 {column} 列': 'Open {path} at line {line}, column {column}',
+  '{path} 第 {line} 行，第 {column} 列': '{path}, line {line}, column {column}',
   '切换缩略图（Minimap）': 'Toggle Minimap',
   '编辑器字体放大': 'Editor Font Zoom In',
   '编辑器字体缩小': 'Editor Font Zoom Out',

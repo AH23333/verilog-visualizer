@@ -73,11 +73,13 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
         <button type="button" data-workbench-peek-close aria-label={t('关闭')} onClick={closePeek}
           style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>✕</button>
       </div>
-      <div style={{ flex: 1, overflow: 'auto' }}>
+      <div role="listbox" aria-label={s.kind === 'definition' ? t('定义：{word}', { word: s.word }) : t('引用：{word}', { word: s.word })} style={{ flex: 1, overflow: 'auto' }}>
         {s.results.map((r, i) => {
           const sel = i === s.selected;
           return (
             <div key={`${r.path}:${r.line}:${r.column}`} ref={sel ? selRef : undefined}
+              role="option" aria-selected={sel}
+              aria-label={t('{path} 第 {line} 行，第 {column} 列', { path: r.path, line: r.line, column: r.column })}
               data-workbench-peek-row data-selected={sel ? 'true' : undefined}
               onClick={() => { selectPeek(i); jumpSelectedPeek(); }}
               style={{
