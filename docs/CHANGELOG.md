@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kd] — 2026-12-03
+
+- **画布聊天输入具名**：画布聊天输入只有会随状态变的 placeholder，无稳定可读名；忙碌时读屏只剩「运行中…」。补 aria-label「消息」，与 AI 面板同词。新增 canvasChatInputNameR667kd。
+
+---
+
 ## [R667kc] — 2026-12-03
 
 - **AI 模型输入具名与错误播报**：AI 面板 Aider 模型输入只有相邻文字「模型」和 placeholder，不是 label，补可读名；opencode 模型不可达红字补 role=alert。新增 aiModelFieldR667kc。
