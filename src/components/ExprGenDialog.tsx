@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { expressionToCells, type ExprGenResult } from '../lib/exprToCircuit';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 interface ExprGenDialogProps {
   onGenerate: (res: ExprGenResult, expr: string, asGate: string | null, watch: boolean) => void;
@@ -15,6 +16,7 @@ const EXAMPLES = ['a & b | c', '!(a & b) ^ c', 'A AND B OR NOT C', 's = a^b^cin;
 
 export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogProps) {
   useEscapeClose(onCancel);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   const [expr, setExpr] = useState('a & b | c');
   const [outName, setOutName] = useState('Y');
   const [gateMode, setGateMode] = useState(false);
@@ -48,7 +50,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
   return (
     <div className="fixed inset-0 z-[2100] flex items-center justify-center"
       style={{ background: 'var(--bg-overlay)' }} onClick={onCancel}>
-      <div className="animate-fade-in w-[460px] max-w-[92vw] rounded-xl border shadow-2xl"
+      <div ref={panelRef} tabIndex={-1} className="animate-fade-in w-[460px] max-w-[92vw] rounded-xl border shadow-2xl"
         style={{ background: 'var(--menu-bg)', borderColor: 'var(--border)' }}
         onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label={t('布尔表达式生成电路')}>
