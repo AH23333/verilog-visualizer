@@ -57,6 +57,14 @@ export default function CanvasToolbar({
     };
   }, [exportOpen]);
 
+  useEffect(() => {
+    if (!exportOpen) return;
+    const id = requestAnimationFrame(() => {
+      exportBoxRef.current?.querySelector<HTMLButtonElement>('.canvas-export-item')?.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [exportOpen]);
+
   return (
     <div
       style={{
@@ -210,7 +218,16 @@ export default function CanvasToolbar({
           }}
         ><Download size={13} /> {t('导出')} <ChevronDown size={12} /></button>
         {exportOpen && (
-          <div id="vv-canvas-export-menu" role="menu" aria-label={t('导出当前电路')} style={{
+          <div id="vv-canvas-export-menu" role="menu" aria-label={t('导出当前电路')}
+            onKeyDown={(e) => {
+              const items = Array.from(exportBoxRef.current?.querySelectorAll<HTMLButtonElement>('.canvas-export-item') ?? []);
+              const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+              if (e.key === 'ArrowDown') { e.preventDefault(); items[(idx + 1) % items.length]?.focus(); }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus(); }
+              else if (e.key === 'Home') { e.preventDefault(); items[0]?.focus(); }
+              else if (e.key === 'End') { e.preventDefault(); items[items.length - 1]?.focus(); }
+            }}
+            style={{
             position: 'absolute', top: 'calc(100% + 4px)', left: 0, zIndex: 30,
             minWidth: 160, background: 'var(--surface)', border: '1px solid var(--border)',
             borderRadius: 'var(--radius-md)', padding: 4, boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',

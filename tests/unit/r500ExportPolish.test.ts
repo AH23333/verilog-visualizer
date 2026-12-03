@@ -34,6 +34,17 @@ describe('R500 P2-13：导出下拉 Esc＋hover 出 CSS 类', () => {
   });
 });
 
+describe('R667eh：画布导出菜单键盘环', () => {
+  const ct = readFile('src/canvas/CanvasToolbar.tsx');
+  it('打开即聚焦首项，打开期间方向键/Home/End 在菜单内移焦', () => {
+    expect(ct).toContain("querySelector<HTMLButtonElement>('.canvas-export-item')?.focus()");
+    expect(ct).toContain("e.key === 'ArrowDown'");
+    expect(ct).toContain("e.key === 'ArrowUp'");
+    expect(ct).toContain("e.key === 'Home'");
+    expect(ct).toContain("e.key === 'End'");
+  });
+});
+
 describe('R667du：工具条开关态与速度读数可读', () => {
   const ct = readFile('src/canvas/CanvasToolbar.tsx');
   it('波形/输入是开关钮，带 aria-pressed', () => {
