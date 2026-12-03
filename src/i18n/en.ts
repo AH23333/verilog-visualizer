@@ -2027,4 +2027,18 @@ export const EN: Record<string, string> = {
   '这一步不允许。': 'That move is not allowed.',
   '{source} 已浮动。': '{source} floated.',
 
+  // ===== R667bp · i18n 历史缺译补齐（c90：AI 面板上下文/后端、底部零计数、搜索提示、设置当前值） =====
+  '完全访问': 'Full access',
+  '已带上工作上下文：发话时附当前文件/选区/工程树清单。点我关掉。': 'Working context on: messages include the current file, selection, and project tree. Click to turn off.',
+  '不带工作上下文：发话只送你的话。点我打开。': 'Working context off: messages contain only what you type. Click to turn on.',
+  '上下文': 'Context',
+  '后端': 'Backend',
+  '后端：切换从下一轮生效（正在跑的那轮照旧跑完）。': 'Backend: changes apply from the next turn (the running turn finishes as-is).',
+  '错误：0': 'Errors: 0',
+  '警告：0': 'Warnings: 0',
+  '输入关键词后回车，在工程里搜。': 'Type a keyword and press Enter to search the project.',
+  '窗口打开方式：新窗、本窗、每次问': 'Window open mode: new window, this window, ask each time',
+  '当前值里没有匹配「{q}」的设置。': 'No settings match "{q}" in the current values.',
+  '当前': 'Current',
+
 };
