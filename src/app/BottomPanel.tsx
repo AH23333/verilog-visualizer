@@ -514,7 +514,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             // B62：空脸分路各说各的实话（⛔ 拿编译的「还没有日志」糊 agent/系统两路）。
             <p className="vv-bp-empty" data-workbench-panel-empty>
               {outChannel === 'compile' ? t('还没有编译日志——编译一次就会留档到这里。')
-                : outChannel === 'agent' ? t('还没有 agent 输出——AI 面板跑一轮就会记到这里。')
+                : outChannel === 'agent' ? t('还没有 AI 输出——在 AI 面板跑一轮就会记到这里。')
                   : t('还没有系统通知。')}
             </p>
           )}

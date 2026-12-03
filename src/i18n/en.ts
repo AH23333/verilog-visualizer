@@ -1391,7 +1391,7 @@ export const EN: Record<string, string> = {
   'Agent': 'Agent',
   '系统通知': 'System Notifications',
   '输出通道': 'Output Channel',
-  '还没有 agent 输出——AI 面板跑一轮就会记到这里。': 'No agent output yet — run the AI panel once and it will be recorded here.',
+  '还没有 AI 输出——在 AI 面板跑一轮就会记到这里。': 'No AI output yet — run a turn in the AI panel and it will be recorded here.',
   '还没有系统通知。': 'No system notifications yet.',
   '系统通知的账本在通知中心——到铃铛那里清。': 'The system notification ledger belongs to the notification center — clear it at the bell.',
 

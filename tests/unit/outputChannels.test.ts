@@ -101,7 +101,7 @@ describe('B62 ④：接线钉', () => {
   it('分路 Clear（系统禁用指路铃铛⛔ 代清别家的账）＋空脸分路＋channelRaw 进两 effect deps', () => {
     expect(bp).toContain("if (outChannel === 'agent') clearAgentChannel();");
     expect(bp).toContain("t('系统通知的账本在通知中心——到铃铛那里清。')");
-    expect(bp).toContain("t('还没有 agent 输出——AI 面板跑一轮就会记到这里。')");
+    expect(bp).toContain("t('还没有 AI 输出——在 AI 面板跑一轮就会记到这里。')");
     expect(bp).toContain("t('还没有系统通知。')");
     expect(bp).toContain('}, [outCur, outQuery, snap, channelRaw]);');
     expect(bp).toContain('}, [snap, tab, outQuery, channelRaw]);');
