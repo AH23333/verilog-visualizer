@@ -5,7 +5,7 @@
  * 纯皮无账：会话态/勾选/执行/撤销全住 renameCrossFile.ts（模块级单例＋订阅——⛔ React state
  * 第二颗真源）；本组件只渲染与转发手势。Esc 关闭（executing 期锁——执行中关窗会把结果句弄丢）。
  */
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import {
   getRenameReview, subscribeRenameReview, setHitChecked, setAllHitsChecked,
@@ -35,6 +35,15 @@ function whyLabel(why: RenameHit['why']): string {
 
 export default function RenameReview() {
   const s = useSyncExternalStore(subscribeRenameReview, getRenameReview);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const visible = s.phase !== 'closed' && s.session !== null;
+  // 开窗把焦点交给面板并让 AT 报出「跨文件改名确认」；关窗还位原焦点（⛔ 焦点掉回 body）。
+  useEffect(() => {
+    if (!visible) return;
+    const prev = document.activeElement as HTMLElement | null;
+    rootRef.current?.focus();
+    return () => { prev?.focus?.(); };
+  }, [visible]);
   // Esc 关闭（open/done 才接——executing 期关窗会把结果句弄丢）。
   useEffect(() => {
     if (s.phase !== 'open' && s.phase !== 'done') return;
@@ -59,7 +68,7 @@ export default function RenameReview() {
   };
 
   return (
-    <div data-workbench-rename-review role="dialog" aria-label={t('跨文件改名确认')} aria-busy={busy} style={{
+    <div ref={rootRef} tabIndex={-1} data-workbench-rename-review role="dialog" aria-label={t('跨文件改名确认')} aria-busy={busy} style={{
       position: 'absolute', right: 16, top: 48, width: 620, maxWidth: '92vw', maxHeight: '72vh',
       display: 'flex', flexDirection: 'column', zIndex: 60,
       background: 'var(--vscode-editor-background, #1e1e1e)', color: 'var(--vscode-editor-foreground, #ddd)',

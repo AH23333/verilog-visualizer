@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lh] — 2026-12-03
+
+- **跨文件改名确认开窗接焦、关窗还位**：RenameReview 打开时焦点留在编辑器，屏幕阅读器不报对话框，关掉后也不回原焦点。面板补 tabIndex=-1 与 rootRef：开窗把焦点交给面板（AT 读 aria-label），关窗/卸载还位开窗前焦点；phase 在 open/executing/done 间流转时不重复抢焦。新增 renameReviewFocusR667lh。
+
+---
+
 ## [R667lg] — 2026-12-03
 
 - **通知铃铛补管辖域**：状态栏铃铛只有 aria-expanded，开出的通知中心对话框无 id、铃铛也无 aria-controls，辅助技术只知「展开了」不知展开的是哪块。面板补稳定 id，铃铛开盖时 aria-controls 指向它（关盖不指向）。新增 noticeBellControlsR667lg。
