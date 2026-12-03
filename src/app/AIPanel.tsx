@@ -2022,7 +2022,7 @@ export default function AIPanel() {
             修法＝钮只说它确定的事（去画布），通道含义挪进 title（⛔ 猜状态、⛔ 第二份连接读数）。 */}
         <button className="ide-aux-btn" data-workbench-open-canvas
           style={{ padding: 'var(--ai-aux-pad, 7px 12px)', marginTop: 'var(--ai-aux-mt, 12px)' }}
-          title={t('画布上那张对话面与本面板走同一条 agent 通道')}
+          title={t('画布上的对话与本面板共用同一个 AI 服务')}
           onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>
           <span className="codicon codicon-link" />{t('打开空白画布')}
         </button>

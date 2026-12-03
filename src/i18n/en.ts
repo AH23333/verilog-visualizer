@@ -759,7 +759,7 @@ export const EN: Record<string, string> = {
   // （键随葬——留着＝孤儿键，完备性闸会咬）。通道钮搬进 AIPanel 底部（同一 agent 通道两张脸之间的
   // 真通道），文案改回既存键「打开空白画布」；R579 摘掉「（AI 助手在线）」那截＝没状态来源的断言，
   // 键一并随葬（孤儿键同款教训），通道含义改由 title 那颗新键说。
-  '画布上那张对话面与本面板走同一条 agent 通道': 'The chat panel on the canvas shares this panel’s agent channel',
+  '画布上的对话与本面板共用同一个 AI 服务': 'The chat on the canvas uses the same AI service as this panel',
   // ===== R376／#202 AI 面板（AIPanel——assistant-ui 全套） =====
   '暂时读不到 AI 服务状态，请稍后重试。': 'AI service status is unavailable right now. Please try again shortly.',
   '模型信息暂时读不到。': 'Model info is unavailable right now.',
