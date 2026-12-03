@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667hv] — 2026-12-03
+
+- **右键菜单补 menu 语义**：右键菜单浮层没有 menu 角色，条目只是裸 button，屏读报不出「菜单/菜单项」。浮层补 role=menu 与 aria-label（有标题用标题，否则「上下文菜单」），条目补 role=menuitem。新增 contextMenuRoleR667hv。
+
+---
+
 ## [R667hu] — 2026-12-03
 
 - **工具栏自定义门名输入具名**：沙盒工具栏里存门名的输入框只靠 placeholder 提示，屏读进入后无名。补 aria-label「自定义门名称」。新增 toolbarGateNameR667hu。

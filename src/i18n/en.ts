@@ -490,6 +490,7 @@ export const EN: Record<string, string> = {
   '该子部件没有可渲染的内部电路（定义已删除或内嵌快照缺失）': 'This subpart has no renderable inner circuit (definition deleted or embedded snapshot missing)',
   '部件定义「{name}」不存在或已删除': 'Part definition "{name}" does not exist or was deleted',
   '内嵌子电路': 'Embedded subcircuit',
+  '上下文菜单': 'Context menu',
   '返回该层': 'Back to this level',
   '返回第 {n} 层「{name}」': 'Back to level {n}: {name}',
   '回到最外层': 'Back to the outermost level',

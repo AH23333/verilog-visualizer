@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { nextMenuIndex } from './menuKeys';
 import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';
 import { placeFloating, containingBlockSizeOf, type FloatBox } from './floatPlacement';
+import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 
 export interface ContextMenuItem {
   /** 菜单项文字；'---' 表示分隔线 */
@@ -192,6 +193,8 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       ref={menuRef}
       data-context-menu=""
       data-menu-id={menuId}
+      role="menu"
+      aria-label={title ?? t('上下文菜单')}
       className="animate-scale-in fixed z-[2300] min-w-[280px] py-2 select-none rounded-lg"
       style={{
         left: pos.left,
@@ -261,6 +264,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
           <button
             key={i}
             data-vv-item={item.id ?? undefined}
+            role="menuitem"
             onClick={() => {
               if (!item.disabled) {
                 item.action?.();
