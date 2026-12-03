@@ -642,7 +642,6 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             <div style={{ fontWeight: 600 }}>{t('审计通道')}</div>
             <div>{st.audit.ready ? t('审计日志目录就绪') : t('审计日志目录不存在')} · {t('审计日志丢失 {n} 行', { n: st.audit.lost })} · {t('待写入 {n} 条', { n: st.audit.pending })}</div>
             {st.audit.lastError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{String(st.audit.lastError)}</div> : null}
-            <div style={{ opacity: 0.75 }}>{t('（桌面版逐条直写，"待写入"通常显示 0）')}</div>
           </div>
         )}
         {focus === 'all' && st?.override && (

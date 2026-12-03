@@ -1923,7 +1923,6 @@ export const EN: Record<string, string> = {
   '审计日志目录不存在': 'audit log directory missing',
   '审计日志丢失 {n} 行': 'audit log lost {n} lines',
   '待写入 {n} 条': '{n} pending write',
-  '（桌面版逐条直写，"待写入"通常显示 0）': '(desktop writes line-by-line; "pending write" is usually 0)',
   '配置文件读不出（按默认运行）': 'config file unreadable (running on defaults)',
   '配置文件在场': 'config file present',
   '还没有配置文件': 'no config file yet',
