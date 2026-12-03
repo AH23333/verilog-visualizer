@@ -54,6 +54,7 @@ export const EN: Record<string, string> = {
   '导出': 'Export',
   '保存': 'Save',
   '确定': 'OK',
+  '确定（{count}）': 'OK ({count})',
   '自定义门': 'Custom gate',
   '表达式生成': 'Expr → Circuit',
   '综合网表': 'Netlist',

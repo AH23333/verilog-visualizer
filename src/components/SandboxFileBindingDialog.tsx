@@ -270,7 +270,7 @@ export default function SandboxFileBindingDialog({
               fontWeight: 600,
             }}
           >
-            {t('确定')}{boundCount ? `（${boundCount}）` : ''}
+            {boundCount ? t('确定（{count}）', { count: boundCount }) : t('确定')}
           </button>
         </div>
       </div>
