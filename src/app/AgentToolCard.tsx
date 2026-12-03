@@ -159,7 +159,7 @@ export function AgentToolCard({
         onClick={() => { if (canExpand) setExpanded((value) => !value); }}
         style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', textAlign: 'left', color: 'var(--ide-editor-fg)', background: 'var(--ide-list-hover)', border: 0, font: 'inherit', cursor: canExpand ? 'pointer' : 'default' }}
       >
-        <span className={`codicon ${icon}`} style={{ fontSize: 13, flex: 'none' }} />
+        <span className={`codicon ${icon}`} style={{ fontSize: 13, flex: 'none' }} aria-hidden="true" />
         {/* R579 真窗实测（320 宽面板）：工具名长（`verilog-visualizer_tools_call`）时这颗 flex:none
             把整行顶到 302px 而卡面 overflow:hidden——右端「展开全文」被裁掉 14px，用户看不出这卡能展开。
             修＝标签自己可缩（省略号收尾＋title 兜全文），把行宽优先让给右端的状态与展开 affordance。 */}
@@ -171,7 +171,7 @@ export function AgentToolCard({
           {awaitingApproval ? t('待审批') : pending ? t('运行中…') : failed ? t('失败') : incomplete ? t('未完成') : compileOpened ? t('已打开编译画布') : isEdit ? t('已修改') : t('已完成')}
         </span>
         {isShell && typeof exitCode === 'number' && <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('退出码 {n}', { n: exitCode })}</span>}
-        {canExpand && <span className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`} style={{ fontSize: 12, flex: 'none' }} />}
+        {canExpand && <span className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`} style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />}
         {canExpand && <span style={{ flex: 'none', fontSize: 11 }}>{expanded ? t('收起全文') : t('展开全文')}</span>}
       </button>
       {/* R585（真窗实锤）：逐块审阅面**摆在卡面**——它原先住在 `expanded` 那块里＝用户必须先点
@@ -188,7 +188,7 @@ export function AgentToolCard({
               </span>
               {path && onOpenSource && (
                 <button type="button" data-workbench-ai-open-src onClick={() => onOpenSource(path)} title={t('在源码格打开')} style={controlStyle}>
-                  <span className="codicon codicon-go-to-file" style={{ fontSize: 12 }} />
+                  <span className="codicon codicon-go-to-file" style={{ fontSize: 12 }} aria-hidden="true" />
                   {t('在源码格打开')}
                 </button>
               )}
