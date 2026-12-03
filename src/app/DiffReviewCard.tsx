@@ -146,7 +146,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
 
   const allDone = discarded.size === hunks.length;
   return (
-    <div data-vv-diff-review style={{ borderTop: '1px solid var(--ide-border)' }}>
+    <div data-vv-diff-review aria-busy={busy} style={{ borderTop: '1px solid var(--ide-border)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 8px', flexWrap: 'wrap' }}>
         <span style={{ flex: '1 1 auto', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>
           {shape === 'full'
@@ -171,7 +171,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
       {hunks.map((h) => (
         <HunkView key={h.index} hunk={h} discarded={discarded.has(h.index)} busy={busy} expanded={expanded} onDiscard={() => discardHunk(h.index)} />
       ))}
-      {note && <div data-vv-review-note style={{ padding: '3px 8px', fontSize: 11.5, color: 'var(--vv-error)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note}</div>}
+      {note && <div data-vv-review-note role="alert" style={{ padding: '3px 8px', fontSize: 11.5, color: 'var(--vv-error)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note}</div>}
     </div>
   );
 }
