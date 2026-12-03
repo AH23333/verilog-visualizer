@@ -79,7 +79,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
         borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--border-subtle)' }}>
-          <Search size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+          <Search aria-hidden="true" size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
           <input
             ref={inputRef}
             data-part-search-input
@@ -104,7 +104,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
             background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
             display: 'flex', alignItems: 'center', padding: 2,
           }}>
-            <X size={15} />
+            <X aria-hidden="true" size={15} />
           </button>
         </div>
         <div role="status" aria-live="polite" style={{ padding: '6px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>

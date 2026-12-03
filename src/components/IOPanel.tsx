@@ -109,10 +109,10 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
       onMouseLeave={(e) => { if (interactive) (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
     >
       {it.type === 'Clock'
-        ? <Clock size={12} style={{ color: it.value === '1' ? 'var(--danger)' : 'var(--text-muted)', flexShrink: 0 }} />
+        ? <Clock aria-hidden="true" size={12} style={{ color: it.value === '1' ? 'var(--danger)' : 'var(--text-muted)', flexShrink: 0 }} />
         : interactive
-          ? <Square size={12} style={{ color: it.value === '1' ? 'var(--success)' : 'var(--text-muted)', flexShrink: 0 }} />
-          : <Eye size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
+          ? <Square aria-hidden="true" size={12} style={{ color: it.value === '1' ? 'var(--success)' : 'var(--text-muted)', flexShrink: 0 }} />
+          : <Eye aria-hidden="true" size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
       <span style={{ flex: 1, fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
       {bitCells}
       {(!bitCells || it.type === 'Clock') && (
@@ -152,7 +152,7 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
           {inputsTitle}
         </span>
         <button onClick={onClose} className="icon-btn" data-io-close title={t('关闭')} aria-label={t('关闭')} style={{ width: 18, height: 18, color: 'var(--text-muted)' }}>
-          <X size={12} />
+          <X aria-hidden="true" size={12} />
         </button>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: 6 }}>

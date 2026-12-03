@@ -196,7 +196,7 @@ export default function SandboxFileBindingDialog({
                     <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                       ×{ct.count}
                     </span>
-                    <span style={{ color: 'var(--text-muted)', display: 'inline-flex' }}><ArrowRight size={14} /></span>
+                    <span style={{ color: 'var(--text-muted)', display: 'inline-flex' }}><ArrowRight aria-hidden="true" size={14} /></span>
                     <select
                       aria-label={t('为 {name} 选择部件文件', { name: ct.name })}
                       value={boundFileId || ''}
@@ -222,7 +222,7 @@ export default function SandboxFileBindingDialog({
                     </select>
                     {boundPart && (
                       <span data-bound="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
-                        <Check size={12} /> {t('已绑定')}
+                        <Check aria-hidden="true" size={12} /> {t('已绑定')}
                       </span>
                     )}
                   </div>

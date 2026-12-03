@@ -96,10 +96,10 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
                     {p.folder}/
                   </span>
                 )}
-                <span style={{ color: 'var(--text-muted)', display: 'inline-flex' }}><ArrowRight size={14} /></span>
+                <span style={{ color: 'var(--text-muted)', display: 'inline-flex' }}><ArrowRight aria-hidden="true" size={14} /></span>
                 {isCur ? (
                   <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
-                    <Check size={12} /> {t('当前绑定')}
+                    <Check aria-hidden="true" size={12} /> {t('当前绑定')}
                   </span>
                 ) : (
                   <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
