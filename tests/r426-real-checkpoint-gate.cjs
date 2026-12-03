@@ -17,7 +17,8 @@
  *   [4] 坞点 cp2「仅代码」⇒ extra.v 摘、target.v 仍 b、线程 2 条用户消息不动、名册多出 ordinal 0 保全
  *   [5] 再点保全那颗「仅代码」⇒ extra.v 回魂（**回滚本身可再回滚**）
  *   [6] 点 cp1「仅会话」⇒ 线程截到 0 条＋target.v 仍是 b（T0 罩住——⛔ opencode 连带还原成 a）
- *   [7] 换根 P2（非 git）发 round3 ⇒ 名册新行「无影子」chip＋仅代码停用（title 带 git）＝可读降级
+ *   [7] 换根 P2（非 git）发 round3 ⇒ 名册新行「无快照」chip＋仅代码停用；title 只说人话，
+ *       原始 git 原因留在 data-vv-cp-why（⛔ 再把 stderr 倒给用户）＝可读降级
  * 反向自证：本闸的 [6] 即 T0 臂的反向闸（摘掉 T0 捕树＝target.v 被 opencode 还原成 a＝红）；
  *   [7] 即影子臂的反向闸（非 git＝sha:null，UI 层必须可读说出而不是装能退）。
  * 不进 run-all GATES（跑批无真窗可连；r423 同款先例）・也⛔ 进 vitest。
@@ -387,7 +388,7 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
     const s6 = await evalExpr(`(document.querySelector('[data-vv-cp-note]')?.textContent || '')`);
     step(6, !!(s6ok && stillB), 'cp1「仅会话」：线程截到 0＋target.v 仍是 b（T0 罩住⛔连带还原）', `truncated=${s6ok} stillB=${stillB} note=${s6.slice(0, 60)}`);
 
-    // ── [7] 换根 P2（非 git）＋round3 ⇒ 「无影子」可读降级 ───────────────────
+    // ── [7] 换根 P2（非 git）＋round3 ⇒ 「无快照」可读降级 ───────────────────
     await evalExpr(`window.__TAURI__.core.invoke('swap_project_root', { newRoot: ${JSON.stringify(P2)} })`);
     await sleep(2500); // 换根落定（sidecar 随 ensure 重建＝新 oc 会话）
     await ensurePanel('换根 P2');
@@ -400,9 +401,9 @@ async function waitFor(label, fn, timeout = TIMEOUT, stepMs = 1500) {
       const row = document.querySelector('[data-vv-cp-row]');
       const nocode = row.querySelector('[data-vv-cp-nocode]');
       const codeBtn = row.querySelector('[data-vv-cp-rewind$=":code"]');
-      return { nocode: !!nocode, codeDisabled: codeBtn?.disabled === true, title: codeBtn?.title || '', chip: nocode?.title || '' };
+      return { nocode: !!nocode, codeDisabled: codeBtn?.disabled === true, title: codeBtn?.title || '', why: nocode?.getAttribute('data-vv-cp-why') || '', chip: nocode?.title || '' };
     })()`);
-    step(7, !!(s7.nocode && s7.codeDisabled && /git/.test(s7.title + s7.chip)), '非 git 工程：名册照实说「无影子」＋仅代码停用（可读降级⛔装能退）', JSON.stringify(s7).slice(0, 200));
+    step(7, !!(s7.nocode && s7.codeDisabled && /git/.test(s7.why) && !/git/.test(s7.title + s7.chip)), '非 git 工程：名册照实说「无快照」＋仅代码停用；title 只说人话，git 原因只留 data-vv-cp-why', JSON.stringify(s7).slice(0, 200));
   } catch (e) {
     step('FATAL', false, '真机闸自身出岔', `${String(e && e.message || e).slice(0, 300)}｜exe 尾日志：${exeLog.slice(-200)}`);
     console.log('页控制台尾（vv-run 生命周期）：');

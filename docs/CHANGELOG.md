@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bm] — 2026-12-03
+
+- **c87 检查点按钮 title 不再倒 git stderr**：不可退的「仅代码」title 原样拼 `c.why`，悬停就念 `git add -A…（exit code: 1）The following paths are ignored…src-tauri/.vv hint: Use -f…`；会话档还夹 sidecar/「一根汗毛」。
+- `CheckpointInbox.tsx` 可见 title 改说人话：无快照＝「这个检查点没有代码快照，只能回退会话。」，会话失效＝「这个检查点的会话已失效（后台重启过），只能回退代码。」，可退＝「只回退会话上下文，代码保持不动。」/「只回退代码，聊天和上下文保持不动。」/「会话和代码一起回退到这颗。」。原始 git 原因移进 `data-vv-cp-why`，只供诊断与真机闸读取。
+- `tests/r426-real-checkpoint-gate.cjs` 第 7 步改读 `data-vv-cp-why` 并要求 `/git/`；同时反向断言四个 title 不含 git/stderr。
+- 验证（定向，⛔ 全量）：`checkpointTipR667bm` 4/4、`checkpointFitR667bl` 4/4、`checkpointFold` 10/10、`checkpointFace` 11/11 绿，`tsc --noEmit` 0。桌面：`nocode/code/both/session` 四颗 title 全无 git/exit code/.gitignore/hint；`data-vv-cp-why` 仍留原始 `git add -A…` 供诊断。
+- 字据：`.tmpbuild/r667bm-0-checkpoint-tooltip.png`、`.tmpbuild/c87-progress.md`。
+
+---
+
 ## [R667bl] — 2026-12-03
 
 - **c86 检查点册子打开先看到头**：真窗册子高 600，父会话视口只有 381；`scrollIntoView({block:'nearest'})` 把册子顶到 top −57px，标题/收起/说明全被顶出窗外，首帧只剩第 16 行往下，且册子 440 内滚与坞根形成双滚动。

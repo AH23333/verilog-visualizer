@@ -144,25 +144,25 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
                   <b style={{ flex: 'none' }}>{t('第 {n} 号', { n: c.id })}</b>
                   <span style={{ flex: 'none', color: 'var(--text-secondary)' }}>{c.userOrdinal >= 1 ? t('第 {n} 条消息前', { n: c.userOrdinal }) : t('保全')}</span>
                   <span style={{ flex: '1 1 90px', minWidth: 0, color: 'var(--text-muted)', fontSize: 11 }}>{whenText(c.at)}</span>
-                  <span data-vv-cp-nocode={canCode ? undefined : ''} title={canCode ? undefined : c.why ?? t('原因没记下')} style={{ flex: 'none', color: canCode ? 'var(--success)' : 'var(--warning)', fontSize: 11 }}>{canCode ? t('有代码') : t('无快照')}</span>
-                  <span data-vv-cp-dead={canSession ? undefined : ''} title={canSession ? undefined : t('属于上一个 opencode 会话（sidecar 重启过）')} style={{ flex: 'none', color: canSession ? 'var(--success)' : 'var(--text-muted)', fontSize: 11 }}>{canSession ? t('有会话') : t('会话断')}</span>
+                  <span data-vv-cp-nocode={canCode ? undefined : ''} data-vv-cp-why={canCode ? undefined : c.why ?? ''} title={canCode ? undefined : t('这个检查点没有代码快照，只能回退会话。')} style={{ flex: 'none', color: canCode ? 'var(--success)' : 'var(--warning)', fontSize: 11 }}>{canCode ? t('有代码') : t('无快照')}</span>
+                  <span data-vv-cp-dead={canSession ? undefined : ''} title={canSession ? undefined : t('这个检查点的会话已失效（后台重启过）。')} style={{ flex: 'none', color: canSession ? 'var(--success)' : 'var(--text-muted)', fontSize: 11 }}>{canSession ? t('有会话') : t('会话断')}</span>
                 </div>
                 <div title={c.prompt} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-secondary)', fontSize: 11.5 }}>
                   {c.prompt || t('（话头没记下）')}
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <button type="button" data-vv-cp-rewind={`${c.id}:session`} disabled={busyId !== null || !canSession}
-                    title={c.userOrdinal < 1 ? t('这颗是回滚前的自动保全（纯代码）——没有会话边界可退') : canSession ? t('只退会话上下文（代码一根汗毛不动）') : t('会话档不可退：sidecar 重启过，那颗会话随进程走了')}
+                    title={c.userOrdinal < 1 ? t('这是回滚前的自动代码快照，没有可回退的会话。') : canSession ? t('只回退会话上下文，代码保持不动。') : t('这个检查点的会话已失效（后台重启过），只能回退代码。')}
                     style={buttonStyle} onClick={() => onRewind(c.id, 'session')}>
                     {busy ? t('回滚中…') : t('仅会话')}
                   </button>
                   <button type="button" data-vv-cp-rewind={`${c.id}:code`} disabled={busyId !== null || !canCode}
-                    title={canCode ? t('只退代码（聊天与上下文不动）') : `${t('代码档不可退：')}${c.why ?? t('原因没记下')}`}
+                    title={canCode ? t('只回退代码，聊天和上下文保持不动。') : t('这个检查点没有代码快照，只能回退会话。')}
                     style={buttonStyle} onClick={() => onRewind(c.id, 'code')}>
                     {busy ? t('回滚中…') : t('仅代码')}
                   </button>
                   <button type="button" data-vv-cp-rewind={`${c.id}:both`} disabled={busyId !== null || !(canSession && canCode)}
-                    title={canSession && canCode ? t('会话与代码一起退到这颗') : t('要两档都可退才能一起退')}
+                    title={canSession && canCode ? t('会话和代码一起回退到这颗。') : !canCode ? t('没有代码快照，只能回退会话。') : t('会话已失效，只能回退代码。')}
                     style={buttonStyle} onClick={() => onRewind(c.id, 'both')}>
                     {busy ? t('回滚中…') : t('两者')}
                   </button>
