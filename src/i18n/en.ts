@@ -763,7 +763,7 @@ export const EN: Record<string, string> = {
   // ===== R376／#202 AI 面板（AIPanel——assistant-ui 全套） =====
   '暂时读不到 AI 服务状态，请稍后重试。': 'AI service status is unavailable right now. Please try again shortly.',
   '模型信息暂时读不到。': 'Model info is unavailable right now.',
-  '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。': 'This window has no agent runtime (browser preview) — run agents from the desktop shell or the VS Code shell.',
+  '浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。': 'The AI assistant is unavailable in browser preview. Open the desktop app or the VS Code extension and try again.',
   '退出码 {n}': 'exit code {n}',
   '执行命令': 'Run command',
   '编辑文件': 'Edit file',

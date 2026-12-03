@@ -1143,7 +1143,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     const panel = stripComments(readPanel());
     expect(panel, 'status 读失败的脸（问不出本身上屏——statusDock 同款）').toContain('暂时读不到 AI 服务状态，请稍后重试。');
     expect(panel, '宿主没报 agent 段的脸（⛔ 折回编一句「已就绪」）').toContain('模型信息暂时读不到。');
-    expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。');
+    expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。');
     expect(panel, '无 runtime＝输入面真停用（disabled 传到 Composer.Input）').toContain('disabled={noHost}');
     expect(panel, '失败原句进流（⚠ 前缀——ChatPanel 同款；⛔ 静默吞）').toContain('⚠ ${');
     // 谁在答＝宿主真值（名册 label 是数据——R667am 起后端身份只由下拉念一次，⛔ 再写一行文本）。
@@ -1159,7 +1159,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     for (const k of [
       '暂时读不到 AI 服务状态，请稍后重试。',
       '模型信息暂时读不到。',
-      '这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。',
+      '浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。',
       '{n} 项待你审批——请在当前会话内处理。',
       '退出码 {n}',
       '这一轮在结果回来前就结束了。',
