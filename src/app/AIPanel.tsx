@@ -714,7 +714,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
         </div>
       )}
       {currentBackend && !currentBackend.available && agent?.backend !== 'mock' && (
-        <div data-workbench-ai-backend-unavailable style={{ marginTop: 3, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
+        <div data-workbench-ai-backend-unavailable role="alert" style={{ marginTop: 3, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
           {t('本机还没找到 {bin}。可先保存配置，或设置 {env} 后重试。', { bin: currentBackend.bin, env: currentBackend.envKey })}
         </div>
       )}
@@ -1279,7 +1279,7 @@ function AssistantMessage() {
           Empty: EmptyRunningHint,
         }}
       />
-      <div style={{ color: 'var(--ide-error)', fontSize: 12.5, margin: '4px 0' }}>
+      <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 12.5, margin: '4px 0' }}>
         <MessagePrimitive.Error />
       </div>
       <MessageActions />
