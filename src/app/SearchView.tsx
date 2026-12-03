@@ -314,6 +314,9 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent) && session.query.trim() && session.receipt) run(session.query, session.opts); }}
         />
       </div>
+      {!session.query.trim() && !session.receipt && !session.busy && (
+        <p className="ide-search-note" data-workbench-search-hint>{t('输入关键词后回车，在工程里搜。')}</p>
+      )}
       {session.busy && (
         <p className="ide-search-note">
           {t('搜索中…')}
