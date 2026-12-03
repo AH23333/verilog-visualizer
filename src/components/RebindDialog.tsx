@@ -116,7 +116,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
           )}
         </div>
 
-        {/* Buttons —— 与编译模式同款（取消＝描边、确定＝accent） */}
+        {/* 行点击即完成换绑并关窗；此处只留一条退路（旧「确定」与取消同义＝假应用钮）。 */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexShrink: 0 }}>
           <button onClick={onClose}
             data-rebind-close=""
@@ -131,15 +131,6 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
               fontWeight: 500,
             }}>
             {t('取消')}
-          </button>
-          <button
-            onClick={onClose}
-            style={{
-              padding: '6px 18px', border: 'none', borderRadius: 'var(--radius-md)',
-              background: 'var(--accent)', color: 'var(--vscode-button-foreground, #fff)', cursor: 'pointer',
-              fontSize: 'var(--fs-md)', fontWeight: 600,
-            }}>
-            {t('确定')}
           </button>
         </div>
       </div>
