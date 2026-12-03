@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jw] — 2026-12-03
+
+- **寄存器极性下拉具名**：寄存器端口配置每行的「高有效/低有效」下拉没有可读名，读屏只报当前选项。按控制名补「{name} 极性」，并补英文词条。新增 dffPolarityNameR667jw。
+
+---
+
 ## [R667jv] — 2026-12-03
 
 - **设置编辑器模态收口**：设置壳声明 role=dialog 却没有 aria-modal，Tab 也能穿到背后的工作台。补 aria-modal=true；在既有焦点 effect 里挂 root keydown 的 Tab 环，首尾回绕、无停靠点留壳。新增 settingsModalFocusR667jv。

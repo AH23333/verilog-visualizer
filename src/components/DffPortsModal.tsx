@@ -155,6 +155,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
               </label>
               <span style={{ color: 'var(--text-muted, #888)', width: 52 }}>{t('端口')} {c.portId}{c.extraPortId ? `＋${c.extraPortId}` : ''}</span>
               <select data-dffports-pol={c.key} value={high[c.key] ? '1' : '0'} disabled={!on[c.key]}
+                aria-label={t('{name} 极性', { name: t(c.name) })}
                 style={{ ...boxStyle, opacity: on[c.key] ? 1 : 0.4 }}
                 onChange={(e) => setHigh((s) => ({ ...s, [c.key]: e.target.value === '1' }))}>
                 <option value="1">{t('高有效 ↑')}</option>

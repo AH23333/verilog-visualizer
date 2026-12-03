@@ -1412,6 +1412,7 @@ export const EN: Record<string, string> = {
   '上次的会话 {title}（点击重开新 shell）': 'Previous session {title} (click to respawn a new shell)',
   '会话 {title}': 'Session {title}',
   '正在连接终端…': 'Connecting to terminal…',
+  '{name} 极性': '{name} polarity',
   '摘掉这条墓碑': 'Dismiss this tombstone',
   '关闭会话': 'Close session',
   '新建终端': 'New terminal',
