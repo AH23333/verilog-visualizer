@@ -561,7 +561,7 @@ function useAgentPanelState() {
       if (d.op === 'approval') void refresh();
       if (d.op === 'agent' && (d.event?.type === 'done' || d.event?.type === 'error')) void refresh();
       if (d.op === 'agentModels') setRoster({ models: d.models ?? [], defaultModel: d.defaultModel ?? '', modelsError: d.modelsError ?? '', sidecarUp: true });
-      if (d.op === 'agent' && d.event?.type === 'error' && d.event.context === 'model') setModelErr(d.event.message ?? '');
+      if (d.op === 'agent' && d.event?.type === 'error' && d.event.context === 'model') setModelErr(d.event.message ? errorText(d.event.message, 240) : '');
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);

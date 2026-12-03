@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ft] — 2026-12-03
+
+- **模型不可达提示压成一行**：AIPanel 把 agent error 事件的原始 message 直接塞进「模型不可达：{msg}」，多行/超长 provider 报错会撑破状态条；改走 errorText(240)，空消息保持空。新增 modelErrorTextR667ft。
+
+---
+
 ## [R667fs] — 2026-12-03
 
 - **画布复制到沙盒失败收口 errorText**：canvasCommands 本地 errorMessage 空错误会念成「undefined」、长错误不截断；换共享 errorText(e, 240)，本地 helper 退役。新增 canvasCopyErrorTextR667fs。
