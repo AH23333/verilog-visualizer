@@ -52,8 +52,8 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
           <code style={{ marginLeft: 6 }}>{docName}</code>
         </p>
 
-        {err && <p className="d" data-snap-error style={{ color: 'var(--danger)' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}
-        {loading && !data && <p className="d" data-snap-loading>{t('正在问宿主这一档留过哪几版…')}</p>}
+        {err && <p className="d" data-snap-error role="alert" style={{ color: 'var(--danger)' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}
+        {loading && !data && <p className="d" data-snap-loading role="status" aria-live="polite">{t('正在问宿主这一档留过哪几版…')}</p>}
 
         {data && !data.indexPresent && (
           <p className="d" data-snap-empty>{t('这份工程还没有快照索引（.vv/snapshots/index.jsonl）＝这些档从没被程序覆盖过。')}</p>
