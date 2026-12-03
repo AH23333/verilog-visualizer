@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；CONTROLS 的 name/desc 动态键在 SHARED_VOCAB
 import { useEscapeClose } from '../lib/useEscapeClose';
 
@@ -65,6 +66,7 @@ const isHigh = (pol: Record<string, any>, k: string) => (hasKey(pol, k) ? !!pol[
 
 export function DffPortsModal({ cell, onApply, onClose }: Props) {
   useEscapeClose(onClose);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   const pol0: Record<string, any> = cell.get('polarity') || {};
   // R650：截 int 封小数（1.5 直落引擎构造参 bits＝断链向量的静默病源——与 repeat/BigInt 同尺）
   const [bits, setBits] = useState(Math.max(1, Math.min(32, Math.trunc(Number(cell.get('bits')) || 1))));
@@ -79,15 +81,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
   const [noData, setNoData] = useState(cell.get('no_data') === true);
   const [err, setErr] = useState('');
 
-  // Esc 关窗的回调必须经 ref：父组件每次渲染都新建箭头函数，把它写进依赖表＝每渲染一次
-  // 就"摘掉旧的、挂上新的"一轮，按下那一刻挂没挂上是运气（本仓 r84 实测）。
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
   const rowStyle = { display: 'flex', gap: 8, alignItems: 'center', padding: '5px 12px',
     borderBottom: '1px solid var(--border-subtle, #eee)', fontSize: 'var(--fs-xs, 11px)' };
@@ -128,7 +122,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
       role="dialog" aria-modal="true" aria-label={t('寄存器端口配置')}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div ref={panelRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}
         style={{ width: 620, maxHeight: '84vh', display: 'flex', flexDirection: 'column',
           background: 'var(--surface, #fff)', border: '1px solid var(--border, #ccc)',
           borderRadius: 'var(--radius-md, 8px)', boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))', color: 'var(--text, #222)' }}>

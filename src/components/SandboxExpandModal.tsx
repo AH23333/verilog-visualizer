@@ -34,6 +34,7 @@ import { resolveDefCells } from '../lib/gateSystem';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { serializeGraphCells } from '../lib/sandboxSerialize';
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { errorText } from '../app/errorText';
 
 type StackEntry =
@@ -48,6 +49,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
   onClose: () => void;
 }) {
   useEscapeClose(onClose);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   const hostRef = useRef<HTMLDivElement>(null);
   const styleElRef = useRef<HTMLStyleElement | null>(null);
   /** 当前渲染出来的 paper：放大/缩小/适应按钮直接操作它（与 ctrl+滚轮同一套变换） */
@@ -283,7 +285,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
       role="dialog" aria-modal="true" aria-label={t('内部电路')}
       style={{ position: 'absolute', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center',
         justifyContent: 'center', background: 'rgba(0,0,0,.45)' }}>
-      <div style={{ width: '80%', height: '78%', display: 'flex', flexDirection: 'column',
+      <div ref={panelRef} tabIndex={-1} style={{ width: '80%', height: '78%', display: 'flex', flexDirection: 'column',
         background: 'var(--menu-bg)', border: '1px solid var(--border)', borderRadius: 10,
         boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',

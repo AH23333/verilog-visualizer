@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useEscapeClose } from '../lib/useEscapeClose';
 
@@ -64,6 +65,7 @@ function StateSelect({ dataKey, value, states, onChange }: {
 
 export function FsmTableModal({ cell, onApply, onClose }: Props) {
   useEscapeClose(onClose);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   const b = cell.get('bits') || { in: 1, out: 1 };
   const [states, setStates] = useState(Math.max(1, Math.min(64, Number(cell.get('states')) || 1)));
   const [init, setInit] = useState(Math.max(0, Number(cell.get('init_state')) || 0));
@@ -90,15 +92,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
     const t = window.setInterval(() => { if (!document.hidden) on(); }, 300);
     return () => { cell.off('change:current_state', on); window.clearInterval(t); };
   }, [cell]);
-  // Esc 关窗的回调要经 ref：父组件每次渲染都新建箭头函数，把它写进依赖表＝每渲染一次就
-  // "摘掉旧的、挂上新的"一轮，按下那一刻挂没挂上是运气（本仓 r84 实测：事件到了 document 而弹窗没关）。
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
   const setRow = (i: number, patch: Partial<FsmTrans>) =>
     setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
@@ -144,7 +138,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
       role="dialog" aria-modal="true" aria-label={t('状态机转移表')}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div ref={panelRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}
         style={{ width: 560, maxHeight: '82vh', display: 'flex', flexDirection: 'column',
           background: 'var(--surface, #fff)', border: '1px solid var(--border, #ccc)',
           borderRadius: 'var(--radius-md, 8px)', boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))',

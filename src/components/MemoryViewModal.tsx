@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
+import { useState } from 'react';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useEscapeClose } from '../lib/useEscapeClose';
 
@@ -21,6 +22,7 @@ interface Props {
 
 export function MemoryViewModal({ cell, onClose }: Props) {
   useEscapeClose(onClose);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   // R650：`Number(...)||1` 防 NaN 不防小数与负数——手编档 bits:8.5 直落 `BigInt(bits)`（非整
   // RangeError＝commit 当场炸）、bits:-3 落 `'x'.repeat(-3)`（Invalid count 炸）与 `1n<<-3n`
   // （负移 RangeError）。源头一尺：截 int＋帽底 1（JSON 值域⛔ Infinity/NaN＝三患种封死）。
@@ -41,18 +43,8 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
 
-  // Escape 关闭（走 onClose —— 关闭时 SandboxCanvas 会 commit，生成 memdataInit 快照）
-  // Esc 关窗的回调要经 ref：父组件每次渲染都新建箭头函数，把它写进依赖表＝每渲染一次就
-  // "摘掉旧的、挂上新的"一轮，按下那一刻挂没挂上是运气（本仓 r84 实测：事件到了 document 而弹窗没关）。
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && editing === null) closeRef.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [editing]);
+  // Escape 关闭（走 onClose —— 关闭时 SandboxCanvas 会 commit，生成 memdataInit 快照）。
+  // 编辑中那颗 Esc 由输入框自己吃掉（stopPropagation），不会冒到这里的 window 监听。
 
   const decOf = (bin: string): string => {
     if (/x/i.test(bin)) return 'x';
@@ -114,7 +106,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       role="dialog" aria-modal="true" aria-label={t('存储器内容')}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div data-memory-view style={{ background: 'var(--surface, #fff)', borderRadius: 8,
+      <div ref={panelRef} tabIndex={-1} data-memory-view style={{ background: 'var(--surface, #fff)', borderRadius: 8,
         width: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
         boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -155,7 +147,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   onBlur={() => commit(addr, draft)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') commit(addr, draft);
-                    if (e.key === 'Escape') { setEditing(null); setDraft(''); }
+                    if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); }
                   }}
                   style={{ width: 90, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />

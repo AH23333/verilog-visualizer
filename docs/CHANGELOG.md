@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fo] — 2026-12-03
+
+- **五颗模态框去重 Esc 并补初始焦点**：Dff/Fsm/MemPorts 同时挂了 useEscapeClose 与自写 keydown，一次 Esc 调两遍 onClose；Memory 的自写监听还带编辑态守卫，但共享钩子先关整框＝编辑中 Esc 直接丢窗。删三处重复监听，Memory 编辑框 Esc 改 stopPropagation；五颗面板补 useDialogFocus + tabIndex=-1，打开即入面板。新增 modalFocusEscDedupeR667fo。
+
+---
+
 ## [R667fn] — 2026-12-03
 
 - **四颗对话框复用 Escape/焦点还位钩子**：BusWidth/Rebind/Snapshot/SandboxFileBinding 各自维护 closeRef + 手挂 keydown；统一接 useEscapeClose，Esc 与关窗后焦点还位同享一份实现。旧断言改为认共享钩子。新增 dialogEscapeShareR667fn。
