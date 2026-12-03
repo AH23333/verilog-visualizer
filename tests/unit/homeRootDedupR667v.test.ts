@@ -20,6 +20,6 @@ describe('R667v 首页目录去重', () => {
 
   it('状态栏那条仍是真主人', () => {
     const shell = read('src/app/IdeShell.tsx');
-    expect(shell).toContain("t('工程目录：{root}', { root: status.projectRoot })");
+    expect(shell).toContain("t('工程目录：{root}', { root: projectRootLabel })");
   });
 });

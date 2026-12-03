@@ -44,11 +44,13 @@ describe('R667t 首页解释性文案清理', () => {
     expect(en).toContain("'本地草稿（只存本地）': 'Local draft (this app only)'");
   });
 
-  it('大纲空态收成「暂无模块」', () => {
+  it('大纲空态说实话：按「没开源码格／不在域／零 module」分脸', () => {
     const outline = read('src/app/OutlineView.tsx');
-    expect(outline).toContain("t('暂无模块')");
-    expect(outline, '旧长句仍挂着').not.toContain("t('打开一颗源码文件后，这里列出它的模块。')");
-    expect(en).toContain("'暂无模块': 'No symbols'");
+    expect(outline, '含糊的「暂无模块」已退役').not.toContain("t('暂无模块')");
+    expect(outline).toContain("t('打开 .v 文件后，这里列出模块与端口。')");
+    expect(outline).toContain("t('大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。')");
+    expect(outline).toContain("t('这份文件里没有 module 声明。')");
+    expect(en).toContain("'这份文件里没有 module 声明。': 'No module declarations in this file.'");
   });
 
   it('CSS：单标题卡收掉末行留白；卡片描述/页脚死规则已撤', () => {
