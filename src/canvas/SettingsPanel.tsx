@@ -615,12 +615,14 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           </>
         )}
         {focus === 'all' && st?.agent && (
-          <div style={sec}>
+          <div style={sec} data-testid="set-agent-backends">
             <div style={{ fontWeight: 600 }}>{t('助手后端')}</div>
-            <div>{t('现在答你的是')}：{st.agent.rows.find((r) => r.id === st.agent?.backend)?.label ?? st.agent.backend}</div>
             {st.agent.rows.map((r) => (
               <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <span>{r.label}</span>
+                <span>
+                  {r.id === 'opencode' ? 'opencode' : r.label}
+                  {r.id === st.agent?.backend ? <span style={{ opacity: 0.75 }}>（{t('当前')}）</span> : null}
+                </span>
                 <span style={{ opacity: 0.8 }}>{r.available ? t('现在就能用') : t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}</span>
               </div>
             ))}

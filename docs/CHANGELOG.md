@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-## [R667ao] — 2026-12-03
+## [R667ap] — 2026-12-03
+
+- **c64 设置助手后端名只念一次**：设置面板「助手后端」原单起一行「现在答你的是：opencode（Agent 主运行时）」，列表里又念一遍同一串。删掉复述行，当前项改行内「（当前）」标记；opencode 上屏收短，旧 Rust 名册的长 label 不再漏到设置面。
+- 验证（定向，⛔ 全量）：`settingsBackendOnceR667ap` 2/2 绿，`tsc --noEmit` 0。桌面：后端节 `opencode` 1 次、`Agent 主运行时` 0 处、旧句 0 处，当前标记落在 opencode 行。
+- 字据：`.tmpbuild/r667ap-0-settings-backend-once.png`、`.tmpbuild/c64-progress.md`。
+
+---
 
 - **c63 设置窗口段说明收短**：窗口节页脚原是一句 100+ 字的实现说明（`on/off/prompt` 释义＋「本窗＝同进程原子换根」＋本机/工程优先级）。选项本就念 VS Code 原码，释义重复；收成「本机设置跨工程生效；工程 settings.json 写了同一颗时以工程值为准。」，搜索词「新窗/本窗/每次问」挪进 `describe` 保留可搜。
 - 验证（定向，⛔ 全量）：`settingsWindowCopyR667ao` 2/2 绿，`tsc --noEmit` 0。桌面搜索「窗口」：旧长句 0 处、`同进程原子换根` 0 处、新句 1 处，两个下拉仍为 `prompt`。
