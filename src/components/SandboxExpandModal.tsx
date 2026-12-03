@@ -356,7 +356,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
             {([['−', () => zoomBy(1 / 1.25), t('缩小')], ['+', () => zoomBy(1.25), t('放大')],
               [t('适应'), zoomFit, t('缩放到整张图可见')], ['1:1', zoomActual, t('按实际大小显示')]] as [string, () => void, string][])
               .map(([txt, fn, tip]) => (
-              <button key={txt} data-xz={txt} onClick={fn} title={t('{tip}（滚轮以光标为中心缩放，Shift+滚轮左右平移）', { tip })}
+              <button key={txt} data-xz={txt} onClick={fn} title={t('{tip}（滚轮以光标为中心缩放，Shift+滚轮左右平移）', { tip })} aria-label={tip}
                 style={{ background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 4,
                   color: 'var(--text)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '1px 7px', lineHeight: '16px' }}>
                 {txt}

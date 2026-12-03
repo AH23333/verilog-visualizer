@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667hs] — 2026-12-03
+
+- **内部电路缩放钮具名**：−、+ 两颗钮的可读名只有符号，屏读念不出动作。四颗缩放钮统一用 tip 作 aria-label（缩小/放大/缩放到整张图可见/按实际大小显示），title 长提示保留。新增 expandZoomNamesR667hs。
+
+---
+
 ## [R667hr] — 2026-12-03
 
 - **内部电路布局中可播报**：大图 elk 同步布局要等数秒，期间只有视觉转圈。加载层补 role=status + aria-live=polite，转圈 span 标 aria-hidden。新增 expandLoadingStatusR667hr。
