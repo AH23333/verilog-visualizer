@@ -66,6 +66,7 @@ import { errorLine, approvalPointerLine, doneFailureLine } from './agentEventLin
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
+import { threadFaceTitle } from './aiThreadFace';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { useFacadeReview } from './writeReviewLedger';          // R585（A 方案）：门面写认领审阅面（宿主写前算好、成功后推）
 import { CheckpointDock } from './CheckpointDock';             // Agent 地基线·批②第二块：检查点三档回滚
@@ -1375,6 +1376,9 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const [popoverPos, setPopoverPos] = useState<{ left: number; top: number; popMax: string } | null>(null);
   const searchSeq = useRef(0);
   const activeMeta = list.threads.find((meta) => meta.id === list.activeId);
+  const metaTitle = (meta: AiThreadList['threads'][number]): string =>
+    meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话'));
+  const activeTitle = activeMeta ? metaTitle(activeMeta) : '';
   const closePanel = (restoreFocus = true): void => {
     setPanel(null);
     if (restoreFocus) returnFocusRef.current?.focus();
@@ -1477,14 +1481,15 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         aria-label={t('切换会话')}
         value={list.activeId}
         disabled={blocked}
-        title={reason || t('切换会话')}
+        title={reason || activeTitle || t('切换会话')}
         onChange={(e) => onSelect(e.target.value)}
         style={{ flex: '1 1 90px', minWidth: 0, maxWidth: 118, height: 24, padding: '0 4px', border: '1px solid var(--ide-border)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer' }}
       >
         {list.threads.length === 0 && <option value="default">{t('默认会话')}</option>}
-        {list.threads.map((meta) => (
-          <option key={meta.id} value={meta.id}>{meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话'))}</option>
-        ))}
+        {list.threads.map((meta) => {
+          const full = metaTitle(meta);
+          return <option key={meta.id} value={meta.id} title={full}>{threadFaceTitle(full)}</option>;
+        })}
       </select>
       <button
         type="button"
