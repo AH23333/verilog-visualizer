@@ -28,6 +28,8 @@ describe('R667cw 会话搜索结果：当前会话不再只靠底色', () => {
   it('搜索读失败有错误脸并收掉在途态（⛔ 永远「正在搜索」）', () => {
     expect(block).toContain('data-workbench-ai-thread-search-error');
     expect(block).toContain("t('搜索会话失败，请重试。')");
+    expect(block).toContain('data-workbench-ai-thread-search-retry');
+    expect(block).toContain('void runSearch(query);');
     expect(panel).toContain('setResults([]);');
     expect(panel).toContain('setSearchError(true);');
     expect(panel).toContain('if (seq === searchSeq.current) setSearching(false);');

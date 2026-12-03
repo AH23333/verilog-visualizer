@@ -1670,8 +1670,16 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             </div>
           )}
           {searchError && (
-            <div data-workbench-ai-thread-search-error="" role="alert" style={{ flex: 'none', padding: '0 9px 6px', color: 'var(--ide-error)', fontSize: 11 }}>
-              {t('搜索会话失败，请重试。')}
+            <div data-workbench-ai-thread-search-error="" role="alert" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: '0 9px 6px', color: 'var(--ide-error)', fontSize: 11 }}>
+              <span style={{ flex: '1 1 auto', minWidth: 0 }}>{t('搜索会话失败，请重试。')}</span>
+              <button
+                type="button"
+                data-workbench-ai-thread-search-retry=""
+                onClick={() => { void runSearch(query); }}
+                style={{ flex: 'none', padding: '1px 7px', fontSize: 10.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 3, cursor: 'pointer', fontFamily: 'inherit' }}
+              >
+                {t('重试')}
+              </button>
             </div>
           )}
           <div data-workbench-ai-thread-results="" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 5px 5px' }}>
