@@ -117,7 +117,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
           {ok
             ? <div data-expr-preview role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--success, #22c55e)' }}>✓ {summary}</div>
             : <div data-expr-error role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{preview.error}</div>}
-          {!gateNameOk && <div data-expr-gate-err style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{t('部件名需以字母/下划线/中文开头，仅含字母数字下划线中划线')}</div>}
+          {!gateNameOk && <div data-expr-gate-err role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{t('部件名需以字母/下划线/中文开头，仅含字母数字下划线中划线')}</div>}
           <div className="flex justify-end gap-2 mt-2">
             <button onClick={onCancel}
               style={{ padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 'var(--fs-md)' }}>

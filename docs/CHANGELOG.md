@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667hi] — 2026-12-03
+
+- **部件名非法提示可播报**：名字不合法时只多一行红字，且生成钮变灰，屏读不读灰因。错误行补 role=status + aria-live=polite。新增 exprGateErrStatusR667hi。
+
+---
+
 ## [R667hh] — 2026-12-03
 
 - **表达式实时校验结果可被屏读播报**：表达式错误与拓扑摘要只换一行文字，屏读用户不知道当前是否可生成。两态都标 role=status + aria-live=polite（逐键输入用 polite，不打断）。新增 exprPreviewStatusR667hh。
