@@ -1391,7 +1391,7 @@ export const EN: Record<string, string> = {
   '查询或开关已改——先重新搜索，再按它替换。': 'Query or toggles changed — search again before replacing.',
   '正则表达式写错了——没法按它替换。': 'The regular expression is invalid — cannot replace with it.',
   '{file}:{line} 那颗内容与命中对不上（扫描后动过）——跳过。': '{file}:{line}: content no longer matches the hit (changed after scanning) — skipped.',
-  '替换没能落盘：': 'Replace failed to write: ',
+  '替换没能落盘：{msg}': 'Replace failed to write: {msg}',
   '已在 {file}:{line} 替换 1 处（可撤销）。': 'Replaced 1 occurrence in {file}:{line} (undoable).',
   '已在 {m} 个文件替换 {n} 处（可撤销）。': 'Replaced {n} occurrence(s) across {m} file(s) (undoable).',
   '已在 {m} 个文件替换 {n} 处。': 'Replaced {n} occurrence(s) across {m} file(s).',

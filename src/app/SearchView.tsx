@@ -4,6 +4,7 @@ import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridg
 import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, searchFileFace, searchHitTooltip, type SearchHitDto } from './searchLogic';
 import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, isBoundaryEngineMiss } from './searchReplace';
 import { imeComposing } from './keyboardGuards';
+import { errorText } from './errorText';
 
 /**
  * 批次 C1：侧栏「搜索」视图（VS Code 搜索面对表——输入框＋三开关＋按文件分组结果＋点行跳编辑区）。
@@ -78,9 +79,6 @@ interface Props {
   onOpenHit: (file: string, line: number, col: number) => void;
 }
 
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell.why 同口径：裁长度⛔ 把侧栏撑破）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
-
 /** R531·U12（16 号档 P3）：命中行键盘导航的纯算子——可见命中（折叠组滤掉）的下标步进。
  *  cursor＝-1 还没进列表（首步进落在首/尾项）；环绕步进（VS Code 结果集同款：到底回绕）；
  *  空集恒 -1（结果换代/全折叠后的夹界由调用方 render 期做，这颗只管步进）。 */
@@ -108,7 +106,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
     onPatch({ busy: true, error: null, runStamp: stamp });
     bridgeSearchInProject(query, { ...opts, include: parseGlobs(session.include), exclude: parseGlobs(session.exclude) })
       .then((r) => { if (seq.current === my) onPatch({ receipt: r, busy: false, stale: false }); })
-      .catch((e) => { if (seq.current === my) onPatch({ receipt: null, error: why(e), busy: false }); });
+      .catch((e) => { if (seq.current === my) onPatch({ receipt: null, error: errorText(e), busy: false }); });
   };
 
   // 长任务面②：放弃等待（⏹——seq 拨代＋busy 复位；旧 receipt 照留〔前一轮结果不清〕）。
@@ -209,7 +207,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
       run(session.query, session.opts);   // 换完重搜（结果照实刷新——剩几颗是几颗，⛔ 本地改账装新鲜）
       onPatch({ replaceBusy: false, replaceNote: t('已在 {file}:{line} 替换 1 处（可撤销）。', { file, line: h.line }) });
     } catch (e) {
-      onPatch({ replaceBusy: false, replaceNote: t('替换没能落盘：') + why(e) });
+      onPatch({ replaceBusy: false, replaceNote: t('替换没能落盘：{msg}', { msg: errorText(e) }) });
     }
   };
 
@@ -239,7 +237,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
       });
       run(session.query, session.opts);
     } catch (e) {
-      onPatch({ replaceBusy: false, replaceNote: t('替换没能落盘：') + why(e) });
+      onPatch({ replaceBusy: false, replaceNote: t('替换没能落盘：{msg}', { msg: errorText(e) }) });
     }
   };
 
