@@ -3345,6 +3345,11 @@ export default function IdeShell() {
   const activeRawTitle = api?.activePanel?.title ?? null;
   const activeDirty = !!activeRawTitle?.startsWith('● ');
   const activeTitle = activeRawTitle?.replace(/^● /, '') ?? null;
+  // R667ag（c55）：状态栏只念工程根末两段（完整路径进 title）——旧形在 1600 窗口占掉左半行，
+  // 而「工程目录」这颗读数的用途是认出当前工程，不是把整串盘符摊开。
+  const projectRootLabel = status?.projectRoot
+    ? status.projectRoot.split(/[\\/]/).filter(Boolean).slice(-2).join('\\')
+    : '';
   return (
     <div className="ide-shell" data-workbench-root data-workbench-zen={zen ? '' : undefined} ref={rootRef}>
       {/* 批次 A1：菜单不再收八颗散装 props——TitleBar 拿 ctx，「文件/查看」两项由注册表派生。
@@ -3550,7 +3555,7 @@ export default function IdeShell() {
       {!zen && (
       <footer className="ide-statusbar" data-workbench-statusbar aria-label={t('状态栏')} inert={settingsOpen}>
         <div className="ide-status-left">
-          <span>{status?.projectRoot ? t('工程目录：{root}', { root: status.projectRoot }) : t('没能问到工程目录（宿主那头没答）。')}</span>
+          <span title={status?.projectRoot ?? undefined}>{status?.projectRoot ? t('工程目录：{root}', { root: projectRootLabel }) : t('没能问到工程目录（宿主那头没答）。')}</span>
           {/* B2a：问题计数读数（点击＝开面板问题 tab，VS Code 左簇 X/Y）——件簇住 StatusBar.tsx。 */}
           <StatusProblems onOpen={openProblemsPanel} />
         </div>

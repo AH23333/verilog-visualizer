@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ag] — 2026-12-03
+
+- **c55 状态栏工程路径收短**：左侧原把整串 `D:\…\verilog-visualizer\src-tauri` 铺开（约 73 字），占掉近半行；收成末两段 `verilog-visualizer\src-tauri`（33 字），完整路径进 `title` 悬停。读数的用途是认当前工程，不铺盘符；其余状态栏段不动。
+- 验证（定向，⛔ 全量）：`statusProjectPathShortR667ag` 2/2 绿，`tsc --noEmit` 0。桌面：状态栏文本 `工程目录：verilog-visualizer\src-tauri`，`title` 为完整路径；工程题名与右侧读数不变。
+- 字据：`.tmpbuild/r667ag-0-status-path.png`、`.tmpbuild/c55-progress.md`。
+
+---
+
 ## [R667af] — 2026-12-03
 
 - **c54 AI 状态行去助手前缀**：面板抬头已是「AI 助手」，下面状态行又念「助手 · opencode（Agent 主运行时）」，同一身份两遍。状态行只留真后端名 `speaker`；`speaker` 本身（演示模式/未知后端/流程）不动。
