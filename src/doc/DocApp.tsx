@@ -298,7 +298,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6, maxWidth: '86%',
         }}>
       {saveErr && (
-        <div data-doc-save-error style={{
+        <div data-doc-save-error role="alert" style={{
           display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px',
           background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6,
           color: 'var(--danger)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
@@ -310,7 +310,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       )}
       {/* ：策略拒的那张脸（黄＝"这条线关着"，⛔ 红＝"东西丢了"）。⛔ 自动消失，给一颗就地确认。 */}
       {saveRefused && (
-        <div data-doc-refused style={{
+        <div data-doc-refused role="alert" style={{
           display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px',
           background: 'rgba(204,167,0,0.14)', border: '1px solid var(--vscode-editorWarning-foreground, #cca700)',
           borderRadius: 6, color: 'var(--vscode-editorWarning-foreground, #cca700)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
@@ -322,7 +322,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
       {/* ：绑定表落盘失败那张脸（红＝有东西没写成，但画布⛔ 动、用户改的还在）。
           ⛔ 自动消失，给一颗就地确认——与那颗"盘盖回"的红条分开：那句会谎称"你刚才改的没保住"。 */}
       {bindFail && (
-        <div data-doc-bindfail style={{
+        <div data-doc-bindfail role="alert" style={{
           display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px',
           background: 'var(--danger-muted)', border: '1px solid var(--danger)', borderRadius: 6,
           color: 'var(--danger)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
