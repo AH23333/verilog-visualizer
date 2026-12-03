@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667gb] — 2026-12-03
+
+- **层次结构「查看内部电路」可键盘进入**：层次树展开子电路后，末尾「查看内部电路…」是 div onClick——鼠标能进、Tab 到不了。改成真 button，补「查看内部电路」可读名，视觉样式保持链接形。新增 sandboxInnerCircuitR667gb。
+
+---
+
 ## [R667ga] — 2026-12-03
 
 - **输入面板逐位开关补齐键盘可达**：输入行的每个位格原来是 span onClick，鼠标能点、Tab 到不了；外层又是 button，直接补 button 会变成 button 嵌 button。外层改具名 role=button 的 div（Enter/空格切整条、子格按键不冒泡），每个位格改真 button、报 aria-pressed 当前位。新增 ioPanelKeyboardR667ga。

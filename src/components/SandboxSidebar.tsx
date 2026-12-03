@@ -289,10 +289,12 @@ function SandboxSidebar({
                                 {CN_NAME[x.get('type')] ? t(CN_NAME[x.get('type')]) : x.get('type')}
                               </div>
                             ))}
-                            <div onClick={() => setInnerCell(c)} title={t('查看内部电路')}
-                              style={{ fontSize: 'var(--fs-xs)', color: 'var(--accent)', cursor: 'pointer' }}>
+                            <button type="button" onClick={() => setInnerCell(c)} title={t('查看内部电路')}
+                              aria-label={t('查看内部电路')}
+                              style={{ fontSize: 'var(--fs-xs)', color: 'var(--accent)', cursor: 'pointer',
+                                background: 'transparent', border: 'none', padding: 0, textAlign: 'left' }}>
                               {t('查看内部电路…')}
-                            </div>
+                            </button>
                           </div>
                         )}
                       </div>
