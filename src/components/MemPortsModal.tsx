@@ -148,7 +148,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               {binField(p.init_value, (v) => patchRd(i, (n) => { if (v == null) delete n.init_value; else n.init_value = v; }), bits, t('初值'))}
               <span style={{ flex: 1 }} />
               <label style={{ display: 'flex', alignItems: 'center', gap: 3 }} title={t('同址读写')}>
-                <select data-memports-hazard={i} value={'transparent' in p ? 'T' : 'collision' in p ? 'X' : 'none'}
+                <select data-memports-hazard={i} aria-label={t('同址读写 {port}', { port: `rd${i}` })} value={'transparent' in p ? 'T' : 'collision' in p ? 'X' : 'none'}
                   style={boxStyle}
                   onChange={(e) => patchRd(i, (n) => {
                     delete n.transparent; delete n.collision;
@@ -178,7 +178,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               {sel(CLK_OPTS, getSel(p, 'clock_polarity'), (v) => patchWr(i, (n) => setSel(n, 'clock_polarity', v)), t('时钟'), `wr${i}`)}
               {sel(EN_OPTS, getSel(p, 'enable_polarity'), (v) => patchWr(i, (n) => setSel(n, 'enable_polarity', v)), t('使能'), `wr${i}`)}
               <label title={t('写使能粒度')}>
-                <select data-memports-bitenable={i} style={boxStyle}
+                <select data-memports-bitenable={i} aria-label={t('写使能粒度 {port}', { port: `wr${i}` })} style={boxStyle}
                   value={p.no_bit_enable ? 'byte' : 'bit'}
                   onChange={(e) => patchWr(i, (n) => { if (e.target.value === 'bit') delete n.no_bit_enable; else n.no_bit_enable = true; })}>
                   <option value="bit">{t('逐位写使能（{bits} 位）', { bits })}</option>

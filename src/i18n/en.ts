@@ -642,6 +642,8 @@ export const EN: Record<string, string> = {
   '删除部件「{name}」': 'Delete part "{name}"',
   '删除读口 {port}': 'Delete read port {port}',
   '删除写口 {port}': 'Delete write port {port}',
+  '同址读写 {port}': 'Same-address read/write {port}',
+  '写使能粒度 {port}': 'Write-enable granularity {port}',
   '把当前电路保存为部件后可复用；「复制到沙盒」的子部件也在此列出，均可打开编辑': 'Save the current circuit as a part to reuse it; sub-parts brought in by "Copy to sandbox" are listed here too, all openable for editing',
   '⚠ {count} 处非法连接': '⚠ {count} illegal connection(s)',
   '点击定位该连线': 'Click to locate this wire',
