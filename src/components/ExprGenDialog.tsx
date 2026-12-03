@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { expressionToCells, type ExprGenResult } from '../lib/exprToCircuit';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 interface ExprGenDialogProps {
   onGenerate: (res: ExprGenResult, expr: string, asGate: string | null, watch: boolean) => void;
@@ -13,6 +14,7 @@ interface ExprGenDialogProps {
 const EXAMPLES = ['a & b | c', '!(a & b) ^ c', 'A AND B OR NOT C', 's = a^b^cin; cout = (a&b)|(cin&(a^b))'];
 
 export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogProps) {
+  useEscapeClose(onCancel);
   const [expr, setExpr] = useState('a & b | c');
   const [outName, setOutName] = useState('Y');
   const [gateMode, setGateMode] = useState(false);
@@ -63,7 +65,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             onChange={(e) => setExpr(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') { e.preventDefault(); submit(); }
-              else if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+              else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); }
             }}
           />
           <div className="flex items-center gap-2">

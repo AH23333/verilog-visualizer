@@ -23,14 +23,19 @@ describe('R667dx 模态框 Escape 关闭', () => {
     'src/components/MemoryViewModal.tsx',
     'src/components/MemPortsModal.tsx',
     'src/components/SandboxExpandModal.tsx',
+    'src/components/ExprGenDialog.tsx',
   ];
   for (const file of files) {
     it(`${file} 已接 Escape 钩子`, () => {
       const src = read(file);
       expect(src).toContain("import { useEscapeClose } from '../lib/useEscapeClose';");
-      expect(src).toContain('useEscapeClose(onClose);');
+      expect(src).toMatch(/useEscapeClose\(on(Close|Cancel)\);/);
     });
   }
+  it('表达式窗输入框的 Escape 不冒到 window（避免 onCancel 双跑）', () => {
+    expect(read('src/components/ExprGenDialog.tsx'))
+      .toContain("else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); }");
+  });
 });
 
 describe('R667dy 模态框对话框语义', () => {
