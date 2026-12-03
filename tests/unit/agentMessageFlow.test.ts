@@ -95,6 +95,26 @@ describe('Agent 工具卡：MCP 门面折叠标题显示真实子工具（#121�
     expect(html).not.toContain('title="read"');
   });
 
+  it('门面内层文件颗/命令颗沿用内层图标与退出码（⛔ 标题说写入文件、图标还是扳手）', () => {
+    const file = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'verilog-visualizer_tools_call',
+      args: { command: 'fs.writeTextFile → counter.v' },
+      result: { stdout: 'ok', exitCode: 0 },
+    }));
+    expect(file).toContain('title="写入文件">写入文件</span>');
+    expect(file).toContain('codicon-file-code');
+    expect(file).not.toContain('codicon-tools');
+
+    const shell = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'verilog-visualizer_tools_call',
+      args: { command: 'sys.exec → ls' },
+      result: { stdout: 'x', exitCode: 0 },
+    }));
+    expect(shell).toContain('title="执行命令">执行命令</span>');
+    expect(shell).toContain('codicon-terminal');
+    expect(shell).toContain('退出码');
+  });
+
   it.each(['host.copyToSandbox', 'sys.listTools', 'sim.reset'])('%s 无关键实参时仍用内层工具名作标题', (command) => {
     const toolName = 'verilog-visualizer_tools_call';
     const html = renderToStaticMarkup(createElement(AgentToolCard, {

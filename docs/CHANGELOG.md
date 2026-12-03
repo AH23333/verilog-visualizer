@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ce] — 2026-12-03
+
+- **c105 门面卡图标/退出码没跟内层真颗走**：`verilog-visualizer_tools_call` 把真实子工具藏在 `command` 的 `inner → args` 里。c95 已用内层名做标题，但 c104 的 `isFileTool`、c98 的 `isShell` 仍按门面名判断——`fs.writeTextFile` 门面卡标题是「写入文件」却挂扳手；`sys.exec` 门面卡不显示终端图标，也不念退出码。
+- `facadeToolCallDisplay` 现在回传内层 `toolName`；图标与 `isShell` 统一按 `displayToolName`（门面内层优先）判断。`isEdit` 仍只认外层 `file_edit`，不改 diff 结果取值。
+- 新增门面内层文件颗/命令颗两张卡钉：文件图标、终端图标、退出码都得跟内层走。
+- 验证（定向，⛔ 全量）：`agentMessageFlow` 33/33，`tsc --noEmit` 0。当前 Vite dev server 卡死、面板未开，未真窗复拍。
+- 字据：`.tmpbuild/c105-progress.md`。
+
+---
+
 ## [R667cd] — 2026-12-03
 
 - **c104 写文件卡图标：说「写入文件」却挂工具扳手**：c95 把 `write_file`／`fs.writeTextFile`／`fs.appendTextFile` 等映射成人话，但 `AgentToolCard` 的文件图标判据仍只认 `file_edit`——写文件卡显示「写入文件」＋扳手图标，与「执行命令」的终端图标不是同一族。新增 `isFileTool` 覆盖写/读文件族，统一 `codicon-file-code`；`isEdit` 仍只保留真正的 diff 编辑语义，不改 `resultDetail` 取值口径。
