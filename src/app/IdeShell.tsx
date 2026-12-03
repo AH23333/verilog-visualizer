@@ -2371,15 +2371,19 @@ export default function IdeShell() {
     const s = readChromeMemory().secOpen;
     return { u: s?.u ?? true, src: s?.src ?? true, doc: s?.doc ?? true, ol: s?.ol ?? true };
   });
-  // R455：一档一视图后"全部折叠/展开"管的是**当前视图那一节**（旧四节堆叠时代的 AND 判退役）。
-  const curSecKey = sideView === 'src' ? 'src' : sideView === 'doc' ? 'doc' : 'u';
-  const allOpen = !!secOpen[curSecKey as keyof typeof secOpen];
+  // R455：一档一视图后，树视图（explorer/src/doc）只留 UnifiedTree 节头一颗头；
+  // 旧「工程文件/资源管理器」双顶栏与两套刷新/折叠钮退役（R667aj）。
+  const treeSideView = sideView === 'explorer' || sideView === 'src' || sideView === 'doc';
   // B82：三族开合账同拍写档（一颗键一趟 IPC——⛔ 各 setter 处手写）。
   useEffect(() => { writeChromeMemory({ sideOpen, panelOpen, secOpen }); }, [sideOpen, panelOpen, secOpen]);
-  // 「全部折叠/展开」＝节开合＋树本体 remount（key=treeEpoch 换代＝整颗重挂回缺省开合；
-  // 4-① 后三节统一树 openByDefault 恒 false＝全收）。旧台账族（openDirs/recordToggle/initialOpenState
-  // 重放）随懒加载换代整族退役——统一树的开合态自持在 arborist store（重挂缓存不动、不重拉）。
+  // 「全部折叠」＝树本体 remount（key=treeEpoch 换代＝整颗重挂回缺省开合；清展开记忆档）。
+  // 4-① 后三节统一树 openByDefault 恒 false＝全收。旧台账族随懒加载换代整族退役——
+  // 统一树的开合态自持在 arborist store（重挂缓存不动、不重拉）。按钮住 UnifiedTree 节头。
   const [treeEpoch, setTreeEpoch] = useState(0);
+  const collapseTree = () => {
+    if (status?.projectRoot) clearTreeOpenBooks(status.projectRoot);
+    setTreeEpoch((e) => e + 1);
+  };
   // 主题切换（「查看」菜单与活动栏栏底那颗共用）：切完即落盘——下次开窗不闪。
   // B74：三档循环 dark→light→system（跟随系统是第三档〔父会话第三件〕；hcDark 走「颜色主题…」快选——
   //  循环里再塞一颗＝按四下才回头的旋钮手感，VS Code 也不把 HC 塞进 Ctrl+K T 循环）。
@@ -3407,24 +3411,13 @@ export default function IdeShell() {
           // R615／#33·R592 裁决：starved 档侧栏在渲染层收起（width=0）——收起态必须 `inert`：
           // width:0＋overflow:hidden 只管看不见，⛔ 管不住焦点，钮与树照旧进 Tab 环＝隐形键盘陷阱。
           <aside className="ide-sidebar" data-workbench-sidebar aria-label={t('侧栏')} inert={sideFit.width === 0}>
-            {/* 头部动作区（VS Code 视图头形）——刷新清单/折叠全部是 explorer 档的真功能；
-                搜索档头只换名（⛔ 把「刷新清单」挂到搜索头上＝假动作）。 */}
-            <div className="ide-side-title">
-              <span className="ide-side-name">{sideView === 'search' ? t('搜索') : sideView === 'src' ? t('编译源码') : sideView === 'doc' ? t('沙盒文档') : sideView === 'outline' ? t('大纲') : t('工程文件')}</span>
-              {(sideView === 'explorer' || sideView === 'src' || sideView === 'doc') && (
-                <>
-                  <button className="ide-side-act" data-workbench-refresh title={t('刷新清单')} onClick={reload}><span className="codicon codicon-refresh" /></button>
-                  <button className="ide-side-act" data-workbench-collapse-all title={allOpen ? t('全部折叠') : t('展开全部')}
-                    onClick={() => {
-                      // 全收/全放＝**当前视图那节**开合＋树 remount 回全收（4-① 后 openByDefault 恒 false——台账族退役）。
-                      setSecOpen((v) => ({ ...v, [curSecKey]: !allOpen }));
-                      // B81：全收＝用户明确动作——展开记忆同步清（重开也全收，语义一致；remount 重读空档）。
-                      if (allOpen && status?.projectRoot) clearTreeOpenBooks(status.projectRoot);
-                      setTreeEpoch((e) => e + 1);   // 树本体 remount 回全收（openByDefault 恒 false——台账族随 4-① 退役）
-                    }}><span className="codicon codicon-collapse-all" /></button>
-                </>
-              )}
-            </div>
+            {/* 搜索/大纲才有独立顶栏；树视图（explorer/src/doc）由 UnifiedTree 节头兼任头，
+                ⛔ 再画一条「工程文件/资源管理器」双标题与两套刷新钮（R667aj）。 */}
+            {!treeSideView && (
+              <div className="ide-side-title">
+                <span className="ide-side-name">{sideView === 'outline' ? t('大纲') : t('搜索')}</span>
+              </div>
+            )}
             {sideView === 'search' ? (
               <SearchView session={searchSession} onPatch={searchPatch} focusTick={searchFocusTick}
                 onOpenHit={jumpToHit} />
@@ -3432,7 +3425,7 @@ export default function IdeShell() {
               // R455 真机点验回归修正：三元分支同类型⛔ 无 key——React 复用同一实例，
               // 切档时 useMemo([cacheEpoch]) 不重算＝树停在旧档缓存（doc 视图念出 explorer
               // 全量、rootCount 未过滤＝真机实锤）。key 一档一颗＝缓存/展开记忆天然隔离。
-              <UnifiedTree key="tree-src" open={secOpen.src} onToggleOpen={() => setSecOpen((v) => ({ ...v, src: !v.src }))}
+              <UnifiedTree key="tree-src" open={secOpen.src} onToggleOpen={() => setSecOpen((v) => ({ ...v, src: !v.src }))} onCollapseAll={collapseTree}
                 treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                 dndManager={dndManager}
                 fileFilter={isVerilogPath} sectionName={t('编译源码')} sectionId="src"
@@ -3440,7 +3433,7 @@ export default function IdeShell() {
                 onPreviewFile={(rel) => openSource(rel, undefined, { preview: true })}
                 onSourceRenamed={onSourceRenamed} />
             ) : sideView === 'doc' ? (
-              <UnifiedTree key="tree-doc" open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))}
+              <UnifiedTree key="tree-doc" open={secOpen.doc} onToggleOpen={() => setSecOpen((v) => ({ ...v, doc: !v.doc }))} onCollapseAll={collapseTree}
                 treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                 dndManager={dndManager}
                 fileFilter={(rel) => /\.djs$/i.test(rel)} sectionName={t('沙盒文档')} sectionId="doc"
@@ -3463,7 +3456,7 @@ export default function IdeShell() {
                       升为活动栏独立视图（一档一满幅＝VS Code 形态；旧四节堆叠退役）。
                       R421／批次⑫-A③：DndProvider 上提 main.tsx 根（树拖源与编辑区落点共用 manager）。 */}
                   {allEmpty && <p className="d" data-workbench-empty>{t('工程目录里还没有可列的文件。')}</p>}
-                  <UnifiedTree key="tree-u" open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))}
+                  <UnifiedTree key="tree-u" open={secOpen.u} onToggleOpen={() => setSecOpen((v) => ({ ...v, u: !v.u }))} onCollapseAll={collapseTree}
                     treeEpoch={treeEpoch} reloadSignal={uReload} onFsChanged={reloadCounts} projectRoot={status?.projectRoot ?? null}
                     dndManager={dndManager} revealRequest={uReveal}
                     externalOp={explorerOp} onExternalOpDone={() => setExplorerOp(null)}

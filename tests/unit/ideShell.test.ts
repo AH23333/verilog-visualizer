@@ -193,7 +193,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(home, '最多列 5 颗（10 颗环形清单的显示帽）').toContain('recent.slice(0, 5)');
     expect(home, 'basename/plainPath 同源 openRecent（B45 收编——「打开最近的工程…」共用⛔ 两份）').toContain("import { plainPath, baseNameOf as baseName } from './openRecent';");
     expect(home).toContain('<span className="recent-name">{baseName(r)}</span>');
-    expect(home).toContain('<span className="recent-path">{r}</span>');
+    expect(home).toContain('<span className="recent-path" title={r}>{r}</span>');
     // 两栏结构（R358：左＝开始/最近，右＝内容卡——VS Code Get Started 形）。
     expect(home).toContain('className="welcome-cols" data-home-cols');
     expect(home).toContain('className="welcome-left" data-home-col-start');
@@ -346,9 +346,9 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(ut5, 'chevron 旋转态').toContain("'ide-chevron' + (open ? ' ide-chevron-open' : '')");
     expect(ut5, '节头计数＝根层列出数（懒树无全仓 total——截断由 note 行说破）').toContain('<span className="ide-sec-count">{rootCount}</span>');
     expect(ut5, '刷新钮锚（清缓存重取根）').toContain('data-workbench-u-refresh');
-    expect(shell, '折叠全部钮锚（真 toggle secOpen）').toContain('data-workbench-collapse-all');
+    expect(ut5, '折叠全部钮锚（R667aj 并入树节头）').toContain('data-workbench-collapse-all');
     // R387 改判：三节同收放（u/src/doc 三键——见上方节开合 state 那颗改判注）。
-    expect(shell, '折叠全部＝真 toggle（R455 一档一视图：当前视图节开合⇄全收；B6a 四键全收随四节堆叠退役）').toContain('setSecOpen((v) => ({ ...v, [curSecKey]: !allOpen }))');
+    expect(shell, '折叠全部＝树 remount（R667aj：节头钮→collapseTree；⛔ 再 toggle 节开合）').toContain('setTreeEpoch((e) => e + 1)');
 expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠退役升独立视图）').not.toMatch(/\u5de5\u7a0b\u76ee\u5f55\u91cc\u8fd8\u6ca1\u6709[\s\S]{0,900}sectionId="src"/);
     expect(shell, 'reload 主人（轮询与刷新钮共用——⛔ 两处各拉一遍）').toContain('const reload = () => {');
     expect(shell, '轮询到位走 reload 主人').toContain('clearInterval(poll);\n      reload();');

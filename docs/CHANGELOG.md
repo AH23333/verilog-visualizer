@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667aj] — 2026-12-03
+
+- **c58 树视图单节头**：资源管理器/编译源码/沙盒文档原有一条 35px 顶栏（工程文件/编译源码/沙盒文档）＋树下又一条节头（资源管理器/同名），刷新与折叠动作也各一套。树视图不再画顶栏，由 `UnifiedTree` 节头兼任视图头；「全部折叠」并入节头动作，`collapseTree` 清展开记忆后 remount；搜索/大纲仍保留顶栏。
+- 顺手修 c48 遗留旧锚：`ideShell.test.ts` 的 `.recent-path` 断言补 `title={r}`；`treeOpenMemory.test.ts` 改判折叠即清档。
+- 验证（定向，⛔ 全量）：`sidebarSingleHeaderR667aj` 3/3＋`ideShell` 146/146＋`treeOpenMemory` 7/7＝**3 册 156/156** 绿，`tsc --noEmit` 0。桌面：`.ide-side-title` 0 条，节头「资源管理器」y=35/h=24，折叠钮 1、刷新钮 1，根行 18 条。
+- 字据：`.tmpbuild/r667aj-0-explorer-double-head.png`、`r667aj-1-single-header.png`、`.tmpbuild/c58-progress.md`。
+
+---
+
 ## [R667ai] — 2026-12-03
 
 - **c57 设置保存说明收口**：页脚原念「每改一项立即保存进工程 .vscode/settings.json（与手动编辑同一份文件）；被拒绝的行会带上原因。」，编辑器设置段又有一句「改动即刻生效；写进工程…（顶层平名——VS Code 自家形状）」；拒绝原因本就贴在被拒行下。收成「改动即时保存到 .vscode/settings.json。」，删掉重复段与英文旧键。

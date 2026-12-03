@@ -84,10 +84,11 @@ describe('B81 ③：UnifiedTree 接线钉', () => {
 
 describe('B81 ④：IdeShell 折叠全部清档接线钉', () => {
   const shell = read('src/app/IdeShell.tsx');
-  it('全收支才清（「展开全部」 ⛔ 清记忆）＋import 在案', () => {
+  it('折叠即清档（R667aj 单节头后无「展开全部」分支）＋import 在案', () => {
     expect(shell).toContain("import { clearTreeOpenBooks } from './treeOpenMemory';");
-    expect(shell, '全收支清档').toContain('if (allOpen && status?.projectRoot) clearTreeOpenBooks(status.projectRoot);');
-    const seg = shell.slice(shell.indexOf('if (allOpen && status?.projectRoot) clearTreeOpenBooks'), shell.indexOf('if (allOpen && status?.projectRoot) clearTreeOpenBooks') + 300);
+    expect(shell, '折叠清档').toContain('if (status?.projectRoot) clearTreeOpenBooks(status.projectRoot);');
+    const at = shell.indexOf('const collapseTree = () => {');
+    const seg = shell.slice(at, at + 240);
     expect(seg, '清档先于 remount（remount 重读空档＝全收）').toContain('setTreeEpoch((e) => e + 1);');
   });
 });

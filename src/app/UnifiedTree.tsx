@@ -87,6 +87,8 @@ interface UnifiedTreeProps {
   /** 节开合（IdeShell 的 secOpen.u——侧栏「折叠全部」三节同收放，主人住在壳）。 */
   open: boolean;
   onToggleOpen: () => void;
+  /** R667aj：节头「全部折叠」——重挂树回全收（调用方管 treeEpoch 与展开记忆清档）。 */
+  onCollapseAll?: () => void;
   /** remount 重放折叠态（「折叠全部」——R368 treeEpoch 同款机制：arborist 的 openByDefault 只在
    *  挂载建树那一刻读，key 换代＝整颗重挂回全收）。缓存活在 Tree 外（cacheRef），重挂不重拉。 */
   treeEpoch: number;
@@ -129,7 +131,7 @@ interface UnifiedTreeProps {
   sectionId?: string;
 }
 
-export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, externalOp, onExternalOpDone, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, onFsChanged, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
+export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpoch, reloadSignal, projectRoot, dndManager, revealRequest, externalOp, onExternalOpDone, onOpenFile, onOpenDoc, onPreviewFile, onSourceRenamed, onFsChanged, fileFilter, sectionName, sectionId }: UnifiedTreeProps) {
   /** 目录缓存（''＝根）——ref＋版本计数：缓存突变走 cacheRef.current（同步可读，粘贴让位命名要
    *  现场查同层实名）＋bumpCache() 递增计数触发派生重算（⛔ setState 存 Map：突变要在事件链里
    *  同步可见，异步 setState 的旧值会让让位命名撞车）。 */
@@ -620,6 +622,10 @@ export default function UnifiedTree({ open, onToggleOpen, treeEpoch, reloadSigna
           onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-folder' })}><span className="codicon codicon-new-folder" /></button>
         <button className="ide-sec-act" data-workbench-u-refresh title={t('刷新')}
           onClick={() => setRefreshTick((n) => n + 1)}><span className="codicon codicon-refresh" /></button>
+        {onCollapseAll && (
+          <button className="ide-sec-act" data-workbench-collapse-all title={t('全部折叠')}
+            onClick={onCollapseAll}><span className="codicon codicon-collapse-all" /></button>
+        )}
       </div>
       {open && (
         <div className={osOver ? 'ide-sec-body ide-sec-osdrop' : 'ide-sec-body'} ref={box.ref}
