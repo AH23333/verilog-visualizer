@@ -94,6 +94,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
             {t('重新加载窗口')}
           </button>
 <button
+            autoFocus
             onClick={this.handleReset}
             style={{
               padding: '8px 20px',
