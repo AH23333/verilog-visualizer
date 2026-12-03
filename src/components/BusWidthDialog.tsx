@@ -43,14 +43,14 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
         <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('总线位宽')}</div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
           {TOTALS.map(tw => (   // 参数⛔ 叫 t（遮蔽 i18n t——F3 清扫）
-            <button key={tw} onClick={() => { onTotal(tw); if (tw % groupWidth !== 0) onGroupWidth(1); }} style={btn(tw === total)}>{t('{n} 位', { n: tw })}</button>
+            <button key={tw} aria-pressed={tw === total} onClick={() => { onTotal(tw); if (tw % groupWidth !== 0) onGroupWidth(1); }} style={btn(tw === total)}>{t('{n} 位', { n: tw })}</button>
           ))}
         </div>
 
         <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('每组位宽')}</div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
           {widths.map(w => (
-            <button key={w} onClick={() => onGroupWidth(w)} style={btn(w === groupWidth)}>{t('{n} 位 ×{count}', { n: w, count: Math.floor(total / w) })}</button>
+            <button key={w} aria-pressed={w === groupWidth} onClick={() => onGroupWidth(w)} style={btn(w === groupWidth)}>{t('{n} 位 ×{count}', { n: w, count: Math.floor(total / w) })}</button>
           ))}
         </div>
 
