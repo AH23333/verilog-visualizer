@@ -14,8 +14,8 @@ describe('R667ew：四颗弹窗打开即把焦点交给面板', () => {
 
   it.each(files)('%s 有 panelRef + 挂载聚焦 + tabIndex=-1', (p) => {
     const s = read(p);
-    expect(s, '面板 ref').toContain('const panelRef = useRef<HTMLDivElement>(null);');
-    expect(s, '挂载即聚焦').toContain('useEffect(() => { panelRef.current?.focus(); }, []);');
+    expect(s, '面板 ref').toContain('const panelRef = useDialogFocus<HTMLDivElement>();');
+    expect(s, '共享建焦钩子').toContain("import { useDialogFocus } from '../lib/useDialogFocus';");
     expect(s, '可编程聚焦').toContain('tabIndex={-1}');
     expect(s, 'ref 接到面板').toContain('ref={panelRef}');
   });

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fr] — 2026-12-03
+
+- **四颗对话框也吃 Tab 焦点环**：BusWidth/Rebind/Snapshot/SandboxFileBinding 各自手写 panelRef+挂载聚焦，只有入焦没有环；改用 useDialogFocus 后同享 Tab 首尾回绕。旧初始焦点断言改认共享钩子。新增 dialogFocusTrapFourR667fr。
+
+---
+
 ## [R667fq] — 2026-12-03
 
 - **模态框 Tab 焦点成环**：useDialogFocus 只把焦点搬进面板，Tab 到末颗仍会跑回底下的工作台；补捕获阶段 Tab 拦截：首尾回绕，无可聚焦项时焦点留在面板。五颗模态框直接受益。新增 dialogFocusTrapR667fq。

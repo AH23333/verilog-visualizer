@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 /**
  * 沙盒子电路实例的「绑定...」对话框（R100 重写）—— 样式与编译模式 BindingDialog
@@ -29,8 +29,7 @@ interface Props {
 }
 
 export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { panelRef.current?.focus(); }, []);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   useEscapeClose(onClose);
 
   return (

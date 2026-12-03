@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import type { CSSProperties } from 'react';
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 /**
  * 总线转换器「位宽方案」对话框：一条 N 位总线 ↔ 若干组（每组 1/2/4/8 位）。
@@ -15,8 +15,7 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
 }) {
   // 同 BindingDialog：`inset:0` 的遮罩必须给 Esc 一条出路（自动化测试也靠它，不然点不到遮罩外的任何行）
   // 共享钩子同时负责卸载时把焦点还回触发钮。
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { panelRef.current?.focus(); }, []);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   useEscapeClose(onClose);
   const TOTALS = [1, 2, 4, 8, 16, 32];
   const widths = [1, 2, 4, 8].filter(w => total % w === 0);

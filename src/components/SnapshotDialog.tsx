@@ -5,10 +5,10 @@
 // ⚠ 选择器纪律（#153）：活闸按 `data-*` 认元素，界面上的中文⛔ 当锚点。
 // ⚠ 颗数纪律（R172）：那句「共几版／这里列出几版」只读宿主交回的 total 与 versions.length，
 //   ⛔ 由卡片数自己算工程里有几版——两件事本来就不是一件事。
-import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import type { SnapshotList } from '../lib/host/host';
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 interface Props {
   docName: string;
@@ -28,8 +28,7 @@ function whenText(at: number): string {
 }
 
 export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore, onClose }: Props) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { panelRef.current?.focus(); }, []);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   useEscapeClose(onClose);
 
   const rows = data?.versions ?? [];
