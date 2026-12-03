@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fe] — 2026-12-03
+
+- **设置面板读/写错误收口 errorText**：SettingsPanel 读 provenance 失败与逐键写回被拒仍裸 String(message)；改走 errorText(e, 200)，两处现有「设置读不成：{msg}」「被拒：{msg}」句式不动。新增 settingsPanelErrorTextR667fe。
+
+---
+
 ## [R667fd] — 2026-12-03
 
 - **tauriMirror 第三态断言跟上 c89 改名**：c89 把「配置文件读不出」改成「工程配置文件读不出」、事实串「收窄」改成「设置」，tauriMirror 的角标/设置面板两处断言没跟，整文件 1 红。改到现行字面量，52 tests 复绿。

@@ -16,6 +16,7 @@ import { writeWindowMode } from '../app/openWindowDecision';
 import { EDITOR_SETTING_SPECS, readEditorSettings, setEditorSettingsCurrent, subscribeEditorSettings, type EditorSettingSpec, type EditorSettingsShape } from '../app/editorSettings';
 import { localeSeed } from '../lib/host/locale';
 import { applyLanguageSetting, t } from '../i18n';
+import { errorText } from '../app/errorText';
 // B15：改动判定＋B64：模糊搜/高亮/「只看已修改」（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
 import { searchSpecRows, isModified, highlightParts } from './settingsSearch';
 // R456／报障⑨：分类分组（VS Code Settings 的信息架构）——纯算子，见 settingsGroups.ts。
@@ -375,7 +376,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
 
   useEffect(() => {
     // 两条出口各问一次；失败要说出来（⛔ catch 掉就顶一句"没设置"——那是把读不到说成没配）
-    void bridgeConfigProvenance().then(setCfg).catch((e) => setErr(String((e as Error)?.message ?? e)));
+    void bridgeConfigProvenance().then(setCfg).catch((e) => setErr(errorText(e, 200)));
     void bridgeStatus().then(setSt).catch(() => { /* 姿态那三段留空，下面按"没读到"念 */ });
   }, []);
 
@@ -397,7 +398,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         if (key === 'language') { applyLanguageSetting(fresh.languageRaw ?? null); setLangApplied(true); }
       })
       .catch((e) => {
-        setRowErr((m) => ({ ...m, [key]: String((e as Error)?.message ?? e) }));
+        setRowErr((m) => ({ ...m, [key]: errorText(e, 200) }));
         setBusy((m) => { const n = { ...m }; delete n[key]; return n; });
       });
   };
