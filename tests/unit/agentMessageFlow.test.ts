@@ -312,9 +312,11 @@ describe('Agent 工具卡：⛔ 把非进程的颗念成跑过命令（R579）',
     expect(html, '钩子面⛔ 跟着改（台架与测试按上游名认这颗）').toContain('data-workbench-ai-tool="invalid"');
   });
 
-  it('shell／bash ⇒ 退出码照念（真进程的码是有效信息）', () => {
+  it('shell／bash／sys.exec ⇒ 退出码照念（真进程的码是有效信息）', () => {
     // 注：静态渲染面 `t` 不做插值（桩里 `{n}` 原样），所以这颗钉只判「码那一格在不在」。
     expect(card('bash', { stdout: '', stderr: '', exitCode: 2 })).toContain('退出码');
     expect(card('shell', { stdout: 'x', stderr: '', exitCode: 0 })).toContain('退出码');
+    expect(card('sys.exec', { stdout: 'x', stderr: '', exitCode: 0 })).toContain('退出码');
+    expect(card('sys.exec', { stdout: 'x', stderr: '', exitCode: 0 })).toContain('codicon-terminal');
   });
 });

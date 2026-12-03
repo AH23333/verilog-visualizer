@@ -113,8 +113,8 @@ export function AgentToolCard({
   // R579（真窗实锤）：`退出码` 是进程概念，而事件面上那颗 0/1 是翻译层的**成败标志**——MCP 那颗
   // （`…_tools_call`／`…_tools_list`）与编辑颗根本不是进程，卡面却念「已完成 退出码 0」，
   // 用户会以为面板里跑过一条命令。只有 shell 族那两颗念码，其余颗由状态 chip 说结果。
-  const isShell = toolName === 'shell' || toolName === 'bash';
-  const icon = isEdit ? 'codicon-file-code' : toolName === 'shell' || toolName === 'bash' ? 'codicon-terminal' : 'codicon-tools';
+  const isShell = toolName === 'shell' || toolName === 'bash' || toolName === 'sys.exec';
+  const icon = isEdit ? 'codicon-file-code' : isShell ? 'codicon-terminal' : 'codicon-tools';
   // MCP 工具的 command 往往就是工具名本身，会与左侧标签重复成「name name」；同名时只留标签那一份。
   const rawSummary = command || path || (detail ? t('{n} 字输出', { n: detail.length }) : '');
   const facadeDisplay = facadeToolCallDisplay(toolName, rawSummary);

@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bx] — 2026-12-03
+
+- **c98 `sys.exec` 卡：说「执行命令」却不念退出码**：c95 把 `sys.exec` 映射成「执行命令」，但 `AgentToolCard` 的 shell 族判据仍只认 `shell`/`bash`——`sys.exec` 卡拿工具图标、且 `退出码 N` 整格消失，同一颗真进程的输出比 shell 卡少一截。现在 `sys.exec` 与 shell/bash 同走 `isShell`：终端图标＋退出码照念；非进程门面仍不念码。
+- 验证（定向，⛔ 全量）：`agentMessageFlow` 31/31（R579 第三案补 `sys.exec` 退出码与 `codicon-terminal` 两钉），`tsc --noEmit` 0。当前会话没有 `sys.exec` 卡，未做真窗复拍。
+- 字据：`.tmpbuild/c98-progress.md`。
+
+---
+
 ## [R667bw] — 2026-12-03
 
 - **c97 AI 面板「上下文」开关：开/关一眼可辨**：原先两颗都只是一颗灰边「上下文」钮，仅靠 `opacity 0.55` 区分，真窗里几乎一个样，用户看不出工作上下文到底带没带。开＝强调色边框/文字＋淡强调底＋勾，关＝灰边＋斜杠；`aria-pressed`、title 与点击语义不变，按钮仍只念「上下文」。
