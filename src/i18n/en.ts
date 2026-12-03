@@ -858,7 +858,7 @@ export const EN: Record<string, string> = {
   '路径不能为空。': 'The path cannot be empty.',
   '路径包含无效字符。': 'The path contains invalid characters.',
   '只能添加工程内的相对路径，不能使用绝对路径、盘符或 URL。': 'Add only project-relative paths; absolute paths, drive letters, and URLs are not allowed.',
-  '请使用工程内的相对路径，不要使用 home 简写。': 'Use a project-relative path, not a home-directory shortcut.',
+  '请使用工程内的相对路径，不要使用 ~ 开头的路径。': 'Use a project-relative path, not a path starting with ~.',
   '路径不能包含“..”。': 'The path cannot contain "..".',
   '不能添加 .git 或 .vv 目录。': 'The .git and .vv directories cannot be added.',
   '不能添加密钥、令牌或环境变量等凭据文件。': 'Credential files such as keys, tokens, and environment files cannot be added.',

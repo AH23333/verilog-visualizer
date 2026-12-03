@@ -645,6 +645,7 @@ describe('useAgentAttachments：添加路与安全边界', () => {
       view.render();
       expect(view.current.attachments, value).toEqual([]);
       expect(view.current.error, value).not.toBeNull();
+      if (value === '~/a.v') expect(view.current.error, value).toContain('~ 开头');
     }
   });
 

@@ -43,7 +43,7 @@ function checkPath(raw: string): CheckedPath {
   if (value.startsWith('/') || value.startsWith('\\') || /^[A-Za-z]:/.test(value) || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(value)) {
     return { ok: false, error: t('只能添加工程内的相对路径，不能使用绝对路径、盘符或 URL。') };
   }
-  if (value.startsWith('~')) return { ok: false, error: t('请使用工程内的相对路径，不要使用 home 简写。') };
+  if (value.startsWith('~')) return { ok: false, error: t('请使用工程内的相对路径，不要使用 ~ 开头的路径。') };
 
   const segments = value.replace(/\\/g, '/').split('/');
   if (segments.some((s) => s === '..')) return { ok: false, error: t('路径不能包含“..”。') };
