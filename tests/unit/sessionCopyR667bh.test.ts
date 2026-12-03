@@ -20,7 +20,7 @@ describe('R667bh 会话弹层统一叫会话', () => {
 
   it('最后一个会话的失败话术与界面同词', () => {
     const s = read('src/app/threadMutations.ts');
-    expect(s).toContain("t('禁止删除最后一个会话。')");
+    expect(s).toContain("t('不能删除最后一个会话。')");
     expect(s).not.toContain('禁止删除最后一颗线程');
     const en = read('src/i18n/en.ts');
     expect(en).not.toContain('当前会话还没有绑定 OpenCode 历史。');

@@ -114,7 +114,7 @@ describe('整会话 Fork/Delete 面板编排', () => {
   it('最后一颗线程在调用后端之前就被拒绝', async () => {
     mocks.storage.listThreads.mockResolvedValue({ activeId: 'local-source', threads: [{ id: 'local-source' }] });
     const out = await deleteCurrentThread('D:/repo');
-    expect(out).toEqual({ ok: false, message: '禁止删除最后一个会话。' });
+    expect(out).toEqual({ ok: false, message: '不能删除最后一个会话。' });
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(mocks.storage.deleteThread).not.toHaveBeenCalled();
   });

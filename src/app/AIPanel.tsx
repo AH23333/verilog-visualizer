@@ -1020,7 +1020,7 @@ function useMessageBranch(
         const binding = await aiThreadStorage.getSessionBinding(localThreadId);
         if (timedOut) return;
         if (!binding?.ocSessionId || binding.localThreadId !== localThreadId) {
-          throw new Error(t('当前会话还没有绑定可编辑的 OpenCode 历史。'));
+          throw new Error(t('当前会话还没有可编辑的 AI 历史。'));
         }
         const st = await bridgeStatus();
         if (timedOut) return;
