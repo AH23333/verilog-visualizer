@@ -511,11 +511,16 @@ function ContextToggle() {
         : t('不带工作上下文：发话只送你的话。点我打开。')}
       style={{
         flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '3px 6px',
-        fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', opacity: on ? 1 : 0.55,
-        border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
+        fontSize: 11, fontFamily: 'inherit', cursor: 'pointer',
+        // R667bw：原先只靠 opacity 0.55 区分开关，真窗里两颗几乎一个样——用户看不出上下文开没开。
+        // 开＝强调色边框/文字＋勾，关＝灰边＋斜杠；title 仍说清带不带什么。
+        color: on ? 'var(--ide-accent)' : 'var(--ide-chrome-fg)',
+        background: on ? 'color-mix(in srgb, var(--ide-accent) 12%, transparent)' : 'transparent',
+        border: `1px solid ${on ? 'var(--ide-accent)' : 'var(--ide-border-strong)'}`,
+        borderRadius: 4,
       }}
     >
-      <span className="codicon codicon-pulse" style={{ fontSize: 12 }} />
+      <span className={`codicon ${on ? 'codicon-check' : 'codicon-circle-slash'}`} style={{ fontSize: 12 }} />
       {t('上下文')}
     </button>
   );

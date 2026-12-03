@@ -15,4 +15,12 @@ describe('R667as AI 上下文开关人话化', () => {
     expect(panel).toContain('已带上工作上下文');
     expect(panel).toContain('不带工作上下文');
   });
+
+  it('开/关有可见状态，不只靠标题和透明度', () => {
+    const panel = read('src/app/AIPanel.tsx');
+    expect(panel).toContain('codicon-check');
+    expect(panel).toContain('codicon-circle-slash');
+    expect(panel).toContain("color: on ? 'var(--ide-accent)'");
+    expect(panel).toContain("border: `1px solid ${on ? 'var(--ide-accent)' : 'var(--ide-border-strong)'}`");
+  });
 });

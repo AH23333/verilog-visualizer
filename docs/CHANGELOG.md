@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bw] — 2026-12-03
+
+- **c97 AI 面板「上下文」开关：开/关一眼可辨**：原先两颗都只是一颗灰边「上下文」钮，仅靠 `opacity 0.55` 区分，真窗里几乎一个样，用户看不出工作上下文到底带没带。开＝强调色边框/文字＋淡强调底＋勾，关＝灰边＋斜杠；`aria-pressed`、title 与点击语义不变，按钮仍只念「上下文」。
+- 验证（定向，⛔ 全量）：`aiContextToggleCopyR667as` 2/2、`agentMessageFlow` 31/31、`i18n` 27/27＝60 tests 全绿，`tsc --noEmit` 0。真窗开态 `aria-pressed=true`、`codicon-check`、边框 `rgb(0,120,212)`；关态 `false`、`codicon-circle-slash`、灰边；再点回开态未污染设置。
+- 字据：`.tmpbuild/r667bw-context-on.png`、`.tmpbuild/r667bw-context-off.png`、`.tmpbuild/c97-progress.md`。
+
+---
+
 ## [R667bv] — 2026-12-03
 
 - **c96 AI 工具卡：没有真详情的「展开全文」不再装门**：`查看可用工具`（`tools_list`）等卡没有输出/路径/差异，却仍挂「展开全文」；点开只有一行 `$ verilog-visualizer_tools_list`，既复读内部 id 又没有信息。现在无内容可看时不画箭头与「展开全文」，整行不再可点；展开区也只在命令不是门面工具 id 时才显示命令行（原命令仍留在 `data-workbench-ai-tool` 与日志面）。
