@@ -940,7 +940,7 @@ function useMessageBranch(
       clearTimeout(request.warningTimer);
       clearTimeout(request.timeoutTimer);
       setBusy(false);
-      holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: String((e as Error)?.message || e).slice(0, 200) })}`);
+      holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: errorText(e, 200) })}`);
     }
   }, [runtime, flashNote, holdNote]);
 
@@ -957,7 +957,7 @@ function useMessageBranch(
       clearTimeout(request.warningTimer);
       clearTimeout(request.timeoutTimer);
       setBusy(false);
-      holdNote(`⚠ ${e.message ?? t('编辑/重新生成失败')}`);
+      holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: errorText(e, 200) })}`);
     }
   }), [finishBranch, holdNote]);
 
@@ -1049,7 +1049,7 @@ function useMessageBranch(
         if (request) request.settled = true;
         if (pendingRef.current === request) pendingRef.current = null;
         setBusy(false);
-        holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: String((e as Error)?.message || e).slice(0, 200) })}`);
+        holdNote(`⚠ ${t('编辑/重新生成失败：{msg}', { msg: errorText(e, 200) })}`);
       }
     })();
     return true;
