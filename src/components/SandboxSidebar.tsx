@@ -248,9 +248,17 @@ function SandboxSidebar({
                           tabIndex={0}
                           aria-label={t('定位「{name}」', { name: c.get('label') || c.get('celltype') || t(grp.label) })}
                           aria-expanded={isSub ? open : undefined}
+                          aria-controls={isSub ? `sbx-sub-${c.id}` : undefined}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
+                              if (isSub) {
+                                setExpandedSubs(prev => {
+                                  const n = new Set(prev);
+                                  n.has(String(c.id)) ? n.delete(String(c.id)) : n.add(String(c.id));
+                                  return n;
+                                });
+                              }
                               focusCell(String(c.id));
                             } else if (isSub && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
                               e.preventDefault();
@@ -279,7 +287,7 @@ function SandboxSidebar({
                           </span>
                         </div>
                         {isSub && open && (
-                          <div style={{ marginLeft: 14, borderLeft: '1px solid var(--border-subtle)', paddingLeft: 6 }}>
+                          <div id={`sbx-sub-${c.id}`} style={{ marginLeft: 14, borderLeft: '1px solid var(--border-subtle)', paddingLeft: 6 }}>
                             {inner.length === 0 && (
                               <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('（空）')}</div>
                             )}

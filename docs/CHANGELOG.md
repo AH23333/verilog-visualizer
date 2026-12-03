@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667jy] — 2026-12-03
+
+- **沙盒侧栏子电路展开可键盘操作**：子电路行声明 aria-expanded 却只有鼠标箭头能切换；Enter/Space 只定位不展开。改为 Enter/Space 同步切换展开并补 aria-controls/子树 id。新增 sandboxSubtreeKeyboardR667jy。
+
+---
+
 ## [R667jx] — 2026-12-03
 
 - **画布设置面板具名与写入回执**：窗口打开方式下拉补「{key} 打开方式」可读名；三处「被拒」改为 alert，语言写入成功回执改 status，读屏可即时听到。新增 settingsPanelNamesR667jx。
