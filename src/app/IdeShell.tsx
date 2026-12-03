@@ -2753,7 +2753,7 @@ export default function IdeShell() {
     newWindow: () => {
       // R666b（D3）：净态新窗（VS Code File>New Window）——语义与错面都住 Rust 腿（vvh_new_window）。
       void desktopInvoke('vvh_new_window').catch((e) => {
-        showNotice(t('新窗口起不来：') + String((e as Error)?.message ?? e).slice(0, 200), { severity: 'error' });
+        showNotice(t('新窗口起不来：{msg}', { msg: errorText(e, 200) }), { severity: 'error' });
       });
     },
     initProject: () => {
@@ -2763,7 +2763,7 @@ export default function IdeShell() {
         showNotice(t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件', { c: r.created.length, k: r.kept.length }), { severity: 'info' });
         reload();
       }).catch((e) => {
-        showNotice(t('初始化没成：') + String((e as Error)?.message ?? e).slice(0, 200), { severity: 'error' });
+        showNotice(t('初始化没成：{msg}', { msg: errorText(e, 200) }), { severity: 'error' });
       });
     },
     newDoc: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); },

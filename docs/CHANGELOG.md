@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fb] — 2026-12-03
+
+- **新窗口/初始化失败收成 errorText 单句**：IdeShell 新窗口起不来与初始化没成两处仍手写 String(message).slice(200)；统一 errorText(e, 200) 与 {msg} 单句，en 两键替换，lifecycleCommandsR666b 断言跟随。新增 lifecycleErrorTextR667fb。
+
+---
+
 ## [R667fa] — 2026-12-03
 
 - **双壳打开工程失败统一 errorText**：首页与编辑器壳两处「打开工程没成」仍手写 String(message).slice(200)；统一 errorText(e, 200)，键从 {e} 改 {msg}，en 与 r523p3 断言同步。新增 openProjectErrorTextR667fa。

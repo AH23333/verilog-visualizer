@@ -708,8 +708,8 @@ export const EN: Record<string, string> = {
   '本会话里换进来的那颗': 'the folder swapped in during this session',
   '新建窗口': 'New Window',
   '初始化 .vv 工程骨架…': 'Initialize .vv Project Skeleton…',
-  '新窗口起不来：': 'New window failed to start: ',
-  '初始化没成：': 'Project initialization failed: ',
+  '新窗口起不来：{msg}': 'New window failed to start: {msg}',
+  '初始化没成：{msg}': 'Project initialization failed: {msg}',
   '打开工程文件夹…': 'Open project folder…',
   '在新窗口打开当前工程': 'Open the current project in a new window',
   // W3／R409·#31：Home「初始化 .vv 骨架」入口（桌面壳）。

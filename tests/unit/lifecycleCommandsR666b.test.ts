@@ -34,11 +34,11 @@ describe('R666b1 生命周期命令面', () => {
   it('③ 装配：IdeShell 两臂真接线（新窗错面上屏・初始化成功句与 Home 同文＋reload 刷新）', () => {
     const ide = read('src/app/IdeShell.tsx');
     expect(ide, "新窗枪").toContain("desktopInvoke('vvh_new_window')");
-    expect(ide, '新窗失败上屏（⛔ 静默）').toContain("t('新窗口起不来：')");
+    expect(ide, '新窗失败上屏（⛔ 静默）').toContain("t('新窗口起不来：{msg}'");
     expect(ide, '初始化枪吃现成桥').toContain('bridgeInitProject()');
     expect(ide, '成功句与 Home 同一文（⛔ 两处两话）').toContain("t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件'");
     expect(ide, '落完刷新树面').toMatch(/bridgeInitProject\(\)[\s\S]{0,240}reload\(\)/);
-    expect(ide, '失败句单立（⛔ 借「打开工程没成」＝错归因）').toContain("t('初始化没成：')");
+    expect(ide, '失败句单立（⛔ 借「打开工程没成」＝错归因）').toContain("t('初始化没成：{msg}'");
     const reg = read('src/app/commands/registry.ts');
     expect(reg, 'ctx 两颗可选位').toContain('newWindow?(): void;');
     expect(reg, 'init 位在册').toContain('initProject?(): void;');
