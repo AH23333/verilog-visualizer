@@ -244,11 +244,28 @@ function SandboxSidebar({
                     return (
                       <div key={c.id}>
                         <div onClick={() => focusCell(String(c.id))}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={t('定位「{name}」', { name: c.get('label') || c.get('celltype') || t(grp.label) })}
+                          aria-expanded={isSub ? open : undefined}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              focusCell(String(c.id));
+                            } else if (isSub && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+                              e.preventDefault();
+                              setExpandedSubs(prev => {
+                                const n = new Set(prev);
+                                e.key === 'ArrowRight' ? n.add(String(c.id)) : n.delete(String(c.id));
+                                return n;
+                              });
+                            }
+                          }}
                           title={t('定位「{name}」', { name: c.get('label') || c.get('celltype') || t(grp.label) })}
                           style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 6px', borderRadius: 3,
                             cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--text)' }}>
                           {isSub ? (
-                            <span onClick={(e) => { e.stopPropagation(); setExpandedSubs(prev => {
+                            <span aria-hidden="true" onClick={(e) => { e.stopPropagation(); setExpandedSubs(prev => {
                               const n = new Set(prev);
                               n.has(String(c.id)) ? n.delete(String(c.id)) : n.add(String(c.id));
                               return n;
@@ -351,6 +368,15 @@ function SandboxSidebar({
               </div>
               {drc.slice(0, 4).map((iss, i) => (
                 <div key={i} onClick={() => { setSelectionRef.current?.([iss.linkId]); focusCell(iss.linkId); }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectionRef.current?.([iss.linkId]);
+                      focusCell(iss.linkId);
+                    }
+                  }}
                   title={t('点击定位该连线')}
                   style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', cursor: 'pointer',
                     lineHeight: 1.35, marginBottom: 2 }}>

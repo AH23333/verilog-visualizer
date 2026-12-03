@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fg] — 2026-12-03
+
+- **沙盒层次树与 DRC 条目键盘可达**：层次树每颗电路行原只有 onClick；补 role=button、tabIndex=0、按名可读名，Enter/空格定位，子电路行带 aria-expanded 且左右箭头展开/收起（展开箭头改装饰性，避免嵌套可聚焦）。DRC 连线条目同样可 Tab 定位。新增 sandboxSidebarKeyboardR667fg。
+
+---
+
 ## [R667ff] — 2026-12-03
 
 - **settingsSearch 空滤键跟上「当前值里」**：面板空滤句早已改成「当前值里没有匹配…」，settingsSearch 的键在册断言还钉旧键，单跑即红。改到现行键，17 tests 复绿。
