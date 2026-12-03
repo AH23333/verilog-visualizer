@@ -320,7 +320,7 @@ export default function CommandPalette(props: {
     >
       {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
       <Command.Input value={query} onValueChange={setQuery} onKeyDown={onInputKeyDown} placeholder={props.mode === 'files' ? t('按名称转到文件…（> 命令 · @ 符号 · # 工程符号 · :行号）') : t('键入命令名…')} autoFocus />
-      <Command.List>
+      <Command.List label={t('候选结果')}>
         <Command.Empty>{t('没有匹配的项')}</Command.Empty>
         {groups.map((g) => (
           <Command.Group key={g.name} heading={g.name}>
@@ -346,6 +346,7 @@ export default function CommandPalette(props: {
           </Command.Group>
         ))}
       </Command.List>
+      <div className="vv-palette-hint" data-workbench-palette-hint>{t('↑↓ 选择 · Enter 打开 · Esc 关闭')}</div>
       {/* C3：渲染帽截断注（自家「⛔ 静默截断冒充完整」纪律——与走树帽 notice 同尺两行各报各的） */}
       {truncNote && <div className="vv-palette-notice" data-workbench-palette-truncated>{truncNote}</div>}
       {props.notice && <div className="vv-palette-notice" data-workbench-quickopen-notice>{props.notice}</div>}

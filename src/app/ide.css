@@ -832,6 +832,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 /* 批次②：勾态槽（toggle 命令上脸——tb-menu-check 同款恒占位法，⛔ 勾不勾两行错位）＋截断/盘点诚实注脚。 */
 .vv-palette .vv-palette-check { width: 16px; flex: none; }
 .vv-palette .vv-palette-notice { padding: 6px 12px; font-size: 11px; color: var(--ide-chrome-muted); border-top: 1px solid var(--ide-border); }
+.vv-palette .vv-palette-hint { padding: 6px 12px; font-size: 11px; color: var(--ide-chrome-muted); border-top: 1px solid var(--ide-border); }
 
 /* ── R382／#202：底部面板区（问题/输出两 tab——VS Code 面板形：tab 条 35px・右上动作槽・本体编辑器底色。
       高度由 IdeShell 的 --ide-panel-h 下发（默认 200・可拖 100–400・localStorage 'vvh.wb.panelHeight'）。 ── */

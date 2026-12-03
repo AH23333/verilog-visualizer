@@ -920,6 +920,8 @@ export const EN: Record<string, string> = {
   '单击预览 · 双击打开 · Enter 同单击': 'Click to preview · Double-click to open · Enter = click',
   '这颗没带行号——不可跳。': 'This one has no line number — cannot jump.',
   '按名称转到文件…（> 命令 · @ 符号 · # 工程符号 · :行号）': 'Go to file by name… (> commands · @ symbols · # workspace symbols · :line)',
+  '候选结果': 'Suggestions',
+  '↑↓ 选择 · Enter 打开 · Esc 关闭': '↑↓ to select · Enter to open · Esc to close',
   // 批次②：quick-open 诚实注脚（盘点中/四帽点名——search.rs 纪律的脸；⛔ 静默截断冒充完整）。
   '文件清单盘点中（已见 {n} 颗）…': 'Indexing files… ({n} so far)',
   '工程很大——快开清单只盘到前 {n} 颗（文件帽 {cap}）。': 'Large project — quick open indexed only the first {n} files (file cap {cap}).',
