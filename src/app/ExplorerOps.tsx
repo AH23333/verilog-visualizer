@@ -388,7 +388,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
       return;
     }
     const pick = await showPick({
-      title: t('退回哪一版（{rel}{trunc}）', { rel: clean, trunc: list.truncated ? t('・清单帽咬着') : '' }),
+      title: t('退回哪一版（{rel}{trunc}）', { rel: clean, trunc: list.truncated ? t('・已达读取上限') : '' }),
       items: list.versions.map((v) => ({
         id: String(v.seq),
         label: t('第 {seq} 版・{when}', { seq: v.seq, when: new Date(v.at).toLocaleString() }),
@@ -533,7 +533,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     if (d.count === 0) return t('这是个空文件夹——整夹删除，没有可留档的内容。');
     if (d.count < 0) return t('文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。');
     return d.cap
-      ? t('文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。', { n: d.count })
+      ? t('文件夹会连里面的至少 {n} 项一起删掉（达到读取上限，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。', { n: d.count })
       : t('文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。', { n: d.count });
   };
 

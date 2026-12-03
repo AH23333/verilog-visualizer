@@ -116,7 +116,7 @@ describe('R491 §8.4-3 ③：卡面接线源码钉（数据走事件体 diff 键
   it('三态旗的诚实注进 detail（⛔ 静默：没看全就点头＝审批失效）', () => {
     const src = read('src/lib/host/approvalClient.ts');
     expect(src).toContain('function diffNoteOf(diff: DiffPreview): string {');
-    expect(src).toContain("t('改动超预览帽（单侧 200KB），未内嵌 diff——点头前自己开档核对')");
+    expect(src).toContain("t('改动超过预览上限（单侧 200KB），未内嵌 diff——点头前自己开档核对')");
     expect(src).toContain("t('盘上现文读不出，未内嵌改动预览——点头前自己开档核对')");
     expect(src).toContain("t('目标路径解析失败，未内嵌改动预览——点头前自己开档核对')");
     expect(src).toContain("detail: [callerLine, outsideLine, warnLine, rendered, diffNoteLine].filter(Boolean).join('\\n'),");
@@ -140,7 +140,7 @@ describe('R491 §8.4-3 ③：卡面接线源码钉（数据走事件体 diff 键
     const en = read('src/i18n/en.ts');
     expect(en).toContain("'改动预览（{add} 行新增、{del} 行删除）':");
     expect(en).toContain("'…另有 {n} 行未显示——展开 diff':");
-    expect(en).toContain("'改动超预览帽（单侧 200KB），未内嵌 diff——点头前自己开档核对':");
+    expect(en).toContain("'改动超过预览上限（单侧 200KB），未内嵌 diff——点头前自己开档核对':");
     expect(en).toContain("'盘上现文读不出，未内嵌改动预览——点头前自己开档核对':");
     expect(en).toContain("'目标路径解析失败，未内嵌改动预览——点头前自己开档核对':");
   });

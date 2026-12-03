@@ -128,7 +128,7 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
         const sel = await showPick({
           title: dir === '' ? t('工程根') : dir,
           placeHolder: kids.truncated
-            ? t('这层还有更多（宿主清单帽咬着）——输入可过滤')
+            ? t('这层还有更多（已达读取上限）——输入可过滤')
             : t('选择要打开的项'),
           items,
           activeId: dir === startDir ? curId : undefined,

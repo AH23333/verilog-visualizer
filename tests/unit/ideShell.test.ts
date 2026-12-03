@@ -724,7 +724,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(opsCode, '确认框标题（永久删除 X？）').toContain("t('永久删除 {name}？'");
     expect(opsCode, '快照真话（R666g F4：恢复入口已接「从快照恢复…」——措辞跟着事实走）').toContain('删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。');
     expect(opsCode, '目录项数讲清（childrenOf 直读清单——R452／低③ 起所有节同一口径）').toContain('文件夹会连里面的 {n} 项一起删掉（直读清单）。');
-    expect(opsCode, '帽下项数＝「至少」口径（⛔ 把下界念成全数）').toContain('文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）');
+    expect(opsCode, '帽下项数＝「至少」口径（⛔ 把下界念成全数）').toContain('文件夹会连里面的至少 {n} 项一起删掉（达到读取上限，数不全）');
     expect(opsCode, '空夹真话（宿主 snapshotWhy 同款——没有可留档的内容）').toContain('这是个空文件夹——整夹删除，没有可留档的内容。');
     expect(opsCode, '错误脸锚（data-workbench-op-error）').toContain('data-workbench-op-error');
     expect(opsCode, 'transient 收编进 useTransientNote（R424 批次①——⛔ 手搓计时器回潮）').toContain('useTransientNote()');
@@ -743,7 +743,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
       '永久删除 {name}？',
       '删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
       '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
-      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
+      '文件夹会连里面的至少 {n} 项一起删掉（达到读取上限，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
       '这是个空文件夹——整夹删除，没有可留档的内容。',
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
@@ -1146,9 +1146,9 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('这扇窗没有 agent 运行时（浏览器预览）——要真跑 agent 用桌面壳或 VS Code 壳。');
     expect(panel, '无 runtime＝输入面真停用（disabled 传到 Composer.Input）').toContain('disabled={noHost}');
     expect(panel, '失败原句进流（⚠ 前缀——ChatPanel 同款；⛔ 静默吞）').toContain('⚠ ${');
-    // 谁在答＝宿主真值（名册 label 是数据——ChatPanel 同款口径，⛔ 恒写「AI」）。
-    expect(panel, '谁在答念名册 label（agent.rows 找 backend 那颗）').toContain("agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend");
-    expect(panel, "读不到＝「未知后端」（ChatPanel 同款——⛔ 退回写「AI」）").toContain("t('未知后端')");
+    // 谁在答＝宿主真值（名册 label 是数据——R667am 起后端身份只由下拉念一次，⛔ 再写一行文本）。
+    expect(panel, '名册真值找 backend 那颗（currentBackend）').toContain("const currentBackend = agent?.rows.find((r) => r.id === agent.backend);");
+    expect(panel, '后端身份只由下拉念一次（backendLabel）').toContain('{backendLabel(r.id, r.label)}');
   });
 
   it('⑫g 两张脸注在场＋en 新键（完备性闸双向咬着）', () => {
@@ -1205,7 +1205,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     // 选项＝名册真源的宿主读数（status.agent.rows）——⛔ 前端自列 mock/aider/claude 第二份名册。
     expect(panel, '选项＝名册真值（agent.rows map）').toContain('(agent?.rows ?? []).map(');
     expect(panel, '当前值＝宿主真值（agent.backend——⛔ 本地 state 先行假装切成）').toContain("value={agent?.backend ?? ''}");
-    expect(panel, '不可用项仍可选（先存配置），label 照实标「本机没找到」').toContain("{r.label}{r.available ? '' : ` · ${t('本机没找到')}`}");
+    expect(panel, '不可用项仍可选（先存配置），label 照实标「本机没找到」').toContain("{backendLabel(r.id, r.label)}{r.available ? '' : ` · ${t('本机没找到')}`}");
     expect(panel, '不可用项不再用 disabled 藏掉（先存配置＝当前 UI 语义）').not.toContain('disabled={!r.available}');
     expect(panel, '不可选要说得出为什么（title why｜本机没找到——R200 同款诚实）').toContain("t('本机没找到 {bin}（或设 {env}）'");
     // 切换＝ChatPanel 同款既有通道（getAgentHost().configure——RPC agentConfig），⛔ 第二套切换路。
@@ -1221,7 +1221,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     // 切换真语义注（agent.rs 实读：每轮 spawn 现读 CURRENT＝下一轮生效，正在跑的那轮照旧——
     // ⛔ 谎称热切）——头注咬原文＋select title 上屏说真话。
     expect(readPanel(), '切换真语义注在场（每轮 spawn 现读——头注 why）').toContain('每轮 spawn 时现读');
-    expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。')");
+    expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('后端：切换从下一轮生效（正在跑的那轮照旧跑完）。')");
   });
 
   it('⑫h2 permissionMode 状态契约：配置可空、status.agent 回同名档位、清除不靠前端映射', () => {
@@ -1276,7 +1276,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
       .toMatch(/\{\s*path\s*&&\s*onOpenSource\s*&&/);
     expect(panel, 'R585：wrapper 真递 openSourcePath＝reviewPath').toContain('openSourcePath={reviewPath || undefined}');
     expect(panel.includes('改前'), '⛔ 伪造改前/改后对照').toBe(false);
-    for (const k of ['切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
+    for (const k of ['后端：切换从下一轮生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
   });
@@ -1752,7 +1752,7 @@ describe('R387／#202：⑱ 资源管理器三栏（全量懒树・多选拖拽�
       '有 {n} 颗没能删除：',
       '永久删除选中的 {n} 项？',
       '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
-      '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
+      '文件夹会连里面的至少 {n} 项一起删掉（达到读取上限，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
       '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。',
     ]) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);

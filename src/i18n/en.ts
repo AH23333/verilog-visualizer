@@ -672,7 +672,7 @@ export const EN: Record<string, string> = {
   // R172：首页那两句"共几份/只读出几份"＋一颗展开按钮（颗数由宿主的 total/truncated 决定，⛔ 由卡片数算）
   '展开其余 {n} 份': 'Show the other {n}',
   '共 {total} 份，这里列出 {shown} 份': '{total} in total; {shown} listed here',
-  '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。': 'The project holds more than this — the host returned only the first {n} entries (list cap); anything outside this batch is reachable via the explorer tree or Ctrl+P quick open.',
+  '工程里的文件比这更多——这次只读出前 {n} 份（达到读取上限）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。': 'The project holds more than this — only the first {n} entries were read (read limit reached); anything outside this batch is reachable via the explorer tree or Ctrl+P quick open.',
   // R199／#116：设置的出处与"哪几颗没认"（桌面首页那一句）
   '工程设置读取失败，已用默认值（{e}）': 'The project settings could not be read; defaults are in use ({e}).',
   '有 {n} 项设置未识别（{k}），已用默认值': '{n} settings were not recognized ({k}); defaults are in use.',
@@ -806,7 +806,7 @@ export const EN: Record<string, string> = {
   // ===== R512（15 号档甲 F5-F9）：AIPanel 杂项族 =====
   '审批已应答：{title}（{response}）。': 'Approval answered: {title} ({response}).',
   '审批未应答——停止时按拒绝结算（{title}）。': 'Approval unanswered — settled as denied on stop ({title}).',
-  '──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。': '──Over the 200KB render cap: {n} chars total, rendering only the first {m} (guards against narrow-column freezes).',
+  '──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。': '──Content exceeds 200KB: {n} characters total; showing only the first {m} (to keep the panel responsive).',
   '停止': 'Stop',
   // ===== R513（15 号档甲 F21/F22）：ChatPanel 休眠脸族 =====
   '调用工具 {tool}…': 'Calling tool {tool}…',
@@ -909,10 +909,10 @@ export const EN: Record<string, string> = {
   '↑↓ 选择 · Enter 打开 · Esc 关闭': '↑↓ to select · Enter to open · Esc to close',
   // 批次②：quick-open 诚实注脚（盘点中/四帽点名——search.rs 纪律的脸；⛔ 静默截断冒充完整）。
   '文件清单盘点中（已见 {n} 颗）…': 'Indexing files… ({n} so far)',
-  '工程很大——快开清单只盘到前 {n} 颗（文件帽 {cap}）。': 'Large project — quick open indexed only the first {n} files (file cap {cap}).',
-  '工程很大——快开清单只走了 {n} 个目录就停了（目录帽 {cap}）。': 'Large project — quick open stopped after {n} directories (directory cap {cap}).',
-  '有目录深过 {d} 层——快开清单没进那下面（深度帽）。': 'Some directories are deeper than {d} levels — quick open did not descend into them (depth cap).',
-  '有目录超过宿主单目录清单帽——快开清单里那层只读出前一部分。': 'A directory exceeded the host per-directory listing cap — quick open only read part of it.',
+  '工程很大——快开清单只盘到前 {n} 个文件（上限 {cap}）。': 'Large project — quick open indexed only the first {n} files (limit {cap}).',
+  '工程很大——快开清单只走了 {n} 个目录就停了（上限 {cap}）。': 'Large project — quick open stopped after {n} directories (limit {cap}).',
+  '有目录深过 {d} 层——快开清单没进那下面（达到深度上限）。': 'Some directories are deeper than {d} levels — quick open did not descend into them (depth limit reached).',
+  '有目录条目太多——快开清单里那层只读出前一部分。': 'A directory has too many entries — quick open only read part of that level.',
   '键入命令名…': 'Type a command name…',
   '没有匹配的项': 'No matching items',
   '切换资源管理器': 'Toggle Explorer',
@@ -1142,14 +1142,14 @@ export const EN: Record<string, string> = {
   '没能问出版本清单：': 'Could not read the version list:',
   '正在问宿主这一档留过哪几版…': 'Asking the host which versions this file kept…',
   '这份工程还没有快照索引（.vv/snapshots/index.jsonl）＝这些档从没被程序覆盖过。': 'This project has no snapshot index yet (.vv/snapshots/index.jsonl) — nothing has been overwritten by the program so far.',
-  '这一档还没留过上一版（从没被覆盖过，或留的版已随保留帽剪掉）。': 'This file kept no previous version (never overwritten, or the stored versions were already pruned to the cap).',
+  '这一档还没留过上一版（从没被覆盖过，或旧版已按保留上限清理）。': 'This file has no previous version (never overwritten, or older versions were pruned at the retention limit).',
   '第 {n} 版': 'Version {n}',
   '{old} → {fresh} 字节': '{old} → {fresh} bytes',
   '退回中…': 'Restoring…',
   '退回这一版': 'Restore this version',
-  '槽已不在（随保留帽剪掉）': 'Slot gone (pruned to the cap)',
+  '槽已不在（已按保留上限清理）': 'Slot gone (pruned at the retention limit)',
   '共 {total} 版，这里列出 {shown} 版。': '{total} versions in all, {shown} listed here.',
-  '工程里的版本比这更多——宿主这次只读出前 {n} 版（清单帽）。': 'The project holds more versions than this — the host returned only the first {n} (list cap).',
+  '工程里的版本比这更多——这次只读出前 {n} 版（达到读取上限）。': 'The project holds more versions than this — only the first {n} were read (read limit reached).',
   '索引里有 {n} 行读不懂，没列进来。': '{n} index line(s) could not be parsed and were left out.',
   '最多留 {n} 版。': 'At most {n} versions are kept.',
   '时间没记到': 'no timestamp recorded',
@@ -1181,7 +1181,7 @@ export const EN: Record<string, string> = {
   '这颗文件没留过快照。': 'This file has no snapshots kept.',
   '这台工程还没留过快照账。': 'This project has not kept any snapshot ledger yet.',
   '退回哪一版（{rel}{trunc}）': 'Restore which version ({rel}{trunc})',
-  '・清单帽咬着': ', listing cap bites',
+  '・已达读取上限': ', read limit reached',
   '第 {seq} 版・{when}': 'Version {seq} · {when}',
   '旧文 {n} 字节': 'old text {n} bytes',
   '旧文没能落盘（档记着字节数 {n}）': 'old text never landed on disk (ledger records {n} bytes)',
@@ -1276,7 +1276,7 @@ export const EN: Record<string, string> = {
   '文件夹': 'Folder',
   '（空目录）': '(empty folder)',
   '没能列出这层目录：': 'Could not list this folder: ',
-  '这层还有更多（宿主清单帽咬着）——输入可过滤': 'More items below (host list cap) — type to filter',
+  '这层还有更多（已达读取上限）——输入可过滤': 'More items below (read limit reached) — type to filter',
 
   // ===== UI 拉齐批 B7a：通知中心（铃铛＋历史面板） =====
   '通知': 'Notifications',
@@ -1680,7 +1680,7 @@ export const EN: Record<string, string> = {
   '有 {n} 颗没能删除：': '{n} item(s) could not be deleted: ',
   '永久删除选中的 {n} 项？': 'Permanently delete the {n} selected item(s)?',
   '文件夹会连里面的 {n} 项一起删掉（直读清单）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The folder is deleted together with the {n} entries inside (direct listing). The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
-  '文件夹会连里面的至少 {n} 项一起删掉（目录清单帽咬着，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The folder is deleted together with at least {n} entries inside (the folder-listing cap bites, so the count is incomplete). The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
+  '文件夹会连里面的至少 {n} 项一起删掉（达到读取上限，数不全）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The folder is deleted together with at least {n} entries inside (the read limit was reached, so the count is incomplete). The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
   '文件夹会整夹删掉（清单没能读出，数不清里面有几项）。删除前宿主会留一版快照档，事后可以从空白右键「从快照恢复…」逐颗拿回。': 'The folder is deleted whole (its listing could not be read, so the count inside is unknown). The host keeps a snapshot version before deleting; afterwards you can bring each file back one at a time via “Restore from snapshot…” in the blank-area context menu.',
 
   // ===== R421／批次⑫-A：资源管理器拖拽（Ctrl 复制/同名询问——「重命名/取消/副本」复用现键） =====
@@ -1818,7 +1818,7 @@ export const EN: Record<string, string> = {
   // ===== R491 §8.4-3：写前审批 diff 预览（fs.writeTextFile 审批卡） =====
   '改动预览（{add} 行新增、{del} 行删除）': 'Change preview ({add} lines added, {del} lines removed)',
   '…另有 {n} 行未显示——展开 diff': '… {n} more lines hidden — expand diff',
-  '改动超预览帽（单侧 200KB），未内嵌 diff——点头前自己开档核对': 'Change exceeds the preview cap (200KB per side); diff not embedded — open the file and verify before approving',
+  '改动超过预览上限（单侧 200KB），未内嵌 diff——点头前自己开档核对': 'Change exceeds the preview limit (200KB per side); diff not embedded — open the file and verify before approving',
   '盘上现文读不出，未内嵌改动预览——点头前自己开档核对': 'On-disk content could not be read; change preview not embedded — open the file and verify before approving',
   '目标路径解析失败，未内嵌改动预览——点头前自己开档核对': 'Target path could not be resolved; change preview not embedded — open the file and verify before approving',
   // ===== R497 P0-2（wb34）：审批回执失败脸＋堆叠排队（settledIds/堆叠帽同轮） =====

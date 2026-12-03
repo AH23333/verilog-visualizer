@@ -114,7 +114,7 @@ export function AgentToolCard({
   const summary = facadeDisplay?.summary ?? (rawSummary === label ? '' : rawSummary);
   const overCap = expanded && detail.length > EXPAND_RENDER_CAP;
   const shown = overCap
-    ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`
+    ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`
     : detail;
   return (
     <div

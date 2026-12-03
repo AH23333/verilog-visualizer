@@ -26,7 +26,8 @@ describe('B6b ②：接线源码钉', () => {
     expect(bc, '末段判据').toContain('const last = i === segs.length - 1;');
   });
   it('点段＝childrenOf 直读同层兄弟（父目录＝segs[0..i-1]）；选目录下钻；选文件按 isDocRel 开格', () => {
-    expect(bc, '父目录算式').toContain("let dir = segs.slice(0, i).join('/');");
+    expect(bc, '父目录算式').toContain("const startDir = segs.slice(0, i).join('/');");
+    expect(bc, '下钻起点＝父目录').toContain('let dir = startDir;');
     expect(bc, '直读真目录（⛔ 树缓存冒充）').toContain('bridgeChildrenOf(dir)');
     expect(bc, '下钻循环').toContain("if (sel.id.startsWith('dir:')) { dir = sel.id.slice(4); continue; }");
     expect(bc, '开格分流同一颗主人（.djs→doc、其余→src）').toContain('isDocRel(rel) ? { kind: \'doc\', path: rel, name: rel } : { kind: \'src\', path: rel, name: rel }');
@@ -35,7 +36,7 @@ describe('B6b ②：接线源码钉', () => {
   it('诚实三面：读不出 toast・空目录明说・帽咬着 placeHolder 说破（⛔ 静默）', () => {
     expect(bc, '读不出＝warn toast').toContain("showNotice(t('没能列出这层目录：') + why(e), { severity: 'warn' });");
     expect(bc, '空目录＝明说').toContain("showNotice(t('（空目录）'));");
-    expect(bc, '帽咬着＝placeHolder 说破').toContain("t('这层还有更多（宿主清单帽咬着）——输入可过滤')");
+    expect(bc, '帽咬着＝placeHolder 说破').toContain("t('这层还有更多（已达读取上限）——输入可过滤')");
   });
 });
 

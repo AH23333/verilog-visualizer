@@ -183,7 +183,7 @@ export default function Home() {
           </p>
         )}
         {total > shown && <p className="d" data-home-count>{t('共 {total} 份，这里列出 {shown} 份', { total, shown })}</p>}
-        {info?.truncated && <p className="d" data-home-truncated>{t('工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。', { n: items.length })}</p>}
+        {info?.truncated && <p className="d" data-home-truncated>{t('工程里的文件比这更多——这次只读出前 {n} 份（达到读取上限）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。', { n: items.length })}</p>}
       </>
     );
   };

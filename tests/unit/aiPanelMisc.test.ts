@@ -434,7 +434,7 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     const card = stripComments(read('src/app/AgentToolCard.tsx'));
     expect(card, '帽值＝DiffReviewCard 同值').toContain('const EXPAND_RENDER_CAP = 200000;');
     expect(card).toContain('const overCap = expanded && detail.length > EXPAND_RENDER_CAP;');
-    expect(card).toContain("t('──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。'");
+    expect(card).toContain("t('──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。'");
   });
 
   it('F9⑥ approvalClient 接线：settle.ok 广播应答落地那拍，id/value 来自内联回执实参', () => {
@@ -496,7 +496,7 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
   });
 
   it('i18n：R512 三新键在册（翻脸两句＋超帽截断句——无孤儿无缺项）', () => {
-    for (const k of ['审批已应答：{title}（{response}）。', '审批未应答——停止时按拒绝结算（{title}）。', '──超 200KB 渲染帽：全文 {n} 字，以下只渲染到 {m} 字（防窄栏卡死）。']) {
+    for (const k of ['审批已应答：{title}（{response}）。', '审批未应答——停止时按拒绝结算（{title}）。', '──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。']) {
       expect(en.includes(`'${k}':`), `en.ts 在册：${k}`).toBe(true);
     }
   });

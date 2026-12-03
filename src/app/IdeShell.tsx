@@ -3060,10 +3060,10 @@ export default function IdeShell() {
   const quickNotice = !isDesktopShell() ? undefined
     : !quickScan ? (quickRef.current.files.length > 0 ? t('文件清单盘点中（已见 {n} 颗）…', { n: quickRef.current.files.length }) : undefined)
       : quickScan.truncated
-        ? quickScan.truncatedReason === 'files' ? t('工程很大——快开清单只盘到前 {n} 颗（文件帽 {cap}）。', { n: quickScan.files.length, cap: QUICKOPEN_FILE_CAP })
-          : quickScan.truncatedReason === 'dirs' ? t('工程很大——快开清单只走了 {n} 个目录就停了（目录帽 {cap}）。', { n: quickScan.visitedDirs, cap: QUICKOPEN_DIR_CAP })
-            : quickScan.truncatedReason === 'depth' ? t('有目录深过 {d} 层——快开清单没进那下面（深度帽）。', { d: SCAN_DEPTH })
-              : t('有目录超过宿主单目录清单帽——快开清单里那层只读出前一部分。')
+        ? quickScan.truncatedReason === 'files' ? t('工程很大——快开清单只盘到前 {n} 个文件（上限 {cap}）。', { n: quickScan.files.length, cap: QUICKOPEN_FILE_CAP })
+          : quickScan.truncatedReason === 'dirs' ? t('工程很大——快开清单只走了 {n} 个目录就停了（上限 {cap}）。', { n: quickScan.visitedDirs, cap: QUICKOPEN_DIR_CAP })
+            : quickScan.truncatedReason === 'depth' ? t('有目录深过 {d} 层——快开清单没进那下面（达到深度上限）。', { d: SCAN_DEPTH })
+              : t('有目录条目太多——快开清单里那层只读出前一部分。')
         : undefined;
   // R367／#202：单实例面板主人（openCanvas/openDoc/openWelcome）——canvas/doc 的面板 id 恒定
   // （字面量 'canvas'/'doc'，⛔ 变化 id 再开一格＝多 tab 回潮），已开＝retarget（panel.api.updateParameters

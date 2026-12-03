@@ -49,7 +49,7 @@ describe('P2 ②：Home 接线钉', () => {
   it('截断句带直达路（帽外的排序变不出来——资源管理器树／Ctrl+P 走全量真树）', () => {
     expect(home).toContain('没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量');
     const en = readFile('src/i18n/en.ts');
-    expect(en).toContain("'工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。'");
+    expect(en).toContain("'工程里的文件比这更多——这次只读出前 {n} 份（达到读取上限）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。'");
     // Home 不再用无直达路的旧短句（旧句留着——侧栏节尾诚实注 IdeShell L2710 是合法同住客，⛔ 连坐摘键）
     expect(home).not.toContain("（清单帽）。', { n:");
   });

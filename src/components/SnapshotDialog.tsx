@@ -63,7 +63,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
           <p className="d" data-snap-empty>{t('这份工程还没有快照索引（.vv/snapshots/index.jsonl）＝这些档从没被程序覆盖过。')}</p>
         )}
         {data && data.indexPresent && data.total === 0 && (
-          <p className="d" data-snap-empty>{t('这一档还没留过上一版（从没被覆盖过，或留的版已随保留帽剪掉）。')}</p>
+          <p className="d" data-snap-empty>{t('这一档还没留过上一版（从没被覆盖过，或旧版已按保留上限清理）。')}</p>
         )}
 
         {shown > 0 && (
@@ -82,7 +82,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
                     {busySeq === v.seq ? t('退回中…') : t('退回这一版')}
                   </button>
                 ) : (
-                  <span className="d" data-snap-gone style={{ color: 'var(--warning)' }}>{t('槽已不在（随保留帽剪掉）')}</span>
+                  <span className="d" data-snap-gone style={{ color: 'var(--warning)' }}>{t('槽已不在（已按保留上限清理）')}</span>
                 )}
               </div>
             ))}
@@ -92,7 +92,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         {data && (
           <p className="d" data-snap-foot style={{ marginTop: 10 }}>
             {data.total > shown && <span>{t('共 {total} 版，这里列出 {shown} 版。', { total: data.total, shown })}</span>}
-            {data.truncated && <span> {t('工程里的版本比这更多——宿主这次只读出前 {n} 版（清单帽）。', { n: shown })}</span>}
+            {data.truncated && <span> {t('工程里的版本比这更多——这次只读出前 {n} 版（达到读取上限）。', { n: shown })}</span>}
             {data.unreadableRows > 0 && <span data-snap-unreadable> {t('索引里有 {n} 行读不懂，没列进来。', { n: data.unreadableRows })}</span>}
             <span> {t('最多留 {n} 版。', { n: data.keep })}</span>
           </p>
