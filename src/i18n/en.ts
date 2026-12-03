@@ -1199,6 +1199,7 @@ export const EN: Record<string, string> = {
   '{old} → {fresh} 字节': '{old} → {fresh} bytes',
   '退回中…': 'Restoring…',
   '退回这一版': 'Restore this version',
+  '退回第 {n} 版': 'Restore version {n}',
   '槽已不在（已按保留上限清理）': 'Slot gone (pruned at the retention limit)',
   '共 {total} 版，这里列出 {shown} 版。': '{total} versions in all, {shown} listed here.',
   '工程里的版本比这更多——这次只读出前 {n} 版（达到读取上限）。': 'The project holds more versions than this — only the first {n} were read (read limit reached).',

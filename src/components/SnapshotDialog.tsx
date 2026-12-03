@@ -74,6 +74,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
                 </span>
                 {v.present ? (
                   <button className="plain" data-snap-restore={String(v.seq)} disabled={busySeq !== null}
+                    aria-label={t('退回第 {n} 版', { n: v.seq })}
                     onClick={() => onRestore(v.seq)}>
                     {busySeq === v.seq ? t('退回中…') : t('退回这一版')}
                   </button>
