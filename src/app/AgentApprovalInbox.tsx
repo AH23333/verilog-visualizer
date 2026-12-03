@@ -118,7 +118,7 @@ function ApprovalDiff({ diff }: { diff: DiffPreview }) {
       {clip && (
         <button type="button" data-vv-approval-diff-more="1" aria-expanded={open} onClick={() => setOpen((value) => !value)} style={{ ...moreStyle, margin: '4px 10px 8px' }}>
           {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-          {open ? t('（收起）') : t('…另有 {n} 行未显示——展开 diff', { n: clip.hidden })}
+          {open ? t('（收起）') : t('…另有 {n} 行未显示——展开查看', { n: clip.hidden })}
         </button>
       )}
     </div>

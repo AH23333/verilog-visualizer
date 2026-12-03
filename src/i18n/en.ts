@@ -1825,7 +1825,7 @@ export const EN: Record<string, string> = {
   '（收起）': '(Collapse)',
   // ===== R491 §8.4-3：写前审批 diff 预览（fs.writeTextFile 审批卡） =====
   '改动预览（{add} 行新增、{del} 行删除）': 'Change preview ({add} lines added, {del} lines removed)',
-  '…另有 {n} 行未显示——展开 diff': '… {n} more lines hidden — expand diff',
+  '…另有 {n} 行未显示——展开查看': '… {n} more lines hidden — expand to view',
   '改动超过预览上限（单侧 200KB），未内嵌 diff——点头前自己开档核对': 'Change exceeds the preview limit (200KB per side); diff not embedded — open the file and verify before approving',
   '盘上现文读不出，未内嵌改动预览——点头前自己开档核对': 'On-disk content could not be read; change preview not embedded — open the file and verify before approving',
   '目标路径解析失败，未内嵌改动预览——点头前自己开档核对': 'Target path could not be resolved; change preview not embedded — open the file and verify before approving',

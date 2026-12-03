@@ -129,7 +129,7 @@ describe('R491 §8.4-3 ③：卡面接线源码钉（数据走事件体 diff 键
     expect(src).toContain('data-vv-approval-diff-more="1"');
     expect(src).toContain("line.op === 'add' ? '+ ' : line.op === 'del' ? '- ' : '  '");
     expect(src).toContain("t('改动预览（{add} 行新增、{del} 行删除）', { add, del })");
-    expect(src).toContain("t('…另有 {n} 行未显示——展开 diff', { n: clip.hidden })");
+    expect(src).toContain("t('…另有 {n} 行未显示——展开查看', { n: clip.hidden })");
     expect(src).toContain('const clip = useMemo(() => clipFlatDiff(lines), [lines]);');
     expect(src).toContain('const shown = open ? lines : clip?.lines ?? lines;');
     expect(src).toContain('aria-expanded={open}');
@@ -139,7 +139,7 @@ describe('R491 §8.4-3 ③：卡面接线源码钉（数据走事件体 diff 键
   it('en 键在册（i18n 完备性闸的抓漏位）', () => {
     const en = read('src/i18n/en.ts');
     expect(en).toContain("'改动预览（{add} 行新增、{del} 行删除）':");
-    expect(en).toContain("'…另有 {n} 行未显示——展开 diff':");
+    expect(en).toContain("'…另有 {n} 行未显示——展开查看':");
     expect(en).toContain("'改动超过预览上限（单侧 200KB），未内嵌 diff——点头前自己开档核对':");
     expect(en).toContain("'盘上现文读不出，未内嵌改动预览——点头前自己开档核对':");
     expect(en).toContain("'目标路径解析失败，未内嵌改动预览——点头前自己开档核对':");
