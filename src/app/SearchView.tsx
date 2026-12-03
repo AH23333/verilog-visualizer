@@ -116,6 +116,14 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
   //  被世代闸丢弃 ⛔ 上屏；⛔ 把「放弃等待」说成「已停止搜索」。
   const abandon = () => { seq.current++; onPatch({ busy: false, error: null }); };
 
+  /** 清空搜索框（R667bb）：一并丢掉旧回包与替换读数——否则空框下面还挂着上一轮结果，
+   *  与「空查询＝没结果」的视觉相反。in-flight 那枪拨代丢弃（照 abandon 纪律，⛔ 假停宿主）。 */
+  const clearQuery = () => {
+    seq.current++;
+    onPatch({ query: '', receipt: null, error: null, busy: false, runStamp: null, stale: false, replaceNote: null });
+    inputRef.current?.focus();
+  };
+
   const toggle = (key: 'caseSensitive' | 'regex' | 'wholeWord') => {
     const opts = { ...session.opts, [key]: !session.opts[key] };
     onPatch({ opts });
@@ -260,6 +268,11 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           onChange={(e) => onPatch({ query: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) run(session.query, session.opts); }}
         />
+        {session.query !== '' && (
+          <button type="button" className="ide-search-toggle" data-workbench-search-clear
+            title={t('清空搜索')} aria-label={t('清空搜索')} onClick={clearQuery}>
+            <span className="codicon codicon-close" /></button>
+        )}
         <div className="ide-search-toggles">
           <button type="button" className={'ide-search-toggle' + (session.opts.caseSensitive ? ' ide-search-toggle-on' : '')}
             title={t('区分大小写')} aria-label={t('区分大小写')} aria-pressed={session.opts.caseSensitive} data-workbench-search-case onClick={() => toggle('caseSensitive')}>
