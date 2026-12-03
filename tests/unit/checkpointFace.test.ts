@@ -65,9 +65,9 @@ describe('R589（A）：触发器报数（checkpointFace 真跑）', () => {
     expect(checkpointFace(shuffled, null, false).title).toContain('第 34 号');
   });
 
-  it('blocked＝title 让路给「等当前操作落定」，颗数照实（⛔ 此时报假数填空）', () => {
+  it('blocked＝title 让路给「等当前操作完成」，颗数照实（⛔ 此时报假数填空）', () => {
     const f = checkpointFace([cp(7, 1)], null, true);
-    expect(f.title).toBe('回滚或分支处理中，请等当前操作落定。');
+    expect(f.title).toBe('回滚或分支处理中，请等当前操作完成。');
     expect(f.text).toBe('回滚 · 1');
     const g = checkpointFace(null, null, true);
     expect(g.text).toBe('回滚');

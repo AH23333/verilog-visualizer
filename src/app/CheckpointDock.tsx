@@ -144,7 +144,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
 
   const rewind = useCallback(async (id: number, mode: Mode) => {
     if (blocked) {
-      holdNote(`⚠ ${t('回滚或分支处理中，请等当前操作落定。')}`);
+      holdNote(`⚠ ${t('回滚或分支处理中，请等当前操作完成。')}`);
       return;
     }
     // 在跑的那轮不许撞回滚（server 会以 SessionBusyError 拒——前端先拦一句人话，错误面更干净）
@@ -174,7 +174,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         // 先挂在途枪再发命令：Rust 返回与 sidecar 的 rewound 事件可能同拍到达，⛔ 等 Promise 后才记账。
         const timer = setTimeout(() => {
           if (pending.current === request) {
-            holdNote(`⚠ ${t('会话回滚 15 秒还没落定——还在等（慢回滚不是失败，落定以事件为准）。')}`);
+            holdNote(`⚠ ${t('会话回滚 15 秒还没完成——还在等（回滚慢不代表失败，完成后会自动更新）。')}`);
           }
         }, 15000);
         request = { id, mode, timer, binding };

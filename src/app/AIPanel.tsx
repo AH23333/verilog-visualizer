@@ -999,7 +999,7 @@ function useMessageBranch(
     let request: PendingBranch | null = null;
     let timedOut = false;
     const warningTimer = setTimeout(() => {
-      if (request && pendingRef.current === request) holdNote(`⚠ ${t('会话分支 15 秒还没落定——仍在等待，当前历史不会提前截断。')}`);
+      if (request && pendingRef.current === request) holdNote(`⚠ ${t('会话分支 15 秒还没完成——仍在等待，当前历史不会提前截断。')}`);
     }, 15000);
     const timeoutTimer = setTimeout(() => {
       if (request?.settled) return;
@@ -1011,7 +1011,7 @@ function useMessageBranch(
       }
       clearTimeout(warningTimer);
       setBusy(false);
-      holdNote(`⚠ ${t('会话分支 30 秒还没落定——已停止等待，可重试；当前历史未截断。')}`);
+      holdNote(`⚠ ${t('会话分支 30 秒还没完成——已停止等待，可重试；当前历史未截断。')}`);
     }, 30000);
     branchTimersRef.current = { warning: warningTimer, timeout: timeoutTimer };
     void (async () => {
@@ -1083,7 +1083,7 @@ function MessageActions() {
   const quoteDisabled = !text || running || !setQuote;
   const branchDisabled = !branch?.available || branch.busy || !!branch.blockedReason || running;
   const branchTitle = branch?.busy
-    ? t('编辑或重新生成正在处理，请等当前操作落定。')
+    ? t('编辑或重新生成正在处理，请等当前操作完成。')
     : branch?.blockedReason ?? (running ? t('当前消息仍在运行。') : t('编辑或重新生成会新建会话分支，只改变对话历史，不会恢复代码文件。'));
   const unchanged = !draft.trim() || draft.trim() === text;
   const beginEdit = (): void => {
@@ -1742,8 +1742,8 @@ export default function AIPanel() {
   const branchBlockedReason = attachments.length > 0
     ? t('请先移除输入框下方尚未发送的附件，再编辑或重新生成。')
     : checkpointBusy
-      ? t('回滚落定前暂不能编辑或重新生成。')
-      : threadBusy ? t('会话切换落定前暂不能编辑或重新生成。') : undefined;
+      ? t('回滚完成前暂不能编辑或重新生成。')
+      : threadBusy ? t('会话切换完成前暂不能编辑或重新生成。') : undefined;
   const messageBranch = useMessageBranch(runtime, status?.agent?.backend === 'opencode', flashNote, holdNote, branchBlockedReason);
   const branchBusy = messageBranch.busy;
   const mutationBusy = threadBusy || checkpointBusy || branchBusy;
@@ -1958,9 +1958,9 @@ export default function AIPanel() {
             list={threadList}
             busy={mutationBusy}
             busyReason={branchBusy
-              ? t('编辑或重新生成落定前暂不能切换会话')
+              ? t('编辑或重新生成完成前暂不能切换会话')
               : checkpointBusy
-                ? t('回滚落定前暂不能切换会话')
+                ? t('回滚完成前暂不能切换会话')
                 : threadAction === 'fork'
                   ? t('正在分叉会话…')
                   : threadAction === 'delete' ? t('正在删除会话…') : undefined}

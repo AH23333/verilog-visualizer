@@ -24,7 +24,7 @@ function localFailure(reason: AiThreadMutationFailure): string {
   switch (reason) {
     case 'last': return t('不能删除最后一个会话。');
     case 'unbound': return t('当前会话还没有可分叉的 AI 历史。');
-    case 'stale': return t('会话绑定已变化，本次操作未落定。');
+    case 'stale': return t('会话已变化，本次操作未完成。');
     case 'persist': return t('本地会话名单写入失败。');
     case 'root': return t('工程根尚未就绪或已经变化。');
     case 'missing': return t('当前会话已不存在或不是活动会话。');
@@ -57,7 +57,7 @@ async function deleteBackend(root: string, localThreadId: string, ocSessionId: s
 
 async function compensateFork(root: string, localThreadId: string, newOcSessionId: string): Promise<string> {
   const cleanup = await deleteBackend(root, localThreadId, newOcSessionId);
-  return cleanup?.ok ? '' : ` ${t('新会话补偿删除也未落定：{msg}', { msg: cleanup?.message ?? t('桌面桥没有返回回执。') })}`;
+  return cleanup?.ok ? '' : ` ${t('新会话也未能清理：{msg}', { msg: cleanup?.message ?? t('桌面桥没有返回回执。') })}`;
 }
 
 export async function forkCurrentThread(root: string): Promise<ThreadMutationOutcome<{ localThreadId: string; repo: ExportedMessageRepository }>> {

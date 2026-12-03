@@ -55,6 +55,7 @@ vi.mock('../../src/lib/host/approvalClient', () => ({
     approvalMock.subs.add(cb);
     return () => { approvalMock.subs.delete(cb); };
   },
+  approvalResponseLabel: (value: string) => value,
 }));
 const { collectMock, enabledMock } = vi.hoisted(() => ({
   collectMock: vi.fn(),
@@ -454,10 +455,10 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     expect(aiCode).toContain('e.sessionId === agentSessionId(abortSignal) && e.localThreadId === localThreadId && e.ocSessionId');
     expect(aiCode).toContain('<CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} blocked={branchBusy} />');
     expect(aiCode).toContain('busy={mutationBusy}');
-    expect(aiCode).toContain("t('回滚落定前暂不能切换会话')");
-    expect(aiCode).toContain("t('编辑或重新生成落定前暂不能切换会话')");
-    expect(en).toContain("'回滚落定前暂不能切换会话':");
-    expect(en).toContain("'编辑或重新生成落定前暂不能切换会话':");
+    expect(aiCode).toContain("t('回滚完成前暂不能切换会话')");
+    expect(aiCode).toContain("t('编辑或重新生成完成前暂不能切换会话')");
+    expect(en).toContain("'回滚完成前暂不能切换会话':");
+    expect(en).toContain("'编辑或重新生成完成前暂不能切换会话':");
   });
 
   it('会话切换：稳定 history adapter＋新建/切换接线；运行中、未确认停止与待审批都禁用', () => {

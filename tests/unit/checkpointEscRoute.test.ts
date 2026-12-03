@@ -112,7 +112,7 @@ describe('F20 源码钉：落定以事件为准（CheckpointDock）', () => {
 describe('F20 i18n：新句在册、旧句退役', () => {
   it('15s 慢回滚句 en 在册；旧「没等到落定」句零残留（孤儿键闸另有主）', () => {
     const en = read('src/i18n/en.ts');
-    expect(en).toContain("'会话回滚 15 秒还没落定——还在等（慢回滚不是失败，落定以事件为准）。':");
+    expect(en).toContain("'会话回滚 15 秒还没完成——还在等（回滚慢不代表失败，完成后会自动更新）。':");
     expect(en).not.toContain('15 秒没等到落定');
   });
 });

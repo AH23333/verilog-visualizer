@@ -38,7 +38,7 @@ export function checkpointFace(list: readonly CheckpointView[] | null, err: stri
     return {
       text: list === null ? t('回滚') : `${t('回滚')} · ${list.length}`,
       aria: t('回滚'),
-      title: t('回滚或分支处理中，请等当前操作落定。'),
+      title: t('回滚或分支处理中，请等当前操作完成。'),
       counted: false,
     };
   }
