@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ez] — 2026-12-03
+
+- **文档打开失败两条腿统一 errorText**：DocApp 桥异常臂手写 String(message).slice(180)，宿主拒绝臂直接上屏 d.why；两腿统一 errorText(…, 180)，换行/空错/超长收口一处，屏上单句不再变形。新增 docOpenErrorTextR667ez。
+
+---
+
 ## [R667ey] — 2026-12-03
 
 - **放大预览渲染失败走共享 errorText**：SandboxExpandModal 的 failMsg 此前直接 String(message)，换行与空错都原样透传；改走 errorText，屏上「内部电路渲染失败：{msg}」拿到干净一行。新增 sandboxExpandErrorTextR667ey。

@@ -9,6 +9,7 @@
 // （gateSystem.setPartFileSource 顶替 localStorage 里的 sandboxStore 旧档）。
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';   // S2-7：载入态文案上屏
+import { errorText } from '../app/errorText';
 import SandboxCanvas from '../components/SandboxCanvas';
 import { useVscodeTheme } from '../hooks/useVscodeTheme';
 import { setPartFileSource, clearAutoHits, setBindingPolicy } from '../lib/gateSystem';
@@ -57,7 +58,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
     if (!p || getVsCodeApiOrNull() == null) return;
     let dead = false;
     const t = setTimeout(() => {
-      if (!dead) bridgeOpenDoc(p).catch((e) => { if (!dead) setOpenErr(String((e as Error)?.message || e).slice(0, 180)); });
+      if (!dead) bridgeOpenDoc(p).catch((e) => { if (!dead) setOpenErr(errorText(e, 180)); });
     }, 400);   // 400ms 让真宿主 init 先位（VS Code 场景双保险）
     return () => { dead = true; clearTimeout(t); };
   }, []);
@@ -192,7 +193,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           if (docNameRef.current) {
             setSaveRefused(t('文档没能读取，画布保留当前内容：') + why);
           } else {
-            setOpenErr(why);
+            setOpenErr(errorText(why, 180));
           }
           return;
         }
