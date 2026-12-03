@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import { Search, X } from 'lucide-react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import type { PartSearchSource } from '../lib/partSearch';
@@ -23,6 +24,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
   const [query, setQuery] = useState('');
   const [entered, setEntered] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useDialogFocus<HTMLDivElement>();
 
   // Esc 与关窗后的焦点还位走共享钩子（⛔ 再手挂一份 keydown）
   useEscapeClose(onClose);
@@ -62,7 +64,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
         display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: '12vh',
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={t('搜索部件')} style={{
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('搜索部件')} style={{
         width: 480, maxWidth: 'calc(100vw - 40px)', maxHeight: '60vh',
         background: 'var(--bg-elevated)', border: '1px solid var(--border)',
         borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column',
