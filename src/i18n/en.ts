@@ -516,6 +516,7 @@ export const EN: Record<string, string> = {
   '第 {row} 行目标状态': 'Row {row} target state',
   '第 {row} 行输入条件': 'Row {row} input condition',
   '第 {row} 行输出值': 'Row {row} output value',
+  '删除第 {row} 行转移': 'Delete row {row} transition',
   '当前状态 —': 'Current state —',
   '当前状态 {state}': 'Current state {state}',
   '条件串按 {inBits} / {outBits} 位对齐；同一源状态里输入条件相同的两条转移只有一条会生效': 'Condition strings align to {inBits} / {outBits} bits; among transitions from the same source state, only the first with a matching input condition takes effect',

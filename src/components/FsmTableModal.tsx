@@ -195,7 +195,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
                 onChange={(e) => setRow(i, { ctrl_out: e.target.value })}
                 style={cellInput(outBits)} />
               <span style={{ flex: 1 }} />
-              <button data-fsm-del={i} onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))}
+              <button data-fsm-del={i} aria-label={t('删除第 {row} 行转移', { row: i + 1 })} onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))}
                 style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
