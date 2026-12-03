@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kv] — 2026-12-03
+
+- **lucide 图标全仓收口**：审批收件箱与快速选择层最后 4 颗 lucide 图标补 aria-hidden，并仿 codicon 模式新增 lucideSweepR667kv：任何从 lucide-react 引入的图标实例漏标即红。全仓现有候选清零。
+
+---
+
 ## [R667ku] — 2026-12-03
 
 - **画布壳与工具栏图标全隐藏**：画布主壳空态/返回等 4 颗、画布工具栏 9 颗 lucide 图标未标 aria-hidden。全部补齐并新增 canvasIconsR667ku 双文件钉。

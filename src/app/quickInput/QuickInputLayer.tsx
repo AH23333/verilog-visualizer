@@ -138,7 +138,7 @@ function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean)
           trapTab(e, panelRef);
         }}>
         <div className="px-5 pt-4 pb-1 flex items-center gap-2.5">
-          {o.danger && <TriangleAlert size={17} style={{ color: 'var(--danger)', flexShrink: 0 }} />}
+          {o.danger && <TriangleAlert aria-hidden="true" size={17} style={{ color: 'var(--danger)', flexShrink: 0 }} />}
           <span className="text-[var(--fs-lg)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span>
         </div>
         <div className="px-5 pb-4">

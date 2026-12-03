@@ -118,7 +118,7 @@ function ApprovalDiff({ diff }: { diff: DiffPreview }) {
       </div>
       {clip && (
         <button type="button" data-vv-approval-diff-more="1" aria-expanded={open} onClick={() => setOpen((value) => !value)} style={{ ...moreStyle, margin: '4px 10px 8px' }}>
-          {open ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          {open ? <ChevronUp aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
           {open ? t('（收起）') : t('…另有 {n} 行未显示——展开查看', { n: clip.hidden })}
         </button>
       )}
@@ -162,7 +162,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
             {collapsed && !detailOpen ? `${collapsed.head}…` : record.opts.detail}
             {collapsed && (
               <button type="button" data-vv-approval-more="1" aria-expanded={detailOpen} onClick={() => setDetailOpen((value) => !value)} style={moreStyle}>
-                {detailOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                {detailOpen ? <ChevronUp aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
                 {detailOpen ? t('（收起）') : t('…另有 {n} 字未显示——点开看全', { n: collapsed.hidden })}
               </button>
             )}
