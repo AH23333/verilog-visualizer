@@ -182,7 +182,10 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
         </span>
       </div>
       <div ref={wrapRef} style={{ overflowY: 'auto', padding: '2px 0' }}>
-        <canvas ref={canvasRef} />
+        <canvas ref={canvasRef} role="img"
+          aria-label={channels.length === 0
+            ? t('波形画布：没有命名连线可显示')
+            : t('波形画布：{count} 条信号，显示最近 {ticks} 个周期', { count: channels.length, ticks: WINDOW_TICKS })} />
       </div>
     </div>
   );
