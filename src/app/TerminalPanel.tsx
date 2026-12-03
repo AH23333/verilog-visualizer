@@ -33,7 +33,7 @@ import {
   b64encodeUtf8, asTermDataPush, asTermExitPush, makeSliceDecoder, lostNoteText, isInterruptKey, interruptNoteText,
 } from './termSession';
 import {
-  reconcileTabs, restoreTabs, persistOf, activeAfterClose, confirmCloseText, dedupTitle,
+  reconcileTabs, restoreTabs, persistOf, activeAfterClose, confirmCloseText, dedupTitle, termTabFace,
   termTokenGet, termTokenSet, termTokenDel,   // R394：会话凭证保管所（RT-32② 接线——open 存/五族 op 带）
   type TermTabMeta, type TermPersistShape,
 } from './termSessions';
@@ -500,21 +500,24 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       <div className="vv-term-bar">
         {/* B70：会话 tab 条（标题＝OSC 优先/cwd 兜底＋去重；已退出＝灰；墓碑＝斜体重开）。 */}
         <div className="vv-term-tabs" role="tablist" aria-label={t('终端会话')}>
-          {tabs.map((m) => (
-            <div key={m.id} className={'vv-term-tab' + (m.id === activeId ? ' vv-term-tab-on' : '') + (m.exited ? ' vv-term-tab-dead' : '') + (m.ghost ? ' vv-term-tab-ghost' : '')}
-              role="tab" aria-selected={m.id === activeId}
-              data-workbench-term-tab={m.id}
-              onClick={() => { if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id); }}
-              title={m.ghost ? t('上次的会话（点击重开新 shell）') : m.exited ? t('{title}（已退出）', { title: m.title }) : m.title}>
-              {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" />}
-              <span className="vv-term-tab-title">{m.title}</span>
-              <button type="button" className="vv-term-tab-x" data-workbench-term-close={m.id}
-                title={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')} aria-label={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')}
-                onClick={(e) => { e.stopPropagation(); void closeSession(m.id); }}>
-                <span className="codicon codicon-close" />
-              </button>
-            </div>
-          ))}
+          {tabs.map((m) => {
+            const face = termTabFace(m.title, cwdBase);
+            return (
+              <div key={m.id} className={'vv-term-tab' + (m.id === activeId ? ' vv-term-tab-on' : '') + (m.exited ? ' vv-term-tab-dead' : '') + (m.ghost ? ' vv-term-tab-ghost' : '')}
+                role="tab" aria-selected={m.id === activeId}
+                data-workbench-term-tab={m.id}
+                onClick={() => { if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id); }}
+                title={m.ghost ? t('上次的会话（点击重开新 shell）') : m.exited ? t('{title}（已退出）', { title: face }) : (face !== m.title ? `${face}｜${m.title}` : face)}>
+                {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" />}
+                <span className="vv-term-tab-title">{face}</span>
+                <button type="button" className="vv-term-tab-x" data-workbench-term-close={m.id}
+                  title={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')} aria-label={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')}
+                  onClick={(e) => { e.stopPropagation(); void closeSession(m.id); }}>
+                  <span className="codicon codicon-close" />
+                </button>
+              </div>
+            );
+          })}
           <button type="button" className="vv-term-tab-new" data-workbench-terminal-new
             title={t('新建终端')} aria-label={t('新建终端')}
             onClick={() => void newSession()}>

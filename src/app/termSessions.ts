@@ -37,6 +37,21 @@ export function dedupTitle(base: string, taken: ReadonlySet<string>): string {
   return `${base} #${n}`;
 }
 
+/** tab 条上的短脸（R667ax）：
+ *  · ConPTY 把 `C:\WINDOWS\system32\cmd.exe` 整串当 OSC 标题推下来——tab 只剩半截路径；
+ *    可执行路径收成程序名（`cmd`），全串留给 hover。
+ *  · 根还没问到的那拍开的会话兜底名是 `shell`（`shell #2`）——根到手后按工程目录名念，
+ *    不再让用户面对无名 shell。
+ *  非路径标题（PowerShell 的「Windows PowerShell」、程序自改题）原样不动。 */
+export function termTabFace(title: string, cwdBase: string): string {
+  let face = title.trim();
+  if (face === '') return cwdBase;
+  const exe = /^(?:.*[\\/])?([^\\/]+)\.(?:exe|bat|cmd)$/i.exec(face);
+  if (exe !== null) face = exe[1];
+  if (cwdBase !== '' && cwdBase !== 'shell') face = face.replace(/^shell(?= #\d+$|$)/, cwdBase);
+  return face;
+}
+
 /** 名册对账（窗口重载/面板重开的主路）：
  *  活名册照 prev 序留（标题沿用 prev；新id＝追加〔dedup 兜底名〕）；退场的 id＝摘除
  *  （墓碑只走持久档那条路〔app 重启〕，⛔ 这里造——中途被关的会话不是「上批的遗产」）。 */

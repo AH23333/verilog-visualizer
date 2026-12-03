@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ax] — 2026-12-03
+
+- **c72 终端 tab 念短名**：ConPTY 把 `C:\WINDOWS\system32\cmd.exe` 整串当 OSC 标题推下来，tab 被撑到 30 字符还只剩半截路径；根还没问到那拍开的第二个会话又名 `shell #2`。新增 `termTabFace`：可执行路径收成程序名（`cmd`/`pwsh`），无名 shell 按工程目录名念（`src-tauri #2`），完整原名留在 hover。
+- 验证（定向，⛔ 全量）：`termTabFaceR667ax` 3/3 绿，`tsc --noEmit` 0。桌面：两颗 tab 念 `cmd`（55px）与 `src-tauri #2`（94px），均 0 溢出，hover 保留全路径。
+- 字据：`.tmpbuild/r667ax-0-term-tab-face.png`、`.tmpbuild/c72-progress.md`。
+
+---
+
 ## [R667aw] — 2026-12-03
 
 - **c71 问题面板零计数不装徽章**：问题面板无告警时，错误/警告两颗计数钮仍挂着蓝底，0 被读成一枚「有内容」的徽章。改为：计数为 0 时按钮禁用、转灰（opacity .45）、不挂开态底；有数才恢复可点与蓝底。
