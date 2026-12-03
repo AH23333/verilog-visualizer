@@ -366,6 +366,8 @@ export const EN: Record<string, string> = {
   '新建子文件夹 in {path}': 'New subfolder in {path}',
   '文件夹名称': 'Folder name',
   '重命名文件夹': 'Rename folder',
+  '展开文件夹「{name}」': 'Expand folder "{name}"',
+  '收起文件夹「{name}」': 'Collapse folder "{name}"',
   '删除文件夹': 'Delete folder',
   '确定删除文件夹「{path}」吗？': 'Delete folder "{path}"?',
   '文件夹内的 {count} 个文件（含子文件夹）会一并删除，此操作无法撤销。': 'The {count} files inside the folder (including subfolders) will be deleted too. This cannot be undone.',

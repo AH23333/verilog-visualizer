@@ -244,6 +244,14 @@ export default function SandboxFileTree({
           <div
             data-sbfolder={child.path}
             draggable={!isRenaming}
+            role="button"
+            tabIndex={0}
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? t('展开文件夹「{name}」', { name: child.name }) : t('收起文件夹「{name}」', { name: child.name })}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!isRenaming) toggleFolder(child.path); }
+            }}
             onDragStart={(e) => onDragStart(e, [], 'folder', child.path)}
             onDragEnd={onDragEnd}
             onClick={() => !isRenaming && toggleFolder(child.path)}

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667gg] — 2026-12-03
+
+- **沙盒文件夹行可键盘展开**：文件夹行同样只认鼠标，Tab 跳不过去。补 button 角色、Tab、aria-expanded、Enter/空格切折叠，可读名带文件夹名与展开/收起态；行内改名输入仍不冒泡。新增 sandboxFolderKeyboardR667gg。
+
+---
+
 ## [R667gf] — 2026-12-03
 
 - **沙盒文件树行可键盘打开**：文件行只认鼠标双击/单击（内部 onOpen），Tab 跳过整棵树。行补 button 角色、Tab、Enter/空格打开、aria-current 报当前档，子重命名钮按键不冒泡触发行。新增 sandboxFileKeyboardR667gf。
