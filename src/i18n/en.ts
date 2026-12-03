@@ -1697,7 +1697,7 @@ export const EN: Record<string, string> = {
   '设为部件': 'Bind as Part',
   '取消部件': 'Unbind Part',
   '此目录的清单被截断——只列出前 {n} 项。': "This folder's listing was truncated — showing only the first {n} entries.",
-  '此目录没能读出来：': 'Could not read this folder: ',
+  '此目录没能读出来：{msg}': 'Could not read this folder: {msg}',
   '粘贴目标目录没能读出来：{msg}': 'Could not read the paste target folder: ',
   '不能把文件夹移进它自己里面。': 'A folder cannot be moved into itself.',
   '不能把文件夹复制进它自己里面。': 'A folder cannot be copied into itself.',

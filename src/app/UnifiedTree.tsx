@@ -47,9 +47,9 @@ import { parentDir as parentDirOf } from '../lib/vpath';
 // U2/F11：绑定完整性观察引擎（树徽标/面板行共用一本账——装载挂钩与失效挂钩都汇这一颗）。
 import * as bindingWatch from './bindingWatch';
 import { useSyncExternalStore } from 'react';
+import { errorText } from './errorText';
 
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（IdeShell 的 why 同款 160——⛔ import 回环，就地复制）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+/** 宿主那句带 `[API_*]` 的失败串原样上屏（共享 errorText 统一裁 160——⛔ 就地再复制一份）。 */
 /** 文件图标按扩展名分流（codicons——.djs 电路文档/编译域源码/json/markdown/其余通用文件）。 */
 const iconOf = (rel: string) => {
   if (/\.djs$/i.test(rel)) return 'codicon-circuit-board';
@@ -179,7 +179,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           fetchDir(parentDirOf(rel), true);
           return;
         }
-        flash(t('此目录没能读出来：') + why(e));
+        flash(t('此目录没能读出来：{msg}', { msg: errorText(e) }));
         bumpCache();
       });
   }, [flash]);
@@ -428,8 +428,8 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           // 源还在原处（树不刷更坐实误读）。且目标层已真落盘：landed 照记（要刷），⛔ 装没发生。
           if (copyLanded) {
             landed = true;
-            partials.push(`${name}：${why(e)}`);
-          } else failures.push(`${name}：${why(e)}`);
+            partials.push(`${name}：${errorText(e)}`);
+          } else failures.push(`${name}：${errorText(e)}`);
         }
       }
       // R497（wb39 C-1）：半边脸单独点名（与全败那句并进同一条 flash——单 toast 后盖前）。

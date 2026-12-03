@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667et] — 2026-12-03
+
+- **工程树错误文本统一走共享 errorText**：UnifiedTree 里「⛔ import 回环，就地复制」的 why 副本退役，目录读失败、批量移动半边脸/全败脸统一走 errorText；目录读失败改 {msg} 单句，en 同步。新增 unifiedTreeErrorTextR667et，ideShell 旧字面量跟随。
+
+---
+
 ## [R667es] — 2026-12-03
 
 - **状态栏与终端面板的本地 why 退役**：StatusBar 与 TerminalPanel 各自复制了一份「String(message).slice(160)」；统一改走共享 errorText，两份私有 helper 删除。statusBar/staleReplyGuards/terminalPanel 三处旧字面量跟随，新增 sharedErrorTextR667es。

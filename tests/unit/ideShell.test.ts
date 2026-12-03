@@ -3171,7 +3171,7 @@ describe('用户反馈④：已删目录的树刷新——行撤走（父层重�
     expect(uCode, '父层目录计算走唯一主人（parentDirOf——r90 单主闸）').toMatch(/fetchDir\(parentDirOf\(rel\), true\)/);
     expect(uCode.includes('lastIndexOf'), '树里私写取父切片回潮（主人＝vpath.parentDir）').toBe(false);
     // 真读失败（拒绝访问 os error 5/未知）错误脸原样——诚实腿不裁。
-    expect(uCode, '其余失败错误脸原样').toContain("flash(t('此目录没能读出来：')");
+    expect(uCode, '其余失败错误脸原样').toContain("flash(t('此目录没能读出来：{msg}', { msg: errorText(e) })");
     // ⛔ 判据私写回潮（树里再写一份 os error 正则＝第二判官）。
     expect(uCode.includes('os error'), '树里私写 os error 判据回潮（判官唯一主人＝classifyDiskError）').toBe(false);
   });
