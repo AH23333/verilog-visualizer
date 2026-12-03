@@ -1713,7 +1713,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               </button>
             ))}
             {!searching && !searchError && results.length === 0 && (
-              <div data-workbench-ai-thread-search-empty="" style={{ padding: '10px 7px', color: 'var(--ide-chrome-muted)', fontSize: 11.5 }}>{t('没有匹配的会话')}</div>
+              <div data-workbench-ai-thread-search-empty="" role="status" style={{ padding: '10px 7px', color: 'var(--ide-chrome-muted)', fontSize: 11.5 }}>{t('没有匹配的会话')}</div>
             )}
           </div>
         </div>

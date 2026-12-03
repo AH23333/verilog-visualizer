@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ki] — 2026-12-03
+
+- **AI 会话搜索空态播报**：会话搜索「没有匹配的会话」只可视，搜索结束无结果时读屏静默。补 role=status。新增 aiThreadEmptyLiveR667ki。
+
+---
+
 ## [R667kh] — 2026-12-03
 
 - **底部面板 tab 环序与 Home/End**：底部面板三 tab 都带 tabIndex 默认可聚焦，Tab 要连按三次才出得去；补 roving tabindex（仅活动 tab 为 0），键盘补 Home/End 直达首末。新增 bottomTabsRovingR667kh。
