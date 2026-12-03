@@ -298,6 +298,8 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
                 {i > 0 && <span style={{ color: 'var(--text-muted)' }}>›</span>}
                 <button data-crumb="" onClick={() => setStack(stack.slice(0, i + 1))}
                   title={t('返回该层')}
+                  aria-label={t('返回第 {n} 层「{name}」', { n: i + 1, name: crumbLabel(s) })}
+                  aria-current={i === stack.length - 1 ? 'page' : undefined}
                   style={{ background: i === stack.length - 1 ? 'var(--accent)' : 'transparent',
                     color: i === stack.length - 1 ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
                     border: '1px solid var(--border-subtle)', borderRadius: 4, cursor: 'pointer',

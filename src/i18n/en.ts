@@ -491,6 +491,7 @@ export const EN: Record<string, string> = {
   '部件定义「{name}」不存在或已删除': 'Part definition "{name}" does not exist or was deleted',
   '内嵌子电路': 'Embedded subcircuit',
   '返回该层': 'Back to this level',
+  '返回第 {n} 层「{name}」': 'Back to level {n}: {name}',
   '回到最外层': 'Back to the outermost level',
   '关闭': 'Close',
   '渲染失败': 'render failed',
