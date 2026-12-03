@@ -1653,6 +1653,12 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
             />
           </div>
+          {searching && (
+            <div data-workbench-ai-thread-search-loading="" role="status" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 5, padding: '0 9px 6px', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>
+              <span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" style={{ fontSize: 11 }} />
+              {t('正在搜索会话…')}
+            </div>
+          )}
           <div data-workbench-ai-thread-results="" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 5px 5px' }}>
             {results.map((meta) => (
               <button

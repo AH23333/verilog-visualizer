@@ -18,4 +18,10 @@ describe('R667cw 会话搜索结果：当前会话不再只靠底色', () => {
     expect(block).toContain('codicon-check');
     expect(block).toContain('aria-hidden="true"');
   });
+
+  it('搜索在途有可见状态（⛔ 旧结果无提示地挂着）', () => {
+    expect(block).toContain('data-workbench-ai-thread-search-loading');
+    expect(block).toContain("t('正在搜索会话…')");
+    expect(block).toContain('role="status"');
+  });
 });
