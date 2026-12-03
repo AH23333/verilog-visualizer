@@ -223,6 +223,7 @@ export default function SandboxFileTree({
           <button
             onClick={(e) => { e.stopPropagation(); setLocalRename({ key: f.id, value: baseName(f.name) }); }}
             title={t('重命名')}
+            aria-label={t('重命名「{name}」', { name: f.name })}
             className="sb-rename-btn"
             style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 2px', opacity: 0.5, flexShrink: 0, display: 'inline-flex' }}>
             <Pencil size={12} />
