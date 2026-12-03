@@ -86,7 +86,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
               {t('直接存为部件')}
             </label>
             {gateMode && (
-              <input value={gateName} onChange={(e) => setGateName(e.target.value)} placeholder={t('部件名，如 half_adder')} data-expr-gatename
+              <input value={gateName} aria-label={t('部件名')} onChange={(e) => setGateName(e.target.value)} placeholder={t('部件名，如 half_adder')} data-expr-gatename
                 style={{ ...box, flex: 1, padding: '3px 8px', borderColor: gateNameOk ? 'var(--input-border)' : 'var(--danger)' }} />
             )}
           </div>
