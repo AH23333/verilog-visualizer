@@ -681,7 +681,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .vv-welcome .recent-row:hover { background: var(--ide-list-hover); }
 .vv-welcome .recent-row .codicon { flex: none; color: var(--ide-editor-muted); }
 .vv-welcome .recent-name { color: var(--ide-editor-fg); font-weight: 550; }
-.vv-welcome .recent-path { flex-basis: 100%; color: var(--ide-editor-muted); font-size: 11.5px; padding-left: 25px; overflow-wrap: anywhere; }
+.vv-welcome .recent-path { flex-basis: 100%; min-width: 0; color: var(--ide-editor-muted); font-size: 11.5px; padding-left: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vv-welcome h2.sec { font-size: 15px; font-weight: 600; color: var(--ide-editor-fg); margin: 0 0 10px; }
 /* U7：repeat(2,...) 硬两列改 auto-fill——可用宽度只装得下一颗时自动单列（⛔ 截半）。 */
 /* U7b 第二维：轨道最小值⛔ 吃死 240——列被挤到 238 时旧形照样画 240（r402 [17] 修前 clipped=true・溢出 2px）。

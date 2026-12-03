@@ -327,7 +327,7 @@ export default function Home() {
                   onClick={() => void openProjectWindow(plainPath(r)).then(reportOpen).catch(reportOpenFailure)}>
                   <span className="codicon codicon-folder" />
                   <span className="recent-name">{baseName(r)}</span>
-                  <span className="recent-path">{r}</span>
+                  <span className="recent-path" title={r}>{r}</span>
                 </button>
               ))}
             </section>
