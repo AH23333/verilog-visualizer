@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bj] — 2026-12-03
+
+- **c84 会话搜索结果悬停念全名**：搜索面板里的会话标题单行省略，但可用结果只挂了禁用原因 title，长标题截断后没有补全通道。改为可用结果 `title` 给全名（禁用时仍优先念原因）。
+- 验证（定向，⛔ 全量）：`threadSearchTitleR667bj` 1/1 绿，`tsc --noEmit` 0。桌面：结果宽 268、`scrollWidth 276 > clientWidth 268`，title 与全文一致。
+- 字据：`.tmpbuild/r667bj-1-thread-search-title.png`、`.tmpbuild/c84-progress.md`。
+
+---
+
 ## [R667bi] — 2026-12-03
 
 - **c83 文字动作钮不再继承图标宽**：继 c82 删除会话确认后，消息编辑（取消/保存并重新生成）与线程重命名（取消/保存）四颗文字按钮同样只覆写 padding/height，仍被 `messageActionStyle` 的 24px 宽挤成竖排。四颗统一 `width:auto; min-width:60`。

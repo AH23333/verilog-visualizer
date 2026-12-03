@@ -1642,7 +1642,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
                 data-workbench-ai-thread-result=""
                 data-thread-id={meta.id}
                 disabled={blocked}
-                title={blocked ? reason : undefined}
+                title={blocked ? reason : (meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话')))}
                 onClick={() => { onSelect(meta.id); closePanel(); }}
                 style={{ display: 'block', width: '100%', minWidth: 0, boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left', padding: '6px 7px', border: 'none', borderRadius: 3, background: meta.id === list.activeId ? 'var(--ide-list-active)' : 'transparent', color: 'var(--ide-menu-fg, var(--ide-chrome-fg))', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.55 : 1 }}
               >
