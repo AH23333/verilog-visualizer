@@ -334,7 +334,7 @@ export function AgentComposerControls({
             title={canChangePermission
               ? t('当前权限：{mode}', { mode: currentPermissionLabel })
               : backend === 'aider'
-                ? t('Aider 固定使用 --yes-always 自动同意')
+                ? t('Aider 固定为自动同意，不再逐条询问')
                 : t('演示模式没有权限档')}
             onClick={() => { setPermissionError(''); setPermissionConfirm(false); setOpenMenu((v) => v === 'permission' ? null : 'permission'); }}
             onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setPermissionError(''); setPermissionConfirm(false); setOpenMenu('permission'); } }}

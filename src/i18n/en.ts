@@ -842,7 +842,7 @@ export const EN: Record<string, string> = {
   '沿用内置 AI 与工程配置的权限规则': 'Use the built-in AI and project permission rules',
   '自动允许本工程内的编辑，其他保护不变': 'Allow project-local edits automatically; keep other protections',
   '完全访问（工程内）会自动允许修改本工程内的文件；不会自动执行终端命令，也不会放宽工程外访问。通过 MCP 删除、导入和系统操作仍会询问。确定继续吗？': 'Project-only full access automatically allows editing files inside this project. It does not run terminal commands automatically or allow access outside the project. Deleting, importing, and system operations through MCP still require approval. Continue?',
-  'Aider 固定使用 --yes-always 自动同意': 'Aider always runs with --yes-always',
+  'Aider 固定为自动同意，不再逐条询问': 'Aider always approves automatically without asking each time',
   '演示模式没有权限档': 'Demo mode has no permission modes',
   '固定自动同意': 'Always auto-approved',
   '权限不适用': 'Permissions not applicable',
