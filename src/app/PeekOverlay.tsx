@@ -7,7 +7,7 @@
  * preventDefault＋stopPropagation 防光标跟着跑；B63 捕获态同款手法）。跳转＝peekView.jumpSelectedPeek
  * （ideBus 总线——⛔ 这里自己摸 openSource）。
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import {
   getPeek, subscribePeek, closePeek, selectPeek, selectPeekDelta, jumpSelectedPeek,
@@ -31,7 +31,22 @@ function PeekLine({ r, word }: { r: PeekResult; word: string }) {
 export default function PeekOverlay({ panelId }: { panelId: string }) {
   const s = useSyncExternalStore(subscribePeek, getPeek);
   const selRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const listId = `peek-list-${useId().replace(/:/g, '')}`;
   const open = s.phase === 'open' && s.originId === panelId;
+
+  // 焦点交给 listbox：读屏的 aria-activedescendant 只有在 listbox 自己持焦时才播报；
+  // 关层时原样还位（Monaco 的 textarea）。键盘消费仍在 window capture 相，不受影响。
+  useEffect(() => {
+    if (!open) return;
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    listRef.current?.focus();
+    return () => {
+      const prev = previousFocus.current;
+      if (prev?.isConnected) prev.focus();
+    };
+  }, [open]);
 
   // 键盘：capture 相抢先 Monaco（⛔ 浮层开着时箭头还驱动编辑器光标）。
   useEffect(() => {
@@ -73,11 +88,15 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
         <button type="button" data-workbench-peek-close aria-label={t('关闭')} onClick={closePeek}
           style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>✕</button>
       </div>
-      <div role="listbox" aria-label={s.kind === 'definition' ? t('定义：{word}', { word: s.word }) : t('引用：{word}', { word: s.word })} style={{ flex: 1, overflow: 'auto' }}>
+      <div ref={listRef} role="listbox" tabIndex={0}
+        aria-activedescendant={s.selected >= 0 ? `${listId}-opt-${s.selected}` : undefined}
+        aria-label={s.kind === 'definition' ? t('定义：{word}', { word: s.word }) : t('引用：{word}', { word: s.word })}
+        style={{ flex: 1, overflow: 'auto' }}>
         {s.results.map((r, i) => {
           const sel = i === s.selected;
           return (
             <div key={`${r.path}:${r.line}:${r.column}`} ref={sel ? selRef : undefined}
+              id={`${listId}-opt-${i}`}
               role="option" aria-selected={sel}
               aria-label={t('{path} 第 {line} 行，第 {column} 列', { path: r.path, line: r.line, column: r.column })}
               data-workbench-peek-row data-selected={sel ? 'true' : undefined}

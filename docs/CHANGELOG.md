@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kz] — 2026-12-03
+
+- **Peek 列表持焦并播报选中项**：Peek 浮层的 listbox 从不可聚焦、无 aria-activedescendant：↑↓ 只改视觉选中，读屏完全无感且焦点仍留在 Monaco。开层把焦点交给 listbox，option 补稳定 id 与 aria-activedescendant，关层还位原焦点。新增 peekListActiveDescendantR667kz。
+
+---
+
 ## [R667ky] — 2026-12-03
 
 - **终端方向键不顺手重开墓碑**：终端 tab 条方向键/Home/End 在搬完焦点后对目标无条件 respawnGhost 或 switchTo——箭头扫过一条已退出会话的墓碑就开出一个新 shell。改为方向键只切活会话，墓碑留给 Enter/Space/点击显式重开。新增 terminalGhostArrowR667ky。
