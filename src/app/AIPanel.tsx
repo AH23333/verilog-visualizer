@@ -680,7 +680,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           {t('API 配置')}
         </button>
         <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-chrome-muted)' }}>
-          {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设（安全保存）') : t('模型与连接设置')}
+          {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设') : t('模型与连接设置')}
         </span>
       </div>
       {agent?.backend === 'mock' && (

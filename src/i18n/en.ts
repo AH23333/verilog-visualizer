@@ -1990,7 +1990,7 @@ export const EN: Record<string, string> = {
   "演示模式（不会调用真实 AI）": "Demo mode (no real AI calls)",
   "API 配置": "API configuration",
   "当前只是演示，不会连接真实 AI。": "Demo only; no real AI connection.",
-  "密钥已设（安全保存）": "Key set (securely saved)",
+  '密钥已设': 'Key set',
   "模型与连接设置": "Model and connection settings",
   "本机还没找到 {bin}。可先保存配置，或设置 {env} 后重试。": "{bin} is not installed. You can save the configuration now, or set {env} and retry.",
   "provider/model（留空＝默认）": "provider/model (blank = default)",
