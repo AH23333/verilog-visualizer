@@ -97,7 +97,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
             <X size={15} />
           </button>
         </div>
-        <div style={{ padding: '6px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
+        <div role="status" aria-live="polite" style={{ padding: '6px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
           {hits.length > 0 ? t('匹配 {count} 个部件', { count: hits.length }) : source ? t('没有匹配的部件') : t('当前没有可搜索的画布')}
         </div>
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 6px 8px' }}>
