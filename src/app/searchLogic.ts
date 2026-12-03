@@ -30,6 +30,13 @@ export function searchFileFace(path: string): string {
   return parts.length === 0 ? path : parts[parts.length - 1];
 }
 
+/** 命中行悬停句（R667ba）：行号已在行首，tooltip 再念一次坐标是浪费；有正文就念正文，
+ *  超长被宿主折帽时补 `⋯` 说破。空行才退回坐标。 */
+export function searchHitTooltip(hit: SearchHitDto, where: string): string {
+  const text = hit.text.trimEnd();
+  return text === '' ? where : `${text}${hit.textTruncated ? ' ⋯' : ''}`;
+}
+
 /** 高亮段：text 内 0 起的 [start,end)。越界钳进可见文本（宿主折帽后的短行里，命中可能整段或
  *  半段落在可见窗外——⛔ 把 slice 的负数/越界语义当钳位用）。 */
 export function clampRange(col: number, len: number, textLen: number): [number, number] {

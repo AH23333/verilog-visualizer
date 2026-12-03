@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ba] — 2026-12-03
+
+- **c75 搜索命中悬停念正文**：命中行被侧栏截断时，hover 只给「第 n 行，第 c 列」——行号已在行首，坐标又占掉唯一的信息位。改为 hover 念整行正文；宿主折帽的长行补 `⋯` 说破；空行才退回坐标。
+- 验证（定向，⛔ 全量）：`searchHitTooltipR667ba` 3/3 绿，`tsc --noEmit` 0。桌面：首四条 title 分别为 `module counter (`、`endmodule`、`module example_counter4 (`、`endmodule`。
+- 字据：`.tmpbuild/r667ba-0-hit-tooltip.png`、`.tmpbuild/c75-progress.md`。
+
+---
+
 ## [R667az] — 2026-12-03
 
 - **c74 搜索结果文件短脸**：四份 `examples/example_counter4 (2..4).v` 的组头都被截成同一个 `examples/example_counter...`，读者分不出点哪份。改为只念基名（`example_counter4 (2).v`），完整相对路径进 `title`；侧栏 260px 下全部单行、0 溢出。

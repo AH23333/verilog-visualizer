@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { bridgeReadAnyText, bridgeSearchInProject, bridgeReplaceInProject, bridgeWriteTextFile, type SearchOptions, type SearchReceipt } from '../lib/host/desktop';
-import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, searchFileFace, type SearchHitDto } from './searchLogic';
+import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, replacePreviewOf, searchFileFace, searchHitTooltip, type SearchHitDto } from './searchLogic';
 import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, isBoundaryEngineMiss } from './searchReplace';
 import { imeComposing } from './keyboardGuards';
 
@@ -429,7 +429,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                       className="ide-search-hit"
                       data-workbench-search-hit={`${g.file}:${h.line}:${h.col}`}
                       onClick={() => { setHitCursor(optIndex); onOpenHit(g.file, h.line, h.col); }}
-                      title={t('第 {n} 行，第 {c} 列', { n: h.line, c: h.col })}>
+                      title={searchHitTooltip(h, t('第 {n} 行，第 {c} 列', { n: h.line, c: h.col }))}>
                       <span className="ide-search-lineno">{h.line}</span>
                       <span className="ide-search-text">
                         {splitHitText(h).map((seg, j) => (seg.mark ? <mark key={j}>{seg.text}</mark> : <span key={j}>{seg.text}</span>))}
