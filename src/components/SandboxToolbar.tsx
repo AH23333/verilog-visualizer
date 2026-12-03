@@ -105,6 +105,7 @@ function SandboxToolbar({
         <button
           onClick={handleReset}
           data-testid="sim-reset"
+          aria-label={t('复位仿真')}
           title={t('复位仿真')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -121,6 +122,7 @@ function SandboxToolbar({
             data-testid="sim-speed"
             type="range" min={SIM_SPEED_MIN_MS} max={SIM_SPEED_MAX_MS} step={SIM_SPEED_STEP_MS}
             value={SIM_SPEED_FLIP_MS - settings.simSpeedMs}
+            aria-valuetext={`${settings.simSpeedMs} ms`}
             onChange={(e) => settingsStore.setSandboxSettings({ simSpeedMs: SIM_SPEED_FLIP_MS - Number(e.target.value) })}
             style={{ width: 90, accentColor: 'var(--accent)', cursor: 'pointer' }}
           />
@@ -129,6 +131,7 @@ function SandboxToolbar({
         <button
           onClick={() => setWaveOpen(w => !w)}
           data-testid="wave-toggle"
+          aria-pressed={waveOpen}
           title={t('波形监视器：实时查看连线电平时序')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
@@ -139,9 +142,9 @@ function SandboxToolbar({
           }}
         ><AudioWaveform size={13} /> {t('波形')}</button>
       </div>
-      <button onClick={undo} disabled={!canUndo} title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 size={13} /></button>
-      <button onClick={redo} disabled={!canRedo} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 size={13} /></button>
-      <button onClick={() => rotateSelection(90)} disabled={!selCount} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw size={13} /></button>
+      <button onClick={undo} disabled={!canUndo} aria-label={t('撤销')} title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 size={13} /></button>
+      <button onClick={redo} disabled={!canRedo} aria-label={t('重做')} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 size={13} /></button>
+      <button onClick={() => rotateSelection(90)} disabled={!selCount} aria-label={t('旋转 90°')} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw size={13} /></button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       <button onClick={handleSave} disabled={!activeFile} data-testid="save-file" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save size={13} />{t('保存')}</button>
       {savingGate ? (
@@ -153,7 +156,7 @@ function SandboxToolbar({
             style={{ width: 110, flexShrink: 0, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
               color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 3 }} />
           <button onClick={handleSaveGate} data-testid="confirm-save-gate" title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>
-          <button onClick={() => { setSavingGate(false); setGateName(''); setGateError(null); }} title={t('取消')} style={sm}>×</button>
+          <button onClick={() => { setSavingGate(false); setGateName(''); setGateError(null); }} aria-label={t('取消保存自定义门')} title={t('取消')} style={sm}>×</button>
         </>
       ) : (
         <button onClick={() => setSavingGate(true)} disabled={!activeFile} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu size={13} />{t('自定义门')}</button>
@@ -174,6 +177,7 @@ function SandboxToolbar({
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 输入 / 输出统计与交互：与编译模式的「输入」面板同一颗组件（输出段只读） */}
       <button onClick={() => setIoOpen((v) => !v)} data-sandbox-io
+        aria-pressed={ioOpen}
         title={t('输入 / 输出面板：列出画布上全部输入（可点击切换）与输出（只读）')}
         style={ioOpen ? { ...sm, borderColor: 'var(--accent)', color: 'var(--accent)' } : sm}>
         <SlidersHorizontal size={13} />{t('输入 / 输出')}

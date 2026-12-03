@@ -74,6 +74,20 @@ describe('R502-C ③：沙盒滑条与单步钮同投影（旧形永不禁＝两
   });
 });
 
+describe('R667dv：沙盒工具条可读名与开关态', () => {
+  const st = readFile('src/components/SandboxToolbar.tsx');
+  it('纯图标钮有 aria-label（复位/撤销/重做/旋转/取消保存）', () => {
+    for (const label of ['复位仿真', '撤销', '重做', '旋转 90°', '取消保存自定义门']) {
+      expect(st, `${label} 可读名缺失`).toContain(`aria-label={t('${label}')}`);
+    }
+  });
+  it('波形/输入输出是开关钮，速度滑条读毫秒', () => {
+    expect(st).toContain('aria-pressed={waveOpen}');
+    expect(st).toContain('aria-pressed={ioOpen}');
+    expect(st).toContain('aria-valuetext={`${settings.simSpeedMs} ms`}');
+  });
+});
+
 describe('R502-C ④：默认值单源（CanvasApp 与 settingsStore 同吃一张表）', () => {
   it('CanvasApp DEFAULT_SPEED_MS ← simClock（旧形本地字面量 10）', () => {
     const ca = readFile('src/canvas/CanvasApp.tsx');
