@@ -98,6 +98,7 @@ function ApprovalAction({ button, disabled, onClick }: { button: ApprovalCardBut
 
 function ApprovalDiff({ diff }: { diff: DiffPreview }) {
   const [open, setOpen] = useState(false);
+  const bodyId = `approval-diff-${useId().replace(/:/g, '')}`;
   const lines = useMemo(() => diff.kind === 'diff' ? flatDiffLines(diff.old, diff.new) : [], [diff]);
   const clip = useMemo(() => clipFlatDiff(lines), [lines]);
   if (diff.kind !== 'diff') return null;
@@ -109,7 +110,7 @@ function ApprovalDiff({ diff }: { diff: DiffPreview }) {
       <div style={{ padding: '6px 10px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
         {t('改动预览（{add} 行新增、{del} 行删除）', { add, del })}
       </div>
-      <div style={{ maxHeight: open ? 360 : 220, overflow: 'auto', padding: '4px 0', color: 'var(--text)', font: 'var(--fs-sm)/1.5 ui-monospace,SFMono-Regular,Consolas,monospace' }}>
+      <div id={bodyId} style={{ maxHeight: open ? 360 : 220, overflow: 'auto', padding: '4px 0', color: 'var(--text)', font: 'var(--fs-sm)/1.5 ui-monospace,SFMono-Regular,Consolas,monospace' }}>
         {shown.map((line, index) => (
           <div key={index} style={{ padding: '0 10px', whiteSpace: 'pre', color: line.op === 'add' ? 'var(--success)' : line.op === 'del' ? 'var(--danger)' : 'var(--text)' }}>
             {line.op === 'add' ? '+ ' : line.op === 'del' ? '- ' : '  '}{line.text}
@@ -117,7 +118,7 @@ function ApprovalDiff({ diff }: { diff: DiffPreview }) {
         ))}
       </div>
       {clip && (
-        <button type="button" data-vv-approval-diff-more="1" aria-expanded={open} onClick={() => setOpen((value) => !value)} style={{ ...moreStyle, margin: '4px 10px 8px' }}>
+        <button type="button" data-vv-approval-diff-more="1" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen((value) => !value)} style={{ ...moreStyle, margin: '4px 10px 8px' }}>
           {open ? <ChevronUp aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
           {open ? t('（收起）') : t('…另有 {n} 行未显示——展开查看', { n: clip.hidden })}
         </button>
@@ -130,6 +131,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
   const [detailOpen, setDetailOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const titleId = `approval-title-${useId().replace(/:/g, '')}`;
+  const detailId = `${titleId}-detail`;
   const collapsed = collapseDetail(record.opts.detail, APPROVAL_DETAIL_CAP);
   const failed = record.phase === 'error';
   const busy = record.phase === 'replying';
@@ -159,9 +161,9 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
       ) : (
         <>
           <div style={detailStyle}>
-            {collapsed && !detailOpen ? `${collapsed.head}…` : record.opts.detail}
+            <span id={detailId}>{collapsed && !detailOpen ? `${collapsed.head}…` : record.opts.detail}</span>
             {collapsed && (
-              <button type="button" data-vv-approval-more="1" aria-expanded={detailOpen} onClick={() => setDetailOpen((value) => !value)} style={moreStyle}>
+              <button type="button" data-vv-approval-more="1" aria-expanded={detailOpen} aria-controls={detailId} onClick={() => setDetailOpen((value) => !value)} style={moreStyle}>
                 {detailOpen ? <ChevronUp aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
                 {detailOpen ? t('（收起）') : t('…另有 {n} 字未显示——点开看全', { n: collapsed.hidden })}
               </button>

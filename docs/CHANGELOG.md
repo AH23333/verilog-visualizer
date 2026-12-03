@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kw] — 2026-12-03
+
+- **审批卡折叠按钮广播管辖域**：改动预览与详情两颗展开钮只有 aria-expanded，没告诉读屏展开的是哪块。给预览体与详情文本补稳定 id（useId），两颗钮补 aria-controls。新增 approvalExpandedControlsR667kw。
+
+---
+
 ## [R667kv] — 2026-12-03
 
 - **lucide 图标全仓收口**：审批收件箱与快速选择层最后 4 颗 lucide 图标补 aria-hidden，并仿 codicon 模式新增 lucideSweepR667kv：任何从 lucide-react 引入的图标实例漏标即红。全仓现有候选清零。
