@@ -521,7 +521,7 @@ function ContextToggle() {
         borderRadius: 4,
       }}
     >
-      <span className={`codicon ${on ? 'codicon-check' : 'codicon-circle-slash'}`} style={{ fontSize: 12 }} />
+      <span className={`codicon ${on ? 'codicon-check' : 'codicon-circle-slash'}`} style={{ fontSize: 12 }} aria-hidden="true" />
       {t('上下文')}
     </button>
   );
@@ -701,7 +701,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           onClick={() => onConfigOpenChange(!configOpen)}
           style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
         >
-          <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} />
+          <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
           {t('API 配置')}
         </button>
         <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-chrome-muted)' }}>
@@ -775,7 +775,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       )}
       {pending > 0 && (
         <div data-workbench-ai-approvals style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>
-          <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} />
+          <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
           {t('{n} 项待你审批——请在当前会话内处理。', { n: pending })}
         </div>
       )}
@@ -1336,7 +1336,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           disabled={noHost || !canSend}
           style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)' }}
         >
-          <span className="codicon codicon-send" style={{ fontSize: 13 }} />
+          <span className="codicon codicon-send" style={{ fontSize: 13 }} aria-hidden="true" />
           {t('发送')}
         </ComposerPrimitive.Send>
         <AuiIf condition={(s) => {
@@ -1348,7 +1348,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
             title={t('停止')}
             style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontSize: 12.5, background: 'transparent', color: 'var(--ide-chrome-fg)' }}
           >
-            <span className="codicon codicon-debug-stop" style={{ fontSize: 13 }} />
+            <span className="codicon codicon-debug-stop" style={{ fontSize: 13 }} aria-hidden="true" />
             {t('停止')}
           </ComposerPrimitive.Cancel>
         </AuiIf>
@@ -1995,7 +1995,7 @@ export default function AIPanel() {
       >
         {/* 用户反馈⑥：面板头——VS Code 面板标题脸（sparkle＋标题），原裸摆无题头退役。 */}
         <div data-workbench-ai-header className="ide-ai-header" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: vfit.headerPadding }}>
-          <span data-workbench-ai-header-mark="" className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} />
+          <span data-workbench-ai-header-mark="" className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} aria-hidden="true" />
           <span data-workbench-ai-header-title="" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
           <AiThreadSwitcher
             list={threadList}
@@ -2035,7 +2035,7 @@ export default function AIPanel() {
               {/* R667x：抬头已有「AI 助手」，输入框已有「问点什么…」；空态只留 sparkle，
                   不再在面板中心重复标题与占位句。 */}
               <div data-workbench-ai-empty style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '24px 16px', textAlign: 'center' }}>
-                <span className="codicon codicon-sparkle" style={{ fontSize: 22, color: 'var(--ide-accent)' }} />
+                <span className="codicon codicon-sparkle" style={{ fontSize: 22, color: 'var(--ide-accent)' }} aria-hidden="true" />
               </div>
             </ThreadPrimitive.Empty>
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
@@ -2075,7 +2075,7 @@ export default function AIPanel() {
           style={{ padding: 'var(--ai-aux-pad, 7px 12px)', marginTop: 'var(--ai-aux-mt, 12px)' }}
           title={t('画布上的对话与本面板共用同一个 AI 服务')}
           onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>
-          <span className="codicon codicon-link" />{t('打开空白画布')}
+          <span className="codicon codicon-link" aria-hidden="true" />{t('打开空白画布')}
         </button>
       </div>
     </AssistantRuntimeProvider>
