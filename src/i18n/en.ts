@@ -725,6 +725,7 @@ export const EN: Record<string, string> = {
   '搜索会话标题或消息': 'Search titles or messages',
   '没有匹配的会话': 'No matching conversations',
   '正在搜索会话…': 'Searching conversations…',
+  '搜索会话失败，请重试。': 'Conversation search failed. Try again.',
   '重命名会话': 'Rename conversation',
   '会话重命名失败：工程根尚未就绪。': 'Could not rename the conversation: the project root is not ready.',
   '会话已重命名为 {title}。': 'Renamed to {title}.',

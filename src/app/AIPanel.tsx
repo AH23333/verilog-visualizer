@@ -1387,6 +1387,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AiThreadList['threads']>(list.threads);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [draft, setDraft] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1456,10 +1457,18 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
     const seq = ++searchSeq.current;
     setQuery(value);
     setSearching(true);
-    const found = await onSearch(value);
-    if (seq !== searchSeq.current) return;
-    setResults(found.threads);
-    setSearching(false);
+    setSearchError(false);
+    try {
+      const found = await onSearch(value);
+      if (seq !== searchSeq.current) return;
+      setResults(found.threads);
+    } catch {
+      if (seq !== searchSeq.current) return;
+      setResults([]);
+      setSearchError(true);
+    } finally {
+      if (seq === searchSeq.current) setSearching(false);
+    }
   };
   const openSearch = (trigger: HTMLButtonElement) => {
     if (panel === 'search') { closePanel(); return; }
@@ -1467,6 +1476,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
     setQuery('');
     setResults(list.threads);
     setSearching(false);
+    setSearchError(false);
     openPanel('search', trigger);
   };
   const openRename = (trigger: HTMLButtonElement) => {
@@ -1659,6 +1669,11 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               {t('正在搜索会话…')}
             </div>
           )}
+          {searchError && (
+            <div data-workbench-ai-thread-search-error="" role="alert" style={{ flex: 'none', padding: '0 9px 6px', color: 'var(--ide-error)', fontSize: 11 }}>
+              {t('搜索会话失败，请重试。')}
+            </div>
+          )}
           <div data-workbench-ai-thread-results="" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 5px 5px' }}>
             {results.map((meta) => (
               <button
@@ -1676,7 +1691,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{meta.title || (meta.id === 'default' ? t('默认会话') : t('新会话'))}</span>
               </button>
             ))}
-            {!searching && results.length === 0 && (
+            {!searching && !searchError && results.length === 0 && (
               <div data-workbench-ai-thread-search-empty="" style={{ padding: '10px 7px', color: 'var(--ide-chrome-muted)', fontSize: 11.5 }}>{t('没有匹配的会话')}</div>
             )}
           </div>
