@@ -140,7 +140,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                     title={t('复制命令 ID（{id}）', { id: r.id })}
                     aria-label={t('复制命令 ID（{id}）', { id: r.id })}
                     onClick={() => { void copyText(r.id).catch((e) => showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(e) }), { severity: 'error' })); }}>
-                    <span className="codicon codicon-copy" />
+                    <span className="codicon codicon-copy" aria-hidden="true" />
                   </button>
                 </td>
                 <td className="ide-kb-col-keys">
@@ -161,12 +161,12 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                       title={t('改绑键位')}
                       aria-label={t('改绑键位：{title}', { title: r.title })}
                       onClick={() => { setCaptureFor(captureFor === r.id ? null : r.id); setCaptureErr(null); }}>
-                      <span className="codicon codicon-edit" />
+                      <span className="codicon codicon-edit" aria-hidden="true" />
                     </button>
                   ) : (
-                    <span className="ide-kb-lock" data-workbench-keybindings-lock
-                      title={t('Monaco 内建绑定，不可改')}>
-                      <span className="codicon codicon-lock" />
+                    <span className="ide-kb-lock" data-workbench-keybindings-lock role="img"
+                      title={t('Monaco 内建绑定，不可改')} aria-label={t('Monaco 内建绑定，不可改')}>
+                      <span className="codicon codicon-lock" aria-hidden="true" />
                     </span>
                   )}
                   {/* B63：恢复默认（覆盖行才画——⛔ 给默认行摆没效果的钮）。 */}
@@ -175,7 +175,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                       title={t('恢复默认键位')}
                       aria-label={t('恢复默认键位：{title}', { title: r.title })}
                       onClick={() => { clearKeybindingOverride(r.id); if (captureFor === r.id) setCaptureFor(null); bump(); }}>
-                      <span className="codicon codicon-discard" />
+                      <span className="codicon codicon-discard" aria-hidden="true" />
                     </button>
                   )}
                 </td>
