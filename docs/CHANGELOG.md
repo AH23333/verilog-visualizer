@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ky] — 2026-12-03
+
+- **终端方向键不顺手重开墓碑**：终端 tab 条方向键/Home/End 在搬完焦点后对目标无条件 respawnGhost 或 switchTo——箭头扫过一条已退出会话的墓碑就开出一个新 shell。改为方向键只切活会话，墓碑留给 Enter/Space/点击显式重开。新增 terminalGhostArrowR667ky。
+
+---
+
 ## [R667kx] — 2026-12-03
 
 - **终端会话关闭钮随活动页走**：终端 tab 条已做 roving tabIndex，但每条会话里的关闭钮仍全量可 Tab：非活动会话的 × 也占停靠位，键盘序列与「只有活动页在序」相悖。关闭钮改为仅活动会话 tabIndex=0，其余 -1。新增 terminalTabCloseRovingR667kx。

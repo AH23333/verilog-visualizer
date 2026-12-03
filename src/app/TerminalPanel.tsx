@@ -526,7 +526,9 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
                   const nodes = e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[data-workbench-term-tab]');
                   nodes?.[next]?.focus();
                   const target = tabs[next];
-                  if (target.ghost) void respawnGhost(target.id); else void switchTo(target.id);
+                  // 方向键只搬焦点：墓碑（ghost）是「点击/Enter 才重开」的动作项，
+                  // ⛔ 路过就 respawn——旧形 ArrowRight 扫过一条墓碑会顺手开一个新 shell。
+                  if (target && !target.ghost) void switchTo(target.id);
                 }}
                 title={m.ghost ? t('上次的会话（点击重开新 shell）') : m.exited ? t('{title}（已退出）', { title: face }) : (face !== m.title ? `${face}｜${m.title}` : face)}>
                 {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" aria-hidden="true" />}
