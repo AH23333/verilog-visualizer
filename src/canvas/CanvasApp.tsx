@@ -861,7 +861,6 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           ) : !compiling && <p style={{ color: 'var(--text-secondary)' }}>{t('没有编译问题。')}</p>}
           <details data-compile-log>
             <summary className="py-2 cursor-pointer">{t('编译日志')}</summary>
-            {restored && <p className="m-0 py-2" style={{ color: 'var(--text-secondary)' }}>{t('上次会话的编译留档（非本轮编译）')}</p>}
             <pre className="m-0" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text' }}>{yosysLog}</pre>
           </details>
         </div>
