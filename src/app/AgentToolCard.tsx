@@ -114,6 +114,7 @@ export function AgentToolCard({
   // 写文件卡挂着扳手图标，和「执行命令」的终端图标不是同一族。文件族统一走文件图标；
   // isEdit 仍只留给真正的 diff 编辑语义，⛔ 连带改 resultDetail 的取值口径。
   const isFileTool = isEdit
+    || toolName === 'edit' || toolName === 'write'
     || toolName === 'write_file' || toolName === 'fs.writeTextFile' || toolName === 'fs.appendTextFile'
     || toolName === 'fs.createFile' || toolName === 'fs.createFolder' || toolName === 'fs.delete'
     || toolName === 'fs.rename' || toolName === 'fs.move'

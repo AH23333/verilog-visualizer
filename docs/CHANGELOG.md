@@ -11,6 +11,7 @@
 
 - **c104 写文件卡图标：说「写入文件」却挂工具扳手**：c95 把 `write_file`／`fs.writeTextFile`／`fs.appendTextFile` 等映射成人话，但 `AgentToolCard` 的文件图标判据仍只认 `file_edit`——写文件卡显示「写入文件」＋扳手图标，与「执行命令」的终端图标不是同一族。新增 `isFileTool` 覆盖写/读文件族，统一 `codicon-file-code`；`isEdit` 仍只保留真正的 diff 编辑语义，不改 `resultDetail` 取值口径。
 - 新增写文件/读文件族逐个卡面的图标钉：必须有 `codicon-file-code`、不得再有 `codicon-tools`。
+- 同族补洞：`toolLabel` 早已把 `edit`／`write` 也念成「编辑文件」，图标判据一并纳入，免得同名人话仍挂扳手。
 - 验证（定向，⛔ 全量）：`agentMessageFlow` 32/32、`ideShell` 146/146＝178 tests 全绿，`tsc --noEmit` 0。当前 Vite dev server 卡死、面板未开，未真窗复拍。
 - 字据：`.tmpbuild/c104-progress.md`。
 
