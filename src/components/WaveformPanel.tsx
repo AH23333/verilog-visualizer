@@ -176,7 +176,7 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
             data-testid="wave-export-png" title={t('导出波形图像（PNG・现屏）')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-sm)]"
             style={{ background: 'transparent', color: 'var(--text-muted)' }}>{t('PNG')}</button>
-          <button onClick={onClose} data-testid="wave-close" title={t('关闭波形图')}
+          <button onClick={onClose} data-testid="wave-close" title={t('关闭波形图')} aria-label={t('关闭波形图')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-md)]"
             style={{ background: 'transparent', color: 'var(--text-muted)' }}><X size={14} /></button>
         </span>
