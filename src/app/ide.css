@@ -1125,6 +1125,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   font-family: inherit; font-size: 13px; text-align: left;
 }
 .ide-outline-row:hover { background: var(--ide-list-hover); }
+.ide-outline-row:focus { outline: 1px solid var(--ide-accent); outline-offset: -1px; }
 .ide-outline-row-active, .ide-outline-row-active:hover { background: var(--ide-list-active); }
 .ide-outline-row .codicon { flex: none; font-size: 14px; color: var(--ide-chrome-muted); }
 .ide-outline-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

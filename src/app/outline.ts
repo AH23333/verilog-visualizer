@@ -74,6 +74,18 @@ export function activeSymbolIndex(rows: readonly OutlineRow[], line: number): nu
   return idx;
 }
 
+/** R667r：大纲行 Roving 落点（-1＝这颗键不归我；↑/↓ 夹在两端，Home/End 直取）。
+ *  列表只占一个 Tab 停靠点——旧形每行独立 0＝Tab 穿过全部符号。 */
+export function outlineStep(count: number, current: number, key: string): number {
+  if (count <= 0) return -1;
+  const cur = Math.max(0, Math.min(count - 1, current));
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  if (key === 'ArrowUp') return Math.max(0, cur - 1);
+  if (key === 'ArrowDown') return Math.min(count - 1, cur + 1);
+  return -1;
+}
+
 /* ── B36：大纲排序开关（VS Code Outline 的 Sort By: Position/Name 最小面） ── */
 
 /** 排序模态（'position'＝声明序〔缺省〕／'name'＝名称字母序）。 */

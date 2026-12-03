@@ -8,13 +8,13 @@
  * 三态诚实脸：没开源码格／文件不在 Verilog 域（json/md…）／域内但零模块——各说各的实话。
  * 当前模块高亮＝光标行落在哪颗模块的声明行之后（VS Code outline 的跟随高亮最小面）。
  */
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import {
-  currentFocusDocument, currentFocusCursor, revealInFocus, subscribeFocus,
+  currentFocusDocument, currentFocusCursor, revealInFocus, subscribeFocus, focusActiveEditor,
 } from './workbenchFocus';
-import { outlineRowsMemo, activeSymbolIndex, sortOutlineRows, readOutlineSort, writeOutlineSort, readOutlineFollow, writeOutlineFollow, type OutlineSort } from './outline';
+import { outlineRowsMemo, activeSymbolIndex, outlineStep, sortOutlineRows, readOutlineSort, writeOutlineSort, readOutlineFollow, writeOutlineFollow, type OutlineSort } from './outline';
 
 export default function OutlineView() {
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -37,6 +37,12 @@ export default function OutlineView() {
   const [sortMode, setSortMode] = useState<OutlineSort>(() => readOutlineSort());
   // B50：跟随高亮换颗＝自动滚入视野（block:'nearest'——在屏内⛔ 硬拽滚动条）。
   const listRef = useRef<HTMLOListElement | null>(null);
+  // R667r：整张大纲只占一个 Tab 停靠点（roving；↑/↓/Home/End 在行间走）。
+  const [tabStop, setTabStop] = useState(0);
+  const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  useEffect(() => {
+    setTabStop((prev) => (prev >= rows.length ? Math.max(0, rows.length - 1) : prev));
+  }, [rows.length]);
   useEffect(() => {
     if (!activeRow) return;
     listRef.current?.querySelector('.ide-outline-row-active')?.scrollIntoView({ block: 'nearest' });
@@ -60,6 +66,20 @@ export default function OutlineView() {
     setFollow(!follow);
     writeOutlineFollow(!follow);
   };
+  /** R667r：行间键盘走位；Esc 把焦点还给编辑器（VS Code 列表退路）。 */
+  const onRowKey = (e: ReactKeyboardEvent<HTMLButtonElement>, i: number): void => {
+    const next = outlineStep(shown.length, i, e.key);
+    if (next >= 0) {
+      e.preventDefault();
+      setTabStop(next);
+      rowRefs.current[next]?.focus();
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      focusActiveEditor();
+    }
+  };
   return (
     <div className="ide-outline-wrap" data-workbench-outline-wrap>
       <div className="ide-outline-bar">
@@ -82,10 +102,14 @@ export default function OutlineView() {
         </button>
       </div>
       <ol className="ide-outline" data-workbench-outline ref={listRef}>
-        {shown.map((r) => (
+        {shown.map((r, i) => (
           <li key={`${r.name}:${r.line}`}>
             <button type="button" className={'ide-outline-row' + (r === activeRow ? ' ide-outline-row-active' : '')}
               data-workbench-outline-row
+              ref={(el) => { rowRefs.current[i] = el; }}
+              tabIndex={i === tabStop ? 0 : -1}
+              onFocus={() => setTabStop(i)}
+              onKeyDown={(e) => onRowKey(e, i)}
               title={t('第 {line} 行', { line: r.line })}
               onClick={() => { revealInFocus(r.line); }}>
               {/* B48：族图标（function/task 扩族后不再全员 module 脸）。 */}

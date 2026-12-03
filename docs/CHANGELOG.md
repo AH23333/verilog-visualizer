@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667r] — 2026-12-03
+
+- **c40 大纲行 Roving tabindex：一张清单只占一个 Tab 停靠点**：
+  - **定罪**：`OutlineView` 每行 button 都用缺省 `tabIndex=0`，Tab 要穿过全部符号；行间按 ↑/↓ 无反应。VS Code 大纲是单一 Tab 停靠点＋方向键走位。
+  - **修形**：`outline.ts` 新增纯函数 `outlineStep(count, current, key)`（↑/↓ 两端夹住，Home/End 直取）；`OutlineView` 加 `tabStop`＋行 refs，↑/↓/Home/End 换焦、Esc 回编辑器；`.ide-outline-row:focus` 补 accent 描边（⛔ 覆盖活动行底色）。
+- 验证（定向，⛔ 全量）：新册 `outlineKeyboardR667r` 4/4＋`outline`/`a11yKeyboard` 共 **3 册 40/40** 绿，`tsc --noEmit` 0。桌面真臂：`c40-outline.v`（alpha/beta/gamma）大纲首行 `tabIndex=[0,-1,-1]`→↓ 后 `beta` 为唯一 `0` 且拿焦；回车后光标由行 1 跳到行 5、焦点回 `DIV.native-edit-context`；关档回「欢迎＋AI 面板」，砂样已删。
+- 字据：`.tmpbuild/{r667r-0-roving,r667r-1-enter,r667r-2-restored}.png`、`.tmpbuild/c40-progress.md`。
+
+---
+
 ## [R667q] — 2026-12-03
 
 - **c39 面包屑目录段快选预选当前子目录**：
