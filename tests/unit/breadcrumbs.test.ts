@@ -34,7 +34,7 @@ describe('B6b ②：接线源码钉', () => {
     expect(bc, '连击只发一枪（busy 闸⛔ 叠两张快选）').toContain('if (busy) return;');
   });
   it('诚实三面：读不出 toast・空目录明说・帽咬着 placeHolder 说破（⛔ 静默）', () => {
-    expect(bc, '读不出＝warn toast').toContain("showNotice(t('没能列出这层目录：') + why(e), { severity: 'warn' });");
+    expect(bc, '读不出＝warn toast').toContain("showNotice(t('没能列出这层目录：{msg}', { msg: errorText(e) }), { severity: 'warn' });");
     expect(bc, '空目录＝明说').toContain("showNotice(t('（空目录）'));");
     expect(bc, '帽咬着＝placeHolder 说破').toContain("t('这层还有更多（已达读取上限）——输入可过滤')");
   });

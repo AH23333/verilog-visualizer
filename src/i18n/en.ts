@@ -1298,7 +1298,7 @@ export const EN: Record<string, string> = {
   '工程根': 'Project root',
   '文件夹': 'Folder',
   '（空目录）': '(empty folder)',
-  '没能列出这层目录：': 'Could not list this folder: ',
+  '没能列出这层目录：{msg}': 'Could not list this folder: {msg}',
   '这层还有更多（已达读取上限）——输入可过滤': 'More items below (read limit reached) — type to filter',
 
   // ===== UI 拉齐批 B7a：通知中心（铃铛＋历史面板） =====

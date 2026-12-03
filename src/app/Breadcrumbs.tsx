@@ -18,9 +18,7 @@ import { isDocRel } from './dragOpen';
 import { focusActiveEditor } from './workbenchFocus';
 // B19：符号段的行形（⛔ 反向 import outline 全量——消费面只要行形）。
 import type { OutlineRow } from './outline';
-
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（ExplorerOps why 同款主人——裁 160）。 */
-const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
+import { errorText } from './errorText';
 
 /** 路径分段（'a/b/c.v' → ['a','b','c.v']——空段滤掉）。 */
 export const segmentsOf = (path: string): string[] => path.split('/').filter(Boolean);
@@ -140,7 +138,7 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
         return;
       }
     } catch (e) {
-      showNotice(t('没能列出这层目录：') + why(e), { severity: 'warn' });
+      showNotice(t('没能列出这层目录：{msg}', { msg: errorText(e) }), { severity: 'warn' });
     } finally {
       setBusy(false);
     }
