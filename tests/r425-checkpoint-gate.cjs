@@ -191,14 +191,14 @@ async function runRound(page, text) {
     await page.click('[data-vv-cp-rewind="3:session"]');
     await page.waitForFunction(() => window.__vvHost.hist.invokes.filter((i) => i.cmd === 'agent_oc_rewind').length >= 5, { timeout: 6000 }).catch(() => { });
     await page.evaluate(() => window.__vvHost.pushAgentEvent({ sessionId: '', type: 'rewound', cpId: 3, userOrdinal: 3 }));
-    await page.waitForFunction(() => (document.querySelector('[data-vv-cp-note]')?.textContent || '').includes('历史未截断'), { timeout: 6000 }).catch(() => { });
+    await page.waitForFunction(() => (document.querySelector('[data-vv-cp-note]')?.textContent || '').includes('历史没有改动'), { timeout: 6000 }).catch(() => { });
     const s5b = await page.evaluate(() => ({
       note: document.querySelector('[data-vv-cp-note]')?.textContent || '',
       busyGone: document.querySelector('[data-vv-cp-rewind="3:session"]')?.disabled === false,
       stillKept: [...document.querySelectorAll('[data-workbench-ai-user-message]')].some((x) => (x.textContent || '').includes('第一轮问题')),
     }));
-    if (s5b.note.startsWith('⚠') && s5b.note.includes('历史未截断') && s5b.busyGone && s5b.stillKept) {
-      ok('[5b] 屏幕序号对不上⇒⚠ 明说历史未截断（不伪造成功）');
+    if (s5b.note.startsWith('⚠') && s5b.note.includes('历史没有改动') && s5b.busyGone && s5b.stillKept) {
+      ok('[5b] 屏幕序号对不上⇒⚠ 明说历史没有改动（不伪造成功）');
     } else bad('[5b] 序号漂移假成功面', JSON.stringify(s5b).slice(0, 240));
 
     // ── [6] 卫生格 ─────────────────────────────────────────────────────────

@@ -912,19 +912,19 @@ function useMessageBranch(
   const finishBranch = useCallback(async (request: PendingBranch, newOcSessionId: string) => {
     try {
       if (aiThreadStorage.scopeId !== request.localThreadId || runtime.thread.getState().isRunning) {
-        throw new Error(t('会话已变化或已有任务在跑，未截断当前历史。'));
+        throw new Error(t('会话已变化或已有任务在运行，当前历史没有改动。'));
       }
       const repo = runtime.thread.export();
       const out = truncateAtUserOrdinal(repo, request.userOrdinal);
       const source = repo.messages.find((it) => it.message.id === request.messageId)?.message;
       if (!out.cut || !source || source.role !== 'user') {
-        throw new Error(t('当前会话已找不到目标用户消息，未截断历史。'));
+        throw new Error(t('当前会话已找不到目标用户消息，历史没有改动。'));
       }
       const appendMessage = branchAppendMessage(source, request.text, out.repo.headId ?? null);
       // 截枝后的仓与新绑定同笔落盘；避免中途崩溃留下「短历史＋旧模型会话」。
       const bound = await aiThreadStorage.bindOcSession(request.localThreadId, request.binding, newOcSessionId, out.repo);
       if (!bound || aiThreadStorage.scopeId !== request.localThreadId) {
-        throw new Error(t('模型会话绑定已变化，未截断当前历史。'));
+        throw new Error(t('模型对应的会话已变化，当前历史没有改动。'));
       }
       runtime.thread.import(out.repo);
       await aiThreadStorage.saveNow(out.repo);
@@ -999,7 +999,7 @@ function useMessageBranch(
     let request: PendingBranch | null = null;
     let timedOut = false;
     const warningTimer = setTimeout(() => {
-      if (request && pendingRef.current === request) holdNote(`⚠ ${t('会话分支 15 秒还没完成——仍在等待，当前历史不会提前截断。')}`);
+      if (request && pendingRef.current === request) holdNote(`⚠ ${t('会话分支 15 秒还没完成——仍在等待，当前历史不会提前改动。')}`);
     }, 15000);
     const timeoutTimer = setTimeout(() => {
       if (request?.settled) return;
@@ -1011,7 +1011,7 @@ function useMessageBranch(
       }
       clearTimeout(warningTimer);
       setBusy(false);
-      holdNote(`⚠ ${t('会话分支 30 秒还没完成——已停止等待，可重试；当前历史未截断。')}`);
+      holdNote(`⚠ ${t('会话分支 30 秒还没完成——已停止等待，可重试；当前历史没有改动。')}`);
     }, 30000);
     branchTimersRef.current = { warning: warningTimer, timeout: timeoutTimer };
     void (async () => {
@@ -1025,7 +1025,7 @@ function useMessageBranch(
         const st = await bridgeStatus();
         if (timedOut) return;
         if (aiThreadStorage.scopeId !== localThreadId || runtime.thread.getState().isRunning) {
-          throw new Error(t('会话已变化或已有任务在跑，未截断当前历史。'));
+          throw new Error(t('会话已变化或已有任务在运行，当前历史没有改动。'));
         }
         request = {
           sessionId: branchRequestId(), localThreadId, ocSessionId: binding.ocSessionId,

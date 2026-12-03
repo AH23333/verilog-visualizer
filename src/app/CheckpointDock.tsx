@@ -122,7 +122,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         if (e.codeError) {
           holdNote(`⚠ ${t('会话已回退，但代码文件没恢复：{msg}', { msg: e.codeError.slice(0, 200) })}`);
         } else if (!screenCut) {
-          holdNote(`⚠ ${t('服务端会话已回退，但本地会话找不到第 {n} 条用户消息，历史未截断；代码文件已按返回结果处理。', { n: e.userOrdinal ?? 0 })}`);
+          holdNote(`⚠ ${t('服务端会话已回退，但本地会话找不到第 {n} 条用户消息，历史没有改动；代码文件已按返回结果处理。', { n: e.userOrdinal ?? 0 })}`);
         } else if (e.code) {
           flashNote(t('已回滚到第 {id} 号检查点：会话退到第 {n} 条消息前；代码盖回 {r} 颗档、摘掉 {m} 颗新建档。', {
             id: p.id, n: e.userOrdinal ?? 0, r: e.code.restored, m: e.code.removed,
