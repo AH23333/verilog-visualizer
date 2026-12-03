@@ -293,7 +293,7 @@ export function installApprovalDock(): void {
     presentApprovalCard({
       id: e.approvalId,
       tool: e.tool ?? '',
-      title: t('⚠ agent 请求执行：{tool}', { tool: e.tool ?? '' }),
+      title: t('⚠ AI 请求执行：{tool}', { tool: e.tool ?? '' }),
       // 事实（宿主递）→ 句子（这张卡的 t()）：R224 之前这一行念的是宿主拼好的整句中文，
       // 切语言也不翻译，也正是 #143 剩下的那半颗。顺序＝人点头前要读到的四件事：谁在请求（本机信任域②）
       // → 为什么这一枪要人点头（工程外行）→ 降级警示 → 它要对什么动手（事实行）→ 没给 diff 预览的诚实注。
@@ -351,7 +351,7 @@ export function installOcApprovalDock(): void {
     presentApprovalCard({
       id: cardId,
       tool: e.tool ?? 'tool',
-      title: t('⚠ agent 请求执行：{tool}', { tool: e.tool ?? 'tool' }),
+      title: t('⚠ AI 请求执行：{tool}', { tool: e.tool ?? 'tool' }),
       // edit/write 折得出事实（目标/字节/盖档）⇒ 事实句；bash 折成 exec 命令句；折不出＝「没交代细节」
       // 那句归位＋title 原句（opencode 给的人话）——⛔ 拿占位句冒充详情（facts 折形纪律：没有就是没有）。
       detail: [rendered === t('（这颗工具没交代细节）') ? '' : rendered, e.title ?? ''].filter(Boolean).join('\n'),

@@ -1061,7 +1061,7 @@ export const EN: Record<string, string> = {
   // R224 更正（#143 下半＋#162）：这里原写"`ev.detail` 是宿主递来的人话＝数据照放，Rust 侧 detail()
   // 那一族另立"——那句已随实现过期：桥上不再递句子，改递**事实**（`shared/approvalFacts.ts`），
   // 下面这五行就是卡自己念句子的地方（两壳同词，桌面从此切英文也翻译，且 `overwrite` 那颗不再缺席）。
-  '⚠ agent 请求执行：{tool}': '⚠ Agent requests to run: {tool}',
+  '⚠ AI 请求执行：{tool}': '⚠ AI wants to run: {tool}',
   '（这颗工具没交代细节）': '(no details given for this tool)',
   '写入 {target}（{bytes} 字节）；这次带了 overwrite＝目标已在盘上会被盖掉': 'Writing {target} ({bytes} bytes); this call carries overwrite, so an existing file gets replaced',
   '写入 {target}（{bytes} 字节）；这次没带 overwrite——目标已在盘上照样盖掉（覆写前自动留版，可回退）': 'Writing {target} ({bytes} bytes); overwrite is not set, but an existing file still gets replaced (a snapshot is taken first, so it can be rolled back)',

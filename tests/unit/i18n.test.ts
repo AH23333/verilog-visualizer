@@ -406,7 +406,7 @@ describe('R206／#143＋R224 下半：会话内审批卡的可见文案全过 t(
     // 旧锚（`mk(t('拒绝'), false, false)` 那两颗字面）随实现退役，⛔ 保留＝旧断言假绿。
     // §2.3 第二梯队迁移：choices 在场＝工程外三选一卡（session/permanent/deny 三钮）＋工程外行（两颗 t() 键）——
     // 同一颗 op 同一张卡的 verdict 域扩展（⛔ 第三套审批），尺的本意照钉。
-    expect(src).toContain("t('⚠ agent 请求执行：{tool}', { tool: e.tool ?? '' })");
+    expect(src).toContain("t('⚠ AI 请求执行：{tool}', { tool: e.tool ?? '' })");
     expect(src).toContain("facts.kind === 'none' ? '' : renderApprovalFacts(facts, t)");
     expect(src).toContain("{ value: 'deny', label: t('拒绝') }");
     expect(src).toContain("{ value: 'allow', label: t('允许'), primary: true }");
@@ -418,7 +418,7 @@ describe('R206／#143＋R224 下半：会话内审批卡的可见文案全过 t(
     // 这两颗一起红＝落位与翻译同批才许动。
     expect(src).toContain("{ value: 'session', label: t('本会话允许'), primary: true }");
     expect(src).toContain("{ value: 'permanent', label: t('永久允许') }");
-    for (const k of ['⚠ agent 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '本会话允许', '永久允许', '请求方进程：{face}', '目标在工程外（逃生舱，缺省每次询问）：{path}', '目标在工程外（逃生舱）：{path}', '快照不可用：{why}——删这颗没有回退网兜底', '等待审批：{title}']) {
+    for (const k of ['⚠ AI 请求执行：{tool}', '（这颗工具没交代细节）', '拒绝', '允许', '仅这次', '本会话不再问', '本会话允许', '永久允许', '请求方进程：{face}', '目标在工程外（逃生舱，缺省每次询问）：{path}', '目标在工程外（逃生舱）：{path}', '快照不可用：{why}——删这颗没有回退网兜底', '等待审批：{title}']) {
       expect(WEB_EN[k], `WEB_EN 缺键：${k}`).toBeTruthy();
       expect(CJK.test(WEB_EN[k] ?? ''), `WEB_EN 译文含 CJK：${k}`).toBe(false);
     }
