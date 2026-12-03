@@ -22,6 +22,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
+import { errorText } from './errorText';
 import { reviewIo, type ReviewIo } from './reviewIo';
 import { hunksOf, revertHunks, revertAll, assertLiveMatches, reviewShape, type ReviewHunk } from './diffReview';
 
@@ -105,7 +106,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
       setNote('');
       after();
     } catch (err) {
-      setNote(t('写回失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 200) }));
+      setNote(t('写回失败：{msg}', { msg: errorText(err, 200) }));
     } finally {
       setBusy(false);
     }
@@ -137,7 +138,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
       setNote('');
       setDiscarded(new Set(hunks.map((h) => h.index)));
     } catch (err) {
-      setNote(t('删档失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 200) }));
+      setNote(t('删档失败：{msg}', { msg: errorText(err, 200) }));
     } finally {
       setBusy(false);
     }

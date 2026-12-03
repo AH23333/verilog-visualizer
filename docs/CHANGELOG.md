@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ex] — 2026-12-03
+
+- **diff 审阅卡写回/删档失败统一 errorText**：DiffReviewCard 两处失败仍手写 String(message).slice(200)；改走共享 errorText(err, 200)，压行、空错兜底与截断一处主人。新增 diffReviewErrorTextR667ex。
+
+---
+
 ## [R667ew] — 2026-12-03
 
 - **四颗弹窗打开即聚焦面板**：位宽、换绑、快照、沙盒文件绑定四颗弹窗此前只把焦点留在原处，屏读不进入对话框；面板补 panelRef、tabIndex=-1 与挂载聚焦，打开即读标题与内容。新增 dialogInitialFocusR667ew 逐颗钉住。
