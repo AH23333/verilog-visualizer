@@ -57,7 +57,7 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
         <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginBottom: 14,
           background: 'var(--surface-hover)', borderRadius: 6, padding: '6px 10px' }}>
           {t('结果：{n} 组 × {gw} 位 = {total} 位', { n, gw: groupWidth, total: n * groupWidth })}
-          <span style={{ opacity: .8 }}>（端口 {mode === t('分线器') ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out`}）</span>
+          <span style={{ opacity: .8 }}>{t('（端口 {ports}）', { ports: mode === t('分线器') ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out` })}</span>
         </div>
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
