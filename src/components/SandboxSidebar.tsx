@@ -380,6 +380,7 @@ function SandboxSidebar({
                 <div key={i} onClick={() => { setSelectionRef.current?.([iss.linkId]); focusCell(iss.linkId); }}
                   role="button"
                   tabIndex={0}
+                  aria-label={t('定位非法连线：{msg}', { msg: iss.msg })}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();

@@ -633,6 +633,7 @@ export const EN: Record<string, string> = {
   '把当前电路保存为部件后可复用；「复制到沙盒」的子部件也在此列出，均可打开编辑': 'Save the current circuit as a part to reuse it; sub-parts brought in by "Copy to sandbox" are listed here too, all openable for editing',
   '⚠ {count} 处非法连接': '⚠ {count} illegal connection(s)',
   '点击定位该连线': 'Click to locate this wire',
+  '定位非法连线：{msg}': 'Locate the illegal wire: {msg}',
   '定位「{name}」': 'Locate "{name}"',
   '操作提示': 'Hints',
   '拖端口连线：靠近端口自动吸附，不必精准对准': 'Drag from a port to wire: snaps near ports, no precise aim needed',
