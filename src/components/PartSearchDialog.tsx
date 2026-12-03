@@ -49,6 +49,15 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
     if (s && s.locate(id)) onClose(); // 定位成功才关（先把用户带到那颗）；失败留在弹窗里
   }, [getSource, onClose]);
 
+  const focusResult = (where: 'first' | 'last' | number) => {
+    const nodes = Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[data-part-search-item]') ?? []);
+    if (!nodes.length) return;
+    const cur = nodes.indexOf(document.activeElement as HTMLElement);
+    const i = where === 'first' ? 0 : where === 'last' ? nodes.length - 1
+      : cur < 0 ? 0 : Math.min(nodes.length - 1, Math.max(0, cur + where));
+    nodes[i]?.focus();
+  };
+
   if (!open) return null;
 
   const label = (h: { label: string; type: string; celltype?: string }) =>
@@ -78,6 +87,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setEntered((n) => n + 1); }}
             onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); focusResult('first'); }
               if (e.key === 'Enter') {
                 e.preventDefault();
                 const first = hits[0];
@@ -111,8 +121,16 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
                 background: 'transparent', color: 'var(--text)', padding: '6px 8px', borderRadius: 6,
                 fontFamily: 'inherit',
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); focusResult(1); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); focusResult(-1); }
+                else if (e.key === 'Home') { e.preventDefault(); focusResult('first'); }
+                else if (e.key === 'End') { e.preventDefault(); focusResult('last'); }
+              }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
+              onFocus={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; }}
+              onBlur={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
             >
               <span style={{ fontSize: 'var(--fs-md)', fontWeight: 500 }}>{label(h)}</span>
               <span style={{ marginLeft: 8, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{h.type}</span>
