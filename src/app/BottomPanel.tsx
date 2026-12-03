@@ -285,6 +285,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 className={'vv-bp-filter-sev' + (view.showErrors && counts.errors > 0 ? ' vv-bp-filter-sev-on' : '') + (counts.errors === 0 ? ' vv-bp-filter-sev-zero' : '')}
                 data-workbench-problems-filter-errors
                 title={counts.errors === 0 ? t('错误：0') : t('错误：{n}（点击切换显隐）', { n: counts.errors })}
+                aria-label={counts.errors === 0 ? t('错误：0') : t('错误：{n}（点击切换显隐）', { n: counts.errors })}
                 aria-pressed={counts.errors > 0 && view.showErrors}
                 disabled={counts.errors === 0}
                 onClick={() => toggleProblemsSeverity('error')}>
@@ -294,6 +295,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 className={'vv-bp-filter-sev' + (view.showWarnings && counts.warnings > 0 ? ' vv-bp-filter-sev-on' : '') + (counts.warnings === 0 ? ' vv-bp-filter-sev-zero' : '')}
                 data-workbench-problems-filter-warnings
                 title={counts.warnings === 0 ? t('警告：0') : t('警告：{n}（点击切换显隐）', { n: counts.warnings })}
+                aria-label={counts.warnings === 0 ? t('警告：0') : t('警告：{n}（点击切换显隐）', { n: counts.warnings })}
                 aria-pressed={counts.warnings > 0 && view.showWarnings}
                 disabled={counts.warnings === 0}
                 onClick={() => toggleProblemsSeverity('warning')}>
