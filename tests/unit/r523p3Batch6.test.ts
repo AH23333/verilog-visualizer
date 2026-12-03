@@ -275,7 +275,7 @@ describe('G13：新窗臂 await＋catch 折 openError（行为案——回执半
       'IdeShell 命令两口各带 catch（openProject/reopenProject）').toBe(2);
     expect(ide).toContain('r.openError');
     const en = read('../../src/i18n/en.ts');
-    expect(en).toContain("'打开工程没成：{e}':");
+    expect(en).toContain("'打开工程没成：{msg}':");
   });
 });
 

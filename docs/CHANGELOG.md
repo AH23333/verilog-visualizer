@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fa] — 2026-12-03
+
+- **双壳打开工程失败统一 errorText**：首页与编辑器壳两处「打开工程没成」仍手写 String(message).slice(200)；统一 errorText(e, 200)，键从 {e} 改 {msg}，en 与 r523p3 断言同步。新增 openProjectErrorTextR667fa。
+
+---
+
 ## [R667ez] — 2026-12-03
 
 - **文档打开失败两条腿统一 errorText**：DocApp 桥异常臂手写 String(message).slice(180)，宿主拒绝臂直接上屏 d.why；两腿统一 errorText(…, 180)，换行/空错/超长收口一处，屏上单句不再变形。新增 docOpenErrorTextR667ez。

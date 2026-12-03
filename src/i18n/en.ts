@@ -1762,7 +1762,7 @@ export const EN: Record<string, string> = {
   '打开工程': 'Open Project',
   '记住我的选择，不再询问': 'Remember my choice and don’t ask again',
   '本窗口打开暂未支持（同窗换根命令不在场的旧壳），已在新窗口打开。': 'Open in current window is not supported here (this older shell has no in-window root-swap command); opened in a new window instead.',
-  '打开工程没成：{e}': 'Failed to open the project: {e}',
+  '打开工程没成：{msg}': 'Failed to open the project: {msg}',
   '记住的选择没写成（{e}）': 'Failed to save the remembered choice ({e})',
 
   // ===== 批次⑮／§6-B：同窗换根接真（swap_project_root；失败文案映射住 rootSwap.ts） =====

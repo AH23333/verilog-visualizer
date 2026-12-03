@@ -123,7 +123,7 @@ export default function Home() {
   };
   // G13（22 号档）：决策臂整条 rejects（桥读档/选框那头炸）＝⛔ unhandled rejection 静默——照实上屏。
   const reportOpenFailure = (e: unknown): void => {
-    setOpenLine(t('打开工程没成：{e}', { e: String((e as Error)?.message ?? e).slice(0, 200) }));
+    setOpenLine(t('打开工程没成：{msg}', { msg: errorText(e, 200) }));
   };
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }

@@ -2688,7 +2688,7 @@ export default function IdeShell() {
   };
   // G13（22 号档）：决策臂整条 rejects＝⛔ unhandled rejection 静默——照实 toast。
   const reportOpenFailure = (e: unknown): void => {
-    showNotice(t('打开工程没成：{e}', { e: String((e as Error)?.message ?? e).slice(0, 200) }), { severity: 'error' });
+    showNotice(t('打开工程没成：{msg}', { msg: errorText(e, 200) }), { severity: 'error' });
   };
   // R666i（c6・画布先占幕形・真核幕验定罪）：开 .v＝src＋画布联建，画布（params.src）或 doc
   //（params.path）抢激活＝activeId 缺席，可展示的文件明明在场——幕上 Ctrl+Shift+S/Ctrl+Z 吐
