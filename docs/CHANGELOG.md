@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fq] — 2026-12-03
+
+- **模态框 Tab 焦点成环**：useDialogFocus 只把焦点搬进面板，Tab 到末颗仍会跑回底下的工作台；补捕获阶段 Tab 拦截：首尾回绕，无可聚焦项时焦点留在面板。五颗模态框直接受益。新增 dialogFocusTrapR667fq。
+
+---
+
 ## [R667fp] — 2026-12-03
 
 - **部件搜索窗 Esc 也收回共享钩子**：PartSearchDialog 是最后一颗自写 closeRef+keydown 的弹窗；改接 useEscapeClose，Esc 关闭与关后焦点还位同享一份实现，输入框自动聚焦照旧。新增 partSearchEscapeShareR667fp。
