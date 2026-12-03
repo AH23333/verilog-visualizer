@@ -28,6 +28,8 @@
  */
 
 /** 画布指令稳定枚举（执行侧按这张表映射能力，未在本组件实现的指令诚实回 ok:false）。 */
+import { errorText } from '../app/errorText';
+
 export type CanvasCommand =
   | 'simToggle' | 'simStep' | 'simReset' | 'simSpeed' | 'simWave' | 'simInputs'
   | 'exportSvg' | 'exportJson' | 'exportNetlist' | 'exprGenerate'
@@ -112,14 +114,6 @@ export interface CompileCopyToSandboxOps {
 const isWrittenPaths = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every((p) => typeof p === 'string' && p.length > 0);
 
-const errorMessage = (e: unknown): string => {
-  if (typeof e === 'object' && e !== null && 'message' in e) {
-    const message = (e as { message?: unknown }).message;
-    if (typeof message === 'string' && message) return message;
-  }
-  return String(e);
-};
-
 export async function copyCompileCanvasToSandbox(
   folder: string,
   mainName: string,
@@ -141,7 +135,7 @@ export async function copyCompileCanvasToSandbox(
     }
     return { ok: true, written: [...written] };
   } catch (e) {
-    return { ok: false, reason: 'copy-failed', message: errorMessage(e) };
+    return { ok: false, reason: 'copy-failed', message: errorText(e, 240) };
   }
 }
 
