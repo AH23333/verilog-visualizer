@@ -202,6 +202,7 @@ export default function SandboxFileTree({
         {isRenaming ? (
           <input
             autoFocus
+            aria-label={t('重命名「{name}」', { name: f.name })}
             // R521（G5）：行内改名只收**叶子名**——铅笔塞 baseName（旧形塞 f.name 全路径：
             // 子文件夹里的档一开铅笔就是整条 `sub/a.v`，blur 未改提交＝全路径当叶子名、
             // handleFileRenameCommit 按 dirOf 再嵌一层 `sub/sub/a.v`）。isRenaming 成立
@@ -276,6 +277,7 @@ export default function SandboxFileTree({
             {isRenaming ? (
               <input
                 autoFocus
+                aria-label={t('重命名「{name}」', { name: child.name })}
                 defaultValue={localRename?.key === child.path ? localRename.value : child.name}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
