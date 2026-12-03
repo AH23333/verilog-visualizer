@@ -16,7 +16,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 vi.mock('../../src/i18n', () => ({ t: vi.fn((key: string) => key) }));
-vi.mock('../../src/lib/host/approvalClient', () => ({ onApprovalSettled: () => () => {} }));
+vi.mock('../../src/lib/host/approvalClient', () => ({ onApprovalSettled: () => () => {}, approvalResponseLabel: (v: string) => v }));
 
 const REPO = join(__dirname, '..', '..');
 const read = (p: string): string => {
@@ -33,7 +33,7 @@ import { applyChatToolEvent, settleApprovalMessage, settlePendingChatTools, type
 describe('R513：共用翻译件 agentEventLines（F22——两脸一份真源）', () => {
   it('① errorLine：消息在场照述；缺席＝兜底句（⛔ 渲染出「⚠ undefined」）', () => {
     expect(errorLine({ message: 'boom' }), '消息在场＝原句照述（⚠ 前缀）').toBe('⚠ boom');
-    expect(errorLine({}), '消息缺席＝兜底句（ChatPanel 旧形 ⚠ undefined 的修——AIPanel 兜底同句同主人）').toBe('⚠ agent error');
+    expect(errorLine({}), '消息缺席＝兜底句（ChatPanel 旧形 ⚠ undefined 的修——AIPanel 兜底同句同主人）').toBe('⚠ AI 助手遇到错误，请重试。');
   });
 
   it('② approvalPointerLine：指路句带尾换行（AIPanel 文本块分行语义）；title 缺席落 tool（t 恒等 mock——占位符原样）', () => {

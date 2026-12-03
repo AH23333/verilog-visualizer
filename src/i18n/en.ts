@@ -1098,6 +1098,7 @@ export const EN: Record<string, string> = {
   '仅这次': 'This time only',
   '本会话不再问': 'Always for this session',
   '等待审批：{title}': 'Waiting for approval: {title}',
+  'AI 助手遇到错误，请重试。': 'The AI assistant hit an error. Please try again.',
   '正在送达审批回执…': 'Sending the approval reply…',
   // 模型框（⛔ 靠环境变量——写进 configure 的 config.model，下一轮生效）
   '模型': 'Model',

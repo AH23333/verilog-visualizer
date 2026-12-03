@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667cj] — 2026-12-03
+
+- **c110 无消息错误帧端英文 `agent error`**：流内 error 帧缺 `message` 时，两脸共用兜底句直接落 `⚠ agent error`。改为「⚠ AI 助手遇到错误，请重试。」，英文表同步；`chatPanelDormant` 兜底钉反转。
+- 顺手补 c109 的 mock 债：`chatPanelDormant` 对 `approvalClient` 的整模块 mock 补 `approvalResponseLabel`，两处审批结算用例恢复。
+- 验证（定向）：`chatPanelDormant` 20/20＋`i18n` 27/27＝47 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667ci] — 2026-12-03
 
 - **c109 审批结算句把 allow/deny/once 原样念给用户**：审批点完，会话流里是「✓ 审批已应答：…（allow）。」「（reject）」——上游应答原子直接上屏。新增 `approvalResponseLabel` 单一映射：`allow/once`→允许、`session`→本会话允许、`permanent`→永久允许、`always`→本会话不再问、`deny/reject`→拒绝；未知原子原样返回，不编词。`AIPanel` 与画布 `ChatPanel` 两处结算句同时改。

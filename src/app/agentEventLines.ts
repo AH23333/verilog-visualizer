@@ -9,9 +9,9 @@
 import { t } from '../i18n';
 import type { AgentEvent } from '../lib/host/agentHost';
 
-/** error 事件的失败脸：消息缺席＝兜底句（⛔ 渲染出「⚠ undefined」）。 */
+/** error 事件的失败脸：消息缺席＝兜底句（⛔ 渲染出「⚠ undefined」，也⛔ 端英文 `agent error`）。 */
 export function errorLine(e: Pick<AgentEvent, 'message'>): string {
-  return `⚠ ${e.message ?? 'agent error'}`;
+  return `⚠ ${e.message ?? t('AI 助手遇到错误，请重试。')}`;
 }
 
 /** approval 问询的流内指路句（交互归 approvalClient 浮卡——全窗可见；流内只指路 ⛔ 第二套卡）。 */
