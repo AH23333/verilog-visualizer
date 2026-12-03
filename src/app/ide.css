@@ -706,7 +706,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   transition: border-color 0.15s, background 0.15s;
 }
 .vv-welcome a.card:hover { border-color: color-mix(in srgb, var(--ide-accent) 55%, var(--ide-border)); background: color-mix(in srgb, var(--ide-accent) 6%, var(--ide-editor)); }
-.vv-welcome a.card b.t { display: block; font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--ide-editor-fg); }
+.vv-welcome a.card b.t { display: block; min-width: 0; font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--ide-editor-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vv-welcome a.card b.t:last-child { margin-bottom: 0; }
 /* R473（#202 用户报障②）：min-height 3.2em 本意是卡片描述段与多行注行的等高——R667t 撤掉卡片描述后
    这条已无主（保留 .d 给错误/状态行；卡片只剩标题）。 */

@@ -165,7 +165,7 @@ export default function Home() {
       : undefined;
     return (
       <a key={href} className="card" href={href} onClick={onOpen}>
-        <b className="t">{title}</b>
+        <b className="t" title={title}>{baseName(title)}</b>
       </a>
     );
   };

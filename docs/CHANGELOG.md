@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-## [R667am] — 2026-12-03
+## [R667an] — 2026-12-03
+
+- **c62 首页工程卡文件名单行**：右栏工程卡把相对路径整串塞进 296px 卡，`examples/example_counter4 (2).v` 折 2 行，卡片高度不齐（56/77）。改为卡面只念文件名、完整相对路径进 `title`，标题单行省略；实测 9 张卡全 56px，标题全 1 行、0 溢出。
+- 验证（定向，⛔ 全量）：`homeCardSingleLineR667an` 1/1 绿，`tsc --noEmit` 0。桌面：`example_counter4 (2)/(3)/(4).v`、`counter_sandbox.djs` 各自可辨，卡高统一 56。
+- 字据：`.tmpbuild/r667an-0-card-single-line.png`、`.tmpbuild/c62-progress.md`。
+
+---
 
 - **c61 AI 后端名只念一次**：AI 面板状态行原把 `opencode（Agent 主运行时）` 念两遍（状态文本＋下拉同一串），且「Agent 主运行时」是开发口径。删掉状态行的后端复述，只留失败/无 agent 时的 `statusNote`；共享名册与扩展 `label3` 收成 `opencode`，主运行时事实留在 `why`；旧 Rust 名册若仍送长 label，上屏前由 `backendLabel` 收短。
 - 验证（定向，⛔ 全量）：`aiBackendLabelOnceR667am` 3/3＋`aiBackendRowNoAssistantPrefixR667af` 1/1＋`agentBackends` 4/4＝**3 册 8/8** 绿，`tsc --noEmit` 0。桌面：状态行 `opencode` 1 次、`Agent 主运行时` 0 处、下拉选中 `opencode`。
