@@ -3884,7 +3884,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             <div data-sb-banner-stack style={{ position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto',
               zIndex: 30, maxWidth: '84%', maxHeight: 'calc(100% - 12px)', overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               {cycleWarn && (
-                <div data-sb-cycle-warn style={{
+                <div data-sb-cycle-warn role="alert" style={{
                   background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
                   /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
                    * light 同色 1.00:1 字不可见。 */
@@ -3894,7 +3894,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
                 </div>
               )}
               {hardHits.length > 0 && (
-                <div data-sb-bind-hard style={{
+                <div data-sb-bind-hard role="alert" style={{
                   background: 'var(--vscode-inputValidation-errorBackground, rgba(140,30,45,0.94))',
                   color: 'var(--vscode-editorError-foreground, #f1f1f1)', padding: '6px 12px', borderRadius: 6,
                   fontSize: 'var(--fs-xs)', display: 'flex', gap: 10, alignItems: 'center',
@@ -3903,7 +3903,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
                 </div>
               )}
               {doc?.onFixBindings && autoHits.length > 0 && (
-                <div data-sb-bind-audit style={{
+                <div data-sb-bind-audit role="status" style={{
                   background: 'var(--vscode-editorInfo-background, rgba(14,99,156,0.92))',
                   color: 'var(--vscode-editorInfo-foreground, #fff)', padding: '6px 12px', borderRadius: 6,
                   fontSize: 'var(--fs-xs)', display: 'flex', gap: 10, alignItems: 'center',
