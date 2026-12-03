@@ -13,9 +13,9 @@ import { openProjectWindow, openOutcomeText, type OpenProjectOutcome } from './o
 import { VERILOG_EXAMPLES } from '../../shared/examples';
 function q(rel: string) { return 'doc.html?open=' + encodeURIComponent(rel); }
 /**
- * R200／#157：「现在开的是哪颗目录・它是怎么被选中的」这一句。判据⛔ 由界面猜——两颗读数都吃宿主
- * `status` 回包里的 `projectRoot`/`projectRootSource`（两壳同键、各报自己的真值＝§4 老纪律）。
- * ⚠ 认不到的 `projectRootSource` 值照原文念出来（静默折成"不知道"＝把新加的那档吃掉了，#145 那族）。
+ * R200／#157：现在开的是**哪颗目录**。路径本身吃宿主 `status` 的 `projectRoot`；
+ * R667t：首页只留路径，不再常驻「启动时带的／上次挑的」那串出处注解——只有本会话里
+ * 换根这颗少见档仍保留一句，免得把刚换进来的根看成开机根。
  */
 function rootLineFor(s: ShellStatus): string {
   const root = s.projectRoot || '';
@@ -23,15 +23,13 @@ function rootLineFor(s: ShellStatus): string {
   if (!root) return s.projectRootSource === 'noProjectChosen'
     ? t('还没选过工程——用欢迎页的「打开工程文件夹…」按钮挑一颗')
     : t('没能问到工程目录（宿主那头没答）。');
+  // R666b（D4 随动）：本会话换进来的根报 swappedIn——这一档保留出处，其余档只念路径。
   const how = ({
-    launchedWith: t('启动时带的这颗目录'),
-    lastProject: t('上次挑的那颗'),
-    // R666b（D4 随动）：本会话换进来的根报 swappedIn——开机判据⛔ 再顶名（旧形换根后照念 lastProject＝出处谎）。
     swappedIn: t('本会话里换进来的那颗'),
-    noProjectChosen: t('还没选过工程——用欢迎页的「打开工程文件夹…」按钮挑一颗'),
-    workspaceFolder: t('编辑器打开的那颗工作区文件夹'),
-  } as Record<string, string>)[s.projectRootSource ?? ''] ?? (s.projectRootSource || t('说不清来源'));
-  return t('工程目录：{root}（{how}）', { root, how });
+  } as Record<string, string>)[s.projectRootSource ?? ''];
+  return how
+    ? t('工程目录：{root}（{how}）', { root, how })
+    : t('工程目录：{root}', { root });
 }
 /** 宿主那句带 `[API_*]` 的失败串原样上屏（裁一下长度：首页那一行⛔ 把布局撑破）。 */
 const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
@@ -42,28 +40,27 @@ function srcQ(rel: string) { return 'index.html?src=' + encodeURIComponent(rel);
 import { plainPath, baseNameOf as baseName } from './openRecent';
 
 /**
- * R199／#116：首页那一句"这批设置从哪来"。为什么必须有这句：桌面壳的 `getConfig` 过去交回的是一颗
- * **写死的默认值**（⛔ 读盘），用户改了设置既没生效也看不出来——屏幕上那套开关是假权威。
- * 现在宿主说得出出处（`sourceKind`）与没认的键（`ignored`），这一行把两者念给人。
+ * R199／#116：这批设置从哪来、哪几颗没认。R667t：正常读档不再常驻一句「设置来自 …」；
+ * 只有读不成或确有未识别键时才上屏，且压成一行，别再拿开发说明占首页。
  */
-const SETTINGS_FILE = '.vscode/settings.json';
 export function provenanceLine(c: ConfigProvenance): string {
   const ignored = c.ignored ?? [];
   if (c.sourceKind === 'unreadable')
-    return t('工程里那份 {p} 读不成，这轮用的都是默认值（{e}）', { p: SETTINGS_FILE, e: String(c.sourceError ?? '').slice(0, 80) });
-  if (c.sourceKind !== 'project-file')
-    return t('工程里还没有 {p}，当前设置都是默认值。想为本工程单独配置，可在工程根新建这个文件', { p: SETTINGS_FILE });
+    return t('工程设置读取失败，已用默认值（{e}）', { e: String(c.sourceError ?? '').slice(0, 60) });
+  if (c.sourceKind !== 'project-file') return '';
   // R200／束23／#158：那颗语言键"写了而⛔ 认"的原文，到今天才有出口——`localeSeed` 一直交得出来，
   // 而⛔ 静默丢掉用户显式写下的东西（束20 那句"点名⛔ 出口"就是这一格）。
   const { ignored: langIgnored } = localeSeed(c.languageRaw);
-  const langBit = langIgnored
-    ? t('界面语言那颗没认（{v}）：只认 zh／en 两族，这轮照默认中文走', { v: langIgnored.slice(0, 24) })
+  if (ignored.length === 0 && !langIgnored) return '';
+  const keys = ignored.slice(0, 2).map((i) => i.key).join(', ')
+    + (ignored.length > 2 ? ` +${ignored.length - 2}` : '');
+  const base = ignored.length
+    ? t('有 {n} 项设置未识别（{k}），已用默认值', { n: ignored.length, k: keys })
     : '';
-  const keys = ignored.slice(0, 3).map((i) => `${i.key}(${i.why})`).join(', ');
-  const base = ignored.length === 0
-    ? t('设置来自 {p}', { p: SETTINGS_FILE })
-    : t('设置来自 {p}；有 {n} 颗没认（{k}），那几颗用的仍是默认值', { p: SETTINGS_FILE, n: ignored.length, k: keys });
-  return langBit ? `${base}；${langBit}` : base;
+  const langBit = langIgnored
+    ? t('界面语言设置未识别（{v}），已用中文', { v: langIgnored.slice(0, 24) })
+    : '';
+  return [base, langBit].filter(Boolean).join('；');
 }
 
 /**
@@ -156,7 +153,9 @@ export default function Home() {
   // R367／#202：卡片双轨。带 open ⇒ 点下 preventDefault + requestIdeOpen（应用内打开事件，
   // 壳主换格——⛔ 整页跳转把 IdeShell 拆了重开）；href 照旧保留＝中键新窗／回退面（事件
   // 没人听时仍是原来的真页面）。无 open ＝ 原锚点行为，一颗不动。
-  const card = (href: string, title: string, desc: string, open?: IdeOpenDetail) => {
+  // R667t：卡片只留标题／文件名——同一句源码动作说明此前在每张卡下重复，首页最吵的一层。
+  // 动作语义靠点击＋标题即可，⛔ 再给每颗卡配一行解释。
+  const card = (href: string, title: string, open?: IdeOpenDetail) => {
     const go = open; // 局部 const＝窄化跟进闭包（参数窄化老 TS 不保证）。
     const onOpen = go
       ? (e: MouseEvent<HTMLAnchorElement>) => { e.preventDefault(); requestIdeOpen(go); }
@@ -164,7 +163,6 @@ export default function Home() {
     return (
       <a key={href} className="card" href={href} onClick={onOpen}>
         <b className="t">{title}</b>
-        <span className="d">{desc}</span>
       </a>
     );
   };
@@ -343,13 +341,13 @@ export default function Home() {
               {srcErr ? (
                 <p className="d" data-home-list-error>{t('Verilog 清单没能读出来：')}{srcErr}</p>
               ) : sources.length === 0 ? (
-                <p className="d">{t('工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。')}</p>
+                <p className="d">{t('工程目录里还没有 Verilog 源码。')}</p>
               ) : (
                 <>
                   {/* R367：壳内点卡＝应用内打开事件（画布格装这份源码）；href 只喂中键/回退面。
                       P2 定案：根层优先呈现（rootFirst——大工程里宿主字典序把根层文件埋到清单帽外；
                       只动呈现序，颗数真话照旧吃宿主 total/truncated）。 */}
-                  <div className="grid">{(allSrc ? rootFirst(sources) : rootFirst(sources).slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, t('读入这份源码并编译出电路'), { kind: 'canvas', src: s, name: s }))}</div>
+                  <div className="grid">{(allSrc ? rootFirst(sources) : rootFirst(sources).slice(0, CARDS_MAX)).map((s) => card(srcQ(s), s, { kind: 'canvas', src: s, name: s }))}</div>
                 </>
               )}
               {sources.length > 0 && foot(sources, srcInfo, allSrc, setAllSrc)}
@@ -370,7 +368,7 @@ export default function Home() {
                 <>
                   {/* R367：壳内点卡＝应用内打开事件（文档格装这份 .djs）；href 只喂中键/回退面。
                       P2 定案：根层优先呈现（与源码节同一颗 rootFirst）。 */}
-                  <div className="grid">{(allDocs ? rootFirst(docs) : rootFirst(docs).slice(0, CARDS_MAX)).map((d) => card(q(d), d, t('打开并编辑此电路文档'), { kind: 'doc', path: d, name: d }))}</div>
+                  <div className="grid">{(allDocs ? rootFirst(docs) : rootFirst(docs).slice(0, CARDS_MAX)).map((d) => card(q(d), d, { kind: 'doc', path: d, name: d }))}</div>
                   {foot(docs, docsInfo, allDocs, setAllDocs)}
                   <p className="d">
                     <button className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
@@ -382,18 +380,17 @@ export default function Home() {
           <h2 className="sec">{t('工作台')}</h2>
           <div className="grid">
             {/* R367：空白画布也改发应用内打开事件（src:null＝不带源码进场），壳主换格。 */}
-            {card('index.html', t('空白编译画布'), t('不带源码进场：空白电路画布，可使用另存通道'), { kind: 'canvas', src: null })}
+            {card('index.html', t('空白编译画布'), { kind: 'canvas', src: null })}
             {/* R367：这颗⛔ 传 open——独立模式本就要离开壳走 localStorage（草稿只存应用本地、
                 不写工程目录，宿主桥与版本管理都看不到），跳去独立页 doc.html#sb 是它的本意＝保持纯锚点。 */}
-            {card('doc.html#sb', t('本地草稿（独立模式）'), t('不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它'))}
+            {card('doc.html#sb', t('本地草稿（只存本地）'))}
           </div>
         </div>
       </div>
       {/* ：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}
       {cfgLine && <p className="d" data-home-config>{cfgLine}</p>}
-      {/* ：哪颗目录・怎么被选中的（`data-home-root` 给假宿主活验档用）。 */}
+      {/* ：当前工程目录（路径真值；出处注解按 R667t 收起，仍留 data 锚给活闸）。 */}
       {rootLine && <p className="d" data-home-root>{rootLine}</p>}
-      <footer>{t('文档与源码都来自工程目录；独立模式的草稿不写工程文件。')}</footer>
     </div>
   );
 }

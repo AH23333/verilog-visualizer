@@ -703,13 +703,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .vv-welcome a.card:hover { border-color: color-mix(in srgb, var(--ide-accent) 55%, var(--ide-border)); background: color-mix(in srgb, var(--ide-accent) 6%, var(--ide-editor)); }
 .vv-welcome a.card b.t { display: block; font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--ide-editor-fg); }
-/* R473（#202 用户报障②）：min-height 3.2em 本意是卡片描述段（a.card .d）与多行注行的等高
-    对齐——它把示例画廊 .wrow 行内的文件名 span 也撑到 3.2em ⇒ 行体爆高、标题与文件名错位。
-    收口：等高只归 a.card 的描述段；.wrow 行内文件名单独排（右对齐 VS Code 式次级文本）。 */
+.vv-welcome a.card b.t:last-child { margin-bottom: 0; }
+/* R473（#202 用户报障②）：min-height 3.2em 本意是卡片描述段与多行注行的等高——R667t 撤掉卡片描述后
+   这条已无主（保留 .d 给错误/状态行；卡片只剩标题）。 */
 .vv-welcome .d { color: var(--ide-editor-muted); font-size: 12.5px; }
-.vv-welcome a.card .d { min-height: 3.2em; }
 .vv-welcome .wrow .d { min-height: 0; flex: none; margin-left: auto; padding-left: 12px; white-space: nowrap; }
-.vv-welcome footer { margin-top: 42px; color: var(--ide-editor-muted); font-size: 11.5px; text-align: center; max-width: 680px; }
 .vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font-family: inherit; font-size: 11.5px; margin-top: 8px; text-decoration: underline; cursor: pointer; }
 .vv-welcome .plain:hover { color: var(--ide-editor-fg); }
 /* R364：源码格＝Monaco 编辑器本体（行号/高亮/minimap 由真件出）——宿主只给满格容器，
