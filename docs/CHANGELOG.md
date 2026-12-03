@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lf] — 2026-12-03
+
+- **沙盒文件行把多选进可访问树**：Ctrl 点选只把底色改灰，屏幕阅读器仍只报「打开文件」，多选不可知。文件行补 aria-pressed 跟 selectedIds，选中态与激活态（aria-current）分读。新增 sandboxTreeSelectedR667lf。
+
+---
+
 ## [R667le] — 2026-12-03
 
 - **沙盒文件夹 ArrowLeft/Right 收放**：沙盒文件树文件夹行只认 Enter/Space 收放：标准树键盘的 ←/→ 不响应。补 ArrowRight 仅展开、ArrowLeft 仅收起（已展开/已收起不重复动作）。新增 sandboxTreeArrowsR667le。

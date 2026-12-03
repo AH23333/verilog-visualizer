@@ -179,6 +179,7 @@ export default function SandboxFileTree({
         tabIndex={0}
         aria-label={t('打开文件「{name}」', { name: f.name })}
         aria-current={isActive ? 'true' : undefined}
+        aria-pressed={selected}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
           if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); return; }
