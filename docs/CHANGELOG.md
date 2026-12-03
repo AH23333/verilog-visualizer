@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kj] — 2026-12-03
+
+- **快速选择组合框具名与空态**：快速选择输入只有 placeholder，命令面板等无标题场景读屏无名字；无匹配项也不播报。combobox 补 title/placeholder/「快速选择」兜底名，空态补 status，并补英文词条。新增 quickInputNameR667kj。
+
+---
+
 ## [R667ki] — 2026-12-03
 
 - **AI 会话搜索空态播报**：会话搜索「没有匹配的会话」只可视，搜索结束无结果时读屏静默。补 role=status。新增 aiThreadEmptyLiveR667ki。

@@ -206,13 +206,14 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
           {/* 批次③：组合框语义照 cmdk/WAI-ARIA 档——input＝combobox 指 listbox，活动行走
               aria-activedescendant（焦点恒住输入框，⛔ 每拍把 DOM 焦点搬列表行）。 */}
           <input ref={inputRef} value={query} placeholder={o.placeHolder} style={inputStyle}
+            aria-label={o.title ?? o.placeHolder ?? t('快速选择')}
             role="combobox" aria-expanded="true" aria-controls="qi-list" aria-autocomplete="list"
             aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
             onChange={(e) => { const q = e.target.value; setQuery(q); setIndex(pickIndexAfterQuery(q, o.items, o.activeId)); }} onKeyDown={onKey} />
         </div>
         <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 340 }}>
           {items.length === 0
-            ? <div className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
+            ? <div role="status" className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (
               <button key={it.id} id={`qi-opt-${it.id}`} role="option" aria-selected={i === index}
                 data-quick-pick-item={it.id} onClick={() => pick(it)}

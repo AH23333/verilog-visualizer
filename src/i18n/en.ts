@@ -978,6 +978,7 @@ export const EN: Record<string, string> = {
   '有目录条目太多——快开清单里那层只读出前一部分。': 'A directory has too many entries — quick open only read part of that level.',
   '键入命令名…': 'Type a command name…',
   '没有匹配的项': 'No matching items',
+  '快速选择': 'Quick pick',
   '切换资源管理器': 'Toggle Explorer',
   '切换 AI 面板': 'Toggle AI Panel',
   // ⑪（R466 用户验收）：侧栏位置切换命令（VS Code workbench.sidePanel.location 同款）
