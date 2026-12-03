@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ik] — 2026-12-03
+
+- **改名清单执行态可播报**：跨文件改名执行中只是把「执行（N）」换成「执行中…」，结果句出现后也不会被读。浮窗补 aria-busy，结果句补 role=status + aria-live=polite。新增 renameReviewBusyR667ik。
+
+---
+
 ## [R667ij] — 2026-12-03
 
 - **跨文件改名清单有窗语义**：跨文件改名确认是一张自建浮窗，但根节点只是 div，屏读进区不知它是对话框也不知管什么。补 role=dialog 与 aria-label「跨文件改名确认」。新增 renameReviewDialogR667ij。
