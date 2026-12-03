@@ -17,7 +17,7 @@ export default function MruOverlay({ items, index }: { items: MruSwitcherItem[];
           <div key={it.id} role="option" aria-selected={i === index}
             className={'ide-mru-row' + (i === index ? ' ide-mru-row-active' : '')}
             data-workbench-mru-row>
-            <span className="codicon codicon-file" />
+            <span className="codicon codicon-file" aria-hidden="true" />
             <span className="ide-mru-title">{it.title}</span>
           </div>
         ))}

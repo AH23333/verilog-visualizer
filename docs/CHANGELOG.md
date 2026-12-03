@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667iq] — 2026-12-03
+
+- **MRU 文件图标屏读隐藏**：Ctrl+Tab 切换器每行的文件图标是装饰 codicon，未标 aria-hidden 时可能被读成私用区字符。补 aria-hidden=true。新增 mruIconHiddenR667iq。
+
+---
+
 ## [R667ip] — 2026-12-03
 
 - **通知中心声明模态**：通知中心把 Tab 环锁在面板内、Esc 收单，但 role=dialog 未标 aria-modal，屏读仍可穿透读背后状态栏。补 aria-modal=true。新增 noticeModalR667ip。
