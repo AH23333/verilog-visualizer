@@ -627,7 +627,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       // merge 语义（2026-11-23 用户报障②）：清空要**显式 null**——交 `{}` 现在＝"没点这颗字段"＝继承旧值。
       await (await getAgentHost()).configure(agent.backend as AgentBackend, v ? { model: v } : { model: null });
       await refresh();
-      flashNote(v ? t('模型记为 {m}（下一轮生效）', { m: v }) : t('模型已清回默认（下一轮生效）'));
+      flashNote(v ? t('模型记为 {m}（下一轮生效）', { m: v }) : t('模型已恢复默认（下一轮生效）'));
     } catch (err) {
       holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
@@ -641,7 +641,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: null });
       await refresh();
       setModelErr('');
-      flashNote(t('已换回内嵌默认模型（下一轮生效）'));
+      flashNote(t('已换回内置默认模型（下一轮生效）'));
     } catch (err) {
       holdNote(`⚠ ${t('换模型失败：{msg}', { msg: String((err as Error)?.message || err).slice(0, 160) })}`);
     }
@@ -753,10 +753,10 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           <button
             data-workbench-ai-model-revert
             onClick={() => void revertModel()}
-            title={t('清回空配置＝sidecar 解析序落回内嵌默认')}
+            title={t('清空模型设置＝使用内置默认模型')}
             style={{ flex: 'none', padding: '1px 8px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
           >
-            {roster.defaultModel ? t('换回默认（{m}）', { m: roster.defaultModel }) : t('换回内嵌默认模型')}
+            {roster.defaultModel ? t('换回默认（{m}）', { m: roster.defaultModel }) : t('换回内置默认模型')}
           </button>
         </div>
       )}

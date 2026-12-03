@@ -1102,16 +1102,16 @@ export const EN: Record<string, string> = {
   // 模型框（⛔ 靠环境变量——写进 configure 的 config.model，下一轮生效）
   '模型': 'Model',
   '模型记为 {m}（下一轮生效）': 'Model set to {m} (takes effect next round)',
-  '模型已清回默认（下一轮生效）': 'Model cleared back to default (takes effect next round)',
+  '模型已恢复默认（下一轮生效）': 'Model restored to default (takes effect next round)',
   '换模型失败：{msg}': 'Failed to set model: {msg}',
   // 块④：名册现读＋模型族错误出路钮
   '未接': 'not connected',
   '名册现读失败：{msg}（仍可手输 provider/model）': 'Failed to fetch the model roster: {msg} (you can still type provider/model manually)',
   '模型不可达：{msg}': 'Model unreachable: {msg}',
   '换回默认（{m}）': 'Switch back to default ({m})',
-  '换回内嵌默认模型': 'Switch back to the built-in default model',
-  '已换回内嵌默认模型（下一轮生效）': 'Switched back to the built-in default model (takes effect next round)',
-  '清回空配置＝sidecar 解析序落回内嵌默认': 'Clearing the config falls back to the built-in default via the sidecar resolution order',
+  '换回内置默认模型': 'Switch back to the built-in default model',
+  '已换回内置默认模型（下一轮生效）': 'Switched back to the built-in default model (takes effect next round)',
+  '清空模型设置＝使用内置默认模型': 'Clearing the model setting uses the built-in default model',
 
   // ===== Agent 地基线·批②块⑤：上下文注入（工作现场随行） =====
 

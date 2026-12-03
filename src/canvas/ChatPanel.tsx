@@ -279,7 +279,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     try {
       await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: model || null });
       await refreshAgent();
-      setLog((l) => [...l, { role: 'agent', text: model ? t('模型记为 {m}（下一轮生效）', { m: model }) : t('模型已清回默认（下一轮生效）') }]);
+      setLog((l) => [...l, { role: 'agent', text: model ? t('模型记为 {m}（下一轮生效）', { m: model }) : t('模型已恢复默认（下一轮生效）') }]);
     } catch (err) {
       setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('换模型失败：{msg}', { msg: (err as Error).message })}` }]);
     }
