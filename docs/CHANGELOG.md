@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667li] — 2026-12-03
+
+- **铃铛未读颗数进名字**：铃铛徽章上的未读颗数只是视觉数字，名字恒为「通知」；补 aria-label 带未读条数，并补 aria-haspopup=dialog。新增英文词条与 noticeBellUnreadR667li。
+
+---
+
 ## [R667lh] — 2026-12-03
 
 - **跨文件改名确认开窗接焦、关窗还位**：RenameReview 打开时焦点留在编辑器，屏幕阅读器不报对话框，关掉后也不回原焦点。面板补 tabIndex=-1 与 rootRef：开窗把焦点交给面板（AT 读 aria-label），关窗/卸载还位开窗前焦点；phase 在 open/executing/done 间流转时不重复抢焦。新增 renameReviewFocusR667lh。
