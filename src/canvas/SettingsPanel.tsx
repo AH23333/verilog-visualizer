@@ -598,7 +598,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                     {rs ? <div data-testid={`set-err-${k}`} role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* ：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" role="status" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
-                    {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
+                    {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
                   </div>
                   </Fragment>
                 );
@@ -646,7 +646,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           <div style={sec}>
             <div style={{ fontWeight: 600 }}>{t('审计通道')}</div>
             <div>{st.audit.ready ? t('审计日志目录就绪') : t('审计日志目录不存在')} · {t('审计日志丢失 {n} 行', { n: st.audit.lost })} · {t('待写入 {n} 条', { n: st.audit.pending })}</div>
-            {st.audit.lastError ? <div style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{String(st.audit.lastError)}</div> : null}
+            {st.audit.lastError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{String(st.audit.lastError)}</div> : null}
           </div>
         )}
         {focus === 'all' && st?.override && (
