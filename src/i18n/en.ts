@@ -762,6 +762,7 @@ export const EN: Record<string, string> = {
   '搜索会话': 'Search conversations',
   '为 {name} 选择部件文件': 'Choose a part file for {name}',
   '搜索部件': 'Search parts',
+  '{label}（{type}）': '{label} ({type})',
   '搜索会话标题或消息': 'Search titles or messages',
   '没有匹配的会话': 'No matching conversations',
   '正在搜索会话…': 'Searching conversations…',

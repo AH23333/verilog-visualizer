@@ -61,7 +61,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
   if (!open) return null;
 
   const label = (h: { label: string; type: string; celltype?: string }) =>
-    h.celltype ? `${h.label}（${h.celltype}）` : h.label;
+    h.celltype ? t('{label}（{type}）', { label: h.label, type: h.celltype }) : h.label;
 
   return (
     <div
