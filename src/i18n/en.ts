@@ -1938,8 +1938,6 @@ export const EN: Record<string, string> = {
   '正在识别运行环境…': 'Detecting the runtime environment…',
   '桌面版': 'Desktop',
   'VS Code 版': 'VS Code',
-  '命令闸已加载': 'command gates loaded',
-  '命令闸未加载': 'command gates not loaded',
   'AI 桥接就绪': 'AI bridge listening',
   '· 待你审批 {n}': '· {n} awaiting your approval',
   'AI 后台待命': 'AI backend idle',

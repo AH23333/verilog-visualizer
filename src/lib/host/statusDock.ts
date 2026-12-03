@@ -30,7 +30,6 @@ export function nextRetryDelayMs(cur: number): number {
 function line(s: ShellStatus | null, failed: boolean): string {
   if (!s) return failed ? t('状态读不出（读取失败）') : t('正在识别运行环境…');
   const shell = s.shell === 'desktop' ? t('桌面版') : t('VS Code 版');
-  const gates = s.gatesPresent ? t('命令闸已加载') : t('命令闸未加载');
   const bridge = s.shell === 'desktop'
     ? (s.bridgeListening
         ? t('AI 桥接就绪') + (s.pendingApprovals > 0 ? ' ' + t('· 待你审批 {n}', { n: s.pendingApprovals }) : '')
@@ -40,7 +39,7 @@ function line(s: ShellStatus | null, failed: boolean): string {
   // ⚠ 三档下落⛔ 糊成一句：没那份档＝一句⛔ 说；有档但⛔ 改生效字段＝"没改动"（⛔ 跟着 present 就说"已收窄"，那正是 #122）；
   //   有野字段＝那颗数得上屏（"我以为裁过了"与"其实⛔ 裁过"必须分得开）。
   const ov = s.override;
-  const parts: string[] = [shell, gates, bridge];
+  const parts: string[] = [shell, bridge];
   // R434／#204：第三态单列一颗臂——⛔ 让它落进下面那句"没改动生效字段"（那份档明明写了收窄，
   // 只是这一枪读不动；把它说成"没改动"＝替用户把他的防线抹了）。
   if (ov?.readError) parts.push(t('配置文件读不出（按默认运行）'));

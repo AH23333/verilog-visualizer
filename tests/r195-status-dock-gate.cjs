@@ -60,7 +60,7 @@ const bad = (n, e) => { fail++; console.log('  FAIL  ' + n + ' — ' + String(e)
     // ── [1] 起手角标 ──
     await page.waitForFunction(() => { const e = document.querySelector('[data-vv-status]'); return e && e.textContent && !/正在问/.test(e.textContent); }, { timeout: 5000 }).catch(() => { });
     const b1 = await badge();
-    if (b1 && b1.text.includes('桌面版') && b1.text.includes('命令闸已加载') && b1.text.includes('AI 后台待命')) ok('[1] 角标上屏：桌面版·命令闸已加载·AI 后台待命', JSON.stringify(b1.text));
+    if (b1 && b1.text.includes('桌面版') && !b1.text.includes('命令闸') && b1.text.includes('AI 后台待命')) ok('[1] 角标上屏：桌面版·AI 后台待命（无命令闸黑话）', JSON.stringify(b1.text));
     else bad('[1] 角标缺席或文案缺料', JSON.stringify(b1));
 
     // ── [2][3] 桥在听＋在途颗数（翻 status 注入→approval 事件触发重读）──
