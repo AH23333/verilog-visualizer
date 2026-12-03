@@ -380,7 +380,7 @@ function SandboxSidebar({
           {/* DRC 与操作提示属于「电路」信息，归到层次结构面板 */}
           {panel === 'hierarchy' && (<div style={{ padding: 8 }}>
           {drc.length > 0 && (
-            <div style={{ marginTop: 8, border: '1px solid var(--danger)', borderRadius: 4, padding: 6 }}>
+            <div role="alert" style={{ marginTop: 8, border: '1px solid var(--danger)', borderRadius: 4, padding: 6 }}>
               <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--danger)', fontWeight: 700, marginBottom: 3 }}>
                 {t('⚠ {count} 处非法连接', { count: drc.length })}
               </div>
