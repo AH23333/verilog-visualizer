@@ -27,7 +27,7 @@ export interface CheckpointFace {
   counted: boolean;
 }
 
-const baseTip = (): string => t('检查点回滚：每条消息前自动记一颗（代码 git 影子＋会话上下文），三档回退');
+const baseTip = (): string => t('检查点回滚：每条消息前自动留一个还原点（代码和会话），三种退法');
 
 export function newestCheckpoint(list: readonly CheckpointView[]): CheckpointView | null {
   return list.length ? list.reduce((a, b) => (b.id > a.id ? b : a), list[0]) : null;
@@ -43,7 +43,7 @@ export function checkpointFace(list: readonly CheckpointView[] | null, err: stri
     };
   }
   if (list === null) {
-    return { text: t('回滚'), aria: t('回滚'), title: `${baseTip()}｜${err ? t('名册还没拿到——点开重试。') : t('正在问宿主名册…')}`, counted: false };
+    return { text: t('回滚'), aria: t('回滚'), title: `${baseTip()}｜${err ? t('检查点暂时读不到——点开重试。') : t('正在读取检查点…')}`, counted: false };
   }
   if (list.length === 0) {
     return { text: `${t('回滚')} · 0`, aria: t('回滚'), title: `${baseTip()}｜${t('这一档还没记到检查点。')}`, counted: true };

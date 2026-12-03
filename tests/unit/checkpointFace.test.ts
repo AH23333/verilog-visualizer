@@ -30,13 +30,13 @@ describe('R589（A）：触发器报数（checkpointFace 真跑）', () => {
     expect(f.text).toBe('回滚');
     expect(f.text).not.toMatch(/\d/);
     expect(f.aria).toBe('回滚');
-    expect(f.title).toContain('正在问宿主名册…');
+    expect(f.title).toContain('正在读取检查点…');
   });
 
-  it('拉失败＝title 说「名册还没拿到」，⛔ 把它当成 0 颗', () => {
+  it('拉失败＝title 说「检查点暂时读不到」，⛔ 把它当成 0 颗', () => {
     const f = checkpointFace(null, 'no-channel', false);
     expect(f.counted).toBe(false);
-    expect(f.title).toContain('名册还没拿到');
+    expect(f.title).toContain('检查点暂时读不到');
     expect(f.title).not.toMatch(/· 0/);
   });
 
@@ -104,7 +104,7 @@ describe('R589（A）：词条进表（i18n 双向无孤儿闸之外的正面钉
 
   it('那四颗新句都有英文项（漏一颗＝en 壳整片中文）', () => {
     for (const k of [
-      "'名册还没拿到——点开重试。'",
+      "'检查点暂时读不到——点开重试。'",
       "'这一档还没记到检查点。'",
       "'共 {n} 颗 · 最新＝第 {id} 号（第 {m} 条消息前）· 点开选退到哪一颗。'",
       "'回滚（共 {n} 颗检查点）'",

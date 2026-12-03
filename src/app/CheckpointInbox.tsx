@@ -79,19 +79,19 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
         </button>
       </div>
       <p style={{ margin: '6px 0 10px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', lineHeight: 1.5 }}>
-        {t('每条你发出的消息前自动记一颗：git 影子罩住代码面（agent 改的、bash 跑出来的都在网里），opencode 会话记住上下文。')}
+        {t('每条消息前自动留一个还原点：代码和会话上下文都能回退。')}
         {t('「仅会话」只退上下文、代码不动；「仅代码」只退文件、聊天不动；「两者」一起退。')}
       </p>
 
-      {err && <p data-vv-cp-error="" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>{t('没能问出检查点名册：')}{err}</p>}
+      {err && <p data-vv-cp-error="" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)' }}>{t('检查点读取失败：')}{err}</p>}
       {!err && !list && (
         <p data-vv-cp-loading="" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
-          <span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" />{t('正在问宿主名册…')}
+          <span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" />{t('正在读取检查点…')}
         </p>
       )}
       {list && rows.length === 0 && (
         <p data-vv-cp-empty="" style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
-          {t('还没有检查点——opencode 后端下每发一条消息自动记一颗（其他后端不记；sidecar 没起时名册也读不出）。')}
+          {t('还没有检查点。发一条消息后会自动留一个；换用其他后端或后台没起来时，这里不会记录。')}
         </p>
       )}
 
@@ -110,8 +110,8 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
                   <b style={{ flex: 'none' }}>{t('第 {n} 号', { n: c.id })}</b>
                   <span style={{ flex: 'none', color: 'var(--text-secondary)' }}>{c.userOrdinal >= 1 ? t('第 {n} 条消息前', { n: c.userOrdinal }) : t('保全')}</span>
                   <span style={{ flex: '1 1 90px', minWidth: 0, color: 'var(--text-muted)', fontSize: 11 }}>{whenText(c.at)}</span>
-                  <span data-vv-cp-nocode={canCode ? undefined : ''} title={canCode ? undefined : c.why ?? t('原因没记下')} style={{ flex: 'none', color: canCode ? 'var(--success)' : 'var(--warning)', fontSize: 11 }}>{canCode ? t('代码✓') : t('无影子')}</span>
-                  <span data-vv-cp-dead={canSession ? undefined : ''} title={canSession ? undefined : t('属于上一个 opencode 会话（sidecar 重启过）')} style={{ flex: 'none', color: canSession ? 'var(--success)' : 'var(--text-muted)', fontSize: 11 }}>{canSession ? t('会话✓') : t('会话断')}</span>
+                  <span data-vv-cp-nocode={canCode ? undefined : ''} title={canCode ? undefined : c.why ?? t('原因没记下')} style={{ flex: 'none', color: canCode ? 'var(--success)' : 'var(--warning)', fontSize: 11 }}>{canCode ? t('有代码') : t('无快照')}</span>
+                  <span data-vv-cp-dead={canSession ? undefined : ''} title={canSession ? undefined : t('属于上一个 opencode 会话（sidecar 重启过）')} style={{ flex: 'none', color: canSession ? 'var(--success)' : 'var(--text-muted)', fontSize: 11 }}>{canSession ? t('有会话') : t('会话断')}</span>
                 </div>
                 <div title={c.prompt} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-secondary)', fontSize: 11.5 }}>
                   {c.prompt || t('（话头没记下）')}
