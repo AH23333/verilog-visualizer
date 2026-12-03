@@ -288,7 +288,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-pressed={counts.errors > 0 && view.showErrors}
                 disabled={counts.errors === 0}
                 onClick={() => toggleProblemsSeverity('error')}>
-                <span className="codicon codicon-error" />{counts.errors}
+                <span className="codicon codicon-error" aria-hidden="true" />{counts.errors}
               </button>
               <button
                 className={'vv-bp-filter-sev' + (view.showWarnings && counts.warnings > 0 ? ' vv-bp-filter-sev-on' : '') + (counts.warnings === 0 ? ' vv-bp-filter-sev-zero' : '')}
@@ -297,7 +297,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-pressed={counts.warnings > 0 && view.showWarnings}
                 disabled={counts.warnings === 0}
                 onClick={() => toggleProblemsSeverity('warning')}>
-                <span className="codicon codicon-warning" />{counts.warnings}
+                <span className="codicon codicon-warning" aria-hidden="true" />{counts.warnings}
               </button>
               {/* B41：分组模态钮（VS Code Problems「Group by Severity」面——按文件/按严重度两档翻面；
                   模态住 problemsView 会话 store〔同 query 一档⛔ 记档〕）。 */}
@@ -308,7 +308,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-label={view.groupMode === 'severity' ? t('分组：按严重度（点击切回按文件）') : t('分组：按文件（点击切到按严重度）')}
                 aria-pressed={view.groupMode === 'severity'}
                 onClick={() => setProblemsGroupMode(view.groupMode === 'severity' ? 'file' : 'severity')}>
-                <span className="codicon codicon-list-tree" />
+                <span className="codicon codicon-list-tree" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -340,13 +340,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 title={t('上一处')} aria-label={t('上一处')}
                 disabled={outFound.hits.length === 0}
                 onClick={() => stepOut(-1)}>
-                <span className="codicon codicon-arrow-up" />
+                <span className="codicon codicon-arrow-up" aria-hidden="true" />
               </button>
               <button className="vv-bp-filter-sev" data-workbench-output-next
                 title={t('下一处')} aria-label={t('下一处')}
                 disabled={outFound.hits.length === 0}
                 onClick={() => stepOut(1)}>
-                <span className="codicon codicon-arrow-down" />
+                <span className="codicon codicon-arrow-down" aria-hidden="true" />
               </button>
               {/* B43：换行开关（VS Code Output 的 word-wrap 钮——输出 tab 专属；开＝pre-wrap 缺省，
                   关＝pre＋横向滚动〔长行编译日志读头读尾的两张脸都真〕）。 */}
@@ -355,7 +355,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 title={t('切换自动换行')} aria-label={t('切换自动换行')}
                 aria-pressed={outWrap}
                 onClick={() => setOutWrap((w) => !w)}>
-                <span className="codicon codicon-word-wrap" />
+                <span className="codicon codicon-word-wrap" aria-hidden="true" />
               </button>
               {/* B62：通道选择器（VS Code Output 右上 channel 下拉——三路全真；切换＝查找活动位归零）。 */}
               <select className="vv-bp-channel" data-workbench-output-channel
@@ -371,7 +371,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 <button className="vv-bp-filter-sev" data-workbench-output-clear
                   title={t('系统通知的账本在通知中心——到铃铛那里清。')} aria-label={t('系统通知的账本在通知中心——到铃铛那里清。')}
                   disabled>
-                  <span className="codicon codicon-clear-all" />
+                  <span className="codicon codicon-clear-all" aria-hidden="true" />
                 </button>
               ) : (
                 <button className="vv-bp-filter-sev" data-workbench-output-clear
@@ -382,13 +382,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                     else { setOutCleared(true); }
                     setOutActive(0);
                   }}>
-                  <span className="codicon codicon-clear-all" />
+                  <span className="codicon codicon-clear-all" aria-hidden="true" />
                 </button>
               )}
             </div>
           )}
           <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
-            <span className="codicon codicon-refresh" />
+            <span className="codicon codicon-refresh" aria-hidden="true" />
           </button>
           {/* B8b：最大化/还原＋关闭（VS Code 面板头 chevron/x——父件给回调才画，⛔ 空枪装饰钮）。 */}
           {onMaximize && (
@@ -396,13 +396,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
               title={maximized ? t('还原面板大小') : t('最大化面板')}
               aria-label={maximized ? t('还原面板大小') : t('最大化面板')}
               onClick={onMaximize}>
-              <span className={maximized ? 'codicon codicon-chevron-down' : 'codicon codicon-chevron-up'} />
+              <span className={maximized ? 'codicon codicon-chevron-down' : 'codicon codicon-chevron-up'} aria-hidden="true" />
             </button>
           )}
           {onClose && (
             <button className="vv-bp-act" data-workbench-panel-close
               title={t('关闭面板')} aria-label={t('关闭面板')} onClick={onClose}>
-              <span className="codicon codicon-close" />
+              <span className="codicon codicon-close" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -432,7 +432,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                     <button type="button" className="vv-bp-group-head" data-workbench-panel-group-head
                       aria-expanded={!collapsed}
                       onClick={() => toggleProblemsGroup(g.path)}>
-                      <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" /></span>
+                      <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
                       <span className={'codicon ' + (sevHead === null ? 'codicon-file' : sevHead === 'error' ? 'codicon-error' : 'codicon-warning')} />
                       <span className="vv-bp-group-path">{sevHead === 'error' ? t('错误') : sevHead === 'warning' ? t('警告') : g.path}</span>
                       <span className="vv-bp-group-count">{g.rows.length}</span>
@@ -461,7 +461,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                                 e.stopPropagation();
                                 void copyText(rowClipboardText(r)).catch((err) => showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(err) }), { severity: 'error' }));
                               }}>
-                              <span className="codicon codicon-copy" />
+                              <span className="codicon codicon-copy" aria-hidden="true" />
                             </button>
                           </li>
                         ))}
