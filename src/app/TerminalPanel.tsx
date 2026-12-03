@@ -506,6 +506,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
               <div key={m.id} className={'vv-term-tab' + (m.id === activeId ? ' vv-term-tab-on' : '') + (m.exited ? ' vv-term-tab-dead' : '') + (m.ghost ? ' vv-term-tab-ghost' : '')}
                 role="tab" aria-selected={m.id === activeId} tabIndex={m.id === activeId ? 0 : -1}
                 aria-controls="vv-term-host"
+                aria-label={m.ghost ? t('上次的会话 {title}（点击重开新 shell）', { title: face }) : m.exited ? t('{title}（已退出）', { title: face }) : t('会话 {title}', { title: face })}
                 data-workbench-term-tab={m.id}
                 onClick={() => { if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id); }}
                 onKeyDown={(e) => {
