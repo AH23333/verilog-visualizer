@@ -280,16 +280,16 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
         <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
           <span><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ opacity: 0.6, marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
           {s.type === 'boolean' ? (
-            <input type="checkbox" data-testid={`eset-${s.key}`} checked={cur(s) === true} disabled={busy === s.key}
+            <input type="checkbox" data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} checked={cur(s) === true} disabled={busy === s.key}
               onChange={(e) => void commit(s, e.target.checked)} style={{ accentColor: 'var(--vscode-button-background, #0e639c)' }} />
           ) : s.type === 'enum' ? (
-            <select data-testid={`eset-${s.key}`} value={String(cur(s))} disabled={busy === s.key}
+            <select data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} value={String(cur(s))} disabled={busy === s.key}
               style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160 }}
               onChange={(e) => void commit(s, e.target.value)}>
               {s.enumOf!.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           ) : (
-            <EsetDraftField spec={s} value={cur(s)} busy={busy === s.key} commit={commit} />
+            <EsetDraftField spec={s} value={cur(s)} busy={busy === s.key} commit={commit} label={ESET_LABELS[s.key] ?? s.key} />
           )}
         </div>
         );
@@ -300,8 +300,8 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
 }
 
 /** 数字/文本草稿框（DraftField 同款纪律——失焦/回车才交，⛔ 逐键发枪；超界/空值＝回草稿）。 */
-function EsetDraftField({ spec, value, busy, commit }: {
-  spec: EditorSettingSpec; value: unknown; busy: boolean; commit: (s: EditorSettingSpec, v: string | number) => void;
+function EsetDraftField({ spec, value, busy, commit, label }: {
+  spec: EditorSettingSpec; value: unknown; busy: boolean; commit: (s: EditorSettingSpec, v: string | number) => void; label: string;
 }) {
   const shown = value === undefined || value === null ? '' : String(value);
   const [draft, setDraft] = useState(shown);
@@ -322,6 +322,7 @@ function EsetDraftField({ spec, value, busy, commit }: {
     <input
       type={spec.type === 'number' ? 'number' : 'text'}
       data-testid={`eset-${spec.key}`}
+      aria-label={label}
       style={{ width: spec.type === 'number' ? 64 : 220, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 4px' }}
       value={draft}
       disabled={busy}
