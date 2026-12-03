@@ -57,7 +57,7 @@ async function deleteBackend(root: string, localThreadId: string, ocSessionId: s
 
 async function compensateFork(root: string, localThreadId: string, newOcSessionId: string): Promise<string> {
   const cleanup = await deleteBackend(root, localThreadId, newOcSessionId);
-  return cleanup?.ok ? '' : ` ${t('新会话也未能清理：{msg}', { msg: cleanup?.message ?? t('桌面桥没有返回回执。') })}`;
+  return cleanup?.ok ? '' : ` ${t('新会话也未能清理：{msg}', { msg: cleanup?.message ?? t('桌面端没有返回结果。') })}`;
 }
 
 export async function forkCurrentThread(root: string): Promise<ThreadMutationOutcome<{ localThreadId: string; repo: ExportedMessageRepository }>> {
@@ -69,12 +69,12 @@ export async function forkCurrentThread(root: string): Promise<ThreadMutationOut
   const newOcSessionId = backend?.newOcSessionId?.trim() ?? '';
   if (!backend?.ok || !newOcSessionId) {
     if (newOcSessionId && newOcSessionId !== binding.ocSessionId) {
-      return { ok: false, message: `${backend?.message ?? t('分叉回执缺少新会话 id。')}${await compensateFork(root, localThreadId, newOcSessionId)}` };
+      return { ok: false, message: `${backend?.message ?? t('分叉结果缺少新会话编号，未切换本地会话。')}${await compensateFork(root, localThreadId, newOcSessionId)}` };
     }
-    return { ok: false, message: backend?.message ?? t('桌面桥没有返回分叉回执。') };
+    return { ok: false, message: backend?.message ?? t('桌面端没有返回分叉结果。') };
   }
   if (newOcSessionId === binding.ocSessionId) {
-    return { ok: false, message: t('分叉回执把新会话 id 写成了源会话 id，未切换本地线程。') };
+    return { ok: false, message: t('分叉结果把新会话编号写成了源会话编号，未切换本地会话。') };
   }
   const local = await aiThreadStorage.forkThread(localThreadId, binding, newOcSessionId);
   if (!local.ok) {
@@ -100,7 +100,7 @@ export async function deleteCurrentThread(root: string): Promise<ThreadMutationO
   let warning: string | undefined;
   if (binding.ocSessionId) {
     const backend = await deleteBackend(root, localThreadId, binding.ocSessionId);
-    if (!backend?.ok) return { ok: false, message: backend?.message ?? t('桌面桥没有返回删除回执。') };
+    if (!backend?.ok) return { ok: false, message: backend?.message ?? t('桌面端没有返回删除结果。') };
     backendDeleted = true;
     warning = backend.message?.trim() || undefined;
   }

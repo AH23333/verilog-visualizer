@@ -461,7 +461,7 @@ export async function* agentAdapterRun(
             const p = parts[rec.index];
             if (p && p.type === 'text') {
               const w = p as { text?: string };
-              w.text = `⚠ ${t('审批未应答——停止时按拒绝结算（{title}）。', { title: rec.title })}\n`;
+              w.text = `⚠ ${t('审批未应答——停止时按拒绝处理（{title}）。', { title: rec.title })}\n`;
             }
           }
         }

@@ -751,11 +751,11 @@ export const EN: Record<string, string> = {
   '当前会话已不存在或不是活动会话。': 'This conversation no longer exists or is not active.',
   '后端会话已删除；再次确认删除即可重试本地收尾。': 'The backend session is deleted. Confirm deletion again to retry the local cleanup.',
   '新会话也未能清理：{msg}': 'The new conversation could not be cleaned up either: {msg}',
-  '桌面桥没有返回回执。': 'The desktop bridge returned no receipt.',
-  '分叉回执缺少新会话 id。': 'The fork receipt did not include a new session id.',
-  '桌面桥没有返回分叉回执。': 'The desktop bridge returned no fork receipt.',
-  '分叉回执把新会话 id 写成了源会话 id，未切换本地线程。': 'The fork receipt reused the source session id; the local conversation was not switched.',
-  '桌面桥没有返回删除回执。': 'The desktop bridge returned no deletion receipt.',
+  '桌面端没有返回结果。': 'The desktop app returned no result.',
+  '分叉结果缺少新会话编号，未切换本地会话。': 'The fork result had no new conversation ID, so the local conversation was not switched.',
+  '桌面端没有返回分叉结果。': 'The desktop app returned no fork result.',
+  '分叉结果把新会话编号写成了源会话编号，未切换本地会话。': 'The fork result reused the source conversation ID; the local conversation was not switched.',
+  '桌面端没有返回删除结果。': 'The desktop app returned no deletion result.',
   // R376／#202：占位句「AI 助手住在电路画布里：画布上的浮动按钮。」随 assistant-ui 面板转正退役
   // （键随葬——留着＝孤儿键，完备性闸会咬）。通道钮搬进 AIPanel 底部（同一 agent 通道两张脸之间的
   // 真通道），文案改回既存键「打开空白画布」；R579 摘掉「（AI 助手在线）」那截＝没状态来源的断言，
@@ -811,7 +811,7 @@ export const EN: Record<string, string> = {
   '编辑/重新生成失败': 'Could not edit or regenerate',
   // ===== R512（15 号档甲 F5-F9）：AIPanel 杂项族 =====
   '审批已应答：{title}（{response}）。': 'Approval answered: {title} ({response}).',
-  '审批未应答——停止时按拒绝结算（{title}）。': 'Approval unanswered — settled as denied on stop ({title}).',
+  '审批未应答——停止时按拒绝处理（{title}）。': 'Approval unanswered — treated as denied on stop ({title}).',
   '──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。': '──Content exceeds 200KB: {n} characters total; showing only the first {m} (to keep the panel responsive).',
   '停止': 'Stop',
   // ===== R513（15 号档甲 F21/F22）：ChatPanel 休眠脸族 =====
@@ -1101,7 +1101,7 @@ export const EN: Record<string, string> = {
   '本会话不再问': 'Always for this session',
   '等待审批：{title}': 'Waiting for approval: {title}',
   'AI 助手遇到错误，请重试。': 'The AI assistant hit an error. Please try again.',
-  '正在送达审批回执…': 'Sending the approval reply…',
+  '正在发送审批结果…': 'Sending the approval result…',
   // 模型框（⛔ 靠环境变量——写进 configure 的 config.model，下一轮生效）
   '模型': 'Model',
   '模型记为 {m}（下一轮生效）': 'Model set to {m} (takes effect next round)',
@@ -1802,7 +1802,7 @@ export const EN: Record<string, string> = {
   '这是回滚前的自动代码快照，没有可回退的会话。': 'This is an automatic code snapshot taken before a rewind; there is no conversation to rewind.',
   '两者': 'Both',
   '会话已回退，但代码文件没恢复：{msg}': 'The session was rewound, but the code could not be restored: {msg}',
-  '服务端会话已回退，但本地会话找不到第 {n} 条用户消息，历史未截断；代码文件已按回执处理。': 'The server session was rewound, but the local conversation has no user message #{n} to cut at; history was not truncated and code files followed their receipt.',
+  '服务端会话已回退，但本地会话找不到第 {n} 条用户消息，历史未截断；代码文件已按返回结果处理。': 'The server session was rewound, but the local conversation has no user message #{n} to cut at; history was not truncated and code files followed the returned result.',
   '已回滚到第 {id} 号检查点：会话退到第 {n} 条消息前；代码盖回 {r} 颗档、摘掉 {m} 颗新建档。': 'Rewound to checkpoint #{id}: session back to before message {n}; restored {r} files and removed {m} files created after the checkpoint.',
   '已回滚到第 {id} 号检查点：会话退到第 {n} 条消息前（代码文件没动）。': 'Rewound to checkpoint #{id}: session back to before message {n} (code untouched).',
   '会话回滚失败': 'Session rewind failed',
@@ -1832,7 +1832,7 @@ export const EN: Record<string, string> = {
   '盘上现文读不出，未内嵌改动预览——点头前自己开档核对': 'On-disk content could not be read; change preview not embedded — open the file and verify before approving',
   '目标路径解析失败，未内嵌改动预览——点头前自己开档核对': 'Target path could not be resolved; change preview not embedded — open the file and verify before approving',
   // ===== R497 P0-2（wb34）：审批回执失败脸＋堆叠排队（settledIds/堆叠帽同轮） =====
-  '⚠ 审批回执失败': '⚠ Approval reply failed',
+  '⚠ 审批结果发送失败': '⚠ Failed to send approval result',
   '审批应答没有送达审批服务——超时后会自动拒绝。': 'The approval response did not reach the approval service; it will be rejected automatically after timeout.',
   '错误码：{code}': 'Error code: {code}',
   '（无错误详情）': '(no error details)',

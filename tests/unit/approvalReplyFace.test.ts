@@ -135,7 +135,7 @@ describe('② AgentApprovalInbox 接线（⛔ 右下角 DOM 浮卡回潮）', ()
   });
 
   it('失败脸：标题/fail-closed 注/错误码/知道了钮都在 React 卡面', () => {
-    expect(inbox).toContain("t('⚠ 审批回执失败')");
+    expect(inbox).toContain("t('⚠ 审批结果发送失败')");
     expect(inbox).toContain("t('审批应答没有送达审批服务——超时后会自动拒绝。')");
     expect(inbox).toContain('{record.error}');
     expect(inbox).toContain("button={{ value: 'dismiss', label: t('知道了') }}");
@@ -208,7 +208,7 @@ describe('④ 两条问询都发布到会话内收件箱', () => {
 describe('⑤ en 键在册（失败脸与送达中）', () => {
   it('React 失败脸使用的键已登记', () => {
     const en = read('src/i18n/en.ts');
-    expect(en).toContain("'⚠ 审批回执失败':");
+    expect(en).toContain("'⚠ 审批结果发送失败':");
     expect(en).toContain("'审批应答没有送达审批服务——超时后会自动拒绝。':");
     expect(en).toContain("'错误码：{code}':");
     expect(en).toContain("'（无错误详情）':");

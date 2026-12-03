@@ -339,7 +339,7 @@ describe('agentAdapterRun：F9 审批指路线回收（15 号档甲——应答�
     expect(approvalMock.settledSubCount(), '收口即退订（⛔ 订阅泄漏跨轮残留）').toBe(0);
   });
 
-  it('③ 停止且真杀成（killed）＝未答指路线就地翻「按拒绝结算」（后端 PENDING deny 真源——共享引用改写照得见）', async () => {
+  it('③ 停止且真杀成（killed）＝未答指路线就地翻「按拒绝处理」（后端 PENDING deny 真源——共享引用改写照得见）', async () => {
     abortMock.mockResolvedValueOnce(true);
     const ctrl = new AbortController();
     const gen = startRun(ctrl.signal);
@@ -350,7 +350,7 @@ describe('agentAdapterRun：F9 审批指路线回收（15 号档甲——应答�
     ctrl.abort();
     await gen.next();
     const texts = textParts(f2);
-    expect(texts[0], '已交付那帧的元素对象被就地翻脸（aborted 后 ⛔ 再 yield）').toContain('审批未应答——停止时按拒绝结算');
+    expect(texts[0], '已交付那帧的元素对象被就地翻脸（aborted 后 ⛔ 再 yield）').toContain('审批未应答——停止时按拒绝处理');
     expect(texts[0]).not.toContain('等待审批');
   });
 
@@ -366,10 +366,10 @@ describe('agentAdapterRun：F9 审批指路线回收（15 号档甲——应答�
     await gen.next();
     const texts = textParts(f2);
     expect(texts[0], '没杀成＝审批还在等——指路线不翻').toContain('等待审批：');
-    expect(texts[0]).not.toContain('按拒绝结算');
+    expect(texts[0]).not.toContain('按拒绝处理');
   });
 
-  it('⑤ 结算后再停止＝已应答脸不被「按拒绝结算」覆盖（结算即销账——Map.delete）', async () => {
+  it('⑤ 结算后再停止＝已应答脸不被「按拒绝处理」覆盖（结算即销账——Map.delete）', async () => {
     abortMock.mockResolvedValueOnce(true);
     const ctrl = new AbortController();
     const gen = startRun(ctrl.signal);
@@ -383,7 +383,7 @@ describe('agentAdapterRun：F9 审批指路线回收（15 号档甲——应答�
     await gen.next();
     const texts = textParts(f3);
     expect(texts[0], '已应答脸保持（结算销账后停止翻转不碰它）').toContain('审批已应答：');
-    expect(texts[0]).not.toContain('按拒绝结算');
+    expect(texts[0]).not.toContain('按拒绝处理');
   });
 });
 
@@ -497,7 +497,7 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
   });
 
   it('i18n：R512 三新键在册（翻脸两句＋超帽截断句——无孤儿无缺项）', () => {
-    for (const k of ['审批已应答：{title}（{response}）。', '审批未应答——停止时按拒绝结算（{title}）。', '──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。']) {
+    for (const k of ['审批已应答：{title}（{response}）。', '审批未应答——停止时按拒绝处理（{title}）。', '──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。']) {
       expect(en.includes(`'${k}':`), `en.ts 在册：${k}`).toBe(true);
     }
   });

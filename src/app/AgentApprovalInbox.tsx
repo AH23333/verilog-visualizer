@@ -146,7 +146,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
     >
       <div id={titleId} style={headingStyle}>
         <TriangleAlert size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 1, color: failed ? 'var(--danger)' : 'var(--warning)' }} />
-        <span>{failed ? t('⚠ 审批回执失败') : record.opts.title.replace(/^⚠\s*/u, '')}</span>
+        <span>{failed ? t('⚠ 审批结果发送失败') : record.opts.title.replace(/^⚠\s*/u, '')}</span>
       </div>
       {failed ? (
         <div data-vv-approval-error style={detailStyle}>
@@ -166,7 +166,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
             )}
           </div>
           {record.opts.diff && <ApprovalDiff diff={record.opts.diff} />}
-          {busy && <div aria-live="polite" style={{ ...detailStyle, display: 'flex', alignItems: 'center', gap: 6 }}><span className="codicon codicon-loading codicon-modifier-spin" />{t('正在送达审批回执…')}</div>}
+          {busy && <div aria-live="polite" style={{ ...detailStyle, display: 'flex', alignItems: 'center', gap: 6 }}><span className="codicon codicon-loading codicon-modifier-spin" />{t('正在发送审批结果…')}</div>}
         </>
       )}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
