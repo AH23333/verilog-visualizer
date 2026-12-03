@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Attachment, CompleteAttachment, CreateAttachment } from '@assistant-ui/react';
 import { t } from '../i18n';
+import { errorText } from './errorText';
 import { bridgeChildrenOf } from '../lib/host/desktop';
 import { integrityDirHit } from '../../shared/projectScan';
 import { QUICKOPEN_RENDER_CAP, walkQuickOpenFiles } from './quickOpen';
@@ -142,7 +143,7 @@ export function useAgentAttachments(composer?: AgentAttachmentComposer): {
       else setLocalAttachments((items) => [...items, { ...createAgentContextAttachment(attachment), status: { type: 'complete' } }]);
       if (aliveRef.current) setError(null);
     } catch (err) {
-      if (aliveRef.current) setError(err instanceof Error ? err.message : String(err));
+      if (aliveRef.current) setError(errorText(err, 200));
     }
   }, [composer, sourceAttachments]);
 
@@ -170,7 +171,7 @@ export function useAgentAttachments(composer?: AgentAttachmentComposer): {
       if (!checked.ok) { setError(checked.error); return; }
       await append({ path: checked.path, kind: 'file' });
     } catch (err) {
-      if (aliveRef.current) setError(t('无法读取工程文件清单：{msg}', { msg: String((err as Error)?.message || err).slice(0, 180) }));
+      if (aliveRef.current) setError(t('无法读取工程文件清单：{msg}', { msg: errorText(err, 180) }));
     } finally {
       pendingRef.current = false;
     }
@@ -218,7 +219,7 @@ export function useAgentAttachments(composer?: AgentAttachmentComposer): {
       else setLocalAttachments((items) => items.filter((_, itemIndex) => itemIndex !== index));
       if (aliveRef.current) setError(null);
     } catch (err) {
-      if (aliveRef.current) setError(err instanceof Error ? err.message : String(err));
+      if (aliveRef.current) setError(errorText(err, 200));
     }
   }, [composer, sourceAttachments]);
 
@@ -229,7 +230,7 @@ export function useAgentAttachments(composer?: AgentAttachmentComposer): {
       else setLocalAttachments([]);
       if (aliveRef.current) setError(null);
     } catch (err) {
-      if (aliveRef.current) setError(err instanceof Error ? err.message : String(err));
+      if (aliveRef.current) setError(errorText(err, 200));
     }
   }, [attachments, composer]);
 

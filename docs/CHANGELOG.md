@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fi] — 2026-12-03
+
+- **上下文附件失败收口 errorText**：useAgentAttachments 添加/移除/清空三条 catch 把 Error 念成「Error: …」，文件清单失败还手写 180 截断；统一 errorText(err, 200)／errorText(err, 180)。新增 agentAttachmentErrorTextR667fi。
+
+---
+
 ## [R667fh] — 2026-12-03
 
 - **快照坞列版/退回失败收口 errorText**：useSnapshots 两处 setErr(String(e)) 直接把 Error 对象念成「Error: …」；改走 errorText(e, 200)，空错误落「未知原因」。新增 snapshotDockErrorTextR667fh。
