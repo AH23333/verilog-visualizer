@@ -83,6 +83,8 @@ export const EN: Record<string, string> = {
   '导出电路 JSON': 'Export circuit JSON',
   '导出综合网表': 'Export synthesized netlist',
   '正在编译…': 'Compiling…',
+  '正在编译…（暂显上一份电路）': 'Compiling… (previous circuit still shown)',
+  '选择一份 Verilog 源码开始编译。': 'Choose a Verilog source to start compiling.',
   '正在编译…（画布暂显上一份电路）': 'Compiling… (canvas shows the previous circuit until the new one is ready)',
   '还没有电路': 'No circuit yet',
   'yosys 综合中，稍候画布会自动出现电路。': 'Yosys is synthesizing; the circuit will appear here shortly.',

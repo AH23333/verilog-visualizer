@@ -175,9 +175,9 @@ describe('④ 接线钉（useHostCompile 真取消臂＋CanvasApp 钮＋i18n）'
     expect(hook, '口径注：进行中/取消保留旧图＝有意设计').toContain('进行中与取消保留旧图');
     expect(hook, 'compile 开头有意不清的注（⛔ 下位改代码时当漏写补上）').toContain('有意不清');
     const app = readFile('src/canvas/CanvasApp.tsx');
-    expect(app, '编译横幅标「画布暂显上一份电路」').toContain("t('正在编译…（画布暂显上一份电路）')");
+    expect(app, '编译横幅标「暂显上一份电路」').toContain("t('正在编译…（暂显上一份电路）')");
     const en = readFile('src/i18n/en.ts');
-    expect(en).toContain("'正在编译…（画布暂显上一份电路）':");
+    expect(en).toContain("'正在编译…（暂显上一份电路）':");
   });
 });
 

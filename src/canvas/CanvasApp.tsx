@@ -607,19 +607,17 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
                   : <Files size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
             </div>
             <div className="text-base font-medium" style={{ color: 'var(--text)' }}>
-              {compiling ? t('正在编译…（画布暂显上一份电路）') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
+              {compiling ? t('正在编译…（暂显上一份电路）') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
             </div>
-            <div className="text-sm max-w-[420px] text-center leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              {compiling
-                ? t('yosys 综合中，稍候画布会自动出现电路。')
-                // 那颗「编译并查看电路」长在 VS Code 的 .v 编辑器标题栏——桌面壳⛔ 那颗按钮，
-                // 指过去就是让用户找一颗不存在的东西（R164 现读：桌面空画布上原话就是这么写的）。
-                : isDesktopShell()
+            {!compiling && (
+              <div className="text-sm max-w-[420px] text-center leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {isDesktopShell()
                   ? errorCount
                     ? t('查看下方诊断，修改源码或绑定后重新编译。')
-                    : t('从左侧工程文件（或 Ctrl+P 快开）选一份 Verilog 源码点「编译并查看电路」，电路会显示在这里。')
+                    : t('选择一份 Verilog 源码开始编译。')
                   : t('在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。')}
-            </div>
+              </div>
+            )}
             {onOpenSourcePicker && !selfSrc && !compiling && !errorCount && (
               <button type="button" data-testid="canvas-open-source" onClick={onOpenSourcePicker}
                 className="px-3 py-2 rounded border cursor-pointer flex items-center gap-2"
