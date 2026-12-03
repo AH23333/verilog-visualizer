@@ -137,7 +137,7 @@ describe('② AgentApprovalInbox 接线（⛔ 右下角 DOM 浮卡回潮）', ()
   it('失败脸：标题/fail-closed 注/错误码/知道了钮都在 React 卡面', () => {
     expect(inbox).toContain("t('⚠ 审批结果发送失败')");
     expect(inbox).toContain("t('审批应答没有送达审批服务——超时后会自动拒绝。')");
-    expect(inbox).toContain('{record.error}');
+    expect(inbox).toContain('{errorText(record.error)}');
     expect(inbox).toContain("button={{ value: 'dismiss', label: t('知道了') }}");
     expect(inbox).toContain('onClick={() => dismissInlineApproval(record.opts.id)}');
   });

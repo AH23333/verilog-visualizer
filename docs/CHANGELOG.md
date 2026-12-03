@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dn] — 2026-12-03
+
+- **c140 审批失败卡把原始错误整段摊在卡面**：`AgentApprovalInbox` 直接渲染 `{record.error}`——宿主错误多长就占多长，空值时卡面留白；与 c139 的 `errorText` 收口不一致。
+- 失败详情改走共享 `errorText(record.error)`：单行、去首尾、截 160 字，空错误落「未知原因」。
+- 验证（定向）：`approvalReplyFace` 15/15、`chatPanelDormant` 21/21、`i18n` 27/27＝63 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dm] — 2026-12-03
 
 - **c139 错误文本逻辑两脸各抄一份，且空错误仍可能上屏「undefined」**：工作台 AI 面板与画布对话各写 `String((err as Error)?.message || err).slice(...)`，空错误得到 `undefined`；模型/权限动作还混用「换」「切换」「换回」「恢复」四种说法。

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { ChevronDown, ChevronUp, TriangleAlert } from 'lucide-react';
 import { t } from '../i18n';
+import { errorText } from './errorText';
 import { flatDiffLines, clipFlatDiff } from './diffReview';
 import {
   APPROVAL_DETAIL_CAP,
@@ -152,7 +153,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
         <div data-vv-approval-error style={detailStyle}>
           <div style={{ marginBottom: 6, color: 'var(--text)' }}>{record.opts.title.replace(/^⚠\s*/u, '')}</div>
           <div>{t('审批应答没有送达审批服务——超时后会自动拒绝。')}</div>
-          <div style={{ marginTop: 4, color: 'var(--danger)' }}>{record.error}</div>
+          <div style={{ marginTop: 4, color: 'var(--danger)' }}>{errorText(record.error)}</div>
         </div>
       ) : (
         <>
