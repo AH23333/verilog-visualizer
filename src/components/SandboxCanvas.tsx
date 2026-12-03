@@ -3848,7 +3848,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             );
           })()}
         {gateError && (
-          <div style={{ position: 'absolute', top: 52, left: 10, zIndex: 24, fontSize: 'var(--fs-xs)',
+          <div role="alert" style={{ position: 'absolute', top: 52, left: 10, zIndex: 24, fontSize: 'var(--fs-xs)',
             color: 'var(--danger)', background: 'var(--surface)', padding: '2px 6px',
             border: '1px solid var(--border)', borderRadius: 3 }}>{gateError}</div>
         )}
