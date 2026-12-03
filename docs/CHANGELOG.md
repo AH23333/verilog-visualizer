@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bv] — 2026-12-03
+
+- **c96 AI 工具卡：没有真详情的「展开全文」不再装门**：`查看可用工具`（`tools_list`）等卡没有输出/路径/差异，却仍挂「展开全文」；点开只有一行 `$ verilog-visualizer_tools_list`，既复读内部 id 又没有信息。现在无内容可看时不画箭头与「展开全文」，整行不再可点；展开区也只在命令不是门面工具 id 时才显示命令行（原命令仍留在 `data-workbench-ai-tool` 与日志面）。
+- 验证（定向，⛔ 全量）：`agentMessageFlow` 31/31（新增 1 案，覆盖无详情不挂展开、有真输出才挂），`i18n` 27/27，`tsc --noEmit` 0。真窗重载后 9 张 `tools_list` 卡全无「展开全文」，执行命令/写入文件卡仍保留展开。
+- 字据：`.tmpbuild/r667bv-no-fake-expand.png`、`.tmpbuild/c96-progress.md`。
+
+---
+
 ## [R667bu] — 2026-12-03
 
 - **c95 AI 工具卡内部工具名说人话**：真实面板的工具卡直接把 `verilog-visualizer_tools_list`、`verilog-visualizer_tools_call`、`write_file`、`fs.writeTextFile` 等内部 id 念给用户。`AgentToolCard.toolLabel` 补齐人话映射：`sys.exec`→执行命令、`write_file`/`fs.writeTextFile`→写入文件、`fs.appendTextFile`→追加内容、`fs.createFile`→新建文件、`fs.createFolder`→新建文件夹、`fs.delete`→删除、`fs.rename`/`fs.move`→移动或重命名、`verilog-visualizer_tools_list`/`tools_list`→查看可用工具、`verilog-visualizer_tools_call`/`tools_call`→调用工具；`file_edit`/`edit`/`write` 仍为编辑文件，`en.ts` 同步 5 个英文键。

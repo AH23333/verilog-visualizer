@@ -120,6 +120,11 @@ export function AgentToolCard({
   const facadeDisplay = facadeToolCallDisplay(toolName, rawSummary);
   const label = facadeDisplay?.label ?? toolLabel(toolName);
   const summary = facadeDisplay?.summary ?? (rawSummary === toolName || rawSummary === label ? '' : rawSummary);
+  // R667bv：折叠行已经是人话标签时，展开区不能再把同一个内部 id 念一遍；没有输出/路径/差异可看时
+  // 也不该挂「展开全文」——点开只有一行原始命令＝假 affordance。命令本身是内部工具名（tools_list）
+  // 时，只把它留给 data 属性与日志，不进出屏正文。
+  const visibleCommand = command && command !== toolName ? command : '';
+  const canExpand = Boolean(detail || diffReview || path || visibleCommand);
   const overCap = expanded && detail.length > EXPAND_RENDER_CAP;
   const shown = overCap
     ? detail.slice(0, EXPAND_RENDER_CAP) + `\n${t('──内容超过 200KB：全文 {n} 字，以下只显示前 {m} 字（防止卡顿）。', { n: detail.length, m: EXPAND_RENDER_CAP })}`
@@ -133,10 +138,10 @@ export function AgentToolCard({
       <button
         type="button"
         data-workbench-ai-expand
-        aria-expanded={expanded}
-        aria-controls={detailId}
-        onClick={() => setExpanded((value) => !value)}
-        style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', textAlign: 'left', color: 'var(--ide-editor-fg)', background: 'var(--ide-list-hover)', border: 0, font: 'inherit', cursor: 'pointer' }}
+        aria-expanded={canExpand ? expanded : undefined}
+        aria-controls={canExpand ? detailId : undefined}
+        onClick={() => { if (canExpand) setExpanded((value) => !value); }}
+        style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', textAlign: 'left', color: 'var(--ide-editor-fg)', background: 'var(--ide-list-hover)', border: 0, font: 'inherit', cursor: canExpand ? 'pointer' : 'default' }}
       >
         <span className={`codicon ${icon}`} style={{ fontSize: 13, flex: 'none' }} />
         {/* R579 真窗实测（320 宽面板）：工具名长（`verilog-visualizer_tools_call`）时这颗 flex:none
@@ -150,8 +155,8 @@ export function AgentToolCard({
           {awaitingApproval ? t('待审批') : pending ? t('运行中…') : failed ? t('失败') : incomplete ? t('未完成') : compileOpened ? t('已打开编译画布') : isEdit ? t('已修改') : t('已完成')}
         </span>
         {isShell && typeof exitCode === 'number' && <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('退出码 {n}', { n: exitCode })}</span>}
-        <span className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`} style={{ fontSize: 12, flex: 'none' }} />
-        <span style={{ flex: 'none', fontSize: 11 }}>{expanded ? t('收起全文') : t('展开全文')}</span>
+        {canExpand && <span className={`codicon ${expanded ? 'codicon-chevron-up' : 'codicon-chevron-down'}`} style={{ fontSize: 12, flex: 'none' }} />}
+        {canExpand && <span style={{ flex: 'none', fontSize: 11 }}>{expanded ? t('收起全文') : t('展开全文')}</span>}
       </button>
       {/* R585（真窗实锤）：逐块审阅面**摆在卡面**——它原先住在 `expanded` 那块里＝用户必须先点
           「展开全文」（那动作的语义是读原始输出）才看得见「丢弃这块」，等于把裁决面埋进日志面。
@@ -160,10 +165,10 @@ export function AgentToolCard({
       {diffReview}
       {expanded && (
         <div id={detailId} data-workbench-ai-tool-detail style={{ borderTop: '1px solid var(--ide-border)' }}>
-          {(command || path) && (
+          {(visibleCommand || path) && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', flexWrap: 'wrap' }}>
               <span style={{ flex: '1 1 auto', minWidth: 0, fontFamily: "Consolas, 'Cascadia Mono', monospace", whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-                {command ? `$ ${command}` : path}
+                {visibleCommand ? `$ ${visibleCommand}` : path}
               </span>
               {path && onOpenSource && (
                 <button type="button" data-workbench-ai-open-src onClick={() => onOpenSource(path)} title={t('在源码格打开')} style={controlStyle}>
