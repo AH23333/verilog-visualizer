@@ -433,7 +433,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                       aria-expanded={!collapsed}
                       onClick={() => toggleProblemsGroup(g.path)}>
                       <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
-                      <span className={'codicon ' + (sevHead === null ? 'codicon-file' : sevHead === 'error' ? 'codicon-error' : 'codicon-warning')} />
+                      <span className={'codicon ' + (sevHead === null ? 'codicon-file' : sevHead === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />
                       <span className="vv-bp-group-path">{sevHead === 'error' ? t('错误') : sevHead === 'warning' ? t('警告') : g.path}</span>
                       <span className="vv-bp-group-count">{g.rows.length}</span>
                     </button>
@@ -450,7 +450,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                             onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path, preview: true }); }}
                             onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path }); }}
                             onKeyDown={(e) => { if (e.key === 'Enter' && (r.line !== null || r.source === 'bind')) { e.preventDefault(); if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else requestIdeOpen({ kind: 'src', path: r.path, preview: true }); } }}>
-                            <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} />
+                            <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />
                             <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
                             <span className="vv-bp-msg">{r.message}</span>
                             {/* B40：行复制（VS Code Problems「Copy」的 hover 面——B30 复制钮同形；

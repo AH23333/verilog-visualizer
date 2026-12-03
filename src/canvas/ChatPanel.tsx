@@ -537,7 +537,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" onClick={() => setConfigOpen(false)}
                 style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
-                <span className="codicon codicon-settings" style={{ fontSize: 11, marginRight: 3 }} />{t('API 配置')}
+                <span className="codicon codicon-settings" style={{ fontSize: 11, marginRight: 3 }} aria-hidden="true" />{t('API 配置')}
               </button>
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--vscode-descriptionForeground, #aaa)', fontSize: 11 }}>
                 {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : t('模型与连接设置')}
