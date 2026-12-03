@@ -266,7 +266,7 @@ export function StatusBell() {
         {unseen > 0 && <span className="ide-status-bell-badge" data-workbench-status-bell-badge>{unseen}</span>}
       </button>
       {open && createPortal((
-        <div ref={panelRef} className="ide-notice-center" data-workbench-notice-center role="dialog" aria-label={t('通知')}
+        <div ref={panelRef} className="ide-notice-center" data-workbench-notice-center role="dialog" aria-modal="true" aria-label={t('通知')}
           tabIndex={-1}
           onKeyDown={(e: ReactKeyboardEvent<HTMLDivElement>) => {
             if (e.key !== 'Tab') return;
