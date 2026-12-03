@@ -979,6 +979,7 @@ export const EN: Record<string, string> = {
   '键入命令名…': 'Type a command name…',
   '没有匹配的项': 'No matching items',
   '快速选择': 'Quick pick',
+  '编辑便签': 'Edit note',
   '切换资源管理器': 'Toggle Explorer',
   '切换 AI 面板': 'Toggle AI Panel',
   // ⑪（R466 用户验收）：侧栏位置切换命令（VS Code workbench.sidePanel.location 同款）

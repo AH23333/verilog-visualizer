@@ -3823,6 +3823,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
             return (
               <textarea
                 data-note-edit=""
+                aria-label={t('编辑便签')}
                 autoFocus
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
