@@ -508,12 +508,12 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
                 data-workbench-term-tab={m.id}
                 onClick={() => { if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id); }}
                 title={m.ghost ? t('上次的会话（点击重开新 shell）') : m.exited ? t('{title}（已退出）', { title: face }) : (face !== m.title ? `${face}｜${m.title}` : face)}>
-                {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" />}
+                {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" aria-hidden="true" />}
                 <span className="vv-term-tab-title">{face}</span>
                 <button type="button" className="vv-term-tab-x" data-workbench-term-close={m.id}
                   title={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')} aria-label={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')}
                   onClick={(e) => { e.stopPropagation(); void closeSession(m.id); }}>
-                  <span className="codicon codicon-close" />
+                  <span className="codicon codicon-close" aria-hidden="true" />
                 </button>
               </div>
             );
@@ -521,7 +521,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           <button type="button" className="vv-term-tab-new" data-workbench-terminal-new
             title={t('新建终端')} aria-label={t('新建终端')}
             onClick={() => void newSession()}>
-            <span className="codicon codicon-plus" />
+            <span className="codicon codicon-plus" aria-hidden="true" />
           </button>
         </div>
         {/* 合并推送台账（照实说 ⛔ 静默）：suppressed 累计——合并 ≠ 丢失〔数据本体零丢〕；
@@ -546,7 +546,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       )}
       {phase === 'gated' && (
         <div className="vv-term-gate" data-workbench-terminal-gate>
-          <span className="codicon codicon-lock" />
+          <span className="codicon codicon-lock" aria-hidden="true" />
           <p>{t('终端默认关闭。启用后，shell 可执行任意进程；请只在信任当前工程时开启。')}</p>
           {enableErr !== null && (
             <p role="alert" data-workbench-terminal-enable-error>{t('启用终端失败：{msg}', { msg: enableErr })}</p>
@@ -567,7 +567,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       )}
       {phase === 'dead' && err !== null && (
         <div className="vv-term-gate" data-workbench-terminal-error>
-          <span className="codicon codicon-error" />
+          <span className="codicon codicon-error" aria-hidden="true" />
           <p>{t('终端起不来：{msg}', { msg: err })}</p>
         </div>
       )}
