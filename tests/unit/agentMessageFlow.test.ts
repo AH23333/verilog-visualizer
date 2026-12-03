@@ -69,6 +69,15 @@ describe('Agent 工具卡：MCP 门面折叠标题显示真实子工具（#121�
     }));
     expect(withOutput).toContain('展开全文');
     expect(withOutput).not.toContain('$ verilog-visualizer_tools_list');
+
+    const plain = renderToStaticMarkup(createElement(AgentToolCard, {
+      toolName: 'verilog-visualizer_tools_list',
+      args: { command: 'verilog-visualizer_tools_list' },
+      result: { stdout: '', exitCode: 0 },
+    }));
+    expect(plain, '没内容的行不再是一颗可 Tab 的死按钮').toContain('role="presentation"');
+    expect(plain).toContain('tabindex="-1"');
+    expect(plain).not.toContain('aria-expanded');
   });
 
   it.each(['tools_call', 'verilog-visualizer_tools_call'])('%s 用内层工具名作标题、只把实参留在摘要，data 属性保留门面名', (toolName) => {

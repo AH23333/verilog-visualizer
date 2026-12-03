@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667cf] — 2026-12-03
+
+- **c106 无内容工具卡仍是可 Tab 的死按钮**：c96 让没有输出/路径/命令的卡不再画「展开全文」、也不再挂 `aria-expanded`，但整行仍是 `<button>`——键盘用户会停在一颗按了毫无反应的按钮上，读屏也照念 button。无内容时补 `role="presentation"` 与 `tabIndex={-1}`，移出 Tab 序；行文本与状态 chip 保留。
+- 验证（定向，⛔ 全量）：`agentMessageFlow` 33/33，`tsc --noEmit` 0。当前面板未开，未真窗复拍。
+- 字据：`.tmpbuild/c106-progress.md`。
+
+---
+
 ## [R667ce] — 2026-12-03
 
 - **c105 门面卡图标/退出码没跟内层真颗走**：`verilog-visualizer_tools_call` 把真实子工具藏在 `command` 的 `inner → args` 里。c95 已用内层名做标题，但 c104 的 `isFileTool`、c98 的 `isShell` 仍按门面名判断——`fs.writeTextFile` 门面卡标题是「写入文件」却挂扳手；`sys.exec` 门面卡不显示终端图标，也不念退出码。

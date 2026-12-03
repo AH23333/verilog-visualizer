@@ -150,6 +150,10 @@ export function AgentToolCard({
       <button
         type="button"
         data-workbench-ai-expand
+        // R667cf：c96 只摘了 aria-expanded，行仍是一颗可 Tab 的 <button>——没有输出/路径/命令时
+        // 键盘用户会停在一颗按了没反应的「按钮」上。无内容＝presentation＋移出 Tab 序，保留行文本。
+        role={canExpand ? undefined : 'presentation'}
+        tabIndex={canExpand ? undefined : -1}
         aria-expanded={canExpand ? expanded : undefined}
         aria-controls={canExpand ? detailId : undefined}
         onClick={() => { if (canExpand) setExpanded((value) => !value); }}
