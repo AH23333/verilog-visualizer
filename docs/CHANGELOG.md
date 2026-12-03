@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ih] — 2026-12-03
+
+- **画布提示条可播报**：画布顶部的轻量提示条（引擎被坏线停了/复制落盘反馈等）是静态 div，一闪而过时屏读抓不到。补 role=status + aria-live=polite。新增 canvasNoticeStatusR667ih。
+
+---
+
 ## [R667ig] — 2026-12-03
 
 - **绑定落点条可播报**：「绑定写进了哪颗档」是会自动退场的中性提示，屏读完全不知道写过。补 role=status + aria-live=polite。新增 docBindNoteStatusR667ig。
