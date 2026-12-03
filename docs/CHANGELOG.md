@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667gm] — 2026-12-03
+
+- **状态机四个元数据输入框具名**：状态数/初始/输入位/输出位四个数字框原先只有前面的 span 文本，label 没关联，屏读只念「编辑框」。helper 拆出 data 键与中文名，四个框补 aria-label；data-fsm-meta 键不动，旧测试与自动化照用。新增 fsmMetaInputsNameR667gm。
+
+---
+
 ## [R667gl] — 2026-12-03
 
 - **寄存器位宽/初值输入框具名**：两个输入框只靠前面的裸 span 文本示意，label 未关联、屏读常只念「编辑框」。各补 aria-label。新增 dffPortsInputsNameR667gl。

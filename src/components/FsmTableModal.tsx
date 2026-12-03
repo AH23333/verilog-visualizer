@@ -125,8 +125,8 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
 
   const label = String(cell.get('label') || cell.get('celltype') || t('状态机'));
   const num = (v: string) => (v === '' ? '' : String(Number(v)));
-  const input = (aria: string, value: string, set: (s: string) => void, min: number, max: number) => (
-    <input data-fsm-meta={aria} value={value}
+  const input = (key: string, aria: string, value: string, set: (s: string) => void, min: number, max: number) => (
+    <input data-fsm-meta={key} aria-label={aria} value={value}
       onChange={(e) => set(num(e.target.value))}
       min={min} max={max}
       style={{ width: 52, padding: '1px 4px', fontSize: 'var(--fs-xs, 11px)', fontFamily: 'ui-monospace, monospace',
@@ -158,10 +158,10 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '6px 12px',
           fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-secondary, #666)',
           borderBottom: '1px solid var(--border-subtle, #eee)', flexWrap: 'wrap' }}>
-          <span>{t('状态数')} {input('states', String(states), (s) => setStates(Number(s) || 0), 1, 64)}</span>
-          <span>{t('初始')} {input('init', String(init), (s) => setInit(Number(s) || 0), 0, states - 1)}</span>
-          <span>{t('输入位')} {input('in', String(inBits), (s) => setInBits(Number(s) || 0), 1, 16)}</span>
-          <span>{t('输出位')} {input('out', String(outBits), (s) => setOutBits(Number(s) || 0), 1, 16)}</span>
+          <span>{t('状态数')} {input('states', t('状态数'), String(states), (s) => setStates(Number(s) || 0), 1, 64)}</span>
+          <span>{t('初始')} {input('init', t('初始'), String(init), (s) => setInit(Number(s) || 0), 0, states - 1)}</span>
+          <span>{t('输入位')} {input('in', t('输入位'), String(inBits), (s) => setInBits(Number(s) || 0), 1, 16)}</span>
+          <span>{t('输出位')} {input('out', t('输出位'), String(outBits), (s) => setOutBits(Number(s) || 0), 1, 16)}</span>
           <span style={{ flex: 1 }} />
           <button data-fsm-add="" onClick={() => setRows((rs) => [...rs, { state_in: 0, ctrl_in: '', state_out: 0, ctrl_out: '' }])}
             style={{ padding: '2px 8px', cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
