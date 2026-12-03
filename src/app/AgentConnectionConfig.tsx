@@ -307,7 +307,7 @@ export function AgentConnectionConfig({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          placeholder={t('provider/model（留空＝默认）')}
+          placeholder={t('模型名（留空＝默认）')}
           onChange={(event) => updateDraft({ ...draft, model: event.target.value })}
           style={controlStyle}
         />
@@ -329,7 +329,7 @@ export function AgentConnectionConfig({
           autoCorrect="off"
           spellCheck={false}
           placeholder={apiKeyPresent
-            ? t('已设（留空提交＝不动；清空请点右侧「清除」）')
+            ? t('已设 · 留空不改')
             : t('sk-…（保存到系统安全凭据，不写入工程）')}
           title={t('所选服务的 API key——仅保存到系统安全凭据存储，不写入工程、日志或状态。')}
           onChange={(event) => updateDraft({ ...draft, apiKey: event.target.value })}

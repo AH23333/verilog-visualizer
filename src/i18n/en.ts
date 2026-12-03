@@ -1911,7 +1911,7 @@ export const EN: Record<string, string> = {
   '保存供应商配置失败：{msg}': 'Failed to save provider config: {msg}',
   '测试进程没答话': 'The test process did not answer',
   '密钥': 'Key',
-  '已设（留空提交＝不动；清空请点右侧「清除」）': 'Set (submitting blank keeps it; use “Clear” on the right to remove)',
+  '已设 · 留空不改': 'Set · leave blank to keep',
   'sk-…（保存到系统安全凭据，不写入工程）': 'sk-… (saved to the system credential store, never written into the project)',
   '清除': 'Clear',
   '授权档案读不出（按默认策略运行）': 'grants file unreadable (default policy in effect)',
@@ -1995,7 +1995,7 @@ export const EN: Record<string, string> = {
   '密钥已设': 'Key set',
   "模型与连接设置": "Model and connection settings",
   "本机还没找到 {bin}。可先保存配置，或设置 {env} 后重试。": "{bin} is not installed. You can save the configuration now, or set {env} and retry.",
-  "provider/model（留空＝默认）": "provider/model (blank = default)",
+  "模型名（留空＝默认）": "Model name (blank = default)",
 
   // R583 dockviewMessages：第三方 dockview 内置文案的覆盖口（tab 关闭钮 aria-label ＋开关/最大化等 aria-live 播报）。
   // 译文照上游 DEFAULT_MESSAGES 的英文措辞，保证 en 壳与第三方默认面同话。

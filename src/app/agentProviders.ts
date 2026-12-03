@@ -198,7 +198,7 @@ const PROVIDERS: readonly AgentProvider[] = Object.freeze([
   }),
   freezeProvider({
     id: 'gemini',
-    label: 'Gemini（OpenAI compatible）',
+    label: 'Gemini（OpenAI 兼容）',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     protocol: 'openai-compatible',
     defaultBackend: 'opencode',
@@ -211,7 +211,7 @@ const PROVIDERS: readonly AgentProvider[] = Object.freeze([
   }),
   freezeProvider({
     id: CUSTOM_PROVIDER_ID,
-    label: '自定义（OpenAI compatible）',
+    label: '自定义（OpenAI 兼容）',
     baseUrl: '',
     protocol: 'openai-compatible',
     defaultBackend: 'opencode',
