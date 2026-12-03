@@ -548,20 +548,25 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         {/* 合并推送台账（照实说 ⛔ 静默）：suppressed 累计——合并 ≠ 丢失〔数据本体零丢〕；
             真丢行的措辞在 lostNoteText 那条线（「输出有缺口」），两条线 ⛔ 混。 */}
         {mergedCount > 0 && (
-          <span className="vv-term-merged" data-workbench-terminal-merged
+          <span className="vv-term-merged" data-workbench-terminal-merged role="status" aria-live="polite"
             title={t('宿主把 {n} 条输出合并为一次推送（50ms 窗内合并——数据没丢；真丢行时会单独标「输出有缺口」）', { n: mergedCount })}>
             {t('合并推送 {n} 条（数据没丢）', { n: mergedCount })}
           </span>
         )}
       </div>
       <div className="vv-term-host" ref={hostRef} data-workbench-terminal-host id="vv-term-host" role="tabpanel" aria-label={t('终端')} />
+      {phase === 'boot' && tabs.length === 0 && (
+        <div className="vv-term-exit-note" data-workbench-terminal-booting role="status" aria-live="polite">
+          {t('正在连接终端…')}
+        </div>
+      )}
       {tabs.length === 0 && phase === 'ready' && (
         <div className="vv-term-gate" data-workbench-terminal-empty>
           <p>{t('没有会话了——点 ＋ 新建一颗。')}</p>
         </div>
       )}
       {activeTab?.exited && !activeTab.ghost && (
-        <div className="vv-term-exit-note" data-workbench-terminal-exited>
+        <div className="vv-term-exit-note" data-workbench-terminal-exited role="status" aria-live="polite">
           {t('这颗会话的进程已退出（输出留屏——× 收掉它或开新会话）。')}
         </div>
       )}
@@ -574,6 +579,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           )}
           <div className="vv-term-gate-actions">
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-enable
+              aria-busy={enabling}
               disabled={enabling} onClick={() => void enableTerminal()}>
               {enabling ? t('正在启用…') : t('启用终端')}
             </button>
