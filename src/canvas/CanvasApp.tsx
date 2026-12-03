@@ -23,6 +23,7 @@ import HomeLink from '../components/HomeLink';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { onCanvasCmd } from '../app/ideBus';   // R401／I4：命令面板业务颗的接收缝
+import { errorText } from '../app/errorText';
 import { onFsTick } from '../app/externalChange';   // ⑧-2：watch 拍广播（fsChanged 单腿的 webview 内总线）
 import { createAutoRecompile, type AutoRecompileHandle } from './autoRecompile';   // ⑧-2：保存→自动重编译的闸
 import { contentDigest } from '../../shared/compileClosure';   // R633：快路指纹（digestDisk 接线用）
@@ -281,7 +282,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             label: t('打开所在目录'),
             run: () => {
               getHost().then((h) => h.revealLastExport()).catch((e) =>
-                flash(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
+                flash(t('打开所在目录失败：{msg}', { msg: errorText(e, 140) })));
             },
           } : undefined,
         });

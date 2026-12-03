@@ -50,6 +50,7 @@ import { showInput, showConfirm, showPick } from '../app/quickInput/quickInputSe
 import { showNotice, type NoticeOptions } from '../app/notice';   // 批次⑤收编：浮动提示唯一实现（⛔ 第二套 toast）
 import { onCanvasCmd, requestIdeOpen } from '../app/ideBus';   // backlog §2 尾巴：「审计部件绑定」命令的接收缝（bindings.audit→ideBus 广播→本组件臂）；① 总览清单的点跳回路（requestIdeOpen）
 import PartSearchDialog from './PartSearchDialog';
+import { errorText } from '../app/errorText';
 import ExprGenDialog from './ExprGenDialog';
 import {
   ANNOTATION_TYPE, NOTE_DEFAULT_W, NOTE_DEFAULT_H, noteMetrics,
@@ -2836,7 +2837,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
               label: t('打开所在目录'),
               run: () => {
                 getHost().then((h) => h.revealLastExport()).catch((e) =>
-                  showToast(t('打开所在目录失败：') + String((e as Error)?.message || e).slice(0, 140)));
+                  showToast(t('打开所在目录失败：{msg}', { msg: errorText(e, 140) })));
               },
             } : undefined,
           },
@@ -2845,7 +2846,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       else if (r.notSaved === 'cancelled') showToast(t('导出已取消（没有写文件）。'));
       else if (r.notSaved === 'noCircuit') showToast(t('画布尚未就绪，没有可导出的图形。'));
       // 批次⑩ action 漏斗：失败当场给一颗「重试」（带钮＝sticky，⛔ 2.8s 自退把钮带走）。
-      else showToast(t('SVG 导出失败：') + String(r.why || '').slice(0, 60),
+      else showToast(t('SVG 导出失败：{msg}', { msg: errorText(r.why, 60) }),
         { sticky: true, action: { label: t('重试'), run: () => handleExportSvg() } });
     });
   };
@@ -2866,7 +2867,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       showToast(t('综合网表已导出：') + name + '.v');
     } catch (e: any) {
       // 批次⑩ action 漏斗：网表导出是同步 try/catch，失败同样挂「重试」。
-      showToast(t('综合网表导出失败：') + String(e?.message || e).slice(0, 60),
+      showToast(t('综合网表导出失败：{msg}', { msg: errorText(e, 60) }),
         { sticky: true, action: { label: t('重试'), run: () => handleExportNetlist() } });
     }
   };
@@ -3011,7 +3012,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       recordPartBinding(gate.name, gate.id);
     } catch (e) {
       console.warn('[自定义门] 放置失败:', e);
-      showToast(t('自定义门「{name}」放置失败：{err}', { name: gate.name, err: String((e as any)?.message || e).slice(0, 80) }));
+      showToast(t('自定义门「{name}」放置失败：{err}', { name: gate.name, err: errorText(e, 80) }));
     }
   }, [snapVal, showToast, recordPartBinding]);
 
@@ -4033,7 +4034,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
                   if (g) placeCustomGate(g);
                   showToast(t('已存为部件「{name}」并放置实例', { name: asGate }));
                   setTimeout(() => zoomToFit(), 60);
-                } catch (e) { showToast(t('存部件失败：{err}', { err: String((e as Error)?.message || e) })); }
+                } catch (e) { showToast(t('存部件失败：{err}', { err: errorText(e) })); }
                 return;
               }
               const wrap = document.querySelector('[data-sandbox-wrapper]');
