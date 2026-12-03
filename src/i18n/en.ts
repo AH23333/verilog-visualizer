@@ -680,6 +680,7 @@ export const EN: Record<string, string> = {
   '存储器内容': 'Memory contents',
   '编辑地址 #{addr}': 'Edit address #{addr}',
   '地址 #{addr} 的值': 'Value at address #{addr}',
+  '请输入 0–{max} 的十进制、{bits} 位二进制或 x': 'Enter a decimal from 0 to {max}, a {bits}-bit binary value, or x',
   '存储器端口配置': 'Memory port config',
   '⤒ 顶层': '⤒ Top level',
   '正在布局…': 'Laying out…',

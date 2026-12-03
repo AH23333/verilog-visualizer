@@ -42,6 +42,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   });
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
+  const [err, setErr] = useState('');
 
   // Escape 关闭（走 onClose —— 关闭时 SandboxCanvas 会 commit，生成 memdataInit 快照）。
   // 编辑中那颗 Esc 由输入框自己吃掉（stopPropagation），不会冒到这里的 window 监听。
@@ -66,10 +67,13 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       // bits=32 → mod32 环绕＝1＝连 1 都拒；且 parseInt 长十进制串（>2^53）本身失精。
       // 全换 BigInt：范围判定与位串生成同尺（64 位数据字正解）。
       const n = BigInt(s);
-      if (n >= (1n << BigInt(bits))) { setEditing(null); setDraft(''); return; }
+      if (n >= (1n << BigInt(bits))) {
+        setErr(t('请输入 0–{max} 的十进制、{bits} 位二进制或 x', { max: String((1n << BigInt(bits)) - 1n), bits }));
+        return;
+      }
       bin = n.toString(2).padStart(bits, '0');
     } else {
-      setEditing(null); setDraft('');
+      setErr(t('请输入 0–{max} 的十进制、{bits} 位二进制或 x', { max: String((1n << BigInt(bits)) - 1n), bits }));
       return;
     }
     if (mem) {
@@ -82,7 +86,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       } catch { /* ignore */ }
     }
     setRows(prev => { const n = [...prev]; n[addr] = bin; return n; });
-    setEditing(null); setDraft('');
+    setEditing(null); setDraft(''); setErr('');
   };
 
   /** 批量填充全部字（运行中立即生效 + rows 同步）；展示帽 256 之外的字一并填——
@@ -130,6 +134,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
           {/* R639：`1 << bits` 提示位宽 ≥31 环绕＝上界文案乱数（与 commit 判定脱钩）——BigInt 同尺 */}
           {t('点击数值编辑：输入十进制（0–{max}）、等长二进制（如 {hint}）或 x。', { max: String((1n << BigInt(bits)) - 1n), hint: bits === 4 ? '0101' : '1' })}
           {mem ? t('修改立即写入运行中的电路。') : t('（引擎未运行，仅展示）')}
+          {err && <div role="alert" style={{ color: 'var(--danger, #b91c1c)', marginTop: 2 }}>{err}</div>}
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {rows.map((bin, addr) => (
@@ -143,16 +148,16 @@ export function MemoryViewModal({ cell, onClose }: Props) {
               <span style={{ flex: 1 }} />
               {editing === addr ? (
                 <input autoFocus data-mem-input aria-label={t('地址 #{addr} 的值', { addr })} value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => { setDraft(e.target.value); if (err) setErr(''); }}
                   onBlur={() => commit(addr, draft)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') commit(addr, draft);
-                    if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); }
+                    if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); setErr(''); }
                   }}
                   style={{ width: 90, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />
               ) : (
-                <button data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); }}
+                <button data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
                   style={{ padding: '1px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                     border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3,
                     background: 'transparent', color: 'var(--text, #333)' }}>
