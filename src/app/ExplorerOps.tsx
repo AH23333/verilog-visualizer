@@ -63,6 +63,7 @@ import { relOfUnifiedId, isDescendantTarget } from './explorerTree';
 import { explorerClipboard } from './explorerClipboard';   // R666g（F1）：板账本体住独立档（清板家归账本，⛔ 挂组装器——⑨a 薄壳纪律在册）
 // R456／报障⑦：右键绑定组对齐扩展壳 explorer/context（5 项，见文件头注与 bindingMenu.ts）。
 import { requestIdeOpen } from './ideBus';
+import { errorText } from './errorText';
 import {
   openBindingPicker, auditBindings, completeBindings, openBindingConfig, type BindingActionDeps,
 } from './bindingMenu';
@@ -277,7 +278,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
   const copyAbsMany = async (relsToCopy: string[]) => {
     if (!projectRoot) { flash(t('没能问到工程目录，复制不了绝对路径。')); return; }
     try { await copyText(relsToCopy.map((r) => absPath(projectRoot, r)).join('\n')); }
-    catch (e) { flash(t('没能写进剪贴板：') + why(e)); }
+    catch (e) { flash(t('没能写进剪贴板：{msg}', { msg: errorText(e) })); }
   };
 
   /** W3／R412·MAP#10：在系统文件管理器里亮出这一颗（bridgeRevealPath——桌面本地臂 revealPath）。

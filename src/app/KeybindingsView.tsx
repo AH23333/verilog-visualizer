@@ -27,9 +27,7 @@ import { allCommands } from './commands/registry';
 // B30：复制命令 ID（写板复用 ExplorerOps 同一颗〔B5a 先例〕——⛔ 第二份 clipboard 写法）。
 import { copyText } from './ExplorerOps';
 import { showNotice } from './notice';
-
-/** 宿主那句失败串原样上屏（ExplorerOps why 同款——裁 160）。 */
-const why = (e: unknown): string => String((e as Error)?.message || e).slice(0, 160);
+import { errorText } from './errorText';
 
 /**
  * 两副脸同一颗主人（F12／U11）：dockview 开格形（`props.api` 在场）与设置壳第九族嵌入形
@@ -141,7 +139,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                   <button type="button" className="ide-kb-copy" data-workbench-keybindings-copy
                     title={t('复制命令 ID（{id}）', { id: r.id })}
                     aria-label={t('复制命令 ID（{id}）', { id: r.id })}
-                    onClick={() => { void copyText(r.id).catch((e) => showNotice(t('没能写进剪贴板：') + why(e), { severity: 'error' })); }}>
+                    onClick={() => { void copyText(r.id).catch((e) => showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(e) }), { severity: 'error' })); }}>
                     <span className="codicon codicon-copy" />
                   </button>
                 </td>

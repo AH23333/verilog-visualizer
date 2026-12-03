@@ -41,9 +41,7 @@ import { isPreview, pinPreview } from './previewTabs';
 // B5a：复制路径/复制相对路径——写板与绝对拼接都复用 ExplorerOps 同一颗（⛔ 第二份写法）。
 import { absPath, copyText } from './ExplorerOps';
 import { showNotice } from './notice';
-
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（ExplorerOps why 同款主人——裁 160）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
+import { errorText } from './errorText';
 
 /** 右键菜单触发态：viewport 坐标（ContextMenu 是 fixed 定位）＋被点的 panel id。
  *  ⛔ 把 panel 对象存进 state：run 时按 id 现查（面板可能在菜单开着时被关掉——id 查不到＝菜单自散）。 */
@@ -165,14 +163,14 @@ export default function TabMenu({ api, containerRef, projectRoot }: {
         action: () => {
           if (!rel) return;
           if (!projectRoot) { showNotice(t('没能问到工程目录，复制不了绝对路径。'), { severity: 'warn' }); return; }
-          void copyText(absPath(projectRoot, rel)).catch((e) => showNotice(t('没能写进剪贴板：') + why(e), { severity: 'error' }));
+          void copyText(absPath(projectRoot, rel)).catch((e) => showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(e) }), { severity: 'error' }));
         },
       },
       {
         id: 'tab-copy-rel-path', label: t('复制相对路径'), disabled: rel === null,
         action: () => {
           if (!rel) return;
-          void copyText(rel).catch((e) => showNotice(t('没能写进剪贴板：') + why(e), { severity: 'error' }));
+          void copyText(rel).catch((e) => showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(e) }), { severity: 'error' }));
         },
       },
     ];
