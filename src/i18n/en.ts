@@ -1747,13 +1747,13 @@ export const EN: Record<string, string> = {
   '工程文件已变动——结果可能过期。': 'Project files changed — these results may be out of date.',
   '重新搜索': 'Search again',
   '工程里没有命中。': 'No hits in the project.',
-  '{n} 处命中 · {m} 份文件': '{n} hit(s) across {m} file(s)',
   '{n} 处 · {m} 行': '{n} hit(s) · {m} line(s)',
   '第 {n} 行，第 {c} 列': 'Line {n}, column {c}',
-  '命中太多——这次只回前 {n} 处（命中帽）。': 'Too many hits — this pass returned only the first {n} (match cap).',
-  '含命中的文件太多——这次只回前 {n} 份（文件帽）。': 'Too many files with hits — this pass returned only the first {n} (file cap).',
-  '工程太大——只翻了前 {n} 份文件就停了（扫描帽）。': 'The project is too large — only the first {n} files were scanned (scan cap).',
-  '工程太大——读取量到帽，只翻了 {n} 份文件（字节帽）。': 'The project is too large — the read budget ran out after {n} files (byte cap).',
+  '{n} 处命中 · {m} 个文件': '{n} matches in {m} files',
+  '命中太多——这次只显示前 {n} 处。': 'Too many matches — showing only the first {n}.',
+  '含命中的文件太多——这次只显示前 {n} 个文件。': 'Too many files with matches — showing only the first {n}.',
+  '工程太大——只查了前 {n} 个文件就停了。': 'Project too large — stopped after the first {n} files.',
+  '工程太大——读取量到上限，只查了 {n} 个文件。': 'Project too large — read budget exhausted after {n} files.',
 
   // ===== 批次⑭／§6-B：开窗决策（window.openFoldersInNewWindow / openFilesInNewWindow） =====
   '在新窗口打开': 'Open in New Window',

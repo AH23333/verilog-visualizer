@@ -362,19 +362,19 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           <p className="ide-search-note" data-workbench-search-summary>
             {session.receipt.matchCount === 0
               ? t('工程里没有命中。')
-              : t('{n} 处命中 · {m} 份文件', { n: session.receipt.matchCount, m: session.receipt.results.length })}
+              : t('{n} 处命中 · {m} 个文件', { n: session.receipt.matchCount, m: session.receipt.results.length })}
           </p>
           {trunc === 'match' && (
-            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('命中太多——这次只回前 {n} 处（命中帽）。', { n: session.receipt.matchCount })}</p>
+            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('命中太多——这次只显示前 {n} 处。', { n: session.receipt.matchCount })}</p>
           )}
           {trunc === 'file' && (
-            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('含命中的文件太多——这次只回前 {n} 份（文件帽）。', { n: session.receipt.results.length })}</p>
+            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('含命中的文件太多——这次只显示前 {n} 个文件。', { n: session.receipt.results.length })}</p>
           )}
           {trunc === 'scan' && (
-            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('工程太大——只翻了前 {n} 份文件就停了（扫描帽）。', { n: session.receipt.scannedFiles })}</p>
+            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('工程太大——只查了前 {n} 个文件就停了。', { n: session.receipt.scannedFiles })}</p>
           )}
           {trunc === 'bytes' && (
-            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('工程太大——读取量到帽，只翻了 {n} 份文件（字节帽）。', { n: session.receipt.scannedFiles })}</p>
+            <p className="ide-sec-truncated" data-workbench-search-truncated>{t('工程太大——读取量到上限，只查了 {n} 个文件。', { n: session.receipt.scannedFiles })}</p>
           )}
           {/* B69：替换预览（替换区开着＋有回包才画；闸错位＝禁用并照实说）。 */}
           {session.replaceOpen && preview && preview.spots > 0 && (
