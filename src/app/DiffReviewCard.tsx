@@ -57,7 +57,7 @@ function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: Review
         </span>
         {discarded
           ? <span data-vv-review-discarded style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已丢弃')}</span>
-          : <button data-vv-review-discard={hunk.index} disabled={busy} onClick={onDiscard} title={t('把这块改回原样（其余块不动）')} style={hunkBtnStyle}>
+          : <button data-vv-review-discard={hunk.index} disabled={busy} onClick={onDiscard} aria-label={t('丢弃第 {n} 块', { n: hunk.index + 1 })} title={t('把这块改回原样（其余块不动）')} style={hunkBtnStyle}>
               <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('丢弃这块')}
             </button>}
