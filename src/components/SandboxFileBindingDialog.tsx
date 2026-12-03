@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { baseName, dirOf, type SandboxFile } from '../store/sandboxStore';
 import { t } from '../i18n';   // S2-7：可见面文案过 t()（弹窗标题区两处直出被质检揪出）
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 /**
  * 沙盒「绑定...」文件级对话框（R100）—— 样式与编译模式 BindingDialog **完全一致**
@@ -44,15 +45,9 @@ export default function SandboxFileBindingDialog({
   fileName, isPart, celltypes, parts, partSource, autoMap, initial, onConfirm, onCancel,
 }: Props) {
   // Esc 与点遮罩同一条出路：回调塞 ref、依赖表 []（父组件每次渲染新建箭头函数）。
-  const closeRef = useRef(onCancel);
-  closeRef.current = onCancel;
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => { panelRef.current?.focus(); }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  useEscapeClose(onCancel);
   // 候选部件 = partSource（doc 模式宿主源，排前）+ parts（普通沙盒模式唯一来源），
   // 按 id 去重。文件名显示与 refreshGates 同一规则：去扩展名 + 所在文件夹。
   const allParts: FileBindingPart[] = (() => {

@@ -22,7 +22,8 @@ describe('R667ej：位宽/部件搜索/换绑三弹窗补屏读语义', () => {
   it('已有 Esc 出路不因加语义而丢（三处监听都在）', () => {
     for (const p of ['src/components/BusWidthDialog.tsx', 'src/components/PartSearchDialog.tsx', 'src/components/RebindDialog.tsx']) {
       const s = read(p);
-      expect(s, `${p} 缺 Escape 监听`).toContain("if (e.key === 'Escape')");
+      const hasEsc = s.includes("if (e.key === 'Escape')") || /useEscapeClose\(on(Close|Cancel)\);/.test(s);
+      expect(hasEsc, `${p} 缺 Escape 监听`).toBe(true);
     }
   });
 

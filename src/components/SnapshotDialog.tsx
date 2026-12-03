@@ -8,6 +8,7 @@
 import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import type { SnapshotList } from '../lib/host/host';
+import { useEscapeClose } from '../lib/useEscapeClose';
 
 interface Props {
   docName: string;
@@ -27,15 +28,9 @@ function whenText(at: number): string {
 }
 
 export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore, onClose }: Props) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => { panelRef.current?.focus(); }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  useEscapeClose(onClose);
 
   const rows = data?.versions ?? [];
   const shown = rows.length;

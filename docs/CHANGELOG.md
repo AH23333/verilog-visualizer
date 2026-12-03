@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667fn] — 2026-12-03
+
+- **四颗对话框复用 Escape/焦点还位钩子**：BusWidth/Rebind/Snapshot/SandboxFileBinding 各自维护 closeRef + 手挂 keydown；统一接 useEscapeClose，Esc 与关窗后焦点还位同享一份实现。旧断言改为认共享钩子。新增 dialogEscapeShareR667fn。
+
+---
+
 ## [R667fm] — 2026-12-03
 
 - **模态框关闭后焦点还位**：useEscapeClose 旧形按 [onClose] 重挂监听，且关框后焦点落回 body；改为回调 ref + 空依赖，挂载记原焦点、卸载 isConnected 时还回去。六个已接钩子的模态框同享。新增 modalFocusRestoreR667fm。

@@ -5,11 +5,10 @@ import { resolve } from 'node:path';
 const src = () => readFileSync(resolve(process.cwd(), 'src/components/SandboxFileBindingDialog.tsx'), 'utf8');
 
 describe('R667ek：沙盒文件绑定弹窗补 Escape 出路与表单可读名', () => {
-  it('Esc 与点遮罩同一条取消路（ref 固定回调，依赖表 []）', () => {
+  it('Esc 与点遮罩同一条取消路（共享钩子固定回调）', () => {
     const s = src();
-    expect(s, '关窗回调塞 ref').toContain('const closeRef = useRef(onCancel);');
-    expect(s, 'Esc 走取消而不是静默').toContain("if (e.key === 'Escape') closeRef.current();");
-    expect(s, '卸载摘监听').toContain("document.removeEventListener('keydown', onKey);");
+    expect(s, 'Esc 走取消而不是静默').toContain('useEscapeClose(onCancel);');
+    expect(s, '共享钩子').toContain("import { useEscapeClose } from '../lib/useEscapeClose';");
   });
 
   it('面板是具名 modal dialog，每颗下拉有自己的可读名', () => {

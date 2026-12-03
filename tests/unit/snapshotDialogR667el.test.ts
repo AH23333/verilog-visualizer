@@ -10,7 +10,7 @@ describe('R667el：快照对话框屏读语义与错误句收口', () => {
     expect(s, 'dialog 角色').toContain('role="dialog"');
     expect(s, 'aria-modal').toContain('aria-modal="true"');
     expect(s, '按面板标题报名').toContain("aria-label={t('上一版（写前快照）')}");
-    expect(s, 'Esc 监听').toContain("if (e.key === 'Escape') closeRef.current();");
+    expect(s, 'Esc 监听').toContain('useEscapeClose(onClose);');
   });
 
   it('读清单失败改结构化句式（⛔ 前缀和原因两块拼接）', () => {
