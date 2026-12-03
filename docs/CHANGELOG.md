@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ib] — 2026-12-03
+
+- **检查点错误/加载可播报**：检查点回滚册的「读取失败」与「正在读取检查点…」都是静态段落。失败补 role=alert，加载补 role=status + aria-live=polite，转圈图标已 aria-hidden。新增 checkpointStatusR667ib。
+
+---
+
 ## [R667ia] — 2026-12-03
 
 - **导出菜单 Tab 收单**：导出下拉里按 Tab，焦点可一路走出浮层而菜单仍悬着；改成 Tab 即关单并把焦点还给导出钮，再走默认 Tab 语义。新增 canvasExportTabR667ia。
