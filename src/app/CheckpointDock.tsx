@@ -24,6 +24,7 @@ import { CheckpointInbox, type CheckpointView } from './CheckpointInbox';
 import { checkpointFace } from './checkpointFace';
 import { useTransientNote } from '../hooks/useTransientNote';
 import { t } from '../i18n';
+import { errorText } from './errorText';
 
 type Mode = 'session' | 'code' | 'both';
 type Runtime = ReturnType<typeof useLocalRuntime>;
@@ -62,7 +63,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
     } catch (e) {
       if (aiThreadStorage.scopeId !== binding.localThreadId) return;
       setList(null);
-      setErr(String((e as Error)?.message || e));
+      setErr(errorText(e));
     }
   }, [bindingNow]);
 
@@ -136,7 +137,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         pending.current = null;
         setBusyId(null);
         onBusyChange(false);
-        holdNote(`⚠ ${e.message ?? t('会话回滚失败')}`);
+        holdNote(`⚠ ${errorText(e.message || t('会话回滚失败'))}`);
       }
     });
     return off;
@@ -205,7 +206,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
       }
       setBusyId(null);
       onBusyChange(false);
-      holdNote(`⚠ ${String((e as Error)?.message || e)}`);
+      holdNote(`⚠ ${errorText(e)}`);
     }
   }, [runtime, flashNote, holdNote, pull, bindingNow, onBusyChange, blocked]);
 

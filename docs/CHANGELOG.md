@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667dr] — 2026-12-03
+
+- **c144 检查点错误文本仍裸取 message**：设置错误、revert 事件、回滚 catch 三处各自 `String((e as Error)?.message || e)` / `e.message ?? ...`；空错误留白、长错误整段上屏。三处统一 `errorText`（空→未知原因，长截 160），revert 事件保留「会话回滚失败」兜底。验证（定向）：`checkpointFace` 11/11、`checkpointEscRoute` 12/12、`i18n` 27/27＝50 全绿，`tsc --noEmit` 0。
+
+---
+
 ## [R667dq] — 2026-12-03
 
 - **c143 API 连接测试失败时可能只显示一个「✗」**：`connectionErrorMessage` 对空 Error 返回空串，反馈行只剩符号；长错误也不截断。
