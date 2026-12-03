@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lb] — 2026-12-03
+
+- **搜索命中方向键真的搬焦点**：搜索结果 listbox 的 ↑/↓ 只更新 hitCur，roving tabIndex 随之把旧行变 -1，但 DOM 焦点仍留在旧行；读屏的 aria-activedescendant 也不在持焦元素上。方向键更新后把焦点送到新命中行。新增 searchArrowFocusR667lb。
+
+---
+
 ## [R667la] — 2026-12-03
 
 - **权限确认层 Tab 自囚、Esc 只退一层**：权限确认 alertdialog 只有两颗钮，但 Tab 可把焦点漏回背后输入区、菜单仍悬着；Esc 又被外层 document 捕获相连坐关整张菜单。确认层补 Tab/Shift+Tab 两钮成环，Esc 只退确认层并还焦清单，外层捕获相在该层内让路。新增 permissionConfirmTrapR667la。

@@ -159,7 +159,11 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
     if (imeComposing(e.nativeEvent)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setHitCursor(stepHitCursor(hitCur, visibleHits.length, e.key === 'ArrowDown' ? 1 : -1));
+      const next = stepHitCursor(hitCur, visibleHits.length, e.key === 'ArrowDown' ? 1 : -1);
+      setHitCursor(next);
+      // roving tabindex 只改 tabIndex 不会搬焦点：旧行仍持焦（且已变 -1），
+      // 读屏的 aria-activedescendant 也不在持焦元素上。键盘走位时把焦点送到新命中行。
+      if (next >= 0) document.getElementById(`ide-search-opt-${next}`)?.focus();
       return;
     }
     // Enter/Space 只在焦点落在清单本体（option/容器）时开命中——折叠钮/替换钮自己的键语义优先
