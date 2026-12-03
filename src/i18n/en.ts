@@ -1287,6 +1287,7 @@ export const EN: Record<string, string> = {
   '大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。': 'Outline serves Verilog sources (.v/.sv/.vh) — this file is outside that domain.',
   '这份文件里没有 module 声明。': 'No module declarations in this file.',
   '第 {line} 行': 'Line {line}',
+  '第 {line} 行（当前）': 'Line {line} (current)',
 
   // ===== UI 拉齐批 B6b：面包屑（源码格顶路径段条） =====
   '面包屑': 'Breadcrumbs',

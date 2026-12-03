@@ -36,6 +36,15 @@ export function crumbStep(count: number, current: number, key: string): number {
   return -1;
 }
 
+/** R667p：符号快选的当前行——activeSymbol 命中行；缺席/重名取首个。 */
+export function activeSymbolLine(
+  symbols: readonly { name: string; line: number }[],
+  activeSymbol?: string | null,
+): number | null {
+  if (!activeSymbol) return null;
+  return symbols.find((s) => s.name === activeSymbol)?.line ?? null;
+}
+
 export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol }: {
   path: string;
   /** B19：符号段三 props（SourcePanel **本格**现算下行——⛔ 全局台账：那是活动格读数，非活动格会错位）；
@@ -74,12 +83,18 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
   /** B19：点符号段＝快选全清单跳行（VS Code 面包屑符号段的「同层符号」面）。 */
   const openSymbols = async (): Promise<void> => {
     if (!symbols || symbols.length === 0 || !onPickSymbol) return;
+    const curLine = activeSymbolLine(symbols, activeSymbol);
     const items: QuickPickItem[] = symbols.map((s) => ({
       id: String(s.line),
       label: s.name,
-      description: t('第 {line} 行', { line: s.line }),
+      description: s.line === curLine ? t('第 {line} 行（当前）', { line: s.line }) : t('第 {line} 行', { line: s.line }),
     }));
-    const sel = await showPick({ title: t('选择符号'), placeHolder: t('选择符号'), items });
+    const sel = await showPick({
+      title: t('选择符号'),
+      placeHolder: t('选择符号'),
+      items,
+      activeId: curLine === null ? undefined : String(curLine),
+    });
     if (!sel) return;   // Esc＝撤（⛔ 说话）
     onPickSymbol(Number(sel.id));
   };

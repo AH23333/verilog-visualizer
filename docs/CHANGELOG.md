@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667p] — 2026-12-03
+
+- **c38 面包屑符号快选预选光标所在符号**：
+  - **定罪**：`openSymbols` 不传 `activeId`，当前符号也不带标记。双模块文件光标在 `beta`，点面包屑符号段，快选高亮第一颗 `alpha`；直接回车跳到 `alpha`——c31 只修了键盘环，选中值仍错。
+  - **修形**：新增纯函数 `activeSymbolLine(symbols, activeSymbol)`（命中行／缺席 null／重名取首个）；`openSymbols` 把当前符号行作为 `activeId`，其描述写「第 {line} 行（当前）」，其余照旧；`en.ts` 补词条。
+- 验证（定向，⛔ 全量）：新册 `breadcrumbSymbolCurrentR667p` 3/3＋`breadcrumbsKeyboardR667i`/`pickQueryResetR667o` 共 **3 册 16/16** 绿，`tsc --noEmit` 0。桌面真臂：`src-tauri/c38-multi.v`（alpha/beta 双模块）光标置 `beta` 行 6→点符号段＝两项、`aria-selected=5`、文案 `beta第 5 行（当前）`；回车落行 5 且焦点回编辑器；关档回「欢迎＋AI 面板」，砂样已删。
+- 字据：`.tmpbuild/{r667p-0-symbol-current,r667p-1-enter-beta,r667p-2-restored}.png`、`.tmpbuild/c38-progress.md`。
+
+---
+
 ## [R667o] — 2026-12-02
 
 - **c37 选择清单清空过滤后回当前项**：
