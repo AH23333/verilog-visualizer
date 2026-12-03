@@ -233,7 +233,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
           border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.45 : 1, fontFamily: 'inherit',
         }}
       >
-        <span className="codicon codicon-history" style={{ fontSize: 12 }} />
+        <span className="codicon codicon-history" aria-hidden="true" style={{ fontSize: 12 }} />
         {face.text}
       </button>
       {open && (
