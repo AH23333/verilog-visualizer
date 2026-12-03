@@ -194,7 +194,8 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
 
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
-          <span style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
+          <span role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
+            style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
             {err || t('改这些项都要重建器件；原有连线只在重建后仍有同名端口时才接回（关掉某一脚，它的连线会被丢弃）。')}
           </span>
           <button data-dffports-cancel="" onClick={onClose}
