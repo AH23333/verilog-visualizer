@@ -108,6 +108,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
   return (
     <div data-memports-modal="" onClick={onClose}
+      role="dialog" aria-modal="true" aria-label={t('存储器端口配置')}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div onClick={(e) => e.stopPropagation()}

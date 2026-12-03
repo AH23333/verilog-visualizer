@@ -32,3 +32,21 @@ describe('R667dx 模态框 Escape 关闭', () => {
     });
   }
 });
+
+describe('R667dy 模态框对话框语义', () => {
+  const files = [
+    'src/components/DffPortsModal.tsx',
+    'src/components/FsmTableModal.tsx',
+    'src/components/MemoryViewModal.tsx',
+    'src/components/MemPortsModal.tsx',
+    'src/components/SandboxExpandModal.tsx',
+  ];
+  for (const file of files) {
+    it(`${file} 有 dialog 语义与可读名`, () => {
+      const src = read(file);
+      expect(src).toContain('role="dialog"');
+      expect(src).toContain('aria-modal="true"');
+      expect(src).toMatch(/aria-label=\{t\('[^']+'\)\}/);
+    });
+  }
+});

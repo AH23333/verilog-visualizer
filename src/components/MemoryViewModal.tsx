@@ -112,6 +112,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1200,
       display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      role="dialog" aria-modal="true" aria-label={t('存储器内容')}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div data-memory-view style={{ background: 'var(--surface, #fff)', borderRadius: 8,
         width: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column',

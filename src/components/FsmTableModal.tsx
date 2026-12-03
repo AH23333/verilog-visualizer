@@ -141,6 +141,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
 
   return (
     <div data-fsm-modal="" onClick={onClose}
+      role="dialog" aria-modal="true" aria-label={t('状态机转移表')}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div onClick={(e) => e.stopPropagation()}

@@ -279,6 +279,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
 
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      role="dialog" aria-modal="true" aria-label={t('内部电路')}
       style={{ position: 'absolute', inset: 0, zIndex: 40, display: 'flex', alignItems: 'center',
         justifyContent: 'center', background: 'rgba(0,0,0,.45)' }}>
       <div style={{ width: '80%', height: '78%', display: 'flex', flexDirection: 'column',
