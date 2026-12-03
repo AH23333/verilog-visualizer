@@ -491,6 +491,7 @@ export const EN: Record<string, string> = {
   '部件定义「{name}」不存在或已删除': 'Part definition "{name}" does not exist or was deleted',
   '内嵌子电路': 'Embedded subcircuit',
   '上下文菜单': 'Context menu',
+  '跨文件改名确认': 'Cross-file rename confirmation',
   '回退第 {n} 号检查点的会话': 'Rewind session to checkpoint {n}',
   '回退第 {n} 号检查点的代码': 'Rewind code to checkpoint {n}',
   '回退第 {n} 号检查点的会话和代码': 'Rewind session and code to checkpoint {n}',
