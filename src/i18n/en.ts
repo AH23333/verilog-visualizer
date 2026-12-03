@@ -679,6 +679,7 @@ export const EN: Record<string, string> = {
   '状态机转移表': 'State machine transition table',
   '存储器内容': 'Memory contents',
   '编辑地址 #{addr}': 'Edit address #{addr}',
+  '地址 #{addr} 的值': 'Value at address #{addr}',
   '存储器端口配置': 'Memory port config',
   '⤒ 顶层': '⤒ Top level',
   '正在布局…': 'Laying out…',

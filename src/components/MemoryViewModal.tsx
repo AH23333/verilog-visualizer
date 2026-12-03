@@ -142,7 +142,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
               <span style={{ width: 48, color: 'var(--text-muted, #888)' }}>= {decOf(bin)}</span>
               <span style={{ flex: 1 }} />
               {editing === addr ? (
-                <input autoFocus data-mem-input value={draft}
+                <input autoFocus data-mem-input aria-label={t('地址 #{addr} 的值', { addr })} value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={() => commit(addr, draft)}
                   onKeyDown={(e) => {
