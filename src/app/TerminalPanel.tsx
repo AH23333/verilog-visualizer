@@ -532,6 +532,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
                 {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" aria-hidden="true" />}
                 <span className="vv-term-tab-title">{face}</span>
                 <button type="button" className="vv-term-tab-x" data-workbench-term-close={m.id}
+                  tabIndex={m.id === activeId ? 0 : -1}
                   title={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')} aria-label={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')}
                   onClick={(e) => { e.stopPropagation(); void closeSession(m.id); }}>
                   <span className="codicon codicon-close" aria-hidden="true" />

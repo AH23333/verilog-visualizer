@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kx] — 2026-12-03
+
+- **终端会话关闭钮随活动页走**：终端 tab 条已做 roving tabIndex，但每条会话里的关闭钮仍全量可 Tab：非活动会话的 × 也占停靠位，键盘序列与「只有活动页在序」相悖。关闭钮改为仅活动会话 tabIndex=0，其余 -1。新增 terminalTabCloseRovingR667kx。
+
+---
+
 ## [R667kw] — 2026-12-03
 
 - **审批卡折叠按钮广播管辖域**：改动预览与详情两颗展开钮只有 aria-expanded，没告诉读屏展开的是哪块。给预览体与详情文本补稳定 id（useId），两颗钮补 aria-controls。新增 approvalExpandedControlsR667kw。
