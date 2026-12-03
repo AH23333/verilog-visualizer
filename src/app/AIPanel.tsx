@@ -644,7 +644,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
             ? t('agent 读数：问不出（status 读取失败）。')
             : status && !status.agent
               ? t('模型信息暂时读不到。')
-              : <>{t('助手')} · {speaker}</>}
+              : <>{speaker}</>}
         </span>
         {/* 后端名册不可用的项仍可选，先把配置存好；title 与选中后的警示说明缺什么。 */}
         <select
