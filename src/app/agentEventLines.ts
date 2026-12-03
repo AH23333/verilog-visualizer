@@ -8,10 +8,12 @@
  */
 import { t } from '../i18n';
 import type { AgentEvent } from '../lib/host/agentHost';
+import { errorText } from './errorText';
 
-/** error 事件的失败脸：消息缺席＝兜底句（⛔ 渲染出「⚠ undefined」，也⛔ 端英文 `agent error`）。 */
+/** error 事件的失败脸：消息缺席＝兜底句（⛔ 渲染出「⚠ undefined」，也⛔ 端英文 `agent error`）。
+ *  R667fu：多行/超长错误压成一行（240），两脸共用的错误行不再撑破卡面。 */
 export function errorLine(e: Pick<AgentEvent, 'message'>): string {
-  return `⚠ ${e.message ?? t('AI 助手遇到错误，请重试。')}`;
+  return `⚠ ${e.message ? errorText(e.message, 240) : t('AI 助手遇到错误，请重试。')}`;
 }
 
 /** approval 问询的流内指路句（交互归 approvalClient 浮卡——全窗可见；流内只指路 ⛔ 第二套卡）。 */
