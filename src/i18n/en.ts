@@ -882,8 +882,8 @@ export const EN: Record<string, string> = {
   '后台已结束，可以继续输入': 'Background run ended; you can type again',
   '会话分支 30 秒还没落定——已停止等待，可重试；当前历史未截断。': 'The session branch did not settle within 30 seconds. Waiting stopped; you can retry. Current history was not truncated.',
   '临时会话：关闭后清空；需要保存历史与完整工具审阅，请使用工作台 AI 面板。': 'Temporary session: closing clears it. Use the workbench AI panel for saved history and full tool review.',
-  'Aider 模型名或本地端点（留空＝CLI 默认）': 'Aider model name or local endpoint (blank = CLI default)',
-  '写进 aider 的 --model；可填模型名或本地端点。留空＝吃 aider CLI 自身默认。': 'Passed to aider as --model; enter a model name or local endpoint. Blank uses the aider CLI default.',
+  'Aider 模型名或本地服务地址（留空＝使用 Aider 默认）': 'Aider model name or local service address (blank = use Aider’s default)',
+  '填写 Aider 的模型名或本地服务地址；留空则使用 Aider 自带的默认模型。': 'Enter the Aider model name or local service address; leave blank to use Aider’s built-in default model.',
   // ===== R377／#202 AI 面板收尾（后端下拉搬进壳面板＋file_edit 诚实内容卡） =====
   // 换后端四键（'换后端'/'在读…'/'本机没找到…'/'已切到…'/'换后端失败…'）R200 起在场，⛔ 重复登记。
   '展开全文': 'Show full content',

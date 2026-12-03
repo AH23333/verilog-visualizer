@@ -738,8 +738,8 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           data-workbench-ai-model
           value={modelDraft}
           disabled={!agent}
-          placeholder={t('Aider 模型名或本地端点（留空＝CLI 默认）')}
-          title={t('写进 aider 的 --model；可填模型名或本地端点。留空＝吃 aider CLI 自身默认。')}
+          placeholder={t('Aider 模型名或本地服务地址（留空＝使用 Aider 默认）')}
+          title={t('填写 Aider 的模型名或本地服务地址；留空则使用 Aider 自带的默认模型。')}
           onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
           onBlur={() => {
             // F7（15 号档甲·噪声）：blur 无变化也发 configure＋status＝纯噪声（Enter 路 R497 已收敛，
