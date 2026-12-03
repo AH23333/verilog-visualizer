@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667bi] — 2026-12-03
+
+- **c83 文字动作钮不再继承图标宽**：继 c82 删除会话确认后，消息编辑（取消/保存并重新生成）与线程重命名（取消/保存）四颗文字按钮同样只覆写 padding/height，仍被 `messageActionStyle` 的 24px 宽挤成竖排。四颗统一 `width:auto; min-width:60`。
+- 验证（定向，⛔ 全量）：`aiTextButtonsFitR667bi` 1/1 绿，`tsc --noEmit` 0。桌面：重命名面板 280px；取消 60×24、保存 60×24，`scrollWidth=clientWidth`，文字完整。
+- 字据：`.tmpbuild/r667bi-0-rename-fit.png`、`.tmpbuild/c83-progress.md`。
+
+---
+
 ## [R667bh] — 2026-12-03
 
 - **c82 删除会话确认面板收拾干净**：确认面板沿用消息动作的 24px 正方形按钮样式，仅覆写 padding/height；「取消」「确认删除」被挤成 24px 宽，文字竖折、右缘裁字。两颗按钮改 `width:auto; min-width:60`（宽 60/66），文字完整。

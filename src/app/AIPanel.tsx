@@ -1148,8 +1148,8 @@ function MessageActions() {
             style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', minHeight: 76, maxHeight: 220, resize: 'vertical', padding: '7px 8px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.45 }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-message-edit-cancel="" disabled={branch?.busy} onClick={() => setEditing(false)} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
-            <button type="button" data-workbench-ai-message-edit-save="" disabled={branch?.busy || unchanged} onClick={saveEdit} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: branch?.busy || unchanged ? 0.45 : 1 }}>{t('保存并重新生成')}</button>
+            <button type="button" data-workbench-ai-message-edit-cancel="" disabled={branch?.busy} onClick={() => setEditing(false)} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-message-edit-save="" disabled={branch?.busy || unchanged} onClick={saveEdit} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: branch?.busy || unchanged ? 0.45 : 1 }}>{t('保存并重新生成')}</button>
           </div>
         </div>
       )}
@@ -1675,8 +1675,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => closePanel()} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
-            <button type="submit" data-workbench-ai-thread-rename-save="" disabled={renaming || !draft.trim()} style={{ ...messageActionStyle, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)' }}>{t('保存')}</button>
+            <button type="button" data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => closePanel()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="submit" data-workbench-ai-thread-rename-save="" disabled={renaming || !draft.trim()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)' }}>{t('保存')}</button>
           </div>
         </form>
       )}
