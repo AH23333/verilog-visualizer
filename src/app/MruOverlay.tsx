@@ -22,6 +22,11 @@ export default function MruOverlay({ items, index }: { items: MruSwitcherItem[];
           </div>
         ))}
       </div>
+      {/* 纯键盘手势没有焦点可依——选中项变化靠一颗屏外状态区播报（松开 Ctrl 前听得到下一格是谁）。 */}
+      <div role="status" aria-live="polite" style={{
+        position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden',
+        clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
+      }}>{items[index] ? t('切换到：{title}', { title: items[index].title }) : ''}</div>
     </div>
   );
 }

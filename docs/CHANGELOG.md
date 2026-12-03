@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ir] — 2026-12-03
+
+- **MRU 选中项可播报**：Ctrl+Tab 切换器没有焦点，屏读用户听不到当前选的是哪一格。遮罩里补一颗屏外 role=status + aria-live=polite，报「切换到：标题」，随 index 变化更新。新增 mruLiveR667ir。
+
+---
+
 ## [R667iq] — 2026-12-03
 
 - **MRU 文件图标屏读隐藏**：Ctrl+Tab 切换器每行的文件图标是装饰 codicon，未标 aria-hidden 时可能被读成私用区字符。补 aria-hidden=true。新增 mruIconHiddenR667iq。
