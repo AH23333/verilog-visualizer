@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667kh] — 2026-12-03
+
+- **底部面板 tab 环序与 Home/End**：底部面板三 tab 都带 tabIndex 默认可聚焦，Tab 要连按三次才出得去；补 roving tabindex（仅活动 tab 为 0），键盘补 Home/End 直达首末。新增 bottomTabsRovingR667kh。
+
+---
+
 ## [R667kg] — 2026-12-03
 
 - **沙盒绑定横幅即时播报**：沙盒画布三类绑定横幅只有颜色：循环依赖、硬缺失（alert），同名兜底提示（status）。补活区角色，加载即念。新增 sandboxBannerLiveR667kg。

@@ -105,10 +105,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
   // R667j：面板根（焦点请求落点查询用——只在本面板树里找，⛔ 全文档乱抓）。
   const rootRef = useRef<HTMLDivElement | null>(null);
   const onTabKey = (e: RKeyboardEvent): void => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
     e.preventDefault();
     const at = TAB_ORDER.indexOf(tab);
-    const next = TAB_ORDER[(at + (e.key === 'ArrowRight' ? 1 : TAB_ORDER.length - 1)) % TAB_ORDER.length];
+    const next = e.key === 'Home' ? TAB_ORDER[0]
+      : e.key === 'End' ? TAB_ORDER[TAB_ORDER.length - 1]
+      : TAB_ORDER[(at + (e.key === 'ArrowRight' ? 1 : TAB_ORDER.length - 1)) % TAB_ORDER.length];
     onTabChange(next);
     tabRefs.current[next]?.focus();
   };
@@ -249,6 +252,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           <button className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.problems = el; }}
             role="tab" id="vv-bp-tab-problems" aria-selected={tab === 'problems'} aria-controls="vv-bp-body"
+            tabIndex={tab === 'problems' ? 0 : -1}
             data-workbench-panel-tab="problems" onClick={() => onTabChange('problems')} onKeyDown={onTabKey}>
             {t('问题')}
             {problems.length + cfgRows.length > 0 && <span className="vv-bp-badge" data-workbench-panel-badge>{problems.length + cfgRows.length}</span>}
@@ -256,6 +260,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           <button className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.output = el; }}
             role="tab" id="vv-bp-tab-output" aria-selected={tab === 'output'} aria-controls="vv-bp-body"
+            tabIndex={tab === 'output' ? 0 : -1}
             data-workbench-panel-tab="output" onClick={() => onTabChange('output')} onKeyDown={onTabKey}>
             {t('输出')}
           </button>
@@ -263,6 +268,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           <button className={'vv-bp-tab' + (tab === 'terminal' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.terminal = el; }}
             role="tab" id="vv-bp-tab-terminal" aria-selected={tab === 'terminal'} aria-controls="vv-bp-terminal-body"
+            tabIndex={tab === 'terminal' ? 0 : -1}
             data-workbench-panel-tab="terminal" onClick={() => onTabChange('terminal')} onKeyDown={onTabKey}>
             {t('终端')}
           </button>
