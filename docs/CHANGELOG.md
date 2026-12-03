@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-## [R667at] — 2026-12-03
+## [R667au] — 2026-12-03
+
+- **c69 AI 后端下拉补位标**：状态行只摆一颗裸下拉念 `opencode`，读者不知道它在选什么。下拉前补「后端」二字，title 改为「后端：切换从下一轮生效（正在跑的那轮照旧跑完）。」。
+- 验证（定向，⛔ 全量）：`aiStatusBackendLabelR667au` 1/1 绿，`tsc --noEmit` 0。桌面：位标 `后端`，下拉宽 157px，状态行 66px 未增高。
+- 字据：`.tmpbuild/r667au-0-backend-label.png`、`.tmpbuild/c69-progress.md`。
+
+---
 
 - **c68 AI 输入区控制面去长 id**：模型按钮原念 `vv-custom/bailu-2.7-free`，在 111px 里被截成 `vv-custom/ba...`——provider 前缀吃掉全部宽度、模型名看不见。改为只念末段并按宽折字（`bailu-2.7-fr…`），完整名进 `title`/菜单；权限档 `完全访问（工程内）` 收成 `完全访问`（范围留在说明）；「管理」钮改「模型管理」。实测两个触发器 0 溢出，行内三颗全放下。
 - 验证（定向，⛔ 全量）：`aiComposerLabelsR667at` 2/2＋`aiThreadFaceR667ar` 2/2＝**2 册 4/4** 绿，`tsc --noEmit` 0。桌面：`perm=默认`、`model=bailu-2.7-fr…`、`manage=模型管理`，`trigger overflow=[false,false]`。

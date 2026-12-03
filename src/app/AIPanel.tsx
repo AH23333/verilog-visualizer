@@ -652,13 +652,14 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           </span>
         )}
         {/* 后端名只由下拉念一次（R667am：旧形文本与下拉各念一遍同一身份）。 */}
+        <span style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('后端')}</span>
         <select
           data-workbench-ai-backend
           aria-label={t('换后端')}
           value={agent?.backend ?? ''}
           disabled={!agent || busy}
           onChange={(e) => void switchBackend(e.target.value)}
-          title={t('切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。')}
+          title={t('后端：切换从下一轮生效（正在跑的那轮照旧跑完）。')}
           style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
