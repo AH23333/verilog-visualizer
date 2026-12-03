@@ -69,7 +69,6 @@ import {
 } from './bindingMenu';
 
 /** 宿主拒单原文上屏（裁长度——侧栏⛔ 把布局撑破；IdeShell 的 why 同款 160）。 */
-const why = (e: unknown) => String((e as Error)?.message || e).slice(0, 160);
 
 /** 绝对路径拼接（复制路径用）：工程根本就带 Windows 反斜杠，rel 是宿主交的 `/` 形——统一折成 `\`。
  *  （桌面壳正本＝Windows；真有非 Windows 桌面版那天再按壳分流。） */
@@ -211,7 +210,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
   /** 发枪：成＝先落台账/联动再刷新（树自己变＝反馈，⛔ 成功横幅）；败＝宿主拒单原文进错误脸。
    *  R387：dirs＝失效目录提示（'u' 节的增量失效链；src/doc 缺席＝全量 reload）。 */
   const run = (p: Promise<unknown>, onOk?: () => void, dirs?: string[]) => {
-    p.then(() => { onOk?.(); onChanged(dirs); }).catch((e) => flash(why(e)));
+    p.then(() => { onOk?.(); onChanged(dirs); }).catch((e) => flash(errorText(e)));
   };
   /** R387：多文件批量发枪（统一树粘贴用）——逐颗走、失败收集（⛔ 一颗失败全停）；返回失败清单
    *  （闪脸归调用方——字面量键在调用方，i18n 完备性闸扫字面量）＋失效目录汇总照递
@@ -220,7 +219,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     const failures: string[] = [];
     for (const it of items) {
       try { await it.go(); }
-      catch (e) { failures.push(`${it.label}：${why(e)}`); }
+      catch (e) { failures.push(`${it.label}：${errorText(e)}`); }
     }
     onChanged(dirs);
     return failures;
@@ -288,7 +287,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
    *  ⚠ 屏幕上到底开出那扇 OS 窗⛔ 是这一层能证的（假浏览器里没有 OS）＝真机点验那一格；
    *  这里能钉的是那一发真发到宿主边界＋拒单时宿主原文进现成那颗错误脸（⛔ "按了没反应"）。 */
   const reveal = async (rel: string) => {
-    try { await bridgeRevealPath(rel); } catch (e) { flash(why(e)); }
+    try { await bridgeRevealPath(rel); } catch (e) { flash(errorText(e)); }
   };
 
   /** R456／报障⑦：绑定组 5 项的公共宿主依赖（结果进中性注行、错误进错误脸、表改动刷新目录）。
@@ -300,7 +299,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
   };
   /** 绑定动作的异步包装：结算结果给 flashNote，宿主拒单原文给 flash（与 run 同款两张脸分家）。 */
   const bindingGo = (p: Promise<string | void>) => {
-    void p.then((msg) => { if (msg) flashNote(msg); }).catch((e) => flash(why(e)));
+    void p.then((msg) => { if (msg) flashNote(msg); }).catch((e) => flash(errorText(e)));
   };
 
   /** W3／R407 步④：固化自动绑定（bridgeMaterializeBindings——bindings.materialize 的桌面脸）。
@@ -313,7 +312,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
         ? t('已固化 {count} 条自动绑定进该目录的 {file}：{list}', { count: r.done.length, file: '.verilogviz.json', list: r.done.slice(0, 3).join('、') }) + (r.done.length > 3 ? '…' : '')
         : t('没有需要固化的自动绑定（未录入的要么已按记录走，要么无同名可解）。'));
       if (r.done.length > 0) onChanged([parentDirOf(rel)]);
-    } catch (e) { flash(why(e)); }
+    } catch (e) { flash(errorText(e)); }
   };
 
   /** R387：粘贴主人（语义见文件头注）。dir＝落点目录（''＝工程根）。 */
@@ -324,7 +323,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     try {
       const listing = await bridgeChildrenOf(dir);
       taken = new Set<string>([...listing.dirs.map((d) => d.name), ...listing.files.map((f) => f.name)]);
-    } catch (e) { flash(t('粘贴目标目录没能读出来：') + why(e)); return; }
+    } catch (e) { flash(t('粘贴目标目录没能读出来：{msg}', { msg: errorText(e) })); return; }
     const items: Array<{ label: string; go: () => Promise<unknown> }> = [];
     const srcParents: string[] = [];
     const blocked: string[] = [];
@@ -383,7 +382,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     if (rel === undefined || rel.trim() === '') return;
     const clean = rel.trim().split('\\').join('/');
     let list: SnapshotList | null = null;
-    try { list = await (await getHost()).listSnapshots(clean); } catch (e) { flash(why(e)); return; }
+    try { list = await (await getHost()).listSnapshots(clean); } catch (e) { flash(errorText(e)); return; }
     if (list.versions.length === 0) {
       flashNote(list.indexPresent ? t('这颗文件没留过快照。') : t('这台工程还没留过快照账。'));
       return;
@@ -401,7 +400,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
       await (await getHost()).restoreSnapshot(clean, Number(pick.id));
       flashNote(t('已退回 {rel} 的第 {seq} 版。', { rel: clean, seq: pick.id }));
       onChanged([parentDirOf(clean)]);
-    } catch (e) { flash(why(e)); }
+    } catch (e) { flash(errorText(e)); }
   };
 
   /**
@@ -514,7 +513,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
           const okDirs = new Set<string>();
           for (let i = 0; i < items.length; i++) {
             try { await items[i].go(); if (d.isDir || d.dirRels?.includes(d.targets[i])) onDirChange?.(d.targets[i], null); else lastDeletedRel = d.targets[i]; okDirs.add(parentDirOf(d.targets[i])); }
-            catch (e) { failures.push(`${items[i].label}：${why(e)}`); }
+            catch (e) { failures.push(`${items[i].label}：${errorText(e)}`); }
           }
           if (failures.length > 0) flash(t('有 {n} 颗没能删除：', { n: failures.length }) + failures.slice(0, 3).join('；') + (failures.length > 3 ? '…' : ''));
           onChanged([...okDirs]);

@@ -1973,7 +1973,7 @@ describe('W3／R412：桌面 reveal 门（MAP#10——复用 R212 那两条 expl
     // 退役——三节全统一树，行菜单这一颗覆盖所有树）。
     expect((ops412.match(/id: 'explorer-reveal'/g) || []).length, '统一树 reveal 项恰一颗（死分支那颗已随 R452／低③ 退役）').toBe(1);
     expect(ops412, '多选灰掉（⛔ 默默只亮第一颗）').toContain('disabled: multi, action: () => { void reveal(rel); }');
-    expect(ops412, '失败交回现成那颗错误脸＋现成裁剪主人').toContain('catch (e) { flash(why(e)); }');
+    expect(ops412, '失败交回现成那颗错误脸＋现成裁剪主人').toContain('catch (e) { flash(errorText(e)); }');
     expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约（agent 面有这颗＝R170 反尺）').not.toContain('revealPath');
     expect(deskRoster('revealPath'), '两份 DESK_LOCAL_RPC 逐字相同・这批那颗都在').toBe(true);
     expect(deskHostRoster('revealPath'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
