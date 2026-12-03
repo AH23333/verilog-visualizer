@@ -152,7 +152,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   style={{ width: 90, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />
               ) : (
-                <button data-mem-edit={addr} onClick={() => { setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); }}
+                <button data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); }}
                   style={{ padding: '1px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                     border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3,
                     background: 'transparent', color: 'var(--text, #333)' }}>

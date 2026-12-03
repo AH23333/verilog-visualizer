@@ -678,6 +678,7 @@ export const EN: Record<string, string> = {
   '寄存器端口配置': 'Register port config',
   '状态机转移表': 'State machine transition table',
   '存储器内容': 'Memory contents',
+  '编辑地址 #{addr}': 'Edit address #{addr}',
   '存储器端口配置': 'Memory port config',
   '⤒ 顶层': '⤒ Top level',
   '正在布局…': 'Laying out…',
