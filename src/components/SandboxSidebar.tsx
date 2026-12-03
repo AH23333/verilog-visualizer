@@ -312,6 +312,13 @@ function SandboxSidebar({
             <div key={group.group} style={{ marginBottom: 4 }}>
               <div
                 onClick={() => toggleGroup(group.group)}
+                role="button"
+                tabIndex={0}
+                aria-expanded={open}
+                aria-label={`${open ? t('收起分组') : t('展开分组')}：${t(group.group)}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGroup(group.group); }
+                }}
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   fontSize: 'var(--fs-xs)', color: open ? 'var(--text)' : 'var(--text-muted)',
                   marginBottom: open ? 4 : 2, fontWeight: 600, cursor: 'pointer',

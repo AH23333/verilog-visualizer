@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667gc] — 2026-12-03
+
+- **部件分组折叠头补键盘展开**：门电路/触发器分组头只认鼠标，Tab 跳过、键盘展不开。补 role=button、tabIndex、aria-expanded，Enter/空格调 toggleGroup，可读名用现有「展开分组／收起分组」加组名。新增 sandboxGroupToggleR667gc。
+
+---
+
 ## [R667gb] — 2026-12-03
 
 - **层次结构「查看内部电路」可键盘进入**：层次树展开子电路后，末尾「查看内部电路…」是 div onClick——鼠标能进、Tab 到不了。改成真 button，补「查看内部电路」可读名，视觉样式保持链接形。新增 sandboxInnerCircuitR667gb。
