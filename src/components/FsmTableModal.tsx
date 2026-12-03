@@ -50,11 +50,11 @@ const cellInput = (width: number) => ({
   background: 'var(--surface, #fff)', color: 'var(--text, #222)',
 });
 
-function StateSelect({ dataKey, value, states, onChange }: {
-  dataKey: string; value: number; states: number; onChange: (v: number) => void;
+function StateSelect({ dataKey, value, states, onChange, ariaLabel }: {
+  dataKey: string; value: number; states: number; onChange: (v: number) => void; ariaLabel: string;
 }) {
   return (
-    <select data-fsm-state={dataKey} value={String(value)} onChange={(e) => onChange(Number(e.target.value))}
+    <select data-fsm-state={dataKey} aria-label={ariaLabel} value={String(value)} onChange={(e) => onChange(Number(e.target.value))}
       style={{ width: 76, padding: '1px 2px', fontSize: 'var(--fs-xs, 11px)',
         border: '1px solid var(--border, #ccc)', borderRadius: 3,
         background: 'var(--surface, #fff)', color: 'var(--text, #222)' }}>
@@ -184,14 +184,14 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           {rows.map((r, i) => (
             <div key={i} data-fsm-row={i} style={{ display: 'flex', gap: 6, alignItems: 'center',
               padding: '3px 12px', borderBottom: '1px solid var(--border-subtle, #eee)' }}>
-              <StateSelect dataKey="state_in" value={r.state_in} states={states}
+              <StateSelect dataKey="state_in" ariaLabel={t('第 {row} 行源状态', { row: i + 1 })} value={r.state_in} states={states}
                 onChange={(v) => setRow(i, { state_in: v })} />
-              <input data-fsm-bin="in" value={r.ctrl_in} placeholder={'1'.repeat(inBits)}
+              <input data-fsm-bin="in" aria-label={t('第 {row} 行输入条件', { row: i + 1 })} value={r.ctrl_in} placeholder={'1'.repeat(inBits)}
                 onChange={(e) => setRow(i, { ctrl_in: e.target.value })}
                 style={cellInput(inBits)} />
-              <StateSelect dataKey="state_out" value={r.state_out} states={states}
+              <StateSelect dataKey="state_out" ariaLabel={t('第 {row} 行目标状态', { row: i + 1 })} value={r.state_out} states={states}
                 onChange={(v) => setRow(i, { state_out: v })} />
-              <input data-fsm-bin="out" value={r.ctrl_out} placeholder={'0'.repeat(outBits)}
+              <input data-fsm-bin="out" aria-label={t('第 {row} 行输出值', { row: i + 1 })} value={r.ctrl_out} placeholder={'0'.repeat(outBits)}
                 onChange={(e) => setRow(i, { ctrl_out: e.target.value })}
                 style={cellInput(outBits)} />
               <span style={{ flex: 1 }} />
