@@ -140,7 +140,7 @@ export const IDE_COMMANDS: CommandDef[] = [
   },
   {
     id: 'search.focus',
-    title: () => t('在工程中搜索'),
+    title: () => t('在文件中查找'),
     category: () => t('搜索'),
     keybinding: { base: 'Mod+Shift+F' },
     // R667c(c25)：VS Code 编辑(Edit) 根**倒数第二颗**是「在文件中查找」——本颗 Ctrl+Shift+F 在册却无门

@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667aa] — 2026-12-03
+
+- **c49 搜索入口文案对齐 VS Code**：侧栏搜索框的无障碍名/占位与命令名原都写「在工程中搜索」，VS Code 同位置叫「在文件中查找」。搜索框两处、`search.focus` 命令标题、英文词条一起换，避免半新半旧；菜单位次与 Ctrl+Shift+F 键位不动。
+- 验证（定向，⛔ 全量）：`searchFindCopyR667aa` 2/2＋`a11ySurface` 17/17＋`menuParityR667c` 6/6＝**3 册 25/25** 绿，`tsc --noEmit` 0。桌面：搜索视图占位与 aria 均为「在文件中查找」；编辑根末行显示「在文件中查找 Ctrl+Shift+F」。i18n 完备性闸另有 22 条历史孤儿键欠账（c42/c43 旧串，非本批引入），未混入本批。
+- 字据：`.tmpbuild/r667aa-1-search-find.png`（编辑根）、`.tmpbuild/r667aa-2-search-only.png`（搜索框）、`.tmpbuild/c49-progress.md`。
+
+---
+
 ## [R667z] — 2026-12-03
 
 - **c48 首页「最近工程」路径单行化**：每颗工程名下方的整串路径原会按任意处换行折成 2–3 行（实测 48px/32px），把最近列表撑高。改成单行省略号（实测 16px，`scrollWidth>clientWidth`），完整路径留在 `title` 悬停里。

@@ -134,7 +134,7 @@ describe('批次③ a11y 源码钉：IdeShell 活动栏 + BottomPanel + notice +
 
   const sv = stripComments(read('src/app/SearchView.tsx'));
   it('SearchView：输入框 aria-label + 三开关 aria-label/aria-pressed', () => {
-    expect(sv).toContain("aria-label={t('在工程中搜索')}");
+    expect(sv).toContain("aria-label={t('在文件中查找')}");
     expect(sv).toContain("aria-label={t('区分大小写')} aria-pressed={session.opts.caseSensitive}");
     expect(sv).toContain("aria-label={t('正则表达式')} aria-pressed={session.opts.regex}");
     expect(sv).toContain("aria-label={t('全词匹配')} aria-pressed={session.opts.wholeWord}");

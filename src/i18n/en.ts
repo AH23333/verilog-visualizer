@@ -1735,7 +1735,7 @@ export const EN: Record<string, string> = {
   // ===== 批次 C1：全局搜索（侧栏搜索视图＋search.focus／view.search 命令） =====
   '搜索': 'Search',
   '切换搜索视图': 'Toggle Search View',
-  '在工程中搜索': 'Search in project',
+  '在文件中查找': 'Find in Files',
   '区分大小写': 'Match case',
   '正则表达式': 'Use regular expression',
   '全词匹配': 'Match whole word',

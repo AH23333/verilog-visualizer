@@ -14,7 +14,7 @@
  * 钉：
  *  ① menuAlso 机制在册（类型字段＋menuPlacementOf 导出＋menuDefs/menuProjections 全走对位）；
  *  ② 查看根首行＝「命令面板」，且 ▶ 仍留在 Help15（c12 承诺⛔ 挪走）；
- *  ③ 编辑根「在工程中搜索」位次 32（替换 31 之后）＋键位窗 Ctrl+Shift+F；
+ *  ③ 编辑根「在文件中查找」位次 32（替换 31 之后）＋键位窗 Ctrl+Shift+F；
  *  ④ 转到根「转到文件」位次 19（前进 11 之后、转到符号 20 之前）＋键位窗 Ctrl+P；
  *  ⑤ ⛔ 复制定义：两 id 各只一份；
  *  ⑥ 八根 row 账 80 颗（77＋3 个新挂点）。
@@ -59,11 +59,11 @@ describe('R667c（c25）：菜单对照三补位', () => {
     resetCommandsForTest();
   });
 
-  it('③ 编辑根「在工程中搜索」＝替换之后、键位窗 Ctrl+Shift+F', () => {
+  it('③ 编辑根「在文件中查找」＝替换之后、键位窗 Ctrl+Shift+F', () => {
     registerCommands(IDE_COMMANDS);
     const rows = menuProjections('edit' as never, ctx());
     const flat = rows.filter((x) => !x.separator);
-    expect(flat.map((x) => x.label).slice(-2), '③ 末两行').toEqual(['替换', '在工程中搜索']);
+    expect(flat.map((x) => x.label).slice(-2), '③ 末两行').toEqual(['替换', '在文件中查找']);
     expect(flat[flat.length - 1].accelerator, '③ 键位窗').toBe('Ctrl+Shift+F');
     resetCommandsForTest();
   });

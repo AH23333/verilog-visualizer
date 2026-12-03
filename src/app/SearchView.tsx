@@ -254,8 +254,8 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           ref={inputRef}
           className="ide-search-input"
           data-workbench-search-input
-          aria-label={t('在工程中搜索')}
-          placeholder={t('在工程中搜索')}
+          aria-label={t('在文件中查找')}
+          placeholder={t('在文件中查找')}
           value={session.query}
           onChange={(e) => onPatch({ query: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) run(session.query, session.opts); }}
