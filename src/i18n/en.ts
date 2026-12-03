@@ -85,9 +85,7 @@ export const EN: Record<string, string> = {
   '正在编译…': 'Compiling…',
   '正在编译…（暂显上一份电路）': 'Compiling… (previous circuit still shown)',
   '选择一份 Verilog 源码开始编译。': 'Choose a Verilog source to start compiling.',
-  '正在编译…（画布暂显上一份电路）': 'Compiling… (canvas shows the previous circuit until the new one is ready)',
   '还没有电路': 'No circuit yet',
-  'yosys 综合中，稍候画布会自动出现电路。': 'Yosys is synthesizing; the circuit will appear here shortly.',
   '在 .v 编辑器标题栏点『编译并查看电路』（Ctrl+F5），电路会显示在这里。': 'Click "Compile and View Circuit" (Ctrl+F5) in the .v editor title bar; the circuit will show up here.',
   '返回顶层模块': 'Back to top module',
   '检测到 {count} 个旧版本地文件（存于浏览器 localStorage）。迁移后它们会成为工作区里的真文件（.v / .djs）。': 'Found {count} legacy local files (stored in browser localStorage). After migration they become real workspace files (.v / .djs).',
@@ -676,30 +674,20 @@ export const EN: Record<string, string> = {
   '共 {total} 份，这里列出 {shown} 份': '{total} in total; {shown} listed here',
   '工程里的文件比这更多——宿主这次只读出前 {n} 份（清单帽）；没在这一批里的，左侧资源管理器树与 Ctrl+P 快开都能直达全量。': 'The project holds more than this — the host returned only the first {n} entries (list cap); anything outside this batch is reachable via the explorer tree or Ctrl+P quick open.',
   // R199／#116：设置的出处与"哪几颗没认"（桌面首页那一句）
-  '工程里那份 {p} 读不成，这轮用的都是默认值（{e}）': 'The project’s {p} could not be parsed, so this session uses the built-in defaults ({e}).',
-  '工程里还没有 {p}，当前设置都是默认值。想为本工程单独配置，可在工程根新建这个文件': 'No {p} in this project yet — all settings are at their defaults. To configure this project separately, create that file in the project root.',
   '工程设置读取失败，已用默认值（{e}）': 'The project settings could not be read; defaults are in use ({e}).',
   '有 {n} 项设置未识别（{k}），已用默认值': '{n} settings were not recognized ({k}); defaults are in use.',
   '界面语言设置未识别（{v}），已用中文': 'The interface-language setting was not recognized ({v}); Chinese is in use.',
-  '设置来自 {p}': 'Settings come from {p}.',
-  '设置来自 {p}；有 {n} 颗没认（{k}），那几颗用的仍是默认值': 'Settings come from {p}; {n} keys were not accepted ({k}) and still use their defaults.',
-  '界面语言那颗没认（{v}）：只认 zh／en 两族，这轮照默认中文走': 'The interface-language setting was not accepted ({v}): only the zh / en families are recognized, so this run keeps the Chinese default.',
   '没能问到设置的出处（宿主那头没答）。': 'Could not ask the host where these settings come from.',
   // R200／#157：首页那一行"现在开的是哪颗目录"。`{how}` 的值由宿主那颗 `projectRootSource` 选，
   // ⛔ 由界面猜（认不到的值照原文念出来，静默折成"不知道"＝把新加的那档吃掉）。
   '工程目录：{root}（{how}）': 'Project folder: {root} ({how})',
   '没能问到工程目录（宿主那头没答）。': 'Could not ask the host which project folder is open.',
   '正在盘点工程清单…': 'Scanning the project inventory…',
-  '启动时带的这颗目录': 'the folder this process was started in',
-  '上次挑的那颗': 'the folder you picked last time',
   '还没选过工程——用欢迎页的「打开工程文件夹…」按钮挑一颗': 'no project chosen yet — use Open Project Folder… on the welcome page',
-  '编辑器打开的那颗工作区文件夹': 'the workspace folder the editor opened',
-  '说不清来源': 'source unknown',
   '部件「{name}」没有可渲染的器件': 'Part "{name}" has no renderable components',
   '适应': 'Fit',
   '数字电路画布 · 仿真 · 沙盒工作台': 'Digital circuit canvas · simulation · sandbox studio',
   '工程文档': 'Project documents',
-  '打开并编辑此电路文档': 'Open & edit this circuit document',
   '工作台': 'Studios',
   '工程目录里还没有电路文档。': 'No circuit documents in this project folder yet.',
   '新建电路文档': 'New circuit document',
@@ -719,7 +707,6 @@ export const EN: Record<string, string> = {
   // ⚠「写入中…」这张表里早有主人（下方既有键）——⛔ 同一颗键在一张对象字面量里写两遍（TS1117），这里直接吃现成的。
   '示例已写入 {p}：{b} 字节': 'Example written to {p}: {b} bytes',
   '欢迎': 'Welcome',
-  '工程文件': 'Project files',
   'AI 面板': 'AI panel',
   // 用户反馈⑥（2026-11-16）：AI 面板美化——面板头＋空态欢迎面共用标题（VS Code Copilot Chat 拉齐）。
   'AI 助手': 'AI Assistant',
@@ -848,7 +835,6 @@ export const EN: Record<string, string> = {
   '当前权限': 'Current permission',
   '当前权限：{mode}': 'Current permission: {mode}',
   '保留 opencode 与工程配置的权限规则': 'Keep opencode and project permission rules',
-  '完全访问（工程内）': 'Full access (project only)',
   '自动允许本工程内的编辑，其他保护不变': 'Allow project-local edits automatically; keep other protections',
   '完全访问（工程内）会自动允许本工程内的文件编辑；不会开启 shell 或放宽工程外访问，MCP 删除、导入和系统操作仍会询问。确定继续吗？': 'Project-only full access allows file edits inside this project automatically. It does not enable shell or external-directory access; MCP deletion, import, and system operations still require approval. Continue?',
   'Aider 固定使用 --yes-always 自动同意': 'Aider always runs with --yes-always',
@@ -895,7 +881,6 @@ export const EN: Record<string, string> = {
   '写进 aider 的 --model；可填模型名或本地端点。留空＝吃 aider CLI 自身默认。': 'Passed to aider as --model; enter a model name or local endpoint. Blank uses the aider CLI default.',
   // ===== R377／#202 AI 面板收尾（后端下拉搬进壳面板＋file_edit 诚实内容卡） =====
   // 换后端四键（'换后端'/'在读…'/'本机没找到…'/'已切到…'/'换后端失败…'）R200 起在场，⛔ 重复登记。
-  '切换对下一轮 agent 生效（正在跑的那轮照旧跑完）。': 'Takes effect on the NEXT agent turn — a turn already running keeps its backend to the end.',
   '展开全文': 'Show full content',
   '调用了不存在的工具': 'Called a tool that does not exist',
   '收起全文': 'Collapse',
@@ -969,7 +954,6 @@ export const EN: Record<string, string> = {
   '编辑器': 'Editor',
   '保存当前文件': 'Save Current File',
   '{n} 份源码 · {m} 份文档': '{n} sources · {m} documents',
-  '刷新清单': 'Refresh list',
   '全部折叠': 'Collapse all',
   '展开全部': 'Expand all',
   '折叠': 'Fold',
@@ -977,17 +961,10 @@ export const EN: Record<string, string> = {
   '切换列选择模式': 'Toggle Column Selection',
   '失败：': 'Failed: ',
   'Verilog 工程': 'Verilog sources',
-  '工程目录里还没有 Verilog 源码（.v/.sv/.vh）。放一份进来再回首页，就能选它出图；只想随手画电路就用下面的草稿。': 'No Verilog sources (.v/.sv/.vh) in this project folder yet. Drop one in and come back to the start page to compile it, or use the standalone draft below to just draw circuits.',
   '工程目录里还没有 Verilog 源码。': 'No Verilog sources in this project folder yet.',
-  '读入这份源码并编译出电路': 'Read this source and compile the circuit',
   '空白编译画布': 'Empty compile canvas',
-  '不带源码进场：空白电路画布，可使用另存通道': 'Opens without a source: an empty circuit canvas with save-as available',
-  '本地草稿（独立模式）': 'Local draft (standalone)',
   '本地草稿（只存本地）': 'Local draft (this app only)',
-  '不连宿主桥：草稿只存在应用本地，不会写进工程目录，agent 与版本管理看不到它': 'No host bridge: drafts stay inside the app and are never written to your project folder — the agent and version control cannot see them.',
-  '文档与源码都来自工程目录；独立模式的草稿不写工程文件。': 'Documents and sources both come from your project folder; standalone drafts are not written to project files.',
   '这份源码没能编译：': 'This source could not be compiled: ',
-  '从左侧工程文件（或 Ctrl+P 快开）选一份 Verilog 源码点「编译并查看电路」，电路会显示在这里。': 'Pick a Verilog source from the Explorer (or Ctrl+P quick open) and press "Compile and View Circuit"; the circuit will appear here.',
   '重新读取并编译这份源码（在别的编辑器里改完就按这颗）': 'Re-read and compile this source (press after editing it in another editor)',
   '重新编译': 'Recompile',
   '编译诊断': 'Compile diagnostics',
@@ -1062,7 +1039,6 @@ export const EN: Record<string, string> = {
   '还没有工程配置文件，当前都是默认值': 'no project config file yet — everything is at its default',
   '配置文件读取失败': 'that file could not be read',
   '助手后端': 'Assistant backend',
-  '现在答你的是': 'Answering now',
   '现在就能用': 'ready on this machine',
   '密钥：已填': 'API key: set',
   '密钥：没填': 'API key: not set',
@@ -1133,10 +1109,6 @@ export const EN: Record<string, string> = {
   '清回空配置＝sidecar 解析序落回内嵌默认': 'Clearing the config falls back to the built-in default via the sidecar resolution order',
 
   // ===== Agent 地基线·批②块⑤：上下文注入（工作现场随行） =====
-  '现场': 'Context',
-  '现场·关': 'Context off',
-  '现场随行·开：发话时把当前文件/选区/工程树清单一并进 prompt（流里念得出随行了什么）。点我关掉。': 'Context on: the current file/selection/project tree ride along with each prompt (the stream narrates what was sent). Click to turn off.',
-  '现场随行·关：发话只带你的话。点我打开。': 'Context off: prompts carry only your words. Click to turn on.',
 
   // ===== Agent 地基线·批②块⑥：真中断（停止钮接 agent_oc_abort） =====
   '已停止': 'Stopped',
@@ -1262,8 +1234,6 @@ export const EN: Record<string, string> = {
   '纯文本': 'Plain Text',
   '（当前）': '(current)',
   '没有可切换的活动源码格。': 'No active source editor to switch.',
-  '选择缩进宽度': 'Select Indentation',
-  '缩进宽度（空格数）': 'Indentation (spaces)',
   '{n} 个空格': '{n} spaces',
   '空格：{n}': 'Spaces: {n}',
   '选择缩进': 'Select Indentation',
@@ -1292,7 +1262,6 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B6a：侧栏「大纲」节（Verilog 模块清单） =====
   '大纲': 'Outline',
-  '打开一颗源码文件后，这里列出它的模块。': 'Open a source file to list its modules here.',
   '打开 .v 文件后，这里列出模块与端口。': 'Open a .v file to list its modules and ports here.',
   '大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。': 'Outline serves Verilog sources (.v/.sv/.vh) — this file is outside that domain.',
   '这份文件里没有 module 声明。': 'No module declarations in this file.',
@@ -1479,7 +1448,6 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B15：设置页（搜索过滤／改动标记／恢复默认） =====
   '搜索设置': 'Search settings',
   '{n}/{m} 颗': '{n}/{m}',
-  '没有匹配「{q}」的设置。': 'No settings match "{q}".',
   '恢复默认（{def}）': 'Reset to default ({def})',
 
   // ===== UI 拉齐批 B16：关闭命令族 =====
@@ -1768,8 +1736,6 @@ export const EN: Record<string, string> = {
   '本窗口打开暂未支持（同窗换根命令不在场的旧壳），已在新窗口打开。': 'Open in current window is not supported here (this older shell has no in-window root-swap command); opened in a new window instead.',
   '打开工程没成：{e}': 'Failed to open the project: {e}',
   '记住的选择没写成（{e}）': 'Failed to save the remembered choice ({e})',
-  '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。': 'Which window to open in: on = new window, off = current window, prompt = ask each time.',
-  '在哪一扇窗打开：on＝新窗、off＝本窗、prompt＝每次问。桌面壳「本窗」＝同进程原子换根（失败保留旧根）。存在本机用户设置，跨工程恒效；工程的 settings.json 手写了这颗时以工程值为准。': 'Which window to open in: on = new window, off = current window, prompt = ask each time. On desktop, “current window” swaps the project root atomically in the same process (on failure the old root is kept). Stored in your user settings on this machine (applies to every project); a hand-written value in the project’s settings.json wins for that project.',
 
   // ===== 批次⑮／§6-B：同窗换根接真（swap_project_root；失败文案映射住 rootSwap.ts） =====
   // R589（C）：那句拆成三段（原因／下一步／安全声明），换行由 `openOutcomeText` 运行时拼
@@ -1992,7 +1958,6 @@ export const EN: Record<string, string> = {
   '替换': 'Replace',
   '搜索结果': 'Search results',
   // ===== AI 配置与演示身份 =====
-  "演示模式（不会调用真实 AI）": "Demo mode (no real AI calls)",
   "API 配置": "API configuration",
   "当前只是演示，不会连接真实 AI。": "Demo only; no real AI connection.",
   '密钥已设': 'Key set',
