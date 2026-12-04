@@ -106,6 +106,36 @@ export default function SandboxFileTree({
   const draggingFolderRef = useRef<string | null>(null);
   // 本地重命名输入（hover 铅笔按钮进入）
   const [localRename, setLocalRename] = useState<{ key: string; value: string } | null>(null);
+  // R667vm：行内改名的收尾分三路——Enter 提交／失焦提交／Esc 取消。旧形 Esc 也 setLocalRename(null)，
+  // 输入框卸载触发的 blur 仍会照常提交；且输入框一走焦点掉回 body。skipBlurCommitRef 吃掉收尾那一次
+  // blur，Esc 后按 target 找回行主按钮还焦。
+  const skipBlurCommitRef = useRef(false);
+  const beginLocalRename = (key: string, value: string): void => {
+    skipBlurCommitRef.current = false;
+    setLocalRename({ key, value });
+  };
+  const focusRowAfterRename = (target: RenameTarget): void => {
+    const attr = target.kind === 'file' ? 'data-sbfile-id' : 'data-sbfolder';
+    const cls = target.kind === 'file' ? '.sb-file-main' : '.sb-folder-main';
+    queueMicrotask(() => {
+      document.querySelector<HTMLElement>(`[${attr}="${CSS.escape(target.key)}"] ${cls}`)?.focus();
+    });
+  };
+  const cancelLocalRename = (target: RenameTarget): void => {
+    skipBlurCommitRef.current = true;
+    setLocalRename(null);
+    focusRowAfterRename(target);
+  };
+  const commitLocalRename = (target: RenameTarget, value: string): void => {
+    skipBlurCommitRef.current = true;
+    onRenameCommit(target, value);
+    setLocalRename(null);
+  };
+  const blurLocalRename = (target: RenameTarget, value: string): void => {
+    if (skipBlurCommitRef.current) { skipBlurCommitRef.current = false; return; }
+    onRenameCommit(target, value);
+    setLocalRename(null);
+  };
 
   const root = buildFolderTree(files, folders);
 
@@ -175,7 +205,7 @@ export default function SandboxFileTree({
     const isActive = activeId === f.id;
     const isRenaming = localRename?.key === f.id;
     return (
-      <div key={f.id} data-sbfile={f.name} draggable={!isRenaming}
+      <div key={f.id} data-sbfile={f.name} data-sbfile-id={f.id} draggable={!isRenaming}
         onDragStart={(e) => onDragStart(e, selectedIds.has(f.id) ? Array.from(selectedIds) : [f.id], 'files')}
         onDragEnd={onDragEnd}
         onContextMenu={(e) => { e.stopPropagation(); onFileContextMenu(e, f); }}
@@ -203,10 +233,10 @@ export default function SandboxFileTree({
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => {
                 if (imeComposing(e.nativeEvent)) return;
-                if (e.key === 'Enter') { onRenameCommit({ kind: 'file', key: f.id }, (e.target as HTMLInputElement).value); setLocalRename(null); }
-                if (e.key === 'Escape') { setLocalRename(null); }
+                if (e.key === 'Enter') { e.preventDefault(); commitLocalRename({ kind: 'file', key: f.id }, (e.target as HTMLInputElement).value); }
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelLocalRename({ kind: 'file', key: f.id }); }
               }}
-              onBlur={(e) => { onRenameCommit({ kind: 'file', key: f.id }, e.currentTarget.value); setLocalRename(null); }}
+              onBlur={(e) => blurLocalRename({ kind: 'file', key: f.id }, e.currentTarget.value)}
               style={inputStyle} />
           </>
         ) : (
@@ -214,7 +244,7 @@ export default function SandboxFileTree({
             aria-label={selected ? t('打开文件「{name}」（已选中）', { name: f.name }) : t('打开文件「{name}」', { name: f.name })}
             aria-current={isActive ? 'true' : undefined}
             onKeyDown={(e) => {
-              if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); return; }
+              if (e.key === 'F2') { e.preventDefault(); beginLocalRename(f.id, baseName(f.name)); return; }
             }}
             onClick={(e) => { if (e.ctrlKey || e.metaKey) onSelectToggle(f.id, e); else onOpen(f); }}>
             {/* 状态圆点：与编译模式行节奏一致（激活＝accent，其余＝muted） */}
@@ -228,7 +258,7 @@ export default function SandboxFileTree({
         )}
         {!isRenaming && (
           <button type="button"
-            onClick={(e) => { e.stopPropagation(); setLocalRename({ key: f.id, value: baseName(f.name) }); }}
+            onClick={(e) => { e.stopPropagation(); beginLocalRename(f.id, baseName(f.name)); }}
             title={t('重命名')}
             aria-label={t('重命名「{name}」', { name: f.name })}
             className="sb-rename-btn"
@@ -281,10 +311,10 @@ export default function SandboxFileTree({
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
                     if (imeComposing(e.nativeEvent)) return;
-                    if (e.key === 'Enter') { onRenameCommit({ kind: 'folder', key: child.path }, (e.target as HTMLInputElement).value); setLocalRename(null); }
-                    if (e.key === 'Escape') { setLocalRename(null); }
+                    if (e.key === 'Enter') { e.preventDefault(); commitLocalRename({ kind: 'folder', key: child.path }, (e.target as HTMLInputElement).value); }
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelLocalRename({ kind: 'folder', key: child.path }); }
                   }}
-                  onBlur={(e) => { onRenameCommit({ kind: 'folder', key: child.path }, e.currentTarget.value); setLocalRename(null); }}
+                  onBlur={(e) => blurLocalRename({ kind: 'folder', key: child.path }, e.currentTarget.value)}
                   style={inputStyle} />
                 {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check aria-hidden="true" size={12} /></span>}
               </>
@@ -294,7 +324,7 @@ export default function SandboxFileTree({
                 aria-controls={isCollapsed ? undefined : childGroupId}
                 aria-label={isCollapsed ? t('展开文件夹「{name}」', { name: child.name }) : t('收起文件夹「{name}」', { name: child.name })}
                 onKeyDown={(e) => {
-                  if (e.key === 'F2') { e.preventDefault(); if (!isRenaming) setLocalRename({ key: child.path, value: child.name }); return; }
+                  if (e.key === 'F2') { e.preventDefault(); if (!isRenaming) beginLocalRename(child.path, child.name); return; }
                   if (e.key === 'ArrowRight' && isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
                   if (e.key === 'ArrowLeft' && !isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
                 }}

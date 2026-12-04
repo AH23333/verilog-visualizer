@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vm] — 2026-12-04
+
+- **沙盒行内改名 Esc 真取消并还焦**：沙盒文件树行内改名（F2/铅笔）按 Esc 只 `setLocalRename(null)`：输入框卸载触发的 blur 仍按原样提交，等于「取消」反而改名；且焦点掉回 body。现分三路收尾：Enter 走 `commitLocalRename`、普通失焦走 `blurLocalRename`、Esc 走 `cancelLocalRename`；`skipBlurCommitRef` 吃掉收尾那一次 blur，Esc 用 target 的 `data-sbfile-id`/`data-sbfolder` 锚找回行主按钮还焦。文件行补 `data-sbfile-id`。同步 F2 旧钉，新增 `sandboxRenameEscFocusR667vm` 2 测；定向文件树 5 文件 8 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vl] — 2026-12-04
 
 - **自定义门保存框取消后焦点还给入口钮**：沙盒工具栏「自定义门」保存框按 Esc 或点 × 只关框清名，输入框卸载即焦点掉回 body——键盘用户要重新 Tab 找入口。现入口钮挂 `gateButtonRef`，Esc 与 × 共走 `cancelSaveGate()`：关框后在下一帧（无 rAF 宿主退回 `queueMicrotask`）把焦点还给「自定义门」钮。新增 `gateSaveFocusRestoreR667vl` 2 测；定向工具栏 3 文件 4 测＋门名旧钉、`tsc --noEmit` 全过。
