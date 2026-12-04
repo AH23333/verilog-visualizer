@@ -263,7 +263,7 @@ export function StatusBell() {
   return (
     <span className="ide-status-bell-wrap" data-workbench-notice-wrap>
       <button ref={bellRef} type="button" className="ide-status-item ide-status-bell" data-workbench-status-bell
-        title={t('通知')} aria-label={unseen > 0 ? t('通知（{n} 条未读）', { n: unseen }) : t('通知')} aria-expanded={open}
+        title={t('通知')} aria-label={unseen > 0 ? t('{n} 条未读通知', { n: unseen }) : t('通知')} aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? 'vv-notice-center' : undefined}
         onClick={() => { const next = !open; if (next) markNoticesSeen(); setOpen(next); }}>

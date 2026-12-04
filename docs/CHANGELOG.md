@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pr] — 2026-12-03
+
+- **状态栏铃铛可访问名含可见角标**：axe label-content-name-mismatch（serious）：铃铛可见文本只有角标数字「2」，可访问名「通知（2 条未读）」把数字包在中文里，axe 分词不认为可见文本成词出现。未读时改为「{n} 条未读通知」，数字打头；零未读仍「通知」；en.ts 补词条。axe 该规则复跑 0。新增 statusBellLabelR667pr。
+
+---
+
 ## [R667pq] — 2026-12-03
 
 - **dockview tab 内嵌关闭叉移出可访问树**：axe nested-interactive（serious）：dockview 的 div.dv-tab[role=tab] 内又渲染 div[role=button] 关闭叉，读屏在 tab 内会再遇一颗钮。第三方壳无法拆 DOM；补丁把 .dv-default-tab-action 的 role/tabindex 摘掉并 aria-hidden（纯视觉叉，鼠标点击照旧，键盘关闭仍走 Ctrl+W/菜单）。MutationObserver 只盯壳根、一帧合并。axe nested-interactive 复跑 0；真窗点击关闭叉 tab 2→1。新增 dockTabNestedInteractiveR667pq。

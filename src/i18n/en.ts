@@ -1359,6 +1359,7 @@ export const EN: Record<string, string> = {
   // ===== UI 拉齐批 B7a：通知中心（铃铛＋历史面板） =====
   '通知': 'Notifications',
   '通知（{n} 条未读）': 'Notifications ({n} unread)',
+  '{n} 条未读通知': '{n} unread notifications',
   '全部清除': 'Clear All',
   '没有通知。': 'No notifications.',
 
