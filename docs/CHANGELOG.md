@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R819] — 2026-12-05
+
+- **浅色主题运行角标不再被 85% 透明度压灰**：axe 在 light 档抓出状态角标 `#787878` on `#f8f8f8` 只有 **4.15:1**——`--ide-chrome-muted` 本身够，是整颗 `opacity:.85` 把 11px 字压下去了。状态栏态与独立页浮层态都摘掉 `opacity`。新增 `statusDockContrastR819` 1 测；light／hcDark 六面 axe 全 0；`tsc --noEmit` 0。
+
+---
+
 ## [R818] — 2026-12-05
 
 - **浅色主题未激活分组的 tab 补足对比**：axe 在 light 档抓出 `#dv-tab-0` 的「欢迎」用 `--ide-chrome-inactive #868686` 落在 `#f8f8f8` 上只有 **3.42:1**。inactive group 的可见／隐藏 tab 前景都改吃 `--ide-chrome-muted`（浅色 `#616161`，约 5.4:1），深色也更清楚。新增 `inactiveTabContrastR818` 1 测；light／hcDark 六面 axe 全 0；`tsc --noEmit` 0。
