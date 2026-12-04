@@ -1166,7 +1166,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .ide-search-toggles { display: flex; gap: 2px; flex: none; }
 .ide-search-toggle {
-  width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  flex: none;
   background: transparent; border: 1px solid transparent; color: var(--ide-chrome-muted); cursor: pointer;
 }
 .ide-search-toggle:hover { background: var(--ide-list-hover); }
