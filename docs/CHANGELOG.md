@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R815] — 2026-12-05
+
+- **快捷键表「操作」列表头补可读文本**：axe 在设置▸键盘快捷键抓出 `<th aria-label="操作">` 为空表头（`empty-table-header`）——`aria-label` 不算可被读屏读到的表头内容。改成 `th` 内放 `.vv-sr-only` 文本「操作」。新增 `keybindingsHeaderR815` 1 测；七个设置分类＋快速打开＋终端 axe 全 0；`tsc --noEmit` 0。
+
+---
+
 ## [R814] — 2026-12-05
 
 - **状态角标进状态栏后退成 `status`**：R813 给角标挂 `complementary` 后，壳内搬进状态栏（footer 地标）就变成「地标套地标」，axe 报 `landmark-complementary-is-top-level`。改为：搬进状态栏时 `role=status`，只有独立页左下浮层态才用 `complementary`；两态各自成立。新增 `statusDockLandmarkR814` 1 测；welcome/settings/compile/sandbox 四页 axe 全 0；`tsc --noEmit` 0。
