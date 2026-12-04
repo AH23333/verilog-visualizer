@@ -139,7 +139,7 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
         <span>{items.length}</span>
       </div>
       {items.length === 0 && (
-        <div style={{ padding: '6px 8px', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{hint}</div>
+        <div role="status" style={{ padding: '6px 8px', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{hint}</div>
       )}
       {items.map((it) => row(it, interactive))}
     </div>
