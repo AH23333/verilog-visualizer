@@ -133,13 +133,13 @@ export function MemoryViewModal({ cell, onClose }: Props) {
           </span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <button type="button" data-mem-fill="0" onClick={() => fillAll('0')} title={t('全部写 0')}
-              style={{ padding: '2px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
+              style={{ minHeight: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                 border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3, background: 'transparent' }}>{t('清零')}</button>
             <button type="button" data-mem-fill="1" onClick={() => fillAll('1')} title={t('全部写 1')}
-              style={{ padding: '2px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
+              style={{ minHeight: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                 border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3, background: 'transparent' }}>{t('全置 1')}</button>
             <button type="button" onClick={onClose} data-testid="memory-close" aria-label={t('关闭')} title={t('关闭')} style={{ border: 'none', background: 'transparent',
-              cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>×</button>
+              cursor: 'pointer', fontSize: 16, lineHeight: 1, width: 24, height: 24, display: 'grid', placeItems: 'center' }}>×</button>
           </div>
         </div>
         <div style={{ padding: '4px 12px', fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-muted, #888)',
@@ -170,11 +170,11 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                     if (e.key === 'Enter') { if (commit(addr, draft)) { skipBlurCommitRef.current = true; focusEdit(addr); } }
                     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelEdit(addr); }
                   }}
-                  style={{ width: 90, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
+                  style={{ width: 90, minHeight: 24, padding: '0 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />
               ) : (
                 <button type="button" data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { skipBlurCommitRef.current = false; setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
-                  style={{ padding: '1px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
+                  style={{ minHeight: 24, minWidth: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                     border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3,
                     background: 'transparent', color: 'var(--text, #333)' }}>
                   {t('编辑')}
