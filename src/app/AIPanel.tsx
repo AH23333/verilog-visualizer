@@ -1197,7 +1197,7 @@ function MessageActions() {
             onCompositionEnd={() => { composingRef.current = false; }}
             onKeyDown={(e) => {
               if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
-              if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); return; }
+              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelEdit(); return; }
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(); }
             }}
             style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', minHeight: 76, maxHeight: 220, resize: 'vertical', padding: '7px 8px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.45 }}

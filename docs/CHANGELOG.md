@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vy] — 2026-12-04
+
+- **消息编辑 Esc 不连坐关闭 AI 面板**：AI 面板消息编辑框按 Esc 只 `preventDefault` 未 `stopPropagation`；面板级 document Esc 监听同一拍接管，把整个 AI 面板关掉——用户本想取消编辑，却连会话面一起收起。现编辑框 Esc 先 stopPropagation，面板级 Esc（`escBelongsTo`）收不到；取消与还焦行为不变。同步 c605 旧钉，新增 `aiEditEscIsolationR667vy` 1 测；定向 AI 2 文件 3 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vx] — 2026-12-04
 
 - **自定义门保存成功焦点回入口钮**：自定义门名称框按 Enter 保存成功时由父层关 `savingGate`，输入框卸载、焦点掉 body；c606 只补了 Esc/× 取消路。现 `wasSavingGateRef` 观测 `savingGate` 由真落假：若此刻 activeElement 已回 body/根，微任务把焦点还给「自定义门」入口钮；用户已点到别处（有真焦点）则不抢。新增 `gateSaveEnterFocusR667vx` 1 测；定向工具栏 4 文件 5 测、`tsc --noEmit` 全过。

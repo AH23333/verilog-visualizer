@@ -9,7 +9,7 @@ describe('R667vk：消息编辑取消后焦点还给编辑钮', () => {
     const s = src();
     expect(s).toContain('const editButtonRef = useRef<HTMLButtonElement>(null);');
     expect(s).toContain('ref={editButtonRef}');
-    expect(s).toContain("if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); return; }");
+    expect(s).toContain("if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelEdit(); return; }");
     expect(s).toContain('data-workbench-ai-message-edit-cancel="" disabled={branch?.busy} onClick={cancelEdit}');
   });
 
