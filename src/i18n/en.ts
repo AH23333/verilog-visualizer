@@ -494,7 +494,7 @@ export const EN: Record<string, string> = {
   '部件定义「{name}」不存在或已删除': 'Part definition "{name}" does not exist or was deleted',
   '内嵌子电路': 'Embedded subcircuit',
   '上下文菜单': 'Context menu',
-  '丢弃第 {n} 块': 'Discard hunk {n}',
+  '丢弃这块（第 {n} 块）': 'Discard this hunk ({n})',
   '切换到：{title}': 'Switch to: {title}',
   '{level}：{text}': '{level}: {text}',
   '跨文件改名确认': 'Cross-file rename confirmation',

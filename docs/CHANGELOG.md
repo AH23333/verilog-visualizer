@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rq] — 2026-12-03
+
+- **丢弃块按钮可访问名含可见文字**：可访问性缺陷：DiffReviewCard 的丢弃块按钮可见字「丢弃这块」，aria-label 却是「丢弃第 {n} 块」——可访问名不含可见文字，违反 WCAG 2.5.3（axe label-content-name-mismatch）。改为「丢弃这块（第 {n} 块）」，英文表同批换键。新增 diffReviewDiscardNameR667rq.test.ts：AST 读按钮可见文字与 aria 键，断言前者是后者前缀。
+
+---
+
 ## [R667rp] — 2026-12-03
 
 - **门电路台架按钮不默认 submit**：表单语义缺陷：开发台架 GateHarness 的 5 颗 button 全未写 type，默认 submit。补 type=button，台架交互不变。新增 gateHarnessButtonTypeR667rp.test.ts：AST 核对 5/5。按钮 type 面至此全仓清零（c478 扫描 0 缺）。
