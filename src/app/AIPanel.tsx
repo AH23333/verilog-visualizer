@@ -1177,8 +1177,8 @@ function MessageActions() {
             data-workbench-ai-message-edit=""
             aria-label={t('编辑消息')}
             title={branchTitle}
-            disabled={branchDisabled || editing}
-            onClick={beginEdit}
+            aria-disabled={branchDisabled || editing || undefined}
+            onClick={() => { if (!branchDisabled && !editing) beginEdit(); }}
             style={{ ...messageActionStyle, opacity: branchDisabled || editing ? 0.45 : 1, cursor: branchDisabled || editing ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-edit" style={{ fontSize: 13 }} aria-hidden="true" />
@@ -1375,11 +1375,11 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           data-workbench-ai-composer-input
           minRows={1}
           maxRows={6}
-          disabled={noHost}
-          readOnly={!canSend}
+          readOnly={noHost || !canSend}
+          aria-disabled={noHost || undefined}
           aria-label={t('消息')}
           placeholder={noHost ? t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。') : t('问点什么，或让它改代码…')}
-          style={{ flex: '1 1 100%', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          style={{ flex: '1 1 100%', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: noHost ? 0.55 : 1 }}
         />
         {/* R582：补一颗 data 钩子——真窗实测 20 颗可见钮里**只有这颗没有**（`停止` 有 `data-workbench-ai-stop`），
             于是台架与测试只能按中文文本「发送」认它＝换 en 壳（`t('发送')`）必失效。纯钩子，⛔ 动形状与文案。 */}

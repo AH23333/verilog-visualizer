@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R714] — 2026-12-05
+
+- **AI 面板编辑钮与输入框状态变化不夺焦**：消息「编辑」钮在 `branchDisabled || editing` 时由原生 `disabled` 改 `aria-disabled` + 点击短路；无宿主时 composer 输入框由 `disabled={noHost}` 改 `readOnly` + `aria-disabled`，保住输入焦点与光标。更新 `ideShell` 无 runtime 旧钉。新增 `aiPanelEditComposerFocusR714` 2 测；与 `ideShell`/`aiPanelStateFocusR706` 共 150 过；`tsc --noEmit` 0。
+
+---
+
 ## [R713] — 2026-12-05
 
 - **寄存器端口配置状态变化不夺焦**：端口关闭时极性下拉由原生 `disabled` 改 `aria-disabled` + 变更短路；「使能也管住同步复位」在前提（时使能＋同步复位同时在场）不满足时同款处理；灰态沿用既有 `.4`/`.5`。新增 `dffPortsStateFocusR713` 2 测；与极性可读名/告警/按钮类型/输入名四钉共 6 过；`tsc --noEmit` 0。

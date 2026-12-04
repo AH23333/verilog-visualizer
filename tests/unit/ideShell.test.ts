@@ -1149,7 +1149,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(panel, '重试钮走同一颗 refresh').toContain('onClick={() => void refresh()}');
     expect(panel, '宿主没报 agent 段的脸（⛔ 折回编一句「已就绪」）').toContain('模型信息暂时读不到。');
     expect(panel, 'browser 无 runtime 直说（⛔ 假输入框）').toContain('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。');
-    expect(panel, '无 runtime＝输入面真停用（disabled 传到 Composer.Input）').toContain('disabled={noHost}');
+    expect(panel, '无 runtime＝输入面只读保焦（readOnly + aria-disabled 传到 Composer.Input）').toContain('readOnly={noHost || !canSend}');
     expect(panel, '失败原句进流（⚠ 前缀——ChatPanel 同款；⛔ 静默吞）').toContain('⚠ ${');
     // 谁在答＝宿主真值（名册 label 是数据——R667am 起后端身份只由下拉念一次，⛔ 再写一行文本）。
     expect(panel, '名册真值找 backend 那颗（currentBackend）').toContain("const currentBackend = agent?.rows.find((r) => r.id === agent.backend);");
