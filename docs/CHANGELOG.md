@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sz] — 2026-12-03
+
+- **部件搜索框具名旧钉补 className**：partSearchInputName 按「data 属性下一行就是 aria-label」咬死，但输入框补了 className 样式钩子（data → class → aria-label），旧钉必红。改为锚点后 160 字符窗内必须有 aria-label，另钉 placeholder 仍在但不承担名字。
+
+---
+
 ## [R667sy] — 2026-12-03
 
 - **画布/沙盒横幅播报锚点三钉对账**：横幅播报语义迁移后三颗旧钉取段锚失效：①画布提示条补 role=status＋aria-live，旧钉 data-canvas-notice style={{ 取不到段；②沙盒空画布引导的 role=status 下移到文本 span（盒里有「知道了」按钮），r601 的 ANCHOR 与 r602 的 v4 仍按容器带 role 取段，取到空段。改钉：画布锚吃 role/aria-live 全串；引导锚改容器裸锚＋盒内 span role=status 反查。帽宽/内滚/互斥判据全不动。
