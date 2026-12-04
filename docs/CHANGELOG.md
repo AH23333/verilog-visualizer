@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lr] — 2026-12-03
+
+- **AI 面板 API 配置开合补管辖域**：AI 面板的「API 配置」钮只有 aria-expanded；配置区按后端分两支渲染，两支都无 id、钮无 aria-controls。两支补同一 id（同刻只渲染一支），钮开时 aria-controls 指向它。新增 aiConfigControlsR667lr。
+
+---
+
 ## [R667lq] — 2026-12-03
 
 - **搜索文件折叠补管辖域**：搜索结果每个文件的折叠钮只有 aria-expanded，没有 aria-controls；命中行直接挂在 group 下，读屏不知道折叠钮管的是哪块。命中行补容器 id（路径 encodeURIComponent），折叠钮展开时指向它、折叠时不指。新增 searchFileFoldControlsR667lq。
