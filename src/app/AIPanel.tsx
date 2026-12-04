@@ -517,9 +517,9 @@ function ContextToggle() {
         fontSize: 11, fontFamily: 'inherit', cursor: 'pointer',
         // R667bw：原先只靠 opacity 0.55 区分开关，真窗里两颗几乎一个样——用户看不出上下文开没开。
         // 开＝强调色边框/文字＋勾，关＝灰边＋斜杠；title 仍说清带不带什么。
-        color: on ? 'var(--ide-accent)' : 'var(--ide-chrome-fg)',
-        background: on ? 'color-mix(in srgb, var(--ide-accent) 12%, transparent)' : 'transparent',
-        border: `1px solid ${on ? 'var(--ide-accent)' : 'var(--ide-border-strong)'}`,
+        color: on ? 'var(--ide-link)' : 'var(--ide-chrome-fg)',
+        background: on ? 'color-mix(in srgb, var(--ide-link) 12%, transparent)' : 'transparent',
+        border: `1px solid ${on ? 'var(--ide-link)' : 'var(--ide-border-strong)'}`,
         borderRadius: 4,
       }}
     >
