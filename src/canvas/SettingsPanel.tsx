@@ -168,8 +168,12 @@ function Control({ spec, v, busy, commit, label, invalid, describedBy }: {
 }) {
   const tid = `set-${spec.key}`;
   if (spec.type === 'boolean') {
-    return <input type="checkbox" data-testid={tid} aria-label={label} aria-invalid={invalid || undefined} aria-describedby={describedBy} checked={v === true} aria-disabled={busy || undefined}
-      onChange={(e) => { if (!busy) commit(e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy ? 0.6 : 1 }} />;
+    return (
+      <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, cursor: busy ? 'default' : 'pointer' }}>
+        <input type="checkbox" data-testid={tid} aria-label={label} aria-invalid={invalid || undefined} aria-describedby={describedBy} checked={v === true} aria-disabled={busy || undefined}
+          onChange={(e) => { if (!busy) commit(e.target.checked); }} style={{ margin: 0, accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy ? 0.6 : 1 }} />
+      </label>
+    );
   }
   if (spec.enumOf) {
     const cur = v === undefined || v === null ? String(spec.def) : String(v);
@@ -291,8 +295,10 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
         <div key={s.key} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
           <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ color: 'var(--text-secondary)', marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
           {s.type === 'boolean' ? (
-            <input type="checkbox" data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} checked={cur(s) === true} aria-disabled={busy === s.key || undefined}
-              onChange={(e) => { if (busy !== s.key) void commit(s, e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy === s.key ? 0.6 : 1 }} />
+            <label style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, cursor: busy === s.key ? 'default' : 'pointer' }}>
+              <input type="checkbox" data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} checked={cur(s) === true} aria-disabled={busy === s.key || undefined}
+                onChange={(e) => { if (busy !== s.key) void commit(s, e.target.checked); }} style={{ margin: 0, accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy === s.key ? 0.6 : 1 }} />
+            </label>
           ) : s.type === 'enum' ? (
             <select data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} value={String(cur(s))} aria-disabled={busy === s.key || undefined}
               style={{ height: 24, fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.key ? 0.6 : 1 }}

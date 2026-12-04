@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R846] 设置布尔开关的点击地板抬到 24px
+- `src/canvas/SettingsPanel.tsx`：`Control` 与 `EsetDraftField` 两型布尔控件都是裸原生 checkbox，320 档实测 13 颗全是 13×13；旁边的人话标题不是 `<label>`，点文字也不切换，实际命中区只有那颗小方块。
+- 现两型各用一个隐式 `<label>` 包住 checkbox，label 固定 24×24、`inline-flex` 居中，input `margin: 0` 保持 13×13 的视觉尺寸；`aria-label`/`aria-invalid`/`aria-describedby` 原样保留，忙碌时 label 的 cursor 跟着变 `default`。
+- 真窗：320×720 设置页 13/13 颗 checkbox 的 label 均为 24×24 且 `labels.length=1`；点 label 左上角 (2,2) 命中 `LABEL`，`noFlatten` 由 false 切到 true；布局仍 0 越界、axe 0 violations、0 console error。
+- `tests/unit/settingsCheckboxTargetR846.test.ts` 新增。定向 4 册 7 测全过，`tsc --noEmit` 0。
+
 ## [R845] 底部面板窄宽头折成两行，刷新/最大化/关闭不再出屏
 - `src/app/ide.css`：320 档实测面板只有 271px，单行头里 tab＋过滤件＋刷新/最大化/关闭要 372px；`.vv-bp` 又没有横向滚动，`scrollWidth 372 > clientWidth 271`，右侧动作与「终端」tab 直接落在屏外、点不到。
 - 现 `.vv-bp` 起容器查询（`container-type: inline-size`，按面板实宽而非窗口）；`<=560px` 时头折两行：tab 独占 35px 一行且可横滚，动作槽另起一行并允许换行，过滤输入 `flex: 1 1 120px; min-width: 0` 让位，刷新组由 `margin-left: auto` 收回右端。宽面板仍是原单行 35px。
