@@ -3139,6 +3139,19 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // 删文件要立刻从「自定义部件」里消失，新建/改名要立刻出现并可绑定放置）
   const syncAfterFsOp = () => { refreshList(); refreshFolders(); refreshGates(); };
 
+  // R751：删文件/文件夹后，右键开启者所在行随内容一起卸掉——焦点落回 body。
+  // 下一颗文件行、下一颗部件删除键或侧栏第一颗控件接手。
+  const focusAfterFsDelete = () => {
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
+      const next = document.querySelector<HTMLElement>(
+        '[data-sandbox-sidebar] [data-sbfile] button, [data-sandbox-sidebar] [data-testid="part-delete"], [data-sandbox-sidebar] button',
+      );
+      next?.focus();
+    });
+  };
+
   // R39：部件是可编辑 .djs 画布文件，与普通电路文件一样单击即打开编辑。
   // 旧 kind:'gate'（迁移前的只读定义）仍走内部查看器兜底。
   const handleFileOpen = (f: SandboxFile) => {
@@ -3174,6 +3187,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     if (activeFile && ids.includes(activeFile.id)) setActiveFile(null);
     setFileSelIds(new Set());
     syncAfterFsOp();
+    focusAfterFsDelete();
     showToast(t('已删除 {count} 个文件', { count: ids.length }));
   };
 
@@ -3594,6 +3608,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         sandboxStore.removeFolder(path);
         if (activeFile?.id) setActiveFile(sandboxStore.get(activeFile.id));
         syncAfterFsOp();
+        focusAfterFsDelete();
         showToast(t('已删除文件夹 {path}{extra}', { path, extra: n ? t('，同时删除其中 {count} 个文件', { count: n }) : '' }));
       } },
       { label: '---' },
