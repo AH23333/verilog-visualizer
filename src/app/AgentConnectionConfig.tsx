@@ -251,7 +251,8 @@ export function AgentConnectionConfig({
         [data-workbench-ai-connection-config] [data-workbench-ai-connection-save]:not(:disabled):hover {
           background: var(--ide-button-hover-bg, #1177bb);
         }
-        [data-workbench-ai-connection-config] button:disabled {
+        [data-workbench-ai-connection-config] button:disabled,
+        [data-workbench-ai-connection-config] button[aria-disabled='true'] {
           opacity: 0.6;
           cursor: default;
         }
@@ -360,7 +361,7 @@ export function AgentConnectionConfig({
         <button
           type="button"
           data-workbench-ai-connection-test=""
-          disabled={controlsDisabled || (custom && !draft.baseUrl.trim())}
+          aria-disabled={controlsDisabled || (custom && !draft.baseUrl.trim()) || undefined}
           aria-busy={testFeedback.phase === 'pending' || undefined}
           onClick={() => void testConnection()}
           style={buttonStyle}
@@ -370,7 +371,7 @@ export function AgentConnectionConfig({
         <button
           type="button"
           data-workbench-ai-connection-save=""
-          disabled={controlsDisabled}
+          aria-disabled={controlsDisabled || undefined}
           aria-busy={saveFeedback.phase === 'pending' || undefined}
           onClick={() => void save()}
           style={primaryButtonStyle}
