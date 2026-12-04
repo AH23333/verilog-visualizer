@@ -18,8 +18,8 @@ describe('R667fm：模态框关闭后焦点还位', () => {
     const s = hook();
     expect(s).toContain('const latest = useRef(onClose);');
     expect(s).toContain('latest.current();');
-    // prevFocus 是惰性初值且永不 set，依赖数组虽非空但身份恒定——仍是「一次挂载、一次摘除」。
-    expect(s).toContain('}, [prevFocus]);');
+    // prevFocus 是惰性初值且永不 set，escId 由 useId 稳定——仍是「一次挂载、一次摘除」。
+    expect(s).toContain('}, [prevFocus, escId]);');
     expect(s).not.toContain('}, [onClose]);');
   });
 });

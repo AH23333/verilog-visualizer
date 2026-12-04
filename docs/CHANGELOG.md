@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667uu] — 2026-12-04
+
+- **旧模态 Esc 接入全场台账，不再连坐关底层**：`useEscapeClose` 原先只判 `Escape`：叠在其上的右键菜单/快速输入/后开模态各自报到，但钩子不查账，一颗 Esc 会把顶层与底下模态一起关。现以 `useId()` 作 `escId`，挂载即 `claimEsc(escId)`，键处理器在 IME 让路后只放行 `escBelongsTo(escId)` 的最顶者，卸载 `releaseEsc(escId)` 销账；依赖数组补 `escId`（`useId` 稳定，仍是一次挂载一次摘除）。同步 `modalFocusRestoreR667fm` 旧钉；新增 `escapeLedgerR667uu`（静态接线 + 台账先后序）。定向 6 文件 24 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667ut] — 2026-12-03
 
 - **沙盒画布区域说出当前文档名**：SandboxCanvas 根 region 的可访问名只有「画布」——沙盒侧栏可切多份 .djs、文档面又带 doc.name，读屏进区时不知道当前是哪张图。抽出 `canvasRegionLabel()`：优先 `doc.name`、其次活动文件名，两个都空才退回「画布」；region 改吃它。en 补 `Canvas: {name}`。旧钉 sandboxPaneRegionR667mm 改指新臂。测试 2 测＋旧 region 钉＋i18n 闸共 30 测全过。
