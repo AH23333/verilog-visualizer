@@ -649,6 +649,25 @@ code[class*="language-"] {
 .canvas-export-item { background: transparent; }
 .canvas-export-item:hover { background: var(--surface-hover); }
 
+/* R667me：跳过导航链接——平时 1px 视觉隐藏，键盘 Tab 到时浮在左上角。 */
+.ide-skip-link {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: 4000;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--vscode-button-foreground, #fff);
+  font-size: var(--fs-sm);
+  transform: translateY(-200%);
+}
+.ide-skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: 2px;
+}
+
 /* R667ma：尊重系统「减少动态效果」——全仓此前没有任何 prefers-reduced-motion 分支，
    晕动敏感用户只能吃满淡入/缩放/脉冲/旋转。统一把动画与过渡压到近零（保留结束事件），
    平滑滚动也退回即时跳转。 */

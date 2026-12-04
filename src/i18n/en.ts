@@ -960,6 +960,7 @@ export const EN: Record<string, string> = {
   '这可能是 Verilog 语法无效或渲染问题导致的。详情见下方错误信息。': 'The application encountered an unexpected error. This may be caused by invalid Verilog syntax or a rendering issue. See the error below for details.',
   '重试': 'Try Again',
   '工程': 'project',
+  '跳到主内容': 'Skip to main content',
   '视图': 'View',
   '窗口': 'Window',
   '命令面板': 'Command Palette',

@@ -3356,6 +3356,10 @@ export default function IdeShell() {
     : '';
   return (
     <div className="ide-shell" data-workbench-root data-workbench-zen={zen ? '' : undefined} ref={rootRef}>
+      {/* R667me：键盘用户绕过标题栏/活动栏/侧栏几十个停靠点的第一颗跳转链接；
+          平时视觉隐藏，Tab 到时浮出，落在已带 tabIndex=-1 的编辑区容器。 */}
+      <a className="ide-skip-link" href="#vv-main-content"
+        onClick={(e) => { e.preventDefault(); document.getElementById('vv-main-content')?.focus(); }}>{t('跳到主内容')}</a>
       {/* 批次 A1：菜单不再收八颗散装 props——TitleBar 拿 ctx，「文件/查看」两项由注册表派生。
           B5c：窗口标题读数两 prop（activeTitle/activeDirty——真源见上三行）。
           B11：禅模式＝四区 chrome（活动栏/侧栏/底面板/状态栏）渲染层覆盖——标题栏**保留**
@@ -3502,7 +3506,7 @@ export default function IdeShell() {
             const files = Array.from(e.dataTransfer.files) as File[];
             if (files.length > 0) void dropOsFilesIntoEditor(files);
           }}>
-          <div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>
+          <div className="ide-editor-main" id="vv-main-content" ref={editorHostRef} tabIndex={-1}>
             {/* B8a：tabIndex=-1＝F6 环兜底落点（无 Monaco/tab 可聚焦时容器本体接——⛔ 焦点掉进虚空；
                 -1＝只程序聚焦，不进 Tab 序）。 */}
             {/* pinnedTabs 探针（回归批 2026-11-08）：community 版 dockview 无 PinnedTabs module，
