@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lw] — 2026-12-03
+
+- **画布聊天配置折叠补管辖域**：画布聊天面板的「API 配置」收起钮只有 aria-expanded，没有 aria-controls；配置容器补稳定 id，收起钮指向它。与 c352 的 AI 面板同形。新增 chatConfigControlsR667lw。
+
+---
+
 ## [R667lv] — 2026-12-03
 
 - **快速输入无 prompt 时的可访问名**：快速输入框只有 prompt 存在时才渲染 label；命令面板类请求常只带标题/占位符，输入框于是没有可访问名。补 aria-label 兜底：有 prompt 时交给 label，否则用标题、占位符、通用「输入」依次兜底。新增 quickInputNameR667lv。
