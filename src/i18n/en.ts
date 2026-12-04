@@ -704,6 +704,7 @@ export const EN: Record<string, string> = {
   '自动整理布局': 'Auto-layout',
   '暂无文件（右键空白处新建）': 'No files yet (right-click empty area to create)',
   '正在载入电路文档…': 'Loading circuit document…',
+  '电路文档': 'Circuit Document',
   '这一版没能写进文件，画布已回到磁盘上的那一份——你刚才改的没保住。': 'This version could not be written to the file; the canvas fell back to what is on disk — your edits were lost.',
   '绑定表没写成：这一版绑定记录没能落盘——你画的还在画布上，那条提示条也不会自己消失。': 'The binding table could not be written: this set of binding records never reached the disk — your canvas is untouched, and that notice bar will not dismiss itself.',
   '这条绑定没写成：画布现在还在用它，但盘上没落——重新打开这份文档就会丢。原因：{msg}': 'This binding could not be written: the canvas is still using it, but it never reached the disk — reopen this document and it will be gone. Reason: {msg}',

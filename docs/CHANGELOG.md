@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667th] — 2026-12-03
+
+- **文档页静态 main/H1 跟随语言（英文档仍读中文）**：doc.html 的 main 地标与 sr-only H1 是 R667px 为 axe 补的静态壳，文字硬编码中文；英文档下读屏进页先听「电路文档」两个中文词，与全页英文不一致。修：新增 docShellA11y——挂载前把 main[aria-label] 与 h1 文本同步成 t(电路文档)，并订阅 setLocale 换档；en 表补 Circuit Document。doc.html 静态中文保留作 React 未挂载时的兜底。单测 3 颗；真窗英文档全页 CJK 扫描 0 残留。
+
+---
+
 ## [R667tg] — 2026-12-03
 
 - **Home 开窗计数旧钉改「臂内一颗＋三口」**：windowOpenMode 仍要求 Home 直接出现 3 次 openProjectWindow，但三口已收进唯一开窗臂 openProject：直调只剩臂内 1 颗，三口各自 void openProject( 原样。旧计数会逼未来回退成三套直调。改钉「直调恰 1＋三口恰 3」；IdeShell 三处与两文件禁直调 desktopInvoke 原钉不动。
