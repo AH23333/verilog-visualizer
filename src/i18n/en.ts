@@ -1316,6 +1316,8 @@ export const EN: Record<string, string> = {
   '问题（点击打开问题面板）': 'Problems (click to open the Problems panel)',
   '编译留档读不出：{e}': 'Cannot read the compile log: {e}',
   '编译留档读不出': 'Cannot read the compile log',
+  '编译完成：{e} 个错误，{w} 个警告': 'Build finished: {e} errors, {w} warnings',
+  '编译完成，但问题留档读不出': 'Build finished, but the problems log could not be read',
   '问题：{e} 错误，{w} 警告': 'Problems: {e} errors, {w} warnings',
 
   // ===== UI 拉齐批 B2b/B2c：语言模式＋缩进宽度 =====

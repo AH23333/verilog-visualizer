@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ug] — 2026-12-03
+
+- **编译完成给读屏一条播报**：状态栏问题读数只会视觉刷新：编译跑完，读屏用户不点过去就不知道结果。StatusProblems 旁挂 vv-sr-only 的 role=status/aria-live=polite 活区，仅在 vv-compile-done 枪里填「编译完成：E 个错误，W 个警告」，留档读不出走另一条；挂载首读不播。真窗 app.html?file=demo.v 复核：初始空、派发事件后落「编译完成，但问题留档读不出」；静态钉 2 测。
+
+---
+
 ## [R667uf] — 2026-12-03
 
 - **快速选择列表退出 Tab 序**：快速选择把每个结果画成 role=option 的 <button>，但没摘 Tab 停点——输入框靠 aria-activedescendant 走位，按 Tab 却要逐条穿过几十个结果才能摸到「记住我的选择」。给 option 行补 tabIndex={-1}，保留点击与悬停高亮。静态钉 2 测。

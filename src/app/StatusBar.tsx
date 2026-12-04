@@ -66,23 +66,39 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [snap, setSnap] = useState<CompileLogSnapshot | null>(null);
   const [readErr, setReadErr] = useState<string | null>(null);
+  const [live, setLive] = useState<{ msg: string; seq: number }>({ msg: '', seq: 0 });
   useEffect(() => subscribeConfigProblems(bump), []);
   useEffect(() => bindingWatch.subscribe(bump), []);   // U2/F11：绑定账落拍同 bump（⛔ 面板变了栏上装没看见）
   useEffect(() => {
-    let live = true;
+    let alive = true;
     let seq = 0;   // 乱序守卫（R500，wb34§4）：挂载读与 vv-compile-done 各自发枪——慢回包的旧档 ⛔ 盖新读
-    const refresh = () => {
+    const refresh = (announce = false) => {
       const g = ++seq;
       bridgeCompileLogSnapshot()
-        .then((s) => { if (live && g === seq) { setSnap(s); setReadErr(null); } })
-        .catch((e) => { if (live && g === seq) { setSnap(null); setReadErr(errorText(e)); } });   // ⛔ 拿上一次旧档装新读
+        .then((s) => {
+          if (alive && g === seq) {
+            setSnap(s); setReadErr(null);
+            if (announce) {
+              const c = countProblemsFrom(snapshotConfigProblems(), narrowProblems(s.problems ?? []), bindingWatch.panelRows());
+              setLive((l) => ({ msg: t('编译完成：{e} 个错误，{w} 个警告', { e: c.errors, w: c.warnings }), seq: l.seq + 1 }));
+            }
+          }
+        })
+        .catch((e) => {
+          if (alive && g === seq) {
+            setSnap(null); setReadErr(errorText(e));   // ⛔ 拿上一次旧档装新读
+            if (announce) setLive((l) => ({ msg: t('编译完成，但问题留档读不出'), seq: l.seq + 1 }));
+          }
+        });
     };
     refresh();
-    window.addEventListener('vv-compile-done', refresh);
-    return () => { live = false; window.removeEventListener('vv-compile-done', refresh); };
+    const onDone = (): void => refresh(true);
+    window.addEventListener('vv-compile-done', onDone);
+    return () => { alive = false; window.removeEventListener('vv-compile-done', onDone); };
   }, []);
   const counts = countProblemsFrom(snapshotConfigProblems(), narrowProblems(snap?.problems ?? []), bindingWatch.panelRows());
   return (
+    <>
     <button type="button" className="ide-status-item" data-workbench-status-problems
       title={readErr ? t('编译留档读不出：{e}', { e: readErr }) : t('问题（点击打开问题面板）')}
       aria-label={readErr ? t('编译留档读不出') : t('问题：{e} 错误，{w} 警告', { e: counts.errors, w: counts.warnings })}
@@ -90,6 +106,10 @@ export function StatusProblems({ onOpen }: { onOpen: () => void }) {
       <span className="codicon codicon-error" aria-hidden="true" /> {readErr ? '—' : counts.errors}{' '}
       <span className="codicon codicon-warning" aria-hidden="true" /> {readErr ? '—' : counts.warnings}
     </button>
+    <span className="vv-sr-only" role="status" aria-live="polite" data-workbench-compile-live>
+      <span key={live.seq}>{live.msg}</span>
+    </span>
+    </>
   );
 }
 
