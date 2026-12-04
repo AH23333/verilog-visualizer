@@ -184,6 +184,12 @@ button:focus-visible {
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+/* R667pf：dockview 的 tab 是 role="tab" 的 div（tabIndex=0），不吃 button 那条焦点环——
+   真窗 Tab 走到编辑器 tab 时屏幕没有任何指示。内缩描边避免被 tab 条 overflow 裁掉。 */
+.dv-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 
 /* Icon / text button primitives — replace ad-hoc onMouseEnter/Leave hover */
 .icon-btn,

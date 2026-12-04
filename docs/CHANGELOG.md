@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pf] — 2026-12-03
+
+- **dockview tab 键盘焦点环**：dockview 的编辑器 tab 是 role="tab" 的 div（tabIndex=0），不吃 button:focus-visible；真窗 Tab 走到 tab 时屏幕无任何指示（focus-ring-scan 实测 58 个停靠点里 3 个无环）。index.css 补 .dv-tab:focus-visible 内缩描边（避免被 tab 条 overflow 裁掉）。重建 dist 后复扫 noRing 0。新增 dockTabFocusRingR667pf。
+
+---
+
 ## [R667pe] — 2026-12-03
 
 - **沙盒渲染引擎失败上屏＋重试**：SandboxCanvas 注入 digitaljs 失败时只 console.error：画布永远空白，无一句话无重试口（离线/CDN 404 即中）。engineError 进 state，画布上摆 role=alert 错误脸（原因＋「重试」钮）；重试直呼 ensureDigitalJS（其 catch 已清缓存），loadEngine 走 useCallback 稳定身份、aliveRef 防卸载后 setState。en.ts 补键。新增 sandboxEngineErrorR667pe。
