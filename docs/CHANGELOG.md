@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vz] — 2026-12-04
+
+- **会话搜索框 Esc 让位输入法且只收搜索层**：会话搜索框没有自己的 Esc：中文输入法按 Esc 取消候选时，事件直接冒到面板级 document 监听，把整个搜索弹层收掉、还丢搜索词。现输入框补 onKeyDown：组合态（`searchComposingRef` / isComposing / 229）整颗让路；普通 Esc `preventDefault`＋`stopPropagation` 后只 `closePanel()` 收搜索层，面板级监听不再二次接管。新增 `aiThreadSearchEscImeR667vz` 1 测；定向 AI 搜索/编辑 3 文件 4 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vy] — 2026-12-04
 
 - **消息编辑 Esc 不连坐关闭 AI 面板**：AI 面板消息编辑框按 Esc 只 `preventDefault` 未 `stopPropagation`；面板级 document Esc 监听同一拍接管，把整个 AI 面板关掉——用户本想取消编辑，却连会话面一起收起。现编辑框 Esc 先 stopPropagation，面板级 Esc（`escBelongsTo`）收不到；取消与还焦行为不变。同步 c605 旧钉，新增 `aiEditEscIsolationR667vy` 1 测；定向 AI 2 文件 3 测、`tsc --noEmit` 全过。

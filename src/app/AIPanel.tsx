@@ -1754,6 +1754,11 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
                 searchComposingRef.current = false;
                 void runSearch(e.currentTarget.value);
               }}
+              onKeyDown={(e) => {
+                // R667vz：组合态 Esc 只取消候选——面板级 Esc 会把搜索弹层收掉。
+                if (searchComposingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePanel(); }
+              }}
               style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
             />
           </div>
