@@ -94,7 +94,9 @@ describe('批次③ a11y 源码钉：TitleBar 菜单键盘链', () => {
     expect(tb).toContain('menuNavIndex(e.key, rows.indexOf(document.activeElement as HTMLButtonElement), rows.length)');
   });
   it('图标钮可读名：command center + 窗控三颗 aria-label', () => {
-    expect(tb).toContain('aria-label={t(\'命令面板（Ctrl+Shift+P）\')}');
+    // R667rz：command center 的 aria-label 已升级为「窗口名，命令面板（Ctrl+Shift+P）」模板串
+    //（标题栏可见名进可访问名，读屏先听后一句话），不再是光秃的命令面板标签。
+    expect(tb).toContain('aria-label={`${windowTitle}，${t(\'命令面板（Ctrl+Shift+P）\')}`}');
     expect(tb).toContain('aria-label={t(\'最小化\')}');
     expect(tb).toContain('aria-label={t(\'最大化/还原\')}');
     expect(tb).toContain('aria-label={t(\'关闭\')}');
