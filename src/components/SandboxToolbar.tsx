@@ -111,8 +111,8 @@ function SandboxToolbar({
           }}
         >{running ? <><Pause aria-hidden="true" size={13} /> {t('暂停')}</> : <><Play aria-hidden="true" size={13} /> {t('运行')}</>}</button>
         <button type="button"
-          onClick={handleStep}
-          disabled={running}
+          onClick={() => { if (!running) handleStep(); }}
+          aria-disabled={running || undefined}
           data-testid="sim-step"
           title={running ? t('先暂停才能单步') : t('单步执行一个增量周期（F7）')}
           style={{
@@ -165,11 +165,11 @@ function SandboxToolbar({
           }}
         ><AudioWaveform aria-hidden="true" size={13} /> {t('波形')}</button>
       </div>
-      <button type="button" onClick={undo} disabled={!canUndo} aria-label={t('撤销')} title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 aria-hidden="true" size={13} /></button>
-      <button type="button" onClick={redo} disabled={!canRedo} aria-label={t('重做')} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 aria-hidden="true" size={13} /></button>
-      <button type="button" onClick={() => rotateSelection(90)} disabled={!selCount} aria-label={t('旋转 90°')} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={() => { if (canUndo) undo(); }} aria-disabled={!canUndo || undefined} aria-label={t('撤销')} title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={() => { if (canRedo) redo(); }} aria-disabled={!canRedo || undefined} aria-label={t('重做')} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={() => { if (selCount) rotateSelection(90); }} aria-disabled={!selCount || undefined} aria-label={t('旋转 90°')} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw aria-hidden="true" size={13} /></button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button type="button" onClick={handleSave} disabled={!activeFile} data-testid="save-file" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save aria-hidden="true" size={13} />{t('保存')}</button>
+      <button type="button" onClick={() => { if (activeFile) handleSave(); }} aria-disabled={!activeFile || undefined} data-testid="save-file" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save aria-hidden="true" size={13} />{t('保存')}</button>
       {savingGate ? (
         <>
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
@@ -183,19 +183,19 @@ function SandboxToolbar({
           <button type="button" onClick={cancelSaveGate} aria-label={t('取消保存自定义门')} title={t('取消')} style={sm}>×</button>
         </>
       ) : (
-        <button type="button" ref={gateButtonRef} onClick={() => setSavingGate(true)} disabled={!activeFile} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu aria-hidden="true" size={13} />{t('自定义门')}</button>
+        <button type="button" ref={gateButtonRef} onClick={() => { if (activeFile) setSavingGate(true); }} aria-disabled={!activeFile || undefined} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu aria-hidden="true" size={13} />{t('自定义门')}</button>
       )}
-      <button type="button" onClick={() => setExprGenOpen(true)} disabled={!activeFile} data-testid="expr-gen" title={t('输入布尔表达式自动生成电路图（a & b | !c）')} style={activeFile ? sm : dis}><FunctionSquare aria-hidden="true" size={13} />{t('表达式生成')}</button>
+      <button type="button" onClick={() => { if (activeFile) setExprGenOpen(true); }} aria-disabled={!activeFile || undefined} data-testid="expr-gen" title={t('输入布尔表达式自动生成电路图（a & b | !c）')} style={activeFile ? sm : dis}><FunctionSquare aria-hidden="true" size={13} />{t('表达式生成')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button type="button" onClick={handleExportSvg} disabled={!activeFile} data-testid="export-svg" title={t('导出 SVG')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />SVG</button>
-      <button type="button" onClick={handleExportNetlist} disabled={!activeFile} data-testid="export-netlist" title={t('导出综合网表（.v）：门/触发器/常量转结构化网表代码')} style={activeFile ? sm : dis}><FileCode aria-hidden="true" size={13} />{t('综合网表')}</button>
-      <button type="button" onClick={() => activeFile && handleExportDjs(activeFile)} disabled={!activeFile} data-testid="export-djs" title={t('导出电路文档（.djs）：含引用的部件定义——与编译模式工具栏的「电路 JSON（.json）」（电路数据快照）是两种产物')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />JSON</button>
+      <button type="button" onClick={() => { if (activeFile) handleExportSvg(); }} aria-disabled={!activeFile || undefined} data-testid="export-svg" title={t('导出 SVG')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />SVG</button>
+      <button type="button" onClick={() => { if (activeFile) handleExportNetlist(); }} aria-disabled={!activeFile || undefined} data-testid="export-netlist" title={t('导出综合网表（.v）：门/触发器/常量转结构化网表代码')} style={activeFile ? sm : dis}><FileCode aria-hidden="true" size={13} />{t('综合网表')}</button>
+      <button type="button" onClick={() => { if (activeFile) handleExportDjs(activeFile); }} aria-disabled={!activeFile || undefined} data-testid="export-djs" title={t('导出电路文档（.djs）：含引用的部件定义——与编译模式工具栏的「电路 JSON（.json）」（电路数据快照）是两种产物')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />JSON</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 部件绑定（R100）：doc 模式也显示——绑定写回伪 activeFile + doc.onBind
           （DocApp 会话 Map），部件候选走 gateSystem partFileSource（见对话框接线处） */}
-      <button type="button" onClick={() => activeFile && setFileBindingId(activeFile.id)} data-sandbox-bindings disabled={!activeFile || activeFile.kind === 'gate'}
+      <button type="button" onClick={() => { if (activeFile && activeFile.kind !== 'gate') setFileBindingId(activeFile.id); }} data-sandbox-bindings aria-disabled={!activeFile || activeFile.kind === 'gate' || undefined}
         title={t('部件绑定：给当前文件里的子电路实例选择部件定义文件')}         style={activeFile && activeFile.kind !== 'gate' ? sm : dis}><Link2 aria-hidden="true" size={13} />{t('部件绑定')}</button>
-      <button type="button" onClick={onRunDrc} data-sandbox-drc-run disabled={!activeFile}
+      <button type="button" onClick={() => { if (activeFile) onRunDrc(); }} data-sandbox-drc-run aria-disabled={!activeFile || undefined}
         title={t('运行设计规则检查（DRC）：检查非法连线并高亮')}
         style={activeFile ? sm : dis}><ShieldCheck aria-hidden="true" size={13} />{t('运行 DRC')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />

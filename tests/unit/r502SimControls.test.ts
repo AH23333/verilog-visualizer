@@ -66,8 +66,10 @@ describe('R502-C ③：沙盒滑条与单步钮同投影（旧形永不禁＝两
     expect(st).toContain('SIM_SPEED_FLIP_MS - settings.simSpeedMs');
     expect(st, '205 魔数还在＝共享表没吃干净').not.toContain('205 - ');
   });
-  it('单步判据与编译同款：运行中禁（disabled={running}）＋两态 title 同键', () => {
-    expect(st).toContain('disabled={running}');
+  it('单步判据与编译同款：运行中禁（aria-disabled）＋两态 title 同键', () => {
+    expect(st).toContain('aria-disabled={running || undefined}');
+    expect(st).toContain('if (!running) handleStep();');
+    expect(st).not.toContain('disabled={running}');
     expect(st).toContain("t('先暂停才能单步')");
     expect(st).toContain("t('单步执行一个增量周期（F7）')");
     expect(st, '旧 title 键退役（换两态键后单键成孤儿）').not.toContain("t('单步执行')");

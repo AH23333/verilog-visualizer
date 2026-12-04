@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R710] — 2026-12-05
+
+- **沙盒工具条状态变化不夺焦**：单步（运行/暂停切换）、撤销/重做（栈变化）、旋转（选区变化）、保存/自定义门/表达式生成/导出/部件绑定/DRC（文件态变化）全由原生 `disabled` 改 `aria-disabled`，点击统一短路；灰态与手型沿用既有 `dis`。更新 `r502SimControls` 单步旧钉。新增 `sandboxToolbarBusyFocusR710` 3 测；与 `r500ExportPolish`/`r596ToolbarFit`/工具条三钉/门保存焦点两钉共 35 过；`tsc --noEmit` 0。
+
+---
+
 ## [R709] — 2026-12-05
 
 - **设置面板忙碌期控件保留焦点**：`SettingsPanel` 的草稿输入、布尔开关、枚举下拉、窗口打开方式、编辑器设置行与「恢复默认」全部由原生 `disabled` 改 `aria-disabled`（文本改 `readOnly`），点击/变更在忙碌期短路，补 `.4`/`.6` 灰态；整块面板不再因写入回包夺焦。新增 `settingsBusyFocusR709` 3 测；与 `editorSettings`/`settingFace`/`settingsDraftEsc`/`settingsInputIme`/`settingsValueOnce`/`esetControlNames`/`settingsControlNames` 共 32 过；`tsc --noEmit` 0。
