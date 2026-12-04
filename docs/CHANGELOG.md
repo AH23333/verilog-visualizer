@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vr] — 2026-12-04
+
+- **设置草稿输入 Esc 撤销而不是提交/关页**：画布设置面板与编辑器设置面板的草稿输入（数字/文本）只认 Enter 失焦提交；按 Esc 没有本地消费者——草稿留框，随后失焦照旧 `onBlur={fire}` 提交，且 Esc 冒到设置页把整页关掉。现两处 Esc 都 `preventDefault`＋`stopPropagation`，把草稿复位到 `shown`（当前真值），不 blur、不关页；Enter 提交语义不动。新增 `settingsDraftEscR667vr` 1 测；定向设置 6 文件 24 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vq] — 2026-12-04
 
 - **AI 模型名输入 Esc 撤销草稿**：AI 面板与画布聊天面板的模型名输入框按 Esc 没有本地消费者，草稿留在框里；随后任何失焦（点别处/切面板）都触发 `onBlur` 把改名提交——用户以为 Esc 取消了，实际下一拍照样换模型。现两处 Esc 都先 `preventDefault`＋`stopPropagation`，再把草稿复位到当前真值（`agent?.model`），不调 blur，焦点留在框内；Enter 组合态让位逻辑不动。新增 `modelInputEscR667vq` 2 测；定向模型/聊天 5 文件 25 测、`tsc --noEmit` 全过。
