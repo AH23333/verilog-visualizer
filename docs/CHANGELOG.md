@@ -13,6 +13,12 @@
 
 ---
 
+## [R667wz] — 2026-12-04
+
+- **矮坞检查点册子不再被底边裁掉**：c644 把检查点坞移到坞根底部的固定条后，`CheckpointInbox` 仍在用「滚动视口整高」算册子帽；真窗 1120×720 里册子 274.8–454.3，宿主底 438，最后 16.3px 被裁，首让只滚 1px。改为按册子顶到宿主底的真实余量算 `revealDelta`，只向下让到册底留 8px；挂载后两帧＋140ms 再补两次，等线程视口分高稳定。真窗：册底 430.3、收起钮命中自身、无 pageerror。新增 `checkpointRevealR667wz` 4 测；`checkpointFitR667bl`/`checkpointDockMountR667wy`/`checkpointEscRoute`/`checkpointRewind` 35 测；共 39 过；`tsc --noEmit` 0。
+
+---
+
 ## [R667wy] — 2026-12-04
 
 - **矮坞检查点与对话视口不再被挤掉**：1120×720、问题面板展开时 AI 坞只有 367px；检查点“回滚”住在 `role=log` 的自动滚底视口里，视口被压到 18.8px，按钮量到 y=222、视口顶 239，整颗滚出可视区。修法＝把检查点坞移到对话滚动体外的固定条（输入区上方），对话视口保 64px 地板；全档 301–419px 矮坞补 `rootScroll`，装不下时坞根可滚；矮坞隐藏与第二行“当前只是演示…”重复的大警示卡。新增 `checkpointDockMountR667wy` 5 测；`aiPanelFit` 34 测；`aiPanelMisc` 28 测；`tsc --noEmit` 0；真窗 UX 扫描 54/54（修前 52/54，两主题 1120 档各红一颗）。

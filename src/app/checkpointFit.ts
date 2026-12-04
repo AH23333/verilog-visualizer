@@ -17,3 +17,19 @@ export function fitCheckpointRows(hostH: number, chrome: number, varMax: number 
   const base = varMax && varMax > 0 ? varMax : 440;
   return Math.max(CP_ROWS_FLOOR, Math.min(base, Math.floor(hostH - chrome - CP_FIT_INSET)));
 }
+
+/** R667wz：册子挂在滚动宿主**底部**时，`scrollIntoView({block:'nearest'})` 只认整颗矩形，
+ *  册子底超宿主 16px 也常只滚 1px（真窗：host 71–438、册 274.8–454.3、scrollTop 1）。
+ *  这里只算「把册子底送进宿主下内距」所需的向下滚动；向上滚仍走原语义。
+ *  册子比宿主高时，最多滚到册顶离宿主顶 `inset`——标题/收起必须留在窗内。
+ */
+export function revealDelta(hostTop: number, hostBottom: number, rootTop: number, rootBottom: number, inset = 8): number {
+  if (![hostTop, hostBottom, rootTop, rootBottom, inset].every(Number.isFinite)) return 0;
+  const below = rootBottom - (hostBottom - inset);
+  if (below > 0) {
+    const maxDown = Math.max(0, rootTop - hostTop - inset);
+    return Math.min(below, maxDown);
+  }
+  const above = hostTop + inset - rootTop;
+  return above > 0 ? -above : 0;
+}

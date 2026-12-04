@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../i18n';
 import { rowsBelowFold, foldHintCount } from './checkpointFold';
-import { fitCheckpointRows } from './checkpointFit';
+import { fitCheckpointRows, revealDelta } from './checkpointFit';
 
 export interface CheckpointView {
   id: number;
@@ -82,6 +82,16 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
     const next = fitCheckpointRows(host.clientHeight, chrome, Number.isFinite(varMax) ? varMax : null);
     if (next !== null) setRowsMax((prev) => (prev === next ? prev : next));
   }, [scrollHost]);
+  const reveal = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const host = scrollHost();
+    if (!host) { root.scrollIntoView?.({ block: 'nearest' }); return; }
+    const hr = host.getBoundingClientRect();
+    const rr = root.getBoundingClientRect();
+    const delta = revealDelta(hr.top, hr.bottom, rr.top, rr.bottom);
+    if (delta) host.scrollTop += delta;
+  }, [scrollHost]);
   useLayoutEffect(() => {
     if (!list || rows.length === 0) return;
     measureFit();
@@ -91,12 +101,21 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
     ro.observe(host);
     return () => ro.disconnect();
   }, [list, rows.length, measureFit, scrollHost]);
-  useLayoutEffect(() => {
-    if (rowsMax === null) return;
-    const id = requestAnimationFrame(() => rootRef.current?.scrollIntoView?.({ block: 'nearest' }));
-    return () => cancelAnimationFrame(id);
-  }, [rowsMax]);
-  useEffect(() => { rootRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }, []);
+  useEffect(() => {
+    // 册子挂上去后线程视口还会再分一次高（真窗：首让 8.5px，随后册子又被推下 16.3px）。
+    // 两帧＋140ms 各补一次，只补不循环；量到已可见时 revealDelta＝0。
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      reveal();
+      raf2 = requestAnimationFrame(reveal);
+    });
+    const timer = window.setTimeout(reveal, 140);
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+      clearTimeout(timer);
+    };
+  }, [rowsMax, reveal, list, rows.length]);
   return (
     <div
       ref={rootRef}
