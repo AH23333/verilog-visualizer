@@ -84,6 +84,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
           <input
             ref={inputRef}
             data-part-search-input
+            className="vv-part-search-input"
             aria-label={t('搜索部件')}
             value={query}
             onChange={(e) => { setQuery(e.target.value); setEntered((n) => n + 1); }}
@@ -98,7 +99,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
             }}
             placeholder={t('输入部件名称（label / 类型 / 绑定名 / 网络）')}
             style={{
-              flex: 1, background: 'transparent', border: 'none', outline: 'none',
+              flex: 1, background: 'transparent', border: 'none',
               color: 'var(--text)', fontSize: 'var(--fs-md)',
             }}
           />

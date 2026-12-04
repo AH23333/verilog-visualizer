@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nb] — 2026-12-03
+
+- **部件搜索框可见焦点环**：部件搜索框 inline 同时写了 border:none 与 outline:none，整个输入没有任何焦点指示——键盘用户只能靠光标猜焦点。移除无替代的 outline 清零，加 .vv-part-search-input:focus-visible 单像素内描边。新增 partSearchFocusR667nb。
+
+---
+
 ## [R667na] — 2026-12-03
 
 - **AI 面板模型输入让位输入法**：AI 面板模型名输入在 Enter 上直接失焦提交：模型名可含中文，输入法确认候选会被当提交，onBlur 立刻走 configure。补 imeComposing(e.nativeEvent) 守卫。新增 aiModelImeR667na。
