@@ -409,7 +409,7 @@ export default function SandboxFileTree({
       {folderRows(root, 0)}
       {rootFiles.map((f) => fileRow(f, 0))}
       {isEmpty && (
-        <div data-sidebar-empty style={{ padding: 16, fontSize: 'var(--fs-md)', color: 'var(--text-muted)', textAlign: 'center' }}>
+        <div data-sidebar-empty role="status" style={{ padding: 16, fontSize: 'var(--fs-md)', color: 'var(--text-muted)', textAlign: 'center' }}>
           {t('暂无文件（右键空白处新建）')}
         </div>
       )}
