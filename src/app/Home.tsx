@@ -247,7 +247,7 @@ export default function Home() {
     setExampleBusy(null);
   };
   return (
-    <div className="home" role="main" aria-label={t('首页')}>
+    <div className="home" role="main" aria-label={t('首页')} aria-busy={busy || initBusy || exampleBusy !== null}>
       {/* ：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
           退役旧的居中卡片流。锚一颗不少：data-home-* 全保留（活闸族/tauriMirror 咬着）。 */}
       <header className="welcome-head">
