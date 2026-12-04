@@ -80,7 +80,7 @@ function SandboxToolbar({
   };
   const dis: CSSProperties = { ...sm, opacity: 0.45, cursor: 'not-allowed' };
   return (
-    <div data-sandbox-topbar style={{
+    <div data-sandbox-topbar role="group" aria-label={t('画布')} style={{
       // R596 v2（v1 单行滚动形被 480+坞开 真窗否掉：dbg 独占可视把六钮推进滚动深处，
       // 且 1920+坞开 尾部两颗进滚动＝高档⛔ 逐字回归）。真形＝wrap 留着（1920 两行全显＝
       // 修前同款），钮⛔ 被挤竖排（sm 的 nowrap+shrink:0），debug-bar 内部自包（窄段不溢出），
