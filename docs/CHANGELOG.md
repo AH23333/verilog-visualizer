@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667px] — 2026-12-03
+
+- **独立文档页有主地标与一级标题**：axe landmark-one-main + page-has-heading-one（moderate）：doc.html 独立文档入口整个页面只有 #root，既无 main 也无 h1；加载态/错误态同样。doc.html 用 <main id=vv-doc-main aria-label=电路文档> 包住 #root，并加视觉隐藏 h1；main 宽高 100%，React 仍只挂 #root，画布 900px 高不变。embedded 走 app.html 不受影响。axe 全页复跑 0。新增 docPageLandmarkR667px。
+
+---
+
 ## [R667pw] — 2026-12-03
 
 - **命令面板对话框内含 main 地标**：axe landmark-one-main（moderate）：命令面板打开时 #root 为 inert，页面唯一 main 与 h1 一起退出可访问树；对话框已补 h1，但仍无主地标。面板内容（标题/输入/清单/提示）包进 <main className=vv-palette-main>，对话框内自成一棵有主地标的文档；axe landmark-one-main、page-has-heading-one、aria-hidden-focus 三条复跑 0，面板 600×407 布局不变。新增 paletteMainLandmarkR667pw。

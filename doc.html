@@ -35,7 +35,12 @@
          （SandboxCanvas/DocApp 挂载即调），⛔ 首屏 eager 2.4MB。 -->
   </head>
   <body>
-    <div id="root"></div>
+    <!-- R667px：独立文档入口此前整页没有 main 地标/H1（axe landmark-one-main + page-has-heading-one）。
+         main 住在 HTML 层，React 仍只挂 #root；embedded 进壳走 app.html，不含这层。 -->
+    <main id="vv-doc-main" aria-label="电路文档" style="width: 100%; height: 100%">
+      <h1 class="vv-sr-only">电路文档</h1>
+      <div id="root"></div>
+    </main>
     <script type="module" src="/src/doc/main.tsx"></script>
   </body>
 </html>
