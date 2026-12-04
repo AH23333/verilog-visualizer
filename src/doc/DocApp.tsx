@@ -273,7 +273,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         color: 'var(--text-muted)', fontSize: 'var(--fs-sm)', background: 'var(--canvas-bg)',
       }}>
         {openErr
-          ? <div style={{ maxWidth: 460, textAlign: 'center', lineHeight: 1.7 }} data-doc-open-error>
+          ? <div role="alert" style={{ maxWidth: 460, textAlign: 'center', lineHeight: 1.7 }} data-doc-open-error>
               <div>{t('这份文档没能打开：{msg}', { msg: openErr })}</div>
               <div style={{ marginTop: 8 }}>{t('请确认文件存在、可读，并且是 UTF-8 文本；也可以回首页挑一份。')}</div>
             </div>
