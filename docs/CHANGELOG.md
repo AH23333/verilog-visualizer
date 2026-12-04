@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667um] — 2026-12-03
+
+- **设置层焦点环与模态同口径**：SettingsWorkbench 是 aria-modal 对话框，自己写的 Tab 环仍用选择器并集收点——`button:not([disabled])` 会收进设置 tab 里 tabindex=-1 的钮，隐藏分区/aria-hidden 子树也能混进 first-last。查询后与 useDialogFocus 同口径过滤：可见、tabIndex>=0、不在 aria-hidden/inert；空环回面板、面板根 Shift+Tab 回末项不动。静态钉 2 测＋a11ySurface 17 测全过。
+
+---
+
 ## [R667ul] — 2026-12-03
 
 - **模态焦点环也排斥伪停点**：useDialogFocus 的 FOCUSABLE 是选择器并集：`button:not([disabled])` 这一支不会排除 tabindex=-1 的按钮/输入，模态里只要有 roving tab 或自摘停点的钮，Shift+Tab 就会被 first-last 送到浏览器本该跳过的结点；aria-hidden/inert 子树也可能混进来。查询后统一过滤 tabIndex>=0 且不在 aria-hidden/inert，保留可见性与空环回面板。静态钉 2 测＋旧焦点环 6 测全过。

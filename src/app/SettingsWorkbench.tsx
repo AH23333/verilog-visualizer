@@ -108,7 +108,9 @@ export default function SettingsWorkbench({ children, onClose }: {
       if (e.key !== 'Tab') return;
       const stops = Array.from(root.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ));
+      )).filter((el) => (el.offsetParent !== null || el === document.activeElement)
+        && el.tabIndex >= 0
+        && !el.closest('[aria-hidden="true"], [inert]'));
       if (stops.length === 0) { e.preventDefault(); root.focus(); return; }
       const first = stops[0];
       const last = stops[stops.length - 1];
