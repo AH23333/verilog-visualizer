@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lt] — 2026-12-03
+
+- **活动栏开合补管辖域**：活动栏五个侧栏视图钮（资源管理器/搜索/编译源码/沙盒文档/大纲）与底面板钮都只有 aria-expanded，没有 aria-controls。侧栏 aside 与底面板 section 补稳定 id；五个视图钮只在自身为当前视图时指向侧栏，面板钮开时指向底面板。新增 activityBarControlsR667lt。
+
+---
+
 ## [R667ls] — 2026-12-03
 
 - **AI 会话弹层补管辖域**：AI 会话条的搜索/改名/更多三颗钮都只有 aria-expanded，三处共用同一颗 portal 弹层却无 id、无 aria-controls。弹层补 id，三钮按各自开合态指向它（更多还覆盖 mutationPanel）。新增 aiThreadPopoverControlsR667ls。

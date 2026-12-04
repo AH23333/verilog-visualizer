@@ -3368,21 +3368,26 @@ export default function IdeShell() {
         <nav className="ide-activitybar" data-workbench-activitybar aria-label={t('活动栏')}>
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
             title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideOpen && sideView === 'explorer'}
+            aria-controls={sideOpen && sideView === 'explorer' ? 'vv-sidebar' : undefined}
             onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" aria-hidden="true" /></button>
           {/* 批次 C1：搜索视图真按钮（VS Code 同位同形）——点同一颗收起侧栏；search.focus〔Ctrl+Shift+F〕走 openSearchView（开＋聚焦）。 */}
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
             title={t('搜索')} aria-label={t('搜索')} aria-expanded={sideOpen && sideView === 'search'}
+            aria-controls={sideOpen && sideView === 'search' ? 'vv-sidebar' : undefined}
             onClick={toggleSearchView}><span className="codicon codicon-search" aria-hidden="true" /></button>
           {/* R455／报障单④⑤：编译源码／沙盒文档／大纲三颗独立视图钮（VS Code 活动栏同形——
               一档一满幅，退役"四节堆叠一屏挤"）。 */}
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'src' ? ' ide-ab-active' : '')} data-workbench-toggle-srcview
             title={t('编译源码')} aria-label={t('编译源码')} aria-expanded={sideOpen && sideView === 'src'}
+            aria-controls={sideOpen && sideView === 'src' ? 'vv-sidebar' : undefined}
             onClick={() => toggleSideView('src')}><span className="codicon codicon-file-code" aria-hidden="true" /></button>
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'doc' ? ' ide-ab-active' : '')} data-workbench-toggle-docview
             title={t('沙盒文档')} aria-label={t('沙盒文档')} aria-expanded={sideOpen && sideView === 'doc'}
+            aria-controls={sideOpen && sideView === 'doc' ? 'vv-sidebar' : undefined}
             onClick={() => toggleSideView('doc')}><span className="codicon codicon-circuit-board" aria-hidden="true" /></button>
           <button className={'ide-ab-btn' + (sideOpen && sideView === 'outline' ? ' ide-ab-active' : '')} data-workbench-toggle-outlineview
             title={t('大纲')} aria-label={t('大纲')} aria-expanded={sideOpen && sideView === 'outline'}
+            aria-controls={sideOpen && sideView === 'outline' ? 'vv-sidebar' : undefined}
             /* R466④：codicon-symbol-outline 在 @vscode/codicons 0.0.46-24 名册里**不存在**（css 无
                `.codicon-symbol-outline:before`）⇒ 这颗钮从 R455 起一直渲染成空槽＝用户报「大纲
                完全看不到图标」的正主。换名册里真有的 codicon-list-tree（大纲树同款形）。 */
@@ -3393,6 +3398,7 @@ export default function IdeShell() {
           {/* R382：底面板 toggle（codicon-layout-panel＝@vscode/codicons 真名——活动栏四路开关之一）。 */}
           <button className={'ide-ab-btn' + (panelOpen ? ' ide-ab-active' : '')} data-workbench-toggle-panel
             title={t('面板')} aria-label={t('面板')} aria-expanded={panelOpen}
+            aria-controls={panelOpen ? 'vv-bottom-panel' : undefined}
             onClick={() => setPanelOpen((v) => !v)}><span className="codicon codicon-layout-panel" aria-hidden="true" /></button>
           <div className="ide-ab-spacer" />
           <button className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} aria-label={t('切换主题')} onClick={toggleTheme}>
@@ -3410,7 +3416,7 @@ export default function IdeShell() {
         {sideOpen && !zen && (   /* B11：zen 时侧栏同收（布局态 sideOpen ⛔ 动——退出原样回来） */
           // R615／#33·R592 裁决：starved 档侧栏在渲染层收起（width=0）——收起态必须 `inert`：
           // width:0＋overflow:hidden 只管看不见，⛔ 管不住焦点，钮与树照旧进 Tab 环＝隐形键盘陷阱。
-          <aside className="ide-sidebar" data-workbench-sidebar aria-label={t('侧栏')} inert={sideFit.width === 0}>
+          <aside className="ide-sidebar" id="vv-sidebar" data-workbench-sidebar aria-label={t('侧栏')} inert={sideFit.width === 0}>
             {/* 搜索/大纲才有独立顶栏；树视图（explorer/src/doc）由 UnifiedTree 节头兼任头，
                 ⛔ 再画一条「工程文件/资源管理器」双标题与两套刷新钮（R667aj）。 */}
             {!treeSideView && (
@@ -3530,7 +3536,7 @@ export default function IdeShell() {
             )}
           </div>
           {panelOpen && !zen && (   /* B11：zen 时底面板同收（panelOpen 布局态⛔ 动） */
-            <section className="ide-bottom-panel" data-workbench-panel-area aria-label={t('面板')}>
+            <section className="ide-bottom-panel" id="vv-bottom-panel" data-workbench-panel-area aria-label={t('面板')}>
               {/* B8b：最大化/关闭两钮进面板头（props 下行——壳保持主人）。 */}
               <BottomPanel tab={panelTab} onTabChange={setPanelTab}
                 focusRequest={panelFocusRequest} onFocusRequestHandled={() => setPanelFocusRequest(0)}
