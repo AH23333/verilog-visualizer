@@ -421,6 +421,7 @@
   /* 用户反馈①：fixed 停靠 body 层（VS Code 本尊右下角）——⛔ absolute 锚回铃铛 wrap：
      .ide-statusbar 的 overflow:hidden 会把上开面板整颗裁掉（点击开了但看不见）。 */
   position: fixed; right: 0; bottom: 26px; z-index: 950; width: 340px;
+  max-width: calc(100vw - 8px);   /* R854：340 硬宽在 320/280 档左溢（x=-20→正文起于 -9）——窄窗留 8px 左垫，桌面不变 */
   max-height: min(320px, calc(100vh - 60px));   /* R667h：矮窗留头（旧形 320 死在 -130px，标题/清除钮全在屏外） */
   display: flex; flex-direction: column;
   background: var(--ide-chrome, #12151c); border: 1px solid var(--ide-border, #2c313c);
