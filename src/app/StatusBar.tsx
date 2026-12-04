@@ -297,8 +297,8 @@ export function StatusBell() {
             : (
               <ol className="ide-notice-list" data-workbench-notice-list>
                 {rows.map((r) => (
-                  <li key={r.id} className="ide-notice-row" data-workbench-notice-row
-                    aria-label={t('{level}：{text}', { level: r.severity === 'error' ? t('错误') : r.severity === 'warn' ? t('警告') : t('信息'), text: r.text })}>
+                  <li key={r.id} className="ide-notice-row" data-workbench-notice-row>
+                    <span className="vv-sr-only">{t('{level}：', { level: r.severity === 'error' ? t('错误') : r.severity === 'warn' ? t('警告') : t('信息') })}</span>
                     <span aria-hidden="true" className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : r.severity === 'warn' ? 'codicon-warning' : 'codicon-info')} />
                     <span className="ide-notice-text">{r.text}</span>
                     <span className="ide-notice-time">{formatClock(r.at)}</span>

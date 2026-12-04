@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ok] — 2026-12-03
+
+- **通知行的级别改读屏前缀，不再给 li 挂无效 aria-label**：状态栏通知每行把「错误/警告/信息：正文」写在 li 的 aria-label 上；listitem 角色禁止命名，读屏实际只念正文与时间，级别反而丢了。改为 li 内首个子节点用 .vv-sr-only 前缀只报级别，移除无效 aria-label；新增通用视觉隐藏类与 noticeRowNameR667ok。
+
+---
+
 ## [R667oj] — 2026-12-03
 
 - **沙盒文件夹行主操作改原生按钮，改名输入不再嵌进 role=button**：沙盒文件夹行 div 扮 role=button，展开态里又嵌改名 input，读屏会在一行里报出嵌套控件。行改纯容器，展开/收起改原生 button.sb-folder-main（aria-expanded/aria-controls、F2、左右箭头都在它上，Enter/空格走默认），改名输入互斥渲染在同级；同步 sandboxFolderKeyboardR667gg 的旧键盘钉。新增 sandboxFolderRowButtonR667oj。
