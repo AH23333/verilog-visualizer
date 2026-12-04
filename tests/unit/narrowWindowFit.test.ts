@@ -177,7 +177,11 @@ describe('R591 B) 接线源码钉（⛔ DOM，只问落字）', () => {
       expect(at, `${label} 锚点在册`).toBeGreaterThan(0);
       const sAt = ai.indexOf('style={{', at);
       expect(sAt, `${label} 找不到 style 行`).toBeGreaterThan(at);
-      expect(sAt - at, `${label}：锚点到 style 跨了 ${sAt - at} 字符＝抓到的可能是隔壁那颗的 style（假绿）`).toBeLessThan(400);
+      // R667sl：旧形拿「锚点到 style < 400 字符」防抓错邻居，但属性一多就假红。
+      // 换成结构性判据：两者之间⛔ 再出现任何 data-workbench-ai- 锚＝style 属于下一颗弹层。
+      expect(ai.slice(at + 1, sAt), `${label}：锚点与 style 之间又冒出一颗 ai 锚＝抓错邻居`)
+        .not.toContain('data-workbench-ai-');
+      expect(sAt - at, `${label}：锚点到 style 跨了 ${sAt - at} 字符（上界防跑飞）`).toBeLessThan(1200);
       const style = ai.slice(sAt, ai.indexOf('\n', sAt));       // 样式整行（同一颗元素的开标签内）
       expect(style.length, `${label}：style 抽出为空（⛔ 拿空气对账）`).toBeGreaterThan(20);
       expect(style, `${label} 缺高度帽（R605 起帽吃坞现高 var・兜底仍 280）`).toContain("maxHeight: 'var(--ai-pop-max, 280)'");
@@ -188,8 +192,14 @@ describe('R591 B) 接线源码钉（⛔ DOM，只问落字）', () => {
     capped('data-workbench-ai-thread-mutation-panel=""', '分叉/删除面板');
     capped('data-workbench-ai-thread-rename-panel=""', '重命名面板');
     // 同族第四颗（搜索面板）本就有帽——R605 起同吃 var（真窗 cap3 幕＝这顶固定帽越坞底裁死内滚）。
-    const s = ai.slice(ai.indexOf('data-workbench-ai-thread-search-panel=""'));
-    expect(s.slice(0, 400)).toContain("maxHeight: 'var(--ai-pop-max, 280)'");
+    // R667sl：旧形截 400 字符找 style；现开标签跨多行、属性多，必假红。同尺改走
+    // 「锚点到 style 之间⛔ 再出现 ai 锚」的结构判据。
+    const at = ai.indexOf('data-workbench-ai-thread-search-panel=""');
+    const sAt = ai.indexOf('style={{', at);
+    expect(sAt, '搜索面板找不到 style').toBeGreaterThan(at);
+    expect(ai.slice(at + 1, sAt), '搜索面板锚点与 style 之间冒出别的 ai 锚').not.toContain('data-workbench-ai-');
+    const styleLine = ai.slice(sAt, ai.indexOf('\n', sAt));
+    expect(styleLine).toContain("maxHeight: 'var(--ai-pop-max, 280)'");
   });
 
   it('窄坞线程弹层 portal 到 body，四颗在固定包装内相对定位', () => {

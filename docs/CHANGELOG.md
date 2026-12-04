@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sl] — 2026-12-03
+
+- **窄窗弹层高度帽切片钉改结构判据**：narrowWindowFit 的「三颗线程弹层各吃各帽」用两个脆尺：锚点到 style < 400 字符、搜索面板只截 400 字符。四颗弹层的开标签后来跨多行、属性变多（style 单行 500+ 字符），两处都假红。改成结构判据：锚点后找 style，两者之间⛔ 再出现 data-workbench-ai- 锚（出现＝抓到邻居），并留 1200 字符上界防跑飞；搜索面板同尺。18 测回绿，帽值/内滚/宽帽三钉没有放宽。
+
+---
+
 ## [R667sk] — 2026-12-03
 
 - **通知中心量高观察旧钉对齐捕获元素**：R667ln 同族：ResizeObserver 的 observe 已从 panelRef.current 改为 effect 内捕获的 panel（卸载时 ref 清空，读 current 会漏摘）。noticeCenterLayeringR667h 仍咬旧字面必红；改钉 ro.observe(panel)。旗标/变量摘除/disconnect 三钉不动。
