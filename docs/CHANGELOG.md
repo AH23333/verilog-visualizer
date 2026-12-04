@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pg] — 2026-12-03
+
+- **会话操作菜单键盘裁决**：AI 面板「会话操作」是 role=menu，但旧形没有任何方向键处理：键盘用户 ↑↓ 不动，Tab 会把焦点从两行小菜单穿到面板背后的页面（WAI-ARIA menu 形缺位）。新增纯算子 aiMenuNav.threadMenuNext（↑↓ 环绕、Home/End 首尾、空/非导航键 -1），角色菜单容器接上；只认未禁用 menuitem，禁用首项时仍能到第二项。新增 aiThreadMenuKeysR667pg。
+
+---
+
 ## [R667pf] — 2026-12-03
 
 - **dockview tab 键盘焦点环**：dockview 的编辑器 tab 是 role="tab" 的 div（tabIndex=0），不吃 button:focus-visible；真窗 Tab 走到 tab 时屏幕无任何指示（focus-ring-scan 实测 58 个停靠点里 3 个无环）。index.css 补 .dv-tab:focus-visible 内缩描边（避免被 tab 条 overflow 裁掉）。重建 dist 后复扫 noRing 0。新增 dockTabFocusRingR667pf。

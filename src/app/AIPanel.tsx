@@ -69,6 +69,7 @@ import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
 import { imeComposing } from './keyboardGuards';
 import { threadFaceTitle } from './aiThreadFace';
+import { threadMenuNext } from './aiMenuNav';
 import { stripLegacyAssistantPreamble } from './aiLegacyText';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
 import { useFacadeReview } from './writeReviewLedger';          // R585（A 方案）：门面写认领审阅面（宿主写前算好、成功后推）
@@ -1603,6 +1604,15 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           data-workbench-ai-thread-menu=""
           role="menu"
           aria-label={t('会话操作')}
+          onKeyDown={(e) => {
+            // R667pg：role=menu 的 WAI-ARIA 键盘形——↑↓ 环、Home/End 首尾；旧形只有 Tab，
+            // 焦点会从这枚两行小菜单一路穿到面板背后的页面。
+            const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not([disabled])'));
+            if (!items.length) return;
+            const cur = items.indexOf(document.activeElement as HTMLButtonElement);
+            const next = threadMenuNext(e.key, cur, items.length);
+            if (next >= 0) { e.preventDefault(); items[next].focus(); }
+          }}
           style={{ position: 'relative', width: 180, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', padding: 4, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
         >
           <button
