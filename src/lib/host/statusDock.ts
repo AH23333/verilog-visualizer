@@ -101,6 +101,7 @@ function migrateIntoStatusbar(): void {
         + 'color:var(--ide-chrome-muted,#8b93a3);margin-left:10px;max-width:420px;'
         + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;user-select:none;opacity:.85';
       sb.appendChild(host);
+      host.setAttribute('role', 'status');
     }
   } else if (!host.style.position) {
     // 独立页／状态栏还没挂出来：原浮层位（R372 的抬升口径原样）
@@ -108,6 +109,7 @@ function migrateIntoStatusbar(): void {
     host.style.cssText = 'position:fixed;left:10px;bottom:' + (shellNow ? '30px' : '8px') + ';z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
       + 'color:var(--ide-chrome-muted,#8b93a3);background:var(--ide-chrome,rgba(18,21,28,.72));border:1px solid var(--ide-border,#2c313c);border-radius:6px;padding:3px 9px;'
       + 'pointer-events:none;user-select:none;opacity:.85';
+    host.setAttribute('role', 'complementary');
     if (host.parentElement !== document.body) document.body.appendChild(host);
   }
 }
@@ -122,7 +124,7 @@ export function installStatusDock(): void {
     if (!document.body || host) return;
     host = document.createElement('div');
     host.setAttribute('data-vv-status', '');
-    host.setAttribute('role', 'complementary');
+    host.setAttribute('role', 'status');
     host.setAttribute('aria-label', t('运行环境状态'));
     host.textContent = t('正在识别运行环境…');
     migrateIntoStatusbar();

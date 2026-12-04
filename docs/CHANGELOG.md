@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R814] — 2026-12-05
+
+- **状态角标进状态栏后退成 `status`**：R813 给角标挂 `complementary` 后，壳内搬进状态栏（footer 地标）就变成「地标套地标」，axe 报 `landmark-complementary-is-top-level`。改为：搬进状态栏时 `role=status`，只有独立页左下浮层态才用 `complementary`；两态各自成立。新增 `statusDockLandmarkR814` 1 测；welcome/settings/compile/sandbox 四页 axe 全 0；`tsc --noEmit` 0。
+
+---
+
 ## [R813] — 2026-12-05
 
 - **开发期运行环境角标补地标名**：axe 在 `index.html` / `doc.html` 抓出 `div[data-vv-status]` 是地标之外的裸文本（`region`）。角标挂 `role="complementary"` 与 `aria-label="运行环境状态 / Runtime status"`，读屏可定位，也不再触发无地标审计。新增 `statusDockLandmarkR813` 1 测；`tsc --noEmit` 0。
