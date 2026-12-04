@@ -106,6 +106,19 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
     });
   };
 
+  const deleteRow = (i: number): void => {
+    const next = rows.length > 1 ? Math.min(i, rows.length - 2) : -1;
+    setRows((rs) => rs.filter((_, k) => k !== i));
+    // R771：删行后原按钮随行卸载，焦点掉 body——交下一行的删除钮；表空了交「+ 添加转移」。
+    requestAnimationFrame(() => {
+      const scope = panelRef.current;
+      const target = next >= 0
+        ? scope?.querySelector<HTMLElement>(`[data-fsm-row="${next}"] [data-fsm-del]`)
+        : scope?.querySelector<HTMLElement>('[data-fsm-add]');
+      target?.focus();
+    });
+  };
+
   const apply = () => {
     if (states < 1 || states > 64) { setErr(t('状态数必须落在 1–64')); return; }
     if (init < 0 || init >= states) { setErr(t('初始状态必须在 0–{max}', { max: states - 1 })); return; }
@@ -204,7 +217,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
                 onChange={(e) => setRow(i, { ctrl_out: e.target.value })}
                 style={cellInput(outBits)} />
               <span style={{ flex: 1 }} />
-              <button type="button" data-fsm-del={i} aria-label={t('删除第 {row} 行转移', { row: i + 1 })} onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))}
+              <button type="button" data-fsm-del={i} aria-label={t('删除第 {row} 行转移', { row: i + 1 })} onClick={() => deleteRow(i)}
                 style={{ minHeight: 24, minWidth: 24, padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
