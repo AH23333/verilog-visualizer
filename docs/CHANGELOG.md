@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wo] — 2026-12-04
+
+- **输出日志区可键盘聚焦滚动**：输出 tab 的 `.vv-bp-body` 是 `overflow:auto`，但没有 tabIndex：日志里没有链接时，键盘用户无法把焦点放进去滚动，只能看首屏。Tabpanel 补 `tabIndex={0}`（带 aria-labelledby），并加 `:focus-visible` 主题描边；输出查找的 Esc 退路（c621）落点仍是页签。新增 `outputBodyFocusR667wo` 1 测；定向底面板 3 文件 3 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667wn] — 2026-12-04
 
 - **画布选中数读屏播报；补 c622 门级台架英文词条**：沙盒画布是 canvas：器件/连线选中只加 `sm-selected` 视觉类，读屏完全无感。根 region 内补无名 `role="status" aria-live="polite"`，按 `selCount` 播报「已选中 {count} 个对象」，0 时不说话；新增中英词条。顺手补 c622 门级台架 `门级测试台` 漏掉的英文项（i18n 完备性闸当红）。新增 `canvasSelectionLiveR667wn` 1 测；定向画布/i18n 14 文件 43 测、`tsc --noEmit` 全过。

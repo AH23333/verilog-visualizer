@@ -489,6 +489,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           )}
         </div>
         <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-output-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}
+          tabIndex={0}
           /* R497 P0-3（wb34）：terminal 档把输出体藏掉——不补＝两个 tabpanel 同屏（aria 还指 output tab）。 */
           hidden={tab !== 'output'}
           onScroll={(e) => { followTailRef.current = isAtTail(e.currentTarget); }}>

@@ -961,6 +961,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   color: var(--ide-editor-fg);
   padding: 4px 0;
 }
+.vv-bp-body:focus-visible { outline: 2px solid var(--ide-accent, #4daafc); outline-offset: -2px; }
 .vv-bp-list { margin: 0; padding: 0; list-style: none; }
 /* 壳级总览行（icon＋文件:行＋消息 三列——跳转锚在画布格诊断区，这里只求三列可读）。 */
 .vv-bp-row {
