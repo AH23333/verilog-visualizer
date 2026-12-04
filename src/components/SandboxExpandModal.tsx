@@ -303,7 +303,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
                   style={{ background: i === stack.length - 1 ? 'var(--accent)' : 'transparent',
                     color: i === stack.length - 1 ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
                     border: '1px solid var(--border-subtle)', borderRadius: 4, cursor: 'pointer',
-                    fontSize: 'var(--fs-xs)', padding: '1px 6px' }}>
+                    fontSize: 'var(--fs-xs)', minHeight: 24, padding: '0 6px' }}>
                   {crumbLabel(s)}
                 </button>
               </span>
@@ -311,7 +311,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
             {stack.length > 1 && (
               <button type="button" onClick={() => setStack(stack.slice(0, 1))} title={t('回到最外层')}
                 style={{ background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 4,
-                  color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '1px 5px' }}>
+                  color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--fs-xs)', minHeight: 24, padding: '0 5px' }}>
                 {t('⤒ 顶层')}
               </button>
             )}
@@ -360,13 +360,13 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
               .map(([txt, fn, tip]) => (
               <button type="button" key={txt} data-xz={txt} onClick={fn} title={t('{tip}（滚轮以光标为中心缩放，Shift+滚轮左右平移）', { tip })} aria-label={tip}
                 style={{ background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 4,
-                  color: 'var(--text)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '1px 7px', lineHeight: '16px' }}>
+                  color: 'var(--text)', cursor: 'pointer', fontSize: 'var(--fs-xs)', minHeight: 24, minWidth: 24, padding: '0 7px', lineHeight: '16px' }}>
                 {txt}
               </button>
             ))}
             {zoomPct != null && <span style={{ minWidth: 34, textAlign: 'right' }}>{zoomPct}%</span>}
           </span>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 4, minHeight: 24, cursor: 'pointer', whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={autoLayout}
               onChange={(e) => setAutoLayout(e.target.checked)} />
             {t('自动整理布局')}
