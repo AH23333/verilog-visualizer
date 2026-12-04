@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R694] — 2026-12-05
+
+- **消息编辑框忙碌期不夺焦**：分支忙碌时编辑 textarea 挂原生 `disabled`；若焦点正在框里（例如别处刚起一轮），会被直接送回 `body`。改 `readOnly`＋`aria-busy`：框仍可聚焦/选中/读出，但不可改；保存链既有 `branch.busy` 闸继续拦住提交。新增 `messageEditReadonlyFocusR694` 2 测；`messageEditBusyFocus`/`messageEditSaveFocus`/`aiEditEscIsolation` 共 7 过；`tsc --noEmit` 0。
+
+---
+
 ## [R693] — 2026-12-05
 
 - **消息编辑取消/保存忙碌期不夺焦**：编辑框下「取消／保存并重新生成」在 `branch.busy` 时挂原生 `disabled`；分支一忙，正停在这两颗上的焦点被送回 `body`。两颗改 `aria-disabled` 保留焦点，取消加点击守卫，`saveEdit` 入口补 `branch.busy` 闸；灰态/手型同判据。R667vk 旧钉同步；新增 `messageEditBusyFocusR693` 2 测；`messageEditSaveFocus`/`aiEditFocusRestore`/`aiPanelPolish` 共 24 过；`tsc --noEmit` 0。

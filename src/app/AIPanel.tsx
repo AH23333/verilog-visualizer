@@ -1204,7 +1204,8 @@ function MessageActions() {
             ref={editorRef}
             aria-label={t('编辑消息')}
             value={draft}
-            disabled={branch?.busy}
+            readOnly={branch?.busy}
+            aria-busy={branch?.busy || undefined}
             onChange={(e) => setDraft(e.target.value)}
             onCompositionStart={() => { composingRef.current = true; }}
             onCompositionEnd={() => { composingRef.current = false; }}
