@@ -77,6 +77,7 @@ export default function OutlineView() {
     }
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       focusActiveEditor();
     }
   };

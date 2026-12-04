@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wp] — 2026-12-04
+
+- **面包屑/大纲 Esc 不冒到外壳**：面包屑段与大纲行按 Esc 都是「还焦编辑器」，但只 `preventDefault` 未断冒泡：同拍还会冒到 IdeShell 的 MRU/禅模式监听（禅模式会把它记进双击计票）。两处补 `stopPropagation`，还焦编辑器行为不变。新增 `breadcrumbOutlineEscR667wp` 1 测；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wo] — 2026-12-04
 
 - **输出日志区可键盘聚焦滚动**：输出 tab 的 `.vv-bp-body` 是 `overflow:auto`，但没有 tabIndex：日志里没有链接时，键盘用户无法把焦点放进去滚动，只能看首屏。Tabpanel 补 `tabIndex={0}`（带 aria-labelledby），并加 `:focus-visible` 主题描边；输出查找的 Esc 退路（c621）落点仍是页签。新增 `outputBodyFocusR667wo` 1 测；定向底面板 3 文件 3 测、`tsc --noEmit` 全过。

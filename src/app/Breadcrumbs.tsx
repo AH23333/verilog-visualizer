@@ -82,7 +82,7 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
       return;
     }
     if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.click(); return; }
-    if (e.key === 'Escape') { e.preventDefault(); focusActiveEditor(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); focusActiveEditor(); }
   };
 
   /** B19：点符号段＝快选全清单跳行（VS Code 面包屑符号段的「同层符号」面）。 */
