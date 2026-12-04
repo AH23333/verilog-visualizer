@@ -146,6 +146,7 @@ function DraftField({ spec, v, busy, commit, label }: {
       onChange={(e) => setDraft(e.target.value)}
       onBlur={fire}
       onKeyDown={(e) => {
+        if (imeComposing(e.nativeEvent)) return;
         // R667vr：Esc＝撤销这格草稿，别让 blur 把旧草稿提交，也别冒到设置页把整页关掉。
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setDraft(shown); return; }
         if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) (e.target as HTMLInputElement).blur();
@@ -337,6 +338,7 @@ function EsetDraftField({ spec, value, busy, commit, label }: {
       onChange={(e) => setDraft(e.target.value)}
       onBlur={fire}
       onKeyDown={(e) => {
+        if (imeComposing(e.nativeEvent)) return;
         // R667vr：编辑器设置草稿同款——Esc 撤销，不提交、不关设置页。
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setDraft(shown); return; }
         if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) (e.target as HTMLInputElement).blur();

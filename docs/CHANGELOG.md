@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wu] — 2026-12-04
+
+- **模型名/设置草稿 Esc 让位输入法组合态**：c611/c612 给模型名与设置页两格草稿加了「Esc 撤销草稿」，但没挡输入法组合态：中文输入时按 Esc 收候选窗，草稿同时被复位、事件也被 prevent/stop，候选窗收得别扭、刚输的字直接丢。壳侧 `AIPanel`、画布侧 `ChatPanel` 模型框与 `SettingsPanel` 两格草稿统一在 `onKeyDown` 首段让 `imeComposing(e.nativeEvent)`。新增 `draftInputEscImeR667wu` 1 测；c611/c612 旧钉与 c639 相邻测试全过；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wt] — 2026-12-04
 
 - **禅模式 Esc 让位输入法组合态**：禅模式的两颗 Esc 计票监听是 window 捕获、先于一切消费者执行，只看台账与 MRU 循环，不看输入法组合态：在禅模式的 AI 输入框/编辑器里按 Esc 收候选窗，也会被记进双击计票，第二下误退禅。捕获监听首段补 `imeComposing(e)` 让路。新增 `zenEscImeR667wt` 1 测；与 c639 的 AI 面板同尺；`tsc --noEmit` 全过。

@@ -570,6 +570,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
                     onChange={(e) => setModelDraft(e.target.value)}
                     onBlur={() => { if (modelDraft.trim() !== (agent.model ?? '')) void changeModel(modelDraft.trim() || null); }}
                     onKeyDown={(e) => {
+                      if (imeComposing(e.nativeEvent)) return;
                       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setModelDraft(agent.model ?? ''); return; }
                       if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
                     }}
