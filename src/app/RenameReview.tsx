@@ -5,8 +5,9 @@
  * 纯皮无账：会话态/勾选/执行/撤销全住 renameCrossFile.ts（模块级单例＋订阅——⛔ React state
  * 第二颗真源）；本组件只渲染与转发手势。Esc 关闭（executing 期锁——执行中关窗会把结果句弄丢）。
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
 import {
   getRenameReview, subscribeRenameReview, setHitChecked, setAllHitsChecked,
   closeRenameReview, executeCheckedRename, undoLastCrossFileRename, hasRenameUndo,
@@ -36,6 +37,7 @@ function whyLabel(why: RenameHit['why']): string {
 export default function RenameReview() {
   const s = useSyncExternalStore(subscribeRenameReview, getRenameReview);
   const rootRef = useRef<HTMLDivElement>(null);
+  const escId = useId();
   const visible = s.phase !== 'closed' && s.session !== null;
   // 开窗把焦点交给面板并让 AT 报出「跨文件改名确认」；关窗还位原焦点（⛔ 焦点掉回 body）。
   useEffect(() => {
@@ -47,10 +49,21 @@ export default function RenameReview() {
   // Esc 关闭（open/done 才接——executing 期关窗会把结果句弄丢）。
   useEffect(() => {
     if (s.phase !== 'open' && s.phase !== 'done') return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRenameReview(); };
+    // R667vb：确认清单也是 Esc 消费者——进全场台账，后开的命令面板/快速输入在时让路。
+    claimEsc(escId);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (!escBelongsTo(escId)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeRenameReview();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [s.phase]);
+    return () => {
+      releaseEsc(escId);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [s.phase, escId]);
 
   if (s.phase === 'closed' || s.session === null) return null;
   const { session } = s;

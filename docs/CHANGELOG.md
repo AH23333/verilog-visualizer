@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vb] — 2026-12-04
+
+- **跨文件改名确认清单的 Esc 接入台账**：跨文件改名确认清单（`role=dialog aria-modal=false`）的 Esc 监听只判键：命令面板等后开浮层在上时，一颗 Esc 会先关掉清单，事件继续冒泡又把上层一起收掉。现以 `escId` 报到，`escBelongsTo` 只放行最顶者，命中时 `preventDefault`＋`stopPropagation` 确定消费；`executing` 期不报到（旧语义保留），关窗/转态销账。新增 `renameReviewEscLedgerR667vb`；定向改名确认/跨文件改名 7 文件 21 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667va] — 2026-12-04
 
 - **脏格关闭守卫的 Esc 接入台账**：关闭未保存标签的三选确认框（`role=alertdialog`）在 document 捕获相收 Esc，但既未报到也不查账：若上层后开消费者（外部改动三选一等）在屏，一颗 Esc 会先把底下的关闭守卫取消并吞掉，上层不动。现以 `CLOSE_GUARD_ESC_ID`（dialogQueue 串行，屏上至多一颗）在弹框时 `claimEsc`、`finish` 各路径 `releaseEsc`，`onEsc` 加 `escBelongsTo` 守卫。新增 `closeGuardEscLedgerR667va`；定向关闭守卫/批量关闭/全部保存 4 文件 23 测、`tsc --noEmit` 全过。
