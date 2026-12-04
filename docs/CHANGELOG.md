@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ot] — 2026-12-03
+
+- **问题行主按钮不再用 font 简写吞字**：c420 把问题行文字区改成原生 button 时用了 `font: inherit`，与 ideShell 既有的「font 简写混 inherit＝整条声明被浏览器丢弃」闸相撞，ideShell.test 常态红。改成 font-family/size/style/weight/line-height 五条逐一继承，视觉不变，闸复绿。
+
+---
+
 ## [R667os] — 2026-12-03
 
 - **挂载型 effect 从 ref 取当下主人**：IdeShell 的桥读数轮询与 fsChanged 监听都是挂载一次型 effect，闭包直呼 reload/applyRootSwap 会被 exhaustive-deps 要求把每渲染换身份的函数塞进依赖＝监听与轮询反复重挂。两函数各存一枚渲染期 ref，effect 内先取 ref 再闭包；依赖仍留空，语义不变。新增 ideShellMountRefsR667os。

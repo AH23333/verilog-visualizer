@@ -968,7 +968,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   border: 0;
   background: transparent;
   color: inherit;
-  font: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-style: inherit;
+  font-weight: inherit;
+  line-height: inherit;
   text-align: left;
 }
 .vv-bp-row-main:disabled { cursor: default; }
