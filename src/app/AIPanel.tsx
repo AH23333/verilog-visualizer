@@ -1789,7 +1789,18 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               </button>
             </div>
           )}
-          <div data-workbench-ai-thread-results="" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 5px 5px' }}>
+          <div data-workbench-ai-thread-results="" style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 5px 5px' }}
+            onKeyDown={(e) => {
+              // R667we：结果清单内 ↑/↓ 续走；首条再 ↑ 回搜索框（↓ 从框进清单的逆路）。
+              if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+              const rows = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-workbench-ai-thread-result]:not([disabled])'));
+              const cur = rows.indexOf(document.activeElement as HTMLElement);
+              if (cur < 0) return;
+              e.preventDefault();
+              if (e.key === 'ArrowDown') { rows[Math.min(rows.length - 1, cur + 1)]?.focus(); return; }
+              if (cur === 0) popoverRef.current?.querySelector<HTMLElement>('[data-workbench-ai-thread-search-input]')?.focus();
+              else rows[cur - 1]?.focus();
+            }}>
             {results.map((meta) => (
               <button
                 key={meta.id}
