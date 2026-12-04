@@ -313,7 +313,7 @@ export function StatusBell() {
             )}
           </div>
           {rows.length === 0
-            ? <p className="ide-notice-empty" data-workbench-notice-empty>{t('没有通知。')}</p>
+            ? <p className="ide-notice-empty" data-workbench-notice-empty role="status" aria-live="polite">{t('没有通知。')}</p>
             : (
               <ol className="ide-notice-list" data-workbench-notice-list>
                 {rows.map((r) => (

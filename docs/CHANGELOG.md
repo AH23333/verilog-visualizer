@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R743] — 2026-12-05
+
+- **通知中心清空后空态进入 live region**：点「全部清除」后列表被替换成「没有通知。」，但这行原是无 `role` 的死文字，读屏不会播报清空结果；面板焦点又被移回对话框本体。空态补 `role="status" aria-live="polite"`。新增 `noticeEmptyLiveR743` 1 测；通知/状态族 125 过；`tsc --noEmit` 0。
+
+---
+
 ## [R742] — 2026-12-05
 
 - **检查点空态进入 live region**：`CheckpointInbox` 的加载态与错误态分别有 `role=status` / `role=alert`，但「还没有检查点」这条空态只是死文字；读取完成发现 0 行、或最后一条被回退后变空，读屏都不会播报状态变化。空态补 `role="status" aria-live="polite"`。新增 `checkpointEmptyLiveR742` 1 测；检查点族 80 过；`tsc --noEmit` 0。
