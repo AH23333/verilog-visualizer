@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lj] — 2026-12-03
+
+- **问题组头补管辖域**：问题面板的组头只有 aria-expanded，没有 aria-controls：键盘/读屏不知道展开的是哪一块。组头补 aria-controls 指向本组行容器，容器补稳定 id（按组序，路径不进 id）。新增 problemGroupControlsR667lj。
+
+---
+
 ## [R667li] — 2026-12-03
 
 - **铃铛未读颗数进名字**：铃铛徽章上的未读颗数只是视觉数字，名字恒为「通知」；补 aria-label 带未读条数，并补 aria-haspopup=dialog。新增英文词条与 noticeBellUnreadR667li。

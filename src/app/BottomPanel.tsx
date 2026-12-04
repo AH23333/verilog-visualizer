@@ -431,7 +431,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             /* B14：按文件分组（VS Code Problems 缺省形）——组头＝chevron＋文件＋计数，可折叠
                 （折叠态住 problemsView store）；组内行照原跳法（line null＝不可跳）。 */
             <ol className="vv-bp-list" data-workbench-panel-list>
-              {groups.map((g) => {
+              {groups.map((g, gi) => {
                 const collapsed = view.collapsed.has(g.path);
                 // B41：severity 模态的组头分流（path 键位借放 severity id——图标与词面认它，⛔ 当文件名渲染）。
                 const sevHead = view.groupMode === 'severity' ? (g.path === 'error' ? 'error' : 'warning') : null;
@@ -439,6 +439,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                   <li key={g.path} className="vv-bp-group" data-workbench-panel-group>
                     <button type="button" className="vv-bp-group-head" data-workbench-panel-group-head
                       aria-expanded={!collapsed}
+                      aria-controls={`vv-bp-group-${gi}`}
                       onClick={() => toggleProblemsGroup(g.path)}>
                       <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
                       <span className={'codicon ' + (sevHead === null ? 'codicon-file' : sevHead === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />
@@ -446,7 +447,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                       <span className="vv-bp-group-count">{g.rows.length}</span>
                     </button>
                     {!collapsed && (
-                      <ol className="vv-bp-group-rows">
+                      <ol className="vv-bp-group-rows" id={`vv-bp-group-${gi}`}>
                         {g.rows.map((r, i) => (
                           <li key={i} className="vv-bp-row" data-workbench-panel-row
                             {...(r.source === 'config' ? { 'data-workbench-panel-row-config': '' } : {})}
