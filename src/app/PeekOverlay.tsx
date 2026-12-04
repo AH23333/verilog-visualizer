@@ -95,7 +95,7 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
           <span style={{ opacity: 0.7, fontWeight: 400, marginLeft: 8 }}>{t('{n} 处', { n: s.results.length })}</span>
         </span>
         <button type="button" data-workbench-peek-close aria-label={t('关闭')} onClick={closePeek}
-          style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>✕</button>
+          style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>✕</button>
       </div>
       <div ref={listRef} role="listbox" tabIndex={0}
         aria-activedescendant={s.selected >= 0 ? `${listId}-opt-${s.selected}` : undefined}
