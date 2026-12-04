@@ -754,6 +754,8 @@ export const EN: Record<string, string> = {
   '初始化没成：{msg}': 'Project initialization failed: {msg}',
   '打开工程文件夹…': 'Open project folder…',
   '正在打开…': 'Opening…',
+  '正在初始化…': 'Initializing…',
+  '正在打开文件夹…': 'Opening folder…',
   '在新窗口打开当前工程': 'Open the current project in a new window',
   // W3／R409·#31：Home「初始化 .vv 骨架」入口（桌面壳）。
   '初始化 .vv 骨架': 'Initialize the .vv skeleton',

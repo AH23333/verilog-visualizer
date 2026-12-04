@@ -298,7 +298,7 @@ export default function Home() {
                 <p className="d" data-home-init-none>{t('还没挑工程目录——先「打开工程文件夹…」')}</p>
               ) : rootSource !== null && (
                 <button type="button" className="wrow" data-home-init onClick={initProject} disabled={initBusy}>
-                  <span className="codicon codicon-json" aria-hidden="true" />{t('初始化 .vv 骨架')}
+                  <span className="codicon codicon-json" aria-hidden="true" />{initBusy ? t('正在初始化…') : t('初始化 .vv 骨架')}
                 </button>
               )}
               {initLine && <p className="d" role="status" data-home-init-note>{initLine}</p>}
@@ -306,7 +306,7 @@ export default function Home() {
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
                 <button type="button" className="wrow" data-home-reveal-dir onClick={revealProjectDir} disabled={revealDirBusy}>
-                  <span className="codicon codicon-folder-opened" aria-hidden="true" />{t('在文件管理器里打开工程文件夹')}
+                  <span className="codicon codicon-folder-opened" aria-hidden="true" />{revealDirBusy ? t('正在打开文件夹…') : t('在文件管理器里打开工程文件夹')}
                 </button>
               )}
               {revealDirErr && <p className="d" data-home-reveal-note role="alert">{t('打开文件夹失败：{msg}', { msg: revealDirErr })}</p>}
