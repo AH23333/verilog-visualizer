@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R847] 窄宽快捷键表收起次要列，操作钮不再留在横滚区外
+- `src/app/ide.css`：320 档设置内容只剩 286px，而快捷键表五列实宽 449px；「何时/类别/操作」三列落在 `.ide-kb-body` 的横滚区外，横滚条又默认隐形——命令和键位看得见，行尾改绑铅笔却像不存在。设置面在 461–620 档还被 132px 分类栏吃掉，视口够宽但内容仍窄，按视口断点会漏掉这一整段。
+- 现 `.ide-kb` 起容器查询（`container-type: inline-size`，按表自身宽度）；`<=472px` 时收起「何时/类别」两列次要元数据，只留命令/键位/操作，命令列缩到 8em 并允许折行，键位列允许折行。472 = 五列表 449 + 滚动体左右各 12px 侧垫。
+- 真窗：320×720 表宽 262、滚动体 `sw/cw 286/286`、越界 0，6 颗行尾操作钮均 24×24；461 档表 271/滚动体 295、600 档 410/434，均 0 越界；640 档容器 474 恢复五列、表 450，1120 档表 902 与改前一致。
+- `tests/unit/keybindingsNarrowR847.test.ts` 新增。定向 7 册 12 测全过，`tsc --noEmit` 0，0 console error。
+
 ## [R846] 设置布尔开关的点击地板抬到 24px
 - `src/canvas/SettingsPanel.tsx`：`Control` 与 `EsetDraftField` 两型布尔控件都是裸原生 checkbox，320 档实测 13 颗全是 13×13；旁边的人话标题不是 `<label>`，点文字也不切换，实际命中区只有那颗小方块。
 - 现两型各用一个隐式 `<label>` 包住 checkbox，label 固定 24×24、`inline-flex` 居中，input `margin: 0` 保持 13×13 的视觉尺寸；`aria-label`/`aria-invalid`/`aria-describedby` 原样保留，忙碌时 label 的 cursor 跟着变 `default`。

@@ -1239,7 +1239,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .ide-outline-empty { margin: 4px 12px; color: var(--ide-chrome-muted); font-size: 12px; }
 
 /* ── B9：键盘快捷键只读页（VS Code Keyboard Shortcuts 编辑器形——搜索框＋四列表格・行 hover） ── */
-.ide-kb { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ide-kb { display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size; container-name: ide-kb; }
 /* 卷八 U15（嵌入形专属）：设置壳那一格是 flex 行容器，`.ide-kb` 默认 flex:0 1 auto＝按内容宽缩成
    546px，右侧留一条 380px 空白（开格形⛔ 这条——那里父是块级、满宽本来就成立）。 */
 [data-workbench-settings-keybindings] > * { flex: 1 1 auto; min-width: 0; }
@@ -1337,6 +1337,14 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .ide-kb-reset-all { padding: 2px 10px; background: transparent; border: 1px solid var(--ide-chrome-border, rgba(255,255,255,0.2)); border-radius: 3px; color: var(--ide-chrome-fg); font-size: 11px; cursor: pointer; }
 .ide-kb-reset-all:hover { background: var(--ide-list-hover); }
 tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px 0 0 var(--ide-link, #4daafc); }
+/* R847：快捷键表五列实宽 449（含 12px 侧垫的滚动体要 473 才容得下），设置面在 320 档只剩 286。
+   按表自身宽度收次要列：容器 <473 时只留命令/键位/操作三列，命令缩到 8em 并允许折行，键位允许折行。
+   ⛔ 按视口断点：461–620 档设置壳已被 132px 分类栏吃掉，视口够宽但内容仍窄。 */
+@container ide-kb (max-width: 472px) {
+  .ide-kb-col-when, .ide-kb-col-cat { display: none; }
+  .ide-kb-table .ide-kb-col-title { min-width: 8em; overflow-wrap: anywhere; }
+  .ide-kb-table .ide-kb-col-keys { white-space: normal; }
+}
 
 /* ── B32：预览 tab 斜体（VS Code preview editor 同款——转正摘 class 回正） ── */
 .vv-tab-preview .dv-default-tab { font-style: italic; }
