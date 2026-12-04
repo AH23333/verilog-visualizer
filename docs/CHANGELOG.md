@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667oo] — 2026-12-03
+
+- **键位覆盖表把 tick 当显式失效令牌**：KeybindingsView 的 overrides useMemo 依赖 tick 只为改键后重读磁盘，但回调没读 tick，exhaustive-deps 一直报「多余依赖」；照警告删＝改完键位不刷新。回调里显式 `void tick` 并留注释，依赖保留，定向 ESLint 该条清零。新增 keymapTickTokenR667oo。
+
+---
+
 ## [R667on] — 2026-12-03
 
 - **开窗决策闸跟上 errorText 归一，修常态红钉**：G13 源码钉仍按 `String((e as {message?}).message ?? e)` 写死，`spawnNewWindow` 已统一走 `errorText(e, 200)`，该文件常跑常红。钉改吃现行表达式，五口 catch/双 await 等其它断言一字未动。

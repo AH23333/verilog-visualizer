@@ -42,7 +42,12 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
   const [captureErr, setCaptureErr] = useState<string | null>(null);
   // 行＝渲染期现算（命令表 boot 后只读，⛔ 缓存出第二颗真源；覆盖档现读〔tick 只挡同渲染期重算〕）。
   const platform = useMemo(() => currentPlatform(), []);
-  const overrides = useMemo(() => readUserKeymap(), [tick]);
+  const overrides = useMemo(() => {
+    // tick 是失效令牌：覆盖档由外部写盘改，组件靠 bump 逼这次重读；回调里显式读一下，
+    // 让 exhaustive-deps 看见它确实是输入（⛔ 为消警告删依赖＝改完键位不刷新）。
+    void tick;
+    return readUserKeymap();
+  }, [tick]);
   const rows = useMemo(() => filterKeybindings(projectKeybindings(platform, overrides), query), [platform, overrides, query]);
   const titleOf = useMemo(() => {
     const m = new Map<string, string>();
