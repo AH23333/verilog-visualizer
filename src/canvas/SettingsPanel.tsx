@@ -528,7 +528,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%', minHeight: 24, border: 'none', cursor: 'pointer', textAlign: 'left', padding: '0 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
                 {g.count !== undefined && (
-                  <span style={{ color: 'var(--text-secondary)', fontSize: 11, flex: 'none' }}>{g.count}</span>
+                  <span style={{ color: focus === g.id ? 'inherit' : 'var(--text-secondary)', fontSize: 11, flex: 'none' }}>{g.count}</span>
                 )}
               </button>
             ))}
@@ -587,7 +587,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                         {desc !== '' && (
                           <div data-testid={`set-desc-${k}`}><Marked text={desc} ranges={descRanges} /></div>
                         )}
-                        <div style={{ opacity: 0.55, fontSize: '0.92em', marginTop: 2 }}><code><Marked text={k} ranges={keyRanges} /></code></div>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '0.92em', marginTop: 2 }}><code><Marked text={k} ranges={keyRanges} /></code></div>
                       </div>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         {spec.type === 'boolean' && <span>{val(v)}</span>}

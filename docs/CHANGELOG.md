@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R811] — 2026-12-05
+
+- **设置分类选中态的计数补足对比**：axe 抓出选中分类按钮底色 `#04395e` 上，11px 计数仍是 `--text-secondary #9d9d9d`，只有 **4.41:1**。计数在选中态改为 `inherit`，跟随按钮的选中前景色；未选中仍用次级色。新增 `settingsCatCountR811` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R810] — 2026-12-05
 
 - **底部面板区与内层面板不再重名**：axe 抓出 `#vv-bottom-panel` 与 `BottomPanel` 的 `role=region` 都叫「面板」，两个地标同名读屏分不清（`landmark-unique`）。外壳 section 改用新词「底部面板 / Bottom Panel」，内层 region 与 tablist 保留「面板」。新增 `bottomPanelLandmarkR810` 1 测；`tsc --noEmit` 0。
