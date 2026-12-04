@@ -129,7 +129,7 @@ export default function CanvasToolbar({
               display: 'inline-flex', alignItems: 'center', gap: 5,
               padding: '4px 8px', border: '1px solid var(--accent)',
               borderRadius: 'var(--radius-sm)', cursor: 'pointer',
-              background: 'var(--vscode-button-background, var(--accent))',
+              background: 'var(--vscode-button-background, #4f46e5)',
               color: 'var(--vscode-button-foreground, #fff)',
               fontSize: 'var(--fs-sm)', fontWeight: 600,
             }}

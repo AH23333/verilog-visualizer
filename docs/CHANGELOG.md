@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R809] — 2026-12-05
+
+- **独立页「重新编译」钮补足底色对比**：axe 真窗审计（`index.html?src=top.v`）抓出白字落在 `--accent #6366f1` 上只有 **4.46:1**（12px 需 4.5）。`CanvasToolbar` 的兜底底色改 `#4f46e5`，白字约 **6.3:1**；壳内仍优先吃 `--vscode-button-background`。新增 `sourceRecompileContrastR809` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R808] — 2026-12-05
 
 - **设置页计数与键名不再靠 opacity 压灰**：axe 真窗审计抓出三处 `opacity: 0.6` 把 11px 文本压到 3.94:1、键名压到 4.06:1（深色 `#1f1f1f` 底）。分组计数、分组标题计数和 code 键名改吃 `var(--text-secondary)`，不再叠透明度。新增 `settingsMutedR808` 1 测；`tsc --noEmit` 0。
