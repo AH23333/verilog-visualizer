@@ -73,7 +73,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
                   {t('{old} → {fresh} 字节', { old: v.oldBytes, fresh: v.newBytes })}
                 </span>
                 {v.present ? (
-                  <button className="plain" data-snap-restore={String(v.seq)} disabled={busySeq !== null}
+                  <button type="button" className="plain" data-snap-restore={String(v.seq)} disabled={busySeq !== null}
                     aria-label={t('退回第 {n} 版', { n: v.seq })}
                     onClick={() => onRestore(v.seq)}>
                     {busySeq === v.seq ? t('退回中…') : t('退回这一版')}
@@ -96,7 +96,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         )}
 
         <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button className="plain" data-snap-close onClick={onClose}>{t('关闭')}</button>
+          <button type="button" className="plain" data-snap-close onClick={onClose}>{t('关闭')}</button>
         </div>
       </div>
     </div>
