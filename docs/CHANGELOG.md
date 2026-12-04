@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R769] — 2026-12-05
+
+- **状态机新增行后焦点落到新行**：`FsmTableModal` 的「+ 添加转移」原本只 append 一行，焦点留在添加钮；键盘用户要 Tab 穿过表头几个输入才到新行。抽出 `addRow`，在 `requestAnimationFrame` 里把焦点送到 `[data-fsm-row="<新行>"] select`（新行源状态下拉），焦点作用域锁在 `panelRef`。新增 `fsmAddRowFocusR769` 1 测；状态机族 7 册 8 过；`tsc --noEmit` 0。
+
+---
+
 ## [R768] — 2026-12-05
 
 - **画布临时会话记录进入 live region**：画布右下角 `ChatPanel` 的消息流容器只挂 `data-vv-chat-review-epoch`，无 `role`/`aria-live`；AI 回复、工具卡与审批结果都是异步追加，读屏在消息区外时完全听不到。补 `role="log" aria-live="polite" aria-relevant="additions text"`，与工作台 `AIPanel` 的 `ThreadPrimitive.Viewport` 同款。新增 `chatLogLiveR768` 1 测；画布聊天族 12 册 49 过；`tsc --noEmit` 0。

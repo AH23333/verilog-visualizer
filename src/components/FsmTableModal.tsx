@@ -97,6 +97,15 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
   const setRow = (i: number, patch: Partial<FsmTrans>) =>
     setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
 
+  const addRow = (): void => {
+    const next = rows.length;
+    setRows((rs) => [...rs, { state_in: 0, ctrl_in: '', state_out: 0, ctrl_out: '' }]);
+    // R769：新行落 DOM 后把焦点送到它的源状态下拉——键盘用户不必从「+ 添加转移」再 Tab 穿整张表。
+    requestAnimationFrame(() => {
+      panelRef.current?.querySelector<HTMLElement>(`[data-fsm-row="${next}"] select`)?.focus();
+    });
+  };
+
   const apply = () => {
     if (states < 1 || states > 64) { setErr(t('状态数必须落在 1–64')); return; }
     if (init < 0 || init >= states) { setErr(t('初始状态必须在 0–{max}', { max: states - 1 })); return; }
@@ -163,7 +172,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           <span>{t('输入位')} {input('in', t('输入位'), String(inBits), (s) => setInBits(Number(s) || 0), 1, 16)}</span>
           <span>{t('输出位')} {input('out', t('输出位'), String(outBits), (s) => setOutBits(Number(s) || 0), 1, 16)}</span>
           <span style={{ flex: 1 }} />
-          <button type="button" data-fsm-add="" onClick={() => setRows((rs) => [...rs, { state_in: 0, ctrl_in: '', state_out: 0, ctrl_out: '' }])}
+          <button type="button" data-fsm-add="" onClick={addRow}
             style={{ minHeight: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
               borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontWeight: 600 }}>
             {t('+ 添加转移')}
