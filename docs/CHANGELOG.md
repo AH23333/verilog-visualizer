@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rv] — 2026-12-03
+
+- **aria-controls 必带状态闸**：回归闸：挂 aria-controls 的按钮若不给 aria-expanded（或 role=tab 的 aria-selected），读屏只知道它控制某块、不知道当前开合。新增 ariaControlsStateR667rv.test.ts：AST 全 src 扫描，两类例外（tab 选中态）显式放行；现读 0 缺（BottomPanel 三颗 tab 走 aria-selected 属合法例外）。
+
+---
+
 ## [R667ru] — 2026-12-03
 
 - **模态框五件套一致性闸**：回归闸：R667dx/fm/fo/fq 逐颗补的模态语义（role=dialog、aria-modal、可访问名、Esc 关闭、焦点进框/成环/还位、面板 tabIndex=-1）此前没有一颗总闸。新增 modalContractR667ru.test.ts：对 11 颗 *Dialog/*Modal 逐项静态核对六条，缺一即红。现读 11/11 全过（与真窗 Esc/焦点回位实测一致）。
