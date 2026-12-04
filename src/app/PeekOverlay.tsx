@@ -107,7 +107,7 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
             <div key={`${r.path}:${r.line}:${r.column}`} ref={sel ? selRef : undefined}
               id={`${listId}-opt-${i}`}
               role="option" aria-selected={sel}
-              aria-label={t('{path} 第 {line} 行，第 {column} 列', { path: r.path, line: r.line, column: r.column })}
+              aria-label={t('{path} 第 {line} 行，第 {column} 列：{text}', { path: r.path, line: r.line, column: r.column, text: r.text })}
               data-workbench-peek-row data-selected={sel ? 'true' : undefined}
               onClick={() => { selectPeek(i); jumpSelectedPeek(); }}
               style={{

@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-######## [R839] 快捷键页的锁图标不再二次压灰
+######### [R840] Peek 选项可访问名补命中行原文
+- `src/app/PeekOverlay.tsx`：结果行的 `aria-label` 只有「路径 第 N 行，第 M 列」，而 `role="option"` 的 aria-label 会盖掉行内可见代码——读屏用户在列表里上下走，只听到一串坐标，听不到这一行为什么命中。现把 `r.text` 拼进标签：「路径 第 N 行，第 M 列：<整行原文>」。
+- `src/i18n/en.ts`：新增对应英文词条 `{path}, line {line}, column {column}: {text}`。
+- `tests/unit/peekOptionTextR840.test.ts` 新增；`peekOverlaySemanticsR667fz` 旧钉同步到带 text 的新模板。定向 Peek 3 册 40 测全过，`tsc --noEmit` 0。
+- 顺手跑 `i18n.test.ts` 发现三颗存量漏译（`快捷键`、`仿真速度`、`收起 API 配置`，分别来自 R833/R825 等已提交批次），与本批无关，下一批 R841 收口。
+
+## [R839] 快捷键页的锁图标不再二次压灰
 - `src/app/ide.css`：`.ide-kb-lock` 的 `--ide-chrome-muted` 上又叠 `opacity: 0.6`。浅色主题下灰 `#6a6a6a` 压成 `#a3a3a3`，对白底约 2.5:1，低于非文本图形 3:1；而锁正是「Monaco 内建绑定，不可改」的唯一视觉信号。现去掉透明度，直接走 muted 实色（深/浅主题均约 5.7:1 以上）。
 - `aria-label`/`title` 不动，读屏仍念「Monaco 内建绑定，不可改」。
 - `tests/unit/keybindLockContrastR839.test.ts`：钉住实色、无二次透明度；定向 3 册 10 测全过，`tsc --noEmit` 0。

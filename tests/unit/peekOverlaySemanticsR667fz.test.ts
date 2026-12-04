@@ -9,7 +9,7 @@ describe('R667fz：Peek 结果有列表语义', () => {
     const src = read('src/app/PeekOverlay.tsx');
     expect(src).toContain('role="listbox"');
     expect(src).toContain('role="option" aria-selected={sel}');
-    expect(src).toContain("t('{path} 第 {line} 行，第 {column} 列'");
-    expect(read('src/i18n/en.ts')).toContain("'{path} 第 {line} 行，第 {column} 列'");
+    expect(src).toContain("t('{path} 第 {line} 行，第 {column} 列：{text}'");
+    expect(read('src/i18n/en.ts')).toContain("'{path} 第 {line} 行，第 {column} 列：{text}'");
   });
 });
