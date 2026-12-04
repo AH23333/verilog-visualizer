@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667uw] — 2026-12-04
+
+- **AI 服务切换提示改版后旧钉三处同步**：`AIPanel` 的切换说明已从「切换从下一轮生效（正在跑的那轮照旧跑完）」改为按状态分脸：「正在跑一轮，结束后再切换（当前轮照旧跑完）」「还在读取可用后端…」「切换 AI 服务（下一轮生效）」，`en.ts` 也已同步；但 `i18nDebtR667bp`、`aiStatusBackendLabelR667au`、`ideShell` 仍钉旧句，三处红。按现行三条真句更新旧钉（含 i18n 债表的一条），无产品代码改动；定向三文件全过。
+
+---
+
 ## [R667uv] — 2026-12-04
 
 - **层次结构行不再假装自己是展开按钮**：沙盒侧栏层级树的子电路行原是 `role="button"` + `aria-expanded`，但鼠标点击走「定位器件」、只有 Enter/Space 才切展开；读屏听到「已展开/已折叠」再按空格却跳去画布，且折叠箭头是 `aria-hidden` 的可点 span。现拆成两颗原生按钮：折叠按钮独扛 `aria-expanded`/`aria-controls` 与展开动作，定位按钮只扛「定位」并保留左右方向键快捷键；行容器退回纯布局，消除嵌套交互语义。同步 `sandboxSubtreeKeyboardR667jy` 与 `sandboxSubtreeControlsR667up` 旧钉，新增 `sandboxSubtreeToggleR667uv`。定向沙盒子树/区域/i18n 完备性全过，`tsc --noEmit` 通过。

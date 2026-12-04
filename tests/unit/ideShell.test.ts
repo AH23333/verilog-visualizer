@@ -1226,7 +1226,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     // 切换真语义注（agent.rs 实读：每轮 spawn 现读 CURRENT＝下一轮生效，正在跑的那轮照旧——
     // ⛔ 谎称热切）——头注咬原文＋select title 上屏说真话。
     expect(readPanel(), '切换真语义注在场（每轮 spawn 现读——头注 why）').toContain('每轮 spawn 时现读');
-    expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('AI 服务：切换从下一轮生效（正在跑的那轮照旧跑完）。')");
+    expect(panel, '「下一轮生效」上屏（select title 说真话）').toContain("t('AI 服务：正在跑一轮，结束后再切换（当前轮照旧跑完）。')");
   });
 
   it('⑫h2 permissionMode 状态契约：配置可空、status.agent 回同名档位、清除不靠前端映射', () => {
@@ -1282,7 +1282,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
       .toMatch(/\{\s*path\s*&&\s*onOpenSource\s*&&/);
     expect(panel, 'R585：wrapper 真递 openSourcePath＝reviewPath').toContain('openSourcePath={reviewPath || undefined}');
     expect(panel.includes('改前'), '⛔ 伪造改前/改后对照').toBe(false);
-    for (const k of ['AI 服务：切换从下一轮生效（正在跑的那轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
+    for (const k of ['AI 服务：正在跑一轮，结束后再切换（当前轮照旧跑完）。', '展开全文', '收起全文', '在源码格打开']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
   });
