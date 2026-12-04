@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sw] — 2026-12-03
+
+- **快开还焦旧钉补「触发者优先」**：quickOpenFocus 仍钉 paletteReturnFocus.current = activeElement，但开单后来接收 trigger：有触发者（工具条/菜单按钮）时记触发者，没有才退回 activeElement——从菜单开单时 activeElement 已是菜单项，记它会还焦到已卸载节点。改钉 ?？形；其余落点/翻页/悬停钉不动。
+
+---
+
 ## [R667sv] — 2026-12-03
 
 - **设置控件写入口旧钉补 label**：settingsValueOnceR667bn 仍钉 <Control … /> 无 label 的整串，但控件后来补了 label={desc || k} 作为可访问名（设置项的可读标签），其余写入口参数原样。改钉加 label；「值只画一次」两条原钉不动。

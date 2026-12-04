@@ -36,7 +36,9 @@ describe('R667d（c26）：快开焦点/翻页/悬停', () => {
 
   it('② 壳侧：开单记原主＋onDismiss 还焦（卸载⇒活动编辑器）', () => {
     const s = read('src/app/IdeShell.tsx');
-    expect(s, '开单前记 activeElement').toContain('paletteReturnFocus.current = a instanceof HTMLElement ? a : null;');
+    // R667sw：开单前优先记「触发者」（工具条/菜单那颗按钮），没有触发者才退回 activeElement；
+    // 从菜单开单时 activeElement 已是菜单项，直接记它会把焦点还给已卸载的菜单。
+    expect(s, '开单前记 activeElement（触发者优先）').toContain('paletteReturnFocus.current = trigger ?? (a instanceof HTMLElement ? a : null);');
     expect(s, '掀走还原主').toContain('if (prev && prev.isConnected && prev !== document.body && prev !== document.documentElement) { prev.focus(); return; }');
     expect(s.replace(/\r\n/g, '\n'), '原主没了⇒编辑器').toContain('focusActiveEditor();\n    }, 0);');
     expect(s, 'onDismiss 接线').toContain('onDismiss={dismissPalette}');
