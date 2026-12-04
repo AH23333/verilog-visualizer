@@ -130,7 +130,7 @@ describe('B15/B64 ⑤：接线源码钉', () => {
     expect(sp).toContain('const modified = isModified(v, spec.def);');
     expect(sp).toContain('data-testid={modified ? `set-modified-${k}` : undefined}');
     expect(sp).toContain('data-testid={`set-reset-${k}`}');
-    expect(sp).toContain('onClick={() => commit(k, spec.def as string | number | boolean)}');
+    expect(sp).toContain('onClick={() => { if (!busy[k]) commit(k, spec.def as string | number | boolean); }}');
   });
   it('描述表名册完备（名册加键忘补描述＝那颗描述搜永远哑；反方向孤儿词也抓）', () => {
     for (const s of VV_WRITEABLE) {

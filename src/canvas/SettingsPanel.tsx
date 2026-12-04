@@ -131,7 +131,7 @@ function DraftField({ spec, v, busy, commit, label }: {
     }
     if (draft !== shown) commit(draft);   // blankMeansUnset：草稿空串＝"没说"照交（宿主摘键）
   };
-  const w = { width: 110, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 4px' };
+  const w = { width: 110, height: 24, boxSizing: 'border-box' as const, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 4px' };
   return (
     <input
       type={spec.type === 'number' ? 'number' : 'text'}
@@ -171,7 +171,7 @@ function Control({ spec, v, busy, commit, label }: {
     const cur = v === undefined || v === null ? String(spec.def) : String(v);
     return (
       <select data-testid={tid} aria-label={label} value={cur} aria-disabled={busy || undefined}
-        style={{ background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 2px', opacity: busy ? 0.6 : 1 }}
+        style={{ height: 24, background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 2px', opacity: busy ? 0.6 : 1 }}
         onChange={(e) => { if (!busy) commit(spec.type === 'number' ? Number(e.target.value) : e.target.value); }}>
         {spec.enumOf.map((o) => <option key={String(o)} value={String(o)}>{enumFace(spec.key, String(o))}</option>)}
       </select>
@@ -217,7 +217,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
           <code><Marked text={s.key} ranges={keyRanges} /></code>
           <select value={modes[s.kind]} aria-disabled={busy === s.kind || undefined}
             aria-label={t('{key} 打开方式', { key: s.key })}
-            style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.kind ? 0.6 : 1 }}
+            style={{ height: 24, fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.kind ? 0.6 : 1 }}
             onChange={(e) => { if (busy !== s.kind) void pick(s.kind, e.target.value as OpenWindowMode); }}>
             {s.enumOf.map((o) => <option key={o} value={o}>{o}</option>)}
           </select>
@@ -291,7 +291,7 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
               onChange={(e) => { if (busy !== s.key) void commit(s, e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy === s.key ? 0.6 : 1 }} />
           ) : s.type === 'enum' ? (
             <select data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} value={String(cur(s))} aria-disabled={busy === s.key || undefined}
-              style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.key ? 0.6 : 1 }}
+              style={{ height: 24, fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.key ? 0.6 : 1 }}
               onChange={(e) => { if (busy !== s.key) void commit(s, e.target.value); }}>
               {s.enumOf!.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
@@ -330,7 +330,7 @@ function EsetDraftField({ spec, value, busy, commit, label }: {
       type={spec.type === 'number' ? 'number' : 'text'}
       data-testid={`eset-${spec.key}`}
       aria-label={label}
-      style={{ width: spec.type === 'number' ? 64 : 220, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 4px' }}
+      style={{ width: spec.type === 'number' ? 64 : 220, height: 24, boxSizing: 'border-box', background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 4px' }}
       value={draft}
       readOnly={busy}
       aria-disabled={busy || undefined}
@@ -476,7 +476,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
     <div style={box} data-testid="settings-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
         <span style={{ fontWeight: 600, fontSize: 13 }}>{t('设置与姿态')}</span>
-        <button type="button" aria-label={t('关闭')} onClick={onClose} data-testid="settings-close" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        <button type="button" aria-label={t('关闭')} onClick={onClose} data-testid="settings-close" style={{ width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       {/* B15/B64：搜索框（VS Code 设置页首件）——模糊搜 key＋描述；「只看已修改」开关与 @modified
           过滤词同效两路都认；滤中时念 N/M（⛔ 静默收窄）。
@@ -491,7 +491,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             placeholder={t('搜索设置（模糊匹配，@modified＝只看改动）')}
             aria-label={t('搜索设置')}
             onChange={(e) => setQuery(e.target.value)}
-            style={{ flex: 1, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
+            style={{ flex: 1, height: 24, boxSizing: 'border-box', background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
           />
           <button
             type="button"
@@ -503,7 +503,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
               background: onlyModified ? 'var(--vscode-button-background, #0e639c)' : 'transparent',
               color: onlyModified ? 'var(--vscode-button-foreground, #fff)' : 'inherit',
               border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3,
-              padding: '2px 6px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', opacity: onlyModified ? 1 : 0.8,
+              padding: '0 6px', minHeight: 24, fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', opacity: onlyModified ? 1 : 0.8,
             }}
           >
             {t('已修改')}
@@ -525,7 +525,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
               <button key={g.id} type="button" data-workbench-settings-cat={g.id}
                 onClick={() => setFocus(g.id)}
                 aria-pressed={focus === g.id}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '4px 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%', minHeight: 24, border: 'none', cursor: 'pointer', textAlign: 'left', padding: '0 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
                 {g.count !== undefined && (
                   <span style={{ opacity: 0.6, fontSize: 11, flex: 'none' }}>{g.count}</span>
@@ -602,7 +602,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                             aria-label={t('恢复默认（{def}）', { def: String(spec.def) })}
                             aria-disabled={!!busy[k] || undefined}
                             onClick={() => { if (!busy[k]) commit(k, spec.def as string | number | boolean); }}
-                            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: busy[k] ? 'default' : 'pointer', opacity: busy[k] ? 0.4 : 0.75, padding: 0, fontSize: 12 }}>
+                            style={{ width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: busy[k] ? 'default' : 'pointer', opacity: busy[k] ? 0.4 : 0.75, padding: 0, fontSize: 12 }}>
                             ⤺
                           </button>
                         )}
