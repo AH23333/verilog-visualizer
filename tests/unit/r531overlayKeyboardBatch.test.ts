@@ -115,7 +115,7 @@ describe('R531·U7：zen 双 Esc 计票让路（IdeShell 源码钉）', () => {
   });
 
   it('③ import 面：escUnclaimed 从判官册进（⛔ 自写台账第二真源）', () => {
-    expect(stripComments(shellRaw), 'import 判官').toContain("import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';");
+    expect(stripComments(shellRaw), 'import 判官').toContain("import { monacoWidgetInput, escUnclaimed, imeComposing } from './keyboardGuards';");
   });
 });
 

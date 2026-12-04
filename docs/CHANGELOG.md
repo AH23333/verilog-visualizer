@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R721] — 2026-12-05
+
+- **危险确认的默认焦点改落「取消」**：`QuickInputLayer` 的确认框旧形 mount 即把焦点放在「确定」上，删除/杀进程这类 `danger: true` 确认里，用户顺手一个 Enter 就执行了破坏动作。改为 danger 时聚焦取消钮、普通确认仍聚焦确定钮，Enter 承接当前焦点按钮的原生 click。新增 `quickConfirmDangerFocusR721` 2 测；顺手修 `r531overlayKeyboardBatch` 的 import 旧钉（现码已含 `imeComposing`）。quick 族＋r531 共 13 册 87 过；`tsc --noEmit` 0。
+
+---
+
 ## [R720] — 2026-12-05
 
 - **多张审查卡并存时块 id 不再相撞**：`DiffReviewCard` 的差异块旧 id 是全局 `vv-review-hunk-${index}`，同一条 AI 线程里两张以上 file_edit 卡同时存在时，各卡「展开明细」的 `aria-controls` 会解析到第一张卡的节点。改为每卡 `useId()` 前缀（去冒号）再拼块序号，`aria-controls` 与块 id 同源；更新 `diffReviewControlsR667lx` 旧钉。新增 `diffReviewHunkIdR720` 2 测；diffReview 八册 18 过；`tsc --noEmit` 0。

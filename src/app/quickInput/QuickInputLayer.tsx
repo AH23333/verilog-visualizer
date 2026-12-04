@@ -127,8 +127,11 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
 
 function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean) => void }) {
   const okRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { const timer = setTimeout(() => okRef.current?.focus(), 0); return () => clearTimeout(timer); }, []);
+  // R721：危险确认的默认焦点必须落在「取消」——旧形 mount 即 focus 确认钮，
+  // 用户顺手一个 Enter 就把删除/杀进程执行了。普通确认仍focus「确定」承接 Enter。
+  useEffect(() => { const timer = setTimeout(() => (o.danger ? cancelRef.current : okRef.current)?.focus(), 0); return () => clearTimeout(timer); }, [o.danger]);
 
   return (
     <div className="fixed inset-0 z-[2100] flex items-center justify-center" style={overlayStyle} onClick={() => onDone(false)}>
@@ -151,7 +154,7 @@ function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean)
           <p className="text-[var(--fs-md)] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>{o.message}</p>
           {o.detail && <p className="text-[var(--fs-sm)] mt-1.5 mb-0 font-mono break-all" style={{ color: 'var(--text-muted)' }}>{o.detail}</p>}
           <div className="flex justify-end gap-2 mt-4">
-            <button type="button" data-vv-cancel="" onClick={() => onDone(false)}
+            <button type="button" data-vv-cancel="" ref={cancelRef} onClick={() => onDone(false)}
               className="px-4 h-[28px] rounded-md border cursor-pointer text-[var(--fs-md)]" style={btnGhost}>
               {o.cancelLabel ?? t('取消')}
             </button>
