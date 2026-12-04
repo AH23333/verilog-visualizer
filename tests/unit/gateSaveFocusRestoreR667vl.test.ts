@@ -9,7 +9,7 @@ describe('R667vl：自定义门保存框取消后焦点还给入口钮', () => {
     const s = src();
     expect(s).toContain('const gateButtonRef = useRef<HTMLButtonElement>(null);');
     expect(s).toContain('ref={gateButtonRef}');
-    expect(s).toContain("if (e.key === 'Escape') cancelSaveGate();");
+    expect(s).toContain("if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelSaveGate(); }");
     expect(s).toContain('onClick={cancelSaveGate} aria-label={t(\'取消保存自定义门\')}');
   });
 

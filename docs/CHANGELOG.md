@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vp] — 2026-12-04
+
+- **自定义门取消 Esc 不连坐画布**：沙盒工具栏自定义门名称框按 Esc 只清保存态，事件继续冒到 `SandboxCanvas` 的 document Esc：pane 门控成立时顺手清空画布选中、关菜单。现输入框 Esc 先 `preventDefault`＋`stopPropagation` 再 `cancelSaveGate()`，取消保存只收自己的框。同步 c606 旧钉；新增 `gateEscIsolationR667vp` 1 测；定向工具栏 3 文件 4 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vo] — 2026-12-04
 
 - **存储器单元 Esc 真取消并还焦**：存储器弹窗单元格编辑按 Esc 只 `setEditing(null)`：输入框卸载触发的 blur 仍把草稿写进内存，取消反成提交；焦点也掉回 body。现 `commit` 返回成败，Esc 走 `cancelEdit(addr)`：挂 `skipBlurCommitRef` 吃掉收尾 blur，微任务后按 `data-mem-edit` 找回本行「编辑」钮还焦；Enter 仅在提交成功时挂跳过旗（校验失败仍留编辑态，不误吞后续失焦）。同步输入法旧钉，新增 `memEditEscFocusR667vo` 2 测；定向存储器 7 文件 13 测、`tsc --noEmit` 全过。
