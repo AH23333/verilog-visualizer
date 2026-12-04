@@ -367,8 +367,8 @@ function SandboxSidebar({
                 {g.name}
                 {g.folder ? <span style={{ color: 'var(--text-muted)', marginLeft: 4, fontSize: '0.625rem' }}>{g.folder}/</span> : null}
               </button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} data-testid="part-delete" title={t('删除部件')}
-                aria-label={t('删除部件「{name}」', { name: g.name })}
+              <button type="button" onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} data-testid="part-delete" title={deleteGateId === g.id ? t('再点一次删除部件') : t('删除部件')}
+                aria-label={deleteGateId === g.id ? t('确认删除部件「{name}」', { name: g.name }) : t('删除部件「{name}」', { name: g.name })}
                 style={{ cursor: 'pointer', marginLeft: 4, width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', padding: 0,
                   color: deleteGateId === g.id ? 'var(--error, #ef4444)' : 'var(--text-muted)',
                   fontWeight: deleteGateId === g.id ? 700 : 400 }}>
