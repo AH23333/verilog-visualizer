@@ -1039,6 +1039,7 @@ export const EN: Record<string, string> = {
   '错误': 'Error',
   '警告': 'Warning',
   '信息': 'Info',
+  '{level}：': '{level}: ',
   '没有问题。': 'No problems.',
   '没有编译问题。': 'No compile issues.',
   '编译日志': 'Compile log',
