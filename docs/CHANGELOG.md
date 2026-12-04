@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ph] — 2026-12-03
+
+- **首页嵌套 main 地标治理**：R667mh 给首页根补了 role=main，但首页只住在 IdeShell 的编辑器区里（真窗 DOM：编辑器 main 包着首页 main）＝同页两个 main 地标，屏幕阅读器的「跳到主内容」出现歧义，也违反 ARIA 单主地标。首页改 role=region 保留「首页」可访问名；编辑器仍是唯一 main。更新 homeMainLandmarkR667mh 断言，新增 homeNestedMainR667ph。
+
+---
+
 ## [R667pg] — 2026-12-03
 
 - **会话操作菜单键盘裁决**：AI 面板「会话操作」是 role=menu，但旧形没有任何方向键处理：键盘用户 ↑↓ 不动，Tab 会把焦点从两行小菜单穿到面板背后的页面（WAI-ARIA menu 形缺位）。新增纯算子 aiMenuNav.threadMenuNext（↑↓ 环绕、Home/End 首尾、空/非导航键 -1），角色菜单容器接上；只认未禁用 menuitem，禁用首项时仍能到第二项。新增 aiThreadMenuKeysR667pg。
