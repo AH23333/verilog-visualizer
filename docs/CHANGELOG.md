@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sx] — 2026-12-03
+
+- **模态还焦旧钉补 useState 惰性初值**：modalFocusRestore 仍钉 useRef 版 prevFocus 与空依赖数组，但现形改用 useState 惰性初值：仍是渲染期只读一次，却能拿到本次挂载的稳定值，cleanup 闭包不会被后续渲染改写；依赖数组写作 [prevFocus]（惰性初值永不 set，身份恒定，仍只挂一次监听）。按现形改钉，保留「effect 里记焦点」与「[onClose] 重挂」两条反钉。
+
+---
+
 ## [R667sw] — 2026-12-03
 
 - **快开还焦旧钉补「触发者优先」**：quickOpenFocus 仍钉 paletteReturnFocus.current = activeElement，但开单后来接收 trigger：有触发者（工具条/菜单按钮）时记触发者，没有才退回 activeElement——从菜单开单时 activeElement 已是菜单项，记它会还焦到已卸载节点。改钉 ?？形；其余落点/翻页/悬停钉不动。

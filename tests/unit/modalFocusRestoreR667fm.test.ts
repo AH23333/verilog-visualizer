@@ -7,8 +7,10 @@ const hook = () => readFileSync(resolve(process.cwd(), 'src/lib/useEscapeClose.t
 describe('R667fm：模态框关闭后焦点还位', () => {
   it('渲染期记下原焦点，卸载时还回去', () => {
     const s = hook();
-    expect(s).toContain('const prevFocus = useRef<HTMLElement | null>(');
-    expect(s).toContain('if (prevFocus.current?.isConnected) prevFocus.current.focus();');
+    // R667sx：useRef 改 useState 惰性初值——仍在渲染期只读一次，但拿到的是「本次挂载」的稳定值，
+    // cleanup 闭包不会读到被后续渲染改写的 ref；effect 顺序同样影响不到它。
+    expect(s).toContain('const [prevFocus] = useState<HTMLElement | null>(');
+    expect(s).toContain('if (prevFocus?.isConnected) prevFocus.focus();');
     expect(s, '又退回 effect 里记焦点＝会被同帧 useDialogFocus 抢成面板').not.toContain('const prev = typeof HTMLElement');
   });
 
@@ -16,7 +18,8 @@ describe('R667fm：模态框关闭后焦点还位', () => {
     const s = hook();
     expect(s).toContain('const latest = useRef(onClose);');
     expect(s).toContain('latest.current();');
-    expect(s).toContain('}, []);');
+    // prevFocus 是惰性初值且永不 set，依赖数组虽非空但身份恒定——仍是「一次挂载、一次摘除」。
+    expect(s).toContain('}, [prevFocus]);');
     expect(s).not.toContain('}, [onClose]);');
   });
 });
