@@ -31,7 +31,7 @@ const hunkHeadStyle: React.CSSProperties = {
   background: 'var(--ide-list-hover)', borderTop: '1px solid var(--ide-border)', flexWrap: 'wrap',
 };
 const hunkBtnStyle: React.CSSProperties = {
-  flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 8px', fontSize: 11,
+  flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 8px', minHeight: 24, fontSize: 11,
   background: 'transparent', color: 'var(--vv-error)', border: '1px solid var(--ide-border-strong)',
   borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
 };

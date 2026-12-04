@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R774] — 2026-12-05
+
+- **审查卡操作钮补 24px 点击地板**：差量审查卡的「丢弃这块」「全部丢弃」「展开/收起明细」三钮共用 `hunkBtnStyle`，原只有 `padding: 0 8px`＋11px 字，实测高度不足 24。统一补 `minHeight: 24`，三钮一起抬起，⛔ 各写各的。新增 `diffReviewButton24R774` 2 测；差量族 17 册 230 过；`tsc --noEmit` 0。
+
+---
+
 ## [R773] — 2026-12-05
 
 - **审批卡应答后焦点有落点**：会话内审批卡（`AgentApprovalInbox`）点完允许/拒绝，整卡随应答卸载，焦点掉回 `body`；连审下一张要从头 Tab。新增 `prevCountRef` 监听卡片数下降，在 `requestAnimationFrame` 里：焦点确已落 `body` 时先交下一张卡第一颗可用动作钮，一张不剩则交回当前脸的 composer（`ChatPanel` 补 `data-chat-composer-input`，AI 面板走既有 `data-workbench-ai-composer-input`）。⛔ 抢用户正在输入的焦点。顺手修 `chatConfigCloseFocusR725` 旧钉（新 `data-` 属性插在 `ref` 与 `aria-label` 之间，旧整串失配，改正则认属性序）。新增 `approvalFocusAfterReplyR773` 1 测；审批/聊天族 26 册 138 过；`tsc --noEmit` 0。
