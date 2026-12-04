@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sa] — 2026-12-03
+
+- **跳转链接旧钉对账（编辑区落点属性换序）**：skipLinkR667me 仍按「id … ref={editorHostRef} tabIndex」整串咬死，而现形是 data-workbench-editor + ref={editorDropRef} + role=main/aria-label + id/tabIndex。按语义拆钉：跳转链锚、落点 id、role=main 可访问名、ref 仍在、id 与 tabIndex 同标签（顺序无关）、焦点可见样式、英文词条。单文件回绿。
+
+---
+
 ## [R667rz] — 2026-12-03
 
 - **a11ySurface 命令中心可读名旧钉对账**：全量红账清理第一颗：a11ySurface 仍钉 command center 的 aria-label 为光秃「命令面板（Ctrl+Shift+P）」，但现形已是 `${windowTitle}，${t(...)}`（可见窗口名进可访问名，读屏先听「哪个窗口」再听「能开命令面板」）。按现状改钉并留注释说明升级理由；窗控三颗与菜单键盘链原钉不动。单文件 20 测回绿。
