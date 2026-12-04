@@ -155,7 +155,7 @@ export function AgentToolCard({
         role={canExpand ? undefined : 'presentation'}
         tabIndex={canExpand ? undefined : -1}
         aria-expanded={canExpand ? expanded : undefined}
-        aria-controls={canExpand ? detailId : undefined}
+        aria-controls={expanded ? detailId : undefined}
         onClick={() => { if (canExpand) setExpanded((value) => !value); }}
         style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', textAlign: 'left', color: 'var(--ide-editor-fg)', background: 'var(--ide-list-hover)', border: 0, font: 'inherit', cursor: canExpand ? 'pointer' : 'default' }}
       >

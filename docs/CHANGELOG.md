@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R670] — 2026-12-05
+
+- **工具卡收起时 `aria-controls` 不再指向缺席详情节点**：详情区只在 `expanded` 时挂载，但 `aria-controls` 按 `canExpand` 给——收起态读屏拿到的关系目标在 DOM 里不存在。改为 `aria-controls={expanded ? detailId : undefined}`，与控制目标挂载同一条件；`aria-expanded` 仍按 `canExpand` 保留开合语义。新增 `toolDetailControlsR670` 2 测；`agentMessageFlow`/`ideShell`/`ariaControlsState` 180 测；共 182 过；`tsc --noEmit` 0。
+
+---
+
 ## [R669] — 2026-12-05
 
 - **审批提交时按钮不再把焦点甩回 body**：`ApprovalAction` 原来在 `busy` 时挂原生 `disabled`；按「允许/拒绝」后按钮一禁，浏览器把焦点移出，随后卡片结算或摘除，键盘用户落回 `body`，要重头 Tab 一圈。改为 `aria-disabled` 保留可聚焦性，`onClick` 在锁定期短路，样式仍按锁态降透明、禁 hover；`data-vv-approval-btn-locked` 供量。新增 `approvalBusyFocusR669` 2 测；审批相邻 18 测；共 20 过；`tsc --noEmit` 0。

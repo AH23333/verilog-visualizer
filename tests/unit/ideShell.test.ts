@@ -1249,7 +1249,7 @@ describe('R376／#202：⑫ AI 面板（assistant-ui 全套——壳右栏真对
     expect(card, '默认整卡收起').toContain('const [expanded, setExpanded] = useState(false);');
     expect(card, '完整展开回路').toContain('{expanded && (');
     expect(card, '展开态报屏（无内容时不谎报可展开——R667bv 收紧）').toContain('aria-expanded={canExpand ? expanded : undefined}');
-    expect(card, '展开区 id 只在可展开时挂').toContain('aria-controls={canExpand ? detailId : undefined}');
+    expect(card, '展开区 id 只在展开时挂（collapsed 不指向缺席节点）').toContain('aria-controls={expanded ? detailId : undefined}');
     expect(card, '展开 toggle 锚').toContain('data-workbench-ai-expand');
     expect(card, '展开文案').toContain("t('展开全文')");
     expect(card, '收起文案').toContain("t('收起全文')");
