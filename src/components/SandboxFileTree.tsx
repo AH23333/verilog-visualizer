@@ -242,6 +242,7 @@ export default function SandboxFileTree({
       const isCollapsed = collapsed.has(child.path);
       const isRenaming = localRename?.key === child.path;
       const dragOverThis = dragOverFolder === child.path;
+      const childGroupId = `sb-children-${encodeURIComponent(child.path)}`;
       const allSelected = (() => { const ids = folderFileIds(child); return ids.length > 0 && ids.every((id) => selectedIds.has(id)); })();
       out.push(
         <div key={child.path}>
@@ -251,6 +252,7 @@ export default function SandboxFileTree({
             role="button"
             tabIndex={0}
             aria-expanded={!isCollapsed}
+            aria-controls={isCollapsed ? undefined : childGroupId}
             aria-label={isCollapsed ? t('展开文件夹「{name}」', { name: child.name }) : t('收起文件夹「{name}」', { name: child.name })}
             onKeyDown={(e) => {
               if (e.target !== e.currentTarget) return;
@@ -297,10 +299,10 @@ export default function SandboxFileTree({
             {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check aria-hidden="true" size={12} /></span>}
           </div>
           {!isCollapsed && (
-            <>
+            <div role="group" id={childGroupId}>
               {folderRows(child, depth + 1)}
               {child.files.slice().sort((a, b) => a.name.localeCompare(b.name)).map((f) => fileRow(f, depth + 1))}
-            </>
+            </div>
           )}
         </div>
       );

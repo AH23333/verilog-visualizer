@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lo] — 2026-12-03
+
+- **沙盒文件夹行管辖子树**：沙盒文件夹行只有 aria-expanded，没有 aria-controls，展开后读屏不知道哪块是它的子树。子行容器补 role=group 与稳定 id（路径 encodeURIComponent，⛔ 空格进 id），文件夹行展开时 aria-controls 指向它、折叠时不指。新增 sandboxFolderGroupR667lo。
+
+---
+
 ## [R667ln] — 2026-12-03
 
 - **通知中心卸载用捕获元素还焦**：通知中心 effect 的 cleanup 直接读 panelRef.current/bellRef.current，卸载拍 ref 可能已清空，还焦兜底会落空；effect 开头捕获 panel/bell 两个元素，ResizeObserver、聚焦定时器与 cleanup 全用同一对，ref 只作挂载点。新增 noticeCleanupFocusR667ln。
