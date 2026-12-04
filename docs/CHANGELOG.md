@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nc] — 2026-12-03
+
+- **表达式生成框焦点环**：表达式与输出名两个输入共用一份 box 样式，outline:none 且无替代焦点态——键盘用户看不出焦点在哪一栏。移除无替代清零，两框挂 .vv-expr-input:focus-visible 外描边。新增 exprFocusR667nc。
+
+---
+
 ## [R667nb] — 2026-12-03
 
 - **部件搜索框可见焦点环**：部件搜索框 inline 同时写了 border:none 与 outline:none，整个输入没有任何焦点指示——键盘用户只能靠光标猜焦点。移除无替代的 outline 清零，加 .vv-part-search-input:focus-visible 单像素内描边。新增 partSearchFocusR667nb。

@@ -806,6 +806,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   border: 1px solid var(--ide-border); border-radius: 6px; overflow: hidden;
   box-shadow: var(--vv-shadow-palette);
 }
+/* R667nc：表达式生成框的 outline 被清零，只剩静态边框——补可见焦点环。 */
+.vv-expr-input:focus-visible {
+  outline: 1px solid var(--ide-accent, var(--vscode-focusBorder, #007fd4));
+  outline-offset: 1px;
+}
 /* R667nb：部件搜索框原先把 outline 清零、边框又设为 none——键盘焦点在输入框里完全看不见。 */
 .vv-part-search-input:focus-visible {
   outline: 1px solid var(--ide-accent, var(--vscode-focusBorder, #007fd4));

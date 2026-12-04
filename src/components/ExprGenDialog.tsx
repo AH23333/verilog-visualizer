@@ -45,7 +45,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
     background: 'var(--input-bg)', color: 'var(--text)',
     border: `1px solid ${ok ? 'var(--input-border)' : 'var(--danger)'}`,
     borderRadius: 'var(--radius-md)', padding: '7px 10px', fontSize: 'var(--fs-md)',
-    outline: 'none', width: '100%', fontFamily: 'var(--font-mono, Consolas, monospace)',
+    width: '100%', fontFamily: 'var(--font-mono, Consolas, monospace)',
   };
 
   return (
@@ -66,6 +66,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             placeholder={t('如：a & b | !c')}
             style={box}
             data-expr-input
+            className="vv-expr-input"
             onChange={(e) => setExpr(e.target.value)}
             onKeyDown={(e) => {
               if (imeComposing(e.nativeEvent)) return;
@@ -75,7 +76,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
           />
           <div className="flex items-center gap-2">
             <label htmlFor="expr-outname" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', flexShrink: 0 }}>{t('输出名')}</label>
-            <input id="expr-outname" value={outName} onChange={(e) => setOutName(e.target.value)} data-expr-outname
+            <input id="expr-outname" value={outName} onChange={(e) => setOutName(e.target.value)} data-expr-outname className="vv-expr-input"
               style={{ ...box, width: 72, padding: '3px 8px' }} disabled={ok && (preview as ExprGenResult).outputs.length > 1}
               onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
             <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
