@@ -338,7 +338,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。
           B5c：有活动格＝「● name - 工程名」（VS Code 窗口标题形；脏点随 syncDirtyTitle 的 ● 契约）。 */}
       <button type="button" className="tb-command-center" data-titlebar-command-center
-        title={t('命令面板（Ctrl+Shift+P）')} aria-label={`${windowTitle}，${t('命令面板（Ctrl+Shift+P）')}`} onClick={onOpenPalette}>
+        title={t('命令面板（Ctrl+Shift+P）')} aria-label={`${windowTitle}，${t('命令面板（Ctrl+Shift+P）')}`} aria-keyshortcuts="Control+Shift+P" onClick={onOpenPalette}>
         <span className="codicon codicon-search" aria-hidden="true" />
         <span className="tb-cc-name">{windowTitle}</span>
       </button>

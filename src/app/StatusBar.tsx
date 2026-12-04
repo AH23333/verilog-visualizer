@@ -45,7 +45,7 @@ export function StatusCursor() {
   const selLen = currentFocusSelectionLength();
   return (
     <button type="button" className="ide-status-item" data-workbench-status-cursor
-      title={t('转到行（Ctrl+G）')} aria-label={t('转到行（Ctrl+G）')}
+      title={t('转到行（Ctrl+G）')} aria-label={t('转到行（Ctrl+G）')} aria-keyshortcuts="Control+G"
       /* R667k：鼠标点不抢焦——聚焦留编辑器，弹框关掉时 quick-input 的还焦主人＝编辑器（VS Code 同款）；
          ⛔ preventDefault 只挡焦点不挡 click（输入框照开）。键盘 Enter 激活时焦点本就在钮上，还钮。 */
       onMouseDown={keepEditorFocus}

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R822] — 2026-12-05
+
+- **命令中心与状态栏行号补 `aria-keyshortcuts`**：标题栏中框的「Ctrl+Shift+P」和状态栏行号钮的「Ctrl+G」此前只写在 `title`/`aria-label` 文本里。分别挂 `Control+Shift+P`、`Control+G`，读屏可报「可用快捷键」。新增 `entryShortcutsR822` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R821] — 2026-12-05
 
 - **沙盒工具条四颗快捷键钮补 `aria-keyshortcuts`**：撤销／重做／旋转／保存的键位此前只在 `title` 里给鼠标看（「Ctrl+Z」等），读屏不认。四颗分别挂 `Control+Z`、`Control+Shift+Z`、`Control+R`、`Control+S`。新增 `sandboxToolbarShortcutsR821` 1 测；`tsc --noEmit` 0。
