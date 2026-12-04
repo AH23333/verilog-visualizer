@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R719] — 2026-12-05
+
+- **问题组收起时 `aria-controls` 不指向缺席节点**：组头旧形无条件挂 `vv-bp-group-${gi}`，但行容器只在 `!collapsed` 时渲染——收起后 `aria-controls` 成断引用。改为 `collapsed ? undefined : ...`，与 `aria-expanded` 同域。更新 `problemGroupControlsR667lj` 旧钉；顺手修 `problemsView.test` 里 severity 两钮的旧钉（代码早已有 `counts > 0` 闸，测试仍按无闸旧形断言）。新增 `problemGroupCollapsedControlsR719` 2 测；共 20 过；`tsc --noEmit` 0。
+
+---
+
 ## [R718] — 2026-12-05
 
 - **会话「更多」钮的 `aria-expanded`/`aria-controls` 同域**：旧形 `expanded` 只判 `panel === 'menu' || mutationPanel`，`controls` 却按「任意 panel 打开」挂 `vv-ai-thread-popover`——搜索/改名弹层打开时，更多钮报「未展开」却仍指向那个弹层（管辖域错位）。两属性统一到「菜单或确认面板打开」这一域。更新 `aiThreadPopoverControlsR667ls` 旧钉；新增 `aiThreadMoreScopeR718` 2 测；与 `threadActionsBusyFocusR690` 共 5 过；`tsc --noEmit` 0。

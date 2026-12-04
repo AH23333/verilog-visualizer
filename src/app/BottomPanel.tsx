@@ -446,7 +446,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                   <li key={g.path} className="vv-bp-group" data-workbench-panel-group>
                     <button type="button" className="vv-bp-group-head" data-workbench-panel-group-head
                       aria-expanded={!collapsed}
-                      aria-controls={`vv-bp-group-${gi}`}
+                      aria-controls={collapsed ? undefined : `vv-bp-group-${gi}`}
                       onClick={() => toggleProblemsGroup(g.path)}>
                       <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
                       <span className={'codicon ' + (sevHead === null ? 'codicon-file' : sevHead === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />

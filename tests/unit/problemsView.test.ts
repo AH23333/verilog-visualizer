@@ -86,8 +86,8 @@ describe('B14 ④：接线源码钉', () => {
     const bp = readFile('src/app/BottomPanel.tsx');
     expect(bp, '统一行形（B67 起走 problemsView 同一颗——⛔ 组件里再折一遍；U2/F11 三源含 bind 账）').toContain('buildPanelRows(cfgRows, problems, bindingWatch.panelRows())');
     expect(bp, '过滤框').toContain('data-workbench-problems-filter-input');
-    expect(bp, 'severity 两钮').toContain("onClick={() => toggleProblemsSeverity('error')}");
-    expect(bp, 'severity 两钮').toContain("onClick={() => toggleProblemsSeverity('warning')}");
+    expect(bp, 'severity 两钮').toContain("if (counts.errors > 0) toggleProblemsSeverity('error');");
+    expect(bp, 'severity 两钮').toContain("if (counts.warnings > 0) toggleProblemsSeverity('warning');");
     expect(bp, '组头折叠').toContain('onClick={() => toggleProblemsGroup(g.path)}');
     expect(bp, '组渲染').toContain('data-workbench-panel-group-head');
     expect(bp, '滤光诚实脸').toContain('data-workbench-panel-empty-filtered');
