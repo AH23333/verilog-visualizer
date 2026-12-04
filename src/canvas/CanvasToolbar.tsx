@@ -192,6 +192,7 @@ export default function CanvasToolbar({
           type="range" min={SIM_SPEED_MIN_MS} max={SIM_SPEED_MAX_MS} step={SIM_SPEED_STEP_MS}
           value={SIM_SPEED_FLIP_MS - speedMs}
           aria-valuetext={`${speedMs} ms`}
+          aria-label={t('仿真速度')}
           onChange={(e) => {
             onSpeedChange(SIM_SPEED_FLIP_MS - Number(e.target.value));
           }}
