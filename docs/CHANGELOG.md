@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R759] — 2026-12-05
+
+- **大纲三种空态进入 live region**：未打开文件、打开非 Verilog 文件、文件里没有 `module` 声明，三种提示原都是无 `role` 的死 `<p>`；切活动编辑器时焦点留在编辑器，读屏听不到大纲为什么空。三处统一补 `role="status"`。新增 `outlineEmptyLiveR759` 1 测；大纲族 7 册 29 过；`tsc --noEmit` 0。
+
+---
+
 ## [R758] — 2026-12-05
 
 - **IO 面板空态进入 live region**：切到没有输入/输出的模块时，右栏只留一句「No inputs…」「No outputs…」；原是无 `role` 的死 `<div>`，焦点还在画布器件上，读屏不知道读数区已经空了。补 `role="status"`。新增 `ioEmptyLiveR758` 1 测；IO 族 3 册 4 过；`tsc --noEmit` 0。

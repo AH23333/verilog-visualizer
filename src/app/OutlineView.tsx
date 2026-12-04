@@ -48,13 +48,13 @@ export default function OutlineView() {
     listRef.current?.querySelector('.ide-outline-row-active')?.scrollIntoView({ block: 'nearest' });
   }, [activeRow]);
   if (!doc) {
-    return <p className="ide-outline-empty" data-workbench-outline-empty>{t('打开 .v 文件后，这里列出模块与端口。')}</p>;
+    return <p className="ide-outline-empty" data-workbench-outline-empty role="status">{t('打开 .v 文件后，这里列出模块与端口。')}</p>;
   }
   if (!isVerilogPath(doc.path)) {
-    return <p className="ide-outline-empty" data-workbench-outline-empty>{t('大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。')}</p>;
+    return <p className="ide-outline-empty" data-workbench-outline-empty role="status">{t('大纲只服务 Verilog 源码（.v/.sv/.vh）——这颗文件不在域内。')}</p>;
   }
   if (rows.length === 0) {
-    return <p className="ide-outline-empty" data-workbench-outline-empty>{t('这份文件里没有 module 声明。')}</p>;
+    return <p className="ide-outline-empty" data-workbench-outline-empty role="status">{t('这份文件里没有 module 声明。')}</p>;
   }
   const shown = sortOutlineRows(rows, sortMode);
   const toggleSort = (): void => {
