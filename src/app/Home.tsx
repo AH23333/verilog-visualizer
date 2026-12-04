@@ -280,7 +280,7 @@ export default function Home() {
               )}
               {/* 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成）。R589（C）：那句现在分段——
                   `whiteSpace:'pre-line'` 才吃得到换行（与桌面 notice 那张脸同尺，`notice.ts:78`）。 */}
-              {openLine && <div className="recent-path" data-home-open-note style={{ marginTop: 6, whiteSpace: 'pre-line' }}>{openLine}</div>}
+              {openLine && <div className="recent-path" role="status" data-home-open-note style={{ marginTop: 6, whiteSpace: 'pre-line' }}>{openLine}</div>}
               {/* W3／R409·#31：「初始化 .vv 骨架」。noProjectChosen 档下 rootPath＝exe 安装目录——
                   照常放行＝把 .vv 建进安装目录；那档收起按钮、说实话（⛔ 一颗按了就写错地方的假入口）。 */}
               {rootSource === 'noProjectChosen' ? (
@@ -290,7 +290,7 @@ export default function Home() {
                   <span className="codicon codicon-json" aria-hidden="true" />{t('初始化 .vv 骨架')}
                 </button>
               )}
-              {initLine && <p className="d" data-home-init-note>{initLine}</p>}
+              {initLine && <p className="d" role="status" data-home-init-note>{initLine}</p>}
               {initErr && <p className="d" data-home-init-note role="alert">{t('初始化工程失败：{msg}', { msg: initErr })}</p>}
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
@@ -315,7 +315,7 @@ export default function Home() {
                 <span className="wrow-label">{shortExampleTitle(e.title)}</span><span className="d">{exampleBusy === e.fileName ? t('写入中…') : e.fileName}</span>
               </button>
             ))}
-            {exampleLine && <p className="d" data-home-examples-note>{exampleLine}</p>}
+            {exampleLine && <p className="d" role="status" data-home-examples-note>{exampleLine}</p>}
             {exampleErr && <p className="d" data-home-examples-note role="alert">{t('示例电路加载失败：{msg}', { msg: exampleErr })}</p>}
           </section>
           )}
