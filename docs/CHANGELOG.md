@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vu] — 2026-12-04
+
+- **行内改名开框即全选旧名**：沙盒文件树 F2/铅笔进改名，输入框只有 `defaultValue`＋`autoFocus`：Chrome 把光标放在旧名末尾，用户直接打字＝往旧名后追加，不是替换。文件行与文件夹行输入框都补 `onFocus={(e) => e.currentTarget.select()}`，开框即全选旧名（文件只含主干名，扩展名仍由提交链补）。新增 `sandboxRenameSelectAllR667vu` 1 测；定向文件树 4 文件 5 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vt] — 2026-12-04
 
 - **会话搜索让位输入法组合态**：AI 面板「搜索会话」输入框在中文输入法组合态每颗拼音都触发 150ms 防抖查询——后端拿拼音串搜、结果乱闪，还可能压掉刚出的真词结果。现 `searchComposingRef` 记账：组合态 `runSearch` 只 `setQuery` 回显、不发请求，并清掉在途防抖；`compositionend` 再带最终词搜一次。打开搜索时复位组合态。新增 `aiThreadSearchImeR667vt` 2 测；定向 AI 面板 5 文件 26 测、`tsc --noEmit` 全过。

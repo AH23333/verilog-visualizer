@@ -230,6 +230,7 @@ export default function SandboxFileTree({
               // handleFileRenameCommit 按 dirOf 再嵌一层 `sub/sub/a.v`）。isRenaming 成立
               // ⇒ localRename 必在且 key 相符（旧形的 else 兜底是死枝）。
               defaultValue={localRename!.value}
+              onFocus={(e) => e.currentTarget.select()}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => {
                 if (imeComposing(e.nativeEvent)) return;
@@ -308,6 +309,7 @@ export default function SandboxFileTree({
                   autoFocus
                   aria-label={t('重命名「{name}」', { name: child.name })}
                   defaultValue={localRename?.key === child.path ? localRename.value : child.name}
+                  onFocus={(e) => e.currentTarget.select()}
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
                     if (imeComposing(e.nativeEvent)) return;
