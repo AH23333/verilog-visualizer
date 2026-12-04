@@ -301,6 +301,7 @@ export const EN: Record<string, string> = {
   '网络名': 'Net name',
   '网络名没设置上': 'Failed to set the net name',
   '画布': 'Canvas',
+  '画布：{name}': 'Canvas: {name}',
   '自定义': 'custom',
   '插入示例': 'Insert example',
   '已插入示例：{name}': 'Example inserted: {name}',

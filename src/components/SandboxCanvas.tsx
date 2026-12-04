@@ -180,6 +180,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const simDevCount = (): number => {
     try { return (paperRef.current?.model.getCells() ?? []).filter((cell: unknown) => !(cell as { isLink?: () => boolean }).isLink?.()).length; } catch { return 0; }
   };
+  // R667ut：画布 region 的名字只说「画布」——多文件/文档面里读屏进区不知道是哪张图。带上当前文件名。
+  const canvasRegionLabel = (): string => {
+    const name = doc?.name || activeFile?.name;
+    return name ? t('画布：{name}', { name }) : t('画布');
+  };
   const startSimClampedRef = useRef<(c: { start: () => void } | null | undefined) => void>(() => {});
   startSimClampedRef.current = (c: { start: () => void } | null | undefined): void => {
     if (!c) return;
@@ -3673,7 +3678,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   })();
 
   return (
-    <div ref={paneRootRef} data-sandbox-pane-root role="region" aria-label={t('画布')} style={{ display: 'flex', height: '100%', width: '100%' }}>
+    <div ref={paneRootRef} data-sandbox-pane-root role="region" aria-label={canvasRegionLabel()} style={{ display: 'flex', height: '100%', width: '100%' }}>
       <style>{`
         /* 聚焦/选中高亮＝主题紫。⚠ 特异度必须压过 index.css 的主题规则
            [data-theme=…] .joint-paper .cell .body（0,4,0, !important）——否则
