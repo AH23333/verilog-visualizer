@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * R667dx：模态框的 Escape 关闭。
@@ -13,8 +13,8 @@ export function useEscapeClose(onClose: () => void): void {
   latest.current = onClose;
   // R667fy（真窗抓到的还位落空）：原形在 effect 里记 activeElement；但同帧 useDialogFocus 的
   // effect 先跑、已把焦点移进面板，于是「原焦点」被记成面板自己，卸载时面板已断开＝还回 body。
-  // 改为渲染期同步记——此时 DOM 还没进 effect，焦点仍在开框前那颗元素上。
-  const prevFocus = useRef<HTMLElement | null>(
+  // R667lm：改用 useState 惰性初值——仍在渲染期只读一次，effect 顺序⛔ 影响它；cleanup 拿稳定值。
+  const [prevFocus] = useState<HTMLElement | null>(
     typeof HTMLElement !== 'undefined' && document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null,
@@ -28,7 +28,7 @@ export function useEscapeClose(onClose: () => void): void {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
-      if (prevFocus.current?.isConnected) prevFocus.current.focus();
+      if (prevFocus?.isConnected) prevFocus.focus();
     };
-  }, []);
+  }, [prevFocus]);
 }

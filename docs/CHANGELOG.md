@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lm] — 2026-12-03
+
+- **对话框还位目标用稳定初值**：useEscapeClose 的 prevFocus 是 ref，但 cleanup 读 ref.current 触发 react-hooks 警告；改用 useState 惰性初值（仍在渲染期、useDialogFocus 搬焦之前只读一次），cleanup 闭包拿同一颗稳定元素。还位语义不变。新增 escapeCloseFocusR667lm。
+
+---
+
 ## [R667ll] — 2026-12-03
 
 - **显示宽折字去掉控制字符正则**：displayFace 用 /[\x00-\xff]/ 判 ASCII，触发 no-control-regex 唯一 error 级 lint；改为 codePointAt 比较 0x100，并把未截断的返回从入参改为实际拼出的串。行为对 ASCII/中文/emoji 不变。新增 displayFaceCodePointR667ll。
