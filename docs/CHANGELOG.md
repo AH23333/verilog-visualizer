@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667un] — 2026-12-03
+
+- **终端关闭当前会话补齐英文词条**：c562 把关闭钮搬出 tablist 后新增的「关闭当前会话」只进了中文词表，英文界面下这颗页签外关闭钮的 title 与 aria-label 仍念中文。en.ts 旁边补 `Close current session`；顺带全仓扫了一遍 t('…') 字面量，除终端这一处外均已入表（其余命中是注释里的字面量示例）。测试 2 测＋c563 焦点 3 测全过。
+
+---
+
 ## [R667um] — 2026-12-03
 
 - **设置层焦点环与模态同口径**：SettingsWorkbench 是 aria-modal 对话框，自己写的 Tab 环仍用选择器并集收点——`button:not([disabled])` 会收进设置 tab 里 tabindex=-1 的钮，隐藏分区/aria-hidden 子树也能混进 first-last。查询后与 useDialogFocus 同口径过滤：可见、tabIndex>=0、不在 aria-hidden/inert；空环回面板、面板根 Shift+Tab 回末项不动。静态钉 2 测＋a11ySurface 17 测全过。
