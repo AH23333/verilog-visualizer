@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/useLocale';   // R584：坞格内容挂在 dockview 自己的 React 树里＝吃不到入口根换档重渲染，谁翻新谁订阅
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
@@ -2342,6 +2342,18 @@ export default function IdeShell() {
       return w;
     });
   };
+  // R667pk：分隔条过去只有 pointer 拖。键盘用户无法改侧栏宽/面板高（WCAG 2.1.1）。
+  // role=separator + tabIndex=0 + 方向键；Shift 加速、Home/End 到夹紧边界，落盘与拖拽同键。
+  const onSideResizeKeyDown = (e: RKeyboardEvent<HTMLDivElement>): void => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    setSideWidth((w) => {
+      const next = e.key === 'Home' ? SIDE_MIN : e.key === 'End' ? SIDE_MAX
+        : clampSide(w + ((e.key === 'ArrowRight') !== sideRight ? (e.shiftKey ? 48 : 16) : -(e.shiftKey ? 48 : 16)));
+      try { localStorage.setItem(SIDE_WIDTH_KEY, String(Math.round(next))); } catch { /* 内存里仍生效 */ }
+      return next;
+    });
+  };
   // R382：底面板拖高（上缘横条・pointer capture 照侧栏 resizer 同款手法）。量法＝delta：高度＝
   // 起点高−（现 y−起点 y），往上拖＝加高——布局偏移变了也算得对（⛔ 再算一遍面板在窗口里的
   // 绝对几何，那套几何一改版就漂）；实时夹紧 100–400，落盘照侧栏（回调版真值）。
@@ -2361,6 +2373,16 @@ export default function IdeShell() {
     setPanelHeight((h) => {
       try { localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(h))); } catch { /* 写不进＝内存里还留着 */ }
       return h;
+    });
+  };
+  const onPanelResizeKeyDown = (e: RKeyboardEvent<HTMLDivElement>): void => {
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    setPanelHeight((h) => {
+      const next = e.key === 'Home' ? PANEL_MIN : e.key === 'End' ? PANEL_MAX
+        : clampPanel(h + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 48 : 16));
+      try { localStorage.setItem(PANEL_HEIGHT_KEY, String(Math.round(next))); } catch { /* 内存里仍生效 */ }
+      return next;
     });
   };
   // 三节可折叠（VS Code 侧栏 section 形——节头点击折叠/展开）。R387 起三节：'u'＝资源管理器（全量
@@ -3517,6 +3539,9 @@ export default function IdeShell() {
             )}
             {/* 可拖宽度手柄（右缘 4px 竖条・pointer capture 跟手・170–480 夹紧＋localStorage 记住）。 */}
             <div className="ide-side-resizer" data-workbench-side-resizer
+              role="separator" aria-orientation="vertical" aria-label={t('调整侧栏宽度')}
+              aria-valuemin={SIDE_MIN} aria-valuemax={SIDE_MAX} aria-valuenow={Math.round(sideFit.width)}
+              tabIndex={0} onKeyDown={onSideResizeKeyDown}
               onPointerDown={onResizeDown} onPointerMove={onResizeMove} onPointerUp={onResizeUp} />
           </aside>
         )}
@@ -3585,6 +3610,9 @@ export default function IdeShell() {
                 maximized={panelMaximized} onMaximize={togglePanelMaximize}
                 onClose={() => setPanelOpen(false)} />
               <div className="ide-panel-resizer" data-workbench-panel-resizer
+                role="separator" aria-orientation="horizontal" aria-label={t('调整面板高度')}
+                aria-valuemin={PANEL_MIN} aria-valuemax={PANEL_MAX} aria-valuenow={Math.round(panelHeight)}
+                tabIndex={0} onKeyDown={onPanelResizeKeyDown}
                 onPointerDown={onPanelResizeDown} onPointerMove={onPanelResizeMove} onPointerUp={onPanelResizeUp} />
             </section>
           )}

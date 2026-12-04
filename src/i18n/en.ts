@@ -280,6 +280,7 @@ export const EN: Record<string, string> = {
   '部件': 'Parts',
   '层次结构': 'Hierarchy',
   '侧栏': 'sidebar',
+  '调整侧栏宽度': 'Resize sidebar width',
   '寄存器 EN/RST': 'Register EN/RST',
   // ===== 沙盒画布深串（SandboxCanvas，S2-3） =====
   '仿真未在运行——点顶栏「运行」后再交互（当前交互不传输信号）': 'Simulation is not running — click "Run" in the toolbar first (interactions will not propagate signals)',
@@ -990,6 +991,7 @@ export const EN: Record<string, string> = {
   '侧栏位置：切换左/右': 'Side Bar Location: Toggle Left/Right',
   // R382／#202：底部面板区（问题/输出两 tab——活动栏钮/「查看」菜单/命令面板/BottomPanel 空态与错误脸）
   '面板': 'Panel',
+  '调整面板高度': 'Resize panel height',
   '切换问题面板': 'Toggle Problems Panel',
   '问题': 'Problems',
   '诊断留档读不出：{msg}': 'Could not read the compile diagnostics archive: {msg}',

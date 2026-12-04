@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pk] — 2026-12-03
+
+- **分隔条键盘可调**：侧栏宽度与底面板高度只有 pointer 拖拽，键盘用户无法调整（WCAG 2.1.1）。两条 resizer 补 role=separator + aria-orientation + aria-valuemin/max/now + tabIndex=0；←→ 与 ↑↓ 按 16px 步进、Shift 48px、Home/End 夹紧边界，落盘复用既有 localStorage 键。真窗 5174 实测：侧栏 300→316→End 480，面板 260→276。新增 resizerKeyboardR667pk。
+
+---
+
 ## [R667pj] — 2026-12-03
 
 - **命令面板关闭焦点归还菜单钮**：从标题栏 Help 菜单点「命令面板」后 Esc，activeElement=BODY（真窗实测）：openPalette 记的返回焦点是随下拉卸载的 menuitem，dismissPalette 的 isConnected 检查失败后退 focusActiveEditor，而欢迎页没有活动源码格。开单时若 activeElement 在 data-titlebar-menu 里，归还目标上提到对应 data-titlebar-menu-btn。新增 paletteMenuFocusReturnR667pj。
