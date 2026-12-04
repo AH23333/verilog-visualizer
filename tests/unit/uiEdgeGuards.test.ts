@@ -99,8 +99,10 @@ describe('R516·U1：六锚接线钉（imeComposing(e.nativeEvent)——React �
     expect(bottom, 'import 判官').toContain("import { imeComposing } from './keyboardGuards';");
   });
 
-  it('④ ContextMenu 一拍：重命名框 Enter 提交／Esc 关菜单', () => {
-    expect(count(menu, /imeComposing\(e\.nativeEvent\)/g), '一处接线（⛔ 拼音串当新名落盘）').toBe(1);
+  it('④ ContextMenu 两拍：行内重命名／通用内联输入，各自组合态短路', () => {
+    // R667sp：菜单里现有两颗内联输入（行内重命名 + 通用 InlineInput），各挂一拍；
+    // 两拍都必须在，⛔ 一颗漏＝拼音串当新名落盘。按两处接线钉，不是重复接线。
+    expect(count(menu, /imeComposing\(e\.nativeEvent\)/g), '两处接线（行内重命名／通用内联输入）').toBe(2);
     // R531·U13 改口：import 面扩（Esc 台账接线 useId 报到/守卫），判官仍从 keyboardGuards 进。
     expect(menu, 'import 判官（components → app）').toContain("imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';");
   });

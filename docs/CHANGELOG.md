@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sp] — 2026-12-03
+
+- **右键菜单 IME 判官计数改认两颗内联输入**：uiEdgeGuards ④ 仍钉 ContextMenu 只有 1 处 imeComposing，但菜单里现有两颗内联输入（行内重命名 + 通用 InlineInput）各挂一拍——两拍都必须（一颗漏＝拼音串当新名落盘）。按两处接线改钉并注明不是重复接线；import 面与反钉 isComposing 不变。18 测回绿。
+
+---
+
 ## [R667so] — 2026-12-03
 
 - **问题行三钉改认原生 button（取代手写 Enter/Space）**：三颗旧钉仍按「role=button 的 li 自己判 Enter/Space / aria-disabled」咬字面，但问题行已升级为原生 <button>：Enter/Space 由 HTML 语义触发 click，不可跳行（line===null 且非 bind）直接 disabled——读屏念 dimmed、Tab 序自动跳过，比手写键盘判据更硬。bottomPanelProblems / problemRowSpaceR667jz / problemsView 三文件同步改钉，并加「⛔ 回退假按钮 role=button」「⛔ 回退手写键盘判据」反向钉。19 测回绿。
