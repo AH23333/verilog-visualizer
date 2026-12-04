@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rg] — 2026-12-03
+
+- **文件绑定弹窗按钮不默认 submit**：表单语义缺陷：SandboxFileBindingDialog 2 颗 button（取消、绑定）全未写 type，默认 submit。统一补 type=button，文件绑定与路径校验不变。新增 fileBindingButtonTypeR667rg.test.ts：AST 核对 2/2。
+
+---
+
 ## [R667rf] — 2026-12-03
 
 - **部件搜索弹窗按钮不默认 submit**：表单语义缺陷：PartSearchDialog 2 颗 button（关闭、选中部件）全未写 type，默认 submit。统一补 type=button，搜索选择与插入链不变。新增 partSearchButtonTypeR667rf.test.ts：AST 核对 2/2。

@@ -240,7 +240,7 @@ export default function SandboxFileBindingDialog({
 
         {/* Buttons —— 与编译模式同款 */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexShrink: 0 }}>
-          <button
+          <button type="button"
             onClick={onCancel}
             data-vv-cancel
             style={{
@@ -256,7 +256,7 @@ export default function SandboxFileBindingDialog({
           >
             {t('取消')}
           </button>
-          <button
+          <button type="button"
             onClick={() => onConfirm(bindings)}
             data-vv-ok
             style={{
