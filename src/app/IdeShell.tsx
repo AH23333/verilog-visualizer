@@ -3647,7 +3647,7 @@ export default function IdeShell() {
             )}
           </div>
           {panelOpen && !zen && (   /* B11：zen 时底面板同收（panelOpen 布局态⛔ 动） */
-            <section className="ide-bottom-panel" id="vv-bottom-panel" data-workbench-panel-area aria-label={t('面板')}>
+            <section className="ide-bottom-panel" id="vv-bottom-panel" data-workbench-panel-area aria-label={t('底部面板')}>
               {/* B8b：最大化/关闭两钮进面板头（props 下行——壳保持主人）。 */}
               <BottomPanel tab={panelTab} onTabChange={setPanelTab}
                 focusRequest={panelFocusRequest} onFocusRequestHandled={() => setPanelFocusRequest(0)}

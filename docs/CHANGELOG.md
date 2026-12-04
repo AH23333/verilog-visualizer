@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R810] — 2026-12-05
+
+- **底部面板区与内层面板不再重名**：axe 抓出 `#vv-bottom-panel` 与 `BottomPanel` 的 `role=region` 都叫「面板」，两个地标同名读屏分不清（`landmark-unique`）。外壳 section 改用新词「底部面板 / Bottom Panel」，内层 region 与 tablist 保留「面板」。新增 `bottomPanelLandmarkR810` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R809] — 2026-12-05
 
 - **独立页「重新编译」钮补足底色对比**：axe 真窗审计（`index.html?src=top.v`）抓出白字落在 `--accent #6366f1` 上只有 **4.46:1**（12px 需 4.5）。`CanvasToolbar` 的兜底底色改 `#4f46e5`，白字约 **6.3:1**；壳内仍优先吃 `--vscode-button-background`。新增 `sourceRecompileContrastR809` 1 测；`tsc --noEmit` 0。

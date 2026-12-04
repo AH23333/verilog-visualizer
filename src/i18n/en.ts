@@ -1006,6 +1006,7 @@ export const EN: Record<string, string> = {
   '侧栏位置：切换左/右': 'Side Bar Location: Toggle Left/Right',
   // R382／#202：底部面板区（问题/输出两 tab——活动栏钮/「查看」菜单/命令面板/BottomPanel 空态与错误脸）
   '面板': 'Panel',
+  '底部面板': 'Bottom Panel',
   '调整面板高度': 'Resize panel height',
   '切换问题面板': 'Toggle Problems Panel',
   '问题': 'Problems',
