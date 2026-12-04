@@ -14,6 +14,7 @@ import SandboxToolbar from './SandboxToolbar';
 import { buildInnerGraph } from '../lib/subcircuit';
 import { circuitJsonToCells } from '../lib/subcircuitView';
 import { t } from '../i18n';   // i18n：目录数据显示点（本文件深串 S2 另批渐进迁移）
+import { imeComposing } from '../app/keyboardGuards';
 import { loadCells } from '../lib/sandboxLoad';
 import type { LoadLoss } from '../lib/sandboxLoad';
 import { collectClipboardCells, clipCellExtra } from '../lib/sandboxClipboard';   // R11.1：复制粘贴字段保真（白名单与 serializePaper/loadCells 同源）
@@ -3828,6 +3829,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
                 onKeyDown={(e) => {
+                  // R667mt：便签是中文高发面；组合态 Esc 只该取消候选，不能把半截便签提交。
+                  if (imeComposing(e.nativeEvent)) { e.stopPropagation(); return; }
                   e.stopPropagation();
                   if (e.key === 'Escape') { e.preventDefault(); commitNote(); }
                   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); commitNote(); }

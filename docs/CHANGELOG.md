@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667mt] — 2026-12-03
+
+- **画布便签编辑让位输入法**：便签 textarea 把 Esc 直接当提交：中文便签用输入法打一半按 Esc 取消候选，会把半截拼音/未选词提交成便签。组合态先 stopPropagation 再返回，不提交也不让外层清选区。新增 noteEditImeR667mt。
+
+---
+
 ## [R667ms] — 2026-12-03
 
 - **快捷键捕获态让位输入法**：快捷键捕获是 window capture 相、先 preventDefault 再翻译键名：输入法组合态（229）会被记成怪键，按 Esc 取消候选还会退出捕获。先判 imeComposing 再拦键，组合态整拍让给输入法。新增 keybindingCaptureImeR667ms。
