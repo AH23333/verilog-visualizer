@@ -88,20 +88,26 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
       key={it.id}
       data-io-row={it.id}
       data-io-kind={interactive ? 'input' : 'output'}
-      role={interactive ? 'button' : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? t('{label}：{value}，回车切换', { label: it.label, value: it.value }) : t('{label}：{value}（只读）', { label: it.label, value: it.value })}
-      onClick={() => { if (interactive) host.toggleInput(it.id); }}
+      role={interactive ? (bitCells ? 'group' : 'button') : undefined}
+      tabIndex={interactive && !bitCells ? 0 : undefined}
+      aria-label={interactive
+        ? (bitCells
+          ? t('{label}：{value}；用各位方块翻转该位', { label: it.label, value: it.value })
+          : t('{label}：{value}，回车切换', { label: it.label, value: it.value }))
+        : t('{label}：{value}（只读）', { label: it.label, value: it.value })}
+      onClick={() => { if (interactive && !bitCells) host.toggleInput(it.id); }}
       onKeyDown={(e) => {
-        if (e.target !== e.currentTarget || !interactive) return;
+        if (e.target !== e.currentTarget || !interactive || bitCells) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); host.toggleInput(it.id); }
       }}
-      title={interactive ? (it.type === 'Clock' ? t('点击切换时钟电平（0/1）') : t('点击切换该输入的状态')) : t('输出值只读（由电路计算得出）')}
+      title={interactive
+        ? (bitCells ? t('点击各位方块翻转该位') : it.type === 'Clock' ? t('点击切换时钟电平（0/1）') : t('点击切换该输入的状态'))
+        : t('输出值只读（由电路计算得出）')}
       style={{
         width: '100%', display: 'flex', alignItems: 'center', gap: 6,
         padding: '6px 8px', marginBottom: 2,
         background: 'transparent', border: '1px solid transparent',
-        borderRadius: 'var(--radius-sm)', cursor: interactive ? 'pointer' : 'default',
+        borderRadius: 'var(--radius-sm)', cursor: interactive && !bitCells ? 'pointer' : 'default',
         color: 'var(--text)', textAlign: 'left', fontSize: 'var(--fs-sm)',
         opacity: interactive ? 1 : 0.9,
       }}
