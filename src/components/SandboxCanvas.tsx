@@ -3504,7 +3504,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       { label: t('复制'), id: 'copy', action: () => { setFileClipboard({ ids, cut: false }); showToast(t('已复制 {count} 个文件', { count: ids.length })); } },
       { label: t('剪切'), id: 'cut', action: () => { setFileClipboard({ ids, cut: true }); showToast(t('已剪切 {count} 个文件', { count: ids.length })); } },
       { label: t('部件绑定…'), id: 'bind', action: () => setFileBindingId(f.id) },
-      { label: t('删除 {count} 个文件'), id: 'delete-multi', danger: true, action: () => handleDeleteFiles(ids) },
+      { label: t('删除 {count} 个文件', { count: ids.length }), id: 'delete-multi', danger: true, action: () => handleDeleteFiles(ids) },
     ] : [
       { label: t('打开'), id: 'open', action: () => { const cur = sandboxStore.get(f.id); if (cur) handleFileOpen(cur); } },
       // R100：与编译模式一致的文件级「绑定...」（子电路实例按 celltype 名绑定部件文件）
