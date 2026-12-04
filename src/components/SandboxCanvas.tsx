@@ -3648,7 +3648,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   })();
 
   return (
-    <div ref={paneRootRef} data-sandbox-pane-root style={{ display: 'flex', height: '100%', width: '100%' }}>
+    <div ref={paneRootRef} data-sandbox-pane-root role="region" aria-label={t('画布')} style={{ display: 'flex', height: '100%', width: '100%' }}>
       <style>{`
         /* 聚焦/选中高亮＝主题紫。⚠ 特异度必须压过 index.css 的主题规则
            [data-theme=…] .joint-paper .cell .body（0,4,0, !important）——否则
