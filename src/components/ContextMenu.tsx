@@ -193,6 +193,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       ref={menuRef}
       data-context-menu=""
       data-menu-id={menuId}
+      id={menuId ? `vv-menu-${menuId}` : undefined}
       role="menu"
       aria-label={title ?? t('上下文菜单')}
       className="animate-scale-in fixed z-[2300] min-w-[280px] py-2 select-none rounded-lg"

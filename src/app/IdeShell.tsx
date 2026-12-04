@@ -3409,6 +3409,7 @@ export default function IdeShell() {
               ⛔ 直连设置的单动作钮）；菜单皮复用 ContextMenu（坐标/夹紧/Esc/外点关都在那颗）。 */}
           <button className={'ide-ab-btn' + (gearMenu ? ' ide-ab-active' : '')} data-workbench-open-gear
             title={t('管理')} aria-label={t('管理')} aria-haspopup="menu" aria-expanded={!!gearMenu}
+            aria-controls={gearMenu ? 'vv-menu-ide-gear-menu' : undefined}
             onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGearMenu(gearMenu ? null : { x: r.left, y: r.top }); }}>
             <span className="codicon codicon-gear" aria-hidden="true" />
           </button>

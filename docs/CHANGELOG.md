@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667md] — 2026-12-03
+
+- **管理菜单补管辖域**：活动栏齿轮「管理」钮有 aria-haspopup/aria-expanded，却没有 aria-controls；ContextMenu 只有 data-menu-id 台架钩子，不进可访问性树。菜单按 menuId 派生稳定 id，齿轮展开时指向管理菜单。新增 gearMenuControlsR667md。
+
+---
+
 ## [R667mc] — 2026-12-03
 
 - **无用初值清理**：三处 no-useless-assignment：快照恢复的 list 与 sandboxStore 两份 localStorage 原始串都先赋 null，紧接着在 try 里无条件覆盖；catch 又各自兜底。去掉无用初值，控制流与行为不变。新增 uselessInitR667mc。
