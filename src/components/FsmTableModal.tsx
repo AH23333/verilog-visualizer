@@ -151,7 +151,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
             {cur == null ? t('当前状态 —') : t('当前状态 {state}', { state: cur })}
           </span>
           <button type="button" data-fsm-close="" onClick={onClose} aria-label={t('关闭')}
-            style={{ padding: '1px 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
+            style={{ minHeight: 24, minWidth: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>
 
@@ -164,7 +164,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           <span>{t('输出位')} {input('out', t('输出位'), String(outBits), (s) => setOutBits(Number(s) || 0), 1, 16)}</span>
           <span style={{ flex: 1 }} />
           <button type="button" data-fsm-add="" onClick={() => setRows((rs) => [...rs, { state_in: 0, ctrl_in: '', state_out: 0, ctrl_out: '' }])}
-            style={{ padding: '2px 8px', cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
+            style={{ minHeight: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
               borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontWeight: 600 }}>
             {t('+ 添加转移')}
           </button>
@@ -196,7 +196,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
                 style={cellInput(outBits)} />
               <span style={{ flex: 1 }} />
               <button type="button" data-fsm-del={i} aria-label={t('删除第 {row} 行转移', { row: i + 1 })} onClick={() => setRows((rs) => rs.filter((_, k) => k !== i))}
-                style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
+                style={{ minHeight: 24, minWidth: 24, padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
           ))}
@@ -209,10 +209,10 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
             {err || t('条件串按 {inBits} / {outBits} 位对齐；同一源状态里输入条件相同的两条转移只有一条会生效', { inBits, outBits })}
           </span>
           <button type="button" data-fsm-cancel="" onClick={onClose}
-            style={{ padding: '3px 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
+            style={{ minHeight: 24, padding: '0 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
           <button type="button" data-fsm-apply="" onClick={apply}
-            style={{ padding: '3px 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
+            style={{ minHeight: 24, padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
               background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
         </div>
       </div>
