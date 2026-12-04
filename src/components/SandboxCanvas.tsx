@@ -3117,6 +3117,15 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     refreshGates();
     refreshList();
     refreshFolders();
+    // R750：删完那颗删除键随行一起卸，焦点落回 body——下一颗部件删除键或侧栏第一颗控件接手。
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
+      const next = document.querySelector<HTMLElement>(
+        '[data-sandbox-sidebar] [data-testid="part-delete"], [data-sandbox-sidebar] button',
+      );
+      next?.focus();
+    });
     showToast(t('已删除部件「{name}」；画布上已放置的同名实例将无法展开（内嵌快照可兜底显示）', { name: g.name }));
   };
 
