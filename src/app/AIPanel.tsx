@@ -680,14 +680,14 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
           data-workbench-ai-backend
           aria-label={t('切换 AI 服务')}
           value={agent?.backend ?? ''}
-          disabled={!agent || busy}
-          onChange={(e) => void switchBackend(e.target.value)}
+          aria-disabled={!agent || busy || undefined}
+          onChange={(e) => { if (agent && !busy) void switchBackend(e.target.value); }}
           title={busy
             ? t('AI 服务：正在跑一轮，结束后再切换（当前轮照旧跑完）。')
             : !agent
               ? t('AI 服务：还在读取可用后端…')
               : t('切换 AI 服务（下一轮生效）。')}
-          style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: !agent || busy ? 0.55 : 1 }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
