@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R748] — 2026-12-05
+
+- **搜索截断提示进入 live region**：命中太多/文件太多/扫描到上限/读取量到上限四种提示原是无 `role` 的死 `<p>`；摘要已经播报「N 处命中」，但「只查了一部分」这句读屏拿不到，用户会误以为结果完整。四处补 `role="status"`。顺手修 R667bj 旧钉：它用 `indexOf('data-workbench-ai-thread-result')` 定位，R7xx 在该行上方插了同串选择器后切错起点；改认 JSX 的 `data-workbench-ai-thread-result=""`。新增 `searchTruncatedLiveR748` 1 测；搜索族 43 册 121 过；`tsc --noEmit` 0。
+
+---
+
 ## [R747] — 2026-12-05
 
 - **快照弹窗空态进入 live region**：「工程还没有快照索引」「这一档还没留过上一版」两处原是无 `role` 的死 `<p>`；宿主回包把加载态换成空态时读屏不播报。两处补 `role="status"`。新增 `snapshotEmptyLiveR747` 1 测；快照族 12 册 43 过；`tsc --noEmit` 0。
