@@ -54,7 +54,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
   const rowStyle = { display: 'flex', gap: 6, alignItems: 'center',
     padding: '4px 12px', borderBottom: '1px solid var(--border-subtle, #eee)', fontSize: 'var(--fs-xs, 11px)' };
-  const boxStyle = { padding: '1px 4px', fontSize: 'var(--fs-xs, 11px)',
+  const boxStyle = { padding: '1px 4px', minHeight: 24, boxSizing: 'border-box' as const, fontSize: 'var(--fs-xs, 11px)',
     border: '1px solid var(--border, #ccc)', borderRadius: 3, background: 'var(--surface, #fff)', color: 'var(--text, #222)' };
 
   const sel = (opts: Sel[], value: string, set: (v: string) => void, title: string, port: string) => (

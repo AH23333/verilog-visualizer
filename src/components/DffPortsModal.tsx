@@ -85,7 +85,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
 
   const rowStyle = { display: 'flex', gap: 8, alignItems: 'center', padding: '5px 12px',
     borderBottom: '1px solid var(--border-subtle, #eee)', fontSize: 'var(--fs-xs, 11px)' };
-  const boxStyle = { padding: '1px 4px', fontSize: 'var(--fs-xs, 11px)',
+  const boxStyle = { padding: '1px 4px', minHeight: 24, boxSizing: 'border-box' as const, fontSize: 'var(--fs-xs, 11px)',
     border: '1px solid var(--border, #ccc)', borderRadius: 3,
     background: 'var(--surface, #fff)', color: 'var(--text, #222)' };
   const valueInput = (v: string, set: (s: string) => void) => (
@@ -148,7 +148,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {CONTROLS.map((c) => (
             <div key={c.key} data-dffports-row={c.key} style={{ ...rowStyle, opacity: on[c.key] ? 1 : 0.75 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5, width: 96, cursor: 'pointer' }} title={t(c.desc)}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 5, width: 96, minHeight: 24, cursor: 'pointer' }} title={t(c.desc)}>
                 <input data-dffports-on={c.key} type="checkbox" checked={!!on[c.key]}
                   onChange={(e) => setOn((s) => ({ ...s, [c.key]: e.target.checked }))} />
                 <span style={{ fontWeight: 600 }}>{t(c.name)}</span>

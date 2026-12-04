@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R795] — 2026-12-05
+
+- **寄存器/存储器端口表控件统一 24px 高**：两颗端口弹窗的 `boxStyle` 原来只有 `padding: 1px 4px`＋11px 字（约 17px），位宽/初值/地址/字数这些数字框和极性/粒度下拉一样点不实。补 `minHeight: 24`＋`boxSizing: border-box`；DFF 每个控制项外的复选框 `label` 也从 13 垫到 24，整行点哪儿都命中。新增 `portsCell24R795` 2 测；端口／DFF／MEM 名册 33 册 64 过；`tsc --noEmit` 0。
+
+---
+
 ## [R794] — 2026-12-05
 
 - **状态机转移表单元格控件统一 24px 高**：`cellInput`（条件/输出串）、`StateSelect`（源/目标状态）、顶部四颗元数据数字输入原来都只有 `padding: 1px`＋11px 字（约 17px），行高靠外层 padding 撑着，点在字缝里会落空。四类控件统一补 `minHeight: 24`＋`boxSizing: border-box`，整张表点哪儿都在控件里。新增 `fsmCellControls24R794` 3 测；FSM／modal 名册 10 册 13 过；`tsc --noEmit` 0。
