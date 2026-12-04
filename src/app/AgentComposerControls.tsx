@@ -189,9 +189,14 @@ export function AgentComposerControls({
 
   /** R667ts：移除附件后焦点先落到下一颗移除钮，没了落到「添加文件」——⛔ 掉回 body。 */
   const focusAfterAttachmentRemoval = (): void => {
-    requestAnimationFrame(() => {
+    // R667vf：jsdom/无 rAF 宿主（测试与极简壳）没有 requestAnimationFrame——旧形直接调用
+    // 会让「移除附件」这一枪整个炸掉；退回 0ms 定时器，焦点交接语义不变。
+    const schedule = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (cb: FrameRequestCallback) => queueMicrotask(() => cb(performance.now()));
+    schedule(() => {
       const root = rootRef.current;
-      if (!root) return;
+      if (!root || typeof root.querySelector !== 'function') return;
       const next = root.querySelector<HTMLElement>('[data-workbench-ai-attachment-remove]');
       const add = root.querySelector<HTMLElement>('[data-workbench-ai-add-file]');
       (next ?? add)?.focus();
