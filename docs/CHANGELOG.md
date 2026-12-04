@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667se] — 2026-12-03
+
+- **浅色错误色令牌误用关闭红复原**：主题值纪律测试抓到的真回归：--vv-error 的 light 值被写成 #c42b1c，与相邻的 --vv-bg-close-hover 同值——那是窗控关闭钮的 Windows 红，不是错误语义的 VS Code 浅色错误红 #e51400。读屏无感，但浅色主题下所有 var(--vv-error) 的错误字/边框都被悄悄换成偏暗的窗控红，与深色档 #f14c4c 不再同族。按迁移前实值复原 #e51400；值纪律测回绿。
+
+---
+
 ## [R667sd] — 2026-12-03
 
 - **Home 三口 catch 旧钉对齐「唯开窗臂」**：r523p3Batch6 仍钉 Home JSX 里 3 处 .then(reportOpen).catch(reportOpenFailure)，但现形已把回执收进 openProject 的 try/catch。旧钉按字面必红，且会逼代码把错误处理拆回三口。改钉「三口都只调 void openProject(＝3」＋「臂内 catch 仍调 reportOpenFailure」；openOutcomeText 与 bits.join 反钉不动。20 测回绿。
