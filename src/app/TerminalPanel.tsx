@@ -499,7 +499,8 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
     <div className="vv-term" data-workbench-terminal>
       <div className="vv-term-bar">
         {/* B70：会话 tab 条（标题＝OSC 优先/cwd 兜底＋去重；已退出＝灰；墓碑＝斜体重开）。 */}
-        <div className="vv-term-tabs" role="tablist" aria-label={t('终端会话')}>
+        <div className="vv-term-tabs" role={tabs.length ? 'tablist' : undefined}
+          aria-orientation={tabs.length ? 'horizontal' : undefined} aria-label={tabs.length ? t('终端会话') : undefined}>
           {tabs.map((m) => {
             const face = termTabFace(m.title, cwdBase);
             return (
@@ -543,12 +544,14 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
               </div>
             );
           })}
-          <button type="button" className="vv-term-tab-new" data-workbench-terminal-new
-            title={t('新建终端')} aria-label={t('新建终端')}
-            onClick={() => void newSession()}>
-            <span className="codicon codicon-plus" aria-hidden="true" />
-          </button>
         </div>
+        {/* R667pl：新建终端钮原在 role=tablist 里＝tablist 混入非 tab 子项（空会话时整条
+            tablist 只有这颗钮，屏幕阅读器报「标签列表」却没有任何标签）。挪到 tablist 外。 */}
+        <button type="button" className="vv-term-tab-new" data-workbench-terminal-new
+          title={t('新建终端')} aria-label={t('新建终端')}
+          onClick={() => void newSession()}>
+          <span className="codicon codicon-plus" aria-hidden="true" />
+        </button>
         {/* 合并推送台账（照实说 ⛔ 静默）：suppressed 累计——合并 ≠ 丢失〔数据本体零丢〕；
             真丢行的措辞在 lostNoteText 那条线（「输出有缺口」），两条线 ⛔ 混。 */}
         {mergedCount > 0 && (

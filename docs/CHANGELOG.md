@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pl] — 2026-12-03
+
+- **终端 tablist 只装 tab**：终端会话条 role=tablist 里同时装着「新建终端」按钮；空会话时整条 tablist 只有这颗钮、没有任何 role=tab（真窗 5174 DOM 实证），屏幕阅读器报「标签列表」却列不出标签。新建钮移出 tablist 成 .vv-term-bar 的兄弟；空会话不挂 tablist/aria-label，有会话时 tablist 只含 tab。新增 terminalTablistR667pl。
+
+---
+
 ## [R667pk] — 2026-12-03
 
 - **分隔条键盘可调**：侧栏宽度与底面板高度只有 pointer 拖拽，键盘用户无法调整（WCAG 2.1.1）。两条 resizer 补 role=separator + aria-orientation + aria-valuemin/max/now + tabIndex=0；←→ 与 ↑↓ 按 16px 步进、Shift 48px、Home/End 夹紧边界，落盘复用既有 localStorage 键。真窗 5174 实测：侧栏 300→316→End 480，面板 260→276。新增 resizerKeyboardR667pk。
