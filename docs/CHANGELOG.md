@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vw] — 2026-12-04
+
+- **存储器单元 Enter 提交后焦点还回编辑钮**：存储器弹窗单元格按 Enter 提交成功会卸载输入框，焦点掉回 body——键盘用户得从弹窗顶部重 Tab。现抽 `focusEdit(addr)`：Esc 取消与 Enter 成功两条路都在微任务后把焦点还给本行「编辑」钮；普通失焦提交不调用，不抢用户新落点。同步 c609 旧钉，新增 `memEditEnterFocusR667vw` 1 测；定向存储器 5 文件 10 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vv] — 2026-12-04
 
 - **右键菜单输入开框全选旧值**：右键菜单的行内命名框（改名/新建等）与 `PromptRow` 都只 `autoFocus`：光标落旧值末尾，直接打字变追加。两处补 `onFocus` 全选，开框即替换语义。顺带同步 c607 改名起点旧钉（`r521failClosed` 由 `setLocalRename` 改指 `beginLocalRename`，负钉同步），未改产品语义。新增 `contextMenuInputSelectR667vv` 1 测；定向菜单/旧钉 3 文件 13 测、`tsc --noEmit` 全过。

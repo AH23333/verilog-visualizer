@@ -15,6 +15,6 @@ describe('R667vo：存储器单元 Esc 真取消并还焦', () => {
   it('取消后按地址找回本行编辑钮；Enter 成功才挂跳过旗', () => {
     const s = src();
     expect(s).toContain('document.querySelector<HTMLElement>(`[data-mem-edit="${addr}"]`)?.focus()');
-    expect(s).toContain('if (commit(addr, draft)) skipBlurCommitRef.current = true;');
+    expect(s).toContain('if (commit(addr, draft)) { skipBlurCommitRef.current = true; focusEdit(addr); }');
   });
 });

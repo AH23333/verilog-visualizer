@@ -47,10 +47,13 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   // R667vo：Esc 收编辑曾只 setEditing(null)，卸载触发的 blur 仍把草稿提交（取消反成写入）；
   // 且焦点掉回 body。skipBlurCommitRef 吃掉收尾 blur，Esc 后把焦点还给本行「编辑」钮。
   const skipBlurCommitRef = useRef(false);
+  const focusEdit = (addr: number): void => {
+    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-mem-edit="${addr}"]`)?.focus());
+  };
   const cancelEdit = (addr: number): void => {
     skipBlurCommitRef.current = true;
     setEditing(null); setDraft(''); setErr('');
-    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-mem-edit="${addr}"]`)?.focus());
+    focusEdit(addr);
   };
 
   // Escape 关闭（走 onClose —— 关闭时 SandboxCanvas 会 commit，生成 memdataInit 快照）。
@@ -164,7 +167,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   onBlur={() => { if (skipBlurCommitRef.current) { skipBlurCommitRef.current = false; return; } commit(addr, draft); }}
                   onKeyDown={(e) => {
                     if (imeComposing(e.nativeEvent)) return;
-                    if (e.key === 'Enter') { if (commit(addr, draft)) skipBlurCommitRef.current = true; }
+                    if (e.key === 'Enter') { if (commit(addr, draft)) { skipBlurCommitRef.current = true; focusEdit(addr); } }
                     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelEdit(addr); }
                   }}
                   style={{ width: 90, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
