@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rs] — 2026-12-03
+
+- **查看内部电路按钮可访问名含可见文字**：可访问性缺陷：SandboxSidebar 的「查看内部电路…」按钮可见字带省略号，aria-label 不带——可访问名不含可见文字（WCAG 2.5.3 / axe label-content-name-mismatch）。aria-label 改用同键「查看内部电路…」（英文表已有该项），title 保持不带省略号作补充说明。新增 sandboxInnerCircuitNameR667rs.test.ts：AST 断言该按钮 aria 键与可见键相等。
+
+---
+
 ## [R667rr] — 2026-12-03
 
 - **英文表孤儿键清算（i18n 闸回绿）**：i18n 缺陷：英文表留两颗零使用死键「{level}：{text}」「通知（{n} 条未读）」，完备性闸孤儿检查常红；另「电路画布工作区」是 t(embedded ? … : …) 条件键，字面量收集器只认 t(引号) 直形，被误判孤儿。删两死键；把条件键登记进 SHARED_VOCAB（登记制免孤儿、译文照查）。新增 i18nOrphanR667rr.test.ts：死键缺席＋条件键在册且使用点在场。i18n.test.ts 27/27 回绿。
