@@ -1311,7 +1311,10 @@ describe('R381／#202：命令面板＋文件快开（cmdk 双模）', () => {
   it('⑬a 面板在场：cmdk 双模（Command.Dialog open/onOpenChange・Empty・Group heading）＋真 run（⛔ 假动作）', () => {
     expect(cpCode, 'cmdk 库真用上').toContain("from 'cmdk'");
     expect(cpCode, '双模显式分（files/commands）').toContain("props.mode === 'files'");
-    expect(cpCode, 'Empty 空态在场（cmdk 自带）').toContain('Command.Empty');
+    // R667sf：空态从 cmdk 的 Command.Empty 换成一颗 disabled 的哨兵 Item——
+    // 视觉同款，读屏还能听到「没有匹配的项（不可用）」，且 Enter 不会抓到不存在的行。
+    expect(cpCode, 'Empty 空态在场（disabled 哨兵 Item）').toContain('value="__vv-palette-empty" disabled');
+    expect(cpCode, '空态有可见字').toContain("t('没有匹配的项')");
     expect(cpCode, 'Group heading 分组在场').toContain('Command.Group');
     expect(cpCode, 'onSelect 关面板再 run（⛔ 面板留在屏上）').toContain('props.onClose(); item.run()');
   });
