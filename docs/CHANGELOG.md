@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R818] — 2026-12-05
+
+- **浅色主题未激活分组的 tab 补足对比**：axe 在 light 档抓出 `#dv-tab-0` 的「欢迎」用 `--ide-chrome-inactive #868686` 落在 `#f8f8f8` 上只有 **3.42:1**。inactive group 的可见／隐藏 tab 前景都改吃 `--ide-chrome-muted`（浅色 `#616161`，约 5.4:1），深色也更清楚。新增 `inactiveTabContrastR818` 1 测；light／hcDark 六面 axe 全 0；`tsc --noEmit` 0。
+
+---
+
 ## [R817] — 2026-12-05
 
 - **画布导出菜单挂回画布地标**：axe 抓出 `#vv-canvas-export-menu` 直挂 `body`，整块落在 `main/region` 之外（`region`）。portal 宿主改成从导出钮向上找最近的 `[role="main"]` / `[role="region"]`，找不到才退回 `body`；`position: fixed` 定位不变。新增 `canvasExportMenuLandmarkR817` 1 测；画布／波形／输入／导出四态 axe 全 0；`tsc --noEmit` 0。

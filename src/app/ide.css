@@ -588,9 +588,9 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   --dv-activegroup-hiddenpanel-tab-background-color: var(--ide-tab-inactive);
   --dv-activegroup-hiddenpanel-tab-color: var(--ide-chrome-muted);
   --dv-inactivegroup-visiblepanel-tab-background-color: var(--ide-tab-inactive);
-  --dv-inactivegroup-visiblepanel-tab-color: var(--ide-chrome-inactive);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--ide-chrome-muted);
   --dv-inactivegroup-hiddenpanel-tab-background-color: var(--ide-tab-inactive);
-  --dv-inactivegroup-hiddenpanel-tab-color: var(--ide-chrome-inactive);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--ide-chrome-muted);
   --dv-separator-border: var(--ide-border);
   --dv-icon-hover-background-color: var(--ide-list-hover);
   --dv-tabs-container-scrollbar-color: var(--ide-chrome-muted);
