@@ -3581,7 +3581,7 @@ export default function IdeShell() {
               与节头计数同源。旧口径帽咬下去时少报（列出 2・真 5 却念 2），和最醒目的位置说工程规模的
               职责相抵；帽话由节尾诚实注说破（现成）。null＝两桥还没答＝⛔ 报 0 充「盘过了」，
               盘点中那张脸自己说（失败脸由 sideErr 说、落底 EMPTY 的 total 0 才是真 0）。活证＝r369 [s3]。 */}
-          <span data-workbench-status-counts>{(sources === null || docs === null) ? t('正在盘点工程清单…') : t('{n} 份源码 · {m} 份文档', { n: sources.total, m: docs.total })}</span>
+          <span role="status" data-workbench-status-counts>{(sources === null || docs === null) ? t('正在盘点工程清单…') : t('{n} 份源码 · {m} 份文档', { n: sources.total, m: docs.total })}</span>
           {/* B7a：通知中心铃铛（VS Code 状态栏末颗——徽章＝未读，开盖＝历史面板）——件簇住 StatusBar.tsx。 */}
           <StatusBell />
         </div>

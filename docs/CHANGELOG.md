@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ns] — 2026-12-03
+
+- **工程盘点读数可被读屏播报**：状态栏「正在盘点工程清单…→N 份源码 · M 份文档」是异步替换的普通 span，读屏不播报落定结果。补 role=status。新增 statusCountsRoleR667ns。
+
+---
+
 ## [R667nr] — 2026-12-03
 
 - **画布命令面刷新 zoomBy**：Canvas 的 useImperativeHandle 暴露了 zoomBy，依赖表却没它：缩放回调若更换，命令句柄仍握旧版。依赖补齐。新增 canvasZoomByDepR667nr。
