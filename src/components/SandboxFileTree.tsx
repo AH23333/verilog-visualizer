@@ -367,7 +367,7 @@ export default function SandboxFileTree({
   const isEmpty = files.length === 0 && folders.length === 0;
 
   return (
-    <div data-sandbox-filetree
+    <div data-sandbox-filetree role="group" aria-label={t('文件')}
       onContextMenu={(e) => { e.preventDefault(); onRootContextMenu(e); }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
