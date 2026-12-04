@@ -324,30 +324,38 @@ export default function CommandPalette(props: {
       {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
       <Command.Input value={query} onValueChange={setQuery} onKeyDown={onInputKeyDown} placeholder={props.mode === 'files' ? t('按名称转到文件…（> 命令 · @ 符号 · # 工程符号 · :行号）') : t('键入命令名…')} autoFocus />
       <Command.List label={t('候选结果')}>
-        <Command.Empty>{t('没有匹配的项')}</Command.Empty>
-        {groups.map((g) => (
-          <Command.Group key={g.name} heading={g.name}>
-            {g.items.map((item) => (
-              <Command.Item
-                key={item.id}
-                value={item.id}
-                disabled={item.disabled}
-                onSelect={() => {
-                  props.onClose(); item.run();
-                  // R667d（c26）：导航进编辑器的项——关单后补交焦点（有界窗口，见 repairFocusAfterNav）。
-                  if (item.focusEditorAfter) repairFocusAfterNav();
-                }}
-                data-workbench-palette-item={item.id}
-                {...(item.checked ? { 'data-workbench-palette-checked': 'true' } : {})}
-              >
-                {/* 勾态槽恒挂载（VS Code 菜单同款占位法——⛔ 勾不勾两行文字错位）。 */}
-                <span className={'vv-palette-check' + (item.checked ? ' codicon codicon-check' : '')} aria-hidden="true" />
-                <span className="vv-palette-title">{item.title}</span>
-                {item.keybinding && <span className="vv-palette-kb">{item.keybinding}</span>}
-              </Command.Item>
-            ))}
-          </Command.Group>
-        ))}
+        {groups.length === 0
+          ? (
+            /* R667pu：空清单若只留 role=listbox＋role=presentation 的空态，axe aria-required-children
+               （critical）——listbox 必须拥有 option/group。空结果改成一颗禁用的 option 状态行，
+               读屏听到「没有匹配的项（不可用）」，视觉与旧空态同款。 */
+            <Command.Item value="__vv-palette-empty" disabled className="vv-palette-empty-item">
+              {t('没有匹配的项')}
+            </Command.Item>
+          )
+          : groups.map((g) => (
+            <Command.Group key={g.name} heading={g.name}>
+              {g.items.map((item) => (
+                <Command.Item
+                  key={item.id}
+                  value={item.id}
+                  disabled={item.disabled}
+                  onSelect={() => {
+                    props.onClose(); item.run();
+                    // R667d（c26）：导航进编辑器的项——关单后补交焦点（有界窗口，见 repairFocusAfterNav）。
+                    if (item.focusEditorAfter) repairFocusAfterNav();
+                  }}
+                  data-workbench-palette-item={item.id}
+                  {...(item.checked ? { 'data-workbench-palette-checked': 'true' } : {})}
+                >
+                  {/* 勾态槽恒挂载（VS Code 菜单同款占位法——⛔ 勾不勾两行文字错位）。 */}
+                  <span className={'vv-palette-check' + (item.checked ? ' codicon codicon-check' : '')} aria-hidden="true" />
+                  <span className="vv-palette-title">{item.title}</span>
+                  {item.keybinding && <span className="vv-palette-kb">{item.keybinding}</span>}
+                </Command.Item>
+              ))}
+            </Command.Group>
+          ))}
       </Command.List>
       <div className="vv-palette-hint" data-workbench-palette-hint>{t('↑↓ 选择 · Enter 打开 · Esc 关闭')}</div>
       {/* C3：渲染帽截断注（自家「⛔ 静默截断冒充完整」纪律——与走树帽 notice 同尺两行各报各的） */}

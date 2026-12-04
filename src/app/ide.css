@@ -849,6 +849,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .vv-palette .vv-palette-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vv-palette .vv-palette-kb { flex: none; font-size: 11px; color: var(--ide-chrome-muted); }
 .vv-palette [cmdk-empty] { padding: 12px; font-size: 13px; color: var(--ide-chrome-muted); }
+.vv-palette [cmdk-item].vv-palette-empty-item { padding: 12px; font-size: 13px; color: var(--ide-chrome-muted); cursor: default; }
+.vv-palette [cmdk-item].vv-palette-empty-item:hover { background: transparent; }
 /* 批次②：勾态槽（toggle 命令上脸——tb-menu-check 同款恒占位法，⛔ 勾不勾两行错位）＋截断/盘点诚实注脚。 */
 .vv-palette .vv-palette-check { width: 16px; flex: none; }
 .vv-palette .vv-palette-notice { padding: 6px 12px; font-size: 11px; color: var(--ide-chrome-muted); border-top: 1px solid var(--ide-border); }
