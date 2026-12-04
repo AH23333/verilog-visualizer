@@ -164,7 +164,7 @@ describe('R622：会话弹层焦点与极窄栏头', () => {
     expect(switcher).toContain('autoFocus={bound}');
     expect(switcher).toContain('autoFocus={!bound}');
     expect(switcher).toContain('data-workbench-ai-thread-mutation-cancel="" autoFocus');
-    expect(switcher).toContain('onClick={() => { onSelect(meta.id); closePanel(); }}');
+    expect(switcher).toContain('if (!blocked) { onSelect(meta.id); closePanel(); }');
     expect(switcher).toContain('data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => closePanel()}');
   });
   it('193px 档只收冗余栏头，不收起任何会话动作', () => {

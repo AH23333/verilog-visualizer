@@ -495,7 +495,7 @@ describe('R512 接线源码钉（F6 回执真源／F7 blur dirty-check／F8 渲�
     expect(aiCode).toContain("onSubmit={(e) => { e.preventDefault(); void submitRename(); }}");
     expect(aiCode).toContain("if (event.key !== 'Escape' || busy) return;");
     // R622 随动：setPanel(null) 换代 closePanel()（收口统一封装＝面板关＋表单复位一颗不落）。
-    expect(aiCode).toContain("onClick={() => { onSelect(meta.id); closePanel(); }}");
+    expect(aiCode).toContain("if (!blocked) { onSelect(meta.id); closePanel(); }");
     expect(aiCode).toContain("position: 'relative', width: 280, maxWidth: 'calc(100vw - 24px)'");
     for (const key of ['搜索会话', '搜索会话标题或消息', '没有匹配的会话', '重命名会话', '会话重命名失败：工程根尚未就绪。', '会话已重命名为 {title}。']) {
       expect(en.includes(`'${key}':`), `en.ts 在册：${key}`).toBe(true);

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R691] — 2026-12-05
+
+- **会话搜索结果忙碌期不夺焦**：会话搜索的结果行在 `blocked` 时挂原生 `disabled`；轮一开始，正停在结果行上的焦点被送回 `body`。改 `aria-disabled` 保留焦点，`onClick` blocked 时短路；灰态/手型仍按同一判据。`aiPanelMisc`/`aiPanelPolish` 两条旧钉同步；新增 `threadSearchResultBusyFocusR691` 2 测；共 48 过；`tsc --noEmit` 0。
+
+---
+
 ## [R690] — 2026-12-05
 
 - **会话操作/新会话忙碌期不夺焦**：会话切换器右侧「会话操作」与「新会话」在 `blocked` 时挂原生 `disabled`；轮一开始，焦点若停在这两颗上就被送回 `body`。两颗改 `aria-disabled` 保留焦点，`onClick` blocked 时短路；灰态/手型同判据。新增 `threadActionsBusyFocusR690` 2 测；`aiPanelMisc`/`aiPanelPolish` 共 48 过；`tsc --noEmit` 0。
