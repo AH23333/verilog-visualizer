@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pq] — 2026-12-03
+
+- **dockview tab 内嵌关闭叉移出可访问树**：axe nested-interactive（serious）：dockview 的 div.dv-tab[role=tab] 内又渲染 div[role=button] 关闭叉，读屏在 tab 内会再遇一颗钮。第三方壳无法拆 DOM；补丁把 .dv-default-tab-action 的 role/tabindex 摘掉并 aria-hidden（纯视觉叉，鼠标点击照旧，键盘关闭仍走 Ctrl+W/菜单）。MutationObserver 只盯壳根、一帧合并。axe nested-interactive 复跑 0；真窗点击关闭叉 tab 2→1。新增 dockTabNestedInteractiveR667pq。
+
+---
+
 ## [R667pp] — 2026-12-03
 
 - **欢迎页头不再嵌 banner 地标**：axe landmark-banner-is-top-level：首页 welcome-head 用 <header>，却住在编辑器 main 的 region 里＝banner 地标嵌在另一地标内，语义不成立（页级 banner 已有标题栏）。欢迎页头改普通 div，h1 保留。axe 该规则复跑 0。新增 welcomeHeaderLandmarkR667pp。

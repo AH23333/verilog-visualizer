@@ -1680,6 +1680,20 @@ function KeybindingsDock(props: IDockviewPanelProps) {
 }
 
 const components = { welcome: WelcomePanel, source: SourcePanel, canvas: CanvasPanel, doc: DocPanel, ai: AIPanelDock, keybindings: KeybindingsDock };
+/**
+ * R667pq：dockview 的 tab 是 role="tab"，其内又渲染 role="button" 的关闭叉（tabindex=-1）——
+ * axe `nested-interactive` 判 serious（Tab 内嵌交互控件，读屏会在 tab 里再遇一颗钮）。
+ * 第三方壳不给拆 DOM 的钩子；把关闭叉移出可访问树（鼠标点击照旧），关闭仍可 Ctrl+W／菜单。
+ * 属性补丁只在 dockview 子树 childList 变化后一帧跑一次，⛔ 每颗 AI 消息都全页扫。
+ */
+function hideDockTabCloseFromAT(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>('.dv-tab .dv-default-tab-action').forEach((el) => {
+    // 只 aria-hidden 不够：axe 仍按 role=button 判嵌套交互；去掉 role/tabindex 让它退回纯视觉叉。
+    el.removeAttribute('role');
+    el.removeAttribute('tabindex');
+    el.setAttribute('aria-hidden', 'true');
+  });
+}
 
 /** R422：画布命令派发＋没人接时明确反馈——requestCanvasCmd 同步回"有没有监听者"（CustomEvent
  *  派发是同步的，onCanvasCmd 收货当场 ack）。⛔ 无声失败，⛔ 自动开画布的黑魔法：先说清，开画布是用户自己的事。 */
@@ -2254,6 +2268,23 @@ export default function IdeShell() {
     };
   }, []);
   const rootRef = useRef<HTMLDivElement>(null);
+  // R667pq：dockview 新建/换组后补一次关闭叉的 AT 隐藏；一帧合并，避免消息流触发全树扫。
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let raf = 0;
+    const patch = (): void => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        hideDockTabCloseFromAT(root);
+      });
+    };
+    patch();
+    const observer = new MutationObserver(patch);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => { if (raf) cancelAnimationFrame(raf); observer.disconnect(); };
+  }, []);
   // R385：dockview 编辑区容器 ref（TabMenu 的中键/右键事件委托挂点——只盖编辑区 tab，底面板
   //   自绘 tab 不吃这套；容器与 api 都递给 TabMenu，监听在那头挂/摘）。
   const editorHostRef = useRef<HTMLDivElement>(null);
