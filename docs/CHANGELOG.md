@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pc] — 2026-12-03
+
+- **本地存储写失败有全局消费者**：sandboxStore 写 localStorage 失败时只 console + 派 vv-storage-error，全仓没有监听者＝用户以为已保存，刷新后沙盒整份消失。IdeShell 壳级挂监听，收成 sticky error notice（带 key 与原因）；en.ts 补英文键。新增 storageErrorNoticeR667pc。
+
+---
+
 ## [R667pb] — 2026-12-03
 
 - **标题栏拖动失败不再只落 console**：TitleBar 的 startDragging 拒单分支只 console.error，代码自己的注释却写着「⛔ 吞声——ACL 拒单要说出口」；用户只会觉得标题栏拖不动。补 showNotice（warn）带 errorText 原因，en.ts 补英文键。新增 titlebarDragFailureR667pb。

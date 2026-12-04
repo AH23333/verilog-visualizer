@@ -2515,6 +2515,22 @@ export default function IdeShell() {
     quickDirty.current = true;
     reload();
   };
+  // 本地存储写失败（配额满/隐私模式）目前只在 sandboxStore 里 console + 派事件；
+  // 全局没有消费者＝用户以为“已保存”，刷新后整份沙盒消失。壳级收口成一枚 sticky 错误回执。
+  useEffect(() => {
+    const onStorageError = (e: Event) => {
+      const d = (e as CustomEvent<{ key?: string; message?: string }>).detail;
+      showNotice(
+        t('本地存储写入失败（{key}）：{msg}——这次改动可能没保存住。', {
+          key: String(d?.key ?? ''),
+          msg: String(d?.message ?? t('未知原因')),
+        }),
+        { severity: 'error', sticky: true },
+      );
+    };
+    window.addEventListener('vv-storage-error', onStorageError);
+    return () => window.removeEventListener('vv-storage-error', onStorageError);
+  }, []);
   // 两处挂载型 effect（桥读数轮询／fsChanged 监听）只挂一次，但回调要打“挂载当下”的
   // reload/applyRootSwap；直接闭包会被 exhaustive-deps 要求把每次渲染都换身份的函数塞进
   // 依赖＝监听与轮询反复重挂。ref 只负责把这两个主人递进 effect，依赖仍留空。
