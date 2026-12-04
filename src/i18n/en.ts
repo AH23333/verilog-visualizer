@@ -1003,6 +1003,7 @@ export const EN: Record<string, string> = {
   '电路画布工作区': 'Circuit canvas workspace',
   '终端输入': 'Terminal input',
   '宿主 {host} 不支持 {method}': 'Host {host} does not support {method}',
+  '⚠ 工程根解析失败（这笔不落盘，下一笔自动重试）': '⚠ Could not resolve the project root (this write is not saved; the next one retries automatically)',
   '最近工程': 'Recent projects',
   '开始': 'Start',
   '文件(F)': 'File',

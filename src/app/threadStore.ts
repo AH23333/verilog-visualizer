@@ -24,6 +24,7 @@
 import type { ExportedMessageRepository, ExportedMessageRepositoryItem, ThreadHistoryAdapter } from '@assistant-ui/react';
 import { bridgeStatus } from '../lib/host/desktop';
 import { searchableTextOfParts } from './aiLegacyText';
+import { t } from '../i18n';
 
 const KEY = 'vv-ai-thread';
 const INDEX_KEY = 'vv-ai-threads';
@@ -196,7 +197,7 @@ export function makeThreadStorage(): AiThreadStorage {
         return cachedRoot;
       } catch (e) {
         if (attempt === 0) continue;
-        warnPersist('⚠ 工程根解析失败（这笔不落盘，下一笔自动重试）', e);
+        warnPersist(t('⚠ 工程根解析失败（这笔不落盘，下一笔自动重试）'), e);
         return '';
       }
     }

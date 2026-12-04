@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qc] — 2026-12-03
+
+- **线程持久化警告随界面语言**：英文界面缺陷：工程根两试都断时，threadStore 广播「⚠ 工程根解析失败（这笔不落盘，下一笔自动重试）」写死中文，AIPanel 闪存提示中英混排。warnPersist 调用点改走 t()，en 补完整译文；console 仍带原错误对象，诊断信息不丢。英文真窗复验首页无残留中文。新增 threadPersistWarnI18nR667qc。
+
+---
+
 ## [R667qb] — 2026-12-03
 
 - **宿主能力错误随界面语言**：英文界面缺陷：HostUnsupported 把「宿主 {host} 不支持 {method}」写死中文，errorText 直接上屏，资源管理器/终端等失败行在英文界面中英混排（实测 “Could not read this folder: 宿主 vscode 不支持 acquireVsCodeApi”）。构造消息改走 t()，en 补 Host {host} does not support {method}；调用方与错误类型不变。英文真窗复验该行全英文，中文档保持原文。新增 hostUnsupportedI18nR667qb。
