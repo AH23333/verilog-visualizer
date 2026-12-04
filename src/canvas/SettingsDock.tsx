@@ -15,7 +15,7 @@ export default function SettingsDock({ top = 104 }: { top?: number }) {
   const [open, setOpen] = useState(false);
   if (open) return <SettingsPanel onClose={() => setOpen(false)} />;
   return (
-    <button
+    <button type="button"
       onClick={() => setOpen(true)}
       data-testid="settings-entry"
       title={t('设置')}
