@@ -569,7 +569,10 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
                     placeholder={t('Aider 模型名或本地服务地址（留空＝使用 Aider 默认）')}
                     onChange={(e) => setModelDraft(e.target.value)}
                     onBlur={() => { if (modelDraft.trim() !== (agent.model ?? '')) void changeModel(modelDraft.trim() || null); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setModelDraft(agent.model ?? ''); return; }
+                      if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
+                    }}
                     style={{ flex: 1, minWidth: 0, padding: '2px 6px', fontSize: 11, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3 }} />
                 </label>
                 <datalist id="vv-chat-oc-models" />

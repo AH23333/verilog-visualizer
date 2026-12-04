@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vq] — 2026-12-04
+
+- **AI 模型名输入 Esc 撤销草稿**：AI 面板与画布聊天面板的模型名输入框按 Esc 没有本地消费者，草稿留在框里；随后任何失焦（点别处/切面板）都触发 `onBlur` 把改名提交——用户以为 Esc 取消了，实际下一拍照样换模型。现两处 Esc 都先 `preventDefault`＋`stopPropagation`，再把草稿复位到当前真值（`agent?.model`），不调 blur，焦点留在框内；Enter 组合态让位逻辑不动。新增 `modelInputEscR667vq` 2 测；定向模型/聊天 5 文件 25 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vp] — 2026-12-04
 
 - **自定义门取消 Esc 不连坐画布**：沙盒工具栏自定义门名称框按 Esc 只清保存态，事件继续冒到 `SandboxCanvas` 的 document Esc：pane 门控成立时顺手清空画布选中、关菜单。现输入框 Esc 先 `preventDefault`＋`stopPropagation` 再 `cancelSaveGate()`，取消保存只收自己的框。同步 c606 旧钉；新增 `gateEscIsolationR667vp` 1 测；定向工具栏 3 文件 4 测、`tsc --noEmit` 全过。

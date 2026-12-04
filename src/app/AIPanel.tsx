@@ -757,6 +757,8 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
             if (modelDraft.trim() !== (agent?.model ?? '')) void applyModel();
           }}
           onKeyDown={(e) => {
+            // R667vq：Esc＝撤销这次输入（回去 status 真值），不 blur——blur 会把草稿提交。
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setModelDraft(agent?.model ?? ''); setModelErr(''); return; }
             // R667na：模型名可能含中文；组合态 Enter 是确认候选，⛔ 当失焦提交。
             if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
           }}
