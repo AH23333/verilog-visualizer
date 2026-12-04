@@ -52,6 +52,7 @@ export const EN: Record<string, string> = {
   '波形': 'Waveform',
   '波形画布：没有命名连线可显示': 'Waveform canvas: no named nets to show',
   '波形画布：{count} 条信号，显示最近 {ticks} 个周期': 'Waveform canvas: {count} signals, showing the latest {ticks} cycles',
+  '电路画布：{devices} 个器件，{wires} 条连线': 'Circuit canvas: {devices} devices, {wires} connections',
   '没有命名连线': 'no named nets',
   '输入': 'Inputs',
   '复制到沙盒': 'Copy to Sandbox',

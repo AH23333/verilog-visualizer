@@ -1,5 +1,5 @@
 // AI生成
-import { useEffect, useRef, useCallback, useState, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
+import { useEffect, useRef, useCallback, useState, useMemo, forwardRef, useImperativeHandle } from 'react';   // useState：R401／I1 引擎门闸
 import { foldArithConstants } from '../lib/displayFold';
 import { largeCircuitBudget } from '../lib/largeCircuitPolicy';   // R476：大电路预算（跳过整图 transform＋仿真步长下限）
 import { installViewBatching, armViewBatch } from '../lib/viewBatching';   // R483：displayOn 分帧根治（大图才 arm）
@@ -1088,6 +1088,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     [applyTransform, zoomAt]
   );
 
+  // R667tv：画布本体是 joint 注入的 SVG，读屏拿不到任何电路信息——给容器一颗可访问名，
+  // 至少把「多少器件、多少连线」说清（图形细节仍无文本替代，照实不自夸）。
+  const canvasSummary = useMemo(() => {
+    const root = circuitJson as any;
+    const devices = root?.devices && typeof root.devices === 'object' ? Object.keys(root.devices).length : 0;
+    const wires = root?.connectors && typeof root.connectors === 'object' ? Object.keys(root.connectors).length : 0;
+    return t('电路画布：{devices} 个器件，{wires} 条连线', { devices, wires });
+  }, [circuitJson]);
+
   return (
     <>
       {/* R103：与沙盒同一套选中高亮样式（主题紫 + !important 压过 index.css 的主题规则） */}
@@ -1107,6 +1116,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       `}</style>
     <div
       ref={containerRef}
+      role="group"
+      aria-label={canvasSummary}
+      data-circuit-canvas
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
