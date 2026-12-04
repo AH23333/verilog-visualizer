@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R696] — 2026-12-05
+
+- **输出查找上/下一处零命中不夺焦**：输出 tab 的「上一处／下一处」在 `hits.length === 0` 时挂原生 `disabled`；查询一改成零命中，正停在这两颗上的焦点被送回 `body`。改 `aria-disabled` 保留焦点，`onClick` 零命中短路；灰态复用 `.vv-bp-filter-sev[aria-disabled='true']`。新增 `outputNavZeroFocusR696` 2 测；`outputSearch`/`outputClearFocus` 共 14 过；`tsc --noEmit` 0。
+
+---
+
 ## [R695] — 2026-12-05
 
 - **丢弃 diff 块后焦点不落 body**：逐块「丢弃」成功后整颗钮换成「已丢弃」文案，原生 `disabled` 又会先在忙碌期夺焦；三颗丢弃钮（逐块／全部／整份新文件）统一改 `aria-disabled`＋点击短路。卡内加焦点收尾：忙碌落定后按「原钮（失败仍在）→同卡下一颗可用丢弃钮→展开明细」回焦，键盘用户不再被送回 `body`；灰态/手型同判据。新增 `diffDiscardFocusR695` 3 测；`chatReviewFace`/`diffReviewDiscardName` 共 17 过；`tsc --noEmit` 0。

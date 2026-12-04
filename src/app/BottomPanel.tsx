@@ -350,14 +350,14 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
               )}
               <button type="button" className="vv-bp-filter-sev" data-workbench-output-prev
                 title={t('上一处')} aria-label={t('上一处')}
-                disabled={outFound.hits.length === 0}
-                onClick={() => stepOut(-1)}>
+                aria-disabled={outFound.hits.length === 0 || undefined}
+                onClick={() => { if (outFound.hits.length > 0) stepOut(-1); }}>
                 <span className="codicon codicon-arrow-up" aria-hidden="true" />
               </button>
               <button type="button" className="vv-bp-filter-sev" data-workbench-output-next
                 title={t('下一处')} aria-label={t('下一处')}
-                disabled={outFound.hits.length === 0}
-                onClick={() => stepOut(1)}>
+                aria-disabled={outFound.hits.length === 0 || undefined}
+                onClick={() => { if (outFound.hits.length > 0) stepOut(1); }}>
                 <span className="codicon codicon-arrow-down" aria-hidden="true" />
               </button>
               {/* B43：换行开关（VS Code Output 的 word-wrap 钮——输出 tab 专属；开＝pre-wrap 缺省，
