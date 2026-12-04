@@ -246,7 +246,7 @@ function SandboxSidebar({
                     const inner = isSub && open ? (c.get('graph')?.getCells?.() || []).filter((x: any) => !(typeof x.isLink === 'function' && x.isLink())) : [];
                     return (
                       <div key={c.id}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 6px', borderRadius: 3,
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', borderRadius: 3,
                           fontSize: 'var(--fs-xs)', color: 'var(--text)' }}>
                           {isSub ? (
                             <button type="button"
@@ -258,7 +258,8 @@ function SandboxSidebar({
                                 n.has(String(c.id)) ? n.delete(String(c.id)) : n.add(String(c.id));
                                 return n;
                               })}
-                              style={{ background: 'transparent', border: 0, padding: 0, width: 12, height: 16,
+                              style={{ flex: 'none', background: 'transparent', border: 0, padding: 0, width: 24, height: 24,
+                                marginLeft: -4, marginRight: -4,
                                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                                 cursor: 'pointer', color: 'var(--text-muted)', fontSize: 'inherit', lineHeight: 1 }}>
                               {open ? '▾' : '▸'}
