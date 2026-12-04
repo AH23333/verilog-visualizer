@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R674] — 2026-12-05
+
+- **检查点回滚按钮忙碌期不夺焦**：三颗「仅会话/仅代码/两者」原来在 `busyId !== null` 时挂原生 `disabled`；点下回滚那颗一禁，浏览器把焦点移出，册子还开着、键盘用户落回 `body`。三颗改用 `aria-disabled` 保留可聚焦性，`onClick` 在忙碌或能力不足时短路；不可用理由仍由 `title` 说明。新增 `checkpointBusyFocusR674` 2 测；检查点相邻 51 测；共 53 过；`tsc --noEmit` 0。
+
+---
+
 ## [R673] — 2026-12-05
 
 - **权限确认层退场，焦点回菜单**：`OptionMenu` 原本只在 `hasConfirmation` 变 true 时把焦点送进「取消」钮，确认层一取消/退场，取消钮随层卸载，焦点掉回 `body`；菜单本体还开着，键盘用户接不上。改为同一 effect 跟 `hasConfirmation` 走：true 进取消钮，false 回 listbox。新增 `composerMenuConfirmFocusR673` 2 测；`permissionConfirmTrap`/`permissionFaceLabel`/`modelPickerName`/`composerEscLedger` 7 测；共 9 过；`tsc --noEmit` 0。

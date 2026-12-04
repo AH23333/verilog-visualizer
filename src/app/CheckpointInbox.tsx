@@ -171,22 +171,22 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
                   {c.prompt || t('（话头没记下）')}
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button type="button" data-vv-cp-rewind={`${c.id}:session`} disabled={busyId !== null || !canSession}
+                  <button type="button" data-vv-cp-rewind={`${c.id}:session`} aria-disabled={busyId !== null || !canSession || undefined}
                     aria-label={t('回退第 {n} 号检查点的会话', { n: c.id })}
                     title={c.userOrdinal < 1 ? t('这是回滚前的自动代码快照，没有可回退的会话。') : canSession ? t('只回退会话上下文，代码保持不动。') : t('这个检查点的会话已失效（后台重启过），只能回退代码。')}
-                    style={buttonStyle} onClick={() => onRewind(c.id, 'session')}>
+                    style={buttonStyle} onClick={() => { if (busyId === null && canSession) onRewind(c.id, 'session'); }}>
                     {busy ? t('回滚中…') : t('仅会话')}
                   </button>
-                  <button type="button" data-vv-cp-rewind={`${c.id}:code`} disabled={busyId !== null || !canCode}
+                  <button type="button" data-vv-cp-rewind={`${c.id}:code`} aria-disabled={busyId !== null || !canCode || undefined}
                     aria-label={t('回退第 {n} 号检查点的代码', { n: c.id })}
                     title={canCode ? t('只回退代码，聊天和上下文保持不动。') : t('这个检查点没有代码快照，只能回退会话。')}
-                    style={buttonStyle} onClick={() => onRewind(c.id, 'code')}>
+                    style={buttonStyle} onClick={() => { if (busyId === null && canCode) onRewind(c.id, 'code'); }}>
                     {busy ? t('回滚中…') : t('仅代码')}
                   </button>
-                  <button type="button" data-vv-cp-rewind={`${c.id}:both`} disabled={busyId !== null || !(canSession && canCode)}
+                  <button type="button" data-vv-cp-rewind={`${c.id}:both`} aria-disabled={busyId !== null || !(canSession && canCode) || undefined}
                     aria-label={t('回退第 {n} 号检查点的会话和代码', { n: c.id })}
                     title={canSession && canCode ? t('会话和代码一起回退到这颗。') : !canCode ? t('没有代码快照，只能回退会话。') : t('会话已失效，只能回退代码。')}
-                    style={buttonStyle} onClick={() => onRewind(c.id, 'both')}>
+                    style={buttonStyle} onClick={() => { if (busyId === null && canSession && canCode) onRewind(c.id, 'both'); }}>
                     {busy ? t('回滚中…') : t('两者')}
                   </button>
                 </div>
