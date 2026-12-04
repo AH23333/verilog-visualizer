@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sh] — 2026-12-03
+
+- **欢迎格开窗三钉对齐唯开窗臂**：ideShell ④ 仍钉 Home 主入口直呼 openProjectWindow()/openProjectWindow(plainPath(rootPath))/最近工程行 openProjectWindow(plainPath(r))，但三口早已收进带忙碌闩、回执、错误脸的唯一臂 openProject。照旧钉会逼入口绕过闩。改钉「入口 void openProject(…」三处＋臂内 reportOpen(await openProjectWindow(root)) 一跳，行为与闩都保住。
+
+---
+
 ## [R667sg] — 2026-12-03
 
 - **面板拖高旧钉对账＋键盘四件套补钉**：ideShell ⑭b 的 pointer capture 钉只给 data-workbench-panel-resizer 后 200 字符窗，抓手补上 separator 语义后属性变长当场假红。窗口放宽到 600 并咬死 onPointerDown={onPanelResizeDown}；另补两颗真钉：role=separator/aria-orientation/aria-label 四件套、onKeyDown={onPanelResizeKeyDown} 方向键调高——拖高不只鼠标可达。

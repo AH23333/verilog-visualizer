@@ -178,8 +178,11 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(home).toContain('bridgeListDocs');
     expect(desktop, 'desktopInvoke 的主人（__TAURI__ 访问收口处；带回传）').toContain('export function desktopInvoke<T = void>(name: string, args?: Record<string, unknown>): Promise<T | undefined> {');
     // 主入口两颗（R355→批次⑭）：都走那颗共用开窗决策臂（openProjectWindow 带 root；在哪扇窗＝window.openFoldersInNewWindow 说了算）。
-    expect(home).toContain('openProjectWindow()');
-    expect(home).toContain('openProjectWindow(plainPath(rootPath))');
+    // R667sh：三口已收进唯一开窗臂 openProject（带忙碌闩/回执/错误脸），JSX 不再直呼决策臂；
+    // 决策臂仍在臂内被 await。按「入口只调 openProject ＋ 臂内真调 openProjectWindow」两跳钉。
+    expect(home).toContain('void openProject()');
+    expect(home).toContain('void openProject(plainPath(rootPath))');
+    expect(home).toContain('reportOpen(await openProjectWindow(root))');
     expect(home).toContain('data-home-open-folder');
     expect(home).toContain('data-home-reopen-root');
     expect(home).toContain('isDesktopShell() && (');
@@ -189,7 +192,7 @@ describe('R362／#202：桌面壳 IDE 框架（IdeShell・六区・VS Code 观�
     expect(home, '清单读数走 command 面').toContain("desktopInvoke<string[]>('vvh_recent_projects')");
     expect(home, '读数守卫（⛔ 拿非数组当清单）').toContain('Array.isArray(r) ? r : []');
     expect(home, '空清单不画（⛔ 编历史）').toContain('{recent && recent.length > 0 && (');
-    expect(home, '行点击＝走那颗共用开窗决策臂（带 root；批次⑭）').toContain('openProjectWindow(plainPath(r))');
+    expect(home, '行点击＝走那颗共用开窗臂（带 root；批次⑭）').toContain('void openProject(plainPath(r))');
     expect(home, '最多列 5 颗（10 颗环形清单的显示帽）').toContain('recent.slice(0, 5)');
     expect(home, 'basename/plainPath 同源 openRecent（B45 收编——「打开最近的工程…」共用⛔ 两份）').toContain("import { plainPath, baseNameOf as baseName } from './openRecent';");
     expect(home).toContain('<span className="recent-name">{baseName(r)}</span>');
