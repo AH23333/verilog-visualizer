@@ -7,7 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-####### [R838] 标题栏菜单键位列改实色，浅色主题不再掉 AA
+######## [R839] 快捷键页的锁图标不再二次压灰
+- `src/app/ide.css`：`.ide-kb-lock` 的 `--ide-chrome-muted` 上又叠 `opacity: 0.6`。浅色主题下灰 `#6a6a6a` 压成 `#a3a3a3`，对白底约 2.5:1，低于非文本图形 3:1；而锁正是「Monaco 内建绑定，不可改」的唯一视觉信号。现去掉透明度，直接走 muted 实色（深/浅主题均约 5.7:1 以上）。
+- `aria-label`/`title` 不动，读屏仍念「Monaco 内建绑定，不可改」。
+- `tests/unit/keybindLockContrastR839.test.ts`：钉住实色、无二次透明度；定向 3 册 10 测全过，`tsc --noEmit` 0。
+
+## [R838] 标题栏菜单键位列改实色，浅色主题不再掉 AA
 - `src/app/ide.css`：`.tb-menu-accel` 原来 12px 前景再叠 `opacity: 0.65`。深色菜单尚可（约 4.93:1），浅色主题 `#333` 压到 `#7a7a7a` 对白底只有 4.29:1，低于 12px 正文的 4.5:1。现改走 `var(--ide-chrome-muted)` 实色，并补 `.tb-menu-item:hover .tb-menu-accel { color: inherit; }`，选中行仍跟随选中前景，不在高亮底上留一块死灰。
 - `tests/unit/titlebarShortcutsR820.test.ts`：同步 R826 已改走的 `toAriaShortcut(entry.accelerator)` 与条件渲染，清掉旧钉；不是新行为。
 - `tests/unit/menuAccelContrastR838.test.ts`：钉住实色与 hover 继承；定向 5 册 11 测全过，`tsc --noEmit` 0。
