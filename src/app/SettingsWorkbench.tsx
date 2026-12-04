@@ -22,7 +22,7 @@
  *    语言切换后面板整树重渲染，TOC 若吃模块级译名就念旧话，EditorSettingsRows 同款教训）。
  */
 import { useCallback, useEffect, useRef, useState, type MouseEvent as RMouseEvent, type ReactNode } from 'react';
-import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（设置页报到/守卫）
+import { claimEsc, escBelongsTo, imeComposing, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（设置页报到/守卫）
 import { SETTINGS_GROUPS, type SettingsGroupId } from '../canvas/settingsGroups';
 import { t } from '../i18n';
 
@@ -79,7 +79,9 @@ export default function SettingsWorkbench({ children, onClose }: {
   // 更上层消费者后开＝让路，⛔ 一颗 Esc 连坐关掉人家底下的设置页）。
   useEffect(() => {
     claimEsc('ide-settings');
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && escBelongsTo('ide-settings')) onCloseRef.current(); };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !imeComposing(e) && escBelongsTo('ide-settings')) onCloseRef.current();
+    };
     window.addEventListener('keydown', onKey);
     return () => { releaseEsc('ide-settings'); window.removeEventListener('keydown', onKey); };
   }, []);
