@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sg] — 2026-12-03
+
+- **面板拖高旧钉对账＋键盘四件套补钉**：ideShell ⑭b 的 pointer capture 钉只给 data-workbench-panel-resizer 后 200 字符窗，抓手补上 separator 语义后属性变长当场假红。窗口放宽到 600 并咬死 onPointerDown={onPanelResizeDown}；另补两颗真钉：role=separator/aria-orientation/aria-label 四件套、onKeyDown={onPanelResizeKeyDown} 方向键调高——拖高不只鼠标可达。
+
+---
+
 ## [R667sf] — 2026-12-03
 
 - **命令面板空态旧钉改认「disabled 哨兵」**：ideShell ⑬a 仍钉 cmdk 的 Command.Empty，但空态已改为一颗 value=__vv-palette-empty 的 disabled Command.Item：视觉同款、读屏能听「没有匹配的项（不可用）」、Enter 不会抓到不存在的行。按现形改钉，并补可见字断言，避免空态只剩一条无语义占位。

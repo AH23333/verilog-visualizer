@@ -1419,7 +1419,10 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
     expect(shellCode, '默认高 260（P5-7 打磨——200 下终端只 8 行的真机读数驱动）').toContain('const [panelHeight, setPanelHeight] = useState(260);');
     expect(shellCode, '读档夹紧回放').toContain('setPanelHeight(clampPanel(v));');
     expect(shellCode, '拖高抓手锚（pointer capture 跟手——侧栏 resizer 同款手法）').toContain('data-workbench-panel-resizer');
-    expect(shellCode, 'pointer capture（拖出面板外也跟手）').toMatch(/data-workbench-panel-resizer[\s\S]{0,200}onPointerDown/);
+    expect(shellCode, 'pointer capture（拖出面板外也跟手）').toMatch(/data-workbench-panel-resizer[\s\S]{0,600}onPointerDown=\{onPanelResizeDown\}/);
+    // R667sg：抓手后来补了 separator 键盘面（角色/朝向/值域/方向键），四件套一起钉住。
+    expect(shellCode, '抓手＝可聚焦 separator').toContain('role="separator" aria-orientation="horizontal" aria-label={t(\'调整面板高度\')}');
+    expect(shellCode, '方向键可调高').toContain('onKeyDown={onPanelResizeKeyDown}');
     expect(shellCode, 'delta 量法（起点高−dy——⛔ 再算面板在窗口里的绝对几何，那套几何一改版就漂）')
       .toContain('setPanelHeight(clampPanel(st.h - (e.clientY - st.y)));');
     expect(shellCode, '落盘最新值（回调版真值，照侧栏）').toContain('setPanelHeight((h) => {');
