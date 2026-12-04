@@ -10,7 +10,8 @@ describe('R667gg：沙盒文件夹行可键盘展开/收起', () => {
     expect(s).toContain('aria-expanded={!isCollapsed}');
     expect(s).toContain('展开文件夹「{name}」');
     expect(s).toContain('收起文件夹「{name}」');
-    expect(s).toContain('if (!isRenaming) toggleFolder(child.path);');
+    expect(s).toContain('className="sb-folder-main"');
+    expect(s).toContain('onClick={() => toggleFolder(child.path)}');
     const en = read('src/i18n/en.ts');
     expect(en).toContain('\'展开文件夹「{name}」\'');
     expect(en).toContain('\'收起文件夹「{name}」\'');

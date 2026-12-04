@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667oj] — 2026-12-03
+
+- **沙盒文件夹行主操作改原生按钮，改名输入不再嵌进 role=button**：沙盒文件夹行 div 扮 role=button，展开态里又嵌改名 input，读屏会在一行里报出嵌套控件。行改纯容器，展开/收起改原生 button.sb-folder-main（aria-expanded/aria-controls、F2、左右箭头都在它上，Enter/空格走默认），改名输入互斥渲染在同级；同步 sandboxFolderKeyboardR667gg 的旧键盘钉。新增 sandboxFolderRowButtonR667oj。
+
+---
+
 ## [R667oi] — 2026-12-03
 
 - **沙盒文件行主操作改原生按钮，改名铅笔不再嵌进 role=button**：沙盒文件树每行 div 扮 role=button，行内又嵌改名 input 与铅笔 button，键盘/读屏在同一行撞出多层控件。行改纯容器，文字区改原生 button.sb-file-main（打开/多选/F2 都挂在它上，Enter/空格走浏览器默认），改名输入与铅笔留同级；同步 sandboxFileKeyboardR667gf 的旧键盘钉。新增 sandboxFileRowButtonR667oi。

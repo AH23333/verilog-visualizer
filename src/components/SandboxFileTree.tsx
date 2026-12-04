@@ -215,7 +215,7 @@ export default function SandboxFileTree({
             aria-current={isActive ? 'true' : undefined}
             aria-pressed={selected}
             onKeyDown={(e) => {
-              if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); }
+              if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); return; }
             }}
             onClick={(e) => { if (e.ctrlKey || e.metaKey) onSelectToggle(f.id, e); else onOpen(f); }}>
             {/* 状态圆点：与编译模式行节奏一致（激活＝accent，其余＝muted） */}
@@ -254,21 +254,8 @@ export default function SandboxFileTree({
           <div
             data-sbfolder={child.path}
             draggable={!isRenaming}
-            role="button"
-            tabIndex={0}
-            aria-expanded={!isCollapsed}
-            aria-controls={isCollapsed ? undefined : childGroupId}
-            aria-label={isCollapsed ? t('展开文件夹「{name}」', { name: child.name }) : t('收起文件夹「{name}」', { name: child.name })}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return;
-              if (e.key === 'F2') { e.preventDefault(); if (!isRenaming) setLocalRename({ key: child.path, value: child.name }); return; }
-              if (e.key === 'ArrowRight' && isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
-              if (e.key === 'ArrowLeft' && !isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
-              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!isRenaming) toggleFolder(child.path); }
-            }}
             onDragStart={(e) => onDragStart(e, [], 'folder', child.path)}
             onDragEnd={onDragEnd}
-            onClick={() => !isRenaming && toggleFolder(child.path)}
             onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onFolderContextMenu(e, child.path); }}
             {...folderDragProps(child.path)}
             title={child.path}
@@ -280,29 +267,49 @@ export default function SandboxFileTree({
               outline: dragOverThis ? '1px dashed var(--accent)' : 'none',
               outlineOffset: -1,
             }}>
-            <span style={{ width: 14, marginRight: 4, display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
-              {isCollapsed ? <ChevronRight aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
-            </span>
-            <span style={{ marginRight: 4, display: 'inline-flex', alignItems: 'center', color: 'var(--text-muted)', flexShrink: 0 }}>
-              {isCollapsed ? <Folder aria-hidden="true" size={14} /> : <FolderOpen aria-hidden="true" size={14} />}
-            </span>
             {isRenaming ? (
-              <input
-                autoFocus
-                aria-label={t('重命名「{name}」', { name: child.name })}
-                defaultValue={localRename?.key === child.path ? localRename.value : child.name}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                  if (imeComposing(e.nativeEvent)) return;
-                  if (e.key === 'Enter') { onRenameCommit({ kind: 'folder', key: child.path }, (e.target as HTMLInputElement).value); setLocalRename(null); }
-                  if (e.key === 'Escape') { setLocalRename(null); }
-                }}
-                onBlur={(e) => { onRenameCommit({ kind: 'folder', key: child.path }, e.currentTarget.value); setLocalRename(null); }}
-                style={inputStyle} />
+              <>
+                <span style={{ width: 14, marginRight: 4, display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+                  {isCollapsed ? <ChevronRight aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
+                </span>
+                <span style={{ marginRight: 4, display: 'inline-flex', alignItems: 'center', color: 'var(--text-muted)', flexShrink: 0 }}>
+                  {isCollapsed ? <Folder aria-hidden="true" size={14} /> : <FolderOpen aria-hidden="true" size={14} />}
+                </span>
+                <input
+                  autoFocus
+                  aria-label={t('重命名「{name}」', { name: child.name })}
+                  defaultValue={localRename?.key === child.path ? localRename.value : child.name}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (imeComposing(e.nativeEvent)) return;
+                    if (e.key === 'Enter') { onRenameCommit({ kind: 'folder', key: child.path }, (e.target as HTMLInputElement).value); setLocalRename(null); }
+                    if (e.key === 'Escape') { setLocalRename(null); }
+                  }}
+                  onBlur={(e) => { onRenameCommit({ kind: 'folder', key: child.path }, e.currentTarget.value); setLocalRename(null); }}
+                  style={inputStyle} />
+                {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check aria-hidden="true" size={12} /></span>}
+              </>
             ) : (
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{child.name}</span>
+              <button type="button" className="sb-folder-main"
+                aria-expanded={!isCollapsed}
+                aria-controls={isCollapsed ? undefined : childGroupId}
+                aria-label={isCollapsed ? t('展开文件夹「{name}」', { name: child.name }) : t('收起文件夹「{name}」', { name: child.name })}
+                onKeyDown={(e) => {
+                  if (e.key === 'F2') { e.preventDefault(); if (!isRenaming) setLocalRename({ key: child.path, value: child.name }); return; }
+                  if (e.key === 'ArrowRight' && isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
+                  if (e.key === 'ArrowLeft' && !isCollapsed) { e.preventDefault(); toggleFolder(child.path); return; }
+                }}
+                onClick={() => toggleFolder(child.path)}>
+                <span style={{ width: 14, marginRight: 4, display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+                  {isCollapsed ? <ChevronRight aria-hidden="true" size={13} /> : <ChevronDown aria-hidden="true" size={13} />}
+                </span>
+                <span style={{ marginRight: 4, display: 'inline-flex', alignItems: 'center', color: 'var(--text-muted)', flexShrink: 0 }}>
+                  {isCollapsed ? <Folder aria-hidden="true" size={14} /> : <FolderOpen aria-hidden="true" size={14} />}
+                </span>
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{child.name}</span>
+                {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check aria-hidden="true" size={12} /></span>}
+              </button>
             )}
-            {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check aria-hidden="true" size={12} /></span>}
           </div>
           {!isCollapsed && (
             <div role="group" id={childGroupId}>
