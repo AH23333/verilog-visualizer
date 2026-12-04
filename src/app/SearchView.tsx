@@ -143,6 +143,10 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
   //  到底要 Tab 200+ 次）。新形：WAI-ARIA listbox/option＋roving tabindex（整张清单恒一个
   //  Tab 停靠点）＋↑↓/Enter/Space/F4（VS Code 搜索面同款导航；F4/Shift+F4＝下/上一命中带跳行）。
   const [hitCursor, setHitCursor] = useState(-1);
+  // R722：结果换代＝旧光标作废——旧形只按「界内」夹，refine 查询后同一序号会指向
+  // 一条完全无关的新命中，读屏 activedescendant／F4 起点都悄悄错位。折叠不变 receipt，
+  // 所以折叠组的夹界逻辑仍由下方 hitCur 负责。
+  useEffect(() => { setHitCursor(-1); }, [session.receipt]);
   /** 可见命中的平铺账（折叠组滤掉）——键盘导航/roving tabindex/activedescendant 全按这份账。 */
   const visibleHits: Array<{ file: string; h: SearchHitDto; i: number }> = [];
   for (const g of rows) {

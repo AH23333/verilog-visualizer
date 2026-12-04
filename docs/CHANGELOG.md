@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R722] — 2026-12-05
+
+- **搜索结果换代时清空命中光标**：旧形 `hitCursor` 只按「是否界内」夹，用户在第 5 条命中上再 refine 查询后，旧序号 4 会悄悄指向新结果里的第 5 条，读屏 `aria-activedescendant` 与 F4 起点都错位到无关命中。改为 receipt 换代即 `setHitCursor(-1)`；折叠不改 receipt，仍走原有界内夹界。新增 `searchHitResetR722` 2 测；搜索族 21 册 67 过；`tsc --noEmit` 0。
+
+---
+
 ## [R721] — 2026-12-05
 
 - **危险确认的默认焦点改落「取消」**：`QuickInputLayer` 的确认框旧形 mount 即把焦点放在「确定」上，删除/杀进程这类 `danger: true` 确认里，用户顺手一个 Enter 就执行了破坏动作。改为 danger 时聚焦取消钮、普通确认仍聚焦确定钮，Enter 承接当前焦点按钮的原生 click。新增 `quickConfirmDangerFocusR721` 2 测；顺手修 `r531overlayKeyboardBatch` 的 import 旧钉（现码已含 `imeComposing`）。quick 族＋r531 共 13 册 87 过；`tsc --noEmit` 0。
