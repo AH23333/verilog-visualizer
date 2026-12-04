@@ -25,6 +25,9 @@ describe('R667fo：五颗模态框初始焦点与 Esc 单挂', () => {
 
   it('存储器编辑框的 Esc 不再冒到 window 关整框', () => {
     const s = read('src/components/MemoryViewModal.tsx');
-    expect(s).toContain("if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); }");
+    // R667tc：编辑框 Esc 补了 setErr('') 清错，并在最前加 IME 组合态守卫
+    //（组合态 Esc 只取消候选，不退出编辑）；stopPropagation 仍必须第一动作之后立刻发生。
+    expect(s).toContain("if (imeComposing(e.nativeEvent)) return;");
+    expect(s).toContain("if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); setErr(''); }");
   });
 });

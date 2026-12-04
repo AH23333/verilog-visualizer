@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tc] — 2026-12-03
+
+- **存储器编辑 Esc 旧钉补双件**：modalFocusEscDedupe 仍钉编辑框 Esc 只做 setEditing(null)+setDraft()，现形还清 setErr(')，且最前有 imeComposing 守卫（组合态 Esc 只取消候选）。改钉两件套；五颗模态「不手挂第二份 Esc」原钉不动。
+
+---
+
 ## [R667tb] — 2026-12-03
 
 - **转到行导入旧钉改名义集**：gotoLineGesture 把 quickOpen 的 import 整串按顺序咬死，后来导入扩了 pagedIndex（快开 PageUp/Down），旧钉必红。改为先取 from ./quickOpen 那行，再逐颗断言七个既有符号都在——不锁顺序、允许新增，仍防手势解析器被整体摘掉。
