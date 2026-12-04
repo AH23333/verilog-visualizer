@@ -38,7 +38,7 @@ describe('B40 ②：接线钉', () => {
   });
   it('止冒泡（行点击跳源码不被抢）＋失败 error notice（⛔ 装成功）', () => {
     expect(bp).toContain('e.stopPropagation();');
-    expect(bp).toContain("showNotice(t('没能写进剪贴板：') + why(err), { severity: 'error' })");
+    expect(bp).toContain("showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(err) }), { severity: 'error' })");
   });
   it('样式锚＋en 键', () => {
     const css = readFile('src/app/ide.css');
