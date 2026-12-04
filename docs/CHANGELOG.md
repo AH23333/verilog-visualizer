@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pp] — 2026-12-03
+
+- **欢迎页头不再嵌 banner 地标**：axe landmark-banner-is-top-level：首页 welcome-head 用 <header>，却住在编辑器 main 的 region 里＝banner 地标嵌在另一地标内，语义不成立（页级 banner 已有标题栏）。欢迎页头改普通 div，h1 保留。axe 该规则复跑 0。新增 welcomeHeaderLandmarkR667pp。
+
+---
+
 ## [R667po] — 2026-12-03
 
 - **权限钮可访问名含可见字**：axe 报 button[data-workbench-ai-permission] label-content-name-mismatch：不可改权限时可见字是「权限不适用」/「固定自动同意」，aria-label 仍念「当前权限 · 默认」。抽 permissionFace 同时喂 aria-label 与可见文本；可改权限时行为不变。axe label-content-name-mismatch 复跑 0。新增 permissionFaceLabelR667po。

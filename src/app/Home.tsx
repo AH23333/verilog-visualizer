@@ -261,10 +261,10 @@ export default function Home() {
     <div className="home" role="region" aria-label={t('首页')} aria-busy={busy || initBusy || exampleBusy !== null || openBusy}>
       {/* ：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
           退役旧的居中卡片流。锚一颗不少：data-home-* 全保留（活闸族/tauriMirror 咬着）。 */}
-      <header className="welcome-head">
+      <div className="welcome-head">
         <h1>Verilog Visualizer</h1>
         <div className="sub">{t('数字电路画布 · 仿真 · 沙盒工作台')}</div>
-      </header>
+      </div>
       <div className="welcome-cols" data-home-cols>
         {/* 左栏（VS Code 欢迎页的 Start/Recent 列） */}
         <div className="welcome-left" data-home-col-start>
