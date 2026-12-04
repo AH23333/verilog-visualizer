@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R762] — 2026-12-05
+
+- **设置读取失败进入 live region**：设置面板还没读到 `cfg` 时只挂一句「在读…」/「设置读不成：…」；原是无 `role` 的死 `<div>`，读盘失败或慢读对读屏全静默。失败走 `role="alert"`＋`aria-live="assertive"`，读取中走 `status`＋`polite`。新增 `settingsLoadLiveR762` 1 测；设置族 30 册 81 过；`tsc --noEmit` 0。
+
+---
+
 ## [R761] — 2026-12-05
 
 - **绑定弹窗空态进入 live region**：文件里没有可绑定的子电路实例时，弹窗正文只留一句「没有可绑定的子电路实例。」；原是无 `role` 的死 `<div>`，焦点被 `useDialogFocus` 搬进弹窗后读屏不主动念这句。补 `role="status"`。新增 `bindingEmptyLiveR761` 1 测；绑定族 17 册 68 过；`tsc --noEmit` 0。

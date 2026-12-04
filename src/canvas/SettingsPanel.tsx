@@ -542,7 +542,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         {focus === 'keybindings' && keybindingsFace !== undefined && (
           <div data-workbench-settings-keybindings style={{ display: 'flex', height: '100%' }}>{keybindingsFace}</div>
         )}
-        {!cfg && focus !== 'keybindings' && <div style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
+        {!cfg && focus !== 'keybindings' && <div role={err ? 'alert' : 'status'} aria-live={err ? 'assertive' : 'polite'} style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
         {cfg && focus !== 'keybindings' && (
           <>
             <div style={{ padding: '6px 10px' }}>
