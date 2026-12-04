@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667mz] — 2026-12-03
+
+- **设置项输入让位输入法**：设置面板两套设置输入（通用项 / 编辑器族）在 Enter 上直接 blur 提交：中文输入法确认候选会被当成提交并失焦，半截值落档。两处都补 imeComposing(e.nativeEvent)。新增 settingsInputImeR667mz。
+
+---
+
 ## [R667my] — 2026-12-03
 
 - **画布聊天输入让位输入法**：画布聊天消息框把 Enter 直接发送、模型框把 Enter 直接失焦：中文输入法确认候选会把半截拼音发出去 / 提前失焦。两处都补 imeComposing(e.nativeEvent) 守卫。新增 chatPanelImeR667my。

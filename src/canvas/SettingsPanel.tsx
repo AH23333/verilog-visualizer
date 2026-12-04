@@ -16,6 +16,7 @@ import { writeWindowMode } from '../app/openWindowDecision';
 import { EDITOR_SETTING_SPECS, readEditorSettings, setEditorSettingsCurrent, subscribeEditorSettings, type EditorSettingSpec, type EditorSettingsShape } from '../app/editorSettings';
 import { localeSeed } from '../lib/host/locale';
 import { applyLanguageSetting, t } from '../i18n';
+import { imeComposing } from '../app/keyboardGuards';
 import { errorText } from '../app/errorText';
 // B15：改动判定＋B64：模糊搜/高亮/「只看已修改」（纯逻辑住 settingsSearch.ts——⛔ 面板里再写第二份判据）。
 import { searchSpecRows, isModified, highlightParts } from './settingsSearch';
@@ -144,7 +145,7 @@ function DraftField({ spec, v, busy, commit, label }: {
       onFocus={() => setFocused(true)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={fire}
-      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) (e.target as HTMLInputElement).blur(); }}
     />
   );
 }
@@ -331,7 +332,7 @@ function EsetDraftField({ spec, value, busy, commit, label }: {
       onFocus={() => setFocused(true)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={fire}
-      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) (e.target as HTMLInputElement).blur(); }}
     />
   );
 }
