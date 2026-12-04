@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R703] — 2026-12-05
+
+- **跨文件改名清单忙碌不夺焦**：确认清单的关闭 ✕／全选／全不选／取消四钮，以及每条命中的复选框，都用原生 `disabled`；执行期状态一变，正停在复选框或取消钮上的焦点被夺走。四钮与复选框统一改 `aria-disabled`，点击/`onChange` 在 `busy`（复选框另含 `done`）时短路，补 `.55` 灰态与默认手型。新增 `renameReviewBusyFocusR703` 3 测；与 `renameExecuteFocusR683` 共 6 过；`tsc --noEmit` 0。
+
+---
+
 ## [R702] — 2026-12-05
 
 - **会话操作菜单/确认取消忙碌不夺焦**：会话「操作」菜单里的「分叉会话」用 `disabled={!bound}`，确认面板的「取消」用 `disabled={submitting || busy}`；状态一变都直接夺焦。分叉项改 `aria-disabled` 并在点击时判 `bound`，菜单 ↑↓/Home/End 选择器同步跳过 `aria-disabled='true'`（否则会落到按不动的项）；取消钮改 `aria-disabled` + 提交期短路并补灰态。新增 `threadOpsMenuFocusR702` 3 测；`aiPanelPolish`/`mutationConfirmBusyFocus` 共 23 过；`tsc --noEmit` 0。

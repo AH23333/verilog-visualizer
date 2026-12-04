@@ -102,9 +102,9 @@ export default function RenameReview() {
             {t('{h} 处命中 · {f} 个文件（拿不准的默认没勾）', { h: session.hits.length, f: fileN })}
           </span>
         </span>
-        <button type="button" data-workbench-rename-close aria-label={t('关闭')} disabled={busy}
-          onClick={closeRenameReview}
-          style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        <button type="button" data-workbench-rename-close aria-label={t('关闭')} aria-disabled={busy || undefined}
+          onClick={() => { if (!busy) closeRenameReview(); }}
+          style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: busy ? 'default' : 'pointer', fontSize: 14, opacity: busy ? 0.55 : 1 }}>✕</button>
       </div>
 
       <div style={{ flex: 1, overflow: 'auto', padding: '4px 0' }}>
@@ -113,8 +113,8 @@ export default function RenameReview() {
             style={{ display: 'flex', gap: 8, padding: '5px 12px', alignItems: 'flex-start', cursor: busy || s.phase === 'done' ? 'default' : 'pointer' }}>
             <input type="checkbox" data-workbench-rename-check checked={s.checked.has(i)}
               aria-label={t('选中 {path} 第 {line} 行', { path: h.path, line: h.line })}
-              disabled={busy || s.phase === 'done'}
-              onChange={(e) => setHitChecked(i, e.target.checked)}
+              aria-disabled={busy || s.phase === 'done' || undefined}
+              onChange={(e) => { if (!busy && s.phase !== 'done') setHitChecked(i, e.target.checked); }}
               style={{ marginTop: 2, accentColor: 'var(--vscode-button-background, #0e639c)' }} />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
@@ -146,13 +146,13 @@ export default function RenameReview() {
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '8px 12px', borderTop: '1px solid var(--vscode-panel-border, #333)' }}>
         {s.phase !== 'done' && (
           <>
-            <button type="button" data-workbench-rename-select-all style={btn} disabled={busy}
-              onClick={() => setAllHitsChecked(true)}>{t('全选')}</button>
-            <button type="button" data-workbench-rename-select-none style={btn} disabled={busy}
-              onClick={() => setAllHitsChecked(false)}>{t('全不选')}</button>
+            <button type="button" data-workbench-rename-select-all aria-disabled={busy || undefined} style={{ ...btn, opacity: busy ? 0.55 : 1, cursor: busy ? 'default' : 'pointer' }}
+              onClick={() => { if (!busy) setAllHitsChecked(true); }}>{t('全选')}</button>
+            <button type="button" data-workbench-rename-select-none aria-disabled={busy || undefined} style={{ ...btn, opacity: busy ? 0.55 : 1, cursor: busy ? 'default' : 'pointer' }}
+              onClick={() => { if (!busy) setAllHitsChecked(false); }}>{t('全不选')}</button>
             <span style={{ flex: 1 }} />
-            <button type="button" data-workbench-rename-cancel style={btn} disabled={busy}
-              onClick={closeRenameReview}>{t('取消')}</button>
+            <button type="button" data-workbench-rename-cancel aria-disabled={busy || undefined} style={{ ...btn, opacity: busy ? 0.55 : 1, cursor: busy ? 'default' : 'pointer' }}
+              onClick={() => { if (!busy) closeRenameReview(); }}>{t('取消')}</button>
             <button type="button" data-workbench-rename-execute style={{ ...primaryBtn, opacity: busy || checkedN === 0 ? 0.55 : 1, cursor: busy || checkedN === 0 ? 'default' : 'pointer' }}
               aria-disabled={busy || checkedN === 0 || undefined}
               aria-busy={busy}
