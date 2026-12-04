@@ -786,7 +786,7 @@ function SourcePanel(props: IDockviewPanelProps) {
     const model = editorRef.current?.getModel();
     // B2b：改名 retarget 也先问语言覆盖（按文件记的关联跟文件走，⛔ 只认后缀）。
     if (model) void loadMonaco().then((m) => m.editor.setModelLanguage(model, readLangOverride(path) ?? langOf(path)));
-  }, [path, syncDirtyTitle]);
+  }, [path, syncDirtyTitle, props.api.id]);
   // B58：消歧基名订阅（台账换＝基名换＋标题重算——标题主人仍是这颗⛔ IdeShell 直写）。
   useEffect(() => subscribeTabBases(() => {
     baseTitleRef.current = tabBaseFor(props.api.id, baseOf(pathRef.current));
