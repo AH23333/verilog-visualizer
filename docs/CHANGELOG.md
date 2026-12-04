@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R712] — 2026-12-05
+
+- **表达式生成对话框状态变化不夺焦**：多输出时「输出名」输入框由原生 `disabled` 改 `readOnly` + `aria-disabled` + 变更短路；「生成后开波形监视」勾选在存部件模式改 `aria-disabled` + 短路；「生成到画布」钮改 `aria-disabled`，继续由 `submit` 自身守门。新增 `exprGenStateFocusR712` 3 测；与输出名标签/IME 两钉共 5 过；`tsc --noEmit` 0。
+
+---
+
 ## [R711] — 2026-12-05
 
 - **快照退回钮忙碌期保留焦点**：`SnapshotDialog` 每行「退回这一版」在 `busySeq !== null` 时用原生 `disabled`，点下即把焦点丢回 `body`；改 `aria-disabled` + 点击短路，退回落盘期间焦点留在钮上。新增 `snapshotRestoreFocusR711` 1 测；与快照对话框/可读名/接缝/按钮类型四钉共 12 过；`tsc --noEmit` 0。

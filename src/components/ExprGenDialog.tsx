@@ -76,8 +76,10 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
           />
           <div className="flex items-center gap-2">
             <label htmlFor="expr-outname" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', flexShrink: 0 }}>{t('输出名')}</label>
-            <input id="expr-outname" value={outName} onChange={(e) => setOutName(e.target.value)} data-expr-outname className="vv-expr-input"
-              style={{ ...box, width: 72, padding: '3px 8px' }} disabled={ok && (preview as ExprGenResult).outputs.length > 1}
+            <input id="expr-outname" value={outName} readOnly={ok && (preview as ExprGenResult).outputs.length > 1}
+              aria-disabled={(ok && (preview as ExprGenResult).outputs.length > 1) || undefined}
+              onChange={(e) => { if (!(ok && (preview as ExprGenResult).outputs.length > 1)) setOutName(e.target.value); }} data-expr-outname className="vv-expr-input"
+              style={{ ...box, width: 72, padding: '3px 8px', opacity: ok && (preview as ExprGenResult).outputs.length > 1 ? 0.55 : 1 }}
               onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
             <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
               {ok && (preview as ExprGenResult).outputs.length > 1 ? t('多输出语句自带名字：y = a&b; z = a|b') : t('（成为 Output 端口名，导出 Verilog 同名）')}
@@ -96,7 +98,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
           {/* R343：「生成后开波形监视」——存部件模式下禁用（部件实例内部网络不在画布上） */}
           <div className="flex items-center gap-2" data-expr-watch-row>
             <label className="flex items-center gap-1.5" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', cursor: gateMode ? 'not-allowed' : 'pointer', opacity: gateMode ? 0.5 : 1 }}>
-              <input type="checkbox" checked={watch} data-expr-watch disabled={gateMode} onChange={(e) => setWatch(e.target.checked)} />
+              <input type="checkbox" checked={watch} data-expr-watch aria-disabled={gateMode || undefined} onChange={(e) => { if (!gateMode) setWatch(e.target.checked); }} />
               {t('生成后开波形监视')}
             </label>
             {gateMode && (
@@ -126,7 +128,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
               style={{ padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 'var(--fs-md)' }}>
               {t('取消')}
             </button>
-            <button type="button" onClick={submit} disabled={!ok || !gateNameOk} data-expr-go
+            <button type="button" onClick={submit} aria-disabled={!ok || !gateNameOk || undefined} data-expr-go
               style={{ padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: 'none', background: ok && gateNameOk ? 'var(--accent)' : 'var(--surface-hover)', color: ok && gateNameOk ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)', cursor: ok && gateNameOk ? 'pointer' : 'not-allowed', fontSize: 'var(--fs-md)', fontWeight: 600 }}>
               {gateMode ? t('存为部件并放置') : t('生成到画布')}
             </button>
