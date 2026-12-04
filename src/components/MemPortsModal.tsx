@@ -89,6 +89,21 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
     });
   };
 
+  const deletePort = (kind: 'rd' | 'wr', i: number): void => {
+    const list = kind === 'rd' ? rd : wr;
+    const next = list.length > 1 ? Math.min(i, list.length - 2) : -1;
+    if (kind === 'rd') setRd((l) => l.filter((_, k) => k !== i));
+    else setWr((l) => l.filter((_, k) => k !== i));
+    // R772：删口后原按钮随行卸载——交下一口（末口删则上一口）的删除钮；全删光交「+ 加口」。
+    requestAnimationFrame(() => {
+      const scope = panelRef.current;
+      const target = next >= 0
+        ? scope?.querySelector<HTMLElement>(`[data-memports-${kind}="${next}"] [data-memports-del-${kind}]`)
+        : scope?.querySelector<HTMLElement>(`[data-memports-add-${kind}]`);
+      target?.focus();
+    });
+  };
+
   const apply = () => {
     if (bits < 1 || bits > 32) { setErr(t('数据位宽必须 1–32')); return; }
     if (abits < 1 || abits > 16) { setErr(t('地址位宽必须 1–16')); return; }
@@ -170,7 +185,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
                   <option value="X">{t('同址写：冲突（输出 x）')}</option>
                 </select>
               </label>
-              <button type="button" data-memports-del-rd={i} aria-label={t('删除读口 {port}', { port: `rd${i}` })} onClick={() => setRd((l) => l.filter((_, k) => k !== i))}
+              <button type="button" data-memports-del-rd={i} aria-label={t('删除读口 {port}', { port: `rd${i}` })} onClick={() => deletePort('rd', i)}
                 style={{ minHeight: 24, minWidth: 24, padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
@@ -196,7 +211,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
                 </select>
               </label>
               <span style={{ flex: 1 }} />
-              <button type="button" data-memports-del-wr={i} aria-label={t('删除写口 {port}', { port: `wr${i}` })} onClick={() => setWr((l) => l.filter((_, k) => k !== i))}
+              <button type="button" data-memports-del-wr={i} aria-label={t('删除写口 {port}', { port: `wr${i}` })} onClick={() => deletePort('wr', i)}
                 style={{ minHeight: 24, minWidth: 24, padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
