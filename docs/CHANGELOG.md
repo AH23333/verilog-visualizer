@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rm] — 2026-12-03
+
+- **输入开关面板按钮不默认 submit**：表单语义缺陷：IOPanel 2 颗 button 有 1 颗未写 type，默认 submit。补 type=button，输入电平切换与面板开合不变。新增 ioPanelButtonTypeR667rm.test.ts：AST 核对 2/2。
+
+---
+
 ## [R667rl] — 2026-12-03
 
 - **设置面板按钮不默认 submit**：表单语义缺陷：SettingsPanel 4 颗 button 有 1 颗未写 type，默认 submit。补 type=button，设置项筛选与修改状态不变。新增 settingsPanelButtonTypeR667rl.test.ts：AST 核对 4/4。
