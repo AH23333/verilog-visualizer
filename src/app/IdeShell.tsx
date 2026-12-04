@@ -1519,7 +1519,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         {/* B68：差异钮（脏或 diff 开着才画——干净时 buffer≡磁盘，差异视图没东西可看〔⛔ 空脸装饰〕）。 */}
         {(isDirtyNow || diffOpen) && (
           <button type="button" className="vv-source-act" data-workbench-source-diff title={diffOpen ? t('返回编辑') : t('查看与磁盘差异')}
-            aria-label={diffOpen ? t('返回编辑') : t('查看与磁盘差异')} aria-pressed={diffOpen}
+            aria-label={diffOpen ? t('返回编辑') : t('查看与磁盘差异')}
             onClick={toggleDiff}>
             <span className="codicon codicon-diff" aria-hidden="true" />
           </button>
