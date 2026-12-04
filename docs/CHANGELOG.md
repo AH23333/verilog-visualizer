@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R805] — 2026-12-05
+
+- **演示模式警示条文字对比度不足**：`--ide-chrome-muted #9d9d9d` 在 `--ide-list-inactive-sel #37373d` 上只有 **4.36:1**，11px 正文差 0.14。改用 `color-mix(in srgb, var(--ide-chrome-fg) 84%, transparent)`，深色约 **5.6:1**、浅色同步提深，整条底色与内边距不动。新增 `aiDemoWarningContrastR805` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R804] — 2026-12-05
 
 - **上下文开关开启态文字对比度不足**：真窗量到 `--ide-accent #0078d4` 在深色面板 `#181818` 上只有 **3.92:1**（11px 文字需 4.5）。开启态文字/边框/淡底改吃 `--ide-link`（深色 `#4daafc` 约 **7.1:1**，浅色 `#005fb8` 约 **6.1:1**），勾图标与 aria-pressed 不变。新增 `aiContextContrastR804` 1 测；`tsc --noEmit` 0。

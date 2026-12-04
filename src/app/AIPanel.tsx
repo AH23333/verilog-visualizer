@@ -718,7 +718,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
         </span>
       </div>
       {agent?.backend === 'mock' && !short && (
-        <div data-workbench-ai-demo-warning style={{ marginTop: 4, padding: '5px 7px', color: 'var(--ide-chrome-muted)', background: 'var(--ide-list-inactive-sel)', borderRadius: 4 }}>
+        <div data-workbench-ai-demo-warning style={{ marginTop: 4, padding: '5px 7px', color: 'color-mix(in srgb, var(--ide-chrome-fg) 84%, transparent)', background: 'var(--ide-list-inactive-sel)', borderRadius: 4 }}>
           {t('演示模式只返回预设内容，不能回答你的工程问题。选择真实的 AI 服务；可复用命令行工具已有的登录状态，或按需配置 API。')}
         </div>
       )}
