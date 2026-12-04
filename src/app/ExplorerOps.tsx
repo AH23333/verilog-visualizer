@@ -570,8 +570,8 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
           .ide-sec-truncated 同一条纪律：⛔ 进树体测量盒）。 */}
       {/* W3 步④：节尾 transient 注行（中性——固化结果那句，6s 自退；与错误脸同住量高的
           .ide-sec-body 之外，⛔ 进树体测量盒——.ide-sec-truncated 同一条纪律）。 */}
-      {opNote && <p className="ide-op-note" data-workbench-op-note>{opNote}</p>}
-      {opErr && <p className="ide-op-error" data-workbench-op-error>{t('操作没能做成：{msg}', { msg: opErr })}</p>}
+      {opNote && <p className="ide-op-note" role="status" data-workbench-op-note>{opNote}</p>}
+      {opErr && <p className="ide-op-error" role="alert" data-workbench-op-error>{t('操作没能做成：{msg}', { msg: opErr })}</p>}
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} menuId="explorer-ops" onClose={() => setMenu(null)}
           items={unifiedMenuItems(menu.nodeId, menu.selection)} />
