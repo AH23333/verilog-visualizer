@@ -73,6 +73,7 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
             title={t('翻转第 {index} 位', { index: bitIndex })}
             style={{
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              position: 'relative',
               width: 15, height: 15, marginLeft: 2, padding: 0, borderRadius: 2, cursor: 'pointer',
               fontSize: '0.625rem', fontWeight: 700, lineHeight: 1,
               background: b === '1' ? 'var(--accent)' : 'var(--surface)',

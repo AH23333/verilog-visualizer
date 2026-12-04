@@ -224,6 +224,13 @@ button:focus-visible {
   height: var(--h-control-sm);
   padding: 0;
 }
+/* R792：IOPanel 的位格视觉只有 15×15（8 位要挤进 180px 侧板），但点击面不能只有 15。
+   用透明伪元素把命中区外扩 5px＝25×25，视觉尺寸与排布不变。 */
+[data-io-bit]::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
 .text-btn {
   padding: 4px 10px;
 }
