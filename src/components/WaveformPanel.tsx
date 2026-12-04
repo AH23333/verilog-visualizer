@@ -168,15 +168,15 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
         <span className="flex items-center gap-1">
           {/* R634：导出形——CSV＝迁移历史全量（值＝引擎原始位串，多位总线口前导零/x z 零丢失）；
               PNG＝面板画布现屏（含 dpr 分辨率）。空历史＝点了也只出表头，⛔ 藏按钮装没这功能。 */}
-          <button onClick={() => downloadWaveText('waveform.csv', waveTransitionsToCsv(channels, histRef.current))}
+          <button type="button" onClick={() => downloadWaveText('waveform.csv', waveTransitionsToCsv(channels, histRef.current))}
             data-testid="wave-export-csv" title={t('导出波形 CSV（跳变序列・多位值保形）')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-sm)]"
             style={{ background: 'transparent', color: 'var(--text-muted)' }}>{t('CSV')}</button>
-          <button onClick={() => { const c = canvasRef.current; if (c) downloadWavePng('waveform.png', c); }}
+          <button type="button" onClick={() => { const c = canvasRef.current; if (c) downloadWavePng('waveform.png', c); }}
             data-testid="wave-export-png" title={t('导出波形图像（PNG・现屏）')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-sm)]"
             style={{ background: 'transparent', color: 'var(--text-muted)' }}>{t('PNG')}</button>
-          <button onClick={onClose} data-testid="wave-close" title={t('关闭波形图')} aria-label={t('关闭波形图')}
+          <button type="button" onClick={onClose} data-testid="wave-close" title={t('关闭波形图')} aria-label={t('关闭波形图')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-md)]"
             style={{ background: 'transparent', color: 'var(--text-muted)' }}><X aria-hidden="true" size={14} /></button>
         </span>
