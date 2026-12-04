@@ -49,7 +49,7 @@ function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: Review
   const oldLines = hunk.oldText.replace(/\n$/, '').split('\n').filter((s) => s !== '' || hunk.oldText.endsWith('\n\n'));
   const newLines = hunk.newText.replace(/\n$/, '').split('\n').filter((s) => s !== '' || hunk.newText.endsWith('\n\n'));
   return (
-    <div data-vv-review-hunk={hunk.index} style={{ opacity: discarded ? 0.55 : 1 }}>
+    <div data-vv-review-hunk={hunk.index} id={`vv-review-hunk-${hunk.index}`} style={{ opacity: discarded ? 0.55 : 1 }}>
       <div style={hunkHeadStyle}>
         <span aria-hidden="true" className={'codicon ' + (hunk.kind === 'add' ? 'codicon-add' : hunk.kind === 'del' ? 'codicon-remove' : 'codicon-edit')} style={{ fontSize: 12, flex: 'none' }} />
         <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -162,7 +162,9 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
               <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('全部丢弃')}
             </button>}
-        <button data-vv-review-expand aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} style={{ ...hunkBtnStyle, color: 'var(--ide-chrome-fg)' }} title={expanded ? t('收起明细行') : t('展开明细行（红绿两色）')}>
+        <button data-vv-review-expand aria-expanded={expanded}
+          aria-controls={expanded ? hunks.map((h) => `vv-review-hunk-${h.index}`).join(' ') : undefined}
+          onClick={() => setExpanded((v) => !v)} style={{ ...hunkBtnStyle, color: 'var(--ide-chrome-fg)' }} title={expanded ? t('收起明细行') : t('展开明细行（红绿两色）')}>
           <span aria-hidden="true" className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
           {expanded ? t('收起明细') : t('展开明细')}
         </button>

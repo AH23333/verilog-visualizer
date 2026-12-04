@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lx] — 2026-12-03
+
+- **审查卡展开补管辖域**：差异审查卡的「展开明细」只有 aria-expanded，没有 aria-controls；每个差异块补稳定 id，展开钮在展开时指向全部差异块，屏幕阅读器能直接建立按钮与所展开内容的对应。新增 diffReviewControlsR667lx。
+
+---
+
 ## [R667lw] — 2026-12-03
 
 - **画布聊天配置折叠补管辖域**：画布聊天面板的「API 配置」收起钮只有 aria-expanded，没有 aria-controls；配置容器补稳定 id，收起钮指向它。与 c352 的 AI 面板同形。新增 chatConfigControlsR667lw。
