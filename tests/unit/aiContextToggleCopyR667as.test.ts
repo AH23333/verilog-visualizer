@@ -20,7 +20,7 @@ describe('R667as AI 上下文开关人话化', () => {
     const panel = read('src/app/AIPanel.tsx');
     expect(panel).toContain('codicon-check');
     expect(panel).toContain('codicon-circle-slash');
-    expect(panel).toContain("color: on ? 'var(--ide-accent)'");
-    expect(panel).toContain("border: `1px solid ${on ? 'var(--ide-accent)' : 'var(--ide-border-strong)'}`");
+    expect(panel).toContain("color: on ? 'var(--ide-link)'");
+    expect(panel).toContain("border: `1px solid ${on ? 'var(--ide-link)' : 'var(--ide-border-strong)'}`");
   });
 });

@@ -268,6 +268,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
             key={i}
             data-vv-item={item.id ?? undefined}
             role="menuitem"
+            aria-keyshortcuts={item.hint || undefined}
             onClick={() => {
               if (!item.disabled) {
                 item.action?.();
