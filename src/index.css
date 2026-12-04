@@ -48,7 +48,7 @@ html, body, #root {
   /* Text */
   --text: var(--vscode-foreground, #e4e4ec);
   --text-secondary: var(--vscode-descriptionForeground, #8b8b9a);
-  --text-muted: var(--vscode-disabledForeground, #5c5c6e);
+  --text-muted: var(--vscode-disabledForeground, #828294);
   /* Accent — VS Code 焦点/按钮色 */
   --accent: var(--vscode-focusBorder, #6366f1);
   --accent-hover: var(--vscode-button-hoverBackground, var(--vscode-focusBorder, #818cf8));
