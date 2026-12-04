@@ -37,6 +37,15 @@ export function installNoticeIngress(): void {
 
 let root: HTMLDivElement | null = null;
 const nodes = new Map<number, HTMLDivElement>();
+/** R667tr：整沓 toast 出现前焦点在哪——键盘用户点「关闭」把最后一颗关掉后，焦点不能掉到 body。 */
+let returnFocus: HTMLElement | null = null;
+
+function focusAfterToastRemoval(remaining: ParentNode | null): void {
+  const nextClose = remaining?.querySelector<HTMLElement>('[data-vv-notice-close]');
+  if (nextClose) { nextClose.focus(); return; }
+  if (returnFocus?.isConnected) returnFocus.focus();
+  returnFocus = null;
+}
 
 function borderColor(severity: string): string {
   return severity === 'error' ? 'var(--ide-error,#f14c4c)'
@@ -63,11 +72,21 @@ function sync(): void {
   if (typeof document === 'undefined') return;
   const items = getActiveNotices();
   if (!items.length) {
+    // R667tr：旧形只把栈 display:none，结点/焦点全留在里面——关掉最后一颗后焦点还挂在
+    // 已隐身的关闭钮上。清栈并还焦。
+    const hadFocus = [...nodes.values()].some((n) => n.contains(document.activeElement));
+    for (const [id, node] of nodes) { node.remove(); nodes.delete(id); }
     if (root) root.style.display = 'none';
+    if (hadFocus) focusAfterToastRemoval(null);
+    returnFocus = null;
     return;
   }
   const box = ensureRoot();
   box.style.display = 'flex';
+  if (!nodes.size) {
+    const active = document.activeElement;
+    returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
+  }
   const alive = new Set<number>();
   for (const it of items) {
     alive.add(it.id);
@@ -112,7 +131,8 @@ function sync(): void {
         btn.setAttribute('data-vv-notice-action', '');
         btn.textContent = it.action.label;
         btn.style.cssText =
-          'margin-left:10px;padding:2px 10px;border:none;border-radius:4px;cursor:pointer;' +
+          'margin-left:10px;min-width:24px;min-height:24px;display:inline-flex;align-items:center;' +
+          'justify-content:center;padding:0 10px;border:none;border-radius:4px;cursor:pointer;' +
           'font:600 12px/1.4 inherit;color:var(--ide-button-fg,#fff);' +
           'background:var(--ide-button-bg,#0e639c);white-space:nowrap;';
         btn.addEventListener('click', (ev) => {
@@ -130,8 +150,9 @@ function sync(): void {
       close.setAttribute('aria-label', t('关闭通知'));
       close.textContent = '×';
       close.style.cssText =
-        'margin-left:8px;padding:0 4px;border:none;background:transparent;cursor:pointer;' +
-        'font:14px/1 inherit;color:inherit;opacity:.75;';
+        'margin-left:8px;min-width:24px;min-height:24px;display:inline-flex;align-items:center;' +
+        'justify-content:center;padding:0;border:none;background:transparent;cursor:pointer;' +
+        'font:16px/1 inherit;color:inherit;opacity:.75;';
       close.addEventListener('click', (ev) => {
         ev.stopPropagation();   // ⛔ 连带整颗的点击关（一次点击只走一条臂）
         dismissNotice(it.id);
@@ -140,9 +161,16 @@ function sync(): void {
     }
     node.style.border = '1px solid ' + borderColor(it.severity);
   }
+  let removedHadFocus = false;
   for (const [id, node] of nodes) {
-    if (!alive.has(id)) { node.remove(); nodes.delete(id); }
+    if (!alive.has(id)) {
+      if (node.contains(document.activeElement)) removedHadFocus = true;
+      node.remove();
+      nodes.delete(id);
+    }
   }
+  if (removedHadFocus) focusAfterToastRemoval(alive.size ? box : null);
+  if (!alive.size) returnFocus = null;
 }
 
 subscribeNotices(sync);

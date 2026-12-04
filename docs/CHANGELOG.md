@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tr] — 2026-12-03
+
+- **toast 关闭后的焦点归位与 24px 命中尺寸**：c552 给 toast 补了关闭钮，但关掉最后一颗后结点只被 display:none、焦点仍挂在已隐身的关闭钮上（下一颗 Tab 从隐身元素起跳）；多颗时关掉一颗，焦点也直接掉 body。修：清栈时真移除结点，焦点先交给下一颗关闭钮、没有再还给提示出现前的元素；动作/关闭钮统一 min 24×24（WCAG 2.5.8）。真窗复核：24×24、关一颗焦点到下一颗、关最后一颗回外部按钮、栈清空 display:none。
+
+---
+
 ## [R667tq] — 2026-12-03
 
 - **xterm 屏幕阅读器模式**：终端画面是 canvas；xterm 缺省 screenReaderMode=false，读屏用户只能听到输入框，命令输出/报错一行也读不到（此前只给 textarea 补了中文名，属「能输入、不能听结果」）。修：建 Terminal 时开 screenReaderMode:true，由 xterm 维护隐藏行与 polite 活区逐行播报；真窗复核 .xterm-accessibility 与 live-region 均在册。
