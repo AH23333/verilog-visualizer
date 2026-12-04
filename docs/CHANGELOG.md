@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sc] — 2026-12-03
+
+- **最近工程旧钉对齐「唯开窗臂」**：openDrop 仍钉最近工程行直呼 openProjectWindow(plainPath(r))，但现形已改为 openProject(plainPath(r))——窗口决策下沉进带 openBusy 闩、reportOpen、错误脸的唯一开窗臂。旧钉若照旧会逼代码绕过闩。改钉两跳：行只调 openProject，openProject 内部 await openProjectWindow(root)。
+
+---
+
 ## [R667sb] — 2026-12-03
 
 - **首页忙碌态旧钉补 openBusy**：homeBusyR667mk 只钉「新建/初始化/示例」三路，漏了后来并入的 openBusy（最近工程/打开文件夹在途）——照旧钉会强迫代码退回少一路的旧形。按现形四路并钉，并注「漏这颗＝正在开窗但读屏听不到忙」。

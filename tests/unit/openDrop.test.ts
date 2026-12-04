@@ -149,10 +149,13 @@ describe('B72 ③：读数钉（既有链在册）', () => {
     expect(shell).toContain('const rels = getDraggingLeaves();');
     expect(shell).toContain('if (isDocRel(rel)) openDoc(rel);');
   });
-  it('最近工程重启可点开（Home 行 → openProjectWindow(plainPath(r)) 同一颗决策臂）', () => {
+  it('最近工程重启可点开（Home 行 → openProject(plainPath(r)) → openProjectWindow(root) 同一颗决策臂）', () => {
     const home = readFile('src/app/Home.tsx');
     expect(home).toContain('data-home-recent-item');
-    expect(home).toContain('openProjectWindow(plainPath(r))');
+    // R667sc：窗口决策下沉进唯一开窗臂 openProject（带忙碌闩/reportOpen/错误脸），
+    // 最近工程行不该直接摸 openProjectWindow——否则绕过闩与回执。两跳都钉住。
+    expect(home).toContain('openProject(plainPath(r))');
+    expect(home).toContain('reportOpen(await openProjectWindow(root))');
   });
 });
 
