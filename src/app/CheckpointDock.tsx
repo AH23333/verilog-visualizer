@@ -69,11 +69,12 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
   }, [bindingNow]);
 
   const openDialog = useCallback(() => {
+    if (blocked) return;
     setOpen(true);
     setList(null);
     setErr(null);
     void pull();
-  }, [pull]);
+  }, [pull, blocked]);
   // R667z：收起钮一按就卸载，焦点会掉回 body；键盘用户得从面板头重新 Tab。
   // 收起后把焦点交回触发器（同一颗「回滚」），动线不丢。
   const closeDialog = useCallback(() => {
@@ -230,7 +231,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         aria-expanded={open}
         aria-controls={open ? 'vv-cp-inbox' : undefined}
         aria-label={face.aria}
-        disabled={blocked}
+        aria-disabled={blocked || undefined}
         onClick={openDialog}
         title={face.title}
         style={{

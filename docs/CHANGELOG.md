@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R681] — 2026-12-05
+
+- **回滚触发器忙碌期不夺焦**：AI 面板头的「回滚」触发器在 `blocked` 时挂原生 `disabled`；回滚一开跑，触发器变禁用、焦点掉回 `body`，键盘用户回不到面板头。改 `aria-disabled` 保留可聚焦性，`openDialog` 在 `blocked` 时短路；灰态/手型仍由既有内联 `opacity`/`cursor` 读 `blocked`。新增 `checkpointTriggerBlockedFocusR681` 2 测；`checkpointDockMount`/`checkpointBusyFocus`/`checkpointListLockStyle` 共 11 过；`tsc --noEmit` 0。
+
+---
+
 ## [R680] — 2026-12-05
 
 - **清空输出后焦点不被夺**：输出 tab 的「清空输出」在 `outLogShown === ''` 时挂原生 `disabled`；按下去日志一清空，按钮自己变禁用、焦点掉回 `body`。改 `aria-disabled` 保留焦点，`onClick` 空日志短路；`.vv-bp-filter-sev[aria-disabled='true']` 与原生 `:disabled` 共用 `.45` 灰态和去手型。`outputClear` 旧钉同步；新增 `outputClearFocusR680` 3 测；`outputClear`/`outputChannels`/`outputSearch` 共 28 过；`tsc --noEmit` 0。
