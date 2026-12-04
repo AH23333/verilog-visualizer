@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R683] — 2026-12-05
+
+- **跨文件改名执行后焦点不落 body**：确认清单的「执行」钮在 `executing`/零勾时挂原生 `disabled`；一按执行就丢焦，执行完「执行」钮又整颗卸载，键盘用户被送回 `body`。改 `aria-disabled`＋`aria-busy` 保留焦点，`onClick` 只在非忙碌且有勾选时执行；`phase==='done'` 后 `requestAnimationFrame` 把焦点交给「关闭」。灰态/手型随 `busy || checkedN===0` 内联。新增 `renameExecuteFocusR683` 3 测；`renameCrossFile` 共 16 过；`tsc --noEmit` 0。
+
+---
+
 ## [R682] — 2026-12-05
 
 - **终端门三颗忙碌期不夺焦**：终端未启用时那三颗「启用终端／打开 .vscode/settings.json／重试」在 `enabling` 时全挂原生 `disabled`；一按启用，正按着的按钮变禁用、焦点掉回 `body`。三颗改 `aria-disabled` 保留可聚焦性，另两颗 `onClick` 在忙碌时短路；启用本身沿用既有 `enablingRef` 闸。灰态复用 R680 的 `.vv-bp-filter-sev[aria-disabled='true']`。`terminalPanel` 旧钉同步；新增 `terminalGateBusyFocusR682` 2 测；`terminalPanel`/`terminalDeadAlert` 共 23 过；`tsc --noEmit` 0。

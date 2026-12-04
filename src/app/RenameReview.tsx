@@ -37,6 +37,7 @@ function whyLabel(why: RenameHit['why']): string {
 export default function RenameReview() {
   const s = useSyncExternalStore(subscribeRenameReview, getRenameReview);
   const rootRef = useRef<HTMLDivElement>(null);
+  const doneCloseRef = useRef<HTMLButtonElement>(null);
   const escId = useId();
   const visible = s.phase !== 'closed' && s.session !== null;
   // 开窗把焦点交给面板并让 AT 报出「跨文件改名确认」；关窗还位原焦点（⛔ 焦点掉回 body）。
@@ -46,6 +47,12 @@ export default function RenameReview() {
     rootRef.current?.focus();
     return () => { prev?.focus?.(); };
   }, [visible]);
+  // R683：执行完「执行」钮卸载，焦点会掉回 body；收尾把焦点交给「关闭」，动线不丢。
+  useEffect(() => {
+    if (s.phase !== 'done') return;
+    const raf = requestAnimationFrame(() => doneCloseRef.current?.focus());
+    return () => cancelAnimationFrame(raf);
+  }, [s.phase]);
   // Esc 关闭（open/done 才接——executing 期关窗会把结果句弄丢）。
   useEffect(() => {
     if (s.phase !== 'open' && s.phase !== 'done') return;
@@ -146,8 +153,10 @@ export default function RenameReview() {
             <span style={{ flex: 1 }} />
             <button type="button" data-workbench-rename-cancel style={btn} disabled={busy}
               onClick={closeRenameReview}>{t('取消')}</button>
-            <button type="button" data-workbench-rename-execute style={primaryBtn} disabled={busy || checkedN === 0}
-              onClick={() => void executeCheckedRename()}>
+            <button type="button" data-workbench-rename-execute style={{ ...primaryBtn, opacity: busy || checkedN === 0 ? 0.55 : 1, cursor: busy || checkedN === 0 ? 'default' : 'pointer' }}
+              aria-disabled={busy || checkedN === 0 || undefined}
+              aria-busy={busy}
+              onClick={() => { if (!busy && checkedN > 0) void executeCheckedRename(); }}>
               {busy ? t('执行中…') : t('执行（{n}）', { n: checkedN })}
             </button>
           </>
@@ -159,7 +168,7 @@ export default function RenameReview() {
                 onClick={() => void undoLastCrossFileRename()}>{t('撤销上次跨文件改名')}</button>
             )}
             <span style={{ flex: 1 }} />
-            <button type="button" data-workbench-rename-done-close style={primaryBtn}
+            <button ref={doneCloseRef} type="button" data-workbench-rename-done-close style={primaryBtn}
               onClick={closeRenameReview}>{t('关闭')}</button>
           </>
         )}
