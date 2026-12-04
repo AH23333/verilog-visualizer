@@ -428,7 +428,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </select>
-        <button type="button" aria-label={t('关闭')} onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        <button type="button" aria-label={t('关闭')} onClick={onClose} style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       <div data-chat-transient-note role="note" style={{ flex: 'none', padding: '4px 10px', fontSize: 11, lineHeight: 1.4, color: 'var(--vscode-descriptionForeground, #aaa)', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-textBlockQuote-background, var(--vscode-sideBar-background, #252526))' }}>
         {t('临时会话：关闭后清空；需要保存历史与完整工具审阅，请使用工作台 AI 面板。')}
@@ -515,7 +515,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
               opacity: busy || !agentStop.controller.canSend() ? 0.7 : 1,
             }}
           />
-          <button type="button" onClick={() => { if (!busy && agentStop.controller.canSend()) void send(); }} aria-disabled={busy || !agentStop.controller.canSend() || undefined} style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: busy || !agentStop.controller.canSend() ? 'default' : 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)', opacity: busy || !agentStop.controller.canSend() ? 0.55 : 1 }}>
+          <button type="button" onClick={() => { if (!busy && agentStop.controller.canSend()) void send(); }} aria-disabled={busy || !agentStop.controller.canSend() || undefined} style={{ flex: 'none', minHeight: 24, padding: '4px 12px', border: 'none', borderRadius: 4, cursor: busy || !agentStop.controller.canSend() ? 'default' : 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)', opacity: busy || !agentStop.controller.canSend() ? 0.55 : 1 }}>
             {t('发送')}
           </button>
           {/* F21：停止钮——按当前轮次的 sessionId 请求宿主终止进程。 */}
@@ -524,7 +524,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
               onClick={() => { if (agentStop.state.phase !== 'confirming') void stopRun(); }}
               aria-disabled={agentStop.state.phase === 'confirming' || undefined}
               title={t('停止')}
-              style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: agentStop.state.phase === 'confirming' ? 'default' : 'pointer', background: 'var(--vscode-button-secondaryBackground, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)', opacity: agentStop.state.phase === 'confirming' ? 0.55 : 1 }}
+              style={{ flex: 'none', minHeight: 24, padding: '4px 12px', border: 'none', borderRadius: 4, cursor: agentStop.state.phase === 'confirming' ? 'default' : 'pointer', background: 'var(--vscode-button-secondaryBackground, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)', opacity: agentStop.state.phase === 'confirming' ? 0.55 : 1 }}
             >
               ⏹ {t('停止')}
             </button>
