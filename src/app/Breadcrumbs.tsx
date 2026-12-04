@@ -155,7 +155,7 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
           <span className={'vv-crumbs-seg' + (last ? ' vv-crumbs-seg-leaf' : '')} key={`${i}:${s}`}>
             {i > 0 && <span className="codicon codicon-chevron-right vv-crumbs-sep" aria-hidden="true" />}
             {last
-              ? <span className="vv-crumbs-leaf" data-workbench-crumb-leaf>{s}</span>
+              ? <span className="vv-crumbs-leaf" data-workbench-crumb-leaf aria-current="page" title={t('当前文件')}>{s}</span>
               : (
                 <button type="button" className="vv-crumbs-btn" data-workbench-crumb
                   ref={(el) => { btnRefs.current[i] = el; }}

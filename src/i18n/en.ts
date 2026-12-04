@@ -1359,6 +1359,7 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B6b：面包屑（源码格顶路径段条） =====
   '面包屑': 'Breadcrumbs',
+  '当前文件': 'Current file',
   '打开 {seg} 的同层兄弟': 'Open siblings of {seg}',
   '选择要打开的项': 'Select an item to open',
   '工程根': 'Project root',
