@@ -2174,6 +2174,8 @@ export default function IdeShell() {
   }, []);
   /** 解析后的真实档（system→osDark 现读——CSS/Monaco/终端只认这颗）。 */
   const resolved: ThemeId = theme === 'system' ? (osDark ? 'dark' : 'light') : theme;
+  /** 活动栏主题钮的可访问名要说出「现在是哪一档」，否则盲点这颗只听见「切换主题」。 */
+  const themeName = theme === 'dark' ? t('深色') : theme === 'light' ? t('浅色') : theme === 'hcDark' ? t('深色高对比') : t('跟随系统');
   // R367／#202：主题类双挂——'dark'/'light' 两档都把 'vscode-dark'/'vscode-light' 挂上
   // documentElement 与 body 两处（dockview 面板／子件 useVscodeTheme 认 body 的类；app.html
   // 垫片先按 OS 挂的那份要在这里被纠正成档位真值）。effect [theme] 挂载也跑＝垫片的类马上被纠。
@@ -3504,7 +3506,7 @@ export default function IdeShell() {
             aria-controls={panelOpen ? 'vv-bottom-panel' : undefined}
             onClick={() => setPanelOpen((v) => !v)}><span className="codicon codicon-layout-panel" aria-hidden="true" /></button>
           <div className="ide-ab-spacer" />
-          <button type="button" className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} aria-label={t('切换主题')} onClick={toggleTheme}>
+          <button type="button" className="ide-ab-btn" data-ide-toggle-theme title={t('主题：{name}（点击切换）', { name: themeName })} aria-label={t('主题：{name}（点击切换）', { name: themeName })} onClick={toggleTheme}>
             <span className="codicon codicon-color-mode" aria-hidden="true" />
           </button>
           {/* B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形——设置/命令面板/转到文件三颗真项，

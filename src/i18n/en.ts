@@ -1026,6 +1026,7 @@ export const EN: Record<string, string> = {
 '标题栏拖动失败：{msg}': 'Could not drag the window: {msg}',
   '资源管理器': 'Explorer',
   '切换主题': 'Toggle theme',
+  '主题：{name}（点击切换）': 'Theme: {name} (click to toggle)',
   '颜色主题…': 'Color Theme…',
   '选择颜色主题': 'Select Color Theme',
   '颜色主题': 'Color theme',
