@@ -198,7 +198,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
     // 列表帽 340（旧形全屏居中＋420＋rounded-xl＝同产品两副 QuickPick 脸）。confirm/input 的
     // 对话框形（居中窄卡）是 VS Code dialog 语义，⛔ 跟本刀——只有"选择清单"这族归一。
     <div className="fixed inset-0 z-[2100] flex items-start justify-center pt-[12vh]" style={overlayStyle} onClick={() => pick(undefined)}>
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? 'pick'}
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? t('选择')}
         data-quick-pick={o.anchor ?? ''}
         className="animate-fade-in w-[600px] max-w-[92vw] rounded-[6px] border shadow-2xl flex flex-col overflow-hidden" style={panelStyle}
         onClick={(e) => e.stopPropagation()}
@@ -213,7 +213,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
             aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
             onChange={(e) => { const q = e.target.value; setQuery(q); setIndex(pickIndexAfterQuery(q, o.items, o.activeId)); }} onKeyDown={onKey} />
         </div>
-        <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? 'pick'} className="overflow-y-auto" style={{ maxHeight: 340 }}>
+        <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? t('选择')} className="overflow-y-auto" style={{ maxHeight: 340 }}>
           {items.length === 0
             ? <div role="status" className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (

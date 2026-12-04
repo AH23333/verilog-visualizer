@@ -28,6 +28,7 @@ export const EN: Record<string, string> = {
   '自定义门名称': 'Custom gate name',
   '确认保存为自定义门': 'Confirm save as custom gate',
   '取消': 'Cancel',
+  '选择': 'Select',
   '取消保存自定义门': 'Cancel custom gate save',
   '将当前电路保存为自定义门': 'Save the current circuit as a custom gate',
   '输入布尔表达式自动生成电路图（a & b | !c）': 'Generate a circuit from a Boolean expression (a & b | !c)',

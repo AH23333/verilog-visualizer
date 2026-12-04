@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nt] — 2026-12-03
+
+- **选择框无标题时的读屏名走中文**：QuickPick 无 title 时对话框与 listbox 的 aria-label 兜底都硬编码英文 pick，中文界面读屏突然念英文。两处改 t(选择)，en 表补 Select。新增 quickPickNameI18nR667nt。
+
+---
+
 ## [R667ns] — 2026-12-03
 
 - **工程盘点读数可被读屏播报**：状态栏「正在盘点工程清单…→N 份源码 · M 份文档」是异步替换的普通 span，读屏不播报落定结果。补 role=status。新增 statusCountsRoleR667ns。
