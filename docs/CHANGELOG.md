@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tf] — 2026-12-03
+
+- **设置页 Esc 旧钉补 IME 守卫**：r531overlayKeyboardBatch 的设置页 Esc 钉仍是无 IME 判的 e.key === Escape && escBelongsTo(ide-settings)，现形在最前加了 !imeComposing(e)（中文输入组合态 Esc 只取消候选，不关设置页）。改钉完整三条件；报到/销账两颗原钉不动。
+
+---
+
 ## [R667te] — 2026-12-03
 
 - **AI 错误单通道桩补插值并按新脸改钉**：该尺的 i18n 桩只回键名，catch 脸已从裸 err.message 改为 t(AI 助手遇到错误：{msg}, { msg: errorText(err) })，于是读成字面 {msg}。先让桩做 {var} 插值（更贴近真 i18n），再按新脸改期望：恰一行、带中文引导＋原因；单通道（⛔ 双渲染）原意不变。

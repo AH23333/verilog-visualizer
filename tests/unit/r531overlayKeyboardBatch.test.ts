@@ -279,7 +279,8 @@ describe('R531·U13：Esc 接线钉（浮层消费者的报到/守卫＋会话�
   it('② SettingsWorkbench（设置页）：挂载报到＋Esc 守卫', () => {
     expect(sw).toContain("claimEsc('ide-settings')");
     expect(sw).toContain("releaseEsc('ide-settings')");
-    expect(sw, 'Esc 守卫').toContain("e.key === 'Escape' && escBelongsTo('ide-settings')");
+    // R667tf：设置页 Esc 补了 IME 组合态守卫（中文输入中 Esc 只取消候选，不关设置页）。
+    expect(sw, 'Esc 守卫').toContain("e.key === 'Escape' && !imeComposing(e) && escBelongsTo('ide-settings')");
   });
 
   it('③ QuickInputLayer（三模浮层）：ActiveView 挂载报到×1＋三模 Esc 点守卫×3', () => {
