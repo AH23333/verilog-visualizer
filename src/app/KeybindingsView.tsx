@@ -16,6 +16,7 @@ import { useEffect, useMemo, useReducer, useState } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { t } from '../i18n';
 import { currentPlatform, effectiveAccelerator } from './commands/keybindings';
+import { imeComposing } from './keyboardGuards';
 import { filterKeybindings, projectKeybindings } from './keybindingsPage';
 // B63：用户覆盖层台账与编辑流纯件（⛔ 组件里再写捕获/冲突判据）。
 import {
@@ -59,6 +60,9 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
   useEffect(() => {
     if (captureFor === null) return;
     const onKey = (e: KeyboardEvent) => {
+      // R667ms：捕获态若正赶上输入法组合，229/组合键会被 acceleratorFromEvent 记成怪键，
+      // 连按 Esc 取消候选都会退出捕获；先让路，由输入法消化这一拍。
+      if (imeComposing(e)) return;
       e.preventDefault();
       e.stopPropagation();
       const acc = acceleratorFromEvent(e);
