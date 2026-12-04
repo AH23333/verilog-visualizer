@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tq] — 2026-12-03
+
+- **xterm 屏幕阅读器模式**：终端画面是 canvas；xterm 缺省 screenReaderMode=false，读屏用户只能听到输入框，命令输出/报错一行也读不到（此前只给 textarea 补了中文名，属「能输入、不能听结果」）。修：建 Terminal 时开 screenReaderMode:true，由 xterm 维护隐藏行与 polite 活区逐行播报；真窗复核 .xterm-accessibility 与 live-region 均在册。
+
+---
+
 ## [R667tp] — 2026-12-03
 
 - **输入面板多位行不再把 button 嵌进 button 角色**：多位输入的每一格位开关都是真 <button>，整行却挂 role=button + tabIndex + onClick——nested-interactive：读屏会把内层按钮压平/播报错乱，整行点击与位格点击语义互相覆盖。修：有位格时整行降为 role=group（无 tabIndex、无整行 click），只保留各位方块的 aria-pressed 开关；单比特/时钟行仍是具名 button＋Enter/空格。多位的行标题与可访问名改成「用各位方块翻转该位」。

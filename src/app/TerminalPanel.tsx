@@ -147,6 +147,9 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         fontFamily: "var(--vv-mono, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace)",
         fontSize: 13,
         scrollback: 5000,
+        // R667tq：终端画面是 canvas，缺省不给读屏任何文本——开 xterm 的屏幕阅读器模式，
+        // 由它维护隐藏行/活区，把输出逐行读出来（VS Code 终端同款能力）。
+        screenReaderMode: true,
         // B74：主题与壳同源（⛔ 吃 xterm 缺省黑——浅色档下终端一块黑〔一处亮一处暗〕）。
         theme: xtermThemeFor(themeIdForDataset(document.documentElement.dataset.ideTheme)),
       });
