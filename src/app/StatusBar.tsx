@@ -122,7 +122,7 @@ export function StatusLanguage() {
   if (!lang) return null;
   return (
     <button type="button" className="ide-status-item" data-workbench-status-language
-      title={t('选择语言模式')} aria-label={t('选择语言模式')}
+      title={t('选择语言模式')} aria-label={t('语言模式：{lang}（点击选择）', { lang: langLabel(lang) })}
       onMouseDown={keepEditorFocus}
       onClick={() => { void pickLanguageInteractive(); }}>
       {langLabel(lang)}
@@ -140,7 +140,7 @@ export function StatusTabSize() {
   const spaces = currentFocusInsertSpaces();
   return (
     <button type="button" className="ide-status-item" data-workbench-status-tabsize
-      title={t('选择缩进')} aria-label={t('选择缩进（单位与宽度）')}
+      title={t('选择缩进')} aria-label={t('缩进：{value}（点击选择）', { value: spaces === false ? t('制表符：{n}', { n: size }) : t('空格：{n}', { n: size }) })}
       onMouseDown={keepEditorFocus}
       onClick={() => { void pickTabSizeInteractive(); }}>
       {spaces === false ? t('制表符：{n}', { n: size }) : t('空格：{n}', { n: size })}
@@ -157,7 +157,7 @@ export function StatusEol() {
   if (!eol) return null;
   return (
     <button type="button" className="ide-status-item" data-workbench-status-eol
-      title={t('选择行尾序列')} aria-label={t('选择行尾序列')}
+      title={t('选择行尾序列')} aria-label={t('行尾序列：{eol}（点击选择）', { eol })}
       onMouseDown={keepEditorFocus}
       onClick={() => { void pickEolInteractive(); }}>
       {eol}
@@ -174,7 +174,7 @@ export function StatusEncoding() {
   if (!enc) return null;
   return (
     <button type="button" className="ide-status-item" data-workbench-status-encoding
-      title={t('选择文件编码')} aria-label={t('选择文件编码')}
+      title={t('选择文件编码')} aria-label={t('文件编码：{enc}（点击选择）', { enc: encodingLabel(enc) })}
       onMouseDown={keepEditorFocus}
       onClick={() => { void pickEncodingInteractive(); }}>
       {encodingLabel(enc)}

@@ -1322,6 +1322,7 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B2b/B2c：语言模式＋缩进宽度 =====
   '选择语言模式': 'Select Language Mode',
+  '语言模式：{lang}（点击选择）': 'Language mode: {lang} (click to select)',
   '更改语言模式': 'Change Language Mode',
   '语言模式': 'Language mode',
   '纯文本': 'Plain Text',
@@ -1330,6 +1331,7 @@ export const EN: Record<string, string> = {
   '{n} 个空格': '{n} spaces',
   '空格：{n}': 'Spaces: {n}',
   '选择缩进': 'Select Indentation',
+  '缩进：{value}（点击选择）': 'Indentation: {value} (click to select)',
   '选择缩进（单位与宽度）': 'Select indentation (unit and size)',
   '缩进单位与宽度': 'Indentation unit and size',
   '使用空格缩进': 'Indent Using Spaces',
@@ -1562,10 +1564,12 @@ export const EN: Record<string, string> = {
   '行 {line}，列 {column}（选中 {n}）': 'Ln {line}, Col {column} ({n} selected)',
   '制表符：{n}': 'Tab Size: {n}',
   '选择行尾序列': 'Select End of Line Sequence',
+  '行尾序列：{eol}（点击选择）': 'End of line: {eol} (click to select)',
   '行尾序列': 'End of line sequence',
 
   // ===== UI 拉齐批 B73：状态栏编码项＋EOL/编码写前提示 =====
   '选择文件编码': 'Select File Encoding',
+  '文件编码：{enc}（点击选择）': 'File encoding: {enc} (click to select)',
   '文件编码（保存时生效）': 'File encoding (applies on save)',
   '更改文件编码': 'Change File Encoding',
   '更改行尾序列': 'Change End of Line Sequence',
