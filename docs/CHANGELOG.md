@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R741] — 2026-12-05
+
+- **首页文字链按钮抬到 24px 点击地板**：`.vv-welcome .plain` 是首页「展开其余 N 份」等文字按钮的共用皮，原来只有 11.5px 一行字高，鼠标/触控落点约 14px。改成 `inline-flex`＋`align-items: center`＋`min-height: 24px`，下划线外观不变。新增 `homePlainTargetR741` 1 测；首页族 19 册 41 过；`tsc --noEmit` 0。
+
+---
+
 ## [R740] — 2026-12-05
 
 - **审批收件箱「展开查看」按钮抬到 24px 点击地板**：改动预览与长详情两处共用 `moreStyle`，原来 `padding: 0`，实际可点只有一行 11–13px 文字高。`moreStyle` 补 `minHeight: 24`，两处同时生效。新增 `approvalMoreTargetR740` 1 测；审批族 88 过；`tsc --noEmit` 0。

@@ -736,7 +736,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
    这条已无主（保留 .d 给错误/状态行；卡片只剩标题）。 */
 .vv-welcome .d { color: var(--ide-editor-muted); font-size: 12.5px; }
 .vv-welcome .wrow .d { min-height: 0; flex: none; margin-left: auto; padding-left: 12px; white-space: nowrap; }
-.vv-welcome .plain { background: none; border: none; color: var(--ide-editor-muted); font-family: inherit; font-size: 11.5px; margin-top: 8px; text-decoration: underline; cursor: pointer; }
+.vv-welcome .plain { display: inline-flex; align-items: center; min-height: 24px; background: none; border: none; color: var(--ide-editor-muted); font-family: inherit; font-size: 11.5px; margin-top: 8px; text-decoration: underline; cursor: pointer; }
 .vv-welcome .plain:hover { color: var(--ide-editor-fg); }
 /* R364：源码格＝Monaco 编辑器本体（行号/高亮/minimap 由真件出）——宿主只给满格容器，
    滚动归 Monaco（overflow:hidden ⛔ 宿主再滚＝双滚轴）；编辑器底色走 Monaco 主题（vv-dark/vv-light）。
