@@ -211,9 +211,8 @@ export default function SandboxFileTree({
           </>
         ) : (
           <button type="button" className="sb-file-main"
-            aria-label={t('打开文件「{name}」', { name: f.name })}
+            aria-label={selected ? t('打开文件「{name}」（已选中）', { name: f.name }) : t('打开文件「{name}」', { name: f.name })}
             aria-current={isActive ? 'true' : undefined}
-            aria-pressed={selected}
             onKeyDown={(e) => {
               if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); return; }
             }}

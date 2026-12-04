@@ -364,6 +364,7 @@ export const EN: Record<string, string> = {
   '重命名': 'Rename',
   '重命名「{name}」': 'Rename "{name}"',
   '打开文件「{name}」': 'Open file "{name}"',
+  '打开文件「{name}」（已选中）': 'Open file "{name}" (selected)',
   '重命名文件': 'Rename file',
   '文件名': 'File name',
   '已创建副本 {name}': 'Duplicated {name}',
