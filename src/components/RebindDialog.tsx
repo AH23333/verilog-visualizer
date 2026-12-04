@@ -118,7 +118,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
 
         {/* 行点击即完成换绑并关窗；此处只留一条退路（旧「确定」与取消同义＝假应用钮）。 */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexShrink: 0 }}>
-          <button onClick={onClose}
+          <button type="button" onClick={onClose}
             data-rebind-close=""
             style={{
               padding: '6px 18px',

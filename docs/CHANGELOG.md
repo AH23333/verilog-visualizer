@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ri] — 2026-12-03
+
+- **重绑定弹窗按钮不默认 submit**：表单语义缺陷：RebindDialog 唯一一颗 button 未写 type，默认 submit。补 type=button，重绑定选择与关闭行为不变。新增 rebindButtonTypeR667ri.test.ts：AST 核对 1/1。
+
+---
+
 ## [R667rh] — 2026-12-03
 
 - **快照弹窗按钮不默认 submit**：表单语义缺陷：SnapshotDialog 2 颗 button（关闭、退回版本）全未写 type，默认 submit。统一补 type=button，快照退回与确认链不变。新增 snapshotButtonTypeR667rh.test.ts：AST 核对 2/2。
