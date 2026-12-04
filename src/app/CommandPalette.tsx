@@ -311,6 +311,7 @@ export default function CommandPalette(props: {
       open={props.open}
       onOpenChange={(open) => { if (!open) (props.onDismiss ?? props.onClose)(); }}
       label={props.mode === 'files' ? t('转到文件') : t('命令面板')}
+      aria-labelledby="vv-palette-title"
       className="vv-palette"
       data-workbench-palette={props.mode}
       shouldFilter={false}
@@ -318,6 +319,8 @@ export default function CommandPalette(props: {
       onValueChange={(v) => setActive(v || undefined)}
       loop
     >
+      {/* R667pt：模态打开时背景 h1 随 #root inert 退出可访问树——对话框自带一级标题兜住页面级检查。 */}
+      <h1 id="vv-palette-title" className="vv-sr-only">{props.mode === 'files' ? t('转到文件') : t('命令面板')}</h1>
       {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
       <Command.Input value={query} onValueChange={setQuery} onKeyDown={onInputKeyDown} placeholder={props.mode === 'files' ? t('按名称转到文件…（> 命令 · @ 符号 · # 工程符号 · :行号）') : t('键入命令名…')} autoFocus />
       <Command.List label={t('候选结果')}>

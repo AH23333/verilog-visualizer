@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pt] — 2026-12-03
+
+- **命令面板背景真 inert＋对话框一级标题**：axe aria-hidden-focus（serious）：Radix 只给背景挂 aria-hidden，背景里的跳转链接/标题栏/侧栏/编辑器/状态栏仍可 Tab 进入；同时背景 h1 被 aria-hidden 摘掉，page-has-heading-one 变红。palette.open 时给 #root 补 inert（palette portal 在 body，不受影响），关单撤；对话框加视觉隐藏 h1 并以 aria-labelledby 命名。axe 两条规则复跑 0，Tab 12 次焦点始终在面板输入框。新增 paletteInertFocusR667pt。
+
+---
+
 ## [R667ps] — 2026-12-03
 
 - **通知清除钮对比度**：axe color-contrast（serious）：通知面板「全部清除」用 var(--ide-accent)=#0078d4，在 #181818 底上 12px 正文只有 3.92:1，低于 4.5。改走链接令牌 --ide-link（深色 #4daafc），hover 行为不变。axe color-contrast 复跑 0。新增 noticeClearContrastR667ps。

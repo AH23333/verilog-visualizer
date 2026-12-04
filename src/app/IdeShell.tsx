@@ -2683,6 +2683,15 @@ export default function IdeShell() {
   // R667d（c26）：开单前的焦点主人——Esc/点外掀走时还给它（VS Code 快开同款）。
   //  原主已卸载（如上一格编辑器被换掉）⇒ 兜底交还活动编辑器；⛔ 任其落到 body 让键盘打空。
   const paletteReturnFocus = useRef<HTMLElement | null>(null);
+  // R667pt：Radix 只给背景挂 aria-hidden，背景里的按钮/输入仍然 Tab 可达（axe aria-hidden-focus）。
+  // 命令面板 portal 在 body，给 #root 补 inert 才真把背景从键盘/读屏两面摘掉；关单一并撤。
+  useEffect(() => {
+    const rootEl = document.getElementById('root');
+    if (!rootEl) return;
+    if (palette.open) rootEl.setAttribute('inert', '');
+    else rootEl.removeAttribute('inert');
+    return () => rootEl.removeAttribute('inert');
+  }, [palette.open]);
   const quickRef = useRef<{ files: string[]; scan: QuickOpenScan | null }>({ files: [], scan: null });
   const quickRunId = useRef(0);
   const [quickTick, setQuickTick] = useState(0);   // 缓存版本号（onBatch 节流＋走树收口拨）
