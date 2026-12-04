@@ -75,6 +75,8 @@ function SandboxToolbar({
       if (e.key !== 'F7' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      // R824：对话框/模态在上时 F7 归它——⛔ 在弹幕后偷偷推一拍仿真。
+      if (el?.closest?.('[role="dialog"], [aria-modal="true"]')) return;
       if (running) return;
       e.preventDefault();
       handleStep();
