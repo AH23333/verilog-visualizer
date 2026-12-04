@@ -59,6 +59,11 @@ interface Entry {
   /** 原始回调（快照里的 run 是带守卫的包装；dismiss 时摘掉＝不留悬挂捕获）。 */
   action?: NoticeAction;
   /** sticky＝null 计时器（⛔ 挂一个永不响的空 setTimeout 装样子）。 */
+  timeoutMs: number | null;
+  /** 本轮剩余时长（hold 时结算；release 从这颗续跑）。 */
+  remainingMs: number;
+  /** 定时到期时刻（hold 时用来扣掉已流逝的那段）。 */
+  dueAt: number;
   timer: ReturnType<typeof setTimeout> | null;
   resolveClosed: () => void;
   closed: Promise<void>;
@@ -166,6 +171,33 @@ export function dismissNotice(id: number): void {
   e.resolveClosed();
 }
 
+/** 把一颗定时提示的计时停住（悬停/焦点进入）：已流逝的那段从剩余里扣掉。 */
+function armTimer(e: Entry): void {
+  if (e.timeoutMs === null) return;
+  e.dueAt = Date.now() + e.remainingMs;
+  e.timer = setTimeout(() => dismissNotice(e.id), e.remainingMs);
+}
+
+/**
+ * R667tk：暂停自动退（键盘 Tab 进提示、鼠标悬停读长句时，句子不能在眼皮底下消失）。
+ * 只对定时提示生效；sticky 本就没有计时，调用＝no-op。
+ */
+export function holdNotice(id: number): void {
+  const e = entries.find((x) => x.id === id);
+  if (!e || !e.timer) return;
+  clearTimeout(e.timer);
+  e.timer = null;
+  e.remainingMs = Math.max(0, e.dueAt - Date.now());
+}
+
+/** 恢复自动退（焦点离开/鼠标移出）：从 hold 时的剩余续跑，⛔ 重新给满一轮。 */
+export function releaseNotice(id: number): void {
+  const e = entries.find((x) => x.id === id);
+  if (!e || e.timeoutMs === null || e.timer) return;
+  if (e.remainingMs <= 0) { dismissNotice(e.id); return; }
+  armTimer(e);
+}
+
 /**
  * 弹一句瞬时提示；返回句柄（可忽略——旧调用点 `showNotice(text)` 签名兼容）。
  * 同文案重入＝那颗重计时（不堆第二颗）；超帽挤最旧。
@@ -183,8 +215,10 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
     // 没带 action 的同文案重入把原按钮抹成 undefined；`sticky ?? false` 重计时会把 sticky 常驻
     // 变成 6 秒自退。三条承诺（钮在、驻留在、级别在）⛔ 被一句路过重入推翻。
     if (options.action !== undefined) dup.action = options.action;
-    const effSticky = options.sticky ?? (dup.timer === null);
-    dup.timer = effSticky ? null : setTimeout(() => dismissNotice(dup.id), timeoutMs);
+    if (options.sticky !== undefined) dup.timeoutMs = options.sticky ? null : timeoutMs;
+    dup.timer = null;
+    dup.remainingMs = dup.timeoutMs ?? 0;
+    if (dup.timeoutMs !== null) armTimer(dup);
     rebuild();
     notify();
     return { id: dup.id, dismiss: () => dismissNotice(dup.id), closed: dup.closed };
@@ -195,10 +229,14 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
   const id = ++seq;
   const entry: Entry = {
     id, text, severity, action: options.action, closed,
-    timer: sticky ? null : setTimeout(() => dismissNotice(id), timeoutMs),
+    timeoutMs: sticky ? null : timeoutMs,
+    remainingMs: timeoutMs,
+    dueAt: 0,
+    timer: null,
     resolveClosed,
   };
   entries.push(entry);
+  if (entry.timeoutMs !== null) armTimer(entry);
   recordHistory(text, severity, id);   // B7a：新颗入账（历史面——visible 队列之外的那本账；同步队列 id——seq 只涨一次）
   // 审查 P3：挤帽⛔ 不分 sticky——批次⑩接的「失败→重试」action 臂全靠 sticky 保住按钮，
   // 瞬时连发 5+ 条普通 toast 就把重试入口无声挤走。优先挤最旧的非 sticky（timer!==null）；

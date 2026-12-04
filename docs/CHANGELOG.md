@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tk] — 2026-12-03
+
+- **提示自动退的悬停/焦点暂停**：toast 6000ms 自退是道硬时限：用户刚把鼠标移上去读长句、或键盘 Tab 到动作钮/关闭钮，句子就在眼前消失，焦点也跟着掉到 body（WCAG 2.2.1 时间可调）。修：noticeService 增加 hold/release——hold 清表并扣掉已流逝时长，release 从剩余续跑（⛔ 重给满一轮）；渲染层 mouseenter/focusin 暂停，mouseleave/focusout（焦点真出整颗）恢复；sticky 提示无计时，两臂均 no-op。
+
+---
+
 ## [R667tj] — 2026-12-03
 
 - **toast 键盘关闭钮**：壳级 toast 整颗 div 只挂鼠标 click 关；sticky 提示（失败重试、导出成功）不点就永远占屏，键盘用户没有关掉它的路径（动作钮只跑动作，不关提示）。修：每颗 toast 末位补原生 <button>「关闭通知」，Enter/Space 即 dismiss，click 停冒泡防一次点击走两条臂；鼠标点整颗照旧可用。

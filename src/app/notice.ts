@@ -8,6 +8,7 @@
  */
 import {
   showNotice as showNoticeSvc, dismissNotice, getActiveNotices, subscribeNotices,
+  holdNotice, releaseNotice,
   type NoticeOptions,
 } from './noticeService';
 import { t } from '../i18n';   // §2.3 第二梯队：notice ingress 的句子归这里（宿主只递数据，#143 纪律）
@@ -81,7 +82,16 @@ function sync(): void {
         'color:var(--ide-chrome-fg,#d8dee9);background:var(--ide-chrome,#12151c);' +
         'box-shadow:0 6px 24px rgba(0,0,0,.45);';
       const id = it.id;
+      const el = node;
       node.addEventListener('click', () => { dismissNotice(id); });
+      // R667tk：句子还在读/焦点还在上面时⛔ 让计时把它抽走——悬停与焦点进入都暂停，离开续跑。
+      node.addEventListener('mouseenter', () => { holdNotice(id); });
+      node.addEventListener('mouseleave', () => { releaseNotice(id); });
+      node.addEventListener('focusin', () => { holdNotice(id); });
+      node.addEventListener('focusout', (ev) => {
+        const next = (ev as FocusEvent).relatedTarget as Node | null;
+        if (!next || !el.contains(next)) releaseNotice(id);
+      });
       box.appendChild(node);
       nodes.set(it.id, node);
     }
