@@ -21,7 +21,7 @@ function scan(): { total: number; missing: number } {
 }
 
 describe('R667qo 沙盒侧栏按钮不默认 submit', () => {
-  it('12 颗 button 全带 type=button', () => {
-    expect(scan()).toEqual({ total: 12, missing: 0 });
+  it('14 颗 button（c590 拆出折叠钮）全带 type=button', () => {
+    expect(scan()).toEqual({ total: 14, missing: 0 });
   });
 });

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ve] — 2026-12-04
+
+- **沙盒侧栏/文件行五颗旧钉对账**：沙盒族定向扫出 5 红，全部是旧钉未随产品演进同步：① c573 把文件行 `aria-pressed` 假 toggle 语义摘掉、选中态改走「（已选中）」可访问名——`sandboxFileKeyboardR667gf`、`sandboxFileRowButtonR667oi`、`sandboxTreeSelectedR667lf` 仍钉旧 aria-pressed/旧 label；② c590 把子电路行拆成折叠＋定位两颗原生按钮——`sandboxSidebarKeyboardR667fg` 仍钉 `role=button`/`tabIndex=0`/手写 Enter 空格，`sandboxSidebarButtonTypeR667qo` 的按钮总数从 12 变 14。按现行真形更新五颗旧钉（不恢复已被判为假 toggle 的 aria-pressed）；定向 5 文件 8 测全过。
+
+---
+
 ## [R667vd] — 2026-12-04
 
 - **沙盒画布的 Esc 加 pane 门控**：沙盒画布把 Esc 挂在 document 上且无 pane 门控：光标在 AI 面板、设置或别的分栏时按 Esc，也会清掉画布选中、关掉沙盒菜单。现 Esc 先读既有 `paneHereRef` 探针，最后落点不在本格就整颗不碰（探针不真吃键）。新增 `sandboxEscPaneR667vd`；定向该测试 1 测、`tsc --noEmit` 全过。附：同轮扫沙盒族发现 5 颗 c590 后旧钉漂移（`sandboxFileKeyboardR667gf`、`sandboxFileRowButtonR667oi`、`sandboxTreeSelectedR667lf`、`sandboxSidebarKeyboardR667fg`、`sandboxSidebarButtonTypeR667qo`），另批对账。

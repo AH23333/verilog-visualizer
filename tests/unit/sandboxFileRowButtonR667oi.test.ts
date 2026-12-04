@@ -15,7 +15,9 @@ describe('R667oi：沙盒文件行主操作改原生按钮，改名铅笔与输�
     expect(block).not.toContain('role="button"');
     expect(block).toContain('className="sb-file-main"');
     expect(block.indexOf('</button>')).toBeLessThan(block.indexOf('className="sb-rename-btn"'));
-    expect(block).toContain('aria-pressed={selected}');
+    expect(block).toContain('（已选中）');
+    expect(block).not.toContain('aria-pressed={selected}');
+    expect(readFileSync(resolve(process.cwd(), 'src/i18n/en.ts'), 'utf8')).toContain('\'打开文件「{name}」（已选中）\'');
   });
 
   it('主按钮铺满行且有焦点环', () => {
