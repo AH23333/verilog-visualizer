@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sb] — 2026-12-03
+
+- **首页忙碌态旧钉补 openBusy**：homeBusyR667mk 只钉「新建/初始化/示例」三路，漏了后来并入的 openBusy（最近工程/打开文件夹在途）——照旧钉会强迫代码退回少一路的旧形。按现形四路并钉，并注「漏这颗＝正在开窗但读屏听不到忙」。
+
+---
+
 ## [R667sa] — 2026-12-03
 
 - **跳转链接旧钉对账（编辑区落点属性换序）**：skipLinkR667me 仍按「id … ref={editorHostRef} tabIndex」整串咬死，而现形是 data-workbench-editor + ref={editorDropRef} + role=main/aria-label + id/tabIndex。按语义拆钉：跳转链锚、落点 id、role=main 可访问名、ref 仍在、id 与 tabIndex 同标签（顺序无关）、焦点可见样式、英文词条。单文件回绿。
