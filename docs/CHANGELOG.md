@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pb] — 2026-12-03
+
+- **标题栏拖动失败不再只落 console**：TitleBar 的 startDragging 拒单分支只 console.error，代码自己的注释却写着「⛔ 吞声——ACL 拒单要说出口」；用户只会觉得标题栏拖不动。补 showNotice（warn）带 errorText 原因，en.ts 补英文键。新增 titlebarDragFailureR667pb。
+
+---
+
 ## [R667pa] — 2026-12-03
 
 - **建树 effect 的依赖边界写清**：SandboxCanvas 的建树 effect 一直被 exhaustive-deps 追着要 activeFile/settings/theme 等十余项；照单全收＝改网格/连线风格/主题都重建画布，undo/选择/缩放清空。把边界写成注释：重跑点只认 engineReady/activeFile?.id/resetNonce/历史栈主人等离散事件，其余读点走 ref 或本帧快照；加定向豁免。全局 exhaustive-deps 至此清零（602 warning 均为 no-explicit-any）。新增 sandboxBuildEffectDepsR667pa。

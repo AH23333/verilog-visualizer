@@ -10,6 +10,8 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { toMenuEntries, type CommandContext } from './commands';
 // R561：下拉自己也是 Esc 消费者（与 ContextMenu/SettingsWorkbench 同族第八颗——判据见 keyboardGuards 档头）。
 import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
+import { showNotice } from './notice';
+import { errorText } from './errorText';
 
 /** 标题栏下拉在 Esc 台账里的名字（一颗账管四族菜单：同一时刻只可能开着 `open` 那一颗）。 */
 const TB_MENU_ESC_ID = 'ide-titlebar-menu';
@@ -308,7 +310,11 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   };
   const onBarPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
     if (e.button !== 0 || !dragGap(e.target) || !hasWindowApi()) return;
-    getCurrentWindow().startDragging().catch((err: unknown) => { console.error('[TitleBar] startDragging 被拒：', err); });   // ⛔ 吞声——ACL 拒单要说出口
+    getCurrentWindow().startDragging().catch((err: unknown) => {
+      console.error('[TitleBar] startDragging 被拒：', err);
+      // ACL 拒单/窗口内管缺席时用户只会觉得「拖不动」——必须给一句可行动的回执。
+      showNotice(t('标题栏拖动失败：{msg}', { msg: errorText(err, 120) }), { severity: 'warn' });
+    });
   };
   const onBarDoubleClick = (e: React.MouseEvent<HTMLDivElement>): void => {
     if (!dragGap(e.target)) return;

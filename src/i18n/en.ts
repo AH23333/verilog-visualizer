@@ -1006,6 +1006,7 @@ export const EN: Record<string, string> = {
   '运行(R)': 'Run',
   '查看(V)': 'View',
   '关闭窗口': 'Close window',
+'标题栏拖动失败：{msg}': 'Could not drag the window: {msg}',
   '资源管理器': 'Explorer',
   '切换主题': 'Toggle theme',
   '颜色主题…': 'Color Theme…',
