@@ -282,7 +282,7 @@ export default function CanvasToolbar({
                 title={it.title}
                 className="canvas-export-item"
                 style={{
-                  display: 'block', width: '100%', textAlign: 'left', padding: '5px 10px',
+                  display: 'block', width: '100%', textAlign: 'left', padding: '5px 10px', minHeight: 24,
                   border: 'none', borderRadius: 'var(--radius-sm)', cursor: 'pointer',
                   color: 'var(--text)', fontSize: 'var(--fs-sm)',
                   whiteSpace: 'nowrap',
