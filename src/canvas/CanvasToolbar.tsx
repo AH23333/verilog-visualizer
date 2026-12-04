@@ -173,7 +173,7 @@ export default function CanvasToolbar({
           display: 'inline-flex', alignItems: 'center', gap: 4,
           padding: '4px 8px', border: '1px solid var(--accent)',
           borderRadius: 'var(--radius-sm)', cursor: simPaused ? 'pointer' : 'not-allowed',
-          background: simPaused ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
+          background: simPaused ? 'var(--vscode-button-background, #4f46e5)' : 'transparent',
           color: simPaused ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)',
           fontSize: 'var(--fs-xs)', fontWeight: 600,
           opacity: simPaused ? 1 : 0.4,
@@ -210,7 +210,7 @@ export default function CanvasToolbar({
           display: 'inline-flex', alignItems: 'center', gap: 5,
           padding: '4px 8px', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 600,
-          background: waveOpen ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
+          background: waveOpen ? 'var(--vscode-button-background, #4f46e5)' : 'transparent',
           color: waveOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
         }}
       ><AudioWaveform aria-hidden="true" size={13} /> {t('波形')}</button>
@@ -224,7 +224,7 @@ export default function CanvasToolbar({
           display: 'inline-flex', alignItems: 'center', gap: 5,
           padding: '4px 8px', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 600,
-          background: inputsOpen ? 'var(--vscode-button-background, var(--accent))' : 'transparent',
+          background: inputsOpen ? 'var(--vscode-button-background, #4f46e5)' : 'transparent',
           color: inputsOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
         }}
       ><SlidersHorizontal aria-hidden="true" size={13} /> {t('输入')}</button>
@@ -297,3 +297,4 @@ export default function CanvasToolbar({
     </div>
   );
 }
+
