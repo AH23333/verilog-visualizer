@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vh] — 2026-12-04
+
+- **画布导出菜单的 Esc 接入台账**：画布工具条的导出下拉在 window 冒泡只判 `Escape`：命令面板/快速输入等后开浮层在上时，一颗 Esc 会连坐把导出菜单关掉，还把焦点抢回导出钮并继续冒泡。现以 `exportEscId` 报到；键处理器先过 `escBelongsTo`，不在最顶时整颗不碰，命中才 `preventDefault`＋`stopPropagation`、收菜单并还焦；关菜单销账。同步 `r500ExportPolish` 旧钉；新增 `canvasExportEscLedgerR667vh`。定向导出菜单/工具条 5 文件 15 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vg] — 2026-12-04
 
 - **全量首扫三族旧钉对账（toast/stale/statusBar）**：c600 全量 821 文件首扫 4 红：一颗是产品脆弱（c600 已修），余 3 族全是旧钉未随实现搬家：① `exportOutcome` 仍钉 noticeService 旧 `timer: sticky ? null : setTimeout(...)`——服务层已改 `timeoutMs: null`＋`armTimer`；② `staleReplyGuards` 仍钉一行式 `if (live && g === seq) { ... }`——现行是 `alive` 多行块；③ `statusBar` 仍钉 `addEventListener(

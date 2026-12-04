@@ -2,9 +2,10 @@
 // 组成：运行/暂停合并按钮、单步、速度滑条、波形开关、输入面板开关、
 // 「复制到沙盒」、「导出」下拉（SVG / 电路 JSON / 网表，落盘走 host.saveExportFile）。
 // 样式照旧全部走 CSS 变量（与旧 TabBar leftSlot 同一套令牌）。
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';
 import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
 import { Play, Pause, StepForward, AudioWaveform, SlidersHorizontal, Copy, Download, ChevronDown, RefreshCw } from 'lucide-react';
 
@@ -39,6 +40,7 @@ export default function CanvasToolbar({
   const exportBoxRef = useRef<HTMLDivElement>(null);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
+  const exportEscId = useId();
   // R667fx（真窗抓到的裁切）：菜单原来挂在工具条盒里，工具条 overflowY:hidden 只为窄窗横滚；
   //  结果是下拉只剩第一项可见（DOM 三项都在、键盘也走得到，肉眼却被工具栏裁掉）。改挂 body 的
   //  fixed 浮层——横滚/缩放时按按钮实测矩形重新落位，不靠 overflow 放行。
@@ -49,20 +51,28 @@ export default function CanvasToolbar({
   // 点外部收起导出下拉；Esc 同收（R500，44 号档 P2-13——旧形只有点外部一条收路）
   useEffect(() => {
     if (!exportOpen) return;
+    // R667vh：导出菜单也进全场 Esc 台账——旧形 window 冒泡只判键：命令面板/快速输入后开时，
+    // 一颗 Esc 会连坐把导出菜单关掉（还把焦点抢回导出钮）。
+    claimEsc(exportEscId);
     const onDown = (e: MouseEvent) => {
       const node = e.target as Node;
       if (!exportBoxRef.current?.contains(node) && !exportMenuRef.current?.contains(node)) setExportOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setExportOpen(false); exportButtonRef.current?.focus(); }
+      if (e.key !== 'Escape' || !escBelongsTo(exportEscId)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setExportOpen(false);
+      exportButtonRef.current?.focus();
     };
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
     return () => {
+      releaseEsc(exportEscId);
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [exportOpen]);
+  }, [exportOpen, exportEscId]);
 
   useEffect(() => {
     if (!exportOpen) { setExportPos(null); return; }
