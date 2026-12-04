@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qr] — 2026-12-03
+
+- **画布应用按钮不默认 submit**：表单语义缺陷：CanvasApp 9 颗 button 有 6 颗未写 type（空态新建/打开、转到文件、错误重试等），默认 submit。统一补 type=button，空态与错误恢复动作不变。新增 canvasAppButtonTypeR667qr.test.ts：AST 核对 9/9。
+
+---
+
 ## [R667qq] — 2026-12-03
 
 - **存储器端口弹窗按钮不默认 submit**：表单语义缺陷：MemPortsModal 7 颗 button（取消、确定、端口增减等）全未写 type，默认 submit；弹窗一旦被包进表单会误提交。统一补 type=button，端口编辑与校验行为不变。新增 memPortsButtonTypeR667qq.test.ts：AST 核对 7/7。

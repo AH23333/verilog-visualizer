@@ -667,13 +667,13 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           className="absolute left-2 z-20 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[var(--fs-md)] select-none"
           style={{ top: 56, background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
         >
-          <button
+          <button type="button"
             onClick={() => setViewPath([])}
             className="border-0 cursor-pointer p-0.5 rounded hover:opacity-80"
             style={{ background: 'transparent', color: 'var(--accent)', display: 'inline-flex' }}
             title={t('返回顶层模块')}
           ><ArrowLeft aria-hidden="true" size={14} /></button>
-          <button
+          <button type="button"
             onClick={() => setViewPath([])}
             className="border-0 cursor-pointer px-1 py-0.5 rounded hover:opacity-80"
             style={{ background: 'transparent', color: 'var(--text)', fontSize: 'var(--fs-md)', fontWeight: 600 }}
@@ -683,7 +683,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           {viewPath.map((seg, i) => (
             <span key={i} className="flex items-center gap-1">
               <span style={{ color: 'var(--text-muted)' }}>›</span>
-              <button
+              <button type="button"
                 onClick={() => setViewPath(viewPath.slice(0, i + 1))}
                 className="border-0 cursor-pointer px-1 py-0.5 rounded hover:opacity-80"
                 style={{
@@ -724,7 +724,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           R466（用户验收①）：**壳内面板再摘一层**（embedded）——工作台里 AI 走壳 AI 面板
           （活动栏/「查看」菜单/命令面板三路），画布格上不再漂浮球；独立画布页照旧。 */}
       {isDesktopShell() && !embedded && !chatOpen && (
-        <button
+        <button type="button"
           onClick={() => setChatOpen(true)}
           data-testid="agent-entry"   // 活闸按这颗认元素（R200 束11：原来 `r164` 的 marker 写的是 `button[title="AI 助手"]`，束10 改文案时整条臂炸在 boot 的 30 s 超时上＝锚点⛔ 吃上屏文案）
           title={t('助手')}   // R200／#115：⛔ 再叫"AI 助手"——这颗按钮打开的面板里念的是真后端名（`status.agent`）
@@ -798,12 +798,12 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           fontSize: 'var(--fs-sm)', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
         }}>
           <span>{t('检测到 {count} 个旧版本地文件（存于浏览器 localStorage）。迁移后它们会成为工作区里的真文件（.v / .djs）。', { count: legacyItems.length })}</span>
-          <button onClick={handleMigrateLegacy} style={{
+          <button type="button" onClick={handleMigrateLegacy} style={{
             padding: '4px 12px', border: 'none', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
             background: 'var(--vscode-button-background, var(--accent))',
             color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600, fontSize: 'var(--fs-sm)',
           }}>{t('迁移到工作区')}</button>
-          <button onClick={() => { dismissLegacyMigration(); setLegacyItems([]); }} style={{
+          <button type="button" onClick={() => { dismissLegacyMigration(); setLegacyItems([]); }} style={{
             padding: '4px 10px', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
             background: 'var(--vscode-button-secondaryBackground, transparent)',
             color: 'var(--vscode-button-secondaryForeground, var(--text-secondary))', fontSize: 'var(--fs-sm)',
