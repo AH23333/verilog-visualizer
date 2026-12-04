@@ -256,6 +256,11 @@ export function AgentConnectionConfig({
           opacity: 0.6;
           cursor: default;
         }
+        [data-workbench-ai-connection-config] input[aria-disabled='true'],
+        [data-workbench-ai-connection-config] select[aria-disabled='true'] {
+          opacity: 0.7;
+          cursor: default;
+        }
       `}</style>
 
       <div style={fieldStyle}>
@@ -264,9 +269,9 @@ export function AgentConnectionConfig({
           id={`${id}-provider`}
           data-workbench-ai-connection-provider=""
           value={draft.providerId}
-          disabled={controlsDisabled}
+          aria-disabled={controlsDisabled || undefined}
           title={t('选择常见供应商会自动填入接口地址和候选模型；选「自定义端点…」可填写任意 OpenAI 兼容地址。下方字段仍可手动修改。')}
-          onChange={(event) => chooseProvider(event.target.value)}
+          onChange={(event) => { if (!controlsDisabled) chooseProvider(event.target.value); }}
           style={controlStyle}
         >
           {!providers.some((item) => item.id === '') && <option value="">{t('（未选择——请在下方手动填写）')}</option>}
@@ -289,10 +294,11 @@ export function AgentConnectionConfig({
             autoCorrect="off"
             spellCheck={false}
             value={draft.baseUrl}
-            disabled={controlsDisabled}
+            readOnly={controlsDisabled}
+            aria-disabled={controlsDisabled || undefined}
             placeholder={t('https://api.example.com/v1')}
             title={t('OpenAI 兼容接口地址，可填写本地服务；自定义模式必填。')}
-            onChange={(event) => updateDraft({ ...draft, baseUrl: event.target.value })}
+            onChange={(event) => { if (!controlsDisabled) updateDraft({ ...draft, baseUrl: event.target.value }); }}
             style={controlStyle}
           />
         </div>
@@ -304,14 +310,15 @@ export function AgentConnectionConfig({
           id={`${id}-model`}
           data-workbench-ai-connection-model=""
           value={draft.model}
-          disabled={controlsDisabled}
+          readOnly={controlsDisabled}
+          aria-disabled={controlsDisabled || undefined}
           list={`${id}-models`}
           autoComplete="off"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
           placeholder={t('模型名（留空＝默认）')}
-          onChange={(event) => updateDraft({ ...draft, model: event.target.value })}
+          onChange={(event) => { if (!controlsDisabled) updateDraft({ ...draft, model: event.target.value }); }}
           style={controlStyle}
         />
         <datalist id={`${id}-models`} data-workbench-ai-connection-models="">
@@ -326,7 +333,8 @@ export function AgentConnectionConfig({
           data-workbench-ai-connection-apikey=""
           type="password"
           value={draft.apiKey ?? ''}
-          disabled={controlsDisabled}
+          readOnly={controlsDisabled}
+          aria-disabled={controlsDisabled || undefined}
           autoComplete="new-password"
           autoCapitalize="none"
           autoCorrect="off"
@@ -335,15 +343,15 @@ export function AgentConnectionConfig({
             ? t('已设 · 留空不改')
             : t('sk-…（保存到系统安全凭据，不写入工程）')}
           title={t('所选服务的 API 密钥——仅保存到系统安全凭据存储，不写入工程、日志或状态。')}
-          onChange={(event) => updateDraft({ ...draft, apiKey: event.target.value })}
+          onChange={(event) => { if (!controlsDisabled) updateDraft({ ...draft, apiKey: event.target.value }); }}
           style={controlStyle}
         />
         {(apiKeyPresent || Boolean(draft.apiKey)) && (
           <button
             type="button"
             data-workbench-ai-connection-apikey-clear=""
-            disabled={controlsDisabled || draft.apiKey === ''}
-            onClick={() => updateDraft({ ...draft, apiKey: '' })}
+            aria-disabled={controlsDisabled || draft.apiKey === '' || undefined}
+            onClick={() => { if (!controlsDisabled && draft.apiKey !== '') updateDraft({ ...draft, apiKey: '' }); }}
             style={buttonStyle}
           >
             {t('清除')}
