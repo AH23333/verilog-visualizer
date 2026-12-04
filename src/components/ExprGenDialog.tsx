@@ -86,7 +86,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             </span>
           </div>
           <div className="flex items-center gap-2" data-expr-gate-row>
-            <label className="flex items-center gap-1.5" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <label className="flex items-center gap-1.5" style={{ minHeight: 24, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', cursor: 'pointer' }}>
               <input type="checkbox" checked={gateMode} data-expr-gatemode onChange={(e) => setGateMode(e.target.checked)} />
               {t('直接存为部件')}
             </label>
@@ -97,7 +97,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
           </div>
           {/* R343：「生成后开波形监视」——存部件模式下禁用（部件实例内部网络不在画布上） */}
           <div className="flex items-center gap-2" data-expr-watch-row>
-            <label className="flex items-center gap-1.5" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', cursor: gateMode ? 'not-allowed' : 'pointer', opacity: gateMode ? 0.5 : 1 }}>
+            <label className="flex items-center gap-1.5" style={{ minHeight: 24, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', cursor: gateMode ? 'not-allowed' : 'pointer', opacity: gateMode ? 0.5 : 1 }}>
               <input type="checkbox" checked={watch} data-expr-watch aria-disabled={gateMode || undefined} onChange={(e) => { if (!gateMode) setWatch(e.target.checked); }} />
               {t('生成后开波形监视')}
             </label>
@@ -110,7 +110,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
               <button type="button" key={ex} onClick={() => setExpr(ex)} data-expr-example={ex}
                 className="cursor-pointer"
                 style={{
-                  fontSize: 'var(--fs-xs)', padding: '2px 8px', borderRadius: 999,
+                  fontSize: 'var(--fs-xs)', minHeight: 24, padding: '0 8px', borderRadius: 999,
                   border: '1px solid var(--border)', background: 'transparent',
                   color: 'var(--text-secondary)', fontFamily: 'var(--font-mono, Consolas, monospace)',
                 }}>{ex}</button>
