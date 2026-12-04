@@ -505,7 +505,7 @@ function agentAdapterFor(stop: AgentStopController): ChatModelAdapter {
 function ContextToggle() {
   const [on, setOn] = useState<boolean>(() => isContextInjectEnabled());
   return (
-    <button
+    <button type="button"
       data-workbench-ai-context-toggle
       aria-pressed={on}
       onClick={() => { const v = !isContextInjectEnabled(); setContextInjectEnabled(v); setOn(v); }}
@@ -766,7 +766,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           <span role="alert" style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
             {t('模型不可达：{msg}', { msg: modelErr })}
           </span>
-          <button
+          <button type="button"
             data-workbench-ai-model-revert
             onClick={() => void revertModel()}
             title={t('清空模型设置＝使用内置默认模型')}
@@ -2088,7 +2088,7 @@ export default function AIPanel() {
             R579（真窗量底部钮）：原文案「打开空白画布（AI 助手在线）」把一句**没有状态来源的断言**
             焊在钮上——agent 没连上（后端没找到／API 没配）时它照样念「在线」＝屏幕说谎。
             修法＝钮只说它确定的事（去画布），通道含义挪进 title（⛔ 猜状态、⛔ 第二份连接读数）。 */}
-        <button className="ide-aux-btn" data-workbench-open-canvas
+        <button type="button" className="ide-aux-btn" data-workbench-open-canvas
           style={{ padding: 'var(--ai-aux-pad, 7px 12px)', marginTop: 'var(--ai-aux-mt, 12px)' }}
           title={t('画布上的对话与本面板共用同一个 AI 服务')}
           onClick={() => requestIdeOpen({ kind: 'canvas', src: null })}>
