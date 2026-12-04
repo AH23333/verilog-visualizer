@@ -761,8 +761,8 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
       )}
       {/* 模型族错误的出路钮：错误原句在流里，这里给「怎么爬出来」的一键。 */}
       {modelErr && agent?.backend === 'opencode' && (
-        <div data-workbench-ai-model-error role="alert" style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
+        <div data-workbench-ai-model-error style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <span role="alert" style={{ flex: '1 1 auto', minWidth: 0, color: 'var(--ide-error)', overflowWrap: 'anywhere' }}>
             {t('模型不可达：{msg}', { msg: modelErr })}
           </span>
           <button
