@@ -1488,7 +1488,7 @@ function SourcePanel(props: IDockviewPanelProps) {
             旧形对 notes.md 也摆绿▶＝点了必败的假动作（用户截图点名）。DOM 首位纪律不变：
             可编译域打开时这颗仍是 .vv-source-act 首匹配（活闸 r164/r370/p92 锚安全）。 */}
         {(isVerilogPath(path) || isSandboxPath(path)) && (
-        <button className="vv-source-act vv-source-run" data-workbench-source-run
+        <button type="button" className="vv-source-act vv-source-run" data-workbench-source-run
           title={t('编译并查看电路')} aria-label={t('编译并查看电路')} onClick={async () => {
             if (await saveDirtyNow()) {
               // 用户反馈⑤（2026-11-16）：编译输出进底面板 Output tab（编译直播通道）——
@@ -1504,7 +1504,7 @@ function SourcePanel(props: IDockviewPanelProps) {
             可绑域（.v/.sv/.vh＋.djs 沙盒档）才长；走 bindingMenu openBindingPicker 同一颗两级弹窗；
             表改动→宿主 fsChanged 推送→壳 300ms 防抖 reload＝树刷新主人（onChanged 本格无树缓存可失效）。 */}
         {(isVerilogPath(path) || isSandboxPath(path)) && (
-          <button className="vv-source-act vv-source-bindings" data-workbench-source-bindings
+          <button type="button" className="vv-source-act vv-source-bindings" data-workbench-source-bindings
             title={t('查看部件绑定')} aria-label={t('查看部件绑定')}
             onClick={() => {
               void openBindingPicker(path, {
@@ -1518,7 +1518,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         )}
         {/* B68：差异钮（脏或 diff 开着才画——干净时 buffer≡磁盘，差异视图没东西可看〔⛔ 空脸装饰〕）。 */}
         {(isDirtyNow || diffOpen) && (
-          <button className="vv-source-act" data-workbench-source-diff title={diffOpen ? t('返回编辑') : t('查看与磁盘差异')}
+          <button type="button" className="vv-source-act" data-workbench-source-diff title={diffOpen ? t('返回编辑') : t('查看与磁盘差异')}
             aria-label={diffOpen ? t('返回编辑') : t('查看与磁盘差异')} aria-pressed={diffOpen}
             onClick={toggleDiff}>
             <span className="codicon codicon-diff" aria-hidden="true" />
@@ -3463,30 +3463,30 @@ export default function IdeShell() {
             B11：zen 时⛔ 渲染（⛔ 改 sideOpen 那套 state——退出 Zen 用户布局态要原样回来）。 */}
         {!zen && (
         <nav className="ide-activitybar" data-workbench-activitybar aria-label={t('活动栏')}>
-          <button className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
+          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
             title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideOpen && sideView === 'explorer'}
             aria-controls={sideOpen && sideView === 'explorer' ? 'vv-sidebar' : undefined}
             aria-current={sideOpen && sideView === 'explorer' ? 'true' : undefined}
             onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" aria-hidden="true" /></button>
           {/* 批次 C1：搜索视图真按钮（VS Code 同位同形）——点同一颗收起侧栏；search.focus〔Ctrl+Shift+F〕走 openSearchView（开＋聚焦）。 */}
-          <button className={'ide-ab-btn' + (sideOpen && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
+          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
             title={t('搜索')} aria-label={t('搜索')} aria-expanded={sideOpen && sideView === 'search'}
             aria-controls={sideOpen && sideView === 'search' ? 'vv-sidebar' : undefined}
             aria-current={sideOpen && sideView === 'search' ? 'true' : undefined}
             onClick={toggleSearchView}><span className="codicon codicon-search" aria-hidden="true" /></button>
           {/* R455／报障单④⑤：编译源码／沙盒文档／大纲三颗独立视图钮（VS Code 活动栏同形——
               一档一满幅，退役"四节堆叠一屏挤"）。 */}
-          <button className={'ide-ab-btn' + (sideOpen && sideView === 'src' ? ' ide-ab-active' : '')} data-workbench-toggle-srcview
+          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'src' ? ' ide-ab-active' : '')} data-workbench-toggle-srcview
             title={t('编译源码')} aria-label={t('编译源码')} aria-expanded={sideOpen && sideView === 'src'}
             aria-controls={sideOpen && sideView === 'src' ? 'vv-sidebar' : undefined}
             aria-current={sideOpen && sideView === 'src' ? 'true' : undefined}
             onClick={() => toggleSideView('src')}><span className="codicon codicon-file-code" aria-hidden="true" /></button>
-          <button className={'ide-ab-btn' + (sideOpen && sideView === 'doc' ? ' ide-ab-active' : '')} data-workbench-toggle-docview
+          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'doc' ? ' ide-ab-active' : '')} data-workbench-toggle-docview
             title={t('沙盒文档')} aria-label={t('沙盒文档')} aria-expanded={sideOpen && sideView === 'doc'}
             aria-controls={sideOpen && sideView === 'doc' ? 'vv-sidebar' : undefined}
             aria-current={sideOpen && sideView === 'doc' ? 'true' : undefined}
             onClick={() => toggleSideView('doc')}><span className="codicon codicon-circuit-board" aria-hidden="true" /></button>
-          <button className={'ide-ab-btn' + (sideOpen && sideView === 'outline' ? ' ide-ab-active' : '')} data-workbench-toggle-outlineview
+          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'outline' ? ' ide-ab-active' : '')} data-workbench-toggle-outlineview
             title={t('大纲')} aria-label={t('大纲')} aria-expanded={sideOpen && sideView === 'outline'}
             aria-controls={sideOpen && sideView === 'outline' ? 'vv-sidebar' : undefined}
             aria-current={sideOpen && sideView === 'outline' ? 'true' : undefined}
@@ -3494,22 +3494,22 @@ export default function IdeShell() {
                `.codicon-symbol-outline:before`）⇒ 这颗钮从 R455 起一直渲染成空槽＝用户报「大纲
                完全看不到图标」的正主。换名册里真有的 codicon-list-tree（大纲树同款形）。 */
             onClick={() => toggleSideView('outline')}><span className="codicon codicon-list-tree" aria-hidden="true" /></button>
-          <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
+          <button type="button" className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
             title={t('AI 面板')} aria-label={t('AI 面板')} aria-expanded={auxOpen}
             aria-controls={auxOpen ? 'vv-ai-panel' : undefined}
             onClick={toggleAux}><span className="codicon codicon-hubot" aria-hidden="true" /></button>
           {/* R382：底面板 toggle（codicon-layout-panel＝@vscode/codicons 真名——活动栏四路开关之一）。 */}
-          <button className={'ide-ab-btn' + (panelOpen ? ' ide-ab-active' : '')} data-workbench-toggle-panel
+          <button type="button" className={'ide-ab-btn' + (panelOpen ? ' ide-ab-active' : '')} data-workbench-toggle-panel
             title={t('面板')} aria-label={t('面板')} aria-expanded={panelOpen}
             aria-controls={panelOpen ? 'vv-bottom-panel' : undefined}
             onClick={() => setPanelOpen((v) => !v)}><span className="codicon codicon-layout-panel" aria-hidden="true" /></button>
           <div className="ide-ab-spacer" />
-          <button className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} aria-label={t('切换主题')} onClick={toggleTheme}>
+          <button type="button" className="ide-ab-btn" data-ide-toggle-theme title={t('切换主题')} aria-label={t('切换主题')} onClick={toggleTheme}>
             <span className="codicon codicon-color-mode" aria-hidden="true" />
           </button>
           {/* B8c：齿轮「管理」菜单（VS Code 活动栏 Manage 形——设置/命令面板/转到文件三颗真项，
               ⛔ 直连设置的单动作钮）；菜单皮复用 ContextMenu（坐标/夹紧/Esc/外点关都在那颗）。 */}
-          <button className={'ide-ab-btn' + (gearMenu ? ' ide-ab-active' : '')} data-workbench-open-gear
+          <button type="button" className={'ide-ab-btn' + (gearMenu ? ' ide-ab-active' : '')} data-workbench-open-gear
             title={t('管理')} aria-label={t('管理')} aria-haspopup="menu" aria-expanded={!!gearMenu}
             aria-controls={gearMenu ? 'vv-menu-ide-gear-menu' : undefined}
             onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setGearMenu(gearMenu ? null : { x: r.left, y: r.top }); }}>

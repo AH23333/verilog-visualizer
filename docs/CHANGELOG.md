@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qm] — 2026-12-03
+
+- **工作台壳按钮不默认 submit**：表单语义缺陷：IdeShell 20 颗 button 有 12 颗未写 type（文件冲突条三颗回退/保存/刷新、编辑器空态四颗、设置/面板/侧栏等动作），默认 submit。统一补 type=button，冲突条与空态入口行为不变。新增 ideShellButtonTypeR667qm.test.ts：AST 核对 20/20。
+
+---
+
 ## [R667ql] — 2026-12-03
 
 - **差异审阅卡按钮不默认 submit**：表单语义缺陷：DiffReviewCard 4 颗 button（丢弃第 n 块、丢弃新文件、全部丢弃、展开明细）均未写 type，默认 submit。补 type=button；审阅卡的三条丢弃路径与展开 aria-expanded/aria-controls 均未动。新增 diffReviewButtonTypeR667ql.test.ts：AST 核对 4/4。
