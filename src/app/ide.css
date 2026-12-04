@@ -956,9 +956,25 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   line-height: 19px;
 }
 .vv-bp-row:hover { background: var(--ide-list-hover); }
+/* 行主操作是原生 button（R667oh）：整行文字区可点，复制钮是同 li 里的兄弟，
+   ⛔ 再让 li 扮 button 把复制钮包进 role=button。 */
+.vv-bp-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.vv-bp-row-main:disabled { cursor: default; }
 /* R667j：焦点落点要看得见——状态栏点开面板后程序化 focus 常被浏览器判成鼠标模态，
    :focus-visible 不一定亮；行/组头统一用 :focus 上主题描边＋底色。 */
-.vv-bp-row:focus { outline: 1px solid var(--ide-accent); outline-offset: -1px; background: var(--ide-list-hover); }
+.vv-bp-row:focus, .vv-bp-row:focus-within { outline: 1px solid var(--ide-accent); outline-offset: -1px; background: var(--ide-list-hover); }
 .vv-bp-row .codicon { font-size: 14px; flex: none; }
 .vv-bp-row .codicon-error { color: var(--ide-error); }
 .vv-bp-row .codicon-warning { color: var(--ide-warning); }

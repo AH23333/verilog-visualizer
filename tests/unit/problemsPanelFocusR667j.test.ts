@@ -68,7 +68,7 @@ describe('R667j ③：焦点落点有皮', () => {
   const css = read('src/app/ide.css');
 
   it('问题行与组头都吃 :focus 主题描边（程序化 focus 在鼠标模态下也要亮）', () => {
-    expect(css).toContain('.vv-bp-row:focus { outline: 1px solid var(--ide-accent);');
+    expect(css).toContain('.vv-bp-row:focus, .vv-bp-row:focus-within { outline: 1px solid var(--ide-accent);');
     expect(css).toContain('.vv-bp-group-head:focus { outline: 1px solid var(--ide-accent);');
   });
 });

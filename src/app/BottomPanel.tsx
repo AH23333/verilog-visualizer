@@ -449,19 +449,19 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                     {!collapsed && (
                       <ol className="vv-bp-group-rows" id={`vv-bp-group-${gi}`}>
                         {g.rows.map((r, i) => (
-                          <li key={i} className="vv-bp-row" data-workbench-panel-row
-                            {...(r.source === 'config' ? { 'data-workbench-panel-row-config': '' } : {})}
-                            {...(r.source === 'bind' ? { 'data-workbench-panel-row-bind': '' } : {})}
-                            role="button" tabIndex={0}
-                            aria-disabled={r.line === null && r.source !== 'bind'}
-                            title={r.line === null && r.source !== 'bind' ? t('这颗没带行号——不可跳。') : r.line === null ? t('单击打开这份文件') : t('单击预览 · 双击打开 · Enter 同单击')}
-                            style={{ cursor: r.line === null && r.source !== 'bind' ? 'default' : 'pointer' }}
-                            onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path, preview: true }); }}
-                            onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path }); }}
-                            onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && (r.line !== null || r.source === 'bind')) { e.preventDefault(); if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else requestIdeOpen({ kind: 'src', path: r.path, preview: true }); } }}>
-                            <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />
-                            <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
-                            <span className="vv-bp-msg">{r.message}</span>
+                          <li key={i} className="vv-bp-row">
+                            <button type="button" className="vv-bp-row-main" data-workbench-panel-row
+                              {...(r.source === 'config' ? { 'data-workbench-panel-row-config': '' } : {})}
+                              {...(r.source === 'bind' ? { 'data-workbench-panel-row-bind': '' } : {})}
+                              disabled={r.line === null && r.source !== 'bind'}
+                              title={r.line === null && r.source !== 'bind' ? t('这颗没带行号——不可跳。') : r.line === null ? t('单击打开这份文件') : t('单击预览 · 双击打开 · Enter 同单击')}
+                              style={{ cursor: r.line === null && r.source !== 'bind' ? 'default' : 'pointer' }}
+                              onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path, preview: true }); }}
+                              onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path }); }}>
+                              <span className={'codicon ' + (r.severity === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />
+                              <span className="vv-bp-file">{r.line === null ? '' : `${r.line}`}</span>
+                              <span className="vv-bp-msg">{r.message}</span>
+                            </button>
                             {/* B40：行复制（VS Code Problems「Copy」的 hover 面——B30 复制钮同形；
                                 止冒泡＝行点击跳源码不被抢〔⛔ 复制变跳行〕；失败照实说⛔ 装成功）。 */}
                             <button type="button" className="vv-bp-row-copy" data-workbench-problem-copy

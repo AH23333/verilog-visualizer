@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667oh] — 2026-12-03
+
+- **问题行主操作改原生按钮，复制钮不再嵌进 role=button**：问题面板每行 li 扮 role=button，行内又嵌「复制这条问题」button，读屏与键盘会在同一点撞出两层按钮。li 改为纯容器，行文字区改成原生 button.vv-bp-row-main（数据锚随迁，Enter/Space 走浏览器默认），复制钮保持兄弟；焦点环补 :focus-within。同步 problemsPanelFocusR667j 的 CSS 期望。新增 problemRowButtonR667oh。
+
+---
+
 ## [R667og] — 2026-12-03
 
 - **空文档引导条的活区只包正文，知道了钮同级**：沙盒文档空画布的「先放输入输出」引导条把 role=status 挂在含「知道了」按钮的容器上。status 收窄到提示文本 span，按钮保持同级。新增 docEmptyGuideLiveR667og。
