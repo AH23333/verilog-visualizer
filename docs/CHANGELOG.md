@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R768] — 2026-12-05
+
+- **画布临时会话记录进入 live region**：画布右下角 `ChatPanel` 的消息流容器只挂 `data-vv-chat-review-epoch`，无 `role`/`aria-live`；AI 回复、工具卡与审批结果都是异步追加，读屏在消息区外时完全听不到。补 `role="log" aria-live="polite" aria-relevant="additions text"`，与工作台 `AIPanel` 的 `ThreadPrimitive.Viewport` 同款。新增 `chatLogLiveR768` 1 测；画布聊天族 12 册 49 过；`tsc --noEmit` 0。
+
+---
+
 ## [R767] — 2026-12-05
 
 - **画布空面/编译/失败标题进入 live region**：没有电路时画布中央那张大标题在「正在编译…（暂显上一份电路）」/「编译失败」/「还没有电路」之间切换；原是无 `role` 的死 `<div>`，编译起停与失败落定对读屏静默。补 `role="status" aria-live="polite"`。新增 `canvasPhaseLiveR767` 1 测；画布族 45 册 108 过；`tsc --noEmit` 0。

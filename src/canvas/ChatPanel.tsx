@@ -436,6 +436,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       <div
         ref={scrollRef}
         data-vv-chat-review-epoch={reviewEpoch}
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
         onScroll={() => {
           const el = scrollRef.current;
           if (el) setFollowing(el.scrollHeight - el.scrollTop - el.clientHeight < 48);
