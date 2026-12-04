@@ -20,7 +20,7 @@
  *  · 「采纳」**不是一个动作**（改动已在盘上）——默认即保留；本卡只提供「丢弃」面；
  *  · 撤销丢弃不在本批（保险＝`writeText` 的快照网＋`del` 腿的回收站）。
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errorText } from './errorText';
 import { reviewIo, type ReviewIo } from './reviewIo';
@@ -57,7 +57,7 @@ function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: Review
         </span>
         {discarded
           ? <span data-vv-review-discarded style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已丢弃')}</span>
-          : <button type="button" data-vv-review-discard={hunk.index} disabled={busy} onClick={onDiscard} aria-label={t('丢弃这块（第 {n} 块）', { n: hunk.index + 1 })} title={t('把这块改回原样（其余块不动）')} style={hunkBtnStyle}>
+          : <button type="button" data-vv-review-discard={hunk.index} aria-disabled={busy || undefined} onClick={() => { if (!busy) onDiscard(); }} aria-label={t('丢弃这块（第 {n} 块）', { n: hunk.index + 1 })} title={t('把这块改回原样（其余块不动）')} style={{ ...hunkBtnStyle, opacity: busy ? 0.55 : 1, cursor: busy ? 'default' : 'pointer' }}>
               <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('丢弃这块')}
             </button>}
@@ -88,6 +88,27 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
   const [note, setNote] = useState('');
   // 明细行折页（R391 的 diffExpanded 精神继承——操作面（丢弃钮）不被埋，默认折的是明细行）
   const [expanded, setExpanded] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const restoreRef = useRef<number | 'all' | 'file' | null>(null);
+  // R695：丢弃成功＝那颗钮随「已丢弃」卸载；失败＝钮还在。收尾按原钮→同卡可用钮→展开钮回焦。
+  useEffect(() => {
+    if (busy || restoreRef.current === null) return;
+    const token = restoreRef.current;
+    restoreRef.current = null;
+    const raf = requestAnimationFrame(() => {
+      const root = rootRef.current;
+      if (!root) return;
+      const exact = typeof token === 'number'
+        ? root.querySelector<HTMLButtonElement>(`[data-vv-review-discard="${token}"]`)
+        : token === 'all'
+          ? root.querySelector<HTMLButtonElement>('[data-vv-review-discard-all]')
+          : root.querySelector<HTMLButtonElement>('[data-vv-review-discard-file]');
+      const usable = exact && !exact.disabled && exact.getAttribute('aria-disabled') !== 'true' ? exact : null;
+      const target = usable ?? root.querySelector<HTMLButtonElement>('[data-vv-review-discard]:not([disabled]), [data-vv-review-discard-all]:not([disabled]), [data-vv-review-discard-file]:not([disabled]), [data-vv-review-expand]');
+      target?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [busy]);
 
   // 无删档腿的壳（扩展壳⛔ `crud`）遇上「全新文件」这一态＝整张脸不出：宁可不给手，
   // ⛔ 摆一颗点了只会打空（运行期宿主拒单）的钮。今天两臂都进不来（writeReviewOf 挡 old===''、
@@ -119,16 +140,19 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
     nextSet.add(idx);
     const next = revertHunks(oldText, content, nextSet);
     if (next === null) { setNote(t('这块已经拼不回去了（序号越界）——请刷新后再试。')); return; }
+    restoreRef.current = idx;
     void applyWrite(next, () => setDiscarded(nextSet));
   };
 
   const discardAll = (): void => {
+    restoreRef.current = 'all';
     void applyWrite(revertAll(oldText), () => setDiscarded(new Set(hunks.map((h) => h.index))));
   };
 
   const discardNewFile = async (): Promise<void> => {
     // 上面那道渲染闸已保证这颗壳有删档腿；这里再守一次类型（⛔  undefined 也照点＝静默什么都不做）。
     if (!legs.del) return;
+    restoreRef.current = 'file';
     setBusy(true);
     try {
       const live = await legs.read(path);
@@ -146,7 +170,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
 
   const allDone = discarded.size === hunks.length;
   return (
-    <div data-vv-diff-review aria-busy={busy} style={{ borderTop: '1px solid var(--ide-border)' }}>
+    <div ref={rootRef} data-vv-diff-review aria-busy={busy} style={{ borderTop: '1px solid var(--ide-border)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 8px', flexWrap: 'wrap' }}>
         <span style={{ flex: '1 1 auto', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>
           {shape === 'full'
@@ -154,11 +178,11 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
             : t('逐块审阅（{n} 块）——默认即保留；「丢弃」只动那块。', { n: hunks.length })}
         </span>
         {shape === 'full'
-          ? <button type="button" data-vv-review-discard-file disabled={busy || allDone} onClick={() => void discardNewFile()} title={t('把这份 AI 新建的文件删掉（进回收站——删错了从回收站捞回）')} style={hunkBtnStyle}>
+          ? <button type="button" data-vv-review-discard-file aria-disabled={busy || allDone || undefined} onClick={() => { if (!busy && !allDone) void discardNewFile(); }} title={t('把这份 AI 新建的文件删掉（进回收站——删错了从回收站捞回）')} style={{ ...hunkBtnStyle, opacity: busy || allDone ? 0.55 : 1, cursor: busy || allDone ? 'default' : 'pointer' }}>
               <span className="codicon codicon-trash" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('丢弃这份新文件')}
             </button>
-          : <button type="button" data-vv-review-discard-all disabled={busy || allDone} onClick={discardAll} title={t('整份回退到 AI 改之前（全部块丢弃的等价）')} style={hunkBtnStyle}>
+          : <button type="button" data-vv-review-discard-all aria-disabled={busy || allDone || undefined} onClick={() => { if (!busy && !allDone) discardAll(); }} title={t('整份回退到 AI 改之前（全部块丢弃的等价）')} style={{ ...hunkBtnStyle, opacity: busy || allDone ? 0.55 : 1, cursor: busy || allDone ? 'default' : 'pointer' }}>
               <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('全部丢弃')}
             </button>}
