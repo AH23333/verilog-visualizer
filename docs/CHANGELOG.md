@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qi] — 2026-12-03
+
+- **底部面板按钮不默认 submit**：表单语义/键盘缺陷：底部面板 18 颗 button 全部没写 type，HTML 默认 type=submit；当前虽不在 form 内，后续包进表单或复用组件即会误提交并触发整页校验。统一补 type=button（tab 三颗、问题筛选/输出动作/刷新/最大化/关闭等 14 颗原缺），行为不变。新增 bottomPanelButtonTypeR667qi.test.ts：18/18 全带 type。
+
+---
+
 ## [R667qh] — 2026-12-03
 
 - **跨文件改名确认显式声明 modeless**：可访问性缺陷：改名确认卡是右侧 modeless 卡（无遮罩、编辑器仍可操作），却只有 role=dialog、未声明 aria-modal，审计按模态缺字段报红，读屏也可能误判焦点被锁。补 aria-modal=false 明确 modeless 语义；不动视觉与焦点行为。新增 renameReviewModelessR667qh.test.ts。

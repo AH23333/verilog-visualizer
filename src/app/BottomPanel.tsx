@@ -249,7 +249,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
       {/* tab 条照 VS Code 面板横排（问题/输出）＋右上动作槽（刷新——② 号触发）。 */}
       <div className="vv-bp-head">
         <div className="vv-bp-tabs" role="tablist" aria-label={t('面板')}>
-          <button className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
+          <button type="button" className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.problems = el; }}
             role="tab" id="vv-bp-tab-problems" aria-selected={tab === 'problems'} aria-controls="vv-bp-problems-body"
             tabIndex={tab === 'problems' ? 0 : -1}
@@ -257,7 +257,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             {t('问题')}
             {problems.length + cfgRows.length > 0 && <span className="vv-bp-badge" data-workbench-panel-badge>{problems.length + cfgRows.length}</span>}
           </button>
-          <button className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
+          <button type="button" className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.output = el; }}
             role="tab" id="vv-bp-tab-output" aria-selected={tab === 'output'} aria-controls="vv-bp-output-body"
             tabIndex={tab === 'output' ? 0 : -1}
@@ -265,7 +265,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             {t('输出')}
           </button>
           {/* P5-7：终端第三 tab（VS Code 面板横排末颗）。 */}
-          <button className={'vv-bp-tab' + (tab === 'terminal' ? ' vv-bp-tab-active' : '')}
+          <button type="button" className={'vv-bp-tab' + (tab === 'terminal' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.terminal = el; }}
             role="tab" id="vv-bp-tab-terminal" aria-selected={tab === 'terminal'} aria-controls="vv-bp-terminal-body"
             tabIndex={tab === 'terminal' ? 0 : -1}
@@ -287,7 +287,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 aria-label={t('按文件或消息过滤')}
                 onChange={(e) => setProblemsQuery(e.target.value)}
               />
-              <button
+              <button type="button"
                 className={'vv-bp-filter-sev' + (view.showErrors && counts.errors > 0 ? ' vv-bp-filter-sev-on' : '') + (counts.errors === 0 ? ' vv-bp-filter-sev-zero' : '')}
                 data-workbench-problems-filter-errors
                 title={counts.errors === 0 ? t('错误：0') : t('错误：{n}（点击切换显隐）', { n: counts.errors })}
@@ -297,7 +297,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 onClick={() => toggleProblemsSeverity('error')}>
                 <span className="codicon codicon-error" aria-hidden="true" />{counts.errors}
               </button>
-              <button
+              <button type="button"
                 className={'vv-bp-filter-sev' + (view.showWarnings && counts.warnings > 0 ? ' vv-bp-filter-sev-on' : '') + (counts.warnings === 0 ? ' vv-bp-filter-sev-zero' : '')}
                 data-workbench-problems-filter-warnings
                 title={counts.warnings === 0 ? t('警告：0') : t('警告：{n}（点击切换显隐）', { n: counts.warnings })}
@@ -309,7 +309,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
               </button>
               {/* B41：分组模态钮（VS Code Problems「Group by Severity」面——按文件/按严重度两档翻面；
                   模态住 problemsView 会话 store〔同 query 一档⛔ 记档〕）。 */}
-              <button
+              <button type="button"
                 className={'vv-bp-filter-sev' + (view.groupMode === 'severity' ? ' vv-bp-filter-sev-on' : '')}
                 data-workbench-problems-groupmode
                 title={view.groupMode === 'severity' ? t('分组：按严重度（点击切回按文件）') : t('分组：按文件（点击切到按严重度）')}
@@ -344,13 +344,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                     : t('{cur}/{total}{cap}', { cur: outCur + 1, total: outFound.hits.length, cap: outFound.truncated ? '+' : '' })}
                 </span>
               )}
-              <button className="vv-bp-filter-sev" data-workbench-output-prev
+              <button type="button" className="vv-bp-filter-sev" data-workbench-output-prev
                 title={t('上一处')} aria-label={t('上一处')}
                 disabled={outFound.hits.length === 0}
                 onClick={() => stepOut(-1)}>
                 <span className="codicon codicon-arrow-up" aria-hidden="true" />
               </button>
-              <button className="vv-bp-filter-sev" data-workbench-output-next
+              <button type="button" className="vv-bp-filter-sev" data-workbench-output-next
                 title={t('下一处')} aria-label={t('下一处')}
                 disabled={outFound.hits.length === 0}
                 onClick={() => stepOut(1)}>
@@ -358,7 +358,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
               </button>
               {/* B43：换行开关（VS Code Output 的 word-wrap 钮——输出 tab 专属；开＝pre-wrap 缺省，
                   关＝pre＋横向滚动〔长行编译日志读头读尾的两张脸都真〕）。 */}
-              <button className={'vv-bp-filter-sev' + (outWrap ? ' vv-bp-filter-sev-on' : '')}
+              <button type="button" className={'vv-bp-filter-sev' + (outWrap ? ' vv-bp-filter-sev-on' : '')}
                 data-workbench-output-wrap
                 title={t('切换自动换行')} aria-label={t('切换自动换行')}
                 aria-pressed={outWrap}
@@ -376,13 +376,13 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
               {/* B51：清空输出（VS Code Output「Clear Output」——分路语义〔B62〕：编译＝视图级清
                   〔留档不动〕；agent＝清前端台账缓冲〔会话照跑重新记〕；系统＝⛔ 这里清〔账本主人是通知中心〕）。 */}
               {outChannel === 'system' ? (
-                <button className="vv-bp-filter-sev" data-workbench-output-clear
+                <button type="button" className="vv-bp-filter-sev" data-workbench-output-clear
                   title={t('系统通知的账本在通知中心——到铃铛那里清。')} aria-label={t('系统通知的账本在通知中心——到铃铛那里清。')}
                   disabled>
                   <span className="codicon codicon-clear-all" aria-hidden="true" />
                 </button>
               ) : (
-                <button className="vv-bp-filter-sev" data-workbench-output-clear
+                <button type="button" className="vv-bp-filter-sev" data-workbench-output-clear
                   title={t('清空输出')} aria-label={t('清空输出')}
                   disabled={outLogShown === ''}
                   onClick={() => {
@@ -395,12 +395,12 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
               )}
             </div>
           )}
-          <button className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
+          <button type="button" className="vv-bp-act" data-workbench-panel-refresh title={t('刷新')} aria-label={t('刷新')} onClick={refresh}>
             <span className="codicon codicon-refresh" aria-hidden="true" />
           </button>
           {/* B8b：最大化/还原＋关闭（VS Code 面板头 chevron/x——父件给回调才画，⛔ 空枪装饰钮）。 */}
           {onMaximize && (
-            <button className="vv-bp-act" data-workbench-panel-maximize
+            <button type="button" className="vv-bp-act" data-workbench-panel-maximize
               title={maximized ? t('还原面板大小') : t('最大化面板')}
               aria-label={maximized ? t('还原面板大小') : t('最大化面板')}
               onClick={onMaximize}>
@@ -408,7 +408,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             </button>
           )}
           {onClose && (
-            <button className="vv-bp-act" data-workbench-panel-close
+            <button type="button" className="vv-bp-act" data-workbench-panel-close
               title={t('关闭面板')} aria-label={t('关闭面板')} onClick={onClose}>
               <span className="codicon codicon-close" aria-hidden="true" />
             </button>
