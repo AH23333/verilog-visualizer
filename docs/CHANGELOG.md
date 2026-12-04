@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ti] — 2026-12-03
+
+- **存储器编辑错误与输入框语义关联**：MemoryViewModal 的非法输入只把错误句放在面板顶部 role=alert：播报一次后，读屏用户 Tab 回输入框时听不到「这格为何红」，输入框也不知道自己 invalid。修：错误句给稳定 id；编辑框在 err 时挂 aria-invalid=true 与 aria-describedby 指向它，清错即摘（⛔ 常挂）。
+
+---
+
 ## [R667th] — 2026-12-03
 
 - **文档页静态 main/H1 跟随语言（英文档仍读中文）**：doc.html 的 main 地标与 sr-only H1 是 R667px 为 axe 补的静态壳，文字硬编码中文；英文档下读屏进页先听「电路文档」两个中文词，与全页英文不一致。修：新增 docShellA11y——挂载前把 main[aria-label] 与 h1 文本同步成 t(电路文档)，并订阅 setLocale 换档；en 表补 Circuit Document。doc.html 静态中文保留作 React 未挂载时的兜底。单测 3 颗；真窗英文档全页 CJK 扫描 0 残留。
