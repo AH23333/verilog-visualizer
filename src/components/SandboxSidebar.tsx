@@ -232,7 +232,7 @@ function SandboxSidebar({
                     color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '0 4px' }}>⟳</button>
               </div>
               {hierarchyTree.groups.length === 0 && (
-                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('画布为空')}</div>
+                <div role="status" style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('画布为空')}</div>
               )}
               {hierarchyTree.groups.map(grp => (
                 <div key={grp.type} style={{ marginBottom: 5 }}>
