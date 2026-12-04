@@ -4,6 +4,7 @@ import { nextMenuIndex } from './menuKeys';
 import { imeComposing, claimEsc, escBelongsTo, releaseEsc } from '../app/keyboardGuards';
 import { placeFloating, containingBlockSizeOf, type FloatBox } from './floatPlacement';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { toAriaShortcut } from '../app/commands/keybindings';
 
 export interface ContextMenuItem {
   /** 菜单项文字；'---' 表示分隔线 */
@@ -268,7 +269,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
             key={i}
             data-vv-item={item.id ?? undefined}
             role="menuitem"
-            aria-keyshortcuts={item.hint || undefined}
+            aria-keyshortcuts={toAriaShortcut(item.hint)}
             onClick={() => {
               if (!item.disabled) {
                 item.action?.();

@@ -99,3 +99,54 @@ const KEY_LABELS: Record<string, string> = {
 const displayKey = (k: string): string =>
   KEY_LABELS[k.toLowerCase()]
   ?? (/^f\d{1,2}$/.test(k) ? k.toUpperCase() : k.length === 1 ? k.toUpperCase() : k.charAt(0).toUpperCase() + k.slice(1));
+
+/** R826：展示串 → ARIA `aria-keyshortcuts` 规范串。
+ *  展示面用「Ctrl/⌘」与无加号的 mac 符号，ARIA 只认 `Control/Alt/Shift/Meta+键`；
+ *  非键盘提示（如「Ctrl+滚轮」）返回 undefined——⛔ 把鼠标手势冒充快捷键。 */
+const ARIA_MODS: Record<string, string> = {
+  ctrl: 'Control', control: 'Control', cmd: 'Meta', command: 'Meta', meta: 'Meta',
+  alt: 'Alt', option: 'Alt', shift: 'Shift',
+};
+const ARIA_KEYS: Record<string, string> = {
+  esc: 'Escape', escape: 'Escape', space: 'Space', enter: 'Enter', return: 'Enter', tab: 'Tab',
+  backspace: 'Backspace', delete: 'Delete', del: 'Delete', insert: 'Insert',
+  home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown',
+  up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
+  arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight',
+};
+const ariaKey = (raw: string): string | undefined => {
+  const k = raw.trim();
+  if (!k) return undefined;
+  const alias = ARIA_KEYS[k.toLowerCase()];
+  if (alias) return alias;
+  if (/^f\d{1,2}$/i.test(k)) return k.toUpperCase();
+  if (k.length === 1) return k;
+  return undefined;
+};
+export function toAriaShortcut(display: string | null | undefined): string | undefined {
+  if (!display) return undefined;
+  const text = display.trim();
+  if (!text) return undefined;
+  // mac 展示形：⌃⌥⇧⌘ + 单键，无 '+'
+  if (/[⌃⌥⇧⌘]/.test(text)) {
+    const mods: string[] = [];
+    let rest = text;
+    for (const [sym, mod] of [['⌃', 'Control'], ['⌥', 'Alt'], ['⇧', 'Shift'], ['⌘', 'Meta']] as const) {
+      if (rest.includes(sym)) { mods.push(mod); rest = rest.replace(sym, ''); }
+    }
+    const key = ariaKey(rest);
+    return key ? [...mods, key].join('+') : undefined;
+  }
+  const parts = text.split('+').map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) return undefined;
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const mod = ARIA_MODS[parts[i].toLowerCase()];
+    if (mod) { out.push(mod); continue; }
+    if (i !== parts.length - 1) return undefined;   // 键必须是最后一节
+    const key = ariaKey(parts[i]);
+    if (!key) return undefined;
+    out.push(key);
+  }
+  return out.join('+');
+}

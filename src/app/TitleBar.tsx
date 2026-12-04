@@ -8,6 +8,7 @@ import { focusActiveEditor } from './workbenchFocus';
 import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // 批次 A1：两级菜单不再手写两份数组——「文件/查看」项由命令注册表派生（勾态/when/分节线都在名册声明）。
 import { toMenuEntries, type CommandContext } from './commands';
+import { toAriaShortcut } from './commands/keybindings';
 // R561：下拉自己也是 Esc 消费者（与 ContextMenu/SettingsWorkbench 同族第八颗——判据见 keyboardGuards 档头）。
 import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
 import { showNotice } from './notice';
@@ -280,7 +281,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
               <button type="button" className="tb-menu-item" key={entry.label}
                 role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
                 aria-checked={entry.checked}
-                aria-keyshortcuts={entry.accelerator || undefined}
+                aria-keyshortcuts={toAriaShortcut(entry.accelerator)}
                 // R667e（c27）：指针扫过＝焦点跟到该行（原生菜单同款）——旧形 hover 只上色、
                 //  焦点仍钉首行，Enter 会跑错命令（悬停「保存当前文件」却执行「新建窗口」）。
                 onMouseEnter={(e) => { e.currentTarget.focus(); }}

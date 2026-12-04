@@ -31,6 +31,7 @@ import { outlineRowsMemo } from './outline';
 import type { ProjectSymbol } from './projectSymbols';
 import { showNotice } from './notice';
 import { claimEsc, releaseEsc } from './keyboardGuards';   // R531·U13：Esc 台账（palette 开期报到）
+import { toAriaShortcut } from './commands/keybindings';
 
 /** R667d（c26）：落锤后的焦点补位窗——「导航进编辑器」项的焦点交还。
  *
@@ -347,7 +348,7 @@ export default function CommandPalette(props: {
                     if (item.focusEditorAfter) repairFocusAfterNav();
                   }}
                   data-workbench-palette-item={item.id}
-                  aria-keyshortcuts={item.keybinding || undefined}
+                  aria-keyshortcuts={toAriaShortcut(item.keybinding)}
                   {...(item.checked ? { 'data-workbench-palette-checked': 'true' } : {})}
                 >
                   {/* 勾态槽恒挂载（VS Code 菜单同款占位法——⛔ 勾不勾两行文字错位）。 */}

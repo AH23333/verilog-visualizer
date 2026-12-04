@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R826] — 2026-12-05
+
+- **快捷键语义转 ARIA 规范写法**：R806/R807/R820 直接把展示串塞进 `aria-keyshortcuts`——`Ctrl+Shift+P` 里的 `Ctrl`、mac 的 `⌘⇧P` 都不是 ARIA 认的键名，右键菜单还把「Ctrl+滚轮」这种鼠标手势冒充成快捷键。新增 `toAriaShortcut()` 统一转换：`Ctrl→Control`、`Cmd/⌘→Meta`、`Esc→Escape`、mac 符号串拆解；非键盘提示返回 `undefined`。标题栏菜单、命令面板、右键菜单三处全部改走这颗主人。新增 `ariaShortcutR826` 2 测；`tsc --noEmit` 0。
+
+---
+
 ## [R825] — 2026-12-05
 
 - **独立画布 AI 配置面板补地标与动作名**：配置块只有 `data-workbench-ai-config`，读屏拿不到这是一块「API 配置」；面板头的收起钮文本只写「API 配置」，不说点了会收起。容器补 `role="region"`＋`aria-label="API 配置"`，收起钮补 `aria-label/title="收起 API 配置"`。新增 `chatConfigRegionR825` 1 测；`tsc --noEmit` 0。
