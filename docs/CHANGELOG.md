@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rl] — 2026-12-03
+
+- **设置面板按钮不默认 submit**：表单语义缺陷：SettingsPanel 4 颗 button 有 1 颗未写 type，默认 submit。补 type=button，设置项筛选与修改状态不变。新增 settingsPanelButtonTypeR667rl.test.ts：AST 核对 4/4。
+
+---
+
 ## [R667rk] — 2026-12-03
 
 - **设置坞按钮不默认 submit**：表单语义缺陷：SettingsDock 唯一一颗 button 未写 type，默认 submit。补 type=button，设置坞开合与读数不变。新增 settingsDockButtonTypeR667rk.test.ts：AST 核对 1/1。
