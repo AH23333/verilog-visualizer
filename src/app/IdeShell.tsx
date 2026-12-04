@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Key
 import { t } from '../i18n';
 import { useLocale } from '../i18n/useLocale';   // R584：坞格内容挂在 dockview 自己的 React 树里＝吃不到入口根换档重渲染，谁翻新谁订阅
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
-import { monacoWidgetInput, escUnclaimed } from './keyboardGuards';
+import { monacoWidgetInput, escUnclaimed, imeComposing } from './keyboardGuards';
 import { dockviewMessages } from './dockviewMessages';   // R583：第三方 dockview 内置文案的覆盖口（关闭钮 aria-label＋开关/最大化播报）
 import 'dockview-react/dist/styles/dockview.css';
 import { useDragDropManager, useDrop } from 'react-dnd';
@@ -1995,6 +1995,8 @@ export default function IdeShell() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape' || !zenRef.current) return;
+      // R667wt：输入法组合态里的 Esc 先收候选窗，⛔ 进禅模式双击计票。
+      if (imeComposing(e)) return;
       // R531·U7（16 号档 P3）：Esc 消费者在场让路——命令面板/设置页/通知中心/quickInput/
       //  右键菜单/审批卡/检查点对话框任一开着，这颗 Esc 恒不进双击计票（本监听是 window
       //  capture，先于一切消费者执行，defaultPrevented 判不到「将被谁吃」——只能判先验
