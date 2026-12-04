@@ -30,7 +30,7 @@ describe('R500：AI 面板两颗打磨（错误行尾换行／modelErr 改草稿
     expect(aiCode).toContain('text: `${errorLine(e)}\\n`');
   });
   it('② 改模型草稿即撤陈旧判词（modelErr 清进 onChange——⛔ 只在 applyModel 起点清）', () => {
-    expect(aiCode).toContain('onChange={(e) => { setModelDraft(e.target.value); setModelErr(\'\'); }}');
+    expect(aiCode).toContain('onChange={(e) => { if (!agent) return; setModelDraft(e.target.value); setModelErr(\'\'); }}');
   });
 });
 

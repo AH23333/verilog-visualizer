@@ -748,10 +748,11 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
           data-workbench-ai-model
           aria-label={t('Aider 模型名或本地服务地址')}
           value={modelDraft}
-          disabled={!agent}
+          readOnly={!agent}
+          aria-disabled={!agent || undefined}
           placeholder={t('Aider 模型名或本地服务地址（留空＝使用 Aider 默认）')}
           title={t('填写 Aider 的模型名或本地服务地址；留空则使用 Aider 自带的默认模型。')}
-          onChange={(e) => { setModelDraft(e.target.value); setModelErr(''); }}
+          onChange={(e) => { if (!agent) return; setModelDraft(e.target.value); setModelErr(''); }}
           onBlur={() => {
             // F7（15 号档甲·噪声）：blur 无变化也发 configure＋status＝纯噪声（Enter 路 R497 已收敛，
             // blur 路没收）。判据＝草稿对 status 真值（agent.model）——失败重试不伤：configure 失败
@@ -1163,8 +1164,8 @@ function MessageActions() {
           data-workbench-ai-message-quote=""
           aria-label={t('引用')}
           title={t('引用')}
-          disabled={quoteDisabled}
-          onClick={() => setQuote?.({ text, messageId })}
+          aria-disabled={quoteDisabled || undefined}
+          onClick={() => { if (!quoteDisabled) setQuote?.({ text, messageId }); }}
           style={{ ...messageActionStyle, opacity: quoteDisabled ? 0.45 : 1, cursor: quoteDisabled ? 'default' : 'pointer' }}
         >
           <span className="codicon codicon-quote" style={{ fontSize: 13 }} aria-hidden="true" />

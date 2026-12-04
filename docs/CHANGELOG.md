@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R706] — 2026-12-05
+
+- **Aider 模型输入与引用钮状态变化不夺焦**：Aider 模型输入框 `disabled={!agent}`，后端断连时正编辑的焦点被夺走；消息「引用」钮 `disabled={quoteDisabled}`，一轮运行开始即把焦点踢回 `body`。模型框改 `readOnly` + `aria-disabled` 并加 `onChange` 闸；引用钮改 `aria-disabled` + 点击短路。更新 `aiPanelPolish` 模型 onChange 旧钉；新增 `aiPanelStateFocusR706` 2 测；共 21 过；`tsc --noEmit` 0。
+
+---
+
 ## [R705] — 2026-12-05
 
 - **连接配置表单字段忙碌不夺焦**：供应商下拉、接口地址、模型、密钥四个字段都挂原生 `disabled={controlsDisabled}`；点测试/保存进入 `pending` 时，正停在任一字段上的焦点被夺走。三个文本字段改 `readOnly` + `aria-disabled`（`onChange` 仍加闸），供应商下拉改 `aria-disabled` + 变更短路；「清除」钮同步改 `aria-disabled` + 点击短路，并补 input/select 灰态。新增 `connectionConfigFieldsFocusR705` 4 测；与 R697 共 6 过；`tsc --noEmit` 0。
