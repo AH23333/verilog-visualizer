@@ -2515,8 +2515,16 @@ export default function IdeShell() {
     quickDirty.current = true;
     reload();
   };
+  // 两处挂载型 effect（桥读数轮询／fsChanged 监听）只挂一次，但回调要打“挂载当下”的
+  // reload/applyRootSwap；直接闭包会被 exhaustive-deps 要求把每次渲染都换身份的函数塞进
+  // 依赖＝监听与轮询反复重挂。ref 只负责把这两个主人递进 effect，依赖仍留空。
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  const applyRootSwapRef = useRef(applyRootSwap);
+  applyRootSwapRef.current = applyRootSwap;
   // 桥面读数（与 Home 同款的有界轮询：垫片没亮就等，4 秒后回静态树）。
   useEffect(() => {
+    const reload = reloadRef.current;
     // R516·U2：非桌面壳也拨 statusKnown——浏览器/扩展宿主侧 ⛔ 永挂「加载中」脸（放行枪：
     // reload 的无壳臂同款；静态树是终态不是过渡态）。
     if (!isDesktopShell()) { setSources(EMPTY_SOURCES); setDocs(EMPTY_DOCS); setStatusKnown(true); return; }
@@ -2541,6 +2549,8 @@ export default function IdeShell() {
   // 卸载摘监听与计时器（⛔ 泄漏监听）。
   useEffect(() => {
     if (!isDesktopShell()) return;
+    const reload = reloadRef.current;
+    const applyRootSwap = applyRootSwapRef.current;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onFsChanged = (e: MessageEvent) => {
       const d = e.data as { vvh?: string; op?: string; kind?: string } | null;

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667os] — 2026-12-03
+
+- **挂载型 effect 从 ref 取当下主人**：IdeShell 的桥读数轮询与 fsChanged 监听都是挂载一次型 effect，闭包直呼 reload/applyRootSwap 会被 exhaustive-deps 要求把每渲染换身份的函数塞进依赖＝监听与轮询反复重挂。两函数各存一枚渲染期 ref，effect 内先取 ref 再闭包；依赖仍留空，语义不变。新增 ideShellMountRefsR667os。
+
+---
+
 ## [R667or] — 2026-12-03
 
 - **画布推送的编译任务判据读 selfSrc**：CanvasApp 的 message effect 在 host.copyToSandbox 分支用 selfSrc 判「自取源编译路」，依赖表漏了它。selfSrc 当前按 URL 参数只在挂载时取一次，值不变；但规则与未来热更都要求声明，补进依赖。新增 canvasPushSelfSrcR667or。
