@@ -20,7 +20,11 @@ vi.mock('../../src/lib/host/desktop', () => ({
   desktopAgentAbort: vi.fn(async () => false),
   desktopAgentRunState: vi.fn(async () => 'unknown'),
 }));
-vi.mock('../../src/i18n', () => ({ t: (key: string) => key }));
+// R667te：t 的桩必须做插值——catch 脸已改走 t('AI 助手遇到错误：{msg}', { msg })，只回键名会把 {msg} 当成品。
+vi.mock('../../src/i18n', () => ({
+  t: (key: string, vars?: Record<string, unknown>) =>
+    key.replace(/\{(\w+)\}/g, (m: string, k: string) => (vars && k in vars ? String(vars[k]) : m)),
+}));
 vi.mock('../../src/app/DiffReviewCard', () => ({ default: () => null }));
 vi.mock('../../src/app/CheckpointDock', () => ({ CheckpointDock: () => null }));
 vi.mock('../../src/app/threadStore', () => ({
@@ -109,7 +113,7 @@ describe('agentAdapterRun：F3 错误单通道（15 号档乙——同一句 err
     const gen = startRun();
     const fin = await drainComplete(gen);
     expect(fin.status?.type).toBe('complete');
-    expect(warnLines(fin), '恰一行（rpc 失败没有事件可进流——catch 是它唯一的显示通道，⛔ 也吞）').toEqual(['⚠ agentRun 通道炸了']);
+    expect(warnLines(fin), '恰一行（rpc 失败没有事件可进流——catch 是它唯一的显示通道，⛔ 也吞）').toEqual(['⚠ AI 助手遇到错误：agentRun 通道炸了']);
   });
 
   it('③ error 事件后流里先前已落的正文照在（⛔ 双渲染修法顺手吞了正文）', async () => {
