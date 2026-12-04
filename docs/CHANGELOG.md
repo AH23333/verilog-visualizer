@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vn] — 2026-12-04
+
+- **便签提交后焦点回到画布区域**：画布便签编辑框按 Esc/Ctrl+S 提交后整颗卸载，焦点掉回 body——键盘用户回不到画布，后续快捷键全落空。现提交分两路：失焦仍走 `commitNote`（不抢用户新落点），Esc/Ctrl+S 走 `commitNoteAndStay()`：提交后在微任务把焦点还给 `paneRootRef`。画布根 region 补 `tabIndex={-1}` 使其可编程聚焦，读屏仍按 region 播报。新增 `noteCommitFocusR667vn` 2 测；同步区域名旧钉；定向便签/画布 5 文件 7 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vm] — 2026-12-04
 
 - **沙盒行内改名 Esc 真取消并还焦**：沙盒文件树行内改名（F2/铅笔）按 Esc 只 `setLocalRename(null)`：输入框卸载触发的 blur 仍按原样提交，等于「取消」反而改名；且焦点掉回 body。现分三路收尾：Enter 走 `commitLocalRename`、普通失焦走 `blurLocalRename`、Esc 走 `cancelLocalRename`；`skipBlurCommitRef` 吃掉收尾那一次 blur，Esc 用 target 的 `data-sbfile-id`/`data-sbfolder` 锚找回行主按钮还焦。文件行补 `data-sbfile-id`。同步 F2 旧钉，新增 `sandboxRenameEscFocusR667vm` 2 测；定向文件树 5 文件 8 测、`tsc --noEmit` 全过。

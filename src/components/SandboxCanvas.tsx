@@ -344,6 +344,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   }, []);
   const commitNoteRef = useRef(commitNote);
   commitNoteRef.current = commitNote;
+  // R667vn：便签编辑框 Esc/Ctrl+S 提交后整颗卸载，焦点掉回 body——键盘用户回不到画布。
+  // 提交后把焦点还给画布区域（region 补 tabIndex=-1），失焦提交不抢焦点。
+  const commitNoteAndStay = useCallback(() => {
+    commitNote();
+    queueMicrotask(() => paneRootRef.current?.focus());
+  }, [commitNote]);
   // 层次结构面板里展开的自定义门 id
   const [expandedSubs, setExpandedSubs] = useState<Set<string>>(new Set());
   // 起线函数缓存：空白处靠近端口按下时也要能起线（见 blank:pointerdown 处理）
@@ -3683,7 +3689,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   })();
 
   return (
-    <div ref={paneRootRef} data-sandbox-pane-root role="region" aria-label={canvasRegionLabel()} style={{ display: 'flex', height: '100%', width: '100%' }}>
+    <div ref={paneRootRef} data-sandbox-pane-root role="region" tabIndex={-1} aria-label={canvasRegionLabel()} style={{ display: 'flex', height: '100%', width: '100%' }}>
       <style>{`
         /* 聚焦/选中高亮＝主题紫。⚠ 特异度必须压过 index.css 的主题规则
            [data-theme=…] .joint-paper .cell .body（0,4,0, !important）——否则
@@ -3881,8 +3887,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
                   // R667mt：便签是中文高发面；组合态 Esc 只该取消候选，不能把半截便签提交。
                   if (imeComposing(e.nativeEvent)) { e.stopPropagation(); return; }
                   e.stopPropagation();
-                  if (e.key === 'Escape') { e.preventDefault(); commitNote(); }
-                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); commitNote(); }
+                  if (e.key === 'Escape') { e.preventDefault(); commitNoteAndStay(); }
+                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); commitNoteAndStay(); }
                 }}
                 onBlur={commitNote}
                 style={{
