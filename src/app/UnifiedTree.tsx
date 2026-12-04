@@ -610,22 +610,22 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           三节同收放），右侧动作钮＝新建×2（direct 枪）＋刷新（清缓存重取根——懒树的刷新钮）；
           头右键＝空白/节根菜单（新建×2/粘贴/刷新）。 */}
       <div className="ide-sec-head" onContextMenu={blankContext}>
-        <button className="ide-sec-head-toggle" onClick={onToggleOpen} aria-expanded={open}
+        <button type="button" className="ide-sec-head-toggle" onClick={onToggleOpen} aria-expanded={open}
           aria-controls={open ? `vv-sec-body-${sectionId ?? 'u'}` : undefined}>
           <span className={'ide-chevron' + (open ? ' ide-chevron-open' : '')} aria-hidden="true"><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
           <span className="ide-sec-name">{sectionName ?? t('资源管理器')}</span>
           {/* 计数＝根层列出数（懒树无全仓 total——真话说的是「根层此刻列出的」，截断由 note 行说破）。 */}
           <span className="ide-sec-count">{rootCount}</span>
         </button>
-        <button className="ide-sec-act" data-workbench-op-new-file title={sectionId === 'doc' ? t('新建文档') : t('新建文件')}
+        <button type="button" className="ide-sec-act" data-workbench-op-new-file title={sectionId === 'doc' ? t('新建文档') : t('新建文件')}
           aria-label={sectionId === 'doc' ? t('新建文档') : t('新建文件')}
           onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-file' })}><span className="codicon codicon-new-file" aria-hidden="true" /></button>
-        <button className="ide-sec-act" data-workbench-op-new-folder title={t('新建文件夹')} aria-label={t('新建文件夹')}
+        <button type="button" className="ide-sec-act" data-workbench-op-new-folder title={t('新建文件夹')} aria-label={t('新建文件夹')}
           onClick={() => setOpReq({ kind: 'u', nodeId: null, direct: 'new-folder' })}><span className="codicon codicon-new-folder" aria-hidden="true" /></button>
-        <button className="ide-sec-act" data-workbench-u-refresh title={t('刷新')} aria-label={t('刷新')}
+        <button type="button" className="ide-sec-act" data-workbench-u-refresh title={t('刷新')} aria-label={t('刷新')}
           onClick={() => setRefreshTick((n) => n + 1)}><span className="codicon codicon-refresh" aria-hidden="true" /></button>
         {onCollapseAll && (
-          <button className="ide-sec-act" data-workbench-collapse-all title={t('全部折叠')} aria-label={t('全部折叠')}
+          <button type="button" className="ide-sec-act" data-workbench-collapse-all title={t('全部折叠')} aria-label={t('全部折叠')}
             onClick={onCollapseAll}><span className="codicon codicon-collapse-all" aria-hidden="true" /></button>
         )}
       </div>

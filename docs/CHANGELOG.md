@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qu] — 2026-12-03
+
+- **统一树按钮不默认 submit**：表单语义缺陷：UnifiedTree 5 颗 button（展开箭头、文件行、空态动作等）全未写 type，默认 submit。统一补 type=button，树选择与展开状态不变。新增 unifiedTreeButtonTypeR667qu.test.ts：AST 核对 5/5。
+
+---
+
 ## [R667qt] — 2026-12-03
 
 - **状态机表弹窗按钮不默认 submit**：表单语义缺陷：FsmTableModal 5 颗 button（关闭、导出、状态行操作等）全未写 type，默认 submit。统一补 type=button，表格选择与导出行为不变。新增 fsmTableButtonTypeR667qt.test.ts：AST 核对 5/5。
