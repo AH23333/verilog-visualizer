@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667mw] — 2026-12-03
+
+- **右键菜单内联输入让位输入法**：右键菜单两套内联输入里，菜单级那套只判 Enter/Escape：中文名用输入法确认候选会被当提交、Esc 取消候选会关菜单，留下半截值。补 imeComposing(e.nativeEvent) 守卫（另一套已有）。新增 contextMenuInputImeR667mw。
+
+---
+
 ## [R667mv] — 2026-12-03
 
 - **表达式生成框让位输入法**：布尔表达式框与输出名框把 Enter/Esc 直接当提交/取消：输入法组合态确认候选会被当成提交（表达式还是半截拼音），Esc 还会关整框。两框先判 imeComposing(e.nativeEvent)。新增 exprGenImeR667mv。

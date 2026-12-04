@@ -326,6 +326,7 @@ export function ContextMenuInputRow({
         aria-label={label}
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
+          if (imeComposing(e.nativeEvent)) return;
           if (e.key === 'Enter') onCommit(v);
           else if (e.key === 'Escape') onCancel();
         }}
