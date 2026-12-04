@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ry] — 2026-12-03
+
+- **旧钉对账：三处可访问名改键后的回归钉同步**：全量跑出 45 红文件，其中三颗是 c507～c509 改可访问名后没回头同步旧钉（diffDiscardNameR667iu 仍钉「丢弃第 {n} 块」、sandboxInnerCircuitR667gb 仍钉「查看内部电路」、noticeRowLevelR667io 仍钉已删死键「{level}：{text}」）。逐颗按现状改钉：丢弃块钉新键「丢弃这块（第 {n} 块）」；内部电路钉带省略号版并保留 title 不带省略号的旧断言；通知行钉「{level}：」前缀形，并加死键⛔ 回潮反向断言。6 文件 32 测回绿，i18n 27/27 不动。
+
+---
+
 ## [R667rx] — 2026-12-03
 
 - **可点非按钮键盘可达闸**：回归闸：给 div/span 挂 onClick 却不给 role/tabIndex/onKeyDown，鼠标能点、键盘摸不到，是 axe click-events 类问题的源码根。新增 clickKeyboardReachR667rx.test.ts：AST 扫 src；原生控件与自定义组件不参与；aria-hidden 装饰、遮罩（overlay/backdrop/fixed inset-0）、只做 stopPropagation 的防穿透层，以及 listbox 的 option（父级 roving 接管）、带 tabIndex 的 dialog 壳均放行。现读 0 罪。
