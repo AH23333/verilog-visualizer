@@ -496,7 +496,6 @@ export const EN: Record<string, string> = {
   '上下文菜单': 'Context menu',
   '丢弃这块（第 {n} 块）': 'Discard this hunk ({n})',
   '切换到：{title}': 'Switch to: {title}',
-  '{level}：{text}': '{level}: {text}',
   '跨文件改名确认': 'Cross-file rename confirmation',
   '选中 {path} 第 {line} 行': 'Select {path} line {line}',
   '回退第 {n} 号检查点的会话': 'Rewind session to checkpoint {n}',
@@ -1362,7 +1361,6 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B7a：通知中心（铃铛＋历史面板） =====
   '通知': 'Notifications',
-  '通知（{n} 条未读）': 'Notifications ({n} unread)',
   '{n} 条未读通知': '{n} unread notifications',
   '全部清除': 'Clear All',
   '没有通知。': 'No notifications.',
