@@ -573,7 +573,8 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
 
   return (
-    <div role="main" aria-label={t('电路画布')} style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden' }}>
+    <div role={embedded ? 'region' : 'main'} aria-label={t(embedded ? '电路画布工作区' : '电路画布')} style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden' }}>
+      <h1 className="vv-sr-only">{t('电路画布')}</h1>
     <div
       ref={canvasContainerRef}
       style={{ position: 'relative', width: '100%', flex: '1 0 auto', minHeight: 120, overflow: 'hidden' }}

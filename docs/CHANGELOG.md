@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667py] — 2026-12-03
+
+- **壳内画布不另立主地标且有标题**：axe landmark-main-is-top-level + landmark-no-duplicate-main + page-has-heading-one + landmark-unique（moderate）：打开「电路画布」后，CanvasApp 根在编辑器 main 内又挂 role=main，壳与画布两个 main 并列；欢迎页卸载后页面无 h1；把根直接改 region 又与 dockview 面板同名。壳内（embedded）根改 role=region、名称「电路画布工作区」与 tab 区分；根内补视觉隐藏 h1「电路画布」；独立 index/doc 入口仍是 main。axe 复跑 0：mains=1、h1=1、画布 role=region。新增 canvasEmbeddedLandmarkR667py。
+
+---
+
 ## [R667px] — 2026-12-03
 
 - **独立文档页有主地标与一级标题**：axe landmark-one-main + page-has-heading-one（moderate）：doc.html 独立文档入口整个页面只有 #root，既无 main 也无 h1；加载态/错误态同样。doc.html 用 <main id=vv-doc-main aria-label=电路文档> 包住 #root，并加视觉隐藏 h1；main 宽高 100%，React 仍只挂 #root，画布 900px 高不变。embedded 走 app.html 不受影响。axe 全页复跑 0。新增 docPageLandmarkR667px。

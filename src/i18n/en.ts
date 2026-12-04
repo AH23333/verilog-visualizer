@@ -1000,6 +1000,7 @@ export const EN: Record<string, string> = {
   '命令面板（Ctrl+Shift+P）': 'Command Palette (Ctrl+Shift+P)',
   '文档没能打开：{msg}': 'Could not open this document: {msg}',
   '电路画布': 'Circuit canvas',
+  '电路画布工作区': 'Circuit canvas workspace',
   '最近工程': 'Recent projects',
   '开始': 'Start',
   '文件(F)': 'File',
