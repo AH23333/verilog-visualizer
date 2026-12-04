@@ -46,9 +46,11 @@ describe('R602 三横幅同场与胶囊共存互斥', () => {
     const stackSeg = SRC.slice(i, SRC.indexOf('}}>', i));
     expect(stackSeg).toContain("maxHeight: 'calc(100% - 12px)'");
     expect(stackSeg).toContain("overflowY: 'auto'");
-    const g = SRC.indexOf('data-sb-doc-empty-guide role="status" style={{');
+    const g = SRC.indexOf('data-sb-doc-empty-guide style={{');
     const guideStyle = SRC.slice(g, SRC.indexOf('}}>', g));
     expect(guideStyle).toContain("maxHeight: 'calc(100% - 16px)'");
     expect(guideStyle).toContain("overflowY: 'auto'");
+    // R667sy：播报落在文本 span，容器只留锚点。
+    expect(SRC.slice(g, g + 1200)).toContain('<span role="status">');
   });
 });

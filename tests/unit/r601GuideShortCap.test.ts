@@ -7,7 +7,8 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = readFileSync(resolve(__dirname, '../../src/components/SandboxCanvas.tsx'), 'utf8');
-const ANCHOR = 'data-sb-doc-empty-guide role="status" style={{';
+// R667sy：role=status 后来下移到文本 span（盒里还有「知道了」按钮，容器挂 status 会把按钮增删也播报）。
+const ANCHOR = 'data-sb-doc-empty-guide style={{';
 const cut = (() => {
   const i = SRC.indexOf(ANCHOR);
   if (i === -1) return null;

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sy] — 2026-12-03
+
+- **画布/沙盒横幅播报锚点三钉对账**：横幅播报语义迁移后三颗旧钉取段锚失效：①画布提示条补 role=status＋aria-live，旧钉 data-canvas-notice style={{ 取不到段；②沙盒空画布引导的 role=status 下移到文本 span（盒里有「知道了」按钮），r601 的 ANCHOR 与 r602 的 v4 仍按容器带 role 取段，取到空段。改钉：画布锚吃 role/aria-live 全串；引导锚改容器裸锚＋盒内 span role=status 反查。帽宽/内滚/互斥判据全不动。
+
+---
+
 ## [R667sx] — 2026-12-03
 
 - **模态还焦旧钉补 useState 惰性初值**：modalFocusRestore 仍钉 useRef 版 prevFocus 与空依赖数组，但现形改用 useState 惰性初值：仍是渲染期只读一次，却能拿到本次挂载的稳定值，cleanup 闭包不会被后续渲染改写；依赖数组写作 [prevFocus]（惰性初值永不 set，身份恒定，仍只挂一次监听）。按现形改钉，保留「effect 里记焦点」与「[onClose] 重挂」两条反钉。

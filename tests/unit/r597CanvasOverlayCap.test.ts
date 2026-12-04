@@ -24,6 +24,9 @@ const ROOT = join(__dirname, '..', '..');
 const src = readFileSync(join(ROOT, 'src', 'canvas', 'CanvasApp.tsx'), 'utf8');
 
 // JSX 属性形＝唯一（裸锚名在注释里也被引用，v1 教训）。
+// R667sy：notice 后来补了 role=status/aria-live（瞬时提示要播报），整串锚随之更新。
+const NOTICE_ANCHOR = 'data-canvas-notice role="status" aria-live="polite" style={{';
+const LEGACY_ANCHOR = 'data-legacy-bar style={{';
 const segOf = (attr: string, tail: number) => {
   const i = src.indexOf(attr);
   expect(i, `JSX 锚 ${attr} 在册`).toBeGreaterThan(-1);
@@ -32,13 +35,13 @@ const segOf = (attr: string, tail: number) => {
 
 describe('R597 画布顶底两条＝各自 38% 帽＋内滚＋legacy wrap（防互叠回潮）', () => {
   it('data-canvas-notice：maxHeight 38% ＋ overflowY auto 在册', () => {
-    const seg = segOf('data-canvas-notice style={{', 700);
+    const seg = segOf(NOTICE_ANCHOR, 700);
     expect(seg).toMatch(/maxHeight:\s*'38%'/);
     expect(seg).toMatch(/overflowY:\s*'auto'/);
   });
 
   it('data-legacy-bar：同款帽在册＋flexWrap（钮出宿主第三红的修法）＋两颗钮 shrink 0', () => {
-    const seg = segOf('data-legacy-bar style={{', 1900);
+    const seg = segOf(LEGACY_ANCHOR, 1900);
     expect(seg).toMatch(/maxHeight:\s*'38%'/);
     expect(seg).toMatch(/overflowY:\s*'auto'/);
     expect(seg, 'wrap ⛔ 摘＝单行硬排把「不再提示」推出宿主（C2 字据 547>480）').toMatch(/flexWrap:\s*'wrap'/);
@@ -46,7 +49,7 @@ describe('R597 画布顶底两条＝各自 38% 帽＋内滚＋legacy wrap（防�
   });
 
   it('R593 偏移法家法⛔ 回潮：两条还是 left/right 归零＋fit-content＋margin auto（⛔ 50%+translateX）', () => {
-    for (const attr of ['data-canvas-notice style={{', 'data-legacy-bar style={{']) {
+    for (const attr of [NOTICE_ANCHOR, LEGACY_ANCHOR]) {
       const seg = segOf(attr, 220);
       expect(seg).toMatch(/left:\s*0,\s*right:\s*0,\s*width:\s*'fit-content',\s*margin:\s*'0 auto'/);
       expect(seg, '偏移法居中回潮＝一字一行老病复发').not.toMatch(/left:\s*'50%'/);
@@ -59,7 +62,7 @@ describe('R597 画布顶底两条＝各自 38% 帽＋内滚＋legacy wrap（防�
       expect(m, `${attr} 段里读不到百分数帽`).not.toBeNull();
       return Number((m as RegExpExecArray)[1]);
     };
-    const sum = capOf('data-canvas-notice style={{') + capOf('data-legacy-bar style={{');
+    const sum = capOf(NOTICE_ANCHOR) + capOf(LEGACY_ANCHOR);
     // 顶锚 8px＋底锚 12px＝宿主 130 时约 15% 的锚位开销；两帽和再加锚位⛔ 超宿主。
     expect(sum + 15, `两帽和 ${sum}＋锚位 15 超了宿主＝互叠回潮`).toBeLessThanOrEqual(100);
   });
