@@ -1859,13 +1859,14 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             aria-label={t('名称')}
             maxLength={72}
             value={draft}
-            disabled={renaming}
+            readOnly={renaming}
+            aria-busy={renaming || undefined}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => setDraft(e.target.value)}
             style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => closePanel()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-thread-rename-cancel="" aria-disabled={renaming || undefined} onClick={() => { if (!renaming) closePanel(); }} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
             <button type="submit" data-workbench-ai-thread-rename-save="" aria-disabled={renaming || !draft.trim() || undefined} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: renaming || !draft.trim() ? 0.55 : 1, cursor: renaming || !draft.trim() ? 'default' : 'pointer' }}>{t('保存')}</button>
           </div>
         </form>

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R701] — 2026-12-05
+
+- **会话重命名输入框与取消钮忙碌不夺焦**：重命名表单的 `input` 用 `disabled={renaming}`，回车提交后输入框立即禁用，焦点落回 `body`；「取消」同样原生禁用。输入框改 `readOnly` + `aria-busy`，提交期焦点留在框内；取消钮改 `aria-disabled` + 点击短路；`submitRename` 既有 `renaming` 闸继续防重复提交。更新 `aiPanelPolish` 旧钉；新增 `threadRenameInputFocusR701` 2 测；共 22 过；`tsc --noEmit` 0。
+
+---
+
 ## [R700] — 2026-12-05
 
 - **composer 工具栏忙碌不夺焦**：添加文件／添加路径／附件移除／权限档／模型档／模型管理六颗都挂原生 `disabled={disabled}`；composer 清空或进入确认期时焦点一并被踢走。统一改 `aria-disabled`，点击与 ArrowDown 全部在锁定态短路；权限/模型两颗保留既有无障碍语义，附件四钮补 `.55` 灰态并抑制 hover。更新 `agentAttachments` 六钮旧钉并补“锁定态点击零调用”；新增 `composerToolbarBusyFocusR700` 3 测；共 27 过；`tsc --noEmit` 0。
