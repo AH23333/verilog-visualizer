@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667to] — 2026-12-03
+
+- **AI 配置开合钮 aria-controls 只指真会渲染的面板**：真窗 DOM 断引用扫描（AI 配置展开）：开合钮 aria-controls="vv-ai-config-native"，但面板渲染前提是 configOpen && agent；浏览器预览/状态未读到时 agent 为空，点开只有「已展开」没有面板，读屏按控件关系找不到区域。修：控件判据与面板渲染前提对齐——configOpen && agent 才挂 aria-controls（aider/native 二选一）；补回归钉，真窗复扫 0 断引用。
+
+---
+
 ## [R667tn] — 2026-12-03
 
 - **底面板三个 tabpanel 常驻（aria-controls 有落点）**：真窗 DOM 扫描：底面板打开、问题 tab 激活时，输出 tab 的 aria-controls="vv-bp-output-body" 指向不存在的元素（问题体同理）——tab 面板被三目条件渲染，未激活那颗直接不在 DOM，读屏按控件关系找不到面板。修：问题/输出两体改成与终端体同款 keep-mounted，hidden 切隐；三颗 tab 的 aria-controls 从此都有唯一落点。定向 54 测＋tsc 过，真窗复扫 boot/面板打开均 0 断引用。
