@@ -259,7 +259,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   };
   const menu = (id: MenuId, title: string, entries: MenuEntry[]) => (
     <div className="tb-menu" key={id}>
-      <button className={'tb-menu-title' + (open === id ? ' tb-menu-open' : '')}
+      <button type="button" className={'tb-menu-title' + (open === id ? ' tb-menu-open' : '')}
         data-titlebar-menu-btn={id}   // R589（F）：四颗根钮此前**没有任何 data 钩子**（真窗 tabwalk 链 11–14：
                                        // `hook/ds` 与 `aria` 全空）＝台架与测试只能按中文文本「文件(F)」认它，
                                        // 换 en 壳必失效——同 R582 那颗「发送」钮的形状。纯钩子，⛔ 动文案/助记。
@@ -277,7 +277,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
           {entries.map((entry, i) => entry.separator
             ? <div className="tb-sep" key={`sep${i}`} role="separator" />
             : (
-              <button className="tb-menu-item" key={entry.label}
+              <button type="button" className="tb-menu-item" key={entry.label}
                 role={entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
                 aria-checked={entry.checked}
                 // R667e（c27）：指针扫过＝焦点跟到该行（原生菜单同款）——旧形 hover 只上色、
@@ -336,7 +336,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       </div>
       {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。
           B5c：有活动格＝「● name - 工程名」（VS Code 窗口标题形；脏点随 syncDirtyTitle 的 ● 契约）。 */}
-      <button className="tb-command-center" data-titlebar-command-center
+      <button type="button" className="tb-command-center" data-titlebar-command-center
         title={t('命令面板（Ctrl+Shift+P）')} aria-label={`${windowTitle}，${t('命令面板（Ctrl+Shift+P）')}`} onClick={onOpenPalette}>
         <span className="codicon codicon-search" aria-hidden="true" />
         <span className="tb-cc-name">{windowTitle}</span>
@@ -346,11 +346,11 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
             R582：三颗窗控钮**不进 Tab 序**（`tabIndex={-1}`）——真窗实测（p101 gate `tabwalk`）
             从 AI 面板一路 Tab 会走到「最小化 → 最大化 → 关闭」，回车即关程序＝键盘路径上的破坏性动作。
             Windows 惯例＝标题栏按钮由鼠标与系统快捷键（Alt+F4／Win）负责；⛔ 顺手 aria-hidden（读屏照常念）。 */}
-        <button className="tb-win-btn" data-titlebar-minimize tabIndex={-1} title={t('最小化')} aria-label={t('最小化')}
+        <button type="button" className="tb-win-btn" data-titlebar-minimize tabIndex={-1} title={t('最小化')} aria-label={t('最小化')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'minimize' })}><span className="codicon codicon-chrome-minimize" aria-hidden="true" /></button>
-        <button className="tb-win-btn" data-titlebar-maximize tabIndex={-1} title={t('最大化/还原')} aria-label={t('最大化/还原')}
+        <button type="button" className="tb-win-btn" data-titlebar-maximize tabIndex={-1} title={t('最大化/还原')} aria-label={t('最大化/还原')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'maximize' })}><span className={`codicon codicon-${maximized ? 'chrome-restore' : 'chrome-maximize'}`} aria-hidden="true" /></button>
-        <button className="tb-win-btn tb-win-close" data-titlebar-close tabIndex={-1} title={t('关闭')} aria-label={t('关闭')}
+        <button type="button" className="tb-win-btn tb-win-close" data-titlebar-close tabIndex={-1} title={t('关闭')} aria-label={t('关闭')}
           onClick={() => desktopInvoke('vvh_window_control', { op: 'close' })}><span className="codicon codicon-chrome-close" aria-hidden="true" /></button>
       </div>
     </div>

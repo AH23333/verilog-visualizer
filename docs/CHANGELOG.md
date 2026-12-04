@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qs] — 2026-12-03
+
+- **标题栏按钮不默认 submit**：表单语义缺陷：TitleBar 6 颗 button（菜单题、命令中心、窗口控制等）全未写 type，默认 submit。统一补 type=button，菜单/命令面板打开与窗控行为不变。新增 titleBarButtonTypeR667qs.test.ts：AST 核对 6/6。
+
+---
+
 ## [R667qr] — 2026-12-03
 
 - **画布应用按钮不默认 submit**：表单语义缺陷：CanvasApp 9 颗 button 有 6 颗未写 type（空态新建/打开、转到文件、错误重试等），默认 submit。统一补 type=button，空态与错误恢复动作不变。新增 canvasAppButtonTypeR667qr.test.ts：AST 核对 9/9。
