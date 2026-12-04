@@ -18,7 +18,8 @@ describe('R667tt：终端页签 nested-interactive 治理', () => {
   it('Delete 键关当前页签，方向键在整条 tablist 里搬焦点', () => {
     const s = src();
     expect(s).toContain("else if (e.key === 'Delete')");
-    expect(s).toContain('void closeSession(m.id);');
+    expect(s).toContain('closeSession(m.id)');
+    expect(s).toContain('focusAfterTerminalClose();');
     expect(s).toContain("e.currentTarget.closest('[role=\"tablist\"]')?.querySelectorAll<HTMLElement>('[data-workbench-term-tab]')");
   });
 });

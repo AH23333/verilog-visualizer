@@ -416,17 +416,17 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
   }, []);
 
   /** 关一颗：活＝必确认（宿主没「有前台进程」RPC——宁可多确认一次）；已退出＝静默收。 */
-  const closeSession = async (id: number): Promise<void> => {
+  const closeSession = async (id: number): Promise<boolean> => {
     const m = tabs.find((x) => x.id === id);
-    if (!m) return;
+    if (!m) return false;
     if (m.ghost) {
       // 墓碑＝只摘（没东西可杀——它的 shell 早就死了）
       setTabs((ts) => ts.filter((x) => x.id !== id));
-      return;
+      return true;
     }
     if (!m.exited) {
       const ok = await showConfirm({ title: t('关闭终端会话'), message: confirmCloseText(m.title), confirmLabel: t('杀掉'), cancelLabel: t('取消') });
-      if (!ok) return;
+      if (!ok) return false;
     }
     await bridgeTermClose(id, termTokenGet(id) ?? '').catch(() => { /* 不在册＝NOT_FOUND 真话——本地已清，算同义 */ });
     termTokenDel(id);
@@ -439,7 +439,18 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       if (nxt !== null && termRef.current) await attach(termRef.current, nxt);
       else setActiveId(null);
     }
+    return true;
   };
+
+  /** R667tu：删掉一颗页签后焦点不能掉 body——先落新活动页签，没了落「新建终端」。 */
+  const focusAfterTerminalClose = (): void => {
+    requestAnimationFrame(() => {
+      const selected = document.querySelector<HTMLElement>('[data-workbench-term-tab][aria-selected="true"]');
+      const anyTab = document.querySelector<HTMLElement>('[data-workbench-term-tab]');
+      (selected ?? anyTab ?? document.querySelector<HTMLElement>('[data-workbench-terminal-new]'))?.focus();
+    });
+  };
+
 
   /** 墓碑点击＝重开新壳（名字沿用——OSC 一到就换它自己的题；⛔ 自动复活〔用户亲手点〕）。 */
   const respawnGhost = async (ghostId: number): Promise<void> => {
@@ -528,7 +539,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
                   else if (e.key === 'End') next = tabs.length - 1;
                   else if (e.key === 'Delete') {
                     e.preventDefault();
-                    void closeSession(m.id);
+                    void closeSession(m.id).then((closed) => { if (closed) focusAfterTerminalClose(); });
                     return;
                   } else if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -555,7 +566,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           <button type="button" className="vv-term-tab-active-close" data-workbench-term-close-active
             title={activeTab.ghost ? t('摘掉这条墓碑') : t('关闭当前会话')}
             aria-label={activeTab.ghost ? t('摘掉这条墓碑') : t('关闭当前会话')}
-            onClick={() => { void closeSession(activeTab.id); }}>
+            onClick={() => { void closeSession(activeTab.id).then((closed) => { if (closed) focusAfterTerminalClose(); }); }}>
             <span className="codicon codicon-close" aria-hidden="true" />
           </button>
         )}
