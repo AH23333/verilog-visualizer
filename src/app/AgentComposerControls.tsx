@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { t } from '../i18n';
 import { errorText } from './errorText';
-import { shortForWidth } from './displayFace';
 import type { AgentAttachment } from './useAgentAttachments';
 import { configureOpencodePermission } from './useAgentConnection';
 
@@ -218,12 +217,10 @@ export function AgentComposerControls({
   const modelLabel = backend === 'mock'
     ? t('模型不适用')
     : currentModel?.label ?? (model || (defaultModel ? t('默认 · {model}', { model: defaultModel.label }) : t('默认模型')));
-  // R667at：模型 id 常带 provider 前缀，按钮只有一截宽——上屏只念最后一段并按宽折字，
-  // 完整名仍进 aria/title 与展开后的菜单。
-  const modelFace = (label: string): string => {
-    const tail = label.includes('/') ? label.slice(label.lastIndexOf('/') + 1) : label;
-    return shortForWidth(tail, 12);
-  };
+  // R667at：模型 id 常带 provider 前缀，按钮只有一截宽——上屏只念最后一段。
+  // R667qf：折字交给 CSS ellipsis，DOM 里保留全名——旧形先截成「Default mode…」，
+  // aria-label 却是「Current model · Default model」，axe label-content-name-mismatch。
+  const modelFace = (label: string): string => label.includes('/') ? label.slice(label.lastIndexOf('/') + 1) : label;
   const modelOptions: MenuOption[] = models.map((m) => ({
     id: m.id,
     label: m.label,

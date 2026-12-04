@@ -12,10 +12,11 @@ describe('R667at AI 模型按钮短脸', () => {
     expect(shortForWidth('bailu', 12)).toBe('bailu');
   });
 
-  it('模型按钮只念末段并折字，管理钮说全', () => {
+  it('模型按钮只念末段，折字交给 CSS（R667qf）', () => {
     const c = read('src/app/AgentComposerControls.tsx');
     expect(c).toContain("label.slice(label.lastIndexOf('/') + 1)");
     expect(c).toContain('{modelFace(modelLabel)}');
+    expect(c).not.toContain('shortForWidth(tail, 12)');
     expect(c).toContain("{t('模型管理')}");
     expect(c).not.toContain("{t('管理')}");
   });

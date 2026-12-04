@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qf] — 2026-12-03
+
+- **模型按钮可见字与可访问名对齐**：可访问性缺陷：英文界面模型按钮的可见字先被 shortForWidth(...,12) 截成「Default mode…」，aria-label 却是「Current model · Default model」，axe 报 label-content-name-mismatch（读屏与视觉名不一致）。改为只去掉 provider 前缀、不预截断，折字交给已有 CSS text-overflow: ellipsis；完整名仍在 aria-label/title。英文真窗 axe 该规则 0，按钮 innerText=Default model、aria=Current model · Default model。新增 modelPickerNameR667qf.test.ts，并更新 R667at 旧钉。
+
+---
+
 ## [R667qe] — 2026-12-03
 
 - **同一波根解析失败只提示一次**：体验缺陷：首屏三路线程持久化同时起手，bridgeStatus 两试都断时每路各广播一遍「⚠ 工程根解析失败」，AIPanel 连闪多条同文提示（浏览器预览实测 6 条 console、多条闪存）。rootOf 内加 2s 同波折叠：首条照常广播上屏，后续同波重复只进 console（保留逐路栈），不共用解析、不改换线程与 epoch 语义。单测：三路并发 6 次 bridge、广播 1 次、console 3 条；threadStore 34/34 全绿。新增 R667qe 案。
