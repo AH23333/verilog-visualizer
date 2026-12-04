@@ -206,7 +206,7 @@ export default function SandboxFileTree({
 
   const inputStyle: React.CSSProperties = {
     flex: 1, minWidth: 0, background: 'var(--input-bg)', color: 'var(--text)',
-    border: '1px solid var(--accent)', borderRadius: 2, padding: '1px 4px', fontSize: 'var(--fs-md)',
+    border: '1px solid var(--accent)', borderRadius: 2, height: 24, boxSizing: 'border-box', padding: '1px 4px', fontSize: 'var(--fs-md)',
   };
 
   const fileRow = (f: SandboxFile, depth: number) => {
@@ -272,7 +272,7 @@ export default function SandboxFileTree({
             title={t('重命名')}
             aria-label={t('重命名「{name}」', { name: f.name })}
             className="sb-rename-btn"
-            style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 2px', opacity: 0.5, flexShrink: 0, display: 'inline-flex' }}>
+            style={{ width: 24, height: 24, justifyContent: 'center', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, opacity: 0.5, flexShrink: 0, display: 'inline-flex' }}>
             <Pencil aria-hidden="true" size={12} />
           </button>
         )}
