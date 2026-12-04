@@ -1563,7 +1563,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       {roDoc && <p className="d" data-workbench-source-config-readonly>{t('这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。')}</p>}
       <div className="vv-source" data-workbench-source ref={hostRef} style={diffOpen ? { display: 'none' } : undefined}>
         {err
-          ? <p className="d" data-workbench-source-error>{openErrMsg(err)}</p>
+          ? <p className="d" role="alert" data-workbench-source-error>{openErrMsg(err)}</p>
           : body === null
             ? <p className="d">{t('读取中…')}</p>
             : null}
@@ -3464,7 +3464,7 @@ export default function IdeShell() {
               </section>
             ) : (
               <>
-            {sideErr && <p className="d" data-workbench-list-error>{t('清单没能读出来：{msg}', { msg: sideErr })}</p>}
+            {sideErr && <p className="d" role="alert" data-workbench-list-error>{t('清单没能读出来：{msg}', { msg: sideErr })}</p>}
             {sources === null || docs === null
               ? <p className="d">{t('读取中…')}</p>
               : (
