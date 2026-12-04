@@ -1506,7 +1506,6 @@ export const EN: Record<string, string> = {
   '清空输出': 'Clear Output',
   '打开 {path} 第 {line} 行': 'Open {path} at line {line}',
   '打开 {path} 第 {line} 行第 {column} 列': 'Open {path} at line {line}, column {column}',
-  '{path} 第 {line} 行，第 {column} 列': '{path}, line {line}, column {column}',
   '{path} 第 {line} 行，第 {column} 列：{text}': '{path}, line {line}, column {column}: {text}',
   '切换缩略图（Minimap）': 'Toggle Minimap',
   '编辑器字体放大': 'Editor Font Zoom In',
@@ -2126,5 +2125,8 @@ export const EN: Record<string, string> = {
   '窗口打开方式：新窗、本窗、每次问': 'Window open mode: new window, this window, ask each time',
   '当前值里没有匹配「{q}」的设置。': 'No settings match "{q}" in the current values.',
   '当前': 'Current',
+  '快捷键': 'Keyboard Shortcuts',
+  '仿真速度': 'Simulation speed',
+  '收起 API 配置': 'Collapse API configuration',
 
 };
