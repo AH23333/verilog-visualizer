@@ -1614,6 +1614,14 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           ref={popoverRef}
           id="vv-ai-thread-popover"
           data-workbench-ai-thread-popover=""
+          onBlur={(e) => {
+            // R667uc：菜单/面板是页内浮层（非 modal）——Tab 走出最后一颗时旧形浮层照挂，
+            // 焦点已在页面上、菜单还遮着。焦点真离开浮层才收，且⛔ 抢焦点（用户已经 Tab 到别处）。
+            if (busy) return;
+            const next = e.relatedTarget as Node | null;
+            if (next && e.currentTarget.contains(next)) return;
+            closePanel(false);
+          }}
           style={{ position: 'fixed', left: popoverPos.left, top: popoverPos.top, width: panel === 'menu' ? 180 : 280, maxWidth: 'calc(100vw - 16px)', zIndex: 2300, ['--ai-pop-max' as string]: popoverPos.popMax } as React.CSSProperties}
         >
       {/* ：这族线程弹层（会话操作菜单／分叉删除面板／重命名面板）统一吃高度帽——
