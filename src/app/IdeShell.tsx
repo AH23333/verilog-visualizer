@@ -749,7 +749,7 @@ function SourcePanel(props: IDockviewPanelProps) {
       diffOrigRef.current?.dispose();   // 原 model＝本视图的料可弃；活 model ⛔ 跟着销毁（那是主编辑器的命根）
       diffOrigRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- effect [diffOpen]：基准首读 diffBaseRef（⛔ state 进 deps＝换基准整挂）
+    // effect [diffOpen]：基准首读 diffBaseRef（⛔ state 进 deps＝换基准整挂）
   }, [diffOpen]);
   // 基准换了而 diff 开着＝原样刷新 original（⛔ 重挂编辑器丢滚动/光标）。
   useEffect(() => {
@@ -3306,7 +3306,7 @@ export default function IdeShell() {
     window.addEventListener('pagehide', flush);
     write();
     return () => { window.removeEventListener('pagehide', flush); if (timer) clearTimeout(timer); ev.dispose(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- status?.projectRoot＝键的分档维度（换根换键）
+    // status?.projectRoot＝键的分档维度（换根换键）
   }, [api, status?.projectRoot]);
   // R422：脏关闭守卫接线——dockview 8.8.0 ⛔ 可取消的关闭事件（工单原设想的 onWillClosePanel 实读
   //   dist 不存在；× ＝.dv-default-tab-action 的 click→api.close，tab 条键盘 Delete/Backspace 走

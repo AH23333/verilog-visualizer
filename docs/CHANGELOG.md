@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nv] — 2026-12-03
+
+- **摘除三条失效的 eslint 抑制指令**：IdeShell 两处、SandboxCanvas 一处 exhaustive-deps 抑制已不命中任何告警，ESLint 反报 Unused eslint-disable。保留解释文字，摘掉指令前缀。新增 staleDisablesR667nv。
+
+---
+
 ## [R667nu] — 2026-12-03
 
 - **输入框对话框的读屏名走中文**：QuickInput 输入框对话框无标题无提示时 aria-label 兜底硬编码英文 input；输入框本身已有中文兜底。对话框改 t(输入内容)，en 表补 Input。新增 quickInputDialogNameR667nu。

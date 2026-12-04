@@ -820,7 +820,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const s = settingsStore.getSandboxSettings();
     const g = Math.max(1, s.gridSize || 16);
     return s.snapToGrid ? Math.round(v / g) * g : Math.round(v);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 动态读 store，⛔ dep（r18[8] undo 栈断根因）
+  // 动态读 store，⛔ dep（r18[8] undo 栈断根因）
   }, []);
 
   // Create a cell by type at given position. `id` must be supplied at construction when
