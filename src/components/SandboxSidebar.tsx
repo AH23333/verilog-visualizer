@@ -377,7 +377,7 @@ function SandboxSidebar({
             </div>
           ))}
           {gates.length === 0 && (
-            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('把当前电路保存为部件后可复用；「复制到沙盒」的子部件也在此列出，均可打开编辑')}</div>
+            <div role="status" style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('把当前电路保存为部件后可复用；「复制到沙盒」的子部件也在此列出，均可打开编辑')}</div>
           )}
           </div>)}
 
