@@ -1229,8 +1229,8 @@ function AgentStopNotice({ stop, retry, recover }: { stop: AgentStopState; retry
   }
   if (stop.phase !== 'unconfirmed') return null;
   return (
-    <div role="alert" data-workbench-ai-stop-unconfirmed style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-error)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-      <span>{t(AGENT_STOP_UNCONFIRMED)}</span>
+    <div data-workbench-ai-stop-unconfirmed style={{ margin: '2px 0 4px', fontSize: 11, color: 'var(--ide-error)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+      <span role="alert">{t(AGENT_STOP_UNCONFIRMED)}</span>
       <button
         type="button"
         data-workbench-ai-stop-retry

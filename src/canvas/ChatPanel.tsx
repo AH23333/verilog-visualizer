@@ -478,8 +478,8 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           <div role="status" data-workbench-ai-stop-checking style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{t(AGENT_STOP_CHECKING)}</div>
         )}
         {agentStop.state.phase === 'unconfirmed' && (
-          <div role="alert" data-workbench-ai-stop-unconfirmed style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--vscode-errorForeground, #f44)' }}>
-            <span style={{ flex: '1 1 180px' }}>{t(AGENT_STOP_UNCONFIRMED)}</span>
+          <div data-workbench-ai-stop-unconfirmed style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--vscode-errorForeground, #f44)' }}>
+            <span role="alert" style={{ flex: '1 1 180px' }}>{t(AGENT_STOP_UNCONFIRMED)}</span>
             <button type="button" data-workbench-ai-stop-retry onClick={() => { void retryStop(); }}
               style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
               {t(AGENT_STOP_RETRY)}
