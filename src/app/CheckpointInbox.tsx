@@ -148,7 +148,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
         </p>
       )}
       {list && rows.length === 0 && (
-        <p data-vv-cp-empty="" style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
+        <p data-vv-cp-empty="" role="status" aria-live="polite" style={{ margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
           {t('还没有检查点。发一条消息后会自动留一个；换用其他 AI 服务或后台没起来时，这里不会记录。')}
         </p>
       )}
