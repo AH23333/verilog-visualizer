@@ -5,14 +5,14 @@ import { resolve } from 'node:path';
 describe('R687：API 配置钮忙碌期不夺焦', () => {
   const source = readFileSync(resolve(process.cwd(), 'src/app/AIPanel.tsx'), 'utf8');
 
-  it('busy 时用 aria-disabled，不挂原生 disabled', () => {
-    expect(source).toContain('aria-disabled={busy || undefined}');
+  it('busy 或无 agent 时用 aria-disabled，不挂原生 disabled', () => {
+    expect(source).toContain('aria-disabled={busy || !agent || undefined}');
     expect(source).not.toContain('disabled={busy}');
   });
 
-  it('忙碌时点击短路，灰态与手型同步', () => {
-    expect(source).toContain('if (!busy) onConfigOpenChange(!configOpen);');
-    expect(source).toContain("cursor: busy ? 'default' : 'pointer'");
-    expect(source).toContain('opacity: busy ? 0.55 : 1');
+  it('忙碌/无目标时点击短路，灰态与手型同步', () => {
+    expect(source).toContain('if (!busy && agent) onConfigOpenChange(!configOpen);');
+    expect(source).toContain("cursor: busy || !agent ? 'default' : 'pointer'");
+    expect(source).toContain('opacity: busy || !agent ? 0.55 : 1');
   });
 });

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R717] — 2026-12-05
+
+- **API 配置钮无目标时不假装展开**：`AgentStatusRow` 的配置钮旧形 `aria-expanded={configOpen}` 只判本地状态，`agent` 缺席（状态未读回/模型信息读不到）时 `aria-controls` 为 `undefined` 却仍报「已展开」，按下去也不会有面板。改为 `aria-expanded={configOpen && !!agent}`，无 `agent` 时 `aria-disabled` + 点击短路，灰态与手型同步；两块配置面板的渲染前提不变。更新 `configToggleBusyFocusR687`、`aiConfigTargetR667to` 两处旧钉；新增 `aiConfigToggleTargetR717` 2 测；与 `aiConfigControlsR667lr` 共 8 过；`tsc --noEmit` 0。
+
+---
+
 ## [R716] — 2026-12-05
 
 - **`aria-disabled` 统一灰态**：焦点保留改造后，禁用感不再依赖各组件内联补丁——`index.css` 给 `button`/`input`/`select`/`textarea[aria-disabled='true']` 统一 `.4` 灰与 `not-allowed`，且**不设** `pointer-events:none`（保留 Tab 可达与可读名）。新增 `ariaDisabledVisualR716` 2 测；与 `a11yKeyboard`/`forcedColors` 共 19 过；`tsc --noEmit` 0。

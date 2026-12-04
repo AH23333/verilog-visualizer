@@ -704,11 +704,11 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
         <button
           type="button"
           data-workbench-ai-config-toggle
-          aria-expanded={configOpen}
+          aria-expanded={configOpen && !!agent}
           aria-controls={configOpen && agent ? (agent.backend === 'aider' ? 'vv-ai-config-aider' : 'vv-ai-config-native') : undefined}
-          aria-disabled={busy || undefined}
-          onClick={() => { if (!busy) onConfigOpenChange(!configOpen); }}
-          style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.55 : 1, fontFamily: 'inherit' }}
+          aria-disabled={busy || !agent || undefined}
+          onClick={() => { if (!busy && agent) onConfigOpenChange(!configOpen); }}
+          style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen && agent ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: busy || !agent ? 'default' : 'pointer', opacity: busy || !agent ? 0.55 : 1, fontFamily: 'inherit' }}
         >
           <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
           {t('API 配置')}
