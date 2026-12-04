@@ -176,19 +176,8 @@ export default function SandboxFileTree({
     const isRenaming = localRename?.key === f.id;
     return (
       <div key={f.id} data-sbfile={f.name} draggable={!isRenaming}
-        role="button"
-        tabIndex={0}
-        aria-label={t('打开文件「{name}」', { name: f.name })}
-        aria-current={isActive ? 'true' : undefined}
-        aria-pressed={selected}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); return; }
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(f); }
-        }}
         onDragStart={(e) => onDragStart(e, selectedIds.has(f.id) ? Array.from(selectedIds) : [f.id], 'files')}
         onDragEnd={onDragEnd}
-        onClick={(e) => { if (e.ctrlKey || e.metaKey) onSelectToggle(f.id, e); else onOpen(f); }}
         onContextMenu={(e) => { e.stopPropagation(); onFileContextMenu(e, f); }}
         className="sb-file-row"
         style={{
@@ -198,31 +187,45 @@ export default function SandboxFileTree({
           borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
           color: isActive ? 'var(--text)' : 'var(--text-secondary)',
         }}>
-        {/* 状态圆点：与编译模式行节奏一致（激活＝accent，其余＝muted） */}
-        <div style={{ width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
-          background: isActive ? 'var(--accent)' : 'var(--text-muted)' }} />
-        <span style={{ flexShrink: 0, display: 'inline-flex', color: 'var(--text-muted)' }}><FileText aria-hidden="true" size={14} /></span>
         {isRenaming ? (
-          <input
-            autoFocus
-            aria-label={t('重命名「{name}」', { name: f.name })}
-            // R521（G5）：行内改名只收**叶子名**——铅笔塞 baseName（旧形塞 f.name 全路径：
-            // 子文件夹里的档一开铅笔就是整条 `sub/a.v`，blur 未改提交＝全路径当叶子名、
-            // handleFileRenameCommit 按 dirOf 再嵌一层 `sub/sub/a.v`）。isRenaming 成立
-            // ⇒ localRename 必在且 key 相符（旧形的 else 兜底是死枝）。
-            defaultValue={localRename!.value}
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => {
-              if (imeComposing(e.nativeEvent)) return;
-              if (e.key === 'Enter') { onRenameCommit({ kind: 'file', key: f.id }, (e.target as HTMLInputElement).value); setLocalRename(null); }
-              if (e.key === 'Escape') { setLocalRename(null); }
-            }}
-            onBlur={(e) => { onRenameCommit({ kind: 'file', key: f.id }, e.currentTarget.value); setLocalRename(null); }}
-            style={inputStyle} />
+          <>
+            <div style={{ width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
+              background: isActive ? 'var(--accent)' : 'var(--text-muted)' }} />
+            <span style={{ flexShrink: 0, display: 'inline-flex', color: 'var(--text-muted)' }}><FileText aria-hidden="true" size={14} /></span>
+            <input
+              autoFocus
+              aria-label={t('重命名「{name}」', { name: f.name })}
+              // R521（G5）：行内改名只收**叶子名**——铅笔塞 baseName（旧形塞 f.name 全路径：
+              // 子文件夹里的档一开铅笔就是整条 `sub/a.v`，blur 未改提交＝全路径当叶子名、
+              // handleFileRenameCommit 按 dirOf 再嵌一层 `sub/sub/a.v`）。isRenaming 成立
+              // ⇒ localRename 必在且 key 相符（旧形的 else 兜底是死枝）。
+              defaultValue={localRename!.value}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (imeComposing(e.nativeEvent)) return;
+                if (e.key === 'Enter') { onRenameCommit({ kind: 'file', key: f.id }, (e.target as HTMLInputElement).value); setLocalRename(null); }
+                if (e.key === 'Escape') { setLocalRename(null); }
+              }}
+              onBlur={(e) => { onRenameCommit({ kind: 'file', key: f.id }, e.currentTarget.value); setLocalRename(null); }}
+              style={inputStyle} />
+          </>
         ) : (
-          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.name}>
-            {baseName(f.name)}
-          </span>
+          <button type="button" className="sb-file-main"
+            aria-label={t('打开文件「{name}」', { name: f.name })}
+            aria-current={isActive ? 'true' : undefined}
+            aria-pressed={selected}
+            onKeyDown={(e) => {
+              if (e.key === 'F2') { e.preventDefault(); setLocalRename({ key: f.id, value: baseName(f.name) }); }
+            }}
+            onClick={(e) => { if (e.ctrlKey || e.metaKey) onSelectToggle(f.id, e); else onOpen(f); }}>
+            {/* 状态圆点：与编译模式行节奏一致（激活＝accent，其余＝muted） */}
+            <div style={{ width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
+              background: isActive ? 'var(--accent)' : 'var(--text-muted)' }} />
+            <span style={{ flexShrink: 0, display: 'inline-flex', color: 'var(--text-muted)' }}><FileText aria-hidden="true" size={14} /></span>
+            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }} title={f.name}>
+              {baseName(f.name)}
+            </span>
+          </button>
         )}
         {!isRenaming && (
           <button

@@ -643,6 +643,21 @@ code[class*="language-"] {
 .sb-file-row:hover { background: var(--surface-hover) !important; color: var(--text) !important; }
 .sb-file-row:hover .sb-rename-btn { opacity: 1 !important; }
 .sb-rename-btn:hover { color: var(--text) !important; }
+/* R667oi：文件行主操作是原生按钮，改名铅笔是同级兄弟（⛔ 行扮 role=button 再包 input/button）。 */
+.sb-file-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sb-file-main:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 4px; }
 
 /* 画布导出下拉项（R500，44 号档 P2-13）：hover 走类——旧形 onMouseEnter/onMouseLeave
    JS 手摇 style.background（键盘焦点态永远拿不到）；底色进类＝内联不再压 :hover */

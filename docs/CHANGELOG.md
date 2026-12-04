@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667oi] — 2026-12-03
+
+- **沙盒文件行主操作改原生按钮，改名铅笔不再嵌进 role=button**：沙盒文件树每行 div 扮 role=button，行内又嵌改名 input 与铅笔 button，键盘/读屏在同一行撞出多层控件。行改纯容器，文字区改原生 button.sb-file-main（打开/多选/F2 都挂在它上，Enter/空格走浏览器默认），改名输入与铅笔留同级；同步 sandboxFileKeyboardR667gf 的旧键盘钉。新增 sandboxFileRowButtonR667oi。
+
+---
+
 ## [R667oh] — 2026-12-03
 
 - **问题行主操作改原生按钮，复制钮不再嵌进 role=button**：问题面板每行 li 扮 role=button，行内又嵌「复制这条问题」button，读屏与键盘会在同一点撞出两层按钮。li 改为纯容器，行文字区改成原生 button.vv-bp-row-main（数据锚随迁，Enter/Space 走浏览器默认），复制钮保持兄弟；焦点环补 :focus-within。同步 problemsPanelFocusR667j 的 CSS 期望。新增 problemRowButtonR667oh。
