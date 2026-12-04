@@ -668,7 +668,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
               type="button"
               data-workbench-ai-status-retry
               onClick={() => void refresh()}
-              style={{ flex: 'none', padding: '1px 7px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+              style={{ flex: 'none', minHeight: 24, padding: '0 7px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
             >
               {t('重试')}
             </button>
@@ -767,7 +767,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
             // R667na：模型名可能含中文；组合态 Enter 是确认候选，⛔ 当失焦提交。
             if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
           }}
-          style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
+          style={{ flex: '1 1 auto', minWidth: 0, height: 24, boxSizing: 'border-box', fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />
       </div>
       )}
@@ -781,7 +781,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
             data-workbench-ai-model-revert
             onClick={() => void revertModel()}
             title={t('清空模型设置＝使用内置默认模型')}
-            style={{ flex: 'none', padding: '1px 8px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{ flex: 'none', minHeight: 24, padding: '0 8px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
           >
             {roster.defaultModel ? t('恢复默认（{m}）', { m: roster.defaultModel }) : t('恢复内置默认模型')}
           </button>
@@ -1283,7 +1283,7 @@ function AgentStopNotice({ stop, retry, recover }: { stop: AgentStopState; retry
         type="button"
         data-workbench-ai-stop-retry
         onClick={retry}
-        style={{ padding: '1px 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+        style={{ minHeight: 24, padding: '0 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
       >
         {t(AGENT_STOP_RETRY)}
       </button>
@@ -1291,7 +1291,7 @@ function AgentStopNotice({ stop, retry, recover }: { stop: AgentStopState; retry
         type="button"
         data-workbench-ai-stop-recover
         onClick={recover}
-        style={{ padding: '1px 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+        style={{ minHeight: 24, padding: '0 6px', fontSize: 11, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
       >
         {t(AGENT_STOP_RECOVER)}
       </button>
@@ -1804,7 +1804,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
                 type="button"
                 data-workbench-ai-thread-search-retry=""
                 onClick={() => { void runSearch(query); }}
-                style={{ flex: 'none', padding: '1px 7px', fontSize: 10.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 3, cursor: 'pointer', fontFamily: 'inherit' }}
+                style={{ flex: 'none', minHeight: 24, padding: '0 7px', fontSize: 10.5, background: 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 3, cursor: 'pointer', fontFamily: 'inherit' }}
               >
                 {t('重试')}
               </button>
