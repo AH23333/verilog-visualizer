@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qx] — 2026-12-03
+
+- **存储器查看弹窗按钮不默认 submit**：表单语义缺陷：MemoryViewModal 4 颗 button（关闭、上一页/下一页、跳转等）全未写 type，默认 submit。统一补 type=button，分页与跳转读数不变。新增 memoryViewButtonTypeR667qx.test.ts：AST 核对 4/4。
+
+---
+
 ## [R667qw] — 2026-12-03
 
 - **总线位宽弹窗按钮不默认 submit**：表单语义缺陷：BusWidthDialog 4 颗 button（取消、确定、位宽预设等）全未写 type，默认 submit。统一补 type=button，位宽校验与确认回调不变。新增 busWidthButtonTypeR667qw.test.ts：AST 核对 4/4。

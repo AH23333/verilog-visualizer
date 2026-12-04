@@ -120,13 +120,13 @@ export function MemoryViewModal({ cell, onClose }: Props) {
             {t('存储器内容 · {bits} 位 × {words} 字', { bits, words: 1 << capped })}{capped < abits ? t('（仅显示前 256 字）') : ''}
           </span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <button data-mem-fill="0" onClick={() => fillAll('0')} title={t('全部写 0')}
+            <button type="button" data-mem-fill="0" onClick={() => fillAll('0')} title={t('全部写 0')}
               style={{ padding: '2px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                 border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3, background: 'transparent' }}>{t('清零')}</button>
-            <button data-mem-fill="1" onClick={() => fillAll('1')} title={t('全部写 1')}
+            <button type="button" data-mem-fill="1" onClick={() => fillAll('1')} title={t('全部写 1')}
               style={{ padding: '2px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                 border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3, background: 'transparent' }}>{t('全置 1')}</button>
-            <button onClick={onClose} data-testid="memory-close" aria-label={t('关闭')} title={t('关闭')} style={{ border: 'none', background: 'transparent',
+            <button type="button" onClick={onClose} data-testid="memory-close" aria-label={t('关闭')} title={t('关闭')} style={{ border: 'none', background: 'transparent',
               cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>×</button>
           </div>
         </div>
@@ -159,7 +159,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   style={{ width: 90, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />
               ) : (
-                <button data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
+                <button type="button" data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
                   style={{ padding: '1px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                     border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3,
                     background: 'transparent', color: 'var(--text, #333)' }}>
