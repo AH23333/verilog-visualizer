@@ -82,7 +82,9 @@ function SandboxSidebar({
           </button>
         </div>
       ) : (
-      <div data-sandbox-sidebar style={{
+      <div data-sandbox-sidebar role="complementary"
+        aria-label={t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '文件')}
+        style={{
         // R591／#26：`sidebarW` 到这里时**已由 `sandboxSidebarFit` 按宿主现宽封过顶**
         // （收起态＝那根 36 竖条，见上面 `sidebarCollapsed` 支）。⛔ 在这里再补一套宽度判断：
         // 那是第二套探测（宿主宽只有调用方量得到），且正是这颗格今天越界 30px 的同族病形。
