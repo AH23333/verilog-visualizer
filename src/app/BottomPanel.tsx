@@ -251,7 +251,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
         <div className="vv-bp-tabs" role="tablist" aria-label={t('面板')}>
           <button className={'vv-bp-tab' + (tab === 'problems' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.problems = el; }}
-            role="tab" id="vv-bp-tab-problems" aria-selected={tab === 'problems'} aria-controls="vv-bp-body"
+            role="tab" id="vv-bp-tab-problems" aria-selected={tab === 'problems'} aria-controls="vv-bp-problems-body"
             tabIndex={tab === 'problems' ? 0 : -1}
             data-workbench-panel-tab="problems" onClick={() => onTabChange('problems')} onKeyDown={onTabKey}>
             {t('问题')}
@@ -259,7 +259,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           </button>
           <button className={'vv-bp-tab' + (tab === 'output' ? ' vv-bp-tab-active' : '')}
             ref={(el) => { tabRefs.current.output = el; }}
-            role="tab" id="vv-bp-tab-output" aria-selected={tab === 'output'} aria-controls="vv-bp-body"
+            role="tab" id="vv-bp-tab-output" aria-selected={tab === 'output'} aria-controls="vv-bp-output-body"
             tabIndex={tab === 'output' ? 0 : -1}
             data-workbench-panel-tab="output" onClick={() => onTabChange('output')} onKeyDown={onTabKey}>
             {t('输出')}
@@ -416,7 +416,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
         </div>
       </div>
       {tab === 'problems' ? (
-        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-problems">
+        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-problems-body" aria-labelledby="vv-bp-tab-problems">
           {err && (
             <p className="vv-bp-error" data-workbench-panel-error role="alert">{t('诊断留档读不出：{msg}', { msg: err })}</p>
           )}
@@ -483,7 +483,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           )}
         </div>
       ) : (
-        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}
+        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-output-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}
           /* R497 P0-3（wb34）：terminal 档把输出体藏掉——不补＝两个 tabpanel 同屏（aria 还指 output tab）。 */
           hidden={tab !== 'output'}
           onScroll={(e) => { followTailRef.current = isAtTail(e.currentTarget); }}>

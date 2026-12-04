@@ -119,7 +119,10 @@ describe('批次③ a11y 源码钉：IdeShell 活动栏 + BottomPanel + notice +
     expect(bp).toContain('role="tab"');
     expect(bp).toContain("aria-selected={tab === 'problems'}");
     expect(bp).toContain("aria-selected={tab === 'output'}");
-    expect(bp).toContain('aria-controls="vv-bp-body"');
+    expect(bp).toContain('aria-controls="vv-bp-problems-body"');
+    expect(bp).toContain('aria-controls="vv-bp-output-body"');
+    expect(bp).toContain('id="vv-bp-problems-body"');
+    expect(bp).toContain('id="vv-bp-output-body"');
     expect(bp).toContain('role="tabpanel"');
     expect(bp).toContain('aria-labelledby="vv-bp-tab-problems"');
     expect(bp).toContain('aria-labelledby="vv-bp-tab-output"');

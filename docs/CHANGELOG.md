@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nw] — 2026-12-03
+
+- **底板两页 tabpanel 各用各的 id**：问题页与输出页共用 id=vv-bp-body，两枚 tab 的 aria-controls 也都指向它：切到另一页时，未选中的 tab 会关联到对面那张面板。两页改 vv-bp-problems-body / vv-bp-output-body，aria-controls 同步。a11ySurface 期望更新。
+
+---
+
 ## [R667nv] — 2026-12-03
 
 - **摘除三条失效的 eslint 抑制指令**：IdeShell 两处、SandboxCanvas 一处 exhaustive-deps 抑制已不命中任何告警，ESLint 反报 Unused eslint-disable。保留解释文字，摘掉指令前缀。新增 staleDisablesR667nv。
