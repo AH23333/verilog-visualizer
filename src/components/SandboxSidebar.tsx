@@ -73,7 +73,7 @@ function SandboxSidebar({
           display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0,
           background: 'var(--sidebar-bg)', paddingTop: 8,
         }}>
-          <button onClick={onToggleSidebar} data-sandbox-sidebar-expand=""
+          <button type="button" onClick={onToggleSidebar} data-sandbox-sidebar-expand=""
             aria-label={t('展开{what}', { what: t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '侧栏') })}
             title={t('展开{what}', { what: t(SANDBOX_PANEL_TITLE[panel as keyof typeof SANDBOX_PANEL_TITLE] || '侧栏') })}
             style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)',
@@ -116,7 +116,7 @@ function SandboxSidebar({
           <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             {!docMode && (<>
             {onExitSandbox && (
-              <button onClick={onExitSandbox} data-sandbox-exit aria-label={t('退出沙盒，返回电路 / 代码视图')} title={t('退出沙盒，返回电路 / 代码视图')}
+              <button type="button" onClick={onExitSandbox} data-sandbox-exit aria-label={t('退出沙盒，返回电路 / 代码视图')} title={t('退出沙盒，返回电路 / 代码视图')}
                 style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                   cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -129,7 +129,7 @@ function SandboxSidebar({
                 // i18n-exempt: JSX 注释内引用测试夹具锚点原词，非上屏文案
                 ⚠ `button[title="新建文件"]` 是 `tests/_ui.cjs#newSandboxFile` 的夹具锚点：
                 它点完就期望文件已建好，所以这颗**不走弹窗**（弹窗版在右键菜单里）。 */}
-            <button onClick={() => importInputRef.current?.click()} aria-label={t('导入文件')} title={t('导入文件')}
+            <button type="button" onClick={() => importInputRef.current?.click()} aria-label={t('导入文件')} title={t('导入文件')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -139,7 +139,7 @@ function SandboxSidebar({
             {/* R102：新建文件改为**弹窗命名**（与编译模式一致）——早前是点了直接自动命名，
                 用户点的是"新建"却没机会起名。⚠ 测试夹具 `_ui.cjs#newSandboxFile` 已同步
                 改成"点按钮 → 填弹窗 → 确认"，两边必须一起改。 */}
-            <button onClick={async () => {
+            <button type="button" onClick={async () => {
               const v = await askFs({ title: t('新建文件'), label: t('文件名'), defaultValue: 'new_circuit', confirmLabel: t('创建'), validate: V_SB_NAME });
               if (v) handleNew(v);
             }} data-testid="new-file" aria-label={t('新建文件')} title={t('新建文件')}
@@ -149,7 +149,7 @@ function SandboxSidebar({
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <FileText aria-hidden="true" size={14} />
             </button>
-            <button onClick={async () => {
+            <button type="button" onClick={async () => {
               const v = await askFs({ title: t('新建文件夹'), label: t('文件夹名称'), defaultValue: 'my_folder', confirmLabel: t('创建'), validate: V_SB_NAME });
               if (v) handleCreateCommit({ kind: 'folder', folder: '' }, v);
             }} aria-label={t('新建文件夹')} title={t('新建文件夹')}
@@ -159,7 +159,7 @@ function SandboxSidebar({
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-secondary)'; }}>
               <FolderPlus aria-hidden="true" size={14} />
             </button>
-            <button onClick={() => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); }} aria-label={t('刷新')} title={t('刷新')}
+            <button type="button" onClick={() => { refreshFolders(); syncAfterFsOp(); showToast(t('已刷新文件列表')); }} aria-label={t('刷新')} title={t('刷新')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -171,7 +171,7 @@ function SandboxSidebar({
                 文档模式下整组按钮不渲染 ⇒ 栏头⛔ 有收起钮（宽窄两态都量到 `collapseBtn:null`）。
                 自动收起后用户显式展开，这里若还没出口＝回不去的死路（比修前更坏）；
                 「收起／展开」与文件管理那组语义无关，故⛔ 跟着那组的条件走。 */}
-            <button onClick={onToggleSidebar} data-sandbox-sidebar-collapse="" aria-label={t('收起侧栏')} title={t('收起侧栏')}
+            <button type="button" onClick={onToggleSidebar} data-sandbox-sidebar-collapse="" aria-label={t('收起侧栏')} title={t('收起侧栏')}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)',
                 cursor: 'pointer', padding: '5px 6px', lineHeight: 1, display: 'inline-flex', borderRadius: 4, boxSizing: 'border-box' }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text)'; }}
@@ -225,7 +225,7 @@ function SandboxSidebar({
                 <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
                   {t('当前电路（{cells} 器件 / {links} 连线）', { cells: hierarchyTree.groups.reduce((n, g) => n + g.list.length, 0), links: hierarchyTree.links })}
                 </span>
-                <button onClick={() => forceUpdate(n => n + 1)} aria-label={t('刷新层次结构')} title={t('刷新层次结构')}
+                <button type="button" onClick={() => forceUpdate(n => n + 1)} aria-label={t('刷新层次结构')} title={t('刷新层次结构')}
                   style={{ background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 3,
                     color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '0 4px' }}>⟳</button>
               </div>
@@ -340,7 +340,7 @@ function SandboxSidebar({
                 <span style={{ fontSize: '0.625rem', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>▸</span>
               </div>
               {open && group.items.map(it => (
-                <button key={it.label || it.type} onClick={() => doAddCell(it)} data-gate={it.type}
+                <button type="button" key={it.label || it.type} onClick={() => doAddCell(it)} data-gate={it.type}
                   title={t('放置{what}（{type}）', { what: it.label ? t(it.label) : (CN_NAME[it.type] ? t(CN_NAME[it.type]) : it.type), type: it.type })}
                   style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between',
                     gap: 4, padding: '3px 6px', marginBottom: 1, fontSize: 'var(--fs-xs)', background: 'transparent',
@@ -357,7 +357,7 @@ function SandboxSidebar({
           {gates.map(g => (
             <div key={g.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               marginBottom: 1, fontSize: 'var(--fs-xs)' }}>
-              <button onClick={() => placeCustomGate(g)} data-part-name={g.name} title={t('放置部件“{name}”（点击也可在文件面板打开编辑）', { name: g.name })}
+              <button type="button" onClick={() => placeCustomGate(g)} data-part-name={g.name} title={t('放置部件“{name}”（点击也可在文件面板打开编辑）', { name: g.name })}
                 style={{ flex: 1, textAlign: 'left', padding: '3px 6px', background: 'transparent',
                   border: '1px solid var(--border-subtle)', borderRadius: 3, cursor: 'pointer', color: 'var(--text)' }}>
                 {g.name}

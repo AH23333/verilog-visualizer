@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qo] — 2026-12-03
+
+- **沙盒侧栏按钮不默认 submit**：表单语义缺陷：SandboxSidebar 12 颗 button 有 10 颗未写 type（新建、导入、面板收起、文件树动作、部件行等），默认 submit。统一补 type=button，文件树选择与导入 input 链不变。新增 sandboxSidebarButtonTypeR667qo.test.ts：AST 核对 12/12。
+
+---
+
 ## [R667qn] — 2026-12-03
 
 - **沙盒工具条按钮不默认 submit**：表单语义缺陷：SandboxToolbar 18 颗 button（运行/暂停、单步、速度、保存、综合网表、DRC、缩放、布局等）全部未写 type，默认 submit。统一补 type=button，仿真控制与禁用态不变。新增 sandboxToolbarButtonTypeR667qn.test.ts：AST 核对 18/18。
