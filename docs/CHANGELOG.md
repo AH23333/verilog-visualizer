@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ou] — 2026-12-03
+
+- **文档绑定通道只认 initialBindings 一颗输入**：SandboxCanvas 的 doc 绑定同步 effect 为躲开轮询对象换身份把依赖收窄到 doc?.initialBindings，但回调里仍写 doc?.initialBindings，exhaustive-deps 追着 doc 报缺。先把字段摘成 docInitialBindings，effect 只读这一颗；doc 为 null 与无绑定都走同一早退，行为不变。新增 sandboxDocBindingsDepR667ou。
+
+---
+
 ## [R667ot] — 2026-12-03
 
 - **问题行主按钮不再用 font 简写吞字**：c420 把问题行文字区改成原生 button 时用了 `font: inherit`，与 ideShell 既有的「font 简写混 inherit＝整条声明被浏览器丢弃」闸相撞，ideShell.test 常态红。改成 font-family/size/style/weight/line-height 五条逐一继承，视觉不变，闸复绿。

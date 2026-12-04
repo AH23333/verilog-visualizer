@@ -200,12 +200,13 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // M6 绑定通道（doc 模式）：initialBindings 变（init 载入/bindingsChanged 重读/写全回执）
   // 只刷伪 activeFile.partBindings——喂 setActivePartBindings 的 effect（deps 含 partBindings）随之更新。
   // ⛔ 走上面内容通道：那会 setResetNonce 把没动过的画布重置掉（吞选择/缩放）。
+  const docInitialBindings = doc?.initialBindings;
   useEffect(() => {
-    if (!doc) return;
+    if (!docInitialBindings) return;
     setActiveFile((prev: any) => (prev?.id === 'doc'
-      ? { ...prev, partBindings: doc.initialBindings ? { ...doc.initialBindings } : prev.partBindings }
+      ? { ...prev, partBindings: { ...docInitialBindings } }
       : prev));
-  }, [doc?.initialBindings]);
+  }, [docInitialBindings]);
   // 文档模式的左栏恒为「部件」：文件树/文件管理面整体摘除（本组件里仅此一处分流）
   const panel = docMode ? 'modules' : leftPanel;
   const [gates, setGates] = useState<CustomGate[]>([]);
