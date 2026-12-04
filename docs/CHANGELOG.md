@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R820] — 2026-12-05
+
+- **标题栏菜单项补 `aria-keyshortcuts`**：文件/编辑/查看等菜单右侧键位此前只画给眼睛看，读屏把「Ctrl+S」当普通描述。`role=menuitem` / `menuitemcheckbox` 上加 `aria-keyshortcuts={entry.accelerator || undefined}`，无键位项不挂空属性。新增 `titlebarShortcutsR820` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R819] — 2026-12-05
 
 - **浅色主题运行角标不再被 85% 透明度压灰**：axe 在 light 档抓出状态角标 `#787878` on `#f8f8f8` 只有 **4.15:1**——`--ide-chrome-muted` 本身够，是整颗 `opacity:.85` 把 11px 字压下去了。状态栏态与独立页浮层态都摘掉 `opacity`。新增 `statusDockContrastR819` 1 测；light／hcDark 六面 axe 全 0；`tsc --noEmit` 0。
