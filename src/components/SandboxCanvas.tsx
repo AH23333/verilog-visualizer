@@ -1586,7 +1586,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     });
     openMenuAt(x, y, multi ? `${name} +${selCount - 1}` : name, items);
   }, [alignSelection, bringToFront, copySelection, deleteSelection, distributeSelection,
-      duplicateSelection, openMenuAt, rotateSelection, selectAll, setProp, showToast, refreshGates]);
+      duplicateSelection, openMenuAt, rotateSelection, selectAll, setProp, showToast, refreshGates,
+      ensureSimRunning, flipSelection, reconfigureCell]);
 
   const openLinkMenu = useCallback((x: number, y: number, linkId: string) => {
     const paper = paperRef.current;
