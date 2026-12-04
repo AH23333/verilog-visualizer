@@ -146,6 +146,7 @@ function SandboxToolbar({
             type="range" min={SIM_SPEED_MIN_MS} max={SIM_SPEED_MAX_MS} step={SIM_SPEED_STEP_MS}
             value={SIM_SPEED_FLIP_MS - settings.simSpeedMs}
             aria-valuetext={`${settings.simSpeedMs} ms`}
+            aria-label={t('仿真速度')}
             onChange={(e) => settingsStore.setSandboxSettings({ simSpeedMs: SIM_SPEED_FLIP_MS - Number(e.target.value) })}
             style={{ width: 90, accentColor: 'var(--accent)', cursor: 'pointer' }}
           />
