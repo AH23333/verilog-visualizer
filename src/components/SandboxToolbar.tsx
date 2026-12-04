@@ -74,7 +74,7 @@ function SandboxToolbar({
         padding: '4px 10px', background: 'var(--surface)',
         border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
       }}>
-        <button
+        <button type="button"
           onClick={handlePlayPause}
           data-testid="sim-toggle"
           data-running={running ? 'true' : 'false'}
@@ -87,7 +87,7 @@ function SandboxToolbar({
             color: running ? 'var(--text-secondary)' : 'var(--vscode-button-foreground, #fff)',
           }}
         >{running ? <><Pause aria-hidden="true" size={13} /> {t('暂停')}</> : <><Play aria-hidden="true" size={13} /> {t('运行')}</>}</button>
-        <button
+        <button type="button"
           onClick={handleStep}
           disabled={running}
           data-testid="sim-step"
@@ -102,7 +102,7 @@ function SandboxToolbar({
             opacity: running ? 0.45 : 1,
           }}
         ><StepForward aria-hidden="true" size={13} /> {t('单步')}</button>
-        <button
+        <button type="button"
           onClick={handleReset}
           data-testid="sim-reset"
           aria-label={t('复位仿真')}
@@ -128,7 +128,7 @@ function SandboxToolbar({
           />
           <span style={{ minWidth: 46, color: 'var(--text)' }}>{settings.simSpeedMs} ms</span>
         </label>
-        <button
+        <button type="button"
           onClick={() => setWaveOpen(w => !w)}
           data-testid="wave-toggle"
           aria-pressed={waveOpen}
@@ -142,11 +142,11 @@ function SandboxToolbar({
           }}
         ><AudioWaveform aria-hidden="true" size={13} /> {t('波形')}</button>
       </div>
-      <button onClick={undo} disabled={!canUndo} aria-label={t('撤销')} title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 aria-hidden="true" size={13} /></button>
-      <button onClick={redo} disabled={!canRedo} aria-label={t('重做')} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 aria-hidden="true" size={13} /></button>
-      <button onClick={() => rotateSelection(90)} disabled={!selCount} aria-label={t('旋转 90°')} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={undo} disabled={!canUndo} aria-label={t('撤销')} title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={redo} disabled={!canRedo} aria-label={t('重做')} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={() => rotateSelection(90)} disabled={!selCount} aria-label={t('旋转 90°')} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw aria-hidden="true" size={13} /></button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button onClick={handleSave} disabled={!activeFile} data-testid="save-file" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save aria-hidden="true" size={13} />{t('保存')}</button>
+      <button type="button" onClick={handleSave} disabled={!activeFile} data-testid="save-file" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save aria-hidden="true" size={13} />{t('保存')}</button>
       {savingGate ? (
         <>
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
@@ -156,28 +156,28 @@ function SandboxToolbar({
             data-testid="gate-name-input"
             style={{ width: 110, flexShrink: 0, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
               color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 3 }} />
-          <button onClick={handleSaveGate} data-testid="confirm-save-gate" title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>
-          <button onClick={() => { setSavingGate(false); setGateName(''); setGateError(null); }} aria-label={t('取消保存自定义门')} title={t('取消')} style={sm}>×</button>
+          <button type="button" onClick={handleSaveGate} data-testid="confirm-save-gate" title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>
+          <button type="button" onClick={() => { setSavingGate(false); setGateName(''); setGateError(null); }} aria-label={t('取消保存自定义门')} title={t('取消')} style={sm}>×</button>
         </>
       ) : (
-        <button onClick={() => setSavingGate(true)} disabled={!activeFile} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu aria-hidden="true" size={13} />{t('自定义门')}</button>
+        <button type="button" onClick={() => setSavingGate(true)} disabled={!activeFile} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu aria-hidden="true" size={13} />{t('自定义门')}</button>
       )}
-      <button onClick={() => setExprGenOpen(true)} disabled={!activeFile} data-testid="expr-gen" title={t('输入布尔表达式自动生成电路图（a & b | !c）')} style={activeFile ? sm : dis}><FunctionSquare aria-hidden="true" size={13} />{t('表达式生成')}</button>
+      <button type="button" onClick={() => setExprGenOpen(true)} disabled={!activeFile} data-testid="expr-gen" title={t('输入布尔表达式自动生成电路图（a & b | !c）')} style={activeFile ? sm : dis}><FunctionSquare aria-hidden="true" size={13} />{t('表达式生成')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button onClick={handleExportSvg} disabled={!activeFile} data-testid="export-svg" title={t('导出 SVG')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />SVG</button>
-      <button onClick={handleExportNetlist} disabled={!activeFile} data-testid="export-netlist" title={t('导出综合网表（.v）：门/触发器/常量转结构化网表代码')} style={activeFile ? sm : dis}><FileCode aria-hidden="true" size={13} />{t('综合网表')}</button>
-      <button onClick={() => activeFile && handleExportDjs(activeFile)} disabled={!activeFile} data-testid="export-djs" title={t('导出电路文档（.djs）：含引用的部件定义——与编译模式工具栏的「电路 JSON（.json）」（电路数据快照）是两种产物')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />JSON</button>
+      <button type="button" onClick={handleExportSvg} disabled={!activeFile} data-testid="export-svg" title={t('导出 SVG')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />SVG</button>
+      <button type="button" onClick={handleExportNetlist} disabled={!activeFile} data-testid="export-netlist" title={t('导出综合网表（.v）：门/触发器/常量转结构化网表代码')} style={activeFile ? sm : dis}><FileCode aria-hidden="true" size={13} />{t('综合网表')}</button>
+      <button type="button" onClick={() => activeFile && handleExportDjs(activeFile)} disabled={!activeFile} data-testid="export-djs" title={t('导出电路文档（.djs）：含引用的部件定义——与编译模式工具栏的「电路 JSON（.json）」（电路数据快照）是两种产物')} style={activeFile ? sm : dis}><Download aria-hidden="true" size={13} />JSON</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 部件绑定（R100）：doc 模式也显示——绑定写回伪 activeFile + doc.onBind
           （DocApp 会话 Map），部件候选走 gateSystem partFileSource（见对话框接线处） */}
-      <button onClick={() => activeFile && setFileBindingId(activeFile.id)} data-sandbox-bindings disabled={!activeFile || activeFile.kind === 'gate'}
+      <button type="button" onClick={() => activeFile && setFileBindingId(activeFile.id)} data-sandbox-bindings disabled={!activeFile || activeFile.kind === 'gate'}
         title={t('部件绑定：给当前文件里的子电路实例选择部件定义文件')}         style={activeFile && activeFile.kind !== 'gate' ? sm : dis}><Link2 aria-hidden="true" size={13} />{t('部件绑定')}</button>
-      <button onClick={onRunDrc} data-sandbox-drc-run disabled={!activeFile}
+      <button type="button" onClick={onRunDrc} data-sandbox-drc-run disabled={!activeFile}
         title={t('运行设计规则检查（DRC）：检查非法连线并高亮')}
         style={activeFile ? sm : dis}><ShieldCheck aria-hidden="true" size={13} />{t('运行 DRC')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
       {/* 输入 / 输出统计与交互：与编译模式的「输入」面板同一颗组件（输出段只读） */}
-      <button onClick={() => setIoOpen((v) => !v)} data-sandbox-io
+      <button type="button" onClick={() => setIoOpen((v) => !v)} data-sandbox-io
         aria-pressed={ioOpen}
         title={t('输入 / 输出面板：列出画布上全部输入（可点击切换）与输出（只读）')}
         style={ioOpen ? { ...sm, borderColor: 'var(--accent)', color: 'var(--accent)' } : sm}>
