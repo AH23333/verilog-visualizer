@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R671] — 2026-12-05
+
+- **工具输出 360px 裁区可用键盘滚**：`<pre data-workbench-ai-output>` 有 `overflow:auto`，但默认不可聚焦，键盘用户只能看到前 360px，读不到后面的输出。补 `tabIndex={0}` 进 Tab 序，并加 `role="region"`＋`aria-label={t('输出')}` 让读屏知道这是可滚输出区。新增 `toolOutputScrollFocusR671` 2 测；`agentMessageFlow`/`ideShell`/`a11ySurface` 196 测；共 198 过；`tsc --noEmit` 0。
+
+---
+
 ## [R670] — 2026-12-05
 
 - **工具卡收起时 `aria-controls` 不再指向缺席详情节点**：详情区只在 `expanded` 时挂载，但 `aria-controls` 按 `canExpand` 给——收起态读屏拿到的关系目标在 DOM 里不存在。改为 `aria-controls={expanded ? detailId : undefined}`，与控制目标挂载同一条件；`aria-expanded` 仍按 `canExpand` 保留开合语义。新增 `toolDetailControlsR670` 2 测；`agentMessageFlow`/`ideShell`/`ariaControlsState` 180 测；共 182 过；`tsc --noEmit` 0。

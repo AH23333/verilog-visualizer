@@ -195,7 +195,7 @@ export function AgentToolCard({
             </div>
           )}
           {shown && (
-            <pre data-workbench-ai-output style={{ margin: 0, padding: '5px 8px', maxHeight: 360, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: "Consolas, 'Cascadia Mono', monospace", fontSize: 11.5 }}>
+            <pre data-workbench-ai-output role="region" aria-label={t('输出')} tabIndex={0} style={{ margin: 0, padding: '5px 8px', maxHeight: 360, overflow: 'auto', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: "Consolas, 'Cascadia Mono', monospace", fontSize: 11.5 }}>
               {shown}
             </pre>
           )}
