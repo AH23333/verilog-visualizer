@@ -37,7 +37,6 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
       return (
         <div
-          role="alert"
           style={{
             width: '100vw',
             height: '100vh',
@@ -52,6 +51,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
             padding: 32,
           }}
         >
+          <div role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
           <div style={{ fontSize: 'var(--fs-xxl)', opacity: 0.3 }}>!</div>
           <h2 style={{ fontSize: 'var(--fs-xxl)', fontWeight: 600 }}>
             {t('应用遇到了意外错误')}
@@ -87,6 +87,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
               {this.state.error.message}
             </pre>
           )}
+          </div>
                     <button
             onClick={() => window.location.reload()}
             style={{ padding: '8px 20px', background: 'var(--surface)', color: 'var(--text-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 'var(--fs-md)', fontWeight: 500, cursor: 'pointer', }}
