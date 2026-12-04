@@ -1525,7 +1525,7 @@ function SourcePanel(props: IDockviewPanelProps) {
           </button>
         )}
         {/* R370：存盘回执 transient（6s 自退——DocApp flashNote 同形）。 */}
-        {note && <span data-workbench-source-note>{note}</span>}
+        {note && <span role="status" data-workbench-source-note>{note}</span>}
       </div>
       {/* B68：差异动作条（diff 开着才画）——两臂走既有重载/保存主人（⛔ 第二条写链）；
           只读档 ⛔ 摆写动作（写侧闸挡着，摆了也是拒单〔R415 同族诚实脸〕）。 */}
