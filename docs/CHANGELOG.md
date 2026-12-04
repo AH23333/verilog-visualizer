@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R852] AI 输入区权限/模型菜单不再被 trigger 半栏卡成 36px
+- `src/app/AgentComposerControls.tsx`：320×720 打开 AI 面板后，权限下拉挂在一半宽的 trigger 包裹里，`OptionMenu` 的 `maxWidth: 100%` 只能吃到 36.1px；六条权限各 28.1px 宽，长句被折成竖条，菜单高 208px。模型下拉同病，最窄也只剩 trigger 包裹宽。
+- 现把两张菜单从 trigger 包裹移到 composer 控制根（`data-workbench-ai-composer-controls`）下，控制根补 `position: relative`；菜单仍 `width: 240 / maxWidth: 100%`，但 100% 改为吃整条控制面，不再吃半栏。菜单仍在控制行上方展开，`onBlur`/外部 `pointerdown` 的 root 包含判断与 Esc 台账不变。
+- 真窗：320 档权限菜单 `x158 w154 h208 r312`（dock 右缘 320），六条选项各 146px，长句正常两行；模型菜单同样 154px。480 档菜单 177px，1120 档回到 240px。`跳过权限` 确认层 146×87.8，取消/确定两钮 38.3/40.3px 均在菜单内，默认焦点仍落「取消」。
+- `tests/r-ai-composer-gate.cjs` 的权限探针改从文档根取菜单（旧形从 `trigger.parentElement` 找，菜单搬家后会空）。新增 `tests/unit/composerMenuNarrowR852.test.ts`；定向 5 册 9 测全过，`tsc --noEmit` 0，0 console error，axe 0 violations。
+
 ## [R851] 搜索结果文件组折叠钮的点击地板抬到 24×24
 - `src/app/ide.css`：`.ide-search-file-fold` 明写 18×18，高度被全局地板托到 24，宽度仍是 18；1120 档搜「module」出一组结果后实测 18×24，是搜索面最后一颗宽度不达 24 的钮。
 - 现宽高都写 24px 并加 `flex: none`，图标仍在 24 方格内居中；文件组头不加高、文件名仍吃剩余宽。

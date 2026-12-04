@@ -323,7 +323,7 @@ export function AgentComposerControls({
       ref={rootRef}
       data-workbench-ai-composer-controls=""
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpenMenu(null); }}
-      style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}
+      style={{ position: 'relative', flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, maxWidth: '100%', boxSizing: 'border-box' }}
     >
       <style>{`
         [data-workbench-ai-composer-controls] button:focus-visible {
@@ -397,16 +397,6 @@ export function AgentComposerControls({
             </span>
             {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
           </button>
-          {openMenu === 'permission' && (
-            <OptionMenu id={`${menuId}-permission`} label={t('当前权限')}
-              options={permissionOptions.map((o) => ({ ...o, selected: o.id === currentPermission }))}
-              onPick={pickPermission} onClose={closeMenu}
-              confirmation={permissionConfirm ? {
-                message: permissionQuestion,
-                accept: () => void applyPermission('bypassPermissions'),
-                cancel: () => setPermissionConfirm(false),
-              } : undefined} />
-          )}
         </div>
         <div style={{ position: 'relative', flex: '1 1 0', minWidth: 0 }}>
           <button
@@ -427,10 +417,6 @@ export function AgentComposerControls({
             <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelFace(modelLabel)}</span>
             {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
           </button>
-          {openMenu === 'model' && (
-            <OptionMenu id={`${menuId}-model`} label={t('选择模型')} align="right" options={modelOptions}
-              onPick={(id) => { onModelChange(id); closeMenu(true); }} onClose={closeMenu} />
-          )}
         </div>
         <button type="button" data-workbench-ai-manage-models="" aria-disabled={disabled || undefined}
           aria-label={t('模型管理')} title={t('模型管理')} onClick={() => { if (!disabled) onManageModels(); }}
@@ -438,6 +424,20 @@ export function AgentComposerControls({
           <span className="codicon codicon-settings" style={{ fontSize: 12 }} aria-hidden="true" />{t('模型管理')}
         </button>
       </div>
+      {openMenu === 'permission' && (
+        <OptionMenu id={`${menuId}-permission`} label={t('当前权限')}
+          options={permissionOptions.map((o) => ({ ...o, selected: o.id === currentPermission }))}
+          onPick={pickPermission} onClose={closeMenu}
+          confirmation={permissionConfirm ? {
+            message: permissionQuestion,
+            accept: () => void applyPermission('bypassPermissions'),
+            cancel: () => setPermissionConfirm(false),
+          } : undefined} />
+      )}
+      {openMenu === 'model' && (
+        <OptionMenu id={`${menuId}-model`} label={t('选择模型')} align="right" options={modelOptions}
+          onPick={(id) => { onModelChange(id); closeMenu(true); }} onClose={closeMenu} />
+      )}
       {openMenu === 'permission' && permissionError && (
         <div role="alert" style={{ color: 'var(--ide-error)', fontSize: 11, overflowWrap: 'anywhere' }}>{permissionError}</div>
       )}

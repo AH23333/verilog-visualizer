@@ -537,7 +537,9 @@ async function permissionProbe() {
     };
     const primary = '[role="menuitem"],[role="menuitemradio"],[role="option"],[data-workbench-ai-permission-mode],[data-workbench-ai-permission-option],[data-permission-mode]';
     const triggerEl = document.querySelector(trigger);
-    const menu = triggerEl?.parentElement?.querySelector('[data-vv-agent-menu]');
+    // R852：菜单改挂到 composer 控制根（窄坞不再被 trigger 半栏 maxWidth 卡成 36px），
+    // 不能再从 trigger.parentElement 里找——从文档根取那一张。
+    const menu = document.querySelector('[data-vv-agent-menu]');
     const elements = menu ? Array.from(menu.querySelectorAll(primary)) : [];
     const found = {};
     for (const el of elements) {
