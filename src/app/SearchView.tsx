@@ -414,6 +414,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           <div
             role="listbox"
             aria-label={t('搜索结果')}
+            aria-busy={session.busy}
             data-workbench-search-list
             aria-activedescendant={hitCur >= 0 ? `ide-search-opt-${hitCur}` : undefined}
             onKeyDown={onListKey}
