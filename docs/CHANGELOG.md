@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nq] — 2026-12-03
+
+- **渲染引擎加载失败回调不读旧闭包**：Canvas 的引擎懒加载 effect 只在 start 时挂一次，失败分支却直接读 onError 闭包：父级换回调后仍打旧通道。改为 onErrorRef 最新值。新增 canvasEngineErrorRefR667nq。
+
+---
+
 ## [R667np] — 2026-12-03
 
 - **部件搜索去掉多余的重算计数器**：部件搜索每敲一键同时抬 query 与 entered，命中集依赖两者＝同帧白重算一次，且 entered 没有任何独立语义。删掉 entered，只留 query。新增 partSearchEnteredR667np。

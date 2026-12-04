@@ -105,7 +105,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   useEffect(() => {
     if (engineReady) return;
     let live = true;
-    ensureDigitalJS().then(() => { if (live) setEngineReady(true); }, () => { if (live) onError?.(t('渲染引擎加载失败——文档只读不落盘，可关窗重试')); });
+    ensureDigitalJS().then(() => { if (live) setEngineReady(true); }, () => { if (live) onErrorRef.current?.(t('渲染引擎加载失败——文档只读不落盘，可关窗重试')); });
     return () => { live = false; };
   }, [engineReady]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -135,6 +135,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   onPreviewSubcircuitRef.current = onPreviewSubcircuit;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
   const applyFixed = useCallback((fixed: boolean) => {
     try {
