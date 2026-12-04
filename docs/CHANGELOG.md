@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tj] — 2026-12-03
+
+- **toast 键盘关闭钮**：壳级 toast 整颗 div 只挂鼠标 click 关；sticky 提示（失败重试、导出成功）不点就永远占屏，键盘用户没有关掉它的路径（动作钮只跑动作，不关提示）。修：每颗 toast 末位补原生 <button>「关闭通知」，Enter/Space 即 dismiss，click 停冒泡防一次点击走两条臂；鼠标点整颗照旧可用。
+
+---
+
 ## [R667ti] — 2026-12-03
 
 - **存储器编辑错误与输入框语义关联**：MemoryViewModal 的非法输入只把错误句放在面板顶部 role=alert：播报一次后，读屏用户 Tab 回输入框时听不到「这格为何红」，输入框也不知道自己 invalid。修：错误句给稳定 id；编辑框在 err 时挂 aria-invalid=true 与 aria-describedby 指向它，清错即摘（⛔ 常挂）。

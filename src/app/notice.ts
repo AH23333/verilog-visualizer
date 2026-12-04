@@ -107,6 +107,21 @@ function sync(): void {
       });
       node.appendChild(btn);
     }
+    // R667tj：整颗点击关只有鼠标可达——sticky 提示不借助鼠标就永远关不掉（键盘用户被钉在屏上）。
+    // 补一颗原生关闭钮：Tab 可达、Enter/Space 触发，语义与整颗点击同一条 dismiss 臂。
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('data-vv-notice-close', '');
+    close.setAttribute('aria-label', t('关闭通知'));
+    close.textContent = '×';
+    close.style.cssText =
+      'margin-left:8px;padding:0 4px;border:none;background:transparent;cursor:pointer;' +
+      'font:14px/1 inherit;color:inherit;opacity:.75;';
+    close.addEventListener('click', (ev) => {
+      ev.stopPropagation();   // ⛔ 连带整颗的点击关（一次点击只走一条臂）
+      dismissNotice(it.id);
+    });
+    node.appendChild(close);
     node.style.border = '1px solid ' + borderColor(it.severity);
   }
   for (const [id, node] of nodes) {

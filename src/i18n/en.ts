@@ -505,6 +505,7 @@ export const EN: Record<string, string> = {
   '返回第 {n} 层「{name}」': 'Back to level {n}: {name}',
   '回到最外层': 'Back to the outermost level',
   '关闭': 'Close',
+  '关闭通知': 'Dismiss notification',
   '渲染失败': 'render failed',
   '内部电路渲染失败：{msg}': 'Inner circuit render failed: {msg}',
   '电路渲染失败：{msg}': 'Circuit render failed: {msg}',
