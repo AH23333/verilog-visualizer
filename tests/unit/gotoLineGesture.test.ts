@@ -38,7 +38,12 @@ describe('B39 ①：parseLineQuery', () => {
 describe('B39 ②：CommandPalette 接线钉', () => {
   const cp = readFile('src/app/CommandPalette.tsx');
   it('手势判定吃 parseLineQuery＋files 模专属', () => {
-    expect(cp).toContain("import { QUICKOPEN_DEBOUNCE_MS, QUICKOPEN_RENDER_CAP, rankQuickOpenItemsDetailed, parseLineQuery, parseSymbolQuery, parseWorkspaceSymbolQuery, parseCommandQuery } from './quickOpen';");
+    // R667tb：quickOpen 导入后来扩了 pagedIndex（快开翻页），整串按顺序咬必红；
+    // 改为「同一 import 里这几颗必须都在」，不锁顺序、不锁新增项。
+    const importLine = cp.split('\n').find((l) => l.includes("from './quickOpen'")) ?? '';
+    for (const sym of ['QUICKOPEN_DEBOUNCE_MS', 'QUICKOPEN_RENDER_CAP', 'rankQuickOpenItemsDetailed', 'parseLineQuery', 'parseSymbolQuery', 'parseWorkspaceSymbolQuery', 'parseCommandQuery']) {
+      expect(importLine, `quickOpen 导入缺 ${sym}`).toContain(sym);
+    }
     expect(cp).toContain("const lineQuery = props.mode === 'files' ? parseLineQuery(settled) : null;");
   });
   it("':N' 合成跳行项＝revealInFocus 臂＋无格照实说（gotoLine 同族措辞）", () => {
