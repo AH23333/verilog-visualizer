@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qh] — 2026-12-03
+
+- **跨文件改名确认显式声明 modeless**：可访问性缺陷：改名确认卡是右侧 modeless 卡（无遮罩、编辑器仍可操作），却只有 role=dialog、未声明 aria-modal，审计按模态缺字段报红，读屏也可能误判焦点被锁。补 aria-modal=false 明确 modeless 语义；不动视觉与焦点行为。新增 renameReviewModelessR667qh.test.ts。
+
+---
+
 ## [R667qg] — 2026-12-03
 
 - **姿态角标随状态栏挂载即时归位**：布局/可访问性缺陷：状态角标在 React 状态栏挂出前就 mount，首次 migrateIntoStatusbar 找不到 footer，只能以 fixed 浮层停在左下压住侧栏节尾注；若首读失败，要等 3s 退避重试才再搬。真窗 1s 采样 parent=BODY、position=fixed，axe region 报 1。mount 时挂一次性 MutationObserver：footer 一进树立即搬家并断开，15s 未出现也收枪；不常驻观察。真窗复验 parent=FOOTER、全页 axe violations=0。新增 statusDockMountR667qg.test.ts。

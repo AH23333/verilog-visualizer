@@ -68,7 +68,7 @@ export default function RenameReview() {
   };
 
   return (
-    <div ref={rootRef} tabIndex={-1} data-workbench-rename-review role="dialog" aria-label={t('跨文件改名确认')} aria-busy={busy} style={{
+    <div ref={rootRef} tabIndex={-1} data-workbench-rename-review role="dialog" aria-modal="false" aria-label={t('跨文件改名确认')} aria-busy={busy} style={{
       position: 'absolute', right: 16, top: 48, width: 620, maxWidth: '92vw', maxHeight: '72vh',
       display: 'flex', flexDirection: 'column', zIndex: 60,
       background: 'var(--vscode-editor-background, #1e1e1e)', color: 'var(--vscode-editor-foreground, #ddd)',
