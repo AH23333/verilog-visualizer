@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667st] — 2026-12-03
+
+- **AI 模型错误 alert 旧钉下移对账**：aiModelFieldR667kc 仍钉「容器 data-workbench-ai-model-error role=alert」同标签，但现形是外层锚 + 内层文本 span role=alert：容器重渲染时不整块反复播报，新错误句仍即时念出。改钉两件套 + 错误句本身；Aider 输入可读名原钉不动。
+
+---
+
 ## [R667ss] — 2026-12-03
 
 - **画布主地标旧钉补「嵌入让位 region」**：canvasMainLandmarkR667mg 仍钉画布根恒为 role=main，但画布已支持嵌入宿主：嵌入档必须让位 region（一个页面只能有一个 main），独立窗口才保留 main；两档都有可访问名，并有一颗 sr-only h1 兜底。按现形改钉，防未来为过旧测试把嵌入档也写成 main。
