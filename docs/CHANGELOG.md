@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vg] — 2026-12-04
+
+- **全量首扫三族旧钉对账（toast/stale/statusBar）**：c600 全量 821 文件首扫 4 红：一颗是产品脆弱（c600 已修），余 3 族全是旧钉未随实现搬家：① `exportOutcome` 仍钉 noticeService 旧 `timer: sticky ? null : setTimeout(...)`——服务层已改 `timeoutMs: null`＋`armTimer`；② `staleReplyGuards` 仍钉一行式 `if (live && g === seq) { ... }`——现行是 `alive` 多行块；③ `statusBar` 仍钉 `addEventListener(
+
+---
+
 ## [R667vf] — 2026-12-04
 
 - **移除附件后的焦点交接不再硬依赖 rAF**：R667ts 的「移除附件后把焦点交给下一颗移除钮」直接调 `requestAnimationFrame`：无 rAF 的宿主（jsdom 测试、极简 WebView）会整枪炸掉，`agentAttachments` 因此一红；同时测试渲染器的 root 不是真 DOM，微任务里 `root.querySelector` 还会抛未处理异常。现按宿主能力选 rAF／`queueMicrotask`，并在交接前确认 root 具备 `querySelector`；真浏览器时序不变。新增 `attachmentFocusRafR667vf`；定向 `agentAttachments`＋Esc 台账 24 测、`tsc --noEmit` 全过。

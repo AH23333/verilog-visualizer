@@ -49,8 +49,9 @@ describe('UI 拉齐批 B2a：状态栏问题计数（点击开问题面板）', 
     expect(sbCode, '配置活账真读（snapshot＋订阅）').toContain('snapshotConfigProblems()');
     expect(sbCode, '活账订阅刷新拍').toContain('subscribeConfigProblems(bump)');
     expect(sbCode, '编译留档真读').toContain('bridgeCompileLogSnapshot()');
-    expect(sbCode, '编译收口事件腿（vv-compile-done——BottomPanel ③号触发同款）').toContain("window.addEventListener('vv-compile-done', refresh)");
-    expect(sbCode, '卸载摘监听').toContain("window.removeEventListener('vv-compile-done', refresh)");
+    expect(sbCode, '编译收口事件腿（vv-compile-done——BottomPanel ③号触发同款）').toContain("const onDone = (): void => refresh(true);");
+    expect(sbCode, '编译收口挂监听').toContain("window.addEventListener('vv-compile-done', onDone)");
+    expect(sbCode, '卸载摘监听').toContain("window.removeEventListener('vv-compile-done', onDone)");
     expect(sbCode, '留档窄化复用 BottomPanel 同一颗（⛔ 第二份判据）').toContain('narrowProblems(snap?.problems ?? [])');
   });
   it('降级诚实：留档读不出＝「—」＋title 说破（⛔ 半源合计冒充全量／⛔ 拿旧档装新读）', () => {

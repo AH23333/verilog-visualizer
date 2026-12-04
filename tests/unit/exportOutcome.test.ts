@@ -110,9 +110,10 @@ describe('R213：沙盒导出 toast 的「打开所在目录」接线', () => {
     // 批次⑤搬家：toast 收编进 noticeService 后，sticky 不自退的门住在服务层（本地 effect 退役）——
     // 断言随实现搬家（⛔ 删）：调用点传 sticky:true（上一行）＋服务层见 sticky 就不挂计时器。
     const svc = readFileSync(resolve(__dirname, '../../src/app/noticeService.ts'), 'utf8');
-    expect(svc, 'sticky 门丢了＝按钮跟着提示一起消失，来不及点').toContain('timer: sticky ? null : setTimeout(() => dismissNotice(id), timeoutMs),');
-    expect(svc, '重入臂的 sticky 门同搬（审查 N2：显式提供才覆盖——路过重入⛔ 把常驻折成自退）').toContain('const effSticky = options.sticky ?? (dup.timer === null);');
-    expect(svc, '重入计时器吃 effSticky（⛔ 吃裸 sticky——缺省 false 会把常驻提示折回自退）').toContain('dup.timer = effSticky ? null : setTimeout(() => dismissNotice(dup.id), timeoutMs);');
+    expect(svc, 'sticky 门丢了＝按钮跟着提示一起消失，来不及点').toContain('timeoutMs: sticky ? null : timeoutMs,');
+    expect(svc, 'sticky 入队即不挂计时器').toContain('if (entry.timeoutMs !== null) armTimer(entry);');
+    expect(svc, '重入臂的 sticky 门同搬（审查 N2：显式提供才覆盖——路过重入⛔ 把常驻折成自退）').toContain('if (options.sticky !== undefined) dup.timeoutMs = options.sticky ? null : timeoutMs;');
+    expect(svc, '重入计时器吃 timeoutMs（⛔ 吃裸 sticky——缺省 false 会把常驻提示折回自退）').toContain('if (dup.timeoutMs !== null) armTimer(dup);');
   });
   it('网表那臂走 <a download>（没有宿主落点）⛔ 挂这颗钮', () => {
     const net = src.slice(src.indexOf('const handleExportNetlist'), src.indexOf('const handleExportNetlist') + 900);
