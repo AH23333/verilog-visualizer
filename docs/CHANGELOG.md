@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wa] — 2026-12-04
+
+- **输出查找 Esc 先清词再退回输出页签**：输出查找框的 Esc 只在有词时清词，空词时整颗哑；且不清冒泡，会漏到外壳 Esc 面。现统一接管：有词先清词并复位命中，无词把焦点还给「输出」页签——不把键盘用户丢在空输入框；两种都 `preventDefault`＋`stopPropagation`。新增 `outputFindEscR667wa` 1 测；定向底面板 7 文件 22 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vz] — 2026-12-04
 
 - **会话搜索框 Esc 让位输入法且只收搜索层**：会话搜索框没有自己的 Esc：中文输入法按 Esc 取消候选时，事件直接冒到面板级 document 监听，把整个搜索弹层收掉、还丢搜索词。现输入框补 onKeyDown：组合态（`searchComposingRef` / isComposing / 229）整颗让路；普通 Esc `preventDefault`＋`stopPropagation` 后只 `closePanel()` 收搜索层，面板级监听不再二次接管。新增 `aiThreadSearchEscImeR667vz` 1 测；定向 AI 搜索/编辑 3 文件 4 测、`tsc --noEmit` 全过。

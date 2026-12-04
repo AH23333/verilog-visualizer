@@ -334,7 +334,11 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                   // R516·U1：IME 组合态短路——组合态 Enter/Esc 归输入法（⛔ 步进/清查找词）。
                   if (imeComposing(e.nativeEvent)) return;
                   if (e.key === 'Enter') { e.preventDefault(); stepOut(e.shiftKey ? -1 : 1); }
-                  else if (e.key === 'Escape' && outQuery) { e.preventDefault(); setOutQuery(''); setOutActive(0); }
+                  else if (e.key === 'Escape') {
+                    e.preventDefault(); e.stopPropagation();
+                    if (outQuery) { setOutQuery(''); setOutActive(0); }
+                    else tabRefs.current.output?.focus();
+                  }
                 }}
               />
               {outQuery.trim() !== '' && (
