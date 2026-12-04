@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ps] — 2026-12-03
+
+- **通知清除钮对比度**：axe color-contrast（serious）：通知面板「全部清除」用 var(--ide-accent)=#0078d4，在 #181818 底上 12px 正文只有 3.92:1，低于 4.5。改走链接令牌 --ide-link（深色 #4daafc），hover 行为不变。axe color-contrast 复跑 0。新增 noticeClearContrastR667ps。
+
+---
+
 ## [R667pr] — 2026-12-03
 
 - **状态栏铃铛可访问名含可见角标**：axe label-content-name-mismatch（serious）：铃铛可见文本只有角标数字「2」，可访问名「通知（2 条未读）」把数字包在中文里，axe 分词不认为可见文本成词出现。未读时改为「{n} 条未读通知」，数字打头；零未读仍「通知」；en.ts 补词条。axe 该规则复跑 0。新增 statusBellLabelR667pr。

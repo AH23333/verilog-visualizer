@@ -409,7 +409,7 @@
   padding: 6px 10px; border-bottom: 1px solid var(--ide-border, #2c313c); font-size: 12px;
 }
 .ide-notice-clear {
-  background: none; border: none; color: var(--ide-accent, #4daafc); cursor: pointer;
+  background: none; border: none; color: var(--ide-link, #4daafc); cursor: pointer;
   font-family: inherit; font-size: 12px; font-weight: inherit; padding: 0 4px;
 }
 .ide-notice-clear:hover { text-decoration: underline; }
