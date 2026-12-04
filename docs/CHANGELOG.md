@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667si] — 2026-12-03
+
+- **通知中心焦点两钉对齐「捕获式 ref」**：R667ln 把焦点还位改成 effect 里捕获 panel/bell 元素（卸载时 ref 已清空，读 panelRef.current 会漏还焦）。statusBellFocusR667g 两根旧钉仍按 panelRef.current/bellRef.current 咬字面，现形必红。改钉 `(clearRef.current ?? panel)?.focus()` 与 `if (panel?.contains(...)) bell?.focus()`；行为（开口进面板/空面归面板/卸载还铃铛）不变，8 测回绿。
+
+---
+
 ## [R667sh] — 2026-12-03
 
 - **欢迎格开窗三钉对齐唯开窗臂**：ideShell ④ 仍钉 Home 主入口直呼 openProjectWindow()/openProjectWindow(plainPath(rootPath))/最近工程行 openProjectWindow(plainPath(r))，但三口早已收进带忙碌闩、回执、错误脸的唯一臂 openProject。照旧钉会逼入口绕过闩。改钉「入口 void openProject(…」三处＋臂内 reportOpen(await openProjectWindow(root)) 一跳，行为与闩都保住。

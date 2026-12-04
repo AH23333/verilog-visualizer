@@ -53,7 +53,7 @@ describe('R667g ②：StatusBell 接线钉', () => {
     expect(sb, '铃铛/面板/清除三颗 ref').toContain('const bellRef = useRef<HTMLButtonElement | null>(null);');
     expect(sb).toContain('const panelRef = useRef<HTMLDivElement | null>(null);');
     expect(sb).toContain('const clearRef = useRef<HTMLButtonElement | null>(null);');
-    expect(sb, '开口＝焦点进面板（⛔ 留在铃铛上）').toContain('(clearRef.current ?? panelRef.current)?.focus();');
+    expect(sb, '开口＝焦点进面板（⛔ 留在铃铛上）').toContain('(clearRef.current ?? panel)?.focus();');
     expect(sb, '面板可编程聚焦').toContain('tabIndex={-1}');
   });
 
@@ -69,7 +69,7 @@ describe('R667g ②：StatusBell 接线钉', () => {
     expect(sb).toContain('const closeWithFocus = (): void => {');
     expect(sb, '先还焦再 setOpen（卸载后焦点⛔ 掉 BODY）').toContain('bellRef.current?.focus();');
     expect(sb).toContain('closeWithFocus();');
-    expect(sb, '非 Esc 路径卸载兜底').toContain('if (panelRef.current?.contains(document.activeElement)) bellRef.current?.focus();');
+    expect(sb, '非 Esc 路径卸载兜底').toContain('if (panel?.contains(document.activeElement)) bell?.focus();');
   });
 
   it('空列表⛔ 长「全部清除」死钮', () => {
