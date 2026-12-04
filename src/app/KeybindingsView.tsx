@@ -145,11 +145,11 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
         <table className="ide-kb-table">
           <thead>
             <tr>
-              <th className="ide-kb-col-title">{t('命令')}</th>
-              <th className="ide-kb-col-keys">{t('键位')}</th>
-              <th className="ide-kb-col-when">{t('何时')}</th>
-              <th className="ide-kb-col-cat">{t('类别')}</th>
-              <th className="ide-kb-col-act"><span className="vv-sr-only">{t('操作')}</span></th>
+              <th scope="col" className="ide-kb-col-title">{t('命令')}</th>
+              <th scope="col" className="ide-kb-col-keys">{t('键位')}</th>
+              <th scope="col" className="ide-kb-col-when">{t('何时')}</th>
+              <th scope="col" className="ide-kb-col-cat">{t('类别')}</th>
+              <th scope="col" className="ide-kb-col-act"><span className="vv-sr-only">{t('操作')}</span></th>
             </tr>
           </thead>
           <tbody>
