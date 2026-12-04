@@ -240,51 +240,52 @@ function SandboxSidebar({
                   {grp.list.map((c: any) => {
                     const isSub = c.get('type') === 'Subcircuit';
                     const open = expandedSubs.has(String(c.id));
+                    const name = c.get('label') || c.get('celltype') || t(grp.label);
                     const inner = isSub && open ? (c.get('graph')?.getCells?.() || []).filter((x: any) => !(typeof x.isLink === 'function' && x.isLink())) : [];
                     return (
                       <div key={c.id}>
-                        <div onClick={() => focusCell(String(c.id))}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={t('定位「{name}」', { name: c.get('label') || c.get('celltype') || t(grp.label) })}
-                          aria-expanded={isSub ? open : undefined}
-                          aria-controls={isSub && open ? `sbx-sub-${c.id}` : undefined}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              if (isSub) {
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 6px', borderRadius: 3,
+                          fontSize: 'var(--fs-xs)', color: 'var(--text)' }}>
+                          {isSub ? (
+                            <button type="button"
+                              aria-label={open ? t('收起子电路「{name}」', { name }) : t('展开子电路「{name}」', { name })}
+                              aria-expanded={open}
+                              aria-controls={open ? `sbx-sub-${c.id}` : undefined}
+                              onClick={() => setExpandedSubs(prev => {
+                                const n = new Set(prev);
+                                n.has(String(c.id)) ? n.delete(String(c.id)) : n.add(String(c.id));
+                                return n;
+                              })}
+                              style={{ background: 'transparent', border: 0, padding: 0, width: 12, height: 16,
+                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                cursor: 'pointer', color: 'var(--text-muted)', fontSize: 'inherit', lineHeight: 1 }}>
+                              {open ? '▾' : '▸'}
+                            </button>
+                          ) : <span style={{ width: 12 }} />}
+                          <button type="button"
+                            onClick={() => focusCell(String(c.id))}
+                            aria-label={t('定位「{name}」', { name })}
+                            title={t('定位「{name}」', { name })}
+                            onKeyDown={(e) => {
+                              if (isSub && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+                                e.preventDefault();
                                 setExpandedSubs(prev => {
                                   const n = new Set(prev);
-                                  n.has(String(c.id)) ? n.delete(String(c.id)) : n.add(String(c.id));
+                                  e.key === 'ArrowRight' ? n.add(String(c.id)) : n.delete(String(c.id));
                                   return n;
                                 });
                               }
-                              focusCell(String(c.id));
-                            } else if (isSub && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-                              e.preventDefault();
-                              setExpandedSubs(prev => {
-                                const n = new Set(prev);
-                                e.key === 'ArrowRight' ? n.add(String(c.id)) : n.delete(String(c.id));
-                                return n;
-                              });
-                            }
-                          }}
-                          title={t('定位「{name}」', { name: c.get('label') || c.get('celltype') || t(grp.label) })}
-                          style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 6px', borderRadius: 3,
-                            cursor: 'pointer', fontSize: 'var(--fs-xs)', color: 'var(--text)' }}>
-                          {isSub ? (
-                            <span aria-hidden="true" onClick={(e) => { e.stopPropagation(); setExpandedSubs(prev => {
-                              const n = new Set(prev);
-                              n.has(String(c.id)) ? n.delete(String(c.id)) : n.add(String(c.id));
-                              return n;
-                            }); }} style={{ color: 'var(--text-muted)' }}>{open ? '▾' : '▸'}</span>
-                          ) : <span style={{ width: 8 }} />}
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {c.get('label') || c.get('celltype') || t(grp.label)}
-                          </span>
-                          <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: '0.625rem' }}>
-                            {bitsSuffix(c)}
-                          </span>
+                            }}
+                            style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 1, minWidth: 0,
+                              background: 'transparent', border: 0, padding: 0, cursor: 'pointer',
+                              color: 'inherit', font: 'inherit', textAlign: 'left' }}>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {name}
+                            </span>
+                            <span style={{ marginLeft: 'auto', color: 'var(--text-muted)', fontSize: '0.625rem' }}>
+                              {bitsSuffix(c)}
+                            </span>
+                          </button>
                         </div>
                         {isSub && open && (
                           <div id={`sbx-sub-${c.id}`} style={{ marginLeft: 14, borderLeft: '1px solid var(--border-subtle)', paddingLeft: 6 }}>

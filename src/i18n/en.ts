@@ -397,6 +397,8 @@ export const EN: Record<string, string> = {
   '（暂无自定义门）': '(no custom gates yet)',
   '展开全部子电路': 'Expand all subcircuits',
   '收起全部子电路': 'Collapse all subcircuits',
+  '展开子电路「{name}」': 'Expand subcircuit "{name}"',
+  '收起子电路「{name}」': 'Collapse subcircuit "{name}"',
   '部件循环依赖：{chain} —— 回边层已按空壳⟲渲染，请进部件定义删除嵌套实例': 'Part circular dependency: {chain} — back-edge levels render as empty shells ⟲; remove the nested instances in the part definition',
   '{count} 个子部件实例靠': '{count} subpart instances rely on ',
   '同名兜底': 'same-name fallback',

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667uv] — 2026-12-04
+
+- **层次结构行不再假装自己是展开按钮**：沙盒侧栏层级树的子电路行原是 `role="button"` + `aria-expanded`，但鼠标点击走「定位器件」、只有 Enter/Space 才切展开；读屏听到「已展开/已折叠」再按空格却跳去画布，且折叠箭头是 `aria-hidden` 的可点 span。现拆成两颗原生按钮：折叠按钮独扛 `aria-expanded`/`aria-controls` 与展开动作，定位按钮只扛「定位」并保留左右方向键快捷键；行容器退回纯布局，消除嵌套交互语义。同步 `sandboxSubtreeKeyboardR667jy` 与 `sandboxSubtreeControlsR667up` 旧钉，新增 `sandboxSubtreeToggleR667uv`。定向沙盒子树/区域/i18n 完备性全过，`tsc --noEmit` 通过。
+
+---
+
 ## [R667uu] — 2026-12-04
 
 - **旧模态 Esc 接入全场台账，不再连坐关底层**：`useEscapeClose` 原先只判 `Escape`：叠在其上的右键菜单/快速输入/后开模态各自报到，但钩子不查账，一颗 Esc 会把顶层与底下模态一起关。现以 `useId()` 作 `escId`，挂载即 `claimEsc(escId)`，键处理器在 IME 让路后只放行 `escBelongsTo(escId)` 的最顶者，卸载 `releaseEsc(escId)` 销账；依赖数组补 `escId`（`useId` 稳定，仍是一次挂载一次摘除）。同步 `modalFocusRestoreR667fm` 旧钉；新增 `escapeLedgerR667uu`（静态接线 + 台账先后序）。定向 6 文件 24 测、`tsc --noEmit` 全过。
