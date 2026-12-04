@@ -20,7 +20,7 @@
  *  · 「采纳」**不是一个动作**（改动已在盘上）——默认即保留；本卡只提供「丢弃」面；
  *  · 撤销丢弃不在本批（保险＝`writeText` 的快照网＋`del` 腿的回收站）。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { errorText } from './errorText';
 import { reviewIo, type ReviewIo } from './reviewIo';
@@ -45,11 +45,11 @@ const lineStyle = (kind: 'add' | 'del'): React.CSSProperties => ({
 /** 单块区：头（kind＋首行＋丢弃钮）＋两色行（old 红/new 绿——与被丢弃后灰显）。
  *  明细行默认**折叠**（R391「默认折」的精神继承者：操作面（丢弃钮）常显不被埋，明细行
  *  由整卡的「展开明细/收起明细」统一开合——⛔ 每块一颗钮＝按钮比内容多）。 */
-function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: ReviewHunk; discarded: boolean; busy: boolean; expanded: boolean; onDiscard: () => void }) {
+function HunkView({ idPrefix, hunk, discarded, busy, expanded, onDiscard }: { idPrefix: string; hunk: ReviewHunk; discarded: boolean; busy: boolean; expanded: boolean; onDiscard: () => void }) {
   const oldLines = hunk.oldText.replace(/\n$/, '').split('\n').filter((s) => s !== '' || hunk.oldText.endsWith('\n\n'));
   const newLines = hunk.newText.replace(/\n$/, '').split('\n').filter((s) => s !== '' || hunk.newText.endsWith('\n\n'));
   return (
-    <div data-vv-review-hunk={hunk.index} id={`vv-review-hunk-${hunk.index}`} style={{ opacity: discarded ? 0.55 : 1 }}>
+    <div data-vv-review-hunk={hunk.index} id={`${idPrefix}-${hunk.index}`} style={{ opacity: discarded ? 0.55 : 1 }}>
       <div style={hunkHeadStyle}>
         <span aria-hidden="true" className={'codicon ' + (hunk.kind === 'add' ? 'codicon-add' : hunk.kind === 'del' ? 'codicon-remove' : 'codicon-edit')} style={{ fontSize: 12, flex: 'none' }} />
         <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -72,6 +72,9 @@ function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: Review
 export default function DiffReviewCard({ path, oldText, content, io }: { path: string; oldText: string; content: string; io?: ReviewIo }) {
   const shape = reviewShape(oldText, content);
   const hunks = useMemo(() => hunksOf(oldText, content), [oldText, content]);
+  // R720：块 id 必须每卡唯一——同一条 AI 线程里多张审阅卡并存时，旧的全局
+  // `vv-review-hunk-0` 会让各卡的 aria-controls 指向第一张卡的节点。
+  const hunkIdPrefix = `vv-review-hunk-${useId().replace(/:/g, '')}`;
   // R590：动手三条腿走 `reviewIo`（判据＝fileService 的 PROVIDER_CAPS，每次现算、⛔ 记档——
   // host.ts 形状 1 同款纪律）。注入仅供测试与未来第三颗壳，生产调用点一律省略这颗参数。
   const ioRef = useRef<ReviewIo | null>(null);
@@ -187,7 +190,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
               {t('全部丢弃')}
             </button>}
         <button type="button" data-vv-review-expand aria-expanded={expanded}
-          aria-controls={expanded ? hunks.map((h) => `vv-review-hunk-${h.index}`).join(' ') : undefined}
+          aria-controls={expanded ? hunks.map((h) => `${hunkIdPrefix}-${h.index}`).join(' ') : undefined}
           onClick={() => setExpanded((v) => !v)} style={{ ...hunkBtnStyle, color: 'var(--ide-chrome-fg)' }} title={expanded ? t('收起明细行') : t('展开明细行（红绿两色）')}>
           <span aria-hidden="true" className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
           {expanded ? t('收起明细') : t('展开明细')}
@@ -195,7 +198,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
         {allDone && <span role="status" data-vv-review-all-done style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已全部丢弃')}</span>}
       </div>
       {hunks.map((h) => (
-        <HunkView key={h.index} hunk={h} discarded={discarded.has(h.index)} busy={busy} expanded={expanded} onDiscard={() => discardHunk(h.index)} />
+        <HunkView key={h.index} idPrefix={hunkIdPrefix} hunk={h} discarded={discarded.has(h.index)} busy={busy} expanded={expanded} onDiscard={() => discardHunk(h.index)} />
       ))}
       {note && <div data-vv-review-note role="alert" style={{ padding: '3px 8px', fontSize: 11.5, color: 'var(--vv-error)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note}</div>}
     </div>

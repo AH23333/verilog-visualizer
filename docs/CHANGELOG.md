@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R720] — 2026-12-05
+
+- **多张审查卡并存时块 id 不再相撞**：`DiffReviewCard` 的差异块旧 id 是全局 `vv-review-hunk-${index}`，同一条 AI 线程里两张以上 file_edit 卡同时存在时，各卡「展开明细」的 `aria-controls` 会解析到第一张卡的节点。改为每卡 `useId()` 前缀（去冒号）再拼块序号，`aria-controls` 与块 id 同源；更新 `diffReviewControlsR667lx` 旧钉。新增 `diffReviewHunkIdR720` 2 测；diffReview 八册 18 过；`tsc --noEmit` 0。
+
+---
+
 ## [R719] — 2026-12-05
 
 - **问题组收起时 `aria-controls` 不指向缺席节点**：组头旧形无条件挂 `vv-bp-group-${gi}`，但行容器只在 `!collapsed` 时渲染——收起后 `aria-controls` 成断引用。改为 `collapsed ? undefined : ...`，与 `aria-expanded` 同域。更新 `problemGroupControlsR667lj` 旧钉；顺手修 `problemsView.test` 里 severity 两钮的旧钉（代码早已有 `counts > 0` 闸，测试仍按无闸旧形断言）。新增 `problemGroupCollapsedControlsR719` 2 测；共 20 过；`tsc --noEmit` 0。
