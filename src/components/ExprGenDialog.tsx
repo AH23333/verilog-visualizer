@@ -105,7 +105,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
           </div>
           <div className="flex flex-wrap gap-1.5">
             {EXAMPLES.map((ex) => (
-              <button key={ex} onClick={() => setExpr(ex)} data-expr-example={ex}
+              <button type="button" key={ex} onClick={() => setExpr(ex)} data-expr-example={ex}
                 className="cursor-pointer"
                 style={{
                   fontSize: 'var(--fs-xs)', padding: '2px 8px', borderRadius: 999,
@@ -122,11 +122,11 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             : <div data-expr-error role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{preview.error}</div>}
           {!gateNameOk && <div data-expr-gate-err role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{t('部件名需以字母/下划线/中文开头，仅含字母数字下划线中划线')}</div>}
           <div className="flex justify-end gap-2 mt-2">
-            <button onClick={onCancel}
+            <button type="button" onClick={onCancel}
               style={{ padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 'var(--fs-md)' }}>
               {t('取消')}
             </button>
-            <button onClick={submit} disabled={!ok || !gateNameOk} data-expr-go
+            <button type="button" onClick={submit} disabled={!ok || !gateNameOk} data-expr-go
               style={{ padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: 'none', background: ok && gateNameOk ? 'var(--accent)' : 'var(--surface-hover)', color: ok && gateNameOk ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)', cursor: ok && gateNameOk ? 'pointer' : 'not-allowed', fontSize: 'var(--fs-md)', fontWeight: 600 }}>
               {gateMode ? t('存为部件并放置') : t('生成到画布')}
             </button>
