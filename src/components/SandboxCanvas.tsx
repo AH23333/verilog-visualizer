@@ -3952,7 +3952,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
                   fontSize: 'var(--fs-xs)', display: 'flex', gap: 10, alignItems: 'center',
                   boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
                   <span role="status">⚠ {t('{count} 个子部件实例靠', { count: autoHits.length })}<b>{t('同名兜底')}</b>{t('解析、未录入绑定配置：')}{autoHits.slice(0, 4).map((h) => h.name).join(t('、'))}{autoHits.length > 4 ? t(' …（共 {count}）', { count: autoHits.length }) : ''}</span>
-                  <button data-doc-fix-all onClick={() => doc.onFixBindings!(autoHits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit', flexShrink: 0 }}>{t('写全配置')}</button>
+                  <button type="button" data-doc-fix-all onClick={() => doc.onFixBindings!(autoHits)} style={{ cursor: 'pointer', border: '1px solid currentColor', borderRadius: 4, background: 'transparent', color: 'inherit', padding: '2px 8px', fontSize: 'inherit', flexShrink: 0 }}>{t('写全配置')}</button>
                 </div>
               )}
             </div>

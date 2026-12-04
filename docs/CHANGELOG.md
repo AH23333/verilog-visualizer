@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rn] — 2026-12-03
+
+- **沙盒画布按钮不默认 submit**：表单语义缺陷：SandboxCanvas 3 颗 button 有 1 颗未写 type（画布道具/空态动作），默认 submit。补 type=button，沙盒交互与选择不变。新增 sandboxCanvasButtonTypeR667rn.test.ts：AST 核对 3/3。
+
+---
+
 ## [R667rm] — 2026-12-03
 
 - **输入开关面板按钮不默认 submit**：表单语义缺陷：IOPanel 2 颗 button 有 1 颗未写 type，默认 submit。补 type=button，输入电平切换与面板开合不变。新增 ioPanelButtonTypeR667rm.test.ts：AST 核对 2/2。
