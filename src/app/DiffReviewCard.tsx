@@ -57,7 +57,7 @@ function HunkView({ hunk, discarded, busy, expanded, onDiscard }: { hunk: Review
         </span>
         {discarded
           ? <span data-vv-review-discarded style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已丢弃')}</span>
-          : <button data-vv-review-discard={hunk.index} disabled={busy} onClick={onDiscard} aria-label={t('丢弃第 {n} 块', { n: hunk.index + 1 })} title={t('把这块改回原样（其余块不动）')} style={hunkBtnStyle}>
+          : <button type="button" data-vv-review-discard={hunk.index} disabled={busy} onClick={onDiscard} aria-label={t('丢弃第 {n} 块', { n: hunk.index + 1 })} title={t('把这块改回原样（其余块不动）')} style={hunkBtnStyle}>
               <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('丢弃这块')}
             </button>}
@@ -154,15 +154,15 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
             : t('逐块审阅（{n} 块）——默认即保留；「丢弃」只动那块。', { n: hunks.length })}
         </span>
         {shape === 'full'
-          ? <button data-vv-review-discard-file disabled={busy || allDone} onClick={() => void discardNewFile()} title={t('把这份 AI 新建的文件删掉（进回收站——删错了从回收站捞回）')} style={hunkBtnStyle}>
+          ? <button type="button" data-vv-review-discard-file disabled={busy || allDone} onClick={() => void discardNewFile()} title={t('把这份 AI 新建的文件删掉（进回收站——删错了从回收站捞回）')} style={hunkBtnStyle}>
               <span className="codicon codicon-trash" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('丢弃这份新文件')}
             </button>
-          : <button data-vv-review-discard-all disabled={busy || allDone} onClick={discardAll} title={t('整份回退到 AI 改之前（全部块丢弃的等价）')} style={hunkBtnStyle}>
+          : <button type="button" data-vv-review-discard-all disabled={busy || allDone} onClick={discardAll} title={t('整份回退到 AI 改之前（全部块丢弃的等价）')} style={hunkBtnStyle}>
               <span className="codicon codicon-discard" aria-hidden="true" style={{ fontSize: 12 }} />
               {t('全部丢弃')}
             </button>}
-        <button data-vv-review-expand aria-expanded={expanded}
+        <button type="button" data-vv-review-expand aria-expanded={expanded}
           aria-controls={expanded ? hunks.map((h) => `vv-review-hunk-${h.index}`).join(' ') : undefined}
           onClick={() => setExpanded((v) => !v)} style={{ ...hunkBtnStyle, color: 'var(--ide-chrome-fg)' }} title={expanded ? t('收起明细行') : t('展开明细行（红绿两色）')}>
           <span aria-hidden="true" className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />

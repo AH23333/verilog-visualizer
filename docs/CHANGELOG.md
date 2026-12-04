@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ql] — 2026-12-03
+
+- **差异审阅卡按钮不默认 submit**：表单语义缺陷：DiffReviewCard 4 颗 button（丢弃第 n 块、丢弃新文件、全部丢弃、展开明细）均未写 type，默认 submit。补 type=button；审阅卡的三条丢弃路径与展开 aria-expanded/aria-controls 均未动。新增 diffReviewButtonTypeR667ql.test.ts：AST 核对 4/4。
+
+---
+
 ## [R667qk] — 2026-12-03
 
 - **欢迎页按钮不默认 submit**：表单语义缺陷：欢迎页 9 颗 button（展开其余、打开工程、新建文档、新窗口打开、初始化骨架、文件管理器、示例、最近工程、空态新建）均未写 type，默认 type=submit。统一补 type=button，点击与禁用逻辑不变。新增 homeButtonTypeR667qk.test.ts：AST 核对 9/9 全带 type。
