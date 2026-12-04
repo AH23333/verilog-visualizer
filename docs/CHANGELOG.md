@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R715] — 2026-12-05
+
+- **会话搜索/重命名钮状态变化不夺焦**：会话栏「搜索会话」在无会话时、「重命名会话」在无活动会话时由原生 `disabled` 改 `aria-disabled` + 点击短路，名单/活动会话变化不再把焦点踢回 `body`；灰态沿用既有 `.45`。新增 `aiThreadOpsFocusR715` 2 测；与 `aiPanelMisc`/`aiPanelPolish`/`threadSearchA11y`/`threadRenameInputFocusR701` 共 55 过；`tsc --noEmit` 0。
+
+---
+
 ## [R714] — 2026-12-05
 
 - **AI 面板编辑钮与输入框状态变化不夺焦**：消息「编辑」钮在 `branchDisabled || editing` 时由原生 `disabled` 改 `aria-disabled` + 点击短路；无宿主时 composer 输入框由 `disabled={noHost}` 改 `readOnly` + `aria-disabled`，保住输入焦点与光标。更新 `ideShell` 无 runtime 旧钉。新增 `aiPanelEditComposerFocusR714` 2 测；与 `ideShell`/`aiPanelStateFocusR706` 共 150 过；`tsc --noEmit` 0。

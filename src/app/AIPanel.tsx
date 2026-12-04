@@ -1613,8 +1613,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         title={t('搜索会话')}
         aria-expanded={panel === 'search'}
         aria-controls={panel === 'search' ? 'vv-ai-thread-popover' : undefined}
-        disabled={list.threads.length === 0}
-        onClick={(event) => openSearch(event.currentTarget)}
+        aria-disabled={list.threads.length === 0 || undefined}
+        onClick={(event) => { if (list.threads.length > 0) openSearch(event.currentTarget); }}
         style={{ ...messageActionStyle, flex: 'none', opacity: list.threads.length ? 1 : 0.45 }}
       >
         <span className="codicon codicon-search" style={{ fontSize: 13 }} aria-hidden="true" />
@@ -1626,8 +1626,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         title={t('重命名会话')}
         aria-expanded={panel === 'rename'}
         aria-controls={panel === 'rename' ? 'vv-ai-thread-popover' : undefined}
-        disabled={!activeMeta}
-        onClick={(event) => openRename(event.currentTarget)}
+        aria-disabled={!activeMeta || undefined}
+        onClick={(event) => { if (activeMeta) openRename(event.currentTarget); }}
         style={{ ...messageActionStyle, flex: 'none', opacity: activeMeta ? 1 : 0.45 }}
       >
         <span className="codicon codicon-edit" style={{ fontSize: 13 }} aria-hidden="true" />
