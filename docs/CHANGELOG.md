@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R789] — 2026-12-05
+
+- **composer 权限/模型菜单选项补 24px 点击地板**：AI 输入框上方权限与模型菜单的每行只是 `padding: 3px 6px`＋11px 字，单行项约 22px。选项行补 `minHeight: 24`，无描述的项也够点；带描述的项自然撑高，不受影响。新增 `composerOption24R789` 1 测；composer/模型族 22 册 50 过；`tsc --noEmit` 0。
+
+---
+
 ## [R788] — 2026-12-05
 
 - **画布迁移条卸下后焦点有落点**：点「不再提示」或迁移完成后，整条 `legacyItems` 提示卸载，焦点直接掉回 `body`；键盘用户下一手无从下手。按 R773 同款纪律新增 `hadLegacyRef`，只在焦点确已落 `body` 时 `requestAnimationFrame` 交回工具栏第一颗可用按钮（重新编译 → 运行/暂停 → 导出）。新增 `canvasLegacyFocusR788` 2 测；画布族 51 册 134 过；`tsc --noEmit` 0。

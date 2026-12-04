@@ -127,7 +127,7 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
             onMouseMove={() => { if (!option.disabled) setActive(i); }}
             onClick={() => { if (!option.disabled) onPick(option.id); }}
             style={{
-              padding: '3px 6px', borderRadius: 3, cursor: option.disabled ? 'default' : 'pointer',
+              padding: '3px 6px', minHeight: 24, borderRadius: 3, cursor: option.disabled ? 'default' : 'pointer',
               background: i === active ? 'var(--ide-list-active)' : 'transparent',
               color: option.disabled ? 'var(--ide-chrome-muted)' : 'var(--ide-chrome-fg)',
               opacity: option.disabled ? 0.65 : 1, fontSize: 11, lineHeight: 1.45, overflowWrap: 'anywhere',
