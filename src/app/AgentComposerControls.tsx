@@ -116,7 +116,7 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
         style={{ outline: 'none', minWidth: 0 }}
       >
         {options.length === 0 ? (
-          <div style={{ padding: '5px 7px', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('暂无可用模型')}</div>
+          <div role="status" style={{ padding: '5px 7px', color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('暂无可用模型')}</div>
         ) : options.map((option, i) => (
           <div
             key={option.id}
