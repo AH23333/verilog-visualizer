@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667uk] — 2026-12-03
+
+- **快速输入焦点陷阱只收真 Tab 停点**：QuickInputLayer 的 trapTab 用 `input,button,[tabindex]` 收点：c574 把 option 行摘成 tabIndex=-1 后，旧选择器仍把它们算进 first/last——Shift+Tab 从搜索框会被人为送到最后一颗 option（浏览器本该跳过），disabled 钮/隐藏结点也会让 first-last 失真。改为统一过滤 disabled、tabIndex>=0、非 hidden/aria-hidden，并补 select/textarea/链接。另把 a11ySurface 里 c578 主题钮旧名钉更新为新「主题：{name}」。静态钉 2 测，定向 23 测全过。
+
+---
+
 ## [R667uj] — 2026-12-03
 
 - **主题钮说出当前档**：活动栏主题钮是纯图标三轮换（深/浅/跟随系统，设置面板可到深色高对比），可访问名却只说「切换主题」——盲点这颗既不知现在哪档、也不知下一档会去哪。按 theme 状态现算 themeName（深色/浅色/深色高对比/跟随系统），可访问名与 title 同改「主题：{name}（点击切换）」。真窗复核 label=主题：深色（点击切换）；静态钉 2 测。

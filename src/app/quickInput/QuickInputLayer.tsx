@@ -20,9 +20,13 @@ import {
 /** 面板内焦点陷阱：Tab 只在弹窗可聚焦元素间循环，⛔ 逃逸到遮罩后的应用。 */
 function trapTab(e: RKeyboardEvent, panelRef: { current: HTMLElement | null }): void {
   if (e.key !== 'Tab' || !panelRef.current) return;
-  const nodes = panelRef.current.querySelectorAll<HTMLElement>(
-    'input,button,[tabindex]:not([tabindex="-1"])',
-  );
+  // R667uk：只收真 Tab 停点——tabindex=-1 的 option 行、disabled 钮、隐藏结点都不算；
+  // 旧形把 option 行也收进 first/last，Shift+Tab 会把人送到一颗浏览器本该跳过的行上。
+  const nodes = Array.from(panelRef.current.querySelectorAll<HTMLElement>(
+    'input, button, select, textarea, a[href], [tabindex]',
+  )).filter((el) => !el.hasAttribute('disabled')
+    && el.tabIndex >= 0
+    && !el.closest('[hidden], [aria-hidden="true"]'));
   if (nodes.length === 0) return;
   const first = nodes[0];
   const last = nodes[nodes.length - 1];

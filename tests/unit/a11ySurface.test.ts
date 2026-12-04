@@ -110,7 +110,7 @@ describe('批次③ a11y 源码钉：IdeShell 活动栏 + BottomPanel + notice +
     expect(shell).toContain("aria-label={t('搜索')} aria-expanded={sideOpen && sideView === 'search'}");
     expect(shell).toContain("aria-label={t('AI 面板')} aria-expanded={auxOpen}");
     expect(shell).toContain("aria-label={t('面板')} aria-expanded={panelOpen}");
-    expect(shell).toContain("data-ide-toggle-theme title={t('切换主题')} aria-label={t('切换主题')}");
+    expect(shell).toContain("data-ide-toggle-theme title={t('主题：{name}（点击切换）', { name: themeName })} aria-label={t('主题：{name}（点击切换）', { name: themeName })}");
     expect(shell, 'B8c 改判：齿轮＝「管理」菜单主入口（设置改由菜单项/Mod+,/文件菜单进——VS Code Manage 形）').toContain("data-workbench-open-gear");
     expect(shell, '齿轮钮 aria（haspopup＋expanded 跟真态）').toContain('aria-haspopup="menu" aria-expanded={!!gearMenu}');
   });
