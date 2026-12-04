@@ -593,7 +593,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         {spec.type === 'boolean' && <span>{val(v)}</span>}
                         <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} label={desc || k} />
-                        {busy[k] ? <span style={{ opacity: 0.7 }}>{t('写入中…')}</span> : null}
+                        {busy[k] ? <span role="status" style={{ opacity: 0.7 }}>{t('写入中…')}</span> : null}
                         {/* B15：恢复默认（改动行才画——走既有 per-key commit 主人，⛔ 另开写链）。 */}
                         {modified && (
                           <button
