@@ -668,6 +668,15 @@ code[class*="language-"] {
   outline-offset: 2px;
 }
 
+/* R667mf：Windows 高对比度/强制色模式下，主题色边框常被系统色覆盖，
+   键盘焦点环必须显式走系统 Highlight，否则落在浮层/自定义控件上会完全看不见。 */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
+
 /* R667ma：尊重系统「减少动态效果」——全仓此前没有任何 prefers-reduced-motion 分支，
    晕动敏感用户只能吃满淡入/缩放/脉冲/旋转。统一把动画与过渡压到近零（保留结束事件），
    平滑滚动也退回即时跳转。 */
