@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R763] — 2026-12-05
+
+- **首页设置出处/未识别提示进入 live region**：`provenanceLine` 的结果经 `bridgeConfigProvenance` 异步落到欢迎页，原是无 `role` 的 `<p>`；读档失败或「有 N 项设置未识别」在页面已渲染完后才出现，读屏不会主动念。补 `role="status" aria-live="polite"`。新增 `homeConfigLiveR763` 1 测；首页族 21 册 43 过；`tsc --noEmit` 0。
+
+---
+
 ## [R762] — 2026-12-05
 
 - **设置读取失败进入 live region**：设置面板还没读到 `cfg` 时只挂一句「在读…」/「设置读不成：…」；原是无 `role` 的死 `<div>`，读盘失败或慢读对读屏全静默。失败走 `role="alert"`＋`aria-live="assertive"`，读取中走 `status`＋`polite`。新增 `settingsLoadLiveR762` 1 测；设置族 30 册 81 过；`tsc --noEmit` 0。
