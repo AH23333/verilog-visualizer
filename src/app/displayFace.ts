@@ -6,10 +6,11 @@ export function shortForWidth(full: string, maxUnits = 12): string {
   let units = 0;
   let out = '';
   for (const ch of full) {
-    const w = /[\x00-\xff]/.test(ch) ? 1 : 2;
+    const cp = ch.codePointAt(0) ?? 0;
+    const w = cp < 0x100 ? 1 : 2;
     if (units + w > maxUnits) return `${out}…`;
     out += ch;
     units += w;
   }
-  return full;
+  return out;
 }
