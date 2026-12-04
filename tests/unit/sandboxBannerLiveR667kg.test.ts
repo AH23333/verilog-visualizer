@@ -9,6 +9,9 @@ describe('R667kg：沙盒绑定横幅即时播报', () => {
     const s = src();
     expect(s).toContain('data-sb-cycle-warn role="alert"');
     expect(s).toContain('data-sb-bind-hard role="alert"');
-    expect(s).toContain('data-sb-bind-audit role="status"');
+    // R667su：audit 横幅带「写全配置」按钮，role=status 落在文本 span，
+    // 按钮增删不触发整条重播。
+    expect(s).toMatch(/data-sb-bind-audit[\s\S]{0,420}?<span role="status">/);
+    expect(s, '兜底说明句在册').toContain('个子部件实例靠');
   });
 });

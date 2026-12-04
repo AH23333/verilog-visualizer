@@ -10,6 +10,9 @@ describe('R667jq：搜索视图实时播报', () => {
     expect(s).toContain('data-workbench-search-error role="alert"');
     expect(s).toContain('data-workbench-search-summary role="status" aria-live="polite"');
     expect(s).toContain('data-workbench-replace-note role="status" aria-live="polite"');
-    expect(s).toContain('<p className="ide-search-note" role="status" aria-live="polite">');
+    // R667su：过去还有一条无锚点的 <p class=ide-search-note role=status>，
+    // 现在所有播报句都带 data-workbench-* 锚（提示/过期/替换/摘要各归各），
+    // 旧断言「存在无锚点 status」反而会逼出重复播报，删钉。
+    expect(s).not.toMatch(/<p className="ide-search-note" role="status"/);
   });
 });

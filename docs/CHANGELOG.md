@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667su] — 2026-12-03
+
+- **播报/对话框语义旧钉五件套对账**：同一轮无障碍改造后五颗旧钉整串失配：①doc 三条错误横幅的 role=alert 下移到文本 span（横幅带「知道了」按钮，容器挂 alert 会把按钮增删也反复播报）；②沙盒同名兜底 audit 的 role=status 下移到 span，容器只留锚点；③DRC 红框容器不再挂 alert，播报落在「⚠ n 处非法连接」行；④搜索页删掉「无锚点 ide-search-note + status」的旧断言（所有播报句已各带 data-workbench-* 锚，旧钉反而逼出重复播报）；⑤改名确认补 aria-modal=false 与 aria-busy，改为分语义钉。
+
+---
+
 ## [R667st] — 2026-12-03
 
 - **AI 模型错误 alert 旧钉下移对账**：aiModelFieldR667kc 仍钉「容器 data-workbench-ai-model-error role=alert」同标签，但现形是外层锚 + 内层文本 span role=alert：容器重渲染时不整块反复播报，新错误句仍即时念出。改钉两件套 + 错误句本身；Aider 输入可读名原钉不动。
