@@ -265,7 +265,7 @@ describe('P5-7 ③：整合钉', () => {
     const reg = readFile('src/app/commands/registry.ts');
     expect(reg).toContain('toggleTerminal(): void;');
     const en = readFile('src/i18n/en.ts');
-    for (const k of ["'终端': 'Terminal'", "'切换终端': 'Toggle Terminal'", "'打开 .vscode/settings.json':", "'[进程已退出（退出码 {code}）]':", "'新建终端':", "'关闭会话':", "'杀掉':"]) {
+    for (const k of ["'终端': 'Terminal'", "'切换终端': 'Toggle Terminal'", "'打开 .vscode/settings.json':", "'[进程已退出（退出码 {code}）]':", "'新建终端':", "'关闭当前会话': 'Close current session',", "'杀掉':"]) {
       expect(en.includes(k), `en.ts 缺键：${k}`).toBe(true);
     }
     // B70 退役键防回潮（kill/reopen 两张脸被 tab 条收编——孤儿闸的正面半场）

@@ -1333,7 +1333,6 @@ export const EN: Record<string, string> = {
   '空格：{n}': 'Spaces: {n}',
   '选择缩进': 'Select Indentation',
   '缩进：{value}（点击选择）': 'Indentation: {value} (click to select)',
-  '选择缩进（单位与宽度）': 'Select indentation (unit and size)',
   '缩进单位与宽度': 'Indentation unit and size',
   '使用空格缩进': 'Indent Using Spaces',
   '使用制表符缩进': 'Indent Using Tabs',
@@ -1449,7 +1448,6 @@ export const EN: Record<string, string> = {
   'Aider 模型名或本地服务地址': 'Aider model name or local service address',
   '摘掉这条墓碑': 'Dismiss this tombstone',
   '关闭当前会话': 'Close current session',
-  '关闭会话': 'Close session',
   '新建终端': 'New terminal',
   '杀死当前终端': 'Kill Terminal',   // R666q（c14）：终端根菜单行（VS Code 官方用词口径）
   '没有会话了——点 ＋ 新建一颗。': 'No sessions — click + to start one.',
