@@ -313,6 +313,7 @@ export const EN: Record<string, string> = {
   '导出综合网表 (.v)': 'Export synthesized netlist (.v)',
   '导出 JSON': 'Export JSON',
   '清除选择': 'Clear selection',
+  '已选中 {count} 个对象': '{count} object(s) selected',
   '位宽不匹配（{a} vs {b}）：自动插入转换器失败': 'Bit width mismatch ({a} vs {b}): auto-inserting a converter failed',
   '位宽 {a} → {b}：已自动插入{kind}': 'Width {a} → {b}: auto-inserted {kind}',
   '注释功能不可用（digitaljs 命名空间缺失）': 'Annotations unavailable (digitaljs namespace missing)',
@@ -1074,6 +1075,7 @@ export const EN: Record<string, string> = {
   '这次保存被拒：信封没带正文，盘上那份原样保留。': 'This save was refused: the envelope carried no content, so the file on disk stays as it was.',
   '回到启动首页（工程文档列表）': 'Back to the start page (project documents)',
   '首页': 'Home',
+  '门级测试台': 'Gate harness',
   // ↓ 编译闭包引擎（`shared/compileClosure.ts`）的文案：那颗引擎两颗壳都跑，
   //   所以两侧字典都得全（i18n 完备闸自 R164 起把 `shared/` 同时算进两颗的使用点）。
   '[BINDING_MISSING] 模块「{inst}」（在 {file}）未录入绑定配置：用工具条「部件绑定」弹窗录入（VS Code 里还可右键「写全绑定配置」）': '[BINDING_MISSING] module "{inst}" (in {file}) is not recorded in the binding config: use the "Part binding" dialog on the toolbar (in VS Code you can also right-click "Write all bindings")',

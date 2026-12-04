@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wn] — 2026-12-04
+
+- **画布选中数读屏播报；补 c622 门级台架英文词条**：沙盒画布是 canvas：器件/连线选中只加 `sm-selected` 视觉类，读屏完全无感。根 region 内补无名 `role="status" aria-live="polite"`，按 `selCount` 播报「已选中 {count} 个对象」，0 时不说话；新增中英词条。顺手补 c622 门级台架 `门级测试台` 漏掉的英文项（i18n 完备性闸当红）。新增 `canvasSelectionLiveR667wn` 1 测；定向画布/i18n 14 文件 43 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667wm] — 2026-12-04
 
 - **画布全局键让路模态与可编辑区**：沙盒画布把 Ctrl+A/C/X/V/D/S/F/Z/R、Delete、方向键挂在 document 上，旧形只挡 INPUT/TEXTAREA/SELECT：焦点在展开模态/端口框的按钮上时按 Ctrl+S 会保存画布、Ctrl+A 会全选器件；contenteditable 也不在挡内。现 keydown 首段同时挡 `contenteditable=true` 与 `[role="dialog"]`/`[aria-modal="true"]`，模态与可编辑区整颗让路；画布内正常快捷键不变。新增 `canvasShortcutOverlayGuardR667wm` 1 测；定向画布 2 文件 2 测、`tsc --noEmit` 全过。

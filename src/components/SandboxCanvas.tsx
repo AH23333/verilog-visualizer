@@ -3702,6 +3702,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
 
   return (
     <div ref={paneRootRef} data-sandbox-pane-root role="region" tabIndex={-1} aria-label={canvasRegionLabel()} style={{ display: 'flex', height: '100%', width: '100%' }}>
+      {/* R667wn：选中数变化给读屏一条播报——画布是 canvas，`sm-selected` 只在视觉层。 */}
+      <span className="vv-sr-only" role="status" aria-live="polite" data-sandbox-selection-status="">
+        {selCount > 0 ? t('已选中 {count} 个对象', { count: selCount }) : ''}
+      </span>
       <style>{`
         /* 聚焦/选中高亮＝主题紫。⚠ 特异度必须压过 index.css 的主题规则
            [data-theme=…] .joint-paper .cell .body（0,4,0, !important）——否则
