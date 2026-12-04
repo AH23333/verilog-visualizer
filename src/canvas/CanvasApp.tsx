@@ -303,7 +303,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       if ('notSaved' in r && r.notSaved === 'noCircuit') { flash(t('这份编译没有产出综合网表，无法导出。')); return; }
       reportExport(r);
     });
-  }, [netlistVerilog, entryBase, reportExport]);
+  }, [netlistVerilog, entryBase, reportExport, flash]);
 
   // ---- 新协议层：宿主 push（带 cmd）→ 编译画布已有能力 ----------------------
   // 只映射本组件真有的能力；simReset / exprGenerate 编译画布没有（只读渲染、无表达式

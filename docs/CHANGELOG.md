@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667oq] — 2026-12-03
+
+- **网表导出失败的提示读当下 flash**：CanvasApp 的 doExportNetlist 在「没有综合网表」分支调 flash，依赖表却没写 flash；flash 一旦换成带队列/作用域的实例，这里会继续打旧闭包。补进依赖。新增 canvasNetlistFlashDepR667oq。
+
+---
+
 ## [R667op] — 2026-12-03
 
 - **连接草稿只认语义标量，不被轮询对象打回**：useAgentConnection 的草稿同步 effect 直接闭包 agent，exhaustive-deps 要求整对象进依赖；但 agent 每次轮询都换身份，整对象进依赖＝用户正在填的端点/模型被无关刷新打回。改为 ref 存当下 agent，依赖仍只认 backend/baseUrl/model/apiKeyPresent 四个语义标量。apiKeyPresent 的 useMemo 同理：canPreserveApiKey 改吃 providerId/baseUrl 两项明文，调用处只摘三项事实，不再把整对象塞进 hook。测试 mock 补 useRef。新增 agentDraftSandboxR667op。
