@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rw] — 2026-12-03
+
+- **DOM id 完整性闸（唯一 + label 落点）**：回归闸：同文件重复 id 会让 label/aria 指向错元素，htmlFor 指向不存在的 id 则点标签无反应；两者都没有源码级闸。新增 domIdIntegrityR667rw.test.ts：AST 扫 src 全部 tsx，字面量 id 不得重复、字面量 htmlFor 必须有同文件落点（模板拼 id 不参与、避免误报）。现读 0 罪。
+
+---
+
 ## [R667rv] — 2026-12-03
 
 - **aria-controls 必带状态闸**：回归闸：挂 aria-controls 的按钮若不给 aria-expanded（或 role=tab 的 aria-selected），读屏只知道它控制某块、不知道当前开合。新增 ariaControlsStateR667rv.test.ts：AST 全 src 扫描，两类例外（tab 选中态）显式放行；现读 0 缺（BottomPanel 三颗 tab 走 aria-selected 属合法例外）。
