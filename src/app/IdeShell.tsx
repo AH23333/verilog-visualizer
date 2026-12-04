@@ -1552,11 +1552,11 @@ function SourcePanel(props: IDockviewPanelProps) {
         </div>
       )}
       {/* R370：保存失败错误脸（住到存成——基线与 tab 前缀同进退，⛔ 洗白）。 */}
-      {saveErr && <p className="ide-op-error" data-workbench-source-save-error>{t('没能保存（编辑器里这份还没落盘）：{msg}', { msg: saveErr })}</p>}
+      {saveErr && <p className="ide-op-error" role="alert" data-workbench-source-save-error>{t('没能保存（编辑器里这份还没落盘）：{msg}', { msg: saveErr })}</p>}
       {/* R415：读数腿炸了＝画不出红线，明说这一格（⛔ 把"我读不到"演成"你没有错"） */}
-      {cfgErr && <p className="ide-op-error" data-workbench-source-config-error>{t('红线读不到：{msg}', { msg: cfgErr })}</p>}
+      {cfgErr && <p className="ide-op-error" role="alert" data-workbench-source-config-error>{t('红线读不到：{msg}', { msg: cfgErr })}</p>}
       {/* 批次④：盘上这份读不回来了（删/目录/二进制）——常驻横幅（toast 会自退，这脸不撤到读回为止）。 */}
-      {diskGone && <p className="ide-op-error" data-workbench-source-disk-gone>{diskGone.msg}</p>}
+      {diskGone && <p className="ide-op-error" role="alert" data-workbench-source-disk-gone>{diskGone.msg}</p>}
       {/* R415：`.vv` 族三名在本壳只读（写侧那颗跳目录闸为的是同一棵树里的审计账与授权档——
           R416 声明档并入），先把这件事说明白再让人去按 Ctrl+S——指的那条路是树上已经有的那颗钮，
           ⛔ 编一条新机制。层表⛔ 在这（可编辑——"保存前校验"正主）。 */}
@@ -1640,7 +1640,7 @@ function DocPanel(props: IDockviewPanelProps) {
   }, [path]);
   return (
     <div className="ide-panel-host" data-workbench-panel-doc>
-      {err && <p className="d" data-workbench-panel-doc-error>{t('文档没能打开：{msg}', { msg: err })}</p>}
+      {err && <p className="d" role="alert" data-workbench-panel-doc-error>{t('文档没能打开：{msg}', { msg: err })}</p>}
       {/* R466（用户验收⑥）：embedded＝壳内面板——DocApp 自带的设置浮钮（SettingsDock）是独立页的脸，
           进壳后设置走顶部菜单（文件▸设置）与活动栏齿轮，⛔ 浮钮回潮。 */}
       <DocApp embedded />
