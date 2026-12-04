@@ -102,7 +102,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
               color: 'var(--text)', fontSize: 'var(--fs-md)',
             }}
           />
-          <button onClick={onClose} title={t('关闭')} aria-label={t('关闭')} style={{
+          <button type="button" onClick={onClose} title={t('关闭')} aria-label={t('关闭')} style={{
             background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
             display: 'flex', alignItems: 'center', padding: 2,
           }}>
@@ -114,7 +114,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
         </div>
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 6px 8px' }}>
           {hits.map((h) => (
-            <button
+            <button type="button"
               key={h.id}
               data-part-search-item
               onClick={() => jump(h.id)}

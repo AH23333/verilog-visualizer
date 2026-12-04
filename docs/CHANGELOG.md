@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rf] — 2026-12-03
+
+- **部件搜索弹窗按钮不默认 submit**：表单语义缺陷：PartSearchDialog 2 颗 button（关闭、选中部件）全未写 type，默认 submit。统一补 type=button，搜索选择与插入链不变。新增 partSearchButtonTypeR667rf.test.ts：AST 核对 2/2。
+
+---
+
 ## [R667re] — 2026-12-03
 
 - **错误边界按钮不默认 submit**：表单语义缺陷：ErrorBoundary 2 颗 button（重试、复制诊断）全未写 type，默认 submit。统一补 type=button，崩溃兜底页的重试与复制行为不变。新增 errorBoundaryButtonTypeR667re.test.ts：AST 核对 2/2。
