@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R806] — 2026-12-05
+
+- **命令面板项补 `aria-keyshortcuts`**：右侧键位列此前只是视觉文本，读屏把「Ctrl+Shift+P」当普通描述念，不认作快捷键。`Command.Item` 加 `aria-keyshortcuts={item.keybinding || undefined}`，AT 可报「可用快捷键」；无键位的项不挂空属性。新增 `paletteShortcutsR806` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R805] — 2026-12-05
 
 - **演示模式警示条文字对比度不足**：`--ide-chrome-muted #9d9d9d` 在 `--ide-list-inactive-sel #37373d` 上只有 **4.36:1**，11px 正文差 0.14。改用 `color-mix(in srgb, var(--ide-chrome-fg) 84%, transparent)`，深色约 **5.6:1**、浅色同步提深，整条底色与内边距不动。新增 `aiDemoWarningContrastR805` 1 测；`tsc --noEmit` 0。

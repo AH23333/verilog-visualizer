@@ -347,6 +347,7 @@ export default function CommandPalette(props: {
                     if (item.focusEditorAfter) repairFocusAfterNav();
                   }}
                   data-workbench-palette-item={item.id}
+                  aria-keyshortcuts={item.keybinding || undefined}
                   {...(item.checked ? { 'data-workbench-palette-checked': 'true' } : {})}
                 >
                   {/* 勾态槽恒挂载（VS Code 菜单同款占位法——⛔ 勾不勾两行文字错位）。 */}
