@@ -23,6 +23,7 @@
 export type HostId = 'vscode' | 'browser';
 
 import type { SandboxSettings } from '../../store/settingsStore';
+import { t } from '../../i18n';
 
 /** Settings UI（contributes.configuration）的全量快照（dispatch.getConfig 的形状） */
 export interface HostConfig {
@@ -58,7 +59,7 @@ export interface HostConfig {
 /** 宿主不支持某个能力时抛这一颗：调用方现有的 `.catch(console.warn)` 全部照旧生效。 */
 export class HostUnsupported extends Error {
   constructor(method: string, host: HostId) {
-    super(`宿主 ${host} 不支持 ${method}`);
+    super(t('宿主 {host} 不支持 {method}', { host, method }));
     this.name = 'HostUnsupported';
   }
 }

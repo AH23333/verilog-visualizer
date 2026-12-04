@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qb] — 2026-12-03
+
+- **宿主能力错误随界面语言**：英文界面缺陷：HostUnsupported 把「宿主 {host} 不支持 {method}」写死中文，errorText 直接上屏，资源管理器/终端等失败行在英文界面中英混排（实测 “Could not read this folder: 宿主 vscode 不支持 acquireVsCodeApi”）。构造消息改走 t()，en 补 Host {host} does not support {method}；调用方与错误类型不变。英文真窗复验该行全英文，中文档保持原文。新增 hostUnsupportedI18nR667qb。
+
+---
+
 ## [R667qa] — 2026-12-03
 
 - **装载期定档同步文档语言**：英文界面可访问性缺陷：initLocale 只把 locale 定进模块变量，未同步 <html lang>；index/app 模板仍写死 lang=zh-CN，英文界面下读屏整页按中文发音（运行期 setLocale 反而会同步，唯装载期漏）。initLocale 定档后同步 document.documentElement.lang；桌面 bootLocale/setLocale 两条既有写入路不变。真窗用英文 meta 复验 html lang=en、界面英文。新增 localeDocumentLangR667qa。

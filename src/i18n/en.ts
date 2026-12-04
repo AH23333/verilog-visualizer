@@ -1002,6 +1002,7 @@ export const EN: Record<string, string> = {
   '电路画布': 'Circuit canvas',
   '电路画布工作区': 'Circuit canvas workspace',
   '终端输入': 'Terminal input',
+  '宿主 {host} 不支持 {method}': 'Host {host} does not support {method}',
   '最近工程': 'Recent projects',
   '开始': 'Start',
   '文件(F)': 'File',
