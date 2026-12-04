@@ -232,7 +232,7 @@ export default function SandboxFileBindingDialog({
           )}
 
           {celltypes.length === 0 && (
-            <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--fs-lg)' }}>
+            <div role="status" style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--fs-lg)' }}>
               {t('没有可绑定的子电路实例。')}
             </div>
           )}
