@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tl] — 2026-12-03
+
+- **toast 内件按内容签名重挂（旁颗到达不抽焦点）**：notice.sync 每次快照都对全栈每颗 replaceChildren：用户键盘焦点停在第一颗 toast 的「重试/关闭」上时，旁边来一条新提示（或任意一颗自退）＝整颗 DOM 重建，焦点掉回 body，下一次 Tab 得从头走。修：每颗记 data-vv-sig（级别+文案+动作钮名），签名不变就只更新边框，不重挂内件；内容真变才 replaceChildren。动作回调走服务层条目引用，签名相同也不会留陈旧闭包。
+
+---
+
 ## [R667tk] — 2026-12-03
 
 - **提示自动退的悬停/焦点暂停**：toast 6000ms 自退是道硬时限：用户刚把鼠标移上去读长句、或键盘 Tab 到动作钮/关闭钮，句子就在眼前消失，焦点也跟着掉到 body（WCAG 2.2.1 时间可调）。修：noticeService 增加 hold/release——hold 清表并扣掉已流逝时长，release 从剩余续跑（⛔ 重给满一轮）；渲染层 mouseenter/focusin 暂停，mouseleave/focusout（焦点真出整颗）恢复；sticky 提示无计时，两臂均 no-op。

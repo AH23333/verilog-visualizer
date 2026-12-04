@@ -96,42 +96,48 @@ function sync(): void {
       nodes.set(it.id, node);
     }
     node.setAttribute('role', it.severity === 'error' ? 'alert' : 'status');
-    // 批次⑤：文案+可选动作钮（SandboxCanvas toast 收编形）。每次同步重挂内件（⛔ 旧钮的
-    // 过期闭包留在 DOM）；run 已带服务层守卫，点击＝run 后 dismiss（VS Code 通知钮同款）。
-    node.replaceChildren();
-    const span = document.createElement('span');
-    span.textContent = it.text;
-    node.appendChild(span);
-    if (it.action) {
-      const btn = document.createElement('button');
-      btn.setAttribute('data-vv-notice-action', '');
-      btn.textContent = it.action.label;
-      btn.style.cssText =
-        'margin-left:10px;padding:2px 10px;border:none;border-radius:4px;cursor:pointer;' +
-        'font:600 12px/1.4 inherit;color:var(--ide-button-fg,#fff);' +
-        'background:var(--ide-button-bg,#0e639c);white-space:nowrap;';
-      btn.addEventListener('click', (ev) => {
-        ev.stopPropagation();   // ⛔ 连带整颗的点击关
-        it.action?.run();
+    // 批次⑤：文案+可选动作钮（SandboxCanvas toast 收编形）。run 已带服务层守卫，点击＝run
+    // 后 dismiss（VS Code 通知钮同款）。
+    // R667tl：内件只在**本颗内容真变**时重挂——旧形每次 sync 都对全栈 replaceChildren：
+    // 旁边来一颗新提示，键盘焦点正停在第一颗的「重试/关闭」上就被抽回 body（焦点丢失）。
+    const sig = it.severity + '\u0000' + it.text + '\u0000' + (it.action?.label ?? '');
+    if (node.getAttribute('data-vv-sig') !== sig) {
+      node.setAttribute('data-vv-sig', sig);
+      node.replaceChildren();
+      const span = document.createElement('span');
+      span.textContent = it.text;
+      node.appendChild(span);
+      if (it.action) {
+        const btn = document.createElement('button');
+        btn.setAttribute('data-vv-notice-action', '');
+        btn.textContent = it.action.label;
+        btn.style.cssText =
+          'margin-left:10px;padding:2px 10px;border:none;border-radius:4px;cursor:pointer;' +
+          'font:600 12px/1.4 inherit;color:var(--ide-button-fg,#fff);' +
+          'background:var(--ide-button-bg,#0e639c);white-space:nowrap;';
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();   // ⛔ 连带整颗的点击关
+          it.action?.run();
+          dismissNotice(it.id);
+        });
+        node.appendChild(btn);
+      }
+      // R667tj：整颗点击关只有鼠标可达——sticky 提示不借助鼠标就永远关不掉（键盘用户被钉在屏上）。
+      // 补一颗原生关闭钮：Tab 可达、Enter/Space 触发，语义与整颗点击同一条 dismiss 臂。
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.setAttribute('data-vv-notice-close', '');
+      close.setAttribute('aria-label', t('关闭通知'));
+      close.textContent = '×';
+      close.style.cssText =
+        'margin-left:8px;padding:0 4px;border:none;background:transparent;cursor:pointer;' +
+        'font:14px/1 inherit;color:inherit;opacity:.75;';
+      close.addEventListener('click', (ev) => {
+        ev.stopPropagation();   // ⛔ 连带整颗的点击关（一次点击只走一条臂）
         dismissNotice(it.id);
       });
-      node.appendChild(btn);
+      node.appendChild(close);
     }
-    // R667tj：整颗点击关只有鼠标可达——sticky 提示不借助鼠标就永远关不掉（键盘用户被钉在屏上）。
-    // 补一颗原生关闭钮：Tab 可达、Enter/Space 触发，语义与整颗点击同一条 dismiss 臂。
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.setAttribute('data-vv-notice-close', '');
-    close.setAttribute('aria-label', t('关闭通知'));
-    close.textContent = '×';
-    close.style.cssText =
-      'margin-left:8px;padding:0 4px;border:none;background:transparent;cursor:pointer;' +
-      'font:14px/1 inherit;color:inherit;opacity:.75;';
-    close.addEventListener('click', (ev) => {
-      ev.stopPropagation();   // ⛔ 连带整颗的点击关（一次点击只走一条臂）
-      dismissNotice(it.id);
-    });
-    node.appendChild(close);
     node.style.border = '1px solid ' + borderColor(it.severity);
   }
   for (const [id, node] of nodes) {
