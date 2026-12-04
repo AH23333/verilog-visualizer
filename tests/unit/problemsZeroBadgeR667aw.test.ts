@@ -15,6 +15,6 @@ describe('R667aw 问题面板零计数不装徽章', () => {
     expect(s).toContain("if (counts.errors > 0) toggleProblemsSeverity('error')");
     expect(s).toContain("if (counts.warnings > 0) toggleProblemsSeverity('warning')");
     const css = read('src/app/ide.css');
-    expect(css).toContain('.vv-bp-filter-sev:disabled, .vv-bp-filter-sev-zero { opacity: 0.45;');
+    expect(css).toContain(".vv-bp-filter-sev:disabled, .vv-bp-filter-sev[aria-disabled='true'], .vv-bp-filter-sev-zero { opacity: 0.45;");
   });
 });

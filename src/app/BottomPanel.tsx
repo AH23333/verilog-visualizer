@@ -429,11 +429,11 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           )}
           {allRows.length === 0 ? (
             err ? null : (
-              <p className="vv-bp-empty" data-workbench-panel-empty>{t('没有问题。')}</p>
+              <p className="vv-bp-empty" data-workbench-panel-empty role="status">{t('没有问题。')}</p>
             )
           ) : groups.length === 0 ? (
             /* B14：过滤咬光了＝诚实说「滤完没剩」（⛔ 装「没有问题」——那是另一张脸）。 */
-            <p className="vv-bp-empty" data-workbench-panel-empty-filtered>{t('没有匹配过滤条件的问题。')}</p>
+            <p className="vv-bp-empty" data-workbench-panel-empty-filtered role="status">{t('没有匹配过滤条件的问题。')}</p>
           ) : (
             /* B14：按文件分组（VS Code Problems 缺省形）——组头＝chevron＋文件＋计数，可折叠
                 （折叠态住 problemsView store）；组内行照原跳法（line null＝不可跳）。 */
@@ -526,7 +526,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             </pre>
           ) : (
             // B62：空脸分路各说各的实话（⛔ 拿编译的「还没有日志」糊 agent/系统两路）。
-            <p className="vv-bp-empty" data-workbench-panel-empty>
+            <p className="vv-bp-empty" data-workbench-panel-empty role="status">
               {outChannel === 'compile' ? t('还没有编译日志——编译一次就会留档到这里。')
                 : outChannel === 'agent' ? t('还没有 AI 输出——在 AI 面板跑一轮就会记到这里。')
                   : t('还没有系统通知。')}
