@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R797] — 2026-12-05
+
+- **全局按钮 24px 地板兜底**：逐组件补了八十多颗按钮的 `minHeight`，但新按钮仍可能靠内联 `padding` 掉到 24 以下。`src/index.css` 加 `button:not([data-io-bit]) { min-height: 24px; }`，一次兜住全仓；IOPanel 位格保持 15px 视觉＋伪元素 25px 命中区（R792），不被规则撑爆。顺手修旧钉 `partDeleteButtonR667gd`：R728 起删除键有「再点一次」确认态名，旧断言只认单选态，改成认三元两态。新增 `globalButtonFloorR797` 2 测；按钮地板／旧钉／回执三册 20 过；`tsc --noEmit` 0。
+
+---
+
 ## [R796] — 2026-12-05
 
 - **表达式生成弹窗窄输入补 24px**：「输出名」`width: 72` 与「部件名」`flex: 1` 两格都从 `box` 的 7px 内边距压到 3px，实际只有约 20px 高，是弹窗里最矮的两处可输入面。各补 `minHeight: 24`，不改宽度与行距。新增 `exprNameInputs24R796` 1 测；expr 名册 13 册 30 过；`tsc --noEmit` 0。

@@ -189,6 +189,12 @@ textarea[aria-disabled='true'] {
   opacity: 0.4;
   cursor: not-allowed;
 }
+/* R797：全局按钮 24px 点击地板兜底——逐组件补过的 minHeight 之外，任何新按钮、
+   内联 height/padding 写小的按钮都不再掉到 24 以下；IOPanel 位格 15px 视觉靠伪元素
+   外扩命中区（R792），排除在规则外，避免把 8 位总线挤爆。 */
+button:not([data-io-bit]) {
+  min-height: 24px;
+}
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
