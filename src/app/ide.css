@@ -507,8 +507,10 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .tb-menu-title:hover, .tb-menu-title.tb-menu-open { background: var(--ide-list-hover); }
 .tb-dropdown {
-  position: absolute;
-  top: calc(100% + 5px);
+  /* R856：portal 到标题栏根后 fixed 定位（逃出 .tb-left 的 overflow-x:auto 裁剪）；
+     top/left 由 TitleBar 按触发钮 rect 写内联，视口两端各留 4px。 */
+  position: fixed;
+  top: 0;
   left: 0;
   min-width: 240px;
   z-index: 50;

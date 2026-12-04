@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R856] 窄档标题栏菜单不再被横滚条裁成「开了看不见」
+- `src/app/TitleBar.tsx` / `src/app/ide.css`：`.tb-left` 为横滚菜单条（`overflow-x:auto`，`overflow-y` 被算成 auto）。280/320 档开「编辑」后，`.tb-left` 被首行 focus 纵向滚 39px（`scrollTop 39`），下拉 `y=-3.9` 且被横滚条整颗裁掉——DOM 在、几何在，像素不可见；280 档菜单还右溢 32.6px（`x71 r312.6`）。
+- 现把 `.tb-dropdown` 从 `.tb-left` 内 portal 到标题栏根（`createPortal(..., barRef.current)`）并改 `position:fixed`，逃出横滚条裁剪；开单后按触发钮 rect 写 `top=bottom+5`，水平落点走新纯函数 `clampMenuLeft`（先右夹 4px、再左夹 4px）。首行/方向键/hover 的 `focus()` 全部加 `preventScroll:true`，不再惊动横滚条；窗口 resize 与任意 scroll 捕获时重定位。
+- 真窗：280 档八根菜单全部可见且 `x` 在 4–36、`r≤280`、0 子元素越界（编辑 `x34.4 r276`、查看 `x4 r280.1`、帮助 `x36 r276`）；320 档编辑 `x71 y35.1 r312.6`、0 越界；1120 档仍 `x71 y35.1 r312.6` 与旧形同位。280 档点首项后菜单关闭、焦点回触发钮；320 档 axe 0 violations、0 console error。
+- 新增 `tests/unit/titleMenuNarrowR856.test.ts`（含 `clampMenuLeft` 五组落点）；定向 5 册 15 测全过，`tsc --noEmit` 0。
+
 ## [R855] Ctrl+Tab MRU 切换器在 280 档不再左右双裁
 - `src/app/ide.css`：`.ide-mru` 写死 `min-width:320px; max-width:560px`，280×720 实测 `x=-20 w320 r300`——左右各出屏 20px，三行标题（欢迎/b.v/a.v）的图标与首字被左缘裁掉，行尾时间/文件名也被右缘截断。
 - 现把两端都改成视口上限：`min-width: min(320px, calc(100vw - 8px))`、`max-width: min(560px, calc(100vw - 8px))`。280 档收成 272px `x4 r276`，320 档 312px `x4 r316`，1120 档仍 320px 居中；内部 `sw == cw`，0 子元素越界。

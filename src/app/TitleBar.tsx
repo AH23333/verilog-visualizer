@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';   // R380：真拖拽（startDragging——VS Code 同款抓哪儿都能拖）
 
 import { t } from '../i18n';
@@ -93,6 +94,13 @@ export function menuAccessKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: b
   if (e.key === 't' || e.key === 'T') return 'terminal';
   if (e.key === 'h' || e.key === 'H') return 'help';
   return null;
+}
+/** R856：标题栏下拉的水平落点——先右夹 4px，再左夹 4px；窄档（280）菜单不左右出屏。 */
+export function clampMenuLeft(left: number, width: number, viewportWidth: number, margin = 4): number {
+  let x = left;
+  if (x + width > viewportWidth - margin) x = viewportWidth - margin - width;
+  if (x < margin) x = margin;
+  return x;
 }
 
 export default function TitleBar({ ctx, activeTitle = null, activeDirty = false }: {
@@ -212,9 +220,33 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   // ←→ 跳相邻菜单并开之、Esc 关且焦点**归还标题钮**；⛔ 发明新交互）。
   const titleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({ file: null, edit: null, selection: null, view: null, go: null, run: null, terminal: null, help: null });
   const dropRef = useRef<HTMLDivElement | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  // R856：.tb-left 是 overflow-x:auto 的横滚条（overflow-y 被算成 auto），窄宽下 focus 首行/
+  // 方向键移焦会把标题栏自己纵向滚 39px（菜单顶到 y=-3.9、首行被裁）；280 档菜单还会右溢。
+  // 现在下拉 portal 到标题栏根（fixed 逃出 .tb-left 裁剪），开单后按触发钮 rect 定位并夹回 4px 边距。
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = dropRef.current;
+    const tr = titleRefs.current[open];
+    if (!el || !tr) return;
+    const place = (): void => {
+      const b = tr.getBoundingClientRect();
+      el.style.left = '0px';
+      const w = el.getBoundingClientRect().width;
+      el.style.top = `${b.bottom + 5}px`;
+      el.style.left = `${clampMenuLeft(b.left, w, window.innerWidth)}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    dropRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus();
+    dropRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
   }, [open]);
   const focusableRows = (): HTMLButtonElement[] =>
     Array.from(dropRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []);
@@ -256,7 +288,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     }
     const rows = focusableRows();
     const next = menuNavIndex(e.key, rows.indexOf(document.activeElement as HTMLButtonElement), rows.length);
-    if (next !== null) { e.preventDefault(); rows[next]?.focus(); }
+    if (next !== null) { e.preventDefault(); rows[next]?.focus({ preventScroll: true }); }
   };
   const menu = (id: MenuId, title: string, entries: MenuEntry[]) => (
     <div className="tb-menu" key={id}>
@@ -273,7 +305,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(id); } }}>
         {title}
       </button>
-      {open === id && (
+      {open === id && createPortal((
         <div className="tb-dropdown" data-titlebar-menu={id} id={`vv-tb-menu-${id}`} ref={dropRef} role="menu" aria-label={title} onKeyDown={onMenuKeys}>
           {entries.map((entry, i) => entry.separator
             ? <div className="tb-sep" key={`sep${i}`} role="separator" />
@@ -284,7 +316,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
                 aria-keyshortcuts={toAriaShortcut(entry.accelerator)}
                 // R667e（c27）：指针扫过＝焦点跟到该行（原生菜单同款）——旧形 hover 只上色、
                 //  焦点仍钉首行，Enter 会跑错命令（悬停「保存当前文件」却执行「新建窗口」）。
-                onMouseEnter={(e) => { e.currentTarget.focus(); }}
+                onMouseEnter={(e) => { e.currentTarget.focus({ preventScroll: true }); }}
                 onClick={() => {
                   const trigger = titleRefs.current[id];
                   setOpen(null);
@@ -299,7 +331,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
               </button>
             ))}
         </div>
-      )}
+      ), barRef.current ?? document.body)}
     </div>
   );
   // R380 拖拽正主：data-tauri-drag-region 的判定只看 e.target 本身——标题栏被菜单/中框/按钮
@@ -324,7 +356,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   };
   const windowTitle = formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : 'Verilog Visualizer');
   return (
-    <div className="ide-titlebar" data-titlebar-root role="banner" aria-label={t('标题栏')} onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
+    <div className="ide-titlebar" data-titlebar-root role="banner" aria-label={t('标题栏')} ref={barRef} onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
       <div className="tb-left">
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('edit', t('编辑(E)'), editMenu)}   {/* R666c（c4）：Edit 根（Alt+E・项全由名册派生） */}
