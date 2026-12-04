@@ -510,7 +510,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             {t('已修改')}
           </button>
           {(query.trim() !== '' || onlyModified || focus !== 'all') && (
-            <span data-testid="settings-search-count" id="settings-search-count" role="status" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
+            <span data-testid="settings-search-count" id="settings-search-count" role="status" style={{ color: 'var(--text-secondary)', fontSize: 11, whiteSpace: 'nowrap' }}>
               {t('{n}/{m} 颗', { n: hits.length, m: rows.length })}
             </span>
           )}
@@ -555,7 +555,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             <div style={sec} hidden={focus === 'window' || focus === 'editor'}>
               <div style={{ fontWeight: 600 }}>{t('当前值')}</div>
               {hits.length === 0 && (
-                <div data-testid="settings-search-empty" role="status" style={{ opacity: 0.7, padding: '4px 0' }}>
+                <div data-testid="settings-search-empty" role="status" style={{ color: 'var(--text-secondary)', padding: '4px 0' }}>
                   {query.trim() !== ''
                     ? t('当前值里没有匹配「{q}」的设置。', { q: query.trim() })
                     : t('没有已修改的设置。')}
