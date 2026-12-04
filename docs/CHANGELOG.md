@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ru] — 2026-12-03
+
+- **模态框五件套一致性闸**：回归闸：R667dx/fm/fo/fq 逐颗补的模态语义（role=dialog、aria-modal、可访问名、Esc 关闭、焦点进框/成环/还位、面板 tabIndex=-1）此前没有一颗总闸。新增 modalContractR667ru.test.ts：对 11 颗 *Dialog/*Modal 逐项静态核对六条，缺一即红。现读 11/11 全过（与真窗 Esc/焦点回位实测一致）。
+
+---
+
 ## [R667rt] — 2026-12-03
 
 - **全仓按钮 type 归零闸（扫荡收口）**：回归闸：c473～c506 逐文件补 button type 后，没有一颗全仓尺兜住回归——新增按钮忘写 type 就回到「默认 submit」旧病。新增 buttonTypeSweepR667rt.test.ts：AST 遍历 src 全部 tsx，每颗 button 必须显式带 type，缺一即红。现读 0 缺（与 .tmpbuild/c478-buttons.cjs 现读数一致）。
