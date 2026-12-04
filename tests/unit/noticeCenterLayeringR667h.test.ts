@@ -43,7 +43,7 @@ describe('R667h ②：StatusBell 量高接线', () => {
     expect(sb).toContain("document.body.setAttribute('data-vv-notice-center-open', '')");
     expect(sb).toContain("document.body.style.setProperty('--vv-notice-center-h', `${h}px`)");
     expect(sb).toContain('new ResizeObserver(syncStackGap)');
-    expect(sb).toContain('ro.observe(panelRef.current)');
+    expect(sb).toContain('ro.observe(panel)');
     expect(sb).toContain("document.body.removeAttribute('data-vv-notice-center-open')");
     expect(sb).toContain("document.body.style.removeProperty('--vv-notice-center-h')");
     expect(sb).toContain('ro?.disconnect()');

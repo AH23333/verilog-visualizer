@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sk] — 2026-12-03
+
+- **通知中心量高观察旧钉对齐捕获元素**：R667ln 同族：ResizeObserver 的 observe 已从 panelRef.current 改为 effect 内捕获的 panel（卸载时 ref 清空，读 current 会漏摘）。noticeCenterLayeringR667h 仍咬旧字面必红；改钉 ro.observe(panel)。旗标/变量摘除/disconnect 三钉不动。
+
+---
+
 ## [R667sj] — 2026-12-03
 
 - **铃铛未读名旧钉对齐现措辞**：noticeBellUnreadR667li 仍钉旧键「通知（{n} 条未读）」，但 StatusBar 现用「{n} 条未读通知」、en 表也已是「{n} unread notifications」（旧键已删，i18n 双向闸逼着换）。按现形改钉；aria-haspopup=dialog 原钉不动。
