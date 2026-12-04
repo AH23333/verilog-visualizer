@@ -333,8 +333,8 @@ function SandboxSidebar({
                 }}
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                   fontSize: 'var(--fs-xs)', color: open ? 'var(--text)' : 'var(--text-muted)',
-                  marginBottom: open ? 4 : 2, fontWeight: 600, cursor: 'pointer',
-                  padding: '2px 4px', borderRadius: 3, background: open ? 'var(--surface-hover)' : 'transparent' }}
+                  marginBottom: open ? 4 : 2, fontWeight: 600, cursor: 'pointer', minHeight: 24,
+                  padding: '0 4px', borderRadius: 3, background: open ? 'var(--surface-hover)' : 'transparent' }}
                 data-testid="group-toggle"
                 data-group-key={group.key}
                 data-collapsed={open ? 'false' : 'true'}
@@ -347,7 +347,7 @@ function SandboxSidebar({
                 <button type="button" key={it.label || it.type} onClick={() => doAddCell(it)} data-gate={it.type}
                   title={t('放置{what}（{type}）', { what: it.label ? t(it.label) : (CN_NAME[it.type] ? t(CN_NAME[it.type]) : it.type), type: it.type })}
                   style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between',
-                    gap: 4, padding: '3px 6px', marginBottom: 1, fontSize: 'var(--fs-xs)', background: 'transparent',
+                    gap: 4, minHeight: 24, padding: '0 6px', marginBottom: 1, fontSize: 'var(--fs-xs)', background: 'transparent',
                     border: '1px solid var(--border-subtle)', borderRadius: 3, cursor: 'pointer', color: 'var(--text)' }}>
                   <span>{it.label ? t(it.label) : (CN_NAME[it.type] ? t(CN_NAME[it.type]) : it.type)}</span>
                   <span style={{ color: 'var(--text-muted)', fontSize: '0.625rem' }}>{it.type}</span>
@@ -362,14 +362,14 @@ function SandboxSidebar({
             <div key={g.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               marginBottom: 1, fontSize: 'var(--fs-xs)' }}>
               <button type="button" onClick={() => placeCustomGate(g)} data-part-name={g.name} title={t('放置部件“{name}”（点击也可在文件面板打开编辑）', { name: g.name })}
-                style={{ flex: 1, textAlign: 'left', padding: '3px 6px', background: 'transparent',
+                style={{ flex: 1, textAlign: 'left', minHeight: 24, padding: '0 6px', background: 'transparent',
                   border: '1px solid var(--border-subtle)', borderRadius: 3, cursor: 'pointer', color: 'var(--text)' }}>
                 {g.name}
                 {g.folder ? <span style={{ color: 'var(--text-muted)', marginLeft: 4, fontSize: '0.625rem' }}>{g.folder}/</span> : null}
               </button>
               <button type="button" onClick={(e) => { e.stopPropagation(); handleDeleteGate(g); }} data-testid="part-delete" title={t('删除部件')}
                 aria-label={t('删除部件「{name}」', { name: g.name })}
-                style={{ cursor: 'pointer', marginLeft: 4, background: 'transparent', border: 'none', padding: 0,
+                style={{ cursor: 'pointer', marginLeft: 4, width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', padding: 0,
                   color: deleteGateId === g.id ? 'var(--error, #ef4444)' : 'var(--text-muted)',
                   fontWeight: deleteGateId === g.id ? 700 : 400 }}>
                 {deleteGateId === g.id ? '?' : '×'}
@@ -401,7 +401,7 @@ function SandboxSidebar({
                     }
                   }}
                   title={t('点击定位该连线')}
-                  style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', cursor: 'pointer',
+                  style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', cursor: 'pointer', minHeight: 24, display: 'flex', alignItems: 'center',
                     lineHeight: 1.35, marginBottom: 2 }}>
                   · {iss.msg}
                 </div>
