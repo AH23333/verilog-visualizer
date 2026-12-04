@@ -386,6 +386,22 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       flash(t('迁移失败：') + String((e as Error)?.message || e).slice(0, 80));
     }
   }, [legacyItems, flash]);
+  // R788：迁移条卸下（「迁移到工作区」/「不再提示」）后焦点掉回 body——按 R773 同款纪律，
+  // 只在焦点确已落 body 时交回工具栏第一颗可用按钮，⛔ 抢用户正点去的地方。
+  const hadLegacyRef = useRef(false);
+  useEffect(() => {
+    if (legacyItems.length > 0) { hadLegacyRef.current = true; return; }
+    if (!hadLegacyRef.current) return;
+    hadLegacyRef.current = false;
+    const raf = requestAnimationFrame(() => {
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && ae !== document.documentElement) return;
+      canvasContainerRef.current
+        ?.querySelector<HTMLButtonElement>('[data-testid="source-recompile"], [data-testid="sim-pause-toggle"], [data-tool="export"]')
+        ?.focus();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [legacyItems]);
 
   const lastJobRef = useRef<CompileJob | null>(null);   // R401／I4：面板 compile 颗重放最近一次真源推送
   // ---- 宿主单向推送（compile/sim/export/configChanged）----
