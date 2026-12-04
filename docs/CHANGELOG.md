@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R675] — 2026-12-05
+
+- **检查点册子补列表语义，锁定钮不再假装可点**：名册容器与行原来都是无角色 `div`，读屏读不出「共几颗、第几颗」；三颗回滚钮改成 `aria-disabled` 后仍留着 `cursor:pointer` 和原色，看起来还能按。名册改 `role="list"`＋`aria-label`，行改 `role="listitem"`；三颗钮统一走 `lockedButtonStyle`，锁定时 `opacity:0.55`、`cursor:default`，开锁恢复原样。新增 `checkpointListLockStyleR675` 2 测；检查点相邻 25 测；共 27 过；`tsc --noEmit` 0。
+
+---
+
 ## [R674] — 2026-12-05
 
 - **检查点回滚按钮忙碌期不夺焦**：三颗「仅会话/仅代码/两者」原来在 `busyId !== null` 时挂原生 `disabled`；点下回滚那颗一禁，浏览器把焦点移出，册子还开着、键盘用户落回 `body`。三颗改用 `aria-disabled` 保留可聚焦性，`onClick` 在忙碌或能力不足时短路；不可用理由仍由 `title` 说明。新增 `checkpointBusyFocusR674` 2 测；检查点相邻 51 测；共 53 过；`tsc --noEmit` 0。

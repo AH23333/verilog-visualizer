@@ -42,6 +42,10 @@ const buttonStyle: CSSProperties = {
   borderRadius: 'var(--radius-md)', cursor: 'pointer',
 };
 
+const lockedButtonStyle = (locked: boolean): CSSProperties => locked
+  ? { ...buttonStyle, opacity: 0.55, cursor: 'default' }
+  : buttonStyle;
+
 export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   // R589（D）：名册盒是内滚的（`maxHeight`＋`overflow:auto`），而行距真窗实测 132px ⇒ 框外必然还有颗。
@@ -153,13 +157,16 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
         // R610：帽走 `var(--ai-inbox-rows-max, 440)`（正本 aiPanelFit.ts・高窗＝440 同值＝改前一字
         // 不动；compact 矮坞＝dockH−117・地板 90）——真窗 r610-f：440 固定帽在坞 207 档让格子上半
         // 350px 常驻 `.ide-ai-dock{overflow:hidden}` 裁区＝册子钮与「收起」头不可达（R605 同形）。
-        <div ref={rowsRef} data-vv-cp-rows="" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: rowsMax === null ? 'var(--ai-inbox-rows-max, 440)' : `${rowsMax}px`, overflow: 'auto' }}>
+        <div ref={rowsRef} data-vv-cp-rows="" role="list" aria-label={t('检查点回滚')} style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: rowsMax === null ? 'var(--ai-inbox-rows-max, 440)' : `${rowsMax}px`, overflow: 'auto' }}>
           {rows.map((c) => {
             const canSession = c.userOrdinal >= 1 && (c.sidecarUp === false ? true : c.sessionAlive);
             const canCode = c.codeAvailable;
             const busy = busyId === c.id;
+            const lockedSession = busyId !== null || !canSession;
+            const lockedCode = busyId !== null || !canCode;
+            const lockedBoth = busyId !== null || !(canSession && canCode);
             return (
-              <div key={c.id} data-vv-cp-row={String(c.id)} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 9px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--menu-bg)' }}>
+              <div key={c.id} role="listitem" data-vv-cp-row={String(c.id)} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 9px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', background: 'var(--menu-bg)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0, fontSize: 11.5 }}>
                   <b style={{ flex: 'none' }}>{t('第 {n} 号', { n: c.id })}</b>
                   <span style={{ flex: 'none', color: 'var(--text-secondary)' }}>{c.userOrdinal >= 1 ? t('第 {n} 条消息前', { n: c.userOrdinal }) : t('保全')}</span>
@@ -171,22 +178,22 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
                   {c.prompt || t('（话头没记下）')}
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button type="button" data-vv-cp-rewind={`${c.id}:session`} aria-disabled={busyId !== null || !canSession || undefined}
+                  <button type="button" data-vv-cp-rewind={`${c.id}:session`} aria-disabled={lockedSession || undefined}
                     aria-label={t('回退第 {n} 号检查点的会话', { n: c.id })}
                     title={c.userOrdinal < 1 ? t('这是回滚前的自动代码快照，没有可回退的会话。') : canSession ? t('只回退会话上下文，代码保持不动。') : t('这个检查点的会话已失效（后台重启过），只能回退代码。')}
-                    style={buttonStyle} onClick={() => { if (busyId === null && canSession) onRewind(c.id, 'session'); }}>
+                    style={lockedButtonStyle(lockedSession)} onClick={() => { if (!lockedSession) onRewind(c.id, 'session'); }}>
                     {busy ? t('回滚中…') : t('仅会话')}
                   </button>
-                  <button type="button" data-vv-cp-rewind={`${c.id}:code`} aria-disabled={busyId !== null || !canCode || undefined}
+                  <button type="button" data-vv-cp-rewind={`${c.id}:code`} aria-disabled={lockedCode || undefined}
                     aria-label={t('回退第 {n} 号检查点的代码', { n: c.id })}
                     title={canCode ? t('只回退代码，聊天和上下文保持不动。') : t('这个检查点没有代码快照，只能回退会话。')}
-                    style={buttonStyle} onClick={() => { if (busyId === null && canCode) onRewind(c.id, 'code'); }}>
+                    style={lockedButtonStyle(lockedCode)} onClick={() => { if (!lockedCode) onRewind(c.id, 'code'); }}>
                     {busy ? t('回滚中…') : t('仅代码')}
                   </button>
-                  <button type="button" data-vv-cp-rewind={`${c.id}:both`} aria-disabled={busyId !== null || !(canSession && canCode) || undefined}
+                  <button type="button" data-vv-cp-rewind={`${c.id}:both`} aria-disabled={lockedBoth || undefined}
                     aria-label={t('回退第 {n} 号检查点的会话和代码', { n: c.id })}
                     title={canSession && canCode ? t('会话和代码一起回退到这颗。') : !canCode ? t('没有代码快照，只能回退会话。') : t('会话已失效，只能回退代码。')}
-                    style={buttonStyle} onClick={() => { if (busyId === null && canSession && canCode) onRewind(c.id, 'both'); }}>
+                    style={lockedButtonStyle(lockedBoth)} onClick={() => { if (!lockedBoth) onRewind(c.id, 'both'); }}>
                     {busy ? t('回滚中…') : t('两者')}
                   </button>
                 </div>

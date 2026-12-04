@@ -13,8 +13,8 @@ describe('R674：检查点回滚按钮忙碌期不夺焦', () => {
   });
 
   it('锁定期点击短路，焦点留在原按钮', () => {
-    expect(block).toContain('if (busyId === null && canSession) onRewind(c.id, \'session\')');
-    expect(block).toContain('if (busyId === null && canCode) onRewind(c.id, \'code\')');
-    expect(block).toContain('if (busyId === null && canSession && canCode) onRewind(c.id, \'both\')');
+    expect(block).toContain('if (!lockedSession) onRewind(c.id, \'session\')');
+    expect(block).toContain('if (!lockedCode) onRewind(c.id, \'code\')');
+    expect(block).toContain('if (!lockedBoth) onRewind(c.id, \'both\')');
   });
 });
