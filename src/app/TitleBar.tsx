@@ -320,6 +320,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     if (!dragGap(e.target)) return;
     desktopInvoke('vvh_window_control', { op: 'maximize' });
   };
+  const windowTitle = formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : 'Verilog Visualizer');
   return (
     <div className="ide-titlebar" data-titlebar-root role="banner" aria-label={t('标题栏')} onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
       <div className="tb-left">
@@ -336,9 +337,9 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       {/* command center 形：念工程名（basename）——R381 起可点＝开命令面板（Ctrl+Shift+P 同一颗；⛔ 死 div 回潮）。
           B5c：有活动格＝「● name - 工程名」（VS Code 窗口标题形；脏点随 syncDirtyTitle 的 ● 契约）。 */}
       <button className="tb-command-center" data-titlebar-command-center
-        title={t('命令面板（Ctrl+Shift+P）')} aria-label={t('命令面板（Ctrl+Shift+P）')} onClick={onOpenPalette}>
+        title={t('命令面板（Ctrl+Shift+P）')} aria-label={`${windowTitle}，${t('命令面板（Ctrl+Shift+P）')}`} onClick={onOpenPalette}>
         <span className="codicon codicon-search" aria-hidden="true" />
-        <span className="tb-cc-name">{formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : 'Verilog Visualizer')}</span>
+        <span className="tb-cc-name">{windowTitle}</span>
       </button>
       <div className="tb-right">
         {/* 批次③：图标钮给可读名（title 只喂鼠标；读屏认 aria-label——VS Code 窗口钮同款语义）。

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pn] — 2026-12-03
+
+- **命令中心可访问名含可见窗题**：axe 4.14 在欢迎页报 label-content-name-mismatch（serious）：.tb-command-center 可见文字是「AI 面板 - Verilog Visualizer」，aria-label 只有「命令面板（Ctrl+Shift+P）」，语音控制用户念屏上文字点不中。窗题抽 windowTitle 常量，aria-label 改为「窗题，命令面板（Ctrl+Shift+P）」；可见文字同源。axe 复跑 label-content-name-mismatch 0。新增 commandCenterLabelR667pn。
+
+---
+
 ## [R667pm] — 2026-12-03
 
 - **跳到主内容落在命名 main**：跳转链接 #vv-main-content 原挂在编辑区无名内层 div 上，焦点到了屏幕阅读器没有可读地标（真窗实测 active=DIV 无 role/label）。把 id 与 tabIndex=-1 移到外层 data-workbench-editor（role=main、aria-label=编辑器），内层 .ide-editor-main 保留 ref。真窗 5174 按 Enter 后 active=role main/编辑器。新增 skipLinkTargetR667pm。
