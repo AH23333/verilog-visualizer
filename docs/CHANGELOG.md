@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667mp] — 2026-12-03
+
+- **模态 Escape 让位输入法组合态**：共享 useEscapeClose 只判 Escape，不判组合态：中文输入法打一半按 Esc 取消候选时，整个模态（重命名/表达式/端口配置等全部接入者）连内容一起关掉。接 imeComposing 双判（isComposing / keyCode 229），组合态直接让路。新增 escapeImeR667mp。
+
+---
+
 ## [R667mo] — 2026-12-03
 
 - **静音文字对比度**：默认主题 --text-muted #5c5c6e 在 surface #1a1a21 上只有 2.65:1、在 bg 上 3.04:1，远低于 AA 4.5:1；占位、说明、计数等大量可读文字用它。抬到 #828294（surface 4.59、bg 5.28），保留与 secondary 的层级差。新增 mutedContrastR667mo 直接算对比度。

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { imeComposing } from '../app/keyboardGuards';
 
 /**
  * R667dx：模态框的 Escape 关闭。
@@ -22,6 +23,9 @@ export function useEscapeClose(onClose: () => void): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // R667mp：输入法组合态的 Esc 是「取消候选」，不是「关整个框」；否则中文名/表达式
+      // 打一半按 Esc 会把整个模态连内容一起关掉（组合态 keydown 先于 compositionend）。
+      if (imeComposing(e)) return;
       e.stopPropagation();
       latest.current();
     };
