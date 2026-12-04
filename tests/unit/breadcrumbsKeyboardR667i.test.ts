@@ -65,7 +65,7 @@ describe('R667i ②：Breadcrumbs 接线钉', () => {
   it('←/→/Home/End 走 crumbStep；↓ 开段；Esc 还焦编辑器', () => {
     expect(bc).toContain('const next = crumbStep(stopCount, idx, e.key);');
     expect(bc).toContain("if (e.key === 'ArrowDown') { e.preventDefault(); e.currentTarget.click(); return; }");
-    expect(bc).toContain("if (e.key === 'Escape') { e.preventDefault(); focusActiveEditor(); }");
+    expect(bc).toContain("if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); focusActiveEditor(); }");
     expect(bc, '焦点进段＝tabStop 跟上（Tab 回来后停在这段）').toContain('onFocus={() => setTabStop(i)}');
     expect(bc).toContain('onFocus={() => setTabStop(dirStops)}');
   });

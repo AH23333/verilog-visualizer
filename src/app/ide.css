@@ -762,13 +762,13 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   /* B6：目录段单段占地帽＋省略（min-width:0 才会在 flex 里真缩——button 默认 min-content 不缩） */
   min-width: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.vv-crumbs-btn:hover:not(:disabled) { background: var(--ide-list-hover); color: var(--ide-chrome-fg); }
+.vv-crumbs-btn:hover:not(:disabled):not([aria-disabled='true']) { background: var(--ide-list-hover); color: var(--ide-chrome-fg); }
 /* R667i：键盘焦点要看得见（旧形只有浏览器默认蓝框/或无皮——深色底上认不出在哪一段）。 */
 .vv-crumbs-btn:focus-visible {
   outline: 1px solid var(--ide-accent, #4daafc); outline-offset: -1px;
   background: var(--ide-list-hover); color: var(--ide-chrome-fg);
 }
-.vv-crumbs-btn:disabled { opacity: 0.5; cursor: default; }
+.vv-crumbs-btn:disabled, .vv-crumbs-btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 /* B6：符号段比目录段宽限（它是当前位置——但符号名本身可能长，240 帽＋省略兜底） */
 .vv-crumbs-symbol { max-width: 240px; }
 .vv-crumbs-leaf { color: var(--ide-chrome-fg); padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; max-width: 320px; white-space: nowrap; }

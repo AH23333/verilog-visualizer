@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R704] — 2026-12-05
+
+- **面包屑快选忙碌不夺焦**：目录段按钮 `disabled={busy}`，点开同层快选后在途期把焦点从段上踢走；符号段没有同款闸，还能在忙碌期再开一张快选。两段统一改 `aria-disabled` + 点击短路（`ArrowDown` 的 `currentTarget.click()` 走同一闸），补 `.vv-crumbs-btn[aria-disabled='true']` 灰态并让 hover 不吃。新增 `breadcrumbBusyFocusR704` 3 测；顺手把 `breadcrumbsKeyboardR667i` 里缺 `stopPropagation()` 的旧钉对齐；共 21 过；`tsc --noEmit` 0。
+
+---
+
 ## [R703] — 2026-12-05
 
 - **跨文件改名清单忙碌不夺焦**：确认清单的关闭 ✕／全选／全不选／取消四钮，以及每条命中的复选框，都用原生 `disabled`；执行期状态一变，正停在复选框或取消钮上的焦点被夺走。四钮与复选框统一改 `aria-disabled`，点击/`onChange` 在 `busy`（复选框另含 `done`）时短路，补 `.55` 灰态与默认手型。新增 `renameReviewBusyFocusR703` 3 测；与 `renameExecuteFocusR683` 共 6 过；`tsc --noEmit` 0。

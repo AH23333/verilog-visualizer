@@ -162,9 +162,9 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
                   tabIndex={i === tabStop ? 0 : -1}
                   onFocus={() => setTabStop(i)}
                   onKeyDown={(e) => onCrumbKey(e, i)}
-                  disabled={busy}
+                  aria-disabled={busy || undefined}
                   title={t('打开 {seg} 的同层兄弟', { seg: s })}
-                  onClick={() => { void openSiblings(i); }}>
+                  onClick={() => { if (!busy) void openSiblings(i); }}>
                   {s}
                 </button>
               )}
@@ -181,8 +181,9 @@ export default function Breadcrumbs({ path, symbols, activeSymbol, onPickSymbol 
             tabIndex={tabStop === dirStops ? 0 : -1}
             onFocus={() => setTabStop(dirStops)}
             onKeyDown={(e) => onCrumbKey(e, dirStops)}
+            aria-disabled={busy || undefined}
             title={t('选择符号')}
-            onClick={() => { void openSymbols(); }}>
+            onClick={() => { if (!busy) void openSymbols(); }}>
             {/* B48：段图标按族（光标落在 function/task 里不再顶 module 脸——段内自查 ⛔ 改 props 面）。 */}
             <span aria-hidden="true" className={'codicon ' + ((() => {
               const k = symbols.find((s) => s.name === activeSymbol)?.kind;
