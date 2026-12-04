@@ -2009,6 +2009,7 @@ export const EN: Record<string, string> = {
   '打开绑定配置': 'Open binding config',
   // ===== R456 · 设置页分类分组（settingsGroups / SettingsPanel） =====
   '沙盒': 'Sandbox',
+  '层次': 'Hierarchy',
   'MCP 与授权': 'MCP & Permissions',
   '其它': 'Other',
   // ===== R466② · 设置编辑器三栏形壳（SettingsWorkbench——左分类导航） =====
