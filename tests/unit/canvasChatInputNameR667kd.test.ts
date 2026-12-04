@@ -6,6 +6,6 @@ const src = () => readFileSync(resolve(process.cwd(), 'src/canvas/ChatPanel.tsx'
 
 describe('R667kd：画布聊天输入具名', () => {
   it('聊天输入框有稳定的「消息」可读名，不靠会变的 placeholder', () => {
-    expect(src()).toMatch(/<input\s+aria-label=\{t\('消息'\)\}/);
+    expect(src()).toMatch(/<input\b[^>]*aria-label=\{t\('消息'\)\}/);
   });
 });

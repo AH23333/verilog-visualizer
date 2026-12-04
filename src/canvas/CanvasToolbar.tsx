@@ -278,7 +278,7 @@ export default function CanvasToolbar({
               { label: t('电路 JSON（.json）'), action: onExportJson, title: t('导出电路数据快照（.json）——与沙盒工具栏的「JSON」导出（电路文档 .djs，含引用的部件定义）是两种产物') },
               { label: t('综合网表（.v）'), action: onExportNetlist },
             ].map((it) => (
-              <button key={it.label} type="button" role="menuitem" onClick={() => { setExportOpen(false); it.action(); }}
+              <button key={it.label} type="button" role="menuitem" onClick={() => { setExportOpen(false); it.action(); requestAnimationFrame(() => exportButtonRef.current?.focus()); }}
                 title={it.title}
                 className="canvas-export-item"
                 style={{

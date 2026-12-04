@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R726] — 2026-12-05
+
+- **画布导出项执行后焦点回导出钮**：导出下拉是 portal，菜单项点击后 `setExportOpen(false)` 把自身卸载，键盘焦点直接掉回 body。菜单项改为执行动作后下一帧把焦点交回仍存在的导出钮。新增 `canvasExportFocusR726` 2 测；顺手放宽 `canvasChatInputNameR667kd` 的旧钉——输入框插入 `ref` 后原「input 紧邻 aria-label」正则失效，改为允许中间属性。画布族＋导出旧钉 43 册 112 过；`tsc --noEmit` 0。
+
+---
+
 ## [R725] — 2026-12-05
 
 - **ChatPanel 收起 API 配置后焦点不再掉回 body**：那颗「API 配置」收起钮就住在被卸载的配置面板里，点击后自身消失，键盘焦点落空。给 composer 消息输入框挂 `composerInputRef`，收起时先关面板、下一帧把焦点交给仍存在的输入框。新增 `chatConfigCloseFocusR725` 2 测；ChatPanel 族 6 册 30 过；`tsc --noEmit` 0。
