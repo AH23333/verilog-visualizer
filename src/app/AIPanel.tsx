@@ -1326,6 +1326,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           data-workbench-ai-composer-quote-dismiss=""
           aria-label={t('移除引用')}
           title={t('移除引用')}
+          onClick={() => { requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-workbench-ai-composer-input]')?.focus()); }}
           style={messageActionStyle}
         >
           <span className="codicon codicon-close" style={{ fontSize: 13 }} aria-hidden="true" />
@@ -1340,6 +1341,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
       <div data-workbench-ai-input-row style={{ display: 'flex', gap: 6, alignItems: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
         <ComposerPrimitive.Input
           autoFocus
+          data-workbench-ai-composer-input
           minRows={1}
           maxRows={6}
           disabled={noHost}

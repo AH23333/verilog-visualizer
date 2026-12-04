@@ -185,6 +185,17 @@ export function AgentComposerControls({
   attachments, onAddFile, onAddPath, onRemove, onModelChange, onPermissionChange, onManageModels,
 }: AgentComposerControlsProps): React.JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
+
+  /** R667ts：移除附件后焦点先落到下一颗移除钮，没了落到「添加文件」——⛔ 掉回 body。 */
+  const focusAfterAttachmentRemoval = (): void => {
+    requestAnimationFrame(() => {
+      const root = rootRef.current;
+      if (!root) return;
+      const next = root.querySelector<HTMLElement>('[data-workbench-ai-attachment-remove]');
+      const add = root.querySelector<HTMLElement>('[data-workbench-ai-add-file]');
+      (next ?? add)?.focus();
+    });
+  };
   const permissionTriggerRef = useRef<HTMLButtonElement>(null);
   const modelTriggerRef = useRef<HTMLButtonElement>(null);
   const [openMenu, setOpenMenu] = useState<'permission' | 'model' | null>(null);
@@ -333,7 +344,7 @@ export function AgentComposerControls({
             <span className={`codicon ${attachment.kind === 'dir' ? 'codicon-folder' : 'codicon-file'}`} style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.path}</span>
             <button type="button" data-workbench-ai-attachment-remove="" disabled={disabled}
-              aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => onRemove(attachment.path)}
+              aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => { onRemove(attachment.path); focusAfterAttachmentRemoval(); }}
               style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
               <span className="codicon codicon-close" style={{ fontSize: 11 }} aria-hidden="true" />
             </button>
