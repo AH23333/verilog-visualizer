@@ -517,7 +517,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         else setSimInterval(c, speedRef.current, true, devCountRef.current);
       } catch { /* ignore */ }
     },
-  }), [resetZoom, fitToWindow, highlightSource, clearSourceHighlight, applyFixed, onError, circuitJson]);
+  }), [resetZoom, fitToWindow, highlightSource, clearSourceHighlight, applyFixed, onError, circuitJson, zoomBy]);
 
   // Initialize or update circuit
   useEffect(() => {
