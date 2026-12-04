@@ -381,7 +381,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
     const rel = await showInput({ title: t('从快照恢复——哪一颗文件？'), value: prefill, confirmLabel: t('列出版本') });
     if (rel === undefined || rel.trim() === '') return;
     const clean = rel.trim().split('\\').join('/');
-    let list: SnapshotList | null = null;
+    let list: SnapshotList;
     try { list = await (await getHost()).listSnapshots(clean); } catch (e) { flash(errorText(e)); return; }
     if (list.versions.length === 0) {
       flashNote(list.indexPresent ? t('这颗文件没留过快照。') : t('这台工程还没留过快照账。'));

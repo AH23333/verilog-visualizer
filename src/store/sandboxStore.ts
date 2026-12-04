@@ -68,7 +68,7 @@ let foldersCache: string[] | null = null;
 let foldersCacheLen = -1;
 
 function loadAll(): Record<string, SandboxFile> {
-  let raw: string | null = null;
+  let raw: string | null;
   try { raw = localStorage.getItem(SANDBOX_KEY); } catch { raw = null; }
   const len = raw == null ? -1 : raw.length;
   if (filesCache && len === filesCacheLen) return filesCache;
@@ -109,7 +109,7 @@ function saveAll(files: Record<string, SandboxFile>) {
 }
 
 function loadFolders(): string[] {
-  let raw: string | null = null;
+  let raw: string | null;
   try { raw = localStorage.getItem(SANDBOX_FOLDERS); } catch { raw = null; }
   const len = raw == null ? -1 : raw.length;
   if (foldersCache && len === foldersCacheLen) return foldersCache;
