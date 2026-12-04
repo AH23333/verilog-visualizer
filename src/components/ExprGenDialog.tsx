@@ -79,7 +79,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             <input id="expr-outname" value={outName} readOnly={ok && (preview as ExprGenResult).outputs.length > 1}
               aria-disabled={(ok && (preview as ExprGenResult).outputs.length > 1) || undefined}
               onChange={(e) => { if (!(ok && (preview as ExprGenResult).outputs.length > 1)) setOutName(e.target.value); }} data-expr-outname className="vv-expr-input"
-              style={{ ...box, width: 72, padding: '3px 8px', opacity: ok && (preview as ExprGenResult).outputs.length > 1 ? 0.55 : 1 }}
+              style={{ ...box, width: 72, minHeight: 24, padding: '3px 8px', opacity: ok && (preview as ExprGenResult).outputs.length > 1 ? 0.55 : 1 }}
               onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
             <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
               {ok && (preview as ExprGenResult).outputs.length > 1 ? t('多输出语句自带名字：y = a&b; z = a|b') : t('（成为 Output 端口名，导出 Verilog 同名）')}
@@ -92,7 +92,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             </label>
             {gateMode && (
               <input value={gateName} aria-label={t('部件名')} onChange={(e) => setGateName(e.target.value)} placeholder={t('部件名，如 half_adder')} data-expr-gatename
-                style={{ ...box, flex: 1, padding: '3px 8px', borderColor: gateNameOk ? 'var(--input-border)' : 'var(--danger)' }} />
+                style={{ ...box, flex: 1, minHeight: 24, padding: '3px 8px', borderColor: gateNameOk ? 'var(--input-border)' : 'var(--danger)' }} />
             )}
           </div>
           {/* R343：「生成后开波形监视」——存部件模式下禁用（部件实例内部网络不在画布上） */}
