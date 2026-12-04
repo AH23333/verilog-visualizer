@@ -788,12 +788,12 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
         </div>
       )}
       {pending > 0 && (
-        <div data-workbench-ai-approvals style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>
+        <div data-workbench-ai-approvals role="status" style={{ marginTop: 2, color: 'var(--vv-fg-ai-approval)' }}>
           <span className="codicon codicon-shield" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
           {t('{n} 项待你审批——请在当前会话内处理。', { n: pending })}
         </div>
       )}
-      {note && <div style={{ marginTop: 2, overflowWrap: 'anywhere', color: note.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{note}</div>}
+      {note && <div role={note.startsWith('⚠') ? 'alert' : 'status'} style={{ marginTop: 2, overflowWrap: 'anywhere', color: note.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{note}</div>}
     </div>
   );
 }

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R753] — 2026-12-05
+
+- **AI 面板状态回执与待审批数进入 live region**：切换后端/模型后的回执行、以及「{n} 项待你审批」计数原都是无 `role` 的死 `<div>`；键盘用户改完设置只看到界面动了一下，读屏拿不到结果，新审批单到达也不报。回执行按 `⚠` 前缀分 `alert`/`status`，待审批计数补 `role="status"`（内容变才播）。顺手修既有红钉 `aiComposerRemoveFocusR667ts`：500 字符硬窗口装不下 R667vf 加的 rAF 退路，改切到下一个 `const permissionTriggerRef`。新增 `aiPanelNoteLiveR753` 1 测；AI 面板族 17 册 117 过；`tsc --noEmit` 0。
+
+---
+
 ## [R752] — 2026-12-05
 
 - **部件空态进入 live region**：删掉最后一个自定义部件后，侧栏换成「把当前电路保存为部件后可复用…」原是无 `role` 的死 `<div>`；焦点虽然被 R750 接住，读屏却不会播报“部件已空”。补 `role="status"`。新增 `partEmptyLiveR752` 1 测；侧栏族 8 册 17 过；`tsc --noEmit` 0。

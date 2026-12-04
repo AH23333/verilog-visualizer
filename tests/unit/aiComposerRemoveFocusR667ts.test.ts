@@ -9,7 +9,8 @@ describe('R667ts：AI 输入区移除型控件的焦点交接', () => {
   it('移除附件后焦点落到下一颗移除钮，没了落到添加文件钮', () => {
     const s = controls();
     expect(s).toContain('focusAfterAttachmentRemoval');
-    const arm = s.slice(s.indexOf('const focusAfterAttachmentRemoval'), s.indexOf('const focusAfterAttachmentRemoval') + 500);
+    const start = s.indexOf('const focusAfterAttachmentRemoval');
+    const arm = s.slice(start, s.indexOf('const permissionTriggerRef', start));
     expect(arm).toContain("root.querySelector<HTMLElement>('[data-workbench-ai-attachment-remove]')");
     expect(arm).toContain("root.querySelector<HTMLElement>('[data-workbench-ai-add-file]')");
     expect(arm).toContain('(next ?? add)?.focus()');
