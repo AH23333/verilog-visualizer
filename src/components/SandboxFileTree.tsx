@@ -228,7 +228,7 @@ export default function SandboxFileTree({
           </button>
         )}
         {!isRenaming && (
-          <button
+          <button type="button"
             onClick={(e) => { e.stopPropagation(); setLocalRename({ key: f.id, value: baseName(f.name) }); }}
             title={t('重命名')}
             aria-label={t('重命名「{name}」', { name: f.name })}

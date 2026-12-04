@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rj] — 2026-12-03
+
+- **沙盒文件树按钮不默认 submit**：表单语义缺陷：SandboxFileTree 3 颗 button 有 1 颗未写 type（文件行动作），默认 submit。补 type=button，树选择与右键菜单不变。新增 sandboxFileTreeButtonTypeR667rj.test.ts：AST 核对 3/3。
+
+---
+
 ## [R667ri] — 2026-12-03
 
 - **重绑定弹窗按钮不默认 submit**：表单语义缺陷：RebindDialog 唯一一颗 button 未写 type，默认 submit。补 type=button，重绑定选择与关闭行为不变。新增 rebindButtonTypeR667ri.test.ts：AST 核对 1/1。
