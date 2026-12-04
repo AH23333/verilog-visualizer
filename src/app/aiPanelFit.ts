@@ -17,13 +17,21 @@
  *     （去画布那张脸的入口）与 composer 全部钩子在高宽两档都⛔ 一颗不少——那条被 R582/R589 的入口账钉着。
  *   - 高窗⛔ 回归：`dockH > AI_PANEL_COMPACT_H` 交回的每个数都**等于**改前源码里的字面（头注链回原行），
  *     真窗复量要求逐块高与修前逐字相同。
- *   - 兜底那颗 `rootScroll`＝连压缩后的固定链都装不下时才启用（⛔ 把控件切掉，改成可滚可达）；
+ *   - 兜底那颗 `rootScroll`＝固定链装不下时启用（compact 全段＋全档 301–419 的矮窗；⛔ 把控件切掉，改成可滚可达）；
  *     链长 `AI_PANEL_COMPACT_CHAIN` 由本档**同一批数**加总，⛔ 在调用处再抄一遍。
  *   - 首帧量不到（0／负）＝按高窗原样交回（R591 表测真咬过的同款顺序教训：⛔ 拿「没量到」当「已矮」闪一帧窄态）。
  */
 
 /** 触发线（真窗两档之间取数，见头注）。 */
 export const AI_PANEL_COMPACT_H = 300;
+
+/** R667wy（c644）：全档矮坞的坞根滚动线。
+ *  真窗 1120×720、问题面板展开时 AI 坞只有 367px：演示警示＋状态行＋API 配置行已把
+ *  `role=log` 的对话视口挤到 18.8px（检查点坞再占 28px 后只剩 4px）。367 仍走全档，
+ *  `rootScroll=false` 时 composer 被 `.ide-ai-dock{overflow:hidden}` 切掉。
+ *  420＝真窗 1280×420（坞 327）与高窗 700 之间取的一档：367 必须可滚，420 已有余量。
+ *  ⛔ 改 compact 触发线（300 那颗有 207/327 两档真窗字据）；只给全档补一根矮窗兜底。 */
+export const AI_PANEL_FULL_SCROLL_H = 420;
 
 /** compact 档的各块尺寸（改前正本＝AIPanel.tsx 里那几行 inline 字面）。 */
 const FULL = {
@@ -106,7 +114,7 @@ export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
   const inboxMax = dockH > 0 ? (dockH > AI_PANEL_COMPACT_H ? AI_PANEL_INBOX_ROWS_MAX : Math.max(AI_PANEL_INBOX_ROWS_FLOOR, dockH - AI_PANEL_INBOX_ROWS_INSET)) : null;
   // ① 量不到＝按高窗原样（排在判据之前：首帧 0 ⛔ 当成「矮」——R591 表测真咬过的同款顺序教训）。
   if (!(dockH > 0)) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: null, inboxRowsMaxHeight: null, ...FULL };
-  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...FULL };
+  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: dockH < AI_PANEL_FULL_SCROLL_H, threadMinHeight: 0, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...FULL };
   // ② 压完还装不下（链长＞坞高）＝补一根可滚的坞根；装得下就⛔ 上滚动条。
   return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...COMPACT };
 }

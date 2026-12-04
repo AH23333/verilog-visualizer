@@ -20,6 +20,7 @@ import {
   AI_PANEL_COMPACT_CHAIN,
   AI_PANEL_COMPACT_H,
   AI_PANEL_COMPACT_W,
+  AI_PANEL_FULL_SCROLL_H,
   AI_PANEL_THREAD_MIN,
   AI_DOCK_FLOOR_W,
   fitAiPanelCompactW,
@@ -91,6 +92,15 @@ describe('R594 A・fitAiPanelVertical 表（对着真窗逐颗复算）', () => 
     expect(fitAiPanelVertical(AI_PANEL_COMPACT_CHAIN - 1).rootScroll).toBe(true);
     expect(fitAiPanelVertical(207).rootScroll).toBe(true);   // 真窗那档＝必须可滚才可达
     expect(fitAiPanelVertical(260).rootScroll).toBe(false);  // 压完装得下＝⛔ 白上滚动条
+  });
+
+  it('A5b 全档矮窗兜底：367 可滚、420 交回高窗（c644 真窗那档）', () => {
+    expect(AI_PANEL_FULL_SCROLL_H).toBe(420);
+    expect(fitAiPanelVertical(367).compact).toBe(false);
+    expect(fitAiPanelVertical(367).rootScroll).toBe(true);
+    expect(fitAiPanelVertical(419).rootScroll).toBe(true);
+    expect(fitAiPanelVertical(420).rootScroll).toBe(false);
+    expect(fitAiPanelVertical(700).rootScroll).toBe(false);
   });
 
   it('A6 thread 地板只有一颗主人（⛔ 抄成两个孤数）', () => {
@@ -168,7 +178,7 @@ describe('R594 C・反向（入口不减・锚名不动）', () => {
   });
 
   it('C3 真修的落点在源码里（⛔ 只在台账里宣布已修）', () => {
-    expect(panel).toMatch(/import \{ fitAiPanelCompactW, fitAiPanelVertical \} from '\.\/aiPanelFit';/);
+    expect(panel).toMatch(/import \{ AI_PANEL_FULL_SCROLL_H, fitAiPanelCompactW, fitAiPanelVertical \} from '\.\/aiPanelFit';/);
     expect(fitSrc).toContain('export function fitAiPanelVertical');
     expect(fitSrc).toContain('export const AI_PANEL_COMPACT_H');
   });

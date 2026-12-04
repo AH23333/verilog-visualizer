@@ -84,7 +84,7 @@ import { requestIdeOpen } from './ideBus';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
 import { collectAgentContext, isContextInjectEnabled, setContextInjectEnabled } from './agentContext';   // 块⑤：工作现场随行（采集＋开关）
 import { AgentComposerControls } from './AgentComposerControls';
-import { fitAiPanelCompactW, fitAiPanelVertical } from './aiPanelFit';   // R594：矮窗竖向账（纯函数）・R626：窄坞横向账
+import { AI_PANEL_FULL_SCROLL_H, fitAiPanelCompactW, fitAiPanelVertical } from './aiPanelFit';   // R594：矮窗竖向账（纯函数）・R626：窄坞横向账
 import { AgentConnectionConfig } from './AgentConnectionConfig';
 import { useAgentConnection } from './useAgentConnection';
 import { readAgentContextAttachment, useAgentAttachments, type AgentAttachment } from './useAgentAttachments';
@@ -586,11 +586,13 @@ const statusRowStyle: React.CSSProperties = {
  * 跑不动的选项⛔ 藏起来而是摆出来说清为什么）＋在途审批 N 指路浮卡。读不出/没报都照真说——
  * ⛔ 编「已就绪」。
  */
-function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
+function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: {
   state: ReturnType<typeof useAgentPanelState>;
   configOpen: boolean;
   onConfigOpenChange(open: boolean): void;
   busy: boolean;
+  /** R667wy：矮坞（<420）时与第二行「当前只是演示…」重复的那张大警示卡让位。 */
+  short: boolean;
 }) {
   const { status, failed, roster, modelErr, setModelErr, refresh, note, flashNote, holdNote } = state;
   const agent = status?.agent ?? null;
@@ -715,7 +717,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           {agent?.backend === 'mock' ? t('当前只是演示，不会连接真实 AI。') : agent?.apiKeyPresent ? t('密钥已设') : t('模型与连接设置')}
         </span>
       </div>
-      {agent?.backend === 'mock' && (
+      {agent?.backend === 'mock' && !short && (
         <div data-workbench-ai-demo-warning style={{ marginTop: 4, padding: '5px 7px', color: 'var(--ide-chrome-muted)', background: 'var(--ide-list-inactive-sel)', borderRadius: 4 }}>
           {t('演示模式只返回预设内容，不能回答你的工程问题。选择真实的 AI 服务；可复用命令行工具已有的登录状态，或按需配置 API。')}
         </div>
@@ -900,10 +902,12 @@ const MessageBranchContext = createContext<MessageBranchValue | null>(null);
  */
 function AiThreadViewport({ children }: { children: ReactNode }) {
   const running = useAuiState((s) => s.thread.isRunning);
+  // R667wy（c644）：矮坞里视口被压到 4–19px＝对话记录不可读；保 64px 地板，
+  // 不够的竖向账交给坞根 `overflowY:auto`（vfit.rootScroll 全档矮窗已开）。
   return (
     <ThreadPrimitive.Viewport autoScroll role="log" aria-live="polite" aria-relevant="additions text"
       aria-busy={running || undefined} aria-label={t('对话记录')}
-      style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
+      style={{ flex: '1 1 auto', minHeight: 64, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
       {children}
     </ThreadPrimitive.Viewport>
   );
@@ -2130,7 +2134,8 @@ export default function AIPanel() {
             onDelete={deleteThread}
           />
         </div>
-        <AgentStatusRow state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} busy={mutationBusy} />
+        <AgentStatusRow state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} busy={mutationBusy}
+          short={dockH > 0 && dockH < AI_PANEL_FULL_SCROLL_H} />
         {/* F13：持久化警示行（根解析失败这笔不落盘——闪一句，AgentStatusRow 注行同款脸） */}
         {persistNote && <div data-workbench-ai-persist-note role={persistNote.startsWith('⚠') ? 'alert' : 'status'} style={{ flex: 'none', padding: '2px 12px', overflowWrap: 'anywhere', fontSize: 11.5, color: persistNote.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{persistNote}</div>}
         {noHost && (
@@ -2153,13 +2158,16 @@ export default function AIPanel() {
             </ThreadPrimitive.Empty>
             <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
             <AgentApprovalInbox surfaceId="aipanel" />
-            <div data-workbench-ai-checkpoints-host style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', margin: '8px 0' }}>
-              <CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} blocked={branchBusy} />
-            </div>
             {/* 块⑥：killed 才画已停止；确认中/未确认由共享回执独立上屏。 */}
             <StoppedBadge stop={agentStop.state} />
             <AgentStopNotice stop={agentStop.state} retry={() => { void agentStop.controller.stop(); }} recover={() => { void agentStop.controller.recover(); }} />
           </AiThreadViewport>
+          {/* R667wy（c644）：检查点坞原住在 `role=log` 的滚动体里，矮坞时对话视口只剩 18.8px，
+              自动滚底把它顶到视口上沿之外——真窗 1120×720 量到按钮 y=222、视口顶 239，命中落回面板根。
+              回滚是常驻动作，⛔ 跟消息一起滚；挪到滚动体外的固定条，输入区上方常驻。 */}
+          <div data-workbench-ai-checkpoints-host style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', flex: 'none', margin: '4px 12px 0' }}>
+            <CheckpointDock runtime={runtime} onBusyChange={setCheckpointBusy} blocked={branchBusy} />
+          </div>
           <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend() && !mutationBusy} error={attachmentError} controls={
             <AgentComposerControls
               backend={agent?.backend ?? ''}
