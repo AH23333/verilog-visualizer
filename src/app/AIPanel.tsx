@@ -67,6 +67,7 @@ import { errorText } from './errorText';
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
+import { imeComposing } from './keyboardGuards';
 import { threadFaceTitle } from './aiThreadFace';
 import { stripLegacyAssistantPreamble } from './aiLegacyText';
 import DiffReviewCard from './DiffReviewCard';                 // Agent 地基线·批②第一块：逐块 diff 审阅
@@ -751,9 +752,8 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
             if (modelDraft.trim() !== (agent?.model ?? '')) void applyModel();
           }}
           onKeyDown={(e) => {
-            // R497 36§2：Enter 只做「离开焦点」这一件事（preventDefault 拦表单默认）——
-            // 旧版 onBlur＋Enter 双调 applyModel＝configure 竞跑两次（wb-found 36 号）。
-            if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
+            // R667na：模型名可能含中文；组合态 Enter 是确认候选，⛔ 当失焦提交。
+            if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
           }}
           style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11, padding: '1px 6px', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4 }}
         />

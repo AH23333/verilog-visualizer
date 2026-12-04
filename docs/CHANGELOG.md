@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667na] — 2026-12-03
+
+- **AI 面板模型输入让位输入法**：AI 面板模型名输入在 Enter 上直接失焦提交：模型名可含中文，输入法确认候选会被当提交，onBlur 立刻走 configure。补 imeComposing(e.nativeEvent) 守卫。新增 aiModelImeR667na。
+
+---
+
 ## [R667mz] — 2026-12-03
 
 - **设置项输入让位输入法**：设置面板两套设置输入（通用项 / 编辑器族）在 Enter 上直接 blur 提交：中文输入法确认候选会被当成提交并失焦，半截值落档。两处都补 imeComposing(e.nativeEvent)。新增 settingsInputImeR667mz。
