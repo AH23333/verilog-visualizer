@@ -229,6 +229,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
               <input
                 autoFocus
                 defaultValue={item.input.value}
+                onFocus={(e) => e.currentTarget.select()}
                 placeholder={item.input.placeholder}
                 aria-label={item.label}
                 onClick={(e) => e.stopPropagation()}
@@ -322,6 +323,7 @@ export function ContextMenuInputRow({
       <input
         autoFocus
         value={v}
+        onFocus={(e) => e.currentTarget.select()}
         placeholder={placeholder}
         aria-label={label}
         onChange={(e) => setV(e.target.value)}

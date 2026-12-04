@@ -48,9 +48,9 @@ describe('G5：行内改名只收叶子名', () => {
   it('铅笔塞 baseName（负钉：全路径复辟）；handleFileRenameCommit 剥路径段（负钉：dir + name 再嵌）', () => {
     const tree = noLineComments(read('../../src/components/SandboxFileTree.tsx'));
     expect(tree, '铅笔塞叶子名（子文件夹档一开铅笔⛔ 闪现整条路径）')
-      .toMatch(/setLocalRename\(\{ key: f\.id, value: baseName\(f\.name\) \}\)/);
+      .toMatch(/beginLocalRename\(f\.id, baseName\(f\.name\)\)/);
     expect(tree, '铅笔全路径形复辟＝blur 未改提交也会多嵌一层目录')
-      .not.toMatch(/setLocalRename\(\{ key: f\.id, value: f\.name \}\)/);
+      .not.toMatch(/beginLocalRename\(f\.id, f\.name\)/);
 
     const canvas = noLineComments(read('../../src/components/SandboxCanvas.tsx'));
     expect(canvas, '手输路径段剥掉（sub/叶名 blur＝⛔ sub/sub/叶名 套娃）')

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vv] — 2026-12-04
+
+- **右键菜单输入开框全选旧值**：右键菜单的行内命名框（改名/新建等）与 `PromptRow` 都只 `autoFocus`：光标落旧值末尾，直接打字变追加。两处补 `onFocus` 全选，开框即替换语义。顺带同步 c607 改名起点旧钉（`r521failClosed` 由 `setLocalRename` 改指 `beginLocalRename`，负钉同步），未改产品语义。新增 `contextMenuInputSelectR667vv` 1 测；定向菜单/旧钉 3 文件 13 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vu] — 2026-12-04
 
 - **行内改名开框即全选旧名**：沙盒文件树 F2/铅笔进改名，输入框只有 `defaultValue`＋`autoFocus`：Chrome 把光标放在旧名末尾，用户直接打字＝往旧名后追加，不是替换。文件行与文件夹行输入框都补 `onFocus={(e) => e.currentTarget.select()}`，开框即全选旧名（文件只含主干名，扩展名仍由提交链补）。新增 `sandboxRenameSelectAllR667vu` 1 测；定向文件树 4 文件 5 测、`tsc --noEmit` 全过。
