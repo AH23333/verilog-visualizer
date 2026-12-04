@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R813] — 2026-12-05
+
+- **开发期运行环境角标补地标名**：axe 在 `index.html` / `doc.html` 抓出 `div[data-vv-status]` 是地标之外的裸文本（`region`）。角标挂 `role="complementary"` 与 `aria-label="运行环境状态 / Runtime status"`，读屏可定位，也不再触发无地标审计。新增 `statusDockLandmarkR813` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R812] — 2026-12-05
 
 - **设置行英文键名不再被 55% 透明度压灰**：axe 抓出宿主设置行副题整块 `opacity: 0.55`，11px 键名从 `#9d9d9d` 落到 `#7e7e7e`，只有 **4.06:1**。改吃 `var(--text-secondary)` 且不叠透明度，恢复约 **5.6:1**。新增 `settingsKeyLineR812` 1 测；`tsc --noEmit` 0。

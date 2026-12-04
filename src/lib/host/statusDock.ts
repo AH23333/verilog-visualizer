@@ -122,6 +122,8 @@ export function installStatusDock(): void {
     if (!document.body || host) return;
     host = document.createElement('div');
     host.setAttribute('data-vv-status', '');
+    host.setAttribute('role', 'complementary');
+    host.setAttribute('aria-label', t('运行环境状态'));
     host.textContent = t('正在识别运行环境…');
     migrateIntoStatusbar();
     // R667qg：boot 期状态栏还没挂出来，上面这次搬家必然落空——旧形首读失败要等 3s 退避
