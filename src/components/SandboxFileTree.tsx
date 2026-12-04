@@ -15,6 +15,7 @@ import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二�
 import { ChevronRight, ChevronDown, Folder, FolderOpen, FileText, Pencil, Check } from 'lucide-react';
 import type { SandboxFile } from '../store/sandboxStore';
 import { baseName } from '../store/sandboxStore';
+import { imeComposing } from '../app/keyboardGuards';
 
 export type TreeNode =
   | { type: 'file'; id: string }
@@ -212,6 +213,7 @@ export default function SandboxFileTree({
             defaultValue={localRename!.value}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
+              if (imeComposing(e.nativeEvent)) return;
               if (e.key === 'Enter') { onRenameCommit({ kind: 'file', key: f.id }, (e.target as HTMLInputElement).value); setLocalRename(null); }
               if (e.key === 'Escape') { setLocalRename(null); }
             }}
@@ -288,6 +290,7 @@ export default function SandboxFileTree({
                 defaultValue={localRename?.key === child.path ? localRename.value : child.name}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
+                  if (imeComposing(e.nativeEvent)) return;
                   if (e.key === 'Enter') { onRenameCommit({ kind: 'folder', key: child.path }, (e.target as HTMLInputElement).value); setLocalRename(null); }
                   if (e.key === 'Escape') { setLocalRename(null); }
                 }}

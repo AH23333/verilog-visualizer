@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667mq] — 2026-12-03
+
+- **沙盒文件树行内改名让位输入法**：文件/文件夹两条行内改名只判 Enter/Escape：中文名用输入法打一半按 Esc 取消候选，会直接退出改名并把半截拼音留在框外。两处都先判 imeComposing(e.nativeEvent)，组合态整颗让路。新增 sandboxRenameImeR667mq。
+
+---
+
 ## [R667mp] — 2026-12-03
 
 - **模态 Escape 让位输入法组合态**：共享 useEscapeClose 只判 Escape，不判组合态：中文输入法打一半按 Esc 取消候选时，整个模态（重命名/表达式/端口配置等全部接入者）连内容一起关掉。接 imeComposing 双判（isComposing / keyCode 229），组合态直接让路。新增 escapeImeR667mp。
