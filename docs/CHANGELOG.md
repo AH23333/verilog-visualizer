@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667np] — 2026-12-03
+
+- **部件搜索去掉多余的重算计数器**：部件搜索每敲一键同时抬 query 与 entered，命中集依赖两者＝同帧白重算一次，且 entered 没有任何独立语义。删掉 entered，只留 query。新增 partSearchEnteredR667np。
+
+---
+
 ## [R667no] — 2026-12-03
 
 - **改名后基名重算依赖 api.id**：路径 effect 里用 props.api.id 算消歧基名，却没进依赖：api 标识变化时标题基名停在旧账。依赖补 props.api.id。新增 tabBaseApiDepR667no。

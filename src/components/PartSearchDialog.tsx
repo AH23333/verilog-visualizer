@@ -23,7 +23,6 @@ interface Props {
 
 export default function PartSearchDialog({ open, onClose, getSource }: Props) {
   const [query, setQuery] = useState('');
-  const [entered, setEntered] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useDialogFocus<HTMLDivElement>();
 
@@ -42,7 +41,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
   const source = open ? getSource() : null;
   const hits = useMemo(
     () => (source ? source.list(query) : []),
-    [source, query, entered],
+    [source, query],
   );
 
   const jump = useCallback((id: string) => {
@@ -87,7 +86,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
             className="vv-part-search-input"
             aria-label={t('搜索部件')}
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setEntered((n) => n + 1); }}
+            onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (imeComposing(e.nativeEvent)) return;
               if (e.key === 'ArrowDown') { e.preventDefault(); focusResult('first'); }
