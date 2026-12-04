@@ -2616,6 +2616,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         if (!isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: target?.tagName ?? null }, paneHereRef.current)) return;
         e.preventDefault(); setPartSearchOpen(true); return;
       }
+      // R830：右键菜单写着「适应窗口 Shift+F」，沙盒此前没有这颗键。
+      if (e.shiftKey && !mod && !e.altKey && k === 'f') { e.preventDefault(); zoomToFit(); return; }
       if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && k === 'y') { e.preventDefault(); redo(); return; }
       if (mod && k === 'r') { e.preventDefault(); rotateSelection(e.shiftKey ? -90 : 90); return; }

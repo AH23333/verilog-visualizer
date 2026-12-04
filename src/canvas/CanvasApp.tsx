@@ -105,6 +105,15 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
+      // R830：右键菜单写着「适应窗口 Shift+F」，独立画布此前没有这颗键——补齐（只在画布活动格吃）。
+      if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'f') {
+        if (!paneActive) return;
+        const tag = t?.tagName ?? '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || t?.isContentEditable) return;
+        e.preventDefault();
+        canvasRef.current?.fitToWindow();
+        return;
+      }
       if (!isCanvasFindKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, targetTag: t?.tagName ?? null }, paneActive)) return;
       e.preventDefault(); setPartSearchOpen(true);
     };

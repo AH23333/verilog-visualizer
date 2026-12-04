@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R830] — 2026-12-05
+
+- **「适应窗口 Shift+F」从菜单口号变真键**：画布/沙盒右键菜单一直写着 `Shift+F`，但两处键盘面都没接这颗键（F7 同族断账）。画布在活动格、沙盒在非输入/非模态目标上补 `Shift+F → fitToWindow/zoomToFit`。新增 `fitViewShiftFR830` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R829] — 2026-12-05
 
 - **设置行「写入中…」进 live region**：这颗瞬时状态此前是裸 `<span>`，读屏不会报写入开始；补 `role="status"`，与同页「已写入」状态同口径。新增 `settingsBusyStatusR829` 1 测；`tsc --noEmit` 0。
