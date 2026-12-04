@@ -171,14 +171,14 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
           <button type="button" onClick={() => downloadWaveText('waveform.csv', waveTransitionsToCsv(channels, histRef.current))}
             data-testid="wave-export-csv" title={t('导出波形 CSV（跳变序列・多位值保形）')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-sm)]"
-            style={{ background: 'transparent', color: 'var(--text-muted)' }}>{t('CSV')}</button>
+            style={{ minHeight: 24, background: 'transparent', color: 'var(--text-muted)' }}>{t('CSV')}</button>
           <button type="button" onClick={() => { const c = canvasRef.current; if (c) downloadWavePng('waveform.png', c); }}
             data-testid="wave-export-png" title={t('导出波形图像（PNG・现屏）')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-sm)]"
-            style={{ background: 'transparent', color: 'var(--text-muted)' }}>{t('PNG')}</button>
+            style={{ minHeight: 24, background: 'transparent', color: 'var(--text-muted)' }}>{t('PNG')}</button>
           <button type="button" onClick={onClose} data-testid="wave-close" title={t('关闭波形图')} aria-label={t('关闭波形图')}
             className="border-0 cursor-pointer px-2 py-0.5 rounded text-[var(--fs-md)]"
-            style={{ background: 'transparent', color: 'var(--text-muted)' }}><X aria-hidden="true" size={14} /></button>
+            style={{ minHeight: 24, background: 'transparent', color: 'var(--text-muted)' }}><X aria-hidden="true" size={14} /></button>
         </span>
       </div>
       <div ref={wrapRef} style={{ overflowY: 'auto', padding: '2px 0' }}>
