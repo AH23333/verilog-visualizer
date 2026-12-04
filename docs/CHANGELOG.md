@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lz] — 2026-12-03
+
+- **AI 面板开合补管辖域**：活动栏「AI 面板」钮只有 aria-expanded，没有 aria-controls；AIPanel 根是 role=region 的具名区域，补稳定 id，钮在面板开着时指向它。新增 aiPanelControlsR667lz。
+
+---
+
 ## [R667ly] — 2026-12-03
 
 - **标题栏菜单补管辖域**：标题栏文件/编辑等根钮有 aria-haspopup 与 aria-expanded，但没有 aria-controls；下拉菜单容器的 data 钩子只给台架用，不给可访问性树。根钮展开时指向按根 id 派生的菜单 id，下拉同步补 id。新增 titleBarMenuControlsR667ly。

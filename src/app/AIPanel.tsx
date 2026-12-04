@@ -1976,6 +1976,7 @@ export default function AIPanel() {
       <div
         ref={panelBoxRef}
         data-workbench-ai-panel
+        id="vv-ai-panel"
         data-workbench-ai-compact={vfit.compact ? '1' : '0'}
         data-workbench-ai-compact-w={wcompact ? '1' : '0'}
         role="region"

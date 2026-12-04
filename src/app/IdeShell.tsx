@@ -3394,6 +3394,7 @@ export default function IdeShell() {
             onClick={() => toggleSideView('outline')}><span className="codicon codicon-list-tree" aria-hidden="true" /></button>
           <button className={'ide-ab-btn' + (auxOpen ? ' ide-ab-active' : '')} data-workbench-toggle-aux
             title={t('AI 面板')} aria-label={t('AI 面板')} aria-expanded={auxOpen}
+            aria-controls={auxOpen ? 'vv-ai-panel' : undefined}
             onClick={toggleAux}><span className="codicon codicon-hubot" aria-hidden="true" /></button>
           {/* R382：底面板 toggle（codicon-layout-panel＝@vscode/codicons 真名——活动栏四路开关之一）。 */}
           <button className={'ide-ab-btn' + (panelOpen ? ' ide-ab-active' : '')} data-workbench-toggle-panel
