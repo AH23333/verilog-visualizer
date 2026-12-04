@@ -7,7 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-###### [R837] 跨文件改名清单的次要文字不再靠透明度压灰
+####### [R838] 标题栏菜单键位列改实色，浅色主题不再掉 AA
+- `src/app/ide.css`：`.tb-menu-accel` 原来 12px 前景再叠 `opacity: 0.65`。深色菜单尚可（约 4.93:1），浅色主题 `#333` 压到 `#7a7a7a` 对白底只有 4.29:1，低于 12px 正文的 4.5:1。现改走 `var(--ide-chrome-muted)` 实色，并补 `.tb-menu-item:hover .tb-menu-accel { color: inherit; }`，选中行仍跟随选中前景，不在高亮底上留一块死灰。
+- `tests/unit/titlebarShortcutsR820.test.ts`：同步 R826 已改走的 `toAriaShortcut(entry.accelerator)` 与条件渲染，清掉旧钉；不是新行为。
+- `tests/unit/menuAccelContrastR838.test.ts`：钉住实色与 hover 继承；定向 5 册 11 测全过，`tsc --noEmit` 0。
+
+## [R837] 跨文件改名清单的次要文字不再靠透明度压灰
 - `src/app/RenameReview.tsx`：命中统计 `.7`、拿不准原因 `.55`（10px）、上下文 `before/after` `.5`（11px）、底部快照说明 `.65`（11px）全部改走 `var(--vscode-descriptionForeground, #999)`，不再把继承前景压透明。默认深色 `#999` 对 `#1e1e1e` 为 5.85:1，浅色主题取主题灰，10/11px 也不再掉到 AA 线下。
 - 与 R836 同族但分属另一张面：Peek 是编辑器浮层，改名清单是非模态对话卡，分开提交便于回滚。
 - `tests/unit/renameReviewContrastR837.test.ts`：钉住五处主题色与零低透明度；定向 4 册 5 测全过，`tsc --noEmit` 0。
