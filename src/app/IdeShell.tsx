@@ -2681,7 +2681,12 @@ export default function IdeShell() {
     // 脏（fsChanged 来过）才重走——增量化刷新（⛔ 每次开面板都重走全树）。
     if (mode === 'files' && isDesktopShell() && status?.projectRoot && quickDirty.current) runQuickWalk();
     const a = document.activeElement;
-    paletteReturnFocus.current = a instanceof HTMLElement ? a : null;
+    // R667pj：从标题栏下拉点进命令面板时，activeElement 是随菜单卸载的 menuitem；
+    // 把归还目标上提到稳定的菜单触发钮，否则 Esc 后只能落到 body/编辑器兜底。
+    const menu = a instanceof HTMLElement ? a.closest<HTMLElement>('[data-titlebar-menu]') : null;
+    const menuId = menu?.getAttribute('data-titlebar-menu');
+    const trigger = menuId ? document.querySelector<HTMLElement>(`[data-titlebar-menu-btn="${menuId}"]`) : null;
+    paletteReturnFocus.current = trigger ?? (a instanceof HTMLElement ? a : null);
     setPalette({ open: true, mode });
   };
   // R667d（c26）：Esc／点外掀走——把焦点还给开单前的主（卸载了⇒活动编辑器）。

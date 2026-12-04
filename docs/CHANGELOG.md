@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pj] — 2026-12-03
+
+- **命令面板关闭焦点归还菜单钮**：从标题栏 Help 菜单点「命令面板」后 Esc，activeElement=BODY（真窗实测）：openPalette 记的返回焦点是随下拉卸载的 menuitem，dismissPalette 的 isConnected 检查失败后退 focusActiveEditor，而欢迎页没有活动源码格。开单时若 activeElement 在 data-titlebar-menu 里，归还目标上提到对应 data-titlebar-menu-btn。新增 paletteMenuFocusReturnR667pj。
+
+---
+
 ## [R667pi] — 2026-12-03
 
 - **设置关闭焦点归还齿轮**：从标题栏「管理」菜单进设置时，menu item 随下拉卸载，SettingsWorkbench 挂载时 capture 的 previous 关闭时 isConnected=false，cleanup 不做事，焦点掉到 body（真窗 Escape 后 active=BODY）＝键盘用户回不到触发点。断开时退回 [data-workbench-open-gear]。新增 settingsReturnFocusR667pi。
