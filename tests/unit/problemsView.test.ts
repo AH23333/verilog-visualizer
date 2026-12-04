@@ -92,11 +92,14 @@ describe('B14 ④：接线源码钉', () => {
     expect(bp, '组渲染').toContain('data-workbench-panel-group-head');
     expect(bp, '滤光诚实脸').toContain('data-workbench-panel-empty-filtered');
   });
-  it('B67 联动：单击预览＋双击打开＋Enter 同单击（line null＝诚实不跳）', () => {
+  it('B67 联动：单击预览＋双击打开＋Enter/Space 走原生 button（line null＝诚实不跳）', () => {
     const bp = readFile('src/app/BottomPanel.tsx');
     expect(bp, '单击＝预览（U2/F11 后 bind 行例外＝开档）').toContain("onClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line, preview: true }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path, preview: true }); }}");
     expect(bp, '双击＝正式打开').toContain("onDoubleClick={() => { if (r.line !== null) requestIdeOpen({ kind: 'src', path: r.path, line: r.line }); else if (r.source === 'bind') requestIdeOpen({ kind: 'src', path: r.path }); }}");
-    expect(bp, 'Enter 同单击（role=button 的键盘面）').toContain("if (e.key === 'Enter' && (r.line !== null || r.source === 'bind'))");
+    // R667so：行本体已是原生 <button>，Enter/Space 由浏览器语义触发 click；
+    // 不可跳行 disabled＝既念 dimmed 又不进 Tab 序，比手写键盘判据更硬。
+    expect(bp, 'Enter/Space 走原生 button').toContain('className="vv-bp-row-main" data-workbench-panel-row');
+    expect(bp, '不可跳＝native disabled').toContain("disabled={r.line === null && r.source !== 'bind'}");
     expect(bp, '无行号诚实脸').toContain("t('这颗没带行号——不可跳。')");
     const bus = readFile('src/app/ideBus.ts');
     expect(bus, 'src 档带 preview 旗').toContain("line?: number; column?: number; preview?: boolean }");

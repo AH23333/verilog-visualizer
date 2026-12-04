@@ -74,9 +74,13 @@ describe('narrowProblems：留档 problems 的窄化合账（外来数据防御�
 });
 
 describe('R500：不可跳问题行的 a11y（wb34§4——没带行号的行 role=button 可聚焦但没说不可用）', () => {
-  it('aria-disabled 跟随可跳判据（line===null）——屏读器与键盘都能听出「这行不可跳」', () => {
+  it('不可跳行用原生 disabled（读屏念 dimmed、键盘自动跳过）——不再是可聚焦的假按钮', () => {
     const src = readFileSync(join(__dirname, '..', '..', 'src', 'app', 'BottomPanel.tsx'), 'utf8').replace(/\r\n/g, '\n');
-    expect(src, 'aria-disabled 挂上（title 已说破「这颗没带行号——不可跳」，a11y 同步）')
-      .toContain("aria-disabled={r.line === null && r.source !== 'bind'}");
+    // R667so：行本体后来从 role=button 的 li 改成原生 <button>，不可跳直接 disabled；
+    // 原生语义比 aria-disabled 更硬（Tab 序自动跳过、Enter/Space 不会误触发）。
+    expect(src, '行是原生 button').toContain('className="vv-bp-row-main" data-workbench-panel-row');
+    expect(src, '不可跳＝native disabled（line null 且非 bind）')
+      .toContain("disabled={r.line === null && r.source !== 'bind'}");
+    expect(src, '⛔ 回退成假按钮 role=button').not.toContain('role="button"');
   });
 });

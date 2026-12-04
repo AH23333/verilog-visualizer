@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667so] — 2026-12-03
+
+- **问题行三钉改认原生 button（取代手写 Enter/Space）**：三颗旧钉仍按「role=button 的 li 自己判 Enter/Space / aria-disabled」咬字面，但问题行已升级为原生 <button>：Enter/Space 由 HTML 语义触发 click，不可跳行（line===null 且非 bind）直接 disabled——读屏念 dimmed、Tab 序自动跳过，比手写键盘判据更硬。bottomPanelProblems / problemRowSpaceR667jz / problemsView 三文件同步改钉，并加「⛔ 回退假按钮 role=button」「⛔ 回退手写键盘判据」反向钉。19 测回绿。
+
+---
+
 ## [R667sn] — 2026-12-03
 
 - **名册格帽旧钉补「量到直接落 px」支**：r610 仍钉 CheckpointInbox 帽永远吃 `var(--ai-inbox-rows-max, 440)`；现形已升级为三元：rowsMax 量到＝直接 `${rowsMax}px`（免 CSS 变量二次解析，矮坞更跟手），量不到才吃 var 兜底。旧钉只认 var 支会把更精确的现高支判红。改钉两支并存，反向「裸 440 字面」钉保留。
