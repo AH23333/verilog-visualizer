@@ -17,4 +17,8 @@ describe('R799–R802：全局可及性兜底', () => {
     expect(s).toContain('textarea:focus-visible,');
     expect(s).toContain("[tabindex]:not([tabindex='-1']):focus-visible {");
   });
+
+  it('R801 hidden 压过内联 display', () => {
+    expect(css()).toMatch(/\[hidden\] \{\s*display: none !important;\s*\}/);
+  });
 });

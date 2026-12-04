@@ -773,3 +773,9 @@ textarea:focus-visible,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* R801：hidden 属性必须压过内联 display——BottomPanel 三个 tabpanel 靠 hidden 切隐，
+   若某处内联 display:flex 写回，读屏与视觉都会同时看到三份内容。 */
+[hidden] {
+  display: none !important;
+}
