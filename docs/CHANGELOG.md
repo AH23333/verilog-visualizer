@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qt] — 2026-12-03
+
+- **状态机表弹窗按钮不默认 submit**：表单语义缺陷：FsmTableModal 5 颗 button（关闭、导出、状态行操作等）全未写 type，默认 submit。统一补 type=button，表格选择与导出行为不变。新增 fsmTableButtonTypeR667qt.test.ts：AST 核对 5/5。
+
+---
+
 ## [R667qs] — 2026-12-03
 
 - **标题栏按钮不默认 submit**：表单语义缺陷：TitleBar 6 颗 button（菜单题、命令中心、窗口控制等）全未写 type，默认 submit。统一补 type=button，菜单/命令面板打开与窗控行为不变。新增 titleBarButtonTypeR667qs.test.ts：AST 核对 6/6。
