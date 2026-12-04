@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R764] — 2026-12-05
+
+- **编辑器/资源管理器读取中进入 live region**：打开源码文件时正文位的「读取中…」、以及侧栏文件清单未就绪时的「读取中…」原都是无 `role` 的 `<p className="d">`；这两处都是异步落定，读屏在页面初渲后不会主动念。两处统一补 `role="status" aria-live="polite"`（失败态原有 `role="alert"` 不动）。新增 `shellReadingLiveR764` 1 测；外壳族 12 册 212 过；`tsc --noEmit` 0。
+
+---
+
 ## [R763] — 2026-12-05
 
 - **首页设置出处/未识别提示进入 live region**：`provenanceLine` 的结果经 `bridgeConfigProvenance` 异步落到欢迎页，原是无 `role` 的 `<p>`；读档失败或「有 N 项设置未识别」在页面已渲染完后才出现，读屏不会主动念。补 `role="status" aria-live="polite"`。新增 `homeConfigLiveR763` 1 测；首页族 21 册 43 过；`tsc --noEmit` 0。

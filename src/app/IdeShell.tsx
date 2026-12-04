@@ -1565,7 +1565,7 @@ function SourcePanel(props: IDockviewPanelProps) {
         {err
           ? <p className="d" role="alert" data-workbench-source-error>{openErrMsg(err)}</p>
           : body === null
-            ? <p className="d">{t('读取中…')}</p>
+            ? <p className="d" role="status" aria-live="polite">{t('读取中…')}</p>
             : null}
       </div>
       {/* B68：差异宿主（diff 开着才挂——主编辑器 display:none 保住〔state/光标不丢〕；DiffEditor
@@ -3563,7 +3563,7 @@ export default function IdeShell() {
               <>
             {sideErr && <p className="d" role="alert" data-workbench-list-error>{t('清单没能读出来：{msg}', { msg: sideErr })}</p>}
             {sources === null || docs === null
-              ? <p className="d">{t('读取中…')}</p>
+              ? <p className="d" role="status" aria-live="polite">{t('读取中…')}</p>
               : (
                 <>
                   {/* R455／报障单④⑤：explorer 档只留①全量懒树一节——②编译源码③沙盒文档④大纲
