@@ -446,7 +446,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         style={{ flex: 1, overflow: 'auto', padding: 10, fontSize: 13, lineHeight: 1.5 }}
       >
         {!following && (
-          <button type="button" data-chat-follow-latest onClick={followLatest} style={{ position: 'sticky', top: 8, float: 'right', zIndex: 1, padding: '3px 8px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 12, background: 'var(--vscode-sideBar-background, #252526)', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+          <button type="button" data-chat-follow-latest onClick={followLatest} style={{ position: 'sticky', top: 8, float: 'right', zIndex: 1, padding: '3px 8px', minHeight: 24, border: '1px solid var(--vscode-input-border, #555)', borderRadius: 12, background: 'var(--vscode-sideBar-background, #252526)', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
             {t('回到底部')}
           </button>
         )}
