@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667va] — 2026-12-04
+
+- **脏格关闭守卫的 Esc 接入台账**：关闭未保存标签的三选确认框（`role=alertdialog`）在 document 捕获相收 Esc，但既未报到也不查账：若上层后开消费者（外部改动三选一等）在屏，一颗 Esc 会先把底下的关闭守卫取消并吞掉，上层不动。现以 `CLOSE_GUARD_ESC_ID`（dialogQueue 串行，屏上至多一颗）在弹框时 `claimEsc`、`finish` 各路径 `releaseEsc`，`onEsc` 加 `escBelongsTo` 守卫。新增 `closeGuardEscLedgerR667va`；定向关闭守卫/批量关闭/全部保存 4 文件 23 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667uz] — 2026-12-04
 
 - **会话切换浮层的 Esc 进全场台账**：AI 会话切换器的搜索/重命名/菜单浮层共用一颗 document 冒泡 Esc，只判键不查账：上层后开的快速输入收完 Esc 继续冒泡时，底下浮层会跟着关。现以 `panelEscId` 报到，另拆一条只依赖 `[panel]` 的台账 effect（busy 等重渲染⛔ 重新报到，避免把浮层顶到后来者上面），键处理器加 `escBelongsTo` 守卫，关浮层销账。新增 `aiThreadSwitcherEscR667uz`（接线＋守卫先于吞键）；定向 AI 面板 5 文件 68 测、`tsc --noEmit` 全过。

@@ -20,6 +20,7 @@
 import type { DockviewApi, IDockviewPanel } from 'dockview-react';
 import { t } from '../i18n';
 import { showNotice } from './notice';
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
 // 批次④：与 quickInput 模态互斥——外部改动三选一（showPick，z2100）与本守卫 dialog（z40000）
 // 同时出＝用户被夹住（焦点互抢、底下那张看不见还得答）。守卫侧两条腿：开自己前先等 quickInput 空闲；
 // 合成 Ctrl+S 的等待轮询在用户正对着冲突框做决定时⛔ 计超时（误报「没能保存」）。
@@ -27,6 +28,8 @@ import { getActiveRequest, subscribeQuickInput } from './quickInput/quickInputSe
 
 /** 脏真源在标题上的投影前缀（SourcePanel syncDirtyTitle 写、本守卫读）。 */
 const DIRTY_MARK = '● ';
+/** R667va：关闭守卫的 Esc 台账 id——dialogQueue 串行，屏上至多一颗。 */
+const CLOSE_GUARD_ESC_ID = 'ide-close-guard';
 
 export type CloseChoice = 'save' | 'discard' | 'cancel';
 /** 收口执行器：调用方给（TabMenu 用 api.getPanel 重查防 dialog 等待期间格已变形），缺省＝dockview 直关。 */
@@ -123,6 +126,7 @@ function openDialog(name: string): Promise<CloseChoice> {
     // 关掉后原件还在文档才还（触发钮可能已随关格消失＝跳过）。
     const prevFocus = document.activeElement as HTMLElement | null;
     const finish = (choice: CloseChoice): void => {
+      releaseEsc(CLOSE_GUARD_ESC_ID);
       document.removeEventListener('keydown', onEsc, true);
       overlay.removeEventListener('keydown', onTab);
       overlay.remove();
@@ -132,6 +136,8 @@ function openDialog(name: string): Promise<CloseChoice> {
     };
     const onEsc = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
+      // R667va：也进全场 Esc 台账——更上层后开的消费者（外部改动三选一等）在时，这颗归它。
+      if (!escBelongsTo(CLOSE_GUARD_ESC_ID)) return;
       e.preventDefault();
       e.stopPropagation();
       finish('cancel');
@@ -153,6 +159,7 @@ function openDialog(name: string): Promise<CloseChoice> {
     row.append(saveBtn, discardBtn, cancelBtn);
     box.append(msg, row);
     overlay.append(box);
+    claimEsc(CLOSE_GUARD_ESC_ID);
     document.addEventListener('keydown', onEsc, true);
     overlay.addEventListener('keydown', onTab);
     document.body.appendChild(overlay);
