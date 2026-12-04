@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R679] — 2026-12-05
+
+- **替换预览闸不夺焦**：替换输入框旁那颗图标版「全部替换」在 `!ready || 替换中 || 预览为空 || 零命中` 时挂原生 `disabled`；一按预览后命中数变 0，正按着的按钮把焦点送回 `body`。改 `aria-disabled` 保留焦点，`onClick` 只在预览就绪且命中 > 0 时执行；R678 的灰态/去手型选择器直接复用。旧钉 `searchReplace` 同步改为 `aria-disabled`；新增 `searchPreviewBlockedFocusR679` 2 测；共 27 过；`tsc --noEmit` 0。
+
+---
+
 ## [R678] — 2026-12-05
 
 - **搜索替换 aria-disabled 视觉对齐**：R677 把三颗替换钮从原生 `disabled` 改成 `aria-disabled` 后，`.ide-search-toggle:disabled` 的 `.45` 灰态与去手型失效，忙碌时按钮看起来仍可点。选择器补 `[aria-disabled='true']` 并单独压掉悬浮底色，和原生 disabled 同一读数。R677 测试补第 3 测（源码＋CSS 双钉）；`searchReplace`/`a11ySurface` 共 41 测过；`tsc --noEmit` 0。

@@ -220,7 +220,7 @@ describe('B69 ④：接线源码钉', () => {
     expect(sv).toContain('data-workbench-search-replace-toggle');
     expect(sv).toContain('data-workbench-search-replace-input');
     expect(sv).toContain('data-workbench-replace-preview');
-    expect(sv).toContain('disabled={!ready || session.replaceBusy || preview === null || preview.spots === 0}');
+    expect(sv).toContain('aria-disabled={!ready || session.replaceBusy || preview === null || preview.spots === 0 || undefined}');
     expect(sv).toContain('data-workbench-replace-stale');
   });
   it('单换/全换/撤销走各自主人（⛔ 第二条写链）＋换完/撤销完重搜', () => {

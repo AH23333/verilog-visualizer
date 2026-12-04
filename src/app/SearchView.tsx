@@ -301,8 +301,10 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
           <div className="ide-search-toggles">
             <button type="button" className="ide-search-toggle" data-workbench-search-replace-all
               title={t('全部替换')} aria-label={t('全部替换')}
-              disabled={!ready || session.replaceBusy || preview === null || preview.spots === 0}
-              onClick={() => void replaceAll()}>
+              aria-disabled={!ready || session.replaceBusy || preview === null || preview.spots === 0 || undefined}
+              onClick={() => {
+                if (ready && !session.replaceBusy && preview !== null && preview.spots > 0) void replaceAll();
+              }}>
               <span className="codicon codicon-replace-all" aria-hidden="true" /></button>
           </div>
         </div>
