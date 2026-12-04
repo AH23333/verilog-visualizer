@@ -605,7 +605,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         </div>
       )}
       {phase === 'gated' && (
-        <div className="vv-term-gate" data-workbench-terminal-gate>
+        <div className="vv-term-gate" data-workbench-terminal-gate role="status" aria-live="polite">
           <span className="codicon codicon-lock" aria-hidden="true" />
           <p>{t('终端默认关闭。启用后，shell 可执行任意进程；请只在信任当前工程时开启。')}</p>
           {enableErr !== null && (

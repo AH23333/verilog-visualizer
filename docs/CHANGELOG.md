@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R766] — 2026-12-05
+
+- **终端默认关闭说明进入 live region**：终端面板处于 `gated` 时只摆一段「终端默认关闭。启用后，shell 可执行任意进程…」加三颗按钮；原是无 `role` 的闸面，用户从菜单/命令面板打开终端后读屏不念这段安全说明。补 `role="status" aria-live="polite"`；启用失败原有 `role="alert"` 不动。新增 `terminalGateLiveR766` 1 测；终端族 19 册 49 过；`tsc --noEmit` 0。
+
+---
+
 ## [R765] — 2026-12-05
 
 - **终端空会话提示进入 live region**：关掉最后一颗终端页后只剩「没有会话了——点 ＋ 新建一颗。」；原是无 `role` 的 `.vv-term-gate`，焦点还在下方工具栏或已随页签消失，读屏不知道终端已空。补 `role="status" aria-live="polite"`（连接中、进程退出两态原有 live region 不动）。新增 `terminalEmptyLiveR765` 1 测；终端族 18 册 48 过；`tsc --noEmit` 0。
