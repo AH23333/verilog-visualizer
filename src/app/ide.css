@@ -1290,7 +1290,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   padding-top: 18vh; pointer-events: none;
 }
 .ide-mru {
-  min-width: 320px; max-width: 560px; max-height: 50vh; overflow: auto;
+  min-width: min(320px, calc(100vw - 8px)); max-width: min(560px, calc(100vw - 8px)); max-height: 50vh; overflow: auto;
   background: var(--ide-chrome); border: 1px solid var(--ide-border-strong);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); padding: 4px 0;
 }

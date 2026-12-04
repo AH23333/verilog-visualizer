@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R855] Ctrl+Tab MRU 切换器在 280 档不再左右双裁
+- `src/app/ide.css`：`.ide-mru` 写死 `min-width:320px; max-width:560px`，280×720 实测 `x=-20 w320 r300`——左右各出屏 20px，三行标题（欢迎/b.v/a.v）的图标与首字被左缘裁掉，行尾时间/文件名也被右缘截断。
+- 现把两端都改成视口上限：`min-width: min(320px, calc(100vw - 8px))`、`max-width: min(560px, calc(100vw - 8px))`。280 档收成 272px `x4 r276`，320 档 312px `x4 r316`，1120 档仍 320px 居中；内部 `sw == cw`，0 子元素越界。
+- 真窗：280 档三行均 `270/270`、`over=0`；320 档三行 `310/310`、`over=0`；1120 档 `318/318`、`over=0`；三档 0 console error。标题省略号与 50vh 滚动照旧。
+- 新增 `tests/unit/mruNarrowR855.test.ts`；定向 5 册 17 测全过，`tsc --noEmit` 0。
+
 ## [R854] 通知中心在 320/280 档不再左溢裁字
 - `src/app/ide.css`：`.ide-notice-center` 是 body 层 `fixed; right:0; width:340px`，340 硬宽在 320 视口吃成 `x=-20 r320`，280 视口 `x=-40`；空态「没有通知。」正文从 `x=-9` 起，左侧被屏外裁掉，标题与「全部清除」同样贴左。
 - 现给同一规则加 `max-width: calc(100vw - 8px)`：桌面仍 340 不变；320 档宽 312 `x8 r320`，280 档宽 272 `x8 r280`，左留 8px 垫，面板内部 `sw == cw`、子元素 0 越界。
