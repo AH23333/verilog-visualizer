@@ -168,7 +168,7 @@ export default function DiffReviewCard({ path, oldText, content, io }: { path: s
           <span aria-hidden="true" className={'codicon ' + (expanded ? 'codicon-chevron-up' : 'codicon-chevron-down')} style={{ fontSize: 12 }} />
           {expanded ? t('收起明细') : t('展开明细')}
         </button>
-        {allDone && <span data-vv-review-all-done style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已全部丢弃')}</span>}
+        {allDone && <span role="status" data-vv-review-all-done style={{ flex: 'none', fontSize: 11, color: 'var(--ide-chrome-muted)' }}>{t('已全部丢弃')}</span>}
       </div>
       {hunks.map((h) => (
         <HunkView key={h.index} hunk={h} discarded={discarded.has(h.index)} busy={busy} expanded={expanded} onDiscard={() => discardHunk(h.index)} />
