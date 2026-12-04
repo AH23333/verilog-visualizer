@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pm] — 2026-12-03
+
+- **跳到主内容落在命名 main**：跳转链接 #vv-main-content 原挂在编辑区无名内层 div 上，焦点到了屏幕阅读器没有可读地标（真窗实测 active=DIV 无 role/label）。把 id 与 tabIndex=-1 移到外层 data-workbench-editor（role=main、aria-label=编辑器），内层 .ide-editor-main 保留 ref。真窗 5174 按 Enter 后 active=role main/编辑器。新增 skipLinkTargetR667pm。
+
+---
+
 ## [R667pl] — 2026-12-03
 
 - **终端 tablist 只装 tab**：终端会话条 role=tablist 里同时装着「新建终端」按钮；空会话时整条 tablist 只有这颗钮、没有任何 role=tab（真窗 5174 DOM 实证），屏幕阅读器报「标签列表」却列不出标签。新建钮移出 tablist 成 .vv-term-bar 的兄弟；空会话不挂 tablist/aria-label，有会话时 tablist 只含 tab。新增 terminalTablistR667pl。

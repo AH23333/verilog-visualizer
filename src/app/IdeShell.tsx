@@ -3554,7 +3554,7 @@ export default function IdeShell() {
             空白都收；.djs→文档格、其余→源码格（onActivate 同分流——isDocRel 一颗主人）；
             目录颗在源侧已滤（拖文件夹进编辑区＝no-op）。视觉提示＝isOver 时虚线描边轻提示。 */}
         <div className={editorDragOver ? 'ide-editor-host ide-editor-dropover' : 'ide-editor-host'}
-          data-workbench-editor ref={editorDropRef} role="main" aria-label={t('编辑器')}
+          data-workbench-editor ref={editorDropRef} role="main" aria-label={t('编辑器')} id="vv-main-content" tabIndex={-1}
           onDragOver={(e) => {
             // B72：外部 OS 文件悬停＝可拷入光标（页内 arborist 拖拽 types 不含 Files——⛔ 抢链）。
             if (!e.dataTransfer.types.includes('Files')) return;
@@ -3567,7 +3567,7 @@ export default function IdeShell() {
             const files = Array.from(e.dataTransfer.files) as File[];
             if (files.length > 0) void dropOsFilesIntoEditor(files);
           }}>
-          <div className="ide-editor-main" id="vv-main-content" ref={editorHostRef} tabIndex={-1}>
+          <div className="ide-editor-main" ref={editorHostRef} tabIndex={-1}>
             {/* B8a：tabIndex=-1＝F6 环兜底落点（无 Monaco/tab 可聚焦时容器本体接——⛔ 焦点掉进虚空；
                 -1＝只程序聚焦，不进 Tab 序）。 */}
             {/* pinnedTabs 探针（回归批 2026-11-08）：community 版 dockview 无 PinnedTabs module，
