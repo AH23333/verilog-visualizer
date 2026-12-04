@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R798] — 2026-12-05
+
+- **输入/下拉全局 24px 地板**：与 R797 同一条兜底——`input`（排除 checkbox/radio/range/color）与 `select` 统一 `min-height: 24px`。此前 FSM 表、端口表已逐处补过，这条规则罩住后续新表单和窄表格里的漏网控件；复选框、单选、滑杆、取色器保留原生小尺寸，不被撑变形。新增 `globalFieldFloorR798` 2 测；地板四册 9 过；`tsc --noEmit` 0。
+
+---
+
 ## [R797] — 2026-12-05
 
 - **全局按钮 24px 地板兜底**：逐组件补了八十多颗按钮的 `minHeight`，但新按钮仍可能靠内联 `padding` 掉到 24 以下。`src/index.css` 加 `button:not([data-io-bit]) { min-height: 24px; }`，一次兜住全仓；IOPanel 位格保持 15px 视觉＋伪元素 25px 命中区（R792），不被规则撑爆。顺手修旧钉 `partDeleteButtonR667gd`：R728 起删除键有「再点一次」确认态名，旧断言只认单选态，改成认三元两态。新增 `globalButtonFloorR797` 2 测；按钮地板／旧钉／回执三册 20 过；`tsc --noEmit` 0。

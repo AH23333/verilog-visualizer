@@ -195,6 +195,12 @@ textarea[aria-disabled='true'] {
 button:not([data-io-bit]) {
   min-height: 24px;
 }
+/* R798：输入/下拉同样兜 24px——复选框/单选/滑杆/取色器保留原生小尺寸，
+   文本、数字、搜索、URL、密码与 select 一律不低于 24，窄表格里也不再点不中。 */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+select {
+  min-height: 24px;
+}
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
