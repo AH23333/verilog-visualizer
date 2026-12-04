@@ -1091,7 +1091,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         setBusDlg({ cellId: String(cell.id), type });
       }
     }
-  }, [spawnCell, viewportCenter]);
+  }, [spawnCell, viewportCenter, snapVal]);
 
   /** 在指定屏幕坐标处放置部件（右键菜单「放置部件」用），而不是视口中心 */
   const placeAt = useCallback((item: PaletteItem | string, clientX: number, clientY: number) => {
@@ -1205,7 +1205,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // R468（r18[8] 第二触发器收口）：⛔ gridSize dep——身体读的是 gridSizeRef.current（R392 断链
   // 改了身体漏了 deps），这颗死 dep 让网格设置变更→pasteClipboard 换身份→大 effect 重跑→
   // historyRef 清零＝undo 栈断（R464 修 snapVal 后仍在册的第二条链）。spawnCell 恒定身份。
-  }, [spawnCell]);
+  }, [spawnCell, snapVal]);
 
   const duplicateSelection = useCallback(() => { copySelection(); pasteClipboard(); }, [copySelection, pasteClipboard]);
 

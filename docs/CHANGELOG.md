@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ox] — 2026-12-03
+
+- **吸附器写进两条放置/粘贴回调依赖**：SandboxCanvas 的 viewport-center 放置与 pasteClipboard 都调 snapVal，依赖表漏写；snapVal 本身是空依赖 useCallback（内部动态读 store），补进依赖不会导致重挂，只是把隐含输入说实。新增 sandboxSnapDepR667ox。
+
+---
+
 ## [R667ow] — 2026-12-03
 
 - **IO 面板宿主不再每次渲染重建**：SandboxCanvas 的 ioHost 用空依赖 useMemo 保住身份，但回调读组件内重声明的 SB_IN_TYPES/SB_OUT_TYPES 与每渲染换身份的 sbWriteInputVec，exhaustive-deps 三连报。两张类型表提模块级；写输入函数改用 ref 门面，ioHost 只读稳定引用，依赖仍留空，面板宿主身份不抖。新增 sandboxIoHostIdentityR667ow。
