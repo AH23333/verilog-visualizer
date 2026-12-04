@@ -80,7 +80,12 @@ describe('B6a ④：壳接线源码钉', () => {
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '大纲节锚').toContain('data-workbench-section="outline"');
     expect(shell, 'R455：大纲升活动栏独立视图（视图钮在场＋sideView 路由；旧节头 toggle 随四节堆叠退役）').toContain('data-workbench-toggle-outlineview');
-    expect(shell, 'R455：折叠全部＝当前视图节 toggle（一档一视图，四键全收随堆叠退役）').toContain('setSecOpen((v) => ({ ...v, [curSecKey]: !allOpen }))');
+    // R667sq：大纲升独立视图后不再有 `curSecKey` 这一层——「折叠全部」只作用于
+    // 资源管理器/文档/沙盒三节（src/doc/u 三键各自的 setSecOpen），大纲自己的收起走活动栏钮。
+    for (const key of ['src', 'doc', 'u']) {
+      expect(shell, `R455：折叠全部收 ${key} 节`).toContain(`${key}: !v.${key}`);
+    }
+    expect(shell, '⛔ curSecKey 旧堆叠回潮').not.toContain('[curSecKey]');
     expect(shell, '本体条件渲染＝sideView 路由（R455 独立视图档）').toContain("sideView === 'outline'");
     expect(shell, '内容变同枪刷新拍（⛔ 第二处内容订阅；B76 同枪驱日记防抖；B77 同枪驱自动保存防抖）').toContain('changeSub = ed.onDidChangeModelContent(() => { syncDirtyTitle(); notifyFocus(); bumpCursor(); scheduleJournalSync(); scheduleAutoSave(); });   // B19：内容变＝模块清单变＝符号段同拍换');
     expect(shell, 'text 臂现读').toContain('text: () => ed?.getModel()?.getValue() ?? null,');

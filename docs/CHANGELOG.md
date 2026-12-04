@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sq] — 2026-12-03
+
+- **节头折叠两钉对账（补 type／大纲独立视图）**：两颗旧钉：treeSectionExpanded 按无 type 的 <button …> 整串咬死，c478 补 type=button 后必红；outline 仍钉 curSecKey（大纲四节堆叠时代的折叠全部），但大纲已升独立视图，折叠全部只收 src/doc/u 三节。改钉：折叠钮带 type 且 aria-expanded 仍跟 open；三节各自 setSecOpen + ⛔ curSecKey 回潮反钉。21 测回绿。
+
+---
+
 ## [R667sp] — 2026-12-03
 
 - **右键菜单 IME 判官计数改认两颗内联输入**：uiEdgeGuards ④ 仍钉 ContextMenu 只有 1 处 imeComposing，但菜单里现有两颗内联输入（行内重命名 + 通用 InlineInput）各挂一拍——两拍都必须（一颗漏＝拼音串当新名落盘）。按两处接线改钉并注明不是重复接线；import 面与反钉 isComposing 不变。18 测回绿。
