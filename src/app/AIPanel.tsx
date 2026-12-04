@@ -1583,6 +1583,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
     }
   };
   const mutationPanel = panel === 'fork' || panel === 'delete' ? panel : null;
+  const mutationBlocked = submitting || busy || (mutationPanel === 'fork' && !bound) || (mutationPanel === 'delete' && list.threads.length <= 1);
   return (
     <div ref={rootRef} data-workbench-ai-thread-switcher style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 3, minWidth: 0 }}>
       <select
@@ -1734,9 +1735,9 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             <button
               type="button"
               data-workbench-ai-thread-mutation-confirm=""
-              disabled={submitting || busy || (mutationPanel === 'fork' && !bound) || (mutationPanel === 'delete' && list.threads.length <= 1)}
-              onClick={() => { void submitMutation(mutationPanel); }}
-              style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)' }}
+              aria-disabled={mutationBlocked || undefined}
+              onClick={() => { if (!mutationBlocked) void submitMutation(mutationPanel); }}
+              style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-accent)', opacity: mutationBlocked ? 0.55 : 1, cursor: mutationBlocked ? 'default' : 'pointer' }}
             >
               {mutationPanel === 'fork'
                 ? submitting ? t('正在分叉会话…') : t('确认分叉')

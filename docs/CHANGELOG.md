@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R692] — 2026-12-05
+
+- **分叉/删除确认忙碌期不夺焦**：会话分叉/删除面板的「确认」钮在 `submitting/busy/不可分叉/最后一个会话` 时挂原生 `disabled`；一按确认就丢焦，失败后面板还在、焦点已在 `body`。抽出 `mutationBlocked` 单判据，确认钮改 `aria-disabled`＋点击短路，灰态/手型同步；`submitMutation` 既有闸不动。新增 `mutationConfirmBusyFocusR692` 2 测；`sessionMutationFit`/`aiPanelMisc` 共 31 过；`tsc --noEmit` 0。
+
+---
+
 ## [R691] — 2026-12-05
 
 - **会话搜索结果忙碌期不夺焦**：会话搜索的结果行在 `blocked` 时挂原生 `disabled`；轮一开始，正停在结果行上的焦点被送回 `body`。改 `aria-disabled` 保留焦点，`onClick` blocked 时短路；灰态/手型仍按同一判据。`aiPanelMisc`/`aiPanelPolish` 两条旧钉同步；新增 `threadSearchResultBusyFocusR691` 2 测；共 48 过；`tsc --noEmit` 0。
