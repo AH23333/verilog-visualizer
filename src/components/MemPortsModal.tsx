@@ -113,7 +113,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
           <span>{t('存储器端口配置 — {name}', { name: String(cell.get('label') || cell.get('net') || cell.id).slice(0, 24) })}</span>
           <span style={{ flex: 1 }} />
-          <button data-memports-close="" onClick={onClose} aria-label={t('关闭')}
+          <button type="button" data-memports-close="" onClick={onClose} aria-label={t('关闭')}
             style={{ padding: '1px 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>
@@ -134,7 +134,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
         <div style={{ flex: 1, overflowY: 'auto' }}>
           <div style={{ padding: '6px 12px 2px', fontSize: 'var(--fs-xs, 11px)', fontWeight: 700, color: 'var(--text-secondary, #666)' }}>
             {t('读口（{count}）', { count: rd.length })}
-            <button data-memports-add-rd="" style={{ marginLeft: 8, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
+            <button type="button" data-memports-add-rd="" style={{ marginLeft: 8, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
               borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
               onClick={() => setRd((l) => [...l, { clock_polarity: 1 }])}>{t('+ 加读口')}</button>
           </div>
@@ -160,7 +160,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
                   <option value="X">{t('同址写：冲突（输出 x）')}</option>
                 </select>
               </label>
-              <button data-memports-del-rd={i} aria-label={t('删除读口 {port}', { port: `rd${i}` })} onClick={() => setRd((l) => l.filter((_, k) => k !== i))}
+              <button type="button" data-memports-del-rd={i} aria-label={t('删除读口 {port}', { port: `rd${i}` })} onClick={() => setRd((l) => l.filter((_, k) => k !== i))}
                 style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
@@ -168,7 +168,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
           <div style={{ padding: '8px 12px 2px', fontSize: 'var(--fs-xs, 11px)', fontWeight: 700, color: 'var(--text-secondary, #666)' }}>
             {t('写口（{count}）', { count: wr.length })}
-            <button data-memports-add-wr="" style={{ marginLeft: 8, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
+            <button type="button" data-memports-add-wr="" style={{ marginLeft: 8, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
               borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
               onClick={() => setWr((l) => [...l, { clock_polarity: 1 }])}>{t('+ 加写口')}</button>
           </div>
@@ -186,7 +186,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
                 </select>
               </label>
               <span style={{ flex: 1 }} />
-              <button data-memports-del-wr={i} aria-label={t('删除写口 {port}', { port: `wr${i}` })} onClick={() => setWr((l) => l.filter((_, k) => k !== i))}
+              <button type="button" data-memports-del-wr={i} aria-label={t('删除写口 {port}', { port: `wr${i}` })} onClick={() => setWr((l) => l.filter((_, k) => k !== i))}
                 style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
@@ -199,10 +199,10 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
             style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
             {err || t('端口按这里的配置重建；改位宽或增删口后，原有连线只在该端口仍存在时才接回。')}
           </span>
-          <button data-memports-cancel="" onClick={onClose}
+          <button type="button" data-memports-cancel="" onClick={onClose}
             style={{ padding: '3px 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
-          <button data-memports-apply="" onClick={apply}
+          <button type="button" data-memports-apply="" onClick={apply}
             style={{ padding: '3px 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
               background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
         </div>
