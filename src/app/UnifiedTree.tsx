@@ -665,7 +665,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           </Tree>
         </div>
       )}
-      {err && <p className="ide-op-error" data-workbench-u-error>{err}</p>}
+      {err && <p className="ide-op-error" role="alert" data-workbench-u-error>{err}</p>}
       {/* 本节的文件操作组装器（kind 'u'：右键/空白菜单、新建/重命名/删除/复制剪切粘贴/部件角色——
           组装/发枪/错误脸都住 ExplorerOps，本组件只递触发信封与失效链——R369「主人持触发」分工）。
           onChanged 递目录提示（undefined＝无需失效——role 切换不动盘面清单）。
