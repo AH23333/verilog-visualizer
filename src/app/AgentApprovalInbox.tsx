@@ -77,8 +77,9 @@ function ApprovalAction({ button, disabled, onClick }: { button: ApprovalCardBut
     <button
       type="button"
       data-vv-approval-btn={button.value}
-      disabled={disabled}
-      onClick={onClick}
+      data-vv-approval-btn-locked={disabled ? '1' : undefined}
+      aria-disabled={disabled || undefined}
+      onClick={disabled ? undefined : onClick}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       style={{

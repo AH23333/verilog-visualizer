@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R669] — 2026-12-05
+
+- **审批提交时按钮不再把焦点甩回 body**：`ApprovalAction` 原来在 `busy` 时挂原生 `disabled`；按「允许/拒绝」后按钮一禁，浏览器把焦点移出，随后卡片结算或摘除，键盘用户落回 `body`，要重头 Tab 一圈。改为 `aria-disabled` 保留可聚焦性，`onClick` 在锁定期短路，样式仍按锁态降透明、禁 hover；`data-vv-approval-btn-locked` 供量。新增 `approvalBusyFocusR669` 2 测；审批相邻 18 测；共 20 过；`tsc --noEmit` 0。
+
+---
+
 ## [R667z] — 2026-12-04
 
 - **收起检查点册子，焦点回到「回滚」钮**：收起钮一按就随册子卸载，焦点掉回 `body`，键盘用户得从面板头重新 Tab 一圈。`CheckpointDock` 给触发器挂 `triggerRef`，`closeDialog` 关册后 `requestAnimationFrame` 把焦点交回同一颗「回滚」；Esc 路由不动（仍是非模态 region，⛔ 进浮层栈）。真窗：点「收起」后 `document.activeElement`＝BUTTON「回滚 · 0」，`data-workbench-ai-checkpoints` 命中。新增 `checkpointFocusReturnR667z` 2 测；`checkpointEscRoute`/`checkpointDockMount` 17 测；共 19 过；`tsc --noEmit` 0。
