@@ -40,7 +40,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
       }}>
-      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('上一版（写前快照）')} onClick={(e) => e.stopPropagation()} data-snap-panel=""
+      <div ref={panelRef} tabIndex={-1} role="dialog" id="vv-snapshot-dialog" aria-modal="true" aria-label={t('上一版（写前快照）')} onClick={(e) => e.stopPropagation()} data-snap-panel=""
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)',
           padding: '20px 24px', minWidth: 480, maxWidth: 720, maxHeight: '80vh', display: 'flex', flexDirection: 'column',

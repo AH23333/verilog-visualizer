@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lu] — 2026-12-03
+
+- **节头与快照开合补管辖域**：资源树节头折叠钮与快照入口都只有 aria-expanded，没有 aria-controls。节头展开时指向本节树体 id（按 sectionId 派生，资源/源码/文档三节共形），快照入口在对话框开着时指向对话框 id。新增 sectionSnapshotControlsR667lu。
+
+---
+
 ## [R667lt] — 2026-12-03
 
 - **活动栏开合补管辖域**：活动栏五个侧栏视图钮（资源管理器/搜索/编译源码/沙盒文档/大纲）与底面板钮都只有 aria-expanded，没有 aria-controls。侧栏 aside 与底面板 section 补稳定 id；五个视图钮只在自身为当前视图时指向侧栏，面板钮开时指向底面板。新增 activityBarControlsR667lt。

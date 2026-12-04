@@ -18,6 +18,7 @@ export default function SnapshotEntry({ docName, dock }: Props) {
     <>
       <button type="button" data-snap-open onClick={dock.openDialog}
         aria-haspopup="dialog" aria-expanded={dock.open}
+        aria-controls={dock.open ? 'vv-snapshot-dialog' : undefined}
         style={{
           position: 'fixed', top: 8, right: 8, zIndex: 93, fontSize: 'var(--fs-sm)',
           padding: '3px 9px', borderRadius: 6, cursor: 'pointer', border: '1px solid var(--border)', minHeight: 24, boxSizing: 'border-box',
