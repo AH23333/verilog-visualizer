@@ -3,6 +3,7 @@ import { useEscapeClose } from '../lib/useEscapeClose';
 import { useDialogFocus } from '../lib/useDialogFocus';
 import { Search, X } from 'lucide-react';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
+import { imeComposing } from '../app/keyboardGuards';
 import type { PartSearchSource } from '../lib/partSearch';
 
 /**
@@ -87,6 +88,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setEntered((n) => n + 1); }}
             onKeyDown={(e) => {
+              if (imeComposing(e.nativeEvent)) return;
               if (e.key === 'ArrowDown') { e.preventDefault(); focusResult('first'); }
               if (e.key === 'Enter') {
                 e.preventDefault();
