@@ -60,7 +60,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
   const sel = (opts: Sel[], value: string, set: (v: string) => void, title: string, port: string) => (
     <label style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--text-secondary, #666)' }} title={title}>
       <select aria-label={`${title} ${port}`} value={value} onChange={(e) => set(e.target.value)} style={boxStyle}>
-        {opts.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)},// 动态键：选项值在 SHARED_VOCAB
+        {opts.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
       </select>
     </label>
   );
