@@ -117,6 +117,9 @@ export default function Home() {
   const [recent, setRecent] = useState<string[] | null>(null);
   // 批次⑭／§6-B：开窗决策那句（诚实回退／记住没写成；null＝没话要说）。
   const [openLine, setOpenLine] = useState<string | null>(null);
+  // R667pd：开工程＝一次系统目录选择器＋可能 spawn 新窗；连点两颗＝两发并行（两个选择器/两扇窗，
+  // 回话只能显示最后一颗）。同 exampleBusy 纪律：在途按住整排开窗口，回执到了才放。
+  const [openBusy, setOpenBusy] = useState(false);
   const reportOpen = (r: OpenProjectOutcome): void => {
     // R589（C）：与桌面壳共用那颗成句函数（每路一行）；全空＝null（⛔ 画一条空 note）。
     setOpenLine(openOutcomeText(r) || null);
@@ -124,6 +127,14 @@ export default function Home() {
   // G13（22 号档）：决策臂整条 rejects（桥读档/选框那头炸）＝⛔ unhandled rejection 静默——照实上屏。
   const reportOpenFailure = (e: unknown): void => {
     setOpenLine(t('打开工程没成：{msg}', { msg: errorText(e, 200) }));
+  };
+  // R667pd：三颗开窗入口（选择文件夹/当前工程/最近清单）共用一颗在途闸——连点只认第一颗。
+  const openProject = async (root?: string): Promise<void> => {
+    if (openBusy) return;
+    setOpenBusy(true);
+    try { reportOpen(await openProjectWindow(root)); }
+    catch (e) { reportOpenFailure(e); }
+    finally { setOpenBusy(false); }
   };
   useEffect(() => {
     if (!isDesktopShell()) { setDocs([]); setSources([]); return; }
@@ -247,7 +258,7 @@ export default function Home() {
     setExampleBusy(null);
   };
   return (
-    <div className="home" role="main" aria-label={t('首页')} aria-busy={busy || initBusy || exampleBusy !== null}>
+    <div className="home" role="main" aria-label={t('首页')} aria-busy={busy || initBusy || exampleBusy !== null || openBusy}>
       {/* ：欢迎页照 VS Code 欢迎页——**左对齐两栏**（左＝「开始」＋「最近」，右＝工程内容卡），
           退役旧的居中卡片流。锚一颗不少：data-home-* 全保留（活闸族/tauriMirror 咬着）。 */}
       <header className="welcome-head">
@@ -264,8 +275,8 @@ export default function Home() {
           {isDesktopShell() && (
             <section className="wsec" data-home-hero>
               <h2 className="wsec-title">{t('开始')}</h2>
-              <button className="wrow wrow-primary" data-home-open-folder onClick={() => void openProjectWindow().then(reportOpen).catch(reportOpenFailure)}>
-                <span className="codicon codicon-folder-opened" aria-hidden="true" />{t('打开工程文件夹…')}
+              <button className="wrow wrow-primary" data-home-open-folder disabled={openBusy} onClick={() => void openProject()}>
+                <span className="codicon codicon-folder-opened" aria-hidden="true" />{openBusy ? t('正在打开…') : t('打开工程文件夹…')}
               </button>
               {/* B72：欢迎页四件套之「新建」（VS Code 欢迎页「新建文件」位——流程与右栏文档节同枪）。 */}
               <button className="wrow" data-home-new-doc onClick={createDoc} disabled={busy}>
@@ -273,8 +284,8 @@ export default function Home() {
               </button>
               {err && <p className="d" data-home-new-doc-note role="alert">{t('新建文档失败：{msg}', { msg: err })}</p>}
               {rootPath && (
-                <button className="wrow" data-home-reopen-root
-                  onClick={() => void openProjectWindow(plainPath(rootPath)).then(reportOpen).catch(reportOpenFailure)}>
+                <button className="wrow" data-home-reopen-root disabled={openBusy}
+                  onClick={() => void openProject(plainPath(rootPath))}>
                   <span className="codicon codicon-link" aria-hidden="true" />{t('在新窗口打开当前工程')}
                 </button>
               )}
@@ -326,8 +337,8 @@ export default function Home() {
             <section className="wsec recent" data-home-recent>
               <h2 className="wsec-title">{t('最近工程')}</h2>
               {recent.slice(0, 5).map((r) => (
-                <button key={r} className="recent-row" data-home-recent-item
-                  onClick={() => void openProjectWindow(plainPath(r)).then(reportOpen).catch(reportOpenFailure)}>
+                <button key={r} className="recent-row" data-home-recent-item disabled={openBusy}
+                  onClick={() => void openProject(plainPath(r))}>
                   <span className="codicon codicon-folder" aria-hidden="true" />
                   <span className="recent-name">{baseName(r)}</span>
                   <span className="recent-path" title={r}>{r}</span>

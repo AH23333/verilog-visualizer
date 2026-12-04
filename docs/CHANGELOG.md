@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pd] — 2026-12-03
+
+- **首页开窗在途闸**：欢迎页三颗开窗入口（选择文件夹/当前工程/最近清单）都能连点：一次系统目录选择器或 spawn 新窗在途时再点＝两发并行（两个选择器/两扇窗，回执只显最后一颗）。补 openBusy 共用闸，三颗按钮 disabled、主区 aria-busy 同读，主钮在途念「正在打开…」；en.ts 补键。新增 homeOpenBusyR667pd。
+
+---
+
 ## [R667pc] — 2026-12-03
 
 - **本地存储写失败有全局消费者**：sandboxStore 写 localStorage 失败时只 console + 派 vv-storage-error，全仓没有监听者＝用户以为已保存，刷新后沙盒整份消失。IdeShell 壳级挂监听，收成 sticky error notice（带 key 与原因）；en.ts 补英文键。新增 storageErrorNoticeR667pc。
