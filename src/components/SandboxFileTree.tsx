@@ -376,6 +376,7 @@ export default function SandboxFileTree({
         const cur = rows.indexOf((e.target as HTMLElement | null)?.closest?.('button') as HTMLElement);
         if (cur < 0) return;
         e.preventDefault();
+        e.stopPropagation();
         if (e.key === 'Home') { rows[0]?.focus(); return; }
         if (e.key === 'End') { rows[rows.length - 1]?.focus(); return; }
         const next = e.key === 'ArrowDown' ? Math.min(rows.length - 1, cur + 1) : Math.max(0, cur - 1);

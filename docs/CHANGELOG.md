@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wv] — 2026-12-04
+
+- **文件树方向键不再冒到画布**：c638 给文件树补方向键走焦点时只 `preventDefault`，没断冒泡：树行拿到 ↓/↑/Home/End 后事件继续冒到 `SandboxCanvas` 的 document 监听，画布有选中时同一颗方向键还会步进/清空选中——键盘用户在树里移动焦点，画布对象跟着动。树根补 `stopPropagation`，方向键只归树。新增 `sandboxTreeArrowsIsolationR667wv` 1 测；c638 旧钉同步加「先断冒泡」序位；文件树 3 测全过；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wu] — 2026-12-04
 
 - **模型名/设置草稿 Esc 让位输入法组合态**：c611/c612 给模型名与设置页两格草稿加了「Esc 撤销草稿」，但没挡输入法组合态：中文输入时按 Esc 收候选窗，草稿同时被复位、事件也被 prevent/stop，候选窗收得别扭、刚输的字直接丢。壳侧 `AIPanel`、画布侧 `ChatPanel` 模型框与 `SettingsPanel` 两格草稿统一在 `onKeyDown` 首段让 `imeComposing(e.nativeEvent)`。新增 `draftInputEscImeR667wu` 1 测；c611/c612 旧钉与 c639 相邻测试全过；`tsc --noEmit` 全过。

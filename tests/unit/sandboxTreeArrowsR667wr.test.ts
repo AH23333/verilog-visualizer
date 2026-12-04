@@ -11,5 +11,6 @@ describe('R667wr：沙盒文件树方向键走焦点', () => {
     expect(src).toContain("'button.sb-file-main, button.sb-folder-main'");
     expect(src).toContain("if (e.key === 'Home') { rows[0]?.focus(); return; }");
     expect(src).toContain("if (e.key === 'End') { rows[rows.length - 1]?.focus(); return; }");
+    expect(src).toMatch(/e\.preventDefault\(\);\s*\r?\n\s*e\.stopPropagation\(\);\s*\r?\n\s*if \(e\.key === 'Home'\)/);
   });
 });
