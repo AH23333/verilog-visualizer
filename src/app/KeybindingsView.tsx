@@ -143,6 +143,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
       </div>
       <div className="ide-kb-body" data-workbench-keybindings-body>
         <table className="ide-kb-table">
+          <caption className="vv-sr-only">{t('快捷键')}</caption>
           <thead>
             <tr>
               <th scope="col" className="ide-kb-col-title">{t('命令')}</th>
