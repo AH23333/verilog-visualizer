@@ -605,7 +605,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
                   ? <TriangleAlert aria-hidden="true" size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />
                   : <Files aria-hidden="true" size={48} strokeWidth={1} style={{ color: 'var(--text)' }} />}
             </div>
-            <div className="text-base font-medium" style={{ color: 'var(--text)' }}>
+            <div className="text-base font-medium" role="status" aria-live="polite" style={{ color: 'var(--text)' }}>
               {compiling ? t('正在编译…（暂显上一份电路）') : isDesktopShell() && errorCount ? t('编译失败') : t('还没有电路')}
             </div>
             {!compiling && (
