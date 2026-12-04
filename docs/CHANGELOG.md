@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667up] — 2026-12-03
+
+- **沙盒侧栏折叠子图不再指向不存在的子树**：SandboxSidebar 的子图行在折叠时仍挂 `aria-controls="sbx-sub-<id>"`，但子树是 `{isSub && open && ...}` 关闭即卸载——读屏拿到的控制目标在 DOM 里根本不存在，与同仓 SandboxFileTree / UnifiedTree 的「关即不给 controls」口径也不一致。改为 `isSub && open ? ... : undefined`，aria-expanded 保留；展开时目标已在册。测试 2 测＋沙盒侧栏键盘/标签 8 测全过。
+
+---
+
 ## [R667uo] — 2026-12-03
 
 - **存储端口弹窗下拉后不再漏出逗号与开发注释**：MemPortsModal 的 sel() 在 `{opts.map(...)}` 后面留了一段 JSX 文本 `,// 动态键：选项值在 SHARED_VOCAB`。JSX 里 `//` 不是注释，这段会连同逗号一起渲染到每颗下拉右侧，用户能直接看到开发备注。删掉整段文本；本来就不需要分隔逗号，间距由 label 布局负责。text 扫描只剩这一处硬编码中文，修完全仓归零。测试 2 测＋MemPorts 族 6 测全过。

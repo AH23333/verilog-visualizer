@@ -248,7 +248,7 @@ function SandboxSidebar({
                           tabIndex={0}
                           aria-label={t('定位「{name}」', { name: c.get('label') || c.get('celltype') || t(grp.label) })}
                           aria-expanded={isSub ? open : undefined}
-                          aria-controls={isSub ? `sbx-sub-${c.id}` : undefined}
+                          aria-controls={isSub && open ? `sbx-sub-${c.id}` : undefined}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
