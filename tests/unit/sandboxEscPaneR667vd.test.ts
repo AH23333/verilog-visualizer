@@ -12,6 +12,7 @@ describe('R667vd：沙盒 Esc 不再跨格清选中', () => {
     const block = s.slice(at, at + 260);
     expect(at).toBeGreaterThan(0);
     expect(block).toContain('if (!paneHereRef.current) return;');
-    expect(block).toContain('setSelection([]); setMenu(null); setInnerCell(null);');
+    expect(block).toContain('if (menuOpenRef.current) { setMenu(null); return; }');
+    expect(block).toContain('setSelection([]); setInnerCell(null);');
   });
 });

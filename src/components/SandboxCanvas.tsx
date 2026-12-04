@@ -270,6 +270,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const [gateError, setGateError] = useState<string | null>(null);
   const [deleteGateId, setDeleteGateId] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: ContextMenuItem[]; menuId?: string } | null>(null);
+  // R667wk：Esc 分层——菜单开着先只收菜单，别把选中一起清掉（VS Code 同款）。
+  const menuOpenRef = useRef(false);
+  menuOpenRef.current = menu !== null;
   // 批次⑤收编（用户裁决：一致性 > API 最小）：第二套浮动提示（data-sandbox-toast）退役——
   // 纯文本臂走 showToast→noticeService（2800ms 自退逐字保留，60+ 调用点零改动）；
   // R213 的 sticky/action 语义由 showNotice({sticky, action}) 原样承接（实现住服务层）。
@@ -2619,7 +2622,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // 关掉沙盒菜单（document 监听无 pane 门控）。探针判定不真吃键就不碰。
       if (e.key === 'Escape') {
         if (!paneHereRef.current) return;
-        setSelection([]); setMenu(null); setInnerCell(null); return;
+        if (menuOpenRef.current) { setMenu(null); return; }
+        setSelection([]); setInnerCell(null); return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         // R667vs：焦点在工具条/侧栏/文件行的原生控件上时，Delete/Backspace 不是「删画布选中」——

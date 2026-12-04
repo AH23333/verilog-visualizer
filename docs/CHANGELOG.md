@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wk] — 2026-12-04
+
+- **画布 Esc 分层收菜单**：沙盒画布右键菜单开着时按 Esc，旧形一颗同时 `setSelection([])`＋`setMenu(null)`＋`setInnerCell(null)`——用户只想收菜单，选中却一起没了。现加 `menuOpenRef`：Esc 先关菜单并保留选中；菜单已关才清选中/内层格。`paneHereRef` 门控不变。同步 c? 旧钉 `sandboxEscPaneR667vd`，新增 `canvasEscMenuLayerR667wk` 1 测；定向画布 3 文件 3 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667wj] — 2026-12-04
 
 - **底面板补 region 地标**：底部面板根只有 `data-workbench-panel-root`，读屏不能按地标跳到问题/输出/终端区。根补 `role="region"`＋`aria-label="面板"`（与内部 tablist 同名，复用词条）；tablist、tabpanel、输出查找与终端挂载不动。新增 `bottomPanelRegionR667wj` 1 测；定向底面板 3 文件 4 测、`tsc --noEmit` 全过。
