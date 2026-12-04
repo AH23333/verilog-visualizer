@@ -22,13 +22,16 @@ describe('B30 ①：行内钮钉', () => {
 describe('B30 ②：失败脸与 i18n', () => {
   it('写板失败＝error notice（⛔ 静默装成功）', () => {
     const view = readFile('src/app/KeybindingsView.tsx');
-    expect(view).toContain("showNotice(t('没能写进剪贴板：') + why(e), { severity: 'error' })");
+    // R667ta：失败句改走带插值的单键（errorText 归一错误，不再手工拼串）；
+    // severity 仍是 error，⛔ 静默。
+    expect(view).toContain("showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(e) }), { severity: 'error' })");
   });
   it('i18n 键在册＋「没能写进剪贴板：」**全表恰一颗**（B5a 已登记——⛔ 重复键）', () => {
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'复制命令 ID（{id}）':");
-    const hits = en.match(/'没能写进剪贴板：':/g) ?? [];
+    const hits = en.match(/'没能写进剪贴板：\{msg\}':/g) ?? [];
     expect(hits.length, '重复键闸（B5a 那颗在册——本块复用不新加）').toBe(1);
+    expect(en, '旧拼接键⛔ 回潮').not.toContain("'没能写进剪贴板：':");
   });
 });
 

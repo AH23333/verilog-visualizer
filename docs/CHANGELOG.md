@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ta] — 2026-12-03
+
+- **快捷键复制失败句旧钉补插值形**：keybindingsCopy 仍钉「t(没能写进剪贴板：) + why(e)」的手工拼串，但现形改走带插值的单键 t(没能写进剪贴板：{msg}, { msg: errorText(e) })，错误归一且全表只有一颗键。改钉新调用；键计数改 {msg} 版并加旧拼接键禁回潮。
+
+---
+
 ## [R667sz] — 2026-12-03
 
 - **部件搜索框具名旧钉补 className**：partSearchInputName 按「data 属性下一行就是 aria-label」咬死，但输入框补了 className 样式钩子（data → class → aria-label），旧钉必红。改为锚点后 160 字符窗内必须有 aria-label，另钉 placeholder 仍在但不承担名字。
