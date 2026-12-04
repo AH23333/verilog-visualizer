@@ -69,6 +69,8 @@ export function initLocale(): Locale {
   const injected = typeof document !== 'undefined'
     ? document.querySelector('meta[name="vv-locale"]')?.getAttribute('content') : undefined;
   current = injected ? normalizeLocale(injected) : 'zh-CN';
+  // 装载期定档也要同步文档语言：否则英文界面仍带着模板的 lang=zh-CN，读屏整页按中文发音。
+  if (typeof document !== 'undefined') document.documentElement.setAttribute('lang', current);
   return current;
 }
 

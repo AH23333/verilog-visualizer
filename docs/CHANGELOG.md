@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qa] — 2026-12-03
+
+- **装载期定档同步文档语言**：英文界面可访问性缺陷：initLocale 只把 locale 定进模块变量，未同步 <html lang>；index/app 模板仍写死 lang=zh-CN，英文界面下读屏整页按中文发音（运行期 setLocale 反而会同步，唯装载期漏）。initLocale 定档后同步 document.documentElement.lang；桌面 bootLocale/setLocale 两条既有写入路不变。真窗用英文 meta 复验 html lang=en、界面英文。新增 localeDocumentLangR667qa。
+
+---
+
 ## [R667pz] — 2026-12-03
 
 - **终端输入框可访问名随界面语言**：中文界面下 xterm 输入 textarea 的可访问名仍是硬编码英文 “Terminal input”，读屏中英混读。建端 term.open 后把 textarea 的 aria-label 改为本地化「终端输入」（en 词条 Terminal input）；输入焦点、onData、右键粘贴链均不动。真窗复验 .xterm textarea aria-label=终端输入。新增 terminalInputLabelR667pz。
