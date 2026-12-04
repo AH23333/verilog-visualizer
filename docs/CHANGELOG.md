@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sv] — 2026-12-03
+
+- **设置控件写入口旧钉补 label**：settingsValueOnceR667bn 仍钉 <Control … /> 无 label 的整串，但控件后来补了 label={desc || k} 作为可访问名（设置项的可读标签），其余写入口参数原样。改钉加 label；「值只画一次」两条原钉不动。
+
+---
+
 ## [R667su] — 2026-12-03
 
 - **播报/对话框语义旧钉五件套对账**：同一轮无障碍改造后五颗旧钉整串失配：①doc 三条错误横幅的 role=alert 下移到文本 span（横幅带「知道了」按钮，容器挂 alert 会把按钮增删也反复播报）；②沙盒同名兜底 audit 的 role=status 下移到 span，容器只留锚点；③DRC 红框容器不再挂 alert，播报落在「⚠ n 处非法连接」行；④搜索页删掉「无锚点 ide-search-note + status」的旧断言（所有播报句已各带 data-workbench-* 锚，旧钉反而逼出重复播报）；⑤改名确认补 aria-modal=false 与 aria-busy，改为分语义钉。
