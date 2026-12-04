@@ -648,3 +648,15 @@ code[class*="language-"] {
    JS 手摇 style.background（键盘焦点态永远拿不到）；底色进类＝内联不再压 :hover */
 .canvas-export-item { background: transparent; }
 .canvas-export-item:hover { background: var(--surface-hover); }
+
+/* R667ma：尊重系统「减少动态效果」——全仓此前没有任何 prefers-reduced-motion 分支，
+   晕动敏感用户只能吃满淡入/缩放/脉冲/旋转。统一把动画与过渡压到近零（保留结束事件），
+   平滑滚动也退回即时跳转。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

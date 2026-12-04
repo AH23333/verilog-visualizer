@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ma] — 2026-12-03
+
+- **尊重减少动态效果偏好**：全仓此前没有任何 prefers-reduced-motion 分支，系统开启「减少动态效果」后淡入、缩放、脉冲、旋转仍全部播放。全局补降级块：动画与过渡压到 0.01ms（保留 animationend/transitionend），平滑滚动退回即时。新增 reducedMotionR667ma。
+
+---
+
 ## [R667lz] — 2026-12-03
 
 - **AI 面板开合补管辖域**：活动栏「AI 面板」钮只有 aria-expanded，没有 aria-controls；AIPanel 根是 role=region 的具名区域，补稳定 id，钮在面板开着时指向它。新增 aiPanelControlsR667lz。
