@@ -15,6 +15,7 @@ import { subscribeWriteReview, writeReviewVersion } from '../app/writeReviewLedg
 import { chatReviewFace } from './chatReviewFace';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；差闸 v4 盯上屏直出
 import { errorText } from '../app/errorText';
+import { imeComposing } from '../app/keyboardGuards';
 
 export interface Msg {
   role: 'user' | 'agent';
@@ -494,7 +495,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             aria-label={t('消息')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void send(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) void send(); }}
             placeholder={busy ? t('运行中…') : t('问点什么，或让它改代码…')}
             disabled={busy || !agentStop.controller.canSend()}
             style={{
@@ -568,7 +569,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
                     placeholder={t('Aider 模型名或本地服务地址（留空＝使用 Aider 默认）')}
                     onChange={(e) => setModelDraft(e.target.value)}
                     onBlur={() => { if (modelDraft.trim() !== (agent.model ?? '')) void changeModel(modelDraft.trim() || null); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
                     style={{ flex: 1, minWidth: 0, padding: '2px 6px', fontSize: 11, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3 }} />
                 </label>
                 <datalist id="vv-chat-oc-models" />

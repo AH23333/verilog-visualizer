@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667my] — 2026-12-03
+
+- **画布聊天输入让位输入法**：画布聊天消息框把 Enter 直接发送、模型框把 Enter 直接失焦：中文输入法确认候选会把半截拼音发出去 / 提前失焦。两处都补 imeComposing(e.nativeEvent) 守卫。新增 chatPanelImeR667my。
+
+---
+
 ## [R667mx] — 2026-12-03
 
 - **部件搜索框让位输入法**：部件搜索框把 ArrowDown/Enter 直接当下移/跳首个结果：中文输入法确认候选的 Enter 会直接跳走，↑↓ 翻候选也会被吃。先判 imeComposing(e.nativeEvent)。新增 partSearchImeR667mx。
