@@ -3790,7 +3790,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
               31 与 480×1152 均帽外）。宽账＝老账 fit-content 居中修不变。 */}
           {docMode && activeFileRef.current?.name === doc?.name && docEmptyGuideHiddenFor !== doc?.name
             && paperRef.current && paperRef.current.model.getCells().length === 0 && (
-            <div data-sb-doc-empty-guide role="status" style={{
+            <div data-sb-doc-empty-guide style={{
               position: 'absolute', top: 10, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 25,
               maxHeight: 'calc(100% - 16px)', overflowY: 'auto',
               display: 'flex', alignItems: 'center', gap: 8, maxWidth: 'calc(100% - 24px)', boxSizing: 'border-box',
@@ -3799,7 +3799,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
               boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
             }}>
               <span className="codicon codicon-info" aria-hidden="true" style={{ flexShrink: 0 }} />
-              <span>{t('建议先放输入、输出，再从左侧选择逻辑门；点击部件即可放到画布。')}</span>
+              <span role="status">{t('建议先放输入、输出，再从左侧选择逻辑门；点击部件即可放到画布。')}</span>
               <button type="button" className="plain" data-sb-doc-empty-guide-dismiss style={{ flexShrink: 0, minHeight: 24, padding: '1px 8px', boxSizing: 'border-box' }}
                 onClick={() => setDocEmptyGuideHiddenFor(doc?.name ?? null)}>{t('知道了')}</button>
             </div>
