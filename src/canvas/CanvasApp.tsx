@@ -93,12 +93,9 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
   // ---- 层级钻取 + 只读子部件预览（App.tsx L114-125 同构）----
   const [viewPath, setViewPath] = useState<string[]>([]);
   const [previewSub, setPreviewSub] = useState<{ circuit: any; name: string } | null>(null);
-  useEffect(() => {
-    if (!previewSub) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewSub(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [previewSub]);
+  // R667vi：预览层的 Esc 归 SandboxExpandModal 自己的 `useEscapeClose`（已接入全场台账）。
+  // 旧形这里另挂一颗 window keydown：后开的快速输入/命令面板在上时，弹窗按台账让路后
+  // 这颗无守卫监听仍会把预览一起关掉——一颗 Esc 两处动手。
 
   // ---- Ctrl+F 部件搜索：挂载点随旧 React 壳退役过一次（源仍由 Canvas 注册在 partSearchRegistry，
   // 只是没人再开过这颗弹窗——r135-part-search-gate 的 [c1] 就是钉这一格的）。

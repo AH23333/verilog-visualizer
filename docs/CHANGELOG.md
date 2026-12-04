@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vi] — 2026-12-04
+
+- **子电路预览的 Esc 只留一颗主人**：CanvasApp 的 `previewSub` 另挂了一颗 window Esc 监听，而预览弹窗 `SandboxExpandModal` 自己已有 `useEscapeClose`（进全场台账）。后开的快速输入/命令面板在上时，弹窗按台账让路，CanvasApp 这颗无守卫监听仍会把预览一起关掉——一颗 Esc 两处动手。现删掉重复监听，Esc 只由弹窗主人收口（台账语义与焦点还位都在）。新增 `canvasPreviewEscOwnerR667vi`；定向预览/画布 4 文件 5 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vh] — 2026-12-04
 
 - **画布导出菜单的 Esc 接入台账**：画布工具条的导出下拉在 window 冒泡只判 `Escape`：命令面板/快速输入等后开浮层在上时，一颗 Esc 会连坐把导出菜单关掉，还把焦点抢回导出钮并继续冒泡。现以 `exportEscId` 报到；键处理器先过 `escBelongsTo`，不在最顶时整颗不碰，命中才 `preventDefault`＋`stopPropagation`、收菜单并还焦；关菜单销账。同步 `r500ExportPolish` 旧钉；新增 `canvasExportEscLedgerR667vh`。定向导出菜单/工具条 5 文件 15 测、`tsc --noEmit` 全过。
