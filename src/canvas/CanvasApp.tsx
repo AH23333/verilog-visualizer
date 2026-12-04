@@ -666,14 +666,15 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         >
           <button type="button"
             onClick={() => setViewPath([])}
-            className="border-0 cursor-pointer p-0.5 rounded hover:opacity-80"
-            style={{ background: 'transparent', color: 'var(--accent)', display: 'inline-flex' }}
+            className="border-0 cursor-pointer rounded hover:opacity-80"
+            style={{ background: 'transparent', color: 'var(--accent)', width: 24, height: 24, display: 'grid', placeItems: 'center', padding: 0 }}
             title={t('返回顶层模块')}
+            aria-label={t('返回顶层模块')}
           ><ArrowLeft aria-hidden="true" size={14} /></button>
           <button type="button"
             onClick={() => setViewPath([])}
-            className="border-0 cursor-pointer px-1 py-0.5 rounded hover:opacity-80"
-            style={{ background: 'transparent', color: 'var(--text)', fontSize: 'var(--fs-md)', fontWeight: 600 }}
+            className="border-0 cursor-pointer rounded hover:opacity-80"
+            style={{ background: 'transparent', color: 'var(--text)', fontSize: 'var(--fs-md)', fontWeight: 600, minHeight: 24, padding: '0 4px' }}
           >
             {(circuitJson as any)?.name || entryBase}
           </button>
@@ -682,9 +683,9 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
               <span style={{ color: 'var(--text-muted)' }}>›</span>
               <button type="button"
                 onClick={() => setViewPath(viewPath.slice(0, i + 1))}
-                className="border-0 cursor-pointer px-1 py-0.5 rounded hover:opacity-80"
+                className="border-0 cursor-pointer rounded hover:opacity-80"
                 style={{
-                  background: 'transparent', fontSize: 'var(--fs-md)',
+                  background: 'transparent', fontSize: 'var(--fs-md)', minHeight: 24, padding: '0 4px',
                   fontWeight: i === viewPath.length - 1 ? 600 : 400,
                   color: i === viewPath.length - 1 ? 'var(--text)' : 'var(--accent)',
                 }}
