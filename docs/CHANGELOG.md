@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sj] — 2026-12-03
+
+- **铃铛未读名旧钉对齐现措辞**：noticeBellUnreadR667li 仍钉旧键「通知（{n} 条未读）」，但 StatusBar 现用「{n} 条未读通知」、en 表也已是「{n} unread notifications」（旧键已删，i18n 双向闸逼着换）。按现形改钉；aria-haspopup=dialog 原钉不动。
+
+---
+
 ## [R667si] — 2026-12-03
 
 - **通知中心焦点两钉对齐「捕获式 ref」**：R667ln 把焦点还位改成 effect 里捕获 panel/bell 元素（卸载时 ref 已清空，读 panelRef.current 会漏还焦）。statusBellFocusR667g 两根旧钉仍按 panelRef.current/bellRef.current 咬字面，现形必红。改钉 `(clearRef.current ?? panel)?.focus()` 与 `if (panel?.contains(...)) bell?.focus()`；行为（开口进面板/空面归面板/卸载还铃铛）不变，8 测回绿。
