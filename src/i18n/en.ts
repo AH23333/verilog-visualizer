@@ -1072,6 +1072,7 @@ export const EN: Record<string, string> = {
   '导出网表 Verilog': 'Export netlist Verilog',
   '没有编译输入——先在 .v 编辑器里点「编译并查看电路」。': 'No compile input yet — press "Compile and show circuit" in a .v editor first.',
   '渲染引擎加载失败——文档只读不落盘，可关窗重试': 'Render engine failed to load — the document stays read-only; close the tab or reload to retry',
+  '渲染引擎没能加载：{msg}': 'The render engine could not load: {msg}',
   // R200／#116：工程 `.vv/api.json` 在桌面也真被读了，角标要说得出它动没动（三档下落⛔ 糊成一句）。
   // R434／#204：三态的第三态＝那份档在盘上而读不动（权限／占用／它是颗目录）。角标⛔ 把它念成"没那份档"
   // 也⛔ 念成"没改动生效字段"——两种都在替用户把他写给 agent 的防线抹掉；事实串（哪颗档＋哪一发错）由回包交，句子在这张表里。

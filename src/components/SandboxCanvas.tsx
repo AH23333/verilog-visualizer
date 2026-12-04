@@ -146,12 +146,23 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   // R403／I1 真根治：app.html 不带 digitaljs，本组件 build-paper effect 裸读 window.digitaljs 必崩
   //（R401 只修了 Canvas.tsx——DocApp 开格走的是本组件，取证版诊断实锤漏网）。同款门闸：就绪才建纸，注入完自动重跑。
   const [engineReady, setEngineReady] = useState(() => typeof (window as any).digitaljs?.Circuit === 'function');
-  useEffect(() => {
-    if (engineReady) return;
-    let live = true;
-    ensureDigitalJS().then(() => { if (live) setEngineReady(true); }, () => { if (live) console.error('[vv-sandbox] 渲染引擎加载失败——画布暂不建纸，切档/重载可重试'); });
-    return () => { live = false; };
-  }, [engineReady]);
+  // R667pe：引擎脚本注入失败（离线/CDN 404）旧形只 console.error——画布永远空白、没有一句话也没有重试口。
+  // 与 Canvas.tsx 的「文档只读」脸同族：必须把失败和重试摆在用户眼前。
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const aliveRef = useRef(true);
+  useEffect(() => () => { aliveRef.current = false; }, []);
+  const loadEngine = useCallback((): void => {
+    ensureDigitalJS().then(
+      () => { if (aliveRef.current) { setEngineReady(true); setEngineError(null); } },
+      (e) => {
+        if (!aliveRef.current) return;
+        setEngineError(errorText(e, 160));
+        console.error('[vv-sandbox] 渲染引擎加载失败——画布暂不建纸，切档/重载可重试');
+      },
+    );
+  }, []);
+  useEffect(() => { if (!engineReady) loadEngine(); }, [engineReady, loadEngine]);
+  const retryEngine = (): void => { setEngineError(null); loadEngine(); };
   const paperRef = useRef<any>(null);
   const selectionRef = useRef<Set<string>>(new Set());
   const setSelectionRef = useRef<(ids: string[]) => void>(() => {});
@@ -3791,6 +3802,21 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         )}
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           <div ref={wrapperRef} data-sandbox-wrapper style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
+          {engineError && !engineReady && (
+            <div data-sb-engine-error role="alert" style={{
+              position: 'absolute', top: 10, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 30,
+              maxHeight: 'calc(100% - 16px)', overflowY: 'auto',
+              display: 'flex', alignItems: 'center', gap: 8, maxWidth: 'calc(100% - 24px)', boxSizing: 'border-box',
+              padding: '8px 10px', borderRadius: 6, background: 'var(--bg-elevated, var(--surface))',
+              border: '1px solid var(--ide-error, var(--vscode-errorForeground, #f44))', color: 'var(--text)', fontSize: 'var(--fs-sm)',
+              boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
+            }}>
+              <span className="codicon codicon-error" aria-hidden="true" style={{ flexShrink: 0, color: 'var(--ide-error, var(--vscode-errorForeground, #f44))' }} />
+              <span style={{ minWidth: 0 }}>{t('渲染引擎没能加载：{msg}', { msg: engineError })}</span>
+              <button type="button" className="plain" data-sb-engine-retry style={{ flexShrink: 0, minHeight: 24, padding: '1px 8px', boxSizing: 'border-box' }}
+                onClick={retryEngine}>{t('重试')}</button>
+            </div>
+          )}
           {/* ：这颗胶囊原来写 `left:'50%'`＋`transform:translateX(-50%)`——**居中靠移、宽度却按
               「从 50% 起算到父盒右缘」 shrink-to-fit**（真窗实测：480 档父 203 ⇒ 盒只有 102、文字列 35px
               一字一行、连「知道了」钮自己竖成 12×50；1920 档父 1012 ⇒ 半宽 506 > 内容 468 才看不出来）。

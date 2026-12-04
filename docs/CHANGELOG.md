@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pe] — 2026-12-03
+
+- **沙盒渲染引擎失败上屏＋重试**：SandboxCanvas 注入 digitaljs 失败时只 console.error：画布永远空白，无一句话无重试口（离线/CDN 404 即中）。engineError 进 state，画布上摆 role=alert 错误脸（原因＋「重试」钮）；重试直呼 ensureDigitalJS（其 catch 已清缓存），loadEngine 走 useCallback 稳定身份、aliveRef 防卸载后 setState。en.ts 补键。新增 sandboxEngineErrorR667pe。
+
+---
+
 ## [R667pd] — 2026-12-03
 
 - **首页开窗在途闸**：欢迎页三颗开窗入口（选择文件夹/当前工程/最近清单）都能连点：一次系统目录选择器或 spawn 新窗在途时再点＝两发并行（两个选择器/两扇窗，回执只显最后一颗）。补 openBusy 共用闸，三颗按钮 disabled、主区 aria-busy 同读，主钮在途念「正在打开…」；en.ts 补键。新增 homeOpenBusyR667pd。
