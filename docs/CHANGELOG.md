@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qg] — 2026-12-03
+
+- **姿态角标随状态栏挂载即时归位**：布局/可访问性缺陷：状态角标在 React 状态栏挂出前就 mount，首次 migrateIntoStatusbar 找不到 footer，只能以 fixed 浮层停在左下压住侧栏节尾注；若首读失败，要等 3s 退避重试才再搬。真窗 1s 采样 parent=BODY、position=fixed，axe region 报 1。mount 时挂一次性 MutationObserver：footer 一进树立即搬家并断开，15s 未出现也收枪；不常驻观察。真窗复验 parent=FOOTER、全页 axe violations=0。新增 statusDockMountR667qg.test.ts。
+
+---
+
 ## [R667qf] — 2026-12-03
 
 - **模型按钮可见字与可访问名对齐**：可访问性缺陷：英文界面模型按钮的可见字先被 shortForWidth(...,12) 截成「Default mode…」，aria-label 却是「Current model · Default model」，axe 报 label-content-name-mismatch（读屏与视觉名不一致）。改为只去掉 provider 前缀、不预截断，折字交给已有 CSS text-overflow: ellipsis；完整名仍在 aria-label/title。英文真窗 axe 该规则 0，按钮 innerText=Default model、aria=Current model · Default model。新增 modelPickerNameR667qf.test.ts，并更新 R667at 旧钉。

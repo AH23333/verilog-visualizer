@@ -124,6 +124,22 @@ export function installStatusDock(): void {
     host.setAttribute('data-vv-status', '');
     host.textContent = t('正在识别运行环境…');
     migrateIntoStatusbar();
+    // R667qg：boot 期状态栏还没挂出来，上面这次搬家必然落空——旧形首读失败要等 3s 退避
+    // 重试才再搬，角标就歪在左下压着侧栏节尾注（R473 要修的那一格）。挂个一次性
+    // MutationObserver，状态栏一进树就搬；搬进 footer 即断开，15s 未出现也收枪
+    //（⛔ 常驻观察整棵树）。boot 时 body 的 data-ide-shell 还没写，不能拿它当开闸条件。
+    if (typeof MutationObserver !== 'undefined') {
+      let stopTimer: ReturnType<typeof setTimeout> | null = null;
+      const mo = new MutationObserver(() => {
+        migrateIntoStatusbar();
+        if (host?.parentElement?.matches('[data-workbench-statusbar]')) {
+          if (stopTimer) clearTimeout(stopTimer);
+          mo.disconnect();
+        }
+      });
+      mo.observe(document.body, { childList: true, subtree: true });
+      stopTimer = setTimeout(() => mo.disconnect(), 15000);
+    }
     void refresh();
     // 三触发：审批卡上下＋agent 事件流（done 后桥多半起了）；message 形状与 agentHost 同款过滤。
     // R473 加一腿：fsChanged（任意 push op）也刷——绑定/存盘那族事件常伴桥状态变化，且它是
