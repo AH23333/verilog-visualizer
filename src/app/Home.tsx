@@ -275,16 +275,16 @@ export default function Home() {
           {isDesktopShell() && (
             <section className="wsec" data-home-hero>
               <h2 className="wsec-title">{t('开始')}</h2>
-              <button type="button" className="wrow wrow-primary" data-home-open-folder disabled={openBusy} onClick={() => void openProject()}>
+              <button type="button" className="wrow wrow-primary" data-home-open-folder aria-disabled={openBusy || undefined} onClick={() => void openProject()}>
                 <span className="codicon codicon-folder-opened" aria-hidden="true" />{openBusy ? t('正在打开…') : t('打开工程文件夹…')}
               </button>
               {/* B72：欢迎页四件套之「新建」（VS Code 欢迎页「新建文件」位——流程与右栏文档节同枪）。 */}
-              <button type="button" className="wrow" data-home-new-doc onClick={createDoc} disabled={busy}>
+              <button type="button" className="wrow" data-home-new-doc onClick={createDoc} aria-disabled={busy || undefined}>
                 <span className="codicon codicon-new-file" aria-hidden="true" />{t('新建电路文档')}
               </button>
               {err && <p className="d" data-home-new-doc-note role="alert">{t('新建文档失败：{msg}', { msg: err })}</p>}
               {rootPath && (
-                <button type="button" className="wrow" data-home-reopen-root disabled={openBusy}
+                <button type="button" className="wrow" data-home-reopen-root aria-disabled={openBusy || undefined}
                   onClick={() => void openProject(plainPath(rootPath))}>
                   <span className="codicon codicon-link" aria-hidden="true" />{t('在新窗口打开当前工程')}
                 </button>
@@ -297,7 +297,7 @@ export default function Home() {
               {rootSource === 'noProjectChosen' ? (
                 <p className="d" data-home-init-none>{t('还没挑工程目录——先「打开工程文件夹…」')}</p>
               ) : rootSource !== null && (
-                <button type="button" className="wrow" data-home-init onClick={initProject} disabled={initBusy}>
+                <button type="button" className="wrow" data-home-init onClick={initProject} aria-disabled={initBusy || undefined}>
                   <span className="codicon codicon-json" aria-hidden="true" />{initBusy ? t('正在初始化…') : t('初始化 .vv 骨架')}
                 </button>
               )}
@@ -305,7 +305,7 @@ export default function Home() {
               {initErr && <p className="d" data-home-init-note role="alert">{t('初始化工程失败：{msg}', { msg: initErr })}</p>}
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
-                <button type="button" className="wrow" data-home-reveal-dir onClick={revealProjectDir} disabled={revealDirBusy}>
+                <button type="button" className="wrow" data-home-reveal-dir onClick={revealProjectDir} aria-disabled={revealDirBusy || undefined}>
                   <span className="codicon codicon-folder-opened" aria-hidden="true" />{revealDirBusy ? t('正在打开文件夹…') : t('在文件管理器里打开工程文件夹')}
                 </button>
               )}
@@ -322,7 +322,7 @@ export default function Home() {
             <h2 className="wsec-title">{t('示例电路')}</h2>
             {VERILOG_EXAMPLES.map((e) => (
               <button type="button" key={e.fileName} className="wrow wrow-example" data-home-example={e.fileName} title={`${e.title} · ${e.description}`}
-                disabled={exampleBusy !== null} onClick={() => void openExample(e.fileName, e.source)}>
+                aria-disabled={exampleBusy !== null || undefined} onClick={() => void openExample(e.fileName, e.source)}>
                 <span className="wrow-label">{shortExampleTitle(e.title)}</span><span className="d">{exampleBusy === e.fileName ? t('写入中…') : e.fileName}</span>
               </button>
             ))}
@@ -337,7 +337,7 @@ export default function Home() {
             <section className="wsec recent" data-home-recent>
               <h2 className="wsec-title">{t('最近工程')}</h2>
               {recent.slice(0, 5).map((r) => (
-                <button type="button" key={r} className="recent-row" data-home-recent-item disabled={openBusy}
+                <button type="button" key={r} className="recent-row" data-home-recent-item aria-disabled={openBusy || undefined}
                   onClick={() => void openProject(plainPath(r))}>
                   <span className="codicon codicon-folder" aria-hidden="true" />
                   <span className="recent-name">{baseName(r)}</span>
@@ -375,7 +375,7 @@ export default function Home() {
                   {docsErr
                     ? <span role="alert" data-home-list-error>{t('工程文档清单没能读出来：{msg}', { msg: docsErr })}</span>
                     : t('工程目录里还没有电路文档。')}
-                  <button type="button" className="plain" onClick={createDoc} disabled={busy}>{t('新建电路文档')}</button>
+                  <button type="button" className="plain" onClick={createDoc} aria-disabled={busy || undefined}>{t('新建电路文档')}</button>
                   {/* B72：失败回执单显——左栏「开始」的 data-home-new-doc-note 是主人（⛔ 两处各挂一份）。 */}
                 </p>
               ) : (

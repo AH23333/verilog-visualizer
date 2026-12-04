@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R699] — 2026-12-05
+
+- **首页忙碌按钮不夺焦**：欢迎页八颗动态忙碌入口（打开工程／新建文档／当前工程新窗／初始化 .vv／打开文件夹／示例电路／最近工程／右栏新建）全用原生 `disabled`；按下任一颗即把焦点踢回 `body`。统一改 `aria-disabled`，各处理器既有 `openBusy`/`busy`/`initBusy`/`revealDirBusy`/`exampleBusy` 闸继续短路；补 `.vv-welcome` 三族灰态与 hover 抑制。更新 `homeOpenBusyR667pd` 三钉；新增 `homeBusyFocusR699` 3 测；`ideShell` 共 152 过；`tsc --noEmit` 0。
+
+---
+
 ## [R698] — 2026-12-05
 
 - **发送钮输入清空后保留焦点**：composer 的「发送」用 `disabled={noHost || !canSend}`；键盘用户把焦点停在发送钮上再删空输入，钮一转禁用，焦点直接掉回 `body`。改 `aria-disabled` 保留焦点，`onClick` 在不可发时 `preventDefault`，灰态/手型随 `noHost || !canSend` 同步。新增 `composerSendFocusR698` 2 测；`a11yKeyboard`/`r616ComposerOneLine` 共 24 过；`tsc --noEmit` 0。

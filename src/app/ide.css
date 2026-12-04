@@ -677,6 +677,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   transition: background 0.12s;
 }
 .vv-welcome .wrow:hover { background: var(--ide-list-hover); }
+.vv-welcome .wrow[aria-disabled='true'],
+.vv-welcome .recent-row[aria-disabled='true'],
+.vv-welcome .plain[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+.vv-welcome .wrow[aria-disabled='true']:hover,
+.vv-welcome .recent-row[aria-disabled='true']:hover { background: transparent; }
 .vv-welcome .wrow .codicon { font-size: 16px; flex: none; }
 /* R667al：示例行＝单行标题＋右侧档名；窄栏时标题/档名各自省略，⛔ 折成 2–3 行把行高撑乱。 */
 .vv-welcome .wrow-example { gap: 6px; }
