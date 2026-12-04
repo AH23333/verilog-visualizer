@@ -305,7 +305,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
         }}>
           <span role="alert">{t('这一版没能写进文件，画布已回到磁盘上的那一份——你刚才改的没保住。')}{saveErr ? ` ${saveErr}` : ''}</span>
           {/* 不自动消失：内容被盖掉这件事必须被看见；给一颗按钮＝就地确认，⛔ 让用户去翻日志或重开应用 */}
-          <button type="button" className="plain" onClick={() => setSaveErr(null)}>{t('知道了')}</button>
+          <button type="button" className="plain" style={{ minHeight: 24 }} onClick={() => setSaveErr(null)}>{t('知道了')}</button>
         </div>
       )}
       {/* ：策略拒的那张脸（黄＝"这条线关着"，⛔ 红＝"东西丢了"）。⛔ 自动消失，给一颗就地确认。 */}
@@ -316,7 +316,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           borderRadius: 6, color: 'var(--vscode-editorWarning-foreground, #cca700)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
         }}>
           <span role="alert">{saveRefused}</span>
-          <button type="button" className="plain" onClick={() => setSaveRefused(null)}>{t('知道了')}</button>
+          <button type="button" className="plain" style={{ minHeight: 24 }} onClick={() => setSaveRefused(null)}>{t('知道了')}</button>
         </div>
       )}
       {/* ：绑定表落盘失败那张脸（红＝有东西没写成，但画布⛔ 动、用户改的还在）。
@@ -328,7 +328,7 @@ export default function DocApp({ embedded = false }: { embedded?: boolean } = {}
           color: 'var(--danger)', fontSize: 'var(--fs-sm)', lineHeight: 1.5,
         }}>
           <span role="alert">{bindFail}</span>
-          <button type="button" className="plain" data-doc-bindfail-dismiss onClick={() => setBindFail(null)}>{t('知道了')}</button>
+          <button type="button" className="plain" style={{ minHeight: 24 }} data-doc-bindfail-dismiss onClick={() => setBindFail(null)}>{t('知道了')}</button>
         </div>
       )}
       {/* ：那条绑定写进了哪颗档（中性・自己退）。⛔ 与红条同一时刻摆两张：
