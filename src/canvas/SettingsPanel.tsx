@@ -490,6 +490,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             value={query}
             placeholder={t('搜索设置（模糊匹配，@modified＝只看改动）')}
             aria-label={t('搜索设置')}
+            aria-describedby={(query.trim() !== '' || onlyModified || focus !== 'all') ? 'settings-search-count' : undefined}
             onChange={(e) => setQuery(e.target.value)}
             style={{ flex: 1, height: 24, boxSizing: 'border-box', background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
           />
@@ -509,7 +510,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             {t('已修改')}
           </button>
           {(query.trim() !== '' || onlyModified || focus !== 'all') && (
-            <span data-testid="settings-search-count" role="status" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
+            <span data-testid="settings-search-count" id="settings-search-count" role="status" style={{ opacity: 0.7, fontSize: 11, whiteSpace: 'nowrap' }}>
               {t('{n}/{m} 颗', { n: hits.length, m: rows.length })}
             </span>
           )}

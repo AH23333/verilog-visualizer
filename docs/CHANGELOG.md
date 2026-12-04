@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R827] — 2026-12-05
+
+- **设置搜索框挂上结果计数**：计数/状态节点本来是 `role=status`，但输入框没建立 `aria-describedby` 关系——聚焦时读屏只报「搜索设置」，不报「N 项 / 没有匹配」。给计数节点补固定 id，过滤态下输入框用它作描述。新增 `settingsSearchCountR827` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R826] — 2026-12-05
 
 - **快捷键语义转 ARIA 规范写法**：R806/R807/R820 直接把展示串塞进 `aria-keyshortcuts`——`Ctrl+Shift+P` 里的 `Ctrl`、mac 的 `⌘⇧P` 都不是 ARIA 认的键名，右键菜单还把「Ctrl+滚轮」这种鼠标手势冒充成快捷键。新增 `toAriaShortcut()` 统一转换：`Ctrl→Control`、`Cmd/⌘→Meta`、`Esc→Escape`、mac 符号串拆解；非键盘提示返回 `undefined`。标题栏菜单、命令面板、右键菜单三处全部改走这颗主人。新增 `ariaShortcutR826` 2 测；`tsc --noEmit` 0。
