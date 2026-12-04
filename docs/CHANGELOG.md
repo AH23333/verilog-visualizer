@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R802] — 2026-12-05
+
+- **系统高对比度偏好有响应**：新增 `@media (prefers-contrast: more)`——按钮/输入/下拉/文本域/role=button 的边框提到 `var(--text)`，`--text-muted` 与 `--border-subtle` 各升一档。Windows「对比度主题」之外，浏览器/系统级「更多对比度」也能把浅灰说明字与细分隔线拉回可读。`globalA11ySweepR799` 追加 1 测。
+
+---
+
 ## [R801] — 2026-12-05
 
 - **`hidden` 压过内联 display**：BottomPanel 三个 tabpanel 常驻、靠 `hidden` 切隐（R667 系约定），但内联 `display:flex` 的优先级高于 UA 的 `[hidden]{display:none}`。补全局 `[hidden]{display:none !important}`，三份面板不会同时可见，读屏也不会三份都念。`globalA11ySweepR799` 追加 1 测。

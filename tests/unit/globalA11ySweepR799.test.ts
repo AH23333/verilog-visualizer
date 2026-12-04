@@ -21,4 +21,11 @@ describe('R799–R802：全局可及性兜底', () => {
   it('R801 hidden 压过内联 display', () => {
     expect(css()).toMatch(/\[hidden\] \{\s*display: none !important;\s*\}/);
   });
+
+  it('R802 prefers-contrast: more 提边框与次要文字', () => {
+    const s = css();
+    expect(s).toContain('@media (prefers-contrast: more)');
+    expect(s).toContain('border-color: var(--text) !important;');
+    expect(s).toContain('--border-subtle: var(--border, var(--text-muted));');
+  });
 });

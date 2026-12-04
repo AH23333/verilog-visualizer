@@ -779,3 +779,14 @@ textarea:focus-visible,
 [hidden] {
   display: none !important;
 }
+
+/* R802：系统要求更高对比度时，弱化的边框与次要文字各提一档。 */
+@media (prefers-contrast: more) {
+  button, input, select, textarea, [role='button'] {
+    border-color: var(--text) !important;
+  }
+  :root {
+    --text-muted: var(--text-secondary, var(--text));
+    --border-subtle: var(--border, var(--text-muted));
+  }
+}
