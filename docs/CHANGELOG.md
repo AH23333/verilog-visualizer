@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R718] — 2026-12-05
+
+- **会话「更多」钮的 `aria-expanded`/`aria-controls` 同域**：旧形 `expanded` 只判 `panel === 'menu' || mutationPanel`，`controls` 却按「任意 panel 打开」挂 `vv-ai-thread-popover`——搜索/改名弹层打开时，更多钮报「未展开」却仍指向那个弹层（管辖域错位）。两属性统一到「菜单或确认面板打开」这一域。更新 `aiThreadPopoverControlsR667ls` 旧钉；新增 `aiThreadMoreScopeR718` 2 测；与 `threadActionsBusyFocusR690` 共 5 过；`tsc --noEmit` 0。
+
+---
+
 ## [R717] — 2026-12-05
 
 - **API 配置钮无目标时不假装展开**：`AgentStatusRow` 的配置钮旧形 `aria-expanded={configOpen}` 只判本地状态，`agent` 缺席（状态未读回/模型信息读不到）时 `aria-controls` 为 `undefined` 却仍报「已展开」，按下去也不会有面板。改为 `aria-expanded={configOpen && !!agent}`，无 `agent` 时 `aria-disabled` + 点击短路，灰态与手型同步；两块配置面板的渲染前提不变。更新 `configToggleBusyFocusR687`、`aiConfigTargetR667to` 两处旧钉；新增 `aiConfigToggleTargetR717` 2 测；与 `aiConfigControlsR667lr` 共 8 过；`tsc --noEmit` 0。

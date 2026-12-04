@@ -9,7 +9,8 @@ describe('R667ls：AI 会话弹层补管辖域', () => {
     const s = src();
     expect(s).toContain("aria-controls={panel === 'search' ? 'vv-ai-thread-popover' : undefined}");
     expect(s).toContain("aria-controls={panel === 'rename' ? 'vv-ai-thread-popover' : undefined}");
-    expect(s).toContain("aria-controls={panel !== null || mutationPanel !== null ? 'vv-ai-thread-popover' : undefined}");
+    expect(s).toContain("aria-controls={panel === 'menu' || mutationPanel !== null ? 'vv-ai-thread-popover' : undefined}");
+    expect(s).toContain('aria-expanded={panel === \'menu\' || mutationPanel !== null}');
     expect(s).toContain('id="vv-ai-thread-popover"');
   });
 });

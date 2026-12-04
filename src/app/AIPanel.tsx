@@ -1639,7 +1639,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         title={t('会话操作')}
         aria-haspopup="menu"
         aria-expanded={panel === 'menu' || mutationPanel !== null}
-        aria-controls={panel !== null || mutationPanel !== null ? 'vv-ai-thread-popover' : undefined}
+        aria-controls={panel === 'menu' || mutationPanel !== null ? 'vv-ai-thread-popover' : undefined}
         aria-disabled={blocked || undefined}
         onClick={(event) => { if (!blocked) (panel === 'menu' ? closePanel() : openPanel('menu', event.currentTarget)); }}
         style={{ ...messageActionStyle, flex: 'none', opacity: blocked ? 0.55 : 1, cursor: blocked ? 'default' : 'pointer' }}
