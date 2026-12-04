@@ -806,6 +806,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   border: 1px solid var(--ide-border); border-radius: 6px; overflow: hidden;
   box-shadow: var(--vv-shadow-palette);
 }
+/* R667nd：QuickInput 的输入框（改名/新建/快速选择）原先把 outline 清零，只剩静态边框。 */
+.vv-quick-input:focus-visible {
+  outline: 1px solid var(--ide-accent, var(--vscode-focusBorder, #007fd4));
+  outline-offset: -2px;
+}
 /* R667nc：表达式生成框的 outline 被清零，只剩静态边框——补可见焦点环。 */
 .vv-expr-input:focus-visible {
   outline: 1px solid var(--ide-accent, var(--vscode-focusBorder, #007fd4));

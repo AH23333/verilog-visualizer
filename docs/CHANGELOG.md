@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nd] — 2026-12-03
+
+- **QuickInput 输入焦点环**：QuickInput 三模（输入/确认/快速选择）共用的输入样式把 outline 清零，只剩静态边框——键盘用户在改名/新建框里看不到焦点。移除无替代清零，两处输入挂 .vv-quick-input:focus-visible 内描边。新增 quickInputFocusR667nd。
+
+---
+
 ## [R667nc] — 2026-12-03
 
 - **表达式生成框焦点环**：表达式与输出名两个输入共用一份 box 样式，outline:none 且无替代焦点态——键盘用户看不出焦点在哪一栏。移除无替代清零，两框挂 .vv-expr-input:focus-visible 外描边。新增 exprFocusR667nc。

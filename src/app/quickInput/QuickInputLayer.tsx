@@ -46,7 +46,7 @@ const overlayStyle: CSSProperties = { background: 'var(--bg-overlay)' };
 const panelStyle: CSSProperties = { background: 'var(--menu-bg)', borderColor: 'var(--border)' };
 const inputStyle: CSSProperties = {
   background: 'var(--input-bg)', color: 'var(--text)', border: '1px solid var(--input-border)',
-  borderRadius: 'var(--radius-md)', padding: '7px 10px', fontSize: 'var(--fs-md)', outline: 'none', width: '100%',
+  borderRadius: 'var(--radius-md)', padding: '7px 10px', fontSize: 'var(--fs-md)', width: '100%',
 };
 const btnGhost: CSSProperties = { background: 'transparent', borderColor: 'var(--border)', color: 'var(--text-secondary)' };
 
@@ -93,6 +93,7 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
           <input
             id="qi-input"
             ref={inputRef}
+            className="vv-quick-input"
             value={value}
             placeholder={o.placeHolder}
             aria-label={o.prompt ? undefined : (o.title || o.placeHolder || t('输入'))}
@@ -206,7 +207,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
         <div className="px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
           {/* 批次③：组合框语义照 cmdk/WAI-ARIA 档——input＝combobox 指 listbox，活动行走
               aria-activedescendant（焦点恒住输入框，⛔ 每拍把 DOM 焦点搬列表行）。 */}
-          <input ref={inputRef} value={query} placeholder={o.placeHolder} style={inputStyle}
+          <input ref={inputRef} value={query} placeholder={o.placeHolder} style={inputStyle} className="vv-quick-input"
             aria-label={o.title ?? o.placeHolder ?? t('快速选择')}
             role="combobox" aria-expanded="true" aria-controls="qi-list" aria-autocomplete="list"
             aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
