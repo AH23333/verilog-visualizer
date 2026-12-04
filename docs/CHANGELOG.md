@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R682] — 2026-12-05
+
+- **终端门三颗忙碌期不夺焦**：终端未启用时那三颗「启用终端／打开 .vscode/settings.json／重试」在 `enabling` 时全挂原生 `disabled`；一按启用，正按着的按钮变禁用、焦点掉回 `body`。三颗改 `aria-disabled` 保留可聚焦性，另两颗 `onClick` 在忙碌时短路；启用本身沿用既有 `enablingRef` 闸。灰态复用 R680 的 `.vv-bp-filter-sev[aria-disabled='true']`。`terminalPanel` 旧钉同步；新增 `terminalGateBusyFocusR682` 2 测；`terminalPanel`/`terminalDeadAlert` 共 23 过；`tsc --noEmit` 0。
+
+---
+
 ## [R681] — 2026-12-05
 
 - **回滚触发器忙碌期不夺焦**：AI 面板头的「回滚」触发器在 `blocked` 时挂原生 `disabled`；回滚一开跑，触发器变禁用、焦点掉回 `body`，键盘用户回不到面板头。改 `aria-disabled` 保留可聚焦性，`openDialog` 在 `blocked` 时短路；灰态/手型仍由既有内联 `opacity`/`cursor` 读 `blocked`。新增 `checkpointTriggerBlockedFocusR681` 2 测；`checkpointDockMount`/`checkpointBusyFocus`/`checkpointListLockStyle` 共 11 过；`tsc --noEmit` 0。

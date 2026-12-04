@@ -614,15 +614,15 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           <div className="vv-term-gate-actions">
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-enable
               aria-busy={enabling}
-              disabled={enabling} onClick={() => void enableTerminal()}>
+              aria-disabled={enabling || undefined} onClick={() => void enableTerminal()}>
               {enabling ? t('正在启用…') : t('启用终端')}
             </button>
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-open-settings
-              disabled={enabling} onClick={() => requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' })}>
+              aria-disabled={enabling || undefined} onClick={() => { if (!enabling) requestIdeOpen({ kind: 'src', path: '.vscode/settings.json' }); }}>
               {t('打开 .vscode/settings.json')}
             </button>
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-retry
-              disabled={enabling} onClick={reopen}>{t('重试')}</button>
+              aria-disabled={enabling || undefined} onClick={() => { if (!enabling) reopen(); }}>{t('重试')}</button>
           </div>
         </div>
       )}
