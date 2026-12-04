@@ -2622,6 +2622,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         setSelection([]); setMenu(null); setInnerCell(null); return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
+        // R667vs：焦点在工具条/侧栏/文件行的原生控件上时，Delete/Backspace 不是「删画布选中」——
+        // 旧形只挡输入域，Tab 到「保存」再按 Delete 会把画布选中的器件一并删掉。
+        if (target?.closest?.('button, a[href], [role="button"], [contenteditable="true"]')) return;
         if (!selectionRef.current.size) return;
         e.preventDefault();
         deleteSelection();

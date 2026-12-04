@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vs] — 2026-12-04
+
+- **Delete 不越过工具条控件删画布选中**：沙盒画布的全局 Delete/Backspace 只挡输入域：Tab 到工具条「保存/自定义门」或侧栏文件按钮后按 Delete，仍会把画布选中的器件删掉——焦点在控件上，破坏性键不该落到画布。现删除键先看落点，`closest('button, a[href], [role="button"], [contenteditable="true"]')` 命中即整颗不碰；画布本体/空白处仍照旧删。新增 `canvasDeleteControlGuardR667vs` 1 测；定向画布 4 文件 5 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vr] — 2026-12-04
 
 - **设置草稿输入 Esc 撤销而不是提交/关页**：画布设置面板与编辑器设置面板的草稿输入（数字/文本）只认 Enter 失焦提交；按 Esc 没有本地消费者——草稿留框，随后失焦照旧 `onBlur={fire}` 提交，且 Esc 冒到设置页把整页关掉。现两处 Esc 都 `preventDefault`＋`stopPropagation`，把草稿复位到 `shown`（当前真值），不 blur、不关页；Enter 提交语义不动。新增 `settingsDraftEscR667vr` 1 测；定向设置 6 文件 24 测、`tsc --noEmit` 全过。
