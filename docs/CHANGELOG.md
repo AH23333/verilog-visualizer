@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667z] — 2026-12-04
+
+- **收起检查点册子，焦点回到「回滚」钮**：收起钮一按就随册子卸载，焦点掉回 `body`，键盘用户得从面板头重新 Tab 一圈。`CheckpointDock` 给触发器挂 `triggerRef`，`closeDialog` 关册后 `requestAnimationFrame` 把焦点交回同一颗「回滚」；Esc 路由不动（仍是非模态 region，⛔ 进浮层栈）。真窗：点「收起」后 `document.activeElement`＝BUTTON「回滚 · 0」，`data-workbench-ai-checkpoints` 命中。新增 `checkpointFocusReturnR667z` 2 测；`checkpointEscRoute`/`checkpointDockMount` 17 测；共 19 过；`tsc --noEmit` 0。
+
+---
+
 ## [R667y] — 2026-12-04
 
 - **矮坞检查点展开：抬头钉顶、composer 让位**：c645 让册子落进可视区时坞根滚 25px，`ide-ai-header` 跟着滚到 y=46（面板顶 71），38px 标题/会话切换只剩 13px；同时 179.6px 册子把 134.5px composer 推到 y=430，坞底只剩 7.7px 输入框边。抬头在 `vfit.rootScroll` 档 `position:sticky;top:0` 垫同色底＋下缘线；册子在场时 `:has` 收起 composer 并在册底留 8px。真窗：抬头 71–109 全见、册底 430.3、收起钮命中自身、composer display:none、无 pageerror。新增 `aiHeaderStickyR667y` 3 测；`checkpointReveal`/`checkpointDockMount` 9 测；共 12 过；`tsc --noEmit` 0。

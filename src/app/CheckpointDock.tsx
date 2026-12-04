@@ -33,6 +33,7 @@ type PendingRewind = { id: number; mode: Mode; timer: ReturnType<typeof setTimeo
 
 export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { runtime: Runtime; onBusyChange(busy: boolean): void; blocked?: boolean }) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const [list, setList] = useState<CheckpointView[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -73,6 +74,12 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
     setErr(null);
     void pull();
   }, [pull]);
+  // R667z：收起钮一按就卸载，焦点会掉回 body；键盘用户得从面板头重新 Tab。
+  // 收起后把焦点交回触发器（同一颗「回滚」），动线不丢。
+  const closeDialog = useCallback(() => {
+    setOpen(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  }, []);
 
   // R589（A）：`list` 此前**只在点开坞那一刻**拉（上面那颗 openDialog）——于是触发器永远无从报「这一档
   // 有几颗／最新是哪颗」，真窗量到它就剩两个字：`text="回滚"`、`aria-label=null`、高 19px（同面板钮高
@@ -217,6 +224,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         data-workbench-ai-checkpoints
         aria-expanded={open}
@@ -244,7 +252,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
           busyId={busyId}
           note={note}
           onRewind={rewind}
-          onClose={() => setOpen(false)}
+          onClose={closeDialog}
         />
       )}
     </>
