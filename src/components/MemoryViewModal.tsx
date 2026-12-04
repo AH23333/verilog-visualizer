@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useDialogFocus } from '../lib/useDialogFocus';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useEscapeClose } from '../lib/useEscapeClose';
+import { imeComposing } from '../app/keyboardGuards';
 
 /**
  * 存储器（RAM）内容查看 / 编辑器。
@@ -151,6 +152,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   onChange={(e) => { setDraft(e.target.value); if (err) setErr(''); }}
                   onBlur={() => commit(addr, draft)}
                   onKeyDown={(e) => {
+                    if (imeComposing(e.nativeEvent)) return;
                     if (e.key === 'Enter') commit(addr, draft);
                     if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); setErr(''); }
                   }}

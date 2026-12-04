@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667mr] — 2026-12-03
+
+- **存储器单元格编辑让位输入法**：存储器数值编辑框在 Enter/Escape 上直接提交/退出：输入法组合态按 Esc 取消候选会丢掉正在改的值。先判 imeComposing(e.nativeEvent)，组合态整颗让路。新增 memEditImeR667mr。
+
+---
+
 ## [R667mq] — 2026-12-03
 
 - **沙盒文件树行内改名让位输入法**：文件/文件夹两条行内改名只判 Enter/Escape：中文名用输入法打一半按 Esc 取消候选，会直接退出改名并把半截拼音留在框外。两处都先判 imeComposing(e.nativeEvent)，组合态整颗让路。新增 sandboxRenameImeR667mq。
