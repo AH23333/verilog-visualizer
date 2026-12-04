@@ -114,11 +114,15 @@ export default function SandboxFileTree({
     skipBlurCommitRef.current = false;
     setLocalRename({ key, value });
   };
-  const focusRowAfterRename = (target: RenameTarget): void => {
+  const focusRowAfterRename = (target: RenameTarget, fallbackKey?: string): void => {
     const attr = target.kind === 'file' ? 'data-sbfile-id' : 'data-sbfolder';
     const cls = target.kind === 'file' ? '.sb-file-main' : '.sb-folder-main';
     queueMicrotask(() => {
-      document.querySelector<HTMLElement>(`[${attr}="${CSS.escape(target.key)}"] ${cls}`)?.focus();
+      const primary = document.querySelector<HTMLElement>(`[${attr}="${CSS.escape(target.key)}"] ${cls}`);
+      const fallback = fallbackKey
+        ? document.querySelector<HTMLElement>(`[${attr}="${CSS.escape(fallbackKey)}"] ${cls}`)
+        : null;
+      (primary ?? fallback)?.focus();
     });
   };
   const cancelLocalRename = (target: RenameTarget): void => {
@@ -129,6 +133,11 @@ export default function SandboxFileTree({
   const commitLocalRename = (target: RenameTarget, value: string): void => {
     skipBlurCommitRef.current = true;
     onRenameCommit(target, value);
+    // R667wc：Enter 提交同样卸载输入框——按新名找回行主按钮；改名失败（重名/非法）落回旧行。
+    const newKey = target.kind === 'folder'
+      ? (target.key.includes('/') ? target.key.slice(0, target.key.lastIndexOf('/') + 1) : '') + value.trim()
+      : target.key;
+    focusRowAfterRename({ ...target, key: newKey }, target.key);
     setLocalRename(null);
   };
   const blurLocalRename = (target: RenameTarget, value: string): void => {

@@ -16,7 +16,7 @@ describe('R667vm：行内改名 Esc 真取消且焦点还给行主按钮', () =>
     const s = src();
     expect(s).toContain('skipBlurCommitRef.current = true;');
     expect(s).toContain('focusRowAfterRename(target);');
-    expect(s).toContain("document.querySelector<HTMLElement>(`[${attr}=\"${CSS.escape(target.key)}\"] ${cls}`)?.focus()");
+    expect(s).toContain("const primary = document.querySelector<HTMLElement>(`[${attr}=\"${CSS.escape(target.key)}\"] ${cls}`);");
     expect(s).toContain('data-sbfile-id={f.id}');
   });
 });

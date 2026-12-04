@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wc] — 2026-12-04
+
+- **行内改名 Enter 提交后焦点回行主按钮**：沙盒文件树行内改名：Enter 提交与 Esc 取消都会卸载输入框，c607 只给 Esc 补了还焦，Enter 成功后焦点仍掉 body——键盘用户得从树顶重 Tab。现 `commitLocalRename` 提交后同样 `focusRowAfterRename`：文件按 id 找回；文件夹按「父路径＋新名」找回，改名失败（重名/非法）则回退旧路径行。同步 c607 旧钉，新增 `sandboxRenameEnterFocusR667wc` 1 测；定向文件树/旧钉 5 文件 11 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667wb] — 2026-12-04
 
 - **门级台架补 main 地标与 h1**：`gates.html` 是开发闸门台架，axe 长期报 `landmark-one-main` + `page-has-heading-one`：产品三入口都有地标与标题，只有这颗夹具页没有。现 `GateHarness` 根节点改 `<main aria-label="门级测试台">`，首子级补 `vv-sr-only` 的 h1；活动栏与 `data-activity` 锚点、沙盒挂载点不动。新增 `gatesMainLandmarkR667wb` 1 测；`tsc --noEmit` 全过。
