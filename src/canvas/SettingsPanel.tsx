@@ -139,11 +139,12 @@ function DraftField({ spec, v, busy, commit, label }: {
       aria-label={label}
       style={w}
       value={draft}
-      disabled={busy}
+      readOnly={busy}
+      aria-disabled={busy || undefined}
       min={spec.type === 'number' ? spec.min : undefined}
       max={spec.type === 'number' ? spec.max : undefined}
       onFocus={() => setFocused(true)}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => { if (!busy) setDraft(e.target.value); }}
       onBlur={fire}
       onKeyDown={(e) => {
         if (imeComposing(e.nativeEvent)) return;
@@ -163,15 +164,15 @@ function Control({ spec, v, busy, commit, label }: {
 }) {
   const tid = `set-${spec.key}`;
   if (spec.type === 'boolean') {
-    return <input type="checkbox" data-testid={tid} aria-label={label} checked={v === true} disabled={busy}
-      onChange={(e) => commit(e.target.checked)} style={{ accentColor: 'var(--vscode-button-background, #0e639c)' }} />;
+    return <input type="checkbox" data-testid={tid} aria-label={label} checked={v === true} aria-disabled={busy || undefined}
+      onChange={(e) => { if (!busy) commit(e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy ? 0.6 : 1 }} />;
   }
   if (spec.enumOf) {
     const cur = v === undefined || v === null ? String(spec.def) : String(v);
     return (
-      <select data-testid={tid} aria-label={label} value={cur} disabled={busy}
-        style={{ background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 2px' }}
-        onChange={(e) => commit(spec.type === 'number' ? Number(e.target.value) : e.target.value)}>
+      <select data-testid={tid} aria-label={label} value={cur} aria-disabled={busy || undefined}
+        style={{ background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 2px', opacity: busy ? 0.6 : 1 }}
+        onChange={(e) => { if (!busy) commit(spec.type === 'number' ? Number(e.target.value) : e.target.value); }}>
         {spec.enumOf.map((o) => <option key={String(o)} value={String(o)}>{enumFace(spec.key, String(o))}</option>)}
       </select>
     );
@@ -214,10 +215,10 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
         return (
         <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
           <code><Marked text={s.key} ranges={keyRanges} /></code>
-          <select value={modes[s.kind]} disabled={busy === s.kind}
+          <select value={modes[s.kind]} aria-disabled={busy === s.kind || undefined}
             aria-label={t('{key} 打开方式', { key: s.key })}
-            style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160 }}
-            onChange={(e) => void pick(s.kind, e.target.value as OpenWindowMode)}>
+            style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.kind ? 0.6 : 1 }}
+            onChange={(e) => { if (busy !== s.kind) void pick(s.kind, e.target.value as OpenWindowMode); }}>
             {s.enumOf.map((o) => <option key={o} value={o}>{o}</option>)}
           </select>
         </div>
@@ -286,12 +287,12 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
         <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
           <span><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ opacity: 0.6, marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
           {s.type === 'boolean' ? (
-            <input type="checkbox" data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} checked={cur(s) === true} disabled={busy === s.key}
-              onChange={(e) => void commit(s, e.target.checked)} style={{ accentColor: 'var(--vscode-button-background, #0e639c)' }} />
+            <input type="checkbox" data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} checked={cur(s) === true} aria-disabled={busy === s.key || undefined}
+              onChange={(e) => { if (busy !== s.key) void commit(s, e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy === s.key ? 0.6 : 1 }} />
           ) : s.type === 'enum' ? (
-            <select data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} value={String(cur(s))} disabled={busy === s.key}
-              style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160 }}
-              onChange={(e) => void commit(s, e.target.value)}>
+            <select data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} value={String(cur(s))} aria-disabled={busy === s.key || undefined}
+              style={{ fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.key ? 0.6 : 1 }}
+              onChange={(e) => { if (busy !== s.key) void commit(s, e.target.value); }}>
               {s.enumOf!.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           ) : (
@@ -331,11 +332,12 @@ function EsetDraftField({ spec, value, busy, commit, label }: {
       aria-label={label}
       style={{ width: spec.type === 'number' ? 64 : 220, background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 4px' }}
       value={draft}
-      disabled={busy}
+      readOnly={busy}
+      aria-disabled={busy || undefined}
       min={spec.type === 'number' ? spec.min : undefined}
       max={spec.type === 'number' ? spec.max : undefined}
       onFocus={() => setFocused(true)}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => { if (!busy) setDraft(e.target.value); }}
       onBlur={fire}
       onKeyDown={(e) => {
         if (imeComposing(e.nativeEvent)) return;
@@ -598,9 +600,9 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                             data-testid={`set-reset-${k}`}
                             title={t('恢复默认（{def}）', { def: String(spec.def) })}
                             aria-label={t('恢复默认（{def}）', { def: String(spec.def) })}
-                            disabled={!!busy[k]}
-                            onClick={() => commit(k, spec.def as string | number | boolean)}
-                            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', opacity: 0.75, padding: 0, fontSize: 12 }}>
+                            aria-disabled={!!busy[k] || undefined}
+                            onClick={() => { if (!busy[k]) commit(k, spec.def as string | number | boolean); }}
+                            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: busy[k] ? 'default' : 'pointer', opacity: busy[k] ? 0.4 : 0.75, padding: 0, fontSize: 12 }}>
                             ⤺
                           </button>
                         )}

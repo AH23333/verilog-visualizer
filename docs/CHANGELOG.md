@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R709] — 2026-12-05
+
+- **设置面板忙碌期控件保留焦点**：`SettingsPanel` 的草稿输入、布尔开关、枚举下拉、窗口打开方式、编辑器设置行与「恢复默认」全部由原生 `disabled` 改 `aria-disabled`（文本改 `readOnly`），点击/变更在忙碌期短路，补 `.4`/`.6` 灰态；整块面板不再因写入回包夺焦。新增 `settingsBusyFocusR709` 3 测；与 `editorSettings`/`settingFace`/`settingsDraftEsc`/`settingsInputIme`/`settingsValueOnce`/`esetControlNames`/`settingsControlNames` 共 32 过；`tsc --noEmit` 0。
+
+---
+
 ## [R708] — 2026-12-05
 
 - **画布重编译/单步状态变化不夺焦**：画布「重新编译」在 `compiling` 时用原生 `disabled`，点下即把焦点踢回 `body`；工具条「单步」也在仿真启动瞬间禁用。两钮改 `aria-disabled` + 点击短路，补 `.5`/`.4` 灰态与默认手型。新增 `canvasBusyFocusR708` 2 测；与 `canvasToolbarFitR667w` 共 4 过；`tsc --noEmit` 0。
