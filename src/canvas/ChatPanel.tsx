@@ -548,9 +548,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           />
         </div>
         {configOpen && (
-          <div data-workbench-ai-config="" id="vv-chat-ai-config" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 7, border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 4, background: 'var(--vscode-sideBar-background, #252526)' }}>
+          <div data-workbench-ai-config="" id="vv-chat-ai-config" role="region" aria-label={t('API 配置')} style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 7, border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 4, background: 'var(--vscode-sideBar-background, #252526)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" aria-controls="vv-chat-ai-config" onClick={() => { setConfigOpen(false); requestAnimationFrame(() => composerInputRef.current?.focus()); }}
+              <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" aria-controls="vv-chat-ai-config" aria-label={t('收起 API 配置')} title={t('收起 API 配置')} onClick={() => { setConfigOpen(false); requestAnimationFrame(() => composerInputRef.current?.focus()); }}
                 style={{ flex: 'none', minHeight: 24, padding: '0 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
                 <span className="codicon codicon-settings" style={{ fontSize: 11, marginRight: 3 }} aria-hidden="true" />{t('API 配置')}
               </button>

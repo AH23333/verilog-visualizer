@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R825] — 2026-12-05
+
+- **独立画布 AI 配置面板补地标与动作名**：配置块只有 `data-workbench-ai-config`，读屏拿不到这是一块「API 配置」；面板头的收起钮文本只写「API 配置」，不说点了会收起。容器补 `role="region"`＋`aria-label="API 配置"`，收起钮补 `aria-label/title="收起 API 配置"`。新增 `chatConfigRegionR825` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R824] — 2026-12-05
 
 - **F7 在对话框/模态前让路**：R823 的两颗 F7 监听只看暂停态，弹窗开着时按键仍会推动背后的仿真一拍。两处各补 `closest('[role="dialog"], [aria-modal="true"]')` 早退，与沙盒画布「Esc 只退最上层」同口径。新增 `stepF7ModalGuardR824` 1 测；`tsc --noEmit` 0。
