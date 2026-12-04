@@ -989,6 +989,7 @@ export const EN: Record<string, string> = {
   '有目录深过 {d} 层——快开清单没进那下面（达到深度上限）。': 'Some directories are deeper than {d} levels — quick open did not descend into them (depth limit reached).',
   '有目录条目太多——快开清单里那层只读出前一部分。': 'A directory has too many entries — quick open only read part of that level.',
   '键入命令名…': 'Type a command name…',
+  '搜索文件或命令': 'Search files or commands',
   '没有匹配的项': 'No matching items',
   '快速选择': 'Quick pick',
   '编辑便签': 'Edit note',
