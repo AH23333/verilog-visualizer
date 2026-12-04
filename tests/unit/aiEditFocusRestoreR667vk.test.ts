@@ -15,7 +15,7 @@ describe('R667vk：消息编辑取消后焦点还给编辑钮', () => {
 
   it('收起后等下一帧还焦，无 rAF 宿主退回微任务', () => {
     const s = src();
-    const at = s.indexOf('const cancelEdit = (): void => {');
+    const at = s.indexOf('const refocusEditButton = (): void => {');
     const block = s.slice(at, at + 430);
     expect(at).toBeGreaterThan(0);
     expect(block).toContain('editButtonRef.current?.focus()');

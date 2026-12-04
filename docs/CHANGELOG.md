@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R684] — 2026-12-05
+
+- **消息编辑保存后焦点还给编辑钮**：`saveEdit` 成功时只 `setEditing(false)`，编辑框一卸载焦点掉回 `body`；取消路早有还焦，保存路没有。抽出 `refocusEditButton`（rAF，宿主无 rAF 退回微任务），保存成功与取消共用；R667vk 旧钉改读该助手。新增 `messageEditSaveFocusR684` 2 测；`aiEditFocusRestore`/`aiEditEscIsolation`/`aiPanelPolish` 共 23 过；`tsc --noEmit` 0。
+
+---
+
 ## [R683] — 2026-12-05
 
 - **跨文件改名执行后焦点不落 body**：确认清单的「执行」钮在 `executing`/零勾时挂原生 `disabled`；一按执行就丢焦，执行完「执行」钮又整颗卸载，键盘用户被送回 `body`。改 `aria-disabled`＋`aria-busy` 保留焦点，`onClick` 只在非忙碌且有勾选时执行；`phase==='done'` 后 `requestAnimationFrame` 把焦点交给「关闭」。灰态/手型随 `busy || checkedN===0` 内联。新增 `renameExecuteFocusR683` 3 测；`renameCrossFile` 共 16 过；`tsc --noEmit` 0。

@@ -1123,17 +1123,24 @@ function MessageActions() {
     setDraft(rawText);
     setEditing(true);
   };
-  const saveEdit = (): void => {
-    if (unchanged || !branch) return;
-    if (branch.edit(messageId, draft)) setEditing(false);
-  };
-  // R667vk：Esc/取消收起编辑框后，焦点不能掉回 body——还给「编辑消息」钮（键盘用户原地续操作）。
-  const cancelEdit = (): void => {
-    setEditing(false);
+  const refocusEditButton = (): void => {
     const schedule = typeof requestAnimationFrame === 'function'
       ? requestAnimationFrame
       : (cb: FrameRequestCallback) => queueMicrotask(() => cb(performance.now()));
     schedule(() => editButtonRef.current?.focus());
+  };
+  const saveEdit = (): void => {
+    if (unchanged || !branch) return;
+    if (branch.edit(messageId, draft)) {
+      setEditing(false);
+      // R684：保存成功＝编辑框卸载，焦点不能掉回 body——和取消同一条还焦路。
+      refocusEditButton();
+    }
+  };
+  // R667vk：Esc/取消收起编辑框后，焦点不能掉回 body——还给「编辑消息」钮（键盘用户原地续操作）。
+  const cancelEdit = (): void => {
+    setEditing(false);
+    refocusEditButton();
   };
   return (
     <>
