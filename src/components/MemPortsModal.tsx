@@ -225,10 +225,10 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
             {err || t('端口按这里的配置重建；改位宽或增删口后，原有连线只在该端口仍存在时才接回。')}
           </span>
           <button type="button" data-memports-cancel="" onClick={onClose}
-            style={{ padding: '3px 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
+            style={{ minHeight: 24, padding: '0 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
           <button type="button" data-memports-apply="" onClick={apply}
-            style={{ padding: '3px 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
+            style={{ minHeight: 24, padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
               background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
         </div>
       </div>
