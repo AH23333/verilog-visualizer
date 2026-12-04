@@ -1801,6 +1801,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               const cur = rows.indexOf(document.activeElement as HTMLElement);
               if (cur < 0) return;
               e.preventDefault();
+              e.stopPropagation();
               if (e.key === 'ArrowDown') { rows[Math.min(rows.length - 1, cur + 1)]?.focus(); return; }
               if (cur === 0) popoverRef.current?.querySelector<HTMLElement>('[data-workbench-ai-thread-search-input]')?.focus();
               else rows[cur - 1]?.focus();

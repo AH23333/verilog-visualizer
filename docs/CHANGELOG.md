@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ww] — 2026-12-04
+
+- **会话结果清单方向键不冒到画布**：c625 给会话搜索结果清单补 ↑/↓ 续走时只 `preventDefault`，没断冒泡：结果行是 `button`，事件继续冒到 `SandboxCanvas` 的 document 监听，画布有选中时同一颗 ↓/↑ 还会步进/清空画布选中——在 AI 面板翻搜索结果，画布对象跟着动。结果清单在走行时补 `stopPropagation`，方向键只归清单。新增 `threadResultsArrowsIsolationR667ww` 1 测；c624/c625 旧钉全过；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wv] — 2026-12-04
 
 - **文件树方向键不再冒到画布**：c638 给文件树补方向键走焦点时只 `preventDefault`，没断冒泡：树行拿到 ↓/↑/Home/End 后事件继续冒到 `SandboxCanvas` 的 document 监听，画布有选中时同一颗方向键还会步进/清空选中——键盘用户在树里移动焦点，画布对象跟着动。树根补 `stopPropagation`，方向键只归树。新增 `sandboxTreeArrowsIsolationR667wv` 1 测；c638 旧钉同步加「先断冒泡」序位；文件树 3 测全过；`tsc --noEmit` 全过。
