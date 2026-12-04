@@ -80,7 +80,7 @@ export default function RenameReview() {
 
   const btn: React.CSSProperties = {
     background: 'transparent', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)',
-    borderRadius: 3, padding: '2px 8px', fontSize: 12, cursor: 'pointer',
+    borderRadius: 3, minHeight: 24, padding: '0 8px', fontSize: 12, cursor: 'pointer',
   };
   const primaryBtn: React.CSSProperties = {
     ...btn, background: 'var(--vscode-button-background, #0e639c)',
@@ -104,7 +104,7 @@ export default function RenameReview() {
         </span>
         <button type="button" data-workbench-rename-close aria-label={t('关闭')} aria-disabled={busy || undefined}
           onClick={() => { if (!busy) closeRenameReview(); }}
-          style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: busy ? 'default' : 'pointer', fontSize: 14, opacity: busy ? 0.55 : 1 }}>✕</button>
+          style={{ width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: busy ? 'default' : 'pointer', fontSize: 14, opacity: busy ? 0.55 : 1 }}>✕</button>
       </div>
 
       <div style={{ flex: 1, overflow: 'auto', padding: '4px 0' }}>

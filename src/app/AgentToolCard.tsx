@@ -30,7 +30,7 @@ export interface AgentToolCardProps {
 
 const EXPAND_RENDER_CAP = 200000;
 const controlStyle: CSSProperties = {
-  flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 7px',
+  flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '0 7px', minHeight: 24,
   fontSize: 11, fontFamily: 'inherit', background: 'transparent', color: 'var(--ide-chrome-fg)',
   border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer',
 };
