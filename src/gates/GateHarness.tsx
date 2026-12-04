@@ -30,11 +30,11 @@ export default function GateHarness() {
   return (
     <div style={{ display: 'flex', width: '100%', height: '100%' }}>
       <div data-gate-activitybar style={barStyle}>
-        <button data-activity="files" style={btnStyle} onClick={() => setPanel('files')}>{t('文件')}</button>
-        <button data-activity="modules" style={btnStyle} onClick={() => setPanel('modules')}>{t('部件')}</button>
-        <button data-activity="hierarchy" style={btnStyle} onClick={() => setPanel('hierarchy')}>{t('层次')}</button>
-        <button data-activity="sandbox" style={btnStyle} onClick={() => { /* 外壳恒在沙盒 */ }}>{t('沙盒')}</button>
-        <button data-activity="主题" style={btnStyle}
+        <button type="button" data-activity="files" style={btnStyle} onClick={() => setPanel('files')}>{t('文件')}</button>
+        <button type="button" data-activity="modules" style={btnStyle} onClick={() => setPanel('modules')}>{t('部件')}</button>
+        <button type="button" data-activity="hierarchy" style={btnStyle} onClick={() => setPanel('hierarchy')}>{t('层次')}</button>
+        <button type="button" data-activity="sandbox" style={btnStyle} onClick={() => { /* 外壳恒在沙盒 */ }}>{t('沙盒')}</button>
+        <button type="button" data-activity="主题" style={btnStyle}
           title={t('主题')} onClick={() => document.body.classList.toggle('vscode-dark')}>{t('主题')}</button>
       </div>
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>

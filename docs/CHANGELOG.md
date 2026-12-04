@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rp] — 2026-12-03
+
+- **门电路台架按钮不默认 submit**：表单语义缺陷：开发台架 GateHarness 的 5 颗 button 全未写 type，默认 submit。补 type=button，台架交互不变。新增 gateHarnessButtonTypeR667rp.test.ts：AST 核对 5/5。按钮 type 面至此全仓清零（c478 扫描 0 缺）。
+
+---
+
 ## [R667ro] — 2026-12-03
 
 - **右键菜单按钮不默认 submit**：表单语义缺陷：ContextMenu 唯一一颗 button 未写 type，默认 submit。补 type=button，菜单项点击与定位不变。新增 contextMenuButtonTypeR667ro.test.ts：AST 核对 1/1。
