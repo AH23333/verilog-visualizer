@@ -392,6 +392,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div
+      role="region"
+      aria-label={t('AI 助手')}
+      aria-busy={busy}
       onPointerDownCapture={() => claimApprovalSurface('chatpanel')}
       onFocusCapture={() => claimApprovalSurface('chatpanel')}
       style={{
