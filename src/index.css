@@ -179,6 +179,16 @@ button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
+/* R716：`aria-disabled` 接管原生 disabled 的灰态——焦点保留改造后，禁用感不能只靠各组件内联
+   补丁；统一给按钮/输入/下拉/文本域一层灰。⛔ pointer-events:none（那会把焦点与可读名一起
+   关掉，违背保留焦点的初衷）；点击/变更的短路由各控件自己的闸负责。 */
+button[aria-disabled='true'],
+input[aria-disabled='true'],
+select[aria-disabled='true'],
+textarea[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
