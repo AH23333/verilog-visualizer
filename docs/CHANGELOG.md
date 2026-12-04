@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pi] — 2026-12-03
+
+- **设置关闭焦点归还齿轮**：从标题栏「管理」菜单进设置时，menu item 随下拉卸载，SettingsWorkbench 挂载时 capture 的 previous 关闭时 isConnected=false，cleanup 不做事，焦点掉到 body（真窗 Escape 后 active=BODY）＝键盘用户回不到触发点。断开时退回 [data-workbench-open-gear]。新增 settingsReturnFocusR667pi。
+
+---
+
 ## [R667ph] — 2026-12-03
 
 - **首页嵌套 main 地标治理**：R667mh 给首页根补了 role=main，但首页只住在 IdeShell 的编辑器区里（真窗 DOM：编辑器 main 包着首页 main）＝同页两个 main 地标，屏幕阅读器的「跳到主内容」出现歧义，也违反 ARIA 单主地标。首页改 role=region 保留「首页」可访问名；编辑器仍是唯一 main。更新 homeMainLandmarkR667mh 断言，新增 homeNestedMainR667ph。

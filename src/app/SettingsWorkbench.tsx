@@ -121,7 +121,10 @@ export default function SettingsWorkbench({ children, onClose }: {
       disposed = true;
       observer.disconnect();
       root.removeEventListener('keydown', onTab);
+      // R667pi：从标题栏「管理」菜单进来时，menu item 随菜单卸载＝previous 断开，
+      // 旧形 cleanup 什么也不做，焦点掉到 <body>（键盘用户回不到齿轮）。断开时退回齿轮钮。
       if (previous?.isConnected) previous.focus();
+      else document.querySelector<HTMLElement>('[data-workbench-open-gear]')?.focus();
     };
   }, []);
 
