@@ -1564,7 +1564,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
     openPanel('rename', trigger);
   };
   const submitRename = async () => {
-    if (!activeMeta || renaming) return;
+    if (!activeMeta || renaming || !draft.trim()) return;
     setRenaming(true);
     try {
       if (await onRename(activeMeta.id, draft)) closePanel();
@@ -1861,7 +1861,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
             <button type="button" data-workbench-ai-thread-rename-cancel="" disabled={renaming} onClick={() => closePanel()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
-            <button type="submit" data-workbench-ai-thread-rename-save="" disabled={renaming || !draft.trim()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)' }}>{t('保存')}</button>
+            <button type="submit" data-workbench-ai-thread-rename-save="" aria-disabled={renaming || !draft.trim() || undefined} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: renaming || !draft.trim() ? 0.55 : 1, cursor: renaming || !draft.trim() ? 'default' : 'pointer' }}>{t('保存')}</button>
           </div>
         </form>
       )}
