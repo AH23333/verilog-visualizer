@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ly] — 2026-12-03
+
+- **标题栏菜单补管辖域**：标题栏文件/编辑等根钮有 aria-haspopup 与 aria-expanded，但没有 aria-controls；下拉菜单容器的 data 钩子只给台架用，不给可访问性树。根钮展开时指向按根 id 派生的菜单 id，下拉同步补 id。新增 titleBarMenuControlsR667ly。
+
+---
+
 ## [R667lx] — 2026-12-03
 
 - **审查卡展开补管辖域**：差异审查卡的「展开明细」只有 aria-expanded，没有 aria-controls；每个差异块补稳定 id，展开钮在展开时指向全部差异块，屏幕阅读器能直接建立按钮与所展开内容的对应。新增 diffReviewControlsR667lx。

@@ -263,6 +263,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
                                        // 换 en 壳必失效——同 R582 那颗「发送」钮的形状。纯钩子，⛔ 动文案/助记。
         ref={(el) => { titleRefs.current[id] = el; }}
         aria-haspopup="menu" aria-expanded={open === id}
+        aria-controls={open === id ? `vv-tb-menu-${id}` : undefined}
         onPointerDown={rememberReturnFocus}
         onMouseEnter={() => { if (open && open !== id) setOpen(id); }}   // R667e：开着单扫过邻根＝换单（VS Code 同款）
         onClick={(e) => { e.stopPropagation(); rememberReturnFocus(); setOpen(open === id ? null : id); }}
@@ -270,7 +271,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
         {title}
       </button>
       {open === id && (
-        <div className="tb-dropdown" data-titlebar-menu={id} ref={dropRef} role="menu" aria-label={title} onKeyDown={onMenuKeys}>
+        <div className="tb-dropdown" data-titlebar-menu={id} id={`vv-tb-menu-${id}`} ref={dropRef} role="menu" aria-label={title} onKeyDown={onMenuKeys}>
           {entries.map((entry, i) => entry.separator
             ? <div className="tb-sep" key={`sep${i}`} role="separator" />
             : (
