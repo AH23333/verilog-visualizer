@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDialogFocus } from '../lib/useDialogFocus';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useEscapeClose } from '../lib/useEscapeClose';
@@ -44,6 +44,14 @@ export function MemoryViewModal({ cell, onClose }: Props) {
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
+  // R667vo：Esc 收编辑曾只 setEditing(null)，卸载触发的 blur 仍把草稿提交（取消反成写入）；
+  // 且焦点掉回 body。skipBlurCommitRef 吃掉收尾 blur，Esc 后把焦点还给本行「编辑」钮。
+  const skipBlurCommitRef = useRef(false);
+  const cancelEdit = (addr: number): void => {
+    skipBlurCommitRef.current = true;
+    setEditing(null); setDraft(''); setErr('');
+    queueMicrotask(() => document.querySelector<HTMLElement>(`[data-mem-edit="${addr}"]`)?.focus());
+  };
 
   // Escape 关闭（走 onClose —— 关闭时 SandboxCanvas 会 commit，生成 memdataInit 快照）。
   // 编辑中那颗 Esc 由输入框自己吃掉（stopPropagation），不会冒到这里的 window 监听。
@@ -70,12 +78,12 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       const n = BigInt(s);
       if (n >= (1n << BigInt(bits))) {
         setErr(t('请输入 0–{max} 的十进制、{bits} 位二进制或 x', { max: String((1n << BigInt(bits)) - 1n), bits }));
-        return;
+        return false;
       }
       bin = n.toString(2).padStart(bits, '0');
     } else {
       setErr(t('请输入 0–{max} 的十进制、{bits} 位二进制或 x', { max: String((1n << BigInt(bits)) - 1n), bits }));
-      return;
+      return false;
     }
     if (mem) {
       try {
@@ -88,6 +96,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
     }
     setRows(prev => { const n = [...prev]; n[addr] = bin; return n; });
     setEditing(null); setDraft(''); setErr('');
+    return true;
   };
 
   /** 批量填充全部字（运行中立即生效 + rows 同步）；展示帽 256 之外的字一并填——
@@ -152,16 +161,16 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   aria-invalid={err ? 'true' : undefined}
                   aria-describedby={err ? 'vv-mem-edit-error' : undefined}
                   onChange={(e) => { setDraft(e.target.value); if (err) setErr(''); }}
-                  onBlur={() => commit(addr, draft)}
+                  onBlur={() => { if (skipBlurCommitRef.current) { skipBlurCommitRef.current = false; return; } commit(addr, draft); }}
                   onKeyDown={(e) => {
                     if (imeComposing(e.nativeEvent)) return;
-                    if (e.key === 'Enter') commit(addr, draft);
-                    if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); setErr(''); }
+                    if (e.key === 'Enter') { if (commit(addr, draft)) skipBlurCommitRef.current = true; }
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelEdit(addr); }
                   }}
                   style={{ width: 90, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />
               ) : (
-                <button type="button" data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
+                <button type="button" data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { skipBlurCommitRef.current = false; setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
                   style={{ padding: '1px 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                     border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3,
                     background: 'transparent', color: 'var(--text, #333)' }}>

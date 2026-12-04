@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vo] — 2026-12-04
+
+- **存储器单元 Esc 真取消并还焦**：存储器弹窗单元格编辑按 Esc 只 `setEditing(null)`：输入框卸载触发的 blur 仍把草稿写进内存，取消反成提交；焦点也掉回 body。现 `commit` 返回成败，Esc 走 `cancelEdit(addr)`：挂 `skipBlurCommitRef` 吃掉收尾 blur，微任务后按 `data-mem-edit` 找回本行「编辑」钮还焦；Enter 仅在提交成功时挂跳过旗（校验失败仍留编辑态，不误吞后续失焦）。同步输入法旧钉，新增 `memEditEscFocusR667vo` 2 测；定向存储器 7 文件 13 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vn] — 2026-12-04
 
 - **便签提交后焦点回到画布区域**：画布便签编辑框按 Esc/Ctrl+S 提交后整颗卸载，焦点掉回 body——键盘用户回不到画布，后续快捷键全落空。现提交分两路：失焦仍走 `commitNote`（不抢用户新落点），Esc/Ctrl+S 走 `commitNoteAndStay()`：提交后在微任务把焦点还给 `paneRootRef`。画布根 region 补 `tabIndex={-1}` 使其可编程聚焦，读屏仍按 region 播报。新增 `noteCommitFocusR667vn` 2 测；同步区域名旧钉；定向便签/画布 5 文件 7 测、`tsc --noEmit` 全过。
