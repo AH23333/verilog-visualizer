@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lv] — 2026-12-03
+
+- **快速输入无 prompt 时的可访问名**：快速输入框只有 prompt 存在时才渲染 label；命令面板类请求常只带标题/占位符，输入框于是没有可访问名。补 aria-label 兜底：有 prompt 时交给 label，否则用标题、占位符、通用「输入」依次兜底。新增 quickInputNameR667lv。
+
+---
+
 ## [R667lu] — 2026-12-03
 
 - **节头与快照开合补管辖域**：资源树节头折叠钮与快照入口都只有 aria-expanded，没有 aria-controls。节头展开时指向本节树体 id（按 sectionId 派生，资源/源码/文档三节共形），快照入口在对话框开着时指向对话框 id。新增 sectionSnapshotControlsR667lu。

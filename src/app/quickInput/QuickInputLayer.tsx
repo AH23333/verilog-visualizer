@@ -95,6 +95,7 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
             ref={inputRef}
             value={value}
             placeholder={o.placeHolder}
+            aria-label={o.prompt ? undefined : (o.title || o.placeHolder || t('输入'))}
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={error ? 'qi-error' : undefined}
             style={{ ...inputStyle, borderColor: error ? 'var(--danger)' : 'var(--input-border)' }}
