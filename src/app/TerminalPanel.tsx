@@ -595,7 +595,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
         </div>
       )}
       {tabs.length === 0 && phase === 'ready' && (
-        <div className="vv-term-gate" data-workbench-terminal-empty>
+        <div className="vv-term-gate" data-workbench-terminal-empty role="status" aria-live="polite">
           <p>{t('没有会话了——点 ＋ 新建一颗。')}</p>
         </div>
       )}
