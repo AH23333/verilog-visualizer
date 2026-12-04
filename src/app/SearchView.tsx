@@ -424,7 +424,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
               <div key={g.file} className="ide-search-file" role="group" aria-label={g.file} data-workbench-search-file={g.file}>
                 <div className="ide-search-file-head">
                   <button type="button" className="ide-search-file-fold" data-workbench-search-fold
-                    aria-expanded={!fileCollapsed} aria-label={fileCollapsed ? t('展开 {file}', { file: g.file }) : t('折叠 {file}', { file: g.file })}
+                    aria-expanded={!fileCollapsed} aria-controls={fileCollapsed ? undefined : `ide-search-file-hits-${encodeURIComponent(g.file)}`} aria-label={fileCollapsed ? t('展开 {file}', { file: g.file }) : t('折叠 {file}', { file: g.file })}
                     onClick={() => toggleFile(g.file)}>
                     <span className={'codicon ' + (fileCollapsed ? 'codicon-chevron-right' : 'codicon-chevron-down')} aria-hidden="true" />
                   </button>
@@ -432,7 +432,9 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                   <span className="ide-search-file-name" title={g.file}>{searchFileFace(g.file)}</span>
                   <span className="ide-search-file-count">{t('{n} 处 · {m} 行', { n: g.hits.length, m: g.lineCount })}</span>
                 </div>
-                {!fileCollapsed && g.hits.map((h, i) => {
+                {!fileCollapsed && (
+                  <div id={`ide-search-file-hits-${encodeURIComponent(g.file)}`}>
+                  {g.hits.map((h, i) => {
                   const flat = visibleHits.find((v) => v.file === g.file && v.h === h);
                   const optIndex = flat ? flat.i : -1;
                   return (
@@ -462,6 +464,8 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                   </div>
                   );
                 })}
+                  </div>
+                )}
               </div>
             );
           })}

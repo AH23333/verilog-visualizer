@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lq] — 2026-12-03
+
+- **搜索文件折叠补管辖域**：搜索结果每个文件的折叠钮只有 aria-expanded，没有 aria-controls；命中行直接挂在 group 下，读屏不知道折叠钮管的是哪块。命中行补容器 id（路径 encodeURIComponent），折叠钮展开时指向它、折叠时不指。新增 searchFileFoldControlsR667lq。
+
+---
+
 ## [R667lp] — 2026-12-03
 
 - **搜索替换开合补管辖域**：搜索框的替换 chevron 只有 aria-expanded，开出的替换行无 id、钮无 aria-controls。替换行补 id，chevron 开时指向它。新增 searchReplaceControlsR667lp。
