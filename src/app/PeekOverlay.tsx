@@ -9,6 +9,7 @@
  */
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
 import {
   getPeek, subscribePeek, closePeek, selectPeek, selectPeekDelta, jumpSelectedPeek,
   type PeekResult,
@@ -34,6 +35,7 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const listId = `peek-list-${useId().replace(/:/g, '')}`;
+  const escId = useId();
   const open = s.phase === 'open' && s.originId === panelId;
 
   // 焦点交给 listbox：读屏的 aria-activedescendant 只有在 listbox 自己持焦时才播报；
@@ -51,7 +53,11 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
   // 键盘：capture 相抢先 Monaco（⛔ 浮层开着时箭头还驱动编辑器光标）。
   useEffect(() => {
     if (!open) return;
+    // R667vc：Peek 也进全场 Esc 台账——旧形 capture 相无条件吞 ↑↓/Enter/Esc：命令面板或
+    // 快速输入后开时，箭头仍在偷改 Peek 选中行、Enter 还会跳转源码，Esc 先把 Peek 关掉。
+    claimEsc(escId);
     const onKey = (e: KeyboardEvent) => {
+      if (!escBelongsTo(escId)) return;
       if (e.key === 'Escape') { closePeek(); }
       else if (e.key === 'ArrowDown') { selectPeekDelta(1); }
       else if (e.key === 'ArrowUp') { selectPeekDelta(-1); }
@@ -61,8 +67,11 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
       e.stopPropagation();
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [open]);
+    return () => {
+      releaseEsc(escId);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [open, escId]);
 
   // 键盘切选时把选中行滚进视野（⛔ 鼠标滚走后选中行在视区外）。s.selected 进 deps＝每枪都校。
   useEffect(() => {

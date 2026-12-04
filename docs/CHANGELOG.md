@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vc] — 2026-12-04
+
+- **Peek 浮层的全局键盘接入 Esc 台账**：Peek 浮层的键盘处理器挂在 window **capture** 相，开层即无条件吞 ↑/↓/Enter/Esc：命令面板或快速输入后开时，箭头仍在偷改 Peek 选中行，`Enter` 还会直接把源码跳走，Esc 先关 Peek 并 `stopPropagation` 让上层收不到。现以 `escId` 报到，`escBelongsTo` 不在最顶时整颗键都不碰；关层销账。新增 `peekEscLedgerR667vc`；定向 Peek/跳转 5 文件 40 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vb] — 2026-12-04
 
 - **跨文件改名确认清单的 Esc 接入台账**：跨文件改名确认清单（`role=dialog aria-modal=false`）的 Esc 监听只判键：命令面板等后开浮层在上时，一颗 Esc 会先关掉清单，事件继续冒泡又把上层一起收掉。现以 `escId` 报到，`escBelongsTo` 只放行最顶者，命中时 `preventDefault`＋`stopPropagation` 确定消费；`executing` 期不报到（旧语义保留），关窗/转态销账。新增 `renameReviewEscLedgerR667vb`；定向改名确认/跨文件改名 7 文件 21 测、`tsc --noEmit` 全过。
