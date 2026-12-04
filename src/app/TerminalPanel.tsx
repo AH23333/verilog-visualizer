@@ -153,6 +153,8 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.open(el);
+      // xterm 自带的输入 textarea 可访问名是硬编码英文 “Terminal input”；中文界面下读屏会中英混读。
+      term.textarea?.setAttribute('aria-label', t('终端输入'));
       fitRef.current = fit;
       termRef.current = term;
       // ③ Ctrl+C＝interrupt（缺陷一：\x03 字节进 ConPTY 输入管不产生 CTRL_C_EVENT——钉死的死路
