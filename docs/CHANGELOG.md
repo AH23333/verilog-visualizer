@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R794] — 2026-12-05
+
+- **状态机转移表单元格控件统一 24px 高**：`cellInput`（条件/输出串）、`StateSelect`（源/目标状态）、顶部四颗元数据数字输入原来都只有 `padding: 1px`＋11px 字（约 17px），行高靠外层 padding 撑着，点在字缝里会落空。四类控件统一补 `minHeight: 24`＋`boxSizing: border-box`，整张表点哪儿都在控件里。新增 `fsmCellControls24R794` 3 测；FSM／modal 名册 10 册 13 过；`tsc --noEmit` 0。
+
+---
+
 ## [R793] — 2026-12-05
 
 - **独立页「‹ 首页」角标补 24px 点击地板**：`HomeLink` 是 fixed 角标，`padding: 3px 10px`＋12px 字只有 22 高。补 `minHeight: 24`、`boxSizing: border-box`，并改 `inline-flex` 让文字垂直居中；壳内本就不渲染，桌面独立页照旧一颗角标。新增 `homeLink24R793` 1 测；home 名册 22 册 44 过；`tsc --noEmit` 0。

@@ -45,7 +45,7 @@ function fitBin(raw: string, width: number): string {
 }
 
 const cellInput = (width: number) => ({
-  width: 8 + 12 * Math.max(1, width), padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
+  width: 8 + 12 * Math.max(1, width), minHeight: 24, boxSizing: 'border-box' as const, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
   fontFamily: 'ui-monospace, monospace', border: '1px solid var(--border, #ccc)', borderRadius: 3,
   background: 'var(--surface, #fff)', color: 'var(--text, #222)',
 });
@@ -55,7 +55,7 @@ function StateSelect({ dataKey, value, states, onChange, ariaLabel }: {
 }) {
   return (
     <select data-fsm-state={dataKey} aria-label={ariaLabel} value={String(value)} onChange={(e) => onChange(Number(e.target.value))}
-      style={{ width: 76, padding: '1px 2px', fontSize: 'var(--fs-xs, 11px)',
+      style={{ width: 76, minHeight: 24, boxSizing: 'border-box', padding: '1px 2px', fontSize: 'var(--fs-xs, 11px)',
         border: '1px solid var(--border, #ccc)', borderRadius: 3,
         background: 'var(--surface, #fff)', color: 'var(--text, #222)' }}>
       {Array.from({ length: states }, (_, s) => <option key={s} value={String(s)}>{s}</option>)}
@@ -151,7 +151,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
     <input data-fsm-meta={key} aria-label={aria} value={value}
       onChange={(e) => set(num(e.target.value))}
       min={min} max={max}
-      style={{ width: 52, padding: '1px 4px', fontSize: 'var(--fs-xs, 11px)', fontFamily: 'ui-monospace, monospace',
+      style={{ width: 52, minHeight: 24, boxSizing: 'border-box', padding: '1px 4px', fontSize: 'var(--fs-xs, 11px)', fontFamily: 'ui-monospace, monospace',
         border: '1px solid var(--border, #ccc)', borderRadius: 3, background: 'var(--surface, #fff)', color: 'var(--text, #222)' }} />
   );
 
