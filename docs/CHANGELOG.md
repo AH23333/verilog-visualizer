@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wi] — 2026-12-04
+
+- **编译画布工具栏补组名**：编译模式画布顶栏同样是一排裸按钮（重编译/工具/导出…），读屏没有组上下文。根补 `role="group"`＋`aria-label="画布"`（复用既有词条）；`data-canvas-toolbar` 锚、导出 portal 菜单与按钮顺序不动。新增 `canvasToolbarGroupR667wi` 1 测；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wh] — 2026-12-04
 
 - **沙盒侧栏补 complementary 地标与名**：沙盒侧栏展开态只是裸 `div`：读屏不能按地标跳到文件树/部件库，也不知道这块叫什么。根补 `role="complementary"`＋`aria-label`＝当前面板名（文件/部件/层次/沙盒，复用既有标题表）；收起态那条 36px 展开钮不动。新增 `sandboxSidebarLandmarkR667wh` 1 测；定向侧栏/工具栏 2 文件 2 测、`tsc --noEmit` 全过。

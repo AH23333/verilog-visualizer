@@ -113,6 +113,8 @@ export default function CanvasToolbar({
         boxShadow: '0 2px 8px var(--vscode-widget-shadow, rgba(0,0,0,0.18))',
       }}
       data-canvas-toolbar=""
+      role="group"
+      aria-label={t('画布')}
     >
       {/* R164：桌面壳里画布是自取源的（?src= 那份 .v），改完源码只能由画布重新读一遍——
           ⛔ 让用户"刷新窗口/重开应用"（那是把程序的活推给用户做），就地给一颗按钮。 */}
