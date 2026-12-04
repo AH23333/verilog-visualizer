@@ -425,7 +425,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </select>
-        <button aria-label={t('关闭')} onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        <button type="button" aria-label={t('关闭')} onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       <div data-chat-transient-note role="note" style={{ flex: 'none', padding: '4px 10px', fontSize: 11, lineHeight: 1.4, color: 'var(--vscode-descriptionForeground, #aaa)', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-textBlockQuote-background, var(--vscode-sideBar-background, #252526))' }}>
         {t('临时会话：关闭后清空；需要保存历史与完整工具审阅，请使用工作台 AI 面板。')}
@@ -505,12 +505,12 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
               border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4,
             }}
           />
-          <button onClick={() => void send()} disabled={busy || !agentStop.controller.canSend()} style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)' }}>
+          <button type="button" onClick={() => void send()} disabled={busy || !agentStop.controller.canSend()} style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)' }}>
             {t('发送')}
           </button>
           {/* F21：停止钮——按当前轮次的 sessionId 请求宿主终止进程。 */}
           {busy && (
-            <button
+            <button type="button"
               onClick={() => void stopRun()}
               disabled={agentStop.state.phase === 'confirming'}
               title={t('停止')}

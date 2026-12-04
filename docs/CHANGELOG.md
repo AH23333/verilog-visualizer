@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rc] — 2026-12-03
+
+- **画布聊天面板按钮不默认 submit**：表单语义缺陷：ChatPanel 7 颗 button 有 3 颗未写 type（配置/发送/停止等），默认 submit。补 type=button，聊天输入与流式状态不变。新增 chatPanelButtonTypeR667rc.test.ts：AST 核对 7/7。
+
+---
+
 ## [R667rb] — 2026-12-03
 
 - **DFF 端口弹窗按钮不默认 submit**：表单语义缺陷：DffPortsModal 3 颗 button（取消、确定、端口选项动作）全未写 type，默认 submit。统一补 type=button，端口勾选与使能校验不变。新增 dffPortsButtonTypeR667rb.test.ts：AST 核对 3/3。
