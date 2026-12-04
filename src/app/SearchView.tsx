@@ -334,12 +334,12 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         <p className="ide-search-note" data-workbench-search-hint>{t('输入关键词后回车，在工程里搜。')}</p>
       )}
       {session.busy && (
-        <p className="ide-search-note" role="status" aria-live="polite">
-          {t('搜索中…')}
+        <div className="ide-search-note" style={{ display: 'flex', alignItems: 'center' }}>
+          <span role="status" aria-live="polite">{t('搜索中…')}</span>
           <button type="button" data-workbench-search-abandon className="ide-search-toggle" style={{ marginLeft: 8 }}
             title={t('放弃这次搜索（宿主那枪跑完后结果丢弃，不上屏）')} aria-label={t('放弃搜索')}
             onClick={abandon}>{t('放弃')}</button>
-        </p>
+        </div>
       )}
       {session.error && (
         <p className="ide-op-error" data-workbench-search-error role="alert">{t('搜索没能跑起来：{msg}', { msg: session.error })}</p>

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ny] — 2026-12-03
+
+- **搜索进行中的回执与放弃钮分家**：搜索中那条 role=status aria-live 的段落把「放弃」按钮一起包住：活区里塞交互件，读屏会把按钮当状态文本念。状态只留「搜索中…」，放弃钮改为同级 button，布局用 flex 保持原样。新增 searchBusyLiveR667ny。
+
+---
+
 ## [R667nx] — 2026-12-03
 
 - **AI 配置两条后端分支各用各的 id**：API 配置区原生后端与 aider 后端两个互斥分支共用 id=vv-ai-config，按钮 aria-controls 也只能指一个名字。两分支改 vv-ai-config-native / vv-ai-config-aider，按钮按当前后端指路；重复 id 扫描清零。aiConfigControlsR667lr 期望更新。
