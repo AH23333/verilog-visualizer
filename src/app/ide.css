@@ -1102,6 +1102,28 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .ide-settings-toc-item-active .codicon { color: var(--ide-chrome-fg); }
 .ide-settings-toc-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-settings-pane { display: flex; min-width: 0; min-height: 0; position: relative; }
+.ide-settings-pane [data-workbench-settings-cats] { flex: none; width: 132px; overflow-y: auto; }
+.ide-settings-pane [data-workbench-settings-cats] > button { width: 100%; }
+.ide-settings-pane .ide-settings-content { flex: 1; min-width: 0; }
+/* R844：窄宽（320 档）里左栏 132px 分类占掉近一半，右列只剩 154px——控件溢出壳外且不可横滚。
+   窄宽把分类栏折成顶部横条，内容独占整宽；宽屏两栏形不变。 */
+@media (max-width: 460px) {
+  .ide-settings-pane .ide-settings-body { flex-wrap: wrap; }
+  .ide-settings-pane [data-workbench-settings-cats] {
+    flex: 1 1 100%;
+    width: auto;
+    height: 34px;
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid var(--vscode-panel-border, #333);
+    padding: 4px 0;
+  }
+  .ide-settings-pane [data-workbench-settings-cats] > button { width: auto; flex: 0 0 auto; padding: 0 8px; }
+  .ide-settings-pane .ide-settings-content { flex: 1 1 100%; }
+}
 .ide-settings-pane [data-testid='settings-panel'] {
   position: static !important;
   top: auto !important;

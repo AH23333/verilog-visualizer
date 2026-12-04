@@ -217,8 +217,8 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
       {hits.map(({ row, keyRanges }) => {
         const s = row.spec;
         return (
-        <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
-          <code><Marked text={s.key} ranges={keyRanges} /></code>
+        <div key={s.key} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
+          <code style={{ minWidth: 0, overflowWrap: 'anywhere' }}><Marked text={s.key} ranges={keyRanges} /></code>
           <select value={modes[s.kind]} aria-disabled={busy === s.kind || undefined}
             aria-label={t('{key} 打开方式', { key: s.key })}
             style={{ height: 24, fontSize: 'var(--vscode-font-size, 13px)', padding: '2px 4px', maxWidth: 160, opacity: busy === s.kind ? 0.6 : 1 }}
@@ -288,8 +288,8 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
       {hits.map(({ row, keyRanges, descRanges }) => {
         const s = row.spec;
         return (
-        <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
-          <span><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ color: 'var(--text-secondary)', marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
+        <div key={s.key} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ color: 'var(--text-secondary)', marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
           {s.type === 'boolean' ? (
             <input type="checkbox" data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} checked={cur(s) === true} aria-disabled={busy === s.key || undefined}
               onChange={(e) => { if (busy !== s.key) void commit(s, e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy === s.key ? 0.6 : 1 }} />
@@ -522,15 +522,15 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
       )}
       {/* R466（用户验收⑥）：VS Code Settings 的左栏分类＋右列行面两栏形——左栏名册见 sideGroups
           （锚＝data-workbench-settings-cat，⛔ data-testid 新增——TID_PIN 只收活闸引用的颗）。 */}
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', fontSize: 12, lineHeight: 1.55 }}>
+      <div className="ide-settings-body" style={{ flex: 1, minHeight: 0, display: 'flex', fontSize: 12, lineHeight: 1.55 }}>
         {cfg && (
           <nav data-workbench-settings-cats aria-label={t('设置分类')}
-            style={{ flex: 'none', width: 132, overflowY: 'auto', borderRight: '1px solid var(--vscode-panel-border, #333)', padding: '6px 0', background: 'var(--vscode-sideBar-background, rgba(128,128,128,0.06))' }}>
+            style={{ borderRight: '1px solid var(--vscode-panel-border, #333)', padding: '6px 0', background: 'var(--vscode-sideBar-background, rgba(128,128,128,0.06))' }}>
             {sideGroups.map((g) => (
               <button key={g.id} type="button" data-workbench-settings-cat={g.id}
                 onClick={() => setFocus(g.id)}
                 aria-pressed={focus === g.id}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%', minHeight: 24, border: 'none', cursor: 'pointer', textAlign: 'left', padding: '0 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, minHeight: 24, border: 'none', cursor: 'pointer', textAlign: 'left', padding: '0 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
                 {g.count !== undefined && (
                   <span style={{ color: focus === g.id ? 'inherit' : 'var(--text-secondary)', fontSize: 11, flex: 'none' }}>{g.count}</span>
@@ -539,7 +539,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             ))}
           </nav>
         )}
-        <div style={{ flex: 1, minWidth: 0, overflow: 'auto' }}>
+        <div className="ide-settings-content" style={{ overflow: 'auto' }}>
         {/* F12／U11：第九族＝**同一颗主人组件**（IdeShell 递进来的 `<KeybindingsView/>`）长在活的那副
             导航的右栏里；行面（当前值／两族独立节／姿态三段）整段让位＝点谁看谁，VS Code 同行为。 */}
         {/* 高度给**定值**而⛔ minHeight：minHeight:100% 会被 89 行的内容顶到 2766px，滚动落到壳的外栏上
@@ -585,16 +585,16 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                   <div style={modified ? { boxShadow: 'inset 2px 0 0 var(--vscode-settings-modifiedItemIndicator, #0e639c)', paddingLeft: 6 } : undefined}
                     title={modified ? t('这颗改过默认值——⤺ 可恢复') : undefined}
                     data-testid={modified ? `set-modified-${k}` : undefined}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                       {/* U9（体验走查卷五）：人话描述升主标题、英文 key 降副题（中文用户正着读）；
                           set-desc testid 随 desc 行搬位（锚名不动——settingsSearch/r195 消费照旧）。 */}
-                      <div style={{ minWidth: 0 }}>
+                      <div style={{ flex: '1 1 160px', minWidth: 0, overflowWrap: 'anywhere' }}>
                         {desc !== '' && (
                           <div data-testid={`set-desc-${k}`}><Marked text={desc} ranges={descRanges} /></div>
                         )}
                         <div style={{ color: 'var(--text-secondary)', fontSize: '0.92em', marginTop: 2 }}><code><Marked text={k} ranges={keyRanges} /></code></div>
                       </div>
-                      <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginLeft: 'auto' }}>
                         {spec.type === 'boolean' && <span>{val(v)}</span>}
                         <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} label={desc || k}
                           invalid={!!rs} describedBy={rs ? `set-err-${k}` : undefined} />

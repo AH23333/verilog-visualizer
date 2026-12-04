@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-############ [R843] 被拒的设置控件报 invalid 并挂上理由
+## [R844] 设置面在 320px 窄宽不再横向裁切
+- `src/canvas/SettingsPanel.tsx`：320 窗口里左栏分类固定 132px，右列只剩 154px；行内长键名与 220px 输入把控件推到壳外，而 pane 的 `scrollWidth` 又等于 `clientWidth`，既看不见也滚不到。现窗口/编辑器/当前值三排都 `flexWrap: 'wrap'`，左题 `overflowWrap: 'anywhere'`，右侧控件 `marginLeft: 'auto'`，放不下时整行换行；分类栏与内容各给稳定 class。
+- `src/app/ide.css`：`<=460px` 把分类栏折成顶部 34px 横条（`overflow-x: auto`，按钮 `width: auto; flex: 0 0 auto`），内容独占整宽；宽屏仍是 132px 左栏 + 内容两栏。分类按钮的 `width: 100%` 从内联挪到基础 CSS，窄宽才有让位余地。
+- 真窗探针：320×720 壳宽 288、内容 286/286 无横向溢出（修前子元素右边界到 397，pane 不可横滚）；分类栏 `scrollWidth 541 / clientWidth 285` 可横滚。1120 宽 rail 132 / content 926，两栏形不变；0 console error。
+- `tests/unit/settingsNarrowR844.test.ts` 新增。定向 3 册 6 测全过，`tsc --noEmit` 0。顺修 R843 标题前多出的十颗井号（旧脚本按行内首个 `## [R` 定位所致）。
+
+## [R843] 被拒的设置控件报 invalid 并挂上理由
 - `src/canvas/SettingsPanel.tsx`：设置写回被宿主拒时，行下会亮 `role="alert"` 的「被拒：…」，但控件本身没有 `aria-invalid`、也没有 `aria-describedby`——读屏播完一次警报，用户 Tab 回控件时听不出这格仍在错误态。现 `Control`/`DraftField` 三型控件（布尔、枚举、数字/文本）统一接 `invalid`/`describedBy`，错误行补固定 `id="set-err-${k}"`，仅在该键真有 `rs` 时接上。
 - 未出错时不加属性，DOM 与视觉零变化；`tests/unit/settingsInvalidR843.test.ts` 钉住三型属性与条件接线。定向 4 册 27 测全过，`tsc --noEmit` 0。
 
