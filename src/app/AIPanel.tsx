@@ -1589,10 +1589,10 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         data-workbench-ai-thread-select
         aria-label={t('切换会话')}
         value={list.activeId}
-        disabled={blocked}
+        aria-disabled={blocked || undefined}
         title={reason || activeTitle || t('切换会话')}
-        onChange={(e) => onSelect(e.target.value)}
-        style={{ flex: '1 1 90px', minWidth: 0, maxWidth: 118, height: 24, padding: '0 4px', border: '1px solid var(--ide-border)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer' }}
+        onChange={(e) => { if (!blocked) onSelect(e.target.value); }}
+        style={{ flex: '1 1 90px', minWidth: 0, maxWidth: 118, height: 24, padding: '0 4px', border: '1px solid var(--ide-border)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5, cursor: blocked ? 'default' : 'pointer', opacity: blocked ? 0.55 : 1 }}
       >
         {list.threads.length === 0 && <option value="default">{t('默认会话')}</option>}
         {list.threads.map((meta) => {

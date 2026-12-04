@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R689] — 2026-12-05
+
+- **切换会话下拉忙碌期不夺焦**：会话切换器在 `blocked`（本轮在跑/切换中）时挂原生 `disabled`；轮一开始，正停在下拉上的焦点被送回 `body`。改 `aria-disabled` 保留焦点，`onChange` 在 blocked 时短路；灰态/手型同判据，标题仍说明阻塞原因。新增 `threadSelectBusyFocusR689` 2 测；`aiPanelMisc`/`aiPanelFit` 共 64 过；`tsc --noEmit` 0。
+
+---
+
 ## [R688] — 2026-12-05
 
 - **会话重命名保存忙碌期不夺焦**：重命名面板「保存」在 `renaming || 空名` 时挂原生 `disabled`；一提交就丢焦，失败后面板还在、焦点已在 `body`。改 `aria-disabled` 保留焦点，灰态/手型同判据；另补 `submitRename` 的空名闸——原生 disabled 拿掉后，输入框 Enter 会隐式提交，空名必须在保存链入口拦住。新增 `threadRenameBusyFocusR688` 2 测；`aiPanelPolish`/`aiPanelMisc`/`aiTextButtonsFit` 共 49 过；`tsc --noEmit` 0。
