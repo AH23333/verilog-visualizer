@@ -56,6 +56,7 @@ const moreStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 3,
+  minHeight: 24,
   margin: '4px 0 0',
   padding: 0,
   border: 0,
