@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qv] — 2026-12-03
+
+- **快速输入层按钮不默认 submit**：表单语义缺陷：QuickInputLayer 5 颗 button（命令面板/文件跳转/输入候选的动作钮）全未写 type，默认 submit；这层本来就骑在输入框上，误提交风险更直接。统一补 type=button，键盘上下选与回车确认链不变。新增 quickInputButtonTypeR667qv.test.ts：AST 核对 5/5。
+
+---
+
 ## [R667qu] — 2026-12-03
 
 - **统一树按钮不默认 submit**：表单语义缺陷：UnifiedTree 5 颗 button（展开箭头、文件行、空态动作等）全未写 type，默认 submit。统一补 type=button，树选择与展开状态不变。新增 unifiedTreeButtonTypeR667qu.test.ts：AST 核对 5/5。

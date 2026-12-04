@@ -105,11 +105,11 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
           />
           {error && <span id="qi-error" role="alert" className="text-[var(--fs-sm)]" style={{ color: 'var(--danger)' }}>{error}</span>}
           <div className="flex justify-end gap-2 mt-2">
-            <button data-vv-cancel="" onClick={() => onDone(undefined)}
+            <button type="button" data-vv-cancel="" onClick={() => onDone(undefined)}
               className="px-4 h-[28px] rounded-md border cursor-pointer text-[var(--fs-md)]" style={btnGhost}>
               {o.cancelLabel ?? t('取消')}
             </button>
-            <button data-vv-ok="" onClick={submit}
+            <button type="button" data-vv-ok="" onClick={submit}
               className="px-4 h-[28px] rounded-md border-0 cursor-pointer text-[var(--fs-md)] font-semibold text-white"
               style={{ background: 'var(--accent)' }}>
               {o.confirmLabel ?? t('确定')}
@@ -147,11 +147,11 @@ function ConfirmView({ o, onDone }: { o: ConfirmBoxOptions; onDone: (v: boolean)
           <p className="text-[var(--fs-md)] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>{o.message}</p>
           {o.detail && <p className="text-[var(--fs-sm)] mt-1.5 mb-0 font-mono break-all" style={{ color: 'var(--text-muted)' }}>{o.detail}</p>}
           <div className="flex justify-end gap-2 mt-4">
-            <button data-vv-cancel="" onClick={() => onDone(false)}
+            <button type="button" data-vv-cancel="" onClick={() => onDone(false)}
               className="px-4 h-[28px] rounded-md border cursor-pointer text-[var(--fs-md)]" style={btnGhost}>
               {o.cancelLabel ?? t('取消')}
             </button>
-            <button data-vv-ok="" ref={okRef} onClick={() => onDone(true)}
+            <button type="button" data-vv-ok="" ref={okRef} onClick={() => onDone(true)}
               className="px-4 h-[28px] rounded-md border-0 cursor-pointer text-[var(--fs-md)] font-semibold text-white"
               style={{ background: o.danger ? 'var(--danger)' : 'var(--accent)' }}>
               {o.confirmLabel ?? t('确定')}
@@ -217,7 +217,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
           {items.length === 0
             ? <div role="status" className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (
-              <button key={it.id} id={`qi-opt-${it.id}`} role="option" aria-selected={i === index}
+              <button type="button" key={it.id} id={`qi-opt-${it.id}`} role="option" aria-selected={i === index}
                 data-quick-pick-item={it.id} onClick={() => pick(it)}
                 onMouseEnter={() => setIndex(i)}
                 className="w-full text-left px-4 py-2 cursor-pointer border-0 block"
