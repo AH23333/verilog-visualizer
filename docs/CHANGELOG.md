@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R845] 底部面板窄宽头折成两行，刷新/最大化/关闭不再出屏
+- `src/app/ide.css`：320 档实测面板只有 271px，单行头里 tab＋过滤件＋刷新/最大化/关闭要 372px；`.vv-bp` 又没有横向滚动，`scrollWidth 372 > clientWidth 271`，右侧动作与「终端」tab 直接落在屏外、点不到。
+- 现 `.vv-bp` 起容器查询（`container-type: inline-size`，按面板实宽而非窗口）；`<=560px` 时头折两行：tab 独占 35px 一行且可横滚，动作槽另起一行并允许换行，过滤输入 `flex: 1 1 120px; min-width: 0` 让位，刷新组由 `margin-left: auto` 收回右端。宽面板仍是原单行 35px。
+- 真窗：320×720 问题页 `sw/cw 271/271`、越界 0、头高 93；输出页同样 0 越界、0 个小于 24px 的点击目标、0 console error。1120×720 面板 `772/772`、头高 35、动作槽宽 371.7 与改前一致。
+- `tests/unit/bottomPanelNarrowR845.test.ts` 新增。定向 6 册 16 测全过，`tsc --noEmit` 0。
+
 ## [R844] 设置面在 320px 窄宽不再横向裁切
 - `src/canvas/SettingsPanel.tsx`：320 窗口里左栏分类固定 132px，右列只剩 154px；行内长键名与 220px 输入把控件推到壳外，而 pane 的 `scrollWidth` 又等于 `clientWidth`，既看不见也滚不到。现窗口/编辑器/当前值三排都 `flexWrap: 'wrap'`，左题 `overflowWrap: 'anywhere'`，右侧控件 `marginLeft: 'auto'`，放不下时整行换行；分类栏与内容各给稳定 class。
 - `src/app/ide.css`：`<=460px` 把分类栏折成顶部 34px 横条（`overflow-x: auto`，按钮 `width: auto; flex: 0 0 auto`），内容独占整宽；宽屏仍是 132px 左栏 + 内容两栏。分类按钮的 `width: 100%` 从内联挪到基础 CSS，窄宽才有让位余地。

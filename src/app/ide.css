@@ -905,7 +905,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .ide-panel-resizer:hover, .ide-panel-resizer:active { background: var(--ide-accent); }
 .ide-panel-resizer:focus-visible { outline: 2px solid var(--ide-accent, #4daafc); outline-offset: 0; background: var(--ide-accent); }
-.vv-bp { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.vv-bp { height: 100%; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; container-name: vv-bp; }
 /* tab 条（VS Code 面板横排：大写 11px・激活＝全色字＋底部 1px 强调线；角标＝问题颗数）。 */
 .vv-bp-head {
   display: flex;
@@ -965,6 +965,17 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   box-sizing: border-box;
 }
 .vv-bp-act:hover { color: var(--ide-chrome-fg); background: var(--ide-list-hover); }
+/* R845：面板窄到 320 档（实测 271px）时，单行 tab＋过滤件＋刷新/最大化/关闭要 372px，
+   `.vv-bp` 没有横滚＝右侧动作与第三个 tab 被裁到屏外。窄面板改成两行：tab 独占一行，
+   动作槽另起一行且允许换行；宽面板仍是一行 35px（container query 按面板实宽，⛔ 看窗口）。 */
+@container vv-bp (max-width: 560px) {
+  .vv-bp-head { height: auto; flex-wrap: wrap; align-items: stretch; }
+  .vv-bp-tabs { flex: 1 1 100%; height: 35px; overflow-x: auto; }
+  .vv-bp-actions { flex: 1 1 100%; margin-left: 0; min-width: 0; flex-wrap: wrap; padding: 4px 6px; border-top: 1px solid var(--ide-border); }
+  .vv-bp-filter { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; margin-right: 4px; }
+  .vv-bp-filter-input { width: auto; min-width: 0; flex: 1 1 120px; }
+  .vv-bp-actions > .vv-bp-act:first-of-type { margin-left: auto; }
+}
 .vv-bp-body {
   flex: 1 1 auto;
   min-height: 0;
