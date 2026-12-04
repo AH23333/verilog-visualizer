@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R678] — 2026-12-05
+
+- **搜索替换 aria-disabled 视觉对齐**：R677 把三颗替换钮从原生 `disabled` 改成 `aria-disabled` 后，`.ide-search-toggle:disabled` 的 `.45` 灰态与去手型失效，忙碌时按钮看起来仍可点。选择器补 `[aria-disabled='true']` 并单独压掉悬浮底色，和原生 disabled 同一读数。R677 测试补第 3 测（源码＋CSS 双钉）；`searchReplace`/`a11ySurface` 共 41 测过；`tsc --noEmit` 0。
+
+---
+
 ## [R677] — 2026-12-05
 
 - **搜索替换忙碌期不夺焦**：`全部替换`/`撤销`/单处替换三颗在 `replaceBusy` 时挂原生 `disabled`；替换一开跑，正按着的那颗把焦点送回 `body`，键盘用户回不到替换区。三颗改 `aria-disabled` 保留可聚焦性，`onClick` 在忙碌时短路；「替换中…」文案与灰态照旧。新增 `searchReplaceBusyFocusR677` 2 测；`searchReplace`/`searchFileFoldControls`/`searchReplaceControls` 23 测；共 25 过；`tsc --noEmit` 0。

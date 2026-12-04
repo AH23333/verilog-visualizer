@@ -1131,6 +1131,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   background: transparent; border: 1px solid transparent; color: var(--ide-chrome-muted); cursor: pointer;
 }
 .ide-search-toggle:hover { background: var(--ide-list-hover); }
+.ide-search-toggle[aria-disabled='true']:hover { background: transparent; }
 .ide-search-toggle-on { background: var(--ide-list-active); color: var(--ide-chrome-fg); }
 .ide-search-note { color: var(--ide-chrome-muted); font-size: 11px; margin: 0; }
 .ide-search-file { margin-top: 2px; }
@@ -1167,7 +1168,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .ide-search-hit-row { display: flex; align-items: center; }
 .ide-search-hit-row .ide-search-hit { flex: 1; min-width: 0; }
-.ide-search-toggle:disabled { opacity: .45; cursor: default; }
+.ide-search-toggle:disabled, .ide-search-toggle[aria-disabled='true'] { opacity: .45; cursor: default; }
 .ide-search-cut { color: var(--ide-chrome-muted); }
 
 /* ── B6a：大纲节（VS Code Outline 形——模块行 22px・图标＋名＋行号・当前模块高亮） ── */
