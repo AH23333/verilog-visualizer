@@ -262,8 +262,11 @@ describe('G13：新窗臂 await＋catch 折 openError（行为案——回执半
     expect((dec.match(/await spawnNewWindow\(root, out\);/g) ?? []).length,
       '主臂＋诚实回退臂两处都走它（⛔ 一处 await 一处 fire-and-forget 的半环）').toBe(2);
     const home = noLineComments(read('../../src/app/Home.tsx'));
-    expect((home.match(/\.then\(reportOpen\)\.catch\(reportOpenFailure\)/g) ?? []).length,
-      'Home 三口各带 catch（打开文件夹/重开当前根/最近工程行）').toBe(3);
+    // R667sd：三口的 catch 已收进唯一开窗臂 openProject 的 try/catch（reportOpenFailure），
+    // JSX 不再各挂 .then().catch()。钉两件事：三口都只调 openProject；臂内仍有 catch 兜底。
+    expect((home.match(/void openProject\(/g) ?? []).length,
+      'Home 三口都走唯一开窗臂（打开文件夹/重开当前根/最近工程行）').toBe(3);
+    expect(home, '臂内有 catch 兜底（⛔ 回执半环）').toContain('catch (e) { reportOpenFailure(e); }');
     // R589 ③：Home 那句 `bits.join('；')` 搬进共用 `openOutcomeText`（C 面＝换根失败卡片要分段），
     // 字面 `r.openError` 随之从 Home.tsx 消失。⛔ 摘判定：语义改由「共用算式仍吃 openError」钉住，
     // 并补一条反向钉＝⛔ Home 再各写一遍拼接（搬家只为消重复，不是为了丢语义）。

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sd] — 2026-12-03
+
+- **Home 三口 catch 旧钉对齐「唯开窗臂」**：r523p3Batch6 仍钉 Home JSX 里 3 处 .then(reportOpen).catch(reportOpenFailure)，但现形已把回执收进 openProject 的 try/catch。旧钉按字面必红，且会逼代码把错误处理拆回三口。改钉「三口都只调 void openProject(＝3」＋「臂内 catch 仍调 reportOpenFailure」；openOutcomeText 与 bits.join 反钉不动。20 测回绿。
+
+---
+
 ## [R667sc] — 2026-12-03
 
 - **最近工程旧钉对齐「唯开窗臂」**：openDrop 仍钉最近工程行直呼 openProjectWindow(plainPath(r))，但现形已改为 openProject(plainPath(r))——窗口决策下沉进带 openBusy 闩、reportOpen、错误脸的唯一开窗臂。旧钉若照旧会逼代码绕过闩。改钉两跳：行只调 openProject，openProject 内部 await openProjectWindow(root)。
