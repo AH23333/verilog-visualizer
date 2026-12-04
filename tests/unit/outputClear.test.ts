@@ -18,7 +18,8 @@ describe('B51 ①：清空钮接线钉', () => {
     expect(bp).toContain('data-workbench-output-clear');
     expect(bp).toContain('codicon codicon-clear-all');
     expect(bp).toContain("title={t('清空输出')} aria-label={t('清空输出')}");
-    expect(bp).toContain("disabled={outLogShown === ''}");
+    expect(bp).toContain("aria-disabled={outLogShown === '' || undefined}");
+    expect(bp).toContain("if (outLogShown === '') return;");
   });
 });
 

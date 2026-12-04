@@ -388,8 +388,9 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
               ) : (
                 <button type="button" className="vv-bp-filter-sev" data-workbench-output-clear
                   title={t('清空输出')} aria-label={t('清空输出')}
-                  disabled={outLogShown === ''}
+                  aria-disabled={outLogShown === '' || undefined}
                   onClick={() => {
+                    if (outLogShown === '') return;
                     if (outChannel === 'agent') clearAgentChannel();
                     else { setOutCleared(true); }
                     setOutActive(0);

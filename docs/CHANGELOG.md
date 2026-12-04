@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R680] — 2026-12-05
+
+- **清空输出后焦点不被夺**：输出 tab 的「清空输出」在 `outLogShown === ''` 时挂原生 `disabled`；按下去日志一清空，按钮自己变禁用、焦点掉回 `body`。改 `aria-disabled` 保留焦点，`onClick` 空日志短路；`.vv-bp-filter-sev[aria-disabled='true']` 与原生 `:disabled` 共用 `.45` 灰态和去手型。`outputClear` 旧钉同步；新增 `outputClearFocusR680` 3 测；`outputClear`/`outputChannels`/`outputSearch` 共 28 过；`tsc --noEmit` 0。
+
+---
+
 ## [R679] — 2026-12-05
 
 - **替换预览闸不夺焦**：替换输入框旁那颗图标版「全部替换」在 `!ready || 替换中 || 预览为空 || 零命中` 时挂原生 `disabled`；一按预览后命中数变 0，正按着的按钮把焦点送回 `body`。改 `aria-disabled` 保留焦点，`onClick` 只在预览就绪且命中 > 0 时执行；R678 的灰态/去手型选择器直接复用。旧钉 `searchReplace` 同步改为 `aria-disabled`；新增 `searchPreviewBlockedFocusR679` 2 测；共 27 过；`tsc --noEmit` 0。
