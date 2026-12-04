@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tw] — 2026-12-03
+
+- **侧栏/面板分隔条键盘焦点环**：两颗 4px 分隔条都可 Tab 聚焦、方向键调宽，但 CSS 只写了 hover/active——键盘用户看不见焦点落在哪根条上。补 .ide-side-resizer:focus-visible 与 .ide-panel-resizer:focus-visible（2px accent 外框＋同色底）；真窗 1440×900 复核：焦点后 outline 2px solid、底色 rgb(0,120,212)、tabIndex=0。
+
+---
+
 ## [R667tv] — 2026-12-03
 
 - **电路画布可访问名（器件/连线数）**：主画布容器是裸 div，DigitalJS 的 SVG 全由脚本注入——读屏进入编辑区只听到空块，连「有没有电路」都不知道。修：容器升 role=group，aria-label 报「N 个器件、M 条连线」（circuitJson 的 devices/connectors 现算，空电路＝0/0），并留 data-circuit-canvas 钩子；不冒充 img（构建横幅等子内容仍要可读）。

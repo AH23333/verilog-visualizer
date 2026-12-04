@@ -235,6 +235,8 @@
   z-index: 5;
 }
 .ide-side-resizer:hover, .ide-side-resizer:active { background: var(--ide-accent); }
+/* R667tw：4px 分隔条可 Tab 可方向键调宽，旧形没有任何焦点环——键盘用户看不见自己停在哪。 */
+.ide-side-resizer:focus-visible { outline: 2px solid var(--ide-accent, #4daafc); outline-offset: 0; background: var(--ide-accent); }
 .ide-node {
   display: flex;
   align-items: center;
@@ -890,6 +892,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   z-index: 5;
 }
 .ide-panel-resizer:hover, .ide-panel-resizer:active { background: var(--ide-accent); }
+.ide-panel-resizer:focus-visible { outline: 2px solid var(--ide-accent, #4daafc); outline-offset: 0; background: var(--ide-accent); }
 .vv-bp { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 /* tab 条（VS Code 面板横排：大写 11px・激活＝全色字＋底部 1px 强调线；角标＝问题颗数）。 */
 .vv-bp-head {
