@@ -22,7 +22,8 @@ export default function HomeLink() {
   // 独立页两态共用一颗角标样式（fixed 位置/配色沿用原样）。
   const badgeStyle = {
     position: 'fixed', left: 10, top: 10, zIndex: 4000,
-    padding: '3px 10px', borderRadius: 6,
+    padding: '3px 10px', borderRadius: 6, minHeight: 24, boxSizing: 'border-box',
+    display: 'inline-flex', alignItems: 'center',
     background: 'var(--surface, #2b2b2b)', color: 'var(--text-primary, #ddd)',
     border: '1px solid var(--border, #3a3a3a)',
     fontSize: 'var(--fs-sm, 12px)', textDecoration: 'none', opacity: 0.82,

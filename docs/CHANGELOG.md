@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R793] — 2026-12-05
+
+- **独立页「‹ 首页」角标补 24px 点击地板**：`HomeLink` 是 fixed 角标，`padding: 3px 10px`＋12px 字只有 22 高。补 `minHeight: 24`、`boxSizing: border-box`，并改 `inline-flex` 让文字垂直居中；壳内本就不渲染，桌面独立页照旧一颗角标。新增 `homeLink24R793` 1 测；home 名册 22 册 44 过；`tsc --noEmit` 0。
+
+---
+
 ## [R792] — 2026-12-05
 
 - **IOPanel 位格：15px 视觉 + 25px 命中区**：宽总线输入在 IO 侧板里把每一位画成 15×15 小方块，8 位要挤进 180px，直接放大就排不下。保持视觉 15×15，用 `position: relative` + `[data-io-bit]::after { inset: -5px }` 透明伪元素把命中区外扩到 25×25，手指点得中、布局不变。新增 `ioBitHitR792` 2 测；IO 名册 49 册 514 过；`tsc --noEmit` 0。
