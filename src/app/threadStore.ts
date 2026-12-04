@@ -171,6 +171,9 @@ const sessionBindingOf = (id: string, stored: Stored | null): AiThreadSessionBin
 
 export function makeThreadStorage(): AiThreadStorage {
   let cachedRoot: string | null = null;
+  /** R667qe：同一波并发失败只喊一句——首屏多路 persist 同时起手时，旧形每路各广播一遍
+   * 「工程根解析失败」，AIPanel 会连闪多条。只压提示，不共用解析（换线程语义保持独立）。 */
+  let lastRootWarnAt = 0;
   let activeId = DEFAULT_THREAD_ID;
   /** F15（15 号档甲·竞窗）：换根世代——resetForRootSwap 动手即递增；挂起中的旧解析醒来
    * 发现世代变了＝作废（⛔ 旧结果盖新缓存——盖了＝后续写拿旧根写新窗）。 */
@@ -197,7 +200,14 @@ export function makeThreadStorage(): AiThreadStorage {
         return cachedRoot;
       } catch (e) {
         if (attempt === 0) continue;
-        warnPersist(t('⚠ 工程根解析失败（这笔不落盘，下一笔自动重试）'), e);
+        // R667qe：同一波并发失败只广播一句（2s 窗）——console 仍逐路留全量栈。
+        const now = Date.now();
+        if (now - lastRootWarnAt > 2000) {
+          lastRootWarnAt = now;
+          warnPersist(t('⚠ 工程根解析失败（这笔不落盘，下一笔自动重试）'), e);
+        } else {
+          console.warn('[vv-ai-thread] ⚠ 工程根解析失败（同波重复，已折叠上屏）：', e);
+        }
         return '';
       }
     }

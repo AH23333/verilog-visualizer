@@ -183,6 +183,25 @@ describe('threadStore（批②第三块：线程持久化）', () => {
     off();
   });
 
+  it('R667qe：同一波根解析失败只广播一句（console 仍逐路留栈）', async () => {
+    const warned: string[] = [];
+    const off = subscribeAiThreadPersistWarn((r) => { warned.push(r); });
+    const calls = vi.mocked(bridgeStatus);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    calls.mockImplementation(async () => { throw new Error('桥断'); });
+    try {
+      const s = makeThreadStorage();
+      await Promise.all([s.load(), s.load(), s.load()]);
+      expect(calls, '三路各两试（不共用解析，换线程语义不变）').toHaveBeenCalledTimes(6);
+      expect(warned.length, '三路各喊一遍＝刷屏').toBe(1);
+      expect(warn, 'console 里三路都在').toHaveBeenCalledTimes(3);
+    } finally {
+      calls.mockImplementation(async () => ({ shell: 'test', gatesPresent: false, bridgeListening: false, pendingApprovals: 0, projectRoot: fakeRoot }));
+      warn.mockRestore();
+      off();
+    }
+  });
+
   // ── F14（15 号档甲·存档）：档形版本——无 version 字段＝形状演化后旧档静默灌 runtime
   //    （threadStore 只验 root+messages）。修＝写端落 version:1；读端只认「缺席＝v1 旧档」
   //    与当前版，未来形状＝当没有（诚实清空）。 ──
