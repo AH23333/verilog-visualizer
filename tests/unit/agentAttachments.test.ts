@@ -772,7 +772,7 @@ describe('agentAdapterRun：消息附件快照', () => {
 /* ── 共享 composer：真实组件处理器 + 菜单键盘/焦点/外部点击 ── */
 
 describe('AgentComposerControls：共享控件行为', () => {
-  it('添加/移除/管理按钮透传，disabled 同时锁住附件与模型/权限操作', () => {
+  it('添加/移除/管理按钮透传，aria-disabled 同时锁住附件与模型/权限操作', () => {
     const composer = mountComposer({
       disabled: true,
       attachments: [{ path: 'src/top.v', kind: 'file' }],
@@ -780,7 +780,16 @@ describe('AgentComposerControls：共享控件行为', () => {
     for (const data of [
       'data-workbench-ai-add-file', 'data-workbench-ai-add-path', 'data-workbench-ai-attachment-remove',
       'data-workbench-ai-permission', 'data-workbench-ai-model-picker', 'data-workbench-ai-manage-models',
-    ]) expect(byData(composer, data).props.disabled, data).toBe(true);
+    ]) expect(byData(composer, data).props['aria-disabled'], data).toBe(true);
+
+    click(composer, byData(composer, 'data-workbench-ai-add-file'));
+    click(composer, byData(composer, 'data-workbench-ai-add-path'));
+    click(composer, byData(composer, 'data-workbench-ai-attachment-remove'));
+    click(composer, byData(composer, 'data-workbench-ai-manage-models'));
+    expect(composer.props.onAddFile).not.toHaveBeenCalled();
+    expect(composer.props.onAddPath).not.toHaveBeenCalled();
+    expect(composer.props.onRemove).not.toHaveBeenCalled();
+    expect(composer.props.onManageModels).not.toHaveBeenCalled();
 
     composer.update({ disabled: false });
     composer.render();
@@ -827,8 +836,8 @@ describe('AgentComposerControls：共享控件行为', () => {
     expect(composer.props.onPermissionChange).toHaveBeenCalledWith('plan');
 
     const mock = mountComposer({ backend: 'mock' });
-    expect(byData(mock, 'data-workbench-ai-permission').props.disabled).toBe(true);
-    expect(byData(mock, 'data-workbench-ai-model-picker').props.disabled).toBe(true);
+    expect(byData(mock, 'data-workbench-ai-permission').props['aria-disabled']).toBe(true);
+    expect(byData(mock, 'data-workbench-ai-model-picker').props['aria-disabled']).toBe(true);
   });
 
   it('未接模型 aria-disabled，点击不能选；键盘从首个可用项起并可回车选择', () => {

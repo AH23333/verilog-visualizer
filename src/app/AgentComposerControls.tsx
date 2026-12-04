@@ -334,17 +334,22 @@ export function AgentComposerControls({
           outline: 2px solid var(--ide-accent) !important;
           outline-offset: -2px;
         }
-        [data-workbench-ai-composer-controls] button:not(:disabled):hover {
+        [data-workbench-ai-composer-controls] button:not(:disabled):not([aria-disabled='true']):hover {
           background: var(--ide-list-hover);
         }
+        [data-workbench-ai-composer-controls] button[aria-disabled='true'] { cursor: default; }
+        [data-workbench-ai-composer-controls] button[data-workbench-ai-add-file][aria-disabled='true'],
+        [data-workbench-ai-composer-controls] button[data-workbench-ai-add-path][aria-disabled='true'],
+        [data-workbench-ai-composer-controls] button[data-workbench-ai-attachment-remove][aria-disabled='true'],
+        [data-workbench-ai-composer-controls] button[data-workbench-ai-manage-models][aria-disabled='true'] { opacity: 0.55; }
       `}</style>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
-        <button type="button" data-workbench-ai-add-file="" aria-haspopup="dialog" disabled={disabled}
-          onClick={onAddFile} style={actionStyle}>
+        <button type="button" data-workbench-ai-add-file="" aria-haspopup="dialog" aria-disabled={disabled || undefined}
+          onClick={() => { if (!disabled) onAddFile(); }} style={actionStyle}>
           <span className="codicon codicon-add" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加文件')}
         </button>
-        <button type="button" data-workbench-ai-add-path="" aria-haspopup="dialog" disabled={disabled}
-          onClick={onAddPath} style={actionStyle}>
+        <button type="button" data-workbench-ai-add-path="" aria-haspopup="dialog" aria-disabled={disabled || undefined}
+          onClick={() => { if (!disabled) onAddPath(); }} style={actionStyle}>
           <span className="codicon codicon-folder" style={{ fontSize: 12 }} aria-hidden="true" />{t('添加路径')}
         </button>
         {attachments.map((attachment) => (
@@ -358,8 +363,8 @@ export function AgentComposerControls({
             }}>
             <span className={`codicon ${attachment.kind === 'dir' ? 'codicon-folder' : 'codicon-file'}`} style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachment.path}</span>
-            <button type="button" data-workbench-ai-attachment-remove="" disabled={disabled}
-              aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => { onRemove(attachment.path); focusAfterAttachmentRemoval(); }}
+            <button type="button" data-workbench-ai-attachment-remove="" aria-disabled={disabled || undefined}
+              aria-label={t('移除 {path}', { path: attachment.path })} onClick={() => { if (disabled) return; onRemove(attachment.path); focusAfterAttachmentRemoval(); }}
               style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer' }}>
               <span className="codicon codicon-close" style={{ fontSize: 11 }} aria-hidden="true" />
             </button>
@@ -376,14 +381,14 @@ export function AgentComposerControls({
             aria-controls={openMenu === 'permission' ? `${menuId}-permission` : undefined}
             aria-expanded={canChangePermission ? openMenu === 'permission' : undefined}
             aria-label={`${t('当前权限')} · ${permissionFace}`}
-            disabled={disabled || !canChangePermission}
+            aria-disabled={disabled || !canChangePermission || undefined}
             title={canChangePermission
               ? t('当前权限：{mode}', { mode: currentPermissionLabel })
               : backend === 'aider'
                 ? t('Aider 固定为自动同意，不再逐条询问')
                 : t('演示模式没有权限档')}
-            onClick={() => { setPermissionError(''); setPermissionConfirm(false); setOpenMenu((v) => v === 'permission' ? null : 'permission'); }}
-            onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setPermissionError(''); setPermissionConfirm(false); setOpenMenu('permission'); } }}
+            onClick={() => { if (disabled || !canChangePermission) return; setPermissionError(''); setPermissionConfirm(false); setOpenMenu((v) => v === 'permission' ? null : 'permission'); }}
+            onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); if (disabled || !canChangePermission) return; setPermissionError(''); setPermissionConfirm(false); setOpenMenu('permission'); } }}
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canChangePermission ? 0.65 : 1, cursor: disabled || !canChangePermission ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-shield" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
@@ -412,10 +417,10 @@ export function AgentComposerControls({
             aria-controls={openMenu === 'model' ? `${menuId}-model` : undefined}
             aria-expanded={canSwitchModel ? openMenu === 'model' : undefined}
             aria-label={`${t('当前模型')} · ${modelLabel}`}
-            disabled={disabled || !canSwitchModel}
+            aria-disabled={disabled || !canSwitchModel || undefined}
             title={modelsError || (canSwitchModel ? t('当前模型：{model}', { model: modelLabel }) : t('演示模式没有模型切换'))}
-            onClick={() => setOpenMenu((v) => v === 'model' ? null : 'model')}
-            onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpenMenu('model'); } }}
+            onClick={() => { if (disabled || !canSwitchModel) return; setOpenMenu((v) => v === 'model' ? null : 'model'); }}
+            onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); if (disabled || !canSwitchModel) return; setOpenMenu('model'); } }}
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canSwitchModel ? 0.65 : 1, cursor: disabled || !canSwitchModel ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
@@ -427,8 +432,8 @@ export function AgentComposerControls({
               onPick={(id) => { onModelChange(id); closeMenu(true); }} onClose={closeMenu} />
           )}
         </div>
-        <button type="button" data-workbench-ai-manage-models="" disabled={disabled}
-          aria-label={t('模型管理')} title={t('模型管理')} onClick={onManageModels}
+        <button type="button" data-workbench-ai-manage-models="" aria-disabled={disabled || undefined}
+          aria-label={t('模型管理')} title={t('模型管理')} onClick={() => { if (!disabled) onManageModels(); }}
           style={{ ...actionStyle, flex: '0 0 auto', padding: '1px 6px' }}>
           <span className="codicon codicon-settings" style={{ fontSize: 12 }} aria-hidden="true" />{t('模型管理')}
         </button>

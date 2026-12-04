@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R700] — 2026-12-05
+
+- **composer 工具栏忙碌不夺焦**：添加文件／添加路径／附件移除／权限档／模型档／模型管理六颗都挂原生 `disabled={disabled}`；composer 清空或进入确认期时焦点一并被踢走。统一改 `aria-disabled`，点击与 ArrowDown 全部在锁定态短路；权限/模型两颗保留既有无障碍语义，附件四钮补 `.55` 灰态并抑制 hover。更新 `agentAttachments` 六钮旧钉并补“锁定态点击零调用”；新增 `composerToolbarBusyFocusR700` 3 测；共 27 过；`tsc --noEmit` 0。
+
+---
+
 ## [R699] — 2026-12-05
 
 - **首页忙碌按钮不夺焦**：欢迎页八颗动态忙碌入口（打开工程／新建文档／当前工程新窗／初始化 .vv／打开文件夹／示例电路／最近工程／右栏新建）全用原生 `disabled`；按下任一颗即把焦点踢回 `body`。统一改 `aria-disabled`，各处理器既有 `openBusy`/`busy`/`initBusy`/`revealDirBusy`/`exampleBusy` 闸继续短路；补 `.vv-welcome` 三族灰态与 hover 抑制。更新 `homeOpenBusyR667pd` 三钉；新增 `homeBusyFocusR699` 3 测；`ideShell` 共 152 过；`tsc --noEmit` 0。
