@@ -1495,6 +1495,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || busy) return;
+      // R667ws：输入法组合态里的 Esc 是收候选窗，⛔ 不能顺手把整张会话浮层关掉。
+      if (imeComposing(event)) return;
       if (!escBelongsTo(panelEscId)) return;
       event.preventDefault();
       event.stopPropagation();

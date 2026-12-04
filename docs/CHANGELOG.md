@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ws] — 2026-12-04
+
+- **会话浮层 Esc 让位输入法组合态**：会话操作/重命名/搜索浮层的 document 级 Esc 监听只看 `busy`，不看输入法组合态：在重命名框里按 Esc 收候选窗，事件冒到 document 后把整张浮层一起关掉，正在输入的名字也丢了。监听首段补 `imeComposing(event)` 让路（与搜索框、编辑框同尺）。新增 `aiPanelEscImeR667ws` 1 测；AI 面板 4 个旧钉全过；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wr] — 2026-12-04
 
 - **沙盒文件树方向键走焦点**：文件树的行主按钮此前只有 F2/←/→（文件夹展开收起），没有 ↓/↑/Home/End 在可见行间移动焦点，键盘用户只能 Tab 穿整棵树。根组补 `onKeyDown`：在 `button.sb-file-main, button.sb-folder-main` 的可见集合内移动，Home/End 落首/末行，输入域（改名框）内的方向键原样让路。新增 `sandboxTreeArrowsR667wr` 1 测；文件树 4 个旧钉全过；`tsc --noEmit` 全过。
