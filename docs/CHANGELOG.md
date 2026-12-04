@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rd] — 2026-12-03
+
+- **文档应用按钮不默认 submit**：表单语义缺陷：DocApp 3 颗 button（工具栏/空态动作）全未写 type，默认 submit。统一补 type=button，文档保存与预览链不变。新增 docAppButtonTypeR667rd.test.ts：AST 核对 3/3。
+
+---
+
 ## [R667rc] — 2026-12-03
 
 - **画布聊天面板按钮不默认 submit**：表单语义缺陷：ChatPanel 7 颗 button 有 3 颗未写 type（配置/发送/停止等），默认 submit。补 type=button，聊天输入与流式状态不变。新增 chatPanelButtonTypeR667rc.test.ts：AST 核对 7/7。
