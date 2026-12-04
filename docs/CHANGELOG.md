@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rb] — 2026-12-03
+
+- **DFF 端口弹窗按钮不默认 submit**：表单语义缺陷：DffPortsModal 3 颗 button（取消、确定、端口选项动作）全未写 type，默认 submit。统一补 type=button，端口勾选与使能校验不变。新增 dffPortsButtonTypeR667rb.test.ts：AST 核对 3/3。
+
+---
+
 ## [R667ra] — 2026-12-03
 
 - **波形面板按钮不默认 submit**：表单语义缺陷：WaveformPanel 3 颗 button（缩放、适配、清空等）全未写 type，默认 submit。统一补 type=button，波形缩放与游标读数不变。新增 waveformButtonTypeR667ra.test.ts：AST 核对 3/3。

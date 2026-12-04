@@ -130,7 +130,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
           <span>{t('寄存器端口配置 — {name}', { name: String(cell.get('label') || cell.get('net') || cell.id).slice(0, 24) })}</span>
           <span style={{ flex: 1 }} />
-          <button data-dffports-close="" onClick={onClose} aria-label={t('关闭')}
+          <button type="button" data-dffports-close="" onClick={onClose} aria-label={t('关闭')}
             style={{ padding: '1px 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>
@@ -199,10 +199,10 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
             style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
             {err || t('改这些项都要重建器件；原有连线只在重建后仍有同名端口时才接回（关掉某一脚，它的连线会被丢弃）。')}
           </span>
-          <button data-dffports-cancel="" onClick={onClose}
+          <button type="button" data-dffports-cancel="" onClick={onClose}
             style={{ padding: '3px 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
-          <button data-dffports-apply="" onClick={apply}
+          <button type="button" data-dffports-apply="" onClick={apply}
             style={{ padding: '3px 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
               background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
         </div>
