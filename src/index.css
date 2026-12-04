@@ -790,3 +790,10 @@ textarea:focus-visible,
     --border-subtle: var(--border, var(--text-muted));
   }
 }
+
+/* R848：独立画布页 320 档，顶锚提示条（top 8・70% 宽）两端被固定的「‹ 首页」（右缘 63.7）
+   与「上一版」（左缘 255.5）压住，状态条首尾各丢约 16px。窄宽把提示条下移到两钮底缘之下；
+   壳内（body[data-ide-shell="1"]）没有这两颗角标，保持原 top 8，⛔ 连带下移去撞工具条。 */
+@media (max-width: 460px) {
+  body:not([data-ide-shell='1']) [data-canvas-notice] { --vv-canvas-notice-top: 42px; }
+}

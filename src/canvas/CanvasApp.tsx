@@ -791,7 +791,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           `maxWidth:'70%'` 那帽吃不到。改 left/right 归零＋`width:'fit-content'`＋`margin:'0 auto'`。 */}
       {noticeLine !== null && (
         <div data-canvas-notice role="status" aria-live="polite" style={{
-          position: 'absolute', top: 8, left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 25,
+          position: 'absolute', top: 'var(--vv-canvas-notice-top, 8px)', left: 0, right: 0, width: 'fit-content', margin: '0 auto', zIndex: 25,
           maxWidth: '70%', padding: '6px 12px', borderRadius: 6,
           // R597／#36：480＋画布宿主 130 高现场——本条长到 89px 与底锚 legacy 条（152px）
           // 竖叠 89px（R595 C 幕字据）。两臂各吃宿主 38% 帽＋内滚＝顶底各占其位⛔ 互叠；
