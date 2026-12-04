@@ -2622,6 +2622,9 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       // 关掉沙盒菜单（document 监听无 pane 门控）。探针判定不真吃键就不碰。
       if (e.key === 'Escape') {
         if (!paneHereRef.current) return;
+        // R667wl：对话框/模态开着时 Esc 归它（useEscapeClose 的 window 监听晚于本 document 监听），
+        // 旧形会先把画布选中/内层格清掉再让模态关——Esc 只该退最上一层。
+        if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"], [aria-modal="true"]')) return;
         if (menuOpenRef.current) { setMenu(null); return; }
         setSelection([]); setInnerCell(null); return;
       }

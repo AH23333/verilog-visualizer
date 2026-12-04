@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wl] — 2026-12-04
+
+- **画布 Esc 让位模态**：沙盒展开模态/端口框/重命名框开着时，Esc 的 document 监听先于 useEscapeClose 的 window 监听执行：模态还没关，画布选中与内层格已被清掉。现 Esc 在 pane 门控后先看落点是否在 `[role="dialog"]`/`[aria-modal="true"]` 内，命中即整颗让给模态；菜单分层逻辑不变。同步 c631/c? 旧钉，新增 `canvasEscModalLayerR667wl` 1 测；定向画布 3 文件 3 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667wk] — 2026-12-04
 
 - **画布 Esc 分层收菜单**：沙盒画布右键菜单开着时按 Esc，旧形一颗同时 `setSelection([])`＋`setMenu(null)`＋`setInnerCell(null)`——用户只想收菜单，选中却一起没了。现加 `menuOpenRef`：Esc 先关菜单并保留选中；菜单已关才清选中/内层格。`paneHereRef` 门控不变。同步 c? 旧钉 `sandboxEscPaneR667vd`，新增 `canvasEscMenuLayerR667wk` 1 测；定向画布 3 文件 3 测、`tsc --noEmit` 全过。

@@ -9,7 +9,7 @@ describe('R667vd：沙盒 Esc 不再跨格清选中', () => {
   it('Esc 先过 pane 探针，光标不在本格不碰', () => {
     const s = src();
     const at = s.indexOf("if (e.key === 'Escape')");
-    const block = s.slice(at, at + 260);
+    const block = s.slice(at, at + 700);
     expect(at).toBeGreaterThan(0);
     expect(block).toContain('if (!paneHereRef.current) return;');
     expect(block).toContain('if (menuOpenRef.current) { setMenu(null); return; }');

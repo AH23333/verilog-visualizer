@@ -9,7 +9,7 @@ describe('R667wk：画布 Esc 分层收菜单', () => {
     expect(src).toContain('const menuOpenRef = useRef(false);');
     expect(src).toContain('menuOpenRef.current = menu !== null;');
     const at = src.indexOf("if (e.key === 'Escape')");
-    const block = src.slice(at, at + 300);
+    const block = src.slice(at, at + 700);
     expect(block).toContain('if (menuOpenRef.current) { setMenu(null); return; }');
     expect(block).toContain('setSelection([]); setInnerCell(null); return;');
   });
