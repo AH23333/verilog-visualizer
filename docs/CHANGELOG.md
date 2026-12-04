@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rt] — 2026-12-03
+
+- **全仓按钮 type 归零闸（扫荡收口）**：回归闸：c473～c506 逐文件补 button type 后，没有一颗全仓尺兜住回归——新增按钮忘写 type 就回到「默认 submit」旧病。新增 buttonTypeSweepR667rt.test.ts：AST 遍历 src 全部 tsx，每颗 button 必须显式带 type，缺一即红。现读 0 缺（与 .tmpbuild/c478-buttons.cjs 现读数一致）。
+
+---
+
 ## [R667rs] — 2026-12-03
 
 - **查看内部电路按钮可访问名含可见文字**：可访问性缺陷：SandboxSidebar 的「查看内部电路…」按钮可见字带省略号，aria-label 不带——可访问名不含可见文字（WCAG 2.5.3 / axe label-content-name-mismatch）。aria-label 改用同键「查看内部电路…」（英文表已有该项），title 保持不带省略号作补充说明。新增 sandboxInnerCircuitNameR667rs.test.ts：AST 断言该按钮 aria 键与可见键相等。
