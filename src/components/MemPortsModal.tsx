@@ -114,7 +114,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
           <span>{t('存储器端口配置 — {name}', { name: String(cell.get('label') || cell.get('net') || cell.id).slice(0, 24) })}</span>
           <span style={{ flex: 1 }} />
           <button type="button" data-memports-close="" onClick={onClose} aria-label={t('关闭')}
-            style={{ padding: '1px 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
+            style={{ minHeight: 24, minWidth: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>
 
@@ -161,7 +161,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
                 </select>
               </label>
               <button type="button" data-memports-del-rd={i} aria-label={t('删除读口 {port}', { port: `rd${i}` })} onClick={() => setRd((l) => l.filter((_, k) => k !== i))}
-                style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
+                style={{ minHeight: 24, minWidth: 24, padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
           ))}
@@ -187,7 +187,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               </label>
               <span style={{ flex: 1 }} />
               <button type="button" data-memports-del-wr={i} aria-label={t('删除写口 {port}', { port: `wr${i}` })} onClick={() => setWr((l) => l.filter((_, k) => k !== i))}
-                style={{ padding: '1px 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
+                style={{ minHeight: 24, minWidth: 24, padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
           ))}
