@@ -513,7 +513,7 @@ function ContextToggle() {
         ? t('已带上工作上下文：发话时附当前文件/选区/工程树清单。点我关掉。')
         : t('不带工作上下文：发话只送你的话。点我打开。')}
       style={{
-        flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '3px 6px',
+        flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '3px 6px', minHeight: 24,
         fontSize: 11, fontFamily: 'inherit', cursor: 'pointer',
         // R667bw：原先只靠 opacity 0.55 区分开关，真窗里两颗几乎一个样——用户看不出上下文开没开。
         // 开＝强调色边框/文字＋勾，关＝灰边＋斜杠；title 仍说清带不带什么。
@@ -708,7 +708,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
           aria-controls={configOpen && agent ? (agent.backend === 'aider' ? 'vv-ai-config-aider' : 'vv-ai-config-native') : undefined}
           aria-disabled={busy || !agent || undefined}
           onClick={() => { if (!busy && agent) onConfigOpenChange(!configOpen); }}
-          style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen && agent ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: busy || !agent ? 'default' : 'pointer', opacity: busy || !agent ? 0.55 : 1, fontFamily: 'inherit' }}
+          style={{ flex: 'none', padding: '3px 9px', minHeight: 24, fontSize: 11.5, background: configOpen && agent ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: busy || !agent ? 'default' : 'pointer', opacity: busy || !agent ? 0.55 : 1, fontFamily: 'inherit' }}
         >
           <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
           {t('API 配置')}
