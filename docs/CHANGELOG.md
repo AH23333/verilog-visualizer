@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qp] — 2026-12-03
+
+- **画布工具条按钮不默认 submit**：表单语义缺陷：CanvasToolbar 8 颗 button 有 7 颗未写 type（重编译、暂停、单步、波形、输入、复制到沙盒、导出等），默认 submit。统一补 type=button，仿真与导出行为不变；速度滑杆为 input 未动。新增 canvasToolbarButtonTypeR667qp.test.ts：AST 核对 8/8。
+
+---
+
 ## [R667qo] — 2026-12-03
 
 - **沙盒侧栏按钮不默认 submit**：表单语义缺陷：SandboxSidebar 12 颗 button 有 10 颗未写 type（新建、导入、面板收起、文件树动作、部件行等），默认 submit。统一补 type=button，文件树选择与导入 input 链不变。新增 sandboxSidebarButtonTypeR667qo.test.ts：AST 核对 12/12。

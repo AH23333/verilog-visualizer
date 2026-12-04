@@ -108,7 +108,7 @@ export default function CanvasToolbar({
           ⛔ 让用户"刷新窗口/重开应用"（那是把程序的活推给用户做），就地给一颗按钮。 */}
       {onRecompile && (
         <>
-          <button
+          <button type="button"
             onClick={onRecompile}
             data-testid="source-recompile"
             title={t('重新读取并编译这份源码（在别的编辑器里改完就按这颗）')}
@@ -137,7 +137,7 @@ export default function CanvasToolbar({
         </>
       )}
       {/* R103：运行/暂停合并——运行时显示「暂停」，暂停时显示「继续/运行」，单态按钮 */}
-      <button
+      <button type="button"
         onClick={onTogglePause}
         data-testid="sim-pause-toggle"
         title={simPaused ? t('继续运行') : t('暂停仿真（定格当前波形）')}
@@ -151,7 +151,7 @@ export default function CanvasToolbar({
           fontWeight: 600, fontSize: 'var(--fs-sm)',
         }}
       >{simPaused ? <><Play aria-hidden="true" size={13} /> {t('运行')}</> : <><Pause aria-hidden="true" size={13} /> {t('暂停')}</>}</button>
-      <button
+      <button type="button"
         onClick={onStepOnce}
         disabled={!simPaused}
         data-testid="sim-step"
@@ -187,7 +187,7 @@ export default function CanvasToolbar({
         />
         <span style={{ minWidth: 46, color: 'var(--text)' }}>{speedMs} ms</span>
       </label>
-      <button
+      <button type="button"
         onClick={onToggleWave}
         data-testid="wave-toggle"
         aria-pressed={waveOpen}
@@ -201,7 +201,7 @@ export default function CanvasToolbar({
           color: waveOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
         }}
       ><AudioWaveform aria-hidden="true" size={13} /> {t('波形')}</button>
-      <button
+      <button type="button"
         onClick={onToggleInputs}
         data-testid="io-panel-toggle"
         aria-pressed={inputsOpen}
@@ -216,7 +216,7 @@ export default function CanvasToolbar({
         }}
       ><SlidersHorizontal aria-hidden="true" size={13} /> {t('输入')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button
+      <button type="button"
         onClick={onCopyToSandbox}
         data-testid="copy-sandbox"
         title={t('把当前电路落成工作区里的一颗新 .djs，进行自由二次编辑')}
@@ -229,7 +229,7 @@ export default function CanvasToolbar({
         }}
       ><Copy aria-hidden="true" size={13} /> {t('复制到沙盒')}</button>
       <div ref={exportBoxRef} style={{ position: 'relative' }}>
-        <button
+        <button type="button"
           ref={exportButtonRef}
           onClick={() => setExportOpen((v) => !v)}
           data-tool="export"
