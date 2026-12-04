@@ -355,7 +355,7 @@ export default function Home() {
               {srcErr ? (
                 <p className="d" role="alert" data-home-list-error>{t('Verilog 清单没能读出来：{msg}', { msg: srcErr })}</p>
               ) : sources.length === 0 ? (
-                <p className="d">{t('工程目录里还没有 Verilog 源码。')}</p>
+                <p className="d" role="status">{t('工程目录里还没有 Verilog 源码。')}</p>
               ) : (
                 <>
                   {/* R367：壳内点卡＝应用内打开事件（画布格装这份源码）；href 只喂中键/回退面。
@@ -371,7 +371,7 @@ export default function Home() {
             <>
               <h2 className="sec">{t('工程文档')}</h2>
               {docs.length === 0 ? (
-                <p className="d">
+                <p className="d" role={docsErr ? undefined : 'status'}>
                   {docsErr
                     ? <span role="alert" data-home-list-error>{t('工程文档清单没能读出来：{msg}', { msg: docsErr })}</span>
                     : t('工程目录里还没有电路文档。')}
