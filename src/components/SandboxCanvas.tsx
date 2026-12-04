@@ -3989,7 +3989,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
                   background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
                   /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
                    * light 同色 1.00:1 字不可见。 */
-                  color: 'var(--vv-fg-on-warning-banner, #ffffff)', padding: '6px 12px', borderRadius: 6,
+                  color: 'var(--vv-fg-on-warning-banner, #1f1f1f)', padding: '6px 12px', borderRadius: 6,
                   fontSize: 'var(--fs-xs)', boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))' }}>
                   {t('部件循环依赖：{chain} —— 回边层已按空壳⟲渲染，请进部件定义删除嵌套实例', { chain: cycleWarn.join(' → ') })}
                 </div>

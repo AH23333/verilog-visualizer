@@ -791,7 +791,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           background: 'var(--vscode-editorWarning-background, rgba(217,119,6,0.95))',
           /* R497 I-1（wb41）：横幅字色改吃成对令牌——旧 editorWarning-foreground 配横幅底
            * light 同色 1.00:1 字不可见。 */
-          color: 'var(--vv-fg-on-warning-banner, #ffffff)', fontSize: 'var(--fs-xs)',
+          color: 'var(--vv-fg-on-warning-banner, #1f1f1f)', fontSize: 'var(--fs-xs)',
           boxShadow: '0 6px 18px var(--vscode-widget-shadow, rgba(0,0,0,.28))',
         }}>
           <span>{noticeLine}</span>

@@ -116,9 +116,9 @@ export const THEME_TOKENS = {
   /* R497 I-1（wb41）：告警横幅改自洽对——旧值拿 --vv-warning 同族色当横幅底（light 同色
    * 1.00:1 字不可见；dark 1.84 / hcDark 2.30 同 FAIL）。editorWarning.foreground 的语义底
    * 是编辑器面，⛔ 再配横幅底。横幅底收编 0.95 橙实底（消费点原兜底），字色单列
-   * --vv-fg-on-warning-banner（三档同白＝有意：橙底白字三档皆 ≥3）。 */
+   * --vv-fg-on-warning-banner（R803：橙底白字仅 3.47:1，11px 正文不达 4.5；改深墨字后 ≥5）。 */
   '--vv-bg-warning-banner': { dark: 'rgba(217, 119, 6, 0.95)', light: 'rgba(217, 119, 6, 0.95)' },
-  '--vv-fg-on-warning-banner': { dark: '#ffffff', light: '#ffffff' },
+  '--vv-fg-on-warning-banner': { dark: '#1f1f1f', light: '#1f1f1f' },
   '--vv-scrollbar-slider': { dark: '#4e4e4e', light: '#c4c4c4' },
   '--vv-git-add': { dark: '#81b88b', light: '#1a7f37' },
   '--vv-git-mod': { dark: '#e2c08d', light: '#9a6700' },
