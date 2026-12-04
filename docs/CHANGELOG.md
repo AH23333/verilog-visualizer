@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vl] — 2026-12-04
+
+- **自定义门保存框取消后焦点还给入口钮**：沙盒工具栏「自定义门」保存框按 Esc 或点 × 只关框清名，输入框卸载即焦点掉回 body——键盘用户要重新 Tab 找入口。现入口钮挂 `gateButtonRef`，Esc 与 × 共走 `cancelSaveGate()`：关框后在下一帧（无 rAF 宿主退回 `queueMicrotask`）把焦点还给「自定义门」钮。新增 `gateSaveFocusRestoreR667vl` 2 测；定向工具栏 3 文件 4 测＋门名旧钉、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vk] — 2026-12-04
 
 - **消息编辑取消后焦点还给编辑钮**：AI 会话里点「编辑消息」进编辑框后，按 Esc 或点「取消」只 `setEditing(false)`，编辑框卸载、焦点掉回 body——键盘用户得从面板顶部重头 Tab 才能找回那颗钮。现编辑钮挂 `editButtonRef`，Esc 与取消钮共走 `cancelEdit()`：收起编辑框后在下一帧（无 rAF 宿主退回 `queueMicrotask`）把焦点还回「编辑消息」钮，输入不留、位置不丢。新增 `aiEditFocusRestoreR667vk` 2 测；定向 3 文件 22 测、`tsc --noEmit` 全过。

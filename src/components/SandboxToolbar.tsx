@@ -1,6 +1,6 @@
 import { Undo2, Play, Pause, StepForward, RotateCcw, Redo2, RotateCw, Save, Cpu,
   FunctionSquare, Download, FileCode, Link2, SlidersHorizontal, AudioWaveform, ShieldCheck } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { settingsStore, type SandboxSettings } from '../store/settingsStore';
 import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
@@ -45,6 +45,17 @@ function SandboxToolbar({
   setGateName, handleSaveGate, setSavingGate, setGateError, setExprGenOpen, handleExportSvg,
   handleExportNetlist, handleExportDjs, setFileBindingId, setIoOpen, ioOpen, onRunDrc,
 }: Props) {
+  // R667vl：自定义门保存框 Esc/× 收起后焦点掉回 body——还给「自定义门」入口钮。
+  const gateButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelSaveGate = (): void => {
+    setSavingGate(false);
+    setGateName('');
+    setGateError(null);
+    const schedule = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (cb: FrameRequestCallback) => queueMicrotask(() => cb(performance.now()));
+    schedule(() => gateButtonRef.current?.focus());
+  };
   // R596／#34：窄段（真窗 480+坞开＝宿主 100 档）里 topbar 曾 wrap 成 665 高、钮被挤到
   // min-content＝「自定义门」竖排一字一行——改与 CanvasToolbar 同款家法：单行＋横向滚动，
   // 钮保固有宽（⛔ 挤瘪⛔ 藏功能，够不到＝滚得到）。sm 一颗兜住所有文本钮（dis 展开自 sm）。
@@ -150,17 +161,17 @@ function SandboxToolbar({
       {savingGate ? (
         <>
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
-            onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') handleSaveGate(); if (e.key === 'Escape') { setSavingGate(false); setGateName(''); setGateError(null); } }}
+            onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') handleSaveGate(); if (e.key === 'Escape') cancelSaveGate(); }}
             placeholder={t('自定义门名称')}
             aria-label={t('自定义门名称')}
             data-testid="gate-name-input"
             style={{ width: 110, flexShrink: 0, padding: '3px 6px', fontSize: 'var(--fs-xs)', background: 'var(--surface)',
               color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 3 }} />
           <button type="button" onClick={handleSaveGate} data-testid="confirm-save-gate" title={t('确认保存为自定义门')} style={sm}>{t('确定')}</button>
-          <button type="button" onClick={() => { setSavingGate(false); setGateName(''); setGateError(null); }} aria-label={t('取消保存自定义门')} title={t('取消')} style={sm}>×</button>
+          <button type="button" onClick={cancelSaveGate} aria-label={t('取消保存自定义门')} title={t('取消')} style={sm}>×</button>
         </>
       ) : (
-        <button type="button" onClick={() => setSavingGate(true)} disabled={!activeFile} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu aria-hidden="true" size={13} />{t('自定义门')}</button>
+        <button type="button" ref={gateButtonRef} onClick={() => setSavingGate(true)} disabled={!activeFile} data-testid="save-as-gate" title={t('将当前电路保存为自定义门')} style={activeFile ? sm : dis}><Cpu aria-hidden="true" size={13} />{t('自定义门')}</button>
       )}
       <button type="button" onClick={() => setExprGenOpen(true)} disabled={!activeFile} data-testid="expr-gen" title={t('输入布尔表达式自动生成电路图（a & b | !c）')} style={activeFile ? sm : dis}><FunctionSquare aria-hidden="true" size={13} />{t('表达式生成')}</button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
