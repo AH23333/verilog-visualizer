@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R725] — 2026-12-05
+
+- **ChatPanel 收起 API 配置后焦点不再掉回 body**：那颗「API 配置」收起钮就住在被卸载的配置面板里，点击后自身消失，键盘焦点落空。给 composer 消息输入框挂 `composerInputRef`，收起时先关面板、下一帧把焦点交给仍存在的输入框。新增 `chatConfigCloseFocusR725` 2 测；ChatPanel 族 6 册 30 过；`tsc --noEmit` 0。
+
+---
+
 ## [R724] — 2026-12-05
 
 - **子电路展开/收起箭头回到 24px 点击地板**：`SandboxSidebar` 的子树箭头旧形 12×16，键盘有 `aria-expanded`／`aria-controls`，鼠标却极难点中。按钮改为 24×24，行内上下内边距由 2px 收为 0，左右各 -4px 抵消新增横向占位；行高不因放大而变胖。新增 `sandboxSubtreeTargetR724` 2 测；侧栏/子树族 10 册 22 过；`tsc --noEmit` 0。

@@ -179,6 +179,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   const [models, setModels] = useState<AgentModel[]>([]);
   const [modelsError, setModelsError] = useState('');
   const [configOpen, setConfigOpen] = useState(false);
+  // R725：配置面板里那颗「收起」点了会把自己卸载——焦点必须交给一个仍在场的落点，
+  // 否则键盘用户直接掉回 body。回消息输入框是同一块 composer 的稳定入口。
+  const composerInputRef = useRef<HTMLInputElement>(null);
   const [modelDraft, setModelDraft] = useState('');
   const { attachments, addFile, addPath, remove, clear, error: attachmentError } = useAgentAttachments();
   const connection = useAgentConnection({ agent, refresh: () => refreshAgent() });
@@ -492,6 +495,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         )}
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
           <input
+            ref={composerInputRef}
             aria-label={t('消息')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -542,7 +546,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         {configOpen && (
           <div data-workbench-ai-config="" id="vv-chat-ai-config" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 7, border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 4, background: 'var(--vscode-sideBar-background, #252526)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" aria-controls="vv-chat-ai-config" onClick={() => setConfigOpen(false)}
+              <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" aria-controls="vv-chat-ai-config" onClick={() => { setConfigOpen(false); requestAnimationFrame(() => composerInputRef.current?.focus()); }}
                 style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
                 <span className="codicon codicon-settings" style={{ fontSize: 11, marginRight: 3 }} aria-hidden="true" />{t('API 配置')}
               </button>
