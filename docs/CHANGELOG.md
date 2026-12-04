@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R817] — 2026-12-05
+
+- **画布导出菜单挂回画布地标**：axe 抓出 `#vv-canvas-export-menu` 直挂 `body`，整块落在 `main/region` 之外（`region`）。portal 宿主改成从导出钮向上找最近的 `[role="main"]` / `[role="region"]`，找不到才退回 `body`；`position: fixed` 定位不变。新增 `canvasExportMenuLandmarkR817` 1 测；画布／波形／输入／导出四态 axe 全 0；`tsc --noEmit` 0。
+
+---
+
 ## [R816] — 2026-12-05
 
 - **画布工具条三颗激活态补足底色对比**：axe 在独立画布页打开波形／输入面板后抓出激活钮白字落在 `--accent #6366f1` 上只有 **4.46:1**。暂停／波形／输入三颗的兜底底色统一改 `#4f46e5`（约 6.3:1），壳内仍吃 `--vscode-button-background`。新增 `canvasToolbarActiveR816` 1 测；`tsc --noEmit` 0。

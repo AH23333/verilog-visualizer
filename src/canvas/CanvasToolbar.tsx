@@ -291,7 +291,7 @@ export default function CanvasToolbar({
               >{it.label}</button>
             ))}
           </div>,
-          document.body,
+          exportButtonRef.current?.closest('[role="main"], [role="region"]') ?? document.body,
         )}
       </div>
     </div>
