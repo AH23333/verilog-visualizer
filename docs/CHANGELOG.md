@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nu] — 2026-12-03
+
+- **输入框对话框的读屏名走中文**：QuickInput 输入框对话框无标题无提示时 aria-label 兜底硬编码英文 input；输入框本身已有中文兜底。对话框改 t(输入内容)，en 表补 Input。新增 quickInputDialogNameR667nu。
+
+---
+
 ## [R667nt] — 2026-12-03
 
 - **选择框无标题时的读屏名走中文**：QuickPick 无 title 时对话框与 listbox 的 aria-label 兜底都硬编码英文 pick，中文界面读屏突然念英文。两处改 t(选择)，en 表补 Select。新增 quickPickNameI18nR667nt。

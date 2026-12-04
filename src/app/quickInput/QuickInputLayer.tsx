@@ -80,7 +80,7 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
 
   return (
     <div className="fixed inset-0 z-[2100] flex items-center justify-center" style={overlayStyle} onClick={() => onDone(undefined)}>
-      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? o.prompt ?? 'input'}
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? o.prompt ?? t('输入内容')}
         data-fs-dialog={o.anchor}
         className="animate-fade-in w-[400px] max-w-[92vw] rounded-xl border shadow-2xl" style={panelStyle}
         onClick={(e) => e.stopPropagation()}
