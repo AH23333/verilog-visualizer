@@ -756,3 +756,10 @@ code[class*="language-"] {
 
 /* R667ok：只给读屏的短前缀（视觉隐藏，不占位）。 */
 .vv-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* R799：占位符不再被浏览器默认半透明压灰——Firefox 默认 opacity .54，浅色主题下几乎读不出。 */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}

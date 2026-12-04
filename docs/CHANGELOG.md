@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R799] — 2026-12-05
+
+- **占位符不再半透明**：`input::placeholder` / `textarea::placeholder` 统一 `color: var(--text-muted); opacity: 1`。Firefox 默认把占位符压到 .54 透明，浅色主题下「如 0000 / 留空」这类提示几乎读不出。新增 `globalA11ySweepR799` 1 测。
+
+---
+
 ## [R798] — 2026-12-05
 
 - **输入/下拉全局 24px 地板**：与 R797 同一条兜底——`input`（排除 checkbox/radio/range/color）与 `select` 统一 `min-height: 24px`。此前 FSM 表、端口表已逐处补过，这条规则罩住后续新表单和窄表格里的漏网控件；复选框、单选、滑杆、取色器保留原生小尺寸，不被撑变形。新增 `globalFieldFloorR798` 2 测；地板四册 9 过；`tsc --noEmit` 0。
