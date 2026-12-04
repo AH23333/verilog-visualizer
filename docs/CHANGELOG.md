@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R687] — 2026-12-05
+
+- **API 配置钮忙碌期不夺焦**：面板头「API 配置」在 `busy` 时挂原生 `disabled`；轮一开始，正停在这颗上的焦点被送回 `body`。改 `aria-disabled` 保留焦点，`onClick` 忙碌时短路；灰态/手型按 `busy` 同步，按钮仍参与 Tab 序。新增 `configToggleBusyFocusR687` 2 测；`aiPanelPolish`/`aiPanelMisc` 共 48 过；`tsc --noEmit` 0。
+
+---
+
 ## [R686] — 2026-12-05
 
 - **AI 服务切换忙碌期不夺焦**：面板头「AI 服务」下拉在无后端/本轮在跑时挂原生 `disabled`；轮一开始，正停在下拉上的焦点被送回 `body`。改 `aria-disabled` 保留焦点，`onChange` 在无后端或忙碌时短路；灰态按同一判据 `.55`，标题仍说明「结束后再切换」。新增 `backendSelectBusyFocusR686` 2 测；`aiPanelMisc` 共 30 过；`tsc --noEmit` 0。

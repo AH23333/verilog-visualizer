@@ -706,9 +706,9 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
           data-workbench-ai-config-toggle
           aria-expanded={configOpen}
           aria-controls={configOpen && agent ? (agent.backend === 'aider' ? 'vv-ai-config-aider' : 'vv-ai-config-native') : undefined}
-          disabled={busy}
-          onClick={() => onConfigOpenChange(!configOpen)}
-          style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
+          aria-disabled={busy || undefined}
+          onClick={() => { if (!busy) onConfigOpenChange(!configOpen); }}
+          style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.55 : 1, fontFamily: 'inherit' }}
         >
           <span className="codicon codicon-settings" style={{ fontSize: 12, marginRight: 4 }} aria-hidden="true" />
           {t('API 配置')}
