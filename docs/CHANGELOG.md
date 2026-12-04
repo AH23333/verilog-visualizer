@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R711] — 2026-12-05
+
+- **快照退回钮忙碌期保留焦点**：`SnapshotDialog` 每行「退回这一版」在 `busySeq !== null` 时用原生 `disabled`，点下即把焦点丢回 `body`；改 `aria-disabled` + 点击短路，退回落盘期间焦点留在钮上。新增 `snapshotRestoreFocusR711` 1 测；与快照对话框/可读名/接缝/按钮类型四钉共 12 过；`tsc --noEmit` 0。
+
+---
+
 ## [R710] — 2026-12-05
 
 - **沙盒工具条状态变化不夺焦**：单步（运行/暂停切换）、撤销/重做（栈变化）、旋转（选区变化）、保存/自定义门/表达式生成/导出/部件绑定/DRC（文件态变化）全由原生 `disabled` 改 `aria-disabled`，点击统一短路；灰态与手型沿用既有 `dis`。更新 `r502SimControls` 单步旧钉。新增 `sandboxToolbarBusyFocusR710` 3 测；与 `r500ExportPolish`/`r596ToolbarFit`/工具条三钉/门保存焦点两钉共 35 过；`tsc --noEmit` 0。
