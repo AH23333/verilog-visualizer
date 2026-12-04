@@ -141,7 +141,7 @@ describe('R593 C) 形状不变量（⛔ 借修病形顺手改产品形状）', (
     expect(block).toContain("maxWidth: 'calc(100% - 24px)'");
     expect(block, 'zIndex 那颗⛔ 被我顺手挪（R523 的互遮账就靠它）').toContain('zIndex: 25');
     expect(src('sandbox'), '横幅堆叠容器的 84% 帽⛔ 动').toContain("maxWidth: '84%'");
-    expect(decomment(src('canvasApp')), '画布提示条的 70% 帽⛔ 动').toContain("maxWidth: '70%'");
+    expect(decomment(src('canvasApp')), '画布提示条的 70% 帽⛔ 动（R849 仅加 96px 侧轨下限，70% 仍是宽屏帽）').toContain("maxWidth: 'min(70%, calc(100% - 96px))'");
     expect(src('doc').slice(src('doc').indexOf('data-doc-error-stack'), src('doc').indexOf('data-doc-error-stack') + 320), '错误脸栈的 86% 帽⛔ 动').toContain("maxWidth: '86%'");
   });
 
