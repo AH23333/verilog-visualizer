@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wm] — 2026-12-04
+
+- **画布全局键让路模态与可编辑区**：沙盒画布把 Ctrl+A/C/X/V/D/S/F/Z/R、Delete、方向键挂在 document 上，旧形只挡 INPUT/TEXTAREA/SELECT：焦点在展开模态/端口框的按钮上时按 Ctrl+S 会保存画布、Ctrl+A 会全选器件；contenteditable 也不在挡内。现 keydown 首段同时挡 `contenteditable=true` 与 `[role="dialog"]`/`[aria-modal="true"]`，模态与可编辑区整颗让路；画布内正常快捷键不变。新增 `canvasShortcutOverlayGuardR667wm` 1 测；定向画布 2 文件 2 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667wl] — 2026-12-04
 
 - **画布 Esc 让位模态**：沙盒展开模态/端口框/重命名框开着时，Esc 的 document 监听先于 useEscapeClose 的 window 监听执行：模态还没关，画布选中与内层格已被清掉。现 Esc 在 pane 门控后先看落点是否在 `[role="dialog"]`/`[aria-modal="true"]` 内，命中即整颗让给模态；菜单分层逻辑不变。同步 c631/c? 旧钉，新增 `canvasEscModalLayerR667wl` 1 测；定向画布 3 文件 3 测、`tsc --noEmit` 全过。

@@ -2598,6 +2598,8 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return;
+      // R667wm：模态/对话框里的按钮焦点也⛔ 吃画布全局键（Ctrl+S/Z/A…）；可编辑区同样让路。
+      if (target && target.closest?.('[contenteditable="true"], [role="dialog"], [aria-modal="true"]')) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       if (mod && k === 'a') { e.preventDefault(); selectAll(); return; }
