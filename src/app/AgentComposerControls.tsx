@@ -210,6 +210,9 @@ export function AgentComposerControls({
     : permissionMode?.trim() || 'default';
   const currentPermissionLabel = permissionOptions.find((o) => o.id === currentPermission)?.label
     ?? t('未知权限（{mode}）', { mode: currentPermission });
+  // R667po：可见字与 aria-label 必须同源——不可改权限时钮上写「权限不适用/固定自动同意」，
+  // 旧 aria-label 仍念「当前权限 · 默认」，语音控制念屏上文字点不中（axe label-content-name-mismatch）。
+  const permissionFace = canChangePermission ? currentPermissionLabel : backend === 'aider' ? t('固定自动同意') : t('权限不适用');
   const currentModel = models.find((m) => m.id === model);
   const defaultModel = models.find((m) => m.isDefault);
   const modelLabel = backend === 'mock'
@@ -349,7 +352,7 @@ export function AgentComposerControls({
             aria-haspopup={canChangePermission ? 'listbox' : undefined}
             aria-controls={openMenu === 'permission' ? `${menuId}-permission` : undefined}
             aria-expanded={canChangePermission ? openMenu === 'permission' : undefined}
-            aria-label={`${t('当前权限')} · ${currentPermissionLabel}`}
+            aria-label={`${t('当前权限')} · ${permissionFace}`}
             disabled={disabled || !canChangePermission}
             title={canChangePermission
               ? t('当前权限：{mode}', { mode: currentPermissionLabel })
@@ -362,7 +365,7 @@ export function AgentComposerControls({
           >
             <span className="codicon codicon-shield" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
             <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {canChangePermission ? currentPermissionLabel : backend === 'aider' ? t('固定自动同意') : t('权限不适用')}
+              {permissionFace}
             </span>
             {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
           </button>

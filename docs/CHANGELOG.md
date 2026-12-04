@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667po] — 2026-12-03
+
+- **权限钮可访问名含可见字**：axe 报 button[data-workbench-ai-permission] label-content-name-mismatch：不可改权限时可见字是「权限不适用」/「固定自动同意」，aria-label 仍念「当前权限 · 默认」。抽 permissionFace 同时喂 aria-label 与可见文本；可改权限时行为不变。axe label-content-name-mismatch 复跑 0。新增 permissionFaceLabelR667po。
+
+---
+
 ## [R667pn] — 2026-12-03
 
 - **命令中心可访问名含可见窗题**：axe 4.14 在欢迎页报 label-content-name-mismatch（serious）：.tb-command-center 可见文字是「AI 面板 - Verilog Visualizer」，aria-label 只有「命令面板（Ctrl+Shift+P）」，语音控制用户念屏上文字点不中。窗题抽 windowTitle 常量，aria-label 改为「窗题，命令面板（Ctrl+Shift+P）」；可见文字同源。axe 复跑 label-content-name-mismatch 0。新增 commandCenterLabelR667pn。
