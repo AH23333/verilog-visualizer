@@ -885,6 +885,22 @@ interface MessageBranchValue {
 }
 const MessageBranchContext = createContext<MessageBranchValue | null>(null);
 
+/**
+ * R667tm：AI 对话流此前是个裸 div（ThreadPrimitive.Viewport 自带 DOM 无 role/aria-live）——
+ * 读屏用户发完问题后收不到「回答开始了/答案到了」的任何提示，只能自己 Tab 回消息区翻。
+ * 补 role=log＋polite 活区：流式期间 aria-busy 压住逐 token 播报，一轮结束才把整段结果读一遍。
+ */
+function AiThreadViewport({ children }: { children: ReactNode }) {
+  const running = useAuiState((s) => s.thread.isRunning);
+  return (
+    <ThreadPrimitive.Viewport autoScroll role="log" aria-live="polite" aria-relevant="additions text"
+      aria-busy={running || undefined} aria-label={t('对话记录')}
+      style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
+      {children}
+    </ThreadPrimitive.Viewport>
+  );
+}
+
 type BranchBinding = AiThreadSessionBinding & { ocSessionId: string };
 interface PendingBranch extends BranchRequestIdentity {
   settled: boolean;
@@ -2047,7 +2063,7 @@ export default function AIPanel() {
           {/* R594：地板＝composer 的固有高（高窗 var 落回 0＝改前一字不动）；父⛔ 比子矮＝
               溢出交给坞根那条可滚的缝，⛔ 靠 `.ide-ai-dock{overflow:hidden}` 把发送钮切在屏外。 */}
           <ThreadPrimitive.Root style={{ flex: '1 1 auto', minHeight: 'var(--ai-thread-min, 0)', display: 'flex', flexDirection: 'column' }}>
-          <ThreadPrimitive.Viewport autoScroll style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', padding: '0 12px 4px', display: 'flex', flexDirection: 'column' }}>
+          <AiThreadViewport>
             <ThreadPrimitive.Empty>
               {/* R667x：抬头已有「AI 助手」，输入框已有「问点什么…」；空态只留 sparkle，
                   不再在面板中心重复标题与占位句。 */}
@@ -2063,7 +2079,7 @@ export default function AIPanel() {
             {/* 块⑥：killed 才画已停止；确认中/未确认由共享回执独立上屏。 */}
             <StoppedBadge stop={agentStop.state} />
             <AgentStopNotice stop={agentStop.state} retry={() => { void agentStop.controller.stop(); }} recover={() => { void agentStop.controller.recover(); }} />
-          </ThreadPrimitive.Viewport>
+          </AiThreadViewport>
           <ComposerRow noHost={noHost} canSend={agentStop.controller.canSend() && !mutationBusy} error={attachmentError} controls={
             <AgentComposerControls
               backend={agent?.backend ?? ''}

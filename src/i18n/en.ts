@@ -764,6 +764,7 @@ export const EN: Record<string, string> = {
   'AI 面板': 'AI panel',
   // 用户反馈⑥（2026-11-16）：AI 面板美化——面板头＋空态欢迎面共用标题（VS Code Copilot Chat 拉齐）。
   'AI 助手': 'AI Assistant',
+  '对话记录': 'Conversation log',
   '默认会话': 'Default conversation',
   '新会话': 'New conversation',
   '切换会话': 'Switch conversation',

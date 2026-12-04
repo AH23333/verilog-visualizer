@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tm] — 2026-12-03
+
+- **AI 对话流 role=log 活区**：assistant-ui 的 ThreadPrimitive.Viewport 实读是个裸 div（无 role/aria-live，已在真窗 DOM 复核）：读屏用户发完问题后听不到「回答开始/答案到了」，只能自己 Tab 回消息区翻。修：包一层 AiThreadViewport，视口挂 role=log + aria-live=polite + aria-relevant="additions text" + aria-label「对话记录」；流式期间 aria-busy=isRunning 压住逐 token 播报，一轮结束才整段读。真窗复核 role=log 在册。
+
+---
+
 ## [R667tl] — 2026-12-03
 
 - **toast 内件按内容签名重挂（旁颗到达不抽焦点）**：notice.sync 每次快照都对全栈每颗 replaceChildren：用户键盘焦点停在第一颗 toast 的「重试/关闭」上时，旁边来一条新提示（或任意一颗自退）＝整颗 DOM 重建，焦点掉回 body，下一次 Tab 得从头走。修：每颗记 data-vv-sig（级别+文案+动作钮名），签名不变就只更新边框，不重挂内件；内容真变才 replaceChildren。动作回调走服务层条目引用，签名相同也不会留陈旧闭包。
