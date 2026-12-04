@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R676] — 2026-12-05
+
+- **问题面板零计数筛选钮不再夺焦**：错误/警告两开关在计数为 0 时挂原生 `disabled`；诊断一清零，正停在上面的键盘焦点就被赶到 `body`，底面板接下来的 Tab 从头走。两钮改 `aria-disabled` 保留可聚焦性，`onClick` 在零计数时短路；`vv-bp-filter-sev-zero` 仍负责灰态。更新 `problemsZeroBadgeR667aw` 钉；`problemsFilterNames`/`problemsZeroAria`/`a11ySurface`/`bottomTabsMount` 共 23 测过；`tsc --noEmit` 0。
+
+---
+
 ## [R675] — 2026-12-05
 
 - **检查点册子补列表语义，锁定钮不再假装可点**：名册容器与行原来都是无角色 `div`，读屏读不出「共几颗、第几颗」；三颗回滚钮改成 `aria-disabled` 后仍留着 `cursor:pointer` 和原色，看起来还能按。名册改 `role="list"`＋`aria-label`，行改 `role="listitem"`；三颗钮统一走 `lockedButtonStyle`，锁定时 `opacity:0.55`、`cursor:default`，开锁恢复原样。新增 `checkpointListLockStyleR675` 2 测；检查点相邻 25 测；共 27 过；`tsc --noEmit` 0。

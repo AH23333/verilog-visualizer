@@ -10,8 +10,10 @@ describe('R667aw 问题面板零计数不装徽章', () => {
     const s = read('src/app/BottomPanel.tsx');
     expect(s).toContain("view.showErrors && counts.errors > 0 ? ' vv-bp-filter-sev-on' : ''");
     expect(s).toContain("counts.errors === 0 ? ' vv-bp-filter-sev-zero' : ''");
-    expect(s).toContain('disabled={counts.errors === 0}');
-    expect(s).toContain('disabled={counts.warnings === 0}');
+    expect(s).toContain('aria-disabled={counts.errors === 0 || undefined}');
+    expect(s).toContain('aria-disabled={counts.warnings === 0 || undefined}');
+    expect(s).toContain("if (counts.errors > 0) toggleProblemsSeverity('error')");
+    expect(s).toContain("if (counts.warnings > 0) toggleProblemsSeverity('warning')");
     const css = read('src/app/ide.css');
     expect(css).toContain('.vv-bp-filter-sev:disabled, .vv-bp-filter-sev-zero { opacity: 0.45;');
   });

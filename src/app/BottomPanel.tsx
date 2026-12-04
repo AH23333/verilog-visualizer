@@ -293,8 +293,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 title={counts.errors === 0 ? t('错误：0') : t('错误：{n}（点击切换显隐）', { n: counts.errors })}
                 aria-label={counts.errors === 0 ? t('错误：0') : t('错误：{n}（点击切换显隐）', { n: counts.errors })}
                 aria-pressed={counts.errors > 0 && view.showErrors}
-                disabled={counts.errors === 0}
-                onClick={() => toggleProblemsSeverity('error')}>
+                aria-disabled={counts.errors === 0 || undefined}
+                onClick={() => { if (counts.errors > 0) toggleProblemsSeverity('error'); }}>
                 <span className="codicon codicon-error" aria-hidden="true" />{counts.errors}
               </button>
               <button type="button"
@@ -303,8 +303,8 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 title={counts.warnings === 0 ? t('警告：0') : t('警告：{n}（点击切换显隐）', { n: counts.warnings })}
                 aria-label={counts.warnings === 0 ? t('警告：0') : t('警告：{n}（点击切换显隐）', { n: counts.warnings })}
                 aria-pressed={counts.warnings > 0 && view.showWarnings}
-                disabled={counts.warnings === 0}
-                onClick={() => toggleProblemsSeverity('warning')}>
+                aria-disabled={counts.warnings === 0 || undefined}
+                onClick={() => { if (counts.warnings > 0) toggleProblemsSeverity('warning'); }}>
                 <span className="codicon codicon-warning" aria-hidden="true" />{counts.warnings}
               </button>
               {/* B41：分组模态钮（VS Code Problems「Group by Severity」面——按文件/按严重度两档翻面；
