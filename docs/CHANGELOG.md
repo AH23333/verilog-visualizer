@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ov] — 2026-12-03
+
+- **仿真拉起臂身份恒定，下游依赖可写实**：SandboxCanvas 的 startSimClamped 每渲染换身份，ensureSimRunning、配置补做 effect、commit 三处都不敢把它写进依赖，exhaustive-deps 连报三条。改为 ref 持当下闭包＋空依赖 useCallback 的稳定门面，三处依赖补实；拉起仍读最新设置与器件数，回调身份不再抖。新增 sandboxStartSimIdentityR667ov。
+
+---
+
 ## [R667ou] — 2026-12-03
 
 - **文档绑定通道只认 initialBindings 一颗输入**：SandboxCanvas 的 doc 绑定同步 effect 为躲开轮询对象换身份把依赖收窄到 doc?.initialBindings，但回调里仍写 doc?.initialBindings，exhaustive-deps 追着 doc 报缺。先把字段摘成 docInitialBindings，effect 只读这一颗；doc 为 null 与无绑定都走同一早退，行为不变。新增 sandboxDocBindingsDepR667ou。

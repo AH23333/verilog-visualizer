@@ -166,10 +166,14 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
   const simDevCount = (): number => {
     try { return (paperRef.current?.model.getCells() ?? []).filter((cell: unknown) => !(cell as { isLink?: () => boolean }).isLink?.()).length; } catch { return 0; }
   };
-  const startSimClamped = (c: { start: () => void } | null | undefined): void => {
+  const startSimClampedRef = useRef<(c: { start: () => void } | null | undefined) => void>(() => {});
+  startSimClampedRef.current = (c: { start: () => void } | null | undefined): void => {
     if (!c) return;
     try { setSimInterval(c as never, settingsStore.getSandboxSettings().simSpeedMs, true, simDevCount()); } catch { try { c.start(); } catch { /* 引擎状态不允许 */ } }
   };
+  // 身份恒定、每次调用读当下闭包：下游 useCallback/effect 可以放心把它写进依赖，
+  // ⛔ 因设置/器件数变化就整批重挂（R667ov）。
+  const startSimClamped = useCallback((c: { start: () => void } | null | undefined): void => startSimClampedRef.current(c), []);
   const [running, setRunning] = useState(true);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const pendingResetJsonRef = useRef<string | null>(null);
@@ -771,7 +775,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       try { startSimClamped(circuit); } catch { /* ignore */ }
       showToast(t('引擎此前被连线告警停止，已自动恢复运行'));
     }
-  }, [showToast]);
+  }, [showToast, startSimClamped]);
 
 
   useEffect(() => settingsStore.subscribe(() => setSettings(settingsStore.getSandboxSettings())), []);
@@ -804,7 +808,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       setRunning(false);
       try { circuit.stop(); } catch { /* 同上 */ }
     }
-  }, [settings]);
+  }, [settings, startSimClamped]);
 
   const gridSize = Math.max(1, settings.gridSize || 16);
   // R392 深自检（①-P2-5）：gridSize 走 ref——pasteClipboard 直引 gridSize 变量导致身份随设置变
@@ -1020,7 +1024,7 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
         }
       }
     } catch { /* ignore */ }
-  }, [showToast]);
+  }, [showToast, startSimClamped]);
 
   const rebuildFromJson = useCallback((json: string) => {
     const paper = paperRef.current;
