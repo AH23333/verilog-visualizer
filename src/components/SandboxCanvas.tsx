@@ -2609,7 +2609,12 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       if (mod && k === 'y') { e.preventDefault(); redo(); return; }
       if (mod && k === 'r') { e.preventDefault(); rotateSelection(e.shiftKey ? -90 : 90); return; }
       if (mod && (k === '0' || e.key === ')')) { e.preventDefault(); resetView(); return; }
-      if (e.key === 'Escape') { setSelection([]); setMenu(null); setInnerCell(null); return; }
+      // R667vd：Esc 只归本格——旧形在 AI 面板/设置/其他分栏按 Esc 也会清掉沙盒选中、
+      // 关掉沙盒菜单（document 监听无 pane 门控）。探针判定不真吃键就不碰。
+      if (e.key === 'Escape') {
+        if (!paneHereRef.current) return;
+        setSelection([]); setMenu(null); setInnerCell(null); return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (!selectionRef.current.size) return;
         e.preventDefault();

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vd] — 2026-12-04
+
+- **沙盒画布的 Esc 加 pane 门控**：沙盒画布把 Esc 挂在 document 上且无 pane 门控：光标在 AI 面板、设置或别的分栏时按 Esc，也会清掉画布选中、关掉沙盒菜单。现 Esc 先读既有 `paneHereRef` 探针，最后落点不在本格就整颗不碰（探针不真吃键）。新增 `sandboxEscPaneR667vd`；定向该测试 1 测、`tsc --noEmit` 全过。附：同轮扫沙盒族发现 5 颗 c590 后旧钉漂移（`sandboxFileKeyboardR667gf`、`sandboxFileRowButtonR667oi`、`sandboxTreeSelectedR667lf`、`sandboxSidebarKeyboardR667fg`、`sandboxSidebarButtonTypeR667qo`），另批对账。
+
+---
+
 ## [R667vc] — 2026-12-04
 
 - **Peek 浮层的全局键盘接入 Esc 台账**：Peek 浮层的键盘处理器挂在 window **capture** 相，开层即无条件吞 ↑/↓/Enter/Esc：命令面板或快速输入后开时，箭头仍在偷改 Peek 选中行，`Enter` 还会直接把源码跳走，Esc 先关 Peek 并 `stopPropagation` 让上层收不到。现以 `escId` 报到，`escBelongsTo` 不在最顶时整颗键都不碰；关层销账。新增 `peekEscLedgerR667vc`；定向 Peek/跳转 5 文件 40 测、`tsc --noEmit` 全过。
