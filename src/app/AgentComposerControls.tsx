@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { t } from '../i18n';
+import { claimEsc, escBelongsTo, releaseEsc } from './keyboardGuards';
 import { errorText } from './errorText';
 import type { AgentAttachment } from './useAgentAttachments';
 import { configureOpencodePermission } from './useAgentConnection';
@@ -202,6 +203,7 @@ export function AgentComposerControls({
   const [permissionConfirm, setPermissionConfirm] = useState(false);
   const [permissionError, setPermissionError] = useState('');
   const menuId = useId();
+  const menuEscId = useId();
   const canChangePermission = backend === 'claude' || backend === 'opencode';
 
   const permissionOptions: MenuOption[] = backend === 'opencode' ? [
@@ -253,6 +255,9 @@ export function AgentComposerControls({
 
   useEffect(() => {
     if (!openMenu) return;
+    // R667uy：菜单也进全场 Esc 台账——旧形只挂 document 捕获、不查账：菜单开着时上层再弹
+    // 快速输入/确认框，一颗 Esc 会先被这里 preventDefault 吞掉并关掉底下的菜单，上层反而不动。
+    claimEsc(menuEscId);
     const onPointerDown = (e: PointerEvent): void => {
       if (!rootRef.current?.contains(e.target as Node)) closeMenu(false);
     };
@@ -260,6 +265,8 @@ export function AgentComposerControls({
       if (e.key !== 'Escape') return;
       // 确认层自己收 Esc（只退这一层，菜单继续开）——捕获相 ⛔ 抢先连坐关整张菜单。
       if ((e.target as HTMLElement | null)?.closest?.('[data-workbench-ai-permission-confirm]')) return;
+      // 后开的上层消费者（快速输入/审批卡…）才是这颗 Esc 的主人，底下的菜单让路。
+      if (!escBelongsTo(menuEscId)) return;
       e.preventDefault();
       e.stopPropagation();
       closeMenu(true);
@@ -267,10 +274,11 @@ export function AgentComposerControls({
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
+      releaseEsc(menuEscId);
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [openMenu, closeMenu]);
+  }, [openMenu, closeMenu, menuEscId]);
 
   useEffect(() => { if (disabled) { setOpenMenu(null); setPermissionConfirm(false); } }, [disabled]);
 

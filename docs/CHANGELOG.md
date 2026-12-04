@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667uy] — 2026-12-04
+
+- **输入区下拉的 Esc 接入台账，不再吞上层一键**：AI 输入区的权限/模型下拉在 document 捕获相挂 Esc，只判键不查账：菜单开着时再弹出快速输入或确认框，菜单先 `preventDefault` 吞掉这颗 Esc 并关闭自己，上层对话框反而不动。现给菜单 `menuEscId`（`useId`），开菜单 `claimEsc`、关菜单 `releaseEsc`，捕获相在确认层让路之后加 `escBelongsTo(menuEscId)` 守卫——只有自己最顶才收，后开的上层先拿走。新增 `composerEscLedgerR667uy`（接线＋守卫先于吞键）；定向输入区 6 文件 12 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667ux] — 2026-12-04
 
 - **会话重命名标签点到输入框**：AI 面板「重命名会话」弹层的可见 `<label>名称</label>` 没有 `htmlFor`，输入框也没有 `id`：点「名称」二字不会聚焦，读屏只能靠输入框自己的 `aria-label` 兜底。给输入框补 `id="ai-thread-rename-input"`、标签补 `htmlFor` 同名；新增 `aiRenameLabelR667ux` 静态对钉。定向 AI 面板 2 文件 30 测、`tsc --noEmit` 全过。
