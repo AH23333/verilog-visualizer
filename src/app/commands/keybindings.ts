@@ -120,7 +120,8 @@ const ariaKey = (raw: string): string | undefined => {
   const alias = ARIA_KEYS[k.toLowerCase()];
   if (alias) return alias;
   if (/^f\d{1,2}$/i.test(k)) return k.toUpperCase();
-  if (k.length === 1) return k;
+  // 单字符必须是可上键盘的键（字母/数字/常见标点）；「▶」这类子菜单箭头⛔ 冒充快捷键。
+  if (k.length === 1 && /^[A-Za-z0-9`~!@#$%^&*()_+={}[\]|\\:;"'<>,.?/-]$/.test(k)) return k;
   return undefined;
 };
 export function toAriaShortcut(display: string | null | undefined): string | undefined {
