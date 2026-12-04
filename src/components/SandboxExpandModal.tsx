@@ -296,7 +296,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
             {stack.map((s, i) => (
               <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {i > 0 && <span style={{ color: 'var(--text-muted)' }}>›</span>}
-                <button data-crumb="" onClick={() => setStack(stack.slice(0, i + 1))}
+                <button type="button" data-crumb="" onClick={() => setStack(stack.slice(0, i + 1))}
                   title={t('返回该层')}
                   aria-label={t('返回第 {n} 层「{name}」', { n: i + 1, name: crumbLabel(s) })}
                   aria-current={i === stack.length - 1 ? 'page' : undefined}
@@ -309,14 +309,14 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
               </span>
             ))}
             {stack.length > 1 && (
-              <button onClick={() => setStack(stack.slice(0, 1))} title={t('回到最外层')}
+              <button type="button" onClick={() => setStack(stack.slice(0, 1))} title={t('回到最外层')}
                 style={{ background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 4,
                   color: 'var(--text-muted)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '1px 5px' }}>
                 {t('⤒ 顶层')}
               </button>
             )}
           </span>
-          <button onClick={onClose} data-testid="expand-close" aria-label={t('关闭')} title={t('关闭')}
+          <button type="button" onClick={onClose} data-testid="expand-close" aria-label={t('关闭')} title={t('关闭')}
             style={{ width: 24, height: 24, border: '1px solid var(--border)', borderRadius: 4,
               background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
@@ -358,7 +358,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
             {([['−', () => zoomBy(1 / 1.25), t('缩小')], ['+', () => zoomBy(1.25), t('放大')],
               [t('适应'), zoomFit, t('缩放到整张图可见')], ['1:1', zoomActual, t('按实际大小显示')]] as [string, () => void, string][])
               .map(([txt, fn, tip]) => (
-              <button key={txt} data-xz={txt} onClick={fn} title={t('{tip}（滚轮以光标为中心缩放，Shift+滚轮左右平移）', { tip })} aria-label={tip}
+              <button type="button" key={txt} data-xz={txt} onClick={fn} title={t('{tip}（滚轮以光标为中心缩放，Shift+滚轮左右平移）', { tip })} aria-label={tip}
                 style={{ background: 'transparent', border: '1px solid var(--border-subtle)', borderRadius: 4,
                   color: 'var(--text)', cursor: 'pointer', fontSize: 'var(--fs-xs)', padding: '1px 7px', lineHeight: '16px' }}>
                 {txt}

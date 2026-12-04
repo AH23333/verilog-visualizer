@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qy] — 2026-12-03
+
+- **沙盒放大弹窗按钮不默认 submit**：表单语义缺陷：SandboxExpandModal 4 颗 button（关闭、自动布局、应用、取消等）全未写 type，默认 submit。统一补 type=button，放大视图的布局/应用链不变。新增 sandboxExpandButtonTypeR667qy.test.ts：AST 核对 4/4。
+
+---
+
 ## [R667qx] — 2026-12-03
 
 - **存储器查看弹窗按钮不默认 submit**：表单语义缺陷：MemoryViewModal 4 颗 button（关闭、上一页/下一页、跳转等）全未写 type，默认 submit。统一补 type=button，分页与跳转读数不变。新增 memoryViewButtonTypeR667qx.test.ts：AST 核对 4/4。
