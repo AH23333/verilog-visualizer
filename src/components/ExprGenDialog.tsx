@@ -6,6 +6,7 @@ import { expressionToCells, type ExprGenResult } from '../lib/exprToCircuit';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { useEscapeClose } from '../lib/useEscapeClose';
 import { useDialogFocus } from '../lib/useDialogFocus';
+import { imeComposing } from '../app/keyboardGuards';
 
 interface ExprGenDialogProps {
   onGenerate: (res: ExprGenResult, expr: string, asGate: string | null, watch: boolean) => void;
@@ -67,6 +68,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             data-expr-input
             onChange={(e) => setExpr(e.target.value)}
             onKeyDown={(e) => {
+              if (imeComposing(e.nativeEvent)) return;
               if (e.key === 'Enter') { e.preventDefault(); submit(); }
               else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); }
             }}
@@ -75,7 +77,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             <label htmlFor="expr-outname" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', flexShrink: 0 }}>{t('输出名')}</label>
             <input id="expr-outname" value={outName} onChange={(e) => setOutName(e.target.value)} data-expr-outname
               style={{ ...box, width: 72, padding: '3px 8px' }} disabled={ok && (preview as ExprGenResult).outputs.length > 1}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
+              onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
             <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
               {ok && (preview as ExprGenResult).outputs.length > 1 ? t('多输出语句自带名字：y = a&b; z = a|b') : t('（成为 Output 端口名，导出 Verilog 同名）')}
             </span>
