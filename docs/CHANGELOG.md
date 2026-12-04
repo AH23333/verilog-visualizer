@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R808] — 2026-12-05
+
+- **设置页计数与键名不再靠 opacity 压灰**：axe 真窗审计抓出三处 `opacity: 0.6` 把 11px 文本压到 3.94:1、键名压到 4.06:1（深色 `#1f1f1f` 底）。分组计数、分组标题计数和 code 键名改吃 `var(--text-secondary)`，不再叠透明度。新增 `settingsMutedR808` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R807] — 2026-12-05
 
 - **右键菜单项补 `aria-keyshortcuts`**：`hint` 右侧灰色键位此前只给眼睛看，读屏把「Ctrl+C」当普通描述。`role=menuitem` 上加 `aria-keyshortcuts={item.hint || undefined}`，无 hint 项不挂空属性；顺手把 R804 改动后失配的旧钉 `aiContextToggleCopyR667as` 从 `--ide-accent` 跟到 `--ide-link`。新增 `ctxMenuShortcutsR807` 1 测；右键／上下文两册 3 过；`tsc --noEmit` 0。

@@ -285,7 +285,7 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
         const s = row.spec;
         return (
         <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginTop: 4 }}>
-          <span><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ opacity: 0.6, marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
+          <span><Marked text={ESET_LABELS[s.key] ?? s.key} ranges={descRanges} /><code style={{ color: 'var(--text-secondary)', marginLeft: 6 }}><Marked text={s.key} ranges={keyRanges} /></code></span>
           {s.type === 'boolean' ? (
             <input type="checkbox" data-testid={`eset-${s.key}`} aria-label={ESET_LABELS[s.key] ?? s.key} checked={cur(s) === true} aria-disabled={busy === s.key || undefined}
               onChange={(e) => { if (busy !== s.key) void commit(s, e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy === s.key ? 0.6 : 1 }} />
@@ -528,7 +528,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%', minHeight: 24, border: 'none', cursor: 'pointer', textAlign: 'left', padding: '0 10px', fontSize: 12, fontFamily: 'inherit', background: focus === g.id ? 'var(--vscode-list-activeSelectionBackground, rgba(14,99,156,0.4))' : 'transparent', color: focus === g.id ? 'var(--vscode-list-activeSelectionForeground, inherit)' : 'inherit' }}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.label}</span>
                 {g.count !== undefined && (
-                  <span style={{ opacity: 0.6, fontSize: 11, flex: 'none' }}>{g.count}</span>
+                  <span style={{ color: 'var(--text-secondary)', fontSize: 11, flex: 'none' }}>{g.count}</span>
                 )}
               </button>
             ))}
@@ -574,7 +574,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                     {groupStart && (
                       <div data-testid={`settings-group-${group}`}
                         style={{ padding: '8px 10px 3px', borderTop: '1px solid var(--vscode-panel-border, #333)', fontSize: 11, fontWeight: 700, letterSpacing: '0.4px', opacity: 0.9 }}>
-                        {GROUP_LABEL[group]} <span style={{ opacity: 0.6, fontWeight: 400 }}>· {groupCounts.get(group) ?? 0}</span>
+                        {GROUP_LABEL[group]} <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>· {groupCounts.get(group) ?? 0}</span>
                       </div>
                     )}
                   <div style={modified ? { boxShadow: 'inset 2px 0 0 var(--vscode-settings-modifiedItemIndicator, #0e639c)', paddingLeft: 6 } : undefined}
