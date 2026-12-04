@@ -476,7 +476,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [runCompileJob, doExportSvg, runCanvasPush, copyCompileToSandbox]);
+  }, [runCompileJob, doExportSvg, runCanvasPush, copyCompileToSandbox, selfSrc]);
 
   // ---- Canvas 回调（App.tsx L618/713/761/771 同名残体）----
   const handleCanvasError = useCallback((msg: string) => {

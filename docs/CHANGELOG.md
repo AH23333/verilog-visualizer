@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667or] — 2026-12-03
+
+- **画布推送的编译任务判据读 selfSrc**：CanvasApp 的 message effect 在 host.copyToSandbox 分支用 selfSrc 判「自取源编译路」，依赖表漏了它。selfSrc 当前按 URL 参数只在挂载时取一次，值不变；但规则与未来热更都要求声明，补进依赖。新增 canvasPushSelfSrcR667or。
+
+---
+
 ## [R667oq] — 2026-12-03
 
 - **网表导出失败的提示读当下 flash**：CanvasApp 的 doExportNetlist 在「没有综合网表」分支调 flash，依赖表却没写 flash；flash 一旦换成带队列/作用域的实例，这里会继续打旧闭包。补进依赖。新增 canvasNetlistFlashDepR667oq。
