@@ -1770,9 +1770,10 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           onSubmit={(e) => { e.preventDefault(); void submitRename(); }}
           style={{ position: 'relative', width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 7, padding: 9, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 80 }}
         >
-          <label style={{ color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('名称')}</label>
+          <label htmlFor="ai-thread-rename-input" style={{ color: 'var(--ide-chrome-muted)', fontSize: 11 }}>{t('名称')}</label>
           <input
             autoFocus
+            id="ai-thread-rename-input"
             data-workbench-ai-thread-rename-input=""
             aria-label={t('名称')}
             maxLength={72}
