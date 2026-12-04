@@ -93,7 +93,7 @@ export const THEME_TOKENS = {
   '--vv-accent-tab-top': { dark: '#0078d4', light: '#005fb8' },
   /* 状态与浮层 */
   '--vv-bg-close-hover': { dark: '#c42b1c', light: '#c42b1c' },
-  '--vv-error': { dark: '#f14c4c', light: '#e51400' },
+  '--vv-error': { dark: '#f14c4c', light: '#c42b1c' },
   '--vv-warning': { dark: '#cca700', light: '#bf8803' },
   '--vv-shadow': { dark: '0 4px 16px rgba(0, 0, 0, 0.5)', light: '0 4px 16px rgba(0, 0, 0, 0.16)' },
   /* R500（35§3）：浅底阴影减淡——两档同 0.45 是「现状带过去」不是有意统一（--vv-shadow 同排早分了档） */

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pv] — 2026-12-03
+
+- **浅色错误红对比度**：axe color-contrast（serious）：浅色档 --vv-error=#e51400 在 #f8f8f8 上只有 4.46:1，.ide-op-error 11px 正文差 0.04 不达标。浅色错误红改 #c42b1c（5.33:1），深色 #f14c4c 不动；错误行、编辑器错误装饰等同源令牌一起受益。新增 lightErrorContrastR667pv。
+
+---
+
 ## [R667pu] — 2026-12-03
 
 - **命令面板空清单仍有 option**：axe aria-required-children（critical）：命令面板过滤到零项时，cmdk 的 role=listbox 里只剩 role=presentation 的空态，没有任何 option/group。空结果改成一颗禁用的 Command.Item（role=option、aria-disabled=true）状态行，视觉仍是「没有匹配的项」；列表保留 role=listbox 与名称。axe 复跑 0，空清单 options=1。新增 paletteEmptyOptionR667pu。
