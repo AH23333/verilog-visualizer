@@ -8,4 +8,13 @@ describe('R799–R802：全局可及性兜底', () => {
   it('R799 占位符不再半透明', () => {
     expect(css()).toMatch(/input::placeholder,\s*textarea::placeholder \{\s*color: var\(--text-muted\);\s*opacity: 1;\s*\}/);
   });
+
+  it('R800 链接/输入/下拉/文本域/tabIndex 面都有焦点环', () => {
+    const s = css();
+    expect(s).toContain('a[href]:focus-visible,');
+    expect(s).toContain('input:focus-visible,');
+    expect(s).toContain('select:focus-visible,');
+    expect(s).toContain('textarea:focus-visible,');
+    expect(s).toContain("[tabindex]:not([tabindex='-1']):focus-visible {");
+  });
 });

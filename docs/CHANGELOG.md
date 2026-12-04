@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R800] — 2026-12-05
+
+- **非按钮可聚焦面统一焦点环**：此前只有 `button` 与 `.dv-tab` 两条 `:focus-visible`。补 `a[href]`、`input`、`select`、`textarea` 与 `[tabindex]:not([tabindex='-1'])`（自建树行、画布节点、dock 面），键盘走到哪都有 2px accent 环，不再只有浏览器默认虚线或干脆没有。`globalA11ySweepR799` 追加 1 测。
+
+---
+
 ## [R799] — 2026-12-05
 
 - **占位符不再半透明**：`input::placeholder` / `textarea::placeholder` 统一 `color: var(--text-muted); opacity: 1`。Firefox 默认把占位符压到 .54 透明，浅色主题下「如 0000 / 留空」这类提示几乎读不出。新增 `globalA11ySweepR799` 1 测。
