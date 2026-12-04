@@ -1541,6 +1541,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         aria-label={t('搜索会话')}
         title={t('搜索会话')}
         aria-expanded={panel === 'search'}
+        aria-controls={panel === 'search' ? 'vv-ai-thread-popover' : undefined}
         disabled={list.threads.length === 0}
         onClick={(event) => openSearch(event.currentTarget)}
         style={{ ...messageActionStyle, flex: 'none', opacity: list.threads.length ? 1 : 0.45 }}
@@ -1553,6 +1554,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         aria-label={t('重命名会话')}
         title={t('重命名会话')}
         aria-expanded={panel === 'rename'}
+        aria-controls={panel === 'rename' ? 'vv-ai-thread-popover' : undefined}
         disabled={!activeMeta}
         onClick={(event) => openRename(event.currentTarget)}
         style={{ ...messageActionStyle, flex: 'none', opacity: activeMeta ? 1 : 0.45 }}
@@ -1566,6 +1568,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
         title={t('会话操作')}
         aria-haspopup="menu"
         aria-expanded={panel === 'menu' || mutationPanel !== null}
+        aria-controls={panel !== null || mutationPanel !== null ? 'vv-ai-thread-popover' : undefined}
         disabled={blocked}
         onClick={(event) => panel === 'menu' ? closePanel() : openPanel('menu', event.currentTarget)}
         style={{ ...messageActionStyle, flex: 'none' }}
@@ -1586,6 +1589,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
       {panel && popoverPos && createPortal(
         <div
           ref={popoverRef}
+          id="vv-ai-thread-popover"
           data-workbench-ai-thread-popover=""
           style={{ position: 'fixed', left: popoverPos.left, top: popoverPos.top, width: panel === 'menu' ? 180 : 280, maxWidth: 'calc(100vw - 16px)', zIndex: 2300, ['--ai-pop-max' as string]: popoverPos.popMax } as React.CSSProperties}
         >

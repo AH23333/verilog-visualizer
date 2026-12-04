@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ls] — 2026-12-03
+
+- **AI 会话弹层补管辖域**：AI 会话条的搜索/改名/更多三颗钮都只有 aria-expanded，三处共用同一颗 portal 弹层却无 id、无 aria-controls。弹层补 id，三钮按各自开合态指向它（更多还覆盖 mutationPanel）。新增 aiThreadPopoverControlsR667ls。
+
+---
+
 ## [R667lr] — 2026-12-03
 
 - **AI 面板 API 配置开合补管辖域**：AI 面板的「API 配置」钮只有 aria-expanded；配置区按后端分两支渲染，两支都无 id、钮无 aria-controls。两支补同一 id（同刻只渲染一支），钮开时 aria-controls 指向它。新增 aiConfigControlsR667lr。
