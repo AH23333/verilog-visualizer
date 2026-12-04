@@ -14,7 +14,7 @@ describe('R667w 画布工具条单行化', () => {
   const toolbar = read('src/canvas/CanvasToolbar.tsx');
 
   it('按钮统一 nowrap + 不收缩', () => {
-    expect(toolbar).toContain('const FIT = { whiteSpace: \'nowrap\', flexShrink: 0 } as const;');
+    expect(toolbar).toMatch(/const FIT = \{ whiteSpace: 'nowrap', flexShrink: 0(?:, minHeight: 24)? \} as const;/);
     for (const tid of ['source-recompile', 'sim-pause-toggle', 'sim-step', 'wave-toggle', 'io-panel-toggle', 'copy-sandbox']) {
       const at = toolbar.indexOf(`data-testid="${tid}"`);
       expect(at, `${tid} 锚还在`).toBeGreaterThan(-1);

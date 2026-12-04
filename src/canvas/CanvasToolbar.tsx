@@ -46,7 +46,7 @@ export default function CanvasToolbar({
   //  fixed 浮层——横滚/缩放时按按钮实测矩形重新落位，不靠 overflow 放行。
   const [exportPos, setExportPos] = useState<{ left: number; top: number } | null>(null);
   // R667w：工具条按钮不许换行/被挤扁；窄窗由容器横向滚动兜底。
-  const FIT = { whiteSpace: 'nowrap', flexShrink: 0 } as const;
+  const FIT = { whiteSpace: 'nowrap', flexShrink: 0, minHeight: 24 } as const;
 
   // 点外部收起导出下拉；Esc 同收（R500，44 号档 P2-13——旧形只有点外部一条收路）
   useEffect(() => {
