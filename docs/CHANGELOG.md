@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pa] — 2026-12-03
+
+- **建树 effect 的依赖边界写清**：SandboxCanvas 的建树 effect 一直被 exhaustive-deps 追着要 activeFile/settings/theme 等十余项；照单全收＝改网格/连线风格/主题都重建画布，undo/选择/缩放清空。把边界写成注释：重跑点只认 engineReady/activeFile?.id/resetNonce/历史栈主人等离散事件，其余读点走 ref 或本帧快照；加定向豁免。全局 exhaustive-deps 至此清零（602 warning 均为 no-explicit-any）。新增 sandboxBuildEffectDepsR667pa。
+
+---
+
 ## [R667oz] — 2026-12-03
 
 - **钻取回调按栈顶换身份，渲染 effect 写实依赖**：SandboxExpandModal 的 drillInto 每渲染换身份，渲染 effect 为躲重跑不敢把它与 top 写进依赖，exhaustive-deps 连报五项。drillInto 改 useCallback([scope, top])（其身份本来就该随栈顶/作用域变），effect 依赖补 top 与 drillInto；两者与既有 stack 同频，不会多跑。新增 expandDrillStableR667oz。

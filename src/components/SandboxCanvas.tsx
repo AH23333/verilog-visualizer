@@ -2742,6 +2742,11 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       }
       paper.remove();
     };
+    // 建树 effect 的依赖是“会换一张画布”的离散事件（引擎就绪/换文件/重置/历史栈主人），
+    // ⛔ 把 activeFile/settings/theme 这些每次渲染都换身份的读点全塞进来——那会让改网格、
+    // 改连线风格、切主题都重建画布，undo/选择/缩放当场清空。生命周期重跑点已由
+    // activeFile?.id / resetNonce 显式表达；其余读点走 ref 或本帧快照。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engineReady, activeFile?.id, spawnCell, resetNonce, selectAll, copySelection, deleteSelection,
       pasteClipboard, duplicateSelection, rotateSelection, alignSelection, distributeSelection,
       nudgeSelection, undo, redo, resetView, commit, rebuildFromJson, zoomBy, zoomToFit,
