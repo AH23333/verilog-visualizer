@@ -28,7 +28,8 @@ export default function GateHarness() {
   const theme = useVscodeTheme();
   const [panel, setPanel] = useState<Panel>('files');
   return (
-    <div style={{ display: 'flex', width: '100%', height: '100%' }}>
+    <main aria-label={t('门级测试台')} style={{ display: 'flex', width: '100%', height: '100%' }}>
+      <h1 className="vv-sr-only">{t('门级测试台')}</h1>
       <div data-gate-activitybar style={barStyle}>
         <button type="button" data-activity="files" style={btnStyle} onClick={() => setPanel('files')}>{t('文件')}</button>
         <button type="button" data-activity="modules" style={btnStyle} onClick={() => setPanel('modules')}>{t('部件')}</button>
@@ -40,6 +41,6 @@ export default function GateHarness() {
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
         <SandboxCanvas theme={theme} leftPanel={panel} />
       </div>
-    </div>
+    </main>
   );
 }

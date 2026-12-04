@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wb] — 2026-12-04
+
+- **门级台架补 main 地标与 h1**：`gates.html` 是开发闸门台架，axe 长期报 `landmark-one-main` + `page-has-heading-one`：产品三入口都有地标与标题，只有这颗夹具页没有。现 `GateHarness` 根节点改 `<main aria-label="门级测试台">`，首子级补 `vv-sr-only` 的 h1；活动栏与 `data-activity` 锚点、沙盒挂载点不动。新增 `gatesMainLandmarkR667wb` 1 测；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wa] — 2026-12-04
 
 - **输出查找 Esc 先清词再退回输出页签**：输出查找框的 Esc 只在有词时清词，空词时整颗哑；且不清冒泡，会漏到外壳 Esc 面。现统一接管：有词先清词并复位命中，无词把焦点还给「输出」页签——不把键盘用户丢在空输入框；两种都 `preventDefault`＋`stopPropagation`。新增 `outputFindEscR667wa` 1 测；定向底面板 7 文件 22 测、`tsc --noEmit` 全过。
