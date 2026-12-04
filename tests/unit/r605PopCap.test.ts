@@ -74,7 +74,10 @@ describe('R605 B) 接线钉（node⛔ DOM・切片防串脸）', () => {
     expect(at, `${label} 锚点在册`).toBeGreaterThan(0);
     const sAt = ai.indexOf('style={{', at);
     expect(sAt, `${label} 找不到 style 行`).toBeGreaterThan(at);
-    expect(sAt - at, `${label}：锚点到 style 跨了 ${sAt - at} 字符＝可能抓到隔壁那颗（假绿）`).toBeLessThan(400);
+    // R667sm：属性变多后「400 字符内」假红；改成结构判据——锚点到 style 之间⛔ 再出现 ai 锚。
+    expect(ai.slice(at + 1, sAt), `${label}：锚点与 style 之间冒出别的 ai 锚＝抓错邻居`)
+      .not.toContain('data-workbench-ai-');
+    expect(sAt - at, `${label}：锚点到 style 跨了 ${sAt - at} 字符（上界防跑飞）`).toBeLessThan(1200);
     return ai.slice(sAt, ai.indexOf('\n', sAt));
   };
 
