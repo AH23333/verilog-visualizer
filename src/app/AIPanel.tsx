@@ -1757,6 +1757,14 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               onKeyDown={(e) => {
                 // R667vz：组合态 Esc 只取消候选——面板级 Esc 会把搜索弹层收掉。
                 if (searchComposingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                // R667wd：↓/↑ 从搜索框进结果清单首/尾，⛔ 让键盘用户只能一路 Tab 穿标题。
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  const rows = Array.from(popoverRef.current?.querySelectorAll<HTMLElement>('[data-workbench-ai-thread-result]:not([disabled])') ?? []);
+                  if (!rows.length) return;
+                  e.preventDefault();
+                  (e.key === 'ArrowDown' ? rows[0] : rows[rows.length - 1]).focus();
+                  return;
+                }
                 if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePanel(); }
               }}
               style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
