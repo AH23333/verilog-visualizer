@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tg] — 2026-12-03
+
+- **Home 开窗计数旧钉改「臂内一颗＋三口」**：windowOpenMode 仍要求 Home 直接出现 3 次 openProjectWindow，但三口已收进唯一开窗臂 openProject：直调只剩臂内 1 颗，三口各自 void openProject( 原样。旧计数会逼未来回退成三套直调。改钉「直调恰 1＋三口恰 3」；IdeShell 三处与两文件禁直调 desktopInvoke 原钉不动。
+
+---
+
 ## [R667tf] — 2026-12-03
 
 - **设置页 Esc 旧钉补 IME 守卫**：r531overlayKeyboardBatch 的设置页 Esc 钉仍是无 IME 判的 e.key === Escape && escBelongsTo(ide-settings)，现形在最前加了 !imeComposing(e)（中文输入组合态 Esc 只取消候选，不关设置页）。改钉完整三条件；报到/销账两颗原钉不动。

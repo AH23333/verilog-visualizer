@@ -73,7 +73,10 @@ describe('window.openFoldersInNewWindow/openFilesInNewWindow 决策主人（批�
     expect(home).toContain("from './openWindowDecision'");
     expect(ide).toContain("from './openWindowDecision'");
     // 最近项目行／打开文件夹钮／重开当前根（Home 三处）＋菜单 openProject/reopenProject＋B45 openRecent（IdeShell 三处）
-    expect((home.match(/openProjectWindow\(/g) ?? []).length).toBe(3);
+    // R667tg：Home 三口后来收进唯一开窗臂 openProject（臂内才调 openProjectWindow）——
+    // 直调只剩 1 颗，但三口仍各自 void openProject(，⛔ 减口。
+    expect((home.match(/openProjectWindow\(/g) ?? []).length, 'Home 直调只该有臂内一颗').toBe(1);
+    expect((home.match(/void openProject\(/g) ?? []).length, 'Home 三口仍各自走 openProject').toBe(3);
     expect((ide.match(/openProjectWindow\(/g) ?? []).length).toBe(3);
     expect(home, '开项目的腿⛔ 再有直调').not.toContain("desktopInvoke('vvh_open_project'");
     expect(ide, '开项目的腿⛔ 再有直调').not.toContain("desktopInvoke('vvh_open_project'");
