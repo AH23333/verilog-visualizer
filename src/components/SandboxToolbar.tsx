@@ -68,6 +68,20 @@ function SandboxToolbar({
       gateButtonRef.current?.focus();
     });
   }, [savingGate]);
+  // R823：title 承诺「单步（F7）」，沙盒工具条此前没有这颗键——补真臂，只在暂停态生效；
+  // 输入框/文本域里不抢 F7。
+  useEffect(() => {
+    const onF7 = (e: KeyboardEvent) => {
+      if (e.key !== 'F7' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (running) return;
+      e.preventDefault();
+      handleStep();
+    };
+    window.addEventListener('keydown', onF7);
+    return () => window.removeEventListener('keydown', onF7);
+  }, [running, handleStep]);
   // R596／#34：窄段（真窗 480+坞开＝宿主 100 档）里 topbar 曾 wrap 成 665 高、钮被挤到
   // min-content＝「自定义门」竖排一字一行——改与 CanvasToolbar 同款家法：单行＋横向滚动，
   // 钮保固有宽（⛔ 挤瘪⛔ 藏功能，够不到＝滚得到）。sm 一颗兜住所有文本钮（dis 展开自 sm）。
@@ -114,6 +128,7 @@ function SandboxToolbar({
           onClick={() => { if (!running) handleStep(); }}
           aria-disabled={running || undefined}
           data-testid="sim-step"
+          aria-keyshortcuts="F7"
           title={running ? t('先暂停才能单步') : t('单步执行一个增量周期（F7）')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,

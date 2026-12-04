@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R823] — 2026-12-05
+
+- **单步「（F7）」从口号变真键**：画布与沙盒工具条的单步钮 title 一直写着「（F7）」，但独立页从未挂过这颗键（F7 只登记在壳内命令表）。两处各补一颗 window 监听：仅暂停态生效、输入框/文本域/contentEditable 里不抢键，并给单步钮挂 `aria-keyshortcuts="F7"`。新增 `stepF7R823` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R822] — 2026-12-05
 
 - **命令中心与状态栏行号补 `aria-keyshortcuts`**：标题栏中框的「Ctrl+Shift+P」和状态栏行号钮的「Ctrl+G」此前只写在 `title`/`aria-label` 文本里。分别挂 `Control+Shift+P`、`Control+G`，读屏可报「可用快捷键」。新增 `entryShortcutsR822` 1 测；`tsc --noEmit` 0。

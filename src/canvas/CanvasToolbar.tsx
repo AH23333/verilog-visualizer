@@ -74,6 +74,21 @@ export default function CanvasToolbar({
     };
   }, [exportOpen, exportEscId]);
 
+  // R823：title 一直承诺「单步（F7）」，独立画布却没有这颗键——补真臂，且只在暂停态生效
+  // （与「先暂停才能单步」同口径）；输入框/文本域里不抢 F7。
+  useEffect(() => {
+    const onF7 = (e: KeyboardEvent) => {
+      if (e.key !== 'F7' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (!simPaused) return;
+      e.preventDefault();
+      onStepOnce();
+    };
+    window.addEventListener('keydown', onF7);
+    return () => window.removeEventListener('keydown', onF7);
+  }, [simPaused, onStepOnce]);
+
   useEffect(() => {
     if (!exportOpen) { setExportPos(null); return; }
     const place = () => {
@@ -167,6 +182,7 @@ export default function CanvasToolbar({
         onClick={() => { if (simPaused) onStepOnce(); }}
         aria-disabled={!simPaused || undefined}
         data-testid="sim-step"
+        aria-keyshortcuts="F7"
         title={simPaused ? t('单步执行一个增量周期（F7）') : t('先暂停才能单步')}
         style={{
           ...FIT,
