@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R677] — 2026-12-05
+
+- **搜索替换忙碌期不夺焦**：`全部替换`/`撤销`/单处替换三颗在 `replaceBusy` 时挂原生 `disabled`；替换一开跑，正按着的那颗把焦点送回 `body`，键盘用户回不到替换区。三颗改 `aria-disabled` 保留可聚焦性，`onClick` 在忙碌时短路；「替换中…」文案与灰态照旧。新增 `searchReplaceBusyFocusR677` 2 测；`searchReplace`/`searchFileFoldControls`/`searchReplaceControls` 23 测；共 25 过；`tsc --noEmit` 0。
+
+---
+
 ## [R676] — 2026-12-05
 
 - **问题面板零计数筛选钮不再夺焦**：错误/警告两开关在计数为 0 时挂原生 `disabled`；诊断一清零，正停在上面的键盘焦点就被赶到 `body`，底面板接下来的 Tab 从头走。两钮改 `aria-disabled` 保留可聚焦性，`onClick` 在零计数时短路；`vv-bp-filter-sev-zero` 仍负责灰态。更新 `problemsZeroBadgeR667aw` 钉；`problemsFilterNames`/`problemsZeroAria`/`a11ySurface`/`bottomTabsMount` 共 23 测过；`tsc --noEmit` 0。

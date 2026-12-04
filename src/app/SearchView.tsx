@@ -392,14 +392,14 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                   )}
                   <span className="ide-search-preview-gap" />
                   <button type="button" className="ide-search-toggle" data-workbench-replace-all2
-                    disabled={session.replaceBusy}
-                    onClick={() => void replaceAll()}>
+                    aria-disabled={session.replaceBusy || undefined}
+                    onClick={() => { if (!session.replaceBusy) void replaceAll(); }}>
                     {session.replaceBusy ? t('替换中…') : t('全部替换')}
                   </button>
                   {hasReplaceUndo() && (
                     <button type="button" className="ide-search-toggle" data-workbench-replace-undo
-                      disabled={session.replaceBusy}
-                      onClick={() => void undoReplace()}>
+                      aria-disabled={session.replaceBusy || undefined}
+                      onClick={() => { if (!session.replaceBusy) void undoReplace(); }}>
                       {t('撤销')}
                     </button>
                   )}
@@ -458,8 +458,8 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                     {session.replaceOpen && ready && (
                       <button type="button" className="ide-search-toggle" data-workbench-replace-one
                         title={t('替换这一处')} aria-label={t('替换这一处')}
-                        disabled={session.replaceBusy}
-                        onClick={() => void replaceOneHit(g.file, h)}>
+                        aria-disabled={session.replaceBusy || undefined}
+                        onClick={() => { if (!session.replaceBusy) void replaceOneHit(g.file, h); }}>
                         <span className="codicon codicon-replace" aria-hidden="true" /></button>
                     )}
                   </div>
