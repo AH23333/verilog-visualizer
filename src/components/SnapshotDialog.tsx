@@ -56,10 +56,10 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         {loading && !data && <p className="d" data-snap-loading role="status" aria-live="polite">{t('正在问宿主这一档留过哪几版…')}</p>}
 
         {data && !data.indexPresent && (
-          <p className="d" data-snap-empty>{t('这份工程还没有快照索引（.vv/snapshots/index.jsonl）＝这些档从没被程序覆盖过。')}</p>
+          <p className="d" data-snap-empty role="status">{t('这份工程还没有快照索引（.vv/snapshots/index.jsonl）＝这些档从没被程序覆盖过。')}</p>
         )}
         {data && data.indexPresent && data.total === 0 && (
-          <p className="d" data-snap-empty>{t('这一档还没留过上一版（从没被覆盖过，或旧版已按保留上限清理）。')}</p>
+          <p className="d" data-snap-empty role="status">{t('这一档还没留过上一版（从没被覆盖过，或旧版已按保留上限清理）。')}</p>
         )}
 
         {shown > 0 && (
