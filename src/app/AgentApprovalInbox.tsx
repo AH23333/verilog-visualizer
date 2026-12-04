@@ -145,6 +145,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
       data-vv-approval-state={record.phase}
       role="group"
       aria-labelledby={titleId}
+      aria-live="polite"
       aria-busy={busy}
       style={{ ...cardStyle, borderLeftColor: failed ? 'var(--danger)' : 'var(--warning)' }}
     >
