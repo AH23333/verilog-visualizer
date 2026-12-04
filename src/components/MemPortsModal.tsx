@@ -79,6 +79,16 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
   const patchWr = (i: number, fn: (p: Record<string, any>) => void) =>
     setWr((list) => list.map((p, k) => { if (k !== i) return p; const n = { ...p }; fn(n); return n; }));
 
+  const addPort = (kind: 'rd' | 'wr'): void => {
+    const next = kind === 'rd' ? rd.length : wr.length;
+    if (kind === 'rd') setRd((l) => [...l, { clock_polarity: 1 }]);
+    else setWr((l) => [...l, { clock_polarity: 1 }]);
+    // R770：新口落 DOM 后把焦点送到它的第一个下拉——键盘用户不再从「+ 加口」Tab 穿整张表。
+    requestAnimationFrame(() => {
+      panelRef.current?.querySelector<HTMLElement>(`[data-memports-${kind}="${next}"] select`)?.focus();
+    });
+  };
+
   const apply = () => {
     if (bits < 1 || bits > 32) { setErr(t('数据位宽必须 1–32')); return; }
     if (abits < 1 || abits > 16) { setErr(t('地址位宽必须 1–16')); return; }
@@ -134,9 +144,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
         <div style={{ flex: 1, overflowY: 'auto' }}>
           <div style={{ padding: '6px 12px 2px', fontSize: 'var(--fs-xs, 11px)', fontWeight: 700, color: 'var(--text-secondary, #666)' }}>
             {t('读口（{count}）', { count: rd.length })}
-            <button type="button" data-memports-add-rd="" style={{ marginLeft: 8, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
+            <button type="button" data-memports-add-rd="" style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
               borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
-              onClick={() => setRd((l) => [...l, { clock_polarity: 1 }])}>{t('+ 加读口')}</button>
+              onClick={() => addPort('rd')}>{t('+ 加读口')}</button>
           </div>
           {rd.map((p, i) => (
             <div key={`rd${i}`} data-memports-rd={i} style={rowStyle}>
@@ -168,9 +178,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
           <div style={{ padding: '8px 12px 2px', fontSize: 'var(--fs-xs, 11px)', fontWeight: 700, color: 'var(--text-secondary, #666)' }}>
             {t('写口（{count}）', { count: wr.length })}
-            <button type="button" data-memports-add-wr="" style={{ marginLeft: 8, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
+            <button type="button" data-memports-add-wr="" style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
               borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
-              onClick={() => setWr((l) => [...l, { clock_polarity: 1 }])}>{t('+ 加写口')}</button>
+              onClick={() => addPort('wr')}>{t('+ 加写口')}</button>
           </div>
           {wr.map((p, i) => (
             <div key={`wr${i}`} data-memports-wr={i} style={rowStyle}>
