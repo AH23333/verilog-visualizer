@@ -7,6 +7,6 @@ describe('R822：标题栏命令中心与状态栏行号补快捷键语义', () 
 
   it('命令中心挂 Control+Shift+P，行号钮挂 Control+G', () => {
     expect(read('src/app/TitleBar.tsx')).toContain('aria-keyshortcuts="Control+Shift+P"');
-    expect(read('src/app/StatusBar.tsx')).toContain('aria-label={t(\'转到行（Ctrl+G）\')} aria-keyshortcuts="Control+G"');
+    expect(read('src/app/StatusBar.tsx')).toContain('aria-keyshortcuts="Control+G"');
   });
 });

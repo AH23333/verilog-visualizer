@@ -43,16 +43,17 @@ export function StatusCursor() {
   const cur = currentFocusCursor();
   if (!cur) return null;
   const selLen = currentFocusSelectionLength();
+  const posText = selLen > 0
+    ? t('行 {line}，列 {column}（选中 {n}）', { line: cur.line, column: cur.column, n: selLen })
+    : t('行 {line}，列 {column}', { line: cur.line, column: cur.column });
   return (
     <button type="button" className="ide-status-item" data-workbench-status-cursor
-      title={t('转到行（Ctrl+G）')} aria-label={t('转到行（Ctrl+G）')} aria-keyshortcuts="Control+G"
+      title={t('转到行（Ctrl+G）')} aria-label={`${posText}，${t('转到行（Ctrl+G）')}`} aria-keyshortcuts="Control+G"
       /* R667k：鼠标点不抢焦——聚焦留编辑器，弹框关掉时 quick-input 的还焦主人＝编辑器（VS Code 同款）；
          ⛔ preventDefault 只挡焦点不挡 click（输入框照开）。键盘 Enter 激活时焦点本就在钮上，还钮。 */
       onMouseDown={keepEditorFocus}
       onClick={() => { void gotoLineInteractive(); }}>
-      {selLen > 0
-        ? t('行 {line}，列 {column}（选中 {n}）', { line: cur.line, column: cur.column, n: selLen })
-        : t('行 {line}，列 {column}', { line: cur.line, column: cur.column })}
+      {posText}
     </button>
   );
 }

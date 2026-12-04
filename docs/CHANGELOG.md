@@ -7,6 +7,11 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+### [R834] 状态栏行号钮的可访问名保住行列读数
+- `src/app/StatusBar.tsx`：行号钮的 `aria-label` 原先写死「转到行（Ctrl+G）」，把可见的「行 X，列 Y（选中 N）」整个盖掉，屏幕阅读器听不到当前位置。现先算 `posText`，可见文本与 `aria-label` 共用同一份读数，标签变为「行 X，列 Y，转到行（Ctrl+G）」。
+- 视觉零变化：`title` 仍是「转到行（Ctrl+G）」，按钮尺寸与击键不变。
+- `tests/unit/statusCursorLabelR834.test.ts`：钉住 `posText` 复用与 `aria-label` 拼法；`tests/unit/entryShortcutsR822.test.ts` 放宽旧钉，避免把已修好的可访问名再写死回旧串。
+
 ## [R833] — 2026-12-05
 
 - **快捷键表补屏幕阅读器标题**：表头有列名但整张表没有 caption，读屏进入表格只报「表格 5 列」不说是什么表。补 `.vv-sr-only` 的「快捷键」caption（视觉不变）。新增 `keybindingsCaptionR833` 1 测；`tsc --noEmit` 0。
