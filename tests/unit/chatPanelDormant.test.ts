@@ -142,7 +142,7 @@ describe('R513：ChatPanel 接线（F21 停止/卸载＋F22 对表补盲）—�
   it('⑤ F21 停止钮只取消本地流；卸载、回执解释与重试归共享 hook', () => {
     expect(chatCode, '两张脸共用停止状态机').toContain("from '../app/useAgentStop'");
     expect(chatCode, '本脸不再复制 desktopAgentAbort 三态解释').not.toContain('desktopAgentAbort');
-    expect(chatCode, '停止钮接线').toContain('onClick={() => void stopRun()}');
+    expect(chatCode, '停止钮接线').toContain("onClick={() => { if (agentStop.state.phase !== 'confirming') void stopRun(); }}");
     expect(chatCode, '停止钮文案＝⏹ 停止（AIPanel 停止钮同键）').toContain('⏹ {t(\'停止\')}');
     expect(chatCode, '点击停止＝本地 abort，真杀由共享监听器发').toContain('runCtlRef.current?.abort()');
   });
@@ -160,8 +160,8 @@ describe('R513：ChatPanel 接线（F21 停止/卸载＋F22 对表补盲）—�
   it('⑥b 停止确认/未确认期间禁止重发（UI 与 send 入口两道闸）', () => {
     expect(chatCode, '发送入口同步问共享状态机').toContain('!agentStop.controller.canSend()');
     expect(chatCode, '运行中停止柄也是同步并发闸').toContain('runCtlRef.current');
-    expect(chatCode, '输入框确认期禁用').toContain('disabled={busy || !agentStop.controller.canSend()}');
-    expect(chatCode, '发送钮确认期禁用').toContain('disabled={busy || !agentStop.controller.canSend()}');
+    expect(chatCode, '输入框确认期只读').toContain('readOnly={busy || !agentStop.controller.canSend()}');
+    expect(chatCode, '发送钮确认期 aria-disabled').toContain('aria-disabled={busy || !agentStop.controller.canSend() || undefined}');
   });
 
   it('⑦ F22 cast 用 AgentBackend 真型（旧字面量缺 opencode 退役——名册有、类型没有＝说谎的窄化）', () => {

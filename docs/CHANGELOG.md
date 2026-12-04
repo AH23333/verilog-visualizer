@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R707] — 2026-12-05
+
+- **画布助手运行/确认期不夺焦**：临时对话的输入框 `disabled={busy || !canSend()}`，按 Enter 发送的瞬间就被禁用，焦点直接掉 `body`；发送、停止、后端下拉、Aider 模型框同族。输入框与 Aider 模型框改 `readOnly` + `aria-disabled`，发送/停止/后端下拉改 `aria-disabled` + 点击/变更短路，并补灰态。更新 `chatPanelDormant` 三处旧钉；新增 `chatPanelBusyFocusR707` 3 测；共 26 过；`tsc --noEmit` 0。
+
+---
+
 ## [R706] — 2026-12-05
 
 - **Aider 模型输入与引用钮状态变化不夺焦**：Aider 模型输入框 `disabled={!agent}`，后端断连时正编辑的焦点被夺走；消息「引用」钮 `disabled={quoteDisabled}`，一轮运行开始即把焦点踢回 `body`。模型框改 `readOnly` + `aria-disabled` 并加 `onChange` 闸；引用钮改 `aria-disabled` + 点击短路。更新 `aiPanelPolish` 模型 onChange 旧钉；新增 `aiPanelStateFocusR706` 2 测；共 21 过；`tsc --noEmit` 0。

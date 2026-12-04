@@ -414,9 +414,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         <select
           aria-label={t('切换 AI 服务')}
           value={agent?.backend ?? ''}
-          disabled={!agent || busy || !agentStop.controller.canSend()}
-          onChange={(e) => void switchBackend(e.target.value)}
-          style={{ flex: 1, minWidth: 0, fontSize: 12, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4 }}
+          aria-disabled={!agent || busy || !agentStop.controller.canSend() || undefined}
+          onChange={(e) => { if (agent && !busy && agentStop.controller.canSend()) void switchBackend(e.target.value); }}
+          style={{ flex: 1, minWidth: 0, fontSize: 12, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, opacity: !agent || busy || !agentStop.controller.canSend() ? 0.55 : 1, cursor: !agent || busy || !agentStop.controller.canSend() ? 'default' : 'pointer' }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
@@ -497,24 +497,26 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) void send(); }}
             placeholder={busy ? t('运行中…') : t('问点什么，或让它改代码…')}
-            disabled={busy || !agentStop.controller.canSend()}
+            readOnly={busy || !agentStop.controller.canSend()}
+            aria-disabled={busy || !agentStop.controller.canSend() || undefined}
             style={{
               flex: 1, minWidth: 0, padding: '4px 8px', fontSize: 13,
               background: 'var(--vscode-input-background, #3c3c3c)',
               color: 'var(--vscode-input-foreground, #ddd)',
               border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4,
+              opacity: busy || !agentStop.controller.canSend() ? 0.7 : 1,
             }}
           />
-          <button type="button" onClick={() => void send()} disabled={busy || !agentStop.controller.canSend()} style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)' }}>
+          <button type="button" onClick={() => { if (!busy && agentStop.controller.canSend()) void send(); }} aria-disabled={busy || !agentStop.controller.canSend() || undefined} style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: busy || !agentStop.controller.canSend() ? 'default' : 'pointer', background: 'var(--vscode-button-background, #0e639c)', color: 'var(--vscode-button-foreground, #fff)', opacity: busy || !agentStop.controller.canSend() ? 0.55 : 1 }}>
             {t('发送')}
           </button>
           {/* F21：停止钮——按当前轮次的 sessionId 请求宿主终止进程。 */}
           {busy && (
             <button type="button"
-              onClick={() => void stopRun()}
-              disabled={agentStop.state.phase === 'confirming'}
+              onClick={() => { if (agentStop.state.phase !== 'confirming') void stopRun(); }}
+              aria-disabled={agentStop.state.phase === 'confirming' || undefined}
               title={t('停止')}
-              style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: 'pointer', background: 'var(--vscode-button-secondaryBackground, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)' }}
+              style={{ flex: 'none', padding: '4px 12px', border: 'none', borderRadius: 4, cursor: agentStop.state.phase === 'confirming' ? 'default' : 'pointer', background: 'var(--vscode-button-secondaryBackground, #3a3d41)', color: 'var(--vscode-button-foreground, #fff)', opacity: agentStop.state.phase === 'confirming' ? 0.55 : 1 }}
             >
               ⏹ {t('停止')}
             </button>
@@ -565,9 +567,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
               <>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
                   <span style={{ flex: 'none', color: 'var(--vscode-descriptionForeground, #aaa)' }}>{t('模型')}</span>
-                  <input data-workbench-ai-model="" value={modelDraft} list="vv-chat-oc-models" disabled={busy}
+                  <input data-workbench-ai-model="" value={modelDraft} list="vv-chat-oc-models" readOnly={busy} aria-disabled={busy || undefined}
                     placeholder={t('Aider 模型名或本地服务地址（留空＝使用 Aider 默认）')}
-                    onChange={(e) => setModelDraft(e.target.value)}
+                    onChange={(e) => { if (!busy) setModelDraft(e.target.value); }}
                     onBlur={() => { if (modelDraft.trim() !== (agent.model ?? '')) void changeModel(modelDraft.trim() || null); }}
                     onKeyDown={(e) => {
                       if (imeComposing(e.nativeEvent)) return;
