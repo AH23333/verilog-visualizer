@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667uf] — 2026-12-03
+
+- **快速选择列表退出 Tab 序**：快速选择把每个结果画成 role=option 的 <button>，但没摘 Tab 停点——输入框靠 aria-activedescendant 走位，按 Tab 却要逐条穿过几十个结果才能摸到「记住我的选择」。给 option 行补 tabIndex={-1}，保留点击与悬停高亮。静态钉 2 测。
+
+---
+
 ## [R667ue] — 2026-12-03
 
 - **沙盒文件行摘掉假 toggle 语义**：沙盒文件树的「打开文件」按钮同时挂 aria-current 与 aria-pressed={selected}——主点击是打开、只有 Ctrl+点击才切选中，读屏却把它念成可按下的开关。摘掉 aria-pressed；选中态并进可访问名（打开文件「x」（已选中）），当前文件仍由 aria-current 表达。en 词条同补，静态钉 2 测。

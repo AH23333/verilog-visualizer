@@ -217,7 +217,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
           {items.length === 0
             ? <div role="status" className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (
-              <button type="button" key={it.id} id={`qi-opt-${it.id}`} role="option" aria-selected={i === index}
+              <button type="button" key={it.id} id={`qi-opt-${it.id}`} role="option" aria-selected={i === index} tabIndex={-1}
                 data-quick-pick-item={it.id} onClick={() => pick(it)}
                 onMouseEnter={() => setIndex(i)}
                 className="w-full text-left px-4 py-2 cursor-pointer border-0 block"
