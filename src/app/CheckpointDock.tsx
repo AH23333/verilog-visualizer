@@ -220,6 +220,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
         type="button"
         data-workbench-ai-checkpoints
         aria-expanded={open}
+        aria-controls={open ? 'vv-cp-inbox' : undefined}
         aria-label={face.aria}
         disabled={blocked}
         onClick={openDialog}

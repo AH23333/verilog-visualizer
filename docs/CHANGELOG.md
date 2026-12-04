@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667lk] — 2026-12-03
+
+- **检查点入口补管辖域**：AI 检查点入口只有 aria-expanded，开出的收件箱 region 无 id、入口无 aria-controls。收件箱补 id，入口开盖时指向它。新增 checkpointControlsR667lk。
+
+---
+
 ## [R667lj] — 2026-12-03
 
 - **问题组头补管辖域**：问题面板的组头只有 aria-expanded，没有 aria-controls：键盘/读屏不知道展开的是哪一块。组头补 aria-controls 指向本组行容器，容器补稳定 id（按组序，路径不进 id）。新增 problemGroupControlsR667lj。

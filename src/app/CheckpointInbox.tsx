@@ -100,6 +100,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
   return (
     <div
       ref={rootRef}
+      id="vv-cp-inbox"
       data-vv-cp-inbox=""
       role="region"
       aria-labelledby={titleId}
