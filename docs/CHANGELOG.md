@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667nx] — 2026-12-03
+
+- **AI 配置两条后端分支各用各的 id**：API 配置区原生后端与 aider 后端两个互斥分支共用 id=vv-ai-config，按钮 aria-controls 也只能指一个名字。两分支改 vv-ai-config-native / vv-ai-config-aider，按钮按当前后端指路；重复 id 扫描清零。aiConfigControlsR667lr 期望更新。
+
+---
+
 ## [R667nw] — 2026-12-03
 
 - **底板两页 tabpanel 各用各的 id**：问题页与输出页共用 id=vv-bp-body，两枚 tab 的 aria-controls 也都指向它：切到另一页时，未选中的 tab 会关联到对面那张面板。两页改 vv-bp-problems-body / vv-bp-output-body，aria-controls 同步。a11ySurface 期望更新。

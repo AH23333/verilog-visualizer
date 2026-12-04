@@ -698,7 +698,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
           type="button"
           data-workbench-ai-config-toggle
           aria-expanded={configOpen}
-          aria-controls={configOpen ? 'vv-ai-config' : undefined}
+          aria-controls={configOpen ? (agent?.backend === 'aider' ? 'vv-ai-config-aider' : 'vv-ai-config-native') : undefined}
           disabled={busy}
           onClick={() => onConfigOpenChange(!configOpen)}
           style={{ flex: 'none', padding: '3px 9px', fontSize: 11.5, background: configOpen ? 'var(--ide-list-inactive-sel)' : 'transparent', color: 'var(--ide-chrome-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }}
@@ -721,7 +721,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
         </div>
       )}
       {configOpen && agent && agent.backend !== 'aider' && (
-        <div id="vv-ai-config" style={{ marginTop: 4 }}>
+        <div id="vv-ai-config-native" style={{ marginTop: 4 }}>
           <AgentConnectionConfig
             providers={connection.providers}
             draft={connection.draft}
@@ -735,7 +735,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy }: {
         </div>
       )}
       {configOpen && agent?.backend === 'aider' && (
-        <div id="vv-ai-config" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
+        <div id="vv-ai-config-aider" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
         <span style={{ flex: 'none', color: 'var(--ide-chrome-muted)' }}>{t('模型')}</span>
         <input
           data-workbench-ai-model
