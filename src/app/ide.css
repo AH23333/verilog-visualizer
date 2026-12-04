@@ -1203,7 +1203,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .ide-search-preview-gap { flex: 1; }
 .ide-search-file-fold {
-  width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  flex: none;
   background: transparent; border: none; color: var(--ide-chrome-muted); cursor: pointer; padding: 0;
 }
 .ide-search-hit-row { display: flex; align-items: center; }
