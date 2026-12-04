@@ -484,11 +484,11 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           <div data-workbench-ai-stop-unconfirmed style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--vscode-errorForeground, #f44)' }}>
             <span role="alert" style={{ flex: '1 1 180px' }}>{t(AGENT_STOP_UNCONFIRMED)}</span>
             <button type="button" data-workbench-ai-stop-retry onClick={() => { void retryStop(); }}
-              style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+              style={{ flex: 'none', minHeight: 24, padding: '0 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
               {t(AGENT_STOP_RETRY)}
             </button>
             <button type="button" data-workbench-ai-stop-recover onClick={() => { void recoverStop(); }}
-              style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+              style={{ flex: 'none', minHeight: 24, padding: '0 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
               {t(AGENT_STOP_RECOVER)}
             </button>
           </div>
@@ -547,7 +547,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           <div data-workbench-ai-config="" id="vv-chat-ai-config" style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 7, border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 4, background: 'var(--vscode-sideBar-background, #252526)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button type="button" data-workbench-ai-config-toggle="" aria-expanded="true" aria-controls="vv-chat-ai-config" onClick={() => { setConfigOpen(false); requestAnimationFrame(() => composerInputRef.current?.focus()); }}
-                style={{ flex: 'none', padding: '2px 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
+                style={{ flex: 'none', minHeight: 24, padding: '0 7px', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: 11 }}>
                 <span className="codicon codicon-settings" style={{ fontSize: 11, marginRight: 3 }} aria-hidden="true" />{t('API 配置')}
               </button>
               <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--vscode-descriptionForeground, #aaa)', fontSize: 11 }}>
@@ -580,7 +580,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
                       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setModelDraft(agent.model ?? ''); return; }
                       if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
                     }}
-                    style={{ flex: 1, minWidth: 0, padding: '2px 6px', fontSize: 11, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3 }} />
+                    style={{ flex: 1, minWidth: 0, height: 24, boxSizing: 'border-box', padding: '2px 6px', fontSize: 11, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3 }} />
                 </label>
                 <datalist id="vv-chat-oc-models" />
               </>
