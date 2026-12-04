@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vk] — 2026-12-04
+
+- **消息编辑取消后焦点还给编辑钮**：AI 会话里点「编辑消息」进编辑框后，按 Esc 或点「取消」只 `setEditing(false)`，编辑框卸载、焦点掉回 body——键盘用户得从面板顶部重头 Tab 才能找回那颗钮。现编辑钮挂 `editButtonRef`，Esc 与取消钮共走 `cancelEdit()`：收起编辑框后在下一帧（无 rAF 宿主退回 `queueMicrotask`）把焦点还回「编辑消息」钮，输入不留、位置不丢。新增 `aiEditFocusRestoreR667vk` 2 测；定向 3 文件 22 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vj] — 2026-12-04
 
 - **改绑捕获态点击别处即退**：键盘快捷键页的改绑捕获是 window `keydown` capture 相、抢所有键；旧形只有 Esc/改绑成功/面板隐藏才退——捕获中点搜索框或别的按钮不退出，下一颗字母被抢去写成快捷键，搜索框一个字也打不进。现捕获钮带 `data-kb-capturing` 认领，`pointerdown` 捕获相判「落点不在认领钮」即清捕获与错误；点同一颗仍走原 toggle。新增 `keybindCaptureOutsideR667vj`；定向快捷键 6 文件 21 测、`tsc --noEmit` 全过。

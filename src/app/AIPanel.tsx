@@ -1097,6 +1097,7 @@ function MessageActions() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(rawText);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
   const composingRef = useRef(false);
   useEffect(() => {
     if (!editing) return;
@@ -1117,6 +1118,14 @@ function MessageActions() {
   const saveEdit = (): void => {
     if (unchanged || !branch) return;
     if (branch.edit(messageId, draft)) setEditing(false);
+  };
+  // R667vk：Esc/取消收起编辑框后，焦点不能掉回 body——还给「编辑消息」钮（键盘用户原地续操作）。
+  const cancelEdit = (): void => {
+    setEditing(false);
+    const schedule = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (cb: FrameRequestCallback) => queueMicrotask(() => cb(performance.now()));
+    schedule(() => editButtonRef.current?.focus());
   };
   return (
     <>
@@ -1148,6 +1157,7 @@ function MessageActions() {
         {branch?.available && role === 'user' && (
           <button
             type="button"
+            ref={editButtonRef}
             data-workbench-ai-message-edit=""
             aria-label={t('编辑消息')}
             title={branchTitle}
@@ -1185,13 +1195,13 @@ function MessageActions() {
             onCompositionEnd={() => { composingRef.current = false; }}
             onKeyDown={(e) => {
               if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
-              if (e.key === 'Escape') { e.preventDefault(); setEditing(false); return; }
+              if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); return; }
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(); }
             }}
             style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', minHeight: 76, maxHeight: 220, resize: 'vertical', padding: '7px 8px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.45 }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-message-edit-cancel="" disabled={branch?.busy} onClick={() => setEditing(false)} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-message-edit-cancel="" disabled={branch?.busy} onClick={cancelEdit} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
             <button type="button" data-workbench-ai-message-edit-save="" disabled={branch?.busy || unchanged} onClick={saveEdit} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: branch?.busy || unchanged ? 0.45 : 1 }}>{t('保存并重新生成')}</button>
           </div>
         </div>
