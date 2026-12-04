@@ -98,7 +98,7 @@ export default function RenameReview() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
         <span style={{ fontWeight: 600 }}>
           {t('跨文件改名：{word} → {name}', { word: session.word, name: session.newName })}
-          <span style={{ opacity: 0.7, fontWeight: 400, marginLeft: 8 }}>
+          <span style={{ color: 'var(--vscode-descriptionForeground, #999)', fontWeight: 400, marginLeft: 8 }}>
             {t('{h} 处命中 · {f} 个文件（拿不准的默认没勾）', { h: session.hits.length, f: fileN })}
           </span>
         </span>
@@ -125,12 +125,12 @@ export default function RenameReview() {
                     {t('拿不准')}
                   </span>
                 )}
-                <span style={{ opacity: 0.55, fontSize: 10 }}>{whyLabel(h.why)}</span>
+                <span style={{ color: 'var(--vscode-descriptionForeground, #999)', fontSize: 10 }}>{whyLabel(h.why)}</span>
               </span>
               <span style={{ display: 'block', fontFamily: "var(--vv-mono, 'Cascadia Code', Consolas, monospace)", fontSize: 11, marginTop: 2, overflow: 'hidden' }}>
-                {h.before !== '' && <div style={{ whiteSpace: 'pre', opacity: 0.5 }}>{h.before}</div>}
+                {h.before !== '' && <div style={{ whiteSpace: 'pre', color: 'var(--vscode-descriptionForeground, #999)' }}>{h.before}</div>}
                 <HitLine hit={h} word={session.word} />
-                {h.after !== '' && <div style={{ whiteSpace: 'pre', opacity: 0.5 }}>{h.after}</div>}
+                {h.after !== '' && <div style={{ whiteSpace: 'pre', color: 'var(--vscode-descriptionForeground, #999)' }}>{h.after}</div>}
               </span>
             </span>
           </label>
@@ -174,7 +174,7 @@ export default function RenameReview() {
         )}
       </div>
 
-      <div style={{ padding: '0 12px 8px', opacity: 0.65, fontSize: 11 }}>
+      <div style={{ padding: '0 12px 8px', color: 'var(--vscode-descriptionForeground, #999)', fontSize: 11 }}>
         {t('当前文件已由编辑器改名（{n} 处——Ctrl+Z 可撤）；这张清单只管其他文件。撤销快照只留最近一次。', { n: session.currentApplied })}
         {session.unreadable > 0 ? t('有 {n} 个文件读不到，没进清单。', { n: session.unreadable }) : ''}
       </div>

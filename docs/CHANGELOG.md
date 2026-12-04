@@ -7,7 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-##### [R836] Peek 上下文行与页脚不再用低透明度压灰
+###### [R837] 跨文件改名清单的次要文字不再靠透明度压灰
+- `src/app/RenameReview.tsx`：命中统计 `.7`、拿不准原因 `.55`（10px）、上下文 `before/after` `.5`（11px）、底部快照说明 `.65`（11px）全部改走 `var(--vscode-descriptionForeground, #999)`，不再把继承前景压透明。默认深色 `#999` 对 `#1e1e1e` 为 5.85:1，浅色主题取主题灰，10/11px 也不再掉到 AA 线下。
+- 与 R836 同族但分属另一张面：Peek 是编辑器浮层，改名清单是非模态对话卡，分开提交便于回滚。
+- `tests/unit/renameReviewContrastR837.test.ts`：钉住五处主题色与零低透明度；定向 4 册 5 测全过，`tsc --noEmit` 0。
+
+## [R836] Peek 上下文行与页脚不再用低透明度压灰
 - `src/app/PeekOverlay.tsx`：`before`/`after` 上下文行原来叠 `opacity: 0.5`，默认深色下 `#ddd` 压到约 `#7e7e7e`，对 `#1e1e1e` 仅 4.11:1，11px 正文不够 AA；命中数 `.7`、键位页脚 `.6` 同样靠透明度降级。三处统一改走 `var(--vscode-descriptionForeground, #999)`，深色兜底 5.85:1，浅色主题取主题灰而非把前景压透明。
 - 缩进与换行语义不变，`white-space: pre` 保留；`tests/unit/peekContextContrastR836.test.ts` 钉住零低透明度与四处主题色引用，定向 4 册 15 测全过，`tsc --noEmit` 0。
 
