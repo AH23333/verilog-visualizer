@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R685] — 2026-12-05
+
+- **重新生成忙碌期不夺焦**：助手消息的「重新生成」在 `branchDisabled`（分支忙碌/被拦/本轮在跑）时挂原生 `disabled`；一按下去本轮开跑，按钮自己禁用、焦点掉回 `body`。改 `aria-disabled` 保留焦点，`onClick` 在忙碌时短路；灰态/手型仍随 `branchDisabled` 内联。`aiPanelPolish` 旧钉同步；新增 `regenerateBusyFocusR685` 2 测；共 22 过；`tsc --noEmit` 0。
+
+---
+
 ## [R684] — 2026-12-05
 
 - **消息编辑保存后焦点还给编辑钮**：`saveEdit` 成功时只 `setEditing(false)`，编辑框一卸载焦点掉回 `body`；取消路早有还焦，保存路没有。抽出 `refocusEditButton`（rAF，宿主无 rAF 退回微任务），保存成功与取消共用；R667vk 旧钉改读该助手。新增 `messageEditSaveFocusR684` 2 测；`aiEditFocusRestore`/`aiEditEscIsolation`/`aiPanelPolish` 共 23 过；`tsc --noEmit` 0。

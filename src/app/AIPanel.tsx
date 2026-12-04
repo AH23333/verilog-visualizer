@@ -1189,8 +1189,8 @@ function MessageActions() {
             data-workbench-ai-message-regenerate=""
             aria-label={t('重新生成')}
             title={branchTitle}
-            disabled={branchDisabled}
-            onClick={() => branch.regenerate(messageId)}
+            aria-disabled={branchDisabled || undefined}
+            onClick={() => { if (!branchDisabled) branch.regenerate(messageId); }}
             style={{ ...messageActionStyle, opacity: branchDisabled ? 0.45 : 1, cursor: branchDisabled ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-refresh" style={{ fontSize: 13 }} aria-hidden="true" />

@@ -130,7 +130,7 @@ describe('消息编辑与重新生成：先 fork 后截本地历史（#90）', (
     expect(aiCode).toContain('data-workbench-ai-message-edit-cancel=""');
     expect(aiCode).toContain("if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;");
     expect(aiCode).toContain("if (e.key === 'Enter' && !e.shiftKey)");
-    expect(aiCode).toContain('onClick={() => branch.regenerate(messageId)}');
+    expect(aiCode).toContain('if (!branchDisabled) branch.regenerate(messageId);');
   });
   it('分支、回滚、切换与未发送附件都锁住冲突操作，且明确不会回滚代码文件', () => {
     expect(aiCode).toContain('const mutationBusy = threadBusy || checkpointBusy || branchBusy;');
