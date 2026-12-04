@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667qk] — 2026-12-03
+
+- **欢迎页按钮不默认 submit**：表单语义缺陷：欢迎页 9 颗 button（展开其余、打开工程、新建文档、新窗口打开、初始化骨架、文件管理器、示例、最近工程、空态新建）均未写 type，默认 type=submit。统一补 type=button，点击与禁用逻辑不变。新增 homeButtonTypeR667qk.test.ts：AST 核对 9/9 全带 type。
+
+---
+
 ## [R667qj] — 2026-12-03
 
 - **AI 面板按钮不默认 submit**：表单语义缺陷：AIPanel 24 颗 button 有 19 颗未写 type（含发送、停止、会话操作、配置开关、工具卡动作、空态入口），默认 type=submit。统一补 type=button，保留会话重命名表单里原生的 type=submit 保存钮；输入框 Enter 发送链、disabled 态与焦点顺序均未动。新增 aiPanelButtonTypeR667qj.test.ts：TypeScript AST 逐颗核对 24/24 带 type（23 button＋1 submit）。
