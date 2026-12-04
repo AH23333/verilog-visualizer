@@ -209,7 +209,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
   if (query.trim() !== '' && hits.length === 0) return null;   // 滤空＝整节让位（eset 区同款）
   return (
     <div style={{ borderBottom: '1px solid var(--vscode-panel-border, rgba(128,128,128,.35))', padding: '8px 10px' }} data-testid="set-window-open">
-      <div style={{ fontWeight: 600 }}>{t('窗口')}</div>
+      <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('窗口')}</div>
       {hits.map(({ row, keyRanges }) => {
         const s = row.spec;
         return (
@@ -280,7 +280,7 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
   if (query.trim() !== '' && hits.length === 0) return null;   // 滤空＝整节让位（VS Code 空组同款）
   return (
     <div style={{ borderBottom: '1px solid var(--vscode-panel-border, rgba(128,128,128,.35))', padding: '8px 10px' }} data-testid="eset-section">
-      <div style={{ fontWeight: 600 }}>{t('编辑器')}</div>
+      <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('编辑器')}</div>
       {hits.map(({ row, keyRanges, descRanges }) => {
         const s = row.spec;
         return (
@@ -475,7 +475,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
   return (
     <div style={box} data-testid="settings-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
-        <span style={{ fontWeight: 600, fontSize: 13 }}>{t('设置与姿态')}</span>
+        <span role="heading" aria-level={2} style={{ fontWeight: 600, fontSize: 13 }}>{t('设置与姿态')}</span>
         <button type="button" aria-label={t('关闭')} onClick={onClose} data-testid="settings-close" style={{ width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       {/* B15/B64：搜索框（VS Code 设置页首件）——模糊搜 key＋描述；「只看已修改」开关与 @modified
@@ -553,7 +553,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             {/* R466（用户验收⑥）：折叠表那组行的「当前值」区——聚焦窗口/编辑器两族时整段让位
                 （那两族的行面住独立节，折叠表里没有它们的行——空壳标题⛔ 摆着冒充）。 */}
             <div style={sec} hidden={focus === 'window' || focus === 'editor'}>
-              <div style={{ fontWeight: 600 }}>{t('当前值')}</div>
+              <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('当前值')}</div>
               {hits.length === 0 && (
                 <div data-testid="settings-search-empty" role="status" style={{ color: 'var(--text-secondary)', padding: '4px 0' }}>
                   {query.trim() !== ''
@@ -573,8 +573,8 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                   <Fragment key={k}>
                     {/* R456：VS Code Settings 的分类组标题（同族相邻后只在组首画一次）。 */}
                     {groupStart && (
-                      <div data-testid={`settings-group-${group}`}
-                        style={{ padding: '8px 10px 3px', borderTop: '1px solid var(--vscode-panel-border, #333)', fontSize: 11, fontWeight: 700, letterSpacing: '0.4px', opacity: 0.9 }}>
+                      <div data-testid={`settings-group-${group}`} role="heading" aria-level={4}
+                        style={{ padding: '8px 10px 3px', borderTop: '1px solid var(--vscode-panel-border, #333)', fontSize: 11, fontWeight: 700, letterSpacing: '0.4px', color: 'var(--text-secondary)' }}>
                         {GROUP_LABEL[group]} <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>· {groupCounts.get(group) ?? 0}</span>
                       </div>
                     )}
@@ -634,7 +634,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         )}
         {focus === 'all' && st?.agent && (
           <div style={sec} data-testid="set-agent-backends">
-            <div style={{ fontWeight: 600 }}>{t('AI 服务')}</div>
+            <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('AI 服务')}</div>
             {st.agent.rows.map((r) => (
               <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <span>
@@ -649,7 +649,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         )}
         {focus === 'all' && st?.grants && (
           <div style={sec}>
-            <div style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
+            <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
             <div>{st.grants.readError ? t('授权档案读不出（按默认策略运行）') : st.grants.present ? t('授权档案在场') : t('还没有授权档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
             {st.grants.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
             {st.grants.boundSubjects.length ? <div>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
@@ -658,14 +658,14 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         )}
         {focus === 'all' && st?.audit && (
           <div style={sec}>
-            <div style={{ fontWeight: 600 }}>{t('审计通道')}</div>
+            <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('审计通道')}</div>
             <div>{st.audit.ready ? t('审计日志目录就绪') : t('审计日志目录不存在')} · {t('审计日志丢失 {n} 行', { n: st.audit.lost })} · {t('待写入 {n} 条', { n: st.audit.pending })}</div>
             {st.audit.lastError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{String(st.audit.lastError)}</div> : null}
           </div>
         )}
         {focus === 'all' && st?.override && (
           <div style={sec}>
-            <div style={{ fontWeight: 600 }}>{t('工程工具范围')}</div>
+            <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('工程工具范围')}</div>
             <div>{st.override.readError ? t('工程配置文件读不出（按默认运行）') : st.override.present ? t('工程配置文件在场') : t('还没有工程配置文件')} · {st.override.narrowed ? t('调整过工具范围') : t('没有调整过工具范围')}</div>
             {st.override.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的设置未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
             {st.override.closedSurfaces.length ? <div>{t('已按工程配置关闭：{list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}

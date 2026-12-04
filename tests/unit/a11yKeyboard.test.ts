@@ -24,7 +24,7 @@ describe('B81 ①：landmark 区域名（屏幕阅读器念出面板名）', () 
     expect(shell).toContain(`data-workbench-sidebar aria-label={t('侧栏')}`);
     expect(shell).toContain(`data-workbench-statusbar aria-label={t('状态栏')}`);
     expect(shell).toContain(`data-workbench-editor ref={editorDropRef} role="main" aria-label={t('编辑器')}`);
-    expect(shell).toContain(`data-workbench-panel-area aria-label={t('面板')}`);
+    expect(shell).toContain(`data-workbench-panel-area aria-label={t('底部面板')}`);
   });
   it('标题栏 role=banner＋名', () => {
     const tb = stripComments(read('src/app/TitleBar.tsx'));

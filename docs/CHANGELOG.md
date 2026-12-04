@@ -7,7 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-########## [R841] 三颗界面漏译收口，i18n 双向闸转绿
+########### [R842] 设置面板分节升为可导航标题
+- `src/canvas/SettingsPanel.tsx`：设置面此前除对话框名外全是 `div` + 粗体，读屏的标题跳转（H 键/标题列表）在设置页里一无所获。现补出层级：总题「设置与姿态」`aria-level=2`；「窗口/编辑器/当前值/AI 服务/授权档案/审计通道/工程工具范围」七颗 `aria-level=3`；「当前值」里的分类组标题 `aria-level=4`。
+- 同批把分类组标题的 `opacity: 0.9` 改为 `color: var(--text-secondary)` 实色，避免 11px 粗体再被透明度压一档。
+- `tests/unit/settingsHeadingsR842.test.ts` 钉住 1/7/1 的层级与实色；`a11yKeyboard.test.ts` 里底面板地标旧钉从「面板」同步到现行「底部面板」（存量失配，非本批新增行为）。定向 4 册 41 测全过，`tsc --noEmit` 0。
+
+## [R841] 三颗界面漏译收口，i18n 双向闸转绿
 - `src/i18n/en.ts` 补三颗存量漏译：`快捷键` → `Keyboard Shortcuts`（R833 快捷键表 caption）、`仿真速度` → `Simulation speed`（画布/沙盒工具条滑块）、`收起 API 配置` → `Collapse API configuration`（R825 配置面板收起钮）。此前英文档这三处会回落中文。
 - 同批删掉 R840 换模板后失去使用点的孤儿键 `{path} 第 {line} 行，第 {column} 列`，避免英文表漂移。
 - `tests/unit/i18nGapsR841.test.ts` 新增；`tests/unit/i18n.test.ts` 27 测全绿（每个 `t()` 使用点有英文项、英文表无孤儿键、共享词表齐），`tsc --noEmit` 0。
