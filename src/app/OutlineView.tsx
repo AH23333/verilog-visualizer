@@ -106,6 +106,7 @@ export default function OutlineView() {
           <li key={`${r.name}:${r.line}`}>
             <button type="button" className={'ide-outline-row' + (r === activeRow ? ' ide-outline-row-active' : '')}
               data-workbench-outline-row
+              aria-current={r === activeRow ? 'true' : undefined}
               ref={(el) => { rowRefs.current[i] = el; }}
               tabIndex={i === tabStop ? 0 : -1}
               onFocus={() => setTabStop(i)}
