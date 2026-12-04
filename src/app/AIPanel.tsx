@@ -1684,7 +1684,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           onKeyDown={(e) => {
             // R667pg：role=menu 的 WAI-ARIA 键盘形——↑↓ 环、Home/End 首尾；旧形只有 Tab，
             // 焦点会从这枚两行小菜单一路穿到面板背后的页面。
-            const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not([disabled])'));
+            const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not([disabled]):not([aria-disabled="true"])'));
             if (!items.length) return;
             const cur = items.indexOf(document.activeElement as HTMLButtonElement);
             const next = threadMenuNext(e.key, cur, items.length);
@@ -1697,9 +1697,9 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
             role="menuitem"
             data-workbench-ai-thread-fork=""
             autoFocus={bound}
-            disabled={!bound}
+            aria-disabled={!bound || undefined}
             title={bound ? t('分叉会话') : t('这个会话还没有可用于分叉的历史。')}
-            onClick={() => setPanel('fork')}
+            onClick={() => { if (bound) setPanel('fork'); }}
             style={{ ...messageActionStyle, display: 'flex', width: '100%', height: 28, alignItems: 'center', justifyContent: 'flex-start', gap: 7, padding: '0 7px', fontSize: 11.5, opacity: bound ? 1 : 0.45 }}
           >
             <span className="codicon codicon-split-horizontal" style={{ fontSize: 13 }} aria-hidden="true" />
@@ -1735,7 +1735,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
                 : t('删除当前会话及其 AI 服务记录；此操作不可撤销。')}
           </span>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-thread-mutation-cancel="" autoFocus disabled={submitting || busy} onClick={() => closePanel()} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-thread-mutation-cancel="" autoFocus aria-disabled={submitting || busy || undefined} onClick={() => { if (!submitting && !busy) closePanel(); }} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, opacity: submitting || busy ? 0.55 : 1, cursor: submitting || busy ? 'default' : 'pointer' }}>{t('取消')}</button>
             <button
               type="button"
               data-workbench-ai-thread-mutation-confirm=""

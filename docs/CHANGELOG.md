@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R702] — 2026-12-05
+
+- **会话操作菜单/确认取消忙碌不夺焦**：会话「操作」菜单里的「分叉会话」用 `disabled={!bound}`，确认面板的「取消」用 `disabled={submitting || busy}`；状态一变都直接夺焦。分叉项改 `aria-disabled` 并在点击时判 `bound`，菜单 ↑↓/Home/End 选择器同步跳过 `aria-disabled='true'`（否则会落到按不动的项）；取消钮改 `aria-disabled` + 提交期短路并补灰态。新增 `threadOpsMenuFocusR702` 3 测；`aiPanelPolish`/`mutationConfirmBusyFocus` 共 23 过；`tsc --noEmit` 0。
+
+---
+
 ## [R701] — 2026-12-05
 
 - **会话重命名输入框与取消钮忙碌不夺焦**：重命名表单的 `input` 用 `disabled={renaming}`，回车提交后输入框立即禁用，焦点落回 `body`；「取消」同样原生禁用。输入框改 `readOnly` + `aria-busy`，提交期焦点留在框内；取消钮改 `aria-disabled` + 点击短路；`submitRename` 既有 `renaming` 闸继续防重复提交。更新 `aiPanelPolish` 旧钉；新增 `threadRenameInputFocusR701` 2 测；共 22 过；`tsc --noEmit` 0。
