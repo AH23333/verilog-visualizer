@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R723] — 2026-12-05
+
+- **IO 面板关闭钮回到 24px 点击地板**：旧形在内联样式写死 `width: 18, height: 18`，压过 `.icon-btn` 的 `--h-control-sm: 24px`，侧栏右上角这颗关闭钮只有 18×18。去掉内联尺寸，交回 `.icon-btn` 的 24px 设计令牌；图标仍 12px 居中。新增 `ioCloseTargetR723` 2 测；相关 46 册 510 过；`tsc --noEmit` 0。
+
+---
+
 ## [R722] — 2026-12-05
 
 - **搜索结果换代时清空命中光标**：旧形 `hitCursor` 只按「是否界内」夹，用户在第 5 条命中上再 refine 查询后，旧序号 4 会悄悄指向新结果里的第 5 条，读屏 `aria-activedescendant` 与 F4 起点都错位到无关命中。改为 receipt 换代即 `setHitCursor(-1)`；折叠不改 receipt，仍走原有界内夹界。新增 `searchHitResetR722` 2 测；搜索族 21 册 67 过；`tsc --noEmit` 0。
