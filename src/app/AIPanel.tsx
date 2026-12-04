@@ -43,7 +43,7 @@
  * 写 `react ^18 || ^19`（本仓 React 19.1）＝官方兼容档，pnpm 装**未用 --force**（peer 零冲突）。
  * 样式：ide.css 在白名单外——本面板样式内联（引用 --ide-* 令牌，双主题自动跟随；ChatPanel 同族做法）。
  */
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ActionBarPrimitive,
@@ -67,7 +67,7 @@ import { errorText } from './errorText';
 import { bridgeStatus, bridgeChildrenOf, desktopInvoke, desktopAgentAbort, type ShellStatus } from '../lib/host/desktop';
 import { isVerilogPath } from '../../shared/verilogDomain';
 import { t } from '../i18n';
-import { imeComposing } from './keyboardGuards';
+import { claimEsc, escBelongsTo, imeComposing, releaseEsc } from './keyboardGuards';
 import { threadFaceTitle } from './aiThreadFace';
 import { threadMenuNext } from './aiMenuNav';
 import { stripLegacyAssistantPreamble } from './aiLegacyText';
@@ -1410,6 +1410,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           ? t('会话名单还没读出来')
           : '';
   const [panel, setPanel] = useState<'search' | 'rename' | 'menu' | 'fork' | 'delete' | null>(null);
+  const panelEscId = useId();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AiThreadList['threads']>(list.threads);
   const [searching, setSearching] = useState(false);
@@ -1466,12 +1467,21 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   }, [panel]);
   useEffect(() => {
     if (!panel) return;
+    // R667uz：搜索/重命名/菜单共用这颗 Esc 消费者，也进全场台账——旧形挂 document 冒泡不查账，
+    // 上层后开的快速输入收完 Esc 继续冒泡时，底下这颗会把浮层一起关。
+    // 台账只在开/关时动；busy 等重渲染⛔ 重报到（会把浮层顶到后来者上面）。
+    claimEsc(panelEscId);
+    return () => releaseEsc(panelEscId);
+  }, [panel, panelEscId]);
+  useEffect(() => {
+    if (!panel) return;
     const onPointerDown = (event: PointerEvent) => {
       const inside = rootRef.current?.contains(event.target as Node) || popoverRef.current?.contains(event.target as Node);
       if (!busy && !inside) setPanel(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || busy) return;
+      if (!escBelongsTo(panelEscId)) return;
       event.preventDefault();
       event.stopPropagation();
       closePanel();
@@ -1482,7 +1492,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [panel, busy]);
+  }, [panel, busy, panelEscId]);
   const runSearch = (value: string): void => {
     const seq = ++searchSeq.current;
     setQuery(value);
