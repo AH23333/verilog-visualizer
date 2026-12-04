@@ -736,7 +736,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     expect(hookCode9, '卸载摘计时器唯一实现住 hook').toContain('useEffect(() => cancel, [cancel])');
     // 样式块与错误色令牌（双主题各一颗——Dark Modern/Light Modern 的 errorForeground 实值）。
     expect(ideCss9Code, '.ide-op-error 样式块在场').toMatch(/\.ide-op-error\s*\{/);
-    expect(read('src/app/themeTokens.ts'), '错误色令牌两档实值（批次 A-1：值表迁 registry）').toContain("'--vv-error': { dark: '#f14c4c', light: '#e51400' },");
+    expect(read('src/app/themeTokens.ts'), '错误色令牌两档实值（R667pv 起 light 改 #c42b1c：AA 5.33:1）').toContain("'--vv-error': { dark: '#f14c4c', light: '#c42b1c' },");
     // en.ts 新键（i18n 完备性闸双向咬着——缺键/缺译都红）。
     for (const k of [
       '复制路径',
@@ -2393,7 +2393,9 @@ describe('批次 A-1：主题 token 管线（themeTokens.ts 单一真源）', ()
     expect(dark.rules.map((r) => r.token), '语法四型在册').toEqual(['comment', 'keyword', 'number', 'string']);
   });
   it('③ 值纪律：两档实值＝迁移前现读值（搬家 ⛔ 改设计）', () => {
-    expect(THEME_TOKENS['--vv-error']).toEqual({ dark: '#f14c4c', light: '#e51400' });
+    // R667td：light 错误色后来为 AA 对比度改 #c42b1c（on #f8f8f8 5.33:1）；
+    // 「值纪律」的历史基线随之更新，⛔ 再回 #e51400（4.46 不达标）。
+    expect(THEME_TOKENS['--vv-error']).toEqual({ dark: '#f14c4c', light: '#c42b1c' });
     expect(THEME_TOKENS['--vv-warning']).toEqual({ dark: '#cca700', light: '#bf8803' });
     expect(THEME_TOKENS['--vv-accent']).toEqual({ dark: '#0078d4', light: '#005fb8' });
     expect(THEME_TOKENS['--vv-link']).toEqual({ dark: '#4daafc', light: '#005fb8' });

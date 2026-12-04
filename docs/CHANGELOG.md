@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667td] — 2026-12-03
+
+- **浅色错误红回退回归修复（AA 5.33:1）**：R667pv 把 light --vv-error 定到 #c42b1c（on #f8f8f8 5.33:1）以满足 AA；c521 因它与 --vv-bg-close-hover 同值而误判为「窗控红串台」，回退成 #e51400（on #f8f8f8 仅 4.46:1，不达标）。同值可以服务两个角色，不是误用。本批恢复 #c42b1c，并把 ideShell 两处历史基线钉同步到新实值（注明值纪律基线已随后续对比度修改变更）；lightErrorContrast、ideShell、themeB74 164 测回绿。
+
+---
+
 ## [R667tc] — 2026-12-03
 
 - **存储器编辑 Esc 旧钉补双件**：modalFocusEscDedupe 仍钉编辑框 Esc 只做 setEditing(null)+setDraft()，现形还清 setErr(')，且最前有 imeComposing 守卫（组合态 Esc 只取消候选）。改钉两件套；五颗模态「不手挂第二份 Esc」原钉不动。
