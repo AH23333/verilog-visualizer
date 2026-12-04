@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ln] — 2026-12-03
+
+- **通知中心卸载用捕获元素还焦**：通知中心 effect 的 cleanup 直接读 panelRef.current/bellRef.current，卸载拍 ref 可能已清空，还焦兜底会落空；effect 开头捕获 panel/bell 两个元素，ResizeObserver、聚焦定时器与 cleanup 全用同一对，ref 只作挂载点。新增 noticeCleanupFocusR667ln。
+
+---
+
 ## [R667lm] — 2026-12-03
 
 - **对话框还位目标用稳定初值**：useEscapeClose 的 prevFocus 是 ref，但 cleanup 读 ref.current 触发 react-hooks 警告；改用 useState 惰性初值（仍在渲染期、useDialogFocus 搬焦之前只读一次），cleanup 闭包拿同一颗稳定元素。还位语义不变。新增 escapeCloseFocusR667lm。

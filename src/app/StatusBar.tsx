@@ -200,6 +200,9 @@ export function StatusBell() {
 
   useEffect(() => {
     if (!open) return;
+    // 卸载/关闭时 ref 已可能被清空——cleanup 用这里捕获的同一对元素（R667ln）。
+    const panel = panelRef.current;
+    const bell = bellRef.current;
     // R531·U13（16 号档 P3）：Esc 在场报到（面板开着＝台账上有我；卸载/关闭即销账）＋守卫
     //  （escBelongsTo＝最后报到者是我才动手——更上层消费者后开＝让路，⛔ 一颗 Esc 连坐
     //  关掉人家底下的通知中心）。台账住 keyboardGuards（存在性账），与 overlayStack 的
@@ -209,17 +212,17 @@ export function StatusBell() {
     // 跟行数/矮窗变化重写）——两面同屏但⛔ 互相盖。矮窗由 CSS 媒体查询直接收吐司。
     document.body.setAttribute('data-vv-notice-center-open', '');
     const syncStackGap = (): void => {
-      const h = panelRef.current?.offsetHeight ?? 0;
+      const h = panel?.offsetHeight ?? 0;
       document.body.style.setProperty('--vv-notice-center-h', `${h}px`);
     };
     syncStackGap();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncStackGap) : null;
-    if (ro && panelRef.current) ro.observe(panelRef.current);
+    if (ro && panel) ro.observe(panel);
     // R667g：开口焦点进面板——有历史行＝「全部清除」；空面＝面板自身（tabIndex=-1）。
     // 旧形留在铃铛上：第一次 Tab 才进面板，第二次就穿到 BODY（面板照悬）——键盘用户被
     // 丢在对话框外。
     const focusTimer = window.setTimeout(() => {
-      (clearRef.current ?? panelRef.current)?.focus();
+      (clearRef.current ?? panel)?.focus();
     }, 0);
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape' && escBelongsTo('ide-status-bell')) {
@@ -252,7 +255,7 @@ export function StatusBell() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('click', onClick);
       // 兜底：非 Esc 路径关面板时焦点还在面板里＝还铃铛，⛔ 掉 BODY。
-      if (panelRef.current?.contains(document.activeElement)) bellRef.current?.focus();
+      if (panel?.contains(document.activeElement)) bell?.focus();
     };
   }, [open]);
   const unseen = unseenNoticeCount();
