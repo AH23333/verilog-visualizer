@@ -138,6 +138,9 @@ interface Props {
 // loadCells 已抽至 src/lib/sandboxLoad.ts（R35）：文件装载 / 示例插入 /
 // 粘贴复制电路三个消费方共用一条实现，并支持 id 重映射与位置偏移。
 
+const SB_IN_TYPES = ['Input', 'Button', 'Clock', 'NumEntry', 'NumInput', 'Constant'];
+const SB_OUT_TYPES = ['Lamp', 'Display7', 'NumDisplay', 'Output', 'Led', 'SevenSegment'];
+
 function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, onToggleSidebar, onExitSandbox, doc, gatesEpoch }: Props) {
   const circuitRef = useRef<any>(null);
   // R403／I1 真根治：app.html 不带 digitaljs，本组件 build-paper effect 裸读 window.digitaljs 必崩
@@ -474,8 +477,6 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
 
   // R101：输入 / 输出面板（与编译模式**同一颗 IOPanel 组件**——输入可点切换，输出只读）
   const [ioOpen, setIoOpen] = useState(false);
-  const SB_IN_TYPES = ['Input', 'Button', 'Clock', 'NumEntry', 'NumInput', 'Constant'];
-  const SB_OUT_TYPES = ['Lamp', 'Display7', 'NumDisplay', 'Output', 'Led', 'SevenSegment'];
   /**
    * 读器件当前值。⚠ R102 关键修正：**Lamp / 数码管 / 数值显示是「接收型」器件**——它们的值
    * 来自输入端 `inputSignals.in`（连线驱动），`outputSignals` 是空的。之前一律读
@@ -545,9 +546,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       throw new Error(`Unable to set sandbox input "${id}": ${String((e as Error)?.message || e)}`, { cause: e });
     }
   };
+  const sbWriteInputVecRef = useRef(sbWriteInputVec);
+  sbWriteInputVecRef.current = sbWriteInputVec;
   const ioHost = useMemo<SandboxIOHost>(() => ({
-    listInputs: () => {
-      const p = paperRef.current;
+    listInputs: () => {      const p = paperRef.current;
       if (!p) return [];
       const out: { id: string; label: string; type: string; value: string; bits: number }[] = [];
       try {
@@ -585,10 +587,10 @@ function SandboxCanvas({ theme, leftPanel = 'files', sidebarCollapsed = false, o
       return out;
     },
     /** 精确写 0/1；只改现有器件的 outputSignals，传播由观察适配层统一驱动一次。 */
-    setInput: (id: string, value: 0 | 1) => sbWriteInputVec(id, String(value)),
+    setInput: (id: string, value: 0 | 1) => sbWriteInputVecRef.current(id, String(value)),
     /** R578：多位输入（`bits > 1`，如 NumEntry 的 4 位端口）整条写位串——用户能在面板里输入的数值，
      *  agent 那一发⛔ 只能给 0/1。归一与写值与 setInput 同芯（`sbWriteInputVec`）。 */
-    setInputVector: (id: string, vector: string) => sbWriteInputVec(id, vector),
+    setInputVector: (id: string, vector: string) => sbWriteInputVecRef.current(id, vector),
     /**
      * 整条切换 0↔全1。⚠ R102 修 bug：老实现用 `String(v) === '1'` 判"当前是不是 1"，
      * 多位向量（如 "1010"）永远不等于 '1' ⇒ 每次点击都写 1 ⇒ **input 引脚只能开不能关**。

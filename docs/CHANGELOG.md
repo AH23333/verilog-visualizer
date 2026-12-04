@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ow] — 2026-12-03
+
+- **IO 面板宿主不再每次渲染重建**：SandboxCanvas 的 ioHost 用空依赖 useMemo 保住身份，但回调读组件内重声明的 SB_IN_TYPES/SB_OUT_TYPES 与每渲染换身份的 sbWriteInputVec，exhaustive-deps 三连报。两张类型表提模块级；写输入函数改用 ref 门面，ioHost 只读稳定引用，依赖仍留空，面板宿主身份不抖。新增 sandboxIoHostIdentityR667ow。
+
+---
+
 ## [R667ov] — 2026-12-03
 
 - **仿真拉起臂身份恒定，下游依赖可写实**：SandboxCanvas 的 startSimClamped 每渲染换身份，ensureSimRunning、配置补做 effect、commit 三处都不敢把它写进依赖，exhaustive-deps 连报三条。改为 ref 持当下闭包＋空依赖 useCallback 的稳定门面，三处依赖补实；拉起仍读最新设置与器件数，回调身份不再抖。新增 sandboxStartSimIdentityR667ov。
