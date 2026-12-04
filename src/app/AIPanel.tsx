@@ -2026,9 +2026,9 @@ export default function AIPanel() {
         </div>
         <AgentStatusRow state={agentState} configOpen={configOpen} onConfigOpenChange={setConfigOpen} busy={mutationBusy} />
         {/* F13：持久化警示行（根解析失败这笔不落盘——闪一句，AgentStatusRow 注行同款脸） */}
-        {persistNote && <div data-workbench-ai-persist-note style={{ flex: 'none', padding: '2px 12px', overflowWrap: 'anywhere', fontSize: 11.5, color: persistNote.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{persistNote}</div>}
+        {persistNote && <div data-workbench-ai-persist-note role={persistNote.startsWith('⚠') ? 'alert' : 'status'} style={{ flex: 'none', padding: '2px 12px', overflowWrap: 'anywhere', fontSize: 11.5, color: persistNote.startsWith('⚠') ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>{persistNote}</div>}
         {noHost && (
-          <p data-workbench-ai-nohost style={{ flex: 'none', margin: 0, padding: '6px 12px', fontSize: 11.5, color: 'var(--ide-error)' }}>
+          <p data-workbench-ai-nohost role="alert" style={{ flex: 'none', margin: 0, padding: '6px 12px', fontSize: 11.5, color: 'var(--ide-error)' }}>
             {t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。')}
           </p>
         )}
