@@ -164,8 +164,8 @@ export default function CanvasToolbar({
         }}
       >{simPaused ? <><Play aria-hidden="true" size={13} /> {t('运行')}</> : <><Pause aria-hidden="true" size={13} /> {t('暂停')}</>}</button>
       <button type="button"
-        onClick={onStepOnce}
-        disabled={!simPaused}
+        onClick={() => { if (simPaused) onStepOnce(); }}
+        aria-disabled={!simPaused || undefined}
         data-testid="sim-step"
         title={simPaused ? t('单步执行一个增量周期（F7）') : t('先暂停才能单步')}
         style={{

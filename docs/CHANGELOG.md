@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R708] — 2026-12-05
+
+- **画布重编译/单步状态变化不夺焦**：画布「重新编译」在 `compiling` 时用原生 `disabled`，点下即把焦点踢回 `body`；工具条「单步」也在仿真启动瞬间禁用。两钮改 `aria-disabled` + 点击短路，补 `.5`/`.4` 灰态与默认手型。新增 `canvasBusyFocusR708` 2 测；与 `canvasToolbarFitR667w` 共 4 过；`tsc --noEmit` 0。
+
+---
+
 ## [R707] — 2026-12-05
 
 - **画布助手运行/确认期不夺焦**：临时对话的输入框 `disabled={busy || !canSend()}`，按 Enter 发送的瞬间就被禁用，焦点直接掉 `body`；发送、停止、后端下拉、Aider 模型框同族。输入框与 Aider 模型框改 `readOnly` + `aria-disabled`，发送/停止/后端下拉改 `aria-disabled` + 点击/变更短路，并补灰态。更新 `chatPanelDormant` 三处旧钉；新增 `chatPanelBusyFocusR707` 3 测；共 26 过；`tsc --noEmit` 0。

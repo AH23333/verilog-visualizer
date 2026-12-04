@@ -625,10 +625,10 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
               </button>
             )}
             {selfSrc && (
-              <button type="button" data-testid="source-recompile" disabled={compiling}
-                onClick={() => { void runSelfCompile(); }}
+              <button type="button" data-testid="source-recompile" aria-disabled={compiling || undefined}
+                onClick={() => { if (!compiling) void runSelfCompile(); }}
                 className="px-3 py-2 rounded border cursor-pointer disabled:opacity-50"
-                style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)' }}>
+                style={{ borderColor: 'var(--border)', background: 'var(--surface)', color: 'var(--text)', opacity: compiling ? 0.5 : 1, cursor: compiling ? 'default' : 'pointer' }}>
                 {t('重新编译')}
               </button>
             )}
