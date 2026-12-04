@@ -293,7 +293,7 @@ function SandboxSidebar({
                         {isSub && open && (
                           <div id={`sbx-sub-${c.id}`} style={{ marginLeft: 14, borderLeft: '1px solid var(--border-subtle)', paddingLeft: 6 }}>
                             {inner.length === 0 && (
-                              <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('（空）')}</div>
+                              <div role="status" style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{t('（空）')}</div>
                             )}
                             {inner.map((x: any) => (
                               <div key={x.id} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)',
