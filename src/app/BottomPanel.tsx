@@ -415,8 +415,10 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           )}
         </div>
       </div>
-      {tab === 'problems' ? (
-        <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-problems-body" aria-labelledby="vv-bp-tab-problems">
+      {/* R667tn：三个 tabpanel 常驻、hidden 切隐——旧形问题/输出两体条件渲染，未激活那颗的
+          id 不在 DOM 里，另两颗 tab 的 aria-controls 全成断引用（真窗扫描实测）。 */}
+      <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-problems-body"
+        aria-labelledby="vv-bp-tab-problems" hidden={tab !== 'problems'}>
           {err && (
             <p className="vv-bp-error" data-workbench-panel-error role="alert">{t('诊断留档读不出：{msg}', { msg: err })}</p>
           )}
@@ -482,7 +484,6 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             </ol>
           )}
         </div>
-      ) : (
         <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-output-body" aria-labelledby="vv-bp-tab-output" ref={outBodyRef}
           /* R497 P0-3（wb34）：terminal 档把输出体藏掉——不补＝两个 tabpanel 同屏（aria 还指 output tab）。 */
           hidden={tab !== 'output'}
@@ -526,9 +527,9 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
             </p>
           )}
         </div>
-      )}
       {/* P5-7：终端体＝**keep-mounted**（hidden 切隐——xterm DOM/卷轴/会话脸留住〔切走重放＝
-          白闪＋滚位丢〕；问题/输出两体照条件渲染旧章）。visible 下行＝回来那拍补 fit/resize。 */}
+          白闪＋滚位丢〕）。R667tn：问题/输出两体也改成常驻 hidden——三颗 tab 的 aria-controls
+          从此都有落点。visible 下行＝回来那拍补 fit/resize。 */}
       <div className="vv-bp-body vv-bp-terminal-body" role="tabpanel" id="vv-bp-terminal-body"
         aria-labelledby="vv-bp-tab-terminal" hidden={tab !== 'terminal'}
         data-workbench-terminal-body>

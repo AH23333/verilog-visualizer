@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tn] — 2026-12-03
+
+- **底面板三个 tabpanel 常驻（aria-controls 有落点）**：真窗 DOM 扫描：底面板打开、问题 tab 激活时，输出 tab 的 aria-controls="vv-bp-output-body" 指向不存在的元素（问题体同理）——tab 面板被三目条件渲染，未激活那颗直接不在 DOM，读屏按控件关系找不到面板。修：问题/输出两体改成与终端体同款 keep-mounted，hidden 切隐；三颗 tab 的 aria-controls 从此都有唯一落点。定向 54 测＋tsc 过，真窗复扫 boot/面板打开均 0 断引用。
+
+---
+
 ## [R667tm] — 2026-12-03
 
 - **AI 对话流 role=log 活区**：assistant-ui 的 ThreadPrimitive.Viewport 实读是个裸 div（无 role/aria-live，已在真窗 DOM 复核）：读屏用户发完问题后听不到「回答开始/答案到了」，只能自己 Tab 回消息区翻。修：包一层 AiThreadViewport，视口挂 role=log + aria-live=polite + aria-relevant="additions text" + aria-label「对话记录」；流式期间 aria-busy=isRunning 压住逐 token 播报，一轮结束才整段读。真窗复核 role=log 在册。
