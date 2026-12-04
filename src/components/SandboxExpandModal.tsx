@@ -25,7 +25,7 @@
 // React StrictMode 双挂载坑：joint 的 paper.remove() 会把传入的 el 从 DOM
 // 摘掉，第一次卸载后 host 已脱离文档 —— 所以 host 内部再套一层 mount 节点。
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   renderSubcircuitView, renderCircuitView, shouldAutoLayout, shouldAutoLayoutCircuit,
   type SubcircuitViewHandle,
@@ -89,7 +89,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
   //  1) 编译模式：栈顶 circuit 自带 subcircuits[name] → 直接压栈（自足层级）；
   //  2) 沙盒：按 celltype 解析部件文件（绑定式）；
   //  3) 兜底：该实例的内嵌子图（旧档内嵌式）。
-  const drillInto = (subCell: any) => {
+  const drillInto = useCallback((subCell: any) => {
     const name = String(subCell.get?.('celltype') || '');
     if (name && top?.kind === 'circuit') {
       const body = top.circuit?.subcircuits?.[name];
@@ -107,7 +107,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
     }
     // 既无绑定定义也无内嵌子图 —— 该子部件是空壳
     setFailMsg(t('该子部件没有可渲染的内部电路（定义已删除或内嵌快照缺失）'));
-  };
+  }, [scope, top]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -248,7 +248,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
       // 测试钩子随弹窗销毁，避免读到旧实例
       try { delete (window as any).__innerPaper; } catch { /* ignore */ }
     };
-  }, [stack, theme, autoLayout, scope]);
+  }, [stack, top, theme, autoLayout, scope, drillInto]);
 
   /** 以视口中心为锚点缩放（与 ctrl+滚轮同一变换式，按钮点一下就能放大看细节） */
   const zoomBy = (factor: number) => {

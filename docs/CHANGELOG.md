@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667oz] — 2026-12-03
+
+- **钻取回调按栈顶换身份，渲染 effect 写实依赖**：SandboxExpandModal 的 drillInto 每渲染换身份，渲染 effect 为躲重跑不敢把它与 top 写进依赖，exhaustive-deps 连报五项。drillInto 改 useCallback([scope, top])（其身份本来就该随栈顶/作用域变），effect 依赖补 top 与 drillInto；两者与既有 stack 同频，不会多跑。新增 expandDrillStableR667oz。
+
+---
+
 ## [R667oy] — 2026-12-03
 
 - **器件右键菜单补齐三颗稳定依赖**：SandboxCanvas 的 openCellMenu 把 ensureSimRunning/flipSelection/reconfigureCell 传进菜单项构建器，依赖表漏写三颗。三者身份都稳定（前两者空依赖 useCallback、后者只吃 spawnCell），补进依赖不会造成菜单重建，只把隐含输入说实。新增 sandboxCellMenuDepsR667oy。
