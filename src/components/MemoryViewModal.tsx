@@ -124,7 +124,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       role="dialog" aria-modal="true" aria-label={t('存储器内容')}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={panelRef} tabIndex={-1} data-memory-view style={{ background: 'var(--surface, #fff)', borderRadius: 8,
-        width: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+        width: 420, maxWidth: 'calc(100vw - 16px)', minWidth: 0, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
         boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           padding: '8px 12px', borderBottom: '1px solid var(--border-subtle, #ddd)' }}>

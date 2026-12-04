@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R857] 画布四个固定宽对话框在 400/280 档不再整块出屏
+- `src/components/DffPortsModal.tsx` / `FsmTableModal.tsx` / `MemPortsModal.tsx` / `MemoryViewModal.tsx`：四个对话框分别写死 `width: 620 / 560 / 680 / 420`，没有视口上限。400 CSS px 下 DFF 实测被 flex 压到 469px 仍 `x=-34.5 r434.5`，左右各出屏 34.5px；FSM、MemPorts、MemoryView 同族。
+- 现统一加 `maxWidth: calc(100vw - 16px)` 与 `minWidth: 0`，桌面宽度不变，窄档收进左右各 8px；DFF/MemPorts 的端口行再加 `flexWrap: wrap`，控件在窄档换行而不是撑破面板。
+- 组件真窗（Vite 直接挂载实际组件）：400 档四个对话框均 `x7 w386 r393`（MemoryView `x8 w384 r392`）、0 子元素越界；280 档 `x7 w266 r273`（MemoryView `x8 w264 r272`）、0 越界；1120 档 DFF 仍 620 宽居中、0 越界。修复前 400 档 DFF 为 `x=-34.5 w469 r434.5`。
+- 新增 `tests/unit/modalNarrowR857.test.ts`；定向 5 册 15 测全过，`tsc --noEmit` 0。
+
 ## [R856] 窄档标题栏菜单不再被横滚条裁成「开了看不见」
 - `src/app/TitleBar.tsx` / `src/app/ide.css`：`.tb-left` 为横滚菜单条（`overflow-x:auto`，`overflow-y` 被算成 auto）。280/320 档开「编辑」后，`.tb-left` 被首行 focus 纵向滚 39px（`scrollTop 39`），下拉 `y=-3.9` 且被横滚条整颗裁掉——DOM 在、几何在，像素不可见；280 档菜单还右溢 32.6px（`x71 r312.6`）。
 - 现把 `.tb-dropdown` 从 `.tb-left` 内 portal 到标题栏根（`createPortal(..., barRef.current)`）并改 `position:fixed`，逃出横滚条裁剪；开单后按触发钮 rect 写 `top=bottom+5`，水平落点走新纯函数 `clampMenuLeft`（先右夹 4px、再左夹 4px）。首行/方向键/hover 的 `focus()` 全部加 `preventScroll:true`，不再惊动横滚条；窗口 resize 与任意 scroll 捕获时重定位。

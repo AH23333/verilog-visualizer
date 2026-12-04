@@ -83,7 +83,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
 
   // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
-  const rowStyle = { display: 'flex', gap: 8, alignItems: 'center', padding: '5px 12px',
+  const rowStyle = { display: 'flex', flexWrap: 'wrap' as const, gap: 8, alignItems: 'center', padding: '5px 12px',
     borderBottom: '1px solid var(--border-subtle, #eee)', fontSize: 'var(--fs-xs, 11px)' };
   const boxStyle = { padding: '1px 4px', minHeight: 24, boxSizing: 'border-box' as const, fontSize: 'var(--fs-xs, 11px)',
     border: '1px solid var(--border, #ccc)', borderRadius: 3,
@@ -123,7 +123,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
         alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div ref={panelRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label={t('寄存器端口配置')}
-        style={{ width: 620, maxHeight: '84vh', display: 'flex', flexDirection: 'column',
+        style={{ width: 620, maxWidth: 'calc(100vw - 16px)', minWidth: 0, maxHeight: '84vh', display: 'flex', flexDirection: 'column',
           background: 'var(--surface, #fff)', border: '1px solid var(--border, #ccc)',
           borderRadius: 'var(--radius-md, 8px)', boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))', color: 'var(--text, #222)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
