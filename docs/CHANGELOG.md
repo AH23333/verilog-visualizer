@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wq] — 2026-12-04
+
+- **画布消费 Esc 后断冒泡**：画布 Esc 分层（先让模态，再关菜单，最后清选中）一直没有 `preventDefault`/`stopPropagation`：消费掉的一次 Esc 仍会冒到 IdeShell 的 MRU/禅模式监听，浏览器默认行为也可能顺带触发。两处门控之后补 `preventDefault` + `stopPropagation`，模态让路仍原样返回。新增 `canvasEscConsumeR667wq` 1 测；画布 4 个相关旧钉全过；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wp] — 2026-12-04
 
 - **面包屑/大纲 Esc 不冒到外壳**：面包屑段与大纲行按 Esc 都是「还焦编辑器」，但只 `preventDefault` 未断冒泡：同拍还会冒到 IdeShell 的 MRU/禅模式监听（禅模式会把它记进双击计票）。两处补 `stopPropagation`，还焦编辑器行为不变。新增 `breadcrumbOutlineEscR667wp` 1 测；`tsc --noEmit` 全过。
