@@ -2111,7 +2111,16 @@ export default function AIPanel() {
         } as React.CSSProperties}
       >
         {/* 用户反馈⑥：面板头——VS Code 面板标题脸（sparkle＋标题），原裸摆无题头退役。 */}
-        <div data-workbench-ai-header className="ide-ai-header" style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: vfit.headerPadding }}>
+        <div data-workbench-ai-header className="ide-ai-header" style={{
+          flex: 'none', display: 'flex', alignItems: 'center', gap: 6, padding: vfit.headerPadding,
+          // R667y：矮坞坞根可滚时，检查点册子一开就要向下让 25px；抬头若跟着滚，标题/会话切换只剩 13px。
+          // 抬头钉在坞顶，垫同色底＋下缘线，滚过的内容不糊在字上。
+          position: vfit.rootScroll ? 'sticky' : undefined,
+          top: vfit.rootScroll ? 0 : undefined,
+          zIndex: vfit.rootScroll ? 2 : undefined,
+          background: vfit.rootScroll ? 'var(--ide-chrome)' : undefined,
+          boxShadow: vfit.rootScroll ? '0 1px 0 var(--ide-border)' : undefined,
+        }}>
           <span data-workbench-ai-header-mark="" className="codicon codicon-sparkle" style={{ fontSize: 14, color: 'var(--ide-accent)' }} aria-hidden="true" />
           <span data-workbench-ai-header-title="" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.05em', color: 'var(--ide-chrome-fg)' }}>{t('AI 助手')}</span>
           <AiThreadSwitcher

@@ -305,6 +305,12 @@
   container-name: vv-ai;
 }
 .ide-ai-header [data-workbench-ai-thread-switcher] { margin-left: auto; }
+/* R667y：矮坞（rootScroll）里检查点册子一展开，composer 整块让位——367px 坞里
+   册子 179.6px + composer 134.5px 挤不下，旧形只剩 7.7px 输入框边在坞底。
+   收起册子（[data-vv-cp-inbox] 卸载）即恢复；⛔ 改 composer 自身高度。 */
+#vv-ai-panel:has([data-vv-cp-inbox]) [data-workbench-ai-composer] { display: none !important; }
+/* 册子底再留 8px 呼吸位：否则它正好贴住坞底（真窗 438.3 vs 438），边框像被裁。 */
+#vv-ai-panel:has([data-vv-cp-inbox]) [data-workbench-ai-checkpoints-host] { padding-bottom: 8px; }
 @container vv-ai (max-width: 279px) {
   .ide-ai-header [data-workbench-ai-header-mark=""] { display: none; }
   .ide-ai-header [data-workbench-ai-header-title=""] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
