@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667op] — 2026-12-03
+
+- **连接草稿只认语义标量，不被轮询对象打回**：useAgentConnection 的草稿同步 effect 直接闭包 agent，exhaustive-deps 要求整对象进依赖；但 agent 每次轮询都换身份，整对象进依赖＝用户正在填的端点/模型被无关刷新打回。改为 ref 存当下 agent，依赖仍只认 backend/baseUrl/model/apiKeyPresent 四个语义标量。apiKeyPresent 的 useMemo 同理：canPreserveApiKey 改吃 providerId/baseUrl 两项明文，调用处只摘三项事实，不再把整对象塞进 hook。测试 mock 补 useRef。新增 agentDraftSandboxR667op。
+
+---
+
 ## [R667oo] — 2026-12-03
 
 - **键位覆盖表把 tick 当显式失效令牌**：KeybindingsView 的 overrides useMemo 依赖 tick 只为改键后重读磁盘，但回调没读 tick，exhaustive-deps 一直报「多余依赖」；照警告删＝改完键位不刷新。回调里显式 `void tick` 并留注释，依赖保留，定向 ESLint 该条清零。新增 keymapTickTokenR667oo。

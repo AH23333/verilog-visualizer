@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { getAgentHost, onAgentConfigChanged } from '../lib/host/agentHost';
 import type { AgentReadout } from '../lib/host/desktop';
@@ -26,7 +26,9 @@ const CONNECTION_PROVIDERS = AGENT_PROVIDERS.map((provider) => ({
   description: provider.docsUrl,
 }));
 
-function currentProvider(agent: AgentReadout | null): AgentProvider | undefined {
+type AgentKeyFacts = Pick<AgentReadout, 'backend' | 'baseUrl' | 'apiKeyPresent'>;
+
+function currentProvider(agent: AgentKeyFacts | null): AgentProvider | undefined {
   if (agent?.backend === 'claude') return getAgentProvider('anthropic');
   if (agent?.backend !== 'opencode' || !agent.baseUrl) return undefined;
   const matched = AGENT_PROVIDERS.find((provider) => {
@@ -40,15 +42,15 @@ function currentProvider(agent: AgentReadout | null): AgentProvider | undefined 
   return matched ?? getAgentProvider('custom');
 }
 
-function canPreserveApiKey(agent: AgentReadout | null, draft: AgentConnectionDraft): boolean {
+function canPreserveApiKey(agent: AgentKeyFacts | null, providerId: string, baseUrl: string): boolean {
   if (!agent?.apiKeyPresent) return false;
-  const selectedProvider = getAgentProvider(draft.providerId);
+  const selectedProvider = getAgentProvider(providerId);
   if (!selectedProvider) return false;
   const activeProvider = currentProvider(agent);
   if (agent.backend !== selectedProvider.defaultBackend || activeProvider?.id !== selectedProvider.id) return false;
   try {
     return normalizeBaseUrl(agent.baseUrl ?? '', selectedProvider.id)
-      === normalizeBaseUrl(draft.baseUrl, selectedProvider.id);
+      === normalizeBaseUrl(baseUrl, selectedProvider.id);
   } catch {
     return false;
   }
@@ -82,18 +84,30 @@ export async function configureOpencodePermission(mode: string): Promise<void> {
 
 export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
   const [draft, setDraft] = useState<AgentConnectionDraft>(() => draftFromAgent(agent));
-  useEffect(() => { setDraft(draftFromAgent(agent)); }, [agent?.backend, agent?.baseUrl, agent?.model, agent?.apiKeyPresent]);
+  // 依赖只认会改变草稿语义的四个标量；agent 对象每次轮询都可能换身份，
+  // 直接进依赖＝用户正在填的草稿被无关刷新打回。ref 只负责让 effect 拿到“当下这一份”。
+  const agentRef = useRef(agent);
+  agentRef.current = agent;
+  useEffect(() => { setDraft(draftFromAgent(agentRef.current)); }, [agent?.backend, agent?.baseUrl, agent?.model, agent?.apiKeyPresent]);
   useEffect(() => onAgentConfigChanged(() => {
     void Promise.resolve().then(refresh).catch(() => {});
   }), [refresh]);
 
+  const agentBackend = agent?.backend;
+  const agentBaseUrl = agent?.baseUrl;
+  const agentApiKeyPresent = agent?.apiKeyPresent;
   const apiKeyPresent = useMemo(
-    () => canPreserveApiKey(agent, draft),
-    [agent?.apiKeyPresent, agent?.backend, agent?.baseUrl, draft.providerId, draft.baseUrl],
+    // 只把真正参与判断的三项摘出来喂进去：整对象进 hook 会让轮询换身份时白重算。
+    () => canPreserveApiKey(
+      agentBackend === undefined ? null : { backend: agentBackend, baseUrl: agentBaseUrl, apiKeyPresent: !!agentApiKeyPresent },
+      draft.providerId,
+      draft.baseUrl,
+    ),
+    [agentApiKeyPresent, agentBackend, agentBaseUrl, draft.providerId, draft.baseUrl],
   );
 
   const resolveDraft = useCallback((value: AgentConnectionDraft) => {
-    if (value.apiKey === null && !canPreserveApiKey(agent, value)) throw new Error(t('请先填写 API key'));
+    if (value.apiKey === null && !canPreserveApiKey(agent, value.providerId, value.baseUrl)) throw new Error(t('请先填写 API key'));
     if (value.apiKey === '') throw new Error(t('请先填写 API key'));
     try {
       return resolveAgentProviderConfig({
@@ -116,7 +130,7 @@ export function useAgentConnection({ agent, refresh }: UseAgentConnectionArgs) {
 
   const save = useCallback(async (value: AgentConnectionDraft): Promise<string> => {
     let resolved: ReturnType<typeof resolveAgentProviderConfig>;
-    if (value.apiKey === null && !canPreserveApiKey(agent, value)) throw new Error(t('请先填写 API key'));
+    if (value.apiKey === null && !canPreserveApiKey(agent, value.providerId, value.baseUrl)) throw new Error(t('请先填写 API key'));
     try {
       resolved = resolveAgentProviderConfig({
         providerId: value.providerId,

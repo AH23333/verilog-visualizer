@@ -15,6 +15,7 @@ vi.mock('react', async (importOriginal) => ({
   useEffect: () => {},
   useMemo: <T,>(factory: () => T) => factory(),
   useCallback: <T,>(callback: T) => callback,
+  useRef: <T,>(initial: T) => ({ current: initial }),
 }));
 
 vi.mock('../../src/lib/host/agentHost', () => ({
