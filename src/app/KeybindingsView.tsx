@@ -89,6 +89,20 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
     return () => window.removeEventListener('keydown', onKey, true);
   }, [captureFor, effectiveEntries, platform, titleOf]);
 
+  // R667vj：捕获态只该吃「改绑这颗钮」之后的键。旧形点搜索框/别的钮不退出捕获——
+  // 下一颗字母仍被 capture 抢去写成快捷键，搜索框一个字都打不进。指针落到捕获钮之外即退。
+  useEffect(() => {
+    if (captureFor === null) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('[data-kb-capturing]')) return;
+      setCaptureFor(null);
+      setCaptureErr(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [captureFor]);
+
   // R521（G11）：捕获态是 window 级 keydown capture（抢**所有**键）——dockview 把这张脸
   // 切到背景后它照样抢（别的 tab 敲键被吃、想改的那颗键死锁在看不见的脸上）。面板不可见
   // /失活即退捕获：切走 tab＝onDidVisibilityChange(false)；同组点到邻面板＝
@@ -167,6 +181,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                   {/* B63：改绑铅笔（local 族上锁——Monaco 内建绑定，真主人在 Monaco〔⛔ 改显示说谎〕）。 */}
                   {r.rebindable ? (
                     <button type="button" className="ide-kb-edit" data-workbench-keybindings-edit
+                      data-kb-capturing={captureFor === r.id ? '' : undefined}
                       title={t('改绑键位')}
                       aria-label={t('改绑键位：{title}', { title: r.title })}
                       onClick={() => { setCaptureFor(captureFor === r.id ? null : r.id); setCaptureErr(null); }}>

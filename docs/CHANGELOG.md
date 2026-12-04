@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vj] — 2026-12-04
+
+- **改绑捕获态点击别处即退**：键盘快捷键页的改绑捕获是 window `keydown` capture 相、抢所有键；旧形只有 Esc/改绑成功/面板隐藏才退——捕获中点搜索框或别的按钮不退出，下一颗字母被抢去写成快捷键，搜索框一个字也打不进。现捕获钮带 `data-kb-capturing` 认领，`pointerdown` 捕获相判「落点不在认领钮」即清捕获与错误；点同一颗仍走原 toggle。新增 `keybindCaptureOutsideR667vj`；定向快捷键 6 文件 21 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vi] — 2026-12-04
 
 - **子电路预览的 Esc 只留一颗主人**：CanvasApp 的 `previewSub` 另挂了一颗 window Esc 监听，而预览弹窗 `SandboxExpandModal` 自己已有 `useEscapeClose`（进全场台账）。后开的快速输入/命令面板在上时，弹窗按台账让路，CanvasApp 这颗无守卫监听仍会把预览一起关掉——一颗 Esc 两处动手。现删掉重复监听，Esc 只由弹窗主人收口（台账语义与焦点还位都在）。新增 `canvasPreviewEscOwnerR667vi`；定向预览/画布 4 文件 5 测、`tsc --noEmit` 全过。
