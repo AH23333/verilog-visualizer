@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vt] — 2026-12-04
+
+- **会话搜索让位输入法组合态**：AI 面板「搜索会话」输入框在中文输入法组合态每颗拼音都触发 150ms 防抖查询——后端拿拼音串搜、结果乱闪，还可能压掉刚出的真词结果。现 `searchComposingRef` 记账：组合态 `runSearch` 只 `setQuery` 回显、不发请求，并清掉在途防抖；`compositionend` 再带最终词搜一次。打开搜索时复位组合态。新增 `aiThreadSearchImeR667vt` 2 测；定向 AI 面板 5 文件 26 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vs] — 2026-12-04
 
 - **Delete 不越过工具条控件删画布选中**：沙盒画布的全局 Delete/Backspace 只挡输入域：Tab 到工具条「保存/自定义门」或侧栏文件按钮后按 Delete，仍会把画布选中的器件删掉——焦点在控件上，破坏性键不该落到画布。现删除键先看落点，`closest('button, a[href], [role="button"], [contenteditable="true"]')` 命中即整颗不碰；画布本体/空白处仍照旧删。新增 `canvasDeleteControlGuardR667vs` 1 测；定向画布 4 文件 5 测、`tsc --noEmit` 全过。

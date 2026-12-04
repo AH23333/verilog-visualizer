@@ -1428,6 +1428,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // R667vt：中文输入法组合态⛔ 发起会话搜索（拼音串会被当关键词打后端，结果乱闪）；组合结束再搜。
+  const searchComposingRef = useRef(false);
   const [draft, setDraft] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1508,6 +1510,8 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const runSearch = (value: string): void => {
     const seq = ++searchSeq.current;
     setQuery(value);
+    // 组合态只回显、不发请求；compositionend 再带着最终词进来。
+    if (searchComposingRef.current) return;
     setSearching(true);
     setSearchError(false);
     if (searchTimer.current) clearTimeout(searchTimer.current);
@@ -1531,6 +1535,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
   const openSearch = (trigger: HTMLButtonElement) => {
     if (panel === 'search') { closePanel(); return; }
     searchSeq.current += 1;
+    searchComposingRef.current = false;
     if (searchTimer.current) { clearTimeout(searchTimer.current); searchTimer.current = null; }
     setQuery('');
     setResults(list.threads);
@@ -1740,6 +1745,15 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
               placeholder={t('搜索会话标题或消息')}
               value={query}
               onChange={(e) => { void runSearch(e.target.value); }}
+              onCompositionStart={() => {
+                searchComposingRef.current = true;
+                if (searchTimer.current) { clearTimeout(searchTimer.current); searchTimer.current = null; }
+                setSearching(false);
+              }}
+              onCompositionEnd={(e) => {
+                searchComposingRef.current = false;
+                void runSearch(e.currentTarget.value);
+              }}
               style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', height: 28, padding: '0 7px', border: '1px solid var(--ide-border-strong)', borderRadius: 3, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontSize: 11.5 }}
             />
           </div>
