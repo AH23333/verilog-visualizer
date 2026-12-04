@@ -206,7 +206,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td className="ide-kb-empty" colSpan={5}>{t('没有匹配的快捷键。')}</td></tr>
+              <tr><td className="ide-kb-empty" colSpan={5} role="status">{t('没有匹配的快捷键。')}</td></tr>
             )}
           </tbody>
         </table>
