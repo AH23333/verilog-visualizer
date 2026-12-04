@@ -7,7 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-### [R834] 状态栏行号钮的可访问名保住行列读数
+#### [R835] 快捷键表命令格升为行表头
+- `src/app/KeybindingsView.tsx`：命令格由 `td` 改为 `th scope="row"`，并挂 `aria-label={r.title}`。此前整张表只有列头，屏幕阅读器横穿到「键位/何时/类别」时念不出这一行属于哪条命令；复制钮仍在格内独立可聚焦，但不再被算进行表头名字。
+- `src/app/ide.css`：粘顶样式收窄到 `.ide-kb-table thead th`，行表头改走普通单元格内距并压回常规字重，避免 `tbody th` 继承列头的 chrome 底与粗体。
+- `tests/unit/keybindingsRowHeaderR835.test.ts`：钉住行表头 markup 与两条 CSS 作用域；定向 4 册 12 测全过，`tsc --noEmit` 0。
+- 真窗 `tests/r-f12-keybindings-gate.cjs`：表滚动/搜索/切族/齿轮直达全过（31 PASS）；`[7c]` 因标题栏菜单实际 8 颗、闸里仍按 4 颗断言而红，与本批表格改动无关，未动。
+
+## [R834] 状态栏行号钮的可访问名保住行列读数
 - `src/app/StatusBar.tsx`：行号钮的 `aria-label` 原先写死「转到行（Ctrl+G）」，把可见的「行 X，列 Y（选中 N）」整个盖掉，屏幕阅读器听不到当前位置。现先算 `posText`，可见文本与 `aria-label` 共用同一份读数，标签变为「行 X，列 Y，转到行（Ctrl+G）」。
 - 视觉零变化：`title` 仍是「转到行（Ctrl+G）」，按钮尺寸与击键不变。
 - `tests/unit/statusCursorLabelR834.test.ts`：钉住 `posText` 复用与 `aria-label` 拼法；`tests/unit/entryShortcutsR822.test.ts` 放宽旧钉，避免把已修好的可访问名再写死回旧串。

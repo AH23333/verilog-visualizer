@@ -156,7 +156,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} data-workbench-keybindings-row {...(r.overridden ? { 'data-workbench-keybindings-overridden': 'true' } : {})}>
-                <td className="ide-kb-col-title" title={r.id}>
+                <th scope="row" className="ide-kb-col-title" title={r.id} aria-label={r.title}>
                   {r.title}
                   {/* B30：复制命令 ID（VS Code 快捷键页右键「Copy Command ID」的行内面——hover 显钮；
                       成功静默〔VS Code 同款〕，写板失败照实说〔⛔ 装成功〕）。 */}
@@ -166,7 +166,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                     onClick={() => { void copyText(r.id).catch((e) => showNotice(t('没能写进剪贴板：{msg}', { msg: errorText(e) }), { severity: 'error' })); }}>
                     <span className="codicon codicon-copy" aria-hidden="true" />
                   </button>
-                </td>
+                </th>
                 <td className="ide-kb-col-keys">
                   {captureFor === r.id ? (
                     <span className="ide-kb-capture" data-workbench-keybindings-capture>
