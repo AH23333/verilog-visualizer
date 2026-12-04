@@ -111,7 +111,7 @@ function ApprovalDiff({ diff }: { diff: DiffPreview }) {
       <div style={{ padding: '6px 10px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>
         {t('改动预览（{add} 行新增、{del} 行删除）', { add, del })}
       </div>
-      <div id={bodyId} style={{ maxHeight: open ? 360 : 220, overflow: 'auto', padding: '4px 0', color: 'var(--text)', font: 'var(--fs-sm)/1.5 ui-monospace,SFMono-Regular,Consolas,monospace' }}>
+      <div id={bodyId} role="region" aria-label={t('改动预览（{add} 行新增、{del} 行删除）', { add, del })} tabIndex={0} style={{ maxHeight: open ? 360 : 220, overflow: 'auto', padding: '4px 0', color: 'var(--text)', font: 'var(--fs-sm)/1.5 ui-monospace,SFMono-Regular,Consolas,monospace' }}>
         {shown.map((line, index) => (
           <div key={index} style={{ padding: '0 10px', whiteSpace: 'pre', color: line.op === 'add' ? 'var(--success)' : line.op === 'del' ? 'var(--danger)' : 'var(--text)' }}>
             {line.op === 'add' ? '+ ' : line.op === 'del' ? '- ' : '  '}{line.text}

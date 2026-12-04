@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R672] — 2026-12-05
+
+- **审批改动预览可键盘滚**：`ApprovalDiff` 的 220/360px 改动体有 `overflow:auto` 却不可聚焦，键盘用户读不到裁区外的行。补 `tabIndex={0}` 进 Tab 序，并加 `role="region"`＋`aria-label`（复用「改动预览（{add} 行新增、{del} 行删除）」）给读屏区域名；`aria-controls={bodyId}` 仍指同一颗节点。新增 `approvalDiffScrollFocusR672` 2 测；`approvalExpandedControls`/`approvalDiffPreview`/`approvalBusyFocus` 18 测；共 20 过；`tsc --noEmit` 0。
+
+---
+
 ## [R671] — 2026-12-05
 
 - **工具输出 360px 裁区可用键盘滚**：`<pre data-workbench-ai-output>` 有 `overflow:auto`，但默认不可聚焦，键盘用户只能看到前 360px，读不到后面的输出。补 `tabIndex={0}` 进 Tab 序，并加 `role="region"`＋`aria-label={t('输出')}` 让读屏知道这是可滚输出区。新增 `toolOutputScrollFocusR671` 2 测；`agentMessageFlow`/`ideShell`/`a11ySurface` 196 测；共 198 过；`tsc --noEmit` 0。
