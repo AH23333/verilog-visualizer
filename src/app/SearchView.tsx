@@ -257,6 +257,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         <button type="button" className="ide-search-toggle" data-workbench-search-replace-toggle
           title={session.replaceOpen ? t('收起替换') : t('展开替换')} aria-label={session.replaceOpen ? t('收起替换') : t('展开替换')}
           aria-expanded={session.replaceOpen}
+          aria-controls={session.replaceOpen ? 'vv-search-replace' : undefined}
           onClick={() => onPatch({ replaceOpen: !session.replaceOpen })}>
           <span className={'codicon ' + (session.replaceOpen ? 'codicon-chevron-down' : 'codicon-chevron-right')} aria-hidden="true" />
         </button>
@@ -288,7 +289,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         </div>
       </div>
       {session.replaceOpen && (
-        <div className="ide-search-box" data-workbench-search-replace-box>
+        <div className="ide-search-box" id="vv-search-replace" data-workbench-search-replace-box>
           <input
             className="ide-search-input"
             data-workbench-search-replace-input
