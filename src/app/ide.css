@@ -374,6 +374,20 @@
    （527 档钮 104px 只剩 35px・中心在屏外＝红线件窄档不可点）。换代：簇体改 flex，收缩与省略号
    只归路径 span 自己（:360 span 规则），问题钮 flex:none 永驻可见。 */
 .ide-status-left > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* R853：320 档左簇只剩 59px 可见宽，前缀「工程目录：」把唯一有信息量的目录名挤成「工…」。
+   ≤480 收起前缀与末两段，只留基名；title 仍是全路径。嵌套 span 得压掉状态栏的 8px 侧垫。 */
+.ide-status-left .ide-status-root-prefix,
+.ide-status-left .ide-status-root-full,
+.ide-status-left .ide-status-root-base { padding: 0; }
+.ide-status-root-base { display: none; }
+@media (max-width: 480px) {
+  .ide-status-root-prefix { display: none; }
+  .ide-status-root-full { display: none; }
+  .ide-status-root-base { display: inline; }
+}
+/* 320 档左簇只剩 52px：前缀收掉后目录名仍被「1 份源码 · 0 份文档」挤成「Someth…」。
+   清单合计不是红线（R624 只钉问题计数与通知铃），≤420 收起，把宽度还给工程目录。 */
+@media (max-width: 420px) { .ide-status-right [data-workbench-status-counts] { display: none; } }
 .ide-status-left > .ide-status-item { flex: none; }
 .ide-status-right { margin-left: auto; display: flex; align-items: center; flex: none; }
 .ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px; }

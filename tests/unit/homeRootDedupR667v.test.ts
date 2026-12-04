@@ -20,6 +20,10 @@ describe('R667v 首页目录去重', () => {
 
   it('状态栏那条仍是真主人', () => {
     const shell = read('src/app/IdeShell.tsx');
-    expect(shell).toContain("t('工程目录：{root}', { root: projectRootLabel })");
+    // R853：前缀与目录名拆成两个节点（≤480 只收前缀，不丢全路径 title），主人仍是状态栏。
+    expect(shell).toContain('className="ide-status-root"');
+    expect(shell).toContain("t('工程目录：')");
+    expect(shell).toContain('{status?.projectRoot');
+    expect(shell).toContain('{projectRootLabel}');
   });
 });

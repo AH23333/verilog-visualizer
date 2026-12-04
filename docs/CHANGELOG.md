@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R853] 320 档状态栏先保工程目录名，不再只剩「工…」
+- `src/app/IdeShell.tsx`：320×720 状态栏左簇的工程目录 span 只有 58.9px 可见宽，内容 `scrollWidth 233`；前缀「工程目录：」把唯一有信息量的目录名挤成「工…」。480 档也只剩 174.4/233。
+- 现把前缀和目录名拆节点：`工程目录：` 单独一颗，末两段与基名各一颗。`title` 仍是完整路径；≤480 收前缀、只留基名（`projectRootBase`），>480 恢复末两段；≤420 再收起「1 份源码 · 0 份文档」清单合计（R624 的红线只有问题计数与通知铃，合计可让位）。
+- 真窗：320 档根 span `innerText = verilog-visualizer`，`108.1/108` 整颗可读，左簇 141px，清单合计 `display:none`，问题计数与铃铛仍在；480 档同一基名 108px 全显，清单合计 118.8px 照常；1120 档恢复 `工程目录：Something\verilog-visualizer` 232.7px。三档状态栏 `sw == cw`、0 横向溢出，axe 0 violations、0 console error。
+- `tests/unit/homeRootDedupR667v.test.ts` 的主人钉改认拆分后的前缀＋`projectRootLabel`；新增 `tests/unit/statusRootNarrowR853.test.ts`。定向 5 册 163 测全过，`tsc --noEmit` 0。
+
 ## [R852] AI 输入区权限/模型菜单不再被 trigger 半栏卡成 36px
 - `src/app/AgentComposerControls.tsx`：320×720 打开 AI 面板后，权限下拉挂在一半宽的 trigger 包裹里，`OptionMenu` 的 `maxWidth: 100%` 只能吃到 36.1px；六条权限各 28.1px 宽，长句被折成竖条，菜单高 208px。模型下拉同病，最窄也只剩 trigger 包裹宽。
 - 现把两张菜单从 trigger 包裹移到 composer 控制根（`data-workbench-ai-composer-controls`）下，控制根补 `position: relative`；菜单仍 `width: 240 / maxWidth: 100%`，但 100% 改为吃整条控制面，不再吃半栏。菜单仍在控制行上方展开，`onBlur`/外部 `pointerdown` 的 root 包含判断与 Esc 台账不变。

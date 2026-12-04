@@ -3451,6 +3451,10 @@ export default function IdeShell() {
   const projectRootLabel = status?.projectRoot
     ? status.projectRoot.split(/[\\/]/).filter(Boolean).slice(-2).join('\\')
     : '';
+  // R853：320 档左簇只够 131px，末两段仍要省略；≤480 退到基名，目录名整颗可读。
+  const projectRootBase = status?.projectRoot
+    ? status.projectRoot.split(/[\\/]/).filter(Boolean).slice(-1)[0] ?? ''
+    : '';
   return (
     <div className="ide-shell" data-workbench-root data-workbench-zen={zen ? '' : undefined} ref={rootRef}>
       {/* R667me：键盘用户绕过标题栏/活动栏/侧栏几十个停靠点的第一颗跳转链接；
@@ -3668,7 +3672,12 @@ export default function IdeShell() {
       {!zen && (
       <footer className="ide-statusbar" data-workbench-statusbar aria-label={t('状态栏')} inert={settingsOpen}>
         <div className="ide-status-left">
-          <span title={status?.projectRoot ?? undefined}>{status?.projectRoot ? t('工程目录：{root}', { root: projectRootLabel }) : t('没能问到工程目录（宿主那头没答）。')}</span>
+          <span className="ide-status-root" title={status?.projectRoot ?? undefined}>
+            {status?.projectRoot && <span className="ide-status-root-prefix">{t('工程目录：')}</span>}
+            {status?.projectRoot
+              ? <><span className="ide-status-root-full">{projectRootLabel}</span><span className="ide-status-root-base">{projectRootBase}</span></>
+              : t('没能问到工程目录（宿主那头没答）。')}
+          </span>
           {/* B2a：问题计数读数（点击＝开面板问题 tab，VS Code 左簇 X/Y）——件簇住 StatusBar.tsx。 */}
           <StatusProblems onOpen={openProblemsPanel} />
         </div>
