@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667sr] — 2026-12-03
+
+- **面包屑快选行号旧钉补「当前」支**：breadcrumbsSymbol 仍只认无后缀的 description: t(第 {line} 行)，但现形是三元：当前符号走 t(第 {line} 行（当前）) + 其余走原句（快选/读屏都能分辨光标所在）。旧钉按单支必红。改钉两支并补 en 表「第 {line} 行（当前）」在册。
+
+---
+
 ## [R667sq] — 2026-12-03
 
 - **节头折叠两钉对账（补 type／大纲独立视图）**：两颗旧钉：treeSectionExpanded 按无 type 的 <button …> 整串咬死，c478 补 type=button 后必红；outline 仍钉 curSecKey（大纲四节堆叠时代的折叠全部），但大纲已升独立视图，折叠全部只收 src/doc/u 三节。改钉：折叠钮带 type 且 aria-expanded 仍跟 open；三节各自 setSecOpen + ⛔ curSecKey 回潮反钉。21 测回绿。

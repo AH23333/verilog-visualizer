@@ -46,7 +46,11 @@ describe('B19 ②：Breadcrumbs 符号段钉', () => {
     expect(bc, '隐现＝有当前符号才画').toContain('activeSymbol && symbols && symbols.length > 0 && onPickSymbol');
     expect(bc, '段锚').toContain('data-workbench-crumb-symbol');
     expect(bc, '跳行落锤').toContain('onPickSymbol(Number(sel.id));');
-    expect(bc, '快选清单带行号').toContain("description: t('第 {line} 行', { line: s.line })");
+    // R667sr：当前符号后来带「（当前）」后缀（读屏/快选都能分辨光标所在），
+    // 旧钉只认无后缀一支。两支并钉。
+    expect(bc, '快选清单带行号＋当前标记')
+      .toContain("s.line === curLine ? t('第 {line} 行（当前）', { line: s.line }) : t('第 {line} 行', { line: s.line })");
+    expect(readFile('src/i18n/en.ts'), '当前标记英文键在册').toContain("'第 {line} 行（当前）':");
     const en = readFile('src/i18n/en.ts');
     expect(en).toContain("'选择符号':");
   });
