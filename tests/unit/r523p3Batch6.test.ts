@@ -258,7 +258,7 @@ describe('G13：新窗臂 await＋catch 折 openError（行为案——回执半
   it('五口 catch 臂＋spawnNewWindow 双点（源码钉）＋en 新键在册', () => {
     const dec = noLineComments(read('../../src/app/openWindowDecision.ts'));
     expect(dec, '新窗那一枪收进带 catch 的单主人').toMatch(/async function spawnNewWindow\(root: string \| undefined, out: OpenProjectOutcome\)/);
-    expect(dec, '拒单折回执').toMatch(/out\.openError = String\(\(e as \{ message\?: string \}\)\?\.message \?\? e\)/);
+    expect(dec, '拒单折回执').toMatch(/out\.openError = errorText\(e, 200\);/);
     expect((dec.match(/await spawnNewWindow\(root, out\);/g) ?? []).length,
       '主臂＋诚实回退臂两处都走它（⛔ 一处 await 一处 fire-and-forget 的半环）').toBe(2);
     const home = noLineComments(read('../../src/app/Home.tsx'));
