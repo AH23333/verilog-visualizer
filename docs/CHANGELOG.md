@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667pw] — 2026-12-03
+
+- **命令面板对话框内含 main 地标**：axe landmark-one-main（moderate）：命令面板打开时 #root 为 inert，页面唯一 main 与 h1 一起退出可访问树；对话框已补 h1，但仍无主地标。面板内容（标题/输入/清单/提示）包进 <main className=vv-palette-main>，对话框内自成一棵有主地标的文档；axe landmark-one-main、page-has-heading-one、aria-hidden-focus 三条复跑 0，面板 600×407 布局不变。新增 paletteMainLandmarkR667pw。
+
+---
+
 ## [R667pv] — 2026-12-03
 
 - **浅色错误红对比度**：axe color-contrast（serious）：浅色档 --vv-error=#e51400 在 #f8f8f8 上只有 4.46:1，.ide-op-error 11px 正文差 0.04 不达标。浅色错误红改 #c42b1c（5.33:1），深色 #f14c4c 不动；错误行、编辑器错误装饰等同源令牌一起受益。新增 lightErrorContrastR667pv。

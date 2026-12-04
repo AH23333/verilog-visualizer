@@ -319,6 +319,7 @@ export default function CommandPalette(props: {
       onValueChange={(v) => setActive(v || undefined)}
       loop
     >
+      <main className="vv-palette-main">
       {/* R667pt：模态打开时背景 h1 随 #root inert 退出可访问树——对话框自带一级标题兜住页面级检查。 */}
       <h1 id="vv-palette-title" className="vv-sr-only">{props.mode === 'files' ? t('转到文件') : t('命令面板')}</h1>
       {/* 占位符随模换（files 模＝混排＋手势引导〔VS Code 同款：> 命令、@ 符号、# 工程符号、: 行号〕） */}
@@ -361,6 +362,7 @@ export default function CommandPalette(props: {
       {/* C3：渲染帽截断注（自家「⛔ 静默截断冒充完整」纪律——与走树帽 notice 同尺两行各报各的） */}
       {truncNote && <div className="vv-palette-notice" data-workbench-palette-truncated role="status" aria-live="polite">{truncNote}</div>}
       {props.notice && <div className="vv-palette-notice" data-workbench-quickopen-notice role="status" aria-live="polite">{props.notice}</div>}
+      </main>
     </Command.Dialog>
   );
 }
