@@ -797,12 +797,12 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
         }}>
           <span>{t('检测到 {count} 个旧版本地文件（存于浏览器 localStorage）。迁移后它们会成为工作区里的真文件（.v / .djs）。', { count: legacyItems.length })}</span>
           <button type="button" onClick={handleMigrateLegacy} style={{
-            padding: '4px 12px', border: 'none', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
+            minHeight: 24, padding: '4px 12px', border: 'none', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
             background: 'var(--vscode-button-background, var(--accent))',
             color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600, fontSize: 'var(--fs-sm)',
           }}>{t('迁移到工作区')}</button>
           <button type="button" onClick={() => { dismissLegacyMigration(); setLegacyItems([]); }} style={{
-            padding: '4px 10px', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
+            minHeight: 24, padding: '4px 10px', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer', flexShrink: 0,
             background: 'var(--vscode-button-secondaryBackground, transparent)',
             color: 'var(--vscode-button-secondaryForeground, var(--text-secondary))', fontSize: 'var(--fs-sm)',
           }}>{t('不再提示')}</button>
@@ -832,7 +832,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
             //  ⛔ 装「已停止」的放弃等待——那是没有取消通道时代的词）。
             <button type="button" data-workbench-compile-abandon title={t('取消编译（立即停止，没有半份产物）')}
               aria-label={t('取消编译')} onClick={(e) => { e.preventDefault(); e.stopPropagation(); cancelCompile(); }}
-              style={{ marginLeft: 8, cursor: 'pointer', background: 'none', border: '1px solid var(--border)', borderRadius: 4, color: 'var(--text)', fontSize: 'var(--fs-sm)', padding: '0 6px' }}>
+              style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', background: 'none', border: '1px solid var(--border)', borderRadius: 4, color: 'var(--text)', fontSize: 'var(--fs-sm)', padding: '0 6px' }}>
               {t('取消')}
             </button>
           )}
