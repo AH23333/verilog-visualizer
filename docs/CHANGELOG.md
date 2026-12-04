@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667vx] — 2026-12-04
+
+- **自定义门保存成功焦点回入口钮**：自定义门名称框按 Enter 保存成功时由父层关 `savingGate`，输入框卸载、焦点掉 body；c606 只补了 Esc/× 取消路。现 `wasSavingGateRef` 观测 `savingGate` 由真落假：若此刻 activeElement 已回 body/根，微任务把焦点还给「自定义门」入口钮；用户已点到别处（有真焦点）则不抢。新增 `gateSaveEnterFocusR667vx` 1 测；定向工具栏 4 文件 5 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667vw] — 2026-12-04
 
 - **存储器单元 Enter 提交后焦点还回编辑钮**：存储器弹窗单元格按 Enter 提交成功会卸载输入框，焦点掉回 body——键盘用户得从弹窗顶部重 Tab。现抽 `focusEdit(addr)`：Esc 取消与 Enter 成功两条路都在微任务后把焦点还给本行「编辑」钮；普通失焦提交不调用，不抢用户新落点。同步 c609 旧钉，新增 `memEditEnterFocusR667vw` 1 测；定向存储器 5 文件 10 测、`tsc --noEmit` 全过。

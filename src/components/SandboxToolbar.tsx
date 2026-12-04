@@ -1,6 +1,6 @@
 import { Undo2, Play, Pause, StepForward, RotateCcw, Redo2, RotateCw, Save, Cpu,
   FunctionSquare, Download, FileCode, Link2, SlidersHorizontal, AudioWaveform, ShieldCheck } from 'lucide-react';
-import { useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { settingsStore, type SandboxSettings } from '../store/settingsStore';
 import { SIM_SPEED_MIN_MS, SIM_SPEED_MAX_MS, SIM_SPEED_STEP_MS, SIM_SPEED_FLIP_MS } from '../lib/simClock';   // R502-C：速度量纲共享表（35§2 两套量纲收口）
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
@@ -56,6 +56,18 @@ function SandboxToolbar({
       : (cb: FrameRequestCallback) => queueMicrotask(() => cb(performance.now()));
     schedule(() => gateButtonRef.current?.focus());
   };
+  // R667vx：保存成功（父层关 savingGate）后输入框同样卸载——焦点若已落 body，还给「自定义门」入口。
+  const wasSavingGateRef = useRef(false);
+  useEffect(() => {
+    if (savingGate) { wasSavingGateRef.current = true; return; }
+    if (!wasSavingGateRef.current) return;
+    wasSavingGateRef.current = false;
+    queueMicrotask(() => {
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && ae !== document.documentElement) return;
+      gateButtonRef.current?.focus();
+    });
+  }, [savingGate]);
   // R596／#34：窄段（真窗 480+坞开＝宿主 100 档）里 topbar 曾 wrap 成 665 高、钮被挤到
   // min-content＝「自定义门」竖排一字一行——改与 CanvasToolbar 同款家法：单行＋横向滚动，
   // 钮保固有宽（⛔ 挤瘪⛔ 藏功能，够不到＝滚得到）。sm 一颗兜住所有文本钮（dis 展开自 sm）。
