@@ -7,7 +7,11 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-#### [R835] 快捷键表命令格升为行表头
+##### [R836] Peek 上下文行与页脚不再用低透明度压灰
+- `src/app/PeekOverlay.tsx`：`before`/`after` 上下文行原来叠 `opacity: 0.5`，默认深色下 `#ddd` 压到约 `#7e7e7e`，对 `#1e1e1e` 仅 4.11:1，11px 正文不够 AA；命中数 `.7`、键位页脚 `.6` 同样靠透明度降级。三处统一改走 `var(--vscode-descriptionForeground, #999)`，深色兜底 5.85:1，浅色主题取主题灰而非把前景压透明。
+- 缩进与换行语义不变，`white-space: pre` 保留；`tests/unit/peekContextContrastR836.test.ts` 钉住零低透明度与四处主题色引用，定向 4 册 15 测全过，`tsc --noEmit` 0。
+
+## [R835] 快捷键表命令格升为行表头
 - `src/app/KeybindingsView.tsx`：命令格由 `td` 改为 `th scope="row"`，并挂 `aria-label={r.title}`。此前整张表只有列头，屏幕阅读器横穿到「键位/何时/类别」时念不出这一行属于哪条命令；复制钮仍在格内独立可聚焦，但不再被算进行表头名字。
 - `src/app/ide.css`：粘顶样式收窄到 `.ide-kb-table thead th`，行表头改走普通单元格内距并压回常规字重，避免 `tbody th` 继承列头的 chrome 底与粗体。
 - `tests/unit/keybindingsRowHeaderR835.test.ts`：钉住行表头 markup 与两条 CSS 作用域；定向 4 册 12 测全过，`tsc --noEmit` 0。

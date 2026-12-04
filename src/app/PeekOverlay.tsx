@@ -92,7 +92,7 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-sideBar-background, rgba(128,128,128,.08))' }}>
         <span style={{ fontWeight: 600 }}>
           {s.kind === 'definition' ? t('定义：{word}', { word: s.word }) : t('引用：{word}', { word: s.word })}
-          <span style={{ opacity: 0.7, fontWeight: 400, marginLeft: 8 }}>{t('{n} 处', { n: s.results.length })}</span>
+          <span style={{ color: 'var(--vscode-descriptionForeground, #999)', fontWeight: 400, marginLeft: 8 }}>{t('{n} 处', { n: s.results.length })}</span>
         </span>
         <button type="button" data-workbench-peek-close aria-label={t('关闭')} onClick={closePeek}
           style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>✕</button>
@@ -118,15 +118,15 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
                 {r.path}:{r.line}:{r.column}
               </code>
               <div style={{ fontFamily: "var(--vv-mono, 'Cascadia Code', Consolas, monospace)", fontSize: 11, marginTop: 1 }}>
-                {r.before !== '' && <div style={{ whiteSpace: 'pre', opacity: 0.5 }}>{r.before}</div>}
+                {r.before !== '' && <div style={{ whiteSpace: 'pre', color: 'var(--vscode-descriptionForeground, #999)' }}>{r.before}</div>}
                 <PeekLine r={r} word={s.word} />
-                {r.after !== '' && <div style={{ whiteSpace: 'pre', opacity: 0.5 }}>{r.after}</div>}
+                {r.after !== '' && <div style={{ whiteSpace: 'pre', color: 'var(--vscode-descriptionForeground, #999)' }}>{r.after}</div>}
               </div>
             </div>
           );
         })}
       </div>
-      <div style={{ padding: '3px 10px', borderTop: '1px solid var(--vscode-panel-border, #333)', opacity: 0.6, fontSize: 11 }}>
+      <div style={{ padding: '3px 10px', borderTop: '1px solid var(--vscode-panel-border, #333)', color: 'var(--vscode-descriptionForeground, #999)', fontSize: 11 }}>
         {t('↑↓ 选择 · Enter 跳转 · Esc 关闭')}
       </div>
     </div>
