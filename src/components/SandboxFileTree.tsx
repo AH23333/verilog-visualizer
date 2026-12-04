@@ -368,6 +368,19 @@ export default function SandboxFileTree({
 
   return (
     <div data-sandbox-filetree role="group" aria-label={t('文件')}
+      onKeyDown={(e) => {
+        // R667wr：文件树 ↓/↑/Home/End 在可见行间走焦点；改名输入框内的方向键不动。
+        if ((e.target as HTMLElement | null)?.closest?.('input, textarea, [contenteditable="true"]')) return;
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+        const rows = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button.sb-file-main, button.sb-folder-main'));
+        const cur = rows.indexOf((e.target as HTMLElement | null)?.closest?.('button') as HTMLElement);
+        if (cur < 0) return;
+        e.preventDefault();
+        if (e.key === 'Home') { rows[0]?.focus(); return; }
+        if (e.key === 'End') { rows[rows.length - 1]?.focus(); return; }
+        const next = e.key === 'ArrowDown' ? Math.min(rows.length - 1, cur + 1) : Math.max(0, cur - 1);
+        rows[next]?.focus();
+      }}
       onContextMenu={(e) => { e.preventDefault(); onRootContextMenu(e); }}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes(DRAG_MIME)) return;

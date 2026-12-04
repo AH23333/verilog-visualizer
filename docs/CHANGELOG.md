@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wr] — 2026-12-04
+
+- **沙盒文件树方向键走焦点**：文件树的行主按钮此前只有 F2/←/→（文件夹展开收起），没有 ↓/↑/Home/End 在可见行间移动焦点，键盘用户只能 Tab 穿整棵树。根组补 `onKeyDown`：在 `button.sb-file-main, button.sb-folder-main` 的可见集合内移动，Home/End 落首/末行，输入域（改名框）内的方向键原样让路。新增 `sandboxTreeArrowsR667wr` 1 测；文件树 4 个旧钉全过；`tsc --noEmit` 全过。
+
+---
+
 ## [R667wq] — 2026-12-04
 
 - **画布消费 Esc 后断冒泡**：画布 Esc 分层（先让模态，再关菜单，最后清选中）一直没有 `preventDefault`/`stopPropagation`：消费掉的一次 Esc 仍会冒到 IdeShell 的 MRU/禅模式监听，浏览器默认行为也可能顺带触发。两处门控之后补 `preventDefault` + `stopPropagation`，模态让路仍原样返回。新增 `canvasEscConsumeR667wq` 1 测；画布 4 个相关旧钉全过；`tsc --noEmit` 全过。
