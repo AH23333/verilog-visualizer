@@ -7,7 +7,11 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
-########### [R842] 设置面板分节升为可导航标题
+############ [R843] 被拒的设置控件报 invalid 并挂上理由
+- `src/canvas/SettingsPanel.tsx`：设置写回被宿主拒时，行下会亮 `role="alert"` 的「被拒：…」，但控件本身没有 `aria-invalid`、也没有 `aria-describedby`——读屏播完一次警报，用户 Tab 回控件时听不出这格仍在错误态。现 `Control`/`DraftField` 三型控件（布尔、枚举、数字/文本）统一接 `invalid`/`describedBy`，错误行补固定 `id="set-err-${k}"`，仅在该键真有 `rs` 时接上。
+- 未出错时不加属性，DOM 与视觉零变化；`tests/unit/settingsInvalidR843.test.ts` 钉住三型属性与条件接线。定向 4 册 27 测全过，`tsc --noEmit` 0。
+
+## [R842] 设置面板分节升为可导航标题
 - `src/canvas/SettingsPanel.tsx`：设置面此前除对话框名外全是 `div` + 粗体，读屏的标题跳转（H 键/标题列表）在设置页里一无所获。现补出层级：总题「设置与姿态」`aria-level=2`；「窗口/编辑器/当前值/AI 服务/授权档案/审计通道/工程工具范围」七颗 `aria-level=3`；「当前值」里的分类组标题 `aria-level=4`。
 - 同批把分类组标题的 `opacity: 0.9` 改为 `color: var(--text-secondary)` 实色，避免 11px 粗体再被透明度压一档。
 - `tests/unit/settingsHeadingsR842.test.ts` 钉住 1/7/1 的层级与实色；`a11yKeyboard.test.ts` 里底面板地标旧钉从「面板」同步到现行「底部面板」（存量失配，非本批新增行为）。定向 4 册 41 测全过，`tsc --noEmit` 0。

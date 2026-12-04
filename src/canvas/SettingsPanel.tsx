@@ -110,8 +110,9 @@ const SPEC_ROWS: readonly VVWritableSpec[] = VV_WRITEABLE;
 
 /** 数字/文本那两种要一颗**本地草稿**的控件：输入途中⛔ 逐键发 RPC（一串半截数字＝一串拒单噪声），
  *  失焦或回车才交一颗。回包换值后草稿跟着宿主的折法走（⛔ 拿本地猜的当真值）。 */
-function DraftField({ spec, v, busy, commit, label }: {
+function DraftField({ spec, v, busy, commit, label, invalid, describedBy }: {
   spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void; label: string;
+  invalid?: boolean; describedBy?: string;
 }) {
   const shown = v === undefined || v === null ? '' : String(v);
   const [draft, setDraft] = useState(shown);
@@ -137,6 +138,8 @@ function DraftField({ spec, v, busy, commit, label }: {
       type={spec.type === 'number' ? 'number' : 'text'}
       data-testid={`set-${spec.key}`}
       aria-label={label}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       style={w}
       value={draft}
       readOnly={busy}
@@ -159,25 +162,26 @@ function DraftField({ spec, v, busy, commit, label }: {
 /** 一颗键的控件：布尔＝开关、enum（数字或字符串）＝下拉、数字＝带上下限的输入框、blankMeansUnset＝文本框。
  *  R589（H）：下拉那三项的**脸**由 `settingFace.enumFace` 现算（⛔ 把名册原码直接当文案），
  *  `value` 照旧＝原码（写回链与 `validateVVWrite` 只认它）。 */
-function Control({ spec, v, busy, commit, label }: {
+function Control({ spec, v, busy, commit, label, invalid, describedBy }: {
   spec: VVWritableSpec; v: unknown; busy: boolean; commit: (value: string | number | boolean) => void; label: string;
+  invalid?: boolean; describedBy?: string;
 }) {
   const tid = `set-${spec.key}`;
   if (spec.type === 'boolean') {
-    return <input type="checkbox" data-testid={tid} aria-label={label} checked={v === true} aria-disabled={busy || undefined}
+    return <input type="checkbox" data-testid={tid} aria-label={label} aria-invalid={invalid || undefined} aria-describedby={describedBy} checked={v === true} aria-disabled={busy || undefined}
       onChange={(e) => { if (!busy) commit(e.target.checked); }} style={{ accentColor: 'var(--vscode-button-background, #0e639c)', opacity: busy ? 0.6 : 1 }} />;
   }
   if (spec.enumOf) {
     const cur = v === undefined || v === null ? String(spec.def) : String(v);
     return (
-      <select data-testid={tid} aria-label={label} value={cur} aria-disabled={busy || undefined}
+      <select data-testid={tid} aria-label={label} aria-invalid={invalid || undefined} aria-describedby={describedBy} value={cur} aria-disabled={busy || undefined}
         style={{ height: 24, background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '1px 2px', opacity: busy ? 0.6 : 1 }}
         onChange={(e) => { if (!busy) commit(spec.type === 'number' ? Number(e.target.value) : e.target.value); }}>
         {spec.enumOf.map((o) => <option key={String(o)} value={String(o)}>{enumFace(spec.key, String(o))}</option>)}
       </select>
     );
   }
-  return <DraftField spec={spec} v={v} busy={busy} commit={commit} label={label} />;
+  return <DraftField spec={spec} v={v} busy={busy} commit={commit} label={label} invalid={invalid} describedBy={describedBy} />;
 }
 
 /**
@@ -592,7 +596,8 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                       </div>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         {spec.type === 'boolean' && <span>{val(v)}</span>}
-                        <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} label={desc || k} />
+                        <Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} label={desc || k}
+                          invalid={!!rs} describedBy={rs ? `set-err-${k}` : undefined} />
                         {busy[k] ? <span role="status" style={{ opacity: 0.7 }}>{t('写入中…')}</span> : null}
                         {/* B15：恢复默认（改动行才画——走既有 per-key commit 主人，⛔ 另开写链）。 */}
                         {modified && (
@@ -609,7 +614,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                         )}
                       </span>
                     </div>
-                    {rs ? <div data-testid={`set-err-${k}`} role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
+                    {rs ? <div id={`set-err-${k}`} data-testid={`set-err-${k}`} role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* ：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" role="status" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
                     {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
