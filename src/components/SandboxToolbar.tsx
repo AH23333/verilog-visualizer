@@ -73,7 +73,7 @@ function SandboxToolbar({
   // 钮保固有宽（⛔ 挤瘪⛔ 藏功能，够不到＝滚得到）。sm 一颗兜住所有文本钮（dis 展开自 sm）。
   const sm: CSSProperties = {
     display: 'inline-flex', alignItems: 'center', gap: 4, pointerEvents: 'auto',
-    padding: '4px 8px', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
+    padding: '4px 8px', minHeight: 24, border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
     background: 'var(--surface)', color: 'var(--text)',
     fontSize: 'var(--fs-xs)', cursor: 'pointer', lineHeight: 1,
     whiteSpace: 'nowrap', flexShrink: 0,
@@ -104,7 +104,7 @@ function SandboxToolbar({
           title={t('运行 / 暂停仿真')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
-            padding: '4px 10px', border: '1px solid var(--border)',
+            padding: '4px 10px', minHeight: 24, border: '1px solid var(--border)',
             borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 600,
             background: running ? 'var(--surface-hover)' : 'var(--success)',
             color: running ? 'var(--text-secondary)' : 'var(--vscode-button-foreground, #fff)',
@@ -117,7 +117,7 @@ function SandboxToolbar({
           title={running ? t('先暂停才能单步') : t('单步执行一个增量周期（F7）')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
-            padding: '4px 10px', border: '1px solid var(--accent)',
+            padding: '4px 10px', minHeight: 24, border: '1px solid var(--accent)',
             borderRadius: 'var(--radius-sm)', cursor: running ? 'not-allowed' : 'pointer',
             background: running ? 'transparent' : 'var(--accent)',
             color: running ? 'var(--text-muted)' : 'var(--vscode-button-foreground, #fff)',
@@ -132,7 +132,7 @@ function SandboxToolbar({
           title={t('复位仿真')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
-            padding: '4px 9px', border: '1px solid var(--border)',
+            padding: '4px 9px', minHeight: 24, border: '1px solid var(--border)',
             borderRadius: 'var(--radius-sm)', cursor: 'pointer',
             background: 'transparent', color: 'var(--text)',
           }}
@@ -158,7 +158,7 @@ function SandboxToolbar({
           title={t('波形监视器：实时查看连线电平时序')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
-            padding: '4px 10px', border: '1px solid var(--border)',
+            padding: '4px 10px', minHeight: 24, border: '1px solid var(--border)',
             borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 600,
             background: waveOpen ? 'var(--accent)' : 'transparent',
             color: waveOpen ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
