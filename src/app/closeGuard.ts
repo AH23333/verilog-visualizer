@@ -103,7 +103,7 @@ function openDialog(name: string): Promise<CloseChoice> {
       'background:rgba(0,0,0,.45);font:13px -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;';
     const box = document.createElement('div');
     box.style.cssText =
-      'min-width:340px;max-width:560px;padding:14px 16px;border-radius:6px;' +
+      'box-sizing:border-box;min-width:min(340px,calc(100vw - 16px));max-width:min(560px,calc(100vw - 16px));padding:14px 16px;border-radius:6px;' +
       'background:var(--ide-chrome,#12151c);border:1px solid var(--ide-border,#2c313c);' +
       'color:var(--ide-chrome-fg,#d8dee9);box-shadow:0 8px 28px rgba(0,0,0,.5);';
     const msg = document.createElement('div');

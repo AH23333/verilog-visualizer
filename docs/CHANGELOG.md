@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R858] 脏格关闭确认框在 320/280 档不再左右出屏
+- `src/app/closeGuard.ts`：三选框写死 `min-width:340px;max-width:560px` 且是 content-box。320 档实测盒宽 374、`x=-27 r347`，左右各出屏 27px；正文、按钮行与「取消」都被裁（内部 3 个子元素越界）。280 档更宽出屏。
+- 现改 `box-sizing:border-box`，两端都吃视口上限：`min-width:min(340px,calc(100vw - 16px))`、`max-width:min(560px,calc(100vw - 16px))`。
+- 真窗（直接走生产 `closePanelsGuarded` 的脏格路径）：320 档 `x8 w304 r312`、`sw302/cw302`、0 子元素越界；280 档 `x8 w264 r272`；400 档 `x30 w340 r370`；1120 档 `x390 w340 r730`；四档均 0 越界，正文仍单行（盒高 90.5 不变）。
+- 新增 `tests/unit/closeGuardNarrowR858.test.ts`；定向 5 册 15 测全过，`tsc --noEmit` 0。
+
 ## [R857] 画布四个固定宽对话框在 400/280 档不再整块出屏
 - `src/components/DffPortsModal.tsx` / `FsmTableModal.tsx` / `MemPortsModal.tsx` / `MemoryViewModal.tsx`：四个对话框分别写死 `width: 620 / 560 / 680 / 420`，没有视口上限。400 CSS px 下 DFF 实测被 flex 压到 469px 仍 `x=-34.5 r434.5`，左右各出屏 34.5px；FSM、MemPorts、MemoryView 同族。
 - 现统一加 `maxWidth: calc(100vw - 16px)` 与 `minWidth: 0`，桌面宽度不变，窄档收进左右各 8px；DFF/MemPorts 的端口行再加 `flexWrap: wrap`，控件在窄档换行而不是撑破面板。
