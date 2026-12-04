@@ -27,7 +27,9 @@ export function useDialogFocus<T extends HTMLElement>() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return;
       const nodes = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
-        .filter((el) => el.offsetParent !== null || el === document.activeElement);
+        .filter((el) => (el.offsetParent !== null || el === document.activeElement)
+          && el.tabIndex >= 0
+          && !el.closest('[aria-hidden="true"], [inert]'));
       if (nodes.length === 0) {
         e.preventDefault();
         root.focus();

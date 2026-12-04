@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667ul] — 2026-12-03
+
+- **模态焦点环也排斥伪停点**：useDialogFocus 的 FOCUSABLE 是选择器并集：`button:not([disabled])` 这一支不会排除 tabindex=-1 的按钮/输入，模态里只要有 roving tab 或自摘停点的钮，Shift+Tab 就会被 first-last 送到浏览器本该跳过的结点；aria-hidden/inert 子树也可能混进来。查询后统一过滤 tabIndex>=0 且不在 aria-hidden/inert，保留可见性与空环回面板。静态钉 2 测＋旧焦点环 6 测全过。
+
+---
+
 ## [R667uk] — 2026-12-03
 
 - **快速输入焦点陷阱只收真 Tab 停点**：QuickInputLayer 的 trapTab 用 `input,button,[tabindex]` 收点：c574 把 option 行摘成 tabIndex=-1 后，旧选择器仍把它们算进 first/last——Shift+Tab 从搜索框会被人为送到最后一颗 option（浏览器本该跳过），disabled 钮/隐藏结点也会让 first-last 失真。改为统一过滤 disabled、tabIndex>=0、非 hidden/aria-hidden，并补 select/textarea/链接。另把 a11ySurface 里 c578 主题钮旧名钉更新为新「主题：{name}」。静态钉 2 测，定向 23 测全过。
