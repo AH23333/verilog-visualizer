@@ -509,10 +509,13 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           {tabs.map((m) => {
             const face = termTabFace(m.title, cwdBase);
             return (
+              // R667tt：关闭钮不再塞进 role=tab（nested-interactive）；页签保持单停点，
+              // 关闭当前会话改由 tablist 外的钮＋Delete 键承担。
               <div key={m.id} className={'vv-term-tab' + (m.id === activeId ? ' vv-term-tab-on' : '') + (m.exited ? ' vv-term-tab-dead' : '') + (m.ghost ? ' vv-term-tab-ghost' : '')}
                 id={`vv-term-tab-${m.id}`}
                 role="tab" aria-selected={m.id === activeId} tabIndex={m.id === activeId ? 0 : -1}
                 aria-controls="vv-term-host"
+                aria-keyshortcuts="Delete"
                 aria-label={m.ghost ? t('上次的会话 {title}（点击重开新 shell）', { title: face }) : m.exited ? t('{title}（已退出）', { title: face }) : t('会话 {title}', { title: face })}
                 data-workbench-term-tab={m.id}
                 onClick={() => { if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id); }}
@@ -523,14 +526,18 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
                   else if (e.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
                   else if (e.key === 'Home') next = 0;
                   else if (e.key === 'End') next = tabs.length - 1;
-                  else if (e.key === 'Enter' || e.key === ' ') {
+                  else if (e.key === 'Delete') {
+                    e.preventDefault();
+                    void closeSession(m.id);
+                    return;
+                  } else if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     if (m.ghost) void respawnGhost(m.id); else void switchTo(m.id);
                     return;
                   }
                   if (next < 0) return;
                   e.preventDefault();
-                  const nodes = e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[data-workbench-term-tab]');
+                  const nodes = e.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLElement>('[data-workbench-term-tab]');
                   nodes?.[next]?.focus();
                   const target = tabs[next];
                   // 方向键只搬焦点：墓碑（ghost）是「点击/Enter 才重开」的动作项，
@@ -540,16 +547,18 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
                 title={m.ghost ? t('上次的会话（点击重开新 shell）') : m.exited ? t('{title}（已退出）', { title: face }) : (face !== m.title ? `${face}｜${m.title}` : face)}>
                 {m.exited && !m.ghost && <span className="codicon codicon-debug-stop" aria-hidden="true" />}
                 <span className="vv-term-tab-title">{face}</span>
-                <button type="button" className="vv-term-tab-x" data-workbench-term-close={m.id}
-                  tabIndex={m.id === activeId ? 0 : -1}
-                  title={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')} aria-label={m.ghost ? t('摘掉这条墓碑') : t('关闭会话')}
-                  onClick={(e) => { e.stopPropagation(); void closeSession(m.id); }}>
-                  <span className="codicon codicon-close" aria-hidden="true" />
-                </button>
               </div>
             );
           })}
         </div>
+        {activeTab && (
+          <button type="button" className="vv-term-tab-active-close" data-workbench-term-close-active
+            title={activeTab.ghost ? t('摘掉这条墓碑') : t('关闭当前会话')}
+            aria-label={activeTab.ghost ? t('摘掉这条墓碑') : t('关闭当前会话')}
+            onClick={() => { void closeSession(activeTab.id); }}>
+            <span className="codicon codicon-close" aria-hidden="true" />
+          </button>
+        )}
         {/* R667pl：新建终端钮原在 role=tablist 里＝tablist 混入非 tab 子项（空会话时整条
             tablist 只有这颗钮，屏幕阅读器报「标签列表」却没有任何标签）。挪到 tablist 外。 */}
         <button type="button" className="vv-term-tab-new" data-workbench-terminal-new

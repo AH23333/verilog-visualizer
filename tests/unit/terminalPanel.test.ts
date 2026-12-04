@@ -144,7 +144,7 @@ describe('P5-7 ②：TerminalPanel 接线钉', () => {
   });
   it('B70 多会话：tab 条＋切换整屏回放（⛔ 共用缓冲＝历史必串）＋新建＋关闭确认＋墓碑', () => {
     expect(tp).toContain('data-workbench-term-tab={m.id}');
-    expect(tp).toContain('data-workbench-term-close={m.id}');
+    expect(tp).toContain('data-workbench-term-close-active');
     expect(tp).toContain('data-workbench-terminal-new');
     expect(tp).toContain('term.reset();');
     expect(tp).toContain('void attach(termRef.current, first.id);');

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667tt] — 2026-12-03
+
+- **终端页签 nested-interactive 治理**：每个终端页签是 role=tab，里面又塞关闭 <button>：axe nested-interactive 定罪；活动页签还因此有两个 Tab 停点。修：关闭钮搬出 tablist，改为单颗「关闭当前会话」；页签本身保留单停点并支持 Delete 关闭、aria-keyshortcuts 声明；方向键改为 closest(tablist) 取全条。同步更新 R667kx/R667pl 旧钉。
+
+---
+
 ## [R667ts] — 2026-12-03
 
 - **AI 输入区移除型控件的焦点交接**：附件 chip 的「移除 x」与引用条的「移除引用」都是按下即自删的按钮：键盘 Enter 后焦点随结点消失掉回 body，剩下 40+ 个 Tab 才能回到输入区。修：附件移除后焦点先落下一颗移除钮、没了落「添加文件」；引用移除后回消息输入框（补 data-workbench-ai-composer-input 稳定钩子）。真窗复核钩子落在 TEXTAREA/可聚焦、可访问名「消息」。
