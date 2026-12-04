@@ -245,7 +245,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
     return next < 0 ? 0 : next;
   });
   return (
-    <div ref={rootRef} className="vv-bp" data-workbench-panel-root>
+    <div ref={rootRef} className="vv-bp" data-workbench-panel-root role="region" aria-label={t('面板')}>
       {/* tab 条照 VS Code 面板横排（问题/输出）＋右上动作槽（刷新——② 号触发）。 */}
       <div className="vv-bp-head">
         <div className="vv-bp-tabs" role="tablist" aria-label={t('面板')}>

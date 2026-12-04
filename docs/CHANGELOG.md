@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667wj] — 2026-12-04
+
+- **底面板补 region 地标**：底部面板根只有 `data-workbench-panel-root`，读屏不能按地标跳到问题/输出/终端区。根补 `role="region"`＋`aria-label="面板"`（与内部 tablist 同名，复用词条）；tablist、tabpanel、输出查找与终端挂载不动。新增 `bottomPanelRegionR667wj` 1 测；定向底面板 3 文件 4 测、`tsc --noEmit` 全过。
+
+---
+
 ## [R667wi] — 2026-12-04
 
 - **编译画布工具栏补组名**：编译模式画布顶栏同样是一排裸按钮（重编译/工具/导出…），读屏没有组上下文。根补 `role="group"`＋`aria-label="画布"`（复用既有词条）；`data-canvas-toolbar` 锚、导出 portal 菜单与按钮顺序不动。新增 `canvasToolbarGroupR667wi` 1 测；`tsc --noEmit` 全过。
