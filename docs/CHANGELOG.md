@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R667rx] — 2026-12-03
+
+- **可点非按钮键盘可达闸**：回归闸：给 div/span 挂 onClick 却不给 role/tabIndex/onKeyDown，鼠标能点、键盘摸不到，是 axe click-events 类问题的源码根。新增 clickKeyboardReachR667rx.test.ts：AST 扫 src；原生控件与自定义组件不参与；aria-hidden 装饰、遮罩（overlay/backdrop/fixed inset-0）、只做 stopPropagation 的防穿透层，以及 listbox 的 option（父级 roving 接管）、带 tabIndex 的 dialog 壳均放行。现读 0 罪。
+
+---
+
 ## [R667rw] — 2026-12-03
 
 - **DOM id 完整性闸（唯一 + label 落点）**：回归闸：同文件重复 id 会让 label/aria 指向错元素，htmlFor 指向不存在的 id 则点标签无反应；两者都没有源码级闸。新增 domIdIntegrityR667rw.test.ts：AST 扫 src 全部 tsx，字面量 id 不得重复、字面量 htmlFor 必须有同文件落点（模板拼 id 不参与、避免误报）。现读 0 罪。
