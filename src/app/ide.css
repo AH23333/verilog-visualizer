@@ -541,6 +541,17 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .tb-cc-name { overflow: hidden; text-overflow: ellipsis; }
 .tb-right { display: flex; align-items: stretch; align-self: stretch; }
+/* R667qd：≤860px（含 800 最小窗与 200% 缩放等效 400 CSS px）标题栏不再把菜单挤成竖排、
+   把窗控裁出屏：菜单条自身横滚、菜单题不折行、命令中心收成放大镜、窗控不缩。 */
+@media (max-width: 860px) {
+  .tb-left { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tb-left::-webkit-scrollbar { display: none; }
+  .tb-menu { flex: 0 0 auto; }
+  .tb-menu-title { white-space: nowrap; }
+  .tb-command-center { flex: 0 0 auto; width: 28px; min-width: 28px; padding: 3px 0; margin: 0 2px; justify-content: center; }
+  .tb-cc-name { display: none; }
+  .tb-right { flex: 0 0 auto; }
+}
 .tb-win-btn {
   display: flex;
   align-items: center;
