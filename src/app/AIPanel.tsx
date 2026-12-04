@@ -1130,7 +1130,7 @@ function MessageActions() {
     schedule(() => editButtonRef.current?.focus());
   };
   const saveEdit = (): void => {
-    if (unchanged || !branch) return;
+    if (unchanged || !branch || branch.busy) return;
     if (branch.edit(messageId, draft)) {
       setEditing(false);
       // R684：保存成功＝编辑框卸载，焦点不能掉回 body——和取消同一条还焦路。
@@ -1216,8 +1216,8 @@ function MessageActions() {
             style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', minHeight: 76, maxHeight: 220, resize: 'vertical', padding: '7px 8px', border: '1px solid var(--ide-border-strong)', borderRadius: 4, background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.45 }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6 }}>
-            <button type="button" data-workbench-ai-message-edit-cancel="" disabled={branch?.busy} onClick={cancelEdit} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5 }}>{t('取消')}</button>
-            <button type="button" data-workbench-ai-message-edit-save="" disabled={branch?.busy || unchanged} onClick={saveEdit} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: branch?.busy || unchanged ? 0.45 : 1 }}>{t('保存并重新生成')}</button>
+            <button type="button" data-workbench-ai-message-edit-cancel="" aria-disabled={branch?.busy || undefined} onClick={() => { if (!branch?.busy) cancelEdit(); }} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, opacity: branch?.busy ? 0.55 : 1, cursor: branch?.busy ? 'default' : 'pointer' }}>{t('取消')}</button>
+            <button type="button" data-workbench-ai-message-edit-save="" aria-disabled={branch?.busy || unchanged || undefined} onClick={saveEdit} style={{ ...messageActionStyle, width: 'auto', minWidth: 60, height: 24, padding: '0 9px', fontSize: 11.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', borderColor: 'var(--ide-accent)', opacity: branch?.busy || unchanged ? 0.45 : 1 }}>{t('保存并重新生成')}</button>
           </div>
         </div>
       )}
