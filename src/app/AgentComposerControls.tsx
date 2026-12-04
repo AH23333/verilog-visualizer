@@ -73,8 +73,10 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
   const selectedEnabled = options.findIndex((o) => o.selected && !o.disabled);
   const [active, setActive] = useState(selectedEnabled >= 0 ? selectedEnabled : firstEnabled);
 
-  useEffect(() => { listRef.current?.focus(); }, []);
-  useEffect(() => { if (hasConfirmation) cancelRef.current?.focus(); }, [hasConfirmation]);
+  useEffect(() => {
+    if (hasConfirmation) cancelRef.current?.focus();
+    else listRef.current?.focus();
+  }, [hasConfirmation]);
 
   const move = (delta: number): void => {
     if (options.length === 0) return;

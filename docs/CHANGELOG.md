@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R673] — 2026-12-05
+
+- **权限确认层退场，焦点回菜单**：`OptionMenu` 原本只在 `hasConfirmation` 变 true 时把焦点送进「取消」钮，确认层一取消/退场，取消钮随层卸载，焦点掉回 `body`；菜单本体还开着，键盘用户接不上。改为同一 effect 跟 `hasConfirmation` 走：true 进取消钮，false 回 listbox。新增 `composerMenuConfirmFocusR673` 2 测；`permissionConfirmTrap`/`permissionFaceLabel`/`modelPickerName`/`composerEscLedger` 7 测；共 9 过；`tsc --noEmit` 0。
+
+---
+
 ## [R672] — 2026-12-05
 
 - **审批改动预览可键盘滚**：`ApprovalDiff` 的 220/360px 改动体有 `overflow:auto` 却不可聚焦，键盘用户读不到裁区外的行。补 `tabIndex={0}` 进 Tab 序，并加 `role="region"`＋`aria-label`（复用「改动预览（{add} 行新增、{del} 行删除）」）给读屏区域名；`aria-controls={bodyId}` 仍指同一颗节点。新增 `approvalDiffScrollFocusR672` 2 测；`approvalExpandedControls`/`approvalDiffPreview`/`approvalBusyFocus` 18 测；共 20 过；`tsc --noEmit` 0。
