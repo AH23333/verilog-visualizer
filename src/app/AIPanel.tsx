@@ -1384,8 +1384,11 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
             于是台架与测试只能按中文文本「发送」认它＝换 en 壳（`t('发送')`）必失效。纯钩子，⛔ 动形状与文案。 */}
         <ComposerPrimitive.Send
           data-workbench-ai-send=""
-          disabled={noHost || !canSend}
-          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)' }}
+          aria-disabled={noHost || !canSend || undefined}
+          onClick={(event) => {
+            if (noHost || !canSend) event.preventDefault();
+          }}
+          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', border: 'none', borderRadius: 8, cursor: noHost || !canSend ? 'default' : 'pointer', fontSize: 12.5, background: 'var(--ide-accent)', color: 'var(--ide-accent-fg)', opacity: noHost || !canSend ? 0.55 : 1 }}
         >
           <span className="codicon codicon-send" style={{ fontSize: 13 }} aria-hidden="true" />
           {t('发送')}

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R698] — 2026-12-05
+
+- **发送钮输入清空后保留焦点**：composer 的「发送」用 `disabled={noHost || !canSend}`；键盘用户把焦点停在发送钮上再删空输入，钮一转禁用，焦点直接掉回 `body`。改 `aria-disabled` 保留焦点，`onClick` 在不可发时 `preventDefault`，灰态/手型随 `noHost || !canSend` 同步。新增 `composerSendFocusR698` 2 测；`a11yKeyboard`/`r616ComposerOneLine` 共 24 过；`tsc --noEmit` 0。
+
+---
+
 ## [R697] — 2026-12-05
 
 - **连接配置测试/保存忙碌期不夺焦**：`AgentConnectionConfig` 的「测试连接」「保存并启用」用 `controlsDisabled` 挂原生 `disabled`；点「测试连接」瞬间 `pending` 为真，两颗钮同时禁用，焦点被送回 `body`。改 `aria-disabled` 保留焦点，`busyRef` 与 `testConnection`/`save` 内部闸继续短路；灰态补 `button[aria-disabled='true']`。新增 `connectionConfigBusyFocusR697` 2 测；`tsc --noEmit` 0。
