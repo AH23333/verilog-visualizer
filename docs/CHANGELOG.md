@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R773] — 2026-12-05
+
+- **审批卡应答后焦点有落点**：会话内审批卡（`AgentApprovalInbox`）点完允许/拒绝，整卡随应答卸载，焦点掉回 `body`；连审下一张要从头 Tab。新增 `prevCountRef` 监听卡片数下降，在 `requestAnimationFrame` 里：焦点确已落 `body` 时先交下一张卡第一颗可用动作钮，一张不剩则交回当前脸的 composer（`ChatPanel` 补 `data-chat-composer-input`，AI 面板走既有 `data-workbench-ai-composer-input`）。⛔ 抢用户正在输入的焦点。顺手修 `chatConfigCloseFocusR725` 旧钉（新 `data-` 属性插在 `ref` 与 `aria-label` 之间，旧整串失配，改正则认属性序）。新增 `approvalFocusAfterReplyR773` 1 测；审批/聊天族 26 册 138 过；`tsc --noEmit` 0。
+
+---
+
 ## [R772] — 2026-12-05
 
 - **存储器删读写口后焦点有落点**：读/写口每行「删」按下后整行卸载，焦点掉回 `body`；连删要重新 Tab 穿全表。补 `deletePort('rd'|'wr', i)`：删后交下一口（末口删则上一口）的删除钮；全删光交对应「+ 加口」。新增 `memDeletePortFocusR772` 1 测；端口族 9 册 10 过；`tsc --noEmit` 0。

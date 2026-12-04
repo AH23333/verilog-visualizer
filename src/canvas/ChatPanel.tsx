@@ -499,6 +499,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
           <input
             ref={composerInputRef}
+            data-chat-composer-input
             aria-label={t('消息')}
             value={input}
             onChange={(e) => setInput(e.target.value)}

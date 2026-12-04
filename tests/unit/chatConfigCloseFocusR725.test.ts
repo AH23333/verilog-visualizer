@@ -12,6 +12,6 @@ describe('R725：ChatPanel 收起配置后焦点回输入框', () => {
   it('输入框挂上稳定 ref，不靠 aria-label 文案抓人', () => {
     const s = read();
     expect(s).toContain('const composerInputRef = useRef<HTMLInputElement>(null);');
-    expect(s).toContain('ref={composerInputRef}\n            aria-label={t(\'消息\')}');
+    expect(s).toMatch(/ref=\{composerInputRef\}\s+data-chat-composer-input\s+aria-label=\{t\('消息'\)\}/);
   });
 });

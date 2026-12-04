@@ -196,9 +196,27 @@ export function AgentApprovalInbox({ surfaceId }: { surfaceId: string }) {
       if (getApprovalSurfaceSnapshot() === surfaceId) claimApprovalSurface(surfaceId === 'chatpanel' ? 'aipanel' : 'chatpanel');
     };
   }, [surfaceId]);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const prevCountRef = useRef(records.length);
+  useEffect(() => {
+    const prev = prevCountRef.current;
+    prevCountRef.current = records.length;
+    if (records.length >= prev) return;
+    // R773：审批卡随应答卸载后焦点会掉回 body——先交下一张卡的第一颗动作钮；一张不剩时交回
+    // 当前脸的 composer。只在焦点已落 body 时接管，⛔ 抢用户正在输入的地方。
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const next = rootRef.current?.querySelector<HTMLElement>('button:not([disabled])');
+      if (next) { next.focus(); return; }
+      const composer = surfaceId === 'chatpanel'
+        ? document.querySelector<HTMLElement>('[data-chat-composer-input]')
+        : document.querySelector<HTMLElement>('[data-workbench-ai-composer-input]');
+      composer?.focus();
+    });
+  }, [records.length, surfaceId]);
   if (surface !== surfaceId || records.length === 0) return null;
   return (
-    <div data-vv-approval-inbox={surfaceId} onPointerDownCapture={() => claimApprovalSurface(surfaceId)} onFocusCapture={() => claimApprovalSurface(surfaceId)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
+    <div ref={rootRef} data-vv-approval-inbox={surfaceId} onPointerDownCapture={() => claimApprovalSurface(surfaceId)} onFocusCapture={() => claimApprovalSurface(surfaceId)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
       {records.map((record) => <InlineApprovalCard key={record.opts.id} record={record} />)}
     </div>
   );
