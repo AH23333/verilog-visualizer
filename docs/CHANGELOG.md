@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R821] — 2026-12-05
+
+- **沙盒工具条四颗快捷键钮补 `aria-keyshortcuts`**：撤销／重做／旋转／保存的键位此前只在 `title` 里给鼠标看（「Ctrl+Z」等），读屏不认。四颗分别挂 `Control+Z`、`Control+Shift+Z`、`Control+R`、`Control+S`。新增 `sandboxToolbarShortcutsR821` 1 测；`tsc --noEmit` 0。
+
+---
+
 ## [R820] — 2026-12-05
 
 - **标题栏菜单项补 `aria-keyshortcuts`**：文件/编辑/查看等菜单右侧键位此前只画给眼睛看，读屏把「Ctrl+S」当普通描述。`role=menuitem` / `menuitemcheckbox` 上加 `aria-keyshortcuts={entry.accelerator || undefined}`，无键位项不挂空属性。新增 `titlebarShortcutsR820` 1 测；`tsc --noEmit` 0。

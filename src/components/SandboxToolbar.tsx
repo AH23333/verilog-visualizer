@@ -166,11 +166,11 @@ function SandboxToolbar({
           }}
         ><AudioWaveform aria-hidden="true" size={13} /> {t('波形')}</button>
       </div>
-      <button type="button" onClick={() => { if (canUndo) undo(); }} aria-disabled={!canUndo || undefined} aria-label={t('撤销')} title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 aria-hidden="true" size={13} /></button>
-      <button type="button" onClick={() => { if (canRedo) redo(); }} aria-disabled={!canRedo || undefined} aria-label={t('重做')} title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 aria-hidden="true" size={13} /></button>
-      <button type="button" onClick={() => { if (selCount) rotateSelection(90); }} aria-disabled={!selCount || undefined} aria-label={t('旋转 90°')} title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={() => { if (canUndo) undo(); }} aria-disabled={!canUndo || undefined} aria-label={t('撤销')} aria-keyshortcuts="Control+Z" title={t('撤销 (Ctrl+Z)')} style={canUndo ? sm : dis}><Undo2 aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={() => { if (canRedo) redo(); }} aria-disabled={!canRedo || undefined} aria-label={t('重做')} aria-keyshortcuts="Control+Shift+Z" title={t('重做 (Ctrl+Shift+Z)')} style={canRedo ? sm : dis}><Redo2 aria-hidden="true" size={13} /></button>
+      <button type="button" onClick={() => { if (selCount) rotateSelection(90); }} aria-disabled={!selCount || undefined} aria-label={t('旋转 90°')} aria-keyshortcuts="Control+R" title={t('旋转 90° (Ctrl+R)')} style={selCount ? sm : dis}><RotateCw aria-hidden="true" size={13} /></button>
       <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-      <button type="button" onClick={() => { if (activeFile) handleSave(); }} aria-disabled={!activeFile || undefined} data-testid="save-file" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save aria-hidden="true" size={13} />{t('保存')}</button>
+      <button type="button" onClick={() => { if (activeFile) handleSave(); }} aria-disabled={!activeFile || undefined} data-testid="save-file" aria-keyshortcuts="Control+S" title={t('保存当前沙盒文件 (Ctrl+S)')} style={activeFile ? sm : dis}><Save aria-hidden="true" size={13} />{t('保存')}</button>
       {savingGate ? (
         <>
           <input autoFocus value={gateName} onChange={(e) => setGateName(e.target.value)}
