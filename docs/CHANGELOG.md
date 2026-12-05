@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1006] 损坏的用户键位覆盖把整座工作台打进错误边界
+
+- 真窗（app，预种 `vvh.wb.keymap = {"window.new":"Control+Alt+N"}`）：页面停在 ErrorBoundary「Something went wrong」，正文报 `未知修饰键「control」（加速器 Control+Alt+N）`；命令面板、快捷键页、画布全部不可用。栈指向 `formatAccelerator → parseAccelerator`，由 `toPaletteItems` 在 IdeShell 首次渲染时触发。
+- 根因：`readUserKeymap` 只滤非字符串值，不校验加速器语法；寄存器运行时 `resolveKeybinding` 虽 catch 了坏串，但 palette/键帽/菜单三条展示腿直接 `formatAccelerator`，坏档在渲染期抛出即炸壳。
+- 修法：`loadKeymap` 每条覆盖过 `parseAccelerator` 闸，未知修饰键/空键条目按缺席处理（回落到默认键），合规条目照常保留；坏档不再拖垮整张表。
+- 真窗回读：同一颗坏档下 app 正常启动，命令面板打开并进入 「Keyboard Shortcuts」，100 行快捷键表可见；默认键位 `Ctrl+Shift+N` 正常显示，页面无错误边界。
+- 新增 `tests/unit/userKeymapCorruptR1006.test.ts`（2 测：读档逐条过滤／palette 与键帽不抛且回落默认）；userKeymap＋keybindingsPage 3 册 22 测全绿；`tsc --noEmit` 0。
+
 ## [R1005] 绑定子电路弹窗 280×360 三个部件文件只露第一行
 
 - 真窗（`modal-harness-en.html?which=rebind`，3 个部件）：280/320×360 抬头说明折四行，面板 24/28 内边距不变，清单只有 **100px**；第一行 mux2 高 71px，第二行 counter4 从 y267 才开始、清单底 265——第二、三个部件文件全在视口外，首屏只看到当前绑定那一行。

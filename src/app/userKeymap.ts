@@ -26,7 +26,10 @@ export type UserKeymap = Record<string, string>;
  *  （wb35§0）＋写全走 mutators。 */
 let cache: UserKeymap | null = null;
 
-/** 读档（坏档/读不出＝空表——⛔ 抛出炸壳〔R383 同族兜底〕；非字符串值滤掉）。 */
+/** 读档（坏档/读不出＝空表——⛔ 抛出炸壳〔R383 同族兜底〕；非字符串值滤掉）。
+ *  R1006：单条加速器串也要过 parseAccelerator 闸——手工改档/旧格式留下的「Control+Alt+N」
+ *  这类未知修饰键，若原样进缓存，palette/键帽 formatAccelerator 会在渲染期抛出、整壳落错误边界。
+ *  坏条目按缺席处理（回落到默认键），⛔ 拖垮其余合规覆盖。 */
 export function readUserKeymap(): UserKeymap {
   if (cache === null) cache = loadKeymap();
   return cache;
@@ -37,7 +40,8 @@ function loadKeymap(): UserKeymap {
     if (!v || typeof v !== 'object') return {};
     const out: UserKeymap = {};
     for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-      if (typeof x === 'string') out[k] = x;
+      if (typeof x !== 'string') continue;
+      try { parseAccelerator(x, 'win32'); out[k] = x; } catch { /* R1006：坏串＝当没绑 */ }
     }
     return out;
   } catch { return {}; }
