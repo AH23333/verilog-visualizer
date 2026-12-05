@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R983] 剩余四颗弹窗对比度收口（最低 2.11）
+
+- axe 320×360 实测：`DffPortsModal` 应用钮白字压 `--accent` **4.46:1**；未启用行说明 `Port srst` / `1 bit` 经整行 `opacity:.75` 降到 **3.16:1**，`Requires both…` 经 `.5` 降到 **2.11:1**。`RebindDialog` 的 `parts/`、`Bind` 为 **4.46:1**；`SandboxFileBindingDialog` 确认钮与 `ExprGenDialog` 主钮同为 **4.46:1**。
+- 修法：DFF/文件绑定/表达式生成三颗主钮改走 `--button-bg/--button-fg`；改绑弹窗路径、绑定、空态文字改 `--text-secondary`；DFF 未启用行不再对整行加透明度——说明/位宽改 `--text-secondary`，仅禁用下拉保留 `.4`，`enable_srst` 行仅禁用复选框 `.4`，文字保持可读。
+- 真窗回读：dff/rebind/filebind/exprgen 在 320×360、280×360、800×720 三档 axe **全部 0 违规**；DFF 未启用行仍以未勾选与灰下拉表达禁用，说明不再发灰。
+- 新增 `tests/unit/modalRemainingContrastR983.test.ts`（3 测）；四弹窗相关 23 册 37 测全绿；`tsc --noEmit` 0。
+
 ## [R982] 存储器弹窗窄档页脚说明被挤成 87px 竖条
 
 - 真窗（`modal-harness-en.html?which=memports`）：320×360 页脚说明仅 **86.7px 宽、165px 高**，`Apply (rebuild cell)` 折两行高 **33px**；280×360 页脚底 **361.8**，越过对话框底 331.2 与视口 360，按钮一半在面板外。

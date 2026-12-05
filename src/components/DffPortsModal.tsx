@@ -148,13 +148,13 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
 
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {CONTROLS.map((c) => (
-            <div key={c.key} data-dffports-row={c.key} style={{ ...rowStyle, opacity: on[c.key] ? 1 : 0.75 }}>
+            <div key={c.key} data-dffports-row={c.key} style={rowStyle}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 5, width: 96, minHeight: 24, cursor: 'pointer' }} title={t(c.desc)}>
                 <input data-dffports-on={c.key} type="checkbox" checked={!!on[c.key]}
                   onChange={(e) => setOn((s) => ({ ...s, [c.key]: e.target.checked }))} />
                 <span style={{ fontWeight: 600 }}>{t(c.name)}</span>
               </label>
-              <span style={{ color: 'var(--text-muted, #888)', width: 52 }}>{t('端口')} {c.portId}{c.extraPortId ? `＋${c.extraPortId}` : ''}</span>
+              <span style={{ color: 'var(--text-secondary)', width: 52 }}>{t('端口')} {c.portId}{c.extraPortId ? `＋${c.extraPortId}` : ''}</span>
               <select data-dffports-pol={c.key} value={high[c.key] ? '1' : '0'} aria-disabled={!on[c.key] || undefined}
                 aria-label={t('{name} 极性', { name: t(c.name) })}
                 style={{ ...boxStyle, opacity: on[c.key] ? 1 : 0.4 }}
@@ -162,7 +162,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
                 <option value="1">{t('高有效 ↑')}</option>
                 <option value="0">{t('低有效 ↓（画上带横线）')}</option>
               </select>
-              {c.wide ? <span style={{ color: 'var(--text-muted, #888)' }}>{t('{bits} 位', { bits })}</span> : <span style={{ color: 'var(--text-muted, #888)' }}>{t('1 位')}</span>}
+              {c.wide ? <span style={{ color: 'var(--text-secondary)' }}>{t('{bits} 位', { bits })}</span> : <span style={{ color: 'var(--text-secondary)' }}>{t('1 位')}</span>}
               <span style={{ flex: 1 }} />
               {c.valueKey && on[c.key] && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text-secondary, #666)' }}>
@@ -174,14 +174,15 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
             </div>
           ))}
 
-          <div data-dffports-row="enable_srst" style={{ ...rowStyle, opacity: bothEnSrst ? 1 : 0.5 }}>
+          <div data-dffports-row="enable_srst" style={rowStyle}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 24, cursor: 'pointer' }}
               title={t('勾选＝使能无效时连同步复位也拦住（dff.mjs:105，$_SDFFCE_ 那一族就是这一种）；不勾＝同步复位只看有效边沿')}>
               <input data-dffports-enable-srst="" type="checkbox" checked={enableSrSt} aria-disabled={!bothEnSrst || undefined}
+                style={{ opacity: bothEnSrst ? 1 : 0.4 }}
                 onChange={(e) => { if (bothEnSrst) setEnableSrSt(e.target.checked); }} />
               <span style={{ fontWeight: 600 }}>{t('使能也管住同步复位')}</span>
             </label>
-            <span style={{ color: 'var(--text-muted, #888)' }}>{t('需要同时有时钟使能与同步复位')}</span>
+            <span style={{ color: 'var(--text-secondary)' }}>{t('需要同时有时钟使能与同步复位')}</span>
           </div>
 
           <div data-dffports-row="no_data" style={rowStyle}>
@@ -205,7 +206,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
           <button type="button" data-dffports-apply="" onClick={apply}
             style={{ minHeight: 24, padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
-              background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
+              background: 'var(--button-bg)', color: 'var(--button-fg)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
         </div>
       </div>
     </div>

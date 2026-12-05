@@ -132,7 +132,7 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             {t('取消')}
           </button>
           <button type="button" onClick={submit} aria-disabled={!ok || !gateNameOk || undefined} data-expr-go
-            style={{ flexShrink: 0, whiteSpace: 'nowrap', padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: 'none', background: ok && gateNameOk ? 'var(--accent)' : 'var(--surface-hover)', color: ok && gateNameOk ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)', cursor: ok && gateNameOk ? 'pointer' : 'not-allowed', fontSize: 'var(--fs-md)', fontWeight: 600 }}>
+            style={{ flexShrink: 0, whiteSpace: 'nowrap', padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: 'none', background: ok && gateNameOk ? 'var(--button-bg)' : 'var(--surface-hover)', color: ok && gateNameOk ? 'var(--button-fg)' : 'var(--text-muted)', cursor: ok && gateNameOk ? 'pointer' : 'not-allowed', fontSize: 'var(--fs-md)', fontWeight: 600 }}>
             {gateMode ? t('存为部件并放置') : t('生成到画布')}
           </button>
         </div>

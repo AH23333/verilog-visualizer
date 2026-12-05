@@ -92,7 +92,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
                   {p.name}
                 </code>
                 {p.folder && (
-                  <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                     {p.folder}/
                   </span>
                 )}
@@ -102,7 +102,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
                     <Check aria-hidden="true" size={12} /> {t('当前绑定')}
                   </span>
                 ) : (
-                  <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                     {t('绑定')}
                   </span>
                 )}
@@ -110,7 +110,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
             );
           })}
           {!parts.length && (
-            <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--fs-lg)' }}>
+            <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 'var(--fs-lg)' }}>
               {t('没有可绑定的部件文件。')}
             </div>
           )}
