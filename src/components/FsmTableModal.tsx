@@ -223,7 +223,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
               <input data-fsm-bin="out" title={t('第 {row} 行输出值', { row: i + 1 })} aria-label={t('第 {row} 行输出值', { row: i + 1 })} value={r.ctrl_out} placeholder={'0'.repeat(outBits)}
                 onChange={(e) => setRow(i, { ctrl_out: e.target.value })}
                 style={cellInput(outBits)} />
-              <span style={{ flex: 1 }} />
+              <span data-fsm-spacer="" style={{ flex: 1 }} />
               <button type="button" data-fsm-del={i} title={t('删除第 {row} 行转移', { row: i + 1 })} aria-label={t('删除第 {row} 行转移', { row: i + 1 })} onClick={() => deleteRow(i)}
                 style={{ minHeight: 24, minWidth: 24, flex: 'none', padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>

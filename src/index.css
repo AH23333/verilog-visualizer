@@ -836,9 +836,33 @@ textarea:focus-visible,
 }
 
 /* R998：FSM 转移行四控件固定 76/104/76/104＋删除钮，280/320 档行内容 371px 压出视口，
-   删除钮落到 x325。窄档行内换行、表头让位（控件自带 aria-label/title）。 */
+   删除钮落到 x325。窄档行内换行；R999 表头压成两列两行跟随换行后的列位。 */
 @media (max-width: 480px) {
-  [data-fsm-head] { display: none !important; }
+  [data-fsm-head] {
+    display: grid !important;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 0 6px;
+    padding: 2px 12px;
+    font-size: 11px;
+    line-height: 11px;
+  }
+  [data-fsm-head] > span { width: auto !important; }
+  [data-fsm-head] > span:last-child { display: none; }
+  /* 320 档 flex 会把目标下拉塞进第一行，2×2 表头就对不上；窄档改固定 2×2 网格：
+     源/输入一行、目标/输出/删除一行，表头列位与行严格同列。 */
+  [data-fsm-row] {
+    display: grid !important;
+    grid-template-columns: 76px minmax(0, 1fr) 32px;
+    column-gap: 6px;
+    row-gap: 4px;
+  }
+  [data-fsm-row] > [data-fsm-spacer] { display: none; }
+  [data-fsm-row] [data-fsm-state="state_in"] { grid-column: 1; grid-row: 1; }
+  [data-fsm-row] [data-fsm-bin="in"] { grid-column: 2; grid-row: 1; }
+  [data-fsm-row] [data-fsm-state="state_out"] { grid-column: 1; grid-row: 2; }
+  [data-fsm-row] [data-fsm-bin="out"] { grid-column: 2; grid-row: 2; }
+  [data-fsm-row] [data-fsm-bin] { width: auto !important; max-width: 100%; }
+  [data-fsm-row] [data-fsm-del] { grid-column: 3; grid-row: 2; }
   /* 英文档「Delete」62.6px 会把删除钮顶到第三行；窄档只留 ×（aria-label/title 仍念全名）。 */
   [data-fsm-del] { width: 32px; min-width: 32px !important; padding: 0 !important; font-size: 0 !important; }
   [data-fsm-del]::before { content: '×'; font-size: 14px; line-height: 1; }
