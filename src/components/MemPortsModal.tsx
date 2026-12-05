@@ -160,8 +160,8 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
         <div style={{ flex: 1, overflowY: 'auto' }}>
           <div style={{ padding: '6px 12px 2px', fontSize: 'var(--fs-xs, 11px)', fontWeight: 700, color: 'var(--text-secondary, #666)' }}>
             {t('读口（{count}）', { count: rd.length })}
-            <button type="button" data-memports-add-rd="" style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
-              borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
+            <button type="button" data-memports-add-rd="" style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', border: '1px solid var(--link)',
+              borderRadius: 3, background: 'transparent', color: 'var(--link)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
               onClick={() => addPort('rd')}>{t('+ 加读口')}</button>
           </div>
           {rd.map((p, i) => (
@@ -194,8 +194,8 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
           <div style={{ padding: '8px 12px 2px', fontSize: 'var(--fs-xs, 11px)', fontWeight: 700, color: 'var(--text-secondary, #666)' }}>
             {t('写口（{count}）', { count: wr.length })}
-            <button type="button" data-memports-add-wr="" style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
-              borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
+            <button type="button" data-memports-add-wr="" style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', border: '1px solid var(--link)',
+              borderRadius: 3, background: 'transparent', color: 'var(--link)', fontSize: 'var(--fs-xs, 11px)', padding: '0 6px' }}
               onClick={() => addPort('wr')}>{t('+ 加写口')}</button>
           </div>
           {wr.map((p, i) => (
@@ -230,7 +230,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
           <button type="button" data-memports-apply="" onClick={apply}
             style={{ minHeight: 24, padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
-              background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
+              background: 'var(--button-bg)', color: 'var(--button-fg)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
         </div>
       </div>
     </div>

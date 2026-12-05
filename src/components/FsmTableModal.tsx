@@ -171,7 +171,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
           <span title={label} style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('状态机转移表 — {label}', { label })}</span>
           <span style={{ flex: 1 }} />
-          <span data-fsm-cur="" style={{ flex: 'none', fontWeight: 600, color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)' }}>
+          <span data-fsm-cur="" style={{ flex: 'none', fontWeight: 600, color: 'var(--link)', fontSize: 'var(--fs-xs, 11px)' }}>
             {cur == null ? t('当前状态 —') : t('当前状态 {state}', { state: cur })}
           </span>
           <button type="button" data-fsm-close="" onClick={onClose} aria-label={t('关闭')}
@@ -188,8 +188,8 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           <span>{t('输出位')} {input('out', t('输出位'), String(outBits), (s) => setOutBits(Number(s) || 0), 1, 16)}</span>
           <span style={{ flex: 1 }} />
           <button type="button" data-fsm-add="" onClick={addRow}
-            style={{ minHeight: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--accent, #2563eb)',
-              borderRadius: 3, background: 'transparent', color: 'var(--accent, #2563eb)', fontWeight: 600 }}>
+            style={{ minHeight: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--link)',
+              borderRadius: 3, background: 'transparent', color: 'var(--link)', fontWeight: 600 }}>
             {t('+ 添加转移')}
           </button>
         </div>
@@ -238,7 +238,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
           <button type="button" data-fsm-apply="" onClick={apply}
             style={{ minHeight: 24, flex: 'none', padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
-              background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
+              background: 'var(--button-bg)', color: 'var(--button-fg)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
           </span>
         </div>
       </div>

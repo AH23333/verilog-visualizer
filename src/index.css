@@ -56,6 +56,8 @@ html, body, #root {
      按钮改用 VS Code 按钮底（default dark #4f46e5 兜底，白字 6.3:1）。 */
   --button-bg: var(--vscode-button-background, #4f46e5);
   --button-fg: var(--vscode-button-foreground, #fff);
+  /* 强调色当文字（加读口/当前态）时走 link 令牌：focusBorder 在深底上可低到 3.87。 */
+  --link: var(--vscode-textLink-foreground, #818cf8);
   --accent-muted: color-mix(in srgb, var(--accent) 12%, transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 25%, transparent);
   /* Semantic */

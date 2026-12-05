@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R981] 存储器/状态机弹窗强调文字 3.87、应用钮白字 4.46
+
+- axe（`modal-harness-en.html?which=memports|fsm`，320×360）：`+ 加读口/加写口`、`当前状态`、`+ 添加转移` 用 `--accent #6366f1` 压 `#1a1a21` 仅 **3.87:1**；两颗“应用（重建器件）”白字压 accent 仅 **4.46:1**，11px 正文低于 AA 4.5。
+- 根因与 R980 同族：焦点色 `--accent` 被同时当文字色和填充底色；这次补齐两个弹窗的消费点。
+- 修法：`index.css` 增加 `--link: var(--vscode-textLink-foreground, #818cf8)`；存储器两个加口钮、状态机当前态与加转移钮的边框/文字改走 `--link`；两颗应用钮改走 R980 的 `--button-bg/--button-fg`。
+- 真窗回读：memports/fsm 在 320/280/800 三档 axe **0 对比度违规**；加口/当前态变浅靛、仍可辨；应用钮深靛白字。
+- 新增 `tests/unit/modalAccentContrastR981.test.ts`（2 测）；存储器/状态机相关 21 册 30 测全绿；`tsc --noEmit` 0。
+
 ## [R980] 位宽方案弹窗对比度：选中钮白字 4.46、结果行 4.18、端口说明 3.19
 
 - axe（`modal-harness-en.html?which=buswidth&err=1`，320×360）：选中位宽/组宽钮白字压 `--accent #6366f1` 仅 **4.46:1**；“结果：4 组 × 2 位…”用 `--text-muted` 压 `--surface-hover` 仅 **4.18:1**；端口括号再叠 `opacity:.8` 掉到 **3.19:1**，11–12px 正文全部低于 AA 4.5。
