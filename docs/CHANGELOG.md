@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R936] 窄档首页角标可访问名退化成箭头
+- 真窗（`index.html?src=top.v`，英文界面，R935 后）：800 档链接 `innerText` 为「‹ / Home」，280 档文字 span 被 `display:none` 后只剩「‹」；链接只有 `title`、无 `aria-label`。按可访问名计算，内容非空时 title 不接管——窄档读屏只念一个「‹」。
+- `src/components/HomeLink.tsx`：链接常挂 `aria-label={t('回到启动首页（工程文档列表）')}`（与 `title` 同源同句）；桌面壳 / 壳内隐藏判据不变。
+- 真窗回读：280/800 档 `aria-label` 与 `title` 均为完整「Back to the start page (project documents)」，`innerText` 仍为「‹」/「‹ Home」，角标宽度与工具条净空不变。
+- 新增 `tests/unit/homeLinkNameR936.test.ts`（1 测）；相关 2 册 3 测全绿；`tsc --noEmit` 0。
+
 ## [R935] 独立画布「‹ 首页」压住工具条首钮
 - 真窗（`index.html?src=top.v`，英文界面）：左上「‹ 首页」fixed 于 (10,10)、宽 58.8–62.2；画布工具条从 x8 起，首颗「Recompile」x19–113，被角标盖掉约 53px，截图上只剩「ompile」；中文「‹ 首页」宽 43.2 也同样压住「重新编译」。
 - `src/components/HomeLink.tsx`：导出 `homeLinkVisible()`（桌面壳且非壳内）供工具条判定；角标挂 ref，新增可选 `onWidth` 用 `ResizeObserver` 上报实宽；按钮文本拆成箭头与 `.home-link-text`，`title` 仍念全名。

@@ -49,7 +49,7 @@ export default function HomeLink({ onWidth }: Props) {
     fontSize: 'var(--fs-sm, 12px)', textDecoration: 'none', opacity: 0.82,
   } as const;
   return (
-    <a href="app.html" data-testid="home-link-exit" ref={linkRef} className="home-link-exit" title={t('回到启动首页（工程文档列表）')} style={badgeStyle}>
+    <a href="app.html" data-testid="home-link-exit" ref={linkRef} className="home-link-exit" title={t('回到启动首页（工程文档列表）')} aria-label={t('回到启动首页（工程文档列表）')} style={badgeStyle}>
       <span aria-hidden="true">‹</span> <span className="home-link-text">{t('首页')}</span>
     </a>
   );
