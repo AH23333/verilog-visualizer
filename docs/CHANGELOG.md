@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R995] DFF 端口行窄档折成三行
+
+- 真窗（`modal-harness-en.html?which=dff&err=1`）：极性下拉沿用浏览器默认 212px 宽，320 档被挤到第二行（行高 67），280 档连「1 位」也被挤到第三行（行高 **91.5**）；R984 修好的 71px 内容区只露 0.77 行。
+- 修法：下拉改 `flex:1 1 120px; minWidth:0; maxWidth:212`——宽档仍 212，窄档随行宽缩到 179.7/159.7；行 `rowGap` 8→4；`title` 补完整极性文案（选中项被原生截断时仍可读全）。
+- 真窗回读：320/280 行高 **63**（原 67/91.5），「1 位」回到下拉同排；280 首屏可见完整 Clock 行＋页脚；800 档行高仍 35、下拉仍 212。
+- axe：DFF 弹窗 800/320/280 **0 违规**。
+- 新增 `tests/unit/dffPortRowWrapR995.test.ts`（2 测）；DFF 相关 8 册 11 测全绿；`tsc --noEmit` 0。
+
 ## [R994] 大纲当前行行号/图标 4.42
 
 - 真窗（app + fake host，先点 `top.v` 打开文件再点 Outline）：当前行 `ide-outline-row-active` 整行底 `--ide-list-active #04395e`，行名 `--ide-chrome-fg` 正常，但 11px 行号 `1` 与符号图标仍是 `--ide-chrome-muted #9d9d9d`，实测 **4.42:1**。

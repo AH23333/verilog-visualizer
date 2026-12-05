@@ -84,7 +84,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
   // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
   const cellName = String(cell.get('label') || cell.get('net') || cell.id);
-  const rowStyle = { display: 'flex', flexWrap: 'wrap' as const, gap: 8, alignItems: 'center', padding: '5px 12px',
+  const rowStyle = { display: 'flex', flexWrap: 'wrap' as const, gap: 8, rowGap: 4, alignItems: 'center', padding: '5px 12px',
     borderBottom: '1px solid var(--border-subtle, #eee)', fontSize: 'var(--fs-xs, 11px)' };
   const boxStyle = { padding: '1px 4px', minHeight: 24, boxSizing: 'border-box' as const, fontSize: 'var(--fs-xs, 11px)',
     border: '1px solid var(--border, #ccc)', borderRadius: 3,
@@ -157,7 +157,8 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
               <span style={{ color: 'var(--text-secondary)', width: 52 }}>{t('端口')} {c.portId}{c.extraPortId ? `＋${c.extraPortId}` : ''}</span>
               <select data-dffports-pol={c.key} value={high[c.key] ? '1' : '0'} aria-disabled={!on[c.key] || undefined}
                 aria-label={t('{name} 极性', { name: t(c.name) })}
-                style={{ ...boxStyle, opacity: on[c.key] ? 1 : 0.4 }}
+                title={high[c.key] ? t('高有效 ↑') : t('低有效 ↓（画上带横线）')}
+                style={{ ...boxStyle, flex: '1 1 120px', minWidth: 0, maxWidth: 212, opacity: on[c.key] ? 1 : 0.4 }}
                 onChange={(e) => { if (on[c.key]) setHigh((s) => ({ ...s, [c.key]: e.target.value === '1' })); }}>
                 <option value="1">{t('高有效 ↑')}</option>
                 <option value="0">{t('低有效 ↓（画上带横线）')}</option>
