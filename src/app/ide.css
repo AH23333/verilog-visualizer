@@ -516,6 +516,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   top: 0;
   left: 0;
   min-width: 240px;
+  max-width: calc(100vw - 8px);
+  box-sizing: border-box;
   z-index: 50;
   background: var(--ide-menu);
   color: var(--ide-editor-fg);
@@ -547,6 +549,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .tb-menu-item:hover { background: var(--ide-menu-selected); color: var(--ide-menu-selected-fg); }
 .tb-menu-item:hover .tb-menu-accel { color: inherit; }
+.tb-menu-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-menu-item .codicon { font-size: 16px; flex: none; }
 .tb-menu-item .tb-menu-check { width: 16px; flex: none; }
 /* R666p（c13）：菜单行键位窗＝右对齐弱化列（VS Code accelerator 同款观感——⛔ 抢题面视觉权重）。 */

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R932] 标题栏菜单下拉窄档溢出视口
+- 真窗（`app.html` 英文界面，800/320/280 档逐个开八根菜单）：中文菜单最宽 276px 尚能容；英文 View 菜单 29 项最宽 350.2px，320 档下拉右缘 354.2、280 档 313.8，越过视口 34/34px——「Move Editor into Next/Previous Group」等末段项与键位列落到屏外；`.tb-dropdown` 只有 `min-width:240px`，无上限，`clampMenuLeft` 在宽度超过视口时只能把左边钉在 4。
+- `src/app/ide.css`：`.tb-dropdown` 补 `max-width: calc(100vw - 8px)` 与 `box-sizing: border-box`；新增 `.tb-menu-label`（`flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`）。
+- `src/app/TitleBar.tsx`：菜单行题从裸文本改为 `<span className="tb-menu-label" title={entry.label}>`，窄档省略时悬停仍读全名；勾选位与键位列保持 `flex:none`，不被挤掉。
+- 真窗回读：英文 320 档下拉宽 350.2→312、右缘 354.2→316；280 档 350.2→272、右缘 354.2→276，均在视口内；`scrollWidth == clientWidth`（310/270）。320 档长题「Move Editor into Next/Previous Group」缩到 154.3px 出省略号、`title` 完整；280 档 4 条长题缩到 114.3–141.8px，均有 `title`；键位列（Ctrl+Shift+P 等）仍完整。中文 320/280 下拉宽 276.1/272、右缘 316/276，无新增截断；800 档英文/中文宽度 350.2/276.1 不变。
+- 新增 `tests/unit/titlebarDropdownFitR932.test.ts`（2 测）；标题栏相关 5 册 7 测全绿；`tsc --noEmit` 0。
+
 ## [R931] 跨文件改名命中行窄档硬裁
 - 真窗（`rename-harness.html`，6 条命中各带一条 86 字例化行）：800 档整行可容；320/280 档行壳内代码区仅 242/206px，而命中行 `scrollWidth 522`——`whiteSpace:'pre'` + 外层 `overflow:hidden` 把 `.clk/.rst_n/.din/.dout` 后半截硬切，且无省略号、无 `title`，审阅者看不到这一处命中的完整上下文。
 - `src/app/RenameReview.tsx`：`HitLine` 的代码行改 `whiteSpace:'pre-wrap'` + `overflowWrap:'anywhere'`，并把 `title={hit.text}` 挂在行上；外层 `overflow:hidden` 保留，纵向随内容自然长高。

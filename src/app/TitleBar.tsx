@@ -354,7 +354,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
                   restoreFocusAfterMenuAction(trigger);
                 }}>
                 <span className={'tb-menu-check' + (entry.checked ? ' codicon codicon-check' : '')} aria-hidden="true" />
-                {entry.label}
+                <span className="tb-menu-label" title={entry.label}>{entry.label}</span>
                 {/* R666p（c13）：右对齐键位窗（VS Code 菜单行同款）——键位腿在 menuProjections
                     与 palette 同一颗主人（覆盖单串赢・主键一幅面孔・also 次键⛔ 渗）。 */}
                 {entry.accelerator ? <span className="tb-menu-accel">{entry.accelerator}</span> : null}
