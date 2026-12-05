@@ -156,6 +156,8 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
   );
 
   return (
+    // R970：280×360 下标题按字折成 5 行、页脚说明被挤到 46px 宽折 15 行，
+    // 取消/应用被顶到视口外；标题改单行省略、页脚允许换行且说明保底 180px。
     <div data-fsm-modal="" onClick={onClose}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
@@ -167,7 +169,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           color: 'var(--text, #222)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
-          <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{t('状态机转移表 — {label}', { label })}</span>
+          <span title={label} style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('状态机转移表 — {label}', { label })}</span>
           <span style={{ flex: 1 }} />
           <span data-fsm-cur="" style={{ flex: 'none', fontWeight: 600, color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)' }}>
             {cur == null ? t('当前状态 —') : t('当前状态 {state}', { state: cur })}
@@ -192,7 +194,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           </button>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           <div style={{ display: 'flex', gap: 6, padding: '4px 12px', fontSize: 'var(--fs-xs, 11px)',
             color: 'var(--text-muted, #888)', borderBottom: '1px solid var(--border-subtle, #eee)' }}>
             <span style={{ width: 76 }}>{t('源状态')}</span><span style={{ width: 116 }}>{t('输入条件(0/1/x)')}</span>
@@ -224,18 +226,20 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px',
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, rowGap: 6, alignItems: 'center', padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
           <span role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
-            style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
+            style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1, minWidth: 180 }}>
             {err || t('条件串按 {inBits} / {outBits} 位对齐；同一源状态里输入条件相同的两条转移只有一条会生效', { inBits, outBits })}
           </span>
+          <span style={{ display: 'flex', gap: 8, marginLeft: 'auto', flex: 'none' }}>
           <button type="button" data-fsm-cancel="" onClick={onClose}
-            style={{ minHeight: 24, padding: '0 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
+            style={{ minHeight: 24, flex: 'none', padding: '0 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
           <button type="button" data-fsm-apply="" onClick={apply}
-            style={{ minHeight: 24, padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
+            style={{ minHeight: 24, flex: 'none', padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
               background: 'var(--accent, #2563eb)', color: 'var(--vscode-button-foreground, #fff)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
+          </span>
         </div>
       </div>
     </div>

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R970] 状态机弹窗窄档标题竖排、取消/应用被顶出视口
+- 真窗 `modal-harness-en.html?which=fsm&err=1` 280×360：面板 y31–329（82vh 帽），标题 span 只有 113px 宽、按字折成 **105px 高**；页脚说明被两颗按钮挤到 **45.8px** 宽、折成 204px 高，整块页脚 221px；取消/应用落到 y363–393，既在面板外也在视口外。
+- 根因：抬头 `overflowWrap:anywhere` 允许长标签逐字断行；页脚不换行、说明 `flex:1` 在窄档被压成竖条；按钮无 `flex:none` 还会跟着缩。三者叠加把固定 82vh 面板撑爆。
+- 修法：抬头改单行省略并保留 `title` 全名；页脚 `flexWrap:wrap`、说明 `minWidth:180`、两颗按钮收进 `marginLeft:auto` 的成组容器并 `flex:none`；版本列表补 `minHeight:0` 让滚动区真正收缩。
+- 真窗回读：280×360 面板高 297、内容 `scrollHeight=295`，抬头 41、工具行 113、列表 58、页脚 83；取消/应用同排 y296–320，均在面板与视口内。320×360 面板 278，两颗按钮同排 y286–310。
+- 新增 `tests/unit/fsmFooterShortViewportR970.test.ts`（3 测），同步更新 `fsmHeaderLongLabelR891.test.ts` 的抬头形钉；FSM 相关 7 册 14 测全绿；`tsc --noEmit` 0。
+
 ## [R969] 快照弹窗错误态在短视口关不掉（关闭钮落在面板外）
 - 真窗 `modal-harness-en.html?which=snapshot&err=1`：320×360 面板 y36–324（80vh 帽），内容 `scrollHeight` 356，但 `overflowY` 为 `visible`，关闭钮被排到 y368–392、既在面板外也在视口外；280×360 更差，关闭钮 y404–428，`scrollTop` 始终 0，用户没有滚到它的手段。
 - 根因：`SnapshotDialog.tsx` 面板只给了 `maxHeight:80vh`，没给溢出策略；错误态段落换行把内容撑高后，关闭钮直接溢出面板，遮罩又挡住了整页滚动。

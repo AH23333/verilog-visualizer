@@ -10,9 +10,9 @@ describe('R891 FSM 抬头长标签把「当前状态」挤成竖排', () => {
     expect(22.2 / 59.2).toBeLessThan(0.4);
   });
 
-  it('标题可收缩断行，当前状态与关闭钮 flex:none', () => {
+  it('标题可收缩省略，当前状态与关闭钮 flex:none', () => {
     const s = source();
-    expect(s).toContain("flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere'");
+    expect(s).toContain("flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'");
     expect(s).toContain("data-fsm-cur=\"\" style={{ flex: 'none'");
     expect(s).toContain("style={{ flex: 'none', minHeight: 24, minWidth: 24");
   });
