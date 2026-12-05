@@ -43,7 +43,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
       <div ref={panelRef} tabIndex={-1} role="dialog" id="vv-snapshot-dialog" aria-modal="true" aria-label={t('上一版（写前快照）')} onClick={(e) => e.stopPropagation()} data-snap-panel=""
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)',
-          padding: '20px 24px', minWidth: 480, maxWidth: 720, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+          padding: '20px 24px', boxSizing: 'border-box', minWidth: 'min(480px, calc(100vw - 48px))', maxWidth: 'min(720px, calc(100vw - 48px))', maxHeight: '80vh', display: 'flex', flexDirection: 'column',
           boxShadow: 'var(--shadow-lg)', color: 'var(--text)',
         }}>
         <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600 }}>{t('上一版（写前快照）')}</h2>

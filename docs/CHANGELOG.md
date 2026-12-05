@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R861] 写前快照「上一版」对话框在 400/280 档不再出屏
+- `src/components/SnapshotDialog.tsx`：面板写死 `minWidth:480 / maxWidth:720` 且 content-box，外层遮罩还有 24px padding。400 档实测盒宽 528、`x=-64 r464`，右下整块出屏、5 个子元素越界；280 档 `x=-124`。
+- 现改 `boxSizing:border-box`，两端按遮罩内宽封顶：`minWidth:min(480px,calc(100vw - 48px))`、`maxWidth:min(720px,calc(100vw - 48px))`。
+- 组件真窗：400 档 `x24 w352 r376`、`sw352/cw352`、0 越界；280 档 `x24 w232 r256`、0 越界；1120 档仍 `x203.1 w713.8` 与旧形一致、0 越界。
+- 新增 `tests/unit/snapshotNarrowR861.test.ts`；定向 5 册 11 测全过，`tsc --noEmit` 0。
+
 ## [R860] 总线位宽方案框在 320/280 档不再左右出屏
 - `src/components/BusWidthDialog.tsx`：面板 `minWidth:340` 且 content-box，叠加 18px 内边距与边框后 320 档实测 `x=-28 w376 r348`，左右各出屏 28px、8 个子元素越界；280 档 `x=-48`。
 - 现改 `boxSizing:border-box`，`minWidth:min(340px,calc(100vw - 16px))`、`maxWidth:calc(100vw - 16px)`。
