@@ -11,7 +11,7 @@
  * 起手一次 ＋ 审批卡上下（op=approval，在途数变了）＋ agent 一轮结束（op=agent type=done，桥起没起变了）。
  * 读失败把"问不出"本身说上屏（⛔ 沉默＝回到 #15 的老病）。
  */
-import { t } from '../../i18n';
+import { subscribeLocale, t } from '../../i18n';
 import { bridgeStatus, type ShellStatus } from './desktop';
 
 let installed = false;
@@ -21,6 +21,9 @@ export const RETRY_DELAY_BASE_MS = 3000;
 export const RETRY_DELAY_CAP_MS = 10000;
 let retryDelay = RETRY_DELAY_BASE_MS;   // R473：失败重试退避（3s 起、×2、帽 10s；成功即清）
 let consecutiveFailures = 0;
+/** R938：最后一次读数与失败档——角标挂载早于语言定档，换档时得拿旧读数按新语言重画。 */
+let lastStatus: ShellStatus | null = null;
+let lastFailed = false;
 
 /** R500：退避下一档（纯算子——先按当前档排枪、再升档；成功复位起档）。 */
 export function nextRetryDelayMs(cur: number): number {
@@ -61,12 +64,21 @@ function line(s: ShellStatus | null, failed: boolean): string {
   return parts.join(' · ');
 }
 
+/** R938：只按当前语言重画（⛔ 再读一次 status—§9.5 每次读都进账）。 */
+function paint(): void {
+  if (!host) return;
+  host.textContent = line(lastStatus, lastFailed);
+  host.setAttribute('aria-label', t('运行环境状态'));
+}
+
 async function refresh(): Promise<void> {
   if (!host) return;
   migrateIntoStatusbar();
   try {
     const s = await bridgeStatus();
-    host.textContent = line(s, false);
+    lastStatus = s;
+    lastFailed = false;
+    paint();
     host.dataset.vvStatus = 'ok';
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }   // R473：成功即停重试
     retryDelay = RETRY_DELAY_BASE_MS;   // R500：成功即复位起档（旧形到过帽后永远 10s 起跳）
@@ -75,7 +87,9 @@ async function refresh(): Promise<void> {
     consecutiveFailures += 1;
     // 启动时桥可能晚一拍；首读未落读先保持识别中，连续失败才把故障说成定论。
     const failed = consecutiveFailures >= 2;
-    host.textContent = line(null, failed);
+    lastStatus = null;
+    lastFailed = failed;
+    paint();
     host.dataset.vvStatus = failed ? 'fail' : 'waiting';
     // R473（#202 用户报障①）：boot 期首读失败后原形永不重试＝"问不出"恒挂（直调 status 早已
     // 成功——桥晚到一拍而已）。退避重试：3s 起、逐次 ×2、帽 10s；成功即清（⛔ 桥起来还挂着 fail）。
@@ -127,6 +141,9 @@ export function installStatusDock(): void {
     host.setAttribute('role', 'status');
     host.setAttribute('aria-label', t('运行环境状态'));
     host.textContent = t('正在识别运行环境…');
+    // R938：角标本体不在 React 树里，语言换档没人替它翻面——订阅同一颗置档广播，
+    // 拿最后一次读数按新语言重画（文本＋aria-label 同一条路）。
+    subscribeLocale(() => paint());
     migrateIntoStatusbar();
     // R667qg：boot 期状态栏还没挂出来，上面这次搬家必然落空——旧形首读失败要等 3s 退避
     // 重试才再搬，角标就歪在左下压着侧栏节尾注（R473 要修的那一格）。挂个一次性

@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R938] 英文界面状态栏仍露中文：工程目录前缀与运行环境角标
+- 真窗（`app.html`，`languageRaw=en`，1120/800/320/280）：状态栏左簇前缀仍是「工程目录：」，右端运行环境角标整颗「桌面版 · AI 后台待命」、`aria-label` 仍是「运行环境状态」；其余 React 文本已英文。
+- 根因两处：① 前缀词条 `工程目录：` 没进 `en.ts`；② 角标是纯 DOM，安装早于 `bootLocale` 的 `initLocale`，而 `initLocale` 只置档不广播——角标首画停在中文后再无翻面事件（只有 `setLocale` 会广播）。
+- `src/i18n/en.ts`：补 `工程目录：`；顺带补齐 i18n 完备性闸揪出的 `波形通道`、`信号值`、`「{name}」的值`，删两颗孤儿键 `翻转第 {index} 位`、`当前文件`。
+- `src/i18n/index.ts`：`initLocale` 定档后同样广播 `localeSubs`，纯 DOM 消费者能跟着装载期定档翻面。
+- `src/lib/host/statusDock.ts`：缓存 `lastStatus`/`lastFailed`，`paint()` 统一重画文本与 `aria-label`；安装时 `subscribeLocale(paint)`，换档只按旧读数重画、不重读 status（§9.5 每次读都进账）。
+- 真窗回读：1120/800 状态栏「Project folder: D:\sweep / 0 sources · 0 documents / Desktop · AI backend idle」，角标 `aria-label` 为「Runtime status」；320/280 前缀按既有窄档规则折叠隐藏，目录名「sweep」与「Desktop · AI backend idle」都在行内，`documentElement` 的 `scrollWidth == clientWidth`（1120/800/320/280）。
+- 新增 `tests/unit/statusDockLocaleR938.test.ts`（2 测）、`tests/unit/i18nInitNotifyR938.test.ts`（1 测）；statusDock 三册 9 测＋i18n 27 测全绿；`tsc --noEmit` 0。
+
 ## [R937] 画布工具条窄档后半段鼠路不可达
 - 真窗（`index.html?src=top.v`，英文界面）：工具条 `overflowX:auto`，内容 883px；800/320/280 档可见宽 582/141/101。全局滚动条被藏掉，鼠标纵向滚轮落在条上 `scrollLeft` 恒 0——暂停之后的波形/输入/复制/导出只能靠触控板或 Shift+滚轮，普通鼠标到不了。
 - `src/canvas/CanvasToolbar.tsx`：新增 `barRef` 与非 passive `wheel` 监听；仅当 `scrollWidth > clientWidth` 且 `|deltaY| > |deltaX|` 时把 `deltaY` 翻译成 `scrollLeft`，滚到边后不再吞事件。

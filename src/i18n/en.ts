@@ -50,6 +50,9 @@ export const EN: Record<string, string> = {
   '单步': 'Step',
   '速度': 'Speed',
   '波形': 'Waveform',
+  '波形通道': 'Waveform channels',
+  '信号值': 'Signal value',
+  '「{name}」的值': 'Value of "{name}"',
   '波形画布：没有命名连线可显示': 'Waveform canvas: no named nets to show',
   '波形画布：{count} 条信号，显示最近 {ticks} 个周期': 'Waveform canvas: {count} signals, showing the latest {ticks} cycles',
   '电路画布：{devices} 个器件，{wires} 条连线': 'Circuit canvas: {devices} devices, {wires} connections',
@@ -549,7 +552,6 @@ export const EN: Record<string, string> = {
   '全部写 1': 'Write all 1s',
   '修改立即写入运行中的电路。': 'Edits are written to the running circuit immediately.',
   '（引擎未运行，仅展示）': '(engine not running — display only)',
-  '翻转第 {index} 位': 'Toggle bit {index}',
   '翻转「{label}」第 {index} 位': 'Toggle bit {index} of {label}',
   '点击切换时钟电平（0/1）': 'Click to toggle the clock level (0/1)',
   '{label}：{value}，回车切换': '{label}: {value}. Press Enter to toggle.',
@@ -1375,7 +1377,6 @@ export const EN: Record<string, string> = {
 
   // ===== UI 拉齐批 B6b：面包屑（源码格顶路径段条） =====
   '面包屑': 'Breadcrumbs',
-  '当前文件': 'Current file',
   '打开 {seg} 的同层兄弟': 'Open siblings of {seg}',
   '选择要打开的项': 'Select an item to open',
   '工程根': 'Project root',
@@ -1930,6 +1931,7 @@ export const EN: Record<string, string> = {
   // ===== B81：无障碍区域名（屏幕阅读器 landmark 念名） =====
   '活动栏': 'Activity Bar',
   '状态栏': 'Status Bar',
+  '工程目录：': 'Project folder: ',
   '标题栏': 'Title Bar',
   // ===== 安全折展（审批卡——呈现不全＝审批失效） =====
   '…另有 {n} 字未显示——点开看全': '… {n} more characters hidden — click to view all',

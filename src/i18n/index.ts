@@ -71,6 +71,9 @@ export function initLocale(): Locale {
   current = injected ? normalizeLocale(injected) : 'zh-CN';
   // 装载期定档也要同步文档语言：否则英文界面仍带着模板的 lang=zh-CN，读屏整页按中文发音。
   if (typeof document !== 'undefined') document.documentElement.setAttribute('lang', current);
+  // R938：装载期定档同样要广播——纯 DOM 消费者（运行环境角标）早于 React 挂载就已存在，
+  // 只置档不通知会让它带着定档前的语言一直停在那儿（React 树因渲染发生在定档后看不出）。
+  for (const cb of localeSubs) cb(current);
   return current;
 }
 
