@@ -181,7 +181,7 @@ export default function WaveformPanel({ getChannels, getSample, resetKey, onClos
             style={{ minHeight: 24, background: 'transparent', color: 'var(--text-muted)' }}><X aria-hidden="true" size={14} /></button>
         </span>
       </div>
-      <div ref={wrapRef} style={{ overflowY: 'auto', padding: '2px 0' }}>
+      <div ref={wrapRef} tabIndex={0} role="region" aria-label={t('波形通道')} style={{ overflowY: 'auto', padding: '2px 0' }}>
         <canvas ref={canvasRef} role="img"
           aria-label={channels.length === 0
             ? t('波形画布：没有命名连线可显示')

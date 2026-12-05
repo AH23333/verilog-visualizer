@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R910] 波形通道滚动区键盘不可达
+- 真窗（`index.html?src=top.v`，带时钟与 4 位总线，工具栏「波形」，800/320/280）：波形面板的通道滚动容器只有 `overflowY:auto`，无 `tabIndex`、无角色/区域名；AXE 4.10 报 `scrollable-region-focusable` serious。320 档实测 `scrollHeight 316 / clientHeight 202`，键盘用户无法把焦点移进列表，后面的 N2–N4 通道只能靠指针滚到。
+- `src/components/WaveformPanel.tsx`：滚动容器补 `tabIndex={0}`、`role="region"`、`aria-label={t('波形通道')}`，保留原 `ref`/`overflowY`/内边距；画布 `role="img"` 与既有 `aria-label` 不动。
+- 真窗回读：800/320/280 三档 AXE 违规 0；320 档聚焦该区域后按 PageDown，`scrollTop` 从 0 到 114，通道列表可键盘滚动；CSV/PNG/关闭三颗钮仍 ≥24 高。
+- 新增 `tests/unit/waveScrollRegionR910.test.ts`（1 测）；波形 7 册 16 测全绿；定向 `tsc --noEmit` 0。
+
 ## [R909] 编译画布数值输入格没有可访问名
 - 真窗（`index.html?src=top.v`，`top` 带 `input [7:0] a`，工具栏「输入」开面板，320/280）：画布上 `NumEntry` 的值编辑框是 DigitalJS `foreignObject.valinput` 里的裸 `<input type="text">`（52×24，`model-id=dev0`、器件名 `a`），既无 `aria-label` 也无 `title`；AXE 4.10 报 `label` critical，读屏只念「文本框」。
 - `src/components/Canvas.tsx`：新增 `labelValueInputs()`，从输入框所属 `[model-id]` 反查 cell 的 `label`/`net`，补 `aria-label` 与 `title` 为「「a」的值」；初次 `displayOn` 后调用，异步 `render:done` 补主题时再调用，覆盖 elk 重建 DOM。
