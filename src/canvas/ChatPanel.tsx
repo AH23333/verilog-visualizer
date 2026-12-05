@@ -516,6 +516,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) void send(); }}
             placeholder={busy ? t('运行中…') : t('问点什么，或让它改代码…')}
+            title={busy ? t('运行中…') : t('问点什么，或让它改代码…')}
             readOnly={busy || !agentStop.controller.canSend()}
             aria-disabled={busy || !agentStop.controller.canSend() || undefined}
             style={{

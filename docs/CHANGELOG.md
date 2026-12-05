@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R960] 窄档 AI 输入框占位被裁，悬停读不到完整提示
+- 真窗（画布 `index.html?src=top.v` 的 `ChatPanel`，工作台 `app.html` 的 `AIPanel`，英文，280/320）：280 档聊天输入框实宽 178px、工作台 AI 输入框实宽 154px，占位 `Ask something — or let it edit the code…` 量宽 235.1/226.1px，只显示前半句；两处 `title` 都为空，窄档悬停也读不到完整提示。
+- 根因：两处输入框只把 `placeholder` 接上屏，没有补悬停全文；`ChatPanel` 的运行中/空闲两态与 `AIPanel` 的浏览器禁用/正常两态各自有不同句子。
+- 修法：两处都补 `title`，内容与各自 `placeholder` 同一表达式；不改 `aria-label`、宽度、布局与词条。
+- 真窗回读：800/320/280 三档画布与工作台输入框 title 均为 `Ask something — or let it edit the code…`；两处 `aria-label` 仍为 `Message`，输入框宽度未变。
+- 新增 `tests/unit/aiComposerPlaceholderTitleR960.test.ts`（2 测）；AI 输入框/聊天相关 4 册 9 测全绿；`tsc --noEmit` 0。
+
 ## [R959] 窄档搜索框的占位提示被裁，悬停读不到完整规则
 - 真窗（`app.html`，英文，Manage▸Settings，320/280）：设置搜索框实宽 198.9/158.9px，占位 `Search settings (fuzzy; @modified = modified only)` 量宽 270.3px；快捷键页搜索框实宽 262/230px，占位 `Search shortcuts by name or keybinding` 量宽 230.3px。两处都只显示前半句，且 `title` 为空——窄档看不到「模糊匹配 / @modified 只看改动」这条规则。
 - 根因：两处 input 只有 `placeholder` 与 `aria-label`，没有可视悬停全文；设置搜索的 `aria-label` 仍是短句「搜索设置」，也不含规则提示。

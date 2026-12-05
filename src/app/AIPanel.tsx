@@ -1382,6 +1382,7 @@ function ComposerRow({ noHost, canSend, controls, error }: { noHost: boolean; ca
           aria-disabled={noHost || undefined}
           aria-label={t('消息')}
           placeholder={noHost ? t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。') : t('问点什么，或让它改代码…')}
+          title={noHost ? t('浏览器预览不能使用 AI 助手。请打开桌面版应用或 VS Code 扩展后再试。') : t('问点什么，或让它改代码…')}
           style={{ flex: '1 1 100%', minWidth: 0, resize: 'none', padding: '4px 8px', fontSize: 12.5, fontFamily: 'inherit', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: noHost ? 0.55 : 1 }}
         />
         {/* R582：补一颗 data 钩子——真窗实测 20 颗可见钮里**只有这颗没有**（`停止` 有 `data-workbench-ai-stop`），
