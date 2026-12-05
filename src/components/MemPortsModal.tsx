@@ -131,11 +131,11 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex',
         alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
       <div ref={panelRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}
-        role="dialog" aria-modal="true" aria-label={t('存储器端口配置')}
+        role="dialog" aria-modal="true" aria-label={t('存储器端口配置')} data-memports-panel=""
         style={{ width: 680, maxWidth: 'calc(100vw - 16px)', minWidth: 0, maxHeight: '84vh', display: 'flex', flexDirection: 'column',
           background: 'var(--surface, #fff)', border: '1px solid var(--border, #ccc)',
           borderRadius: 'var(--radius-md, 8px)', boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))', color: 'var(--text, #222)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
+        <div data-memports-head="" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
           <span title={cellName} style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('存储器端口配置 — {name}', { name: cellName })}</span>
           <span style={{ flex: 1 }} />
@@ -144,7 +144,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>
 
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '6px 12px',
+        <div data-memports-meta="" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '6px 12px',
           fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-secondary, #666)',
           borderBottom: '1px solid var(--border-subtle, #eee)' }}>
           <span>{t('数据位宽')} <input data-memports-f="bits" aria-label={t('数据位宽')} value={String(bits)} style={{ ...boxStyle, width: 44 }}
@@ -157,7 +157,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
             style={{ ...boxStyle, width: 56 }} onChange={(e) => setOffsetStr(e.target.value)} /></span>
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div data-memports-list="" style={{ flex: 1, overflowY: 'auto' }}>
           <div style={{ padding: '6px 12px 2px', fontSize: 'var(--fs-xs, 11px)', fontWeight: 700, color: 'var(--text-secondary, #666)' }}>
             {t('读口（{count}）', { count: rd.length })}
             <button type="button" data-memports-add-rd="" style={{ marginLeft: 8, minHeight: 24, cursor: 'pointer', border: '1px solid var(--link)',
@@ -219,9 +219,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', rowGap: 8, padding: '8px 12px',
+        <div data-memports-foot="" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', rowGap: 8, padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
-          <span role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
+          <span data-memports-hint={err ? undefined : ''} role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
             style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: '1 1 180px', minWidth: 0 }}>
             {err || t('端口按这里的配置重建；改位宽或增删口后，原有连线只在该端口仍存在时才接回。')}
           </span>

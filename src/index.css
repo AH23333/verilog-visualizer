@@ -876,4 +876,10 @@ textarea:focus-visible,
   [data-file-binding-panel] { padding: 12px 16px !important; }
   [data-file-binding-head] { margin-bottom: 8px !important; }
   [data-file-binding-list] { margin-bottom: 8px !important; }
+  /* R1001：存储器端口弹窗 280×360 时页脚说明折 3 行吃掉 115px，端口清单只剩 35px，
+     读口标题就占 32px，第一条 rd0 完全看不见。短窗收掉非错说明并收紧三块留白。 */
+  [data-memports-head] { padding: 5px 10px !important; }
+  [data-memports-meta] { padding: 4px 10px !important; gap: 8px !important; }
+  [data-memports-foot] { padding: 6px 10px !important; row-gap: 4px !important; }
+  [data-memports-hint] { display: none !important; }
 }
