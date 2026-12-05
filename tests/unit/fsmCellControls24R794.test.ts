@@ -10,7 +10,7 @@ describe('R794：状态机转移表单元格控件统一 24px 高', () => {
   });
 
   it('StateSelect 带 minHeight 24', () => {
-    expect(s()).toContain("style={{ width: 76, minHeight: 24, boxSizing: 'border-box'");
+    expect(s()).toContain("style={{ width: 76, flex: '0 0 76px', minHeight: 24, boxSizing: 'border-box'");
   });
 
   it('四颗元数据输入带 minHeight 24', () => {

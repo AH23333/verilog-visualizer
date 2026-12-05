@@ -48,14 +48,16 @@ const cellInput = (width: number) => ({
   width: 8 + 12 * Math.max(1, width), minHeight: 24, boxSizing: 'border-box' as const, padding: '1px 5px', fontSize: 'var(--fs-xs, 11px)',
   fontFamily: 'ui-monospace, monospace', border: '1px solid var(--border, #ccc)', borderRadius: 3,
   background: 'var(--surface, #fff)', color: 'var(--text, #222)',
+  // R998：窄档行内让位——输入保原宽、空间不够时随行折，避免把删除钮顶出行外。
+  flex: '0 1 auto', minWidth: 0,
 });
 
 function StateSelect({ dataKey, value, states, onChange, ariaLabel }: {
   dataKey: string; value: number; states: number; onChange: (v: number) => void; ariaLabel: string;
 }) {
   return (
-    <select data-fsm-state={dataKey} aria-label={ariaLabel} value={String(value)} onChange={(e) => onChange(Number(e.target.value))}
-      style={{ width: 76, minHeight: 24, boxSizing: 'border-box', padding: '1px 2px', fontSize: 'var(--fs-xs, 11px)',
+    <select data-fsm-state={dataKey} aria-label={ariaLabel} title={ariaLabel} value={String(value)} onChange={(e) => onChange(Number(e.target.value))}
+      style={{ width: 76, flex: '0 0 76px', minHeight: 24, boxSizing: 'border-box', padding: '1px 2px', fontSize: 'var(--fs-xs, 11px)',
         border: '1px solid var(--border, #ccc)', borderRadius: 3,
         background: 'var(--surface, #fff)', color: 'var(--text, #222)' }}>
       {Array.from({ length: states }, (_, s) => <option key={s} value={String(s)}>{s}</option>)}
@@ -197,7 +199,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
         <div role="region" aria-label={t('转移列表')} tabIndex={rows.length ? undefined : 0}
           style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           {!!rows.length && (
-            <div style={{ display: 'flex', gap: 6, padding: '4px 12px', fontSize: 'var(--fs-xs, 11px)',
+            <div data-fsm-head="" style={{ display: 'flex', gap: 6, padding: '4px 12px', fontSize: 'var(--fs-xs, 11px)',
               color: 'var(--text-muted, #888)', borderBottom: '1px solid var(--border-subtle, #eee)' }}>
               <span style={{ width: 76 }}>{t('源状态')}</span><span style={{ width: 116 }}>{t('输入条件(0/1/x)')}</span>
               <span style={{ width: 76 }}>{t('目标状态')}</span><span style={{ width: 116 }}>{t('输出值(0/1/x)')}</span><span />
@@ -209,21 +211,21 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
             </div>
           )}
           {rows.map((r, i) => (
-            <div key={i} data-fsm-row={i} style={{ display: 'flex', gap: 6, alignItems: 'center',
+            <div key={i} data-fsm-row={i} style={{ display: 'flex', flexWrap: 'wrap', rowGap: 4, gap: 6, alignItems: 'center',
               padding: '3px 12px', borderBottom: '1px solid var(--border-subtle, #eee)' }}>
               <StateSelect dataKey="state_in" ariaLabel={t('第 {row} 行源状态', { row: i + 1 })} value={r.state_in} states={states}
                 onChange={(v) => setRow(i, { state_in: v })} />
-              <input data-fsm-bin="in" aria-label={t('第 {row} 行输入条件', { row: i + 1 })} value={r.ctrl_in} placeholder={'1'.repeat(inBits)}
+              <input data-fsm-bin="in" title={t('第 {row} 行输入条件', { row: i + 1 })} aria-label={t('第 {row} 行输入条件', { row: i + 1 })} value={r.ctrl_in} placeholder={'1'.repeat(inBits)}
                 onChange={(e) => setRow(i, { ctrl_in: e.target.value })}
                 style={cellInput(inBits)} />
               <StateSelect dataKey="state_out" ariaLabel={t('第 {row} 行目标状态', { row: i + 1 })} value={r.state_out} states={states}
                 onChange={(v) => setRow(i, { state_out: v })} />
-              <input data-fsm-bin="out" aria-label={t('第 {row} 行输出值', { row: i + 1 })} value={r.ctrl_out} placeholder={'0'.repeat(outBits)}
+              <input data-fsm-bin="out" title={t('第 {row} 行输出值', { row: i + 1 })} aria-label={t('第 {row} 行输出值', { row: i + 1 })} value={r.ctrl_out} placeholder={'0'.repeat(outBits)}
                 onChange={(e) => setRow(i, { ctrl_out: e.target.value })}
                 style={cellInput(outBits)} />
               <span style={{ flex: 1 }} />
-              <button type="button" data-fsm-del={i} aria-label={t('删除第 {row} 行转移', { row: i + 1 })} onClick={() => deleteRow(i)}
-                style={{ minHeight: 24, minWidth: 24, padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
+              <button type="button" data-fsm-del={i} title={t('删除第 {row} 行转移', { row: i + 1 })} aria-label={t('删除第 {row} 行转移', { row: i + 1 })} onClick={() => deleteRow(i)}
+                style={{ minHeight: 24, minWidth: 24, flex: 'none', padding: '0 7px', cursor: 'pointer', border: '1px solid var(--border-subtle, #ccc)',
                   borderRadius: 3, background: 'transparent', color: 'var(--danger, #b91c1c)' }}>{t('删')}</button>
             </div>
           ))}
@@ -231,7 +233,7 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, rowGap: 6, alignItems: 'center', padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
-          <span role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
+          <span data-fsm-hint={err ? undefined : ''} role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
             style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1, minWidth: 180 }}>
             {err || t('条件串按 {inBits} / {outBits} 位对齐；同一源状态里输入条件相同的两条转移只有一条会生效', { inBits, outBits })}
           </span>

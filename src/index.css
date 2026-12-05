@@ -834,3 +834,17 @@ textarea:focus-visible,
   [data-mem-row] .mem-spacer { order: 3; }
   [data-mem-row] .mem-edit { order: 4; }
 }
+
+/* R998：FSM 转移行四控件固定 76/104/76/104＋删除钮，280/320 档行内容 371px 压出视口，
+   删除钮落到 x325。窄档行内换行、表头让位（控件自带 aria-label/title）。 */
+@media (max-width: 480px) {
+  [data-fsm-head] { display: none !important; }
+  /* 英文档「Delete」62.6px 会把删除钮顶到第三行；窄档只留 ×（aria-label/title 仍念全名）。 */
+  [data-fsm-del] { width: 32px; min-width: 32px !important; padding: 0 !important; font-size: 0 !important; }
+  [data-fsm-del]::before { content: '×'; font-size: 14px; line-height: 1; }
+}
+/* 360 高短窗：页脚三条说明占 113px，转移区只剩 26px，行高 61 只露半行；无错时收掉说明，
+   错误态仍保留（错误文案不挂 data-fsm-hint）。 */
+@media (max-height: 420px) {
+  [data-fsm-hint] { display: none !important; }
+}
