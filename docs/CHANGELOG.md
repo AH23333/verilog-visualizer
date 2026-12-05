@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R869] 矮窗多颗长通知把栈顶顶出视口
+- 真窗（独立画布页＋真 `notice.ts`）连发 10 颗长通知：320×360 栈 `y−88 h414 b326`，前两颗整个在屏外，鼠标滚轮/键盘都够不到；320×720 同 10 颗 `y272 h414` 恰好不出事。
+- `src/app/notice.ts`：通知栈补 `max-height:calc(100vh − 42px)`（顶部留 8px、底部 34px）＋ `overflow-y:auto`；新结点进来 `scrollTop=scrollHeight` 贴底，最新一颗始终可见。栈仍 `pointer-events:none`（空隙可点穿画布），滚轮在 document 捕获段由栈代转，未超高时放行页面滚动。
+- 真窗回读：320×360 栈 `y8 h318 b326`、`scrollTop 96 / scrollHeight 414`，滚轮 96→0 可翻到最旧一颗；320×720 栈 `y272 h414 scrollTop 0`，不收不滚，桌面行为不变；console error 0。
+- 新增 `tests/unit/noticeStackShortR869.test.ts`（3 测）；定向 7 册 33 测、`tsc --noEmit` 0。
+
 ## [R868] 设置搜索行 280 档计数被挤出右框
 - 真窗（独立画布页＋设置浮层，切到「编辑器」分类）：280 档面板 `x8 w264 r272`，搜索行里 `settings-search-count` `x241.5 w37.1 r278.5`，比面板右缘多 6.5px，被浮层 `overflow:hidden` 裁掉半颗；320/1120 无此病。
 - 根因：搜索输入 `flex:1` 但没给 `minWidth:0`，input 的 min-content 顶着不收；分类页又因 `focus !== 'all'` 常驻计数，二者把行撑破。

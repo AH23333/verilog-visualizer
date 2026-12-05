@@ -62,9 +62,22 @@ function ensureRoot(): HTMLDivElement {
   root.setAttribute('aria-live', 'polite');
   root.style.cssText =
     'position:fixed;right:16px;bottom:34px;z-index:41000;display:flex;flex-direction:column;' +
-    'align-items:flex-end;gap:6px;pointer-events:none;';
+    'align-items:flex-end;gap:6px;pointer-events:none;' +
+    // R869：矮窗多颗长通知把栈顶顶出视口（320×360 十颗实测栈 y−88，前两颗全在屏外）。
+    // 栈按视口留 8px 头收高，超出自身滚；sync 里新结点进来时贴底，最新一颗始终可见。
+    'max-height:calc(100vh - 42px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;';
   document.body.appendChild(root);
-  return root;
+  const box = root;
+  // R869：栈自身 pointer-events:none（空隙仍可点穿画布），滚轮得由栈代转；挂 document 捕获段，
+  // 目标落在任意结点内都算（root 捕获段实测收不到真实滚轮）。栈没超高时放行，页面滚动照旧。
+  document.addEventListener('wheel', (ev) => {
+    const el = ev.target instanceof Element ? ev.target : null;
+    if (!el?.closest('[data-vv-notice]')) return;
+    if (box.scrollHeight <= box.clientHeight + 1) return;
+    ev.preventDefault();
+    box.scrollTop += ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+  }, { passive: false, capture: true });
+  return box;
 }
 
 /** 快照 → DOM 逐 id 对齐（同 id 只换文案/样式，⛔ 整栈重挂）。 */
@@ -88,6 +101,7 @@ function sync(): void {
     returnFocus = active instanceof HTMLElement && active !== document.body ? active : null;
   }
   const alive = new Set<number>();
+  let added = false;
   for (const it of items) {
     alive.add(it.id);
     let node = nodes.get(it.id);
@@ -113,6 +127,7 @@ function sync(): void {
       });
       box.appendChild(node);
       nodes.set(it.id, node);
+      added = true;
     }
     node.setAttribute('role', it.severity === 'error' ? 'alert' : 'status');
     // 批次⑤：文案+可选动作钮（SandboxCanvas toast 收编形）。run 已带服务层守卫，点击＝run
@@ -161,6 +176,8 @@ function sync(): void {
     }
     node.style.border = '1px solid ' + borderColor(it.severity);
   }
+  // 新结点进来贴底：栈超高时默认停在最旧的顶部，最新一颗会被藏在滚动区下方。
+  if (added) box.scrollTop = box.scrollHeight;
   let removedHadFocus = false;
   for (const [id, node] of nodes) {
     if (!alive.has(id)) {
