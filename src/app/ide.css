@@ -251,7 +251,10 @@
   position: relative;   /* R466⑦：缩进引导线的定位基准（引导线是行内绝对定位的伪列） */
 }
 .ide-node:hover { background: var(--ide-list-hover); }
-.ide-node .ide-node-name { overflow: hidden; text-overflow: ellipsis; }
+.ide-node .ide-node-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* R917：arborist 行壳 inline `width:100%; min-width:max-content`——长文件名会把整行撑到
+   1000px 再被侧栏硬裁，行名自己的 min-width:0 救不到。行壳收到栏宽，省略号才能落在行内。 */
+[id^="vv-sec-body-"] [role="treeitem"] { min-width: 0 !important; }
 /* U2/F11：绑定完整性行徽标（树行尾警示——hard＝警告红・auto＝未录黄；读数主人＝bindingWatch）。 */
 .ide-bind-badge { flex: none; margin-left: 4px; display: inline-flex; align-items: center; }
 .ide-bind-badge .codicon { font-size: 13px; }

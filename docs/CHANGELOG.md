@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R917] 资源管理器长文件名撑破行宽、裁断且无全名
+- 真窗（`app.html` + 假宿主，154 字 `.v` 文件名）：800/1120 档 arborist 行壳带 inline `width:100%; min-width:max-content`，整行被撑到 1050.8px，行名 span 1010.7px；侧栏 299px 只能硬裁，既没有省略号也没有 `title`，右侧绑定徽标与操作列被顶出侧栏。
+- `src/app/ide.css`：`.ide-node-name` 补 `min-width:0`（flex 收缩）；新增 `[id^="vv-sec-body-"] [role="treeitem"] { min-width: 0 !important; }` 收掉 arborist 行壳的 `max-content`。
+- `src/app/UnifiedTree.tsx`：行名 span 补 `title`，普通行给全名，截断注伪行给同一句截断说明。
+- 真窗回读：800 档行壳/行宽均收到 299，行名 258.8px（`scrollWidth 1011 / clientWidth 259`），省略号落在行内，`title` 为完整文件名；页面 `body.scrollWidth 800`，无横向溢出。
+- 新增 `tests/unit/explorerNameEllipsisR917.test.ts`（3 测）；资源管理器/树 3 册 5 测全绿；`tsc --noEmit` 0。
+
 ## [R916] 沙盒文件树长文件夹名截断后无全名补全
 - 真窗（`gates.html`，localStorage 种 74 字无断点文件夹）：800 档文件夹行可见名 span 宽 179、`scrollWidth 423`，只有省略号；`title` 为空。同一棵树的文件行早有 `title={f.name}`，鼠标用户对长文件夹名没有任何补全路径（`aria-label` 只服务读屏）。
 - `src/components/SandboxFileTree.tsx`：文件夹名 span 补 `title={child.name}`，省略号与行布局不变。

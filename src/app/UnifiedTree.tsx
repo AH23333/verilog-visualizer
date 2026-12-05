@@ -581,7 +581,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
               <span className={'ide-chevron' + (n.isOpen ? ' ide-chevron-open' : '')} aria-hidden="true"><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
               <span className="codicon codicon-folder" aria-hidden="true" />
             </>}
-        <span className="ide-node-name">
+        <span className="ide-node-name" title={n.data.note ? t('此目录的清单被截断——只列出前 {n} 项。', { n: n.data.noteCount ?? 0 }) : n.data.name}>
           {n.data.note ? t('此目录的清单被截断——只列出前 {n} 项。', { n: n.data.noteCount ?? 0 }) : n.data.name}
         </span>
         {/* U2/F11（用户点名「应该对未绑定完配置的文件高亮警告」）：可绑域文件行尾徽标——
