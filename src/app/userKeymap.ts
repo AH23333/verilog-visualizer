@@ -56,19 +56,19 @@ function writeKeymap(map: UserKeymap): void {
 /** 测试面：缓存复位（⛔ 生产路径——测试直种 localStorage 后要走真解析那条路）。 */
 export function resetUserKeymapCacheForTest(): void { cache = null; }
 
-/** 设/改一颗覆盖。 */
+/** 设/改一颗覆盖。R1007：返回新表——原地改缓存对象会让 `overrides` 引用不变，
+ *  KeybindingsView 的 rows useMemo 跳过重算：改绑写进档、屏上却还是旧键（单行恢复默认同病）。 */
 export function setKeybindingOverride(id: string, acc: string): void {
-  const m = readUserKeymap();
-  m[id] = acc;
-  writeKeymap(m);
+  writeKeymap({ ...readUserKeymap(), [id]: acc });
 }
 
-/** 恢复一颗默认（摘覆盖）；原本没覆盖＝false（照实回执）。 */
+/** 恢复一颗默认（摘覆盖）；原本没覆盖＝false（照实回执）。R1007：同样换新表（⛔ 原地 delete）。 */
 export function clearKeybindingOverride(id: string): boolean {
   const m = readUserKeymap();
   if (!(id in m)) return false;
-  delete m[id];
-  writeKeymap(m);
+  const next = { ...m };
+  delete next[id];
+  writeKeymap(next);
   return true;
 }
 

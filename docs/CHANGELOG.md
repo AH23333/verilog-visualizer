@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1007] 快捷键页改绑/单行恢复默认清档了，屏上却还是旧键
+
+- 真窗（app → Keyboard Shortcuts，800×720）：点 `New Window` 铅笔按 `Ctrl+Shift+L`，`localStorage` 已写成 `{"window.new":"Mod+Shift+L"}`，但行内键帽仍是 **Ctrl+Shift+N**、恢复钮也不出现；单行点恢复后档已清成 `{}`，行内仍显示 **Ctrl+Shift+K**、恢复钮仍在。用户会以为改绑/恢复没生效。
+- 根因：`setKeybindingOverride` / `clearKeybindingOverride` 原地改 `readUserKeymap()` 的缓存对象再写回；`KeybindingsView` 的 `overrides` useMemo 重算后拿到**同一个对象引用**，`rows` useMemo 的依赖没变，直接跳过重投影。
+- 修法：两个写路径都构造新表（`{...m, [id]: acc}` / `{...m}` 后 delete），缓存与 UI 依赖的引用同步换代；⛔ 原地 mutate。
+- 真窗回读：改绑后行内键帽 **Ctrl+Shift+N → Ctrl+Shift+L**、恢复钮出现；单行恢复后键帽回到 **Ctrl+Shift+N**、恢复钮消失；`localStorage` 与屏上读数一致。
+- 新增 `tests/unit/userKeymapIdentityR1007.test.ts`（2 测：set/clear 换新引用、旧快照不被改写）；userKeymap 4 册 24 测全绿；`tsc --noEmit` 0。
+
 ## [R1006] 损坏的用户键位覆盖把整座工作台打进错误边界
 
 - 真窗（app，预种 `vvh.wb.keymap = {"window.new":"Control+Alt+N"}`）：页面停在 ErrorBoundary「Something went wrong」，正文报 `未知修饰键「control」（加速器 Control+Alt+N）`；命令面板、快捷键页、画布全部不可用。栈指向 `formatAccelerator → parseAccelerator`，由 `toPaletteItems` 在 IdeShell 首次渲染时触发。
