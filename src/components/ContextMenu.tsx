@@ -188,6 +188,14 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
     el.style.color = on
       ? (item.danger ? 'var(--danger-hover)' : 'var(--text)')
       : item.danger ? 'var(--danger)' : item.disabled ? 'var(--text-muted)' : 'var(--text-secondary)';
+    // R990：行底换成 --ide-list-hover 后，快捷键提示仍是 --text-muted（#828294 压 #333 仅 3.35）；
+    // 提示块跟着行色走，普通态退到 --text-secondary（5.29），悬停/聚焦升到 --text。
+    const hint = el.querySelector<HTMLElement>('[data-ctx-hint]');
+    if (hint) {
+      hint.style.color = on
+        ? (item.danger ? 'var(--danger-hover)' : 'var(--text)')
+        : item.danger ? 'var(--danger)' : item.disabled ? 'var(--text-muted)' : 'var(--text-secondary)';
+    }
   };
   return createPortal(
     <div
@@ -305,7 +313,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
           >
             <span title={item.label} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
             {item.hint && (
-              <span style={{ flex: 'none', color: 'var(--text-muted)', fontSize: 'var(--fs-xs)' }}>{item.hint}</span>
+              <span data-ctx-hint="" style={{ flex: 'none', color: 'var(--text-secondary)', fontSize: 'var(--fs-xs)' }}>{item.hint}</span>
             )}
           </button>
         );

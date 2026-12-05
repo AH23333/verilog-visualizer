@@ -23,7 +23,8 @@ describe('R863：右键菜单 280 档视口上限', () => {
   it('菜单行标签可省略，快捷键保留不收缩', () => {
     const src = read('src/components/ContextMenu.tsx');
     expect(src).toContain("minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'");
-    expect(src).toContain("flex: 'none', color: 'var(--text-muted)', fontSize: 'var(--fs-xs)'");
+    // R990：提示块改次级色，并随行色在悬停/聚焦时升到 --text。
+    expect(src).toContain("flex: 'none', color: 'var(--text-secondary)', fontSize: 'var(--fs-xs)'");
   });
 
   it('280 视口下 264 宽的菜单落在 8..272，不再出屏', () => {

@@ -14,6 +14,7 @@ describe('R927：右键菜单长标题/长项文本截断后无全名', () => {
   it('菜单项标签挂自身全文 title，快捷键位仍可收缩', () => {
     const s = source();
     expect(s).toContain('<span title={item.label} style={{ minWidth: 0, overflow: \'hidden\', textOverflow: \'ellipsis\', whiteSpace: \'nowrap\' }}>{item.label}</span>');
-    expect(s).toContain("flex: 'none', color: 'var(--text-muted)', fontSize: 'var(--fs-xs)'");
+    // R990：快捷键提示随行色走，普通态从 --text-muted 提到 --text-secondary（悬停对比度见 R990 册）。
+    expect(s).toContain("flex: 'none', color: 'var(--text-secondary)', fontSize: 'var(--fs-xs)'");
   });
 });
