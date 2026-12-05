@@ -38,8 +38,8 @@ interface MenuConfirmation {
 }
 
 const triggerStyle: CSSProperties = {
-  flex: '1 1 0', minWidth: 0, height: 24, display: 'inline-flex', alignItems: 'center', gap: 4,
-  padding: '1px 6px', border: '1px solid var(--ide-border-strong)', borderRadius: 4,
+  flex: '1 1 0', minWidth: 0, height: 24, display: 'inline-flex', alignItems: 'center', gap: 3,
+  padding: '1px 4px', border: '1px solid var(--ide-border-strong)', borderRadius: 4,
   background: 'transparent', color: 'var(--ide-chrome-fg)', fontFamily: 'inherit', fontSize: 11,
   cursor: 'pointer', textAlign: 'left',
 };
@@ -392,7 +392,7 @@ export function AgentComposerControls({
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canChangePermission ? 0.65 : 1, cursor: disabled || !canChangePermission ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-shield" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
-            <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span data-vv-trigger-label="" title={permissionFace} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {permissionFace}
             </span>
             {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
@@ -414,7 +414,7 @@ export function AgentComposerControls({
             style={{ ...triggerStyle, width: '100%', opacity: disabled || !canSwitchModel ? 0.65 : 1, cursor: disabled || !canSwitchModel ? 'default' : 'pointer' }}
           >
             <span className="codicon codicon-sparkle" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />
-            <span data-vv-trigger-label="" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelFace(modelLabel)}</span>
+            <span data-vv-trigger-label="" title={modelFace(modelLabel)} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{modelFace(modelLabel)}</span>
             {canSwitchModel && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
           </button>
         </div>

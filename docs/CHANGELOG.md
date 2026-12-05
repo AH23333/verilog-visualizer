@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R930] 280 档 AI 坞权限/模型标签截断
+- 真窗（`index.html?src=top.v` + 假宿主，点 AI 入口开临时会话）：800/320 档正常；280 档坞内宽 246，权限/模型两颗触发钮各 82.2px，标签 span 只有 52.1px，而「权限不适用」「模型不适用」各需 56px——两颗末字被省略号吞掉；span 无 `title`，钮上的 `title` 只写「演示模式没有权限档/没有模型切换」，悬停读不到标签全文。
+- `src/app/AgentComposerControls.tsx`：`triggerStyle` 的内距 `1px 6px`→`1px 4px`、图标间距 `4`→`3`，把标签区从 52.1 撑到 56；两颗 `data-vv-trigger-label` span 分别补 `title={permissionFace}`、`title={modelFace(modelLabel)}`，极窄时仍有全文兜底。
+- 真窗回读：800/320/280 三档标签 span 均 55.6px、`scrollWidth 56 == clientWidth 56`，省略号消失；span `title` 为完整「权限不适用/模型不适用」，钮 `aria-label` 仍为「当前权限/模型 · …」。
+- 新增 `tests/unit/composerTriggerFitR930.test.ts`（2 测）；composer 相关 12 册 29 测全绿；`tsc --noEmit` 0。
+
 ## [R929] 大纲长符号名截断后悬停只报行号
 - 真窗（`app.html` + 假宿主 `top.v` 里 177 字模块名，双击开文件后点活动栏「大纲」）：1120/800 档侧栏 300px，符号名 span 242.7px、`scrollWidth 1198`，省略号吞掉 170 多字；span 无 `title`，行按钮 `title` 只有「第 1 行」，鼠标停在符号名上读不到全名。
 - `src/app/OutlineView.tsx`：`.ide-outline-name` span 补 `title={r.name}`；行按钮保留「第 {line} 行」提示，两个悬停面各司其职。
