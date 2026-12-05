@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R896] AI 状态失败文案被省略号截尾且没有全称
+- 真窗（`app.html` 320/360/460，点「AI 面板」）：坞宽 170/170/173，状态行失败文案「暂时读不到 AI 服务状态，请稍后重试。」实测 `scrollWidth 195`、内容宽只剩 146/146/149，`white-space:nowrap`＋`text-overflow:ellipsis` 截成「…」；这颗 span 没有 `title`，鼠标用户读不到被截掉的「请稍后重试」。
+- `src/app/AIPanel.tsx`：给 `role="status"` 的状态 span 补 `title={statusNote}`；省略号与单行策略保留（R667 深巡五轮已定：窄坞里让文字逐字竖排更糟），悬停可读全称。
+- 真窗回读：320/360/460 三档 `title` 均等于完整失败文案，`textOverflow` 仍 `ellipsis`、`whiteSpace` 仍 `nowrap`，布局尺寸逐档不变。
+- 新增 `tests/unit/aiStatusTitleR896.test.ts`（2 测）；定向 `tsc --noEmit` 0。
+
 ## [R895] 窄到 170px 侧栏下界都放不下时，活动栏五颗视图钮点击零反馈
 - 真窗（`app.html` 320/360，点活动栏「搜索」）：`fitSideColumn` 已判 `starved`、侧栏不挂载，但按钮仍可点——点后 `sidebar` 仍 false、`[data-vv-notice]` 0 条、`aria-expanded=false`、`aria-disabled=null`，用户分不清「窗口放不下」还是「按钮坏了」；460 档同一颗正常开栏。
 - `src/app/IdeShell.tsx`：新增 `notifySideStarved()`，`sideFit.starved` 时以 `warn` 抛「窗口太窄，侧栏放不下；请把窗口拉宽后再打开。」并返回 true；`openSearchView`（含 `search.focus`／Ctrl+Shift+F）、`toggleSideView`、`toggleSearchView` 三个开侧栏入口统一先判；资源管理器钮并回 `toggleSideView('explorer')`，五颗视图钮共用一套守卫。

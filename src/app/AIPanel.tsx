@@ -659,7 +659,9 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         {statusNote && (
           <>
-            <span role="status" style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {/* R896：320/360 坞宽 170 时这颗只剩 146/149px，195px 的失败文案被省略号截尾；
+                省略号没有悬停全称＝鼠标用户读不到「请稍后重试」的后半句。title 补全称。 */}
+            <span role="status" title={statusNote} style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {statusNote}
             </span>
             {/* R667cg：状态读失败时文案让用户「稍后重试」，但面板没有重试入口——只能切栏/重载。
