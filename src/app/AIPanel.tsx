@@ -2097,7 +2097,7 @@ export default function AIPanel() {
     window.addEventListener('resize', read);
     return () => { ro?.disconnect(); window.removeEventListener('resize', read); };
   }, []);
-  const vfit = fitAiPanelVertical(dockH);
+  const vfit = fitAiPanelVertical(dockH, dockW);
   const wcompact = fitAiPanelCompactW(dockW);
   return (
     <AssistantRuntimeProvider runtime={runtime}>

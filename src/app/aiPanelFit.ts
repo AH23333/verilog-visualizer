@@ -56,6 +56,12 @@ const COMPACT = {
  *  溢出退回坞根那条可滚的缝（⛔ 靠 clip 藏控件）。 */
 export const AI_PANEL_THREAD_MIN = 132;
 
+/** R964：窄坞（<220）里状态行会因英文长句换行胀到 333px（真窗 320/280，坞 170×627），
+ *  把 152px 的 composer 顶出 thread 父盒——控制行下半截落到「打开空白画布」钮下面。
+ *  坞宽 193（480 档）时状态行自然高 300、composer 仍装得下；所以只给窄坞一颗 300px 帽，
+ *  超出部分由状态行自己的 `overflow-y:auto` 承接，⛔ 切内容、⛔ 动宽坞。 */
+export const AI_PANEL_STATUS_NARROW_CAP = 300;
+
 /** compact 后固定链的预算高——四块全取**修后真窗读数**（`.tmpbuild/r594-verify.log` 1440×300：
  *  header 36・status 44（帽住）・thread 132・去画布钮 25）；只用来判「压完仍装不下」那一段要不要
  *  给坞根上兜底滚动。⛔ 在调用处再抄一遍（这颗数只有一个主人）。 */
@@ -106,17 +112,20 @@ export interface AiPanelVerticalFit {
   inboxRowsMaxHeight: number | null;
 }
 
-/** 按坞现高交回这一档的竖向尺寸。（竖向颗⛔ 看宽；横向的账住 `fitAiDockWidth`＝R619 另立。） */
-export function fitAiPanelVertical(dockH: number): AiPanelVerticalFit {
+/** 按坞现高交回这一档的竖向尺寸。（竖向颗⛔ 看宽；横向的账住 `fitAiDockWidth`＝R619 另立。）
+ *  R964：只吃 `dockW` 来补窄坞状态行帽，不改任何高窗/宽坞取值。 */
+export function fitAiPanelVertical(dockH: number, dockW = 0): AiPanelVerticalFit {
   // R605：弹层帽＝坞现高让位（高窗算下来还是 280＝与改前字面同值；量不到＝null 吃兜底）。
   const popMax = dockH > 0 ? Math.max(AI_PANEL_POP_FLOOR, Math.min(AI_PANEL_POP_MAX, dockH - AI_PANEL_POP_INSET)) : null;
   // R610：名册格帽只在 compact（有字据的档位）让位；非 compact＝440 同值＝改前行为。
   const inboxMax = dockH > 0 ? (dockH > AI_PANEL_COMPACT_H ? AI_PANEL_INBOX_ROWS_MAX : Math.max(AI_PANEL_INBOX_ROWS_FLOOR, dockH - AI_PANEL_INBOX_ROWS_INSET)) : null;
+  // R964：窄坞状态行帽。首帧 dockH=0 不触发（R591 顺序：⛔ 拿没量到当已窄闪一帧）。
+  const narrowStatusCap = dockH > 0 && dockW > 0 && dockW < AI_PANEL_COMPACT_W ? AI_PANEL_STATUS_NARROW_CAP : 0;
   // ① 量不到＝按高窗原样（排在判据之前：首帧 0 ⛔ 当成「矮」——R591 表测真咬过的同款顺序教训）。
   if (!(dockH > 0)) return { compact: false, rootScroll: false, threadMinHeight: 0, popMaxHeight: null, inboxRowsMaxHeight: null, ...FULL };
-  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: dockH < AI_PANEL_FULL_SCROLL_H, threadMinHeight: 0, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...FULL };
+  if (dockH > AI_PANEL_COMPACT_H) return { compact: false, rootScroll: dockH < AI_PANEL_FULL_SCROLL_H, threadMinHeight: 0, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...FULL, statusMaxHeight: narrowStatusCap };
   // ② 压完还装不下（链长＞坞高）＝补一根可滚的坞根；装得下就⛔ 上滚动条。
-  return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...COMPACT };
+  return { compact: true, rootScroll: dockH < AI_PANEL_COMPACT_CHAIN, threadMinHeight: AI_PANEL_THREAD_MIN, popMaxHeight: popMax, inboxRowsMaxHeight: inboxMax, ...COMPACT, statusMaxHeight: Math.min(COMPACT.statusMaxHeight, narrowStatusCap || COMPACT.statusMaxHeight) };
 }
 
 /** R619／#33 二段（2026-11-29 用户授权批裁：浮层案作废→坞宽三段钳制）：**窄窗里坞的横向账**。

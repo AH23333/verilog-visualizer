@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R964] 窄坞 API 配置区把 composer 顶到「打开空白画布」钮下
+- 真窗 `app.html` 英文，打开 `top.v` 后再开右栏 AI 面板：320/280 档状态行高 333px（API configuration 展开＋演示警示在 170px 宽里换行），thread 只剩 213px，152px 的 composer 溢到 y686；「打开空白画布」从 y667 开始，压住控制行下半截 19px，`Manage models` 底部命中落到入口钮。
+- 根因：R594 的 `--ai-status-cap` 只在 `dockH<=300` 的 compact 档生效；`dockH=627` 时状态行按内容自然增高，窄宽下长英文句把固定链撑破，thread 父盒小于 composer 固有高，composer 溢出到后方 aux 钮下面。
+- 修法：`fitAiPanelVertical` 增可选 `dockW`，在 `dockW<220` 且 `dockH>0` 时给状态行 300px 帽（宽坞/矮坞原值不变），超出由状态行既有 `overflow-y:auto` 承接；`AIPanel` 把现读宽一起传入。⛔ 改宽坞、⛔ 删状态内容。
+- 真窗回读：320/280 状态行 300px（scrollHeight 332、clientHeight 299），thread 244px，composer 底 653、入口钮顶 665（12px 净空）；`Manage models` 中/底命中均为自身按钮，无入口钮抢点；`documentElement.scrollWidth == innerWidth`。800/640 档状态行与 composer 盒复量同值。
+- 新增 `tests/unit/aiStatusNarrowCapR964.test.ts`（4 测）；`aiPanelFit`/`agentAttachments` 等 4 册 62 测全绿；`tsc --noEmit` 0。
+
 ## [R963] 窄档 AI 坞的权限/模型钮被挤成 18px
 - 真窗 `app.html` 英文，打开 `top.v` 后再开右栏 AI 面板：320/280 档控制行宽 154px，`[data-workbench-ai-permission]` 与 `[data-workbench-ai-model-picker]` 实宽均为 18.4px（高 24），低于 24px 命中目标；同排「模型管理」独占 109.3px。
 - 根因：R626 窄坞只收起权限/模型 trigger 的文字，没收「模型管理」标签；两颗 `flex:1 1 0` 的 trigger 与固定 109px 的管理钮同排，被压到图标都放不下。

@@ -127,7 +127,7 @@ describe('R594 B・AIPanel 接线（现读＋下发，⛔ 拿常量猜）', () =
   });
 
   it('B2 交回的每颗数都被消费（⛔ 算完不用＝假修）', () => {
-    expect(panel).toContain('const vfit = fitAiPanelVertical(dockH);');
+    expect(panel).toContain('const vfit = fitAiPanelVertical(dockH, dockW);');
     expect(panel).toContain('padding: vfit.headerPadding');
     expect(panel).toContain("['--ai-status-cap' as string]");
     expect(panel).toContain("['--ai-thread-min' as string]");
