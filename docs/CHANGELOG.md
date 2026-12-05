@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R940] 280 档英文运行环境角标被截断且无全名
+- 真窗（`app.html`，英文界面）：800/320 档角标宽 137.7px、`scrollWidth==clientWidth 138`，完整；280 档角标宽 128.5px、`sw138/cw128`，右缘贴 280，文本压成「Desktop · AI backend…」，`title` 为 null，`aria-label` 只有泛名「Runtime status」——截断后视觉与读屏都拿不到完整状态。
+- `src/lib/host/statusDock.ts`：`paint()` 把 `line(lastStatus, lastFailed)` 得到的状态句同时写 `textContent`、`title`、`aria-label`（不再用泛名覆盖），窄档悬停和读屏都拿全名。
+- `tests/unit/statusDockLocaleR938.test.ts`：中文态与英文态都断言 `title`/`aria-label` 等于完整状态句，不再断言「运行环境状态 / Runtime status」。
+- 新增 `tests/unit/statusDockClipR940.test.ts`（2 测：文本/title/aria 三处同句；源码由同一颗 `text` 写入）。
+- 真窗回读：800/320/280 的 `title` 与 `aria-label` 均为「Desktop · AI backend idle」；280 仍 `sw138/cw128` 但悬停有全名，`documentElement` 的 `scrollWidth == clientWidth`，角标几何未变。
+- statusDock 八册 18 测全绿；`tsc --noEmit` 0。
+
 ## [R939] 英文首页「Example circuits」整排仍是中文
 - 真窗（`app.html`，英文界面，800/320/280）：小节标题已是「Example circuits」，五颗示例行的短题与悬停 `title` 仍全是中文原文（「与门」「半加器」…），英文界面里唯一成片露中文的 UI 面。
 - 根因：`Home.tsx` 直接渲染 `shared/examples.ts` 的 `e.title` / `e.description`，没走 `t()`；数据主人保留中文原文是对的，渲染点漏了翻译。

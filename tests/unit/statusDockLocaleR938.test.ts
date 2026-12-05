@@ -76,13 +76,15 @@ describe('R938：英文界面状态栏两处中文', () => {
     dock.installStatusDock();
     await vi.waitFor(() => expect(statusElement.dataset.vvStatus).toBe('ok'));
     expect(statusElement.textContent).toBe('桌面版 · AI 后台待命');
-    expect(statusElement.attrs.get('aria-label')).toBe('运行环境状态');
+    expect(statusElement.attrs.get('aria-label')).toBe('桌面版 · AI 后台待命');
+    expect(statusElement.attrs.get('title')).toBe('桌面版 · AI 后台待命');
 
     h.locale = 'en';
     for (const cb of h.subs) cb('en');
 
     expect(statusElement.textContent).toBe('Desktop · AI backend idle');
-    expect(statusElement.attrs.get('aria-label')).toBe('Runtime status');
+    expect(statusElement.attrs.get('aria-label')).toBe('Desktop · AI backend idle');
+    expect(statusElement.attrs.get('title')).toBe('Desktop · AI backend idle');
     expect(h.bridgeStatus).toHaveBeenCalledTimes(1);
   });
 });

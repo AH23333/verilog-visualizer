@@ -67,8 +67,12 @@ function line(s: ShellStatus | null, failed: boolean): string {
 /** R938：只按当前语言重画（⛔ 再读一次 status—§9.5 每次读都进账）。 */
 function paint(): void {
   if (!host) return;
-  host.textContent = line(lastStatus, lastFailed);
-  host.setAttribute('aria-label', t('运行环境状态'));
+  const text = line(lastStatus, lastFailed);
+  host.textContent = text;
+  // R940：窄档状态栏会把角标压出省略号（280 档英文 sw138/cw128）——文本与可访问名都留全句，
+  // ⛔ 让读屏只听到「Runtime status」却听不到它到底在报什么。
+  host.setAttribute('title', text);
+  host.setAttribute('aria-label', text);
 }
 
 async function refresh(): Promise<void> {
