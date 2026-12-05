@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R980] 位宽方案弹窗对比度：选中钮白字 4.46、结果行 4.18、端口说明 3.19
+
+- axe（`modal-harness-en.html?which=buswidth&err=1`，320×360）：选中位宽/组宽钮白字压 `--accent #6366f1` 仅 **4.46:1**；“结果：4 组 × 2 位…”用 `--text-muted` 压 `--surface-hover` 仅 **4.18:1**；端口括号再叠 `opacity:.8` 掉到 **3.19:1**，11–12px 正文全部低于 AA 4.5。
+- 根因：`--accent` 同时当焦点框和填充底色——焦点色可按主题变亮，白字对比没有保证；结果说明又用最弱的 muted 色再叠透明度。
+- 修法：`index.css` 拆出 `--button-bg: var(--vscode-button-background, #4f46e5)` 与 `--button-fg: var(--vscode-button-foreground, #fff)`（默认深靛白字 6.3:1）；位宽弹窗选中钮、应用钮改用按钮令牌；结果行改用 `--text-secondary`，端口说明去掉 `opacity:.8`。
+- 真窗回读：320/280/800 三档 axe **0 违规**；选中钮与 Apply 变深靛、白字清晰；结果行仍次级灰，端口括号与正文同色。
+- 新增 `tests/unit/busWidthContrastR980.test.ts`（2 测）；位宽相关 7 册 10 测全绿；`tsc --noEmit` 0。
+
 ## [R979] 表达式生成弹窗 320×360 上下各裁 72px，主按钮掉出视口
 
 - 真窗 `modal-harness-en.html?which=exprgen`（已补 `/src/index.css`，否则 Tailwind 布局类在夹具里全是死类）：320×360 面板高 **504px**、y **-72**、底 432，标题与表达式输入被裁在视口上方；280×360 高 **581px**、y **-110.5**、底 470.5。取消/生成在 y387–415（320）与 y425–453（280），首屏完全不可见，面板也无内滚。

@@ -52,6 +52,10 @@ html, body, #root {
   /* Accent — VS Code 焦点/按钮色 */
   --accent: var(--vscode-focusBorder, #6366f1);
   --accent-hover: var(--vscode-button-hoverBackground, var(--vscode-focusBorder, #818cf8));
+  /* R980：填充按钮与焦点色分家——focusBorder 可亮到白字只有 4.46:1；
+     按钮改用 VS Code 按钮底（default dark #4f46e5 兜底，白字 6.3:1）。 */
+  --button-bg: var(--vscode-button-background, #4f46e5);
+  --button-fg: var(--vscode-button-foreground, #fff);
   --accent-muted: color-mix(in srgb, var(--accent) 12%, transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 25%, transparent);
   /* Semantic */

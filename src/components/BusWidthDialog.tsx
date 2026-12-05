@@ -22,8 +22,8 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
   const n = Math.floor(total / Math.max(1, groupWidth));
   const btn = (active: boolean): CSSProperties => ({
     padding: '5px 10px', fontSize: 'var(--fs-sm)', cursor: 'pointer', borderRadius: 4,
-    background: active ? 'var(--accent)' : 'var(--surface)',
-    color: active ? 'var(--vscode-button-foreground, #fff)' : 'var(--text)',
+    background: active ? 'var(--button-bg)' : 'var(--surface)',
+    color: active ? 'var(--button-fg)' : 'var(--text)',
     border: '1px solid var(--border-subtle)',
   });
   return (
@@ -58,10 +58,10 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
           ))}
         </div>
 
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginBottom: 14,
+        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 14,
           background: 'var(--surface-hover)', borderRadius: 6, padding: '6px 10px' }}>
           {t('结果：{n} 组 × {gw} 位 = {total} 位', { n, gw: groupWidth, total: n * groupWidth })}
-          <span style={{ opacity: .8 }}>{t('（端口 {ports}）', { ports: mode === t('分线器') ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out` })}</span>
+          <span>{t('（端口 {ports}）', { ports: mode === t('分线器') ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out` })}</span>
         </div>
         </div>
 
@@ -70,7 +70,7 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
           <button type="button" onClick={onClose} data-vv-cancel style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',
             background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 4 }}>{t('取消')}</button>
           <button type="button" onClick={onApply} data-vv-ok style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',
-            background: 'var(--accent)', color: 'var(--vscode-button-foreground, #fff)', border: 'none', borderRadius: 4 }}>{t('应用')}</button>
+            background: 'var(--button-bg)', color: 'var(--button-fg)', border: 'none', borderRadius: 4 }}>{t('应用')}</button>
         </div>
       </div>
     </div>
