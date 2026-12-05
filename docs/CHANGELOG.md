@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R901] 内部电路长实例名把关闭钮挤出面板
+- 真窗（`.tmpbuild/expand-harness.html`，长实例名 100 字符，280/320/460/800）：抬头标题的 min-content 被长名撑到 685px，抬头没有 `minWidth:0`/断行；关闭钮被压成 20×24，且 800 档 `x779` 已越出面板右缘 `720`——关闭钮整颗不可见，280/320/460 同样在面板外。
+- `src/components/SandboxExpandModal.tsx`：抬头补 `gap:6/minWidth:0`；`expand-title` 补 `flex:'1 1 auto'/minWidth:0/overflowWrap:anywhere`，长名在标题内逐段断行；关闭钮补 `flex:'none'/boxSizing:'border-box'` 锁 24×24。
+- 真窗回读：280/320/460/800 关闭钮均 24×24 且回到面板内（800 `x682 < 720`）；标题宽 166/198/310/582，长名断行可读；面包屑、缩放钮与底部操作不动。
+- 新增 `tests/unit/expandHeaderNarrowR901.test.ts`（2 测），连同 R734/R857/R667dw 四册 14 测全绿；定向 `tsc --noEmit` 0。
+
 ## [R900] DFF 端口框两条全局复选框 label 只有 19px 高
 - 真窗（`.tmpbuild/modal-harness.html?which=dff&err=1` 280/320/460/800）：八颗极性复选 label 有 `minHeight:24`（R795 在案），但「使能也管住同步复位」与「不要 D 端口（纯置位／复位锁存）」两条全局 label 只有 124×19 / 194×19；原生 input 13×13，label 是唯一点击面，高度低于 24px 地板。
 - `src/components/DffPortsModal.tsx`：两条全局 label 补 `minHeight:24`；文案、title、aria-disabled 逻辑不动。

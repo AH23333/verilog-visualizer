@@ -288,9 +288,11 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
       <div ref={panelRef} tabIndex={-1} style={{ width: '80%', height: '78%', display: 'flex', flexDirection: 'column',
         background: 'var(--menu-bg)', border: '1px solid var(--border)', borderRadius: 10,
         boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        {/* R901：长实例名把标题的 min-content 撑到 685px，抬头没有 minWidth/断行，关闭钮被挤到 20×24
+            且整颗跑到面板外（800 档 x779 > 面板右 720）。标题可收缩任意断行，关闭钮锁 24×24 留位。 */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, minWidth: 0,
           padding: '9px 14px', borderBottom: '1px solid var(--border)' }}>
-          <span data-testid="expand-title" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text)', fontWeight: 600, display: 'flex',
+          <span data-testid="expand-title" style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontSize: 'var(--fs-sm)', color: 'var(--text)', fontWeight: 600, display: 'flex',
             alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {t('内部电路：')}
             {stack.map((s, i) => (
@@ -317,7 +319,7 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
             )}
           </span>
           <button type="button" onClick={onClose} data-testid="expand-close" aria-label={t('关闭')} title={t('关闭')}
-            style={{ width: 24, height: 24, border: '1px solid var(--border)', borderRadius: 4,
+            style={{ flex: 'none', width: 24, height: 24, boxSizing: 'border-box', border: '1px solid var(--border)', borderRadius: 4,
               background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
         <div style={{ flex: 1, minHeight: 0, padding: 8, position: 'relative' }}>
