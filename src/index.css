@@ -803,4 +803,12 @@ textarea:focus-visible,
 @media (max-width: 360px) {
   .home-link-exit { padding-left: 7px !important; padding-right: 7px !important; }
   .home-link-exit .home-link-text { display: none; }
+  /* R941：只剩「‹」时角标本体 20×26px，低于 24×24 目标；用空伪元素把命中区向外扩 4px，
+     布局宽高与工具条净空一颗不动（pseudo 的点击会算在父链接上）。 */
+  .home-link-exit::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 8px;
+  }
 }

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R941] 280/320 档首页角标点击目标低于 24px
+- 真窗（`index.html?src=top.v`，英文界面，320/280）：`.home-link-text` 在 ≤360 档隐藏后，`[data-testid="home-link-exit"]` 本体只剩 19.95×26px；全页扫描中它是画布唯一低于 24×24 的交互目标（WCAG 2.5.8）。
+- `src/index.css`：≤360 媒体块给 `.home-link-exit::after` 挂 `content:''; position:absolute; inset:-4px;` 的空伪元素，把命中区外扩、不加背景；伪元素点击算在父链接上，本体宽高、工具条净空与鼠标横滚都不动。
+- 真窗回读（320/280）：本体仍 19.95×26，伪元素盒 25.95×32；`elementFromPoint` 扫描链接命中区 x6.5–32.5、y6.5–38.5（26×32），工具条仍从 x44 起，间隙 11.5px，无重叠。
+- 修复前后 280 截图 SHA256 完全一致，确认纯命中区扩边、零视觉变化。
+- 新增 `tests/unit/homeLinkTargetR941.test.ts`（1 测）；同跑 `ideShell` 146 测全绿；`tsc --noEmit` 0。
+
 ## [R940] 280 档英文运行环境角标被截断且无全名
 - 真窗（`app.html`，英文界面）：800/320 档角标宽 137.7px、`scrollWidth==clientWidth 138`，完整；280 档角标宽 128.5px、`sw138/cw128`，右缘贴 280，文本压成「Desktop · AI backend…」，`title` 为 null，`aria-label` 只有泛名「Runtime status」——截断后视觉与读屏都拿不到完整状态。
 - `src/lib/host/statusDock.ts`：`paint()` 把 `line(lastStatus, lastFailed)` 得到的状态句同时写 `textContent`、`title`、`aria-label`（不再用泛名覆盖），窄档悬停和读屏都拿全名。
