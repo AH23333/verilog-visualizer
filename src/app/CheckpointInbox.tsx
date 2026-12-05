@@ -53,6 +53,9 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
   const rowsRef = useRef<HTMLDivElement | null>(null);
   const [below, setBelow] = useState(0);
   const [rowsMax, setRowsMax] = useState<number | null>(null);
+  // R866：320×480 档，册顶 78.8＋头 310＋地板行 90＝478.8，坞底 458——行盒已守地板，
+  // 整册仍从坞底漏出 20.8px。这里把整册卡在「册顶到坞底」的可用高内，超出部分交给册自己滚。
+  const [viewMax, setViewMax] = useState<number | null>(null);
   const rows = list ?? [];
   const measureFold = useCallback(() => {
     const el = rowsRef.current;
@@ -86,6 +89,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
     const hostRect = host.getBoundingClientRect();
     const available = checkpointAvailableHeight(host.clientHeight, hostRect.bottom, root.getBoundingClientRect().top);
     if (available === null) return;
+    setViewMax((prev) => (prev === available ? prev : available));
     const next = fitCheckpointRows(available, chrome, Number.isFinite(varMax) ? varMax : null);
     if (next !== null) setRowsMax((prev) => (prev === next ? prev : next));
   }, [scrollHost]);
@@ -130,7 +134,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
       data-vv-cp-inbox=""
       role="region"
       aria-labelledby={titleId}
-      style={cardStyle}
+      style={viewMax === null ? cardStyle : { ...cardStyle, maxHeight: viewMax, overflowY: 'auto' as const }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
         <span className="codicon codicon-history" aria-hidden="true" style={{ flex: 'none', color: 'var(--accent)' }} />

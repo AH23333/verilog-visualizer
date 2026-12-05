@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R866] 检查点整册卡进坞内可用高，320×480 末 20.8px 不再漏底
+- `src/app/CheckpointInbox.tsx`：R864 只收了名册行盒，整册仍可能高于「册顶到坞底」。320×480、20 颗实测：册顶 78.8＋头 310＋地板行 90＝478.8，坞底 458，末 20.8px 连同「下面还有…」仍被 `.ide-ai-dock{overflow:hidden}` 裁掉；行盒守 90 地板时无法再靠收行解决。
+- 新增 `viewMax`：`measureFit` 把 `checkpointAvailableHeight` 的可用高记进整册 `maxHeight`，超出部分由册自身 `overflowY:auto` 滚；量不到仍不设帽。行盒仍按 R864 的可用高收，地板不动。
+- 真窗回读（20 颗）：320×480 册 `y121.8 h328.3 b450`、坞底 458，末段可滚；320×720 册 `y275.8 h422.3 b698`、行盒 119、坞底 698；280×720 同 `b698`；1120×800 册 `b768.5`、坞底 778；console error 0。
+- 新增 `tests/unit/checkpointShortViewR866.test.ts`（3 测）；定向 10 册 48 测、`tsc --noEmit` 0。
+
 ## [R865] 检查点名册兜底帽补单位，独立挂载不再无帽
 - `src/app/CheckpointInbox.tsx`：名册盒 `maxHeight` 的兜底写成 `var(--ai-inbox-rows-max, 440)`——`440` 无单位，不是合法 CSS 长度；变量缺席时整条 `max-height` 失效（组件独立挂载 harness 20 行实测名册 `h2417`、`scrollHeight 2417`，完全没有内滚）。
 - 改成 `var(--ai-inbox-rows-max, 440px)`；真实 `AIPanel` 注入 `--ai-inbox-rows-max: 440px` 时数值一字不动。
