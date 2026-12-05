@@ -27,12 +27,15 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
     border: '1px solid var(--border-subtle)',
   });
   return (
+    // R968：320×360 短视口下内容高 384，原居中盒上下各溢 12px；给面板挂视口帽，
+    // 超出部分在对话框内滚，标题与取消/应用始终可达。
     <div data-bus-width-dialog onMouseDown={(e) => e.stopPropagation()}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 2200,
         display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('{mode}位宽方案', { mode: t(mode) })}
         style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxSizing: 'border-box',
-        padding: 18, minWidth: 'min(340px, calc(100vw - 16px))', maxWidth: 'calc(100vw - 16px)', boxShadow: '0 12px 32px var(--vscode-widget-shadow, rgba(0,0,0,.32))' }}>
+        padding: 18, minWidth: 'min(340px, calc(100vw - 16px))', maxWidth: 'calc(100vw - 16px)', boxShadow: '0 12px 32px var(--vscode-widget-shadow, rgba(0,0,0,.32))',
+        maxHeight: 'calc(100vh - 16px)', overflowY: 'auto' }}>
         <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>
           {t('{mode}位宽方案', { mode: t(mode) })}
         </div>

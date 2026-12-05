@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R968] 位宽方案弹窗在 320×360 短视口上下越界
+- 真窗 `modal-harness-en.html?which=buswidth&err=1`：320×360 与 280×360 下面板高 **384px**、y=-12、底 372，顶部标题被裁 12px、底部按钮越出视口 12px；页面本身 `scrollHeight` 360，用户无法靠整页滚动救回。
+- 根因：`BusWidthDialog.tsx` 的居中面板只给了 `maxWidth`，没有高度帽；短视口下内容自然高 384px，`alignItems:center` 把面板上下各挤出 12px。
+- 修法：面板加 `maxHeight: calc(100vh - 16px)` 与 `overflowY:auto`，超出内容在对话框内滚；遮罩居中、宽度上限、按钮与焦点逻辑不动。
+- 真窗回读：320×360 / 280×360 面板均 **y=8、高 344、底 352**，`documentElement.scrollHeight == innerHeight == 360`；标题与选项在首屏，取消/应用可内滚到达。
+- 新增 `tests/unit/busWidthShortViewportR968.test.ts`（2 测）；位宽方案相关 5 册 6 测全绿；`tsc --noEmit` 0。
+
 ## [R967] 状态栏读数钮被 22px 条高裁掉底缘
 - 真窗 `app.html` 英文 800/320/280：状态栏条高 **22px**（y698–720），可点读数钮（问题计数/通知铃）实高 **24px**、y697.5–721.5；上缘溢 0.5px、底缘溢 1.5px，底缘被视口裁掉，可见命中带只剩 22px。
 - 根因：R797 的全局 `button { min-height: 24px }` 把状态栏钮撑到 24px，而 `.ide-shell` 行轨与 `.ide-status-item` 仍按 22px 布局；`.ide-statusbar` 的 `border-top` 又占走 1px 内容高，按钮始终装不进条内。
