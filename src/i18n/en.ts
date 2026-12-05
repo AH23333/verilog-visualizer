@@ -1819,6 +1819,7 @@ export const EN: Record<string, string> = {
 
   // ===== 批次 C1：全局搜索（侧栏搜索视图＋search.focus／view.search 命令） =====
   '搜索': 'Search',
+  '窗口太窄，侧栏放不下；请把窗口拉宽后再打开。': 'The window is too narrow for the sidebar. Widen the window and try again.',
   '切换搜索视图': 'Toggle Search View',
   '在文件中查找': 'Find in Files',
   '清空搜索': 'Clear Search',

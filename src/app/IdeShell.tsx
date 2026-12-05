@@ -1759,14 +1759,27 @@ export default function IdeShell() {
   const searchPatch = (patch: Partial<SearchSession>) => setSearchSession((p) => ({ ...p, ...patch }));
   // 聚焦信号：search.focus 每按一次 +1（已在搜索面时再按也把光标拉回输入框——SearchView 认这颗）。
   const [searchFocusTick, setSearchFocusTick] = useState(0);
-  const openSearchView = () => { setSideView('search'); setSideOpen(true); setSearchFocusTick((v) => v + 1); };
+  // R895：窄到连 170px 下界都放不下时（sideFit.starved）侧栏不挂载，活动栏五颗却仍可点——
+  // 旧形点下去零反馈（320/360 真窗：sidebar 仍 false、无 toast、aria-expanded 仍 false）。
+  // 统一在开侧栏的三个入口先报到，别让用户以为按钮坏了。
+  const notifySideStarved = (): boolean => {
+    if (!sideFit.starved) return false;
+    showNotice(t('窗口太窄，侧栏放不下；请把窗口拉宽后再打开。'), { severity: 'warn' });
+    return true;
+  };
+  const openSearchView = () => {
+    if (notifySideStarved()) return;
+    setSideView('search'); setSideOpen(true); setSearchFocusTick((v) => v + 1);
+  };
   // R455：活动栏多视图共用形（同 toggleSearchView 律：点已活动的同一颗＝收起侧栏＝VS Code 形）。
   const toggleSideView = (v: SideViewKind) => {
+    if (notifySideStarved()) return;
     if (sideOpen && sideView === v) { setSideOpen(false); return; }
     setSideView(v);
     setSideOpen(true);
   };
   const toggleSearchView = () => {
+    if (notifySideStarved()) return;
     if (sideOpen && sideView === 'search') { setSideOpen(false); return; }   // 点同一颗收起侧栏＝VS Code 形
     setSideView('search');
     setSideOpen(true);
@@ -3479,7 +3492,7 @@ export default function IdeShell() {
             title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideVisible && sideView === 'explorer'}
             aria-controls={sideVisible && sideView === 'explorer' ? 'vv-sidebar' : undefined}
             aria-current={sideVisible && sideView === 'explorer' ? 'true' : undefined}
-            onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" aria-hidden="true" /></button>
+            onClick={() => toggleSideView('explorer')}><span className="codicon codicon-files" aria-hidden="true" /></button>
           {/* 批次 C1：搜索视图真按钮（VS Code 同位同形）——点同一颗收起侧栏；search.focus〔Ctrl+Shift+F〕走 openSearchView（开＋聚焦）。 */}
           <button type="button" className={'ide-ab-btn' + (sideVisible && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
             title={t('搜索')} aria-label={t('搜索')} aria-expanded={sideVisible && sideView === 'search'}

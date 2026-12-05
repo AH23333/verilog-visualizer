@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R895] 窄到 170px 侧栏下界都放不下时，活动栏五颗视图钮点击零反馈
+- 真窗（`app.html` 320/360，点活动栏「搜索」）：`fitSideColumn` 已判 `starved`、侧栏不挂载，但按钮仍可点——点后 `sidebar` 仍 false、`[data-vv-notice]` 0 条、`aria-expanded=false`、`aria-disabled=null`，用户分不清「窗口放不下」还是「按钮坏了」；460 档同一颗正常开栏。
+- `src/app/IdeShell.tsx`：新增 `notifySideStarved()`，`sideFit.starved` 时以 `warn` 抛「窗口太窄，侧栏放不下；请把窗口拉宽后再打开。」并返回 true；`openSearchView`（含 `search.focus`／Ctrl+Shift+F）、`toggleSideView`、`toggleSearchView` 三个开侧栏入口统一先判；资源管理器钮并回 `toggleSideView('explorer')`，五颗视图钮共用一套守卫。
+- `src/i18n/en.ts`：补该串英文词条，非中文界面不再落回原文。
+- 真窗回读：320 档资源管理器／搜索／编译源码／沙盒文档／大纲五颗逐颗点（各开新页）均只出 1 条 toast、`sidebar` 仍 false、`aria-expanded` 仍 false；360 档同形；Ctrl+Shift+F 在 320 档出同条 toast，460 档正常开栏且焦点落搜索输入框、无 toast。
+- 新增 `tests/unit/sideStarvedFeedbackR895.test.ts`（4 测）；定向 `sideStarvedR892` 3 测，共 7 测、`tsc --noEmit` 0。
+
 ## [R894] AI 坞开着时 280/320 档首页只剩 30px 内容宽并横向溢出
 - 真窗（`app.html` 280/320/360/400/460，点「AI 助手」开坞）：280 档首页壳只剩 `w100`、320 档 `w102`，左右各 36px 垫把正文压到 28/30px；`h1` 的 `Verilog` 单字最小宽 105 顶穿，首页 `scrollWidth 141`、`h1 scrollWidth 105/cw 28`，整页被拉成 1004/926px 高。
 - `src/app/ide.css`：`.vv-welcome` 加 `container-type: inline-size; container-name: vv-welcome`；壳宽 ≤260px 时首页左右垫 36→12px；≤140px 时 h1 26→16px 并允许长词断行。360 档以上 h1 仍是 26px，宽窗逐字不变。
