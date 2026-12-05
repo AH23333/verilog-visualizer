@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R925] 内部电路弹窗页脚在窄屏挤没还原摘要、自动整理右溢
+- 真窗（`expand-harness.html`，长实例名 76 字）：800 档页脚摘要 span 只有 330px、`scrollWidth 379`，省略号吞掉「与编译模式钻取同一管线」后半段且无 `title`；320/280 档页脚三块挤成一行，摘要被压到 **0 宽**（`scrollWidth 379 / clientWidth 0`），整句「完整还原 · 绑定门定义渲染…」消失，右侧「自动整理布局」复选框右缘到 328.3、超出 320 视口和 288 弹窗右界，页脚 `scrollWidth 296 > clientWidth 256`。
+- `src/components/SandboxExpandModal.tsx`：页脚 `display:flex` 补 `flexWrap:'wrap'`；把 skipped/skippedDevs/还原来源/钻取层拼成 `footerNote` 一份，摘要 span 改用 `footerNote` 并挂 `title={footerNote}`，同时补 `flex:'1 1 200px'; minWidth:0`，让窄档摘要独占一行、缩放钮与「自动整理布局」依次换行，不再互相压成 0 或右溢。
+- 真窗回读：800 档摘要 329.8px、`scrollWidth 379`、`title` 为完整「完整还原 · 绑定门定义渲染 · 与编译模式钻取同一管线」，页脚 `scrollWidth == clientWidth 640`；320/280 档摘要 228/196px（`scrollWidth 379`、省略号、`title` 完整），页脚 256/224 且 `scrollWidth == clientWidth`，复选框右缘 166、弹窗 288/252，三行页脚高 101，均在框内。
+- 新增 `tests/unit/expandFooterWrapR925.test.ts`（2 测）；expand 相关 9 册 15 测全绿；`tsc --noEmit` 0。
+
 ## [R924] 逐块 diff 审阅卡块头截断后不显示完整代码
 - 真窗（`app.html` + 假宿主 AI 面板发话，push `file_edit`：old/content 各一行 130 字）：1120/800 档审阅卡宽 294，块头 span 278px、`scrollWidth 514`，80 字 `headLine` 被省略号吞掉一半，`span` 无 `title`，悬停读不到被截代码。
 - `src/app/DiffReviewCard.tsx`：块头 span 补 `title={hunk.headLine || t('（空行块）')}`；省略号与单行布局不变。

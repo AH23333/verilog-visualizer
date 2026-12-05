@@ -279,6 +279,15 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
   };
 
   const crumbLabel = (s: StackEntry) => (s.kind === 'inline' ? t('内嵌子电路') : s.name);
+  // R925：页脚三块（还原摘要 / 缩放钮 / 自动整理）在 320/280 挤成一行时，摘要被压到 0 宽、
+  // 复选框右溢到弹窗外；摘要还有 800 档 330/379 的省略无补全。摘要提成变量，既上 title 也供换行。
+  const footerNote = [
+    skipped > 0 ? t('⚠ {count} 条连线无法还原（端口不匹配已跳过） · ', { count: skipped }) : '',
+    skippedDevs > 0 ? t('⚠ {count} 个器件无法识别已跳过 · ', { count: skippedDevs }) : '',
+    skipped === 0 && skippedDevs === 0 ? t('完整还原 · ') : '',
+    source === 'def' ? t('绑定门定义渲染 · 与编译模式钻取同一管线') : t('旧档内嵌快照渲染（定义缺失兜底）'),
+    stack.length > 1 ? t(' · 已钻取子部件') : '',
+  ].join('');
 
   return (
     <div onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
@@ -346,14 +355,10 @@ export default function SandboxExpandModal({ cell, theme, scope = '', initialCir
           )}
         </div>
         <div style={{ padding: '6px 14px', borderTop: '1px solid var(--border)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
           fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
-          <span data-skipped={skipped} data-skipped-devs={skippedDevs} data-full={skipped === 0 && skippedDevs === 0 ? 'true' : 'false'} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {skipped > 0 ? t('⚠ {count} 条连线无法还原（端口不匹配已跳过） · ', { count: skipped }) : ''}
-            {skippedDevs > 0 ? t('⚠ {count} 个器件无法识别已跳过 · ', { count: skippedDevs }) : ''}
-            {skipped === 0 && skippedDevs === 0 ? t('完整还原 · ') : ''}
-            {source === 'def' ? t('绑定门定义渲染 · 与编译模式钻取同一管线') : t('旧档内嵌快照渲染（定义缺失兜底）')}
-            {stack.length > 1 ? t(' · 已钻取子部件') : ''}
+          <span data-skipped={skipped} data-skipped-devs={skippedDevs} data-full={skipped === 0 && skippedDevs === 0 ? 'true' : 'false'} title={footerNote} style={{ flex: '1 1 200px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {footerNote}
           </span>
           {/* 放大查看：按钮 + ctrl/⌘+滚轮（弹窗只读，不禁缩放平移） */}
           <span style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
