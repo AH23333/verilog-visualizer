@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R969] 快照弹窗错误态在短视口关不掉（关闭钮落在面板外）
+- 真窗 `modal-harness-en.html?which=snapshot&err=1`：320×360 面板 y36–324（80vh 帽），内容 `scrollHeight` 356，但 `overflowY` 为 `visible`，关闭钮被排到 y368–392、既在面板外也在视口外；280×360 更差，关闭钮 y404–428，`scrollTop` 始终 0，用户没有滚到它的手段。
+- 根因：`SnapshotDialog.tsx` 面板只给了 `maxHeight:80vh`，没给溢出策略；错误态段落换行把内容撑高后，关闭钮直接溢出面板，遮罩又挡住了整页滚动。
+- 修法：面板加 `overflowY:auto`，超出的内容在弹窗内滚；标题、错误文案、版本行与关闭钮结构不动。
+- 真窗回读：320×360 面板 `scrollTop=88` 后关闭钮 y280–304、280×360 `scrollTop=124` 后同样 y280–304，均在视口内；面板本身仍未越出 360 高。
+- 新增 `tests/unit/snapshotDialogShortViewportR969.test.ts`（2 测）；快照弹窗相关 3 册 5 测全绿；`tsc --noEmit` 0。
+
 ## [R968] 位宽方案弹窗在 320×360 短视口上下越界
 - 真窗 `modal-harness-en.html?which=buswidth&err=1`：320×360 与 280×360 下面板高 **384px**、y=-12、底 372，顶部标题被裁 12px、底部按钮越出视口 12px；页面本身 `scrollHeight` 360，用户无法靠整页滚动救回。
 - 根因：`BusWidthDialog.tsx` 的居中面板只给了 `maxWidth`，没有高度帽；短视口下内容自然高 384px，`alignItems:center` 把面板上下各挤出 12px。
