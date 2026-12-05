@@ -303,7 +303,7 @@ function SandboxSidebar({
                             ))}
                             <button type="button" onClick={() => setInnerCell(c)} title={t('查看内部电路')}
                               aria-label={t('查看内部电路…')}
-                              style={{ fontSize: 'var(--fs-xs)', color: 'var(--accent)', cursor: 'pointer',
+                              style={{ fontSize: 'var(--fs-xs)', color: 'var(--link)', cursor: 'pointer',
                                 background: 'transparent', border: 'none', padding: 0, textAlign: 'left' }}>
                               {t('查看内部电路…')}
                             </button>

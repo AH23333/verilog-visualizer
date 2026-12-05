@@ -221,7 +221,7 @@ function SandboxToolbar({
       <button type="button" onClick={() => setIoOpen((v) => !v)} data-sandbox-io
         aria-pressed={ioOpen}
         title={t('输入 / 输出面板：列出画布上全部输入（可点击切换）与输出（只读）')}
-        style={ioOpen ? { ...sm, borderColor: 'var(--accent)', color: 'var(--accent)' } : sm}>
+        style={ioOpen ? { ...sm, borderColor: 'var(--accent)', color: 'var(--link)' } : sm}>
         <SlidersHorizontal aria-hidden="true" size={13} />{t('输入 / 输出')}
       </button>
     </div>

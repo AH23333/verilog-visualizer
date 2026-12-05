@@ -223,7 +223,7 @@ export default function CanvasToolbar({
         }}
       ><StepForward aria-hidden="true" size={13} /> {t('单步')}</button>
       {simPaused && debugTick > 0 && (
-        <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--accent)', fontWeight: 600, padding: '0 4px' }}>
+        <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--link)', fontWeight: 600, padding: '0 4px' }}>
           tick={debugTick}
         </span>
       )}

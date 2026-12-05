@@ -61,7 +61,7 @@ const moreStyle: CSSProperties = {
   padding: 0,
   border: 0,
   background: 'transparent',
-  color: 'var(--accent)',
+  color: 'var(--link)',
   cursor: 'pointer',
   font: 'inherit',
   textDecoration: 'underline',
