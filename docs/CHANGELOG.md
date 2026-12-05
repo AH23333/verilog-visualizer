@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R863] 画布右键菜单在 280 档不再右侧出屏
+- `src/components/ContextMenu.tsx`：菜单写死 `min-w-[280px]`，且没有视口上限。280 档三处右键实测均为 `x8 w280 r288`（视口 280）——右侧 8px 整条出屏；菜单比「视口 − 两侧 8px 边距」还宽，`placeFloating` 只能把原点夹到 8，宽度仍越界。320/1120 档 `w280` 不受影响。
+- 现把宽度收在视口内：`minWidth:min(280px,calc(100vw - 16px))`、`maxWidth:calc(100vw - 16px)`、`boxSizing:border-box`；标题与菜单行标签加 `minWidth:0` + 省略号，快捷键 `flex:none` 不跟着缩。
+- 真窗（画布右键，左上/左中/中下三点）：280 档 `x8 w264 r272`、`over=0`；320 档 `x10 w280 r290`、`over=0`；1120 档仍 `x10 w280` 与旧形一致、`over=0`；三档 0 console error。
+- 顺带把 `tests/unit/ctxMenuShortcutsR807.test.ts` 的旧钉从 `item.hint || undefined` 更新为现行 `toAriaShortcut(item.hint)`（源码早已用归一函数，旧钉一直红）。
+- 新增 `tests/unit/contextMenuNarrowR863.test.ts`；定向 6 册 23 测全过，`tsc --noEmit` 0。
+
 ## [R862] 沙盒文件级「绑定...」对话框在 400/280 档不再出屏
 - `src/components/SandboxFileBindingDialog.tsx`：面板 `minWidth:520 / maxWidth:680` 且 content-box，400 档实测 `x=-60 w520 r460`，右侧出屏 60px；绑定行里的「已绑定」徽标被挤到 `x398 r463`，已完全在屏外。
 - 现改 `boxSizing:border-box`，`minWidth:min(520px,calc(100vw - 16px))`、`maxWidth:min(680px,calc(100vw - 16px))`；绑定行加 `flexWrap:wrap` 与 `rowGap:4`。

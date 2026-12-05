@@ -197,10 +197,13 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       id={menuId ? `vv-menu-${menuId}` : undefined}
       role="menu"
       aria-label={title ?? t('上下文菜单')}
-      className="animate-scale-in fixed z-[2300] min-w-[280px] py-2 select-none rounded-lg"
+      className="animate-scale-in fixed z-[2300] py-2 select-none rounded-lg"
       style={{
         left: pos.left,
         top: pos.top,
+        minWidth: 'min(280px, calc(100vw - 16px))',
+        maxWidth: 'calc(100vw - 16px)',
+        boxSizing: 'border-box',
         maxHeight: pos.maxHeight,
         overflowY: 'auto',
         overscrollBehavior: 'contain',
@@ -214,7 +217,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       {title && (
         <div
           className="px-3.5 pb-1.5 pt-0.5"
-          style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-xs)', fontWeight: 600 }}
+          style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-xs)', fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         >
           {title}
         </div>
@@ -299,9 +302,9 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
             onFocus={(e) => paintItem(e.currentTarget, item, true)}
             onBlur={(e) => paintItem(e.currentTarget, item, false)}
           >
-            <span>{item.label}</span>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
             {item.hint && (
-              <span style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-xs)' }}>{item.hint}</span>
+              <span style={{ flex: 'none', color: 'var(--text-muted)', fontSize: 'var(--fs-xs)' }}>{item.hint}</span>
             )}
           </button>
         );
