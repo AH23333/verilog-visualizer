@@ -134,4 +134,6 @@ export const SHARED_VOCAB: ReadonlySet<string> = new Set([
   // 条件键（渲染点 t(embedded ? '电路画布工作区' : '电路画布')——字面量收集器只认 t( 紧跟引号的形，
   // 三目里那两颗静态键扫不到；登记后免孤儿红，译文照查）
   '电路画布工作区',
+  // AI 服务后端描述名（R942：SettingsPanel 的 t(r.label)；Aider/Claude Code/opencode 品牌名仍留数据）
+  '罐头演示（mock）',
 ]);

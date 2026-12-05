@@ -655,8 +655,8 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             {st.agent.rows.map((r) => (
               <div key={r.id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
                 <span>
-                  {r.id === 'opencode' ? 'opencode' : r.label}
-                  {r.id === st.agent?.backend ? <span style={{ opacity: 0.75 }}>（{t('当前')}）</span> : null}
+                  {r.id === 'opencode' ? 'opencode' : t(r.label)}
+                  {r.id === st.agent?.backend ? <span style={{ opacity: 0.75, marginLeft: 4 }}>{t('（当前）')}</span> : null}
                 </span>
                 <span style={{ minWidth: 0, overflowWrap: 'anywhere', opacity: 0.8 }}>{r.available ? t('现在就能用') : t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}</span>
               </div>

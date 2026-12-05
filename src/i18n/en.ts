@@ -1118,8 +1118,10 @@ export const EN: Record<string, string> = {
   '授权设置读取失败：本次按默认策略运行（工程里的授权未生效）': 'failed to read the grants file — running on the default policy (project grants NOT in effect)',
   // R200／#117：账本写不进去的那颗数上屏（原因住在 status.audit.lastError，角标只报数——一行小字⛔ 塞得下一句话）。
   // R200／#115：面板抬头与每行前缀改吃宿主真值——那颗"AI 助手"此前恒定，而两壳只能跑 mock 罐头。
-  // ⚠ 后端名（罐头演示（mock）／Aider／Claude Code）住 `shared/agentBackends.json`＝数据，⛔ 进这张表（同一颗名册两处翻＝会漂）。
+  // ⚠ 后端品牌名（Aider／Claude Code／opencode）住 `shared/agentBackends.json`＝数据，⛔ 进这张表（同一颗名册两处翻＝会漂）；
+  // 只有 mock 的描述性名字「罐头演示」在渲染点过 t()，英文表收这一颗（R942）。
   '助手': 'assistant',
+  '罐头演示（mock）': 'Canned demo (mock)',
   '未知 AI 服务': 'unknown AI service',
   '切换 AI 服务': 'switch AI service',
   'AI 服务': 'AI service',
@@ -2138,7 +2140,6 @@ export const EN: Record<string, string> = {
   '输入关键词后回车，在工程里搜。': 'Type a keyword and press Enter to search the project.',
   '窗口打开方式：新窗、本窗、每次问': 'Window open mode: new window, this window, ask each time',
   '当前值里没有匹配「{q}」的设置。': 'No settings match "{q}" in the current values.',
-  '当前': 'Current',
   '快捷键': 'Keyboard Shortcuts',
   '仿真速度': 'Simulation speed',
   '收起 API 配置': 'Collapse API configuration',

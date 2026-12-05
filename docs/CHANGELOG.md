@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R942] 英文设置页 AI 服务行仍露中文，当前标记用全角括号
+- 真窗（`index.html?src=top.v`，英文界面，打开设置，800/320/280）：AI 服务节唯一残留中文为后端描述名「罐头演示（mock）」；当前项行内标记由 JSX 手拼 `（{t('当前')}）`，英文界面显示「Canned demo (mock)（Current）」，括号仍是中文全角形。
+- `src/canvas/SettingsPanel.tsx`：后端描述名改 `t(r.label)`（Aider／Claude Code／opencode 等品牌名查表回原文，数据名册不动）；当前标记改整颗 `t('（当前）')`，加 `marginLeft:4` 供英文括号前留白。
+- `src/i18n/en.ts`：补 `'罐头演示（mock）': 'Canned demo (mock)'`；删已无使用点的孤儿键 `'当前': 'Current'`。
+- `src/i18n/index.ts`：`SHARED_VOCAB` 登记 `'罐头演示（mock）'`（`t(r.label)` 属动态键，字面量闸扫不到）。
+- `tests/unit/settingsBackendOnceR667ap.test.ts`：旧断言钉 `r.label`／`t('当前')`，改为钉 `t(r.label)`／`t('（当前）')`。
+- 真窗回读：800/320/280 行文本为「Canned demo (mock) (current)」「Aider」「Claude Code」「opencode」，设置面板可见文本叶 CJK 计数 0；面板几何仍 640/304/264px 宽，无新增溢出。
+- 新增 `tests/unit/settingsBackendLabelR942.test.ts`（2 测）；i18n 完备性／孤儿／设置相关 6 册 40 测全绿；`tsc --noEmit` 0。
+
 ## [R941] 280/320 档首页角标点击目标低于 24px
 - 真窗（`index.html?src=top.v`，英文界面，320/280）：`.home-link-text` 在 ≤360 档隐藏后，`[data-testid="home-link-exit"]` 本体只剩 19.95×26px；全页扫描中它是画布唯一低于 24×24 的交互目标（WCAG 2.5.8）。
 - `src/index.css`：≤360 媒体块给 `.home-link-exit::after` 挂 `content:''; position:absolute; inset:-4px;` 的空伪元素，把命中区外扩、不加背景；伪元素点击算在父链接上，本体宽高、工具条净空与鼠标横滚都不动。
