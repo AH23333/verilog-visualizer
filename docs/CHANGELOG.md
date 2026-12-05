@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R951] 英文快捷键类别列 Project 仍是小写
+- 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts）：800 档 Category 列取值为 `project / View / Search / Terminal / Window / Circuit / Preferences / Help / Editor`，只有工程一行小写；同一词条也是命令面板的工程分组名。
+- 桌面与扩展两壳的英文表 `src/i18n/en.ts`、`extension/src/i18n.en.ts` 同批把 `'工程'` 从 `project` 改为 `Project`，满足 i18n「两壳同译」闸。
+- 真窗回读：800 档快捷键表类别集合变为 `Project / View / Search / Terminal / Window / Circuit / Preferences / Help / Editor`，无小写 `project`；设置分类与既有标签不受影响。
+- 新增 `tests/unit/settingsProjectLabelR951.test.ts`（1 测，两壳同钉）；i18n 完备性/两壳同译/键位页相关 4 册 37 测全绿；`tsc --noEmit` 0。
+
 ## [R950] 英文设置分类里只有助手是小写
 - 真窗（`app.html`，英文界面，Manage▸Settings）：800/280 档分类栏与壳 TOC 均显示「assistant」，而同列是「Compile」「Sandbox」「Bind」「Window」「Editor」「Other」，唯一小写项；同一词条还供画布助手钮 `title` 与聊天面板说话人标签。
 - `src/i18n/en.ts` 把 `'助手'` 的英文从 `assistant` 改为 `Assistant`（仅大小写，中文键不动）。

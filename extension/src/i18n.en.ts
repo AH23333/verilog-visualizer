@@ -299,7 +299,7 @@ export const EN: Record<string, string> = {
   '把 user.<name> 摘掉：工程级＝删 .vv/tools/<name>/ 整目录（.vv/tools 空目录保留，§8.3）＋摘名册行；会话级＝摘内存行。卸载后 user.listTools 无此行、user.runTool 报 NOT_REGISTERED。每发一张 HITL 卡（契约 requiresApproval——审批拒＝盘与册都原样）。未装＝NOT_REGISTERED（幂等拒，hint 指 user.listTools）。': 'Removes user.<name>: project level = deletes the whole .vv/tools/<name>/ directory (the empty .vv/tools directory is kept, §8.3) and drops the roster row; session scope = drops the in-memory row. Afterwards user.listTools lacks the row and user.runTool reports NOT_REGISTERED. Every call shows an HITL card (contract requiresApproval — a denied approval leaves both disk and roster untouched). Not installed = NOT_REGISTERED (idempotent refusal, hint points at user.listTools).',
   '目标版本号（必须在 versions 表内）': 'Target version (must be in the versions list)',
   // 2026-11-06 #13 P3-c：清单页树视图副标（来源标）
-  '工程': 'project',
+  '工程': 'Project',
   '会话': 'session',
   // 2026-11-06 #13 P3-d（C1/E1）：user.* 审批卡事实句＋「查看脚本全文」钮（renderApprovalFacts 经 t()——两字典同键）
   '装自建工具 {name}@{version}（脚本 {bytes} 字节/{lines} 行，sha256 头 {sha}；声明入参：{inputs}；selfTest 形状键：{keys}）——「查看脚本全文」那颗钮给的就是要跑的原文': 'Install self-built tool {name}@{version} (script {bytes} bytes / {lines} lines, sha256 head {sha}; declared inputs: {inputs}; selfTest shape keys: {keys}) — the "View full script" button shows the exact text that will run',
