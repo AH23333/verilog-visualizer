@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1002] 快照弹窗有版本行时 280/320×360 首屏看不到清单
+
+- 真窗（`modal-harness-en.html?which=snaprows`，20 条版本）：280/320×360 正文只有 210px 高，抬头下方那句四五行说明先占 **145/193px**，清单从 y265/y313 才开始——320 档只露 2px，280 档整块在正文视口外；清单自身又套 `overflow:auto` 80px 第二层滚动，20 行内容 2340/2900px，脚注 y355/y403 直接压在首行（行底 382/458）上。
+- 修法：说明移到清单之后（`data-snap-intro`），版本清单是主内容先出现；`data-snap-rows` 去掉 `overflow:auto` 与 `minHeight:80`，改 `flex:'none'`，只留正文一个滚动容器；文档名单独一行 `data-snap-doc`（`flex:none`、单行省略、`title` 全名），错误态不挂该行，让错误文案保持首位。
+- 真窗回读：320×360 清单从 y126 开始，首行 117px、底 243，退回钮 **y212–236** 完整可见且 `elementFromPoint` 命中；280×360 首行 145px、底 271，退回钮 **y240–264** 完整可见并命中；正文 `scrollHeight 2603/3211 > clientHeight 210` 单层滚动，清单 `overflow:visible`，脚注回到清单之后不再压行。800×720 首行 37px 完整，正文 498px 高、`scrollHeight 883` 单层滚动。
+- 错误态：`data-snap-doc` 不渲染，错误从 y104 起，320/280 档可见到 y267，关闭钮仍固定 **y279–303**。
+- axe：800/320/280 × 有行/错误六组 **0 违规**。
+- 同步 `tests/unit/snapshotLongNameR913.test.ts`：长档名由「任意断行」改为「单行省略 + title 全名」，仍钉住不撑宽面板。
+- 新增 `tests/unit/snapshotRowsFirstScreenR1002.test.ts`（3 测）；快照 23 册 62 测全绿；`tsc --noEmit` 0。
+
 ## [R1001] 存储器端口弹窗 280×360 连第一条读口都看不见
 
 - 真窗（`modal-harness-en.html?which=memports`）：280×360 页脚说明折 3 行占 115px，端口清单只剩 **35px**；清单内「读口（1）」标题先占 32px，rd0 行从 y212 才开始，时钟下拉 **y216–240** 全在清单底 215 之外，`elementFromPoint` 命中外层 DIV；删除钮在 y342，首屏只看到一块空白。

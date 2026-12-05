@@ -52,11 +52,8 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         }}>
         <div data-snap-body="" role="region" aria-label={t('版本清单')} tabIndex={0} style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600 }}>{t('上一版（写前快照）')}</h2>
+        {!err && <code data-snap-doc="" title={docName} style={{ display: 'block', flex: 'none', margin: '2px 0 2px', fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{docName}</code>}
         {err && <p className="d" data-snap-error role="alert" style={{ color: 'var(--danger)', overflowWrap: 'anywhere' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}
-        <p className="d" style={{ margin: '6px 0 10px' }}>
-          {t('退回＝把那一版的正文原样写回这份文档。这一步自己也会留版，退错了还能再退回来。')}
-          <code style={{ marginLeft: 6, overflowWrap: 'anywhere' }}>{docName}</code>
-        </p>
 
         {loading && !data && !err && <p className="d" data-snap-loading role="status" aria-live="polite">{t('正在问宿主这一档留过哪几版…')}</p>}
 
@@ -68,7 +65,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         )}
 
         {shown > 0 && (
-          <div data-snap-rows="" style={{ flex: 1, overflow: 'auto', minHeight: 80 }}>
+          <div data-snap-rows="" style={{ flex: 'none' }}>
             {rows.map((v) => (
               <div key={v.seq} data-snap-row={String(v.seq)}
                 style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, rowGap: 4, padding: '6px 4px', borderBottom: '1px solid var(--border)' }}>
@@ -91,8 +88,14 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
           </div>
         )}
 
+        {/* R1002：说明移到清单之后——280/320×360 一句四五行说明就把版本清单顶出首屏；
+            清单是主内容，先给行，再给「退回也会留版」的解释。 */}
+        <p data-snap-intro="" className="d" style={{ margin: '6px 0 10px', flex: 'none' }}>
+          {t('退回＝把那一版的正文原样写回这份文档。这一步自己也会留版，退错了还能再退回来。')}
+        </p>
+
         {data && (
-          <p className="d" data-snap-foot style={{ marginTop: 10 }}>
+          <p className="d" data-snap-foot style={{ marginTop: 10, flex: 'none' }}>
             {data.total > shown && <span>{t('共 {total} 版，这里列出 {shown} 版。', { total: data.total, shown })}</span>}
             {data.truncated && <span> {t('工程里的版本比这更多——这次只读出前 {n} 版（达到读取上限）。', { n: shown })}</span>}
             {data.unreadableRows > 0 && <span data-snap-unreadable> {t('索引里有 {n} 行读不懂，没列进来。', { n: data.unreadableRows })}</span>}
