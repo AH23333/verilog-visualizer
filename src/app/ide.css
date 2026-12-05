@@ -1252,6 +1252,10 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
    焦点环＝roving tabindex 的唯一停靠点（命中帽 200 时侧栏 Tab 停靠点从 200+ 收敛到 1）。
    R906：listbox/option 撤成 group/button（折叠钮与替换钮是原生 button，套 option 非法）。 */
 .ide-search-hit[aria-current="true"] { background: var(--ide-list-active); }
+/* R993：当前命中行整行压 --ide-list-active（#04395e），行号仍 --ide-chrome-muted（#9d9d9d）
+   ＝4.42:1；行号与截断省略号跟行文字一起升到 --ide-chrome-fg（#ccc，≈9.9:1）。 */
+.ide-search-hit[aria-current="true"] .ide-search-lineno,
+.ide-search-hit[aria-current="true"] .ide-search-cut { color: var(--ide-chrome-fg); }
 .ide-search-hit:focus { outline: 1px solid var(--ide-accent); outline-offset: -1px; }
 .ide-search-lineno { flex: none; color: var(--ide-chrome-muted); min-width: 2.5em; text-align: right; }
 .ide-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

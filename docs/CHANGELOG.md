@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R993] 搜索当前命中行行号 4.42
+
+- 真窗（app + fake host，`top.v` 搜 `module` 后点第一条命中）：当前行 `aria-current=true` 整行底 `--ide-list-active #04395e`，行号仍 `--ide-chrome-muted #9d9d9d`，实测 **4.42:1**；12px 等宽行号低于 AA 4.5。
+- 修法：只给当前行的行号与截断省略号加高亮继承——`--ide-chrome-fg #ccc` 压 `#04395e` 约 **9.9:1**；非当前行仍保持 `--ide-chrome-muted`（压侧栏底约 6.1），不动整行文字、`mark` 与折叠结构。
+- 真窗回读：当前行行号从 `rgb(157,157,157)` 变 `rgb(204,204,204)`，行底仍 `rgb(4,57,94)`；第二行未选中，行号仍 `rgb(157,157,157)`。
+- axe：搜索侧栏当前命中态 **0 违规**。
+- 新增 `tests/unit/searchCurrentLineR993.test.ts`（2 测）；搜索相关 28 册 79 测全绿；`tsc --noEmit` 0。
+
 ## [R992] 权限/模型下拉选中行说明 4.42
 
 - 真窗（app + fake host，opencode 后端）：AI composer 的权限下拉选中行底色 `--ide-list-active #04395e`，选项说明仍用 `--ide-chrome-muted #9d9d9d`，实测 **4.42:1**；10.5px 说明低于 AA 4.5。普通行压菜单底为 6.12，问题只出在选中/悬停行。
