@@ -1313,6 +1313,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .ide-kb-table tbody tr:hover { background: var(--ide-list-hover); }
 .ide-kb-col-title { min-width: 12em; }
 .ide-kb-col-keys { white-space: nowrap; }
+/* R949：长键位在窄档按「+」分段换行（<wbr>），宽档把换行机会关掉——否则 800 档也会折成两行。 */
+.ide-kb-col-keys kbd wbr { display: none; }
 .ide-kb-col-keys kbd {
   background: var(--ide-list-active); border: 1px solid var(--ide-border); border-bottom-width: 2px;
   border-radius: 3px; padding: 1px 5px; font-family: inherit; font-size: 11px;
@@ -1399,6 +1401,7 @@ tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px
   .ide-kb-col-when, .ide-kb-col-cat { display: none; }
   .ide-kb-table .ide-kb-col-title { min-width: 8em; overflow-wrap: anywhere; }
   .ide-kb-table .ide-kb-col-keys { white-space: normal; }
+  .ide-kb-table .ide-kb-col-keys kbd wbr { display: inline; }
 }
 /* R947：280 档表宽 250.75 越过表体 246，行尾铅笔只剩 15.4px 可见且被壳裁掉。
    收标题列/操作列与表体左右内边距，把整颗铅笔收回可视区。 */

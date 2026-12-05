@@ -12,7 +12,7 @@
  *   · scope:'local' 行＝铅笔上锁（Monaco 内建绑定族——真主人在 Monaco，改了显示说谎）。
  * 行刷新＝本地 tick 重投影（档在外壳改不了，⛔ 订阅——只有本页会写它）。
  */
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { Fragment, useEffect, useMemo, useReducer, useState } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { t } from '../i18n';
 import { currentPlatform, effectiveAccelerator } from './commands/keybindings';
@@ -173,7 +173,11 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                       {captureErr ?? t('按下新键位，Esc 取消')}
                     </span>
                   ) : (
-                    r.keys && <kbd>{r.keys}</kbd>
+                    r.keys && <kbd>{r.keys.split('+').map((part, i, all) => (
+                      <Fragment key={i}>
+                        {part}{i < all.length - 1 ? '+' : ''}{i < all.length - 1 ? <wbr /> : null}
+                      </Fragment>
+                    ))}</kbd>
                   )}
                 </td>
                 <td className="ide-kb-col-when">{r.when}</td>

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R949] 280 档长键位把快捷键表又撑出表体
+- 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts，种 `vvh.wb.keymap` 把 `window.new` 覆盖成 `Ctrl+Alt+Shift+F12`）：280 档 kbd 实宽 107.14px，表宽 254.28、右缘 279.28 越过表体 263，行尾动作再次被裁；320/800 档不越界。
+- `src/app/KeybindingsView.tsx` 把 kbd 文本按 `+` 分段并在每段后插 `<wbr>`（键位文本内容不变）；`src/app/ide.css` 宽档 `.ide-kb-col-keys kbd wbr { display:none }` 关掉换行机会，≤472 容器查询里再放开。
+- 真窗回读：280 档 kbd 折成 54.1×40 两行（「Ctrl+Alt+」/「Shift+F12」），表宽 230、右缘 255，表体 `sw==cw`；320 档同样按加号折行、表仍 262；800 档 kbd 107.1×20 保持单行、行高 30.5、表 610 宽不变。
+- 新增 `tests/unit/settingsKbLongKeyR949.test.ts`（1 测）；键位页/窄档相关 7 册 17 测全绿；`tsc --noEmit` 0。
+
 ## [R948] 覆盖行多一颗恢复钮，窄档快捷键表又被撑出设置壳
 - 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts，种 `vvh.wb.keymap` 把 `editor.save` 覆盖成 `Mod+Alt+S`）：覆盖行行尾同时有锁与「恢复默认」两颗 24px 动作，320 档表宽 299、右缘 303.9 越过表体 303；280 档表宽 261.9、右缘 286.9 越过表体 263，锁与恢复钮只能露出一部分。
 - `src/app/ide.css` 新增 `@container ide-kb (max-width:360px)`：操作列 `white-space:normal`，不再按两颗并排的 52px 最小内容撑宽，改为窄容器里上下折行，每颗仍保持 24px。
