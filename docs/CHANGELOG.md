@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R908] 画布子模块面包屑长名横向出屏
+- 真窗（`index.html?src=top.v`，桌面壳假宿主，`top.v` 实例化 52 字符子模块名，右键实例 ↵ Enter 钻入）：面包屑容器无最大宽度、段名 `white-space` 默认不换行也不省略，320/280 档实测盒子宽 426.6、右缘 434.6，整段被视口裁掉；320 档还与右上 AI 浮球（x286–318）叠压，末段名读不全。
+- `src/canvas/CanvasApp.tsx`：面包屑容器补 `maxWidth:'calc(100% - 64px)'`/`minWidth:0`/`overflow:'hidden'`；返回钮 `flex:'none'` 锁 24×24；顶层名与各级段补 `minWidth:0`、`overflow:hidden`、`textOverflow:ellipsis`、`whiteSpace:nowrap`，段名可收缩并补完整 `title`。
+- 真窗回读：320 档盒子 256 宽（右缘 264），280 档 216 宽（右缘 224），均与 AI 浮球留 12px 空隙且不再出屏；长段名按 164/124px 省略，悬停 `title` 为完整 52 字符名；800 档盒宽 426.6、段名 334.6 全量显示不省略；返回钮仍 24×24，点击后面包屑消失回到顶层。
+- 新增 `tests/unit/canvasBreadcrumbOverflowR908.test.ts`（2 测）；定向 `tsc --noEmit` 0。
+
 ## [R907] QuickPick 零匹配空态塞进 listbox，axe 判 critical
 - 真窗（`quickpick-harness.html` 320/800，输入 `zzzz`）：`#qi-list` 的唯一子级是 `<div role="status">没有匹配的项</div>`；AXE 4.10 报 `aria-required-children` critical：`[role=status]` 不是 listbox 允许的子项，零匹配态对读屏是非法清单。
 - `src/app/quickInput/QuickInputLayer.tsx`：listbox 只渲染 `items.map(...)` 的 option；空态 `role="status"` 移到 listbox 之后作为兄弟节点，提示文案与外观不动。

@@ -687,30 +687,33 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       {hasCircuit && viewPath.length > 0 && (
         <div
           className="absolute left-2 z-20 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[var(--fs-md)] select-none"
-          style={{ top: 56, background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+          style={{ top: 56, maxWidth: 'calc(100% - 64px)', minWidth: 0, overflow: 'hidden', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
         >
           <button type="button"
             onClick={() => setViewPath([])}
             className="border-0 cursor-pointer rounded hover:opacity-80"
-            style={{ background: 'transparent', color: 'var(--accent)', width: 24, height: 24, display: 'grid', placeItems: 'center', padding: 0 }}
+            style={{ background: 'transparent', color: 'var(--accent)', width: 24, height: 24, display: 'grid', placeItems: 'center', padding: 0, flex: 'none' }}
             title={t('返回顶层模块')}
             aria-label={t('返回顶层模块')}
           ><ArrowLeft aria-hidden="true" size={14} /></button>
           <button type="button"
             onClick={() => setViewPath([])}
             className="border-0 cursor-pointer rounded hover:opacity-80"
-            style={{ background: 'transparent', color: 'var(--text)', fontSize: 'var(--fs-md)', fontWeight: 600, minHeight: 24, padding: '0 4px' }}
+            title={(circuitJson as any)?.name || entryBase}
+            style={{ background: 'transparent', color: 'var(--text)', fontSize: 'var(--fs-md)', fontWeight: 600, minHeight: 24, minWidth: 0, flex: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px' }}
           >
             {(circuitJson as any)?.name || entryBase}
           </button>
           {viewPath.map((seg, i) => (
-            <span key={i} className="flex items-center gap-1">
-              <span style={{ color: 'var(--text-muted)' }}>›</span>
+            <span key={i} className="flex items-center gap-1" style={{ minWidth: 0 }}>
+              <span style={{ color: 'var(--text-muted)', flex: 'none' }}>›</span>
               <button type="button"
                 onClick={() => setViewPath(viewPath.slice(0, i + 1))}
                 className="border-0 cursor-pointer rounded hover:opacity-80"
+                title={seg}
                 style={{
-                  background: 'transparent', fontSize: 'var(--fs-md)', minHeight: 24, padding: '0 4px',
+                  background: 'transparent', fontSize: 'var(--fs-md)', minHeight: 24, minWidth: 0, flex: '0 1 auto',
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 4px',
                   fontWeight: i === viewPath.length - 1 ? 600 : 400,
                   color: i === viewPath.length - 1 ? 'var(--text)' : 'var(--accent)',
                 }}
