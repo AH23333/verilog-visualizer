@@ -11,8 +11,8 @@ describe('R876 沙盒文件绑定对话框长名在 280 档横穿', () => {
     expect(920).toBeGreaterThan(280);
   });
 
-  it('标题与两处模块名任意断行，下拉可缩且窄档独占一行', () => {
-    expect(src).toContain('color: \'var(--text)\', overflowWrap: \'anywhere\'');
+  it('标题单行省略，两处模块名任意断行，下拉可缩且窄档独占一行', () => {
+    expect(src).toContain("color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'");
     expect(src.match(/maxWidth: '100%', overflowWrap: 'anywhere'/g)).toHaveLength(2);
     expect(src).toContain('flex: \'1 1 180px\',');
     expect(src).toContain('minWidth: 0,');

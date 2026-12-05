@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R971] 文件绑定弹窗窄档长标题撑高、确定/取消掉出视口
+- 真窗 `modal-harness-en.html?which=filebind&err=1`：280×360 面板 y36–324（80vh 帽），内容 `scrollHeight` 336，确定/取消落在 y342–372，底缘超出视口 12px；320×360 两颗钮 y324–354，也已在面板外。抬头因长文件名折 4 行（96px），列表又被 `minHeight:100` 钉死，页脚只能往外溢。
+- 根因：`SandboxFileBindingDialog.tsx` 抬头 `overflowWrap:anywhere` 放任长名逐字折行；列表 `flex:1` 但 `minHeight:100` 拒绝收缩，两项叠加超过 80vh。
+- 修法：抬头改单行省略并保留 `title` 全名；列表最小高改 0，真正让 `overflow:auto` 接管；面板宽度、遮罩点击与按钮结构不动。
+- 真窗回读：320×360 与 280×360 面板 `scrollHeight == clientHeight == 288`；280 档抬头 96、列表 82、页脚 30，确定/取消 y270–300，均在面板与视口内；320 档列表 100，同样 y270–300。
+- 新增 `tests/unit/fileBindingShortViewportR971.test.ts`（3 测），同步更新 `fileBindingNarrowR876.test.ts` 的抬头形钉；文件绑定相关 6 册 11 测全绿；`tsc --noEmit` 0。
+
 ## [R970] 状态机弹窗窄档标题竖排、取消/应用被顶出视口
 - 真窗 `modal-harness-en.html?which=fsm&err=1` 280×360：面板 y31–329（82vh 帽），标题 span 只有 113px 宽、按字折成 **105px 高**；页脚说明被两颗按钮挤到 **45.8px** 宽、折成 204px 高，整块页脚 221px；取消/应用落到 y363–393，既在面板外也在视口外。
 - 根因：抬头 `overflowWrap:anywhere` 允许长标签逐字断行；页脚不换行、说明 `flex:1` 在窄档被压成竖条；按钮无 `flex:none` 还会跟着缩。三者叠加把固定 82vh 面板撑爆。

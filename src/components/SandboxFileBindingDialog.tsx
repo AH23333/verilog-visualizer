@@ -86,6 +86,8 @@ export default function SandboxFileBindingDialog({
   );
 
   return (
+    // R971：280×360 下标题/说明加 100px 最小列表把页脚顶出视口 12px；列表允许收缩到 0，
+    // 页脚回到 80vh 面板内。
     <div
       data-file-binding-dialog=""
       style={{
@@ -124,7 +126,7 @@ export default function SandboxFileBindingDialog({
       >
         {/* Header —— 与编译模式 BindingDialog 同结构同令牌 */}
         <div style={{ marginBottom: 16, flexShrink: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)', overflowWrap: 'anywhere' }}>
+          <h2 title={fileName} style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {t('部件绑定：{name}', { name: fileName })}
           </h2>
           <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-md)', color: 'var(--text-secondary)' }}>
@@ -134,7 +136,7 @@ export default function SandboxFileBindingDialog({
           </p>
         </div>
 
-        <div style={{ flex: 1, overflow: 'auto', marginBottom: 16, minHeight: 100 }}>
+        <div style={{ flex: 1, overflow: 'auto', marginBottom: 16, minHeight: 0 }}>
           {/* 本文件自身是部件时（对齐编译模式 Defined Modules 段） */}
           {isPart && (
             <div style={{ marginBottom: 16 }}>
