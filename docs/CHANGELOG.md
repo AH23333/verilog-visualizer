@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1009] 改绑捕获态的冲突错误读屏听不到
+
+- 真窗（app → Keyboard Shortcuts，800×720）：点 `New Window` 铅笔进入捕获，按 `Ctrl+Shift+P` 撞上命令面板，捕获格文本从「Press the new keybinding…」变成冲突句；但该 span 无 `role`、无 `aria-live`，焦点仍在铅笔按钮上，读屏用户收不到任何提示，只能反复按键猜。
+- 修法：捕获格常驻 `role="status"`，提示态 `aria-live="polite"`，冲突错误升 `aria-live="assertive"`，并加 `aria-atomic="true"` 让整句播报（⛔ 只读变化片段）。
+- 真窗回读：进入捕获时 `role=status / aria-live=polite`；冲突后同一格 `aria-live=assertive`，文本为 `Conflicts with "Command Palette" — press another key, or Esc to cancel.`；焦点仍留在本行铅笔。
+- 新增 `tests/unit/keybindingsCaptureAriaR1009.test.ts`（1 测：live region 三属性在册）；快捷键页 2 册 9 测全绿；`tsc --noEmit` 0。
+
 ## [R1008] 快捷键页恢复默认后键盘焦点掉到 BODY
 
 - 真窗（app → Keyboard Shortcuts，800×720，预种一条 `window.new` 覆盖）：聚焦「全部恢复默认」按 Enter，档清成 `{}`、按钮随即卸载，`document.activeElement` 变成 **BODY**；单行「恢复默认」同样在按钮卸载后掉到 BODY。键盘用户下一次 Tab 从页面开头重来，改绑/恢复的上下文丢失。

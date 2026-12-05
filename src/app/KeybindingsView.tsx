@@ -172,7 +172,8 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                 </th>
                 <td className="ide-kb-col-keys">
                   {captureFor === r.id ? (
-                    <span className="ide-kb-capture" data-workbench-keybindings-capture>
+                    <span className="ide-kb-capture" data-workbench-keybindings-capture
+                      role="status" aria-live={captureErr ? 'assertive' : 'polite'} aria-atomic="true">
                       {captureErr ?? t('按下新键位，Esc 取消')}
                     </span>
                   ) : (
