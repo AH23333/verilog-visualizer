@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R952] 英文设置出处行仍用全角冒号
+- 真窗（`app.html`，英文界面，Manage▸Settings，800/320/280）：内容区首行显示 `Source：no project config file yet — everything is at its default`，出处标签与值之间是全角 `：`；切到任一分类都复现，英文界面里唯一一处 CJK 标点。
+- 根因：`SettingsPanel.tsx` 把 `t('出处')` 与硬编码全角 `：` 拼在一起，英文词条只翻了前半句。
+- 改为整句词条 `t('出处：')`，英文表新增 `'出处：': 'Source: '`，旧孤儿键 `'出处'` 随葬；中文界面仍显示「出处：」。
+- 真窗回读 800/320/280：首行均为 `Source: no project config file yet — everything is at its default`，设置内容区树内可见文本 CJK 标点 0。
+- 新增 `tests/unit/settingsSourcePunctR952.test.ts`（1 测）；i18n/设置标签相关 4 册 30 测全绿；`tsc --noEmit` 0。
+
 ## [R951] 英文快捷键类别列 Project 仍是小写
 - 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts）：800 档 Category 列取值为 `project / View / Search / Terminal / Window / Circuit / Preferences / Help / Editor`，只有工程一行小写；同一词条也是命令面板的工程分组名。
 - 桌面与扩展两壳的英文表 `src/i18n/en.ts`、`extension/src/i18n.en.ts` 同批把 `'工程'` 从 `project` 改为 `Project`，满足 i18n「两壳同译」闸。

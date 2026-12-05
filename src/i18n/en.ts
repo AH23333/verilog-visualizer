@@ -1137,7 +1137,7 @@ export const EN: Record<string, string> = {
   '设置与姿态': 'Settings & posture',
   '（空＝没说）': '(empty = not specified)',
   '设置读不成：{msg}': 'Could not read settings: {msg}',
-  '出处': 'Source',
+  '出处：': 'Source: ',
   '配置文件读取失败：{msg}': 'Config file could not be read: {msg}',
   '当前值': 'Current values',
   '写入中…': 'writing…',
