@@ -124,7 +124,7 @@ export default function SandboxFileBindingDialog({
       >
         {/* Header —— 与编译模式 BindingDialog 同结构同令牌 */}
         <div style={{ marginBottom: 16, flexShrink: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)' }}>
+          <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)', overflowWrap: 'anywhere' }}>
             {t('部件绑定：{name}', { name: fileName })}
           </h2>
           <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-md)', color: 'var(--text-secondary)' }}>
@@ -150,7 +150,7 @@ export default function SandboxFileBindingDialog({
               }}>
                 <code style={{
                   fontFamily: 'monospace', fontSize: 'var(--fs-lg)',
-                  color: 'var(--success)', fontWeight: 600, minWidth: 100,
+                  color: 'var(--success)', fontWeight: 600, minWidth: 100, maxWidth: '100%', overflowWrap: 'anywhere',
                 }}>
                   {fileName.replace(/\.djs$/i, '')}
                 </code>
@@ -192,7 +192,7 @@ export default function SandboxFileBindingDialog({
                     <code style={{
                       fontFamily: 'monospace', fontSize: 'var(--fs-lg)',
                       color: boundPart ? 'var(--success)' : 'var(--warning)',
-                      fontWeight: 600, minWidth: 100,
+                      fontWeight: 600, minWidth: 100, maxWidth: '100%', overflowWrap: 'anywhere',
                     }}>
                       {ct.name}
                     </code>
@@ -205,7 +205,9 @@ export default function SandboxFileBindingDialog({
                       value={boundFileId || ''}
                       onChange={(e) => handleSelect(ct.name, e.target.value)}
                       style={{
-                        flex: 1,
+                        flex: '1 1 180px',
+                        minWidth: 0,
+                        maxWidth: '100%',
                         padding: '4px 8px',
                         fontSize: 'var(--fs-md)',
                         background: 'var(--input-bg)',

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R876] 沙盒文件绑定对话框的长文件名在 280 档横穿
+- 真窗（独立挂载 `SandboxFileBindingDialog`，文件名/绑定名/候选全部塞 60+ 字符无空格串）：280 档面板 `w264`、`scrollWidth 679`，横向多出 415px；标题自身 `651/208`，绑定行 `884/208`，下拉 `w876` 右缘到 920。320 档同样 679/304。1120 档虽在屏内，下拉也撑到 876。
+- 根因：标题和模块名都没有 `overflowWrap`；下拉虽 `flex:1`，但默认 `min-width:auto` 按最长 option 取固有宽，`flex-basis:0` 又把换行后的自己压成 56px 细条。
+- `src/components/SandboxFileBindingDialog.tsx`：标题与两处模块名补 `overflowWrap:'anywhere'`，模块名加 `maxWidth:'100%'`；下拉改 `flex:'1 1 180px'`、`minWidth:0`、`maxWidth:'100%'`，窄档换行后独占一行，宽档短名仍与模块名同行。
+- 真窗回读：280/320/1120 档面板 `scrollWidth=clientWidth`（264/304/680）、`over=0`；长名时下拉 `192/232/531`，短名 1120 档仍同行（`y352.5` 对齐代码 `358.5`）。
+- 新增 `tests/unit/fileBindingNarrowR876.test.ts`（2 测）；定向 2 册 7 测、`tsc --noEmit` 0。
+
 ## [R875] 快照读取失败的长路径在 280 档横穿对话框
 - 真窗（独立挂载 `SnapshotDialog`，`err` 塞一条 EACCES 长路径）：280 档面板 `w232`、`scrollWidth 374`，横向多出 142px；320 档面板 `w272`、`scrollWidth 374` 仍多 102px。错误句跨过面板右缘，遮罩上直接排到屏外。
 - 根因：`data-snap-error` 只有颜色，没有 `overflowWrap`；宿主错误串常带无空格路径，按 min-content 顶着不收。
