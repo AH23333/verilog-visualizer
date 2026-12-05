@@ -20,6 +20,7 @@ import { imeComposing } from '../app/keyboardGuards';
 export interface Msg {
   role: 'user' | 'agent';
   text: string;
+  speaker?: string;
   kind?: 'text' | 'tool';
   toolName?: string;
   toolCallId?: string;
@@ -31,6 +32,11 @@ export interface Msg {
   isAwaitingApproval?: boolean;
   approvalId?: string;
   approvalTitle?: string;
+}
+
+/** R958：历史行用发送时钉住的 speaker；只有旧消息没钉住时才回落到当前后端。 */
+export function messageSpeaker(message: Msg, current: string): string {
+  return message.speaker ?? current;
 }
 interface AgentModel { id: string; label: string; connected: boolean; isDefault: boolean }
 interface AgentModelsReadout {
@@ -259,13 +265,13 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   async function retryStop(): Promise<void> {
     if (agentStop.controller.getState().phase !== 'unconfirmed') return;
     const outcome = await agentStop.controller.stop();
-    if (outcome === 'killed') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}` }]);
+    if (outcome === 'killed') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t('已停止')}`, speaker }]);
     else console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
   }
 
   async function recoverStop(): Promise<void> {
     const state = await agentStop.controller.recover();
-    if (state === 'clear') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t(AGENT_STOP_INACTIVE)}` }]);
+    if (state === 'clear') setLog((l) => [...l, { role: 'agent', text: `⏹ ${t(AGENT_STOP_INACTIVE)}`, speaker }]);
   }
 
   async function switchBackend(id: string): Promise<void> {
@@ -273,9 +279,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       // F22：cast 用 AgentBackend 真型——旧字面量 'mock'|'aider'|'claude' 缺 'opencode'（名册有、类型没有＝说谎的窄化）。
       await (await getAgentHost()).configure(id as AgentBackend, { model: null, apiKey: null, baseUrl: null, permissionMode: null });
       await refreshAgent();
-      setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: backendLabel(id, agent?.rows.find((r) => r.id === id)?.label ?? id) }) }]);
+      setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: backendLabel(id, agent?.rows.find((r) => r.id === id)?.label ?? id) }), speaker }]);
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换 AI 服务失败：{msg}', { msg: errorText(err) })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换 AI 服务失败：{msg}', { msg: errorText(err) })}`, speaker }]);
     }
   }
 
@@ -285,9 +291,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     try {
       await (await getAgentHost()).configure(agent.backend as AgentBackend, { model: model || null });
       await refreshAgent();
-      setLog((l) => [...l, { role: 'agent', text: model ? t('模型记为 {m}（下一轮生效）', { m: model }) : t('模型已恢复默认（下一轮生效）') }]);
+      setLog((l) => [...l, { role: 'agent', text: model ? t('模型记为 {m}（下一轮生效）', { m: model }) : t('模型已恢复默认（下一轮生效）'), speaker }]);
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换模型失败：{msg}', { msg: errorText(err) })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换模型失败：{msg}', { msg: errorText(err) })}`, speaker }]);
     }
   }
 
@@ -298,13 +304,14 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       await (await getAgentHost()).configure(agent.backend as AgentBackend, config);
       await refreshAgent();
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换权限失败：{msg}', { msg: errorText(err) })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换权限失败：{msg}', { msg: errorText(err) })}`, speaker }]);
     }
   }
 
   async function send() {
     const text = input.trim();
     if (!text || busy || runCtlRef.current || !agentStop.controller.canSend()) return;
+    const runSpeaker = speaker;
     const ctl = new AbortController();
     runCtlRef.current = ctl;
     const context = attachments.length > 0 ? { focus: null, tree: null, refs: attachments } : undefined;
@@ -316,7 +323,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
     /** 流内增量落账（F22 顺刀：旧形工具边界 `buf = ''` 直接丢字——agent 先说一段再调工具，那段话蒸发；
      *  AIPanel 的 parts 全保留，行面没理由丢）。 */
     const flush = (): void => {
-      if (buf) { setLog((l) => [...l, { role: 'agent', text: buf }]); buf = ''; }
+      if (buf) { setLog((l) => [...l, { role: 'agent', text: buf, speaker: runSpeaker }]); buf = ''; }
       setStream('');
     };
     try {
@@ -356,34 +363,34 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             setLog((l) => applyChatToolEvent(l, e));
           } else if (e.type === 'error') {
             flush();
-            setLog((l) => [...l, { role: 'agent', text: errorLine(e) }]);
+            setLog((l) => [...l, { role: 'agent', text: errorLine(e), speaker: runSpeaker }]);
           } else if (e.type === 'approval') {
             flush();
             setLog((l) => [...applyChatApproval(l, e), {
-              role: 'agent', text: approvalPointerLine(e),
+              role: 'agent', text: approvalPointerLine(e), speaker: runSpeaker,
               approvalId: 'oc-' + e.approvalId, approvalTitle: e.title ?? e.tool ?? '',
             }]);
           } else if (e.type === 'done') {
             flush();
             const line = doneFailureLine(e);
-            if (line) setLog((l) => [...l, { role: 'agent', text: line }]);
+            if (line) setLog((l) => [...l, { role: 'agent', text: line, speaker: runSpeaker }]);
           }
           pairInlineApprovals();
         },
       }, context, ctl.signal);   // F21：abortSignal 进场——停止/卸载当场摘订阅＋resolve（⛔ 悬挂到轮终）
       agentStop.controller.updateSession(ctl.signal);
       await running;
-      if (buf) { setLog((l) => [...l, { role: 'agent', text: buf }]); setStream(''); }
+      if (buf) { setLog((l) => [...l, { role: 'agent', text: buf, speaker: runSpeaker }]); setStream(''); }
       if (ctl.signal.aborted) {
         const outcome = await agentStop.controller.result();
         if (outcome === 'killed') setLog((l) => [
           ...l.map((m) => m.kind === 'tool' && m.isAwaitingApproval ? { ...m, isAwaitingApproval: false } : m),
-          { role: 'agent', text: `⏹ ${t('已停止')}` },
+          { role: 'agent', text: `⏹ ${t('已停止')}`, speaker: runSpeaker },
         ]);
         else console.debug('[ai] agent_oc_abort 回执非真杀：', outcome);
       }
     } catch (err) {
-      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('AI 助手遇到错误：{msg}', { msg: errorText(err) })}` }]);
+      setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('AI 助手遇到错误：{msg}', { msg: errorText(err) })}`, speaker: runSpeaker }]);
     } finally {
       offApprovalSettledRef.current?.();
       offApprovalSettledRef.current = null;
@@ -473,7 +480,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
                 {m.text}
               </div>
             ) : (
-              <><span style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{speaker}:</span>{' '}{m.text}</>
+              <><span style={{ fontSize: 11, color: 'var(--vscode-descriptionForeground, #aaa)' }}>{messageSpeaker(m, speaker)}:</span>{' '}{m.text}</>
             )}
           </div>
         ))}

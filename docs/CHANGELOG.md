@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R958] 切走 AI 服务后，旧会话行被改标成新服务
+- 真窗（`index.html?src=top.v`，英文，画布 AI 面板，800/280）：会话里先有一条 mock 历史行，抬头仍是 `Assistant · Canned demo (mock)`；把服务切到 Aider 后抬头变成 `Assistant · Aider`，但旧历史行的前缀也跟着变成 `Aider:`——同一句话被追认成另一颗模型说的。
+- 根因：`Msg` 只存正文，历史行前缀渲染时统一读当前 `speaker`；`ChatPanel` 没有把发送当时的后端名钉在消息上，切换后整段历史随当前服务改口。
+- 修法：`Msg` 新增可选 `speaker`；发送时捕获 `runSpeaker = speaker`，流内文本、错误、审批指路线、终态失败、停止行与 catch 行都带 `speaker: runSpeaker`；配置类回执（切服务/模型/权限）也带当时的 `speaker`；渲染走 `messageSpeaker(m, speaker)`，只有旧消息没钉住时才回落当前服务，审批结算改写同一行时保留原 `speaker`。
+- 真窗回读：800/280 切到 Aider 后，旧行仍是 `Canned demo (mock): old mock message`，抬头为 `Assistant · Aider`，切换回执为 `Canned demo (mock): switched to Aider (effective in this window)`；280 档日志 `scrollWidth == clientWidth == 262`，`documentElement.scrollWidth == innerWidth`。
+- 新增 `tests/unit/chatSpeakerAttributionR958.test.ts`（3 测）；ChatPanel/消息流相关 7 册 53 测全绿；`tsc --noEmit` 0。
+
 ## [R957] 英文 AI 服务下拉在窄档只剩截断名，悬停读不到全称
 - 真窗（`app.html`，英文，打开 `top.v` 后开右栏 AI 面板）：320/280 档 `[data-workbench-ai-backend]` 实宽 80.3px，选中项 `Canned demo (mock)` 被原生截断；`title` 只有动作句 `Switch AI service (applies next turn).`，悬停也读不到当前后端全名。800 档宽 118.8px 虽能显示全名，同样缺当前值提示。
 - 根因：R914 只给画布 `ChatPanel` 的 `select` 补了当前项全文，工作台 `AIPanel` 这颗仍是通用动作句；R953 只统一了选项/抬头文案，没有补 title。
