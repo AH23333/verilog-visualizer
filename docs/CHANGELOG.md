@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R950] 英文设置分类里只有助手是小写
+- 真窗（`app.html`，英文界面，Manage▸Settings）：800/280 档分类栏与壳 TOC 均显示「assistant」，而同列是「Compile」「Sandbox」「Bind」「Window」「Editor」「Other」，唯一小写项；同一词条还供画布助手钮 `title` 与聊天面板说话人标签。
+- `src/i18n/en.ts` 把 `'助手'` 的英文从 `assistant` 改为 `Assistant`（仅大小写，中文键不动）。
+- 真窗回读：800/280 档分类栏均为「Assistant 2」，壳 TOC 为「Assistant」；未新增中文残留，英文设置页 CJK 仍为 0。
+- 新增 `tests/unit/settingsAssistantLabelR950.test.ts`（1 测）；i18n 完备性/设置名册相关 4 册 36 测全绿；`tsc --noEmit` 0。
+
 ## [R949] 280 档长键位把快捷键表又撑出表体
 - 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts，种 `vvh.wb.keymap` 把 `window.new` 覆盖成 `Ctrl+Alt+Shift+F12`）：280 档 kbd 实宽 107.14px，表宽 254.28、右缘 279.28 越过表体 263，行尾动作再次被裁；320/800 档不越界。
 - `src/app/KeybindingsView.tsx` 把 kbd 文本按 `+` 分段并在每段后插 `<wbr>`（键位文本内容不变）；`src/app/ide.css` 宽档 `.ide-kb-col-keys kbd wbr { display:none }` 关掉换行机会，≤472 容器查询里再放开。

@@ -1120,7 +1120,7 @@ export const EN: Record<string, string> = {
   // R200／#115：面板抬头与每行前缀改吃宿主真值——那颗"AI 助手"此前恒定，而两壳只能跑 mock 罐头。
   // ⚠ 后端品牌名（Aider／Claude Code／opencode）住 `shared/agentBackends.json`＝数据，⛔ 进这张表（同一颗名册两处翻＝会漂）；
   // 只有 mock 的描述性名字「罐头演示」在渲染点过 t()，英文表收这一颗（R942）。
-  '助手': 'assistant',
+  '助手': 'Assistant',
   '罐头演示（mock）': 'Canned demo (mock)',
   '未知 AI 服务': 'unknown AI service',
   '切换 AI 服务': 'switch AI service',
