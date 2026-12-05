@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R984] 寄存器弹窗窄档页脚吃光内容区，首屏 0 行端口
+
+- 真窗（`modal-harness-en.html?which=dff`）：320×360 页脚单行 flex 下说明被压成 **77.2×214.5px** 竖条，页脚高 **231.5px**，端口内容区高 **0**，首屏看不到 Clock/Enable；280×360 说明仅 **37.2px 宽、363px 高**，页脚高 **380px**，越过面板底 331.2 约 **192px**。
+- 根因与 R982 同族：说明 `flex:1` 与两颗不缩按钮争宽，窄档按钮占满行宽后说明竖向排字，页脚反噬内容区。
+- 修法：页脚 `flexWrap:'wrap'`＋`rowGap:8`；说明 `flex:'1 1 180px', minWidth:0`；取消/应用移入右对齐按钮组（`marginLeft:'auto', flex:'none'`），按钮 `whiteSpace:'nowrap'`。800 档仍单行。
+- 真窗回读：320 内容区回到 **123.9px**（可滚 605px）、页脚 98.5px；280 内容区 **71.4px**（可滚 752px）、页脚 115px；两档 Apply 均完整落在 y298.2–322.2，页脚底 330.2 在面板内。首屏可见 Clock/Enable 行。
+- axe：dff 320/280/800 均 **0 违规**。
+- 新增 `tests/unit/dffFooterShortViewportR984.test.ts`（2 测）；dff 相关 8 册 12 测全绿；`tsc --noEmit` 0。
+
 ## [R983] 剩余四颗弹窗对比度收口（最低 2.11）
 
 - axe 320×360 实测：`DffPortsModal` 应用钮白字压 `--accent` **4.46:1**；未启用行说明 `Port srst` / `1 bit` 经整行 `opacity:.75` 降到 **3.16:1**，`Requires both…` 经 `.5` 降到 **2.11:1**。`RebindDialog` 的 `parts/`、`Bind` 为 **4.46:1**；`SandboxFileBindingDialog` 确认钮与 `ExprGenDialog` 主钮同为 **4.46:1**。

@@ -195,18 +195,20 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 12px',
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', rowGap: 8, padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
           <span role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
-            style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: 1 }}>
+            style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: '1 1 180px', minWidth: 0 }}>
             {err || t('改这些项都要重建器件；原有连线只在重建后仍有同名端口时才接回（关掉某一脚，它的连线会被丢弃）。')}
           </span>
-          <button type="button" data-dffports-cancel="" onClick={onClose}
-            style={{ minHeight: 24, padding: '0 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
-              borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
-          <button type="button" data-dffports-apply="" onClick={apply}
-            style={{ minHeight: 24, padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
-              background: 'var(--button-bg)', color: 'var(--button-fg)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
+          <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', flex: 'none' }}>
+            <button type="button" data-dffports-cancel="" onClick={onClose}
+              style={{ flex: 'none', whiteSpace: 'nowrap', minHeight: 24, padding: '0 12px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
+                borderRadius: 'var(--radius-sm, 4px)', background: 'transparent', color: 'var(--text, #333)' }}>{t('取消')}</button>
+            <button type="button" data-dffports-apply="" onClick={apply}
+              style={{ flex: 'none', whiteSpace: 'nowrap', minHeight: 24, padding: '0 14px', cursor: 'pointer', border: 'none', borderRadius: 'var(--radius-sm, 4px)',
+                background: 'var(--button-bg)', color: 'var(--button-fg)', fontWeight: 600 }}>{t('应用（重建器件）')}</button>
+          </div>
         </div>
       </div>
     </div>
