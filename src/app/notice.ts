@@ -62,7 +62,7 @@ function ensureRoot(): HTMLDivElement {
   root.setAttribute('aria-live', 'polite');
   root.style.cssText =
     'position:fixed;right:16px;bottom:34px;z-index:41000;display:flex;flex-direction:column;' +
-    'align-items:flex-end;gap:6px;pointer-events:none;' +
+    'align-items:flex-end;gap:6px;pointer-events:none;max-width:calc(100vw - 32px);' +
     // R869：矮窗多颗长通知把栈顶顶出视口（320×360 十颗实测栈 y−88，前两颗全在屏外）。
     // 栈按视口留 8px 头收高，超出自身滚；sync 里新结点进来时贴底，最新一颗始终可见。
     'max-height:calc(100vh - 42px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;';
@@ -109,7 +109,7 @@ function sync(): void {
       node = document.createElement('div');
       node.setAttribute('data-vv-notice', '');
       node.style.cssText =
-        'max-width:420px;padding:8px 12px;border-radius:5px;cursor:pointer;white-space:pre-line;' +
+        'max-width:min(420px,calc(100vw - 32px));padding:8px 12px;border-radius:5px;cursor:pointer;white-space:pre-line;overflow-wrap:anywhere;' +
         'pointer-events:auto;' +
         'font:12px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
         'color:var(--ide-chrome-fg,#d8dee9);background:var(--ide-chrome,#12151c);' +

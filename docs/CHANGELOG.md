@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R883] 通知 toast 在 280 档左溢且长串撑破
+- 真窗（应用页挂一颗 120 字符、含 76 字符无分隔符工具输出的 toast）：280 档栈 `x−156`、`w420`、右缘 264，整颗左出屏 156px；320 档同样 `x−116`；1120 档栈 `sw541/420`，无空格串横向撑出 121px。
+- 根因：栈没有视口宽上限，单颗只写死 `max-width:420px`；`white-space:pre-line` 下没有 `overflow-wrap`，长无空格串按 min-content 取宽。
+- `src/app/notice.ts`：栈补 `max-width:calc(100vw - 32px)`；单颗 `max-width` 改 `min(420px, calc(100vw - 32px))`，并补 `overflow-wrap:anywhere`。
+- 真窗回读：280/320/1120 档栈 `x16`、`w248/288/420`、右缘 264/304/1104，`scrollWidth=clientWidth`；长串宽 219/258.1/387.1，全部回颗内；十颗 320×360 仍 `y8 h318 b326`、`sh504` 可滚。
+- 新增 `tests/unit/noticeNarrowWrapR883.test.ts`（3 测）；定向 3 册 8 测、`tsc --noEmit` 0。
+
 ## [R882] 终端门脸长错误串在 280 档横溢
 - 真窗（终端门脸 harness 注入一条 160 字符 `[API_TERM_SPAWN_FAILED] EACCES` 长路径）：280 档门脸 `w280`、`scrollWidth 285`，横向多 5px；错误段 `x−4.9`、`w289.8`，整段左右各溢出门脸。
 - 根因：`.vv-term-gate` 是 `flex-direction:column`＋`align-items:center`，`<p>` 的 cross-size 默认吃 min-content，长无空格串把段落撑到 290；没有 `max-width` 与任意断行。
