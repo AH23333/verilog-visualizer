@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R898] 快捷键页「复制命令 ID」钮只有 22×24
+- 真窗（fake host 工程 `D:\sweep`，Ctrl+, ▸ 键盘快捷键）：全表 100 颗 `data-workbench-keybindings-copy` 逐颗量得 22×24；`.ide-kb-copy` 只靠 `padding: 1px 3px`＋13px 图标撑开，宽度低于 24px 点击地板——800 档正经窗口同样命中，不是窄宽专属。
+- `src/app/ide.css`：复制钮改 `justify-content:center; box-sizing:border-box; min-width:24px; min-height:24px; padding:0`，图标居中；行高仍 30.5px，未把快捷键表撑高。
+- 真窗回读：320/460/800 三档 100 颗全为 24×24，设置面板内可见 `button/input` 已无 <24px 项（13px 原生 checkbox 仍由 24px label 包裹，R846 在案）。
+- `tests/unit/keybindingsCopy.test.ts` 增 1 测（4 测全绿），定向 `tsc --noEmit` 0。
+
 ## [R897] 设置读不成时窄档右列被 200px 空栅格压到 86px
 - 真窗（`app.html` 280/320/360/460，齿轮▸设置）：宿主不支持 `acquireVsCodeApi` 时 `cfg=null`，设置面板内的分类栏不渲染；壳的 `:has([data-workbench-settings-cats])` 单列规则因此不触发，左 TOC 仍按 200px 栅格吃宽——320 档右列只剩 86px、360 档 126px，`acquireVsCodeApi` 长令牌与 `.vscode/settings.json` 脚注把内容撑到 135px，关闭钮被压到 18×24。
 - `src/app/ide.css`：`≤460px` 壳固定收成一列（`minmax(0, 1fr)`）并让壳 TOC 退场；`cfg` 在场时分类栏本来就在面板内折成顶部横条（R844），窄档导航不丢。

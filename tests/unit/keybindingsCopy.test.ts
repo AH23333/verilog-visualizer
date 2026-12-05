@@ -35,6 +35,18 @@ describe('B30 ②：失败脸与 i18n', () => {
   });
 });
 
+describe('R898：复制命令 ID 钮 24px 点击地板', () => {
+  it('锁 24×24、图标居中，⛔ 再靠 1px 3px 垫撑出 22×24', () => {
+    const css = readFile('src/app/ide.css');
+    const block = css.match(/\.ide-kb-copy \{[^}]*\}/s)?.[0] ?? '';
+    expect(block).toContain('justify-content: center;');
+    expect(block).toContain('min-width: 24px;');
+    expect(block).toContain('min-height: 24px;');
+    expect(block).toContain('padding: 0;');
+    expect(block).not.toContain('padding: 1px 3px;');
+  });
+});
+
 function readFile(p: string): string {
   const f = join(__dirname, '..', '..', p);
   expect(existsSync(f), `文件缺席：${p}`).toBe(true);

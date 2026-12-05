@@ -1357,8 +1357,10 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .vv-bp-log-hit[data-workbench-output-hit-active] { background: var(--ide-accent); color: var(--ide-chrome-fg); outline: 1px solid var(--ide-accent); }
 
 /* ── B30：快捷键页复制命令 ID（行内 hover 显钮——VS Code 行内动作钮形） ── */
+/* R898：1px 3px 垫＋13px 图标只撑出 22×24，低于 24px 点击地板；锁 24×24、图标居中。 */
 .ide-kb-copy {
-  display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 3px;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-width: 24px; min-height: 24px; margin-left: 6px; padding: 0;
   background: transparent; border: none; color: var(--ide-chrome-muted); cursor: pointer;
   opacity: 0; vertical-align: middle;
 }
