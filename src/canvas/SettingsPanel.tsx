@@ -518,6 +518,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             data-testid="settings-search"
             value={query}
             placeholder={t('搜索设置（模糊匹配，@modified＝只看改动）')}
+            title={t('搜索设置（模糊匹配，@modified＝只看改动）')}
             aria-label={t('搜索设置')}
             aria-describedby={(query.trim() !== '' || onlyModified || focus !== 'all') ? 'settings-search-count' : undefined}
             onChange={(e) => setQuery(e.target.value)}

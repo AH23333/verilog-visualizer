@@ -129,6 +129,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
           type="text"
           value={query}
           placeholder={t('按名称或键位搜索快捷键')}
+          title={t('按名称或键位搜索快捷键')}
           aria-label={t('按名称或键位搜索快捷键')}
           onChange={(e) => setQuery(e.target.value)}
         />

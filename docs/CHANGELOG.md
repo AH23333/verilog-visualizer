@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R959] 窄档搜索框的占位提示被裁，悬停读不到完整规则
+- 真窗（`app.html`，英文，Manage▸Settings，320/280）：设置搜索框实宽 198.9/158.9px，占位 `Search settings (fuzzy; @modified = modified only)` 量宽 270.3px；快捷键页搜索框实宽 262/230px，占位 `Search shortcuts by name or keybinding` 量宽 230.3px。两处都只显示前半句，且 `title` 为空——窄档看不到「模糊匹配 / @modified 只看改动」这条规则。
+- 根因：两处 input 只有 `placeholder` 与 `aria-label`，没有可视悬停全文；设置搜索的 `aria-label` 仍是短句「搜索设置」，也不含规则提示。
+- 修法：设置搜索与快捷键搜索都补 `title`，内容与各自 `placeholder` 同句；`aria-label` 原样保留（读屏名字不被拉长），不改宽度、不新增词条。
+- 真窗回读：800/320/280 三档设置搜索 title 均为 `Search settings (fuzzy; @modified = modified only)`；快捷键搜索 title 均为 `Search shortcuts by name or keybinding`；两处 `aria-label` 未变，搜索框宽度未变。
+- 新增 `tests/unit/searchPlaceholderTitleR959.test.ts`（2 测）；设置搜索/快捷键页相关 4 册 29 测全绿；`tsc --noEmit` 0。
+
 ## [R958] 切走 AI 服务后，旧会话行被改标成新服务
 - 真窗（`index.html?src=top.v`，英文，画布 AI 面板，800/280）：会话里先有一条 mock 历史行，抬头仍是 `Assistant · Canned demo (mock)`；把服务切到 Aider 后抬头变成 `Assistant · Aider`，但旧历史行的前缀也跟着变成 `Aider:`——同一句话被追认成另一颗模型说的。
 - 根因：`Msg` 只存正文，历史行前缀渲染时统一读当前 `speaker`；`ChatPanel` 没有把发送当时的后端名钉在消息上，切换后整段历史随当前服务改口。
