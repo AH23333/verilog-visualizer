@@ -13,6 +13,6 @@ describe('R667bn 设置行当前值只画一次', () => {
 
   it('控件本身照旧是唯一写入口（没有被删或换形）', () => {
     // R667sv：控件补了 label 可访问名（desc 优先，空则键名），写入口不变。
-    expect(src).toContain('<Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} label={desc || k} />');
+    expect(src).toContain('<Control spec={spec} v={v} busy={!!busy[k]} commit={(value) => commit(k, value)} label={desc || k}\n                          invalid={!!rs} describedBy={rs ? `set-err-${k}` : undefined} />');
   });
 });

@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R905] 未识别语言长串把设置面板撑出横向滚动
+- 真窗（`app.html` 280/320/800，seed `config.languageRaw` 为 `not-a-real-locale-` ＋ 80 个 `x`）：`set-lang-ignored` 提示不换行，280 档 `scrollWidth 474 / clientWidth 220`、320 档 `474/260`；`.ide-settings-content` 被连带撑到 `490/246`、`490/286`，窄档整页出现横向滚动。
+- `src/canvas/SettingsPanel.tsx`：`set-lang-ignored` 提示补 `minWidth:0` ＋ `overflowWrap:'anywhere'`，无空格长串在框内逐段断行。
+- 真窗回读：280 档提示 `220/220`、内容 `246/246`；320 档 `260/260`、`286/286`；800 档 `608/608`、`634/634`，三档均无横向溢出；文案与 `role="alert"` 不动。
+- 新增 `tests/unit/settingsLangIgnoredWrapR905.test.ts`（1 测）；`settingsNarrowR844` 的 `overflowWrap` 计数随本批由 20 改 21。设置全家族 46 册 108 测全绿；同批把四条与现源码脱节的过期精确钉（`settingsCountLiveR667kb`／`settingsMutedR808`／`settingsPanelTargetR737`／`settingsValueOnceR667bn`）对齐，均为测试侧字面更新。定向 `tsc --noEmit` 0。
+
 ## [R904] 画布 ChatPanel 长后端名把关闭钮挤出面板
 - 真窗（`index.html?src=top.v`，桌面壳假宿主，后端名 12 段长中文，800/460/320/280）：抬头标题 `white-space:nowrap` 且无收缩/断行，min-content 被撑到 1616px；关闭钮只剩 12×24 且 `x=2093/1753/1669`，四档全部落在面板右缘外（面板宽 360/360/304/264），后端选择也被压到 22px；面板 `scrollWidth 1672` 对 `clientWidth 358`，抬头整段被裁掉。
 - `src/canvas/ChatPanel.tsx`：抬头补 `minWidth:0`；标题改 `flex:'1 1 0'/minWidth:0/overflow:hidden/textOverflow:ellipsis` 并补 `title={speaker}`；后端选择锁 `flex:'0 0 110px'`；关闭钮补 `flex:'none'/boxSizing:'border-box'` 锁 24×24。

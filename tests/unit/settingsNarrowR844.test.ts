@@ -9,7 +9,7 @@ describe('R844：设置面窄宽不再把控件裁到壳外', () => {
   it('窗口/编辑器/当前值三排都允许换行，长键名可断', () => {
     const s = src();
     expect(s.match(/flexWrap: 'wrap'/g)?.length).toBe(7);
-    expect(s.match(/overflowWrap: 'anywhere'/g)?.length).toBe(20);
+    expect(s.match(/overflowWrap: 'anywhere'/g)?.length).toBe(21);
     expect(s).toContain("flex: '1 1 160px'");
     expect(s).toContain("marginLeft: 'auto'");
   });

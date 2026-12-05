@@ -629,7 +629,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                     {rs ? <div id={`set-err-${k}`} data-testid={`set-err-${k}`} role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8, overflowWrap: 'anywhere' }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* ：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" role="status" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
-                    {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
+                    {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" role="alert" style={{ minWidth: 0, color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8, overflowWrap: 'anywhere' }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
                   </div>
                   </Fragment>
                 );

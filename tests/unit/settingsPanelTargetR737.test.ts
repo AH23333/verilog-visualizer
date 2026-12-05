@@ -7,7 +7,7 @@ describe('R737：设置与姿态面板控件回到 24px 点击地板', () => {
 
   it('关闭✕/恢复默认/只看已修改/分类行都不低于 24px', () => {
     const s = src();
-    expect(s).toContain("data-testid=\"settings-close\" style={{ width: 24, height: 24");
+    expect(s).toContain("data-testid=\"settings-close\" style={{ flex: 'none', marginLeft: 'auto', width: 24, height: 24");
     expect(s).toContain("data-testid={`set-reset-${k}`}");
     expect(s).toContain("width: 24, height: 24, display: 'grid'");
     expect(s).toContain("minHeight: 24, border: 'none'");
