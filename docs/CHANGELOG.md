@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1010] 存储器弹窗英文说明粘成 `x.Edits`
+
+- 真窗（`memview32-harness.html?bits=32&full=1`，800×720 / 280×360）：说明条第二句跟第一句裸相邻，英文渲染成 **`… or x.Edits are written…`**；800 档断行后更明显（第一行以 `x.` 收尾，第二行以 `Edits` 开头）。
+- 根因：说明由两句独立 `t()` 直接相邻拼成——中文全角句号后不需要空格，英文 `x.` 后需要；翻译串本身不带尾随空格。
+- 修法：第二句显式带前导空格（`` ` ${t('修改立即写入运行中的电路。')}` ``）；中文只多一个句后空格，英文恢复 `x. Edits`。
+- 真窗回读：800/320/280 三档 info 文本统一为 `… or x. Edits are written to the running circuit immediately.`；行高与滚动尺寸不变（800 行 29、320/280 行 50，`scrollWidth==clientWidth`）。
+- 新增 `tests/unit/memoryViewCopyR1010.test.ts`（1 测：前导空格在册、裸相邻反钉）；存储器行包装 2 册 4 测全绿；`tsc --noEmit` 0。
+
 ## [R1009] 改绑捕获态的冲突错误读屏听不到
 
 - 真窗（app → Keyboard Shortcuts，800×720）：点 `New Window` 铅笔进入捕获，按 `Ctrl+Shift+P` 撞上命令面板，捕获格文本从「Press the new keybinding…」变成冲突句；但该 span 无 `role`、无 `aria-live`，焦点仍在铅笔按钮上，读屏用户收不到任何提示，只能反复按键猜。

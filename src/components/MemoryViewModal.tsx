@@ -146,7 +146,8 @@ export function MemoryViewModal({ cell, onClose }: Props) {
           borderBottom: '1px solid var(--border-subtle, #ddd)' }}>
           {/* R639：`1 << bits` 提示位宽 ≥31 环绕＝上界文案乱数（与 commit 判定脱钩）——BigInt 同尺 */}
           {t('点击数值编辑：输入十进制（0–{max}）、等长二进制（如 {hint}）或 x。', { max: String((1n << BigInt(bits)) - 1n), hint: bits === 4 ? '0101' : '1' })}
-          {mem ? t('修改立即写入运行中的电路。') : t('（引擎未运行，仅展示）')}
+          {/* R1010：两句独立翻译直接相邻会粘成英文 `x.Edits`——第二句显式带前导空格。 */}
+          {mem ? ` ${t('修改立即写入运行中的电路。')}` : t('（引擎未运行，仅展示）')}
           {err && <div id="vv-mem-edit-error" role="alert" style={{ color: 'var(--danger, #b91c1c)', marginTop: 2 }}>{err}</div>}
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
