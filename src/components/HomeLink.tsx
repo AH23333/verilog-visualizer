@@ -9,16 +9,36 @@
  * button 发 `requestIdeOpen({kind:'welcome'})` 让壳主把欢迎 tab 聚焦回来，⛔ 整页跳 `app.html`
  * 把壳拆了重开一遍。壳外（doc.html／index.html 独立页）没有壳可回，照旧真跳 `app.html`。
  */
+import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { isDesktopShell } from '../lib/host/desktop';
 
-export default function HomeLink() {
-  if (!isDesktopShell()) return null;
+export function homeLinkVisible(): boolean {
+  return isDesktopShell() && document.body.dataset.ideShell !== '1';
+}
+
+interface Props {
+  /** R935：把角标实宽报给同屏工具条，供它让出左净空（窄档角标只剩「‹」）。 */
+  onWidth?: (width: number) => void;
+}
+
+export default function HomeLink({ onWidth }: Props) {
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const el = linkRef.current;
+    if (!el || !onWidth) return;
+    const report = () => onWidth(el.getBoundingClientRect().width);
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [onWidth]);
+  if (!homeLinkVisible()) return null;
   // R473（#202 用户报障③）：壳内⛔ 渲染——fixed 角标（left:10 top:10 z:4000）在壳里恰好压住
   // dockview 的标签条/画布工具条（编译画布左上角那颗「‹ 首页」遮挡＝真窗实测 (296,81)）。
   // 壳内回欢迎已有三路正主：活动栏/标签格/命令面板（openWelcome 主人 IdeShell:2686 在册）；
   // 浮球重复同一功能＝纯遮挡。独立页（doc.html/index.html）没有壳导航，角标照旧（真跳 app.html）。
-  if (document.body.dataset.ideShell === '1') return null;
+  // R935：独立画布页同样会压工具条——CanvasApp 按 homeLinkVisible() 给工具条让出 72px 左净空。
   // 独立页两态共用一颗角标样式（fixed 位置/配色沿用原样）。
   const badgeStyle = {
     position: 'fixed', left: 10, top: 10, zIndex: 4000,
@@ -29,8 +49,8 @@ export default function HomeLink() {
     fontSize: 'var(--fs-sm, 12px)', textDecoration: 'none', opacity: 0.82,
   } as const;
   return (
-    <a href="app.html" data-testid="home-link-exit" title={t('回到启动首页（工程文档列表）')} style={badgeStyle}>
-      ‹ {t('首页')}
+    <a href="app.html" data-testid="home-link-exit" ref={linkRef} className="home-link-exit" title={t('回到启动首页（工程文档列表）')} style={badgeStyle}>
+      <span aria-hidden="true">‹</span> <span className="home-link-text">{t('首页')}</span>
     </a>
   );
 }

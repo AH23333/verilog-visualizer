@@ -797,3 +797,10 @@ textarea:focus-visible,
 @media (max-width: 460px) {
   body:not([data-ide-shell='1']) [data-canvas-notice] { --vv-canvas-notice-top: 42px; }
 }
+
+/* R935：独立画布 280/320 档「‹ 首页」宽 62/55px，工具条为它让左净空后只剩 67/107px；
+   窄档角标只留「‹」图标（title 仍念全名），ResizeObserver 自然把净空缩到 ~41px。 */
+@media (max-width: 360px) {
+  .home-link-exit { padding-left: 7px !important; padding-right: 7px !important; }
+  .home-link-exit .home-link-text { display: none; }
+}

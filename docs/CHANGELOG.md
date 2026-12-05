@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R935] 独立画布「‹ 首页」压住工具条首钮
+- 真窗（`index.html?src=top.v`，英文界面）：左上「‹ 首页」fixed 于 (10,10)、宽 58.8–62.2；画布工具条从 x8 起，首颗「Recompile」x19–113，被角标盖掉约 53px，截图上只剩「ompile」；中文「‹ 首页」宽 43.2 也同样压住「重新编译」。
+- `src/components/HomeLink.tsx`：导出 `homeLinkVisible()`（桌面壳且非壳内）供工具条判定；角标挂 ref，新增可选 `onWidth` 用 `ResizeObserver` 上报实宽；按钮文本拆成箭头与 `.home-link-text`，`title` 仍念全名。
+- `src/index.css`：新增 `@media (max-width:360px)`——`.home-link-exit` 内距收到 7px，`.home-link-text` 隐藏，窄档角标只剩「‹」（20/19px 宽）。
+- `src/canvas/CanvasToolbar.tsx`：新增 `reserveLeft` 入参，定位改 `left: 8 + reserveLeft`；`src/canvas/CanvasApp.tsx` 新增 `homeReserve`（初值 72）与 `onHomeWidth` 实宽回填，`<HomeLink onWidth={onHomeWidth} />`，工具条 `reserveLeft={!embedded && homeLinkVisible() ? homeReserve : 0}`。
+- 真窗回读：英文 800/320/280 角标宽 58.8/20/20，工具条 x83/44/44、宽 584/143/103；中文 800/320/280 角标 43.2/19/19，工具条 x68/43/43、宽 660/205/165；三档 `homeOverlap` 与 `snapOverlap` 全 0，首颗「Recompile/重新编译」完整可见。280 档工具条 103px 仍可横滚取后续控制，`snap` 按钮独立在右。
+- 新增 `tests/unit/homeLinkToolbarR935.test.ts`（2 测）；相关 3 册 6 测全绿；`tsc --noEmit` 0。
+
 ## [R934] 英文界面「上一版」压住画布工具条
 - 真窗（`index.html?src=top.v`，英文界面，800/320/280）：`.snap-open` 实测宽 108.6px、右缘 8；画布工具条只按 `reserveRight=56` 让位，三档右缘 736/256/216，与按钮左缘 683.4/203.4/163.4 恒重叠 52.6px——滚动到尾巴，最后一颗导出钮右缘 665.3 仍躲在按钮下；中文「上一版」47.4px 时反有 8.6px 间隙。
 - `src/components/SnapshotEntry.tsx`：新增可选 `onWidth?: (width:number)=>void`，按钮挂 ref，`ResizeObserver` 首次及尺寸变化时把 `getBoundingClientRect().width` 报给同屏工具条；`DocApp` 不传则行为不变。

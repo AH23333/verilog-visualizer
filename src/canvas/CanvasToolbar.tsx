@@ -30,6 +30,8 @@ interface Props {
   sourceName?: string;
   /** R911：右上角另有悬浮钮时给工具条右端留出的净空（px）；不传＝原来的贴边 8px */
   reserveRight?: number;
+  /** R935：左上角「‹ 首页」浮标占位（px）；不传＝贴边 8px */
+  reserveLeft?: number;
 }
 
 export default function CanvasToolbar({
@@ -38,6 +40,7 @@ export default function CanvasToolbar({
   onCopyToSandbox, onExportSvg, onExportJson, onExportNetlist,
   onRecompile, sourceName,
   reserveRight = 0,
+  reserveLeft = 0,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const exportBoxRef = useRef<HTMLDivElement>(null);
@@ -126,7 +129,7 @@ export default function CanvasToolbar({
   return (
     <div
       style={{
-        position: 'absolute', top: 8, left: 8, right: 8 + reserveRight, zIndex: 20,
+        position: 'absolute', top: 8, left: 8 + reserveLeft, right: 8 + reserveRight, zIndex: 20,
         display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flexShrink: 0,
         padding: '4px 10px', background: 'var(--surface)',
         border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',

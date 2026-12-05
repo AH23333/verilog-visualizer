@@ -19,7 +19,7 @@ import ChatPanel from './ChatPanel';
 import SettingsDock from './SettingsDock';   // R200／#120 前半：只读那张"设置与姿态"脸＋它的入口（文档画布挂同一颗）
 import SnapshotEntry from '../components/SnapshotEntry';   // R297／#195：那颗「上一版」（.djs 页早有・这张画布直到今天才长出来）
 import { useSnapshots } from '../hooks/useSnapshots';      // R297：列版／退回那套状态的一份主人（⛔ 在两页各写一遍）
-import HomeLink from '../components/HomeLink';
+import HomeLink, { homeLinkVisible } from '../components/HomeLink';
 import CanvasToolbar from './CanvasToolbar';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）
 import { onCanvasCmd } from '../app/ideBus';   // R401／I4：命令面板业务颗的接收缝
@@ -88,6 +88,8 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
   const [chatOpen, setChatOpen] = useState(false);
   const [snapReserve, setSnapReserve] = useState(56);   // R934：工具条给「上一版」让出的净空，按实宽回填
   const onSnapWidth = useCallback((w: number) => setSnapReserve(Math.ceil(w) + 16), []);
+  const [homeReserve, setHomeReserve] = useState(72);   // R935：工具条给「‹ 首页」让出的左净空，按实宽回填
+  const onHomeWidth = useCallback((w: number) => setHomeReserve(Math.ceil(w) + 16), []);
   const [waveEpoch, setWaveEpoch] = useState(0);
   const waveGetChannels = useCallback(() => canvasRef.current?.getWaveChannels() ?? [], []);
   const waveGetSample = useCallback(() => canvasRef.current?.getWaveSample() ?? null, []);
@@ -604,7 +606,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       style={{ position: 'relative', width: '100%', flex: '1 0 auto', minHeight: 120, overflow: 'hidden' }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <HomeLink />
+      <HomeLink onWidth={onHomeWidth} />
       {/* 画布本体 / 空态 */}
       <div style={{ position: 'absolute', inset: 0 }}>
         {hasCircuit ? (
@@ -683,6 +685,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           onExportJson={doExportJson}
           onExportNetlist={doExportNetlist}
           reserveRight={selfSrc ? snapReserve : 0}
+          reserveLeft={!embedded && homeLinkVisible() ? homeReserve : 0}
         />
       )}
 
