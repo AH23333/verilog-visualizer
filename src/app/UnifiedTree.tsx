@@ -655,9 +655,11 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
               灌满 node_modules（懒是硬要求）；统一树的「展开」永远是用户点开一层拉一层。
               onMove＝拖拽收口；noteGuard 把截断注伪行排除在多选/拖拽之外（disableDrop 同判——注行
               当落点＝onMove 拿 note: id 截目录路径的旧洞，R421 一并堵上）。 */}
+          {/* R966：rowHeight 是虚拟化的行距，必须与 `.ide-node` 的 24px 同步——
+              22px 行高＋零行距会让整行单击目标低于 24px。 */}
           <Tree key={treeEpoch} ref={treeApi} data={treeData} width={box.size[0]} height={box.size[1]}
             dndManager={dndManager}
-            rowHeight={22} indent={16} openByDefault={false} initialOpenState={initialOpenState}
+            rowHeight={24} indent={16} openByDefault={false} initialOpenState={initialOpenState}
             onActivate={onActivate} onToggle={onToggle} onMove={onMove}
             disableSelect={noteGuard} disableDrag={noteGuard} disableDrop={dropGuard}
             onContextMenu={blankContext}

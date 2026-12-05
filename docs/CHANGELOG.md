@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R966] 资源管理器树行只有 22px 高
+- 真窗 `app.html` 英文，seed `top.v/a.v/b.v`：`.ide-node` 与 `[role="treeitem"]` 实高均 **299×22px**，三行 y=59/81/103（步长 22，行间零空隙），整行单击目标低于 24px。
+- 根因：`UnifiedTree.tsx` 的虚拟化 `rowHeight={22}` 与 `ide.css` 的 `.ide-node { line-height:22px; height:22px }` 同一颗孤数；树行是整行点击面（单击预览、双击转正），22px 行高＋零间距＝命中带不足 24px。
+- 修法：虚拟化 `rowHeight` 与 `.ide-node` 高度/行高同步改 **24px**，行内图标/缩进/省略号行为不动；窄档 320/280 的 Explorer 本就被宽度闸收成 0 宽，不涉及可见树行。
+- 真窗回读：800 档三行 `.ide-node` 与 `[role="treeitem"]` 均 **299×24px**，y=59/83/107（步长 24），`documentElement.scrollWidth == innerWidth`；截图行图标与文件名无裁切。
+- 新增 `tests/unit/treeRowTargetR966.test.ts`（2 测）；`treeRowTargetR966`＋`ideShell` 2 册 148 测全绿；`tsc --noEmit` 0。
+
 ## [R965] 命令面板每行只有 22px 高
 - 真窗 `app.html` 英文，`Ctrl+Shift+P` 打开命令面板：320/280 档 106 条命令行实高均为 22px（宽 286/250），相邻行无间距，低于 24px 命中目标；键盘/鼠标整行落锤都在 22px 内。
 - 根因：`ide.css` 的 `.vv-palette [cmdk-item]` 写死 `height: 22px`；`CommandPalette.tsx` 的 PageUp/PageDown 行高兜底也写 22，CSS 与脚本同一颗孤数。

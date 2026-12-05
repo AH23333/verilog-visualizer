@@ -237,6 +237,8 @@
 .ide-side-resizer:hover, .ide-side-resizer:active { background: var(--ide-accent); }
 /* R667tw：4px 分隔条可 Tab 可方向键调宽，旧形没有任何焦点环——键盘用户看不见自己停在哪。 */
 .ide-side-resizer:focus-visible { outline: 2px solid var(--ide-accent, #4daafc); outline-offset: 0; background: var(--ide-accent); }
+/* R966：树行是整行点击目标（单击预览、双击转正），22px 行高与相邻行零间距＝
+   命中带不足 24px；行高/line-height 抬到 24，虚拟化 rowHeight 同步（UnifiedTree）。 */
 .ide-node {
   display: flex;
   align-items: center;
@@ -244,8 +246,8 @@
   white-space: nowrap;
   cursor: pointer;
   font-size: 13px;
-  line-height: 22px;
-  height: 22px;
+  line-height: 24px;
+  height: 24px;
   padding-right: 8px;
   color: var(--ide-chrome-fg);
   position: relative;   /* R466⑦：缩进引导线的定位基准（引导线是行内绝对定位的伪列） */
