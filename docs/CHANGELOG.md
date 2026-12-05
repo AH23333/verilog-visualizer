@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R882] 终端门脸长错误串在 280 档横溢
+- 真窗（终端门脸 harness 注入一条 160 字符 `[API_TERM_SPAWN_FAILED] EACCES` 长路径）：280 档门脸 `w280`、`scrollWidth 285`，横向多 5px；错误段 `x−4.9`、`w289.8`，整段左右各溢出门脸。
+- 根因：`.vv-term-gate` 是 `flex-direction:column`＋`align-items:center`，`<p>` 的 cross-size 默认吃 min-content，长无空格串把段落撑到 290；没有 `max-width` 与任意断行。
+- `src/app/ide.css`：`.vv-term-gate p` 补 `max-width:100%`、`min-width:0`、`overflow-wrap:anywhere`。
+- 真窗回读：280/320/1120 档门脸 `scrollWidth=clientWidth`（280/320/1120）、`over=false`；错误段 `w216/256/1056`、`x32`，全部回内边距内；`docW` 同视口。
+- 新增 `tests/unit/terminalGateWrapR882.test.ts`（3 测）；定向 1 册 3 测、`tsc --noEmit` 0。
+
 ## [R881] QuickPick 长选项在 280 档横穿清单
 - 真窗（独立挂载 `QuickInputLayer`＋`showPick`，首项标签为 64 字符无分隔符串，说明同排、detail 为长路径）：280 档清单 `w255.6`、`scrollWidth 671`，横向多出 415px；首项行同样 671/256，标签自身 `w654.7`、右缘到 682.9，清单内出现横向内滚。
 - 根因：`PickView` 的选项按钮没有 `min-width:0` 与任意断行，标签/说明两个不可断的 inline span 按整串取宽。

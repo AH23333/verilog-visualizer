@@ -1399,6 +1399,7 @@ tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px
   background: var(--ide-panel-bg, rgba(30, 30, 30, 0.92)); font-size: 12px; line-height: 1.6;
 }
 .vv-term-gate .codicon { font-size: 22px; }
+.vv-term-gate p { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .vv-term-gate-actions { display: flex; gap: 8px; }
 /* ── B70：终端多会话 tab 条 ── */
 .vv-term-tabs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; }
