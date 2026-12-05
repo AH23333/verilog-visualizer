@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R911] 画布工具条与「上一版」悬浮钮重叠
+- 真窗（`index.html?src=top.v`，800/320/280）：「上一版」是 `position:fixed; top:8; right:8`，画布工具条也是 `absolute; top:8; left:8; right:8`；两者在右上角叠在一起。320 档工具条含 700 内容、可视仅 302，横滚到尽头时「导出」落在 `232..301`，被宽 47.4 的悬浮钮压住；280 档「导出」`192..261` 同样被压。`elementFromPoint` 落点命中 `data-snap-open` 悬浮钮＝右端导出点不到。
+- `src/canvas/CanvasToolbar.tsx`：新增 `reserveRight?: number`，容器右端改为 `right: 8 + reserveRight`（默认 0＝原贴边）。`src/canvas/CanvasApp.tsx`：独立画布（`selfSrc`）传 `reserveRight={selfSrc ? 56 : 0}`＝悬浮钮 47.4 宽＋8px 间隔。
+- 真窗回读：800 工具条右缘 736、320 为 256、280 为 216；「上一版」左缘 744.6/264.6/224.6，三档均留 8.6px 净空。横滚到尽头后「导出」右缘 701.4/245.4/205.4，与悬浮钮零重叠；`elementFromPoint` 三档均命中 `BUTTON:export`。悬浮钮仍 47.4×24 可点。
+- 新增 `tests/unit/canvasToolbarSnapshotOverlapR911.test.ts`（2 测）；画布工具条相关 8 册 11 测全绿；`tsc --noEmit` 0。
+
 ## [R910] 波形通道滚动区键盘不可达
 - 真窗（`index.html?src=top.v`，带时钟与 4 位总线，工具栏「波形」，800/320/280）：波形面板的通道滚动容器只有 `overflowY:auto`，无 `tabIndex`、无角色/区域名；AXE 4.10 报 `scrollable-region-focusable` serious。320 档实测 `scrollHeight 316 / clientHeight 202`，键盘用户无法把焦点移进列表，后面的 N2–N4 通道只能靠指针滚到。
 - `src/components/WaveformPanel.tsx`：滚动容器补 `tabIndex={0}`、`role="region"`、`aria-label={t('波形通道')}`，保留原 `ref`/`overflowY`/内边距；画布 `role="img"` 与既有 `aria-label` 不动。

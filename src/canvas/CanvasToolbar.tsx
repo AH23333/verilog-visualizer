@@ -28,6 +28,8 @@ interface Props {
   onRecompile?: () => void;
   /** 正在编译哪份源码（上屏给用户确认"这张图来自哪颗文件"） */
   sourceName?: string;
+  /** R911：右上角另有悬浮钮时给工具条右端留出的净空（px）；不传＝原来的贴边 8px */
+  reserveRight?: number;
 }
 
 export default function CanvasToolbar({
@@ -35,6 +37,7 @@ export default function CanvasToolbar({
   waveOpen, inputsOpen, onToggleWave, onToggleInputs,
   onCopyToSandbox, onExportSvg, onExportJson, onExportNetlist,
   onRecompile, sourceName,
+  reserveRight = 0,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
   const exportBoxRef = useRef<HTMLDivElement>(null);
@@ -123,7 +126,7 @@ export default function CanvasToolbar({
   return (
     <div
       style={{
-        position: 'absolute', top: 8, left: 8, right: 8, zIndex: 20,
+        position: 'absolute', top: 8, left: 8, right: 8 + reserveRight, zIndex: 20,
         display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flexShrink: 0,
         padding: '4px 10px', background: 'var(--surface)',
         border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',

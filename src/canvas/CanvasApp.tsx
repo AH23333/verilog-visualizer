@@ -680,6 +680,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           onExportSvg={doExportSvg}
           onExportJson={doExportJson}
           onExportNetlist={doExportNetlist}
+          reserveRight={selfSrc ? 56 : 0}
         />
       )}
 
