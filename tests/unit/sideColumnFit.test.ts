@@ -218,7 +218,7 @@ describe('R592 C) 骨架列轨（真窗 400×700 实测的凭空可滚＝同 R59
     expect(at, '.ide-shell 不在册').toBeGreaterThan(-1);
     const block = css.slice(at, css.indexOf('}', at));
     expect(block, '列轨仍吃 auto＝窄窗被内容顶宽').toContain('grid-template-columns: minmax(0, 1fr);');
-    expect(block, '行轨那颗是本颗的先例（35px｜minmax(0,1fr)｜22px）').toContain('grid-template-rows: 35px minmax(0, 1fr) 22px;');
+    expect(block, '行轨那颗是本颗的先例（35px｜minmax(0,1fr)｜24px）').toContain('grid-template-rows: 35px minmax(0, 1fr) 24px;');
     expect(block).toContain('overflow: hidden;');
     // 真余诚实：注释必念「R615 收起一段已拍板＋坞在场所余 192 归 #33 二段浮层案」——⛔ 写成一片已修。
     const note = css.slice(at, at + 1600);

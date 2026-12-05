@@ -122,9 +122,9 @@ function migrateIntoStatusbar(): void {
       host.setAttribute('role', 'status');
     }
   } else if (!host.style.position) {
-    // 独立页／状态栏还没挂出来：原浮层位（R372 的抬升口径原样）
+    // 独立页／状态栏还没挂出来：原浮层位（R372 的抬升口径原样；R967 状态栏 24px ⇒ 24+8＝32）
     const shellNow = document.body.dataset.ideShell === '1';
-    host.style.cssText = 'position:fixed;left:10px;bottom:' + (shellNow ? '30px' : '8px') + ';z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
+    host.style.cssText = 'position:fixed;left:10px;bottom:' + (shellNow ? '32px' : '8px') + ';z-index:2200;font:11px/1.4 system-ui,-apple-system,sans-serif;'
       + 'color:var(--ide-chrome-muted,#8b93a3);background:var(--ide-chrome,rgba(18,21,28,.72));border:1px solid var(--ide-border,#2c313c);border-radius:6px;padding:3px 9px;'
       + 'pointer-events:none;user-select:none;';
     host.setAttribute('role', 'complementary');

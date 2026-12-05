@@ -17,7 +17,7 @@
 .ide-shell {
   height: 100vh;
   display: grid;
-  grid-template-rows: 35px minmax(0, 1fr) 22px;
+  grid-template-rows: 35px minmax(0, 1fr) 24px;
   /* R592／#30：列轨同 rows 的纪律——`auto` 轨的下界＝内容 min-content，窄窗下（真窗 400×700 实测）
      轨宽算成 **447.781px** 而 `.ide-shell` 客户端宽只有 400 ⇒ 整壳凭空可滚（与 R591 那颗「凭空可滚范围」
      同族病根）。写 `minmax(0, 1fr)` 后轨宽回到 400；与上面那颗封顶同批实测：`.ide-body` 448→400、
@@ -364,7 +364,9 @@
 .ide-aux-btn:hover { background: var(--ide-list-hover); }
 .ide-aux-btn .codicon { font-size: 15px; flex: none; }
 
-/* ── 状态栏（22px・12px・tabular-nums・左＝工程目录・右＝真颗数——statusbarpart.css:6-14,57-64,87-95） ── */
+/* ── 状态栏（24px 命中地板・12px・tabular-nums・左＝工程目录・右＝真颗数）
+   R967：原 22px 条高装不下全局 24px 按钮地板——读数钮实高 24、上下各溢 1.5px，
+   底缘被视口裁掉。条高抬到 24px；1px 分隔线改内阴影，别吃掉按钮的 1px 高。 ── */
 .ide-statusbar {
   display: flex;
   align-items: center;
@@ -372,7 +374,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--ide-chrome-fg);
   background: var(--ide-chrome);
-  border-top: 1px solid var(--ide-border);
+  box-shadow: inset 0 1px 0 var(--ide-border);
   overflow: hidden;
   white-space: nowrap;
 }
@@ -402,7 +404,7 @@
 /* B1：状态栏可点读数钮（Ln/Col——VS Code statusbarItem hover 形：inherit 字色＋hover 亮底）。
    ⚠ longhand 四颗——`font:` shorthand 带 inherit 会被浏览器整条丢弃（R366 探针案，ideShell.test ⑥ 钉着）。 */
 .ide-status-item {
-  margin: 0; padding: 0 8px; height: 22px; border: none; background: none;
+  margin: 0; padding: 0 8px; height: 24px; border: none; background: none;
   color: inherit; cursor: pointer; font-variant-numeric: tabular-nums;
   font-family: inherit; font-size: inherit; font-weight: inherit; line-height: inherit;
 }

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R967] 状态栏读数钮被 22px 条高裁掉底缘
+- 真窗 `app.html` 英文 800/320/280：状态栏条高 **22px**（y698–720），可点读数钮（问题计数/通知铃）实高 **24px**、y697.5–721.5；上缘溢 0.5px、底缘溢 1.5px，底缘被视口裁掉，可见命中带只剩 22px。
+- 根因：R797 的全局 `button { min-height: 24px }` 把状态栏钮撑到 24px，而 `.ide-shell` 行轨与 `.ide-status-item` 仍按 22px 布局；`.ide-statusbar` 的 `border-top` 又占走 1px 内容高，按钮始终装不进条内。
+- 修法：状态栏行轨与读数钮同步 **24px**；1px 分隔线由 `border-top` 改 `box-shadow: inset 0 1px 0 var(--ide-border)`，不占布局高；状态栏未挂出时调试角标的让位 30→32px（24＋8）。
+- 真窗回读：800/320/280 状态栏均 **24px**（y696–720），两颗读数钮 **24px**（底 720），`documentElement.scrollHeight == innerHeight == 720`；顶部分隔线仍在，截图无裁切。
+- 新增 `tests/unit/statusBarTargetR967.test.ts`（2 测）；状态栏/布局相关 9 册 177 测全绿；`tsc --noEmit` 0。
+
 ## [R966] 资源管理器树行只有 22px 高
 - 真窗 `app.html` 英文，seed `top.v/a.v/b.v`：`.ide-node` 与 `[role="treeitem"]` 实高均 **299×22px**，三行 y=59/81/103（步长 22，行间零空隙），整行单击目标低于 24px。
 - 根因：`UnifiedTree.tsx` 的虚拟化 `rowHeight={22}` 与 `ide.css` 的 `.ide-node { line-height:22px; height:22px }` 同一颗孤数；树行是整行点击面（单击预览、双击转正），22px 行高＋零间距＝命中带不足 24px。

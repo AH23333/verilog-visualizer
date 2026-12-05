@@ -391,7 +391,7 @@ expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠�
     // 双主题：ide.css 令牌表（dark 正本＋light 覆写）＋档位主人（IdeShell 写・app.html 先行脚本读）。
     expect(ideCss, 'codicons 字体表真被引入').toContain("@import '@vscode/codicons/dist/codicon.css';");
     expect(read('src/app/themeTokens.ts'), '亮色令牌覆写面（批次 A-1：值表迁 registry——buildThemeCss 产出）').toContain("html[data-ide-theme='light'] {");
-    expect(ideCss, '框架度量（标题栏 35px・主体・状态栏 22px——VS Code 真值）').toContain('grid-template-rows: 35px minmax(0, 1fr) 22px;');
+    expect(ideCss, '框架度量（标题栏 35px・主体・状态栏 24px＝R967 命中地板）').toContain('grid-template-rows: 35px minmax(0, 1fr) 24px;');
     expect(ideCss, '侧栏宽度列（可拖・默认 300px＝VS Code layout.ts:2879）').toContain('width: var(--ide-side, 300px);');
     // R366 CSS 校准刀（VS Code 源码实测值——docs/VSCODE_SOURCE_STUDY.md 抄表 1-4 项）：
     // pane 节头高/行高・11px bold・大写（paneview.css:25-43；KEEP IN SYNC paneview.ts:40）。
