@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R879] 首页最近工程长名在 280 档把欢迎页撑到 747
+- 真窗（假宿主把 `vvh_recent_projects` 覆写为一条 78 字符无分隔符工程名）：280 档 `.home` `scrollWidth 747/280`、整页横多 467px；左栏 `w702.7`、最近工程行 `w718.7`，工程名 `w694.7`、右缘到 730.7，路径行 `w702.7`、右缘到 738.7。
+- 根因：窄档 `.welcome-cols` 只把列改成 `1fr`，grid item 仍按默认 `min-width:auto` 吃长工程名的 min-content；`.recent-name` 也没有收缩与省略，整串按原宽参与布局。
+- `src/app/ide.css`：`.welcome-left`／`.welcome-right` 补 `min-width:0`；`.recent-name` 补 `flex:1 1 auto`、`min-width:0`、单行省略。
+- 真窗回读：280/320/1120 档 `.home` `scrollWidth=clientWidth`（280/320/1080）、`over=0`；280 左栏 `w208`、行 `w224`、工程名与路径 `w208`，320 左栏 `w248`、行 `w264`，1120 左栏 `w300`、行 `w316`。
+- 新增 `tests/unit/homeRecentNameR879.test.ts`（3 测）；定向 2 册 149 测、`tsc --noEmit` 0。
+
 ## [R878] 设置页 AI 服务行与授权/关闭面清单长串在 280 档横溢
 - 真窗（设置页注入单颗 78 字符无分隔符的 `boundSubjects`／`closedSurfaces`、长路径备注与长 bin/env）：280 档内容盒 `w188`、`scrollWidth 607`，横向多出 419px；AI 服务右串 `w549.9`、右缘到 662.7，授权调用方行 `595/168`，关闭面行 `597/168`。
 - 根因：AI 服务两栏仍是 `display:flex` 不换行，右串没有 `overflowWrap`；授权调用方、备注、关闭面三行同样按整串取宽。

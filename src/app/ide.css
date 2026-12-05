@@ -660,6 +660,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 /* U7（体验走查卷五）：第二列 minmax(0,1fr)——旧形 1fr 默认 min-width:auto＝卡片网格
    的 2×260px 内容宽反推撑爆列，AI 面板开着时右列卡片被截半（w01 截图实锤）。 */
 .vv-welcome .welcome-cols { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; text-align: left; }
+.vv-welcome .welcome-left,
+.vv-welcome .welcome-right { min-width: 0; }
 @media (min-width: 1440px) { .vv-welcome .welcome-cols { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 48px; } }
 @media (max-width: 860px) { .vv-welcome .welcome-cols { grid-template-columns: 1fr; gap: 28px; } }
 /* U7b（体验走查卷十一・r402 [17] 实锤）：折叠⛔ 只吃视口——AI 面板（dockview 右坞 320）把首页挤窄时
@@ -726,7 +728,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .vv-welcome .recent-row:hover { background: var(--ide-list-hover); }
 .vv-welcome .recent-row .codicon { flex: none; color: var(--ide-editor-muted); }
-.vv-welcome .recent-name { color: var(--ide-editor-fg); font-weight: 550; }
+.vv-welcome .recent-name { flex: 1 1 auto; min-width: 0; color: var(--ide-editor-fg); font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vv-welcome .recent-path { flex-basis: 100%; min-width: 0; color: var(--ide-editor-muted); font-size: 11.5px; padding-left: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vv-welcome h2.sec { font-size: 15px; font-weight: 600; color: var(--ide-editor-fg); margin: 0 0 10px; }
 /* U7：repeat(2,...) 硬两列改 auto-fill——可用宽度只装得下一颗时自动单列（⛔ 截半）。 */
