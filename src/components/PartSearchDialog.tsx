@@ -121,7 +121,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
               style={{
                 display: 'block', width: '100%', textAlign: 'left', border: 'none', cursor: 'pointer',
                 background: 'transparent', color: 'var(--text)', padding: '6px 8px', borderRadius: 6,
-                fontFamily: 'inherit',
+                fontFamily: 'inherit', minWidth: 0, overflowWrap: 'anywhere',
               }}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') { e.preventDefault(); focusResult(1); }

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R888] 部件搜索结果长名横穿弹窗
+- 真窗（`part-search-harness` 挂 `PartSearchDialog`，结果项 label 为 89 字符无分隔符实例名 `inst_AAAA…`，net 为 44 字符无分隔符串）：280 档结果行 `w226`、`scrollWidth 830`，横向多出 604px；label 单行宽 774.1、右缘 809.1，type 与 net 被顶到行外；320 档行 `w266` 仍 `sw830`，1120 档行 `w466` 仍 `sw830`，长名在所有宽度都穿出弹窗。
+- 根因：结果按钮只有 `display:block;width:100%`，没有 `min-width:0` 与任意断行；两个 inline span 内的无空格实例名按整串取宽，按钮自身不收缩。
+- `src/components/PartSearchDialog.tsx`：结果按钮补 `minWidth:0`＋`overflowWrap:'anywhere'`，label / type / net 继承任意断行。
+- 真窗回读：280/320/1120 档行 `scrollWidth=clientWidth`（226/266/466）、`itemOverflow=false`；label 宽 205.3/249.7/445.2，net 宽 208/248/376.9，右缘最大 243/284.7/711.9，全部回行内；`pageerror=0`。
+- 新增 `tests/unit/partSearchLongLabelR888.test.ts`（3 测）；定向 11 册 13 测、`tsc --noEmit` 0。
+
 ## [R887] QuickPick 活动行 IDREF 被工程路径空白拆断
 - 真窗（`quickpick-idref-harness` 挂 `showPick`，首项 id/label 为 `C:/My Docs/space name.v`）：combobox 的 `aria-activedescendant` 是 `qi-opt-C:/My Docs/space name.v`，按空白拆成 3 段 IDREF，3 段全部命中不到元素；option 自身的 `id` 也含 3 处空白，HTML id 非法，屏幕阅读器读不到当前活动行。
 - 根因：`aria-activedescendant` 与 option `id` 都直接拼 `item.id`；`item.id` 在「添加文件」等 QuickPick 里就是工程路径，空白/反斜杠/冒号均可出现。
