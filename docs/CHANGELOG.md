@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R979] 表达式生成弹窗 320×360 上下各裁 72px，主按钮掉出视口
+
+- 真窗 `modal-harness-en.html?which=exprgen`（已补 `/src/index.css`，否则 Tailwind 布局类在夹具里全是死类）：320×360 面板高 **504px**、y **-72**、底 432，标题与表达式输入被裁在视口上方；280×360 高 **581px**、y **-110.5**、底 470.5。取消/生成在 y387–415（320）与 y425–453（280），首屏完全不可见，面板也无内滚。
+- 根因：`ExprGenDialog` 只有 `w-[460px] max-w-[92vw]`，没有视口高度帽；内容全按自然高度排，居中时上下同时越界。生成按钮英文长标签在窄档还会折成两行、文字落到按钮外。
+- 修法：面板加 `maxHeight:'calc(100vh - 16px)'`＋纵向 flex＋`overflow:hidden`；标题与内容拆开，内容区 `overflowY:auto / flex:1 / minHeight:0`；取消/生成移到滚动区外常驻页脚，页脚 `flexWrap:'wrap'`、按钮 `flexShrink:0 / whiteSpace:nowrap`。英文主按钮文案由 “Generate onto the canvas” 收为 **“Generate circuit”**，320/280 均单行放得下。输出名提示加 `flex:'1 1 120px'`，窄档整行换行，不再挤成逐词竖条。
+- 真窗回读：320/280 面板均 y8、高 344、底 352；内容区 239px 内滚（`scrollHeight 401/429`），取消/生成完整落在 **y307–335**，首屏可点；800×720 仍 460×407 居中，单行布局不变。
+- 更新 `tests/unit/exprNameInputs24R796.test.ts` 形钉，新增 `tests/unit/exprGenShortViewportR979.test.ts`（3 测）；表达式相关 13 册 19 测全绿；`tsc --noEmit` 0。
+
 ## [R978] 位宽方案短视口取消/应用只露 8px，要内滚才按得到
 
 - 真窗 `modal-harness-en.html?which=buswidth&err=1`：320×360 与 280×360 面板 y8–352；取消/应用在 y344–374，被面板底缘裁掉 22px，首屏只露按钮顶部；整框 `overflowY:auto`，要滚 40px 才能完整按到。

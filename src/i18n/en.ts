@@ -575,7 +575,7 @@ export const EN: Record<string, string> = {
   '（成为 Output 端口名，导出 Verilog 同名）': '(become Output port names, exported verbatim in Verilog)',
   '部件名，如 half_adder': 'Part name, e.g. half_adder',
   '存为部件并放置': 'Save as part and place',
-  '生成到画布': 'Generate onto the canvas',
+  '生成到画布': 'Generate circuit',
   '生成后开波形监视': 'Open the waveform monitor after generating',
   '部件实例内部网络不在画布上，无可监视通道': 'Part instances keep internal nets off the canvas — nothing to monitor',
   '输入部件名称（label / 类型 / 绑定名 / 网络）': 'Search parts (label / type / binding / net)',

@@ -52,13 +52,14 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
     <div className="fixed inset-0 z-[2100] flex items-center justify-center"
       style={{ background: 'var(--bg-overlay)' }} onClick={onCancel}>
       <div ref={panelRef} tabIndex={-1} className="animate-fade-in w-[460px] max-w-[92vw] rounded-xl border shadow-2xl"
-        style={{ background: 'var(--menu-bg)', borderColor: 'var(--border)' }}
+        style={{ background: 'var(--menu-bg)', borderColor: 'var(--border)',
+          maxHeight: 'calc(100vh - 16px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
         onClick={(e) => e.stopPropagation()}
         role="dialog" aria-modal="true" aria-label={t('布尔表达式生成电路')}>
-        <div className="px-5 pt-4 pb-2">
+        <div className="px-5 pt-4 pb-2" style={{ flex: 'none' }}>
           <span style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text)' }}>{t('布尔表达式 → 电路图')}</span>
         </div>
-        <div className="px-5 pb-4 flex flex-col gap-2">
+        <div className="px-5 pb-4 flex flex-col gap-2" style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0 }}>
           <input
             ref={inputRef}
             aria-label={t('布尔表达式')}
@@ -74,14 +75,14 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
               else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); }
             }}
           />
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
             <label htmlFor="expr-outname" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', flexShrink: 0 }}>{t('输出名')}</label>
             <input id="expr-outname" value={outName} readOnly={ok && (preview as ExprGenResult).outputs.length > 1}
               aria-disabled={(ok && (preview as ExprGenResult).outputs.length > 1) || undefined}
               onChange={(e) => { if (!(ok && (preview as ExprGenResult).outputs.length > 1)) setOutName(e.target.value); }} data-expr-outname className="vv-expr-input"
-              style={{ ...box, width: 72, minHeight: 24, padding: '3px 8px', opacity: ok && (preview as ExprGenResult).outputs.length > 1 ? 0.55 : 1 }}
+              style={{ ...box, width: 72, flexShrink: 0, minHeight: 24, padding: '3px 8px', opacity: ok && (preview as ExprGenResult).outputs.length > 1 ? 0.55 : 1 }}
               onKeyDown={(e) => { if (imeComposing(e.nativeEvent)) return; if (e.key === 'Enter') { e.preventDefault(); submit(); } }} />
-            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', flex: '1 1 120px', minWidth: 0 }}>
               {ok && (preview as ExprGenResult).outputs.length > 1 ? t('多输出语句自带名字：y = a&b; z = a|b') : t('（成为 Output 端口名，导出 Verilog 同名）')}
             </span>
           </div>
@@ -123,16 +124,17 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
             ? <div data-expr-preview role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--success, #22c55e)' }}>✓ {summary}</div>
             : <div data-expr-error role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{preview.error}</div>}
           {!gateNameOk && <div data-expr-gate-err role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{t('部件名需以字母/下划线/中文开头，仅含字母数字下划线中划线')}</div>}
-          <div className="flex justify-end gap-2 mt-2">
-            <button type="button" onClick={onCancel}
-              style={{ padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 'var(--fs-md)' }}>
-              {t('取消')}
-            </button>
-            <button type="button" onClick={submit} aria-disabled={!ok || !gateNameOk || undefined} data-expr-go
-              style={{ padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: 'none', background: ok && gateNameOk ? 'var(--accent)' : 'var(--surface-hover)', color: ok && gateNameOk ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)', cursor: ok && gateNameOk ? 'pointer' : 'not-allowed', fontSize: 'var(--fs-md)', fontWeight: 600 }}>
-              {gateMode ? t('存为部件并放置') : t('生成到画布')}
-            </button>
-          </div>
+        </div>
+        <div className="flex justify-end gap-2" style={{ flex: 'none', flexWrap: 'wrap', rowGap: 8, padding: '10px 20px 16px',
+          borderTop: '1px solid var(--border)', background: 'var(--menu-bg)' }}>
+          <button type="button" onClick={onCancel}
+            style={{ flexShrink: 0, whiteSpace: 'nowrap', padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: 'var(--fs-md)' }}>
+            {t('取消')}
+          </button>
+          <button type="button" onClick={submit} aria-disabled={!ok || !gateNameOk || undefined} data-expr-go
+            style={{ flexShrink: 0, whiteSpace: 'nowrap', padding: '0 14px', height: 28, borderRadius: 'var(--radius-md)', border: 'none', background: ok && gateNameOk ? 'var(--accent)' : 'var(--surface-hover)', color: ok && gateNameOk ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)', cursor: ok && gateNameOk ? 'pointer' : 'not-allowed', fontSize: 'var(--fs-md)', fontWeight: 600 }}>
+            {gateMode ? t('存为部件并放置') : t('生成到画布')}
+          </button>
         </div>
       </div>
     </div>
