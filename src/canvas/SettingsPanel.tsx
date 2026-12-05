@@ -233,7 +233,7 @@ function WindowOpenRows({ query, onlyModified }: { query: string; onlyModified: 
         );
       })}
       <div style={{ opacity: 0.8, marginTop: 4 }}>{t('本机设置对所有工程生效；工程设置里写了同一项时，以工程设置为准。')}</div>
-      {why ? <div data-testid="set-window-why" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
+      {why ? <div data-testid="set-window-why" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
 }
@@ -311,7 +311,7 @@ function EditorSettingsRows({ query, onlyModified }: { query: string; onlyModifi
         </div>
         );
       })}
-      {why ? <div data-testid="eset-why" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
+      {why ? <div data-testid="eset-why" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('被拒：{msg}', { msg: why })}</div> : null}
     </div>
   );
 }
@@ -622,7 +622,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
                         )}
                       </span>
                     </div>
-                    {rs ? <div id={`set-err-${k}`} data-testid={`set-err-${k}`} role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
+                    {rs ? <div id={`set-err-${k}`} data-testid={`set-err-${k}`} role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8, overflowWrap: 'anywhere' }}>{t('被拒：{msg}', { msg: rs })}</div> : null}
                     {/* ：那颗语言键改成＝当屏就地换措辞（applyLanguageSetting 置档广播＋入口根重渲染，⛔ 重载/⛔ remount）；写了⛔ 认的语系仍念原文。 */}
                     {k === 'language' && langApplied ? <div data-testid="set-lang-applied" role="status" style={{ paddingLeft: 8, opacity: 0.85 }}>{t('已写入：这一屏起按新档说话')}</div> : null}
                     {k === 'language' && langIgnored ? <div data-testid="set-lang-ignored" role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', paddingLeft: 8 }}>{t('「{v}」这个语言暂不支持：本屏仍按原语言显示', { v: langIgnored })}</div> : null}
@@ -635,8 +635,8 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             <div style={sec} hidden={focus !== 'all'}>
               <div style={{ fontWeight: 600 }}>{ignored.length ? t('有 {n} 项设置未生效', { n: ignored.length }) : t('没有未生效的设置')}</div>
               {ignored.map((i) => (
-                <div key={i.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <code>{i.key}</code><span>{t(WHY[i.why] ?? i.why)}</span>
+                <div key={i.key} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
+                  <code style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{i.key}</code><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{t(WHY[i.why] ?? i.why)}</span>
                 </div>
               ))}
             </div>
@@ -664,7 +664,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           <div style={sec}>
             <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
             <div>{st.grants.readError ? t('授权档案读不出（按默认策略运行）') : st.grants.present ? t('授权档案在场') : t('还没有授权档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
-            {st.grants.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
+            {st.grants.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
             {st.grants.boundSubjects.length ? <div>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
             {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8 }}>{n}</div>)}
           </div>
@@ -673,14 +673,14 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           <div style={sec}>
             <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('审计通道')}</div>
             <div>{st.audit.ready ? t('审计日志目录就绪') : t('审计日志目录不存在')} · {t('审计日志丢失 {n} 行', { n: st.audit.lost })} · {t('待写入 {n} 条', { n: st.audit.pending })}</div>
-            {st.audit.lastError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{String(st.audit.lastError)}</div> : null}
+            {st.audit.lastError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{String(st.audit.lastError)}</div> : null}
           </div>
         )}
         {focus === 'all' && st?.override && (
           <div style={sec}>
             <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('工程工具范围')}</div>
             <div>{st.override.readError ? t('工程配置文件读不出（按默认运行）') : st.override.present ? t('工程配置文件在场') : t('还没有工程配置文件')} · {st.override.narrowed ? t('调整过工具范围') : t('没有调整过工具范围')}</div>
-            {st.override.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的设置未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
+            {st.override.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的设置未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
             {st.override.closedSurfaces.length ? <div>{t('已按工程配置关闭：{list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
             {st.override.rejects.length ? <div>{t('有 {n} 项设置无法识别', { n: st.override.rejects.length })}</div> : null}
           </div>

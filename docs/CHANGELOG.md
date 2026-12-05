@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R877] 设置页未生效长键与授权/审计/工具范围长错误在 280 档横溢
+- 真窗（画布页切设置，`ignored` 注入 78 字符无点无空格键，`grants.readError`／`audit.lastError`／`override.readError` 各注入同一条 EACCES 长路径）：280 档内容盒 `w188`、`scrollWidth 706`，横向多出 518px；忽略键自身 `w632.8`、右缘到 725.5，原因字被推到 733.5；三段错误串右缘 352.7，整段可横拖。
+- 根因：未生效行 `display:flex` 不换行，`code` 按整串键名取宽；授权/审计/工具范围四处 `role="alert"` 只有颜色，没有 `overflowWrap`；`set-err-*`／`set-window-why`／`eset-why` 同族。
+- `src/canvas/SettingsPanel.tsx`：未生效行补 `flexWrap:'wrap'`，键与原因补 `minWidth:0`＋`overflowWrap:'anywhere'`；被拒行、配置读取失败、授权、审计、工具范围共六处 alert 补任意断行。
+- 真窗回读：280/320/1120 档内容 `scrollWidth=clientWidth`（188/228/564）、`over=0`、`wide=0`；被拒行（`failUpdateConfig` 长路径）错误段 280/320/1120 `168/208/544` 全等宽、高度 185.9 正常折行。
+- 新增 `tests/unit/settingsResidualWrapR877.test.ts`（3 测）；同步 `settingsNarrowR844` 的 `flexWrap` 4→5、`overflowWrap` 5→13；定向 3 册 7 测、`tsc --noEmit` 0。
+
 ## [R876] 沙盒文件绑定对话框的长文件名在 280 档横穿
 - 真窗（独立挂载 `SandboxFileBindingDialog`，文件名/绑定名/候选全部塞 60+ 字符无空格串）：280 档面板 `w264`、`scrollWidth 679`，横向多出 415px；标题自身 `651/208`，绑定行 `884/208`，下拉 `w876` 右缘到 920。320 档同样 679/304。1120 档虽在屏内，下拉也撑到 876。
 - 根因：标题和模块名都没有 `overflowWrap`；下拉虽 `flex:1`，但默认 `min-width:auto` 按最长 option 取固有宽，`flex-basis:0` 又把换行后的自己压成 56px 细条。
