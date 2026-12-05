@@ -3455,6 +3455,10 @@ export default function IdeShell() {
   const projectRootBase = status?.projectRoot
     ? status.projectRoot.split(/[\\/]/).filter(Boolean).slice(-1)[0] ?? ''
     : '';
+  // R892：starved（窄到连 170px 侧栏下界都放不下）时 fitSideColumn 交回 width=0，
+  // 但 aside 仍留着 1px 边框、搜索内容还能从 width:0 的盒里漏出 16px 一条。
+  // 统一用「真的在屏上」这颗判据：aside 不渲染，活动栏的 aria-expanded/controls 同步为假。
+  const sideVisible = sideOpen && !zen && sideFit.width > 0;
   return (
     <div className="ide-shell" data-workbench-root data-workbench-zen={zen ? '' : undefined} ref={rootRef}>
       {/* R667me：键盘用户绕过标题栏/活动栏/侧栏几十个停靠点的第一颗跳转链接；
@@ -3471,33 +3475,33 @@ export default function IdeShell() {
             B11：zen 时⛔ 渲染（⛔ 改 sideOpen 那套 state——退出 Zen 用户布局态要原样回来）。 */}
         {!zen && (
         <nav className="ide-activitybar" data-workbench-activitybar aria-label={t('活动栏')}>
-          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
-            title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideOpen && sideView === 'explorer'}
-            aria-controls={sideOpen && sideView === 'explorer' ? 'vv-sidebar' : undefined}
-            aria-current={sideOpen && sideView === 'explorer' ? 'true' : undefined}
+          <button type="button" className={'ide-ab-btn' + (sideVisible && sideView === 'explorer' ? ' ide-ab-active' : '')} data-workbench-toggle-sidebar
+            title={t('资源管理器')} aria-label={t('资源管理器')} aria-expanded={sideVisible && sideView === 'explorer'}
+            aria-controls={sideVisible && sideView === 'explorer' ? 'vv-sidebar' : undefined}
+            aria-current={sideVisible && sideView === 'explorer' ? 'true' : undefined}
             onClick={() => { if (sideView !== 'explorer') { setSideView('explorer'); setSideOpen(true); } else setSideOpen((v) => !v); }}><span className="codicon codicon-files" aria-hidden="true" /></button>
           {/* 批次 C1：搜索视图真按钮（VS Code 同位同形）——点同一颗收起侧栏；search.focus〔Ctrl+Shift+F〕走 openSearchView（开＋聚焦）。 */}
-          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
-            title={t('搜索')} aria-label={t('搜索')} aria-expanded={sideOpen && sideView === 'search'}
-            aria-controls={sideOpen && sideView === 'search' ? 'vv-sidebar' : undefined}
-            aria-current={sideOpen && sideView === 'search' ? 'true' : undefined}
+          <button type="button" className={'ide-ab-btn' + (sideVisible && sideView === 'search' ? ' ide-ab-active' : '')} data-workbench-toggle-search
+            title={t('搜索')} aria-label={t('搜索')} aria-expanded={sideVisible && sideView === 'search'}
+            aria-controls={sideVisible && sideView === 'search' ? 'vv-sidebar' : undefined}
+            aria-current={sideVisible && sideView === 'search' ? 'true' : undefined}
             onClick={toggleSearchView}><span className="codicon codicon-search" aria-hidden="true" /></button>
           {/* R455／报障单④⑤：编译源码／沙盒文档／大纲三颗独立视图钮（VS Code 活动栏同形——
               一档一满幅，退役"四节堆叠一屏挤"）。 */}
-          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'src' ? ' ide-ab-active' : '')} data-workbench-toggle-srcview
-            title={t('编译源码')} aria-label={t('编译源码')} aria-expanded={sideOpen && sideView === 'src'}
-            aria-controls={sideOpen && sideView === 'src' ? 'vv-sidebar' : undefined}
-            aria-current={sideOpen && sideView === 'src' ? 'true' : undefined}
+          <button type="button" className={'ide-ab-btn' + (sideVisible && sideView === 'src' ? ' ide-ab-active' : '')} data-workbench-toggle-srcview
+            title={t('编译源码')} aria-label={t('编译源码')} aria-expanded={sideVisible && sideView === 'src'}
+            aria-controls={sideVisible && sideView === 'src' ? 'vv-sidebar' : undefined}
+            aria-current={sideVisible && sideView === 'src' ? 'true' : undefined}
             onClick={() => toggleSideView('src')}><span className="codicon codicon-file-code" aria-hidden="true" /></button>
-          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'doc' ? ' ide-ab-active' : '')} data-workbench-toggle-docview
-            title={t('沙盒文档')} aria-label={t('沙盒文档')} aria-expanded={sideOpen && sideView === 'doc'}
-            aria-controls={sideOpen && sideView === 'doc' ? 'vv-sidebar' : undefined}
-            aria-current={sideOpen && sideView === 'doc' ? 'true' : undefined}
+          <button type="button" className={'ide-ab-btn' + (sideVisible && sideView === 'doc' ? ' ide-ab-active' : '')} data-workbench-toggle-docview
+            title={t('沙盒文档')} aria-label={t('沙盒文档')} aria-expanded={sideVisible && sideView === 'doc'}
+            aria-controls={sideVisible && sideView === 'doc' ? 'vv-sidebar' : undefined}
+            aria-current={sideVisible && sideView === 'doc' ? 'true' : undefined}
             onClick={() => toggleSideView('doc')}><span className="codicon codicon-circuit-board" aria-hidden="true" /></button>
-          <button type="button" className={'ide-ab-btn' + (sideOpen && sideView === 'outline' ? ' ide-ab-active' : '')} data-workbench-toggle-outlineview
-            title={t('大纲')} aria-label={t('大纲')} aria-expanded={sideOpen && sideView === 'outline'}
-            aria-controls={sideOpen && sideView === 'outline' ? 'vv-sidebar' : undefined}
-            aria-current={sideOpen && sideView === 'outline' ? 'true' : undefined}
+          <button type="button" className={'ide-ab-btn' + (sideVisible && sideView === 'outline' ? ' ide-ab-active' : '')} data-workbench-toggle-outlineview
+            title={t('大纲')} aria-label={t('大纲')} aria-expanded={sideVisible && sideView === 'outline'}
+            aria-controls={sideVisible && sideView === 'outline' ? 'vv-sidebar' : undefined}
+            aria-current={sideVisible && sideView === 'outline' ? 'true' : undefined}
             /* R466④：codicon-symbol-outline 在 @vscode/codicons 0.0.46-24 名册里**不存在**（css 无
                `.codicon-symbol-outline:before`）⇒ 这颗钮从 R455 起一直渲染成空槽＝用户报「大纲
                完全看不到图标」的正主。换名册里真有的 codicon-list-tree（大纲树同款形）。 */
@@ -3525,7 +3529,7 @@ export default function IdeShell() {
           </button>
         </nav>
         )}
-        {sideOpen && !zen && (   /* B11：zen 时侧栏同收（布局态 sideOpen ⛔ 动——退出原样回来） */
+        {sideVisible && (   /* B11：zen 时侧栏同收（布局态 sideOpen ⛔ 动——退出原样回来）；R892：starved→width 0 时不再留 1px 边/16px 搜索内容 */
           // R615／#33·R592 裁决：starved 档侧栏在渲染层收起（width=0）——收起态必须 `inert`：
           // width:0＋overflow:hidden 只管看不见，⛔ 管不住焦点，钮与树照旧进 Tab 环＝隐形键盘陷阱。
           <aside className="ide-sidebar" id="vv-sidebar" data-workbench-sidebar aria-label={t('侧栏')} inert={sideFit.width === 0}>

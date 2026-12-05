@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R892] 窄到侧栏下界都放不下时仍漏 1px 边框与 16px 搜索内容
+- 真窗（`app.html` 280/320/360/480 四档，点活动栏「搜索」）：320 档 `fitSideColumn` 已判 `starved`、`--ide-side=0px`，但 `<aside>` 仍留着 `w1`（0 宽＋1px 右边框），`[data-workbench-search]` 从零宽盒里漏出 `w16`、`scrollWidth 130`，搜索输入框只剩 `w14/cw0`；280 档同形。活动栏按钮却仍报 `aria-expanded=true`、`aria-controls` 指向这条 1px 的侧栏。
+- 根因：R615 的渲染层收起只把宽度归零，没有把「starved」接到挂载与活动栏 ARIA；`aside` 的 1px 边框和搜索面自身 min-content 仍在屏上占位。
+- `src/app/IdeShell.tsx`：新增 `sideVisible = sideOpen && !zen && sideFit.width > 0`；侧栏改由 `sideVisible` 挂载；五颗活动栏钮的 `aria-expanded` / `aria-controls` / 高亮态统一跟 `sideVisible`，不再指零宽 aside。
+- 真窗回读：280/320/360 档侧栏与搜索面均不在 DOM（`sidebar=null/search=null`），屏上无 1px 边与 16px 漏出内容；480 档仍为 `w193`、搜索面 `w192`，原布局不动。
+- 新增 `tests/unit/sideStarvedR892.test.ts`（3 测）；定向 `sideColumnFit` 16 测＋`narrowWindowFit` 18 测，共 37 测、`tsc --noEmit` 0。
+
 ## [R891] FSM 抬头长标签把「当前状态」挤成竖排
 - 真窗（`modal-harness?which=fsm&err=1`，标签为 30 字长实例名）：280 档抬头标题 `w169.8`，「当前状态 —」被 flex 压到 `w22.2`（整串自然宽 59.2），六个字挤成多行竖排；320 档仍只有 26.8、560 档 54.5，长标签下状态读数始终不可读。
 - 根因：抬头标题没有 `min-width:0` 与断行；「当前状态」和关闭钮都没有 `flex:none`，flex 收缩先压状态文字。
