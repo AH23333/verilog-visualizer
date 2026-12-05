@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R872] 检查点读取失败的长错误串在 320 档横向撑破
+- 真窗（`checkpoint-harness` 注入 `disk I/O error` 长路径、0 行）：320 档面板 `w320`、`scrollWidth 349`，错误段一段无空格路径横溢 29px；280 档同样按错误原宽出框。
+- 根因：`data-vv-cp-error` 的 `<p>` 没有 `overflowWrap`，长路径按 min-content 撑破卡片；`note` 早有 `anywhere`，错误段漏了。
+- `src/app/CheckpointInbox.tsx`：错误段补 `overflowWrap:'anywhere'`，仍是 `role="alert"`。
+- 真窗回读：280/320/1120 档 `scrollWidth=clientWidth`（280/320/680），错误文案全在卡内；console error 0。
+- 新增 `tests/unit/checkpointErrorWrapR872.test.ts`（2 测）；定向 9 册 58 测、`tsc --noEmit` 0。
+
 ## [R871] 跨文件改名清单 280 档裁掉关闭钮与路径判据
 - 真窗（独立挂载 `RenameReview`＋`openRenameReview` 6 处命中、长路径与长新名）：280 档面板右缘 264，抬头关闭钮 `x273.1–296.5` 整个落在面板外（`overflow:hidden` 裁死，键盘/鼠标都够不到）；命中行 `sw449`，长 `path:line` 一路把「拿不准」「模块声明」推到 `r478.5/r494.5`，用户看不到判据。320 档路径判据同样出框。
 - 根因：抬头标题 span 没有 `minWidth:0`，长新名按 min-content 顶住，把 `flex:none` 的关闭钮挤出；命中行 `code` 也不收、不换行，路径按原宽把徽标推出去。
