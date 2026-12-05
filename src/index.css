@@ -883,3 +883,10 @@ textarea:focus-visible,
   [data-memports-foot] { padding: 6px 10px !important; row-gap: 4px !important; }
   [data-memports-hint] { display: none !important; }
 }
+/* R1003：≤480 宽时 rd0 行折成五行，删除钮被排到行底（280 档 y324，清单底 293），
+   首屏够不到；删除钮钉到行右上，时钟下拉限宽让出右上角，行内不再给删除钮留第五行。 */
+@media (max-width: 480px) {
+  [data-memports-rd], [data-memports-wr] { position: relative; padding-right: 54px !important; }
+  [data-memports-del-rd], [data-memports-del-wr] { position: absolute; top: 4px; right: 4px; }
+  [data-memports-clock] select { max-width: 132px; }
+}
