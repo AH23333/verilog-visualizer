@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R926] 问题面板文件组头长路径截断后无全名
+- 真窗（`app.html` + 假宿主 `compileLog` 留档一条 279 字长路径、点状态栏问题钮开面板）：1120 档组头路径 span 709.6px、`scrollWidth 1679`；800 档 389.6px、`scrollWidth 1679`，省略号吞掉路径主体，span 无 `title`，悬停读不到完整文件路径；severity 档虽只显示「错误/警告」，但文件档是用户定位问题的唯一入口。
+- `src/app/BottomPanel.tsx`：组头词面提成 `groupLabel`（severity 档仍念「错误/警告」，文件档用 `g.path`），span 改 `title={groupLabel}>{groupLabel}`；省略号与组头行宽不变。
+- 真窗回读：1120/800 档 `title` 均为完整 279 字路径，可见文本仍为截断前 40 字，span 宽 709.6/389.6、`scrollWidth 1679` 不变。
+- 新增 `tests/unit/problemGroupTitleR926.test.ts`（2 测），并更新 `problemsGroupMode.test.ts` 的旧渲染表达式钉；问题面板 12 册 41 测全绿；`tsc --noEmit` 0。
+
 ## [R925] 内部电路弹窗页脚在窄屏挤没还原摘要、自动整理右溢
 - 真窗（`expand-harness.html`，长实例名 76 字）：800 档页脚摘要 span 只有 330px、`scrollWidth 379`，省略号吞掉「与编译模式钻取同一管线」后半段且无 `title`；320/280 档页脚三块挤成一行，摘要被压到 **0 宽**（`scrollWidth 379 / clientWidth 0`），整句「完整还原 · 绑定门定义渲染…」消失，右侧「自动整理布局」复选框右缘到 328.3、超出 320 视口和 288 弹窗右界，页脚 `scrollWidth 296 > clientWidth 256`。
 - `src/components/SandboxExpandModal.tsx`：页脚 `display:flex` 补 `flexWrap:'wrap'`；把 skipped/skippedDevs/还原来源/钻取层拼成 `footerNote` 一份，摘要 span 改用 `footerNote` 并挂 `title={footerNote}`，同时补 `flex:'1 1 200px'; minWidth:0`，让窄档摘要独占一行、缩放钮与「自动整理布局」依次换行，不再互相压成 0 或右溢。

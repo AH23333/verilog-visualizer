@@ -442,6 +442,9 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                 const collapsed = view.collapsed.has(g.path);
                 // B41：severity 模态的组头分流（path 键位借放 severity id——图标与词面认它，⛔ 当文件名渲染）。
                 const sevHead = view.groupMode === 'severity' ? (g.path === 'error' ? 'error' : 'warning') : null;
+                // R926：组头长路径在 800/1120 都只有 390/710px（scrollWidth 1679）且无 title；
+                // 词面提成一颗，可见文本与悬停全名同源（severity 档仍念「错误/警告」，不拿 id 当文件名）。
+                const groupLabel = sevHead === 'error' ? t('错误') : sevHead === 'warning' ? t('警告') : g.path;
                 return (
                   <li key={g.path} className="vv-bp-group" data-workbench-panel-group>
                     <button type="button" className="vv-bp-group-head" data-workbench-panel-group-head
@@ -450,7 +453,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
                       onClick={() => toggleProblemsGroup(g.path)}>
                       <span className={'ide-chevron' + (collapsed ? '' : ' ide-chevron-open')}><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
                       <span className={'codicon ' + (sevHead === null ? 'codicon-file' : sevHead === 'error' ? 'codicon-error' : 'codicon-warning')} aria-hidden="true" />
-                      <span className="vv-bp-group-path">{sevHead === 'error' ? t('错误') : sevHead === 'warning' ? t('警告') : g.path}</span>
+                      <span className="vv-bp-group-path" title={groupLabel}>{groupLabel}</span>
                       <span className="vv-bp-group-count">{g.rows.length}</span>
                     </button>
                     {!collapsed && (

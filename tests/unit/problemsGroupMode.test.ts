@@ -63,7 +63,8 @@ describe('B41 ③：接线钉', () => {
   });
   it('severity 组头＝图标/词面分流（path 键位借放 severity id——⛔ 当文件名渲染）', () => {
     expect(bp).toContain("const sevHead = view.groupMode === 'severity' ? (g.path === 'error' ? 'error' : 'warning') : null;");
-    expect(bp).toContain("{sevHead === 'error' ? t('错误') : sevHead === 'warning' ? t('警告') : g.path}");
+    expect(bp).toContain("const groupLabel = sevHead === 'error' ? t('错误') : sevHead === 'warning' ? t('警告') : g.path;");
+    expect(bp).toContain('<span className="vv-bp-group-path" title={groupLabel}>{groupLabel}</span>');
   });
   it('en 键在场', () => {
     const en = readFile('src/i18n/en.ts');
