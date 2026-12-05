@@ -353,7 +353,7 @@ export default function CommandPalette(props: {
                 >
                   {/* 勾态槽恒挂载（VS Code 菜单同款占位法——⛔ 勾不勾两行文字错位）。 */}
                   <span className={'vv-palette-check' + (item.checked ? ' codicon codicon-check' : '')} aria-hidden="true" />
-                  <span className="vv-palette-title">{item.title}</span>
+                  <span className="vv-palette-title" title={item.title}>{item.title}</span>
                   {item.keybinding && <span className="vv-palette-kb">{item.keybinding}</span>}
                 </Command.Item>
               ))}

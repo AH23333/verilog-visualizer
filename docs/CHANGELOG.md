@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R918] 命令面板候选长标题截断后无全名
+- 真窗（`app.html` + 假宿主 154 字文件名，Ctrl+P）：1120/800 档「转到文件」候选标题宽 550、`scrollWidth 1011`，省略号截断，`title` 为空；长路径在面板里没有补全路径。
+- `src/app/CommandPalette.tsx`：`.vv-palette-title` 补 `title={item.title}`，文件、符号、命令三类候选项共用该字段。
+- 真窗回读：1120/800 档标题 `title` 均为完整文件名，宽 550 与 `scrollWidth 1011` 不变，省略号保留。
+- 新增 `tests/unit/paletteTitleTitleR918.test.ts`（1 测）；命令面板 3 册 4 测全绿；`tsc --noEmit` 0。
+
 ## [R917] 资源管理器长文件名撑破行宽、裁断且无全名
 - 真窗（`app.html` + 假宿主，154 字 `.v` 文件名）：800/1120 档 arborist 行壳带 inline `width:100%; min-width:max-content`，整行被撑到 1050.8px，行名 span 1010.7px；侧栏 299px 只能硬裁，既没有省略号也没有 `title`，右侧绑定徽标与操作列被顶出侧栏。
 - `src/app/ide.css`：`.ide-node-name` 补 `min-width:0`（flex 收缩）；新增 `[id^="vv-sec-body-"] [role="treeitem"] { min-width: 0 !important; }` 收掉 arborist 行壳的 `max-content`。
