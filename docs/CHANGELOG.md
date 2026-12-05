@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R914] ChatPanel 服务下拉当前项看不全且无补全
+- 真窗（`index.html?src=top.v`，打开右上「AI」临时会话）：抬头 AI 服务下拉固定 `flex:0 0 110px`，选中「罐头演示（mock）」时 800/320/280 三档都只显示到「罐头演示（m」，`title` 为空；悬停没有任何补全路径，只能展开下拉才知道当前是哪颗服务。
+- `src/canvas/ChatPanel.tsx`：给 select 补 `title={agent?.rows?.find((r) => r.id === agent?.backend)?.label ?? t('在读…')}`，不改变宽度与选项。
+- 真窗回读：280 档下拉 `title="罐头演示（mock）"`，与选中项 label 一致；`value=mock`、选项四项未变；800/320 同；AXE（800/320/280）违规 0。
+- 新增 `tests/unit/chatBackendTitleR914.test.ts`（1 测）；ChatPanel 相关 7 册 11 测全绿；`tsc --noEmit` 0。
+
 ## [R913] 快照弹窗长档名横向溢出
 - 真窗（`index.html?src=<87 字符无断点文件名>`，点「上一版」）：说明段里的 `<code>{docName}</code>` 无断行规则，320 档单行宽 572，右缘 627 越过面板右缘 296；面板 `scrollWidth 602 / clientWidth 270`，280 档同样 602/230，档名整段溢出弹窗。
 - `src/components/SnapshotDialog.tsx`：档名 `code` 补 `overflowWrap:'anywhere'`，其余样式不动。

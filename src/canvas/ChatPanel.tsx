@@ -418,6 +418,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         <span title={speaker} style={{ flex: '1 1 0', minWidth: 0, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('助手')} · {speaker}</span>
         <select
           aria-label={t('切换 AI 服务')}
+          title={agent?.rows?.find((r) => r.id === agent?.backend)?.label ?? t('在读…')}
           value={agent?.backend ?? ''}
           aria-disabled={!agent || busy || !agentStop.controller.canSend() || undefined}
           onChange={(e) => { if (agent && !busy && agentStop.controller.canSend()) void switchBackend(e.target.value); }}
