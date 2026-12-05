@@ -116,7 +116,7 @@ export default function OutlineView() {
               onClick={() => { revealInFocus(r.line); }}>
               {/* B48：族图标（function/task 扩族后不再全员 module 脸）。 */}
               <span className={'codicon ' + (r.kind === 'function' ? 'codicon-symbol-function' : r.kind === 'task' ? 'codicon-symbol-method' : 'codicon-symbol-module')} aria-hidden="true" />
-              <span className="ide-outline-name">{r.name}</span>
+              <span className="ide-outline-name" title={r.name}>{r.name}</span>
               <span className="ide-outline-line">{r.line}</span>
             </button>
           </li>

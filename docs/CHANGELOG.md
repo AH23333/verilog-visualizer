@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R929] 大纲长符号名截断后悬停只报行号
+- 真窗（`app.html` + 假宿主 `top.v` 里 177 字模块名，双击开文件后点活动栏「大纲」）：1120/800 档侧栏 300px，符号名 span 242.7px、`scrollWidth 1198`，省略号吞掉 170 多字；span 无 `title`，行按钮 `title` 只有「第 1 行」，鼠标停在符号名上读不到全名。
+- `src/app/OutlineView.tsx`：`.ide-outline-name` span 补 `title={r.name}`；行按钮保留「第 {line} 行」提示，两个悬停面各司其职。
+- 真窗回读：1120/800 档 `title` 为完整 177 字符号名，span 242.7px、`scrollWidth 1198` 与省略号不变；行按钮仍是「第 1 行」。
+- 新增 `tests/unit/outlineNameTitleR929.test.ts`（2 测）；大纲/面包屑相关 9 册 38 测全绿；`tsc --noEmit` 0。
+
 ## [R928] Ctrl+Tab 切换器长标题截断后无全名
 - 真窗（`app.html` + 假宿主两份源码，先开 `a.v` 再开 151 字长名文件，按住 Ctrl+Tab）：800 档 MRU 浮层 560px，长标题 span 511.8px、`scrollWidth 1011`，省略号吞掉 100 多字；span 与行都没有 `title`，鼠标停在被截标题上读不到全名。
 - `src/app/MruOverlay.tsx`：`.ide-mru-title` span 补 `title={it.title}`；屏外 `role="status"` 仍念「切换到：{title}」全名，键盘读屏路径不动。
