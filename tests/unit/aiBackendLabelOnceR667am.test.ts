@@ -26,7 +26,7 @@ describe('R667am AI 后端名去重去行话', () => {
 
   it('旧 Rust 名册的长 label 在上屏前收短', () => {
     const panel = read('src/app/AIPanel.tsx');
-    expect(panel).toContain("const backendLabel = (id: string, label: string) => id === 'opencode' ? 'opencode' : label;");
+    expect(panel).toContain("const backendLabel = (id: string, label: string) => id === 'opencode' ? 'opencode' : id === 'mock' ? t('罐头演示（mock）') : label;");
     expect(panel).toContain('{backendLabel(r.id, r.label)}');
   });
 });

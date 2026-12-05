@@ -11,6 +11,6 @@ const src = readFileSync(resolve(process.cwd(), 'src/canvas/ChatPanel.tsx'), 'ut
 
 describe('R914：ChatPanel 服务下拉补全当前项', () => {
   it('select title 取当前 backend 的 label', () => {
-    expect(src).toContain("title={agent?.rows?.find((r) => r.id === agent?.backend)?.label ?? t('在读…')}");
+    expect(src).toContain("title={agent ? backendLabel(agent.backend, agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('在读…')}");
   });
 });

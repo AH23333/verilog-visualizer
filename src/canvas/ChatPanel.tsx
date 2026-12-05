@@ -247,7 +247,8 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => { setModelDraft(agent?.model ?? ''); }, [agent?.model]);
 
   /** 抬头与每行前缀用那颗真值；读不到（老宿主/没那段读数）时说"不知道"，⛔ 退回写"AI"。 */
-  const speaker = agent ? (agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知 AI 服务');
+  const backendLabel = (id: string, label: string) => id === 'opencode' ? 'opencode' : id === 'mock' ? t('罐头演示（mock）') : label;
+  const speaker = agent ? backendLabel(agent.backend, agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('未知 AI 服务');
 
   /** F21：点击停止只负责同步取消本地流；后端回执/重试/卸载停止全部归共享状态机。 */
   function stopRun(): void {
@@ -418,7 +419,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         <span title={speaker} style={{ flex: '1 1 0', minWidth: 0, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('助手')} · {speaker}</span>
         <select
           aria-label={t('切换 AI 服务')}
-          title={agent?.rows?.find((r) => r.id === agent?.backend)?.label ?? t('在读…')}
+          title={agent ? backendLabel(agent.backend, agent.rows.find((r) => r.id === agent.backend)?.label ?? agent.backend) : t('在读…')}
           value={agent?.backend ?? ''}
           aria-disabled={!agent || busy || !agentStop.controller.canSend() || undefined}
           onChange={(e) => { if (agent && !busy && agentStop.controller.canSend()) void switchBackend(e.target.value); }}
@@ -427,7 +428,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
             <option key={r.id} value={r.id} disabled={!r.available} title={r.available ? r.why : `${r.why}｜${t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}`}>
-              {r.label}{r.available ? '' : ` · ${t('本机没找到')}`}
+              {backendLabel(r.id, r.label)}{r.available ? '' : ` · ${t('本机没找到')}`}
             </option>
           ))}
         </select>

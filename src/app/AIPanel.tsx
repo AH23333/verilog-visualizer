@@ -604,7 +604,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
   const currentBackend = agent?.rows.find((r) => r.id === agent.backend);
   // R667am：旧 Rust 名册仍可能把「（Agent 主运行时）」塞进 label——上屏只认后端名，
   // 主运行时事实留在 option 的 title/why 里；新名册本身已收成 opencode。
-  const backendLabel = (id: string, label: string) => id === 'opencode' ? 'opencode' : label;
+  const backendLabel = (id: string, label: string) => id === 'opencode' ? 'opencode' : id === 'mock' ? t('罐头演示（mock）') : label;
   const pending = status?.pendingApprovals ?? 0;
   const connection = useAgentConnection({ agent, refresh });
   // R377：换后端＝ChatPanel 同款既有通道 `configure(id, {})`（RPC agentConfig——真语义见头注：

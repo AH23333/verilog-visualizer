@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R953] 英文 AI 面板仍念「罐头演示（mock）」
+- 真窗（`index.html?src=top.v`，英文界面，点画布 AI 入口）：画布会话面板抬头是 `Assistant · 罐头演示（mock）`，服务下拉的当前项、选项与 title 也是中文 `罐头演示（mock）`；工作台 AI 面板（`app.html` 打开文件后开右栏）同样复现。切 800/320/280 三档一致。
+- 根因：`ChatPanel.tsx` 的抬头/下拉直接渲染宿主 `label`，`AIPanel.tsx` 的 `backendLabel` 也只收 `opencode`；R942 只在设置页把 mock 描述名过了 `t()`。
+- 两脸统一：`backendLabel` 增 `id === 'mock' ? t('罐头演示（mock）') : label`；`ChatPanel` 抬头、下拉 title、选项全改走同一 helper，`opencode` 特例与品牌名（Aider/Claude Code）保持数据原样。
+- 真窗回读 800/320/280：两脸选项均为 `Canned demo (mock) / Aider / Claude Code / opencode`，下拉 title 与抬头为 `Canned demo (mock)`，AI 面板可见文本 CJK 0。
+- 新增 `tests/unit/aiMockLabelR953.test.ts`（1 测），并更新 R914/R667am 两处旧形钉；AI 面板/i18n 相关 8 册 184 测全绿；`tsc --noEmit` 0。
+
 ## [R952] 英文设置出处行仍用全角冒号
 - 真窗（`app.html`，英文界面，Manage▸Settings，800/320/280）：内容区首行显示 `Source：no project config file yet — everything is at its default`，出处标签与值之间是全角 `：`；切到任一分类都复现，英文界面里唯一一处 CJK 标点。
 - 根因：`SettingsPanel.tsx` 把 `t('出处')` 与硬编码全角 `：` 拼在一起，英文词条只翻了前半句。
