@@ -1147,6 +1147,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 /* R844：窄宽（320 档）里左栏 132px 分类占掉近一半，右列只剩 154px——控件溢出壳外且不可横滚。
    窄宽把分类栏折成顶部横条，内容独占整宽；宽屏两栏形不变。 */
 @media (max-width: 460px) {
+  /* R897：设置读不成（cfg=null）时面板内分类栏不渲染，壳的左 TOC 仍按 200px 栅格吃宽，
+     320 档右列只剩 86px——错误串逐字折行、关闭钮也被挤。窄宽壳收成一列并让壳 TOC 退场；
+     cfg 在场时分类栏本来就在面板内折成顶部横条（R844），不丢导航。 */
+  .ide-settings-shell { grid-template-columns: minmax(0, 1fr); }
+  .ide-settings-shell .ide-settings-toc { display: none; }
   .ide-settings-pane .ide-settings-body { flex-wrap: wrap; }
   .ide-settings-pane [data-workbench-settings-cats] {
     flex: 1 1 100%;

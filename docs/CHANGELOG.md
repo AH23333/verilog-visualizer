@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R897] 设置读不成时窄档右列被 200px 空栅格压到 86px
+- 真窗（`app.html` 280/320/360/460，齿轮▸设置）：宿主不支持 `acquireVsCodeApi` 时 `cfg=null`，设置面板内的分类栏不渲染；壳的 `:has([data-workbench-settings-cats])` 单列规则因此不触发，左 TOC 仍按 200px 栅格吃宽——320 档右列只剩 86px、360 档 126px，`acquireVsCodeApi` 长令牌与 `.vscode/settings.json` 脚注把内容撑到 135px，关闭钮被压到 18×24。
+- `src/app/ide.css`：`≤460px` 壳固定收成一列（`minmax(0, 1fr)`）并让壳 TOC 退场；`cfg` 在场时分类栏本来就在面板内折成顶部横条（R844），窄档导航不丢。
+- `src/canvas/SettingsPanel.tsx`：关闭钮补 `flex:none`＋`marginLeft:auto` 锁 24×24；读不成错误串与「改动即时保存到 .vscode/settings.json。」脚注补 `minWidth:0`＋`overflowWrap:anywhere`；抬头允许换行并让标题可收缩。
+- 真窗回读：280/320/360/460 面板宽 246/286/326/426（原 320/360/460 为 86/126/226），逐档后代 `scrollWidth≤clientWidth`、无 <24px 控件；320 抬头单行 37px 高、关闭钮 24×24 靠右；800 档仍两栏（面板 x217 w566）不变。
+- 新增 `tests/unit/settingsErrorNarrowR897.test.ts`（3 测），`settingsNarrowR844` 换行/断行计数随本批更新（7/20）；两册 5 测全绿，定向 `tsc --noEmit` 0。
+
 ## [R896] AI 状态失败文案被省略号截尾且没有全称
 - 真窗（`app.html` 320/360/460，点「AI 面板」）：坞宽 170/170/173，状态行失败文案「暂时读不到 AI 服务状态，请稍后重试。」实测 `scrollWidth 195`、内容宽只剩 146/146/149，`white-space:nowrap`＋`text-overflow:ellipsis` 截成「…」；这颗 span 没有 `title`，鼠标用户读不到被截掉的「请稍后重试」。
 - `src/app/AIPanel.tsx`：给 `role="status"` 的状态 span 补 `title={statusNote}`；省略号与单行策略保留（R667 深巡五轮已定：窄坞里让文字逐字竖排更糟），悬停可读全称。

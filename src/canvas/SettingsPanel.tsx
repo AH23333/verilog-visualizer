@@ -484,9 +484,11 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
 
   return (
     <div style={box} data-testid="settings-panel">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
-        <span role="heading" aria-level={2} style={{ fontWeight: 600, fontSize: 13 }}>{t('设置与姿态')}</span>
-        <button type="button" aria-label={t('关闭')} onClick={onClose} data-testid="settings-close" style={{ width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+      {/* R897：AI 坞开着、320 档工作区只剩 86px 时，「设置与姿态」＋关闭钮 24px＋左右垫 20px 超框，
+          关闭钮被 flex 压到 18px；抬头允许换行、标题可收缩、关闭钮锁 24×24。 */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
+        <span role="heading" aria-level={2} style={{ flex: '1 1 auto', minWidth: 0, fontWeight: 600, fontSize: 13, overflowWrap: 'anywhere' }}>{t('设置与姿态')}</span>
+        <button type="button" aria-label={t('关闭')} onClick={onClose} data-testid="settings-close" style={{ flex: 'none', marginLeft: 'auto', width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       {/* B15/B64：搜索框（VS Code 设置页首件）——模糊搜 key＋描述；「只看已修改」开关与 @modified
           过滤词同效两路都认；滤中时念 N/M（⛔ 静默收窄）。
@@ -555,7 +557,9 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         {focus === 'keybindings' && keybindingsFace !== undefined && (
           <div data-workbench-settings-keybindings style={{ display: 'flex', height: '100%' }}>{keybindingsFace}</div>
         )}
-        {!cfg && focus !== 'keybindings' && <div role={err ? 'alert' : 'status'} aria-live={err ? 'assertive' : 'polite'} style={{ padding: 10 }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
+        {/* R897：宿主不支持 acquireVsCodeApi 时 msg 是无空格长令牌（109px），86px 内容区把它横穿；
+            错误串可任意断行，长句随框内折行而不是逼出横向滚动。 */}
+        {!cfg && focus !== 'keybindings' && <div role={err ? 'alert' : 'status'} aria-live={err ? 'assertive' : 'polite'} style={{ padding: 10, minWidth: 0, overflowWrap: 'anywhere' }}>{err ? t('设置读不成：{msg}', { msg: err }) : t('在读…')}</div>}
         {cfg && focus !== 'keybindings' && (
           <>
             <div style={{ padding: '6px 10px' }}>
@@ -687,7 +691,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         )}
         {!st && cfg && focus === 'all' && <div style={sec}>{t('运行状态还没读到')}</div>}
         {focus !== 'keybindings' && (
-          <div style={{ ...sec, opacity: 0.8 }}>
+          <div style={{ ...sec, minWidth: 0, overflowWrap: 'anywhere', opacity: 0.8 }}>
             {t('改动即时保存到 .vscode/settings.json。')}
           </div>
         )}
