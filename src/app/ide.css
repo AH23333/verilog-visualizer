@@ -1009,6 +1009,9 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 @container vv-bp (max-width: 560px) {
   .vv-bp-head { height: auto; flex-wrap: wrap; align-items: stretch; }
   .vv-bp-tabs { flex: 1 1 100%; height: 35px; overflow-x: auto; }
+  /* R933：280 档面板宽 232，三颗 tab 原需 245——Terminal 右缘 293 被视口切掉 13px。
+     收内距 10→8、图标/徽标间距 6→4，共省 16px，三颗 229 全进 232。 */
+  .vv-bp-tab { padding: 0 8px; gap: 4px; }
   .vv-bp-actions { flex: 1 1 100%; margin-left: 0; min-width: 0; flex-wrap: wrap; padding: 4px 6px; border-top: 1px solid var(--ide-border); }
   .vv-bp-filter { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; margin-right: 4px; }
   .vv-bp-filter-input { width: auto; min-width: 0; flex: 1 1 120px; }

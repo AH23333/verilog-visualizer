@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R933] 280 档底面板第三颗 tab 越界被裁
+- 真窗（`app.html` 英文界面 + 一条编译问题，点状态栏问题钮开底面板）：800/320 档三颗 tab 均收在本行内；280 档面板头实宽 232px，三颗 tab 需 245.2px——Terminal 从 x215.2 伸到 293.2，右缘越过视口 13.2px，截图上只剩「TERMINA…」，横滚条又被藏起来。
+- `src/app/ide.css`：`@container vv-bp (max-width:560px)` 内把 `.vv-bp-tab` 内距 `0 10px`→`0 8px`、图标/徽标间距 `gap:6px`→`4px`；三颗 tab 总宽 245.2→229.2，低于 232。
+- 真窗回读：280 档 tab 条 `scrollWidth == clientWidth 232`，Problems 95.5、Output 61.7、Terminal 74，Terminal 右缘 279.2（<280），三颗均 `cut:false`；320 档条宽 272、三颗右缘 279.2 亦在行内。800 档中文/英文 tab 宽度 38.6/95.5 等不变，宽档仍单行 35px。
+- 新增 `tests/unit/bottomPanelTabsR933.test.ts`（1 测）；问题面板相关 3 册 10 测全绿；`tsc --noEmit` 0。
+
 ## [R932] 标题栏菜单下拉窄档溢出视口
 - 真窗（`app.html` 英文界面，800/320/280 档逐个开八根菜单）：中文菜单最宽 276px 尚能容；英文 View 菜单 29 项最宽 350.2px，320 档下拉右缘 354.2、280 档 313.8，越过视口 34/34px——「Move Editor into Next/Previous Group」等末段项与键位列落到屏外；`.tb-dropdown` 只有 `min-width:240px`，无上限，`clampMenuLeft` 在宽度超过视口时只能把左边钉在 4。
 - `src/app/ide.css`：`.tb-dropdown` 补 `max-width: calc(100vw - 8px)` 与 `box-sizing: border-box`；新增 `.tb-menu-label`（`flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap`）。
