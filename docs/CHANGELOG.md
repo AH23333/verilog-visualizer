@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R886] 底层模态框抢走上层 QuickInput 的 Tab 焦点
+- 真窗（`nested-focus-harness` 同时挂 `ExprGenDialog`（内部 `useDialogFocus`）与 `QuickInputLayer`，300ms 后 `showInput({title:'嵌套输入'})`）：焦点先在 `#qi-input`（对话框「嵌套输入」），按一次 Tab 后被底层 `ExprGenDialog` 抢走，落到 `input[aria-label="布尔表达式"]`（对话框「布尔表达式生成电路」）；后三次 Tab 继续在 `#expr-outname` 等底层控件里走，上层 QuickInput 的 Tab 环整个失效。
+- 根因：`useDialogFocus` 的 document `keydown` 捕获段不区分对话框层级；只要 `active` 不在本层 root，就一律把它拉回本层首/末颗。QuickInput 虽是后开的上层框，也会被底层捕获段截胡。
+- `src/lib/useDialogFocus.ts`：加 `DIALOG = '[role="dialog"], [role="alertdialog"]'` 与 `dialogOwnsFocus(root, active)`——`modal === root` 或 `modal.contains(root)`（root 是 role=dialog 的内层面板）时仍由本层 trap；焦点落在兄弟/后开/内嵌的另一张框时返回 false，Tab handler 在取焦点环之前直接让路。
+- 真窗回读：修后从 `#qi-input` 连按 4 次 Tab 依次 input→button→button→input→button，全部属于「嵌套输入」，不再跳底；Esc 关掉 QuickInput 后焦点回 ExprGen 首输入，Shift+Tab 落到其末颗按钮，底层 trap 恢复；`pageerror=0`。
+- 新增 `tests/unit/dialogFocusLayerR886.test.ts`（3 测）；顺带把 `modalFocusEscDedupeR667fo` 的 Esc 字面钉对齐 R667vo 的 `cancelEdit(addr)` 现形（原断言停在 `setEditing(null)` 旧形，既有红）。定向 10 册 26 测、`tsc --noEmit` 0。
+
 ## [R885] I/O 位格可访问名缺总线名
 - 真窗（独立挂载 `IOPanel`，同时挂 32 位 `data_bus_32` 与 8 位 `ctrl_bus_8`）：40 颗位格的可访问名只有「翻转第 N 位」，两条总线共享 0–7 号名，屏幕阅读器逐颗念时无法分辨属于哪条总线。
 - 根因：`aria-label`/`title` 只插了位号，没有插当前输入项的 `label`。

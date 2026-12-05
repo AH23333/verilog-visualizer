@@ -27,7 +27,8 @@ describe('R667fo：五颗模态框初始焦点与 Esc 单挂', () => {
     const s = read('src/components/MemoryViewModal.tsx');
     // R667tc：编辑框 Esc 补了 setErr('') 清错，并在最前加 IME 组合态守卫
     //（组合态 Esc 只取消候选，不退出编辑）；stopPropagation 仍必须第一动作之后立刻发生。
+    // R667vo 收编辑改走 cancelEdit（吃 blur 草稿＋焦点还回本行「编辑」钮），旧字面钉未跟，R886 定向跑红后对齐现形。
     expect(s).toContain("if (imeComposing(e.nativeEvent)) return;");
-    expect(s).toContain("if (e.key === 'Escape') { e.stopPropagation(); setEditing(null); setDraft(''); setErr(''); }");
+    expect(s).toContain("if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelEdit(addr); }");
   });
 });
