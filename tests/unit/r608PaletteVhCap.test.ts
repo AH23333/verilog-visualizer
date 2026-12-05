@@ -7,7 +7,8 @@
  * 修法＝`max-height: min(420px, calc(88vh - 12px))`（list 同款 `min(340px,
  * calc(88vh - 70px))`）——高窗 min 取同值＝逐字零回归（二发 `r608-shell2.out.log`
  * 实测 tall 档 [660,138,600,377]・list ch=340 与修前逐字相同；low 档转
- * `pastB=-33・list ch=194` 内滚起效）。
+ * `pastB=-33・list ch=194` 内滚起效）。R975 又补第三帽 `calc(100vh - 12vh - 28px)`：
+ * 360 高视口原来底缘 348 压进状态栏（上缘 336），页脚提示与状态栏互相盖。
  * 同幕另案：TabMenu（z2300 菜单根）三档全在界＝⛔ 红——二发幕 `menu:false` 是
  * **探针自坑**（fixed 元素 offsetParent＝null＝假阴），三发 `r608-ctx3.out.log`
  * 改判 `width>0` 后三档 [408,52,280,206]/[192,52,280,206] 全 pastB/pastR 负值。
@@ -30,8 +31,8 @@ const seg = (anchor: string, len: number): string => {
 };
 
 describe('R608 命令面板 viewport 帽（防固定 420/340 回潮）', () => {
-  it('面板根帽＝min(420px, calc(88vh - 12px))（高窗同值・矮视口让位）', () => {
-    expect(seg('.vv-palette, [cmdk-root]', 300)).toContain('max-height: min(420px, calc(88vh - 12px))');
+  it('面板根帽＝min(420px, calc(88vh - 12px), calc(100vh - 12vh - 28px))（高窗同值・矮视口让位）', () => {
+    expect(seg('.vv-palette, [cmdk-root]', 300)).toContain('max-height: min(420px, calc(88vh - 12px), calc(100vh - 12vh - 28px))');
   });
 
   it('列表帽＝min(340px, calc(88vh - 70px))＋overflow-y auto（裁区里⛔ 内滚＝真红正形）', () => {
