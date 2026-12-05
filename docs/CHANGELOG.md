@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R943] 280 档工作台壳里画布「Recompile」钮裁字
+- 真窗（`app.html`，英文界面 280，双击树里 `top.v` 进画布）：画布左侧让出 48px 活动栏后工具条只剩 `x56 w91/cw89`，首颗「Recompile」钮实宽 94.3px、右缘 161.3，越过工具条右缘 147 共 14.3px；截图上只剩「Recompil」，虽 `title` 有全名但视觉缺字。
+- 根因：固定 48px 活动栏使嵌入式画布比独立画布少 12px 可用宽；同一颗按钮在独立画布 280 档（工具条 103px）只被裁掉 2.3px 边框、文字完整。
+- `src/index.css`：新增 `@media (max-width:300px)`——`body[data-ide-shell='1'] [data-testid='source-recompile'] svg { display:none; }`，窄工作台壳里收掉 13px 图标＋5px 间距；独立画布与 320/800 档不受影响。
+- 真窗回读：280 壳内按钮 94.3→76.3px、右缘 143.3 < 工具条 147，文字「Recompile」右缘 134.3，`btnClipped/textClipped` 均 false；320 壳内仍留图标（94.3px，右缘 161.3 < 187）；独立画布 280 仍留图标且文字右缘 140.3 < 147。
+- 新增 `tests/unit/sourceRecompileFitR943.test.ts`（1 测）；工具条相关 4 册 7 测全绿；`tsc --noEmit` 0。
+
 ## [R942] 英文设置页 AI 服务行仍露中文，当前标记用全角括号
 - 真窗（`index.html?src=top.v`，英文界面，打开设置，800/320/280）：AI 服务节唯一残留中文为后端描述名「罐头演示（mock）」；当前项行内标记由 JSX 手拼 `（{t('当前')}）`，英文界面显示「Canned demo (mock)（Current）」，括号仍是中文全角形。
 - `src/canvas/SettingsPanel.tsx`：后端描述名改 `t(r.label)`（Aider／Claude Code／opencode 等品牌名查表回原文，数据名册不动）；当前标记改整颗 `t('（当前）')`，加 `marginLeft:4` 供英文括号前留白。

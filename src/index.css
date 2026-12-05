@@ -812,3 +812,10 @@ textarea:focus-visible,
     border-radius: 8px;
   }
 }
+
+/* R943：280 档工作台壳里画布左侧让出 48px 活动栏，工具条只剩 91px；「Recompile」钮 94.3px
+   被自身滚动容器裁掉 14.3px（截图上只剩「Recompil」）。窄壳里收掉 13px 图标＋5px 间距，
+   按钮 76.3px 落回可视区；独立画布 280 档（工具条 103px）仍保留图标。 */
+@media (max-width: 300px) {
+  body[data-ide-shell='1'] [data-testid='source-recompile'] svg { display: none; }
+}
