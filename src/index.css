@@ -825,3 +825,12 @@ textarea:focus-visible,
 @media (max-width: 300px) {
   body[data-ide-shell='1'] [data-testid='source-recompile'] svg { display: none; }
 }
+
+/* R996：32 位存储器行整串 199px，420px 弹窗在 480 以下装不下一行。窄档把位串整行放到
+   第二行，首行留给地址＋十进制＋编辑；8/16 位同规则也更好读，不再让位串夹在中间。 */
+@media (max-width: 480px) {
+  [data-mem-row] .mem-bin { order: 5; flex-basis: 100% !important; }
+  [data-mem-row] .mem-dec { order: 3; }
+  [data-mem-row] .mem-spacer { order: 3; }
+  [data-mem-row] .mem-edit { order: 4; }
+}

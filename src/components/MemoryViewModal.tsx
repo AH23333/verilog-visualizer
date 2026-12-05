@@ -124,7 +124,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       role="dialog" aria-modal="true" aria-label={t('存储器内容')}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={panelRef} tabIndex={-1} data-memory-view style={{ background: 'var(--surface, #fff)', borderRadius: 8,
-        width: 420, maxWidth: 'calc(100vw - 16px)', minWidth: 0, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
+        width: bits > 16 ? 560 : 420, maxWidth: 'calc(100vw - 16px)', minWidth: 0, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
         boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0,
           padding: '8px 12px', borderBottom: '1px solid var(--border-subtle, #ddd)' }}>
@@ -151,16 +151,19 @@ export function MemoryViewModal({ cell, onClose }: Props) {
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
           {rows.map((bin, addr) => (
-            <div key={addr} data-mem-row={addr} style={{ display: 'flex', alignItems: 'center', gap: 8,
+            <div key={addr} data-mem-row={addr} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, rowGap: 4,
               padding: '2px 12px', fontSize: 'var(--fs-xs, 11px)', fontFamily: 'ui-monospace, monospace',
               borderBottom: '1px solid var(--border-subtle, #eee)' }}>
               <span style={{ width: 46, color: 'var(--text-muted, #888)' }}>#{addr}</span>
               <span style={{ width: 36, color: 'var(--text-muted, #888)' }}>{addr.toString(2).padStart(abits, '0')}</span>
-              <span style={{ width: 8 * Math.max(1, Math.ceil(bits / 4)) }}>{bin}</span>
-              <span style={{ width: 48, color: 'var(--text-muted, #888)' }}>= {decOf(bin)}</span>
-              <span style={{ flex: 1 }} />
+              {/* R996：位串按浏览器默认宽度会缩到 16/32/64px，而 8/16/32 位正文实宽 50/99/199px，
+                  直接压在十进制与「编辑」钮上。max-content 保正文整宽，maxWidth 100% 让超长位宽
+                  在行内折行；行本身允许 wrap，窄档不再互相覆盖。 */}
+              <span title={bin} className="mem-bin" style={{ width: 'max-content', flex: '0 0 auto', maxWidth: '100%', overflowWrap: 'anywhere', wordBreak: 'break-all' }}>{bin}</span>
+              <span className="mem-dec" style={{ width: 'max-content', flex: '0 0 auto', color: 'var(--text-muted, #888)' }}>= {decOf(bin)}</span>
+              <span className="mem-spacer" style={{ flex: 1 }} />
               {editing === addr ? (
-                <input autoFocus data-mem-input aria-label={t('地址 #{addr} 的值', { addr })} value={draft}
+                <input autoFocus data-mem-input className="mem-edit" aria-label={t('地址 #{addr} 的值', { addr })} value={draft}
                   aria-invalid={err ? 'true' : undefined}
                   aria-describedby={err ? 'vv-mem-edit-error' : undefined}
                   onChange={(e) => { setDraft(e.target.value); if (err) setErr(''); }}
@@ -173,7 +176,7 @@ export function MemoryViewModal({ cell, onClose }: Props) {
                   style={{ width: 90, minHeight: 24, padding: '0 5px', fontSize: 'var(--fs-xs, 11px)',
                     border: '1px solid var(--accent, #2563eb)', borderRadius: 3 }} />
               ) : (
-                <button type="button" data-mem-edit={addr} aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { skipBlurCommitRef.current = false; setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
+                <button type="button" data-mem-edit={addr} className="mem-edit" aria-label={t('编辑地址 #{addr}', { addr })} onClick={() => { skipBlurCommitRef.current = false; setEditing(addr); setDraft(/x/.test(bin) ? '' : decOf(bin)); setErr(''); }}
                   style={{ minHeight: 24, minWidth: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                     border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3,
                     background: 'transparent', color: 'var(--text, #333)' }}>
