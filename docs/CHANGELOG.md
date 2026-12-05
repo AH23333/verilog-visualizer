@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R875] 快照读取失败的长路径在 280 档横穿对话框
+- 真窗（独立挂载 `SnapshotDialog`，`err` 塞一条 EACCES 长路径）：280 档面板 `w232`、`scrollWidth 374`，横向多出 142px；320 档面板 `w272`、`scrollWidth 374` 仍多 102px。错误句跨过面板右缘，遮罩上直接排到屏外。
+- 根因：`data-snap-error` 只有颜色，没有 `overflowWrap`；宿主错误串常带无空格路径，按 min-content 顶着不收。
+- `src/components/SnapshotDialog.tsx`：错误段补 `overflowWrap:'anywhere'`，`role="alert"` 不动。
+- 真窗回读：280/320/1120 档面板 `scrollWidth=clientWidth`（232/272/720）、`over=0`；无错误时 280 仍是 232/232。
+- 新增 `tests/unit/snapshotErrorWrapR875.test.ts`（2 测）；定向 2 测、`tsc --noEmit` 0。
+
 ## [R874] 快速输入校验错误长串在 280 档拖出对话框
 - 真窗（独立挂载 `QuickInputLayer`＋`showInput` 的 `validate` 返回长路径）：280 档对话框 `w257.6`、`scrollWidth 294` 横溢 38px；错误段 `w215.6`、`scrollWidth 274` 横溢 58px，后半句直接跑出屏幕。320 档错误段仍多 22px。
 - 根因：`#qi-error` 只有颜色/字号，没有 `overflowWrap`；校验文案常带无空格路径，按 min-content 顶着不收。

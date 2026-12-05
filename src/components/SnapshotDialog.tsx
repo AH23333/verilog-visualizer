@@ -52,7 +52,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
           <code style={{ marginLeft: 6 }}>{docName}</code>
         </p>
 
-        {err && <p className="d" data-snap-error role="alert" style={{ color: 'var(--danger)' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}
+        {err && <p className="d" data-snap-error role="alert" style={{ color: 'var(--danger)', overflowWrap: 'anywhere' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}
         {loading && !data && <p className="d" data-snap-loading role="status" aria-live="polite">{t('正在问宿主这一档留过哪几版…')}</p>}
 
         {data && !data.indexPresent && (
