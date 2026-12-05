@@ -36,7 +36,8 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
 
   return (
     // R969：错误态在 320×360 / 280×360 下内容比 80vh 面板高，关闭钮原本直接落在面板外且不可滚；
-    // 面板自身接管纵向滚动，关闭钮滚得到。
+    // R997：面板自身滚动只能「滚到」关闭钮，320/280 档关闭钮仍要滚 120/216px。改为正文区滚动、
+    // 关闭钮固定页脚，错误再长也在首屏可关。
     <div data-snap-dialog="" onClick={onClose}
       style={{
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 10000,
@@ -46,16 +47,17 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 'var(--radius-xl)',
           padding: '20px 24px', boxSizing: 'border-box', minWidth: 'min(480px, calc(100vw - 48px))', maxWidth: 'min(720px, calc(100vw - 48px))', maxHeight: '80vh', display: 'flex', flexDirection: 'column',
-          overflowY: 'auto',
+          overflow: 'hidden',
           boxShadow: 'var(--shadow-lg)', color: 'var(--text)',
         }}>
+        <div data-snap-body="" role="region" aria-label={t('版本清单')} tabIndex={0} style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600 }}>{t('上一版（写前快照）')}</h2>
+        {err && <p className="d" data-snap-error role="alert" style={{ color: 'var(--danger)', overflowWrap: 'anywhere' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}
         <p className="d" style={{ margin: '6px 0 10px' }}>
           {t('退回＝把那一版的正文原样写回这份文档。这一步自己也会留版，退错了还能再退回来。')}
           <code style={{ marginLeft: 6, overflowWrap: 'anywhere' }}>{docName}</code>
         </p>
 
-        {err && <p className="d" data-snap-error role="alert" style={{ color: 'var(--danger)', overflowWrap: 'anywhere' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}
         {loading && !data && !err && <p className="d" data-snap-loading role="status" aria-live="polite">{t('正在问宿主这一档留过哪几版…')}</p>}
 
         {data && !data.indexPresent && (
@@ -98,7 +100,8 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
           </p>
         )}
 
-        <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        </div>
+        <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end', flex: 'none' }}>
           <button type="button" className="plain" style={{ minHeight: 24 }} data-snap-close onClick={onClose}>{t('关闭')}</button>
         </div>
       </div>

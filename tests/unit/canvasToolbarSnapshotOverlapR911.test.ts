@@ -18,8 +18,9 @@ describe('R911：画布工具条与「上一版」悬浮钮重叠', () => {
     expect(bar).toContain('reserveRight = 0');
   });
 
-  it('独立画布给悬浮钮留 56px（47.4 宽＋8px 间隔）', () => {
+  it('独立画布给悬浮钮留净空（R934 起按实宽回填）', () => {
     const app = read('src/canvas/CanvasApp.tsx');
-    expect(app).toContain('reserveRight={selfSrc ? 56 : 0}');
+    expect(app).toContain('reserveRight={selfSrc ? snapReserve : 0}');
+    expect(app).toContain('setSnapReserve(Math.ceil(w) + 16)');
   });
 });

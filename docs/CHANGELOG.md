@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R997] 快照弹窗错误态关闭钮要滚 216px 才够得着
+
+- 真窗（`modal-harness-en.html?which=snapshot&err=1`）：320/280×360 面板只有 288px 高，错误文案 168/216px，关闭钮落在 **y444.8/540.8**，而面板底 324——R969 让整块面板可滚只是「滚得到」，首屏根本看不到关闭钮。
+- 修法：面板 `overflow:hidden`，正文单列 `data-snap-body` 滚动（`flex:1; minHeight:0`，`role=region`＋`aria-label`＋`tabIndex=0`），关闭钮留在固定页脚；错误文案移到说明之前，首屏先看见错。
+- 真窗回读：320/280 关闭钮 **y279–303**，落在面板 36–324 内；错误从 y103.8 起，320 档 164.8/168px 可见；正文 `scrollHeight 376/472 > clientHeight 210` 可滚，页脚不动。
+- axe：快照弹窗 800/320/280 **0 违规**；同轮 memview/memports/dff/fsm/buswidth/rebind/filebind/exprgen 九弹窗三档复跑仍 0。
+- 新增 `tests/unit/snapshotFooterFixedR997.test.ts`（2 测）；快照弹窗 4 册 8 测全绿；`tsc --noEmit` 0。顺带修正 `canvasToolbarSnapshotOverlapR911.test.ts` 的过期钉（R934 已把固定 56px 改成 `snapReserve` 实宽回填）。
+
 ## [R996] 存储器内容行位串压住十进制与编辑
 
 - 真窗（`memview32-harness.html?bits=8|16|32&full=1`）：位串盒宽按 `8*ceil(bits/4)` 算，8/16/32 位只给 16/32/64px，正文实宽 **49.7/99.3/198.7px**。8 位已压住十进制 25.7px；16 位压住 59px；32 位压住十进制与「编辑」，320/280 档行 `scrollWidth` 分别 **309/281 > clientWidth 304/264**。
