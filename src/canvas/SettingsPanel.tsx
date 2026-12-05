@@ -406,6 +406,23 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
     void bridgeStatus().then(setSt).catch(() => { /* 姿态那三段留空，下面按"没读到"念 */ });
   }, []);
 
+  // R945：460px 以下分类栏折成顶部横条（overflow-x:auto），280 壳里「Keyboard Shortcuts」在屏外；
+  // 滚动条被全局藏掉，普通鼠标纵向滚轮落上去 scrollLeft 恒 0。把纵向滚轮翻成横滚，滚到边不吞事件。
+  const catsRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = catsRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const before = el.scrollLeft;
+      el.scrollLeft += e.deltaY;
+      if (el.scrollLeft !== before) e.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [cfg]);
+
   /** 乱序守卫底座（R500，wb39§E-1）：per-key commit 各自 .then(setCfg)——两键快速连改时
    *  慢回包后到＝旧 provenance 盖掉新回包（盘上安全：宿主 CONFIG_WRITE_LOCK 写串行；这是 UI 乱序）。 */
   const cfgSeqRef = useRef(0);
@@ -534,7 +551,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           （锚＝data-workbench-settings-cat，⛔ data-testid 新增——TID_PIN 只收活闸引用的颗）。 */}
       <div className="ide-settings-body" style={{ flex: 1, minHeight: 0, display: 'flex', fontSize: 12, lineHeight: 1.55 }}>
         {cfg && (
-          <nav data-workbench-settings-cats aria-label={t('设置分类')}
+          <nav data-workbench-settings-cats aria-label={t('设置分类')} ref={catsRef}
             style={{ borderRight: '1px solid var(--vscode-panel-border, #333)', padding: '6px 0', background: 'var(--vscode-sideBar-background, rgba(128,128,128,0.06))' }}>
             {sideGroups.map((g) => (
               <button key={g.id} type="button" data-workbench-settings-cat={g.id}

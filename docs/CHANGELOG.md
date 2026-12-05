@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R945] 280/320 设置分类横条鼠标到不了 Keyboard Shortcuts
+- 真窗（`app.html`，英文界面，Manage▸Settings）：≤460 档分类栏折成顶部横条，280 壳内 `[data-workbench-settings-cats]` 为 `cw245/sw665`，「Keyboard Shortcuts」位于 x494–620、在面板 x17–263 之外；320 档同样 `cw285/sw665`。横条虽 `overflow-x:auto`，但全局滚动条被藏，普通鼠标纵向滚轮落上去 `scrollLeft` 恒 0，只能靠触控板/Shift+滚轮。
+- `src/canvas/SettingsPanel.tsx`：分类 `<nav>` 挂 `catsRef`，新增非 passive `wheel` 监听——仅当 `scrollWidth > clientWidth` 且 `|deltaY| > |deltaX|` 时把 `deltaY` 翻成 `scrollLeft`，滚到边后不再 `preventDefault`；宽屏纵向分类栏（`sw==cw`）与画布内竖向分类不受影响。
+- 真窗回读：280 档 `scrollLeft 0→220→420==max`，Keyboard Shortcuts 从 x494 移到 x74–200，完整落在 nav x17–263 内；320 档同样可滚；800 档 nav `cw131/sw131`，滚轮不动、无副作用。
+- 新增 `tests/unit/settingsCatsWheelR945.test.ts`（1 测）；设置窄档/焦点/搜索相关 5 册 23 测全绿；`tsc --noEmit` 0。
+
 ## [R944] 问题行复制钮只有 20.2px 宽
 - 真窗（`app.html`，英文界面 280，双击 `top.v` 打开画布并点状态栏问题计数开底面板）：问题行 hover 出现的复制钮 `[data-workbench-problem-copy]` 实测 20.2×24，宽度低于 24×24 目标；全页交互元素扫描中它是 280 档唯一低于 24px 的目标。
 - `src/app/ide.css`：`.vv-bp-row-copy` 补 `justify-content:center; min-width:24px; min-height:24px; box-sizing:border-box`，图标居中、命中区撑满 24×24。
