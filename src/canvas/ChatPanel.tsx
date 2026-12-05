@@ -413,15 +413,15 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         borderRadius: 8, overflow: 'hidden',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0, padding: '6px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
         {/* ：抬头念的是真在答的那颗，⛔ 恒定写"AI 助手"（名册里那颗 label 是数据，⛔ 再 t() 一遍） */}
-        <span style={{ fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>{t('助手')} · {speaker}</span>
+        <span title={speaker} style={{ flex: '1 1 0', minWidth: 0, fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('助手')} · {speaker}</span>
         <select
           aria-label={t('切换 AI 服务')}
           value={agent?.backend ?? ''}
           aria-disabled={!agent || busy || !agentStop.controller.canSend() || undefined}
           onChange={(e) => { if (agent && !busy && agentStop.controller.canSend()) void switchBackend(e.target.value); }}
-          style={{ flex: 1, minWidth: 0, fontSize: 12, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, opacity: !agent || busy || !agentStop.controller.canSend() ? 0.55 : 1, cursor: !agent || busy || !agentStop.controller.canSend() ? 'default' : 'pointer' }}
+          style={{ flex: '0 0 110px', minWidth: 0, fontSize: 12, background: 'var(--vscode-input-background, #3c3c3c)', color: 'var(--vscode-input-foreground, #ddd)', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 4, opacity: !agent || busy || !agentStop.controller.canSend() ? 0.55 : 1, cursor: !agent || busy || !agentStop.controller.canSend() ? 'default' : 'pointer' }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
           {(agent?.rows ?? []).map((r) => (
@@ -430,7 +430,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </select>
-        <button type="button" aria-label={t('关闭')} onClick={onClose} style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        <button type="button" aria-label={t('关闭')} onClick={onClose} style={{ flex: 'none', width: 24, height: 24, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 14 }}>✕</button>
       </div>
       <div data-chat-transient-note role="note" style={{ flex: 'none', padding: '4px 10px', fontSize: 11, lineHeight: 1.4, color: 'var(--vscode-descriptionForeground, #aaa)', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-textBlockQuote-background, var(--vscode-sideBar-background, #252526))' }}>
         {t('临时会话：关闭后清空；需要保存历史与完整工具审阅，请使用工作台 AI 面板。')}

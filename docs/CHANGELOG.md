@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R904] 画布 ChatPanel 长后端名把关闭钮挤出面板
+- 真窗（`index.html?src=top.v`，桌面壳假宿主，后端名 12 段长中文，800/460/320/280）：抬头标题 `white-space:nowrap` 且无收缩/断行，min-content 被撑到 1616px；关闭钮只剩 12×24 且 `x=2093/1753/1669`，四档全部落在面板右缘外（面板宽 360/360/304/264），后端选择也被压到 22px；面板 `scrollWidth 1672` 对 `clientWidth 358`，抬头整段被裁掉。
+- `src/canvas/ChatPanel.tsx`：抬头补 `minWidth:0`；标题改 `flex:'1 1 0'/minWidth:0/overflow:hidden/textOverflow:ellipsis` 并补 `title={speaker}`；后端选择锁 `flex:'0 0 110px'`；关闭钮补 `flex:'none'/boxSizing:'border-box'` 锁 24×24。
+- 真窗回读：四档关闭钮均 24×24 且回到面板内（800 `x757 < 792`、280 `x237 < 272`）；后端选择稳定 110px；标题宽 192/192/136/96，悬停 `title` 为完整后端名；面板 `scrollWidth==clientWidth`（358/358/302/262）无横向溢出；点关闭钮面板消失、AI 浮球复位。
+- 新增 `tests/unit/chatHeaderLongR904.test.ts`（1 测）；`chatComposerButtons24R784` 关闭钮钉随本批改到新 style 顺序；chat/agent 族 19 册 106 测全绿，定向 `tsc --noEmit` 0。
+
 ## [R903] 侧栏节标题被省略号截断且没有全称
 - 真窗（`app.html` 800 档，`data-workbench-toggle-aux` 打开 AI 面板后）：左侧资源管理器节头只剩 45px，`资源管理器` 的 `scrollWidth 57` 被 `text-overflow:ellipsis` 截成「资源管…」；节头按钮没有 `title`/`aria-label`，鼠标用户读不到被截掉的「理器」。
 - `src/app/UnifiedTree.tsx`：节头切换按钮补 `title={sectionName ?? t('资源管理器')}`，完整节名可悬停读取；`aria-expanded`、`aria-controls` 与折叠行为不动。
