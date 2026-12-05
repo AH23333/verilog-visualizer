@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R859] 子电路「绑定...」对话框在 400/280 档不再右侧出屏
+- `src/components/RebindDialog.tsx`：面板写死 `minWidth:520 / maxWidth:680` 且 content-box，400 档实测 `x=-88 w576 r488`，右侧出屏 88px、8 个子元素越界；280 档 `x=-148`。部件行的「当前绑定」徽标在 280 档还被挤到 `r320.4`。
+- 现改 `boxSizing:border-box`，`minWidth:min(520px,calc(100vw - 16px))`、`maxWidth:min(680px,calc(100vw - 16px))`；部件行加 `flexWrap:wrap` 与 `rowGap:4`。
+- 组件真窗：400 档 `x8 w384 r392`、0 越界；280 档 `x8 w264 r272`、0 越界（行高 418，徽标换行不再出屏）；1120 档仍 `x258.6 w602.9` 与旧形一致。
+- 新增 `tests/unit/rebindNarrowR859.test.ts`；定向 5 册 15 测全过，`tsc --noEmit` 0。
+
 ## [R858] 脏格关闭确认框在 320/280 档不再左右出屏
 - `src/app/closeGuard.ts`：三选框写死 `min-width:340px;max-width:560px` 且是 content-box。320 档实测盒宽 374、`x=-27 r347`，左右各出屏 27px；正文、按钮行与「取消」都被裁（内部 3 个子元素越界）。280 档更宽出屏。
 - 现改 `box-sizing:border-box`，两端都吃视口上限：`min-width:min(340px,calc(100vw - 16px))`、`max-width:min(560px,calc(100vw - 16px))`。

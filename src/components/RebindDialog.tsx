@@ -42,8 +42,8 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
       <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('绑定子电路实例')} onClick={(e) => e.stopPropagation()}
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-xl)', padding: '24px 28px',
-          minWidth: 520, maxWidth: 680, maxHeight: '80vh',
+          borderRadius: 'var(--radius-xl)', padding: '24px 28px', boxSizing: 'border-box',
+          minWidth: 'min(520px, calc(100vw - 16px))', maxWidth: 'min(680px, calc(100vw - 16px))', maxHeight: '80vh',
           display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-lg)',
         }}>
         {/* Header —— 与编译模式 BindingDialog 同结构 */}
@@ -78,7 +78,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
                   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(p.name); }
                 }}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: 12, padding: '6px 8px',
+                  display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, rowGap: 4, padding: '6px 8px',
                   marginBottom: 4, borderRadius: 4, cursor: 'pointer',
                   background: isCur ? 'color-mix(in srgb, var(--success) 5%, transparent)' : 'color-mix(in srgb, var(--warning) 8%, transparent)',
                   border: isCur ? '1px solid color-mix(in srgb, var(--success) 15%, transparent)' : '1px solid color-mix(in srgb, var(--warning) 20%, transparent)',
