@@ -242,6 +242,25 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     }
   }, [theme]);
 
+  // DigitalJS 的数值输入格是 foreignObject 里裸 `<input type="text">`（`.valinput`）——
+  // 没有 label/name，axe 报 critical「表单元素没有可访问名」。标签从所属 cell 的 label/net 取，
+  // 读屏念「「a」的值」，与器件抬头同源。
+  const labelValueInputs = useCallback(() => {
+    const paper = paperRef.current;
+    const el: HTMLElement | undefined = paper?.el || paper?.$el?.[0];
+    if (!el) return;
+    for (const input of Array.from(el.querySelectorAll<HTMLInputElement>('.valinput input'))) {
+      if (input.getAttribute('aria-label')) continue;
+      const holder = input.closest('[model-id]') as HTMLElement | null;
+      const mid = holder?.getAttribute('model-id') || '';
+      const model = mid ? paper.model?.getCell?.(mid) : null;
+      const name = String(model?.get?.('label') || model?.get?.('net') || '').trim();
+      const text = name ? t('「{name}」的值', { name }) : t('信号值');
+      input.setAttribute('aria-label', text);
+      if (!input.title) input.title = text;
+    }
+  }, []);
+
   // Update paper theme when theme changes
   useEffect(() => {
     applyThemeToPaper();
@@ -634,6 +653,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       }
       const paper = circuit.displayOn(wrapper);
       paperRef.current = paper;
+      labelValueInputs();
 
       // 走线方式是**全局**设置（编译模式与沙盒同一套），不是沙盒专属
       try { applyWireStyle(paper, settingsStore.getSandboxSettings().wireStyle); } catch { /* ignore */ }
@@ -749,6 +769,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           requestAnimationFrame(() => {
             // elk 重建 DOM 会丢主题，这颗每次都补
             applyThemeToPaper();
+            labelValueInputs();
             // 用户已经拖过/缩过 ⇒ 画面不许再被"适应窗口"整体搬家（滚轮锚点会凭空失效）
             if (!userViewRef.current) fitToWindow();
           });
@@ -984,7 +1005,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         paperRef.current = null;
       }
     };
-  }, [circuitJson, onError, fitToWindow, applyThemeToPaper, applyFixed, clearSourceHighlight, engineReady]);
+  }, [circuitJson, onError, fitToWindow, applyThemeToPaper, applyFixed, clearSourceHighlight, engineReady, labelValueInputs]);
 
   // ---- 部件搜索（Ctrl+F 画布聚焦时，App 层 PartSearchDialog 经 bus 现取这棵源）----
   // ⚠ 必须在 paper 就绪后注册、随画布重建同源注销：画布一卸，源跟着走，

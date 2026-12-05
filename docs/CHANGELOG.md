@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R909] 编译画布数值输入格没有可访问名
+- 真窗（`index.html?src=top.v`，`top` 带 `input [7:0] a`，工具栏「输入」开面板，320/280）：画布上 `NumEntry` 的值编辑框是 DigitalJS `foreignObject.valinput` 里的裸 `<input type="text">`（52×24，`model-id=dev0`、器件名 `a`），既无 `aria-label` 也无 `title`；AXE 4.10 报 `label` critical，读屏只念「文本框」。
+- `src/components/Canvas.tsx`：新增 `labelValueInputs()`，从输入框所属 `[model-id]` 反查 cell 的 `label`/`net`，补 `aria-label` 与 `title` 为「「a」的值」；初次 `displayOn` 后调用，异步 `render:done` 补主题时再调用，覆盖 elk 重建 DOM。
+- 真窗回读（320/280）：AXE 违规 0；值编辑框 `aria-label`/`title` 均为「「a」的值」；右侧「仿真速度」滑杆原 `aria-label` 未受影响。280 档该输入框原生 42.5×19.8，低于 24px 目标，本批只治可访问名，未撑破 `NumEntry` 本体。
+- 新增 `tests/unit/canvasValueInputLabelR909.test.ts`（2 测）；定向 `tsc --noEmit` 0。
+
 ## [R908] 画布子模块面包屑长名横向出屏
 - 真窗（`index.html?src=top.v`，桌面壳假宿主，`top.v` 实例化 52 字符子模块名，右键实例 ↵ Enter 钻入）：面包屑容器无最大宽度、段名 `white-space` 默认不换行也不省略，320/280 档实测盒子宽 426.6、右缘 434.6，整段被视口裁掉；320 档还与右上 AI 浮球（x286–318）叠压，末段名读不全。
 - `src/canvas/CanvasApp.tsx`：面包屑容器补 `maxWidth:'calc(100% - 64px)'`/`minWidth:0`/`overflow:'hidden'`；返回钮 `flex:'none'` 锁 24×24；顶层名与各级段补 `minWidth:0`、`overflow:hidden`、`textOverflow:ellipsis`、`whiteSpace:nowrap`，段名可收缩并补完整 `title`。
