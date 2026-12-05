@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R920] 窄窗标题栏菜单条：滚轮不能横滚，后半段菜单鼠路不可达
+- 真窗（`app.html`，1120/800/320/280）：菜单条内容固定 512px，280 档条宽只有 102px、320 档 142px；`overflow-x:auto` 但滚动条被 `scrollbar-width:none` 藏掉。滚轮落在标题栏时 `scrollLeft` 恒为 0（只滚页面），280 档「编辑」都只露一半，「选择…帮助」六根鼠标完全点不到；320 档六根同样不可达。
+- `src/app/TitleBar.tsx`：菜单条挂非 passive `wheel` 监听，仅在确有横溢且以纵向滚轮为主时把 `deltaY` 翻译成 `scrollLeft`（触控板横向手势仍走原生）；同步 `data-overflow` / `data-at-end`，并用 `ResizeObserver` 跟随窗口宽度。
+- `src/app/ide.css`：横溢且未到尾巴时右缘 14px 渐隐提示「后面还有」，滚到末尾撤掉渐隐，避免把「帮助」本身淡掉。
+- 真窗回读：800/1120 档无横溢，滚轮不改变 `scrollLeft`、无渐隐；320 档滚轮 260→`scrollLeft 260/370`，280 档 260→`260/410`，再滚到 410 到尾巴、渐隐撤除；280 档末尾点「帮助」弹出菜单 x40–280 全在视口内。
+- 新增 `tests/unit/titlebarWheelR920.test.ts`（2 测）；2 册 4 测全绿；`tsc --noEmit` 0。
+
 ## [R919] DFF / 存储端口配置框把实例名硬切到 24 字
 - 真窗（`modal-harness.html?which=dff|memports&err=1`，37 字中文实例名）：两框标题都只显示前 24 字，第 25 字起永远不会出现，`title` 为空；320/280 档标题单行占 240/200 宽，无省略号提示。
 - `src/components/DffPortsModal.tsx`、`src/components/MemPortsModal.tsx`：先取完整 `cellName`，标题改用完整名并补 `title={cellName}`；标题 span 改 `flex:'0 1 auto'`、`minWidth:0`、`overflow:hidden`、`textOverflow:ellipsis`、`whiteSpace:nowrap`，不再 `.slice(0, 24)`。

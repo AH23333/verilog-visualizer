@@ -581,6 +581,10 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   .tb-cc-name { display: none; }
   .tb-right { flex: 0 0 auto; }
 }
+/* R920：菜单条横溢时右缘渐隐（到尾巴就撤，免得把「帮助」本身淡掉）；鼠路滚轮横滚在 TitleBar.tsx。 */
+.tb-left[data-overflow="1"]:not([data-at-end="1"]) {
+  mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+}
 .tb-win-btn {
   display: flex;
   align-items: center;

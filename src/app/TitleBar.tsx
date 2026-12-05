@@ -221,6 +221,36 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   const titleRefs = useRef<Record<MenuId, HTMLButtonElement | null>>({ file: null, edit: null, selection: null, view: null, go: null, run: null, terminal: null, help: null });
   const dropRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  // R920：窄窗（320/280）下 .tb-left 只剩 142/102px，8 根菜单排到 512px，后面的「选择…帮助」
+  // 被 overflow 裁掉；滚动条又被藏了，鼠标滚轮落在标题栏只滚页面不滚菜单＝鼠路彻底到不了。
+  // 这里把纵向滚轮翻译成横滚（仅确有横溢时），触控板横向手势仍走原生；下拉是 portal（R856）不受影响。
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const sync = (): void => {
+      el.dataset.overflow = el.scrollWidth > el.clientWidth ? '1' : '0';
+      el.dataset.atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 ? '1' : '0';
+    };
+    const onWheel = (e: WheelEvent): void => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      const before = el.scrollLeft;
+      el.scrollLeft = before + e.deltaY;
+      if (el.scrollLeft !== before) e.preventDefault();
+      sync();
+    };
+    sync();
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('scroll', sync, { passive: true });
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('scroll', sync);
+      ro.disconnect();
+    };
+  }, []);
   // R856：.tb-left 是 overflow-x:auto 的横滚条（overflow-y 被算成 auto），窄宽下 focus 首行/
   // 方向键移焦会把标题栏自己纵向滚 39px（菜单顶到 y=-3.9、首行被裁）；280 档菜单还会右溢。
   // 现在下拉 portal 到标题栏根（fixed 逃出 .tb-left 裁剪），开单后按触发钮 rect 定位并夹回 4px 边距。
@@ -357,7 +387,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   const windowTitle = formatWindowTitle(activeTitle, activeDirty, rootPath ? projectBasename(rootPath) : 'Verilog Visualizer');
   return (
     <div className="ide-titlebar" data-titlebar-root role="banner" aria-label={t('标题栏')} ref={barRef} onPointerDown={onBarPointerDown} onDoubleClick={onBarDoubleClick}>
-      <div className="tb-left">
+      <div className="tb-left" ref={stripRef}>
         {menu('file', t('文件(F)'), fileMenu)}
         {menu('edit', t('编辑(E)'), editMenu)}   {/* R666c（c4）：Edit 根（Alt+E・项全由名册派生） */}
         {menu('selection', t('选择(S)'), selectionMenu)}   {/* R666j（c7）：Selection 根（VS Code 位三） */}
