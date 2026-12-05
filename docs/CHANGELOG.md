@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R916] 沙盒文件树长文件夹名截断后无全名补全
+- 真窗（`gates.html`，localStorage 种 74 字无断点文件夹）：800 档文件夹行可见名 span 宽 179、`scrollWidth 423`，只有省略号；`title` 为空。同一棵树的文件行早有 `title={f.name}`，鼠标用户对长文件夹名没有任何补全路径（`aria-label` 只服务读屏）。
+- `src/components/SandboxFileTree.tsx`：文件夹名 span 补 `title={child.name}`，省略号与行布局不变。
+- 真窗回读：800 档该 span `title` 等于完整文件夹名，`scrollWidth 423 / clientWidth 179` 不变，树 `scrollWidth == clientWidth`（239）。
+- 新增 `tests/unit/sandboxFolderTitleR916.test.ts`（1 测）；沙盒文件树 4 册 8 测全绿；`tsc --noEmit` 0。
+
 ## [R915] I/O 面板长信号名截断后无全名补全
 - 真窗（`index.html?src=top.v`，输入名 `this_is_a_very_long_input_signal_name_without_any_break_points_0123456789`，打开「输入」）：行名 `<span>` 已有 `text-overflow:ellipsis`，800/320/280 三档都只剩 119.3 宽（`scrollWidth 370 / clientWidth 119`），`title` 为空；悬停在名字上只弹出父行的「点击切换该输入的状态」，全名在界面上无处可读。
 - `src/components/IOPanel.tsx`：名字 span 补 `title={it.label}`，保留原有省略号与单行规则；父行的操作提示不变。

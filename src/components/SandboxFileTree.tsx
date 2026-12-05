@@ -346,7 +346,7 @@ export default function SandboxFileTree({
                 <span style={{ marginRight: 4, display: 'inline-flex', alignItems: 'center', color: 'var(--text-muted)', flexShrink: 0 }}>
                   {isCollapsed ? <Folder aria-hidden="true" size={14} /> : <FolderOpen aria-hidden="true" size={14} />}
                 </span>
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{child.name}</span>
+                <span title={child.name} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{child.name}</span>
                 {allSelected && <span style={{ color: 'var(--accent)', display: 'inline-flex', flexShrink: 0 }}><Check aria-hidden="true" size={12} /></span>}
               </button>
             )}
