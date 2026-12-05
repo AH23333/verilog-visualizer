@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R860] 总线位宽方案框在 320/280 档不再左右出屏
+- `src/components/BusWidthDialog.tsx`：面板 `minWidth:340` 且 content-box，叠加 18px 内边距与边框后 320 档实测 `x=-28 w376 r348`，左右各出屏 28px、8 个子元素越界；280 档 `x=-48`。
+- 现改 `boxSizing:border-box`，`minWidth:min(340px,calc(100vw - 16px))`、`maxWidth:calc(100vw - 16px)`。
+- 组件真窗：320 档 `x8 w304 r312`、`sw304/cw304`、0 越界；280 档 `x8 w264 r272`、0 越界；1120 档仍 `x350 w420` 与旧形一致、0 越界。
+- 新增 `tests/unit/busWidthNarrowR860.test.ts`；定向 5 册 14 测全过，`tsc --noEmit` 0。
+
 ## [R859] 子电路「绑定...」对话框在 400/280 档不再右侧出屏
 - `src/components/RebindDialog.tsx`：面板写死 `minWidth:520 / maxWidth:680` 且 content-box，400 档实测 `x=-88 w576 r488`，右侧出屏 88px、8 个子元素越界；280 档 `x=-148`。部件行的「当前绑定」徽标在 280 档还被挤到 `r320.4`。
 - 现改 `boxSizing:border-box`，`minWidth:min(520px,calc(100vw - 16px))`、`maxWidth:min(680px,calc(100vw - 16px))`；部件行加 `flexWrap:wrap` 与 `rowGap:4`。

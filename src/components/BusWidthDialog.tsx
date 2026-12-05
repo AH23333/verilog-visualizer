@@ -31,8 +31,8 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 2200,
         display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('{mode}位宽方案', { mode: t(mode) })}
-        style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10,
-        padding: 18, minWidth: 340, boxShadow: '0 12px 32px var(--vscode-widget-shadow, rgba(0,0,0,.32))' }}>
+        style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxSizing: 'border-box',
+        padding: 18, minWidth: 'min(340px, calc(100vw - 16px))', maxWidth: 'calc(100vw - 16px)', boxShadow: '0 12px 32px var(--vscode-widget-shadow, rgba(0,0,0,.32))' }}>
         <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>
           {t('{mode}位宽方案', { mode: t(mode) })}
         </div>
