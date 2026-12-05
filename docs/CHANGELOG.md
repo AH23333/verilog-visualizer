@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R922] 标题栏命令中心截断后不显示完整窗题
+- 真窗（`app.html` 1120×720 + 假宿主 144 字 `.v` 文件名）：`.tb-cc-name` 只有 372.4px，`scrollWidth 858`，省略号吞掉后半段；span 无 `title`，父按钮 `title` 只写「命令面板（Ctrl+Shift+P）」，悬停读不到完整文件名。800/320/280 档该 span 按设计隐藏，只剩放大镜钮，不受影响。
+- `src/app/TitleBar.tsx`：`.tb-cc-name` 补 `title={windowTitle}`（完整「文件名 - 工程名」，脏点照旧随 windowTitle）。
+- 真窗回读：1120 档 span `title` 等于完整「long_tab_name_….v - sweep」，宽 372.4、`scrollWidth 858`、省略号照旧；全 app 扫描「省略号 + 截断 + 无 title/aria-label」在 1120/800/320/280 均归零。
+- 新增 `tests/unit/commandCenterTitleR922.test.ts`（1 测），并更新 `commandCenterLabelR667pn.test.ts` 的旧标记钉；3 册 4 测全绿；`tsc --noEmit` 0。
+
 ## [R921] 面包屑长文件名把符号段整段挤没、末段硬切无省略
 - 真窗（`app.html` + 假宿主 144 字 `.v` 文件名、模块名再 140 字）：800 档面包屑条 452px，末段占 320、符号段占 240（总 600），符号段右缘被容器裁到 938；280/320 档条只有 232/272px，符号段整段不可见，文件名在容器边缘硬切、连省略号都没有。末段 `title` 还是泛称「当前文件」，符号段 `title` 是「选择符号」，悬停都读不到全名。
 - `src/app/ide.css`：末段/符号段由 `flex:0 0 auto` 改为 `flex:0 1 auto` 并补 `min-width:0; overflow:hidden`；末段/符号段上限改 `min(320px, 100%)` / `min(240px, 100%)`，跟着容器一起收。

@@ -403,7 +403,7 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
       <button type="button" className="tb-command-center" data-titlebar-command-center
         title={t('命令面板（Ctrl+Shift+P）')} aria-label={`${windowTitle}，${t('命令面板（Ctrl+Shift+P）')}`} aria-keyshortcuts="Control+Shift+P" onClick={onOpenPalette}>
         <span className="codicon codicon-search" aria-hidden="true" />
-        <span className="tb-cc-name">{windowTitle}</span>
+        <span className="tb-cc-name" title={windowTitle}>{windowTitle}</span>
       </button>
       <div className="tb-right">
         {/* 批次③：图标钮给可读名（title 只喂鼠标；读屏认 aria-label——VS Code 窗口钮同款语义）。
