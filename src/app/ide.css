@@ -337,8 +337,11 @@
 [data-workbench-ai-compact="1"] [data-workbench-ai-input-row] > [data-workbench-ai-stop] { right: 74px; }
 /* R626/#15：窄坞横向让位（判据＝aiPanelFit fitAiPanelCompactW・坞宽<220）。
    真窗字据 .tmpbuild/r626-squash.out.log：坞宽 193（480 档）composer 权限/模型 trigger
-   文字列挤瘪 14px（一字竖排观感）。收＝只留图标+chevron（aria-label/title 全义在）。 */
+   文字列挤瘪 14px（一字竖排观感）。收＝只留图标+chevron（aria-label/title 全义在）。
+   R963：模型管理那颗也并入窄坞图标档——154px 控制行里两颗 trigger 只剩 18.4px，
+   24px 命中目标失守；标签收起后三颗图标各≥24px，同排不增高、不压到下方入口。 */
 [data-workbench-ai-compact-w="1"] [data-vv-trigger-label] { display: none; }
+[data-workbench-ai-compact-w="1"] [data-vv-manage-models-label] { display: none; }
 /* R363：AI 栏真入口钮（去画布那头的活通道——死占位句下面一颗按钮都没有＝假面板）。 */
 .ide-aux-btn {
   display: flex;

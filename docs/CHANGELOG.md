@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R963] 窄档 AI 坞的权限/模型钮被挤成 18px
+- 真窗 `app.html` 英文，打开 `top.v` 后再开右栏 AI 面板：320/280 档控制行宽 154px，`[data-workbench-ai-permission]` 与 `[data-workbench-ai-model-picker]` 实宽均为 18.4px（高 24），低于 24px 命中目标；同排「模型管理」独占 109.3px。
+- 根因：R626 窄坞只收起权限/模型 trigger 的文字，没收「模型管理」标签；两颗 `flex:1 1 0` 的 trigger 与固定 109px 的管理钮同排，被压到图标都放不下。
+- 修法：trigger 及其半栏 `minWidth:24`；「模型管理」文案包一层 `data-vv-manage-models-label`，窄坞（`data-workbench-ai-compact-w="1"`）与 trigger 文字一起隐藏，只留齿轮图标；`aria-label`/`title` 原义保留。
+- 真窗回读：320/280 档三颗钮 59.9 / 59.9 / 26.2 × 24，控制行仍 52px 高，`documentElement.scrollWidth == innerWidth`；800 档标签原样（53.4 / 53.4 / 109.3 × 24）。窄档全量 button/input 扫描 0 颗低于 24px。
+- 新增 `tests/unit/aiComposerTargetR963.test.ts`（2 测）；composer/纵向账相关 5 册 64 测全绿；`tsc --noEmit` 0。
+
 ## [R962] 打开 AI 坞后当前文件 tab 被挤出 tab 条
 - 真窗 `app.html` 英文，打开 `top.v` 后再开右栏 AI 面板：320 档编辑区 tab 条只剩 64px，活动 tab `top.v` 从 x168 开始、完全落在条外，条内只剩「Welcome」；280 档同样（条 62px，活动 tab 在 x160）。收起 AI 坞/放宽窗口后也不自动把活动 tab 带回。
 - 根因：dockview 只负责 tab 条横向滚动，宽度变化时不替活动 tab 补滚动；AI 坞把编辑区压窄后 `scrollLeft` 仍是 0。

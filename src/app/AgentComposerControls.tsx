@@ -38,7 +38,7 @@ interface MenuConfirmation {
 }
 
 const triggerStyle: CSSProperties = {
-  flex: '1 1 0', minWidth: 0, height: 24, display: 'inline-flex', alignItems: 'center', gap: 3,
+  flex: '1 1 0', minWidth: 24, height: 24, display: 'inline-flex', alignItems: 'center', gap: 3,
   padding: '1px 4px', border: '1px solid var(--ide-border-strong)', borderRadius: 4,
   background: 'transparent', color: 'var(--ide-chrome-fg)', fontFamily: 'inherit', fontSize: 11,
   cursor: 'pointer', textAlign: 'left',
@@ -372,7 +372,7 @@ export function AgentComposerControls({
         ))}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, width: '100%' }}>
-        <div style={{ position: 'relative', flex: '1 1 0', minWidth: 0 }}>
+        <div style={{ position: 'relative', flex: '1 1 0', minWidth: 24 }}>
           <button
             ref={permissionTriggerRef}
             type="button"
@@ -398,7 +398,7 @@ export function AgentComposerControls({
             {canChangePermission && <span className="codicon codicon-chevron-down" style={{ fontSize: 10, flex: 'none' }} aria-hidden="true" />}
           </button>
         </div>
-        <div style={{ position: 'relative', flex: '1 1 0', minWidth: 0 }}>
+        <div style={{ position: 'relative', flex: '1 1 0', minWidth: 24 }}>
           <button
             ref={modelTriggerRef}
             type="button"
@@ -421,7 +421,7 @@ export function AgentComposerControls({
         <button type="button" data-workbench-ai-manage-models="" aria-disabled={disabled || undefined}
           aria-label={t('模型管理')} title={t('模型管理')} onClick={() => { if (!disabled) onManageModels(); }}
           style={{ ...actionStyle, flex: '0 0 auto', padding: '1px 6px' }}>
-          <span className="codicon codicon-settings" style={{ fontSize: 12 }} aria-hidden="true" />{t('模型管理')}
+          <span className="codicon codicon-settings" style={{ fontSize: 12 }} aria-hidden="true" /><span data-vv-manage-models-label="">{t('模型管理')}</span>
         </button>
       </div>
       {openMenu === 'permission' && (
