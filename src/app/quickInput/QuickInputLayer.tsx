@@ -228,7 +228,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
                 data-quick-pick-item={it.id} onClick={() => pick(it)}
                 onMouseEnter={() => setIndex(i)}
                 className="w-full text-left px-4 py-2 cursor-pointer border-0 block"
-                style={{ background: i === index ? 'var(--surface-hover)' : 'transparent', color: 'var(--text)' }}>
+                style={{ minWidth: 0, overflowWrap: 'anywhere', background: i === index ? 'var(--surface-hover)' : 'transparent', color: 'var(--text)' }}>
                 <span className="text-[var(--fs-md)]" style={{ fontWeight: 500 }}>{it.label}</span>
                 {it.description && <span className="ml-2 text-[var(--fs-sm)]" style={{ color: 'var(--text-muted)' }}>{it.description}</span>}
                 {it.detail && <div className="text-[var(--fs-sm)] font-mono break-all" style={{ color: 'var(--text-muted)' }}>{it.detail}</div>}

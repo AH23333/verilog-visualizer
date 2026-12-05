@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R881] QuickPick 长选项在 280 档横穿清单
+- 真窗（独立挂载 `QuickInputLayer`＋`showPick`，首项标签为 64 字符无分隔符串，说明同排、detail 为长路径）：280 档清单 `w255.6`、`scrollWidth 671`，横向多出 415px；首项行同样 671/256，标签自身 `w654.7`、右缘到 682.9，清单内出现横向内滚。
+- 根因：`PickView` 的选项按钮没有 `min-width:0` 与任意断行，标签/说明两个不可断的 inline span 按整串取宽。
+- `src/app/quickInput/QuickInputLayer.tsx`：选项按钮补 `minWidth:0`＋`overflowWrap:'anywhere'`（`overflow-wrap` 继承到标签与说明）。
+- 真窗回读：280/320/1120 档清单 `scrollWidth=clientWidth`（256/292/598）、`listOver=false`；标签宽 220.5/259.2/556.7，全部回清单内；`docW` 为 280/320/1120。
+- 新增 `tests/unit/quickPickWrapR881.test.ts`（3 测）；定向 3 册 14 测、`tsc --noEmit` 0。
+
 ## [R880] 会话删除面板长标题在 280 档横穿
 - 真窗（假宿主预置一条 78 字符无分隔符会话标题，开 AI 坞→会话操作→删除）：280 档删除面板 `w256`、`scrollWidth 619`，横向多出 365px；标题 `sw609`、`cw234`，整串把面板撑出横向内滚。
 - 根因：`AIPanel` 会话变更面板的 `<strong>` 标题按整串取宽，既无 `min-width:0` 也无不间断串断行规则。
