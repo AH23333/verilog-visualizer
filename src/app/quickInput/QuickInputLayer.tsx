@@ -107,7 +107,7 @@ function InputView({ o, onDone }: { o: InputBoxOptions; onDone: (v: string | und
             onChange={(e) => { setValue(e.target.value); setError(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !imeComposing(e.nativeEvent)) { e.preventDefault(); submit(); } }}
           />
-          {error && <span id="qi-error" role="alert" className="text-[var(--fs-sm)]" style={{ color: 'var(--danger)' }}>{error}</span>}
+          {error && <span id="qi-error" role="alert" className="text-[var(--fs-sm)]" style={{ color: 'var(--danger)', overflowWrap: 'anywhere' }}>{error}</span>}
           <div className="flex justify-end gap-2 mt-2">
             <button type="button" data-vv-cancel="" onClick={() => onDone(undefined)}
               className="px-4 h-[28px] rounded-md border cursor-pointer text-[var(--fs-md)]" style={btnGhost}>

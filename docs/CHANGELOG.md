@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R874] 快速输入校验错误长串在 280 档拖出对话框
+- 真窗（独立挂载 `QuickInputLayer`＋`showInput` 的 `validate` 返回长路径）：280 档对话框 `w257.6`、`scrollWidth 294` 横溢 38px；错误段 `w215.6`、`scrollWidth 274` 横溢 58px，后半句直接跑出屏幕。320 档错误段仍多 22px。
+- 根因：`#qi-error` 只有颜色/字号，没有 `overflowWrap`；校验文案常带无空格路径，按 min-content 顶着不收。
+- `src/app/quickInput/QuickInputLayer.tsx`：错误段补 `overflowWrap:'anywhere'`，`role="alert"`、`aria-describedby` 接线不动。
+- 真窗回读：280/320/1120 档对话框 `scrollWidth=clientWidth`（256/292/398）、错误段 `216/252/358`，`dialogOver=false`；console error 0。
+- 新增 `tests/unit/quickInputErrorWrapR874.test.ts`（2 测）；定向 10 册 24 测、`tsc --noEmit` 0。
+
 ## [R873] 设置页配置读取失败的长路径在 280 档横向出滚
 - 真窗（画布页切设置，`sourceError` 塞一条 EACCES 长路径）：280 档设置内容盒 `w188`、`scrollWidth 258`，横向多出 70px；错误段自身 `248/168`（多 80），出处行也被撑到 258。320 档错误段 `248/208` 仍多 40。面板 `overflow:auto` 让整页可横拖，右段文案要拖着看。
 - 根因：配置错误段与「出处」行都没有 `overflowWrap`，Windows 路径按 min-content 撑宽；同页描述行早有 `anywhere`。
