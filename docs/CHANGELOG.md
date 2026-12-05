@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R862] 沙盒文件级「绑定...」对话框在 400/280 档不再出屏
+- `src/components/SandboxFileBindingDialog.tsx`：面板 `minWidth:520 / maxWidth:680` 且 content-box，400 档实测 `x=-60 w520 r460`，右侧出屏 60px；绑定行里的「已绑定」徽标被挤到 `x398 r463`，已完全在屏外。
+- 现改 `boxSizing:border-box`，`minWidth:min(520px,calc(100vw - 16px))`、`maxWidth:min(680px,calc(100vw - 16px))`；绑定行加 `flexWrap:wrap` 与 `rowGap:4`。
+- 组件真窗：400 档 `x8 w384 r392`、0 越界；280 档 `x8 w264 r272`、0 越界；1120 档仍 `x299.5 w521` 与旧形一致、0 越界。
+- 新增 `tests/unit/fileBindingNarrowR862.test.ts`；定向 5 册 8 测全过，`tsc --noEmit` 0。
+
 ## [R861] 写前快照「上一版」对话框在 400/280 档不再出屏
 - `src/components/SnapshotDialog.tsx`：面板写死 `minWidth:480 / maxWidth:720` 且 content-box，外层遮罩还有 24px padding。400 档实测盒宽 528、`x=-64 r464`，右下整块出屏、5 个子元素越界；280 档 `x=-124`。
 - 现改 `boxSizing:border-box`，两端按遮罩内宽封顶：`minWidth:min(480px,calc(100vw - 48px))`、`maxWidth:min(720px,calc(100vw - 48px))`。

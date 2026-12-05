@@ -113,8 +113,9 @@ export default function SandboxFileBindingDialog({
           border: '1px solid var(--border)',
           borderRadius: 'var(--radius-xl)',
           padding: '24px 28px',
-          minWidth: 520,
-          maxWidth: 680,
+          boxSizing: 'border-box',
+          minWidth: 'min(520px, calc(100vw - 16px))',
+          maxWidth: 'min(680px, calc(100vw - 16px))',
           maxHeight: '80vh',
           display: 'flex',
           flexDirection: 'column',
@@ -177,8 +178,10 @@ export default function SandboxFileBindingDialog({
                     data-binding-name={ct.name}
                     style={{
                       display: 'flex',
+                      flexWrap: 'wrap',
                       alignItems: 'center',
                       gap: 12,
+                      rowGap: 4,
                       padding: '6px 8px',
                       marginBottom: 4,
                       borderRadius: 4,
