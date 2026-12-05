@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R946] 280/320 设置壳里的键盘快捷键表下半截进不去
+- 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts）：窗口 720 高时，320/280 档 `[data-workbench-settings-keybindings]` 被撑到 5459px 高，而设置壳 `overflow:hidden` 只留到 713px；表体自身不滚（`.ide-settings-content` 滚轮 `scrollTop` 恒 0），第 20 行以后的命令既看不到也点不到。
+- 根因是 R844 的窄档布局用 `flex-wrap:wrap` 把顶部横条与内容排成两行，内容 `flex:1 1 100%` 的自动高被 100 行名册顶成 5459px，横条与内容共同把 flex 行撑穿壳；宽屏单行布局不受影响，所以 800 档正常。
+- `src/app/ide.css` 的 ≤460 媒体块：`.ide-settings-pane .ide-settings-body` 改 `flex-direction:column; flex-wrap:nowrap`，分类横条 `flex:none`，内容改 `flex:1 1 auto; min-height:0`；快捷键表体原有 `flex:1; min-height:0; overflow:auto` 这时才拿到有限高。
+- 真窗回读：320/280 内容盒 599px，表体 `h557/sh5417`，滚轮可到 `scrollTop 4860==max`，末行「Save Current File」落在 y649–700、完整可见，列头 sticky 仍钉在表体上缘；普通设置页内容盒 562px、`sh2564`，滚轮正常下滚；800 档仍是 633px 两栏形，导航 131/131 不受影响。
+- 更新 `tests/unit/settingsNarrowR844.test.ts` 旧形断言；新增 `tests/unit/settingsNarrowKbScrollR946.test.ts`（1 测）；设置相关 6 册 24 测全绿；`tsc --noEmit` 0。
+
 ## [R945] 280/320 设置分类横条鼠标到不了 Keyboard Shortcuts
 - 真窗（`app.html`，英文界面，Manage▸Settings）：≤460 档分类栏折成顶部横条，280 壳内 `[data-workbench-settings-cats]` 为 `cw245/sw665`，「Keyboard Shortcuts」位于 x494–620、在面板 x17–263 之外；320 档同样 `cw285/sw665`。横条虽 `overflow-x:auto`，但全局滚动条被藏，普通鼠标纵向滚轮落上去 `scrollLeft` 恒 0，只能靠触控板/Shift+滚轮。
 - `src/canvas/SettingsPanel.tsx`：分类 `<nav>` 挂 `catsRef`，新增非 passive `wheel` 监听——仅当 `scrollWidth > clientWidth` 且 `|deltaY| > |deltaX|` 时把 `deltaY` 翻成 `scrollLeft`，滚到边后不再 `preventDefault`；宽屏纵向分类栏（`sw==cw`）与画布内竖向分类不受影响。

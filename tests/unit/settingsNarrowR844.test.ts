@@ -14,16 +14,16 @@ describe('R844：设置面窄宽不再把控件裁到壳外', () => {
     expect(s).toContain("marginLeft: 'auto'");
   });
 
-  it('窄宽把分类栏折成顶部横条，内容独占整宽', () => {
+  it('窄宽把分类栏折成顶部横条，内容独占剩余高（R946：纵排，内容自己滚）', () => {
     const s = src();
     const c = css();
     expect(s).toContain('className="ide-settings-body"');
     expect(s).toContain('className="ide-settings-content"');
     expect(s).not.toContain("width: '100%', minHeight: 24");
     expect(c).toContain('@media (max-width: 460px)');
-    expect(c).toMatch(/\.ide-settings-pane \.ide-settings-body \{ flex-wrap: wrap; \}/);
-    expect(c).toMatch(/\[data-workbench-settings-cats\] \{[^}]*flex: 1 1 100%;[^}]*width: auto;/s);
+    expect(c).toMatch(/\.ide-settings-pane \.ide-settings-body \{ flex-direction: column; flex-wrap: nowrap; \}/);
+    expect(c).toMatch(/\[data-workbench-settings-cats\] \{[^}]*flex: none;[^}]*width: auto;/s);
     expect(c).toMatch(/\[data-workbench-settings-cats\] > button \{ width: auto; flex: 0 0 auto;/);
-    expect(c).toMatch(/\.ide-settings-content \{ flex: 1 1 100%; \}/);
+    expect(c).toMatch(/\.ide-settings-content \{ flex: 1 1 auto; min-height: 0; \}/);
   });
 });

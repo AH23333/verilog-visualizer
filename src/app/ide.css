@@ -1165,9 +1165,12 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
      cfg 在场时分类栏本来就在面板内折成顶部横条（R844），不丢导航。 */
   .ide-settings-shell { grid-template-columns: minmax(0, 1fr); }
   .ide-settings-shell .ide-settings-toc { display: none; }
-  .ide-settings-pane .ide-settings-body { flex-wrap: wrap; }
+  /* R946：横条+内容若走 row+wrap，内容这颗 flex 项的自动高会被 5459px 的名册顶穿，
+     壳 overflow:hidden 把后半截直接裁掉且内容自己不滚（滚轮 scrollTop 恒 0）。窄档改纵排，
+     内容拿到剩余高并 min-height:0，快捷键表在自己的滚动盒里滚。 */
+  .ide-settings-pane .ide-settings-body { flex-direction: column; flex-wrap: nowrap; }
   .ide-settings-pane [data-workbench-settings-cats] {
-    flex: 1 1 100%;
+    flex: none;
     width: auto;
     height: 34px;
     display: flex;
@@ -1179,7 +1182,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
     padding: 4px 0;
   }
   .ide-settings-pane [data-workbench-settings-cats] > button { width: auto; flex: 0 0 auto; padding: 0 8px; }
-  .ide-settings-pane .ide-settings-content { flex: 1 1 100%; }
+  .ide-settings-pane .ide-settings-content { flex: 1 1 auto; min-height: 0; }
 }
 .ide-settings-pane [data-testid='settings-panel'] {
   position: static !important;
