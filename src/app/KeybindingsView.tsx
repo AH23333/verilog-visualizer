@@ -12,7 +12,7 @@
  *   · scope:'local' 行＝铅笔上锁（Monaco 内建绑定族——真主人在 Monaco，改了显示说谎）。
  * 行刷新＝本地 tick 重投影（档在外壳改不了，⛔ 订阅——只有本页会写它）。
  */
-import { Fragment, useEffect, useMemo, useReducer, useState } from 'react';
+import { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { t } from '../i18n';
 import { currentPlatform, effectiveAccelerator } from './commands/keybindings';
@@ -38,6 +38,7 @@ import { errorText } from './errorText';
 export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}) {
   const [query, setQuery] = useState('');
   const [tick, bump] = useReducer((n: number) => n + 1, 0);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [captureFor, setCaptureFor] = useState<string | null>(null);
   const [captureErr, setCaptureErr] = useState<string | null>(null);
   // 行＝渲染期现算（命令表 boot 后只读，⛔ 缓存出第二颗真源；覆盖档现读〔tick 只挡同渲染期重算〕）。
@@ -124,6 +125,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
     <div className="ide-kb" data-workbench-keybindings>
       <div className="ide-kb-head">
         <input
+          ref={searchRef}
           className="ide-kb-search"
           data-workbench-keybindings-search
           type="text"
@@ -137,7 +139,7 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
         {anyOverride && (
           <button type="button" className="ide-kb-reset-all" data-workbench-keybindings-reset-all
             title={t('全部恢复默认')}
-            onClick={() => { clearAllKeybindingOverrides(); setCaptureFor(null); bump(); }}>
+            onClick={() => { clearAllKeybindingOverrides(); setCaptureFor(null); bump(); searchRef.current?.focus(); }}>
             {t('全部恢复默认')}
           </button>
         )}
@@ -204,7 +206,13 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
                     <button type="button" className="ide-kb-edit" data-workbench-keybindings-reset
                       title={t('恢复默认键位')}
                       aria-label={t('恢复默认键位：{title}', { title: r.title })}
-                      onClick={() => { clearKeybindingOverride(r.id); if (captureFor === r.id) setCaptureFor(null); bump(); }}>
+                      onClick={(e) => {
+                        const editBtn = e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[data-workbench-keybindings-edit]');
+                        clearKeybindingOverride(r.id);
+                        if (captureFor === r.id) setCaptureFor(null);
+                        bump();
+                        editBtn?.focus();
+                      }}>
                       <span className="codicon codicon-discard" aria-hidden="true" />
                     </button>
                   )}

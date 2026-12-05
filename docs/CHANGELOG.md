@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1008] 快捷键页恢复默认后键盘焦点掉到 BODY
+
+- 真窗（app → Keyboard Shortcuts，800×720，预种一条 `window.new` 覆盖）：聚焦「全部恢复默认」按 Enter，档清成 `{}`、按钮随即卸载，`document.activeElement` 变成 **BODY**；单行「恢复默认」同样在按钮卸载后掉到 BODY。键盘用户下一次 Tab 从页面开头重来，改绑/恢复的上下文丢失。
+- 修法：全清钮点完把焦点送回搜索框（`searchRef`）；单行恢复点完把焦点送回本行改绑铅笔（从 `currentTarget.parentElement` 找 `[data-workbench-keybindings-edit]`，按钮仍在 DOM）。
+- 真窗回读：全清后 activeElement＝`INPUT.ide-kb-search`；单行恢复后 activeElement＝`BUTTON.ide-kb-edit`（aria-label「Edit Keybinding: New Window」），行内键帽回到默认、恢复钮消失。两处 `localStorage` 与屏上读数一致。
+- 新增 `tests/unit/keybindingsResetFocusR1008.test.ts`（1 测：两处焦点还锚在册）；快捷键页 3 册 11 测全绿；`tsc --noEmit` 0。
+
 ## [R1007] 快捷键页改绑/单行恢复默认清档了，屏上却还是旧键
 
 - 真窗（app → Keyboard Shortcuts，800×720）：点 `New Window` 铅笔按 `Ctrl+Shift+L`，`localStorage` 已写成 `{"window.new":"Mod+Shift+L"}`，但行内键帽仍是 **Ctrl+Shift+N**、恢复钮也不出现；单行点恢复后档已清成 `{}`，行内仍显示 **Ctrl+Shift+K**、恢复钮仍在。用户会以为改绑/恢复没生效。
