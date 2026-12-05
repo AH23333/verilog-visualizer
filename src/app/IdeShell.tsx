@@ -2305,6 +2305,28 @@ export default function IdeShell() {
   // R385：dockview 编辑区容器 ref（TabMenu 的中键/右键事件委托挂点——只盖编辑区 tab，底面板
   //   自绘 tab 不吃这套；容器与 api 都递给 TabMenu，监听在那头挂/摘）。
   const editorHostRef = useRef<HTMLDivElement>(null);
+  // R962：AI 坞开合/窗宽变化会把编辑区 tab 条压窄，dockview 不替活动 tab 补滚动——320/280 档
+  // 只剩「Welcome」，当前文件 tab 被裁在条外。只滚 tab 条自身，⛔ scrollIntoView 带跑整页。
+  useEffect(() => {
+    const host = editorHostRef.current;
+    if (!host) return;
+    const reveal = () => {
+      const tab = host.querySelector<HTMLElement>('.dv-tabs-container .dv-tab.dv-active-tab');
+      const strip = tab?.closest<HTMLElement>('.dv-tabs-container');
+      if (!tab || !strip) return;
+      const tr = tab.getBoundingClientRect();
+      const sr = strip.getBoundingClientRect();
+      if (tr.width >= sr.width) strip.scrollLeft += tr.left - sr.left;
+      else if (tr.left < sr.left) strip.scrollLeft -= sr.left - tr.left;
+      else if (tr.right > sr.right) strip.scrollLeft += tr.right - sr.right;
+    };
+    reveal();
+    const ro = new ResizeObserver(reveal);
+    ro.observe(host);
+    const mo = new MutationObserver(reveal);
+    mo.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, []);
   // B32：预览旗 → tab 斜体 class 同步腿。认 .dv-tab[data-tab-panel-id]（dockview 8.8.0 tab.ts
   //  实读锚，TabMenu 委托同一颗）——⛔ 摸 view.tab.element（tab 元素随组移动重造，引用会陈）；
   //  台账拍（subscribePreview）与布局拍（onDidLayoutChange——tab 重造后 class 重铺）两腿驱动。

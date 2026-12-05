@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R962] 打开 AI 坞后当前文件 tab 被挤出 tab 条
+- 真窗 `app.html` 英文，打开 `top.v` 后再开右栏 AI 面板：320 档编辑区 tab 条只剩 64px，活动 tab `top.v` 从 x168 开始、完全落在条外，条内只剩「Welcome」；280 档同样（条 62px，活动 tab 在 x160）。收起 AI 坞/放宽窗口后也不自动把活动 tab 带回。
+- 根因：dockview 只负责 tab 条横向滚动，宽度变化时不替活动 tab 补滚动；AI 坞把编辑区压窄后 `scrollLeft` 仍是 0。
+- 修法：`IdeShell` 在编辑容器上挂 `ResizeObserver`（坞开合/窗宽）与 `MutationObserver`（活动 tab 换代），只改 `.dv-tabs-container` 自身的 `scrollLeft`；tab 比条还宽时左缘对齐，否则左裁补左、右裁补右，⛔ 用 `scrollIntoView` 带跑整页。
+- 真窗回读：320 档条 64px、`scrollLeft 120`，活动 `top.v` 左缘对齐条左（x48）；280 档条 62px、同样 `scrollLeft 120`、左缘 x48；两档 `documentElement.scrollWidth == innerWidth`，无 pageerror。
+- 新增 `tests/unit/tabRevealOnResizeR962.test.ts`（2 测）；tab 相关 6 册 32 测全绿；`tsc --noEmit` 0。
+
 ## [R961] 快照清单读取失败时仍同时显示“正在读取”
 - 真窗 `modal-harness-en.html?which=snapshot&err=1`（英文，800/280）：弹窗先显示错误 `Could not read the version list: … EACCES permission denied`，紧接着仍显示加载句 `Asking the host which versions this file kept…`，两种互斥状态同屏。
 - 根因：`SnapshotDialog` 的加载句只判 `loading && !data`，没有让错误态压过加载态；`useSnapshots` 的失败路径会先落 `err`，`finally` 才清 `busy`，中间存在两者并存的窗口。
