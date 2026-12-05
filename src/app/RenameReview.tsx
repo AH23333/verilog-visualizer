@@ -96,7 +96,7 @@ export default function RenameReview() {
       boxShadow: '0 6px 24px rgba(0,0,0,.45)', fontSize: 12,
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
-        <span style={{ fontWeight: 600 }}>
+        <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontWeight: 600 }}>
           {t('跨文件改名：{word} → {name}', { word: session.word, name: session.newName })}
           <span style={{ color: 'var(--vscode-descriptionForeground, #999)', fontWeight: 400, marginLeft: 8 }}>
             {t('{h} 处命中 · {f} 个文件（拿不准的默认没勾）', { h: session.hits.length, f: fileN })}
@@ -104,7 +104,7 @@ export default function RenameReview() {
         </span>
         <button type="button" data-workbench-rename-close aria-label={t('关闭')} aria-disabled={busy || undefined}
           onClick={() => { if (!busy) closeRenameReview(); }}
-          style={{ width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: busy ? 'default' : 'pointer', fontSize: 14, opacity: busy ? 0.55 : 1 }}>✕</button>
+          style={{ flex: 'none', width: 24, height: 24, display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: busy ? 'default' : 'pointer', fontSize: 14, opacity: busy ? 0.55 : 1 }}>✕</button>
       </div>
 
       <div style={{ flex: 1, overflow: 'auto', padding: '4px 0' }}>
@@ -117,15 +117,15 @@ export default function RenameReview() {
               onChange={(e) => { if (!busy && s.phase !== 'done') setHitChecked(i, e.target.checked); }}
               style={{ marginTop: 2, accentColor: 'var(--vscode-button-background, #0e639c)' }} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
-                <code style={{ fontWeight: 600 }}>{h.path}:{h.line}</code>
+              <span style={{ display: 'flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap', minWidth: 0 }}>
+                <code title={`${h.path}:${h.line}`} style={{ flex: '0 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontWeight: 600 }}>{h.path}:{h.line}</code>
                 {!h.confident && (
                   <span data-workbench-rename-uncertain title={t('词界匹配认不出这颗同名是不是同一颗——拿不准，默认没勾。')}
-                    style={{ fontSize: 10, padding: '0 4px', borderRadius: 3, background: 'var(--vscode-inputValidation-warningBackground, rgba(200,150,0,.25))' }}>
+                    style={{ flex: 'none', fontSize: 10, padding: '0 4px', borderRadius: 3, background: 'var(--vscode-inputValidation-warningBackground, rgba(200,150,0,.25))' }}>
                     {t('拿不准')}
                   </span>
                 )}
-                <span style={{ color: 'var(--vscode-descriptionForeground, #999)', fontSize: 10 }}>{whyLabel(h.why)}</span>
+                <span style={{ flex: 'none', color: 'var(--vscode-descriptionForeground, #999)', fontSize: 10 }}>{whyLabel(h.why)}</span>
               </span>
               <span style={{ display: 'block', fontFamily: "var(--vv-mono, 'Cascadia Code', Consolas, monospace)", fontSize: 11, marginTop: 2, overflow: 'hidden' }}>
                 {h.before !== '' && <div style={{ whiteSpace: 'pre', color: 'var(--vscode-descriptionForeground, #999)' }}>{h.before}</div>}
@@ -143,7 +143,7 @@ export default function RenameReview() {
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '8px 12px', borderTop: '1px solid var(--vscode-panel-border, #333)' }}>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '8px 12px', borderTop: '1px solid var(--vscode-panel-border, #333)' }}>
         {s.phase !== 'done' && (
           <>
             <button type="button" data-workbench-rename-select-all aria-disabled={busy || undefined} style={{ ...btn, opacity: busy ? 0.55 : 1, cursor: busy ? 'default' : 'pointer' }}

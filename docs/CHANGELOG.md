@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R871] 跨文件改名清单 280 档裁掉关闭钮与路径判据
+- 真窗（独立挂载 `RenameReview`＋`openRenameReview` 6 处命中、长路径与长新名）：280 档面板右缘 264，抬头关闭钮 `x273.1–296.5` 整个落在面板外（`overflow:hidden` 裁死，键盘/鼠标都够不到）；命中行 `sw449`，长 `path:line` 一路把「拿不准」「模块声明」推到 `r478.5/r494.5`，用户看不到判据。320 档路径判据同样出框。
+- 根因：抬头标题 span 没有 `minWidth:0`，长新名按 min-content 顶住，把 `flex:none` 的关闭钮挤出；命中行 `code` 也不收、不换行，路径按原宽把徽标推出去。
+- `src/app/RenameReview.tsx`：抬头标题 `flex:1 1 auto; minWidth:0; overflowWrap:anywhere`，关闭钮 `flex:none`；命中行 `flexWrap:wrap`，`path:line` 可缩+任意断行并补 `title`，徽标 `flex:none`；脚注按钮行 `flexWrap:wrap`。
+- 真窗回读：280 档关闭钮 `x227–251` 回面板内，面板 `sw258=cw`、路径行 `sw206` 三行内断；320 档关闭钮 `x267–291`、路径行 `sw242`；脚注四钮 280/320 全部在面板内；console error 0。
+- 新增 `tests/unit/renameReviewNarrowR871.test.ts`（2 测）；定向 11 册 30 测、`tsc --noEmit` 0。
+
 ## [R870] 审批卡长标题在 320 档把整页撑到 3788px
 - 真窗（独立挂载 `AgentApprovalInbox`，`presentApprovalCard` 塞一条 300+ 字符无空格命令标题）：320 档卡片 `x8 w304`，标题 span 却 `w3742.4`、文档 `scrollWidth 3788`，审批卡横向拖出 3 屏多；320/280/1120 档同样按标题原宽外溢。
 - 根因：`headingStyle` 是 flex，标题 span 没给 `minWidth:0`，长无空格串按 min-content 顶着不收；`detail` 早已 `overflowWrap:anywhere`，唯独标题漏了。
