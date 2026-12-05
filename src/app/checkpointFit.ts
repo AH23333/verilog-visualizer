@@ -12,6 +12,20 @@
 export const CP_ROWS_FLOOR = 90;
 export const CP_FIT_INSET = 16;
 
+/**
+ * R864：检查点册子已从「对话 log 的子节点」改成 `data-aui-thread-root` 的并列子节点，
+ * 日志盒只留 64px 时册子仍从日志下方起排；此时 `host.clientHeight` 是整条坞高，
+ * 不是册子真正能用的高度。320 档 20 颗实测：host 663、册顶 275.8、坞底 698 ⇒
+ * 旧账按 663 算帽，册子底 921.8，后 224px 被坞 `overflow:hidden` 裁死。
+ * 这里把「宿主高」和「宿主底 − 册顶」取小，量不到（0/负）交回 null。
+ */
+export function checkpointAvailableHeight(hostH: number, hostBottom: number, rootTop: number): number | null {
+  if (!(hostH > 0) || !Number.isFinite(hostBottom) || !Number.isFinite(rootTop)) return null;
+  const fromRoot = hostBottom - rootTop;
+  if (!(fromRoot > 0)) return null;
+  return Math.min(hostH, fromRoot);
+}
+
 export function fitCheckpointRows(hostH: number, chrome: number, varMax: number | null): number | null {
   if (!(hostH > 0) || !(chrome >= 0)) return null;
   const base = varMax && varMax > 0 ? varMax : 440;

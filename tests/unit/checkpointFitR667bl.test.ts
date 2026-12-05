@@ -25,6 +25,7 @@ describe('R667bl 检查点册子按会话视口收高', () => {
   it('接线：行盒吃现算帽，宿主 resize 重算', () => {
     expect(src).toContain("maxHeight: rowsMax === null ? 'var(--ai-inbox-rows-max, 440)' : `${rowsMax}px`");
     expect(src).toContain('new ResizeObserver');
-    expect(src).toContain('fitCheckpointRows(host.clientHeight, chrome');
+    expect(src).toContain('checkpointAvailableHeight(host.clientHeight');
+    expect(src).toContain('fitCheckpointRows(available, chrome');
   });
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../i18n';
 import { rowsBelowFold, foldHintCount } from './checkpointFold';
-import { fitCheckpointRows, revealDelta } from './checkpointFit';
+import { fitCheckpointRows, revealDelta, checkpointAvailableHeight } from './checkpointFit';
 
 export interface CheckpointView {
   id: number;
@@ -83,7 +83,10 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
     if (!root || !rowsEl || !host) return;
     const chrome = root.getBoundingClientRect().height - rowsEl.getBoundingClientRect().height;
     const varMax = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ai-inbox-rows-max'));
-    const next = fitCheckpointRows(host.clientHeight, chrome, Number.isFinite(varMax) ? varMax : null);
+    const hostRect = host.getBoundingClientRect();
+    const available = checkpointAvailableHeight(host.clientHeight, hostRect.bottom, root.getBoundingClientRect().top);
+    if (available === null) return;
+    const next = fitCheckpointRows(available, chrome, Number.isFinite(varMax) ? varMax : null);
     if (next !== null) setRowsMax((prev) => (prev === next ? prev : next));
   }, [scrollHost]);
   const reveal = useCallback(() => {

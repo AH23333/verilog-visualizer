@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R864] 检查点回滚册在 320/280 档不再被坞底裁掉
+- `src/app/CheckpointInbox.tsx`：`CheckpointInbox` 已从对话 log 内移到 `data-aui-thread-root` 的并列子节点，日志盒保底 64px 后，册子从日志下方起排；`measureFit` 仍拿 `host.clientHeight`（整条坞高 663）算帽，没有扣册顶 y275.8。320×720、20 颗实测册高 646、底 921.8，超坞底 698 共 223.8px；后段行与「下面还有…」提示被 `.ide-ai-dock{overflow:hidden}` 裁死，名册内滚也救不回。
+- `src/app/checkpointFit.ts`：新增 `checkpointAvailableHeight(hostH, hostBottom, rootTop)`，把「宿主高」与「宿主底 − 册顶」取小；`CheckpointInbox` 改用该可用高喂 `fitCheckpointRows`，量不到仍回 `null` 走原 CSS 帽。
+- 真窗回读（20 颗）：320×720 册 `y275.8 h406 b681.8`、名册 `h96`、坞底 698；280×720 同 `b681.8`、名册 96；1120×800 册 `y275.8 h485.8 b761.5`、名册 325、坞底 778；三档面板底均进坞底、console error 0。
+- 新增 `tests/unit/checkpointDockFitR864.test.ts`（4 测）；更新 `tests/unit/checkpointFitR667bl.test.ts` 接线钉；定向 9 册 45 测、`tsc --noEmit` 0。
+
 ## [R863] 画布右键菜单在 280 档不再右侧出屏
 - `src/components/ContextMenu.tsx`：菜单写死 `min-w-[280px]`，且没有视口上限。280 档三处右键实测均为 `x8 w280 r288`（视口 280）——右侧 8px 整条出屏；菜单比「视口 − 两侧 8px 边距」还宽，`placeFloating` 只能把原点夹到 8，宽度仍越界。320/1120 档 `w280` 不受影响。
 - 现把宽度收在视口内：`minWidth:min(280px,calc(100vw - 16px))`、`maxWidth:calc(100vw - 16px)`、`boxSizing:border-box`；标题与菜单行标签加 `minWidth:0` + 省略号，快捷键 `flex:none` 不跟着缩。
