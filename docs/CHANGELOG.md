@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R977] 通知动作钮长文案撑破 toast
+
+- 真窗 `app.html`（fake host）种入带动作钮的 sticky 错误 toast（长英文 action label）：320×360 toast 宽 288，动作钮 `x39 w386.9`、右缘 426，横向越出 toast 138px；280×360 钮右缘 426、越出视口 146px；800×720 钮 386.9 也把 toast `scrollWidth` 撑到 418。根/单颗的 `max-width` 只管了 toast 本身，没管钮。
+- 根因：`notice.ts` 动作钮写死 `white-space:nowrap`，宽度按 max-content 走，没有 max-width、也不允许换行。
+- 修法：动作钮加 `max-width:calc(100% - 70px)`（给 24px 关闭钮＋8px 间距＋10px 左边距留位）、`box-sizing:border-box`、`white-space:normal`、`overflow-wrap:anywhere`、`text-align:center`，长标签在钮内换行。
+- 真窗回读：320×360 钮 `w192`、右缘 231；280×360 `w152`、右缘 202；800×720 `w324`、右缘 711；三档 toast `scrollWidth==clientWidth`，关闭钮仍在同一行右侧可见；短标签路径宽度不变。
+- 新增 `tests/unit/noticeActionWrapR977.test.ts`（2 测）；通知相关 6 册 35 测全绿；`tsc --noEmit` 0。
+
 ## [R976] 快速选择在 360 高视口仍压住状态栏 8px
 
 - 真窗 `quickpick-harness.html?remember=1`：R972 后 320×360/280×360 面板 y43、高 **300.8**、底 **344**；应用壳状态栏从 y336 起，面板压进 8px，底部「记住这次选择」行贴到状态栏上沿。

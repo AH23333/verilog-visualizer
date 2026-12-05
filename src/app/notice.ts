@@ -146,10 +146,10 @@ function sync(): void {
         btn.setAttribute('data-vv-notice-action', '');
         btn.textContent = it.action.label;
         btn.style.cssText =
-          'margin-left:10px;min-width:24px;min-height:24px;display:inline-flex;align-items:center;' +
-          'justify-content:center;padding:0 10px;border:none;border-radius:4px;cursor:pointer;' +
+          'margin-left:10px;min-width:24px;min-height:24px;max-width:calc(100% - 70px);display:inline-flex;align-items:center;' +
+          'justify-content:center;padding:4px 10px;box-sizing:border-box;border:none;border-radius:4px;cursor:pointer;' +
           'font:600 12px/1.4 inherit;color:var(--ide-button-fg,#fff);' +
-          'background:var(--ide-button-bg,#0e639c);white-space:nowrap;';
+          'background:var(--ide-button-bg,#0e639c);white-space:normal;overflow-wrap:anywhere;text-align:center;';
         btn.addEventListener('click', (ev) => {
           ev.stopPropagation();   // ⛔ 连带整颗的点击关
           it.action?.run();
