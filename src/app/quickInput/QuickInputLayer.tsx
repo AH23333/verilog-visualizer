@@ -213,10 +213,12 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
     // U3（体验走查卷五）：pick 脸对表命令面板 `.vv-palette` 真值——顶偏 12%・宽 600・圆角 6・
     // 列表帽 340（旧形全屏居中＋420＋rounded-xl＝同产品两副 QuickPick 脸）。confirm/input 的
     // 对话框形（居中窄卡）是 VS Code dialog 语义，⛔ 跟本刀——只有"选择清单"这族归一。
+    // R972：360 高视口下 340 列表＋输入＋记住行＝432，底缘 475 出屏 115px；
+    // 面板吃「88vh−16」帽，列表 flex:1/minHeight:0 在帽内收缩。
     <div className="fixed inset-0 z-[2100] flex items-start justify-center pt-[12vh]" style={overlayStyle} onClick={() => pick(undefined)}>
       <div ref={panelRef} role="dialog" aria-modal="true" aria-label={o.title ?? t('选择')}
         data-quick-pick={o.anchor ?? ''}
-        className="animate-fade-in w-[600px] max-w-[92vw] rounded-[6px] border shadow-2xl flex flex-col overflow-hidden" style={panelStyle}
+        className="animate-fade-in w-[600px] max-w-[92vw] rounded-[6px] border shadow-2xl flex flex-col overflow-hidden" style={{ ...panelStyle, maxHeight: 'calc(88vh - 16px)' }}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => trapTab(e, panelRef)}>
         {o.title && <div className="px-4 pt-3 pb-1"><span className="text-[var(--fs-md)] font-semibold" style={{ color: 'var(--text)' }}>{o.title}</span></div>}
@@ -229,7 +231,7 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
             aria-activedescendant={items[index] ? quickPickOptionId(index) : undefined}
             onChange={(e) => { const q = e.target.value; setQuery(q); setIndex(pickIndexAfterQuery(q, o.items, o.activeId)); }} onKeyDown={onKey} />
         </div>
-        <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? t('选择')} className="overflow-y-auto" style={{ maxHeight: 340 }}>
+        <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? t('选择')} className="overflow-y-auto" style={{ maxHeight: 340, flex: 1, minHeight: 0 }}>
           {items.map((it, i) => (
             <button type="button" key={it.id} id={quickPickOptionId(i)} role="option" aria-selected={i === index} tabIndex={-1}
               data-quick-pick-item={it.id} onClick={() => pick(it)}

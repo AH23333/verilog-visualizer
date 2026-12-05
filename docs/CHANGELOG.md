@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R972] 快速选择在 360 高视口越底 115–139px
+- 真窗 `quickpick-harness.html?remember=1`：320×360 面板 y43、高 **432**、底 475；280×360 高 **456**、底 499，页面 `scrollHeight` 只有 360，底部选项与「记住这次选择」整行被视口裁掉。面板 `overflow:hidden`，用户没有滚动出路。
+- 根因：清单固定 `maxHeight:340`，叠加标题、输入框与记住行后面板自然高超出视口；面板自身没有高度帽，`pt-[12vh]` 又把起点压到 y43。
+- 修法：选择面板加 `maxHeight: calc(88vh - 16px)`（12vh 顶偏＋16px 余量）；清单补 `flex:1, minHeight:0`，在帽内收缩并保留 340px 桌面帽。
+- 真窗回读：320×360 与 280×360 面板均 y43、高 301、底 344，`scrollHeight=299` 小于 `clientHeight`；清单在面板内滚动，记住行完整可见。
+- 新增 `tests/unit/quickPickShortViewportR972.test.ts`（3 测）；快速输入相关 6 册 20 测全绿；`tsc --noEmit` 0。
+
 ## [R971] 文件绑定弹窗窄档长标题撑高、确定/取消掉出视口
 - 真窗 `modal-harness-en.html?which=filebind&err=1`：280×360 面板 y36–324（80vh 帽），内容 `scrollHeight` 336，确定/取消落在 y342–372，底缘超出视口 12px；320×360 两颗钮 y324–354，也已在面板外。抬头因长文件名折 4 行（96px），列表又被 `minHeight:100` 钉死，页脚只能往外溢。
 - 根因：`SandboxFileBindingDialog.tsx` 抬头 `overflowWrap:anywhere` 放任长名逐字折行；列表 `flex:1` 但 `minHeight:100` 拒绝收缩，两项叠加超过 80vh。
