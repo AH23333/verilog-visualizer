@@ -649,12 +649,12 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
           <div style={sec} data-testid="set-agent-backends">
             <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('AI 服务')}</div>
             {st.agent.rows.map((r) => (
-              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <div key={r.id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
                 <span>
                   {r.id === 'opencode' ? 'opencode' : r.label}
                   {r.id === st.agent?.backend ? <span style={{ opacity: 0.75 }}>（{t('当前')}）</span> : null}
                 </span>
-                <span style={{ opacity: 0.8 }}>{r.available ? t('现在就能用') : t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}</span>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere', opacity: 0.8 }}>{r.available ? t('现在就能用') : t('本机没找到 {bin}（或设 {env}）', { bin: r.bin, env: r.envKey })}</span>
               </div>
             ))}
             <div style={{ opacity: 0.8 }}>{st.agent.apiKeyPresent ? t('密钥：已填') : t('密钥：没填')}</div>
@@ -665,8 +665,8 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('授权档案（.vv/api.grants.json）')}</div>
             <div>{st.grants.readError ? t('授权档案读不出（按默认策略运行）') : st.grants.present ? t('授权档案在场') : t('还没有授权档案')} · {st.grants.active ? t('白名单在生效') : t('白名单没在生效')}</div>
             {st.grants.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('授权设置读取失败：本次按默认策略运行（工程里的授权未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.grants.readError)}）</span></div> : null}
-            {st.grants.boundSubjects.length ? <div>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
-            {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8 }}>{n}</div>)}
+            {st.grants.boundSubjects.length ? <div style={{ overflowWrap: 'anywhere' }}>{t('绑了这些调用方')}: {st.grants.boundSubjects.join('/')}</div> : null}
+            {st.grants.notes.map((n) => <div key={n} style={{ opacity: 0.8, overflowWrap: 'anywhere' }}>{n}</div>)}
           </div>
         )}
         {focus === 'all' && st?.audit && (
@@ -681,7 +681,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('工程工具范围')}</div>
             <div>{st.override.readError ? t('工程配置文件读不出（按默认运行）') : st.override.present ? t('工程配置文件在场') : t('还没有工程配置文件')} · {st.override.narrowed ? t('调整过工具范围') : t('没有调整过工具范围')}</div>
             {st.override.readError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('工具范围读取失败：本次按默认范围运行（工程里的设置未生效）')}<span style={{ opacity: 0.8 }}>（{String(st.override.readError)}）</span></div> : null}
-            {st.override.closedSurfaces.length ? <div>{t('已按工程配置关闭：{list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
+            {st.override.closedSurfaces.length ? <div style={{ overflowWrap: 'anywhere' }}>{t('已按工程配置关闭：{list}', { list: st.override.closedSurfaces.join('/') })}</div> : null}
             {st.override.rejects.length ? <div>{t('有 {n} 项设置无法识别', { n: st.override.rejects.length })}</div> : null}
           </div>
         )}

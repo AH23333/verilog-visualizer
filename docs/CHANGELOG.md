@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R878] 设置页 AI 服务行与授权/关闭面清单长串在 280 档横溢
+- 真窗（设置页注入单颗 78 字符无分隔符的 `boundSubjects`／`closedSurfaces`、长路径备注与长 bin/env）：280 档内容盒 `w188`、`scrollWidth 607`，横向多出 419px；AI 服务右串 `w549.9`、右缘到 662.7，授权调用方行 `595/168`，关闭面行 `597/168`。
+- 根因：AI 服务两栏仍是 `display:flex` 不换行，右串没有 `overflowWrap`；授权调用方、备注、关闭面三行同样按整串取宽。
+- `src/canvas/SettingsPanel.tsx`：AI 服务行补 `flexWrap:'wrap'`，右串补 `minWidth:0`＋`overflowWrap:'anywhere'`；调用方、备注、关闭面三行补任意断行。
+- 真窗回读：280/320/1120 档内容 `scrollWidth=clientWidth`（188/228/564）、`over=0`、`wide=0`；四颗长串自身 168/208/544 全等宽。
+- 新增 `tests/unit/settingsListWrapR878.test.ts`（3 测）；同步 `settingsNarrowR844` 的 `flexWrap` 5→6、`overflowWrap` 13→17；定向 3 册 8 测、`tsc --noEmit` 0。
+
 ## [R877] 设置页未生效长键与授权/审计/工具范围长错误在 280 档横溢
 - 真窗（画布页切设置，`ignored` 注入 78 字符无点无空格键，`grants.readError`／`audit.lastError`／`override.readError` 各注入同一条 EACCES 长路径）：280 档内容盒 `w188`、`scrollWidth 706`，横向多出 518px；忽略键自身 `w632.8`、右缘到 725.5，原因字被推到 733.5；三段错误串右缘 352.7，整段可横拖。
 - 根因：未生效行 `display:flex` 不换行，`code` 按整串键名取宽；授权/审计/工具范围四处 `role="alert"` 只有颜色，没有 `overflowWrap`；`set-err-*`／`set-window-why`／`eset-why` 同族。
