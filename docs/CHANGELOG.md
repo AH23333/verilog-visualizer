@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R903] 侧栏节标题被省略号截断且没有全称
+- 真窗（`app.html` 800 档，`data-workbench-toggle-aux` 打开 AI 面板后）：左侧资源管理器节头只剩 45px，`资源管理器` 的 `scrollWidth 57` 被 `text-overflow:ellipsis` 截成「资源管…」；节头按钮没有 `title`/`aria-label`，鼠标用户读不到被截掉的「理器」。
+- `src/app/UnifiedTree.tsx`：节头切换按钮补 `title={sectionName ?? t('资源管理器')}`，完整节名可悬停读取；`aria-expanded`、`aria-controls` 与折叠行为不动。
+- 真窗回读：800 档 AI 面板打开时 `.ide-sec-name` 仍为 45px（布局不变），按钮 `title` 为完整「资源管理器」；节头折叠后 `aria-expanded` 正常翻转。
+- 新增 `tests/unit/sectionHeaderTitleR903.test.ts`（1 测）；tree 全家族 24 册 53 测全绿，定向 `tsc --noEmit` 0。
+
 ## [R902] QuickPick 零匹配按 Enter 被当「取消」关框
 - 真窗（`.tmpbuild/quickpick-harness.html`，320 档）：输入 `zzzz` 后清单只剩「没有匹配的项」，`aria-activedescendant` 已为 `null`；此时按 Enter，旧形 `pick(items[index])` 取到 `undefined`，被 `finishRequest` 按「取消」结算，整张选择框直接关闭——用户只是确认筛选词，却像按了 Esc。
 - `src/app/quickInput/QuickInputLayer.tsx`：Enter 分支先判 `items[index]`，有活动行才 `pick`；零匹配保持弹框与输入焦点，什么都不做。遮罩点击与 Esc 仍走 `pick(undefined)` 的取消语义。

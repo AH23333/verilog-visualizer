@@ -611,6 +611,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           头右键＝空白/节根菜单（新建×2/粘贴/刷新）。 */}
       <div className="ide-sec-head" onContextMenu={blankContext}>
         <button type="button" className="ide-sec-head-toggle" onClick={onToggleOpen} aria-expanded={open}
+          title={sectionName ?? t('资源管理器')}
           aria-controls={open ? `vv-sec-body-${sectionId ?? 'u'}` : undefined}>
           <span className={'ide-chevron' + (open ? ' ide-chevron-open' : '')} aria-hidden="true"><span className="codicon codicon-chevron-right" aria-hidden="true" /></span>
           <span className="ide-sec-name">{sectionName ?? t('资源管理器')}</span>
