@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R937] 画布工具条窄档后半段鼠路不可达
+- 真窗（`index.html?src=top.v`，英文界面）：工具条 `overflowX:auto`，内容 883px；800/320/280 档可见宽 582/141/101。全局滚动条被藏掉，鼠标纵向滚轮落在条上 `scrollLeft` 恒 0——暂停之后的波形/输入/复制/导出只能靠触控板或 Shift+滚轮，普通鼠标到不了。
+- `src/canvas/CanvasToolbar.tsx`：新增 `barRef` 与非 passive `wheel` 监听；仅当 `scrollWidth > clientWidth` 且 `|deltaY| > |deltaX|` 时把 `deltaY` 翻译成 `scrollLeft`，滚到边后不再吞事件。
+- 真窗回读：三档同样从 `scrollLeft 0` 滚到 260（`scrollWidth 883/cw 582/141/101`）；280 档滚到尾巴 `scrollLeft 782 == max`，末颗「Export」位于 x50.4–136.3，完整落在工具条 x44–147 内，也不碰右上「Previous version」。
+- 新增 `tests/unit/canvasToolbarWheelR937.test.ts`（2 测）；工具条相关 3 册 6 测全绿；`tsc --noEmit` 0。
+
 ## [R936] 窄档首页角标可访问名退化成箭头
 - 真窗（`index.html?src=top.v`，英文界面，R935 后）：800 档链接 `innerText` 为「‹ / Home」，280 档文字 span 被 `display:none` 后只剩「‹」；链接只有 `title`、无 `aria-label`。按可访问名计算，内容非空时 title 不接管——窄档读屏只念一个「‹」。
 - `src/components/HomeLink.tsx`：链接常挂 `aria-label={t('回到启动首页（工程文档列表）')}`（与 `title` 同源同句）；桌面壳 / 壳内隐藏判据不变。

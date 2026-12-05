@@ -43,6 +43,7 @@ export default function CanvasToolbar({
   reserveLeft = 0,
 }: Props) {
   const [exportOpen, setExportOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
   const exportBoxRef = useRef<HTMLDivElement>(null);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -53,6 +54,23 @@ export default function CanvasToolbar({
   const [exportPos, setExportPos] = useState<{ left: number; top: number } | null>(null);
   // R667w：工具条按钮不许换行/被挤扁；窄窗由容器横向滚动兜底。
   const FIT = { whiteSpace: 'nowrap', flexShrink: 0, minHeight: 24 } as const;
+
+  // R937：R667w 的「横向滚动兜底」只在触控板/Shift+滚轮上成立——滚动条被全局藏掉，
+  // 鼠标纵向滚轮落在工具条上不横滚，320/280 档后半段（暂停/波形/输入/导出）鼠路不可达。
+  // 与标题栏 R920 同款：仅确有横溢且纵向滚轮为主时，把 deltaY 翻译成 scrollLeft。
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent): void => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const before = el.scrollLeft;
+      el.scrollLeft = before + e.deltaY;
+      if (el.scrollLeft !== before) e.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   // 点外部收起导出下拉；Esc 同收（R500，44 号档 P2-13——旧形只有点外部一条收路）
   useEffect(() => {
@@ -128,6 +146,7 @@ export default function CanvasToolbar({
 
   return (
     <div
+      ref={barRef}
       style={{
         position: 'absolute', top: 8, left: 8 + reserveLeft, right: 8 + reserveRight, zIndex: 20,
         display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', flexShrink: 0,
