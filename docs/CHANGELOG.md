@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R885] I/O 位格可访问名缺总线名
+- 真窗（独立挂载 `IOPanel`，同时挂 32 位 `data_bus_32` 与 8 位 `ctrl_bus_8`）：40 颗位格的可访问名只有「翻转第 N 位」，两条总线共享 0–7 号名，屏幕阅读器逐颗念时无法分辨属于哪条总线。
+- 根因：`aria-label`/`title` 只插了位号，没有插当前输入项的 `label`。
+- `src/components/IOPanel.tsx`：位格可访问名与 `title` 改为「翻转「{label}」第 {index} 位」；`src/i18n/en.ts` 同步英文词条 `Toggle bit {index} of {label}`。
+- 真窗回读：首两颗名 `翻转「data_bus_32」第 0/1 位`，末两颗 `翻转「ctrl_bus_8」第 6/7 位`，40 颗名重复数 `0`；`pageerror=0`。
+- 新增 `tests/unit/ioBitNameR885.test.ts`（3 测）；定向 4 册 10 测、`tsc --noEmit` 0。
+
 ## [R884] 32 位 I/O 方阵在 180px 面板里横穿
 - 真窗（独立挂载 `IOPanel`，32 位输入总线）：行 `scrollWidth 540 / clientWidth 165`，方阵横向冲出 375px；每颗位格被 flex 收缩到 `8.4px` 宽，`0/1` 字形压扁，面板正文出现横向滚动。
 - 根因：多位方阵是行内裸按钮，未包可换行容器；按钮默认 `flex-shrink:1`，超宽时先被压扁、再溢出。

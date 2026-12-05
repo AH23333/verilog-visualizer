@@ -77,9 +77,9 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
                 key={k}
                 data-io-bit={`${it.id}:${bitIndex}`}
                 onClick={(e) => { e.stopPropagation(); (host.toggleInputBit || host.toggleInput)(it.id, bitIndex); }}
-                aria-label={t('翻转第 {index} 位', { index: bitIndex })}
+                aria-label={t('翻转「{label}」第 {index} 位', { label: it.label, index: bitIndex })}
                 aria-pressed={b === '1'}
-                title={t('翻转第 {index} 位', { index: bitIndex })}
+                title={t('翻转「{label}」第 {index} 位', { label: it.label, index: bitIndex })}
                 style={{
                   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               position: 'relative',

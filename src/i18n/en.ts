@@ -550,6 +550,7 @@ export const EN: Record<string, string> = {
   '修改立即写入运行中的电路。': 'Edits are written to the running circuit immediately.',
   '（引擎未运行，仅展示）': '(engine not running — display only)',
   '翻转第 {index} 位': 'Toggle bit {index}',
+  '翻转「{label}」第 {index} 位': 'Toggle bit {index} of {label}',
   '点击切换时钟电平（0/1）': 'Click to toggle the clock level (0/1)',
   '{label}：{value}，回车切换': '{label}: {value}. Press Enter to toggle.',
   '{label}：{value}；用各位方块翻转该位': '{label}: {value}. Use the bit cells to toggle individual bits.',
