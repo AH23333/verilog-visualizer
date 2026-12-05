@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R939] 英文首页「Example circuits」整排仍是中文
+- 真窗（`app.html`，英文界面，800/320/280）：小节标题已是「Example circuits」，五颗示例行的短题与悬停 `title` 仍全是中文原文（「与门」「半加器」…），英文界面里唯一成片露中文的 UI 面。
+- 根因：`Home.tsx` 直接渲染 `shared/examples.ts` 的 `e.title` / `e.description`，没走 `t()`；数据主人保留中文原文是对的，渲染点漏了翻译。
+- `src/app/Home.tsx`：行短题改 `shortExampleTitle(t(e.title))`（先译再裁末尾括注），`title` 改 `${t(e.title)} · ${t(e.description)}`，`data-home-example`/写入链不动。
+- `src/i18n/en.ts`：补五颗题＋五段说明的英文；`src/i18n/index.ts` 的 `SHARED_VOCAB` 登记这十颗动态键（`t(e.title)` 形，字面量闸扫不到）。
+- 顺带修正 `tests/unit/ideShell.test.ts` ⑦f：R935 把壳内外判据抽成 `homeLinkVisible()` 后，旧断言仍找内联 `ideShell === '1'` 写法；改为钉「`!homeLinkVisible()` 返回 null」＋判据本体仍要求「桌面壳且非壳内」。
+- 真窗回读：800/320/280 五颗短题为「AND gate / Half adder / 2-to-1 multiplexer / 4-bit counter / Full adder」，`title` 均为完整英文题＋说明；320/280 三颗长题有省略号但父按钮 `title` 可读全名；800 档全页可见文本叶 CJK 计数 0（排除 Monaco）。
+- 新增 `tests/unit/homeExampleI18nR939.test.ts`（2 测）；i18n 27 测、ideShell 146 测全绿；`tsc --noEmit` 0。
+
 ## [R938] 英文界面状态栏仍露中文：工程目录前缀与运行环境角标
 - 真窗（`app.html`，`languageRaw=en`，1120/800/320/280）：状态栏左簇前缀仍是「工程目录：」，右端运行环境角标整颗「桌面版 · AI 后台待命」、`aria-label` 仍是「运行环境状态」；其余 React 文本已英文。
 - 根因两处：① 前缀词条 `工程目录：` 没进 `en.ts`；② 角标是纯 DOM，安装早于 `bootLocale` 的 `initLocale`，而 `initLocale` 只置档不广播——角标首画停在中文后再无翻面事件（只有 `setLocale` 会广播）。

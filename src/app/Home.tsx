@@ -321,9 +321,9 @@ export default function Home() {
           <section className="wsec" data-home-examples>
             <h2 className="wsec-title">{t('示例电路')}</h2>
             {VERILOG_EXAMPLES.map((e) => (
-              <button type="button" key={e.fileName} className="wrow wrow-example" data-home-example={e.fileName} title={`${e.title} · ${e.description}`}
+              <button type="button" key={e.fileName} className="wrow wrow-example" data-home-example={e.fileName} title={`${t(e.title)} · ${t(e.description)}`}
                 aria-disabled={exampleBusy !== null || undefined} onClick={() => void openExample(e.fileName, e.source)}>
-                <span className="wrow-label">{shortExampleTitle(e.title)}</span><span className="d">{exampleBusy === e.fileName ? t('写入中…') : e.fileName}</span>
+                <span className="wrow-label">{shortExampleTitle(t(e.title))}</span><span className="d">{exampleBusy === e.fileName ? t('写入中…') : e.fileName}</span>
               </button>
             ))}
             {exampleLine && <p className="d" role="status" data-home-examples-note>{exampleLine}</p>}

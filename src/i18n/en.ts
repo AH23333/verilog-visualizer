@@ -773,6 +773,16 @@ export const EN: Record<string, string> = {
   '.vv 骨架已就绪：新建 {c} 件，保留 {k} 件': '.vv skeleton ready: {c} created, {k} kept',
   // W3／R411·MAP#8：Home 示例画廊（桌面壳；清单主人＝shared/examples.ts，与扩展壳那颗 QuickPick 同一份）。
   '示例电路': 'Example circuits',
+  '与门（门级）': 'AND gate (gate-level)',
+  '原始门实例化 —— 最小的设计。点击 a、b 切换电平。': 'Primitive gate instantiation — the smallest design. Click a or b to toggle levels.',
+  '半加器（行为级）': 'Half adder (behavioral)',
+  'assign 与门电路：由两个输入得到和与进位。非常适合作为第一个组合逻辑示例。': 'An assign-based gate circuit: two inputs produce sum and carry. A great first combinational-logic example.',
+  '二选一多路选择器': '2-to-1 multiplexer',
+  '带选择条件赋值。可观察 Yosys 如何把它映射为门电路。': 'Conditional assignment with a select. See how Yosys maps it to gates.',
+  '4 位计数器（行为级，带时钟）': '4-bit counter (behavioral, clocked)',
+  '带异步复位的行为级 always 块。寄存器上电为 x —— 点一次「复位」清零，再点一次释放，自由运行的 clk 即开始计数。': 'A behavioral always block with asynchronous reset. Registers power up as x — click "Reset" once to clear, then release it and the free-running clock starts counting.',
+  '全加器（层次化）': 'Full adder (hierarchical)',
+  '两个半加器实例加一个或门 —— 展示模块实例化与网表形式的层次结构。': 'Two half-adder instances plus an OR gate — demonstrates module instantiation and netlist-style hierarchy.',
   // ⚠「写入中…」这张表里早有主人（下方既有键）——⛔ 同一颗键在一张对象字面量里写两遍（TS1117），这里直接吃现成的。
   '示例已写入 {p}：{b} 字节': 'Example written to {p}: {b} bytes',
   '欢迎': 'Welcome',

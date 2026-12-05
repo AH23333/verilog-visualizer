@@ -576,7 +576,10 @@ describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局�
     expect(homeCode, '「doc.html#sb」独立卡的锚点保留（独立模式本就要离开壳＝纯锚点，不在事件列）').toContain('doc.html#sb');
     // R473（#202 用户报障③）：壳内⛔ 渲染——fixed 角标（left:10 top:10 z:4000）在壳里压 dockview
     // 标签条/画布工具条＝遮挡（真窗实测 (296,81)）；回欢迎三路正主＝活动栏/标签格/命令面板。
-    expect(homeLinkCode, '壳内 return null（浮标退役——⛔ 压标签条）').toMatch(/ideShell === '1'\)\s*return null/);
+    // R939：判据搬进 `homeLinkVisible()`（R935 为工具条让位取实宽而抽的同一条壳内外判据）——
+    // 断言仍钉「壳内 null、壳外锚」两态，只是不再按旧内联写法。
+    expect(homeLinkCode, '壳内 return null（浮标退役——⛔ 压标签条）').toMatch(/if \(!homeLinkVisible\(\)\) return null/);
+    expect(homeLinkCode, '壳内外判据仍在（桌面壳且非壳内）').toContain("return isDesktopShell() && document.body.dataset.ideShell !== '1'");
     expect(homeLinkCode, '壳外保持 href="app.html"（独立页没有壳可回，真跳）').toContain('href="app.html"');
   });
 
