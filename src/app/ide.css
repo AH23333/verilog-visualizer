@@ -790,7 +790,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 /* hunt-面包屑 B6（深路径挤压修复）：文件名段与符号段**不缩**（flex:0 0 auto）——挤压全落在目录段
    上（它们 min-width:0 可缩＋按钮自身 max-width/ellipsis）。旧形全段同尺：目录段按钮 min-content
    不缩＝文件名先被压成省略号、符号段直接被 overflow 裁掉＝深路径下最重要的两段反而不见。 */
-.vv-crumbs-seg-leaf, .vv-crumbs-seg-symbol { flex: 0 0 auto; }
+.vv-crumbs-seg-leaf, .vv-crumbs-seg-symbol { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .vv-crumbs-sep { font-size: 12px; margin: 0 2px; opacity: 0.7; }
 .vv-crumbs-btn {
   background: none; border: none; color: inherit; cursor: pointer; padding: 1px 3px; border-radius: 3px;
@@ -806,8 +806,8 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 }
 .vv-crumbs-btn:disabled, .vv-crumbs-btn[aria-disabled='true'] { opacity: 0.5; cursor: default; }
 /* B6：符号段比目录段宽限（它是当前位置——但符号名本身可能长，240 帽＋省略兜底） */
-.vv-crumbs-symbol { max-width: 240px; }
-.vv-crumbs-leaf { color: var(--ide-chrome-fg); padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; max-width: 320px; white-space: nowrap; }
+.vv-crumbs-symbol { max-width: min(240px, 100%); min-width: 0; }
+.vv-crumbs-leaf { color: var(--ide-chrome-fg); padding: 1px 3px; overflow: hidden; text-overflow: ellipsis; max-width: min(320px, 100%); min-width: 0; white-space: nowrap; }
 .vv-source-head {
   display: flex;
   align-items: center;

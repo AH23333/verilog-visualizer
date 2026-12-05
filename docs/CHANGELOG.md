@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R921] 面包屑长文件名把符号段整段挤没、末段硬切无省略
+- 真窗（`app.html` + 假宿主 144 字 `.v` 文件名、模块名再 140 字）：800 档面包屑条 452px，末段占 320、符号段占 240（总 600），符号段右缘被容器裁到 938；280/320 档条只有 232/272px，符号段整段不可见，文件名在容器边缘硬切、连省略号都没有。末段 `title` 还是泛称「当前文件」，符号段 `title` 是「选择符号」，悬停都读不到全名。
+- `src/app/ide.css`：末段/符号段由 `flex:0 0 auto` 改为 `flex:0 1 auto` 并补 `min-width:0; overflow:hidden`；末段/符号段上限改 `min(320px, 100%)` / `min(240px, 100%)`，跟着容器一起收。
+- `src/app/Breadcrumbs.tsx`：末段 `title` 改全文件名；符号段 `title` 改「全符号名 · 选择符号」。
+- 真窗回读：800 档末段 206.5/符号段 205.4，280 档 101.3/90.5、320 档 120.4/111.4，三段均带省略号；面包屑 `scrollWidth == clientWidth`（800 452、320 272、280 232），符号段不再消失；短名 `top.v`/`top` 在 1120 档按内容宽 33/41 不缩。
+- 新增 `tests/unit/crumbsShrinkR921.test.ts`（2 测），并反转 `tests/unit/breadcrumbs.test.ts` 的 B6「一律不缩」旧钉；面包屑 3 册 12 测全绿；`tsc --noEmit` 0。
+
 ## [R920] 窄窗标题栏菜单条：滚轮不能横滚，后半段菜单鼠路不可达
 - 真窗（`app.html`，1120/800/320/280）：菜单条内容固定 512px，280 档条宽只有 102px、320 档 142px；`overflow-x:auto` 但滚动条被 `scrollbar-width:none` 藏掉。滚轮落在标题栏时 `scrollLeft` 恒为 0（只滚页面），280 档「编辑」都只露一半，「选择…帮助」六根鼠标完全点不到；320 档六根同样不可达。
 - `src/app/TitleBar.tsx`：菜单条挂非 passive `wheel` 监听，仅在确有横溢且以纵向滚轮为主时把 `deltaY` 翻译成 `scrollLeft`（触控板横向手势仍走原生）；同步 `data-overflow` / `data-at-end`，并用 `ResizeObserver` 跟随窗口宽度。
