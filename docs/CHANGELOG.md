@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R954] 英文切换 AI 服务的回执仍念中文名
+- 真窗（`index.html?src=top.v`，英文界面，画布 AI 面板）：先切到 Aider，再切回 mock，会话日志出现 `switched to 罐头演示（mock） (effective in this window)`——同一颗面板的上拉选项与抬头已经是 `Canned demo (mock)`。
+- 根因：`ChatPanel.tsx` 的 `switchBackend` 成功句直接取宿主 `r.label`，未过 R953 的 `backendLabel`。
+- 改为 `name: backendLabel(id, agent?.rows.find(...)?.label ?? id)`；Aider/Claude Code 品牌名原样，mock 走英文词条。
+- 真窗回读 800：两次切换日志均为 `switched to Aider / Canned demo (mock) (effective in this window)`，无中文名。
+- 新增 `tests/unit/chatSwitchMockLabelR954.test.ts`（1 测）；相关 5 册 31 测全绿；`tsc --noEmit` 0。
+
 ## [R953] 英文 AI 面板仍念「罐头演示（mock）」
 - 真窗（`index.html?src=top.v`，英文界面，点画布 AI 入口）：画布会话面板抬头是 `Assistant · 罐头演示（mock）`，服务下拉的当前项、选项与 title 也是中文 `罐头演示（mock）`；工作台 AI 面板（`app.html` 打开文件后开右栏）同样复现。切 800/320/280 三档一致。
 - 根因：`ChatPanel.tsx` 的抬头/下拉直接渲染宿主 `label`，`AIPanel.tsx` 的 `backendLabel` 也只收 `opencode`；R942 只在设置页把 mock 描述名过了 `t()`。

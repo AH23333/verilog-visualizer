@@ -273,7 +273,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       // F22：cast 用 AgentBackend 真型——旧字面量 'mock'|'aider'|'claude' 缺 'opencode'（名册有、类型没有＝说谎的窄化）。
       await (await getAgentHost()).configure(id as AgentBackend, { model: null, apiKey: null, baseUrl: null, permissionMode: null });
       await refreshAgent();
-      setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: agent?.rows.find((r) => r.id === id)?.label ?? id }) }]);
+      setLog((l) => [...l, { role: 'agent', text: t('已切到 {name}（本窗口内有效）', { name: backendLabel(id, agent?.rows.find((r) => r.id === id)?.label ?? id) }) }]);
     } catch (err) {
       setLog((l) => [...l, { role: 'agent', text: `⚠ ${t('切换 AI 服务失败：{msg}', { msg: errorText(err) })}` }]);
     }
