@@ -217,6 +217,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
       {title && (
         <div
           className="px-3.5 pb-1.5 pt-0.5"
+          title={title}
           style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-xs)', fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         >
           {title}
@@ -302,7 +303,7 @@ export default function ContextMenu({ x, y, items, title, menuId, onClose }: Con
             onFocus={(e) => paintItem(e.currentTarget, item, true)}
             onBlur={(e) => paintItem(e.currentTarget, item, false)}
           >
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+            <span title={item.label} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
             {item.hint && (
               <span style={{ flex: 'none', color: 'var(--text-muted)', fontSize: 'var(--fs-xs)' }}>{item.hint}</span>
             )}

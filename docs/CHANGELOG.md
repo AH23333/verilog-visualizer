@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R927] 右键菜单长标题与长项文本截断后无全名
+- 真窗（`contextmenu-harness.html`，渲染共享 `ContextMenu`：155 字菜单抬头＋163 字「打开绑定配置（…）」项，挂 `src/index.css`）：800 档菜单 784px，抬头 782px/`scrollWidth 939`、项标签 754px/`scrollWidth 1151`；320/280 档抬头 302/262、项 274/234，全部省略号截断；抬头与标签都没有 `title`，悬停读不到被截掉的后半段。真实调用面 `SandboxCanvas` 会传 `menu.title` 与 `${h.name} → ${h.file}` 这类模型/路径长串。
+- `src/components/ContextMenu.tsx`：菜单抬头 span 补 `title={title}`；菜单项标签 span 补 `title={item.label}`。省略号、菜单宽度与快捷键位布局不变。
+- 真窗回读：800/320/280 三档抬头 `title` 均为完整 155 字，项标签 `title` 均为完整 163 字；抬头 782/302/262、项 754/274/234 与 `scrollWidth 939/1151` 不变，菜单 `scrollWidth == clientWidth`（782/302/262）。
+- 新增 `tests/unit/contextMenuLongTextR927.test.ts`（2 测）；ContextMenu 相关 10 册 23 测全绿；`tsc --noEmit` 0。
+
 ## [R926] 问题面板文件组头长路径截断后无全名
 - 真窗（`app.html` + 假宿主 `compileLog` 留档一条 279 字长路径、点状态栏问题钮开面板）：1120 档组头路径 span 709.6px、`scrollWidth 1679`；800 档 389.6px、`scrollWidth 1679`，省略号吞掉路径主体，span 无 `title`，悬停读不到完整文件路径；severity 档虽只显示「错误/警告」，但文件档是用户定位问题的唯一入口。
 - `src/app/BottomPanel.tsx`：组头词面提成 `groupLabel`（severity 档仍念「错误/警告」，文件档用 `g.path`），span 改 `title={groupLabel}>{groupLabel}`；省略号与组头行宽不变。
