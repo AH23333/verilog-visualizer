@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R994] 大纲当前行行号/图标 4.42
+
+- 真窗（app + fake host，先点 `top.v` 打开文件再点 Outline）：当前行 `ide-outline-row-active` 整行底 `--ide-list-active #04395e`，行名 `--ide-chrome-fg` 正常，但 11px 行号 `1` 与符号图标仍是 `--ide-chrome-muted #9d9d9d`，实测 **4.42:1**。
+- 定位坑：首版高亮规则写在 `.ide-outline-row .codicon` / `.ide-outline-line` 之前，同权重被后者覆盖，图标仍灰；把当前行覆盖块移到两条基础规则之后。
+- 修法：`.ide-outline-row-active .codicon` 与 `.ide-outline-row-active .ide-outline-line` 统一升 `--ide-chrome-fg #ccc`，压 `#04395e` 约 **9.9:1**；非当前行仍 muted（约 6.1）。
+- 真窗回读：行号与图标均从 `rgb(157,157,157)` 变 `rgb(204,204,204)`，行底仍 `rgb(4,57,94)`；axe 大纲当前行态 **0 违规**。
+- 新增 `tests/unit/outlineActiveLineR994.test.ts`（2 测）；大纲相关 8 册 32 测全绿；`tsc --noEmit` 0。
+
 ## [R993] 搜索当前命中行行号 4.42
 
 - 真窗（app + fake host，`top.v` 搜 `module` 后点第一条命中）：当前行 `aria-current=true` 整行底 `--ide-list-active #04395e`，行号仍 `--ide-chrome-muted #9d9d9d`，实测 **4.42:1**；12px 等宽行号低于 AA 4.5。

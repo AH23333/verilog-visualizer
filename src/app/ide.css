@@ -1304,6 +1304,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .ide-outline-row .codicon { flex: none; font-size: 14px; color: var(--ide-chrome-muted); }
 .ide-outline-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-outline-line { flex: none; color: var(--ide-chrome-muted); font-size: 11px; }
+/* R994：当前大纲行整行压 --ide-list-active（#04395e），行号/图标仍 muted（#9d9d9d）
+   ＝4.42:1；两个元数据跟行文字一起升到 --ide-chrome-fg（#ccc，≈9.9:1）。
+   必须排在上面两条基础规则之后，同权重后写者生效。 */
+.ide-outline-row-active .codicon,
+.ide-outline-row-active .ide-outline-line { color: var(--ide-chrome-fg); }
 .ide-outline-empty { margin: 4px 12px; color: var(--ide-chrome-muted); font-size: 12px; }
 
 /* ── B9：键盘快捷键只读页（VS Code Keyboard Shortcuts 编辑器形——搜索框＋四列表格・行 hover） ── */
