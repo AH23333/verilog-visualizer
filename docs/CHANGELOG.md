@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R907] QuickPick 零匹配空态塞进 listbox，axe 判 critical
+- 真窗（`quickpick-harness.html` 320/800，输入 `zzzz`）：`#qi-list` 的唯一子级是 `<div role="status">没有匹配的项</div>`；AXE 4.10 报 `aria-required-children` critical：`[role=status]` 不是 listbox 允许的子项，零匹配态对读屏是非法清单。
+- `src/app/quickInput/QuickInputLayer.tsx`：listbox 只渲染 `items.map(...)` 的 option；空态 `role="status"` 移到 listbox 之后作为兄弟节点，提示文案与外观不动。
+- 真窗回读（320/800）：`#qi-list` 子级 0，空态文本「没有匹配的项」仍在且不在 listbox 内，combobox 仍 `aria-expanded="true"`；AXE 违规 0。零匹配按 Enter 仍保持面板打开、焦点留在输入框。
+- 新增 `tests/unit/quickPickEmptyOutsideListboxR907.test.ts`（1 测）；`a11ySurface` 两条与现源码脱节的过期精确钉（`focus({preventScroll:true})`、`sideVisible`）对齐，四册 22 测全绿；定向 `tsc --noEmit` 0。
+
 ## [R906] 搜索结果把折叠/替换按钮塞进 listbox，axe 判 critical
 - 真窗（`app.html` 460/800，fake host 工程三文件，搜索 `module` 出 3 组 6 命中）：结果容器 `role="listbox"`，组内既有文件头折叠 `<button>`，又有命中 `role="option"`。AXE 4.10 实测 `aria-required-children` critical：`Element has children which are not allowed: button[aria-controls]`，整个结果清单对读屏是非法复合控件。
 - `src/app/SearchView.tsx`：结果容器撤 `role="listbox"`/`aria-activedescendant`，改 `role="group"`；命中行由 `div role="option" aria-selected` 改原生 `<button type="button">`，保留 id、roving `tabIndex` 与点击开命中，当前项改 `aria-current="true"`。文件折叠钮、单条替换钮恢复为 group 内合法 button。

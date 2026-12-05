@@ -230,20 +230,22 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
             onChange={(e) => { const q = e.target.value; setQuery(q); setIndex(pickIndexAfterQuery(q, o.items, o.activeId)); }} onKeyDown={onKey} />
         </div>
         <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? t('选择')} className="overflow-y-auto" style={{ maxHeight: 340 }}>
-          {items.length === 0
-            ? <div role="status" className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
-            : items.map((it, i) => (
-              <button type="button" key={it.id} id={quickPickOptionId(i)} role="option" aria-selected={i === index} tabIndex={-1}
-                data-quick-pick-item={it.id} onClick={() => pick(it)}
-                onMouseEnter={() => setIndex(i)}
-                className="w-full text-left px-4 py-2 cursor-pointer border-0 block"
-                style={{ minWidth: 0, overflowWrap: 'anywhere', background: i === index ? 'var(--surface-hover)' : 'transparent', color: 'var(--text)' }}>
-                <span className="text-[var(--fs-md)]" style={{ fontWeight: 500 }}>{it.label}</span>
-                {it.description && <span className="ml-2 text-[var(--fs-sm)]" style={{ color: 'var(--text-muted)' }}>{it.description}</span>}
-                {it.detail && <div className="text-[var(--fs-sm)] font-mono break-all" style={{ color: 'var(--text-muted)' }}>{it.detail}</div>}
-              </button>
-            ))}
+          {items.map((it, i) => (
+            <button type="button" key={it.id} id={quickPickOptionId(i)} role="option" aria-selected={i === index} tabIndex={-1}
+              data-quick-pick-item={it.id} onClick={() => pick(it)}
+              onMouseEnter={() => setIndex(i)}
+              className="w-full text-left px-4 py-2 cursor-pointer border-0 block"
+              style={{ minWidth: 0, overflowWrap: 'anywhere', background: i === index ? 'var(--surface-hover)' : 'transparent', color: 'var(--text)' }}>
+              <span className="text-[var(--fs-md)]" style={{ fontWeight: 500 }}>{it.label}</span>
+              {it.description && <span className="ml-2 text-[var(--fs-sm)]" style={{ color: 'var(--text-muted)' }}>{it.description}</span>}
+              {it.detail && <div className="text-[var(--fs-sm)] font-mono break-all" style={{ color: 'var(--text-muted)' }}>{it.detail}</div>}
+            </button>
+          ))}
         </div>
+        {/* R907：空态是 listbox 的兄弟，⛔ 塞进 listbox——status 不是 option/group，axe 判 critical。 */}
+        {items.length === 0 && (
+          <div role="status" className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
+        )}
         {/* 批次⑭：「记住我的选择」复选框（设了 rememberLabel 才画；⛔ 设了而裸项回）。 */}
         {o.rememberLabel && (
           <div className="px-4 py-2 flex items-center gap-2" style={{ borderTop: '1px solid var(--border)' }}>

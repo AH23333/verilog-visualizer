@@ -87,7 +87,7 @@ describe('批次③ a11y 源码钉：TitleBar 菜单键盘链', () => {
     expect(tb).toContain('role="separator"');
   });
   it('键盘链：开＝焦点进首行；Esc＝关且归还标题钮；←→＝开对面菜单；↑↓/Home/End＝menuNavIndex 移焦', () => {
-    expect(tb).toContain(`dropRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus()`);
+    expect(tb).toContain(`dropRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true })`);
     expect(tb).toContain('titleRefs.current[k]?.focus()');
     // R666c（c4）：两对对开形退役——五根（含 edit）后 ←→ 走 MENU_ORDER 环（左→右邻接循环＝VS Code 实况）。
     expect(tb, '←→＝MENU_ORDER 环').toContain("setOpen(MENU_ORDER[(i + (e.key === 'ArrowRight' ? 1 : MENU_ORDER.length - 1)) % MENU_ORDER.length])");
@@ -106,8 +106,8 @@ describe('批次③ a11y 源码钉：TitleBar 菜单键盘链', () => {
 describe('批次③ a11y 源码钉：IdeShell 活动栏 + BottomPanel + notice + SearchView', () => {
   const shell = stripComments(read('src/app/IdeShell.tsx'));
   it('活动栏：四路 toggle aria-expanded（展开态跟真状态），六颗 aria-label', () => {
-    expect(shell).toContain("aria-label={t('资源管理器')} aria-expanded={sideOpen && sideView === 'explorer'}");
-    expect(shell).toContain("aria-label={t('搜索')} aria-expanded={sideOpen && sideView === 'search'}");
+    expect(shell).toContain("aria-label={t('资源管理器')} aria-expanded={sideVisible && sideView === 'explorer'}");
+    expect(shell).toContain("aria-label={t('搜索')} aria-expanded={sideVisible && sideView === 'search'}");
     expect(shell).toContain("aria-label={t('AI 面板')} aria-expanded={auxOpen}");
     expect(shell).toContain("aria-label={t('面板')} aria-expanded={panelOpen}");
     expect(shell).toContain("data-ide-toggle-theme title={t('主题：{name}（点击切换）', { name: themeName })} aria-label={t('主题：{name}（点击切换）', { name: themeName })}");
