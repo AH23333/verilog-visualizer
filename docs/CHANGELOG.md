@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R899] 部件搜索 280 档关闭钮被抬头压成 16×24
+- 真窗（`.tmpbuild/part-search-harness.html` 280/320/360/460/800）：抬头输入行 `flex:1` 与关闭钮抢宽，关闭钮只有 `width:24`、无 `flex:none`，280 档被压到 16×24；320 档以上才勉强 24×24。
+- `src/components/PartSearchDialog.tsx`：关闭钮补 `flex:'none'`，24×24 不参与抬头收缩；输入行仍 `flex:1` 吃掉剩余宽。
+- 真窗回读：280/320/360/460/800 五档关闭钮均 24×24，面板内无 <24px 控件、无横向溢出。
+- `partSearchClose24R778` 钉随本批补 `flex:'none'`；新增 `tests/unit/partSearchCloseShrinkR899.test.ts`（1 测），连同 R888 三册 5 测全绿；定向 `tsc --noEmit` 0。
+
 ## [R898] 快捷键页「复制命令 ID」钮只有 22×24
 - 真窗（fake host 工程 `D:\sweep`，Ctrl+, ▸ 键盘快捷键）：全表 100 颗 `data-workbench-keybindings-copy` 逐颗量得 22×24；`.ide-kb-copy` 只靠 `padding: 1px 3px`＋13px 图标撑开，宽度低于 24px 点击地板——800 档正经窗口同样命中，不是窄宽专属。
 - `src/app/ide.css`：复制钮改 `justify-content:center; box-sizing:border-box; min-width:24px; min-height:24px; padding:0`，图标居中；行高仍 30.5px，未把快捷键表撑高。

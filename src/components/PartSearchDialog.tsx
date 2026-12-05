@@ -103,7 +103,7 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
             }}
           />
           <button type="button" onClick={onClose} title={t('关闭')} aria-label={t('关闭')} style={{
-            width: 24, height: 24, background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
+            flex: 'none', width: 24, height: 24, background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
           }}>
             <X aria-hidden="true" size={15} />
