@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R957] 英文 AI 服务下拉在窄档只剩截断名，悬停读不到全称
+- 真窗（`app.html`，英文，打开 `top.v` 后开右栏 AI 面板）：320/280 档 `[data-workbench-ai-backend]` 实宽 80.3px，选中项 `Canned demo (mock)` 被原生截断；`title` 只有动作句 `Switch AI service (applies next turn).`，悬停也读不到当前后端全名。800 档宽 118.8px 虽能显示全名，同样缺当前值提示。
+- 根因：R914 只给画布 `ChatPanel` 的 `select` 补了当前项全文，工作台 `AIPanel` 这颗仍是通用动作句；R953 只统一了选项/抬头文案，没有补 title。
+- 修法：`AIPanel` 先由 `currentBackend` 算 `currentBackendName = backendLabel(...)`，下拉 `title` 前缀当前后端全名，再拼原有的运行中/未就绪/可切换三态提示；后端名与动作句之间用 ` — ` 分隔，不新增词条。
+- 真窗回读：800/320/280 三档 title 均为 `Canned demo (mock) — Switch AI service (applies next turn).`；三档 `documentElement.scrollWidth == innerWidth`，选中项与下拉宽度不变。
+- 新增 `tests/unit/aiBackendSelectTitleR957.test.ts`（1 测）；AI 下拉/i18n 相关 5 册 8 测全绿；`tsc --noEmit` 0。
+
 ## [R956] 键位表在 640–700 档又把设置内容撑横
 - 真窗（`app.html`，英文，Manage▸Settings▸Keyboard Shortcuts）：同时种长键位 `window.new=Ctrl+Alt+Shift+F12` 与覆盖行 `editor.save=Mod+Alt+S` 后，640 档表体 `clientWidth 474 / scrollWidth 537`、表宽 512.7，整表右侧越出滚动体；680/700 档同样（700 档仅差 3px）。短键位时看不出来。
 - 根因：R847 按五列 449px 定的容器阈值 472px；长键位把 Keybinding 列撑到 123px，覆盖行动作列 64px，五列最小内容变 513px，连 12px 侧垫要 537px。640–700 档设置壳是两栏，内容只剩 474–534px，刚好落在 472 阈值之外。

@@ -605,6 +605,7 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
   // R667am：旧 Rust 名册仍可能把「（Agent 主运行时）」塞进 label——上屏只认后端名，
   // 主运行时事实留在 option 的 title/why 里；新名册本身已收成 opencode。
   const backendLabel = (id: string, label: string) => id === 'opencode' ? 'opencode' : id === 'mock' ? t('罐头演示（mock）') : label;
+  const currentBackendName = currentBackend ? backendLabel(currentBackend.id, currentBackend.label) : '';
   const pending = status?.pendingApprovals ?? 0;
   const connection = useAgentConnection({ agent, refresh });
   // R377：换后端＝ChatPanel 同款既有通道 `configure(id, {})`（RPC agentConfig——真语义见头注：
@@ -684,11 +685,11 @@ function AgentStatusRow({ state, configOpen, onConfigOpenChange, busy, short }: 
           value={agent?.backend ?? ''}
           aria-disabled={!agent || busy || undefined}
           onChange={(e) => { if (agent && !busy) void switchBackend(e.target.value); }}
-          title={busy
+          title={`${currentBackendName ? `${currentBackendName} — ` : ''}${busy
             ? t('AI 服务：正在跑一轮，结束后再切换（当前轮照旧跑完）。')
             : !agent
               ? t('AI 服务：还在读取可用后端…')
-              : t('切换 AI 服务（下一轮生效）。')}
+              : t('切换 AI 服务（下一轮生效）。')}`}
           style={{ flex: 'none', maxWidth: '55%', fontSize: 11, padding: '1px 4px', height: 24, boxSizing: 'border-box', background: 'var(--ide-input)', color: 'var(--ide-editor-fg)', border: '1px solid var(--ide-border-strong)', borderRadius: 4, opacity: !agent || busy ? 0.55 : 1 }}
         >
           {!agent && <option value="">{t('在读…')}</option>}
