@@ -126,19 +126,19 @@ export function MemoryViewModal({ cell, onClose }: Props) {
       <div ref={panelRef} tabIndex={-1} data-memory-view style={{ background: 'var(--surface, #fff)', borderRadius: 8,
         width: 420, maxWidth: 'calc(100vw - 16px)', minWidth: 0, maxHeight: '80vh', display: 'flex', flexDirection: 'column',
         boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0,
           padding: '8px 12px', borderBottom: '1px solid var(--border-subtle, #ddd)' }}>
-          <span style={{ fontSize: 'var(--fs-sm, 13px)', fontWeight: 600 }}>
+          <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontSize: 'var(--fs-sm, 13px)', fontWeight: 600 }}>
             {t('存储器内容 · {bits} 位 × {words} 字', { bits, words: 1 << capped })}{capped < abits ? t('（仅显示前 256 字）') : ''}
           </span>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flex: 'none' }}>
             <button type="button" data-mem-fill="0" onClick={() => fillAll('0')} title={t('全部写 0')}
-              style={{ minHeight: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
+              style={{ flex: 'none', minHeight: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                 border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3, background: 'transparent' }}>{t('清零')}</button>
             <button type="button" data-mem-fill="1" onClick={() => fillAll('1')} title={t('全部写 1')}
-              style={{ minHeight: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
+              style={{ flex: 'none', minHeight: 24, padding: '0 8px', fontSize: 'var(--fs-xs, 11px)', cursor: 'pointer',
                 border: '1px solid var(--border-subtle, #ccc)', borderRadius: 3, background: 'transparent' }}>{t('全置 1')}</button>
-            <button type="button" onClick={onClose} data-testid="memory-close" aria-label={t('关闭')} title={t('关闭')} style={{ border: 'none', background: 'transparent',
+            <button type="button" onClick={onClose} data-testid="memory-close" aria-label={t('关闭')} title={t('关闭')} style={{ flex: 'none', border: 'none', background: 'transparent',
               cursor: 'pointer', fontSize: 16, lineHeight: 1, width: 24, height: 24, display: 'grid', placeItems: 'center' }}>×</button>
           </div>
         </div>

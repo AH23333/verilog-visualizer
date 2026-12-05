@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R890] 存储器抬头在 280 档把关闭钮挤到 24px 以下
+- 真窗（`modal-harness?which=memview`，8 位 ×16 字）：280 档面板 `w264`，抬头标题 `w132.3`，右侧三钮组被标题挤缩，关闭钮只剩 `w21.3`、`h24`，低于 24px 点击地板；320/420 档恢复 24。
+- 根因：抬头标题没有 `min-width:0` 与断行，右侧按钮组与三颗钮没有 `flex:none`，flex 收缩先拿按钮开刀。
+- `src/components/MemoryViewModal.tsx`：抬头补 `gap:6`＋`minWidth:0`；标题 `flex:'1 1 auto'`、`minWidth:0`、`overflowWrap:'anywhere'`；按钮组、清零、全置 1、关闭钮统一 `flex:'none'`，关闭钮锁 24×24。
+- 真窗回读：280/320/420 档关闭钮均 `w24 h24`、右缘 260/300/400，全在抬头右缘 272/312/412 内；抬头 `scrollWidth=clientWidth`，`pageerror=0`。
+- 新增 `tests/unit/memoryHeaderNarrowR890.test.ts`（3 测）；定向 5 册 15 测、`tsc --noEmit` 0。
+
 ## [R889] Peek 长标识符把关闭钮顶出浮层
 - 真窗（`peek-header-harness` 用 `openPeek('definition', 'w_ZZ…' 90 字符, 单条结果)` 挂 `PeekOverlay`）：280 档浮层 `w264`、`scrollWidth 684`；标题单行宽 662.9、右缘 681.9，关闭钮被 flex 压到 `w10.8`、`x681.9`，整颗落在浮层右缘 272 之外；320 档仍 `sw684`，1120 档 `sw684/558`，长标识符在所有宽度都把关闭钮顶出可视区。
 - 根因：标题 span 没有 `min-width:0` 与任意断行，关闭钮没有 `flex:none`，flex 先把 24px 钮压成 10.8px、再让标题撑破浮层。
