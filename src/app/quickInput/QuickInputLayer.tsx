@@ -17,6 +17,10 @@ import {
   type InputBoxOptions, type ConfirmBoxOptions, type PickBoxOptions, type QuickPickItem, type PickRememberResult,
 } from './quickInputService';
 
+/** R887：option 的 DOM id 只吃行号——item.id 可能是工程路径，空白在 HTML id 中非法，
+ *  aria-activedescendant 会被拆成多段 IDREF，屏幕阅读器找不到活动行。 */
+export const quickPickOptionId = (index: number): string => `qi-opt-${index}`;
+
 /** 面板内焦点陷阱：Tab 只在弹窗可聚焦元素间循环，⛔ 逃逸到遮罩后的应用。 */
 function trapTab(e: RKeyboardEvent, panelRef: { current: HTMLElement | null }): void {
   if (e.key !== 'Tab' || !panelRef.current) return;
@@ -217,14 +221,14 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
           <input ref={inputRef} value={query} placeholder={o.placeHolder} style={inputStyle} className="vv-quick-input"
             aria-label={o.title ?? o.placeHolder ?? t('快速选择')}
             role="combobox" aria-expanded="true" aria-controls="qi-list" aria-autocomplete="list"
-            aria-activedescendant={items[index] ? `qi-opt-${items[index]!.id}` : undefined}
+            aria-activedescendant={items[index] ? quickPickOptionId(index) : undefined}
             onChange={(e) => { const q = e.target.value; setQuery(q); setIndex(pickIndexAfterQuery(q, o.items, o.activeId)); }} onKeyDown={onKey} />
         </div>
         <div ref={listRef} id="qi-list" role="listbox" aria-label={o.title ?? t('选择')} className="overflow-y-auto" style={{ maxHeight: 340 }}>
           {items.length === 0
             ? <div role="status" className="px-4 py-6 text-center text-[var(--fs-md)]" style={{ color: 'var(--text-muted)' }}>{t('没有匹配的项')}</div>
             : items.map((it, i) => (
-              <button type="button" key={it.id} id={`qi-opt-${it.id}`} role="option" aria-selected={i === index} tabIndex={-1}
+              <button type="button" key={it.id} id={quickPickOptionId(i)} role="option" aria-selected={i === index} tabIndex={-1}
                 data-quick-pick-item={it.id} onClick={() => pick(it)}
                 onMouseEnter={() => setIndex(i)}
                 className="w-full text-left px-4 py-2 cursor-pointer border-0 block"

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R887] QuickPick 活动行 IDREF 被工程路径空白拆断
+- 真窗（`quickpick-idref-harness` 挂 `showPick`，首项 id/label 为 `C:/My Docs/space name.v`）：combobox 的 `aria-activedescendant` 是 `qi-opt-C:/My Docs/space name.v`，按空白拆成 3 段 IDREF，3 段全部命中不到元素；option 自身的 `id` 也含 3 处空白，HTML id 非法，屏幕阅读器读不到当前活动行。
+- 根因：`aria-activedescendant` 与 option `id` 都直接拼 `item.id`；`item.id` 在「添加文件」等 QuickPick 里就是工程路径，空白/反斜杠/冒号均可出现。
+- `src/app/quickInput/QuickInputLayer.tsx`：新增 `quickPickOptionId(index)`，活动行与 option 行统一用行号 `qi-opt-{index}`，不再把 `item.id` 塞进 DOM id。
+- 真窗回读：修后 `aria-activedescendant=qi-opt-0`、1 段 IDREF、命中 `true`、option id 无空白；过滤输入 `plain` 后 `qi-opt-0` 仍解析到 `role=option` 且文本与 `aria-selected=true` 行一致；`pageerror=0`。
+- 新增 `tests/unit/quickPickOptionIdR887.test.ts`（3 测）；定向 3 册 15 测、`tsc --noEmit` 0。
+
 ## [R886] 底层模态框抢走上层 QuickInput 的 Tab 焦点
 - 真窗（`nested-focus-harness` 同时挂 `ExprGenDialog`（内部 `useDialogFocus`）与 `QuickInputLayer`，300ms 后 `showInput({title:'嵌套输入'})`）：焦点先在 `#qi-input`（对话框「嵌套输入」），按一次 Tab 后被底层 `ExprGenDialog` 抢走，落到 `input[aria-label="布尔表达式"]`（对话框「布尔表达式生成电路」）；后三次 Tab 继续在 `#expr-outname` 等底层控件里走，上层 QuickInput 的 Tab 环整个失效。
 - 根因：`useDialogFocus` 的 document `keydown` 捕获段不区分对话框层级；只要 `active` 不在本层 root，就一律把它拉回本层首/末颗。QuickInput 虽是后开的上层框，也会被底层捕获段截胡。
