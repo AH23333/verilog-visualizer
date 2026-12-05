@@ -109,6 +109,7 @@ export default function SandboxFileBindingDialog({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
+        data-file-binding-panel=""
         aria-label={t('部件绑定：{name}', { name: fileName })}
         style={{
           background: 'var(--bg-elevated)',
@@ -125,7 +126,7 @@ export default function SandboxFileBindingDialog({
         }}
       >
         {/* Header —— 与编译模式 BindingDialog 同结构同令牌 */}
-        <div style={{ marginBottom: 16, flexShrink: 0 }}>
+        <div data-file-binding-head="" style={{ marginBottom: 16, flexShrink: 0 }}>
           <h2 title={fileName} style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {t('部件绑定：{name}', { name: fileName })}
           </h2>
@@ -136,7 +137,7 @@ export default function SandboxFileBindingDialog({
           </p>
         </div>
 
-        <div style={{ flex: 1, overflow: 'auto', marginBottom: 16, minHeight: 0 }}>
+        <div data-file-binding-list="" style={{ flex: 1, overflow: 'auto', marginBottom: 16, minHeight: 0 }}>
           {/* 本文件自身是部件时（对齐编译模式 Defined Modules 段） */}
           {isPart && (
             <div style={{ marginBottom: 16 }}>

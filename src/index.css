@@ -871,4 +871,9 @@ textarea:focus-visible,
    错误态仍保留（错误文案不挂 data-fsm-hint）。 */
 @media (max-height: 420px) {
   [data-fsm-hint] { display: none !important; }
+  /* R1000：部件绑定弹窗的 24/28 内边距是按桌面高度配的；360 高时清单只剩 65px，
+     首行 29px 下拉有 24px 被裁。短窗收紧内边距与两处 16px 间隔，清单回到 125px。 */
+  [data-file-binding-panel] { padding: 12px 16px !important; }
+  [data-file-binding-head] { margin-bottom: 8px !important; }
+  [data-file-binding-list] { margin-bottom: 8px !important; }
 }
