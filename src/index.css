@@ -882,6 +882,10 @@ textarea:focus-visible,
   [data-memports-meta] { padding: 4px 10px !important; gap: 8px !important; }
   [data-memports-foot] { padding: 6px 10px !important; row-gap: 4px !important; }
   [data-memports-hint] { display: none !important; }
+  /* R1004：寄存器端口弹窗 280×360 页脚说明折 3 行占 66px，端口区只剩 71px，
+     只露 Clock 一行，Enable 只看到 8px。短窗收掉非错说明并收紧页脚留白。 */
+  [data-dffports-foot] { padding: 6px 10px !important; row-gap: 4px !important; }
+  [data-dffports-hint] { display: none !important; }
 }
 /* R1003：≤480 宽时 rd0 行折成五行，删除钮被排到行底（280 档 y324，清单底 293），
    首屏够不到；删除钮钉到行右上，时钟下拉限宽让出右上角，行内不再给删除钮留第五行。 */

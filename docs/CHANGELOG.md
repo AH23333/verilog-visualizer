@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1004] 寄存器端口弹窗 280×360 只露 Clock 一行
+
+- 真窗（`modal-harness-en.html?which=dff`）：280×360 页脚说明折 3 行占 **66px**、整个页脚 115px，端口区只剩 **71px**；Clock 行 63px，Enable 行从 y207 起、只露 8px，Reset 全在视口外。320×360 端口区 124px，Enable 行底部也被切 2px。
+- 修法：页脚与说明补 `data-dffports-foot` / `data-dffports-hint` 锚；`@media (max-height:420px)` 页脚 padding 6/10、row-gap 4，并收掉非错说明（错误态不挂 `data-dffports-hint`，仍显示）。
+- 真窗回读：280×360 端口区 **71→149px**，Clock＋Enable 两行完整可见（y144–270），Async reset 行从 y270 起露出 23px；页脚 115→**37px**。320×360 端口区 **124→185px**，Reset 行露出 59px；800×720 内容 324px、页脚 50px、说明 33px 全部不变。
+- axe：800/320/280 三档 **0 违规**。
+- 新增 `tests/unit/dffShortViewportR1004.test.ts`（2 测）；寄存器端口 9 册 13 测全绿；`tsc --noEmit` 0。
+
 ## [R1003] 存储器端口弹窗 280/320×360 首条读口的删除钮够不到
 
 - 真窗（`modal-harness-en.html?which=memports`）：R1001 把首条 rd0 的时钟下拉救回首屏后，删除钮仍排在行末第五行——320×360 档 rd0 行 153px、删除钮 **y286–310**，清单底 293，只露 7px 且 `elementFromPoint` 命中外层 DIV；280×360 档删除钮 **y324–348**，整颗在清单底 293 之外。
