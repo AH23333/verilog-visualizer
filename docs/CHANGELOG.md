@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R867] 画布浮动助手 360 定宽在 320/280 档左溢出屏
+- 真窗（`index.html?src=top.v`＋假宿主 `tauri:true`）点 `[data-testid="agent-entry"]`：320 档助手浮层 `x−48 w360 r312`，左侧 48px 连同标题和输入框一起被裁；280 档同病更深。样式只有 `position:absolute right:8 width:360`，无 `maxWidth`/`minWidth`，容器一窄就按 360 硬顶。
+- `src/canvas/ChatPanel.tsx`：宽度改 `min(360px, calc(100% - 16px))`，补 `minWidth:0`、`boxSizing:border-box`；宽档仍 360 不动。
+- 真窗回读：320 `x8 w304 r312`、280 `x8 w264 r272`、1120 `x752 w360 r1112`；三档 `docW=viewport`、console error 0；280 浮层内仅模型名按钮按 ellipsis 收字，无子件越界。
+- 新增 `tests/unit/chatPanelNarrowR867.test.ts`（3 测）；定向 7 册 31 测、`tsc --noEmit` 0。
+
 ## [R866] 检查点整册卡进坞内可用高，320×480 末 20.8px 不再漏底
 - `src/app/CheckpointInbox.tsx`：R864 只收了名册行盒，整册仍可能高于「册顶到坞底」。320×480、20 颗实测：册顶 78.8＋头 310＋地板行 90＝478.8，坞底 458，末 20.8px 连同「下面还有…」仍被 `.ide-ai-dock{overflow:hidden}` 裁掉；行盒守 90 地板时无法再靠收行解决。
 - 新增 `viewMax`：`measureFit` 把 `checkpointAvailableHeight` 的可用高记进整册 `maxHeight`，超出部分由册自身 `overflowY:auto` 滚；量不到仍不设帽。行盒仍按 R864 的可用高收，地板不动。

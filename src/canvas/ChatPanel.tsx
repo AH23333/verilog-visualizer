@@ -403,7 +403,9 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
       onFocusCapture={() => claimApprovalSurface('chatpanel')}
       style={{
         ...chatTokenStyle,
-        position: 'absolute', right: 8, top: 56, bottom: 8, width: 360, zIndex: 50,
+        // R867：360 定宽在 320/280 画布档左溢（320 实测 x−48、右 312，头半截连同输入框一起出屏）；
+        // 夹到容器减 16（左右各 8），宽档仍 360 不变。
+        position: 'absolute', right: 8, top: 56, bottom: 8, width: 'min(360px, calc(100% - 16px))', minWidth: 0, boxSizing: 'border-box', zIndex: 50,
         display: 'flex', flexDirection: 'column',
         background: 'var(--vscode-editor-background, #1e1e1e)',
         color: 'var(--vscode-editor-foreground, #ddd)',
