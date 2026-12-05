@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R915] I/O 面板长信号名截断后无全名补全
+- 真窗（`index.html?src=top.v`，输入名 `this_is_a_very_long_input_signal_name_without_any_break_points_0123456789`，打开「输入」）：行名 `<span>` 已有 `text-overflow:ellipsis`，800/320/280 三档都只剩 119.3 宽（`scrollWidth 370 / clientWidth 119`），`title` 为空；悬停在名字上只弹出父行的「点击切换该输入的状态」，全名在界面上无处可读。
+- `src/components/IOPanel.tsx`：名字 span 补 `title={it.label}`，保留原有省略号与单行规则；父行的操作提示不变。
+- 真窗回读：800/320/280 名字 span 的 `title` 均等于完整输入名，`scrollWidth 370 / clientWidth 119` 不变，面板 `scrollWidth 179 == clientWidth`、页面无横向溢出。
+- 新增 `tests/unit/ioLabelTitleR915.test.ts`（1 测）；I/O 面板 6 册 12 测全绿；`tsc --noEmit` 0。
+
 ## [R914] ChatPanel 服务下拉当前项看不全且无补全
 - 真窗（`index.html?src=top.v`，打开右上「AI」临时会话）：抬头 AI 服务下拉固定 `flex:0 0 110px`，选中「罐头演示（mock）」时 800/320/280 三档都只显示到「罐头演示（m」，`title` 为空；悬停没有任何补全路径，只能展开下拉才知道当前是哪颗服务。
 - `src/canvas/ChatPanel.tsx`：给 select 补 `title={agent?.rows?.find((r) => r.id === agent?.backend)?.label ?? t('在读…')}`，不改变宽度与选项。

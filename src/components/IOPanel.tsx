@@ -132,7 +132,7 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
         : interactive
           ? <Square aria-hidden="true" size={12} style={{ color: it.value === '1' ? 'var(--success)' : 'var(--text-muted)', flexShrink: 0 }} />
           : <Eye aria-hidden="true" size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />}
-      <span style={{ flex: 1, fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+      <span title={it.label} style={{ flex: 1, fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
       {bitCells}
       {(!bitCells || it.type === 'Clock') && (
         <span style={{
