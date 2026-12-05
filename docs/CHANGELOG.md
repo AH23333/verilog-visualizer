@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R912] 快照版次行窄档裁掉时间与操作钮
+- 真窗（`index.html?src=top.v`，假宿主 `.vv/snapshots/index.jsonl` 种 5 版，点「上一版」）：320 档版次行内宽 222、内容 306，时间戳右缘 297 越过行右缘 271；「退回这一版」被挤成 12.1×90（竖排一字一行），整行横向滚才够得着。280 档行内 182、内容 306，同样出屏。
+- `src/components/SnapshotDialog.tsx`：版次行由 nowrap 改 `flexWrap:'wrap'`＋`rowGap:4`；版次号 `flex:'none'`；时间列去掉 `minWidth:170`，改 `minWidth:0, flex:'0.45 1 100px', overflowWrap:'anywhere'`；字节列改 `minWidth:0, flex:'0.55 1 100px'`；操作钮加 `flex:'none', whiteSpace:'nowrap'`，保 24 高。
+- 真窗回读：800 版次行仍单行（高 37）；320/280 自动折两行（320 行高 59、280 行高 77），行 `scrollWidth == clientWidth`（222/182），无横向滚动；「退回这一版」320/280 均 60.6×24、完整落在行内；时间戳与字节数完整可读；800/320/280 页面 `body.scrollWidth` 等于视口。
+- 新增 `tests/unit/snapshotRowsNarrowR912.test.ts`（2 测）；同时对齐 `snapshotPlain24R785` 的旧精确钉；快照 8 册 11 测全绿；`tsc --noEmit` 0。
+
 ## [R911] 画布工具条与「上一版」悬浮钮重叠
 - 真窗（`index.html?src=top.v`，800/320/280）：「上一版」是 `position:fixed; top:8; right:8`，画布工具条也是 `absolute; top:8; left:8; right:8`；两者在右上角叠在一起。320 档工具条含 700 内容、可视仅 302，横滚到尽头时「导出」落在 `232..301`，被宽 47.4 的悬浮钮压住；280 档「导出」`192..261` 同样被压。`elementFromPoint` 落点命中 `data-snap-open` 悬浮钮＝右端导出点不到。
 - `src/canvas/CanvasToolbar.tsx`：新增 `reserveRight?: number`，容器右端改为 `right: 8 + reserveRight`（默认 0＝原贴边）。`src/canvas/CanvasApp.tsx`：独立画布（`selfSrc`）传 `reserveRight={selfSrc ? 56 : 0}`＝悬浮钮 47.4 宽＋8px 间隔。

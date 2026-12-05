@@ -66,14 +66,14 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
           <div data-snap-rows="" style={{ flex: 1, overflow: 'auto', minHeight: 80 }}>
             {rows.map((v) => (
               <div key={v.seq} data-snap-row={String(v.seq)}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 4px', borderBottom: '1px solid var(--border)' }}>
-                <b style={{ minWidth: 64 }}>{t('第 {n} 版', { n: v.seq })}</b>
-                <span className="d" style={{ minWidth: 170 }}>{whenText(v.at)}</span>
-                <span className="d" style={{ flex: 1 }}>
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, rowGap: 4, padding: '6px 4px', borderBottom: '1px solid var(--border)' }}>
+                <b style={{ minWidth: 64, flex: 'none' }}>{t('第 {n} 版', { n: v.seq })}</b>
+                <span className="d" style={{ minWidth: 0, flex: '0.45 1 100px', overflowWrap: 'anywhere' }}>{whenText(v.at)}</span>
+                <span className="d" style={{ minWidth: 0, flex: '0.55 1 100px' }}>
                   {t('{old} → {fresh} 字节', { old: v.oldBytes, fresh: v.newBytes })}
                 </span>
                 {v.present ? (
-                  <button type="button" className="plain" style={{ minHeight: 24 }} data-snap-restore={String(v.seq)} aria-disabled={busySeq !== null || undefined}
+                  <button type="button" className="plain" style={{ minHeight: 24, flex: 'none', whiteSpace: 'nowrap' }} data-snap-restore={String(v.seq)} aria-disabled={busySeq !== null || undefined}
                     aria-label={t('退回第 {n} 版', { n: v.seq })}
                     onClick={() => { if (busySeq === null) onRestore(v.seq); }}>
                     {busySeq === v.seq ? t('退回中…') : t('退回这一版')}
