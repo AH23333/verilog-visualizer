@@ -52,7 +52,7 @@ function HunkView({ idPrefix, hunk, discarded, busy, expanded, onDiscard }: { id
     <div data-vv-review-hunk={hunk.index} id={`${idPrefix}-${hunk.index}`} style={{ opacity: discarded ? 0.55 : 1 }}>
       <div style={hunkHeadStyle}>
         <span aria-hidden="true" className={'codicon ' + (hunk.kind === 'add' ? 'codicon-add' : hunk.kind === 'del' ? 'codicon-remove' : 'codicon-edit')} style={{ fontSize: 12, flex: 'none' }} />
-        <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span title={hunk.headLine || t('（空行块）')} style={{ flex: '1 1 auto', minWidth: 0, fontSize: 11.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {hunk.headLine || t('（空行块）')}
         </span>
         {discarded

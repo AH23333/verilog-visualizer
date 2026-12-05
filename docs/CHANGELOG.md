@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R924] 逐块 diff 审阅卡块头截断后不显示完整代码
+- 真窗（`app.html` + 假宿主 AI 面板发话，push `file_edit`：old/content 各一行 130 字）：1120/800 档审阅卡宽 294，块头 span 278px、`scrollWidth 514`，80 字 `headLine` 被省略号吞掉一半，`span` 无 `title`，悬停读不到被截代码。
+- `src/app/DiffReviewCard.tsx`：块头 span 补 `title={hunk.headLine || t('（空行块）')}`；省略号与单行布局不变。
+- 真窗回读：1120/800 档 `title` 均为完整 80 字 headLine，宽 278、`scrollWidth 514`、省略号照旧；卡宽 294 未变。
+- 新增 `tests/unit/diffHunkTitleR924.test.ts`（1 测）；diff 相关 3 册 13 测全绿；`tsc --noEmit` 0。
+
 ## [R923] 首页「最近工程」长工程名截断后无完整名
 - 真窗（`app.html` + 假宿主注入 `vvh_recent_projects` 返回单条 144 字工程名）：1120/800 档名字宽 380、`scrollWidth 853`；320 档 200、280 档 208，全部单行省略；名字 span 无 `title`，父行也无 `title`，只有下一行路径能悬停读全路径——鼠标停在工程名上看不到全名。
 - `src/app/Home.tsx`：`.recent-name` 补 `title={baseName(r)}`（与可见文本同源，不把路径混进名字提示）。
