@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R923] 首页「最近工程」长工程名截断后无完整名
+- 真窗（`app.html` + 假宿主注入 `vvh_recent_projects` 返回单条 144 字工程名）：1120/800 档名字宽 380、`scrollWidth 853`；320 档 200、280 档 208，全部单行省略；名字 span 无 `title`，父行也无 `title`，只有下一行路径能悬停读全路径——鼠标停在工程名上看不到全名。
+- `src/app/Home.tsx`：`.recent-name` 补 `title={baseName(r)}`（与可见文本同源，不把路径混进名字提示）。
+- 真窗回读：1120/800 档 `title` 为完整 144 字工程名，320/280 档同样完整；名字宽度与省略号不变，下一行路径 `title` 原样保留。
+- 新增 `tests/unit/recentNameTitleR923.test.ts`（1 测），并更新 `homeRecentNameR879.test.ts`、`ideShell.test.ts` 的旧标记钉；3 册 150 测全绿；`tsc --noEmit` 0。
+
 ## [R922] 标题栏命令中心截断后不显示完整窗题
 - 真窗（`app.html` 1120×720 + 假宿主 144 字 `.v` 文件名）：`.tb-cc-name` 只有 372.4px，`scrollWidth 858`，省略号吞掉后半段；span 无 `title`，父按钮 `title` 只写「命令面板（Ctrl+Shift+P）」，悬停读不到完整文件名。800/320/280 档该 span 按设计隐藏，只剩放大镜钮，不受影响。
 - `src/app/TitleBar.tsx`：`.tb-cc-name` 补 `title={windowTitle}`（完整「文件名 - 工程名」，脏点照旧随 windowTitle）。

@@ -17,7 +17,7 @@ describe('R879 首页最近工程长名在 280 档把欢迎页撑到 747', () =>
     expect(css).toContain('.vv-welcome .recent-name { flex: 1 1 auto; min-width: 0; color: var(--ide-editor-fg); font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }');
   });
 
-  it('最近行结构未动：名字仍是 recent-name 的单行 span', () => {
-    expect(home).toContain('<span className="recent-name">{baseName(r)}</span>');
+  it('最近行结构：名字仍是 recent-name 的单行 span，R923 起带全名 title', () => {
+    expect(home).toContain('<span className="recent-name" title={baseName(r)}>{baseName(r)}</span>');
   });
 });

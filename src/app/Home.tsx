@@ -340,7 +340,7 @@ export default function Home() {
                 <button type="button" key={r} className="recent-row" data-home-recent-item aria-disabled={openBusy || undefined}
                   onClick={() => void openProject(plainPath(r))}>
                   <span className="codicon codicon-folder" aria-hidden="true" />
-                  <span className="recent-name">{baseName(r)}</span>
+                  <span className="recent-name" title={baseName(r)}>{baseName(r)}</span>
                   <span className="recent-path" title={r}>{r}</span>
                 </button>
               ))}
