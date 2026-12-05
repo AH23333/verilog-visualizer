@@ -21,7 +21,7 @@ function HitLine({ hit, word }: { hit: RenameHit; word: string }) {
   const mid = hit.text.slice(at, at + word.length);
   const post = hit.text.slice(at + word.length);
   return (
-    <div style={{ whiteSpace: 'pre', color: 'var(--vscode-editor-foreground, #ddd)' }}>
+    <div title={hit.text} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--vscode-editor-foreground, #ddd)' }}>
       {pre}<mark style={{ background: 'var(--vscode-editor-findMatchHighlightBackground, rgba(234,146,0,.4))', color: 'inherit', padding: 0 }}>{mid}</mark>{post}
     </div>
   );

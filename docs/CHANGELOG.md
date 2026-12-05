@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R931] 跨文件改名命中行窄档硬裁
+- 真窗（`rename-harness.html`，6 条命中各带一条 86 字例化行）：800 档整行可容；320/280 档行壳内代码区仅 242/206px，而命中行 `scrollWidth 522`——`whiteSpace:'pre'` + 外层 `overflow:hidden` 把 `.clk/.rst_n/.din/.dout` 后半截硬切，且无省略号、无 `title`，审阅者看不到这一处命中的完整上下文。
+- `src/app/RenameReview.tsx`：`HitLine` 的代码行改 `whiteSpace:'pre-wrap'` + `overflowWrap:'anywhere'`，并把 `title={hit.text}` 挂在行上；外层 `overflow:hidden` 保留，纵向随内容自然长高。
+- 真窗回读：800 档行高 39→39、代码行 13px 不变；320/280 档代码行折成 3 行（39px 高），`scrollWidth == clientWidth`（242/206），整条 `sub_a #(.WIDTH(32)) u_sub ( .clk(clk), .rst_n(rst_n), .din(din), .dout(dout) );` 全部可见；行 `title` 为完整正文。
+- 新增 `tests/unit/renameHitWrapR931.test.ts`（2 测）；rename 相关 12 册 32 测全绿；`tsc --noEmit` 0。
+
 ## [R930] 280 档 AI 坞权限/模型标签截断
 - 真窗（`index.html?src=top.v` + 假宿主，点 AI 入口开临时会话）：800/320 档正常；280 档坞内宽 246，权限/模型两颗触发钮各 82.2px，标签 span 只有 52.1px，而「权限不适用」「模型不适用」各需 56px——两颗末字被省略号吞掉；span 无 `title`，钮上的 `title` 只写「演示模式没有权限档/没有模型切换」，悬停读不到标签全文。
 - `src/app/AgentComposerControls.tsx`：`triggerStyle` 的内距 `1px 6px`→`1px 4px`、图标间距 `4`→`3`，把标签区从 52.1 撑到 56；两颗 `data-vv-trigger-label` span 分别补 `title={permissionFace}`、`title={modelFace(modelLabel)}`，极窄时仍有全文兜底。
