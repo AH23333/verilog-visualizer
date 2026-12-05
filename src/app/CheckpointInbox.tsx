@@ -30,6 +30,16 @@ function whenText(at: number): string {
   return Number.isNaN(d.getTime()) ? t('时间没记到') : d.toLocaleString();
 }
 
+/** R974：宿主/夹具已经带了「读取失败：」时不再套一层「检查点读取失败：」。 */
+export function checkpointErrorText(err: string): string {
+  const raw = err.trim();
+  const prefix = t('检查点读取失败：{msg}', { msg: '' });
+  const inner = t('读取失败：');
+  if (raw.startsWith(prefix)) return raw;
+  if (inner && raw.startsWith(inner)) return `${prefix}${raw.slice(inner.length)}`;
+  return `${prefix}${raw}`;
+}
+
 const cardStyle: CSSProperties = {
   width: '100%', maxWidth: 680, boxSizing: 'border-box', margin: '8px 0 0', padding: '12px 14px',
   background: 'var(--bg-elevated)', color: 'var(--text)', border: '1px solid var(--border)',
@@ -148,7 +158,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
         {t('「仅会话」只退上下文、代码不动；「仅代码」只退文件、聊天不动；「两者」一起退。')}
       </p>
 
-      {err && <p data-vv-cp-error="" role="alert" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)', overflowWrap: 'anywhere' }}>{t('检查点读取失败：{msg}', { msg: err })}</p>}
+      {err && <p data-vv-cp-error="" role="alert" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)', overflowWrap: 'anywhere' }}>{checkpointErrorText(err)}</p>}
       {!err && !list && (
         <p data-vv-cp-loading="" role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
           <span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" />{t('正在读取检查点…')}
