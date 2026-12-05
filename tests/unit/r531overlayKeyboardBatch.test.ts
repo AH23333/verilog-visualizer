@@ -225,19 +225,19 @@ describe('R531·U12：stepHitCursor 纯算子（命中行键盘导航）', () =>
   });
 });
 
-describe('R531·U12：SearchView listbox 源码钉', () => {
+describe('R531·U12：SearchView 命中清单源码钉（R906 撤 listbox）', () => {
   const sv = stripComments(read('src/app/SearchView.tsx'));
 
-  it('① 命中清单＝listbox（aria-label＋activedescendant＋data 锚）', () => {
-    expect(sv, 'listbox 本体').toContain('role="listbox"');
+  it('① 命中清单＝分组容器（aria-label＋data 锚；⛔ listbox/activedescendant）', () => {
+    expect(sv, '分组容器').toContain('role="group"');
     expect(sv, '清单读数锚').toContain('data-workbench-search-list');
-    expect(sv, '当前命中报屏（aria-activedescendant）').toContain('aria-activedescendant={hitCur >= 0 ? `ide-search-opt-${hitCur}` : undefined}');
+    expect(sv, 'listbox 已撤（折叠/替换钮是原生 button）').not.toContain('aria-activedescendant');
     expect(sv, 'i18n 键').toContain("aria-label={t('搜索结果')}");
   });
 
-  it('② 命中行＝option（roving tabindex——恒一个 Tab 停靠点；⛔ 旧形每命中一颗 button）', () => {
-    expect(sv, 'option 本体').toContain('role="option"');
-    expect(sv, '选中态报屏').toContain('aria-selected={optIndex === hitCur}');
+  it('② 命中行＝原生 button（roving tabindex——恒一个 Tab 停靠点；aria-current 报当前项）', () => {
+    expect(sv, '命中按钮').toContain('id={`ide-search-opt-${optIndex}`}');
+    expect(sv, '当前项报屏').toContain("aria-current={optIndex === hitCur ? 'true' : undefined}");
     expect(sv, 'roving tabindex（cursor 或首项持有唯一停靠点）').toContain('tabIndex={optIndex === (hitCur >= 0 ? hitCur : 0) ? 0 : -1}');
   });
 
@@ -248,7 +248,7 @@ describe('R531·U12：SearchView listbox 源码钉', () => {
     expect(sv, 'IME 组合态整颗短路（onListKey 首行）').toMatch(/onListKey[\s\S]{0,200}imeComposing\(e\.nativeEvent\)/);
   });
 
-  it('④ 点击同路：option onClick 记 cursor＋开命中（点击后 ↑↓ 从点击处续走）', () => {
+  it('④ 点击同路：命中按钮 onClick 记 cursor＋开命中（点击后 ↑↓ 从点击处续走）', () => {
     expect(sv, '点击记 cursor＋开命中同一拍').toContain('onClick={() => { setHitCursor(optIndex); onOpenHit(g.file, h.line, h.col); }}');
   });
 

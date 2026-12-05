@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R906] 搜索结果把折叠/替换按钮塞进 listbox，axe 判 critical
+- 真窗（`app.html` 460/800，fake host 工程三文件，搜索 `module` 出 3 组 6 命中）：结果容器 `role="listbox"`，组内既有文件头折叠 `<button>`，又有命中 `role="option"`。AXE 4.10 实测 `aria-required-children` critical：`Element has children which are not allowed: button[aria-controls]`，整个结果清单对读屏是非法复合控件。
+- `src/app/SearchView.tsx`：结果容器撤 `role="listbox"`/`aria-activedescendant`，改 `role="group"`；命中行由 `div role="option" aria-selected` 改原生 `<button type="button">`，保留 id、roving `tabIndex` 与点击开命中，当前项改 `aria-current="true"`。文件折叠钮、单条替换钮恢复为 group 内合法 button。
+- `src/app/ide.css`：命中高亮选择器由 `[aria-selected="true"]` 改 `[aria-current="true"]`，按钮底皮/焦点环不动。
+- 真窗回读（460/800）：`role=listbox` 与 `role=option` 均 0，AXE 违规 0；4 条命中仍只有 1 个 `tabIndex=0` 停靠点；聚焦首条按 ↓ 后焦点仍在首条且 `aria-current="true"`、底色 `rgb(4,57,94)`；折叠钮 Enter 仍只折叠文件。
+- 更新 `tests/unit/r531overlayKeyboardBatch.test.ts` 的 listbox 钉；新增 `tests/unit/searchResultsGroupButtonR906.test.ts`（2 测），三册 39 测全绿；定向 `tsc --noEmit` 0。
+
 ## [R905] 未识别语言长串把设置面板撑出横向滚动
 - 真窗（`app.html` 280/320/800，seed `config.languageRaw` 为 `not-a-real-locale-` ＋ 80 个 `x`）：`set-lang-ignored` 提示不换行，280 档 `scrollWidth 474 / clientWidth 220`、320 档 `474/260`；`.ide-settings-content` 被连带撑到 `490/246`、`490/286`，窄档整页出现横向滚动。
 - `src/canvas/SettingsPanel.tsx`：`set-lang-ignored` 提示补 `minWidth:0` ＋ `overflowWrap:'anywhere'`，无空格长串在框内逐段断行。

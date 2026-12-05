@@ -415,14 +415,14 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
               )}
             </div>
           )}
-          {/* R531·U12：命中清单＝listbox（roving tabindex——整张清单恒一个 Tab 停靠点；
-              activedescendant 报当前命中；命中帽 200 时旧形 200+ Tab 停的病在这摘）。 */}
+          {/* R906：命中清单是文件分组＋可聚焦按钮，⛔ 套 listbox/option——文件头的折叠钮与
+              替换钮都是原生 button，混进 listbox 会被读屏判成非法子项（axe critical）。
+              roving tabindex 仍只留一个 Tab 停靠点，aria-current 报当前命中。 */}
           <div
-            role="listbox"
+            role="group"
             aria-label={t('搜索结果')}
             aria-busy={session.busy}
             data-workbench-search-list
-            aria-activedescendant={hitCur >= 0 ? `ide-search-opt-${hitCur}` : undefined}
             onKeyDown={onListKey}
           >
           {rows.map((g) => {
@@ -446,10 +446,10 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                   const optIndex = flat ? flat.i : -1;
                   return (
                   <div key={`${h.line}:${h.col}:${i}`} className="ide-search-hit-row">
-                    <div
-                      role="option"
+                    <button
+                      type="button"
                       id={`ide-search-opt-${optIndex}`}
-                      aria-selected={optIndex === hitCur}
+                      aria-current={optIndex === hitCur ? 'true' : undefined}
                       tabIndex={optIndex === (hitCur >= 0 ? hitCur : 0) ? 0 : -1}
                       className="ide-search-hit"
                       data-workbench-search-hit={`${g.file}:${h.line}:${h.col}`}
@@ -460,7 +460,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
                         {splitHitText(h).map((seg, j) => (seg.mark ? <mark key={j}>{seg.text}</mark> : <span key={j}>{seg.text}</span>))}
                         {h.textTruncated && <span className="ide-search-cut">⋯</span>}
                       </span>
-                    </div>
+                    </button>
                     {session.replaceOpen && ready && (
                       <button type="button" className="ide-search-toggle" data-workbench-replace-one
                         title={t('替换这一处')} aria-label={t('替换这一处')}
