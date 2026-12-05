@@ -502,7 +502,9 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             aria-label={t('搜索设置')}
             aria-describedby={(query.trim() !== '' || onlyModified || focus !== 'all') ? 'settings-search-count' : undefined}
             onChange={(e) => setQuery(e.target.value)}
-            style={{ flex: 1, height: 24, boxSizing: 'border-box', background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
+            // R868：280 档分类页带「已修改」＋计数时，输入框 min-content 顶着不收，计数被挤出右框 6.5px；
+            // minWidth:0 让搜索框先让位，计数留在框内。
+            style={{ flex: 1, minWidth: 0, height: 24, boxSizing: 'border-box', background: 'var(--vscode-input-background, #3c3c3c)', color: 'inherit', border: '1px solid var(--vscode-input-border, #555)', borderRadius: 3, padding: '2px 6px', fontSize: 12 }}
           />
           <button
             type="button"

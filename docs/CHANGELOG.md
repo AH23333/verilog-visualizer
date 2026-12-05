@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R868] 设置搜索行 280 档计数被挤出右框
+- 真窗（独立画布页＋设置浮层，切到「编辑器」分类）：280 档面板 `x8 w264 r272`，搜索行里 `settings-search-count` `x241.5 w37.1 r278.5`，比面板右缘多 6.5px，被浮层 `overflow:hidden` 裁掉半颗；320/1120 无此病。
+- 根因：搜索输入 `flex:1` 但没给 `minWidth:0`，input 的 min-content 顶着不收；分类页又因 `focus !== 'all'` 常驻计数，二者把行撑破。
+- `src/canvas/SettingsPanel.tsx`：搜索输入补 `minWidth:0`，先让搜索框收，计数留在框内；桌面宽档不变。
+- 真窗回读：280 分类页 `over=0`、计数完整；320、1120 同 `over=0`、console error 0。
+- 新增 `tests/unit/settingsSearchCountFitR868.test.ts`（2 测）；定向 7 册 26 测、`tsc --noEmit` 0。
+
 ## [R867] 画布浮动助手 360 定宽在 320/280 档左溢出屏
 - 真窗（`index.html?src=top.v`＋假宿主 `tauri:true`）点 `[data-testid="agent-entry"]`：320 档助手浮层 `x−48 w360 r312`，左侧 48px 连同标题和输入框一起被裁；280 档同病更深。样式只有 `position:absolute right:8 width:360`，无 `maxWidth`/`minWidth`，容器一窄就按 360 硬顶。
 - `src/canvas/ChatPanel.tsx`：宽度改 `min(360px, calc(100% - 16px))`，补 `minWidth:0`、`boxSizing:border-box`；宽档仍 360 不动。
