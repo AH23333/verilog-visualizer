@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R928] Ctrl+Tab 切换器长标题截断后无全名
+- 真窗（`app.html` + 假宿主两份源码，先开 `a.v` 再开 151 字长名文件，按住 Ctrl+Tab）：800 档 MRU 浮层 560px，长标题 span 511.8px、`scrollWidth 1011`，省略号吞掉 100 多字；span 与行都没有 `title`，鼠标停在被截标题上读不到全名。
+- `src/app/MruOverlay.tsx`：`.ide-mru-title` span 补 `title={it.title}`；屏外 `role="status"` 仍念「切换到：{title}」全名，键盘读屏路径不动。
+- 真窗回读：800 档长标题 `title` 为完整 151 字，span 511.8px、`scrollWidth 1011` 与省略号不变；短标题 `a.v`、`欢迎` 的 `title` 同步为自身文本。
+- 新增 `tests/unit/mruTitleR928.test.ts`（2 测）；MRU 相关 5 册 17 测全绿；`tsc --noEmit` 0。
+
 ## [R927] 右键菜单长标题与长项文本截断后无全名
 - 真窗（`contextmenu-harness.html`，渲染共享 `ContextMenu`：155 字菜单抬头＋163 字「打开绑定配置（…）」项，挂 `src/index.css`）：800 档菜单 784px，抬头 782px/`scrollWidth 939`、项标签 754px/`scrollWidth 1151`；320/280 档抬头 302/262、项 274/234，全部省略号截断；抬头与标签都没有 `title`，悬停读不到被截掉的后半段。真实调用面 `SandboxCanvas` 会传 `menu.title` 与 `${h.name} → ${h.file}` 这类模型/路径长串。
 - `src/components/ContextMenu.tsx`：菜单抬头 span 补 `title={title}`；菜单项标签 span 补 `title={item.label}`。省略号、菜单宽度与快捷键位布局不变。
