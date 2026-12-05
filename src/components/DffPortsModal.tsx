@@ -83,6 +83,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
 
   // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
+  const cellName = String(cell.get('label') || cell.get('net') || cell.id);
   const rowStyle = { display: 'flex', flexWrap: 'wrap' as const, gap: 8, alignItems: 'center', padding: '5px 12px',
     borderBottom: '1px solid var(--border-subtle, #eee)', fontSize: 'var(--fs-xs, 11px)' };
   const boxStyle = { padding: '1px 4px', minHeight: 24, boxSizing: 'border-box' as const, fontSize: 'var(--fs-xs, 11px)',
@@ -128,7 +129,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
           borderRadius: 'var(--radius-md, 8px)', boxShadow: '0 12px 40px var(--vscode-widget-shadow, rgba(0,0,0,.35))', color: 'var(--text, #222)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
-          <span>{t('寄存器端口配置 — {name}', { name: String(cell.get('label') || cell.get('net') || cell.id).slice(0, 24) })}</span>
+          <span title={cellName} style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('寄存器端口配置 — {name}', { name: cellName })}</span>
           <span style={{ flex: 1 }} />
           <button type="button" data-dffports-close="" onClick={onClose} aria-label={t('关闭')}
             style={{ minHeight: 24, minWidth: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',

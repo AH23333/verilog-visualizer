@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R919] DFF / 存储端口配置框把实例名硬切到 24 字
+- 真窗（`modal-harness.html?which=dff|memports&err=1`，37 字中文实例名）：两框标题都只显示前 24 字，第 25 字起永远不会出现，`title` 为空；320/280 档标题单行占 240/200 宽，无省略号提示。
+- `src/components/DffPortsModal.tsx`、`src/components/MemPortsModal.tsx`：先取完整 `cellName`，标题改用完整名并补 `title={cellName}`；标题 span 改 `flex:'0 1 auto'`、`minWidth:0`、`overflow:hidden`、`textOverflow:ellipsis`、`whiteSpace:nowrap`，不再 `.slice(0, 24)`。
+- 真窗回读：800 档两框标题完整显示 464px、`title` 等于完整实例名；280 档标题收成 200px（`scrollWidth 464`）出现省略号，`title` 仍完整；两框关闭钮均 24×24，面板无横向溢出。
+- 新增 `tests/unit/portsModalNameR919.test.ts`（2 测）；端口对话框相关 2 册 5 测全绿；`tsc --noEmit` 0。
+
 ## [R918] 命令面板候选长标题截断后无全名
 - 真窗（`app.html` + 假宿主 154 字文件名，Ctrl+P）：1120/800 档「转到文件」候选标题宽 550、`scrollWidth 1011`，省略号截断，`title` 为空；长路径在面板里没有补全路径。
 - `src/app/CommandPalette.tsx`：`.vv-palette-title` 补 `title={item.title}`，文件、符号、命令三类候选项共用该字段。
