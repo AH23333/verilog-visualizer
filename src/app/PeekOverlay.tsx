@@ -89,13 +89,13 @@ export default function PeekOverlay({ panelId }: { panelId: string }) {
       border: '1px solid var(--vscode-panel-border, #333)', borderRadius: 6, overflow: 'hidden',
       boxShadow: '0 6px 20px rgba(0,0,0,.45)', fontSize: 12,
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-sideBar-background, rgba(128,128,128,.08))' }}>
-        <span style={{ fontWeight: 600 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0, padding: '4px 10px', borderBottom: '1px solid var(--vscode-panel-border, #333)', background: 'var(--vscode-sideBar-background, rgba(128,128,128,.08))' }}>
+        <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', fontWeight: 600 }}>
           {s.kind === 'definition' ? t('定义：{word}', { word: s.word }) : t('引用：{word}', { word: s.word })}
           <span style={{ color: 'var(--vscode-descriptionForeground, #999)', fontWeight: 400, marginLeft: 8 }}>{t('{n} 处', { n: s.results.length })}</span>
         </span>
         <button type="button" data-workbench-peek-close aria-label={t('关闭')} onClick={closePeek}
-          style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>✕</button>
+          style={{ flex: 'none', width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13 }}>✕</button>
       </div>
       <div ref={listRef} role="listbox" tabIndex={0}
         aria-activedescendant={s.selected >= 0 ? `${listId}-opt-${s.selected}` : undefined}

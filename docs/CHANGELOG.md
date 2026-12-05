@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R889] Peek 长标识符把关闭钮顶出浮层
+- 真窗（`peek-header-harness` 用 `openPeek('definition', 'w_ZZ…' 90 字符, 单条结果)` 挂 `PeekOverlay`）：280 档浮层 `w264`、`scrollWidth 684`；标题单行宽 662.9、右缘 681.9，关闭钮被 flex 压到 `w10.8`、`x681.9`，整颗落在浮层右缘 272 之外；320 档仍 `sw684`，1120 档 `sw684/558`，长标识符在所有宽度都把关闭钮顶出可视区。
+- 根因：标题 span 没有 `min-width:0` 与任意断行，关闭钮没有 `flex:none`，flex 先把 24px 钮压成 10.8px、再让标题撑破浮层。
+- `src/app/PeekOverlay.tsx`：抬头补 `gap:6`＋`minWidth:0`；标题 `flex:'1 1 auto'`、`minWidth:0`、`overflowWrap:'anywhere'`；关闭钮 `flex:'none'` 锁 24×24。
+- 真窗回读：280/320/1120 档浮层 `scrollWidth=clientWidth`（262/302/558）；标题宽 212/252/508，关闭钮 24×24、右缘 261/301/557，全部回浮层内；`pageerror=0`。
+- 新增 `tests/unit/peekHeaderLongWordR889.test.ts`（3 测）；同步 `peekClose24R787` 的关闭钮字面钉补 `flex:none`。定向 8 册 24 测、`tsc --noEmit` 0。
+
 ## [R888] 部件搜索结果长名横穿弹窗
 - 真窗（`part-search-harness` 挂 `PartSearchDialog`，结果项 label 为 89 字符无分隔符实例名 `inst_AAAA…`，net 为 44 字符无分隔符串）：280 档结果行 `w226`、`scrollWidth 830`，横向多出 604px；label 单行宽 774.1、右缘 809.1，type 与 net 被顶到行外；320 档行 `w266` 仍 `sw830`，1120 档行 `w466` 仍 `sw830`，长名在所有宽度都穿出弹窗。
 - 根因：结果按钮只有 `display:block;width:100%`，没有 `min-width:0` 与任意断行；两个 inline span 内的无空格实例名按整串取宽，按钮自身不收缩。
