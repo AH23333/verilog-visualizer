@@ -167,13 +167,13 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           color: 'var(--text, #222)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
           borderBottom: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-sm, 12px)', fontWeight: 700 }}>
-          <span>{t('状态机转移表 — {label}', { label })}</span>
+          <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{t('状态机转移表 — {label}', { label })}</span>
           <span style={{ flex: 1 }} />
-          <span data-fsm-cur="" style={{ fontWeight: 600, color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)' }}>
+          <span data-fsm-cur="" style={{ flex: 'none', fontWeight: 600, color: 'var(--accent, #2563eb)', fontSize: 'var(--fs-xs, 11px)' }}>
             {cur == null ? t('当前状态 —') : t('当前状态 {state}', { state: cur })}
           </span>
           <button type="button" data-fsm-close="" onClick={onClose} aria-label={t('关闭')}
-            style={{ minHeight: 24, minWidth: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
+            style={{ flex: 'none', minHeight: 24, minWidth: 24, padding: '0 8px', cursor: 'pointer', border: '1px solid var(--border, #ccc)',
               borderRadius: 3, background: 'transparent', color: 'var(--text, #333)' }}>×</button>
         </div>
 

@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R891] FSM 抬头长标签把「当前状态」挤成竖排
+- 真窗（`modal-harness?which=fsm&err=1`，标签为 30 字长实例名）：280 档抬头标题 `w169.8`，「当前状态 —」被 flex 压到 `w22.2`（整串自然宽 59.2），六个字挤成多行竖排；320 档仍只有 26.8、560 档 54.5，长标签下状态读数始终不可读。
+- 根因：抬头标题没有 `min-width:0` 与断行；「当前状态」和关闭钮都没有 `flex:none`，flex 收缩先压状态文字。
+- `src/components/FsmTableModal.tsx`：标题 `flex:'1 1 auto'`、`minWidth:0`、`overflowWrap:'anywhere'`；`data-fsm-cur` 与关闭钮 `flex:'none'`。
+- 真窗回读：280/320/560 档「当前状态」宽均 59.2，关闭钮 25.8（内容 24）、右缘 260/300/540 全在抬头内；抬头 `scrollWidth=clientWidth`；`pageerror=0`。
+- 新增 `tests/unit/fsmHeaderLongLabelR891.test.ts`（3 测）；定向 10 册 15 测、`tsc --noEmit` 0。
+
 ## [R890] 存储器抬头在 280 档把关闭钮挤到 24px 以下
 - 真窗（`modal-harness?which=memview`，8 位 ×16 字）：280 档面板 `w264`，抬头标题 `w132.3`，右侧三钮组被标题挤缩，关闭钮只剩 `w21.3`、`h24`，低于 24px 点击地板；320/420 档恢复 24。
 - 根因：抬头标题没有 `min-width:0` 与断行，右侧按钮组与三颗钮没有 `flex:none`，flex 收缩先拿按钮开刀。
