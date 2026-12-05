@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R992] 权限/模型下拉选中行说明 4.42
+
+- 真窗（app + fake host，opencode 后端）：AI composer 的权限下拉选中行底色 `--ide-list-active #04395e`，选项说明仍用 `--ide-chrome-muted #9d9d9d`，实测 **4.42:1**；10.5px 说明低于 AA 4.5。普通行压菜单底为 6.12，问题只出在选中/悬停行。
+- 修法：说明颜色跟 `active` 行走——选中/悬停行用 `--ide-chrome-fg`（`#ccc` 压 `#04395e` 约 **9.9:1**），非选中行仍 `--ide-chrome-muted`；字号、间距、`overflowWrap` 不动。权限与模型两个下拉共用这段渲染，一处修两处生效。
+- 真窗回读：`Default` 选中行说明从 `rgb(157,157,157)` 变 `rgb(204,204,204)`，行底仍 `rgb(4,57,94)`；`Full access` 未选中行说明保持 `rgb(157,157,157)`；悬停第二项后说明同样升亮。
+- axe：800×720、320×360、280×360 三档打开权限菜单 **全部 0 违规**。
+- 新增 `tests/unit/composerMenuActiveDescR992.test.ts`（2 测）；composer/agentAttachments 相关 4 册 29 测全绿；`tsc --noEmit` 0。
+
 ## [R991] 部件搜索结果悬停时类型/net 说明 4.18
 
 - 真窗（`part-search-harness.html`）：结果行 `onMouseEnter`/`onFocus` 把底色换成 `--surface-hover #22222b`，行名升到 `--text`，但右侧类型 `Dff` 与 `net …` 两段仍是 `--text-muted #828294`，实测 **4.18:1**；普通态压 `#1f1f1f` 也只有 4.59。

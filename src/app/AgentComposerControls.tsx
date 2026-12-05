@@ -137,7 +137,7 @@ function OptionMenu({ id, label, options, onPick, onClose, confirmation, align =
               <span style={{ flex: '1 1 auto', minWidth: 0 }}>{option.label}</span>
               {option.selected && <span className="codicon codicon-check" style={{ fontSize: 12, flex: 'none' }} aria-hidden="true" />}
             </div>
-            {option.description && <div style={{ color: 'var(--ide-chrome-muted)', fontSize: 10.5 }}>{option.description}</div>}
+            {option.description && <div style={{ color: i === active ? 'var(--ide-chrome-fg)' : 'var(--ide-chrome-muted)', fontSize: 10.5 }}>{option.description}</div>}
           </div>
         ))}
       </div>
