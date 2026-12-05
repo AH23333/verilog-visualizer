@@ -448,7 +448,6 @@ export const EN: Record<string, string> = {
   '同步复位': 'Sync reset',
   '异步复位': 'Async reset',
   '初值': 'Initial value',
-  '同址读写': 'Same-address read-write',
   '同址写：读到旧值': 'Same-address write: reads the old value',
   '同址写：透明（读到新值）': 'Same-address write: transparent (reads the new value)',
   '同址写：冲突（输出 x）': 'Same-address write: collision (outputs x)',

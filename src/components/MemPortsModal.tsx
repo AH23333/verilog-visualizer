@@ -173,9 +173,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               {sel(RST_OPTS, getSel(p, 'arst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'arst_polarity', v)), t('异步复位'), `rd${i}`)}
               {binField(p.init_value, (v) => patchRd(i, (n) => { if (v == null) delete n.init_value; else n.init_value = v; }), bits, t('初值'))}
               <span style={{ flex: 1 }} />
-              <label style={{ display: 'flex', alignItems: 'center', gap: 3 }} title={t('同址读写')}>
+              <label title={'transparent' in p ? t('同址写：透明（读到新值）') : 'collision' in p ? t('同址写：冲突（输出 x）') : t('同址写：读到旧值')} style={{ display: 'flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0 }}>
                 <select data-memports-hazard={i} aria-label={t('同址读写 {port}', { port: `rd${i}` })} value={'transparent' in p ? 'T' : 'collision' in p ? 'X' : 'none'}
-                  style={boxStyle}
+                  style={{ ...boxStyle, maxWidth: '100%', minWidth: 0 }}
                   onChange={(e) => patchRd(i, (n) => {
                     delete n.transparent; delete n.collision;
                     if (e.target.value === 'T') n.transparent = true;

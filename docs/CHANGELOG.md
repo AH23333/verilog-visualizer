@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R955] 英文存储端口框同址读写下拉越出窄弹窗
+- 真窗（`.tmpbuild/modal-harness-en.html?which=memports`，320/280）：读口行末尾的 `Same-address write: reads the old value` 下拉实宽 299px，280 档 dialog 右缘 273、下拉右缘 319，整段伸出弹窗外并撑出页面横向滚动；320 档也越出 dialog 6px。
+- 根因：读口 hazard `<label>` 与 `<select>` 都按最长英文选项的 min-content 撑宽，行 flex-wrap 只把整颗标签换行，标签本身仍 299px。
+- 修法：hazard label/select 都加 `maxWidth:'100%'` 与 `minWidth:0`，让它在行内收窄；label 的 `title` 改挂当前选中项全文（读到旧值/透明/冲突三句），窄档省略后可悬停读全；删掉因此变成孤儿的 `'同址读写'` 词条。
+- 真窗回读：800 档下拉仍 299px 原形；320 档 280px、280 档 240px，均落在 dialog 内，`documentElement.scrollWidth == innerWidth`（320/280）；280 档切到 transparent 后 label title 为 `Same-address write: transparent (reads the new value)`。
+- 新增 `tests/unit/memPortsHazardFitR955.test.ts`（1 测）；MemPorts/i18n 相关 9 册 36 测全绿；`tsc --noEmit` 0。
+
 ## [R954] 英文切换 AI 服务的回执仍念中文名
 - 真窗（`index.html?src=top.v`，英文界面，画布 AI 面板）：先切到 Aider，再切回 mock，会话日志出现 `switched to 罐头演示（mock） (effective in this window)`——同一颗面板的上拉选项与抬头已经是 `Canned demo (mock)`。
 - 根因：`ChatPanel.tsx` 的 `switchBackend` 成功句直接取宿主 `r.label`，未过 R953 的 `backendLabel`。
