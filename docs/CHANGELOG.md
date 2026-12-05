@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R961] 快照清单读取失败时仍同时显示“正在读取”
+- 真窗 `modal-harness-en.html?which=snapshot&err=1`（英文，800/280）：弹窗先显示错误 `Could not read the version list: … EACCES permission denied`，紧接着仍显示加载句 `Asking the host which versions this file kept…`，两种互斥状态同屏。
+- 根因：`SnapshotDialog` 的加载句只判 `loading && !data`，没有让错误态压过加载态；`useSnapshots` 的失败路径会先落 `err`，`finally` 才清 `busy`，中间存在两者并存的窗口。
+- 修法：加载句改判 `loading && !data && !err`；错误仍由 `data-snap-error role="alert"` 优先播报。
+- 真窗回读：800/280 错误态只有错误句、无加载句；无错加载态仍显示加载句。`scrollWidth == innerWidth`，弹窗不横溢。
+- 新增 `tests/unit/snapshotErrorOverLoadingR961.test.ts`（1 测）；快照清单相关 3 册 4 测全绿；`tsc --noEmit` 0。
+
 ## [R960] 窄档 AI 输入框占位被裁，悬停读不到完整提示
 - 真窗（画布 `index.html?src=top.v` 的 `ChatPanel`，工作台 `app.html` 的 `AIPanel`，英文，280/320）：280 档聊天输入框实宽 178px、工作台 AI 输入框实宽 154px，占位 `Ask something — or let it edit the code…` 量宽 235.1/226.1px，只显示前半句；两处 `title` 都为空，窄档悬停也读不到完整提示。
 - 根因：两处输入框只把 `placeholder` 接上屏，没有补悬停全文；`ChatPanel` 的运行中/空闲两态与 `AIPanel` 的浏览器禁用/正常两态各自有不同句子。
