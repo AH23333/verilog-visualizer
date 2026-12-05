@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R986] 快速选择说明 4.18、快速输入确认钮 4.46
+
+- axe：`quickpick-harness.html?remember=1` 的选项说明与等宽路径 **4.18:1**（`#828294` 压 `#22222b`）；`quickinput-harness.html` 的确认钮白字压 `#6366f1` **4.46:1**。
+- 修法：快速选择/确认框的说明、详情统一改 `--text-secondary`；输入框与确认框主钮改走 `--button-bg/--button-fg`，危险确认仍用 `--danger` 底色。
+- 真窗回读：quickpick/quickinput 在 320×360、280×360、800×720 三档 axe **全部 0 违规**；说明不再发灰，确认钮变深靛白字。
+- 新增 `tests/unit/quickContrastR986.test.ts`（2 测）；快速输入/选择相关 20 册 69 测全绿；`tsc --noEmit` 0。
+
 ## [R985] 状态机空表滚动区不可聚焦
 
 - axe `fsm` 320×360 / 280×360 均报 `scrollable-region-focusable`：转移列表滚动区 `overflowY:auto`，空表时区内只有表头与“还没有转移…”两句纯文本，没有任何可聚焦后代，键盘用户无法进入该区滚动。
