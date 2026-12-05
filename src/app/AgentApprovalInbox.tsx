@@ -71,9 +71,9 @@ const moreStyle: CSSProperties = {
 function ApprovalAction({ button, disabled, onClick }: { button: ApprovalCardButton; disabled: boolean; onClick: () => void }) {
   const [hover, setHover] = useState(false);
   const primary = button.primary === true;
-  const background = primary ? 'var(--accent)' : 'transparent';
-  const border = primary ? 'var(--accent)' : 'var(--border)';
-  const color = primary ? '#fff' : 'var(--text-secondary)';
+  const background = primary ? 'var(--button-bg)' : 'transparent';
+  const border = primary ? 'var(--button-bg)' : 'var(--border)';
+  const color = primary ? 'var(--button-fg)' : 'var(--text-secondary)';
   return (
     <button
       type="button"
@@ -86,7 +86,8 @@ function ApprovalAction({ button, disabled, onClick }: { button: ApprovalCardBut
       style={{
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 28, padding: '0 16px',
         boxSizing: 'border-box', borderRadius: 'var(--radius-md)', border: `1px solid ${border}`,
-        background: hover && !disabled ? (primary ? 'var(--accent-hover)' : 'var(--menu-hover)') : background,
+        background: hover && !disabled ? (primary ? 'var(--button-bg)' : 'var(--menu-hover)') : background,
+        filter: hover && !disabled && primary ? 'brightness(0.92)' : undefined,
         color: hover && !disabled && !primary ? 'var(--text)' : color,
         font: 'var(--fs-md)/1 system-ui,-apple-system,sans-serif', fontWeight: 600,
         cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.55 : 1,

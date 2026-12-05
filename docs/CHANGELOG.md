@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R987] 审批卡“允许一次”白字 4.46，hover 更浅
+
+- axe `approval-harness.html?long=1` 800×720：主操作“允许一次”白字压 `--accent #6366f1` **4.46:1**；hover 又切到更浅的 `--accent-hover #818cf8`，对比继续下降。
+- 修法：审批卡主操作钮改用 `--button-bg/--button-fg`（默认深靛白字 6.3:1）；hover 不再换浅色底，改为 `brightness(0.92)` 压暗，白字仍留余量。次操作/拒绝保持描边次级色。
+- 真窗回读：320/280/800 三档 axe **0 违规**；主钮变深靛，次操作仍描边。
+- 新增 `tests/unit/approvalPrimaryContrastR987.test.ts`（2 测）；审批相关 16 册 93 测全绿（`approvalReplyFace` 的“桥死”stderr 为既有失败回执用例预期）；`tsc --noEmit` 0。
+
 ## [R986] 快速选择说明 4.18、快速输入确认钮 4.46
 
 - axe：`quickpick-harness.html?remember=1` 的选项说明与等宽路径 **4.18:1**（`#828294` 压 `#22222b`）；`quickinput-harness.html` 的确认钮白字压 `#6366f1` **4.46:1**。
