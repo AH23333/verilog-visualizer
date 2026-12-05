@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R893] 侧栏 460–520 档搜索框被三颗开关挤到只剩 34px 内容宽
+- 真窗（`app.html` 460/480/520 三档，点活动栏「搜索」）：侧栏宽 173/193/233，搜索输入框内容宽只剩 34/54/94；三颗 24px 开关加输入框同一行，输入框被压到几乎只能看一个字符。
+- `src/app/ide.css`：`.ide-search-box` 允许 `flex-wrap: wrap`，顶部输入框 `flex-basis: 120px`、开关组 `margin-left: auto` 换到下一行右对齐；`.ide-search-input` 基础伸缩改 `1 1 auto`，避免 include/exclude 的纵向 glob 列把 120px 当高度基准（首跑真窗曾把 glob 列撑到 244px、搜索面 335.6px）。
+- 真窗回读：460/480/520 档输入框内容宽 114/134/174（原 34/54/94），搜索面高 167.3/152/152（原 124），glob 列回到 60.4；侧栏 `scrollWidth` 仍只差 1px 右边框。
+- 新增 `tests/unit/searchBoxWrapR893.test.ts`（3 测）；定向 `searchGlobs` 4 测＋`searchToggleTargetR850` 1 测，共 8 测、`tsc --noEmit` 0。
+
 ## [R892] 窄到侧栏下界都放不下时仍漏 1px 边框与 16px 搜索内容
 - 真窗（`app.html` 280/320/360/480 四档，点活动栏「搜索」）：320 档 `fitSideColumn` 已判 `starved`、`--ide-side=0px`，但 `<aside>` 仍留着 `w1`（0 宽＋1px 右边框），`[data-workbench-search]` 从零宽盒里漏出 `w16`、`scrollWidth 130`，搜索输入框只剩 `w14/cw0`；280 档同形。活动栏按钮却仍报 `aria-expanded=true`、`aria-controls` 指向这条 1px 的侧栏。
 - 根因：R615 的渲染层收起只把宽度归零，没有把「starved」接到挂载与活动栏 ARIA；`aside` 的 1px 边框和搜索面自身 min-content 仍在屏上占位。
