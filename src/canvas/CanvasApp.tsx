@@ -86,6 +86,8 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
   const [waveOpen, setWaveOpen] = useState(false);
   const [inputsOpen, setInputsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [snapReserve, setSnapReserve] = useState(56);   // R934：工具条给「上一版」让出的净空，按实宽回填
+  const onSnapWidth = useCallback((w: number) => setSnapReserve(Math.ceil(w) + 16), []);
   const [waveEpoch, setWaveEpoch] = useState(0);
   const waveGetChannels = useCallback(() => canvasRef.current?.getWaveChannels() ?? [], []);
   const waveGetSample = useCallback(() => canvasRef.current?.getWaveSample() ?? null, []);
@@ -680,7 +682,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
           onExportSvg={doExportSvg}
           onExportJson={doExportJson}
           onExportNetlist={doExportNetlist}
-          reserveRight={selfSrc ? 56 : 0}
+          reserveRight={selfSrc ? snapReserve : 0}
         />
       )}
 
@@ -768,7 +770,7 @@ export default function CanvasApp({ paneActive, embedded = false, compileNonce, 
       {/* ：这颗画布的「上一版」（右上第一行，坐标与 .djs 页同一颗 `SnapshotEntry`）。
           ⛔ 在没有 ?src= 的那一扇挂：VS Code 壳里那份 .v 由编辑器自己管，画布连根相对名都拿不到——
           指过去就是让用户找一颗不存在的东西（那句"桌面壳⛔ 那颗按钮"的同一条纪律反过来用）。 */}
-      {selfSrc && <SnapshotEntry docName={selfSrc} dock={snap} />}
+      {selfSrc && <SnapshotEntry docName={selfSrc} dock={snap} onWidth={onSnapWidth} />}
 
       {/*  前半：画布右上的「设置」入口（只读那块）。入口与面板收成一颗 `SettingsDock`——
           文档画布（`doc.html`）挂同一颗，⛔ 两处各写一遍坐标与文案（#153 那一族的漂移面）。

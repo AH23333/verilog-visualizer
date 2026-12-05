@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R934] 英文界面「上一版」压住画布工具条
+- 真窗（`index.html?src=top.v`，英文界面，800/320/280）：`.snap-open` 实测宽 108.6px、右缘 8；画布工具条只按 `reserveRight=56` 让位，三档右缘 736/256/216，与按钮左缘 683.4/203.4/163.4 恒重叠 52.6px——滚动到尾巴，最后一颗导出钮右缘 665.3 仍躲在按钮下；中文「上一版」47.4px 时反有 8.6px 间隙。
+- `src/components/SnapshotEntry.tsx`：新增可选 `onWidth?: (width:number)=>void`，按钮挂 ref，`ResizeObserver` 首次及尺寸变化时把 `getBoundingClientRect().width` 报给同屏工具条；`DocApp` 不传则行为不变。
+- `src/canvas/CanvasApp.tsx`：新增 `snapReserve`（初值 56）与 `onSnapWidth = useCallback((w) => setSnapReserve(Math.ceil(w)+16))`；工具条 `reserveRight={selfSrc ? snapReserve : 0}`；`SnapshotEntry` 传 `onWidth`。
+- 真窗回读：英文 800/320/280 工具条右缘 667/187/147，`snap` 左缘 683.4/203.4/163.4，`overlap` 全 0；滚到尾巴最后一颗钮右缘 665.3/185.3/145.3，均在工具条内。中文 800 工具条仍 `scrollWidth == clientWidth 718`、不需横滚；320/280 三档 `overlap` 也全 0。
+- 新增 `tests/unit/snapshotToolbarReserveR934.test.ts`（2 测）；快照相关 6 册 8 测全绿；`tsc --noEmit` 0。
+
 ## [R933] 280 档底面板第三颗 tab 越界被裁
 - 真窗（`app.html` 英文界面 + 一条编译问题，点状态栏问题钮开底面板）：800/320 档三颗 tab 均收在本行内；280 档面板头实宽 232px，三颗 tab 需 245.2px——Terminal 从 x215.2 伸到 293.2，右缘越过视口 13.2px，截图上只剩「TERMINA…」，横滚条又被藏起来。
 - `src/app/ide.css`：`@container vv-bp (max-width:560px)` 内把 `.vv-bp-tab` 内距 `0 10px`→`0 8px`、图标/徽标间距 `gap:6px`→`4px`；三颗 tab 总宽 245.2→229.2，低于 232。
