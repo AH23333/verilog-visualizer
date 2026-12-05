@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R902] QuickPick 零匹配按 Enter 被当「取消」关框
+- 真窗（`.tmpbuild/quickpick-harness.html`，320 档）：输入 `zzzz` 后清单只剩「没有匹配的项」，`aria-activedescendant` 已为 `null`；此时按 Enter，旧形 `pick(items[index])` 取到 `undefined`，被 `finishRequest` 按「取消」结算，整张选择框直接关闭——用户只是确认筛选词，却像按了 Esc。
+- `src/app/quickInput/QuickInputLayer.tsx`：Enter 分支先判 `items[index]`，有活动行才 `pick`；零匹配保持弹框与输入焦点，什么都不做。遮罩点击与 Esc 仍走 `pick(undefined)` 的取消语义。
+- 真窗回读：320 档零匹配按 Enter 后弹框仍在、空态「没有匹配的项」仍在、焦点仍 `.vv-quick-input`、`aria-activedescendant` 仍 `null`；随后 Esc 正常关闭；重载后输入 `top` 命中，Enter 照常选中关框。
+- 新增 `tests/unit/quickPickEmptyEnterR902.test.ts`（2 测）；QuickInput/QuickPick 全家族 16 册 61 测全绿，定向 `tsc --noEmit` 0。
+
 ## [R901] 内部电路长实例名把关闭钮挤出面板
 - 真窗（`.tmpbuild/expand-harness.html`，长实例名 100 字符，280/320/460/800）：抬头标题的 min-content 被长名撑到 685px，抬头没有 `minWidth:0`/断行；关闭钮被压成 20×24，且 800 档 `x779` 已越出面板右缘 `720`——关闭钮整颗不可见，280/320/460 同样在面板外。
 - `src/components/SandboxExpandModal.tsx`：抬头补 `gap:6/minWidth:0`；`expand-title` 补 `flex:'1 1 auto'/minWidth:0/overflowWrap:anywhere`，长名在标题内逐段断行；关闭钮补 `flex:'none'/boxSizing:'border-box'` 锁 24×24。

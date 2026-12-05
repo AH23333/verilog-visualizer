@@ -200,7 +200,12 @@ function PickView<T extends QuickPickItem>({ o, onDone }: { o: PickBoxOptions<T>
     if (imeComposing(e.nativeEvent)) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(i + 1, items.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
-    else if (e.key === 'Enter') { e.preventDefault(); pick(items[index]); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      // R902：零匹配时 items[index]＝undefined，旧形直接 pick(undefined) 被 finishRequest 当「取消」——
+      // 用户只是想确认筛选词，回车却把整张选择框关掉。无活动项就什么都不做。
+      if (items[index]) pick(items[index]);
+    }
     else if (e.key === 'Escape' && escBelongsTo('ide-quickinput')) { e.preventDefault(); pick(undefined); }
   };
 
