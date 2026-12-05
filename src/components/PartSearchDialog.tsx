@@ -135,8 +135,8 @@ export default function PartSearchDialog({ open, onClose, getSource }: Props) {
               onBlur={(e) => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
             >
               <span style={{ fontSize: 'var(--fs-md)', fontWeight: 500 }}>{label(h)}</span>
-              <span style={{ marginLeft: 8, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{h.type}</span>
-              {h.net ? <span style={{ marginLeft: 6, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>net {h.net}</span> : null}
+              <span style={{ marginLeft: 8, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>{h.type}</span>
+              {h.net ? <span style={{ marginLeft: 6, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>net {h.net}</span> : null}
             </button>
           ))}
         </div>

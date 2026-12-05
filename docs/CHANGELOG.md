@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R991] 部件搜索结果悬停时类型/net 说明 4.18
+
+- 真窗（`part-search-harness.html`）：结果行 `onMouseEnter`/`onFocus` 把底色换成 `--surface-hover #22222b`，行名升到 `--text`，但右侧类型 `Dff` 与 `net …` 两段仍是 `--text-muted #828294`，实测 **4.18:1**；普通态压 `#1f1f1f` 也只有 4.59。
+- 修法：两段说明改 `--text-secondary`（`#8b8b9a`）；悬停/聚焦底上 **4.70:1**，普通底上约 **5.1:1**，均过 AA。只换颜色，`marginLeft`、字号、`overflowWrap` 与悬停底色不动。
+- 真窗回读：悬停 `inst_…` 结果，类型与 net 计算色从 `rgb(130,130,148)` 变 `rgb(139,139,154)`；背景仍 `rgb(34,34,43)`，行名仍 `rgb(228,228,236)`。
+- axe：`part-search-harness.html` 在 800×720、320×360、280×360 三档、悬停态 **全部 0 违规**。
+- 新增 `tests/unit/partSearchHoverR991.test.ts`（2 测）；部件搜索相关 14 册 19 测全绿；`tsc --noEmit` 0。
+
 ## [R990] 右键菜单悬停时快捷键提示掉到 3.35
 
 - 真窗（`contextmenu-hint-harness.html`，按真实壳补 `--ide-list-hover:#333`）：右键菜单行悬停/键盘聚焦后底色从 `--menu-bg` 换成 **#333**，行文字升到 `--text`，但右侧快捷键提示仍是 `--text-muted #828294`，实测 **3.35:1**，11px 提示低于 AA 4.5；普通态压 `#1f1f1f` 也只有 4.59。
