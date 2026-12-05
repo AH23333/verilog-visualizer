@@ -1727,7 +1727,7 @@ function AiThreadSwitcher({ list, busy, busyReason, canSend, bound, onSelect, on
           aria-label={mutationPanel === 'fork' ? t('分叉会话') : t('删除会话')}
           style={{ position: 'relative', width: 280, maxWidth: 'calc(100vw - 24px)', maxHeight: 'var(--ai-pop-max, 280)', overflowY: 'auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--ide-menu-border)', borderRadius: 5, background: 'var(--ide-menu)', boxShadow: '0 8px 24px rgba(0,0,0,0.28)', zIndex: 81 }}
         >
-          <strong style={{ fontSize: 12, color: 'var(--ide-chrome-fg)' }}>{activeMeta?.title || (activeMeta?.id === 'default' ? t('默认会话') : t('新会话'))}</strong>
+          <strong style={{ minWidth: 0, overflowWrap: 'anywhere', fontSize: 12, color: 'var(--ide-chrome-fg)' }}>{activeMeta?.title || (activeMeta?.id === 'default' ? t('默认会话') : t('新会话'))}</strong>
           <span style={{ fontSize: 11.5, lineHeight: 1.45, color: mutationPanel === 'delete' ? 'var(--ide-error)' : 'var(--ide-chrome-muted)' }}>
             {mutationPanel === 'fork'
               ? t('将当前会话的活跃历史复制为一条新会话；原会话保留，工作树文件不会恢复。')

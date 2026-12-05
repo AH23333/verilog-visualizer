@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R880] 会话删除面板长标题在 280 档横穿
+- 真窗（假宿主预置一条 78 字符无分隔符会话标题，开 AI 坞→会话操作→删除）：280 档删除面板 `w256`、`scrollWidth 619`，横向多出 365px；标题 `sw609`、`cw234`，整串把面板撑出横向内滚。
+- 根因：`AIPanel` 会话变更面板的 `<strong>` 标题按整串取宽，既无 `min-width:0` 也无不间断串断行规则。
+- `src/app/AIPanel.tsx`：会话变更面板标题补 `minWidth:0`＋`overflowWrap:'anywhere'`。
+- 真窗回读：280 档面板 `w256`、`sw254=cw254`，标题 `w234/sw234=cw234`；320 档面板 `w280`、`sw278=cw278`，标题 `258` 全等宽；`pageerror=0`。
+- 新增 `tests/unit/threadMutationTitleR880.test.ts`（3 测）；定向 1 册 3 测、`tsc --noEmit` 0。
+
 ## [R879] 首页最近工程长名在 280 档把欢迎页撑到 747
 - 真窗（假宿主把 `vvh_recent_projects` 覆写为一条 78 字符无分隔符工程名）：280 档 `.home` `scrollWidth 747/280`、整页横多 467px；左栏 `w702.7`、最近工程行 `w718.7`，工程名 `w694.7`、右缘到 730.7，路径行 `w702.7`、右缘到 738.7。
 - 根因：窄档 `.welcome-cols` 只把列改成 `1fr`，grid item 仍按默认 `min-width:auto` 吃长工程名的 min-content；`.recent-name` 也没有收缩与省略，整串按原宽参与布局。
