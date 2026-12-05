@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R947] 280 档快捷键行尾铅笔被设置壳裁掉一半
+- 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts）：280 档表体本身右缘 263，表宽 250.75 从 x29 长到 279.75，行尾改绑铅笔 x247.58–271.75，只有 15.42px 落在可视区，右侧 8.75px 被壳裁掉；320/800 档铅笔完整 24px。
+- `src/app/ide.css` 新增 `@container ide-kb (max-width:270px)`：搜索头与表体左右内边距 12→8，标题列 `min-width` 8em→7em，操作列 56→48px；472px 容器查询的「隐藏何时/类别、标题折行」规则仍在其上生效。
+- 真窗回读：280 档表宽收到 237.75（x25–262.75），铅笔 24.17×24 全落在表体 263 内；320 档表宽 262、铅笔仍 24.17 完整；800 档四列表 610 宽、铅笔 24.17，均无变化。
+- 新增 `tests/unit/settingsKbActionFitR947.test.ts`（1 测）；设置相关 5 册 22 测全绿；`tsc --noEmit` 0。
+
 ## [R946] 280/320 设置壳里的键盘快捷键表下半截进不去
 - 真窗（`app.html`，英文界面，Manage▸Settings▸Keyboard Shortcuts）：窗口 720 高时，320/280 档 `[data-workbench-settings-keybindings]` 被撑到 5459px 高，而设置壳 `overflow:hidden` 只留到 713px；表体自身不滚（`.ide-settings-content` 滚轮 `scrollTop` 恒 0），第 20 行以后的命令既看不到也点不到。
 - 根因是 R844 的窄档布局用 `flex-wrap:wrap` 把顶部横条与内容排成两行，内容 `flex:1 1 100%` 的自动高被 100 行名册顶成 5459px，横条与内容共同把 flex 行撑穿壳；宽屏单行布局不受影响，所以 800 档正常。

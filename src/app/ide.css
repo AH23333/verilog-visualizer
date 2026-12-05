@@ -1400,6 +1400,14 @@ tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px
   .ide-kb-table .ide-kb-col-title { min-width: 8em; overflow-wrap: anywhere; }
   .ide-kb-table .ide-kb-col-keys { white-space: normal; }
 }
+/* R947：280 档表宽 250.75 越过表体 246，行尾铅笔只剩 15.4px 可见且被壳裁掉。
+   收标题列/操作列与表体左右内边距，把整颗铅笔收回可视区。 */
+@container ide-kb (max-width: 270px) {
+  .ide-kb-head { padding-left: 8px; padding-right: 8px; }
+  .ide-kb-body { padding-left: 8px; padding-right: 8px; }
+  .ide-kb-table .ide-kb-col-title { min-width: 7em; }
+  .ide-kb-col-act { width: 48px; }
+}
 
 /* ── B32：预览 tab 斜体（VS Code preview editor 同款——转正摘 class 回正） ── */
 .vv-tab-preview .dv-default-tab { font-style: italic; }
