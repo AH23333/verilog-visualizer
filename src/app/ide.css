@@ -1394,8 +1394,14 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .ide-kb-reset-all { padding: 2px 10px; background: transparent; border: 1px solid var(--ide-chrome-border, rgba(255,255,255,0.2)); border-radius: 3px; color: var(--ide-chrome-fg); font-size: 11px; cursor: pointer; }
 .ide-kb-reset-all:hover { background: var(--ide-list-hover); }
 tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px 0 0 var(--ide-link, #4daafc); }
-/* R847：快捷键表五列实宽 449（含 12px 侧垫的滚动体要 473 才容得下），设置面在 320 档只剩 286。
-   按表自身宽度收次要列：容器 <473 时只留命令/键位/操作三列，命令缩到 8em 并允许折行，键位允许折行。
+/* R956：五列全开时，长键位（Ctrl+Alt+Shift+F12）＋覆盖行两颗动作把表撑到 513px，
+   连 12px 侧垫要 537px 容器；R847 的 472 阈值只按短键位算，640–700 档两栏设置壳里
+   容器 474–534，表仍横向溢出。按表自身宽度提前收「何时/类别」两列。 */
+@container ide-kb (max-width: 536px) {
+  .ide-kb-col-when, .ide-kb-col-cat { display: none; }
+}
+
+/* R847：容器 <473 时只留命令/键位/操作三列，命令缩到 8em 并允许折行，键位允许折行。
    ⛔ 按视口断点：461–620 档设置壳已被 132px 分类栏吃掉，视口够宽但内容仍窄。 */
 @container ide-kb (max-width: 472px) {
   .ide-kb-col-when, .ide-kb-col-cat { display: none; }

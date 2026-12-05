@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R956] 键位表在 640–700 档又把设置内容撑横
+- 真窗（`app.html`，英文，Manage▸Settings▸Keyboard Shortcuts）：同时种长键位 `window.new=Ctrl+Alt+Shift+F12` 与覆盖行 `editor.save=Mod+Alt+S` 后，640 档表体 `clientWidth 474 / scrollWidth 537`、表宽 512.7，整表右侧越出滚动体；680/700 档同样（700 档仅差 3px）。短键位时看不出来。
+- 根因：R847 按五列 449px 定的容器阈值 472px；长键位把 Keybinding 列撑到 123px，覆盖行动作列 64px，五列最小内容变 513px，连 12px 侧垫要 537px。640–700 档设置壳是两栏，内容只剩 474–534px，刚好落在 472 阈值之外。
+- 修法：新增 `@container ide-kb (max-width: 536px)` 只收「When/Category」两列；R847 的 472px 块（标题 8em、键位折行、wbr 放开）原样保留。
+- 真窗回读：800 档五列 610px；720 档五列 530px（内容 554，正好容下）；700/680/660/640 档两列收起后表 510/490/470/450px，`scrollWidth == clientWidth`；620–280 档沿用 R847/R947/R948/R949 形态，均无横溢。
+- 新增 `tests/unit/keybindingsMidWidthR956.test.ts`（1 测）；键位表相关 6 册 8 测全绿；`tsc --noEmit` 0。
+
 ## [R955] 英文存储端口框同址读写下拉越出窄弹窗
 - 真窗（`.tmpbuild/modal-harness-en.html?which=memports`，320/280）：读口行末尾的 `Same-address write: reads the old value` 下拉实宽 299px，280 档 dialog 右缘 273、下拉右缘 319，整段伸出弹窗外并撑出页面横向滚动；320 档也越出 dialog 6px。
 - 根因：读口 hazard `<label>` 与 `<select>` 都按最长英文选项的 min-content 撑宽，行 flex-wrap 只把整颗标签换行，标签本身仍 299px。
