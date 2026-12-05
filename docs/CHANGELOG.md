@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R985] 状态机空表滚动区不可聚焦
+
+- axe `fsm` 320×360 / 280×360 均报 `scrollable-region-focusable`：转移列表滚动区 `overflowY:auto`，空表时区内只有表头与“还没有转移…”两句纯文本，没有任何可聚焦后代，键盘用户无法进入该区滚动。
+- 真窗：320 档滚动区 `scrollHeight 95 / clientHeight 43`，内容确实溢出但 Tab 无法落点。
+- 修法：滚动区加 `role="region"`、`aria-label="转移列表"`，空表时 `tabIndex=0`；有行时仍由行内输入/删除钮承担焦点，不额外加 Tab 停点。
+- 真窗回读：聚焦滚动区后按 `End`，`scrollTop` 0→52，键盘可滚；有行时不改变原 Tab 序。
+- axe：fsm 320/280/800 均 **0 违规**（原 `scrollable-region-focusable` 消失）。
+- 新增 `tests/unit/fsmScrollRegionFocusR985.test.ts`（2 测）；fsm 相关 13 册 22 测全绿；`tsc --noEmit` 0。
+
 ## [R984] 寄存器弹窗窄档页脚吃光内容区，首屏 0 行端口
 
 - 真窗（`modal-harness-en.html?which=dff`）：320×360 页脚单行 flex 下说明被压成 **77.2×214.5px** 竖条，页脚高 **231.5px**，端口内容区高 **0**，首屏看不到 Clock/Enable；280×360 说明仅 **37.2px 宽、363px 高**，页脚高 **380px**，越过面板底 331.2 约 **192px**。

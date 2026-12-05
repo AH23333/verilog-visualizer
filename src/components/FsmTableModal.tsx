@@ -194,7 +194,8 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
           </button>
         </div>
 
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <div role="region" aria-label={t('转移列表')} tabIndex={rows.length ? undefined : 0}
+          style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           <div style={{ display: 'flex', gap: 6, padding: '4px 12px', fontSize: 'var(--fs-xs, 11px)',
             color: 'var(--text-muted, #888)', borderBottom: '1px solid var(--border-subtle, #eee)' }}>
             <span style={{ width: 76 }}>{t('源状态')}</span><span style={{ width: 116 }}>{t('输入条件(0/1/x)')}</span>
