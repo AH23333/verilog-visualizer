@@ -27,15 +27,16 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
     border: '1px solid var(--border-subtle)',
   });
   return (
-    // R968：320×360 短视口下内容高 384，原居中盒上下各溢 12px；给面板挂视口帽，
-    // 超出部分在对话框内滚，标题与取消/应用始终可达。
+    // R968：320×360 短视口给面板挂视口帽；R978 帽内拆「内容滚动区＋固定页脚」，
+    // 取消/应用不再被内容顶出首屏。
     <div data-bus-width-dialog onMouseDown={(e) => e.stopPropagation()}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 2200,
         display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('{mode}位宽方案', { mode: t(mode) })}
         style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxSizing: 'border-box',
-        padding: 18, minWidth: 'min(340px, calc(100vw - 16px))', maxWidth: 'calc(100vw - 16px)', boxShadow: '0 12px 32px var(--vscode-widget-shadow, rgba(0,0,0,.32))',
-        maxHeight: 'calc(100vh - 16px)', overflowY: 'auto' }}>
+        minWidth: 'min(340px, calc(100vw - 16px))', maxWidth: 'calc(100vw - 16px)', boxShadow: '0 12px 32px var(--vscode-widget-shadow, rgba(0,0,0,.32))',
+        maxHeight: 'calc(100vh - 16px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0, padding: 18 }}>
         <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>
           {t('{mode}位宽方案', { mode: t(mode) })}
         </div>
@@ -62,8 +63,10 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
           {t('结果：{n} 组 × {gw} 位 = {total} 位', { n, gw: groupWidth, total: n * groupWidth })}
           <span style={{ opacity: .8 }}>{t('（端口 {ports}）', { ports: mode === t('分线器') ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out` })}</span>
         </div>
+        </div>
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flex: 'none',
+          padding: '12px 18px', borderTop: '1px solid var(--border-subtle)', background: 'var(--surface)' }}>
           <button type="button" onClick={onClose} data-vv-cancel style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',
             background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border-subtle)', borderRadius: 4 }}>{t('取消')}</button>
           <button type="button" onClick={onApply} data-vv-ok style={{ padding: '6px 14px', fontSize: 'var(--fs-sm)', cursor: 'pointer',

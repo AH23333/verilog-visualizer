@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R978] 位宽方案短视口取消/应用只露 8px，要内滚才按得到
+
+- 真窗 `modal-harness-en.html?which=buswidth&err=1`：320×360 与 280×360 面板 y8–352；取消/应用在 y344–374，被面板底缘裁掉 22px，首屏只露按钮顶部；整框 `overflowY:auto`，要滚 40px 才能完整按到。
+- 根因：R968 把高度帽加在整框上，标题、选项与页脚同住一个滚动盒；页脚正常排在最底部，短视口自然先被裁。
+- 修法：`BusWidthDialog.tsx` 面板改纵向 flex＋`overflow:hidden`；标题/选项/结果进 `overflowY:auto` 的内容区（`flex:1/minHeight:0`）；取消/应用移到滚动区外，独立页脚带顶线与底色，`flex:none` 常驻。
+- 真窗回读：320/280 面板仍 y8、高 344、底 352；内容区 290px 内滚（`scrollHeight 354`），取消/应用完整落在 **y310–340**，首屏可点；桌面布局不增高。
+- 更新 `tests/unit/busWidthShortViewportR968.test.ts` 形钉，新增 `tests/unit/busWidthFooterR978.test.ts`（2 测）；位宽相关 2 册 4 测全绿；`tsc --noEmit` 0。
+
 ## [R977] 通知动作钮长文案撑破 toast
 
 - 真窗 `app.html`（fake host）种入带动作钮的 sticky 错误 toast（长英文 action label）：320×360 toast 宽 288，动作钮 `x39 w386.9`、右缘 426，横向越出 toast 138px；280×360 钮右缘 426、越出视口 146px；800×720 钮 386.9 也把 toast `scrollWidth` 撑到 418。根/单颗的 `max-width` 只管了 toast 本身，没管钮。
