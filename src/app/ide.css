@@ -647,13 +647,22 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 .ide-shell .dv-content-container { min-width: 0; }
 
 /* ── 欢迎页（Home 在 dockview 欢迎格里滚）＋ 源码只读格 ──────────────────────────────── */
-.vv-welcome { height: 100%; overflow: auto; background: var(--ide-editor); color: var(--ide-editor-fg); }
+.vv-welcome { height: 100%; overflow: auto; background: var(--ide-editor); color: var(--ide-editor-fg); container-type: inline-size; container-name: vv-welcome; }
 /* R624（定罪换代字据＝.tmpbuild/r624-disc.out.log）：本颗与 dv-content-container 那颗同为**防波层**
    ——二分幕曾指它＝真凶（事后注它翻 240/238），判别幕证伪：载入态已有同款规则・卡死态原样・
    ⛔ 改规则只补发一拍 resize 即归位＝真凶在 dockview 渲染步吃旧容器宽（修码＝IdeShell 钳拍补拍）。
    min-width:0 的留义＝welcome 内容宽（min-content 308）永不⛔ 经 flex auto 顶进分栏；
    溢出归 `.vv-welcome{overflow:auto}` 自滚；⛔ 动 grid 列宽（U7/U7b 三段让位算式照旧）。 */
 .vv-welcome .home { min-width: 0; width: 100%; max-width: 1080px; padding: 28px 36px 48px; container-type: inline-size; container-name: vv-home; }
+/* R894：AI 坞开着时 280/320 档编辑区只剩 100/102px，首页左右各 36px 垫把内容压到 28/30px，
+   `Verilog` 单字最小宽 105 直接顶穿（真窗 `scrollWidth 141 / clientWidth 102`）。
+   欢迎壳自身当容器问真宽：≤260px 把侧垫收到 12px，内容回到 76/78，长词不再横向溢出。 */
+@container vv-welcome (max-width: 260px) {
+  .vv-welcome .home { padding-left: 12px; padding-right: 12px; }
+}
+@container vv-welcome (max-width: 140px) {
+  .vv-welcome .welcome-head h1 { font-size: 16px; overflow-wrap: anywhere; }
+}
 .vv-welcome .welcome-head { text-align: left; }
 .vv-welcome h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: 0.3px; color: var(--ide-editor-fg); }
 .vv-welcome .sub { color: var(--ide-editor-muted); margin-bottom: 28px; }

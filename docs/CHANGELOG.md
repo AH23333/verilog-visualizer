@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R894] AI 坞开着时 280/320 档首页只剩 30px 内容宽并横向溢出
+- 真窗（`app.html` 280/320/360/400/460，点「AI 助手」开坞）：280 档首页壳只剩 `w100`、320 档 `w102`，左右各 36px 垫把正文压到 28/30px；`h1` 的 `Verilog` 单字最小宽 105 顶穿，首页 `scrollWidth 141`、`h1 scrollWidth 105/cw 28`，整页被拉成 1004/926px 高。
+- `src/app/ide.css`：`.vv-welcome` 加 `container-type: inline-size; container-name: vv-welcome`；壳宽 ≤260px 时首页左右垫 36→12px；≤140px 时 h1 26→16px 并允许长词断行。360 档以上 h1 仍是 26px，宽窗逐字不变。
+- 真窗回读：280/320 档首页 `scrollWidth=clientWidth=100/102`（原 141）、h1 内容宽 76/78（原 28/30）、高 41.6（原 1004.2/926.2 整页）；360 档 h1 仍 26px／`sw=cw=118`，460 档仍 26px 单行。
+- 新增 `tests/unit/homeNarrowAiR894.test.ts`（3 测）；定向 `homeRecentNameR879` 3＋`homeOrder` 8＋`homeCardSingleLineR667an` 1＋`homePlainTargetR741` 1，共 16 测、`tsc --noEmit` 0。
+
 ## [R893] 侧栏 460–520 档搜索框被三颗开关挤到只剩 34px 内容宽
 - 真窗（`app.html` 460/480/520 三档，点活动栏「搜索」）：侧栏宽 173/193/233，搜索输入框内容宽只剩 34/54/94；三颗 24px 开关加输入框同一行，输入框被压到几乎只能看一个字符。
 - `src/app/ide.css`：`.ide-search-box` 允许 `flex-wrap: wrap`，顶部输入框 `flex-basis: 120px`、开关组 `margin-left: auto` 换到下一行右对齐；`.ide-search-input` 基础伸缩改 `1 1 auto`，避免 include/exclude 的纵向 glob 列把 120px 当高度基准（首跑真窗曾把 glob 列撑到 244px、搜索面 335.6px）。
