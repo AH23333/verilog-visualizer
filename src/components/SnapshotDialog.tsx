@@ -49,7 +49,7 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
         <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600 }}>{t('上一版（写前快照）')}</h2>
         <p className="d" style={{ margin: '6px 0 10px' }}>
           {t('退回＝把那一版的正文原样写回这份文档。这一步自己也会留版，退错了还能再退回来。')}
-          <code style={{ marginLeft: 6 }}>{docName}</code>
+          <code style={{ marginLeft: 6, overflowWrap: 'anywhere' }}>{docName}</code>
         </p>
 
         {err && <p className="d" data-snap-error role="alert" style={{ color: 'var(--danger)', overflowWrap: 'anywhere' }}>{t('没能问出版本清单：{msg}', { msg: err })}</p>}

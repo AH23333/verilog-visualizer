@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R913] 快照弹窗长档名横向溢出
+- 真窗（`index.html?src=<87 字符无断点文件名>`，点「上一版」）：说明段里的 `<code>{docName}</code>` 无断行规则，320 档单行宽 572，右缘 627 越过面板右缘 296；面板 `scrollWidth 602 / clientWidth 270`，280 档同样 602/230，档名整段溢出弹窗。
+- `src/components/SnapshotDialog.tsx`：档名 `code` 补 `overflowWrap:'anywhere'`，其余样式不动。
+- 真窗回读：320 面板 `scrollWidth 270 == clientWidth`，档名折成 52 高、右缘 270.7 收在面板内；280 面板 230==230，档名折成 71 高、右缘 227.8；800 档宽裕仍单行 572.1 不变。
+- 新增 `tests/unit/snapshotLongNameR913.test.ts`（1 测）；快照 9 册 12 测全绿；`tsc --noEmit` 0。
+
 ## [R912] 快照版次行窄档裁掉时间与操作钮
 - 真窗（`index.html?src=top.v`，假宿主 `.vv/snapshots/index.jsonl` 种 5 版，点「上一版」）：320 档版次行内宽 222、内容 306，时间戳右缘 297 越过行右缘 271；「退回这一版」被挤成 12.1×90（竖排一字一行），整行横向滚才够得着。280 档行内 182、内容 306，同样出屏。
 - `src/components/SnapshotDialog.tsx`：版次行由 nowrap 改 `flexWrap:'wrap'`＋`rowGap:4`；版次号 `flex:'none'`；时间列去掉 `minWidth:170`，改 `minWidth:0, flex:'0.45 1 100px', overflowWrap:'anywhere'`；字节列改 `minWidth:0, flex:'0.55 1 100px'`；操作钮加 `flex:'none', whiteSpace:'nowrap'`，保 24 高。
