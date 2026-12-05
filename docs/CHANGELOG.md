@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R982] 存储器弹窗窄档页脚说明被挤成 87px 竖条
+
+- 真窗（`modal-harness-en.html?which=memports`）：320×360 页脚说明仅 **86.7px 宽、165px 高**，`Apply (rebuild cell)` 折两行高 **33px**；280×360 页脚底 **361.8**，越过对话框底 331.2 与视口 360，按钮一半在面板外。
+- 根因：页脚单行 flex，说明 `flex:1` 可与两颗不缩的按钮争宽；窄档按钮吃掉几乎全部宽度，说明被压成竖条，页脚反被撑高。
+- 修法：页脚 `flexWrap:'wrap'`＋`rowGap:8`；说明 `flex:'1 1 180px', minWidth:0`；取消/应用移入右对齐按钮组（`marginLeft:'auto', flex:'none'`），按钮 `whiteSpace:'nowrap'`。窄档说明整行、按钮组换到下一行；800 档仍单行不增高。
+- 真窗回读：320/280 页脚落在对话框内（按钮 y298.2–322.2、底 322.2），说明整行可读、Apply 单行 24px；280 不再越出视口；800 布局与修复前一致。
+- axe：memports 320/280/800 均 **0 违规**；fsm 仍只剩既有 `scrollable-region-focusable`（未在本批范围）。
+- 新增 `tests/unit/memPortsFooterR982.test.ts`（2 测）；memports 相关 7 册 9 测全绿；`tsc --noEmit` 0。
+
 ## [R981] 存储器/状态机弹窗强调文字 3.87、应用钮白字 4.46
 
 - axe（`modal-harness-en.html?which=memports|fsm`，320×360）：`+ 加读口/加写口`、`当前状态`、`+ 添加转移` 用 `--accent #6366f1` 压 `#1a1a21` 仅 **3.87:1**；两颗“应用（重建器件）”白字压 accent 仅 **4.46:1**，11px 正文低于 AA 4.5。
