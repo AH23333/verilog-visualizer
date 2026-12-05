@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R870] 审批卡长标题在 320 档把整页撑到 3788px
+- 真窗（独立挂载 `AgentApprovalInbox`，`presentApprovalCard` 塞一条 300+ 字符无空格命令标题）：320 档卡片 `x8 w304`，标题 span 却 `w3742.4`、文档 `scrollWidth 3788`，审批卡横向拖出 3 屏多；320/280/1120 档同样按标题原宽外溢。
+- 根因：`headingStyle` 是 flex，标题 span 没给 `minWidth:0`，长无空格串按 min-content 顶着不收；`detail` 早已 `overflowWrap:anywhere`，唯独标题漏了。
+- `src/app/AgentApprovalInbox.tsx`：标题 span 补 `flex:'1 1 auto'; minWidth:0; overflowWrap:'anywhere'`。
+- 真窗回读：320 档标题 `w252`、文档 `320`、卡片 `sw=cw=304`；280 档 `w212/文档280`；1120 档 `w628/文档1120`；长短标题六档 `overflow=0`，普通标题高度不变，console error 0。
+- 新增 `tests/unit/approvalTitleWrapR870.test.ts`（2 测）；定向 11 册 60 测、`tsc --noEmit` 0。
+
 ## [R869] 矮窗多颗长通知把栈顶顶出视口
 - 真窗（独立画布页＋真 `notice.ts`）连发 10 颗长通知：320×360 栈 `y−88 h414 b326`，前两颗整个在屏外，鼠标滚轮/键盘都够不到；320×720 同 10 颗 `y272 h414` 恰好不出事。
 - `src/app/notice.ts`：通知栈补 `max-height:calc(100vh − 42px)`（顶部留 8px、底部 34px）＋ `overflow-y:auto`；新结点进来 `scrollTop=scrollHeight` 贴底，最新一颗始终可见。栈仍 `pointer-events:none`（空隙可点穿画布），滚轮在 document 捕获段由栈代转，未超高时放行页面滚动。

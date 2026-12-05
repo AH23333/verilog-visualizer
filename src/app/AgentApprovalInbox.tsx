@@ -153,7 +153,7 @@ function InlineApprovalCard({ record }: { record: InlineApprovalRecord }) {
     >
       <div id={titleId} style={headingStyle}>
         <TriangleAlert size={16} aria-hidden="true" style={{ flex: 'none', marginTop: 1, color: failed ? 'var(--danger)' : 'var(--warning)' }} />
-        <span>{failed ? t('⚠ 审批结果发送失败') : record.opts.title.replace(/^⚠\s*/u, '')}</span>
+        <span style={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }}>{failed ? t('⚠ 审批结果发送失败') : record.opts.title.replace(/^⚠\s*/u, '')}</span>
       </div>
       {failed ? (
         <div data-vv-approval-error role="alert" style={detailStyle}>
