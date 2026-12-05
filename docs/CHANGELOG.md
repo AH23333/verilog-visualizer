@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R884] 32 位 I/O 方阵在 180px 面板里横穿
+- 真窗（独立挂载 `IOPanel`，32 位输入总线）：行 `scrollWidth 540 / clientWidth 165`，方阵横向冲出 375px；每颗位格被 flex 收缩到 `8.4px` 宽，`0/1` 字形压扁，面板正文出现横向滚动。
+- 根因：多位方阵是行内裸按钮，未包可换行容器；按钮默认 `flex-shrink:1`，超宽时先被压扁、再溢出。
+- `src/components/IOPanel.tsx`：方阵改独立 `data-io-bits` 条，`flex-wrap:wrap`；位数 >12 时整条 `flex:1 1 100%` 占下一行；每颗位格 `flex:none` 保持 15×15。
+- 真窗回读：420/280 档行 `sw=165=cw`、末位 `w15 h15`、右缘 165 全回面板内；8 位/时钟行宽度不变；`pageerror=0`。
+- 新增 `tests/unit/ioBusWrapR884.test.ts`（3 测）；定向 5 册 10 测、`tsc --noEmit` 0。
+
 ## [R883] 通知 toast 在 280 档左溢且长串撑破
 - 真窗（应用页挂一颗 120 字符、含 76 字符无分隔符工具输出的 toast）：280 档栈 `x−156`、`w420`、右缘 264，整颗左出屏 156px；320 档同样 `x−116`；1120 档栈 `sw541/420`，无空格串横向撑出 121px。
 - 根因：栈没有视口宽上限，单颗只写死 `max-width:420px`；`white-space:pre-line` 下没有 `overflow-wrap`，长无空格串按 min-content 取宽。

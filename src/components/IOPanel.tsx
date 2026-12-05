@@ -60,29 +60,41 @@ export default function IOPanel({ host, open, onClose, inputsTitle = 'Inputs', o
     // 约定：位序**左＝高位**（与 `String(vec)` 的书写序一致）；`bitIndex` 也从左数（0 = 最高位），
     // 这样"点第 k 个格子"与"翻转第 k 位"是同一件事，宿主那边不用再做一次取反。
     const bitCells = interactive && (it.bits ?? 1) > 1
-      ? String(it.value).split('').map((b, k) => {
-        const bitIndex = k;
-        return (
-          <button
-            type="button"
-            key={k}
-            data-io-bit={`${it.id}:${bitIndex}`}
-            onClick={(e) => { e.stopPropagation(); (host.toggleInputBit || host.toggleInput)(it.id, bitIndex); }}
-            aria-label={t('翻转第 {index} 位', { index: bitIndex })}
-            aria-pressed={b === '1'}
-            title={t('翻转第 {index} 位', { index: bitIndex })}
-            style={{
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      // R884：多位方阵原先是行内裸按钮——32 位在 180px 面板里按 flex 默认收缩成 8.4px
+      // 并横向冲出 375px（真窗 row sw540/cw165），0/1 字形被压扁、面板底部出横向滚动条。
+      // 方阵改独立可换行条：位数多时整条占下一行，每颗 flex:none 保 15×15。
+      ? (
+        <span data-io-bits="" style={{
+          display: 'flex', flexWrap: 'wrap', gap: 2, minWidth: 0,
+          flex: (it.bits ?? 1) > 12 ? '1 1 100%' : '0 1 auto',
+          justifyContent: 'flex-end',
+        }}>
+          {String(it.value).split('').map((b, k) => {
+            const bitIndex = k;
+            return (
+              <button
+                type="button"
+                key={k}
+                data-io-bit={`${it.id}:${bitIndex}`}
+                onClick={(e) => { e.stopPropagation(); (host.toggleInputBit || host.toggleInput)(it.id, bitIndex); }}
+                aria-label={t('翻转第 {index} 位', { index: bitIndex })}
+                aria-pressed={b === '1'}
+                title={t('翻转第 {index} 位', { index: bitIndex })}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
               position: 'relative',
-              width: 15, height: 15, marginLeft: 2, padding: 0, borderRadius: 2, cursor: 'pointer',
-              fontSize: '0.625rem', fontWeight: 700, lineHeight: 1,
-              background: b === '1' ? 'var(--accent)' : 'var(--surface)',
-              color: b === '1' ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)',
-              border: '1px solid var(--border)',
-            }}
-          >{b === '1' ? '1' : '0'}</button>
-        );
-      })
+              width: 15, height: 15,
+              flex: 'none', marginLeft: 0, padding: 0, borderRadius: 2, cursor: 'pointer',
+                  fontSize: '0.625rem', fontWeight: 700, lineHeight: 1,
+                  background: b === '1' ? 'var(--accent)' : 'var(--surface)',
+                  color: b === '1' ? 'var(--vscode-button-foreground, #fff)' : 'var(--text-muted)',
+                  border: '1px solid var(--border)',
+                }}
+              >{b === '1' ? '1' : '0'}</button>
+            );
+          })}
+        </span>
+      )
       : null;
     return (
     <div
