@@ -270,14 +270,14 @@ export default function CommandPalette(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deps 吃 open＋visibleKey（＝"清单换了没"的真源）；带上 active 会把 ↓ 选中的那颗当场拽回首行
   }, [props.open, visibleKey]);
   // R667d（c26）：PageUp/PageDown 整屏翻页（VS Code 快开同款）。cmdk 只认 ↑↓/Home/End；
-  //  翻页落点住 quickOpen.pagedIndex（首尾夹紧⛔ 绕回）；行数＝清单可视高÷首行实高（⛔ 写死 22px 与 CSS 各说各话）。
+  //  翻页落点住 quickOpen.pagedIndex（首尾夹紧⛔ 绕回）；行数＝清单可视高÷首行实高（⛔ 写死 24px 与 CSS 各说各话）。
   const onInputKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key !== 'PageDown' && e.key !== 'PageUp') return;
     if (selectableIds.length === 0) return;
     e.preventDefault();
     const list = e.currentTarget.closest('.vv-palette')?.querySelector('[cmdk-list]');
     const rowEl = list?.querySelector('[cmdk-item]');
-    const rowH = rowEl ? rowEl.getBoundingClientRect().height : 22;
+    const rowH = rowEl ? rowEl.getBoundingClientRect().height : 24;
     const rows = Math.max(1, Math.floor((list?.clientHeight ?? 340) / Math.max(1, rowH)));
     const cur = active ? selectableIds.indexOf(active) : -1;
     const next = pagedIndex(cur, selectableIds.length, rows, e.key === 'PageDown' ? 1 : -1);

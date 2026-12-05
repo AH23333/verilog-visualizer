@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R965] 命令面板每行只有 22px 高
+- 真窗 `app.html` 英文，`Ctrl+Shift+P` 打开命令面板：320/280 档 106 条命令行实高均为 22px（宽 286/250），相邻行无间距，低于 24px 命中目标；键盘/鼠标整行落锤都在 22px 内。
+- 根因：`ide.css` 的 `.vv-palette [cmdk-item]` 写死 `height: 22px`；`CommandPalette.tsx` 的 PageUp/PageDown 行高兜底也写 22，CSS 与脚本同一颗孤数。
+- 修法：行高改为 `min-height: 24px`（空态行仍可由 12px 内距撑高），PageUp/PageDown 兜底同步 24px；行数仍按首行实高现算，⛔ 写死可见行数。
+- 真窗回读：800/320/280 档全部命令行 24px，清单高 340px、面板 406.7px（y86–493），`documentElement.scrollWidth == innerWidth`；PageDown 仍按 24px 实高翻页。
+- 新增 `tests/unit/paletteRowTargetR965.test.ts`（2 测）；命令面板相关 4 册 12 测全绿；`tsc --noEmit` 0。
+
 ## [R964] 窄坞 API 配置区把 composer 顶到「打开空白画布」钮下
 - 真窗 `app.html` 英文，打开 `top.v` 后再开右栏 AI 面板：320/280 档状态行高 333px（API configuration 展开＋演示警示在 170px 宽里换行），thread 只剩 213px，152px 的 composer 溢到 y686；「打开空白画布」从 y667 开始，压住控制行下半截 19px，`Manage models` 底部命中落到入口钮。
 - 根因：R594 的 `--ai-status-cap` 只在 `dockH<=300` 的 compact 档生效；`dockH=627` 时状态行按内容自然增高，窄宽下长英文句把固定链撑破，thread 父盒小于 composer 固有高，composer 溢出到后方 aux 钮下面。

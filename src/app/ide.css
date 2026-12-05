@@ -903,7 +903,7 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   color: var(--ide-chrome-muted); user-select: none;
 }
 .vv-palette [cmdk-item] {
-  display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 22px; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 24px; cursor: pointer;
   font-size: 13px; color: inherit; user-select: none;
 }
 .vv-palette [cmdk-item][data-selected=true] { background: var(--ide-list-hover); }
