@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R873] 设置页配置读取失败的长路径在 280 档横向出滚
+- 真窗（画布页切设置，`sourceError` 塞一条 EACCES 长路径）：280 档设置内容盒 `w188`、`scrollWidth 258`，横向多出 70px；错误段自身 `248/168`（多 80），出处行也被撑到 258。320 档错误段 `248/208` 仍多 40。面板 `overflow:auto` 让整页可横拖，右段文案要拖着看。
+- 根因：配置错误段与「出处」行都没有 `overflowWrap`，Windows 路径按 min-content 撑宽；同页描述行早有 `anywhere`。
+- `src/canvas/SettingsPanel.tsx`：出处行补 `overflowWrap:'anywhere'`；配置读取失败段同样补，仍保留 `role="alert"`。
+- 真窗回读：280/320/1120 档内容 `scrollWidth=clientWidth`（188/228/564），`wide=0`；无错误时 280 档同样 `188=188`；console error 0。
+- 新增 `tests/unit/settingsErrorWrapR873.test.ts`（2 测），同步 `settingsNarrowR844` 的 `overflowWrap` 计数 3→5；定向 9 册 15 测、`tsc --noEmit` 0。
+
 ## [R872] 检查点读取失败的长错误串在 320 档横向撑破
 - 真窗（`checkpoint-harness` 注入 `disk I/O error` 长路径、0 行）：320 档面板 `w320`、`scrollWidth 349`，错误段一段无空格路径横溢 29px；280 档同样按错误原宽出框。
 - 根因：`data-vv-cp-error` 的 `<p>` 没有 `overflowWrap`，长路径按 min-content 撑破卡片；`note` 早有 `anywhere`，错误段漏了。

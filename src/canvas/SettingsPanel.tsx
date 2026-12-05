@@ -559,8 +559,8 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         {cfg && focus !== 'keybindings' && (
           <>
             <div style={{ padding: '6px 10px' }}>
-              <div>{t('出处')}：{t(SOURCE[cfg.sourceKind ?? 'defaults'] ?? String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
-              {cfg.sourceError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)' }}>{t('配置文件读取失败：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
+              <div style={{ overflowWrap: 'anywhere' }}>{t('出处')}：{t(SOURCE[cfg.sourceKind ?? 'defaults'] ?? String(cfg.sourceKind))}{cfg.sourcePath ? ` · ${cfg.sourcePath}` : ''}</div>
+              {cfg.sourceError ? <div role="alert" style={{ color: 'var(--vscode-errorForeground, #f88)', overflowWrap: 'anywhere' }}>{t('配置文件读取失败：{msg}', { msg: String(cfg.sourceError) })}</div> : null}
             </div>
             {/* R466（用户验收⑥）：折叠表那组行的「当前值」区——聚焦窗口/编辑器两族时整段让位
                 （那两族的行面住独立节，折叠表里没有它们的行——空壳标题⛔ 摆着冒充）。 */}
