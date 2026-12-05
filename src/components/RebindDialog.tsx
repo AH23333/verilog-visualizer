@@ -39,7 +39,7 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
         backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000,
       }}>
-      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('绑定子电路实例')} onClick={(e) => e.stopPropagation()}
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('绑定子电路实例')} onClick={(e) => e.stopPropagation()} data-rebind-panel=""
         style={{
           background: 'var(--bg-elevated)', border: '1px solid var(--border)',
           borderRadius: 'var(--radius-xl)', padding: '24px 28px', boxSizing: 'border-box',
@@ -47,18 +47,18 @@ export function RebindDialog({ cur, parts, onPick, onClose }: Props) {
           display: 'flex', flexDirection: 'column', boxShadow: 'var(--shadow-lg)',
         }}>
         {/* Header —— 与编译模式 BindingDialog 同结构 */}
-        <div style={{ marginBottom: 16, flexShrink: 0 }}>
+        <div data-rebind-head="" style={{ marginBottom: 16, flexShrink: 0 }}>
           <h2 style={{ margin: 0, fontSize: 'var(--fs-xl)', fontWeight: 600, color: 'var(--text)' }}>
             {t('绑定子电路实例')}
           </h2>
-          <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-md)', color: 'var(--text-secondary)' }}>
+          <p data-rebind-intro="" style={{ margin: '6px 0 0', fontSize: 'var(--fs-md)', color: 'var(--text-secondary)' }}>
             {parts.length > 0
               ? t('发现 {count} 个部件文件。点选一行即把实例换绑过去（重建并按端口接回连线）。', { count: parts.length })
               : t('还没有部件文件：先「保存为部件」建一个。')}
           </p>
         </div>
 
-        <div style={{ flex: 1, overflow: 'auto', marginBottom: 16, minHeight: 100 }}>
+        <div data-rebind-list="" style={{ flex: 1, overflow: 'auto', marginBottom: 16, minHeight: 100 }}>
           <div style={{
             fontSize: 'var(--fs-md)', fontWeight: 600, color: 'var(--warning)',
             marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.5px',

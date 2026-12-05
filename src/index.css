@@ -886,6 +886,12 @@ textarea:focus-visible,
      只露 Clock 一行，Enable 只看到 8px。短窗收掉非错说明并收紧页脚留白。 */
   [data-dffports-foot] { padding: 6px 10px !important; row-gap: 4px !important; }
   [data-dffports-hint] { display: none !important; }
+  /* R1005：绑定子电路弹窗 280/320×360 说明段占 4 行，清单只剩 100px；
+     3 个部件文件只露第一行。短窗收掉说明并收紧内边距，清单回到 182px。 */
+  [data-rebind-panel] { padding: 12px 16px !important; }
+  [data-rebind-head] { margin-bottom: 8px !important; }
+  [data-rebind-intro] { display: none !important; }
+  [data-rebind-list] { margin-bottom: 8px !important; }
 }
 /* R1003：≤480 宽时 rd0 行折成五行，删除钮被排到行底（280 档 y324，清单底 293），
    首屏够不到；删除钮钉到行右上，时钟下拉限宽让出右上角，行内不再给删除钮留第五行。 */
