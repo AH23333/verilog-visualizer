@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R944] 问题行复制钮只有 20.2px 宽
+- 真窗（`app.html`，英文界面 280，双击 `top.v` 打开画布并点状态栏问题计数开底面板）：问题行 hover 出现的复制钮 `[data-workbench-problem-copy]` 实测 20.2×24，宽度低于 24×24 目标；全页交互元素扫描中它是 280 档唯一低于 24px 的目标。
+- `src/app/ide.css`：`.vv-bp-row-copy` 补 `justify-content:center; min-width:24px; min-height:24px; box-sizing:border-box`，图标居中、命中区撑满 24×24。
+- 真窗回读：800/320/280 复制钮均为 24×24；280 行宽 210、`scrollWidth==clientWidth`，消息换行到 48px 高，无横向溢出；800/320 行仍 34px 高。
+- 新增 `tests/unit/problemCopyTargetR944.test.ts`（1 测）；问题面板相关 6 册 18 测全绿；`tsc --noEmit` 0。
+
 ## [R943] 280 档工作台壳里画布「Recompile」钮裁字
 - 真窗（`app.html`，英文界面 280，双击树里 `top.v` 进画布）：画布左侧让出 48px 活动栏后工具条只剩 `x56 w91/cw89`，首颗「Recompile」钮实宽 94.3px、右缘 161.3，越过工具条右缘 147 共 14.3px；截图上只剩「Recompil」，虽 `title` 有全名但视觉缺字。
 - 根因：固定 48px 活动栏使嵌入式画布比独立画布少 12px 可用宽；同一颗按钮在独立画布 280 档（工具条 103px）只被裁掉 2.3px 边框、文字完整。
