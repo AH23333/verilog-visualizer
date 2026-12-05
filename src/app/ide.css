@@ -1408,6 +1408,11 @@ tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px
   .ide-kb-table .ide-kb-col-title { min-width: 7em; }
   .ide-kb-col-act { width: 48px; }
 }
+/* R948：覆盖行同时有锁/改绑/恢复两颗动作，320/280 档操作列被最小内容撑到 68px，
+   表宽 299/262 再次越出表体；允许操作列在窄容器里折行，最小内容回到单颗 24px。 */
+@container ide-kb (max-width: 360px) {
+  .ide-kb-col-act { white-space: normal; }
+}
 
 /* ── B32：预览 tab 斜体（VS Code preview editor 同款——转正摘 class 回正） ── */
 .vv-tab-preview .dv-default-tab { font-style: italic; }
