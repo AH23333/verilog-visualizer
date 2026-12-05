@@ -157,10 +157,12 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
       )}
 
       {rows.length > 0 && (
-        // R610：帽走 `var(--ai-inbox-rows-max, 440)`（正本 aiPanelFit.ts・高窗＝440 同值＝改前一字
+        // R610：帽走 `var(--ai-inbox-rows-max, 440px)`（正本 aiPanelFit.ts・高窗＝440 同值＝改前一字
         // 不动；compact 矮坞＝dockH−117・地板 90）——真窗 r610-f：440 固定帽在坞 207 档让格子上半
         // 350px 常驻 `.ide-ai-dock{overflow:hidden}` 裁区＝册子钮与「收起」头不可达（R605 同形）。
-        <div ref={rowsRef} data-vv-cp-rows="" role="list" aria-label={t('检查点回滚')} style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: rowsMax === null ? 'var(--ai-inbox-rows-max, 440)' : `${rowsMax}px`, overflow: 'auto' }}>
+        // R865：兜底补 `px`——旧形 `440` 无单位，CSS 长度不合法，独立挂载/变量缺席时整条
+        // `max-height` 失效（harness 20 行实测名册 2417px 无内滚）。
+        <div ref={rowsRef} data-vv-cp-rows="" role="list" aria-label={t('检查点回滚')} style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: rowsMax === null ? 'var(--ai-inbox-rows-max, 440px)' : `${rowsMax}px`, overflow: 'auto' }}>
           {rows.map((c) => {
             const canSession = c.userOrdinal >= 1 && (c.sidecarUp === false ? true : c.sessionAlive);
             const canCode = c.codeAvailable;

@@ -49,11 +49,11 @@ describe('R610 名册格竖向帽（fitAiPanelVertical.inboxRowsMaxHeight）', (
     expect(fitAiPanelVertical(-5).inboxRowsMaxHeight).toBe(null);
   });
 
-  it('CheckpointInbox 帽字面：量到＝现高 px，量不到＝var(--ai-inbox-rows-max, 440)（⛔ 裸 440 回退）', () => {
+  it('CheckpointInbox 帽字面：量到＝现高 px，量不到＝var(--ai-inbox-rows-max, 440px)（⛔ 裸 440 回退）', () => {
     const src = readFileSync(resolve(ROOT, 'src/app/CheckpointInbox.tsx'), 'utf8');
     // R667sn：帽后来升级为「量到坞高直接落 px（免二次解析），量不到才吃 var 兜底」；
     // 旧钉只认 var 一支，会把更精确的现高支判红。两支都钉。
-    expect(src).toContain("rowsMax === null ? 'var(--ai-inbox-rows-max, 440)' : `${rowsMax}px`");
+    expect(src).toContain("rowsMax === null ? 'var(--ai-inbox-rows-max, 440px)' : `${rowsMax}px`");
     expect(src).not.toMatch(/maxHeight:\s*440\s*[,}]/);
   });
 

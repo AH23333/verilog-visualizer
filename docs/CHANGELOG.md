@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R865] 检查点名册兜底帽补单位，独立挂载不再无帽
+- `src/app/CheckpointInbox.tsx`：名册盒 `maxHeight` 的兜底写成 `var(--ai-inbox-rows-max, 440)`——`440` 无单位，不是合法 CSS 长度；变量缺席时整条 `max-height` 失效（组件独立挂载 harness 20 行实测名册 `h2417`、`scrollHeight 2417`，完全没有内滚）。
+- 改成 `var(--ai-inbox-rows-max, 440px)`；真实 `AIPanel` 注入 `--ai-inbox-rows-max: 440px` 时数值一字不动。
+- 真窗回读（checkpoint harness，320×720）：20 行名册 `h440 ch440 sh2417`、「下面还有 17 个」提示在场；1 行名册自然高 `h120`，不强行撑帽。
+- 新增 `tests/unit/checkpointFallbackUnitR865.test.ts`（3 测，含无单位兜底守卫）；同步 `checkpointFitR667bl`、`checkpointFold`、`r610InboxRowsCap` 三册字面钉；定向 4 册 24 测、`tsc --noEmit` 0。
+
 ## [R864] 检查点回滚册在 320/280 档不再被坞底裁掉
 - `src/app/CheckpointInbox.tsx`：`CheckpointInbox` 已从对话 log 内移到 `data-aui-thread-root` 的并列子节点，日志盒保底 64px 后，册子从日志下方起排；`measureFit` 仍拿 `host.clientHeight`（整条坞高 663）算帽，没有扣册顶 y275.8。320×720、20 颗实测册高 646、底 921.8，超坞底 698 共 223.8px；后段行与「下面还有…」提示被 `.ide-ai-dock{overflow:hidden}` 裁死，名册内滚也救不回。
 - `src/app/checkpointFit.ts`：新增 `checkpointAvailableHeight(hostH, hostBottom, rootTop)`，把「宿主高」与「宿主底 − 册顶」取小；`CheckpointInbox` 改用该可用高喂 `fitCheckpointRows`，量不到仍回 `null` 走原 CSS 帽。
