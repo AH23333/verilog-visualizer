@@ -7,6 +7,12 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R900] DFF 端口框两条全局复选框 label 只有 19px 高
+- 真窗（`.tmpbuild/modal-harness.html?which=dff&err=1` 280/320/460/800）：八颗极性复选 label 有 `minHeight:24`（R795 在案），但「使能也管住同步复位」与「不要 D 端口（纯置位／复位锁存）」两条全局 label 只有 124×19 / 194×19；原生 input 13×13，label 是唯一点击面，高度低于 24px 地板。
+- `src/components/DffPortsModal.tsx`：两条全局 label 补 `minHeight:24`；文案、title、aria-disabled 逻辑不动。
+- 真窗回读：280/320/460/800 四档九条 label 高度全部 24px（输入仍是 13×13 原生盒，可点面为 24px label），弹框无横向溢出。
+- 新增 `tests/unit/dffGlobalCheck24R900.test.ts`（1 测），连同 R795/R777 三册 5 测全绿；定向 `tsc --noEmit` 0。
+
 ## [R899] 部件搜索 280 档关闭钮被抬头压成 16×24
 - 真窗（`.tmpbuild/part-search-harness.html` 280/320/360/460/800）：抬头输入行 `flex:1` 与关闭钮抢宽，关闭钮只有 `width:24`、无 `flex:none`，280 档被压到 16×24；320 档以上才勉强 24×24。
 - `src/components/PartSearchDialog.tsx`：关闭钮补 `flex:'none'`，24×24 不参与抬头收缩；输入行仍 `flex:1` 吃掉剩余宽。

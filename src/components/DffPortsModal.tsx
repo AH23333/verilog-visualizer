@@ -174,7 +174,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
           ))}
 
           <div data-dffports-row="enable_srst" style={{ ...rowStyle, opacity: bothEnSrst ? 1 : 0.5 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 24, cursor: 'pointer' }}
               title={t('勾选＝使能无效时连同步复位也拦住（dff.mjs:105，$_SDFFCE_ 那一族就是这一种）；不勾＝同步复位只看有效边沿')}>
               <input data-dffports-enable-srst="" type="checkbox" checked={enableSrSt} aria-disabled={!bothEnSrst || undefined}
                 onChange={(e) => { if (bothEnSrst) setEnableSrSt(e.target.checked); }} />
@@ -184,7 +184,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
           </div>
 
           <div data-dffports-row="no_data" style={rowStyle}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 24, cursor: 'pointer' }}
               title={t('去掉 D 端口：只剩置位／清零（$_SR_ 那一族），或不带时钟时当作纯延时线用')}>
               <input data-dffports-no-data="" type="checkbox" checked={noData}
                 onChange={(e) => setNoData(e.target.checked)} />
