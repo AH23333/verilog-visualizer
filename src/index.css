@@ -178,7 +178,11 @@ button {
   font-family: inherit;
   font-size: inherit;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  /* R1034：⛔ transition: all——它会把 width/height/padding 这类布局属性也做成 150ms 动画；
+     输入框随位宽改宽时就是一路 80→130→151.5→152 拖过去，持续触发重排。只过渡外观属性。 */
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast),
+    opacity var(--transition-fast), outline-color var(--transition-fast);
   position: relative;
 }
 button:disabled {
@@ -266,7 +270,8 @@ button:focus-visible {
   cursor: pointer;
   color: var(--text-muted);
   border-radius: 0;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), opacity var(--transition-fast);
 }
 .activity-btn:hover {
   background: var(--surface-hover);
@@ -289,7 +294,10 @@ input, select, textarea {
   border: 1px solid var(--input-border);
   border-radius: var(--radius-sm);
   padding: 6px 10px;
-  transition: all var(--transition-fast);
+  /* R1034：同 button——宽度/内边距属于布局，不参与过渡；只保留颜色、描边与阴影。 */
+  transition: background-color var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast),
+    opacity var(--transition-fast), outline-color var(--transition-fast);
 }
 input:focus, select:focus, textarea:focus {
   outline: none;

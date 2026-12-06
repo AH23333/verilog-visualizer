@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1034] 全局 transition: all 把输入框宽度也做成动画，改位宽时整行持续重排
+
+- 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：勾 `Async reset` 后把位宽从 8 改到 16，异步复位值输入框宽度实测按 **80 → 130 → 151.5 → 152px** 在 160ms 内拖过去；`getComputedStyle(input).transitionProperty` 为 `all`、时长 `0.15s`。原因是 `src/index.css` 对 `button` 与 `input/select/textarea` 都写了 `transition: all`，把 `width/height/padding` 这类布局属性一起纳入过渡，改一次位宽就连续触发重排，视觉上就是拖影/闪烁感。
+- 修法：三处 `transition: all`（全局 `button`、`.activity-btn`、`input/select/textarea`）全部改为只过渡外观属性——`background-color / color / border-color / box-shadow / opacity / outline-color`。不碰任何组件逻辑、尺寸终值、焦点环或禁用态；布局属性立即落位。
+- 真窗回读：同一路径改位宽后宽度为 **80 → 152 → 152 → 152px**（30ms 已到位），不再有中间宽度；输入聚焦的 `box-shadow` 仍正常出现（`0 0 0 3px` 焦点光晕），说明外观过渡保留。
+- 新增 `tests/unit/globalTransitionPerfR1034.test.ts`（4 测：按钮、输入、活动栏、全文件无生效的 `transition: all`）；同时跑 `ariaDisabledVisualR716`、`globalButtonFloorR797`、`globalFieldFloorR798`、`reducedMotionR667ma`、`forcedColorsR667mf`、`dockTabFocusRingR667pf` 共 7 册 13 测全绿；`tsc --noEmit` 0；`vite build` 成功。
+- 真窗截图 `r1034-transition-after.png`；测量脚本为临时探针，不入库。
+
 ## [R1033] 位宽方案的结果行没有 live region，换组宽后读屏听不到新组数
 
 - 真窗（`modal-harness-en.html?which=buswidth&total=8&gw=2`，英文，800×720）：结果行 `Result: 4 groups × 2 bits = 8 bits (ports in0…in3 / out)` 是普通 `div`，`role / aria-live / aria-atomic` 全为 `null`。在真实应用里点「总线位宽」或「每组位宽」后这行会重算，但读屏只会念按钮名，不会念新的组数/端口分配。
