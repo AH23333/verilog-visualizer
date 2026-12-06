@@ -1572,6 +1572,7 @@ export const EN: Record<string, string> = {
   '全部恢复默认': 'Reset All Keybindings',
   '按下新键位，Esc 取消': 'Press the new keybinding, Esc to cancel',
   '与「{names}」冲突——换个键，或 Esc 取消。': 'Conflicts with "{names}" — press another key, or Esc to cancel.',
+  '这个键位没法用作快捷键': 'That key combination cannot be used as a shortcut',
   '改绑键位': 'Edit Keybinding',
   '改绑键位：{title}': 'Edit Keybinding: {title}',
   '恢复默认键位': 'Reset Keybinding',

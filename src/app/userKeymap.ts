@@ -56,10 +56,15 @@ function writeKeymap(map: UserKeymap): void {
 /** 测试面：缓存复位（⛔ 生产路径——测试直种 localStorage 后要走真解析那条路）。 */
 export function resetUserKeymapCacheForTest(): void { cache = null; }
 
-/** 设/改一颗覆盖。R1007：返回新表——原地改缓存对象会让 `overrides` 引用不变，
- *  KeybindingsView 的 rows useMemo 跳过重算：改绑写进档、屏上却还是旧键（单行恢复默认同病）。 */
-export function setKeybindingOverride(id: string, acc: string): void {
+/** 设/改一颗覆盖。R1007：换新表——原地改缓存对象会让 `overrides` 引用不变，
+ *  KeybindingsView 的 rows useMemo 跳过重算：改绑写进档、屏上却还是旧键（单行恢复默认同病）。
+ *  R1018：写路径也过 parseAccelerator 闸——读档闸只挡重载后的坏串；同会话捕获若产出
+ *  `Mod+Shift++`（`+` 当分隔符）会先落档、再在 rows 投影 formatAccelerator 处炸掉整页。
+ *  非法串回执 false 且不落档，调用方原地报错，⛔ 让坏串进缓存。 */
+export function setKeybindingOverride(id: string, acc: string): boolean {
+  try { parseAccelerator(acc, 'win32'); } catch { return false; }
   writeKeymap({ ...readUserKeymap(), [id]: acc });
+  return true;
 }
 
 /** 恢复一颗默认（摘覆盖）；原本没覆盖＝false（照实回执）。R1007：同样换新表（⛔ 原地 delete）。 */
@@ -78,7 +83,10 @@ export function clearAllKeybindingOverrides(): void {
 }
 
 /** 捕获事件 → 覆盖加速器串（'Mod+Shift+X' 形；Ctrl 与 Meta 都归 Mod〔平台折在解析侧——
- *  与声明串的 Mod 语义同一颗〕；纯修饰键/Esc＝null〔还没敲完/用户取消〕）。 */
+ *  与声明串的 Mod 语义同一颗〕；纯修饰键/Esc＝null〔还没敲完/用户取消〕）。
+ *  R1018：`+` 是加速器串的分隔符，直接拼出 `Mod+Shift++` 会让 parseAccelerator 见空末节；
+ *  捕获时编码成 `Plus`（解析还原成键 `+`）。空格 e.key 是单字符 ' '，直接拼也会生成空键，
+ *  编码成 `Space`。两者都是可上屏、可重载、可真正拦到的键。 */
 export function acceleratorFromEvent(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string | null {
   if (e.key === 'Escape') return null;
   if (e.key === 'Control' || e.key === 'Alt' || e.key === 'Shift' || e.key === 'Meta') return null;
@@ -86,7 +94,7 @@ export function acceleratorFromEvent(e: { key: string; ctrlKey: boolean; metaKey
   if (e.ctrlKey || e.metaKey) mods.push('Mod');
   if (e.altKey) mods.push('Alt');
   if (e.shiftKey) mods.push('Shift');
-  const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  const key = e.key === '+' ? 'Plus' : e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key;
   return [...mods, key].join('+');
 }
 

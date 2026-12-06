@@ -41,7 +41,10 @@ export function currentPlatform(): Platform {
 /** 加速器串按平台展开（'Mod+, ' 两侧空格容忍——手抄 VS Code 文档时的毛边不炸解析）。 */
 export function parseAccelerator(acc: string, platform: Platform): ParsedBinding {
   const parts = acc.split('+').map((p) => p.trim());
-  const key = parts[parts.length - 1] ?? '';
+  const rawKey = parts[parts.length - 1] ?? '';
+  // R1018：`+` 本身不能裸进加速器串（split 会切出空节），捕获侧编码成 `Plus`；
+  // 这里还原成 KeyboardEvent.key 的 '+'，让 matchesKeyEvent 与展示都走同一颗。
+  const key = rawKey.toLowerCase() === 'plus' ? '+' : rawKey;
   const mods = parts.slice(0, -1).map((m) => m.toLowerCase());
   const b: ParsedBinding = { ctrl: false, meta: false, alt: false, shift: false, key: key.toLowerCase() };
   for (const m of mods) {
@@ -71,8 +74,10 @@ export function effectiveAccelerators(spec: KeyBindingSpec, platform: Platform):
 
 /** 键事件是否命中一条解析后的绑定（四修饰键全等＋键归一小写全等；F 键与字母同路——e.key 'F7'/'b' 都归小写）。 */
 export function matchesKeyEvent(b: ParsedBinding, e: KeyEventLike): boolean {
+  // R1018：Space 在加速器里是长名（裸空格会被 join/trim 吃掉），事件侧 e.key 是 ' '；同一颗归一。
+  const eventKey = e.key === ' ' ? 'space' : e.key.toLowerCase();
   return e.ctrlKey === b.ctrl && e.metaKey === b.meta && e.altKey === b.alt
-    && e.shiftKey === b.shift && e.key.toLowerCase() === b.key;
+    && e.shiftKey === b.shift && eventKey === b.key;
 }
 
 /** 展示格式化（palette 右栏/菜单尾注用）：mac 走符号无 '+'（VS Code mac 口径 ⌃⌥⇧⌘），其余走 Ctrl+Shift+X。 */
@@ -95,6 +100,8 @@ const KEY_LABELS: Record<string, string> = {
   backspace: 'Backspace', delete: 'Delete', insert: 'Insert',
   home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown',
   arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→',
+  // R1018：内部键是 '+'，展示写 Plus——直接上 '+' 会得到 Ctrl++，键帽 split('+') 还多空节。
+  '+': 'Plus',
 };
 const displayKey = (k: string): string =>
   KEY_LABELS[k.toLowerCase()]
@@ -109,6 +116,7 @@ const ARIA_MODS: Record<string, string> = {
 };
 const ARIA_KEYS: Record<string, string> = {
   esc: 'Escape', escape: 'Escape', space: 'Space', enter: 'Enter', return: 'Enter', tab: 'Tab',
+  plus: 'Plus',
   backspace: 'Backspace', delete: 'Delete', del: 'Delete', insert: 'Insert',
   home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown',
   up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',

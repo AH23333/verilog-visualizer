@@ -81,7 +81,11 @@ export default function KeybindingsView(props: Partial<IDockviewPanelProps> = {}
         setCaptureErr(t('与「{names}」冲突——换个键，或 Esc 取消。', { names: conflicts.map(titleOf).join('、') }));
         return;
       }
-      setKeybindingOverride(captureFor, acc);
+      const stored = setKeybindingOverride(captureFor, acc);
+      if (!stored) {
+        setCaptureErr(t('这个键位没法用作快捷键'));
+        return;
+      }
       setCaptureFor(null);
       setCaptureErr(null);
       bump();

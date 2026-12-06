@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1018] 快捷键改绑 `+` 或空格生成非法加速器，落档后整页掉错误边界
+
+- 真窗（app，英文，800×720，快捷键页）：点 `New Window` 铅笔 → 按 `Ctrl+Shift+=`（e.key `+`）→ localStorage 写入 `Mod+Shift++`，`projectKeybindings` 的 `formatAccelerator` 抛「未知修饰键「」」；页面立刻被错误边界接住（`Something went wrong`），刷新后该覆盖又被 R1006 读档闸当坏串丢弃。空格同路：e.key `' '` 拼成 `Mod+ `，末节为空。
+- 根因：`acceleratorFromEvent` 把单字符 `+`/空格直接拼进 `a+b` 串；`+` 是分隔符，`parseAccelerator` 的 `split('+')` 切出空末节；同会话写路径 `setKeybindingOverride` 又不校验，坏串先落档，下一帧投影才炸。
+- 修法：捕获侧把 `+` 编码成 `Plus`、空格编码成 `Space`；解析 `Plus` 还原成键 `+`（匹配 `e.key '+'`），`Space` 匹配事件 `' '`；展示写 `Ctrl+Shift+Plus` / `Ctrl+Space`（⛔ `Ctrl++` 再切空节）；`setKeybindingOverride` 写前过 `parseAccelerator` 闸，非法串回执 false 且不落档，捕获态原地报「这个键位没法用作快捷键」。ARIA 串同步认 `Plus`。
+- 真窗回读：同一路径改绑后页面无错误边界、`pageerror` 0，行键帽 **`Ctrl+Shift+Plus`**，localStorage `{"window.new":"Mod+Shift+Plus"}`；刷新重开快捷键页仍读同一串。另一轮按空格：行键帽 **`Space`**，localStorage `{"window.new":"Space"}`，刷新后仍在。
+- 新增 `tests/unit/keybindPlusSpaceR1018.test.ts`（4 测：捕获编码、解析/展示/匹配/ARIA、写路径拒非法串、`resolveKeybinding` 真拦 `+`/空格）；同步 R815 过期表头钉（`th` 已带 `scope="col"`）；键位/i18n 相关 14 册 84 测全绿；`tsc --noEmit` 0。
+
 ## [R1017] 窄档状态栏把工程计数藏进 `display:none`，读屏也拿不到
 
 - 真窗（app，英文，800/420/320/280×360，预置 `top.v` + `blk.djs`）：800 档 `[data-workbench-status-counts]` 是 137×17 的 `role=status`，读出 `1 source · 1 document`；到 420/320/280 档 computed `display:none`、盒子 0×0，Playwright aria 快照变成**空串**。视觉上确实把宽度还给了工程目录，但 screen reader 用户也一起失去「工程里有多少源码/文档」。
