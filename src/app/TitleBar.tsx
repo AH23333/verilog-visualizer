@@ -370,7 +370,9 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
   const dragGap = (target: EventTarget | null): boolean => {
     const el = target as HTMLElement | null;
     if (!el) return false;
-    return !el.closest('button, .tb-menu, [data-titlebar-command-center], a, input, select, textarea');
+    // R1036：下拉是 portal 到标题栏的兄弟层，不在 .tb-menu 里；旧选择器只排 button，
+    // 菜单空白/分隔线/滚动条一按就走 startDragging（真窗拖滚动条＝整窗跟着跑）。
+    return !el.closest('button, .tb-menu, .tb-dropdown, [data-titlebar-command-center], a, input, select, textarea');
   };
   const onBarPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
     if (e.button !== 0 || !dragGap(e.target) || !hasWindowApi()) return;

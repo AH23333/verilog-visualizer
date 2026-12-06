@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1036] 欢迎页和 AI 面板全关后 AI 再也打不开；开面板一次点击把整壳重渲染数拍
+
+- 真窗（原生 Tauri，独立工程）：欢迎页与 AI 面板都用 tab 关闭叉关掉后，dock 里 `api.panels.length=0`；点活动栏 AI 图标或「查看 → 切换 AI 面板」都没有任何面板出现。根因 `addAuxPanel` 取 `dock.activePanel ?? dock.panels[0]`，空场两个都为 `undefined`，旧形直接 `return`，补开主人永远走不到 `addPanel`。
+- 修法：空场直接 `dock.addPanel(base)` 让 dockview 建根组；有锚点仍落在活动面板右侧，并用 `initialWidth: AI_PANEL_WIDTH` 替代「先 addPanel 再 group.setSize」的第二拍布局。
+- 性能同根：`onDidLayoutChange` 在开/关一格时连发多条（add/size/active），旧形每条都 `setAuxTick`，一次点击把整壳重渲染 3~4 拍。改成同一帧 rAF 合并一拍；`auxOpen` 仍每渲染从 `api.getPanel` 现读。真窗空场开 AI：首帧 800ms→355ms，最长 long task 475ms→73ms；有欢迎页时 153ms/long task 76ms，再次开 124–156ms。
+- 菜单：下拉是 portal 到 `.ide-titlebar` 的兄弟层，不在 `.tb-menu` 内；`dragGap` 旧选择器只排 `button`，按菜单空白/分隔线/滚动条会走 `startDragging` 拖整窗。选择器补 `.tb-dropdown`，菜单项按钮与标题栏空白拖拽路径不变。
+- 新增 `tests/unit/uiDockMenuR1036.test.ts`（3 测：空场补开、layout rAF 合并、下拉拖拽闸）；更新 `ideShell.test.ts` 的旧 addAuxPanel/setSize 与 tick 断言；`uiDockMenuR1036 + ideShell + titlebarDragFailureR667pb` 共 **151 测全绿**；`tsc --noEmit` 0。
+- 真窗复核：空场从活动栏开 AI 成功（tab `AI 面板`，106–156ms）；「查看 → 切换 AI 面板」关/开各一次成功；下拉层已纳入拖拽闸（单测钉）。CDP 合成指针下 `startDragging` 未触发，原生窗口位移的前后对照未取得，留真实鼠标复测。未跑全量回归；未 push。
+
 ## [R1035] 总线输入 `input [3:0] sw` 被 IO 面板挂到只读输出，用户没法驱动
 
 - 真窗（原生 Tauri，`counter.v`：`input wire clk/rst`、`input wire [3:0] sw`、`output reg [3:0] q`、`output wire led`）：编译后点「输入」面板，标题读数为 **INPUTS 2 / OUTPUTS 3**；`sw` 出现在 **OUTPUTS** 段，值为 `xxxx`，`aria-label` 为 `sw：xxxx（只读）`，没有任何 `[data-io-bit]`，用户无法翻转总线输入的任一位。截图 `r1035-native-1796537034075/shots/01-io-before.png`。

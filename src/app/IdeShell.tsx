@@ -1669,9 +1669,17 @@ function AIPanelDock(props: IDockviewPanelProps) {
 const addAuxPanel = (dock: DockviewApi): void => {
   if (dock.getPanel(AI_PANEL_ID)) return;
   const anchor = dock.activePanel ?? dock.panels[0];
-  if (!anchor) return;
-  dock.addPanel({ id: AI_PANEL_ID, component: 'ai', title: t('AI 面板'), position: { referencePanel: anchor.id, direction: 'right' } })
-    .api.group.api.setSize({ width: AI_PANEL_WIDTH });
+  // R1036：dock 空场（欢迎页与 AI 都关掉）没有 referencePanel——旧形在这里 return，
+  // 点活动栏/AI 菜单永远打不开。dockview 的无 position 加格自带根组，空场照开。
+  // initialWidth 代替「先挂再 setSize」第二拍：少一次布局提交，开面板不再先闪窄再撑开。
+  const base = { id: AI_PANEL_ID, component: 'ai', title: t('AI 面板') };
+  if (anchor) {
+    dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH, position: { referencePanel: anchor.id, direction: 'right' } });
+  } else {
+    // 空场没有邻格可分配宽：再塞 initialWidth 会把根组先做成 320 再被拉满，
+    // 多一轮 dockview/ResizeObserver 重排；空场直接铺满，宽度交给容器。
+    dock.addPanel(base);
+  }
 };
 
 /** R584：快捷键页的坞格壳——本体照交 `KeybindingsView`（它⛔ 吃 dockview props），壳只补那颗标题翻新臂。 */
@@ -1792,8 +1800,16 @@ export default function IdeShell() {
   const auxOpen = auxTick >= 0 && !!api?.getPanel(AI_PANEL_ID);
   useEffect(() => {
     if (!api) return;
-    const ev = api.onDidLayoutChange(() => setAuxTick((n) => n + 1));
-    return () => ev.dispose();
+    // R1036：开/关一格会连发多条 layout 事件（add / size / active）；旧形每条都
+    // setAuxTick，一次点击把整壳重渲染好几遍（空场开 AI 真窗量到 3~4 拍）。
+    // 同一帧合并成一拍，panel 在场真值仍每渲染从 api 现读。
+    let raf = 0;
+    const bump = (): void => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; setAuxTick((n) => n + 1); });
+    };
+    const ev = api.onDidLayoutChange(bump);
+    return () => { ev.dispose(); if (raf) cancelAnimationFrame(raf); };
   }, [api]);
   // R592／#30：**一行里四列各拿多少**——真窗量到侧栏那颗 300 从 1920 到 400 纹丝不让（`--ide-side` 只吃
   //   用户的档＋`clampSide`，全仓⛔ 任何一处看过窗口宽），于是画布宿主＝1252／652／472／292／212／132／**100**、

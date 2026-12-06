@@ -367,7 +367,7 @@ expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠�
     expect(shell).toContain('data-workbench-status-counts');
     // 批次⑪-a 真实性复核（改判 R368「状态栏念列出数」）：状态栏念宿主 total（帽前真颗数・与节头
     // 同源——帽咬下去⛔ 少报）；null＝盘点中那张脸（⛔ 报 0 充盘过了）。活证＝r369 [s3] 帽真值证人。
-    expect(shell).toContain("t('{n} 份源码 · {m} 份文档', { n: sources.total, m: docs.total })");
+    expect(shell).toContain('statusCountsLabel(sources.total, docs.total)');
     expect(shell, '盘点中 pending 脸（两桥未答⛔ 报 0）').toContain("t('正在盘点工程清单…')");
     // r369 [s1] 同源镜像复核（Rust 线修了他们侧——我侧在案且接线完整）：树内文件操作落盘⇒状态栏
     //  颗数这条树外读数跟着刷——reloadCounts 臂＋onFsChanged 三节同接（⛔ bump uReload 白拉——
@@ -437,7 +437,7 @@ expect(shell, 'R455：explorer 档只留①全量树一颗（src/doc 从堆叠�
     // 铺满 ⇒ 可拖面≈0，用户实测拖不动；startDragging 是一次性原生调用，旧「mousedown 自写拖拽丢
     // mouseup」的顾虑不适用于它——那是指自己追 move 的写法）。
     expect(tb, '标题栏拖拽＝startDragging（抓交互件外任意点）').toContain('getCurrentWindow().startDragging()');
-    expect(tb, '拖拽排除交互件（closest 门）').toContain("el.closest('button, .tb-menu, [data-titlebar-command-center], a, input, select, textarea')");
+    expect(tb, '拖拽排除交互件（closest 门）').toContain("el.closest('button, .tb-menu, .tb-dropdown, [data-titlebar-command-center], a, input, select, textarea')");
     expect(tb, '双击空白 toggle 最大化').toContain("desktopInvoke('vvh_window_control', { op: 'maximize' })");
     expect(tb, '菜单只有真功能（键带助记符避开共享词表「文件」）').toContain("menu('file', t('文件(F)'), fileMenu)");
     expect(tb, '查看菜单（真 toggle＋切换主题）').toContain("menu('view', t('查看(V)'), viewMenu)");
@@ -1849,7 +1849,9 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
     // 补开主人（onReady 常驻补齐与 toggleAux 补开共用——⛔ 两处各写一遍 addPanel/setSize）。
     expect(shellCodeI5, '补开主人（addAuxPanel）').toContain('const addAuxPanel = (dock: DockviewApi): void =>');
     expect(shellCodeI5, '右坞落位（活动面板右侧）').toContain("position: { referencePanel: anchor.id, direction: 'right' }");
-    expect(shellCodeI5, '组宽 320（dockview 分组尺寸入口）').toContain('.api.group.api.setSize({ width: AI_PANEL_WIDTH })');
+    expect(shellCodeI5, '组宽 320（initialWidth 一拍落位）').toContain('initialWidth: AI_PANEL_WIDTH');
+    const addAuxBlock = shellCodeI5.slice(shellCodeI5.indexOf('const addAuxPanel = (dock: DockviewApi): void =>'), shellCodeI5.indexOf('/** R584'));
+    expect(addAuxBlock, '空场补开（无 referencePanel 也 addPanel，不再 return）').toContain('dock.addPanel(base);');
     // onReady 常驻补齐：宽窗缺省开（R392 同判据 1080）＋补开后活动面回编辑区（addPanel 会把
     // 活动面板拨成 ai——留着＝点卡开的格不在活动组）。
     expect(shellCodeI5, 'onReady 宽窗补开').toContain('addAuxPanel(e.api);');
@@ -1865,7 +1867,8 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
     expect((shellCodeI5.match(/\.\.\.\(pos \?\? \{\}\)/g) ?? []).length, 'canvas/doc/source/welcome/keybindings 五开格点全走落位主人（...(pos ?? {})）').toBe(5);
     // 开合真源＝面板在场（tick 只是强制重渲染的拍子——真值每渲染从 api 现读）。
     expect(shellCodeI5, 'auxOpen 从 api 现读派生').toContain('!!api?.getPanel(AI_PANEL_ID)');
-    expect(shellCodeI5, '布局变化 tick（onDidLayoutChange）').toContain('api.onDidLayoutChange(() => setAuxTick((n) => n + 1))');
+    expect(shellCodeI5, '布局变化 tick（onDidLayoutChange，同帧合并）').toContain('const ev = api.onDidLayoutChange(bump);');
+    expect(shellCodeI5, '布局 tick 的 rAF 合并门').toContain('if (raf) return;');
     // 三路同一颗主人：在场关（tab 关闭钮同路径）/不在场补开。
     expect(shellCodeI5, '开合主人（toggleAux）').toContain('const toggleAux = () =>');
     // R516·U4：窄窗收拢改沿判定——只在「宽→窄跨越那一刻」关一次（⛔ 窄窗内每次 resize 再关＝
