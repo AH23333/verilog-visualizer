@@ -21,6 +21,7 @@ interface Props {
   busyId: number | null;
   note: string | null;
   onRewind: (id: number, mode: 'session' | 'code' | 'both') => void;
+  onRetry?: () => void;
   onClose: () => void;
 }
 
@@ -56,7 +57,7 @@ const lockedButtonStyle = (locked: boolean): CSSProperties => locked
   ? { ...buttonStyle, opacity: 0.55, cursor: 'default' }
   : buttonStyle;
 
-export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: Props) {
+export function CheckpointInbox({ list, err, busyId, note, onRewind, onRetry, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   // R589（D）：名册盒是内滚的（`maxHeight`＋`overflow:auto`），而行距真窗实测 132px ⇒ 框外必然还有颗。
   // 旧脸不说「还有几颗、能滚」＝用户看见的是一张两颗的册子。这里现量每行下缘对可见折线（⛔ 假设行距）。
@@ -158,7 +159,12 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onClose }: 
         {t('「仅会话」只退上下文、代码不动；「仅代码」只退文件、聊天不动；「两者」一起退。')}
       </p>
 
-      {err && <p data-vv-cp-error="" role="alert" style={{ margin: '0 0 8px', color: 'var(--danger)', fontSize: 'var(--fs-sm)', overflowWrap: 'anywhere' }}>{checkpointErrorText(err)}</p>}
+      {err && (
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '0 0 8px' }}>
+          <p data-vv-cp-error="" role="alert" style={{ flex: '1 1 auto', minWidth: 0, margin: 0, color: 'var(--danger)', fontSize: 'var(--fs-sm)', overflowWrap: 'anywhere' }}>{checkpointErrorText(err)}</p>
+          {onRetry && <button type="button" data-vv-cp-retry onClick={onRetry} style={{ flex: 'none', minHeight: 24, padding: '2px 8px', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}>{t('重试')}</button>}
+        </div>
+      )}
       {!err && !list && (
         <p data-vv-cp-loading="" role="status" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px', color: 'var(--text-secondary)', fontSize: 'var(--fs-sm)' }}>
           <span className="codicon codicon-loading codicon-modifier-spin" aria-hidden="true" />{t('正在读取检查点…')}

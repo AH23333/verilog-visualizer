@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1015] 检查点错误态只报错不给重试，用户只能收起再重开
+
+- 真窗（`checkpoint-harness.html?n=20&err=1`，800×720 / 320×360 / 280×360）：`检查点读取失败：…disk I/O error` 以 `role=alert` 显示，但错误段只有文字，没有任何重试钮；命令条上唯一可点的仍是「收起」。读盘偶发失败后，用户必须收起检查点面板再重开，才能触发第二次读取。
+- 修法：`CheckpointInbox` 增加可选 `onRetry`；错误段改为「错误正文 + 重试钮」一行，错误正文 `flex:1 1 auto; minWidth:0` 继续任意断行，重试钮 `flex:none`、24px 高、`data-vv-cp-retry`，只在坞传入回调时出现（独立 harness 不传则保持旧形）。检查点坞接回同一条 `pull`，点击先清 `err` 与旧名册再重读。
+- 真窗回读：800/320/280 档重试钮均为 **42×24px**，右缘 665/305/265 均在面板内；错误正文分别缩到 600/240/200px 仍完整断行，面板 `scrollWidth==clientWidth`；点击后回调命中。真实坞路径在点击时先清 `err` 与旧名册再重读，画面回到加载态；280 档截图中「重试」与「收起」同屏可见。
+- 新增 `tests/unit/checkpointRetryR1015.test.ts`（2 测：仅父层给 `onRetry` 时出现重试钮、坞清错误与旧名册后重拉）；同步 R974 后过期钉 `checkpointCopyR667bk`（改认 `checkpointErrorText(err)`）；检查点 7 册 19 测全绿；`tsc --noEmit` 0。
+
 ## [R1014] 窄档设置分类条把「Bind 1」硬切一半，无溢出提示
 
 - 真窗（app → `Control+,`，英文，280×360 / 320×360）：分类横条宽 246/286px，内容宽 684px，右侧把 `Bind 1` 直接切在边缘；`overflow-x:auto` 可滚，但条上没有滚动条、渐隐或箭头，用户看不出后面还有 Assistant / MCP / Window / Editor / Keyboard / Other 六族。

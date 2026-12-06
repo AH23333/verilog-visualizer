@@ -253,6 +253,7 @@ export function CheckpointDock({ runtime, onBusyChange, blocked = false }: { run
           busyId={busyId}
           note={note}
           onRewind={rewind}
+          onRetry={() => { setList(null); setErr(null); void pull(); }}
           onClose={closeDialog}
         />
       )}

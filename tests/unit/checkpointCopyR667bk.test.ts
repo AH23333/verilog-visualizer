@@ -26,7 +26,7 @@ describe('R667bk 检查点回滚说人话', () => {
   it('加载/空态/失败也不念宿主名册', () => {
     const s = read('src/app/CheckpointInbox.tsx');
     expect(s).toContain("t('正在读取检查点…')");
-    expect(s).toContain("t('检查点读取失败：{msg}', { msg: err })");
+    expect(s).toContain('{checkpointErrorText(err)}');
     expect(s).toContain('还没有检查点。发一条消息后会自动留一个');
     expect(s).not.toContain('正在问宿主名册');
   });
