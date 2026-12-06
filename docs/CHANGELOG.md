@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1020] 寄存器端口窗校验只报页脚红字，窄档出错输入被滚到页脚下面
+
+- 真窗（`modal-harness-en.html?which=dff`，英文，800×720 / 320×360 / 280×360）：勾上 `Async reset`、把复位值填成 `2` 再点 `Apply`，页脚红字读作 **`Async reset value must be 0/1/x and no longer than 8 bits`**，但焦点仍停在 `Apply` 按钮；320/280 档出错输入的实际位置已被正文滚动区推到页脚下面（value y275 vs 正文底 256），键盘/读屏用户既看不到是哪一格，也没有 `aria-invalid` / `aria-describedby` 可循。
+- 根因：`DffPortsModal.apply` 的四个校验分支只 `setErr(...)`，错误串没有字段身份；输入控件不挂 `aria-invalid`，也不会把焦点送回出错格。窄档正文 `overflowY:auto` 与固定页脚叠加后，值输入滚出可视区，红字与出错格脱节。
+- 修法：新增 `invalid: 'bits' | 'initial' | 'arst_value' | 'srst_value' | null`；`showError(field, msg, ref)` 在写红字后于下一帧 `focus()` 该输入并 `scrollIntoView({ block: 'nearest' })`。位宽、初值、异步/同步复位值四个输入按 `invalid === field` 挂 `aria-invalid`、`aria-describedby="vv-dffports-error"` 和 danger 边框；页脚红字补同一 id。输入一改即 `clearError(field)`，红字与红框同时撤掉，不必先失败一次再重开。
+- 真窗回读：800/320/280 档出错后 `document.activeElement` 均为对应 `INPUT`，`aria-invalid="true"`、`aria-describedby="vv-dffports-error"`；异步复位值输入 y292/170/188，320/280 档都回到正文可视区（正文底 256），页脚红字 y553/263/263、两钮仍在面板内。位宽填 `33` 时焦点回到位宽格（800/320/280 均 `active=bits`）；改回 `8` 后红字清空、`aria-invalid` 撤除、边框回到 accent。截图 `r1020-dff-arst-800/320/280.png`、`r1020-dff-err-800/320/280.png`、`r1020-dff-clear-280.png`。
+- 新增 `tests/unit/dffValidationFocusR1020.test.ts`（3 测：`showError` 记字段并 focus/scroll、四格 aria/红框、红字 id 与输入即清错）；同步 R1004 的页脚说明锚（新增 `id` 前缀）；寄存器端口 10 册 16 测全绿；`tsc --noEmit` 0。
+
 ## [R1019] 快照读盘失败只有「关闭」，用户只能关框再重开
 
 - 真窗（`modal-harness-en.html?which=snapshot&err=1`，英文，800/720、320/360、280/360）：错误段是 `role=alert` 的长路径，面板里唯一按钮是 **`Close`**；320/280 档错误文本已经比正文区高（body `scrollHeight 375/447` vs `clientHeight 210`），用户要重读只能先关框、再点「上一版」重开。

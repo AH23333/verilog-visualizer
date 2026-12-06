@@ -12,7 +12,7 @@ const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replac
 describe('R1004 寄存器端口短窗内容区', () => {
   it('页脚与说明挂 data 锚，错误态不挂说明锚', () => {
     expect(src).toContain('<div data-dffports-foot=""');
-    expect(src).toContain('<span data-dffports-hint={err ? undefined : \'\'}');
+    expect(src).toContain('<span id={err ? ERR_ID : undefined} data-dffports-hint={err ? undefined : \'\'}');
   });
 
   it('≤420 高时收掉非错说明并收紧页脚', () => {

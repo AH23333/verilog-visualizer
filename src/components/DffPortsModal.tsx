@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { useDialogFocus } from '../lib/useDialogFocus';
 import { t } from '../i18n';   // i18n：中文原文即键（I18N_DESIGN §二）；CONTROLS 的 name/desc 动态键在 SHARED_VOCAB
 import { useEscapeClose } from '../lib/useEscapeClose';
@@ -54,6 +54,10 @@ export type DffPatch = {
 };
 
 const BIN = /^[01x]+$/i;
+const ERR_ID = 'vv-dffports-error';
+
+/** R1020：校验失败时点名是哪一格——页脚红字在，出错输入也得有 aria-invalid/描述并把焦点送回去。 */
+type InvalidField = 'bits' | 'initial' | 'arst_value' | 'srst_value';
 
 /** 当前这一脚的极性：键存在＝这一脚在；值 truthy＝高有效，false/0＝低有效 */
 const hasKey = (pol: Record<string, any>, k: string) => k in (pol || {});
@@ -67,6 +71,10 @@ const isHigh = (pol: Record<string, any>, k: string) => (hasKey(pol, k) ? !!pol[
 export function DffPortsModal({ cell, onApply, onClose }: Props) {
   useEscapeClose(onClose);
   const panelRef = useDialogFocus<HTMLDivElement>();
+  const bitsRef = useRef<HTMLInputElement>(null);
+  const initialRef = useRef<HTMLInputElement>(null);
+  const arstValueRef = useRef<HTMLInputElement>(null);
+  const srstValueRef = useRef<HTMLInputElement>(null);
   const pol0: Record<string, any> = cell.get('polarity') || {};
   // R650：截 int 封小数（1.5 直落引擎构造参 bits＝断链向量的静默病源——与 repeat/BigInt 同尺）
   const [bits, setBits] = useState(Math.max(1, Math.min(32, Math.trunc(Number(cell.get('bits')) || 1))));
@@ -80,6 +88,22 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
   const [enableSrSt, setEnableSrSt] = useState(cell.get('enable_srst') === true);
   const [noData, setNoData] = useState(cell.get('no_data') === true);
   const [err, setErr] = useState('');
+  const [invalid, setInvalid] = useState<InvalidField | null>(null);
+
+  const showError = (field: InvalidField, msg: string, ref: RefObject<HTMLInputElement | null>) => {
+    setErr(msg);
+    setInvalid(field);
+    // 窄档里值输入可能已被滚到页脚下面：先把焦点送回出错格，再把它滚进正文可视区。
+    requestAnimationFrame(() => {
+      ref.current?.focus();
+      ref.current?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+  const clearError = (field: InvalidField) => {
+    if (invalid !== field) return;
+    setErr('');
+    setInvalid(null);
+  };
 
   // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
@@ -89,16 +113,18 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
   const boxStyle = { padding: '1px 4px', minHeight: 24, boxSizing: 'border-box' as const, fontSize: 'var(--fs-xs, 11px)',
     border: '1px solid var(--border, #ccc)', borderRadius: 3,
     background: 'var(--surface, #fff)', color: 'var(--text, #222)' };
-  const valueInput = (v: string, set: (s: string) => void) => (
-    <input value={v} placeholder={t('如 {v}', { v: '0'.repeat(bits) })} style={{ ...boxStyle, width: 8 + 9 * Math.max(4, bits),
-      fontFamily: 'ui-monospace, monospace' }} onChange={(e) => set(e.target.value.trim())} />
+  const valueInput = (v: string, set: (s: string) => void, field: 'arst_value' | 'srst_value', ref: RefObject<HTMLInputElement | null>) => (
+    <input ref={ref} value={v} placeholder={t('如 {v}', { v: '0'.repeat(bits) })} style={{ ...boxStyle, width: 8 + 9 * Math.max(4, bits),
+      fontFamily: 'ui-monospace, monospace', borderColor: invalid === field ? 'var(--danger, #b91c1c)' : undefined }}
+      aria-invalid={invalid === field || undefined} aria-describedby={invalid === field ? ERR_ID : undefined}
+      onChange={(e) => { set(e.target.value.trim()); clearError(field); }} />
   );
 
   const bothEnSrst = on.enable && on.srst;
 
   const apply = () => {
-    if (bits < 1 || bits > 32) { setErr(t('位宽必须 1–32')); return; }
-    if (!BIN.test(initial) || initial.length > bits) { setErr(t('输出初值只能是 0/1/x，且不长于 {bits} 位', { bits })); return; }
+    if (bits < 1 || bits > 32) { showError('bits', t('位宽必须 1–32'), bitsRef); return; }
+    if (!BIN.test(initial) || initial.length > bits) { showError('initial', t('输出初值只能是 0/1/x，且不长于 {bits} 位', { bits }), initialRef); return; }
     const polarity: Record<string, boolean> = {};
     for (const c of CONTROLS) if (on[c.key]) polarity[c.key] = high[c.key];
     const patch: DffPatch = { bits, initial, polarity };
@@ -107,7 +133,9 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
       const v = c.valueKey === 'arst_value' ? arstValue : srstValue;
       if (v === '') continue;   // 留空＝交给 digitaljs 建器件时补全 0（dff.mjs:35-39）
       if (!BIN.test(v) || v.length > bits) {
-        setErr(t('{name}值只能是 0/1/x，且不长于 {bits} 位', { name: t(c.name), bits })); return;
+        showError(c.valueKey, t('{name}值只能是 0/1/x，且不长于 {bits} 位', { name: t(c.name), bits }),
+          c.valueKey === 'arst_value' ? arstValueRef : srstValueRef);
+        return;
       }
       patch[c.valueKey] = v;
     }
@@ -139,11 +167,13 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '6px 12px',
           fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-secondary, #666)',
           borderBottom: '1px solid var(--border-subtle, #eee)' }}>
-          <span>{t('位宽')} <input data-dffports-f="bits" aria-label={t('位宽')} value={String(bits)} style={{ ...boxStyle, width: 44 }}
-            onChange={(e) => setBits(Math.trunc(Number(e.target.value) || 0))} /></span>
-          <span>{t('输出初值')} <input data-dffports-f="initial" aria-label={t('输出初值')} value={initial} placeholder="0 / x"
-            style={{ ...boxStyle, width: 70, fontFamily: 'ui-monospace, monospace' }}
-            onChange={(e) => setInitial(e.target.value.trim())} /></span>
+          <span>{t('位宽')} <input ref={bitsRef} data-dffports-f="bits" aria-label={t('位宽')} value={String(bits)} style={{ ...boxStyle, width: 44, borderColor: invalid === 'bits' ? 'var(--danger, #b91c1c)' : undefined }}
+            aria-invalid={invalid === 'bits' || undefined} aria-describedby={invalid === 'bits' ? ERR_ID : undefined}
+            onChange={(e) => { setBits(Math.trunc(Number(e.target.value) || 0)); clearError('bits'); }} /></span>
+          <span>{t('输出初值')} <input ref={initialRef} data-dffports-f="initial" aria-label={t('输出初值')} value={initial} placeholder="0 / x"
+            style={{ ...boxStyle, width: 70, fontFamily: 'ui-monospace, monospace', borderColor: invalid === 'initial' ? 'var(--danger, #b91c1c)' : undefined }}
+            aria-invalid={invalid === 'initial' || undefined} aria-describedby={invalid === 'initial' ? ERR_ID : undefined}
+            onChange={(e) => { setInitial(e.target.value.trim()); clearError('initial'); }} /></span>
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto' }}>
@@ -169,7 +199,8 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
                 <label style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text-secondary, #666)' }}>
                   {t('{name}值', { name: t(c.name) })}
                   <span data-dffports-value={c.valueKey}>{valueInput(c.valueKey === 'arst_value' ? arstValue : srstValue,
-                    c.valueKey === 'arst_value' ? setArstValue : setSrstValue)}</span>
+                    c.valueKey === 'arst_value' ? setArstValue : setSrstValue, c.valueKey,
+                    c.valueKey === 'arst_value' ? arstValueRef : srstValueRef)}</span>
                 </label>
               )}
             </div>
@@ -198,7 +229,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
 
         <div data-dffports-foot="" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', rowGap: 8, padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
-          <span data-dffports-hint={err ? undefined : ''} role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
+          <span id={err ? ERR_ID : undefined} data-dffports-hint={err ? undefined : ''} role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
             style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: '1 1 180px', minWidth: 0 }}>
             {err || t('改这些项都要重建器件；原有连线只在重建后仍有同名端口时才接回（关掉某一脚，它的连线会被丢弃）。')}
           </span>
