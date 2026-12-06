@@ -536,6 +536,9 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   position: fixed;
   top: 0;
   left: 0;
+  /* R1038：定位前不可见——TitleBar 的 useLayoutEffect 写完 top/left 才置 visible；
+     否则首帧 CSS 的 0/0 会在左上角闪一次菜单框。 */
+  visibility: hidden;
   min-width: 240px;
   max-width: calc(100vw - 8px);
   box-sizing: border-box;

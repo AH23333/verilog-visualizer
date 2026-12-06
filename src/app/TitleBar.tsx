@@ -261,10 +261,16 @@ export default function TitleBar({ ctx, activeTitle = null, activeDirty = false 
     if (!el || !tr) return;
     const place = (): void => {
       const b = tr.getBoundingClientRect();
+      // 量宽前先藏起来：万一 portal 节点被复用、上一轮 inline visible 还在，
+      // 这行保证改 left/top 的中间态不会被画出来。
+      el.style.visibility = 'hidden';
       el.style.left = '0px';
       const w = el.getBoundingClientRect().width;
       el.style.top = `${b.bottom + 5}px`;
       el.style.left = `${clampMenuLeft(b.left, w, window.innerWidth)}px`;
+      // R1038：.tb-dropdown 缺省 visibility:hidden——定位写完再露，⛔ 让首帧的 left:0/top:0
+      // 在左上角闪一下（真窗点菜单的可感知闪帧）。
+      el.style.visibility = 'visible';
     };
     place();
     window.addEventListener('resize', place);

@@ -1675,11 +1675,16 @@ const addAuxPanel = (dock: DockviewApi): void => {
   const base = { id: AI_PANEL_ID, component: 'ai', title: t('AI 面板') };
   if (anchor) {
     dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH, position: { referencePanel: anchor.id, direction: 'right' } });
-  } else {
-    // 空场没有邻格可分配宽：再塞 initialWidth 会把根组先做成 320 再被拉满，
-    // 多一轮 dockview/ResizeObserver 重排；空场直接铺满，宽度交给容器。
-    dock.addPanel(base);
+    return;
   }
+  // R1038：空场不能把 AI 直接铺满——它会被 measureRow 当成右坞占满整行，
+  // fitSideColumn 的可用宽成负数，所有侧栏视图都误报「窗口太窄」。
+  // 先立一颗空编辑组当锚（欢迎页关掉后本就有这块位置），AI 仍是右侧 320 坞；
+  // 空组不挂面板但保留编辑区，后续开文件落这里，而不是和 AI 挤同一组 tab。
+  const host = dock.groups[0] ?? dock.addGroup();
+  dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH, position: { referenceGroup: host, direction: 'right' } });
+  // addPanel 会把新组设为活动组；把焦点还给空编辑组，下一颗源码面板才开在编辑区。
+  host.focus();
 };
 
 /** R584：快捷键页的坞格壳——本体照交 `KeybindingsView`（它⛔ 吃 dockview props），壳只补那颗标题翻新臂。 */
@@ -1811,6 +1816,18 @@ export default function IdeShell() {
     const ev = api.onDidLayoutChange(bump);
     return () => { ev.dispose(); if (raf) cancelAnimationFrame(raf); };
   }, [api]);
+  // R1038：关掉最后一个编辑面板（欢迎页/源码格）后，AI 会成为唯一组并被 dockview 拉满整行；
+  // 它不再是「右坞」，measureRow 的 aiW≈窗口宽 ⇒ 侧栏全被判 starved。这里把空编辑组补回 AI 左侧，
+  // AI 恢复右坞（用户拖过的宽度照旧）。只认「全 dock 仅 AI 一颗面板、且只有一组」——正常布局（空编辑组＋AI＝两组）不碰。
+  useEffect(() => {
+    if (!api) return;
+    const ai = api.getPanel(AI_PANEL_ID);
+    if (!ai || api.panels.length !== 1 || api.groups.length !== 1) return;
+    const host = api.addGroup({ direction: 'left', referencePanel: ai.id });
+    // 用户拖过的坞宽照旧（⛔ 关欢迎页把 513 悄悄收回 320；没拖过才吃缺省）。
+    ai.api.group.api.setSize({ width: aiUserWRef.current || AI_PANEL_WIDTH });
+    host.focus();
+  }, [api, auxTick]);
   // R592／#30：**一行里四列各拿多少**——真窗量到侧栏那颗 300 从 1920 到 400 纹丝不让（`--ide-side` 只吃
   //   用户的档＋`clampSide`，全仓⛔ 任何一处看过窗口宽），于是画布宿主＝1252／652／472／292／212／132／**100**、
   //   画布那格只剩 1012／412／232／256／176／~96／**64**，400 那档编辑区撞到自己 ~100px 下限后右缘 448
@@ -3240,6 +3257,10 @@ export default function IdeShell() {
   const editorPanelPosition = (): { position: AddPanelPositionOptions } | null => {
     const anchor = editorAnchorPanel();
     if (anchor) return { position: { referencePanel: anchor } };
+    // R1038：欢迎页关掉后留着一颗空编辑组（AI 左侧的宿主）——新编辑面板要落回这块空组，
+    // 不能再按「只剩 AI」去 AI 左侧建第三组（空组被晾在中间＝编辑区裂成两半）。
+    const emptyHost = api?.groups.find((g) => g.panels.length === 0);
+    if (emptyHost) return { position: { referenceGroup: emptyHost } };
     if (api?.getPanel(AI_PANEL_ID)) return { position: { referencePanel: AI_PANEL_ID, direction: 'left' } };
     return null;
   };

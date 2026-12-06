@@ -1851,7 +1851,8 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
     expect(shellCodeI5, '右坞落位（活动面板右侧）').toContain("position: { referencePanel: anchor.id, direction: 'right' }");
     expect(shellCodeI5, '组宽 320（initialWidth 一拍落位）').toContain('initialWidth: AI_PANEL_WIDTH');
     const addAuxBlock = shellCodeI5.slice(shellCodeI5.indexOf('const addAuxPanel = (dock: DockviewApi): void =>'), shellCodeI5.indexOf('/** R584'));
-    expect(addAuxBlock, '空场补开（无 referencePanel 也 addPanel，不再 return）').toContain('dock.addPanel(base);');
+    expect(addAuxBlock, '空场补开（无 referencePanel 也立空编辑组当锚，不再铺满）').toContain('referenceGroup: host');
+    expect(addAuxBlock, '空场⛔ 直落 base 铺满整行（侧栏 starved 病根）').not.toContain('dock.addPanel(base);');
     // onReady 常驻补齐：宽窗缺省开（R392 同判据 1080）＋补开后活动面回编辑区（addPanel 会把
     // 活动面板拨成 ai——留着＝点卡开的格不在活动组）。
     expect(shellCodeI5, 'onReady 宽窗补开').toContain('addAuxPanel(e.api);');

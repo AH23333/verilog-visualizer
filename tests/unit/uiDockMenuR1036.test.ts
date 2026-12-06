@@ -18,7 +18,10 @@ describe('R1036 UI 坞空场与菜单下拉', () => {
     const src = read('src/app/IdeShell.tsx');
     const block = between(src, 'const addAuxPanel = (dock: DockviewApi): void => {', '\n};');
     expect(block).not.toContain('if (!anchor) return');
-    expect(block).toContain('dock.addPanel(base);');
+    // R1038：空场不再直接 addPanel(base) 铺满整行（会把侧栏判成 starved）；改成先立空编辑组锚。
+    expect(block).not.toContain('dock.addPanel(base);');
+    expect(block).toContain('const host = dock.groups[0] ?? dock.addGroup();');
+    expect(block).toContain('referenceGroup: host');
     expect(block).toContain('initialWidth: AI_PANEL_WIDTH');
     expect(block).not.toContain('.api.group.api.setSize');
   });

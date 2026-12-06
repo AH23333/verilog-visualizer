@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1038] 关欢迎页后 AI 独占整行，全屏也报「窗口太窄」；标题栏下拉在左上角闪一帧
+
+- 真窗（原生 Tauri，1920×1199 全屏）：欢迎页与 AI 面板都开着时 AI 是右侧 320 坞；点欢迎页 tab 的关闭叉后，AI 变成 dockview 唯一面板、唯一组，被拉满整行 **x48 / w1872**。随后点资源管理器、搜索、编译源码、沙盒文档、大纲，`[data-workbench-sidebar]` 全为 `null`，toast 固定为 **「窗口太窄，侧栏放不下；请把窗口拉宽后再打开。」**；底面板/终端不走 `sideFit`，所以仍能开，和用户“只能再开终端”一致。
+- 根因：`measureRow` 读到 `[data-workbench-ai-panel]` 实宽 1872，`fitSideColumn({ iw:1920, abW:48, aiW:1872, hostMin:239, sideMin:170 })` 得 `ceiling = 1920 - 48 - 1872 - 239 = -239`，`ceiling < sideMin` 即返回 `{ width:0, starved:true }`；`notifySideStarved()` 在真正开侧栏前就弹 toast。R1036 的空场分支 `dock.addPanel(base)` 不带 `position`/`initialWidth`，同样会让 AI 成根组铺满，是同一病根的第二条入口。
+- 修法（`src/app/IdeShell.tsx`）：`addAuxPanel` 空场不再 `dock.addPanel(base)`，改为先取/立一颗空编辑组 `host`，AI 以 `initialWidth: AI_PANEL_WIDTH` + `position:{ referenceGroup: host, direction:'right' }` 落右坞，再把活动组还给 `host`；新增归一化 effect，当 `api.panels.length === 1 && api.groups.length === 1` 且唯一面板是 AI 时，在 AI 左侧补回空编辑组，并用 `aiUserWRef.current || AI_PANEL_WIDTH` 恢复用户拖过的坞宽（实测 515 不再被收回 320）；`editorPanelPosition` 先找空组，新开文件回填空编辑组，不再在 AI 左侧裂出第三组。
+- 修法（`src/app/TitleBar.tsx` / `src/app/ide.css`）：`.tb-dropdown` 缺省 `visibility:hidden`；`place()` 先藏、把 `left` 置 0 量宽，再写 `top/left`，最后才 `visibility:visible`。旧版 CSS 的 `position:fixed; top:0; left:0` 与“先写 left:0 再量宽”给首帧留了左上角 0/0 的窗口；修复后 8 个菜单实测全部 `menu.x === button.x`、`menu.y === button.bottom + 5`、`visibility:visible`：File 8/8、Edit 71/71、Selection 134/134、View 198/198、Go 263/263、Run 328/328、Terminal 393/393、Help 456/456（y 均为 35）。
+- 真窗回读：关欢迎页后空编辑组 **x218 / w1382** + AI **x1600 / w320**（默认档）；资源管理器/搜索/编译源码/沙盒文档/大纲逐个打开，侧栏均 **x48 / w170**、标题正确、toast 为空；打开 `package.json` 落进空编辑组（组变 `x218 / w1187`，tab 与空组同组），AI 仍 515，没有第三组；关闭 AI 再从活动栏打开，恢复空编辑组 + AI 右坞。截图见 `.tmpbuild/final-r1038-1796542013631/01-initial.png` 至 `12-view-menu.png`。
+- 测试：新增 `tests/unit/uiDockMenuR1038.test.ts`（4 测：空场空组、AI 唯一面板归一化、编辑面板回空组、下拉先定位后露面）；更新 `uiDockMenuR1036` 与 `ideShell` 的旧空场断言。定向 `uiDockMenuR1038 + uiDockMenuR1036 + titlebarDropdownFitR932 + sideColumnFit + ideShell` **5 册 171 测全绿**；`tsc --noEmit` 0；`vite build` 成功（仅既有 chunk 体积 warning）。
+- 未跑 `tests/run-all.cjs` 全量回归；未 push。旧版“左上角闪帧”未用 screencast 捉到逐帧瞬态（3 帧均未出现菜单），修复依据是 CSS 首帧位置与 `place()` 写入顺序；修复后以 8 菜单矩形容器回读钉住位置。
+
 ## [R1037] `pnpm app` 与探针各连一台 Vite、启动根落进 src-tauri、exe 换图标不重链
 
 - 启动口径：Vite 固定 `host: '127.0.0.1'`（1420 / strictPort），`tauri.conf.json` 的 `devUrl` 同步为 `http://127.0.0.1:1420`。此前探针手工起过 `vite --host ::`，1420 上同时存在 IPv6/IPv4 两台服务，`pnpm app` 与探针可能各连一台（旧代码/HMR/白屏/双实例）。现在开发服、桌面壳、文档与三颗渲染探针只认 IPv4 回环。
