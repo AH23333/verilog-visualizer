@@ -120,6 +120,9 @@ export default function ExprGenDialog({ onGenerate, onCancel }: ExprGenDialogPro
           <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
             {t('支持 &(与) |(或) ^(异或) !(非)，括号；切片 a[3:0]；拼接 {a, b}（左高右低）；常量 0/1；多输出用分号，后续语句可引用前面的输出名')}
           </div>
+        </div>
+        {/* R1013：预览原来在滚动区末尾，320/280×360 完全在首屏外；固定在页脚上方。 */}
+        <div data-expr-status="" style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 4, padding: '0 20px 10px' }}>
           {ok
             ? <div data-expr-preview role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--success, #22c55e)' }}>✓ {summary}</div>
             : <div data-expr-error role="status" aria-live="polite" style={{ fontSize: 'var(--fs-sm)', color: 'var(--danger)' }}>{preview.error}</div>}
