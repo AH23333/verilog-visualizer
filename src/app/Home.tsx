@@ -7,6 +7,7 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
 import { errorText } from './errorText';
 import { initProjectFailure } from './initProjectError';
+import IdeError from './IdeError';
 import { rootFirst } from './homeOrder';   // P2 定案：根层优先呈现（大工程里宿主字典序把根层文件埋到清单帽外）
 // 批次⑭／§6-B：开工程的"在哪扇窗"决策臂（最近项目/打开文件夹/重开当前根共用，⛔ 各写一套）。
 import { openProjectWindow, openOutcomeText, type OpenProjectOutcome } from './openWindowDecision';
@@ -274,7 +275,7 @@ export default function Home() {
               <button type="button" className="wrow" data-home-new-doc onClick={createDoc} aria-disabled={busy || undefined}>
                 <span className="codicon codicon-new-file" aria-hidden="true" />{t('新建电路文档')}
               </button>
-              {err && <p className="d" data-home-new-doc-note role="alert">{t('新建文档失败：{msg}', { msg: err })}</p>}
+              {err && <IdeError error={err} context="home" title={t('新建文档失败')} compact data-home-new-doc-note="" />}
               {rootPath && (
                 <button type="button" className="wrow" data-home-reopen-root aria-disabled={openBusy || undefined}
                   onClick={() => void openProject(plainPath(rootPath))}>
@@ -297,15 +298,14 @@ export default function Home() {
               {initErr && (() => {
                 const fail = initProjectFailure(initErr);
                 return (
-                  <div className="d" data-home-init-note role="alert">
-                    <p style={{ margin: 0 }}>{t('初始化工程失败：{msg}', { msg: fail.message })}</p>
-                    {fail.detail && (
-                      <details style={{ marginTop: 6 }}>
-                        <summary style={{ cursor: 'pointer', opacity: 0.8 }}>{t('技术详情')}</summary>
-                        <code style={{ display: 'block', marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11, opacity: 0.8 }}>{fail.detail}</code>
-                      </details>
-                    )}
-                  </div>
+                  <IdeError
+                    error={fail.message}
+                    context="home"
+                    title={t('初始化工程失败')}
+                    detail={fail.detail}
+                    action={fail.detail ? t('在工程的 .vv/api.json 里允许 host.initProject，或重建工程配置后再试。') : undefined}
+                    data-home-init-note=""
+                  />
                 );
               })()}
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
@@ -314,7 +314,7 @@ export default function Home() {
                   <span className="codicon codicon-folder-opened" aria-hidden="true" />{revealDirBusy ? t('正在打开文件夹…') : t('在文件管理器里打开工程文件夹')}
                 </button>
               )}
-              {revealDirErr && <p className="d" data-home-reveal-note role="alert">{t('打开文件夹失败：{msg}', { msg: revealDirErr })}</p>}
+              {revealDirErr && <IdeError error={revealDirErr} context="home" title={t('打开文件夹失败')} compact data-home-reveal-note="" />}
             </section>
           )}
           {/* W3／R411·MAP#8：示例画廊（桌面此前查无进路）。清单主人＝`shared/examples.ts`——
@@ -332,7 +332,7 @@ export default function Home() {
               </button>
             ))}
             {exampleLine && <p className="d" role="status" data-home-examples-note>{exampleLine}</p>}
-            {exampleErr && <p className="d" data-home-examples-note role="alert">{t('示例电路加载失败：{msg}', { msg: exampleErr })}</p>}
+            {exampleErr && <IdeError error={exampleErr} context="home" title={t('示例电路加载失败')} compact data-home-examples-note="" />}
           </section>
           )}
           {/* ：最近工程清单（Rust 侧 recent-projects.json 的真读数；空清单＝不画，⛔ 编历史）。
@@ -358,7 +358,7 @@ export default function Home() {
             <>
               <h2 className="sec">{t('Verilog 工程')}</h2>
               {srcErr ? (
-                <p className="d" role="alert" data-home-list-error>{t('Verilog 清单没能读出来：{msg}', { msg: srcErr })}</p>
+                <IdeError error={srcErr} context="home" title={t('Verilog 清单没能读出来')} data-home-list-error="" />
               ) : sources.length === 0 ? (
                 <p className="d" role="status">{t('工程目录里还没有 Verilog 源码。')}</p>
               ) : (
@@ -375,11 +375,16 @@ export default function Home() {
           {docs && (
             <>
               <h2 className="sec">{t('工程文档')}</h2>
-              {docs.length === 0 ? (
-                <p className="d" role={docsErr ? undefined : 'status'}>
-                  {docsErr
-                    ? <span role="alert" data-home-list-error>{t('工程文档清单没能读出来：{msg}', { msg: docsErr })}</span>
-                    : t('工程目录里还没有电路文档。')}
+              {docsErr ? (
+                <>
+                  <IdeError error={docsErr} context="home" title={t('工程文档清单没能读出来')} data-home-list-error="" />
+                  <p className="d">
+                    <button type="button" className="plain" onClick={createDoc} aria-disabled={busy || undefined}>{t('新建电路文档')}</button>
+                  </p>
+                </>
+              ) : docs.length === 0 ? (
+                <p className="d" role="status">
+                  {t('工程目录里还没有电路文档。')}
                   <button type="button" className="plain" onClick={createDoc} aria-disabled={busy || undefined}>{t('新建电路文档')}</button>
                   {/* B72：失败回执单显——左栏「开始」的 data-home-new-doc-note 是主人（⛔ 两处各挂一份）。 */}
                 </p>

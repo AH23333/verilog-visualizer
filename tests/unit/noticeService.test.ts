@@ -204,6 +204,13 @@ describe('B83：recordNoticeHistory（就地错误族的历史面公开臂）', 
     expect(hist[0]?.text).toBe('有 2 颗没能移动：a.v（撞名）');
     expect(hist[0]?.severity).toBe('error');
   });
+  it('R1040：历史面也不留 [CODE]（就地错误族递原始串＝入账口翻人话）', () => {
+    recordNoticeHistory('[ENTRY_UNREADABLE] 入口文件读不到：adder.v（可能刚被改名或删掉；重新选一次源）', 'error');
+    const text = getNoticeHistory()[0]?.text ?? '';
+    expect(text).not.toContain('[ENTRY');
+    expect(text).toContain('adder.v');
+    expect(text).toContain('资源管理器');
+  });
   it('接线：ExplorerOps 包 flash 一处＝全族入座（⛔ 每调用点加行）', () => {
     const eo = read('src/app/ExplorerOps.tsx');
     expect(eo, 'import 在案').toContain("import { recordNoticeHistory } from './noticeService';");

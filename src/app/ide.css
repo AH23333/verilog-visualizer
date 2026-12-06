@@ -215,6 +215,79 @@
   color: var(--ide-error);
   overflow-wrap: anywhere;
 }
+/* R1040：全壳唯一错误卡（资源管理器/首页/编辑器/Problems 同一张脸）。
+   结构＝图标 + 标题 + 发生了什么 + 下一步动作 + 折叠技术详情；主句⛔ 出现 [CODE]。 */
+.ide-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: none;
+  margin: 6px 8px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--ide-error, #f48771) 38%, transparent);
+  border-left: 3px solid var(--ide-error, #f48771);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ide-error, #f48771) 8%, transparent);
+  color: var(--ide-editor-fg, #d4d4d4);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ide-error-compact {
+  margin: 4px 8px 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.ide-error-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ide-error, #f48771);
+  font-size: 14px;
+}
+.ide-error-main { flex: 1 1 auto; min-width: 0; }
+.ide-error-title { font-weight: 600; color: var(--ide-chrome-fg, #d8dee9); }
+.ide-error-message { margin-top: 2px; }
+.ide-error-action {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 5px;
+  color: var(--ide-chrome-muted, #8b949e);
+}
+.ide-error-action .codicon { flex: none; margin-top: 2px; font-size: 12px; }
+.ide-error-detail { margin-top: 6px; }
+.ide-error-detail summary {
+  cursor: pointer;
+  color: var(--ide-chrome-muted, #8b949e);
+  font-size: 11px;
+}
+.ide-error-detail code {
+  display: block;
+  margin-top: 4px;
+  padding: 5px 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ide-chrome-fg, #d8dee9) 6%, transparent);
+  color: var(--ide-chrome-muted, #8b949e);
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+.ide-error-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: -2px -2px 0 0;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ide-chrome-muted, #8b949e);
+  cursor: pointer;
+}
+.ide-error-close:hover { background: var(--ide-list-hover, rgba(255,255,255,.08)); color: var(--ide-chrome-fg, #d8dee9); }
 /* W3／R407 步④：节尾 transient 注行（中性——固化结果/空结果那句，6s 自退）。与 .ide-op-error
    同住量高的 .ide-sec-body 之外（⛔ 进树体测量盒——同一条纪律）；红条记损失，这条记落点。 */
 .ide-op-note {
@@ -483,10 +556,11 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 /* ── B5b：空编辑区引导层（VS Code watermark 形——居中・dim・键帽 chip） ── */
 .ide-editor-empty {
   /* R1039：AI 坞是同一行里的右邻；引导层只铺编辑区，⛔ 盖到 AI 脸上（宽度现读坞宽）。
+     R1040：AI 独占时不再渲染本层；overflow:hidden 兜底，宽度落到 0 时子件也不许漏字。
      ⚠ 用显式 width 而⛔ 只写 left/right：dockview 的绝对定位子件在自动宽下会按父宽撑满，
      实测 right:320px 仍量到 1512px；calc(100% - 坞宽) 才能真的停在 AI 左缘。 */
   position: absolute; top: 0; bottom: 0; left: 0; right: auto;
-  width: calc(100% - var(--ide-ai-w, 0px)); z-index: 5;
+  width: calc(100% - var(--ide-ai-w, 0px)); z-index: 5; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   color: var(--ide-fg-dim, #8b949e); pointer-events: none; user-select: none;
 }
@@ -1507,6 +1581,8 @@ tr[data-workbench-keybindings-overridden] td:first-child { box-shadow: inset 2px
   background: var(--ide-panel-bg, rgba(30, 30, 30, 0.92)); font-size: 12px; line-height: 1.6;
 }
 .vv-term-gate .codicon { font-size: 22px; }
+.vv-term-gate .ide-error { width: min(560px, 100%); margin: 0; }
+.vv-term-gate .ide-error .ide-error-icon { font-size: 14px; }
 .vv-term-gate p { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .vv-term-gate-actions { display: flex; gap: 8px; }
 /* ── B70：终端多会话 tab 条 ── */

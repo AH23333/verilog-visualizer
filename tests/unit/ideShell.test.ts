@@ -744,7 +744,7 @@ describe('R369／#202：⑨ explorer 文件操作（树行右键菜单・新建/
     // en.ts 新键（i18n 完备性闸双向咬着——缺键/缺译都红）。
     for (const k of [
       '复制路径',
-      '操作没能做成：{msg}',
+      '文件没能新建',
       '没能问到工程目录，复制不了绝对路径。',
       '没能写进剪贴板：{msg}',
       '永久删除 {name}？',
@@ -878,7 +878,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
       expect(stripComments(read(p)), `${p} 手搓 transient 回潮`).not.toMatch(/setTimeout\(\(\) => set\w+\(null\), 6000\)/);
     }
     expect(spBody, '失败错误脸锚（data-workbench-source-save-error）').toContain('data-workbench-source-save-error');
-    expect(spBody, '失败诚实话（编辑器里这份还在——DocApp saveErr 同款）').toContain('没能保存（编辑器里这份还没落盘）：{msg}');
+    expect(spBody, '失败诚实话（编辑器里这份还在——DocApp saveErr 同款）').toContain("title={t('没能保存（编辑器里这份还没落盘）')}");
     // 失败路径⛔ 碰基线/洗标题（保存失败把 tab 标题洗白＝编谎）：catch 块切片只许 setSaveErr＋return false。
     // R423 改锚：saveDirtyNow 之前多了「落盘前对账」的 catch（读腿炸＝明说一句再照旧写）——
     // 切片锚从**写盘调用之后**找第一个 catch（那才是存盘失败脸），⛔ 拿全文件第一个 catch 当它。
@@ -919,7 +919,7 @@ describe('R370／#202：⑩ 源码写链（可编辑・脏标记・Ctrl+S 存盘
   });
 
   it('⑩f R423 外部改动冲突检测接线＋en.ts 新键（留话「本刀⛔ 做冲突检测」退役——断言搬到真链上）', () => {
-    for (const k of ['已保存。', '已保存（留档第 {n} 版）。', '没能保存（编辑器里这份还没落盘）：{msg}',
+    for (const k of ['已保存。', '已保存（留档第 {n} 版）。', '没能保存（编辑器里这份还没落盘）',
       '{name} 在盘上已被外部修改', '保留我的版本', '丢弃我的改动并重新加载', '重新加载当前文件']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
@@ -1483,7 +1483,7 @@ describe('R382／#202：⑭ 底部面板区（问题/输出两 tab——可开�
       .toContain('if (wasCompiling.current && !compiling)');
     expect(compile, '⛔ 跨窗注在场（同窗口两格共享——跨窗走 hostFire/宿主推送那族通道）').toContain('⛔ 跨窗');
     // en 新键（本刀点名——完备性闸双向咬着之外这里再钉在场）。
-    for (const k of ['面板', '切换问题面板', '问题', '诊断留档读不出：{msg}', '还没有编译日志——编译一次就会留档到这里。']) {
+    for (const k of ['面板', '切换问题面板', '问题', '诊断留档读不出', '还没有编译日志——编译一次就会留档到这里。']) {
       expect(en.includes(`'${k}':`), `en.ts 缺键：${k}`).toBe(true);
     }
   });
@@ -1852,8 +1852,8 @@ describe('R407／I5：AI 面板归位 dockview 右坞（固定列退役——用
     expect(shellCodeI5, '右坞落位（活动面板右侧）').toContain("position: { referencePanel: anchor.id, direction: 'right' }");
     expect(shellCodeI5, '组宽 320（initialWidth 一拍落位）').toContain('initialWidth: AI_PANEL_WIDTH');
     const addAuxBlock = shellCodeI5.slice(shellCodeI5.indexOf('const addAuxPanel = (dock: DockviewApi): void =>'), shellCodeI5.indexOf('/** R584'));
-    expect(addAuxBlock, '空场补开（无 referencePanel 也立空编辑组当锚，不再铺满）').toContain('referenceGroup: host');
-    expect(addAuxBlock, '空场⛔ 直落 base 铺满整行（侧栏 starved 病根）').not.toContain('dock.addPanel(base);');
+    expect(addAuxBlock, '空场补开：AI 唯一组铺满编辑区（R1040 用户裁决）').toContain('dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH });');
+    expect(addAuxBlock, '空场⛔ 再立空宿主组（用户点名不要留空编辑组）').not.toContain('addGroup()');
     // onReady 常驻补齐：宽窗缺省开（R392 同判据 1080）＋补开后活动面回编辑区（addPanel 会把
     // 活动面板拨成 ai——留着＝点卡开的格不在活动组）。
     expect(shellCodeI5, 'onReady 宽窗补开').toContain('addAuxPanel(e.api);');
@@ -2116,7 +2116,7 @@ describe('W3／R415：编辑器给那两颗配置档画红线（MAP#43／#50—�
     expect(deskRoster('checkConfigText'), '两份 DESK_LOCAL_RPC 逐字相同・这颗在两份里').toBe(true);
     expect(deskHostRoster('checkConfigText'), '假宿主名册在册（按名问，⛔ 钉尾巴）').toBe(true);
     expect(read('shared/apiRequired.json'), 'deskLocal＝⛔ 进契约（agent 面有这颗＝R170 反尺）').not.toContain('checkConfigText');
-    expect(read('src/i18n/en.ts'), '那句失败脸前缀有英文项').toContain("'红线读不到：{msg}': 'Cannot read the in-editor checks: {msg}'");
+    expect(read('src/i18n/en.ts'), '那句失败脸前缀有英文项').toContain("'红线读不到': 'Cannot read the in-editor checks'");
   });
 
   it('R415b 生命周期三件・域界只走那颗主人・严重度只看那颗布尔（⛔ 匹配上屏文案＝#153 那一族）', () => {
@@ -2424,11 +2424,11 @@ describe('批次 A-1：主题 token 管线（themeTokens.ts 单一真源）', ()
 /** UI 拉齐批 B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫，四颗按钮全真接）。 */
 describe('UI 拉齐批 B5b：空编辑区引导层', () => {
   const shell = read('src/app/IdeShell.tsx');
-  it('显隐真源＝除 AI 外没有面板（⛔ 第二颗 state；AI 在右坞时编辑区仍算空）＋锚＋条件渲染', () => {
-    expect(shell, '显隐算式（api 未挂＝不显示——onReady 补 welcome 前不闪引导层；AI 唯一＝编辑区空）')
+  it('显隐真源＝真的没有面板（AI 独占＝正文，⛔ 再盖引导层）＋锚＋条件渲染', () => {
+    expect(shell, '布局档 editorEmpty（AI 唯一＝按正文铺满，⛔ 当右坞）')
       .toContain('const editorEmpty = !!api && api.panels.every((p) => p.id === AI_PANEL_ID);');
     expect(shell).toContain('data-workbench-editor-empty');
-    expect(shell).toContain('{editorEmpty && (');
+    expect(shell, '引导层只在 api.panels.length===0 时挂（R1040：AI 独占时不盖脸）').toContain('{api?.panels.length === 0 && (');
   });
   it('四颗按钮全真接 ctx 主人（⛔ 装饰文字——每颗都点得出真动作）', () => {
     expect(shell, '转到文件→文件快开').toContain("onClick={() => openPalette('files')}");

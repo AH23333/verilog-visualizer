@@ -48,8 +48,9 @@ import { parentDir as parentDirOf } from '../lib/vpath';
 import * as bindingWatch from './bindingWatch';
 import { useSyncExternalStore } from 'react';
 import { errorText } from './errorText';
+import IdeError from './IdeError';
 
-/** 宿主那句带 `[API_*]` 的失败串原样上屏（共享 errorText 统一裁 160——⛔ 就地再复制一份）。 */
+/** R1040：宿主失败串不再原样上屏——统一交给 IdeError 翻人话，`[CODE]` 只进技术详情。 */
 /** 文件图标按扩展名分流（codicons——.djs 电路文档/编译域源码/json/markdown/其余通用文件）。 */
 const iconOf = (rel: string) => {
   if (/\.djs$/i.test(rel)) return 'codicon-circuit-board';
@@ -668,7 +669,7 @@ export default function UnifiedTree({ open, onToggleOpen, onCollapseAll, treeEpo
           </Tree>
         </div>
       )}
-      {err && <p className="ide-op-error" role="alert" data-workbench-u-error>{err}</p>}
+      {err && <IdeError error={err} context="explorer" compact data-workbench-u-error="" />}
       {/* 本节的文件操作组装器（kind 'u'：右键/空白菜单、新建/重命名/删除/复制剪切粘贴/部件角色——
           组装/发枪/错误脸都住 ExplorerOps，本组件只递触发信封与失效链——R369「主人持触发」分工）。
           onChanged 递目录提示（undefined＝无需失效——role 切换不动盘面清单）。

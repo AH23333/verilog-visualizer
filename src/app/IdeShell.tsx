@@ -25,6 +25,7 @@ import DocApp from '../doc/DocApp';
 import { requestIdeOpen, onIdeOpen } from './ideBus';
 import { showNotice } from './notice';   // R422：命令没人接时的明确反馈（⛔ 无声失败）
 import { errorText } from './errorText';
+import IdeError from './IdeError';
 import { statusCountsLabel } from './statusCounts';
 import { openProjectWindow, openOutcomeText, registerRootSwapHooks, type OpenProjectOutcome } from './openWindowDecision';   // 批次⑭／§6-B：开工程走那颗共用决策；批次⑮：换根挂钩注册在本壳
 // UI 拉齐批 B45：「打开最近的工程…」快选组装与 verbatim 剥离（⛔ 壳里再拼 basename——Home 同颗）。
@@ -1551,18 +1552,18 @@ function SourcePanel(props: IDockviewPanelProps) {
         </div>
       )}
       {/* R370：保存失败错误脸（住到存成——基线与 tab 前缀同进退，⛔ 洗白）。 */}
-      {saveErr && <p className="ide-op-error" role="alert" data-workbench-source-save-error>{t('没能保存（编辑器里这份还没落盘）：{msg}', { msg: saveErr })}</p>}
+      {saveErr && <IdeError error={saveErr} context="editor" title={t('没能保存（编辑器里这份还没落盘）')} action={t('编辑器里这份还在；检查磁盘空间和写入权限后，再按 Ctrl+S 重试。')} compact data-workbench-source-save-error="" />}
       {/* R415：读数腿炸了＝画不出红线，明说这一格（⛔ 把"我读不到"演成"你没有错"） */}
-      {cfgErr && <p className="ide-op-error" role="alert" data-workbench-source-config-error>{t('红线读不到：{msg}', { msg: cfgErr })}</p>}
+      {cfgErr && <IdeError error={cfgErr} context="editor" title={t('红线读不到')} compact data-workbench-source-config-error="" />}
       {/* 批次④：盘上这份读不回来了（删/目录/二进制）——常驻横幅（toast 会自退，这脸不撤到读回为止）。 */}
-      {diskGone && <p className="ide-op-error" role="alert" data-workbench-source-disk-gone>{diskGone.msg}</p>}
+      {diskGone && <IdeError error={diskGone.msg} context="editor" title={t('盘上这份文件读不出来了')} compact data-workbench-source-disk-gone="" />}
       {/* R415：`.vv` 族三名在本壳只读（写侧那颗跳目录闸为的是同一棵树里的审计账与授权档——
           R416 声明档并入），先把这件事说明白再让人去按 Ctrl+S——指的那条路是树上已经有的那颗钮，
           ⛔ 编一条新机制。层表⛔ 在这（可编辑——"保存前校验"正主）。 */}
       {roDoc && <p className="d" data-workbench-source-config-readonly>{t('这颗档在桌面壳里只读：写那一侧的闸保护同一棵树里的审计账与授权档。红线照样画；要改就右键这颗→「在文件管理器里显示」。')}</p>}
       <div className="vv-source" data-workbench-source ref={hostRef} style={diffOpen ? { display: 'none' } : undefined}>
         {err
-          ? <p className="d" role="alert" data-workbench-source-error>{openErrMsg(err)}</p>
+          ? <IdeError error={openErrMsg(err)} context="editor" title={t('文件打开失败')} data-workbench-source-error="" />
           : body === null
             ? <p className="d" role="status" aria-live="polite">{t('读取中…')}</p>
             : null}
@@ -1639,7 +1640,7 @@ function DocPanel(props: IDockviewPanelProps) {
   }, [path]);
   return (
     <div className="ide-panel-host" data-workbench-panel-doc>
-      {err && <p className="d" role="alert" data-workbench-panel-doc-error>{t('文档没能打开：{msg}', { msg: err })}</p>}
+      {err && <IdeError error={err} context="editor" title={t('文档没能打开')} data-workbench-panel-doc-error="" />}
       {/* R466（用户验收⑥）：embedded＝壳内面板——DocApp 自带的设置浮钮（SettingsDock）是独立页的脸，
           进壳后设置走顶部菜单（文件▸设置）与活动栏齿轮，⛔ 浮钮回潮。 */}
       <DocApp embedded />
@@ -1675,14 +1676,10 @@ const addAuxPanel = (dock: DockviewApi): void => {
     dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH, position: { referencePanel: anchor.id, direction: 'right' } });
     return;
   }
-  // R1038：空场不能把 AI 直接铺满——它会被 measureRow 当成右坞占满整行，
-  // fitSideColumn 的可用宽成负数，所有侧栏视图都误报「窗口太窄」。
-  // R1039（用户裁决「不要留空编辑组」）：仍立这颗宿主组承载左半行（dockview 单组必铺满，
-  // 没有它 AI 就成整行），但空组的 tab 条由 ide.css 收起；用户看到的是编辑区空态，不是空组。
-  const host = dock.groups[0] ?? dock.addGroup();
-  dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH, position: { referenceGroup: host, direction: 'right' } });
-  // addPanel 会把新组设为活动组；把焦点还给空编辑组，下一颗源码面板才开在编辑区。
-  host.focus();
+  // R1040（用户裁决：关欢迎页后 AI 该自动填充，⛔ 闪一下又缩回 320 留空）：
+  // 空场没有编辑内容，AI 就是正文——不立空宿主组，直接让唯一组铺满编辑区。
+  // 侧栏算式在 editorEmpty 档把 aiW 当 0（见 sideFit），不会再把整行当成右坞而误报窄窗。
+  dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH });
 };
 
 /** R584：快捷键页的坞格壳——本体照交 `KeybindingsView`（它⛔ 吃 dockview props），壳只补那颗标题翻新臂。 */
@@ -1801,6 +1798,9 @@ export default function IdeShell() {
   // 重渲染的拍子（面板增删都走它），真值每渲染从 api 现读。
   const [auxTick, setAuxTick] = useState(0);
   const auxOpen = auxTick >= 0 && !!api?.getPanel(AI_PANEL_ID);
+  // R1040：编辑区是否只剩 AI（含全关）。AI 独占时它就是编辑正文，不再当右坞参与侧栏预算；
+  // 文件一开（或欢迎页回来）立刻恢复右坞身份。⛔ 第二颗 state：面板真值照旧现读 api。
+  const editorEmpty = !!api && api.panels.every((p) => p.id === AI_PANEL_ID);
   useEffect(() => {
     if (!api) return;
     // R1036：开/关一格会连发多条 layout 事件（add / size / active）；旧形每条都
@@ -1814,18 +1814,8 @@ export default function IdeShell() {
     const ev = api.onDidLayoutChange(bump);
     return () => { ev.dispose(); if (raf) cancelAnimationFrame(raf); };
   }, [api]);
-  // R1038：关掉最后一个编辑面板（欢迎页/源码格）后，AI 会成为唯一组并被 dockview 拉满整行；
-  // 它不再是「右坞」，measureRow 的 aiW≈窗口宽 ⇒ 侧栏全被判 starved。这里把空编辑组补回 AI 左侧，
-  // AI 恢复右坞（用户拖过的宽度照旧）。只认「全 dock 仅 AI 一颗面板、且只有一组」——正常布局（空编辑组＋AI＝两组）不碰。
-  useEffect(() => {
-    if (!api) return;
-    const ai = api.getPanel(AI_PANEL_ID);
-    if (!ai || api.panels.length !== 1 || api.groups.length !== 1) return;
-    const host = api.addGroup({ direction: 'left', referencePanel: ai.id });
-    // 用户拖过的坞宽照旧（⛔ 关欢迎页把 513 悄悄收回 320；没拖过才吃缺省）。
-    ai.api.group.api.setSize({ width: aiUserWRef.current || AI_PANEL_WIDTH });
-    host.focus();
-  }, [api, auxTick]);
+  // R1040：关掉最后一个编辑面板后，dockview 会让 AI 唯一组铺满编辑区——这是用户要的
+  // 「自动填充」，不再补空宿主组把它拉回 320。侧栏由 sideFit 的 editorEmpty 档单独保。
   // R592／#30：**一行里四列各拿多少**——真窗量到侧栏那颗 300 从 1920 到 400 纹丝不让（`--ide-side` 只吃
   //   用户的档＋`clampSide`，全仓⛔ 任何一处看过窗口宽），于是画布宿主＝1252／652／472／292／212／132／**100**、
   //   画布那格只剩 1012／412／232／256／176／~96／**64**，400 那档编辑区撞到自己 ~100px 下限后右缘 448
@@ -1874,9 +1864,11 @@ export default function IdeShell() {
     // 天花板只拦「拖过界」的超宽，⛔ 连正常 320 档一起压：窄窗里 AI 仍是 320 优先、侧栏让位；
     // 否则侧栏会误以为 AI 只有 153，反把 AI 压到地板、宿主跌破 239。
     const aiCap = Math.max(AI_PANEL_WIDTH, aiCeiling);
-    const aiObserved = rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0;
+    // R1040：编辑区只剩 AI 时，它是正文而不是右坞——参与侧栏预算的 aiW 记 0，
+    // 否则「AI 自动填满」会被 fitSideColumn 当成占满整行，把侧栏判 starved 收掉。
+    const aiObserved = editorEmpty ? 0 : rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0;
     return fitSideColumn({ iw: rowMeasure.iw, abW: rowMeasure.abW, aiW: Math.min(aiObserved, aiCap), userSide: sideWidth, sideMin: SIDE_MIN });
-  }, [rowMeasure, sideWidth]);
+  }, [editorEmpty, rowMeasure, sideWidth]);
   // R619／#33 二段（2026-11-29 用户授权批裁：浮层案作废→坞宽三段钳制）：窄窗里坞让宽、宿主守 239。
   // sideW 吃 sideFit 的**渲染后**现值（starved 收起拍先在这里让出来，坞再据此定数——⛔ 环：setSize
   // 只影响下一拍 rowMeasure 的 aiW 现读，单向流）。userW 正本＝aiUserWRef：未钳每现存刷现读
@@ -1926,6 +1918,18 @@ export default function IdeShell() {
     const panel = api?.getPanel(AI_PANEL_ID);
     if (!panel) return;
     const aiW = rowMeasure.aiW;
+    // R1040：编辑区只剩 AI ＝ AI 是正文，不是右坞。清掉右坞时代的 max（否则宽窗里仍被
+    // 1273 一类旧上限截住，右侧留白），并让它铺满侧栏以外的编辑区；用户拖过的 aiUserWRef
+    // 原样保留，等文件/欢迎页回来时再交还右坞宽度。
+    if (editorEmpty) {
+      if (aiConstraintRef.current.min !== AI_PANEL_MIN_WIDTH || aiConstraintRef.current.max !== Number.MAX_SAFE_INTEGER) {
+        aiConstraintRef.current = { min: AI_PANEL_MIN_WIDTH, max: Number.MAX_SAFE_INTEGER };
+        panel.api.group.api.setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH, maximumWidth: Number.MAX_SAFE_INTEGER });
+      }
+      const fullWidth = Math.max(AI_PANEL_MIN_WIDTH, rowMeasure.iw - rowMeasure.abW - sideFit.width);
+      if (rowMeasure.iw > 0 && Math.abs(aiW - fullWidth) > 1) panel.api.group.api.setSize({ width: fullWidth });
+      return;
+    }
     const userW = aiUserWRef.current || aiW;
     const fit = fitAiDockWidth({ iw: rowMeasure.iw, abW: rowMeasure.abW, sideW: sideFit.width, userW, hostMin: EDITOR_HOST_MIN });
     // R1039：拖拽中的硬天花板——侧栏开着时给用户侧栏原宽留座（不是只留 170 下界），
@@ -1987,7 +1991,7 @@ export default function IdeShell() {
       return;
     }
     if (aiW > 0) aiUserWRef.current = aiW;
-  }, [api, rowMeasure, sideFit.width, sideOpen, sideWidth, auxTick]);
+  }, [api, editorEmpty, rowMeasure, sideFit.width, sideOpen, sideWidth, auxTick]);
   // 块⑤：工作台焦点台账——活动格变化记进 workbenchFocus（AIPanel 上下文注入的「当前文件」
   // 真源；⛔ React state 第二颗——台账模块现读现问）。起手先记一颗（onReady 后活动格已在）。
   useEffect(() => {
@@ -3284,10 +3288,8 @@ export default function IdeShell() {
   const editorPanelPosition = (): { position: AddPanelPositionOptions } | null => {
     const anchor = editorAnchorPanel();
     if (anchor) return { position: { referencePanel: anchor } };
-    // R1038：欢迎页关掉后留着一颗空编辑组（AI 左侧的宿主）——新编辑面板要落回这块空组，
-    // 不能再按「只剩 AI」去 AI 左侧建第三组（空组被晾在中间＝编辑区裂成两半）。
-    const emptyHost = api?.groups.find((g) => g.panels.length === 0);
-    if (emptyHost) return { position: { referenceGroup: emptyHost } };
+    // R1040：关欢迎页后 AI 是唯一组、铺满编辑区；新编辑面板在 AI 左侧建组，
+    // 让 AI 回到右坞身份（宽度由上面的钳制臂收回用户档）。
     if (api?.getPanel(AI_PANEL_ID)) return { position: { referencePanel: AI_PANEL_ID, direction: 'left' } };
     return null;
   };
@@ -3535,8 +3537,7 @@ export default function IdeShell() {
   }, [api]);
 
   const allEmpty = sources !== null && docs !== null && sources.sources.length === 0 && docs.docs.length === 0;
-  // B5b：空编辑区显隐真源（api.panels.length——auxTick 强制重渲染带它走，⛔ 第二颗 state）。
-  const editorEmpty = !!api && api.panels.every((p) => p.id === AI_PANEL_ID);
+  // B5b：空编辑区显隐真源已在布局段声明（editorEmpty——auxTick 强制重渲染带它走）。
   // B8c：齿轮「管理」菜单真项（设置/键盘快捷键/命令面板/转到文件——全走 ctx 主人，⛔ 空枪装饰项）。
   //  B9：键盘快捷键入列（VS Code Manage 菜单同位——「首选项」族的键盘面入口）。
   const gearItems: ContextMenuItem[] = [
@@ -3673,7 +3674,7 @@ export default function IdeShell() {
               </section>
             ) : (
               <>
-            {sideErr && <p className="d" role="alert" data-workbench-list-error>{t('清单没能读出来：{msg}', { msg: sideErr })}</p>}
+            {sideErr && <IdeError error={sideErr} context="explorer" title={t('清单没能读出来')} compact data-workbench-list-error="" />}
             {sources === null || docs === null
               ? <p className="d" role="status" aria-live="polite">{t('读取中…')}</p>
               : (
@@ -3738,9 +3739,9 @@ export default function IdeShell() {
                 已挂载 tab 的 aria-label 由 `useDockTitle` 那一拍翻新（R584）。 */}
             {statusKnown && <DockviewReact className="dockview-theme-vs" components={components} messages={dockviewMessages()} onReady={onReady} />}
             {/* B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫；四颗按钮全真接 ctx 主人，
-                ⛔ 装饰文字）。显隐真源＝api.panels.length（onDidLayoutChange→auxTick 强制重渲染
-                带它走——⛔ 第二颗 state）。 */}
-            {editorEmpty && (
+                ⛔ 装饰文字）。显隐真源＝api.panels.length===0（onDidLayoutChange→auxTick 强制重渲染
+                带它走——⛔ 第二颗 state）。R1040：AI 独占时它是正文，⛔ 再把快捷键提示盖到它脸上。 */}
+            {api?.panels.length === 0 && (
               <div className="ide-editor-empty" data-workbench-editor-empty>
                 {/* R532·U9：键帽全走命令注册表投影（commandAcceleratorLabel——用户键位覆盖同面孔，
                     ⛔ 手写 'Ctrl+P' 平台串：mac 上显示 Ctrl＝假脸〔palette/菜单早同一把尺〕）。 */}

@@ -90,12 +90,12 @@ describe('R543·loomy F1：openExample 成功腿共盘表刷新拍', () => {
     const body = read('src/app/Home.tsx');
     expect(body, '共享错误文本已入列').toContain("import { errorText } from './errorText';");
     expect(body, '本地 why helper 退役').not.toContain('const why =');
-    expect(body, '新文档失败说清动作').toContain("t('新建文档失败：{msg}', { msg: err })");
+    expect(body, '新文档失败说清动作').toContain("<IdeError error={err} context=\"home\" title={t('新建文档失败')}");
     expect(body, '初始化失败先翻人话').toContain('const fail = initProjectFailure(initErr);');
-    expect(body, '初始化工程失败说清动作').toContain("t('初始化工程失败：{msg}', { msg: fail.message })");
-    expect(body, '打开文件夹失败说清动作').toContain("t('打开文件夹失败：{msg}', { msg: revealDirErr })");
-    expect(body, '示例加载失败说清动作').toContain("t('示例电路加载失败：{msg}', { msg: exampleErr })");
-    expect(body, 'Verilog 清单读失败说清对象').toContain("t('Verilog 清单没能读出来：{msg}', { msg: srcErr })");
+    expect(body, '初始化工程失败说清动作').toContain("title={t('初始化工程失败')}");
+    expect(body, '打开文件夹失败说清动作').toContain("<IdeError error={revealDirErr} context=\"home\" title={t('打开文件夹失败')}");
+    expect(body, '示例加载失败说清动作').toContain("<IdeError error={exampleErr} context=\"home\" title={t('示例电路加载失败')}");
+    expect(body, 'Verilog 清单读失败说清对象').toContain("<IdeError error={srcErr} context=\"home\" title={t('Verilog 清单没能读出来')}");
     expect(body, '空泛失败前缀不再上屏').not.toContain("t('失败：')");
   });
 });

@@ -26,6 +26,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { t } from '../i18n';
+import IdeError from './IdeError';
 import {
   bridgeTermOpen, bridgeTermWrite, bridgeTermRead, bridgeTermResize, bridgeTermClose, bridgeTermList, bridgeTermInterrupt, bridgeTermEnable, bridgeStatus, bridgeClipboardReadText,
 } from '../lib/host/desktop';
@@ -609,7 +610,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
           <span className="codicon codicon-lock" aria-hidden="true" />
           <p>{t('终端默认关闭。启用后，shell 可执行任意进程；请只在信任当前工程时开启。')}</p>
           {enableErr !== null && (
-            <p role="alert" data-workbench-terminal-enable-error>{t('启用终端失败：{msg}', { msg: enableErr })}</p>
+            <IdeError error={enableErr} context="problem" title={t('启用终端失败')} compact data-workbench-terminal-enable-error="" />
           )}
           <div className="vv-term-gate-actions">
             <button type="button" className="vv-bp-filter-sev" data-workbench-terminal-enable
@@ -628,8 +629,7 @@ export default function TerminalPanel({ visible }: { visible: boolean }) {
       )}
       {phase === 'dead' && err !== null && (
         <div className="vv-term-gate" data-workbench-terminal-error>
-          <span className="codicon codicon-error" aria-hidden="true" />
-          <p role="alert">{t('终端起不来：{msg}', { msg: err })}</p>
+          <IdeError error={err} context="problem" title={t('终端起不来')} compact />
         </div>
       )}
     </div>

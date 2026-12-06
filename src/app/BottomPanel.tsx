@@ -48,6 +48,7 @@ import { findHits, splitByHits, clampActiveHit, stepActiveHit } from './outputSe
 import { copyText } from './ExplorerOps';
 import { showNotice } from './notice';
 import { errorText } from './errorText';
+import IdeError from './IdeError';
 // B31：输出自动跟尾（钉尾判据住 outputFollow.ts——⛔ tsx 里手写几何）。
 import { isAtTail, shouldFollowOnUpdate } from './outputFollow';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as RKeyboardEvent } from 'react';
@@ -425,7 +426,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
       <div className="vv-bp-body" data-workbench-panel-body role="tabpanel" id="vv-bp-problems-body"
         aria-labelledby="vv-bp-tab-problems" hidden={tab !== 'problems'}>
           {err && (
-            <p className="vv-bp-error" data-workbench-panel-error role="alert">{t('诊断留档读不出：{msg}', { msg: err })}</p>
+            <IdeError error={err} context="problem" title={t('诊断留档读不出')} compact data-workbench-panel-error="" />
           )}
           {allRows.length === 0 ? (
             err ? null : (
@@ -498,7 +499,7 @@ export default function BottomPanel({ tab, onTabChange, maximized = false, onMax
           hidden={tab !== 'output'}
           onScroll={(e) => { followTailRef.current = isAtTail(e.currentTarget); }}>
           {err && outChannel === 'compile' ? (
-            <p className="vv-bp-error" data-workbench-panel-error role="alert">{t('诊断留档读不出：{msg}', { msg: err })}</p>
+            <IdeError error={err} context="problem" title={t('诊断留档读不出')} compact data-workbench-panel-error="" />
           ) : (outChannel === 'compile' ? !!snap?.log : outLogShown !== '') ? (
             /* B23：查找切片渲染（hit 段挂 mark＋活动命中锚——滚动定位 effect 认锚；⛔ innerHTML——日志
                 是外来文本，切片成 React 元素＝注入面零）。B62：pre 三路共用（outLogShown 已分路）。 */

@@ -64,6 +64,7 @@ import { explorerClipboard } from './explorerClipboard';   // R666g（F1）：�
 // R456／报障⑦：右键绑定组对齐扩展壳 explorer/context（5 项，见文件头注与 bindingMenu.ts）。
 import { requestIdeOpen } from './ideBus';
 import { errorText } from './errorText';
+import IdeError from './IdeError';
 import {
   openBindingPicker, auditBindings, completeBindings, openBindingConfig, type BindingActionDeps,
 } from './bindingMenu';
@@ -201,7 +202,8 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
   // 6s 自退/重入重计时/卸载摘计时器都住在 hook，这里只留两张脸的分家语义）。
   // B83：错误句同步进通知历史（就地行 6s 会退——铃铛徽章/历史面里查得到「刚才哪颗没做成」，
   //  ⛔ 弹 toast 双呈吵）。包一处＝全族入座（⛔ 每调用点加行）。
-  const { note: opErr, flashNote: flashRaw } = useTransientNote();
+  // R1040：错误脸由 <IdeError> 统一翻人话——这里存原始串（⛔ 在 hook 里先翻，免得二次套动作）。
+  const { note: opErr, flashNote: flashRaw } = useTransientNote(6000, { translate: false });
   const flash = (s: string) => { recordNoticeHistory(s, 'error'); flashRaw(s); };
   // W3／R407 步④：节尾 transient 注行（中性——固化结果那句；与错误脸分家：红条记损失要留住，
   // 这条记落点看过就该让位——各挂各的 hook 实例，计时互不干扰）。
@@ -571,7 +573,7 @@ export default function ExplorerOps({ req, onRequestDone, onChanged, projectRoot
       {/* W3 步④：节尾 transient 注行（中性——固化结果那句，6s 自退；与错误脸同住量高的
           .ide-sec-body 之外，⛔ 进树体测量盒——.ide-sec-truncated 同一条纪律）。 */}
       {opNote && <p className="ide-op-note" role="status" data-workbench-op-note>{opNote}</p>}
-      {opErr && <p className="ide-op-error" role="alert" data-workbench-op-error>{t('操作没能做成：{msg}', { msg: opErr })}</p>}
+      {opErr && <IdeError error={opErr} context="explorer" compact data-workbench-op-error="" />}
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} menuId="explorer-ops" onClose={() => setMenu(null)}
           items={unifiedMenuItems(menu.nodeId, menu.selection)} />

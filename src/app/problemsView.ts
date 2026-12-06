@@ -16,6 +16,7 @@
  */
 
 import { t } from '../i18n';   // editorActions/editorPrefs 同款：纯逻辑直用 t（severity 词面同步）
+import { userErrorInline } from './userError';
 
 /** 统一行形（两族数据源折进同一颗——分组/过滤只认它）。 */
 export interface PanelRow {
@@ -91,7 +92,7 @@ export interface CompileRowLike { fileName: string; line: number | null; message
 export function buildPanelRows(cfgRows: readonly ConfigRowLike[], compileRows: readonly CompileRowLike[], bindRows: readonly BindRowLike[] = []): PanelRow[] {
   return [
     ...cfgRows.map((c): PanelRow => ({ path: c.path, line: c.line, message: c.message, severity: c.error ? 'error' : 'warning', source: 'config' })),
-    ...compileRows.map((p): PanelRow => ({ path: p.fileName, line: p.line, message: p.message, severity: p.severity, source: 'log' })),
+    ...compileRows.map((p): PanelRow => ({ path: p.fileName, line: p.line, message: userErrorInline(p.message, 'problem'), severity: p.severity, source: 'log' })),
     // U2/F11：绑定账第三源（默认 []＝旧两源调用方零改动兼容；面板与状态栏计数必须都喂这颗——⛔ 两读数打架）。
     ...bindRows.map((b): PanelRow => ({ path: b.path, line: null, message: b.message, severity: 'warning', source: 'bind' })),
   ];

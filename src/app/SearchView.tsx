@@ -5,6 +5,7 @@ import { groupRows, splitHitText, truncationKey, parseGlobs, isReplaceReady, rep
 import { buildJsRe, replaceOne, pushReplaceUndo, hasReplaceUndo, undoLastReplace, isBoundaryEngineMiss } from './searchReplace';
 import { imeComposing } from './keyboardGuards';
 import { errorText } from './errorText';
+import IdeError from './IdeError';
 
 /**
  * 批次 C1：侧栏「搜索」视图（VS Code 搜索面对表——输入框＋三开关＋按文件分组结果＋点行跳编辑区）。
@@ -348,7 +349,7 @@ export default function SearchView({ session, onPatch, focusTick, onOpenHit }: P
         </div>
       )}
       {session.error && (
-        <p className="ide-op-error" data-workbench-search-error role="alert">{t('搜索没能跑起来：{msg}', { msg: session.error })}</p>
+        <IdeError error={session.error} context="explorer" title={t('搜索没能跑起来')} compact data-workbench-search-error="" />
       )}
       {/* E12（19 号档·fs 事件链批）：外部改盘后旧回包是旧盘面的照片——点击跳陈旧行号/死档
           还挂清单。⛔ 偷偷清结果（用户的工作上下文照留）：抬旗照实说＋一键重搜（VS Code

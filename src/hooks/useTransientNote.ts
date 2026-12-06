@@ -9,6 +9,7 @@
  * 两类各一颗实现，⛔ 再手搓第三遍。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { userErrorInline } from '../app/userError';
 
 export interface TransientNote {
   /** 当前注行文案（null＝没有）。渲染归各格自己（形态不变）。 */
@@ -21,7 +22,9 @@ export interface TransientNote {
   clearNote: () => void;
 }
 
-export function useTransientNote(timeoutMs: number = 6000): TransientNote {
+export function useTransientNote(timeoutMs: number = 6000, options: { translate?: boolean } = {}): TransientNote {
+  const translate = options.translate ?? true;
+  const shape = useCallback((s: string) => (translate ? userErrorInline(s, 'notice') : s), [translate]);
   const [note, setNote] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
@@ -29,13 +32,14 @@ export function useTransientNote(timeoutMs: number = 6000): TransientNote {
   }, []);
   const flashNote = useCallback((s: string) => {
     cancel();
-    setNote(s);
+    // R1040：行内回执也是用户可见出口——带 `[CODE]` 的宿主串统一翻人话。
+    setNote(shape(s));
     timer.current = setTimeout(() => setNote(null), timeoutMs);
-  }, [cancel, timeoutMs]);
+  }, [cancel, shape, timeoutMs]);
   const holdNote = useCallback((s: string) => {
     cancel();
-    setNote(s);
-  }, [cancel]);
+    setNote(shape(s));
+  }, [cancel, shape]);
   const clearNote = useCallback(() => {
     cancel();
     setNote(null);

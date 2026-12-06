@@ -20,6 +20,8 @@
  *   dismiss 时同时摘掉 Entry 上的回调引用（捕获的上下文早释放）。
  */
 
+import { userErrorInline } from './userError';
+
 export type NoticeSeverity = 'info' | 'warn' | 'error';
 
 /** 提示上的一颗按钮（R213 沙盒 toast 同款形）：渲染层点击＝run 后 dismiss。 */
@@ -121,7 +123,10 @@ function notifyHistory(): void {
  *  id 缺省＝自增序号（公开臂 recordNoticeHistory 的独立入账＝徽章 +1）；showNotice 传自己的
  *  队列 id＝历史行与队列入账同步（seq 只涨一次——⛔ 徽章数翻倍）。 */
 function recordHistory(text: string, severity: NoticeSeverity, id?: number): void {
-  history.push({ id: id ?? ++seq, text, severity, at: Date.now() });
+  // R1040：历史面也是用户可见出口——就地错误族（ExplorerOps/UnifiedTree flash）原样递带码串，
+  // 统一在入账口翻成人话；普通提示原样。
+  const shown = userErrorInline(text, 'notice');
+  history.push({ id: id ?? ++seq, text: shown, severity, at: Date.now() });
   if (history.length > HISTORY_CAP) history.splice(0, history.length - HISTORY_CAP);
   rebuildHistory();
   notifyHistory();
@@ -206,9 +211,11 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
   const severity = options.severity ?? 'info';
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sticky = options.sticky ?? false;
+  // R1040：toast 也是用户可见出口——带 `[CODE]` 的开发串先翻人话；普通提示原样。
+  const shownText = userErrorInline(text, 'notice');
 
   // 审查 N2：去重键＝text+severity（⛔ 只按 text——error 会被一句同文案的 info 重入降级）。
-  const dup = entries.find((e) => e.text === text && e.severity === severity);
+  const dup = entries.find((e) => e.text === shownText && e.severity === severity);
   if (dup) {
     if (dup.timer) clearTimeout(dup.timer);
     // 审查 N2：action/sticky **只在显式提供时覆盖**——旧码 `dup.action = options.action` 会让
@@ -228,7 +235,7 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
   const closed = new Promise<void>((res) => { resolveClosed = res; });
   const id = ++seq;
   const entry: Entry = {
-    id, text, severity, action: options.action, closed,
+    id, text: shownText, severity, action: options.action, closed,
     timeoutMs: sticky ? null : timeoutMs,
     remainingMs: timeoutMs,
     dueAt: 0,
@@ -237,7 +244,7 @@ export function showNotice(text: string, options: NoticeOptions = {}): NoticeHan
   };
   entries.push(entry);
   if (entry.timeoutMs !== null) armTimer(entry);
-  recordHistory(text, severity, id);   // B7a：新颗入账（历史面——visible 队列之外的那本账；同步队列 id——seq 只涨一次）
+  recordHistory(shownText, severity, id);   // B7a：新颗入账（历史面——visible 队列之外的那本账；同步队列 id——seq 只涨一次）
   // 审查 P3：挤帽⛔ 不分 sticky——批次⑩接的「失败→重试」action 臂全靠 sticky 保住按钮，
   // 瞬时连发 5+ 条普通 toast 就把重试入口无声挤走。优先挤最旧的非 sticky（timer!==null）；
   // 全队都是 sticky 才挤最旧那颗（那是真没处放了——sticky 本就要求用户亲手关）。

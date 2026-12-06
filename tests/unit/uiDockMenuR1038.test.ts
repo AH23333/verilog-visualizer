@@ -20,27 +20,32 @@ function between(src: string, start: string, end: string): string {
   return src.slice(a, b);
 }
 
-describe('R1038：AI 空场/唯一面板不得把编辑区吃满', () => {
-  it('空场补开先立/复用空编辑组，AI 仍是 referenceGroup 右侧 320 坞', () => {
+describe('R1040：关欢迎页后 AI 自动填充，不留空编辑组', () => {
+  it('空场补开＝AI 唯一组铺满；⛔ 再立空宿主组', () => {
     const block = between(shell, 'const addAuxPanel = (dock: DockviewApi): void => {', '\n};');
-    expect(block).toContain('const host = dock.groups[0] ?? dock.addGroup();');
-    expect(block).toContain('referenceGroup: host');
-    expect(block).toContain('initialWidth: AI_PANEL_WIDTH');
-    expect(block).not.toContain('dock.addPanel(base);');
+    expect(block).toContain('dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH });');
+    expect(block).not.toContain('addGroup()');
+    expect(block).not.toContain('referenceGroup');
   });
 
-  it('AI 成唯一面板时补回空编辑组并收回用户坞宽（关欢迎页这一路也接住）', () => {
-    const block = between(shell, '// R1038：关掉最后一个编辑面板', '}, [api, auxTick]);');
-    expect(block).toContain('api.panels.length !== 1');
-    expect(block).toContain('api.groups.length !== 1');
-    expect(block).toContain("api.addGroup({ direction: 'left', referencePanel: ai.id })");
-    expect(block).toContain('setSize({ width: aiUserWRef.current || AI_PANEL_WIDTH })');
+  it('空编辑区时侧栏预算把 AI 当正文（aiW 记 0），⛔ 判 starved', () => {
+    const block = between(shell, 'const sideFit = useMemo(() => {', '}, [editorEmpty, rowMeasure, sideWidth]);');
+    expect(block).toContain('const aiObserved = editorEmpty ? 0 :');
+    expect(block).toContain('return fitSideColumn(');
   });
 
-  it('新编辑面板落回空编辑组，不再在 AI 左侧裂第三组', () => {
+  it('AI 唯一时清掉右坞 max 并铺满侧栏以外；⛔ 闪回 320', () => {
+    const block = between(shell, 'if (editorEmpty) {', 'const userW = aiUserWRef.current || aiW;');
+    expect(block).toContain('Number.MAX_SAFE_INTEGER');
+    expect(block).toContain('const fullWidth = Math.max(AI_PANEL_MIN_WIDTH, rowMeasure.iw - rowMeasure.abW - sideFit.width);');
+    expect(block).toContain('setSize({ width: fullWidth })');
+  });
+
+  it('新编辑面板落 AI 左侧，AI 回右坞（⛔ 找空宿主组的旧路）', () => {
     const block = between(shell, 'const editorPanelPosition = (): { position: AddPanelPositionOptions } | null => {', '\n  };');
-    expect(block).toContain('g.panels.length === 0');
-    expect(block).toContain('referenceGroup: emptyHost');
+    expect(block).toContain("referencePanel: AI_PANEL_ID, direction: 'left'");
+    expect(block).not.toContain('emptyHost');
+    expect(block).not.toContain('referenceGroup');
   });
 });
 

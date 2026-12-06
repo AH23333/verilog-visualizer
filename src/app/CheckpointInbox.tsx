@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../i18n';
+import IdeError from './IdeError';
 import { rowsBelowFold, foldHintCount } from './checkpointFold';
 import { fitCheckpointRows, revealDelta, checkpointAvailableHeight } from './checkpointFit';
 
@@ -161,7 +162,9 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onRetry, on
 
       {err && (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '0 0 8px' }}>
-          <p data-vv-cp-error="" role="alert" style={{ flex: '1 1 auto', minWidth: 0, margin: 0, color: 'var(--danger)', fontSize: 'var(--fs-sm)', overflowWrap: 'anywhere' }}>{checkpointErrorText(err)}</p>
+          <IdeError error={err} context="problem" title={t('检查点读取失败')}
+            action={onRetry ? t('点右侧「重试」重新读取检查点。') : t('关闭这扇面板，打开一个工程后再试。')}
+            compact style={{ flex: '1 1 auto', minWidth: 0, margin: 0 }} data-vv-cp-error="" />
           {onRetry && <button type="button" data-vv-cp-retry onClick={onRetry} style={{ flex: 'none', minHeight: 24, padding: '2px 8px', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}>{t('重试')}</button>}
         </div>
       )}

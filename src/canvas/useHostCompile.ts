@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   compileVerilog, MissingModulesError, YosysCompileError, validateModuleInterfaces,
 } from '../lib/verilog';
+import { userErrorInline } from '../app/userError';
 import { ensureDigitalJS } from '../lib/globals';
 import {
   cancelCurrentCompile, compileInFlight, compileWorkerAvailable, CompileBusy,
@@ -107,7 +108,7 @@ export function useHostCompile() {
         const parsed: ProblemItem[] = bindingErrors.map((message, i) => ({
           fileName: anchors[i]?.file || entryName,
           line: anchors[i]?.line ?? null,
-          message,
+          message: userErrorInline(message, 'problem'),
           severity: 'error' as const,
         }));
         setProblems(parsed);
