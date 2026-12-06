@@ -22,6 +22,9 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
   // 也要有一颗 aria-pressed=true 的钮，否则「总线位宽」整段没有任何选中态，用户看不出现在多少位。
   const totals = TOTALS.includes(total) ? TOTALS : [...TOTALS, total].sort((a, b) => a - b);
   const widths = [1, 2, 4, 8].filter(w => total % w === 0);
+  // R1028：每组位宽同病——现役分组可能是 3 位之类非预设值；补进当前值，组宽行也要有
+  // 一颗 aria-pressed=true，否则用户看不出现在每组多少位。
+  const groupWidths = widths.includes(groupWidth) ? widths : [...widths, groupWidth].sort((a, b) => a - b);
   const n = Math.floor(total / Math.max(1, groupWidth));
   const btn = (active: boolean): CSSProperties => ({
     padding: '5px 10px', fontSize: 'var(--fs-sm)', cursor: 'pointer', borderRadius: 4,
@@ -56,7 +59,7 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
 
         <div data-bus-label="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('每组位宽')}</div>
         <div data-bus-groups="" style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-          {widths.map(w => (
+          {groupWidths.map(w => (
             <button type="button" key={w} aria-pressed={w === groupWidth} onClick={() => onGroupWidth(w)} style={btn(w === groupWidth)}>{t('{n} 位 ×{count}', { n: w, count: Math.floor(total / w) })}</button>
           ))}
         </div>

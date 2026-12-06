@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1028] 每组 3 位的分线器打开位宽方案，组宽行没有任何选中态
+
+- 真窗（`modal-harness-en.html?which=buswidth&total=12&gw=3`，英文，800×720；模拟现役 4 组 × 3 位）：结果行读 `Result: 4 groups × 3 bits = 12 bits`，但「Group width」只有 `1/2/4 bits` 三颗，`aria-pressed` 全为 `false`；当前 3 位组宽没有读数也没有选中态。R1027 只补了总线总位宽行，组宽行同病仍在。
+- 根因：`BusWidthDialog` 的组宽钮列由 `[1,2,4,8].filter(w => total % w === 0)` 生成，直接 `widths.map`；组宽本身可由 `.djs` 里的 `groups` 数组带来任意值（3 位即一例），不在预设里就没有对应钮。
+- 修法：`groupWidths = widths.includes(groupWidth) ? widths : [...widths, groupWidth].sort((a,b)=>a-b)`，组宽钮列改读 `groupWidths`；`aria-pressed={w === groupWidth}` 与 `onGroupWidth(w)` 沿用同一颗臂。
+- 真窗回读：`12/3` 时组宽行出现 **`3 bits ×4`** 且 `aria-pressed=true`，结果行仍 `4 groups × 3 bits = 12 bits`；`64/8` 时保持四颗、`8 bits ×8` 选中，预设范围不扩列。截图 `r1028-bus-12-3.png`、`r1028-bus-64-8.png`。
+- 新增 `tests/unit/busWidthGroupCurrentR1028.test.ts`（2 测：补当前组宽、复用选中臂）；BusWidth 5 册 9 测全绿；`tsc --noEmit` 0（4GB heap）。
+
 ## [R1027] 64 位总线打开位宽方案时，没有任何一颗「总线位宽」钮是选中的
 
 - 真窗（`modal-harness-en.html?which=buswidth&total=64&gw=8`，英文，800×720；模拟现有分线器 8 组 × 8 位）：标题与结果行都读 `Result: 8 groups × 8 bits = 64 bits`，但「Bus width」一排只有 `1/2/4/8/16/32 bits` 六颗，`aria-pressed` 全为 `false`；当前 64 位既没有读数也没有选中态。用户看不出现役总线多少位，点任一颗预设钮都会把 64 位直接改小。
