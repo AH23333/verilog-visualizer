@@ -26,6 +26,11 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
   // 一颗 aria-pressed=true，否则用户看不出现在每组多少位。
   const groupWidths = widths.includes(groupWidth) ? widths : [...widths, groupWidth].sort((a, b) => a - b);
   const n = Math.floor(total / Math.max(1, groupWidth));
+  // R1030：只有一组时不要再写成 in0…in0；端口就是一颗 in0。
+  const isSplitter = mode === t('分线器');
+  const ports = n <= 1
+    ? (isSplitter ? 'out0 / in' : 'in0 / out')
+    : (isSplitter ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out`);
   const btn = (active: boolean): CSSProperties => ({
     padding: '5px 10px', fontSize: 'var(--fs-sm)', cursor: 'pointer', borderRadius: 4,
     background: active ? 'var(--button-bg)' : 'var(--surface)',
@@ -70,8 +75,12 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
         <div style={{ flex: 'none', margin: '8px 18px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)',
           background: 'var(--surface-hover)', borderRadius: 6, padding: '6px 10px' }}
           data-bus-result="">
-          {t('结果：{n} 组 × {gw} 位 = {total} 位', { n, gw: groupWidth, total: n * groupWidth })}
-          <span>{t('（端口 {ports}）', { ports: mode === t('分线器') ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out` })}</span>
+          {n === 1 && groupWidth === 1
+            ? t('结果：1 组 × 1 位 = 1 位')
+            : n === 1
+              ? t('结果：1 组 × {gw} 位 = {total} 位', { gw: groupWidth, total: groupWidth })
+              : t('结果：{n} 组 × {gw} 位 = {total} 位', { n, gw: groupWidth, total: n * groupWidth })}
+          <span>{t('（端口 {ports}）', { ports })}</span>
         </div>
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flex: 'none',

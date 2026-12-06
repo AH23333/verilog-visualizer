@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1030] 只有一组的位宽方案把端口写成 in0…in0，英文读数还是 “1 groups”
+
+- 真窗（`modal-harness-en.html?which=buswidth`，英文，800×720）：`total=8&gw=8` 的结果行是 **`Result: 1 groups × 8 bits = 8 bits (ports in0…in0 / out)`**——只有一颗输入口却写出起止相同的区间，英文组数也没落单数。`total=8&gw=4` 仍为 `2 groups × 4 bits = 8 bits (ports in0…in1 / out)`，说明只错在单组。
+- 根因：端口串无条件拼成 `in0…in${n-1}`，`n=1` 时两端重合；结果行只挂一条 `{n} 组` 复数词条，英文没有单数分支。
+- 修法：`BusWidthDialog` 先取 `isSplitter`，`n <= 1` 时端口只写 `in0 / out`（分线器为 `out0 / in`），多组才用区间；结果行加单组分支，`1 组 × {gw} 位` 与 `1 组 × 1 位` 各走独立词条，英文分别为 `1 group × {gw} bits` 与 `1 group × 1 bit`。
+- 真窗回读：`8/8` → **`Result: 1 group × 8 bits = 8 bits (ports in0 / out)`**；`8/4` 保持不变；`1/1` → **`Result: 1 group × 1 bit = 1 bit (ports in0 / out)`**。截图 `r1030-bus-8-8.png`、`r1030-bus-1-1.png`。
+- 新增 `tests/unit/busWidthSingleGroupR1030.test.ts`（3 测：单组端口、单数词条、多组原路径）；BusWidth 3 册 8 测全绿；`tsc --noEmit` 0（4GB heap）。
+
 ## [R1029] 关掉异步复位后，指向已卸载复位值输入的红字仍留在页脚
 
 - 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：勾上 `Async reset`、复位值填 `2` 再点 `Apply`，页脚报 **`Async reset value must be 0/1/x and no longer than 8 bits`**，焦点与 `aria-invalid` 都在复位值输入上；随后取消勾选 `Async reset`，复位值输入随端口卸载（DOM 里已不存在），但页脚红字、`role=alert` 与错误 id 全部留着，指向一颗用户已经看不到也改不了的输入。

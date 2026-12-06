@@ -629,6 +629,8 @@ export const EN: Record<string, string> = {
   '每组位宽': 'Group width',
   '{n} 位 ×{count}': '{n} bits ×{count}',
   '结果：{n} 组 × {gw} 位 = {total} 位': 'Result: {n} groups × {gw} bits = {total} bits',
+  '结果：1 组 × {gw} 位 = {total} 位': 'Result: 1 group × {gw} bits = {total} bits',
+  '结果：1 组 × 1 位 = 1 位': 'Result: 1 group × 1 bit = 1 bit',
   '（端口 {ports}）': ' (ports {ports})',
   '应用': 'Apply',
   '如 {v}': 'e.g. {v}',
