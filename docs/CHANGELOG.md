@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1023] 窄档状态栏藏掉缩进宽度/行尾/编码三颗读数，又没有命令面板替代入口
+
+- 真窗（app，英文，320×360，预置 `top.v` 并打开）：`@media (max-width:900/780/700px)` 把 `[data-workbench-status-encoding]`、`[data-workbench-status-eol]`、`[data-workbench-status-tabsize]` 直接 `display:none`，三颗盒子均 0×0；命令面板搜 `encoding` / `end of line` / `indentation width` 全部 **`No matching items`**。三颗钮分别是文件编码、行尾序列、缩进宽度的唯一快选入口（语言模式另有 `editor.changeLanguageMode`），窄档鼠标与键盘用户都只剩改窗口宽度一条路。
+- 根因：`StatusBar` 的三颗读数钮直接调用 `pickEncodingInteractive` / `pickEolInteractive` / `pickTabSizeInteractive`，但命令注册表只有 `editor.changeLanguageMode` 与 `editor.changeIndentKind`，没有对应这三条流程的命令；CSS 一藏，入口就彻底消失。
+- 修法：`definitions.ts` 补 `editor.changeTabSize` / `editor.changeEol` / `editor.changeEncoding` 三条命令（`Editor` 分类，无默认键位），`registry.ts` 的 `CommandContext` 与 `IdeShell` 上下文接回同一颗 `editorPrefs` 流程；`en.ts` 补 `Change Indentation Width…` / `Change End of Line Sequence…` / `Change File Encoding…`。
+- 真窗回读：320 档状态栏三颗仍按设计 `display:none`（盒子 0×0），命令面板三条均可检索并执行——`Change File Encoding…` 打开 `UTF-8(current)` / `UTF-8 with BOM`，`Change End of Line Sequence…` 打开 `LF` / `CRLF(current)`，`Change Indentation Width…` 打开 `Indent Using Spaces(current)` / `Indent Using Tabs` / `2 spaces` / `4 spaces(current)` / `8 spaces`。截图 `r1023-palette-320.png`。
+- 新增 `tests/unit/paletteEditorPrefsR1023.test.ts`（3 测：三命令注册与 run 臂、Shell 接回三流程、英文标题）；同步 `commandRegistry.test.ts` 的 ctx 构造器；命令/i18n 3 册 63 测全绿；`tsc --noEmit` 0。
+
 ## [R1022] 状态机转移行校验只报页脚红字，错误行被长高的页脚盖住
 
 - 真窗（`fsm-trans-harness.html`，英文，800×720 / 320×360 / 280×360，4 行转移）：把第 4 行输入条件改成 `2` 再点 `Apply`，页脚红字读作 **`Row 4: input condition must be 0/1/x`**，焦点仍停在 `Apply` 按钮；320/280 档点应用前该输入已被滚进正文，错误页脚从 37px 长到 64px 后，第 4 行落到 y264、输入 y267，正好在正文底 263 的下面——要修的那一格被红字页脚盖住。

@@ -52,6 +52,9 @@ const mkCtx = (over: Partial<CommandContext> = {}): CommandContext & { calls: st
     gotoSymbolInWorkspace: rec('gotoSymbolInWorkspace'),   // B25：workbench.gotoSymbolInWorkspace〔Mod+T〕
     changeLanguageMode: rec('changeLanguageMode'),   // B2b：editor.changeLanguageMode
     changeIndentKind: rec('changeIndentKind'),       // B21：editor.changeIndentKind
+    changeTabSize: rec('changeTabSize'),             // R1023：窄档状态栏替代入口
+    changeEol: rec('changeEol'),                     // R1023
+    changeEncoding: rec('changeEncoding'),           // R1023
     splitEditor: () => { calls.push('splitEditor'); },   // B3：分栏
     focusGroup: () => { calls.push('focusGroup'); },     // B3：组聚焦
     moveActivePanel: () => { calls.push('moveActivePanel'); },   // B3：组间移动

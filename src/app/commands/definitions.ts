@@ -703,6 +703,26 @@ export const IDE_COMMANDS: CommandDef[] = [
     category: () => t('编辑器'),
     run: (ctx) => ctx.changeIndentKind(),
   },
+  // ── R1023：窄档状态栏把缩进宽度/行尾/编码三颗读数 display:none 后，原本只有那颗钮可达的
+  //    快选流程会一起消失（语言模式另有 changeLanguageMode）。这里补命令面板入口，走同一颗主人。 ──
+  {
+    id: 'editor.changeTabSize',
+    title: () => t('更改缩进宽度…'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.changeTabSize(),
+  },
+  {
+    id: 'editor.changeEol',
+    title: () => t('更改行尾序列…'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.changeEol(),
+  },
+  {
+    id: 'editor.changeEncoding',
+    title: () => t('更改文件编码…'),
+    category: () => t('编辑器'),
+    run: (ctx) => ctx.changeEncoding(),
+  },
   // ── B3：分栏与组间移动（编排住 editorGroups.ts——dockview 8.8 API 实读锚在档头）──
   {
     id: 'editor.splitRight',

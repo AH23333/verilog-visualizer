@@ -1661,6 +1661,10 @@ export const EN: Record<string, string> = {
   '制表符缩进': 'Indent Using Tabs',
   '选择缩进单位（影响新输入，不转写存量）': 'Select indentation (affects new input; existing text is not converted)',
   '缩进单位': 'Indentation',
+  // ===== R1023：窄档状态栏藏掉的三颗读数，命令面板入口 =====
+  '更改缩进宽度…': 'Change Indentation Width…',
+  '更改行尾序列…': 'Change End of Line Sequence…',
+  '更改文件编码…': 'Change File Encoding…',
 
   // ===== UI 拉齐批 B22：固定 tab（已摘除——community dockview 无 PinnedTabs module，pin 本体死＝死钮不上架） =====
 

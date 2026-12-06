@@ -70,7 +70,7 @@ import { outlineRowsMemo, activeSymbolIndex } from './outline';
 import { symbolsFromOutline } from './symbols';
 // UI 拉齐批 B2b/B2c：语言模式（按文件记覆盖）＋缩进宽度（全局缺省）——流程住 editorPrefs.ts，
 // 建格/改名时的铺回也在那读档（⛔ 壳里再手写第二份覆盖真相）。
-import { pickLanguageInteractive, readLangOverride, readTabSizePref, readInsertSpacesPref, pickIndentKindInteractive } from './editorPrefs';
+import { pickLanguageInteractive, readLangOverride, readTabSizePref, readInsertSpacesPref, pickIndentKindInteractive, pickTabSizeInteractive, pickEolInteractive, pickEncodingInteractive } from './editorPrefs';
 // UI 拉齐批 B3：编辑器组分栏与组间移动——dockview API 编排住 editorGroups.ts（⛔ 壳里直接拼）。
 import { splitActiveEditor, focusGroupByIndex, moveActivePanel, cycleInGroup, type SplitDirection, type MoveDirection } from './editorGroups';
 // UI 拉齐批 B4：已关格栈（重开 Ctrl+Shift+T）＋激活历史台账（Alt+←/→）——两本纯壳账各住一颗。
@@ -2963,6 +2963,10 @@ export default function IdeShell() {
     changeLanguageMode: () => { void pickLanguageInteractive(); },
     // B21：editor.changeIndentKind——缩进单位快选（流程住 editorPrefs.ts）。
     changeIndentKind: () => { void pickIndentKindInteractive(); },
+    // R1023：窄档状态栏藏掉的三颗读数，命令面板直呼同一颗流程。
+    changeTabSize: () => { void pickTabSizeInteractive(); },
+    changeEol: () => { void pickEolInteractive(); },
+    changeEncoding: () => { void pickEncodingInteractive(); },
     // B25：workbench.gotoSymbolInWorkspace〔Ctrl+T〕——工程符号索引（触发时快照；走树＝quickOpen
     //  同一颗、读文件＝readSource、解析＝outlineVerilog——⛔ 第三套）；空索引＝快选空态说破。
     gotoSymbolInWorkspace: () => {

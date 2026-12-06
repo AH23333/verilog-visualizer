@@ -96,6 +96,10 @@ export interface CommandContext {
   changeLanguageMode(): void;
   /** B21：editor.changeIndentKind——更改缩进单位（空格/制表符快选——流程住 editorPrefs.ts）。 */
   changeIndentKind(): void;
+  /** R1023：窄档状态栏藏掉的三颗读数，补命令面板入口（同一颗 editorPrefs 流程）。 */
+  changeTabSize(): void;
+  changeEol(): void;
+  changeEncoding(): void;
   /** B3：editor.splitRight/splitDown——分栏（编排住 editorGroups.ts）。 */
   splitEditor(dir: 'right' | 'down'): void;
   /** B3：workbench.focusGroup1..3〔Ctrl+1/2/3〕——聚焦第 N 编辑器组。 */
