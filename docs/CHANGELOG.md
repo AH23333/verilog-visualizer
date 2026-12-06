@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1017] 窄档状态栏把工程计数藏进 `display:none`，读屏也拿不到
+
+- 真窗（app，英文，800/420/320/280×360，预置 `top.v` + `blk.djs`）：800 档 `[data-workbench-status-counts]` 是 137×17 的 `role=status`，读出 `1 source · 1 document`；到 420/320/280 档 computed `display:none`、盒子 0×0，Playwright aria 快照变成**空串**。视觉上确实把宽度还给了工程目录，但 screen reader 用户也一起失去「工程里有多少源码/文档」。
+- 根因：`ide.css` 的 `@media (max-width:420px)` 直接 `display:none`；`display:none` 会连同 `role=status` 一起从无障碍树移除。
+- 修法：窄档改为 1×1 绝对定位裁切（`clip:rect(0,0,0,0)`、`overflow:hidden`、`white-space:nowrap`、`padding:0`），视觉占用为 0，节点与 live region 留在无障碍树里；宽档原形不变。⛔ 不再另建一颗只给读屏的计数副本，避免两份真身漂移。
+- 真窗回读：800 档仍 137×17、aria `status: 1 source · 1 document`；420/320/280 档盒子 **1×1**、`checkVisibility` 为真、aria 快照同样读出 `- status: 1 source · 1 document`，状态栏可见布局与修复前一致（截图无计数）。页面无运行时错误。
+- 新增 `tests/unit/statusCountsA11yR1017.test.ts`（2 测：420 档不用 `display:none` 且保留裁切、`role=status` 仍在）；同步 R853 的旧单行 CSS 钉；状态栏 6 册 17 测全绿；`tsc --noEmit` 0。
+
 ## [R1016] 英文界面表达式报错仍是中文诊断
 
 - 真窗（`modal-harness-en.html?which=exprgen`，英文，800×720 / 320×360 / 280×360）：输入 `a &` 后，状态条红字读作 **`"&" 缺少右操作数`**；同一弹窗其余文案已全英文。`==`、撇号取反、空赋值、位宽不一致等诊断同样来自解析器，英文用户看不懂错在哪。

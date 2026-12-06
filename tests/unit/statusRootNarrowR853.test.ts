@@ -21,7 +21,10 @@ describe('R853：状态栏窄宽先保工程目录名', () => {
     expect(css).toContain('.ide-status-root-prefix { display: none; }');
     expect(css).toContain('.ide-status-root-full { display: none; }');
     expect(css).toContain('.ide-status-root-base { display: inline; }');
-    expect(css).toContain('@media (max-width: 420px) { .ide-status-right [data-workbench-status-counts] { display: none; } }');
+    expect(css).toContain('@media (max-width: 420px) {');
+    expect(css).toContain('.ide-status-right [data-workbench-status-counts] {');
+    expect(css).toContain('clip: rect(0, 0, 0, 0);');
+    expect(css).not.toContain('@media (max-width: 420px) { .ide-status-right [data-workbench-status-counts] { display: none; } }');
     expect(css).toContain('.ide-status-left .ide-status-root-full,');
   });
 });

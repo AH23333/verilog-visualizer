@@ -396,8 +396,22 @@
   .ide-status-root-base { display: inline; }
 }
 /* 320 档左簇只剩 52px：前缀收掉后目录名仍被「1 份源码 · 0 份文档」挤成「Someth…」。
-   清单合计不是红线（R624 只钉问题计数与通知铃），≤420 收起，把宽度还给工程目录。 */
-@media (max-width: 420px) { .ide-status-right [data-workbench-status-counts] { display: none; } }
+   清单合计不是红线（R624 只钉问题计数与通知铃），≤420 收起，把宽度还给工程目录。
+   R1017：只许视觉收起——`display:none` 会把 role=status 一起踢出无障碍树（320/280 真窗
+   的 aria 快照为空）；改 1×1 裁切，读屏仍能念工程规模，宽度占用为 0。 */
+@media (max-width: 420px) {
+  .ide-status-right [data-workbench-status-counts] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
 .ide-status-left > .ide-status-item { flex: none; }
 .ide-status-right { margin-left: auto; display: flex; align-items: center; flex: none; }
 .ide-status-left span, .ide-status-right span { margin: 0; padding: 0 8px; }
