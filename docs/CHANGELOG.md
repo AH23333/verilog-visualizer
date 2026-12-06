@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1029] 关掉异步复位后，指向已卸载复位值输入的红字仍留在页脚
+
+- 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：勾上 `Async reset`、复位值填 `2` 再点 `Apply`，页脚报 **`Async reset value must be 0/1/x and no longer than 8 bits`**，焦点与 `aria-invalid` 都在复位值输入上；随后取消勾选 `Async reset`，复位值输入随端口卸载（DOM 里已不存在），但页脚红字、`role=alert` 与错误 id 全部留着，指向一颗用户已经看不到也改不了的输入。
+- 根因：R1020 的 `clearError(field)` 只在「编辑对应字段」时调用；端口开关的 `onChange` 只写 `on` 状态，没有检查当前 `invalid` 是否正指向即将卸载的 `arst_value / srst_value`。
+- 修法：端口开关 `onChange` 先取 `checked`，写入 `on` 后若 `!checked && c.valueKey && invalid === c.valueKey`，立即 `clearError(c.valueKey)`；其它字段的错误不受影响。值输入仍随 `on[c.key]` 卸载。
+- 真窗回读：同一路径取消勾选后，复位值输入仍在 DOM 外（`valueGone=true`），`#vv-dffports-error` 已不存在、`data-dffports-hint` 常规说明回归，焦点留在 `Async reset` 勾选框。截图 `r1029-dff-toggle-off-800.png`。
+- 新增 `tests/unit/dffToggleClearsErrorR1029.test.ts`（3 测：关端口清对应错误、不误清其它字段、值输入仍随端口卸载）；DFF 4 册 11 测全绿；`tsc --noEmit` 0（4GB heap）。
+
 ## [R1028] 每组 3 位的分线器打开位宽方案，组宽行没有任何选中态
 
 - 真窗（`modal-harness-en.html?which=buswidth&total=12&gw=3`，英文，800×720；模拟现役 4 组 × 3 位）：结果行读 `Result: 4 groups × 3 bits = 12 bits`，但「Group width」只有 `1/2/4 bits` 三颗，`aria-pressed` 全为 `false`；当前 3 位组宽没有读数也没有选中态。R1027 只补了总线总位宽行，组宽行同病仍在。

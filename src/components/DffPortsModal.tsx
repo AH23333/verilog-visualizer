@@ -181,7 +181,13 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
             <div key={c.key} data-dffports-row={c.key} style={rowStyle}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 5, width: 96, minHeight: 24, cursor: 'pointer' }} title={t(c.desc)}>
                 <input data-dffports-on={c.key} type="checkbox" checked={!!on[c.key]}
-                  onChange={(e) => setOn((s) => ({ ...s, [c.key]: e.target.checked }))} />
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setOn((s) => ({ ...s, [c.key]: checked }));
+                    // R1029：关掉端口＝对应的值输入卸载；若红字正指着它，同帧撤掉，
+                    // 否则错误会指向一颗已经不在 DOM 里的输入。
+                    if (!checked && c.valueKey && invalid === c.valueKey) clearError(c.valueKey);
+                  }} />
                 <span style={{ fontWeight: 600 }}>{t(c.name)}</span>
               </label>
               <span style={{ color: 'var(--text-secondary)', width: 52 }}>{t('端口')} {c.portId}{c.extraPortId ? `＋${c.extraPortId}` : ''}</span>
