@@ -104,6 +104,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
   const addPort = (kind: 'rd' | 'wr'): void => {
     const next = kind === 'rd' ? rd.length : wr.length;
+    // R1031：错误正指着「至少要有一个读口或写口」时，加口已经满足条件，同帧撤掉红字；
+    // 其它字段错误（位宽/某口的值）不因加口而失效，继续保留。
+    if (invalid === '[data-memports-add-rd]') clearError();
     if (kind === 'rd') setRd((l) => [...l, { clock_polarity: 1 }]);
     else setWr((l) => [...l, { clock_polarity: 1 }]);
     // R770：新口落 DOM 后把焦点送到它的第一个下拉——键盘用户不再从「+ 加口」Tab 穿整张表。
@@ -115,6 +118,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
   const deletePort = (kind: 'rd' | 'wr', i: number): void => {
     const list = kind === 'rd' ? rd : wr;
     const next = list.length > 1 ? Math.min(i, list.length - 2) : -1;
+    // R1031：被删的行可能正挂着红字（例如 rd0 的复位值超位）。行一卸载，错误就没有落点，
+    // 必须同帧撤掉；否则焦点/aria 都指着一颗已经不存在的输入，用户只能取消重开。
+    if (invalid.startsWith(`[data-memports-${kind}="${i}"]`)) clearError();
     if (kind === 'rd') setRd((l) => l.filter((_, k) => k !== i));
     else setWr((l) => l.filter((_, k) => k !== i));
     // R772：删口后原按钮随行卸载——交下一口（末口删则上一口）的删除钮；全删光交「+ 加口」。

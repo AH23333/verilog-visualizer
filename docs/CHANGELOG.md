@@ -7,6 +7,15 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1031] 删掉挂错的存储器端口后，红字仍指着已消失的行；加口也不清「至少要有一个口」
+
+- 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720）：`Apply` 报 **`Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`**，`aria-invalid` 在 rd0 的复位值输入上；点该行「删」后 rd0 整行卸载（`rdGone=true`、`aria-invalid` 计数归 0），页脚红字仍原样保留，指向一颗已经不存在的输入；再点「+ 加读口」也仍是旧错误，用户只能取消重开。
+- 另一条路径：把读口和写口都删光再 `Apply`，报 **`At least one read port or write port is required`** 并把焦点送到「+ 加读口」；加口后条件已满足，红字仍不撤。
+- 根因：`addPort / deletePort` 只改 `rd/wr` 列表，没有检查当前 `invalid` 是否还成立——删除可能让错误失去落点，加口可能让「至少要有一个口」直接失效。
+- 修法：`deletePort` 在卸载前判断 `invalid.startsWith('[data-memports-${kind}="${i}"]')`，命中就 `clearError()`；`addPort` 只在 `invalid === '[data-memports-add-rd]'` 时清错，位宽/某口值等仍成立的错误继续保留。原 R770/R772 的焦点交接不变。
+- 真窗回读：删 rd0 后页脚回到常规说明、`aria-invalid` 0；空口 `Apply` 后加读口，错误条消失、常规说明回归、焦点落到新口第一个下拉。截图 `r1031-mem-delete-800.png`、`r1031-mem-noport-800.png`。
+- 新增 `tests/unit/memPortsStructureClearsErrorR1031.test.ts`（3 测：删行清错、加口只清空口错误、焦点交接保留）；MemPorts 4 册 13 测全绿；`tsc --noEmit` 0（4GB heap）。
+
 ## [R1030] 只有一组的位宽方案把端口写成 in0…in0，英文读数还是 “1 groups”
 
 - 真窗（`modal-harness-en.html?which=buswidth`，英文，800×720）：`total=8&gw=8` 的结果行是 **`Result: 1 groups × 8 bits = 8 bits (ports in0…in0 / out)`**——只有一颗输入口却写出起止相同的区间，英文组数也没落单数。`total=8&gw=4` 仍为 `2 groups × 4 bits = 8 bits (ports in0…in1 / out)`，说明只错在单组。
