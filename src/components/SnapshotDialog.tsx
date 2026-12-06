@@ -18,6 +18,8 @@ interface Props {
   busySeq: number | null;
   onRestore: (seq: number) => void;
   onClose: () => void;
+  /** R1019：读盘/退回失败后原地重拉（⛔ 只能关框再重开）。 */
+  onRetry?: () => void;
 }
 
 /** `at`（epoch 毫秒）→ 人读的一行；缺／0＝说"时间没记到"而⛔ 编一颗假时间。 */
@@ -27,7 +29,7 @@ function whenText(at: number): string {
   return Number.isNaN(d.getTime()) ? t('时间没记到') : d.toLocaleString();
 }
 
-export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore, onClose }: Props) {
+export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore, onClose, onRetry }: Props) {
   const panelRef = useDialogFocus<HTMLDivElement>();
   useEscapeClose(onClose);
 
@@ -105,6 +107,9 @@ export function SnapshotDialog({ docName, data, loading, err, busySeq, onRestore
 
         </div>
         <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end', flex: 'none' }}>
+          {err && onRetry && (
+            <button type="button" className="plain" style={{ minHeight: 24 }} data-snap-retry onClick={onRetry}>{t('重试')}</button>
+          )}
           <button type="button" className="plain" style={{ minHeight: 24 }} data-snap-close onClick={onClose}>{t('关闭')}</button>
         </div>
       </div>

@@ -21,7 +21,7 @@ function scan(): { total: number; missing: number } {
 }
 
 describe('R667rh 快照弹窗按钮不默认 submit', () => {
-  it('2 颗 button 全带 type=button', () => {
-    expect(scan()).toEqual({ total: 2, missing: 0 });
+  it('3 颗 button 全带 type=button（R1019 增错误态重试钮）', () => {
+    expect(scan()).toEqual({ total: 3, missing: 0 });
   });
 });

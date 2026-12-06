@@ -41,7 +41,7 @@ export default function SnapshotEntry({ docName, dock, onWidth }: Props) {
       </button>
       {dock.open && (
         <SnapshotDialog docName={docName} data={dock.data} loading={dock.busy} err={dock.err}
-          busySeq={dock.busySeq} onRestore={dock.restore} onClose={dock.close} />
+          busySeq={dock.busySeq} onRestore={dock.restore} onClose={dock.close} onRetry={dock.reload} />
       )}
     </>
   );

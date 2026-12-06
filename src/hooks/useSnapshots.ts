@@ -26,6 +26,8 @@ export interface SnapshotDock {
   openDialog: () => void;
   close: () => void;
   restore: (seq: number) => void;
+  /** R1019：重新拉清单（读盘失败/退回失败后的原地重试；⛔ 让用户关框再重开）。 */
+  reload: () => void;
 }
 
 export interface SnapshotDockOpts {
@@ -51,13 +53,17 @@ export function useSnapshots(path: () => string | undefined, opts: SnapshotDockO
     return getHost().then((h) => h.listSnapshots(name)).then(setData).catch((e) => setErr(errorText(e, 200)));
   }, []);
 
-  const openDialog = useCallback(() => {
-    setOpen(true); setData(null); setErr(null); setBusySeq(null);
+  const reload = useCallback(() => {
     const name = path();
-    if (!name) { setErr(cfg.current.notOnDisk); return; }
-    setBusy(true);
+    if (!name) { setData(null); setErr(cfg.current.notOnDisk); setBusy(false); return; }
+    setData(null); setErr(null); setBusy(true);
     pull(name).finally(() => setBusy(false));
   }, [path, pull]);
+
+  const openDialog = useCallback(() => {
+    setOpen(true); setBusySeq(null);
+    reload();
+  }, [reload]);
 
   const restore = useCallback((seq: number) => {
     const name = path();
@@ -72,5 +78,5 @@ export function useSnapshots(path: () => string | undefined, opts: SnapshotDockO
   }, [path, pull]);
 
   const close = useCallback(() => setOpen(false), []);
-  return { open, data, err, busy, busySeq, openDialog, close, restore };
+  return { open, data, err, busy, busySeq, openDialog, close, restore, reload };
 }

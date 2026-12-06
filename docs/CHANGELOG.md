@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1019] 快照读盘失败只有「关闭」，用户只能关框再重开
+
+- 真窗（`modal-harness-en.html?which=snapshot&err=1`，英文，800/720、320/360、280/360）：错误段是 `role=alert` 的长路径，面板里唯一按钮是 **`Close`**；320/280 档错误文本已经比正文区高（body `scrollHeight 375/447` vs `clientHeight 210`），用户要重读只能先关框、再点「上一版」重开。
+- 根因：R1015 已给检查点错误态补了重试，但快照这条同族路径仍缺；`useSnapshots` 的 `pull` 藏在 `openDialog` 内部，外部没有重拉臂。
+- 修法：坞暴露 `reload`（无档名时照旧报 `notOnDisk`，有档名清旧数据/错误再拉），`openDialog` 复用它；`SnapshotEntry` 把 `dock.reload` 传给对话。错误态的重试钮放在**固定页脚**、与「关闭」同排——⛔ 塞进错误行，否则 280 档长路径会被挤到 107px 宽、错误文本涨到 384px 高。
+- 真窗回读：800/320/280 档重试钮均为 **67×24px**，右缘 688/224/184 均在面板内，与 `Close` 同排；错误正文保持 670/222/182px 全宽，长路径仍任意断行。点击回执 `document.body.dataset.snapRetry` 三档均为 `1`；截图 `r1019-snap-err-800/320/280.png`。
+- 新增 `tests/unit/snapshotRetryR1019.test.ts`（2 测：有/无 `onRetry` 的重试钮显隐与 alert 保留、坞 `reload` 接回入口）；同步 R667rh 的按钮计数 2→3（新增重试钮仍带 `type=button`）；快照相关 24 册 64 测全绿；`tsc --noEmit` 0。
+
 ## [R1018] 快捷键改绑 `+` 或空格生成非法加速器，落档后整页掉错误边界
 
 - 真窗（app，英文，800×720，快捷键页）：点 `New Window` 铅笔 → 按 `Ctrl+Shift+=`（e.key `+`）→ localStorage 写入 `Mod+Shift++`，`projectKeybindings` 的 `formatAccelerator` 抛「未知修饰键「」」；页面立刻被错误边界接住（`Something went wrong`），刷新后该覆盖又被 R1006 读档闸当坏串丢弃。空格同路：e.key `' '` 拼成 `Mod+ `，末节为空。
