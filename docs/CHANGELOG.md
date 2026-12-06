@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1012] 状态栏英文读成 `1 sources · 1 documents`，并补三处漏译
+
+- 真窗（app，800×720，英文，预置 `top.v` + `blk.djs`）：状态栏 `1 source · 1 document` 的计数位实读 **`1 sources · 1 documents`**（147px）；单数时两个名词都用了复数。i18n 完备性闸同时报出三颗此前漏译的可见键：检查点错误前缀 `读取失败：`、状态机表 `转移列表`、快照弹窗 `版本清单`。
+- 根因：状态栏只有一条 `'{n} 份源码 · {m} 份文档'` → `'{n} sources · {m} documents'` 的英文模板，没有单数分支；三颗新键是前几批新增的 `t()` 字面量，英文表未跟。
+- 修法：新增 `statusCountsLabel(sources, docs)`，按 1/非 1 四条分支各给完整译文（⛔ 在组件里拼 `source(s)`）；状态栏改走这颗纯函数。英文表补 `1 source · 1 document`、`1 source · {m} documents`、`{n} sources · 1 document`，以及 `Read failed: ` / `Transitions` / `Version list`。
+- 真窗回读：同一颗工程下状态栏变为 **`1 source · 1 document`**（137px，`scrollWidth==clientWidth`）；FSM 弹窗区域 aria-label 由中文变 `Transitions`，20 条快照弹窗区域变 `Version list`；英文面无 CJK 闸、字面量双向对齐闸均转绿。
+- 新增 `tests/unit/statusCountsPluralR1012.test.ts`（2 测：英文四条分支、中文同形）；`i18n.test` 27 测全绿（含孤儿/漏译/英文面 CJK）；`tsc --noEmit` 0。
+
 ## [R1011] 位宽弹窗短窗结果行只剩 4px，英文端口粘连
 
 - 真窗（`modal-harness-en.html?which=buswidth`，800×720 / 320×360 / 280×360）：320/280 档正文滚动区高 285px，结果行从 y290 起、内容底 y294，**只露 4px** 就被固定页脚盖住；用户改完总线位宽/每组位宽，看不到「几组 × 几位 = 总位宽」和端口说明。结果串还把英文端口说明粘成 **`8 bits(ports …`**。
