@@ -12,6 +12,10 @@ export default defineConfig(async ({ command }) => ({
   base: command === "build" ? "./" : "/",
   clearScreen: false,
   server: {
+    // R1037：开发/桌面壳只认 IPv4 回环。Windows 上 `localhost` 会先解析到 ::1，
+    // 旧形 Vite 监听 0.0.0.0/127.0.0.1 时 Tauri 的 devUrl 可能连到另一条协议栈上的
+    // 旧 Vite（双监听/白屏/旧代码三连），`pnpm app` 与探针看到的就不是同一页面。
+    host: '127.0.0.1',
     port: 1420,
     strictPort: true,
     // 排除 Cargo 构建产物目录：cargo 在 `pnpm app` 里持续写 src-tauri/target，

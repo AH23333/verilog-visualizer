@@ -18,7 +18,7 @@ pnpm app:vscode     # ← 扩展壳：pnpm build + 编扩展 + 基座官方 code
 pnpm app:build      # 桌面壳安装包。R232／#165 起这条自己先踩测试再打包：
                     #   pnpm ext:build && pnpm test && cargo test --manifest-path src-tauri/Cargo.toml && tauri build
                     #   （R375 起整条真跑通＝MSI 9.84 MiB＋NSIS 8.77 MiB 双包产出；冷编译 release 是十几分钟量级，测试腿另加两三分钟）
-pnpm dev            # Vite dev server → http://localhost:1420（浏览器预览，⛔ 宿主能力）
+pnpm dev            # Vite dev server → http://127.0.0.1:1420（只认 IPv4；浏览器预览，⛔ 宿主能力）
 pnpm build          # tsc && vite build（base:'./'）—— 提交前必过；两颗壳与跑 dist 的闸门都读它
 pnpm -C extension check   # VS Code 壳：tsc + esbuild（产 extension/dist/extension.cjs）
 pnpm test           # vitest lib 层单测 + 壳的无头判据（tests/unit/**）

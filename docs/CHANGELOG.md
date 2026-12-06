@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1037] `pnpm app` 与探针各连一台 Vite、启动根落进 src-tauri、exe 换图标不重链
+
+- 启动口径：Vite 固定 `host: '127.0.0.1'`（1420 / strictPort），`tauri.conf.json` 的 `devUrl` 同步为 `http://127.0.0.1:1420`。此前探针手工起过 `vite --host ::`，1420 上同时存在 IPv6/IPv4 两台服务，`pnpm app` 与探针可能各连一台（旧代码/HMR/白屏/双实例）。现在开发服、桌面壳、文档与三颗渲染探针只认 IPv4 回环。
+- 启动根：`tauri dev` 把 cargo 的 cwd 切到 `src-tauri`，旧 `main()` 直接拿它当工程根，资源管理器/状态栏/欢迎页全落到 Rust 源码目录。新增 `normalize_launch_cwd()`：debug 构建下仅当 cwd 名为 `src-tauri`、内有 `tauri.conf.json`、父目录有 `package.json` 时回退父目录；发布态双击 exe 与普通工程 cwd 不动。单测 `dev_launcher_normalizes_tauri_cli_src_tauri_cwd` 通过。
+- 图标：`build.rs` 对 `icons/32x32.png`、`128x128.png`、`128x128@2x.png`、`icon.png`、`icon.ico` 逐个 `rerun-if-changed`，换图后下一次 `pnpm app` 必然重链。canonical `pnpm app` 实跑后 exe 与运行窗 `WM_GETICON` 提取均为新骨白墨 V（SHA-256 `D28E577E…6856C`），不再是旧蓝 `>_V`。
+- canonical 复核（`pnpm app`，非探针）：Vite `Local: http://127.0.0.1:1420/`，1420 唯一监听 `127.0.0.1:1420`；页面 `app.html` 8 根菜单齐全、console error 0；欢迎页与 AI 面板同在，资源树/状态栏工程目录回到 `Something\verilog-visualizer`，不再是 `verilog-visualizer\src-tauri`。未跑全量回归；未 push。
+
 ## [R1036] 欢迎页和 AI 面板全关后 AI 再也打不开；开面板一次点击把整壳重渲染数拍
 
 - 真窗（原生 Tauri，独立工程）：欢迎页与 AI 面板都用 tab 关闭叉关掉后，dock 里 `api.panels.length=0`；点活动栏 AI 图标或「查看 → 切换 AI 面板」都没有任何面板出现。根因 `addAuxPanel` 取 `dock.activePanel ?? dock.panels[0]`，空场两个都为 `undefined`，旧形直接 `return`，补开主人永远走不到 `addPanel`。

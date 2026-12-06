@@ -39,7 +39,7 @@ To open a specific project, append it as a positional argument to that `code.bat
 **Other entry points**
 
 ```bash
-pnpm dev                 # browser preview → http://localhost:1420 (same features; export dialogs fall back to downloads)
+pnpm dev                 # browser preview → http://127.0.0.1:1420 (same features; export dialogs fall back to downloads)
 node tests/run-all.cjs   # full regression gates (headless Edge)
 pnpm ext:package         # optional .vsix for your own VS Code: code --install-extension extension\verilog-visualizer-vscode-0.0.1.vsix
 ```
@@ -113,7 +113,7 @@ call scripts\code.bat --user-data-dir=D:\vv-studio\profile D:\my\project   # 或
 ```bash
 pnpm app             # package.json 里那条 npm script：跑上面三步的组合，最后用官方 --extensionDevelopmentPath
                      # 把本扩展装进你已装好的 VS Code。⛔ 自写 .mjs 启动器（R141 删的就是那种）
-pnpm dev             # 浏览器预览 → http://localhost:1420（同一套画布代码；宿主 RPC 那几颗会明确报"宿主不支持"）
+pnpm dev             # 浏览器预览 → http://127.0.0.1:1420（同一套画布代码；宿主 RPC 那几颗会明确报"宿主不支持"）
 ```
 
 > You can also install it into your own VS Code: `pnpm ext:package` builds the `.vsix` (vsce is a devDependency now), then

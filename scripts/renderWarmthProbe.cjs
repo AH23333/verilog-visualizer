@@ -53,7 +53,7 @@ const BASE = {
     const ctx = browser.contexts()[0];
     if (!ctx) throw new Error('CDP 连上但无 context');
     page = await ctx.newPage();
-    await page.goto('http://localhost:1420/gates.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.goto('http://127.0.0.1:1420/gates.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
     const ready = await page.waitForFunction(
       () => typeof window.digitaljs?.Circuit === 'function', null, { timeout: 15000 },
     ).then(() => true).catch(() => false);

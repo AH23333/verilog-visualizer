@@ -438,6 +438,26 @@ fn exe_dir_of_this_process() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// R1037：`pnpm app`（tauri dev）把 cargo 的工作目录切到 `src-tauri`，进程拿到的 cwd
+/// 不是用户敲命令的仓库根，而是 `src-tauri`——启动根于是变成 Rust 源码目录（文件树/状态栏
+/// 都念 src-tauri，欢迎页也不按仓库工程走）。dev 构建里只对这一种形状回退父目录；
+/// 发布态双击 exe（cwd=exe 目录）与显式 `--project` 不受影响。
+fn normalize_launch_cwd(cwd: PathBuf) -> PathBuf {
+    #[cfg(debug_assertions)]
+    {
+        if cwd.file_name().and_then(|s| s.to_str()) == Some("src-tauri")
+            && cwd.join("tauri.conf.json").is_file()
+        {
+            if let Some(parent) = cwd.parent() {
+                if parent.join("package.json").is_file() {
+                    return parent.to_path_buf();
+                }
+            }
+        }
+    }
+    cwd
+}
+
 // ── R371／#202：工程文件 watch 事件链（外部改盘 → 壳自动刷新——审查 P1-3「清单无 watcher」正主）──
 //
 // 选型·防抖：二选一里选**手写 mpsc＋时间窗线程**，⛔ notify-debouncer-mini/full——
@@ -846,7 +866,7 @@ fn main() {
     // panic 兜底·留痕层（任务二）：所有线程的 panic 都落 `.vv/logs/panic-<本地日>.jsonl`＋stderr；
     // RPC 路的信封层兜底在 protocol.rs::rpc_reply 的 catch_unwind（HOST_PANIC）。
     protocol::install_panic_hook();
-    let started_at = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let started_at = normalize_launch_cwd(std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     // #13 P3-e：启动装回工程级 user.*（.vv/tools/）——坏行逐颗 eprintln（⛔ 静默吞）；会话级那批随进程生灭。
     {
         let r = user_tools::load_project_tools(&started_at, &mcpserver::desktop_tool_ids());
@@ -1097,6 +1117,28 @@ mod project_tests {
         assert!(output.status.success(), "{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
         assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
         assert_eq!(std::env::current_dir().unwrap(), before);
+    }
+
+    /// R1037：`pnpm app` 的 cargo cwd 是 `src-tauri`——启动根必须回到仓库根；
+    /// 没有仓库根的普通 `src-tauri` 目录（用户真拿它当工程）⛔ 被误抬一级。
+    #[test]
+    fn dev_launcher_normalizes_tauri_cli_src_tauri_cwd() {
+        let base = std::env::temp_dir().join(format!("vv-launch-cwd-{}", audit::trace_id()));
+        let src_tauri = base.join("src-tauri");
+        std::fs::create_dir_all(&src_tauri).unwrap();
+        std::fs::write(src_tauri.join("tauri.conf.json"), "{}").unwrap();
+        std::fs::write(base.join("package.json"), "{}").unwrap();
+        assert_eq!(normalize_launch_cwd(src_tauri.clone()), base, "有仓库根的 src-tauri 要回到父目录");
+
+        let plain = base.join("plain").join("src-tauri");
+        std::fs::create_dir_all(&plain).unwrap();
+        std::fs::write(plain.join("tauri.conf.json"), "{}").unwrap();
+        assert_eq!(normalize_launch_cwd(plain.clone()), plain, "父目录没有 package.json 时保持原 cwd");
+
+        let project = base.join("my-project");
+        std::fs::create_dir_all(&project).unwrap();
+        assert_eq!(normalize_launch_cwd(project.clone()), project, "普通工程 cwd 原样通过");
+        std::fs::remove_dir_all(&base).ok();
     }
 
     /// R200／#157：双击 `.exe` 那一档的启动根——四颗问法都在这一格里，缺一颗就是给用户留一颗"为什么看不到我的工程"。

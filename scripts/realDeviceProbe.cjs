@@ -158,7 +158,7 @@ async function probeCircuit(ctx) {
         page = await ctx.newPage();
         // 同源真壳页面：gates.html 会由 globals.ts 动态注入 digitaljs.js（R459 观测里
         // gates 页 46 条内联 style 违规正来自 digitaljs），拿到 UMD 全局最稳。
-        await page.goto('http://localhost:1420/gates.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.goto('http://127.0.0.1:1420/gates.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
         const ready = await page.waitForFunction(
           () => typeof window.digitaljs?.Circuit === 'function', null, { timeout: 15000 },
         ).then(() => true).catch(() => false);
