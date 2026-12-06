@@ -138,9 +138,14 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
     if (offsetStr !== '' && !Number.isFinite(offset)) { showError('[data-memports-f="offset"]', t('地址偏移必须是数字')); return; }
     for (const [i, p] of rd.entries()) {
       for (const k of ['init_value', 'srst_value', 'arst_value'] as const) {
+        // R1025：复位极性已被用户摘掉＝这颗值输入也已卸载。先跳过校验，否则会报一条
+        // 指向不存在控件的「同步/异步复位值」错误，用户无法修，只能取消重开。
+        if (k === 'srst_value' && !('srst_polarity' in p)) continue;
+        if (k === 'arst_value' && !('arst_polarity' in p)) continue;
         const v = p[k];
         if (v != null && (!BIN.test(String(v)) || String(v).length > bits)) { showError(`[data-memports-rd="${i}"] [data-memports-bin="${k}"]`, t('读口 {index} 的{kind}只能是 0/1/x，且不长于 {bits} 位', { index: i, kind: k === 'init_value' ? t('输出初值') : k === 'srst_value' ? t('同步复位值') : t('异步复位值'), bits })); return; }
       }
+      // 极性摘掉后，旧值在这里随重建一起丢弃（上面的校验已跳过，不会卡住应用）。
       if (!('srst_polarity' in p) && p.srst_value != null) delete p.srst_value;
       if (!('arst_polarity' in p) && p.arst_value != null) delete p.arst_value;
     }

@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1025] 摘掉同步复位极性后，应用仍校验已卸载的复位值，错误指向不存在的输入
+
+- 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720；rd0 预置 `srst_polarity=1` 与 9 位 `srst_value='111111111'`，数据位宽 8）：把读口的 `Sync reset` 下拉改回 `none`，复位值输入随极性键一起卸载（`[data-memports-bin="srst_value"]` 不存在）；再点 `Apply`，页脚仍报 **`Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`**，焦点停在 `Apply`。错误指向的控件已经不在 DOM 里，用户既看不到也改不了，只能取消整窗重开。
+- 根因：`MemPortsModal.apply` 先对 `init_value / srst_value / arst_value` 全量校验，之后才删除「极性键不在场」的孤儿复位值；所以摘掉极性并没有让旧值退出校验，形成无出口回环。异步复位值同路。
+- 修法：校验循环里先判 `srst_value` / `arst_value` 对应的极性键是否仍在场，不在就 `continue`；循环后的孤儿删除保留，继续在重建前把旧值丢掉。这样摘掉极性＝该值不再参与校验、也不再落盘。
+- 真窗回读：同一路径改为 `Sync reset: none` 后点 `Apply`，页脚红字消失并回到常规说明，`#vv-memports-error` 文本为 `Ports are rebuilt from this configuration; …`，无 `aria-invalid` 残留；复位值输入仍随极性卸载。截图 `r1025-orphan-800.png`。
+- 新增 `tests/unit/memPortsOrphanResetR1025.test.ts`（3 测：两处 continue 闸、删除在跳过之后且在 `onApply` 之前、复位值仍按极性在场渲染）；MemPorts 3 册 10 测全绿；`tsc --noEmit` 0。
+
 ## [R1024] 存储器端口校验只把焦点送回错误格，读屏仍不知道哪一格错了
 
 - 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720 / 320×360 / 280×360；rd0 预置 9 位 `srst_value='111111111'`，数据位宽 8）：点 `Apply` 后焦点已回到 **`Sync reset value rd0`**，页脚也报 `Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`，但该输入没有 `aria-invalid`，也没有 `aria-describedby`；错误正文只是页脚一颗无 id 的 `role=alert`，读屏用户 Tab 回这一格时拿不到「这格错了、错在哪」。
