@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1022] 状态机转移行校验只报页脚红字，错误行被长高的页脚盖住
+
+- 真窗（`fsm-trans-harness.html`，英文，800×720 / 320×360 / 280×360，4 行转移）：把第 4 行输入条件改成 `2` 再点 `Apply`，页脚红字读作 **`Row 4: input condition must be 0/1/x`**，焦点仍停在 `Apply` 按钮；320/280 档点应用前该输入已被滚进正文，错误页脚从 37px 长到 64px 后，第 4 行落到 y264、输入 y267，正好在正文底 263 的下面——要修的那一格被红字页脚盖住。
+- 根因：`FsmTableModal.apply` 的状态数、初始状态、行内 `state_in/state_out/ctrl_in/ctrl_out`、重复条件六类校验只 `setErr(...)`，没有字段身份；出错行不聚焦、不重新滚进可视区。窄档正文 `overflowY:auto` 与固定页脚叠加，页脚一长高就把刚编辑的可见行推出正文。
+- 修法：新增 `showError(selector, msg)`，写红字后下一帧 `querySelector` 出错控件、`focus()` 并 `scrollIntoView({ block: 'nearest' })`；元数据用 `[data-fsm-meta="states|init"]`，行内用 `[data-fsm-row="i"] [data-fsm-state="state_in|state_out"]` / `[data-fsm-bin="in|out"]`，重复条件回焦后一行的输入条件。
+- 真窗回读：800/320/280 档出错后 `document.activeElement` 均为第 4 行输入条件 `INPUT`；320/280 档该输入 y213–237，回到正文可视区（正文底 263），红字页脚 y272 在其下；800 档行仍在正文内。截图 `r1022-fsm-800/320/280.png`。
+- 新增 `tests/unit/fsmValidationFocusR1022.test.ts`（3 测：`showError` 的 rAF focus/scroll、六类选择器、`apply` 不再有只写红字的 `setErr(t(`）；FSM 6 册 13 测全绿；`tsc --noEmit` 0。
+
 ## [R1021] 存储器读口能勾复位极性，却没有复位值输入
 
 - 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720 / 320×360 / 280×360；rd0 预置 `srst_polarity` 与 9 位 `srst_value='111111111'`，数据位宽 8）：读口行里只有 **`Initial value`** 一个输入，点 `Apply` 后红字报 **`Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`**，但清单/页脚都没有同步复位值可改；焦点仍停在 `Apply`，280 档复位值本应所在的整行还被正文滚动区推到页脚下面。工程里已有的自定义复位值既看不见也修不了，形成无法继续应用的回环。

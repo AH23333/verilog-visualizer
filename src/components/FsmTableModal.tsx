@@ -81,6 +81,17 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
     }));
   });
   const [err, setErr] = useState('');
+
+  // R1022：校验失败把焦点送回出错的元数据/转移行，并滚进正文可视区——错误页脚长高后，
+  // 窄档里原来可见的那一行会被页脚盖住。
+  const showError = (selector: string, msg: string) => {
+    setErr(msg);
+    requestAnimationFrame(() => {
+      const el = panelRef.current?.querySelector<HTMLElement>(selector);
+      el?.focus();
+      el?.scrollIntoView({ block: 'nearest' });
+    });
+  };
   // 仿真跑着的时候实时显示当前状态：这是 FSM 器件最有说服力的一格（digitaljs 自己
   // 也靠 change:current_state 高亮状态图的圆圈）
   const [cur, setCur] = useState<null | number>(() => {
@@ -122,20 +133,20 @@ export function FsmTableModal({ cell, onApply, onClose }: Props) {
   };
 
   const apply = () => {
-    if (states < 1 || states > 64) { setErr(t('状态数必须落在 1–64')); return; }
-    if (init < 0 || init >= states) { setErr(t('初始状态必须在 0–{max}', { max: states - 1 })); return; }
+    if (states < 1 || states > 64) { showError('[data-fsm-meta="states"]', t('状态数必须落在 1–64')); return; }
+    if (init < 0 || init >= states) { showError('[data-fsm-meta="init"]', t('初始状态必须在 0–{max}', { max: states - 1 })); return; }
     for (const [i, r] of rows.entries()) {
-      if (r.state_in < 0 || r.state_in >= states) { setErr(t('第 {row} 行：源状态超出范围', { row: i + 1 })); return; }
-      if (r.state_out < 0 || r.state_out >= states) { setErr(t('第 {row} 行：目标状态超出范围', { row: i + 1 })); return; }
-      if (r.ctrl_in && !BIN_RE.test(r.ctrl_in)) { setErr(t('第 {row} 行：输入条件只能是 0/1/x', { row: i + 1 })); return; }
-      if (r.ctrl_out && !BIN_RE.test(r.ctrl_out)) { setErr(t('第 {row} 行：输出值只能是 0/1/x', { row: i + 1 })); return; }
+      if (r.state_in < 0 || r.state_in >= states) { showError(`[data-fsm-row="${i}"] [data-fsm-state="state_in"]`, t('第 {row} 行：源状态超出范围', { row: i + 1 })); return; }
+      if (r.state_out < 0 || r.state_out >= states) { showError(`[data-fsm-row="${i}"] [data-fsm-state="state_out"]`, t('第 {row} 行：目标状态超出范围', { row: i + 1 })); return; }
+      if (r.ctrl_in && !BIN_RE.test(r.ctrl_in)) { showError(`[data-fsm-row="${i}"] [data-fsm-bin="in"]`, t('第 {row} 行：输入条件只能是 0/1/x', { row: i + 1 })); return; }
+      if (r.ctrl_out && !BIN_RE.test(r.ctrl_out)) { showError(`[data-fsm-row="${i}"] [data-fsm-bin="out"]`, t('第 {row} 行：输出值只能是 0/1/x', { row: i + 1 })); return; }
     }
     // 同一源状态下两条完全相同的输入条件 = 引擎按顺序取第一条匹配（FSM.mjs 的
     // next_trans），出图上会画出两条一样的弧，看着像冲突。这里只拦完全重复的。
     const seen = new Set<string>();
     for (const [i, r] of rows.entries()) {
       const key = `${r.state_in}|${fitBin(r.ctrl_in, inBits)}`;
-      if (seen.has(key)) { setErr(t('第 {row} 行：源状态 {state} 已有同样条件的转移', { row: i + 1, state: r.state_in })); return; }
+      if (seen.has(key)) { showError(`[data-fsm-row="${i}"] [data-fsm-bin="in"]`, t('第 {row} 行：源状态 {state} 已有同样条件的转移', { row: i + 1, state: r.state_in })); return; }
       seen.add(key);
     }
     onApply({
