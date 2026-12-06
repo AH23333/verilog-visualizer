@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1026] 寄存器端口关掉的极性下拉仍在 Tab 序里，键盘停上去按什么键都没反应
+
+- 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：按 Tab 走端口表，14 次内会停到 **`Sync reset polarity`** 与 **`Set S polarity`** 两颗 `aria-disabled="true"` 的 `<select>` 上；它们视觉已降到 0.4 透明，`onChange` 也被 `if (on[c.key])` 短路，但 `tabIndex` 仍是 0、`disabled` 仍是 false，键盘用户会在死控件上白停。`enable_srst` 勾选在前提不满足时同样留在 Tab 序。
+- 根因：R713 为了「状态变化不夺焦」选了 `aria-disabled` 而不是原生 `disabled`，但没有同步把关闭态的控件移出顺序 Tab 序；`aria-disabled` 本身不改变可聚焦性。
+- 修法：端口极性下拉在 `on[c.key]` 为假时加 `tabIndex={-1}`；`enable_srst` 在 `!bothEnSrst` 时同样 `tabIndex={-1}`。保留 `aria-disabled`（读屏仍能读出禁用）与 `onChange` 短路（防程序化触发），不改成原生 `disabled`，避免切开关时把焦点从当前控件上夺走。
+- 真窗回读：800 档端口表中 enabled 的 `clock / enable / arst` 三颗极性下拉 `tabIndex=0`；关闭的 `srst / set / clr / aload` 与 `enable_srst` 共 5 颗均 `tabIndex=-1`、`aria-disabled=true`。连续 14 次 Tab 不再命中任何关闭态下拉。截图 `r1026-dff-tab-800.png`。
+- 新增 `tests/unit/dffDisabledTabStopsR1026.test.ts`（3 测：极性 `tabIndex`、`enable_srst` 的 `tabIndex`、保留短路且不改成原生 disabled）；同步 R713 钉；DFF 3 册 8 测全绿；`tsc --noEmit` 0。
+
 ## [R1025] 摘掉同步复位极性后，应用仍校验已卸载的复位值，错误指向不存在的输入
 
 - 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720；rd0 预置 `srst_polarity=1` 与 9 位 `srst_value='111111111'`，数据位宽 8）：把读口的 `Sync reset` 下拉改回 `none`，复位值输入随极性键一起卸载（`[data-memports-bin="srst_value"]` 不存在）；再点 `Apply`，页脚仍报 **`Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`**，焦点停在 `Apply`。错误指向的控件已经不在 DOM 里，用户既看不到也改不了，只能取消整窗重开。

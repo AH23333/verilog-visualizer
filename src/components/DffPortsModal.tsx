@@ -186,6 +186,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
               </label>
               <span style={{ color: 'var(--text-secondary)', width: 52 }}>{t('端口')} {c.portId}{c.extraPortId ? `＋${c.extraPortId}` : ''}</span>
               <select data-dffports-pol={c.key} value={high[c.key] ? '1' : '0'} aria-disabled={!on[c.key] || undefined}
+                tabIndex={on[c.key] ? undefined : -1}
                 aria-label={t('{name} 极性', { name: t(c.name) })}
                 title={high[c.key] ? t('高有效 ↑') : t('低有效 ↓（画上带横线）')}
                 style={{ ...boxStyle, flex: '1 1 120px', minWidth: 0, maxWidth: 212, opacity: on[c.key] ? 1 : 0.4 }}
@@ -210,6 +211,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
             <label style={{ display: 'flex', alignItems: 'center', gap: 5, minHeight: 24, cursor: 'pointer' }}
               title={t('勾选＝使能无效时连同步复位也拦住（dff.mjs:105，$_SDFFCE_ 那一族就是这一种）；不勾＝同步复位只看有效边沿')}>
               <input data-dffports-enable-srst="" type="checkbox" checked={enableSrSt} aria-disabled={!bothEnSrst || undefined}
+                tabIndex={bothEnSrst ? undefined : -1}
                 style={{ opacity: bothEnSrst ? 1 : 0.4 }}
                 onChange={(e) => { if (bothEnSrst) setEnableSrSt(e.target.checked); }} />
               <span style={{ fontWeight: 600 }}>{t('使能也管住同步复位')}</span>
