@@ -3,7 +3,7 @@
  *
  * 分工（⛔ 第二份设置真相——tauriMirror ①-l 同一条反钉纪律）：
  *   - 本壳只出 **形**：设置不再是右上角的 480px 浮卡，而是一整面居中的「设置编辑器」（VS Code
- *     把 Settings 开成编辑器 tab 的那形）；左＝分类导航（TOC，settingsGroups 名册那八族＋「全部」），
+ *     把 Settings 开成编辑器 tab 的那形）；左＝分类导航（TOC，settingsGroups 名册那十族＋「全部」），
  *     右＝**调用方给的设置面板**（IdeShell 递画布侧 SettingsPanel 整颗——children 组合，换代键/
  *     写回链/活闸 testid 家族全住面板自身，一颗不动）；
  *   - 「改形」的手法＝布局归本壳（.ide-settings-shell 网格）＋ CSS 覆写把面板自身的浮动盒
@@ -27,12 +27,13 @@ import { SETTINGS_GROUPS, type SettingsGroupId } from '../canvas/settingsGroups'
 import { t } from '../i18n';
 
 /**
- * 八→九族的导航图标（⚠ 名册的族⛔ 许缺席这颗表里的一格——缺席＝TOC 摆不出图标＝空槽脸；
+ * 十族的导航图标（⚠ 名册的族⛔ 许缺席这颗表里的一格——缺席＝TOC 摆不出图标＝空槽脸；
  * 覆盖性由 `tests/unit/settingsGroups.test.ts` 真跑钉，⛔ 靠人复查。
  * 名字全部**现读** @vscode/codicons 那份 css（`ideShell.test.ts` ④ 全壳 glyph 审计走 src/app，
  * 这颗表留在壳里就是为了落进那把尺的射程）。
  */
 export const GROUP_ICON: Record<SettingsGroupId, string> = {
+  appearance: 'codicon-color-mode',
   compile: 'codicon-tools',
   sandbox: 'codicon-circuit-board',
   bindings: 'codicon-link',

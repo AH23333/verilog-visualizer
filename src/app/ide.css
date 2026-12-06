@@ -476,9 +476,17 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
   body[data-vv-notice-center-open] [data-vv-notice-stack] { display: none !important; }
 }
 
+/* R1039：没有编辑面板时，dockview 仍留一颗空组当「AI 右坞」的左侧锚——但空组的 tab 条
+   不能露成一条空白编辑组（用户点名不要）。只藏无 tab 的那条头，组体仍占位，开文件照落回来。 */
+.dv-groupview .dv-tabs-and-actions-container:has(.dv-tabs-container:empty) { display: none; }
+
 /* ── B5b：空编辑区引导层（VS Code watermark 形——居中・dim・键帽 chip） ── */
 .ide-editor-empty {
-  position: absolute; inset: 0; z-index: 5;
+  /* R1039：AI 坞是同一行里的右邻；引导层只铺编辑区，⛔ 盖到 AI 脸上（宽度现读坞宽）。
+     ⚠ 用显式 width 而⛔ 只写 left/right：dockview 的绝对定位子件在自动宽下会按父宽撑满，
+     实测 right:320px 仍量到 1512px；calc(100% - 坞宽) 才能真的停在 AI 左缘。 */
+  position: absolute; top: 0; bottom: 0; left: 0; right: auto;
+  width: calc(100% - var(--ide-ai-w, 0px)); z-index: 5;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   color: var(--ide-fg-dim, #8b949e); pointer-events: none; user-select: none;
 }
@@ -1337,8 +1345,9 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
 /* ── B9：键盘快捷键只读页（VS Code Keyboard Shortcuts 编辑器形——搜索框＋四列表格・行 hover） ── */
 .ide-kb { display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size; container-name: ide-kb; }
 /* 卷八 U15（嵌入形专属）：设置壳那一格是 flex 行容器，`.ide-kb` 默认 flex:0 1 auto＝按内容宽缩成
-   546px，右侧留一条 380px 空白（开格形⛔ 这条——那里父是块级、满宽本来就成立）。 */
-[data-workbench-settings-keybindings] > * { flex: 1 1 auto; min-width: 0; }
+   546px，右侧留一条 380px 空白（开格形⛔ 这条——那里父是块级、满宽本来就成立）。
+   R1039：设置页加了页头后，只许把 flex 给 `.ide-kb`，⛔ 连页头一起拉成 359px 的空白块。 */
+[data-workbench-settings-keybindings] > .ide-kb { flex: 1 1 auto; min-width: 0; }
 .ide-kb-head { flex: none; padding: 8px 12px 4px; }
 .ide-kb-search {
   width: 100%; box-sizing: border-box; background: var(--ide-input); border: 1px solid var(--ide-border);

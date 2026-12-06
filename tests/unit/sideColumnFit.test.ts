@@ -184,7 +184,8 @@ describe('R592 B) 接线源码钉（⛔ DOM，只问落字）', () => {
     const call = lineOf(shell, 'fitSideColumn({');
     expect(call, '⛔ 把 170 抄成第二份').toContain('sideMin: SIDE_MIN');
     expect(call).toContain('userSide: sideWidth');
-    expect(call).toContain('aiW: rowMeasure.aiW');
+    expect(shell, '天花板给默认 320 留座，⛔ 连正常档一起压').toContain('const aiCap = Math.max(AI_PANEL_WIDTH, aiCeiling);');
+    expect(call).toContain('aiW: Math.min(aiObserved, aiCap)');
     const region = lineOf(shell, 'const [rowMeasure, setRowMeasure]', 25);
     expect(region, '收起只发生在下发 var 那一拍＝用户的 sideOpen/sideWidth 照旧一字不动').not.toContain('setSideOpen');
     // R615／#33·R592：width=0 收起态的侧栏照旧挂载（sideOpen 还是真）——⛔ inert＝看不见钮树进 Tab 环＝隐形键盘陷阱。

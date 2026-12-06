@@ -91,7 +91,8 @@ describe('R543·loomy F1：openExample 成功腿共盘表刷新拍', () => {
     expect(body, '共享错误文本已入列').toContain("import { errorText } from './errorText';");
     expect(body, '本地 why helper 退役').not.toContain('const why =');
     expect(body, '新文档失败说清动作').toContain("t('新建文档失败：{msg}', { msg: err })");
-    expect(body, '初始化工程失败说清动作').toContain("t('初始化工程失败：{msg}', { msg: initErr })");
+    expect(body, '初始化失败先翻人话').toContain('const fail = initProjectFailure(initErr);');
+    expect(body, '初始化工程失败说清动作').toContain("t('初始化工程失败：{msg}', { msg: fail.message })");
     expect(body, '打开文件夹失败说清动作').toContain("t('打开文件夹失败：{msg}', { msg: revealDirErr })");
     expect(body, '示例加载失败说清动作').toContain("t('示例电路加载失败：{msg}', { msg: exampleErr })");
     expect(body, 'Verilog 清单读失败说清对象').toContain("t('Verilog 清单没能读出来：{msg}', { msg: srcErr })");

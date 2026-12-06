@@ -14,7 +14,7 @@
  *    DocPanel effect 调 bridgeOpenDoc 带失败脸）＋事件总线 ideBus（'vvh-ide-open'・src/app/*.tsx 可执行码
  *    ⛔ location.href）＋面板单实例（canvas/doc id 恒定・retarget＝updateParameters＋setTitle）＋惰性全局
  *    （globals.ts・app.html ⛔ 背 8.6MB・index/doc 标签在场）＋欢迎页壳内导航（Home 卡片 preventDefault＋
- *    requestIdeOpen・#sb 锚保留・HomeLink 两态）＋主题类统一（documentElement/body 的 vscode-dark/light＋
+ *    requestIdeOpen・#sb 废案已撤・HomeLink 两态）＋主题类统一（documentElement/body 的 vscode-dark/light＋
  *    body[data-ide-shell] 壳标记）＋.ide-panel-host（contain: layout）。
  *  ⑧ R368 扩钉：explorer 层级树（侧栏平铺假树→真层级）——explorerTree.ts 前端合成器在场＋IdeShell 真吃它
  *    （useMemo 数据链）・平铺 map 形回潮反钉・叶子 id 前缀契约（激活分流原样）＋文件夹 id 先行分流・
@@ -569,11 +569,12 @@ describe('R367／#202：壳内画布/文档面板・事件总线・惰性全局�
     }
   });
 
-  it('⑦f 欢迎页壳内导航：Home 卡片 preventDefault＋requestIdeOpen・「doc.html#sb」锚保留・HomeLink 两态', () => {
+  it('⑦f 欢迎页壳内导航：Home 卡片 preventDefault＋requestIdeOpen・本地草稿 #sb 废案已撤・HomeLink 两态', () => {
     expect(homeCode, 'Home 出现 requestIdeOpen（卡片/新建改发应用内打开事件）').toContain('requestIdeOpen');
     expect(homeCode, '卡片点击 preventDefault（href 只喂中键/回退面）').toContain('preventDefault()');
-    // 咬**可执行码**（homeCode）——注释里提那串不算锚点在场（锚点被改发事件＝红）。
-    expect(homeCode, '「doc.html#sb」独立卡的锚点保留（独立模式本就要离开壳＝纯锚点，不在事件列）').toContain('doc.html#sb');
+    // R1039：`doc.html#sb` 独立草稿页没有宿主桥，点进去永远「正在载入电路文档…」——入口与锚点一起退役。
+    expect(homeCode, '「doc.html#sb」废案入口回潮').not.toContain('doc.html#sb');
+    expect(read('doc.html'), 'doc.html 仍留 #sb 无桥分支').not.toContain("location.hash.indexOf('sb')");
     // R473（#202 用户报障③）：壳内⛔ 渲染——fixed 角标（left:10 top:10 z:4000）在壳里压 dockview
     // 标签条/画布工具条＝遮挡（真窗实测 (296,81)）；回欢迎三路正主＝活动栏/标签格/命令面板。
     // R939：判据搬进 `homeLinkVisible()`（R935 为工具条让位取实宽而抽的同一条壳内外判据）——
@@ -2423,9 +2424,9 @@ describe('批次 A-1：主题 token 管线（themeTokens.ts 单一真源）', ()
 /** UI 拉齐批 B5b：空编辑区引导层（VS Code watermark 形——全关后不白茫茫，四颗按钮全真接）。 */
 describe('UI 拉齐批 B5b：空编辑区引导层', () => {
   const shell = read('src/app/IdeShell.tsx');
-  it('显隐真源＝api.panels.length===0（⛔ 第二颗 state）＋锚＋条件渲染', () => {
-    expect(shell, '显隐算式（api 未挂＝不显示——onReady 补 welcome 前不闪引导层）')
-      .toContain('const editorEmpty = !!api && api.panels.length === 0;');
+  it('显隐真源＝除 AI 外没有面板（⛔ 第二颗 state；AI 在右坞时编辑区仍算空）＋锚＋条件渲染', () => {
+    expect(shell, '显隐算式（api 未挂＝不显示——onReady 补 welcome 前不闪引导层；AI 唯一＝编辑区空）')
+      .toContain('const editorEmpty = !!api && api.panels.every((p) => p.id === AI_PANEL_ID);');
     expect(shell).toContain('data-workbench-editor-empty');
     expect(shell).toContain('{editorEmpty && (');
   });
@@ -2441,6 +2442,7 @@ describe('UI 拉齐批 B5b：空编辑区引导层', () => {
     const wrap = css.match(/\.ide-editor-empty \{[^}]*\}/)?.[0] ?? '';
     expect(wrap, '容器块在场').not.toBe('');
     expect(wrap, '绝对定位满格').toContain('position: absolute;');
+    expect(wrap, '引导层⛔ 盖住 AI 右坞').toContain('var(--ide-ai-w, 0px)');
     expect(wrap, '容器不吃指针（⛔ 空层拦路）').toContain('pointer-events: none;');
     const row = css.match(/\.ide-editor-empty-row \{[^}]*\}/)?.[0] ?? '';
     expect(row, '按钮块在场').not.toBe('');
@@ -2938,7 +2940,7 @@ describe('R466·B：底面板/侧栏四件套（②设置 VS Code 形・③输�
     // 形壳分工：本壳只出形，面板整颗由 IdeShell 以 children 组合递入（⛔ 第二份设置真相——
     // tauriMirror ①-l 同一条反钉纪律；key=projectRoot 换代重挂语义留在 IdeShell 原地）。
     expect(swB, 'children 组合（面板整颗由调用方递入）').toContain('{children}');
-    expect(swB, '左 TOC 吃 settingsGroups 名册（八族同一颗主人）').toContain('SETTINGS_GROUPS.map');
+    expect(swB, '左 TOC 吃 settingsGroups 名册（十族同一颗主人）').toContain('SETTINGS_GROUPS.map');
     expect(swB, '标签渲染期 t()（⛔ 模块级译名快照）').toContain('t(g.label)');
     expect(swB, 'window/editor 锚分流到两块副段').toContain("'set-window-open'");
     expect(swB, '滚动跟拍高亮当前族（onScrollCapture）').toContain('onScrollCapture');

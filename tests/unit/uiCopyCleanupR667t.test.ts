@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(join(REPO, p), 'utf8').replace(/\r\n/g,
  * R667t（c42）：首页解释性长文案清理。
  * 现象：源码/文档每张卡下重复「读入这份源码并编译出电路」；工作台两张卡各挂一段开发说明；
  * 页底再叠「设置来自…」＋根目录出处＋「文档与源码都来自工程目录…」三行——首页第一屏被注脚占满。
- * 修形：卡片只留标题；正常配置不再常驻出处句；根行只留路径；页底脚注撤掉；本地草稿用标题
+ * 修形：卡片只留标题；正常配置不再常驻出处句；根行只留路径；页底脚注撤掉；本地草稿废案已撤
  * 「只存本地」保留必要代价，不写长解释。
  */
 describe('R667t 首页解释性文案清理', () => {
@@ -39,9 +39,11 @@ describe('R667t 首页解释性文案清理', () => {
     expect(home, '本会话换根仍保留一句出处').toContain("swappedIn: t('本会话里换进来的那颗'),");
   });
 
-  it('本地草稿仍保留必要代价：标题写明只存本地', () => {
-    expect(home).toContain("card('doc.html#sb', t('本地草稿（只存本地）'))");
-    expect(en).toContain("'本地草稿（只存本地）': 'Local draft (this app only)'");
+  it('本地草稿废案已撤：入口、锚点与死文案都不再出现', () => {
+    expect(home).not.toContain("card('doc.html#sb'");
+    expect(home).not.toContain("t('本地草稿（只存本地）')");
+    expect(en).not.toContain("'本地草稿（只存本地）':");
+    expect(home, '空白目录仍摆「空白编译画布」').not.toContain("t('空白编译画布')");
   });
 
   it('大纲空态说实话：按「没开源码格／不在域／零 module」分脸', () => {

@@ -229,13 +229,16 @@ describe('R619 X・IdeShell 接线钉（现读供料・持久态不脏）', () =
     expect(effect).not.toContain('if (!fit.clamped && aiW > 0) aiUserWRef.current = aiW;');
     // R625 注：钉吃全形（含 api 链）——⛔ 裸 `setSize(` 会被注释里提及的次数误爆（X2 换代实锤）。
     expect(effect.match(/panel\.api\.group\.api\.setSize\(/g)).toHaveLength(3);
-    expect(effect.indexOf('aiClampGuardRef.current = true')).toBeLessThan(effect.indexOf('setConstraints({ minimumWidth: AI_DOCK_FLOOR_W })'));
-    expect(effect.indexOf('aiClampGuardRef.current = false')).toBeLessThan(effect.indexOf('setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH })'));
+    expect(effect.indexOf('aiClampGuardRef.current = true')).toBeLessThan(effect.indexOf('panel.api.group.api.setSize({ width: fit.width })'));
+    expect(effect.indexOf('aiClampGuardRef.current = false')).toBeLessThan(effect.indexOf('panel.api.group.api.setSize({ width: userW })'));
     expect(effect).toContain('panel.api.group.api.setSize({ width: userW });');
   });
-  it('X3 约束两态：咬中放 floor、退咬交回 240', () => {
-    expect(shell).toContain('setConstraints({ minimumWidth: AI_DOCK_FLOOR_W })');
-    expect(shell).toContain('setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH })');
+  it('X3 约束两态：咬中放 floor、退咬交回 240，并带侧栏留座的上限', () => {
+    expect(shell).toContain('const minW = fit.clamped ? AI_DOCK_FLOOR_W : AI_PANEL_MIN_WIDTH;');
+    expect(shell).toContain('setConstraints({ minimumWidth: minW, maximumWidth: maxConstraint })');
+    expect(shell).toContain('const maxConstraint = maxW ?? Number.MAX_SAFE_INTEGER;');
+    expect(shell).toContain("sideW: sideWidth,");
+    expect(shell).toContain("minimum: AI_PANEL_MIN_WIDTH,");
   });
   it('X4 布局确有落盘腿（首发反钉抓正形）⇒ 咬中短路写・退咬补写（钳值⛔ 进分档键）', () => {
     expect(shell).toMatch(/localStorage\.setItem\(layoutKeyFor\(status\?\.projectRoot\), JSON\.stringify\(api\.toJSON\(\)\)\)/);

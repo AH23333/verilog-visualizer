@@ -25,6 +25,9 @@
 /** 触发线（真窗两档之间取数，见头注）。 */
 export const AI_PANEL_COMPACT_H = 300;
 
+/** AI 右坞默认宽（首帧／用户没拖过的那一档；`addAuxPanel` 的 initialWidth 与侧栏算式共用）。 */
+export const AI_PANEL_WIDTH = 320;
+
 /** R667wy（c644）：全档矮坞的坞根滚动线。
  *  真窗 1120×720、问题面板展开时 AI 坞只有 367px：演示警示＋状态行＋API 配置行已把
  *  `role=log` 的对话视口挤到 18.8px（检查点坞再占 28px 后只剩 4px）。367 仍走全档，
@@ -146,6 +149,28 @@ export function fitAiPanelVertical(dockH: number, dockW = 0): AiPanelVerticalFit
  * setSize 不得污染任何持久态；首帧量不到（iw≤0／userW≤0）＝原样交回（R591 顺序教训）；
  * 同值⛔ 回写（调用处守）。 */
 export const AI_DOCK_FLOOR_W = 170;
+
+/**
+ * R1039：AI 坞向左拖时的**最大宽**——必须给左侧栏留下用户自己那颗宽（`sideW`），
+ * 并给编辑宿主留下 `hostMin`。旧形只有 `minimumWidth`，拖到很宽时 `fitSideColumn` 先看到
+ * 一颗超大 aiW，把侧栏判成 starved/压到 221px，用户看到的「侧栏只剩终端」就是这一步。
+ *
+ * 空场/首帧（iw≤0）＝不设上限；可用宽连 AI 最小宽都不够时交回最小宽（窄窗由既有
+ * `fitAiDockWidth` 的分段钳制与侧栏收起规则兜底）。
+ */
+export function aiDockMaxWidth(input: {
+  iw: number;
+  abW: number;
+  /** 侧栏要保留的宽（侧栏关着＝0）。 */
+  sideW: number;
+  hostMin: number;
+  /** 调用方的 AI 最小宽（IdeShell 的 AI_PANEL_MIN_WIDTH；本文件不复制常量＝单一主人）。 */
+  minimum: number;
+}): number | undefined {
+  const { iw, abW, sideW, hostMin, minimum } = input;
+  if (!(iw > 0)) return undefined;
+  return Math.max(minimum, Math.round(iw - abW - Math.max(0, sideW) - hostMin));
+}
 
 export interface AiDockWidthInput {
   /** 窗口现宽（`innerWidth`）。 */

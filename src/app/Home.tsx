@@ -6,6 +6,7 @@ import { getVsCodeApiOrNull } from '../lib/host/vscodeHost';
 // R367／#202：应用内打开事件总线（B 刀主人，本文件只消费）——卡片导航/新建文档改发事件，⛔ 整页跳转。
 import { requestIdeOpen, type IdeOpenDetail } from './ideBus';
 import { errorText } from './errorText';
+import { initProjectFailure } from './initProjectError';
 import { rootFirst } from './homeOrder';   // P2 定案：根层优先呈现（大工程里宿主字典序把根层文件埋到清单帽外）
 // 批次⑭／§6-B：开工程的"在哪扇窗"决策臂（最近项目/打开文件夹/重开当前根共用，⛔ 各写一套）。
 import { openProjectWindow, openOutcomeText, type OpenProjectOutcome } from './openWindowDecision';
@@ -64,18 +65,9 @@ export function provenanceLine(c: ConfigProvenance): string {
 }
 
 /**
- * 首页路线（R162 改判 + R164 补编译那半颗）：**工程里的真文件是默认路径**，本地草稿降级并说清代价。
- *
- * 上一版把「沙盒工作台·独立」（`#sb`＝绕过宿主桥，画布存 webview localStorage）标成推荐，
- * 理由是"联集模式下桌面壳是残缺画布"。那颗残缺是真缺陷（文档编辑发 `{vvh:'doc',op:'edit'}`
- * 被 Rust 当成未知 RPC 丢掉 ⇒ 改完即丢，见 `src-tauri/src/protocol.rs` 的 doc 通道），
- * 而绕过它的方式不该是"把用户送去一份 agent 与工程目录都看不见的存储"。
- * 桥补好后：文档卡＝开真 `.djs`；工程里没有文档时给一颗「新建电路文档」（落真文件）；
- * 独立卡留着（浏览器 dev / 快速试验有用），但写明**不写进工程目录**。
- *
- * ⚠ 「编译画布」这颗空卡是 R162 留的账：桌面壳当时⛔ 编译通路（宿主那颗 `push/compile`
- * 只有 VS Code 的编译面板会发）。R164 起了 `listSources`/`readSource` 两颗原语＋画布自取源之后，
- * 选源码出图这条路才真的存在——所以这一节排在文档前面，而那颗空卡的说明改成实话（⛔ 再叫"联集"）。
+ * 首页：工程里的真文件是默认路径。R1039 起撤掉「本地草稿（只存本地）」与
+ * `doc.html#sb` 独立页入口——草稿页没有宿主桥，只会永远停在「正在载入电路文档…」；
+ * 文档仍走 `doc.html?open=` 的壳内文档格。空目录不再画「空白编译画布」。
  */
 export default function Home() {
   const [docs, setDocs] = useState<string[] | null>(null);
@@ -302,7 +294,20 @@ export default function Home() {
                 </button>
               )}
               {initLine && <p className="d" role="status" data-home-init-note>{initLine}</p>}
-              {initErr && <p className="d" data-home-init-note role="alert">{t('初始化工程失败：{msg}', { msg: initErr })}</p>}
+              {initErr && (() => {
+                const fail = initProjectFailure(initErr);
+                return (
+                  <div className="d" data-home-init-note role="alert">
+                    <p style={{ margin: 0 }}>{t('初始化工程失败：{msg}', { msg: fail.message })}</p>
+                    {fail.detail && (
+                      <details style={{ marginTop: 6 }}>
+                        <summary style={{ cursor: 'pointer', opacity: 0.8 }}>{t('技术详情')}</summary>
+                        <code style={{ display: 'block', marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11, opacity: 0.8 }}>{fail.detail}</code>
+                      </details>
+                    )}
+                  </div>
+                );
+              })()}
               {/* R413／MAP#10 后半颗：工程根那一层的出口（同一道 noProjectChosen 闸，⛔ 假入口） */}
               {rootSource !== null && rootSource !== 'noProjectChosen' && (
                 <button type="button" className="wrow" data-home-reveal-dir onClick={revealProjectDir} aria-disabled={revealDirBusy || undefined}>
@@ -388,14 +393,16 @@ export default function Home() {
               )}
             </>
           )}
-          <h2 className="sec">{t('工作台')}</h2>
-          <div className="grid">
-            {/* R367：空白画布也改发应用内打开事件（src:null＝不带源码进场），壳主换格。 */}
-            {card('index.html', t('空白编译画布'), { kind: 'canvas', src: null })}
-            {/* R367：这颗⛔ 传 open——独立模式本就要离开壳走 localStorage（草稿只存应用本地、
-                不写工程目录，宿主桥与版本管理都看不到），跳去独立页 doc.html#sb 是它的本意＝保持纯锚点。 */}
-            {card('doc.html#sb', t('本地草稿（只存本地）'))}
-          </div>
+          {/* R1039：空目录不画「空白编译画布」——那名字像一键出图，点进去却先要你选 .v。
+              只有工程里真有源码时，才给「先选源码」的诚实入口；「本地草稿（只存本地）」废案已撤。 */}
+          {sources && sources.length > 0 && (
+            <>
+              <h2 className="sec">{t('工作台')}</h2>
+              <div className="grid">
+                {card('index.html', t('编译画布（先选源码）'), { kind: 'canvas', src: null })}
+              </div>
+            </>
+          )}
         </div>
       </div>
       {/* ：设置的出处与"哪几颗没认"上屏（data 锚给假宿主活验档）。 */}

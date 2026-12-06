@@ -23,9 +23,9 @@ describe('设置项分组', () => {
     expect(settingsGroupOf('language')).toBe('other');
   });
 
-  it('分组表覆盖 9 族且 id 唯一（渲染层的 GROUP_LABEL 按它配）', () => {
-    expect(SETTINGS_GROUPS.length).toBe(9);
-    expect(new Set(SETTINGS_GROUPS.map((g) => g.id)).size).toBe(9);
+  it('分组表覆盖 10 族且 id 唯一（渲染层的 GROUP_LABEL 按它配）', () => {
+    expect(SETTINGS_GROUPS.length).toBe(10);
+    expect(new Set(SETTINGS_GROUPS.map((g) => g.id)).size).toBe(10);
   });
 
   // F12／U11：第九族＝名册加了族而渲染层漏配图标＝TOC 念得出族名・图标位空白（用户看到的是缺图标）。

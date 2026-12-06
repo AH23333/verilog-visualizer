@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/useLocale';   // R584：坞格内容挂在 dockview 自己的 React 树里＝吃不到入口根换档重渲染，谁翻新谁订阅
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
@@ -61,7 +61,7 @@ import { readChromeMemory, writeChromeMemory } from './chromeMemory';
 // R592／#30：窄窗下一行里各列的落位（外层侧栏按「宿主保底」封顶）——算式拆成纯函数住 sideColumnFit.ts
 // （R587／R591 同纪律：先拆纯函数才钉得住表测；⛔ 把判据散在壳里）。
 import { fitSideColumn, SIDE_ACTIVITYBAR_W, EDITOR_HOST_MIN } from './sideColumnFit';
-import { fitAiDockWidth, AI_DOCK_FLOOR_W } from './aiPanelFit';
+import { fitAiDockWidth, aiDockMaxWidth, AI_DOCK_FLOOR_W, AI_PANEL_WIDTH } from './aiPanelFit';
 // B77：设置族（editor.*/files.* 顶层键）——名册/读写/运行档/纯算子住 editorSettings.ts（⛔ 壳里再写判据）。
 import { editorSettingsCurrent, setEditorSettingsCurrent, subscribeEditorSettings, readEditorSettings, guessIndentation, trailingWhitespaceLines } from './editorSettings';
 // UI 拉齐批 B6a：大纲解析（B18 转到符号的 provider 数据源同一颗——⛔ 第二份正则）。
@@ -146,6 +146,7 @@ import { resetExplorerClipboard } from './explorerClipboard';   // R666g（F1）
 import SearchView, { EMPTY_SEARCH_SESSION, type SearchSession } from './SearchView';
 import TitleBar from './TitleBar';
 import Home from './Home';
+import { initProjectFailure } from './initProjectError';
 // R376／#202：AI 面板本体（assistant-ui custom runtime 桥 agentHost 的 NDJSON 事件流——
 // runtime 桥/事件翻译/审批状态行都住 AIPanel.tsx，本文件保持瘦）。
 import AIPanel from './AIPanel';
@@ -264,9 +265,6 @@ const PANEL_MAX_STATE_KEY = 'vvh.wb.panelMaximized';
 const clampPanel = (h: number) => Math.min(PANEL_MAX, Math.max(PANEL_MIN, h));
 /** R407／I5：AI 面板的 dockview 面板 id（恒定——api.getPanel 认格/toggleAux 判在场同一颗）。 */
 const AI_PANEL_ID = 'ai';
-/** R407／I5：AI 右坞组宽（320：含 tab 头；拖拽随时可改——setSize 只管「补开那一刻」的初始宽；
- *  dockview 8.8 面板分组尺寸入口＝panel.api.group.api.setSize）。 */
-const AI_PANEL_WIDTH = 320;
 /** R560・AI 右坞的**下限**宽（⛔ 拿它当初始宽的第二份抄本——setSize 管补开那一刻，这颗管被压的时候）。
  *  立案读数＝真窗 1120 与假宿主 resize→1120 两脸同值：没有下限时 dockview 等比重算把右坞压到 157，
  *  输入面内宽只剩 10px，占位句「问点什么，或让它改代码…」折成 15 行（一行一字）。
@@ -1679,8 +1677,8 @@ const addAuxPanel = (dock: DockviewApi): void => {
   }
   // R1038：空场不能把 AI 直接铺满——它会被 measureRow 当成右坞占满整行，
   // fitSideColumn 的可用宽成负数，所有侧栏视图都误报「窗口太窄」。
-  // 先立一颗空编辑组当锚（欢迎页关掉后本就有这块位置），AI 仍是右侧 320 坞；
-  // 空组不挂面板但保留编辑区，后续开文件落这里，而不是和 AI 挤同一组 tab。
+  // R1039（用户裁决「不要留空编辑组」）：仍立这颗宿主组承载左半行（dockview 单组必铺满，
+  // 没有它 AI 就成整行），但空组的 tab 条由 ide.css 收起；用户看到的是编辑区空态，不是空组。
   const host = dock.groups[0] ?? dock.addGroup();
   dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH, position: { referenceGroup: host, direction: 'right' } });
   // addPanel 会把新组设为活动组；把焦点还给空编辑组，下一颗源码面板才开在编辑区。
@@ -1865,14 +1863,20 @@ export default function IdeShell() {
     return () => { cancelAnimationFrame(raf); };
   }, [measureRow, auxTick, sideOpen, sideView]);
   const aiUserWRef = useRef(AI_PANEL_WIDTH);
-  const sideFit = useMemo(
-    // R623：侧栏按用户原本的坞宽留位；拿钳后的现宽反推会让坞每缩一档、侧栏又张开一档（527px 真窗：
-    // 320→240→205 稳态）。坞不在场时不预留＝侧栏照常吃满可用宽。（R624 注：那颗 205 的真凶后经判别幕
-    // 改判 dockview 渲染步吃旧容器宽＝修码住下面 clamp 效果的 nudge 腿・r624-disc.out.log——本颗留位
-    // 算式仍是要的：⛔ 拿钳值反推用户档这条不变。写成单行＝sideColumnFit.test.ts 的字面钉口径。）
-    () => fitSideColumn({ iw: rowMeasure.iw, abW: rowMeasure.abW, aiW: rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0, userSide: sideWidth, sideMin: SIDE_MIN }),
-    [rowMeasure, sideWidth],
-  );
+  const sideFit = useMemo(() => {
+    // R1039：AI 向左拖过界时，先别让 fitSideColumn 看见那颗超宽——否则它会把侧栏先判成
+    // starved（真窗 1920 档拖到 aiW 1542 时侧栏从 360 掉到 221），用户就只剩一条终端缝。
+    // 这里只把**参与侧栏算式**的 aiW 封在「留出用户侧栏宽＋编辑宿主下限」的天花板；真实
+    // aiW 由下面的 group maximumWidth 当场钳回，两拍收敛到同一颗数。
+    const aiCeiling = rowMeasure.iw > 0
+      ? Math.max(0, rowMeasure.iw - rowMeasure.abW - sideWidth - EDITOR_HOST_MIN)
+      : Number.POSITIVE_INFINITY;
+    // 天花板只拦「拖过界」的超宽，⛔ 连正常 320 档一起压：窄窗里 AI 仍是 320 优先、侧栏让位；
+    // 否则侧栏会误以为 AI 只有 153，反把 AI 压到地板、宿主跌破 239。
+    const aiCap = Math.max(AI_PANEL_WIDTH, aiCeiling);
+    const aiObserved = rowMeasure.aiW > 0 ? Math.max(rowMeasure.aiW, aiUserWRef.current) : 0;
+    return fitSideColumn({ iw: rowMeasure.iw, abW: rowMeasure.abW, aiW: Math.min(aiObserved, aiCap), userSide: sideWidth, sideMin: SIDE_MIN });
+  }, [rowMeasure, sideWidth]);
   // R619／#33 二段（2026-11-29 用户授权批裁：浮层案作废→坞宽三段钳制）：窄窗里坞让宽、宿主守 239。
   // sideW 吃 sideFit 的**渲染后**现值（starved 收起拍先在这里让出来，坞再据此定数——⛔ 环：setSize
   // 只影响下一拍 rowMeasure 的 aiW 现读，单向流）。userW 正本＝aiUserWRef：未钳每现存刷现读
@@ -1883,6 +1887,9 @@ export default function IdeShell() {
   // ⛔ 再按这颗记忆下发 setSize——那会把 320 与挂载约束的 240 互相当成用户意图，来回对拍。
   const aiClampGuardRef = useRef(false);
   const aiNudgeRef = useRef(false);
+  // R1039：AI 组的动态约束账（min 随窄窗地板走、max 随「侧栏宽＋宿主下限」走）——同值⛔ 重设，
+  // 否则 setConstraints 自己会发 layout 事件，配合 auxTick 变成无休止对拍。
+  const aiConstraintRef = useRef<{ min: number; max?: number }>({ min: AI_PANEL_MIN_WIDTH });
   // R625 拖拽窗（真窗字据 .tmpbuild/r625-sash.out.log：sash＝.dv-sash 可钉・合成拖 320→680 有效）：
   // dockview 的 window resize 是**比例再分配**（r625-inflate2 字据 320→396→1113→513→1411 单调放大＝
   // R619 观察项「比例锁」主案）——坞宽必须绝对保。只有 sash 拖（pointer 或键盘 arrow）中的现读才是
@@ -1921,6 +1928,26 @@ export default function IdeShell() {
     const aiW = rowMeasure.aiW;
     const userW = aiUserWRef.current || aiW;
     const fit = fitAiDockWidth({ iw: rowMeasure.iw, abW: rowMeasure.abW, sideW: sideFit.width, userW, hostMin: EDITOR_HOST_MIN });
+    // R1039：拖拽中的硬天花板——侧栏开着时给用户侧栏原宽留座（不是只留 170 下界），
+    // 编辑宿主再留 EDITOR_HOST_MIN。dockview 的 sash 会在拖动每一帧读组约束，因此 AI 拖到
+    // 这条线就停手；不会再出现「AI 越拖越宽→fitSideColumn 先把侧栏判死」的顺序病。
+    const maxW = sideOpen
+      ? aiDockMaxWidth({
+        iw: rowMeasure.iw,
+        abW: rowMeasure.abW,
+        sideW: sideWidth,
+        hostMin: EDITOR_HOST_MIN,
+        minimum: AI_PANEL_MIN_WIDTH,
+      })
+      : undefined;
+    const minW = fit.clamped ? AI_DOCK_FLOOR_W : AI_PANEL_MIN_WIDTH;
+    // dockview 的约束合并只吃 number/function：`maximumWidth: undefined` 不会清掉旧上限（8.8 实读
+    // gridviewPanel 的 onDidConstraintsChangeInternal）。侧栏关掉＝显式交回 MAX_SAFE_INTEGER。
+    const maxConstraint = maxW ?? Number.MAX_SAFE_INTEGER;
+    if (aiConstraintRef.current.min !== minW || aiConstraintRef.current.max !== maxConstraint) {
+      aiConstraintRef.current = { min: minW, max: maxConstraint };
+      panel.api.group.api.setConstraints({ minimumWidth: minW, maximumWidth: maxConstraint });
+    }
     // R624 补拍腿（真窗判别字据正本＝.tmpbuild/r624-disc.out.log・noop 档：⛔ 改任何规则、只再发
     // 一拍 resize 就把 [308,170] 假稳态收回 240/238）——dockview 吃 resize 那一拍按**旧容器宽**做
     // 渲染步：setSize 进了 desired 却可能被后续拍落成「邻组旧 min＋坞地板」的假稳态。首发 nudge 只
@@ -1937,17 +1964,15 @@ export default function IdeShell() {
       setTimeout(() => { aiNudgeRef.current = false; }, 3100);
     };
     if (fit.clamped) {
-      // 守卫必须先于 constraints/size：两者都会发 Dockview 事件，钳值不能抢在守卫前落盘。
+      // 守卫必须先于 setSize：两者都会发 Dockview 事件，钳值不能抢在守卫前落盘。
       aiClampGuardRef.current = true;
       if (Math.abs(aiW - fit.width) <= 1) return;
-      panel.api.group.api.setConstraints({ minimumWidth: AI_DOCK_FLOOR_W });
       panel.api.group.api.setSize({ width: fit.width });
       nudge();
       return;
     }
     if (aiClampGuardRef.current) {
       aiClampGuardRef.current = false;
-      panel.api.group.api.setConstraints({ minimumWidth: AI_PANEL_MIN_WIDTH });
       panel.api.group.api.setSize({ width: userW });
       layoutWriteRef.current?.();
       nudge();
@@ -1962,7 +1987,7 @@ export default function IdeShell() {
       return;
     }
     if (aiW > 0) aiUserWRef.current = aiW;
-  }, [api, rowMeasure, sideFit.width, auxTick]);
+  }, [api, rowMeasure, sideFit.width, sideOpen, sideWidth, auxTick]);
   // 块⑤：工作台焦点台账——活动格变化记进 workbenchFocus（AIPanel 上下文注入的「当前文件」
   // 真源；⛔ React state 第二颗——台账模块现读现问）。起手先记一颗（onReady 后活动格已在）。
   useEffect(() => {
@@ -2929,7 +2954,9 @@ export default function IdeShell() {
         showNotice(t('.vv 骨架已就绪：新建 {c} 件，保留 {k} 件', { c: r.created.length, k: r.kept.length }), { severity: 'info' });
         reload();
       }).catch((e) => {
-        showNotice(t('初始化没成：{msg}', { msg: errorText(e, 200) }), { severity: 'error' });
+        // R1039：用户看不懂 `[API_SURFACE_DENIED] ... rpc 端点 ...`；这里与欢迎页共用同一颗人话翻译。
+        const fail = initProjectFailure(errorText(e, 1000));
+        showNotice(t('初始化没成：{msg}', { msg: fail.message }), { severity: 'error' });
       });
     },
     newDoc: () => { void bridgeNewDoc('circuit').then((r) => requestIdeOpen({ kind: 'doc', path: r.opened })); },
@@ -3509,7 +3536,7 @@ export default function IdeShell() {
 
   const allEmpty = sources !== null && docs !== null && sources.sources.length === 0 && docs.docs.length === 0;
   // B5b：空编辑区显隐真源（api.panels.length——auxTick 强制重渲染带它走，⛔ 第二颗 state）。
-  const editorEmpty = !!api && api.panels.length === 0;
+  const editorEmpty = !!api && api.panels.every((p) => p.id === AI_PANEL_ID);
   // B8c：齿轮「管理」菜单真项（设置/键盘快捷键/命令面板/转到文件——全走 ctx 主人，⛔ 空枪装饰项）。
   //  B9：键盘快捷键入列（VS Code Manage 菜单同位——「首选项」族的键盘面入口）。
   const gearItems: ContextMenuItem[] = [
@@ -3684,6 +3711,7 @@ export default function IdeShell() {
             目录颗在源侧已滤（拖文件夹进编辑区＝no-op）。视觉提示＝isOver 时虚线描边轻提示。 */}
         <div className={editorDragOver ? 'ide-editor-host ide-editor-dropover' : 'ide-editor-host'}
           data-workbench-editor ref={editorDropRef} role="main" aria-label={t('编辑器')} id="vv-main-content" tabIndex={-1}
+          style={{ '--ide-ai-w': `${Math.round(rowMeasure.aiW)}px` } as CSSProperties}
           onDragOver={(e) => {
             // B72：外部 OS 文件悬停＝可拷入光标（页内 arborist 拖拽 types 不含 Files——⛔ 抢链）。
             if (!e.dataTransfer.types.includes('Files')) return;
@@ -3791,7 +3819,8 @@ export default function IdeShell() {
             {/* F12／U11：快捷键作第九族＝把那颗主人组件递进面板活着的分类栏右栏（⛔ 第二套表・⛔ 死 TOC）。
                 initialFocus＝齿轮「键盘快捷键」那一路的预选格；其余入口都带 'all' 回来。 */}
             <SettingsPanel key={status?.projectRoot ?? 'none'} onClose={() => setSettingsOpen(false)}
-              initialFocus={settingsGroup} keybindingsFace={<KeybindingsView />} />
+              initialFocus={settingsGroup} keybindingsFace={<KeybindingsView />}
+              theme={theme} onThemeChange={setThemePref} />
           </SettingsWorkbench>
         </div>
       )}

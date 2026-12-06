@@ -23,6 +23,7 @@ import { searchSpecRows, isModified, highlightParts } from './settingsSearch';
 // R456／报障⑨：分类分组（VS Code Settings 的信息架构）——纯算子，见 settingsGroups.ts。
 // R466（用户验收⑥）：左栏分类聚焦吃同一颗 settingsGroupOf 判官（⛔ 面板里再写第二份前缀判据）。
 import { groupSettingRows, settingsGroupOf, SETTINGS_GROUPS, type SettingsGroupId } from './settingsGroups';
+import type { ThemeId } from '../app/themeTokens';
 
 /**
  * R200／#120 前半＋R203／#155 后半：那张"看得见设置"的脸，从只读长出**就地改一颗**。
@@ -375,13 +376,17 @@ function Marked({ text, ranges }: { text: string; ranges: readonly number[] }) {
   );
 }
 
-export default function SettingsPanel({ onClose, initialFocus = 'all', keybindingsFace }: {
+export default function SettingsPanel({ onClose, initialFocus = 'all', keybindingsFace, theme, onThemeChange }: {
   onClose: () => void;
   /** F12／U11：开面预选那一族（桌面壳齿轮「键盘快捷键」＝开设置并落在第九族那格；⛔ 记档，开合即卸）。 */
   initialFocus?: SettingsGroupId | 'all';
   /** F12／U11：第九族的**主人组件**（IdeShell 递 `<KeybindingsView/>`——两脸同源，⛔ 在这再抄一张表）。
    *  缺席＝分类栏不摆那颗：两块画布页（index/doc）根本没有快捷键脸，摆了＝点了长不出东西的假类目。 */
   keybindingsFace?: ReactNode;
+  /** R1039：主题真源在 IdeShell（`vvh.ide.theme`＋documentElement 档位）；本面板只摆一列读写口。
+   *  两块画布页不传＝不摆「外观」，⛔ 在面板里再造第二套主题状态。 */
+  theme?: ThemeId | 'system';
+  onThemeChange?: (v: ThemeId | 'system') => void;
 }) {
   const [cfg, setCfg] = useState<ConfigProvenance | null>(null);
   const [st, setSt] = useState<ShellStatus | null>(null);
@@ -467,24 +472,28 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
   // 两族（它们住独立节 WindowOpenRows/EditorSettingsRows，名册真源是 VV_WINDOW_OPEN_MODE／
   // EDITOR_SETTING_SPECS——颗数照真名册念）。'全部' 恒排首。
   const sideGroups: Array<{ id: SettingsGroupId | 'all'; label: string; count?: number }> = [
-    { id: 'all', label: t('全部'), count: rows.length },
+    { id: 'all', label: t('全部'), count: rows.length + (theme && onThemeChange ? 1 : 0) },
     ...SETTINGS_GROUPS
       .filter((g) => g.id === 'keybindings'
         // F12／U11：那颗只在上游真递了主人组件时摆——两块画布页⛔ 快捷键脸，摆了＝点了长不出东西的假类目。
         ? keybindingsFace !== undefined
-        : (g.id === 'window' || g.id === 'editor')
-          ? isDesktopShell()
-          : rows.some((r) => settingsGroupOf(r.spec.key) === g.id))
+        : g.id === 'appearance'
+          // R1039：主题真源是外壳；面板没拿到 theme/onThemeChange（画布页）＝不摆这颗假类目。
+          ? theme !== undefined && onThemeChange !== undefined
+          : (g.id === 'window' || g.id === 'editor')
+            ? isDesktopShell()
+            : rows.some((r) => settingsGroupOf(r.spec.key) === g.id))
       .map((g) => ({
         id: g.id,
         label: GROUP_LABEL[g.id],
         // 快捷键那族⛔ "已改动的颗数"可念（行由命令注册表投影）＝不摆数字（⛔ 填 0 冒充没键位）。
         count: g.id === 'keybindings' ? undefined
-          : g.id === 'window'
-            ? VV_WINDOW_OPEN_MODE.length
-            : g.id === 'editor'
-              ? EDITOR_SETTING_SPECS.length
-              : hitsAll.filter((h) => settingsGroupOf(h.row.spec.key) === g.id).length,
+          : g.id === 'appearance' ? 1
+            : g.id === 'window'
+              ? VV_WINDOW_OPEN_MODE.length
+              : g.id === 'editor'
+                ? EDITOR_SETTING_SPECS.length
+                : hitsAll.filter((h) => settingsGroupOf(h.row.spec.key) === g.id).length,
       })),
   ];
   const box: React.CSSProperties = {
@@ -573,7 +582,37 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
         {/* 高度给**定值**而⛔ minHeight：minHeight:100% 会被 89 行的内容顶到 2766px，滚动落到壳的外栏上
             ＝表体自己不滚、sticky 列头翻起来跑掉（卷八 U15・活证 r-f12 [2g][2h]）。 */}
         {focus === 'keybindings' && keybindingsFace !== undefined && (
-          <div data-workbench-settings-keybindings style={{ display: 'flex', height: '100%' }}>{keybindingsFace}</div>
+          <div data-workbench-settings-keybindings style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            {/* R1039：快捷键页也要有和其它设置页同形的页头（标题＋一句说明），
+                内部仍是 KeybindingsView 自己那颗搜索/表——⛔ 再造第二套搜索框。 */}
+            <div style={{ flex: '0 0 auto', padding: '8px 12px 4px', borderBottom: '1px solid var(--vscode-panel-border, #333)' }}>
+              <div role="heading" aria-level={3} style={{ fontWeight: 600, fontSize: 13 }}>{t('键盘快捷键')}</div>
+              <div style={{ marginTop: 2, opacity: 0.8 }}>{t('按命令或键位搜索；点铅笔改绑，Esc 取消。')}</div>
+            </div>
+            <div style={{ flex: 1, minHeight: 0 }}>{keybindingsFace}</div>
+          </div>
+        )}
+        {theme !== undefined && onThemeChange !== undefined
+          && (focus === 'appearance' || (focus === 'all' && query.trim() === '' && !onlyModified)) && (
+          <div style={{ ...sec, borderTop: 'none' }} data-testid="settings-theme">
+            <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('外观')}</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '4px 0' }}>
+              <label htmlFor="settings-theme-select" style={{ minWidth: 0 }}>{t('颜色主题')}</label>
+              <select
+                id="settings-theme-select"
+                data-testid="settings-theme-select"
+                value={theme}
+                onChange={(e) => onThemeChange(e.target.value as ThemeId | 'system')}
+                style={{ minWidth: 150, height: 24, background: 'var(--vscode-dropdown-background, #3c3c3c)', color: 'var(--vscode-dropdown-foreground, inherit)', border: '1px solid var(--vscode-dropdown-border, #555)', borderRadius: 3, padding: '0 4px', fontFamily: 'inherit' }}
+              >
+                <option value="dark">{t('深色')}</option>
+                <option value="light">{t('浅色')}</option>
+                <option value="hcDark">{t('深色高对比')}</option>
+                <option value="system">{t('跟随系统')}</option>
+              </select>
+            </div>
+            <div style={{ opacity: 0.75 }}>{t('主题会立即应用到整个工作台。')}</div>
+          </div>
         )}
         {/* R897：宿主不支持 acquireVsCodeApi 时 msg 是无空格长令牌（109px），86px 内容区把它横穿；
             错误串可任意断行，长句随框内折行而不是逼出横向滚动。 */}
@@ -586,7 +625,7 @@ export default function SettingsPanel({ onClose, initialFocus = 'all', keybindin
             </div>
             {/* R466（用户验收⑥）：折叠表那组行的「当前值」区——聚焦窗口/编辑器两族时整段让位
                 （那两族的行面住独立节，折叠表里没有它们的行——空壳标题⛔ 摆着冒充）。 */}
-            <div style={sec} hidden={focus === 'window' || focus === 'editor'}>
+            <div style={sec} hidden={focus === 'window' || focus === 'editor' || focus === 'appearance'}>
               <div role="heading" aria-level={3} style={{ fontWeight: 600 }}>{t('当前值')}</div>
               {hits.length === 0 && (
                 <div data-testid="settings-search-empty" role="status" style={{ color: 'var(--text-secondary)', padding: '4px 0' }}>
