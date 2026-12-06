@@ -7,15 +7,15 @@ describe('R1021：存储器读口的复位值有处可改', () => {
 
   it('读口复位极性在场时补同步/异步复位值输入', () => {
     expect(source).toContain("('srst_polarity' in p) && binField(p.srst_value");
-    expect(source).toContain("t('同步复位值'), `rd${i}`, 'srst_value')");
+    expect(source).toContain("t('同步复位值'), `rd${i}`, 'srst_value', `[data-memports-rd=\"${i}\"]`)");
     expect(source).toContain("('arst_polarity' in p) && binField(p.arst_value");
-    expect(source).toContain("t('异步复位值'), `rd${i}`, 'arst_value')");
+    expect(source).toContain("t('异步复位值'), `rd${i}`, 'arst_value', `[data-memports-rd=\"${i}\"]`)");
   });
 
   it('每个初值/复位值输入的无障碍名带端口号，多读口不再同名', () => {
     expect(source).toContain('aria-label={`${title} ${port}`}');
-    expect(source).toContain("t('初值'), `rd${i}`, 'init_value')");
-    expect(source).toContain('binField = (value: string | undefined, set: (v: string | undefined) => void, width: number, title: string, port: string, field: string)');
+    expect(source).toContain("t('初值'), `rd${i}`, 'init_value', `[data-memports-rd=\"${i}\"]`)");
+    expect(source).toContain('binField = (value: string | undefined, set: (v: string | undefined) => void, width: number, title: string, port: string, field: string, row: string)');
   });
 
   it('复位值输入回写 rdports 并在留空时删键', () => {

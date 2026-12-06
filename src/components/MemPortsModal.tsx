@@ -36,6 +36,7 @@ function setSel(p: Record<string, any>, key: string, v: string) {
 }
 
 const BIN = /^[01x]+$/i;
+const ERR_ID = 'vv-memports-error';
 
 export function MemPortsModal({ cell, onApply, onClose }: Props) {
   useEscapeClose(onClose);
@@ -49,10 +50,15 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
   const [wr, setWr] = useState<Record<string, any>[]>(() =>
     (Array.isArray(cell.get('wrports')) ? cell.get('wrports') : [{ clock_polarity: 1 }]).map((p: any) => ({ ...p })));
   const [err, setErr] = useState('');
+  const [invalid, setInvalid] = useState('');
+
+  // R1024：出错控件除聚焦/滚入外，再挂 aria-invalid / aria-describedby，读屏能读出「这格错了」。
+  const clearError = () => { setErr(''); setInvalid(''); };
 
   // R1021：校验失败时把焦点送回出错的输入/按钮，并滚进正文可视区——窄档里复位值输入常在页脚下面。
   const showError = (selector: string, msg: string) => {
     setErr(msg);
+    setInvalid(selector);
     requestAnimationFrame(() => {
       const el = panelRef.current?.querySelector<HTMLElement>(selector);
       el?.focus();
@@ -76,14 +82,20 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
     </label>
   );
 
-  const binField = (value: string | undefined, set: (v: string | undefined) => void, width: number, title: string, port: string, field: string) => (
+  const binField = (value: string | undefined, set: (v: string | undefined) => void, width: number, title: string, port: string, field: string, row: string) => {
+    const selector = `${row} [data-memports-bin="${field}"]`;
+    const bad = invalid === selector;
+    return (
     <label style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--text-secondary, #666)' }} title={title}>
       {title}
       <input value={value ?? ''} data-memports-bin={field} aria-label={`${title} ${port}`} placeholder={`${'0'.repeat(width)}${t(' / 留空')}`}
-        onChange={(e) => { const v = e.target.value.trim(); set(v === '' ? undefined : v); }}
-        style={{ ...boxStyle, width: 8 + 9 * Math.max(4, width), fontFamily: 'ui-monospace, monospace' }} />
+        aria-invalid={bad || undefined} aria-describedby={bad ? ERR_ID : undefined}
+        onChange={(e) => { const v = e.target.value.trim(); clearError(); set(v === '' ? undefined : v); }}
+        style={{ ...boxStyle, width: 8 + 9 * Math.max(4, width), fontFamily: 'ui-monospace, monospace',
+          ...(bad ? { borderColor: 'var(--danger, #b91c1c)', outlineColor: 'var(--danger, #b91c1c)' } : {}) }} />
     </label>
   );
+  };
 
   const patchRd = (i: number, fn: (p: Record<string, any>) => void) =>
     setRd((list) => list.map((p, k) => { if (k !== i) return p; const n = { ...p }; fn(n); return n; }));
@@ -157,14 +169,22 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
         <div data-memports-meta="" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '6px 12px',
           fontSize: 'var(--fs-xs, 11px)', color: 'var(--text-secondary, #666)',
           borderBottom: '1px solid var(--border-subtle, #eee)' }}>
-          <span>{t('数据位宽')} <input data-memports-f="bits" aria-label={t('数据位宽')} value={String(bits)} style={{ ...boxStyle, width: 44 }}
-            onChange={(e) => setBits(Number(e.target.value) || 0)} /></span>
-          <span>{t('地址位宽')} <input data-memports-f="abits" aria-label={t('地址位宽')} value={String(abits)} style={{ ...boxStyle, width: 44 }}
-            onChange={(e) => setAbits(Number(e.target.value) || 0)} /></span>
+          <span>{t('数据位宽')} <input data-memports-f="bits" aria-label={t('数据位宽')} value={String(bits)}
+            aria-invalid={invalid === '[data-memports-f="bits"]' || undefined} aria-describedby={invalid === '[data-memports-f="bits"]' ? ERR_ID : undefined}
+            style={{ ...boxStyle, width: 44, ...(invalid === '[data-memports-f="bits"]' ? { borderColor: 'var(--danger, #b91c1c)' } : {}) }}
+            onChange={(e) => { clearError(); setBits(Number(e.target.value) || 0); }} /></span>
+          <span>{t('地址位宽')} <input data-memports-f="abits" aria-label={t('地址位宽')} value={String(abits)}
+            aria-invalid={invalid === '[data-memports-f="abits"]' || undefined} aria-describedby={invalid === '[data-memports-f="abits"]' ? ERR_ID : undefined}
+            style={{ ...boxStyle, width: 44, ...(invalid === '[data-memports-f="abits"]' ? { borderColor: 'var(--danger, #b91c1c)' } : {}) }}
+            onChange={(e) => { clearError(); setAbits(Number(e.target.value) || 0); }} /></span>
           <span>{t('字数')} <input data-memports-f="words" aria-label={t('字数')} value={wordsStr} placeholder={t('默认 {count}', { count: 1 << Math.min(abits, 16) })}
-            style={{ ...boxStyle, width: 70 }} onChange={(e) => setWordsStr(e.target.value)} /></span>
+            aria-invalid={invalid === '[data-memports-f="words"]' || undefined} aria-describedby={invalid === '[data-memports-f="words"]' ? ERR_ID : undefined}
+            style={{ ...boxStyle, width: 70, ...(invalid === '[data-memports-f="words"]' ? { borderColor: 'var(--danger, #b91c1c)' } : {}) }}
+            onChange={(e) => { clearError(); setWordsStr(e.target.value); }} /></span>
           <span>{t('地址偏移')} <input data-memports-f="offset" aria-label={t('地址偏移')} value={offsetStr} placeholder="0"
-            style={{ ...boxStyle, width: 56 }} onChange={(e) => setOffsetStr(e.target.value)} /></span>
+            aria-invalid={invalid === '[data-memports-f="offset"]' || undefined} aria-describedby={invalid === '[data-memports-f="offset"]' ? ERR_ID : undefined}
+            style={{ ...boxStyle, width: 56, ...(invalid === '[data-memports-f="offset"]' ? { borderColor: 'var(--danger, #b91c1c)' } : {}) }}
+            onChange={(e) => { clearError(); setOffsetStr(e.target.value); }} /></span>
         </div>
 
         <div data-memports-list="" style={{ flex: 1, overflowY: 'auto' }}>
@@ -181,9 +201,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               {sel(EN_OPTS, getSel(p, 'enable_polarity'), (v) => patchRd(i, (n) => setSel(n, 'enable_polarity', v)), t('使能'), `rd${i}`)}
               {sel(RST_OPTS, getSel(p, 'srst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'srst_polarity', v)), t('同步复位'), `rd${i}`)}
               {sel(RST_OPTS, getSel(p, 'arst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'arst_polarity', v)), t('异步复位'), `rd${i}`)}
-              {binField(p.init_value, (v) => patchRd(i, (n) => { if (v == null) delete n.init_value; else n.init_value = v; }), bits, t('初值'), `rd${i}`, 'init_value')}
-              {('srst_polarity' in p) && binField(p.srst_value, (v) => patchRd(i, (n) => { if (v == null) delete n.srst_value; else n.srst_value = v; }), bits, t('同步复位值'), `rd${i}`, 'srst_value')}
-              {('arst_polarity' in p) && binField(p.arst_value, (v) => patchRd(i, (n) => { if (v == null) delete n.arst_value; else n.arst_value = v; }), bits, t('异步复位值'), `rd${i}`, 'arst_value')}
+              {binField(p.init_value, (v) => patchRd(i, (n) => { if (v == null) delete n.init_value; else n.init_value = v; }), bits, t('初值'), `rd${i}`, 'init_value', `[data-memports-rd="${i}"]`)}
+              {('srst_polarity' in p) && binField(p.srst_value, (v) => patchRd(i, (n) => { if (v == null) delete n.srst_value; else n.srst_value = v; }), bits, t('同步复位值'), `rd${i}`, 'srst_value', `[data-memports-rd="${i}"]`)}
+              {('arst_polarity' in p) && binField(p.arst_value, (v) => patchRd(i, (n) => { if (v == null) delete n.arst_value; else n.arst_value = v; }), bits, t('异步复位值'), `rd${i}`, 'arst_value', `[data-memports-rd="${i}"]`)}
               <span style={{ flex: 1 }} />
               <label title={'transparent' in p ? t('同址写：透明（读到新值）') : 'collision' in p ? t('同址写：冲突（输出 x）') : t('同址写：读到旧值')} style={{ display: 'flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0 }}>
                 <select data-memports-hazard={i} aria-label={t('同址读写 {port}', { port: `rd${i}` })} value={'transparent' in p ? 'T' : 'collision' in p ? 'X' : 'none'}
@@ -233,7 +253,7 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
 
         <div data-memports-foot="" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', rowGap: 8, padding: '8px 12px',
           borderTop: '1px solid var(--border-subtle, #ddd)', fontSize: 'var(--fs-xs, 11px)' }}>
-          <span data-memports-hint={err ? undefined : ''} role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
+          <span id={ERR_ID} data-memports-hint={err ? undefined : ''} role={err ? 'alert' : undefined} aria-live={err ? 'assertive' : undefined}
             style={{ color: err ? 'var(--danger, #b91c1c)' : 'var(--text-muted, #888)', flex: '1 1 180px', minWidth: 0 }}>
             {err || t('端口按这里的配置重建；改位宽或增删口后，原有连线只在该端口仍存在时才接回。')}
           </span>

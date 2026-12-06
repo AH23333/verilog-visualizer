@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1024] 存储器端口校验只把焦点送回错误格，读屏仍不知道哪一格错了
+
+- 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720 / 320×360 / 280×360；rd0 预置 9 位 `srst_value='111111111'`，数据位宽 8）：点 `Apply` 后焦点已回到 **`Sync reset value rd0`**，页脚也报 `Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`，但该输入没有 `aria-invalid`，也没有 `aria-describedby`；错误正文只是页脚一颗无 id 的 `role=alert`，读屏用户 Tab 回这一格时拿不到「这格错了、错在哪」。
+- 根因：R1021 的 `showError` 只做 `focus()` / `scrollIntoView()`，没有把出错选择器记进状态；输入控件不挂 `aria-invalid`，页脚红字也没有可指向的 id。R1020 已在寄存器端口窗补齐同族语义，存储器窗漏了。
+- 修法：新增 `invalid` 状态与 `ERR_ID='vv-memports-error'`；`showError` 写入 `setInvalid(selector)`；初值/同步/异步复位值输入用 `bad = invalid === selector` 挂 `aria-invalid`、`aria-describedby` 与 danger 边框；数据位宽、地址位宽、字数、地址偏移四格同样按 `data-memports-f` 选择器挂语义；页脚错误正文补 `id`。任一输入编辑即 `clearError()`，红字、红框、aria 一起撤除。
+- 真窗回读：800/320/280 档出错后 `document.activeElement` 均为复位值 `INPUT`，`aria-invalid="true"`、`aria-describedby="vv-memports-error"`、边框 `rgb(244,63,94)`；填入合法 `1` 后三者全部撤除，页脚红字回到常规说明。320/280 档输入 y232/197 在正文底 256 之上。截图 `r1024-mem-800/320/280.png`。
+- 新增 `tests/unit/memPortsInvalidAriaR1024.test.ts`（3 测：invalid 状态与错误 id、复位值 aria/红框、四格元数据 aria 与编辑清错）；同步 R1021 的 `binField` 签名钉；MemPorts 2 册 7 测全绿；`tsc --noEmit` 0。
+
 ## [R1023] 窄档状态栏藏掉缩进宽度/行尾/编码三颗读数，又没有命令面板替代入口
 
 - 真窗（app，英文，320×360，预置 `top.v` 并打开）：`@media (max-width:900/780/700px)` 把 `[data-workbench-status-encoding]`、`[data-workbench-status-eol]`、`[data-workbench-status-tabsize]` 直接 `display:none`，三颗盒子均 0×0；命令面板搜 `encoding` / `end of line` / `indentation width` 全部 **`No matching items`**。三颗钮分别是文件编码、行尾序列、缩进宽度的唯一快选入口（语言模式另有 `editor.changeLanguageMode`），窄档鼠标与键盘用户都只剩改窗口宽度一条路。
