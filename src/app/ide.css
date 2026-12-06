@@ -1191,6 +1191,12 @@ body[data-vv-notice-center-open] [data-vv-notice-stack] {
     border-right: none;
     border-bottom: 1px solid var(--vscode-panel-border, #333);
     padding: 4px 0;
+    /* R1014：280/320 档分类条右侧把「Bind 1」硬切一半，没有可滚提示。
+       右端 18px 渐隐＋尾部留白：初始态露半截的钮淡出，滚到末尾最后一项完整可读。 */
+    padding-right: 18px !important;
+    scroll-padding-right: 18px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
   }
   .ide-settings-pane [data-workbench-settings-cats] > button { width: auto; flex: 0 0 auto; padding: 0 8px; }
   .ide-settings-pane .ide-settings-content { flex: 1 1 auto; min-height: 0; }

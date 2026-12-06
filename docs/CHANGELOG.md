@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1014] 窄档设置分类条把「Bind 1」硬切一半，无溢出提示
+
+- 真窗（app → `Control+,`，英文，280×360 / 320×360）：分类横条宽 246/286px，内容宽 684px，右侧把 `Bind 1` 直接切在边缘；`overflow-x:auto` 可滚，但条上没有滚动条、渐隐或箭头，用户看不出后面还有 Assistant / MCP / Window / Editor / Keyboard / Other 六族。
+- 修法：窄档（≤460px）横条右端加 18px 固定渐隐 `mask-image`，并给滚动内容留 18px 尾部 padding；`scroll-padding-right:18px` 让 Tab 聚焦的分类自动滚进渐隐区左侧。宽屏左栏（132px 竖排）不受影响。
+- 真窗回读：280/320 档 `scrollWidth 684`、`clientWidth 245/285`，computed mask 为 `linear-gradient(to right, #000 calc(100% - 18px), transparent 100%)`；滚到末尾最后一项 `Other 1` 右边 244、条右边 263（留 19px），不再压渐隐；聚焦最后一项时 `scrollLeft 439`、activeElement 命中、仍留 19px。800 档左栏 132×596、mask `none`、padding-right `0px`，原两栏形不变。
+- 新增 `tests/unit/settingsCatsOverflowR1014.test.ts`（2 测：渐隐/留白在窄档、宽屏左栏不摘分类）；设置窄档/滚轮/计数/键盘 5 册 22 测全绿；`tsc --noEmit` 0。
+
 ## [R1013] 表达式弹窗短窗实时预览整块在滚动区外
 
 - 真窗（`modal-harness-en.html?which=exprgen`，800×720 / 320×360 / 280×360）：320 档正文滚动区高 239px，实时预览从 y424 起；280 档预览从 y452 起，**都远在正文底 y296 之外**。用户输表达式时看不到「✓ Inputs / gates / outputs」摘要，也看不到语法错误；320 档最后一个示例按钮 y302–326 同样在首屏外。
