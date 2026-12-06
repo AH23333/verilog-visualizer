@@ -71,10 +71,11 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
 
         </div>
 
-        {/* R1011：结果行从滚动内容里提出，固定在页脚上方——280/320 档原先只剩 4px 露头。 */}
+        {/* R1011：结果行从滚动内容里提出，固定在页脚上方——280/320 档原先只剩 4px 露头。
+            R1033：结果随位宽/组宽按钮变化，补 live region；否则读屏只听到按钮名，听不到新的组数/端口。 */}
         <div style={{ flex: 'none', margin: '8px 18px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)',
           background: 'var(--surface-hover)', borderRadius: 6, padding: '6px 10px' }}
-          data-bus-result="">
+          data-bus-result="" role="status" aria-live="polite" aria-atomic="true">
           {n === 1 && groupWidth === 1
             ? t('结果：1 组 × 1 位 = 1 位')
             : n === 1

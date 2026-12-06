@@ -7,6 +7,13 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1033] 位宽方案的结果行没有 live region，换组宽后读屏听不到新组数
+
+- 真窗（`modal-harness-en.html?which=buswidth&total=8&gw=2`，英文，800×720）：结果行 `Result: 4 groups × 2 bits = 8 bits (ports in0…in3 / out)` 是普通 `div`，`role / aria-live / aria-atomic` 全为 `null`。在真实应用里点「总线位宽」或「每组位宽」后这行会重算，但读屏只会念按钮名，不会念新的组数/端口分配。
+- 修法：给 `data-bus-result` 补 `role="status" aria-live="polite" aria-atomic="true"`——纯语义属性，不改布局、不改文案、不改按钮行为。
+- 真窗回读：同一夹具上 `role=status`、`aria-live=polite`、`aria-atomic=true`，结果文本保持 `4 groups × 2 bits = 8 bits`。截图 `r1033-bus-live-before.png`（修复前）与回读 DOM。
+- 新增 `tests/unit/busWidthResultLiveR1033.test.ts`（3 测）；BusWidth 4 册 11 测全绿；`tsc --noEmit` 0（4GB heap）。未改任何计算与按钮路径。
+
 ## [R1032] 把位宽从 8 改到 16 后，那条“不长于 8 位”的复位值红字还挂着
 
 - 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：勾 `Async reset`、复位值填 9 个 `1`，位宽保持 8，`Apply` 报 **`Async reset value must be 0/1/x and no longer than 8 bits`**，输入 `aria-invalid=true`；随后把位宽改成 `16`，9 位值已经合法，但页脚仍报 **no longer than 8 bits**，`aria-invalid` 仍为 true，读数和红框都停在过期条件上。
