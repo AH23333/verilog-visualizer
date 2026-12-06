@@ -17,6 +17,7 @@ import { errorText } from '../app/errorText';
 // R630：四件 step 正芯（outSig/setOutBit/readOutBit/settle）抽出到 lib/simStepOnce.ts
 // 与沙盒画布共用——本地只留同名别名，⛔ 第二份实现。
 import { simSetOutBit as setOutBit, simReadOutBit as readOutBit, simSettle as settle, stepOnceOn } from '../lib/simStepOnce';
+import { isCompileInputType, isCompileOutputType, panelInputValue } from '../lib/ioRoles';
 
 export interface CanvasHandle {
   resetZoom: () => void;
@@ -408,13 +409,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       try {
         for (const el of paper.model.getElements()) {
           const t = el.get('type');
-          if (t === 'Button' || t === 'Clock') {
+          if (isCompileInputType(t)) {
+            const bits = Number(el.get('bits') || 1);
             out.push({
               id: el.get('id'),
               label: el.get('label') || el.get('net') || el.get('id'),
               type: t,
-              value: readOutBit(el) === '1' ? '1' : '0',
-              bits: Number(el.get('bits') || 1),
+              value: panelInputValue(readOutBit(el), bits),
+              bits,
             });
           }
         }
@@ -427,14 +429,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     listOutputs: () => {
       const paper = paperRef.current;
       if (!paper) return [];
-      const OUT_TYPES = ['Lamp', 'Display7', 'NumDisplay', 'NumEntry', 'Output', 'Led', 'SevenSegment'];
       const out: { id: string; label: string; type: string; value: string }[] = [];
       const clean = (v: any) => (v == null ? null : String(v).replace(/^Vector3vl\s+/, ''));
       let seq = 0;
       try {
         for (const el of paper.model.getElements()) {
           const t = String(el.get('type'));
-          if (!OUT_TYPES.includes(t)) continue;
+          if (!isCompileOutputType(t)) continue;
           seq++;
           let val: string | null = null;
           try {

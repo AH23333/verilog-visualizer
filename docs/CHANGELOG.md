@@ -7,6 +7,16 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1035] 总线输入 `input [3:0] sw` 被 IO 面板挂到只读输出，用户没法驱动
+
+- 真窗（原生 Tauri，`counter.v`：`input wire clk/rst`、`input wire [3:0] sw`、`output reg [3:0] q`、`output wire led`）：编译后点「输入」面板，标题读数为 **INPUTS 2 / OUTPUTS 3**；`sw` 出现在 **OUTPUTS** 段，值为 `xxxx`，`aria-label` 为 `sw：xxxx（只读）`，没有任何 `[data-io-bit]`，用户无法翻转总线输入的任一位。截图 `r1035-native-1796537034075/shots/01-io-before.png`。
+- 根因：`Canvas.listInputs` 只认 `Button/Clock`，而 `listOutputs` 的本地 `OUT_TYPES` 却包含 `NumEntry`。Yosys 把顶层多位输入落成 digitaljs 的 `NumEntry`，于是同一个器件在编译画布被当成输出；沙盒侧 `SB_IN_TYPES` 早已包含 `NumEntry`、`SB_OUT_TYPES` 不含它，R518 的 Rust 归一也写着 `Button/NumEntry/Clock→Input`，三处语义不一致。
+- 修法：新增 `src/lib/ioRoles.ts` 作为编译画布的唯一角色表（`Button/Clock/NumEntry/Input` 为输入，`Lamp/Display7/NumDisplay/Output/Led/SevenSegment` 为输出），并把多位读数归一（`panelInputValue`）收进同一处；`Canvas.listInputs/listOutputs` 改吃共享表，`NumEntry` 从输出段移到输入段，位宽 >1 时由 IOPanel 现有位格逐位翻转。
+- 真窗回读：同一工程变为 **INPUTS 3（clk/rst/sw）/ OUTPUTS 2（q/led）**；`sw` 行出现 4 颗 `[data-io-bit]`（`dev2:0`…`dev2:3`），点第 0 位后 `aria-pressed` 由 `false` 变 `true`，行读数由 `sw：xxxx；用各位方块翻转该位` 变 `sw：1xxx；…`。截图 `r1035-native-1796537034075/shots/02-io-after.png`；1 位 `clk/rst` 的行点击路径未改。
+- 原生行为套件（`.tmpbuild/native-all-behaviors.cjs`，19 阶段）：主页、打开源码、编辑器真实键盘输入、真实点击编译、右键拖拽平移、Ctrl+滚轮缩放、器件选中/拖拽、IO 总线位翻转、波形 24 通道、命令面板、设置搜索、AI 输入、8 个菜单、暂停/单步、分隔条、窗口 1000×700 缩放、搜索面板、终端门禁均现形；17 阶段直接通过。打字与缩放两项的套件断言分别被 Monaco 的 NBSP 文本和 Playwright `mouse.wheel` 未带 Ctrl 修饰键误判，独立复测（`native-canvas-final.cjs`）均通过：打字后模型文本含标记，`translate(40.354,103.301) scale(0.254867)` → 右键拖拽 `translate(140.354,163.301)`、Ctrl+滚轮 `scale(0.280354)`。
+- 新增 `tests/unit/compileIoBusInputR1035.test.ts`（4 测：NumEntry 角色、输入/输出不重叠、多位读数归一、Canvas 已接线且无本地 `OUT_TYPES` 副本）；IO/沙盒/编译链相关 13 册 **40 测全绿**；`tsc --noEmit` 0；`vite build` 成功（仅既有 chunk 体积 warning）。
+- 未跑全量回归；未改沙盒面板、输出读数路径或仿真推进逻辑；未 push。
+
 ## [R1034] 全局 transition: all 把输入框宽度也做成动画，改位宽时整行持续重排
 
 - 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：勾 `Async reset` 后把位宽从 8 改到 16，异步复位值输入框宽度实测按 **80 → 130 → 151.5 → 152px** 在 160ms 内拖过去；`getComputedStyle(input).transitionProperty` 为 `all`、时长 `0.15s`。原因是 `src/index.css` 对 `button` 与 `input/select/textarea` 都写了 `transition: all`，把 `width/height/padding` 这类布局属性一起纳入过渡，改一次位宽就连续触发重排，视觉上就是拖影/闪烁感。
