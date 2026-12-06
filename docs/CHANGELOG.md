@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1027] 64 位总线打开位宽方案时，没有任何一颗「总线位宽」钮是选中的
+
+- 真窗（`modal-harness-en.html?which=buswidth&total=64&gw=8`，英文，800×720；模拟现有分线器 8 组 × 8 位）：标题与结果行都读 `Result: 8 groups × 8 bits = 64 bits`，但「Bus width」一排只有 `1/2/4/8/16/32 bits` 六颗，`aria-pressed` 全为 `false`；当前 64 位既没有读数也没有选中态。用户看不出现役总线多少位，点任一颗预设钮都会把 64 位直接改小。
+- 根因：`BusWidthDialog` 的总线位宽钮列硬编码 `TOTALS=[1,2,4,8,16,32]`，直接 `TOTALS.map`；而画布里的分线器/合线器总位宽由各组宽度求和（`groups.reduce`）而来，完全可能是 64 或其他非预设值。
+- 修法：`totals = TOTALS.includes(total) ? TOTALS : [...TOTALS, total].sort((a,b)=>a-b)`，钮列改读 `totals`；`aria-pressed={tw === total}` 与 `onTotal(tw)` 沿用同一颗臂，预设范围内不多长按钮。
+- 真窗回读：`total=8` 时仍是六颗、`8 bits` 为 `aria-pressed=true`；`total=64` 时第七颗 **`64 bits`** 出现且 `aria-pressed=true`，结果行仍为 `8 groups × 8 bits = 64 bits`。截图 `r1027-bus-8.png`、`r1027-bus-64.png`。
+- 新增 `tests/unit/busWidthCurrentTotalR1027.test.ts`（3 测：补当前值、复用选中臂、预设范围不扩列）；BusWidth 5 册 9 测全绿；`tsc --noEmit` 0。
+
 ## [R1026] 寄存器端口关掉的极性下拉仍在 Tab 序里，键盘停上去按什么键都没反应
 
 - 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：按 Tab 走端口表，14 次内会停到 **`Sync reset polarity`** 与 **`Set S polarity`** 两颗 `aria-disabled="true"` 的 `<select>` 上；它们视觉已降到 0.4 透明，`onChange` 也被 `if (on[c.key])` 短路，但 `tabIndex` 仍是 0、`disabled` 仍是 false，键盘用户会在死控件上白停。`enable_srst` 勾选在前提不满足时同样留在 Tab 序。

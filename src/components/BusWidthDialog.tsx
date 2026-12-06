@@ -18,6 +18,9 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
   const panelRef = useDialogFocus<HTMLDivElement>();
   useEscapeClose(onClose);
   const TOTALS = [1, 2, 4, 8, 16, 32];
+  // R1027：现役总线可能是 64 位或其它非预设值（一组组宽度相加而来）。当前值不在预设里时
+  // 也要有一颗 aria-pressed=true 的钮，否则「总线位宽」整段没有任何选中态，用户看不出现在多少位。
+  const totals = TOTALS.includes(total) ? TOTALS : [...TOTALS, total].sort((a, b) => a - b);
   const widths = [1, 2, 4, 8].filter(w => total % w === 0);
   const n = Math.floor(total / Math.max(1, groupWidth));
   const btn = (active: boolean): CSSProperties => ({
@@ -46,7 +49,7 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
 
         <div data-bus-label="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('总线位宽')}</div>
         <div data-bus-totals="" style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
-          {TOTALS.map(tw => (   // 参数⛔ 叫 t（遮蔽 i18n t——F3 清扫）
+          {totals.map(tw => (   // 参数⛔ 叫 t（遮蔽 i18n t——F3 清扫）
             <button type="button" key={tw} aria-pressed={tw === total} onClick={() => { onTotal(tw); if (tw % groupWidth !== 0) onGroupWidth(1); }} style={btn(tw === total)}>{t('{n} 位', { n: tw })}</button>
           ))}
         </div>
