@@ -892,6 +892,17 @@ textarea:focus-visible,
   [data-rebind-head] { margin-bottom: 8px !important; }
   [data-rebind-intro] { display: none !important; }
   [data-rebind-list] { margin-bottom: 8px !important; }
+  /* R1011：位宽弹窗 280/320×360 结果行原来只剩 4px；提出滚动区后，
+     每组位宽整行又被挤出 217px 视口。短窗收说明与留白、按钮内边距，
+     让四组选项与结果行同屏。 */
+  [data-bus-body] { padding: 8px !important; }
+  [data-bus-title] { margin-bottom: 2px !important; }
+  [data-bus-sub] { display: none !important; }
+  [data-bus-label] { margin-bottom: 2px !important; }
+  [data-bus-totals] { margin-bottom: 6px !important; }
+  [data-bus-groups] { margin-bottom: 6px !important; }
+  [data-bus-totals] button, [data-bus-groups] button { padding: 3px 8px !important; }
+  [data-bus-result] { margin: 6px 8px 8px !important; }
 }
 /* R1003：≤480 宽时 rd0 行折成五行，删除钮被排到行底（280 档 y324，清单底 293），
    首屏够不到；删除钮钉到行右上，时钟下拉限宽让出右上角，行内不再给删除钮留第五行。 */

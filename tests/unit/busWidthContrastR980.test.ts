@@ -15,7 +15,8 @@ describe('R980：位宽方案弹窗对比度', () => {
   });
 
   it('结果行用次级文字色，端口说明不再叠 0.8 透明度', () => {
-    expect(source).toContain("color: 'var(--text-secondary)', marginBottom: 14");
+    expect(source).toContain("color: 'var(--text-secondary)'");
+    expect(source).toContain('data-bus-result=""');
     expect(source).not.toContain('opacity: .8');
   });
 });

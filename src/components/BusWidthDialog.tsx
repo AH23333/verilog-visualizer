@@ -36,33 +36,36 @@ export default function BusWidthDialog({ mode, total, groupWidth, onTotal, onGro
         style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, boxSizing: 'border-box',
         minWidth: 'min(340px, calc(100vw - 16px))', maxWidth: 'calc(100vw - 16px)', boxShadow: '0 12px 32px var(--vscode-widget-shadow, rgba(0,0,0,.32))',
         maxHeight: 'calc(100vh - 16px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0, padding: 18 }}>
-        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>
+        <div data-bus-body="" style={{ overflowY: 'auto', flex: '1 1 auto', minHeight: 0, padding: 18 }}>
+        <div data-bus-title="" style={{ fontSize: 'var(--fs-lg)', fontWeight: 500, color: 'var(--text)', marginBottom: 4 }}>
           {t('{mode}位宽方案', { mode: t(mode) })}
         </div>
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginBottom: 12, lineHeight: 1.5 }}>
+        <div data-bus-sub="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginBottom: 12, lineHeight: 1.5 }}>
           {mode === t('分线器') ? t('一条总线拆成若干组（每组可取 1/2/4/8 位）') : t('若干组合成一条总线')}
         </div>
 
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('总线位宽')}</div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
+        <div data-bus-label="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('总线位宽')}</div>
+        <div data-bus-totals="" style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
           {TOTALS.map(tw => (   // 参数⛔ 叫 t（遮蔽 i18n t——F3 清扫）
             <button type="button" key={tw} aria-pressed={tw === total} onClick={() => { onTotal(tw); if (tw % groupWidth !== 0) onGroupWidth(1); }} style={btn(tw === total)}>{t('{n} 位', { n: tw })}</button>
           ))}
         </div>
 
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('每组位宽')}</div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div data-bus-label="" style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 6 }}>{t('每组位宽')}</div>
+        <div data-bus-groups="" style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
           {widths.map(w => (
             <button type="button" key={w} aria-pressed={w === groupWidth} onClick={() => onGroupWidth(w)} style={btn(w === groupWidth)}>{t('{n} 位 ×{count}', { n: w, count: Math.floor(total / w) })}</button>
           ))}
         </div>
 
-        <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 14,
-          background: 'var(--surface-hover)', borderRadius: 6, padding: '6px 10px' }}>
+        </div>
+
+        {/* R1011：结果行从滚动内容里提出，固定在页脚上方——280/320 档原先只剩 4px 露头。 */}
+        <div style={{ flex: 'none', margin: '8px 18px 12px', fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)',
+          background: 'var(--surface-hover)', borderRadius: 6, padding: '6px 10px' }}
+          data-bus-result="">
           {t('结果：{n} 组 × {gw} 位 = {total} 位', { n, gw: groupWidth, total: n * groupWidth })}
           <span>{t('（端口 {ports}）', { ports: mode === t('分线器') ? `out0…out${n - 1} / in` : `in0…in${n - 1} / out` })}</span>
-        </div>
         </div>
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flex: 'none',

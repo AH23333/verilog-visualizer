@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1011] 位宽弹窗短窗结果行只剩 4px，英文端口粘连
+
+- 真窗（`modal-harness-en.html?which=buswidth`，800×720 / 320×360 / 280×360）：320/280 档正文滚动区高 285px，结果行从 y290 起、内容底 y294，**只露 4px** 就被固定页脚盖住；用户改完总线位宽/每组位宽，看不到「几组 × 几位 = 总位宽」和端口说明。结果串还把英文端口说明粘成 **`8 bits(ports …`**。
+- 根因：结果块放在 `overflowY:auto` 的内容区末尾，短视口下内容高 361px，结果被顶到滚动区外；端口说明由相邻 `t()` 拼接，英文翻译串没有前导空格。
+- 修法：结果块移出滚动内容，作为 `flex:none` 的独立条固定在页脚上方（`data-bus-result`）；短窗（≤420px 高）收掉副标题、正文内边距 18→8、两处节标签/按钮行留白收紧、选项按钮内边距 5×10→3×8，让四组选项与结果条同屏。英文翻译 `'（端口 {ports}）'` 补前导空格。
+- 真窗回读：280 档弹窗 330px、正文 `scrollHeight==clientHeight==209`，四组选项与结果条 `Result: 4 groups × 2 bits = 8 bits (ports in0…in3 / out)` 全部可见；320 档弹窗 298px、正文 177px 无滚动；800 档结果条单行 30px，弹窗 336px，`scrollWidth==clientWidth`。
+- 新增 `tests/unit/busWidthResultPinnedR1011.test.ts`（2 测：结果块在滚动区外＋短窗收紧规则、英文前导空格）；同步过期钉 `busWidthContrastR980`；位宽弹窗 6 册 10 测全绿；`tsc --noEmit` 0。
+
 ## [R1010] 存储器弹窗英文说明粘成 `x.Edits`
 
 - 真窗（`memview32-harness.html?bits=32&full=1`，800×720 / 280×360）：说明条第二句跟第一句裸相邻，英文渲染成 **`… or x.Edits are written…`**；800 档断行后更明显（第一行以 `x.` 收尾，第二行以 `Edits` 开头）。
