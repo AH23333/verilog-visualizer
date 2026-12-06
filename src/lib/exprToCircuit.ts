@@ -16,6 +16,8 @@
 //   - 同型结合；括号定型（final）；反相融合（isNot→Nand）；扇入上限 8 嵌套分桶
 //   - CSE：结构键严格同构（子序敏感）共享一颗门；拼接同样入共享池
 
+import { t } from '../i18n';
+
 export type ExprNode =
   | { kind: 'leaf'; ident: string; slice?: { msb: number; lsb: number } }
   | { kind: 'const'; v: 0 | 1 }
@@ -76,7 +78,7 @@ function lex(src: string): { tokens?: Tok[]; error?: string } {
     if (c === ':') { tokens.push({ t: ':' }); i++; continue; }
     if (c === ';') { tokens.push({ t: ';' }); i++; continue; }
     if (c === '=') {
-      if (s[i + 1] === '=') return { error: '暂不支持 == 比较——直接写表达式即可（a&b 就是相等与）' };
+      if (s[i + 1] === '=') return { error: t('暂不支持 == 比较——直接写表达式即可（a&b 就是相等与）') };
       tokens.push({ t: '=' }); i++; continue;
     }
     if (/[0-9]/.test(c)) {
@@ -106,13 +108,13 @@ function lex(src: string): { tokens?: Tok[]; error?: string } {
       const name = s.slice(i, j);
       i = j;
       // 撇号后缀（a'）：语法层不支持——给明确的改写指引（上游同样不支持，错误文案本地化）
-      if (i < s.length && s[i] === "'") return { error: `暂不支持撇号取反（${name}'）——请写成 !${name}` };
+      if (i < s.length && s[i] === "'") return { error: t('暂不支持撇号取反（{name}\'）——请写成 !{name}', { name }) };
       tokens.push({ t: 'var', name } as Tok);
       continue;
     }
-    return { error: `无法识别的字符 "${c}"（位置 ${i + 1}）` };
+    return { error: t('无法识别的字符 "{ch}"（位置 {pos}）', { ch: c, pos: i + 1 }) };
   }
-  if (!tokens.length) return { error: '表达式为空' };
+  if (!tokens.length) return { error: t('表达式为空') };
   return { tokens };
 }
 
@@ -130,7 +132,7 @@ function parseLeaf(toks: Tok[], pos: number): { node: ExprNode; pos: number } {
   if (pos < toks.length && toks[pos].t === '[') {
     pos++; // 吃 '['
     const a = toks[pos];
-    if (!a || a.t !== 'num') throw new ParseError('切片需要数字下标（如 a[3] 或 a[3:0]）');
+    if (!a || a.t !== 'num') throw new ParseError(t('切片需要数字下标（如 a[3] 或 a[3:0]）'));
     let hi = a.v;
     pos++;
     let lo = hi;
@@ -138,14 +140,14 @@ function parseLeaf(toks: Tok[], pos: number): { node: ExprNode; pos: number } {
     if (b && b.t === ':') {
       pos++;
       const c = toks[pos];
-      if (!c || c.t !== 'num') throw new ParseError('切片冒号后需要数字（如 a[3:0]）');
+      if (!c || c.t !== 'num') throw new ParseError(t('切片冒号后需要数字（如 a[3:0]）'));
       lo = c.v;
       pos++;
     }
-    if (!toks[pos] || toks[pos].t !== ']') throw new ParseError('切片缺 "]"');
+    if (!toks[pos] || toks[pos].t !== ']') throw new ParseError(t('切片缺 "]"'));
     pos++;
     if (lo > hi) { const tmp = lo; lo = hi; hi = tmp; } // a[0:3] 容忍，按 [3:0] 理解
-    if (hi >= MAX_BIT) throw new ParseError(`切片下标 ${hi} 超过位宽上限 ${MAX_BIT}`);
+    if (hi >= MAX_BIT) throw new ParseError(t('切片下标 {hi} 超过位宽上限 {max}', { hi, max: MAX_BIT }));
     return { node: { kind: 'leaf', ident: tk.name, slice: { msb: hi, lsb: lo } }, pos };
   }
   return { node: { kind: 'leaf', ident: tk.name }, pos };
@@ -155,27 +157,27 @@ function parseCore(toks: Tok[], pos: number, precIdx: number): { node: ExprNode;
   const op = PREC[precIdx];
   const next = (precIdx + 1) % PREC.length;
   const tk = toks[pos];
-  if (!tk) throw new ParseError('表达式意外结束（缺右操作数？）');
+  if (!tk) throw new ParseError(t('表达式意外结束（缺右操作数？）'));
   if (tk.t === ')' || tk.t === ';' || tk.t === '=' || tk.t === '}' || tk.t === ',') {
     if (tk.t === ')') {
       const prev = toks[pos - 1];
-      if (prev && prev.t === '(') throw new ParseError('空括号 ()');
-      throw new ParseError('括号不匹配：多余的 ")"');
+      if (prev && prev.t === '(') throw new ParseError(t('空括号 ()'));
+      throw new ParseError(t('括号不匹配：多余的 ")"'));
     }
-    throw new ParseError(`缺少左操作数（"${tk.t}"）`);
+    throw new ParseError(t('缺少左操作数（"{tok}"）', { tok: tk.t }));
   }
   if (op === '(') {
     // primary 层：只有真括号才吃 '('；var/num 直接消费（R120：'{' 层内容解析也转调到这里，
     // 无守卫的话 var 会被当成括号误吃——用例 y={a[1:0],b[1:0]} 报「缺少左操作数（[）」实证）
     if (tk.t === 'var') return parseLeaf(toks, pos);
     if (tk.t === 'num') {
-      if (tk.v !== 0 && tk.v !== 1) throw new ParseError('常量只能是 0 或 1（多位常量用拼接，如 {1,1,0,1}）');
+      if (tk.v !== 0 && tk.v !== 1) throw new ParseError(t('常量只能是 0 或 1（多位常量用拼接，如 {1,1,0,1}）'));
       return { node: { kind: 'const', v: tk.v as 0 | 1 }, pos: pos + 1 };
     }
-    if (tk.t !== '(') throw new ParseError(`缺少左操作数（"${tk.t}"）`);
+    if (tk.t !== '(') throw new ParseError(t('缺少左操作数（"{tok}"）', { tok: tk.t }));
     pos++; // 吃掉 '('
     const r = parseCore(toks, pos, next);
-    if (!toks[r.pos] || (toks[r.pos] as Tok).t !== ')') throw new ParseError('括号不匹配：缺 ")"');
+    if (!toks[r.pos] || (toks[r.pos] as Tok).t !== ')') throw new ParseError(t('括号不匹配：缺 ")"'));
     return { node: r.node, pos: r.pos + 1, final: true }; // 上游 final：括号内容不并入更大的同型门
   }
   if (op === '{') {
@@ -190,8 +192,8 @@ function parseCore(toks: Tok[], pos: number, precIdx: number): { node: ExprNode;
       parts.push(r.node);
       p = r.pos;
     }
-    if (!toks[p] || (toks[p] as Tok).t !== '}') throw new ParseError('拼接缺 "}"');
-    if (parts.length < 2) throw new ParseError('拼接至少要两项（{a, b}）——单项直接写表达式即可');
+    if (!toks[p] || (toks[p] as Tok).t !== '}') throw new ParseError(t('拼接缺 "}"'));
+    if (parts.length < 2) throw new ParseError(t('拼接至少要两项（{a, b}）——单项直接写表达式即可'));
     return { node: { kind: 'concat', parts }, pos: p + 1, final: true };
   }
   if (op === '!') {
@@ -205,16 +207,16 @@ function parseCore(toks: Tok[], pos: number, precIdx: number): { node: ExprNode;
     if (tk.t === '{') return parseCore(toks, pos, next); // '{' 层
     if (tk.t === 'var') return parseLeaf(toks, pos);
     if (tk.t === 'num') {
-      if (tk.v !== 0 && tk.v !== 1) throw new ParseError(`常量只能是 0 或 1（多位常量用拼接，如 {1,1,0,1}）`);
+      if (tk.v !== 0 && tk.v !== 1) throw new ParseError(t('常量只能是 0 或 1（多位常量用拼接，如 {1,1,0,1}）'));
       return { node: { kind: 'const', v: tk.v as 0 | 1 }, pos: pos + 1 };
     }
-    throw new ParseError(`缺少左操作数（"${tk.t}"）`);
+    throw new ParseError(t('缺少左操作数（"{tok}"）', { tok: tk.t }));
   }
   // 二元优先级层
   let left = parseCore(toks, pos, next);
   while (toks[left.pos] && (toks[left.pos] as Tok).t === op) {
     const rp = left.pos + 1;
-    if (rp >= toks.length) throw new ParseError(`"${opSymbol(op)}" 缺少右操作数`);
+    if (rp >= toks.length) throw new ParseError(t('"{op}" 缺少右操作数', { op: opSymbol(op) }));
     const right = parseCore(toks, rp, precIdx);
     let children: ExprNode[] = !left.final && left.node.kind === 'binop' && left.node.type === op
       ? [...left.node.children] : [left.node];
@@ -245,7 +247,7 @@ function splitStatements(tokens: Tok[]): Tok[][] | string {
     cur.push(t);
   }
   if (cur.length) stmts.push(cur);
-  if (!stmts.length) return '表达式为空';
+  if (!stmts.length) return t('表达式为空');
   return stmts;
 }
 
@@ -275,7 +277,7 @@ const nid = (p: string) => `${p}${++cellSeq}`;
 export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): ExprGenResult | ExprGenError {
   cellSeq = 0;
   const lx = lex(normalizeNewlines(src));
-  if (!lx.tokens) return { error: lx.error || '词法错误' };
+  if (!lx.tokens) return { error: lx.error || t('词法错误') };
   const stmts = splitStatements(lx.tokens);
   if (typeof stmts === 'string') return { error: stmts };
   const parsed: Array<{ out: string; tree: ExprNode }> = [];
@@ -285,10 +287,10 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
     let outName: string;
     let exprToks = st;
     if (eqAt >= 0) {
-      if (eqAt !== 1 || st[0].t !== 'var') return { error: '赋值左侧必须是单个变量名（如 y = a&b）' };
+      if (eqAt !== 1 || st[0].t !== 'var') return { error: t('赋值左侧必须是单个变量名（如 y = a&b）') };
       outName = (st[0] as any).name;
       exprToks = st.slice(2);
-      if (!exprToks.length) return { error: `"${outName} =" 缺少表达式` };
+      if (!exprToks.length) return { error: t('"{name} =" 缺少表达式', { name: outName }) };
     } else {
       outName = (parsed.length === 0 && stmts.length === 1) ? (opts.outputName || 'Y') : `Y${++anonIdx}`;
     }
@@ -296,7 +298,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
       const r = parseCore(exprToks, 0, 0);
       if (r.pos < exprToks.length) {
         const bad = exprToks[r.pos];
-        return { error: bad.t === ')' ? '括号不匹配：多余的 ")"' : bad.t === '}' ? '拼接缺 "}"' : `缺少运算符（"${bad.t === 'var' ? (bad as any).name : bad.t}" 附近）` };
+        return { error: bad.t === ')' ? t('括号不匹配：多余的 ")"') : bad.t === '}' ? t('拼接缺 "}"') : t('缺少运算符（"{tok}" 附近）', { tok: bad.t === 'var' ? (bad as any).name : bad.t }) };
       }
       parsed.push({ out: outName, tree: r.node });
     } catch (e) {
@@ -329,7 +331,7 @@ export function expressionToCircuit(src: string, opts: ExprGenOptions = {}): Exp
     if (n.kind === 'concat') return n.parts.reduce((a, p) => a + widthOf(p), 0);
     const ws = n.children.map(widthOf);
     if (ws.some((w) => w !== ws[0])) throw new ParseError(
-      `位宽不一致（${opSymbol(n.type)} 的运算数需要等宽）——多位请用切片：a[${ws[0] - 1}:0]`);
+      t('位宽不一致（{op} 的运算数需要等宽）——多位请用切片：a[{msb}:0]', { op: opSymbol(n.type), msb: ws[0] - 1 }));
     return ws[0];
   };
   try { parsed.forEach((p) => widthOf(p.tree)); }
