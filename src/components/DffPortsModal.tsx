@@ -104,6 +104,9 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
     setErr('');
     setInvalid(null);
   };
+  // R1032：位宽是所有值输入（初值/同步复位值/异步复位值）的长度基准。改位宽后旧的
+  // 「不长于 N 位」判定已过期——哪怕新位宽下仍不合法，也应先撤掉旧红字，等再次 Apply 重判。
+  const clearAllError = () => { setErr(''); setInvalid(null); };
 
   // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
@@ -169,7 +172,7 @@ export function DffPortsModal({ cell, onApply, onClose }: Props) {
           borderBottom: '1px solid var(--border-subtle, #eee)' }}>
           <span>{t('位宽')} <input ref={bitsRef} data-dffports-f="bits" aria-label={t('位宽')} value={String(bits)} style={{ ...boxStyle, width: 44, borderColor: invalid === 'bits' ? 'var(--danger, #b91c1c)' : undefined }}
             aria-invalid={invalid === 'bits' || undefined} aria-describedby={invalid === 'bits' ? ERR_ID : undefined}
-            onChange={(e) => { setBits(Math.trunc(Number(e.target.value) || 0)); clearError('bits'); }} /></span>
+            onChange={(e) => { setBits(Math.trunc(Number(e.target.value) || 0)); clearAllError(); }} /></span>
           <span>{t('输出初值')} <input ref={initialRef} data-dffports-f="initial" aria-label={t('输出初值')} value={initial} placeholder="0 / x"
             style={{ ...boxStyle, width: 70, fontFamily: 'ui-monospace, monospace', borderColor: invalid === 'initial' ? 'var(--danger, #b91c1c)' : undefined }}
             aria-invalid={invalid === 'initial' || undefined} aria-describedby={invalid === 'initial' ? ERR_ID : undefined}

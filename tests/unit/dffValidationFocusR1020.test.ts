@@ -30,7 +30,7 @@ describe('R1020：寄存器端口窗校验失败点名出错输入', () => {
   it('页脚红字带 id 供描述引用，输入一改即清错', () => {
     expect(source).toContain('id={err ? ERR_ID : undefined} data-dffports-hint=');
     expect(source).toContain('const clearError = (field: InvalidField) => {');
-    expect(source).toContain("setBits(Math.trunc(Number(e.target.value) || 0)); clearError('bits');");
+    expect(source).toContain('setBits(Math.trunc(Number(e.target.value) || 0)); clearAllError();');
     expect(source).toContain("setInitial(e.target.value.trim()); clearError('initial');");
     expect(source).toContain("set(e.target.value.trim()); clearError(field);");
   });

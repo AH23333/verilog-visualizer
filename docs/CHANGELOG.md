@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1032] 把位宽从 8 改到 16 后，那条“不长于 8 位”的复位值红字还挂着
+
+- 真窗（`modal-harness-en.html?which=dff`，英文，800×720）：勾 `Async reset`、复位值填 9 个 `1`，位宽保持 8，`Apply` 报 **`Async reset value must be 0/1/x and no longer than 8 bits`**，输入 `aria-invalid=true`；随后把位宽改成 `16`，9 位值已经合法，但页脚仍报 **no longer than 8 bits**，`aria-invalid` 仍为 true，读数和红框都停在过期条件上。
+- 根因：位宽输入的 `onChange` 只 `clearError('bits')`；`initial / arst_value / srst_value` 的长度校验都以位宽为基准，改位宽后这些旧判定已过期，却不会被撤掉。
+- 修法：新增 `clearAllError()`（同时清 `err` 与 `invalid`），位宽输入改用它——位宽一变，所有以旧位宽为准的错误先撤，等下一次 `Apply` 按新位宽重判；值输入自身编辑仍只清自己的错误。
+- 真窗回读：位宽改为 `16` 后，`#vv-dffports-error` 消失、复位值输入 `aria-invalid` 撤除，9 位值原样保留。截图 `r1032-dff-bits-800.png`。
+- 新增 `tests/unit/dffBitsClearsValueErrorsR1032.test.ts`（3 测）；同步 R1020 旧钉；DFF 5 册 14 测全绿；`tsc --noEmit` 0（4GB heap）。
+
 ## [R1031] 删掉挂错的存储器端口后，红字仍指着已消失的行；加口也不清「至少要有一个口」
 
 - 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720）：`Apply` 报 **`Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`**，`aria-invalid` 在 rd0 的复位值输入上；点该行「删」后 rd0 整行卸载（`rdGone=true`、`aria-invalid` 计数归 0），页脚红字仍原样保留，指向一颗已经不存在的输入；再点「+ 加读口」也仍是旧错误，用户只能取消重开。
