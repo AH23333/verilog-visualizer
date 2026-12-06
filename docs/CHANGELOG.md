@@ -7,6 +7,14 @@
 本项目变更以开发批次 `R<n>` 为主键；条目按批次倒序。
 ---
 
+## [R1021] 存储器读口能勾复位极性，却没有复位值输入
+
+- 真窗（`modal-harness-en.html?which=memports&memSeed=1`，英文，800×720 / 320×360 / 280×360；rd0 预置 `srst_polarity` 与 9 位 `srst_value='111111111'`，数据位宽 8）：读口行里只有 **`Initial value`** 一个输入，点 `Apply` 后红字报 **`Read port 0: Sync reset value must be 0/1/x and no longer than 8 bits`**，但清单/页脚都没有同步复位值可改；焦点仍停在 `Apply`，280 档复位值本应所在的整行还被正文滚动区推到页脚下面。工程里已有的自定义复位值既看不见也修不了，形成无法继续应用的回环。
+- 根因：`MemPortsModal` 的 `apply` 会校验 `rdports` 里的 `init_value / srst_value / arst_value`，但 JSX 只给 `init_value` 调了 `binField`；`srst_polarity` / `arst_polarity` 下拉只负责生成复位脚，没有配套的值输入。且 `binField` 的无障碍名只有「初值/同步复位值」本身，多读口时同名。
+- 修法：`binField` 增加端口号与字段键（`aria-label={`${title} ${port}`}`、`data-memports-bin={field}`）；读口在 `srst_polarity` / `arst_polarity` 在场时补渲染「同步复位值 rdN」「异步复位值 rdN」，留空删键、填值回写 `rdports`。同批把 `apply` 的校验失败改走 `showError(selector, msg)`：下一帧 `focus()` 出错控件并 `scrollIntoView({ block: 'nearest' })`，位宽/地址位宽/字数/偏移/读口值/空端口各有选择器。
+- 真窗回读：800/320/280 档读口输入由 1 颗变 2 颗，名为 **`Initial value rd0` / `Sync reset value rd0`**，后者值 `111111111`；点 `Apply` 后 `document.activeElement` 均为该复位值 `INPUT`，320/280 档自动滚进正文（280 档行 y73–256，正文底 256）。面板 `scrollWidth==clientWidth`（678/302/262），无横向溢出。新增两读口时初值名分别为 `Initial value rd0` / `Initial value rd1`，不再同名。截图 `r1021-memreset-800/320/280.png`、`r1021-normal-800/320/280.png`、`r1021-two-rd-800.png`。
+- 新增 `tests/unit/memPortsResetValuesR1021.test.ts`（4 测：复位值输入显隐与回写、端口化无障碍名、留空删键、失败聚焦选择器）；MemPorts 14 册 21 测全绿；`tsc --noEmit` 0。
+
 ## [R1020] 寄存器端口窗校验只报页脚红字，窄档出错输入被滚到页脚下面
 
 - 真窗（`modal-harness-en.html?which=dff`，英文，800×720 / 320×360 / 280×360）：勾上 `Async reset`、把复位值填成 `2` 再点 `Apply`，页脚红字读作 **`Async reset value must be 0/1/x and no longer than 8 bits`**，但焦点仍停在 `Apply` 按钮；320/280 档出错输入的实际位置已被正文滚动区推到页脚下面（value y275 vs 正文底 256），键盘/读屏用户既看不到是哪一格，也没有 `aria-invalid` / `aria-describedby` 可循。

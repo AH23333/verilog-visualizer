@@ -50,6 +50,16 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
     (Array.isArray(cell.get('wrports')) ? cell.get('wrports') : [{ clock_polarity: 1 }]).map((p: any) => ({ ...p })));
   const [err, setErr] = useState('');
 
+  // R1021：校验失败时把焦点送回出错的输入/按钮，并滚进正文可视区——窄档里复位值输入常在页脚下面。
+  const showError = (selector: string, msg: string) => {
+    setErr(msg);
+    requestAnimationFrame(() => {
+      const el = panelRef.current?.querySelector<HTMLElement>(selector);
+      el?.focus();
+      el?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+
   // Esc 关窗由 useEscapeClose 统一挂（⛔ 再手挂一份＝同一次 Esc 调两遍 onClose）。
 
   const cellName = String(cell.get('label') || cell.get('net') || cell.id);
@@ -66,10 +76,10 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
     </label>
   );
 
-  const binField = (value: string | undefined, set: (v: string | undefined) => void, width: number, title: string) => (
+  const binField = (value: string | undefined, set: (v: string | undefined) => void, width: number, title: string, port: string, field: string) => (
     <label style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--text-secondary, #666)' }} title={title}>
       {title}
-      <input value={value ?? ''} placeholder={`${'0'.repeat(width)}${t(' / 留空')}`}
+      <input value={value ?? ''} data-memports-bin={field} aria-label={`${title} ${port}`} placeholder={`${'0'.repeat(width)}${t(' / 留空')}`}
         onChange={(e) => { const v = e.target.value.trim(); set(v === '' ? undefined : v); }}
         style={{ ...boxStyle, width: 8 + 9 * Math.max(4, width), fontFamily: 'ui-monospace, monospace' }} />
     </label>
@@ -106,23 +116,23 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
   };
 
   const apply = () => {
-    if (bits < 1 || bits > 32) { setErr(t('数据位宽必须 1–32')); return; }
-    if (abits < 1 || abits > 16) { setErr(t('地址位宽必须 1–16')); return; }
+    if (bits < 1 || bits > 32) { showError('[data-memports-f="bits"]', t('数据位宽必须 1–32')); return; }
+    if (abits < 1 || abits > 16) { showError('[data-memports-f="abits"]', t('地址位宽必须 1–16')); return; }
     const words = wordsStr === '' ? undefined : Number(wordsStr);
     if (wordsStr !== '' && (!Number.isFinite(words) || (words as number) < 1 || (words as number) > 65536)) {
-      setErr(t('字数留空即可（按地址位宽 2^abits），或填 1–65536')); return;
+      showError('[data-memports-f="words"]', t('字数留空即可（按地址位宽 2^abits），或填 1–65536')); return;
     }
     const offset = offsetStr === '' ? undefined : Number(offsetStr);
-    if (offsetStr !== '' && !Number.isFinite(offset)) { setErr(t('地址偏移必须是数字')); return; }
+    if (offsetStr !== '' && !Number.isFinite(offset)) { showError('[data-memports-f="offset"]', t('地址偏移必须是数字')); return; }
     for (const [i, p] of rd.entries()) {
       for (const k of ['init_value', 'srst_value', 'arst_value'] as const) {
         const v = p[k];
-        if (v != null && (!BIN.test(String(v)) || String(v).length > bits)) { setErr(t('读口 {index} 的{kind}只能是 0/1/x，且不长于 {bits} 位', { index: i, kind: k === 'init_value' ? t('输出初值') : k === 'srst_value' ? t('同步复位值') : t('异步复位值'), bits })); return; }
+        if (v != null && (!BIN.test(String(v)) || String(v).length > bits)) { showError(`[data-memports-rd="${i}"] [data-memports-bin="${k}"]`, t('读口 {index} 的{kind}只能是 0/1/x，且不长于 {bits} 位', { index: i, kind: k === 'init_value' ? t('输出初值') : k === 'srst_value' ? t('同步复位值') : t('异步复位值'), bits })); return; }
       }
       if (!('srst_polarity' in p) && p.srst_value != null) delete p.srst_value;
       if (!('arst_polarity' in p) && p.arst_value != null) delete p.arst_value;
     }
-    if (!rd.length && !wr.length) { setErr(t('至少要有一个读口或写口')); return; }
+    if (!rd.length && !wr.length) { showError('[data-memports-add-rd]', t('至少要有一个读口或写口')); return; }
     onApply({ bits, abits, words, offset, rdports: rd.map((p) => ({ ...p })), wrports: wr.map((p) => ({ ...p })) });
   };
 
@@ -171,7 +181,9 @@ export function MemPortsModal({ cell, onApply, onClose }: Props) {
               {sel(EN_OPTS, getSel(p, 'enable_polarity'), (v) => patchRd(i, (n) => setSel(n, 'enable_polarity', v)), t('使能'), `rd${i}`)}
               {sel(RST_OPTS, getSel(p, 'srst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'srst_polarity', v)), t('同步复位'), `rd${i}`)}
               {sel(RST_OPTS, getSel(p, 'arst_polarity'), (v) => patchRd(i, (n) => setSel(n, 'arst_polarity', v)), t('异步复位'), `rd${i}`)}
-              {binField(p.init_value, (v) => patchRd(i, (n) => { if (v == null) delete n.init_value; else n.init_value = v; }), bits, t('初值'))}
+              {binField(p.init_value, (v) => patchRd(i, (n) => { if (v == null) delete n.init_value; else n.init_value = v; }), bits, t('初值'), `rd${i}`, 'init_value')}
+              {('srst_polarity' in p) && binField(p.srst_value, (v) => patchRd(i, (n) => { if (v == null) delete n.srst_value; else n.srst_value = v; }), bits, t('同步复位值'), `rd${i}`, 'srst_value')}
+              {('arst_polarity' in p) && binField(p.arst_value, (v) => patchRd(i, (n) => { if (v == null) delete n.arst_value; else n.arst_value = v; }), bits, t('异步复位值'), `rd${i}`, 'arst_value')}
               <span style={{ flex: 1 }} />
               <label title={'transparent' in p ? t('同址写：透明（读到新值）') : 'collision' in p ? t('同址写：冲突（输出 x）') : t('同址写：读到旧值')} style={{ display: 'flex', alignItems: 'center', gap: 3, maxWidth: '100%', minWidth: 0 }}>
                 <select data-memports-hazard={i} aria-label={t('同址读写 {port}', { port: `rd${i}` })} value={'transparent' in p ? 'T' : 'collision' in p ? 'X' : 'none'}
