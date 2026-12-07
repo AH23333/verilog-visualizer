@@ -51,10 +51,6 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # 图标源在 design/ 下；先生成 icns，避免 macOS bundler 落到默认图标。
-      - name: Generate macOS icon
-        run: pnpm exec tauri icon design/app-icon-v2/option-b-bone-ink-final.png
-
       - name: Cargo check (Apple Silicon)
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked --target aarch64-apple-darwin
 
