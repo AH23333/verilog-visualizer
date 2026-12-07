@@ -7,14 +7,15 @@ describe('R705：连接配置表单字段忙碌不夺焦', () => {
 
   it('四个文本字段改 readOnly + aria-disabled，提交期焦点留在字段内', () => {
     expect((source.match(/readOnly=\{controlsDisabled\}/g) ?? []).length).toBe(3);
-    expect((source.match(/aria-disabled=\{controlsDisabled \|\| undefined\}/g) ?? []).length).toBe(5);
+    expect((source.match(/aria-disabled=\{controlsDisabled \|\| undefined\}/g) ?? []).length).toBe(6);
     expect(source).not.toContain('disabled={controlsDisabled}');
   });
 
   it('供应商下拉与清除钮改 aria-disabled，变更/点击有短路', () => {
     expect(source).toContain('if (!controlsDisabled) chooseProvider(event.target.value);');
-    expect(source).toContain('aria-disabled={controlsDisabled || draft.apiKey === \'\' || undefined}');
-    expect(source).toContain('if (!controlsDisabled && draft.apiKey !== \'\') updateDraft');
+    expect(source).toContain('aria-disabled={controlsDisabled || undefined}');
+    expect(source).toContain('if (controlsDisabled) return;');
+    expect(source).toContain("updateDraft({ ...draft, apiKey: draft.apiKey === '' ? null : '' });");
   });
 
   it('三个 onChange 都带 controlsDisabled 闸', () => {
