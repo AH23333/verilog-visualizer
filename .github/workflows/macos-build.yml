@@ -1,6 +1,7 @@
 # macOS 首版构建：在 macOS runner 上出 universal .app + .dmg。
-# 当前是未签名测试包（--no-sign）；签名/公证需要 Apple Developer 证书与
-# APPLE_CERTIFICATE / APPLE_SIGNING_IDENTITY / APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID。
+# 当前是 ad-hoc 签名测试包（signingIdentity "-"），Apple Silicon 可直接启动；
+# 对外分发仍需 Apple Developer 证书 + notarization（APPLE_CERTIFICATE /
+# APPLE_SIGNING_IDENTITY / APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID）。
 name: macOS build
 
 on:
@@ -54,13 +55,37 @@ jobs:
       - name: Cargo check (Apple Silicon)
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked --target aarch64-apple-darwin
 
-      - name: Build universal app + dmg (unsigned)
-        run: pnpm tauri build --target universal-apple-darwin --bundles app,dmg --no-sign --ci
+      - name: Build universal app + dmg (ad-hoc signed)
+        run: pnpm tauri build --target universal-apple-darwin --bundles app,dmg --ci
+
+      - name: Verify ad-hoc signature
+        run: |
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/Verilog Visualizer.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv --verbose=4 "$APP" 2>&1 | tee /tmp/vv-codesign.txt
+          grep -q "Signature=adhoc" /tmp/vv-codesign.txt
+
+      - name: Smoke test app launch
+        run: |
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/Verilog Visualizer.app"
+          "$APP/Contents/MacOS/verilog-visualizer" > /tmp/vv-smoke.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 15); do
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "app exited early (${i}s)"
+              cat /tmp/vv-smoke.log
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "app stayed alive for 15s (pid $PID)"
+          kill "$PID" || true
+          wait "$PID" 2>/dev/null || true
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: verilog-visualizer-macos-universal-unsigned
+          name: verilog-visualizer-macos-universal-adhoc
           path: |
             src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
