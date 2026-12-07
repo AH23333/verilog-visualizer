@@ -14,14 +14,14 @@ function between(src: string, start: string, end: string): string {
 }
 
 describe('R1036 UI 坞空场与菜单下拉', () => {
-  it('AI 坞空场没有锚点也必须补开，不再提前 return', () => {
+  it('AI 坞空场没有锚点也必须补开，并由 AI 填满编辑区', () => {
     const src = read('src/app/IdeShell.tsx');
     const block = between(src, 'const addAuxPanel = (dock: DockviewApi): void => {', '\n};');
     expect(block).not.toContain('if (!anchor) return');
-    // R1038：空场不再直接 addPanel(base) 铺满整行（会把侧栏判成 starved）；改成先立空编辑组锚。
-    expect(block).not.toContain('dock.addPanel(base);');
-    expect(block).toContain('const host = dock.groups[0] ?? dock.addGroup();');
-    expect(block).toContain('referenceGroup: host');
+    // R1040：空场不再立空宿主组（R1038 旧形），AI 直接铺满编辑区，避免闪一下又缩回 320。
+    expect(block).not.toContain('const host = dock.groups[0] ?? dock.addGroup();');
+    expect(block).not.toContain('referenceGroup: host');
+    expect(block).toContain('dock.addPanel({ ...base, initialWidth: AI_PANEL_WIDTH });');
     expect(block).toContain('initialWidth: AI_PANEL_WIDTH');
     expect(block).not.toContain('.api.group.api.setSize');
   });
