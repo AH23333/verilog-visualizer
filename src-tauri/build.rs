@@ -8,6 +8,7 @@ fn main() {
         "icons/128x128@2x.png",
         "icons/icon.png",
         "icons/icon.ico",
+        "icons/icon.icns",
     ] {
         println!("cargo:rerun-if-changed={icon}");
     }

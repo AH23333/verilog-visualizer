@@ -49,6 +49,9 @@
         "languages": ["SimpChinese", "English"]
       }
     },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
     "resources": {
       "../extension/scripts/mock-agent.mjs": "scripts/mock-agent.mjs",
       "../mcp/mcp-server.cjs": "mcp/mcp-server.cjs",
@@ -59,7 +62,8 @@
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.png",
-      "icons/icon.ico"
+      "icons/icon.ico",
+      "icons/icon.icns"
     ]
   }
 }

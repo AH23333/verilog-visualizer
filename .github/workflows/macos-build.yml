@@ -1,0 +1,72 @@
+# macOS 首版构建：在 macOS runner 上出 universal .app + .dmg。
+# 当前是未签名测试包（--no-sign）；签名/公证需要 Apple Developer 证书与
+# APPLE_CERTIFICATE / APPLE_SIGNING_IDENTITY / APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID。
+name: macOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos-build]
+    paths:
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/macos-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  macos-universal:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Rust toolchain (universal targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: macos-universal
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # 图标源在 design/ 下；先生成 icns，避免 macOS bundler 落到默认图标。
+      - name: Generate macOS icon
+        run: pnpm exec tauri icon design/app-icon-v2/option-b-bone-ink-final.png
+
+      - name: Cargo check (Apple Silicon)
+        run: cargo check --manifest-path src-tauri/Cargo.toml --locked --target aarch64-apple-darwin
+
+      - name: Build universal app + dmg (unsigned)
+        run: pnpm tauri build --target universal-apple-darwin --bundles app,dmg --no-sign --ci
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: verilog-visualizer-macos-universal-unsigned
+          path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 14
