@@ -41,7 +41,16 @@ describe('P0-5：crashBoot 旗挪进定时器回调（StrictMode 双跑修复）
   it('占旗全文件唯一且只在 setTimeout 回调里打（首跑被 cleanup 杀表＝不占旗，二跑重摆表）', () => {
     const shell = read('src/app/IdeShell.tsx');
     expect(shell.match(/crashBootRef\.current = true;/g)?.length).toBe(1);
-    // 旗在定时器回调内、且先于 unchangedSince 判定（旗＝「真要发问了」那拍才算 boot）
-    expect(shell).toMatch(/const timer = setTimeout\(\(\) => \{[\s\S]{0,400}?crashBootRef\.current = true;[\s\S]*?unchangedSince\(snap\)/);
+    // UI-37 之后回调先判「别窗是否还活着／是否正常关窗」，确认真要发问才占旗；旗仍须在
+    // 定时器体内、且在 showConfirm 之前（占旗＝这拍确实走到恢复问句，而不是被早退分支误占）。
+    const timerAt = shell.indexOf('const timer = setTimeout(');
+    const timerEnd = shell.indexOf('}, forcedRecovery ? 0 : HEARTBEAT_MS + 1000);', timerAt);
+    expect(timerAt, '定时器缺席').toBeGreaterThanOrEqual(0);
+    expect(timerEnd, '定时器收尾缺席').toBeGreaterThan(timerAt);
+    const timerBody = shell.slice(timerAt, timerEnd);
+    const flagAt = timerBody.indexOf('crashBootRef.current = true;');
+    const confirmAt = timerBody.indexOf('await showConfirm(');
+    expect(flagAt, '旗不在定时器体内').toBeGreaterThanOrEqual(0);
+    expect(confirmAt, '恢复确认缺席').toBeGreaterThan(flagAt);
   });
 });
