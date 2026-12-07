@@ -2306,7 +2306,15 @@ pub(crate) fn reveal_last_export_at(fx: &SpawnFx) -> Result<Value, String> {
 /// （无头记录器量不出这一族，真机点验抓到的）；引号自带后生产缝对这形走 `raw_arg` 原样递。
 /// 落点在写盘那一刻记下 ⇒ 这里⛔ 走 canonicalize（`\\?\` 前缀 explorer 反而不认）。
 fn explorer_select_arg(path: &Path) -> String {
-    format!("/select,\"{}\"", path.to_string_lossy().replace('/', "\\"))
+    #[cfg(windows)]
+    {
+        format!("/select,\"{}\"", path.to_string_lossy().replace('/', "\\"))
+    }
+    #[cfg(not(windows))]
+    {
+        // macOS 的 Finder 直接吃 POSIX 路径；`open -R` 由 open_path_in_explorer 负责。
+        path.to_string_lossy().into_owned()
+    }
 }
 
 /// R413／MAP#10 后半颗（工程目录那一颗）：在系统文件管理器里**打开当前工程根**。
@@ -2319,7 +2327,12 @@ pub(crate) fn reveal_project_dir_at(root: &Path, fx: &SpawnFx) -> Result<Value, 
     if !root.exists() {
         return Err(errf("NOT_FOUND", format!("revealProjectDir 没做：工程根不在盘上（{}）", root.to_string_lossy())));
     }
-    (fx.open_path)(&root.to_string_lossy().replace('/', "\\"))
+    let target = if cfg!(windows) {
+        root.to_string_lossy().replace('/', "\\")
+    } else {
+        root.to_string_lossy().into_owned()
+    };
+    (fx.open_path)(&target)
         .map_err(|e| errf("HANDLER_ERROR", format!("revealProjectDir 起文件管理器失败: {e}")))?;
     Ok(json!({ "ok": true, "path": root.to_string_lossy() }))
 }
@@ -2361,13 +2374,25 @@ pub(crate) fn reveal_path_at(root: &Path, args: &Value, fx: &SpawnFx) -> Result<
 /// 带空格时 Rust 会把整颗实参连 `/select,` 一起加引号，explorer 解析不出开关＝静默开一扇
 /// Documents 回退窗。这形走 raw_arg 原样递；裸路径形照旧 `.arg()`（引号由 Rust 加正合适）。
 pub(crate) fn open_path_in_explorer(arg: &str) -> Result<(), String> {
-    let mut c = std::process::Command::new("explorer");
-    if arg.starts_with("/select,") {
-        use std::os::windows::process::CommandExt;
-        c.raw_arg(arg);
-    } else {
-        c.arg(arg);
-    }
+    #[cfg(windows)]
+    let mut c = {
+        let mut c = std::process::Command::new("explorer");
+        if arg.starts_with("/select,") {
+            use std::os::windows::process::CommandExt;
+            c.raw_arg(arg);
+        } else {
+            c.arg(arg);
+        }
+        c
+    };
+    #[cfg(not(windows))]
+    let mut c = {
+        // macOS 的 Finder 用 `open -R` 亮文件；`/select,"…"` 这颗 Windows 形在这里剥回路径。
+        let path = arg.strip_prefix("/select,").unwrap_or(arg).trim_matches('"');
+        let mut c = std::process::Command::new("open");
+        c.args(["-R", path]);
+        c
+    };
     match c.spawn() {
         Ok(_) => Ok(()),
         Err(e) => Err(format!("{e}")),
@@ -11408,6 +11433,7 @@ mod write_tests {
     // explorer 真弹出、真选中那颗文件——只有真机量得到（§6 点验单第 10 条）；
     // 这里钉的是会红在 cargo 里的那一半：/select 的反斜杠、⛔ wait、只记人面落点、空态真话。
 
+    #[cfg(windows)]
     #[test]
     fn explorer_select_arg_folds_slashes_for_the_select_switch() {
         assert_eq!(explorer_select_arg(Path::new("D:/proj/out.svg")), r#"/select,"D:\proj\out.svg""#,
