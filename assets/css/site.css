@@ -2767,6 +2767,22 @@ html[data-theme="paper"] .hero::before {
   align-items: stretch;
 }
 
+.download-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.download-grid--platforms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.download-grid--platforms .download-stack,
+.download-grid--platforms .download-aside {
+  display: contents;
+}
+
 .download-card {
   display: flex;
   flex-direction: column;
@@ -2782,6 +2798,14 @@ html[data-theme="paper"] .hero::before {
     radial-gradient(600px circle at 90% 0%, rgba(246, 201, 92, 0.13), transparent 55%),
     var(--bg-card);
   border-color: rgba(246, 201, 92, 0.28);
+}
+
+.download-card--mac {
+  position: relative;
+  background:
+    radial-gradient(520px circle at 92% 0%, rgba(139, 224, 198, 0.08), transparent 55%),
+    var(--bg-card);
+  border-color: rgba(139, 224, 198, 0.22);
 }
 
 .download-card__top {

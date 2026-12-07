@@ -7,7 +7,7 @@ GitHub Pages 发布站，独立 orphan 分支 `release`。
 - `index.html` — 首页 / 主视觉
 - `features.html` — 六层能力
 - `workflow.html` — 从 .v 到波形的完整链路
-- `download.html` — Windows / VS Code / 源码
+- `download.html` — Windows / macOS / VS Code / 源码
 - `manifesto.html` — 设计原则与不做什么
 - `404.html` — 自定义错误页
 
