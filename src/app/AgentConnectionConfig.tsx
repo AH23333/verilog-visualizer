@@ -102,8 +102,11 @@ const feedbackStyle: CSSProperties = {
 };
 
 // 密钥只写：保存后宿主刷新把草稿密钥重置为 null（保留已存密钥），这非用户编辑，⛔ 让它抹掉刚成功的确认，故耦合键不含 apiKey。
+// 同理，宿主保存后会把 baseUrl 的尾斜杠、opencode 模型的 vv-custom/ 前缀规范化回写——等价草稿，⛔ 让确认条当场消失。
 function draftKey(draft: AgentConnectionDraft): string {
-  return JSON.stringify([draft.providerId, draft.baseUrl, draft.model]);
+  const baseUrl = draft.baseUrl.trim().replace(/\/+$/, '');
+  const model = draft.model.trim().replace(/^vv-custom\//, '');
+  return JSON.stringify([draft.providerId, baseUrl, model]);
 }
 
 /** 空端点（或显式 custom）即自定义模式；未选供应商也保留手填路。 */
@@ -157,6 +160,9 @@ export function AgentConnectionConfig({
   const custom = isCustomConnectionProvider(provider);
   const modelOptions = collectConnectionModels(models, provider);
   const currentKey = draftKey(draft);
+  // 58-1：显式清除态没有可用密钥——「测试连接」不能拿旧密钥假装测新配置，也不能弹
+  // 「请先填写 API key」吓人；与保存（清除）分开：保存仍可执行，测试钮暂禁。
+  const clearPending = apiKeyPresent && draft.apiKey === '';
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const requestRef = useRef(0);
@@ -188,7 +194,7 @@ export function AgentConnectionConfig({
   };
 
   const testConnection = async (): Promise<void> => {
-    if (disabled || busyRef.current || (custom && !draft.baseUrl.trim())) return;
+    if (disabled || clearPending || busyRef.current || (custom && !draft.baseUrl.trim())) return;
     const snapshot = { ...draft };
     const key = draftKey(snapshot);
     const request = ++requestRef.current;
@@ -340,7 +346,9 @@ export function AgentConnectionConfig({
           autoCorrect="off"
           spellCheck={false}
           placeholder={apiKeyPresent
-            ? t('已设 · 留空不改')
+            ? draft.apiKey === ''
+              ? t('保存将清除已设密钥')
+              : t('已设 · 留空不改')
             : t('sk-…（保存到系统安全凭据，不写入工程）')}
           title={t('所选服务的 API 密钥——仅保存到系统安全凭据存储，不写入工程、日志或状态。')}
           onChange={(event) => { if (!controlsDisabled) updateDraft({ ...draft, apiKey: event.target.value }); }}
@@ -350,12 +358,21 @@ export function AgentConnectionConfig({
           <button
             type="button"
             data-workbench-ai-connection-apikey-clear=""
-            aria-disabled={controlsDisabled || draft.apiKey === '' || undefined}
-            onClick={() => { if (!controlsDisabled && draft.apiKey !== '') updateDraft({ ...draft, apiKey: '' }); }}
+            aria-disabled={controlsDisabled || undefined}
+            onClick={() => {
+              if (controlsDisabled) return;
+              // 58-1：''＝显式清除态（保存才执行）；再点一次撤回为 null（保留已设密钥）。
+              updateDraft({ ...draft, apiKey: draft.apiKey === '' ? null : '' });
+            }}
             style={buttonStyle}
           >
-            {t('清除')}
+            {draft.apiKey === '' ? t('撤销清除') : t('清除')}
           </button>
+        )}
+        {apiKeyPresent && draft.apiKey === '' && (
+          <div data-workbench-ai-connection-apikey-clear-pending="" role="status" style={{ ...feedbackStyle, color: 'var(--ide-warning, var(--vscode-editorWarning-foreground, #b26b00))' }}>
+            {t('保存后将清除已设密钥')}
+          </div>
         )}
       </div>
 
@@ -369,7 +386,7 @@ export function AgentConnectionConfig({
         <button
           type="button"
           data-workbench-ai-connection-test=""
-          aria-disabled={controlsDisabled || (custom && !draft.baseUrl.trim()) || undefined}
+          aria-disabled={controlsDisabled || clearPending || (custom && !draft.baseUrl.trim()) || undefined}
           aria-busy={testFeedback.phase === 'pending' || undefined}
           onClick={() => void testConnection()}
           style={buttonStyle}

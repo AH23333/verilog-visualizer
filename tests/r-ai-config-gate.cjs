@@ -192,7 +192,8 @@ async function secretSafety(page, key) {
     const claudeExpected = { backend: 'claude', config: { model: claudeModel, apiKey: claudeKey, baseUrl: 'https://api.anthropic.com' } };
     const claudeTest = await boundary(page, 'test', claudeExpected, 'ok');
     check('[8] Claude 测试只发 Tauri agent_test_connection', claudeTest.testDelta === 1 && claudeTest.commandDelta === 1 && claudeTest.lastCommand === 'agent_test_connection' && claudeTest.exact);
-    check('[9] Claude 测试零 configure、不切后端', claudeTest.configDelta === 0 && claudeTest.backend === claudeTest.before.backend && claudeTest.backend === 'mock');
+    const claudeUiBackend = await page.inputValue(C.backend);
+    check('[9] Claude 测试零 configure、不切后端', claudeTest.configDelta === 0 && claudeTest.backend === claudeTest.before.backend && claudeUiBackend === 'mock');
     const claudeDraft = await page.evaluate(({ key, panel }) => ({ text: document.querySelector(panel)?.textContent || '', type: document.querySelector('[data-workbench-ai-connection-apikey]')?.type }), { key: claudeKey, panel: C.panel });
     check('[10] Claude 测试成功且输入框是 password、正文不回显', claudeDraft.type === 'password' && !claudeDraft.text.includes(claudeKey) && (await page.textContent(C.testStatus)).includes('fixture connected'));
 
@@ -265,7 +266,7 @@ async function secretSafety(page, key) {
 
     const beforeClear = await snapshot(page);
     await page.click(C.clear);
-    await until(page, () => document.querySelector('[data-workbench-ai-connection-apikey-clear]')?.disabled === true);
+    await page.waitForSelector('[data-workbench-ai-connection-apikey-clear-pending]', { timeout: 10000 });
     const clearExpected = { backend: 'opencode', config: { model: `vv-custom/${customModel}`, apiKey: null, baseUrl: customUrl } };
     const cleared = await boundary(page, 'save', clearExpected, 'ok');
     const afterClear = await snapshot(page);
