@@ -235,7 +235,7 @@ async function probeSelector(selector) {
       }
       return {
         index, tag: el.tagName, visible, hit: !!(hitEl && (hitEl === el || el.contains(hitEl))),
-        disabled: !!el.matches?.(':disabled'), text: String(el.innerText || el.textContent || '').trim().slice(0, 180),
+        disabled: !!(el.matches?.(':disabled') || el.getAttribute('aria-disabled') === 'true'), text: String(el.innerText || el.textContent || '').trim().slice(0, 180),
         title: el.getAttribute('title') || '', ariaLabel: el.getAttribute('aria-label') || '',
         expanded: el.getAttribute('aria-expanded'), checked: el.getAttribute('aria-checked'), value: el.value ?? null, data,
         box: { x: r.left, y: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom, cx: x, cy: y },
@@ -1241,6 +1241,7 @@ async function ensureVite() {
     await waitControl('[data-workbench-ai-thread-mutation-cancel]');
     const mutationFocus = await focusReadout('[data-workbench-ai-thread-mutation-cancel]');
     check('[13-mutation] 删除确认打开后焦点落在安全取消项', mutationFocus.matches, JSON.stringify(mutationFocus));
+    await sleep(200);   // 浮层 autoFocus 后 place() 可能还要按根矩形再落一次位；真用户看准再点，⛔ 在同一帧抢点旧坐标。
     await clickSelector('[data-workbench-ai-thread-mutation-cancel]');
     await waitFor('删除确认关闭', async () => (await probeSelector('[data-workbench-ai-thread-popover]')).count === 0, 5000, 80);
     const mutationReturn = await focusReadout('[data-workbench-ai-thread-more]');

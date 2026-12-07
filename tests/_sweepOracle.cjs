@@ -49,13 +49,14 @@ module.exports = function vvSweepOracle(opts) {
   var openModals = Array.prototype.slice.call(document.querySelectorAll(MODAL)).filter(shown);
   // 被滚动祖先折在折叠线外的元素压根不在屏幕上，⛔ 算「被遮挡」（occ 探针实测 .vv-welcome sh=680/ch=415）。
   var inFold = function (el, r) {
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     var n = el.parentElement;
     while (n && n !== document.body) {
       var cs = getComputedStyle(n);
       if (/auto|scroll|hidden/.test(cs.overflowY + ' ' + cs.overflowX)) {
         var b = n.getBoundingClientRect();
-        if (r.bottom < b.top - 2 || r.top > b.bottom + 2 || r.right < b.left - 2 || r.left > b.right + 2) return true;
-        if (n.scrollHeight > n.clientHeight + 2 || n.scrollWidth > n.clientWidth + 2) return r.right > b.right - 1 || r.bottom > b.bottom - 1;
+        // 任一裁剪祖先（含外层滚动视口）把中心折在可视区外 ⇒ 这一发点本来就不可达，⛔ 算「被遮挡」。
+        if (cx < b.left - 1 || cx > b.right + 1 || cy < b.top - 1 || cy > b.bottom + 1) return true;
       }
       n = n.parentElement;
     }
