@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSS
 import { t } from '../i18n';
 import { useLocale } from '../i18n/useLocale';   // R584：坞格内容挂在 dockview 自己的 React 树里＝吃不到入口根换档重渲染，谁翻新谁订阅
 import { DockviewReact, DockviewApi, DockviewReadyEvent, IDockviewPanelProps, type IDockviewPanel, type AddPanelPositionOptions } from 'dockview-react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { monacoWidgetInput, escUnclaimed, imeComposing } from './keyboardGuards';
 import { dockviewMessages } from './dockviewMessages';   // R583：第三方 dockview 内置文案的覆盖口（关闭钮 aria-label＋开关/最大化播报）
 import 'dockview-react/dist/styles/dockview.css';
@@ -31,7 +32,7 @@ import { openProjectWindow, openOutcomeText, registerRootSwapHooks, type OpenPro
 // UI 拉齐批 B45：「打开最近的工程…」快选组装与 verbatim 剥离（⛔ 壳里再拼 basename——Home 同颗）。
 import { recentPickItems, plainPath } from './openRecent';
 import { useTransientNote } from '../hooks/useTransientNote';   // R424 批次①：行内 transient 唯一实现
-import { closePanelsGuarded, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel, saveAllDirty } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗；B37：全部保存同一颗保存臂）
+import { closePanelsGuarded, confirmDirtyPanels, installCloseGuard, isCloseGuardDialogOpen, isDirtyPanel, saveAllDirty } from './closeGuard';   // R422：脏关闭确认守卫（批次④：在场标志供对账腿让路；批次⑮：换根前置脏守卫共用同一颗；B37：全部保存同一颗保存臂）
 // R423／#202 后半：外部改动冲突检测——判据＋总线住 externalChange.ts（纯逻辑可单测），
 // 三选一摆框走 quickInput 服务的 showPick（showConfirm 两颗钮装不下三档）。
 import { showPick, showConfirm, getActiveRequest, type QuickPickItem } from './quickInput/quickInputService';
@@ -1719,6 +1720,44 @@ export default function IdeShell() {
   // ⛔ 把 api 焊进 [] 闭包（onReady 之前是 null、之后变了不重挂＝旧值漂移，ctxRef 同款手法）。
   const apiRef = useRef<DockviewApi | null>(null);
   apiRef.current = api;
+  // UI-01：关窗统一守卫。窗口按钮/文件菜单走 requestWindowClose；Alt+F4 由宿主 CloseRequested
+  // 拦截后也落同一颗，避免“页签守卫在、窗口关闭绕过”。allow 只在本窗确认完成后置真。
+  const windowCloseBusyRef = useRef(false);
+  const allowWindowCloseRef = useRef(false);
+  const requestWindowClose = useCallback(async (): Promise<void> => {
+    if (windowCloseBusyRef.current) return;
+    windowCloseBusyRef.current = true;
+    try {
+      const dirty = apiRef.current ? apiRef.current.panels.filter(isDirtyPanel) : [];
+      if (dirty.length > 0 && !(await confirmDirtyPanels(dirty))) return;
+      allowWindowCloseRef.current = true;
+      // 一次通行证带时限：宿主回 ok 却没真关窗（被外部否决/事件丢失）时，下一枪仍回到脏格守卫，
+      // ⛔ 让一次确认变成永久绕过。
+      window.setTimeout(() => { allowWindowCloseRef.current = false; }, 2000);
+      await desktopInvoke('vvh_window_control', { op: 'close' });
+    } catch (e) {
+      allowWindowCloseRef.current = false;
+      showNotice(t('关闭窗口失败：{msg}', { msg: errorText(e) }), { severity: 'error' });
+    } finally {
+      windowCloseBusyRef.current = false;
+    }
+  }, []);
+  // Alt+F4 / 系统关窗也先走同一颗守卫；确认后第二次 CloseRequested 由 allow 放行。
+  useEffect(() => {
+    if (!isDesktopShell()) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void Promise.resolve().then(() => getCurrentWindow().onCloseRequested((event) => {
+      // allow 是一次性通行证：真放行就当场复位，关闭若被外部否决，下一次仍回到脏格守卫。
+      if (allowWindowCloseRef.current) { allowWindowCloseRef.current = false; return; }
+      event.preventDefault();
+      void requestWindowClose();
+    })).then((un) => {
+      if (disposed) un(); else unlisten = un;
+    }).catch(() => { /* 假宿主/无窗口内管：按钮路径仍走 requestWindowClose */ });
+    return () => { disposed = true; unlisten?.(); };
+  }, [requestWindowClose]);
+
   // R368：侧栏存整包（total/truncated 保留——节头真 total 计数与节尾诚实注的数据源；⛔ 压成 string[]）。
   const [sources, setSources] = useState<SourcesList | null>(null);
   const [docs, setDocs] = useState<DocsList | null>(null);
@@ -3202,7 +3241,12 @@ export default function IdeShell() {
     openSettings: (family) => { setSettingsGroup(family ?? 'all'); setSettingsOpen(true); },
     // B9：workbench.openKeyboardShortcuts——开格主人在本组件（单例幂等）。
     openKeybindings: () => openKeybindingsRef.current(),
-    windowControl: (op) => desktopInvoke('vvh_window_control', { op }),
+    windowControl: (op) => {
+      if (op === 'close') { void requestWindowClose(); return; }
+      void desktopInvoke('vvh_window_control', { op }).catch((e) => {
+        showNotice(t('窗口操作失败：{msg}', { msg: errorText(e) }), { severity: 'error' });
+      });
+    },
   };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;

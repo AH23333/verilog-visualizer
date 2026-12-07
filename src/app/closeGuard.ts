@@ -217,25 +217,28 @@ export async function saveAllDirty(
 
 // ── 对外：批量关闭（逐个脏格弹问；取消/保存不成＝中止整批）──
 
+/** 关窗前的统一脏格确认：逐个弹问；保存失败/取消＝交 false（窗口保持打开）。
+ *  与 closePanelsGuarded 共用同一套 askDirtyClose/savePanelViaCtrlS，⛔ 第二套三选一。 */
+export async function confirmDirtyPanels(panels: readonly IDockviewPanel[]): Promise<boolean> {
+  for (const panel of panels) {
+    if (!isDirtyPanel(panel)) continue;
+    const choice = await askDirtyClose(panelName(panel));
+    if (choice === 'cancel') return false;
+    if (choice === 'save' && !(await savePanelViaCtrlS(panel))) {
+      showNotice(t('没能保存——已取消关闭窗口（编辑器里那份还在）。'), { severity: 'error' });
+      return false;
+    }
+  }
+  return true;
+}
+
 export async function closePanelsGuarded(
   panels: IDockviewPanel[],
   close: CloseExecutor = (p) => p.api.close(),
 ): Promise<void> {
-  for (const panel of panels) {
-    if (!isDirtyPanel(panel)) {
-      close(panel);
-      continue;
-    }
-    const choice = await askDirtyClose(panelName(panel));
-    if (choice === 'cancel') return;
-    if (choice === 'save') {
-      if (!(await savePanelViaCtrlS(panel))) {
-        showNotice(t('没能保存——已停止关闭（编辑器里那份还在）。'), { severity: 'error' });
-        return;
-      }
-    }
-    close(panel);
-  }
+  // UI-138：先问完所有脏格、确认无取消/保存失败，再统一关闭——后段取消不能把前段格吞掉。
+  if (!(await confirmDirtyPanels(panels))) return;
+  for (const panel of panels) close(panel);
 }
 
 // ── 接线：dockview × 钮与 tab 条键盘关闭的捕获层拦截（IdeShell 在 onReady 附近装一次）──
