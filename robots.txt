@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ah23333.github.io/verilog-visualizer/sitemap.xml
