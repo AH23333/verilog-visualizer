@@ -41,7 +41,7 @@ describe('B11 ②：接线源码钉', () => {
   it('四区渲染覆盖（⛔ 拿布局态开刀）＋标题栏保留', () => {
     const shell = readFile('src/app/IdeShell.tsx');
     expect(shell, '活动栏').toContain('{!zen && (');
-    expect(shell, '侧栏').toContain('{sideOpen && !zen && (');
+    expect(shell, '侧栏').toContain('{sideVisible && (');
     expect(shell, '底面板').toContain('{panelOpen && !zen && (');
     expect(shell, '状态栏').toContain('<footer className="ide-statusbar"');
     expect(shell, '根锚').toContain("data-workbench-zen={zen ? '' : undefined}");
