@@ -4,6 +4,8 @@
  "qc-paused": 10,
  "qc-preview": 3,
  "qc-realuser": 6,
+ "r-ai-composer-gate": 49,
+ "r-ai-config-gate": 28,
  "r11-sim-control": 16,
  "r113-mirror-rotate-gate": 8,
  "r114-const-fold-gate": 12,

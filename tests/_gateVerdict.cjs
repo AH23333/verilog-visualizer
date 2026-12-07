@@ -11,12 +11,14 @@
 //    这里只吃**已经拿到手的输出行**⇒ 判据可以在无头环境里被单测钉住（同 `jump_to_source_at` 那把 `_at` 分身）。
 const BANNER_RE = /(\d+)\s+PASS\s*\/\s*(\d+)\s+FAIL(?:\s*\/\s*(\d+)\s+UNVERIFIED)?/i;
 
-/** 从输出行里数出三态要用的颗数（形状照旧 `run-all.cjs`：`^\s*PASS\b` 那三行）。 */
+/** 从输出行里数出三态要用的颗数（形状照旧 `run-all.cjs`：`^\s*PASS\b` 那三行）。
+ *  有的活闸每行带 `[t+  123ms]` 秒表前缀（r-ai-composer-gate）；那一层只是日志皮，⛔ 让它把整行判据藏掉。 */
 function countLines(lines) {
-  const passLines = lines.filter((l) => /^\s*PASS\b/.test(l)).length;
-  const failLines = lines.filter((l) => /^\s*FAIL\b/.test(l)).length;
-  const fatalLines = lines.filter((l) => /^\s*FATAL\b/.test(l)).length;
-  const unverLines = lines.filter((l) => /^\s*UNVERIFIED\b/.test(l)).length;
+  const bare = (line) => line.replace(/^\s*\[t\+\s*\d+ms\]\s*/, '');
+  const passLines = lines.filter((l) => /^\s*PASS\b/.test(bare(l))).length;
+  const failLines = lines.filter((l) => /^\s*FAIL\b/.test(bare(l))).length;
+  const fatalLines = lines.filter((l) => /^\s*FATAL\b/.test(bare(l))).length;
+  const unverLines = lines.filter((l) => /^\s*UNVERIFIED\b/.test(bare(l))).length;
   return { passLines, failLines, fatalLines, unverLines };
 }
 

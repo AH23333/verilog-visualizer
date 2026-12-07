@@ -73,6 +73,18 @@ describe('R216／#108：跑批判定那份主人（SUSPECT＝两份读数打架�
     // ⛔ 自动下调：跑少了是 DROP 而⛔ "把基线改成今天这个数"（那颗是这条判据的全部意义）
     expect(judgeCellDelta({ count: 0, baseline: 6 }).verdict).toBe('DROP');
   });
+
+  it('⑨带 [t+…ms] 秒表前缀的 PASS/FAIL 行照数（r-ai-composer-gate 真形，⛔ 读成 NOVERDICT 0/0）', () => {
+    const lines = [
+      '[t+    120ms]   PASS [1] 先落一子 — {"ok":true}',
+      '[t+    240ms]   FAIL [2] 第二格 — boom',
+      '[t+    260ms] == demo: PASS 1 / FAIL 1 ==',
+    ];
+    const v = classifyRun({ lines, exitCode: 0 });
+    expect(v.status).toBe('RED');
+    expect(v.pass).toBe(1);
+    expect(v.fail).toBe(1);
+  });
 });
 
 // R248／#108：名册判据三格（排入 N 格、跑到 M 格；M<N 必红，且红话点名"没判成≠通过"）。
