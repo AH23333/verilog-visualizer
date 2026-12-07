@@ -247,7 +247,7 @@
 }
 .ide-error-main { flex: 1 1 auto; min-width: 0; }
 .ide-error-title { font-weight: 600; color: var(--ide-chrome-fg, #d8dee9); }
-.ide-error-message { margin-top: 2px; }
+.ide-error-message { margin-top: 2px; overflow-wrap: anywhere; }
 .ide-error-action {
   display: flex;
   align-items: flex-start;
@@ -271,6 +271,7 @@
   color: var(--ide-chrome-muted, #8b949e);
   font-size: 11px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .ide-error-close {
   flex: none;

@@ -11,7 +11,12 @@ describe('R872 检查点读取失败的长错误串在 320 档横溢', () => {
   });
 
   it('错误段任意断行，仍在 alert 里', () => {
-    expect(src).toContain('data-vv-cp-error="" role="alert"');
-    expect(src).toContain("fontSize: 'var(--fs-sm)', overflowWrap: 'anywhere'");
+    expect(src).toContain('data-vv-cp-error=""');
+    expect(src).toContain('checkpointErrorBody(err)');
+    const errorCard = readFileSync(resolve(process.cwd(), 'src/app/IdeError.tsx'), 'utf8');
+    expect(errorCard).toContain('role="alert"');
+    const css = readFileSync(resolve(process.cwd(), 'src/app/ide.css'), 'utf8');
+    expect(css).toMatch(/\.ide-error-message\s*\{[^}]*overflow-wrap:\s*anywhere/);
+    expect(css).toMatch(/\.ide-error-detail code\s*\{[^}]*overflow-wrap:\s*anywhere/);
   });
 });

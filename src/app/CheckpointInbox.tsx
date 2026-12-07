@@ -42,6 +42,13 @@ export function checkpointErrorText(err: string): string {
   return `${prefix}${raw}`;
 }
 
+/** R1040：IdeError 自己已有「检查点读取失败」标题——正文只交去掉产品前缀的那句，⛔ 标题/正文各念一遍。 */
+export function checkpointErrorBody(err: string): string {
+  const line = checkpointErrorText(err);
+  const prefix = t('检查点读取失败：{msg}', { msg: '' });
+  return line.startsWith(prefix) ? line.slice(prefix.length).trim() : line;
+}
+
 const cardStyle: CSSProperties = {
   width: '100%', maxWidth: 680, boxSizing: 'border-box', margin: '8px 0 0', padding: '12px 14px',
   background: 'var(--bg-elevated)', color: 'var(--text)', border: '1px solid var(--border)',
@@ -162,7 +169,7 @@ export function CheckpointInbox({ list, err, busyId, note, onRewind, onRetry, on
 
       {err && (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '0 0 8px' }}>
-          <IdeError error={err} context="problem" title={t('检查点读取失败')}
+          <IdeError error={checkpointErrorBody(err)} context="problem" title={t('检查点读取失败')}
             action={onRetry ? t('点右侧「重试」重新读取检查点。') : t('关闭这扇面板，打开一个工程后再试。')}
             compact style={{ flex: '1 1 auto', minWidth: 0, margin: 0 }} data-vv-cp-error="" />
           {onRetry && <button type="button" data-vv-cp-retry onClick={onRetry} style={{ flex: 'none', minHeight: 24, padding: '2px 8px', fontSize: 'var(--fs-sm)', fontFamily: 'inherit', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}>{t('重试')}</button>}
