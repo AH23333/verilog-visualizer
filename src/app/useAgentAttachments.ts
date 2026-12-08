@@ -111,6 +111,14 @@ export function useAgentAttachments(composer?: AgentAttachmentComposer): {
     return () => { aliveRef.current = false; pendingRef.current = false; unsubscribe(); };
   }, [composer]);
 
+  // 空工程「没有可添加的文件」这类提示是行动回执，不是常驻状态：6s 自退，重入重新计时。
+  // 旧形只在下一次添加动作/成功落库时清，用户不点就一直挂着。
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => { if (aliveRef.current) setError(null); }, 6000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
   const sourceAttachments = composer?.getState().attachments ?? localAttachments;
   const attachments = sourceAttachments.flatMap((attachment) => {
     const ref = readAgentContextAttachment(attachment);
