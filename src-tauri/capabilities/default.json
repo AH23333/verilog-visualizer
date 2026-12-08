@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Main window capability. core:default is here because every webview entry point (index.html, doc.html, app.html) calls tauri.core.invoke('vvh_request') and tauri.event.listen('vvh-message'), and the event API is ACL-gated. The four window permissions are the titlebar's own reach: drag, hide, close (dirty-guard approved close runs from JS), and webview zoom. Nothing else is granted, deliberately: 工程 - 在新窗口打开工程… in src-tauri/src/main.rs calls window.dialog().file() and .message() from the host side, and tauri-plugin-dialog 2.8.3 routes that straight to rfd in its src/desktop.rs:172 pick_folder (run_on_main_thread, never the IPC command surface), so no capability entry can break or protect that call. Granting dialog:default would instead hand allow-open/allow-save/allow-message to the webview - a native-dialog door this frontend never calls, and exactly the door #167d closed. vvh_request is app-level and likewise not routed through the capability ACL: evidence, including the invented allow-vvh_request identifier that turned cargo build red, is in docs/PRODUCT_FORM_AND_HANDOFF.md section 2.3 (2026-10-21). Guarding that command is the protocol layer's job: src-tauri/src/gates.rs. Witness: tests::capabilities_grant_exactly_what_the_webview_can_reach in src-tauri/src/main.rs.",
+  "description": "Main window capability. core:default is here because every webview entry point (index.html, doc.html, app.html) calls tauri.core.invoke('vvh_request') and tauri.event.listen('vvh-message'), and the event API is ACL-gated. The four window permissions are the titlebar's own reach: drag, hide, destroy (dirty-guard approved close runs from JS), and webview zoom. Nothing else is granted, deliberately: 工程 - 在新窗口打开工程… in src-tauri/src/main.rs calls window.dialog().file() and .message() from the host side, and tauri-plugin-dialog 2.8.3 routes that straight to rfd in its src/desktop.rs:172 pick_folder (run_on_main_thread, never the IPC command surface), so no capability entry can break or protect that call. Granting dialog:default would instead hand allow-open/allow-save/allow-message to the webview - a native-dialog door this frontend never calls, and exactly the door #167d closed. vvh_request is app-level and likewise not routed through the capability ACL: evidence, including the invented allow-vvh_request identifier that turned cargo build red, is in docs/PRODUCT_FORM_AND_HANDOFF.md section 2.3 (2026-10-21). Guarding that command is the protocol layer's job: src-tauri/src/gates.rs. Witness: tests::capabilities_grant_exactly_what_the_webview_can_reach in src-tauri/src/main.rs.",
   "windows": [
     "main"
   ],
@@ -8,7 +8,7 @@
     "core:default",
     "core:window:allow-start-dragging",
     "core:window:allow-hide",
-    "core:window:allow-close",
+    "core:window:allow-destroy",
     "core:webview:allow-set-webview-zoom"
   ]
 }
